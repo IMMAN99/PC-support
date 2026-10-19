@@ -53,6 +53,10 @@ Only needed when adding or changing Tailwind utility classes. It uses Node.js 18
 
 `python tools/ops/make_images.py` converts `assets/img/src/*.png` to WebP using Pillow. This does **not** update the image data embedded in the HTML; review and update the source separately if replacing a site image.
 
+## Backend (S2, local only)
+
+`backend/` is the NestJS + Prisma 7 + PostgreSQL API (Better Auth for sign-in, TOTP for admins). It listens on `127.0.0.1:3000` only and sends nothing: emails that would go out are stored in a development outbox. Setup, tests, first admin and start/stop on Windows: [`guides/setup-windows.md`](guides/setup-windows.md). Quick reference, inside `backend/`: `npm ci` · `npm run db:migrate` · `npm run build` · `npm test` · `npm run admin:create` · `npm start`.
+
 ## Application, privacy, and claim scope
 
 See [`SECURITY.md`](SECURITY.md) for key-handling limitations and vulnerability-reporting guidance.

@@ -1,0 +1,106 @@
+# Backend setup on Windows 11 (S2)
+
+This runs the Poshtiban PC API on **your computer only** (`http://127.0.0.1:3000`). Nothing is published and nothing is sent by email or SMS.
+
+## 1. Install (once)
+
+1. **Node.js 22 LTS** — download the Windows installer (`.msi`) from nodejs.org and install with the default options. Check in a new terminal: `node -v` (should show v22.12 or newer).
+2. **PostgreSQL 16 or newer** — download the Windows installer from postgresql.org (EDB installer). During setup:
+   - keep the port **5432**;
+   - choose a password for the `postgres` superuser and keep it safe;
+   - the Stack Builder at the end is not needed.
+3. **Git for Windows** — already used for this project.
+
+## 2. Create the databases (once)
+
+Open **SQL Shell (psql)** from the Start menu, press Enter for the defaults, type the `postgres` password, then run (pick your own password instead of `YOUR_PASSWORD`):
+
+```sql
+CREATE ROLE poshtiban LOGIN PASSWORD 'YOUR_PASSWORD' CREATEDB;
+CREATE DATABASE poshtiban_dev OWNER poshtiban;
+CREATE DATABASE poshtiban_test OWNER poshtiban;
+```
+
+## 3. Configure (once)
+
+In PowerShell, inside the project folder:
+
+```powershell
+cd backend
+copy .env.example .env
+node -e "console.log(require('crypto').randomBytes(32).toString('base64url'))"
+```
+
+Open `backend\.env` in Notepad:
+- put `YOUR_PASSWORD` in place of `CHANGE_ME` in both database lines;
+- paste the printed random text after `BETTER_AUTH_SECRET=`.
+
+## 4. Install packages, create tables, build
+
+```powershell
+npm ci
+npm run db:migrate
+npm run build
+```
+
+## 5. Check everything works
+
+```powershell
+npm test
+```
+
+Expected: `# pass 34` and `# fail 0` (34 checks). The tests only touch `poshtiban_test`.
+
+## 6. Create the first admin
+
+```powershell
+npm run admin:create
+```
+
+Type the email, a name and a password of at least 12 characters (the password is not shown while you type). The account is an admin, but **admin pages stay locked until TOTP is switched on** (step 8).
+
+## 7. Start and stop the API
+
+```powershell
+npm start
+```
+
+Leave the window open. Check in the browser: `http://127.0.0.1:3000/health` shows `{"status":"ok"}`. To stop, press **Ctrl + C** in that window.
+
+## 8. Admin sign-in with TOTP (manual check)
+
+There are no portal pages yet (they come in S3), so this check uses PowerShell while the API is running (step 7) in another window. You need an authenticator app (for example Google Authenticator, Microsoft Authenticator or Aegis).
+
+```powershell
+$o = @{ Origin = "http://127.0.0.1:5173" }
+$s = New-Object Microsoft.PowerShell.Commands.WebRequestSession
+$base = "http://127.0.0.1:3000"
+
+# Sign in with the admin email and password from step 6
+Invoke-RestMethod "$base/api/auth/sign-in/email" -Method Post -WebSession $s -Headers $o -ContentType "application/json" -Body (@{ email = "YOUR_EMAIL"; password = "YOUR_PASSWORD" } | ConvertTo-Json)
+
+# Admin pages are locked until TOTP is on (expect 403 TOTP_REQUIRED)
+try { Invoke-RestMethod "$base/admin/audit" -WebSession $s } catch { $_.ErrorDetails.Message }
+
+# Switch on TOTP: prints a link that contains "secret=..."
+$e = Invoke-RestMethod "$base/api/auth/two-factor/enable" -Method Post -WebSession $s -Headers $o -ContentType "application/json" -Body (@{ password = "YOUR_PASSWORD" } | ConvertTo-Json)
+$e.totpURI
+```
+
+Add the account to your authenticator app by typing the `secret` value from that link (choose "time-based"). Also save the backup codes: `$e.backupCodes`. Then confirm with the 6-digit code shown in the app:
+
+```powershell
+Invoke-RestMethod "$base/api/auth/two-factor/verify-totp" -Method Post -WebSession $s -Headers $o -ContentType "application/json" -Body (@{ code = "123456" } | ConvertTo-Json)
+
+# Now the audit log opens
+Invoke-RestMethod "$base/admin/audit" -WebSession $s | Select-Object -First 5
+```
+
+From now on, signing in with the password returns `twoFactorRedirect: True`, and the session only opens after `verify-totp` with a current code.
+
+## Troubleshooting
+
+- `Missing environment variable ...` — check `backend\.env` (step 3).
+- `password authentication failed` — the password in `DATABASE_URL` doesn't match step 2.
+- Port 3000 in use — change `PORT` and `BETTER_AUTH_URL` in `.env`.
+- `npm test` refuses to run — `TEST_DATABASE_URL` must point to a database whose name contains `test`.

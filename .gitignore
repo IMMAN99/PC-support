@@ -66,3 +66,10 @@ npm-debug.log*
 *.tmp
 *.bak
 *.orig
+
+# Backend build output, generated Prisma client, private storage and backups
+/backend/dist/
+/backend/.test-build/
+/backend/src/generated/
+/backend/storage/
+/backups/
