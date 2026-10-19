@@ -5,11 +5,11 @@ import { writeAudit } from "../audit/audit.js";
 import { prisma } from "../prisma.js";
 
 /** Creates an admin account. TOTP must be switched on at first sign-in before any admin route works. */
-export async function createAdmin(email: string, name: string, password: string): Promise<string> {
+export async function createAdmin(email: string, name: string, password: string, createdBy: string | null = null): Promise<string> {
   if (password.length < 12) throw new Error("Password must be at least 12 characters");
   const { user } = await auth.api.createUser({ body: { email, name, password, role: "admin" } });
   await prisma.user.update({ where: { id: user.id }, data: { emailVerified: true } });
-  await writeAudit({ action: "admin.created", actorId: null, target: user.id, details: { via: "cli", email: user.email } });
+  await writeAudit({ action: "admin.created", actorId: createdBy, target: user.id, details: { via: createdBy ? "admin" : "cli", email: user.email } });
   return user.id;
 }
 

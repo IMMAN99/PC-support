@@ -1,0 +1,169 @@
+import "./env.js";
+import { after, before, beforeEach, describe, it } from "node:test";
+import assert from "node:assert/strict";
+import type { INestApplication } from "@nestjs/common";
+import { MOVES } from "../src/applications/transitions.js";
+import { adminWithTotp, completeDraft, fixture, makeApp, ORIGIN, prisma, request, resetAll, signUpTechnician,
+  submittedTechnician, verifyContact, type Agent } from "./helpers.js";
+
+describe("technician onboarding", () => {
+  let app: INestApplication;
+  let admin: Agent;
+  before(async () => { app = await makeApp(); });
+  after(async () => { await app.close(); });
+  beforeEach(async () => { await resetAll(); admin = (await adminWithTotp(app)).agent; });
+
+  it("sign-up needs both policies accepted; public Better Auth sign-up is refused", async () => {
+    const http = request(app.getHttpServer());
+    const noConsent = await http.post("/api/technicians/sign-up").set("Origin", ORIGIN)
+      .send({ name: "آزمایش", email: "t0@example.test", password: "correct-horse-battery-staple", acceptTerms: true });
+    assert.equal(noConsent.status, 400);
+    const direct = await http.post("/api/auth/sign-up/email").set("Origin", ORIGIN)
+      .send({ name: "x", email: "t1@example.test", password: "correct-horse-battery-staple" });
+    assert.equal(direct.status, 403);
+    assert.equal(await prisma.user.count({ where: { role: "technician" } }), 0);
+  });
+
+  it("sign-up → contact_unverified; both email and mobile must be verified to reach draft", async () => {
+    const agent = await signUpTechnician(app, "t2@example.test");
+    let me = await agent.get("/api/applications/me");
+    assert.equal(me.body.status, "contact_unverified");
+    assert.deepEqual(me.body.declarations.filter((d: { acceptedAt: string | null }) => d.acceptedAt).map((d: { key: string }) => d.key).sort(), ["privacy", "terms"]);
+    // profile editing is not allowed yet
+    assert.equal((await agent.put("/api/applications/me/profile").set("Origin", ORIGIN).send({ skills: ["printers"], tools: ["anydesk"], yearsExperience: 1 })).status, 403);
+    await verifyContact(agent, "t2@example.test");
+    me = await agent.get("/api/applications/me");
+    assert.equal(me.body.status, "draft");
+    assert.equal(me.body.contact.phoneNumberVerified, true);
+    assert.equal(me.body.contact.emailVerified, true);
+  });
+
+  it("phone OTP: wrong code refused; OTP login and phone password reset are disabled; anonymous send refused", async () => {
+    const agent = await signUpTechnician(app, "t3@example.test");
+    const http = request(app.getHttpServer());
+    assert.equal((await http.post("/api/auth/phone-number/send-otp").set("Origin", ORIGIN).send({ phoneNumber: "09120000001" })).status, 401);
+    await agent.post("/api/auth/phone-number/send-otp").set("Origin", ORIGIN).send({ phoneNumber: "09120000002" });
+    const bad = await agent.post("/api/auth/phone-number/verify").set("Origin", ORIGIN).send({ phoneNumber: "09120000002", code: "000000", updatePhoneNumber: true });
+    assert.notEqual(bad.status, 200);
+    for (const path of ["/api/auth/sign-in/phone-number", "/api/auth/phone-number/request-password-reset"]) {
+      assert.equal((await http.post(path).set("Origin", ORIGIN).send({ phoneNumber: "09120000002", password: "x" })).status, 403, path);
+    }
+    const noUpdate = await http.post("/api/auth/phone-number/verify").set("Origin", ORIGIN).send({ phoneNumber: "09120000002", code: "123456" });
+    assert.equal(noUpdate.status, 403);
+  });
+
+  it("submit is refused until profile, required documents and code of conduct are complete", async () => {
+    const agent = await signUpTechnician(app, "t4@example.test");
+    await verifyContact(agent, "t4@example.test");
+    const early = await agent.post("/api/applications/me/submit").set("Origin", ORIGIN).send({});
+    assert.equal(early.status, 409);
+    assert.deepEqual([...early.body.missing].sort(), ["declaration:code_of_conduct", "doc:national_id", "profile"]);
+    // on-site work needs three more documents and a service area (A-17)
+    await completeDraft(agent);
+    await agent.put("/api/applications/me/profile").set("Origin", ORIGIN).send({ skills: ["hardware"], tools: ["anydesk"], yearsExperience: 2, onSite: true });
+    const onsite = await agent.post("/api/applications/me/submit").set("Origin", ORIGIN).send({});
+    assert.deepEqual([...onsite.body.missing].sort(), ["doc:agreement", "doc:criminal_record", "doc:proof_of_address", "profile:serviceArea"]);
+  });
+
+  it("full path: submitted → under_review → info_requested → resubmit → approved → dashboard opens", async () => {
+    const { agent, applicationId } = await submittedTechnician(app, "t5@example.test");
+    assert.equal((await agent.get("/api/technician/dashboard")).status, 403);
+    assert.equal((await agent.put("/api/applications/me/profile").set("Origin", ORIGIN).send({ skills: ["printers"], tools: ["anydesk"], yearsExperience: 1 })).status, 403, "no edits while submitted");
+
+    assert.equal((await admin.post(`/api/admin/applications/${applicationId}/approve`).set("Origin", ORIGIN)).status, 409, "can't approve before opening");
+    assert.equal((await admin.post(`/api/admin/applications/${applicationId}/open`).set("Origin", ORIGIN)).status, 200);
+    const ask = await admin.post(`/api/admin/applications/${applicationId}/request-info`).set("Origin", ORIGIN)
+      .send({ items: ["doc:national_id"], message: "عکس کارت واضح نیست" });
+    assert.equal(ask.status, 200);
+
+    // only the requested item is editable
+    assert.equal((await agent.put("/api/applications/me/profile").set("Origin", ORIGIN).send({ skills: ["printers"], tools: ["anydesk"], yearsExperience: 1 })).status, 403);
+    const me = await agent.get("/api/applications/me");
+    assert.deepEqual(me.body.requestedItems, ["doc:national_id"]);
+    const old = me.body.documents[0].id;
+    assert.equal((await agent.delete(`/api/applications/me/documents/${old}`).set("Origin", ORIGIN)).status, 204);
+    assert.equal((await agent.post("/api/applications/me/documents").set("Origin", ORIGIN).field("type", "national_id")
+      .attach("file", fixture("national-id-sample.jpg"), "id.jpg")).status, 201);
+    assert.equal((await agent.post("/api/applications/me/submit").set("Origin", ORIGIN).send({})).status, 200);
+
+    await admin.post(`/api/admin/applications/${applicationId}/open`).set("Origin", ORIGIN);
+    assert.equal((await admin.put(`/api/admin/applications/${applicationId}/interview`).set("Origin", ORIGIN)
+      .send({ heldAt: new Date().toISOString(), outcome: "passed", notes: "مصاحبهٔ تصویری" })).status, 204);
+    assert.equal((await admin.post(`/api/admin/applications/${applicationId}/approve`).set("Origin", ORIGIN)).status, 200);
+    const dash = await agent.get("/api/technician/dashboard");
+    assert.equal(dash.status, 200);
+    assert.equal(dash.body.queue, null);
+  });
+
+  it("reject needs a reason; reapply is blocked for 30 days, then allowed", async () => {
+    const { agent, applicationId } = await submittedTechnician(app, "t6@example.test");
+    await admin.post(`/api/admin/applications/${applicationId}/open`).set("Origin", ORIGIN);
+    assert.equal((await admin.post(`/api/admin/applications/${applicationId}/reject`).set("Origin", ORIGIN).send({})).status, 400);
+    assert.equal((await admin.post(`/api/admin/applications/${applicationId}/reject`).set("Origin", ORIGIN).send({ reason: "سابقهٔ کار کافی نیست" })).status, 200);
+    const me = await agent.get("/api/applications/me");
+    assert.equal(me.body.decisionReason, "سابقهٔ کار کافی نیست");
+    const early = await agent.post("/api/applications/me/reapply").set("Origin", ORIGIN).send({});
+    assert.equal(early.status, 409);
+    assert.match(early.body.message, /REAPPLY_AFTER/);
+    await prisma.technicianApplication.update({ where: { id: applicationId }, data: { decidedAt: new Date(Date.now() - 31 * 86_400_000) } });
+    assert.equal((await agent.post("/api/applications/me/reapply").set("Origin", ORIGIN).send({})).status, 200);
+  });
+
+  it("suspend and revoke close the dashboard; reinstate reopens it", async () => {
+    const { agent, applicationId } = await submittedTechnician(app, "t7@example.test");
+    await admin.post(`/api/admin/applications/${applicationId}/open`).set("Origin", ORIGIN);
+    await admin.post(`/api/admin/applications/${applicationId}/approve`).set("Origin", ORIGIN);
+    assert.equal((await admin.post(`/api/admin/applications/${applicationId}/suspend`).set("Origin", ORIGIN).send({ reason: "بررسی شکایت" })).status, 200);
+    assert.equal((await agent.get("/api/technician/dashboard")).status, 403);
+    assert.equal((await admin.post(`/api/admin/applications/${applicationId}/reinstate`).set("Origin", ORIGIN)).status, 200);
+    assert.equal((await agent.get("/api/technician/dashboard")).status, 200);
+    assert.equal((await admin.post(`/api/admin/applications/${applicationId}/revoke`).set("Origin", ORIGIN).send({ reason: "پایان همکاری" })).status, 200);
+    assert.equal((await agent.get("/api/technician/dashboard")).status, 403);
+    assert.equal((await admin.post(`/api/admin/applications/${applicationId}/reinstate`).set("Origin", ORIGIN)).status, 409);
+  });
+
+  it("every move outside the allowed table returns 409 (exhaustive over statuses × admin actions)", async () => {
+    const { applicationId } = await submittedTechnician(app, "t8@example.test");
+    const actions: Record<string, string> = { open: "under_review", approve: "approved", reject: "rejected",
+      "request-info": "info_requested", suspend: "suspended", reinstate: "approved", revoke: "revoked" };
+    const statuses = ["contact_unverified", "draft", "submitted", "under_review", "info_requested", "approved", "rejected", "suspended", "revoked", "withdrawn"] as const;
+    for (const from of statuses) {
+      for (const [action, to] of Object.entries(actions)) {
+        await prisma.technicianApplication.update({ where: { id: applicationId }, data: { status: from } });
+        // "approve" and "reinstate" both lead to approved, but each only from its own starting status
+        const pinned: Record<string, string> = { approve: "under_review", reinstate: "suspended" };
+        const allowed = MOVES.some((m) => m.from === from && m.to === to && m.by === "admin") && (!pinned[action] || pinned[action] === from);
+        const res = await admin.post(`/api/admin/applications/${applicationId}/${action}`).set("Origin", ORIGIN)
+          .send({ reason: "دلیل آزمایشی", items: ["profile"], message: "پیام آزمایشی" });
+        if (allowed) assert.equal(res.status, 200, `${from} --${action}--> should be allowed`);
+        else assert.equal(res.status, 409, `${from} --${action}--> should be refused (got ${res.status})`);
+      }
+    }
+  });
+
+  it("applicant transitions refused from wrong states", async () => {
+    const agent = await signUpTechnician(app, "t9@example.test");
+    assert.equal((await agent.post("/api/applications/me/withdraw").set("Origin", ORIGIN)).status, 409);
+    assert.equal((await agent.post("/api/applications/me/reapply").set("Origin", ORIGIN)).status, 409);
+  });
+
+  it("senior level: only for approved technicians; audited", async () => {
+    const { applicationId, userId } = await submittedTechnician(app, "t10@example.test");
+    assert.equal((await admin.post(`/api/admin/technicians/${userId}/senior`).set("Origin", ORIGIN).send({ isSenior: true })).status, 409);
+    await admin.post(`/api/admin/applications/${applicationId}/open`).set("Origin", ORIGIN);
+    await admin.post(`/api/admin/applications/${applicationId}/approve`).set("Origin", ORIGIN);
+    assert.equal((await admin.post(`/api/admin/technicians/${userId}/senior`).set("Origin", ORIGIN).send({ isSenior: true, reason: "سابقهٔ زیاد" })).status, 204);
+    assert.equal((await prisma.user.findUniqueOrThrow({ where: { id: userId } })).isSenior, true);
+    assert.ok(await prisma.auditLog.findFirst({ where: { action: "technician.senior_set", target: userId } }));
+  });
+
+  it("admins: add, list, remove; the last active admin can't be removed", async () => {
+    const add = await admin.post("/api/admin/admins").set("Origin", ORIGIN).send({ email: "second@example.test", name: "مدیر دوم", password: "correct-horse-battery-staple" });
+    assert.equal(add.status, 201);
+    const list = await admin.get("/api/admin/admins");
+    assert.equal(list.body.length, 2);
+    assert.equal((await admin.delete(`/api/admin/admins/${add.body.id}`).set("Origin", ORIGIN)).status, 204);
+    const me = await admin.get("/api/me");
+    assert.equal((await admin.delete(`/api/admin/admins/${me.body.id}`).set("Origin", ORIGIN)).status, 409);
+  });
+});

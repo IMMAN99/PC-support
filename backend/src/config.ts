@@ -16,6 +16,16 @@ export const config = {
   baseUrl: process.env.BETTER_AUTH_URL ?? "http://127.0.0.1:3000",
   port: Number(process.env.PORT ?? 3000),
   isDev: process.env.NODE_ENV === "development",
+  // Tests sign in many times per minute; test/ratelimit.test.ts checks the limiter with it switched on.
+  authRateLimit: process.env.AUTH_RATE_LIMIT !== "off",
   // Local addresses of the public site and the portal (plan §4).
   trustedOrigins: ["http://127.0.0.1:8899", "http://127.0.0.1:5173"],
+  // Private documents: outside any served folder (git-ignored).
+  storageDir: process.env.STORAGE_DIR ?? "storage/private",
+  policiesDir: process.env.POLICIES_DIR ?? "../policies",
+  maxDocumentBytes: 10 * 1024 * 1024, // owner decision 2026-10-19
+  maxDocumentsPerApplicant: 10,
+  reapplyAfterDays: 30,
+  retentionDaysRejected: 90, // A-18
+  retentionDaysAfterLeaving: 365, // A-18
 };

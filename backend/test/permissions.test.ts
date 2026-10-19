@@ -1,24 +1,62 @@
+import "./env.js";
 import { after, before, describe, it } from "node:test";
 import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
 import type { INestApplication } from "@nestjs/common";
-import { auth } from "../src/auth/auth.js";
-import { adminWithTotp, type Agent, createAdmin, makeApp, ORIGIN, PASSWORD, request, resetUsers, signIn } from "./helpers.js";
+import { adminWithTotp, type Agent, createAdmin, makeApp, ORIGIN, PASSWORD, request, resetAll, signIn, signUpTechnician,
+  submittedTechnician } from "./helpers.js";
 
-type Persona = "anonymous" | "technician" | "adminNoTotp" | "admin";
-const PERSONAS: Persona[] = ["anonymous", "technician", "adminNoTotp", "admin"];
+type Persona = "anonymous" | "applicant" | "approved" | "adminNoTotp" | "admin";
+const PERSONAS: Persona[] = ["anonymous", "applicant", "approved", "adminNoTotp", "admin"];
+const row = (anonymous: number, applicant: number, approved: number, adminNoTotp: number, admin: number) =>
+  ({ anonymous, applicant, approved, adminNoTotp, admin });
+const ADMIN_ONLY = (adminCode: number) => row(401, 403, 403, 403, adminCode);
 
-/** Every Nest route must be listed here; a new route without a row fails the coverage test. */
+/**
+ * Every Nest route must be listed here; a new route without a row fails the coverage test.
+ * 401 = not signed in, 403 = signed in but not allowed. Other codes (200/204/400/404/409) mean the request
+ * passed authorisation and was then handled (validation, unknown id, or a status rule).
+ * "applicant" = technician account still at contact_unverified; "approved" = approved technician.
+ */
 const MATRIX: Record<string, Record<Persona, number>> = {
-  "GET /health":      { anonymous: 200, technician: 200, adminNoTotp: 200, admin: 200 },
-  "GET /me":          { anonymous: 401, technician: 200, adminNoTotp: 200, admin: 200 },
-  "GET /admin/audit": { anonymous: 401, technician: 403, adminNoTotp: 403, admin: 200 },
-  "GET /dev/outbox":  { anonymous: 401, technician: 403, adminNoTotp: 403, admin: 200 },
+  "GET /api/health":                                     row(200, 200, 200, 200, 200),
+  "GET /api/me":                                         row(401, 200, 200, 200, 200),
+  "GET /api/policies":                                   row(200, 200, 200, 200, 200),
+  "GET /api/policies/:key":                              row(200, 200, 200, 200, 200),
+  "POST /api/technicians/sign-up":                       row(400, 400, 400, 400, 400),
+  "GET /api/applications/me":                            row(401, 200, 200, 403, 403),
+  "PUT /api/applications/me/profile":                    row(401, 403, 403, 403, 403),
+  "POST /api/applications/me/documents":                 row(401, 400, 400, 403, 403),
+  "DELETE /api/applications/me/documents/:id":           row(401, 404, 404, 403, 403),
+  "POST /api/applications/me/declarations":              row(401, 400, 403, 403, 403),
+  "POST /api/applications/me/submit":                    row(401, 409, 409, 403, 403),
+  "POST /api/applications/me/withdraw":                  row(401, 409, 409, 403, 403),
+  "POST /api/applications/me/reapply":                   row(401, 409, 409, 403, 403),
+  "GET /api/technician/dashboard":                       row(401, 403, 200, 403, 403),
+  "GET /api/admin/audit":                                ADMIN_ONLY(200),
+  "GET /api/dev/outbox":                                 ADMIN_ONLY(200),
+  "GET /api/admin/applications":                         ADMIN_ONLY(200),
+  "GET /api/admin/applications/:id":                     ADMIN_ONLY(404),
+  "GET /api/admin/documents/:id":                        ADMIN_ONLY(404),
+  "POST /api/admin/applications/:id/open":               ADMIN_ONLY(404),
+  "POST /api/admin/applications/:id/approve":            ADMIN_ONLY(404),
+  "POST /api/admin/applications/:id/reject":             ADMIN_ONLY(400),
+  "POST /api/admin/applications/:id/request-info":       ADMIN_ONLY(400),
+  "POST /api/admin/applications/:id/suspend":            ADMIN_ONLY(400),
+  "POST /api/admin/applications/:id/reinstate":          ADMIN_ONLY(404),
+  "POST /api/admin/applications/:id/revoke":             ADMIN_ONLY(400),
+  "PUT /api/admin/applications/:id/interview":           ADMIN_ONLY(400),
+  "POST /api/admin/applications/:id/notes":              ADMIN_ONLY(400),
+  "POST /api/admin/technicians/:userId/senior":          ADMIN_ONLY(400),
+  "GET /api/admin/admins":                               ADMIN_ONLY(200),
+  "POST /api/admin/admins":                              ADMIN_ONLY(400),
+  "DELETE /api/admin/admins/:userId":                    ADMIN_ONLY(404),
 };
 
 /** Better Auth's own admin endpoints (outside Nest guards) follow the same rules. */
 const AUTH_ADMIN: Record<string, Record<Persona, number>> = {
-  "GET /api/auth/admin/list-users":        { anonymous: 401, technician: 403, adminNoTotp: 403, admin: 200 },
-  "POST /api/auth/admin/impersonate-user": { anonymous: 403, technician: 403, adminNoTotp: 403, admin: 403 },
+  "GET /api/auth/admin/list-users":        row(401, 403, 403, 403, 200),
+  "POST /api/auth/admin/impersonate-user": row(403, 403, 403, 403, 403),
 };
 
 describe("permission matrix", () => {
@@ -27,13 +65,16 @@ describe("permission matrix", () => {
 
   before(async () => {
     app = await makeApp();
-    await resetUsers();
+    await resetAll();
     agents.anonymous = request.agent(app.getHttpServer());
-    await auth.api.createUser({ body: { email: "tech@example.test", name: "Tech", password: PASSWORD } }); // default role = technician
-    agents.technician = (await signIn(app, "tech@example.test")).agent;
+    agents.admin = (await adminWithTotp(app, "admin@example.test")).agent;
+    agents.applicant = await signUpTechnician(app, "applicant@example.test");
+    const ok = await submittedTechnician(app, "approved@example.test");
+    await agents.admin.post(`/api/admin/applications/${ok.applicationId}/open`).set("Origin", ORIGIN);
+    await agents.admin.post(`/api/admin/applications/${ok.applicationId}/approve`).set("Origin", ORIGIN);
+    agents.approved = ok.agent;
     await createAdmin("nototp@example.test", "No TOTP", PASSWORD);
     agents.adminNoTotp = (await signIn(app, "nototp@example.test")).agent;
-    agents.admin = (await adminWithTotp(app, "admin@example.test")).agent;
   });
   after(async () => { await app.close(); });
 
@@ -41,15 +82,20 @@ describe("permission matrix", () => {
     const stack = app.getHttpAdapter().getInstance().router.stack as Array<{ route?: { path: string; methods: Record<string, boolean> } }>;
     const routes = stack.filter((l) => l.route).flatMap((l) =>
       Object.keys(l.route!.methods).filter((m) => m !== "_all").map((m) => `${m.toUpperCase()} ${l.route!.path}`));
-    assert.deepEqual(routes.sort(), Object.keys(MATRIX).sort());
+    // The Better Auth handler is mounted for every method at these paths (covered by AUTH_ADMIN and the auth tests).
+    const authHandler = new Set(["/api", "/api/auth", "/api/auth/*path"]);
+    assert.ok(routes.some((r) => r.endsWith(" /api/auth/*path")));
+    assert.deepEqual(routes.filter((r) => !authHandler.has(r.split(" ")[1])).sort(), Object.keys(MATRIX).sort());
   });
 
   for (const [route, expected] of Object.entries({ ...MATRIX, ...AUTH_ADMIN })) {
     for (const persona of PERSONAS) {
       it(`${route} as ${persona} → ${expected[persona]}`, async () => {
-        const [method, path] = route.split(" ");
+        const [method, template] = route.split(" ");
+        const path = template.replace(":key", "terms").replace(/:(id|userId)/g, () => randomUUID());
         const agent = agents[persona];
-        const req = method === "GET" ? agent.get(path) : agent.post(path).send({ userId: "x" });
+        const req = method === "GET" ? agent.get(path) : method === "PUT" ? agent.put(path).send({ userId: "x" })
+          : method === "DELETE" ? agent.delete(path) : agent.post(path).send({ userId: "x" });
         const res = await req.set("Origin", ORIGIN);
         assert.equal(res.status, expected[persona], JSON.stringify(res.body));
       });
@@ -57,7 +103,7 @@ describe("permission matrix", () => {
   }
 
   it("the TOTP refusal says why", async () => {
-    const res = await agents.adminNoTotp.get("/admin/audit");
+    const res = await agents.adminNoTotp.get("/api/admin/audit");
     assert.match(JSON.stringify(res.body), /TOTP_REQUIRED/);
   });
 });

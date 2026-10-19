@@ -1,7 +1,8 @@
+import "./env.js";
 import { after, before, beforeEach, describe, it } from "node:test";
 import assert from "node:assert/strict";
 import type { INestApplication } from "@nestjs/common";
-import { adminWithTotp, createAdmin, makeApp, prisma, resetUsers, signIn } from "./helpers.js";
+import { adminWithTotp, createAdmin, makeApp, prisma, resetAll as resetUsers, signIn } from "./helpers.js";
 
 describe("audit log", () => {
   let app: INestApplication;
@@ -14,7 +15,7 @@ describe("audit log", () => {
     const id = await createAdmin("au1@example.test", "Admin", "correct-horse-battery-staple");
     const { agent } = await adminWithTotp(app, "au2@example.test");
     await signIn(app, "au1@example.test");
-    const list = await agent.get("/admin/audit");
+    const list = await agent.get("/api/admin/audit");
     assert.equal(list.status, 200);
     const rows = await prisma.auditLog.findMany({ where: { createdAt: { gte: since } } });
     const actions = rows.map((r) => r.action);

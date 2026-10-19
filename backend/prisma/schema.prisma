@@ -38,6 +38,106 @@ model DevOutbox {
   @@map("dev_outbox")
 }
 
+enum ApplicationStatus {
+  contact_unverified
+  draft
+  submitted
+  under_review
+  info_requested
+  approved
+  rejected
+  suspended
+  revoked
+  withdrawn
+}
+
+enum DocumentType {
+  national_id
+  id_selfie
+  certificate
+  business_license
+  criminal_record
+  proof_of_address
+  agreement
+}
+
+/// One application per technician account (S3). Status moves are enforced in src/applications/transitions.ts.
+model TechnicianApplication {
+  id               String            @id @default(uuid())
+  userId           String            @unique
+  status           ApplicationStatus @default(contact_unverified)
+  submittedAt      DateTime?
+  decidedAt        DateTime?
+  decidedById      String?
+  decisionReason   String?
+  requestedItems   String[]          @default([])
+  requestMessage   String?
+  interviewAt      DateTime?
+  interviewOutcome String?
+  interviewNotes   String?
+  createdAt        DateTime          @default(now())
+  updatedAt        DateTime          @updatedAt
+  notes            ApplicationNote[]
+
+  @@index([status])
+  @@map("technician_application")
+}
+
+model TechnicianProfile {
+  userId          String   @id
+  skills          String[] @default([])
+  tools           String[] @default([])
+  yearsExperience Int?
+  workHistory     String?
+  onSite          Boolean  @default(false)
+  serviceArea     String?
+  preferredHours  String?
+  languages       String[] @default([])
+  bio             String?
+  updatedAt       DateTime @updatedAt
+
+  @@map("technician_profile")
+}
+
+/// Files live in STORAGE_DIR under storedName; never served statically.
+model TechnicianDocument {
+  id           String       @id @default(uuid())
+  userId       String
+  type         DocumentType
+  storedName   String       @unique
+  originalName String
+  mimeType     String
+  size         Int
+  createdAt    DateTime     @default(now())
+  deletedAt    DateTime?
+
+  @@index([userId])
+  @@map("technician_document")
+}
+
+model DeclarationAcceptance {
+  id         String   @id @default(uuid())
+  userId     String
+  key        String
+  version    String
+  acceptedAt DateTime @default(now())
+
+  @@index([userId])
+  @@map("declaration_acceptance")
+}
+
+/// Admin-only internal notes.
+model ApplicationNote {
+  id            String                @id @default(uuid())
+  applicationId String
+  application   TechnicianApplication @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+  authorId      String
+  body          String
+  createdAt     DateTime              @default(now())
+
+  @@map("application_note")
+}
+
 model User {
   id               String      @id
   name             String
@@ -56,7 +156,11 @@ model User {
   accounts         Account[]
   twofactors       TwoFactor[]
 
+  phoneNumber         String?
+  phoneNumberVerified Boolean?
+
   @@unique([email])
+  @@unique([phoneNumber])
   @@map("user")
 }
 

@@ -1,0 +1,113 @@
+import "./env.js";
+import { after, before, beforeEach, describe, it } from "node:test";
+import assert from "node:assert/strict";
+import { existsSync, readdirSync } from "node:fs";
+import { join } from "node:path";
+import type { INestApplication } from "@nestjs/common";
+import { config } from "../src/config.js";
+import { detectType, stripJpegMetadata, stripPngMetadata } from "../src/documents/file-checks.js";
+import { runRetention } from "../src/retention/retention.js";
+import { adminWithTotp, fixture, makeApp, ORIGIN, prisma, resetAll, signUpTechnician, submittedTechnician, verifyContact,
+  type Agent } from "./helpers.js";
+
+const PNG_1x1 = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==", "base64");
+function pngWithText(): Buffer {
+  const data = Buffer.from("Comment\0GPS 35.7,51.4 secret", "latin1");
+  const chunk = Buffer.alloc(12 + data.length);
+  chunk.writeUInt32BE(data.length, 0); chunk.write("tEXt", 4, "latin1"); data.copy(chunk, 8); // CRC left zero: we drop the chunk anyway
+  const iend = PNG_1x1.length - 12;
+  return Buffer.concat([PNG_1x1.subarray(0, iend), chunk, PNG_1x1.subarray(iend)]);
+}
+function jpegWithExif(): Buffer {
+  const exif = Buffer.concat([Buffer.from([0xff, 0xe1, 0x00, 0x10]), Buffer.from("Exif\0\0GPSDATA!", "latin1")]);
+  return Buffer.concat([Buffer.from([0xff, 0xd8]), exif, fixture("national-id-sample.jpg").subarray(2)]);
+}
+
+describe("document checks (unit)", () => {
+  it("detects JPG, PNG, PDF by content and refuses SVG/HTML/renamed files", () => {
+    assert.equal(detectType(fixture("national-id-sample.png"))?.mime, "image/png");
+    assert.equal(detectType(fixture("national-id-sample.jpg"))?.mime, "image/jpeg");
+    assert.equal(detectType(fixture("agreement-sample.pdf"))?.mime, "application/pdf");
+    assert.equal(detectType(Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"></svg>')), null);
+    assert.equal(detectType(Buffer.from("<!doctype html><script>alert(1)</script>")), null);
+  });
+  it("strips PNG text chunks and JPEG EXIF while keeping the image", () => {
+    const png = stripPngMetadata(pngWithText());
+    assert.ok(!png.includes(Buffer.from("GPS 35.7")));
+    assert.ok(png.equals(PNG_1x1));
+    const jpg = stripJpegMetadata(jpegWithExif());
+    assert.ok(!jpg.includes(Buffer.from("GPSDATA")));
+    assert.equal(detectType(jpg)?.mime, "image/jpeg");
+    assert.throws(() => stripPngMetadata(Buffer.concat([PNG_1x1.subarray(0, 20)])));
+  });
+});
+
+describe("document upload and access", () => {
+  let app: INestApplication;
+  let admin: Agent;
+  before(async () => { app = await makeApp(); });
+  after(async () => { await app.close(); });
+  beforeEach(async () => { await resetAll(); admin = (await adminWithTotp(app)).agent; });
+
+  async function draftAgent(email: string) {
+    const agent = await signUpTechnician(app, email);
+    await verifyContact(agent, email);
+    return agent;
+  }
+  const upload = (agent: Agent, type: string, buf: Buffer, name: string) =>
+    agent.post("/api/applications/me/documents").set("Origin", ORIGIN).field("type", type).attach("file", buf, name);
+
+  it("refuses SVG renamed to .png, HTML, unknown types, files over 10 MB, and an 11th file", async () => {
+    const agent = await draftAgent("d1@example.test");
+    assert.equal((await upload(agent, "national_id", Buffer.from("<svg xmlns='http://www.w3.org/2000/svg'/>"), "id.png")).status, 400);
+    assert.equal((await upload(agent, "national_id", Buffer.from("<html></html>"), "id.pdf")).status, 400);
+    assert.equal((await upload(agent, "passport", fixture("national-id-sample.png"), "id.png")).status, 400);
+    const big = Buffer.concat([fixture("agreement-sample.pdf"), Buffer.alloc(config.maxDocumentBytes)]);
+    assert.equal((await upload(agent, "certificate", big, "big.pdf")).status, 413);
+    for (let i = 0; i < 10; i++) assert.equal((await upload(agent, "certificate", fixture("agreement-sample.pdf"), `c${i}.pdf`)).status, 201);
+    assert.equal((await upload(agent, "certificate", fixture("agreement-sample.pdf"), "c11.pdf")).status, 409);
+  });
+
+  it("stores metadata-free files outside served folders; admin view is audited with nosniff", async () => {
+    const agent = await draftAgent("d2@example.test");
+    const up = await upload(agent, "national_id", jpegWithExif(), "photo.jpg");
+    assert.equal(up.status, 201);
+    const row = await prisma.technicianDocument.findUniqueOrThrow({ where: { id: up.body.id } });
+    assert.ok(existsSync(join(config.storageDir, row.storedName)));
+    const res = await admin.get(`/api/admin/documents/${row.id}`).buffer(true).parse((r, cb) => {
+      const parts: Buffer[] = []; r.on("data", (c: Buffer) => parts.push(c)); r.on("end", () => cb(null, Buffer.concat(parts)));
+    });
+    assert.equal(res.status, 200);
+    assert.equal(res.headers["x-content-type-options"], "nosniff");
+    assert.ok(!(res.body as Buffer).includes(Buffer.from("GPSDATA")));
+    assert.ok(await prisma.auditLog.findFirst({ where: { action: "document.viewed", target: row.id } }));
+  });
+
+  it("applicants can't reach other applicants' documents or admin routes", async () => {
+    const a = await draftAgent("d3@example.test");
+    const b = await draftAgent("d4@example.test");
+    const up = await upload(a, "national_id", fixture("national-id-sample.png"), "id.png");
+    assert.equal((await b.delete(`/api/applications/me/documents/${up.body.id}`).set("Origin", ORIGIN)).status, 404);
+    assert.equal((await b.get(`/api/admin/documents/${up.body.id}`)).status, 403);
+    assert.equal((await b.get("/api/admin/applications")).status, 403);
+  });
+
+  it("retention deletes files 90 days after rejection, 12 months after revocation, and nothing else", async () => {
+    const since = new Date();
+    const rej = await submittedTechnician(app, "r1@example.test");
+    const rev = await submittedTechnician(app, "r2@example.test");
+    const keep = await submittedTechnician(app, "r3@example.test");
+    const old = (days: number) => new Date(Date.now() - days * 86_400_000);
+    await prisma.technicianApplication.update({ where: { id: rej.applicationId }, data: { status: "rejected", decidedAt: old(91) } });
+    await prisma.technicianApplication.update({ where: { id: rev.applicationId }, data: { status: "revoked", decidedAt: old(300) } });
+    await prisma.technicianApplication.update({ where: { id: keep.applicationId }, data: { status: "rejected", decidedAt: old(10) } });
+    assert.equal(await runRetention(), 1);
+    await prisma.technicianApplication.update({ where: { id: rev.applicationId }, data: { decidedAt: old(366) } });
+    assert.equal(await runRetention(), 1);
+    const left = await prisma.technicianDocument.findMany({ where: { deletedAt: null } });
+    assert.deepEqual(left.map((d) => d.userId), [keep.userId]);
+    const onDisk = new Set(readdirSync(config.storageDir));
+    for (const d of await prisma.technicianDocument.findMany({ where: { deletedAt: { not: null } } })) assert.ok(!onDisk.has(d.storedName));
+    assert.equal(await prisma.auditLog.count({ where: { action: "document.deleted", details: { path: ["by"], equals: "retention" }, createdAt: { gte: since } } }), 2);
+  });
+});

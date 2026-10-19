@@ -71,5 +71,5 @@ npm-debug.log*
 /backend/dist/
 /backend/.test-build/
 /backend/src/generated/
-/backend/storage/
 /backups/
+/backend/storage/

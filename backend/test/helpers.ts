@@ -1,5 +1,6 @@
 import "./env.js";
 import { createHmac } from "node:crypto";
+import { readFileSync } from "node:fs";
 import { Test } from "@nestjs/testing";
 import type { INestApplication } from "@nestjs/common";
 import request from "supertest";
@@ -58,3 +59,69 @@ export async function adminWithTotp(app: INestApplication, email = "admin@exampl
 }
 
 export { prisma, createAdmin, request };
+
+// ---------------- S3 onboarding helpers ----------------
+export const FIXTURES = new URL("../../fixtures/synthetic/", import.meta.url);
+export const fixture = (name: string) => readFileSync(new URL(name, FIXTURES));
+
+/** Latest dev-outbox message for a recipient (what would have been emailed or texted). */
+export async function lastOutbox(recipient: string, channel: "email" | "sms") {
+  return prisma.devOutbox.findFirstOrThrow({ where: { recipient, channel }, orderBy: { createdAt: "desc" } });
+}
+
+let phoneSeq = 0;
+export function nextMobile() { phoneSeq++; return `0912${String(process.pid % 1000).padStart(3, "0")}${String(phoneSeq).padStart(4, "0")}`; }
+
+/** Signs up a technician through the public endpoint and signs in. Status: contact_unverified. */
+export async function signUpTechnician(app: INestApplication, email: string) {
+  const res = await request(app.getHttpServer()).post("/api/technicians/sign-up").set("Origin", ORIGIN)
+    .send({ name: "کارشناس آزمایشی", email, password: PASSWORD, acceptTerms: true, acceptPrivacy: true });
+  if (res.status !== 201) throw new Error(`sign-up failed ${res.status} ${JSON.stringify(res.body)}`);
+  return (await signIn(app, email)).agent;
+}
+
+/** Verifies email (link from the outbox) and mobile (code from the outbox). Status becomes draft. */
+export async function verifyContact(agent: Agent, email: string, mobile = nextMobile()) {
+  const link = new URL((await lastOutbox(email, "email")).body);
+  const v = await agent.get(link.pathname + link.search);
+  if (v.status >= 400) throw new Error(`email verify failed ${v.status}`);
+  const send = await agent.post("/api/auth/phone-number/send-otp").set("Origin", ORIGIN).send({ phoneNumber: mobile });
+  if (send.status !== 200) throw new Error(`send-otp failed ${send.status} ${JSON.stringify(send.body)}`);
+  const code = (await lastOutbox(mobile, "sms")).body;
+  const ok = await agent.post("/api/auth/phone-number/verify").set("Origin", ORIGIN).send({ phoneNumber: mobile, code, updatePhoneNumber: true });
+  if (ok.status !== 200) throw new Error(`phone verify failed ${ok.status} ${JSON.stringify(ok.body)}`);
+  return mobile;
+}
+
+export const PROFILE = { skills: ["windows_boot", "network_wifi"], tools: ["anydesk"], yearsExperience: 4, onSite: false };
+
+/** Profile + national ID + code of conduct. Ready to submit. */
+export async function completeDraft(agent: Agent) {
+  const p = await agent.put("/api/applications/me/profile").set("Origin", ORIGIN).send(PROFILE);
+  if (p.status !== 204) throw new Error(`profile ${p.status} ${JSON.stringify(p.body)}`);
+  const d = await agent.post("/api/applications/me/documents").set("Origin", ORIGIN).field("type", "national_id")
+    .attach("file", fixture("national-id-sample.png"), "id.png");
+  if (d.status !== 201) throw new Error(`upload ${d.status} ${JSON.stringify(d.body)}`);
+  const c = await agent.post("/api/applications/me/declarations").set("Origin", ORIGIN).send({ keys: ["code_of_conduct"] });
+  if (c.status !== 204) throw new Error(`declarations ${c.status}`);
+}
+
+/** A technician whose application has reached `submitted`. Returns agent and application id. */
+export async function submittedTechnician(app: INestApplication, email: string) {
+  const agent = await signUpTechnician(app, email);
+  await verifyContact(agent, email);
+  await completeDraft(agent);
+  const s = await agent.post("/api/applications/me/submit").set("Origin", ORIGIN).send({});
+  if (s.status !== 200) throw new Error(`submit ${s.status} ${JSON.stringify(s.body)}`);
+  const user = await prisma.user.findUniqueOrThrow({ where: { email } });
+  const appRow = await prisma.technicianApplication.findUniqueOrThrow({ where: { userId: user.id } });
+  return { agent, applicationId: appRow.id, userId: user.id };
+}
+
+export async function resetAll() {
+  await resetUsers();
+  await prisma.technicianDocument.deleteMany();
+  await prisma.technicianProfile.deleteMany();
+  await prisma.technicianApplication.deleteMany();
+  await prisma.declarationAcceptance.deleteMany();
+}

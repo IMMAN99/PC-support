@@ -1,3 +1,4 @@
+import "./env.js";
 import { after, before, beforeEach, describe, it } from "node:test";
 import assert from "node:assert/strict";
 import type { INestApplication } from "@nestjs/common";
@@ -36,7 +37,7 @@ describe("admin sign-in with TOTP", () => {
     const first = await signIn(app, "a3@example.test");
     assert.equal(first.status, 200);
     assert.equal(first.body.twoFactorRedirect, true, "password alone must not open a session");
-    const meBefore = await first.agent.get("/me");
+    const meBefore = await first.agent.get("/api/me");
     assert.equal(meBefore.status, 401);
 
     const bad = await first.agent.post("/api/auth/two-factor/verify-totp").set("Origin", ORIGIN).send({ code: "000000" === totp(secret) ? "111111" : "000000" });
@@ -44,7 +45,7 @@ describe("admin sign-in with TOTP", () => {
 
     const good = await first.agent.post("/api/auth/two-factor/verify-totp").set("Origin", ORIGIN).send({ code: totp(secret, 1) });
     assert.equal(good.status, 200, JSON.stringify(good.body));
-    const me = await first.agent.get("/me");
+    const me = await first.agent.get("/api/me");
     assert.equal(me.status, 200);
     assert.equal(me.body.role, "admin");
     assert.equal(me.body.twoFactorEnabled, true);

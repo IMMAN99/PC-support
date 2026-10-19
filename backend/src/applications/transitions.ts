@@ -1,0 +1,83 @@
+import { ConflictException, NotFoundException } from "@nestjs/common";
+import type { ApplicationStatus } from "../generated/prisma/enums.js";
+import { prisma } from "../prisma.js";
+import { config } from "../config.js";
+
+export type ActorKind = "applicant" | "admin" | "system";
+export interface Actor { kind: ActorKind; id: string | null }
+
+/** The only allowed status moves (S3 preview §2). Anything else is refused with 409. */
+export const MOVES: ReadonlyArray<{ from: ApplicationStatus; to: ApplicationStatus; by: ActorKind }> = [
+  { from: "contact_unverified", to: "draft", by: "system" },
+  { from: "draft", to: "submitted", by: "applicant" },
+  { from: "submitted", to: "under_review", by: "admin" },
+  { from: "submitted", to: "withdrawn", by: "applicant" },
+  { from: "under_review", to: "approved", by: "admin" },
+  { from: "under_review", to: "rejected", by: "admin" },
+  { from: "under_review", to: "info_requested", by: "admin" },
+  { from: "info_requested", to: "submitted", by: "applicant" },
+  { from: "info_requested", to: "withdrawn", by: "applicant" },
+  { from: "approved", to: "suspended", by: "admin" },
+  { from: "approved", to: "revoked", by: "admin" },
+  { from: "suspended", to: "approved", by: "admin" },
+  { from: "suspended", to: "revoked", by: "admin" },
+  { from: "rejected", to: "draft", by: "applicant" },
+  { from: "withdrawn", to: "draft", by: "applicant" },
+];
+
+export interface MoveExtra {
+  reason?: string;
+  requestedItems?: string[];
+  requestMessage?: string;
+  /** Pin the starting status (e.g. "reinstate" only from suspended, "approve" only from under_review). */
+  onlyFrom?: ApplicationStatus;
+}
+
+/** Moves one application. Atomic: the update only matches the status we checked, so a concurrent move gets 409. */
+export async function moveApplication(applicationId: string, to: ApplicationStatus, actor: Actor, extra: MoveExtra = {}) {
+  const app = await prisma.technicianApplication.findUnique({ where: { id: applicationId } });
+  if (!app) throw new NotFoundException("APPLICATION_NOT_FOUND");
+  if ((extra.onlyFrom && app.status !== extra.onlyFrom) || !MOVES.some((m) => m.from === app.status && m.to === to && m.by === actor.kind)) {
+    throw new ConflictException(`MOVE_NOT_ALLOWED:${app.status}->${to}`);
+  }
+  const now = new Date();
+  if (app.status === "rejected" && to === "draft") {
+    const allowedAt = new Date((app.decidedAt ?? now).getTime() + config.reapplyAfterDays * 86_400_000);
+    if (now < allowedAt) throw new ConflictException(`REAPPLY_AFTER:${allowedAt.toISOString()}`);
+  }
+
+  const data: Record<string, unknown> = { status: to };
+  if (to === "submitted") Object.assign(data, { submittedAt: now, requestedItems: [], requestMessage: null });
+  if (["approved", "rejected", "revoked", "withdrawn", "suspended"].includes(to)) {
+    Object.assign(data, { decidedAt: now, decidedById: actor.kind === "admin" ? actor.id : null, decisionReason: extra.reason ?? null });
+  }
+  if (to === "info_requested") Object.assign(data, { requestedItems: extra.requestedItems ?? [], requestMessage: extra.requestMessage ?? null });
+  if (to === "draft" && app.status !== "contact_unverified") {
+    Object.assign(data, { decidedAt: null, decidedById: null, decisionReason: null, submittedAt: null });
+  }
+
+  return prisma.$transaction(async (tx) => {
+    const res = await tx.technicianApplication.updateMany({ where: { id: app.id, status: app.status }, data });
+    if (res.count !== 1) throw new ConflictException("STATUS_CHANGED");
+    await tx.auditLog.create({
+      data: {
+        action: `application.${to}`,
+        actorId: actor.id,
+        target: app.userId,
+        details: { from: app.status, to, by: actor.kind, ...(extra.reason ? { reason: extra.reason } : {}),
+                   ...(extra.requestedItems ? { requestedItems: extra.requestedItems } : {}) },
+      },
+    });
+    return tx.technicianApplication.findUniqueOrThrow({ where: { id: app.id } });
+  });
+}
+
+/** Called after a user row changes: once email and mobile are both verified, the application becomes a draft. */
+export async function promoteWhenContactVerified(userId: string) {
+  const app = await prisma.technicianApplication.findUnique({ where: { userId } });
+  if (app?.status === "contact_unverified") {
+    await moveApplication(app.id, "draft", { kind: "system", id: null }).catch((e) => {
+      if (!(e instanceof ConflictException)) throw e; // already moved by a parallel update
+    });
+  }
+}

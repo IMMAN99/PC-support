@@ -1,0 +1,48 @@
+import { BadRequestException, Body, ConflictException, Controller, HttpCode, Post, Req, UseGuards } from "@nestjs/common";
+import { Throttle, ThrottlerGuard } from "@nestjs/throttler";
+import { AllowAnonymous } from "@thallesp/nestjs-better-auth";
+import type { Request } from "express";
+import { auth } from "../auth/auth.js";
+import { writeAudit } from "../audit/audit.js";
+import { POLICIES } from "../declarations/policies.js";
+import { prisma } from "../prisma.js";
+
+interface SignUpBody { name?: unknown; email?: unknown; password?: unknown; acceptTerms?: unknown; acceptPrivacy?: unknown }
+
+@Controller("technicians")
+export class SignUpController {
+  /** Technician self sign-up (A-08). Creates an applicant account only; it grants no access to customers. */
+  @Post("sign-up")
+  @HttpCode(201)
+  @AllowAnonymous()
+  @UseGuards(ThrottlerGuard)
+  @Throttle({ default: { limit: 5, ttl: 60_000 } })
+  async signUp(@Body() body: SignUpBody, @Req() req: Request) {
+    const name = typeof body.name === "string" ? body.name.trim() : "";
+    const email = typeof body.email === "string" ? body.email.trim().toLowerCase() : "";
+    const password = typeof body.password === "string" ? body.password : "";
+    if (name.length < 3 || name.length > 100) throw new BadRequestException("INVALID_NAME");
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new BadRequestException("INVALID_EMAIL");
+    if (password.length < 12 || password.length > 128) throw new BadRequestException("PASSWORD_LENGTH");
+    if (body.acceptTerms !== true || body.acceptPrivacy !== true) throw new BadRequestException("POLICIES_NOT_ACCEPTED");
+
+    let userId: string;
+    try {
+      const res = await auth.api.signUpEmail({ body: { name, email, password } });
+      userId = res.user.id;
+    } catch (e) {
+      const code = (e as { body?: { code?: string } }).body?.code ?? "";
+      if (/EXIST/i.test(code)) throw new ConflictException("EMAIL_IN_USE");
+      throw e;
+    }
+    await prisma.$transaction([
+      prisma.technicianApplication.create({ data: { userId } }),
+      prisma.declarationAcceptance.createMany({ data: [
+        { userId, key: "terms", version: POLICIES.terms.version },
+        { userId, key: "privacy", version: POLICIES.privacy.version },
+      ] }),
+    ]);
+    await writeAudit({ action: "technician.signed_up", actorId: userId, target: userId, ip: req.ip ?? null });
+    return { ok: true };
+  }
+}

@@ -4,7 +4,7 @@
     "moduleResolution": "nodenext",
     "target": "es2023",
     "lib": ["es2023"],
-    "types": ["node"],
+    "types": ["node", "multer"],
     "strict": true,
     "experimentalDecorators": true,
     "emitDecoratorMetadata": true,
