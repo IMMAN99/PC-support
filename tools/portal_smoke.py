@@ -1,0 +1,135 @@
+#!/usr/bin/env python3
+"""Portal smoke test (S3): sign-up → verify → application → submit → admin TOTP → approve → technician dashboard.
+
+Needs the API (development mode) on 127.0.0.1:3000 and the portal on 127.0.0.1:5173 (see guides/portal.md).
+Creates a throwaway admin and technician in the DEVELOPMENT database (emails *@smoke.example.test).
+Uses only synthetic documents. Run from the repository root:  python3 tools/portal_smoke.py [--shots DIR]
+"""
+import argparse, base64, hashlib, hmac, os, struct, subprocess, sys, time
+from pathlib import Path
+from urllib.parse import parse_qs, urlparse
+
+ROOT = Path(__file__).resolve().parent.parent
+PORTAL = "http://127.0.0.1:5173"
+PASSWORD = "smoke-test-password-123"
+
+def totp(secret: str, step_offset: int = 0) -> str:
+    key = base64.b32decode(secret + "=" * (-len(secret) % 8), casefold=True)
+    counter = struct.pack(">Q", int(time.time() // 30) + step_offset)
+    h = hmac.new(key, counter, hashlib.sha1).digest()
+    o = h[-1] & 0x0F
+    return f"{(struct.unpack('>I', h[o:o + 4])[0] & 0x7FFFFFFF) % 1_000_000:06d}"
+
+def make_admin(email: str):
+    script = ("import {createAdmin} from './dist/cli/create-admin.js'; import {prisma} from './dist/prisma.js';"
+              "await createAdmin(process.env.SMOKE_EMAIL, 'مدیر آزمایشی', process.env.SMOKE_PASSWORD); await prisma.$disconnect();")
+    subprocess.run(["node", "--input-type=module", "-e", script], cwd=ROOT / "backend", check=True,
+                   env={**os.environ, "SMOKE_EMAIL": email, "SMOKE_PASSWORD": PASSWORD})
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--shots", help="folder for screenshots")
+    args = ap.parse_args()
+    shots = Path(args.shots) if args.shots else None
+    if shots: shots.mkdir(parents=True, exist_ok=True)
+    stamp = int(time.time())
+    tech_email, admin_email = f"tech{stamp}@smoke.example.test", f"admin{stamp}@smoke.example.test"
+    mobile = f"0939{stamp % 10_000_000:07d}"
+    make_admin(admin_email)
+
+    from playwright.sync_api import sync_playwright, expect
+    with sync_playwright() as p:
+        browser = p.chromium.launch()
+        def shot(page, name):
+            if shots: page.screenshot(path=str(shots / f"{name}.png"), full_page=True)
+
+        # ---- technician: sign-up and contact verification
+        tech = browser.new_context(viewport={"width": 1280, "height": 900}, locale="fa-IR").new_page()
+        tech.goto(f"{PORTAL}/signup")
+        shot(tech, "01-signup")
+        tech.get_by_label("نام و نام خانوادگی (مثل کارت ملی)").fill("کارشناس آزمایشی")
+        tech.get_by_label("ایمیل").fill(tech_email)
+        tech.get_by_label("رمز عبور (حداقل ۱۲ حرف)").fill(PASSWORD)
+        for box in tech.get_by_role("checkbox").all(): box.check()
+        tech.get_by_role("button", name="ساخت حساب").click()
+        tech.wait_for_url("**/verify")
+        expect(tech.locator(".note.dev")).to_contain_text("پیام‌های آزمایشی")
+        tech.locator(".note.dev a").first.click()          # email link → API verifies → back to the portal
+        tech.wait_for_url("**/verify**")
+        expect(tech.get_by_text("تأیید شد").first).to_be_visible()
+        tech.get_by_label("شمارهٔ موبایل").fill("".join("۰۱۲۳۴۵۶۷۸۹"[int(c)] for c in mobile))  # Persian digits on purpose
+        tech.get_by_role("button", name="فرستادن کد").click()
+        code_el = tech.locator(".note.dev .mono").first
+        expect(code_el).to_be_visible()
+        tech.get_by_label("کد", exact=True).fill(code_el.inner_text().strip())
+        shot(tech, "02-verify")
+        tech.get_by_role("button", name="تأیید شماره").click()
+        tech.wait_for_url("**/apply")
+
+        # ---- technician: application wizard
+        tech.get_by_role("checkbox", name="ویندوز و بالا آمدن سیستم").check()
+        tech.get_by_role("checkbox", name="AnyDesk").check()
+        tech.get_by_label("چند سال سابقهٔ کار داری؟").fill("3")
+        tech.get_by_role("button", name="ذخیرهٔ پروفایل").click()
+        expect(tech.get_by_text("ذخیره شد.")).to_be_visible()
+        tech.locator("input[type=file]").set_input_files(str(ROOT / "backend/fixtures/synthetic/national-id-sample.png"))
+        tech.get_by_role("button", name="بارگذاری").click()
+        expect(tech.locator("table").get_by_text("کارت ملی (روی کارت)")).to_be_visible()
+        tech.get_by_text("«اصول رفتار حرفه‌ای» را خواندم و رعایت می‌کنم.").click()
+        tech.get_by_role("button", name="ثبت پذیرش").click()
+        expect(tech.get_by_text("همهٔ متن‌ها را پذیرفته‌ای.")).to_be_visible()
+        shot(tech, "03-apply-ready")
+        tech.get_by_role("button", name="ارسال درخواست").click()
+        expect(tech.get_by_text("ارسال شد؛ منتظر بررسی")).to_be_visible()
+        shot(tech, "04-apply-submitted")
+
+        # ---- admin: TOTP set-up, review, approve
+        admin = browser.new_context(viewport={"width": 1280, "height": 900}).new_page()
+        admin.on("dialog", lambda d: d.accept())
+        admin.goto(f"{PORTAL}/signin")
+        admin.get_by_label("ایمیل").fill(admin_email)
+        admin.get_by_label("رمز عبور").fill(PASSWORD)
+        admin.get_by_role("button", name="ورود").click()
+        admin.wait_for_url("**/admin/totp")
+        admin.get_by_label("برای شروع، رمز عبورت را دوباره وارد کن").fill(PASSWORD)
+        admin.get_by_role("button", name="ادامه").click()
+        expect(admin.locator("img.qr")).to_be_visible()
+        secret = admin.locator("p.small .mono").first.inner_text().strip()
+        shot(admin, "05-admin-totp")
+        admin.get_by_label("کد ۶ رقمی").fill(totp(secret))
+        admin.get_by_role("button", name="فعال کردن").click()
+        admin.wait_for_url(f"{PORTAL}/admin")
+        row = admin.locator("tr", has_text=tech_email)
+        expect(row).to_be_visible()
+        row.get_by_role("link", name="بررسی").click()
+        admin.get_by_role("button", name="شروع بررسی").click()
+        expect(admin.get_by_text("در حال بررسی").first).to_be_visible()
+        shot(admin, "06-admin-review")
+        admin.get_by_role("button", name="تأیید", exact=True).click()
+        expect(admin.get_by_text("تأیید شد — مدارک توسط مدیر بررسی شد")).to_be_visible()
+
+        # ---- technician: dashboard opens; the wording never claims identity verification
+        tech.goto(f"{PORTAL}/apply")
+        expect(tech.get_by_text("مدارکت توسط مدیر بررسی شد")).to_be_visible()
+        assert "هویت احراز" not in tech.content()
+        tech.get_by_role("link", name="رفتن به داشبورد").click()
+        expect(tech.get_by_text("صف درخواست‌ها در مرحلهٔ بعد اضافه می‌شود.")).to_be_visible()
+        shot(tech, "07-technician-dashboard")
+
+        # ---- the server, not the page, decides: an unapproved account calling admin APIs gets 403
+        status = tech.evaluate("fetch('/api/admin/applications').then(r => r.status)")
+        assert status == 403, status
+
+        if shots:  # dark theme and phone width
+            for name, page in (("08-dark-apply", tech), ("09-dark-admin", admin)):
+                page.emulate_media(color_scheme="dark")
+                page.goto(f"{PORTAL}/apply" if page is tech else f"{PORTAL}/admin")
+                page.wait_for_timeout(400)
+                shot(page, name)
+            phone = browser.new_context(viewport={"width": 390, "height": 844}, color_scheme="light").new_page()
+            phone.goto(f"{PORTAL}/signup"); phone.wait_for_timeout(300); shot(phone, "10-phone-signup")
+        browser.close()
+    print("PORTAL SMOKE: PASS")
+
+if __name__ == "__main__":
+    sys.exit(main())

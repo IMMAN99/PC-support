@@ -19,6 +19,7 @@ export const config = {
   // Tests sign in many times per minute; test/ratelimit.test.ts checks the limiter with it switched on.
   authRateLimit: process.env.AUTH_RATE_LIMIT !== "off",
   // Local addresses of the public site and the portal (plan §4).
+  portalUrl: process.env.PORTAL_URL ?? "http://127.0.0.1:5173",
   trustedOrigins: ["http://127.0.0.1:8899", "http://127.0.0.1:5173"],
   // Private documents: outside any served folder (git-ignored).
   storageDir: process.env.STORAGE_DIR ?? "storage/private",

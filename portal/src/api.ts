@@ -1,0 +1,40 @@
+/** Thin fetch wrapper. Same origin (Vite proxies /api), cookies included; errors carry the server's code. */
+export class ApiError extends Error {
+  constructor(public status: number, public code: string, public body: unknown) { super(code); }
+}
+
+export async function api<T = unknown>(path: string, init: RequestInit & { json?: unknown } = {}): Promise<T> {
+  const { json, headers, ...rest } = init;
+  const res = await fetch(path, {
+    credentials: "include",
+    ...rest,
+    headers: json !== undefined ? { "Content-Type": "application/json", ...headers } : headers,
+    body: json !== undefined ? JSON.stringify(json) : rest.body,
+  });
+  const text = await res.text();
+  const body = text ? safeJson(text) : null;
+  if (!res.ok) {
+    const b = body as { message?: unknown; code?: string } | null;
+    const code = typeof b?.message === "string" ? b.message : b?.code ?? `HTTP_${res.status}`;
+    throw new ApiError(res.status, code, body);
+  }
+  return body as T;
+}
+
+function safeJson(text: string): unknown {
+  try { return JSON.parse(text); } catch { return text; }
+}
+
+/** Persian/Arabic digits → Latin, for phone numbers and codes typed on Persian keyboards. */
+export function latinDigits(s: string): string {
+  return s.replace(/[۰-۹]/g, (d) => String(d.charCodeAt(0) - 0x06f0)).replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 0x0660));
+}
+
+export function faDigits(s: string | number): string {
+  return String(s).replace(/\d/g, (d) => "۰۱۲۳۴۵۶۷۸۹"[Number(d)]);
+}
+
+export function faDate(iso: string | null | undefined): string {
+  if (!iso) return "—";
+  return new Date(iso).toLocaleString("fa-IR", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Tehran" });
+}

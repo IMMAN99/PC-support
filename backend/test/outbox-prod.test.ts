@@ -13,5 +13,6 @@ describe("dev outbox outside development", () => {
   it("does not exist, even for an admin with TOTP", async () => {
     const { agent } = await adminWithTotp(app, "prod-admin@example.test");
     assert.equal((await agent.get("/api/dev/outbox")).status, 404);
+    assert.equal((await agent.get("/api/dev/outbox/mine")).status, 404);
   });
 });

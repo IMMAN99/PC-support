@@ -1,0 +1,26 @@
+import { useEffect, useState } from "react";
+import { api, ApiError, faDate } from "../api";
+import { ErrorNote } from "../components/ui";
+
+interface Msg { id: string; channel: string; recipient: string; subject: string; body: string; createdAt: string }
+
+export function AdminOutbox() {
+  const [rows, setRows] = useState<Msg[] | null>(null);
+  const [error, setError] = useState<unknown>(null);
+  useEffect(() => { api<Msg[]>("/api/dev/outbox").then(setRows).catch(setError); }, []);
+  if (error instanceof ApiError && error.status === 404) return <main><h1>پیام‌های آزمایشی</h1><p className="muted">این بخش فقط در حالت توسعه وجود دارد.</p></main>;
+  return (
+    <main>
+      <h1>پیام‌های آزمایشی</h1>
+      <div className="note dev">در این نسخه هیچ پیامک یا ایمیلی فرستاده نمی‌شود. پیام‌هایی که باید فرستاده می‌شدند اینجا نگه داشته می‌شوند.</div>
+      <ErrorNote error={error} />
+      {rows && <div className="card table-wrap"><table>
+        <thead><tr><th>زمان</th><th>نوع</th><th>گیرنده</th><th>موضوع</th><th>متن</th></tr></thead>
+        <tbody>{rows.map((m) => <tr key={m.id}>
+          <td>{faDate(m.createdAt)}</td><td>{m.channel === "sms" ? "پیامک" : "ایمیل"}</td><td className="mono">{m.recipient}</td><td>{m.subject}</td>
+          <td>{m.body.startsWith("http") ? <a href={m.body} className="mono small">{m.body.slice(0, 60)}…</a> : <span className="mono">{m.body}</span>}</td>
+        </tr>)}</tbody>
+      </table></div>}
+    </main>
+  );
+}

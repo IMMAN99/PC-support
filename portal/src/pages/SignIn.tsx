@@ -1,0 +1,70 @@
+import { useState, type FormEvent } from "react";
+import { Link, useNavigate } from "react-router";
+import { api, latinDigits } from "../api";
+import { homeFor, useSession } from "../session";
+import { ErrorNote, useAction } from "../components/ui";
+
+export function SignIn() {
+  const { refresh } = useSession();
+  const navigate = useNavigate();
+  const { busy, error, run } = useAction();
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [needCode, setNeedCode] = useState(false);
+  const [code, setCode] = useState("");
+  const [backup, setBackup] = useState(false);
+
+  async function finish() {
+    const me = await refresh();
+    if (me) navigate(homeFor(me), { replace: true });
+  }
+
+  async function onPassword(e: FormEvent) {
+    e.preventDefault();
+    await run(async () => {
+      const res = await api<{ twoFactorRedirect?: boolean }>("/api/auth/sign-in/email", { method: "POST", json: { email: email.trim(), password } });
+      if (res?.twoFactorRedirect) setNeedCode(true);
+      else await finish();
+    });
+  }
+
+  async function onCode(e: FormEvent) {
+    e.preventDefault();
+    await run(async () => {
+      await api(backup ? "/api/auth/two-factor/verify-backup-code" : "/api/auth/two-factor/verify-totp",
+        { method: "POST", json: { code: latinDigits(code.trim()) } });
+      await finish();
+    });
+  }
+
+  return (
+    <main className="narrow">
+      <h1>ورود</h1>
+      {!needCode ? (
+        <form onSubmit={onPassword} className="card">
+          <label className="field"><span>ایمیل</span>
+            <input type="email" dir="ltr" autoComplete="username" required value={email} onChange={(e) => setEmail(e.target.value)} /></label>
+          <label className="field"><span>رمز عبور</span>
+            <input type="password" dir="ltr" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} /></label>
+          <ErrorNote error={error} />
+          <button className="btn-primary block" disabled={busy}>{busy ? "در حال ورود…" : "ورود"}</button>
+          <p className="small row" style={{ justifyContent: "space-between" }}>
+            <Link to="/forgot">رمزم را فراموش کرده‌ام</Link>
+            <Link to="/signup">ثبت‌نام کارشناس</Link>
+          </p>
+        </form>
+      ) : (
+        <form onSubmit={onCode} className="card">
+          <p className="lead">{backup ? "یکی از کدهای پشتیبان را وارد کن." : "کد ۶ رقمی برنامهٔ احراز دومرحله‌ای (Authenticator) را وارد کن."}</p>
+          <label className="field"><span>{backup ? "کد پشتیبان" : "کد ۶ رقمی"}</span>
+            <input type="text" inputMode={backup ? "text" : "numeric"} dir="ltr" autoComplete="one-time-code" required autoFocus
+              value={code} onChange={(e) => setCode(e.target.value)} /></label>
+          <ErrorNote error={error} />
+          <button className="btn-primary block" disabled={busy}>تأیید</button>
+          <p className="small"><button type="button" className="btn-ghost" onClick={() => { setBackup(!backup); setCode(""); }}>
+            {backup ? "استفاده از کد برنامه" : "به برنامه دسترسی ندارم؛ کد پشتیبان دارم"}</button></p>
+        </form>
+      )}
+    </main>
+  );
+}

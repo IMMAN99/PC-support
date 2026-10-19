@@ -35,6 +35,7 @@ const MATRIX: Record<string, Record<Persona, number>> = {
   "GET /api/technician/dashboard":                       row(401, 403, 200, 403, 403),
   "GET /api/admin/audit":                                ADMIN_ONLY(200),
   "GET /api/dev/outbox":                                 ADMIN_ONLY(200),
+  "GET /api/dev/outbox/mine":                            row(401, 200, 200, 200, 200),
   "GET /api/admin/applications":                         ADMIN_ONLY(200),
   "GET /api/admin/applications/:id":                     ADMIN_ONLY(404),
   "GET /api/admin/documents/:id":                        ADMIN_ONLY(404),

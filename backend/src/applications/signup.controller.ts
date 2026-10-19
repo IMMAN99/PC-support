@@ -3,6 +3,7 @@ import { Throttle, ThrottlerGuard } from "@nestjs/throttler";
 import { AllowAnonymous } from "@thallesp/nestjs-better-auth";
 import type { Request } from "express";
 import { auth } from "../auth/auth.js";
+import { config } from "../config.js";
 import { writeAudit } from "../audit/audit.js";
 import { POLICIES } from "../declarations/policies.js";
 import { prisma } from "../prisma.js";
@@ -28,7 +29,8 @@ export class SignUpController {
 
     let userId: string;
     try {
-      const res = await auth.api.signUpEmail({ body: { name, email, password } });
+      // the email link verifies on the API, then sends the browser back to the portal
+      const res = await auth.api.signUpEmail({ body: { name, email, password, callbackURL: `${config.portalUrl}/verify` } });
       userId = res.user.id;
     } catch (e) {
       const code = (e as { body?: { code?: string } }).body?.code ?? "";

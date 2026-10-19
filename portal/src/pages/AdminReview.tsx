@@ -1,0 +1,154 @@
+import { useCallback, useEffect, useState } from "react";
+import { Link, useParams } from "react-router";
+import { api, faDate, faDigits } from "../api";
+import { DOCS, itemLabel, SKILLS, STATUS, TOOLS } from "../fa";
+import { ErrorNote, useAction } from "../components/ui";
+
+interface Detail {
+  application: { id: string; userId: string; status: string; submittedAt: string | null; decidedAt: string | null; decisionReason: string | null;
+    requestedItems: string[]; requestMessage: string | null; interviewAt: string | null; interviewOutcome: string | null; interviewNotes: string | null;
+    notes: { id: string; body: string; createdAt: string }[] };
+  user: { id: string; name: string; email: string; emailVerified: boolean; phoneNumber: string | null; phoneNumberVerified: boolean; isSenior: boolean };
+  profile: { skills: string[]; tools: string[]; yearsExperience: number | null; workHistory: string | null; onSite: boolean; serviceArea: string | null;
+    preferredHours: string | null; languages: string[]; bio: string | null } | null;
+  documents: { id: string; type: string; originalName: string; mimeType: string; size: number; createdAt: string; deletedAt: string | null }[];
+  declarations: { key: string; version: string; acceptedAt: string }[];
+  missing: string[]; requestableItems: string[];
+}
+
+const POLICY_TITLE: Record<string, string> = { terms: "شرایط همکاری", privacy: "حریم خصوصی", code_of_conduct: "اصول رفتار حرفه‌ای" };
+const OUTCOME: Record<string, string> = { passed: "قبول", failed: "رد", not_held: "انجام نشده" };
+
+export function AdminReview() {
+  const { id } = useParams();
+  const [d, setD] = useState<Detail | null>(null);
+  const [loadError, setLoadError] = useState<unknown>(null);
+  const act = useAction();
+  const load = useCallback(() => api<Detail>(`/api/admin/applications/${id}`).then(setD).catch(setLoadError), [id]);
+  useEffect(() => { void load(); }, [load]);
+  const [reason, setReason] = useState("");
+  const [items, setItems] = useState<string[]>([]);
+  const [message, setMessage] = useState("");
+  const [interview, setInterview] = useState({ heldAt: "", outcome: "passed", notes: "" });
+  const [note, setNote] = useState("");
+
+  if (loadError) return <main><ErrorNote error={loadError} /></main>;
+  if (!d) return <main><p className="muted">در حال بارگذاری…</p></main>;
+  const a = d.application;
+  const post = (path: string, json: unknown = {}) => act.run(async () => {
+    await api(`/api/admin/applications/${a.id}/${path}`, { method: "POST", json }); setReason(""); await load();
+  });
+
+  return (
+    <main>
+      <p className="small"><Link to="/admin">→ بازگشت به فهرست</Link></p>
+      <div className="spread"><h1>{d.user.name}</h1><span className="badge warn">{STATUS[a.status]}</span></div>
+      <p className="muted small">این بررسی فقط سازگاری مدارک با پروفایل را نشان می‌دهد و استعلام رسمی هویت نیست.</p>
+      <ErrorNote error={act.error} />
+
+      <div className="grid2">
+        <section className="card">
+          <h2>تماس</h2>
+          <p className="mono">{d.user.email} {d.user.emailVerified ? "✓" : "✗"}</p>
+          <p className="mono">{d.user.phoneNumber ?? "—"} {d.user.phoneNumberVerified ? "✓" : "✗"}</p>
+          <p className="muted small">ارسال: {faDate(a.submittedAt)}</p>
+        </section>
+        <section className="card">
+          <h2>پروفایل</h2>
+          {d.profile ? <>
+            <p>مهارت‌ها: {d.profile.skills.map((s) => SKILLS[s]).join("، ") || "—"}</p>
+            <p>ابزارها: {d.profile.tools.map((t) => TOOLS[t]).join("، ") || "—"}</p>
+            <p>سابقه: {d.profile.yearsExperience != null ? `${faDigits(d.profile.yearsExperience)} سال` : "—"}</p>
+            <p>کار حضوری: {d.profile.onSite ? `بله — ${d.profile.serviceArea ?? ""}` : "خیر"}</p>
+            {d.profile.workHistory && <p className="small">سابقهٔ کار: {d.profile.workHistory}</p>}
+            {d.profile.preferredHours && <p className="small">ساعت‌ها: {d.profile.preferredHours}</p>}
+            {d.profile.bio && <p className="small">توضیح: {d.profile.bio}</p>}
+          </> : <p className="muted">هنوز پر نشده.</p>}
+        </section>
+      </div>
+
+      <section className="card">
+        <h2>مدارک</h2>
+        {d.missing.length > 0 && <div className="note warn">کامل نیست: {d.missing.map(itemLabel).join("، ")}</div>}
+        <div className="table-wrap"><table>
+          <thead><tr><th>نوع</th><th>فایل</th><th>حجم</th><th>زمان</th><th></th></tr></thead>
+          <tbody>{d.documents.map((doc) => <tr key={doc.id}>
+            <td>{DOCS[doc.type]}</td><td className="mono">{doc.originalName}</td><td>{faDigits(Math.ceil(doc.size / 1024))} KB</td><td>{faDate(doc.createdAt)}</td>
+            <td>{doc.deletedAt ? <span className="muted small">پاک شده</span> :
+              <a href={`/api/admin/documents/${doc.id}`} target="_blank" rel="noreferrer">مشاهده</a>}</td>
+          </tr>)}</tbody>
+        </table></div>
+        <p className="muted small">هر بار مشاهدهٔ مدرک در گزارش فعالیت ثبت می‌شود.</p>
+      </section>
+
+      <section className="card">
+        <h2>مصاحبه</h2>
+        {a.interviewOutcome && <p>نتیجهٔ ثبت‌شده: {OUTCOME[a.interviewOutcome]} {a.interviewAt && `· ${faDate(a.interviewAt)}`} {a.interviewNotes && `· ${a.interviewNotes}`}</p>}
+        <div className="grid2">
+          <label className="field"><span>زمان مصاحبه</span>
+            <input type="datetime-local" value={interview.heldAt} onChange={(e) => setInterview({ ...interview, heldAt: e.target.value })} /></label>
+          <label className="field"><span>نتیجه</span>
+            <select value={interview.outcome} onChange={(e) => setInterview({ ...interview, outcome: e.target.value })}>
+              {Object.entries(OUTCOME).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
+        </div>
+        <label className="field"><span>یادداشت مصاحبه</span>
+          <textarea value={interview.notes} onChange={(e) => setInterview({ ...interview, notes: e.target.value })} /></label>
+        <button type="button" className="btn-ghost" disabled={act.busy} onClick={() => act.run(async () => {
+          await api(`/api/admin/applications/${a.id}/interview`, { method: "PUT", json: {
+            ...interview, heldAt: interview.heldAt ? new Date(interview.heldAt).toISOString() : null } });
+          await load();
+        })}>ثبت مصاحبه</button>
+      </section>
+
+      <section className="card">
+        <h2>تصمیم</h2>
+        {a.decisionReason && <p className="muted small">آخرین دلیل ثبت‌شده: {a.decisionReason}</p>}
+        {a.status === "submitted" && <button type="button" className="btn-primary" disabled={act.busy} onClick={() => void post("open")}>شروع بررسی</button>}
+        {a.status === "under_review" && <>
+          <div className="row">
+            <button type="button" className="btn-primary" disabled={act.busy} onClick={() => { if (confirm("این کارشناس تأیید شود؟")) void post("approve"); }}>تأیید</button>
+          </div>
+          <h3 style={{ marginTop: 16 }}>درخواست اطلاعات بیشتر</h3>
+          <div className="chips">{d.requestableItems.map((i) => <label key={i} className="chip">
+            <input type="checkbox" checked={items.includes(i)} onChange={() => setItems(items.includes(i) ? items.filter((x) => x !== i) : [...items, i])} />{itemLabel(i)}</label>)}</div>
+          <label className="field" style={{ marginTop: 10 }}><span>پیام برای کارشناس</span>
+            <textarea value={message} onChange={(e) => setMessage(e.target.value)} /></label>
+          <button type="button" className="btn-ghost" disabled={act.busy} onClick={() => void post("request-info", { items, message })}>فرستادن درخواست</button>
+        </>}
+        {["under_review", "approved", "suspended"].includes(a.status) && <>
+          <label className="field" style={{ marginTop: 16 }}><span>دلیل (برای رد، تعلیق یا لغو لازم است؛ به کارشناس نشان داده می‌شود)</span>
+            <textarea value={reason} onChange={(e) => setReason(e.target.value)} /></label>
+          <div className="row">
+            {a.status === "under_review" && <button type="button" className="btn-danger" disabled={act.busy} onClick={() => void post("reject", { reason })}>رد</button>}
+            {a.status === "approved" && <button type="button" className="btn-danger" disabled={act.busy} onClick={() => void post("suspend", { reason })}>تعلیق</button>}
+            {a.status === "suspended" && <button type="button" className="btn-primary" disabled={act.busy} onClick={() => void post("reinstate")}>بازگرداندن</button>}
+            {["approved", "suspended"].includes(a.status) && <button type="button" className="btn-danger" disabled={act.busy}
+              onClick={() => { if (confirm("همکاری برای همیشه لغو شود؟")) void post("revoke", { reason }); }}>لغو همکاری</button>}
+          </div>
+        </>}
+        {a.status === "approved" && <div className="row" style={{ marginTop: 16 }}>
+          <span>سطح: {d.user.isSenior ? "کارشناس ارشد" : "کارشناس"}</span>
+          <button type="button" className="btn-ghost" disabled={act.busy} onClick={() => act.run(async () => {
+            await api(`/api/admin/technicians/${a.userId}/senior`, { method: "POST", json: { isSenior: !d.user.isSenior } }); await load();
+          })}>{d.user.isSenior ? "برداشتن سطح ارشد" : "ارشد کردن"}</button>
+        </div>}
+      </section>
+
+      <section className="card">
+        <h2>یادداشت‌های داخلی</h2>
+        <p className="muted small">فقط مدیرها می‌بینند.</p>
+        <ul>{a.notes.map((n) => <li key={n.id}>{n.body} <span className="muted small">· {faDate(n.createdAt)}</span></li>)}</ul>
+        <label className="field"><span className="sr-only">یادداشت جدید</span>
+          <textarea value={note} onChange={(e) => setNote(e.target.value)} placeholder="یادداشت جدید…" /></label>
+        <button type="button" className="btn-ghost" disabled={act.busy || !note.trim()} onClick={() => act.run(async () => {
+          await api(`/api/admin/applications/${a.id}/notes`, { method: "POST", json: { body: note } }); setNote(""); await load();
+        })}>افزودن یادداشت</button>
+      </section>
+
+      <section className="card">
+        <h2>پذیرش متن‌ها</h2>
+        <ul className="small">{d.declarations.map((x, i) => <li key={i}>{POLICY_TITLE[x.key] ?? x.key} · <span className="mono">{x.version}</span> · {faDate(x.acceptedAt)}</li>)}</ul>
+      </section>
+    </main>
+  );
+}

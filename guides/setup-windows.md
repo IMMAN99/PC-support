@@ -1,4 +1,4 @@
-# Backend setup on Windows 11 (S2)
+# Backend setup on Windows 11 (S2–S3)
 
 This runs the Poshtiban PC API on **your computer only** (`http://127.0.0.1:3000`). Nothing is published and nothing is sent by email or SMS.
 
@@ -49,7 +49,7 @@ npm run build
 npm test
 ```
 
-Expected: `# pass 34` and `# fail 0` (34 checks). The tests only touch `poshtiban_test`.
+Expected: `# fail 0` (204 checks after S3). The tests only touch `poshtiban_test` and `backend\storage\test-private`.
 
 ## 6. Create the first admin
 
@@ -65,11 +65,11 @@ Type the email, a name and a password of at least 12 characters (the password is
 npm start
 ```
 
-Leave the window open. Check in the browser: `http://127.0.0.1:3000/health` shows `{"status":"ok"}`. To stop, press **Ctrl + C** in that window.
+Leave the window open. Check in the browser: `http://127.0.0.1:3000/api/health` shows `{"status":"ok"}`. To stop, press **Ctrl + C** in that window.
 
 ## 8. Admin sign-in with TOTP (manual check)
 
-There are no portal pages yet (they come in S3), so this check uses PowerShell while the API is running (step 7) in another window. You need an authenticator app (for example Google Authenticator, Microsoft Authenticator or Aegis).
+**Easier since S3:** use the portal instead — see [`guides/portal.md`](portal.md); signing in as admin there walks you through TOTP with a QR code. The PowerShell steps below still work. They need the API running (step 7) in another window. You need an authenticator app (for example Google Authenticator, Microsoft Authenticator or Aegis).
 
 ```powershell
 $o = @{ Origin = "http://127.0.0.1:5173" }
@@ -80,7 +80,7 @@ $base = "http://127.0.0.1:3000"
 Invoke-RestMethod "$base/api/auth/sign-in/email" -Method Post -WebSession $s -Headers $o -ContentType "application/json" -Body (@{ email = "YOUR_EMAIL"; password = "YOUR_PASSWORD" } | ConvertTo-Json)
 
 # Admin pages are locked until TOTP is on (expect 403 TOTP_REQUIRED)
-try { Invoke-RestMethod "$base/admin/audit" -WebSession $s } catch { $_.ErrorDetails.Message }
+try { Invoke-RestMethod "$base/api/admin/audit" -WebSession $s } catch { $_.ErrorDetails.Message }
 
 # Switch on TOTP: prints a link that contains "secret=..."
 $e = Invoke-RestMethod "$base/api/auth/two-factor/enable" -Method Post -WebSession $s -Headers $o -ContentType "application/json" -Body (@{ password = "YOUR_PASSWORD" } | ConvertTo-Json)
@@ -93,7 +93,7 @@ Add the account to your authenticator app by typing the `secret` value from that
 Invoke-RestMethod "$base/api/auth/two-factor/verify-totp" -Method Post -WebSession $s -Headers $o -ContentType "application/json" -Body (@{ code = "123456" } | ConvertTo-Json)
 
 # Now the audit log opens
-Invoke-RestMethod "$base/admin/audit" -WebSession $s | Select-Object -First 5
+Invoke-RestMethod "$base/api/admin/audit" -WebSession $s | Select-Object -First 5
 ```
 
 From now on, signing in with the password returns `twoFactorRedirect: True`, and the session only opens after `verify-totp` with a current code.
