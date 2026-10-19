@@ -79,19 +79,13 @@ async def main():
               and "weekdayIdx === 5 || weekdayIdx === 6" in info_hours["cal"]
               and "زمان انتخابی صرفاً پیشنهادی است" in info_hours["modalCopy"]
               and "رزرو قطعی یا اعلام دسترس‌پذیری نیست" in info_hours["modalCopy"]
-              and all(x in info_hours["modalCopy"] for x in ("بازهٔ اول", "بازهٔ دوم"))
-              and not any(x in info_hours["modalCopy"] for x in ("۱۰:۰۰", "۱۴:۰۰", "۱۷:۰۰")),
+              and all(x in info_hours["modalCopy"] for x in ("صبح، ۱۰ تا ۱۳", "بعدازظهر، ۱۴ تا ۱۷")),
               "F-03  قواعد داخلی تقویم حفظ‌اند؛ بازه‌ها پیشنهاد محلی‌اند، نه ساعت پذیرش یا دسترس‌پذیری قطعی",
               f"intake={shop.get('intake')} weekdays={len(shop.get('weekdays', []))} · notice present={('رزرو قطعی یا اعلام دسترس‌پذیری نیست' in info_hours['modalCopy'])}")
-        # Shift values remain internal UI logic, not a public coverage or response-time promise.
-        shifts = remote.get("shifts", [])
-        coverage_ok = (len(shifts) >= 3 and all(len(x.get("days", [])) == 7 for x in shifts))
-        check(coverage_ok and remote.get("responseTargetMin") is None
-              and "اعلام نشده" in str(remote.get("coverageLabel", "")),
-              "REMOTE-01  قواعد زمانی داخلی حفظ‌اند و پوشش/زمان پاسخ‌گوییِ کسب‌وکار اعلام نمی‌شود",
-              f"{len(shifts)} local shifts, target={remote.get('responseTargetMin')}, label={remote.get('coverageLabel')}")
-
-        # Exercise the deterministic local indicator without treating it as actual staffing/availability.
+        # S1 (T-17, A-22): the fake shift roster is gone; with no server the status is "unknown" at any hour.
+        check(info_hours["remote"] is None,
+              "REMOTE-01  فهرست شیفت ساختگی حذف شده است (REMOTE_SUPPORT وجود ندارد)",
+              f"REMOTE_SUPPORT={'present' if info_hours['remote'] is not None else 'absent'}")
         hours_check = await pg.evaluate("""() => {
             const Real = Date, out = [];
             const probes = ['2026-10-07T00:30:00Z','2026-10-07T05:00:00Z','2026-10-07T09:30:00Z',
@@ -102,31 +96,44 @@ async def main():
                 window.Date = FakeDate;
                 const p = renderPresence();
                 window.Date = Real;
-                out.push({ iso, count: p.count, online: p.online,
+                out.push({ iso, count: p.count, state: p.state,
                            badge: (document.getElementById('shopHoursStatusText')||{}).textContent.trim() });
             }
+            return { out, roster: typeof getOnlineTechs !== 'undefined', initial: PRESENCE_ONLINE };
+        }""")
+        check(hours_check["initial"] is None and not hours_check["roster"]
+              and all(r["state"] == "unknown" and r["count"] is None and r["badge"] == "وضعیت در دسترس نیست"
+                      for r in hours_check["out"]),
+              "REMOTE-01  بدون سرور، در هر شش زمان آزمون وضعیت خاکستری «وضعیت در دسترس نیست» است",
+              "; ".join(f"{r['iso'][11:16]}Z→{r['state']} / {r['badge']}" for r in hours_check["out"]))
+
+        # The three badge states (S5 feeds the number; here it is set directly), then back to unknown.
+        states = await pg.evaluate("""() => {
+            const read = () => {
+                const b = document.getElementById('liveWorkStatusBadge');
+                return { text: document.getElementById('shopHoursStatusText').textContent.trim(),
+                         cls: b.className, title: b.getAttribute('title') || '', aria: b.getAttribute('aria-label') || '',
+                         sec: document.getElementById('remoteSectionCountLabel').textContent.trim(),
+                         hero: (document.getElementById('alLiveText')||{}).textContent || '',
+                         heroState: (document.getElementById('alLiveDot')||{dataset:{}}).dataset.state };
+            };
+            const out = {};
+            setPresenceOnline(3); out.online = read();
+            setPresenceOnline(0); out.offline = read();
+            setPresenceOnline(-1); out.invalid = read();
+            setPresenceOnline(null); out.unknown = read();
             return out;
         }""")
-        local_flags = all(isinstance(r["online"], bool) and r["count"] > 0 for r in hours_check)
-        neutral_labels = all("اعلام نشده" in r["badge"] for r in hours_check)
-        check(local_flags and neutral_labels,
-              "REMOTE-01  نشانگر محلی در شش زمان آزمون اجرا می‌شود؛ متن وضعیت همچنان نامشخص است",
-              "; ".join(f"{r['iso'][11:16]}Z→{r['count']} / {r['badge']}" for r in hours_check))
-
-        # The local manual override must not change the neutral user-facing status copy.
-        offline_mode = await pg.evaluate("""() => {
-            const keep = REMOTE_SUPPORT.manualOverride;
-            REMOTE_SUPPORT.manualOverride = 'offline';
-            const p = renderPresence();
-            const badge = (document.getElementById('shopHoursStatusText')||{}).textContent.trim();
-            REMOTE_SUPPORT.manualOverride = keep;
-            renderPresence();
-            return { online: p.online, count: p.count, badge };
-        }""")
-        check((not offline_mode["online"]) and offline_mode["count"] == 0
-              and "اعلام نشده" in offline_mode["badge"],
-              "REMOTE-01  override محلیِ offline وضعیت تجاریِ تأییدنشده‌ای نمایش نمی‌دهد",
-              f"badge=«{offline_mode['badge'][:40]}»")
+        st_on, st_off, st_bad, st_unk = states["online"], states["offline"], states["invalid"], states["unknown"]
+        check(st_on["text"] == "۳ آنلاین" and "emerald" in st_on["cls"] and st_on["heroState"] == "online"
+              and st_on["sec"] == "۳ کارشناس آنلاین" and "۳ آنلاین" in st_on["aria"]
+              and st_off["text"] == "۰ آنلاین" and "pres-off" in st_off["cls"] and st_off["heroState"] == "offline"
+              and "در صف" in st_off["title"]
+              and st_bad["text"] == "وضعیت در دسترس نیست"
+              and st_unk["text"] == "وضعیت در دسترس نیست" and "emerald" not in st_unk["cls"]
+              and st_unk["heroState"] == "unknown" and "شبانه‌روزی" not in st_unk["hero"],
+              "REMOTE-01  سه حالت نشان: سبز «N آنلاین»، قرمز «۰ آنلاین»، خاکستری «وضعیت در دسترس نیست»",
+              f"on=«{st_on['text']}» off=«{st_off['text']}» invalid=«{st_bad['text']}» unknown=«{st_unk['text']}»")
 
         # remote request form: fields exist, idempotent accept-path saves a ticket
         form_ok = await pg.evaluate("""() => {
@@ -202,7 +209,7 @@ async def main():
             const badge = document.getElementById('shopHoursStatusText');
             const badgeControl = document.getElementById('liveWorkStatusBadge');
             const badgeLong = document.getElementById('shopHoursStatusTextLong');
-            const navRemote = [...document.querySelectorAll('nav a')].find(a => a.textContent.includes('راهنمایی از راه دور'));
+            const navRemote = [...document.querySelectorAll('nav a')].find(a => a.textContent.includes('پشتیبانی ریموت'));
             const strip = document.getElementById('heroStatusStrip');
             const boxes = strip ? [...strip.children].map(el => ({
                 tone: el.getAttribute('data-tone') || '',
@@ -226,15 +233,15 @@ async def main():
               "R2-01  تیتر اصلی بدون «،» و «.» انتهایی", f"«{r2['h1']}»")
         # item 2 — the indicator may retain its local color logic, but its text no longer
         # asserts a live count or response-time promise.
-        check(r2["badge"] == "اعلام نشده" and "اعلام نشده" in r2["badgeTitle"]
-              and "اعلام نشده" in r2["badgeAria"]
+        check(r2["badge"] == "وضعیت در دسترس نیست" and r2["badgeTitle"] == "وضعیت کارشناس‌ها فعلاً معلوم نیست"
+              and "وضعیت در دسترس نیست" in r2["badgeAria"]
               and "۱۵ دقیقه" not in r2["heroText"] and not r2["staleIds"],
-              "R2-02  وضعیت پاسخ‌گویی و زمان آن اعلام‌نشده است؛ شناسه‌های قدیمی هیرو برنگشته‌اند",
+              "R2-02  بدون سرور، نشان وضعیت خاکستری «وضعیت در دسترس نیست» است؛ شناسه‌های قدیمی هیرو برنگشته‌اند",
               f"badge=«{r2['badge']}» title=«{r2['badgeTitle'][:40]}…» stale={r2['staleIds']}")
         # item 3 — neutral navigation/CTA labels distinguish the guidance section and its action.
-        check(r2["navRemoteText"] == "راهنمایی از راه دور" and not r2["navRemoteDot"]
-              and any("درخواست راهنمایی از راه دور" in t for t in r2["headerBtn"]),
-              "R2-03  لینک راهنمایی از راه دور بدون نقطه و CTA هدر با برچسب خنثی",
+        check(r2["navRemoteText"] == "پشتیبانی ریموت" and not r2["navRemoteDot"]
+              and any("درخواست ریموت" in t for t in r2["headerBtn"]),
+              "R2-03  لینک «پشتیبانی ریموت» بدون نقطهٔ سبز و CTA هدر «درخواست ریموت»",
               f"nav=«{r2['navRemoteText']}» greenDot={r2['navRemoteDot']}")
         # item 4 — AI first: nav, hero CTA, header action, launcher, footer, FAQ, section order
         ai_first = (bool(r2["nav"]) and "عیب‌یاب هوشمند" in r2["nav"][0]
@@ -242,7 +249,7 @@ async def main():
                     and bool(r2["headerBtn"]) and "مشاور" in r2["headerBtn"][0]
                     and "toggleAiDrawer" in r2["launcherOnclick"]
                     and "عیب‌یاب هوشمند" in r2["footerFirst"]
-                    and "دستیار هوش مصنوعی" in r2["faqFirst"]
+                    and "عیب‌یاب هوشمند" in r2["faqFirst"]
                     and r2["sections"].index("ai-diagnostic") < r2["sections"].index("remote-support"))
         check(ai_first,
               "R2-04  عیب‌یاب هوشمند در ناوبری، CTA، هدر، دکمهٔ شناور، فوتر و FAQ در اولویت است",
@@ -251,18 +258,18 @@ async def main():
               f"sections={r2['sections'][:2]}")
         # item 6 — no unverified business hours are printed in the visible page copy.
         body_text = await pg.evaluate("() => document.body.innerText")
-        time_claims = ("۹:۳۰", "09:30", "۱۰:۰۰", "10:00", "۱۷:۰۰", "17:00")
-        check(not any(token in body_text for token in time_claims)
-              and "زمان پذیرش حضوری اعلام نشده" in body_text
-              and "زمان پاسخ‌گویی اعلام نشده" in body_text,
-              "R2-06  متن دیداری ساعت/زمان پاسخ را اعلام‌نشده نشان می‌دهد و ساعت کسب‌وکار نمی‌سازد",
-              f"timeClaims={[token for token in time_claims if token in body_text]}")
+        # S1 (A-29): the confirmed office hours are shown; no other hours and no 24-hour expert claim.
+        stale_claims = ("۹:۳۰", "09:30", "پشتیبانی ریموت شبانه‌روزی", "کارشناس آنلاین داری", "۱۵ دقیقه")
+        check(not any(token in body_text for token in stale_claims)
+              and "شنبه تا چهارشنبه" in body_text and "۱۰:۰۰" in body_text and "۱۷:۰۰" in body_text,
+              "R2-06  ساعت کاری تأییدشدهٔ دفتر (شنبه تا چهارشنبه ۱۰ تا ۱۷) دیده می‌شود؛ ادعای کارشناس شبانه‌روزی نیست",
+              f"stale={[token for token in stale_claims if token in body_text]}")
         # item 7 — the hero status row remains two separate, visually differentiated information boxes.
         boxed = (len(r2["boxes"]) == 2
                  and {b["tone"] for b in r2["boxes"]} == {"intake", "remote"}
                  and r2["boxes"][0]["border"] != r2["boxes"][1]["border"]
-                 and any("پذیرش حضوری" in b["text"] for b in r2["boxes"])
-                 and any("از راه دور" in b["text"] for b in r2["boxes"])
+                 and any("ساعت کاری دفتر" in b["text"] for b in r2["boxes"])
+                 and any("پشتیبانی ریموت" in b["text"] for b in r2["boxes"])
                  and all(b["bg"].startswith("rgba") for b in r2["boxes"]))
         check(boxed, "R2-07  نوار هیرو دو باکس اطلاعاتیِ رنگ‌مایه‌دار و مستقل دارد",
               " · ".join(f"«{b['text'][:24]}» {b['border']}" for b in r2["boxes"]))
@@ -383,27 +390,45 @@ async def main():
               f"{fo['withClass']}/{fo['total']} کلاس focus، قاعدهٔ سراسری={fo['global']}")
 
         # ---------- F-10: calendar contrast ----------
+        # Measured against the real (composited) background, in both themes. The old check composited
+        # the dark-theme colour onto white, so it failed whenever the audit ran after sunset.
         ct = await pg.evaluate("""() => {
             openBookingModal(); goToBookingStep(2);
             const parse = c => (c.match(/[\\d.]+/g) || []).map(Number);
-            const comp = (fg, bg) => { const [r,g,b,a=1] = fg;
+            const over = (fg, bg) => { const [r,g,b,a=1] = fg;
                 return [r*a + bg[0]*(1-a), g*a + bg[1]*(1-a), b*a + bg[2]*(1-a)]; };
+            const backdrop = el => {            // composite ancestor backgrounds up to the first opaque one
+                const layers = [];
+                for (let n = el; n; n = n.parentElement) {
+                    const c = parse(getComputedStyle(n).backgroundColor);
+                    if (c.length >= 3 && (c[3] === undefined || c[3] > 0)) { layers.push(c); if (c[3] === undefined || c[3] >= 1) break; }
+                }
+                let base = document.documentElement.classList.contains('dark') ? [0,0,0] : [255,255,255];
+                for (const c of layers.reverse()) base = over(c, base);
+                return base;
+            };
             const lum = ([r,g,b]) => { const f = v => { v /= 255;
                 return v <= .03928 ? v/12.92 : Math.pow((v+.055)/1.055, 2.4); };
                 return .2126*f(r) + .7152*f(g) + .0722*f(b); };
             const ratio = (a, b) => { const L1 = lum(a), L2 = lum(b);
                 return (Math.max(L1,L2)+.05) / (Math.min(L1,L2)+.05); };
-            const white = [255,255,255], out = {};
-            const dis = document.querySelector('.cal-day-cell-disabled');
-            const off = document.querySelector('.cal-day-cell-off');
-            if (dis) out.disabled = Math.round(ratio(comp(parse(getComputedStyle(dis).color), white), white)*100)/100;
-            if (off) out.off      = Math.round(ratio(comp(parse(getComputedStyle(off).color), white), white)*100)/100;
+            const measure = () => { const out = {};
+                for (const [k, sel] of [['disabled', '.cal-day-cell-disabled'], ['off', '.cal-day-cell-off']]) {
+                    const el = document.querySelector(sel); if (!el) continue;
+                    const bg = backdrop(el);
+                    out[k] = Math.round(ratio(over(parse(getComputedStyle(el).color), bg), bg) * 100) / 100;
+                } return out; };
+            const root = document.documentElement, wasDark = root.classList.contains('dark');
+            root.classList.remove('dark'); const light = measure();
+            root.classList.add('dark');    const dark = measure();
+            root.classList.toggle('dark', wasDark);
             closeBookingModal();
-            return out;
+            return { light, dark };
         }""")
-        worst = min(v for v in ct.values()) if ct else 0
-        check(worst >= 4.5, "F-10  کنتراست تاریخ‌های غیرفعال/تعطیل ≥ ۴.۵:۱ (ترکیب‌شده روی پس‌زمینه)",
-              f"disabled={ct.get('disabled')}:1  off={ct.get('off')}:1")
+        vals = [v for theme in ct.values() for v in theme.values()]
+        worst = min(vals) if len(vals) == 4 else 0
+        check(worst >= 4.5, "F-10  کنتراست تاریخ‌های غیرفعال/تعطیل ≥ ۴.۵:۱ روی پس‌زمینهٔ واقعی، در هر دو تم",
+              f"light disabled={ct['light'].get('disabled')} off={ct['light'].get('off')} · dark disabled={ct['dark'].get('disabled')} off={ct['dark'].get('off')}")
 
         # ---------- F-06: keyboard operation of cards + drop zone ----------
         kbd = await pg.evaluate("""() => {
@@ -535,9 +560,11 @@ async def main():
             if w != 390:
                 await pg.set_viewport_size({"width": w, "height": 844})
                 await pg.wait_for_timeout(300)
-            await pg.evaluate("window.scrollTo(0, 0)")
+            # instant: the page uses scroll-behavior:smooth, so a plain scrollTo could still be mid-animation
+            await pg.evaluate("window.scrollTo({ top: 0, behavior: 'instant' })")
             await pg.wait_for_timeout(500)
             top_hits[w] = await pg.evaluate(r"""() => {
+                if (window.scrollY > 2) return ['scrollY=' + Math.round(window.scrollY)];
                 const wrap = document.getElementById('aiFloatingLauncher');
                 if (getComputedStyle(wrap).opacity === '0') return [];
                 const a = document.getElementById('aiFloatingLauncherBtn').getBoundingClientRect();
@@ -586,8 +613,8 @@ async def main():
                     return last ? (last.id || last.tagName) : ''; })()
             };
         }""")
-        check(r3["nav"] and any("مقایسهٔ سرعت SSD" in t for t in r3["nav"])
-              and any("درخواست راهنمایی از راه دور" in t for t in r3["headerAll"])
+        check(r3["nav"] and any("مقایسهٔ سرعت هارد" in t for t in r3["nav"])
+              and any("درخواست ریموت" in t for t in r3["headerAll"])
               and r3["themeLast"] == "themeToggleBtn",
               "R3-01  ناوبری، CTA راهنمایی از راه دور و کنترل تم در ترتیب مورد انتظارند",
               f"nav={r3['nav']} · last={r3['themeLast']}")
@@ -670,11 +697,9 @@ async def main():
                      ticketOther: t.otherService || '', services: t.services || [],
                      bookingHeading, bookingIntro, bookingCount };
         }""")
-        check(bk["bookingHeading"] == "انتخاب موضوع درخواست"
-              and "یک یا چند موضوع" in bk["bookingIntro"]
+        check(bk["bookingHeading"] == "چه کاری لازم داری؟"
               and "درخواست فقط در همین مرورگر ذخیره می‌شود" in bk["bookingIntro"]
-              and "این انتخاب ارائهٔ خدمت یا رزرو را تأیید نمی‌کند" in bk["bookingIntro"]
-              and "موضوع" in bk["bookingCount"],
+              and "مورد" in bk["bookingCount"],
               "R3-05 پ  متن فرم، انتخاب موضوع محلی را از ارائهٔ خدمت/رزرو واقعی جدا می‌کند",
               f"heading=«{bk['bookingHeading']}» · intro=«{bk['bookingIntro']}» · count=«{bk['bookingCount']}»")
         check(len(bk["cards"]) == 5 and "serviceCard_other" in bk["cards"] and bk["opened"],
@@ -1122,8 +1147,8 @@ async def main():
             sweep_seen[w] = row
             nav_ok = row["navVisible"] if w >= 1024 else row["menuVisible"]
             last_ok = row["lastControl"] == "themeToggleBtn"
-            expected_cta = "راهنمایی" if w < 430 else "درخواست راهنمایی از راه دور"
-            cta_ok = (row["ctaLabel"] == "درخواست راهنمایی از راه دور" and row["ctaText"] == expected_cta
+            expected_cta = "ریموت" if w < 430 else "درخواست ریموت"
+            cta_ok = (row["ctaLabel"] == "درخواست پشتیبانی ریموت" and row["ctaText"] == expected_cta
                       and row["ctaFullVisible"] == (w >= 430) and row["ctaCompactVisible"] == (w < 430))
             theme_ok = row["themeVisible"] and "تم فعلی" in row["themeLabel"]
             if (row["overflow"] > 1 or row["clipped"] or row["docOverflow"] > 1 or not row["ctaVisible"]
@@ -1262,20 +1287,20 @@ async def main():
         await pg.reload(wait_until="load")
         await pg.wait_for_timeout(350)
         pre = await pg.evaluate("""() => {
-            const el = document.querySelector('#plans .rise');
+            const el = document.querySelector('#faq .rise');
             return { js: document.documentElement.classList.contains('js'),
                      has: !!el, op: el ? parseFloat(getComputedStyle(el).opacity) : -1 };
         }""")
-        await pg.evaluate("document.getElementById('plans').scrollIntoView({ block: 'center' })")
+        await pg.evaluate("document.getElementById('faq').scrollIntoView({ block: 'center' })")
         try:
             await pg.wait_for_function(
-                "() => { const el = document.querySelector('#plans .rise'); "
+                "() => { const el = document.querySelector('#faq .rise'); "
                 "return el && el.classList.contains('in') && parseFloat(getComputedStyle(el).opacity) > 0.9; }",
                 timeout=6000)
             revealed, detail = True, "پنهان پیش از اسکرول → نمایان پس از اسکرول"
         except Exception as exc:   # noqa: BLE001
             revealed, detail = False, f"نمایان نشد: {type(exc).__name__}"
-        post = await pg.evaluate("() => { const el = document.querySelector('#plans .rise'); return el ? parseFloat(getComputedStyle(el).opacity) : -1; }")
+        post = await pg.evaluate("() => { const el = document.querySelector('#faq .rise'); return el ? parseFloat(getComputedStyle(el).opacity) : -1; }")
         check(pre["js"] and pre["has"] and pre["op"] < 0.5 and revealed and post > 0.9,
               "D-02  ورود نرم اسکرولی: پنهانِ اولیه → نمایانِ یک‌باره با اسکرول",
               f"js={pre['js']} opacity پیش={pre['op']} پس={post:.2f} · {detail}")
@@ -1284,7 +1309,7 @@ async def main():
         await pg.reload(wait_until="load")
         await pg.wait_for_timeout(250)
         rm = await pg.evaluate("""() => {
-            const el = document.querySelector('#plans .rise');
+            const el = document.querySelector('#faq .rise');
             return { js: document.documentElement.classList.contains('js'),
                      op: el ? parseFloat(getComputedStyle(el).opacity) : -1 };
         }""")
@@ -1306,23 +1331,21 @@ async def main():
               "D-04  هالهٔ گوشهٔ کارت‌ها فعال است (عیب‌یاب، Care Pro)",
               f"عیب‌یاب={halo['diag']} ({halo['diagPos']}) · Pro={halo['pro']} ({halo['proPos']})")
 
-        # D-09 — the legacy local flag still controls indicator styling; this is not evidence of actual availability.
+        # D-09 — every presence dot follows the same state: green pulses, red and grey do not.
         dots = await pg.evaluate("""() => {
-            const keep = REMOTE_SUPPORT.manualOverride;
             const snap = id => { const el = document.getElementById(id); return el ? el.className : ''; };
             const ids = ['shopHoursStatusDot', 'remoteSectionDot', 'drawerPresenceDot'];
-            REMOTE_SUPPORT.manualOverride = 'offline'; renderPresence();
-            const off = ids.map(snap);
-            REMOTE_SUPPORT.manualOverride = 'online';  renderPresence();
-            const on  = ids.map(snap);
-            REMOTE_SUPPORT.manualOverride = keep;      renderPresence();
-            return { off, on };
+            setPresenceOnline(0); const off = ids.map(snap);
+            setPresenceOnline(2); const on  = ids.map(snap);
+            setPresenceOnline(null); const unk = ids.map(snap);
+            return { off, on, unk };
         }""")
-        off_ok = all(('amber' in c) and ('animate-pulse' not in c) for c in dots["off"])
+        off_ok = all(('rose' in c) and ('animate-pulse' not in c) for c in dots["off"])
         on_ok  = all(('emerald' in c) and ('animate-pulse' in c) for c in dots["on"])
-        check(off_ok and on_ok,
-              "D-09  سبک نشانگر از پرچم محلی تبعیت می‌کند (کهربایی/سبز)؛ متن وضعیت ادعای دسترسی نمی‌کند",
-              f"offline={[('amber' in c, 'pulse' in c) for c in dots['off']]} · online={[('emerald' in c, 'pulse' in c) for c in dots['on']]}")
+        unk_ok = all(('neutral' in c) and ('animate-pulse' not in c) for c in dots["unk"])
+        check(off_ok and on_ok and unk_ok,
+              "D-09  نقطه‌های وضعیت با هم هماهنگ‌اند: سبز (پالس)، قرمز و خاکستری (بدون پالس)",
+              f"off={[('rose' in c) for c in dots['off']]} · on={[('emerald' in c, 'pulse' in c) for c in dots['on']]} · unknown={[('neutral' in c) for c in dots['unk']]}")
         # Source-level guard: static amber/gray indicators must not carry a pulse class.
         src_dots = SOURCE_HTML.read_text(encoding="utf-8")
         bad_dots = [c for c in re.findall(r'class="([^"]*animate-(?:pulse|ping)[^"]*)"', src_dots)
@@ -1335,6 +1358,8 @@ async def main():
         await pg.emulate_media(reduced_motion="no-preference")
         await pg.reload(wait_until="load")
         await pg.wait_for_timeout(250)
+        # S1 hides Care Plans (data-feature="plans"); its card styles are still shipped, so reveal it only for these hover checks.
+        await pg.evaluate("document.getElementById('plans').removeAttribute('data-feature')")
         card = pg.locator("#plans .grid > div").first
         await card.scroll_into_view_if_needed()
         await pg.wait_for_timeout(450)
@@ -1356,6 +1381,7 @@ async def main():
         check(size_after > size_before + 10,
               "D-04  هالهٔ کارت در هاور بازتر می‌شود (بدون پرش)",
               f"background-size {size_before:.0f}% → {size_after:.0f}%")
+        await pg.evaluate("document.getElementById('plans').setAttribute('data-feature', 'plans')")
 
         # D-10 — زبان واحد دکمه‌های اصلی: هاور ≈۱٫۰۲
         # پوشش از روی «خودِ سلکتورِ استایل‌شیت» سنجیده می‌شود (نه یک سلکتور موازیِ تست):
@@ -1431,25 +1457,25 @@ async def main():
               "S3-02  ساعت نمایشی به‌روز می‌شود و از رقم‌های فارسی استفاده می‌کند",
               f"«{t1}» → «{t2}»")
 
-        # S3-03 — exercise the legacy local flag while ensuring the displayed status stays neutral.
+        # S3-03 — the hero live panel follows the same three presence states (C-208).
         live = await pg.evaluate("""() => {
             const d = document.getElementById('alLiveDot'), t = document.getElementById('alLiveText');
             const sample = () => ({ cls: d.className, st: d.dataset.state, bg: getComputedStyle(d).backgroundColor,
-                                   animation: getComputedStyle(d).animationName, tx: t.textContent });
-            const keep = REMOTE_SUPPORT.manualOverride;
-            REMOTE_SUPPORT.manualOverride = 'offline'; renderPresence();
-            const off = sample();
-            REMOTE_SUPPORT.manualOverride = 'online';  renderPresence();
-            const on  = sample();
-            REMOTE_SUPPORT.manualOverride = keep;      renderPresence();
-            return { off, on };
+                                   tx: t.textContent });
+            const initial = sample();
+            setPresenceOnline(0); const off = sample();
+            setPresenceOnline(4); const on  = sample();
+            setPresenceOnline(null); window.alRenderLive(); const unk = sample();
+            return { initial, off, on, unk };
         }""")
-        check(live["off"]["st"] == "queue" and live["off"]["bg"] == "rgb(245, 158, 11)"
-              and "pulse" not in live["off"]["cls"] and "اعلام نشده" in live["off"]["tx"]
+        check(live["initial"]["st"] == "unknown" and live["initial"]["tx"] == "وضعیت کارشناس‌ها فعلاً معلوم نیست"
+              and live["off"]["st"] == "offline" and live["off"]["bg"] == "rgb(225, 29, 72)"
+              and "pulse" not in live["off"]["cls"] and live["off"]["tx"].startswith("۰ کارشناس آنلاین")
               and live["on"]["st"] == "online" and live["on"]["bg"] == "rgb(16, 185, 129)"
-              and "pulse" in live["on"]["cls"] and "اعلام نشده" in live["on"]["tx"],
-              "S3-03  پرچم داخلی سبک نقطه را عوض می‌کند، اما متن وضعیت در هر دو حالت خنثی می‌ماند",
-              f"off: {live['off']['st']} «{live['off']['tx'][:34]}» · local-on: {live['on']['st']} «{live['on']['tx'][:34]}»")
+              and "pulse" in live["on"]["cls"] and live["on"]["tx"].startswith("۴ کارشناس آنلاین")
+              and live["unk"]["st"] == "unknown" and "pulse" not in live["unk"]["cls"],
+              "S3-03  پنل زندهٔ هیرو سه حالت دارد؛ پیش‌فرض (بدون سرور) خاکستری و بدون ادعای دسترسی است",
+              f"initial «{live['initial']['tx'][:34]}» · off «{live['off']['tx'][:30]}» · on «{live['on']['tx'][:30]}»")
 
         # S3-04 — شمارندهٔ اعداد: مقدار میانی دیده می‌شود و مقدار نهایی درست می‌نشیند
         await pg.reload(wait_until="load"); await pg.wait_for_timeout(120)
@@ -1723,6 +1749,112 @@ async def main():
         await pg.emulate_media(reduced_motion="reduce")
 
 
+        # ==================== S1 — honest public site (copy register, hidden features, U-1, D-06) ====================
+        await pg.set_viewport_size({"width": 1440, "height": 900})
+        await pg.reload(wait_until="load"); await pg.wait_for_timeout(250)
+        s1 = await pg.evaluate(r"""() => {
+            const shown = el => !!el && el.getClientRects().length > 0 && getComputedStyle(el).visibility !== 'hidden';
+            const any = sel => [...document.querySelectorAll(sel)];
+            const office = document.getElementById('officeCard');
+            const tel = office ? office.querySelector('a[href^="tel:"]') : null;
+            return {
+                plansShown: shown(document.getElementById('plans')),
+                plansLinksShown: any('a[href="#plans"]').filter(shown).length,
+                walletShown: any('[onclick*="openWalletModal"]').filter(shown).length,
+                creditChip: shown(document.getElementById('remoteCreditChip')),
+                messengersShown: any('[data-feature="messengers"]').filter(shown).length,
+                eitaa: !!document.querySelector('a[href*="eitaa"]'),
+                tools: any('#remoteToolSelect-menu [role="option"] > span:first-child').map(b => b.textContent.trim()),
+                remoteChips: (document.querySelector('#remote-support').innerText.match(/RustDesk|TeamViewer/g) || []).length,
+                officeShown: shown(office), officeText: office ? office.innerText.replace(/\s+/g, ' ') : '',
+                tel: tel ? tel.getAttribute('href') : '',
+                warranty: (document.getElementById('warrantyCard') || {}).innerText || '',
+                licenceCards: /کد صنفی|وضعیت مجوز|اطلاعات حریم خصوصی/.test(document.body.innerText),
+                notPossible: shown(document.getElementById('remoteNotPossible'))
+                    && document.getElementById('remoteNotPossible').querySelectorAll('li').length === 7,
+            };
+        }""")
+        check(not s1["plansShown"] and s1["plansLinksShown"] == 0 and s1["walletShown"] == 0 and not s1["creditChip"]
+              and s1["messengersShown"] == 0 and not s1["eitaa"],
+              "S1-01  طرح‌ها، کیف پول/اعتبار و ردیف پیام‌رسان پنهان‌اند و از ناوبری در دسترس نیستند (A-36, A-38)",
+              f"plans={s1['plansShown']} links={s1['plansLinksShown']} wallet={s1['walletShown']} chip={s1['creditChip']} msg={s1['messengersShown']} eitaa={s1['eitaa']}")
+        check(s1["tools"] == ["AnyDesk", "درسان‌دسک (DorsanDesk)", "نمی‌دانم؛ کارشناس راهنمایی‌ام کند"] and s1["remoteChips"] == 0,
+              "S1-01  ابزار ریموت فقط AnyDesk و درسان‌دسک است (A-03)", f"tools={s1['tools']} chips={s1['remoteChips']}")
+        check(s1["officeShown"] and "میدان فاطمی، خیابان پیروزه، کوچه رادافزون (۴.۱)، پلاک ۷۵، واحد اول" in s1["officeText"]
+              and s1["tel"] == "tel:+982188972211" and "۰۲۱-۸۸۹۸۵۹۵۰" in s1["officeText"]
+              and "شنبه تا چهارشنبه، ساعت ۱۰ تا ۱۷" in s1["officeText"]
+              and "گارانتی معتبر شرکت‌های گارانتی" in s1["warranty"] and not s1["licenceCards"],
+              "S1-04  کارت دفتر (نشانی کامل، تلفن قابل لمس، فکس، ساعت) و کارت گارانتی؛ کارت‌های صنفی/مجوز حذف‌اند (A-29, A-30, A-34)",
+              f"tel={s1['tel']} office=«{s1['officeText'][:60]}…»")
+        check(s1["notPossible"], "S1-04  کادر «کی اتصال از راه دور ممکن نیست؟» با ۷ حالت (C-418n)")
+        # The offline preview keeps its own build title, so the published source is checked here.
+        src_head = SOURCE_HTML.read_text(encoding="utf-8")
+        src_title = (re.search(r"<title>(.*?)</title>", src_head) or [None, ""])[1]
+        src_desc = (re.search(r'<meta name="description" content="([^"]*)"', src_head) or [None, ""])[1]
+        check(src_title == "پشتیبان پی‌سی | پشتیبانی رایانه از راه دور و حضوری در تهران"
+              and src_desc.startswith("مشکل رایانه‌ات را با عیب‌یاب هوشمند"),
+              "S1-03  عنوان صفحه و meta description تأییدشده در فایل منبع (C-1801, C-1804)", f"title=«{src_title}»")
+        for label_path, path in (("source", SOURCE_HTML), ("offline", OFFLINE_HTML)):
+            txt = path.read_text(encoding="utf-8")
+            bad_refs = [t for t in ("placehold.co", "poshtibanpc.ir", "og:url") if t in txt]
+            check(not bad_refs, f"S1-03  {label_path}: بدون دامنهٔ بی‌صاحب، og:url و تصویر placehold.co (A-37)", f"found={bad_refs}")
+
+        # U-1 — upload validation: JPG/PNG/WebP ≤ 10 MB; SVG, other types, oversize and corrupt files are refused.
+        up = await pg.evaluate(r"""async () => {
+            const toasts = [];
+            const box = document.getElementById('toastBox');
+            const realToast = window.showToast;
+            window.showToast = m => { toasts.push(m); };
+            const wait = ms => new Promise(r => setTimeout(r, ms));
+            const run = async file => { toasts.length = 0; selectedVisionBase64 = null; processVisionFile(file); await wait(400);
+                                        return { toast: toasts[0] || '', loaded: !!selectedVisionBase64 }; };
+            const png1 = Uint8Array.from(atob('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=='), c => c.charCodeAt(0));
+            const out = {
+                svg: await run(new File(['<svg xmlns="http://www.w3.org/2000/svg"/>'], 'x.svg', { type: 'image/svg+xml' })),
+                gif: await run(new File(['GIF89a'], 'x.gif', { type: 'image/gif' })),
+                big: await run(new File([new Uint8Array(10 * 1024 * 1024 + 1)], 'big.png', { type: 'image/png' })),
+                corrupt: await run(new File(['not an image'], 'bad.jpg', { type: 'image/jpeg' })),
+                png: await run(new File([png1], 'ok.png', { type: 'image/png' })),
+                accept: document.getElementById('aiImageFileInput').getAttribute('accept')
+            };
+            window.showToast = realToast;
+            return out;
+        }""")
+        msg = "فقط تصویر JPG، PNG یا WebP تا ۱۰ مگابایت قابل بارگذاری است."
+        check(up["svg"]["toast"] == msg and not up["svg"]["loaded"]
+              and up["gif"]["toast"] == msg and up["big"]["toast"] == msg and not up["big"]["loaded"]
+              and "باز نشد" in up["corrupt"]["toast"] and not up["corrupt"]["loaded"]
+              and up["png"]["loaded"] and up["accept"] == "image/jpeg,image/png,image/webp",
+              "S1-02  بارگذاری عکس: SVG/GIF/بیش از ۱۰ مگابایت/فایل خراب رد می‌شود؛ PNG معتبر پذیرفته می‌شود (U-1)",
+              f"svg=«{up['svg']['toast'][:20]}» big={up['big']['loaded']} corrupt=«{up['corrupt']['toast'][:20]}» png={up['png']['loaded']}")
+
+        # D-06 — the "after upgrade" score uses the same formula with only the bottleneck part upgraded.
+        d06 = await pg.evaluate(r"""() => {
+            const out = [];
+            const combos = [['mid','8','hdd'], ['old','4','hdd'], ['new','4','nvme'], ['old','16','nvme'], ['new','16','nvme'], ['mid','8','sata']];
+            for (const [cpu, ram, storage] of combos) {
+                document.getElementById('simCpu').value = cpu; document.getElementById('simRam').value = ram;
+                document.getElementById('simStorage').value = storage; runBottleneckSimulation();
+                out.push({ combo: cpu + '/' + ram + '/' + storage,
+                           score: document.getElementById('simScoreVal').textContent.trim(),
+                           label: document.getElementById('simUpgradeLabel').textContent.trim(),
+                           proj: document.getElementById('simUpgradeProjectedScore').textContent.trim(),
+                           projHidden: document.getElementById('simUpgradeProjectedScore').hidden,
+                           pill: document.getElementById('simStatusPill').textContent.trim() });
+            }
+            document.getElementById('simCpu').value = 'mid'; document.getElementById('simRam').value = '8';
+            document.getElementById('simStorage').value = 'hdd'; runBottleneckSimulation();
+            return out;
+        }""")
+        expect = {"mid/8/hdd": ("۳۰٪", "۷۵٪"), "old/4/hdd": ("۲۵٪", "۴۰٪"), "new/4/nvme": ("۶۰٪", "۹۰٪"),
+                  "old/16/nvme": ("۷۰٪", "۹۰٪"), "new/16/nvme": ("۹۰٪", None), "mid/8/sata": ("۶۰٪", None)}
+        d06_ok = all(r["score"] == expect[r["combo"]][0]
+                     and ((r["proj"] == expect[r["combo"]][1] and not r["projHidden"]) if expect[r["combo"]][1]
+                          else (r["projHidden"] and r["label"] == "ارتقای ضروری لازم نیست"))
+                     and r["pill"] == "امتیاز تقریبی سیستم" for r in d06)
+        check(d06_ok, "S1-05  D-06: امتیاز «بعد از ارتقا» با همان فرمول و فقط با ارتقای قطعهٔ گلوگاه محاسبه می‌شود",
+              " · ".join(f"{r['combo']}={r['score']}→{r['proj'] or '—'}" for r in d06))
+
         await b.close()
 
         # ---------- wording guard: reject specific around-the-clock claims, keep neutral disclosures ----------
@@ -1730,10 +1862,11 @@ async def main():
         leftovers = re.findall(r"۲۴/۷|24/7", src_page)
         check(not leftovers, "LANG-01  ادعای مشخص «۲۴/۷» یا «24/7» در متن سایت نیست",
               f"occurrences={len(leftovers)}")
-        neutral_status_copy = all(term in src_page for term in (
-            "زمان پذیرش حضوری اعلام نشده", "زمان پاسخ‌گویی اعلام نشده", "پوشش خدمات مشخص نشده"))
-        check(neutral_status_copy, "LANG-01  متن، ساعت پذیرش/پاسخ‌گویی/پوشش را تأییدنشده اعلام می‌کند",
-              f"neutralStatusCopy={neutral_status_copy} · تست ۲۴ ساعتهٔ داخلی حفظ شده: {'تست پایداری حداقل ۲۴ ساعته' in src_page}")
+        page_no_comments = re.sub(r"<!--.*?-->", "", src_page, flags=re.S)
+        round_clock = re.findall(r"پشتیبانی ریموت شبانه‌روزی|کارشناس آنلاین داری|شبانه‌روزی ریموت", page_no_comments)
+        check(not round_clock and "شنبه تا چهارشنبه" in src_page,
+              "LANG-01  ادعای «پشتیبانی/کارشناس شبانه‌روزی» نیست و ساعت کاری تأییدشدهٔ دفتر درج است (A-04, A-29)",
+              f"roundClock={len(round_clock)} · تست ۲۴ ساعتهٔ داخلی حفظ شده: {'تست پایداری حداقل ۲۴ ساعته' in src_page}")
 
         # ---------- F-14 / F-15: wording + letter-spacing (static/style) ----------
         src = SOURCE_HTML.read_text(encoding="utf-8")
@@ -1748,14 +1881,15 @@ async def main():
            "P3": {"F-11", "F-12", "F-15", "F-16", "F-17"},
            "GUARD": {"F-02", "D-01", "D-02", "D-03", "D-04", "D-05", "D-08", "D-09", "D-10",
                    "S3-02", "S3-03", "S3-05", "S3-08", "S4-01", "S4-02", "S4-03", "S4-04", "S4-05", "S4-06", "S4-07"},
-           "P2": {"F-05", "F-06", "F-07", "F-08", "F-09", "F-10", "F-13"}}
+           "P2": {"F-05", "F-06", "F-07", "F-08", "F-09", "F-10", "F-13"},
+           "S1": {"S1-01", "S1-02", "S1-03", "S1-04", "S1-05"}}
     NAME = {"P1": "بستهٔ ۱ · درست‌کارکرد", "P2": "بستهٔ ۲ · دسترس‌پذیری",
             "P3": "بستهٔ ۳ · موبایل", "POS": "ریموت‌محوری (سیاست جدید)",
             "R2": "راند ۲ · بازخورد فروشگاه", "R3": "راند ۳ · تغییرات جدید",
-            "GUARD": "نگهبان‌های رگرسیون"}
+            "GUARD": "نگهبان‌های رگرسیون", "S1": "S1 · سایت عمومی صادق"}
 
     def pkg_of(label):
-        m = re.search(r"(D-\d\d|R3-\d\d|R2-\d\d|S3-\d\d|S4-\d\d|REMOTE-\d\d|POS-\d\d|F-\d\d)", label)
+        m = re.search(r"(S1-\d\d|D-\d\d|R3-\d\d|R2-\d\d|S3-\d\d|S4-\d\d|REMOTE-\d\d|POS-\d\d|F-\d\d)", label)
         fid = m.group(0) if m else ""
         for k, ids in PKG.items():
             if fid in ids:
@@ -1770,7 +1904,7 @@ async def main():
     total_fail = len(bad)
     print(f"  PASS {len(ok)}   FAIL {total_fail}   INFO {len(info)}   (the list below is the to-do list)")
     print("=" * 96)
-    for key in ("R3", "R2", "P1", "POS", "P2", "P3", "GUARD"):
+    for key in ("S1", "R3", "R2", "P1", "POS", "P2", "P3", "GUARD"):
         rows = groups.get(key, [])
         if not rows:
             continue
@@ -1783,6 +1917,6 @@ async def main():
         for x in info:
             print("  ·", x)
     print()
-    sys.exit(1 if total_fail and any(pkg_of(l) in ("P1", "POS", "GUARD") for l in bad) else 0)
+    sys.exit(1 if total_fail and any(pkg_of(l) in ("P1", "POS", "GUARD", "S1") for l in bad) else 0)
 
 asyncio.run(main())
