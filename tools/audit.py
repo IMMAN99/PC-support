@@ -33,12 +33,15 @@ async def main():
 
         # ---------- F-01: diagnostic engine routing ----------
         r = await pg.evaluate("""() => ['صفحه آبی می‌ده','لپ‌تاپم آب ریخت روش'].map(t => {
-            const h = runLocalIntelligentEngine('text', t).split('\\n')[0];
-            return {q: t, bsod: h.includes('رم') || h.includes('حافظه') || h.includes('درایور'),
-                    water: h.includes('مایعات')};
+            const answer = runLocalIntelligentEngine('text', t);
+            const h = answer.split('\\n')[0];
+            const ranked = aiScore(t).map(x => x.id);
+            return {q: t, bsod: h.includes('صفحهٔ آبی') && ranked.includes('bsod') && !ranked.includes('liquid'),
+                    water: h.includes('مایعات') || (ranked.includes('liquid') && !ranked.includes('bsod'))};
         })""")
         check(r[0]["bsod"] and not r[0]["water"],
-              "F-01  «صفحه آبی» → تشخیص صفحه آبی/رم (نه مایعات)", f"got: bsod={r[0]['bsod']} water={r[0]['water']}")
+              "F-01  «صفحه آبی» به‌عنوان BSOD تشخیص داده می‌شود، نه نفوذ مایعات",
+              f"got: bsod={r[0]['bsod']} water={r[0]['water']}")
         check(r[1]["water"],
               "F-01  «آب ریخت» هنوز مایعات تشخیص داده می‌شود", f"water={r[1]['water']}")
 
@@ -57,21 +60,29 @@ async def main():
         await pg.evaluate("closeBookingModal()")
 
         # ---------- F-03 / REMOTE-01: legacy local schedule logic + neutral availability copy ----------
-        info_hours = await pg.evaluate("""() => ({
-            shop: (typeof SHOP_HOURS !== 'undefined') ? SHOP_HOURS : null,
-            remote: (typeof REMOTE_SUPPORT !== 'undefined') ? REMOTE_SUPPORT : null,
-            contact: (typeof SITE_CONTACT !== 'undefined') ? SITE_CONTACT : null,
-            cal: typeof renderCalendarDays === 'function' ? renderCalendarDays.toString() : '',
-            modalCopy: (document.getElementById('bookingModal') || {}).textContent || ''
-        })""")
+        info_hours = await pg.evaluate("""() => {
+            openBookingModal(); goToBookingStep(2);
+            const modalCopy = document.getElementById('bookingStep2').innerText || '';
+            closeBookingModal();
+            return {
+              shop: (typeof SHOP_HOURS !== 'undefined') ? SHOP_HOURS : null,
+              remote: (typeof REMOTE_SUPPORT !== 'undefined') ? REMOTE_SUPPORT : null,
+              contact: (typeof SITE_CONTACT !== 'undefined') ? SITE_CONTACT : null,
+              cal: typeof renderCalendarDays === 'function' ? renderCalendarDays.toString() : '',
+              modalCopy
+            };
+        }""")
         shop, remote = info_hours["shop"] or {}, info_hours["remote"] or {}
-        # These legacy local values still drive UI behavior; they are not verified business hours.
+        # These legacy local values still drive UI behavior; the user-facing choices are suggestions only.
         check(shop.get("intake", {}).get("to") == 17 and shop.get("intake", {}).get("from") == 10
               and len(shop.get("weekdays", [])) == 5
               and "weekdayIdx === 5 || weekdayIdx === 6" in info_hours["cal"]
-              and "زمان پذیرش حضوری اعلام نشده" in info_hours["modalCopy"],
-              "F-03  منطق تقویم محلی حفظ است و مودال ساعت/دسترسی را اعلام نمی‌کند",
-              f"intake={shop.get('intake')} weekdays={len(shop.get('weekdays', []))}")
+              and "زمان انتخابی صرفاً پیشنهادی است" in info_hours["modalCopy"]
+              and "رزرو قطعی یا اعلام دسترس‌پذیری نیست" in info_hours["modalCopy"]
+              and all(x in info_hours["modalCopy"] for x in ("بازهٔ اول", "بازهٔ دوم"))
+              and not any(x in info_hours["modalCopy"] for x in ("۱۰:۰۰", "۱۴:۰۰", "۱۷:۰۰")),
+              "F-03  قواعد داخلی تقویم حفظ‌اند؛ بازه‌ها پیشنهاد محلی‌اند، نه ساعت پذیرش یا دسترس‌پذیری قطعی",
+              f"intake={shop.get('intake')} weekdays={len(shop.get('weekdays', []))} · notice present={('رزرو قطعی یا اعلام دسترس‌پذیری نیست' in info_hours['modalCopy'])}")
         # Shift values remain internal UI logic, not a public coverage or response-time promise.
         shifts = remote.get("shifts", [])
         coverage_ok = (len(shifts) >= 3 and all(len(x.get("days", [])) == 7 for x in shifts))
@@ -162,17 +173,20 @@ async def main():
         check(reject, "REMOTE-04  شمارهٔ نامعتبر رد می‌شود (فرم بسته نمی‌شود)")
 
         # seamless tracking: the request code opens in the existing tracking modal
-        track_ok = await pg.evaluate("""() => {
-            const code = Object.keys(JSON.parse(localStorage.getItem('poshtiban_tickets')||'{}'))[0];
+        track_ok = await pg.evaluate("""code => {
+            const tickets = JSON.parse(localStorage.getItem('poshtiban_tickets') || '{}');
+            const record = tickets[code] || null;
             openTrackingModalWithCode(code);
             const title = (document.getElementById('trackDeviceTitle')||{}).textContent || '';
             const badge = (document.getElementById('trackStatusBadge')||{}).textContent || '';
+            const visible = !document.getElementById('trackingModal').classList.contains('hidden');
             closeTrackingModal();
-            return { title, badge };
-        }""")
-        check("ریموت" in track_ok["title"] or "ریموت" in track_ok["badge"],
-              "REMOTE-04  درخواست ریموت در ماژول پیگیری قابل رهگیری است",
-              f"«{track_ok['title'][:30]}» / «{track_ok['badge'][:28]}»")
+            return { code, type: record && record.type, title, badge, visible };
+        }""", submit_ok["code"])
+        check(track_ok["type"] == "remote" and track_ok["visible"]
+              and "از راه دور" in track_ok["title"] and "ذخیره‌شده در مرورگر" in track_ok["badge"],
+              "REMOTE-04  رکورد محلیِ راهنمایی از راه دور با همان کد در ماژول پیگیری باز می‌شود",
+              f"type={track_ok['type']} visible={track_ok['visible']} «{track_ok['title'][:36]}» / «{track_ok['badge'][:28]}»")
 
         # ==================== Round 2 — the shop's list (image-1 / image-2) ====================
         r2 = await pg.evaluate("""() => {
@@ -186,6 +200,7 @@ async def main():
             const h1 = document.querySelector('h1').textContent.replace(/\\s+/g, ' ').trim();
             const heroText = document.getElementById('overview').textContent.replace(/\\s+/g, ' ');
             const badge = document.getElementById('shopHoursStatusText');
+            const badgeControl = document.getElementById('liveWorkStatusBadge');
             const badgeLong = document.getElementById('shopHoursStatusTextLong');
             const navRemote = [...document.querySelectorAll('nav a')].find(a => a.textContent.includes('راهنمایی از راه دور'));
             const strip = document.getElementById('heroStatusStrip');
@@ -196,7 +211,8 @@ async def main():
             const launcher = document.getElementById('aiFloatingLauncherBtn');
             return { nav, heroCtas, sections, headerBtn, footerFirst, faqFirst, h1, heroText,
                      badge: badge ? badge.textContent.trim() : '(missing)',
-                     badgeTitle: badge ? (badge.getAttribute('title') || badge.getAttribute('aria-label') || '') : '',
+                     badgeTitle: badgeControl ? (badgeControl.getAttribute('title') || '') : '',
+                     badgeAria: badgeControl ? (badgeControl.getAttribute('aria-label') || '') : '',
                      navRemoteText: navRemote ? navRemote.textContent.trim() : '(missing)',
                      navRemoteDot: !!(navRemote && navRemote.querySelector('span.bg-emerald-500')),
                      boxes,
@@ -211,6 +227,7 @@ async def main():
         # item 2 — the indicator may retain its local color logic, but its text no longer
         # asserts a live count or response-time promise.
         check(r2["badge"] == "اعلام نشده" and "اعلام نشده" in r2["badgeTitle"]
+              and "اعلام نشده" in r2["badgeAria"]
               and "۱۵ دقیقه" not in r2["heroText"] and not r2["staleIds"],
               "R2-02  وضعیت پاسخ‌گویی و زمان آن اعلام‌نشده است؛ شناسه‌های قدیمی هیرو برنگشته‌اند",
               f"badge=«{r2['badge']}» title=«{r2['badgeTitle'][:40]}…» stale={r2['staleIds']}")
@@ -220,20 +237,20 @@ async def main():
               "R2-03  لینک راهنمایی از راه دور بدون نقطه و CTA هدر با برچسب خنثی",
               f"nav=«{r2['navRemoteText']}» greenDot={r2['navRemoteDot']}")
         # item 4 — AI first: nav, hero CTA, header action, launcher, footer, FAQ, section order
-        ai_first = (bool(r2["nav"]) and "راهنمای عیب‌یابی اولیه" in r2["nav"][0]
+        ai_first = (bool(r2["nav"]) and "عیب‌یاب هوشمند" in r2["nav"][0]
                     and bool(r2["heroCtas"]) and "عیب‌یابی" in r2["heroCtas"][0]
                     and bool(r2["headerBtn"]) and "مشاور" in r2["headerBtn"][0]
                     and "toggleAiDrawer" in r2["launcherOnclick"]
-                    and "راهنمای عیب‌یابی اولیه" in r2["footerFirst"]
-                    and "ابزار راهنمایی" in r2["faqFirst"]
+                    and "عیب‌یاب هوشمند" in r2["footerFirst"]
+                    and "دستیار هوش مصنوعی" in r2["faqFirst"]
                     and r2["sections"].index("ai-diagnostic") < r2["sections"].index("remote-support"))
         check(ai_first,
-              "R2-04  راهنمای اولیه در ناوبری، CTA، هدر، دکمهٔ شناور، فوتر و FAQ در اولویت است",
+              "R2-04  عیب‌یاب هوشمند در ناوبری، CTA، هدر، دکمهٔ شناور، فوتر و FAQ در اولویت است",
               f"nav[0]=«{r2['nav'][0] if r2['nav'] else ''}» · heroCta[0]=«{r2['heroCtas'][0] if r2['heroCtas'] else ''}» · "
               f"header[0]=«{r2['headerBtn'][0][:20] if r2['headerBtn'] else ''}» · launcher=«{r2['launcherOnclick'][:22]}» · "
               f"sections={r2['sections'][:2]}")
         # item 6 — no unverified business hours are printed in the visible page copy.
-        body_text = await pg.evaluate("() => document.body.textContent")
+        body_text = await pg.evaluate("() => document.body.innerText")
         time_claims = ("۹:۳۰", "09:30", "۱۰:۰۰", "10:00", "۱۷:۰۰", "17:00")
         check(not any(token in body_text for token in time_claims)
               and "زمان پذیرش حضوری اعلام نشده" in body_text
@@ -509,11 +526,12 @@ async def main():
               "F-12  نشانگر اطلاعاتیِ خنثی یا دسترسی به راهنمای عیب‌یابی در موبایل دیده می‌شود",
               f"badge={mo['badgeVisible']} aiHeader={mo['aiHeaderVisible']}")
         check(not mo["overflow"], "F-12  بدون سرریز افقی در ۳۹۰px")
+        await m.close()  # Release the extra renderer before the longer viewport/theme sweep.
 
         # F-11 (round 2): at the very top of the page the launcher may sit over decorative
         # chrome on a phone, but it must never cover *reading* text (checked at 390 and 360)
         top_hits = {}
-        for w in (390, 360):
+        for w in (430, 414, 390, 375, 360, 320):
             if w != 390:
                 await pg.set_viewport_size({"width": w, "height": 844})
                 await pg.wait_for_timeout(300)
@@ -532,9 +550,9 @@ async def main():
                 }).map(e => e.tagName + ':' + e.textContent.replace(/\s+/g, ' ').trim().slice(0, 26));
             }""")
         await pg.set_viewport_size({"width": 390, "height": 844})
-        check(not top_hits[390] and not top_hits[360],
-              "F-11  در بالای صفحه (۳۹۰ و ۳۶۰px) هم روی متن خواندنی نمی‌افتد",
-              f"390={top_hits[390][:3]} · 360={top_hits[360][:3]}")
+        check(all(not hits for hits in top_hits.values()),
+              "F-11  در بالای صفحه (۳۲۰ تا ۴۳۰px) راه‌انداز شناور روی متن خواندنی نمی‌افتد",
+              " · ".join(f"{w}={hits[:2]}" for w, hits in top_hits.items()))
 
         # ==================== Round 3 — header, no prices, smart AI, generic services ============
         r3 = await pg.evaluate(r"""() => {
@@ -568,7 +586,7 @@ async def main():
                     return last ? (last.id || last.tagName) : ''; })()
             };
         }""")
-        check(r3["nav"] and any("مقایسهٔ حافظه SSD" in t for t in r3["nav"])
+        check(r3["nav"] and any("مقایسهٔ سرعت SSD" in t for t in r3["nav"])
               and any("درخواست راهنمایی از راه دور" in t for t in r3["headerAll"])
               and r3["themeLast"] == "themeToggleBtn",
               "R3-01  ناوبری، CTA راهنمایی از راه دور و کنترل تم در ترتیب مورد انتظارند",
@@ -597,7 +615,9 @@ async def main():
             const clear = run('لپ‌تاپ من بعد از نیم ساعت بازی داغ می‌کنه و صدای فنش بلند شده');
             out.specific = { diag: diag(clear), head: clear.split('\n')[0].slice(0, 52) };
             const haz = run('آب ریخت روی لپ‌تاپم');
-            out.hazard = { warn: haz.includes('اقدام فوری') && haz.includes('روشن نکن') };
+            out.hazard = { warn: haz.includes('### اقدام احتیاطی') && haz.includes('دستگاه را خاموش')
+                              && haz.includes('از برق جدا کنید') && haz.includes('دوباره روشن یا شارژ نکنید')
+                              && !/تومان|ریال/.test(haz) };
             const price = run('هزینه تعمیر چقدره؟ قیمت خدمات چنده؟');
             out.price = { hasMoney: /تومان|ریال/.test(price), hasAmount: /[۰-۹]{3,}/.test(price),
                           head: price.split('\n')[0].slice(0, 40) };
@@ -623,7 +643,10 @@ async def main():
         bk = await pg.evaluate(r"""() => {
             openBookingModal();
             const cards = [...document.querySelectorAll('[id^=serviceCard_]')].filter(e => e.tagName === 'BUTTON').map(e => e.id);
-            toggleBookingService('other');                    // انتخاب «سایر خدمات»
+            const bookingHeading = document.querySelector('#bookingStep1 h3')?.textContent.trim() || '';
+            const bookingIntro = document.querySelector('#bookingStep1 > p')?.textContent.trim() || '';
+            const bookingCount = document.getElementById('bookSelectedCountText')?.textContent.trim() || '';
+            toggleBookingService('other');                    // انتخاب «موضوع دیگر»
             const wrap = document.getElementById('bookOtherServiceWrap');
             const opened = !!wrap && !wrap.classList.contains('hidden');
             [['checkIntakeCharger'], ['checkIntakeBackup'], ['checkIntakePassword']].forEach(([id]) => {
@@ -644,10 +667,18 @@ async def main():
             const t = JSON.parse(localStorage.getItem('poshtiban_tickets') || '{}')[code] || {};
             closeBookingModal();
             return { cards, opened, blocked, wasOnStep3: before, rowVisible, rowText, code,
-                     ticketOther: t.otherService || '', services: t.services || [] };
+                     ticketOther: t.otherService || '', services: t.services || [],
+                     bookingHeading, bookingIntro, bookingCount };
         }""")
+        check(bk["bookingHeading"] == "انتخاب موضوع درخواست"
+              and "یک یا چند موضوع" in bk["bookingIntro"]
+              and "درخواست فقط در همین مرورگر ذخیره می‌شود" in bk["bookingIntro"]
+              and "این انتخاب ارائهٔ خدمت یا رزرو را تأیید نمی‌کند" in bk["bookingIntro"]
+              and "موضوع" in bk["bookingCount"],
+              "R3-05 پ  متن فرم، انتخاب موضوع محلی را از ارائهٔ خدمت/رزرو واقعی جدا می‌کند",
+              f"heading=«{bk['bookingHeading']}» · intro=«{bk['bookingIntro']}» · count=«{bk['bookingCount']}»")
         check(len(bk["cards"]) == 5 and "serviceCard_other" in bk["cards"] and bk["opened"],
-              "R3-05 الف  گزینهٔ «سایر خدمات» با فیلد توضیح باز می‌شود",
+              "R3-05 الف  گزینهٔ «موضوع دیگر» با فیلد توضیح باز می‌شود",
               f"cards={bk['cards']} opened={bk['opened']}")
         check(bk["blocked"] and not bk["wasOnStep3"] is None and bk["rowVisible"]
               and bk["rowText"].startswith("تعویض کیبورد")
@@ -813,7 +844,10 @@ async def main():
             openWalletModal();
             const open = !document.getElementById('walletModal').classList.contains('hidden');
             const packs = document.querySelectorAll('#walletPacks button').length;
+            const packButtons = [...document.querySelectorAll('#walletPacks button')];
             const packsText = document.getElementById('walletPacks').textContent;
+            const packLabels = packButtons.map(b => b.innerText.replace(/\s+/g, ' ').trim());
+            const demoNote = document.getElementById('walletDemoNote').textContent;
             const intro = document.getElementById('walletModal').textContent;
             const freeRows = document.querySelectorAll('#walletFreeList > div').length;
             const mask = document.getElementById('walletFreeList').textContent;
@@ -850,18 +884,20 @@ async def main():
             const rowShown = row && !row.classList.contains('hidden');
             const rowText = (document.getElementById('trackCreditsText') || {}).textContent || '';
             closeTrackingModal();
-            return { open, packs, packsText, intro, freeRows, mask: mask.slice(0, 60), barVisible, barPhase, barBurn,
+            return { open, packs, packsText, packLabels, demoNote, intro, freeRows, mask: mask.slice(0, 60), barVisible, barPhase, barBurn,
                      caps, capChosen, chipUsed, chipFresh, chipEmpty, rowShown, rowText,
                      money: /تومان|ریال/.test(panelText), capOnSession: summary.cap,
                      maskedStored: (st.sessions[0] || {}).phoneMasked || '', afterFreeLeft: st.freeByPhone['09000000000'] };
         }""")
-        check(cr_ui["open"] and cr_ui["packs"] == 3 and "واحد محلی" in cr_ui["packsText"]
-              and "اعلام نشده" in cr_ui["packsText"]
-              and "قیمت یا پرداختی از این صفحه انجام نمی‌شود" in cr_ui["packsText"]
+        check(cr_ui["open"] and cr_ui["packs"] == 3 and len(cr_ui["packLabels"]) == 3
+              and all("واحد محلی" in t and "اعلام نشده" in t
+                      and "قیمت یا پرداختی از این صفحه انجام نمی‌شود" in t for t in cr_ui["packLabels"])
+              and "فقط در همین مرورگر" in cr_ui["demoNote"]
+              and "درگاه پرداخت یا خدمت پشتیبانی متصل نیست" in cr_ui["demoNote"]
               and not any(term in cr_ui["packsText"] for term in ("تا ۱ ساعت", "تا ۵ ساعت", "تا ۱۵ ساعت"))
               and not cr_ui["money"],
-              "R3-10 الف  گزینه‌های اعتبار با واحد محلی و بدون قیمت/مدت خدمتِ ادعاشده نمایش داده می‌شوند",
-              f"packs={cr_ui['packs']} · money={cr_ui['money']} · labels=«{cr_ui['packsText'][:72]}»")
+              "R3-10 الف  هر بسته فقط واحد محلی/قیمت نامشخص نشان می‌دهد؛ نبود پرداخت یا خدمت بیرونی روشن است",
+              f"packs={cr_ui['packs']} · money={cr_ui['money']} · note=«{cr_ui['demoNote']}»")
         check("هزینه و شرایط استفاده اعلام نشده است" in cr_ui["intro"]
               and "منطق محلی همین صفحه" in cr_ui["intro"]
               and "این صفحه پرداخت یا خدمت بیرونی انجام نمی‌دهد" in cr_ui["intro"],
@@ -957,7 +993,11 @@ async def main():
             jump(22); tickChargeSession();
             out.low.late = !alertEl.classList.contains('hidden');
             out.low.text = document.getElementById('creditSessionAlertText').textContent.trim();
-            out.low.topup = (alertEl.querySelector('button') || {}).getAttribute ? alertEl.querySelector('button').getAttribute('onclick') : '';
+            const walletAction = alertEl.querySelector('button');
+            out.low.actionLabel = walletAction ? walletAction.textContent.trim() : '';
+            if (walletAction) walletAction.click();
+            out.low.walletOpened = !document.getElementById('walletModal').classList.contains('hidden');
+            if (out.low.walletOpened) closeWalletModal();
             const sumLow = stopChargeSession('user');
 
             // ۲) local simulator note-window behavior; not a published review term
@@ -1020,10 +1060,11 @@ async def main():
               and cx["drop"]["phaseBack"] == "محاسبهٔ محلی در حال اجراست",
               "R3-15  وقفهٔ شبیه‌ساز محلی از شمارنده کنار گذاشته می‌شود؛ رابط ادعای اتصال/پاسخ کارشناس نمی‌کند",
               f"قبل/داخل={cx['drop']['before']}/{cx['drop']['during']} · «{cx['drop']['phaseShort']}» · «{cx['drop']['phaseBack']}»")
-        check(cx["low"]["early"] is False and cx["low"]["late"] is True and "تا اتمام اعتبار" in cx["low"]["text"]
-              and cx["low"]["topup"] == "openWalletModal()",
-              "R3-14  هشدار داخلیِ مانده در آستانهٔ تعیین‌شده ظاهر می‌شود و فقط کیف محلی را باز می‌کند",
-              f"زودتر: {cx['low']['early']} («{cx['low']['earlyRemaining']}») · در آستانه: {cx['low']['late']} («{cx['low']['text']}»)")
+        check(cx["low"]["early"] is False and cx["low"]["late"] is True
+              and "اعتبار محلی رو به پایان است" in cx["low"]["text"]
+              and cx["low"]["actionLabel"] == "تغییر اعتبار" and cx["low"]["walletOpened"],
+              "R3-14  هشدار محلی فقط در آستانه ظاهر می‌شود و دکمهٔ آن کیف محلی را باز می‌کند",
+              f"زودتر: {cx['low']['early']} · در آستانه: {cx['low']['late']} · دکمه=«{cx['low']['actionLabel']}» · کیف={cx['low']['walletOpened']}")
         check(cx["dispute"]["rowVisible"] and cx["dispute"]["btnVisible"]
               and "اعلام نشده" in cx["dispute"]["status"]
               and cx["dispute"]["record"] and cx["dispute"]["record"]["status"] == "open"
@@ -1044,7 +1085,7 @@ async def main():
         # ---------- R2-09: the header bar must fit its own container at every width ----------
         # (round 2 follow-up: the bar is max-w-6xl = 1104px of content, but its items summed to
         #  ~1346px, so from 1024px up the CTA and «رزرو حضوری» were pushed off-screen)
-        widths = [1920, 1600, 1440, 1366, 1280, 1180, 1100, 1024, 960, 834, 768, 640, 430, 390, 360, 320]
+        widths = [1920, 1600, 1440, 1366, 1280, 1180, 1100, 1024, 960, 834, 768, 640, 480, 430, 414, 390, 375, 360, 320]
         sweep_bad, sweep_seen = [], {}
         for w in widths:
             await pg.set_viewport_size({"width": w, "height": 880})
@@ -1058,6 +1099,10 @@ async def main():
                                     .map(e => (e.textContent || e.tagName).replace(/\s+/g, ' ').trim().slice(0, 18));
                 const vis = el => { const r = el.getBoundingClientRect(); return r.width > 0; };
                 const cta = document.querySelector('header button[onclick="openRemoteModal()"]:not(#liveWorkStatusBadge)');
+                const ctaFull = cta?.querySelector('.header-cta-full');
+                const ctaCompact = cta?.querySelector('.header-cta-compact');
+                const themeBtn = document.getElementById('themeToggleBtn');
+                const shown = el => !!el && getComputedStyle(el).display !== 'none' && el.getBoundingClientRect().width > 0;
                 const navEl = document.querySelector('header nav');
                 const ctrls = kids.filter(e => e.matches('button,div') && e.getBoundingClientRect().width > 0);
                 let last = ctrls[ctrls.length - 1];
@@ -1065,6 +1110,11 @@ async def main():
                 return { overflow: bar.scrollWidth - bar.clientWidth, clipped,
                          docOverflow: document.documentElement.scrollWidth - innerWidth,
                          ctaVisible: !!cta && vis(cta),
+                         ctaLabel: cta?.getAttribute('aria-label') || '',
+                         ctaText: cta ? cta.innerText.replace(/\s+/g, ' ').trim() : '',
+                         ctaFullVisible: shown(ctaFull), ctaCompactVisible: shown(ctaCompact),
+                         themeVisible: !!themeBtn && vis(themeBtn),
+                         themeLabel: themeBtn?.getAttribute('aria-label') || '',
                          menuVisible: vis(document.querySelector('header button[aria-label="منوی موبایل"]')),
                          navVisible: !!navEl && vis(navEl),
                          lastControl: last ? (last.id || last.tagName) : '(none)' };
@@ -1072,17 +1122,21 @@ async def main():
             sweep_seen[w] = row
             nav_ok = row["navVisible"] if w >= 1024 else row["menuVisible"]
             last_ok = row["lastControl"] == "themeToggleBtn"
+            expected_cta = "راهنمایی" if w < 430 else "درخواست راهنمایی از راه دور"
+            cta_ok = (row["ctaLabel"] == "درخواست راهنمایی از راه دور" and row["ctaText"] == expected_cta
+                      and row["ctaFullVisible"] == (w >= 430) and row["ctaCompactVisible"] == (w < 430))
+            theme_ok = row["themeVisible"] and "تم فعلی" in row["themeLabel"]
             if (row["overflow"] > 1 or row["clipped"] or row["docOverflow"] > 1 or not row["ctaVisible"]
-                    or not nav_ok or not last_ok):
-                sweep_bad.append(f"{w}px overflow={row['overflow']} clipped={row['clipped'][:2]} cta={row['ctaVisible']} "
-                                 f"menu={row['menuVisible']} nav={row['navVisible']} last={row['lastControl']}")
+                    or not nav_ok or not last_ok or not cta_ok or not theme_ok):
+                sweep_bad.append(f"{w}px overflow={row['overflow']} clipped={row['clipped'][:2]} cta={row['ctaVisible']}/{row['ctaText']}/{cta_ok} "
+                                 f"menu={row['menuVisible']} nav={row['navVisible']} last={row['lastControl']} theme={theme_ok}")
         await pg.set_viewport_size({"width": 1440, "height": 900})
         await pg.wait_for_timeout(250)
         check(not sweep_bad,
-              "R2-09  نوار هدر در ۱۶ عرض (۳۲۰ تا ۱۹۲۰px) درون ظرف خود جا می‌شود، CTA و دکمهٔ منو دیده می‌شوند و «حالت شب» آخرین کنترل است",
+              "R2-09  نوار هدر در ۱۹ عرض (۳۲۰ تا ۱۹۲۰px) بدون برش است؛ CTA، نام دسترس‌پذیر، دکمهٔ منو و تم قابل‌دسترسی‌اند",
               "; ".join(sweep_bad) if sweep_bad else "بررسی‌شده: " + ", ".join(str(w) for w in widths))
 
-        # ---------- F-16: آیکون‌های خطی SVG به‌جای ایموجی + الآن‌رپ قیمت طرح‌ها ----------
+        # ---------- F-16: آیکون‌های خطی SVG به‌جای ایموجی + همگامی کنترل تم ----------
         f16 = await pg.evaluate(r"""() => {
             const EMOJI = /[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\u{2B00}-\u{2BFF}\u{2699}\u{26A0}\u{26D4}\u{23F3}\u{200D}]/u;
             const ALLOW = new Set(['✓', '✕', '✦', '→', '←', '⇒']);
@@ -1122,20 +1176,41 @@ async def main():
               and f16["auto"]["selectedDesktop"] == "true" and f16["auto"]["selectedMobile"] == "true",
               "F-16 ب  آیکون SVG با تم روشن/تیره همگام است؛ هر سه انتخاب تم از هدر و موبایل پایدار و همگام می‌شوند",
               f"تیره={f16['dark']['icon']} ({f16['dark']['use']}) ذخیره={f16['dark']['persisted']} · روشن={f16['light']['icon']} ذخیره={f16['light']['persisted']} · خودکار={f16['auto']['mode']}")
-        await pg.set_viewport_size({"width": 390, "height": 844})
-        await pg.wait_for_timeout(300)
-        f16p = await pg.evaluate(r"""() => [...document.querySelectorAll('#plans .font-mono')].map(blk => {
-            const unit = blk.querySelector('span');
-            const b = blk.getBoundingClientRect(), u = unit.getBoundingClientRect();
-            return { txt: blk.textContent.replace(/\s+/g, ' ').trim().slice(0, 28),
-                     sameLine: Math.abs((u.top + u.height / 2) - (b.top + b.height / 2)) < 8,
-                     ws: getComputedStyle(blk).whiteSpace, h: Math.round(b.height) };
-        })""")
+        # R2-10: price qualifiers used to have `white-space: nowrap`, which pushed Persian
+        # text outside the plan cards at narrow widths and even on the three-column desktop grid.
+        plan_bad = []
+        for theme in ("light", "dark"):
+            await pg.evaluate(f"setThemeMode('{theme}')")
+            for w in widths:
+                await pg.set_viewport_size({"width": w, "height": 900})
+                await pg.wait_for_timeout(35)
+                plan = await pg.evaluate(r"""() => {
+                    const section = document.getElementById('plans');
+                    const blocks = [...document.querySelectorAll('#plans .font-mono')];
+                    return { pageOverflow: document.documentElement.scrollWidth - innerWidth,
+                             sectionOverflow: section.scrollWidth - section.clientWidth,
+                             blocks: blocks.map(blk => {
+                               const b = blk.getBoundingClientRect();
+                               const card = blk.closest('.grid > div');
+                               const c = card.getBoundingClientRect();
+                               const spans = [...blk.querySelectorAll('span')].map(span => {
+                                 const r = span.getBoundingClientRect();
+                                 return r.left >= c.left - 1 && r.right <= c.right + 1;
+                               });
+                               return { ws: getComputedStyle(blk).whiteSpace,
+                                        overflow: blk.scrollWidth - blk.clientWidth,
+                                        insideCard: b.left >= c.left - 1 && b.right <= c.right + 1 && spans.every(Boolean) };
+                             }) };
+                }""")
+                if (plan["pageOverflow"] > 1 or plan["sectionOverflow"] > 1 or len(plan["blocks"]) != 3
+                    or any(b["ws"] != "normal" or b["overflow"] > 1 or not b["insideCard"] for b in plan["blocks"])):
+                    plan_bad.append(f"{theme}/{w}px page={plan['pageOverflow']} section={plan['sectionOverflow']} blocks={plan['blocks']}")
         await pg.set_viewport_size({"width": 1440, "height": 900})
+        await pg.evaluate("setThemeMode('auto')")
         await pg.wait_for_timeout(200)
-        check(len(f16p) == 3 and all(x["sameLine"] and x["ws"] == "nowrap" and x["h"] <= 40 for x in f16p),
-              "F-16 پ  در ۳۹۰px سطر اطلاعاتِ مقدار/هزینهٔ اعلام‌نشدهٔ سه گزینه نمی‌شکند",
-              " · ".join(f"«{x['txt']}» h={x['h']}px" for x in f16p))
+        check(not plan_bad,
+              "R2-10  توضیح مقدار/هزینهٔ هر سه گزینه داخل کارت می‌ماند و در ۱۹ عرض و هر دو تم نمی‌بُرد",
+              "; ".join(plan_bad[:4]) if plan_bad else "سه کارت در ۳۸ حالت (۱۹ عرض × روشن/تیره)، بدون سرریز")
 
         # F-17: Persian text must not be rendered with a mono stack (it has no Persian glyphs
         # and the per-glyph fallback breaks letter joining)
@@ -1359,17 +1434,19 @@ async def main():
         # S3-03 — exercise the legacy local flag while ensuring the displayed status stays neutral.
         live = await pg.evaluate("""() => {
             const d = document.getElementById('alLiveDot'), t = document.getElementById('alLiveText');
+            const sample = () => ({ cls: d.className, st: d.dataset.state, bg: getComputedStyle(d).backgroundColor,
+                                   animation: getComputedStyle(d).animationName, tx: t.textContent });
             const keep = REMOTE_SUPPORT.manualOverride;
             REMOTE_SUPPORT.manualOverride = 'offline'; renderPresence();
-            const off = { cls: d.className, st: d.dataset.state, tx: t.textContent };
+            const off = sample();
             REMOTE_SUPPORT.manualOverride = 'online';  renderPresence();
-            const on  = { cls: d.className, st: d.dataset.state, tx: t.textContent };
+            const on  = sample();
             REMOTE_SUPPORT.manualOverride = keep;      renderPresence();
             return { off, on };
         }""")
-        check(live["off"]["st"] == "queue" and "amber" in live["off"]["cls"]
+        check(live["off"]["st"] == "queue" and live["off"]["bg"] == "rgb(245, 158, 11)"
               and "pulse" not in live["off"]["cls"] and "اعلام نشده" in live["off"]["tx"]
-              and live["on"]["st"] == "online" and "emerald" in live["on"]["cls"]
+              and live["on"]["st"] == "online" and live["on"]["bg"] == "rgb(16, 185, 129)"
               and "pulse" in live["on"]["cls"] and "اعلام نشده" in live["on"]["tx"],
               "S3-03  پرچم داخلی سبک نقطه را عوض می‌کند، اما متن وضعیت در هر دو حالت خنثی می‌ماند",
               f"off: {live['off']['st']} «{live['off']['tx'][:34]}» · local-on: {live['on']['st']} «{live['on']['tx'][:34]}»")

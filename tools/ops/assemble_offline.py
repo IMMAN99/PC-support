@@ -40,6 +40,27 @@ offline_font_block = f"""<!-- ===== OFFLINE PREVIEW BUILD: all CDN assets inline
   """
 
 offline_html = main_html[:s_cdn] + offline_font_block + main_html[e_cdn:]
+
+# Bundle approved local AI modules into the generated single-file preview.
+LOCAL_JS_MODULES = (
+    "assets/js/ai/provider-contract.js",
+    "assets/js/ai/mock-provider.js",
+)
+for relative_path in LOCAL_JS_MODULES:
+    source_tag = f'<script src="{relative_path}"></script>'
+    if offline_html.count(source_tag) != 1:
+        raise ValueError(f"Expected exactly one source tag for {relative_path}.")
+    module_path = os.path.join(ROOT, relative_path)
+    with open(module_path, "r", encoding="utf-8") as f:
+        module_source = f.read()
+    inline_tag = (
+        "<script>\n"
+        f"/* Bundled local module: {relative_path} */\n"
+        f"{module_source}\n"
+        "</script>"
+    )
+    offline_html = offline_html.replace(source_tag, inline_tag, 1)
+
 # retitle for the offline build (regex: the source title may change as positioning evolves)
 offline_html, n_titles = re.subn(
     r"<title>.*?</title>",
@@ -54,9 +75,15 @@ if head_close == -1:
 
 offline_html = (
     offline_html[:head_close]
-    + f"\n  <style id=\"frozen-tailwind\">\n{frozen_css}\n  </style>\n"
+    + "\n  <meta name=\"poshtiban-build-mode\" content=\"offline-preview\">\n"
+    + f"  <style id=\"frozen-tailwind\">\n{frozen_css}\n  </style>\n"
     + offline_html[head_close:]
 )
+
+if '<meta name="poshtiban-build-mode" content="offline-preview">' not in offline_html:
+    raise ValueError("Offline preview build-mode marker is missing.")
+if re.search(r'<script[^>]*src=', offline_html, re.I):
+    raise ValueError("Offline preview must not include an external script tag; local modules must be bundled inline.")
 
 with open(OFFLINE_HTML_PATH, "w", encoding="utf-8") as f:
     f.write(offline_html)
