@@ -30,3 +30,24 @@ export async function runRetention(now = new Date()): Promise<number> {
   }
   return deleted;
 }
+
+/**
+ * Owner decision 2026-10-20: a customer's name, mobile, address and free text are erased 12 months after the
+ * request is resolved or cancelled. The code, type, status and dates stay for the records.
+ */
+export async function eraseOldRequests(now = new Date()): Promise<number> {
+  const before = new Date(now.getTime() - config.requestRetentionDays * 86_400_000);
+  const due = await prisma.serviceRequest.findMany({
+    where: { status: { in: ["resolved", "cancelled"] }, closedAt: { lte: before }, personalDataErasedAt: null }, select: { id: true },
+  });
+  for (const { id } of due) {
+    await prisma.$transaction([
+      prisma.serviceRequest.update({ where: { id }, data: {
+        customerName: null, customerPhone: null, address: null, description: "", publicNote: null, closingNote: null,
+        escalationNote: null, appointmentNote: null, personalDataErasedAt: now } }),
+      prisma.requestEvent.updateMany({ where: { requestId: id }, data: { note: null } }),
+      prisma.auditLog.create({ data: { action: "request.personal_data_erased", target: id, details: { by: "retention" } } }),
+    ]);
+  }
+  return due.length;
+}

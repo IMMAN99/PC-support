@@ -14,7 +14,8 @@
     "db:migrate:dev": "prisma migrate dev",
     "admin:create": "node dist/cli/create-admin.js",
     "test": "prisma generate && tsc -p tsconfig.test.json && node .test-build/test/run.js",
-    "retention:run": "node dist/cli/retention.js"
+    "retention:run": "node dist/cli/retention.js",
+    "seed:demo": "node dist/cli/seed-demo.js"
   },
   "dependencies": {
     "@nestjs/common": "12.1.3",

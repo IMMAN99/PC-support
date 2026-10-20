@@ -1,7 +1,7 @@
-import { runRetention } from "../retention/retention.js";
+import { eraseOldRequests, runRetention } from "../retention/retention.js";
 import { prisma } from "../prisma.js";
 
-runRetention()
-  .then((n) => console.log(`Retention: ${n} document(s) deleted.`))
+Promise.all([runRetention(), eraseOldRequests()])
+  .then(([docs, requests]) => console.log(`Retention: ${docs} document(s) deleted, ${requests} request(s) anonymised.`))
   .catch((e) => { console.error(e); process.exitCode = 1; })
   .finally(() => prisma.$disconnect());

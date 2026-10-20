@@ -52,6 +52,18 @@ const MATRIX: Record<string, Record<Persona, number>> = {
   "GET /api/admin/admins":                               ADMIN_ONLY(200),
   "POST /api/admin/admins":                              ADMIN_ONLY(400),
   "DELETE /api/admin/admins/:userId":                    ADMIN_ONLY(404),
+  "POST /api/requests":                                  row(400, 400, 400, 400, 400),
+  "POST /api/requests/track":                            row(404, 404, 404, 404, 404),
+  "GET /api/queue":                                      row(401, 403, 200, 403, 403),
+  "POST /api/queue/:id/claim":                           row(401, 403, 404, 403, 403),
+  "POST /api/requests/:id/release":                      row(401, 403, 404, 403, 403),
+  "GET /api/requests/:id":                               row(401, 403, 404, 403, 404),
+  "POST /api/requests/:id/move":                         row(401, 403, 404, 403, 404),
+  "GET /api/admin/requests":                             ADMIN_ONLY(200),
+  "GET /api/admin/technicians":                          ADMIN_ONLY(200),
+  "POST /api/admin/requests/:id/assign":                 ADMIN_ONLY(400),
+  "POST /api/admin/requests/:id/unassign":               ADMIN_ONLY(404),
+  "POST /api/admin/requests/:id/cancel":                 ADMIN_ONLY(404),
 };
 
 /** Better Auth's own admin endpoints (outside Nest guards) follow the same rules. */

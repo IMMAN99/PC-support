@@ -25,4 +25,10 @@ describe("rate limiting", () => {
     for (let i = 0; i < 6; i++) codes.push((await request(app.getHttpServer()).post("/api/technicians/sign-up").set("Origin", ORIGIN).send({})).status);
     assert.deepEqual(codes, [400, 400, 400, 400, 400, 429]);
   });
+
+  it("tracking allows 10 lookups per minute per address", async () => {
+    const codes: number[] = [];
+    for (let i = 0; i < 11; i++) codes.push((await request(app.getHttpServer()).post("/api/requests/track").set("Origin", ORIGIN).send({ code: "PC-ZZZZZZ", last4: "1234" })).status);
+    assert.deepEqual(codes, [...Array(10).fill(404), 429]);
+  });
 });

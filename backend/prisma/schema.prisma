@@ -138,6 +138,76 @@ model ApplicationNote {
   @@map("application_note")
 }
 
+enum RequestType {
+  remote
+  onsite
+}
+
+enum RequestStatus {
+  new
+  assigned
+  in_progress
+  waiting_customer
+  escalated
+  appointment_scheduled
+  resolved
+  cancelled
+}
+
+/// Customer support request (S4). Moves are enforced in src/requests/moves.ts.
+/// One active request per technician: partial unique index in the migration (A-25).
+model ServiceRequest {
+  id                   String         @id @default(uuid())
+  code                 String         @unique
+  type                 RequestType
+  status               RequestStatus  @default(new)
+  category             String
+  os                   String?
+  tool                 String?
+  description          String
+  customerName         String?
+  customerPhone        String?
+  contactMethod        String?
+  consentRemote        Boolean        @default(false)
+  preferredDate        String?
+  preferredSlot        String?
+  visitChoice          String?
+  address              String?
+  assigneeId           String?
+  claimedAt            DateTime?
+  waitingSince         DateTime?
+  escalationNote       String?
+  appointmentKind      String?
+  appointmentAt        DateTime?
+  appointmentNote      String?
+  publicNote           String?
+  closingNote          String?
+  closedAt             DateTime?
+  personalDataErasedAt DateTime?
+  isSample             Boolean        @default(false)
+  createdAt            DateTime       @default(now())
+  updatedAt            DateTime       @updatedAt
+  events               RequestEvent[]
+
+  @@index([status, createdAt])
+  @@index([assigneeId])
+  @@map("service_request")
+}
+
+model RequestEvent {
+  id         String         @id @default(uuid())
+  requestId  String
+  request    ServiceRequest @relation(fields: [requestId], references: [id], onDelete: Cascade)
+  actorId    String?
+  fromStatus RequestStatus?
+  toStatus   RequestStatus
+  note       String?
+  createdAt  DateTime       @default(now())
+
+  @@index([requestId])
+  @@map("request_event")
+}
+
 model User {
   id               String      @id
   name             String

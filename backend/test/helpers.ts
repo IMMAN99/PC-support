@@ -125,3 +125,26 @@ export async function resetAll() {
   await prisma.technicianApplication.deleteMany();
   await prisma.declarationAcceptance.deleteMany();
 }
+
+// ---------------- S4 helpers ----------------
+/** Approved technician (optionally senior). Uses the admin agent to open + approve. */
+export async function approvedTechnician(app: INestApplication, admin: Agent, email: string, senior = false) {
+  const t = await submittedTechnician(app, email);
+  await admin.post(`/api/admin/applications/${t.applicationId}/open`).set("Origin", ORIGIN);
+  await admin.post(`/api/admin/applications/${t.applicationId}/approve`).set("Origin", ORIGIN);
+  if (senior) await prisma.user.update({ where: { id: t.userId }, data: { isSenior: true } });
+  return t;
+}
+
+export const REMOTE_REQUEST = { type: "remote", name: "مشتری آزمایشی", phone: "09121234567", os: "ویندوز ۱۰ / ۱۱",
+  category: "شبکه", tool: "anydesk", contactMethod: "phone", consent: true, description: "پرینتر دیده نمی‌شود؛ شمارهٔ من ۰۹۱۲۳۴۵۶۷۸۹ است" };
+
+export async function createRequest(app: INestApplication, overrides: Record<string, unknown> = {}) {
+  const res = await request(app.getHttpServer()).post("/api/requests").set("Origin", ORIGIN).send({ ...REMOTE_REQUEST, ...overrides });
+  if (res.status !== 201) throw new Error(`create request ${res.status} ${JSON.stringify(res.body)}`);
+  return prisma.serviceRequest.findUniqueOrThrow({ where: { code: res.body.code } });
+}
+
+export async function resetRequests() {
+  await prisma.serviceRequest.deleteMany();
+}

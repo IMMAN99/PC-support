@@ -29,4 +29,7 @@ export const config = {
   reapplyAfterDays: 30,
   retentionDaysRejected: 90, // A-18
   retentionDaysAfterLeaving: 365, // A-18
+  requestRetentionDays: 365, // owner decision 2026-10-20: customer personal data kept 12 months after closing
+  releaseAfterWaitingMinutes: 15, // A-28
+  unclaimedAlertMinutes: 15,
 };
