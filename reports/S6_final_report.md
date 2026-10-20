@@ -41,7 +41,7 @@ Everything runs on `127.0.0.1` only. Nothing is online, bought or connected to a
 |---|---|---|
 | The plan promises origin checks, but only Better Auth's own routes had them; other cookie routes relied on `SameSite=Lax` alone | Writes carrying an untrusted `Origin` get 403; test added | `b482ee4` |
 | API sent `X-Powered-By: Express` and no `nosniff` | Removed / added; test added | `b482ee4` |
-| `npm run admin:create` with piped input exited **0 without creating the admin** (typing it in a terminal worked) | Buffered input; if input ends early it fails with exit 1; 2 tests added | (S6 final commit) |
+| `npm run admin:create` with piped input exited **0 without creating the admin** (typing it in a terminal worked) | Buffered input; if input ends early it fails with exit 1; 2 tests added | `66c7fc0` |
 | Booking checklist talked about bringing the device even for a technician visit | Visit wording (Q-S6-3) | `8ef33c3` |
 
 ## 4. Security and privacy summary
