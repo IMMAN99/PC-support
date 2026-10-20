@@ -16,6 +16,7 @@ import { TechnicianDashboardController } from "./technicians/dashboard.controlle
 import { PublicRequestsController } from "./requests/public.controller.js";
 import { QueueController, RequestDetailController } from "./requests/queue.controller.js";
 import { AdminRequestsController } from "./admin/requests.controller.js";
+import { PresenceController } from "./presence/presence.controller.js";
 
 @Module({
   imports: [
@@ -26,7 +27,7 @@ import { AdminRequestsController } from "./admin/requests.controller.js";
   ],
   controllers: [
     HealthController, MeController, PoliciesController, SignUpController, ApplicantController, TechnicianDashboardController,
-    PublicRequestsController, QueueController, RequestDetailController,
+    PublicRequestsController, QueueController, RequestDetailController, PresenceController,
     AuditController, AdminApplicationsController, AdminPeopleController, AdminRequestsController,
     ...(config.isDev ? [DevOutboxController] : []),
   ],

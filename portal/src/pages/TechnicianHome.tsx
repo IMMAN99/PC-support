@@ -9,6 +9,33 @@ interface Summary { id: string; code: string; type: string; category: string; os
 interface Queue { isSenior: boolean; waiting: Summary[]; escalated: Summary[]; mine: { id: string; code: string; status: string } | null;
   appointments: { id: string; code: string; appointmentKind: string; appointmentAt: string }[] }
 
+/** A-06/A-22: available/away switch; while available, a heartbeat every 30 s keeps the site badge counting this technician. */
+function Availability() {
+  const [available, setAvailable] = useState<boolean | null>(null);
+  const [failed, setFailed] = useState(false);
+  const send = useCallback((value: boolean) => api<{ available: boolean }>("/api/presence/heartbeat", { method: "POST", json: { available: value } })
+    .then((r) => { setAvailable(r.available); setFailed(false); }).catch(() => setFailed(true)), []);
+  useEffect(() => { void api<{ available: boolean }>("/api/presence/me").then((r) => setAvailable(r.available)).catch(() => setFailed(true)); }, []);
+  useEffect(() => {
+    if (!available) return;
+    const t = setInterval(() => void send(true), 30_000);
+    return () => clearInterval(t);
+  }, [available, send]);
+  if (available === null && !failed) return null;
+  return (
+    <section className={`note ${available ? "ok" : "warn"}`} aria-live="polite">
+      <div className="spread">
+        <span>{available ? "در دسترس هستی؛ روی سایت جزو کارشناس‌های آنلاین شمرده می‌شوی." : "در دسترس نیستی؛ روی سایت شمرده نمی‌شوی."}</span>
+        <button type="button" className={available ? "btn-ghost" : "btn-primary"} aria-pressed={!!available} onClick={() => void send(!available)}>
+          {available ? "در دسترس نیستم" : "در دسترس هستم"}
+        </button>
+      </div>
+      {failed && <p className="small">ارتباط با سرور برقرار نشد؛ وضعیتت ممکن است به‌روز نباشد.</p>}
+      {available && <p className="small">تا وقتی این صفحه باز است وضعیتت هر ۳۰ ثانیه تأیید می‌شود. اگر صفحه بسته شود، بعد از ۲ دقیقه دیگر آنلاین شمرده نمی‌شوی.</p>}
+    </section>
+  );
+}
+
 const minutes = (iso: string) => Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 60000));
 
 export function TechnicianHome() {
@@ -31,6 +58,7 @@ export function TechnicianHome() {
   return (
     <main>
       <h1>صف درخواست‌ها</h1>
+      <Availability />
       <p className="lead">{q.isSenior ? "کارشناس ارشد" : "کارشناس"} · هر بار فقط یک درخواست فعال. فهرست هر ۱۵ ثانیه به‌روز می‌شود.</p>
       {q.mine ? (
         <div className="note ok">درخواست فعال تو: <Link to={`/technician/requests/${q.mine.id}`} className="mono">{q.mine.code}</Link> · {REQUEST_STATUS[q.mine.status]}</div>

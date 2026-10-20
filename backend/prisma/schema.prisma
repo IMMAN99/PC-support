@@ -297,3 +297,12 @@ model TwoFactor {
   @@index([userId])
   @@map("twoFactor")
 }
+
+/// S5 (A-06, A-22): technician availability for the public online badge. Online = available + fresh heartbeat.
+model TechnicianPresence {
+  userId     String   @id
+  available  Boolean  @default(false)
+  lastSeenAt DateTime @default(now())
+
+  @@map("technician_presence")
+}

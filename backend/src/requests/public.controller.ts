@@ -31,7 +31,7 @@ export class PublicRequestsController {
     if (!MOBILE_RE.test(phone)) throw new BadRequestException("INVALID_MOBILE");
     const data: Prisma.ServiceRequestCreateInput = {
       code: newCode(), type, customerName: str(b, "name", 2, 100), customerPhone: phone,
-      category: str(b, "category", 2, 200)!, description: str(b, "description", 0, 1000, type === "remote") ?? "",
+      category: str(b, "category", 2, 200)!, description: str(b, "description", 0, 1000, false) ?? "",
     };
     if (type === "remote") {
       const tool = b.tool ?? "unknown";

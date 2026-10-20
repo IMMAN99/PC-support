@@ -124,6 +124,7 @@ export async function resetAll() {
   await prisma.technicianProfile.deleteMany();
   await prisma.technicianApplication.deleteMany();
   await prisma.declarationAcceptance.deleteMany();
+  await prisma.technicianPresence.deleteMany();
 }
 
 // ---------------- S4 helpers ----------------

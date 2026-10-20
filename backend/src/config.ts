@@ -32,4 +32,5 @@ export const config = {
   requestRetentionDays: 365, // owner decision 2026-10-20: customer personal data kept 12 months after closing
   releaseAfterWaitingMinutes: 15, // A-28
   unclaimedAlertMinutes: 15,
+  presenceFreshSeconds: 120, // Q-S5-1: no heartbeat for 2 minutes = not online
 };

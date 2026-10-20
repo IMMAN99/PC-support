@@ -89,6 +89,8 @@ export const auth = betterAuth({
       create: {
         after: async (session) => {
           await writeAudit({ action: "auth.sign_in", actorId: session.userId, ip: session.ipAddress ?? null });
+          // Q-S5-2: every sign-in starts as "away"; the technician switches to available in the portal.
+          await prisma.technicianPresence.updateMany({ where: { userId: session.userId }, data: { available: false } });
         },
       },
     },
