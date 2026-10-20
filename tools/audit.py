@@ -2063,8 +2063,9 @@ async def main():
                 document.getElementById('bookPhoneInput').value = '09121234567';
                 document.getElementById('bookModelInput').value = 'لپ‌تاپ آزمایشی';
                 const step3 = document.getElementById('bookingStep3').innerText;
+                const checklist = document.getElementById('intakeChecklistTitle').textContent + '|' + document.getElementById('intakeChargerText').textContent;
                 await confirmBooking({ preventDefault(){} });
-                const out = { step1, step3, addrShown,
+                const out = { step1, step3, addrShown, checklist,
                     success: !document.getElementById('bookingStep4').classList.contains('hidden'),
                     step1Back: !document.getElementById('bookingStep1').classList.contains('hidden'),
                     code: document.getElementById('bookSuccessCode').textContent.trim(),
@@ -2093,6 +2094,10 @@ async def main():
               and b_visit["line"] == "کارشناس برای قطعی کردن زمان و نشانی با تو تماس می‌گیرد." and not b_visit["officeRow"],
               "S5-05  رزرو: «کجا بررسی شود؟» دفتر/مراجعه، نشانی فقط برای مراجعه و اجباری، درخواست به سرور، متن موفقیت درست (F-01, C-1133, C-1124/1125)",
               f"office={so.get('visitChoice')} visit={sv.get('visitChoice')} noAddressSent={len(b_noaddr['sent'])} line=«{b_visit['line'][:30]}»")
+        check(b_office["checklist"] == "قبل از آوردن دستگاه:|شارژر دستگاه را هم همراهم می‌آورم."
+              and b_visit["checklist"] == "قبل از آمدن کارشناس:|شارژر دستگاه را آماده می‌گذارم.",
+              "S5-05  چک‌لیست رزرو برای مراجعهٔ کارشناس متن خودش را دارد (Q-S6-3)",
+              f"office=«{b_office['checklist']}» visit=«{b_visit['checklist']}»")
         check(PRIVACY_LINE in b_office["step3"] and "ثبت درخواست ✓" in b_office["step3"]
               and "مرورگر" not in b_office["step1"] + b_office["step3"] + b_office["step4"]
               and "این فرم مراجعه یا تحویل دستگاه را هماهنگ نمی‌کند" not in b_office["step4"]

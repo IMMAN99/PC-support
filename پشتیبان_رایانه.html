@@ -2113,7 +2113,7 @@
             <div class="flex items-center justify-between">
               <div class="flex items-center gap-1.5 font-bold text-amber-600 dark:text-amber-400 text-[11px]">
                 <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#ic-alert"/></svg>
-                <span>قبل از آوردن دستگاه:</span>
+                <span id="intakeChecklistTitle">قبل از آوردن دستگاه:</span>
               </div>
               <span id="intakeCheckCountText" class="text-[10px] text-amber-600 dark:text-amber-400 font-bold">۰ از ۳</span>
             </div>
@@ -2121,7 +2121,7 @@
             <div class="space-y-2 text-[11px]">
               <label class="intake-checklist-label flex items-start gap-2.5 cursor-pointer select-none">
                 <input type="checkbox" id="checkIntakeCharger" onchange="updateIntakeCheckboxesState()" class="mt-0.5 w-4 h-4 rounded text-brand-blue accent-brand-blue shrink-0">
-                <span><strong>شارژر و لوازم همراه:</strong> شارژر دستگاه را هم همراهم می‌آورم.</span>
+                <span><strong>شارژر و لوازم همراه:</strong> <span id="intakeChargerText">شارژر دستگاه را هم همراهم می‌آورم.</span></span>
               </label>
 
               <label class="intake-checklist-label flex items-start gap-2.5 cursor-pointer select-none">
@@ -5550,7 +5550,13 @@ other: { name: "کار دیگر", type: "توضیح تو" }
     }
     function updateBookVisitChoice() {
       const wrap = document.getElementById('bookAddressWrap');
-      if (wrap) wrap.classList.toggle('hidden', getBookVisitChoice() !== 'visit');
+      const visit = getBookVisitChoice() === 'visit';
+      if (wrap) wrap.classList.toggle('hidden', !visit);
+      // Q-S6-3: the checklist speaks to a technician visit instead of bringing the device
+      const title = document.getElementById('intakeChecklistTitle');
+      const charger = document.getElementById('intakeChargerText');
+      if (title) title.textContent = visit ? 'قبل از آمدن کارشناس:' : 'قبل از آوردن دستگاه:';
+      if (charger) charger.textContent = visit ? 'شارژر دستگاه را آماده می‌گذارم.' : 'شارژر دستگاه را هم همراهم می‌آورم.';
     }
 
     function updateIntakeCheckboxesState() {

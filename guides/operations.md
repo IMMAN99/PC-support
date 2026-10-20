@@ -1,0 +1,114 @@
+# Operations guide (S6)
+
+How to run Poshtiban PC day to day **on your own computer**, without help. Persian version: [`operations.fa.md`](operations.fa.md).
+
+Everything runs on `127.0.0.1` (this computer only). Nothing is online, and no email or SMS is sent. First-time installation is in [`setup-windows.md`](setup-windows.md); a full walk-through is in [`portal.md`](portal.md).
+
+## 1. The three parts
+
+| Part | Folder | Address | What it is |
+|---|---|---|---|
+| API (server) | `backend` | `http://127.0.0.1:3000` | Stores everything in PostgreSQL; decides who may do what |
+| Portal | `portal` | `http://127.0.0.1:5173` | Technicians and admins sign in here |
+| Website | project folder | `http://127.0.0.1:8899` | The public site; sends requests to the API |
+
+PostgreSQL must be running (on Windows it starts by itself as a service).
+
+## 2. Start and stop
+
+Open three PowerShell windows in the project folder:
+
+```powershell
+# window 1 — API
+cd backend
+npm start
+
+# window 2 — portal
+cd portal
+npm run preview
+
+# window 3 — website
+python tools\ops\assemble_offline.py
+python tools\ops\preview_server.py
+```
+
+Stop each with **Ctrl + C**. Order doesn't matter, but if the API is stopped the website shows a grey «وضعیت در دسترس نیست» badge and forms show an error. That is expected.
+
+## 3. Everyday tasks
+
+| Task | How |
+|---|---|
+| Approve a new technician | Portal → «درخواست‌های همکاری» → open → «شروع بررسی» → look at documents, record the interview → «تأیید» (or «رد» with a reason, or «درخواست اطلاعات بیشتر») |
+| Suspend / reinstate / revoke a technician | Open the technician's application → «تعلیق» / «بازگرداندن» / «لغو همکاری» (a reason is required) |
+| Make someone a senior technician | Same page → «ارشد کردن» (or «برداشتن سطح ارشد») |
+| Add an admin | Portal → «مدیرها» → add (they must switch on TOTP before admin pages work). Or in `backend`: `npm run admin:create` |
+| Remove an admin | Portal → «مدیرها». The last admin can't be removed |
+| See customer requests | Portal → «درخواست‌های مشتری». Requests waiting 15+ minutes are highlighted. You can assign, return to the queue, or cancel |
+| Requests nobody will finish | Cancel them with a reason. Customer details are erased 12 months after a request is **closed**; open requests are never erased |
+| See who did what | Portal → «گزارش فعالیت» (can't be edited by anyone) |
+| Test messages (codes, email links) | Portal → «پیام‌های آزمایشی» — development mode only |
+| Remove sample data | `cd backend` → `npm run seed:demo -- --remove` |
+
+## 4. Automatic clean-up (retention)
+
+Runs when the API starts and once a day; you can also run it by hand in `backend`: `npm run retention:run`.
+- Documents of rejected or withdrawn applicants: deleted 90 days after the decision.
+- Documents of revoked or deactivated technicians: deleted 12 months after leaving.
+- Customer name, mobile, address and notes: erased 12 months after the request was closed (code, status and dates are kept).
+
+## 5. Backup and restore — please do this weekly
+
+A backup needs **two things**: the database and the private documents folder `backend\storage\private`.
+
+On Windows the PostgreSQL tools are in `C:\Program Files\PostgreSQL\16\bin` (change `16` to your version). Make a backup folder outside the project, for example `D:\poshtiban-backup`.
+
+**Backup** (PowerShell; it asks for the `poshtiban` database password):
+
+```powershell
+$pg = "C:\Program Files\PostgreSQL\16\bin"
+$day = Get-Date -Format yyyy-MM-dd
+& "$pg\pg_dump.exe" -h 127.0.0.1 -U poshtiban -F c -f "D:\poshtiban-backup\db-$day.dump" poshtiban_dev
+Compress-Archive -Path backend\storage\private -DestinationPath "D:\poshtiban-backup\documents-$day.zip"
+```
+
+Copy the backup folder to a second place (an external drive). The documents are identity papers: keep the backup somewhere only you can open.
+
+**Restore** (only when something is lost; stop the API first). This replaces the current data with the backup:
+
+```powershell
+$pg = "C:\Program Files\PostgreSQL\16\bin"
+& "$pg\pg_restore.exe" -h 127.0.0.1 -U poshtiban -d poshtiban_dev --clean --if-exists --no-owner "D:\poshtiban-backup\db-2026-10-20.dump"
+Expand-Archive -Path "D:\poshtiban-backup\documents-2026-10-20.zip" -DestinationPath backend\storage -Force
+```
+
+Then start the API again and check the portal. (These commands were tested here with a restore into a separate database: every table and the audit-log protection came back.)
+
+## 6. Updating the code
+
+```powershell
+git pull
+cd backend;  npm ci; npm run db:migrate; npm run build; npm test
+cd ..\portal; npm ci; npm run build
+cd ..; python tools\ops\assemble_offline.py
+```
+
+Make a backup (§5) **before** `npm run db:migrate`. If `npm test` shows `# fail` other than 0, don't use the update; tell me what it says.
+
+## 7. When something goes wrong
+
+| What you see | What to do |
+|---|---|
+| Website badge is grey «وضعیت در دسترس نیست» | Is window 1 (API) running? Is PostgreSQL running (Windows: Services → `postgresql-x64-16`)? |
+| Website form says «الان نمی‌توانیم درخواستت را ثبت کنیم…» | Same as above |
+| «چند درخواست پشت‌سرهم فرستادی…» | Rate limit (5 requests a minute). Wait a minute |
+| API window shows `DATABASE_URL` or connection errors | Check `backend\.env` and that PostgreSQL runs |
+| Admin pages say TOTP is needed | Sign in again and enter the 6-digit code from your authenticator app. Lost the phone? Use a backup code |
+| A technician forgot their password | Portal sign-in page → «رمزم را فراموش کرده‌ام». In development the link appears in «پیام‌های آزمایشی» |
+| Badge shows a technician online who left | It drops out by itself 2 minutes after their portal page closed |
+| `npm test` fails | Don't change anything; copy the last 30 lines and send them to me |
+
+Logs: the API prints to window 1. There is no log file; copy what you see.
+
+## 8. Things that are not real yet
+
+No SMS or email is sent (test messages only) · document review is not an official identity check · policies are drafts · the website and API are not online · the AI troubleshooter on the site is the old local version (real AI is stage A-41).
