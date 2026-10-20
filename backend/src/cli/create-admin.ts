@@ -14,17 +14,24 @@ export async function createAdmin(email: string, name: string, password: string,
 }
 
 async function main() {
-  // One readline for all questions (separate ones lose piped input); password echo is muted.
+  // One readline for all questions; its async iterator buffers lines, so piped input isn't lost. Password echo is muted.
   const rl = createInterface({ input: process.stdin, output: process.stdout, terminal: true });
+  const lines = rl[Symbol.asyncIterator]();
   let muted = false;
   const out = rl as unknown as { _writeToOutput: (s: string) => void };
   const write = out._writeToOutput.bind(rl);
   out._writeToOutput = (s) => { if (!muted) write(s); };
-  const ask = (q: string, hidden = false) => new Promise<string>((resolve) => {
+  const ask = async (q: string, hidden = false) => {
     muted = false;
-    rl.question(q, (a) => { muted = false; if (hidden) process.stdout.write("\n"); resolve(a.trim()); });
+    rl.setPrompt(q);
+    rl.prompt();
     muted = hidden;
-  });
+    const next = await lines.next();
+    muted = false;
+    if (hidden) process.stdout.write("\n");
+    if (next.done) throw new Error("Input ended before all answers were given; no admin was created");
+    return String(next.value).trim();
+  };
   try {
     const email = await ask("Admin email: ");
     const name = await ask("Admin name: ");
