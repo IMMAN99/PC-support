@@ -45,7 +45,7 @@ function StatusNotes({ data, reload }: { data: Overview; reload: () => Promise<v
       <ul>{data.requestedItems.map((i) => <li key={i}>{itemLabel(i)}</li>)}</ul>
       فقط همین موارد قابل تغییرند. بعد از اصلاح، درخواست را دوباره بفرست.</div>}
     {(s === "submitted" || s === "under_review") && <div className="note ok">درخواستت در {faDate(data.submittedAt)} فرستاده شد و مدیر آن را بررسی می‌کند. نتیجه را همین‌جا می‌بینی.</div>}
-    {s === "approved" && <div className="note ok">درخواستت تأیید شد. مدارکت توسط مدیر بررسی شد. <Link to="/technician">رفتن به داشبورد</Link></div>}
+    {s === "approved" && <div className="note ok">درخواستت تأیید شد. مدارکت توسط مدیر بررسی شد. <Link to="/technician">رفتن به صف درخواست‌ها</Link></div>}
     {s === "rejected" && <div className="note bad">درخواستت رد شد. دلیل: {data.decisionReason}
       {data.reapplyAfter && <> · از {faDate(data.reapplyAfter)} می‌توانی دوباره درخواست بدهی.</>}</div>}
     {(s === "suspended" || s === "revoked") && <div className="note bad">{STATUS[s]}. دلیل: {data.decisionReason}<br />برای پیگیری با دفتر تماس بگیر: <span className="mono">021-88972211</span></div>}

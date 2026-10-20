@@ -15,6 +15,8 @@ import { AdminReview } from "./pages/AdminReview";
 import { AdminAdmins } from "./pages/AdminAdmins";
 import { AdminAudit } from "./pages/AdminAudit";
 import { AdminOutbox } from "./pages/AdminOutbox";
+import { AdminRequests } from "./pages/AdminRequests";
+import { RequestDetail } from "./components/RequestDetail";
 
 /** UI-only routing. The server decides every permission; these redirects only avoid showing dead ends. */
 function Require({ role, children, totp = true }: { role: "admin" | "technician"; children: ReactNode; totp?: boolean }) {
@@ -40,6 +42,7 @@ function TopBar() {
       </Link>
       {admin && (
         <nav aria-label="منوی مدیر">
+          <NavLink to="/admin/requests">درخواست‌های مشتری</NavLink>
           <NavLink to="/admin" end>درخواست‌های همکاری</NavLink>
           <NavLink to="/admin/admins">مدیرها</NavLink>
           <NavLink to="/admin/audit">گزارش فعالیت</NavLink>
@@ -74,12 +77,15 @@ export function App() {
         <Route path="/verify" element={<Require role="technician"><Verify /></Require>} />
         <Route path="/apply" element={<Require role="technician"><Apply /></Require>} />
         <Route path="/technician" element={<Require role="technician"><TechnicianHome /></Require>} />
+        <Route path="/technician/requests/:id" element={<Require role="technician"><RequestDetail role="technician" /></Require>} />
         <Route path="/admin/totp" element={<Require role="admin" totp={false}><AdminTotp /></Require>} />
         <Route path="/admin" element={<Require role="admin"><AdminApplications /></Require>} />
         <Route path="/admin/applications/:id" element={<Require role="admin"><AdminReview /></Require>} />
         <Route path="/admin/admins" element={<Require role="admin"><AdminAdmins /></Require>} />
         <Route path="/admin/audit" element={<Require role="admin"><AdminAudit /></Require>} />
         <Route path="/admin/outbox" element={<Require role="admin"><AdminOutbox /></Require>} />
+        <Route path="/admin/requests" element={<Require role="admin"><AdminRequests /></Require>} />
+        <Route path="/admin/requests/:id" element={<Require role="admin"><RequestDetail role="admin" /></Require>} />
         <Route path="*" element={<main><h1>صفحه پیدا نشد</h1><Link to="/">بازگشت</Link></main>} />
       </Routes>
     </>

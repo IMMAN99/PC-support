@@ -66,14 +66,41 @@ const ERRORS: Record<string, string> = {
   TOTP_REQUIRED: "اول ورود دومرحله‌ای (TOTP) را فعال کن.",
   INVALID_TWO_FACTOR_CODE: "کد ورود دومرحله‌ای درست نیست.",
   NOT_APPROVED: "این بخش فقط برای کارشناس‌های تأییدشده است.",
+  ALREADY_TAKEN: "این درخواست را کارشناس دیگری برداشت.",
+  ONE_ACTIVE_ONLY: "هم‌زمان فقط یک درخواست فعال می‌توانی داشته باشی؛ اول کار فعلی را تمام، ارجاع یا آزاد کن.",
+  SENIORS_ONLY: "این درخواست فقط برای کارشناس‌های ارشد است.",
+  NOTE_REQUIRED: "یک توضیح کوتاه بنویس.",
+  APPOINTMENT_DETAILS_REQUIRED: "نوع و زمان نوبت را مشخص کن.",
+  NOT_RELEASABLE: "فقط قبل از شروع کار یا بعد از ۱۵ دقیقه انتظار برای مشتری می‌توانی درخواست را آزاد کنی.",
+  NOT_YOUR_REQUEST: "این درخواست به تو سپرده نشده است.",
+  NOT_AN_APPROVED_TECHNICIAN: "فقط به کارشناس تأییدشده می‌شود سپرد.",
+  TECHNICIAN_REQUIRED: "یک کارشناس انتخاب کن.",
 };
 
 export function errorText(code: string, status?: number): string {
   if (ERRORS[code]) return ERRORS[code];
   if (code.startsWith("REAPPLY_AFTER:")) return "هنوز نمی‌توانی دوباره درخواست بدهی؛ ۳۰ روز بعد از رد درخواست امکانش هست.";
   if (code.startsWith("MOVE_NOT_ALLOWED") || code === "STATUS_CHANGED") return "وضعیت این درخواست اجازهٔ این کار را نمی‌دهد. صفحه را تازه کن.";
+  if (code.startsWith("RELEASE_AFTER:")) return `هنوز ۱۵ دقیقه از انتظار برای مشتری نگذشته؛ از ${new Date(code.slice(14)).toLocaleTimeString("fa-IR", { timeZone: "Asia/Tehran", hour: "2-digit", minute: "2-digit" })} می‌توانی آزادش کنی.`;
   if (status === 429) return "تعداد درخواست‌ها زیاد بود؛ یک دقیقه بعد دوباره امتحان کن.";
   if (status === 401) return "اول وارد حسابت شو.";
   if (status === 403) return "اجازهٔ این کار را نداری.";
   return "کاری که خواستی انجام نشد؛ دوباره امتحان کن.";
 }
+
+/** Request statuses as technicians and admins see them (customer wording lives on the public site, S5). */
+export const REQUEST_STATUS: Record<string, string> = {
+  new: "در صف",
+  assigned: "برداشته شده",
+  in_progress: "در حال انجام",
+  waiting_customer: "منتظر مشتری",
+  escalated: "ارجاع به کارشناس ارشد",
+  appointment_scheduled: "نوبت حضوری",
+  resolved: "تمام شد",
+  cancelled: "لغو شد",
+};
+export const REQUEST_TYPE: Record<string, string> = { remote: "ریموت", onsite: "حضوری" };
+export const REQUEST_TOOL: Record<string, string> = { anydesk: "AnyDesk", dorsandesk: "درسان‌دسک", unknown: "نمی‌دانم" };
+export const CONTACT: Record<string, string> = { phone: "تماس تلفنی", whatsapp: "واتساپ", telegram: "تلگرام", bale: "بله" };
+export const APPOINTMENT: Record<string, string> = { office: "آوردن دستگاه به دفتر", onsite: "مراجعهٔ کارشناس" };
+export const SAMPLE_LABEL = "نمونهٔ آزمایشی";

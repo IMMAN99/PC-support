@@ -49,7 +49,7 @@ npm run build
 npm test
 ```
 
-Expected: `# fail 0` (204 checks after S3). The tests only touch `poshtiban_test` and `backend\storage\test-private`.
+Expected: `# fail 0` (278 checks after S4). The tests only touch `poshtiban_test` and `backend\storage\test-private`.
 
 ## 6. Create the first admin
 

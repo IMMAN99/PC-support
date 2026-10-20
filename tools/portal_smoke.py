@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Portal smoke test (S3): sign-up → verify → application → submit → admin TOTP → approve → technician dashboard.
+"""Portal smoke test (S3–S4): sign-up → verify → application → submit → admin TOTP → approve → queue → claim → resolve → tracking.
 
 Needs the API (development mode) on 127.0.0.1:3000 and the portal on 127.0.0.1:5173 (see guides/portal.md).
 Creates a throwaway admin and technician in the DEVELOPMENT database (emails *@smoke.example.test).
@@ -112,22 +112,49 @@ def main():
         tech.goto(f"{PORTAL}/apply")
         expect(tech.get_by_text("مدارکت توسط مدیر بررسی شد")).to_be_visible()
         assert "هویت احراز" not in tech.content()
-        tech.get_by_role("link", name="رفتن به داشبورد").click()
-        expect(tech.get_by_text("صف درخواست‌ها در مرحلهٔ بعد اضافه می‌شود.")).to_be_visible()
-        shot(tech, "07-technician-dashboard")
+        tech.get_by_role("link", name="رفتن به صف درخواست‌ها").click()
+        expect(tech.get_by_role("heading", name="صف درخواست‌ها")).to_be_visible()
+
+        # ---- S4: a customer request reaches the queue as a summary, the technician claims and resolves it
+        created = tech.request.post(f"{PORTAL}/api/requests", data={
+            "type": "remote", "name": "مشتری آزمایشی دود", "phone": "09121112233", "os": "ویندوز ۱۰ / ۱۱", "category": "شبکه",
+            "tool": "anydesk", "contactMethod": "phone", "consent": True, "description": "پرینتر دیده نمی‌شود؛ شماره‌ام ۰۹۱۲۱۱۱۲۲۳۳"})
+        assert created.status == 201, created.status
+        code = created.json()["code"]
+        tech.reload()
+        card = tech.locator("section.card", has_text=code)
+        expect(card).to_be_visible()
+        assert "09121112233" not in card.inner_text() and "مشتری آزمایشی دود" not in card.inner_text()
+        expect(card).to_contain_text("•••")
+        shot(tech, "07-technician-queue")
+        card.get_by_role("button", name="برداشتن").click()
+        tech.wait_for_url("**/technician/requests/**")
+        expect(tech.get_by_text("09121112233")).to_be_visible()
+        tech.get_by_role("button", name="شروع کار").click()
+        expect(tech.locator(".badge", has_text="در حال انجام")).to_be_visible()
+        tech.get_by_label("یادداشت (برای ارجاع، پایان یا لغو لازم است؛ داخلی)").fill("درایور پرینتر نصب شد")
+        tech.get_by_label("یادداشت برای مشتری (در صفحهٔ پیگیری دیده می‌شود)").fill("مشکل حل شد")
+        shot(tech, "08-technician-request")
+        tech.get_by_role("button", name="تمام شد").click()
+        expect(tech.locator(".badge", has_text="تمام شد")).to_be_visible()
+        tracked = tech.request.post(f"{PORTAL}/api/requests/track", data={"code": code, "last4": "2233"})
+        assert tracked.status == 200 and tracked.json()["status"] == "resolved" and tracked.json()["publicNote"] == "مشکل حل شد", tracked.text()
+        admin.goto(f"{PORTAL}/admin/requests")
+        expect(admin.get_by_role("link", name=code)).to_be_visible()
+        shot(admin, "09-admin-requests")
 
         # ---- the server, not the page, decides: an unapproved account calling admin APIs gets 403
         status = tech.evaluate("fetch('/api/admin/applications').then(r => r.status)")
         assert status == 403, status
 
         if shots:  # dark theme and phone width
-            for name, page in (("08-dark-apply", tech), ("09-dark-admin", admin)):
+            for name, page in (("10-dark-technician", tech), ("11-dark-admin-requests", admin)):
                 page.emulate_media(color_scheme="dark")
-                page.goto(f"{PORTAL}/apply" if page is tech else f"{PORTAL}/admin")
+                page.goto(f"{PORTAL}/technician" if page is tech else f"{PORTAL}/admin/requests")
                 page.wait_for_timeout(400)
                 shot(page, name)
             phone = browser.new_context(viewport={"width": 390, "height": 844}, color_scheme="light").new_page()
-            phone.goto(f"{PORTAL}/signup"); phone.wait_for_timeout(300); shot(phone, "10-phone-signup")
+            phone.goto(f"{PORTAL}/signup"); phone.wait_for_timeout(300); shot(phone, "12-phone-signup")
         browser.close()
     print("PORTAL SMOKE: PASS")
 
