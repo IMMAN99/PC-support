@@ -21,15 +21,68 @@ def check(cond, label, detail=""):
 def note(label, detail):
     info.append(f"{label} — {detail}")
 
+# ---------- S5: mocked public API (the real one is tested in backend/test and tools/site_e2e.py) ----------
+API_BASE = "http://api.test"
+PRIVACY_LINE = "اطلاعاتت فقط برای پیگیری همین درخواست استفاده می‌شود و ۱۲ ماه بعد از پایان کار پاک می‌شود."
+API = {"presence": None, "mode": "ok", "bodies": [], "requests": {}, "calls": []}
+CORS = {"Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "Content-Type, Accept",
+        "Access-Control-Allow-Methods": "GET, POST"}
+
+async def api_route(route):
+    import json
+    req = route.request
+    path = req.url[len(API_BASE):]
+    if req.method == "OPTIONS":
+        return await route.fulfill(status=204, headers=CORS)
+    API["calls"].append(f"{req.method} {path}")
+    if API["mode"] == "down":
+        return await route.abort("connectionrefused")
+
+    def reply(status, body):
+        return route.fulfill(status=status, headers=CORS, content_type="application/json", body=json.dumps(body))
+    if path == "/api/presence" and req.method == "GET":
+        return await (reply(503, {"message": "API_UNREACHABLE"}) if API["presence"] is None
+                      else reply(200, {"online": API["presence"]}))
+    body = json.loads(req.post_data or "{}")
+    if path == "/api/requests" and req.method == "POST":
+        API["bodies"].append(body)
+        if API["mode"] == "busy":
+            return await reply(429, {"message": "ThrottlerException: Too Many Requests"})
+        code = f"PC-TS{len(API['bodies']):04d}"
+        API["requests"][code] = {"phone": body.get("phone", ""), "type": body.get("type"), "status": "new",
+                                 "publicNote": None, "appointment": None}
+        return await reply(201, {"code": code})
+    if path == "/api/requests/track" and req.method == "POST":
+        r = API["requests"].get(body.get("code"))
+        if not r or not r["phone"].endswith(body.get("last4", "-")):
+            return await reply(404, {"message": "NOT_FOUND", "statusCode": 404})
+        return await reply(200, {"code": body["code"], "type": r["type"], "status": r["status"],
+                                 "publicNote": r["publicNote"], "appointment": r["appointment"]})
+    return await reply(404, {"message": "NOT_FOUND"})
+
 
 async def main():
     from playwright.async_api import async_playwright
     async with async_playwright() as p:
         b = await p.chromium.launch()
         ctx = await b.new_context(viewport={"width": 1440, "height": 900}, reduced_motion="reduce")
+        # S5: the page talks to a mocked API (API_BASE below); presence starts "down" so the badge is grey.
+        await ctx.add_init_script(f"window.POSHTIBAN_CONFIG = {{ apiBase: '{API_BASE}' }};")
+        await ctx.route(API_BASE + "/**", api_route)
         pg = await ctx.new_page()
         await pg.goto(FILE, wait_until="load")
         await pg.wait_for_timeout(800)
+        # Hidden credits simulator (A-36/A-38): since S5 the remote form no longer feeds it, so its checks
+        # stand in for a successful request directly.
+        await pg.evaluate("""() => { window.__simRemoteSuccess = (phone) => {
+            openRemoteModal();
+            document.getElementById('remotePhoneInput').value = phone;
+            const code = 'PC-' + Math.random().toString(36).slice(2, 8).toUpperCase().padEnd(6, 'X');
+            document.getElementById('remoteSuccessCode').textContent = code;
+            creditGrantFreeHour(phone);
+            try { localStorage.setItem('poshtiban_last_phone', phone); } catch (e) {}
+            return code;
+        }; }""")
 
         # ---------- F-01: diagnostic engine routing ----------
         r = await pg.evaluate("""() => ['صفحه آبی می‌ده','لپ‌تاپم آب ریخت روش'].map(t => {
@@ -77,12 +130,12 @@ async def main():
         check(shop.get("intake", {}).get("to") == 17 and shop.get("intake", {}).get("from") == 10
               and len(shop.get("weekdays", [])) == 5
               and "weekdayIdx === 5 || weekdayIdx === 6" in info_hours["cal"]
-              and "زمان انتخابی صرفاً پیشنهادی است" in info_hours["modalCopy"]
-              and "رزرو قطعی یا اعلام دسترس‌پذیری نیست" in info_hours["modalCopy"]
+              and "زمانی که انتخاب می‌کنی پیشنهاد توست" in info_hours["modalCopy"]
+              and "زمان قطعی را هماهنگ می‌کند" in info_hours["modalCopy"]
               and all(x in info_hours["modalCopy"] for x in ("صبح، ۱۰ تا ۱۳", "بعدازظهر، ۱۴ تا ۱۷")),
               "F-03  قواعد داخلی تقویم حفظ‌اند؛ بازه‌ها پیشنهاد محلی‌اند، نه ساعت پذیرش یا دسترس‌پذیری قطعی",
-              f"intake={shop.get('intake')} weekdays={len(shop.get('weekdays', []))} · notice present={('رزرو قطعی یا اعلام دسترس‌پذیری نیست' in info_hours['modalCopy'])}")
-        # S1 (T-17, A-22): the fake shift roster is gone; with no server the status is "unknown" at any hour.
+              f"intake={shop.get('intake')} weekdays={len(shop.get('weekdays', []))} · C-1111 present={('زمانی که انتخاب می‌کنی پیشنهاد توست' in info_hours['modalCopy'])}")
+        # S1 (T-17, A-22): the fake shift roster is gone; with the presence API down the status is "unknown" at any hour.
         check(info_hours["remote"] is None,
               "REMOTE-01  فهرست شیفت ساختگی حذف شده است (REMOTE_SUPPORT وجود ندارد)",
               f"REMOTE_SUPPORT={'present' if info_hours['remote'] is not None else 'absent'}")
@@ -104,7 +157,7 @@ async def main():
         check(hours_check["initial"] is None and not hours_check["roster"]
               and all(r["state"] == "unknown" and r["count"] is None and r["badge"] == "وضعیت در دسترس نیست"
                       for r in hours_check["out"]),
-              "REMOTE-01  بدون سرور، در هر شش زمان آزمون وضعیت خاکستری «وضعیت در دسترس نیست» است",
+              "REMOTE-01  وقتی سرور جواب نمی‌دهد، در هر شش زمان آزمون وضعیت خاکستری «وضعیت در دسترس نیست» است",
               "; ".join(f"{r['iso'][11:16]}Z→{r['state']} / {r['badge']}" for r in hours_check["out"]))
 
         # The three badge states (S5 feeds the number; here it is set directly), then back to unknown.
@@ -148,52 +201,52 @@ async def main():
               "REMOTE-04  فرم درخواست ریموت کامل است (۸ فیلد + نمای موفقیت)",
               f"missing={form_ok['missing']}")
 
-        submit_ok = await pg.evaluate("""() => {
-            localStorage.removeItem('poshtiban_tickets');
+        n_before = len(API["bodies"])
+        submit_ok = await pg.evaluate("""async () => {
             document.getElementById('remoteNameInput').value = 'کاربر آزمایشی';
             document.getElementById('remotePhoneInput').value = '09000000000';
             document.getElementById('remoteConsentCheck').checked = true;
-            handleRemoteSubmit({ preventDefault(){} });
+            await handleRemoteSubmit({ preventDefault(){} });
             const code = document.getElementById('remoteSuccessCode').textContent.trim();
-            const tickets = JSON.parse(localStorage.getItem('poshtiban_tickets') || '{}');
-            const t = tickets[code] || null;
             const visible = !document.getElementById('remoteSuccessView').classList.contains('hidden');
             closeRemoteModal();
-            return { code, saved: !!t, type: t && t.type, status: t && t.status, visible, next: t && t.step };
+            return { code, visible, stored: localStorage.getItem('poshtiban_tickets') };
         }""")
-        check(submit_ok["saved"] and submit_ok["type"] == "remote" and submit_ok["visible"]
-              and submit_ok["code"].startswith("RM-"),
-              "REMOTE-04  ثبت درخواست: کد RM + ذخیره در همان انبار پیگیری + نمایش کد",
-              f"code={submit_ok['code']} status=«{(submit_ok['status'] or '')[:34]}»")
+        sent = API["bodies"][n_before:]
+        check(len(sent) == 1 and sent[0].get("type") == "remote" and sent[0].get("consent") is True
+              and submit_ok["visible"] and submit_ok["code"] == "PC-TS%04d" % len(API["bodies"])
+              and submit_ok["stored"] is None,
+              "REMOTE-04  ثبت درخواست: به سرور فرستاده می‌شود، کد سرور نمایش داده می‌شود، چیزی در مرورگر نمی‌ماند",
+              f"code={submit_ok['code']} sent={len(sent)} stored={submit_ok['stored']}")
 
-        # invalid phone must be rejected (Persian digits normalised)
-        reject = await pg.evaluate("""() => {
+        # invalid phone must be rejected (Persian digits normalised) — and nothing is sent
+        n_before = len(API["bodies"])
+        reject = await pg.evaluate("""async () => {
             openRemoteModal();
             document.getElementById('remoteNameInput').value = 'x';
             document.getElementById('remotePhoneInput').value = '۰۹۱۲';
             document.getElementById('remoteConsentCheck').checked = true;
-            handleRemoteSubmit({ preventDefault(){} });
+            await handleRemoteSubmit({ preventDefault(){} });
             const stillForm = !document.getElementById('remoteFormView').classList.contains('hidden');
             closeRemoteModal();
             return stillForm;
         }""")
-        check(reject, "REMOTE-04  شمارهٔ نامعتبر رد می‌شود (فرم بسته نمی‌شود)")
+        check(reject and len(API["bodies"]) == n_before, "REMOTE-04  شمارهٔ نامعتبر رد می‌شود (فرم بسته نمی‌شود و چیزی فرستاده نمی‌شود)")
 
-        # seamless tracking: the request code opens in the existing tracking modal
-        track_ok = await pg.evaluate("""code => {
-            const tickets = JSON.parse(localStorage.getItem('poshtiban_tickets') || '{}');
-            const record = tickets[code] || null;
-            openTrackingModalWithCode(code);
+        # tracking: the success view's button opens tracking with the code and the last 4 digits
+        track_ok = await pg.evaluate("""async code => {
+            openTrackingModalWithCode(code, '0000');
+            await new Promise(r => setTimeout(r, 300));
             const title = (document.getElementById('trackDeviceTitle')||{}).textContent || '';
             const badge = (document.getElementById('trackStatusBadge')||{}).textContent || '';
             const visible = !document.getElementById('trackingModal').classList.contains('hidden');
             closeTrackingModal();
-            return { code, type: record && record.type, title, badge, visible };
+            return { title, badge, visible };
         }""", submit_ok["code"])
-        check(track_ok["type"] == "remote" and track_ok["visible"]
-              and "از راه دور" in track_ok["title"] and "ذخیره‌شده در مرورگر" in track_ok["badge"],
-              "REMOTE-04  رکورد محلیِ راهنمایی از راه دور با همان کد در ماژول پیگیری باز می‌شود",
-              f"type={track_ok['type']} visible={track_ok['visible']} «{track_ok['title'][:36]}» / «{track_ok['badge'][:28]}»")
+        check(track_ok["visible"] and track_ok["title"] == f"درخواست {submit_ok['code']}"
+              and track_ok["badge"] == "ثبت شد؛ منتظر کارشناس",
+              "REMOTE-04  کد درخواست ریموت در پیگیری با وضعیت سرور باز می‌شود",
+              f"«{track_ok['title']}» / «{track_ok['badge']}»")
 
         # ==================== Round 2 — the shop's list (image-1 / image-2) ====================
         r2 = await pg.evaluate("""() => {
@@ -274,7 +327,7 @@ async def main():
         check(boxed, "R2-07  نوار هیرو دو باکس اطلاعاتیِ رنگ‌مایه‌دار و مستقل دارد",
               " · ".join(f"«{b['text'][:24]}» {b['border']}" for b in r2["boxes"]))
         # item 8 — the remote form uses the bottleneck dropdown component (no native selects)
-        dd = await pg.evaluate("""() => {
+        dd = await pg.evaluate("""async () => {
             openRemoteModal();
             const label0 = document.getElementById('remoteOsSelect-label').textContent.trim();
             const trigger = document.getElementById('remoteOsSelect-trigger');
@@ -293,22 +346,20 @@ async def main():
             document.getElementById('remoteNameInput').value = 'آزمون راند ۲';
             document.getElementById('remotePhoneInput').value = '09000000000';
             document.getElementById('remoteConsentCheck').checked = true;
-            handleRemoteSubmit({ preventDefault(){} });
-            const code = document.getElementById('remoteSuccessCode').textContent.trim();
-            const t = JSON.parse(localStorage.getItem('poshtiban_tickets') || '{}')[code] || {};
+            await handleRemoteSubmit({ preventDefault(){} });
             closeRemoteModal();
-            return { label0, opened, optCount, after, sameLook, ticketDevice: t.device || '', ticketTool: t.tool || '', nativeSelects: document.querySelectorAll('select').length };
+            return { label0, opened, optCount, after, sameLook, nativeSelects: document.querySelectorAll('select').length };
         }""")
         check(dd["opened"] and dd["after"]["label"] == "لینوکس" and dd["after"]["value"] == "لینوکس"
               and dd["after"]["closed"] and dd["after"]["expanded"] == "false"
-              and dd["optCount"] == 5 and dd["sameLook"] and "لینوکس" in dd["ticketDevice"]
+              and dd["optCount"] == 5 and dd["sameLook"] and API["bodies"][-1].get("os") == "لینوکس"
               and dd["nativeSelects"] == 0,
-              "R2-08  منوهای مودال ریموت مثل منوی «تست گلوگاه» باز/انتخاب می‌شوند و مقدار در تیکت ثبت می‌شود",
-              f"«{dd['label0']}» → «{dd['after']['label']}» · options={dd['optCount']} · ticket.device=«{dd['ticketDevice']}» · native selects={dd['nativeSelects']}")
+              "R2-08  منوهای مودال ریموت مثل منوی «تست گلوگاه» باز/انتخاب می‌شوند و مقدار به سرور فرستاده می‌شود",
+              f"«{dd['label0']}» → «{dd['after']['label']}» · options={dd['optCount']} · sent os=«{API['bodies'][-1].get('os')}» · native selects={dd['nativeSelects']}")
 
         # messenger hand-off is wired but intentionally dormant until SITE_CONTACT is filled
         note("REMOTE-04  تحویل درخواست به پیام‌رسان",
-             "کد آماده است؛ با پر کردن SITE_CONTACT.whatsapp/telegram دکمه در پیام موفقیت ظاهر می‌شود (تنها مسیر واقعی رسیدن درخواست بدون بک‌اند)")
+             "کد آماده است؛ با پر کردن SITE_CONTACT.whatsapp/telegram دکمه در پیام موفقیت ظاهر می‌شود (اختیاری؛ درخواست از S5 به سرور می‌رسد)")
 
         # ---------- F-04: Persian digits + consistent separators ----------
         d = await pg.evaluate("""() => {
@@ -667,7 +718,8 @@ async def main():
         check(ai["chipsReset"] >= 3, "R3-04 ج  چیپ‌های پیشنهادی بعد از تشخیص به حالت پیش‌فرض برمی‌گردند",
               f"chips={ai['chipsReset']}")
 
-        bk = await pg.evaluate(r"""() => {
+        n_before = len(API["bodies"])
+        bk = await pg.evaluate(r"""async () => {
             openBookingModal();
             const cards = [...document.querySelectorAll('[id^=serviceCard_]')].filter(e => e.tagName === 'BUTTON').map(e => e.id);
             const bookingHeading = document.querySelector('#bookingStep1 h3')?.textContent.trim() || '';
@@ -682,35 +734,36 @@ async def main():
             document.getElementById('bookNameInput').value = 'آزمون راند ۳';
             document.getElementById('bookPhoneInput').value = '09000000000';
             const before = document.getElementById('bookingStep4').classList.contains('hidden');
-            confirmBooking({ preventDefault(){} });           // بدون شرح → باید رد شود
+            await confirmBooking({ preventDefault(){} });     // بدون شرح → باید رد شود
             const blocked = document.getElementById('bookingStep4').classList.contains('hidden');
             document.getElementById('bookOtherServiceInput').value = 'تعویض کیبورد لپ‌تاپ و نصب ویندوز کاری';
             goToBookingStep(3);
             const otherRow = document.getElementById('bookSummaryOtherRow');
             const rowVisible = otherRow && !otherRow.classList.contains('hidden');
             const rowText = (document.getElementById('bookSummaryOtherText') || {}).textContent || '';
-            confirmBooking({ preventDefault(){} });           // با شرح → ثبت
+            await confirmBooking({ preventDefault(){} });     // با شرح → ثبت
             const code = document.getElementById('bookSuccessCode').textContent.trim();
-            const t = JSON.parse(localStorage.getItem('poshtiban_tickets') || '{}')[code] || {};
             closeBookingModal();
             return { cards, opened, blocked, wasOnStep3: before, rowVisible, rowText, code,
-                     ticketOther: t.otherService || '', services: t.services || [],
                      bookingHeading, bookingIntro, bookingCount };
         }""")
+        sent_bk = API["bodies"][n_before:]
+        bk["ticketOther"] = sent_bk[0].get("description", "") if len(sent_bk) == 1 else ""
+        bk["category"] = sent_bk[0].get("category", "") if len(sent_bk) == 1 else ""
         check(bk["bookingHeading"] == "چه کاری لازم داری؟"
-              and "درخواست فقط در همین مرورگر ذخیره می‌شود" in bk["bookingIntro"]
+              and bk["bookingIntro"] == "یک یا چند مورد را انتخاب کن:"
               and "مورد" in bk["bookingCount"],
-              "R3-05 پ  متن فرم، انتخاب موضوع محلی را از ارائهٔ خدمت/رزرو واقعی جدا می‌کند",
+              "R3-05 پ  متن مرحلهٔ ۱ رزرو همان متن تأییدشده است (C-1102)",
               f"heading=«{bk['bookingHeading']}» · intro=«{bk['bookingIntro']}» · count=«{bk['bookingCount']}»")
         check(len(bk["cards"]) == 5 and "serviceCard_other" in bk["cards"] and bk["opened"],
               "R3-05 الف  گزینهٔ «موضوع دیگر» با فیلد توضیح باز می‌شود",
               f"cards={bk['cards']} opened={bk['opened']}")
         check(bk["blocked"] and not bk["wasOnStep3"] is None and bk["rowVisible"]
               and bk["rowText"].startswith("تعویض کیبورد")
-              and bk["ticketOther"].startswith("تعویض کیبورد")
-              and "other" in bk["services"],
-              "R3-05 ب  بدون شرح رد می‌شود؛ با شرح، در خلاصه و در تیکت ثبت می‌شود",
-              f"blocked={bk['blocked']} summary=«{bk['rowText'][:32]}» ticket=«{bk['ticketOther'][:32]}» code={bk['code']}")
+              and "توضیح: تعویض کیبورد" in bk["ticketOther"]
+              and "کار دیگر" in bk["category"] and len(sent_bk) == 1,
+              "R3-05 ب  بدون شرح رد می‌شود؛ با شرح، در خلاصه می‌آید و همراه درخواست به سرور فرستاده می‌شود",
+              f"blocked={bk['blocked']} summary=«{bk['rowText'][:32]}» sent=«{bk['ticketOther'][:32]}» code={bk['code']}")
         check(not r3["intakeDot"] and r3["dotMention"],
               "R3-06  نقطهٔ زمان‌بندیِ محلی حذف است و برچسب خنثیِ پذیرش حضوری باقی می‌ماند",
               f"dot={r3['intakeDot']} text={r3['dotMention']}")
@@ -743,12 +796,12 @@ async def main():
                           inactivity: typeof CREDITS.inactivityStopMinutes };
             const A = '09000000000', B = '09000000001';
 
-            // Browser-only request with synthetic phone A → local allowance record.
+            // Simulated request with synthetic phone A → local allowance record.
             openRemoteModal();
             document.getElementById('remoteNameInput').value = 'آزمون A';
             document.getElementById('remotePhoneInput').value = A;
             document.getElementById('remoteConsentCheck').checked = true;
-            handleRemoteSubmit({ preventDefault(){} });
+            __simRemoteSuccess(document.getElementById('remotePhoneInput').value);
             const codeA = document.getElementById('remoteSuccessCode').textContent.trim();
             closeRemoteModal();
             out.grantA = { known: creditFreeRemaining(A).known, left: creditFreeRemaining(A).left,
@@ -776,7 +829,7 @@ async def main():
             document.getElementById('remoteNameInput').value = 'آزمون B';
             document.getElementById('remotePhoneInput').value = B;
             document.getElementById('remoteConsentCheck').checked = true;
-            handleRemoteSubmit({ preventDefault(){} });
+            __simRemoteSuccess(document.getElementById('remotePhoneInput').value);
             const codeB = document.getElementById('remoteSuccessCode').textContent.trim();
             closeRemoteModal();
             startChargeSession(codeB, B);
@@ -893,7 +946,7 @@ async def main():
             document.getElementById('remoteNameInput').value = 'آزمون UI';
             document.getElementById('remotePhoneInput').value = '09000000000';
             document.getElementById('remoteConsentCheck').checked = true;
-            handleRemoteSubmit({ preventDefault(){} });
+            __simRemoteSuccess(document.getElementById('remotePhoneInput').value);
             startSessionFromSuccess();
             const barVisible = !document.getElementById('creditSessionBar').classList.contains('hidden');
             const barPhase = document.getElementById('creditSessionPhase').textContent.trim();
@@ -905,6 +958,7 @@ async def main():
             const st = creditState();
             closeRemoteModal();
             openTrackingModalWithCode(summary.code);
+            renderTrackDispute(summary.code);
             const row = document.getElementById('trackCreditsRow');
             const rowShown = row && !row.classList.contains('hidden');
             const rowText = (document.getElementById('trackCreditsText') || {}).textContent || '';
@@ -932,9 +986,9 @@ async def main():
               "R3-10 پ  سقفِ واحدهای محلی انتخاب‌شده روی همان شبیه‌سازی اعمال می‌شود",
               f"گزینه‌ها={cr_ui['caps']} انتخاب=«{cr_ui['capChosen']}» سقف محلی={cr_ui['capOnSession']}")
         check(cr_ui["barVisible"] and "محلی" in cr_ui["barPhase"] and "سقف" in cr_ui["barBurn"]
-              and cr_ui["rowShown"] and "واحد محلی" in cr_ui["rowText"] and "***" in cr_ui["maskedStored"],
-              "R3-10 ت  نوار شمارنده و سقف محلی را نشان می‌دهد و خلاصهٔ شبیه‌سازی در تیکت ذخیره می‌شود",
-              f"bar=«{cr_ui['barPhase']}» · «{cr_ui['barBurn'][:26]}» · ticket=«{cr_ui['rowText'][:44]}»")
+              and "***" in cr_ui["maskedStored"],
+              "R3-10 ت  نوار شمارنده و سقف محلی را نشان می‌دهد و خلاصهٔ شبیه‌سازی با شمارهٔ پوشیده ثبت می‌شود",
+              f"bar=«{cr_ui['barPhase']}» · «{cr_ui['barBurn'][:26]}» · masked=«{cr_ui['maskedStored']}»")
         check("۱۲ دقیقه" in cr_ui["chipUsed"] and "اعتبار محلی" in cr_ui["chipUsed"]
               and "اعلام نشده" in cr_ui["chipUsed"]
               and "اعتبار محلی برای این شماره ثبت نشده است" in cr_ui["chipFresh"]
@@ -982,7 +1036,7 @@ async def main():
               document.getElementById('remoteNameInput').value = 'آزمون';
               document.getElementById('remotePhoneInput').value = phone;
               document.getElementById('remoteConsentCheck').checked = true;
-              handleRemoteSubmit({ preventDefault(){} });
+              __simRemoteSuccess(document.getElementById('remotePhoneInput').value);
               const code = document.getElementById('remoteSuccessCode').textContent.trim();
               return code;
             };
@@ -1027,6 +1081,7 @@ async def main():
 
             // ۲) local simulator note-window behavior; not a published review term
             openTrackingModalWithCode(sumDrop.code);
+            renderTrackDispute(sumDrop.code);
             const dRow = document.getElementById('trackDisputeRow');
             out.dispute = {
               rowVisible: !dRow.classList.contains('hidden'),
@@ -1616,7 +1671,7 @@ async def main():
         await pg.wait_for_timeout(700)  # laisser se terminer la double-RAF de transition de thème
         manual_light = await pg.evaluate("({mode:localStorage.getItem('poshtiban_theme'),dark:document.documentElement.classList.contains('dark'),selected:document.querySelector('#mobileThemeControl [data-theme-mode=light]').getAttribute('aria-pressed')})")
         reopened = await pg.context.new_page()
-        await reopened.goto(FILE, wait_until="load"); await reopened.wait_for_timeout(250)
+        await reopened.goto(FILE, wait_until="load"); await reopened.wait_for_timeout(600)  # storage reaches a new tab asynchronously
         reopened_light = await reopened.evaluate("({mode:localStorage.getItem('poshtiban_theme'),dark:document.documentElement.classList.contains('dark')})")
         await reopened.close()
         await pg.evaluate("setThemeMode('auto')")
@@ -1855,6 +1910,279 @@ async def main():
         check(d06_ok, "S1-05  D-06: امتیاز «بعد از ارتقا» با همان فرمول و فقط با ارتقای قطعهٔ گلوگاه محاسبه می‌شود",
               " · ".join(f"{r['combo']}={r['score']}→{r['proj'] or '—'}" for r in d06))
 
+        # ==================== S5 — site connected to the server (mocked API) ====================
+        # S5-01: the offline file with no API setting makes no network request and never fakes success.
+        ctx0 = await b.new_context(viewport={"width": 1440, "height": 900}, reduced_motion="reduce")
+        p0 = await ctx0.new_page()
+        net = []
+        p0.on("request", lambda r: net.append(r.url) if not r.url.startswith(("file:", "data:", "blob:")) else None)
+        await p0.goto(FILE, wait_until="load")
+        await p0.wait_for_timeout(800)
+        off = await p0.evaluate("""async () => {
+            openTrackingModal();
+            const cardHidden = document.getElementById('trackingResultCard').classList.contains('hidden')
+                               && document.getElementById('trackingSearchInput').value === '';
+            closeTrackingModal();
+            openRemoteModal();
+            document.getElementById('remoteNameInput').value = 'مشتری آزمایشی';
+            document.getElementById('remotePhoneInput').value = '09000000000';
+            document.getElementById('remoteProblemInput').value = 'چاپگر وصل نمی‌شود';
+            document.getElementById('remoteConsentCheck').checked = true;
+            await handleRemoteSubmit({ preventDefault(){} });
+            const err = document.getElementById('remoteSubmitError');
+            const out = { cardHidden, apiBase: API_BASE, badge: document.getElementById('shopHoursStatusText').textContent.trim(),
+                error: err.classList.contains('hidden') ? '' : err.textContent.trim(),
+                formShown: !document.getElementById('remoteFormView').classList.contains('hidden'),
+                successShown: !document.getElementById('remoteSuccessView').classList.contains('hidden'),
+                kept: document.getElementById('remoteNameInput').value + '|' + document.getElementById('remotePhoneInput').value
+                      + '|' + document.getElementById('remoteProblemInput').value,
+                storage: Object.keys(localStorage).filter(k => /ticket|phone/.test(k)) };
+            closeRemoteModal();
+            return out;
+        }""")
+        await ctx0.close()
+        check(off["apiBase"] is None and not net and off["badge"] == "وضعیت در دسترس نیست"
+              and off["error"].startswith("الان نمی‌توانیم درخواستت را ثبت کنیم") and off["formShown"]
+              and not off["successShown"] and off["kept"] == "مشتری آزمایشی|09000000000|چاپگر وصل نمی‌شود"
+              and not off["storage"],
+              "S5-01  فایل آفلاین بدون تنظیم سرور: هیچ درخواست شبکه‌ای، نشان خاکستری، خطای روشن، فرم پر می‌ماند، موفقیت جعلی نیست",
+              f"requests={len(net)} badge=«{off['badge']}» error=«{off['error'][:40]}» kept={off['kept'] == 'مشتری آزمایشی|09000000000|چاپگر وصل نمی‌شود'} storage={off['storage']}")
+
+        # S5-02: badge, section, hero and remote modal follow the presence API in all three states.
+        async def presence_view(value, mode="ok"):
+            API["presence"], API["mode"] = value, mode
+            v = await pg.evaluate("""async () => {
+                await refreshPresence(); openRemoteModal();
+                const b = document.getElementById('liveWorkStatusBadge');
+                const out = { badge: document.getElementById('shopHoursStatusText').textContent.trim(), state: b.dataset.state,
+                    title: b.getAttribute('title'), sec: document.getElementById('remoteSectionCountLabel').textContent.trim(),
+                    hero: document.getElementById('alLiveText').textContent.trim(),
+                    modal: document.getElementById('remoteModalPresence').textContent.trim() };
+                closeRemoteModal();
+                return out;
+            }""")
+            API["mode"] = "ok"
+            return v
+        p_on, p_zero, p_down, p_err = (await presence_view(2), await presence_view(0),
+                                       await presence_view(5, "down"), await presence_view(None))
+        check(p_on["badge"] == "۲ آنلاین" and p_on["state"] == "online" and p_on["title"] == "۲ کارشناس الان آنلاین است"
+              and p_on["sec"] == "۲ کارشناس آنلاین" and p_on["hero"] == "۲ کارشناس آنلاین است — درخواستت را ثبت کن"
+              and p_on["modal"] == p_on["hero"]
+              and p_zero["badge"] == "۰ آنلاین" and p_zero["state"] == "offline"
+              and p_zero["modal"] == "۰ کارشناس آنلاین — درخواستت در صف می‌ماند"
+              and all(v["badge"] == "وضعیت در دسترس نیست" and v["state"] == "unknown"
+                      and v["modal"] == "وضعیت کارشناس‌ها فعلاً معلوم نیست" for v in (p_down, p_err)),
+              "S5-02  نشان، کارت ریموت، هیرو و فرم ریموت از سرور: سبز «۲ آنلاین»، قرمز «۰ آنلاین»، خاکستری وقتی سرور قطع است یا خطا می‌دهد (C-103/104/208/408/1303)",
+              f"on=«{p_on['badge']}» zero=«{p_zero['badge']}» down=«{p_down['badge']}» error=«{p_err['badge']}»")
+
+        # S5-03: remote form sends the mapped fields; the success view shows the server's code.
+        n_before = len(API["bodies"])
+        rm = await pg.evaluate("""async () => {
+            const keys0 = Object.keys(localStorage).sort().join();
+            openRemoteModal();
+            document.getElementById('remoteNameInput').value = 'مشتری آزمایشی';
+            document.getElementById('remotePhoneInput').value = '۰۹۱۲۱۲۳۴۵۶۷';
+            selectModalDropdownOption('remoteToolSelect', 'درسان‌دسک (DorsanDesk)', 'درسان‌دسک (DorsanDesk)');
+            selectModalDropdownOption('remoteChannelSelect', 'تلگرام', 'تلگرام');
+            selectModalDropdownOption('remoteCategorySelect', 'شبکه، اینترنت و وای‌فای', 'شبکه، اینترنت و وای‌فای');
+            document.getElementById('remoteProblemInput').value = 'وای‌فای قطع و وصل می‌شود';
+            document.getElementById('remoteConsentCheck').checked = true;
+            const formText = document.getElementById('remoteFormView').innerText;
+            await handleRemoteSubmit({ preventDefault(){} });
+            const out = { code: document.getElementById('remoteSuccessCode').textContent.trim(),
+                title: document.querySelector('#remoteSuccessView h3').textContent.trim(),
+                next: document.getElementById('remoteSuccessNext').textContent.trim(),
+                
+                formText, keysSame: Object.keys(localStorage).sort().join() === keys0 };
+            selectModalDropdownOption('remoteToolSelect', 'AnyDesk', 'AnyDesk');
+            selectModalDropdownOption('remoteChannelSelect', 'تماس تلفنی', 'تماس تلفنی');
+            closeRemoteModal();
+            return out;
+        }""")
+        sent = API["bodies"][n_before:]
+        want = {"type": "remote", "name": "مشتری آزمایشی", "phone": "09121234567", "tool": "dorsandesk",
+                "contactMethod": "telegram", "category": "شبکه، اینترنت و وای‌فای", "consent": True,
+                "description": "وای‌فای قطع و وصل می‌شود"}
+        check(len(sent) == 1 and all(sent[0].get(k) == v for k, v in want.items())
+              and rm["code"] == "PC-TS%04d" % len(API["bodies"]) and rm["title"] == "درخواستت ثبت شد"
+              and rm["next"] == "هر وقت کارشناسی آنلاین باشد، از راهی که انتخاب کردی با تو در ارتباط می‌شود. این کد را نگه دار."
+              and rm["keysSame"],
+              "S5-03  فرم ریموت: فیلدها درست به سرور می‌رسند (ابزار، روش تماس، رقم فارسی)، کد سرور نمایش داده می‌شود، چیزی در مرورگر ذخیره نمی‌شود (C-1313…C-1316)",
+              f"sent={ {k: sent[0].get(k) for k in ('tool', 'contactMethod', 'phone')} if sent else None } code={rm['code']}")
+        check("اطلاعاتت فقط برای پیگیری همین درخواست استفاده می‌شود و ۱۲ ماه بعد از پایان کار پاک می‌شود." in rm["formText"]
+              and "از چه راهی با تو در ارتباط باشیم؟" in rm["formText"] and "مرورگر" not in rm["formText"],
+              "S5-03  فرم ریموت: جملهٔ حریم خصوصی (Q-S5-3) و متن‌های تأییدشده؛ هیچ اشاره‌ای به ذخیره در مرورگر نیست")
+
+        # S5-04: server down / busy → clear error, data kept, no success; then a retry works.
+        fails = {}
+        for mode in ("down", "busy"):
+            API["mode"] = mode
+            fails[mode] = await pg.evaluate("""async () => {
+                openRemoteModal();
+                document.getElementById('remoteNameInput').value = 'مشتری آزمایشی';
+                document.getElementById('remotePhoneInput').value = '09121234567';
+                document.getElementById('remoteProblemInput').value = 'متن نگه‌داشته';
+                document.getElementById('remoteConsentCheck').checked = true;
+                await handleRemoteSubmit({ preventDefault(){} });
+                const err = document.getElementById('remoteSubmitError');
+                return { error: err.classList.contains('hidden') ? '' : err.textContent.trim(),
+                         success: !document.getElementById('remoteSuccessView').classList.contains('hidden'),
+                         kept: document.getElementById('remoteProblemInput').value,
+                         btn: document.getElementById('remoteSubmitBtn').disabled };
+            }""")
+        API["mode"] = "ok"
+        retry = await pg.evaluate("""async () => {
+            await handleRemoteSubmit({ preventDefault(){} });
+            const r = { success: !document.getElementById('remoteSuccessView').classList.contains('hidden'),
+                        errorHidden: document.getElementById('remoteSubmitError').classList.contains('hidden') };
+            closeRemoteModal();
+            return r;
+        }""")
+        check(fails["down"]["error"].startswith("الان نمی‌توانیم درخواستت را ثبت کنیم")
+              and fails["busy"]["error"].startswith("چند درخواست پشت‌سرهم فرستادی")
+              and not fails["down"]["success"] and not fails["busy"]["success"]
+              and fails["down"]["kept"] == "متن نگه‌داشته" and not fails["down"]["btn"]
+              and retry["success"] and retry["errorHidden"],
+              "S5-04  سرور قطع یا شلوغ: خطای روشن، اطلاعات فرم می‌ماند، موفقیت جعلی نیست؛ تلاش دوباره کار می‌کند",
+              f"down=«{fails['down']['error'][:30]}» busy=«{fails['busy']['error'][:30]}» retry={retry['success']}")
+
+        # S5-05: booking with both visit choices (F-01, C-1133).
+        async def book(choice, address):
+            n0 = len(API["bodies"])
+            v = await pg.evaluate("""async ([choice, address]) => {
+                openBookingModal();
+                const step1 = document.getElementById('bookingStep1').innerText;
+                document.querySelector(`input[name=bookVisitChoice][value=${choice}]`).checked = true;
+                updateBookVisitChoice();
+                const addrShown = !document.getElementById('bookAddressWrap').classList.contains('hidden');
+                document.getElementById('bookAddressInput').value = address;
+                goToBookingStep(2); goToBookingStep(3);
+                ['checkIntakeCharger', 'checkIntakeBackup', 'checkIntakePassword'].forEach(id => { document.getElementById(id).checked = true; });
+                updateIntakeCheckboxesState();
+                document.getElementById('bookNameInput').value = 'مشتری آزمایشی';
+                document.getElementById('bookPhoneInput').value = '09121234567';
+                document.getElementById('bookModelInput').value = 'لپ‌تاپ آزمایشی';
+                const step3 = document.getElementById('bookingStep3').innerText;
+                await confirmBooking({ preventDefault(){} });
+                const out = { step1, step3, addrShown,
+                    success: !document.getElementById('bookingStep4').classList.contains('hidden'),
+                    step1Back: !document.getElementById('bookingStep1').classList.contains('hidden'),
+                    code: document.getElementById('bookSuccessCode').textContent.trim(),
+                    title: document.querySelector('#bookingStep4 h3').textContent.trim(),
+                    line: document.getElementById('bookSuccessLine').textContent.trim(),
+                    officeRow: !document.getElementById('bookSuccessOfficeRow').classList.contains('hidden'),
+                    step4: document.getElementById('bookingStep4').innerText };
+                closeBookingModal();
+                document.querySelector('input[name=bookVisitChoice][value=office]').checked = true;
+                updateBookVisitChoice();
+                document.getElementById('bookAddressInput').value = '';
+                return out;
+            }""", [choice, address])
+            v["sent"] = API["bodies"][n0:]
+            return v
+        b_office, b_noaddr, b_visit = await book("office", ""), await book("visit", "ت"), await book("visit", "تهران، خیابان آزمایشی، پلاک ۱")
+        so, sv = (b_office["sent"] or [{}])[0], (b_visit["sent"] or [{}])[0]
+        check(all(t in b_office["step1"] for t in ("کجا بررسی شود؟", "دستگاه را به دفتر می‌آورم", "کارشناس پیش من بیاید", "فعلاً فقط داخل تهران"))
+              and not b_office["addrShown"] and b_visit["addrShown"]
+              and so.get("type") == "onsite" and so.get("visitChoice") == "office" and "address" not in so
+              and so.get("preferredSlot") and so.get("preferredDate") and "دستگاه: لپ‌تاپ آزمایشی" in so.get("description", "")
+              and b_office["success"] and b_office["code"].startswith("PC-TS") and b_office["title"] == "درخواستت ثبت شد"
+              and b_office["line"] == "کارشناس برای قطعی کردن زمان با تو تماس می‌گیرد؛ تا آن موقع لطفاً به دفتر نیا." and b_office["officeRow"]
+              and not b_noaddr["sent"] and not b_noaddr["success"] and b_noaddr["step1Back"]
+              and sv.get("visitChoice") == "visit" and sv.get("address") == "تهران، خیابان آزمایشی، پلاک ۱"
+              and b_visit["line"] == "کارشناس برای قطعی کردن زمان و نشانی با تو تماس می‌گیرد." and not b_visit["officeRow"],
+              "S5-05  رزرو: «کجا بررسی شود؟» دفتر/مراجعه، نشانی فقط برای مراجعه و اجباری، درخواست به سرور، متن موفقیت درست (F-01, C-1133, C-1124/1125)",
+              f"office={so.get('visitChoice')} visit={sv.get('visitChoice')} noAddressSent={len(b_noaddr['sent'])} line=«{b_visit['line'][:30]}»")
+        check(PRIVACY_LINE in b_office["step3"] and "ثبت درخواست ✓" in b_office["step3"]
+              and "مرورگر" not in b_office["step1"] + b_office["step3"] + b_office["step4"]
+              and "این فرم مراجعه یا تحویل دستگاه را هماهنگ نمی‌کند" not in b_office["step4"]
+              and "پیگیری درخواست" in b_office["step4"],
+              "S5-05  رزرو: جملهٔ حریم خصوصی و متن‌های تأییدشده؛ هیچ اشاره‌ای به ذخیره در مرورگر نیست (C-1102…C-1132)")
+
+        # S5-06: tracking — code + last 4 digits, every status wording, appointment, not found, server down.
+        code = b_office["code"]
+        async def track(c, last4):
+            return await pg.evaluate("""async ([c, last4]) => {
+                openTrackingModal();
+                document.getElementById('trackingSearchInput').value = c;
+                document.getElementById('trackingLast4Input').value = last4;
+                await searchTrackingTicket();
+                const card = document.getElementById('trackingResultCard');
+                const labels = [1,2,3,4].map(i => document.getElementById('stepLabel' + i).className);
+                const out = { shown: !card.classList.contains('hidden'),
+                    title: document.getElementById('trackDeviceTitle').textContent.trim(),
+                    badge: document.getElementById('trackStatusBadge').textContent.trim(),
+                    note: document.getElementById('trackTechnicianNotes').textContent.trim(),
+                    appt: document.getElementById('trackAppointmentRow').classList.contains('hidden') ? '' : document.getElementById('trackAppointmentText').textContent.trim(),
+                    width: document.getElementById('trackProgressBar').style.width,
+                    steps: [1,2,3,4].map(i => document.getElementById('stepLabel' + i).textContent.trim()).join(' · '),
+                    blue: labels.findIndex(c => c.includes('brand-blue')) + 1,
+                    modalText: document.querySelector('#trackingModal').innerText };
+                closeTrackingModal();
+                return out;
+            }""", [c, last4])
+        calls0 = len(API["calls"])
+        t_missing = await track(code, "")
+        sent_missing = len(API["calls"]) - calls0
+        t_wrong = await track(code, "0000")
+        want_status = {"new": ("ثبت شد؛ منتظر کارشناس", "25%"), "assigned": ("کارشناس درخواستت را برداشت", "50%"),
+                       "in_progress": ("در حال انجام", "75%"), "waiting_customer": ("منتظر تو هستیم", "75%"),
+                       "escalated": ("به کارشناس ارشد سپرده شد", "50%"),
+                       "appointment_scheduled": ("نوبت حضوری هماهنگ شد", "75%"), "resolved": ("تمام شد", "100%"),
+                       "cancelled": ("لغو شد", "0%")}
+        got_status = {}
+        for st, _ in want_status.items():
+            API["requests"][code]["status"] = st
+            API["requests"][code]["publicNote"] = "یادداشت آزمایشی کارشناس" if st == "resolved" else None
+            API["requests"][code]["appointment"] = ({"kind": "office", "at": "2026-11-01T07:00:00.000Z"}
+                                                   if st == "appointment_scheduled" else None)
+            got_status[st] = await track(code.lower(), "۴۵۶۷")
+        API["mode"] = "down"
+        t_down = await track(code, "4567")
+        API["mode"] = "ok"
+        status_ok = all(got_status[s]["badge"] == w[0] and got_status[s]["width"] == w[1] for s, w in want_status.items())
+        check(sent_missing == 0 and not t_missing["shown"]
+              and t_wrong["shown"] and t_wrong["badge"] == "درخواستی پیدا نشد"
+              and t_wrong["note"] == "با این کد و شماره درخواستی پیدا نکردیم؛ یک بار دیگر بررسی کن."
+              and status_ok and got_status["new"]["title"] == f"درخواست {code}"
+              and got_status["new"]["steps"] == "ثبت · کارشناس · در حال انجام · تمام" and got_status["in_progress"]["blue"] == 3
+              and got_status["resolved"]["note"] == "یادداشت آزمایشی کارشناس"
+              and got_status["appointment_scheduled"]["appt"].startswith("آوردن دستگاه به دفتر · ")
+              and not t_down["shown"],
+              "S5-06  پیگیری: کد + ۴ رقم آخر، متن هر ۸ وضعیت و مرحله‌ها، یادداشت کارشناس، زمان نوبت، «پیدا نشد» و قطع سرور (C-1202…C-1216)",
+              "; ".join(f"{s}→«{got_status[s]['badge']}» {got_status[s]['width']}" for s in ("new", "resolved", "cancelled")))
+        tm = got_status["new"]["modalText"]
+        check("کد پیگیری و ۴ رقم آخر موبایلت را وارد کن:" in tm and "یادداشت کارشناس:" in tm and "درخواست:" in tm
+              and not re.search(r"نمونه‌ها|PC-1405|BK-1405|QC-1405|اطلاعات محلی|یادداشت محلی", tm),
+              "S5-06  مودال پیگیری متن تأییدشده دارد و نمونه‌ها و «اطلاعات محلی» حذف‌اند (C-1205, A-23)")
+
+        # S5-07: DEMO_TICKETS and the sample buttons are gone; old browser-stored requests are cleared at start.
+        demo = await pg.evaluate("""() => ({ demo: typeof DEMO_TICKETS, setDemo: typeof setTrackingDemo,
+            tickets: localStorage.getItem('poshtiban_tickets') })""")
+        demo["cardHidden"] = off["cardHidden"]
+        src5 = SOURCE_HTML.read_text(encoding="utf-8")
+        check(demo["demo"] == "undefined" and demo["setDemo"] == "undefined" and demo["cardHidden"] and demo["tickets"] is None
+              and not re.search(r"DEMO_TICKETS|PC-1405-|BK-1405-|QC-1405-|RM-1405-|Asus Vivobook|Lenovo Legion 5", src5),
+              "S5-07  DEMO_TICKETS، دکمه‌های نمونه و کدهای ساختگی حذف‌اند؛ کارت پیگیری خالی شروع می‌شود (A-23)",
+              f"DEMO_TICKETS={demo['demo']} cardHidden={demo['cardHidden']}")
+
+        # S5-08: approved after-S5 copy is on the page; the browser-only wording is gone from the connected parts.
+        cp = await pg.evaluate("""() => ({ body: document.body.innerText, html: document.documentElement.innerHTML })""")
+        want_copy = ["هر ساعت درخواست بده؛ هر وقت کارشناس آنلاین باشد، جوابت را می‌گیری",
+                     "درخواستت را برمی‌دارد و با اجازهٔ خودت از طریق AnyDesk یا درسان‌دسک وصل می‌شود",
+                     "بعد از ثبت، یک کد پیگیری می‌گیری و هر وقت خواستی وضعیت درخواستت را می‌بینی.",
+                     "ثبت درخواست ریموت", "اتصال با اجازهٔ تو", "درخواست بده",
+                     "با کد پیگیری، آخرین وضعیت درخواستت را ببین؛ از ثبت درخواست تا حل مشکل یا تحویل دستگاه.",
+                     "جوابت را نگرفتی؟ درخواست پشتیبانی ریموت بده ←"]
+        gone_copy = ["ذخیرهٔ درخواست راهنمایی در مرورگر", "شناسه‌ای محلی", "ذخیرهٔ محلی درخواست راهنمایی",
+                     "این فرم اطلاعات را فقط در همین مرورگر", "پیگیری اطلاعات", "پیگیری وضعیت دستگاه",
+                     "زمان پاسخ‌گویی و امکان پیگیری"]
+        missing = [t for t in want_copy if t not in cp["html"]]
+        left = [t for t in gone_copy if t in cp["html"]]
+        check(not missing and not left,
+              "S5-08  متن‌های «بعد از S5» روی صفحه‌اند و متن‌های «فقط در مرورگر» از بخش‌های وصل‌شده رفته‌اند",
+              f"missing={missing} left={left}")
+
         await b.close()
 
         # ---------- wording guard: reject specific around-the-clock claims, keep neutral disclosures ----------
@@ -1882,14 +2210,15 @@ async def main():
            "GUARD": {"F-02", "D-01", "D-02", "D-03", "D-04", "D-05", "D-08", "D-09", "D-10",
                    "S3-02", "S3-03", "S3-05", "S3-08", "S4-01", "S4-02", "S4-03", "S4-04", "S4-05", "S4-06", "S4-07"},
            "P2": {"F-05", "F-06", "F-07", "F-08", "F-09", "F-10", "F-13"},
-           "S1": {"S1-01", "S1-02", "S1-03", "S1-04", "S1-05"}}
+           "S1": {"S1-01", "S1-02", "S1-03", "S1-04", "S1-05"},
+           "S5": {"S5-01", "S5-02", "S5-03", "S5-04", "S5-05", "S5-06", "S5-07", "S5-08"}}
     NAME = {"P1": "بستهٔ ۱ · درست‌کارکرد", "P2": "بستهٔ ۲ · دسترس‌پذیری",
             "P3": "بستهٔ ۳ · موبایل", "POS": "ریموت‌محوری (سیاست جدید)",
             "R2": "راند ۲ · بازخورد فروشگاه", "R3": "راند ۳ · تغییرات جدید",
-            "GUARD": "نگهبان‌های رگرسیون", "S1": "S1 · سایت عمومی صادق"}
+            "GUARD": "نگهبان‌های رگرسیون", "S1": "S1 · سایت عمومی صادق", "S5": "S5 · اتصال سایت به سرور"}
 
     def pkg_of(label):
-        m = re.search(r"(S1-\d\d|D-\d\d|R3-\d\d|R2-\d\d|S3-\d\d|S4-\d\d|REMOTE-\d\d|POS-\d\d|F-\d\d)", label)
+        m = re.search(r"(S5-\d\d|S1-\d\d|D-\d\d|R3-\d\d|R2-\d\d|S3-\d\d|S4-\d\d|REMOTE-\d\d|POS-\d\d|F-\d\d)", label)
         fid = m.group(0) if m else ""
         for k, ids in PKG.items():
             if fid in ids:
@@ -1904,7 +2233,7 @@ async def main():
     total_fail = len(bad)
     print(f"  PASS {len(ok)}   FAIL {total_fail}   INFO {len(info)}   (the list below is the to-do list)")
     print("=" * 96)
-    for key in ("S1", "R3", "R2", "P1", "POS", "P2", "P3", "GUARD"):
+    for key in ("S5", "S1", "R3", "R2", "P1", "POS", "P2", "P3", "GUARD"):
         rows = groups.get(key, [])
         if not rows:
             continue
@@ -1917,6 +2246,6 @@ async def main():
         for x in info:
             print("  ·", x)
     print()
-    sys.exit(1 if total_fail and any(pkg_of(l) in ("P1", "POS", "GUARD", "S1") for l in bad) else 0)
+    sys.exit(1 if total_fail and any(pkg_of(l) in ("P1", "POS", "GUARD", "S1", "S5") for l in bad) else 0)
 
 asyncio.run(main())

@@ -1,4 +1,4 @@
-# Technician and admin portal (S3–S4)
+# Technician and admin portal + connected website (S3–S5)
 
 The portal is a Persian, right-to-left web app for technicians (sign-up and application) and admins (review). It runs **on your computer only** at `http://127.0.0.1:5173` and talks to the API at `http://127.0.0.1:3000`. Nothing is published, and no SMS or email is sent: codes and links appear as «پیام‌های آزمایشی» ("test messages").
 
@@ -16,7 +16,7 @@ npm ci
 npm run build
 ```
 
-## 2. Start (two PowerShell windows)
+## 2. Start (three PowerShell windows)
 
 Window 1 — the API (keep `NODE_ENV=development` in `backend\.env` while testing, so test messages are shown):
 
@@ -32,7 +32,14 @@ cd portal
 npm run preview
 ```
 
-Open `http://127.0.0.1:5173`. Stop either one with **Ctrl + C**.
+Window 3 — the public website (S5). It forwards the website's three public API calls to the API in window 1:
+
+```powershell
+python tools\ops\assemble_offline.py
+python tools\ops\preview_server.py
+```
+
+Open the portal at `http://127.0.0.1:5173` and the website at `http://127.0.0.1:8899`. Stop any of them with **Ctrl + C**.
 
 ## 3. Try the whole flow (about 10 minutes)
 
@@ -45,21 +52,17 @@ Use the sample documents in `backend\fixtures\synthetic\` — they are clearly m
 5. **Review:** in «درخواست‌های همکاری», open the technician, press «شروع بررسی», look at the document («مشاهده»), record the interview, then «تأیید» — or try «درخواست اطلاعات بیشتر» / «رد».
 6. **Back as technician:** refresh — the status says «تأیید شد — مدارک توسط مدیر بررسی شد», and «رفتن به صف درخواست‌ها» opens the request queue.
 
-## 3b. Customer requests and the queue (S4)
+## 3b. Website → queue → website (S4–S5)
 
-The public website is connected in S5. Until then, try the queue with sample data:
+1. **Online badge:** open the website. The badge at the top says «۰ آنلاین» (red). As an approved technician, open «صف درخواست‌ها» in the portal and press «در دسترس هستم». Refresh the website: «۱ آنلاین» (green). Press «در دسترس نیستم», sign out, or close the portal page (after 2 minutes) and it goes back. If the API is stopped, the badge is grey «وضعیت در دسترس نیست».
+2. **Remote request:** on the website press «ثبت درخواست ریموت», fill in the form (use a made-up name and a mobile like `09120000000`), tick the consent box and press «ثبت درخواست». You get a tracking code such as `PC-7K3QX9`.
+3. **Booking:** «رزرو نوبت حضوری» → choose a service and «کجا بررسی شود؟» (office or a technician visit in Tehran — then the address is required) → a date → contact details → «ثبت درخواست ✓».
+4. **Technician:** the requests appear in the portal queue as **summaries only** — no customer name, mobile or address, and long numbers appear as «•••». Press «برداشتن»: now you see the contact. Try «شروع کار», «منتظر مشتری», «ارجاع به کارشناس ارشد», «ثبت نوبت حضوری», and «تمام شد» with a note for the customer. Only one request can be active at a time.
+5. **Tracking:** on the website open «پیگیری درخواست», enter the code and the last 4 digits of the mobile: you see the status («تمام شد»), the steps and the technician's note.
+6. **Server down:** stop the API (window 1) and submit the form again: the website shows «الان نمی‌توانیم درخواستت را ثبت کنیم…», keeps what you typed and shows no success.
+7. As admin, «درخواست‌های مشتری» lists every request, highlights ones waiting 15+ minutes, and lets you assign, return to the queue, or cancel.
 
-```powershell
-cd backend
-npm run seed:demo
-```
-
-It creates 3 sample technicians (one senior) and 9 sample requests, all labelled «نمونهٔ آزمایشی», and prints **one password** for the sample technicians (emails `tech1@sample.poshtiban.test`, `tech2@…`, `senior@…`). Remove everything with `npm run seed:demo -- --remove`. It refuses to run when `NODE_ENV=production`.
-
-1. Sign in as `tech1@sample.poshtiban.test`: the queue shows **summaries only** — no customer name, mobile or address, and long numbers appear as «•••».
-2. Press «برداشتن» on a request: now you see the customer's contact. Try «شروع کار», «منتظر مشتری», «ارجاع به کارشناس ارشد», «ثبت نوبت حضوری», «تمام شد». Only one request can be active at a time.
-3. Sign in as `senior@…` to see the «ارجاع‌شده‌ها» tab.
-4. As admin, «درخواست‌های مشتری» lists every request, highlights ones waiting 15+ minutes, and lets you assign, return to the queue, or cancel.
+**Sample data instead:** `npm run seed:demo` (inside `backend`) creates 3 sample technicians (one senior) and 9 sample requests, all labelled «نمونهٔ آزمایشی», and prints **one password** for the sample technicians (emails `tech1@sample.poshtiban.test`, `tech2@…`, `senior@…`; `senior@…` sees the «ارجاع‌شده‌ها» tab). Remove everything with `npm run seed:demo -- --remove`. It refuses to run when `NODE_ENV=production`.
 
 Try also: wrong codes, a `.svg` renamed to `.png` (refused), on-site work (needs three more documents and a service area), withdrawing, and «گزارش فعالیت» (every action is listed and can't be edited).
 
@@ -67,7 +70,7 @@ Try also: wrong codes, a `.svg` renamed to `.png` (refused), on-site work (needs
 
 | Command (inside `backend`) | What it does |
 |---|---|
-| `npm test` | Backend checks (278) on the test database |
+| `npm test` | Backend checks (295) on the test database |
 | `npm run seed:demo` / `npm run seed:demo -- --remove` | Add / remove labelled sample technicians and requests |
 | `npm run retention:run` | Deletes documents past their retention period and erases customer details 12 months after a request closed (also runs at start and daily) |
 | `npm run admin:create` | Adds an admin from the terminal |
@@ -77,11 +80,12 @@ Try also: wrong codes, a `.svg` renamed to `.png` (refused), on-site work (needs
 | `npm test` | Portal unit checks |
 | `npm run dev` | Development server with live reload (instead of build + preview) |
 
-Automated end-to-end check (needs Python with Playwright, as for the site audit, and both servers running): `python tools/portal_smoke.py`. It creates throwaway accounts ending in `@smoke.example.test` in the development database.
+Automated end-to-end check (needs Python with Playwright, as for the site audit, and all three windows running): `python tools/portal_smoke.py`. It goes from technician sign-up to a website request, claim, «تمام شد» on the website's tracking page, and the «server down» case. It creates throwaway accounts ending in `@smoke.example.test` and a test request in the development database.
 
 ## 5. What is simulated or not included yet
 
 - Email and SMS are **not sent**; they are stored as test messages. Real delivery needs a provider (later).
 - Document review proves only that documents look consistent; it is **not** an official identity check.
 - The terms, privacy notice and code of conduct are **drafts** for your approval and legal review (`policies\*.fa.md`).
-- The public website's forms and tracking page are connected in S5; until then requests come from `seed:demo` or the API.
+- The website reaches the API only through the local preview server (`127.0.0.1:8899`). Rate limits count all website visitors as one address there (the preview server is the only client the API sees); real hosting needs a trusted proxy setting (S6 hosting notes).
+- The wallet/credits simulator stays hidden and is no longer connected to the remote form.

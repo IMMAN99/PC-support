@@ -1,6 +1,6 @@
 # پشتیبان پی‌سی · Poshtiban PC
 
-Persian-language, right-to-left single-page front end for general PC guidance. The maintained app is static HTML with local styles, fonts, images, and build/QA tools. **There is no application server, shared database, payment processor, or remote-support backend in this workspace.**
+Persian-language, right-to-left single-page front end for general PC guidance, with a local API (`backend/`) and a technician/admin portal (`portal/`). Everything runs on `127.0.0.1` only: **nothing is deployed, and there is no payment processor or remote-support connection** (technicians connect with AnyDesk or DorsanDesk themselves).
 
 ## Source and generated files
 
@@ -22,6 +22,8 @@ bash run-preview.sh
 ```
 
 Open `http://127.0.0.1:8899/`. Stop the server with `Ctrl+C`. The preview server defaults to loopback and serves only the generated page; it does not expose other workspace files. To use it behind a sandbox proxy, explicitly set `PREVIEW_HOST=0.0.0.0` and, optionally, `PORT=8899`.
+
+Since S5 the preview server also forwards exactly three public API routes — `GET /api/presence`, `POST /api/requests`, `POST /api/requests/track` — to the backend at `API_UPSTREAM` (default `http://127.0.0.1:3000`), so the page and the API share one address. No other API path and no cookies pass through it. Without a running backend the online badge is grey and the forms show a clear error; nothing is saved in the browser. Opening `پیش‌نمایش_آفلاین.html` directly as a file makes **no** network request for presence or requests. For hosting elsewhere later, `POSHTIBAN_API_BASE=https://api.example` at build time (`assemble_offline.py`) sets the API address.
 
 The editable source HTML references the Tailwind CDN and Google Fonts. The offline build replaces those styling/font dependencies with the checked-in frozen Tailwind CSS and embedded Vazirmatn font data. In the generated offline preview, the OCR loader is disabled and explains that OCR is unavailable; it does not load Tesseract JavaScript from a CDN. Optional Gemini requests and user-initiated outbound platform links still need a network connection.
 
@@ -53,19 +55,19 @@ Only needed when adding or changing Tailwind utility classes. It uses Node.js 18
 
 `python tools/ops/make_images.py` converts `assets/img/src/*.png` to WebP using Pillow. This does **not** update the image data embedded in the HTML; review and update the source separately if replacing a site image.
 
-## Backend and portal (S2–S4, local only)
+## Backend and portal (S2–S5, local only)
 
-`backend/` is the NestJS + Prisma 7 + PostgreSQL API (Better Auth sign-in, TOTP for admins); `portal/` is the Persian RTL technician/admin portal (React + Vite) with technician onboarding and the customer-request queue. Both run only on `127.0.0.1` and send nothing: emails and SMS codes are stored as test messages. Policy drafts are in `policies/`. Setup on Windows: [`guides/setup-windows.md`](guides/setup-windows.md); portal walk-through: [`guides/portal.md`](guides/portal.md).
+`backend/` is the NestJS + Prisma 7 + PostgreSQL API (Better Auth sign-in, TOTP for admins); `portal/` is the Persian RTL technician/admin portal (React + Vite) with technician onboarding, the customer-request queue and the technicians' available/away switch (the website's online badge). Both run only on `127.0.0.1` and send nothing: emails and SMS codes are stored as test messages. End-to-end check of website + portal + API: `python tools/portal_smoke.py`. Policy drafts are in `policies/`. Setup on Windows: [`guides/setup-windows.md`](guides/setup-windows.md); portal walk-through: [`guides/portal.md`](guides/portal.md).
 
 ## Application, privacy, and claim scope
 
 See [`SECURITY.md`](SECURITY.md) for key-handling limitations and vulnerability-reporting guidance.
 
-- Booking and remote-request forms only write local records to that browser's `localStorage`. Their selected dates are suggestions, not confirmed appointments; no request, call, payment, remote session, or external tracking lookup is performed by the form itself.
+- Booking and remote-request forms send the request to the local API (S5); tracking asks the API with the tracking code and the last 4 mobile digits. Nothing about a request is stored in the browser, and requests left by older versions of the page (`poshtiban_tickets`) are removed at start. Selected dates are suggestions, not confirmed appointments; a technician calls to confirm. Customer name, mobile and address are erased 12 months after a request is closed.
 - Credit/wallet/session controls are local interface state only. They do not represent money, a payment balance, or a real support session. Do not rely on them for identity, payment, or service operations.
 - The optional Gemini API key is entered by the user and held only in page memory; it is not persisted and is cleared on reload. The previous `localStorage` key is never read or used: the page asks before deleting it, and declining leaves it stored but ignored. Gemini authentication uses the `x-goog-api-key` header rather than the URL; this does not hide a browser-held key from same-origin scripts or browser extensions. If Gemini is used, diagnostic text or image content is sent to Google's Generative Language API. Avoid sending sensitive or confidential information unless permitted.
 - The source copy uses explicit “not confirmed/not announced” wording for unverified availability, location, prices, terms, warranties, credentials, service outcomes, and timing. Benchmark figures and the local simulator are labeled as illustrative; they are not device measurements or performance promises.
-- The hard-coded `DEMO_TICKETS` entries are synthetic and remain in the source as requested. Their IDs, devices, names, and progress values are retained; displayed statuses/notes no longer assert that a repair, test, data transfer, warranty, or delivery occurred. No page-wide demo notice was added.
+- The hard-coded `DEMO_TICKETS` sample tickets and the sample-code buttons were removed in S5 (A-23). Sample data now comes only from `npm run seed:demo` in the backend, labelled «نمونهٔ آزمایشی».
 - JSON-LD is limited to neutral `WebSite` metadata. No business-service rating or `AggregateRating` markup is present; the visible page does not publish a star rating. Google also excludes business-controlled self-ratings on a business's own `LocalBusiness`/`Organization` page from review-snippet eligibility ([Google guidance](https://developers.google.com/search/docs/appearance/structured-data/review-snippet)).
 
 ## Publication checks and repository scope
@@ -82,7 +84,7 @@ See [`SECURITY.md`](SECURITY.md) for key-handling limitations and vulnerability-
 
 این پروژه یک رابط تک‌صفحه‌ای فارسی و راست‌به‌چپ برای راهنمایی عمومی رایانه است. فایل اصلی و مرجع ویرایش `پشتیبان_رایانه.html` است؛ پیش‌نمایش تک‌فایلی با دستور `python3 tools/ops/assemble_offline.py` ساخته می‌شود و فایل تولیدی را نباید دستی ویرایش کرد.
 
-برای اجرا، پیش‌نمایش را بسازید و سپس `bash run-preview.sh` را اجرا کنید. فرم‌های درخواست، انتخاب زمان و اطلاعات اعتبار فقط در `localStorage` همان مرورگر ذخیره می‌شوند؛ ارسال درخواست، رزرو قطعی، تماس، اتصال از راه دور یا پرداخت انجام نمی‌شود. در پیش‌نمایش آفلاین، OCR غیرفعال است و متن خطا باید دستی وارد شود. کلید اختیاری Gemini فقط در حافظهٔ صفحه می‌ماند و با بارگذاری دوباره پاک می‌شود. کلید قدیمیِ ذخیره‌شده هرگز خوانده یا استفاده نمی‌شود: برای حذف آن تأیید می‌خواهیم؛ در صورت رد، باقی می‌ماند اما نادیده گرفته می‌شود. احراز هویت Gemini با سرآیند `x-goog-api-key` انجام می‌شود، ولی کلید مرورگری از اسکریپت‌های هم‌مبدأ یا افزونه‌ها پنهان نیست. در صورت استفاده، متن یا تصویر عیب‌یابی به سرویس گوگل فرستاده می‌شود؛ اطلاعات حساس را ارسال نکنید. کلاینت مستقیم Gemini موجود فقط مسیر فعلی/قدیمی سایت است و ارائه‌دهندهٔ نهایی انتخاب نشده؛ برنامهٔ ارزیابی چندمدلی در `docs/AI_model_evaluation_plan.md` آمده است.
+برای اجرا، پیش‌نمایش را بسازید و سپس `bash run-preview.sh` را اجرا کنید. از S5، فرم‌های درخواست ریموت و نوبت حضوری درخواست را به سرور محلی (`backend/`) می‌فرستند و صفحهٔ پیگیری وضعیت را از همان سرور می‌گیرد؛ چیزی از درخواست در مرورگر ذخیره نمی‌شود. بدون سرور، نشان آنلاین خاکستری است و فرم خطای روشن نشان می‌دهد. اطلاعات اعتبار (پنهان) همچنان فقط محلی است؛ رزرو قطعی، اتصال از راه دور یا پرداخت از این صفحه انجام نمی‌شود. در پیش‌نمایش آفلاین، OCR غیرفعال است و متن خطا باید دستی وارد شود. کلید اختیاری Gemini فقط در حافظهٔ صفحه می‌ماند و با بارگذاری دوباره پاک می‌شود. کلید قدیمیِ ذخیره‌شده هرگز خوانده یا استفاده نمی‌شود: برای حذف آن تأیید می‌خواهیم؛ در صورت رد، باقی می‌ماند اما نادیده گرفته می‌شود. احراز هویت Gemini با سرآیند `x-goog-api-key` انجام می‌شود، ولی کلید مرورگری از اسکریپت‌های هم‌مبدأ یا افزونه‌ها پنهان نیست. در صورت استفاده، متن یا تصویر عیب‌یابی به سرویس گوگل فرستاده می‌شود؛ اطلاعات حساس را ارسال نکنید. کلاینت مستقیم Gemini موجود فقط مسیر فعلی/قدیمی سایت است و ارائه‌دهندهٔ نهایی انتخاب نشده؛ برنامهٔ ارزیابی چندمدلی در `docs/AI_model_evaluation_plan.md` آمده است.
 
 اطلاعات تأییدنشده دربارهٔ نشانی، ساعات، قیمت، شرایط، ضمانت، مجوزها و نتیجهٔ خدمات در متن صفحه به‌عنوان اعلام‌نشده مشخص شده‌اند. رکوردهای `DEMO_TICKETS` ساختگی و حفظ شده‌اند؛ وضعیت و یادداشت آن‌ها وقوع تعمیر، آزمون، انتقال داده یا تحویل را تأیید نمی‌کند. هیچ اعلان سراسریِ نمایشی افزوده نشده است.
 

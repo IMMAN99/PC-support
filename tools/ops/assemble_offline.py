@@ -8,6 +8,7 @@ Inputs :  پشتیبان_رایانه.html          (source of truth, edit this 
           assets/tailwind-frozen.css   (complete frozen Tailwind 3.4.17 build + gap-fill patch)
 Output :  پیش‌نمایش_آفلاین.html          (generated — never edit by hand)
 """
+import json
 import os
 import re
 
@@ -60,6 +61,15 @@ for relative_path in LOCAL_JS_MODULES:
         "</script>"
     )
     offline_html = offline_html.replace(source_tag, inline_tag, 1)
+
+# S5: optional API address for hosting elsewhere. Unset = the page uses its own origin over http(s)
+# (run-preview.sh forwards /api to the backend) and makes no request when opened as a file.
+API_BASE = os.environ.get("POSHTIBAN_API_BASE")
+if API_BASE is not None:
+    if not re.fullmatch(r"(https?://[A-Za-z0-9.\-:\[\]]+)?(/[A-Za-z0-9._~/\-]*)?", API_BASE):
+        raise ValueError("POSHTIBAN_API_BASE must be empty, a path, or an http(s) origin with an optional path.")
+    offline_html = offline_html.replace(
+        "<head>", "<head>\n<script>window.POSHTIBAN_CONFIG = " + json.dumps({"apiBase": API_BASE.rstrip("/")}) + ";</script>", 1)
 
 # retitle for the offline build (regex: the source title may change as positioning evolves)
 offline_html, n_titles = re.subn(

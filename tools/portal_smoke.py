@@ -1,7 +1,10 @@
 #!/usr/bin/env python3
-"""Portal smoke test (S3–S4): sign-up → verify → application → submit → admin TOTP → approve → queue → claim → resolve → tracking.
+"""Portal + site smoke test (S3–S5): sign-up → verify → application → submit → admin TOTP → approve →
+available → website badge → website request → queue → claim → resolve → website tracking.
 
-Needs the API (development mode) on 127.0.0.1:3000 and the portal on 127.0.0.1:5173 (see guides/portal.md).
+Needs the API (development mode) on 127.0.0.1:3000, the portal on 127.0.0.1:5173 and the website preview
+(run-preview.sh) on 127.0.0.1:8899 (see guides/portal.md). It also starts a second preview on 127.0.0.1:8898
+whose API address points at a closed port, to check the "server down" behaviour.
 Creates a throwaway admin and technician in the DEVELOPMENT database (emails *@smoke.example.test).
 Uses only synthetic documents. Run from the repository root:  python3 tools/portal_smoke.py [--shots DIR]
 """
@@ -11,6 +14,8 @@ from urllib.parse import parse_qs, urlparse
 
 ROOT = Path(__file__).resolve().parent.parent
 PORTAL = "http://127.0.0.1:5173"
+SITE = "http://127.0.0.1:8899"
+SITE_DOWN_PORT = 8898
 PASSWORD = "smoke-test-password-123"
 
 def totp(secret: str, step_offset: int = 0) -> str:
@@ -115,12 +120,34 @@ def main():
         tech.get_by_role("link", name="رفتن به صف درخواست‌ها").click()
         expect(tech.get_by_role("heading", name="صف درخواست‌ها")).to_be_visible()
 
-        # ---- S4: a customer request reaches the queue as a summary, the technician claims and resolves it
-        created = tech.request.post(f"{PORTAL}/api/requests", data={
-            "type": "remote", "name": "مشتری آزمایشی دود", "phone": "09121112233", "os": "ویندوز ۱۰ / ۱۱", "category": "شبکه",
-            "tool": "anydesk", "contactMethod": "phone", "consent": True, "description": "پرینتر دیده نمی‌شود؛ شماره‌ام ۰۹۱۲۱۱۱۲۲۳۳"})
-        assert created.status == 201, created.status
-        code = created.json()["code"]
+        # ---- S5: the website badge follows the technician's available/away switch
+        site = browser.new_context(viewport={"width": 1280, "height": 900}).new_page()
+        badge = site.locator("#shopHoursStatusText")
+        site.goto(SITE)
+        expect(badge).to_contain_text("آنلاین")
+        # other technicians may still be online (e.g. from an earlier run, for up to 2 minutes): count relative to them
+        before = int(badge.inner_text().split()[0].translate(str.maketrans("۰۱۲۳۴۵۶۷۸۹", "0123456789")))
+        fa = lambda n: str(n).translate(str.maketrans("0123456789", "۰۱۲۳۴۵۶۷۸۹"))
+        expect(tech.get_by_role("button", name="در دسترس هستم")).to_be_visible()   # starts as away (Q-S5-2)
+        tech.get_by_role("button", name="در دسترس هستم").click()
+        expect(tech.get_by_role("button", name="در دسترس نیستم")).to_be_visible()
+        site.reload()
+        expect(badge).to_have_text(f"{fa(before + 1)} آنلاین")
+        shot(site, "07a-site-online")
+
+        # ---- S5 + S4: a customer request from the website reaches the queue as a summary
+        site.get_by_role("button", name="ثبت درخواست ریموت").click()
+        site.fill("#remoteNameInput", "مشتری آزمایشی دود")
+        site.fill("#remotePhoneInput", "۰۹۱۲۱۱۱۲۲۳۳")
+        site.fill("#remoteProblemInput", "پرینتر دیده نمی‌شود؛ شماره‌ام ۰۹۱۲۱۱۱۲۲۳۳")
+        site.check("#remoteConsentCheck")
+        site.locator("#remoteSubmitBtn").click()
+        expect(site.locator("#remoteSuccessView")).to_be_visible()
+        expect(site.locator("#remoteSuccessView h3")).to_have_text("درخواستت ثبت شد")
+        code = site.locator("#remoteSuccessCode").inner_text().strip()
+        assert code.startswith("PC-") and len(code) == 9, code
+        assert site.evaluate("localStorage.getItem('poshtiban_tickets')") is None
+        shot(site, "07b-site-request-sent")
         tech.reload()
         card = tech.locator("section.card", has_text=code)
         expect(card).to_be_visible()
@@ -137,8 +164,44 @@ def main():
         shot(tech, "08-technician-request")
         tech.get_by_role("button", name="تمام شد").click()
         expect(tech.locator(".badge", has_text="تمام شد")).to_be_visible()
-        tracked = tech.request.post(f"{PORTAL}/api/requests/track", data={"code": code, "last4": "2233"})
-        assert tracked.status == 200 and tracked.json()["status"] == "resolved" and tracked.json()["publicNote"] == "مشکل حل شد", tracked.text()
+        site.get_by_role("button", name="پیگیری این درخواست").click()          # code + last 4 digits carried over
+        expect(site.locator("#trackStatusBadge")).to_have_text("تمام شد")
+        expect(site.locator("#trackTechnicianNotes")).to_have_text("مشکل حل شد")
+        shot(site, "08a-site-tracking-resolved")
+        site.locator("#trackingModal button[aria-label='بستن']").click()
+
+        # ---- S5: signing out leaves the online count at once
+        tech.get_by_role("button", name="خروج").click()
+        tech.wait_for_url("**/signin")
+        site.reload()
+        expect(badge).to_have_text(f"{fa(before)} آنلاین")
+
+        # ---- S5: website with the server unreachable → grey badge, clear error, nothing faked
+        down = subprocess.Popen([sys.executable, str(ROOT / "tools/ops/preview_server.py")],
+                                env={**os.environ, "PORT": str(SITE_DOWN_PORT), "API_UPSTREAM": "http://127.0.0.1:9"},
+                                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        try:
+            time.sleep(0.8)
+            site.goto(f"http://127.0.0.1:{SITE_DOWN_PORT}/")
+            expect(badge).to_have_text("وضعیت در دسترس نیست")
+            site.get_by_role("button", name="ثبت درخواست ریموت").click()
+            site.fill("#remoteNameInput", "مشتری آزمایشی دود")
+            site.fill("#remotePhoneInput", "09121112233")
+            site.check("#remoteConsentCheck")
+            site.locator("#remoteSubmitBtn").click()
+            expect(site.locator("#remoteSubmitError")).to_contain_text("الان نمی‌توانیم درخواستت را ثبت کنیم")
+            expect(site.locator("#remoteSuccessView")).to_be_hidden()
+            assert site.input_value("#remoteNameInput") == "مشتری آزمایشی دود"
+            shot(site, "08b-site-server-down")
+        finally:
+            down.terminate()
+        tech.goto(f"{PORTAL}/signin")
+        tech.get_by_label("ایمیل").fill(tech_email)
+        tech.get_by_label("رمز عبور").fill(PASSWORD)
+        tech.get_by_role("button", name="ورود").click()
+        tech.wait_for_url("**/apply")
+        tech.goto(f"{PORTAL}/technician")
+        expect(tech.get_by_role("button", name="در دسترس هستم")).to_be_visible()   # away again after a new sign-in
         admin.goto(f"{PORTAL}/admin/requests")
         expect(admin.get_by_role("link", name=code)).to_be_visible()
         shot(admin, "09-admin-requests")

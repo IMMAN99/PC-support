@@ -4,9 +4,15 @@
 The server defaults to loopback and deliberately does not expose the workspace
 filesystem or enable cross-origin requests. Set PREVIEW_HOST=0.0.0.0 only when
 a sandbox/reverse proxy explicitly needs to reach this preview.
+
+S5: the three public API routes the site uses are forwarded to the backend
+(API_UPSTREAM, default http://127.0.0.1:3000), so page and API share one origin.
+No other API path is reachable through this server, and no cookies are passed.
 """
 from http.server import BaseHTTPRequestHandler
 import os
+import urllib.error
+import urllib.request
 from pathlib import Path
 import socketserver
 from urllib.parse import unquote, urlsplit
@@ -16,6 +22,11 @@ OFFLINE = ROOT / "پیش‌نمایش_آفلاین.html"
 HOST = os.environ.get("PREVIEW_HOST", "127.0.0.1")
 PORT = int(os.environ.get("PORT", "8899"))
 ALLOWED_PATHS = {"", "/", "/index.html", "/پیش‌نمایش_آفلاین.html"}
+API_UPSTREAM = os.environ.get("API_UPSTREAM", "http://127.0.0.1:3000").rstrip("/")
+API_ROUTES = {("GET", "/api/presence"), ("POST", "/api/requests"), ("POST", "/api/requests/track")}
+MAX_API_BODY = 16 * 1024
+# Talk to the local backend directly, never through an outbound proxy from the environment.
+_api_opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
 
 
 class PreviewHandler(BaseHTTPRequestHandler):
@@ -32,8 +43,37 @@ class PreviewHandler(BaseHTTPRequestHandler):
         if not head_only:
             self.wfile.write(body)
 
+    def _forward_api(self, method: str, path: str) -> None:
+        if (method, path) not in API_ROUTES:
+            self._respond(404, b'{"message":"NOT_FOUND"}', "application/json", False)
+            return
+        try:
+            length = int(self.headers.get("Content-Length") or 0)
+        except ValueError:
+            length = -1
+        if length < 0:
+            self._respond(400, b'{"message":"BAD_REQUEST"}', "application/json", False)
+            return
+        if length > MAX_API_BODY:
+            self._respond(413, b'{"message":"TOO_LARGE"}', "application/json", False)
+            return
+        body = self.rfile.read(length) if length else None
+        req = urllib.request.Request(API_UPSTREAM + path, data=body, method=method,
+                                     headers={"Content-Type": "application/json", "Accept": "application/json"})
+        try:
+            with _api_opener.open(req, timeout=10) as res:
+                status, payload = res.status, res.read()
+        except urllib.error.HTTPError as e:
+            status, payload = e.code, e.read()
+        except (urllib.error.URLError, OSError):
+            status, payload = 502, b'{"message":"API_UNREACHABLE"}'
+        self._respond(status, payload, "application/json; charset=utf-8", False)
+
     def _serve(self, head_only: bool) -> None:
         path = unquote(urlsplit(self.path).path)
+        if path.startswith("/api/"):
+            self._forward_api("HEAD" if head_only else "GET", path)
+            return
         if path not in ALLOWED_PATHS:
             self._respond(404, b"Not found\n", "text/plain; charset=utf-8", head_only)
             return
@@ -56,6 +96,9 @@ class PreviewHandler(BaseHTTPRequestHandler):
 
     def do_HEAD(self) -> None:  # noqa: N802 - BaseHTTPRequestHandler API
         self._serve(head_only=True)
+
+    def do_POST(self) -> None:  # noqa: N802 - BaseHTTPRequestHandler API
+        self._forward_api("POST", unquote(urlsplit(self.path).path))
 
     def log_message(self, fmt: str, *args: object) -> None:
         # Keep local preview output readable; the handler serves no user data.

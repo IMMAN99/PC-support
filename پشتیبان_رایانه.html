@@ -784,7 +784,7 @@
                class="hidden absolute left-0 top-full mt-2 w-56 p-1.5 rounded-2xl bg-white/95 dark:bg-[#1c1c1e]/95 backdrop-blur-xl border border-black/[0.08] dark:border-white/[0.1] shadow-xl z-50 space-y-1">
             <button type="button" role="menuitem" onclick="toggleAiDrawer(true); closeHeaderMore();" class="w-full text-right px-3 py-2 rounded-xl text-[11px] font-semibold text-brand-dark dark:text-white hover:bg-brand-blue/10 hover:text-brand-blue transition">✦ مشاور هوشمند فنی</button>
             <button type="button" role="menuitem" data-feature="credits" onclick="openWalletModal(); closeHeaderMore();" class="w-full text-right px-3 py-2 rounded-xl text-[11px] font-semibold text-brand-dark dark:text-white hover:bg-brand-blue/10 hover:text-brand-blue transition">اعتبار و کیف پول</button>
-            <button type="button" role="menuitem" onclick="openTrackingModal(); closeHeaderMore();" class="w-full text-right px-3 py-2 rounded-xl text-[11px] font-semibold text-brand-dark dark:text-white hover:bg-brand-blue/10 hover:text-brand-blue transition">پیگیری اطلاعات درخواست</button>
+            <button type="button" role="menuitem" onclick="openTrackingModal(); closeHeaderMore();" class="w-full text-right px-3 py-2 rounded-xl text-[11px] font-semibold text-brand-dark dark:text-white hover:bg-brand-blue/10 hover:text-brand-blue transition">پیگیری درخواست</button>
             <button type="button" role="menuitem" onclick="openBookingModal(); closeHeaderMore();" class="w-full text-right px-3 py-2 rounded-xl text-[11px] font-semibold text-brand-dark dark:text-white hover:bg-brand-blue/10 hover:text-brand-blue transition">رزرو نوبت حضوری</button>
           </div>
         </div>
@@ -846,7 +846,7 @@
         اعتبار و کیف پول
       </button>
       <button onclick="openTrackingModal(); toggleMobileMenu();" class="col-span-2 py-2 text-center rounded-xl bg-black/5 dark:bg-white/10 font-bold">
-        پیگیری وضعیت دستگاه
+        پیگیری درخواست
       </button>
       <button onclick="openBookingModal(); toggleMobileMenu();" class="col-span-2 py-2 text-center rounded-xl bg-black/5 dark:bg-white/10 font-bold">
         رزرو نوبت حضوری
@@ -871,7 +871,7 @@
     </h1>
 
     <p data-rise="2" class="rise mt-6 text-base sm:text-xl text-brand-gray max-w-2xl mx-auto font-normal leading-relaxed">
-      مشکل ویندوز، شبکه، ایمیل یا نرم‌افزار داری؟ اول از عیب‌یاب هوشمند کمک بگیر. اگر حل نشد، کارشناس ما با اجازهٔ خودت از طریق AnyDesk یا درسان‌دسک به سیستمت وصل می‌شود. اگر مشکل سخت‌افزاری بود، می‌توانی دستگاه را به دفتر ما در تهران بیاوری یا کارشناس پیش تو بیاید.
+      مشکل ویندوز، شبکه، ایمیل یا نرم‌افزار داری؟ اول از عیب‌یاب هوشمند کمک بگیر. اگر حل نشد، درخواست ریموت بده؛ هر وقت یک کارشناس آنلاین باشد، درخواستت را برمی‌دارد و با اجازهٔ خودت از طریق AnyDesk یا درسان‌دسک وصل می‌شود. اگر مشکل سخت‌افزاری بود، برای آوردن دستگاه به دفتر ما در تهران یا آمدن کارشناس پیش تو هماهنگ می‌کنیم.
     </p>
 
     <!-- Hero Action Buttons — AI first: diagnose, then decide between remote and in-person -->
@@ -909,7 +909,7 @@
         </svg>
         <span class="text-right">
           <span class="block text-[10px] font-bold text-emerald-700 dark:text-emerald-300">پشتیبانی ریموت</span>
-          <span class="block text-[11px] font-semibold text-emerald-800/90 dark:text-emerald-200/90">ثبت درخواست در تمام ساعات شبانه‌روز</span>
+          <span class="block text-[11px] font-semibold text-emerald-800/90 dark:text-emerald-200/90">هر ساعت درخواست بده؛ هر وقت کارشناس آنلاین باشد، جوابت را می‌گیری</span>
         </span>
       </div>
     </div>
@@ -1006,11 +1006,11 @@
           <span class="text-xs text-brand-gray font-medium">پیگیری</span>
           <h2 class="text-xl font-bold mt-1 text-brand-dark dark:text-white">پیگیری وضعیت درخواست</h2>
           <p class="text-xs text-brand-gray mt-2 leading-relaxed">
-            با کد پیگیری اختصاصی، آخرین وضعیت ثبت‌شده دستگاه و مرحله فعلی بررسی یا تعمیر آن را مشاهده کنید.
+            با کد پیگیری، آخرین وضعیت درخواستت را ببین؛ از ثبت درخواست تا حل مشکل یا تحویل دستگاه.
           </p>
         </div>
         <div class="mt-6 pt-4 border-t border-black/[0.06] dark:border-white/[0.06] text-xs font-semibold text-emerald-600 dark:text-emerald-400 flex items-center gap-1">
-          <button onclick="openTrackingModal()" class="hover:underline">پیگیری وضعیت دستگاه</button>
+          <button onclick="openTrackingModal()" class="hover:underline">پیگیری درخواست</button>
         </div>
       </div>
 
@@ -1229,19 +1229,19 @@
                 <span id="remoteSectionDot" class="w-2.5 h-2.5 rounded-full bg-neutral-400 shrink-0"></span>
                 <span id="remoteSectionCountLabel" class="text-xs font-bold text-brand-dark dark:text-white">وضعیت فعلاً معلوم نیست</span>
               </div>
-              <span class="text-[10px] text-brand-gray">زمان پاسخ‌گویی اعلام نشده</span>
+              <span class="text-[10px] text-brand-gray">هر وقت کارشناس آنلاین باشد، درخواستت را برمی‌دارد</span>
             </div>
           </div>
 
           <div class="mt-5 pt-4 border-t border-black/[0.06] dark:border-white/[0.06] space-y-1.5 text-[11px] text-brand-gray">
             <p id="remoteSectionResponse" class="font-semibold text-brand-dark dark:text-white">هر ساعت می‌توانی درخواست بدهی.</p>
-            <p class="leading-relaxed">زمان پاسخ‌گویی و امکان پیگیری درخواست مشخص نشده است. اطلاعات این فرم در همین مرورگر ذخیره می‌شود و به سامانهٔ پشتیبانی ارسال نمی‌شود.</p>
+            <p class="leading-relaxed">بعد از ثبت، یک کد پیگیری می‌گیری و هر وقت خواستی وضعیت درخواستت را می‌بینی.</p>
           </div>
         </div>
 
         <div class="mt-6 space-y-2">
           <button onclick="openRemoteModal()" class="w-full py-3 rounded-full bg-brand-blue hover:bg-brand-blueHover text-white text-xs font-bold transition shadow-sm">
-            ذخیرهٔ درخواست راهنمایی در مرورگر
+            ثبت درخواست ریموت
           </button>
           <button onclick="toggleAiDrawer(true)" class="w-full py-2.5 rounded-full bg-black/5 dark:bg-white/10 hover:bg-black/10 text-xs font-bold text-brand-dark dark:text-white transition">
             اول از مشاور هوشمند بپرس ✦
@@ -1253,13 +1253,13 @@
       <div class="lg:col-span-2 grid grid-cols-1 sm:grid-cols-3 gap-6 items-start rise-stagger">
         <div class="bg-white dark:bg-brand-darkCard rounded-[28px] p-6 border border-black/[0.08] dark:border-white/[0.08] shadow-sm">
           <span class="w-8 h-8 rounded-xl bg-brand-blue/10 text-brand-blue flex items-center justify-center text-xs font-bold">۱</span>
-          <h3 class="text-sm font-bold mt-4 text-brand-dark dark:text-white">ثبت اطلاعات</h3>
-          <p class="text-[11px] text-brand-gray mt-2 leading-relaxed">نام و شرح مشکل را وارد کنید. شناسه‌ای محلی برای مشاهدهٔ اطلاعات ذخیره‌شده در همین مرورگر ساخته می‌شود.</p>
+          <h3 class="text-sm font-bold mt-4 text-brand-dark dark:text-white">درخواست بده</h3>
+          <p class="text-[11px] text-brand-gray mt-2 leading-relaxed">اسم، شماره و مشکلت را بنویس؛ یک کد پیگیری می‌گیری.</p>
         </div>
         <div class="bg-white dark:bg-brand-darkCard rounded-[28px] p-6 border border-black/[0.08] dark:border-white/[0.08] shadow-sm">
           <span class="w-8 h-8 rounded-xl bg-brand-blue/10 text-brand-blue flex items-center justify-center text-xs font-bold">۲</span>
-          <h3 class="text-sm font-bold mt-4 text-brand-dark dark:text-white">بررسی شرایط اتصال</h3>
-          <p class="text-[11px] text-brand-gray mt-2 leading-relaxed">این صفحه اتصال راه دور برقرار نمی‌کند. اگر از ابزار شخص ثالث استفاده می‌کنید، مجوزها و روش پایان اتصال را پیش از اجرا بررسی کنید.</p>
+          <h3 class="text-sm font-bold mt-4 text-brand-dark dark:text-white">اتصال با اجازهٔ تو</h3>
+          <p class="text-[11px] text-brand-gray mt-2 leading-relaxed">کارشناس از راهی که خودت انتخاب کردی (تماس یا پیام‌رسان) با تو در ارتباط است؛ AnyDesk یا درسان‌دسک را باز می‌کنی و شناسه و کد یک‌بارمصرف را فقط به همان کارشناس می‌گویی.</p>
         </div>
         <div class="bg-white dark:bg-brand-darkCard rounded-[28px] p-6 border border-black/[0.08] dark:border-white/[0.08] shadow-sm">
           <span class="w-8 h-8 rounded-xl bg-brand-blue/10 text-brand-blue flex items-center justify-center text-xs font-bold">۳</span>
@@ -1704,7 +1704,7 @@
             <span class="faq-icon text-brand-gray transform transition-transform duration-300">▼</span>
           </button>
           <div id="faqAnswer5" class="faq-answer px-6 pt-6 pb-6 text-xs text-brand-gray leading-8 hidden border-t border-black/[0.04] dark:border-white/[0.04]">
-            زمان پاسخ‌گویی و پوشش خدمات مشخص نشده است؛ این فرم اطلاعات را فقط در همین مرورگر ذخیره می‌کند.
+            هر ساعت می‌توانی درخواست بدهی؛ هر وقت کارشناسی آنلاین باشد، درخواستت را برمی‌دارد. تعداد کارشناس‌های آنلاین را بالای صفحه می‌بینی. حضوری هم شنبه تا چهارشنبه، ساعت ۱۰ تا ۱۷ در دفتر هستیم.
           </div>
         </div>
 
@@ -1785,7 +1785,7 @@
         <a href="#speed-booster" class="hover:text-brand-dark dark:hover:text-white transition">مقایسهٔ سرعت هارد</a>
         <a href="#bottleneck" class="hover:text-brand-dark dark:hover:text-white transition">تحلیل گلوگاه</a>
         <a href="#plans" data-feature="plans" class="hover:text-brand-dark dark:hover:text-white transition">طرح‌های پشتیبانی</a>
-        <button onclick="openTrackingModal()" class="hover:text-brand-dark dark:hover:text-white transition">پیگیری اطلاعات</button>
+        <button onclick="openTrackingModal()" class="hover:text-brand-dark dark:hover:text-white transition">پیگیری درخواست</button>
       </div>
     </div>
   </footer>
@@ -1857,7 +1857,7 @@
     <div class="px-4 py-3 border-t border-black/[0.08] dark:border-white/[0.08] bg-emerald-500/5 dark:bg-emerald-500/5">
       <button onclick="toggleAiDrawer(false); openRemoteModal();" class="w-full flex items-center justify-center gap-2 py-2.5 rounded-xl bg-brand-blue hover:bg-brand-blueHover text-white text-[11px] font-bold transition">
         <span class="w-1.5 h-1.5 rounded-full bg-white/90 animate-pulse"></span>
-        <span>ذخیرهٔ محلی درخواست راهنمایی (این صفحه اتصال برقرار نمی‌کند)</span>
+        <span>جوابت را نگرفتی؟ درخواست پشتیبانی ریموت بده ←</span>
       </button>
     </div>
 
@@ -1884,7 +1884,7 @@
       <div id="bookingStep1">
         <span class="text-xs font-bold text-brand-blue uppercase">مرحله ۱ از ۳</span>
         <h3 class="text-xl font-bold mt-1 text-brand-dark dark:text-white">چه کاری لازم داری؟</h3>
-        <p class="text-xs text-brand-gray mt-1">می‌توانید یک یا چند موضوع را هم‌زمان انتخاب فرمایید؛ درخواست فقط در همین مرورگر ذخیره می‌شود و این انتخاب ارائهٔ خدمت یا رزرو را تأیید نمی‌کند:</p>
+        <p class="text-xs text-brand-gray mt-1">یک یا چند مورد را انتخاب کن:</p>
 
         <!-- Services list with custom sleek scrollbar -->
         <div class="mt-6 space-y-2.5 max-h-64 overflow-y-auto pl-2 pr-1 poshtiban-scrollbar">
@@ -1958,10 +1958,32 @@
           <p class="text-[10px] text-brand-gray mt-1">لازم نیست اسم فنی قطعه را بدانی؛ مشکل را ساده بنویس.</p>
         </div>
 
+        <!-- F-01 / C-1133: office drop-off or a technician visit (Tehran only) -->
+        <fieldset class="mt-4">
+          <legend class="block text-xs font-semibold text-brand-dark dark:text-white mb-1.5">کجا بررسی شود؟</legend>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <label class="flex items-center gap-2.5 p-3 rounded-2xl border border-black/[0.08] dark:border-white/[0.08] hover:border-brand-blue cursor-pointer transition">
+              <input type="radio" name="bookVisitChoice" value="office" checked onchange="updateBookVisitChoice()" class="w-4 h-4 accent-brand-blue shrink-0">
+              <span class="text-xs font-semibold text-brand-dark dark:text-white">دستگاه را به دفتر می‌آورم</span>
+            </label>
+            <label class="flex items-center gap-2.5 p-3 rounded-2xl border border-black/[0.08] dark:border-white/[0.08] hover:border-brand-blue cursor-pointer transition">
+              <input type="radio" name="bookVisitChoice" value="visit" onchange="updateBookVisitChoice()" class="w-4 h-4 accent-brand-blue shrink-0">
+              <span>
+                <span class="block text-xs font-semibold text-brand-dark dark:text-white">کارشناس پیش من بیاید</span>
+                <span class="block text-[10px] text-brand-gray">فعلاً فقط داخل تهران</span>
+              </span>
+            </label>
+          </div>
+          <div id="bookAddressWrap" class="hidden mt-3">
+            <label for="bookAddressInput" class="block text-xs font-semibold text-brand-dark dark:text-white mb-1.5">نشانی تو:</label>
+            <textarea id="bookAddressInput" rows="2" maxlength="300" placeholder="شهر، محله و نشانی دقیق"
+                      class="w-full bg-brand-lightGray dark:bg-[#161617] border border-black/[0.08] dark:border-white/[0.08] rounded-xl px-3.5 py-2.5 text-xs text-brand-dark dark:text-white placeholder:text-neutral-400 dark:placeholder:text-neutral-500 focus:outline-none focus:border-brand-blue transition"></textarea>
+          </div>
+        </fieldset>
+
         <!-- Live Selection Counter -->
         <div class="mt-4 pt-3 border-t border-black/[0.06] dark:border-white/[0.06] flex items-center justify-between text-xs">
           <span class="text-brand-gray">انتخاب‌های تو: <b id="bookSelectedCountText" class="text-brand-blue">۱ مورد</b></span>
-          <span class="text-brand-gray">اطلاعات این فرم در مرورگر ذخیره می‌شود؛ خدمت یا سفارش بیرونی ایجاد نمی‌شود.</span>
         </div>
 
         <button onclick="goToBookingStep(2)" class="mt-6 w-full py-3 bg-brand-blue hover:bg-brand-blueHover text-white rounded-full text-xs font-bold transition shadow-sm">
@@ -1975,7 +1997,7 @@
           <span class="text-xs font-bold text-brand-blue uppercase">مرحله ۲ از ۳</span>
         </div>
         <h3 class="text-xl font-bold mt-1 text-brand-dark dark:text-white">چه روزی و چه ساعتی برایت راحت است؟</h3>
-        <p class="text-xs text-brand-gray mt-1">زمان انتخابی صرفاً پیشنهادی است؛ زمان نهایی و روش تحویل پس از هماهنگی مشخص می‌شود.</p>
+        <p class="text-xs text-brand-gray mt-1">زمانی که انتخاب می‌کنی پیشنهاد توست؛ کارشناس با تو تماس می‌گیرد و زمان قطعی را هماهنگ می‌کند.</p>
 
         <!-- Interactive Persian Calendar Card -->
         <div class="mt-4 p-4 rounded-3xl bg-brand-lightGray dark:bg-[#161617] border border-black/[0.06] dark:border-white/[0.06]">
@@ -2037,14 +2059,6 @@
           </button>
         </div>
 
-        <!-- Intake Info Note -->
-        <div class="mt-3 p-3 rounded-2xl bg-black/5 dark:bg-white/5 text-[11px] text-brand-gray flex items-center gap-2.5">
-          <svg class="w-4 h-4 shrink-0 text-brand-blue" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <circle cx="12" cy="12" r="9" stroke-width="2"></circle>
-            <path stroke-linecap="round" stroke-width="2" d="M12 8h.01M12 12v4"></path>
-          </svg>
-          <span>این انتخاب زمان، رزرو قطعی یا اعلام دسترس‌پذیری نیست. زمان و روش تحویل باید جداگانه هماهنگ شود.</span>
-        </div>
 
         <div class="mt-5 flex gap-3">
           <button type="button" onclick="goToBookingStep(1)" class="w-1/3 py-3 bg-black/5 dark:bg-white/10 text-brand-dark dark:text-white rounded-full text-xs font-bold transition">
@@ -2127,9 +2141,11 @@
               → بازگشت
             </button>
             <button type="submit" id="bookSubmitBtn" disabled class="w-2/3 py-3 rounded-full text-xs font-bold transition-all book-submit-btn-disabled">
-              ذخیرهٔ درخواست در مرورگر ✓
+              ثبت درخواست ✓
             </button>
           </div>
+          <p id="bookSubmitError" role="alert" class="hidden text-[11px] font-semibold text-rose-500 dark:text-rose-400 leading-relaxed"></p>
+          <p class="text-[10px] text-brand-gray text-center leading-relaxed">اطلاعاتت فقط برای پیگیری همین درخواست استفاده می‌شود و ۱۲ ماه بعد از پایان کار پاک می‌شود.</p>
         </form>
       </div>
 
@@ -2138,17 +2154,17 @@
         <div class="w-14 h-14 rounded-full bg-emerald-500/10 text-emerald-500 mx-auto flex items-center justify-center text-2xl font-black mb-4">
           ✓
         </div>
-        <h3 class="text-xl font-bold text-brand-dark dark:text-white">درخواست در مرورگر ذخیره شد</h3>
-        <p class="text-xs text-brand-gray mt-1">اطلاعات فقط در همین مرورگر ذخیره شده است؛ پیامکی ارسال نشده و نوبت قطعی نیست.</p>
+        <h3 class="text-xl font-bold text-brand-dark dark:text-white">درخواستت ثبت شد</h3>
+        <p id="bookSuccessLine" class="text-xs text-brand-gray mt-1">کارشناس برای قطعی کردن زمان با تو تماس می‌گیرد؛ تا آن موقع لطفاً به دفتر نیا.</p>
 
         <div class="my-6 p-4 rounded-2xl bg-brand-lightGray dark:bg-[#161617] border border-black/[0.08] dark:border-white/[0.08] inline-block w-full text-right text-xs space-y-2">
           <div class="flex justify-between items-center pb-2 border-b border-black/[0.06] dark:border-white/[0.06]">
             <span class="text-brand-gray">کد پیگیری:</span>
-            <b id="bookSuccessCode" class="font-mono text-brand-blue text-sm font-black">PC-1405-834</b>
+            <b id="bookSuccessCode" class="font-mono text-brand-blue text-sm font-black" dir="ltr"></b>
           </div>
           <div class="flex justify-between items-center">
             <span class="text-brand-gray">نام:</span>
-            <span id="bookSuccessName" class="font-bold text-brand-dark dark:text-white">علیرضا شمس</span>
+            <span id="bookSuccessName" class="font-bold text-brand-dark dark:text-white"></span>
           </div>
           <div class="flex justify-between items-center">
             <span class="text-brand-gray">انتخاب‌های تو:</span>
@@ -2158,7 +2174,7 @@
             <span class="text-brand-gray">زمان پیشنهادی:</span>
             <span id="bookSuccessTime" class="font-bold text-brand-dark dark:text-white"></span>
           </div>
-          <div class="flex justify-between items-center">
+          <div id="bookSuccessOfficeRow" class="flex justify-between items-center">
             <span class="text-brand-gray shrink-0">نشانی دفتر:</span>
             <span class="text-brand-gray text-left">تهران، میدان فاطمی، خیابان پیروزه، کوچه رادافزون (۴.۱)، پلاک ۷۵، واحد اول</span>
           </div>
@@ -2166,10 +2182,6 @@
 
         <!-- Intake Checklist Reminder on Receipt -->
         <div class="mb-6 p-3.5 rounded-2xl bg-emerald-500/10 border border-emerald-500/20 text-xs text-right space-y-1.5 text-emerald-800 dark:text-emerald-300">
-          <div class="font-bold flex items-center gap-1.5 text-[11px]">
-            <span>✓</span>
-            <span>این فرم مراجعه یا تحویل دستگاه را هماهنگ نمی‌کند؛ نشانی و شرایط را فقط از ارائه‌دهندهٔ موردنظر تأیید کنید.</span>
-          </div>
           <ul class="text-[11px] text-brand-gray dark:text-white/80 list-disc list-inside space-y-0.5 mr-1">
             <li>شارژر دستگاه را فراموش نکن</li>
             <li>رمزهایت را در هیچ فرم یا یادداشتی ننویس</li>
@@ -2177,8 +2189,8 @@
         </div>
 
         <div class="flex flex-col sm:flex-row gap-2">
-          <button onclick="openTrackingModalWithCode(document.getElementById('bookSuccessCode').textContent)" class="w-full sm:w-1/2 py-3 bg-black/5 dark:bg-white/10 hover:bg-black/10 dark:hover:bg-white/15 text-brand-dark dark:text-white rounded-full text-xs font-bold transition">
-            مشاهدهٔ اطلاعات درخواست
+          <button onclick="openTrackingModalWithCode(document.getElementById('bookSuccessCode').textContent, lastSubmittedLast4)" class="w-full sm:w-1/2 py-3 bg-black/5 dark:bg-white/10 hover:bg-black/10 dark:hover:bg-white/15 text-brand-dark dark:text-white rounded-full text-xs font-bold transition">
+            پیگیری درخواست
           </button>
           <button onclick="closeBookingModal()" class="w-full sm:w-1/2 py-3 bg-brand-blue text-white rounded-full text-xs font-bold transition">
             بستن
@@ -2199,28 +2211,20 @@
 
       <span class="text-xs font-bold text-brand-blue uppercase">پیگیری</span>
       <h3 class="text-xl font-bold mt-1 text-brand-dark dark:text-white">پیگیری وضعیت درخواست</h3>
-      <p class="text-xs text-brand-gray mt-1">شناسهٔ درخواست را برای جست‌وجو وارد کنید:</p>
+      <p class="text-xs text-brand-gray mt-1">کد پیگیری و ۴ رقم آخر موبایلت را وارد کن:</p>
 
-      <!-- Search Input -->
-      <div class="mt-6 flex gap-2">
-        <input type="text" id="trackingSearchInput" aria-label="کد پیگیری" value="PC-1405-912" placeholder="مثلاً PC-1405-912" dir="ltr" class="flex-1 bg-brand-lightGray dark:bg-[#161617] border border-black/[0.08] dark:border-white/[0.08] rounded-2xl px-4 py-2.5 text-xs text-brand-dark dark:text-white font-mono focus:outline-none focus:border-brand-blue">
+      <!-- Search: code on top; last 4 digits + button below (fits a 320px phone) -->
+      <div class="mt-6 grid grid-cols-2 gap-2">
+        <input type="text" id="trackingSearchInput" aria-label="کد پیگیری" placeholder="مثلاً PC-7K3QX9" dir="ltr" autocomplete="off" class="col-span-2 w-full min-w-0 bg-brand-lightGray dark:bg-[#161617] border border-black/[0.08] dark:border-white/[0.08] rounded-2xl px-4 py-2.5 text-xs text-brand-dark dark:text-white font-mono focus:outline-none focus:border-brand-blue">
+        <input type="text" id="trackingLast4Input" aria-label="۴ رقم آخر موبایل" title="۴ رقم آخر موبایل" placeholder="مثلاً ۴۵۶۷" inputmode="numeric" maxlength="4" dir="ltr" autocomplete="off" class="w-full min-w-0 bg-brand-lightGray dark:bg-[#161617] border border-black/[0.08] dark:border-white/[0.08] rounded-2xl px-3 py-2.5 text-xs text-brand-dark dark:text-white font-mono text-center focus:outline-none focus:border-brand-blue">
         <button onclick="searchTrackingTicket()" class="px-5 py-2.5 bg-brand-blue hover:bg-brand-blueHover text-white rounded-2xl text-xs font-bold transition">
           بررسی وضعیت
         </button>
       </div>
 
-      <!-- Quick sample pills -->
-      <div class="mt-2.5 flex items-center gap-1.5 text-[11px] text-brand-gray">
-        <span>نمونه‌ها:</span>
-        <button onclick="setTrackingDemo('PC-1405-912')" class="font-mono text-brand-blue hover:underline">PC-1405-912</button>
-        <span>•</span>
-        <button onclick="setTrackingDemo('BK-1405-408')" class="font-mono text-brand-blue hover:underline">BK-1405-408</button>
-        <span>•</span>
-        <button onclick="setTrackingDemo('QC-1405-215')" class="font-mono text-brand-blue hover:underline">QC-1405-215</button>
-      </div>
 
       <!-- Ticket Details Card -->
-      <div id="trackingResultCard" class="mt-6 p-5 rounded-2xl bg-brand-lightGray dark:bg-[#161617] border border-black/[0.06] dark:border-white/[0.06] text-xs space-y-3.5">
+      <div id="trackingResultCard" aria-live="polite" class="hidden mt-6 p-5 rounded-2xl bg-brand-lightGray dark:bg-[#161617] border border-black/[0.06] dark:border-white/[0.06] text-xs space-y-3.5">
           <div id="trackCreditsRow" data-feature="credits" class="hidden flex items-center justify-between gap-3 pb-3 border-b border-black/[0.06] dark:border-white/[0.06]">
             <span class="text-brand-gray">محاسبهٔ اعتبار محلی:</span>
             <b id="trackCreditsText" class="text-brand-dark dark:text-white">—</b>
@@ -2238,29 +2242,30 @@
           </div>
         <div class="flex items-center justify-between pb-3 border-b border-black/[0.06] dark:border-white/[0.06]">
           <div>
-            <span class="text-[10px] text-brand-gray block">دستگاه:</span>
-            <b id="trackDeviceTitle" class="text-brand-dark dark:text-white">لپ‌تاپ Asus Vivobook Pro 15</b>
+            <span class="text-[10px] text-brand-gray block">درخواست:</span>
+            <b id="trackDeviceTitle" class="text-brand-dark dark:text-white" dir="auto"></b>
           </div>
-          <span id="trackStatusBadge" class="text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-brand-blue/10 text-brand-blue">
-            اطلاعات محلی — وضعیت بیرونی تأیید نشده
-          </span>
+          <span id="trackStatusBadge" class="text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-brand-blue/10 text-brand-blue"></span>
         </div>
 
         <!-- 4-Step Progress Stepper -->
         <div class="py-2">
           <div class="flex items-center justify-between text-[10px] sm:text-[11px] font-bold mb-2">
-            <span id="stepLabel1" class="text-emerald-500">گام ۱</span>
-            <span id="stepLabel2" class="text-emerald-500">گام ۲</span>
-            <span id="stepLabel3" class="text-brand-blue">گام ۳</span>
-            <span id="stepLabel4" class="text-brand-gray">گام ۴</span>
+            <span id="stepLabel1" class="text-brand-gray">ثبت</span>
+            <span id="stepLabel2" class="text-brand-gray">کارشناس</span>
+            <span id="stepLabel3" class="text-brand-gray">در حال انجام</span>
+            <span id="stepLabel4" class="text-brand-gray">تمام</span>
           </div>
           <div class="w-full bg-black/10 dark:bg-white/10 h-2 rounded-full overflow-hidden">
-            <div id="trackProgressBar" class="h-full bg-brand-blue rounded-full transition-all duration-500" style="width: 75%"></div>
+            <div id="trackProgressBar" class="h-full bg-brand-blue rounded-full transition-all duration-500" style="width: 0%"></div>
           </div>
         </div>
 
         <div class="text-[11px] text-brand-gray leading-relaxed pt-2">
-          <b>یادداشت محلی:</b> <span id="trackTechnicianNotes">این یادداشت محلی انجام تعمیر، نصب قطعه یا انتقال داده را تأیید نمی‌کند.</span>
+          <b>یادداشت کارشناس:</b> <span id="trackTechnicianNotes"></span>
+        </div>
+        <div id="trackAppointmentRow" class="hidden text-[11px] text-brand-gray leading-relaxed">
+          <b>زمان نوبت:</b> <span id="trackAppointmentText"></span>
         </div>
       </div>
 
@@ -2279,9 +2284,9 @@
       <div id="remoteFormView">
         <span class="text-xs font-bold text-brand-blue uppercase">پشتیبانی ریموت</span>
         <h3 class="text-xl font-bold mt-1 text-brand-dark dark:text-white">درخواست پشتیبانی ریموت</h3>
-        <p id="remoteModalPresence" class="mt-2 text-[11px] font-semibold text-emerald-600 dark:text-emerald-400">زمان پاسخ‌گویی و ارائهٔ خدمت تأیید نشده است.</p>
+        <p id="remoteModalPresence" class="mt-2 text-[11px] font-semibold text-brand-gray">وضعیت کارشناس‌ها فعلاً معلوم نیست</p>
         <p class="text-xs text-brand-gray mt-1 leading-relaxed">
-          این صفحه اتصال از راه دور برقرار نمی‌کند. پیش از استفاده از ابزار شخص ثالث، شرایط و مجوزها را بررسی کنید؛ نشانی و ساعات پذیرش حضوری اعلام نشده است.
+          کارشناس از راهی که انتخاب می‌کنی با تو در ارتباط است و با اجازهٔ خودت از طریق AnyDesk یا درسان‌دسک وصل می‌شود. شناسه و کد یک‌بارمصرف را فقط به همان کارشناس بگو.
         </p>
 
         <!-- ROUND-3: وضعیت اعتبار پیش از ثبت درخواست -->
@@ -2417,7 +2422,7 @@
           </div>
 
             <div>
-              <label for="remoteChannelSelect-trigger" class="block text-xs font-semibold text-neutral-800 dark:text-neutral-200 mb-1.5">روش تماس ترجیحی (فقط در این مرورگر ذخیره می‌شود)</label>
+              <label for="remoteChannelSelect-trigger" class="block text-xs font-semibold text-neutral-800 dark:text-neutral-200 mb-1.5">از چه راهی با تو در ارتباط باشیم؟</label>
               <div class="relative" id="remoteChannelSelectContainer">
                 <input type="hidden" id="remoteChannelSelect" value="تماس تلفنی">
                 <button type="button" onclick="toggleModalDropdown('remoteChannelSelect')" id="remoteChannelSelect-trigger" aria-haspopup="listbox" aria-expanded="false" aria-controls="remoteChannelSelect-menu" class="w-full flex items-center justify-between bg-neutral-100 dark:bg-[#252528] hover:bg-black/[0.03] dark:hover:bg-white/[0.04] border border-black/[0.08] dark:border-white/[0.08] rounded-xl px-4 py-2.5 text-xs text-brand-dark dark:text-white font-medium transition focus:outline-none focus:border-brand-blue">
@@ -2451,22 +2456,24 @@
             <input type="checkbox" id="remoteConsentCheck" required class="mt-0.5 shrink-0"
                    onchange="this.closest('label').classList.toggle('opacity-60', !this.checked)">
             <span class="text-[11px] text-brand-gray leading-relaxed">
-              می‌دانم این فرم اتصال از راه دور برقرار نمی‌کند؛ اگر جداگانه از ابزار شخص ثالث استفاده کنم، مجوزها را بررسی و فقط با رضایت خود اقدام می‌کنم.
+              اجازه می‌دهم کارشناس پشتیبان پی‌سی برای حل این مشکل، با تأیید خودم از راه دور به سیستمم وصل شود. هر وقت بخواهم می‌توانم اتصال را قطع کنم.
             </span>
           </label>
 
-          <button type="submit" class="w-full py-3 bg-brand-blue hover:bg-brand-blueHover text-white rounded-full text-xs font-bold transition shadow-sm">
-            ذخیرهٔ اطلاعات در مرورگر
+          <p id="remoteSubmitError" role="alert" class="hidden text-[11px] font-semibold text-rose-500 dark:text-rose-400 leading-relaxed"></p>
+          <button type="submit" id="remoteSubmitBtn" class="w-full py-3 bg-brand-blue hover:bg-brand-blueHover text-white rounded-full text-xs font-bold transition shadow-sm">
+            ثبت درخواست
           </button>
+          <p class="text-[10px] text-brand-gray text-center leading-relaxed">اطلاعاتت فقط برای پیگیری همین درخواست استفاده می‌شود و ۱۲ ماه بعد از پایان کار پاک می‌شود.</p>
         </form>
       </div>
 
       <!-- Success view -->
       <div id="remoteSuccessView" class="hidden text-center">
         <div class="w-12 h-12 rounded-full bg-emerald-500/10 text-emerald-500 flex items-center justify-center mx-auto text-xl font-bold">✓</div>
-        <h3 class="text-lg font-bold mt-4 text-brand-dark dark:text-white">اطلاعات درخواست در مرورگر ذخیره شد</h3>
+        <h3 class="text-lg font-bold mt-4 text-brand-dark dark:text-white">درخواستت ثبت شد</h3>
         <p class="text-xs text-brand-gray mt-2">کد پیگیری</p>
-        <b id="remoteSuccessCode" class="block mt-1 font-mono text-2xl font-black text-brand-blue" dir="ltr">RM-1405-000</b>
+        <b id="remoteSuccessCode" class="block mt-1 font-mono text-2xl font-black text-brand-blue" dir="ltr"></b>
         <p id="remoteSuccessNext" class="text-[11px] text-brand-gray mt-4 leading-relaxed"></p>
         <div id="remoteSuccessHandoff" class="mt-4 flex flex-wrap gap-2 justify-center"></div>
 <div data-feature="credits" class="mt-4 p-3 rounded-2xl bg-brand-lightGray dark:bg-[#161617] border border-black/[0.06] dark:border-white/[0.06] text-[11px] text-brand-gray leading-relaxed">
@@ -2480,7 +2487,7 @@
 </div>
         <div class="mt-6 flex flex-col sm:flex-row gap-2">
           <button onclick="closeRemoteModal()" class="flex-1 py-2.5 rounded-full bg-black/5 dark:bg-white/10 hover:bg-black/10 text-xs font-bold text-brand-dark dark:text-white transition">بستن</button>
-          <button onclick="var c=document.getElementById('remoteSuccessCode').textContent; closeRemoteModal(); openTrackingModalWithCode(c);" class="flex-1 py-2.5 rounded-full bg-brand-blue hover:bg-brand-blueHover text-white text-xs font-bold transition">پیگیری این درخواست</button>
+          <button onclick="var c=document.getElementById('remoteSuccessCode').textContent; closeRemoteModal(); openTrackingModalWithCode(c, lastSubmittedLast4);" class="flex-1 py-2.5 rounded-full bg-brand-blue hover:bg-brand-blueHover text-white text-xs font-bold transition">پیگیری این درخواست</button>
         </div>
       </div>
 
@@ -4904,8 +4911,8 @@ ${guess ? `\n**نزدیک‌ترین احتمال از توضیح تو:** «${gu
     };
 
     /* PACKAGE-2 (a11y) applied — see tools/patch_package2.py */
-    /* T-17 / A-22: number of technicians online. null = unknown: there is no server in S1,
-       so the badge stays grey. S5 sets it from the presence API through setPresenceOnline(). */
+    /* T-17 / A-22: number of technicians online, from GET /api/presence (see refreshPresence).
+       null = unknown (server not reachable, or the page was opened as a file): the badge is grey. */
     let PRESENCE_ONLINE = null;
     function setPresenceOnline(n) {
       PRESENCE_ONLINE = (Number.isInteger(n) && n >= 0) ? n : null;
@@ -4990,11 +4997,82 @@ ${guess ? `\n**نزدیک‌ترین احتمال از توضیح تو:** «${gu
 
       const modalPresence = document.getElementById('remoteModalPresence');
       if (modalPresence) {
-        modalPresence.textContent = 'زمان پاسخ‌گویی و امکان ارائهٔ خدمت اعلام نشده است.';
-        modalPresence.className = 'mt-2 text-[11px] font-semibold text-brand-gray';
+        modalPresence.textContent = {
+          online: `${faNum(n)} کارشناس آنلاین است — درخواستت را ثبت کن`,
+          offline: '۰ کارشناس آنلاین — درخواستت در صف می‌ماند',
+          unknown: 'وضعیت کارشناس‌ها فعلاً معلوم نیست'
+        }[state];
+        modalPresence.className = 'mt-2 text-[11px] font-semibold ' + {
+          online: 'text-emerald-600 dark:text-emerald-400', offline: 'text-rose-500 dark:text-rose-400', unknown: 'text-brand-gray'
+        }[state];
       }
 
       return { count: n, online, state };
+    }
+
+    /* S5: the server API. apiBase comes from window.POSHTIBAN_CONFIG (set at build time) or defaults to this
+       page's own origin over http(s) (run-preview.sh forwards /api to the backend). Opened as a file: no API and
+       no network request at all. Cookies are never sent; the public routes don't need them. */
+    const API_BASE = (function () {
+      const c = window.POSHTIBAN_CONFIG;
+      if (c && typeof c.apiBase === 'string') return c.apiBase.replace(/\/$/, '');
+      return /^https?:$/.test(location.protocol) ? '' : null;
+    })();
+    async function apiCall(path, body) {
+      if (API_BASE === null) throw new Error('NO_API');
+      const ctrl = new AbortController();
+      const timer = setTimeout(() => ctrl.abort(), 10000);
+      try {
+        const res = await fetch(API_BASE + path, {
+          method: body === undefined ? 'GET' : 'POST',
+          headers: body === undefined ? { Accept: 'application/json' } : { Accept: 'application/json', 'Content-Type': 'application/json' },
+          body: body === undefined ? undefined : JSON.stringify(body),
+          credentials: 'omit', cache: 'no-store', signal: ctrl.signal
+        });
+        let data = null;
+        try { data = await res.json(); } catch (_) {}
+        return { status: res.status, data };
+      } finally { clearTimeout(timer); }
+    }
+    async function refreshPresence() {
+      if (API_BASE === null) return setPresenceOnline(null);
+      let n = null;
+      try {
+        const r = await apiCall('/api/presence');
+        if (r.status === 200 && r.data) n = r.data.online;
+      } catch (_) {}
+      return setPresenceOnline(n);
+    }
+    function startPresencePolling() {
+      refreshPresence();
+      setInterval(() => { if (!document.hidden) refreshPresence(); }, 30000);
+      document.addEventListener('visibilitychange', () => { if (!document.hidden) refreshPresence(); });
+    }
+
+    /* Requests go to the server only; nothing is kept in the browser. On failure the form keeps what was typed. */
+    const SUBMIT_ERRORS = {
+      unreachable: 'الان نمی‌توانیم درخواستت را ثبت کنیم؛ چیزهایی که نوشتی سر جایش است. کمی بعد دوباره امتحان کن.',
+      invalid: 'بعضی از اطلاعات درست نیست؛ یک بار دیگر بررسی کن.',
+      busy: 'چند درخواست پشت‌سرهم فرستادی؛ چند دقیقه بعد دوباره امتحان کن.'
+    };
+    let lastSubmittedLast4 = '';
+    async function submitServiceRequest(body) {
+      try {
+        const r = await apiCall('/api/requests', body);
+        if (r.status === 201 && r.data && /^PC-[A-Z0-9]{6}$/.test(r.data.code)) {
+          lastSubmittedLast4 = body.phone.slice(-4);
+          return { ok: true, code: r.data.code };
+        }
+        if (r.status === 429) return { ok: false, message: SUBMIT_ERRORS.busy };
+        if (r.status >= 400 && r.status < 500) return { ok: false, message: SUBMIT_ERRORS.invalid };
+      } catch (_) {}
+      return { ok: false, message: SUBMIT_ERRORS.unreachable };
+    }
+    function showFormError(id, message) {
+      const el = document.getElementById(id);
+      if (!el) return;
+      el.textContent = message || '';
+      el.classList.toggle('hidden', !message);
     }
 
     function renderIntakeHours() {
@@ -5008,6 +5086,9 @@ ${guess ? `\n**نزدیک‌ترین احتمال از توضیح تو:** «${gu
 
     function initShopHours() {   // legacy initializer retained for existing callers
       renderPresence();
+      startPresencePolling();
+      // S5: requests now live on the server; remove customer data older versions stored in this browser.
+      try { localStorage.removeItem('poshtiban_tickets'); localStorage.removeItem('poshtiban_last_phone'); } catch (_) {}
       renderIntakeHours();
     }
 
@@ -5463,6 +5544,15 @@ other: { name: "کار دیگر", type: "توضیح تو" }
       }
     }
 
+    function getBookVisitChoice() {
+      const el = document.querySelector('input[name="bookVisitChoice"]:checked');
+      return el ? el.value : 'office';
+    }
+    function updateBookVisitChoice() {
+      const wrap = document.getElementById('bookAddressWrap');
+      if (wrap) wrap.classList.toggle('hidden', getBookVisitChoice() !== 'visit');
+    }
+
     function updateIntakeCheckboxesState() {
       const c1 = document.getElementById("checkIntakeCharger");
       const c2 = document.getElementById("checkIntakeBackup");
@@ -5485,8 +5575,9 @@ other: { name: "کار دیگر", type: "توضیح تو" }
       }
     }
 
-    function confirmBooking(e) {
+    async function confirmBooking(e) {
       e.preventDefault();
+      showFormError('bookSubmitError', '');
 
       const c1 = document.getElementById("checkIntakeCharger")?.checked;
       const c2 = document.getElementById("checkIntakeBackup")?.checked;
@@ -5505,18 +5596,21 @@ other: { name: "کار دیگر", type: "توضیح تو" }
           return;
         }
       }
-      playHapticSound('success');
+      const visitChoice = getBookVisitChoice();
+      const addressEl = document.getElementById('bookAddressInput');
+      const address = addressEl ? addressEl.value.trim() : '';
+      if (visitChoice === 'visit' && address.length < 5) {
+        goToBookingStep(1);
+        showToast("نشانی‌ات را کامل بنویس.");
+        if (addressEl) addressEl.focus();
+        return;
+      }
       const nameInput = document.getElementById("bookNameInput");
-      const clientName = nameInput ? nameInput.value.trim() : "کاربر گرامی";
+      const clientName = nameInput ? nameInput.value.trim() : "";
       const modelInput = document.getElementById("bookModelInput");
-      const deviceModel = modelInput && modelInput.value.trim() ? modelInput.value.trim() : "رایانه شخصی";
+      const deviceModel = modelInput ? modelInput.value.trim() : "";
       const phoneInput = document.getElementById("bookPhoneInput");
-      const rawPhone = phoneInput ? phoneInput.value.trim() : "";
-
-      // Normalize Persian / Arabic numerals to English digits
-      const clientPhone = rawPhone
-        .replace(/[۰-۹]/g, d => "۰۱۲۳۴۵۶۷۸۹".indexOf(d))
-        .replace(/[٠-٩]/g, d => "٠١٢٣٤٥٦٧٨٩".indexOf(d));
+      const clientPhone = normalizeFaDigits(phoneInput ? phoneInput.value.trim() : "");
 
       const phoneRegex = /^09[0-9]{9}$/;
       if (!phoneRegex.test(clientPhone)) {
@@ -5525,37 +5619,44 @@ other: { name: "کار دیگر", type: "توضیح تو" }
         return;
       }
 
-      // Dynamic unique code generation (e.g. PC-1405-728)
-      const randomCode = "PC-1405-" + Math.floor(100 + Math.random() * 900);
-
-      // Save to localStorage
-      try {
-        const tickets = JSON.parse(localStorage.getItem("poshtiban_tickets") || "{}");
-        tickets[randomCode] = {
-          device: deviceModel,
-          client: clientName,
-          phone: clientPhone,
-          services: Array.from(selectedBookingServiceIds),
-        otherService: ((document.getElementById('bookOtherServiceInput') || {}).value || '').trim(),
-          status: "درخواست ذخیره‌شده در مرورگر",
-          step: 1,
-          notes: "اطلاعات درخواست فقط در همین مرورگر ذخیره شده است؛ نوبت قطعی یا تماس بیرونی انجام نشده است."
-        };
-        localStorage.setItem("poshtiban_tickets", JSON.stringify(tickets));
-      } catch (err) {}
+      const SERVICE_NAMES = { ssd: 'ارتقای SSD', thermal: 'تعویض خمیر حرارتی و سرویس فن', ram: 'ارتقای رم', mobo: 'تعمیر مادربرد و مدار تغذیه', other: 'کار دیگر' };
+      const otherText = ((document.getElementById('bookOtherServiceInput') || {}).value || '').trim();
+      const description = [deviceModel && `دستگاه: ${deviceModel}`, selectedBookingServiceIds.has('other') && otherText && `توضیح: ${otherText}`]
+        .filter(Boolean).join('\n').slice(0, 1000);
+      const btn = document.getElementById("bookSubmitBtn");
+      if (btn) btn.disabled = true;
+      const result = await submitServiceRequest({
+        type: 'onsite', name: clientName, phone: clientPhone,
+        category: Array.from(selectedBookingServiceIds).map(id => SERVICE_NAMES[id] || id).join('، ').slice(0, 200),
+        description, preferredDate: selectedBookingDateStr, preferredSlot: selectedBookingTimeStr,
+        visitChoice, address: visitChoice === 'visit' ? address : undefined
+      });
+      updateIntakeCheckboxesState();
+      if (!result.ok) {
+        showFormError('bookSubmitError', result.message);
+        showToast(result.message);
+        return;
+      }
+      playHapticSound('success');
 
       const successCode = document.getElementById("bookSuccessCode");
       const successName = document.getElementById("bookSuccessName");
       const successCount = document.getElementById("bookSuccessServicesCount");
       const successTime = document.getElementById("bookSuccessTime");
+      const successLine = document.getElementById("bookSuccessLine");
+      const officeRow = document.getElementById("bookSuccessOfficeRow");
 
-      if (successCode) successCode.textContent = randomCode;
+      if (successCode) successCode.textContent = result.code;
       if (successName) successName.textContent = clientName;
       if (successCount) successCount.textContent = `${selectedBookingServiceIds.size} مورد`;
       if (successTime) successTime.textContent = `${selectedBookingDateStr} — زمان پیشنهادی`;
+      if (successLine) successLine.textContent = visitChoice === 'visit'
+        ? 'کارشناس برای قطعی کردن زمان و نشانی با تو تماس می‌گیرد.'
+        : 'کارشناس برای قطعی کردن زمان با تو تماس می‌گیرد؛ تا آن موقع لطفاً به دفتر نیا.';
+      if (officeRow) officeRow.classList.toggle('hidden', visitChoice === 'visit');
 
       goToBookingStep(4);
-      showToast("درخواست در همین مرورگر ذخیره شد؛ نوبت قطعی نیست.");
+      showToast("درخواستت ثبت شد ✓");
     }
 
     function updateAiKeySettingsStatus() {
@@ -5644,30 +5745,6 @@ other: { name: "کار دیگر", type: "توضیح تو" }
       closeAiSettingsModal();
     }
 
-    const DEMO_TICKETS = {
-      "PC-1405-912": {
-        device: "لپ‌تاپ Asus Vivobook Pro 15",
-        client: "علیرضا شمس",
-        status: "اطلاعات محلی — وضعیت بیرونی تأیید نشده",
-        step: 3,
-        notes: "این یادداشت محلی انجام تعمیر، نصب قطعه یا انتقال داده را تأیید نمی‌کند."
-      },
-      "BK-1405-408": {
-        device: "کیس گیمینگ Core i7 12700K",
-        client: "محمد رضایی",
-        status: "اطلاعات محلی — وضعیت بیرونی تأیید نشده",
-        step: 4,
-        notes: "این یادداشت محلی نتیجهٔ آزمون، کاهش دما، ضمانت یا تحویل دستگاه را تأیید نمی‌کند."
-      },
-      "QC-1405-215": {
-        device: "لپ‌تاپ Lenovo Legion 5",
-        client: "پرهام حسینی",
-        status: "اطلاعات محلی — وضعیت بیرونی تأیید نشده",
-        step: 2,
-        notes: "این یادداشت محلی تحویل دستگاه یا انجام آزمون سخت‌افزاری را تأیید نمی‌کند."
-      }
-    };
-
     function openTrackingModal() {
       playHapticSound('click');
       const modal = document.getElementById("trackingModal");
@@ -5677,12 +5754,14 @@ other: { name: "کار دیگر", type: "توضیح تو" }
       lockBodyScroll();
     }
 
-    function openTrackingModalWithCode(code) {
+    function openTrackingModalWithCode(code, last4) {
       closeBookingModal();
       openTrackingModal();
       const input = document.getElementById("trackingSearchInput");
-      if (input) input.value = code;
-      searchTrackingTicket();
+      const last4Input = document.getElementById("trackingLast4Input");
+      if (input) input.value = code || '';
+      if (last4Input) last4Input.value = last4 || '';
+      if (code && last4) searchTrackingTicket();
     }
 
     function closeTrackingModal() {
@@ -5694,77 +5773,78 @@ other: { name: "کار دیگر", type: "توضیح تو" }
       unlockBodyScroll();
     }
 
-    function setTrackingDemo(code) {
-      const input = document.getElementById("trackingSearchInput");
-      if (input) {
-        input.value = code;
-        searchTrackingTicket();
-      }
-    }
+    // C-1208 / C-1209: server status → customer wording and progress step (ثبت · کارشناس · در حال انجام · تمام)
+    const TRACK_STATUS = {
+      new: ['ثبت شد؛ منتظر کارشناس', 1], assigned: ['کارشناس درخواستت را برداشت', 2], in_progress: ['در حال انجام', 3],
+      waiting_customer: ['منتظر تو هستیم', 3], escalated: ['به کارشناس ارشد سپرده شد', 2],
+      appointment_scheduled: ['نوبت حضوری هماهنگ شد', 3], resolved: ['تمام شد', 4], cancelled: ['لغو شد', 0]
+    };
+    const APPOINTMENT_KIND = { office: 'آوردن دستگاه به دفتر', onsite: 'مراجعهٔ کارشناس' };
+    let trackingBusy = false;
 
-    function searchTrackingTicket() {
+    async function searchTrackingTicket() {
+      if (trackingBusy) return;
       playHapticSound('click');
       const input = document.getElementById("trackingSearchInput");
-      const val = input ? input.value.trim().toUpperCase() : "";
+      const last4Input = document.getElementById("trackingLast4Input");
+      const val = normalizeFaDigits(input ? input.value : "").trim().toUpperCase();
+      const last4 = normalizeFaDigits(last4Input ? last4Input.value : "").trim();
 
       if (!val) {
         showToast("کد پیگیری را وارد کن.");
         return;
       }
-
-      let ticket = DEMO_TICKETS[val];
-      if (!ticket) {
-        try {
-          const localTickets = JSON.parse(localStorage.getItem("poshtiban_tickets") || "{}");
-          if (localTickets[val]) ticket = localTickets[val];
-        } catch (e) {}
+      if (!/^\d{4}$/.test(last4)) {
+        showToast("۴ رقم آخر موبایلت را وارد کن.");
+        if (last4Input) last4Input.focus();
+        return;
       }
 
+      const card = document.getElementById("trackingResultCard");
       const deviceTitle = document.getElementById("trackDeviceTitle");
       const statusBadge = document.getElementById("trackStatusBadge");
       const techNotes = document.getElementById("trackTechnicianNotes");
-      // ROUND-3: خط اعتبار جلسه (اگر جلسهٔ محاسبه‌شده‌ای برای این تیکت باشد)
-      const creditRow = document.getElementById("trackCreditsRow");
-      const creditText = document.getElementById("trackCreditsText");
-      if (creditRow && creditText) {
-        if (ticket && ticket.creditsText) { creditText.textContent = ticket.creditsText; creditRow.classList.remove("hidden"); }
-        else { creditRow.classList.add("hidden"); }
-      }
-      // Local simulator eligibility window for a session note; public review terms remain undisclosed.
-      renderTrackDispute(val);
+      const apptRow = document.getElementById("trackAppointmentRow");
+      const apptText = document.getElementById("trackAppointmentText");
       const progressBar = document.getElementById("trackProgressBar");
-      const s1 = document.getElementById("stepLabel1");
-      const s2 = document.getElementById("stepLabel2");
-      const s3 = document.getElementById("stepLabel3");
-      const s4 = document.getElementById("stepLabel4");
+      const labels = [1, 2, 3, 4].map(i => document.getElementById(`stepLabel${i}`));
 
-      if (ticket) {
-        if (deviceTitle) deviceTitle.textContent = ticket.device;
-        if (statusBadge) statusBadge.textContent = ticket.status;
-        if (techNotes) techNotes.textContent = ticket.notes;
+      let r = null;
+      trackingBusy = true;
+      try { r = await apiCall('/api/requests/track', { code: val, last4 }); } catch (_) {}
+      trackingBusy = false;
 
-        const step = ticket.step || 1;
-        const percents = { 1: 25, 2: 50, 3: 75, 4: 100 };
-        if (progressBar) progressBar.style.width = `${percents[step] || 50}%`;
-
-        // Update step colors
-        const activeGreen = "text-emerald-500 font-bold";
-        const activeBlue = "text-brand-blue font-bold";
-        const inactive = "text-brand-gray";
-
-        if (s1) s1.className = step >= 1 ? (step === 1 ? activeBlue : activeGreen) : inactive;
-        if (s2) s2.className = step >= 2 ? (step === 2 ? activeBlue : activeGreen) : inactive;
-        if (s3) s3.className = step >= 3 ? (step === 3 ? activeBlue : activeGreen) : inactive;
-        if (s4) s4.className = step >= 4 ? activeGreen : inactive;
-
-        showToast(`اطلاعات محلیِ شناسهٔ ${val} نمایش داده شد ✓`);
-      } else {
-        if (deviceTitle) deviceTitle.textContent = `دستگاه با کد ${val}`;
-        if (statusBadge) statusBadge.textContent = "اطلاعات محلی پیدا نشد";
-        if (techNotes) techNotes.textContent = "این شناسه در داده‌های محلی پیدا نشد؛ سامانهٔ پیگیری بیرونی متصل نیست.";
-        if (progressBar) progressBar.style.width = "25%";
-        showToast("اطلاعات محلی بررسی شد؛ دادهٔ بیرونی در دسترس نیست.");
+      if (!r || (r.status !== 200 && r.status !== 404)) {
+        if (card) card.classList.add("hidden");
+        showToast("الان نمی‌توانیم وضعیت را ببینیم؛ کمی بعد دوباره امتحان کن.");
+        return;
       }
+      if (card) card.classList.remove("hidden");
+      if (deviceTitle) deviceTitle.textContent = `درخواست ${val}`;
+      if (apptRow) apptRow.classList.add("hidden");
+      renderTrackDispute(val);
+
+      if (r.status === 404 || !r.data || !TRACK_STATUS[r.data.status]) {
+        if (statusBadge) statusBadge.textContent = "درخواستی پیدا نشد";
+        if (techNotes) techNotes.textContent = "با این کد و شماره درخواستی پیدا نکردیم؛ یک بار دیگر بررسی کن.";
+        if (progressBar) progressBar.style.width = "0%";
+        labels.forEach(el => { if (el) el.className = "text-brand-gray"; });
+        return;
+      }
+
+      const [statusText, step] = TRACK_STATUS[r.data.status];
+      if (statusBadge) statusBadge.textContent = statusText;
+      if (techNotes) techNotes.textContent = r.data.publicNote || '—';
+      if (r.data.appointment && r.data.appointment.at && apptRow && apptText) {
+        const when = new Date(r.data.appointment.at).toLocaleString('fa-IR', { dateStyle: 'full', timeStyle: 'short', timeZone: 'Asia/Tehran' });
+        apptText.textContent = [APPOINTMENT_KIND[r.data.appointment.kind], when].filter(Boolean).join(' · ');
+        apptRow.classList.remove("hidden");
+      }
+      if (progressBar) progressBar.style.width = `${step * 25}%`;
+      labels.forEach((el, i) => {
+        if (el) el.className = i + 1 < step || step === 4 ? "text-emerald-500 font-bold" : i + 1 === step ? "text-brand-blue font-bold" : "text-brand-gray";
+      });
+      showToast(`وضعیت درخواست ${val} ✓`);
     }
 
     /* SSD Speed Booster Benchmark Logic */
@@ -5916,8 +5996,9 @@ other: { name: "کار دیگر", type: "توضیح تو" }
         .replace(/[٠-٩]/g, d => "٠١٢٣٤٥٦٧٨٩".indexOf(d));
     }
 
-    function handleRemoteSubmit(e) {
+    async function handleRemoteSubmit(e) {
       e.preventDefault();
+      showFormError('remoteSubmitError', '');
 
       const nameEl = document.getElementById("remoteNameInput");
       const phoneEl = document.getElementById("remotePhoneInput");
@@ -5928,12 +6009,12 @@ other: { name: "کار دیگر", type: "توضیح تو" }
       const channelEl = document.getElementById("remoteChannelSelect");
       const consentEl = document.getElementById("remoteConsentCheck");
 
-      const clientName = (nameEl && nameEl.value.trim()) || "کاربر گرامی";
+      const clientName = nameEl ? nameEl.value.trim() : "";
       const phone = normalizeFaDigits(phoneEl ? phoneEl.value.trim() : "");
-      const osLabel = osEl ? osEl.value : "نامشخص";
+      const osLabel = osEl ? osEl.value : "سایر / نمی‌دانم";
       const category = catEl ? catEl.value : "سایر";
-      const tool = toolEl ? toolEl.value : "نامشخص";
-      const problem = (problemEl && problemEl.value.trim()) || "بدون شرح تکمیلی";
+      const tool = toolEl ? toolEl.value : "";
+      const problem = problemEl ? problemEl.value.trim() : "";
       const channel = channelEl ? channelEl.value : "تماس تلفنی";
 
       if (!/^09[0-9]{9}$/.test(phone)) {
@@ -5946,39 +6027,29 @@ other: { name: "کار دیگر", type: "توضیح تو" }
         return;
       }
 
-      const code = "RM-1405-" + Math.floor(100 + Math.random() * 900);
-      const presence = renderPresence();
-
-      try {
-        const tickets = JSON.parse(localStorage.getItem("poshtiban_tickets") || "{}");
-        tickets[code] = {
-          type: "remote",
-          device: `${osLabel} — راهنمایی از راه دور`,
-          client: clientName,
-          phone: phone,
-          services: ["remote"],
-          tool: tool,
-          category: category,
-          channel: channel,
-          problem: problem,
-          status: "درخواست ذخیره‌شده در مرورگر",
-          step: 1,
-          notes: "اطلاعات این فرم فقط در همین مرورگر ذخیره شده است؛ تماس یا اتصال بیرونی انجام نمی‌شود.",
-        };
-        localStorage.setItem("poshtiban_tickets", JSON.stringify(tickets));
-      } catch (err) {}
+      const TOOL_KEYS = { 'AnyDesk': 'anydesk', 'درسان‌دسک (DorsanDesk)': 'dorsandesk' };
+      const CONTACT_KEYS = { 'تماس تلفنی': 'phone', 'واتساپ': 'whatsapp', 'تلگرام': 'telegram', 'بله': 'bale' };
+      const btn = document.getElementById("remoteSubmitBtn");
+      if (btn) btn.disabled = true;
+      const result = await submitServiceRequest({
+        type: 'remote', name: clientName, phone, os: osLabel, category, tool: TOOL_KEYS[tool] || 'unknown',
+        contactMethod: CONTACT_KEYS[channel] || 'phone', consent: true, description: problem
+      });
+      if (btn) btn.disabled = false;
+      if (!result.ok) {
+        showFormError('remoteSubmitError', result.message);
+        showToast(result.message);
+        return;
+      }
+      const code = result.code;
 
       const codeEl = document.getElementById("remoteSuccessCode");
       const nextEl = document.getElementById("remoteSuccessNext");
       const handoffEl = document.getElementById("remoteSuccessHandoff");
       if (codeEl) codeEl.textContent = code;
 
-      // ROUND-3 (phone scope): ساعت خوش‌آمد برای این شماره یک بار ثبت می‌شود
-      creditGrantFreeHour(phone);
-      try { localStorage.setItem('poshtiban_last_phone', phone); } catch (e) {}
-
       if (nextEl) {
-        nextEl.textContent = 'شناسه در همین مرورگر ذخیره شد؛ درخواست به پشتیبان ارسال نشده و تماسی برقرار نمی‌شود.';
+        nextEl.textContent = 'هر وقت کارشناسی آنلاین باشد، از راهی که انتخاب کردی با تو در ارتباط می‌شود. این کد را نگه دار.';
       }
 
       if (handoffEl) {
@@ -5998,6 +6069,7 @@ other: { name: "کار دیگر", type: "توضیح تو" }
       if (formView) formView.classList.add("hidden");
       if (successView) successView.classList.remove("hidden");
       playHapticSound("success");
+      showToast("درخواستت ثبت شد ✓");
     }
 
     /* FAQ Accordion Toggle */
