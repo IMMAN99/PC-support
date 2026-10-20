@@ -1,0 +1,47 @@
+  <!-- R1 header (blend): navy bar, live badge, theme switch, orange remote button; phone = one row + menu -->
+  <header id="mainHeader" class="pp-hdr">
+    <div class="pp-hdr-bar">
+      <a href="#overview" class="pp-logo" aria-label="پشتیبان پی‌سی — بالای صفحه">
+        <svg viewBox="0 0 24 24" fill="none" stroke="#FFB38A" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3" y="4" width="18" height="12" rx="2"></rect><path d="M8 20h8M12 16v4"></path><path d="M7 10h2l1.5-2.5L13 12l1.5-2H17"></path></svg>
+        <span class="pp-logo-text">پشتیبان پی‌سی</span>
+      </a>
+      <nav class="pp-nav" aria-label="اصلی">
+        <a href="#ai-diagnostic">عیب‌یاب هوشمند</a>
+        <a href="#remote-support">پشتیبانی ریموت</a>
+        <a href="#office">تعمیر حضوری</a>
+        <a href="#office">دفتر ما</a>
+      </nav>
+      <span class="pp-grow"></span>
+      <button type="button" class="pp-hdr-link pp-desk" onclick="openTrackingModal()">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true" focusable="false"><circle cx="11" cy="11" r="6"></circle><path d="M20 20l-4.5-4.5"></path></svg>پیگیری
+      </button>
+      <button type="button" class="pp-hdr-link pp-desk" data-feature="credits" onclick="openWalletModal()">اعتبار و کیف پول</button>
+      <button type="button" onclick="openRemoteModal()" id="liveWorkStatusBadge" data-state="unknown" title="وضعیت کارشناس‌ها فعلاً معلوم نیست" class="pp-badge">
+        <span id="shopHoursStatusDot" class="pp-dot" data-state="unknown" aria-hidden="true"></span>
+        <span id="shopHoursStatusText" class="pp-desk">وضعیت در دسترس نیست</span>
+        <span id="shopHoursStatusCount" class="pp-short" aria-hidden="true">—</span>
+      </button>
+      <button type="button" id="themeToggleBtn" class="pp-iconbtn pp-desk" data-theme-cycle onclick="cycleThemeMode()" aria-label="حالت نمایش: خودکار" title="حالت نمایش: خودکار">
+        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#ic-auto"/></svg>
+      </button>
+      <button type="button" onclick="openRemoteModal()" id="remoteRequestHeaderCta" class="pp-btn pp-hdr-cta" aria-label="درخواست پشتیبانی ریموت">
+        <span class="pp-desk">درخواست ریموت</span><span class="pp-short" aria-hidden="true">ریموت</span>
+      </button>
+      <button type="button" id="mobileMenuBtn" class="pp-menu-btn" onclick="toggleMobileMenu()" aria-label="منو" aria-expanded="false" aria-controls="mobileDrawer">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true" focusable="false"><path d="M4 7h16M4 12h16M4 17h16"></path></svg>
+      </button>
+    </div>
+    <div class="pp-progress" aria-hidden="true"></div>
+    <nav id="mobileDrawer" class="pp-menu hidden" aria-label="منوی موبایل">
+      <a class="pp-menu-link" href="#ai-diagnostic" onclick="closeMobileMenu()">عیب‌یاب هوشمند<span aria-hidden="true">←</span></a>
+      <a class="pp-menu-link" href="#remote-support" onclick="closeMobileMenu()">پشتیبانی ریموت<span aria-hidden="true">←</span></a>
+      <a class="pp-menu-link" href="#office" onclick="closeMobileMenu()">تعمیر حضوری و دفتر ما<span aria-hidden="true">←</span></a>
+      <button type="button" class="pp-menu-link" onclick="closeMobileMenu(); openTrackingModal();">پیگیری درخواست<span aria-hidden="true">←</span></button>
+      <button type="button" class="pp-menu-link" data-feature="credits" onclick="closeMobileMenu(); openWalletModal();">اعتبار و کیف پول<span aria-hidden="true">←</span></button>
+      <div class="pp-menu-foot">
+        <span><span id="drawerPresenceDot" class="pp-dot" data-state="unknown" aria-hidden="true"></span><span id="drawerPresenceLine">وضعیت کارشناس‌ها فعلاً معلوم نیست</span></span>
+        <button type="button" id="mobileThemeBtn" class="pp-theme-text" data-theme-cycle onclick="cycleThemeMode()"><span data-theme-label>حالت نمایش: خودکار</span></button>
+      </div>
+    </nav>
+  </header>
+

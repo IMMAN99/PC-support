@@ -6,6 +6,7 @@ inlining the frozen Tailwind CSS stylesheet and local Vazirmatn fonts.
 Inputs :  پشتیبان_رایانه.html          (source of truth, edit this one; workspace root)
           assets/vazirmatn-inlined.css (6 × woff2, base64)
           assets/tailwind-frozen.css   (complete frozen Tailwind 3.4.17 build + gap-fill patch)
+          assets/site.css              (R1 site styles: tokens + components; inlined after Tailwind)
 Output :  پیش‌نمایش_آفلاین.html          (generated — never edit by hand)
 """
 import json
@@ -19,6 +20,8 @@ MAIN_HTML_PATH = os.path.join(ROOT, "پشتیبان_رایانه.html")
 OFFLINE_HTML_PATH = os.path.join(ROOT, "پیش‌نمایش_آفلاین.html")
 FONTS_CSS_PATH = os.path.join(ROOT, "assets/vazirmatn-inlined.css")
 FROZEN_CSS_PATH = os.path.join(ROOT, "assets/tailwind-frozen.css")
+SITE_CSS_PATH = os.path.join(ROOT, "assets/site.css")
+SITE_CSS_TAG = '<link rel="stylesheet" href="assets/site.css">'
 
 with open(MAIN_HTML_PATH, "r", encoding="utf-8") as f:
     main_html = f.read()
@@ -28,6 +31,9 @@ with open(FONTS_CSS_PATH, "r", encoding="utf-8") as f:
 
 with open(FROZEN_CSS_PATH, "r", encoding="utf-8") as f:
     frozen_css = f.read()
+
+with open(SITE_CSS_PATH, "r", encoding="utf-8") as f:
+    site_css = f.read()
 
 s_cdn = main_html.find("<!-- Tailwind CSS CDN -->")
 e_cdn = main_html.find("  <!-- Brand Styling, iOS Auto-Zoom Fix")
@@ -79,6 +85,11 @@ offline_html, n_titles = re.subn(
 if n_titles != 1:
     raise ValueError("Could not retitle the offline build (no <title> found).")
 
+# R1: the site stylesheet is inlined after the frozen Tailwind build, so its rules win ties.
+if offline_html.count(SITE_CSS_TAG) != 1:
+    raise ValueError("Expected exactly one site.css link in the main HTML.")
+offline_html = offline_html.replace(SITE_CSS_TAG, "", 1)
+
 head_close = offline_html.find("</head>")
 if head_close == -1:
     raise ValueError("Could not locate </head> in HTML.")
@@ -87,6 +98,7 @@ offline_html = (
     offline_html[:head_close]
     + "\n  <meta name=\"poshtiban-build-mode\" content=\"offline-preview\">\n"
     + f"  <style id=\"frozen-tailwind\">\n{frozen_css}\n  </style>\n"
+    + f"  <style id=\"site-css\">\n{site_css}\n  </style>\n"
     + offline_html[head_close:]
 )
 
@@ -108,7 +120,7 @@ def css_unescape(s: str) -> str:
 inline_css = css_unescape(frozen_css)
 
 # classes the page defines for itself (its own <style> blocks) need no Tailwind rule
-custom_css = css_unescape("".join(re.findall(r'<style[^>]*>(.*?)</style>', main_html, re.S)))
+custom_css = css_unescape("".join(re.findall(r'<style[^>]*>(.*?)</style>', main_html, re.S)) + site_css)
 own = set(re.findall(r'\.([A-Za-z][\w-]*)', custom_css))
 
 # JS-only hook classes that intentionally carry no CSS (behavioural selectors)

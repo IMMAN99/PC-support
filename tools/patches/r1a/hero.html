@@ -1,0 +1,100 @@
+  <!-- R1 hero (blend): light hero, laptop drawing whose screen follows the picked problem, auto "scan" card -->
+  <section id="overview" class="pp-wrap pp-hero" aria-labelledby="heroTitle">
+    <div class="pp-hero-copy">
+      <span class="pp-eyebrow">عیب‌یاب هوشمند + پشتیبانی ریموت</span>
+      <h1 id="heroTitle" class="pp-h1">هر ساعت شبانه‌روز،<br>عیب‌یاب هوشمند <span class="pp-hl">کنار توست</span></h1>
+      <p class="pp-lead">مشکل ویندوز، شبکه، ایمیل یا نرم‌افزار داری؟ اول از عیب‌یاب هوشمند کمک بگیر. اگر حل نشد، درخواست ریموت بده؛ هر وقت یک کارشناس آنلاین باشد، درخواستت را برمی‌دارد و با اجازهٔ خودت از طریق AnyDesk یا درسان‌دسک وصل می‌شود.</p>
+      <div class="pp-ask-wrap">
+        <span class="pp-ask" id="heroAskLabel">مشکلت چیست؟ یکی را بزن:</span>
+        <div class="pp-chips" role="group" aria-labelledby="heroAskLabel">
+          <button type="button" class="pp-chip" data-problem="bsod" aria-pressed="false" onclick="heroPick('bsod', true)">صفحهٔ آبی</button>
+          <button type="button" class="pp-chip" data-problem="slow" aria-pressed="false" onclick="heroPick('slow', true)">سیستم کند شده</button>
+          <button type="button" class="pp-chip" data-problem="wifi" aria-pressed="false" onclick="heroPick('wifi', true)">اینترنت وصل نمی‌شود</button>
+          <button type="button" class="pp-chip" data-problem="fan" aria-pressed="false" onclick="heroPick('fan', true)">صدای زیاد فن</button>
+        </div>
+      </div>
+      <div class="pp-actions">
+        <a href="#ai-diagnostic" class="pp-btn">شروع عیب‌یابی سیستم</a>
+        <button type="button" class="pp-btn-ghost" onclick="openRemoteModal()">درخواست پشتیبانی ریموت</button>
+      </div>
+      <div class="pp-trust">
+        <span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true" focusable="false"><path d="M12 3l7 3v5c0 4.5-3 8.3-7 9.6C8 19.3 5 15.5 5 11V6z"></path></svg>اتصال فقط با اجازهٔ تو</span>
+        <span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"></circle><path d="M12 7v5l3 2"></path></svg>دفتر: شنبه تا چهارشنبه، ۱۰ تا ۱۷</span>
+      </div>
+    </div>
+
+    <div class="pp-stage">
+      <div class="pp-blob" aria-hidden="true"></div>
+      <div class="pp-float pp-bob" aria-hidden="true">ویندوز، مک و لینوکس</div>
+      <div class="pp-laptop-wrap" aria-hidden="true">
+        <div class="pp-bob-slow">
+          <div class="pp-laptop-lid">
+            <div class="pp-screen" id="heroScreen" data-problem="">
+              <div class="pp-scr" data-scr="idle">یک مشکل را انتخاب کن</div>
+              <div class="pp-scr pp-scr-bsod" data-scr="bsod" hidden><b>:(</b><small>Your PC ran into a problem…</small></div>
+              <div class="pp-scr" data-scr="wifi" hidden><svg viewBox="0 0 24 24" fill="none" stroke="#13213C" stroke-width="1.8" stroke-linecap="round"><path d="M2 8.5a15 15 0 0 1 20 0"></path><path d="M5 12a10 10 0 0 1 14 0"></path><path d="M8.5 15.5a5 5 0 0 1 7 0"></path><circle cx="12" cy="19" r="1"></circle><path d="M3 3l18 18" stroke="#FF6B2C" stroke-width="2.2"></path></svg></div>
+              <div class="pp-scr" data-scr="slow" hidden><svg class="pp-spin" viewBox="0 0 24 24" fill="none" stroke="#FF6B2C" stroke-width="2.4" stroke-linecap="round" style="width:62px;height:62px"><path d="M12 3a9 9 0 1 1-9 9"></path></svg></div>
+              <div class="pp-scr" data-scr="fan" hidden><svg class="pp-spin" viewBox="0 0 24 24" fill="none" stroke="#13213C" stroke-width="1.6" stroke-linejoin="round"><circle cx="12" cy="12" r="2"></circle><path d="M12 10c0-4 1-7 4-7 2 0 2 3 0 5l-4 2z"></path><path d="M14 12c4 0 7 1 7 4 0 2-3 2-5 0l-2-4z"></path><path d="M12 14c0 4-1 7-4 7-2 0-2-3 0-5l4-2z"></path><path d="M10 12c-4 0-7-1-7-4 0-2 3-2 5 0l2 4z"></path></svg></div>
+            </div>
+          </div>
+          <div class="pp-laptop-base"></div>
+        </div>
+      </div>
+      <div class="pp-scan" id="heroScan">
+        <div class="pp-scan-track" aria-hidden="true"><div class="pp-scan-bar" id="heroScanBar" hidden></div></div>
+        <div class="pp-scan-body">
+          <div class="pp-scan-head"><b id="heroScanHead">یک مشکل را انتخاب کن</b><span>نمونهٔ پاسخ عیب‌یاب</span></div>
+          <div class="pp-scan-line" id="heroCauses" hidden><span class="pp-num" aria-hidden="true">۱</span><span><b>علت‌های احتمالی:</b> <span data-fill="causes"></span></span></div>
+          <div class="pp-scan-line" id="heroSelf" hidden><span class="pp-num pp-num-peach" aria-hidden="true">۲</span><span><b>خودت امتحان کن:</b> <span data-fill="self"></span></span></div>
+          <button type="button" class="pp-next" id="heroNext" hidden onclick="heroNextStep()"><span data-fill="next"></span><span aria-hidden="true">←</span></button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- R1 live strip (blend): technicians online (server), office open now (Tehran time), office tile -->
+  <section class="pp-wrap pp-strip pp-rv" aria-label="وضعیت الان">
+    <div class="pp-tile pp-lift" id="stripPresence">
+      <div class="pp-tile-ic" id="stripPresenceIc" data-state="unknown"><span class="pp-count" id="stripPresenceCount">—</span><span class="pp-dot" id="stripPresenceDot" data-state="unknown" aria-hidden="true"></span></div>
+      <div role="status" aria-live="polite"><b id="stripPresenceTitle">وضعیت کارشناس‌ها فعلاً معلوم نیست</b><span class="pp-tile-sub" id="stripPresenceSub">هر ساعت می‌توانی درخواست بدهی</span></div>
+    </div>
+    <div class="pp-tile pp-lift" id="stripOffice">
+      <div class="pp-tile-ic" id="stripOfficeIc" data-open="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="8.5"></circle><path d="M12 7.5v4.8l3 1.8"></path></svg></div>
+      <div><b id="stripOfficeTitle">ساعت کاری دفتر</b><span class="pp-tile-sub" id="stripOfficeSub">شنبه تا چهارشنبه، ۱۰:۰۰ تا ۱۷:۰۰</span></div>
+    </div>
+    <a href="#office" class="pp-tile pp-tile-navy pp-lift">
+      <div class="pp-tile-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 21s-6.5-5.6-6.5-11A6.5 6.5 0 0 1 18.5 10c0 5.4-6.5 11-6.5 11z"></path><circle cx="12" cy="10" r="2.4"></circle></svg></div>
+      <div><b>دفتر ما: تهران، میدان فاطمی</b><span class="pp-tile-sub">نشانی کامل و رزرو نوبت ←</span></div>
+    </a>
+  </section>
+
+  <!-- R1 ways to get help (blend): 4 numbered path cards act as tabs; answer panel below -->
+  <section id="get-help" class="pp-wrap pp-sec pp-rv" aria-labelledby="helpTitle">
+    <div class="pp-sec-head"><h2 id="helpTitle" class="pp-h2">از کجا شروع کنم؟</h2><span class="pp-sec-hint">هر کارت را بزن تا ببینی چه کمکی می‌گیری</span></div>
+    <div class="pp-tabs-wrap">
+      <div class="pp-dashline" aria-hidden="true"></div>
+      <div class="pp-tabs" role="tablist" aria-label="راه‌های کمک گرفتن" id="helpTabs">
+        <button type="button" role="tab" class="pp-tab pp-lift" id="helpTab-ai" aria-controls="helpPanel-ai" aria-selected="true" tabindex="0"><span class="pp-tab-num">۰۱</span><b>عیب‌یاب هوشمند</b><span class="pp-tab-sub">اول خودت امتحان کن</span></button>
+        <button type="button" role="tab" class="pp-tab pp-lift" id="helpTab-soft" aria-controls="helpPanel-soft" aria-selected="false" tabindex="-1"><span class="pp-tab-num">۰۲</span><b>پشتیبانی ریموت</b><span class="pp-tab-sub">مشکل نرم‌افزاری</span></button>
+        <button type="button" role="tab" class="pp-tab pp-lift" id="helpTab-hard" aria-controls="helpPanel-hard" aria-selected="false" tabindex="-1"><span class="pp-tab-num">۰۳</span><b>تعمیر حضوری</b><span class="pp-tab-sub">مشکل سخت‌افزاری</span></button>
+        <button type="button" role="tab" class="pp-tab pp-lift" id="helpTab-track" aria-controls="helpPanel-track" aria-selected="false" tabindex="-1"><span class="pp-tab-num">۰۴</span><b>پیگیری</b><span class="pp-tab-sub">درخواست داده‌ام</span></button>
+      </div>
+    </div>
+    <div class="pp-panel" role="tabpanel" id="helpPanel-ai" aria-labelledby="helpTab-ai" tabindex="0">
+      <div class="pp-panel-main"><b>عیب‌یاب هوشمند رایانه</b><p>مشکل سیستمت را بنویس یا عکس صفحهٔ آبی یا پیام خطا را بفرست تا علت‌های احتمالی و راه‌حل‌های پیشنهادی را ببینی.</p><a href="#ai-diagnostic" class="pp-btn">شروع عیب‌یابی سیستم</a></div>
+      <ul class="pp-ticks"><li><span class="pp-tick" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5 9-10"></path></svg></span>شرح مشکل</li><li><span class="pp-tick" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5 9-10"></path></svg></span>عکس خطا / صفحهٔ آبی</li><li><span class="pp-tick" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5 9-10"></path></svg></span>نشانه‌های رایج</li></ul>
+    </div>
+    <div class="pp-panel" role="tabpanel" id="helpPanel-soft" aria-labelledby="helpTab-soft" tabindex="0" hidden>
+      <div class="pp-panel-main"><b>از راه دور حلش کن</b><p>کارشناس با اجازهٔ خودت از طریق AnyDesk یا درسان‌دسک به سیستمت وصل می‌شود و هر وقت خواستی، می‌توانی اتصال را قطع کنی.</p><button type="button" class="pp-btn" onclick="openRemoteModal()">ثبت درخواست ریموت</button></div>
+      <ul class="pp-ticks"><li><span class="pp-tick" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5 9-10"></path></svg></span>صفحهٔ آبی و خطاهای درایور</li><li><span class="pp-tick" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5 9-10"></path></svg></span>مشکل شبکه، وای‌فای، چاپگر و اشتراک فایل</li><li><span class="pp-tick" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5 9-10"></path></svg></span>آفیس، ایمیل و نرم‌افزارهای اداری</li><li><span class="pp-tick" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5 9-10"></path></svg></span>ویروس، پنجره‌های ناخواسته و کندی برنامه‌ها</li></ul>
+    </div>
+    <div class="pp-panel" role="tabpanel" id="helpPanel-hard" aria-labelledby="helpTab-hard" tabindex="0" hidden>
+      <div class="pp-panel-main"><b>بررسی حضوری</b><p>دستگاه را به دفتر ما در تهران بیاور یا کارشناس پیش تو بیاید. قطعه‌ها گارانتی معتبر شرکت‌های گارانتی را دارند.</p><button type="button" class="pp-btn" onclick="openBookingModal()">رزرو نوبت حضوری</button></div>
+      <ul class="pp-ticks"><li><span class="pp-tick" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5 9-10"></path></svg></span>قطعات، مادربرد و مدار تغذیه</li><li><span class="pp-tick" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5 9-10"></path></svg></span>صفحه‌نمایش، صفحه‌کلید، لولا و درگاه‌ها</li><li><span class="pp-tick" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5 9-10"></path></svg></span>ارتقای SSD و رم</li><li><span class="pp-tick" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5 9-10"></path></svg></span>دما، خمیر حرارتی و فن</li></ul>
+    </div>
+    <div class="pp-panel" role="tabpanel" id="helpPanel-track" aria-labelledby="helpTab-track" tabindex="0" hidden>
+      <div class="pp-panel-main"><b>پیگیری درخواست</b><p>با کد پیگیری و ۴ رقم آخر موبایلت، آخرین وضعیت درخواستت را ببین؛ از ثبت درخواست تا حل مشکل یا تحویل دستگاه.</p><button type="button" class="pp-btn" onclick="openTrackingModal()">پیگیری درخواست</button></div>
+      <ul class="pp-ticks"><li><span class="pp-tick" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5 9-10"></path></svg></span>ثبت شد؛ منتظر کارشناس</li><li><span class="pp-tick" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5 9-10"></path></svg></span>کارشناس درخواستت را برداشت</li><li><span class="pp-tick" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5 9-10"></path></svg></span>در حال انجام</li><li><span class="pp-tick" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5 9-10"></path></svg></span>تمام شد</li></ul>
+    </div>
+  </section>
+
