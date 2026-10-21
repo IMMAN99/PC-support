@@ -23,15 +23,13 @@ function Availability() {
   }, [available, send]);
   if (available === null && !failed) return null;
   return (
-    <section className={`note ${available ? "ok" : "warn"}`} aria-live="polite">
-      <div className="spread">
-        <span>{available ? "در دسترس هستی؛ روی سایت جزو کارشناس‌های آنلاین شمرده می‌شوی." : "در دسترس نیستی؛ روی سایت شمرده نمی‌شوی."}</span>
-        <button type="button" className={available ? "btn-ghost" : "btn-primary"} aria-pressed={!!available} onClick={() => void send(!available)}>
-          {available ? "در دسترس نیستم" : "در دسترس هستم"}
-        </button>
+    <section className="switch-card" data-on={!!available} aria-live="polite">
+      <div>
+        <p>{available ? "در دسترس هستی؛ روی سایت جزو کارشناس‌های آنلاین شمرده می‌شوی." : "در دسترس نیستی؛ روی سایت شمرده نمی‌شوی."}</p>
+        {failed && <p className="small">ارتباط با سرور برقرار نشد؛ وضعیتت ممکن است به‌روز نباشد.</p>}
+        {available && <p className="small">تا وقتی این صفحه باز است وضعیتت هر ۳۰ ثانیه تأیید می‌شود. اگر صفحه بسته شود، بعد از ۲ دقیقه دیگر آنلاین شمرده نمی‌شوی.</p>}
       </div>
-      {failed && <p className="small">ارتباط با سرور برقرار نشد؛ وضعیتت ممکن است به‌روز نباشد.</p>}
-      {available && <p className="small">تا وقتی این صفحه باز است وضعیتت هر ۳۰ ثانیه تأیید می‌شود. اگر صفحه بسته شود، بعد از ۲ دقیقه دیگر آنلاین شمرده نمی‌شوی.</p>}
+      <button type="button" role="switch" className="switch" aria-checked={!!available} onClick={() => void send(!available)}>در دسترس هستم</button>
     </section>
   );
 }
@@ -60,15 +58,15 @@ export function TechnicianHome() {
       <h1>صف درخواست‌ها</h1>
       <Availability />
       <p className="lead">{q.isSenior ? "کارشناس ارشد" : "کارشناس"} · هر بار فقط یک درخواست فعال. فهرست هر ۱۵ ثانیه به‌روز می‌شود.</p>
-      {q.mine ? (
-        <div className="note ok">درخواست فعال تو: <Link to={`/technician/requests/${q.mine.id}`} className="mono">{q.mine.code}</Link> · {REQUEST_STATUS[q.mine.status]}</div>
-      ) : <div className="note warn">الان درخواست فعالی نداری؛ می‌توانی یکی را از صف برداری.</div>}
-      {q.appointments.length > 0 && <section className="card"><h2>نوبت‌های حضوری من</h2><ul>
+      <div className="strip">{q.mine ? (
+        <div>درخواست فعال تو: <Link to={`/technician/requests/${q.mine.id}`} className="mono">{q.mine.code}</Link> · {REQUEST_STATUS[q.mine.status]}</div>
+      ) : <div>الان درخواست فعالی نداری؛ می‌توانی یکی را از صف برداری.</div>}
+      {q.appointments.length > 0 && <section><b>نوبت‌های حضوری من</b><ul>
         {q.appointments.map((a) => <li key={a.id}><Link to={`/technician/requests/${a.id}`} className="mono">{a.code}</Link> · {APPOINTMENT[a.appointmentKind]} · {faDate(a.appointmentAt)}</li>)}
-      </ul></section>}
-      {q.isSenior && <div className="row" role="tablist">
-        <button type="button" role="tab" aria-selected={tab === "waiting"} className={tab === "waiting" ? "btn-primary" : "btn-ghost"} onClick={() => setTab("waiting")}>صف ({q.waiting.length})</button>
-        <button type="button" role="tab" aria-selected={tab === "escalated"} className={tab === "escalated" ? "btn-primary" : "btn-ghost"} onClick={() => setTab("escalated")}>ارجاع‌شده‌ها ({q.escalated.length})</button>
+      </ul></section>}</div>
+      {q.isSenior && <div className="seg" role="tablist">
+        <button type="button" role="tab" aria-selected={tab === "waiting"} onClick={() => setTab("waiting")}>صف ({q.waiting.length})</button>
+        <button type="button" role="tab" aria-selected={tab === "escalated"} onClick={() => setTab("escalated")}>ارجاع‌شده‌ها ({q.escalated.length})</button>
       </div>}
       <ErrorNote error={act.error} />
       {list.length === 0 ? <p className="muted">درخواستی در صف نیست.</p> : list.map((r) => (

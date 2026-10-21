@@ -128,9 +128,10 @@ def main():
         # other technicians may still be online (e.g. from an earlier run, for up to 2 minutes): count relative to them
         before = int(badge.inner_text().split()[0].translate(str.maketrans("۰۱۲۳۴۵۶۷۸۹", "0123456789")))
         fa = lambda n: str(n).translate(str.maketrans("0123456789", "۰۱۲۳۴۵۶۷۸۹"))
-        expect(tech.get_by_role("button", name="در دسترس هستم")).to_be_visible()   # starts as away (Q-S5-2)
-        tech.get_by_role("button", name="در دسترس هستم").click()
-        expect(tech.get_by_role("button", name="در دسترس نیستم")).to_be_visible()
+        switch = tech.get_by_role("switch", name="در دسترس هستم")   # P1: availability is a switch
+        expect(switch).to_have_attribute("aria-checked", "false")   # starts as away (Q-S5-2)
+        switch.click()
+        expect(switch).to_have_attribute("aria-checked", "true")
         site.reload()
         expect(badge).to_have_text(f"{fa(before + 1)} آنلاین")
         shot(site, "07a-site-online")
@@ -201,7 +202,7 @@ def main():
         tech.get_by_role("button", name="ورود").click()
         tech.wait_for_url("**/apply")
         tech.goto(f"{PORTAL}/technician")
-        expect(tech.get_by_role("button", name="در دسترس هستم")).to_be_visible()   # away again after a new sign-in
+        expect(tech.get_by_role("switch", name="در دسترس هستم")).to_have_attribute("aria-checked", "false")   # away again after a new sign-in
         admin.goto(f"{PORTAL}/admin/requests")
         expect(admin.get_by_role("link", name=code)).to_be_visible()
         shot(admin, "09-admin-requests")
