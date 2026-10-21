@@ -70,11 +70,11 @@ export function AdminReview() {
       <section className="card">
         <h2>مدارک</h2>
         {d.missing.length > 0 && <div className="note warn">کامل نیست: {d.missing.map(itemLabel).join("، ")}</div>}
-        <div className="table-wrap"><table>
+        <div className="table-wrap"><table className="cards-on-phone">
           <thead><tr><th>نوع</th><th>فایل</th><th>حجم</th><th>زمان</th><th></th></tr></thead>
           <tbody>{d.documents.map((doc) => <tr key={doc.id}>
-            <td>{DOCS[doc.type]}</td><td className="mono">{doc.originalName}</td><td>{faDigits(Math.ceil(doc.size / 1024))} KB</td><td>{faDate(doc.createdAt)}</td>
-            <td>{doc.deletedAt ? <span className="muted small">پاک شده</span> :
+            <td data-label="نوع">{DOCS[doc.type]}</td><td data-label="فایل" className="mono">{doc.originalName}</td><td data-label="حجم">{faDigits(Math.ceil(doc.size / 1024))} KB</td><td data-label="زمان">{faDate(doc.createdAt)}</td>
+            <td data-label="">{doc.deletedAt ? <span className="muted small">پاک شده</span> :
               <a href={`/api/admin/documents/${doc.id}`} target="_blank" rel="noreferrer">مشاهده</a>}</td>
           </tr>)}</tbody>
         </table></div>

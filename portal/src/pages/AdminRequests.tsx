@@ -29,13 +29,13 @@ export function AdminRequests() {
       </div>
       <ErrorNote error={error} />
       {rows && (rows.length === 0 ? <p className="muted">موردی نیست.</p> : (
-        <div className="card table-wrap"><table>
+        <div className="card table-wrap"><table className="cards-on-phone">
           <thead><tr><th>کد</th><th>نوع</th><th>موضوع</th><th>مشتری</th><th>وضعیت</th><th>کارشناس</th><th>ثبت</th></tr></thead>
           <tbody>{rows.map((r) => <tr key={r.id}>
-            <td><Link to={`/admin/requests/${r.id}`} className="mono">{r.code}</Link>{r.isSample && <div><span className="badge warn">{SAMPLE_LABEL}</span></div>}</td>
-            <td>{REQUEST_TYPE[r.type]}</td><td>{r.category}</td><td>{r.customerName ?? "—"}</td>
-            <td>{REQUEST_STATUS[r.status]}{r.unclaimedAlert && <div><span className="badge bad">بیش از ۱۵ دقیقه</span></div>}</td>
-            <td>{r.assignee?.name ?? "—"}</td><td>{faDate(r.createdAt)}</td>
+            <td data-label="کد"><Link to={`/admin/requests/${r.id}`} className="mono">{r.code}</Link>{r.isSample && <div><span className="badge warn">{SAMPLE_LABEL}</span></div>}</td>
+            <td data-label="نوع">{REQUEST_TYPE[r.type]}</td><td data-label="موضوع">{r.category}</td><td data-label="مشتری">{r.customerName ?? "—"}</td>
+            <td data-label="وضعیت">{REQUEST_STATUS[r.status]}{r.unclaimedAlert && <div><span className="badge bad">بیش از ۱۵ دقیقه</span></div>}</td>
+            <td data-label="کارشناس">{r.assignee?.name ?? "—"}</td><td data-label="ثبت">{faDate(r.createdAt)}</td>
           </tr>)}</tbody>
         </table></div>
       ))}

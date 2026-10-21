@@ -14,11 +14,11 @@ export function AdminOutbox() {
       <h1>پیام‌های آزمایشی</h1>
       <div className="note dev">در این نسخه هیچ پیامک یا ایمیلی فرستاده نمی‌شود. پیام‌هایی که باید فرستاده می‌شدند اینجا نگه داشته می‌شوند.</div>
       <ErrorNote error={error} />
-      {rows && <div className="card table-wrap"><table>
+      {rows && <div className="card table-wrap"><table className="cards-on-phone">
         <thead><tr><th>زمان</th><th>نوع</th><th>گیرنده</th><th>موضوع</th><th>متن</th></tr></thead>
         <tbody>{rows.map((m) => <tr key={m.id}>
-          <td>{faDate(m.createdAt)}</td><td>{m.channel === "sms" ? "پیامک" : "ایمیل"}</td><td className="mono">{m.recipient}</td><td>{m.subject}</td>
-          <td>{m.body.startsWith("http") ? <a href={m.body} className="mono small">{m.body.slice(0, 60)}…</a> : <span className="mono">{m.body}</span>}</td>
+          <td data-label="زمان">{faDate(m.createdAt)}</td><td data-label="نوع">{m.channel === "sms" ? "پیامک" : "ایمیل"}</td><td data-label="گیرنده" className="mono">{m.recipient}</td><td data-label="موضوع">{m.subject}</td>
+          <td data-label="متن">{m.body.startsWith("http") ? <a href={m.body} className="mono small">{m.body.slice(0, 60)}…</a> : <span className="mono">{m.body}</span>}</td>
         </tr>)}</tbody>
       </table></div>}
     </main>

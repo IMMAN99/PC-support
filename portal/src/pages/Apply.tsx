@@ -145,11 +145,11 @@ function DocumentsStep({ data, reload }: { data: Overview; reload: () => Promise
       <ul className="steps" aria-label="مدارک لازم">
         {data.requiredDocuments.map((t) => <li key={t} className={have.has(t) ? "done" : ""}>{have.has(t) ? "✓ " : ""}{DOCS[t]}</li>)}
       </ul>
-      {data.documents.length > 0 && <div className="table-wrap"><table>
+      {data.documents.length > 0 && <div className="table-wrap"><table className="cards-on-phone">
         <thead><tr><th>نوع</th><th>فایل</th><th>حجم</th><th></th></tr></thead>
         <tbody>{data.documents.map((d) => <tr key={d.id}>
-          <td>{DOCS[d.type]}</td><td className="mono">{d.originalName}</td><td>{faDigits(Math.ceil(d.size / 1024))} KB</td>
-          <td>{canEdit(data, `doc:${d.type}`) && <button type="button" className="btn-danger" disabled={act.busy} onClick={() => void remove(d.id)}>حذف</button>}</td>
+          <td data-label="نوع">{DOCS[d.type]}</td><td data-label="فایل" className="mono">{d.originalName}</td><td data-label="حجم">{faDigits(Math.ceil(d.size / 1024))} KB</td>
+          <td data-label="">{canEdit(data, `doc:${d.type}`) && <button type="button" className="btn-danger" disabled={act.busy} onClick={() => void remove(d.id)}>حذف</button>}</td>
         </tr>)}</tbody></table></div>}
       {editableTypes.length > 0 && <form onSubmit={onUpload} className="grid2" style={{ marginTop: 12 }}>
         <label className="field"><span>نوع مدرک</span>

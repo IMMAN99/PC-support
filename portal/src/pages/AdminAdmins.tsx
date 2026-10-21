@@ -20,12 +20,12 @@ export function AdminAdmins() {
     <main>
       <h1>مدیرها</h1>
       <ErrorNote error={act.error} />
-      <div className="card table-wrap"><table>
+      <div className="card table-wrap"><table className="cards-on-phone">
         <thead><tr><th>نام</th><th>ایمیل</th><th>TOTP</th><th>وضعیت</th><th>ساخت</th><th></th></tr></thead>
         <tbody>{rows.map((r) => <tr key={r.id}>
-          <td>{r.name}{r.id === me?.id && " (خودت)"}</td><td className="mono">{r.email}</td>
-          <td>{r.twoFactorEnabled ? "فعال" : "فعال نشده"}</td><td>{r.banned ? "غیرفعال" : "فعال"}</td><td>{faDate(r.createdAt)}</td>
-          <td>{!r.banned && <button type="button" className="btn-danger" disabled={act.busy} onClick={() => {
+          <td data-label="نام">{r.name}{r.id === me?.id && " (خودت)"}</td><td data-label="ایمیل" className="mono">{r.email}</td>
+          <td data-label="TOTP">{r.twoFactorEnabled ? "فعال" : "فعال نشده"}</td><td data-label="وضعیت">{r.banned ? "غیرفعال" : "فعال"}</td><td data-label="ساخت">{faDate(r.createdAt)}</td>
+          <td data-label="">{!r.banned && <button type="button" className="btn-danger" disabled={act.busy} onClick={() => {
             if (confirm(`دسترسی مدیر «${r.name}» برداشته و حسابش غیرفعال شود؟`)) void act.run(async () => { await api(`/api/admin/admins/${r.id}`, { method: "DELETE" }); await load(); });
           }}>برداشتن دسترسی</button>}</td>
         </tr>)}</tbody>

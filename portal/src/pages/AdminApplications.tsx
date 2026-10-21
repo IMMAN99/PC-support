@@ -24,14 +24,14 @@ export function AdminApplications() {
         </select></label>
       <ErrorNote error={error} />
       {rows && (rows.length === 0 ? <p className="muted">موردی نیست.</p> : (
-        <div className="card table-wrap"><table>
+        <div className="card table-wrap"><table className="cards-on-phone">
           <thead><tr><th>نام</th><th>ایمیل</th><th>وضعیت</th><th>ارسال</th><th></th></tr></thead>
           <tbody>{rows.map((r) => <tr key={r.id}>
-            <td>{r.user?.name}{r.user?.isSenior && <span className="badge ok"> ارشد</span>}</td>
-            <td className="mono">{r.user?.email}</td>
-            <td>{STATUS[r.status]}</td>
-            <td>{faDate(r.submittedAt)}</td>
-            <td><Link to={`/admin/applications/${r.id}`}>بررسی</Link></td>
+            <td data-label="نام">{r.user?.name}{r.user?.isSenior && <span className="badge ok"> ارشد</span>}</td>
+            <td data-label="ایمیل" className="mono">{r.user?.email}</td>
+            <td data-label="وضعیت">{STATUS[r.status]}</td>
+            <td data-label="ارسال">{faDate(r.submittedAt)}</td>
+            <td data-label=""><Link to={`/admin/applications/${r.id}`}>بررسی</Link></td>
           </tr>)}</tbody>
         </table></div>
       ))}
