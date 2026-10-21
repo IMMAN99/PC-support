@@ -43,8 +43,9 @@ export function RequestDetail({ role }: { role: "technician" | "admin" }) {
   const isTech = role === "technician";
   const back = isTech ? "/technician" : "/admin/requests";
 
+  const working = !["resolved", "cancelled"].includes(s);
   return (
-    <main>
+    <main className={working ? "has-actions" : undefined}>
       <p className="small"><Link to={back}>→ بازگشت</Link></p>
       <div className="spread">
         <h1><span className="mono">{d.code}</span> · {REQUEST_TYPE[d.type]}</h1>
@@ -73,7 +74,7 @@ export function RequestDetail({ role }: { role: "technician" | "admin" }) {
         </section>
       </div>
 
-      {!["resolved", "cancelled"].includes(s) && (
+      {working && (
         <section className="card">
           <h2>کار روی درخواست</h2>
           {d.type === "remote" && isTech && s !== "new" && <div className="note warn small">قبل از اتصال اجازهٔ مشتری را بگیر. شناسه و کد یک‌بارمصرف را فقط از خود مشتری بگیر و هیچ رمزی از او نخواه.</div>}
@@ -81,7 +82,7 @@ export function RequestDetail({ role }: { role: "technician" | "admin" }) {
             <textarea value={note} onChange={(e) => setNote(e.target.value)} /></label>
           <label className="field"><span>یادداشت برای مشتری (در صفحهٔ پیگیری دیده می‌شود)</span>
             <input type="text" maxLength={500} value={publicNote} onChange={(e) => setPublicNote(e.target.value)} /></label>
-          <div className="row">
+          <div className="row actions">
             {isTech && s === "assigned" && <button type="button" className="btn-primary" disabled={act.busy} onClick={() => void doMove("in_progress")}>شروع کار</button>}
             {isTech && s === "in_progress" && <button type="button" className="btn-ghost" disabled={act.busy} onClick={() => void doMove("waiting_customer")}>منتظر مشتری</button>}
             {isTech && s === "waiting_customer" && <button type="button" className="btn-primary" disabled={act.busy} onClick={() => void doMove("in_progress")}>ادامهٔ کار</button>}
@@ -126,7 +127,7 @@ export function RequestDetail({ role }: { role: "technician" | "admin" }) {
 
       <section className="card">
         <h2>تاریخچه</h2>
-        <ul className="small">{d.events.map((e) => <li key={e.id}>{faDate(e.createdAt)} · {e.fromStatus ? `${REQUEST_STATUS[e.fromStatus]} ← ` : ""}{REQUEST_STATUS[e.toStatus]}{e.note && ` · ${e.note}`}</li>)}</ul>
+        <ol className="timeline">{d.events.map((e) => <li key={e.id}>{faDate(e.createdAt)} · {e.fromStatus ? `${REQUEST_STATUS[e.fromStatus]} ← ` : ""}{REQUEST_STATUS[e.toStatus]}{e.note && ` · ${e.note}`}</li>)}</ol>
       </section>
     </main>
   );

@@ -139,6 +139,7 @@ button:disabled { opacity: .55; cursor: not-allowed; }
   .actions { position: fixed; z-index: 15; bottom: 0; inset-inline: 0; margin: 0; padding: 10px 12px calc(12px + env(safe-area-inset-bottom));
     background: var(--card); box-shadow: 0 -12px 30px -18px var(--shadow); }
   .actions > button { flex: 1 1 auto; }
+  .actions:empty { display: none; }
 }
 
 /* ---------- tables (cards on phones) ---------- */
