@@ -611,8 +611,7 @@
       </div>
     </div>
     <div class="pp-panel" role="tabpanel" id="helpPanel-ai" aria-labelledby="helpTab-ai" tabindex="0">
-      <div class="pp-panel-main"><b>عیب‌یاب هوشمند رایانه</b><p>مشکل سیستمت را بنویس یا عکس صفحهٔ آبی یا پیام خطا را بفرست تا علت‌های احتمالی و راه‌حل‌های پیشنهادی را ببینی.</p><a href="#ai-diagnostic" class="pp-btn">شروع عیب‌یابی سیستم</a></div>
-      <ul class="pp-ticks"><li><span class="pp-tick" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5 9-10"></path></svg></span>شرح مشکل</li><li><span class="pp-tick" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5 9-10"></path></svg></span>عکس خطا / صفحهٔ آبی</li><li><span class="pp-tick" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5 9-10"></path></svg></span>نشانه‌های رایج</li></ul>
+      <div class="pp-panel-main"><ul class="pp-ticks"><li><span class="pp-tick" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5 9-10"></path></svg></span>شرح مشکل</li><li><span class="pp-tick" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5 9-10"></path></svg></span>عکس خطا / صفحهٔ آبی</li><li><span class="pp-tick" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5 9-10"></path></svg></span>نشانه‌های رایج</li></ul><a href="#ai-diagnostic" class="pp-btn">شروع عیب‌یابی سیستم</a></div>
     </div>
     <div class="pp-panel" role="tabpanel" id="helpPanel-soft" aria-labelledby="helpTab-soft" tabindex="0" hidden>
       <div class="pp-panel-main"><b>از راه دور حلش کن</b><p>کارشناس با اجازهٔ خودت از طریق AnyDesk یا درسان‌دسک به سیستمت وصل می‌شود و هر وقت خواستی، می‌توانی اتصال را قطع کنی.</p><button type="button" class="pp-btn" onclick="openRemoteModal()">ثبت درخواست ریموت</button></div>
@@ -858,7 +857,7 @@
     <!-- SSD Comparison Controls -->
     <div class="bg-white dark:bg-brand-darkCard rounded-[28px] p-6 sm:p-8 border border-black/[0.08] dark:border-white/[0.08] shadow-sm rise bench-card">
       <div class="flex justify-center mb-8">
-        <div class="inline-flex p-1 rounded-full bg-brand-lightGray dark:bg-neutral-800 border border-black/[0.06] dark:border-white/[0.06]">
+        <div class="pp-diskswitch inline-flex p-1 rounded-full bg-brand-lightGray dark:bg-neutral-800 border border-black/[0.06] dark:border-white/[0.06]">
           <button onclick="setStorageBenchmark('hdd')" id="benchBtnHdd" class="px-4 py-1.5 rounded-full text-xs font-bold transition text-brand-gray hover:text-brand-dark dark:hover:text-white">
             هارد مکانیکی (HDD)
           </button>
@@ -1263,7 +1262,7 @@
   </div>
 
   <!-- AI Chat Drawer (Slides from the RIGHT side) -->
-  <div id="aiChatDrawer" class="fixed inset-y-0 right-0 max-w-md w-full z-50 frosted-glass border-l border-black/[0.1] dark:border-white/[0.1] shadow-2xl translate-x-full transition-transform duration-300 flex flex-col justify-between hidden">
+  <div id="aiChatDrawer" role="dialog" aria-modal="true" aria-labelledby="aiChatDrawerTitle" class="fixed inset-y-0 right-0 max-w-md w-full z-50 frosted-glass border-l border-black/[0.1] dark:border-white/[0.1] shadow-2xl translate-x-full transition-transform duration-300 flex flex-col justify-between hidden">
     
     <!-- Drawer Header -->
     <div class="p-4 sm:p-5 border-b border-black/[0.08] dark:border-white/[0.08] flex items-center justify-between">
@@ -1272,7 +1271,7 @@
           ✦
         </div>
         <div>
-          <h3 class="text-xs sm:text-sm font-bold text-brand-dark dark:text-white">مشاور هوشمند پشتیبان پی‌سی</h3>
+          <h3 id="aiChatDrawerTitle" class="text-xs sm:text-sm font-bold text-brand-dark dark:text-white">مشاور هوشمند پشتیبان پی‌سی</h3>
           <span class="text-[10px] text-purple-600 dark:text-purple-400 font-medium">سؤال‌های رایانه و سخت‌افزارت را بپرس</span>
         </div>
       </div>
@@ -1332,7 +1331,7 @@
   </div>
 
   <!-- Booking Modal -->
-  <div id="bookingModal" class="fixed inset-0 modal-glass-blur hidden z-50 place-items-center p-4 overflow-y-auto">
+  <div id="bookingModal" role="dialog" aria-modal="true" aria-label="رزرو نوبت حضوری" class="fixed inset-0 modal-glass-blur hidden z-50 place-items-center p-4 overflow-y-auto">
     <div class="bg-white dark:bg-[#1c1c1e] text-brand-dark dark:text-white rounded-[28px] max-w-lg w-full p-6 sm:p-8 shadow-2xl relative my-auto border border-black/[0.08] dark:border-white/[0.08]">
       
       <button onclick="closeBookingModal()" aria-label="بستن" class="absolute left-6 top-6 w-8 h-8 rounded-full bg-black/5 dark:bg-white/10 flex items-center justify-center hover:opacity-75 transition">
@@ -1661,7 +1660,7 @@
   </div>
 
   <!-- Dynamic Tracking Modal -->
-  <div id="trackingModal" class="fixed inset-0 modal-glass-blur hidden z-50 place-items-center p-4 overflow-y-auto">
+  <div id="trackingModal" role="dialog" aria-modal="true" aria-labelledby="trackingModalTitle" class="fixed inset-0 modal-glass-blur hidden z-50 place-items-center p-4 overflow-y-auto">
     <div class="bg-white dark:bg-[#1c1c1e] text-brand-dark dark:text-white rounded-[28px] max-w-lg w-full p-6 sm:p-8 shadow-2xl relative my-auto border border-black/[0.08] dark:border-white/[0.08]">
       
       <button onclick="closeTrackingModal()" aria-label="بستن" class="absolute left-6 top-6 w-8 h-8 rounded-full bg-black/5 dark:bg-white/10 flex items-center justify-center hover:opacity-75 transition">
@@ -1669,7 +1668,7 @@
       </button>
 
       <span class="text-xs font-bold text-brand-blue uppercase">پیگیری</span>
-      <h3 class="text-xl font-bold mt-1 text-brand-dark dark:text-white">پیگیری وضعیت درخواست</h3>
+      <h3 id="trackingModalTitle" class="text-xl font-bold mt-1 text-brand-dark dark:text-white">پیگیری وضعیت درخواست</h3>
       <p class="text-xs text-brand-gray mt-1">کد پیگیری و ۴ رقم آخر موبایلت را وارد کن:</p>
 
       <!-- Search: code on top; last 4 digits + button below (fits a 320px phone) -->
@@ -1732,7 +1731,7 @@
   </div>
 
   <!-- Remote Intake Modal -->
-  <div id="remoteModal" class="fixed inset-0 modal-glass-blur hidden z-50 place-items-center p-4 overflow-y-auto">
+  <div id="remoteModal" role="dialog" aria-modal="true" aria-labelledby="remoteModalTitle" class="fixed inset-0 modal-glass-blur hidden z-50 place-items-center p-4 overflow-y-auto">
     <div class="bg-white dark:bg-[#1c1c1e] text-brand-dark dark:text-white rounded-[28px] max-w-lg w-full p-6 sm:p-8 shadow-2xl relative my-auto border border-black/[0.08] dark:border-white/[0.08]">
 
       <button onclick="closeRemoteModal()" aria-label="بستن" class="absolute left-6 top-6 w-8 h-8 rounded-full bg-black/5 dark:bg-white/10 flex items-center justify-center hover:opacity-75 transition">
@@ -1742,7 +1741,7 @@
       <!-- Request form -->
       <div id="remoteFormView">
         <span class="text-xs font-bold text-brand-blue uppercase">پشتیبانی ریموت</span>
-        <h3 class="text-xl font-bold mt-1 text-brand-dark dark:text-white">درخواست پشتیبانی ریموت</h3>
+        <h3 id="remoteModalTitle" class="text-xl font-bold mt-1 text-brand-dark dark:text-white">درخواست پشتیبانی ریموت</h3>
         <p id="remoteModalPresence" class="mt-2 text-[11px] font-semibold text-brand-gray">وضعیت کارشناس‌ها فعلاً معلوم نیست</p>
         <p class="text-xs text-brand-gray mt-1 leading-relaxed">
           کارشناس از راهی که انتخاب می‌کنی با تو در ارتباط است و با اجازهٔ خودت از طریق AnyDesk یا درسان‌دسک وصل می‌شود. شناسه و کد یک‌بارمصرف را فقط به همان کارشناس بگو.
@@ -1978,11 +1977,11 @@
   </div>
 
   <!-- ROUND-3: کیف پول اعتبار -->
-  <div id="walletModal" class="fixed inset-0 modal-glass-blur hidden z-50 place-items-center p-4 overflow-y-auto">
+  <div id="walletModal" role="dialog" aria-modal="true" aria-labelledby="walletModalTitle" class="fixed inset-0 modal-glass-blur hidden z-50 place-items-center p-4 overflow-y-auto">
     <div class="bg-white dark:bg-[#1c1c1e] text-brand-dark dark:text-white rounded-[28px] max-w-lg w-full p-6 sm:p-8 shadow-2xl relative my-auto border border-black/[0.08] dark:border-white/[0.08]">
       <button onclick="closeWalletModal()" aria-label="بستن" class="absolute left-6 top-6 w-8 h-8 rounded-full bg-black/5 dark:bg-white/10 flex items-center justify-center hover:opacity-75 transition">✕</button>
       <span class="text-xs font-bold text-brand-blue uppercase">میز کاربری</span>
-      <h3 class="text-xl font-bold mt-1 text-brand-dark dark:text-white">اعتبار محلی</h3>
+      <h3 id="walletModalTitle" class="text-xl font-bold mt-1 text-brand-dark dark:text-white">اعتبار محلی</h3>
       <p class="text-xs text-brand-gray mt-1 leading-relaxed"><b>هزینه و شرایط استفاده اعلام نشده است</b> — طبق منطق محلی همین صفحه، برای هر شماره یک سهمیهٔ آغازین در نظر گرفته شده و پس از آن واحدهای محلی محاسبه می‌شوند. این صفحه پرداخت یا خدمت بیرونی انجام نمی‌دهد.</p>
 
       <div class="mt-5 p-4 rounded-2xl bg-brand-lightGray dark:bg-[#161617] border border-black/[0.06] dark:border-white/[0.06] flex items-end justify-between">
@@ -2031,7 +2030,7 @@
   </div>
 
   <!-- AI Custom API Key Settings Modal (aiSettingsModal) -->
-  <div id="aiSettingsModal" class="fixed inset-0 modal-glass-blur hidden z-50 place-items-center p-4 overflow-y-auto">
+  <div id="aiSettingsModal" role="dialog" aria-modal="true" aria-labelledby="aiSettingsModalTitle" class="fixed inset-0 modal-glass-blur hidden z-50 place-items-center p-4 overflow-y-auto">
     <div class="bg-white dark:bg-[#1c1c1e] text-brand-dark dark:text-white rounded-[28px] max-w-md w-full p-6 sm:p-7 shadow-2xl relative my-auto border border-black/[0.08] dark:border-white/[0.08]">
       
       <button onclick="closeAiSettingsModal()" aria-label="بستن" class="absolute left-6 top-6 w-8 h-8 rounded-full bg-black/5 dark:bg-white/10 flex items-center justify-center hover:opacity-75 transition">
@@ -2039,7 +2038,7 @@
       </button>
 
       <span class="text-xs font-bold text-purple-600 dark:text-purple-400 uppercase">تنظیمات مشاور هوشمند</span>
-      <h3 class="text-lg font-bold mt-1 text-brand-dark dark:text-white">کلید هوش مصنوعی خودت (اختیاری)</h3>
+      <h3 id="aiSettingsModalTitle" class="text-lg font-bold mt-1 text-brand-dark dark:text-white">کلید هوش مصنوعی خودت (اختیاری)</h3>
       <p class="text-xs text-brand-gray mt-1 leading-relaxed">
         اگر کلید Gemini API داری، اینجا واردش کن تا عکس‌ها و سؤال‌هایت کامل‌تر بررسی شوند. در این حالت، متن و عکست برای پردازش به گوگل فرستاده می‌شود؛ پس اطلاعات خصوصی نفرست. کلید فقط تا وقتی این صفحه باز است نگه داشته می‌شود و با بارگذاری دوباره پاک می‌شود. چون کلید در مرورگر استفاده می‌شود، افزونه‌های مرورگر هم ممکن است به آن دسترسی داشته باشند. بدون کلید هم راهنمای خود سایت جوابت را می‌دهد.
       </p>
@@ -4561,7 +4560,54 @@ ${guess ? `\n**نزدیک‌ترین احتمال از توضیح تو:** «${gu
       if (r && !r.checked) { r.checked = true; updateBookVisitChoice(); }
     }
 
+    /* R2 (A-1): every window is a dialog. Watching the class attribute covers all open/close paths
+       (buttons, backdrop, Esc, step changes) without touching each function. */
+    const DIALOG_IDS = ['remoteModal', 'bookingModal', 'trackingModal', 'walletModal', 'aiSettingsModal', 'aiChatDrawer'];
+    const dialogStack = [];
+    let lastFocusOutside = null;   // the AI advisor focuses its own field before the observer runs
+    const dialogIsOpen = el => !el.classList.contains('hidden') && !el.classList.contains('translate-x-full');
+    const dialogFocusables = el => [...el.querySelectorAll('a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex="0"]')]
+      .filter(e => e.offsetParent !== null);
+    function initDialogs() {
+      DIALOG_IDS.forEach(id => {
+        const el = document.getElementById(id);
+        if (!el) return;
+        el.querySelectorAll('h3').forEach(h => { h.tabIndex = -1; });
+        let wasOpen = dialogIsOpen(el);
+        new MutationObserver(() => {
+          const open = dialogIsOpen(el);
+          if (open === wasOpen) return;
+          wasOpen = open;
+          if (open) {
+            dialogStack.push({ el, back: el.contains(document.activeElement) ? lastFocusOutside : document.activeElement });
+            requestAnimationFrame(() => {
+              if (el.contains(document.activeElement)) return;
+              const title = [...el.querySelectorAll('h3')].find(h => h.offsetParent !== null);
+              (title || dialogFocusables(el)[0])?.focus({ preventScroll: true });
+            });
+          } else {
+            const i = dialogStack.findIndex(d => d.el === el);
+            if (i < 0) return;
+            const back = dialogStack.splice(i, 1)[0].back;
+            if (back && back.isConnected && back.offsetParent !== null) back.focus({ preventScroll: true });
+          }
+        }).observe(el, { attributes: true, attributeFilter: ['class'] });
+      });
+      document.addEventListener('focusin', e => { if (!e.target.closest('[role="dialog"]')) lastFocusOutside = e.target; });
+      document.addEventListener('keydown', e => {
+        if (e.key !== 'Tab' || !dialogStack.length) return;
+        const top = dialogStack[dialogStack.length - 1].el;
+        const items = dialogFocusables(top);
+        if (!items.length) return;
+        const first = items[0], last = items[items.length - 1], at = document.activeElement;
+        if (!top.contains(at)) { e.preventDefault(); first.focus(); }
+        else if (e.shiftKey && at === first) { e.preventDefault(); last.focus(); }
+        else if (!e.shiftKey && at === last) { e.preventDefault(); first.focus(); }
+      });
+    }
+
     function initR1Home() {
+      initDialogs();
       renderOfficeNow();
       setInterval(() => { if (!document.hidden) renderOfficeNow(); }, 60000);
       ['helpTabs', 'slowTabs', 'officeTabs'].forEach(id => initTabs(document.getElementById(id)));

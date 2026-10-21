@@ -1602,6 +1602,107 @@ async def main():
         check(not imgs and "data:image/webp;base64," not in src_r1 and not re.findall(r'<img[^>]+src="https?://', src_r1) and not placeholders,
               "R1-17  بدون عکس جاسازی‌شده یا تصویر بیرونی؛ بدون جای‌گذار در منبع", f"imgs={imgs} placeholders={placeholders}")
 
+        # ==================== R2 quality fixes (Poshtiban_PC_R2_Fixes_Preview.md) ====================
+        # R1-18 — every window is a dialog: role, name; keyboard focus moves in, stays in (Tab / Shift+Tab), returns on Esc.
+        await pg.goto(FILE, wait_until="load"); await pg.wait_for_timeout(600)
+        WINDOWS = [("remoteModal", "#remoteRequestHeaderCta"), ("trackingModal", "header button[onclick=\"openTrackingModal()\"]"),
+                   ("bookingModal", "#office .pp-btn"), ("aiChatDrawer", "#aiFloatingLauncherBtn")]
+        dlg_bad = []
+        for wid, opener in WINDOWS:
+            await pg.evaluate("scrollTo(0, 0)")
+            await pg.focus(opener); await pg.keyboard.press("Enter"); await pg.wait_for_timeout(500)
+            dinfo = await pg.evaluate(f"""() => {{ const d = document.getElementById('{wid}');
+                const name = d.getAttribute('aria-label') || (document.getElementById(d.getAttribute('aria-labelledby') || '') || {{}}).textContent || '';
+                return {{ role: d.getAttribute('role'), modal: d.getAttribute('aria-modal'), name: name.trim(), inside: d.contains(document.activeElement) }}; }}""")
+            left = 0
+            for key in ["Tab"] * 25 + ["Shift+Tab"] * 25:
+                await pg.keyboard.press(key)
+                if not await pg.evaluate(f"document.getElementById('{wid}').contains(document.activeElement)"):
+                    left += 1
+            await pg.keyboard.press("Escape"); await pg.wait_for_timeout(450)
+            back = await pg.evaluate(f"document.activeElement === document.querySelector({opener!r})")
+            if not (dinfo["role"] == "dialog" and dinfo["modal"] == "true" and dinfo["name"] and dinfo["inside"] and left == 0 and back):
+                dlg_bad.append(f"{wid}: {dinfo} left={left} back={back}")
+        # the AI-key window opens on top of the AI advisor and hands focus back to it
+        await pg.focus("#aiFloatingLauncherBtn"); await pg.keyboard.press("Enter"); await pg.wait_for_timeout(500)
+        await pg.focus('#aiChatDrawer button[aria-label="تنظیمات کلید هوش مصنوعی"]'); await pg.keyboard.press("Enter"); await pg.wait_for_timeout(400)
+        nested = await pg.evaluate("""() => ({ inside: document.getElementById('aiSettingsModal').contains(document.activeElement),
+            role: document.getElementById('aiSettingsModal').getAttribute('role') })""")
+        await pg.evaluate("closeAiSettingsModal()"); await pg.wait_for_timeout(300)
+        nested["back"] = await pg.evaluate("""document.activeElement && document.activeElement.getAttribute('aria-label') === 'تنظیمات کلید هوش مصنوعی'""")
+        await pg.keyboard.press("Escape"); await pg.wait_for_timeout(400)
+        if not (nested["inside"] and nested["role"] == "dialog" and nested["back"]):
+            dlg_bad.append(f"aiSettingsModal: {nested}")
+        check(not dlg_bad, "R1-18  پنجره‌ها دیالوگ واقعی‌اند: نقش و نام دارند، فوکوس داخلشان می‌رود و می‌ماند و با Esc به دکمهٔ بازکننده برمی‌گردد",
+              "; ".join(dlg_bad)[:500] or "remote · tracking · booking · AI advisor · AI key")
+
+        # R1-19 — close buttons and the AI-key button in every window are at least 44×44 px.
+        small_close = await pg.evaluate("""() => { const out = [];
+            const open = { remoteModal: openRemoteModal, bookingModal: () => openBookingModal(), trackingModal: openTrackingModal, aiSettingsModal: () => openAiSettingsModal(true) };
+            for (const [id, fn] of Object.entries(open)) { fn(); const b = document.querySelector('#' + id + ' button[aria-label="بستن"]'); const r = b.getBoundingClientRect();
+                if (r.width < 44 || r.height < 44) out.push([id, Math.round(r.width), Math.round(r.height)]); }
+            closeRemoteModal(); closeBookingModal(); closeTrackingModal(); closeAiSettingsModal();
+            for (const b of document.querySelectorAll('#aiChatDrawer button[aria-label="بستن"], #aiChatDrawer button[aria-label="تنظیمات کلید هوش مصنوعی"]')) {
+                const cs = getComputedStyle(b); if (parseFloat(cs.width) < 44 || parseFloat(cs.height) < 44) out.push(['aiChatDrawer', cs.width, cs.height]); }
+            return out; }""")
+        check(not small_close, "R1-19  دکمه‌های بستن پنجره‌ها دست‌کم ۴۴×۴۴ پیکسل‌اند", f"{small_close}")
+
+        # R1-20 — text contrast over the WHOLE page and every window, both themes, in the states with coloured results.
+        CONTRAST_ALL = """(scope) => {
+            const parse = c => { const m = c.match(/[\\d.]+/g); return m ? m.map(Number) : [0, 0, 0, 0]; };
+            const lum = ([r, g, b]) => { const f = v => { v /= 255; return v <= .03928 ? v / 12.92 : Math.pow((v + .055) / 1.055, 2.4); }; return .2126 * f(r) + .7152 * f(g) + .0722 * f(b); };
+            const bgOf = el => { for (let e = el; e; e = e.parentElement) { const c = parse(getComputedStyle(e).backgroundColor); if (c.length < 4 || c[3] > .95) { if (c.length === 4 && c[3] === 0) continue; return c; } } return parse(getComputedStyle(document.body).backgroundColor); };
+            const bad = [];
+            for (const el of document.querySelector(scope).querySelectorAll('*')) {
+                if (el.closest('[aria-hidden="true"], [hidden], .hidden, [data-feature], .sr-only') || el.offsetParent === null) continue;
+                if (!getComputedStyle(el).opacity || parseFloat(getComputedStyle(el).opacity) < 1) continue;
+                if (![...el.childNodes].some(n => n.nodeType === 3 && n.textContent.trim())) continue;
+                const cs = getComputedStyle(el), fg = parse(cs.color), bg = bgOf(el);
+                const L1 = lum(fg), L2 = lum(bg), ratio = (Math.max(L1, L2) + .05) / (Math.min(L1, L2) + .05);
+                const large = parseFloat(cs.fontSize) >= 24 || (parseFloat(cs.fontSize) >= 18.66 && Number(cs.fontWeight) >= 700);
+                if (ratio < (large ? 3 : 4.5)) bad.push([el.id || el.textContent.trim().slice(0, 22), ratio.toFixed(2)]);
+            }
+            return bad; }"""
+        STATES = [("page", "main", "1"), ("page-bench-sata", "main", "setStorageBenchmark('sata')"),
+                  ("page-bench-hdd", "main", "setStorageBenchmark('hdd')"),
+                  ("bottleneck-low", "main", "document.querySelector('#slow-pc [role=tab]:not([aria-selected=true])').click(); selectCustomDropdownOption('cpu','old','x'); selectCustomDropdownOption('ram','4','x'); selectCustomDropdownOption('storage','hdd','x'); runBottleneckSimulation()"),
+                  ("footer", "footer", "1"), ("header", "header", "1"),
+                  ("remote", "#remoteModal", "openRemoteModal()"), ("booking-1", "#bookingModal", "openBookingModal('ssd')"),
+                  ("booking-2", "#bookingModal", "openBookingModal('ssd'); goToBookingStep(2)"),
+                  ("booking-3", "#bookingModal", "openBookingModal('ssd'); goToBookingStep(2); goToBookingStep(3)"),
+                  ("tracking", "#trackingModal", "openTrackingModal()"), ("ai-drawer", "#aiChatDrawer", "toggleAiDrawer(true)")]
+        await pg.emulate_media(reduced_motion="reduce")
+        low = []
+        for theme in ("light", "dark"):
+            for name, scope, js in STATES:
+                await pg.goto(FILE, wait_until="load"); await pg.wait_for_timeout(300)
+                await pg.evaluate(f"setThemeMode('{theme}')"); await pg.evaluate(js); await pg.wait_for_timeout(400)
+                hits = await pg.evaluate(CONTRAST_ALL, scope)
+                if hits:
+                    low.append(f"{theme}/{name}: {hits[:3]}")
+        await pg.evaluate("setThemeMode('auto')")
+        await pg.emulate_media(reduced_motion="no-preference")
+        check(not low, "R1-20  تضاد رنگ همهٔ متن‌های صفحه و پنجره‌ها (با نتیجه‌های رنگی ابزارها) در هر دو تم کافی است",
+              "; ".join(low)[:600] or f"{len(STATES)} حالت × ۲ تم")
+
+        # R1-21 — loops run 3 rounds then stop (laptop, chip, dashed line, map pin/route, screen spinner); the online dot keeps pulsing.
+        await pg.goto(FILE, wait_until="load"); await pg.wait_for_timeout(400)
+        loops = await pg.evaluate("""() => { setPresenceOnline(2); heroPick('slow', true);
+            const it = s => [...document.querySelectorAll(s)].map(e => getComputedStyle(e).animationIterationCount);
+            return { bob: it('.pp-bob, .pp-bob-slow'), line: it('.pp-dashline'), pin: it('.pp-map-pin'), spin: it('.pp-scr:not([hidden]) .pp-spin'),
+                     dot: it('.pp-dot[data-state="online"]') }; }""")
+        finite = all(v and all(x == "3" for x in v) for k, v in loops.items() if k != "dot")
+        check(finite and loops["dot"] and all(x == "infinite" for x in loops["dot"]),
+              "R1-21  حرکت‌های تکراری بعد از ۳ دور می‌ایستند؛ نقطهٔ آنلاین (تصمیم مالک) همچنان می‌تپد", f"{loops}")
+
+        # R1-22 — help tab 01 no longer repeats the AI section's title and text; its button still leads to the AI tool.
+        tab1 = await pg.evaluate("""() => { const p = document.getElementById('helpPanel-ai');
+            return { repeat: p.textContent.includes('عیب‌یاب هوشمند رایانه') || p.textContent.includes('مشکل سیستمت را بنویس'),
+                     aiHead: document.getElementById('ai-diagnostic').textContent.includes('عیب‌یاب هوشمند رایانه'),
+                     items: p.querySelectorAll('.pp-ticks li').length, cta: (p.querySelector('a.pp-btn') || {}).getAttribute?.('href') }; }""")
+        check(not tab1["repeat"] and tab1["aiHead"] and tab1["items"] == 3 and tab1["cta"] == "#ai-diagnostic",
+              "R1-22  کارت ۰۱ «از کجا شروع کنم؟» عنوان و متن بخش عیب‌یاب را تکرار نمی‌کند؛ فهرست و دکمه می‌مانند", f"{tab1}")
+
         # D-02 — the old soft reveal (.rise) still hides and then shows the tool cards when motion is allowed.
         await pg.emulate_media(reduced_motion="no-preference")
         await pg.goto(FILE, wait_until="load")   # fresh load: a reload keeps the scroll position
