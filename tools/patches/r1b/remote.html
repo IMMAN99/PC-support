@@ -1,0 +1,49 @@
+  <!-- R1 remote steps (blend): white cards, orange progress line walks 1→2→3, navy "didn't get an answer?" card -->
+  <section id="remote-support" class="pp-wrap pp-sec pp-rv" aria-labelledby="remoteTitle">
+    <div class="pp-sec-head">
+      <div class="pp-sec-title"><h2 id="remoteTitle" class="pp-h2">پشتیبانی ریموت در سه قدم</h2><p class="pp-sec-lead">کارشناس با اجازهٔ خودت از طریق AnyDesk یا درسان‌دسک به سیستمت وصل می‌شود و مشکل نرم‌افزاری را همان‌جا حل می‌کند.</p></div>
+      <span class="pp-sec-hint" id="stepsHint">قدم‌ها خودشان جلو می‌روند؛ روی هر کدام بزن</span>
+    </div>
+    <div class="pp-steps-line" aria-hidden="true"><span class="pp-steps-track"></span><span class="pp-steps-fill" id="stepsFill"></span><span class="pp-steps-dot" data-i="0"></span><span class="pp-steps-dot" data-i="1"></span><span class="pp-steps-dot" data-i="2"></span></div>
+    <div class="pp-steps" id="remoteSteps">
+      <button type="button" class="pp-step" data-step="0" aria-current="step"><span class="pp-step-num pp-num-peach">۱</span><b>درخواست بده</b><span>اسم، شماره و مشکلت را بنویس؛ یک کد پیگیری می‌گیری.</span></button>
+      <button type="button" class="pp-step" data-step="1" aria-current="false"><span class="pp-step-num">۲</span><b>اتصال با اجازهٔ تو</b><span>کارشناس از راهی که خودت انتخاب کردی (تماس یا پیام‌رسان) با تو در ارتباط است؛ AnyDesk یا درسان‌دسک را باز می‌کنی و شناسه و کد یک‌بارمصرف را فقط به همان کارشناس می‌گویی.</span></button>
+      <button type="button" class="pp-step" data-step="2" aria-current="false"><span class="pp-step-num pp-num-green">۳</span><b>حل مشکل یا ارجاع</b><span>اگر از راه دور حل نشد، آوردن دستگاه به دفتر یا آمدن کارشناس پیش تو را هماهنگ می‌کنیم.</span></button>
+    </div>
+    <div class="pp-cta-navy">
+      <div><b>جوابت را نگرفتی؟</b><span>بعد از ثبت، یک کد پیگیری می‌گیری و هر وقت خواستی وضعیت درخواستت را می‌بینی.</span></div>
+      <button type="button" class="pp-btn" onclick="openRemoteModal()">ثبت درخواست ریموت</button>
+    </div>
+    <div class="pp-facts">
+      <div class="pp-fact"><span class="pp-fact-ic" aria-hidden="true"><svg viewBox="0 0 24 24"><use href="#ic-lock"/></svg></span><div><b>اتصال فقط با اجازهٔ تو</b><span>تا تو اجازه ندهی، کسی به سیستمت وصل نمی‌شود و هر وقت خواستی، می‌توانی اتصال را قطع کنی.</span></div></div>
+      <div class="pp-fact"><span class="pp-fact-ic" aria-hidden="true"><svg viewBox="0 0 24 24"><use href="#ic-chat"/></svg></span><div><b>AnyDesk یا درسان‌دسک</b><span>برنامه را فقط از سایت رسمی‌اش دانلود کن؛ اگر لازم باشد، کارشناس قدم‌به‌قدم راهنمایی‌ات می‌کند.</span></div></div>
+      <div class="pp-fact"><span class="pp-fact-ic" aria-hidden="true"><svg viewBox="0 0 24 24"><use href="#ic-shield"/></svg></span><div><b>ویندوز، مک و لینوکس</b><span>فقط به یک اینترنت پایدار نیاز داری.</span></div></div>
+    </div>
+    <div class="pp-two">
+      <div class="pp-card" id="remoteNotPossible">
+        <h3 class="pp-h3"><span class="pp-mark pp-mark-peach" aria-hidden="true"></span>کی اتصال از راه دور ممکن نیست؟</h3>
+        <p>برای وصل شدن از راه دور، سیستمت باید روشن شود، سیستم‌عامل بالا بیاید، به اینترنت وصل باشد و خودت پای سیستم باشی. در این حالت‌ها ریموت ممکن نیست و بررسی حضوری را هماهنگ می‌کنیم:</p>
+        <ul class="pp-dots">
+          <li>سیستم روشن نمی‌شود، تصویر نمی‌دهد یا مدام خاموش و روشن می‌شود</li>
+          <li>ویندوز بالا نمی‌آید یا مدام صفحهٔ آبی می‌دهد و ری‌استارت می‌شود</li>
+          <li>سیستم اصلاً به اینترنت وصل نمی‌شود</li>
+          <li>ویروس یا باج‌افزار جلوی کار ویندوز یا نصب برنامهٔ ریموت را گرفته</li>
+          <li>صفحه‌کلید، ماوس یا صفحه‌نمایش کار نمی‌کند و نمی‌توانی اتصال را تأیید کنی</li>
+          <li>اجازهٔ نصب برنامه نداری؛ مثلاً روی سیستم اداری با محدودیت مدیر شبکه</li>
+          <li>خرابی سخت‌افزاری مثل خرابی هارد، داغ شدن و خاموش شدن، ریختن مایعات یا ضربه</li>
+        </ul>
+        <button type="button" class="pp-btn-ghost" onclick="openBookingModal()">رزرو نوبت حضوری</button>
+      </div>
+      <div class="pp-card">
+        <h3 class="pp-h3"><span class="pp-mark pp-mark-green" aria-hidden="true"></span>برای امنیت خودت:</h3>
+        <ul class="pp-ticks">
+          <li><span class="pp-tick" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5 9-10"></path></svg></span>فقط به کارشناس پشتیبان پی‌سی اجازهٔ اتصال بده</li>
+          <li><span class="pp-tick" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5 9-10"></path></svg></span>کد یک‌بارمصرف را فقط به کارشناس ما بگو، نه هیچ‌کس دیگر</li>
+          <li><span class="pp-tick" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5 9-10"></path></svg></span>قبل از اتصال، فایل‌ها و پنجره‌های شخصی‌ات را ببند</li>
+          <li><span class="pp-tick" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5 9-10"></path></svg></span>آخر کار، اتصال را قطع کن و برنامه را ببند</li>
+          <li><span class="pp-tick" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5 9-10"></path></svg></span>کارشناس ما هیچ‌وقت رمز ویندوز یا رمز بانکی‌ات را نمی‌خواهد</li>
+        </ul>
+        <div class="pp-tags"><span>AnyDesk</span><span>درسان‌دسک</span></div>
+      </div>
+    </div>
+  </section>

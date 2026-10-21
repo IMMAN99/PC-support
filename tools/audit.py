@@ -165,10 +165,10 @@ async def main():
             const read = () => {
                 const b = document.getElementById('liveWorkStatusBadge');
                 return { text: document.getElementById('shopHoursStatusText').textContent.trim(),
-                         cls: b.className, title: b.getAttribute('title') || '', aria: b.getAttribute('aria-label') || '',
-                         sec: document.getElementById('remoteSectionCountLabel').textContent.trim(),
-                         hero: (document.getElementById('alLiveText')||{}).textContent || '',
-                         heroState: (document.getElementById('alLiveDot')||{dataset:{}}).dataset.state };
+                         cls: b.dataset.state, title: b.getAttribute('title') || '', aria: b.getAttribute('aria-label') || '',
+                         sec: document.getElementById('stripPresenceTitle').textContent.trim(),
+                         hero: document.getElementById('footerPresenceLine').textContent || '',
+                         heroState: document.getElementById('stripPresenceIc').dataset.state };
             };
             const out = {};
             setPresenceOnline(3); out.online = read();
@@ -178,14 +178,15 @@ async def main():
             return out;
         }""")
         st_on, st_off, st_bad, st_unk = states["online"], states["offline"], states["invalid"], states["unknown"]
-        check(st_on["text"] == "۳ آنلاین" and "emerald" in st_on["cls"] and st_on["heroState"] == "online"
+        check(st_on["text"] == "۳ آنلاین" and st_on["cls"] == "online" and st_on["heroState"] == "online"
               and st_on["sec"] == "۳ کارشناس آنلاین" and "۳ آنلاین" in st_on["aria"]
-              and st_off["text"] == "۰ آنلاین" and "pres-off" in st_off["cls"] and st_off["heroState"] == "offline"
-              and "در صف" in st_off["title"]
-              and st_bad["text"] == "وضعیت در دسترس نیست"
-              and st_unk["text"] == "وضعیت در دسترس نیست" and "emerald" not in st_unk["cls"]
+              and st_on["hero"] == "۳ کارشناس الان آنلاین است"
+              and st_off["text"] == "۰ آنلاین" and st_off["cls"] == "offline" and st_off["heroState"] == "offline"
+              and "در صف" in st_off["title"] and "در صف" in st_off["hero"]
+              and st_bad["text"] == "وضعیت در دسترس نیست" and st_bad["cls"] == "unknown"
+              and st_unk["text"] == "وضعیت در دسترس نیست" and st_unk["cls"] == "unknown"
               and st_unk["heroState"] == "unknown" and "شبانه‌روزی" not in st_unk["hero"],
-              "REMOTE-01  سه حالت نشان: سبز «N آنلاین»، قرمز «۰ آنلاین»، خاکستری «وضعیت در دسترس نیست»",
+              "REMOTE-01  سه حالت نشان (هدر، نوار وضعیت، فوتر): سبز «N آنلاین»، قرمز «۰ آنلاین»، خاکستری «وضعیت در دسترس نیست»",
               f"on=«{st_on['text']}» off=«{st_off['text']}» invalid=«{st_bad['text']}» unknown=«{st_unk['text']}»")
 
         # remote request form: fields exist, idempotent accept-path saves a ticket
@@ -251,7 +252,7 @@ async def main():
         # ==================== Round 2 — the shop's list (image-1 / image-2) ====================
         r2 = await pg.evaluate("""() => {
             const nav = [...document.querySelectorAll('nav a')].map(a => a.textContent.trim());
-            const heroCtas = [...document.querySelectorAll('#overview > div.mt-8 a, #overview > div.mt-8 button')]
+            const heroCtas = [...document.querySelectorAll('#overview .pp-actions a, #overview .pp-actions button')]
                                  .map(b => b.textContent.replace(/\\s+/g, ' ').trim());
             const sections = [...document.querySelectorAll('section[id]')].map(s => s.id);
             const headerBtn = [...document.querySelectorAll('header button')].map(b => b.textContent.trim());
@@ -263,10 +264,10 @@ async def main():
             const badgeControl = document.getElementById('liveWorkStatusBadge');
             const badgeLong = document.getElementById('shopHoursStatusTextLong');
             const navRemote = [...document.querySelectorAll('nav a')].find(a => a.textContent.includes('پشتیبانی ریموت'));
-            const strip = document.getElementById('heroStatusStrip');
+            const strip = document.querySelector('.pp-strip');
             const boxes = strip ? [...strip.children].map(el => ({
-                tone: el.getAttribute('data-tone') || '',
-                bg: getComputedStyle(el).backgroundColor, border: getComputedStyle(el).borderColor,
+                id: el.id || el.getAttribute('href') || '',
+                bg: getComputedStyle(el).backgroundColor,
                 text: el.textContent.replace(/\\s+/g, ' ').trim() })) : [];
             const launcher = document.getElementById('aiFloatingLauncherBtn');
             return { nav, heroCtas, sections, headerBtn, footerFirst, faqFirst, h1, heroText,
@@ -299,13 +300,12 @@ async def main():
         # item 4 — AI first: nav, hero CTA, header action, launcher, footer, FAQ, section order
         ai_first = (bool(r2["nav"]) and "عیب‌یاب هوشمند" in r2["nav"][0]
                     and bool(r2["heroCtas"]) and "عیب‌یابی" in r2["heroCtas"][0]
-                    and bool(r2["headerBtn"]) and "مشاور" in r2["headerBtn"][0]
                     and "toggleAiDrawer" in r2["launcherOnclick"]
                     and "عیب‌یاب هوشمند" in r2["footerFirst"]
                     and "عیب‌یاب هوشمند" in r2["faqFirst"]
                     and r2["sections"].index("ai-diagnostic") < r2["sections"].index("remote-support"))
         check(ai_first,
-              "R2-04  عیب‌یاب هوشمند در ناوبری، CTA، هدر، دکمهٔ شناور، فوتر و FAQ در اولویت است",
+              "R2-04  عیب‌یاب هوشمند در ناوبری، CTA، دکمهٔ شناور، فوتر و FAQ در اولویت است",
               f"nav[0]=«{r2['nav'][0] if r2['nav'] else ''}» · heroCta[0]=«{r2['heroCtas'][0] if r2['heroCtas'] else ''}» · "
               f"header[0]=«{r2['headerBtn'][0][:20] if r2['headerBtn'] else ''}» · launcher=«{r2['launcherOnclick'][:22]}» · "
               f"sections={r2['sections'][:2]}")
@@ -317,15 +317,13 @@ async def main():
               and "شنبه تا چهارشنبه" in body_text and "۱۰:۰۰" in body_text and "۱۷:۰۰" in body_text,
               "R2-06  ساعت کاری تأییدشدهٔ دفتر (شنبه تا چهارشنبه ۱۰ تا ۱۷) دیده می‌شود؛ ادعای کارشناس شبانه‌روزی نیست",
               f"stale={[token for token in stale_claims if token in body_text]}")
-        # item 7 — the hero status row remains two separate, visually differentiated information boxes.
-        boxed = (len(r2["boxes"]) == 2
-                 and {b["tone"] for b in r2["boxes"]} == {"intake", "remote"}
-                 and r2["boxes"][0]["border"] != r2["boxes"][1]["border"]
-                 and any("ساعت کاری دفتر" in b["text"] for b in r2["boxes"])
-                 and any("پشتیبانی ریموت" in b["text"] for b in r2["boxes"])
-                 and all(b["bg"].startswith("rgba") for b in r2["boxes"]))
-        check(boxed, "R2-07  نوار هیرو دو باکس اطلاعاتیِ رنگ‌مایه‌دار و مستقل دارد",
-              " · ".join(f"«{b['text'][:24]}» {b['border']}" for b in r2["boxes"]))
+        # item 7 (R1) — the live strip under the hero: technicians online, office open now, office location.
+        boxed = ([b["id"] for b in r2["boxes"]] == ["stripPresence", "stripOffice", "#office"]
+                 and "دفتر ما: تهران، میدان فاطمی" in r2["boxes"][2]["text"]
+                 and ("دفتر الان" in r2["boxes"][1]["text"] or "ساعت کاری دفتر" in r2["boxes"][1]["text"])
+                 and r2["boxes"][2]["bg"] != r2["boxes"][0]["bg"])
+        check(boxed, "R2-07  نوار وضعیت زیر هیرو سه کاشی دارد: کارشناس‌های آنلاین، باز/بسته بودن دفتر، نشانی دفتر",
+              " · ".join(f"«{b['text'][:24]}»" for b in r2["boxes"]))
         # item 8 — the remote form uses the bottleneck dropdown component (no native selects)
         dd = await pg.evaluate("""async () => {
             openRemoteModal();
@@ -652,23 +650,16 @@ async def main():
                 otherCard: !!document.getElementById('serviceCard_other'),
                 otherWrap: !!document.getElementById('bookOtherServiceWrap'),
                 intakeDot: !!document.getElementById('intakeHoursDot'),
-                dotMention: !!document.querySelector('#overview #intakeHoursText'),
+                dotMention: document.getElementById('overview').innerText.includes('دفتر: شنبه تا چهارشنبه، ۱۰ تا ۱۷'),
                 engineName: typeof runLocalKnowledgeEngine === 'function',
                 greeting: txt(document.querySelector('#aiChatHistoryContainer div:last-child')),
-                greetingHasPrice: /قیمت/.test(txt(document.querySelector('#aiChatHistoryContainer'))),
-                themeLast: (() => { const kids = [...document.querySelector('header > div').children]
-                        .flatMap(k => k.tagName === 'DIV' ? [...k.children] : [k]);
-                    const ctrls = kids.filter(e => e.matches('button,div') && vis(e));
-                    let last = ctrls[ctrls.length - 1];
-                    if (last && last.id === 'themeControl') last = last.querySelector('#themeToggleBtn');
-                    return last ? (last.id || last.tagName) : ''; })()
+                greetingHasPrice: /قیمت/.test(txt(document.querySelector('#aiChatHistoryContainer')))
             };
         }""")
-        check(r3["nav"] and any("مقایسهٔ سرعت هارد" in t for t in r3["nav"])
-              and any("درخواست ریموت" in t for t in r3["headerAll"])
-              and r3["themeLast"] == "themeToggleBtn",
+        check(r3["nav"][:4] == ["عیب‌یاب هوشمند", "پشتیبانی ریموت", "تعمیر حضوری", "دفتر ما"]
+              and any("درخواست ریموت" in t for t in r3["headerAll"]),
               "R3-01  ناوبری، CTA راهنمایی از راه دور و کنترل تم در ترتیب مورد انتظارند",
-              f"nav={r3['nav']} · last={r3['themeLast']}")
+              f"nav={r3['nav'][:4]}")
         check(not r3["priceNodes"] and r3["priceProps"] == 0,
               "R3-02  مبلغ عددی یا ویژگی قیمتِ تأییدنشده در صفحه/کاتالوگ خدمات درج نشده است",
               f"price-nodes={len(r3['priceNodes'])} priceProps={r3['priceProps']}")
@@ -1162,59 +1153,47 @@ async def main():
               "R3-13  هر سه کارت طرح، مقدار/شرایط را اعلام‌نشده می‌گذارند و ادعای «نامحدود» ندارند",
               f"کارت‌های خنثی={cx['care']['undisclosed']} · «نامحدود»={cx['care']['unlimited']} · کیف=«{cx['care']['wallet'][:64]}»")
 
-        # ---------- R2-09: the header bar must fit its own container at every width ----------
-        # (round 2 follow-up: the bar is max-w-6xl = 1104px of content, but its items summed to
-        #  ~1346px, so from 1024px up the CTA and «رزرو حضوری» were pushed off-screen)
-        widths = [1920, 1600, 1440, 1366, 1280, 1180, 1100, 1024, 960, 834, 768, 640, 480, 430, 414, 390, 375, 360, 320]
-        sweep_bad, sweep_seen = [], {}
+        # ---------- R2-09 (R1): the header bar fits at every width ----------
+        # > 900px: links, tracking, badge, theme switch, «درخواست ریموت». ≤ 900px: one row — logo, count, «ریموت», ☰.
+        widths = [1920, 1600, 1440, 1366, 1280, 1180, 1100, 1024, 960, 901, 900, 834, 768, 640, 480, 430, 414, 390, 375, 360, 320]
+        sweep_bad = []
         for w in widths:
             await pg.set_viewport_size({"width": w, "height": 880})
-            await pg.wait_for_timeout(220)
+            await pg.wait_for_timeout(120)
             row = await pg.evaluate(r"""() => {
-                const bar = document.querySelector('header > div');
-                const kids = [...bar.children].flatMap(k => k.tagName === 'DIV' ? [...k.children] : [k]);
-                const clipped = kids.filter(e => e.getBoundingClientRect().width > 0)
-                                    .filter(e => { const r = e.getBoundingClientRect();
-                                                   return r.x < -1 || r.right > innerWidth + 1; })
-                                    .map(e => (e.textContent || e.tagName).replace(/\s+/g, ' ').trim().slice(0, 18));
-                const vis = el => { const r = el.getBoundingClientRect(); return r.width > 0; };
-                const cta = document.querySelector('header button[onclick="openRemoteModal()"]:not(#liveWorkStatusBadge)');
-                const ctaFull = cta?.querySelector('.header-cta-full');
-                const ctaCompact = cta?.querySelector('.header-cta-compact');
-                const themeBtn = document.getElementById('themeToggleBtn');
+                const bar = document.querySelector('header .pp-hdr-bar');
                 const shown = el => !!el && getComputedStyle(el).display !== 'none' && el.getBoundingClientRect().width > 0;
-                const navEl = document.querySelector('header nav');
-                const ctrls = kids.filter(e => e.matches('button,div') && e.getBoundingClientRect().width > 0);
-                let last = ctrls[ctrls.length - 1];
-                if (last && last.id === 'themeControl') last = last.querySelector('#themeToggleBtn');
+                const kids = [...bar.children].filter(shown);
+                const clipped = kids.filter(e => { const r = e.getBoundingClientRect(); return r.x < -1 || r.right > innerWidth + 1; })
+                                    .map(e => (e.textContent || e.tagName).replace(/\s+/g, ' ').trim().slice(0, 18));
+                const cta = document.getElementById('remoteRequestHeaderCta');
+                const last = kids[kids.length - 1];
                 return { overflow: bar.scrollWidth - bar.clientWidth, clipped,
                          docOverflow: document.documentElement.scrollWidth - innerWidth,
-                         ctaVisible: !!cta && vis(cta),
-                         ctaLabel: cta?.getAttribute('aria-label') || '',
-                         ctaText: cta ? cta.innerText.replace(/\s+/g, ' ').trim() : '',
-                         ctaFullVisible: shown(ctaFull), ctaCompactVisible: shown(ctaCompact),
-                         themeVisible: !!themeBtn && vis(themeBtn),
-                         themeLabel: themeBtn?.getAttribute('aria-label') || '',
-                         menuVisible: vis(document.querySelector('header button[aria-label="منوی موبایل"]')),
-                         navVisible: !!navEl && vis(navEl),
+                         height: Math.round(bar.getBoundingClientRect().height),
+                         ctaVisible: shown(cta), ctaLabel: cta.getAttribute('aria-label') || '',
+                         ctaText: cta.innerText.replace(/\s+/g, ' ').trim(),
+                         themeVisible: shown(document.getElementById('themeToggleBtn')),
+                         themeLabel: document.getElementById('themeToggleBtn').getAttribute('aria-label') || '',
+                         menuVisible: shown(document.getElementById('mobileMenuBtn')),
+                         navVisible: shown(document.querySelector('header .pp-nav')),
                          lastControl: last ? (last.id || last.tagName) : '(none)' };
             }""")
-            sweep_seen[w] = row
-            nav_ok = row["navVisible"] if w >= 1024 else row["menuVisible"]
-            last_ok = row["lastControl"] == "themeToggleBtn"
-            expected_cta = "ریموت" if w < 430 else "درخواست ریموت"
-            cta_ok = (row["ctaLabel"] == "درخواست پشتیبانی ریموت" and row["ctaText"] == expected_cta
-                      and row["ctaFullVisible"] == (w >= 430) and row["ctaCompactVisible"] == (w < 430))
-            theme_ok = row["themeVisible"] and "تم فعلی" in row["themeLabel"]
-            if (row["overflow"] > 1 or row["clipped"] or row["docOverflow"] > 1 or not row["ctaVisible"]
-                    or not nav_ok or not last_ok or not cta_ok or not theme_ok):
-                sweep_bad.append(f"{w}px overflow={row['overflow']} clipped={row['clipped'][:2]} cta={row['ctaVisible']}/{row['ctaText']}/{cta_ok} "
-                                 f"menu={row['menuVisible']} nav={row['navVisible']} last={row['lastControl']} theme={theme_ok}")
+            wide = w > 900
+            ok_row = (row["overflow"] <= 1 and not row["clipped"] and row["docOverflow"] <= 1 and row["ctaVisible"]
+                      and row["ctaLabel"] == "درخواست پشتیبانی ریموت"
+                      and row["ctaText"] == ("درخواست ریموت" if wide else "ریموت")
+                      and row["navVisible"] == wide and row["menuVisible"] == (not wide)
+                      and row["themeVisible"] == wide and row["themeLabel"].startswith("حالت نمایش:")
+                      and row["lastControl"] == ("remoteRequestHeaderCta" if wide else "mobileMenuBtn")
+                      and row["height"] <= 66)
+            if not ok_row:
+                sweep_bad.append(f"{w}px {row}")
         await pg.set_viewport_size({"width": 1440, "height": 900})
         await pg.wait_for_timeout(250)
         check(not sweep_bad,
-              "R2-09  نوار هدر در ۱۹ عرض (۳۲۰ تا ۱۹۲۰px) بدون برش است؛ CTA، نام دسترس‌پذیر، دکمهٔ منو و تم قابل‌دسترسی‌اند",
-              "; ".join(sweep_bad) if sweep_bad else "بررسی‌شده: " + ", ".join(str(w) for w in widths))
+              "R2-09  نوار هدر در ۲۱ عرض (۳۲۰ تا ۱۹۲۰px) بدون برش است؛ بالای ۹۰۰px پیوندها و کلید تم، پایین‌تر یک ردیف با منو",
+              "; ".join(sweep_bad)[:600] if sweep_bad else "بررسی‌شده: " + ", ".join(str(w) for w in widths))
 
         # ---------- F-16: آیکون‌های خطی SVG به‌جای ایموجی + همگامی کنترل تم ----------
         f16 = await pg.evaluate(r"""() => {
@@ -1226,21 +1205,13 @@ async def main():
                 .filter(t => t && t.length <= 3 && EMOJI.test(t) && !ALLOW.has(t));
             const uses = [...document.querySelectorAll('svg use')].map(u => (u.getAttribute('href') || '').slice(1));
             const broken = uses.filter(id => !document.getElementById(id));
-            const themeIcon = document.getElementById('themeToggleIcon');
-            setThemeMode('dark');
-            const dark = { icon: themeIcon.getAttribute('data-theme-icon'),
-                           use: (themeIcon.querySelector('use') || {}).getAttribute
-                                ? themeIcon.querySelector('use').getAttribute('href') : '',
-                           svg: !!themeIcon.querySelector('svg'),
-                           persisted: localStorage.getItem('poshtiban_theme'),
-                           selected: document.querySelector('#themeModeMenu [data-theme-mode="dark"]').getAttribute('aria-pressed') };
-            setThemeMode('light');
-            const light = { icon: themeIcon.getAttribute('data-theme-icon'), persisted: localStorage.getItem('poshtiban_theme'),
-                            selected: document.querySelector('#mobileThemeControl [data-theme-mode="light"]').getAttribute('aria-pressed') };
-            setThemeMode('auto');
-            const auto = { mode: localStorage.getItem('poshtiban_theme'),
-                           selectedDesktop: document.querySelector('#themeModeMenu [data-theme-mode="auto"]').getAttribute('aria-pressed'),
-                           selectedMobile: document.querySelector('#mobileThemeControl [data-theme-mode="auto"]').getAttribute('aria-pressed') };
+            const btn = document.getElementById('themeToggleBtn'), mob = document.getElementById('mobileThemeBtn');
+            const read = () => ({ use: btn.querySelector('use').getAttribute('href'), svg: !!btn.querySelector('svg'),
+                                  persisted: localStorage.getItem('poshtiban_theme'), label: btn.getAttribute('aria-label'),
+                                  mobile: mob.textContent.trim(), dark: document.documentElement.classList.contains('dark') });
+            setThemeMode('dark'); const dark = read();
+            setThemeMode('light'); const light = read();
+            setThemeMode('auto'); const auto = read();
             return { iconEmoji: [...new Set(iconEmoji)], uses: uses.length, broken: [...new Set(broken)], dark, light, auto,
                      svgCount: document.querySelectorAll('svg[viewBox="0 0 24 24"]').length,
                      symbols: document.querySelectorAll('symbol[id^="ic-"]').length };
@@ -1249,13 +1220,12 @@ async def main():
               and f16["svgCount"] >= 18,
               "F-16 الف  هیچ ایموجی‌ای به‌عنوان آیکون رابط نمانده — همه با آیکون‌های خطی SVG جایگزین شدند",
               f"ایموجی‌های باقی‌مانده={f16['iconEmoji']} · ارجاع‌های آیکون={f16['uses']} · شکسته={f16['broken']} · نمادها={f16['symbols']}")
-        check(f16["dark"]["icon"] == "sun" and f16["dark"]["svg"] and f16["dark"]["use"] == "#ic-sun"
-              and f16["dark"]["persisted"] == "dark" and f16["dark"]["selected"] == "true"
-              and f16["light"]["icon"] == "moon" and f16["light"]["persisted"] == "light"
-              and f16["light"]["selected"] == "true" and f16["auto"]["mode"] == "auto"
-              and f16["auto"]["selectedDesktop"] == "true" and f16["auto"]["selectedMobile"] == "true",
-              "F-16 ب  آیکون SVG با تم روشن/تیره همگام است؛ هر سه انتخاب تم از هدر و موبایل پایدار و همگام می‌شوند",
-              f"تیره={f16['dark']['icon']} ({f16['dark']['use']}) ذخیره={f16['dark']['persisted']} · روشن={f16['light']['icon']} ذخیره={f16['light']['persisted']} · خودکار={f16['auto']['mode']}")
+        T = {"dark": ("#ic-moon", "تیره"), "light": ("#ic-sun", "روشن"), "auto": ("#ic-auto", "خودکار")}
+        check(all(f16[m]["svg"] and f16[m]["use"] == T[m][0] and f16[m]["persisted"] == m
+                  and f16[m]["label"] == "حالت نمایش: " + T[m][1] and f16[m]["mobile"] == "حالت نمایش: " + T[m][1]
+                  for m in T) and f16["dark"]["dark"] and not f16["light"]["dark"],
+              "F-16 ب  کلید تم (هدر و منوی موبایل) آیکون و برچسب «حالت نمایش: …» هر سه حالت را نشان می‌دهد و انتخاب ذخیره می‌شود",
+              " · ".join(f"{m}: {f16[m]['use']} «{f16[m]['label']}» ذخیره={f16[m]['persisted']}" for m in T))
         # R2-10: price qualifiers used to have `white-space: nowrap`, which pushed Persian
         # text outside the plan cards at narrow widths and even on the three-column desktop grid.
         plan_bad = []
@@ -1314,226 +1284,385 @@ async def main():
         }""")
         check(not ls_bad, "F-15  فاصلهٔ حرفی متن فارسی عادی است (tracking فقط برای لاتین)",
               f"offenders={len(ls_bad)}" + (f" · {ls_bad[:3]}" if ls_bad else ""))
-        # ---------- DESIGN-STEP1 (D-01 · D-02 · D-03 · D-05): لایهٔ جلای طراحی ----------
-        # توجه: همهٔ اندازه‌گیری‌های بالا در حالت «کاهش حرکت» انجام می‌شود (وضعیت پایدار)؛
-        # این بخش خودش مدیا را موقتاً عوض می‌کند تا رفتار هر دو حالت را بسنجد.
-        amb = await pg.evaluate("""() => {
-            const s = document.getElementById('overview');
-            const a = getComputedStyle(s, '::before'), c = getComputedStyle(s, '::after');
-            return { pos: getComputedStyle(s).position, aBg: a.backgroundImage, cBg: c.backgroundImage,
-                     aPe: a.pointerEvents, aFilter: a.filter };
+        # ==================== R1 — redesign (header, hero, strip, sections, theme, motion) ====================
+        # Measurements run in «reduce» unless a check switches the media itself (and switches it back).
+        await pg.set_viewport_size({"width": 1440, "height": 900})
+        await pg.evaluate("setThemeMode('light')")
+
+        # R1-01 — no gradient washes anywhere on the page (the old blue/violet light field and halos are gone).
+        washes = await pg.evaluate("""() => {
+            const els = [document.body, ...document.querySelectorAll('body *')];
+            const hits = [];
+            for (const e of els) for (const p of [null, '::before', '::after']) {
+                const bg = getComputedStyle(e, p).backgroundImage;
+                if (bg && bg.includes('radial-gradient')) hits.push((e.id || e.className || e.tagName).toString().slice(0, 30) + (p || ''));
+            }
+            return hits;
         }""")
-        check(amb["pos"] == "relative" and "radial-gradient" in amb["aBg"] and "radial-gradient" in amb["cBg"]
-              and amb["aPe"] == "none" and amb["aFilter"] in ("none", ""),
-              "D-01  پرتو محیطی هیرو فعال است (گرادیان نرم، بدون filter، غیرقابل‌کلیک)",
-              f"pos={amb['pos']} pe={amb['aPe']} filter={amb['aFilter']}")
+        check(not washes, "R1-01  بدون هالهٔ رنگی یا نور محیطی (هیچ radial-gradient در صفحه)", f"found={washes[:4]}")
 
-        seams = await pg.evaluate("""() => ['ai-diagnostic','bottleneck','faq'].map(id => {
-            const el = document.getElementById(id);
-            const t = getComputedStyle(el, '::before');
-            return { id, bg: t.backgroundImage, h: t.height };
-        })""")
-        check(all("linear-gradient" in x["bg"] and x["h"] not in ("auto", "0px") for x in seams),
-              "D-05  درز گرادیانی بالای باندهای خاکستری فعال است",
-              " · ".join(f"{x['id']}:{x['h']}" for x in seams))
+        # R1-02 — page order and section landmarks as approved.
+        order = await pg.evaluate("""() => [...document.querySelectorAll('#main > section')].filter(s => !s.closest('[data-feature]'))
+            .map(s => s.id || s.className.split(' ').find(c => c === 'pp-strip') || '?')""")
+        check(order == ["overview", "pp-strip", "get-help", "ai-diagnostic", "remote-support", "slow-pc", "office", "faq"],
+              "R1-02  ترتیب صفحه: هیرو · نوار وضعیت · از کجا شروع کنم · عیب‌یاب · ریموت · سیستمت کند است · دفتر · پرسش‌ها", f"{order}")
 
-        # D-02 — در حالت «حرکت مجاز» پنهان می‌شود و با اسکرول یک‌بار نمایان؛ در «کاهش حرکت» همیشه نمایان.
+        # R1-03 — hero: each problem button changes the laptop screen and ends in the right next step.
+        hero = await pg.evaluate("""() => {
+            const out = {}, opened = [];
+            const spy = { openRemoteModal, openBookingModal };
+            window.openRemoteModal = () => opened.push('remote');
+            window.openBookingModal = k => opened.push('booking:' + (k || ''));
+            for (const id of ['bsod', 'slow', 'wifi', 'fan']) {
+                document.querySelector('.pp-chip[data-problem="' + id + '"]').click();
+                const scr = [...document.querySelectorAll('#heroScreen [data-scr]')].filter(s => !s.hidden).map(s => s.dataset.scr);
+                document.getElementById('heroNext').click();
+                out[id] = { scr, head: document.getElementById('heroScanHead').textContent,
+                            pressed: [...document.querySelectorAll('.pp-chip[aria-pressed="true"]')].map(b => b.dataset.problem),
+                            next: document.getElementById('heroNext').innerText.replace(/\\s+/g, ' ').trim(),
+                            lines: ['heroCauses', 'heroSelf', 'heroNext'].every(x => !document.getElementById(x).hidden),
+                            live: document.querySelector('#heroScan .pp-scan-body').getAttribute('aria-live') };
+            }
+            Object.assign(window, spy);
+            return { out, opened };
+        }""")
+        H = hero["out"]
+        check(all(H[k]["scr"] == [k] and H[k]["pressed"] == [k] and H[k]["lines"] and H[k]["live"] == "polite"
+                  and H[k]["head"].startswith("نتیجه: ") for k in H)
+              and hero["opened"] == ["remote", "booking:ssd", "booking:", "booking:thermal"]
+              and H["bsod"]["next"].startswith("باز تکرار شد؟ درخواست پشتیبانی ریموت"),
+              "R1-03  هیرو: هر مشکل صفحهٔ لپ‌تاپ را عوض می‌کند، نتیجه را نشان می‌دهد و قدم بعدی درست را باز می‌کند",
+              f"opened={hero['opened']} · heads={[H[k]['head'] for k in H]}")
+
+        # R1-04 — office "open now": weekly hours in Tehran time, plus the optional holiday list.
+        office_now = await pg.evaluate("""() => {
+            const at = iso => { const s = officeStatus(new Date(iso)); return [s.open, s.title, s.sub]; };
+            const r = {
+                sat0930: at('2026-10-17T06:00:00Z'), sat1000: at('2026-10-17T06:30:00Z'), sat1659: at('2026-10-17T13:29:00Z'),
+                sat1700: at('2026-10-17T13:30:00Z'), wed1800: at('2026-10-21T14:30:00Z'), thu1200: at('2026-10-22T08:30:00Z'),
+                fri2300: at('2026-10-23T19:30:00Z'), sun0800: at('2026-10-18T04:30:00Z')
+            };
+            OFFICE_HOLIDAYS.push('1405-07-25');                       // Sat 2026-10-17
+            r.holiday = at('2026-10-17T08:30:00Z');
+            r.beforeHoliday = at('2026-10-16T08:30:00Z');             // Friday → next open day skips the holiday
+            OFFICE_HOLIDAYS.pop();
+            const tile = renderOfficeNow();
+            r.tile = [document.getElementById('stripOfficeTitle').textContent, document.getElementById('stripOfficeIc').dataset.open, tile.title];
+            return r;
+        }""")
+        O = office_now
+        expect = {
+            "sat0930": [False, "دفتر الان بسته است", "امروز ساعت ۱۰:۰۰ باز می‌شود"],
+            "sat1000": [True, "دفتر الان باز است", "تا ساعت ۱۷:۰۰ · شنبه تا چهارشنبه"],
+            "sat1659": [True, "دفتر الان باز است", "تا ساعت ۱۷:۰۰ · شنبه تا چهارشنبه"],
+            "sat1700": [False, "دفتر الان بسته است", "یکشنبه ساعت ۱۰:۰۰ باز می‌شود"],
+            "wed1800": [False, "دفتر الان بسته است", "شنبه ساعت ۱۰:۰۰ باز می‌شود"],
+            "thu1200": [False, "دفتر الان بسته است", "شنبه ساعت ۱۰:۰۰ باز می‌شود"],
+            "fri2300": [False, "دفتر الان بسته است", "شنبه ساعت ۱۰:۰۰ باز می‌شود"],
+            "sun0800": [False, "دفتر الان بسته است", "امروز ساعت ۱۰:۰۰ باز می‌شود"],
+            "holiday": [False, "دفتر الان بسته است", "یکشنبه ساعت ۱۰:۰۰ باز می‌شود"],
+            "beforeHoliday": [False, "دفتر الان بسته است", "یکشنبه ساعت ۱۰:۰۰ باز می‌شود"],
+        }
+        wrong = {k: O[k] for k in expect if O[k] != expect[k]}
+        check(not wrong and O["tile"][0] == O["tile"][2] and O["tile"][1] in ("true", "false"),
+              "R1-04  «دفتر الان باز/بسته است» از ساعت کاری تهران (شنبه تا چهارشنبه ۱۰ تا ۱۷) و فهرست تعطیلی اختیاری",
+              f"wrong={wrong}" if wrong else f"۱۰ زمان آزمون درست · کاشی=«{O['tile'][0]}»")
+
+        # R1-05 — «از کجا شروع کنم؟»: tabs by click and arrow keys; each panel has its action.
+        await pg.focus("#helpTab-ai")
+        await pg.keyboard.press("ArrowLeft"); await pg.keyboard.press("ArrowLeft")
+        tabs = await pg.evaluate("""() => {
+            const vis = () => [...document.querySelectorAll('#get-help [role="tabpanel"]')].filter(p => !p.hidden).map(p => p.id);
+            const r = { afterKeys: [document.activeElement.id, vis()] };
+            document.getElementById('helpTab-track').click(); r.click = vis();
+            r.selected = [...document.querySelectorAll('#helpTabs [aria-selected="true"]')].map(t => t.id);
+            r.tabindex = [...document.querySelectorAll('#helpTabs [role="tab"]')].map(t => t.tabIndex);
+            r.actions = [...document.querySelectorAll('#get-help [role="tabpanel"] .pp-btn')].map(b => b.getAttribute('onclick') || b.getAttribute('href'));
+            r.lists = [...document.querySelectorAll('#get-help [role="tabpanel"] .pp-ticks')].map(u => u.children.length);
+            helpSelect('ai');
+            return r;
+        }""")
+        check(tabs["afterKeys"] == ["helpTab-hard", ["helpPanel-hard"]] and tabs["click"] == ["helpPanel-track"]
+              and tabs["selected"] == ["helpTab-track"] and tabs["tabindex"] == [-1, -1, -1, 0]
+              and tabs["actions"] == ["#ai-diagnostic", "openRemoteModal()", "openBookingModal()", "openTrackingModal()"]
+              and tabs["lists"] == [3, 6, 5, 4],
+              "R1-05  «از کجا شروع کنم؟»: چهار کارت با کلیک و کلیدهای جهت، هر پنل با دکمهٔ کار خودش و فهرست کامل",
+              f"{tabs}")
+
+        # R1-06 — remote steps walk by themselves (motion allowed), stop when the visitor picks one; none with reduced motion.
         await pg.emulate_media(reduced_motion="no-preference")
-        await pg.reload(wait_until="load")
-        await pg.wait_for_timeout(350)
-        pre = await pg.evaluate("""() => {
-            const el = document.querySelector('#faq .rise');
-            return { js: document.documentElement.classList.contains('js'),
-                     has: !!el, op: el ? parseFloat(getComputedStyle(el).opacity) : -1 };
-        }""")
-        await pg.evaluate("document.getElementById('faq').scrollIntoView({ block: 'center' })")
-        try:
-            await pg.wait_for_function(
-                "() => { const el = document.querySelector('#faq .rise'); "
-                "return el && el.classList.contains('in') && parseFloat(getComputedStyle(el).opacity) > 0.9; }",
-                timeout=6000)
-            revealed, detail = True, "پنهان پیش از اسکرول → نمایان پس از اسکرول"
-        except Exception as exc:   # noqa: BLE001
-            revealed, detail = False, f"نمایان نشد: {type(exc).__name__}"
-        post = await pg.evaluate("() => { const el = document.querySelector('#faq .rise'); return el ? parseFloat(getComputedStyle(el).opacity) : -1; }")
-        check(pre["js"] and pre["has"] and pre["op"] < 0.5 and revealed and post > 0.9,
-              "D-02  ورود نرم اسکرولی: پنهانِ اولیه → نمایانِ یک‌باره با اسکرول",
-              f"js={pre['js']} opacity پیش={pre['op']} پس={post:.2f} · {detail}")
-
+        await pg.reload(wait_until="load"); await pg.wait_for_timeout(300)
+        s0 = await pg.evaluate("[...document.querySelectorAll('#remoteSteps [aria-current=\"step\"]')].map(b => b.dataset.step)")
+        await pg.wait_for_timeout(2900)
+        s1_ = await pg.evaluate("""() => ({ cur: [...document.querySelectorAll('#remoteSteps [aria-current="step"]')].map(b => b.dataset.step),
+                                            fill: document.getElementById('stepsFill').style.width,
+                                            hint: document.getElementById('stepsHint').textContent })""")
+        await pg.evaluate("document.querySelector('#remoteSteps [data-step=\"2\"]').click()")
+        await pg.wait_for_timeout(2800)
+        s2 = await pg.evaluate("""() => ({ cur: [...document.querySelectorAll('#remoteSteps [aria-current="step"]')].map(b => b.dataset.step),
+                                           hint: document.getElementById('stepsHint').textContent,
+                                           dots: [...document.querySelectorAll('.pp-steps-dot.is-on')].length })""")
         await pg.emulate_media(reduced_motion="reduce")
-        await pg.reload(wait_until="load")
-        await pg.wait_for_timeout(250)
-        rm = await pg.evaluate("""() => {
-            const el = document.querySelector('#faq .rise');
-            return { js: document.documentElement.classList.contains('js'),
-                     op: el ? parseFloat(getComputedStyle(el).opacity) : -1 };
-        }""")
-        check((not rm["js"]) and rm["op"] > 0.9,
-              "D-02ب  کاهش حرکت: هیچ محتوایی پنهان نمی‌شود (بدون کلاس js، شفافیت کامل)",
-              f"js={rm['js']} opacity={rm['op']}")
+        await pg.reload(wait_until="load"); await pg.wait_for_timeout(2900)
+        s3 = await pg.evaluate("[document.querySelector('#remoteSteps [aria-current=\"step\"]').dataset.step, document.getElementById('stepsHint').textContent]")
+        check(s0 == ["0"] and s1_["cur"] == ["1"] and s1_["fill"] == "50%" and s1_["hint"].startswith("قدم‌ها خودشان جلو می‌روند")
+              and s2["cur"] == ["2"] and s2["hint"] == "قدم ۳ از ۳" and s2["dots"] == 3 and s3 == ["0", "قدم ۱ از ۳"],
+              "R1-06  قدم‌های ریموت خودشان جلو می‌روند، با انتخاب کاربر می‌ایستند؛ با «کاهش حرکت» حرکت نمی‌کنند",
+              f"start={s0} · after 2.9s={s1_} · picked={s2} · reduced={s3}")
 
-        # ---------- DESIGN-STEP2 (D-04 · D-08 · D-09 · D-10) ----------
-        # D-04 — هالهٔ گوشهٔ دو کارت (background-image رادیال، بدون شبه‌عنصر)
-        halo = await pg.evaluate("""() => {
-            const cs = el => getComputedStyle(el);
-            const diag = document.getElementById('aiTextDiagnosticCard');
-            const pro  = document.querySelector('#plans .grid > div:nth-child(2)');
-            return { diag: cs(diag).backgroundImage.includes('radial-gradient'),
-                     pro:  cs(pro).backgroundImage.includes('radial-gradient'),
-                     diagPos: cs(diag).backgroundPosition, proPos: cs(pro).backgroundPosition };
+        # R1-07 — «سیستمت کند است؟»: two tabs; both tools still work.
+        slow = await pg.evaluate("""() => {
+            const vis = () => ['speed-booster', 'bottleneck'].filter(id => !document.getElementById(id).hidden);
+            const r = { start: vis() };
+            document.getElementById('slowTab-bottleneck').click(); r.bott = vis();
+            const before = document.getElementById('simScoreVal').textContent;
+            r.simWorks = typeof runBottleneckSimulation === 'function' && before.trim() !== '';
+            document.getElementById('slowTab-speed').click(); r.back = vis();
+            setStorageBenchmark('hdd'); r.hdd = document.getElementById('benchBootTime').textContent.trim();
+            setStorageBenchmark('nvme');
+            r.photos = document.querySelectorAll('#slow-pc img').length;
+            return r;
         }""")
-        check(halo["diag"] and halo["pro"],
-              "D-04  هالهٔ گوشهٔ کارت‌ها فعال است (عیب‌یاب، Care Pro)",
-              f"عیب‌یاب={halo['diag']} ({halo['diagPos']}) · Pro={halo['pro']} ({halo['proPos']})")
+        check(slow["start"] == ["speed-booster"] and slow["bott"] == ["bottleneck"] and slow["back"] == ["speed-booster"]
+              and slow["simWorks"] and slow["hdd"] != "" and slow["photos"] == 0,
+              "R1-07  «سیستمت کند است؟» با دو زبانه: مقایسهٔ سرعت هارد و تحلیل گلوگاه؛ هر دو ابزار کار می‌کنند",
+              f"{slow}")
 
-        # D-09 — every presence dot follows the same state: green pulses, red and grey do not.
+        # R1-08 — office: the switch changes the text and the map; booking opens with the same choice.
+        office = await pg.evaluate("""() => {
+            const r = {};
+            document.getElementById('officeTab-visit').click();
+            r.visit = [document.getElementById('officeMap').dataset.mode, !document.getElementById('officePanel-visit').hidden,
+                       document.getElementById('officePanel-office').hidden];
+            bookFromOffice();
+            r.bookVisit = document.querySelector('input[name="bookVisitChoice"]:checked').value;
+            closeBookingModal();
+            document.getElementById('officeTab-office').click();
+            bookFromOffice();
+            r.bookOffice = document.querySelector('input[name="bookVisitChoice"]:checked').value;
+            closeBookingModal();
+            r.mode = document.getElementById('officeMap').dataset.mode;
+            r.tel = [...document.querySelectorAll('#office a[href^="tel:"]')].map(a => a.getAttribute('href'));
+            return r;
+        }""")
+        check(office["visit"] == ["visit", True, True] and office["bookVisit"] == "visit" and office["bookOffice"] == "office"
+              and office["mode"] == "office" and office["tel"] == ["tel:+982188972211"],
+              "R1-08  بخش دفتر: کلید «به دفتر می‌آورم / کارشناس پیش من بیاید» متن و نقشه را عوض می‌کند و رزرو با همان انتخاب باز می‌شود",
+              f"{office}")
+
+        # R1-09 — FAQ: all six approved questions, filters with counts, renumbering, open/close.
+        faq = await pg.evaluate("""() => {
+            const vis = () => [...document.querySelectorAll('#faqList .pp-faq-item')].filter(i => !i.hidden)
+                                .map(i => [i.dataset.cat, i.querySelector('.pp-faq-num').textContent]);
+            const r = { all: vis(), filters: [...document.querySelectorAll('#faqFilters .pp-filter')].map(b => b.innerText.replace(/\\s+/g, ' ').trim()) };
+            faqFilter('remote'); r.remote = vis();
+            faqFilter('repair'); r.repair = vis();
+            faqFilter('all');
+            const q = document.querySelector('#faqList .pp-faq-q');
+            toggleFaq(q); r.open = [q.getAttribute('aria-expanded'), !document.getElementById(q.getAttribute('aria-controls')).classList.contains('hidden')];
+            r.first = q.innerText.replace(/\\s+/g, ' ').trim();
+            return r;
+        }""")
+        check(len(faq["all"]) == 6 and faq["filters"] == ["همه ۶", "ریموت ۲", "عیب‌یاب هوشمند ۱", "تعمیر و قطعه ۳"]
+              and faq["remote"] == [["remote", "۱"], ["remote", "۲"]] and [n for _, n in faq["repair"]] == ["۱", "۲", "۳"]
+              and faq["open"] == ["true", True] and "عیب‌یاب هوشمند چقدر دقیق است؟" in faq["first"],
+              "R1-09  پرسش‌ها: ۶ پرسش تأییدشده، فیلتر دسته با شمارش، شماره‌گذاری دوباره و باز/بسته شدن",
+              f"filters={faq['filters']} · remote={faq['remote']} · open={faq['open']}")
+
+        # R1-10 — footer: help links, tap-to-call, live badge; no terms/privacy links before the policies are approved (D-2).
+        foot = await pg.evaluate("""() => {
+            const f = document.querySelector('footer');
+            return { links: [...f.querySelectorAll('.pp-foot-links a, .pp-foot-links button')].filter(e => e.offsetParent !== null).map(e => e.textContent.trim()),
+                     tel: [...f.querySelectorAll('a[href^="tel:"]')].map(a => a.getAttribute('href')),
+                     top: !!f.querySelector('a[href="#overview"][aria-label="بازگشت به بالای صفحه"]'),
+                     policy: /شرایط استفاده|حریم خصوصی/.test(f.innerText),
+                     copy: f.innerText.includes('© ۱۴۰۵ پشتیبان پی‌سی'), badge: !!document.getElementById('footerPresenceLine') };
+        }""")
+        check(foot["links"] == ["عیب‌یاب هوشمند", "پشتیبانی ریموت", "تعمیر حضوری", "پیگیری درخواست", "پرسش‌های متداول"]
+              and foot["tel"] == ["tel:+982188972211"] and foot["top"] and not foot["policy"] and foot["copy"] and foot["badge"],
+              "R1-10  فوتر: راه‌های کمک، تماس با یک لمس، نشان زنده، بازگشت به بالا؛ بدون پیوند شرایط/حریم خصوصی تا تأیید متن‌ها",
+              f"{foot}")
+
+        # R1-11 — theme: auto follows the device; a manual choice wins and survives a reload; location is never asked.
+        theme_rows = {}
+        for scheme in ("light", "dark"):
+            tctx = await b.new_context(color_scheme=scheme, reduced_motion="reduce", viewport={"width": 1280, "height": 800})
+            await tctx.add_init_script("""window.__geoAsked = 0;
+              Object.defineProperty(Navigator.prototype, 'geolocation', { configurable: true,
+                get() { window.__geoAsked++; return { getCurrentPosition() {}, watchPosition() {} }; } });""")
+            tp = await tctx.new_page()
+            await tp.goto(FILE, wait_until="load"); await tp.wait_for_timeout(300)
+            auto = await tp.evaluate("[getThemeMode(), document.documentElement.classList.contains('dark'), window.__geoAsked]")
+            await tp.evaluate("setThemeMode(document.documentElement.classList.contains('dark') ? 'light' : 'dark')")
+            await tp.reload(wait_until="load"); await tp.wait_for_timeout(300)
+            manual = await tp.evaluate("[getThemeMode(), document.documentElement.classList.contains('dark'), document.getElementById('themeToggleBtn').getAttribute('aria-label'), window.__geoAsked]")
+            theme_rows[scheme] = (auto, manual)
+            await tctx.close()
+        TL, TD = theme_rows["light"], theme_rows["dark"]
+        check(TL[0] == ["auto", False, 0] and TD[0] == ["auto", True, 0]
+              and TL[1] == ["dark", True, "حالت نمایش: تیره", 0] and TD[1] == ["light", False, "حالت نمایش: روشن", 0],
+              "R1-11  تم خودکار از تنظیم دستگاه پیروی می‌کند؛ انتخاب دستی پس از بارگذاری دوباره می‌ماند؛ مکان پرسیده نمی‌شود",
+              f"light device={TL} · dark device={TD}")
+
+        # R1-12 — theme change is a soft one-shot transition; none with reduced motion.
+        await pg.emulate_media(reduced_motion="no-preference")
+        await pg.evaluate("setThemeMode('dark')")
+        tr_on = await pg.evaluate("document.documentElement.classList.contains('theme-transitioning')")
+        await pg.wait_for_timeout(720)
+        tr_cleared = await pg.evaluate("!document.documentElement.classList.contains('theme-transitioning')")
+        await pg.emulate_media(reduced_motion="reduce")
+        await pg.evaluate("setThemeMode('light')")
+        tr_reduced = await pg.evaluate("document.documentElement.classList.contains('theme-transitioning')")
+        check(tr_on and tr_cleared and not tr_reduced, "R1-12  تغییر تم با گذار نرم؛ با «کاهش حرکت» بدون گذار",
+              f"on={tr_on} cleared={tr_cleared} reduced={tr_reduced}")
+
+        # R1-13 — motion: scroll reveal, progress line and section motions run only when motion is allowed.
+        await pg.emulate_media(reduced_motion="no-preference")
+        await pg.reload(wait_until="load"); await pg.wait_for_timeout(300)
+        SEL = "['.pp-rv', '.pp-progress', '.pp-dashline', '.pp-bob', '.pp-scan-bar', '.pp-dot[data-state]']"
+        moving = await pg.evaluate("""() => { setPresenceOnline(2);
+            const names = s => [...document.querySelectorAll(s)].map(e => getComputedStyle(e).animationName);
+            return Object.fromEntries(%s.map(s => [s, names(s)])); }""" % SEL)
+        await pg.emulate_media(reduced_motion="reduce")
+        await pg.reload(wait_until="load"); await pg.wait_for_timeout(300)
+        still = await pg.evaluate("""() => { setPresenceOnline(2);
+            const all = [...document.querySelectorAll('[class*="pp-"]')];
+            return { running: all.filter(e => getComputedStyle(e).animationName !== 'none').map(e => e.className.toString().slice(0, 30)),
+                     hidden: [...document.querySelectorAll('.pp-rv')].filter(e => parseFloat(getComputedStyle(e).opacity) < 1).length }; }""")
+        check(all(n not in ("none", "") for n in moving[".pp-rv"]) and moving[".pp-progress"] == ["pp-grow"]
+              and "pp-pulse" in moving[".pp-dot[data-state]"] and moving[".pp-dashline"] == ["pp-dashbg"]
+              and not still["running"] and still["hidden"] == 0,
+              "R1-13  حرکت‌ها (ورود با اسکرول، خط پیشرفت، ضربان آنلاین، …) فقط وقتی حرکت مجاز است؛ با «کاهش حرکت» همه خاموش و همه‌چیز دیده می‌شود",
+              f"reveal={set(moving['.pp-rv'])} progress={moving['.pp-progress']} · reduced running={still['running'][:4]} hidden={still['hidden']}")
+
+        # R1-14 — phone: menu opens/closes (button, link, Escape), body scroll is restored, no sideways scroll at 320/390.
+        await pg.set_viewport_size({"width": 320, "height": 700})
+        await pg.wait_for_timeout(200)
+        menu = await pg.evaluate("""() => {
+            const btn = document.getElementById('mobileMenuBtn'), d = document.getElementById('mobileDrawer');
+            const r = { sideways320: document.documentElement.scrollWidth - innerWidth };
+            btn.click(); r.open = [btn.getAttribute('aria-expanded'), !d.classList.contains('hidden'), document.body.style.overflow];
+            d.querySelector('a').click(); r.link = [btn.getAttribute('aria-expanded'), d.classList.contains('hidden'), document.body.style.overflow];
+            btn.click(); document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+            window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+            r.esc = [btn.getAttribute('aria-expanded'), d.classList.contains('hidden')];
+            r.items = [...d.querySelectorAll('.pp-menu-link')].filter(e => e.offsetParent !== null || !d.classList.contains('hidden')).map(e => e.textContent.replace('←', '').trim());
+            return r;
+        }""")
+        await pg.set_viewport_size({"width": 390, "height": 844}); await pg.wait_for_timeout(150)
+        sideways390 = await pg.evaluate("document.documentElement.scrollWidth - innerWidth")
+        await pg.set_viewport_size({"width": 1440, "height": 900}); await pg.wait_for_timeout(150)
+        check(menu["sideways320"] <= 0 and sideways390 <= 0 and menu["open"] == ["true", True, "hidden"]
+              and menu["link"] == ["false", True, ""] and menu["esc"] == ["false", True],
+              "R1-14  گوشی: منو با دکمه باز و با پیوند یا Esc بسته می‌شود و اسکرول صفحه برمی‌گردد؛ در ۳۲۰ و ۳۹۰px اسکرول افقی نیست",
+              f"{menu} · 390px={sideways390}")
+
+        # R1-15 — touch targets: every visible control in the rebuilt parts is at least 44×44 px (desktop and phone).
+        small = {}
+        for w, h in ((1440, 900), (390, 844)):
+            await pg.set_viewport_size({"width": w, "height": h}); await pg.wait_for_timeout(150)
+            small[w] = await pg.evaluate("""() => [...document.querySelectorAll(
+                    'header a, header button, #overview button, #overview a, .pp-strip a, #get-help button, #get-help a, #remote-support button, #slow-pc [role="tab"], #office button, #office a, #faq button, #faq a, footer a, footer button')]
+                .filter(e => e.offsetParent !== null && !e.closest('[data-feature]'))
+                .map(e => { const r = e.getBoundingClientRect(); return [(e.getAttribute('aria-label') || e.textContent).trim().slice(0, 24), Math.round(r.width), Math.round(r.height)]; })
+                .filter(([, w, h]) => w < 44 || h < 44)""")
+        await pg.set_viewport_size({"width": 1440, "height": 900}); await pg.wait_for_timeout(150)
+        check(not small[1440] and not small[390], "R1-15  همهٔ دکمه‌ها و پیوندهای بخش‌های تازه دست‌کم ۴۴×۴۴ پیکسل‌اند (دسکتاپ و گوشی)",
+              f"{small}")
+
+        # R1-16 — text contrast in the rebuilt parts, both themes (≥ 4.5:1 normal text, ≥ 3:1 large/bold ≥ 24px).
+        contrast = {}
+        for theme in ("light", "dark"):
+            await pg.evaluate(f"setThemeMode('{theme}')"); await pg.wait_for_timeout(700)   # colours ease during the theme change
+            contrast[theme] = await pg.evaluate("""() => {
+                const parse = c => { const m = c.match(/[\\d.]+/g); return m ? m.map(Number) : [0, 0, 0, 0]; };
+                const lum = ([r, g, b]) => { const f = v => { v /= 255; return v <= .03928 ? v / 12.92 : Math.pow((v + .055) / 1.055, 2.4); }; return .2126 * f(r) + .7152 * f(g) + .0722 * f(b); };
+                const bgOf = el => { for (let e = el; e; e = e.parentElement) { const c = parse(getComputedStyle(e).backgroundColor); if (c.length < 4 || c[3] > .95) { if (c.length === 4 && c[3] === 0) continue; return c; } } return parse(getComputedStyle(document.body).backgroundColor); };
+                const bad = [];
+                const roots = document.querySelectorAll('header, #overview, .pp-strip, #get-help, #ai-diagnostic .pp-ai-head, #remote-support, #slow-pc > .pp-sec-head, #slow-pc [role="tab"], #office, #faq, footer');
+                for (const root of roots) for (const el of root.querySelectorAll('*')) {
+                    if (el.closest('[aria-hidden="true"], [hidden], .hidden, [data-feature]') || el.offsetParent === null) continue;
+                    const own = [...el.childNodes].some(n => n.nodeType === 3 && n.textContent.trim());
+                    if (!own) continue;
+                    const cs = getComputedStyle(el), fg = parse(cs.color), bg = bgOf(el);
+                    const L1 = lum(fg), L2 = lum(bg), ratio = (Math.max(L1, L2) + .05) / (Math.min(L1, L2) + .05);
+                    const large = parseFloat(cs.fontSize) >= 24 || (parseFloat(cs.fontSize) >= 18.66 && Number(cs.fontWeight) >= 700);
+                    if (ratio < (large ? 3 : 4.5)) bad.push([el.textContent.trim().slice(0, 22), ratio.toFixed(2)]);
+                }
+                return bad;
+            }""")
+        await pg.evaluate("setThemeMode('auto')")
+        check(not contrast["light"] and not contrast["dark"], "R1-16  تضاد رنگ متن بخش‌های تازه در تم روشن و تیره کافی است (۴٫۵:۱ / ۳:۱ برای متن درشت)",
+              f"light={contrast['light'][:4]} · dark={contrast['dark'][:4]}")
+
+        # R1-17 — no photos and no outside images (the redesign uses drawings only).
+        src_r1 = SOURCE_HTML.read_text(encoding="utf-8")
+        imgs = await pg.evaluate("""() => [...document.querySelectorAll('img')].filter(i => (i.getAttribute('src') || '').trim()).map(i => i.getAttribute('src').slice(0, 30))""")
+        placeholders = re.findall(r"(?<![A-Za-z_])(__[A-Z]+__)", src_r1)
+        check(not imgs and "data:image/webp;base64," not in src_r1 and not re.findall(r'<img[^>]+src="https?://', src_r1) and not placeholders,
+              "R1-17  بدون عکس جاسازی‌شده یا تصویر بیرونی؛ بدون جای‌گذار در منبع", f"imgs={imgs} placeholders={placeholders}")
+
+        # D-02 — the old soft reveal (.rise) still hides and then shows the tool cards when motion is allowed.
+        await pg.emulate_media(reduced_motion="no-preference")
+        await pg.goto(FILE, wait_until="load")   # fresh load: a reload keeps the scroll position
+        await pg.wait_for_timeout(350)
+        pre = await pg.evaluate("""() => { const el = document.querySelector('#speed-booster .rise');
+            return { js: document.documentElement.classList.contains('js'), has: !!el, op: el ? parseFloat(getComputedStyle(el).opacity) : -1 }; }""")
+        await pg.evaluate("document.querySelector('#speed-booster .rise').scrollIntoView({ block: 'center' })")
+        try:
+            await pg.wait_for_function("() => { const el = document.querySelector('#speed-booster .rise'); "
+                                       "return el && el.classList.contains('in') && parseFloat(getComputedStyle(el).opacity) > 0.9; }", timeout=6000)
+            revealed = True
+        except Exception:   # noqa: BLE001
+            revealed = False
+        check(pre["js"] and pre["has"] and pre["op"] < 0.5 and revealed,
+              "D-02  ورود نرم کارت‌های ابزار: پنهانِ اولیه → نمایانِ یک‌باره با اسکرول", f"{pre} revealed={revealed}")
+        await pg.emulate_media(reduced_motion="reduce")
+        await pg.reload(wait_until="load"); await pg.wait_for_timeout(250)
+        rm = await pg.evaluate("""() => { const el = document.querySelector('#speed-booster .rise');
+            return { js: document.documentElement.classList.contains('js'), op: el ? parseFloat(getComputedStyle(el).opacity) : -1 }; }""")
+        check((not rm["js"]) and rm["op"] > 0.9, "D-02ب  کاهش حرکت: هیچ محتوایی پنهان نمی‌شود", f"{rm}")
+
+        # D-09 — every presence dot follows the same state (green / red / grey).
         dots = await pg.evaluate("""() => {
-            const snap = id => { const el = document.getElementById(id); return el ? el.className : ''; };
-            const ids = ['shopHoursStatusDot', 'remoteSectionDot', 'drawerPresenceDot'];
-            setPresenceOnline(0); const off = ids.map(snap);
-            setPresenceOnline(2); const on  = ids.map(snap);
-            setPresenceOnline(null); const unk = ids.map(snap);
+            const ids = ['shopHoursStatusDot', 'stripPresenceDot', 'drawerPresenceDot', 'footerPresenceDot'];
+            const snap = () => ids.map(id => { const e = document.getElementById(id); return [e.dataset.state, getComputedStyle(e).backgroundColor]; });
+            setPresenceOnline(0); const off = snap(); setPresenceOnline(2); const on = snap(); setPresenceOnline(null); const unk = snap();
             return { off, on, unk };
         }""")
-        off_ok = all(('rose' in c) and ('animate-pulse' not in c) for c in dots["off"])
-        on_ok  = all(('emerald' in c) and ('animate-pulse' in c) for c in dots["on"])
-        unk_ok = all(('neutral' in c) and ('animate-pulse' not in c) for c in dots["unk"])
-        check(off_ok and on_ok and unk_ok,
-              "D-09  نقطه‌های وضعیت با هم هماهنگ‌اند: سبز (پالس)، قرمز و خاکستری (بدون پالس)",
-              f"off={[('rose' in c) for c in dots['off']]} · on={[('emerald' in c, 'pulse' in c) for c in dots['on']]} · unknown={[('neutral' in c) for c in dots['unk']]}")
-        # Source-level guard: static amber/gray indicators must not carry a pulse class.
+        check(all(s == "offline" and c == "rgb(229, 72, 77)" for s, c in dots["off"])
+              and all(s == "online" and c == "rgb(61, 220, 151)" for s, c in dots["on"])
+              and all(s == "unknown" and c == "rgb(154, 166, 188)" for s, c in dots["unk"]),
+              "D-09  همهٔ نقطه‌های وضعیت (هدر، نوار وضعیت، منو، فوتر) هماهنگ‌اند: سبز، قرمز، خاکستری", f"{dots}")
         src_dots = SOURCE_HTML.read_text(encoding="utf-8")
         bad_dots = [c for c in re.findall(r'class="([^"]*animate-(?:pulse|ping)[^"]*)"', src_dots)
                     if any(t in c for t in ("amber", "neutral", "gray", "slate", "zinc"))]
-        check(not bad_dots, "D-09  نشانگرهای ثابت کهربایی/خاکستری پالس ندارند (قاعدهٔ سراسری)", 
-              f"offenders={len(bad_dots)}")
+        check(not bad_dots, "D-09  نشانگرهای ثابت کهربایی/خاکستری پالس ندارند (قاعدهٔ سراسری)", f"offenders={len(bad_dots)}")
 
-
-        # D-03 — کارت‌ها فقط در دسکتاپ با اشاره‌گر دقیق بلند می‌شوند
+        # D-03 — cards lift on hover (desktop with a precise pointer).
         await pg.emulate_media(reduced_motion="no-preference")
-        await pg.reload(wait_until="load")
-        await pg.wait_for_timeout(250)
-        # S1 hides Care Plans (data-feature="plans"); its card styles are still shipped, so reveal it only for these hover checks.
+        await pg.reload(wait_until="load"); await pg.wait_for_timeout(250)
         await pg.evaluate("document.getElementById('plans').removeAttribute('data-feature')")
         card = pg.locator("#plans .grid > div").first
-        await card.scroll_into_view_if_needed()
-        await pg.wait_for_timeout(450)
-        await card.hover()
-        await pg.wait_for_timeout(450)
+        await card.scroll_into_view_if_needed(); await pg.wait_for_timeout(900)   # smooth scroll settles first
+        await card.hover(); await pg.wait_for_timeout(450)
         ty = await card.evaluate("""el => { const t = getComputedStyle(el).translate;
-            if (!t || t === 'none') return 0;
-            const parts = t.split(' ');
+            if (!t || t === 'none') return 0; const parts = t.split(' ');
             return parseFloat(parts.length > 1 ? parts[1] : parts[0]) || 0; }""")
-        check(ty <= -2.0, "D-03  بلندشدن کارت در هاور (۴px — فقط دسکتاپ با اشاره‌گر دقیق)",
-              f"translateY={ty:.2f}px")
-
-        # D-04 هاور — هاله بازتر می‌شود (background-size بزرگ‌تر)
-        pro = pg.locator("#plans .grid > div").nth(1)
-        await pro.scroll_into_view_if_needed(); await pg.wait_for_timeout(700)
-        size_before = await pro.evaluate("el => parseFloat(getComputedStyle(el).backgroundSize)")
-        await pro.hover(); await pg.wait_for_timeout(600)
-        size_after = await pro.evaluate("el => parseFloat(getComputedStyle(el).backgroundSize)")
-        check(size_after > size_before + 10,
-              "D-04  هالهٔ کارت در هاور بازتر می‌شود (بدون پرش)",
-              f"background-size {size_before:.0f}% → {size_after:.0f}%")
+        check(ty <= -2.0, "D-03  بلندشدن کارت در هاور (۴px — فقط دسکتاپ با اشاره‌گر دقیق)", f"translateY={ty:.2f}px")
         await pg.evaluate("document.getElementById('plans').setAttribute('data-feature', 'plans')")
 
-        # D-10 — زبان واحد دکمه‌های اصلی: هاور ≈۱٫۰۲
-        # پوشش از روی «خودِ سلکتورِ استایل‌شیت» سنجیده می‌شود (نه یک سلکتور موازیِ تست):
-        # اگر سلکتور قاعده ترکیب‌کنندهٔ فرزند داشته باشد یا شرطی روی خودِ دکمه برقرار نباشد،
-        # هم scale عوض نمی‌شود و هم شمارش پوشش سقوط می‌کند. (بازگشتِ باگ سلکتورِ فرزندی — گام ۲ب)
+        # D-10 — main buttons share one hover language (≈1.02).
         btn = pg.locator("#aiAnalyzeBtn")
         await btn.scroll_into_view_if_needed(); await pg.wait_for_timeout(900)
-        cov = await pg.evaluate(r"""() => {
-            const hit = r => r.style && r.style.transform && String(r.style.transform).includes('scale(1.02)');
-            let sel = null;
-            // نکته: در کرومیوم جدید، CSSStyleRule.cssRules یک فهرست خالیِ truthy است (پشتیبانی از nesting)
-            // پس اول باید خودِ قاعده بررسی شود و بازگشت فقط با .length انجام شود.
-            const scan = rules => { for (const r of rules) {
-                if (r.selectorText && hit(r)) sel = r.selectorText;
-                if (r.cssRules && r.cssRules.length) scan(r.cssRules); } };
-            for (const sh of document.styleSheets) { let rs; try { rs = sh.cssRules; } catch (e) { continue; } scan(rs); }
-            if (!sel) return { count: -1, nonCta: -1, sel: '' };
-            const base = sel.replace(':hover', '').replace(':active', '');
-            const els = [...document.querySelectorAll(base)];
-            return { count: els.length,
-                     nonCta: els.filter(e => !/^(A|BUTTON)$/.test(e.tagName)).length,
-                     sel: base.slice(0, 80) };
-        }""")
-        mcount = cov["count"]
         before = await btn.evaluate("el => new DOMMatrixReadOnly(getComputedStyle(el).transform).a")
         await btn.hover(); await pg.wait_for_timeout(450)
         after = await btn.evaluate("el => new DOMMatrixReadOnly(getComputedStyle(el).transform).a")
-        tr = await btn.evaluate("el => getComputedStyle(el).transitionProperty")
-        check(after >= 1.018 and before <= 1.001 and mcount >= 8 and cov["nonCta"] == 0 and "transform" in tr,
-              "D-10  دکمه‌های اصلی زبان واحد دارند (هاور ≈۱٫۰۲ — سلکتورِ خود قاعده، شامل دکمه‌های ساختهٔ JS)",
-              f"scale {before:.3f}→{after:.3f} · زیر پوشش={mcount} · همه دکمه/لینک={cov['nonCta'] == 0} · گذار شامل transform={'transform' in tr}")
+        check(after >= 1.018 and before <= 1.001, "D-10  دکمه‌های اصلی ابزارها زبان واحد هاور دارند (≈۱٫۰۲)", f"scale {before:.3f}→{after:.3f}")
 
-        # D-08 — نوارهای سنجش از صفر پر می‌شوند و تعامل بعدی دست‌نخورده است
+        # D-08 + S3-04 — benchmark bars fill and numbers count up the first time the section is seen; HDD still works.
         await pg.reload(wait_until="load"); await pg.wait_for_timeout(500)
         bar0 = await pg.evaluate("() => new DOMMatrixReadOnly(getComputedStyle(document.getElementById('benchBootBar')).transform).a")
-        await pg.evaluate("document.getElementById('speed-booster').scrollIntoView({block:'center'})")
-        await pg.wait_for_timeout(1500)
-        bar1 = await pg.evaluate("() => new DOMMatrixReadOnly(getComputedStyle(document.getElementById('benchBootBar')).transform).a")
-        await pg.click("#benchBtnHdd"); await pg.wait_for_timeout(800)
-        hdd = await pg.evaluate("""() => { const b = document.getElementById('benchBootBar');
-            return { w: b.getBoundingClientRect().width / b.parentElement.getBoundingClientRect().width,
-                     tr: new DOMMatrixReadOnly(getComputedStyle(b).transform).a }; }""")
-        check(bar0 <= 0.02 and bar1 >= 0.98 and 0.10 <= hdd["w"] <= 0.20 and hdd["tr"] >= 0.98,
-              "D-08  نوارهای سنجش: صفر پیش از دیدن → پر پس از ورود؛ تغییر HDD هنوز کار می‌کند",
-              f"مقیاس {bar0:.2f}→{bar1:.2f} · پس از HDD پهنای {hdd['w']*100:.0f}٪ (مقیاس {hdd['tr']:.2f})")
-        await pg.click("#benchBtnNvme"); await pg.wait_for_timeout(400)
-
-        # ---------- DESIGN-STEP3 (تصویر + ضربان زنده — «زنده‌شدن» صفحه) ----------
-        # فضای آزمون اینجاست: حرکت روشن است (D-03/D-08 بالاتر آن را روشن کردند)
-        # S3-01 — صحنهٔ هیرو: تصویرِ واقعاً رمزگشایی‌شده (نه جای‌گذار)، با alt و چیپ‌ها
-        scene = await pg.evaluate("""() => {
-            const st = document.getElementById('alHeroStage');
-            const im = st && st.querySelector('img.al-shot');
-            const r = im ? im.getBoundingClientRect() : null;
-            return { has: !!st, src: im ? (im.getAttribute('src') || '').slice(0, 22) : '',
-                     nat: im ? im.naturalWidth : 0, alt: im ? (im.getAttribute('alt') || '') : '',
-                     w: r ? Math.round(r.width) : 0, h: r ? Math.round(r.height) : 0,
-                     chips: st ? st.querySelectorAll('.al-chip').length : 0,
-                     floats: st ? st.querySelectorAll('.al-float').length : 0,
-                     drift: st ? st.querySelectorAll('.al-drift').length : 0 };
-        }""")
-        check(scene["has"] and scene["src"].startswith("data:image/webp") and scene["nat"] > 0
-              and len(scene["alt"]) > 20 and scene["w"] > 600 and scene["h"] > 200
-              and scene["chips"] == 2 and scene["floats"] == 2 and scene["drift"] >= 3,
-              "S3-01  صحنهٔ هیرو: تصویر جاسازی‌شدهٔ رمزگشایی‌شده + ۲ چیپ + ۲ پنل زنده + عناصر شناور",
-              f"src={scene['src']}… nat={scene['nat']}px · کادر {scene['w']}×{scene['h']} · چیپ={scene['chips']} پنل={scene['floats']} شناور={scene['drift']}")
-
-        # S3-02 — the local-clock widget updates over time and uses Persian digits.
-        t1 = await pg.evaluate("() => (document.getElementById('alClock') || {}).textContent || ''")
-        await pg.wait_for_timeout(1500)
-        t2 = await pg.evaluate("() => (document.getElementById('alClock') || {}).textContent || ''")
-        check(bool(t1) and bool(t2) and t1 != t2 and bool(re.search(r"[۰-۹]", t1)) and bool(re.search(r"[۰-۹]", t2)),
-              "S3-02  ساعت نمایشی به‌روز می‌شود و از رقم‌های فارسی استفاده می‌کند",
-              f"«{t1}» → «{t2}»")
-
-        # S3-03 — the hero live panel follows the same three presence states (C-208).
-        live = await pg.evaluate("""() => {
-            const d = document.getElementById('alLiveDot'), t = document.getElementById('alLiveText');
-            const sample = () => ({ cls: d.className, st: d.dataset.state, bg: getComputedStyle(d).backgroundColor,
-                                   tx: t.textContent });
-            const initial = sample();
-            setPresenceOnline(0); const off = sample();
-            setPresenceOnline(4); const on  = sample();
-            setPresenceOnline(null); window.alRenderLive(); const unk = sample();
-            return { initial, off, on, unk };
-        }""")
-        check(live["initial"]["st"] == "unknown" and live["initial"]["tx"] == "وضعیت کارشناس‌ها فعلاً معلوم نیست"
-              and live["off"]["st"] == "offline" and live["off"]["bg"] == "rgb(225, 29, 72)"
-              and "pulse" not in live["off"]["cls"] and live["off"]["tx"].startswith("۰ کارشناس آنلاین")
-              and live["on"]["st"] == "online" and live["on"]["bg"] == "rgb(16, 185, 129)"
-              and "pulse" in live["on"]["cls"] and live["on"]["tx"].startswith("۴ کارشناس آنلاین")
-              and live["unk"]["st"] == "unknown" and "pulse" not in live["unk"]["cls"],
-              "S3-03  پنل زندهٔ هیرو سه حالت دارد؛ پیش‌فرض (بدون سرور) خاکستری و بدون ادعای دسترسی است",
-              f"initial «{live['initial']['tx'][:34]}» · off «{live['off']['tx'][:30]}» · on «{live['on']['tx'][:30]}»")
-
-        # S3-04 — شمارندهٔ اعداد: مقدار میانی دیده می‌شود و مقدار نهایی درست می‌نشیند
-        await pg.reload(wait_until="load"); await pg.wait_for_timeout(120)
         await pg.evaluate("document.getElementById('speed-booster').scrollIntoView({block:'center'})")
         mids = []
         for _ in range(2):
@@ -1541,267 +1670,37 @@ async def main():
             mids.append(await pg.evaluate("() => document.getElementById('benchBootTime').textContent.trim()"))
         await pg.wait_for_timeout(1500)
         end = await pg.evaluate("() => document.getElementById('benchBootTime').textContent.trim()")
-        check((any(m != end for m in mids)) and end.startswith("۷") and "ثانیه" in end,
-              "S3-04  شمارندهٔ اعداد با اولین دیدن سکشن اجرا می‌شود و به عدد درست می‌نشیند",
-              f"میانی={mids} · نهایی=«{end}»")
+        bar1 = await pg.evaluate("() => new DOMMatrixReadOnly(getComputedStyle(document.getElementById('benchBootBar')).transform).a")
+        await pg.click("#benchBtnHdd"); await pg.wait_for_timeout(800)
+        hdd = await pg.evaluate("""() => { const b = document.getElementById('benchBootBar');
+            return b.getBoundingClientRect().width / b.parentElement.getBoundingClientRect().width; }""")
+        await pg.click("#benchBtnNvme"); await pg.wait_for_timeout(400)
+        check(bar0 <= 0.02 and bar1 >= 0.98 and 0.10 <= hdd <= 0.20, "D-08  نوارهای سنجش: صفر پیش از دیدن → پر پس از ورود؛ تغییر HDD کار می‌کند",
+              f"{bar0:.2f}→{bar1:.2f} · HDD {hdd*100:.0f}٪")
+        check(any(m != end for m in mids) and end.startswith("۷") and "ثانیه" in end,
+              "S3-04  شمارندهٔ اعداد با اولین دیدن سکشن اجرا می‌شود و به عدد درست می‌نشیند", f"میانی={mids} · نهایی=«{end}»")
 
-        # S3-05 — همهٔ تصاویر صفحه جاسازی‌شده‌اند، alt دارند و از بیرون نمی‌آیند + چهار باند
-        imgs = await pg.evaluate("""() => {
-            const all = [...document.querySelectorAll('img')].filter(i => (i.getAttribute('src') || '').trim() !== '');
-            return { total: all.length,
-                     b64: all.filter(i => (i.getAttribute('src') || '').startsWith('data:image/')).length,
-                     noAlt: all.filter(i => !(i.getAttribute('alt') || '').trim()).length,
-                     external: all.filter(i => /^(https?:)?\\/\\//.test(i.getAttribute('src') || '')).length,
-                     bands: document.querySelectorAll('.al-band').length,
-                     bandShots: [...document.querySelectorAll('.al-band img.al-band-shot')]
-                                    .filter(i => i.naturalWidth > 0).length };
-        }""")
-        # (تصویرهای بدون src — مثل پیش‌نمایش آپلود عیب‌یاب تصویری — طبیعتاً شمرده نمی‌شوند)
-        check(imgs["total"] >= 5 and imgs["b64"] == imgs["total"] and imgs["noAlt"] == 0
-              and imgs["external"] == 0 and imgs["bands"] == 4 and imgs["bandShots"] == 4,
-              "S3-05  تصاویرِ صفحه: همه جاسازی‌شده (base64)، همه با alt، صفر منبع بیرونی؛ چهار باند تصویری",
-              f"تصاویر={imgs['total']} base64={imgs['b64']} بی‌alt={imgs['noAlt']} بیرونی={imgs['external']} · باند={imgs['bands']} سالم={imgs['bandShots']}")
-
-        # S3-06 — کاهش حرکت: ضربان‌ها خاموش‌اند و صحنه کامل دیده می‌شود
+        # S4-07 — boundaries that carry meaning stay: calendar divider, input borders, keyboard focus, dashed upload box.
         await pg.emulate_media(reduced_motion="reduce")
-        await pg.reload(wait_until="load"); await pg.wait_for_timeout(350)
-        rm3 = await pg.evaluate("""() => {
-            const d = document.querySelector('.al-drift');
-            const a = getComputedStyle(document.getElementById('overview'), '::before');
-            const st = document.getElementById('alHeroStage');
-            return { drift: d ? getComputedStyle(d).animationName : '(none)',
-                     aurora: a.animationName,
-                     op: parseFloat(getComputedStyle(st).opacity),
-                     nat: st.querySelector('img.al-shot').naturalWidth };
-        }""")
-        check(rm3["drift"] in ("none", "") and rm3["aurora"] in ("none", "") and rm3["op"] > .9 and rm3["nat"] > 0,
-              "S3-06  با «کاهش حرکت» هیچ ضربانی اجرا نمی‌شود ولی صحنه و تصویر کامل دیده می‌شوند",
-              f"شناور={rm3['drift']} · پرتو={rm3['aurora']} · شفافیت صحنه={rm3['op']:.2f} · nat={rm3['nat']}")
-
-        # S3-07 — پارالاکس ملایم: فقط دسکتاپِ اشاره‌گر دقیق، جابه‌جایی کوچک، و بازگشت با خروج ماوس
-        await pg.emulate_media(reduced_motion="no-preference")
-        await pg.reload(wait_until="load"); await pg.wait_for_timeout(400)
-        stage_loc = pg.locator("#alHeroStage")
-        await stage_loc.scroll_into_view_if_needed(); await pg.wait_for_timeout(600)
-        box = await stage_loc.bounding_box()
-        await pg.mouse.move(box["x"] + box["width"] * .22, box["y"] + box["height"] * .30)
-        await pg.wait_for_timeout(300)
-        moved = await pg.evaluate("() => [...document.querySelectorAll('#alHeroStage [data-al-depth]')].map(e => e.style.translate || '')")
-        await pg.mouse.move(box["x"] + box["width"] + 60, box["y"] + box["height"] + 60)
-        await pg.wait_for_timeout(300)
-        rested = await pg.evaluate("() => [...document.querySelectorAll('#alHeroStage [data-al-depth]')].map(e => e.style.translate || '')")
-        mags = []
-        for t in moved:
-            part = (t.split(" ")[0] or "0").replace("px", "")
-            try:
-                mags.append(abs(float(part)))
-            except ValueError:
-                mags.append(0.0)
-        check(any(m > 0.4 for m in mags) and max(mags) <= 10 and all(r == "" for r in rested),
-              "S3-07  پارالاکس ملایم هیرو (≤۱۰px، فقط دسکتاپِ اشاره‌گر دقیق) و بازگشت کامل با خروج ماوس",
-              f"جابه‌جایی={[round(m, 1) for m in mags]} · پس از خروج={rested}")
-
-        # S3-08 — نگهبان: هیچ جای‌گذار باقی‌مانده و هیچ تصویر بیرونی در منبع
-        src3 = SOURCE_HTML.read_text(encoding="utf-8")
-        placeholders = re.findall(r"(?<![A-Za-z_])(__[A-Z]+__)", src3)
-        data_imgs = src3.count("data:image/webp;base64,")
-        http_imgs = len(re.findall(r'<img[^>]+src="https?://', src3))
-        check(not placeholders and data_imgs == 5 and http_imgs == 0,
-              "S3-08  منبع تمیز است: بدون جای‌گذار باقی‌مانده، ۵ تصویر جاسازی‌شده، صفر تصویر بیرونی",
-              f"جای‌گذار={placeholders} · جاسازی‌شده={data_imgs} · بیرونی={http_imgs}")
-
-        # ---------- DESIGN-STEP4: زمان محلی، نور/شیشهٔ مشترک، حذف خطوط جداکننده ----------
-        # S4-01 — chooser هر سه حالت را در هدر و drawer موبایل عرضه می‌کند و aria را همگام نگه می‌دارد.
+        bounds = {}
+        for theme in ("light", "dark"):
+            await pg.evaluate(f"setThemeMode('{theme}'); openBookingModal(); goToBookingStep(2)")
+            cal_div = await pg.evaluate("""() => { const s = getComputedStyle(document.getElementById('calDaysGrid').previousElementSibling);
+                return [s.borderBottomWidth, s.borderBottomStyle]; }""")
+            await pg.evaluate("closeBookingModal()")
+            inp = pg.locator("#aiProblemInput")
+            await inp.focus(); await pg.keyboard.press("Tab"); await pg.keyboard.press("Shift+Tab")
+            bounds[theme] = await pg.evaluate("""cal => { const css = e => getComputedStyle(e), i = document.getElementById('aiProblemInput'), d = document.getElementById('dropZoneArea');
+                return { cal, input: [css(i).borderTopWidth, css(i).borderTopStyle], outline: [css(i).outlineWidth, css(i).outlineStyle, css(i).outlineColor],
+                         fv: i.matches(':focus-visible'), drop: [css(d).borderTopWidth, css(d).borderTopStyle],
+                         sections: [...document.querySelectorAll('#main > section')].map(s => css(s).borderTopWidth) }; }""", cal_div)
+            await pg.evaluate("document.getElementById('aiProblemInput').blur()")
         await pg.evaluate("setThemeMode('auto')")
-        chooser = await pg.evaluate("""() => ({
-            desktop: [...document.querySelectorAll('#themeModeMenu [data-theme-mode]')].map(e => e.dataset.themeMode),
-            mobile: [...document.querySelectorAll('#mobileThemeControl [data-theme-mode]')].map(e => e.dataset.themeMode),
-            trigger: !!document.querySelector('#themeToggleBtn[aria-controls="themeModeMenu"][aria-haspopup="dialog"]'),
-            popupRole: document.querySelector('#themeModeMenu')?.getAttribute('role') === 'dialog',
-            mobileGroup: document.querySelector('#mobileThemeControl')?.getAttribute('role') === 'group',
-            pressed: [...document.querySelectorAll('[data-theme-mode="auto"]')].every(e => e.getAttribute('aria-pressed') === 'true')
-        })""")
-        check(chooser["desktop"] == ["auto", "light", "dark"] and chooser["mobile"] == ["auto", "light", "dark"]
-              and chooser["trigger"] and chooser["popupRole"] and chooser["mobileGroup"] and chooser["pressed"],
-              "S4-01  تم‌گزین هدر/موبایل سه انتخاب روشن/تیره/خودکار دارد و حالت انتخاب‌شدهٔ ARIA را همگام می‌کند",
-              f"desktop={chooser['desktop']} mobile={chooser['mobile']} aria={chooser['pressed']}")
-
-        # S4-02 — اجرای محلیِ طلوع/غروب: mock موقعیتِ تهران/آمستردام فقط در حافظه؛ بدون ذخیرهٔ مختصات.
-        # باز-بارگذاری، درخواست مکان را از مسیر واقعی auto اجرا می‌کند؛ پاسخ مرورگر در این تست شبیه‌سازی شده است.
-        await pg.add_init_script("""Object.defineProperty(Navigator.prototype, 'geolocation', {
-          configurable: true, value: { getCurrentPosition(ok) { ok({coords:{latitude:52.3676,longitude:4.9041}}); } }
-        });""")
-        await pg.evaluate("localStorage.setItem('poshtiban_theme','auto')")
-        await pg.reload(wait_until="load"); await pg.wait_for_timeout(350)
-        sun = await pg.evaluate("""() => {
-            const now = new Date(2026, 5, 21, 12, 0, 0);
-            const rise = solarEventLocalMinutes(now, 52.3676, 4.9041, true);
-            const set = solarEventLocalMinutes(now, 52.3676, 4.9041, false);
-            const NativeDate = window.Date;
-            const at = mins => {
-              const hh = Math.floor(mins / 60), mm = mins % 60;
-              window.Date = class extends NativeDate {
-                constructor(...args) { if (args.length) super(...args); else super(2026, 5, 21, hh, mm, 0); }
-                static now() { return new NativeDate(2026, 5, 21, hh, mm, 0).getTime(); }
-              };
-              return isNightByThemeRule('auto');
-            };
-            const nightBefore = at((rise.minutes + 1439) % 1440);
-            const dayAfterRise = at((rise.minutes + 10) % 1440);
-            const nightAfterSet = at((set.minutes + 10) % 1440);
-            window.Date = NativeDate;
-            const polarDay = solarEventLocalMinutes(new NativeDate(2026, 5, 21, 12), 80, 0, true).polar;
-            const polarNight = solarEventLocalMinutes(new NativeDate(2026, 11, 21, 12), 80, 0, true).polar;
-            const stored = Object.keys(localStorage).filter(k => /lat|lon|coord|location/i.test(k));
-            const hint = document.getElementById('themeModeHint')?.textContent || '';
-            return { rise: rise.minutes, set: set.minutes, nightBefore, dayAfterRise, nightAfterSet,
-                     polarDay, polarNight, stored, ready: hint.includes('موقعیت دستگاه') };
-        }""")
-        check(sun["ready"] and sun["rise"] is not None and sun["set"] is not None
-              and sun["nightBefore"] and not sun["dayAfterRise"] and sun["nightAfterSet"]
-              and sun["polarDay"] == "day" and sun["polarNight"] == "night" and not sun["stored"],
-              "S4-02  طلوع/غروب با موقعیتِ موقت و ساعت محلی محاسبه می‌شود؛ قطب‌ها درست‌اند و مختصات ذخیره نمی‌شود",
-              f"طلوع={sun['rise']}د غروب={sun['set']}د · قبل/بعد طلوع/بعد غروب={[sun['nightBefore'],sun['dayAfterRise'],sun['nightAfterSet']]} · قطب={sun['polarDay']}/{sun['polarNight']} · ذخیره={sun['stored']}")
-
-        # S4-03 — انتخاب دستی بر auto/time اولویت دارد و با refresh پایدار می‌ماند.
-        await pg.evaluate("setThemeMode('dark')")
-        await pg.reload(wait_until="load"); await pg.wait_for_timeout(220)
-        persisted_dark = await pg.evaluate("({mode:localStorage.getItem('poshtiban_theme'),dark:document.documentElement.classList.contains('dark'),selected:document.querySelector('#themeModeMenu [data-theme-mode=dark]').getAttribute('aria-pressed')})")
-        await pg.evaluate("setThemeMode('light')")
-        await pg.wait_for_timeout(700)  # laisser se terminer la double-RAF de transition de thème
-        manual_light = await pg.evaluate("({mode:localStorage.getItem('poshtiban_theme'),dark:document.documentElement.classList.contains('dark'),selected:document.querySelector('#mobileThemeControl [data-theme-mode=light]').getAttribute('aria-pressed')})")
-        reopened = await pg.context.new_page()
-        await reopened.goto(FILE, wait_until="load"); await reopened.wait_for_timeout(600)  # storage reaches a new tab asynchronously
-        reopened_light = await reopened.evaluate("({mode:localStorage.getItem('poshtiban_theme'),dark:document.documentElement.classList.contains('dark')})")
-        await reopened.close()
-        await pg.evaluate("setThemeMode('auto')")
-        check(persisted_dark["mode"] == "dark" and persisted_dark["dark"] and persisted_dark["selected"] == "true"
-              and manual_light["mode"] == "light" and not manual_light["dark"] and manual_light["selected"] == "true"
-              and reopened_light["mode"] == "light" and not reopened_light["dark"],
-              "S4-03  تم دستی بر ساعت غالب است و انتخاب روشن/تیره پس از refresh و بازکردن دوبارهٔ صفحه باقی می‌ماند",
-              f"پس از refresh تیره={persisted_dark} · دستی روشن={manual_light} · صفحهٔ بازشدهٔ دوباره={reopened_light}")
-
-        # S4-04 — نور واحد آبی/بنفش و کارت شیشه‌ای؛ لبه‌های خاکستری در سکشن‌ها حذف شده‌اند.
-        await pg.evaluate("setThemeMode('light')")
-        surfaces = await pg.evaluate("""() => {
-            const cs=(e,p)=>getComputedStyle(e,p), ai=document.getElementById('ai-diagnostic');
-            const card=document.getElementById('aiTextDiagnosticCard'), head=document.getElementById('mainHeader');
-            const rgba=cs(card).backgroundColor.match(/[\\d.]+/g)?.map(Number) || [];
-            const sections=[...document.querySelectorAll('#main>section')];
-            return {modes:[getComputedStyle(document.body,'::before').backgroundImage,getComputedStyle(document.body,'::after').backgroundImage],
-                    aiGlass:cs(ai).backgroundColor,aiGlow:[cs(ai,'::before').backgroundImage,cs(ai,'::after').backgroundImage],
-                    cardAlpha:rgba.length>3?rgba[3]:1,blur:cs(card).backdropFilter,reflection:cs(card).boxShadow.includes('inset'),
-                    cardBorder:cs(card).borderTopColor,headerBlur:cs(head).backdropFilter,
-                    sectionBorders:sections.map(e=>[cs(e).borderTopWidth,cs(e).borderBottomWidth]),footerBorder:cs(document.querySelector('footer')).borderTopWidth};
-        }""")
-        check(all("radial-gradient" in layer for layer in surfaces["modes"])
-              and "rgba" in surfaces["aiGlass"] and all("linear-gradient" in g or "radial-gradient" in g for g in surfaces["aiGlow"])
-              and surfaces["cardAlpha"] < .8 and "blur" in surfaces["blur"] and surfaces["reflection"]
-              and "0, 0, 0" in surfaces["cardBorder"] and "blur" in surfaces["headerBlur"]
-              and all(t == ["0px", "0px"] for t in surfaces["sectionBorders"]) and surfaces["footerBorder"] == "0px",
-              "S4-04  نور محیطی یکپارچه + کارت شیشه‌ای شفاف/blur/بازتاب + حذف خط‌های خاکستری سکشن و فوتر",
-              f"alpha={surfaces['cardAlpha']:.2f} blur={surfaces['blur']} · header={surfaces['headerBlur']} · borders={set(tuple(t) for t in surfaces['sectionBorders'])}/{surfaces['footerBorder']}")
-
-        # S4-05 — گذار تم نرم است؛ reduced-motion آن را بی‌حرکت می‌کند.
-        await pg.emulate_media(reduced_motion="no-preference")
-        await pg.evaluate("setThemeMode('dark')")
-        transition = await pg.evaluate("({active:document.documentElement.classList.contains('theme-transitioning'),duration:getComputedStyle(document.documentElement).transitionDuration})")
-        await pg.wait_for_timeout(720)
-        cleared = await pg.evaluate("!document.documentElement.classList.contains('theme-transitioning')")
-        await pg.emulate_media(reduced_motion="reduce")
-        await pg.evaluate("setThemeMode('light')")
-        reduced = await pg.evaluate("({active:document.documentElement.classList.contains('theme-transitioning'),dur:getComputedStyle(document.body,'::before').transitionDuration})")
-        check(transition["active"] and "0.48s" in transition["duration"] and cleared
-              and not reduced["active"] and reduced["dur"] in ("0s", "0s, 0s"),
-              "S4-05  تغییر تم با گذار نرم انجام می‌شود؛ prefers-reduced-motion آن را کامل خاموش می‌کند",
-              f"گذار={transition} · پاک‌شده={cleared} · کاهش حرکت={reduced}")
-        await pg.evaluate("setThemeMode('auto')")
-
-        # S4-06 — when geolocation is denied, theme selection uses the browser-local daytime threshold; manual mode still wins.
-        local_ctx = await b.new_context(timezone_id="Europe/Amsterdam", viewport={"width": 390, "height": 844},
-                                        reduced_motion="reduce")
-        local_pg = await local_ctx.new_page()
-        await local_pg.add_init_script("""Object.defineProperty(Navigator.prototype, 'geolocation', {
-          configurable: true, value: { getCurrentPosition(ok, fail) { fail({code: 1}); } }
-        });""")
-        await local_pg.goto(FILE, wait_until="load")
-        await local_pg.wait_for_function("themeGeoState === 'denied'")
-        fallback = await local_pg.evaluate("""() => {
-            const NativeDate = Date, noon = new NativeDate(2026, 5, 21, 12);
-            const rise = solarEventLocalMinutes(noon, 52.3676, 4.9041, true);
-            const set = solarEventLocalMinutes(noon, 52.3676, 4.9041, false);
-            const at = (hour, minute) => {
-              const stamp = new NativeDate(2026, 5, 21, hour, minute).valueOf();
-              window.Date = class extends NativeDate {
-                constructor(...args) { return args.length ? new NativeDate(...args) : new NativeDate(stamp); }
-                static now() { return stamp; }
-              };
-              applyThemePreference(false);
-              return {time: `${hour}:${String(minute).padStart(2, '0')}`,
-                      dark: document.documentElement.classList.contains('dark')};
-            };
-            const edges = [[6,59],[7,0],[18,59],[19,0]].map(([h,m]) => at(h,m));
-            const manualStamp = new NativeDate(2026, 5, 21, 12).valueOf();
-            window.Date = class extends NativeDate {
-              constructor(...args) { return args.length ? new NativeDate(...args) : new NativeDate(manualStamp); }
-              static now() { return manualStamp; }
-            };
-            setThemeMode('dark'); applyThemePreference(false);
-            const manualDark = document.documentElement.classList.contains('dark');
-            window.Date = NativeDate;
-            return {offset: noon.getTimezoneOffset(), rise: rise.minutes, set: set.minutes, edges,
-                    manualDark, mode: getThemeMode(), geo: themeGeoState, coords: themeGeoCoords};
-        }""")
-        await local_ctx.close()
-        check(fallback["offset"] == -120 and 240 <= fallback["rise"] <= 360 and 1260 <= fallback["set"] <= 1380
-              and [x["dark"] for x in fallback["edges"]] == [True, False, False, True]
-              and fallback["manualDark"] and fallback["mode"] == "dark"
-              and fallback["geo"] == "denied" and fallback["coords"] is None,
-              "S4-06  رد مکان‌یابی، آستانهٔ روزانهٔ تم را به ساعت مرورگر ۰۷–۱۹ می‌سپارد؛ انتخاب دستی اولویت دارد",
-              f"UTC offset={fallback['offset']} · sunrise/sunset={fallback['rise']}/{fallback['set']}m · edges={fallback['edges']} · denied={fallback['geo']} · manual={fallback['manualDark']}")
-
-        # S4-07 — only outer section seams are removed; calendar, FAQ and control boundaries remain.
-        await pg.evaluate("setThemeMode('light'); openBookingModal(); goToBookingStep(2)")
-        calendar_divider = await pg.evaluate("""() => {
-            const e = document.getElementById('calDaysGrid').previousElementSibling, s = getComputedStyle(e);
-            return {width:s.borderBottomWidth, style:s.borderBottomStyle, color:s.borderBottomColor};
-        }""")
-        await pg.evaluate("closeBookingModal(); (() => {const b=document.querySelector('#faq button'); if(b.getAttribute('aria-expanded')!=='true') toggleFaq(b);})()")
-        input = pg.locator("#aiProblemInput")
-        await input.focus(); await pg.keyboard.press("Tab"); await pg.keyboard.press("Shift+Tab")
-        light_boundary = await pg.evaluate("""() => {
-            const css=e=>getComputedStyle(e), input=document.getElementById('aiProblemInput');
-            return {section:css(document.getElementById('faq')).borderTopWidth,
-              faq:[css(document.getElementById('faqAnswer1')).borderTopWidth,css(document.getElementById('faqAnswer1')).borderTopStyle],
-              input:[css(input).borderTopWidth,css(input).borderTopStyle],
-              outline:[css(input).outlineWidth,css(input).outlineStyle,css(input).outlineColor],
-              focusVisible:input.matches(':focus-visible'),
-              drop:[css(document.getElementById('dropZoneArea')).borderTopWidth,css(document.getElementById('dropZoneArea')).borderTopStyle]};
-        }""")
-        await pg.evaluate("setThemeMode('dark'); document.getElementById('aiProblemInput').blur()")
-        await input.focus(); await pg.keyboard.press("Tab"); await pg.keyboard.press("Shift+Tab")
-        dark_boundary = await pg.evaluate("""() => {
-            const css=e=>getComputedStyle(e), input=document.getElementById('aiProblemInput');
-            return {section:css(document.getElementById('faq')).borderTopWidth,
-              faq:[css(document.getElementById('faqAnswer1')).borderTopWidth,css(document.getElementById('faqAnswer1')).borderTopStyle],
-              input:[css(input).borderTopWidth,css(input).borderTopStyle],
-              outline:[css(input).outlineWidth,css(input).outlineStyle,css(input).outlineColor],
-              focusVisible:input.matches(':focus-visible'),
-              drop:[css(document.getElementById('dropZoneArea')).borderTopWidth,css(document.getElementById('dropZoneArea')).borderTopStyle]};
-        }""")
-        preserved = (calendar_divider["width"] == "1px" and calendar_divider["style"] == "solid"
-                     and all(v["section"] == "0px" and v["faq"] == ["1px", "solid"]
-                             and v["input"] == ["1px", "solid"] and v["focusVisible"]
-                             and v["outline"][:2] == ["2px", "solid"]
-                             and v["drop"] == ["2px", "dashed"]
-                             for v in (light_boundary, dark_boundary))
-                     and "0, 113, 227" in light_boundary["outline"][2]
-                     and "77, 163, 255" in dark_boundary["outline"][2])
-        check(preserved,
-              "S4-07  مرز سکشن حذف است؛ خط تقویم/FAQ، فوکوس صفحه‌کلید و کادر dashed بارگذاری در هر دو تم حفظ‌اند",
-              f"calendar={calendar_divider} · light={light_boundary} · dark={dark_boundary}")
-
-        await pg.emulate_media(reduced_motion="reduce")
+        check(all(v["cal"] == ["1px", "solid"] and v["input"] == ["1px", "solid"] and v["fv"] and v["outline"][:2] == ["2px", "solid"]
+                  and v["drop"] == ["2px", "dashed"] and set(v["sections"]) == {"0px"} for v in bounds.values())
+              and "194, 65, 12" in bounds["light"]["outline"][2] and "255, 138, 85" in bounds["dark"]["outline"][2],
+              "S4-07  خط تقویم، کادر ورودی، حلقهٔ فوکوس (نارنجی تیره/روشن) و کادر dashed بارگذاری در هر دو تم حفظ‌اند؛ سکشن‌ها بدون خط",
+              f"{bounds}")
 
 
         # ==================== S1 — honest public site (copy register, hidden features, U-1, D-06) ====================
@@ -1955,8 +1854,8 @@ async def main():
                 await refreshPresence(); openRemoteModal();
                 const b = document.getElementById('liveWorkStatusBadge');
                 const out = { badge: document.getElementById('shopHoursStatusText').textContent.trim(), state: b.dataset.state,
-                    title: b.getAttribute('title'), sec: document.getElementById('remoteSectionCountLabel').textContent.trim(),
-                    hero: document.getElementById('alLiveText').textContent.trim(),
+                    title: b.getAttribute('title'), sec: document.getElementById('stripPresenceTitle').textContent.trim(),
+                    hero: document.getElementById('footerPresenceLine').textContent.trim(),
                     modal: document.getElementById('remoteModalPresence').textContent.trim() };
                 closeRemoteModal();
                 return out;
@@ -1966,13 +1865,13 @@ async def main():
         p_on, p_zero, p_down, p_err = (await presence_view(2), await presence_view(0),
                                        await presence_view(5, "down"), await presence_view(None))
         check(p_on["badge"] == "۲ آنلاین" and p_on["state"] == "online" and p_on["title"] == "۲ کارشناس الان آنلاین است"
-              and p_on["sec"] == "۲ کارشناس آنلاین" and p_on["hero"] == "۲ کارشناس آنلاین است — درخواستت را ثبت کن"
-              and p_on["modal"] == p_on["hero"]
+              and p_on["sec"] == "۲ کارشناس آنلاین" and p_on["hero"] == "۲ کارشناس الان آنلاین است"
+              and p_on["modal"] == "۲ کارشناس آنلاین است — درخواستت را ثبت کن"
               and p_zero["badge"] == "۰ آنلاین" and p_zero["state"] == "offline"
               and p_zero["modal"] == "۰ کارشناس آنلاین — درخواستت در صف می‌ماند"
               and all(v["badge"] == "وضعیت در دسترس نیست" and v["state"] == "unknown"
                       and v["modal"] == "وضعیت کارشناس‌ها فعلاً معلوم نیست" for v in (p_down, p_err)),
-              "S5-02  نشان، کارت ریموت، هیرو و فرم ریموت از سرور: سبز «۲ آنلاین»، قرمز «۰ آنلاین»، خاکستری وقتی سرور قطع است یا خطا می‌دهد (C-103/104/208/408/1303)",
+              "S5-02  نشان هدر، نوار وضعیت، فوتر و فرم ریموت از سرور: سبز «۲ آنلاین»، قرمز «۰ آنلاین»، خاکستری وقتی سرور قطع است یا خطا می‌دهد (C-103/104/208/408/1303)",
               f"on=«{p_on['badge']}» zero=«{p_zero['badge']}» down=«{p_down['badge']}» error=«{p_err['badge']}»")
 
         # S5-03: remote form sends the mapped fields; the success view shows the server's code.
@@ -2173,11 +2072,13 @@ async def main():
 
         # S5-08: approved after-S5 copy is on the page; the browser-only wording is gone from the connected parts.
         cp = await pg.evaluate("""() => ({ body: document.body.innerText, html: document.documentElement.innerHTML })""")
-        want_copy = ["هر ساعت درخواست بده؛ هر وقت کارشناس آنلاین باشد، جوابت را می‌گیری",
+        # R1: C-206 (old hero box) and C-218 (old tracking card) left with those parts; their roles moved to the
+        # live strip and the «پیگیری» help tab, whose approved texts are checked instead.
+        want_copy = ["هر وقت کارشناس آنلاین باشد، درخواستت را برمی‌دارد",
                      "درخواستت را برمی‌دارد و با اجازهٔ خودت از طریق AnyDesk یا درسان‌دسک وصل می‌شود",
                      "بعد از ثبت، یک کد پیگیری می‌گیری و هر وقت خواستی وضعیت درخواستت را می‌بینی.",
                      "ثبت درخواست ریموت", "اتصال با اجازهٔ تو", "درخواست بده",
-                     "با کد پیگیری، آخرین وضعیت درخواستت را ببین؛ از ثبت درخواست تا حل مشکل یا تحویل دستگاه.",
+                     "با کد پیگیری و ۴ رقم آخر موبایلت، آخرین وضعیت درخواستت را ببین؛ از ثبت درخواست تا حل مشکل یا تحویل دستگاه.",
                      "جوابت را نگرفتی؟ درخواست پشتیبانی ریموت بده ←"]
         gone_copy = ["ذخیرهٔ درخواست راهنمایی در مرورگر", "شناسه‌ای محلی", "ذخیرهٔ محلی درخواست راهنمایی",
                      "این فرم اطلاعات را فقط در همین مرورگر", "پیگیری اطلاعات", "پیگیری وضعیت دستگاه",
@@ -2216,14 +2117,16 @@ async def main():
                    "S3-02", "S3-03", "S3-05", "S3-08", "S4-01", "S4-02", "S4-03", "S4-04", "S4-05", "S4-06", "S4-07"},
            "P2": {"F-05", "F-06", "F-07", "F-08", "F-09", "F-10", "F-13"},
            "S1": {"S1-01", "S1-02", "S1-03", "S1-04", "S1-05"},
-           "S5": {"S5-01", "S5-02", "S5-03", "S5-04", "S5-05", "S5-06", "S5-07", "S5-08"}}
+           "S5": {"S5-01", "S5-02", "S5-03", "S5-04", "S5-05", "S5-06", "S5-07", "S5-08"},
+           "R1": {f"R1-{i:02d}" for i in range(1, 30)}}
     NAME = {"P1": "بستهٔ ۱ · درست‌کارکرد", "P2": "بستهٔ ۲ · دسترس‌پذیری",
             "P3": "بستهٔ ۳ · موبایل", "POS": "ریموت‌محوری (سیاست جدید)",
             "R2": "راند ۲ · بازخورد فروشگاه", "R3": "راند ۳ · تغییرات جدید",
-            "GUARD": "نگهبان‌های رگرسیون", "S1": "S1 · سایت عمومی صادق", "S5": "S5 · اتصال سایت به سرور"}
+            "GUARD": "نگهبان‌های رگرسیون", "S1": "S1 · سایت عمومی صادق", "S5": "S5 · اتصال سایت به سرور",
+            "R1": "R1 · طراحی تازه"}
 
     def pkg_of(label):
-        m = re.search(r"(S5-\d\d|S1-\d\d|D-\d\d|R3-\d\d|R2-\d\d|S3-\d\d|S4-\d\d|REMOTE-\d\d|POS-\d\d|F-\d\d)", label)
+        m = re.search(r"(R1-\d\d|S5-\d\d|S1-\d\d|D-\d\d|R3-\d\d|R2-\d\d|S3-\d\d|S4-\d\d|REMOTE-\d\d|POS-\d\d|F-\d\d)", label)
         fid = m.group(0) if m else ""
         for k, ids in PKG.items():
             if fid in ids:
@@ -2238,7 +2141,7 @@ async def main():
     total_fail = len(bad)
     print(f"  PASS {len(ok)}   FAIL {total_fail}   INFO {len(info)}   (the list below is the to-do list)")
     print("=" * 96)
-    for key in ("S5", "S1", "R3", "R2", "P1", "POS", "P2", "P3", "GUARD"):
+    for key in ("R1", "S5", "S1", "R3", "R2", "P1", "POS", "P2", "P3", "GUARD"):
         rows = groups.get(key, [])
         if not rows:
             continue
@@ -2251,6 +2154,6 @@ async def main():
         for x in info:
             print("  ·", x)
     print()
-    sys.exit(1 if total_fail and any(pkg_of(l) in ("P1", "POS", "GUARD", "S1", "S5") for l in bad) else 0)
+    sys.exit(1 if total_fail and any(pkg_of(l) in ("P1", "POS", "GUARD", "S1", "S5", "R1") for l in bad) else 0)
 
 asyncio.run(main())

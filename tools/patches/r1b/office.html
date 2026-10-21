@@ -1,0 +1,36 @@
+  <!-- R1 office (blend): card + map drawing, office/visit switch, tap-to-call, booking, warranty note -->
+  <section id="office" class="pp-wrap pp-sec pp-rv" aria-labelledby="officeTitle">
+    <div class="pp-office">
+      <div class="pp-office-main" id="officeCard">
+        <h2 id="officeTitle" class="pp-eyebrow-text">بررسی حضوری در تهران</h2>
+        <div class="pp-seg" role="tablist" aria-label="کجا بررسی شود؟" id="officeTabs">
+          <button type="button" role="tab" id="officeTab-office" aria-controls="officePanel-office" aria-selected="true" tabindex="0">دستگاه را به دفتر می‌آورم</button>
+          <button type="button" role="tab" id="officeTab-visit" aria-controls="officePanel-visit" aria-selected="false" tabindex="-1">کارشناس پیش من بیاید</button>
+        </div>
+        <div class="pp-office-text" role="tabpanel" id="officePanel-office" aria-labelledby="officeTab-office">
+          <b>دفتر پشتیبان پی‌سی</b>
+          <span>تهران، میدان فاطمی، خیابان پیروزه، کوچه رادافزون (۴.۱)، پلاک ۷۵، واحد اول</span>
+          <strong>پذیرش حضوری: شنبه تا چهارشنبه، ساعت ۱۰ تا ۱۷</strong>
+        </div>
+        <div class="pp-office-text" role="tabpanel" id="officePanel-visit" aria-labelledby="officeTab-visit" hidden>
+          <b>کارشناس پیش تو می‌آید</b>
+          <span>موقع رزرو، نشانی‌ات را می‌نویسی؛ کارشناس برای قطعی کردن زمان و نشانی با تو تماس می‌گیرد.</span>
+          <strong>فعلاً فقط داخل تهران</strong>
+        </div>
+        <div class="pp-office-actions">
+          <button type="button" class="pp-btn" onclick="bookFromOffice()">رزرو نوبت حضوری</button>
+          <a href="tel:+982188972211" class="pp-btn-ghost">تماس: <span dir="ltr">۰۲۱-۸۸۹۷۲۲۱۱</span></a>
+          <span class="pp-fax">فکس: <span dir="ltr">۰۲۱-۸۸۹۸۵۹۵۰</span></span>
+        </div>
+      </div>
+      <div class="pp-map" id="officeMap" data-mode="office" aria-hidden="true">
+        <div class="pp-map-grid"></div>
+        <div class="pp-map-road pp-map-road-a"></div>
+        <div class="pp-map-road pp-map-road-b"></div>
+        <svg class="pp-map-route" viewBox="0 0 600 340" preserveAspectRatio="none"><path d="M285 130 C 360 120, 400 220, 470 250" fill="none" stroke="#FF6B2C" stroke-width="4" stroke-linecap="round"></path></svg>
+        <div class="pp-map-home"><svg viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="1.8" stroke-linejoin="round"><path d="M4 11l8-6 8 6v9H4z"></path><path d="M10 20v-5h4v5"></path></svg></div>
+        <div class="pp-map-pin"></div>
+      </div>
+    </div>
+    <div class="pp-note" id="warrantyCard"><span class="pp-note-ic" aria-hidden="true"><svg viewBox="0 0 24 24"><use href="#ic-shield"/></svg></span><span><b>گارانتی قطعه‌ها:</b> قطعه‌هایی که استفاده می‌کنیم گارانتی معتبر شرکت‌های گارانتی را دارند و ضمانتشان با همان شرکت است.</span></div>
+  </section>

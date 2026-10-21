@@ -6,7 +6,8 @@ Persian-language, right-to-left single-page front end for general PC guidance, w
 
 - **`پشتیبان_رایانه.html`** — editable application source and source of truth.
 - **`پیش‌نمایش_آفلاین.html`** — generated single-file offline-oriented build. It is intentionally ignored by Git and can be rebuilt at any time.
-- **`assets/`** — frozen Tailwind CSS, embedded Vazirmatn font CSS, and image assets plus their PNG source files.
+- **`assets/site.css`** — the site's own styles since the R1 redesign: light/navy-dark colour tokens, sections, windows and motion (all motion stops with the system "reduce motion" setting). The build inlines it after the frozen Tailwind CSS.
+- **`assets/`** — frozen Tailwind CSS, embedded Vazirmatn font CSS, and image assets plus their PNG source files (since R1 the page uses no photos; the files are kept).
 - **`tools/ops/assemble_offline.py`** — packages the source into the generated preview and checks Tailwind class coverage.
 - **`tools/audit.py`** — optional Playwright/Chromium regression audit for the generated preview.
 
