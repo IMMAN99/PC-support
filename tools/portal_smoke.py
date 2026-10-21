@@ -77,8 +77,12 @@ def main():
                         const valueRight = td.getBoundingClientRect().right - cols[0] - parseFloat(getComputedStyle(td).columnGap || 0);   // RTL: labels on the right
                         return [...td.children].filter(c => c.getBoundingClientRect().right > valueRight + 1).map(c => td.dataset.label + ': ' + c.textContent.trim().slice(0, 20)); })""")
                     problems.extend(f"{tag}: phone card value in the label column — {x}" for x in misplaced)
-                    menu = page.evaluate("""() => { const b = document.querySelector('.menu-btn'); if (!b || b.offsetParent === null) return null; b.click();
-                        const a = document.querySelector('#adminMenu a'); const cs = getComputedStyle(a); const r = [cs.display, cs.borderBottomWidth, cs.color]; b.click(); return r; }""")
+                    menu = None
+                    if page.evaluate("(() => { const b = document.querySelector('.menu-btn'); return !!b && b.offsetParent !== null; })()"):
+                        page.click(".menu-btn"); page.wait_for_timeout(100)   # separate clicks: the page re-renders in between
+                        menu = page.evaluate("(() => { const cs = getComputedStyle(document.querySelector('#adminMenu a')); return [cs.display, cs.borderBottomWidth, cs.color]; })()")
+                        page.click(".menu-btn"); page.wait_for_timeout(100)
+                        if page.get_attribute(".menu-btn", "aria-expanded") != "false": problems.append(f"{tag}: phone menu did not close")
                     if menu and menu != ["flex", "1px", "rgb(255, 255, 255)"]: problems.append(f"{tag}: phone menu rows look wrong {menu}")
                     off = page.evaluate("""() => { const sw = document.querySelector('.switch[aria-checked="false"]'); if (!sw) return null;
                         const parse = c => c.match(/[\\d.]+/g).map(Number); const lum = ([r, g, b]) => { const f = v => { v /= 255; return v <= .03928 ? v / 12.92 : Math.pow((v + .055) / 1.055, 2.4); }; return .2126 * f(r) + .7152 * f(g) + .0722 * f(b); };

@@ -61,7 +61,7 @@ function TopBar() {
       <div className="right">
         <ThemeToggle />
         {me && <button type="button" className={`btn-ghost${admin ? " desk" : ""}`} onClick={() => void out()}>خروج</button>}
-        {admin && <button type="button" ref={menuBtn} className="menu-btn" aria-label="منو" aria-expanded={open} aria-controls="adminMenu" onClick={() => setOpen(!open)}>
+        {admin && <button type="button" ref={menuBtn} className="menu-btn" aria-label="منو" aria-expanded={open} aria-controls="adminMenu" onClick={() => setOpen((o) => !o)}>
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16" /></svg>
         </button>}
       </div>

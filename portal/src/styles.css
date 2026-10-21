@@ -41,7 +41,7 @@ a { color: var(--accent); }
 .topbar nav.desk a.active, .topbar nav.desk a:hover { color: #fff; border-bottom-color: var(--orange); }
 .topbar .right { display: flex; align-items: center; gap: 8px; margin-inline-start: auto; }
 .topbar .btn-ghost { background: transparent; color: var(--frame-ink); box-shadow: inset 0 0 0 1px var(--frame-line); }
-.topbar .btn-ghost:hover { color: #fff; }
+.topbar .btn-ghost:hover { color: #fff; background: var(--frame2); }   /* the page ghost hover (light tint) would make white text unreadable */
 .icon-btn { width: 44px; height: 44px; padding: 0; border-radius: 12px; background: transparent; color: var(--frame-ink); }
 .icon-btn:hover { background: var(--frame2); color: #fff; }
 .icon-btn svg { width: 20px; height: 20px; }
