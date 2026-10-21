@@ -61,7 +61,7 @@ export function TechnicianHome() {
       <div className="strip">{q.mine ? (
         <div>درخواست فعال تو: <Link to={`/technician/requests/${q.mine.id}`} className="mono">{q.mine.code}</Link> · {REQUEST_STATUS[q.mine.status]}</div>
       ) : <div>الان درخواست فعالی نداری؛ می‌توانی یکی را از صف برداری.</div>}
-      {q.appointments.length > 0 && <section><b>نوبت‌های حضوری من</b><ul>
+      {q.appointments.length > 0 && <section><h2>نوبت‌های حضوری من</h2><ul>
         {q.appointments.map((a) => <li key={a.id}><Link to={`/technician/requests/${a.id}`} className="mono">{a.code}</Link> · {APPOINTMENT[a.appointmentKind]} · {faDate(a.appointmentAt)}</li>)}
       </ul></section>}</div>
       {q.isSenior && <div className="seg" role="tablist">

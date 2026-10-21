@@ -2,7 +2,8 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 import { TechnicianHome } from "../pages/TechnicianHome";
 
-const QUEUE = { isSenior: false, waiting: [], escalated: [], mine: null, appointments: [] };
+let QUEUE: Record<string, unknown> = {};
+beforeEach(() => { QUEUE = { isSenior: false, waiting: [], escalated: [], mine: null, appointments: [] }; });
 
 function mockServer(heartbeat: () => Promise<Response>) {
   const f = vi.fn(async (url: string, _init?: RequestInit) => {
@@ -36,5 +37,14 @@ describe("availability switch", () => {
     fireEvent.click(sw);
     expect(await screen.findByText("ارتباط با سرور برقرار نشد؛ وضعیتت ممکن است به‌روز نباشد.")).toBeInTheDocument();
     expect(sw).toHaveAttribute("aria-checked", "false");
+  });
+});
+
+describe("queue strip", () => {
+  it("keeps «نوبت‌های حضوری من» as a heading", async () => {
+    mockServer(async () => new Response(JSON.stringify({ available: false }), { status: 200 }));
+    QUEUE.appointments = [{ id: "r9", code: "PC-AAA111", appointmentKind: "office", appointmentAt: "2026-10-22T07:30:00Z" }];
+    render(<MemoryRouter><TechnicianHome /></MemoryRouter>);
+    expect(await screen.findByRole("heading", { name: "نوبت‌های حضوری من" })).toBeInTheDocument();
   });
 });

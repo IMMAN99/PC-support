@@ -54,6 +54,7 @@ def main():
             """P1 probes, in light and dark: axe-core (WCAG 2.0/2.1 A+AA) at 1280 and 390 px, no sideways scroll at
             390 and 320 px, 44 px controls at 390 px, and on a request page the fixed action bar covers nothing."""
             size = page.viewport_size
+            page.emulate_media(reduced_motion="reduce")   # measure the settled page, not a fade in progress
             for theme in ("light", "dark"):
                 page.evaluate(f"document.documentElement.setAttribute('data-theme', '{theme}')")
                 for w, h in ((1280, 900), (390, 844), (320, 700)):
@@ -62,12 +63,28 @@ def main():
                     side = page.evaluate("document.documentElement.scrollWidth - innerWidth")
                     if side > 0: problems.append(f"{tag}: sideways scroll {side}px")
                     if w == 320: continue
+                    if w == 1280:
+                        clipped = page.evaluate("""() => [...document.querySelectorAll('.card.table-wrap')].filter(e => !['auto', 'scroll'].includes(getComputedStyle(e).overflowX)).length""")
+                        if clipped: problems.append(f"{tag}: {clipped} table card(s) cut wide content off instead of scrolling")
                     page.add_script_tag(path=str(AXE))
                     v = page.evaluate("""async () => (await axe.run(document, {runOnly: {type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']},
                         resultTypes: ['violations']})).violations.map(x => x.id + ':' + x.nodes.slice(0, 3).map(n => n.target.join(' ')).join(' | '))""")
                     problems.extend(f"{tag}: axe {x}" for x in v)
                     if w != 390: continue
                     if shots: page.screenshot(path=str(shots / f"{name}-phone-{theme}.png"), full_page=True)
+                    misplaced = page.evaluate("""() => [...document.querySelectorAll('table.cards-on-phone td')].flatMap(td => {
+                        const cols = getComputedStyle(td).gridTemplateColumns.split(' ').map(parseFloat); if (cols.length < 2) return [];
+                        const valueRight = td.getBoundingClientRect().right - cols[0] - parseFloat(getComputedStyle(td).columnGap || 0);   // RTL: labels on the right
+                        return [...td.children].filter(c => c.getBoundingClientRect().right > valueRight + 1).map(c => td.dataset.label + ': ' + c.textContent.trim().slice(0, 20)); })""")
+                    problems.extend(f"{tag}: phone card value in the label column — {x}" for x in misplaced)
+                    menu = page.evaluate("""() => { const b = document.querySelector('.menu-btn'); if (!b || b.offsetParent === null) return null; b.click();
+                        const a = document.querySelector('#adminMenu a'); const cs = getComputedStyle(a); const r = [cs.display, cs.borderBottomWidth, cs.color]; b.click(); return r; }""")
+                    if menu and menu != ["flex", "1px", "rgb(255, 255, 255)"]: problems.append(f"{tag}: phone menu rows look wrong {menu}")
+                    off = page.evaluate("""() => { const sw = document.querySelector('.switch[aria-checked="false"]'); if (!sw) return null;
+                        const parse = c => c.match(/[\\d.]+/g).map(Number); const lum = ([r, g, b]) => { const f = v => { v /= 255; return v <= .03928 ? v / 12.92 : Math.pow((v + .055) / 1.055, 2.4); }; return .2126 * f(r) + .7152 * f(g) + .0722 * f(b); };
+                        const a = lum(parse(getComputedStyle(sw, '::after').backgroundColor)), c = lum(parse(getComputedStyle(sw.closest('.switch-card')).backgroundColor));
+                        return (Math.max(a, c) + .05) / (Math.min(a, c) + .05); }""")
+                    if off is not None and off < 3: problems.append(f"{tag}: switch 'off' track contrast {off:.2f}:1 < 3:1")
                     small = page.evaluate("""() => [...document.querySelectorAll('a, button, input, select, textarea')]
                         .filter(e => e.offsetParent !== null && e.type !== 'hidden')
                         .filter(e => !(e.tagName === 'A' && e.closest('p, li, .note, .small, label')))   // links inside running text (WCAG 2.5.8 exception)
@@ -82,6 +99,7 @@ def main():
                     if covered: problems.append(f"{tag}: action bar covers the last control by {covered}")
             page.evaluate("document.documentElement.removeAttribute('data-theme')")
             page.set_viewport_size(size)
+            page.emulate_media(reduced_motion="no-preference")
 
         def shot(page, name):
             if shots: page.screenshot(path=str(shots / f"{name}.png"), full_page=True)
@@ -169,7 +187,7 @@ def main():
         fa = lambda n: str(n).translate(str.maketrans("0123456789", "۰۱۲۳۴۵۶۷۸۹"))
         switch = tech.get_by_role("switch", name="در دسترس هستم")   # P1: availability is a switch
         expect(switch).to_have_attribute("aria-checked", "false")   # starts as away (Q-S5-2)
-        switch.click()
+        switch.focus(); tech.keyboard.press("Space")   # reachable and usable by keyboard
         expect(switch).to_have_attribute("aria-checked", "true")
         site.reload()
         expect(badge).to_have_text(f"{fa(before + 1)} آنلاین")

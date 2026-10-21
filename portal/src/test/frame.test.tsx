@@ -54,4 +54,14 @@ describe("admin phone menu", () => {
     fireEvent.keyDown(document, { key: "Escape" });
     expect(menuBtn).toHaveAttribute("aria-expanded", "false");
   });
+
+  it("gives focus back to the menu button after Escape", async () => {
+    render(<SessionProvider><MemoryRouter initialEntries={["/admin/requests"]}><App /></MemoryRouter></SessionProvider>);
+    const menuBtn = await screen.findByRole("button", { name: "منو" });
+    fireEvent.click(menuBtn);
+    const link = [...document.getElementById("adminMenu")!.querySelectorAll("a")][0];
+    link.focus();
+    fireEvent.keyDown(document, { key: "Escape" });
+    expect(document.activeElement).toBe(menuBtn);
+  });
 });
