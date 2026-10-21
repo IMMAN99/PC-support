@@ -135,7 +135,7 @@ button:disabled { opacity: .55; cursor: not-allowed; }
 .timeline li { position: relative; padding: 0 22px 10px 0; }
 .timeline li::before { content: ""; position: absolute; inset-inline-start: 4px; top: 9px; width: 10px; height: 10px; border-radius: 50%; background: var(--orange); }
 @media (max-width: 699px) {
-  main.has-actions { padding-bottom: 150px; }
+  main.has-actions { padding-bottom: calc(var(--actions-h, 150px) + 24px); }
   .actions { position: fixed; z-index: 15; bottom: 0; inset-inline: 0; margin: 0; padding: 10px 12px calc(12px + env(safe-area-inset-bottom));
     background: var(--card); box-shadow: 0 -12px 30px -18px var(--shadow); }
   .actions > button { flex: 1 1 auto; }
@@ -147,6 +147,7 @@ table { width: 100%; border-collapse: collapse; font-size: 14px; }
 th, td { text-align: right; padding: 10px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
 th { color: var(--soft); font-weight: 700; background: var(--blue2); position: sticky; top: 0; }
 .card.table-wrap { padding: 0; overflow: hidden; }
+td a { display: inline-flex; align-items: center; min-height: 44px; }   /* row links are tap targets too */
 .table-wrap { overflow-x: auto; }
 @media (max-width: 699px) {
   .card.table-wrap { background: transparent; box-shadow: none; overflow: visible; }
@@ -164,8 +165,9 @@ th { color: var(--soft); font-weight: 700; background: var(--blue2); position: s
 .mono { font-family: ui-monospace, Consolas, monospace; direction: ltr; unicode-bidi: isolate; }
 .qr { background: #fff; padding: 8px; border-radius: 12px; width: 200px; height: 200px; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-@keyframes p-fade { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
-.card, .note, .strip { animation: p-fade .25s ease-out both; }
+/* opacity only and no fill: a transform animation would make the card the containing block of the fixed action bar */
+@keyframes p-fade { from { opacity: 0; } to { opacity: 1; } }
+.card, .note, .strip { animation: p-fade .25s ease-out; }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
 
 @media (max-width: 560px) {

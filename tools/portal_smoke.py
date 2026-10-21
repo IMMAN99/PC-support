@@ -17,6 +17,7 @@ PORTAL = "http://127.0.0.1:5173"
 SITE = "http://127.0.0.1:8899"
 SITE_DOWN_PORT = 8898
 PASSWORD = "smoke-test-password-123"
+AXE = ROOT / "portal" / "node_modules" / "axe-core" / "axe.min.js"   # test-only dev dependency (P1)
 
 def totp(secret: str, step_offset: int = 0) -> str:
     key = base64.b32decode(secret + "=" * (-len(secret) % 8), casefold=True)
@@ -34,6 +35,8 @@ def make_admin(email: str):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--shots", help="folder for screenshots")
+    ap.add_argument("--check", action="store_true",
+                    help="P1: at every portal screenshot point also run the accessibility scan and phone layout probes")
     args = ap.parse_args()
     shots = Path(args.shots) if args.shots else None
     if shots: shots.mkdir(parents=True, exist_ok=True)
@@ -45,8 +48,44 @@ def main():
     from playwright.sync_api import sync_playwright, expect
     with sync_playwright() as p:
         browser = p.chromium.launch()
+        problems = []
+
+        def check(page, name):
+            """P1 probes, in light and dark: axe-core (WCAG 2.0/2.1 A+AA) at 1280 and 390 px, no sideways scroll at
+            390 and 320 px, 44 px controls at 390 px, and on a request page the fixed action bar covers nothing."""
+            size = page.viewport_size
+            for theme in ("light", "dark"):
+                page.evaluate(f"document.documentElement.setAttribute('data-theme', '{theme}')")
+                for w, h in ((1280, 900), (390, 844), (320, 700)):
+                    page.set_viewport_size({"width": w, "height": h}); page.wait_for_timeout(150)
+                    tag = f"{name}/{theme}/{w}"
+                    side = page.evaluate("document.documentElement.scrollWidth - innerWidth")
+                    if side > 0: problems.append(f"{tag}: sideways scroll {side}px")
+                    if w == 320: continue
+                    page.add_script_tag(path=str(AXE))
+                    v = page.evaluate("""async () => (await axe.run(document, {runOnly: {type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']},
+                        resultTypes: ['violations']})).violations.map(x => x.id + ':' + x.nodes.slice(0, 3).map(n => n.target.join(' ')).join(' | '))""")
+                    problems.extend(f"{tag}: axe {x}" for x in v)
+                    if w != 390: continue
+                    if shots: page.screenshot(path=str(shots / f"{name}-phone-{theme}.png"), full_page=True)
+                    small = page.evaluate("""() => [...document.querySelectorAll('a, button, input, select, textarea')]
+                        .filter(e => e.offsetParent !== null && e.type !== 'hidden')
+                        .filter(e => !(e.tagName === 'A' && e.closest('p, li, .note, .small, label')))   // links inside running text (WCAG 2.5.8 exception)
+                        .map(e => { const t = (e.type === 'checkbox' || e.type === 'radio') ? (e.closest('label') || e) : e;
+                                    const r = t.getBoundingClientRect(); return [(e.getAttribute('aria-label') || e.textContent || e.name || e.type).trim().slice(0, 20), Math.round(r.width), Math.round(r.height)]; })
+                        .filter(([, w, h]) => w < 44 || h < 44)""")
+                    problems.extend(f"{tag}: small target {x}" for x in small)
+                    covered = page.evaluate("""() => { const bar = document.querySelector('.actions'); if (!bar || getComputedStyle(bar).position !== 'fixed') return null;
+                        scrollTo(0, document.documentElement.scrollHeight); const top = bar.getBoundingClientRect().top;
+                        const last = [...document.querySelectorAll('main textarea, main input, main button, main select')].filter(e => !bar.contains(e) && e.offsetParent !== null).pop();
+                        const r = last && last.getBoundingClientRect(); const info = r && r.bottom > top ? `${Math.round(r.bottom - top)}px (${last.tagName} «${(last.textContent || last.name || '').trim().slice(0, 20)}» bottom=${Math.round(r.bottom)} barTop=${Math.round(top)} barH=${bar.offsetHeight} pad=${getComputedStyle(document.querySelector('main')).paddingBottom} y=${scrollY}/${document.documentElement.scrollHeight - innerHeight})` : 0; scrollTo(0, 0); return info; }""")
+                    if covered: problems.append(f"{tag}: action bar covers the last control by {covered}")
+            page.evaluate("document.documentElement.removeAttribute('data-theme')")
+            page.set_viewport_size(size)
+
         def shot(page, name):
             if shots: page.screenshot(path=str(shots / f"{name}.png"), full_page=True)
+            if args.check and page.url.startswith(PORTAL): check(page, name)
 
         # ---- technician: sign-up and contact verification
         tech = browser.new_context(viewport={"width": 1280, "height": 900}, locale="fa-IR").new_page()
@@ -220,6 +259,9 @@ def main():
             phone = browser.new_context(viewport={"width": 390, "height": 844}, color_scheme="light").new_page()
             phone.goto(f"{PORTAL}/signup"); phone.wait_for_timeout(300); shot(phone, "12-phone-signup")
         browser.close()
+    if problems:
+        print("PORTAL CHECK: FAIL"); print("\n".join(problems)); sys.exit(1)
+    if args.check: print("PORTAL CHECK: PASS (axe 0 violations, no sideways scroll, 44 px controls, action bar covers nothing)")
     print("PORTAL SMOKE: PASS")
 
 if __name__ == "__main__":

@@ -28,6 +28,14 @@ export function RequestDetail({ role }: { role: "technician" | "admin" }) {
   const load = useCallback(() => api<Detail>(`/api/requests/${id}`).then((x) => { setD(x); setPublicNote(x.publicNote ?? ""); }).catch(setLoadError), [id]);
   useEffect(() => { void load(); }, [load]);
   useEffect(() => { if (role === "admin") api<typeof techs>("/api/admin/technicians").then(setTechs).catch(() => {}); }, [role]);
+  // P1: on phones the work buttons are a fixed bar; the page keeps that much room at the bottom so the bar covers nothing.
+  const actionsRef = useCallback((el: HTMLDivElement | null) => {
+    if (!el || typeof ResizeObserver === "undefined") return;
+    const main = el.closest("main");
+    const ro = new ResizeObserver(() => main?.style.setProperty("--actions-h", `${el.offsetHeight}px`));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
 
   if (loadError) return <main><ErrorNote error={loadError} /><Link to={role === "admin" ? "/admin/requests" : "/technician"}>بازگشت</Link></main>;
   if (!d) return <main><p className="muted">در حال بارگذاری…</p></main>;
@@ -82,7 +90,7 @@ export function RequestDetail({ role }: { role: "technician" | "admin" }) {
             <textarea value={note} onChange={(e) => setNote(e.target.value)} /></label>
           <label className="field"><span>یادداشت برای مشتری (در صفحهٔ پیگیری دیده می‌شود)</span>
             <input type="text" maxLength={500} value={publicNote} onChange={(e) => setPublicNote(e.target.value)} /></label>
-          <div className="row actions">
+          <div className="row actions" ref={actionsRef}>
             {isTech && s === "assigned" && <button type="button" className="btn-primary" disabled={act.busy} onClick={() => void doMove("in_progress")}>شروع کار</button>}
             {isTech && s === "in_progress" && <button type="button" className="btn-ghost" disabled={act.busy} onClick={() => void doMove("waiting_customer")}>منتظر مشتری</button>}
             {isTech && s === "waiting_customer" && <button type="button" className="btn-primary" disabled={act.busy} onClick={() => void doMove("in_progress")}>ادامهٔ کار</button>}
