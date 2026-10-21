@@ -1,5 +1,5 @@
-import type { ReactNode } from "react";
-import { Link, Navigate, NavLink, Route, Routes, useNavigate } from "react-router";
+import { useEffect, useState, type ReactNode } from "react";
+import { Link, Navigate, NavLink, Route, Routes, useLocation, useNavigate } from "react-router";
 import { homeFor, useSession } from "./session";
 import { ThemeToggle } from "./components/ui";
 import { SignIn } from "./pages/SignIn";
@@ -28,31 +28,46 @@ function Require({ role, children, totp = true }: { role: "admin" | "technician"
   return <>{children}</>;
 }
 
+const ADMIN_LINKS: [string, string, boolean?][] = [
+  ["/admin/requests", "درخواست‌های مشتری"], ["/admin", "درخواست‌های همکاری", true], ["/admin/admins", "مدیرها"],
+  ["/admin/audit", "گزارش فعالیت"], ["/admin/outbox", "پیام‌های آزمایشی"],
+];
+
 function TopBar() {
   const { me, signOut } = useSession();
   const navigate = useNavigate();
+  const location = useLocation();
+  const [open, setOpen] = useState(false);
   const admin = me?.role === "admin" && me.twoFactorEnabled;
+  useEffect(() => { setOpen(false); }, [location.pathname]);
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setOpen(false); };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [open]);
+  const out = async () => { setOpen(false); await signOut(); navigate("/signin"); };
+  const links = ADMIN_LINKS.map(([to, text, end]) => <NavLink key={to} to={to} end={end} onClick={() => setOpen(false)}>{text}</NavLink>);
   return (
     <header className="topbar">
       <Link to={me ? homeFor(me) : "/signin"} className="brand">
-        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="var(--blue)" strokeWidth="2.2" aria-hidden="true">
-          <rect x="2" y="3" width="20" height="14" rx="2" /><line x1="8" y1="21" x2="16" y2="21" /><line x1="12" y1="17" x2="12" y2="21" />
+        <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#FFB38A" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <rect x="3" y="4" width="18" height="12" rx="2" /><path d="M8 20h8M12 16v4" /><path d="M7 10h2l1.5-2.5L13 12l1.5-2H17" />
         </svg>
         پشتیبان پی‌سی <span className="muted small">· پرتال کارشناس‌ها</span>
       </Link>
-      {admin && (
-        <nav aria-label="منوی مدیر">
-          <NavLink to="/admin/requests">درخواست‌های مشتری</NavLink>
-          <NavLink to="/admin" end>درخواست‌های همکاری</NavLink>
-          <NavLink to="/admin/admins">مدیرها</NavLink>
-          <NavLink to="/admin/audit">گزارش فعالیت</NavLink>
-          <NavLink to="/admin/outbox">پیام‌های آزمایشی</NavLink>
-        </nav>
-      )}
+      {admin && <nav className="desk" aria-label="منوی مدیر">{links}</nav>}
       <div className="right">
         <ThemeToggle />
-        {me && <button type="button" className="btn-ghost" onClick={async () => { await signOut(); navigate("/signin"); }}>خروج</button>}
+        {me && <button type="button" className={`btn-ghost${admin ? " desk" : ""}`} onClick={() => void out()}>خروج</button>}
+        {admin && <button type="button" className="menu-btn" aria-label="منو" aria-expanded={open} aria-controls="adminMenu" onClick={() => setOpen(!open)}>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16" /></svg>
+        </button>}
       </div>
+      {admin && <nav id="adminMenu" className="topbar-menu" aria-label="منوی مدیر" hidden={!open}>
+        {links}
+        <button type="button" onClick={() => void out()}>خروج</button>
+      </nav>}
     </header>
   );
 }

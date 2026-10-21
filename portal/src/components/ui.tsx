@@ -23,16 +23,32 @@ export function useAction() {
   return { busy, error, run, setError };
 }
 
+const THEMES = ["auto", "light", "dark"] as const;
+type Theme = (typeof THEMES)[number];
+const THEME_NAME: Record<Theme, string> = { auto: "خودکار", light: "روشن", dark: "تیره" };
+const THEME_ICON: Record<Theme, ReactNode> = {
+  auto: <><circle cx="12" cy="12" r="8.5" /><path d="M12 3.5a8.5 8.5 0 0 1 0 17z" fill="currentColor" /></>,
+  light: <><circle cx="12" cy="12" r="4" /><path d="M12 2.4v2.2M12 19.4v2.2M2.4 12h2.2M19.4 12h2.2M5 5l1.6 1.6M17.4 17.4 19 19M19 5l-1.6 1.6M6.6 17.4 5 19" /></>,
+  dark: <path d="M20.6 14.4A8.6 8.6 0 0 1 9.6 3.4a8.6 8.6 0 1 0 11 11z" />,
+};
+
+/** Theme switch: auto (device) → light → dark, remembered in this browser; unknown stored values count as auto. */
 export function ThemeToggle() {
-  const [theme, setTheme] = useState<string>(() => { try { return localStorage.getItem("portal-theme") ?? "auto"; } catch { return "auto"; } });
+  const [theme, setTheme] = useState<Theme>(() => {
+    try { const t = localStorage.getItem("portal-theme"); return THEMES.includes(t as Theme) ? (t as Theme) : "auto"; } catch { return "auto"; }
+  });
   useEffect(() => {
     if (theme === "auto") document.documentElement.removeAttribute("data-theme");
     else document.documentElement.setAttribute("data-theme", theme);
     try { localStorage.setItem("portal-theme", theme); } catch { /* storage unavailable */ }
   }, [theme]);
-  const next = theme === "auto" ? "light" : theme === "light" ? "dark" : "auto";
-  const label = { auto: "خودکار", light: "روشن", dark: "تیره" }[theme] ?? "خودکار";
-  return <button type="button" className="btn-ghost" onClick={() => setTheme(next)} aria-label={`حالت نمایش: ${label}`} title="تغییر حالت نمایش">نمایش: {label}</button>;
+  const label = `حالت نمایش: ${THEME_NAME[theme]}`;
+  return (
+    <button type="button" className="icon-btn" aria-label={label} title={label}
+      onClick={() => setTheme(THEMES[(THEMES.indexOf(theme) + 1) % THEMES.length])}>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true">{THEME_ICON[theme]}</svg>
+    </button>
+  );
 }
 
 /** Development-only: shows the simulated SMS/email the backend stored instead of sending. */

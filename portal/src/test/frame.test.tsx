@@ -1,0 +1,57 @@
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { MemoryRouter } from "react-router";
+import { App } from "../App";
+import { SessionProvider } from "../session";
+import { ThemeToggle } from "../components/ui";
+
+describe("theme switch", () => {
+  afterEach(() => { localStorage.clear(); document.documentElement.removeAttribute("data-theme"); });
+
+  it("cycles auto → light → dark and reads old values", () => {
+    localStorage.setItem("portal-theme", "dark");
+    const { unmount } = render(<ThemeToggle />);
+    const btn = screen.getByRole("button", { name: "حالت نمایش: تیره" });
+    expect(btn).toHaveClass("icon-btn");
+    expect(btn.querySelector("svg")).not.toBeNull();
+    expect(document.documentElement).toHaveAttribute("data-theme", "dark");
+    fireEvent.click(btn);
+    expect(screen.getByRole("button", { name: "حالت نمایش: خودکار" })).toBeInTheDocument();
+    expect(document.documentElement).not.toHaveAttribute("data-theme");
+    unmount();
+
+    localStorage.setItem("portal-theme", "blue");
+    render(<ThemeToggle />);
+    expect(screen.getByRole("button", { name: "حالت نمایش: خودکار" })).toBeInTheDocument();
+    expect(document.documentElement).not.toHaveAttribute("data-theme");
+  });
+});
+
+describe("admin phone menu", () => {
+  beforeEach(() => {
+    globalThis.fetch = vi.fn(async (url: string) => {
+      if (String(url).endsWith("/api/me")) return new Response(JSON.stringify(
+        { id: "a1", email: "admin@example.test", name: "مدیر", role: "admin", isSenior: false, twoFactorEnabled: true }), { status: 200 });
+      return new Response("[]", { status: 200 });
+    }) as unknown as typeof fetch;
+  });
+
+  it("opens, closes on link click and on Escape", async () => {
+    render(<SessionProvider><MemoryRouter initialEntries={["/admin/requests"]}><App /></MemoryRouter></SessionProvider>);
+    const menuBtn = await screen.findByRole("button", { name: "منو" });
+    expect(menuBtn).toHaveAttribute("aria-expanded", "false");
+    fireEvent.click(menuBtn);
+    expect(menuBtn).toHaveAttribute("aria-expanded", "true");
+    const menu = document.getElementById("adminMenu")!;
+    expect(menu).not.toHaveAttribute("hidden");
+    const link = [...menu.querySelectorAll("a")].find((a) => a.textContent === "گزارش فعالیت")!;
+    expect(link).toBeTruthy();
+    await act(async () => { fireEvent.click(link); });
+    await waitFor(() => expect(menuBtn).toHaveAttribute("aria-expanded", "false"));
+    expect(menu).toHaveAttribute("hidden");
+
+    fireEvent.click(menuBtn);
+    expect(menuBtn).toHaveAttribute("aria-expanded", "true");
+    fireEvent.keyDown(document, { key: "Escape" });
+    expect(menuBtn).toHaveAttribute("aria-expanded", "false");
+  });
+});
