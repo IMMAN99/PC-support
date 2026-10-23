@@ -10,7 +10,8 @@ interface Detail {
   visitChoice: string | null; address: string | null; escalationNote: string | null; appointmentKind: string | null; appointmentAt: string | null;
   appointmentNote: string | null; publicNote: string | null; closingNote: string | null; waitingSince: string | null; isSample: boolean;
   createdAt: string; assignee: { id: string; name: string } | null;
-  events: { id: string; fromStatus: string | null; toStatus: string; note: string | null; createdAt: string }[];
+  events: { id: string; fromStatus: string | null; toStatus: string; note: string | null; createdAt: string; byCustomer?: boolean }[];
+  customerDevices?: { id: string; label: string; os: string | null; tool: string; remoteId: string | null }[];
 }
 
 /** Request detail for the assignee (role "technician") or an admin. The server checks both cases. */
@@ -67,6 +68,11 @@ export function RequestDetail({ role }: { role: "technician" | "admin" }) {
           {d.customerPhone && <p><a href={`tel:${d.customerPhone}`} className="mono">{d.customerPhone}</a></p>}
           {d.contactMethod && <p className="small">روش تماس دلخواه: {CONTACT[d.contactMethod]}</p>}
           {d.address && <p className="small">نشانی: {d.address}</p>}
+          {!!d.customerDevices?.length && <>
+            <h3>دستگاه‌های ثبت‌شده</h3>
+            <ul className="small">{d.customerDevices.map((x) => <li key={x.id}>{[x.label, x.os, REQUEST_TOOL[x.tool] ?? x.tool].filter(Boolean).join(" · ")}
+              {x.remoteId && <> · <span className="mono">{x.remoteId}</span></>}</li>)}</ul>
+          </>}
           <p className="muted small">این اطلاعات فقط برای کارشناسِ این درخواست و مدیرها نمایش داده می‌شود و هر بار دیدنش ثبت می‌شود.</p>
         </section>
         <section className="card">
@@ -135,7 +141,9 @@ export function RequestDetail({ role }: { role: "technician" | "admin" }) {
 
       <section className="card">
         <h2>تاریخچه</h2>
-        <ol className="timeline">{d.events.map((e) => <li key={e.id}>{faDate(e.createdAt)} · {e.fromStatus ? `${REQUEST_STATUS[e.fromStatus]} ← ` : ""}{REQUEST_STATUS[e.toStatus]}{e.note && ` · ${e.note}`}</li>)}</ol>
+        <ol className="timeline">{d.events.map((e) => <li key={e.id}>{faDate(e.createdAt)} · {e.byCustomer
+          ? `مشتری: ${e.note ?? REQUEST_STATUS[e.toStatus]}`
+          : <>{e.fromStatus ? `${REQUEST_STATUS[e.fromStatus]} ← ` : ""}{REQUEST_STATUS[e.toStatus]}{e.note && ` · ${e.note}`}</>}</li>)}</ol>
       </section>
     </main>
   );

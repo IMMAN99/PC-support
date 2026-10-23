@@ -75,6 +75,9 @@ const ERRORS: Record<string, string> = {
   NOT_YOUR_REQUEST: "این درخواست به تو سپرده نشده است.",
   NOT_AN_APPROVED_TECHNICIAN: "فقط به کارشناس تأییدشده می‌شود سپرد.",
   TECHNICIAN_REQUIRED: "یک کارشناس انتخاب کن.",
+  REQUEST_CLOSED: "این درخواست بسته شده است.",
+  NOT_CANCELLABLE: "کارشناس این درخواست را برداشته؛ برای لغو با دفتر تماس بگیر.",
+  TOO_MANY_DEVICES: "حداکثر ۲۰ دستگاه می‌توانی ثبت کنی.",
 };
 
 export function errorText(code: string, status?: number): string {
@@ -104,3 +107,16 @@ export const REQUEST_TOOL: Record<string, string> = { anydesk: "AnyDesk", dorsan
 export const CONTACT: Record<string, string> = { phone: "تماس تلفنی", whatsapp: "واتساپ", telegram: "تلگرام", bale: "بله" };
 export const APPOINTMENT: Record<string, string> = { office: "آوردن دستگاه به دفتر", onsite: "مراجعهٔ کارشناس" };
 export const SAMPLE_LABEL = "نمونهٔ آزمایشی";
+
+/** Part B customer panel: the website's own customer wording and form choices (same strings as پشتیبان_رایانه.html). */
+export const CUSTOMER_STATUS: Record<string, string> = {
+  new: "ثبت شد؛ منتظر کارشناس", assigned: "کارشناس درخواستت را برداشت", in_progress: "در حال انجام", waiting_customer: "منتظر تو هستیم",
+  escalated: "به کارشناس ارشد سپرده شد", appointment_scheduled: "نوبت حضوری هماهنگ شد", resolved: "تمام شد", cancelled: "لغو شد",
+};
+export const VISIT: Record<string, string> = { office: "دستگاه را به دفتر می‌آورم", visit: "کارشناس پیش من بیاید" };
+export const OS_CHOICES = ["ویندوز ۱۰ / ۱۱", "ویندوز ۷ / ۸", "مک (macOS)", "لینوکس", "سایر / نمی‌دانم"];
+export const REMOTE_TOPICS = ["خطاهای ویندوز و صفحهٔ آبی", "شبکه، اینترنت و وای‌فای", "ویروس، بدافزار و امنیت", "نرم‌افزار، آفیس و ایمیل",
+  "درایور و سخت‌افزار", "نسخهٔ پشتیبان و بازیابی فایل", "سایر"];
+export const ONSITE_TOPICS = ["ارتقای SSD", "تعویض خمیر حرارتی و سرویس فن", "ارتقای رم", "تعمیر مادربرد و مدار تغذیه", "کار دیگر"];
+export const SLOTS = ["۱۰:۰۰ الی ۱۳:۰۰", "۱۴:۰۰ الی ۱۷:۰۰"];
+export const OPEN_STATUSES = ["new", "assigned", "in_progress", "waiting_customer", "escalated", "appointment_scheduled"];

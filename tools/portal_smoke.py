@@ -1,11 +1,13 @@
 #!/usr/bin/env python3
-"""Portal + site smoke test (S3–S5): sign-up → verify → application → submit → admin TOTP → approve →
-available → website badge → website request → queue → claim → resolve → website tracking.
+"""Portal + site smoke test (S3–S5, B): sign-up → verify → application → submit → admin TOTP → approve →
+available → website badge → website request (SMS code popup) → queue → claim → customer panel note → technician
+sees it → resolve → website tracking → second request from the panel without a code → portal code sign-in.
 
 Needs the API (development mode) on 127.0.0.1:3000, the portal on 127.0.0.1:5173 and the website preview
 (run-preview.sh) on 127.0.0.1:8899 (see guides/portal.md). It also starts a second preview on 127.0.0.1:8898
 whose API address points at a closed port, to check the "server down" behaviour.
-Creates a throwaway admin and technician in the DEVELOPMENT database (emails *@smoke.example.test).
+Creates a throwaway admin and technician in the DEVELOPMENT database (emails *@smoke.example.test) and a customer
+with a fresh 0912… number. Codes are read only through the signed-in admin (GET /api/dev/outbox), never on customer pages.
 Uses only synthetic documents. Run from the repository root:  python3 tools/portal_smoke.py [--shots DIR]
 """
 import argparse, base64, hashlib, hmac, os, struct, subprocess, sys, time
@@ -43,6 +45,7 @@ def main():
     stamp = int(time.time())
     tech_email, admin_email = f"tech{stamp}@smoke.example.test", f"admin{stamp}@smoke.example.test"
     mobile = f"0939{stamp % 10_000_000:07d}"
+    cust_mobile = f"0912{stamp % 10_000_000:07d}"   # new number each run: the per-number code limit is 3 an hour
     make_admin(admin_email)
 
     from playwright.sync_api import sync_playwright, expect
@@ -197,13 +200,29 @@ def main():
         expect(badge).to_have_text(f"{fa(before + 1)} آنلاین")
         shot(site, "07a-site-online")
 
-        # ---- S5 + S4: a customer request from the website reaches the queue as a summary
+        def sms_codes(phone):
+            """Development outbox, read as the signed-in admin (the admin-only list), newest first."""
+            rows = admin.evaluate("fetch('/api/dev/outbox').then(r => r.json())")
+            return [m["body"] for m in rows if m["channel"] == "sms" and m["recipient"] == phone]
+
+        def wait_code(phone, before):
+            for _ in range(50):
+                codes = sms_codes(phone)
+                if len(codes) > before: return codes[0]
+                time.sleep(0.2)
+            raise AssertionError(f"no SMS code for {phone}")
+
+        # ---- S5 + S4 + B: a customer request from the website (SMS code popup first) reaches the queue as a summary
+        cust_fa = "".join("۰۱۲۳۴۵۶۷۸۹"[int(c)] for c in cust_mobile)
         site.get_by_role("button", name="ثبت درخواست ریموت").click()
         site.fill("#remoteNameInput", "مشتری آزمایشی دود")
-        site.fill("#remotePhoneInput", "۰۹۱۲۱۱۱۲۲۳۳")
-        site.fill("#remoteProblemInput", "پرینتر دیده نمی‌شود؛ شماره‌ام ۰۹۱۲۱۱۱۲۲۳۳")
+        site.fill("#remotePhoneInput", cust_fa)
+        site.fill("#remoteProblemInput", f"پرینتر دیده نمی‌شود؛ شماره‌ام {cust_fa}")
         site.check("#remoteConsentCheck")
         site.locator("#remoteSubmitBtn").click()
+        expect(site.locator("#phoneCodeModal")).to_be_visible()
+        site.fill("#phoneCodeInput", "".join("۰۱۲۳۴۵۶۷۸۹"[int(c)] for c in wait_code(cust_mobile, 0)))   # Persian digits on purpose
+        site.get_by_role("button", name="تأیید و ارسال درخواست").click()
         expect(site.locator("#remoteSuccessView")).to_be_visible()
         expect(site.locator("#remoteSuccessView h3")).to_have_text("درخواستت ثبت شد")
         code = site.locator("#remoteSuccessCode").inner_text().strip()
@@ -213,14 +232,34 @@ def main():
         tech.reload()
         card = tech.locator("section.card", has_text=code)
         expect(card).to_be_visible()
-        assert "09121112233" not in card.inner_text() and "مشتری آزمایشی دود" not in card.inner_text()
+        assert cust_mobile not in card.inner_text() and "مشتری آزمایشی دود" not in card.inner_text()
         expect(card).to_contain_text("•••")
         shot(tech, "07-technician-queue")
         card.get_by_role("button", name="برداشتن").click()
         tech.wait_for_url("**/technician/requests/**")
-        expect(tech.get_by_text("09121112233")).to_be_visible()
+        expect(tech.get_by_text(cust_mobile)).to_be_visible()
         tech.get_by_role("button", name="شروع کار").click()
         expect(tech.locator(".badge", has_text="در حال انجام")).to_be_visible()
+
+        # ---- B: the same browser opens the customer panel already signed in (cookie on 127.0.0.1), adds a note
+        def no_codes_here(page):   # customer pages must never ask for codes
+            page.on("request", lambda r: "/api/dev/outbox" in r.url and problems.append(f"customer page called {r.url}"))
+        cust = site.context.new_page()
+        no_codes_here(cust)
+        cust.on("dialog", lambda d: d.accept())
+        cust.goto(f"{PORTAL}/customer")
+        expect(cust.get_by_role("heading", name="درخواست‌ها")).to_be_visible()
+        shot(cust, "07c-customer-home")
+        cust.get_by_role("link", name=code).click()
+        cust.wait_for_url(f"**/customer/requests/{code}")
+        expect(cust.locator(".badge", has_text="در حال انجام")).to_be_visible()
+        expect(cust.get_by_role("button", name="لغو")).to_have_count(0)   # cancel only while new
+        cust.get_by_label("یادداشت برای کارشناس").fill("لپ‌تاپ را روشن گذاشتم")
+        cust.get_by_role("button", name="افزودن یادداشت").click()
+        expect(cust.get_by_text("یادداشت تو: لپ‌تاپ را روشن گذاشتم")).to_be_visible()
+        shot(cust, "07d-customer-request")
+        tech.reload()
+        expect(tech.get_by_text("مشتری: لپ‌تاپ را روشن گذاشتم")).to_be_visible()
         tech.get_by_label("یادداشت (برای ارجاع، پایان یا لغو لازم است؛ داخلی)").fill("درایور پرینتر نصب شد")
         tech.get_by_label("یادداشت برای مشتری (در صفحهٔ پیگیری دیده می‌شود)").fill("مشکل حل شد")
         shot(tech, "08-technician-request")
@@ -250,8 +289,9 @@ def main():
             site.fill("#remoteNameInput", "مشتری آزمایشی دود")
             site.fill("#remotePhoneInput", "09121112233")
             site.check("#remoteConsentCheck")
-            site.locator("#remoteSubmitBtn").click()
-            expect(site.locator("#remoteSubmitError")).to_contain_text("الان نمی‌توانیم درخواستت را ثبت کنیم")
+            site.locator("#remoteSubmitBtn").click()   # no session reachable → the code popup, whose send fails plainly
+            expect(site.locator("#phoneCodeError")).to_contain_text("الان نمی‌توانیم درخواستت را ثبت کنیم")
+            site.get_by_role("button", name="شماره را اشتباه زدم").click()
             expect(site.locator("#remoteSuccessView")).to_be_hidden()
             assert site.input_value("#remoteNameInput") == "مشتری آزمایشی دود"
             shot(site, "08b-site-server-down")
@@ -267,6 +307,42 @@ def main():
         admin.goto(f"{PORTAL}/admin/requests")
         expect(admin.get_by_role("link", name=code)).to_be_visible()
         shot(admin, "09-admin-requests")
+
+        # ---- B: a second request from the panel needs no code; info page; the portal's own code sign-in
+        sent_before = len(sms_codes(cust_mobile))
+        cust.goto(f"{PORTAL}/customer/new")
+        expect(cust.get_by_label("نام و نام خانوادگی")).to_have_value("مشتری آزمایشی دود")   # pre-filled from the profile
+        cust.get_by_label("مشکلت را کوتاه بنویس").fill("صدای سیستم قطع است")
+        cust.get_by_role("checkbox").check()
+        shot(cust, "09a-customer-new")
+        cust.get_by_role("button", name="ثبت درخواست").click()
+        cust.wait_for_url("**/customer/requests/PC-*")
+        code2 = cust.url.rsplit("/", 1)[1]
+        assert code2 != code, code2
+        expect(cust.get_by_role("button", name="لغو")).to_be_visible()   # still new
+        assert len(sms_codes(cust_mobile)) == sent_before, "a signed-in customer was asked for a new code"
+        cust.goto(f"{PORTAL}/customer")
+        expect(cust.get_by_role("link", name=code2)).to_be_visible()
+        cust.goto(f"{PORTAL}/customer/info")
+        cust.get_by_label("نام دستگاه").fill("لپ‌تاپ کار")
+        cust.get_by_label("شناسهٔ اتصال").fill("123 456 789")
+        cust.get_by_role("button", name="افزودن دستگاه").click()
+        expect(cust.locator("td", has_text="لپ‌تاپ کار")).to_be_visible()
+        shot(cust, "09b-customer-info")
+        fresh = browser.new_context(viewport={"width": 1280, "height": 900}).new_page()
+        no_codes_here(fresh)
+        fresh.goto(f"{PORTAL}/signin")
+        fresh.get_by_role("link", name="ورود مشتری با شمارهٔ موبایل").click()
+        fresh.wait_for_url("**/customer/signin")
+        fresh.get_by_label("شمارهٔ موبایل").fill(cust_mobile)
+        fresh.get_by_role("button", name="فرستادن کد").click()
+        expect(fresh.get_by_text("کد ۶ رقمی را که به شماره‌ات پیامک شد بنویس.")).to_be_visible()
+        shot(fresh, "09c-customer-signin")
+        fresh.get_by_label("کد", exact=True).fill(wait_code(cust_mobile, sent_before))
+        fresh.get_by_role("button", name="ورود").click()
+        fresh.wait_for_url(f"{PORTAL}/customer")
+        expect(fresh.get_by_role("link", name=code2)).to_be_visible()
+        fresh.context.close()
 
         # ---- the server, not the page, decides: an unapproved account calling admin APIs gets 403
         status = tech.evaluate("fetch('/api/admin/applications').then(r => r.status)")

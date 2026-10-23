@@ -52,6 +52,7 @@ export function SignIn() {
             <Link to="/forgot">رمزم را فراموش کرده‌ام</Link>
             <Link to="/signup">ثبت‌نام کارشناس</Link>
           </p>
+          <Link to="/customer/signin" className="btn btn-ghost block">ورود مشتری با شمارهٔ موبایل</Link>
         </form>
       ) : (
         <form onSubmit={onCode} className="card">

@@ -37,5 +37,6 @@ export const useSession = () => useContext(Ctx);
 /** Where a signed-in person lands. Admins without TOTP go to its setup first. */
 export function homeFor(me: Me): string {
   if (me.role === "admin") return me.twoFactorEnabled ? "/admin" : "/admin/totp";
+  if (me.role === "customer") return "/customer";
   return "/apply";
 }

@@ -17,12 +17,17 @@ import { AdminAudit } from "./pages/AdminAudit";
 import { AdminOutbox } from "./pages/AdminOutbox";
 import { AdminRequests } from "./pages/AdminRequests";
 import { RequestDetail } from "./components/RequestDetail";
+import { CustomerSignIn } from "./pages/CustomerSignIn";
+import { CustomerHome } from "./pages/CustomerHome";
+import { CustomerNewRequest } from "./pages/CustomerNewRequest";
+import { CustomerRequest } from "./pages/CustomerRequest";
+import { CustomerInfo } from "./pages/CustomerInfo";
 
 /** UI-only routing. The server decides every permission; these redirects only avoid showing dead ends. */
-function Require({ role, children, totp = true }: { role: "admin" | "technician"; children: ReactNode; totp?: boolean }) {
+function Require({ role, children, totp = true }: { role: "admin" | "technician" | "customer"; children: ReactNode; totp?: boolean }) {
   const { me, loading } = useSession();
   if (loading) return <main><p className="muted">در حال بارگذاری…</p></main>;
-  if (!me) return <Navigate to="/signin" replace />;
+  if (!me) return <Navigate to={role === "customer" ? "/customer/signin" : "/signin"} replace />;
   if (me.role !== role) return <Navigate to={homeFor(me)} replace />;
   if (role === "admin" && totp && !me.twoFactorEnabled) return <Navigate to="/admin/totp" replace />;
   return <>{children}</>;
@@ -32,6 +37,7 @@ const ADMIN_LINKS: [string, string, boolean?][] = [
   ["/admin/requests", "درخواست‌های مشتری"], ["/admin", "درخواست‌های همکاری", true], ["/admin/admins", "مدیرها"],
   ["/admin/audit", "گزارش فعالیت"], ["/admin/outbox", "پیام‌های آزمایشی"],
 ];
+const CUSTOMER_LINKS: [string, string, boolean?][] = [["/customer", "درخواست‌ها", true], ["/customer/info", "اطلاعات من"]];
 
 function TopBar() {
   const { me, signOut } = useSession();
@@ -40,6 +46,8 @@ function TopBar() {
   const [open, setOpen] = useState(false);
   const menuBtn = useRef<HTMLButtonElement>(null);
   const admin = me?.role === "admin" && me.twoFactorEnabled;
+  const customer = me?.role === "customer";
+  const menu = admin ? ADMIN_LINKS : customer ? CUSTOMER_LINKS : null;
   useEffect(() => { setOpen(false); }, [location.pathname]);
   useEffect(() => {
     if (!open) return;
@@ -47,25 +55,25 @@ function TopBar() {
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
   }, [open]);
-  const out = async () => { setOpen(false); await signOut(); navigate("/signin"); };
-  const links = ADMIN_LINKS.map(([to, text, end]) => <NavLink key={to} to={to} end={end} onClick={() => setOpen(false)}>{text}</NavLink>);
+  const out = async () => { setOpen(false); await signOut(); navigate(customer ? "/customer/signin" : "/signin"); };
+  const links = menu?.map(([to, text, end]) => <NavLink key={to} to={to} end={end} onClick={() => setOpen(false)}>{text}</NavLink>);
   return (
     <header className="topbar">
       <Link to={me ? homeFor(me) : "/signin"} className="brand">
         <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#FFB38A" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
           <rect x="3" y="4" width="18" height="12" rx="2" /><path d="M8 20h8M12 16v4" /><path d="M7 10h2l1.5-2.5L13 12l1.5-2H17" />
         </svg>
-        پشتیبان پی‌سی <span className="muted small">· پرتال کارشناس‌ها</span>
+        پشتیبان پی‌سی <span className="muted small">· {customer ? "پنل مشتری" : "پرتال کارشناس‌ها"}</span>
       </Link>
-      {admin && <nav className="desk" aria-label="منوی مدیر">{links}</nav>}
+      {menu && <nav className="desk" aria-label={admin ? "منوی مدیر" : "منو"}>{links}</nav>}
       <div className="right">
         <ThemeToggle />
-        {me && <button type="button" className={`btn-ghost${admin ? " desk" : ""}`} onClick={() => void out()}>خروج</button>}
-        {admin && <button type="button" ref={menuBtn} className="menu-btn" aria-label="منو" aria-expanded={open} aria-controls="adminMenu" onClick={() => setOpen((o) => !o)}>
+        {me && <button type="button" className={`btn-ghost${menu ? " desk" : ""}`} onClick={() => void out()}>خروج</button>}
+        {menu && <button type="button" ref={menuBtn} className="menu-btn" aria-label="منو" aria-expanded={open} aria-controls="adminMenu" onClick={() => setOpen((o) => !o)}>
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16" /></svg>
         </button>}
       </div>
-      {admin && <nav id="adminMenu" className="topbar-menu" aria-label="منوی مدیر" hidden={!open}>
+      {menu && <nav id="adminMenu" className="topbar-menu" aria-label={admin ? "منوی مدیر" : "منو"} hidden={!open}>
         {links}
         <button type="button" onClick={() => void out()}>خروج</button>
       </nav>}
@@ -102,6 +110,11 @@ export function App() {
         <Route path="/admin/outbox" element={<Require role="admin"><AdminOutbox /></Require>} />
         <Route path="/admin/requests" element={<Require role="admin"><AdminRequests /></Require>} />
         <Route path="/admin/requests/:id" element={<Require role="admin"><RequestDetail role="admin" /></Require>} />
+        <Route path="/customer/signin" element={<CustomerSignIn />} />
+        <Route path="/customer" element={<Require role="customer"><CustomerHome /></Require>} />
+        <Route path="/customer/new" element={<Require role="customer"><CustomerNewRequest /></Require>} />
+        <Route path="/customer/requests/:code" element={<Require role="customer"><CustomerRequest /></Require>} />
+        <Route path="/customer/info" element={<Require role="customer"><CustomerInfo /></Require>} />
         <Route path="*" element={<main><h1>صفحه پیدا نشد</h1><Link to="/">بازگشت</Link></main>} />
       </Routes>
     </>
