@@ -1,6 +1,6 @@
-# Technician and admin portal + connected website (S3–S5)
+# Technician, admin and customer portal + connected website (S3–S5, B)
 
-The portal is a Persian, right-to-left web app for technicians (sign-up and application) and admins (review). It runs **on your computer only** at `http://127.0.0.1:5173` and talks to the API at `http://127.0.0.1:3000`. Nothing is published, and no SMS or email is sent: codes and links appear as «پیام‌های آزمایشی» ("test messages").
+The portal is a Persian, right-to-left web app for technicians (sign-up and application), admins (review) and customers (their own requests, Part B). It runs **on your computer only** at `http://127.0.0.1:5173` and talks to the API at `http://127.0.0.1:3000`. Nothing is published, and no SMS or email is sent: codes and links appear as «پیام‌های آزمایشی» ("test messages").
 
 ## 1. One-time set-up
 
@@ -32,7 +32,7 @@ cd portal
 npm run preview
 ```
 
-Window 3 — the public website (S5). It forwards the website's three public API calls to the API in window 1:
+Window 3 — the public website (S5). It forwards the website's three public request calls and the four customer sign-in calls (with their cookies) to the API in window 1:
 
 ```powershell
 python tools\ops\assemble_offline.py
@@ -64,13 +64,24 @@ Use the sample documents in `backend\fixtures\synthetic\` — they are clearly m
 
 **Sample data instead:** `npm run seed:demo` (inside `backend`) creates 3 sample technicians (one senior) and 9 sample requests, all labelled «نمونهٔ آزمایشی», and prints **one password** for the sample technicians (emails `tech1@sample.poshtiban.test`, `tech2@…`, `senior@…`; `senior@…` sees the «ارجاع‌شده‌ها» tab). Remove everything with `npm run seed:demo -- --remove`. It refuses to run when `NODE_ENV=production`.
 
+## 3c. Customer panel (Part B)
+
+Every request from the website now needs a customer who has proved their mobile with an SMS code. **No SMS is sent while testing:** the code appears in the admin page «پیام‌های آزمایشی» (sign in as admin, open it, take the newest 6-digit code for that number).
+
+1. **First request:** on the website submit the remote form (or the booking). A window «تأیید شمارهٔ موبایل» asks for the 6-digit code. Read it in «پیام‌های آزمایشی» (admin, private window), type it, press «تأیید و ارسال درخواست». You get the tracking code and the line «پنل تو آماده است…».
+2. **Panel:** open `http://127.0.0.1:5173/customer`. You are already signed in (same browser): the list «درخواست‌ها» shows the request. Open it to see the status, the technician's public note, the history, and to add «یادداشت برای کارشناس». «لغو» appears only while the request is still «new» (nobody has taken it).
+3. **Second request:** submit another one on the website. The phone field is locked to your number and **no code is asked**. In the portal the same works from «درخواست جدید» (`/customer/new`).
+4. **Other browser or after sign-out:** at `/signin` press «ورود مشتری با شمارهٔ موبایل» (`/customer/signin`), type the number, then the code.
+5. **My info** (`/customer/info`): name, preferred contact, address, saved devices, and «حذف حساب» (deletes the account and devices; requests are erased on the usual 12-month schedule).
+6. Staff numbers (technicians, admins) are refused for customer sign-in. Limits: 3 codes per number per hour, 10 codes per address per hour.
+
 Try also: wrong codes, a `.svg` renamed to `.png` (refused), on-site work (needs three more documents and a service area), withdrawing, and «گزارش فعالیت» (every action is listed and can't be edited).
 
 ## 4. Useful commands
 
 | Command (inside `backend`) | What it does |
 |---|---|
-| `npm test` | Backend checks (298) on the test database |
+| `npm test` | Backend checks (371) on the test database |
 | `npm run seed:demo` / `npm run seed:demo -- --remove` | Add / remove labelled sample technicians and requests |
 | `npm run retention:run` | Deletes documents past their retention period and erases customer details 12 months after a request closed (also runs at start and daily) |
 | `npm run admin:create` | Adds an admin from the terminal |
@@ -80,7 +91,9 @@ Try also: wrong codes, a `.svg` renamed to `.png` (refused), on-site work (needs
 | `npm test` | Portal unit checks |
 | `npm run dev` | Development server with live reload (instead of build + preview) |
 
-Automated end-to-end check (needs Python with Playwright, as for the site audit, and all three windows running): `python tools/portal_smoke.py`. It goes from technician sign-up to a website request, claim, «تمام شد» on the website's tracking page, and the «server down» case. It creates throwaway accounts ending in `@smoke.example.test` and a test request in the development database.
+Automated end-to-end check (needs Python with Playwright, as for the site audit, and all three windows running): `python tools/portal_smoke.py`. It goes from technician sign-up to a website request (through the code popup, reading the code from the test messages), the customer panel (note, no «لغو» while in progress, a second request without a code, a device, code sign-in), claim, «تمام شد» on the website's tracking page, and the «server down» case. It creates throwaway accounts ending in `@smoke.example.test`, a throwaway customer number and test requests in the development database.
+
+Each run uses **3 of the 10 codes per address per hour** (technician, website popup, portal sign-in). After 3 runs within an hour, restart the API (window 1) — the counter is in memory — or the next run stops at a code step with «تعداد درخواست کد زیاد شد».
 
 ## 5. What is simulated or not included yet
 
@@ -88,4 +101,8 @@ Automated end-to-end check (needs Python with Playwright, as for the site audit,
 - Document review proves only that documents look consistent; it is **not** an official identity check.
 - The terms, privacy notice and code of conduct are **drafts** for your approval and legal review (`policies\*.fa.md`).
 - The website reaches the API only through the local preview server (`127.0.0.1:8899`). Rate limits count all website visitors as one address there (the preview server is the only client the API sees); real hosting needs a trusted proxy setting (S6 hosting notes).
+- No real SMS: customer codes are also written as test messages (development only) and no SMS provider is connected. A provider needs your approval and a purchase ([`future-hosting.md`](future-hosting.md) H-4).
+- Customer sessions last 7 days of use, like staff sessions (renewed while used), not 30 days as the spec's example said.
+- For one customer sign-in to cover the website **and** the portal, both must be served from one site (one domain) with the API. Locally this works because browsers share cookies between ports on `127.0.0.1`; online it needs the same domain (or a parent domain) for the website, the portal and `/api` ([`future-hosting.md`](future-hosting.md) §3).
+- A technician who opens `/customer` is sent to `/apply` (their usual home).
 - The wallet/credits simulator stays hidden and is no longer connected to the remote form.

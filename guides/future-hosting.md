@@ -24,7 +24,7 @@ One server is enough at this size: the API, PostgreSQL and a reverse proxy (Cadd
 | H-1 | Where the server is | **Inside Iran:** usually reachable for customers when international links are slow or cut; payment in rial. **Outside Iran:** some providers refuse Iranian customers or payments; reachability from inside Iran can vary. **Verify** current conditions and data-storage rules before choosing. |
 | H-2 | Server type | A small virtual server (VPS) you manage, or a provider with managed PostgreSQL and backups (less work, more cost). |
 | H-3 | Domain | A `.ir` domain is registered through the national registry's resellers; a non-`.ir` domain through international registrars. **Verify** requirements and documents. |
-| H-4 | SMS for mobile codes | An SMS gateway account (Iranian gateways for Iranian numbers). Costs per message. The code has one place to plug it in (the dev outbox is replaced). |
+| H-4 | SMS for mobile codes | An SMS gateway account (Iranian gateways for Iranian numbers). Costs per message. **Needs your approval and a purchase; none is connected.** Customers (Part B) and technicians both depend on it: every website request and customer sign-in needs an SMS code, so the site cannot take requests online without it. The code has one place to plug it in (the dev outbox is replaced). Budget for the limits: 3 codes per number and 10 per address per hour. |
 | H-5 | Email | An SMTP service or the hosting provider's mail. Needed for email verification and password reset. |
 | H-6 | AI troubleshooter (A-41) | A separate stage with its own evaluation plan (`docs/AI_model_evaluation_plan.md`). The provider key must stay on the server, never in the website file. |
 | H-7 | Legal | Final privacy notice and terms (the drafts in `policies/`), a customer privacy notice, how long the activity log is kept, and any registration or trust badge that applies to Iranian websites. **Verify** with a legal adviser. |
@@ -42,12 +42,14 @@ These are small, but each one needs testing. **None is done yet.**
 | SMS and email | Written to the dev outbox | Sent through the providers from H-4/H-5 |
 | Website → API address | Same origin through `preview_server.py` | Same origin through the reverse proxy (preferred), or `POSHTIBAN_API_BASE` at build time |
 | Portal → API address | Vite forwards `/api` | The reverse proxy forwards `/api` |
+| One site for sign-in | Website, portal and API on different local ports (cookies are shared between ports on `127.0.0.1`) | Website, portal and `/api` on **one domain** (or sub-domains of one parent domain with a cookie domain setting), so one customer sign-in covers the website and the portal. Decide the layout in H-3; then test sign-in on the website and the portal together |
 | Security headers | API: `nosniff`; local servers only | Proxy adds HTTPS-only (HSTS), frame and content-security headers |
 | Secrets | `backend/.env` on your computer | A new `BETTER_AUTH_SECRET` and database password on the server, never copied from development, never in git |
 
 ## 4. Before launch (checklist)
 
 - [ ] All S6 checks pass on the server itself (`npm test`, audit, smoke).
+- [ ] Customer panel (Part B): a real SMS provider is connected and tried with a real phone; one sign-in on the website also opens the portal's `/customer`; the customer session length is confirmed (built as the same sliding 7 days as staff, not the 30 days *(example)* in the spec).
 - [ ] Fresh database with migrations; **no** sample data (`seed:demo` refuses production anyway); first admin created on the server; TOTP on.
 - [ ] Automatic daily backup of the database **and** `storage/private`, copied off the server; one restore tested.
 - [ ] Uptime check (a free external monitor or the provider's) that alerts you when the site or `/api/health` stops answering.
