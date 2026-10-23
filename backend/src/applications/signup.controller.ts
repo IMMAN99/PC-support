@@ -23,7 +23,8 @@ export class SignUpController {
     const email = typeof body.email === "string" ? body.email.trim().toLowerCase() : "";
     const password = typeof body.password === "string" ? body.password : "";
     if (name.length < 3 || name.length > 100) throw new BadRequestException("INVALID_NAME");
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new BadRequestException("INVALID_EMAIL");
+    // @customer.invalid is the placeholder of SMS-code customer accounts (auth.ts).
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.endsWith("@customer.invalid")) throw new BadRequestException("INVALID_EMAIL");
     if (password.length < 12 || password.length > 128) throw new BadRequestException("PASSWORD_LENGTH");
     if (body.acceptTerms !== true || body.acceptPrivacy !== true) throw new BadRequestException("POLICIES_NOT_ACCEPTED");
 

@@ -38,17 +38,17 @@ describe("technician onboarding", () => {
     assert.equal(me.body.contact.emailVerified, true);
   });
 
-  it("phone OTP: wrong code refused; OTP login and phone password reset are disabled; anonymous send refused", async () => {
+  it("phone OTP: wrong code refused; phone password login and reset are disabled; signed-in verify needs updatePhoneNumber", async () => {
     const agent = await signUpTechnician(app, "t3@example.test");
     const http = request(app.getHttpServer());
-    assert.equal((await http.post("/api/auth/phone-number/send-otp").set("Origin", ORIGIN).send({ phoneNumber: "09120000001" })).status, 401);
     await agent.post("/api/auth/phone-number/send-otp").set("Origin", ORIGIN).send({ phoneNumber: "09120000002" });
     const bad = await agent.post("/api/auth/phone-number/verify").set("Origin", ORIGIN).send({ phoneNumber: "09120000002", code: "000000", updatePhoneNumber: true });
     assert.notEqual(bad.status, 200);
     for (const path of ["/api/auth/sign-in/phone-number", "/api/auth/phone-number/request-password-reset"]) {
       assert.equal((await http.post(path).set("Origin", ORIGIN).send({ phoneNumber: "09120000002", password: "x" })).status, 403, path);
     }
-    const noUpdate = await http.post("/api/auth/phone-number/verify").set("Origin", ORIGIN).send({ phoneNumber: "09120000002", code: "123456" });
+    // Anonymous send/verify is the customer sign-in (test/customers-auth.test.ts).
+    const noUpdate = await agent.post("/api/auth/phone-number/verify").set("Origin", ORIGIN).send({ phoneNumber: "09120000002", code: "123456" });
     assert.equal(noUpdate.status, 403);
   });
 

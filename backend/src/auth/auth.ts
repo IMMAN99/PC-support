@@ -7,6 +7,7 @@ import { prisma } from "../prisma.js";
 import { writeAudit } from "../audit/audit.js";
 import { sendToOutbox } from "../dev-outbox/outbox.js";
 import { promoteWhenContactVerified } from "../applications/transitions.js";
+import { checkCodeLimit } from "../customers/code-limit.js";
 
 /** Iranian mobile numbers, Latin digits (the portal converts Persian digits before sending). */
 export const MOBILE_RE = /^09\d{9}$/;
@@ -14,6 +15,29 @@ export const MOBILE_RE = /^09\d{9}$/;
 // Endpoints from Better Auth plugins that this project does not use: they would allow
 // password-less sign-in (phone OTP) or bypass the technician sign-up rules.
 const BLOCKED_PATHS = ["/sign-in/phone-number", "/phone-number/request-password-reset", "/phone-number/reset-password"];
+
+/** Customers have no email; Better Auth needs one, so they get a placeholder that can never receive mail. */
+export const customerEmail = (phone: string) => `${phone}@customer.invalid`;
+
+/** True when no account has this mobile, or the account that has it is a customer. */
+export async function assertCustomerNumber(phone: string): Promise<boolean> {
+  const user = await prisma.user.findUnique({ where: { phoneNumber: phone }, select: { role: true } });
+  return !user || user.role === "customer";
+}
+
+const phonePlugin = phoneNumber({
+  otpLength: 6,
+  expiresIn: 300,
+  allowedAttempts: 5,
+  phoneNumberValidator: (n) => MOBILE_RE.test(n),
+  // A new number that verifies becomes a customer account (role set in databaseHooks.user.create.before).
+  signUpOnVerification: { getTempEmail: customerEmail },
+  sendOTP: async ({ phoneNumber: to, code }) => {
+    // Staff sign in with password (+ TOTP), never by code: no SMS goes to a staff number. The reply is the same.
+    if (!(await assertCustomerNumber(to))) return;
+    await sendToOutbox("sms", to, "Mobile verification code", code);
+  },
+});
 
 export const auth = betterAuth({
   appName: "Poshtiban PC",
@@ -42,21 +66,16 @@ export const auth = betterAuth({
       isSenior: { type: "boolean", required: false, defaultValue: false, input: false },
     },
   },
-  rateLimit: { enabled: config.authRateLimit, window: 60, max: 30 },
+  rateLimit: {
+    enabled: config.authRateLimit, window: 60, max: 30,
+    customRules: { "/phone-number/send-otp": { window: 3600, max: config.customerCodesPerIpPerHour } },
+  },
   advanced: { ipAddress: { ipAddressHeaders: ["x-forwarded-for"] } }, // set from the socket in setup-app.ts
   plugins: [
     // System roles: "admin" and "technician" (new accounts default to technician).
     admin({ defaultRole: "technician", adminRoles: ["admin"] }),
     twoFactor({ issuer: "Poshtiban PC" }),
-    phoneNumber({
-      otpLength: 6,
-      expiresIn: 300,
-      allowedAttempts: 5,
-      phoneNumberValidator: (n) => MOBILE_RE.test(n),
-      sendOTP: async ({ phoneNumber: to, code }) => {
-        await sendToOutbox("sms", to, "Mobile verification code", code);
-      },
-    }),
+    phonePlugin,
   ],
   hooks: {
     before: createAuthMiddleware(async (ctx) => {
@@ -68,10 +87,19 @@ export const auth = betterAuth({
         throw new APIError("FORBIDDEN", { message: "USE_TECHNICIAN_SIGN_UP" });
       }
       if (ctx.path === "/phone-number/send-otp" && overHttp && !(await getSessionFromHeaders(ctx.headers))) {
-        throw new APIError("UNAUTHORIZED");
+        // Customer sign-in code. Staff numbers pass here too (same reply); sendOTP skips them.
+        const n = String(ctx.body?.phoneNumber ?? "");
+        if (MOBILE_RE.test(n)) await checkCodeLimit(n);
       }
-      if (ctx.path === "/phone-number/verify" && ctx.body?.updatePhoneNumber !== true) {
-        throw new APIError("FORBIDDEN", { message: "updatePhoneNumber required" });
+      if (ctx.path === "/phone-number/verify") {
+        if (await getSessionFromHeaders(ctx.headers)) {
+          // Signed in (technician mobile check): only updating the own number, never a sign-in.
+          if (ctx.body?.updatePhoneNumber !== true) throw new APIError("FORBIDDEN", { message: "updatePhoneNumber required" });
+        } else if (!(await assertCustomerNumber(String(ctx.body?.phoneNumber ?? "")))) {
+          // Verify without updatePhoneNumber signs in whoever owns the number; for staff that would skip
+          // password + TOTP. Same reply as a wrong code, so the number's owner is not revealed.
+          throw APIError.from("BAD_REQUEST", phonePlugin.$ERROR_CODES.INVALID_OTP);
+        }
       }
       if (!ctx.path.startsWith("/admin/")) return;
       // Better Auth's own /admin/* endpoints bypass Nest guards, so the TOTP rule is enforced here too.
@@ -91,10 +119,23 @@ export const auth = betterAuth({
           await writeAudit({ action: "auth.sign_in", actorId: session.userId, ip: session.ipAddress ?? null });
           // Q-S5-2: every sign-in starts as "away"; the technician switches to available in the portal.
           await prisma.technicianPresence.updateMany({ where: { userId: session.userId }, data: { available: false } });
+          const user = await prisma.user.findUnique({ where: { id: session.userId }, select: { role: true } });
+          if (user?.role === "customer") {
+            await prisma.customerProfile.upsert({ where: { userId: session.userId }, create: { userId: session.userId }, update: { lastActiveAt: new Date() } });
+            await writeAudit({ action: "customer.signed_in", actorId: session.userId, ip: session.ipAddress ?? null });
+          }
         },
       },
     },
     user: {
+      create: {
+        before: async (user, ctx) => {
+          if (!user.email.endsWith("@customer.invalid")) return;
+          // Only the SMS-code sign-up may create a customer; a technician sign-up cannot take a customer's placeholder.
+          if (ctx?.path !== "/phone-number/verify") throw new APIError("BAD_REQUEST", { message: "INVALID_EMAIL" });
+          return { data: { ...user, role: "customer" } };
+        },
+      },
       update: {
         // Email and mobile verification both update the user row; when both are done the application opens.
         after: async (user) => {

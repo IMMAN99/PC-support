@@ -1,0 +1,117 @@
+import "./env.js";
+import { after, before, describe, it } from "node:test";
+import assert from "node:assert/strict";
+import type { INestApplication } from "@nestjs/common";
+import { adminWithTotp, type Agent, approvedTechnician, customerAgent, lastOutbox, makeApp, nextMobile, ORIGIN, prisma, request, resetAll,
+  signUpTechnician } from "./helpers.js";
+
+describe("customer sign-in by SMS code", () => {
+  let app: INestApplication;
+  before(async () => { app = await makeApp(); await resetAll(); });
+  after(async () => { await app.close(); });
+
+  type Http = Agent | ReturnType<typeof request>;
+  const sendOtp = (agent: Http, phoneNumber: string) =>
+    agent.post("/api/auth/phone-number/send-otp").set("Origin", ORIGIN).send({ phoneNumber });
+  const verify = (agent: Http, body: Record<string, unknown>) =>
+    agent.post("/api/auth/phone-number/verify").set("Origin", ORIGIN).send(body);
+  const smsCount = (recipient: string) => prisma.devOutbox.count({ where: { recipient, channel: "sms" } });
+
+  it("a new number signs in by code as a customer", async () => {
+    const phone = nextMobile();
+    const agent = request.agent(app.getHttpServer());
+    assert.equal((await sendOtp(agent, phone)).status, 200);
+    assert.equal(await smsCount(phone), 1);
+    const res = await verify(agent, { phoneNumber: phone, code: (await lastOutbox(phone, "sms")).body });
+    assert.equal(res.status, 200, JSON.stringify(res.body));
+    assert.match(String(res.headers["set-cookie"]), /session_token/);
+
+    const user = await prisma.user.findUniqueOrThrow({ where: { phoneNumber: phone } });
+    assert.equal(user.role, "customer");
+    assert.equal(user.email, `${phone}@customer.invalid`);
+    assert.equal(user.phoneNumberVerified, true);
+    assert.ok(await prisma.customerProfile.findUnique({ where: { userId: user.id } }));
+    assert.equal(await prisma.devOutbox.count({ where: { recipient: user.email, channel: "email" } }), 0);
+    assert.ok(await prisma.auditLog.findFirst({ where: { action: "customer.signed_in", actorId: user.id } }));
+    assert.equal((await agent.get("/api/me")).status, 200);
+  });
+
+  it("staff numbers never sign in by code", async () => {
+    const { agent: admin } = await adminWithTotp(app, "cust-admin@example.test");
+    const tech = await approvedTechnician(app, admin, "cust-tech@example.test");
+    const senior = await approvedTechnician(app, admin, "cust-senior@example.test", true);
+    const adminUser = await prisma.user.findUniqueOrThrow({ where: { email: "cust-admin@example.test" } });
+
+    // What a wrong code looks like for an ordinary new number.
+    const fresh = nextMobile();
+    const http = request(app.getHttpServer());
+    await sendOtp(http, fresh);
+    const wrong = (await lastOutbox(fresh, "sms")).body === "000000" ? "111111" : "000000";
+    const expected = await verify(http, { phoneNumber: fresh, code: wrong });
+    assert.equal(expected.status, 400);
+
+    for (const userId of [tech.userId, senior.userId, adminUser.id]) {
+      const phone = nextMobile();
+      await prisma.user.update({ where: { id: userId }, data: { phoneNumber: phone, phoneNumberVerified: true } });
+      const sessionsBefore = await prisma.session.count({ where: { userId } });
+
+      const send = await sendOtp(http, phone);
+      assert.equal(send.status, 200);
+      assert.equal(await smsCount(phone), 0, "no SMS goes to a staff number");
+
+      const res = await verify(http, { phoneNumber: phone, code: "000000" });
+      assert.deepEqual({ status: res.status, body: res.body }, { status: expected.status, body: expected.body });
+      assert.equal(res.headers["set-cookie"], undefined);
+
+      // Even the real (never sent) code is refused the same way.
+      const stored = await prisma.verification.findFirstOrThrow({ where: { identifier: phone }, orderBy: { createdAt: "desc" } });
+      const real = await verify(http, { phoneNumber: phone, code: stored.value.split(":")[0] });
+      assert.deepEqual({ status: real.status, body: real.body }, { status: expected.status, body: expected.body });
+      assert.equal(await prisma.session.count({ where: { userId } }), sessionsBefore);
+    }
+  });
+
+  it("a wrong code signs nobody in", async () => {
+    const phone = nextMobile();
+    const http = request(app.getHttpServer());
+    await sendOtp(http, phone);
+    const wrong = (await lastOutbox(phone, "sms")).body === "000000" ? "111111" : "000000";
+    const res = await verify(http, { phoneNumber: phone, code: wrong });
+    assert.equal(res.status, 400);
+    assert.equal(res.headers["set-cookie"], undefined);
+    assert.equal(await prisma.user.count({ where: { phoneNumber: phone } }), 0);
+  });
+
+  it("customers cannot use staff routes", async () => {
+    const { agent } = await customerAgent(app);
+    for (const path of ["/api/technician/dashboard", "/api/admin/requests", "/api/queue"]) {
+      assert.equal((await agent.get(path)).status, 403, path);
+    }
+  });
+
+  it("technician mobile check still works and still needs updatePhoneNumber", async () => {
+    const agent = await signUpTechnician(app, "cust-mobile@example.test");
+    const phone = nextMobile();
+    assert.equal((await sendOtp(agent, phone)).status, 200);
+    const ok = await verify(agent, { phoneNumber: phone, code: (await lastOutbox(phone, "sms")).body, updatePhoneNumber: true });
+    assert.equal(ok.status, 200, JSON.stringify(ok.body));
+    const user = await prisma.user.findUniqueOrThrow({ where: { email: "cust-mobile@example.test" } });
+    assert.equal(user.role, "technician");
+    assert.equal(user.phoneNumber, phone);
+    assert.equal((await verify(agent, { phoneNumber: nextMobile(), code: "123456" })).status, 403);
+  });
+
+  it("technician sign-up cannot take a customer placeholder email", async () => {
+    const email = `${nextMobile()}@customer.invalid`;
+    const res = await request(app.getHttpServer()).post("/api/technicians/sign-up").set("Origin", ORIGIN)
+      .send({ name: "کارشناس آزمایشی", email, password: "correct-horse-battery-staple", acceptTerms: true, acceptPrivacy: true });
+    assert.equal(res.status, 400, JSON.stringify(res.body));
+    assert.equal(await prisma.user.count({ where: { email } }), 0);
+  });
+
+  it("password phone sign-in stays blocked", async () => {
+    const res = await request(app.getHttpServer()).post("/api/auth/sign-in/phone-number").set("Origin", ORIGIN)
+      .send({ phoneNumber: nextMobile(), password: "correct-horse-battery-staple" });
+    assert.equal(res.status, 403);
+  });
+});

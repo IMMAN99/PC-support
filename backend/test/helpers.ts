@@ -93,6 +93,17 @@ export async function verifyContact(agent: Agent, email: string, mobile = nextMo
   return mobile;
 }
 
+/** Customer signed in by SMS code (send-otp, code from the outbox, verify). */
+export async function customerAgent(app: INestApplication, phone = nextMobile()): Promise<{ agent: Agent; userId: string; phone: string }> {
+  const agent = request.agent(app.getHttpServer());
+  const send = await agent.post("/api/auth/phone-number/send-otp").set("Origin", ORIGIN).send({ phoneNumber: phone });
+  if (send.status !== 200) throw new Error(`send-otp failed ${send.status} ${JSON.stringify(send.body)}`);
+  const code = (await lastOutbox(phone, "sms")).body;
+  const ok = await agent.post("/api/auth/phone-number/verify").set("Origin", ORIGIN).send({ phoneNumber: phone, code });
+  if (ok.status !== 200) throw new Error(`customer verify failed ${ok.status} ${JSON.stringify(ok.body)}`);
+  return { agent, userId: ok.body.user.id, phone };
+}
+
 export const PROFILE = { skills: ["windows_boot", "network_wifi"], tools: ["anydesk"], yearsExperience: 4, onSite: false };
 
 /** Profile + national ID + code of conduct. Ready to submit. */

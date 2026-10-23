@@ -1,9 +1,10 @@
 import "./ratelimit-env.js";
 import "./env.js";
+import { randomInt } from "node:crypto";
 import { after, before, describe, it } from "node:test";
 import assert from "node:assert/strict";
 import type { INestApplication } from "@nestjs/common";
-import { createAdmin, makeApp, ORIGIN, PASSWORD, request, resetAll } from "./helpers.js";
+import { createAdmin, makeApp, ORIGIN, PASSWORD, prisma, request, resetAll } from "./helpers.js";
 
 describe("rate limiting", () => {
   let app: INestApplication;
@@ -30,5 +31,15 @@ describe("rate limiting", () => {
     const codes: number[] = [];
     for (let i = 0; i < 11; i++) codes.push((await request(app.getHttpServer()).post("/api/requests/track").set("Origin", ORIGIN).send({ code: "PC-ZZZZZZ", last4: "1234" })).status);
     assert.deepEqual(codes, [...Array(10).fill(404), 429]);
+  });
+
+  it("customer codes: 3 per number per hour", async () => {
+    // Random number: the per-number count lives in the append-only audit log, which tests never clear.
+    const phone = `0919${String(randomInt(10_000_000)).padStart(7, "0")}`;
+    const res = [];
+    for (let i = 0; i < 4; i++) res.push(await request(app.getHttpServer()).post("/api/auth/phone-number/send-otp").set("Origin", ORIGIN).send({ phoneNumber: phone }));
+    assert.deepEqual(res.map((r) => r.status), [200, 200, 200, 429]);
+    assert.equal(res[3].body.message, "TOO_MANY_CODES");
+    assert.equal(await prisma.devOutbox.count({ where: { recipient: phone, channel: "sms" } }), 3);
   });
 });

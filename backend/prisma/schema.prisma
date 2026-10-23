@@ -185,12 +185,15 @@ model ServiceRequest {
   closedAt             DateTime?
   personalDataErasedAt DateTime?
   isSample             Boolean        @default(false)
+  customerId           String?
+  customer             User?          @relation(fields: [customerId], references: [id], onDelete: SetNull)
   createdAt            DateTime       @default(now())
   updatedAt            DateTime       @updatedAt
   events               RequestEvent[]
 
   @@index([status, createdAt])
   @@index([assigneeId])
+  @@index([customerId])
   @@map("service_request")
 }
 
@@ -202,6 +205,7 @@ model RequestEvent {
   fromStatus RequestStatus?
   toStatus   RequestStatus
   note       String?
+  byCustomer Boolean        @default(false)
   createdAt  DateTime       @default(now())
 
   @@index([requestId])
@@ -225,6 +229,9 @@ model User {
   sessions         Session[]
   accounts         Account[]
   twofactors       TwoFactor[]
+  customerProfile  CustomerProfile?
+  customerDevices  CustomerDevice[]
+  serviceRequests  ServiceRequest[]
 
   phoneNumber         String?
   phoneNumberVerified Boolean?
@@ -305,4 +312,33 @@ model TechnicianPresence {
   lastSeenAt DateTime @default(now())
 
   @@map("technician_presence")
+}
+
+/// Part B: a customer account (role "customer", signed in by SMS code). One row per customer.
+model CustomerProfile {
+  userId        String   @id
+  user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  contactMethod String?
+  address       String?
+  lastActiveAt  DateTime @default(now())
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  @@map("customer_profile")
+}
+
+/// Part B: devices a customer saved for remote help.
+model CustomerDevice {
+  id        String   @id @default(uuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  label     String
+  os        String?
+  tool      String
+  remoteId  String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([userId])
+  @@map("customer_device")
 }
