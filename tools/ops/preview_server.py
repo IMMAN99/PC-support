@@ -7,7 +7,9 @@ a sandbox/reverse proxy explicitly needs to reach this preview.
 
 S5: the three public API routes the site uses are forwarded to the backend
 (API_UPSTREAM, default http://127.0.0.1:3000), so page and API share one origin.
-No other API path is reachable through this server, and no cookies are passed.
+No other API path is reachable through this server. Customer sign-in (Better Auth)
+needs the session cookie both ways, so Cookie and Origin go upstream and every
+upstream Set-Cookie comes back to the browser.
 """
 from http.server import BaseHTTPRequestHandler
 import os
@@ -23,7 +25,11 @@ HOST = os.environ.get("PREVIEW_HOST", "127.0.0.1")
 PORT = int(os.environ.get("PORT", "8899"))
 ALLOWED_PATHS = {"", "/", "/index.html", "/پیش‌نمایش_آفلاین.html"}
 API_UPSTREAM = os.environ.get("API_UPSTREAM", "http://127.0.0.1:3000").rstrip("/")
-API_ROUTES = {("GET", "/api/presence"), ("POST", "/api/requests"), ("POST", "/api/requests/track")}
+API_ROUTES = {
+    ("GET", "/api/presence"), ("POST", "/api/requests"), ("POST", "/api/requests/track"),
+    ("POST", "/api/auth/phone-number/send-otp"), ("POST", "/api/auth/phone-number/verify"),
+    ("GET", "/api/auth/get-session"), ("POST", "/api/auth/sign-out"),
+}
 MAX_API_BODY = 16 * 1024
 # Talk to the local backend directly, never through an outbound proxy from the environment.
 _api_opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
@@ -32,13 +38,16 @@ _api_opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
 class PreviewHandler(BaseHTTPRequestHandler):
     """Expose the single generated page, never arbitrary workspace files."""
 
-    def _respond(self, status: int, body: bytes, content_type: str, head_only: bool) -> None:
+    def _respond(self, status: int, body: bytes, content_type: str, head_only: bool,
+                 extra_headers: list[tuple[str, str]] = ()) -> None:
         self.send_response(status)
         self.send_header("Content-Type", content_type)
         self.send_header("Content-Length", str(len(body)))
         self.send_header("X-Content-Type-Options", "nosniff")
         self.send_header("Cache-Control", "no-store, no-cache, must-revalidate")
         self.send_header("Referrer-Policy", "no-referrer")
+        for name, value in extra_headers:
+            self.send_header(name, value)
         self.end_headers()
         if not head_only:
             self.wfile.write(body)
@@ -58,16 +67,22 @@ class PreviewHandler(BaseHTTPRequestHandler):
             self._respond(413, b'{"message":"TOO_LARGE"}', "application/json", False)
             return
         body = self.rfile.read(length) if length else None
-        req = urllib.request.Request(API_UPSTREAM + path, data=body, method=method,
-                                     headers={"Content-Type": "application/json", "Accept": "application/json"})
+        headers = {"Content-Type": "application/json", "Accept": "application/json"}
+        for name in ("Cookie", "Origin"):
+            if self.headers.get(name):
+                headers[name] = self.headers[name]
+        req = urllib.request.Request(API_UPSTREAM + path, data=body, method=method, headers=headers)
+        cookies: list[tuple[str, str]] = []
         try:
             with _api_opener.open(req, timeout=10) as res:
                 status, payload = res.status, res.read()
+                cookies = [("Set-Cookie", c) for c in res.headers.get_all("Set-Cookie", [])]
         except urllib.error.HTTPError as e:
             status, payload = e.code, e.read()
+            cookies = [("Set-Cookie", c) for c in e.headers.get_all("Set-Cookie", [])]
         except (urllib.error.URLError, OSError):
             status, payload = 502, b'{"message":"API_UNREACHABLE"}'
-        self._respond(status, payload, "application/json; charset=utf-8", False)
+        self._respond(status, payload, "application/json; charset=utf-8", False, cookies)
 
     def _serve(self, head_only: bool) -> None:
         path = unquote(urlsplit(self.path).path)
