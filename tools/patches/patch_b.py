@@ -3,7 +3,8 @@ before a signed-out customer's first request. A popup (#phoneCodeModal, an R2 di
 number, signs the customer in with the code, and the request is posted once more. A signed-in browser posts at once;
 both forms then show the session number read-only with «خروج». 44 px targets and the disabled resend look are in
 assets/site.css (B block).
-Applies to the dev source after commit a221791; it is not idempotent.
+Applies to the dev source at commit a221791; it is not idempotent. Fix round 1 (verify 403 message and
+resend) is folded in, so the script still reproduces the committed source from a221791.
 Usage (repo root): python3 tools/patches/patch_b.py پشتیبان_رایانه.html
 Every replacement asserts its exact match count; nothing is written if any check fails."""
 import sys
@@ -133,7 +134,7 @@ rep("""    let lastSubmittedLast4 = '';
         const modal = document.getElementById('phoneCodeModal');
         modal.classList.remove('hidden');
         modal.classList.add('grid');
-        input.focus();
+        input.focus();   // the code field first: phones offer the SMS code there (one-time-code)
         sendPhoneCode();
       });
     }
@@ -173,6 +174,13 @@ rep("""    let lastSubmittedLast4 = '';
         customerSession = { phone: st.phone, name: (r.data && r.data.user && r.data.user.name) || '' };
         renderCustomerSession();
         return closePhoneCode(true);
+      }
+      if (r && r.status === 403) {   // too many attempts: this code is spent, so a new one may be asked for at once
+        clearInterval(st.timer);
+        const resend = document.getElementById('phoneCodeResend');
+        resend.disabled = false;
+        resend.textContent = 'ارسال دوباره';
+        return showFormError('phoneCodeError', PHONE_CODE_COPY.tooMany);
       }
       showFormError('phoneCodeError', !r || r.status >= 500 ? SUBMIT_ERRORS.unreachable
         : r.status === 429 ? PHONE_CODE_COPY.tooMany : PHONE_CODE_COPY.wrong);

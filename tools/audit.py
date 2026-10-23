@@ -28,7 +28,7 @@ PRIVACY_LINE = "اطلاعاتت فقط برای پیگیری همین درخو�
 # "customer" is the signed-in customer or None; the main page starts signed in so the older form checks keep
 # posting directly; group B uses its own context and signs in through the popup.
 API = {"presence": None, "mode": "ok", "bodies": [], "requests": {}, "calls": [],
-       "customer": {"phone": "09000000000", "name": ""}, "otp": "123456", "otp_mode": "ok",
+       "customer": {"phone": "09000000000", "name": ""}, "otp": "123456", "otp_mode": "ok", "verify_mode": "ok",
        "otp_bodies": [], "verify_bodies": []}
 CORS = {"Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "Content-Type, Accept",
         "Access-Control-Allow-Methods": "GET, POST"}
@@ -60,6 +60,8 @@ async def api_route(route):
         return await reply(200, {"message": "code sent"})
     if path == "/api/auth/phone-number/verify" and req.method == "POST":
         API["verify_bodies"].append(body)
+        if API["verify_mode"] == "locked":
+            return await reply(403, {"code": "TOO_MANY_ATTEMPTS", "message": "Too many attempts"})
         if body.get("code") != API["otp"]:
             return await reply(400, {"code": "INVALID_OTP", "message": "Invalid OTP"})
         API["customer"] = {"phone": body.get("phoneNumber", ""), "name": ""}
@@ -2264,7 +2266,7 @@ async def main():
             v = await pb.evaluate("""() => { const d = document.getElementById('phoneCodeModal'), i = document.getElementById('phoneCodeInput');
                 return { role: d.getAttribute('role'), modal: d.getAttribute('aria-modal'),
                   name: ((document.getElementById(d.getAttribute('aria-labelledby') || '') || {}).textContent || '').trim(),
-                  inside: d.contains(document.activeElement), text: document.getElementById('phoneCodeText').textContent.trim(),
+                  inside: d.contains(document.activeElement), focus: document.activeElement && document.activeElement.id, text: document.getElementById('phoneCodeText').textContent.trim(),
                   input: [i.getAttribute('inputmode'), i.getAttribute('autocomplete'), i.getAttribute('maxlength')].join('|'),
                   buttons: [...d.querySelectorAll('button')].map(x => x.textContent.trim().replace(/\\s*\\(.*\\)$/, '')),
                   listed: DIALOG_IDS.includes('phoneCodeModal') }; }""")
@@ -2276,12 +2278,12 @@ async def main():
             otp = API["otp_bodies"][no:]
             want_text = "کد ۶ رقمی را که به ۰۹۱۲۱۱۱۲۲۳۳ پیامک شد بنویس تا درخواستت برای کارشناس‌ها فرستاده شود."
             ok_ = (opened and v["role"] == "dialog" and v["modal"] == "true" and v["name"] == "تأیید شمارهٔ موبایل"
-                   and v["inside"] and left == 0 and v["listed"] and v["text"] == want_text
+                   and v["inside"] and v["focus"] == "phoneCodeInput" and left == 0 and v["listed"] and v["text"] == want_text
                    and v["input"] == "numeric|one-time-code|6"
                    and v["buttons"] == ["تأیید و ارسال درخواست", "ارسال دوباره", "شماره را اشتباه زدم"]
                    and otp == [{"phoneNumber": "09121112233"}] and posts_since(n) == 0)
-            return ok_, f"open={opened} name=«{v['name']}» inside={v['inside']} left={left} otp={otp} posts={posts_since(n)} buttons={v['buttons']}"
-        await b_check("B-01  بدون ورود: «ثبت درخواست» پنجرهٔ کد را باز می‌کند (دیالوگ با نام، فوکوس داخل و می‌ماند)، کد به شمارهٔ لاتین فرستاده می‌شود و هنوز درخواستی ثبت نمی‌شود", b01)
+            return ok_, f"open={opened} name=«{v['name']}» focus={v['focus']} left={left} otp={otp} posts={posts_since(n)} buttons={v['buttons']}"
+        await b_check("B-01  بدون ورود: «ثبت درخواست» پنجرهٔ کد را باز می‌کند (دیالوگ با نام، فوکوس روی فیلد کد و داخل می‌ماند)، کد به شمارهٔ لاتین فرستاده می‌شود و هنوز درخواستی ثبت نمی‌شود", b01)
 
         async def b02():
             n = len(API["calls"]); nv = len(API["verify_bodies"])
@@ -2353,19 +2355,38 @@ async def main():
             await wait_js(pb, "!document.getElementById('remoteSuccessView').classList.contains('hidden')")
             direct = await pb.evaluate("() => ({ last4: lastSubmittedLast4, panelHidden: document.getElementById('remoteSuccessPanel').classList.contains('hidden') })")
             no_code = not any("phone-number" in c for c in API["calls"][n:])
+            direct_posts = posts_since(n)
             line = "با شمارهٔ ۰۹۱۲۷۶۵۴۳۲۱ وارد شده‌ای · خروج"
             signed = all(x["ro"] and x["val"] == "09127654321" and x["shown"] and x["text"] == line and x["big"] for x in (rm, bk))
+            # the session ends on the server while the page still shows it: 401 PHONE_CODE_REQUIRED → popup → one more post
+            API["customer"] = None
+            n401 = len(API["calls"])
+            await fill_remote(pb, None)
+            await pb.click("#remoteSubmitBtn")
+            reprompt = await wait_js(pb, POPUP_OPEN)
+            editable = await pb.evaluate("!document.getElementById('remotePhoneInput').readOnly")
+            await pb.fill("#phoneCodeInput", "123456")
+            await pb.click("#phoneCodeSubmit")
+            await wait_js(pb, "!document.getElementById('remoteSuccessView').classList.contains('hidden')")
+            done401 = await pb.evaluate("!document.getElementById('remoteSuccessView').classList.contains('hidden')")
+            expired = {"popup": reprompt, "editable": editable, "posts": posts_since(n401), "success": done401,
+                       "otp": API["otp_bodies"][-1] if API["otp_bodies"] else None}
+            expired_ok = (reprompt and editable and expired["posts"] == 2 and done401
+                          and expired["otp"] == {"phoneNumber": "09127654321"})
+            # the mock is cross-origin with its own session state, so the cookie mode is checked in the source
+            m = re.search(r"async function apiCall\(.*?\n    }\n", SOURCE_HTML.read_text(encoding="utf-8"), re.S)
+            cookie_ok = bool(m) and "credentials: 'same-origin'" in m.group(0) and "'omit'" not in m.group(0)
             # «خروج»: sign-out is posted and both phone fields become editable again
             await pb.evaluate("openRemoteModal()")
             await pb.click("#remoteCustomerLine button")
             await wait_js(pb, "!document.getElementById('remotePhoneInput').readOnly")
             out = await pb.evaluate("""() => ({ remote: document.getElementById('remotePhoneInput').readOnly, book: document.getElementById('bookPhoneInput').readOnly,
                 lines: ['remoteCustomerLine', 'bookCustomerLine'].every(id => document.getElementById(id).classList.contains('hidden')) })""")
-            ok_ = (signed and posts_since(n) == 1 and no_code and direct["last4"] == "4321" and direct["panelHidden"]
+            ok_ = (signed and direct_posts == 1 and expired_ok and cookie_ok and no_code and direct["last4"] == "4321" and direct["panelHidden"]
                    and API["calls"][n:].count("POST /api/auth/sign-out") == 1 and API["customer"] is None
                    and not out["remote"] and not out["book"] and out["lines"])
-            return ok_, f"remote={rm} booking={bk} direct={direct} noCode={no_code} afterSignOut={out}"
-        await b_check("B-04  وارد شده: فیلد موبایل هر دو فرم شمارهٔ ورود را دارد و فقط‌خواندنی است، درخواست بی‌کد می‌رود؛ «خروج» خارج می‌کند و فیلد دوباره قابل ویرایش است", b04)
+            return ok_, f"remote={rm} booking={bk} direct={direct} noCode={no_code} expired={expired} cookie={cookie_ok} afterSignOut={out}"
+        await b_check("B-04  وارد شده: فیلد موبایل هر دو فرم شمارهٔ ورود را دارد و فقط‌خواندنی است، درخواست بی‌کد می‌رود (کوکی هم‌مبدأ)؛ جلسهٔ تمام‌شده (۴۰۱) دوباره کد می‌خواهد و یک بار دیگر می‌فرستد؛ «خروج» خارج می‌کند و فیلد دوباره قابل ویرایش است", b04)
 
         async def b05():
             API["mode"] = "busy"
@@ -2412,6 +2433,14 @@ async def main():
             many = await pc.evaluate("[document.getElementById('phoneCodeError').textContent.trim(), document.getElementById('phoneCodeResend').disabled]")
             resent = len(API["otp_bodies"]) - no
             API["otp_mode"] = "ok"
+            # verify 403 (too many attempts): the code is spent → too-many message and resend open at once (no time passes)
+            API["verify_mode"] = "locked"
+            await pc.fill("#phoneCodeInput", "123456")
+            await pc.click("#phoneCodeSubmit")
+            await wait_js(pc, "!document.getElementById('phoneCodeResend').disabled")
+            locked = await pc.evaluate("""[document.getElementById('phoneCodeError').textContent.trim(),
+                document.getElementById('phoneCodeResend').disabled, document.getElementById('phoneCodeResend').textContent.trim()]""")
+            API["verify_mode"] = "ok"
             await pc.click("#phoneCodeEdit")
             await wait_js(pc, "document.getElementById('phoneCodeModal').classList.contains('hidden')")
             edit = await pc.evaluate("""() => ({ closed: document.getElementById('phoneCodeModal').classList.contains('hidden'),
@@ -2444,13 +2473,13 @@ async def main():
                     wide.append(f"{w}: {sw}")
             await pb.keyboard.press("Escape")
             ok_ = (t0[0] and "ارسال دوباره" in t0[1] and t0[1] != "ارسال دوباره" and t30[0] and not t61[0] and t61[1] == "ارسال دوباره"
-                   and resent == 1 and many == [PC_MANY, True]
+                   and resent == 1 and many == [PC_MANY, True] and locked == [PC_MANY, False, "ارسال دوباره"]
                    and edit["closed"] and edit["focus"] == "remotePhoneInput" and edit["form"] and edit["kept"] == "09121112233"
                    and not low and not small and not wide)
-            return ok_, f"resend 0s={t0} 30s={t30} 61s={t61} tooMany={many} edit={edit} contrast={low} small={small} wide={wide}"
-        await b_check("B-06  «ارسال دوباره» ۶۰ ثانیه با شمارش معکوس غیرفعال است؛ «شماره را اشتباه زدم» می‌بندد و فوکوس به فیلد موبایل می‌رود؛ تضاد هر دو تم، ۴۴px، بدون اسکرول افقی در ۳۹۰/۳۲۰", b06)
+            return ok_, f"resend 0s={t0} 30s={t30} 61s={t61} tooMany={many} locked403={locked} edit={edit} contrast={low} small={small} wide={wide}"
+        await b_check("B-06  «ارسال دوباره» ۶۰ ثانیه با شمارش معکوس غیرفعال است؛ کد سوخته (۴۰۳) پیام «زیاد شد» و «ارسال دوباره» باز؛ «شماره را اشتباه زدم» می‌بندد و فوکوس به فیلد موبایل می‌رود؛ تضاد هر دو تم، ۴۴px، بدون اسکرول افقی در ۳۹۰/۳۲۰", b06)
         await ctxB.close()
-        API.update(customer={"phone": "09121234567", "name": ""}, mode="ok", otp_mode="ok")
+        API.update(customer={"phone": "09121234567", "name": ""}, mode="ok", otp_mode="ok", verify_mode="ok")
 
         await b.close()
 

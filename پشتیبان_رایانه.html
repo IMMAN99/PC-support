@@ -4438,7 +4438,7 @@ ${guess ? `\n**نزدیک‌ترین احتمال از توضیح تو:** «${gu
         const modal = document.getElementById('phoneCodeModal');
         modal.classList.remove('hidden');
         modal.classList.add('grid');
-        input.focus();
+        input.focus();   // the code field first: phones offer the SMS code there (one-time-code)
         sendPhoneCode();
       });
     }
@@ -4478,6 +4478,13 @@ ${guess ? `\n**نزدیک‌ترین احتمال از توضیح تو:** «${gu
         customerSession = { phone: st.phone, name: (r.data && r.data.user && r.data.user.name) || '' };
         renderCustomerSession();
         return closePhoneCode(true);
+      }
+      if (r && r.status === 403) {   // too many attempts: this code is spent, so a new one may be asked for at once
+        clearInterval(st.timer);
+        const resend = document.getElementById('phoneCodeResend');
+        resend.disabled = false;
+        resend.textContent = 'ارسال دوباره';
+        return showFormError('phoneCodeError', PHONE_CODE_COPY.tooMany);
       }
       showFormError('phoneCodeError', !r || r.status >= 500 ? SUBMIT_ERRORS.unreachable
         : r.status === 429 ? PHONE_CODE_COPY.tooMany : PHONE_CODE_COPY.wrong);
