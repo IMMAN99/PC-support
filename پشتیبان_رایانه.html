@@ -93,6 +93,7 @@
     @media (max-width: 640px) {
       input, textarea, select {
         font-size: 16px !important;
+        line-height: 1.7 !important;   /* !important like font-size: Tailwind's text-xs sets its own line-height */
       }
     }
 
@@ -295,25 +296,6 @@
     }
     .poshtiban-scrollbar::-webkit-scrollbar-thumb:hover {
       background-color: rgba(140, 140, 145, 0.6);
-    }
-    /* --- F-11: حالت‌های دکمهٔ شناور (منطق در initLauncherAutoHide) ---
-       روی ستون تمام‌عرض موبایل هیچ عنصر شناوری نمی‌تواند از روی ردیف‌های متن رد نشود؛
-       پس آن‌جا دکمه وقت خواندن کنار می‌رود. از ۱۴۲۰px به بالا گاتر واقعی وجود دارد. --- */
-    #aiFloatingLauncher {
-      transition: opacity .25s ease, transform .25s ease;
-    }
-    @media (max-width: 1419.9px) {
-      #aiFloatingLauncher.launcher-reading {
-        /* کنار رفتن سریع‌تر از بازگشت است تا لحظهٔ شروع اسکرول هم پوششی روی متن نماند */
-        transition-duration: .12s;
-        opacity: 0;
-        /* کاملاً زیر لبهٔ دید تا دکمهٔ نامرئی هم جعبه‌ای روی متن نگذارد */
-        transform: translateY(calc(100% + 1.5rem));
-        pointer-events: none;
-      }
-    }
-    @media (prefers-reduced-motion: reduce) {
-      #aiFloatingLauncher { transition: none; }
     }
     /* برچسب «راهنمایی از راه دور»: جایی که گاتر واقعی هست (≥۱۴۲۰px) در حالت ثابت جمع می‌شود
        تا دکمه در گاتر جا شود و با هاور/فوکوس باز می‌شود. زیر ۱۴۲۰px که دکمه فقط
@@ -636,27 +618,21 @@
         <p class="pp-sec-lead">مشکل سیستمت را بنویس یا عکس صفحهٔ آبی یا پیام خطا را بفرست تا علت‌های احتمالی و راه‌حل‌های پیشنهادی را ببینی.</p>
       </div>
 
-      <!-- Mode Tabs: AI Free-Text / Visual Inspector / Standard Symptoms -->
-      <div class="flex justify-center gap-2 mb-8 flex-wrap">
-        <button id="aiTabPromptBtn" onclick="switchDiagMode('ai-text')" class="px-4 py-2 rounded-full text-xs font-bold transition bg-white dark:bg-brand-darkCard text-brand-blue shadow-sm border border-black/[0.08] dark:border-white/[0.08] flex items-center gap-1.5">
-          <span>✦ شرح مشکل</span>
-        </button>
-        <button id="aiTabVisionBtn" onclick="switchDiagMode('ai-vision')" class="px-4 py-2 rounded-full text-xs font-medium text-brand-gray hover:text-brand-dark dark:hover:text-white transition flex items-center gap-1.5">
-          <span class="inline-flex items-center gap-1.5"><svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#ic-image"/></svg>عکس خطا / صفحهٔ آبی</span>
-        </button>
-        <button id="aiTabStandardBtn" onclick="switchDiagMode('standard')" class="px-4 py-2 rounded-full text-xs font-medium text-brand-gray hover:text-brand-dark dark:hover:text-white transition flex items-center gap-1.5">
-          <span class="inline-flex items-center gap-1.5"><svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#ic-sliders"/></svg>نشانه‌های رایج</span>
-        </button>
+      <!-- Mode Tabs: AI Free-Text / Visual Inspector / Standard Symptoms (M1: same segmented tabs as «سیستمت کند است؟») -->
+      <div class="flex justify-center mb-8">
+        <div class="pp-seg" role="tablist" aria-labelledby="aiTitle" id="aiTabs">
+          <button type="button" role="tab" id="aiTabPromptBtn" aria-controls="aiTextDiagnosticCard" aria-selected="true" tabindex="0" onclick="switchDiagMode('ai-text')">✦ شرح مشکل</button>
+          <button type="button" role="tab" id="aiTabVisionBtn" aria-controls="aiVisionDiagnosticCard" aria-selected="false" tabindex="-1" onclick="switchDiagMode('ai-vision')"><span class="inline-flex items-center gap-1.5"><svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#ic-image"/></svg>عکس خطا / صفحهٔ آبی</span></button>
+          <button type="button" role="tab" id="aiTabStandardBtn" aria-controls="standardSymptomsCard" aria-selected="false" tabindex="-1" onclick="switchDiagMode('standard')"><span class="inline-flex items-center gap-1.5"><svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#ic-sliders"/></svg>نشانه‌های رایج</span></button>
+        </div>
       </div>
 
       <!-- MODE 1: Free Text Diagnostic -->
-      <div id="aiTextDiagnosticCard" class="bg-white dark:bg-brand-darkCard rounded-[28px] p-6 sm:p-8 border border-black/[0.08] dark:border-white/[0.08] shadow-sm mb-6 rise">
+      <div id="aiTextDiagnosticCard" role="tabpanel" aria-labelledby="aiTabPromptBtn" class="bg-white dark:bg-brand-darkCard rounded-[28px] p-6 sm:p-8 border border-black/[0.08] dark:border-white/[0.08] shadow-sm mb-6 rise">
         <div class="flex items-center justify-between mb-4">
           <div class="flex items-center gap-2">
-            <span class="w-2.5 h-2.5 rounded-full bg-purple-500 animate-ping"></span>
             <h3 id="aiProblemHeading" class="text-sm sm:text-base font-bold text-brand-dark dark:text-white">مشکلت را ساده بنویس:</h3>
           </div>
-          <span class="text-[11px] text-purple-600 dark:text-purple-400 font-medium">بررسی هوشمند مشکلت</span>
         </div>
 
         <div class="relative">
@@ -681,7 +657,7 @@
       </div>
 
       <!-- MODE 2: Vision Multimodal Inspector (Equipped with Canvas-based downsampler) -->
-      <div id="aiVisionDiagnosticCard" class="hidden bg-white dark:bg-brand-darkCard rounded-[28px] p-6 sm:p-8 border border-black/[0.08] dark:border-white/[0.08] shadow-sm mb-6">
+      <div id="aiVisionDiagnosticCard" role="tabpanel" aria-labelledby="aiTabVisionBtn" class="hidden bg-white dark:bg-brand-darkCard rounded-[28px] p-6 sm:p-8 border border-black/[0.08] dark:border-white/[0.08] shadow-sm mb-6">
         <div class="text-center max-w-md mx-auto mb-6">
           <span class="text-xs font-bold text-purple-600 dark:text-purple-400">بررسی عکس خطا</span>
           <h3 class="text-base font-bold mt-1 text-brand-dark dark:text-white">عکس ارور، صفحهٔ آبی یا قطعهٔ خراب را بفرست</h3>
@@ -726,7 +702,7 @@
       </div>
 
       <!-- MODE 3: Standard Symptom Chooser -->
-      <div id="standardSymptomsCard" class="hidden mb-6">
+      <div id="standardSymptomsCard" role="tabpanel" aria-labelledby="aiTabStandardBtn" class="hidden mb-6">
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <label class="cursor-pointer bg-white dark:bg-brand-darkCard p-4 rounded-2xl border border-black/[0.06] dark:border-white/[0.06] flex items-start gap-3 hover:border-brand-blue transition">
             <input type="radio" name="diagSymptom" value="thermal" checked onchange="updateDiagnosticReport()" class="mt-1 accent-brand-blue">
@@ -1251,8 +1227,7 @@
   <!-- Floating AI-assistant launcher (item 4: the AI is the first thing to reach for).
        ≥1420px: a real gutter exists beside the 1152px column, so it stays put there and shows
        only the status chip + icon at rest (the label slides out on hover/focus).
-       Below that: it steps aside while the page scrolls and comes back when the visitor scrolls
-       up / is near the top / focuses it — see initLauncherAutoHide(). -->
+       Below that it is not shown at all (assets/site.css, M1): the phone menu and the hero have the same way in. -->
   <div id="aiFloatingLauncher" class="fixed bottom-5 right-4 sm:bottom-6 sm:right-6 z-40">
     <button onclick="toggleAiDrawer(true)" id="aiFloatingLauncherBtn" title="مشاور هوشمند فنی" aria-label="مشاور هوشمند فنی پشتیبان پی‌سی" class="group flex items-center gap-2 p-2.5 rounded-full bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-500 hover:to-indigo-500 text-white shadow-2xl hover:scale-105 active:scale-95 transition-all duration-200 border border-white/20 ai-glow">
       <span class="text-base leading-none shrink-0" aria-hidden="true">✦</span>
@@ -4132,12 +4107,13 @@ ${guess ? `\n**نزدیک‌ترین احتمال از توضیح تو:** «${gu
       const btnVision = document.getElementById("aiTabVisionBtn");
       const btnStandard = document.getElementById("aiTabStandardBtn");
 
-      const activeClass = "px-4 py-2 rounded-full text-xs font-bold transition bg-white dark:bg-brand-darkCard text-brand-blue shadow-sm border border-black/[0.08] dark:border-white/[0.08] flex items-center gap-1.5";
-      const inactiveClass = "px-4 py-2 rounded-full text-xs font-medium text-brand-gray hover:text-brand-dark dark:hover:text-white transition flex items-center gap-1.5";
-
-      if (btnText) btnText.className = inactiveClass;
-      if (btnVision) btnVision.className = inactiveClass;
-      if (btnStandard) btnStandard.className = inactiveClass;
+      // M1: the look comes from .pp-seg [aria-selected]; here only the state is kept in step.
+      const active = mode === 'ai-text' ? btnText : mode === 'ai-vision' ? btnVision : btnStandard;
+      [btnText, btnVision, btnStandard].forEach(t => {
+        if (!t) return;
+        t.setAttribute('aria-selected', String(t === active));
+        t.tabIndex = t === active ? 0 : -1;
+      });
 
       if (textCard) textCard.classList.add("hidden");
       if (visionCard) visionCard.classList.add("hidden");
@@ -4145,16 +4121,13 @@ ${guess ? `\n**نزدیک‌ترین احتمال از توضیح تو:** «${gu
 
       if (mode === 'ai-text') {
         if (textCard) textCard.classList.remove("hidden");
-        if (btnText) btnText.className = activeClass;
         if (reportCard) reportCard.classList.add("hidden");
       } else if (mode === 'ai-vision') {
         if (visionCard) visionCard.classList.remove("hidden");
-        if (btnVision) btnVision.className = activeClass;
         if (reportCard) reportCard.classList.add("hidden");
       } else {
         // Option 3: نشانه‌های متداول پیش‌فرض (Show bottom box report card)
         if (standardCard) standardCard.classList.remove("hidden");
-        if (btnStandard) btnStandard.className = activeClass;
         if (reportCard) reportCard.classList.remove("hidden");
         updateDiagnosticReport();
       }
@@ -4765,6 +4738,16 @@ ${guess ? `\n**نزدیک‌ترین احتمال از توضیح تو:** «${gu
       setInterval(() => { if (!document.hidden) renderOfficeNow(); }, 60000);
       ['helpTabs', 'slowTabs', 'officeTabs'].forEach(id => initTabs(document.getElementById(id)));
       document.getElementById('officeTabs')?.addEventListener('pp-tab', e => { document.getElementById('officeMap').dataset.mode = e.detail.id === 'officeTab-visit' ? 'visit' : 'office'; });
+      document.getElementById('aiTabs')?.addEventListener('keydown', e => {
+        const all = [...e.currentTarget.querySelectorAll('[role="tab"]')];
+        const i = all.indexOf(document.activeElement);
+        const to = { ArrowLeft: i + 1, ArrowRight: i - 1, Home: 0, End: all.length - 1 }[e.key];
+        if (i < 0 || to === undefined) return;
+        e.preventDefault();
+        const t = all[(to + all.length) % all.length];
+        t.click();   // switchDiagMode() keeps aria-selected / tabindex and shows the panel
+        t.focus();
+      });
       initSteps();
       setTimeout(() => { if (!heroUserPicked) heroPick('bsod', false); }, ppReduced() ? 0 : 900);
       if (window.matchMedia) {
@@ -5805,38 +5788,6 @@ other: { name: "کار دیگر", type: "توضیح تو" }
       }
     }
 
-    /* F-11: دکمهٔ شناور روی صفحه‌های باریک «وقت خواندن» کنار می‌رود.
-       قاعده: از ۱۴۲۰px به بالا گاتر صفحه به‌قدر کافی هست و دکمه سرِ جایش می‌ماند؛
-       زیر آن، دکمه فقط وقتی دیده می‌شود که کاربر به بالا اسکرول کند، در بالای صفحه باشد،
-       یا با کیبورد روی آن فوکوس کرده باشد. هنگام اسکرول به پایین هم فوراً کنار می‌رود.
-       اگر کاربر «کاهش انیمیشن» خواسته باشد، کل این رفتار غیرفعال است. */
-    function initLauncherAutoHide() {
-      const wrap = document.getElementById("aiFloatingLauncher");
-      const btn = document.getElementById("aiFloatingLauncherBtn");
-      if (!wrap || !btn) return;
-      if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-
-      const hasGutter = () => window.innerWidth >= 1420;
-      let pinned = false;          // keyboard focus keeps it put
-
-      const show = () => wrap.classList.remove("launcher-reading");
-      const elide = () => { if (!pinned && !hasGutter()) wrap.classList.add("launcher-reading"); };
-
-      const apply = () => {
-        if (pinned || hasGutter() || window.scrollY < 120) show();
-        else elide();
-      };
-
-      window.addEventListener("scroll", apply, { passive: true });
-
-      window.addEventListener("resize", apply, { passive: true });
-      btn.addEventListener("focus", () => { pinned = true; show(); });
-      btn.addEventListener("blur", () => { pinned = false; apply(); });
-      window.addEventListener("keydown", e => { if (e.key === "Tab") show(); });
-
-      apply();
-    }
-
     /* Initialization on Page Load */
     window.addEventListener("DOMContentLoaded", () => {
       // Header Dynamic Glass Effect on Scroll
@@ -5855,7 +5806,6 @@ other: { name: "کار دیگر", type: "توضیح تو" }
       initR1Home();
       renderPresence();
       initDropZone();
-      initLauncherAutoHide();
       creditSweepExpired();      // ROUND-3 تصمیم ۱: اعتبار منقضی همان لحظهٔ ورود سوخته می‌شود
       renderCreditUI();          // ROUND-3: نمایش اعتبار در پنل کاربری  // F-06: drag & drop روی ناحیهٔ بارگذاری تصویر
       setInterval(renderPresence, 60000);   // S5: refreshed from the presence API

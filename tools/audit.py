@@ -2481,6 +2481,68 @@ async def main():
         await ctxB.close()
         API.update(customer={"phone": "09121234567", "name": ""}, mode="ok", otp_mode="ok", verify_mode="ok")
 
+        # ==================== M1 mobile fixes (Poshtiban_PC_M1_Mobile_Fixes_Preview.md) ====================
+        # M1-01 — the floating AI button is not shown below 1420 px (also with reduced motion); at 1440 px it is.
+        LAUNCHER_SHOWN = """() => { const w = document.getElementById('aiFloatingLauncher'), el = document.getElementById('aiFloatingLauncherBtn');
+            const cs = getComputedStyle(w); const r = el.getBoundingClientRect();
+            return cs.display !== 'none' && cs.visibility !== 'hidden' && el.getClientRects().length > 0 && r.width > 0 && r.height > 0; }"""
+        launcher = {}
+        for width in (390, 1280, 1440):
+            for motion in ("no-preference", "reduce"):
+                lctx = await b.new_context(viewport={"width": width, "height": 900}, reduced_motion=motion)
+                lp = await lctx.new_page(); await lp.goto(FILE, wait_until="load"); await lp.wait_for_timeout(400)
+                launcher[(width, motion)] = await lp.evaluate(LAUNCHER_SHOWN)
+                await lctx.close()
+        check(all(not v for (w, _), v in launcher.items() if w < 1420) and all(v for (w, _), v in launcher.items() if w >= 1420),
+              "M1-01  دکمهٔ شناور زیر ۱۴۲۰px دیده نمی‌شود (با و بدون «کاهش حرکت») و در ۱۴۴۰px دیده می‌شود",
+              " · ".join(f"{w}/{m[:3]}={v}" for (w, m), v in launcher.items()))
+
+        # M1-02 / M1-03 / M1-04 — phone, both themes.
+        m1 = {}
+        for scheme in ("light", "dark"):
+            mctx = await b.new_context(color_scheme=scheme, viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True, reduced_motion="reduce")
+            mp = await mctx.new_page(); await mp.goto(FILE, wait_until="load"); await mp.wait_for_timeout(500)
+            r = await mp.evaluate("""() => {
+                const boxH = e => e.getBoundingClientRect().height;
+                const tl = document.querySelector('#aiTabPromptBtn') && document.querySelector('#aiTabPromptBtn').closest('[role="tablist"]');
+                const tabs = tl ? [...tl.querySelectorAll('[role="tab"]')] : [];
+                const areas = [...document.querySelectorAll('textarea')].map(t => { const cs = getComputedStyle(t);
+                    return { id: t.id, lh: parseFloat(cs.lineHeight) || 0, fs: parseFloat(cs.fontSize) }; });
+                const samples = [...document.querySelectorAll('#aiTextDiagnosticCard button[onclick^="setAiPromptSnippet"]')].map(boxH);
+                const hasLabel = [...document.querySelectorAll('body *')].some(e => !e.children.length && e.textContent.trim() === 'بررسی هوشمند مشکلت');
+                return { areas, tablist: !!tl, tabCount: tabs.length, tabH: tabs.map(boxH), name: tl ? (tl.getAttribute('aria-label') || (document.getElementById(tl.getAttribute('aria-labelledby') || '') || {}).textContent || '').trim() : '',
+                         pp: tl ? tl.classList.contains('pp-seg') : false,
+                         ctrl: tabs.map(t => t.getAttribute('aria-controls')), ctrlOk: tabs.every(t => document.getElementById(t.getAttribute('aria-controls'))),
+                         tabIdx: tabs.map(t => t.tabIndex), sel: tabs.map(t => t.getAttribute('aria-selected')),
+                         samples, hasLabel, ping: !!document.querySelector('#aiTextDiagnosticCard .animate-ping'), heading: !!document.getElementById('aiProblemHeading') }; }""")
+            await mp.focus("#aiTabPromptBtn")
+            steps = []
+            for key in ("ArrowLeft", "ArrowLeft", "ArrowLeft", "End", "Home"):
+                await mp.keyboard.press(key); await mp.wait_for_timeout(120)
+                steps.append(await mp.evaluate("""() => { const tabs = [...document.querySelectorAll('#aiTabPromptBtn, #aiTabVisionBtn, #aiTabStandardBtn')];
+                    const shown = ['aiTextDiagnosticCard', 'aiVisionDiagnosticCard', 'standardSymptomsCard'].map(id => !document.getElementById(id).classList.contains('hidden'));
+                    return { focus: tabs.findIndex(t => t === document.activeElement), sel: tabs.findIndex(t => t.getAttribute('aria-selected') === 'true'),
+                             tabIdx: tabs.map(t => t.tabIndex).join(), shown: shown.map(Number).join('') }; }"""))
+            r["steps"] = steps
+            m1[scheme] = r
+            await mctx.close()
+        EXPECT = [(1, "010"), (2, "001"), (0, "100"), (2, "001"), (0, "100")]    # RTL: left = next, wraps; End; Home
+        def steps_ok(r):
+            return [(s["focus"], s["shown"]) for s in r["steps"]] == EXPECT and all(s["focus"] == s["sel"] and s["tabIdx"].split(",").count("0") == 1 for s in r["steps"])
+        check(all(r["areas"] and all(a["lh"] >= 1.5 * a["fs"] for a in r["areas"]) for r in m1.values()),
+              "M1-02  در ۳۹۰px فاصلهٔ خط همهٔ کادرهای چندخطی دست‌کم ۱٫۵ برابر اندازهٔ قلم است",
+              " · ".join(f"{k}: " + str([(a["id"], a["lh"], a["fs"]) for a in r["areas"] if a["lh"] < 1.5 * a["fs"]][:3]) for k, r in m1.items()))
+        check(all(r["tablist"] and r["pp"] and r["name"] and r["tabCount"] == 3 and r["ctrlOk"] and min(r["tabH"] or [0]) >= 44
+                  and r["sel"] == ["true", "false", "false"] and r["tabIdx"] == [0, -1, -1] and steps_ok(r)
+                  and r["samples"] and min(r["samples"]) >= 44 for r in m1.values()),
+              "M1-03  زبانه‌های ابزار هوشمند: tablist/tab، ۴۴px، کنترل با کیبورد (چپ = بعدی)؛ نمونه‌های سریع ۴۴px",
+              " · ".join(f"{k}: tablist={r['tablist']} pp={r['pp']} name={bool(r['name'])} tabs={r['tabCount']} h={[round(h) for h in r['tabH']]} "
+                         f"ctrl={r['ctrl']} sel={r['sel']} idx={r['tabIdx']} keys={[(s['focus'], s['shown']) for s in r['steps']]} "
+                         f"samples={[round(h) for h in r['samples']]}" for k, r in m1.items()))
+        check(all(not r["hasLabel"] and not r["ping"] and r["heading"] for r in m1.values()),
+              "M1-04  برچسب «بررسی هوشمند مشکلت» و نقطهٔ چشمک‌زن از سرِ کارت هوشمند برداشته شده؛ تیتر مانده",
+              " · ".join(f"{k}: label={r['hasLabel']} ping={r['ping']} heading={r['heading']}" for k, r in m1.items()))
+
         await b.close()
 
         # ---------- wording guard: reject specific around-the-clock claims, keep neutral disclosures ----------
@@ -2511,15 +2573,16 @@ async def main():
            "S1": {"S1-01", "S1-02", "S1-03", "S1-04", "S1-05"},
            "S5": {"S5-01", "S5-02", "S5-03", "S5-04", "S5-05", "S5-06", "S5-07", "S5-08"},
            "R1": {f"R1-{i:02d}" for i in range(1, 30)},
-           "B": {f"B-{i:02d}" for i in range(1, 7)}}
+           "B": {f"B-{i:02d}" for i in range(1, 7)},
+           "M1": {f"M1-{i:02d}" for i in range(1, 5)}}
     NAME = {"P1": "بستهٔ ۱ · درست‌کارکرد", "P2": "بستهٔ ۲ · دسترس‌پذیری",
             "P3": "بستهٔ ۳ · موبایل", "POS": "ریموت‌محوری (سیاست جدید)",
             "R2": "راند ۲ · بازخورد فروشگاه", "R3": "راند ۳ · تغییرات جدید",
             "GUARD": "نگهبان‌های رگرسیون", "S1": "S1 · سایت عمومی صادق", "S5": "S5 · اتصال سایت به سرور",
-            "R1": "R1 · طراحی تازه", "B": "B · کد پیامکی و ورود مشتری"}
+            "R1": "R1 · طراحی تازه", "B": "B · کد پیامکی و ورود مشتری", "M1": "M1 · اصلاح‌های موبایل"}
 
     def pkg_of(label):
-        m = re.search(r"(B-\d\d|R1-\d\d|S5-\d\d|S1-\d\d|D-\d\d|R3-\d\d|R2-\d\d|S3-\d\d|S4-\d\d|REMOTE-\d\d|POS-\d\d|F-\d\d)", label)
+        m = re.search(r"(M1-\d\d|B-\d\d|R1-\d\d|S5-\d\d|S1-\d\d|D-\d\d|R3-\d\d|R2-\d\d|S3-\d\d|S4-\d\d|REMOTE-\d\d|POS-\d\d|F-\d\d)", label)
         fid = m.group(0) if m else ""
         for k, ids in PKG.items():
             if fid in ids:
@@ -2534,7 +2597,7 @@ async def main():
     total_fail = len(bad)
     print(f"  PASS {len(ok)}   FAIL {total_fail}   INFO {len(info)}   (the list below is the to-do list)")
     print("=" * 96)
-    for key in ("B", "R1", "S5", "S1", "R3", "R2", "P1", "POS", "P2", "P3", "GUARD"):
+    for key in ("M1", "B", "R1", "S5", "S1", "R3", "R2", "P1", "POS", "P2", "P3", "GUARD"):
         rows = groups.get(key, [])
         if not rows:
             continue
@@ -2547,6 +2610,6 @@ async def main():
         for x in info:
             print("  ·", x)
     print()
-    sys.exit(1 if total_fail and any(pkg_of(l) in ("P1", "POS", "GUARD", "S1", "S5", "R1", "B") for l in bad) else 0)
+    sys.exit(1 if total_fail and any(pkg_of(l) in ("P1", "POS", "GUARD", "S1", "S5", "R1", "B", "M1") for l in bad) else 0)
 
 asyncio.run(main())

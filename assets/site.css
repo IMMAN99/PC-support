@@ -447,3 +447,13 @@ html.dark [role="dialog"] { --field-line: #6B7FA6; }
 /* error lines in windows: rose-500 is 3.7:1 on white, and the frozen build has no dark rose-400 */
 [role="dialog"] p[role="alert"] { color: #B91C1C; }
 html.dark [role="dialog"] p[role="alert"] { color: #FDA4AF; }
+
+/* M1 (mobile fixes): the floating AI button needs a real side gutter, which exists from 1420 px; below that it is
+   not shown (the phone menu and the hero already lead to the AI advisor). Sample prompts are real tap targets. */
+@media (max-width: 1419.9px) { #aiFloatingLauncher { display: none; } }
+#aiTextDiagnosticCard button[onclick^="setAiPromptSnippet"] { min-height: 44px; }
+/* the three AI tool tabs do not fit one row on a phone: stack them as equal full-width rows instead of one tab alone on a second row */
+@media (max-width: 559.9px) {
+  #aiTabs { display: flex; flex-direction: column; width: 100%; }
+  #aiTabs [role="tab"] { display: flex; justify-content: center; align-items: center; }
+}
