@@ -51,3 +51,17 @@ export async function eraseOldRequests(now = new Date()): Promise<number> {
   }
   return due.length;
 }
+
+/**
+ * Part B: a customer account with no activity (sign-in or request) for 12 months is deleted.
+ * Profile, devices and sessions cascade; requests keep their own retention (eraseOldRequests) with customerId set to null.
+ */
+export async function eraseInactiveCustomers(now = new Date()): Promise<number> {
+  const before = new Date(now.getTime() - config.customerRetentionDays * 86_400_000);
+  const due = await prisma.user.findMany({ where: { role: "customer", customerProfile: { lastActiveAt: { lte: before } } }, select: { id: true } });
+  for (const { id } of due) {
+    await prisma.user.delete({ where: { id } });
+    await writeAudit({ action: "customer.deleted", actorId: null, target: id, details: { by: "retention" } });
+  }
+  return due.length;
+}

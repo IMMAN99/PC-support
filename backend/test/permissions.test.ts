@@ -62,6 +62,17 @@ const MATRIX: Record<string, Record<Persona, number>> = {
   "GET /api/presence":                                   row(200, 200, 200, 200, 200),
   "GET /api/presence/me":                                row(401, 403, 200, 403, 403),
   "POST /api/presence/heartbeat":                        row(401, 403, 400, 403, 403),
+  // Customer panel: customers only (signed-in customers are exercised in customers.test.ts).
+  "GET /api/customer/me":                                  row(401, 403, 403, 403, 403),
+  "PATCH /api/customer/me":                                row(401, 403, 403, 403, 403),
+  "DELETE /api/customer/me":                               row(401, 403, 403, 403, 403),
+  "POST /api/customer/devices":                            row(401, 403, 403, 403, 403),
+  "PATCH /api/customer/devices/:id":                       row(401, 403, 403, 403, 403),
+  "DELETE /api/customer/devices/:id":                      row(401, 403, 403, 403, 403),
+  "GET /api/customer/requests":                            row(401, 403, 403, 403, 403),
+  "GET /api/customer/requests/:code":                      row(401, 403, 403, 403, 403),
+  "POST /api/customer/requests/:code/notes":               row(401, 403, 403, 403, 403),
+  "POST /api/customer/requests/:code/cancel":              row(401, 403, 403, 403, 403),
   "GET /api/admin/requests":                             ADMIN_ONLY(200),
   "GET /api/admin/technicians":                          ADMIN_ONLY(200),
   "POST /api/admin/requests/:id/assign":                 ADMIN_ONLY(400),
@@ -111,6 +122,7 @@ describe("permission matrix", () => {
         const path = template.replace(":key", "terms").replace(/:(id|userId)/g, () => randomUUID());
         const agent = agents[persona];
         const req = method === "GET" ? agent.get(path) : method === "PUT" ? agent.put(path).send({ userId: "x" })
+          : method === "PATCH" ? agent.patch(path).send({ userId: "x" })
           : method === "DELETE" ? agent.delete(path) : agent.post(path).send({ userId: "x" });
         const res = await req.set("Origin", ORIGIN);
         assert.equal(res.status, expected[persona], JSON.stringify(res.body));

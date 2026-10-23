@@ -54,11 +54,14 @@ export class PublicRequestsController {
           await tx.requestEvent.create({ data: { requestId: created.id, toStatus: "new" } });
           // First request: the form name replaces the temporary name (the number); the profile learns how to reach / where to visit.
           await tx.user.updateMany({ where: { id: u.id, name: u.phoneNumber! }, data: { name } });
-          const fill = { lastActiveAt: new Date(), ...(created.contactMethod ? { contactMethod: created.contactMethod } : {}), ...(created.address ? { address: created.address } : {}) };
-          await tx.customerProfile.upsert({ where: { userId: u.id }, create: { userId: u.id, ...fill }, update: fill });
+          // The first request pre-fills; later ones never overwrite what the customer saved in the panel (only empty fields are filled).
+          const saved = await tx.customerProfile.findUnique({ where: { userId: u.id } });
+          const fill = { ...(created.contactMethod ? { contactMethod: created.contactMethod } : {}), ...(created.address ? { address: created.address } : {}) };
+          const empty = { ...(saved?.contactMethod ? {} : fill.contactMethod ? { contactMethod: fill.contactMethod } : {}), ...(saved?.address ? {} : fill.address ? { address: fill.address } : {}) };
+          await tx.customerProfile.upsert({ where: { userId: u.id }, create: { userId: u.id, lastActiveAt: new Date(), ...fill }, update: { lastActiveAt: new Date(), ...empty } });
           return created;
         });
-        await writeAudit({ action: "request.created", target: r.id, details: { type }, ip: req.ip ?? null });
+        await writeAudit({ action: "request.created", actorId: u.id, target: r.id, details: { type }, ip: req.ip ?? null });
         return { code: r.code };
       } catch (e) {
         // tracking code collision (very unlikely): try a new code

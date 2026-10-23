@@ -73,7 +73,8 @@ export class RequestDetailController {
     if (actor.kind === "technician" && r.assigneeId !== actor.id) throw new ForbiddenException("NOT_YOUR_REQUEST");
     await writeAudit({ action: "request.viewed", actorId: actor.id, target: r.id, ip: req.ip ?? null });
     const assignee = r.assigneeId ? await prisma.user.findUnique({ where: { id: r.assigneeId }, select: { id: true, name: true } }) : null;
-    return { ...r, assignee };
+    const customerDevices = r.customerId ? await prisma.customerDevice.findMany({ where: { userId: r.customerId }, orderBy: { createdAt: "asc" } }) : undefined;
+    return { ...r, assignee, ...(customerDevices ? { customerDevices } : {}) };
   }
 
   @Post(":id/move")

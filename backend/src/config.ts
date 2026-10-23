@@ -33,6 +33,7 @@ export const config = {
   retentionDaysRejected: 90, // A-18
   retentionDaysAfterLeaving: 365, // A-18
   requestRetentionDays: 365, // owner decision 2026-10-20: customer personal data kept 12 months after closing
+  customerRetentionDays: 365, // Part B: a customer account with no activity for 12 months is deleted
   releaseAfterWaitingMinutes: 15, // A-28
   unclaimedAlertMinutes: 15,
   presenceFreshSeconds: 120, // Q-S5-1: no heartbeat for 2 minutes = not online

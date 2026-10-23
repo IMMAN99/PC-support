@@ -1,0 +1,156 @@
+import { BadRequestException, Body, ConflictException, Controller, Delete, Get, HttpCode, NotFoundException, Param, Patch, Post, Req, UseGuards } from "@nestjs/common";
+import { Session, type UserSession } from "@thallesp/nestjs-better-auth";
+import type { Request } from "express";
+import { writeAudit } from "../audit/audit.js";
+import { prisma } from "../prisma.js";
+import { CONTACT_METHODS, latinDigits, OPEN, TOOLS } from "../requests/rules.js";
+import { CustomerGuard } from "./customer.guard.js";
+
+type Body = Record<string, unknown>;
+const MAX_DEVICES = 20;
+
+/** Trimmed string within [min, max]; undefined when absent (and not required). Empty string counts as present-but-empty when min is 0. */
+function str(b: Body, k: string, min: number, max: number, required = false): string | undefined {
+  const raw = b[k];
+  if (raw === undefined || raw === null) { if (required) throw new BadRequestException(`FIELD_REQUIRED:${k}`); return undefined; }
+  if (typeof raw !== "string") throw new BadRequestException(`FIELD_INVALID:${k}`);
+  const v = raw.trim();
+  if (v.length < min || v.length > max) throw new BadRequestException(`FIELD_LENGTH:${k}`);
+  return v;
+}
+
+function deviceData(b: Body) {
+  const label = str(b, "label", 1, 60, true)!;
+  const os = str(b, "os", 0, 60);
+  const remoteId = str(b, "remoteId", 0, 40);
+  if (!TOOLS.includes(b.tool as string)) throw new BadRequestException("INVALID_TOOL");
+  const rid = remoteId === undefined ? undefined : latinDigits(remoteId);
+  if (rid !== undefined && !/^[0-9A-Za-z -]*$/.test(rid)) throw new BadRequestException("FIELD_INVALID:remoteId");
+  return { label, os: os || null, tool: b.tool as string, remoteId: rid || null };
+}
+
+async function myDevice(userId: string, id: string) {
+  const d = await prisma.customerDevice.findFirst({ where: { id, userId } });
+  if (!d) throw new NotFoundException();
+  return d;
+}
+
+async function myRequest(userId: string, code: string) {
+  const r = await prisma.serviceRequest.findFirst({ where: { code, customerId: userId } });
+  if (!r) throw new NotFoundException();
+  return r;
+}
+
+async function profile(userId: string) {
+  const [u, p, devices] = await Promise.all([
+    prisma.user.findUniqueOrThrow({ where: { id: userId }, select: { name: true, phoneNumber: true } }),
+    prisma.customerProfile.findUnique({ where: { userId } }),
+    prisma.customerDevice.findMany({ where: { userId }, orderBy: { createdAt: "asc" } }),
+  ]);
+  return { name: u.name, phone: u.phoneNumber, contactMethod: p?.contactMethod ?? null, address: p?.address ?? null, devices };
+}
+
+/** The signed-in customer's own panel. Everything is scoped by the session's user id; someone else's row is a 404. */
+@Controller("customer")
+@UseGuards(CustomerGuard)
+export class CustomerController {
+  @Get("me")
+  me(@Session() s: UserSession) { return profile(s.user.id); }
+
+  @Patch("me")
+  async update(@Body() b: Body, @Session() s: UserSession, @Req() req: Request) {
+    const name = str(b, "name", 2, 100);
+    const address = str(b, "address", 0, 300);
+    if (b.contactMethod !== undefined && !CONTACT_METHODS.includes(b.contactMethod as string)) throw new BadRequestException("INVALID_CONTACT_METHOD");
+    const contactMethod = b.contactMethod as string | undefined;
+    const fill = { ...(contactMethod ? { contactMethod } : {}), ...(address !== undefined ? { address: address || null } : {}) };
+    await prisma.$transaction([
+      ...(name ? [prisma.user.update({ where: { id: s.user.id }, data: { name } })] : []),
+      prisma.customerProfile.upsert({ where: { userId: s.user.id }, create: { userId: s.user.id, ...fill }, update: fill }),
+    ]);
+    await writeAudit({ action: "customer.profile_updated", actorId: s.user.id, details: { fields: Object.keys(b).filter((k) => ["name", "contactMethod", "address"].includes(k)) }, ip: req.ip ?? null });
+    return profile(s.user.id);
+  }
+
+  @Delete("me")
+  @HttpCode(204)
+  async remove(@Session() s: UserSession, @Req() req: Request) {
+    await prisma.user.delete({ where: { id: s.user.id } }); // profile, devices, sessions cascade; requests keep their data with customerId null
+    await writeAudit({ action: "customer.deleted", actorId: s.user.id, target: s.user.id, details: { by: "customer" }, ip: req.ip ?? null });
+  }
+
+  @Post("devices")
+  @HttpCode(201)
+  async addDevice(@Body() b: Body, @Session() s: UserSession, @Req() req: Request) {
+    const data = deviceData(b);
+    const d = await prisma.$transaction(async (tx) => {
+      if (await tx.customerDevice.count({ where: { userId: s.user.id } }) >= MAX_DEVICES) throw new ConflictException("TOO_MANY_DEVICES");
+      return tx.customerDevice.create({ data: { ...data, userId: s.user.id } });
+    });
+    await writeAudit({ action: "customer.device_added", actorId: s.user.id, target: d.id, ip: req.ip ?? null });
+    return d;
+  }
+
+  @Patch("devices/:id")
+  async editDevice(@Param("id") id: string, @Body() b: Body, @Session() s: UserSession, @Req() req: Request) {
+    await myDevice(s.user.id, id);
+    const d = await prisma.customerDevice.update({ where: { id }, data: deviceData(b) });
+    await writeAudit({ action: "customer.device_updated", actorId: s.user.id, target: id, ip: req.ip ?? null });
+    return d;
+  }
+
+  @Delete("devices/:id")
+  @HttpCode(204)
+  async removeDevice(@Param("id") id: string, @Session() s: UserSession, @Req() req: Request) {
+    await myDevice(s.user.id, id);
+    await prisma.customerDevice.delete({ where: { id } });
+    await writeAudit({ action: "customer.device_removed", actorId: s.user.id, target: id, ip: req.ip ?? null });
+  }
+
+  @Get("requests")
+  list(@Session() s: UserSession) {
+    return prisma.serviceRequest.findMany({
+      where: { customerId: s.user.id }, orderBy: { createdAt: "desc" },
+      select: { code: true, type: true, status: true, category: true, createdAt: true, updatedAt: true },
+    });
+  }
+
+  @Get("requests/:code")
+  async detail(@Param("code") code: string, @Session() s: UserSession) {
+    const r = await myRequest(s.user.id, code);
+    const events = await prisma.requestEvent.findMany({ where: { requestId: r.id }, orderBy: { createdAt: "asc" } });
+    return {
+      code: r.code, type: r.type, status: r.status, category: r.category, description: r.description, os: r.os, tool: r.tool,
+      contactMethod: r.contactMethod, preferredDate: r.preferredDate, preferredSlot: r.preferredSlot, visitChoice: r.visitChoice, address: r.address,
+      publicNote: r.publicNote, appointment: r.status === "appointment_scheduled" ? { kind: r.appointmentKind, at: r.appointmentAt } : null,
+      createdAt: r.createdAt,
+      // Staff notes stay internal: only the customer's own notes come back.
+      events: events.map((e) => ({ toStatus: e.toStatus, createdAt: e.createdAt, byCustomer: e.byCustomer, note: e.byCustomer ? e.note : null })),
+    };
+  }
+
+  @Post("requests/:code/notes")
+  @HttpCode(201)
+  async addNote(@Param("code") code: string, @Body() b: Body, @Session() s: UserSession, @Req() req: Request) {
+    const note = str(b, "body", 1, 1000, true)!;
+    const r = await myRequest(s.user.id, code);
+    if (!OPEN.includes(r.status)) throw new ConflictException("REQUEST_CLOSED");
+    await prisma.requestEvent.create({ data: { requestId: r.id, fromStatus: r.status, toStatus: r.status, byCustomer: true, actorId: s.user.id, note } });
+    await writeAudit({ action: "customer.note_added", actorId: s.user.id, target: r.id, ip: req.ip ?? null });
+    return {};
+  }
+
+  @Post("requests/:code/cancel")
+  @HttpCode(200)
+  async cancel(@Param("code") code: string, @Session() s: UserSession, @Req() req: Request) {
+    const r = await myRequest(s.user.id, code);
+    await prisma.$transaction(async (tx) => {
+      // status check inside the update: a technician claiming at the same moment wins, the cancel then fails
+      const { count } = await tx.serviceRequest.updateMany({ where: { id: r.id, status: "new" }, data: { status: "cancelled", closedAt: new Date() } });
+      if (!count) throw new ConflictException("NOT_CANCELLABLE");
+      await tx.requestEvent.create({ data: { requestId: r.id, fromStatus: "new", toStatus: "cancelled", byCustomer: true, actorId: s.user.id } });
+    });
+    await writeAudit({ action: "customer.request_cancelled", actorId: s.user.id, target: r.id, ip: req.ip ?? null });
+    return { code: r.code, status: "cancelled" };
+  }
+}
