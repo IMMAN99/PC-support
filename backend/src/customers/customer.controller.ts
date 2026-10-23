@@ -75,8 +75,11 @@ export class CustomerController {
   @Delete("me")
   @HttpCode(204)
   async remove(@Session() s: UserSession, @Req() req: Request) {
-    await prisma.user.delete({ where: { id: s.user.id } }); // profile, devices, sessions cascade; requests keep their data with customerId null
-    await writeAudit({ action: "customer.deleted", actorId: s.user.id, target: s.user.id, details: { by: "customer" }, ip: req.ip ?? null });
+    // profile, devices, sessions cascade; requests keep their data with customerId null
+    await prisma.$transaction([
+      prisma.user.delete({ where: { id: s.user.id } }),
+      prisma.auditLog.create({ data: { action: "customer.deleted", actorId: s.user.id, target: s.user.id, details: { by: "customer" }, ip: req.ip ?? null } }),
+    ]);
   }
 
   @Post("devices")

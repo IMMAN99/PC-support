@@ -248,4 +248,12 @@ describe("customer panel API", () => {
     assert.equal((await prisma.serviceRequest.findUniqueOrThrow({ where: { id: r.id } })).customerId, null);
     assert.ok(await prisma.auditLog.findFirst({ where: { action: "customer.deleted", target: old.userId } }));
   });
+
+  it("using the panel keeps the account alive (lastActiveAt refreshed)", async () => {
+    const c = await customerAgent(app);
+    await prisma.customerProfile.update({ where: { userId: c.userId }, data: { lastActiveAt: new Date(Date.now() - 366 * DAY) } });
+    assert.equal((await c.agent.get("/api/customer/me")).status, 200);
+    await eraseInactiveCustomers();
+    assert.equal(await prisma.user.count({ where: { id: c.userId } }), 1);
+  });
 });

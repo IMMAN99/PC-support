@@ -59,9 +59,15 @@ export async function eraseOldRequests(now = new Date()): Promise<number> {
 export async function eraseInactiveCustomers(now = new Date()): Promise<number> {
   const before = new Date(now.getTime() - config.customerRetentionDays * 86_400_000);
   const due = await prisma.user.findMany({ where: { role: "customer", customerProfile: { lastActiveAt: { lte: before } } }, select: { id: true } });
+  let erased = 0;
   for (const { id } of due) {
-    await prisma.user.delete({ where: { id } });
-    await writeAudit({ action: "customer.deleted", actorId: null, target: id, details: { by: "retention" } });
+    try {
+      await prisma.$transaction([
+        prisma.user.delete({ where: { id } }),
+        prisma.auditLog.create({ data: { action: "customer.deleted", target: id, details: { by: "retention" } } }),
+      ]);
+      erased++;
+    } catch { /* e.g. the customer deleted themselves meanwhile; the rest still go */ }
   }
-  return due.length;
+  return erased;
 }

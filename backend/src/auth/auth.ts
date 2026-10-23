@@ -86,15 +86,19 @@ export const auth = betterAuth({
       if (ctx.path === "/sign-up/email" && overHttp) {
         throw new APIError("FORBIDDEN", { message: "USE_TECHNICIAN_SIGN_UP" });
       }
-      if (ctx.path === "/phone-number/send-otp" && overHttp && !(await getSessionFromHeaders(ctx.headers))) {
-        // Customer sign-in code. Staff numbers pass here too (same reply); sendOTP skips them.
+      if (ctx.path === "/phone-number/send-otp" && overHttp) {
+        // Per-number limit for everyone, signed in or not (customer accounts are free). Staff numbers pass here too
+        // (same reply); sendOTP skips them.
         const n = String(ctx.body?.phoneNumber ?? "");
         if (MOBILE_RE.test(n)) await checkCodeLimit(n);
       }
       if (ctx.path === "/phone-number/verify") {
-        if (await getSessionFromHeaders(ctx.headers)) {
+        const session = await getSessionFromHeaders(ctx.headers);
+        if (session) {
           // Signed in (technician mobile check): only updating the own number, never a sign-in.
           if (ctx.body?.updatePhoneNumber !== true) throw new APIError("FORBIDDEN", { message: "updatePhoneNumber required" });
+          // A customer's number is their identity (placeholder email is derived from it); changing it would strand the old number.
+          if (session.user.role === "customer") throw new APIError("FORBIDDEN", { message: "CUSTOMER_NUMBER_FIXED" });
         } else if (!(await assertCustomerNumber(String(ctx.body?.phoneNumber ?? "")))) {
           // Verify without updatePhoneNumber signs in whoever owns the number; for staff that would skip
           // password + TOTP. Same reply as a wrong code, so the number's owner is not revealed.

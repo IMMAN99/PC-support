@@ -101,6 +101,33 @@ describe("customer sign-in by SMS code", () => {
     assert.equal((await verify(agent, { phoneNumber: nextMobile(), code: "123456" })).status, 403);
   });
 
+  it("a signed-in customer cannot change their number", async () => {
+    const { agent, userId, phone } = await customerAgent(app);
+    const other = nextMobile();
+    assert.equal((await sendOtp(agent, other)).status, 200);
+    const res = await verify(agent, { phoneNumber: other, code: (await lastOutbox(other, "sms")).body, updatePhoneNumber: true });
+    assert.equal(res.status, 403, JSON.stringify(res.body));
+    assert.equal((await prisma.user.findUniqueOrThrow({ where: { id: userId } })).phoneNumber, phone);
+    assert.equal(await prisma.user.count({ where: { phoneNumber: other } }), 0);
+  });
+
+  it("a signed-in technician cannot take over a staff number by verify", async () => {
+    const agent = await signUpTechnician(app, "cust-taker@example.test");
+    const staffPhone = nextMobile();
+    await prisma.user.update({ where: { email: "cust-mobile@example.test" }, data: { phoneNumber: staffPhone, phoneNumberVerified: true } });
+    const staff = await prisma.user.findUniqueOrThrow({ where: { email: "cust-mobile@example.test" } });
+    const sessionsBefore = await prisma.session.count({ where: { userId: staff.id } });
+    assert.equal((await sendOtp(agent, staffPhone)).status, 200);
+    assert.equal(await smsCount(staffPhone), 0);
+    const stored = await prisma.verification.findFirstOrThrow({ where: { identifier: staffPhone }, orderBy: { createdAt: "desc" } });
+    const res = await verify(agent, { phoneNumber: staffPhone, code: stored.value.split(":")[0], updatePhoneNumber: true });
+    assert.notEqual(res.status, 200, JSON.stringify(res.body));
+    assert.equal(res.headers["set-cookie"], undefined);
+    assert.equal((await prisma.user.findUniqueOrThrow({ where: { id: staff.id } })).phoneNumber, staffPhone);
+    assert.equal(await prisma.session.count({ where: { userId: staff.id } }), sessionsBefore);
+    assert.equal((await prisma.user.findUniqueOrThrow({ where: { email: "cust-taker@example.test" } })).phoneNumber, null);
+  });
+
   it("technician sign-up cannot take a customer placeholder email", async () => {
     const email = `${nextMobile()}@customer.invalid`;
     const res = await request(app.getHttpServer()).post("/api/technicians/sign-up").set("Origin", ORIGIN)

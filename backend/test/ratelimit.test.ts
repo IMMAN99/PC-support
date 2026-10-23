@@ -4,7 +4,7 @@ import { randomInt } from "node:crypto";
 import { after, before, describe, it } from "node:test";
 import assert from "node:assert/strict";
 import type { INestApplication } from "@nestjs/common";
-import { createAdmin, makeApp, ORIGIN, PASSWORD, prisma, request, resetAll } from "./helpers.js";
+import { createAdmin, customerAgent, makeApp, ORIGIN, PASSWORD, prisma, request, resetAll } from "./helpers.js";
 
 describe("rate limiting", () => {
   let app: INestApplication;
@@ -38,6 +38,16 @@ describe("rate limiting", () => {
     const phone = `0919${String(randomInt(10_000_000)).padStart(7, "0")}`;
     const res = [];
     for (let i = 0; i < 4; i++) res.push(await request(app.getHttpServer()).post("/api/auth/phone-number/send-otp").set("Origin", ORIGIN).send({ phoneNumber: phone }));
+    assert.deepEqual(res.map((r) => r.status), [200, 200, 200, 429]);
+    assert.equal(res[3].body.message, "TOO_MANY_CODES");
+    assert.equal(await prisma.devOutbox.count({ where: { recipient: phone, channel: "sms" } }), 3);
+  });
+
+  it("customer codes: a signed-in customer is limited per number too", async () => {
+    const { agent } = await customerAgent(app);
+    const phone = `0919${String(randomInt(10_000_000)).padStart(7, "0")}`;
+    const res = [];
+    for (let i = 0; i < 4; i++) res.push(await agent.post("/api/auth/phone-number/send-otp").set("Origin", ORIGIN).send({ phoneNumber: phone }));
     assert.deepEqual(res.map((r) => r.status), [200, 200, 200, 429]);
     assert.equal(res[3].body.message, "TOO_MANY_CODES");
     assert.equal(await prisma.devOutbox.count({ where: { recipient: phone, channel: "sms" } }), 3);
