@@ -1,9 +1,8 @@
-import { BadRequestException, Body, Controller, HttpCode, NotFoundException, Post, Req, UseGuards } from "@nestjs/common";
+import { BadRequestException, Body, Controller, ForbiddenException, HttpCode, NotFoundException, Post, Req, UnauthorizedException, UseGuards } from "@nestjs/common";
 import { Throttle, ThrottlerGuard } from "@nestjs/throttler";
-import { AllowAnonymous } from "@thallesp/nestjs-better-auth";
+import { AllowAnonymous, OptionalAuth, Session, type UserSession } from "@thallesp/nestjs-better-auth";
 import type { Request } from "express";
 import { Prisma } from "../generated/prisma/client.js";
-import { MOBILE_RE } from "../auth/auth.js";
 import { writeAudit } from "../audit/audit.js";
 import { prisma } from "../prisma.js";
 import { CONTACT_METHODS, latinDigits, newCode, TOOLS } from "./rules.js";
@@ -17,20 +16,22 @@ const str = (b: Body, k: string, min: number, max: number, required = true): str
 };
 
 @Controller("requests")
-@AllowAnonymous()
 @UseGuards(ThrottlerGuard)
 export class PublicRequestsController {
-  /** Customer request from the public site (wired in S5). Queued even when nobody is online (A-10). */
+  /** Customer request from the public site (wired in S5). Queued even when nobody is online (A-10). Needs a customer signed in by SMS code. */
   @Post()
+  @OptionalAuth()
   @HttpCode(201)
   @Throttle({ default: { limit: 5, ttl: 60_000 } })
-  async create(@Body() b: Body, @Req() req: Request) {
+  async create(@Body() b: Body, @Req() req: Request, @Session() s: UserSession | null) {
+    if (!s) throw new UnauthorizedException("PHONE_CODE_REQUIRED");
+    const u = s.user as UserSession["user"] & { role?: string; phoneNumber?: string | null };
+    if (u.role !== "customer" || !u.phoneNumber) throw new ForbiddenException("CUSTOMERS_ONLY");
     const type = b.type;
     if (type !== "remote" && type !== "onsite") throw new BadRequestException("INVALID_TYPE");
-    const phone = latinDigits(typeof b.phone === "string" ? b.phone.trim() : "");
-    if (!MOBILE_RE.test(phone)) throw new BadRequestException("INVALID_MOBILE");
+    const name = str(b, "name", 2, 100)!;
     const data: Prisma.ServiceRequestCreateInput = {
-      code: newCode(), type, customerName: str(b, "name", 2, 100), customerPhone: phone,
+      code: newCode(), type, customerName: name, customerPhone: u.phoneNumber, customer: { connect: { id: u.id } },
       category: str(b, "category", 2, 200)!, description: str(b, "description", 0, 1000, false) ?? "",
     };
     if (type === "remote") {
@@ -48,8 +49,15 @@ export class PublicRequestsController {
     }
     for (let attempt = 0; ; attempt++) {
       try {
-        const r = await prisma.serviceRequest.create({ data });
-        await prisma.requestEvent.create({ data: { requestId: r.id, toStatus: "new" } });
+        const r = await prisma.$transaction(async (tx) => {
+          const created = await tx.serviceRequest.create({ data });
+          await tx.requestEvent.create({ data: { requestId: created.id, toStatus: "new" } });
+          // First request: the form name replaces the temporary name (the number); the profile learns how to reach / where to visit.
+          await tx.user.updateMany({ where: { id: u.id, name: u.phoneNumber! }, data: { name } });
+          const fill = { lastActiveAt: new Date(), ...(created.contactMethod ? { contactMethod: created.contactMethod } : {}), ...(created.address ? { address: created.address } : {}) };
+          await tx.customerProfile.upsert({ where: { userId: u.id }, create: { userId: u.id, ...fill }, update: fill });
+          return created;
+        });
         await writeAudit({ action: "request.created", target: r.id, details: { type }, ip: req.ip ?? null });
         return { code: r.code };
       } catch (e) {
@@ -62,6 +70,7 @@ export class PublicRequestsController {
 
   /** A-24: code + last 4 mobile digits. Wrong code and wrong digits give the same answer. */
   @Post("track")
+  @AllowAnonymous()
   @HttpCode(200)
   @Throttle({ default: { limit: 10, ttl: 60_000 } })
   async track(@Body() b: Body) {

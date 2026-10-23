@@ -52,7 +52,7 @@ const MATRIX: Record<string, Record<Persona, number>> = {
   "GET /api/admin/admins":                               ADMIN_ONLY(200),
   "POST /api/admin/admins":                              ADMIN_ONLY(400),
   "DELETE /api/admin/admins/:userId":                    ADMIN_ONLY(404),
-  "POST /api/requests":                                  row(400, 400, 400, 400, 400),
+  "POST /api/requests":                                  row(401, 403, 403, 403, 403),
   "POST /api/requests/track":                            row(404, 404, 404, 404, 404),
   "GET /api/queue":                                      row(401, 403, 200, 403, 403),
   "POST /api/queue/:id/claim":                           row(401, 403, 404, 403, 403),

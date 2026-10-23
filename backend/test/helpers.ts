@@ -151,8 +151,10 @@ export async function approvedTechnician(app: INestApplication, admin: Agent, em
 export const REMOTE_REQUEST = { type: "remote", name: "مشتری آزمایشی", phone: "09121234567", os: "ویندوز ۱۰ / ۱۱",
   category: "شبکه", tool: "anydesk", contactMethod: "phone", consent: true, description: "پرینتر دیده نمی‌شود؛ شمارهٔ من ۰۹۱۲۳۴۵۶۷۸۹ است" };
 
-export async function createRequest(app: INestApplication, overrides: Record<string, unknown> = {}) {
-  const res = await request(app.getHttpServer()).post("/api/requests").set("Origin", ORIGIN).send({ ...REMOTE_REQUEST, ...overrides });
+/** Creates a request through a signed-in customer (a fresh one unless `customer` is given). */
+export async function createRequest(app: INestApplication, overrides: Record<string, unknown> = {}, customer?: Awaited<ReturnType<typeof customerAgent>>) {
+  const c = customer ?? await customerAgent(app);
+  const res = await c.agent.post("/api/requests").set("Origin", ORIGIN).send({ ...REMOTE_REQUEST, ...overrides });
   if (res.status !== 201) throw new Error(`create request ${res.status} ${JSON.stringify(res.body)}`);
   return prisma.serviceRequest.findUniqueOrThrow({ where: { code: res.body.code } });
 }

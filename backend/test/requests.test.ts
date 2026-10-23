@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import type { INestApplication } from "@nestjs/common";
 import { eraseOldRequests } from "../src/retention/retention.js";
 import { removeSamples, seedDemo } from "../src/cli/seed-demo.js";
-import { adminWithTotp, approvedTechnician, type Agent, createRequest, makeApp, ORIGIN, prisma, request, resetAll, resetRequests } from "./helpers.js";
+import { adminWithTotp, approvedTechnician, type Agent, createRequest, customerAgent, makeApp, ORIGIN, prisma, request, REMOTE_REQUEST, resetAll, resetRequests } from "./helpers.js";
 
 describe("customer requests and queue", () => {
   let app: INestApplication;
@@ -25,23 +25,63 @@ describe("customer requests and queue", () => {
   beforeEach(resetRequests);
 
   const moveReq = (agent: Agent, id: string, body: Record<string, unknown>) => agent.post(`/api/requests/${id}/move`).set("Origin", ORIGIN).send(body);
+  const last4 = (r: { customerPhone: string | null }) => r.customerPhone!.slice(-4);
   const claimReq = (agent: Agent, id: string) => agent.post(`/api/queue/${id}/claim`).set("Origin", ORIGIN);
 
-  it("validates public requests (remote consent, mobile, on-site address) and accepts Persian digits", async () => {
-    const bad = async (body: Record<string, unknown>) => (await http().post("/api/requests").set("Origin", ORIGIN).send(body)).status;
-    assert.equal(await bad({ type: "remote", name: "x y", phone: "09121234567", category: "شبکه", description: "مشکل دارم" }), 400, "no consent");
-    assert.equal(await bad({ type: "remote", name: "x y", phone: "0912", category: "شبکه", description: "مشکل", consent: true, os: "ویندوز" }), 400);
-    assert.equal(await bad({ type: "onsite", name: "x y", phone: "09121234567", category: "ارتقای رم", visitChoice: "visit" }), 400, "visit needs address");
-    const ok = await createRequest(app, { phone: "۰۹۱۲۱۲۳۴۵۶۷" });
+  it("validates public requests (remote consent, mobile, on-site address) for a signed-in customer", async () => {
+    const c = await customerAgent(app);
+    const bad = async (body: Record<string, unknown>) => (await c.agent.post("/api/requests").set("Origin", ORIGIN).send(body)).status;
+    assert.equal(await bad({ type: "remote", name: "x y", category: "شبکه", description: "مشکل دارم" }), 400, "no consent");
+    assert.equal(await bad({ type: "remote", name: "x", category: "شبکه", description: "مشکل", consent: true, os: "ویندوز" }), 400, "short name");
+    assert.equal(await bad({ type: "onsite", name: "x y", category: "ارتقای رم", visitChoice: "visit" }), 400, "visit needs address");
+    const ok = await createRequest(app, {}, c);
     assert.match(ok.code, /^PC-[2-9A-HJ-NP-Z]{6}$/);
-    assert.equal(ok.customerPhone, "09121234567");
-    const onsite = await createRequest(app, { type: "onsite", category: "ارتقای SSD", description: "", visitChoice: "visit", address: "تهران، خیابان آزمایشی ۱" });
+    assert.equal(ok.customerPhone, c.phone);
+    const onsite = await createRequest(app, { type: "onsite", category: "ارتقای SSD", description: "", visitChoice: "visit", address: "تهران، خیابان آزمایشی ۱" }, c);
     assert.equal(onsite.type, "onsite");
+  });
+
+  it("a request without a customer session is refused and nothing is saved", async () => {
+    const before = await prisma.serviceRequest.count();
+    const res = await http().post("/api/requests").set("Origin", ORIGIN).send(REMOTE_REQUEST);
+    assert.equal(res.status, 401);
+    assert.equal(res.body.message, "PHONE_CODE_REQUIRED");
+    assert.equal(await prisma.serviceRequest.count(), before);
+  });
+
+  it("staff cannot send customer requests", async () => {
+    const res = await t1.post("/api/requests").set("Origin", ORIGIN).send(REMOTE_REQUEST);
+    assert.equal(res.status, 403);
+    assert.equal(res.body.message, "CUSTOMERS_ONLY");
+    assert.equal(await prisma.serviceRequest.count(), 0);
+  });
+
+  it("the request uses the signed-in number, not the typed one", async () => {
+    const c = await customerAgent(app);
+    const r = await createRequest(app, { phone: "09120000000" }, c);
+    assert.equal(r.customerPhone, c.phone);
+    assert.equal(r.customerId, c.userId);
+  });
+
+  it("the first request fills the profile", async () => {
+    const c = await customerAgent(app);
+    const u0 = await prisma.user.findUniqueOrThrow({ where: { id: c.userId } });
+    assert.equal(u0.name, c.phone);
+    const p0 = await prisma.customerProfile.findUniqueOrThrow({ where: { userId: c.userId } });
+    await createRequest(app, { name: "علی رضایی", contactMethod: "whatsapp" }, c);
+    const u1 = await prisma.user.findUniqueOrThrow({ where: { id: c.userId } });
+    const p1 = await prisma.customerProfile.findUniqueOrThrow({ where: { userId: c.userId } });
+    assert.equal(u1.name, "علی رضایی");
+    assert.equal(p1.contactMethod, "whatsapp");
+    assert.ok(p1.lastActiveAt > p0.lastActiveAt);
+    await createRequest(app, { type: "onsite", name: "نام دیگر", category: "ارتقای SSD", description: "", visitChoice: "visit", address: "تهران، خیابان آزمایشی ۱" }, c);
+    assert.equal((await prisma.user.findUniqueOrThrow({ where: { id: c.userId } })).name, "علی رضایی", "a chosen name is kept");
+    assert.equal((await prisma.customerProfile.findUniqueOrThrow({ where: { userId: c.userId } })).address, "تهران، خیابان آزمایشی ۱");
   });
 
   it("tracking needs the code and the last 4 digits; wrong digits look the same as a wrong code", async () => {
     const r = await createRequest(app);
-    const ok = await http().post("/api/requests/track").set("Origin", ORIGIN).send({ code: r.code.toLowerCase(), last4: "۴۵۶۷" });
+    const ok = await http().post("/api/requests/track").set("Origin", ORIGIN).send({ code: r.code.toLowerCase(), last4: last4(r).replace(/\d/g, (d) => "۰۱۲۳۴۵۶۷۸۹"[+d]) });
     assert.equal(ok.status, 200);
     assert.equal(ok.body.status, "new");
     assert.equal(ok.body.customerPhone, undefined);
@@ -52,12 +92,12 @@ describe("customer requests and queue", () => {
   });
 
   it("queue summaries never contain customer name, mobile or address, and long numbers are hidden", async () => {
-    await createRequest(app);
+    const a = await createRequest(app);
     await createRequest(app, { type: "onsite", category: "ارتقای SSD", visitChoice: "visit", address: "تهران، کوچهٔ محرمانه ۷" });
     const q = await t1.get("/api/queue");
     assert.equal(q.status, 200);
     const raw = JSON.stringify(q.body);
-    for (const secret of ["مشتری آزمایشی", "09121234567", "کوچهٔ محرمانه", "۰۹۱۲۳۴۵۶۷۸۹", "customerName", "customerPhone", "address"]) {
+    for (const secret of ["مشتری آزمایشی", a.customerPhone!, "کوچهٔ محرمانه", "۰۹۱۲۳۴۵۶۷۸۹", "customerName", "customerPhone", "address"]) {
       assert.ok(!raw.includes(secret), `queue leaks ${secret}`);
     }
     assert.ok(raw.includes("•••"));
@@ -89,7 +129,7 @@ describe("customer requests and queue", () => {
     assert.equal((await moveReq(t1, r.id, { to: "in_progress" })).status, 200);
     assert.equal((await moveReq(t1, r.id, { to: "resolved" })).status, 409, "note required");
     assert.equal((await moveReq(t1, r.id, { to: "resolved", note: "درایور پرینتر نصب شد", publicNote: "مشکل حل شد" })).status, 200);
-    const track = await http().post("/api/requests/track").set("Origin", ORIGIN).send({ code: r.code, last4: "4567" });
+    const track = await http().post("/api/requests/track").set("Origin", ORIGIN).send({ code: r.code, last4: last4(r) });
     assert.equal(track.body.status, "resolved");
     assert.equal(track.body.publicNote, "مشکل حل شد");
     assert.equal((await moveReq(t1, r.id, { to: "in_progress" })).status, 409);
@@ -134,7 +174,7 @@ describe("customer requests and queue", () => {
     assert.equal((await moveReq(t1, r.id, { to: "appointment_scheduled", appointmentKind: "office" })).status, 409);
     const at = new Date(Date.now() + 86_400_000).toISOString();
     assert.equal((await moveReq(t1, r.id, { to: "appointment_scheduled", appointmentKind: "office", appointmentAt: at, note: "آوردن دستگاه به دفتر" })).status, 200);
-    const track = await http().post("/api/requests/track").set("Origin", ORIGIN).send({ code: r.code, last4: "4567" });
+    const track = await http().post("/api/requests/track").set("Origin", ORIGIN).send({ code: r.code, last4: last4(r) });
     assert.equal(track.body.appointment.kind, "office");
     const other = await createRequest(app);
     assert.equal((await claimReq(t1, other.id)).status, 200);
@@ -146,7 +186,7 @@ describe("customer requests and queue", () => {
     await claimReq(t1, r.id);
     const mine = await t1.get(`/api/requests/${r.id}`);
     assert.equal(mine.status, 200);
-    assert.equal(mine.body.customerPhone, "09121234567");
+    assert.equal(mine.body.customerPhone, r.customerPhone);
     assert.equal((await t2.get(`/api/requests/${r.id}`)).status, 403);
     assert.equal((await admin.get(`/api/requests/${r.id}`)).status, 200);
     assert.equal(await prisma.auditLog.count({ where: { action: "request.viewed", target: r.id } }), 2);
@@ -180,8 +220,8 @@ describe("customer requests and queue", () => {
     assert.equal(old.customerPhone, null);
     assert.equal(old.customerName, null);
     assert.equal(old.description, "");
-    assert.equal((await prisma.serviceRequest.findUniqueOrThrow({ where: { id: fresh.id } })).customerPhone, "09121234567");
-    assert.equal((await http().post("/api/requests/track").set("Origin", ORIGIN).send({ code: r.code, last4: "4567" })).status, 404);
+    assert.equal((await prisma.serviceRequest.findUniqueOrThrow({ where: { id: fresh.id } })).customerPhone, fresh.customerPhone);
+    assert.equal((await http().post("/api/requests/track").set("Origin", ORIGIN).send({ code: r.code, last4: last4(r) })).status, 404);
   });
 
   it("seed:demo refuses production; creates labelled samples; --remove deletes them", async () => {
