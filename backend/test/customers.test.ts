@@ -3,7 +3,7 @@ import { after, before, describe, it } from "node:test";
 import assert from "node:assert/strict";
 import type { INestApplication } from "@nestjs/common";
 import { adminWithTotp, type Agent, approvedTechnician, createRequest, customerAgent, makeApp, ORIGIN, prisma, resetAll, resetRequests } from "./helpers.js";
-import { eraseInactiveCustomers } from "../src/retention/retention.js";
+import { eraseInactiveCustomers, eraseOldRequests } from "../src/retention/retention.js";
 
 type C = Awaited<ReturnType<typeof customerAgent>>;
 const DAY = 86_400_000;
@@ -179,6 +179,26 @@ describe("customer panel API", () => {
     assert.equal(no.status, 409);
     assert.equal(no.body.message, "NOT_CANCELLABLE");
     assert.equal((await prisma.serviceRequest.findUniqueOrThrow({ where: { id: r2.id } })).status, "assigned");
+  });
+
+  it("detail says when the request's personal data was erased (A-46), without the timestamp", async () => {
+    const c = await customerAgent(app);
+    const r = await createRequest(app, { type: "onsite", category: "ارتقای SSD", description: "لپ‌تاپ کند است", visitChoice: "visit", address: "تهران، خیابان آزمایشی ۲" }, c);
+    await assign(r.id);
+    assert.equal((await post(c, `/api/customer/requests/${r.code}/notes`, { body: "عصر خانه‌ام" })).status, 201);
+    const before = await c.agent.get(`/api/customer/requests/${r.code}`);
+    assert.equal(before.body.erased, false);
+    await prisma.serviceRequest.update({ where: { id: r.id }, data: { status: "resolved", closedAt: new Date(), publicNote: "انجام شد" } });
+
+    assert.ok(await eraseOldRequests(new Date(Date.now() + 400 * DAY)) >= 1);
+    const d = await c.agent.get(`/api/customer/requests/${r.code}`);
+    assert.equal(d.status, 200);
+    assert.equal(d.body.erased, true);
+    assert.equal(d.body.personalDataErasedAt, undefined);
+    assert.equal(d.body.description, "");
+    assert.equal(d.body.address, null);
+    assert.equal(d.body.publicNote, null);
+    assert.ok(d.body.events.every((e: { note: unknown }) => e.note === null));
   });
 
   it("technician detail lists the customer's saved devices", async () => {

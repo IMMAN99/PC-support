@@ -130,6 +130,15 @@ describe("customer panel", () => {
     expect(screen.getByLabelText("یادداشت برای کارشناس")).toHaveValue("");
   });
 
+  it("an erased request says «پاک شده» instead of blank details", async () => {
+    routes["GET /api/customer/requests/PC-AAA111"] = () => [200, { ...detail("resolved", [{ toStatus: "in_progress", createdAt: AT, byCustomer: true, note: null }]),
+      type: "onsite", description: "", os: null, tool: null, contactMethod: null, visitChoice: "visit", address: null, erased: true }];
+    show("/customer/requests/PC-AAA111");
+    expect(await screen.findByText("پاک شده")).toBeInTheDocument();          // description
+    expect(screen.getByText("نشانی: پاک شده")).toBeInTheDocument();
+    expect(screen.getByText(/یادداشت تو: پاک شده/)).toBeInTheDocument();
+  });
+
   it("new request is pre-filled from the profile and posts the website's body shape", async () => {
     routes["GET /api/customer/me"] = () => [200, { name: "سارا", phone: "09120000000", contactMethod: "whatsapp", address: "تهران، خیابان آزادی",
       devices: [{ id: "d1", label: "لپ‌تاپ کار", os: "مک (macOS)", tool: "dorsandesk", remoteId: null }] }];

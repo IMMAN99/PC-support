@@ -123,7 +123,7 @@ export class CustomerController {
       code: r.code, type: r.type, status: r.status, category: r.category, description: r.description, os: r.os, tool: r.tool,
       contactMethod: r.contactMethod, preferredDate: r.preferredDate, preferredSlot: r.preferredSlot, visitChoice: r.visitChoice, address: r.address,
       publicNote: r.publicNote, appointment: r.status === "appointment_scheduled" ? { kind: r.appointmentKind, at: r.appointmentAt } : null,
-      createdAt: r.createdAt,
+      createdAt: r.createdAt, erased: r.personalDataErasedAt !== null,   // A-46: lets the panel say «پاک شده» instead of showing blanks
       // Staff notes stay internal: only the customer's own notes come back.
       events: events.map((e) => ({ toStatus: e.toStatus, createdAt: e.createdAt, byCustomer: e.byCustomer, note: e.byCustomer ? e.note : null })),
     };

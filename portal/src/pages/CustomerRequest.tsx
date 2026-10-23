@@ -7,7 +7,7 @@ import { ErrorNote, useAction } from "../components/ui";
 interface Detail {
   code: string; type: string; status: string; category: string; description: string; os: string | null; tool: string | null;
   contactMethod: string | null; preferredDate: string | null; preferredSlot: string | null; visitChoice: string | null; address: string | null;
-  publicNote: string | null; appointment: { kind: string; at: string } | null; createdAt: string;
+  publicNote: string | null; appointment: { kind: string; at: string } | null; createdAt: string; erased?: boolean;
   events: { toStatus: string; createdAt: string; byCustomer: boolean; note: string | null }[];
 }
 
@@ -23,6 +23,9 @@ export function CustomerRequest() {
 
   if (loadError) return <main><ErrorNote error={loadError} /><Link to="/customer">بازگشت</Link></main>;
   if (!d) return <main><p className="muted">در حال بارگذاری…</p></main>;
+  // A-46: 12 months after closing, the description, address and notes are erased; say so instead of showing blanks.
+  const ERASED = "پاک شده";
+  const address = d.erased && d.visitChoice === "visit" ? ERASED : d.address;
 
   const addNote = (e: FormEvent) => { e.preventDefault(); void act.run(async () => {
     await api(`/api/customer/requests/${d.code}/notes`, { method: "POST", json: { body: note.trim() } });
@@ -45,12 +48,12 @@ export function CustomerRequest() {
       <section className="card">
         <h2>مشکل</h2>
         <p><strong>{d.category}</strong></p>
-        <p>{d.description || "—"}</p>
+        <p>{d.description || (d.erased ? ERASED : "—")}</p>
         {d.os && <p className="small">سیستم‌عامل: {d.os}</p>}
         {d.tool && <p className="small">برنامهٔ اتصال: {REQUEST_TOOL[d.tool] ?? d.tool}</p>}
         {d.contactMethod && <p className="small">روش تماس دلخواه: {CONTACT[d.contactMethod]}</p>}
         {d.type === "onsite" && <p className="small">{[d.preferredDate, d.preferredSlot, d.visitChoice && VISIT[d.visitChoice]].filter(Boolean).join(" · ")}</p>}
-        {d.address && <p className="small">نشانی: {d.address}</p>}
+        {address && <p className="small">نشانی: {address}</p>}
         <p className="muted small">ثبت: {faDate(d.createdAt)}</p>
         {d.status === "new" && <button type="button" className="btn-danger" disabled={act.busy} onClick={cancel}>لغو</button>}
       </section>
@@ -63,7 +66,7 @@ export function CustomerRequest() {
       )}
       <section className="card">
         <h2>تاریخچه</h2>
-        <ol className="timeline">{d.events.map((e, i) => <li key={i}>{faDate(e.createdAt)} · {e.byCustomer && e.note ? `یادداشت تو: ${e.note}` : CUSTOMER_STATUS[e.toStatus]}</li>)}</ol>
+        <ol className="timeline">{d.events.map((e, i) => <li key={i}>{faDate(e.createdAt)} · {e.byCustomer && e.toStatus !== "cancelled" && (e.note || d.erased) ? `یادداشت تو: ${e.note ?? ERASED}` : CUSTOMER_STATUS[e.toStatus]}</li>)}</ol>
       </section>
     </main>
   );
