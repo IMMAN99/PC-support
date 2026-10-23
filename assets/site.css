@@ -440,3 +440,10 @@ html.dark [role="dialog"] { --field-line: #6B7FA6; }
   .pp-lift, .pp-btn, .pp-chip, .pp-step, .pp-steps-fill, .pp-faq-q .faq-icon { transition: none; }
   .pp-lift:hover, .pp-btn:hover, .pp-chip:hover { transform: none; }
 }
+
+/* ---------- B: phone-code popup and the signed-in line (Part B, Task 5) ---------- */
+.pp-tap { min-height: 44px; min-width: 44px; }
+#phoneCodeResend:disabled { opacity: .6; cursor: not-allowed; }
+/* error lines in windows: rose-500 is 3.7:1 on white, and the frozen build has no dark rose-400 */
+[role="dialog"] p[role="alert"] { color: #B91C1C; }
+html.dark [role="dialog"] p[role="alert"] { color: #FDA4AF; }

@@ -1541,6 +1541,8 @@
           <div>
             <label for="bookPhoneInput" class="block text-xs font-medium text-brand-gray mb-1">شماره موبایل:</label>
             <input type="tel" id="bookPhoneInput" required placeholder="۰۹۱۲XXXXXXX" dir="ltr" class="w-full bg-brand-lightGray dark:bg-[#161617] border border-black/[0.08] dark:border-white/[0.08] rounded-xl px-3 py-2.5 text-xs text-brand-dark dark:text-white text-right focus:outline-none focus:border-brand-blue">
+            <p id="bookCustomerLine" class="hidden mt-1 flex flex-wrap items-center gap-1 text-[11px] text-brand-gray"><span></span>
+              <button type="button" onclick="signOutCustomer()" class="pp-tap px-1 font-bold text-brand-blue underline">خروج</button></p>
           </div>
           <div>
             <label for="bookModelInput" class="block text-xs font-medium text-brand-gray mb-1">مدل دستگاه یا مشکل:</label>
@@ -1620,6 +1622,7 @@
             <span class="text-brand-gray">کد پیگیری:</span>
             <b id="bookSuccessCode" class="font-mono text-brand-blue text-sm font-black" dir="ltr"></b>
           </div>
+          <p id="bookSuccessPanel" class="hidden text-[11px] text-brand-gray leading-relaxed">پنل تو آماده است؛ از این به بعد بدون کد درخواست می‌فرستی و درخواست‌هایت را در پنل می‌بینی.</p>
           <div class="flex justify-between items-center">
             <span class="text-brand-gray">نام:</span>
             <span id="bookSuccessName" class="font-bold text-brand-dark dark:text-white"></span>
@@ -1765,6 +1768,8 @@
               <label for="remotePhoneInput" class="block text-xs font-semibold text-neutral-800 dark:text-neutral-200 mb-1.5">شماره موبایل</label>
               <input type="tel" id="remotePhoneInput" required placeholder="۰۹۱۲XXXXXXX" dir="ltr" oninput="updateRemoteCreditChip()"
                      class="w-full bg-neutral-100 dark:bg-[#252528] border border-black/[0.08] dark:border-white/[0.08] rounded-xl px-4 py-2.5 text-xs text-brand-dark dark:text-white text-right placeholder:text-neutral-400 dark:placeholder:text-neutral-500 focus:outline-none focus:border-brand-blue transition">
+              <p id="remoteCustomerLine" class="hidden mt-1 flex flex-wrap items-center gap-1 text-[11px] text-brand-gray"><span></span>
+                <button type="button" onclick="signOutCustomer()" class="pp-tap px-1 font-bold text-brand-blue underline">خروج</button></p>
             </div>
             <div>
               <label for="remoteOsSelect-trigger" class="block text-xs font-semibold text-neutral-800 dark:text-neutral-200 mb-1.5">سیستم‌عامل</label>
@@ -1932,6 +1937,7 @@
         <h3 class="text-lg font-bold mt-4 text-brand-dark dark:text-white">درخواستت ثبت شد</h3>
         <p class="text-xs text-brand-gray mt-2">کد پیگیری</p>
         <b id="remoteSuccessCode" class="block mt-1 font-mono text-2xl font-black text-brand-blue" dir="ltr"></b>
+        <p id="remoteSuccessPanel" class="hidden text-[11px] text-brand-gray mt-2 leading-relaxed">پنل تو آماده است؛ از این به بعد بدون کد درخواست می‌فرستی و درخواست‌هایت را در پنل می‌بینی.</p>
         <p id="remoteSuccessNext" class="text-[11px] text-brand-gray mt-4 leading-relaxed"></p>
         <div id="remoteSuccessHandoff" class="mt-4 flex flex-wrap gap-2 justify-center"></div>
 <div data-feature="credits" class="mt-4 p-3 rounded-2xl bg-brand-lightGray dark:bg-[#161617] border border-black/[0.06] dark:border-white/[0.06] text-[11px] text-brand-gray leading-relaxed">
@@ -1949,6 +1955,23 @@
         </div>
       </div>
 
+    </div>
+  </div>
+
+  <!-- B: phone-code popup — opens over the remote or booking form before a signed-out customer's request -->
+  <div id="phoneCodeModal" role="dialog" aria-modal="true" aria-labelledby="phoneCodeTitle" onkeydown="if (event.key === 'Escape') { event.stopPropagation(); closePhoneCode(false); }" class="fixed inset-0 modal-glass-blur hidden z-50 place-items-center p-4 overflow-y-auto">
+    <div class="bg-white dark:bg-[#1c1c1e] text-brand-dark dark:text-white rounded-[28px] max-w-md w-full p-6 sm:p-8 shadow-2xl relative my-auto border border-black/[0.08] dark:border-white/[0.08]">
+      <h3 id="phoneCodeTitle" class="text-xl font-bold text-brand-dark dark:text-white">تأیید شمارهٔ موبایل</h3>
+      <p id="phoneCodeText" class="text-xs text-brand-gray mt-2 leading-relaxed"></p>
+      <form onsubmit="event.preventDefault(); verifyPhoneCode()" class="mt-5 space-y-3">
+        <input type="text" id="phoneCodeInput" aria-labelledby="phoneCodeText" inputmode="numeric" autocomplete="one-time-code" maxlength="6" dir="ltr" class="w-full rounded-xl px-4 py-3 text-lg font-mono text-center focus:outline-none focus:border-brand-blue">
+        <p id="phoneCodeError" role="alert" class="hidden text-[11px] font-semibold text-rose-500 dark:text-rose-400 leading-relaxed"></p>
+        <button type="submit" id="phoneCodeSubmit" class="pp-tap w-full py-3 bg-brand-blue hover:bg-brand-blueHover text-white rounded-full text-xs font-bold transition">تأیید و ارسال درخواست</button>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+          <button type="button" id="phoneCodeResend" onclick="sendPhoneCode()" class="pp-tap px-3 py-2 rounded-full bg-black/5 dark:bg-white/10 hover:bg-black/10 dark:hover:bg-white/15 text-brand-dark dark:text-white text-xs font-bold transition">ارسال دوباره</button>
+          <button type="button" id="phoneCodeEdit" onclick="closePhoneCode(false, true)" class="pp-tap px-3 py-2 rounded-full bg-black/5 dark:bg-white/10 hover:bg-black/10 dark:hover:bg-white/15 text-brand-dark dark:text-white text-xs font-bold transition">شماره را اشتباه زدم</button>
+        </div>
+      </form>
     </div>
   </div>
 
@@ -4322,7 +4345,8 @@ ${guess ? `\n**نزدیک‌ترین احتمال از توضیح تو:** «${gu
 
     /* S5: the server API. apiBase comes from window.POSHTIBAN_CONFIG (set at build time) or defaults to this
        page's own origin over http(s) (run-preview.sh forwards /api to the backend). Opened as a file: no API and
-       no network request at all. Cookies are never sent; the public routes don't need them. */
+       no network request at all. B: same-origin calls carry the customer's session cookie (run-preview.sh forwards
+       /api/auth); a cross-origin apiBase sends none. */
     const API_BASE = (function () {
       const c = window.POSHTIBAN_CONFIG;
       if (c && typeof c.apiBase === 'string') return c.apiBase.replace(/\/$/, '');
@@ -4337,7 +4361,7 @@ ${guess ? `\n**نزدیک‌ترین احتمال از توضیح تو:** «${gu
           method: body === undefined ? 'GET' : 'POST',
           headers: body === undefined ? { Accept: 'application/json' } : { Accept: 'application/json', 'Content-Type': 'application/json' },
           body: body === undefined ? undefined : JSON.stringify(body),
-          credentials: 'omit', cache: 'no-store', signal: ctrl.signal
+          credentials: 'same-origin', cache: 'no-store', signal: ctrl.signal
         });
         let data = null;
         try { data = await res.json(); } catch (_) {}
@@ -4365,13 +4389,135 @@ ${guess ? `\n**نزدیک‌ترین احتمال از توضیح تو:** «${gu
       invalid: 'بعضی از اطلاعات درست نیست؛ یک بار دیگر بررسی کن.',
       busy: 'چند درخواست پشت‌سرهم فرستادی؛ چند دقیقه بعد دوباره امتحان کن.'
     };
+    /* B: a customer signs in once with an SMS code; after that this browser sends requests without a code and the
+       server files them under the signed-in number. customerSession is { phone, name } or null. */
+    let customerSession = null;
+    const faDigits = v => String(v).replace(/\d/g, d => '۰۱۲۳۴۵۶۷۸۹'[d]);
+    const CUSTOMER_FIELDS = [['remotePhoneInput', 'remoteCustomerLine'], ['bookPhoneInput', 'bookCustomerLine']];
+    function renderCustomerSession() {
+      CUSTOMER_FIELDS.forEach(([fieldId, lineId]) => {
+        const field = document.getElementById(fieldId), line = document.getElementById(lineId);
+        if (!field || !line) return;
+        field.readOnly = !!customerSession;
+        line.classList.toggle('hidden', !customerSession);
+        if (!customerSession) return;
+        field.value = faDigits(customerSession.phone);
+        line.querySelector('span').textContent = `با شمارهٔ ${faDigits(customerSession.phone)} وارد شده‌ای ·`;
+      });
+    }
+    async function loadCustomerSession() {
+      if (API_BASE === null) return;
+      let user = null;
+      try { const r = await apiCall('/api/auth/get-session'); if (r.status === 200 && r.data) user = r.data.user; } catch (_) {}
+      customerSession = user && user.role === 'customer' ? { phone: user.phoneNumber, name: user.name || '' } : null;
+      renderCustomerSession();
+    }
+    async function signOutCustomer() {
+      let r = null;
+      try { r = await apiCall('/api/auth/sign-out', {}); } catch (_) {}
+      if (!r || r.status !== 200) return;   // still signed in on the server: keep showing it
+      customerSession = null;
+      renderCustomerSession();
+    }
+
+    /* The code popup: sends the code to the form's number; resolves true once the code signs the customer in,
+       false when closed. Everything typed stays in the form underneath. */
+    const PHONE_CODE_COPY = {
+      wrong: 'کد درست نیست یا وقتش تمام شده؛ دوباره امتحان کن.',
+      tooMany: 'تعداد درخواست کد زیاد شد؛ کمی بعد دوباره امتحان کن.'
+    };
+    let phoneCodeState = null;   // { phone, field, done, timer } while the popup is open
+    function requirePhoneCode(phone) {
+      return new Promise(done => {
+        const field = CUSTOMER_FIELDS.map(([id]) => document.getElementById(id)).find(e => e && e.offsetParent !== null);
+        phoneCodeState = { phone, field, done, timer: null };
+        document.getElementById('phoneCodeText').textContent =
+          `کد ۶ رقمی را که به ${faDigits(phone)} پیامک شد بنویس تا درخواستت برای کارشناس‌ها فرستاده شود.`;
+        const input = document.getElementById('phoneCodeInput');
+        input.value = '';
+        const modal = document.getElementById('phoneCodeModal');
+        modal.classList.remove('hidden');
+        modal.classList.add('grid');
+        input.focus();
+        sendPhoneCode();
+      });
+    }
+    async function sendPhoneCode() {
+      const st = phoneCodeState;
+      if (!st) return;
+      const btn = document.getElementById('phoneCodeResend');
+      const until = Date.now() + 60000;
+      const tick = () => {
+        const left = Math.ceil((until - Date.now()) / 1000);
+        btn.disabled = left > 0;
+        btn.textContent = left > 0 ? `ارسال دوباره (${faDigits(left)})` : 'ارسال دوباره';
+        if (left <= 0) clearInterval(st.timer);
+      };
+      clearInterval(st.timer);
+      tick();
+      st.timer = setInterval(tick, 1000);
+      showFormError('phoneCodeError', '');
+      let r = null;
+      try { r = await apiCall('/api/auth/phone-number/send-otp', { phoneNumber: st.phone }); } catch (_) {}
+      if (phoneCodeState !== st || (r && r.status === 200)) return;
+      showFormError('phoneCodeError', r && r.status === 429 ? PHONE_CODE_COPY.tooMany : SUBMIT_ERRORS.unreachable);
+    }
+    async function verifyPhoneCode() {
+      const st = phoneCodeState;
+      if (!st) return;
+      const code = normalizeFaDigits(document.getElementById('phoneCodeInput').value.trim());
+      showFormError('phoneCodeError', '');
+      if (!/^[0-9]{6}$/.test(code)) return showFormError('phoneCodeError', PHONE_CODE_COPY.wrong);
+      const btn = document.getElementById('phoneCodeSubmit');
+      btn.disabled = true;
+      let r = null;
+      try { r = await apiCall('/api/auth/phone-number/verify', { phoneNumber: st.phone, code }); } catch (_) {}
+      btn.disabled = false;
+      if (phoneCodeState !== st) return;
+      if (r && r.status === 200) {
+        customerSession = { phone: st.phone, name: (r.data && r.data.user && r.data.user.name) || '' };
+        renderCustomerSession();
+        return closePhoneCode(true);
+      }
+      showFormError('phoneCodeError', !r || r.status >= 500 ? SUBMIT_ERRORS.unreachable
+        : r.status === 429 ? PHONE_CODE_COPY.tooMany : PHONE_CODE_COPY.wrong);
+    }
+    function closePhoneCode(ok, editNumber) {
+      const st = phoneCodeState;
+      if (!st) return;
+      phoneCodeState = null;
+      clearInterval(st.timer);
+      const modal = document.getElementById('phoneCodeModal');
+      modal.classList.add('hidden');
+      modal.classList.remove('grid');
+      st.done(ok);
+      if (ok || !st.field) return;
+      // The dialog helper hands focus back to the send button, which is disabled while the request waits:
+      // «شماره را اشتباه زدم» goes to the phone field; any other close goes to the re-enabled send button.
+      if (editNumber) queueMicrotask(() => st.field.focus());
+      else setTimeout(() => { const b = st.field.form && st.field.form.querySelector('[type="submit"]'); if (b) b.focus(); });
+    }
+
     let lastSubmittedLast4 = '';
     async function submitServiceRequest(body) {
+      if (API_BASE === null) return { ok: false, message: SUBMIT_ERRORS.unreachable };
+      let newPanel = false;
+      if (!customerSession) {
+        if (!(await requirePhoneCode(body.phone))) return { ok: false, message: '' };
+        newPanel = true;
+      }
       try {
-        const r = await apiCall('/api/requests', body);
+        let r = await apiCall('/api/requests', body);
+        if (r.status === 401 && r.data && r.data.message === 'PHONE_CODE_REQUIRED') {   // the session ended meanwhile
+          customerSession = null;
+          renderCustomerSession();
+          if (!(await requirePhoneCode(body.phone))) return { ok: false, message: '' };
+          newPanel = true;
+          r = await apiCall('/api/requests', body);
+        }
         if (r.status === 201 && r.data && /^PC-[A-Z0-9]{6}$/.test(r.data.code)) {
-          lastSubmittedLast4 = body.phone.slice(-4);
-          return { ok: true, code: r.data.code };
+          lastSubmittedLast4 = (customerSession ? customerSession.phone : body.phone).slice(-4);
+          return { ok: true, code: r.data.code, newPanel };
         }
         if (r.status === 429) return { ok: false, message: SUBMIT_ERRORS.busy };
         if (r.status >= 400 && r.status < 500) return { ok: false, message: SUBMIT_ERRORS.invalid };
@@ -4562,7 +4708,7 @@ ${guess ? `\n**نزدیک‌ترین احتمال از توضیح تو:** «${gu
 
     /* R2 (A-1): every window is a dialog. Watching the class attribute covers all open/close paths
        (buttons, backdrop, Esc, step changes) without touching each function. */
-    const DIALOG_IDS = ['remoteModal', 'bookingModal', 'trackingModal', 'walletModal', 'aiSettingsModal', 'aiChatDrawer'];
+    const DIALOG_IDS = ['remoteModal', 'bookingModal', 'trackingModal', 'walletModal', 'aiSettingsModal', 'aiChatDrawer', 'phoneCodeModal'];
     const dialogStack = [];
     let lastFocusOutside = null;   // the AI advisor focuses its own field before the observer runs
     const dialogIsOpen = el => !el.classList.contains('hidden') && !el.classList.contains('translate-x-full');
@@ -5167,7 +5313,7 @@ other: { name: "کار دیگر", type: "توضیح تو" }
       updateIntakeCheckboxesState();
       if (!result.ok) {
         showFormError('bookSubmitError', result.message);
-        showToast(result.message);
+        if (result.message) showToast(result.message);
         return;
       }
       playHapticSound('success');
@@ -5180,6 +5326,7 @@ other: { name: "کار دیگر", type: "توضیح تو" }
       const officeRow = document.getElementById("bookSuccessOfficeRow");
 
       if (successCode) successCode.textContent = result.code;
+      document.getElementById('bookSuccessPanel').classList.toggle('hidden', !result.newPanel);
       if (successName) successName.textContent = clientName;
       if (successCount) successCount.textContent = `${selectedBookingServiceIds.size} مورد`;
       if (successTime) successTime.textContent = `${selectedBookingDateStr} — زمان پیشنهادی`;
@@ -5571,7 +5718,7 @@ other: { name: "کار دیگر", type: "توضیح تو" }
       if (btn) btn.disabled = false;
       if (!result.ok) {
         showFormError('remoteSubmitError', result.message);
-        showToast(result.message);
+        if (result.message) showToast(result.message);
         return;
       }
       const code = result.code;
@@ -5580,6 +5727,7 @@ other: { name: "کار دیگر", type: "توضیح تو" }
       const nextEl = document.getElementById("remoteSuccessNext");
       const handoffEl = document.getElementById("remoteSuccessHandoff");
       if (codeEl) codeEl.textContent = code;
+      document.getElementById('remoteSuccessPanel').classList.toggle('hidden', !result.newPanel);
 
       if (nextEl) {
         nextEl.textContent = 'هر وقت کارشناسی آنلاین باشد، از راهی که انتخاب کردی با تو در ارتباط می‌شود. این کد را نگه دار.';
@@ -5696,6 +5844,7 @@ other: { name: "کار دیگر", type: "توضیح تو" }
       }, { passive: true });
 
       initShopHours();
+      loadCustomerSession();   // B
       initR1Home();
       renderPresence();
       initDropZone();

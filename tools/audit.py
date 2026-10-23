@@ -24,7 +24,12 @@ def note(label, detail):
 # ---------- S5: mocked public API (the real one is tested in backend/test and tools/site_e2e.py) ----------
 API_BASE = "http://api.test"
 PRIVACY_LINE = "اطلاعاتت فقط برای پیگیری همین درخواست استفاده می‌شود و ۱۲ ماه بعد از پایان کار پاک می‌شود."
-API = {"presence": None, "mode": "ok", "bodies": [], "requests": {}, "calls": []}
+# B: the mock models the customer session itself (api.test is cross-origin, so no cookie flows there).
+# "customer" is the signed-in customer or None; the main page starts signed in so the older form checks keep
+# posting directly; group B uses its own context and signs in through the popup.
+API = {"presence": None, "mode": "ok", "bodies": [], "requests": {}, "calls": [],
+       "customer": {"phone": "09000000000", "name": ""}, "otp": "123456", "otp_mode": "ok",
+       "otp_bodies": [], "verify_bodies": []}
 CORS = {"Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "Content-Type, Accept",
         "Access-Control-Allow-Methods": "GET, POST"}
 
@@ -44,12 +49,33 @@ async def api_route(route):
         return await (reply(503, {"message": "API_UNREACHABLE"}) if API["presence"] is None
                       else reply(200, {"online": API["presence"]}))
     body = json.loads(req.post_data or "{}")
+    if path == "/api/auth/get-session" and req.method == "GET":
+        c = API["customer"]
+        return await reply(200, {"session": {"id": "s1"}, "user": {"role": "customer", "phoneNumber": c["phone"],
+                                                                   "name": c["name"]}} if c else None)
+    if path == "/api/auth/phone-number/send-otp" and req.method == "POST":
+        API["otp_bodies"].append(body)
+        if API["otp_mode"] == "too_many":
+            return await reply(429, {"code": "TOO_MANY_REQUESTS", "message": "TOO_MANY_CODES"})
+        return await reply(200, {"message": "code sent"})
+    if path == "/api/auth/phone-number/verify" and req.method == "POST":
+        API["verify_bodies"].append(body)
+        if body.get("code") != API["otp"]:
+            return await reply(400, {"code": "INVALID_OTP", "message": "Invalid OTP"})
+        API["customer"] = {"phone": body.get("phoneNumber", ""), "name": ""}
+        return await reply(200, {"status": True, "token": "t", "user": {"role": "customer",
+                                                                       "phoneNumber": body.get("phoneNumber")}})
+    if path == "/api/auth/sign-out" and req.method == "POST":
+        API["customer"] = None
+        return await reply(200, {"success": True})
     if path == "/api/requests" and req.method == "POST":
+        if not API["customer"]:
+            return await reply(401, {"message": "PHONE_CODE_REQUIRED"})
         API["bodies"].append(body)
         if API["mode"] == "busy":
             return await reply(429, {"message": "ThrottlerException: Too Many Requests"})
         code = f"PC-TS{len(API['bodies']):04d}"
-        API["requests"][code] = {"phone": body.get("phone", ""), "type": body.get("type"), "status": "new",
+        API["requests"][code] = {"phone": API["customer"]["phone"], "type": body.get("type"), "status": "new",
                                  "publicNote": None, "appointment": None}
         return await reply(201, {"code": code})
     if path == "/api/requests/track" and req.method == "POST":
@@ -1976,6 +2002,9 @@ async def main():
               f"on=«{p_on['badge']}» zero=«{p_zero['badge']}» down=«{p_down['badge']}» error=«{p_err['badge']}»")
 
         # S5-03: remote form sends the mapped fields; the success view shows the server's code.
+        # B: the server files requests under the signed-in number, so the S5 customer signs in as 09121234567.
+        API["customer"] = {"phone": "09121234567", "name": ""}
+        await pg.goto(FILE, wait_until="load"); await pg.wait_for_timeout(800)
         n_before = len(API["bodies"])
         rm = await pg.evaluate("""async () => {
             const keys0 = Object.keys(localStorage).sort().join();
@@ -2190,6 +2219,239 @@ async def main():
               "S5-08  متن‌های «بعد از S5» روی صفحه‌اند و متن‌های «فقط در مرورگر» از بخش‌های وصل‌شده رفته‌اند",
               f"missing={missing} left={left}")
 
+        # ==================== B — the SMS code before the first request (mocked auth routes) ====================
+        PC_WRONG = "کد درست نیست یا وقتش تمام شده؛ دوباره امتحان کن."
+        PC_MANY = "تعداد درخواست کد زیاد شد؛ کمی بعد دوباره امتحان کن."
+        PC_PANEL = "پنل تو آماده است؛ از این به بعد بدون کد درخواست می‌فرستی و درخواست‌هایت را در پنل می‌بینی."
+        BUSY = "چند درخواست پشت‌سرهم فرستادی؛ چند دقیقه بعد دوباره امتحان کن."
+        POPUP_OPEN = "(() => { const m = document.getElementById('phoneCodeModal'); return !!m && !m.classList.contains('hidden'); })()"
+        API.update(customer=None, mode="ok", otp_mode="ok")
+        ctxB = await b.new_context(viewport={"width": 1440, "height": 900}, reduced_motion="reduce")
+        await ctxB.add_init_script(f"window.POSHTIBAN_CONFIG = {{ apiBase: '{API_BASE}' }};")
+        await ctxB.route(API_BASE + "/**", api_route)
+        pb = await ctxB.new_page()
+        await pb.goto(FILE, wait_until="load"); await pb.wait_for_timeout(800)
+
+        async def wait_js(page, expr, tries=40):   # polls from Python, so it also works under page.clock
+            for _ in range(tries):
+                if await page.evaluate(expr):
+                    return True
+                await asyncio.sleep(0.1)
+            return False
+
+        async def fill_remote(page, phone):
+            await page.evaluate("""phone => { openRemoteModal();
+                document.getElementById('remoteNameInput').value = 'مشتری کد';
+                if (phone !== null) document.getElementById('remotePhoneInput').value = phone;
+                document.getElementById('remoteProblemInput').value = 'متن نگه‌داشته';
+                document.getElementById('remoteConsentCheck').checked = true; }""", phone)
+
+        def posts_since(n):
+            return API["calls"][n:].count("POST /api/requests")
+
+        async def b_check(label, fn):
+            try:
+                cond, detail = await fn()
+            except Exception as e:   # before the popup exists the page has nothing to probe
+                cond, detail = False, f"error: {str(e).splitlines()[0][:200]}"
+            check(cond, label, detail)
+
+        async def b01():
+            n = len(API["calls"]); no = len(API["otp_bodies"])
+            await fill_remote(pb, "۰۹۱۲۱۱۱۲۲۳۳")
+            await pb.click("#remoteSubmitBtn")
+            opened = await wait_js(pb, POPUP_OPEN)
+            v = await pb.evaluate("""() => { const d = document.getElementById('phoneCodeModal'), i = document.getElementById('phoneCodeInput');
+                return { role: d.getAttribute('role'), modal: d.getAttribute('aria-modal'),
+                  name: ((document.getElementById(d.getAttribute('aria-labelledby') || '') || {}).textContent || '').trim(),
+                  inside: d.contains(document.activeElement), text: document.getElementById('phoneCodeText').textContent.trim(),
+                  input: [i.getAttribute('inputmode'), i.getAttribute('autocomplete'), i.getAttribute('maxlength')].join('|'),
+                  buttons: [...d.querySelectorAll('button')].map(x => x.textContent.trim().replace(/\\s*\\(.*\\)$/, '')),
+                  listed: DIALOG_IDS.includes('phoneCodeModal') }; }""")
+            left = 0
+            for key in ["Tab"] * 12 + ["Shift+Tab"] * 12:
+                await pb.keyboard.press(key)
+                if not await pb.evaluate("document.getElementById('phoneCodeModal').contains(document.activeElement)"):
+                    left += 1
+            otp = API["otp_bodies"][no:]
+            want_text = "کد ۶ رقمی را که به ۰۹۱۲۱۱۱۲۲۳۳ پیامک شد بنویس تا درخواستت برای کارشناس‌ها فرستاده شود."
+            ok_ = (opened and v["role"] == "dialog" and v["modal"] == "true" and v["name"] == "تأیید شمارهٔ موبایل"
+                   and v["inside"] and left == 0 and v["listed"] and v["text"] == want_text
+                   and v["input"] == "numeric|one-time-code|6"
+                   and v["buttons"] == ["تأیید و ارسال درخواست", "ارسال دوباره", "شماره را اشتباه زدم"]
+                   and otp == [{"phoneNumber": "09121112233"}] and posts_since(n) == 0)
+            return ok_, f"open={opened} name=«{v['name']}» inside={v['inside']} left={left} otp={otp} posts={posts_since(n)} buttons={v['buttons']}"
+        await b_check("B-01  بدون ورود: «ثبت درخواست» پنجرهٔ کد را باز می‌کند (دیالوگ با نام، فوکوس داخل و می‌ماند)، کد به شمارهٔ لاتین فرستاده می‌شود و هنوز درخواستی ثبت نمی‌شود", b01)
+
+        async def b02():
+            n = len(API["calls"]); nv = len(API["verify_bodies"])
+            await pb.fill("#phoneCodeInput", "۱۱۱۱۱۱")
+            await pb.click("#phoneCodeSubmit")
+            await wait_js(pb, "!document.getElementById('phoneCodeError').classList.contains('hidden')")
+            v = await pb.evaluate("""() => ({ err: document.getElementById('phoneCodeError').textContent.trim(),
+                open: !document.getElementById('phoneCodeModal').classList.contains('hidden'),
+                kept: ['remoteNameInput', 'remotePhoneInput', 'remoteProblemInput'].map(id => document.getElementById(id).value).join('|'),
+                consent: document.getElementById('remoteConsentCheck').checked })""")
+            vb = API["verify_bodies"][nv:]
+            return (vb == [{"phoneNumber": "09121112233", "code": "111111"}] and v["err"] == PC_WRONG and v["open"]
+                    and v["kept"] == "مشتری کد|۰۹۱۲۱۱۱۲۲۳۳|متن نگه‌داشته" and v["consent"] and posts_since(n) == 0,
+                    f"verify={vb} err=«{v['err'][:30]}» kept={v['kept']}")
+        await b_check("B-02  رقم فارسی کد به لاتین فرستاده می‌شود؛ کد غلط پیام خودش را دارد و اطلاعات فرم سر جایش است", b02)
+
+        async def b03():
+            n = len(API["calls"]); n0 = len(API["bodies"])
+            await pb.fill("#phoneCodeInput", "۱۲۳۴۵۶")
+            await pb.click("#phoneCodeSubmit")
+            await wait_js(pb, "!document.getElementById('remoteSuccessView').classList.contains('hidden')")
+            r = await pb.evaluate("""() => { const p = document.getElementById('remoteSuccessPanel');
+                return { code: document.getElementById('remoteSuccessCode').textContent.trim(),
+                  panel: p && !p.classList.contains('hidden') ? p.textContent.trim() : '',
+                  closed: document.getElementById('phoneCodeModal').classList.contains('hidden') }; }""")
+            remote_ok = (posts_since(n) == 1 and API["verify_bodies"][-1]["code"] == "123456"
+                         and r["code"] == "PC-TS%04d" % len(API["bodies"]) and r["panel"] == PC_PANEL and r["closed"])
+            # booking (visit) from a signed-out browser goes through the same popup
+            API["customer"] = None
+            await pb.evaluate("async () => { closeRemoteModal(); await loadCustomerSession(); }")
+            n = len(API["calls"]); n0 = len(API["bodies"])
+            await pb.evaluate("""() => { openBookingModal();
+                document.querySelector('input[name=bookVisitChoice][value=visit]').checked = true; updateBookVisitChoice();
+                document.getElementById('bookAddressInput').value = 'تهران، خیابان آزمایشی، پلاک ۱';
+                goToBookingStep(2); goToBookingStep(3);
+                ['checkIntakeCharger', 'checkIntakeBackup', 'checkIntakePassword'].forEach(id => { document.getElementById(id).checked = true; });
+                updateIntakeCheckboxesState();
+                document.getElementById('bookNameInput').value = 'مشتری کد';
+                document.getElementById('bookPhoneInput').value = '09121112233';
+                confirmBooking({ preventDefault(){} }); }""")
+            opened = await wait_js(pb, POPUP_OPEN)
+            no_post_yet = posts_since(n) == 0
+            await pb.fill("#phoneCodeInput", "123456")
+            await pb.click("#phoneCodeSubmit")
+            await wait_js(pb, "!document.getElementById('bookingStep4').classList.contains('hidden')")
+            k = await pb.evaluate("""() => { const p = document.getElementById('bookSuccessPanel');
+                const out = { code: document.getElementById('bookSuccessCode').textContent.trim(),
+                  panel: p && !p.classList.contains('hidden') ? p.textContent.trim() : '' };
+                closeBookingModal(); return out; }""")
+            sent = API["bodies"][n0:]
+            book_ok = (opened and no_post_yet and posts_since(n) == 1 and sent and sent[0].get("visitChoice") == "visit"
+                       and k["code"] == "PC-TS%04d" % len(API["bodies"]) and k["panel"] == PC_PANEL)
+            return remote_ok and book_ok, f"remote={r} booking={k} opened={opened} posts={posts_since(n)}"
+        await b_check("B-03  کد درست: درست یک درخواست به سرور می‌رود، کد پیگیری و خط «پنل تو آماده است» دیده می‌شود؛ رزرو (مراجعهٔ کارشناس) هم همین‌طور", b03)
+
+        async def b04():
+            API["customer"] = {"phone": "09127654321", "name": "مشتری"}
+            await pb.goto(FILE, wait_until="load"); await pb.wait_for_timeout(800)
+            FIELD = """([f, l]) => { const e = document.getElementById(f), line = document.getElementById(l), b = line.querySelector('button').getBoundingClientRect();
+                return { ro: e.readOnly, val: normalizeFaDigits(e.value), shown: !line.classList.contains('hidden'),
+                         text: line.textContent.replace(/\\s+/g, ' ').trim(), big: b.width >= 44 && b.height >= 44 }; }"""
+            await pb.evaluate("openBookingModal(); goToBookingStep(2); goToBookingStep(3)")
+            bk = await pb.evaluate(FIELD, ["bookPhoneInput", "bookCustomerLine"])
+            await pb.evaluate("closeBookingModal()")
+            n = len(API["calls"]); n0 = len(API["bodies"])
+            await fill_remote(pb, None)
+            rm = await pb.evaluate(FIELD, ["remotePhoneInput", "remoteCustomerLine"])
+            await pb.click("#remoteSubmitBtn")
+            await wait_js(pb, "!document.getElementById('remoteSuccessView').classList.contains('hidden')")
+            direct = await pb.evaluate("() => ({ last4: lastSubmittedLast4, panelHidden: document.getElementById('remoteSuccessPanel').classList.contains('hidden') })")
+            no_code = not any("phone-number" in c for c in API["calls"][n:])
+            line = "با شمارهٔ ۰۹۱۲۷۶۵۴۳۲۱ وارد شده‌ای · خروج"
+            signed = all(x["ro"] and x["val"] == "09127654321" and x["shown"] and x["text"] == line and x["big"] for x in (rm, bk))
+            # «خروج»: sign-out is posted and both phone fields become editable again
+            await pb.evaluate("openRemoteModal()")
+            await pb.click("#remoteCustomerLine button")
+            await wait_js(pb, "!document.getElementById('remotePhoneInput').readOnly")
+            out = await pb.evaluate("""() => ({ remote: document.getElementById('remotePhoneInput').readOnly, book: document.getElementById('bookPhoneInput').readOnly,
+                lines: ['remoteCustomerLine', 'bookCustomerLine'].every(id => document.getElementById(id).classList.contains('hidden')) })""")
+            ok_ = (signed and posts_since(n) == 1 and no_code and direct["last4"] == "4321" and direct["panelHidden"]
+                   and API["calls"][n:].count("POST /api/auth/sign-out") == 1 and API["customer"] is None
+                   and not out["remote"] and not out["book"] and out["lines"])
+            return ok_, f"remote={rm} booking={bk} direct={direct} noCode={no_code} afterSignOut={out}"
+        await b_check("B-04  وارد شده: فیلد موبایل هر دو فرم شمارهٔ ورود را دارد و فقط‌خواندنی است، درخواست بی‌کد می‌رود؛ «خروج» خارج می‌کند و فیلد دوباره قابل ویرایش است", b04)
+
+        async def b05():
+            API["mode"] = "busy"
+            n = len(API["calls"])
+            await fill_remote(pb, "09121112233")
+            await pb.click("#remoteSubmitBtn")
+            await wait_js(pb, POPUP_OPEN)
+            await pb.fill("#phoneCodeInput", "123456")
+            await pb.click("#phoneCodeSubmit")
+            await wait_js(pb, "!document.getElementById('remoteSubmitError').classList.contains('hidden')")
+            f = await pb.evaluate("""() => ({ err: document.getElementById('remoteSubmitError').textContent.trim(),
+                closed: document.getElementById('phoneCodeModal').classList.contains('hidden'),
+                success: !document.getElementById('remoteSuccessView').classList.contains('hidden'),
+                kept: document.getElementById('remoteProblemInput').value, btn: document.getElementById('remoteSubmitBtn').disabled })""")
+            first = posts_since(n)
+            API["mode"] = "ok"
+            n = len(API["calls"])
+            await pb.click("#remoteSubmitBtn")
+            await wait_js(pb, "!document.getElementById('remoteSuccessView').classList.contains('hidden')")
+            again = await pb.evaluate("""() => ({ success: !document.getElementById('remoteSuccessView').classList.contains('hidden'),
+                popup: !document.getElementById('phoneCodeModal').classList.contains('hidden') })""")
+            ok_ = (f["err"] == BUSY and f["closed"] and not f["success"] and f["kept"] == "متن نگه‌داشته" and not f["btn"]
+                   and first == 1 and again["success"] and not again["popup"]
+                   and posts_since(n) == 1 and not any("phone-number" in c for c in API["calls"][n:]))
+            await pb.evaluate("closeRemoteModal()")
+            return ok_, f"busy={f} posts={first} retry={again}"
+        await b_check("B-05  کد درست ولی سرور شلوغ (۴۲۹): پیام شلوغی، فرم می‌ماند؛ تلاش دوباره بدون پنجرهٔ کد ثبت می‌شود", b05)
+
+        async def b06():
+            API["customer"] = None
+            pc = await ctxB.new_page()
+            await pc.clock.install()
+            await pc.goto(FILE, wait_until="load"); await pc.wait_for_timeout(800)
+            await fill_remote(pc, "09121112233")
+            await pc.click("#remoteSubmitBtn")
+            await wait_js(pc, POPUP_OPEN)
+            RESEND = "(() => { const b = document.getElementById('phoneCodeResend'); return [b.disabled, b.textContent.trim()]; })()"
+            t0 = await pc.evaluate(RESEND)
+            await pc.clock.run_for(30000); t30 = await pc.evaluate(RESEND)
+            await pc.clock.run_for(31000); t61 = await pc.evaluate(RESEND)
+            API["otp_mode"] = "too_many"; no = len(API["otp_bodies"])
+            await pc.click("#phoneCodeResend")
+            await wait_js(pc, "!document.getElementById('phoneCodeError').classList.contains('hidden')")
+            many = await pc.evaluate("[document.getElementById('phoneCodeError').textContent.trim(), document.getElementById('phoneCodeResend').disabled]")
+            resent = len(API["otp_bodies"]) - no
+            API["otp_mode"] = "ok"
+            await pc.click("#phoneCodeEdit")
+            await wait_js(pc, "document.getElementById('phoneCodeModal').classList.contains('hidden')")
+            edit = await pc.evaluate("""() => ({ closed: document.getElementById('phoneCodeModal').classList.contains('hidden'),
+                focus: document.activeElement && document.activeElement.id, form: !document.getElementById('remoteModal').classList.contains('hidden'),
+                kept: document.getElementById('remotePhoneInput').value })""")
+            await pc.close()
+            # look, on the page without a fake clock (colour transitions run on real frames): contrast in both themes
+            # with the error line shown, 44 px buttons, no sideways scroll at 390/320
+            await pb.evaluate("() => { openRemoteModal(); requirePhoneCode('09121112233'); }")
+            await wait_js(pb, POPUP_OPEN)
+            await pb.fill("#phoneCodeInput", "000000"); await pb.click("#phoneCodeSubmit")
+            await wait_js(pb, "!document.getElementById('phoneCodeError').classList.contains('hidden')")
+            low = []
+            for theme in ("light", "dark"):
+                await pb.evaluate(f"setThemeMode('{theme}')")
+                # the buttons' colour transition can outlast a fixed wait in headless Chromium: wait until it ends
+                await wait_js(pb, "document.getElementById('phoneCodeModal').getAnimations({ subtree: true }).length === 0")
+                hits = await pb.evaluate(CONTRAST_ALL, "#phoneCodeModal")
+                if hits:
+                    low.append(f"{theme}: {hits[:3]}")
+            await pb.evaluate("setThemeMode('auto')")
+            small = await pb.evaluate("""() => [...document.querySelectorAll('#phoneCodeModal button, #phoneCodeModal input')].map(b => b.getBoundingClientRect())
+                .filter(r => r.width < 44 || r.height < 44).map(r => [Math.round(r.width), Math.round(r.height)])""")
+            wide = []
+            for w in (390, 320):
+                await pb.set_viewport_size({"width": w, "height": 800}); await pb.wait_for_timeout(300)
+                sw = await pb.evaluate("""() => { const c = document.querySelector('#phoneCodeModal > div');
+                    return [document.documentElement.scrollWidth - innerWidth, c.scrollWidth - c.clientWidth]; }""")
+                if max(sw) > 0:
+                    wide.append(f"{w}: {sw}")
+            await pb.keyboard.press("Escape")
+            ok_ = (t0[0] and "ارسال دوباره" in t0[1] and t0[1] != "ارسال دوباره" and t30[0] and not t61[0] and t61[1] == "ارسال دوباره"
+                   and resent == 1 and many == [PC_MANY, True]
+                   and edit["closed"] and edit["focus"] == "remotePhoneInput" and edit["form"] and edit["kept"] == "09121112233"
+                   and not low and not small and not wide)
+            return ok_, f"resend 0s={t0} 30s={t30} 61s={t61} tooMany={many} edit={edit} contrast={low} small={small} wide={wide}"
+        await b_check("B-06  «ارسال دوباره» ۶۰ ثانیه با شمارش معکوس غیرفعال است؛ «شماره را اشتباه زدم» می‌بندد و فوکوس به فیلد موبایل می‌رود؛ تضاد هر دو تم، ۴۴px، بدون اسکرول افقی در ۳۹۰/۳۲۰", b06)
+        await ctxB.close()
+        API.update(customer={"phone": "09121234567", "name": ""}, mode="ok", otp_mode="ok")
+
         await b.close()
 
         # ---------- wording guard: reject specific around-the-clock claims, keep neutral disclosures ----------
@@ -2219,15 +2481,16 @@ async def main():
            "P2": {"F-05", "F-06", "F-07", "F-08", "F-09", "F-10", "F-13"},
            "S1": {"S1-01", "S1-02", "S1-03", "S1-04", "S1-05"},
            "S5": {"S5-01", "S5-02", "S5-03", "S5-04", "S5-05", "S5-06", "S5-07", "S5-08"},
-           "R1": {f"R1-{i:02d}" for i in range(1, 30)}}
+           "R1": {f"R1-{i:02d}" for i in range(1, 30)},
+           "B": {f"B-{i:02d}" for i in range(1, 7)}}
     NAME = {"P1": "بستهٔ ۱ · درست‌کارکرد", "P2": "بستهٔ ۲ · دسترس‌پذیری",
             "P3": "بستهٔ ۳ · موبایل", "POS": "ریموت‌محوری (سیاست جدید)",
             "R2": "راند ۲ · بازخورد فروشگاه", "R3": "راند ۳ · تغییرات جدید",
             "GUARD": "نگهبان‌های رگرسیون", "S1": "S1 · سایت عمومی صادق", "S5": "S5 · اتصال سایت به سرور",
-            "R1": "R1 · طراحی تازه"}
+            "R1": "R1 · طراحی تازه", "B": "B · کد پیامکی و ورود مشتری"}
 
     def pkg_of(label):
-        m = re.search(r"(R1-\d\d|S5-\d\d|S1-\d\d|D-\d\d|R3-\d\d|R2-\d\d|S3-\d\d|S4-\d\d|REMOTE-\d\d|POS-\d\d|F-\d\d)", label)
+        m = re.search(r"(B-\d\d|R1-\d\d|S5-\d\d|S1-\d\d|D-\d\d|R3-\d\d|R2-\d\d|S3-\d\d|S4-\d\d|REMOTE-\d\d|POS-\d\d|F-\d\d)", label)
         fid = m.group(0) if m else ""
         for k, ids in PKG.items():
             if fid in ids:
@@ -2242,7 +2505,7 @@ async def main():
     total_fail = len(bad)
     print(f"  PASS {len(ok)}   FAIL {total_fail}   INFO {len(info)}   (the list below is the to-do list)")
     print("=" * 96)
-    for key in ("R1", "S5", "S1", "R3", "R2", "P1", "POS", "P2", "P3", "GUARD"):
+    for key in ("B", "R1", "S5", "S1", "R3", "R2", "P1", "POS", "P2", "P3", "GUARD"):
         rows = groups.get(key, [])
         if not rows:
             continue
@@ -2255,6 +2518,6 @@ async def main():
         for x in info:
             print("  ·", x)
     print()
-    sys.exit(1 if total_fail and any(pkg_of(l) in ("P1", "POS", "GUARD", "S1", "S5", "R1") for l in bad) else 0)
+    sys.exit(1 if total_fail and any(pkg_of(l) in ("P1", "POS", "GUARD", "S1", "S5", "R1", "B") for l in bad) else 0)
 
 asyncio.run(main())
