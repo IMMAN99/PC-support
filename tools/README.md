@@ -32,4 +32,14 @@ The audit opens the generated offline page in Chromium. It is a regression check
 - `tools/ops/make_images.py` converts the PNG sources in `assets/img/src/` to WebP files. It requires Pillow. Updating the embedded images in the HTML remains a separate, reviewed step.
 - `tools/ops/tailwind/` contains the optional Tailwind 3.4.17 generator. Its README explains how to build to a reviewable `out.css` without overwriting the committed frozen stylesheet automatically.
 
-Historical one-off patches, screenshots, review boards, uploaded references, and test reports are local workspace material and are excluded from the proposed repository by `.gitignore`.
+## Site patch scripts and screenshot helpers
+
+`tools/patches/` keeps the replayable site patches from the R1 redesign onward (listed in [`patches/README.md`](patches/README.md)); `tools/shots/` keeps the R1 screenshot helpers. Older one-off patches and screenshot scripts stay local and in Git history only; `.gitignore` lists exactly which files are published.
+
+## Other tests
+
+- `python3 tools/portal_smoke.py [--check]` — end-to-end website + portal + API check (needs the three local servers; see `guides/portal.md`).
+- `python3 -m unittest tools/ops/test_preview_server.py` — preview server forwarding (cookies, allowed routes).
+- `python3 tools/test_ai_*.py` — the four AI troubleshooter suites.
+
+Review boards, uploaded references and older test output are local workspace material and are excluded by `.gitignore`.

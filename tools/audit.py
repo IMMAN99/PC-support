@@ -478,6 +478,9 @@ async def main():
         # the dark-theme colour onto white, so it failed whenever the audit ran after sunset.
         ct = await pg.evaluate("""() => {
             openBookingModal(); goToBookingStep(2);
+            // On the first days of a month the shown month has no past (disabled) day; later months always have
+            // days beyond the booking window, so step forward until both kinds of cell are on screen.
+            for (let i = 0; i < 4 && !(document.querySelector('.cal-day-cell-disabled') && document.querySelector('.cal-day-cell-off')); i++) changeCalMonth(1);
             const parse = c => (c.match(/[\\d.]+/g) || []).map(Number);
             const over = (fg, bg) => { const [r,g,b,a=1] = fg;
                 return [r*a + bg[0]*(1-a), g*a + bg[1]*(1-a), b*a + bg[2]*(1-a)]; };
@@ -1800,11 +1803,14 @@ async def main():
         await pg.reload(wait_until="load"); await pg.wait_for_timeout(500)
         bar0 = await pg.evaluate("() => new DOMMatrixReadOnly(getComputedStyle(document.getElementById('benchBootBar')).transform).a")
         await pg.evaluate("document.getElementById('speed-booster').scrollIntoView({block:'center'})")
-        mids = []
-        for _ in range(2):
-            await pg.wait_for_timeout(230)
-            mids.append(await pg.evaluate("() => document.getElementById('benchBootTime').textContent.trim()"))
-        await pg.wait_for_timeout(1500)
+        # Sample in the page every animation frame (not on a fixed Python timer), so a busy machine can't miss
+        # the short count-up between two samples.
+        mids = await pg.evaluate("""() => new Promise(done => {
+            const el = document.getElementById('benchBootTime'), seen = [], t0 = performance.now();
+            const tick = () => { const v = el.textContent.trim(); if (seen[seen.length - 1] !== v) seen.push(v);
+                if (performance.now() - t0 < 1500) requestAnimationFrame(tick); else done(seen); };
+            requestAnimationFrame(tick); })""")
+        await pg.wait_for_timeout(300)
         end = await pg.evaluate("() => document.getElementById('benchBootTime').textContent.trim()")
         bar1 = await pg.evaluate("() => new DOMMatrixReadOnly(getComputedStyle(document.getElementById('benchBootBar')).transform).a")
         await pg.click("#benchBtnHdd"); await pg.wait_for_timeout(800)

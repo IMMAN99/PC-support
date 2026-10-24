@@ -81,7 +81,7 @@ Try also: wrong codes, a `.svg` renamed to `.png` (refused), on-site work (needs
 
 | Command (inside `backend`) | What it does |
 |---|---|
-| `npm test` | Backend checks (371) on the test database |
+| `npm test` | Backend checks on the test database (expected: `# fail 0`) |
 | `npm run seed:demo` / `npm run seed:demo -- --remove` | Add / remove labelled sample technicians and requests |
 | `npm run retention:run` | Deletes documents past their retention period and erases customer details 12 months after a request closed (also runs at start and daily) |
 | `npm run admin:create` | Adds an admin from the terminal |

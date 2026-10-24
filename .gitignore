@@ -45,14 +45,34 @@ npm-debug.log*
 /docs/
 /screenshots/
 /audit-evidence/
-/reports/
 /Final_Implementation_Audit.md
 /گزارش_ممیزی_نهایی.md
-/tools/patches/
-/tools/shots/
-/tools/check_review.py
-/tools/measure_launcher_idle.py
-/tools/verify_package2.py
+# Reports: only the handover reports are published
+/reports/*
+!/reports/S6_final_report.md
+!/reports/S6_final_report.fa.md
+!/reports/Frontend_UI_Recovery_Report.md
+# Site patch scripts: only the replayable records from the R1 redesign onward are published
+# (see tools/patches/README.md); older one-off patches stay local and in Git history.
+/tools/patches/*
+!/tools/patches/README.md
+!/tools/patches/patch_r1a.py
+!/tools/patches/r1a/
+!/tools/patches/patch_r1b.py
+!/tools/patches/r1b/
+!/tools/patches/patch_r2.py
+!/tools/patches/patch_b.py
+!/tools/patches/patch_m1.py
+!/tools/patches/patch_login.py
+!/tools/patches/patch_w1a.py
+!/tools/patches/patch_w1b.py
+!/tools/patches/patch_w1c.py
+!/tools/patches/patch_namemenu.py
+!/tools/patches/patch_meta.py
+# Screenshot helpers: only the R1 ones are published
+/tools/shots/*
+!/tools/shots/shots_r1a.py
+!/tools/shots/shots_r1b.py
 
 # Optional Tailwind build artifacts
 /tools/ops/tailwind/tokens.txt

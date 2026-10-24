@@ -71,7 +71,7 @@ The screenshots reviewed visually include the mobile header/hero, desktop light/
 
 ## Evidence files
 
-- Full regression output: `reports/playwright-audit-final.txt`
+- Full regression output: `reports/playwright-audit-final.txt` (removed from the repository on 2026-10-24 as superseded; still in Git history, like the file below)
 - Independent 38-state console/network/layout result: `reports/independent-browser-final.json`
 - Screenshots: `audit-evidence/`
 - Generated preview: `پیش‌نمایش_آفلاین.html`
