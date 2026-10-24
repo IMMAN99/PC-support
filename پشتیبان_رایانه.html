@@ -1529,7 +1529,7 @@
         <form onsubmit="confirmBooking(event)" class="mt-6 space-y-4">
           <div>
             <label for="bookNameInput" class="block text-xs font-medium text-brand-gray mb-1">نام و نام‌خانوادگی:</label>
-            <input type="text" id="bookNameInput" required placeholder="مثال: علیرضا شمس" class="w-full bg-brand-lightGray dark:bg-[#161617] border border-black/[0.08] dark:border-white/[0.08] rounded-xl px-3 py-2.5 text-xs text-brand-dark dark:text-white focus:outline-none focus:border-brand-blue">
+            <input type="text" id="bookNameInput" required minlength="2" maxlength="100" pattern="\s*\S.*\S\s*" placeholder="مثال: علیرضا شمس" class="w-full bg-brand-lightGray dark:bg-[#161617] border border-black/[0.08] dark:border-white/[0.08] rounded-xl px-3 py-2.5 text-xs text-brand-dark dark:text-white focus:outline-none focus:border-brand-blue">
           </div>
           <div>
             <label for="bookPhoneInput" class="block text-xs font-medium text-brand-gray mb-1">شماره موبایل:</label>
@@ -1752,14 +1752,14 @@
         <form onsubmit="handleRemoteSubmit(event)" class="mt-4 space-y-4">
           <div>
             <label for="remoteNameInput" class="block text-xs font-semibold text-neutral-800 dark:text-neutral-200 mb-1.5">نام و نام‌خانوادگی</label>
-            <input type="text" id="remoteNameInput" required placeholder="مثال: سارا محمدی"
+            <input type="text" id="remoteNameInput" required minlength="2" maxlength="100" pattern="\s*\S.*\S\s*" placeholder="مثال: سارا محمدی"
                    class="w-full bg-neutral-100 dark:bg-[#252528] border border-black/[0.08] dark:border-white/[0.08] rounded-xl px-4 py-2.5 text-xs text-brand-dark dark:text-white placeholder:text-neutral-400 dark:placeholder:text-neutral-500 focus:outline-none focus:border-brand-blue transition">
           </div>
 
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
               <label for="remotePhoneInput" class="block text-xs font-semibold text-neutral-800 dark:text-neutral-200 mb-1.5">شماره موبایل</label>
-              <input type="tel" id="remotePhoneInput" required placeholder="۰۹۱۲XXXXXXX" dir="ltr" oninput="updateRemoteCreditChip()"
+              <input type="tel" id="remotePhoneInput" required placeholder="۰۹۱۲XXXXXXX" dir="ltr"
                      class="w-full bg-neutral-100 dark:bg-[#252528] border border-black/[0.08] dark:border-white/[0.08] rounded-xl px-4 py-2.5 text-xs text-brand-dark dark:text-white text-right placeholder:text-neutral-400 dark:placeholder:text-neutral-500 focus:outline-none focus:border-brand-blue transition">
               <p id="remoteCustomerLine" class="hidden mt-1 flex flex-wrap items-center gap-1 text-[11px] text-brand-gray"><span></span>
                 <button type="button" onclick="signOutCustomer()" class="pp-tap px-1 font-bold text-brand-blue underline">خروج</button></p>
@@ -1873,7 +1873,7 @@
 
           <div>
             <label for="remoteProblemInput" class="block text-xs font-semibold text-neutral-800 dark:text-neutral-200 mb-1.5">مشکلت را کوتاه بنویس</label>
-            <input type="text" id="remoteProblemInput" placeholder="مثلاً بعد از آپدیت، صدای سیستم قطع شده یا پرینتر در شبکه دیده نمی‌شود"
+            <input type="text" id="remoteProblemInput" maxlength="1000" placeholder="مثلاً بعد از آپدیت، صدای سیستم قطع شده یا پرینتر در شبکه دیده نمی‌شود"
                    class="w-full bg-neutral-100 dark:bg-[#252528] border border-black/[0.08] dark:border-white/[0.08] rounded-xl px-4 py-2.5 text-xs text-brand-dark dark:text-white placeholder:text-neutral-400 dark:placeholder:text-neutral-500 focus:outline-none focus:border-brand-blue transition">
           </div>
 
@@ -2225,7 +2225,8 @@
         !document.getElementById('remoteModal')?.classList.contains('hidden') ||
         !document.getElementById('aiSettingsModal')?.classList.contains('hidden') ||
         !document.getElementById('mobileDrawer')?.classList.contains('hidden') ||
-        !document.getElementById('aiChatDrawer')?.classList.contains('hidden');
+        !document.getElementById('aiChatDrawer')?.classList.contains('hidden') ||
+        !document.getElementById('phoneCodeModal')?.classList.contains('hidden');
       
       if (!anyModalOpen) {
         document.body.style.overflow = '';
@@ -4407,6 +4408,10 @@ ${guess ? `\n**نزدیک‌ترین احتمال از توضیح تو:** «${gu
         field.value = faDigits(customerSession.phone);
         line.querySelector('span').textContent = `با شمارهٔ ${faDigits(customerSession.phone)} وارد شده‌ای ·`;
       });
+      // W1-7: the name fills empty name fields (still editable); the server's temporary name is the number itself
+      const fullName = customerSession && customerSession.name;
+      if (fullName && fullName !== customerSession.phone)
+        ['remoteNameInput', 'bookNameInput'].forEach(id => { const e = document.getElementById(id); if (e && !e.value.trim()) e.value = fullName; });
     }
     /* L: login items. A signed-in customer sees «پنل من» instead of the two login entries; «همکاری با ما» stays.
        The menu is a light disclosure (not a dialog): Esc, an outside click or choosing an item closes it. */
@@ -4516,7 +4521,12 @@ ${guess ? `\n**نزدیک‌ترین احتمال از توضیح تو:** «${gu
         renderCustomerSession();
         return closePhoneCode(true);
       }
-      if (r && r.status === 403) {   // too many attempts: this code is spent, so a new one may be asked for at once
+      if (r && r.status === 403) {
+        // W1-1: the server also refuses a sign-in code when this browser is already signed in (another tab)
+        await loadCustomerSession();
+        if (phoneCodeState !== st) return;
+        if (customerSession) return closePhoneCode(true);
+        // too many attempts: this code is spent, so a new one may be asked for at once
         clearInterval(st.timer);
         const resend = document.getElementById('phoneCodeResend');
         resend.disabled = false;
@@ -4546,13 +4556,11 @@ ${guess ? `\n**نزدیک‌ترین احتمال از توضیح تو:** «${gu
     async function submitServiceRequest(body) {
       if (API_BASE === null) return { ok: false, message: SUBMIT_ERRORS.unreachable };
       let newPanel = false;
-      if (!customerSession) {
-        if (!(await requirePhoneCode(body.phone))) return { ok: false, message: '' };
-        newPanel = true;
-      }
       try {
+        // W1-1: post first; the server asks for a code (401) only when this browser is not signed in. The page's own
+        // idea of the session can be stale (signed in on another tab, or the first session check failed).
         let r = await apiCall('/api/requests', body);
-        if (r.status === 401 && r.data && r.data.message === 'PHONE_CODE_REQUIRED') {   // the session ended meanwhile
+        if (r.status === 401 && r.data && r.data.message === 'PHONE_CODE_REQUIRED') {   // not signed in (or the session ended)
           customerSession = null;
           renderCustomerSession();
           if (!(await requirePhoneCode(body.phone))) return { ok: false, message: '' };
@@ -4560,6 +4568,7 @@ ${guess ? `\n**نزدیک‌ترین احتمال از توضیح تو:** «${gu
           r = await apiCall('/api/requests', body);
         }
         if (r.status === 201 && r.data && /^PC-[A-Z0-9]{6}$/.test(r.data.code)) {
+          if (!customerSession) await loadCustomerSession();   // signed in elsewhere: the server filed it under that number
           lastSubmittedLast4 = (customerSession ? customerSession.phone : body.phone).slice(-4);
           return { ok: true, code: r.data.code, newPanel };
         }
@@ -4588,7 +4597,8 @@ ${guess ? `\n**نزدیک‌ترین احتمال از توضیح تو:** «${gu
       renderPresence();
       startPresencePolling();
       // S5: requests now live on the server; remove customer data older versions stored in this browser.
-      try { localStorage.removeItem('poshtiban_tickets'); localStorage.removeItem('poshtiban_last_phone'); } catch (_) {}
+      // W1-8: also the old local credits (phones and request codes). Only 'poshtiban_theme' stays in this browser.
+      try { localStorage.removeItem('poshtiban_tickets'); localStorage.removeItem('poshtiban_last_phone'); localStorage.removeItem('poshtiban_credits'); } catch (_) {}
       renderIntakeHours();
     }
 
@@ -4996,8 +5006,7 @@ other: { name: "کار دیگر", type: "توضیح تو" }
       days %= 12053;
       jy += 4 * parseInt(days / 1461);
       days %= 1461;
-      jy += parseInt((days - 1) / 365);
-      if (days > 0) days = (days - 1) % 365;
+      if (days > 365) { jy += parseInt((days - 1) / 365); days = (days - 1) % 365; }
       var jm, jd;
       if (days < 186) {
         jm = 1 + parseInt(days / 31);
@@ -5023,8 +5032,7 @@ other: { name: "کار دیگر", type: "توضیح تو" }
       }
       gy += 4 * parseInt(days / 1461);
       days %= 1461;
-      gy += parseInt((days - 1) / 365);
-      if (days > 0) days = (days - 1) % 365;
+      if (days > 365) { gy += parseInt((days - 1) / 365); days = (days - 1) % 365; }
       var gd = days + 1;
       var sal_a = [0, 31, ((gy % 4 === 0 && gy % 100 !== 0) || (gy % 400 === 0)) ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
       var gm;
@@ -5060,15 +5068,35 @@ other: { name: "کار دیگر", type: "توضیح تو" }
       const utcTime = now.getTime() + now.getTimezoneOffset() * 60000;
       return new Date(utcTime + 3.5 * 3600000);
     }
+    // W1-4: bookings end at 17:00 Tehran time, so after that today counts as past (noon of the first bookable day)
+    function bookingFirstDay() {
+      const t = getNowTehranDate();
+      return new Date(t.getFullYear(), t.getMonth(), t.getDate() + (tehranParts(new Date()).mins >= 1020 ? 1 : 0), 12, 0, 0, 0);
+    }
+    // W1-4: after 13:00 Tehran time the 10–13 slot is gone for today; the afternoon slot is chosen instead
+    function syncBookingSlots() {
+      const [am, pm] = document.querySelectorAll('.book-time-btn');
+      const sel = selectedBookingDateObj;
+      if (!am || !pm || !sel) return;
+      const t = getNowTehranDate(), g = toGregorian(sel.jy, sel.jm, sel.jd);
+      am.disabled = g.gy === t.getFullYear() && g.gm === t.getMonth() + 1 && g.gd === t.getDate() && tehranParts(new Date()).mins >= 780;
+      if (am.disabled && selectedBookingTimeStr === '۱۰:۰۰ الی ۱۳:۰۰') selectBookingTime(pm, '۱۴:۰۰ الی ۱۷:۰۰', true);
+    }
 
     function initBookingCalendar() {
       const tehranNow = getNowTehranDate();
       const todayJ = toJalaali(tehranNow.getFullYear(), tehranNow.getMonth() + 1, tehranNow.getDate());
 
+      // W1-4: a kept choice that has become past is picked again
+      const firstDay = bookingFirstDay();
+      if (selectedBookingDateObj) {
+        const g = toGregorian(selectedBookingDateObj.jy, selectedBookingDateObj.jm, selectedBookingDateObj.jd);
+        if (new Date(g.gy, g.gm - 1, g.gd, 12, 0, 0, 0) < firstDay) selectedBookingDateObj = null;
+      }
       // If not yet selected or needs reset, pick first available working day (Sat to Wed)
       if (!selectedBookingDateObj) {
         for (let offset = 0; offset < 7; offset++) {
-          const testD = new Date(tehranNow.getFullYear(), tehranNow.getMonth(), tehranNow.getDate() + offset, 12, 0, 0);
+          const testD = new Date(firstDay.getFullYear(), firstDay.getMonth(), firstDay.getDate() + offset, 12, 0, 0);
           const w = (testD.getDay() + 1) % 7;
           if (w <= 4) { // Saturday (0) through Wednesday (4)
             const j = toJalaali(testD.getFullYear(), testD.getMonth() + 1, testD.getDate());
@@ -5111,6 +5139,7 @@ other: { name: "کار دیگر", type: "توضیح تو" }
     }
 
     function renderCalendarDays() {
+      syncBookingSlots();
       const tehranNow = getNowTehranDate();
       const todayJ = toJalaali(tehranNow.getFullYear(), tehranNow.getMonth() + 1, tehranNow.getDate());
       const maxDateG = new Date(tehranNow.getTime() + 60 * 86400000);
@@ -5152,7 +5181,7 @@ other: { name: "کار دیگر", type: "توضیح تو" }
         container.appendChild(emptyCell);
       }
 
-      const nowNorm = new Date(tehranNow.getFullYear(), tehranNow.getMonth(), tehranNow.getDate(), 12, 0, 0, 0);
+      const nowNorm = bookingFirstDay();   // W1-4: after 17:00 today counts as past
       const maxNorm = new Date(maxDateG.getFullYear(), maxDateG.getMonth(), maxDateG.getDate(), 12, 0, 0, 0);
 
       for (let d = 1; d <= monthLen; d++) {
@@ -5226,8 +5255,8 @@ other: { name: "کار دیگر", type: "توضیح تو" }
       renderCalendarDays();
     }
 
-    function selectBookingTime(btn, timeStr) {
-      playHapticSound('click');
+    function selectBookingTime(btn, timeStr, quiet) {
+      if (!quiet) playHapticSound('click');
       selectedBookingTimeStr = timeStr;
       document.querySelectorAll(".book-time-btn").forEach(el => {
         el.className = "book-time-btn p-3 rounded-2xl border border-black/[0.08] dark:border-white/[0.08] text-xs font-semibold text-brand-dark dark:text-white hover:border-brand-blue flex items-center justify-center gap-2 transition";
@@ -5323,6 +5352,7 @@ other: { name: "کار دیگر", type: "توضیح تو" }
       if (selectedBookingServiceIds.has('other')) {
         const otherVal = (document.getElementById('bookOtherServiceInput') || {}).value || '';
         if (otherVal.trim().length < 4) {
+          goToBookingStep(1);
           showToast("برای «کار دیگر»، مشکلت را کوتاه بنویس.");
           const ta = document.getElementById('bookOtherServiceInput');
           if (ta) ta.focus();
@@ -5556,7 +5586,7 @@ other: { name: "کار دیگر", type: "توضیح تو" }
       if (card) card.classList.remove("hidden");
       if (deviceTitle) deviceTitle.textContent = `درخواست ${val}`;
       if (apptRow) apptRow.classList.add("hidden");
-      renderTrackDispute(val);
+      // W1-8: the old local dispute row (browser credits) is not read here any more; Part D replaces it
 
       if (r.status === 404 || !r.data || !TRACK_STATUS[r.data.status]) {
         if (statusBadge) statusBadge.textContent = "درخواستی پیدا نشد";
@@ -5870,9 +5900,8 @@ other: { name: "کار دیگر", type: "توضیح تو" }
       initLoginMenu();         // L
       initR1Home();
       renderPresence();
-      initDropZone();
-      creditSweepExpired();      // ROUND-3 تصمیم ۱: اعتبار منقضی همان لحظهٔ ورود سوخته می‌شود
-      renderCreditUI();          // ROUND-3: نمایش اعتبار در پنل کاربری  // F-06: drag & drop روی ناحیهٔ بارگذاری تصویر
+      initDropZone();            // F-06: drag & drop روی ناحیهٔ بارگذاری تصویر
+      // W1-8: the old local credits code (browser storage) no longer runs on load; Part D replaces it
       setInterval(renderPresence, 60000);   // S5: refreshed from the presence API
       runBottleneckSimulation();
       updateDiagnosticReport();
@@ -5899,6 +5928,9 @@ other: { name: "کار دیگر", type: "توضیح تو" }
       // Escape key listener
       window.addEventListener("keydown", (e) => {
         if (e.key === "Escape") {
+          // W1-2: the code popup sits over a form; with focus outside the popup, Esc still closes only the popup
+          const codeModal = document.getElementById('phoneCodeModal');
+          if (codeModal && !codeModal.classList.contains('hidden')) return closePhoneCode(false);
           closeRemoteModal();
           closeBookingModal();
           closeTrackingModal();

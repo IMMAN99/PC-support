@@ -28,6 +28,8 @@ PRIVACY_LINE = "اطلاعاتت فقط برای پیگیری همین درخو�
 # B: the mock models the customer session itself (api.test is cross-origin, so no cookie flows there).
 # "customer" is the signed-in customer or None; the main page starts signed in so the older form checks keep
 # posting directly; group B uses its own context and signs in through the popup.
+# W1A: a "customer" may carry "role" (staff browser → /api/requests 403 CUSTOMERS_ONLY), and verify answers 403 while a
+# session exists, as the real server's hook does (a sign-in code is refused for a signed-in browser).
 API = {"presence": None, "mode": "ok", "bodies": [], "requests": {}, "calls": [],
        "customer": {"phone": "09000000000", "name": ""}, "otp": "123456", "otp_mode": "ok", "verify_mode": "ok",
        "otp_bodies": [], "verify_bodies": []}
@@ -52,7 +54,7 @@ async def api_route(route):
     body = json.loads(req.post_data or "{}")
     if path == "/api/auth/get-session" and req.method == "GET":
         c = API["customer"]
-        return await reply(200, {"session": {"id": "s1"}, "user": {"role": "customer", "phoneNumber": c["phone"],
+        return await reply(200, {"session": {"id": "s1"}, "user": {"role": c.get("role", "customer"), "phoneNumber": c["phone"],
                                                                    "name": c["name"]}} if c else None)
     if path == "/api/auth/phone-number/send-otp" and req.method == "POST":
         API["otp_bodies"].append(body)
@@ -61,6 +63,8 @@ async def api_route(route):
         return await reply(200, {"message": "code sent"})
     if path == "/api/auth/phone-number/verify" and req.method == "POST":
         API["verify_bodies"].append(body)
+        if API["customer"]:
+            return await reply(403, {"code": "FORBIDDEN", "message": "updatePhoneNumber required"})
         if API["verify_mode"] == "locked":
             return await reply(403, {"code": "TOO_MANY_ATTEMPTS", "message": "Too many attempts"})
         if body.get("code") != API["otp"]:
@@ -74,6 +78,8 @@ async def api_route(route):
     if path == "/api/requests" and req.method == "POST":
         if not API["customer"]:
             return await reply(401, {"message": "PHONE_CODE_REQUIRED"})
+        if API["customer"].get("role", "customer") != "customer":
+            return await reply(403, {"message": "CUSTOMERS_ONLY", "statusCode": 403})
         API["bodies"].append(body)
         if API["mode"] == "busy":
             return await reply(429, {"message": "ThrottlerException: Too Many Requests"})
@@ -2260,7 +2266,7 @@ async def main():
             check(cond, label, detail)
 
         async def b01():
-            n = len(API["calls"]); no = len(API["otp_bodies"])
+            n = len(API["calls"]); no = len(API["otp_bodies"]); nb = len(API["bodies"])
             await fill_remote(pb, "۰۹۱۲۱۱۱۲۲۳۳")
             await pb.click("#remoteSubmitBtn")
             opened = await wait_js(pb, POPUP_OPEN)
@@ -2282,8 +2288,8 @@ async def main():
                    and v["inside"] and v["focus"] == "phoneCodeInput" and left == 0 and v["listed"] and v["text"] == want_text
                    and v["input"] == "numeric|one-time-code|6"
                    and v["buttons"] == ["تأیید و ارسال درخواست", "ارسال دوباره", "شماره را اشتباه زدم"]
-                   and otp == [{"phoneNumber": "09121112233"}] and posts_since(n) == 0)
-            return ok_, f"open={opened} name=«{v['name']}» focus={v['focus']} left={left} otp={otp} posts={posts_since(n)} buttons={v['buttons']}"
+                   and otp == [{"phoneNumber": "09121112233"}] and posts_since(n) == 1 and len(API["bodies"]) == nb)
+            return ok_, f"open={opened} name=«{v['name']}» focus={v['focus']} left={left} otp={otp} posts={posts_since(n)} saved={len(API['bodies']) - nb} buttons={v['buttons']}"
         await b_check("B-01  بدون ورود: «ثبت درخواست» پنجرهٔ کد را باز می‌کند (دیالوگ با نام، فوکوس روی فیلد کد و داخل می‌ماند)، کد به شمارهٔ لاتین فرستاده می‌شود و هنوز درخواستی ثبت نمی‌شود", b01)
 
         async def b02():
@@ -2326,7 +2332,7 @@ async def main():
                 document.getElementById('bookPhoneInput').value = '09121112233';
                 confirmBooking({ preventDefault(){} }); }""")
             opened = await wait_js(pb, POPUP_OPEN)
-            no_post_yet = posts_since(n) == 0
+            no_post_yet = len(API["bodies"]) == n0   # W1-1: the first post got 401, nothing saved
             await pb.fill("#phoneCodeInput", "123456")
             await pb.click("#phoneCodeSubmit")
             await wait_js(pb, "!document.getElementById('bookingStep4').classList.contains('hidden')")
@@ -2335,7 +2341,7 @@ async def main():
                   panel: p && !p.classList.contains('hidden') ? p.textContent.trim() : '' };
                 closeBookingModal(); return out; }""")
             sent = API["bodies"][n0:]
-            book_ok = (opened and no_post_yet and posts_since(n) == 1 and sent and sent[0].get("visitChoice") == "visit"
+            book_ok = (opened and no_post_yet and posts_since(n) == 2 and len(sent) == 1 and sent and sent[0].get("visitChoice") == "visit"
                        and k["code"] == "PC-TS%04d" % len(API["bodies"]) and k["panel"] == PC_PANEL)
             return remote_ok and book_ok, f"remote={r} booking={k} opened={opened} posts={posts_since(n)}"
         await b_check("B-03  کد درست: درست یک درخواست به سرور می‌رود، کد پیگیری و خط «پنل تو آماده است» دیده می‌شود؛ رزرو (مراجعهٔ کارشناس) هم همین‌طور", b03)
@@ -2395,6 +2401,7 @@ async def main():
             await fill_remote(pb, "09121112233")
             await pb.click("#remoteSubmitBtn")
             await wait_js(pb, POPUP_OPEN)
+            n = len(API["calls"])   # W1-1: count the one post after the code (the first post got 401)
             await pb.fill("#phoneCodeInput", "123456")
             await pb.click("#phoneCodeSubmit")
             await wait_js(pb, "!document.getElementById('remoteSubmitError').classList.contains('hidden')")
@@ -2481,6 +2488,250 @@ async def main():
         await b_check("B-06  «ارسال دوباره» ۶۰ ثانیه با شمارش معکوس غیرفعال است؛ کد سوخته (۴۰۳) پیام «زیاد شد» و «ارسال دوباره» باز؛ «شماره را اشتباه زدم» می‌بندد و فوکوس به فیلد موبایل می‌رود؛ تضاد هر دو تم، ۴۴px، بدون اسکرول افقی در ۳۹۰/۳۲۰", b06)
         await ctxB.close()
         API.update(customer={"phone": "09121234567", "name": ""}, mode="ok", otp_mode="ok", verify_mode="ok")
+
+        # ==================== W1A — request and booking flows (Poshtiban_PC_W1_Website_Bugs_And_Golive.md, group 1) ====================
+        INVALID = "بعضی از اطلاعات درست نیست؛ یک بار دیگر بررسی کن."
+        SUCCESS_SHOWN = "!document.getElementById('remoteSuccessView').classList.contains('hidden')"
+        AM, PM = "۱۰:۰۰ الی ۱۳:۰۰", "۱۴:۰۰ الی ۱۷:۰۰"
+
+        async def w_page(customer=None, clock=None, init=None):
+            API.update(customer=customer, mode="ok", otp_mode="ok", verify_mode="ok")
+            c = await b.new_context(viewport={"width": 1280, "height": 900}, reduced_motion="reduce")
+            await c.add_init_script(f"window.POSHTIBAN_CONFIG = {{ apiBase: '{API_BASE}' }};")
+            if init:
+                await c.add_init_script(init)
+            await c.route(API_BASE + "/**", api_route)
+            pw = await c.new_page()
+            if clock:
+                await pw.clock.set_fixed_time(clock)
+            await pw.goto(FILE, wait_until="load"); await pw.wait_for_timeout(800)
+            return c, pw
+
+        def sms_since(n):
+            return sum("phone-number" in x for x in API["calls"][n:])
+
+        async def w01():
+            # (a) signed in elsewhere after the page's own session check: the request goes straight through, no SMS
+            c, pw = await w_page(None)
+            API["customer"] = {"phone": "09125550001", "name": ""}
+            n = len(API["calls"]); nb = len(API["bodies"])
+            await fill_remote(pw, "09121112233")
+            await pw.click("#remoteSubmitBtn")
+            await wait_js(pw, SUCCESS_SHOWN)
+            a = await pw.evaluate("""() => ({ success: !document.getElementById('remoteSuccessView').classList.contains('hidden'),
+                popup: !document.getElementById('phoneCodeModal').classList.contains('hidden'), last4: lastSubmittedLast4,
+                ro: document.getElementById('remotePhoneInput').readOnly, phone: normalizeFaDigits(document.getElementById('remotePhoneInput').value) })""")
+            a.update(posts=posts_since(n), saved=len(API["bodies"]) - nb, sms=sms_since(n))
+            a_ok = (a["success"] and not a["popup"] and a["posts"] == 1 and a["saved"] == 1 and a["sms"] == 0
+                    and a["last4"] == "0001" and a["ro"] and a["phone"] == "09125550001")
+            await c.close()
+            # (b) signed in on another tab while the code popup is open: verify 403 → session reloaded → popup closes, one more post
+            c, pw = await w_page(None)
+            n = len(API["calls"]); nb = len(API["bodies"]); nv = len(API["verify_bodies"])
+            await fill_remote(pw, "09121112233")
+            await pw.click("#remoteSubmitBtn")
+            opened = await wait_js(pw, POPUP_OPEN)
+            API["customer"] = {"phone": "09121112233", "name": ""}
+            await pw.fill("#phoneCodeInput", "123456")
+            await pw.click("#phoneCodeSubmit")
+            await wait_js(pw, SUCCESS_SHOWN)
+            bb = await pw.evaluate("""() => ({ success: !document.getElementById('remoteSuccessView').classList.contains('hidden'),
+                popup: !document.getElementById('phoneCodeModal').classList.contains('hidden'),
+                err: document.getElementById('phoneCodeError').textContent.trim() })""")
+            bb.update(opened=opened, posts=posts_since(n), saved=len(API["bodies"]) - nb, verify=len(API["verify_bodies"]) - nv)
+            b_ok = (opened and bb["success"] and not bb["popup"] and bb["err"] != PC_MANY and bb["posts"] == 2
+                    and bb["saved"] == 1 and bb["verify"] == 1)
+            await c.close()
+            # (c) a signed-in staff browser: 403 CUSTOMERS_ONLY → the existing «invalid» text, no popup, no SMS, no second post
+            c, pw = await w_page({"phone": "09120000009", "name": "کارشناس", "role": "technician"})
+            n = len(API["calls"])
+            await fill_remote(pw, "09121112233")
+            await pw.click("#remoteSubmitBtn")
+            await wait_js(pw, "!document.getElementById('remoteSubmitError').classList.contains('hidden')")
+            await pw.wait_for_timeout(300)
+            st = await pw.evaluate("""() => ({ err: document.getElementById('remoteSubmitError').textContent.trim(),
+                popup: !document.getElementById('phoneCodeModal').classList.contains('hidden') })""")
+            st.update(posts=posts_since(n), sms=sms_since(n))
+            c_ok = st["err"] == INVALID and not st["popup"] and st["posts"] == 1 and st["sms"] == 0
+            await c.close()
+            return a_ok and b_ok and c_ok, f"elsewhere={a} duringPopup={bb} staff={st}"
+        await b_check("W1A-01  وارد شده ولی صفحه خبر ندارد: درخواست بی‌پیامک ثبت می‌شود و فیلد موبایل شمارهٔ ورود را می‌گیرد؛ ورود در زبانهٔ دیگر وسط پنجرهٔ کد (۴۰۳): پنجره بسته و یک بار دیگر فرستاده می‌شود، نه پیام «زیاد شد»؛ مرورگر کارشناس (۴۰۳): پیام «اطلاعات درست نیست»، بی‌پنجره و بی‌تکرار", w01)
+
+        async def w02():
+            c, pw = await w_page(None)
+            await fill_remote(pw, "09121112233")
+            await pw.click("#remoteSubmitBtn")
+            opened = await wait_js(pw, POPUP_OPEN)
+            await pw.mouse.click(5, 5)   # the dimmed area around the popup
+            await pw.evaluate("document.activeElement && document.activeElement.blur()")
+            await pw.keyboard.press("Escape")
+            await pw.wait_for_timeout(200)
+            r = await pw.evaluate("""() => ({ popup: !document.getElementById('phoneCodeModal').classList.contains('hidden'),
+                form: !document.getElementById('remoteModal').classList.contains('hidden'), lock: document.body.style.overflow,
+                kept: document.getElementById('remoteProblemInput').value })""")
+            # the popup alone counts as an open window for the scroll lock
+            lock = await pw.evaluate("""() => { closeRemoteModal(); requirePhoneCode('09121112233'); lockBodyScroll(); unlockBodyScroll();
+                const held = document.body.style.overflow; closePhoneCode(false); return held; }""")
+            await c.close()
+            ok_ = opened and not r["popup"] and r["form"] and r["lock"] == "hidden" and r["kept"] == "متن نگه‌داشته" and lock == "hidden"
+            return ok_, f"opened={opened} afterEsc={r} lockWithPopupOnly=«{lock}»"
+        await b_check("W1A-02  Esc وقتی پنجرهٔ کد باز است (حتی بعد از کلیک روی پس‌زمینه) فقط همان پنجره را می‌بندد؛ فرم زیر و قفل اسکرول می‌مانند؛ پنجرهٔ کد در قفل اسکرول یک پنجرهٔ باز حساب می‌شود", w02)
+
+        async def w03():
+            c, pw = await w_page(None)
+            r = await pw.evaluate("""() => {
+                const f = new Intl.DateTimeFormat('en-US-u-ca-persian-nu-latn', { timeZone: 'UTC', year: 'numeric', month: 'numeric', day: 'numeric' });
+                const bad = []; let n = 0;
+                for (let t = Date.UTC(2020, 0, 1); t < Date.UTC(2045, 0, 1); t += 86400000) {
+                    const d = new Date(t), p = Object.fromEntries(f.formatToParts(d).map(x => [x.type, x.value]));
+                    const jy = parseInt(p.year, 10), jm = +p.month, jd = +p.day;
+                    const j = toJalaali(d.getUTCFullYear(), d.getUTCMonth() + 1, d.getUTCDate()), g = toGregorian(jy, jm, jd);
+                    n++;
+                    if (j.jy !== jy || j.jm !== jm || j.jd !== jd || g.gy !== d.getUTCFullYear() || g.gm !== d.getUTCMonth() + 1 || g.gd !== d.getUTCDate())
+                        bad.push(d.toISOString().slice(0, 10));
+                }
+                return { n, bad: bad.length, first: bad.slice(0, 3), g: toGregorian(1406, 10, 12), esf: [1403, 1404, 1407, 1408].map(y => jalaaliMonthLength(y, 12)) };
+            }""")
+            await c.close()
+            # a leap Esfand in the booking calendar: Tehran Saturday 26 Esfand 1408 (2030-03-16) 10:00
+            c, pw = await w_page(None, clock="2030-03-16T06:30:00Z")
+            k = await pw.evaluate("""() => { selectedBookingDateObj = null; openBookingModal(); goToBookingStep(2);
+                const cells = [...document.querySelectorAll('#calDaysGrid > div')].filter(e => e.textContent.trim());
+                const at = d => cells.find(e => normalizeFaDigits(e.textContent.trim()) === String(d));
+                const s = selectedBookingDateObj;
+                return { title: document.getElementById('calCurrentMonthYear').textContent.trim(), days: cells.length,
+                         d30: !!(at(30) && at(30).querySelector('button')), off: [24, 25].map(d => !!(at(d) && at(d).classList.contains('cal-day-cell-off'))),
+                         sel: s && [s.jy, s.jm, s.jd, s.weekday].join('-') }; }""")
+            await c.close()
+            ok_ = (r["n"] > 9000 and r["bad"] == 0 and r["g"] == {"gy": 2028, "gm": 1, "gd": 2} and r["esf"] == [30, 29, 29, 30]
+                   and k["title"] == "اسفند ۱۴۰۸" and k["days"] == 30 and k["d30"] and k["off"] == [True, True] and k["sel"] == "1408-12-26-شنبه")
+            return ok_, f"sweep={r['n']} days, mismatches={r['bad']} {r['first']} · toGregorian(1406,10,12)={r['g']} · Esfand={r['esf']} · calendar={k}"
+        await b_check("W1A-03  تاریخ شمسی: toJalaali/toGregorian با تقویم ایرانی مرورگر در ۲۰۲۰ تا ۲۰۴۴ یکی است؛ ۱۲ دی ۱۴۰۶ = ۲ ژانویهٔ ۲۰۲۸؛ اسفند سال کبیسه ۳۰ روز است و ۳۰ اسفند ۱۴۰۸ در تقویم رزرو انتخاب‌شدنی است؛ پنجشنبه و جمعه درست خاکستری‌اند", w03)
+
+        async def w04():
+            SLOT = """(todayJd) => { selectedBookingDateObj = null; openBookingModal(); goToBookingStep(2);
+                const [am, pm] = document.querySelectorAll('.book-time-btn');
+                const cells = [...document.querySelectorAll('#calDaysGrid > div')].filter(e => e.textContent.trim());
+                const today = cells.find(e => normalizeFaDigits(e.textContent.trim()) === String(todayJd));
+                const s = selectedBookingDateObj;
+                const out = { sel: s && [s.jm, s.jd].join('/'), am: am.disabled, pm: pm.disabled, time: selectedBookingTimeStr,
+                              todayOpen: !!(today && today.querySelector('button')) };
+                closeBookingModal(); return out; }"""
+            c, pw = await w_page(None, clock="2026-10-27T05:30:00Z")             # Tuesday 5 Aban 1405, 09:00 Tehran
+            morning = await pw.evaluate(SLOT, 5)
+            await pw.clock.set_fixed_time("2026-10-27T10:00:00Z")                # 13:30
+            noon = await pw.evaluate(SLOT, 5)
+            noon["tomorrowAm"] = await pw.evaluate("""() => { openBookingModal(); goToBookingStep(2); selectCalendarDate(1405, 8, 6, 'چهارشنبه');
+                const am = document.querySelector('.book-time-btn').disabled; closeBookingModal(); return am; }""")
+            await pw.clock.set_fixed_time("2026-10-27T14:00:00Z")                # 17:30
+            evening = await pw.evaluate(SLOT, 5)
+            await pw.clock.set_fixed_time("2026-10-28T14:00:00Z")                # Wednesday 6 Aban, 17:30 → Saturday 9 Aban
+            wed = await pw.evaluate(SLOT, 6)
+            await c.close()
+            ok_ = (morning == {"sel": "8/5", "am": False, "pm": False, "time": AM, "todayOpen": True}
+                   and {k: noon[k] for k in ("sel", "am", "pm", "time", "todayOpen")} == {"sel": "8/5", "am": True, "pm": False, "time": PM, "todayOpen": True}
+                   and noon["tomorrowAm"] is False
+                   and evening["sel"] == "8/6" and not evening["todayOpen"] and not evening["am"]
+                   and wed["sel"] == "8/9" and not wed["todayOpen"])
+            return ok_, f"09:00={morning} 13:30={noon} 17:30={evening} Wed17:30={wed}"
+        await b_check("W1A-04  ساعت تهران: بعد از ۱۷:۰۰ امروز گذشته حساب می‌شود و پیش‌فرض روز کاری بعدی است (چهارشنبه ← شنبه)؛ بعد از ۱۳:۰۰ بازهٔ ۱۰ تا ۱۳ امروز بسته است و بازهٔ بعدازظهر انتخاب می‌شود؛ صبح هر دو باز است", w04)
+
+        async def w05():
+            c, pw = await w_page({"phone": "09120000003", "name": ""})
+            n = len(API["calls"])
+            r = await pw.evaluate("""() => { openBookingModal();
+                selectedBookingServiceIds = new Set(['other']); syncOtherServiceField(); updateBookingServiceCardsUI();
+                document.getElementById('bookOtherServiceInput').value = '';
+                goToBookingStep(2); goToBookingStep(3);
+                ['checkIntakeCharger', 'checkIntakeBackup', 'checkIntakePassword'].forEach(id => { document.getElementById(id).checked = true; });
+                updateIntakeCheckboxesState();
+                document.getElementById('bookNameInput').value = 'مشتری';
+                if (document.activeElement) document.activeElement.blur();   // the visitor is on step 3, nothing on step 1 has focus
+                confirmBooking({ preventDefault(){} });
+                return { step1: !document.getElementById('bookingStep1').classList.contains('hidden'),
+                         step3: !document.getElementById('bookingStep3').classList.contains('hidden'),
+                         focus: document.activeElement && document.activeElement.id }; }""")
+            await pw.wait_for_timeout(300)
+            r["posts"] = posts_since(n)
+            await c.close()
+            return r["step1"] and not r["step3"] and r["focus"] == "bookOtherServiceInput" and r["posts"] == 0, f"{r}"
+        await b_check("W1A-05  رزرو مرحلهٔ ۳ با «کار دیگر» بی‌توضیح: به مرحلهٔ ۱ برمی‌گردد و فوکوس روی کادر توضیح است؛ چیزی فرستاده نمی‌شود", w05)
+
+        async def w06():
+            c, pw = await w_page(None)
+            await pw.evaluate("openRemoteModal()")
+            VALID = "(id) => document.getElementById(id).validity.valid"
+            names = {}
+            for v in ("  ", "ا", " ا ", "سارا", "  سارا محمدی "):
+                await pw.fill("#remoteNameInput", v)
+                names[v] = await pw.evaluate(VALID, "remoteNameInput")
+            await pw.evaluate("closeRemoteModal(); openBookingModal(); goToBookingStep(2); goToBookingStep(3)")
+            book = {}
+            for v in ("  ", "ا", "علی"):
+                await pw.fill("#bookNameInput", v)
+                book[v] = await pw.evaluate(VALID, "bookNameInput")
+            await pw.evaluate("closeBookingModal()")
+            attrs = await pw.evaluate("""() => ['remoteNameInput', 'bookNameInput', 'remoteProblemInput'].map(id => { const e = document.getElementById(id);
+                return [e.minLength, e.maxLength, !!e.pattern]; })""")
+            # an only-spaces name is stopped by the browser: nothing is posted, no popup
+            n = len(API["calls"])
+            await fill_remote(pw, "09121112233")
+            await pw.fill("#remoteNameInput", "   ")
+            await pw.click("#remoteSubmitBtn"); await pw.wait_for_timeout(400)
+            blocked = posts_since(n) == 0 and not await pw.evaluate(POPUP_OPEN)
+            await c.close()
+            ok_ = (names == {"  ": False, "ا": False, " ا ": False, "سارا": True, "  سارا محمدی ": True}
+                   and book == {"  ": False, "ا": False, "علی": True}
+                   and attrs == [[2, 100, True], [2, 100, True], [-1, 1000, False]] and blocked)
+            return ok_, f"remote={names} booking={book} attrs={attrs} blocked={blocked}"
+        await b_check("W1A-06  نام ۲ تا ۱۰۰ نویسه و نه فقط فاصله (هر دو فرم، پیام خود مرورگر)؛ متن مشکل حداکثر ۱۰۰۰؛ نام فقط‌فاصله اصلاً فرستاده نمی‌شود", w06)
+
+        async def w07():
+            NAMES = "() => ['remoteNameInput', 'bookNameInput'].map(id => [document.getElementById(id).value, document.getElementById(id).readOnly])"
+            c, pw = await w_page({"phone": "09120000002", "name": "مریم رضایی"})
+            filled = await pw.evaluate(NAMES)
+            kept = await pw.evaluate("() => { document.getElementById('remoteNameInput').value = 'نام تازه'; renderCustomerSession(); return document.getElementById('remoteNameInput').value; }")
+            await c.close()
+            c, pw = await w_page({"phone": "09120000002", "name": "09120000002"})   # the server's temporary name is the number
+            temp = await pw.evaluate(NAMES)
+            await c.close()
+            c, pw = await w_page(None)
+            out = await pw.evaluate(NAMES)
+            await c.close()
+            ok_ = (filled == [["مریم رضایی", False]] * 2 and kept == "نام تازه" and temp == [["", False]] * 2 and out == [["", False]] * 2)
+            return ok_, f"signedIn={filled} typedKept=«{kept}» tempName={temp} signedOut={out}"
+        await b_check("W1A-07  مشتری واردشده: نامش در هر دو فرم پر می‌شود و قابل ویرایش است؛ نامی که تایپ شده عوض نمی‌شود؛ نام موقت (همان شماره) پر نمی‌شود", w07)
+
+        async def w08():
+            SPY = """(() => { window.__w1aStore = [];
+                for (const m of ['getItem', 'setItem', 'removeItem']) { const o = Storage.prototype[m];
+                  Storage.prototype[m] = function (k, ...a) { window.__w1aStore.push(m + ':' + k); return o.call(this, k, ...a); }; } })()"""
+            c, pw = await w_page(None, init=SPY)
+            await pw.evaluate("""() => { localStorage.setItem('poshtiban_credits', JSON.stringify({ balance: 3, lastPhone: '09121112233',
+                grants: { '09121112233': '2025-01-01T00:00:00Z' }, freeByPhone: { '09121112233': 20 },
+                lots: [{ at: '2024-01-01T00:00:00Z', credits: 3, left: 3, pack: 'x' }],
+                sessions: [{ code: 'PC-TS9999', phoneMasked: '0912***2233', cost: 1, at: new Date().toISOString() }] }));
+                localStorage.setItem('poshtiban_theme', 'dark'); }""")
+            await pw.reload(wait_until="load"); await pw.wait_for_timeout(800)
+            after_load = await pw.evaluate("Object.keys(localStorage).sort()")
+            on_load = await pw.evaluate("window.__w1aStore.slice()")
+            await pw.evaluate("window.__w1aStore.length = 0; openRemoteModal()")
+            await pw.click("#remotePhoneInput")
+            await pw.keyboard.type("09121112233")
+            API["requests"]["PC-TS9999"] = {"phone": "09121112233", "type": "remote", "status": "new", "publicNote": None, "appointment": None}
+            await pw.evaluate("""async () => { closeRemoteModal(); openTrackingModal();
+                document.getElementById('trackingSearchInput').value = 'PC-TS9999';
+                document.getElementById('trackingLast4Input').value = '2233';
+                await searchTrackingTicket(); }""")
+            used = await pw.evaluate("window.__w1aStore.slice()")
+            final = await pw.evaluate("Object.keys(localStorage).sort()")
+            await c.close()
+            load_ok = all(x.startswith("removeItem:") or x.endswith(":poshtiban_theme") for x in on_load) and "removeItem:poshtiban_credits" in on_load
+            ok_ = after_load == ["poshtiban_theme"] and load_ok and [x for x in used if not x.endswith(":poshtiban_theme")] == [] and final == ["poshtiban_theme"]
+            return ok_, f"afterLoad={after_load} onLoad={on_load} phone+track={used} final={final}"
+        await b_check("W1A-08  دادهٔ قدیمی «poshtiban_credits» با باز شدن صفحه پاک می‌شود؛ بارگذاری، تایپ شماره و پیگیری کد به هیچ دادهٔ مرورگر جز «poshtiban_theme» دست نمی‌زنند", w08)
+        API.update(customer={"phone": "09121234567", "name": ""}, mode="ok", otp_mode="ok", verify_mode="ok")
+
 
         # ==================== M1 mobile fixes (Poshtiban_PC_M1_Mobile_Fixes_Preview.md) ====================
         # M1-01 — the floating AI button is not shown below 1420 px (also with reduced motion); at 1440 px it is.
@@ -2769,15 +3020,17 @@ async def main():
            "R1": {f"R1-{i:02d}" for i in range(1, 30)},
            "B": {f"B-{i:02d}" for i in range(1, 7)},
            "M1": {f"M1-{i:02d}" for i in range(1, 5)},
-           "L": {f"L-{i:02d}" for i in range(1, 6)}}
+           "L": {f"L-{i:02d}" for i in range(1, 6)},
+           "W1A": {f"W1A-{i:02d}" for i in range(1, 9)}}
     NAME = {"P1": "بستهٔ ۱ · درست‌کارکرد", "P2": "بستهٔ ۲ · دسترس‌پذیری",
             "P3": "بستهٔ ۳ · موبایل", "POS": "ریموت‌محوری (سیاست جدید)",
             "R2": "راند ۲ · بازخورد فروشگاه", "R3": "راند ۳ · تغییرات جدید",
             "GUARD": "نگهبان‌های رگرسیون", "S1": "S1 · سایت عمومی صادق", "S5": "S5 · اتصال سایت به سرور",
-            "R1": "R1 · طراحی تازه", "B": "B · کد پیامکی و ورود مشتری", "M1": "M1 · اصلاح‌های موبایل", "L": "L · منوی ورود"}
+            "R1": "R1 · طراحی تازه", "B": "B · کد پیامکی و ورود مشتری", "M1": "M1 · اصلاح‌های موبایل", "L": "L · منوی ورود",
+            "W1A": "W1A · مسیر درخواست و رزرو"}
 
     def pkg_of(label):
-        m = re.search(r"(L-\d\d|M1-\d\d|B-\d\d|R1-\d\d|S5-\d\d|S1-\d\d|D-\d\d|R3-\d\d|R2-\d\d|S3-\d\d|S4-\d\d|REMOTE-\d\d|POS-\d\d|F-\d\d)", label)
+        m = re.search(r"(W1A-\d\d|L-\d\d|M1-\d\d|B-\d\d|R1-\d\d|S5-\d\d|S1-\d\d|D-\d\d|R3-\d\d|R2-\d\d|S3-\d\d|S4-\d\d|REMOTE-\d\d|POS-\d\d|F-\d\d)", label)
         fid = m.group(0) if m else ""
         for k, ids in PKG.items():
             if fid in ids:
@@ -2792,7 +3045,7 @@ async def main():
     total_fail = len(bad)
     print(f"  PASS {len(ok)}   FAIL {total_fail}   INFO {len(info)}   (the list below is the to-do list)")
     print("=" * 96)
-    for key in ("L", "M1", "B", "R1", "S5", "S1", "R3", "R2", "P1", "POS", "P2", "P3", "GUARD"):
+    for key in ("W1A", "L", "M1", "B", "R1", "S5", "S1", "R3", "R2", "P1", "POS", "P2", "P3", "GUARD"):
         rows = groups.get(key, [])
         if not rows:
             continue
@@ -2805,6 +3058,6 @@ async def main():
         for x in info:
             print("  ·", x)
     print()
-    sys.exit(1 if total_fail and any(pkg_of(l) in ("P1", "POS", "GUARD", "S1", "S5", "R1", "B", "M1", "L") for l in bad) else 0)
+    sys.exit(1 if total_fail and any(pkg_of(l) in ("P1", "POS", "GUARD", "S1", "S5", "R1", "B", "M1", "L", "W1A") for l in bad) else 0)
 
 asyncio.run(main())

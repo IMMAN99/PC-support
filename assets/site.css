@@ -471,3 +471,6 @@ a.pp-hdr-link { text-decoration: none; }
 /* the extra header button needs a little room: tighter link gaps at 1181–1260 px, tighter bar gaps at 901–1000 px keep the bar inside the screen */
 @media (min-width: 1181px) and (max-width: 1260px) { .pp-nav { gap: 14px; } }
 @media (min-width: 901px) and (max-width: 1000px) { .pp-hdr-bar { gap: 8px; } .pp-nav { gap: 10px; } }
+
+/* ---------- W1A: booking slot that has passed for today (approved 2026-10-24) ---------- */
+.book-time-btn:disabled { opacity: .45; cursor: not-allowed; }
