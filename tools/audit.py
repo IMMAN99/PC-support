@@ -746,7 +746,7 @@ async def main():
 
         n_before = len(API["bodies"])
         bk = await pg.evaluate(r"""async () => {
-            openBookingModal();
+            openBookingModal('ssd');                          // W1-11: a general booking starts with nothing chosen
             const cards = [...document.querySelectorAll('[id^=serviceCard_]')].filter(e => e.tagName === 'BUTTON').map(e => e.id);
             const bookingHeading = document.querySelector('#bookingStep1 h3')?.textContent.trim() || '';
             const bookingIntro = document.querySelector('#bookingStep1 > p')?.textContent.trim() || '';
@@ -2732,6 +2732,149 @@ async def main():
         await b_check("W1A-08  دادهٔ قدیمی «poshtiban_credits» با باز شدن صفحه پاک می‌شود؛ بارگذاری، تایپ شماره و پیگیری کد به هیچ دادهٔ مرورگر جز «poshtiban_theme» دست نمی‌زنند", w08)
         API.update(customer={"phone": "09121234567", "name": ""}, mode="ok", otp_mode="ok", verify_mode="ok")
 
+        # ==================== W1B — AI troubleshooter (Poshtiban_PC_W1_Website_Bugs_And_Golive.md, group 2) ====================
+        NEUTRAL, CRITICAL, RAM_BADGE = "راهنمایی اولیه؛ نتیجه نیازمند بررسی است", "بحرانی - توقف کامل عملکرد سیستم", "ناپایداری ماژول حافظهٔ رم"
+        KEY_TOAST = "کلید هوش مصنوعی پذیرفته نشد؛ فعلاً راهنمای داخلی جواب می‌دهد."
+        KEY_ON = "کلید Gemini فعال است (تا بستن صفحه)"
+        CLOSING = "اگر با این راه‌ها حل نشد، درخواست پشتیبانی ریموت بده تا یک کارشناس کمکت کند."
+        LIQUID_WARN, SMOKE_WARN = "نفوذ مایعات", "دود، جرقه یا بوی سوختگی"
+        PNG1 = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=="
+        DIAG = """async q => { document.getElementById('aiProblemInput').value = q; await runAiTextDiagnosis();
+            return [document.getElementById('diagBadgeUrgency').textContent.trim(), latestAiRecommendedService]; }"""
+        # the visitor's own Gemini key, mocked in the page: only googleapis calls are answered here, the rest go through
+        GEM_MOCK = """() => { window.__gem = { status: 200, text: '', calls: 0 }; const real = window.fetch;
+            window.fetch = (url, opt) => String(url).includes('generativelanguage.googleapis.com')
+              ? (window.__gem.calls++, Promise.resolve({ ok: __gem.status < 400, status: __gem.status,
+                  json: async () => ({ candidates: [{ content: { parts: [{ text: __gem.text }] } }] }) }))
+              : real(url, opt); }"""
+
+        async def w1b09():
+            c, pw = await w_page({"phone": "09121234567", "name": ""})
+            local = {}
+            for q in ("اینترنت وصل نمیشه", "ویندوز موقع بالا اومدن صفحه آبی با کد CRITICAL_PROCESS_DIED میده", "آفیس باز نمیشه",
+                      "صفحه آبی", "لپ‌تاپم آب ریخت روش"):
+                local[q] = await pw.evaluate(DIAG, q)
+            booked = await pw.evaluate("""async () => { document.getElementById('aiProblemInput').value = 'اینترنت وصل نمیشه';
+                await runAiTextDiagnosis(); bookDiagnosedIssue(); const s = [...selectedBookingServiceIds]; closeBookingModal(); return s; }""")
+            await pw.evaluate(GEM_MOCK)
+            await pw.evaluate("sessionGeminiApiKey = 'W1B-TEST-KEY'")
+            live = {}
+            for k, t in (("soft", "احتمالاً مشکل نرم‌افزاری است؛ گرمای محیط را هم در نظر بگیرید."), ("ram", "ممکن است ماژول رم شل شده باشد."),
+                         ("mobo", "از روی این نشانه نمی‌توان دربارهٔ مادربرد نظر داد."), ("ssd", "هارد را با ابزار سازنده بررسی کنید.")):
+                await pw.evaluate("t => { __gem.text = t; }", t)
+                live[k] = await pw.evaluate(DIAG, "سیستمم مشکل دارد")
+            await c.close()
+            exp = [NEUTRAL, "other"]
+            ok_ = (all(v == exp for q, v in local.items() if "آب ریخت" not in q) and local["لپ‌تاپم آب ریخت روش"] == [CRITICAL, "mobo"]
+                   and booked == ["other"] and live["soft"] == exp and live["ram"] == [RAM_BADGE, "ram"]
+                   and live["mobo"] == exp and live["ssd"][1] == "ssd")
+            return ok_, f"local={local} booked={booked} live={live}"
+        await b_check("W1B-09  نشان نتیجه: «اینترنت وصل نمیشه»، نمونهٔ CRITICAL_PROCESS_DIED، «آفیس باز نمیشه» و «صفحه آبی» خنثی‌اند و رزرو «کار دیگر» را می‌گیرد؛ ریختن آب بحرانی است؛ متن مدل زنده با کلمهٔ کامل («نرم‌افزار»/«گرما» رم نیست، «مادربرد» بحرانی نیست)", w1b09)
+
+        async def w1b10():
+            c, pw = await w_page({"phone": "09121234567", "name": ""})
+            r = await pw.evaluate("""() => { const R = generateSmartHardwareAdvisorReply;
+                return { blue: R('صفحه آبی می‌دهد'), boot: R('بوت نمیشه'), beep: R('صدای بوق'), water: R('آب ریخت روی کیبورد'), smoke: R('بوی سوختگی میاد') }; }""")
+            wrong = [k for k in ("blue", "boot", "beep") if LIQUID_WARN in r[k] or SMOKE_WARN in r[k]]
+            right = LIQUID_WARN in r["water"] and SMOKE_WARN in r["smoke"]
+            drawer = await pw.evaluate("""async () => { document.getElementById('aiChatDrawerInput').value = 'صفحه آبی می‌دهد';
+                await handleAiChatSubmit(null); return document.getElementById('aiChatHistoryContainer').lastElementChild.textContent; }""")
+            drawer_ok = LIQUID_WARN not in drawer and SMOKE_WARN not in drawer
+            chips0 = await pw.evaluate("() => document.getElementById('aiQuickChips').innerHTML")
+            await pw.evaluate(DIAG, "سیستمم یه مشکلی داره")
+            ch = await pw.evaluate("""() => { const row = document.getElementById('aiTriageChips');
+                const btns = row ? [...row.querySelectorAll('button')] : [];
+                return { inMain: !!row && !!row.closest('#aiTextDiagnosticCard'), shown: !!row && row.offsetParent !== null, n: btns.length,
+                         drawerSame: document.getElementById('aiQuickChips').innerHTML, history: document.getElementById('aiChatHistoryContainer').children.length }; }""")
+            ch["drawerSame"] = ch["drawerSame"] == chips0
+            if ch["n"]:
+                await pw.click("#aiTriageChips button >> nth=0")
+                await wait_js(pw, "document.getElementById('aiTriageChips').classList.contains('hidden')")
+            after = await pw.evaluate("""() => { const row = document.getElementById('aiTriageChips');
+                return { input: document.getElementById('aiProblemInput').value, rowHidden: !!row && row.classList.contains('hidden'),
+                         asks: /یک نشانه بگو/.test(document.getElementById('diagReportDesc').textContent),
+                         history: document.getElementById('aiChatHistoryContainer').children.length }; }""")
+            await c.close()
+            ok_ = (not wrong and right and drawer_ok and ch["inMain"] and ch["shown"] and ch["n"] >= 3 and ch["drawerSame"]
+                   and after["input"] == "دستگاه روشن نمی‌شود و تصویر نمی‌دهد" and after["rowHidden"] and not after["asks"]
+                   and after["history"] == ch["history"])
+            return ok_, f"wrongWarning={wrong} rightWarnings={right} drawerBubble={drawer_ok} chips={ch} afterChip={after}"
+        await b_check("W1B-10  کشوی گفتگو بدون کلید: «صفحه آبی می‌دهد»، «بوت نمیشه» و «صدای بوق» هشدار مایعات/دود نمی‌گیرند (آب ریخت و بوی سوختگی هنوز می‌گیرند)؛ چیپ‌های عیب‌یاب در ردیف خود کارت اصلی‌اند، به خود عیب‌یاب می‌روند و چیپ‌های کشو دست نمی‌خورند", w1b10)
+
+        async def w1b11():
+            c, pw = await w_page({"phone": "09121234567", "name": ""})
+            photo = await pw.evaluate("""async png => { selectedVisionBase64 = png; selectedVisionMimeType = 'image/png';
+                await runAiVisionDiagnosis(); return document.getElementById('diagReportDesc').textContent; }""", PNG1)
+            photo_ok = "AUTH_" not in photo and "HTTP_" not in photo and "OCR" in photo
+            success = await pw.evaluate("""async () => { openBookingModal('ssd'); goToBookingStep(2); goToBookingStep(3);
+                ['checkIntakeCharger', 'checkIntakeBackup', 'checkIntakePassword'].forEach(id => { document.getElementById(id).checked = true; });
+                updateIntakeCheckboxesState();
+                document.getElementById('bookNameInput').value = 'مشتری آزمایشی';
+                document.getElementById('bookPhoneInput').value = '09121234567';
+                await confirmBooking({ preventDefault(){} });
+                const t = document.getElementById('bookSuccessServicesCount').textContent.trim(); closeBookingModal(); return t; }""")
+            pre = await pw.evaluate("""() => { const toasts = [], real = window.showToast; window.showToast = m => toasts.push(m);
+                const shown = n => !document.getElementById('bookingStep' + n).classList.contains('hidden');
+                openBookingModal('ssd'); closeBookingModal();
+                document.querySelector('.pp-chip[data-problem="wifi"]').click(); heroNextStep();
+                const hero = [...selectedBookingServiceIds], pressed = document.getElementById('serviceCard_ssd').getAttribute('aria-pressed');
+                closeBookingModal(); openBookingModal('ssd'); closeBookingModal();
+                openBookingModal();                                   // an argument-less «رزرو نوبت حضوری» button
+                const plain = [...selectedBookingServiceIds];
+                const next = document.querySelector('#bookingStep1 button[onclick*="goToBookingStep(2)"]');
+                next.click(); const blocked = shown(1) && !shown(2), toast = toasts.slice();
+                toggleBookingService('thermal'); next.click(); const moved = shown(2);
+                closeBookingModal(); window.showToast = real;
+                return { hero, pressed, plain, blocked, toast, moved }; }""")
+            await c.close()
+            ok_ = (photo_ok and success == "۱ مورد" and pre["hero"] == [] and pre["pressed"] == "false" and pre["plain"] == []
+                   and pre["blocked"] and "حداقل یک مورد را انتخاب کن." in pre["toast"] and pre["moved"])
+            return ok_, f"photoNoCode={photo_ok} successCount=«{success}» preselect={pre}"
+        await b_check("W1B-11  گزارش عکس بدون کد داخلی (AUTH_…)؛ خط موفقیت رزرو با رقم فارسی («۱ مورد»)؛ قدم بعدی Wi-Fi هیرو و دکمه‌های رزرو بی‌موضوع «ارتقای SSD» قبلی را انتخاب‌شده نگه نمی‌دارند و بدون انتخاب، «ادامه» پیام «حداقل یک مورد» می‌دهد", w1b11)
+
+        async def w1b12():
+            c, pw = await w_page({"phone": "09121234567", "name": ""})
+            r = await pw.evaluate("""async () => { const last = a => a.trim().split('\\n').pop();
+                const a = runLocalIntelligentEngine('text', 'لپ‌تاپ من بعد از نیم ساعت بازی داغ می‌کنه و صدای فنش بلند شده');
+                const b = runLocalIntelligentEngine('text', 'آب ریخت روی لپ‌تاپم');
+                document.getElementById('aiProblemInput').value = 'هارد دیسکم صدای تیک‌تیک میده و تسک‌منیجر مصرف ۱۰۰٪ دیسک رو نشون میده';
+                await runAiTextDiagnosis();
+                return [last(a), last(b), document.getElementById('diagReportDesc').textContent.trim().endsWith(""" + repr(CLOSING) + """)]; }""")
+            await c.close()
+            old_gone = "درخواست بیرونی ارسال نمی‌کند" not in SOURCE_HTML.read_text(encoding="utf-8")
+            return r[0] == CLOSING and r[1] == CLOSING and r[2] and old_gone, f"thermal=«{r[0]}» liquid=«{r[1]}» rendered={r[2]} oldLineGone={old_gone}"
+        await b_check("W1B-12  خط پایانی هر پاسخ راهنمای داخلی دقیقاً «اگر با این راه‌ها حل نشد، درخواست پشتیبانی ریموت بده تا یک کارشناس کمکت کند.» است و خط قدیمی «درخواست بیرونی ارسال نمی‌کند» نیست", w1b12)
+
+        async def w1b13():
+            c, pw = await w_page({"phone": "09121234567", "name": ""})
+            await pw.evaluate(GEM_MOCK)
+            r = await pw.evaluate("""async png => { const toasts = [], real = window.showToast; window.showToast = m => { toasts.push(m); real(m); };
+                const status = () => document.getElementById('apiKeyStatusText').textContent.trim();
+                openAiSettingsModal(true); document.getElementById('userCustomApiKeyInput').value = 'W1B-REJECTED-KEY'; saveCustomApiKey();
+                const before = status();
+                toasts.length = 0; __gem.status = 401;
+                document.getElementById('aiProblemInput').value = 'لپ‌تاپم داغ می‌کند'; await runAiTextDiagnosis();
+                const t401 = toasts.slice(), box = document.getElementById('toastBox').textContent.trim(), s401 = status();
+                openAiSettingsModal(true); const sOpen = status(); closeAiSettingsModal();
+                toasts.length = 0; __gem.status = 403;
+                document.getElementById('aiChatDrawerInput').value = 'سیستمم کند است'; await handleAiChatSubmit(null);
+                const t403 = toasts.slice();
+                toasts.length = 0; selectedVisionBase64 = png; selectedVisionMimeType = 'image/png'; await runAiVisionDiagnosis();
+                const tVision = toasts.slice();
+                openAiSettingsModal(true); document.getElementById('userCustomApiKeyInput').value = 'W1B-NEW-KEY'; saveCustomApiKey();
+                const after = status();
+                const all = s => [...Array(s.length).keys()].map(i => s.key(i) + '=' + s.getItem(s.key(i))).join('|');
+                window.showToast = real;
+                return { before, t401, box, s401, sOpen, t403, tVision, after, calls: __gem.calls,
+                         keyStored: (all(localStorage) + all(sessionStorage)).includes('W1B-'), keyShown: toasts.join('|').includes('W1B-') }; }""", PNG1)
+            await c.close()
+            ok_ = (r["before"] == KEY_ON and r["t401"] == [KEY_TOAST] and r["box"] == KEY_TOAST and r["s401"] == "کلید پذیرفته نشد"
+                   and r["sOpen"] == "کلید پذیرفته نشد" and r["t403"] == [KEY_TOAST] and r["tVision"] == [KEY_TOAST]
+                   and r["after"] == KEY_ON and r["calls"] == 3 and not r["keyStored"] and not r["keyShown"])
+            return ok_, f"{r}"
+        await b_check("W1B-13  کلید Gemini ردشده (۴۰۱/۴۰۳ ساختگی): هر بار یک پیام دقیق «کلید هوش مصنوعی پذیرفته نشد؛ فعلاً راهنمای داخلی جواب می‌دهد.» (متن، کشو و عکس)؛ وضعیت تنظیمات «کلید پذیرفته نشد» تا ذخیرهٔ کلید تازه؛ کلید در حافظهٔ مرورگر نمی‌ماند", w1b13)
+        API.update(customer={"phone": "09121234567", "name": ""}, mode="ok", otp_mode="ok", verify_mode="ok")
+
 
         # ==================== M1 mobile fixes (Poshtiban_PC_M1_Mobile_Fixes_Preview.md) ====================
         # M1-01 — the floating AI button is not shown below 1420 px (also with reduced motion); at 1440 px it is.
@@ -3021,16 +3164,17 @@ async def main():
            "B": {f"B-{i:02d}" for i in range(1, 7)},
            "M1": {f"M1-{i:02d}" for i in range(1, 5)},
            "L": {f"L-{i:02d}" for i in range(1, 6)},
-           "W1A": {f"W1A-{i:02d}" for i in range(1, 9)}}
+           "W1A": {f"W1A-{i:02d}" for i in range(1, 9)},
+           "W1B": {f"W1B-{i:02d}" for i in range(9, 14)}}
     NAME = {"P1": "بستهٔ ۱ · درست‌کارکرد", "P2": "بستهٔ ۲ · دسترس‌پذیری",
             "P3": "بستهٔ ۳ · موبایل", "POS": "ریموت‌محوری (سیاست جدید)",
             "R2": "راند ۲ · بازخورد فروشگاه", "R3": "راند ۳ · تغییرات جدید",
             "GUARD": "نگهبان‌های رگرسیون", "S1": "S1 · سایت عمومی صادق", "S5": "S5 · اتصال سایت به سرور",
             "R1": "R1 · طراحی تازه", "B": "B · کد پیامکی و ورود مشتری", "M1": "M1 · اصلاح‌های موبایل", "L": "L · منوی ورود",
-            "W1A": "W1A · مسیر درخواست و رزرو"}
+            "W1A": "W1A · مسیر درخواست و رزرو", "W1B": "W1B · درستی عیب‌یاب هوشمند"}
 
     def pkg_of(label):
-        m = re.search(r"(W1A-\d\d|L-\d\d|M1-\d\d|B-\d\d|R1-\d\d|S5-\d\d|S1-\d\d|D-\d\d|R3-\d\d|R2-\d\d|S3-\d\d|S4-\d\d|REMOTE-\d\d|POS-\d\d|F-\d\d)", label)
+        m = re.search(r"(W1B-\d\d|W1A-\d\d|L-\d\d|M1-\d\d|B-\d\d|R1-\d\d|S5-\d\d|S1-\d\d|D-\d\d|R3-\d\d|R2-\d\d|S3-\d\d|S4-\d\d|REMOTE-\d\d|POS-\d\d|F-\d\d)", label)
         fid = m.group(0) if m else ""
         for k, ids in PKG.items():
             if fid in ids:
@@ -3045,7 +3189,7 @@ async def main():
     total_fail = len(bad)
     print(f"  PASS {len(ok)}   FAIL {total_fail}   INFO {len(info)}   (the list below is the to-do list)")
     print("=" * 96)
-    for key in ("W1A", "L", "M1", "B", "R1", "S5", "S1", "R3", "R2", "P1", "POS", "P2", "P3", "GUARD"):
+    for key in ("W1B", "W1A", "L", "M1", "B", "R1", "S5", "S1", "R3", "R2", "P1", "POS", "P2", "P3", "GUARD"):
         rows = groups.get(key, [])
         if not rows:
             continue
@@ -3058,6 +3202,6 @@ async def main():
         for x in info:
             print("  ·", x)
     print()
-    sys.exit(1 if total_fail and any(pkg_of(l) in ("P1", "POS", "GUARD", "S1", "S5", "R1", "B", "M1", "L", "W1A") for l in bad) else 0)
+    sys.exit(1 if total_fail and any(pkg_of(l) in ("P1", "POS", "GUARD", "S1", "S5", "R1", "B", "M1", "L", "W1A", "W1B") for l in bad) else 0)
 
 asyncio.run(main())

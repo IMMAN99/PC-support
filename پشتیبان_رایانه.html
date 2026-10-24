@@ -663,6 +663,8 @@
           <button onclick="setAiPromptSnippet('ویندوز موقع بالا اومدن صفحه آبی با کد CRITICAL_PROCESS_DIED میده')" class="px-3 py-1 rounded-full bg-black/5 dark:bg-white/5 hover:bg-brand-blue/10 hover:text-brand-blue text-brand-gray transition">صفحه آبی CRITICAL_PROCESS</button>
           <button onclick="setAiPromptSnippet('هارد دیسکم صدای تیک‌تیک میده و تسک‌منیجر مصرف ۱۰۰٪ دیسک رو نشون میده')" class="px-3 py-1 rounded-full bg-black/5 dark:bg-white/5 hover:bg-brand-blue/10 hover:text-brand-blue text-brand-gray transition">صدای تق‌تق هارد دیسک</button>
         </div>
+        <!-- W1-10: the local guide's follow-up choices for this tool (filled by renderAiQuickChips) -->
+        <div id="aiTriageChips" class="hidden mt-3 flex flex-wrap gap-2"></div>
 
         <div class="mt-5 flex flex-wrap items-center justify-between gap-3 pt-4 border-t border-black/[0.06] dark:border-white/[0.06]">
           <span class="text-[11px] text-brand-gray">علت‌های احتمالی، خطرهای سخت‌افزاری و کارهایی که خودت می‌توانی انجام بدهی</span>
@@ -1437,7 +1439,7 @@
           <span class="text-brand-gray">انتخاب‌های تو: <b id="bookSelectedCountText" class="text-brand-blue">۱ مورد</b></span>
         </div>
 
-        <button onclick="goToBookingStep(2)" class="mt-6 w-full py-3 bg-brand-blue hover:bg-brand-blueHover text-white rounded-full text-xs font-bold transition shadow-sm">
+        <button onclick="if (selectedBookingServiceIds.size) goToBookingStep(2); else showToast('حداقل یک مورد را انتخاب کن.');" class="mt-6 w-full py-3 bg-brand-blue hover:bg-brand-blueHover text-white rounded-full text-xs font-bold transition shadow-sm">
           ادامه: انتخاب زمان ←
         </button>
       </div>
@@ -2125,6 +2127,16 @@
       return sessionGeminiApiKey;
     }
 
+    // W1-13: the visitor's own key was refused (AUTH_HTTP_*); cleared when a new key is saved
+    let aiKeyRejected = false;
+    function noteAiKeyRejected(err) {
+      if (!err || !String(err.message || '').startsWith('AUTH_HTTP_')) return false;
+      aiKeyRejected = true;
+      renderAiKeyStatus();
+      showToast("کلید هوش مصنوعی پذیرفته نشد؛ فعلاً راهنمای داخلی جواب می‌دهد.");
+      return true;
+    }
+
     async function callGeminiApi(payload, maxRetries = 1) {
       const currentKey = getEffectiveApiKey();
       if (!currentKey || currentKey.trim() === "" || !navigator.onLine) {
@@ -2304,7 +2316,8 @@
 
     let aiPendingTriage = null;      // گزینه‌های پرسش روشنگر
     let aiPendingGuess = null;       // نزدیک‌ترین احتمال، برای پاسخ «بله»
-    let aiDefaultChipsHTML = null;
+    let aiMainChipList = [];         // چیپ‌های همان پرسش، در ردیف خود عیب‌یاب
+    let aiLastLocalIntent = null;    // W1-9: the engine's own match for the last answer (null: it asked a question)
 
     function aiNormalize(t) {
       return String(t || '')
@@ -2334,13 +2347,21 @@
     function faNum(n) { return Number(n).toLocaleString('fa-IR'); }
 
     function renderAiQuickChips(list) {
-      const wrap = document.getElementById('aiQuickChips');
+      // W1-10: the main tool's own row; the chat drawer's chips (#aiQuickChips) stay as they are
+      const wrap = document.getElementById('aiTriageChips');
       if (!wrap) return;
-      if (aiDefaultChipsHTML === null) aiDefaultChipsHTML = wrap.innerHTML;
-      if (!list) { wrap.innerHTML = aiDefaultChipsHTML; return; }
-      wrap.innerHTML = list.map(c =>
-        `<button type="button" onclick="sendQuickAiQuery('${c.q.replace(/'/g, "\\'")}')" class="whitespace-nowrap px-2.5 py-1 rounded-full bg-purple-500/10 dark:bg-purple-500/15 hover:bg-purple-500/20 text-[10px] font-semibold text-purple-600 dark:text-purple-400 transition">${c.label}</button>`
+      aiMainChipList = list || [];
+      wrap.classList.toggle('hidden', !list);
+      wrap.innerHTML = aiMainChipList.map((c, i) =>
+        `<button type="button" onclick="pickAiTriageChip(${i})" class="whitespace-nowrap px-2.5 py-1 rounded-full bg-purple-500/10 dark:bg-purple-500/15 hover:bg-purple-500/20 text-[10px] font-semibold text-purple-600 dark:text-purple-400 transition">${c.label}</button>`
       ).join('');
+    }
+
+    function pickAiTriageChip(i) {
+      const c = aiMainChipList[i], input = document.getElementById('aiProblemInput');
+      if (!c || !input) return;
+      input.value = c.q;
+      runAiTextDiagnosis();
     }
 
     /* پاسخ کوتاه مرحلهٔ قبل را به گزینهٔ درست وصل می‌کند («۲»، «بله»، «آره») */
@@ -2368,6 +2389,7 @@ ${guess ? `\n**نزدیک‌ترین احتمال از توضیح تو:** «${gu
     }
 
     function runLocalIntelligentEngine(type, userQuery, notes = "") {
+      aiLastLocalIntent = null;
       if (type === 'vision') return runLocalKnowledgeEngine(type, userQuery, notes);
 
       let text = aiNormalize(userQuery);
@@ -2400,6 +2422,7 @@ ${guess ? `\n**نزدیک‌ترین احتمال از توضیح تو:** «${gu
       }
 
       aiPendingTriage = null; aiPendingGuess = null; renderAiQuickChips(null);
+      aiLastLocalIntent = top.id;
 
       let answer = runLocalKnowledgeEngine('text', aiExpandQuery(text), notes);
       if (top.crit) {
@@ -2408,9 +2431,22 @@ ${guess ? `\n**نزدیک‌ترین احتمال از توضیح تو:** «${gu
       if (ranked[1] && ranked[1].score >= 6) {
         answer += `\n**نشانهٔ دوم ثبت شد:** نشانه‌های مربوط به «${ranked[1].title}» هم دیده می‌شود؛ همان را جدا بنویس تا راهنمای همان را بگیری.`;
       }
-      answer += '\n**قدم بعدی:** این صفحه راهنمایی عمومی ارائه می‌کند و درخواست بیرونی ارسال نمی‌کند. اگر مشکل ادامه داشت، با متخصص مورد اعتماد مشورت کنید.';
+      answer += '\nاگر با این راه‌ها حل نشد، درخواست پشتیبانی ریموت بده تا یک کارشناس کمکت کند.';
       return answer;
     }
+
+    /* F-01 / W1-10: matching on a word's left edge (so «فنش»، «هاردش» still match) with lookaheads for the near
+       misses: «آب» is not «آبی»; «بو» is not «بود»، «بوت» or «بوق». Shared by the main engine and the chat drawer. */
+    const AI_RX_L = (t) => new RegExp('(^|[^\\p{L}])' + t, 'u');
+    const AI_TERMS = {
+      bsod:    ['صفحه\\s*آبی', 'صفحهآبی', 'بلواسکرین', 'bsod', 'blue\\s*screen', 'استاپ\\s*کد', 'stop\\s*code', 'کرش', 'crash', 'ریستارت', 'restart', 'حافظه', 'مموری', 'memory', 'رم', 'ram'],
+      liquid:  ['آب(?!ی)', 'مایع', 'خیس', 'چای', 'قهوه', 'نوشیدنی', 'ریخته'],
+      burned:  ['بو(?![دتق])', 'سوخت', 'دود', 'جرقه', 'ماسفت', 'خازن'],
+      thermal: ['فن(?!ا|ل)', 'داغ', 'حرارت', 'خاموش', 'گوشت', 'تهویه'],
+      disk:    ['هارد', 'دیسک', 'کندی', 'درایو', 'اس\\s*اس\\s*دی', 'ssd', 'تیک', '۱۰۰'],
+      power:   ['تصویر', 'روشن\\s*نمی', 'بوت\\s*نمی', 'بالا\\s*نمی', 'بوق', 'شارژ', 'برق']
+    };
+    const aiHitTerms = (q, terms) => terms.some(t => AI_RX_L(t).test(q));
 
     function runLocalKnowledgeEngine(type, userQuery, notes = "") {
       const q = (userQuery + " " + notes).toLowerCase();
@@ -2431,16 +2467,8 @@ ${guess ? `\n**نزدیک‌ترین احتمال از توضیح تو:** «${gu
       /* --- F-01: تطبیق روی مرز کلمه + ترتیب اولویت درست ---
          «آب» نباید داخل «آبی» پیدا شود، و «صفحه آبی»/کرش باید قبل از مایعات بررسی شود.
          فقط مرز چپِ کلمه لازم است تا پسوندهای فارسی (فنش، رمم، هاردش) هم پوشش داده شوند. */
-      const rxL = (t) => new RegExp('(^|[^\\p{L}])' + t, 'u');
-      const hit = (...terms) => terms.some(t => rxL(t).test(q));
-      const TERMS = {
-        bsod:    ['صفحه\\s*آبی', 'صفحهآبی', 'بلواسکرین', 'bsod', 'blue\\s*screen', 'استاپ\\s*کد', 'stop\\s*code', 'کرش', 'crash', 'ریستارت', 'restart', 'حافظه', 'مموری', 'memory', 'رم', 'ram'],
-        liquid:  ['آب(?!ی)', 'مایع', 'خیس', 'چای', 'قهوه', 'نوشیدنی', 'ریخته'],
-        burned:  ['بو(?!د)', 'سوخت', 'دود', 'جرقه', 'ماسفت', 'خازن'],
-        thermal: ['فن(?!ا|ل)', 'داغ', 'حرارت', 'خاموش', 'گوشت', 'تهویه'],
-        disk:    ['هارد', 'دیسک', 'کندی', 'درایو', 'اس\\s*اس\\s*دی', 'ssd', 'تیک', '۱۰۰'],
-        power:   ['تصویر', 'روشن\\s*نمی', 'بوت\\s*نمی', 'بالا\\s*نمی', 'بوق', 'شارژ', 'برق']
-      };
+      const hit = (...terms) => aiHitTerms(q, terms);
+      const TERMS = AI_TERMS;
 
       if (hit(...TERMS.bsod)) {
         return `### راهنمایی اولیه دربارهٔ صفحهٔ آبی
@@ -2512,8 +2540,8 @@ ${guess ? `\n**نزدیک‌ترین احتمال از توضیح تو:** «${gu
       } catch (err) {
         const fallbackReport = runLocalIntelligentEngine('text', userText);
         playHapticSound('success');
-        renderAiDiagnosticOutput("گزارش عیب‌یابی بر اساس شرح مشکل شما", fallbackReport, false);
-        showToast("نتیجهٔ بررسی آماده شد ✓");
+        renderAiDiagnosticOutput("گزارش عیب‌یابی بر اساس شرح مشکل شما", fallbackReport, false, { intent: aiLastLocalIntent });
+        if (!noteAiKeyRejected(err)) showToast("نتیجهٔ بررسی آماده شد ✓");
       } finally {
         if (btn) btn.disabled = false;
         if (btnText) btnText.textContent = "بررسی هوشمند مشکل ✦";
@@ -2848,11 +2876,8 @@ ${guess ? `\n**نزدیک‌ترین احتمال از توضیح تو:** «${gu
           `**توضیحات کاربر:** ${safeText(notes)}\n\n`;
       }
 
-      const modelErrorText = modelError?.message ||
-        (typeof modelError === 'string' ? modelError : 'خطای نامشخص');
       report +=
-        `**محدودیت این نتیجه:** مدل تحلیل تصویر در دسترس نبود ` +
-        `(${safeText(modelErrorText)}). ` +
+        '**محدودیت این نتیجه:** مدل تحلیل تصویر در دسترس نبود. ' +
         'OCR فقط متن را می‌خواند و تصویر را مانند مدل چندوجهی تحلیل نمی‌کند.';
 
       return report;
@@ -2971,7 +2996,7 @@ ${guess ? `\n**نزدیک‌ترین احتمال از توضیح تو:** «${gu
             { hideGeneratedBadge: true, neutralFallback: true }
           );
 
-          showToast(
+          if (!noteAiKeyRejected(err)) showToast(
             'مدل و OCR در دسترس نیستند؛ متن خطا را وارد کنید.'
           );
         } else {
@@ -2982,7 +3007,7 @@ ${guess ? `\n**نزدیک‌ترین احتمال از توضیح تو:** «${gu
             { hideGeneratedBadge: true, neutralFallback: true }
           );
 
-          showToast(
+          if (!noteAiKeyRejected(err)) showToast(
             ocrText
               ? 'متن تصویر استخراج شد؛ نتیجه محدود است.'
               : 'متن قابل‌خواندن در تصویر پیدا نشد.'
@@ -2993,6 +3018,16 @@ ${guess ? `\n**نزدیک‌ترین احتمال از توضیح تو:** «${gu
         if (btnText) btnText.innerHTML = poshIcon('camera', 'w-3.5 h-3.5') + 'بررسی عکس';
         if (spinner) spinner.classList.add("hidden");
       }
+    }
+
+    const AI_INTENT_SERVICE = { liquid: 'mobo', burned: 'mobo', disk: 'ssd', thermal: 'thermal' };
+    function aiLiveTextService(t) {
+      const w = re => AI_RX_L('(?:' + re + ')').test(t);
+      if (w('بحرانی|سوختن')) return 'mobo';
+      if (w('SSD|هارد')) return 'ssd';
+      if (w('(?:رم|RAM)(?!\\p{L})')) return 'ram';
+      if (w('داغ|حرارت')) return 'thermal';
+      return null;
     }
 
     function renderAiDiagnosticOutput(headline, aiRawText, isLiveAi = false, options = {}) {
@@ -3020,18 +3055,20 @@ ${guess ? `\n**نزدیک‌ترین احتمال از توضیح تو:** «${gu
       let urgencyText = "راهنمایی اولیه؛ نتیجه نیازمند بررسی است";
       let urgencyClass = "text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-purple-500/10 text-purple-600 dark:text-purple-400 mb-2 inline-block";
 
-      if (options.neutralFallback) {
-        // OCR alone cannot support a component/service recommendation.
+      // W1-9: a local answer carries the engine's own match (options.intent); live model text is matched on whole
+      // words (`includes("رم")` matched «نرم‌افزار» and «گرما»). OCR alone cannot support a recommendation.
+      const service = options.neutralFallback ? null : isLiveAi ? aiLiveTextService(aiRawText) : (AI_INTENT_SERVICE[options.intent] || null);
+      if (!service) {
         latestAiRecommendedService = "other";
-      } else if (aiRawText.includes("بحرانی") || aiRawText.includes("سوختن") || aiRawText.includes("مادربرد")) {
+      } else if (service === "mobo") {
         urgencyText = "بحرانی - توقف کامل عملکرد سیستم";
         urgencyClass = "text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-rose-500/10 text-rose-500 mb-2 inline-block";
         latestAiRecommendedService = "mobo";
-      } else if (aiRawText.includes("SSD") || aiRawText.includes("هارد")) {
+      } else if (service === "ssd") {
         urgencyText = "گلوگاه ذخیره‌سازی و خطر از دست رفتن اطلاعات";
         urgencyClass = "text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-amber-500/10 text-amber-500 mb-2 inline-block";
         latestAiRecommendedService = "ssd";
-      } else if (aiRawText.includes("رم") || aiRawText.includes("RAM")) {
+      } else if (service === "ram") {
         urgencyText = "ناپایداری ماژول حافظهٔ رم";
         urgencyClass = "text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-blue-500/10 text-blue-500 mb-2 inline-block";
         latestAiRecommendedService = "ram";
@@ -3834,6 +3871,7 @@ ${guess ? `\n**نزدیک‌ترین احتمال از توضیح تو:** «${gu
         playHapticSound('success');
 
         const fallbackReply = generateSmartHardwareAdvisorReply(userMsg);
+        noteAiKeyRejected(err);
 
         aiChatHistory.push({
           role: "model",
@@ -3898,12 +3936,12 @@ ${guess ? `\n**نزدیک‌ترین احتمال از توضیح تو:** «${gu
       }
 
       // 2. Emergency & Physical Hazards (Abnormal Scenarios)
-      if (m.includes("آب") || m.includes("چای") || m.includes("قهوه") || m.includes("مایع") || m.includes("خیس") || m.includes("شربت")) {
+      if (aiHitTerms(m, AI_TERMS.liquid.concat('شربت'))) {   // W1-10: «آبی» is not water
         return `⛔ **اقدام احتیاطی در صورت نفوذ مایعات:**
 دستگاه را خاموش و از برق جدا کنید؛ دوباره روشن یا شارژ نکنید. از سشوار، گرما و برنج استفاده نکنید. برای بررسی ایمن با متخصص مورد اعتماد مشورت کنید.`;
       }
 
-      if (m.includes("بو") || m.includes("سوخت") || m.includes("دود") || m.includes("جرقه") || m.includes("آتش") || m.includes("سیم سوخته")) {
+      if (aiHitTerms(m, AI_TERMS.burned.concat('آتش'))) {     // W1-10: «بوت»/«بوق» are not a smell
         return `⚠️ **اقدام احتیاطی در صورت دود، جرقه یا بوی سوختگی:**
 اگر انجام آن بی‌خطر است، برق دستگاه را قطع کنید و از استفادهٔ دوباره خودداری کنید. علت از روی این نشانه‌ها مشخص نیست؛ برای بررسی ایمن از متخصص واجد شرایط کمک بگیرید.`;
       }
@@ -4887,7 +4925,7 @@ ${guess ? `\n**نزدیک‌ترین احتمال از توضیح تو:** «${gu
 other: { name: "کار دیگر", type: "توضیح تو" }
     };
 
-    let selectedBookingServiceIds = new Set(["ssd"]);
+    let selectedBookingServiceIds = new Set();
     let selectedBookingDateStr = "";
     let selectedBookingTimeStr = "۱۰:۰۰ الی ۱۳:۰۰";
 
@@ -4911,9 +4949,9 @@ other: { name: "کار دیگر", type: "توضیح تو" }
       initBookingCalendar();
       goToBookingStep(1);
 
-      if (preselectedServiceKey && SERVICES_CATALOG[preselectedServiceKey]) {
-        selectedBookingServiceIds = new Set([preselectedServiceKey]);
-      }
+      // W1-11: without a service (hero Wi-Fi step, general «رزرو نوبت حضوری» buttons) nothing is preselected
+      selectedBookingServiceIds = preselectedServiceKey && SERVICES_CATALOG[preselectedServiceKey]
+        ? new Set([preselectedServiceKey]) : new Set();
       syncOtherServiceField();
       updateBookingServiceCardsUI();
     }
@@ -5412,7 +5450,7 @@ other: { name: "کار دیگر", type: "توضیح تو" }
       if (successCode) successCode.textContent = result.code;
       document.getElementById('bookSuccessPanel').classList.toggle('hidden', !result.newPanel);
       if (successName) successName.textContent = clientName;
-      if (successCount) successCount.textContent = `${selectedBookingServiceIds.size} مورد`;
+      if (successCount) successCount.textContent = `${faNum(selectedBookingServiceIds.size)} مورد`;
       if (successTime) successTime.textContent = `${selectedBookingDateStr} — زمان پیشنهادی`;
       if (successLine) successLine.textContent = visitChoice === 'visit'
         ? 'کارشناس برای قطعی کردن زمان و نشانی با تو تماس می‌گیرد.'
@@ -5425,13 +5463,20 @@ other: { name: "کار دیگر", type: "توضیح تو" }
 
     function updateAiKeySettingsStatus() {
       const input = document.getElementById("userCustomApiKeyInput");
-      const statusText = document.getElementById("apiKeyStatusText");
       const migrationNotice = document.getElementById("legacyApiKeyMigrationNotice");
       if (input) input.value = "";
       if (migrationNotice) migrationNotice.classList.toggle("hidden", !legacyGeminiKeyPendingRemoval);
+      renderAiKeyStatus();
+    }
+
+    function renderAiKeyStatus() {
+      const statusText = document.getElementById("apiKeyStatusText");
       if (!statusText) return;
 
-      if (sessionGeminiApiKey) {
+      if (sessionGeminiApiKey && aiKeyRejected) {
+        statusText.textContent = "کلید پذیرفته نشد";
+        statusText.className = "text-rose-500 dark:text-rose-400 font-bold";
+      } else if (sessionGeminiApiKey) {
         statusText.textContent = "کلید Gemini فعال است (تا بستن صفحه)";
         statusText.className = "text-brand-blue font-bold";
       } else if (legacyGeminiKeyPendingRemoval) {
@@ -5468,6 +5513,7 @@ other: { name: "کار دیگر", type: "توضیح تو" }
       const input = document.getElementById("userCustomApiKeyInput");
       const val = input ? input.value.trim() : "";
       sessionGeminiApiKey = val;
+      aiKeyRejected = false;
       updateAiKeySettingsStatus();
       if (val) {
         showToast("کلید ذخیره شد؛ با بستن یا بارگذاری دوبارهٔ صفحه پاک می‌شود.");
