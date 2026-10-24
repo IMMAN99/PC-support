@@ -68,7 +68,10 @@ rep('''    async function apiCall(path, body) {
        (no dead links). */
     const PORTAL_BASE = (function () {
       const c = window.POSHTIBAN_CONFIG;
-      if (c && typeof c.portalBase === 'string') return c.portalBase.replace(/\\/$/, '');
+      if (c && typeof c.portalBase === 'string') {
+        const v = c.portalBase.replace(/\\/$/, '');   // only http(s) addresses; '' = same site, meaningless on file://
+        return /^https?:\\/\\//.test(v) || (v === '' && /^https?:$/.test(location.protocol)) ? v : null;
+      }
       return /^https?:$/.test(location.protocol) && /^(127\\.0\\.0\\.1|localhost)$/.test(location.hostname) ? 'http://127.0.0.1:5173' : null;
     })();
     async function apiCall(path, body) {

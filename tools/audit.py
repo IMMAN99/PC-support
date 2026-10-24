@@ -2571,7 +2571,7 @@ async def main():
             API.update(customer=customer, mode="ok")
             c = await b.new_context(viewport={"width": width, "height": height}, color_scheme=scheme, reduced_motion="reduce",
                                     is_mobile=phone, has_touch=phone)
-            cfg = f"apiBase: '{API_BASE}'" + (f", portalBase: '{portal}'" if portal else "")
+            cfg = f"apiBase: '{API_BASE}'" + (f", portalBase: '{portal}'" if portal is not None else "")
             await c.add_init_script(f"window.POSHTIBAN_CONFIG = {{ {cfg} }};")
             await c.route(API_BASE + "/**", api_route)
             await c.route(PORTAL + "/**", lambda r: r.fulfill(status=200, content_type="text/html", body="<title>portal</title>"))
@@ -2690,10 +2690,12 @@ async def main():
         async def l04():
             seen = {}
             html_text = OFFLINE_HTML.read_text(encoding="utf-8")
-            for case, width, phone, url in (("file-desktop", 1280, False, None), ("file-phone", 390, True, None),
-                                            ("unknown-host", 1280, False, "http://example.test/")):
+            # pv: portalBase in the config — None (unset), "" (same site, meaningless on file://), or a non-http scheme
+            for case, width, phone, url, pv in (("file-desktop", 1280, False, None, None), ("file-phone", 390, True, None, None),
+                                                ("unknown-host", 1280, False, "http://example.test/", None),
+                                                ("file-empty", 1280, False, None, ""), ("bad-scheme", 1280, False, None, "javascript:alert(1)")):
                 for cust in (None, {"phone": "09120000001", "name": ""}):
-                    c, lp = await l_ctx(width, 844, phone=phone, portal=None, customer=cust)
+                    c, lp = await l_ctx(width, 844, phone=phone, portal=pv, customer=cust)
                     if url:
                         await c.route(url + "**", lambda r: r.fulfill(status=200, content_type="text/html", body=html_text))
                         await lp.goto(url, wait_until="load"); await lp.wait_for_timeout(700)
@@ -2706,7 +2708,7 @@ async def main():
                     seen[f"{case}/{'in' if cust else 'out'}"] = (found, paths, present)   # present: the items exist, hidden
                     await c.close()
             return all(not f and not p and pr for f, p, pr in seen.values()), f"{seen}"
-        await l_check("L-04  بدون portalBase (باز کردن به‌صورت فایل، و نشانی ناشناس روی http): عنصرها در صفحه‌اند ولی هیچ «ورود»، «ورود مشتری/کارشناس»، «پنل من» یا «همکاری با ما» دیده نمی‌شود، در دسکتاپ و گوشی، با و بدون ورود مشتری", l04)
+        await l_check("L-04  بدون portalBase درست (باز کردن به‌صورت فایل، نشانی ناشناس روی http، portalBase خالی روی فایل، یا نشانی غیر http): عنصرها در صفحه‌اند ولی هیچ «ورود»، «ورود مشتری/کارشناس»، «پنل من» یا «همکاری با ما» دیده نمی‌شود، در دسکتاپ و گوشی، با و بدون ورود مشتری", l04)
 
         async def l05():
             res = {}
