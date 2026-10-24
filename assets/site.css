@@ -464,10 +464,16 @@ html.dark [role="dialog"] p[role="alert"] { color: #FDA4AF; }
 a.pp-hdr-link { text-decoration: none; }
 .pp-login { position: relative; display: inline-flex; align-items: center; flex: none; }
 .pp-login-menu { position: absolute; top: calc(100% + 6px); inset-inline-start: 0; z-index: 45; min-width: 200px; display: flex; flex-direction: column; padding: 6px; border-radius: 14px; background: var(--frame2); border: 1px solid var(--frame-line); box-shadow: 0 18px 40px -16px rgba(0,0,0,.6); }
-.pp-login-menu a { display: flex; align-items: center; min-height: 44px; padding: 0 12px; border-radius: 10px; color: #FFFFFF; text-decoration: none; font-size: 14px; font-weight: 700; white-space: nowrap; }
-.pp-login-menu a:hover { background: var(--frame); color: #FFB38A; }
+.pp-login-menu a, .pp-login-menu button { display: flex; align-items: center; min-height: 44px; padding: 0 12px; border-radius: 10px; color: #FFFFFF; text-decoration: none; font-size: 14px; font-weight: 700; white-space: nowrap; }
+.pp-login-menu button { width: 100%; border: 0; background: transparent; font-family: inherit; text-align: start; cursor: pointer; }
+.pp-login-menu a:hover, .pp-login-menu button:hover { background: var(--frame); color: #FFB38A; }
 .pp-login-menu a.pp-login-sub { margin-top: 4px; border-top: 1px solid var(--frame-line); border-radius: 0 0 10px 10px; font-size: 13px; font-weight: 600; color: var(--frame-ink); }
 .pp-login-menu a.pp-login-sub:hover { color: #FFFFFF; }
+/* a signed-in customer's name in the header button: it takes the room the bar has left and is cut with an ellipsis, so a long name never widens the bar */
+.pp-login { flex: 0 1 auto; min-width: 44px; }
+#loginBtn .pp-hdr-label { max-width: 11em; overflow: hidden; text-overflow: ellipsis; }
+@media (min-width: 1101px) { #loginBtn { min-width: 0; max-width: 100%; justify-content: center; } }
+.pp-menu-name { padding: 12px 4px 4px; color: var(--frame-ink); font-size: 14px; font-weight: 600; overflow-wrap: anywhere; }
 /* the extra header button needs a little room: tighter link gaps at 1181–1260 px, tighter bar gaps at 901–1000 px keep the bar inside the screen */
 @media (min-width: 1181px) and (max-width: 1260px) { .pp-nav { gap: 14px; } }
 @media (min-width: 901px) and (max-width: 1000px) { .pp-hdr-bar { gap: 8px; } .pp-nav { gap: 10px; } }

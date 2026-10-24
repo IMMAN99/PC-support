@@ -480,13 +480,12 @@
         <button type="button" id="loginBtn" class="pp-hdr-link" aria-expanded="false" aria-controls="loginMenu" aria-label="ورود" data-portal onclick="toggleLoginMenu()">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true" focusable="false"><circle cx="12" cy="8" r="3.6"></circle><path d="M4.8 20c.6-3.8 3.6-6 7.2-6s6.6 2.2 7.2 6"></path></svg><span class="pp-hdr-label">ورود</span>
         </button>
-        <a id="panelLink" class="pp-hdr-link" aria-label="پنل من" data-portal hidden>
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true" focusable="false"><circle cx="12" cy="8" r="3.6"></circle><path d="M4.8 20c.6-3.8 3.6-6 7.2-6s6.6 2.2 7.2 6"></path></svg><span class="pp-hdr-label">پنل من</span>
-        </a>
         <div id="loginMenu" class="pp-login-menu" role="group" aria-label="ورود" data-portal hidden>
-          <a id="loginCustomer">ورود مشتری</a>
-          <a id="loginTech">ورود کارشناس</a>
-          <a id="loginJoin" class="pp-login-sub">همکاری با ما</a>
+          <a id="loginCustomer" data-portal>ورود مشتری</a>
+          <a id="loginTech" data-portal>ورود کارشناس</a>
+          <a id="loginJoin" class="pp-login-sub" data-portal>همکاری با ما</a>
+          <a id="menuPanel" data-portal hidden>پنل من</a>
+          <button type="button" id="menuSignOut" data-portal hidden onclick="signOutCustomer()">خروج</button>
         </div>
       </div>
       <button type="button" class="pp-hdr-link pp-desk" data-feature="credits" onclick="openWalletModal()">اعتبار و کیف پول</button>
@@ -513,9 +512,11 @@
       <button type="button" class="pp-menu-link" onclick="closeMobileMenu(); openTrackingModal();">پیگیری درخواست<span aria-hidden="true">←</span></button>
       <button type="button" class="pp-menu-link" onclick="closeMobileMenu(); toggleAiDrawer(true);">مشاور هوشمند فنی<span aria-hidden="true">←</span></button>
       <button type="button" class="pp-menu-link" data-feature="credits" onclick="closeMobileMenu(); openWalletModal();">اعتبار و کیف پول<span aria-hidden="true">←</span></button>
+      <div id="drawerName" class="pp-menu-name" data-portal hidden></div>
       <a id="drawerLoginCustomer" class="pp-menu-link" data-portal hidden onclick="closeMobileMenu()">ورود مشتری<span aria-hidden="true">←</span></a>
       <a id="drawerLoginTech" class="pp-menu-link" data-portal hidden onclick="closeMobileMenu()">ورود کارشناس<span aria-hidden="true">←</span></a>
       <a id="drawerPanel" class="pp-menu-link" data-portal hidden onclick="closeMobileMenu()">پنل من<span aria-hidden="true">←</span></a>
+      <button type="button" id="drawerSignOut" class="pp-menu-link" data-portal hidden onclick="closeMobileMenu(); signOutCustomer()">خروج<span aria-hidden="true">←</span></button>
       <a id="drawerJoin" class="pp-menu-link" data-portal hidden onclick="closeMobileMenu()">همکاری با ما<span aria-hidden="true">←</span></a>
       <div class="pp-menu-foot">
         <span><span id="drawerPresenceDot" class="pp-dot" data-state="unknown" aria-hidden="true"></span><span id="drawerPresenceLine">وضعیت کارشناس‌ها فعلاً معلوم نیست</span></span>
@@ -4462,37 +4463,67 @@ ${guess ? `\n**نزدیک‌ترین احتمال از توضیح تو:** «${gu
       if (fullName && fullName !== customerSession.phone)
         ['remoteNameInput', 'bookNameInput'].forEach(id => { const e = document.getElementById(id); if (e && !e.value.trim()) e.value = fullName; });
     }
-    /* L: login items. A signed-in customer sees «پنل من» instead of the two login entries; «همکاری با ما» stays.
-       The menu is a light disclosure (not a dialog): Esc, an outside click or choosing an item closes it. */
+    /* L: login items. A signed-in customer's header button shows their name (or «پنل من») and its menu holds «پنل من» and «خروج»
+       instead of the login entries; in the phone menu «همکاری با ما» stays. The menu is a light disclosure (not a dialog):
+       Esc, an outside click or choosing an item closes it; with a mouse it also opens on hover and closes shortly after the pointer leaves. */
     const PORTAL_LINKS = { loginCustomer: '/customer/signin', drawerLoginCustomer: '/customer/signin', loginTech: '/signin',
-      drawerLoginTech: '/signin', loginJoin: '/signup', drawerJoin: '/signup', footJoin: '/signup', panelLink: '/customer', drawerPanel: '/customer' };
+      drawerLoginTech: '/signin', loginJoin: '/signup', drawerJoin: '/signup', footJoin: '/signup', menuPanel: '/customer', drawerPanel: '/customer' };
+    let loginHoverOpen = false, loginHoverTimer = 0;   // opened by hover (so a click keeps it open) / pending hover close
     function renderPortalLinks() {
       const on = PORTAL_BASE !== null, user = on && !!customerSession;
-      const show = { loginWrap: on, loginBtn: !user, panelLink: user, drawerLoginCustomer: !user, drawerLoginTech: !user,
-        drawerPanel: user, drawerJoin: on, footJoin: on };
+      const given = user ? String(customerSession.name || '').trim() : '';
+      const name = given && given !== customerSession.phone ? given : '';   // the server's temporary name is the number itself
+      const label = user ? name || 'پنل من' : 'ورود';
+      const btn = document.getElementById('loginBtn');
+      if (btn) { btn.setAttribute('aria-label', label); btn.querySelector('.pp-hdr-label').textContent = label; }
+      const menuEl = document.getElementById('loginMenu');
+      if (menuEl) menuEl.setAttribute('aria-label', label);
+      const dn = document.getElementById('drawerName');
+      if (dn) dn.textContent = name;
+      const show = { loginWrap: on, loginBtn: on, loginCustomer: !user, loginTech: !user, loginJoin: !user, menuPanel: user, menuSignOut: user,
+        drawerName: !!name, drawerLoginCustomer: !user, drawerLoginTech: !user, drawerPanel: user, drawerSignOut: user, drawerJoin: on, footJoin: on };
       for (const id in show) { const el = document.getElementById(id); if (el) el.hidden = !(on && show[id]); }
       if (on) for (const id in PORTAL_LINKS) { const a = document.getElementById(id); if (a) a.href = PORTAL_BASE + PORTAL_LINKS[id]; }
       closeLoginMenu();
     }
     function closeLoginMenu(focusBack) {
       const btn = document.getElementById('loginBtn'), menu = document.getElementById('loginMenu');
+      clearTimeout(loginHoverTimer);
+      loginHoverOpen = false;
       if (!btn || !menu || menu.hidden) return;
       menu.hidden = true;
       btn.setAttribute('aria-expanded', 'false');
       if (focusBack === true) btn.focus();
     }
+    function openLoginMenu() {
+      document.getElementById('loginMenu').hidden = false;
+      document.getElementById('loginBtn').setAttribute('aria-expanded', 'true');
+    }
     function toggleLoginMenu() {
       const menu = document.getElementById('loginMenu');
-      if (!menu.hidden) return closeLoginMenu();
-      menu.hidden = false;
-      document.getElementById('loginBtn').setAttribute('aria-expanded', 'true');
+      if (!menu.hidden) {
+        if (loginHoverOpen) { loginHoverOpen = false; clearTimeout(loginHoverTimer); return; }   // the hover already opened it: the click keeps it
+        return closeLoginMenu();
+      }
+      openLoginMenu();
     }
     function initLoginMenu() {
       renderPortalLinks();
       const wrap = document.getElementById('loginWrap');
       if (!wrap) return;
       document.addEventListener('click', e => { if (!wrap.contains(e.target)) closeLoginMenu(); });
-      wrap.addEventListener('click', e => { if (e.target.closest('#loginMenu a')) closeLoginMenu(); });
+      wrap.addEventListener('click', e => { const it = e.target.closest('#loginMenu a, #loginMenu button'); if (it) closeLoginMenu(it.tagName === 'BUTTON'); });   // «خروج» hides itself: focus goes back to the button
+      const fine = matchMedia('(hover: hover) and (pointer: fine)');
+      wrap.addEventListener('mouseenter', () => {
+        clearTimeout(loginHoverTimer);
+        if (!fine.matches || !document.getElementById('loginMenu').hidden) return;
+        openLoginMenu();
+        loginHoverOpen = true;
+      });
+      wrap.addEventListener('mouseleave', () => {
+        clearTimeout(loginHoverTimer);
+        if (loginHoverOpen) loginHoverTimer = setTimeout(() => closeLoginMenu(), 250);
+      });
       wrap.addEventListener('focusout', e => { if (e.relatedTarget && !wrap.contains(e.relatedTarget)) closeLoginMenu(); });
       document.addEventListener('keydown', e => { if (e.key === 'Escape') closeLoginMenu(true); });
     }
