@@ -46,7 +46,8 @@ rep('''  </main>
 
 # ---------------- hardening ----------------
 rep('''    let sessionGeminiApiKey = "";
-''', '''    // The visitor's own AI key lives only in this closure: memory-only, never stored or logged, not a page global.
+''', '''    // The visitor's own AI key lives only in this closure: memory-only, never stored or logged, not a window property. Other scripts on this page can still reach it
+    // (e.g. via getEffectiveApiKey), so third-party scripts must be pinned or self-hosted before going online (W1-18).
     const aiSessionKey = (() => { let key = ""; return { get: () => key, set: v => { key = v; } }; })();
 ''')
 rep('''      return sessionGeminiApiKey;
@@ -69,7 +70,7 @@ rep('''    function playHapticSound(type = 'click') {
         const AudioCtx = window.AudioContext || window.webkitAudioContext;
         if (!AudioCtx) return;
         const ctx = hapticCtx || (hapticCtx = new AudioCtx());
-        if (ctx.state === 'suspended') ctx.resume();
+        if (ctx.state !== 'running') ctx.resume();   // iOS can also report 'interrupted'
 ''')
 
 # ---------------- F-e: what counts as a rejected key ----------------
