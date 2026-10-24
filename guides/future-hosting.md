@@ -41,6 +41,7 @@ These are small, but each one needs testing. **None is done yet.**
 | `BETTER_AUTH_URL` | `http://127.0.0.1:3000` | The real `https://` address. Sign-in cookies then become secure-only. **Verify** after the switch |
 | SMS and email | Written to the dev outbox | Sent through the providers from H-4/H-5 |
 | Website → API address | Same origin through `preview_server.py` | Same origin through the reverse proxy (preferred), or `POSHTIBAN_API_BASE` at build time |
+| Website → portal address (login menu) | Default `http://127.0.0.1:5173` when the site runs on `127.0.0.1`/`localhost` | Set `portalBase` in `window.POSHTIBAN_CONFIG` (the build script writes only `apiBase` today). Without it the login, «پنل من» and «همکاری با ما» items stay hidden |
 | Portal → API address | Vite forwards `/api` | The reverse proxy forwards `/api` |
 | One site for sign-in | Website, portal and API on different local ports (cookies are shared between ports on `127.0.0.1`) | Website, portal and `/api` on **one domain** (or sub-domains of one parent domain with a cookie domain setting), so one customer sign-in covers the website and the portal. Decide the layout in H-3; then test sign-in on the website and the portal together |
 | Security headers | API: `nosniff`; local servers only | Proxy adds HTTPS-only (HSTS), frame and content-security headers |

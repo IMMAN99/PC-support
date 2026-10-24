@@ -457,3 +457,17 @@ html.dark [role="dialog"] p[role="alert"] { color: #FDA4AF; }
   #aiTabs { display: flex; flex-direction: column; width: 100%; }
   #aiTabs [role="tab"] { display: flex; justify-content: center; align-items: center; }
 }
+
+/* ---------- LOGIN: «ورود» menu in the header, phone-menu rows, footer link (approved 2026-10-24) ----------
+   The header and menu sit on the navy frame in both themes, so the frame tokens carry the contrast. */
+[data-portal][hidden] { display: none !important; }
+a.pp-hdr-link { text-decoration: none; }
+.pp-login { position: relative; display: inline-flex; align-items: center; flex: none; }
+.pp-login-menu { position: absolute; top: calc(100% + 6px); inset-inline-start: 0; z-index: 45; min-width: 200px; display: flex; flex-direction: column; padding: 6px; border-radius: 14px; background: var(--frame2); border: 1px solid var(--frame-line); box-shadow: 0 18px 40px -16px rgba(0,0,0,.6); }
+.pp-login-menu a { display: flex; align-items: center; min-height: 44px; padding: 0 12px; border-radius: 10px; color: #FFFFFF; text-decoration: none; font-size: 14px; font-weight: 700; white-space: nowrap; }
+.pp-login-menu a:hover { background: var(--frame); color: #FFB38A; }
+.pp-login-menu a.pp-login-sub { margin-top: 4px; border-top: 1px solid var(--frame-line); border-radius: 0 0 10px 10px; font-size: 13px; font-weight: 600; color: var(--frame-ink); }
+.pp-login-menu a.pp-login-sub:hover { color: #FFFFFF; }
+/* the extra header button needs a little room: tighter link gaps at 1181–1260 px, tighter bar gaps at 901–1000 px keep the bar inside the screen */
+@media (min-width: 1181px) and (max-width: 1260px) { .pp-nav { gap: 14px; } }
+@media (min-width: 901px) and (max-width: 1000px) { .pp-hdr-bar { gap: 8px; } .pp-nav { gap: 10px; } }

@@ -23,6 +23,7 @@ def note(label, detail):
 
 # ---------- S5: mocked public API (the real one is tested in backend/test and tools/site_e2e.py) ----------
 API_BASE = "http://api.test"
+PORTAL = "http://portal.test"   # L: the login menu links to the portal; a trailing slash in the setting must be stripped
 PRIVACY_LINE = "اطلاعاتت فقط برای پیگیری همین درخواست استفاده می‌شود و ۱۲ ماه بعد از پایان کار پاک می‌شود."
 # B: the mock models the customer session itself (api.test is cross-origin, so no cookie flows there).
 # "customer" is the signed-in customer or None; the main page starts signed in so the older form checks keep
@@ -2543,6 +2544,197 @@ async def main():
               "M1-04  برچسب «بررسی هوشمند مشکلت» و نقطهٔ چشمک‌زن از سرِ کارت هوشمند برداشته شده؛ تیتر مانده",
               " · ".join(f"{k}: label={r['hasLabel']} ping={r['ping']} heading={r['heading']}" for k, r in m1.items()))
 
+        # ==================== L — login menu for customers and technicians (approved 2026-10-24) ====================
+        LOGIN_ITEMS = [("ورود مشتری", "/customer/signin"), ("ورود کارشناس", "/signin"), ("همکاری با ما", "/signup")]
+        LOGIN_TEXTS = ["ورود", "ورود مشتری", "ورود کارشناس", "همکاری با ما", "پنل من"]
+        # every visible element whose own text is one of the new labels (leaf text), with its link target
+        SHOW_L = """([texts, root]) => [...document.querySelectorAll((root || 'body') + ' *')].filter(e => {
+            const own = [...e.childNodes].filter(n => n.nodeType === 3).map(n => n.textContent).join('').trim();
+            return texts.includes(own) && e.getClientRects().length > 0 && getComputedStyle(e).visibility !== 'hidden'
+                && !e.closest('[hidden], .hidden, [aria-hidden="true"]'); })
+            .map(e => [[...e.childNodes].filter(n => n.nodeType === 3).map(n => n.textContent).join('').trim(), e.closest('a') ? e.closest('a').getAttribute('href') : null])"""
+        BOXES = """(sel) => [...document.querySelectorAll(sel)].filter(e => e.getClientRects().length > 0).map(e => { const r = e.getBoundingClientRect(); return [e.textContent.trim(), Math.round(r.width), Math.round(r.height)]; })"""
+        CONTRAST_L = """(sels) => {
+            const parse = c => { const m = c.match(/[\\d.]+/g); return m ? m.map(Number) : [0, 0, 0, 0]; };
+            const lum = ([r, g, b]) => { const f = v => { v /= 255; return v <= .03928 ? v / 12.92 : Math.pow((v + .055) / 1.055, 2.4); }; return .2126 * f(r) + .7152 * f(g) + .0722 * f(b); };
+            const bgOf = el => { for (let e = el; e; e = e.parentElement) { const c = parse(getComputedStyle(e).backgroundColor); if (c.length === 4 && c[3] === 0) continue; if (c.length < 4 || c[3] > .95) return c; } return parse(getComputedStyle(document.body).backgroundColor); };
+            const out = [];
+            for (const sel of sels) for (const el of document.querySelectorAll(sel)) {
+                if (el.getClientRects().length === 0) continue;
+                const L1 = lum(parse(getComputedStyle(el).color)), L2 = lum(bgOf(el));
+                out.push([el.textContent.trim().slice(0, 14), +((Math.max(L1, L2) + .05) / (Math.min(L1, L2) + .05)).toFixed(2)]);
+            }
+            return out; }"""
+        LOGIN_SELS = ["#loginBtn", "#loginMenu a", "#panelLink", "#drawerLoginCustomer", "#drawerLoginTech", "#drawerPanel", "#drawerJoin", "#footJoin"]
+
+        async def l_ctx(width, height=900, phone=False, scheme="light", portal=PORTAL + "/", customer=None):
+            API.update(customer=customer, mode="ok")
+            c = await b.new_context(viewport={"width": width, "height": height}, color_scheme=scheme, reduced_motion="reduce",
+                                    is_mobile=phone, has_touch=phone)
+            cfg = f"apiBase: '{API_BASE}'" + (f", portalBase: '{portal}'" if portal else "")
+            await c.add_init_script(f"window.POSHTIBAN_CONFIG = {{ {cfg} }};")
+            await c.route(API_BASE + "/**", api_route)
+            await c.route(PORTAL + "/**", lambda r: r.fulfill(status=200, content_type="text/html", body="<title>portal</title>"))
+            pgx = await c.new_page()
+            await pgx.goto(FILE, wait_until="load"); await pgx.wait_for_timeout(700)
+            return c, pgx
+
+        async def l_check(label, fn):
+            try:
+                cond, detail = await fn()
+            except Exception as e:
+                cond, detail = False, f"error: {str(e).splitlines()[0][:200]}"
+            check(cond, label, detail)
+
+        async def l01():
+            c, lp = await l_ctx(1280)
+            st = lambda: lp.evaluate("""() => { const b = document.getElementById('loginBtn'), m = document.getElementById('loginMenu');
+                return { exp: b.getAttribute('aria-expanded'), ctl: b.getAttribute('aria-controls'), shown: m.getClientRects().length > 0,
+                         btnVisible: b.getClientRects().length > 0, text: b.textContent.trim(), name: b.getAttribute('aria-label'),
+                         menuName: m.getAttribute('aria-label'), focus: document.activeElement && document.activeElement.id }; }""")
+            s0 = await st()
+            await lp.click("#loginBtn")
+            s1 = await st()
+            items = await lp.evaluate(SHOW_L, [[t for t, _ in LOGIN_ITEMS], '#mainHeader'])
+            boxes = await lp.evaluate(BOXES, "#loginMenu a")
+            await lp.keyboard.press("Escape")
+            s2 = await st()
+            await lp.keyboard.press("Enter")                       # button is focused again: keyboard opens it
+            await lp.keyboard.press("Tab")
+            kb = await lp.evaluate("[document.getElementById('loginMenu').contains(document.activeElement), document.getElementById('loginBtn').getAttribute('aria-expanded')]")
+            await lp.keyboard.press("Escape")
+            await lp.click("#loginBtn"); await lp.click("#heroTitle")   # outside click
+            s3 = await st()
+            await lp.click("#loginBtn")
+            await lp.evaluate("document.getElementById('loginMenu').addEventListener('click', e => e.preventDefault())")
+            await lp.click("#loginMenu a")                             # choosing an item closes it
+            s4 = await st()
+            await c.close()
+            fit = []   # the bar must not overflow or clip a child at any desktop/tablet width (the button is icon-only below 1101 px)
+            for cust in (None, {"phone": "09120000001", "name": ""}):
+                c, lp = await l_ctx(1280, customer=cust)
+                for w in (1920, 1440, 1280, 1240, 1181, 1180, 1100, 1024, 960, 901):
+                    await lp.set_viewport_size({"width": w, "height": 880}); await lp.wait_for_timeout(100)
+                    r = await lp.evaluate("""() => { const bar = document.querySelector('#mainHeader .pp-hdr-bar');
+                        const kids = [...bar.children].filter(e => e.getClientRects().length > 0);
+                        const t = document.getElementById(document.getElementById('loginBtn').hidden ? 'panelLink' : 'loginBtn');
+                        return { over: bar.scrollWidth - bar.clientWidth, doc: document.documentElement.scrollWidth - innerWidth,
+                                 clipped: kids.filter(e => { const r = e.getBoundingClientRect(); return r.left < -1 || r.right > innerWidth + 1; }).length,
+                                 w: Math.round(t.getBoundingClientRect().width), h: Math.round(t.getBoundingClientRect().height),
+                                 name: t.getAttribute('aria-label'), label: t.querySelector('.pp-hdr-label').getClientRects().length > 0 }; }""")
+                    if r["over"] > 1 or r["doc"] > 1 or r["clipped"] or r["w"] < 44 or r["h"] < 44 or not r["name"] or (w > 1100 and not r["label"]):
+                        fit.append(f"{'in' if cust else 'out'}/{w}: {r}")
+                await c.close()
+            want = [(t, PORTAL + h) for t, h in LOGIN_ITEMS]
+            ok_ = (not fit and s0["btnVisible"] and s0["text"] == "ورود" and s0["name"] == "ورود" and s0["exp"] == "false" and s0["ctl"] == "loginMenu" and not s0["shown"]
+                   and s1["exp"] == "true" and s1["shown"] and s1["menuName"] == "ورود" and [tuple(i) for i in items] == want
+                   and len(boxes) == 3 and all(w >= 44 and h >= 44 for _, w, h in boxes)
+                   and s2["exp"] == "false" and not s2["shown"] and s2["focus"] == "loginBtn"
+                   and kb == [True, "true"] and s3["exp"] == "false" and not s3["shown"] and s4["exp"] == "false" and not s4["shown"])
+            return ok_, f"s0={s0} s1={s1['exp']}/{s1['shown']} items={items} fit={fit} boxes={boxes} esc={s2['exp']}/{s2['focus']} kb={kb} outside={s3['exp']} choose={s4['exp']}"
+        await l_check("L-01  ۱۲۸۰px: «ورود» منو را باز می‌کند (aria-expanded/aria-controls)، سه پیوند درست، Esc می‌بندد و فوکوس برمی‌گردد، کلیک بیرون و انتخاب گزینه می‌بندد، کیبورد کار می‌کند؛ هر گزینه ≥ ۴۴px؛ نوار هدر از ۹۰۱ تا ۱۹۲۰px (مهمان و واردشده) نمی‌برد و دکمه ≥ ۴۴px است", l01)
+
+        async def l02():
+            res = {}
+            for w in (390, 320):
+                c, lp = await l_ctx(w, 844, phone=True)
+                await lp.click("#mobileMenuBtn")
+                rows = await lp.evaluate(SHOW_L, [[t for t, _ in LOGIN_ITEMS] + ["پنل من"], '#mobileDrawer'])
+                boxes = await lp.evaluate(BOXES, "#mobileDrawer a[href*='portal.test']")
+                wrap = await lp.evaluate("document.getElementById('loginWrap').getClientRects().length")
+                side = await lp.evaluate("document.documentElement.scrollWidth - document.documentElement.clientWidth")
+                res[w] = (rows, boxes, wrap, side)
+                await c.close()
+            want = [(t, PORTAL + h) for t, h in LOGIN_ITEMS]
+            ok_ = all([tuple(r) for r in rows] == want and len(boxes) == 3 and all(h >= 44 for _, _, h in boxes) and wrap == 0 and side <= 0
+                      for rows, boxes, wrap, side in res.values())
+            return ok_, f"{res}"
+        await l_check("L-02  گوشی ۳۹۰px: منوی ☰ سه ردیف دارد با پیوند درست، هر ردیف ≥ ۴۴px، دکمهٔ هدر دسکتاپ دیده نمی‌شود؛ بدون اسکرول افقی در ۳۹۰ و ۳۲۰", l02)
+
+        async def l03():
+            out = {}
+            PANEL = [("پنل من", PORTAL + "/customer")]
+            JOIN = [("همکاری با ما", PORTAL + "/signup")]
+            async def sign_out(page):
+                await page.evaluate("openRemoteModal()")
+                await page.click("#remoteCustomerLine button")
+                await page.wait_for_timeout(500)
+                await page.keyboard.press("Escape")
+            # desktop: signed in -> «پنل من»; خروج -> «ورود»; sign in through the code popup -> «پنل من» again
+            c, lp = await l_ctx(1280, customer={"phone": "09120000001", "name": ""})
+            d1 = await lp.evaluate("[document.getElementById('loginBtn').getClientRects().length, document.getElementById('panelLink').getClientRects().length, document.getElementById('panelLink').getAttribute('href')]")
+            await sign_out(lp)
+            d2 = await lp.evaluate("[document.getElementById('loginBtn').getClientRects().length, document.getElementById('panelLink').getClientRects().length]")
+            await fill_remote(lp, "۰۹۱۲۱۱۱۲۲۳۳")
+            await lp.click("#remoteSubmitBtn")
+            await wait_js(lp, "(() => { const m = document.getElementById('phoneCodeModal'); return !!m && !m.classList.contains('hidden'); })()")
+            await lp.fill("#phoneCodeInput", API["otp"]); await lp.click("#phoneCodeSubmit")
+            await wait_js(lp, "document.getElementById('panelLink').getClientRects().length > 0")
+            d3 = await lp.evaluate("[document.getElementById('loginBtn').getClientRects().length, document.getElementById('panelLink').getClientRects().length]")
+            await c.close()
+            # phone: signed in -> «پنل من» + «همکاری با ما», no login rows; خروج -> the two login rows return
+            c, lp = await l_ctx(390, 844, phone=True, customer={"phone": "09120000001", "name": ""})
+            await lp.click("#mobileMenuBtn")
+            m1 = [tuple(r) for r in await lp.evaluate(SHOW_L, [LOGIN_TEXTS, '#mobileDrawer'])]
+            await lp.click("#mobileMenuBtn")
+            await sign_out(lp)
+            await lp.click("#mobileMenuBtn")
+            m2 = [tuple(r) for r in await lp.evaluate(SHOW_L, [LOGIN_TEXTS, '#mobileDrawer'])]
+            await c.close()
+            ok_ = (d1 == [0, 1, PORTAL + "/customer"] and d2[0] > 0 and d2[1] == 0 and d3[0] == 0 and d3[1] > 0
+                   and sorted(m1) == sorted(PANEL + JOIN)
+                   and sorted(m2) == sorted([("ورود مشتری", PORTAL + "/customer/signin"), ("ورود کارشناس", PORTAL + "/signin")] + JOIN))
+            return ok_, f"desktop signed-in={d1} after-logout={d2} after-code={d3} · phone signed-in={m1} after-logout={m2}"
+        await l_check("L-03  مشتری واردشده: هدر «پنل من» → /customer؛ منوی گوشی «پنل من» و «همکاری با ما» بدون دو ردیف ورود؛ بعد از «خروج» برمی‌گردد به «ورود»؛ بعد از ورود با پنجرهٔ کد دوباره «پنل من»", l03)
+
+        async def l04():
+            seen = {}
+            html_text = OFFLINE_HTML.read_text(encoding="utf-8")
+            for case, width, phone, url in (("file-desktop", 1280, False, None), ("file-phone", 390, True, None),
+                                            ("unknown-host", 1280, False, "http://example.test/")):
+                for cust in (None, {"phone": "09120000001", "name": ""}):
+                    c, lp = await l_ctx(width, 844, phone=phone, portal=None, customer=cust)
+                    if url:
+                        await c.route(url + "**", lambda r: r.fulfill(status=200, content_type="text/html", body=html_text))
+                        await lp.goto(url, wait_until="load"); await lp.wait_for_timeout(700)
+                    if phone:
+                        await lp.click("#mobileMenuBtn")
+                    found = await lp.evaluate(SHOW_L, [LOGIN_TEXTS, None])
+                    # «ورود» as a label only; and no visible link points at a portal path
+                    paths = await lp.evaluate("[...document.querySelectorAll('a[href]')].filter(a => a.getClientRects().length > 0 && /\\/(signin|signup|customer)/.test(a.getAttribute('href'))).length")
+                    present = await lp.evaluate("['loginWrap', 'loginBtn', 'panelLink', 'drawerJoin', 'footJoin'].every(id => document.getElementById(id))")
+                    seen[f"{case}/{'in' if cust else 'out'}"] = (found, paths, present)   # present: the items exist, hidden
+                    await c.close()
+            return all(not f and not p and pr for f, p, pr in seen.values()), f"{seen}"
+        await l_check("L-04  بدون portalBase (باز کردن به‌صورت فایل، و نشانی ناشناس روی http): عنصرها در صفحه‌اند ولی هیچ «ورود»، «ورود مشتری/کارشناس»، «پنل من» یا «همکاری با ما» دیده نمی‌شود، در دسکتاپ و گوشی، با و بدون ورود مشتری", l04)
+
+        async def l05():
+            res = {}
+            for scheme in ("light", "dark"):
+                c, lp = await l_ctx(1280, scheme=scheme)
+                foot = await lp.evaluate(SHOW_L, [["همکاری با ما"], "footer"])
+                fb = await lp.evaluate(BOXES, "#footJoin")
+                await lp.click("#loginBtn")
+                ratios = await lp.evaluate(CONTRAST_L, LOGIN_SELS)
+                await c.close()
+                c, lp = await l_ctx(390, 844, phone=True, scheme=scheme)
+                await lp.click("#mobileMenuBtn")
+                ratios += await lp.evaluate(CONTRAST_L, LOGIN_SELS)
+                await c.close()
+                c, lp = await l_ctx(1280, scheme=scheme, customer={"phone": "09120000001", "name": ""})
+                ratios += await lp.evaluate(CONTRAST_L, LOGIN_SELS)
+                await c.close()
+                c, lp = await l_ctx(390, 844, phone=True, scheme=scheme, customer={"phone": "09120000001", "name": ""})
+                await lp.click("#mobileMenuBtn")
+                ratios += await lp.evaluate(CONTRAST_L, LOGIN_SELS)
+                await c.close()
+                res[scheme] = (foot, fb, ratios)
+            ok_ = all([tuple(f) for f in foot] == [("همکاری با ما", PORTAL + "/signup")] and len(fb) == 1 and fb[0][2] >= 44
+                      and len(ratios) >= 14 and all(r >= 4.5 for _, r in ratios) for foot, fb, ratios in res.values())
+            return ok_, f"footer={[r[0] for r in res.values()][0]} min={ {k: min(r for _, r in v[2]) for k, v in res.items()} } n={ {k: len(v[2]) for k, v in res.items()} }"
+        await l_check("L-05  پایین صفحه «همکاری با ما» → /signup (۴۴px)؛ تضاد همهٔ موارد تازه (هدر، منو، ردیف‌های گوشی، «پنل من»، پایین صفحه) ≥ ۴٫۵:۱ در تم روشن و تیره", l05)
+        API.update(customer={"phone": "09121234567", "name": ""}, mode="ok", otp_mode="ok", verify_mode="ok")
+
         await b.close()
 
         # ---------- wording guard: reject specific around-the-clock claims, keep neutral disclosures ----------
@@ -2574,15 +2766,16 @@ async def main():
            "S5": {"S5-01", "S5-02", "S5-03", "S5-04", "S5-05", "S5-06", "S5-07", "S5-08"},
            "R1": {f"R1-{i:02d}" for i in range(1, 30)},
            "B": {f"B-{i:02d}" for i in range(1, 7)},
-           "M1": {f"M1-{i:02d}" for i in range(1, 5)}}
+           "M1": {f"M1-{i:02d}" for i in range(1, 5)},
+           "L": {f"L-{i:02d}" for i in range(1, 6)}}
     NAME = {"P1": "بستهٔ ۱ · درست‌کارکرد", "P2": "بستهٔ ۲ · دسترس‌پذیری",
             "P3": "بستهٔ ۳ · موبایل", "POS": "ریموت‌محوری (سیاست جدید)",
             "R2": "راند ۲ · بازخورد فروشگاه", "R3": "راند ۳ · تغییرات جدید",
             "GUARD": "نگهبان‌های رگرسیون", "S1": "S1 · سایت عمومی صادق", "S5": "S5 · اتصال سایت به سرور",
-            "R1": "R1 · طراحی تازه", "B": "B · کد پیامکی و ورود مشتری", "M1": "M1 · اصلاح‌های موبایل"}
+            "R1": "R1 · طراحی تازه", "B": "B · کد پیامکی و ورود مشتری", "M1": "M1 · اصلاح‌های موبایل", "L": "L · منوی ورود"}
 
     def pkg_of(label):
-        m = re.search(r"(M1-\d\d|B-\d\d|R1-\d\d|S5-\d\d|S1-\d\d|D-\d\d|R3-\d\d|R2-\d\d|S3-\d\d|S4-\d\d|REMOTE-\d\d|POS-\d\d|F-\d\d)", label)
+        m = re.search(r"(L-\d\d|M1-\d\d|B-\d\d|R1-\d\d|S5-\d\d|S1-\d\d|D-\d\d|R3-\d\d|R2-\d\d|S3-\d\d|S4-\d\d|REMOTE-\d\d|POS-\d\d|F-\d\d)", label)
         fid = m.group(0) if m else ""
         for k, ids in PKG.items():
             if fid in ids:
@@ -2597,7 +2790,7 @@ async def main():
     total_fail = len(bad)
     print(f"  PASS {len(ok)}   FAIL {total_fail}   INFO {len(info)}   (the list below is the to-do list)")
     print("=" * 96)
-    for key in ("M1", "B", "R1", "S5", "S1", "R3", "R2", "P1", "POS", "P2", "P3", "GUARD"):
+    for key in ("L", "M1", "B", "R1", "S5", "S1", "R3", "R2", "P1", "POS", "P2", "P3", "GUARD"):
         rows = groups.get(key, [])
         if not rows:
             continue
@@ -2610,6 +2803,6 @@ async def main():
         for x in info:
             print("  ·", x)
     print()
-    sys.exit(1 if total_fail and any(pkg_of(l) in ("P1", "POS", "GUARD", "S1", "S5", "R1", "B", "M1") for l in bad) else 0)
+    sys.exit(1 if total_fail and any(pkg_of(l) in ("P1", "POS", "GUARD", "S1", "S5", "R1", "B", "M1", "L") for l in bad) else 0)
 
 asyncio.run(main())
