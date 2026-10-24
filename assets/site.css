@@ -474,3 +474,11 @@ a.pp-hdr-link { text-decoration: none; }
 
 /* ---------- W1A: booking slot that has passed for today (approved 2026-10-24) ---------- */
 .book-time-btn:disabled { opacity: .45; cursor: not-allowed; }
+
+/* W1 group 3. The main AI tool's follow-up chips are real tap targets (the chat drawer keeps its small chips). */
+#aiTriageChips button { min-height: 44px; padding: 8px 16px; font-size: 13px; max-width: 100%; }
+/* «کلید پذیرفته نشد»: rose-500 is 3.5:1 on white and the frozen build has no dark rose-400 (same colours as the window error lines) */
+#apiKeyStatusText.text-rose-500 { color: #B91C1C; }
+html.dark #apiKeyStatusText.text-rose-500 { color: #FDA4AF; }
+/* the toast sits inside <main> now, so keep it above the windows that come later in the page */
+#toastBox { z-index: 60; }

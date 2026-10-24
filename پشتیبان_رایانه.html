@@ -1196,6 +1196,11 @@
     </div>
   </section>
 
+  <!-- Notification Toast: a status region inside the page landmark (fixed, so it still floats; site.css keeps it above the windows) -->
+  <div id="toastBox" role="status" class="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 px-5 py-2.5 rounded-full frosted-glass border border-black/10 dark:border-white/10 text-xs font-semibold text-brand-dark dark:text-white shadow-xl opacity-0 pointer-events-none transition-all duration-300">
+    پیام سایت
+  </div>
+
   </main>
 
   <!-- R1 footer (blend): navy, rounded top; brand + live badge · help links · office · back to top.
@@ -1670,13 +1675,13 @@
       <p class="text-xs text-brand-gray mt-1">کد پیگیری و ۴ رقم آخر موبایلت را وارد کن:</p>
 
       <!-- Search: code on top; last 4 digits + button below (fits a 320px phone) -->
-      <div class="mt-6 grid grid-cols-2 gap-2">
+      <form id="trackingForm" onsubmit="event.preventDefault(); searchTrackingTicket()" class="mt-6 grid grid-cols-2 gap-2">
         <input type="text" id="trackingSearchInput" aria-label="کد پیگیری" placeholder="مثلاً PC-7K3QX9" dir="ltr" autocomplete="off" class="col-span-2 w-full min-w-0 bg-brand-lightGray dark:bg-[#161617] border border-black/[0.08] dark:border-white/[0.08] rounded-2xl px-4 py-2.5 text-xs text-brand-dark dark:text-white font-mono focus:outline-none focus:border-brand-blue">
         <input type="text" id="trackingLast4Input" aria-label="۴ رقم آخر موبایل" title="۴ رقم آخر موبایل" placeholder="مثلاً ۴۵۶۷" inputmode="numeric" maxlength="4" dir="ltr" autocomplete="off" class="w-full min-w-0 bg-brand-lightGray dark:bg-[#161617] border border-black/[0.08] dark:border-white/[0.08] rounded-2xl px-3 py-2.5 text-xs text-brand-dark dark:text-white font-mono text-center focus:outline-none focus:border-brand-blue">
-        <button onclick="searchTrackingTicket()" class="px-5 py-2.5 bg-brand-blue hover:bg-brand-blueHover text-white rounded-2xl text-xs font-bold transition">
+        <button type="submit" class="px-5 py-2.5 bg-brand-blue hover:bg-brand-blueHover text-white rounded-2xl text-xs font-bold transition">
           بررسی وضعیت
         </button>
-      </div>
+      </form>
 
 
       <!-- Ticket Details Card -->
@@ -2064,7 +2069,7 @@
       <div class="mt-5 space-y-3">
         <div>
           <label for="userCustomApiKeyInput" class="block text-xs font-semibold text-neutral-800 dark:text-neutral-200 mb-1">کلید Gemini API (اختیاری):</label>
-          <input type="password" id="userCustomApiKeyInput" placeholder="AIzaSy..." dir="ltr" class="w-full bg-neutral-100 dark:bg-[#252528] border border-black/[0.08] dark:border-white/[0.08] rounded-xl px-3.5 py-2.5 text-xs text-brand-dark dark:text-white font-mono focus:outline-none focus:border-brand-blue transition">
+          <input type="password" id="userCustomApiKeyInput" autocomplete="off" spellcheck="false" placeholder="AIzaSy..." dir="ltr" class="w-full bg-neutral-100 dark:bg-[#252528] border border-black/[0.08] dark:border-white/[0.08] rounded-xl px-3.5 py-2.5 text-xs text-brand-dark dark:text-white font-mono focus:outline-none focus:border-brand-blue transition">
         </div>
 
         <div id="apiKeyStatusBadge" class="p-2.5 rounded-xl bg-black/5 dark:bg-white/5 border border-black/[0.04] dark:border-white/[0.04] text-[11px] text-brand-gray flex items-center justify-between">
@@ -2092,11 +2097,6 @@
     </div>
   </div>
 
-  <!-- Notification Toast -->
-  <div id="toastBox" class="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 px-5 py-2.5 rounded-full frosted-glass border border-black/10 dark:border-white/10 text-xs font-semibold text-brand-dark dark:text-white shadow-xl opacity-0 pointer-events-none transition-all duration-300">
-    پیام سایت
-  </div>
-
   <script>
     /* Selected Diagnostics & Vision State */
     let selectedDiagDeviceType = "لپ‌تاپ";
@@ -2107,7 +2107,8 @@
     /* Gemini API Client with Fail-Fast Local Switching */
     const GEMINI_API_KEY_STORAGE_KEY = "poshtiban_custom_api_key";
     const GEMINI_MODEL = "gemini-3-flash-preview";
-    let sessionGeminiApiKey = "";
+    // The visitor's own AI key lives only in this closure: memory-only, never stored or logged, not a page global.
+    const aiSessionKey = (() => { let key = ""; return { get: () => key, set: v => { key = v; } }; })();
     let legacyGeminiKeyPendingRemoval = false;
     let legacyGeminiKeyPromptDismissedThisPage = false;
 
@@ -2124,13 +2125,13 @@
     legacyGeminiKeyPendingRemoval = storageContainsLegacyGeminiKey();
 
     function getEffectiveApiKey() {
-      return sessionGeminiApiKey;
+      return aiSessionKey.get();
     }
 
     // W1-13: the visitor's own key was refused (AUTH_HTTP_*); cleared when a new key is saved
     let aiKeyRejected = false;
     function noteAiKeyRejected(err) {
-      if (!err || !String(err.message || '').startsWith('AUTH_HTTP_')) return false;
+      if (!err || !/^AUTH_HTTP_(400|401|403)$/.test(String(err.message || ''))) return false;
       aiKeyRejected = true;
       renderAiKeyStatus();
       showToast("کلید هوش مصنوعی پذیرفته نشد؛ فعلاً راهنمای داخلی جواب می‌دهد.");
@@ -2156,7 +2157,12 @@
           if (!response.ok) {
             // Immediate throw for Auth/Permission/Geo errors (400, 401, 403, 404): DO NOT wait 15 seconds!
             if (response.status === 400 || response.status === 401 || response.status === 403 || response.status === 404) {
-              throw new Error(`AUTH_HTTP_${response.status}`);
+              // 400 means a refused key only when the body says so (an oversized photo or a retired model also answers 400/404)
+              let keyInvalid = response.status === 401 || response.status === 403;
+              if (response.status === 400) {
+                try { keyInvalid = JSON.stringify(await response.json()).includes('API_KEY_INVALID'); } catch (_) {}
+              }
+              throw new Error(`AUTH_HTTP_${response.status}${response.status === 400 && !keyInvalid ? '_OTHER' : ''}`);
             }
             if ((response.status === 429 || response.status >= 500) && attempt < maxRetries) {
               await new Promise(res => setTimeout(res, delay));
@@ -2185,11 +2191,13 @@
     }
 
     /* Native Web Audio API Sound Generator */
+    let hapticCtx = null;   // one shared context: Safari and iPhone limit how many can be open
     function playHapticSound(type = 'click') {
       try {
         const AudioCtx = window.AudioContext || window.webkitAudioContext;
         if (!AudioCtx) return;
-        const ctx = new AudioCtx();
+        const ctx = hapticCtx || (hapticCtx = new AudioCtx());
+        if (ctx.state === 'suspended') ctx.resume();
         const osc = ctx.createOscillator();
         const gain = ctx.createGain();
         osc.connect(gain);
@@ -2353,7 +2361,7 @@
       aiMainChipList = list || [];
       wrap.classList.toggle('hidden', !list);
       wrap.innerHTML = aiMainChipList.map((c, i) =>
-        `<button type="button" onclick="pickAiTriageChip(${i})" class="whitespace-nowrap px-2.5 py-1 rounded-full bg-purple-500/10 dark:bg-purple-500/15 hover:bg-purple-500/20 text-[10px] font-semibold text-purple-600 dark:text-purple-400 transition">${c.label}</button>`
+        `<button type="button" onclick="pickAiTriageChip(${i})" class="whitespace-nowrap rounded-full bg-purple-500/10 dark:bg-purple-500/15 hover:bg-purple-500/20 font-semibold text-purple-600 dark:text-purple-400 transition">${c.label}</button>`
       ).join('');
     }
 
@@ -2361,6 +2369,7 @@
       const c = aiMainChipList[i], input = document.getElementById('aiProblemInput');
       if (!c || !input) return;
       input.value = c.q;
+      input.focus({ preventScroll: true });   // the row hides itself once the answer is shown
       runAiTextDiagnosis();
     }
 
@@ -3031,6 +3040,7 @@ ${guess ? `\n**نزدیک‌ترین احتمال از توضیح تو:** «${gu
     }
 
     function renderAiDiagnosticOutput(headline, aiRawText, isLiveAi = false, options = {}) {
+      if (isLiveAi) { aiPendingTriage = null; aiPendingGuess = null; renderAiQuickChips(null); }   // a live answer ends the local guide's question
       const reportTitle = document.getElementById("diagReportTitle");
       const reportDesc = document.getElementById("diagReportDesc");
       const badgeUrgency = document.getElementById("diagBadgeUrgency");
@@ -4496,8 +4506,16 @@ ${guess ? `\n**نزدیک‌ترین احتمال از توضیح تو:** «${gu
       let r = null;
       try { r = await apiCall('/api/auth/sign-out', {}); } catch (_) {}
       if (!r || r.status !== 200) return;   // still signed in on the server: keep showing it
+      const was = customerSession;
       customerSession = null;
       renderCustomerSession();
+      // F-a: the next person on a shared computer must not see the number and name the session filled in;
+      // anything the visitor typed themselves (a different name) stays
+      if (was) {
+        const clear = (id, same) => { const e = document.getElementById(id); if (e && same(e.value.trim())) e.value = ''; };
+        CUSTOMER_FIELDS.forEach(([id]) => clear(id, v => normalizeFaDigits(v) === was.phone));
+        ['remoteNameInput', 'bookNameInput'].forEach(id => clear(id, v => !!was.name && v === was.name));
+      }
     }
 
     /* The code popup: sends the code to the form's number; resolves true once the code signs the customer in,
@@ -4557,7 +4575,7 @@ ${guess ? `\n**نزدیک‌ترین احتمال از توضیح تو:** «${gu
       if (r && r.status === 200) {
         customerSession = { phone: st.phone, name: (r.data && r.data.user && r.data.user.name) || '' };
         renderCustomerSession();
-        return closePhoneCode(true);
+        return closePhoneCode('new');
       }
       if (r && r.status === 403) {
         // W1-1: the server also refuses a sign-in code when this browser is already signed in (another tab)
@@ -4601,8 +4619,9 @@ ${guess ? `\n**نزدیک‌ترین احتمال از توضیح تو:** «${gu
         if (r.status === 401 && r.data && r.data.message === 'PHONE_CODE_REQUIRED') {   // not signed in (or the session ended)
           customerSession = null;
           renderCustomerSession();
-          if (!(await requirePhoneCode(body.phone))) return { ok: false, message: '' };
-          newPanel = true;
+          const signedIn = await requirePhoneCode(body.phone);
+          if (!signedIn) return { ok: false, message: '' };
+          newPanel = signedIn === 'new';   // only a verify 200 in this submit made the account; a 403 meant a session already existed
           r = await apiCall('/api/requests', body);
         }
         if (r.status === 201 && r.data && /^PC-[A-Z0-9]{6}$/.test(r.data.code)) {
@@ -4947,7 +4966,7 @@ other: { name: "کار دیگر", type: "توضیح تو" }
       updateIntakeCheckboxesState();
 
       initBookingCalendar();
-      goToBookingStep(1);
+      goToBookingStep(1, true);
 
       // W1-11: without a service (hero Wi-Fi step, general «رزرو نوبت حضوری» buttons) nothing is preselected
       selectedBookingServiceIds = preselectedServiceKey && SERVICES_CATALOG[preselectedServiceKey]
@@ -5253,6 +5272,8 @@ other: { name: "کار دیگر", type: "توضیح تو" }
           // Available working day (Saturday to Wednesday within 30 days)
           const btn = document.createElement("button");
           btn.type = "button";
+          btn.setAttribute("aria-label", `${weekdayName}، ${d.toLocaleString('fa-IR')} ${JALAALI_MONTH_NAMES[calVisibleMonth]} ${calVisibleYear.toLocaleString('fa-IR').replace(/٬/g, '')}`);
+          btn.setAttribute("aria-pressed", String(!!isSelected));
           btn.onclick = () => selectCalendarDate(calVisibleYear, calVisibleMonth, d, weekdayName);
 
           if (isSelected) {
@@ -5291,6 +5312,7 @@ other: { name: "کار دیگر", type: "توضیح تو" }
       }
 
       renderCalendarDays();
+      document.querySelector('#calDaysGrid button[aria-pressed="true"]')?.focus();   // the grid was rebuilt: keep focus on the chosen day
     }
 
     function selectBookingTime(btn, timeStr, quiet) {
@@ -5302,7 +5324,7 @@ other: { name: "کار دیگر", type: "توضیح تو" }
       btn.className = "book-time-btn p-3 rounded-2xl border border-brand-blue bg-brand-blue/10 text-brand-blue text-xs font-semibold flex items-center justify-center gap-2 transition";
     }
 
-    function goToBookingStep(step) {
+    function goToBookingStep(step, keepFocus) {
       playHapticSound('click');
       document.getElementById("bookingStep1").classList.add("hidden");
       document.getElementById("bookingStep2").classList.add("hidden");
@@ -5336,6 +5358,9 @@ other: { name: "کار دیگر", type: "توضیح تو" }
         if (countSummary) countSummary.textContent = `${selectedBookingServiceIds.size.toLocaleString("fa-IR")} مورد`;
         if (priceSummary) priceSummary.textContent = "بعد از بررسی دستگاه با تو هماهنگ می‌شود";
       }
+
+      // W1-14: keyboard and screen-reader focus follows the step change (opening the window leaves it to the dialog helper)
+      if (!keepFocus && target) target.querySelector('h3')?.focus();
     }
 
     function getBookVisitChoice() {
@@ -5473,10 +5498,10 @@ other: { name: "کار دیگر", type: "توضیح تو" }
       const statusText = document.getElementById("apiKeyStatusText");
       if (!statusText) return;
 
-      if (sessionGeminiApiKey && aiKeyRejected) {
+      if (getEffectiveApiKey() && aiKeyRejected) {
         statusText.textContent = "کلید پذیرفته نشد";
         statusText.className = "text-rose-500 dark:text-rose-400 font-bold";
-      } else if (sessionGeminiApiKey) {
+      } else if (getEffectiveApiKey()) {
         statusText.textContent = "کلید Gemini فعال است (تا بستن صفحه)";
         statusText.className = "text-brand-blue font-bold";
       } else if (legacyGeminiKeyPendingRemoval) {
@@ -5512,7 +5537,7 @@ other: { name: "کار دیگر", type: "توضیح تو" }
     function saveCustomApiKey() {
       const input = document.getElementById("userCustomApiKeyInput");
       const val = input ? input.value.trim() : "";
-      sessionGeminiApiKey = val;
+      aiSessionKey.set(val);
       aiKeyRejected = false;
       updateAiKeySettingsStatus();
       if (val) {
@@ -5547,7 +5572,7 @@ other: { name: "کار دیگر", type: "توضیح تو" }
     }
 
     function clearCustomApiKey() {
-      sessionGeminiApiKey = "";
+      aiSessionKey.set("");
       const removed = removeLegacyGeminiKeyAfterConfirmation();
       const input = document.getElementById("userCustomApiKeyInput");
       if (input) input.value = "";
@@ -5879,6 +5904,7 @@ other: { name: "کار دیگر", type: "توضیح تو" }
       const successView = document.getElementById("remoteSuccessView");
       if (formView) formView.classList.add("hidden");
       if (successView) successView.classList.remove("hidden");
+      if (successView) successView.querySelector('h3')?.focus();   // W1-14: the form is gone, focus moves to the success heading
       playHapticSound("success");
       showToast("درخواستت ثبت شد ✓");
     }
@@ -5890,6 +5916,8 @@ other: { name: "کار دیگر", type: "توضیح تو" }
       const answer = btn.nextElementSibling;
       const icon = btn.querySelector(".faq-icon");
       if (!answer) return;
+      // W1-16: a toggle during the previous animation would let that animation's finish handler hide the answer again
+      if (answer._faqAnim) { answer._faqAnim.cancel(); answer._faqAnim = null; answer.style.overflow = ""; answer.style.height = ""; }
 
       const isOpen = btn.getAttribute("aria-expanded") === "true";
       const reduceMotion = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -5908,7 +5936,8 @@ other: { name: "کار دیگر", type: "توضیح تو" }
           [{ height: "0px" }, { height: target + "px" }],
           { duration: 220, easing: "ease-out" }
         );
-        anim.onfinish = () => { answer.style.overflow = ""; answer.style.height = ""; };
+        answer._faqAnim = anim;
+        anim.onfinish = () => { answer._faqAnim = null; answer.style.overflow = ""; answer.style.height = ""; };
         setState(true);
       } else {
         if (reduceMotion || typeof answer.animate !== "function") {
@@ -5920,7 +5949,9 @@ other: { name: "کار دیگر", type: "توضیح تو" }
           [{ height: current + "px" }, { height: "0px" }],
           { duration: 180, easing: "ease-in" }
         );
+        answer._faqAnim = anim;
         anim.onfinish = () => {
+          answer._faqAnim = null;
           answer.classList.add("hidden");
           answer.style.overflow = ""; answer.style.height = "";
         };
@@ -5977,6 +6008,9 @@ other: { name: "کار دیگر", type: "توضیح تو" }
           // W1-2: the code popup sits over a form; with focus outside the popup, Esc still closes only the popup
           const codeModal = document.getElementById('phoneCodeModal');
           if (codeModal && !codeModal.classList.contains('hidden')) return closePhoneCode(false);
+          // W1-15: an open dropdown in the remote form closes first; the form stays
+          const openDrop = MODAL_DROPDOWNS.find(k => { const m = document.getElementById(k + '-menu'); return m && !m.classList.contains('hidden'); });
+          if (openDrop) { closeModalDropdown(openDrop); document.getElementById(openDrop + '-trigger')?.focus(); return; }
           closeRemoteModal();
           closeBookingModal();
           closeTrackingModal();

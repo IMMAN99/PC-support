@@ -2757,7 +2757,7 @@ async def main():
             booked = await pw.evaluate("""async () => { document.getElementById('aiProblemInput').value = 'اینترنت وصل نمیشه';
                 await runAiTextDiagnosis(); bookDiagnosedIssue(); const s = [...selectedBookingServiceIds]; closeBookingModal(); return s; }""")
             await pw.evaluate(GEM_MOCK)
-            await pw.evaluate("sessionGeminiApiKey = 'W1B-TEST-KEY'")
+            await pw.evaluate("() => { openAiSettingsModal(true); document.getElementById('userCustomApiKeyInput').value = 'W1B-TEST-KEY'; saveCustomApiKey(); }")
             live = {}
             for k, t in (("soft", "احتمالاً مشکل نرم‌افزاری است؛ گرمای محیط را هم در نظر بگیرید."), ("ram", "ممکن است ماژول رم شل شده باشد."),
                          ("mobo", "از روی این نشانه نمی‌توان دربارهٔ مادربرد نظر داد."), ("ssd", "هارد را با ابزار سازنده بررسی کنید.")):
@@ -2873,6 +2873,277 @@ async def main():
                    and r["after"] == KEY_ON and r["calls"] == 3 and not r["keyStored"] and not r["keyShown"])
             return ok_, f"{r}"
         await b_check("W1B-13  کلید Gemini ردشده (۴۰۱/۴۰۳ ساختگی): هر بار یک پیام دقیق «کلید هوش مصنوعی پذیرفته نشد؛ فعلاً راهنمای داخلی جواب می‌دهد.» (متن، کشو و عکس)؛ وضعیت تنظیمات «کلید پذیرفته نشد» تا ذخیرهٔ کلید تازه؛ کلید در حافظهٔ مرورگر نمی‌ماند", w1b13)
+        API.update(customer={"phone": "09121234567", "name": ""}, mode="ok", otp_mode="ok", verify_mode="ok")
+
+        # ==================== W1C — keyboard, screen readers, hardening (Poshtiban_PC_W1_Website_Bugs_And_Golive.md, group 3) ====================
+        AXE_JS = ROOT / "portal" / "node_modules" / "axe-core" / "axe.min.js"
+        FOCUS_H3 = """sel => { const a = document.activeElement, s = document.querySelector(sel);
+            return { tag: a && a.tagName, inStep: !!(a && s && s.contains(a)), visible: !!(a && a.offsetParent !== null) }; }"""
+
+        async def w1c14():
+            c, pw = await w_page({"phone": "09121234567", "name": ""})
+            out = {}
+            await pw.evaluate("openBookingModal('ssd')")
+            await pw.wait_for_timeout(150)
+            await pw.focus("#bookingStep1 button[onclick*='goToBookingStep(2)']"); await pw.keyboard.press("Enter")
+            await pw.wait_for_timeout(100)
+            out["step2"] = await pw.evaluate(FOCUS_H3, "#bookingStep2")
+            await pw.focus("#calDaysGrid button >> nth=0"); await pw.keyboard.press("Enter")
+            await pw.wait_for_timeout(100)
+            out["day"] = await pw.evaluate("""() => { const a = document.activeElement, all = [...document.querySelectorAll('#calDaysGrid button')];
+                const pressed = all.filter(b => b.getAttribute('aria-pressed') === 'true');
+                return { inGrid: !!a && !!a.closest('#calDaysGrid') && a.tagName === 'BUTTON', isPressed: !!a && a.getAttribute('aria-pressed') === 'true',
+                         one: pressed.length === 1, n: all.length, labelled: all.every(b => (b.getAttribute('aria-label') || '').includes(JALAALI_MONTH_NAMES[calVisibleMonth])
+                           && b.hasAttribute('aria-pressed')), label: a && a.getAttribute('aria-label'), month: JALAALI_MONTH_NAMES[calVisibleMonth],
+                         badge: document.getElementById('calSelectedDateBadge').textContent.trim() }; }""")
+            await pw.focus("#bookingStep2 button[onclick='goToBookingStep(3)']"); await pw.keyboard.press("Enter")
+            await pw.wait_for_timeout(100)
+            out["step3"] = await pw.evaluate(FOCUS_H3, "#bookingStep3")
+            await pw.focus("#bookingStep3 button[onclick='goToBookingStep(2)']"); await pw.keyboard.press("Enter")
+            await pw.wait_for_timeout(100)
+            out["back"] = await pw.evaluate(FOCUS_H3, "#bookingStep2")
+            await pw.evaluate("closeBookingModal()")
+            # remote form → success view
+            await fill_remote(pw, None)
+            await pw.focus("#remoteSubmitBtn"); await pw.keyboard.press("Enter")
+            await wait_js(pw, "!document.getElementById('remoteSuccessView').classList.contains('hidden')")
+            await pw.wait_for_timeout(100)
+            out["remote"] = await pw.evaluate(FOCUS_H3, "#remoteSuccessView")
+            await c.close()
+            h3 = lambda v: v["tag"] == "H3" and v["inStep"] and v["visible"]
+            d = out["day"]
+            ok_ = (h3(out["step2"]) and h3(out["step3"]) and h3(out["back"]) and h3(out["remote"]) and d["inGrid"] and d["isPressed"] and d["one"]
+                   and d["labelled"] and d["n"] > 3 and d["month"] in (d["label"] or ""))
+            return ok_, f"{out}"
+        await b_check("W1C-14  فقط با صفحه‌کلید: «ادامه»/«بازگشت» در رزرو فوکوس را روی تیتر مرحلهٔ تازه می‌گذارد؛ بعد از انتخاب روز، همان روز فوکوس دارد، فقط یکی aria-pressed=true است و برچسب همهٔ روزها نام ماه را دارد؛ بعد از ثبت درخواست ریموت فوکوس روی تیتر موفقیت می‌رود", w1c14)
+
+        async def w1c15():
+            c, pw = await w_page({"phone": "09121234567", "name": ""})
+            await pw.evaluate("openRemoteModal()")
+            await pw.click("#remoteOsSelect-trigger")
+            open1 = await pw.evaluate("!document.getElementById('remoteOsSelect-menu').classList.contains('hidden')")
+            await pw.keyboard.press("Escape")
+            a = await pw.evaluate("""() => ({ menu: !document.getElementById('remoteOsSelect-menu').classList.contains('hidden'),
+                modal: !document.getElementById('remoteModal').classList.contains('hidden'),
+                exp: document.getElementById('remoteOsSelect-trigger').getAttribute('aria-expanded') })""")
+            await pw.keyboard.press("Escape")
+            b_ = await pw.evaluate("!document.getElementById('remoteModal').classList.contains('hidden')")
+            n = len(API["calls"])
+            await pw.evaluate("openTrackingModal()")
+            await pw.fill("#trackingSearchInput", "PC-ABC123"); await pw.fill("#trackingLast4Input", "4567")
+            await pw.focus("#trackingLast4Input"); await pw.keyboard.press("Enter")
+            await pw.wait_for_timeout(300)
+            once = API["calls"][n:].count("POST /api/requests/track")
+            form = await pw.evaluate("""() => { const f = document.getElementById('trackingSearchInput').form;
+                return { form: !!f && f.contains(document.getElementById('trackingLast4Input')), ids: !!document.getElementById('trackingModal') }; }""")
+            await pw.focus("#trackingSearchInput"); await pw.keyboard.press("Enter")
+            await pw.wait_for_timeout(300)
+            twice = API["calls"][n:].count("POST /api/requests/track")
+            await c.close()
+            ok_ = open1 and not a["menu"] and a["modal"] and a["exp"] == "false" and not b_ and once == 1 and form["form"] and twice == 2
+            return ok_, f"opened={open1} afterEsc1={a} modalAfterEsc2={b_} enterCalls={once}/{twice} form={form}"
+        await b_check("W1C-15  Esc با فهرست بازِ فرم ریموت فقط همان فهرست را می‌بندد (بار دوم خود پنجره)؛ Enter در فیلدهای پیگیری یک بار جستجو می‌کند (فیلدها داخل یک form‌اند)", w1c15)
+
+        async def w1c16():
+            fc = await b.new_context(viewport={"width": 1280, "height": 900}, reduced_motion="no-preference")
+            await fc.add_init_script(f"window.POSHTIBAN_CONFIG = {{ apiBase: '{API_BASE}' }};")
+            await fc.route(API_BASE + "/**", api_route)
+            fp = await fc.new_page(); await fp.goto(FILE, wait_until="load"); await fp.wait_for_timeout(600)
+            STATE = """() => { const b = document.querySelectorAll('button[onclick^="toggleFaq"]')[0], a = b.nextElementSibling;
+                return { exp: b.getAttribute('aria-expanded'), shown: getComputedStyle(a).display !== 'none', cls: a.classList.contains('hidden') }; }"""
+            res = []
+            for gap in (0, 40, 120):
+                for start_open in (False, True):
+                    cur = await fp.evaluate(STATE)
+                    if (cur["exp"] == "true") != start_open:
+                        await fp.evaluate("document.querySelectorAll('button[onclick^=\"toggleFaq\"]')[0].click()")
+                        await fp.wait_for_timeout(500)
+                    await fp.evaluate("""async gap => { const b = document.querySelectorAll('button[onclick^="toggleFaq"]')[0];
+                        b.click(); await new Promise(r => setTimeout(r, gap)); b.click(); }""", gap)
+                    await fp.wait_for_timeout(600)
+                    s = await fp.evaluate(STATE)
+                    res.append((gap, start_open, s["exp"], s["shown"]))
+            await fc.close()
+            ok_ = all((e == "true") == shown for _, _, e, shown in res)
+            return ok_, f"(gap, startOpen, expanded, answerShown)={res}"
+        await b_check("W1C-16  دو کلیک سریع روی پرسش متداول (با حرکت روشن، فاصلهٔ ۰/۴۰/۱۲۰ms، از حالت باز و بسته) پاسخ را پنهانِ ‌aria-expanded=true نمی‌گذارد", w1c16)
+
+        async def w1c17():
+            if not AXE_JS.exists():
+                return False, f"axe-core not found at {AXE_JS}"
+            axe = AXE_JS.read_text(encoding="utf-8")
+            rows = []
+            for scheme in ("light", "dark"):
+                for width in (390, 1280):
+                    xc = await b.new_context(viewport={"width": width, "height": 900}, reduced_motion="reduce", color_scheme=scheme)
+                    await xc.add_init_script(f"window.POSHTIBAN_CONFIG = {{ apiBase: '{API_BASE}' }};")
+                    await xc.route(API_BASE + "/**", api_route)
+                    xp = await xc.new_page(); await xp.goto(FILE, wait_until="load"); await xp.wait_for_timeout(600)
+                    await xp.evaluate(axe)
+                    v = await xp.evaluate("""async () => { const r = await axe.run(document, { runOnly: { type: 'rule', values: ['region'] } });
+                        return r.violations.flatMap(x => x.nodes.map(n => n.target.join(' '))); }""")
+                    rows.append((scheme, width, v))
+                    if scheme == "light" and width == 1280:
+                        t = await xp.evaluate("""() => { const t = document.getElementById('toastBox');
+                            return { role: t.getAttribute('role'), landmark: !!t.closest('main, header, footer, nav, aside, [role=region]') }; }""")
+                    await xc.close()
+            ok_ = all(not v for _, _, v in rows) and t["role"] == "status" and t["landmark"]
+            return ok_, f"toast={t} region violations={[(s, w, v) for s, w, v in rows if v]}"
+        await b_check("W1C-17  axe «region» روی صفحهٔ کامل (روشن و تیره، ۳۹۰ و ۱۲۸۰) خطا ندارد؛ #toastBox نقش status دارد و داخل یک نشانهٔ صفحه است", w1c17)
+
+        async def w1ch():
+            hc = await b.new_context(viewport={"width": 1280, "height": 900}, reduced_motion="reduce")
+            await hc.add_init_script(f"window.POSHTIBAN_CONFIG = {{ apiBase: '{API_BASE}' }};")
+            await hc.add_init_script("""window.__ac = 0; const Real = window.AudioContext;
+                if (Real) window.AudioContext = class extends Real { constructor(...a) { super(...a); window.__ac++; } };""")
+            await hc.route(API_BASE + "/**", api_route)
+            hp = await hc.new_page(); await hp.goto(FILE, wait_until="load"); await hp.wait_for_timeout(600)
+            r = await hp.evaluate("""() => { const before = window.__ac;
+                for (let i = 0; i < 5; i++) playHapticSound(i % 2 ? 'success' : 'click');
+                const i = document.getElementById('userCustomApiKeyInput');
+                return { before, created: window.__ac, auto: i.getAttribute('autocomplete'), spell: i.getAttribute('spellcheck'),
+                         winKey: window.sessionGeminiApiKey, lexKey: typeof sessionGeminiApiKey }; }""")
+            k = await hp.evaluate("""() => { openAiSettingsModal(true); const i = document.getElementById('userCustomApiKeyInput');
+                i.value = 'W1C-KEY'; saveCustomApiKey(); const got = getEffectiveApiKey(), st = document.getElementById('apiKeyStatusText').textContent.trim();
+                clearCustomApiKey(); return { got, st, cleared: getEffectiveApiKey() }; }""")
+            await hc.close()
+            ok_ = (r["created"] == 1 and r["auto"] == "off" and r["spell"] == "false" and r["winKey"] is None and r["lexKey"] == "undefined"
+                   and k["got"] == "W1C-KEY" and k["st"] == "کلید Gemini فعال است (تا بستن صفحه)" and k["cleared"] == "")
+            return ok_, f"{r} {k}"
+        await b_check("W1C-H  سخت‌سازی: پنج بار playHapticSound فقط یک AudioContext می‌سازد؛ فیلد کلید autocomplete=off و spellcheck=false دارد؛ کلید نشست نه روی window است و نه متغیر سراسری، ولی ذخیره/خواندن/پاک‌کردن کار می‌کند", w1ch)
+
+        async def w1cfa():
+            c, pw = await w_page({"phone": "09121234567", "name": "علی رضایی"})
+            await pw.wait_for_timeout(300)
+            FIELDS = """() => ['remotePhoneInput', 'bookPhoneInput', 'remoteNameInput', 'bookNameInput'].map(id => document.getElementById(id).value)"""
+            before = await pw.evaluate(FIELDS)
+            await pw.evaluate("signOutCustomer()")
+            await wait_js(pw, "!customerSession")
+            await pw.wait_for_timeout(100)
+            after = await pw.evaluate(FIELDS)
+            ro = await pw.evaluate("() => ['remotePhoneInput', 'bookPhoneInput'].map(id => document.getElementById(id).readOnly)")
+            await c.close()
+            c, pw = await w_page({"phone": "09121234567", "name": "علی رضایی"})
+            await pw.wait_for_timeout(300)
+            await pw.evaluate("() => { document.getElementById('remoteNameInput').value = 'نام دستی'; }")
+            await pw.evaluate("signOutCustomer()")
+            await wait_js(pw, "!customerSession")
+            await pw.wait_for_timeout(100)
+            typed = await pw.evaluate(FIELDS)
+            await c.close()
+            ok_ = (before[0] == "۰۹۱۲۱۲۳۴۵۶۷" and before[1] == "۰۹۱۲۱۲۳۴۵۶۷" and before[2] == "علی رضایی" and before[3] == "علی رضایی"
+                   and after == ["", "", "", ""] and ro == [False, False] and typed == ["", "", "نام دستی", ""])
+            return ok_, f"before={before} after={after} readOnly={ro} typedName={typed}"
+        await b_check("W1C-F  F-a: بعد از «خروج»، شماره و نامی که از نشست پر شده بودند در هر دو فرم پاک می‌شوند؛ نامی که خود بازدیدکننده نوشته بود می‌ماند", w1cfa)
+
+        async def w1cfb():
+            res = {}
+            for label, elsewhere in (("existing", True), ("new", False)):
+                c, pw = await w_page(None)
+                n = len(API["calls"])
+                await fill_remote(pw, "09121112233")
+                await pw.click("#remoteSubmitBtn")
+                await wait_js(pw, POPUP_OPEN)
+                if elsewhere:
+                    API["customer"] = {"phone": "09121112233", "name": ""}   # signed in on another tab while the popup is open
+                await pw.fill("#phoneCodeInput", "123456")
+                await pw.click("#phoneCodeSubmit")
+                await wait_js(pw, "!document.getElementById('remoteSuccessView').classList.contains('hidden')")
+                res[label] = await pw.evaluate("() => ({ view: !document.getElementById('remoteSuccessView').classList.contains('hidden'), panelHidden: document.getElementById('remoteSuccessPanel').classList.contains('hidden') })")
+                await c.close()
+            API.update(customer={"phone": "09121234567", "name": ""})
+            ok_ = res["existing"] == {"view": True, "panelHidden": True} and res["new"] == {"view": True, "panelHidden": False}
+            return ok_, f"{res}"
+        await b_check("W1C-F  F-b: «پنل تو آماده است» فقط وقتی دیده می‌شود که همین ارسال با تأیید کد (۲۰۰) حساب را ساخته باشد؛ اگر بستن پنجره به‌خاطر نشست موجود (۴۰۳) بود، دیده نمی‌شود", w1cfb)
+
+        async def w1cfc():
+            res = {}
+            for width in (1280, 390):
+                c, pw = await w_page({"phone": "09121234567", "name": ""})
+                await pw.set_viewport_size({"width": width, "height": 900})
+                await pw.evaluate(DIAG, "سیستمم یه مشکلی داره")
+                res[width] = await pw.evaluate("""() => { const m = [...document.querySelectorAll('#aiTriageChips button')].map(b => {
+                        const r = b.getBoundingClientRect(); return [Math.round(r.height), parseFloat(getComputedStyle(b).fontSize)]; });
+                    return { main: m }; }""")
+                await pw.evaluate("toggleAiDrawer(true)"); await pw.wait_for_timeout(400)
+                res[width]["drawerH"] = await pw.evaluate("Math.round(document.querySelector('#aiQuickChips button').getBoundingClientRect().height)")
+                await c.close()
+            ok_ = all(v["main"] and all(h >= 44 and f >= 13 for h, f in v["main"]) and 0 < v["drawerH"] < 44 for v in res.values())
+            return ok_, f"{res}"
+        await b_check("W1C-F  F-c: چیپ‌های ردیف عیب‌یاب اصلی دست‌کم ۴۴px بلندی و ۱۳px متن دارند (۱۲۸۰ و ۳۹۰)؛ چیپ‌های کشو همان قبلی (کوچک‌تر از ۴۴px) می‌مانند", w1cfc)
+        # ---- follow-ups from the group 2 review ----
+        async def w1c14b():
+            c, pw = await w_page({"phone": "09121234567", "name": ""})
+            await pw.evaluate(DIAG, "سیستمم یه مشکلی داره")
+            n = await pw.evaluate("document.querySelectorAll('#aiTriageChips button').length")
+            await pw.focus("#aiTriageChips button >> nth=0"); await pw.keyboard.press("Enter")
+            await wait_js(pw, "document.getElementById('aiTriageChips').classList.contains('hidden')")
+            await pw.wait_for_timeout(100)
+            f = await pw.evaluate("""() => { const a = document.activeElement;
+                return { id: a && a.id, visible: !!a && a !== document.body && a.offsetParent !== null }; }""")
+            await c.close()
+            return n >= 3 and f["visible"] and f["id"] == "aiProblemInput", f"chips={n} focus={f}"
+        await b_check("W1C-14  بعد از انتخاب یک چیپ عیب‌یاب با صفحه‌کلید، فوکوس روی کنترل دیدنی (کادر شرح مشکل) می‌ماند، نه بدن صفحه", w1c14b)
+
+        async def w1cfd():
+            c, pw = await w_page({"phone": "09121234567", "name": ""})
+            await pw.evaluate("""() => { openAiSettingsModal(true); document.getElementById('userCustomApiKeyInput').value = 'W1C-KEY'; saveCustomApiKey();
+                noteAiKeyRejected(new Error('AUTH_HTTP_401')); openAiSettingsModal(true); }""")
+            MEASURE = """() => { const el = document.getElementById('apiKeyStatusText');
+                const rgb = s => s.match(/[\\d.]+/g).slice(0, 4).map(Number);
+                const lum = ([r, g, b]) => { const f = v => { v /= 255; return v <= .03928 ? v / 12.92 : Math.pow((v + .055) / 1.055, 2.4); }; return .2126 * f(r) + .7152 * f(g) + .0722 * f(b); };
+                let bg = null; for (let e = el; e && !bg; e = e.parentElement) { const c = rgb(getComputedStyle(e).backgroundColor); if (c.length < 4 || c[3] > .95) bg = c; }
+                bg = bg || [255, 255, 255];
+                const fg = rgb(getComputedStyle(el).color), a = lum(fg), b = lum(bg);
+                return { text: el.textContent.trim(), fg, bg: bg.slice(0, 3), ratio: +((Math.max(a, b) + .05) / (Math.min(a, b) + .05)).toFixed(2) }; }"""
+            light = await pw.evaluate(MEASURE)
+            await pw.evaluate("document.documentElement.classList.add('dark')")
+            dark = await pw.evaluate(MEASURE)
+            await c.close()
+            ok_ = light["text"] == "کلید پذیرفته نشد" and light["ratio"] >= 4.5 and dark["ratio"] >= 4.5
+            return ok_, f"light={light} dark={dark}"
+        await b_check("W1C-F  F-d: وضعیت «کلید پذیرفته نشد» در تنظیمات هوش مصنوعی در حالت روشن و تیره تضاد دست‌کم ۴٫۵:۱ دارد", w1cfd)
+
+        async def w1cfe():
+            c, pw = await w_page({"phone": "09121234567", "name": ""})
+            await pw.evaluate("""() => { window.__gem = { status: 200, body: {}, calls: 0 }; const real = window.fetch;
+                window.fetch = (url, opt) => String(url).includes('generativelanguage.googleapis.com')
+                  ? (__gem.calls++, Promise.resolve({ ok: false, status: __gem.status, json: async () => __gem.body }))
+                  : real(url, opt); }""")
+            r = await pw.evaluate("""async () => { const toasts = [], real = window.showToast; window.showToast = m => { toasts.push(m); real(m); };
+                const status = () => { openAiSettingsModal(true); const t = document.getElementById('apiKeyStatusText').textContent.trim(); closeAiSettingsModal(); return t; };
+                openAiSettingsModal(true); document.getElementById('userCustomApiKeyInput').value = 'W1C-KEY'; saveCustomApiKey();
+                const KEY = 'کلید هوش مصنوعی پذیرفته نشد؛ فعلاً راهنمای داخلی جواب می‌دهد.', out = {};
+                for (const [k, st, body] of [['b400', 400, { error: { code: 400, message: 'Request payload size exceeds the limit', status: 'INVALID_ARGUMENT' } }],
+                                             ['n404', 404, { error: { code: 404, message: 'models/x is not found' } }],
+                                             ['bad400', 400, { error: { code: 400, message: 'API key not valid', details: [{ reason: 'API_KEY_INVALID' }] } }],
+                                             ['s401', 401, {}]]) {
+                  __gem.status = st; __gem.body = body; toasts.length = 0;
+                  document.getElementById('aiProblemInput').value = 'لپ‌تاپم داغ می‌کند'; await runAiTextDiagnosis();
+                  out[k] = { keyToast: toasts.includes(KEY), status: status() };
+                  if (k !== 'bad400' && k !== 's401') {} // status must stay «active»
+                  openAiSettingsModal(true); document.getElementById('userCustomApiKeyInput').value = 'W1C-KEY'; saveCustomApiKey();   // reset
+                }
+                return out; }""")
+            await c.close()
+            ON, OFF = "کلید Gemini فعال است (تا بستن صفحه)", "کلید پذیرفته نشد"
+            ok_ = (r["b400"] == {"keyToast": False, "status": ON} and r["n404"] == {"keyToast": False, "status": ON}
+                   and r["bad400"] == {"keyToast": True, "status": OFF} and r["s401"] == {"keyToast": True, "status": OFF})
+            return ok_, f"{r}"
+        await b_check("W1C-F  F-e: ۴۰۴ و ۴۰۰ بدون API_KEY_INVALID کلید را «ردشده» نشان نمی‌دهند (نه پیام، نه وضعیت)؛ ۴۰۰ با API_KEY_INVALID و ۴۰۱ همچنان نشان می‌دهند", w1cfe)
+
+        async def w1cff():
+            c, pw = await w_page({"phone": "09121234567", "name": ""})
+            await pw.evaluate(DIAG, "سیستمم یه مشکلی داره")
+            before = await pw.evaluate("!document.getElementById('aiTriageChips').classList.contains('hidden')")
+            await pw.evaluate(GEM_MOCK)
+            await pw.evaluate("() => { openAiSettingsModal(true); document.getElementById('userCustomApiKeyInput').value = 'W1C-KEY'; saveCustomApiKey(); __gem.text = 'احتمالاً مشکل نرم‌افزاری است.'; }")
+            await pw.evaluate(DIAG, "ویندوز کند شده")
+            after = await pw.evaluate("""() => ({ hidden: document.getElementById('aiTriageChips').classList.contains('hidden'),
+                n: document.querySelectorAll('#aiTriageChips button').length, pending: aiPendingTriage === null })""")
+            await c.close()
+            return before and after["hidden"] and after["n"] == 0 and after["pending"], f"before={before} after={after}"
+        await b_check("W1C-F  F-f: بعد از پاسخ موفق مدل زنده، چیپ‌های کهنهٔ عیب‌یاب پاک می‌شوند", w1cff)
         API.update(customer={"phone": "09121234567", "name": ""}, mode="ok", otp_mode="ok", verify_mode="ok")
 
 
@@ -3165,16 +3436,18 @@ async def main():
            "M1": {f"M1-{i:02d}" for i in range(1, 5)},
            "L": {f"L-{i:02d}" for i in range(1, 6)},
            "W1A": {f"W1A-{i:02d}" for i in range(1, 9)},
-           "W1B": {f"W1B-{i:02d}" for i in range(9, 14)}}
+           "W1B": {f"W1B-{i:02d}" for i in range(9, 14)},
+           "W1C": {"W1C-14", "W1C-15", "W1C-16", "W1C-17", "W1C-H", "W1C-F"}}
     NAME = {"P1": "بستهٔ ۱ · درست‌کارکرد", "P2": "بستهٔ ۲ · دسترس‌پذیری",
             "P3": "بستهٔ ۳ · موبایل", "POS": "ریموت‌محوری (سیاست جدید)",
             "R2": "راند ۲ · بازخورد فروشگاه", "R3": "راند ۳ · تغییرات جدید",
             "GUARD": "نگهبان‌های رگرسیون", "S1": "S1 · سایت عمومی صادق", "S5": "S5 · اتصال سایت به سرور",
             "R1": "R1 · طراحی تازه", "B": "B · کد پیامکی و ورود مشتری", "M1": "M1 · اصلاح‌های موبایل", "L": "L · منوی ورود",
-            "W1A": "W1A · مسیر درخواست و رزرو", "W1B": "W1B · درستی عیب‌یاب هوشمند"}
+            "W1A": "W1A · مسیر درخواست و رزرو", "W1B": "W1B · درستی عیب‌یاب هوشمند",
+            "W1C": "W1C · صفحه‌کلید، صفحه‌خوان و سخت‌سازی"}
 
     def pkg_of(label):
-        m = re.search(r"(W1B-\d\d|W1A-\d\d|L-\d\d|M1-\d\d|B-\d\d|R1-\d\d|S5-\d\d|S1-\d\d|D-\d\d|R3-\d\d|R2-\d\d|S3-\d\d|S4-\d\d|REMOTE-\d\d|POS-\d\d|F-\d\d)", label)
+        m = re.search(r"(W1C-\d\d|W1C-H|W1C-F|W1B-\d\d|W1A-\d\d|L-\d\d|M1-\d\d|B-\d\d|R1-\d\d|S5-\d\d|S1-\d\d|D-\d\d|R3-\d\d|R2-\d\d|S3-\d\d|S4-\d\d|REMOTE-\d\d|POS-\d\d|F-\d\d)", label)
         fid = m.group(0) if m else ""
         for k, ids in PKG.items():
             if fid in ids:
@@ -3189,7 +3462,7 @@ async def main():
     total_fail = len(bad)
     print(f"  PASS {len(ok)}   FAIL {total_fail}   INFO {len(info)}   (the list below is the to-do list)")
     print("=" * 96)
-    for key in ("W1B", "W1A", "L", "M1", "B", "R1", "S5", "S1", "R3", "R2", "P1", "POS", "P2", "P3", "GUARD"):
+    for key in ("W1C", "W1B", "W1A", "L", "M1", "B", "R1", "S5", "S1", "R3", "R2", "P1", "POS", "P2", "P3", "GUARD"):
         rows = groups.get(key, [])
         if not rows:
             continue
@@ -3202,6 +3475,6 @@ async def main():
         for x in info:
             print("  ·", x)
     print()
-    sys.exit(1 if total_fail and any(pkg_of(l) in ("P1", "POS", "GUARD", "S1", "S5", "R1", "B", "M1", "L", "W1A", "W1B") for l in bad) else 0)
+    sys.exit(1 if total_fail and any(pkg_of(l) in ("P1", "POS", "GUARD", "S1", "S5", "R1", "B", "M1", "L", "W1A", "W1B", "W1C") for l in bad) else 0)
 
 asyncio.run(main())
