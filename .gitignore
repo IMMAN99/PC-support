@@ -70,6 +70,7 @@ npm-debug.log*
 !/tools/patches/patch_namemenu.py
 !/tools/patches/patch_meta.py
 !/tools/patches/patch_fix2.py
+!/tools/patches/patch_ai1.py
 # Screenshot helpers: only the R1 ones are published
 /tools/shots/*
 !/tools/shots/shots_r1a.py

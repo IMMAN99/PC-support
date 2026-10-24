@@ -139,7 +139,7 @@ async def check_page(browser, url):
           let error = '';
           try { await loadTesseractOcr(); } catch (e) { error = e.message; }
           const scriptCount = document.querySelectorAll('script[src*="tesseract"]').length;
-          callGeminiApi = async () => { throw new Error('MOCK_PROVIDER_UNAVAILABLE'); };
+          callAiApi = async () => { throw new Error('MOCK_PROVIDER_UNAVAILABLE'); };
           selectedVisionBase64 = 'c2FtcGxl';
           selectedVisionMimeType = 'image/jpeg';
           document.getElementById('aiVisionNotes').value = '';

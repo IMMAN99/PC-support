@@ -24,16 +24,17 @@ class QuietWorkspaceHandler(SimpleHTTPRequestHandler):
 LEGACY_KEY_NAME = "poshtiban_custom_api_key"
 LEGACY_TEST_VALUE = "LEGACY-TEST-VALUE-MUST-NEVER-BE-READ"
 SESSION_TEST_VALUE = "SESSION-TEST-ONLY-NOT-A-REAL-KEY"
+AI_HOSTS = ("api.openai.com", "api.anthropic.com", "openrouter.ai", "generativelanguage.googleapis.com")
 
 
 async def run_page(browser, label, url):
     context = await browser.new_context(viewport={"width": 390, "height": 844}, reduced_motion="reduce")
     page = await context.new_page()
     page_errors = []
-    gemini_requests = []
+    ai_requests = []   # any AI service the visitor can pick (AI1)
     page.on("pageerror", lambda error: page_errors.append(str(error)))
-    page.on("request", lambda request: gemini_requests.append(request.url)
-            if "generativelanguage.googleapis.com" in request.url else None)
+    page.on("request", lambda request: ai_requests.append(request.url)
+            if any(h in request.url for h in AI_HOSTS) else None)
     await page.route("https://**/*", lambda route: route.abort())
     if label == "source":
         await page.add_init_script("window.tailwind = window.tailwind || { config: {} };")
@@ -148,15 +149,15 @@ async def run_page(browser, label, url):
           return {
             ok: true,
             status: 200,
-            json: async () => ({ candidates: [{ content: { parts: [{ text: 'MOCKED_PROVIDER_RESPONSE' }] } }] })
+            json: async () => ({ choices: [{ message: { content: 'MOCKED_PROVIDER_RESPONSE' } }] })
           };
         };
-        output = await callGeminiApi({ contents: [{ parts: [{ text: 'synthetic fixture' }] }] }, 0);
+        output = await callAiApi({ system: 'synthetic system', messages: [{ role: 'user', text: 'synthetic fixture' }] }, 0);
         window.fetch = async (url, options) => {
           failureCaptured = { url: String(url), options };
-          return { ok: false, status: 403 };
+          return { ok: false, status: 403, json: async () => ({ error: { message: 'synthetic refusal' } }) };
         };
-        try { await callGeminiApi({ contents: [{ parts: [{ text: 'synthetic failure fixture' }] }] }, 0); }
+        try { await callAiApi({ system: 'synthetic system', messages: [{ role: 'user', text: 'synthetic failure fixture' }] }, 0); }
         catch (error) { failureMessage = String(error.message); }
       } finally {
         window.fetch = originalFetch;
@@ -170,12 +171,12 @@ async def run_page(browser, label, url):
         stateAfterSave,
         output,
         method: captured.options.method,
-        headerKey: headers.get('x-goog-api-key'),
+        headerKey: headers.get('authorization'),
         keyInUrl: parsedUrl.searchParams.has('key') || captured.url.includes(testKey),
         keyInBody: String(captured.options.body).includes(testKey),
         failureMessage,
         keyInFailureMessage: failureMessage.includes(testKey),
-        failureHeaderKey: failureHeaders.get('x-goog-api-key'),
+        failureHeaderKey: failureHeaders.get('authorization'),
         keyInFailureUrl: failureUrl.searchParams.has('key') || failureCaptured.url.includes(testKey),
         keyInFailureBody: String(failureCaptured.options.body).includes(testKey),
         keyInLogs: logs.join(' ').includes(testKey),
@@ -190,11 +191,11 @@ async def run_page(browser, label, url):
     }, {"page": label, "request": request_check}
     assert request_check["output"] == "MOCKED_PROVIDER_RESPONSE", request_check
     assert request_check["method"] == "POST", request_check
-    assert request_check["headerKey"] == SESSION_TEST_VALUE, request_check
+    assert request_check["headerKey"] == "Bearer " + SESSION_TEST_VALUE, request_check
     assert request_check["keyInUrl"] is False and request_check["keyInBody"] is False, request_check
-    assert request_check["failureMessage"] == "AUTH_HTTP_403", request_check
+    assert request_check["failureMessage"] == "AI_KEY_REJECTED", request_check
     assert request_check["keyInFailureMessage"] is False and request_check["keyInLogs"] is False, request_check
-    assert request_check["failureHeaderKey"] == SESSION_TEST_VALUE, request_check
+    assert request_check["failureHeaderKey"] == "Bearer " + SESSION_TEST_VALUE, request_check
     assert request_check["keyInFailureUrl"] is False and request_check["keyInFailureBody"] is False, request_check
 
     await page.reload(wait_until="load")
@@ -212,7 +213,7 @@ async def run_page(browser, label, url):
         "localStorageHasKeyName": False,
         "sessionStorageHasKeyName": False,
     }, {"page": label, "after_reload": after_reload}
-    assert not gemini_requests, {"page": label, "gemini_requests": gemini_requests}
+    assert not ai_requests, {"page": label, "ai_requests": ai_requests}
     assert not page_errors, {"page": label, "page_errors": page_errors}
     await context.close()
     return migration, declined, removed, request_check, after_reload
@@ -240,7 +241,7 @@ async def main():
         server.server_close()
         server_thread.join(timeout=2)
     print("PASS: legacy key is never read, decline preserves-but-ignores it, and explicit confirmation removes it.")
-    print("      New keys are memory-only, disappear on reload, use x-goog-api-key, and stay out of mocked errors/logs.")
+    print("      New keys are memory-only, disappear on reload, use the Authorization header (default service OpenAI), and stay out of mocked errors/logs.")
     print("      Source and offline-preview tests block external requests; the temporary static origin is loopback-only.")
     print("      No live AI call was made.")
 

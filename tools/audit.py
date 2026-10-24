@@ -2741,17 +2741,17 @@ async def main():
         # ==================== W1B — AI troubleshooter (Poshtiban_PC_W1_Website_Bugs_And_Golive.md, group 2) ====================
         NEUTRAL, CRITICAL, RAM_BADGE = "راهنمایی اولیه؛ نتیجه نیازمند بررسی است", "بحرانی - توقف کامل عملکرد سیستم", "ناپایداری ماژول حافظهٔ رم"
         KEY_TOAST = "کلید هوش مصنوعی پذیرفته نشد؛ فعلاً راهنمای داخلی جواب می‌دهد."
-        KEY_ON = "کلید Gemini فعال است (تا بستن صفحه)"
+        KEY_ON = "کلید فعال است: OpenAI (تا بستن صفحه)"   # AI1: OpenAI is the first (default) service
         CLOSING = "اگر با این راه‌ها حل نشد، درخواست پشتیبانی ریموت بده تا یک کارشناس کمکت کند."
         LIQUID_WARN, SMOKE_WARN = "نفوذ مایعات", "دود، جرقه یا بوی سوختگی"
         PNG1 = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=="
         DIAG = """async q => { document.getElementById('aiProblemInput').value = q; await runAiTextDiagnosis();
             return [document.getElementById('diagBadgeUrgency').textContent.trim(), latestAiRecommendedService]; }"""
-        # the visitor's own Gemini key, mocked in the page: only googleapis calls are answered here, the rest go through
+        # the visitor's own key for the default service (OpenAI), mocked in the page: only api.openai.com calls are answered here, the rest go through
         GEM_MOCK = """() => { window.__gem = { status: 200, text: '', calls: 0 }; const real = window.fetch;
-            window.fetch = (url, opt) => String(url).includes('generativelanguage.googleapis.com')
+            window.fetch = (url, opt) => String(url).startsWith('https://api.openai.com/')
               ? (window.__gem.calls++, Promise.resolve({ ok: __gem.status < 400, status: __gem.status,
-                  json: async () => ({ candidates: [{ content: { parts: [{ text: __gem.text }] } }] }) }))
+                  json: async () => ({ choices: [{ message: { content: __gem.text } }] }) }))
               : real(url, opt); }"""
 
         async def w1b09():
@@ -2878,7 +2878,7 @@ async def main():
                    and r["sOpen"] == "کلید پذیرفته نشد" and r["t403"] == [KEY_TOAST] and r["tVision"] == [KEY_TOAST]
                    and r["after"] == KEY_ON and r["calls"] == 3 and not r["keyStored"] and not r["keyShown"])
             return ok_, f"{r}"
-        await b_check("W1B-13  کلید Gemini ردشده (۴۰۱/۴۰۳ ساختگی): هر بار یک پیام دقیق «کلید هوش مصنوعی پذیرفته نشد؛ فعلاً راهنمای داخلی جواب می‌دهد.» (متن، کشو و عکس)؛ وضعیت تنظیمات «کلید پذیرفته نشد» تا ذخیرهٔ کلید تازه؛ کلید در حافظهٔ مرورگر نمی‌ماند", w1b13)
+        await b_check("W1B-13  کلید ردشده (۴۰۱/۴۰۳ ساختگی): هر بار یک پیام دقیق «کلید هوش مصنوعی پذیرفته نشد؛ فعلاً راهنمای داخلی جواب می‌دهد.» (متن، کشو و عکس)؛ وضعیت تنظیمات «کلید پذیرفته نشد» تا ذخیرهٔ کلید تازه؛ کلید در حافظهٔ مرورگر نمی‌ماند", w1b13)
         API.update(customer={"phone": "09121234567", "name": ""}, mode="ok", otp_mode="ok", verify_mode="ok")
 
         # ==================== W1C — keyboard, screen readers, hardening (Poshtiban_PC_W1_Website_Bugs_And_Golive.md, group 3) ====================
@@ -3014,7 +3014,7 @@ async def main():
                 clearCustomApiKey(); return { got, st, cleared: getEffectiveApiKey() }; }""")
             await hc.close()
             ok_ = (r["created"] == 1 and r["auto"] == "off" and r["spell"] == "false" and r["winKey"] is None and r["lexKey"] == "undefined"
-                   and k["got"] == "W1C-KEY" and k["st"] == "کلید Gemini فعال است (تا بستن صفحه)" and k["cleared"] == "")
+                   and k["got"] == "W1C-KEY" and k["st"] == "کلید فعال است: OpenAI (تا بستن صفحه)" and k["cleared"] == "")
             return ok_, f"{r} {k}"
         await b_check("W1C-H  سخت‌سازی: پنج بار playHapticSound فقط یک AudioContext می‌سازد؛ فیلد کلید autocomplete=off و spellcheck=false دارد؛ کلید نشست نه روی window است و نه متغیر سراسری، ولی ذخیره/خواندن/پاک‌کردن کار می‌کند", w1ch)
 
@@ -3094,7 +3094,7 @@ async def main():
         async def w1cfd():
             c, pw = await w_page({"phone": "09121234567", "name": ""})
             await pw.evaluate("""() => { openAiSettingsModal(true); document.getElementById('userCustomApiKeyInput').value = 'W1C-KEY'; saveCustomApiKey();
-                noteAiKeyRejected(new Error('AUTH_HTTP_401')); openAiSettingsModal(true); }""")
+                noteAiFailure(new Error('AI_KEY_REJECTED')); openAiSettingsModal(true); }""")
             MEASURE = """() => { const el = document.getElementById('apiKeyStatusText');
                 const rgb = s => s.match(/[\\d.]+/g).slice(0, 4).map(Number);
                 const lum = ([r, g, b]) => { const f = v => { v /= 255; return v <= .03928 ? v / 12.92 : Math.pow((v + .055) / 1.055, 2.4); }; return .2126 * f(r) + .7152 * f(g) + .0722 * f(b); };
@@ -3113,7 +3113,7 @@ async def main():
         async def w1cfe():
             c, pw = await w_page({"phone": "09121234567", "name": ""})
             await pw.evaluate("""() => { window.__gem = { status: 200, body: {}, calls: 0 }; const real = window.fetch;
-                window.fetch = (url, opt) => String(url).includes('generativelanguage.googleapis.com')
+                window.fetch = (url, opt) => String(url).startsWith('https://api.openai.com/')
                   ? (__gem.calls++, Promise.resolve({ ok: false, status: __gem.status, json: async () => __gem.body }))
                   : real(url, opt); }""")
             r = await pw.evaluate("""async () => { const toasts = [], real = window.showToast; window.showToast = m => { toasts.push(m); real(m); };
@@ -3132,11 +3132,12 @@ async def main():
                 }
                 return out; }""")
             await c.close()
-            ON, OFF = "کلید Gemini فعال است (تا بستن صفحه)", "کلید پذیرفته نشد"
-            ok_ = (r["b400"] == {"keyToast": False, "status": ON} and r["n404"] == {"keyToast": False, "status": ON}
+            ON, OFF, DOWN = "کلید فعال است: OpenAI (تا بستن صفحه)", "کلید پذیرفته نشد", "سرویس در دسترس نیست"
+            # AI1: a refused request that is not about the key now reads «سرویس در دسترس نیست» instead of «فعال»
+            ok_ = (r["b400"] == {"keyToast": False, "status": DOWN} and r["n404"] == {"keyToast": False, "status": DOWN}
                    and r["bad400"] == {"keyToast": True, "status": OFF} and r["s401"] == {"keyToast": True, "status": OFF})
             return ok_, f"{r}"
-        await b_check("W1C-F  F-e: ۴۰۴ و ۴۰۰ بدون API_KEY_INVALID کلید را «ردشده» نشان نمی‌دهند (نه پیام، نه وضعیت)؛ ۴۰۰ با API_KEY_INVALID و ۴۰۱ همچنان نشان می‌دهند", w1cfe)
+        await b_check("W1C-F  F-e: ۴۰۴ و ۴۰۰ بدون API_KEY_INVALID کلید را «ردشده» نشان نمی‌دهند (وضعیت «سرویس در دسترس نیست»)؛ ۴۰۰ با API_KEY_INVALID و ۴۰۱ همچنان نشان می‌دهند", w1cfe)
 
         async def w1cff():
             c, pw = await w_page({"phone": "09121234567", "name": ""})
@@ -3610,6 +3611,197 @@ async def main():
             return ok_, f"{seen}"
         await l_check("W1C-F  عدد «زمان بوت» پیش از دیده‌شدن مقدار نهایی را نشان نمی‌دهد (از ۰ می‌شمارد)؛ با «کاهش حرکت» همان ۷ ثانیه می‌ماند", f_count)
 
+        # ==================== AI1 — visitor picks the AI service and brings their own key (approved 2026-10-24) ====================
+        UNREACH = "سرویس هوش مصنوعی در دسترس نیست؛ فعلاً راهنمای داخلی جواب می‌دهد."
+        NO_IMAGE = "این مدل عکس را نمی‌خواند؛ راهنمای داخلی جواب داد."
+        ST_DOWN, ST_BAD = "سرویس در دسترس نیست", "کلید پذیرفته نشد"
+        ST_ON = lambda name: f"کلید فعال است: {name} (تا بستن صفحه)"
+        AI_HOSTS = r"^https:\/\/(api\.openai\.com|api\.anthropic\.com|openrouter\.ai|generativelanguage\.googleapis\.com|ai\.example\.test)\/"
+        # every AI call is answered in the page; __ai.reply decides the answer, R() builds a fetch-like response (a string body is not JSON)
+        AI_FAKE = """() => { window.__ai = { calls: [], reply: null }; const real = window.fetch;
+            window.R = (status, body) => ({ ok: status < 400, status,
+                json: async () => { if (typeof body === 'string') throw new SyntaxError('not json'); return body; } });
+            window.fetch = (url, opt) => { const u = String(url);
+              if (!new RegExp(%s).test(u)) return real(url, opt);
+              let body = null; try { body = JSON.parse(opt.body); } catch (_) {}
+              __ai.calls.push({ url: u, headers: Object.fromEntries(new Headers(opt.headers || {})), body, raw: String(opt.body) });
+              return __ai.reply(u, opt); };
+            window.__toasts = []; const t = window.showToast; window.showToast = m => { __toasts.push(m); t(m); };
+            window.__set = (provider, key, model, base) => { openAiSettingsModal(true);
+              document.getElementById('aiProviderSelect-trigger').click();
+              document.querySelector(`.aiProviderSelect-opt[data-value="${provider}"]`).click();
+              if (base !== undefined) document.getElementById('aiBaseUrlInput').value = base;
+              if (model !== undefined) document.getElementById('aiModelInput').value = model;
+              document.getElementById('userCustomApiKeyInput').value = key; saveCustomApiKey(); };
+            window.__status = () => { openAiSettingsModal(true); const s = document.getElementById('apiKeyStatusText').textContent.trim(); closeAiSettingsModal(); return s; };
+            window.__ok = text => (u => u.includes('anthropic') ? R(200, { content: [{ type: 'text', text }] }) : R(200, { choices: [{ message: { content: text } }] })); }""" % repr(AI_HOSTS)
+
+        async def ai_page():
+            c, pw = await w_page({"phone": "09121234567", "name": ""})
+            await pw.evaluate(AI_FAKE)
+            return c, pw
+
+        async def ai01():
+            c, pw = await ai_page()
+            r = await pw.evaluate("""() => { openAiSettingsModal(true); const out = {}, opts = [...document.querySelectorAll('.aiProviderSelect-opt')];
+                out.options = opts.map(o => [o.dataset.value, o.querySelector('span').textContent.trim()]); out.first = document.getElementById('aiProviderSelect').value;
+                out.native = document.querySelectorAll('#aiSettingsModal select').length;
+                for (const o of opts) { document.getElementById('aiProviderSelect-trigger').click(); o.click();
+                  out[o.dataset.value] = { model: document.getElementById('aiModelInput').value, baseShown: !document.getElementById('aiBaseUrlRow').classList.contains('hidden'),
+                    label: document.getElementById('aiProviderSelect-label').textContent.trim(), menuClosed: document.getElementById('aiProviderSelect-menu').classList.contains('hidden') }; }
+                const m = document.getElementById('aiSettingsModal'); out.text = m.textContent.replace(/\\s+/g, ' ');
+                out.placeholder = document.getElementById('userCustomApiKeyInput').placeholder;
+                out.fonts = ['aiBaseUrlInput', 'aiModelInput', 'userCustomApiKeyInput'].map(i => getComputedStyle(document.getElementById(i)).fontFamily.split(',')[0].trim());
+                out.labels = ['aiProviderSelect-trigger', 'aiModelInput', 'aiBaseUrlInput', 'userCustomApiKeyInput'].map(id => !!document.querySelector(`label[for="${id}"]`));
+                closeAiSettingsModal(); return out; }""")
+            await c.close()
+            intro = ("اگر از یک سرویس هوش مصنوعی کلید داری، سرویس را انتخاب کن و کلیدت را وارد کن تا سؤال‌ها و عکس‌هایت کامل‌تر بررسی شوند. "
+                     "در این حالت متن و عکست برای همان سرویس فرستاده می‌شود")
+            ok_ = (r["options"] == [["openai", "OpenAI"], ["anthropic", "Claude (Anthropic)"], ["openrouter", "OpenRouter"],
+                                    ["gemini", "Gemini (گوگل)"], ["custom", "سرویس دیگر (سازگار با OpenAI)"]]
+                   and r["first"] == "openai" and r["native"] == 0
+                   and all(r[v]["label"] == t and r[v]["menuClosed"] for v, t in r["options"])
+                   and {v: (r[v]["model"], r[v]["baseShown"]) for v, _ in r["options"]} == {
+                       "openai": ("gpt-6-luna", False), "anthropic": ("claude-haiku-5-5", False), "openrouter": ("~openai/gpt-sol-latest", False),
+                       "gemini": ("gemini-3.8-flash", False), "custom": ("", True)}
+                   and intro in r["text"] and "بعضی سرویس‌ها از ایران فقط با فیلترشکن کار می‌کنند." in r["text"]
+                   and "بدون کلید، راهنمای خود سایت جواب می‌دهد." in r["text"] and "Gemini API" not in r["text"] and "گوگل فرستاده" not in r["text"]
+                   and "AIza" not in r["placeholder"] and all(r["labels"]) and "Vazirmatn" not in str(r["fonts"]))
+            return ok_, f"{r}"
+        await b_check("AI1-01  تنظیمات هوش مصنوعی: پنج سرویس (OpenAI اول)، مدل پیش‌فرض هر سرویس از مستندات رسمی، نشانی فقط برای «سرویس دیگر»، متن تازه و نکتهٔ فیلترشکن، بدون «Gemini API»", ai01)
+
+        async def ai02():
+            c, pw = await ai_page()
+            r = await pw.evaluate("""async () => { const out = {};
+                for (const [p, model, base] of [['openai'], ['anthropic'], ['openrouter'], ['gemini'], ['custom', 'm-1', 'https://ai.example.test/v1/']]) {
+                  __ai.calls.length = 0; __ai.reply = __ok('LIVE-' + p); __set(p, 'KEY-' + p, model, base);
+                  document.getElementById('aiProblemInput').value = 'لپ‌تاپم داغ می‌کند'; await runAiTextDiagnosis();
+                  const k = __ai.calls[0] || {};
+                  out[p] = { n: __ai.calls.length, url: k.url, h: k.headers, model: k.body && k.body.model, system: k.body && k.body.system,
+                    msgs: k.body && k.body.messages, maxTokens: k.body && k.body.max_tokens, keyLeak: (k.url + k.raw).includes('KEY-' + p),
+                    shown: document.getElementById('diagReportDesc').innerText.includes('LIVE-' + p), status: __status() }; }
+                return out; }""")
+            await c.close()
+            bad = []
+            for p, url, model in (("openai", "https://api.openai.com/v1/chat/completions", "gpt-6-luna"),
+                                  ("openrouter", "https://openrouter.ai/api/v1/chat/completions", "~openai/gpt-sol-latest"),
+                                  ("gemini", "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions", "gemini-3.8-flash"),
+                                  ("custom", "https://ai.example.test/v1/chat/completions", "m-1")):
+                x = r[p]
+                good = (x["n"] == 1 and x["url"] == url and x["h"].get("authorization") == f"Bearer KEY-{p}" and "x-api-key" not in x["h"]
+                        and x["model"] == model and x["msgs"][0]["role"] == "system" and len(x["msgs"][0]["content"]) > 50
+                        and x["msgs"][1] == {"role": "user", "content": "لپ‌تاپم داغ می‌کند"} and len(x["msgs"]) == 2
+                        and not x["keyLeak"] and x["shown"])
+                if not good:
+                    bad.append(p)
+            a = r["anthropic"]
+            if not (a["n"] == 1 and a["url"] == "https://api.anthropic.com/v1/messages" and a["h"].get("x-api-key") == "KEY-anthropic"
+                    and a["h"].get("anthropic-version") == "2023-06-01" and a["h"].get("anthropic-dangerous-direct-browser-access") == "true"
+                    and "authorization" not in a["h"] and a["model"] == "claude-haiku-5-5" and isinstance(a["system"], str) and len(a["system"]) > 50
+                    and a["msgs"] == [{"role": "user", "content": "لپ‌تاپم داغ می‌کند"}] and isinstance(a["maxTokens"], int) and a["maxTokens"] > 0
+                    and not a["keyLeak"] and a["shown"]):
+                bad.append("anthropic")
+            names = {"openai": "OpenAI", "anthropic": "Claude", "openrouter": "OpenRouter", "gemini": "Gemini", "custom": "سرویس دیگر"}
+            bad += [f"status:{p}" for p in names if r[p]["status"] != ST_ON(names[p])]
+            return not bad, f"bad={bad} {r if bad else ''}"
+        await b_check("AI1-02  هر سرویس به نشانی خودش و با قالب درست می‌رود (OpenAI/OpenRouter/Gemini/سرویس دیگر: chat/completions با Bearer؛ Claude: /v1/messages با x-api-key و سرآیند مرورگر)؛ کلید نه در نشانی است نه در بدنه؛ پاسخ نشان داده می‌شود", ai02)
+
+        async def ai03():
+            c, pw = await ai_page()
+            r = await pw.evaluate("""async png => { const out = {};
+                for (const p of ['openai', 'anthropic']) { __ai.calls.length = 0; __ai.reply = __ok('IMG-' + p); __set(p, 'K');
+                  selectedVisionBase64 = png; selectedVisionMimeType = 'image/png'; document.getElementById('aiVisionNotes').value = 'یادداشت';
+                  await runAiVisionDiagnosis(); out[p] = __ai.calls[0] && __ai.calls[0].body.messages; }
+                __ai.calls.length = 0; let n = 0; __ai.reply = u => R(200, { content: [{ type: 'text', text: 'REPLY-' + (++n) }] });
+                for (const q of ['سؤال اول', 'سؤال دوم']) { document.getElementById('aiChatDrawerInput').value = q; await handleAiChatSubmit(null); }
+                out.drawer = __ai.calls[1] && __ai.calls[1].body.messages; return out; }""", PNG1)
+            await c.close()
+            o, a, d = r["openai"], r["anthropic"], r["drawer"]
+            o_ok = (o and o[0]["role"] == "system" and o[1]["role"] == "user" and isinstance(o[1]["content"], list)
+                    and any(p.get("type") == "image_url" and p["image_url"]["url"] == "data:image/png;base64," + PNG1 for p in o[1]["content"])
+                    and any(p.get("type") == "text" and "یادداشت" in p["text"] for p in o[1]["content"]))
+            a_ok = (a and a[0]["role"] == "user" and isinstance(a[0]["content"], list)
+                    and any(p.get("type") == "image" and p["source"] == {"type": "base64", "media_type": "image/png", "data": PNG1} for p in a[0]["content"])
+                    and any(p.get("type") == "text" and "یادداشت" in p["text"] for p in a[0]["content"]))
+            d_ok = d is not None and [m["role"] for m in d] == ["user", "assistant", "user"] and d[1]["content"] == "REPLY-1" and d[2]["content"] == "سؤال دوم"
+            return bool(o_ok and a_ok and d_ok), f"openai={o_ok} anthropic={a_ok} drawer={d_ok} {r if not (o_ok and a_ok and d_ok) else ''}"
+        await b_check("AI1-03  عکس در قالب هر سرویس فرستاده می‌شود (OpenAI: image_url با data:؛ Claude: image/base64)؛ گفتگوی کشو نقش‌های user/assistant را به‌ترتیب می‌فرستد", ai03)
+
+        async def ai04():
+            c, pw = await ai_page()
+            r = await pw.evaluate("""() => { const out = {}; const open = () => !document.getElementById('aiSettingsModal').classList.contains('hidden');
+                for (const [k, base, model] of [['http', 'http://ai.example.test/v1', 'm-1'], ['junk', 'https:// bad url', 'm-1'], ['nomodel', 'https://ai.example.test/v1', '']]) {
+                  __toasts.length = 0; __set('custom', 'SECRET-' + k, model, base);
+                  out[k] = { toasts: __toasts.slice(), key: getEffectiveApiKey(), open: open() }; closeAiSettingsModal(); }
+                return out; }""")
+            await c.close()
+            HTTPS, MODEL = "نشانی سرویس باید با https:// شروع شود.", "نام مدل را بنویس."
+            ok_ = (r["http"] == {"toasts": [HTTPS], "key": "", "open": True} and r["junk"] == {"toasts": [HTTPS], "key": "", "open": True}
+                   and r["nomodel"] == {"toasts": [MODEL], "key": "", "open": True})
+            return ok_, f"{r}"
+        await b_check("AI1-04  «سرویس دیگر» فقط نشانی https معتبر و نام مدل را می‌پذیرد؛ در غیر این صورت پیام می‌دهد، کلید فعال نمی‌شود و پنجره باز می‌ماند", ai04)
+
+        async def ai05():
+            c, pw = await ai_page()
+            r = await pw.evaluate("""async () => { const out = {};
+                const run = async (k, reply) => { __set('openai', 'K'); __ai.calls.length = 0; __toasts.length = 0; __ai.reply = reply;
+                  document.getElementById('aiProblemInput').value = 'لپ‌تاپم داغ می‌کند'; await runAiTextDiagnosis();
+                  out[k] = { n: __ai.calls.length, toasts: __toasts.filter(t => !t.startsWith('کلید ذخیره شد')), status: __status() }; };
+                await run('net', () => Promise.reject(new TypeError('Failed to fetch')));
+                await run('filter403', () => R(403, '<html>blocked</html>'));
+                await run('region403', () => R(403, { error: { code: 'unsupported_country_region_territory', message: 'Country, region, or territory not supported' } }));
+                await run('loc400', () => R(400, { error: { code: 400, message: 'User location is not supported for the API use.', status: 'FAILED_PRECONDITION' } }));
+                await run('key401', () => R(401, { error: { message: 'Incorrect API key provided' } }));
+                let n = 0; await run('busy', () => ++n === 1 ? R(429, { error: { message: 'rate limit' } }) : __ok('LIVE')('x'));
+                __set('openai', 'K'); __ai.reply = () => Promise.reject(new TypeError('Failed to fetch'));
+                document.getElementById('aiProblemInput').value = 'x'; await runAiTextDiagnosis(); const down = __status();
+                __ai.reply = __ok('BACK'); await runAiTextDiagnosis(); out.recover = [down, __status()];
+                return out; }""")
+            await c.close()
+            ON = ST_ON("OpenAI"); DONE = "نتیجهٔ بررسی آماده شد ✓"
+            exp = {"net": {"n": 1, "toasts": [UNREACH], "status": ST_DOWN}, "filter403": {"n": 1, "toasts": [UNREACH], "status": ST_DOWN},
+                   "region403": {"n": 1, "toasts": [UNREACH], "status": ST_DOWN}, "loc400": {"n": 1, "toasts": [UNREACH], "status": ST_DOWN},
+                   "key401": {"n": 1, "toasts": [KEY_TOAST], "status": ST_BAD}, "busy": {"n": 2, "toasts": [DONE], "status": ON}}
+            bad = {k: r[k] for k in exp if r[k] != exp[k]}
+            ok_ = not bad and r["recover"] == [ST_DOWN, ON]
+            return ok_, f"bad={bad} recover={r['recover']}"
+        await b_check("AI1-05  خطاها درست نام می‌گیرند: قطع شبکه، ۴۰۳ صفحهٔ فیلتر (غیر JSON)، ۴۰۳ کشور/منطقه و ۴۰۰ موقعیت مکانی = «در دسترس نیست»؛ فقط ۴۰۱ خود سرویس = «کلید پذیرفته نشد»؛ ۴۲۹ یک بار دوباره امتحان می‌شود؛ بعد از پاسخ موفق وضعیت دوباره فعال است", ai05)
+
+        async def ai06():
+            c, pw = await ai_page()
+            r = await pw.evaluate("""async () => { __set('openai', 'K');
+                __ai.reply = (u, opt) => new Promise((res, rej) => { if (opt.signal) opt.signal.addEventListener('abort', () => rej(new DOMException('aborted', 'AbortError'))); });
+                document.getElementById('aiProblemInput').value = 'لپ‌تاپم داغ می‌کند'; document.getElementById('aiChatDrawerInput').value = 'سیستمم کند است';
+                __toasts.length = 0; const t0 = performance.now(); let tMain = 0, tDrawer = 0;
+                await Promise.all([runAiTextDiagnosis().then(() => tMain = performance.now() - t0), handleAiChatSubmit(null).then(() => tDrawer = performance.now() - t0)]);
+                const last = document.getElementById('aiChatHistoryContainer').lastElementChild.textContent;
+                return { tMain: Math.round(tMain), tDrawer: Math.round(tDrawer), calls: __ai.calls.length, toasts: __toasts,
+                         enabled: !document.getElementById('aiAnalyzeBtn').disabled, drawerStuck: last.includes('در حال بررسی و تدوین پاسخ'), status: __status() }; }""")
+            await c.close()
+            ok_ = (11500 <= r["tMain"] <= 13500 and 11500 <= r["tDrawer"] <= 13500 and r["calls"] == 2 and r["enabled"] and not r["drawerStuck"]
+                   and UNREACH in r["toasts"] and r["status"] == ST_DOWN)
+            return ok_, f"{r}"
+        await b_check("AI1-06  اتصالی که گیر می‌کند (مثل ایران بدون فیلترشکن) بعد از ۱۲ ثانیه رها می‌شود و دوباره امتحان نمی‌شود؛ ابزار اصلی و کشو با راهنمای داخلی جواب می‌دهند", ai06)
+
+        async def ai07():
+            c, pw = await ai_page()
+            r = await pw.evaluate("""async png => { const out = {};
+                __ai.reply = __ok('X'); document.getElementById('aiProblemInput').value = 'لپ‌تاپم داغ می‌کند'; await runAiTextDiagnosis();
+                document.getElementById('aiChatDrawerInput').value = 'سلام'; await handleAiChatSubmit(null); out.noKeyCalls = __ai.calls.length;
+                __set('anthropic', 'AI1-SECRET'); __toasts.length = 0;
+                __ai.reply = () => R(400, { type: 'error', error: { type: 'invalid_request_error', message: 'This model does not support image input.' } });
+                selectedVisionBase64 = png; selectedVisionMimeType = 'image/png'; await runAiVisionDiagnosis();
+                out.toasts = __toasts.slice(); out.status = __status();
+                const dump = s => [...Array(s.length).keys()].map(i => s.key(i) + '=' + s.getItem(s.key(i))).join('|');
+                out.stored = (dump(localStorage) + dump(sessionStorage)).includes('AI1-SECRET');
+                out.winKey = Object.keys(window).filter(k => { try { return String(window[k]).includes('AI1-SECRET'); } catch (_) { return false; } });
+                clearCustomApiKey(); out.cleared = getEffectiveApiKey(); return out; }""", PNG1)
+            await c.close()
+            ok_ = (r["noKeyCalls"] == 0 and NO_IMAGE in r["toasts"] and KEY_TOAST not in r["toasts"] and UNREACH not in r["toasts"]
+                   and r["status"] == ST_ON("Claude") and not r["stored"] and r["winKey"] == [] and r["cleared"] == "")
+            return ok_, f"{r}"
+        await b_check("AI1-07  بدون کلید هیچ درخواستی به سرویس‌ها نمی‌رود؛ مدلی که عکس نمی‌خواند پیام «این مدل عکس را نمی‌خواند…» می‌دهد و کلید را ردشده نشان نمی‌دهد؛ کلید در حافظهٔ مرورگر و روی window نیست و پاک‌کردن کار می‌کند", ai07)
+
         await b.close()
 
         # ---------- wording guard: reject specific around-the-clock claims, keep neutral disclosures ----------
@@ -3645,17 +3837,18 @@ async def main():
            "L": {f"L-{i:02d}" for i in range(1, 6)},
            "W1A": {f"W1A-{i:02d}" for i in range(1, 9)},
            "W1B": {f"W1B-{i:02d}" for i in range(9, 14)},
-           "W1C": {"W1C-14", "W1C-15", "W1C-16", "W1C-17", "W1C-H", "W1C-F"}}
+           "W1C": {"W1C-14", "W1C-15", "W1C-16", "W1C-17", "W1C-H", "W1C-F"},
+           "AI1": {f"AI1-{i:02d}" for i in range(1, 8)}}
     NAME = {"P1": "بستهٔ ۱ · درست‌کارکرد", "P2": "بستهٔ ۲ · دسترس‌پذیری",
             "P3": "بستهٔ ۳ · موبایل", "POS": "ریموت‌محوری (سیاست جدید)",
             "R2": "راند ۲ · بازخورد فروشگاه", "R3": "راند ۳ · تغییرات جدید",
             "GUARD": "نگهبان‌های رگرسیون", "S1": "S1 · سایت عمومی صادق", "S5": "S5 · اتصال سایت به سرور",
             "R1": "R1 · طراحی تازه", "B": "B · کد پیامکی و ورود مشتری", "M1": "M1 · اصلاح‌های موبایل", "L": "L · منوی ورود",
             "W1A": "W1A · مسیر درخواست و رزرو", "W1B": "W1B · درستی عیب‌یاب هوشمند",
-            "W1C": "W1C · صفحه‌کلید، صفحه‌خوان و سخت‌سازی"}
+            "W1C": "W1C · صفحه‌کلید، صفحه‌خوان و سخت‌سازی", "AI1": "AI1 · انتخاب سرویس هوش مصنوعی و کلید خود بازدیدکننده"}
 
     def pkg_of(label):
-        m = re.search(r"(W1C-\d\d|W1C-H|W1C-F|W1B-\d\d|W1A-\d\d|L-\d\d|M1-\d\d|B-\d\d|R1-\d\d|S5-\d\d|S1-\d\d|D-\d\d|R3-\d\d|R2-\d\d|S3-\d\d|S4-\d\d|REMOTE-\d\d|POS-\d\d|F-\d\d)", label)
+        m = re.search(r"(AI1-\d\d|W1C-\d\d|W1C-H|W1C-F|W1B-\d\d|W1A-\d\d|L-\d\d|M1-\d\d|B-\d\d|R1-\d\d|S5-\d\d|S1-\d\d|D-\d\d|R3-\d\d|R2-\d\d|S3-\d\d|S4-\d\d|REMOTE-\d\d|POS-\d\d|F-\d\d)", label)
         fid = m.group(0) if m else ""
         for k, ids in PKG.items():
             if fid in ids:
@@ -3670,7 +3863,7 @@ async def main():
     total_fail = len(bad)
     print(f"  PASS {len(ok)}   FAIL {total_fail}   INFO {len(info)}   (the list below is the to-do list)")
     print("=" * 96)
-    for key in ("W1C", "W1B", "W1A", "L", "M1", "B", "R1", "S5", "S1", "R3", "R2", "P1", "POS", "P2", "P3", "GUARD"):
+    for key in ("AI1", "W1C", "W1B", "W1A", "L", "M1", "B", "R1", "S5", "S1", "R3", "R2", "P1", "POS", "P2", "P3", "GUARD"):
         rows = groups.get(key, [])
         if not rows:
             continue
@@ -3683,6 +3876,6 @@ async def main():
         for x in info:
             print("  ·", x)
     print()
-    sys.exit(1 if total_fail and any(pkg_of(l) in ("P1", "POS", "GUARD", "S1", "S5", "R1", "B", "M1", "L", "W1A", "W1B", "W1C") for l in bad) else 0)
+    sys.exit(1 if total_fail and any(pkg_of(l) in ("P1", "POS", "GUARD", "S1", "S5", "R1", "B", "M1", "L", "W1A", "W1B", "W1C", "AI1") for l in bad) else 0)
 
 asyncio.run(main())
