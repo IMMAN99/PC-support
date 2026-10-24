@@ -289,9 +289,9 @@ def main():
             site.fill("#remoteNameInput", "مشتری آزمایشی دود")
             site.fill("#remotePhoneInput", "09121112233")
             site.check("#remoteConsentCheck")
-            site.locator("#remoteSubmitBtn").click()   # no session reachable → the code popup, whose send fails plainly
-            expect(site.locator("#phoneCodeError")).to_contain_text("الان نمی‌توانیم درخواستت را ثبت کنیم")
-            site.get_by_role("button", name="شماره را اشتباه زدم").click()
+            site.locator("#remoteSubmitBtn").click()   # W1-1: the request is tried first; unreachable → plain error, no code popup
+            expect(site.locator("#remoteSubmitError")).to_contain_text("الان نمی‌توانیم درخواستت را ثبت کنیم")
+            expect(site.locator("#phoneCodeModal")).to_be_hidden()
             expect(site.locator("#remoteSuccessView")).to_be_hidden()
             assert site.input_value("#remoteNameInput") == "مشتری آزمایشی دود"
             shot(site, "08b-site-server-down")
