@@ -488,3 +488,7 @@ a.pp-hdr-link { text-decoration: none; }
 html.dark #apiKeyStatusText.text-rose-500 { color: #FDA4AF; }
 /* the toast sits inside <main> now, so keep it above the windows that come later in the page */
 #toastBox { z-index: 60; }
+
+/* ---------- cleanup follow-up: booking calendar month buttons are 44 px touch targets ---------- */
+#calPrevMonthBtn, #calNextMonthBtn { width: 44px; height: 44px; }
+.cal-head-meta { flex-wrap: wrap; row-gap: 4px; min-width: 0; }

@@ -1462,7 +1462,7 @@
         <div class="mt-4 p-4 rounded-3xl bg-brand-lightGray dark:bg-[#161617] border border-black/[0.06] dark:border-white/[0.06]">
           <!-- Calendar Header: Month/Year & Navigation Controls (Persian RTL Order) -->
           <div class="flex items-center justify-between mb-3 px-1">
-            <div class="flex items-center gap-2">
+            <div class="cal-head-meta flex items-center gap-2">
               <span id="calCurrentMonthYear" class="text-sm font-bold text-brand-dark dark:text-white"></span>
               <span class="text-[10px] px-2 py-0.5 rounded-full bg-brand-blue/10 text-brand-blue font-semibold">تا ۲ ماه آینده را می‌توانی انتخاب کنی</span>
             </div>
@@ -6126,7 +6126,8 @@ other: { name: "کار دیگر", type: "توضیح تو" }
     }
     function alCount(el, dur) {
       if (!el) return;
-      const m = el.textContent.trim().match(/^([\d\u06F0-\u06F9,٬٫.]+)\s*(.*)$/);
+      const m = (el.dataset.alTarget || el.textContent).trim().match(/^([\d\u06F0-\u06F9,٬٫.]+)\s*(.*)$/);
+      delete el.dataset.alTarget;
       if (!m) return;
       const target = parseFloat(m[1]
         .replace(/[\u06F0-\u06F9]/g, d => String(d.charCodeAt(0) - 0x06F0))
@@ -6159,11 +6160,20 @@ other: { name: "کار دیگر", type: "توضیح تو" }
     /* با هر کلیک SSD/SATA/HDD اعداد از صفر شمرده می‌شوند (تعامل قبلی دست‌نخورده می‌ماند) */
     if (typeof setStorageBenchmark === 'function') {
       const alOrigBench = setStorageBenchmark;
-      window.setStorageBenchmark = function (t) { alOrigBench(t); alCountAll(); };
+      window.setStorageBenchmark = function (t) {
+        alOrigBench(t);
+        AL_NUMS.forEach(id => { const n = document.getElementById(id); if (n) delete n.dataset.alTarget; });
+        alCountAll();
+      };
     }
     /* اولین باری که سکشن مقایسهٔ حافظه دیده می‌شود */
     const benchSec = document.getElementById('speed-booster');
     if (benchSec && 'IntersectionObserver' in window) {
+      if (!reduced()) AL_NUMS.forEach(id => {
+        const n = document.getElementById(id); if (!n) return;
+        const t = n.textContent.trim(); n.dataset.alTarget = t;
+        n.textContent = t.replace(/^[\d\u06F0-\u06F9,٬٫.]+/, v => /[٫.]/.test(v) ? '۰٫۰' : '۰');
+      });
       const io = new IntersectionObserver(es => {
         es.forEach(e => { if (e.isIntersecting) { alCountAll(); io.disconnect(); } });
       }, { threshold: .25 });

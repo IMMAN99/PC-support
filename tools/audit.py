@@ -3574,6 +3574,42 @@ async def main():
         await l_check("N-05  نامی با نویسه‌های HTML (‎<b>x</b>‎) فقط متن می‌شود (هدر و منوی گوشی)؛ تضاد نام و گزینه‌های تازه ≥ ۴٫۵:۱ در تم روشن و تیره؛ منوی «ورود» مهمان هم با ماوس‌رفتن باز و بعد با تأخیر بسته می‌شود", n05)
         API.update(customer={"phone": "09121234567", "name": ""}, mode="ok", otp_mode="ok", verify_mode="ok", signin_name="")
 
+        # ---------- cleanup follow-ups: calendar month buttons 44 px; speed numbers never flash their final value ----------
+        async def f_cal():
+            res = {}
+            for w in (390, 320, 1280):
+                c = await b.new_context(viewport={"width": w, "height": 844}, reduced_motion="reduce", is_mobile=w < 700, has_touch=w < 700)
+                p2 = await c.new_page(); await p2.goto(FILE, wait_until="load"); await p2.wait_for_timeout(500)
+                res[w] = await p2.evaluate("""() => { openBookingModal(); goToBookingStep(2);
+                    const s = ['calPrevMonthBtn', 'calNextMonthBtn'].map(id => document.getElementById(id).getBoundingClientRect());
+                    const card = document.querySelector('#bookingModal [role="document"], #bookingModal .rounded-3xl, #bookingModal');
+                    return { sizes: s.map(r => [Math.round(r.width), Math.round(r.height)]), overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth }; }""")
+                await c.close()
+            ok_ = all(all(a >= 44 and h >= 44 for a, h in v["sizes"]) and v["overflow"] <= 0 for v in res.values())
+            return ok_, f"{res}"
+        await l_check("W1C-F  دکمه‌های ماه قبل/بعد تقویم رزرو ≥ ۴۴px در ۳۲۰، ۳۹۰ و ۱۲۸۰ و بدون اسکرول افقی", f_cal)
+
+        async def f_count():
+            seen = {}
+            for motion in ("no-preference", "reduce"):
+                c = await b.new_context(viewport={"width": 1280, "height": 800}, reduced_motion=motion)
+                p2 = await c.new_page(); await p2.goto(FILE, wait_until="load"); await p2.wait_for_timeout(400)
+                before = await p2.evaluate("() => document.getElementById('benchBootTime').textContent.trim()")
+                frames = await p2.evaluate("""() => new Promise(done => {
+                    const el = document.getElementById('benchBootTime'), out = [], t0 = performance.now();
+                    document.getElementById('speed-booster').scrollIntoView({ block: 'center' });
+                    const tick = () => { const r = el.getBoundingClientRect();
+                        if (r.top < innerHeight && r.bottom > 0) out.push(el.textContent.trim());
+                        if (performance.now() - t0 < 1600) requestAnimationFrame(tick); else done(out); };
+                    requestAnimationFrame(tick); })""")
+                seen[motion] = (before, frames[0] if frames else None, frames[-1] if frames else None)
+                await c.close()
+            anim, still = seen["no-preference"], seen["reduce"]
+            ok_ = (anim[0].startswith("۰") and anim[1] is not None and not anim[1].startswith("۷") and anim[2] == "۷ ثانیه"
+                   and still[0] == "۷ ثانیه" and still[2] == "۷ ثانیه")
+            return ok_, f"{seen}"
+        await l_check("W1C-F  عدد «زمان بوت» پیش از دیده‌شدن مقدار نهایی را نشان نمی‌دهد (از ۰ می‌شمارد)؛ با «کاهش حرکت» همان ۷ ثانیه می‌ماند", f_count)
+
         await b.close()
 
         # ---------- wording guard: reject specific around-the-clock claims, keep neutral disclosures ----------
