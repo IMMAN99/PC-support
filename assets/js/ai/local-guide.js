@@ -123,47 +123,159 @@
     return [line, ...c.hints.filter(h => new RegExp(h.rx, 'i').test(String(context[h.field] || ''))).map(h => h.text)];
   }
 
-  function renderCard(card, lang, extra = []) {
+  const STEP_CHUNK = 3;   // troubleshooting answers show three steps at a time; «نشد» shows the next ones
+
+  function stepLines(steps, from, lang) {
+    return steps.map((s, i) => `${num(from + i + 1, lang)}. ${s}`);
+  }
+
+  // the card's answer; `from` > 0 continues with the next steps of the same card
+  function renderCard(card, lang, extra = [], from = 0) {
     const b = card.body[lang];
-    const out = [`### ${b.title}`, ...extra, b.summary, ''];
-    if (b.causes.length) out.push(`**${S.causes[lang]}**`, ...b.causes.map(c => `- ${c}`), '');
-    out.push(`**${S.steps[lang]}**`, ...b.steps.map((s, i) => `${num(i + 1, lang)}. ${s}`), '',
-      `**${S.expect[lang]}** ${b.expect}`, `**${S.ifFails[lang]}** ${b.ifFails}`, '', `${S.limit[lang]} ${b.limit}`);
-    return out.join('\n');
+    const all = card.kind === 'safety';
+    const steps = all ? b.steps : b.steps.slice(from, from + STEP_CHUNK);
+    const more = !all && from + STEP_CHUNK < b.steps.length;
+    const out = [`### ${b.title}`, ...extra];
+    if (from === 0) {
+      out.push(b.summary, '');
+      if (b.causes.length) out.push(`**${S.causes[lang]}**`, ...b.causes.map(c => `- ${c}`), '');
+      out.push(`**${S.steps[lang]}**`);
+    } else {
+      out.push(`**${S.nextSteps[lang]}**`);
+    }
+    out.push(...stepLines(steps, all ? 0 : from, lang), '');
+    if (more) out.push(S.moreHint[lang]);
+    else out.push(`**${S.expect[lang]}** ${b.expect}`, `**${S.ifFails[lang]}** ${b.ifFails}`);
+    if (from === 0) out.push('', `${S.limit[lang]} ${b.limit}`);
+    return { markdown: out.join('\n'), steps };
   }
 
   function renderClarify(ids, lang) {
     return [S.clarifyIntro[lang], ...ids.map((id, i) => `${num(i + 1, lang)}. ${cardById(id).body[lang].title}`)].join('\n');
   }
 
+  /* ---------- the conversation ("case"), page memory only ---------- */
   function createCase() {
-    return { lang: null };
+    return { lang: null, langLock: null, cardId: null, step: 0, pending: null,
+      facts: { device: null, os: null, codes: [] }, tried: [], turns: [] };
+  }
+
+  function resetCase(k) {
+    Object.assign(k, { cardId: null, step: 0, pending: null, tried: [], facts: { device: k.facts.device, os: k.facts.os, codes: [] } });
+  }
+
+  const RX = {
+    newCase: /^(مشکل (دیگه|دیگر|جدید|دیگری)|یه مشکل دیگه|new problem|another problem|moshkel (dige|jadid))\s*(دارم|daram)?\s*[:،,.-]?\s*/u,
+    solved: /(^|[^\p{L}])(حل شد|درست شد|اوکی شد|fixed|solved|it works|works now|hal shod|dorost shod)(?![\p{L}])/u,
+    failed: /(^|[^\p{L}])(نشد|درست نشد|حل نشد|جواب نداد|کار نکرد|هنوز|didn.?t work|did not work|not fixed|still|doesn.?t work|nashod|hanooz|hanuz)(?![\p{L}])/u,
+    yes: /^(بله|آره|اره|اوهوم|yes|yep|ok|okay|baleh|are)$/u,
+    device: [[/(laptop|لپ ?تاپ|notebook|نوت ?بوک)/u, 'laptop'], [/(desktop|دسکتاپ|کیس|pc case)/u, 'desktop']],
+    os: /(windows|ویندوز) ?(7|8\.1|8|10|11)(?![0-9])|(mac ?os|macbook|مک ?بوک|مک(?![\p{L}]))|(linux|لینوکس)/u
+  };
+
+  function noteFacts(k, norm) {
+    for (const [rx, v] of RX.device) if (rx.test(norm.match)) { k.facts.device = v; break; }
+    const os = norm.match.match(RX.os);
+    if (os) k.facts.os = os[2] ? `Windows ${os[2]}` : os[3] ? 'macOS' : 'Linux';
+    for (const c of norm.codes) if (!k.facts.codes.includes(c)) k.facts.codes.push(c);
+  }
+
+  // device and OS words alone mustn't move an open case to another card («it's a laptop with Windows 11»)
+  const withoutFacts = norm => ({ match: norm.match.replace(RX.os, ' ').replace(RX.device[0][0], ' ').replace(RX.device[1][0], ' '), codes: norm.codes });
+
+  function caseSummary(k, lang) {
+    const L = S.summary[lang];
+    const lines = [];
+    if (k.cardId) lines.push(`${L.problem} ${cardById(k.cardId).body[lang].title}`);
+    if (k.facts.device) lines.push(`${L.device} ${L[k.facts.device]}`);
+    if (k.facts.os) lines.push(`${L.os} ${k.facts.os}`);
+    if (k.facts.codes.length) lines.push(`${L.codes} ${k.facts.codes.join(', ')}`);
+    if (k.tried.length) lines.push(`${L.tried} ${k.tried.map(n => num(n, lang)).join(lang === 'fa' ? '، ' : ', ')}`);
+    return lines.join('\n').slice(0, 500);
   }
 
   const reply = (r, lang, markdown, steps = []) =>
     ({ route: r.route, cardId: r.cardId, candidates: r.candidates, lang, markdown, steps, source: 'guide' });
 
-  // One turn of the conversation. opts.lang: 'auto' (default) | 'fa' | 'en'.
-  function respond(kase, text, opts = {}) {
-    const raw = String(text == null ? '' : text);
-    const detected = detectLanguage(raw, kase.lang);
-    const lang = opts.lang === 'fa' || opts.lang === 'en' ? opts.lang : detected === 'en' ? 'en' : 'fa';
-    kase.lang = lang;
-    const none = { route: 'unknown', cardId: null, candidates: [] };
-    if (raw.length > 1000) return reply(none, lang, S.tooLong[lang]);
-    const norm = normalize(raw);
-    if (!/[\p{L}\p{N}]/u.test(raw) && !norm.codes.length) return reply(none, lang, S.empty[lang]);
-    const r = route(classify(norm), isOutOfScope(norm));
-    if (r.route === 'answer') {
-      const c = cardById(r.cardId);
-      const extra = [...contextLines(c, opts.context, lang), ...codeLines(c, norm, lang)];
-      return reply(r, lang, renderCard(c, lang, extra), c.body[lang].steps.slice());
-    }
-    if (r.route === 'clarify') return reply(r, lang, renderClarify(r.candidates, lang));
-    if (r.route === 'out_of_scope') return reply(r, lang, S.outOfScope[lang]);
-    const greeting = /^(سلام|درود|hi|hello|hey|salam)(?![\p{L}\p{N}])/u.test(norm.match);
-    return reply(r, lang, greeting ? S.greeting[lang] : S.unknown[lang]);
+  function remember(k, text, rep) {
+    k.turns.push({ role: 'user', text: String(text).slice(0, 1000), source: 'user' }, { role: 'assistant', text: rep.markdown, source: 'guide' });
+    if (k.turns.length > 12) k.turns.splice(0, k.turns.length - 12);
+    return rep;
   }
 
-  global.PoshtibanGuide = Object.freeze({ normalize, detectLanguage, classify, route, respond, createCase, GUIDE_T });
+  function answerCard(k, cardId, lang, norm, opts, from = 0) {
+    const c = cardById(cardId);
+    if (k.cardId !== cardId) { resetCase(k); k.cardId = cardId; noteFacts(k, norm); }
+    k.step = from;
+    const extra = from === 0 ? [...contextLines(c, opts.context, lang), ...codeLines(c, norm, lang)] : [];
+    const out = renderCard(c, lang, extra, from);
+    return reply({ route: 'answer', cardId, candidates: [] }, lang, out.markdown, out.steps.slice());
+  }
+
+  // One turn of the conversation. opts.lang: 'auto' (default) | 'fa' | 'en'; opts.context: simulator choices.
+  function respond(k, text, opts = {}) {
+    const raw = String(text == null ? '' : text);
+    if (opts.lang === 'fa' || opts.lang === 'en') k.langLock = opts.lang;
+    else if (opts.lang === 'auto') k.langLock = null;
+    const detected = detectLanguage(raw, k.lang);
+    const lang = k.langLock || (detected === 'en' ? 'en' : 'fa');
+    k.lang = lang;
+    const none = { route: 'unknown', cardId: null, candidates: [] };
+    if (raw.length > 1000) return remember(k, raw, reply(none, lang, S.tooLong[lang]));
+    let norm = normalize(raw);
+    if (!/[\p{L}\p{N}]/u.test(raw) && !norm.codes.length) return remember(k, raw, reply(none, lang, S.empty[lang]));
+
+    // «مشکل دیگه …» starts a fresh case; whatever follows the marker is the new problem
+    const fresh = norm.match.match(RX.newCase);
+    if (fresh) {
+      resetCase(k);
+      norm = { match: norm.match.slice(fresh[0].length).trim(), codes: norm.codes };
+      if (!norm.match && !norm.codes.length) return remember(k, raw, reply(none, lang, S.newCase[lang]));
+    }
+
+    // answer to a clarifying question: «۱», «2», «بله»
+    if (k.pending) {
+      const t = norm.match.replace(/[.!؟?]+$/, '');
+      const idx = /^[1-9]$/.test(t) ? Number(t) - 1 : RX.yes.test(t) ? 0 : -1;
+      const picked = k.pending.candidates[idx];
+      k.pending = null;
+      if (picked) return remember(k, raw, answerCard(k, picked, lang, norm, opts));
+    }
+
+    noteFacts(k, norm);
+    const open = k.cardId ? cardById(k.cardId) : null;
+    const ranked = classify(open ? withoutFacts(norm) : norm);
+    const r = route(ranked, isOutOfScope(norm));
+    const clearlyNew = r.route === 'answer' && r.cardId !== k.cardId;
+
+    if (open && !clearlyNew) {
+      if (RX.solved.test(norm.match) && !RX.failed.test(norm.match)) {
+        return remember(k, raw, reply({ route: 'answer', cardId: open.id, candidates: [] }, lang, S.solved[lang]));
+      }
+      const shown = open.kind === 'safety' ? open.body[lang].steps.length : Math.min(k.step + STEP_CHUNK, open.body[lang].steps.length);
+      if (RX.failed.test(norm.match)) {
+        for (let n = k.step + 1; n <= shown; n++) if (!k.tried.includes(n)) k.tried.push(n);
+        if (shown < open.body[lang].steps.length) return remember(k, raw, answerCard(k, open.id, lang, norm, opts, shown));
+        k.step = shown;
+        return remember(k, raw, reply({ route: 'answer', cardId: open.id, candidates: [] }, lang,
+          [`### ${open.body[lang].title}`, `**${S.ifFails[lang]}** ${open.body[lang].ifFails}`, '', S.escalate[lang]].join('\n')));
+      }
+      if (r.route !== 'answer' && r.route !== 'out_of_scope') {
+        // more details about the same problem (device, OS, a code): note them and repeat the current steps
+        const out = renderCard(open, lang, [S.noted[lang]], k.step);
+        return remember(k, raw, reply({ route: 'answer', cardId: open.id, candidates: [] }, lang, out.markdown, out.steps.slice()));
+      }
+    }
+
+    if (r.route === 'answer') return remember(k, raw, answerCard(k, r.cardId, lang, norm, opts));
+    if (r.route === 'clarify') {
+      k.pending = { candidates: r.candidates };
+      return remember(k, raw, reply(r, lang, renderClarify(r.candidates, lang)));
+    }
+    if (r.route === 'out_of_scope') return remember(k, raw, reply(r, lang, S.outOfScope[lang]));
+    const greeting = /^(سلام|درود|hi|hello|hey|salam)(?![\p{L}\p{N}])/u.test(norm.match);
+    return remember(k, raw, reply(r, lang, greeting ? S.greeting[lang] : S.unknown[lang]));
+  }
+
+  global.PoshtibanGuide = Object.freeze({ normalize, detectLanguage, classify, route, respond, createCase, caseSummary, GUIDE_T });
 })(window);

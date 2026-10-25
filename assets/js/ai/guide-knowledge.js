@@ -38,7 +38,17 @@
     steps: { fa: 'قدم‌ها:', en: 'Steps:' },
     expect: { fa: 'اگر درست شد:', en: 'If it worked:' },
     ifFails: { fa: 'اگر حل نشد:', en: 'If it didn\'t help:' },
-    limit: { fa: 'محدودیت:', en: 'Limitation:' }
+    limit: { fa: 'محدودیت:', en: 'Limitation:' },
+    nextSteps: { fa: 'قدم‌های بعدی:', en: 'Next steps:' },
+    moreHint: { fa: 'اگر با این قدم‌ها درست نشد، بنویس «نشد» تا قدم‌های بعدی را بگویم.', en: 'If these steps didn\'t fix it, type "didn\'t work" and I\'ll give you the next ones.' },
+    escalate: { fa: 'قدم‌های این راهنما تمام شد. درخواست پشتیبانی ریموت بده تا یک کارشناس با همین اطلاعات کمکت کند.', en: 'That\'s all the steps this guide has. Request remote support so a technician can help with what you\'ve told me.' },
+    solved: { fa: 'عالی! خوشحالم که درست شد. اگر مشکل دیگری داشتی، بنویس.', en: 'Great, glad it\'s fixed! If anything else comes up, just write.' },
+    noted: { fa: 'ممنون، این را هم در نظر گرفتم.', en: 'Thanks, I\'ve noted that.' },
+    newCase: { fa: 'باشه، مشکل تازه را بنویس.', en: 'Sure — describe the new problem.' },
+    summary: {
+      fa: { problem: 'مشکل:', device: 'دستگاه:', os: 'سیستم‌عامل:', codes: 'کد خطا:', tried: 'قدم‌های امتحان‌شده (حل نشد):', laptop: 'لپ‌تاپ', desktop: 'رایانهٔ رومیزی' },
+      en: { problem: 'Problem:', device: 'Device:', os: 'Operating system:', codes: 'Error code:', tried: 'Steps tried (didn\'t fix it):', laptop: 'laptop', desktop: 'desktop' }
+    }
   };
 
   /* Card helper. Triggers: 'phrase' (weight 6), ['phrase', weight], or '/regex/' (weight 8) on the normalised text.

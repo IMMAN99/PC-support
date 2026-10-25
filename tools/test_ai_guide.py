@@ -57,6 +57,16 @@ UNITS = [
     ("bottleneck card fills the form choices", "G.respond(G.createCase(), 'کدوم قطعه سیستمم رو ارتقا بدم؟', { context: { cpu: 'نسل ۸', ram: '۸ گیگابایت', storage: 'هارد دیسک مکانیکی (HDD)' } }).markdown.includes('هارد دیسک مکانیکی (HDD)')", True),
     ("scoring: a trigger listed in several languages counts once", "G.classify(G.normalize('ssd')).find(r => r.id === 'upg.ram_ssd').score", 8),
     ("scoring: a phrase inside a longer matched phrase doesn't count again", "G.classify(G.normalize('very slow')).find(r => r.id === 'perf.slow_pc').score", 10),
+    # T5 case memory
+    ("case: summary holds the user's facts, not the guide's guesses", "(k => { G.respond(k, 'blue screen MEMORY_MANAGEMENT on my laptop with Windows 11'); G.respond(k, \"didn't work\"); const s = G.caseSummary(k, 'en'); return [s.includes('MEMORY_MANAGEMENT'), s.includes('Windows 11'), s.includes('laptop'), /Likely|driver/i.test(s), s.length <= 500]; })(G.createCase())", [True, True, True, False, True]),
+    ("case: «مشکل دیگه» starts a fresh case", "(k => { G.respond(k, 'کامپیوترم روشن نمیشه'); G.respond(k, 'مشکل دیگه دارم'); return k.cardId; })(G.createCase())", None),
+    ("case: «۲» picks the second clarify option", "(k => { const r1 = G.respond(k, 'لپ‌تاپم کند شده و داغ می‌کنه'); const r2 = G.respond(k, '۲'); return [r1.route, r2.route, r2.cardId === r1.candidates[1]]; })(G.createCase())", ["clarify", "answer", True]),
+    ("case: the language switch overrides detection", "G.respond(G.createCase(), 'صفحه آبی میده', { lang: 'en' }).lang", "en"),
+    ("case: first answer shows three steps, «نشد» shows the next ones", "(k => { const a = G.respond(k, 'وای‌فای وصله ولی اینترنت ندارم'); const b = G.respond(k, 'نشد'); return [a.steps.length, b.steps.length, b.steps[0] === KB.cards.find(c => c.id === 'net.no_internet').body.fa.steps[3]]; })(G.createCase())", [3, 3, True]),
+    ("case: safety answers show every step at once", "G.respond(G.createCase(), 'چای ریخت روی لپ تاپم').steps.length === KB.cards.find(c => c.id === 'safety.liquid').body.fa.steps.length", True),
+    ("case: remembers at most 12 turns", "(k => { for (let i = 0; i < 10; i++) G.respond(k, 'نشد'); return k.turns.length; })(G.createCase())", 12),
+    ("case: «هارد مکانیکی» is not macOS", "(k => { G.respond(k, 'هارد مکانیکی دارم و سیستمم خیلی کند شده'); return k.facts.os; })(G.createCase())", None),
+    ("case: «ویندوز ۱۰» is noted as Windows 10", "(k => { G.respond(k, 'روی ویندوز ۱۰ صدا قطع شده'); return k.facts.os; })(G.createCase())", "Windows 10"),
     ("an answer lists numbered steps", "G.respond(G.createCase(), 'my laptop battery is swollen').steps.length >= 2", True),
 ]
 
