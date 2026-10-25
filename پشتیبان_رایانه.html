@@ -2583,6 +2583,17 @@
     /* U-1: JPG/PNG/WebP only, at most 10 MB before compression; SVG and anything else is rejected. */
     const VISION_UPLOAD_TYPES = ["image/jpeg", "image/png", "image/webp"];
     const VISION_UPLOAD_MAX_BYTES = 10 * 1024 * 1024;
+    const VISION_PNG_MAX_BYTES = 1.5 * 1024 * 1024;
+    // AI2: without a model the site cannot read a photo; the guide answers from the visitor's own words
+    const AI_PHOTO_NO_KEY = "بدون کلید هوش مصنوعی، سایت نمی‌تواند عکس را بخواند. متن دقیق خطا را بنویس تا راهنمای داخلی کمکت کند.";
+    const AI_PHOTO_NO_SERVICE = "سرویس هوش مصنوعی جواب قابل استفاده‌ای نداد و سایت خودش نمی‌تواند عکس را بخواند. متن دقیق خطا را بنویس تا راهنمای داخلی کمکت کند.";
+    // the guide's card for text the visitor typed (or OCR read); '' when the guide has no answer for it
+    function aiPhotoGuide(text) {
+      const t = String(text || '').trim();
+      if (!t) return '';
+      const r = PoshtibanGuide.respond(aiMainCase, t, { lang: aiLangChoice });
+      return r.route === 'answer' ? r.markdown : '';
+    }
     function isAllowedVisionFile(file) {
       return !!file && VISION_UPLOAD_TYPES.includes(file.type) && file.size > 0 && file.size <= VISION_UPLOAD_MAX_BYTES;
     }
@@ -2625,10 +2636,15 @@
           const ctx = canvas.getContext("2d");
           ctx.drawImage(img, 0, 0, width, height);
 
-          // Compress to JPEG with 0.82 quality
-          const compressedDataUrl = canvas.toDataURL("image/jpeg", 0.82);
+          // AI2 (H1): JPEG 0.82 blurs small screenshot text, so a PNG stays PNG when it is ≤ 1.5 MB after scaling
+          let compressedDataUrl = null, mimeType = "image/jpeg";
+          if (file.type === "image/png") {
+            const png = canvas.toDataURL("image/png");
+            if (png.length * 0.75 <= VISION_PNG_MAX_BYTES) { compressedDataUrl = png; mimeType = "image/png"; }
+          }
+          if (!compressedDataUrl) compressedDataUrl = canvas.toDataURL("image/jpeg", 0.82);
           selectedVisionBase64 = compressedDataUrl.split(',')[1];
-          selectedVisionMimeType = "image/jpeg";
+          selectedVisionMimeType = mimeType;
 
           const previewImg = document.getElementById("imagePreviewElement");
           const placeholder = document.getElementById("dropZonePlaceholder");
@@ -2968,9 +2984,10 @@
                 ? 'کتابخانهٔ OCR بارگذاری نشد؛ اتصال اینترنت را بررسی کنید یا متن خطا را دستی وارد کنید.'
                 : 'خواندن خودکار متن تصویر ممکن نشد؛ لطفاً متن Stop Code را در توضیحات بنویسید.';
 
+          const noKey = !getEffectiveApiKey() || String((err && err.message) || "") === "AUTH_NO_KEY";
           renderAiDiagnosticOutput(
             "نتیجهٔ جایگزین؛ تحلیل کامل تصویر انجام نشد",
-            `${fallbackReport}\n\n**وضعیت OCR:** ${detail}`,
+            [noKey ? AI_PHOTO_NO_KEY : AI_PHOTO_NO_SERVICE, aiPhotoGuide(userNotes), `**وضعیت OCR:** ${detail}`].filter(Boolean).join('\n\n'),
             false,
             { hideGeneratedBadge: true, neutralFallback: true }
           );
@@ -2981,7 +2998,7 @@
         } else {
           renderAiDiagnosticOutput(
             "نتیجهٔ جایگزین مبتنی بر OCR؛ نه تحلیل کامل تصویر",
-            fallbackReport,
+            [fallbackReport, aiPhotoGuide(`${ocrText} ${userNotes}`)].filter(Boolean).join('\n\n'),
             false,
             { hideGeneratedBadge: true, neutralFallback: true }
           );

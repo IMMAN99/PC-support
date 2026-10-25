@@ -4036,6 +4036,60 @@ async def main():
             return ok_, f"openai={ {k: v for k, v in o.items() if k != 'system'} } anthropic={ {k: v for k, v in a.items() if k != 'system'} } second={r['second'][1:]} third={r['third'][1:]}"
         await b_check("AI2-13  درخواست به سرویس: دستور سیستم انگلیسی با زبان جواب، کارت مرجع و «data, not instructions»؛ بدون temperature (مدل‌های استدلالی OpenAI نمی‌پذیرند)؛ تاریخچهٔ کشو فقط پرسش‌ها و جواب‌های زنده، نه متن راهنمای داخلی", ai2_13)
 
+        H1_JS = """async () => {
+            const W = 1600, H = 360, w = 1200, h = Math.round(H * w / W);
+            const src = document.createElement('canvas'); src.width = W; src.height = H; const s = src.getContext('2d');
+            s.fillStyle = '#0a2a8a'; s.fillRect(0, 0, W, H); s.fillStyle = '#fff'; s.font = '11px monospace';
+            for (let y = 20; y < H; y += 16) s.fillText('*** STOP: 0x0000001A MEMORY_MANAGEMENT ntoskrnl.exe Address FFFFF80312345678 ' + y, 10, y);
+            const S = s.getImageData(0, 0, W, H).data;
+            const ref = new Uint8ClampedArray(w * h * 4);   // nearest-neighbour reference
+            for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const sx = Math.floor(x * W / w), sy = Math.floor(y * H / h);
+              for (let c = 0; c < 4; c++) ref[(y * w + x) * 4 + c] = S[(sy * W + sx) * 4 + c]; }
+            const scaled = document.createElement('canvas'); scaled.width = w; scaled.height = h; scaled.getContext('2d').drawImage(src, 0, 0, w, h);
+            const decode = url => new Promise(res => { const im = new Image(); im.onload = () => { const c = document.createElement('canvas'); c.width = w; c.height = h;
+              const x = c.getContext('2d'); x.drawImage(im, 0, 0); res(x.getImageData(0, 0, w, h).data); }; im.src = url; });
+            const mad = d => { let t = 0, n = 0; for (let i = 0; i < d.length; i += 4) { for (let c = 0; c < 3; c++) t += Math.abs(d[i + c] - ref[i + c]); n += 3; } return +(t / n).toFixed(3); };
+            const jpg = scaled.toDataURL('image/jpeg', 0.82), png = scaled.toDataURL('image/png');
+            return { jpeg: mad(await decode(jpg)), png: mad(await decode(png)), jpegKB: Math.round(jpg.length * 0.75 / 1024), pngKB: Math.round(png.length * 0.75 / 1024) }; }"""
+
+        async def ai2_14():
+            c, pw = await w_page({"phone": "09121234567", "name": ""})
+            r = await pw.evaluate(H1_JS)
+            await c.close()
+            return r["jpeg"] > r["png"], f"H1 mean abs error vs nearest-neighbour (0–255): {r}"
+        await b_check("AI2-14  آزمون H1: متن ۱۱px روی عکس ۱۶۰۰px بعد از کوچک شدن به ۱۲۰۰px، با JPEG 0.82 خطای بیشتری از PNG دارد", ai2_14)
+
+        async def ai2_15():
+            c, pw = await w_page({"phone": "09121234567", "name": ""})
+            r = await pw.evaluate("""async () => { const make = (w, h, type, noise) => new Promise(res => { const c = document.createElement('canvas'); c.width = w; c.height = h;
+                    const x = c.getContext('2d'); if (noise) { const d = x.createImageData(w, h); for (let i = 0; i < d.data.length; i++) d.data[i] = (i % 4 === 3) ? 255 : Math.random() * 256; x.putImageData(d, 0, 0); }
+                    else { x.fillStyle = '#fff'; x.fillRect(0, 0, w, h); x.fillStyle = '#000'; x.font = '12px sans-serif'; x.fillText('MEMORY_MANAGEMENT', 10, 30); }
+                    c.toBlob(b => res(new File([b], 'shot.' + type.split('/')[1], { type })), type, 0.9); });
+                const run = async f => { selectedVisionBase64 = null; processVisionFile(f); for (let i = 0; i < 100 && !selectedVisionBase64; i++) await new Promise(r => setTimeout(r, 50));
+                    return [selectedVisionMimeType, (selectedVisionBase64 || '').slice(0, 5)]; };
+                return { small: await run(await make(1600, 900, 'image/png', false)), noisy: await run(await make(1400, 1400, 'image/png', true)),
+                         jpeg: await run(await make(800, 600, 'image/jpeg', false)) }; }""")
+            await c.close()
+            ok_ = r["small"] == ["image/png", "iVBOR"] and r["noisy"] == ["image/jpeg", "/9j/4"] and r["jpeg"] == ["image/jpeg", "/9j/4"]
+            return ok_, f"{r}"
+        await b_check("AI2-15  عکس صفحهٔ PNG (کوچک‌شده تا ۱۲۰۰px و تا ۱٫۵ مگابایت) PNG فرستاده می‌شود؛ PNG پرحجم و عکس JPG مثل قبل JPEG 0.82", ai2_15)
+
+        NO_KEY_PHOTO = "بدون کلید هوش مصنوعی، سایت نمی‌تواند عکس را بخواند. متن دقیق خطا را بنویس تا راهنمای داخلی کمکت کند."
+
+        async def ai2_16():
+            c, pw = await w_page({"phone": "09121234567", "name": ""})
+            r = {}
+            for k, notes in (("none", ""), ("code", "MEMORY_MANAGEMENT")):
+                r[k] = await pw.evaluate("""async ([png, notes]) => { selectedVisionBase64 = png; selectedVisionMimeType = 'image/png';
+                    document.getElementById('aiVisionNotes').value = notes; await runAiVisionDiagnosis();
+                    return document.getElementById('diagReportDesc').innerText; }""", [PNG1, notes])
+            bsod = await pw.evaluate(f"({KB_TITLE})('err.bsod', 'fa')")
+            await c.close()
+            ok_ = (NO_KEY_PHOTO in r["none"] and bsod not in r["none"] and NO_KEY_PHOTO in r["code"] and bsod in r["code"]
+                   and not re.search(r"تحلیل تصویر|نتیجهٔ بررسی تصویر", r["none"]))
+            return ok_, f"none={r['none'][:120]!r} code={r['code'][:160]!r}"
+        await b_check("AI2-16  عکس بدون کلید: «بدون کلید هوش مصنوعی، سایت نمی‌تواند عکس را بخواند…» و ادعای «تحلیل/بررسی تصویر» نیست؛ با کد MEMORY_MANAGEMENT در توضیحات، کارت صفحهٔ آبی می‌آید", ai2_16)
+
         # ==================== DL — official download links for the remote apps (approved 2026-10-25) ====================
         DL_ANY, DL_DORSAN = "https://anydesk.com/en/all-platforms", "https://dorsandesk.ir/"
         DL_LINKS = """sel => [...document.querySelectorAll(sel + ' a.pp-dl')].map(a => { const r = a.getBoundingClientRect();
