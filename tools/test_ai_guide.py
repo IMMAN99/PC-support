@@ -2,7 +2,7 @@
 """AI2: deterministic tests for the built-in guide (no browser, no network).
 Unit checks run small expressions in the guide sandbox; the case run scores tools/ai_eval/guide_cases.json.
 Exit 1 when a unit check fails, the guide can't load, or a metric is below target (individual case failures are listed).
-Usage: python3 tools/test_ai_guide.py [--report]"""
+Usage: python3 tools/test_ai_guide.py [--units] [--report]"""
 import json, subprocess, sys
 from pathlib import Path
 
@@ -14,7 +14,23 @@ RUNNER = ROOT / "tools" / "ai_eval" / "guide_runner.js"
 CASES = json.loads((ROOT / "tools" / "ai_eval" / "guide_cases.json").read_text(encoding="utf-8"))["cases"]
 
 # (name, JS expression with G = PoshtibanGuide and KB = PoshtibanGuideKB, expected JSON value)
-UNITS = []
+UNITS = [
+    # T2 normalisation
+    ("normalize: Arabic letters, Persian digits, code kept", "(() => { const n = G.normalize('ويندوزم صفحه آبي ميده با كد ۰x۸۰۰۷۰۰۰۵'); return [n.match.includes('ویندوزم صفحه آبی'), n.codes]; })()",
+     [True, ["0x80070005"]]),
+    ("normalize: ZWNJ and space variants match", "G.normalize('نمی‌شه').match === G.normalize('نمی شه').match && G.normalize('نمیشه').match.length > 0", True),
+    ("normalize: diacritics and tatweel removed", "G.normalize('کـامپیوتَر').match", "کامپیوتر"),
+    ("normalize: stop code and ERR_ code kept exactly", "G.normalize('MEMORY_MANAGEMENT and ERR_CONNECTION_RESET').codes", ["MEMORY_MANAGEMENT", "ERR_CONNECTION_RESET"]),
+    ("normalize: lower-case match text", "G.normalize('Wi-Fi Connected').match", "wi-fi connected"),
+    # T2 language detection
+    ("lang: finglish", "G.detectLanguage('internet vasl nemishe', null)", "finglish"),
+    ("lang: english", "G.detectLanguage('Wi-Fi connected but no internet', null)", "en"),
+    ("lang: code only keeps previous", "G.detectLanguage('MEMORY_MANAGEMENT', 'en')", "en"),
+    ("lang: code only defaults to fa", "G.detectLanguage('0x80070005', null)", "fa"),
+    ("lang: Persian with English terms", "G.detectLanguage('وقتی Chrome رو باز می‌کنم ERR_CONNECTION_RESET میده', null)", "fa"),
+    ("lang: emoji defaults to fa", "G.detectLanguage('🙂', null)", "fa"),
+    ("lang: English sentence with one finglish-looking word stays en", "G.detectLanguage('my laptop is slow', null)", "en"),
+]
 
 
 def run(payload):
@@ -35,6 +51,9 @@ def main():
             ok = value == want
             bad += not ok
             print(("  ✓ " if ok else "  ✗ ") + name + ("" if ok else f" — got {json.dumps(value, ensure_ascii=False)}, want {json.dumps(want, ensure_ascii=False)}"))
+    if "--units" in sys.argv:
+        print("FAIL" if bad else "PASS (units only)")
+        sys.exit(1 if bad else 0)
     out = run({"cases": CASES})
     m, rows, below = score(CASES, out["results"], out["strings"])
     text = report(m, rows, below, "AI2 guide — case run")
