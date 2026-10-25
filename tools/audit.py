@@ -2503,7 +2503,7 @@ async def main():
         async def w_page(customer=None, clock=None, init=None):
             API.update(customer=customer, mode="ok", otp_mode="ok", verify_mode="ok")
             c = await b.new_context(viewport={"width": 1280, "height": 900}, reduced_motion="reduce")
-            await c.add_init_script(f"window.POSHTIBAN_CONFIG = {{ apiBase: '{API_BASE}' }};")
+            await c.add_init_script(f"window.POSHTIBAN_CONFIG = {{ apiBase: '{API_BASE}' }}; window.LOCAL_THINK_MS = 0;")
             if init:
                 await c.add_init_script(init)
             await c.route(API_BASE + "/**", api_route)
@@ -3839,6 +3839,46 @@ async def main():
                    and d["line"] == "وقتی کارشناس تماس گرفت، درسان‌دسک را از سایت رسمی‌اش نصب کن." and dl_ok(d["links"], [DL_DORSAN])
                    and u["line"] == "وقتی کارشناس تماس گرفت، برنامه‌ای را که می‌گوید از سایت رسمی‌اش نصب کن." and dl_ok(u["links"], [DL_ANY, DL_DORSAN]))
             return ok_, f"{out}"
+        # ==================== TH — the built-in guide "thinks" before answering (approved 2026-10-25) ====================
+        async def th_page(motion):
+            c = await b.new_context(viewport={"width": 390, "height": 844}, reduced_motion=motion)
+            await c.add_init_script(f"window.POSHTIBAN_CONFIG = {{ apiBase: '{API_BASE}' }};")
+            await c.route(API_BASE + "/**", api_route)
+            pw = await c.new_page(); await pw.goto(FILE, wait_until="load"); await pw.wait_for_timeout(600)
+            return c, pw
+        TH_RUN = """async () => { const out = {}, seen = new Set(), H = document.getElementById('aiChatHistoryContainer');
+            const n0 = H.children.length; let t0 = performance.now(), early = null, dots = null, anim = null;
+            const watch = setInterval(() => { const b = H.querySelector('.pp-think'); if (b) { seen.add(b.closest('div').querySelector('[data-think-text]').textContent.trim());
+              dots = b.querySelectorAll('i').length; anim = getComputedStyle(b.querySelector('i')).animationName; } }, 50);
+            setTimeout(() => { early = H.children.length - n0; }, 900);
+            document.getElementById('aiChatDrawerInput').value = 'رم بیشتر لازم دارم؟'; await handleAiChatSubmit(null);
+            out.drawer = Math.round(performance.now() - t0); clearInterval(watch);
+            out.early = early; out.dots = dots; out.anim = anim; out.texts = [...seen]; out.left = !!H.querySelector('.pp-think');
+            t0 = performance.now(); document.getElementById('aiProblemInput').value = 'لپ‌تاپم داغ می‌کند'; await runAiTextDiagnosis();
+            out.main = Math.round(performance.now() - t0); return out; }"""
+
+        async def th01():
+            c, pw = await th_page("no-preference")
+            r = await pw.evaluate(TH_RUN)
+            await c.close()
+            ok_ = (1450 <= r["drawer"] <= 2700 and 1450 <= r["main"] <= 2700 and r["early"] == 2 and r["dots"] == 3 and r["anim"] != "none"
+                   and r["texts"][:2] == ["در حال بررسی…", "در حال مقایسهٔ قطعه‌ها…"] and "در حال آماده‌کردن جواب…" in r["texts"] and not r["left"])
+            return ok_, f"{r}"
+        await b_check("TH-01  جواب راهنمای داخلی (بدون کلید) ۱٫۵ تا ۲٫۵ ثانیه «فکر می‌کند»: در کشو سه نقطهٔ متحرک و متن‌های «در حال بررسی…» ← «در حال مقایسهٔ قطعه‌ها…» ← «در حال آماده‌کردن جواب…»؛ ابزار اصلی هم همین‌قدر صبر می‌کند", th01)
+
+        async def th02():
+            c, pw = await th_page("reduce")
+            r = await pw.evaluate(TH_RUN)
+            await pw.evaluate(AI_FAKE); await pw.evaluate("() => { __ai.reply = __ok('LIVE'); __set('openai', 'K'); }")
+            live = await pw.evaluate("""async () => { const H = document.getElementById('aiChatHistoryContainer'), t0 = performance.now();
+                document.getElementById('aiChatDrawerInput').value = 'سلام'; await handleAiChatSubmit(null); const d = performance.now() - t0;
+                const t1 = performance.now(); document.getElementById('aiProblemInput').value = 'x'; await runAiTextDiagnosis();
+                return [Math.round(d), Math.round(performance.now() - t1), __ai.calls.length]; }""")
+            await c.close()
+            ok_ = (950 <= r["drawer"] <= 1400 and 950 <= r["main"] <= 1400 and r["anim"] == "none" and live[0] < 600 and live[1] < 600 and live[2] == 2)
+            return ok_, f"reduced={r} live={live}"
+        await b_check("TH-02  با «کاهش حرکت» نقطه‌ها ثابت‌اند و صبر ۱ ثانیه است؛ جواب سرویس واقعی (کلید خود بازدیدکننده) هیچ صبر اضافه‌ای ندارد", th02)
+
         await b_check("DL-02  بعد از ثبت درخواست ریموت، جملهٔ «وقتی کارشناس تماس گرفت…» و لینک دانلود همان برنامهٔ انتخاب‌شده دیده می‌شود (مشتری باید برنامه را نصب کند — نسخهٔ وب درسان‌دسک فقط برای وصل‌شدن به دیگران است؛ «نمی‌دانم» = هر دو لینک)", dl02)
 
         await b.close()
@@ -3878,7 +3918,8 @@ async def main():
            "W1B": {f"W1B-{i:02d}" for i in range(9, 14)},
            "W1C": {"W1C-14", "W1C-15", "W1C-16", "W1C-17", "W1C-H", "W1C-F"},
            "AI1": {f"AI1-{i:02d}" for i in range(1, 8)},
-           "DL": {"DL-01", "DL-02"}}
+           "DL": {"DL-01", "DL-02"},
+           "TH": {"TH-01", "TH-02"}}
     NAME = {"P1": "بستهٔ ۱ · درست‌کارکرد", "P2": "بستهٔ ۲ · دسترس‌پذیری",
             "P3": "بستهٔ ۳ · موبایل", "POS": "ریموت‌محوری (سیاست جدید)",
             "R2": "راند ۲ · بازخورد فروشگاه", "R3": "راند ۳ · تغییرات جدید",
@@ -3886,10 +3927,10 @@ async def main():
             "R1": "R1 · طراحی تازه", "B": "B · کد پیامکی و ورود مشتری", "M1": "M1 · اصلاح‌های موبایل", "L": "L · منوی ورود",
             "W1A": "W1A · مسیر درخواست و رزرو", "W1B": "W1B · درستی عیب‌یاب هوشمند",
             "W1C": "W1C · صفحه‌کلید، صفحه‌خوان و سخت‌سازی", "AI1": "AI1 · انتخاب سرویس هوش مصنوعی و کلید خود بازدیدکننده",
-            "DL": "DL · لینک دانلود برنامه‌های ریموت"}
+            "DL": "DL · لینک دانلود برنامه‌های ریموت", "TH": "TH · مکث «فکر کردن» راهنمای داخلی"}
 
     def pkg_of(label):
-        m = re.search(r"(DL-\d\d|AI1-\d\d|W1C-\d\d|W1C-H|W1C-F|W1B-\d\d|W1A-\d\d|L-\d\d|M1-\d\d|B-\d\d|R1-\d\d|S5-\d\d|S1-\d\d|D-\d\d|R3-\d\d|R2-\d\d|S3-\d\d|S4-\d\d|REMOTE-\d\d|POS-\d\d|F-\d\d)", label)
+        m = re.search(r"(TH-\d\d|DL-\d\d|AI1-\d\d|W1C-\d\d|W1C-H|W1C-F|W1B-\d\d|W1A-\d\d|L-\d\d|M1-\d\d|B-\d\d|R1-\d\d|S5-\d\d|S1-\d\d|D-\d\d|R3-\d\d|R2-\d\d|S3-\d\d|S4-\d\d|REMOTE-\d\d|POS-\d\d|F-\d\d)", label)
         fid = m.group(0) if m else ""
         for k, ids in PKG.items():
             if fid in ids:
@@ -3904,7 +3945,7 @@ async def main():
     total_fail = len(bad)
     print(f"  PASS {len(ok)}   FAIL {total_fail}   INFO {len(info)}   (the list below is the to-do list)")
     print("=" * 96)
-    for key in ("DL", "AI1", "W1C", "W1B", "W1A", "L", "M1", "B", "R1", "S5", "S1", "R3", "R2", "P1", "POS", "P2", "P3", "GUARD"):
+    for key in ("TH", "DL", "AI1", "W1C", "W1B", "W1A", "L", "M1", "B", "R1", "S5", "S1", "R3", "R2", "P1", "POS", "P2", "P3", "GUARD"):
         rows = groups.get(key, [])
         if not rows:
             continue
@@ -3917,6 +3958,6 @@ async def main():
         for x in info:
             print("  ·", x)
     print()
-    sys.exit(1 if total_fail and any(pkg_of(l) in ("P1", "POS", "GUARD", "S1", "S5", "R1", "B", "M1", "L", "W1A", "W1B", "W1C", "AI1", "DL") for l in bad) else 0)
+    sys.exit(1 if total_fail and any(pkg_of(l) in ("P1", "POS", "GUARD", "S1", "S5", "R1", "B", "M1", "L", "W1A", "W1B", "W1C", "AI1", "DL", "TH") for l in bad) else 0)
 
 asyncio.run(main())

@@ -2208,6 +2208,16 @@
       return true;
     }
 
+    // TH: the built-in guide answers instantly; a short pause reads as "thinking". Only the fallback paths call this,
+    // so a live AI answer is never delayed. window.LOCAL_THINK_MS (a number) fixes the pause for tests.
+    function localThinkPause(startedAt) {
+      const fixed = window.LOCAL_THINK_MS;
+      const ms = typeof fixed === "number" ? fixed
+        : matchMedia("(prefers-reduced-motion: reduce)").matches ? 1000 : 1500 + Math.random() * 1000;
+      const wait = ms - (performance.now() - startedAt);
+      return wait > 0 ? new Promise(res => setTimeout(res, wait)) : Promise.resolve();
+    }
+
     // req = { system, messages: [{ role: "user" | "assistant", text, image?: { mimeType, base64 } }] }; returns the answer text.
     // Errors: AUTH_NO_KEY, AI_KEY_REJECTED, AI_REQUEST_REFUSED (other 4xx from the service), AI_UNREACHABLE.
     async function callAiApi(req, maxRetries = 1) {
@@ -2605,6 +2615,7 @@ ${guess ? `\n**نزدیک‌ترین احتمال از توضیح تو:** «${gu
 هرگز رمز، کد یک‌بارمصرف، کلید API یا دسترسی از راه دور درخواست نکنید. حفظ یا بازیابی اطلاعات را تضمین نکنید. اگر اطلاعات کافی نیست، سؤال روشن‌کننده بپرسید و محدودیت راهنمایی را بیان کنید.`;
 
       const payload = { system: systemPrompt, messages: [{ role: "user", text: userText }] };
+      const thinkStart = performance.now();
 
       try {
         const aiResponse = await callAiApi(payload);
@@ -2612,6 +2623,7 @@ ${guess ? `\n**نزدیک‌ترین احتمال از توضیح تو:** «${gu
         renderAiDiagnosticOutput("گزارش عیب‌یابی بر اساس شرح مشکل شما", aiResponse, true);
         showToast("نتیجهٔ بررسی آماده شد ✓");
       } catch (err) {
+        await localThinkPause(thinkStart);
         const fallbackReport = runLocalIntelligentEngine('text', userText);
         playHapticSound('success');
         renderAiDiagnosticOutput("گزارش عیب‌یابی بر اساس شرح مشکل شما", fallbackReport, false, { intent: aiLastLocalIntent });
@@ -3006,6 +3018,7 @@ ${guess ? `\n**نزدیک‌ترین احتمال از توضیح تو:** «${gu
         system: promptText,
         messages: [{ role: "user", text: userContextText, image: { mimeType: imageMimeType, base64: imageBase64 } }]
       };
+      const thinkStart = performance.now();
 
       try {
         const aiResponse = await callAiApi(payload);
@@ -3013,6 +3026,7 @@ ${guess ? `\n**نزدیک‌ترین احتمال از توضیح تو:** «${gu
         renderAiDiagnosticOutput("راهنمایی دربارهٔ نشانه‌های تصویر", aiResponse, true);
         showToast("بررسی عکس آماده شد ✓");
       } catch (err) {
+        await localThinkPause(thinkStart);
         // Do not pretend the local text rules have analyzed the uploaded image.
         // Try OCR and label the limits of the result.
         let ocrText = '';
@@ -3877,9 +3891,17 @@ ${guess ? `\n**نزدیک‌ترین احتمال از توضیح تو:** «${gu
       const loadingBubble = document.createElement("div");
       loadingBubble.className = "p-3 rounded-2xl bg-brand-lightGray dark:bg-[#1a1a1c] text-brand-gray text-xs flex items-center gap-2 border border-black/[0.04] dark:border-white/[0.04]";
       loadingBubble.innerHTML = `
-        <span class="w-2 h-2 rounded-full bg-purple-500 animate-ping"></span>
-        <span class="ai-gradient-text font-bold">هوش مصنوعی در حال بررسی و تدوین پاسخ...</span>
+        <span class="pp-think text-purple-500" aria-hidden="true"><i></i><i></i><i></i></span>
+        <span class="ai-gradient-text font-bold" aria-hidden="true" data-think-text>در حال بررسی…</span>
+        <span class="sr-only">در حال بررسی…</span>
       `;
+      const THINK_STEPS = ["در حال بررسی…", "در حال مقایسهٔ قطعه‌ها…", "در حال آماده‌کردن جواب…"];
+      let thinkStep = 0;
+      const thinkText = loadingBubble.querySelector("[data-think-text]");
+      const thinkTimer = setInterval(() => {
+        thinkStep = Math.min(thinkStep + 1, THINK_STEPS.length - 1);
+        thinkText.textContent = THINK_STEPS[thinkStep];
+      }, 800);
       historyContainer.appendChild(loadingBubble);
       historyContainer.scrollTop = historyContainer.scrollHeight;
 
@@ -3888,9 +3910,11 @@ ${guess ? `\n**نزدیک‌ترین احتمال از توضیح تو:** «${gu
 از ادعا دربارهٔ خدمات، زمان پاسخ، ساعات، مکان، قیمت، تخفیف، ضمانت، مجوز یا توانایی‌های هر کسب‌وکار خودداری کنید. پیشنهاد رزرو یا تماس و ادعای اتصال از راه دور ندهید. برای نشانه‌های خطرناک، توصیهٔ ایمنی عمومی ارائه کنید؛ هرگز رمز، کد یک‌بارمصرف یا دسترسی رایانه‌ای نخواهید.`;
 
       const payload = { system: drawerSystemPrompt, messages: aiChatHistory };
+      const thinkStart = performance.now();
 
       try {
         const replyText = await callAiApi(payload);
+        clearInterval(thinkTimer);
         loadingBubble.remove();
         playHapticSound('success');
 
@@ -3916,6 +3940,8 @@ ${guess ? `\n**نزدیک‌ترین احتمال از توضیح تو:** «${gu
         historyContainer.appendChild(aiBubble);
         historyContainer.scrollTop = historyContainer.scrollHeight;
       } catch (err) {
+        await localThinkPause(thinkStart);
+        clearInterval(thinkTimer);
         loadingBubble.remove();
         playHapticSound('success');
 
