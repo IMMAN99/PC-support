@@ -52,6 +52,7 @@ npm-debug.log*
 !/reports/S6_final_report.md
 !/reports/S6_final_report.fa.md
 !/reports/Frontend_UI_Recovery_Report.md
+!/reports/AI2_baseline.md
 # Site patch scripts: only the replayable records from the R1 redesign onward are published
 # (see tools/patches/README.md); older one-off patches stay local and in Git history.
 /tools/patches/*
