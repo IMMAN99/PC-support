@@ -65,7 +65,17 @@
   function scoreCard(card, norm) {
     let text = norm.match;
     for (const n of allOf(card.not)) text = text.replace(new RegExp(triggerRx(n).source, 'gu'), ' ¦ ');
-    const hits = allOf(card.triggers).filter(t => triggerRx(t).test(text)).map(weightOf).sort((a, b) => b - a).slice(0, 3);
+    // one hit per distinct trigger (the same phrase may be listed for several languages); a phrase that sits inside
+    // another matched phrase of the same card doesn't count again («کند» inside «کند شده», 'slow' inside 'very slow')
+    const seen = new Map();
+    for (const t of allOf(card.triggers)) {
+      const src = Array.isArray(t) ? t[0] : t;
+      const key = src.startsWith('/') ? src : normalize(src).match;
+      if (!seen.has(key) && triggerRx(t).test(text)) seen.set(key, weightOf(t));
+    }
+    const phrases = [...seen.keys()].filter(k => !k.startsWith('/'));
+    const hits = [...seen].filter(([k]) => k.startsWith('/') || !phrases.some(o => o !== k && o.includes(k)))
+      .map(([, w]) => w).sort((a, b) => b - a).slice(0, 3);
     let score = hits.reduce((s, w) => s + w, 0);
     if ((card.codes || []).some(src => norm.codes.some(c => new RegExp(src).test(c)))) score += 12;
     return card.kind === 'safety' ? score * 1.5 : score;
@@ -82,7 +92,7 @@
     const [top, second] = ranked;
     const safety = ranked.find(r => cardById(r.id).kind === 'safety' && r.score >= 6);
     if (safety) return { route: 'answer', cardId: safety.id, candidates: [] };
-    if (outOfScope && (!top || top.score < GUIDE_T.min)) return { route: 'out_of_scope', cardId: null, candidates: [] };
+    if (outOfScope && (!top || top.score < GUIDE_T.answer)) return { route: 'out_of_scope', cardId: null, candidates: [] };
     if (top && top.score >= GUIDE_T.answer && (!second || top.score - second.score >= GUIDE_T.gap)) return { route: 'answer', cardId: top.id, candidates: [] };
     if (top && top.score >= GUIDE_T.min) return { route: 'clarify', cardId: null, candidates: ranked.slice(0, 2).map(r => r.id) };
     return { route: 'unknown', cardId: null, candidates: [] };
@@ -93,11 +103,32 @@
   const faDigits = n => String(n).replace(/\d/g, d => '۰۱۲۳۴۵۶۷۸۹'[d]);
   const num = (n, lang) => lang === 'fa' ? faDigits(n) : String(n);
 
-  function renderCard(card, lang) {
+  // general meanings of the codes in the message that this card explains
+  function codeLines(card, norm, lang) {
+    const lines = [];
+    for (const table of Object.values(KB.codes)) {
+      for (const code of norm.codes) {
+        const e = table[code];
+        if (e && e.card === card.id) lines.push(`**${code}:** ${e[lang]}`);
+      }
+    }
+    return lines;
+  }
+
+  // the simulator's choices for the bottleneck question («{cpu}، {ram} و {storage}»)
+  function contextLines(card, context, lang) {
+    if (!card.context || !context) return [];
+    const c = card.context[lang];
+    const line = c.line.replace(/\{(cpu|ram|storage)\}/g, (_, k) => String(context[k] || '—'));
+    return [line, ...c.hints.filter(h => new RegExp(h.rx, 'i').test(String(context[h.field] || ''))).map(h => h.text)];
+  }
+
+  function renderCard(card, lang, extra = []) {
     const b = card.body[lang];
-    const out = [`### ${b.title}`, b.summary, '', `**${S.causes[lang]}**`, ...b.causes.map(c => `- ${c}`), '',
-      `**${S.steps[lang]}**`, ...b.steps.map((s, i) => `${num(i + 1, lang)}. ${s}`), '',
-      `**${S.expect[lang]}** ${b.expect}`, `**${S.ifFails[lang]}** ${b.ifFails}`, '', `${S.limit[lang]} ${b.limit}`];
+    const out = [`### ${b.title}`, ...extra, b.summary, ''];
+    if (b.causes.length) out.push(`**${S.causes[lang]}**`, ...b.causes.map(c => `- ${c}`), '');
+    out.push(`**${S.steps[lang]}**`, ...b.steps.map((s, i) => `${num(i + 1, lang)}. ${s}`), '',
+      `**${S.expect[lang]}** ${b.expect}`, `**${S.ifFails[lang]}** ${b.ifFails}`, '', `${S.limit[lang]} ${b.limit}`);
     return out.join('\n');
   }
 
@@ -125,7 +156,8 @@
     const r = route(classify(norm), isOutOfScope(norm));
     if (r.route === 'answer') {
       const c = cardById(r.cardId);
-      return reply(r, lang, renderCard(c, lang), c.body[lang].steps.slice());
+      const extra = [...contextLines(c, opts.context, lang), ...codeLines(c, norm, lang)];
+      return reply(r, lang, renderCard(c, lang, extra), c.body[lang].steps.slice());
     }
     if (r.route === 'clarify') return reply(r, lang, renderClarify(r.candidates, lang));
     if (r.route === 'out_of_scope') return reply(r, lang, S.outOfScope[lang]);

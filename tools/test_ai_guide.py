@@ -47,6 +47,16 @@ UNITS = [
     ("over 1000 characters", "(r => [r.route, r.markdown === KB.strings.tooLong.fa])(G.respond(G.createCase(), 'کند '.repeat(400)))", ["unknown", True]),
     ("Persian greeting gets the greeting", "G.respond(G.createCase(), 'سلام').markdown === KB.strings.greeting.fa", True),
     ("English greeting gets the greeting", "G.respond(G.createCase(), 'hello there').markdown === KB.strings.greeting.en", True),
+    # T4 knowledge-base lint
+    ("KB: every planned card exists", "['net.no_internet','net.wifi_drops','net.one_site','net.slow_internet','perf.slow_pc','perf.slow_after_update','perf.disk_100','perf.low_space','hw.overheat','hw.no_power','hw.no_display','hw.charging','hw.sudden_shutdown','hw.display_artifacts','hw.noise','hw.memory','err.bsod','err.windows_update','err.browser','dev.printer','dev.no_sound','app.office','app.outlook','upg.ram_ssd','upg.win11','upg.thermal_paste','upg.gaming_specs','upg.bottleneck','site.remote_request','site.tracking','site.remote_apps','site.price','site.booking','safety.liquid','safety.smoke','safety.battery_swell','safety.data_risk','safety.security_off'].filter(id => !KB.cards.some(c => c.id === id))", []),
+    ("KB: every card is a complete draft in fa and en with triggers in fa, en, fin", "KB.cards.filter(c => c.status !== 'draft' || !['fa','en'].every(l => c.body[l] && c.body[l].title && c.body[l].summary && c.body[l].steps.length >= 2 && c.body[l].steps.length === c.body.fa.steps.length && c.ask && c.ask[l]) || !['fa','en','fin'].every(l => (c.triggers[l] || []).length)).map(c => c.id)", []),
+    ("KB: no card asks for a password, one-time code or key", "KB.cards.filter(c => JSON.stringify(c.body).split(/[.؛;!؟?]/).some(s => /(بفرست|بگو|وارد کن|send|give|tell me|enter)[^.]{0,25}(رمز|password|کد یک ?بار|one-time code|api key)/i.test(s) && !/(don.t|never|نفرست|نده|نمی ?خواهد)/i.test(s))).map(c => c.id)", []),
+    ("KB: destructive steps carry ⚠️", "KB.cards.flatMap(c => ['fa','en'].flatMap(l => c.body[l].steps.filter(s => /(\\bformat\\b|\\bdelete\\b|\\berase\\b|فرمت|حذف پارتیشن)/i.test(s) && !s.includes('⚠️')).map(s => c.id + ': ' + s.slice(0, 40))))", []),
+    ("KB: every code-table entry points to an existing card", "Object.values(KB.codes).flatMap(t => Object.entries(t)).filter(([k, v]) => !KB.cards.some(c => c.id === v.card) || !v.fa || !v.en).map(([k]) => k)", []),
+    ("codes: a known stop code adds its meaning", "G.respond(G.createCase(), 'MEMORY_MANAGEMENT').markdown.includes(KB.codes.stop.MEMORY_MANAGEMENT.fa)", True),
+    ("bottleneck card fills the form choices", "G.respond(G.createCase(), 'کدوم قطعه سیستمم رو ارتقا بدم؟', { context: { cpu: 'نسل ۸', ram: '۸ گیگابایت', storage: 'هارد دیسک مکانیکی (HDD)' } }).markdown.includes('هارد دیسک مکانیکی (HDD)')", True),
+    ("scoring: a trigger listed in several languages counts once", "G.classify(G.normalize('ssd')).find(r => r.id === 'upg.ram_ssd').score", 8),
+    ("scoring: a phrase inside a longer matched phrase doesn't count again", "G.classify(G.normalize('very slow')).find(r => r.id === 'perf.slow_pc').score", 10),
     ("an answer lists numbered steps", "G.respond(G.createCase(), 'my laptop battery is swollen').steps.length >= 2", True),
 ]
 
@@ -72,6 +82,11 @@ def main():
     if "--units" in sys.argv:
         print("FAIL" if bad else "PASS (units only)")
         sys.exit(1 if bad else 0)
+    ids = set(run({"eval": ["KB.cards.map(c => c.id)"]})[0])
+    missing = sorted({c for x in CASES for c in ([x["expect"].get("card")] + x["expect"].get("cards_any", [])) if c} - ids)
+    if missing:
+        print(f"  ✗ cases expect cards that don't exist: {missing}")
+        bad += 1
     out = run({"cases": CASES})
     m, rows, below = score(CASES, out["results"], out["strings"])
     text = report(m, rows, below, "AI2 guide — case run")

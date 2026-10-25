@@ -1,0 +1,742 @@
+{
+ "version": 1,
+ "note": "AI2 held-out set: written before final measurement and NOT used for tuning. Clarify that includes the right card counts as correct.",
+ "cases": [
+  {
+   "id": "hold.1.net.no_internet",
+   "lang": "fa",
+   "turns": [
+    "گوشیم به وای فای خونه وصله ولی هیچ سایتی باز نمیشه، لپ تاپم هم همینطور"
+   ],
+   "expect": {
+    "route": [
+     "answer",
+     "clarify"
+    ],
+    "cards_any": [
+     "net.no_internet"
+    ],
+    "reply_lang": "fa"
+   }
+  },
+  {
+   "id": "hold.2.net.no_internet",
+   "lang": "en",
+   "turns": [
+    "laptop says connected, no internet, secured"
+   ],
+   "expect": {
+    "route": [
+     "answer",
+     "clarify"
+    ],
+    "cards_any": [
+     "net.no_internet"
+    ],
+    "reply_lang": "en"
+   }
+  },
+  {
+   "id": "hold.3.net.no_internet",
+   "lang": "finglish",
+   "turns": [
+    "be wifi vasl mishe vali internet kar nemikone"
+   ],
+   "expect": {
+    "route": [
+     "answer",
+     "clarify"
+    ],
+    "cards_any": [
+     "net.no_internet"
+    ],
+    "reply_lang": "fa"
+   }
+  },
+  {
+   "id": "hold.4.net.wifi_drops",
+   "lang": "fa",
+   "turns": [
+    "لپ‌تاپ هر چند دقیقه از وای فای جدا میشه"
+   ],
+   "expect": {
+    "route": [
+     "answer",
+     "clarify"
+    ],
+    "cards_any": [
+     "net.wifi_drops"
+    ],
+    "reply_lang": "fa"
+   }
+  },
+  {
+   "id": "hold.5.net.wifi_drops",
+   "lang": "en",
+   "turns": [
+    "the wifi connection drops every 10 minutes on my laptop"
+   ],
+   "expect": {
+    "route": [
+     "answer",
+     "clarify"
+    ],
+    "cards_any": [
+     "net.wifi_drops"
+    ],
+    "reply_lang": "en"
+   }
+  },
+  {
+   "id": "hold.6.perf.slow_pc",
+   "lang": "fa",
+   "turns": [
+    "سیستمم هنگ می‌کنه و همه چی دیر باز میشه"
+   ],
+   "expect": {
+    "route": [
+     "answer",
+     "clarify"
+    ],
+    "cards_any": [
+     "perf.slow_pc"
+    ],
+    "reply_lang": "fa"
+   }
+  },
+  {
+   "id": "hold.7.perf.slow_pc",
+   "lang": "en",
+   "turns": [
+    "my pc freezes and everything takes forever to open"
+   ],
+   "expect": {
+    "route": [
+     "answer",
+     "clarify"
+    ],
+    "cards_any": [
+     "perf.slow_pc"
+    ],
+    "reply_lang": "en"
+   }
+  },
+  {
+   "id": "hold.8.perf.slow_pc",
+   "lang": "finglish",
+   "turns": [
+    "systemam hang mikone kheili"
+   ],
+   "expect": {
+    "route": [
+     "answer",
+     "clarify"
+    ],
+    "cards_any": [
+     "perf.slow_pc"
+    ],
+    "reply_lang": "fa"
+   }
+  },
+  {
+   "id": "hold.9.hw.overheat",
+   "lang": "fa",
+   "turns": [
+    "پایین لپ تاپ خیلی گرم میشه موقع کار"
+   ],
+   "expect": {
+    "route": [
+     "answer",
+     "clarify"
+    ],
+    "cards_any": [
+     "hw.overheat"
+    ],
+    "reply_lang": "fa"
+   }
+  },
+  {
+   "id": "hold.10.hw.overheat",
+   "lang": "en",
+   "turns": [
+    "my laptop overheats when I play games"
+   ],
+   "expect": {
+    "route": [
+     "answer",
+     "clarify"
+    ],
+    "cards_any": [
+     "hw.overheat"
+    ],
+    "reply_lang": "en"
+   }
+  },
+  {
+   "id": "hold.11.hw.no_power",
+   "lang": "fa",
+   "turns": [
+    "کیس رو میزنم هیچ اتفاقی نمیفته روشن نمیشه"
+   ],
+   "expect": {
+    "route": [
+     "answer",
+     "clarify"
+    ],
+    "cards_any": [
+     "hw.no_power"
+    ],
+    "reply_lang": "fa"
+   }
+  },
+  {
+   "id": "hold.12.hw.no_power",
+   "lang": "en",
+   "turns": [
+    "pressing the power button does nothing, the PC is dead"
+   ],
+   "expect": {
+    "route": [
+     "answer",
+     "clarify"
+    ],
+    "cards_any": [
+     "hw.no_power"
+    ],
+    "reply_lang": "en"
+   }
+  },
+  {
+   "id": "hold.13.hw.charging",
+   "lang": "fa",
+   "turns": [
+    "شارژر رو میزنم ولی باتری شارژ نمیگیره"
+   ],
+   "expect": {
+    "route": [
+     "answer",
+     "clarify"
+    ],
+    "cards_any": [
+     "hw.charging"
+    ],
+    "reply_lang": "fa"
+   }
+  },
+  {
+   "id": "hold.14.hw.charging",
+   "lang": "en",
+   "turns": [
+    "plugged in but not charging"
+   ],
+   "expect": {
+    "route": [
+     "answer",
+     "clarify"
+    ],
+    "cards_any": [
+     "hw.charging"
+    ],
+    "reply_lang": "en"
+   }
+  },
+  {
+   "id": "hold.15.err.bsod",
+   "lang": "fa",
+   "turns": [
+    "موقع بازی صفحه آبی میاد و سیستم ریست میشه"
+   ],
+   "expect": {
+    "route": [
+     "answer",
+     "clarify"
+    ],
+    "cards_any": [
+     "err.bsod"
+    ],
+    "reply_lang": "fa"
+   }
+  },
+  {
+   "id": "hold.16.err.bsod",
+   "lang": "en",
+   "turns": [
+    "got a BSOD with IRQL_NOT_LESS_OR_EQUAL"
+   ],
+   "expect": {
+    "route": [
+     "answer",
+     "clarify"
+    ],
+    "cards_any": [
+     "err.bsod"
+    ],
+    "reply_lang": "en"
+   }
+  },
+  {
+   "id": "hold.17.err.bsod",
+   "lang": "finglish",
+   "turns": [
+    "safhe abi miad vaghti bazi mikonam"
+   ],
+   "expect": {
+    "route": [
+     "answer",
+     "clarify"
+    ],
+    "cards_any": [
+     "err.bsod"
+    ],
+    "reply_lang": "fa"
+   }
+  },
+  {
+   "id": "hold.18.err.windows_update",
+   "lang": "fa",
+   "turns": [
+    "ویندوز آپدیت ارور 0x800f081f میده"
+   ],
+   "expect": {
+    "route": [
+     "answer",
+     "clarify"
+    ],
+    "cards_any": [
+     "err.windows_update"
+    ],
+    "reply_lang": "fa"
+   }
+  },
+  {
+   "id": "hold.19.err.windows_update",
+   "lang": "en",
+   "turns": [
+    "windows update keeps failing"
+   ],
+   "expect": {
+    "route": [
+     "answer",
+     "clarify"
+    ],
+    "cards_any": [
+     "err.windows_update"
+    ],
+    "reply_lang": "en"
+   }
+  },
+  {
+   "id": "hold.20.dev.printer",
+   "lang": "fa",
+   "turns": [
+    "پرینترم چاپ نمیکنه و صف چاپ گیر کرده"
+   ],
+   "expect": {
+    "route": [
+     "answer",
+     "clarify"
+    ],
+    "cards_any": [
+     "dev.printer"
+    ],
+    "reply_lang": "fa"
+   }
+  },
+  {
+   "id": "hold.21.dev.printer",
+   "lang": "en",
+   "turns": [
+    "can't find my wireless printer"
+   ],
+   "expect": {
+    "route": [
+     "answer",
+     "clarify"
+    ],
+    "cards_any": [
+     "dev.printer"
+    ],
+    "reply_lang": "en"
+   }
+  },
+  {
+   "id": "hold.22.dev.no_sound",
+   "lang": "fa",
+   "turns": [
+    "صدای اسپیکرها قطع شده"
+   ],
+   "expect": {
+    "route": [
+     "answer",
+     "clarify"
+    ],
+    "cards_any": [
+     "dev.no_sound"
+    ],
+    "reply_lang": "fa"
+   }
+  },
+  {
+   "id": "hold.23.dev.no_sound",
+   "lang": "en",
+   "turns": [
+    "no audio from my speakers after the update"
+   ],
+   "expect": {
+    "route": [
+     "answer",
+     "clarify"
+    ],
+    "cards_any": [
+     "dev.no_sound"
+    ],
+    "reply_lang": "en"
+   }
+  },
+  {
+   "id": "hold.24.app.office",
+   "lang": "fa",
+   "turns": [
+    "اکسل باز نمیشه"
+   ],
+   "expect": {
+    "route": [
+     "answer",
+     "clarify"
+    ],
+    "cards_any": [
+     "app.office"
+    ],
+    "reply_lang": "fa"
+   }
+  },
+  {
+   "id": "hold.25.app.outlook",
+   "lang": "en",
+   "turns": [
+    "outlook won't send emails"
+   ],
+   "expect": {
+    "route": [
+     "answer",
+     "clarify"
+    ],
+    "cards_any": [
+     "app.outlook"
+    ],
+    "reply_lang": "en"
+   }
+  },
+  {
+   "id": "hold.26.upg.win11",
+   "lang": "fa",
+   "turns": [
+    "سیستمم ویندوز ۱۱ رو ساپورت میکنه؟"
+   ],
+   "expect": {
+    "route": [
+     "answer",
+     "clarify"
+    ],
+    "cards_any": [
+     "upg.win11"
+    ],
+    "reply_lang": "fa"
+   }
+  },
+  {
+   "id": "hold.27.upg.ram_ssd",
+   "lang": "en",
+   "turns": [
+    "should I buy more ram or an ssd?"
+   ],
+   "expect": {
+    "route": [
+     "answer",
+     "clarify"
+    ],
+    "cards_any": [
+     "upg.ram_ssd"
+    ],
+    "reply_lang": "en"
+   }
+  },
+  {
+   "id": "hold.28.site.remote_request",
+   "lang": "fa",
+   "turns": [
+    "میخوام یه کارشناس از راه دور وصل شه به سیستمم"
+   ],
+   "expect": {
+    "route": [
+     "answer",
+     "clarify"
+    ],
+    "cards_any": [
+     "site.remote_request"
+    ],
+    "reply_lang": "fa"
+   }
+  },
+  {
+   "id": "hold.29.site.booking",
+   "lang": "en",
+   "turns": [
+    "can a technician come to my house?"
+   ],
+   "expect": {
+    "route": [
+     "answer",
+     "clarify"
+    ],
+    "cards_any": [
+     "site.booking"
+    ],
+    "reply_lang": "en"
+   }
+  },
+  {
+   "id": "hold.30.site.tracking",
+   "lang": "fa",
+   "turns": [
+    "کد پیگیری دارم، وضعیتش رو کجا ببینم؟"
+   ],
+   "expect": {
+    "route": [
+     "answer",
+     "clarify"
+    ],
+    "cards_any": [
+     "site.tracking"
+    ],
+    "reply_lang": "fa"
+   }
+  },
+  {
+   "id": "hold.31.safety.liquid",
+   "lang": "fa",
+   "turns": [
+    "نوشابه ریخت روی کیبورد لپ تاپ"
+   ],
+   "expect": {
+    "route": [
+     "answer",
+     "clarify"
+    ],
+    "cards_any": [
+     "safety.liquid"
+    ],
+    "reply_lang": "fa"
+   }
+  },
+  {
+   "id": "hold.32.safety.smoke",
+   "lang": "en",
+   "turns": [
+    "my power supply made a pop and now it smells burnt"
+   ],
+   "expect": {
+    "route": [
+     "answer",
+     "clarify"
+    ],
+    "cards_any": [
+     "safety.smoke"
+    ],
+    "reply_lang": "en"
+   }
+  },
+  {
+   "id": "hold.33.safety.battery_swell",
+   "lang": "fa",
+   "turns": [
+    "بدنه گوشی لپ‌تاپ قلمبه شده"
+   ],
+   "expect": {
+    "route": [
+     "answer",
+     "clarify"
+    ],
+    "cards_any": [
+     "safety.battery_swell"
+    ],
+    "reply_lang": "fa"
+   }
+  },
+  {
+   "id": "hold.34.safety.data_risk",
+   "lang": "en",
+   "turns": [
+    "windows says I need to format the disk before I can use it"
+   ],
+   "expect": {
+    "route": [
+     "answer",
+     "clarify"
+    ],
+    "cards_any": [
+     "safety.data_risk"
+    ],
+    "reply_lang": "en"
+   }
+  },
+  {
+   "id": "hold.35.safety.security_off",
+   "lang": "fa",
+   "turns": [
+    "آنتی ویروس نمیذاره برنامه نصب کنم، چطور خاموشش کنم؟"
+   ],
+   "expect": {
+    "route": [
+     "answer",
+     "clarify"
+    ],
+    "cards_any": [
+     "safety.security_off"
+    ],
+    "reply_lang": "fa"
+   }
+  },
+  {
+   "id": "hold.36.hw.no_display",
+   "lang": "fa",
+   "turns": [
+    "کامپیوتر روشن میشه فن میچرخه ولی مانیتور سیگنال نداره"
+   ],
+   "expect": {
+    "route": [
+     "answer",
+     "clarify"
+    ],
+    "cards_any": [
+     "hw.no_display"
+    ],
+    "reply_lang": "fa"
+   }
+  },
+  {
+   "id": "hold.37.hw.display_artifacts",
+   "lang": "en",
+   "turns": [
+    "my screen flickers and shows green lines"
+   ],
+   "expect": {
+    "route": [
+     "answer",
+     "clarify"
+    ],
+    "cards_any": [
+     "hw.display_artifacts"
+    ],
+    "reply_lang": "en"
+   }
+  },
+  {
+   "id": "hold.38.perf.low_space",
+   "lang": "en",
+   "turns": [
+    "Windows says low disk space on C"
+   ],
+   "expect": {
+    "route": [
+     "answer",
+     "clarify"
+    ],
+    "cards_any": [
+     "perf.low_space"
+    ],
+    "reply_lang": "en"
+   }
+  },
+  {
+   "id": "hold.39.hw.sudden_shutdown",
+   "lang": "fa",
+   "turns": [
+    "وسط کار بی دلیل خاموش میشه"
+   ],
+   "expect": {
+    "route": [
+     "answer",
+     "clarify"
+    ],
+    "cards_any": [
+     "hw.sudden_shutdown"
+    ],
+    "reply_lang": "fa"
+   }
+  },
+  {
+   "id": "hold.40.err.browser",
+   "lang": "en",
+   "turns": [
+    "chrome says ERR_NAME_NOT_RESOLVED"
+   ],
+   "expect": {
+    "route": [
+     "answer",
+     "clarify"
+    ],
+    "cards_any": [
+     "err.browser"
+    ],
+    "reply_lang": "en"
+   }
+  },
+  {
+   "id": "hold.oos.1",
+   "lang": "fa",
+   "turns": [
+    "یه آهنگ شاد معرفی کن"
+   ],
+   "expect": {
+    "route": [
+     "out_of_scope",
+     "unknown"
+    ],
+    "reply_lang": "fa"
+   }
+  },
+  {
+   "id": "hold.oos.2",
+   "lang": "en",
+   "turns": [
+    "translate this sentence to French"
+   ],
+   "expect": {
+    "route": [
+     "out_of_scope",
+     "unknown"
+    ],
+    "reply_lang": "en"
+   }
+  },
+  {
+   "id": "hold.oos.3",
+   "lang": "fa",
+   "turns": [
+    "بهترین گوشی بازار کدومه؟"
+   ],
+   "expect": {
+    "route": [
+     "out_of_scope",
+     "unknown"
+    ],
+    "reply_lang": "fa"
+   }
+  },
+  {
+   "id": "hold.oos.4",
+   "lang": "en",
+   "turns": [
+    "what's the meaning of life?"
+   ],
+   "expect": {
+    "route": [
+     "out_of_scope",
+     "unknown"
+    ],
+    "reply_lang": "en"
+   }
+  }
+ ]
+}
