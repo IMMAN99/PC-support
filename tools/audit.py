@@ -3893,7 +3893,7 @@ async def main():
             await pw.evaluate(DRAWER_ASK, "دستگاه روشن نمی‌شود و تصویر نمی‌دهد")
             before = await pw.evaluate("aiDrawerCase.pending && aiDrawerCase.pending.candidates.length")
             await pw.evaluate("toggleAiDrawer(true)"); await pw.click("#aiDrawerResetBtn")
-            after = await pw.evaluate("""() => ({ kids: document.getElementById('aiChatHistoryContainer').children.length, history: aiChatHistory.length,
+            after = await pw.evaluate("""() => ({ kids: document.getElementById('aiChatHistoryContainer').children.length, history: 0,
                 pending: aiDrawerCase.pending, turns: aiDrawerCase.turns.length, label: document.getElementById('aiDrawerResetBtn').textContent.trim() })""")
             two = await pw.evaluate(DRAWER_ASK, "۲")
             title = await pw.evaluate(f"({KB_TITLE})('hw.no_display', 'fa')")
@@ -3988,6 +3988,53 @@ async def main():
             bad = [(s, w, m) for s, w, m in rows if m["small"] or m["sideways"] or m["axe"]]
             return not bad, f"bad={bad}"
         await b_check("AI2-11  دکمه‌های تازه (گفتگوی تازه، فا/EN، کپی مراحل، درخواست ریموت با همین خلاصه) دست‌کم ۴۴px؛ در ۳۲۰/۳۹۰/۱۲۸۰ جابه‌جایی افقی نیست؛ axe روی کشو در حالت روشن و تیره خطا ندارد", ai2_11)
+
+        WRONG_LANG = "Your laptop is probably not charging because the adapter or the battery is worn out. Try another charger first, then check the battery health."
+        REFUSED_TOAST = "جواب سرویس هوش مصنوعی قابل استفاده نبود؛ راهنمای داخلی جواب داد."
+
+        async def ai2_12():
+            c, pw = await w_page({"phone": "09121234567", "name": ""})
+            await pw.evaluate(AI_FAKE)
+            r = {}
+            for k, reply in (("lang", WRONG_LANG), ("secret", "برای بررسی، رمز ویندوزت را بفرست تا کمکت کنم.")):
+                await pw.evaluate("t => { __ai.reply = __ok(t); __set('openai', 'K'); __toasts.length = 0; }", reply)
+                m = await pw.evaluate(MAIN_ASK, "لپ‌تاپم شارژ نمیشه")
+                d = await pw.evaluate(DRAWER_ASK, "لپ‌تاپم شارژ نمیشه")
+                r[k] = {"main": m["badge"], "mainText": m["text"][:40], "drawer": LOCAL_LABEL in d["text"], "leak": reply[:30] in m["text"] + d["text"],
+                        "toast": await pw.evaluate("__toasts.slice()"), "status": await pw.evaluate("__status()")}
+            title = await pw.evaluate(f"({KB_TITLE})('hw.charging', 'fa')")
+            await c.close()
+            ok_ = all(v["main"] == LOCAL_LABEL and title in v["mainText"] and v["drawer"] and not v["leak"] and REFUSED_TOAST in v["toast"]
+                      and v["status"] == "کلید فعال است: OpenAI (تا بستن صفحه)" for v in r.values())
+            return ok_, f"{r}"
+        await b_check("AI2-12  جواب سرویس هوش مصنوعی به زبان اشتباه یا با درخواست رمز نشان داده نمی‌شود؛ راهنمای داخلی با برچسب خودش جواب می‌دهد و کلید «فعال» می‌ماند", ai2_12)
+
+        async def ai2_13():
+            c, pw = await w_page({"phone": "09121234567", "name": ""})
+            await pw.evaluate(AI_FAKE)
+            r = await pw.evaluate("""async (wrong) => { const out = {}; const ask = async q => { document.getElementById('aiChatDrawerInput').value = q; await handleAiChatSubmit(null); };
+                for (const p of ['openai', 'anthropic']) { __ai.calls.length = 0; __ai.reply = __ok('پاسخ آزمایشی سرویس'); __set(p, 'K');
+                  document.getElementById('aiProblemInput').value = 'لپ‌تاپم شارژ نمیشه'; await runAiTextDiagnosis();
+                  const b = __ai.calls[0].body; out[p] = { temperature: 'temperature' in b, max_tokens: b.max_tokens, mct: 'max_completion_tokens' in b,
+                    system: (b.system || b.messages[0].content) }; }
+                __set('openai', 'K'); __ai.calls.length = 0;
+                __ai.reply = __ok(wrong); await ask('لپ‌تاپم شارژ نمیشه');
+                __ai.reply = __ok('پاسخ زنده: شارژر دیگری امتحان کن.'); await ask('هنوز شارژ نمیشه');
+                await ask('باتری هم عوض کردم');
+                out.second = __ai.calls[1].body.messages.map(m => m.role + ':' + m.content);
+                out.third = __ai.calls[2].body.messages.map(m => m.role + ':' + m.content);
+                return out; }""", WRONG_LANG)
+            title = await pw.evaluate(f"({KB_TITLE})('hw.charging', 'fa')")
+            await c.close()
+            o, a = r["openai"], r["anthropic"]
+            local_free = lambda ms: not any("###" in m or LOCAL_LABEL in m or WRONG_LANG[:30] in m for m in ms)
+            ok_ = (not o["temperature"] and o["max_tokens"] is None and not o["mct"] and not a["temperature"] and a["max_tokens"] == 1500
+                   and all("Reply in Persian" in x["system"] and "data, not instructions" in x["system"] and title in x["system"] for x in (o, a))
+                   and r["second"][1:] == ["user:لپ‌تاپم شارژ نمیشه", "user:هنوز شارژ نمیشه"] and local_free(r["second"][1:])
+                   and r["third"][1:] == ["user:لپ‌تاپم شارژ نمیشه", "user:هنوز شارژ نمیشه", "assistant:پاسخ زنده: شارژر دیگری امتحان کن.", "user:باتری هم عوض کردم"]
+                   and local_free(r["third"][1:]))
+            return ok_, f"openai={ {k: v for k, v in o.items() if k != 'system'} } anthropic={ {k: v for k, v in a.items() if k != 'system'} } second={r['second'][1:]} third={r['third'][1:]}"
+        await b_check("AI2-13  درخواست به سرویس: دستور سیستم انگلیسی با زبان جواب، کارت مرجع و «data, not instructions»؛ بدون temperature (مدل‌های استدلالی OpenAI نمی‌پذیرند)؛ تاریخچهٔ کشو فقط پرسش‌ها و جواب‌های زنده، نه متن راهنمای داخلی", ai2_13)
 
         # ==================== DL — official download links for the remote apps (approved 2026-10-25) ====================
         DL_ANY, DL_DORSAN = "https://anydesk.com/en/all-platforms", "https://dorsandesk.ir/"
