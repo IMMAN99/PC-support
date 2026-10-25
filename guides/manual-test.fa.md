@@ -6,7 +6,7 @@
 
 ## الف. نصب (یک بار، حدود ۳۰ دقیقه)
 
-- [ ] A1. بندهای ۱ تا ۸ [`setup-windows.md`](setup-windows.md) را انجام بده. ← `npm test` با `# fail 0` تمام می‌شود؛ مدیر اول می‌تواند وارد شود و TOTP را روشن کند.
+- [ ] A1. بندهای ۱ تا ۸ [`setup-windows.md`](setup-windows.md) را انجام بده (روی مک یا لینوکس: [`setup-macos.md`](setup-macos.md) / [`setup-linux.md`](setup-linux.md)). ← `npm test` با `# fail 0` تمام می‌شود؛ مدیر اول می‌تواند وارد شود و TOTP را روشن کند.
 - [ ] A2. بندهای ۱ و ۲ [`portal.md`](portal.md) را انجام بده و سه پنجره را روشن کن ([`operations.fa.md`](operations.fa.md) بند ۲). ← پرتال در `http://127.0.0.1:5173` و سایت در `http://127.0.0.1:8899` باز می‌شوند.
 
 ## ب. سایت به‌تنهایی

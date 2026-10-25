@@ -4,7 +4,7 @@ Tick each line on **your own Windows computer**. Persian version: [`manual-test.
 
 ## A. Install (once, about 30 minutes)
 
-- [ ] A1. Follow [`setup-windows.md`](setup-windows.md) §1–§8. → `npm test` ends with `# fail 0`; the first admin can sign in and switch on TOTP.
+- [ ] A1. Follow [`setup-windows.md`](setup-windows.md) §1–§8 (on a Mac or Linux computer: [`setup-macos.md`](setup-macos.md) / [`setup-linux.md`](setup-linux.md)). → `npm test` ends with `# fail 0`; the first admin can sign in and switch on TOTP.
 - [ ] A2. Follow [`portal.md`](portal.md) §1–§2 and start the three windows ([`operations.md`](operations.md) §2). → The portal opens at `http://127.0.0.1:5173`, the website at `http://127.0.0.1:8899`.
 
 ## B. Website on its own

@@ -4,7 +4,7 @@ The portal is a Persian, right-to-left web app for technicians (sign-up and appl
 
 ## 1. One-time set-up
 
-Finish [`setup-windows.md`](setup-windows.md) first (Node.js, PostgreSQL, `backend\.env`, `npm run db:migrate`, first admin). Then, in PowerShell in the project folder:
+Finish [`setup-windows.md`](setup-windows.md) first (Node.js, PostgreSQL, `backend\.env`, `npm run db:migrate`, first admin). On a Mac or Linux computer, follow [`setup-macos.md`](setup-macos.md) or [`setup-linux.md`](setup-linux.md) instead: they include this section and section 2 as Terminal commands (use `/` instead of `\` in paths, `python3` instead of `python`, and `bash run-preview.sh` for the website). On Windows, in PowerShell in the project folder:
 
 ```powershell
 cd backend

@@ -2,7 +2,7 @@
 
 How to run Poshtiban PC day to day **on your own computer**, without help. Persian version: [`operations.fa.md`](operations.fa.md).
 
-Everything runs on `127.0.0.1` (this computer only). Nothing is online, and no email or SMS is sent. First-time installation is in [`setup-windows.md`](setup-windows.md); a full walk-through is in [`portal.md`](portal.md).
+Everything runs on `127.0.0.1` (this computer only). Nothing is online, and no email or SMS is sent. First-time installation is in [`setup-windows.md`](setup-windows.md) (or [`setup-macos.md`](setup-macos.md) / [`setup-linux.md`](setup-linux.md)); a full walk-through is in [`portal.md`](portal.md).
 
 ## 1. The three parts
 

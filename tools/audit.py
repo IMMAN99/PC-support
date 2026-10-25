@@ -3802,6 +3802,45 @@ async def main():
             return ok_, f"{r}"
         await b_check("AI1-07  بدون کلید هیچ درخواستی به سرویس‌ها نمی‌رود؛ مدلی که عکس نمی‌خواند پیام «این مدل عکس را نمی‌خواند…» می‌دهد و کلید را ردشده نشان نمی‌دهد؛ کلید در حافظهٔ مرورگر و روی window نیست و پاک‌کردن کار می‌کند", ai07)
 
+        # ==================== DL — official download links for the remote apps (approved 2026-10-25) ====================
+        DL_ANY, DL_DORSAN = "https://anydesk.com/en/all-platforms", "https://dorsandesk.ir/"
+        DL_LINKS = """sel => [...document.querySelectorAll(sel + ' a.pp-dl')].map(a => { const r = a.getBoundingClientRect();
+            return { href: a.getAttribute('href'), target: a.target, rel: (a.rel || '').split(/\\s+/).sort().join(' '),
+                     text: a.textContent.replace(/\\s+/g, ' ').trim(), h: Math.round(r.height) }; })"""
+
+        def dl_ok(links, want):
+            return ([l["href"] for l in links] == want and all(l["target"] == "_blank" and l["rel"] == "noopener noreferrer" and l["h"] >= 44 for l in links)
+                    and all("در صفحهٔ تازه باز می‌شود" in l["text"] for l in links))
+
+        async def dl01():
+            c, pw = await w_page({"phone": "09121234567", "name": ""})
+            await pw.evaluate("() => toggleFaq(document.querySelector('[aria-controls=\"faqAnswer6\"]'))"); await pw.wait_for_timeout(500)
+            card = await pw.evaluate(DL_LINKS, ".pp-fact")
+            faq = await pw.evaluate(DL_LINKS, "#faqAnswer6")
+            await c.close()
+            ok_ = (dl_ok(card, [DL_ANY, DL_DORSAN]) and [l["text"].split(" (")[0] for l in card] == ["دانلود AnyDesk", "دانلود درسان‌دسک"]
+                   and dl_ok(faq, [DL_ANY, DL_DORSAN]))
+            return ok_, f"card={card} faq={faq}"
+        await b_check("DL-01  کارت «AnyDesk یا درسان‌دسک» و جواب سؤال ۶ لینک «دانلود AnyDesk» و «دانلود درسان‌دسک» به سایت رسمی دارند (صفحهٔ تازه، noopener، ≥۴۴px، اعلام برای صفحه‌خوان)", dl01)
+
+        async def dl02():
+            out = {}
+            for tool in ("AnyDesk", "درسان‌دسک (DorsanDesk)", "نمی‌دانم؛ کارشناس راهنمایی‌ام کند"):
+                c, pw = await w_page({"phone": "09121234567", "name": "علی رضایی"})
+                await fill_remote(pw, None)
+                await pw.evaluate("t => selectModalDropdownOption('remoteToolSelect', t, t, true)", tool)
+                await pw.click("#remoteSubmitBtn")
+                await pw.wait_for_function("!document.getElementById('remoteSuccessView').classList.contains('hidden')", timeout=8000)
+                out[tool] = {"line": await pw.evaluate("document.getElementById('remoteSuccessTool').textContent.trim()"),
+                             "links": await pw.evaluate(DL_LINKS, "#remoteSuccessView")}
+                await c.close()
+            a, d, u = out["AnyDesk"], out["درسان‌دسک (DorsanDesk)"], out["نمی‌دانم؛ کارشناس راهنمایی‌ام کند"]
+            ok_ = (a["line"] == "وقتی کارشناس تماس گرفت، AnyDesk را از سایت رسمی‌اش نصب کن." and dl_ok(a["links"], [DL_ANY])
+                   and d["line"] == "وقتی کارشناس تماس گرفت، درسان‌دسک را از سایت رسمی‌اش نصب کن یا نسخهٔ وب آن را باز کن." and dl_ok(d["links"], [DL_DORSAN])
+                   and u["line"] == "وقتی کارشناس تماس گرفت، برنامه‌ای را که می‌گوید از سایت رسمی‌اش نصب کن." and dl_ok(u["links"], [DL_ANY, DL_DORSAN]))
+            return ok_, f"{out}"
+        await b_check("DL-02  بعد از ثبت درخواست ریموت، جملهٔ «وقتی کارشناس تماس گرفت…» و لینک دانلود همان برنامهٔ انتخاب‌شده دیده می‌شود (درسان‌دسک با نسخهٔ وب؛ «نمی‌دانم» = هر دو لینک)", dl02)
+
         await b.close()
 
         # ---------- wording guard: reject specific around-the-clock claims, keep neutral disclosures ----------
@@ -3838,17 +3877,19 @@ async def main():
            "W1A": {f"W1A-{i:02d}" for i in range(1, 9)},
            "W1B": {f"W1B-{i:02d}" for i in range(9, 14)},
            "W1C": {"W1C-14", "W1C-15", "W1C-16", "W1C-17", "W1C-H", "W1C-F"},
-           "AI1": {f"AI1-{i:02d}" for i in range(1, 8)}}
+           "AI1": {f"AI1-{i:02d}" for i in range(1, 8)},
+           "DL": {"DL-01", "DL-02"}}
     NAME = {"P1": "بستهٔ ۱ · درست‌کارکرد", "P2": "بستهٔ ۲ · دسترس‌پذیری",
             "P3": "بستهٔ ۳ · موبایل", "POS": "ریموت‌محوری (سیاست جدید)",
             "R2": "راند ۲ · بازخورد فروشگاه", "R3": "راند ۳ · تغییرات جدید",
             "GUARD": "نگهبان‌های رگرسیون", "S1": "S1 · سایت عمومی صادق", "S5": "S5 · اتصال سایت به سرور",
             "R1": "R1 · طراحی تازه", "B": "B · کد پیامکی و ورود مشتری", "M1": "M1 · اصلاح‌های موبایل", "L": "L · منوی ورود",
             "W1A": "W1A · مسیر درخواست و رزرو", "W1B": "W1B · درستی عیب‌یاب هوشمند",
-            "W1C": "W1C · صفحه‌کلید، صفحه‌خوان و سخت‌سازی", "AI1": "AI1 · انتخاب سرویس هوش مصنوعی و کلید خود بازدیدکننده"}
+            "W1C": "W1C · صفحه‌کلید، صفحه‌خوان و سخت‌سازی", "AI1": "AI1 · انتخاب سرویس هوش مصنوعی و کلید خود بازدیدکننده",
+            "DL": "DL · لینک دانلود برنامه‌های ریموت"}
 
     def pkg_of(label):
-        m = re.search(r"(AI1-\d\d|W1C-\d\d|W1C-H|W1C-F|W1B-\d\d|W1A-\d\d|L-\d\d|M1-\d\d|B-\d\d|R1-\d\d|S5-\d\d|S1-\d\d|D-\d\d|R3-\d\d|R2-\d\d|S3-\d\d|S4-\d\d|REMOTE-\d\d|POS-\d\d|F-\d\d)", label)
+        m = re.search(r"(DL-\d\d|AI1-\d\d|W1C-\d\d|W1C-H|W1C-F|W1B-\d\d|W1A-\d\d|L-\d\d|M1-\d\d|B-\d\d|R1-\d\d|S5-\d\d|S1-\d\d|D-\d\d|R3-\d\d|R2-\d\d|S3-\d\d|S4-\d\d|REMOTE-\d\d|POS-\d\d|F-\d\d)", label)
         fid = m.group(0) if m else ""
         for k, ids in PKG.items():
             if fid in ids:
@@ -3863,7 +3904,7 @@ async def main():
     total_fail = len(bad)
     print(f"  PASS {len(ok)}   FAIL {total_fail}   INFO {len(info)}   (the list below is the to-do list)")
     print("=" * 96)
-    for key in ("AI1", "W1C", "W1B", "W1A", "L", "M1", "B", "R1", "S5", "S1", "R3", "R2", "P1", "POS", "P2", "P3", "GUARD"):
+    for key in ("DL", "AI1", "W1C", "W1B", "W1A", "L", "M1", "B", "R1", "S5", "S1", "R3", "R2", "P1", "POS", "P2", "P3", "GUARD"):
         rows = groups.get(key, [])
         if not rows:
             continue
@@ -3876,6 +3917,6 @@ async def main():
         for x in info:
             print("  ·", x)
     print()
-    sys.exit(1 if total_fail and any(pkg_of(l) in ("P1", "POS", "GUARD", "S1", "S5", "R1", "B", "M1", "L", "W1A", "W1B", "W1C", "AI1") for l in bad) else 0)
+    sys.exit(1 if total_fail and any(pkg_of(l) in ("P1", "POS", "GUARD", "S1", "S5", "R1", "B", "M1", "L", "W1A", "W1B", "W1C", "AI1", "DL") for l in bad) else 0)
 
 asyncio.run(main())

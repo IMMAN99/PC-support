@@ -808,7 +808,7 @@
     </div>
     <div class="pp-facts">
       <div class="pp-fact"><span class="pp-fact-ic" aria-hidden="true"><svg viewBox="0 0 24 24"><use href="#ic-lock"/></svg></span><div><b>اتصال فقط با اجازهٔ تو</b><span>تا تو اجازه ندهی، کسی به سیستمت وصل نمی‌شود و هر وقت خواستی، می‌توانی اتصال را قطع کنی.</span></div></div>
-      <div class="pp-fact"><span class="pp-fact-ic" aria-hidden="true"><svg viewBox="0 0 24 24"><use href="#ic-chat"/></svg></span><div><b>AnyDesk یا درسان‌دسک</b><span>برنامه را فقط از سایت رسمی‌اش دانلود کن؛ اگر لازم باشد، کارشناس قدم‌به‌قدم راهنمایی‌ات می‌کند.</span></div></div>
+      <div class="pp-fact"><span class="pp-fact-ic" aria-hidden="true"><svg viewBox="0 0 24 24"><use href="#ic-chat"/></svg></span><div><b>AnyDesk یا درسان‌دسک</b><span>برنامه را فقط از سایت رسمی‌اش دانلود کن؛ اگر لازم باشد، کارشناس قدم‌به‌قدم راهنمایی‌ات می‌کند.</span><div class="pp-dl-row"><a class="pp-dl" href="https://anydesk.com/en/all-platforms" target="_blank" rel="noopener noreferrer">دانلود AnyDesk<span class="sr-only"> (در صفحهٔ تازه باز می‌شود)</span></a><a class="pp-dl" href="https://dorsandesk.ir/" target="_blank" rel="noopener noreferrer">دانلود درسان‌دسک<span class="sr-only"> (در صفحهٔ تازه باز می‌شود)</span></a></div></div></div>
       <div class="pp-fact"><span class="pp-fact-ic" aria-hidden="true"><svg viewBox="0 0 24 24"><use href="#ic-shield"/></svg></span><div><b>ویندوز، مک و لینوکس</b><span>فقط به یک اینترنت پایدار نیاز داری.</span></div></div>
     </div>
     <div class="pp-two">
@@ -1179,7 +1179,7 @@
         </div>
         <div class="pp-faq-item" data-cat="remote">
           <button type="button" class="pp-faq-q" onclick="toggleFaq(this)" aria-expanded="false" aria-controls="faqAnswer6"><span class="pp-faq-num">۳</span><span>موقع اتصال از راه دور، چطور امن بمانم؟</span><span class="faq-icon" aria-hidden="true">+</span></button>
-          <div id="faqAnswer6" class="faq-answer pp-faq-a hidden">AnyDesk یا درسان‌دسک را فقط از سایت رسمی‌اش دانلود کن، کد یک‌بارمصرف را فقط به کارشناس ما بگو و آخر کار اتصال را قطع کن. کارشناس ما هیچ‌وقت رمز ویندوز یا رمز بانکی‌ات را نمی‌خواهد.</div>
+          <div id="faqAnswer6" class="faq-answer pp-faq-a hidden">AnyDesk یا درسان‌دسک را فقط از سایت رسمی‌اش دانلود کن، کد یک‌بارمصرف را فقط به کارشناس ما بگو و آخر کار اتصال را قطع کن. کارشناس ما هیچ‌وقت رمز ویندوز یا رمز بانکی‌ات را نمی‌خواهد.<div class="pp-dl-row"><a class="pp-dl" href="https://anydesk.com/en/all-platforms" target="_blank" rel="noopener noreferrer">دانلود AnyDesk<span class="sr-only"> (در صفحهٔ تازه باز می‌شود)</span></a><a class="pp-dl" href="https://dorsandesk.ir/" target="_blank" rel="noopener noreferrer">دانلود درسان‌دسک<span class="sr-only"> (در صفحهٔ تازه باز می‌شود)</span></a></div></div>
         </div>
         <div class="pp-faq-item" data-cat="repair">
           <button type="button" class="pp-faq-q" onclick="toggleFaq(this)" aria-expanded="false" aria-controls="faqAnswer2"><span class="pp-faq-num">۴</span><span>موقع ارتقا به SSD، اطلاعاتم از بین می‌رود؟</span><span class="faq-icon" aria-hidden="true">+</span></button>
@@ -1940,6 +1940,8 @@
         <b id="remoteSuccessCode" class="block mt-1 font-mono text-2xl font-black text-brand-blue" dir="ltr"></b>
         <p id="remoteSuccessPanel" class="hidden text-[11px] text-brand-gray mt-2 leading-relaxed">پنل تو آماده است؛ از این به بعد بدون کد درخواست می‌فرستی و درخواست‌هایت را در پنل می‌بینی.</p>
         <p id="remoteSuccessNext" class="text-[11px] text-brand-gray mt-4 leading-relaxed"></p>
+        <p id="remoteSuccessTool" class="text-[11px] text-brand-gray mt-3 leading-relaxed"></p>
+        <div id="remoteSuccessDownloads" class="pp-dl-row justify-center"></div>
         <div id="remoteSuccessHandoff" class="mt-4 flex flex-wrap gap-2 justify-center"></div>
 <div data-feature="credits" class="mt-4 p-3 rounded-2xl bg-brand-lightGray dark:bg-[#161617] border border-black/[0.06] dark:border-white/[0.06] text-[11px] text-brand-gray leading-relaxed">
 اعتبار محلی: <b id="remoteSuccessCredit" class="text-brand-dark dark:text-white">هزینه و شرایط استفاده اعلام نشده است</b>
@@ -5980,6 +5982,20 @@ other: { name: "کار دیگر", type: "توضیح تو" }
 
       if (nextEl) {
         nextEl.textContent = 'هر وقت کارشناسی آنلاین باشد، از راهی که انتخاب کردی با تو در ارتباط می‌شود. این کد را نگه دار.';
+      }
+
+      // DL: where to get the remote app the customer chose (both apps when they chose «نمی‌دانم»)
+      const REMOTE_APPS = {
+        'AnyDesk': { name: 'AnyDesk', url: 'https://anydesk.com/en/all-platforms', line: 'وقتی کارشناس تماس گرفت، AnyDesk را از سایت رسمی‌اش نصب کن.' },
+        'درسان‌دسک (DorsanDesk)': { name: 'درسان‌دسک', url: 'https://dorsandesk.ir/', line: 'وقتی کارشناس تماس گرفت، درسان‌دسک را از سایت رسمی‌اش نصب کن یا نسخهٔ وب آن را باز کن.' }
+      };
+      const toolLine = document.getElementById("remoteSuccessTool");
+      const downloads = document.getElementById("remoteSuccessDownloads");
+      if (toolLine && downloads) {
+        const chosen = REMOTE_APPS[tool];
+        toolLine.textContent = chosen ? chosen.line : 'وقتی کارشناس تماس گرفت، برنامه‌ای را که می‌گوید از سایت رسمی‌اش نصب کن.';
+        downloads.innerHTML = (chosen ? [chosen] : Object.values(REMOTE_APPS))
+          .map(a => `<a class="pp-dl" href="${a.url}" target="_blank" rel="noopener noreferrer">دانلود ${a.name}<span class="sr-only"> (در صفحهٔ تازه باز می‌شود)</span></a>`).join('');
       }
 
       if (handoffEl) {

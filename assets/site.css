@@ -497,3 +497,13 @@ html.dark #apiKeyStatusText.text-rose-500 { color: #FDA4AF; }
 #aiSettingsModal input, #aiProviderSelect-trigger { min-height: 44px; }
 /* address, model and key are Latin-only: the page's Vazirmatn shows "gpt-6" as "gpt-۶", so they get a real monospace font */
 #aiBaseUrlInput, #aiModelInput, #userCustomApiKeyInput { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace !important; }
+
+/* ---------- DL: official download links for the remote apps (44 px, open in a new tab) ---------- */
+.pp-dl-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.pp-dl {
+  display: inline-flex; align-items: center; min-height: 44px; padding: 10px 16px; border-radius: 14px;
+  background: var(--surface); color: var(--ink); box-shadow: inset 0 0 0 1.5px var(--line);
+  font: inherit; font-weight: 700; font-size: 14px; text-decoration: none;
+}
+.pp-dl:hover { background: var(--blue2); }
+.pp-dl:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }

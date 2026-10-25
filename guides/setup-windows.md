@@ -2,6 +2,8 @@
 
 This runs the Poshtiban PC API on **your computer only** (`http://127.0.0.1:3000`). Nothing is published and nothing is sent by email or SMS.
 
+On a Mac or a Linux computer, use [`setup-macos.md`](setup-macos.md) or [`setup-linux.md`](setup-linux.md) instead.
+
 ## 1. Install (once)
 
 1. **Node.js 22 LTS** — download the Windows installer (`.msi`) from nodejs.org and install with the default options. Check in a new terminal: `node -v` (should show v22.12 or newer).
