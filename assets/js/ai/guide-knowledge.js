@@ -197,7 +197,7 @@
         'If you are not sure a file is safe, don\'t run it and request support.',
         'Menu names can differ slightly between Windows versions.')),
 
-    card('err.bsod', 'troubleshoot', 'ram',
+    card('err.bsod', 'troubleshoot', null,
       { fa: [['صفحه آبی', 10], ['صفحه ابی', 10], ['صفحهٔ آبی', 10], ['بلو اسکرین', 10], ['ارور آبی', 10], ['استاپ کد', 10], 'ریستارت میشه', 'خودش ریستارت'],
         en: [['blue screen', 10], ['bsod', 10], ['stop code', 10], ['stop error', 8], 'restarts by itself', 'keeps restarting'],
         fin: [['safhe abi', 10], ['blue screen', 10], 'restart mishe'] },

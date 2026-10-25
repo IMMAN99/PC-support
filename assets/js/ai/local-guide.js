@@ -50,28 +50,43 @@
   /* ---------- classification ---------- */
   // Tuned only against tools/ai_eval/guide_cases.json: clarify from `min`, answer from `answer` with a `gap` to the runner-up.
   const GUIDE_T = { min: 4, answer: 8, gap: 4 };
-  const escapeRx = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  // a phrase matches at the left edge of a word, so Persian suffixes still match («فنش», «لپ تاپم»)
-  const phraseRx = p => new RegExp('(^|[^\\p{L}\\p{N}])' + escapeRx(normalize(p).match), 'u');
-  const compiled = new Map();
-  function triggerRx(t) {
+  // A phrase matches at the left edge of a word, so Persian suffixes still match («فنش», «لپ تاپم»). Phrases use plain
+  // string search with one shared letter test: ~1000 separate \p{L} regexes made the first answers slow (V8 compiles each lazily).
+  const LETTER = /[\p{L}\p{N}]/u;
+  const keys = new Map();
+  function keyOf(t) {   // a trigger's normalised phrase (or '/regex/' source); cached
     const src = Array.isArray(t) ? t[0] : t;
-    if (!compiled.has(src)) compiled.set(src, src.startsWith('/') ? new RegExp(src.slice(1, -1), 'u') : phraseRx(src));
-    return compiled.get(src);
+    if (!keys.has(src)) keys.set(src, src.startsWith('/') ? src : normalize(src).match);
+    return keys.get(src);
+  }
+  const regexes = new Map();
+  const rxOf = (k, flags) => { const id = flags + k; if (!regexes.has(id)) regexes.set(id, new RegExp(k.slice(1, -1), flags)); return regexes.get(id); };
+  function edgeIndex(text, p, from = 0) {
+    for (let i = text.indexOf(p, from); i >= 0; i = text.indexOf(p, i + 1)) if (i === 0 || !LETTER.test(text[i - 1])) return i;
+    return -1;
+  }
+  function matches(t, text) {
+    const k = keyOf(t);
+    return k.startsWith('/') ? rxOf(k, 'u').test(text) : !!k && edgeIndex(text, k) >= 0;
+  }
+  function strip(t, text) {   // removes every match of a `not` phrase
+    const k = keyOf(t);
+    if (k.startsWith('/')) return text.replace(rxOf(k, 'gu'), ' ¦ ');
+    for (let i = edgeIndex(text, k); k && i >= 0; i = edgeIndex(text, k, i + 3)) text = text.slice(0, i) + ' ¦ ' + text.slice(i + k.length);
+    return text;
   }
   const weightOf = t => Array.isArray(t) ? t[1] : String(t).startsWith('/') ? 8 : 6;
   const allOf = group => group ? [].concat(group.fa || [], group.en || [], group.fin || []) : [];
 
   function scoreCard(card, norm) {
     let text = norm.match;
-    for (const n of allOf(card.not)) text = text.replace(new RegExp(triggerRx(n).source, 'gu'), ' ¦ ');
+    for (const n of allOf(card.not)) text = strip(n, text);
     // one hit per distinct trigger (the same phrase may be listed for several languages); a phrase that sits inside
     // another matched phrase of the same card doesn't count again («کند» inside «کند شده», 'slow' inside 'very slow')
     const seen = new Map();
     for (const t of allOf(card.triggers)) {
-      const src = Array.isArray(t) ? t[0] : t;
-      const key = src.startsWith('/') ? src : normalize(src).match;
-      if (!seen.has(key) && triggerRx(t).test(text)) seen.set(key, weightOf(t));
+      const key = keyOf(t);
+      if (!seen.has(key) && matches(t, text)) seen.set(key, weightOf(t));
     }
     const phrases = [...seen.keys()].filter(k => !k.startsWith('/'));
     const hits = [...seen].filter(([k]) => k.startsWith('/') || !phrases.some(o => o !== k && o.includes(k)))
@@ -85,7 +100,7 @@
     return KB.cards.map(c => ({ id: c.id, score: scoreCard(c, norm) })).filter(r => r.score > 0).sort((a, b) => b.score - a.score);
   }
 
-  const isOutOfScope = norm => allOf(KB.outOfScope).some(t => triggerRx(t).test(norm.match));
+  const isOutOfScope = norm => allOf(KB.outOfScope).some(t => matches(t, norm.match));
   const cardById = id => KB.cards.find(c => c.id === id) || null;
 
   function route(ranked, outOfScope = false) {

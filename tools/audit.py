@@ -120,12 +120,10 @@ async def main():
         }; }""")
 
         # ---------- F-01: diagnostic engine routing ----------
+        # AI2: the built-in guide (one fresh conversation per question)
         r = await pg.evaluate("""() => ['صفحه آبی می‌ده','لپ‌تاپم آب ریخت روش'].map(t => {
-            const answer = runLocalIntelligentEngine('text', t);
-            const h = answer.split('\\n')[0];
-            const ranked = aiScore(t).map(x => x.id);
-            return {q: t, bsod: h.includes('صفحهٔ آبی') && ranked.includes('bsod') && !ranked.includes('liquid'),
-                    water: h.includes('مایعات') || (ranked.includes('liquid') && !ranked.includes('bsod'))};
+            const a = PoshtibanGuide.respond(PoshtibanGuide.createCase(), t);
+            return {q: t, bsod: a.cardId === 'err.bsod' && a.markdown.includes('صفحهٔ آبی'), water: a.cardId === 'safety.liquid'};
         })""")
         check(r[0]["bsod"] and not r[0]["water"],
               "F-01  «صفحه آبی» به‌عنوان BSOD تشخیص داده می‌شود، نه نفوذ مایعات",
@@ -707,13 +705,15 @@ async def main():
 
         ai = await pg.evaluate(r"""() => {
             const out = {};
+            // AI2: the built-in guide; «asks» = it does not guess (a numbered question, or «نمی‌دانم» with topic chips)
             const run = q => runLocalIntelligentEngine('text', q);
-            const asks = a => /یک نشانه بگو/.test(a);
-            const diag = a => a.includes('###') && !asks(a);
+            const asks = a => aiLastReply.route === 'clarify' || aiLastReply.route === 'unknown';
+            const diag = a => a.includes('###') && aiLastReply.route === 'answer';
+            const mainChips = () => document.querySelectorAll('#aiTriageChips button').length;
             let a = run('سیستمم یه مشکلی داره');                       // مبهم → باید بپرسد
-            out.vague = { asks: asks(a), chips: document.querySelectorAll('#aiQuickChips button').length };
+            out.vague = { asks: asks(a), chips: mainChips() };
             a = run('گرافیک');                                          // امتیاز کم ولی جهت‌دار → پرسش با نزدیک‌ترین حدس
-            out.hinted = { asks: asks(a), mentions: /گرافیک|آرتیفکت/.test(a), chips: document.querySelectorAll('#aiQuickChips button').length };
+            out.hinted = { asks: asks(a), mentions: /گرافیک|آرتیفکت|بازی/.test(a), chips: mainChips() };
             const yes = run('بله');                                     // تأیید حدس همان گفت‌وگو
             out.yes = { diag: diag(yes), head: yes.split('\n')[0].slice(0, 46) };
             run('سیستمم یه مشکلی داره');                                 // گفت‌وگوی تازه → پرسش
@@ -722,8 +722,8 @@ async def main():
             const clear = run('لپ‌تاپ من بعد از نیم ساعت بازی داغ می‌کنه و صدای فنش بلند شده');
             out.specific = { diag: diag(clear), head: clear.split('\n')[0].slice(0, 52) };
             const haz = run('آب ریخت روی لپ‌تاپم');
-            out.hazard = { warn: haz.includes('### اقدام احتیاطی') && haz.includes('دستگاه را خاموش')
-                              && haz.includes('از برق جدا کنید') && haz.includes('دوباره روشن یا شارژ نکنید')
+            out.hazard = { warn: aiLastReply.cardId === 'safety.liquid' && haz.includes('دستگاه را فوراً خاموش کن')
+                              && haz.includes('شارژر را جدا کن') && haz.includes('دوباره روشن یا شارژش نکن')
                               && !/تومان|ریال/.test(haz) };
             const price = run('هزینه تعمیر چقدره؟ قیمت خدمات چنده؟');
             out.price = { hasMoney: /تومان|ریال/.test(price), hasAmount: /[۰-۹]{3,}/.test(price),
@@ -2742,8 +2742,8 @@ async def main():
         NEUTRAL, CRITICAL, RAM_BADGE = "راهنمایی اولیه؛ نتیجه نیازمند بررسی است", "بحرانی - توقف کامل عملکرد سیستم", "ناپایداری ماژول حافظهٔ رم"
         KEY_TOAST = "کلید هوش مصنوعی پذیرفته نشد؛ فعلاً راهنمای داخلی جواب می‌دهد."
         KEY_ON = "کلید فعال است: OpenAI (تا بستن صفحه)"   # AI1: OpenAI is the first (default) service
-        CLOSING = "اگر با این راه‌ها حل نشد، درخواست پشتیبانی ریموت بده تا یک کارشناس کمکت کند."
-        LIQUID_WARN, SMOKE_WARN = "نفوذ مایعات", "دود، جرقه یا بوی سوختگی"
+        ESCALATE = "درخواست پشتیبانی ریموت بده تا یک کارشناس با همین اطلاعات کمکت کند."   # AI2: the guide's escalation line"
+        LIQUID_WARN, SMOKE_WARN = "مایع روی دستگاه ریخته", "بوی سوختگی، دود یا جرقه"   # AI2: the guide's safety cards"
         PNG1 = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=="
         DIAG = """async q => { document.getElementById('aiProblemInput').value = q; await runAiTextDiagnosis();
             return [document.getElementById('diagBadgeUrgency').textContent.trim(), latestAiRecommendedService]; }"""
@@ -2779,7 +2779,7 @@ async def main():
 
         async def w1b10():
             c, pw = await w_page({"phone": "09121234567", "name": ""})
-            r = await pw.evaluate("""() => { const R = generateSmartHardwareAdvisorReply;
+            r = await pw.evaluate("""() => { const R = q => PoshtibanGuide.respond(PoshtibanGuide.createCase(), q).markdown;   // AI2: the drawer's guide
                 return { blue: R('صفحه آبی می‌دهد'), boot: R('بوت نمیشه'), beep: R('صدای بوق'), water: R('آب ریخت روی کیبورد'), smoke: R('بوی سوختگی میاد') }; }""")
             wrong = [k for k in ("blue", "boot", "beep") if LIQUID_WARN in r[k] or SMOKE_WARN in r[k]]
             right = LIQUID_WARN in r["water"] and SMOKE_WARN in r["smoke"]
@@ -2798,11 +2798,11 @@ async def main():
                 await wait_js(pw, "document.getElementById('aiTriageChips').classList.contains('hidden')")
             after = await pw.evaluate("""() => { const row = document.getElementById('aiTriageChips');
                 return { input: document.getElementById('aiProblemInput').value, rowHidden: !!row && row.classList.contains('hidden'),
-                         asks: /یک نشانه بگو/.test(document.getElementById('diagReportDesc').textContent),
+                         asks: aiLastReply.route !== 'answer' || aiLastReply.cardId !== 'hw.no_power',
                          history: document.getElementById('aiChatHistoryContainer').children.length }; }""")
             await c.close()
             ok_ = (not wrong and right and drawer_ok and ch["inMain"] and ch["shown"] and ch["n"] >= 3 and ch["drawerSame"]
-                   and after["input"] == "دستگاه روشن نمی‌شود و تصویر نمی‌دهد" and after["rowHidden"] and not after["asks"]
+                   and after["input"] == "۱" and after["rowHidden"] and not after["asks"]
                    and after["history"] == ch["history"])
             return ok_, f"wrongWarning={wrong} rightWarnings={right} drawerBubble={drawer_ok} chips={ch} afterChip={after}"
         await b_check("W1B-10  کشوی گفتگو بدون کلید: «صفحه آبی می‌دهد»، «بوت نمیشه» و «صدای بوق» هشدار مایعات/دود نمی‌گیرند (آب ریخت و بوی سوختگی هنوز می‌گیرند)؛ چیپ‌های عیب‌یاب در ردیف خود کارت اصلی‌اند، به خود عیب‌یاب می‌روند و چیپ‌های کشو دست نمی‌خورند", w1b10)
@@ -2840,16 +2840,19 @@ async def main():
 
         async def w1b12():
             c, pw = await w_page({"phone": "09121234567", "name": ""})
-            r = await pw.evaluate("""async () => { const last = a => a.trim().split('\\n').pop();
+            # AI2: the card format (approved spec) replaces the fixed closing line: every answer says what to do next
+            # («نشد» for more steps, or «اگر حل نشد:»), and when the steps run out the guide sends the visitor to remote support
+            r = await pw.evaluate("""async () => { const G = PoshtibanGuide, next = a => a.includes('بنویس «نشد»') || a.includes('اگر حل نشد:');
                 const a = runLocalIntelligentEngine('text', 'لپ‌تاپ من بعد از نیم ساعت بازی داغ می‌کنه و صدای فنش بلند شده');
                 const b = runLocalIntelligentEngine('text', 'آب ریخت روی لپ‌تاپم');
+                const k = G.createCase(); G.respond(k, 'اینترنت وصل نمیشه'); let e = '', esc = """ + repr(ESCALATE) + """; for (let i = 0; i < 6 && !e.includes(esc); i++) e = G.respond(k, 'نشد').markdown;
                 document.getElementById('aiProblemInput').value = 'هارد دیسکم صدای تیک‌تیک میده و تسک‌منیجر مصرف ۱۰۰٪ دیسک رو نشون میده';
                 await runAiTextDiagnosis();
-                return [last(a), last(b), document.getElementById('diagReportDesc').textContent.trim().endsWith(""" + repr(CLOSING) + """)]; }""")
+                return [next(a), next(b), e.includes(esc), next(document.getElementById('diagReportDesc').textContent)]; }""")
             await c.close()
             old_gone = "درخواست بیرونی ارسال نمی‌کند" not in SOURCE_HTML.read_text(encoding="utf-8")
-            return r[0] == CLOSING and r[1] == CLOSING and r[2] and old_gone, f"thermal=«{r[0]}» liquid=«{r[1]}» rendered={r[2]} oldLineGone={old_gone}"
-        await b_check("W1B-12  خط پایانی هر پاسخ راهنمای داخلی دقیقاً «اگر با این راه‌ها حل نشد، درخواست پشتیبانی ریموت بده تا یک کارشناس کمکت کند.» است و خط قدیمی «درخواست بیرونی ارسال نمی‌کند» نیست", w1b12)
+            return all(r) and old_gone, f"thermal/liquid/escalates/rendered={r} oldLineGone={old_gone}"
+        await b_check("W1B-12  هر پاسخ راهنمای داخلی قدم بعدی را می‌گوید («نشد» یا «اگر حل نشد:») و وقتی قدم‌ها تمام شود به «درخواست پشتیبانی ریموت» می‌رسد؛ خط قدیمی «درخواست بیرونی ارسال نمی‌کند» نیست", w1b12)
 
         async def w1b13():
             c, pw = await w_page({"phone": "09121234567", "name": ""})
@@ -3147,7 +3150,7 @@ async def main():
             await pw.evaluate("() => { openAiSettingsModal(true); document.getElementById('userCustomApiKeyInput').value = 'W1C-KEY'; saveCustomApiKey(); __gem.text = 'احتمالاً مشکل نرم‌افزاری است.'; }")
             await pw.evaluate(DIAG, "ویندوز کند شده")
             after = await pw.evaluate("""() => ({ hidden: document.getElementById('aiTriageChips').classList.contains('hidden'),
-                n: document.querySelectorAll('#aiTriageChips button').length, pending: aiPendingTriage === null })""")
+                n: document.querySelectorAll('#aiTriageChips button').length, pending: aiMainCase.pending === null })""")
             await c.close()
             return before and after["hidden"] and after["n"] == 0 and after["pending"], f"before={before} after={after}"
         await b_check("W1C-F  F-f: بعد از پاسخ موفق مدل زنده، چیپ‌های کهنهٔ عیب‌یاب پاک می‌شوند", w1cff)
@@ -3802,6 +3805,71 @@ async def main():
             return ok_, f"{r}"
         await b_check("AI1-07  بدون کلید هیچ درخواستی به سرویس‌ها نمی‌رود؛ مدلی که عکس نمی‌خواند پیام «این مدل عکس را نمی‌خواند…» می‌دهد و کلید را ردشده نشان نمی‌دهد؛ کلید در حافظهٔ مرورگر و روی window نیست و پاک‌کردن کار می‌کند", ai07)
 
+        # ==================== AI2 — one built-in guide for the troubleshooter and the drawer (approved 2026-10-25) ====================
+        LOCAL_LABEL, LOCAL_LABEL_EN = "راهنمای داخلی سایت (بدون هوش مصنوعی)", "Site guide (no AI)"
+        MAIN_ASK = """async q => { document.getElementById('aiProblemInput').value = q; await runAiTextDiagnosis();
+            const d = document.getElementById('diagReportDesc');
+            return { text: d.innerText, dir: d.getAttribute('dir'), badge: document.getElementById('aiGeneratedBadge').textContent.replace(/\\s+/g, ' ').trim() }; }"""
+        DRAWER_ASK = """async q => { document.getElementById('aiChatDrawerInput').value = q; await handleAiChatSubmit(null);
+            const H = document.getElementById('aiChatHistoryContainer'), last = H.lastElementChild;
+            return { text: last.innerText, dir: last.getAttribute('dir'), user: H.children[H.children.length - 2].textContent.trim() }; }"""
+        KB_TITLE = "(id, l) => PoshtibanGuideKB.cards.find(c => c.id === id).body[l].title"
+
+        async def ai2_01():
+            c, pw = await w_page({"phone": "09121234567", "name": ""})
+            q = "وای‌فای وصله ولی اینترنت ندارم"
+            m = await pw.evaluate(MAIN_ASK, q); d = await pw.evaluate(DRAWER_ASK, q)
+            title = await pw.evaluate(f"({KB_TITLE})('net.no_internet', 'fa')")
+            await c.close()
+            return title in m["text"] and title in d["text"], f"title={title} main={m['text'][:60]!r} drawer={d['text'][:60]!r}"
+        await b_check("AI2-01  یک پرسش در عیب‌یاب اصلی و کشوی گفتگو به یک کارت (یک عنوان) می‌رسد", ai2_01)
+
+        async def ai2_02():
+            c, pw = await w_page({"phone": "09121234567", "name": ""})
+            chips = await pw.evaluate("() => [...document.querySelectorAll('#aiQuickChips button')].map(b => (b.getAttribute('onclick').match(/'(.*)'/) || [])[1])")
+            unknown = await pw.evaluate("PoshtibanGuideKB.strings.unknown.fa")
+            answers = []
+            for q in chips:
+                answers.append(await pw.evaluate(DRAWER_ASK, q))
+            await pw.evaluate("askAiAboutBottleneck()"); await pw.wait_for_timeout(300)
+            bn = await pw.evaluate("""() => { const H = document.getElementById('aiChatHistoryContainer'), k = [...H.children];
+                return { user: k[k.length - 2].textContent.trim(), text: k[k.length - 1].innerText }; }""")
+            bn_title = await pw.evaluate(f"({KB_TITLE})('upg.bottleneck', 'fa')")
+            await c.close()
+            ok_ = (len(chips) == 3 and all(unknown not in a["text"] and "###" not in a["text"] and len(a["text"]) > 120 for a in answers)
+                   and not re.search(r"لطفاً|خودداری کنید|توضیح دهید", bn["user"]) and "ارتقای کدام قطعه" in bn["user"] and bn_title in bn["text"])
+            return ok_, f"chips={chips} answers={[a['text'][:40] for a in answers]} bottleneck={bn}"
+        await b_check("AI2-02  سه پیشنهاد کشو و «✦ دربارهٔ ارتقا…» جواب درست می‌گیرند؛ پیام کاربر یک پرسش طبیعی است، نه دستور پنهان مدل", ai2_02)
+
+        async def ai2_03():
+            c, pw = await w_page({"phone": "09121234567", "name": ""})
+            m = await pw.evaluate(MAIN_ASK, "لپ‌تاپم شارژ نمیشه"); d = await pw.evaluate(DRAWER_ASK, "لپ‌تاپم شارژ نمیشه")
+            await pw.evaluate(AI_FAKE); await pw.evaluate("() => { __ai.reply = __ok('پاسخ آزمایشی سرویس'); __set('openai', 'K'); }")
+            ml = await pw.evaluate(MAIN_ASK, "لپ‌تاپم شارژ نمیشه"); dl = await pw.evaluate(DRAWER_ASK, "لپ‌تاپم شارژ نمیشه")
+            await c.close()
+            LIVE = "پاسخ هوش مصنوعی: OpenAI"
+            ok_ = (m["badge"] == LOCAL_LABEL and LOCAL_LABEL in d["text"] and ml["badge"] == LIVE and LIVE in dl["text"]
+                   and "مشاور فنی هوشمند" not in d["text"] and "پاسخ زنده" not in dl["text"])
+            return ok_, f"local={m['badge']!r}/{d['text'][:40]!r} live={ml['badge']!r}/{dl['text'][:40]!r}"
+        await b_check("AI2-03  هر جواب منبعش را می‌گوید: «راهنمای داخلی سایت (بدون هوش مصنوعی)» یا «پاسخ هوش مصنوعی: OpenAI» (عیب‌یاب اصلی و کشو)", ai2_03)
+
+        async def ai2_04():
+            c, pw = await w_page({"phone": "09121234567", "name": ""})
+            m = await pw.evaluate(MAIN_ASK, "my laptop won't charge"); d = await pw.evaluate(DRAWER_ASK, "my laptop won't charge")
+            await c.close()
+            ok_ = m["dir"] == "ltr" and "Steps:" in m["text"] and m["badge"] == LOCAL_LABEL_EN and d["dir"] == "ltr" and "Steps:" in d["text"]
+            return ok_, f"main={m['dir']}/{m['badge']!r} drawer={d['dir']}"
+        await b_check("AI2-04  پرسش انگلیسی جواب انگلیسی چپ‌به‌راست می‌گیرد (عیب‌یاب اصلی و کشو)", ai2_04)
+
+        async def ai2_05():
+            c, pw = await w_page({"phone": "09121234567", "name": ""})
+            m = await pw.evaluate(MAIN_ASK, "ويندوزم صفحه آبي ميده"); d = await pw.evaluate(DRAWER_ASK, "ويندوزم صفحه آبي ميده")
+            bsod = await pw.evaluate(f"({KB_TITLE})('err.bsod', 'fa')")
+            await c.close()
+            ok_ = bsod in m["text"] and bsod in d["text"] and "مایع" not in m["text"] + d["text"]
+            return ok_, f"main={m['text'][:50]!r} drawer={d['text'][:50]!r}"
+        await b_check("AI2-05  «صفحه آبي» با ي و ك عربی صفحهٔ آبی تشخیص داده می‌شود، نه هشدار مایعات", ai2_05)
+
         # ==================== DL — official download links for the remote apps (approved 2026-10-25) ====================
         DL_ANY, DL_DORSAN = "https://anydesk.com/en/all-platforms", "https://dorsandesk.ir/"
         DL_LINKS = """sel => [...document.querySelectorAll(sel + ' a.pp-dl')].map(a => { const r = a.getBoundingClientRect();
@@ -3919,7 +3987,8 @@ async def main():
            "W1C": {"W1C-14", "W1C-15", "W1C-16", "W1C-17", "W1C-H", "W1C-F"},
            "AI1": {f"AI1-{i:02d}" for i in range(1, 8)},
            "DL": {"DL-01", "DL-02"},
-           "TH": {"TH-01", "TH-02"}}
+           "TH": {"TH-01", "TH-02"},
+           "AI2": {f"AI2-{i:02d}" for i in range(1, 17)}}
     NAME = {"P1": "بستهٔ ۱ · درست‌کارکرد", "P2": "بستهٔ ۲ · دسترس‌پذیری",
             "P3": "بستهٔ ۳ · موبایل", "POS": "ریموت‌محوری (سیاست جدید)",
             "R2": "راند ۲ · بازخورد فروشگاه", "R3": "راند ۳ · تغییرات جدید",
@@ -3927,10 +3996,10 @@ async def main():
             "R1": "R1 · طراحی تازه", "B": "B · کد پیامکی و ورود مشتری", "M1": "M1 · اصلاح‌های موبایل", "L": "L · منوی ورود",
             "W1A": "W1A · مسیر درخواست و رزرو", "W1B": "W1B · درستی عیب‌یاب هوشمند",
             "W1C": "W1C · صفحه‌کلید، صفحه‌خوان و سخت‌سازی", "AI1": "AI1 · انتخاب سرویس هوش مصنوعی و کلید خود بازدیدکننده",
-            "DL": "DL · لینک دانلود برنامه‌های ریموت", "TH": "TH · مکث «فکر کردن» راهنمای داخلی"}
+            "DL": "DL · لینک دانلود برنامه‌های ریموت", "TH": "TH · مکث «فکر کردن» راهنمای داخلی", "AI2": "AI2 · راهنمای داخلی دوزبانه"}
 
     def pkg_of(label):
-        m = re.search(r"(TH-\d\d|DL-\d\d|AI1-\d\d|W1C-\d\d|W1C-H|W1C-F|W1B-\d\d|W1A-\d\d|L-\d\d|M1-\d\d|B-\d\d|R1-\d\d|S5-\d\d|S1-\d\d|D-\d\d|R3-\d\d|R2-\d\d|S3-\d\d|S4-\d\d|REMOTE-\d\d|POS-\d\d|F-\d\d)", label)
+        m = re.search(r"(AI2-\d\d|TH-\d\d|DL-\d\d|AI1-\d\d|W1C-\d\d|W1C-H|W1C-F|W1B-\d\d|W1A-\d\d|L-\d\d|M1-\d\d|B-\d\d|R1-\d\d|S5-\d\d|S1-\d\d|D-\d\d|R3-\d\d|R2-\d\d|S3-\d\d|S4-\d\d|REMOTE-\d\d|POS-\d\d|F-\d\d)", label)
         fid = m.group(0) if m else ""
         for k, ids in PKG.items():
             if fid in ids:
@@ -3945,7 +4014,7 @@ async def main():
     total_fail = len(bad)
     print(f"  PASS {len(ok)}   FAIL {total_fail}   INFO {len(info)}   (the list below is the to-do list)")
     print("=" * 96)
-    for key in ("TH", "DL", "AI1", "W1C", "W1B", "W1A", "L", "M1", "B", "R1", "S5", "S1", "R3", "R2", "P1", "POS", "P2", "P3", "GUARD"):
+    for key in ("AI2", "TH", "DL", "AI1", "W1C", "W1B", "W1A", "L", "M1", "B", "R1", "S5", "S1", "R3", "R2", "P1", "POS", "P2", "P3", "GUARD"):
         rows = groups.get(key, [])
         if not rows:
             continue
@@ -3958,6 +4027,6 @@ async def main():
         for x in info:
             print("  ·", x)
     print()
-    sys.exit(1 if total_fail and any(pkg_of(l) in ("P1", "POS", "GUARD", "S1", "S5", "R1", "B", "M1", "L", "W1A", "W1B", "W1C", "AI1", "DL", "TH") for l in bad) else 0)
+    sys.exit(1 if total_fail and any(pkg_of(l) in ("P1", "POS", "GUARD", "S1", "S5", "R1", "B", "M1", "L", "W1A", "W1B", "W1C", "AI1", "DL", "TH", "AI2") for l in bad) else 0)
 
 asyncio.run(main())

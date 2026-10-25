@@ -1292,9 +1292,9 @@
       <!-- Welcome Message -->
       <div class="p-3.5 rounded-2xl bg-brand-lightGray dark:bg-[#1a1a1c] border border-black/[0.06] dark:border-white/[0.06] text-brand-dark dark:text-white leading-relaxed">
         <div class="flex items-center gap-1.5 text-purple-600 dark:text-purple-400 font-bold mb-1 text-[11px]">
-          <span>✦ مشاور هوشمند فنی:</span>
+          <span>راهنمای داخلی سایت (بدون هوش مصنوعی)</span>
         </div>
-        سلام! من مشاور هوشمند پشتیبان پی‌سی هستم. دربارهٔ ارتقا، کندی سیستم، خطاهای ویندوز یا انتخاب قطعهٔ سازگار هر سؤالی داری بپرس. جواب‌هایم راهنمایی‌اند، نه تشخیص قطعی؛ اگر لازم شد، کارشناس‌های ما کمکت می‌کنند.
+        سلام! من راهنمای داخلی پشتیبان پی‌سی هستم. مشکل رایانه‌ات را بنویس تا قدم‌به‌قدم کمکت کنم؛ دربارهٔ ارتقا و خطاهای ویندوز هم می‌توانی بپرسی. جواب‌هایم راهنمایی‌اند، نه تشخیص قطعی؛ اگر لازم شد، کارشناس‌های ما کمکت می‌کنند. You can also write in English.
       </div>
 
     </div>
@@ -2143,6 +2143,8 @@
     </div>
   </div>
 
+  <script src="assets/js/ai/guide-knowledge.js"></script>
+  <script src="assets/js/ai/local-guide.js"></script>
   <script>
     /* Selected Diagnostics & Vision State */
     let selectedDiagDeviceType = "لپ‌تاپ";
@@ -2355,92 +2357,26 @@
       return html;
     }
 
-    /**
-     * Local Intelligent Diagnostic & Knowledge Engine
-     * Runs without an API key or network; it offers general guidance, not a diagnosis.
-     */
-    /* ================= ROUND-3: لایهٔ هوشمند تشخیص =================
-       موتور دانش (runLocalKnowledgeEngine) دست‌نخورده می‌ماند؛ این لایه پیش از آن اجرا می‌شود:
-       ۱) نشانه‌های عامیانه/مترادف را به نشانه‌های استاندارد ترجمه می‌کند،
-       ۲) نشانه‌ها را وزن‌دار امتیاز می‌دهد (به‌جای اولین تطبیق، قوی‌ترین تطبیق)،
-       ۳) اگر نشانه کافی نباشد، به‌جای حدس زدن پرسش روشنگر با گزینه‌های آماده می‌پرسد،
-       ۴) پاسخ کوتاه مرحلهٔ قبل («۱»، «بله»، نام گزینه) را به همان گفت‌وگو وصل می‌کند،
-       ۵) برای نشانه‌های خطرناک، هشدار ایمنی به پاسخ اضافه می‌کند،
-       ۶) هیچ قیمت/تعرفه‌ای تولید نمی‌کند. */
-    const AI_INTENTS = [
-      { id: 'bsod', crit: false, title: 'خطای صفحه آبی / ریستارت ناگهانی', canon: 'صفحه آبی کرش ریستارت',
-        kws: [['صفحه آبی', 10], ['صفحه‌آبی', 10], ['بلو اسکرین', 10], ['بلواکرین', 10], ['blue screen', 10], ['bsod', 10],
-              ['ارور آبی', 9], ['استاپ کد', 9], ['stop code', 9], ['critical_process', 10], ['memory_management', 10],
-              ['مدیریت حافظه', 9], ['whea', 10], ['ریستارت می‌شه', 6], ['ریست میشه', 6], ['کرش', 6], ['crash', 6]] },
-      { id: 'liquid', crit: true, title: 'نفوذ مایعات', canon: 'آب ریخت مایعات خیس',
-        kws: [['آب ریخت', 12], ['آب خورد', 12], ['نفوذ آب', 12], ['آب روی', 10], ['ریختم', 9], ['ریخته', 9],
-              ['مایعات', 10], ['مایع', 10], ['خیس', 9], ['چای', 9], ['قهوه', 9], ['نوشیدنی', 9], ['شربت', 9],
-              ['کیبورد خیس', 10], ['صفحه خیس', 10]] },
-      { id: 'burned', crit: true, title: 'بوی سوختگی / دود', canon: 'بوی سوختگی دود جرقه',
-        kws: [['بوی سوختگی', 12], ['بو سوخت', 12], ['بوی سوخته', 12], ['سوخت', 9], ['دود', 10], ['جرقه', 10],
-              ['آتش', 10], ['ماسفت', 8], ['سیم سوخته', 12]] },
-      { id: 'thermal', crit: false, title: 'داغ شدن و فن', canon: 'داغ می‌کنه فن حرارت',
-        kws: [['داغ', 9], ['حرارت', 9], ['گرم می‌کنه', 9], ['دما', 8], ['فن', 7], ['فنش', 7], ['صدای فن', 9],
-              ['خاموش می‌شه', 7], ['خاموش می‌شود', 7], ['تهویه', 6], ['گوشت', 6], ['thermal', 8]] },
-      { id: 'disk', crit: false, title: 'کندی دیسک / هارد', canon: 'هارد کند فریز درایو',
-        kws: [['هارد', 9], ['دیسک', 9], ['درایو', 9], ['ssd', 9], ['اس اس دی', 9], ['کندی', 7], ['کند شده', 8],
-              ['فریز', 8], ['هن', 7], ['بوت طول می‌کشه', 8], ['صد در صد دیسک', 10], ['۱۰۰ درصد دیسک', 10]] },
-      { id: 'power', crit: false, title: 'روشن نشدن / تصویر نداشتن', canon: 'روشن نمی‌شه تصویر بوت بوق برق',
-        kws: [['روشن نمی‌شه', 10], ['روشن نمیشه', 10], ['روشن نمی‌شود', 10], ['بالا نمیاد', 9], ['بالا نمی‌آید', 9],
-              ['بوت نمی‌شه', 9], ['تصویر نمی‌ده', 10], ['تصویر نمی‌دهد', 10], ['صفحه سیاه', 10], ['بوق می‌زنه', 9],
-              ['صدای بوق', 9], ['شارژ نمی‌شه', 9], ['برق', 6]] },
-      { id: 'perf', crit: false, title: 'افت فریم و لگ بازی', canon: 'افت فریم لگ استاتر',
-        kws: [['افت فریم', 10], ['فریم‌ریت', 8], ['فریم', 7], ['لگ', 9], ['fps', 9], ['استاتر', 9], ['لگ می‌زنه', 9],
-              ['برای بازی', 6], ['گیمینگ', 6]] },
-      { id: 'gpuart', crit: false, title: 'خط و آرتیفکت تصویر', canon: 'آرتیفکت خط روی صفحه شطرنجی',
-        kws: [['آرتیفکت', 12], ['شطرنجی', 10], ['خط روی صفحه', 10], ['پرش تصویر', 9], ['بنفش', 8], ['گرافیک', 6]] },
-      { id: 'noise', crit: false, title: 'صدای غیرعادی', canon: 'صدای غیرعادی صدا می‌ده',
-        kws: [['صدای عجیب', 8], ['صدا می‌ده', 7], ['سوت می‌کشه', 8], ['تق تق', 7], ['وزوز', 7], ['صدای تق', 8]] }
-    ];
-
-    const AI_TRIAGE_CHIPS = [
-      { label: 'روشن نمی‌شود / تصویر ندارد', q: 'دستگاه روشن نمی‌شود و تصویر نمی‌دهد' },
-      { label: 'صفحه آبی / ریستارت می‌شود', q: 'صفحه آبی می‌دهد و ریستارت می‌شود' },
-      { label: 'داغ می‌کند / صدای فن', q: 'دستگاه داغ می‌کند و صدای فن بلند شده' },
-      { label: 'کند شده / فریز می‌کند', q: 'سیستم کند شده و فریز می‌کند (هارد)' },
-      { label: 'مایعات یا بوی سوختگی', q: 'آب ریخت روی دستگاه و بوی سوختگی می‌دهد' },
-      { label: 'مشکل ویندوز و نرم‌افزار', q: 'ویندوز بالا نمی‌آید و خطا می‌دهد' }
-    ];
-
-    let aiPendingTriage = null;      // گزینه‌های پرسش روشنگر
-    let aiPendingGuess = null;       // نزدیک‌ترین احتمال، برای پاسخ «بله»
-    let aiMainChipList = [];         // چیپ‌های همان پرسش، در ردیف خود عیب‌یاب
-    let aiLastLocalIntent = null;    // W1-9: the engine's own match for the last answer (null: it asked a question)
-
-    function aiNormalize(t) {
-      return String(t || '')
-        .replace(/[‌‍]/g, ' ')             // نیم‌فاصله/اتصال‌گر → فاصله (برای تطبیق ساده‌تر)
-        .replace(/[يى]/g, 'ی').replace(/ك/g, 'ک')
-        .replace(/\s+/g, ' ').trim();
-    }
-
-    function aiScore(text) {
-      const t = aiNormalize(text);
-      const out = [];
-      AI_INTENTS.forEach(intent => {
-        let score = 0;
-        intent.kws.forEach(([kw, w]) => { if (t.includes(aiNormalize(kw))) score += w; });
-        if (score > 0) out.push({ id: intent.id, title: intent.title, canon: intent.canon, crit: intent.crit, score });
-      });
-      return out.sort((a, b) => b.score - a.score);
-    }
-
-    function aiExpandQuery(text) {
-      const ranked = aiScore(text);
-      const t = aiNormalize(text);
-      const canon = ranked.slice(0, 2).map(r => r.canon).join(' ');
-      return canon ? `${t} ${canon}` : t;
-    }
+    /* AI2: the built-in guide (assets/js/ai/local-guide.js) answers in the main tool and in the chat drawer. Each place
+       keeps its own conversation in page memory; nothing is stored or sent anywhere. */
+    let aiLangChoice = 'auto';                       // 'auto' | 'fa' | 'en'
+    let aiMainCase = PoshtibanGuide.createCase();
+    let aiDrawerCase = PoshtibanGuide.createCase();
+    let aiMainChipList = [];                         // the main tool's chip row: { label, q }
+    let aiLastLocalIntent = null;                    // the answered card's service (null: none, or a question)
+    let aiLastReply = null;                          // the guide's last reply in the main tool
+    // when the guide doesn't know, the main tool offers these common topics as the guide's own numbered choices
+    const AI_STARTER_CARDS = ['hw.no_power', 'err.bsod', 'hw.overheat', 'perf.slow_pc', 'safety.liquid', 'net.no_internet'];
+    const AI_SOURCE_LOCAL = { fa: 'راهنمای داخلی سایت (بدون هوش مصنوعی)', en: 'Site guide (no AI)' };
+    const aiSourceLive = () => 'پاسخ هوش مصنوعی: ' + (AI_PROVIDERS[aiConfig.provider] || AI_PROVIDERS.openai).name;
+    const aiCardTitle = (id, lang) => PoshtibanGuideKB.cards.find(c => c.id === id).body[lang].title;
+    const aiDigit = (n, lang) => lang === 'fa' ? faNum(n) : String(n);
 
     function faNum(n) { return Number(n).toLocaleString('fa-IR'); }
 
     function renderAiQuickChips(list) {
       // W1-10: the main tool's own row; the chat drawer's chips (#aiQuickChips) stay as they are
+      // AI2: c.q is the choice's number, which the guide's open question understands
       const wrap = document.getElementById('aiTriageChips');
       if (!wrap) return;
       aiMainChipList = list || [];
@@ -2458,135 +2394,27 @@
       runAiTextDiagnosis();
     }
 
-    /* پاسخ کوتاه مرحلهٔ قبل را به گزینهٔ درست وصل می‌کند («۲»، «بله»، «آره») */
-    function aiResolveShortAnswer(raw) {
-      const t = aiNormalize(raw);
-      const digits = { '۱': 0, '۲': 1, '۳': 2, '۴': 3, '۵': 4, '۶': 5 };
-      if (digits[t] !== undefined) return digits[t];
-      if (/^[1-6]$/.test(t)) return Number(t) - 1;
-      if (/^(بله|آره|بلی|همینه|همین‌ه|درسته|بله همینه)/.test(t)) return 'GUESS';
-      if (aiPendingTriage) {
-        const idx = aiPendingTriage.findIndex(c => aiNormalize(c.label).includes(t) && t.length >= 4);
-        if (idx >= 0) return idx;
-      }
-      return -1;
-    }
-
-    function aiTriageAnswer(guess, raw) {
-      const lines = AI_TRIAGE_CHIPS.map((c, i) => `${faNum(i + 1)}. ${c.label}`);
-      return `### برای تشخیص دقیق‌تر، یک نشانه بگو
-برای اینکه اشتباه راهنمایی نکنم، به یک نشانهٔ بیشتر نیاز دارم. یکی از گزینه‌ها را بزن یا شماره‌اش را بنویس:
-
-${lines.join('\n')}
-${guess ? `\n**نزدیک‌ترین احتمال از توضیح تو:** «${guess.title}» — اگر همین است بنویس «بله».` : ''}
-**نکته:** مدل دستگاه، صدای شنیده‌شده یا متن دقیق خطای ویندوز، تشخیص را دقیق‌تر می‌کند.`;
-    }
-
-    function runLocalIntelligentEngine(type, userQuery, notes = "") {
+    // The main tool's local answer: one turn of the guide's conversation. Returns the answer's markdown.
+    function runLocalIntelligentEngine(type, userQuery) {
+      const r = PoshtibanGuide.respond(aiMainCase, userQuery, { lang: aiLangChoice });
+      aiLastReply = r;
       aiLastLocalIntent = null;
-      if (type === 'vision') return runLocalKnowledgeEngine(type, userQuery, notes);
-
-      let text = aiNormalize(userQuery);
-      if (!text) return aiTriageAnswer(null, '');
-
-      // حافظه: پاسخ کوتاه مرحلهٔ قبل
-      if (aiPendingTriage) {
-        const pick = aiResolveShortAnswer(text);
-        if (pick === 'GUESS' && aiPendingGuess) {
-          text = aiPendingGuess.canon;
-        } else if (typeof pick === 'number' && aiPendingTriage[pick]) {
-          text = aiPendingTriage[pick].q;
-        } else {
-          aiPendingTriage = null; aiPendingGuess = null; renderAiQuickChips(null);
-        }
+      if (r.route === 'answer' && r.cardId) {
+        const card = PoshtibanGuideKB.cards.find(c => c.id === r.cardId);
+        aiLastLocalIntent = (card && card.service) || null;
       }
-
-      const ranked = aiScore(text);
-      const top = ranked[0];
-
-      // نشانهٔ کافی نیست → پرسش روشنگر (به‌جای حدس)
-      if (!top || top.score < 8) {   // امتیاز کم یعنی داده کافی نیست → پرسش روشنگر تا حدس نزنیم
-        const guess = ranked.slice(0, 1)[0] || null;
-        const chips = guess ? AI_TRIAGE_CHIPS.filter(c => aiScore(c.q).some(r => r.id === guess.id)).slice(0, 3) : [];
-        const chipList = (chips.length ? chips : AI_TRIAGE_CHIPS).concat(AI_TRIAGE_CHIPS.filter(c => !(chips.length ? chips : AI_TRIAGE_CHIPS).includes(c))).slice(0, 6);
-        aiPendingTriage = chipList;
-        aiPendingGuess = guess;
-        renderAiQuickChips(chipList);
-        return aiTriageAnswer(guess, userQuery);
+      let ids = r.route === 'clarify' ? r.candidates : [];
+      if (r.route === 'unknown' && !aiMainCase.cardId) {
+        ids = AI_STARTER_CARDS;
+        aiMainCase.pending = { candidates: ids };   // the guide's own question shape: «۱» picks the first topic
       }
-
-      aiPendingTriage = null; aiPendingGuess = null; renderAiQuickChips(null);
-      aiLastLocalIntent = top.id;
-
-      let answer = runLocalKnowledgeEngine('text', aiExpandQuery(text), notes);
-      if (top.crit) {
-        answer += '\n**اقدام احتیاطی:** دستگاه را روشن یا به برق وصل نکنید؛ برای بررسی، از متخصص مورد اعتماد مشورت بگیرید.';
-      }
-      if (ranked[1] && ranked[1].score >= 6) {
-        answer += `\n**نشانهٔ دوم ثبت شد:** نشانه‌های مربوط به «${ranked[1].title}» هم دیده می‌شود؛ همان را جدا بنویس تا راهنمای همان را بگیری.`;
-      }
-      answer += '\nاگر با این راه‌ها حل نشد، درخواست پشتیبانی ریموت بده تا یک کارشناس کمکت کند.';
-      return answer;
+      renderAiQuickChips(ids.length ? ids.map((id, i) => ({ label: aiCardTitle(id, r.lang), q: aiDigit(i + 1, r.lang) })) : null);
+      return r.markdown;
     }
 
     /* F-01 / W1-10: matching on a word's left edge (so «فنش»، «هاردش» still match) with lookaheads for the near
-       misses: «آب» is not «آبی»; «بو» is not «بود»، «بوت» or «بوق». Shared by the main engine and the chat drawer. */
+       misses. Used by aiLiveTextService on a live AI answer. */
     const AI_RX_L = (t) => new RegExp('(^|[^\\p{L}])' + t, 'u');
-    const AI_TERMS = {
-      bsod:    ['صفحه\\s*آبی', 'صفحهآبی', 'بلواسکرین', 'bsod', 'blue\\s*screen', 'استاپ\\s*کد', 'stop\\s*code', 'کرش', 'crash', 'ریستارت', 'restart', 'حافظه', 'مموری', 'memory', 'رم', 'ram'],
-      liquid:  ['آب(?!ی)', 'مایع', 'خیس', 'چای', 'قهوه', 'نوشیدنی', 'ریخته'],
-      burned:  ['بو(?![دتق])', 'سوخت', 'دود', 'جرقه', 'ماسفت', 'خازن'],
-      thermal: ['فن(?!ا|ل)', 'داغ', 'حرارت', 'خاموش', 'گوشت', 'تهویه'],
-      disk:    ['هارد', 'دیسک', 'کندی', 'درایو', 'اس\\s*اس\\s*دی', 'ssd', 'تیک', '۱۰۰'],
-      power:   ['تصویر', 'روشن\\s*نمی', 'بوت\\s*نمی', 'بالا\\s*نمی', 'بوق', 'شارژ', 'برق']
-    };
-    const aiHitTerms = (q, terms) => terms.some(t => AI_RX_L(t).test(q));
-
-    function runLocalKnowledgeEngine(type, userQuery, notes = "") {
-      const q = (userQuery + " " + notes).toLowerCase();
-
-      if (type === 'vision') {
-        if (q.includes("critical") || q.includes("process") || q.includes("died")) {
-          return `### بررسی اولیهٔ خطای CRITICAL_PROCESS_DIED
-این کد می‌تواند دلایل نرم‌افزاری یا سخت‌افزاری گوناگونی داشته باشد؛ از روی تصویر به‌تنهایی علت قطعی مشخص نمی‌شود. کد خطا را یادداشت کنید و در صورت امکان از فایل‌های مهم نسخهٔ پشتیبان بگیرید. اگر خطا تکرار شد، با متخصص مورد اعتماد مشورت کنید.`;
-        } else if (q.includes("whea") || q.includes("hardware") || q.includes("uncorrectable")) {
-          return `### بررسی اولیهٔ WHEA_UNCORRECTABLE_ERROR
-این پیام به‌تنهایی قطعهٔ معیوب را مشخص نمی‌کند و علت‌های مختلفی ممکن است داشته باشد. از بار سنگین یا تغییر تنظیمات ناپایدار خودداری کنید؛ اگر خطا تکرار شد، بررسی متخصص لازم است.`;
-        } else {
-          return `### راهنمایی دربارهٔ تصویر خطا
-تصویر به‌تنهایی برای تشخیص قطعی کافی نیست. متن کامل خطا، مدل دستگاه و زمان بروز آن را یادداشت کنید؛ از نتیجه‌گیری دربارهٔ خرابی یک قطعه خودداری کنید.`;
-        }
-      }
-
-      /* --- F-01: تطبیق روی مرز کلمه + ترتیب اولویت درست ---
-         «آب» نباید داخل «آبی» پیدا شود، و «صفحه آبی»/کرش باید قبل از مایعات بررسی شود.
-         فقط مرز چپِ کلمه لازم است تا پسوندهای فارسی (فنش، رمم، هاردش) هم پوشش داده شوند. */
-      const hit = (...terms) => aiHitTerms(q, terms);
-      const TERMS = AI_TERMS;
-
-      if (hit(...TERMS.bsod)) {
-        return `### راهنمایی اولیه دربارهٔ صفحهٔ آبی
-صفحهٔ آبی می‌تواند علت‌های نرم‌افزاری یا سخت‌افزاری متفاوتی داشته باشد. کد خطا و تغییرات اخیر سیستم را ثبت کنید و پیش از اقدام، از اطلاعات مهم نسخهٔ پشتیبان بگیرید. این راهنما تشخیص قطعی نیست.`;
-      } else if (hit(...TERMS.liquid)) {
-        return `### اقدام احتیاطی در صورت نفوذ مایعات
-دستگاه را خاموش و از برق جدا کنید؛ دوباره روشن یا شارژ نکنید. از سشوار، گرما و برنج استفاده نکنید. برای جلوگیری از آسیب بیشتر، از متخصص مورد اعتماد دربارهٔ بررسی دستگاه کمک بگیرید.`;
-      } else if (hit(...TERMS.burned)) {
-        return `### اقدام احتیاطی در صورت دود، جرقه یا بوی سوختگی
-اگر انجام آن بی‌خطر است، برق دستگاه را قطع کنید و از استفادهٔ دوباره خودداری کنید. علت را نمی‌توان فقط از بو یا صدا مشخص کرد؛ برای بررسی ایمن با متخصص واجد شرایط مشورت کنید.`;
-      } else if (hit(...TERMS.thermal)) {
-        return `### راهنمایی دربارهٔ دمای دستگاه
-دمای مناسب به مدل، بار کاری و محیط بستگی دارد؛ یک بازهٔ زمانی یا کاهش دمای ثابت برای همهٔ دستگاه‌ها قابل تعمیم نیست. مسیرهای تهویه را باز نگه دارید و اگر دما یا خاموشی غیرعادی تکرار شد، بررسی تخصصی بگیرید.`;
-      } else if (hit(...TERMS.disk)) {
-        return `### دربارهٔ کندی حافظه
-کندی سیستم می‌تواند علت‌های مختلفی داشته باشد؛ از این نشانه به‌تنهایی نمی‌توان سلامت هارد یا SSD را تعیین کرد. اگر صدای غیرعادی می‌شنوید، استفاده را متوقف کنید و از تلاش‌های مکرر برای دسترسی به داده‌ها بپرهیزید. حفظ یا بازیابی اطلاعات تضمین‌شده نیست.`;
-      } else if (hit(...TERMS.power)) {
-        return `### دربارهٔ روشن‌نشدن یا نداشتن تصویر
-این نشانه می‌تواند به برق‌رسانی، نمایشگر، کابل یا عوامل دیگری مربوط باشد. اگر بوی سوختگی یا گرمای غیرعادی وجود دارد، دستگاه را از برق جدا کنید. علت قطعی به بررسی دستگاه نیاز دارد.`;
-      } else {
-        return `### راهنمایی عمومی
-اطلاعات فعلی برای تعیین علت کافی نیست. نشانه‌ها، کد خطا و تغییرات اخیر را ثبت کنید؛ پیش از اقدام حساس از فایل‌های مهم نسخهٔ پشتیبان بگیرید و در صورت تداوم مشکل از متخصص مورد اعتماد کمک بخواهید.`;
-      }
-    }
 
     /**
      * Optional free-text guidance from the visitor's chosen AI service, with a local-rule fallback.
@@ -2620,13 +2448,15 @@ ${guess ? `\n**نزدیک‌ترین احتمال از توضیح تو:** «${gu
       try {
         const aiResponse = await callAiApi(payload);
         playHapticSound('success');
-        renderAiDiagnosticOutput("گزارش عیب‌یابی بر اساس شرح مشکل شما", aiResponse, true);
+        renderAiDiagnosticOutput("گزارش عیب‌یابی بر اساس شرح مشکل شما", aiResponse, true, { source: aiSourceLive() });
         showToast("نتیجهٔ بررسی آماده شد ✓");
       } catch (err) {
         await localThinkPause(thinkStart);
         const fallbackReport = runLocalIntelligentEngine('text', userText);
+        const lang = aiLastReply.lang;
         playHapticSound('success');
-        renderAiDiagnosticOutput("گزارش عیب‌یابی بر اساس شرح مشکل شما", fallbackReport, false, { intent: aiLastLocalIntent });
+        renderAiDiagnosticOutput(lang === 'en' ? "Guide for the problem you described" : "گزارش عیب‌یابی بر اساس شرح مشکل شما",
+          fallbackReport, false, { service: aiLastLocalIntent, source: AI_SOURCE_LOCAL[lang], lang });
         if (!noteAiFailure(err)) showToast("نتیجهٔ بررسی آماده شد ✓");
       } finally {
         if (btn) btn.disabled = false;
@@ -3023,7 +2853,7 @@ ${guess ? `\n**نزدیک‌ترین احتمال از توضیح تو:** «${gu
       try {
         const aiResponse = await callAiApi(payload);
         playHapticSound('success');
-        renderAiDiagnosticOutput("راهنمایی دربارهٔ نشانه‌های تصویر", aiResponse, true);
+        renderAiDiagnosticOutput("راهنمایی دربارهٔ نشانه‌های تصویر", aiResponse, true, { source: aiSourceLive() });
         showToast("بررسی عکس آماده شد ✓");
       } catch (err) {
         await localThinkPause(thinkStart);
@@ -3093,7 +2923,6 @@ ${guess ? `\n**نزدیک‌ترین احتمال از توضیح تو:** «${gu
       }
     }
 
-    const AI_INTENT_SERVICE = { liquid: 'mobo', burned: 'mobo', disk: 'ssd', thermal: 'thermal' };
     function aiLiveTextService(t) {
       const w = re => AI_RX_L('(?:' + re + ')').test(t);
       if (w('بحرانی|سوختن')) return 'mobo';
@@ -3104,7 +2933,7 @@ ${guess ? `\n**نزدیک‌ترین احتمال از توضیح تو:** «${gu
     }
 
     function renderAiDiagnosticOutput(headline, aiRawText, isLiveAi = false, options = {}) {
-      if (isLiveAi) { aiPendingTriage = null; aiPendingGuess = null; renderAiQuickChips(null); }   // a live answer ends the local guide's question
+      if (isLiveAi) { aiMainCase.pending = null; renderAiQuickChips(null); }   // a live answer ends the local guide's question
       const reportTitle = document.getElementById("diagReportTitle");
       const reportDesc = document.getElementById("diagReportDesc");
       const badgeUrgency = document.getElementById("diagBadgeUrgency");
@@ -3119,19 +2948,22 @@ ${guess ? `\n**نزدیک‌ترین احتمال از توضیح تو:** «${gu
           aiBadge.classList.remove("hidden");
           aiBadge.innerHTML = `
             <span class="w-1.5 h-1.5 rounded-full ${isLiveAi ? 'bg-purple-500 animate-pulse' : 'bg-blue-500'}"></span>
-            <span>${isLiveAi ? 'تحلیل زنده توسط مدل هوش مصنوعی' : 'تحلیل هوشمند موتور عیب‌یابی'}</span>
+            <span>${options.source || (isLiveAi ? aiSourceLive() : AI_SOURCE_LOCAL.fa)}</span>
           `;
         }
       }
       if (reportTitle) reportTitle.textContent = headline;
-      if (reportDesc) reportDesc.innerHTML = formatMarkdownToHtml(aiRawText);
+      if (reportDesc) {
+        reportDesc.innerHTML = formatMarkdownToHtml(aiRawText);
+        reportDesc.setAttribute('dir', options.lang === 'en' ? 'ltr' : 'rtl');
+      }
 
       let urgencyText = "راهنمایی اولیه؛ نتیجه نیازمند بررسی است";
       let urgencyClass = "text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-purple-500/10 text-purple-600 dark:text-purple-400 mb-2 inline-block";
 
-      // W1-9: a local answer carries the engine's own match (options.intent); live model text is matched on whole
+      // W1-9: a local answer carries its card's service (options.service); live model text is matched on whole
       // words (`includes("رم")` matched «نرم‌افزار» and «گرما»). OCR alone cannot support a recommendation.
-      const service = options.neutralFallback ? null : isLiveAi ? aiLiveTextService(aiRawText) : (AI_INTENT_SERVICE[options.intent] || null);
+      const service = options.neutralFallback ? null : isLiveAi ? aiLiveTextService(aiRawText) : (options.service || null);
       if (!service) {
         latestAiRecommendedService = "other";
       } else if (service === "mobo") {
@@ -3857,11 +3689,14 @@ ${guess ? `\n**نزدیک‌ترین احتمال از توضیح تو:** «${gu
       }
     }
 
+    let aiDrawerNextOpts = null;
     async function handleAiChatSubmit(e) {
       if (e) e.preventDefault();
       const input = document.getElementById("aiChatDrawerInput");
       const userMsg = input ? input.value.trim() : "";
       if (!userMsg) return;
+      const guideOpts = aiDrawerNextOpts || { lang: aiLangChoice };   // the bottleneck button passes the simulator's choices
+      aiDrawerNextOpts = null;
 
       playHapticSound('click');
       input.value = "";
@@ -3901,7 +3736,7 @@ ${guess ? `\n**نزدیک‌ترین احتمال از توضیح تو:** «${gu
       const thinkTimer = setInterval(() => {
         thinkStep = Math.min(thinkStep + 1, THINK_STEPS.length - 1);
         thinkText.textContent = THINK_STEPS[thinkStep];
-      }, 800);
+      }, 700);
       historyContainer.appendChild(loadingBubble);
       historyContainer.scrollTop = historyContainer.scrollHeight;
 
@@ -3926,9 +3761,8 @@ ${guess ? `\n**نزدیک‌ترین احتمال از توضیح تو:** «${gu
           <div class="flex items-center justify-between mb-1.5">
             <div class="flex items-center gap-1.5 text-purple-600 dark:text-purple-400 font-bold text-[11px]">
               <span class="w-2 h-2 rounded-full bg-purple-500 animate-pulse"></span>
-              <span>مشاور هوشمند فنی</span>
+              <span>${aiSourceLive()}</span>
             </div>
-            <span class="text-[9px] px-2 py-0.5 rounded-full bg-purple-500/10 text-purple-600 dark:text-purple-400 font-mono font-medium">پاسخ زنده</span>
           </div>
           ${formatMarkdownToHtml(replyText)}
           <div class="mt-3 pt-2 border-t border-black/[0.04] dark:border-white/[0.04] flex justify-between items-center">
@@ -3945,21 +3779,23 @@ ${guess ? `\n**نزدیک‌ترین احتمال از توضیح تو:** «${gu
         loadingBubble.remove();
         playHapticSound('success');
 
-        const fallbackReply = generateSmartHardwareAdvisorReply(userMsg);
+        const guide = PoshtibanGuide.respond(aiDrawerCase, userMsg, guideOpts);
+        const fallbackReply = guide.markdown, en = guide.lang === 'en';
         noteAiFailure(err);
 
         aiChatHistory.push({ role: "assistant", text: fallbackReply });
 
         const aiBubble = document.createElement("div");
         aiBubble.className = "p-3.5 rounded-2xl bg-brand-lightGray dark:bg-[#1a1a1c] border border-black/[0.06] dark:border-white/[0.06] text-brand-dark dark:text-white leading-relaxed";
+        aiBubble.setAttribute('dir', en ? 'ltr' : 'rtl');
         aiBubble.innerHTML = `
-          <div class="flex items-center gap-1.5 text-purple-600 dark:text-purple-400 font-bold mb-1.5 text-[11px]">
-            <span>✦ مشاور فنی هوشمند:</span>
+          <div class="flex items-center gap-1.5 text-brand-blue font-bold mb-1.5 text-[11px]">
+            <span>${AI_SOURCE_LOCAL[guide.lang]}</span>
           </div>
           ${formatMarkdownToHtml(fallbackReply)}
           <div class="mt-3 pt-2 border-t border-black/[0.04] dark:border-white/[0.04] flex justify-between items-center">
             <button onclick="openBookingModal(); toggleAiDrawer(false);" class="text-[10px] text-brand-blue font-bold hover:underline">
-              رزرو نوبت حضوری ←
+              ${en ? 'Book an in-person visit →' : 'رزرو نوبت حضوری ←'}
             </button>
           </div>
         `;
@@ -3969,148 +3805,22 @@ ${guess ? `\n**نزدیک‌ترین احتمال از توضیح تو:** «${gu
     }
 
     /**
-     * Multi-Dimensional Local Hardware Expert System
-     * Formulates accurate, state-aware advice and handles emergency & abnormal scenarios gracefully.
-     */
-    function generateSmartHardwareAdvisorReply(userMsg) {
-      const m = (userMsg || "").toLowerCase();
-      
-      // Read current simulator state
-      const cpuVal = document.getElementById("simCpu")?.value || "mid";
-      const ramVal = document.getElementById("simRam")?.value || "8";
-      const storageVal = document.getElementById("simStorage")?.value || "hdd";
-      const cpuLabel = document.getElementById("simCpu-label")?.textContent.trim() || "";
-      const ramLabel = document.getElementById("simRam-label")?.textContent.trim() || "";
-      const storageLabel = document.getElementById("simStorage-label")?.textContent.trim() || "";
-
-      let score = 90;
-      if (storageVal === "hdd") score -= 45;
-      else if (storageVal === "sata") score -= 15;
-      if (ramVal === "4") score -= 30;
-      else if (ramVal === "8") score -= 10;
-      if (cpuVal === "old") score -= 20;
-      else if (cpuVal === "mid") score -= 5;
-      score = Math.max(25, Math.min(98, score));
-
-      // 1. Bottleneck & Hardware Simulator State Awareness
-      const isBottleneckQuery = m.includes("مشخصات سیستم من") || m.includes("گلوگاه") || m.includes("راندمان") || m.includes("تست گلوگاه") || (m.includes("سیستم") && (m.includes("بازی") || m.includes("گیمینگ")) && m.includes("ارتقا"));
-
-      if (isBottleneckQuery) {
-        if (score >= 85) {
-          return `برآورد این بخش فقط بر پایهٔ گزینه‌های انتخابی است و آزمون واقعی یا تشخیص قطعی محسوب نمی‌شود. عملکرد به مدل قطعات، تنظیمات و نوع استفاده بستگی دارد.`;
-        } else if (storageVal === "hdd") {
-          return `نوع حافظه می‌تواند بر زمان بارگذاری اثر بگذارد، اما مقدار تغییر از این فرم قابل پیش‌بینی نیست. سازگاری دستگاه و تهیهٔ نسخهٔ پشتیبان را پیش از هر تغییری بررسی کنید.`;
-        } else if (ramVal === "4") {
-          return `ظرفیت RAM یکی از عوامل عملکرد است، اما این فرم نمی‌تواند نیاز یا نتیجهٔ ارتقا را تعیین کند. مدل دستگاه و برنامه‌های مورد استفاده را بررسی کنید.`;
-        } else {
-          return `امتیاز نمایش‌داده‌شده بر پایهٔ گزینه‌های دستی است و اندازه‌گیری واقعی نیست؛ برای سنجش عملکرد از ابزارهای معتبر و مشخصات سازنده کمک بگیرید.`;
-        }
-      }
-
-      // 2. Emergency & Physical Hazards (Abnormal Scenarios)
-      if (aiHitTerms(m, AI_TERMS.liquid.concat('شربت'))) {   // W1-10: «آبی» is not water
-        return `⛔ **اقدام احتیاطی در صورت نفوذ مایعات:**
-دستگاه را خاموش و از برق جدا کنید؛ دوباره روشن یا شارژ نکنید. از سشوار، گرما و برنج استفاده نکنید. برای بررسی ایمن با متخصص مورد اعتماد مشورت کنید.`;
-      }
-
-      if (aiHitTerms(m, AI_TERMS.burned.concat('آتش'))) {     // W1-10: «بوت»/«بوق» are not a smell
-        return `⚠️ **اقدام احتیاطی در صورت دود، جرقه یا بوی سوختگی:**
-اگر انجام آن بی‌خطر است، برق دستگاه را قطع کنید و از استفادهٔ دوباره خودداری کنید. علت از روی این نشانه‌ها مشخص نیست؛ برای بررسی ایمن از متخصص واجد شرایط کمک بگیرید.`;
-      }
-
-      if (m.includes("افتاد") || m.includes("ضربه") || m.includes("شکست") || m.includes("لولا")) {
-        return `### پس از ضربه یا آسیب فیزیکی
-اگر دستگاه آسیب دیده است، از روشن‌کردن مکرر آن خودداری کنید. سلامت کابل‌ها و قطعات از روی توضیح کوتاه قابل تشخیص نیست؛ داده‌های مهم را در صورت امکان پشتیبان بگیرید و ارزیابی متخصص دریافت کنید.`;
-      }
-
-      // 3. Display, GPU & Visual Artifacts
-      if (m.includes("آرتیفکت") || m.includes("بنفش") || m.includes("شطرنجی") || m.includes("خط روی صفحه") || m.includes("پرش تصویر") || m.includes("سبز")) {
-        return `### دربارهٔ اختلال تصویر
-خطوط یا تغییر رنگ تصویر می‌تواند علت‌های متفاوتی داشته باشد؛ نمایشگر، کابل، نرم‌افزار یا قطعات گرافیکی از جمله احتمال‌ها هستند. الگوی بروز را یادداشت کنید؛ این راهنما قطعهٔ معیوب را تعیین نمی‌کند.`;
-      }
-
-      // 4. Motherboard Beep Codes & Boot Failures
-      if (m.includes("بوق") || m.includes("صدای بوق") || m.includes("چند تا بوق") || m.includes("beep")) {
-        return `### دربارهٔ بوق‌های راه‌اندازی
-معنای کدهای بوق بسته به سازنده و مدل BIOS متفاوت است. راهنمای دستگاه را بررسی کنید و الگوی بوق را یادداشت کنید؛ از روی آن به‌تنهایی نمی‌توان علت قطعی را مشخص کرد.`;
-      }
-
-      // 5. Blue Screen Stop Codes
-      if (m.includes("critical_process") || m.includes("critical process")) {
-        return `### دربارهٔ خطای CRITICAL_PROCESS_DIED
-این خطا می‌تواند دلایل نرم‌افزاری یا سخت‌افزاری گوناگونی داشته باشد. آمار یا علت واحدی را نمی‌توان از نام خطا تعیین کرد؛ اطلاعات مهم را پشتیبان بگیرید و تغییرات اخیر را ثبت کنید.`;
-      }
-
-      if (m.includes("memory_management") || m.includes("memory management")) {
-        return `### دربارهٔ خطای MEMORY_MANAGEMENT
-این خطا ممکن است با حافظه، درایورها یا عوامل دیگری مرتبط باشد. آزمون قطعه و تشخیص نهایی به مدل سیستم و بررسی بیشتر نیاز دارد.`;
-      }
-
-      if (m.includes("whea") || m.includes("uncorrectable")) {
-        return `### دربارهٔ خطای WHEA_UNCORRECTABLE_ERROR
-این خطا علت‌های گوناگونی دارد و به‌تنهایی قطعهٔ معیوب را مشخص نمی‌کند. از اورکلاک و تغییرات ناپایدار خودداری کنید و در صورت تکرار، گزارش خطا را برای بررسی آماده کنید.`;
-      }
-
-      // 6. Games, FPS drops, Stuttering
-      if (m.includes("افت فریم") || m.includes("لگ") || m.includes("اف پی اس") || m.includes("fps") || m.includes("استاتر") || m.includes("افت سرعت بازی")) {
-        return `### راهنمایی اولیه برای افت فریم یا لگ
-عملکرد بازی به قطعات، دما، درایورها و تنظیمات وابسته است. دما و میزان استفاده را با ابزار معتبر بررسی کنید؛ ارقام و پیشنهادهای عمومی نتیجهٔ ارتقا را تضمین نمی‌کنند.`;
-      }
-
-      // 7. General Upgrades & Services
-      if (m.includes("ssd") || m.includes("اس اس دی") || m.includes("هارد")) {
-        return `### دربارهٔ ارتقا به SSD
-ارتقا به SSD معمولاً بیشترین اثر را در سرعت بالا آمدن ویندوز و برنامه‌ها دارد. موقع ارتقا، ویندوز و فایل‌هایت را روی SSD جدید منتقل می‌کنیم؛ اگر هارد قدیمی خراب باشد، شاید انتقال کامل ممکن نباشد. قبل از هر کاری از فایل‌های مهمت نسخهٔ پشتیبان بگیر. سازگاری SSD با سیستمت را کارشناس بعد از بررسی می‌گوید.`;
-      }
-
-      if (m.includes("خمیر") || m.includes("دما") || m.includes("داغ") || m.includes("حرارت")) {
-        return `### دربارهٔ دمای دستگاه
-دمای مناسب به مدل دستگاه، کاری که با آن می‌کنی و دمای محیط بستگی دارد. اگر سیستم داغ می‌کند یا خودش خاموش می‌شود، اول دریچه‌های هوا را تمیز کن؛ اگر درست نشد، تعویض خمیر حرارتی و سرویس فن کمک می‌کند و می‌توانی برایش نوبت حضوری بگیری.`;
-      }
-
-      if (m.includes("قیمت") || m.includes("هزینه") || m.includes("ضمانت") || m.includes("گارانتی")) {
-        return `### دربارهٔ قیمت و گارانتی
-قیمت به نوع مشکل و قطعه بستگی دارد و بعد از بررسی دستگاه با تو هماهنگ می‌شود. قطعه‌هایی که استفاده می‌کنیم گارانتی معتبر شرکت‌های گارانتی را دارند و ضمانتشان با همان شرکت است.`;
-      }
-
-      // 8. Abnormal / Out-of-Scope Queries (Graceful Intelligent Fallback)
-      return `این راهنما اطلاعات عمومی رایانه ارائه می‌کند و نمایندهٔ کسب‌وکار یا مرکز تعمیر نیست. اگر پرسش شما دربارهٔ وضعیت یا هزینهٔ خدمت است، آن اطلاعات باید مستقیماً از ارائه‌دهنده تأیید شود.`;
-    }
-
-    /**
      * Smart Bottleneck Consultation with dynamic context-aware prompt generation
      */
     function askAiAboutBottleneck() {
       playHapticSound('click');
-      const cpuVal = document.getElementById("simCpu")?.value || "mid";
-      const ramVal = document.getElementById("simRam")?.value || "8";
-      const storageVal = document.getElementById("simStorage")?.value || "hdd";
       const cpuLabel = document.getElementById("simCpu-label")?.textContent.trim() || "";
       const ramLabel = document.getElementById("simRam-label")?.textContent.trim() || "";
       const storageLabel = document.getElementById("simStorage-label")?.textContent.trim() || "";
 
-      let score = 90;
-      if (storageVal === "hdd") score -= 45;
-      else if (storageVal === "sata") score -= 15;
-      if (ramVal === "4") score -= 30;
-      else if (ramVal === "8") score -= 10;
-      if (cpuVal === "old") score -= 20;
-      else if (cpuVal === "mid") score -= 5;
-      score = Math.max(25, Math.min(98, score));
-
-      let contextualQuery = "";
-      if (score >= 85) {
-        contextualQuery = `گزینه‌های انتخابی فرم: پردازنده ${cpuLabel}، حافظه ${ramLabel}، ذخیره‌سازی ${storageLabel}. شاخص ${score.toLocaleString('fa-IR')}٪ فقط خروجی یک فرمول ساده است، نه آزمون واقعی. لطفاً دربارهٔ عوامل عمومی عملکرد توضیح دهید و از نتیجه‌گیری دربارهٔ سلامت یا سازگاری دستگاه خودداری کنید.`;
-      } else if (storageVal === "hdd") {
-        contextualQuery = `گزینه‌های انتخابی فرم: پردازنده ${cpuLabel}، حافظه ${ramLabel} و ذخیره‌سازی ${storageLabel}. شاخص ${score.toLocaleString('fa-IR')}٪ آزمون واقعی نیست. دربارهٔ سازگاری حافظهٔ SSD به‌صورت کلی توضیح دهید؛ از پیش‌بینی افزایش سرعت یا تضمین انتقال بی‌نقص داده‌ها خودداری کنید.`;
-      } else if (ramVal === "4") {
-        contextualQuery = `گزینه‌های انتخابی فرم: پردازنده ${cpuLabel}، حافظه ${ramLabel} و ذخیره‌سازی ${storageLabel}. شاخص ${score.toLocaleString('fa-IR')}٪ آزمون واقعی نیست. دربارهٔ نقش عمومی ظرفیت حافظه و وابستگی نیاز به برنامه‌های مورد استفاده توضیح دهید؛ نتیجهٔ ارتقا یا علت توقف را قطعی پیش‌بینی نکنید.`;
-      } else {
-        contextualQuery = `گزینه‌های انتخابی فرم: پردازنده ${cpuLabel}، حافظه ${ramLabel} و ذخیره‌سازی ${storageLabel}. شاخص ${score.toLocaleString('fa-IR')}٪ خروجی فرمول ساده است و اندازه‌گیری واقعی نیست. لطفاً دربارهٔ عوامل عمومی عملکرد توضیح دهید و بدون اطلاعات بیشتر ارتقا یا نتیجهٔ مشخصی پیشنهاد نکنید.`;
-      }
-
+      const context = { cpu: cpuLabel, ram: ramLabel, storage: storageLabel };
+      const en = aiLangChoice === 'en' || (aiLangChoice === 'auto' && aiDrawerCase.lang === 'en');
+      const question = en
+        ? `For a PC with ${cpuLabel}, ${ramLabel} and ${storageLabel}, which upgrade would help the most?`
+        : `برای سیستمی با ${cpuLabel}، ${ramLabel} و ${storageLabel}، ارتقای کدام قطعه اثر بیشتری دارد؟`;
+      aiDrawerNextOpts = { lang: en ? 'en' : aiLangChoice, context };
       toggleAiDrawer(true);
-      sendQuickAiQuery(contextualQuery);
+      sendQuickAiQuery(question);
     }
 
     /**

@@ -50,6 +50,8 @@ offline_html = main_html[:s_cdn] + offline_font_block + main_html[e_cdn:]
 
 # Bundle approved local AI modules into the generated single-file preview.
 LOCAL_JS_MODULES = (
+    "assets/js/ai/guide-knowledge.js",
+    "assets/js/ai/local-guide.js",
     "assets/js/ai/provider-contract.js",
     "assets/js/ai/mock-provider.js",
 )
