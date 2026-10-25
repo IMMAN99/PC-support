@@ -3978,7 +3978,7 @@ async def main():
                     await xp.evaluate(MAIN_ASK, "لپ‌تاپم شارژ نمیشه")
                     m = await xp.evaluate("""() => { const sel = ['#aiDrawerResetBtn', '#aiLangFa', '#aiLangEn', '#aiChatHistoryContainer > :last-child [data-ai-copy]',
                             '#aiChatHistoryContainer > :last-child [data-ai-handoff]', '#aiReportActions [data-ai-copy]', '#aiReportActions [data-ai-handoff]'];
-                        const small = sel.filter(s => { const e = document.querySelector(s); if (!e) return true; const r = e.getBoundingClientRect(); return r.height < 44 || r.width < 44; });
+                        const small = sel.filter(s => { const e = document.querySelector(s); if (!e) return true; const r = e.getBoundingClientRect(); return r.height < 43.5 || r.width < 43.5; });   // 44px controls; 0.5px for sub-pixel layout
                         const D = document.getElementById('aiChatDrawer');
                         return { small, sideways: document.documentElement.scrollWidth > innerWidth || D.scrollWidth > D.clientWidth }; }""")
                     await xp.evaluate(axe)
