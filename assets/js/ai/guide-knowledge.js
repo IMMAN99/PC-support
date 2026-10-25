@@ -204,7 +204,8 @@
       { fa: ['صفحه آبی نمیده', 'صفحه آبی نمی ده', 'صفحه آبی نداره', 'صفحه آبی نمیاد', 'بدون صفحه آبی', 'صفحه آبی نشون نمیده'],
         en: ['no blue screen', 'without a blue screen', 'not a blue screen', 'does not show a blue screen', 'doesn\'t show a blue screen', 'didn\'t show a blue screen', 'no bsod'],
         fin: ['safhe abi nemide', 'safhe abi nadare'] },
-      ['^(?!ERR_)[A-Z][A-Z0-9]*(_[A-Z0-9]+)+$'], { fa: 'صفحهٔ آبی با کد خطا می‌بینی؟', en: 'Do you see a blue screen with a stop code?' },
+      // stop codes are letters and underscores; "SK_LIVE_51…" is a key, not a code
+      ['^(?!ERR_)[A-Z]+(_[A-Z]+)+$'], { fa: 'صفحهٔ آبی با کد خطا می‌بینی؟', en: 'Do you see a blue screen with a stop code?' },
       body('صفحهٔ آبی (خطای توقف ویندوز)', 'صفحهٔ آبی یعنی ویندوز به خطایی خورده که نتوانسته ادامه دهد؛ کد خطا مهم‌ترین سرنخ است.',
         ['درایور تازه یا ناسازگار، به‌ویژه بعد از نصب دستگاه یا آپدیت', 'خرابی فایل‌های سیستمی ویندوز', 'مشکل رم یا دیسک', 'داغ شدن یا اورکلاک ناپایدار'],
         ['کد خطا (مثلاً MEMORY_MANAGEMENT) و کاری که قبلش می‌کردی را یادداشت کن یا با گوشی عکس بگیر.',
@@ -864,9 +865,10 @@
         'How much faster it gets depends on the device and usage and can\'t be predicted in advance.')),
 
     card('upg.win11', 'info', null,
-      { fa: [['ویندوز 11', 10], ['ویندوز یازده', 10], ['win 11', 10], ['tpm', 8]],
-        en: [['windows 11', 10], ['win 11', 10], ['win11', 10], ['tpm', 8]],
-        fin: [['windows 11', 10], ['win 11', 10]] },
+      // the version alone is weak: «لپ‌تاپم با ویندوز 11 شارژ نمیشه» is about charging
+      { fa: [['ویندوز 11', 6], ['ویندوز یازده', 6], ['win 11', 6], ['tpm', 8], '/(نصب|ارتقا|آپدیت|اپدیت|سازگار|پشتیبانی)[^.؟?]*(ویندوز|win) ?(11|یازده)|(ویندوز|win) ?(11|یازده)[^.؟?]*(نصب|ارتقا|آپدیت|اپدیت|سازگار|پشتیبانی)/'],
+        en: [['windows 11', 6], ['win 11', 6], ['win11', 6], ['tpm', 8], '/(install|upgrade|update|compatible|support|requirement)[^.?]*(windows|win) ?11|(windows|win) ?11[^.?]*(install|upgrade|update|compatible|support|requirement)/'],
+        fin: [['windows 11', 6], ['win 11', 6]] },
       { fa: [], en: [], fin: [] },
       [], { fa: 'می‌خواهی بدانی ویندوز ۱۱ روی سیستمت نصب می‌شود؟', en: 'Do you want to know whether Windows 11 runs on your PC?' },
       body('نصب ویندوز ۱۱', 'ویندوز ۱۱ حداقل‌هایی دارد که مهم‌ترینشان پردازندهٔ پشتیبانی‌شده، TPM 2.0 و Secure Boot است.',

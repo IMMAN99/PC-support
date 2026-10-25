@@ -3870,6 +3870,125 @@ async def main():
             return ok_, f"main={m['text'][:50]!r} drawer={d['text'][:50]!r}"
         await b_check("AI2-05  «صفحه آبي» با ي و ك عربی صفحهٔ آبی تشخیص داده می‌شود، نه هشدار مایعات", ai2_05)
 
+        async def ai2_06():
+            c, pw = await w_page({"phone": "09121234567", "name": ""})
+            r = await pw.evaluate("""() => { const d = document.createElement('div');
+                d.innerHTML = formatMarkdownToHtml('<script>window.__x=1</script> <img src=x onerror=alert(1)>\\n۱. اول\\n۲. دوم\\n\\nاجرا کن `sfc /scannow`\\n```\\nchkdsk C: /f\\n```\\njavascript:alert(1) و [x](javascript:alert(1))\\nسایت: https://example.com/a?b=1&c=2.');
+                const a = [...d.querySelectorAll('a')];
+                return { script: d.querySelectorAll('script, img').length, ol: d.querySelectorAll('ol > li').length,
+                         code: !!d.querySelector('code[dir=ltr]') && d.querySelector('code[dir=ltr]').textContent === 'sfc /scannow',
+                         pre: !!d.querySelector('pre[dir=ltr] > code') && d.querySelector('pre code').textContent.includes('chkdsk C: /f'),
+                         links: a.map(x => [x.getAttribute('href'), x.target, x.rel]), text: d.textContent.includes('<script>'),
+                         paras: d.querySelectorAll('p').length }; }""")
+            await c.close()
+            ok_ = (r["script"] == 0 and r["text"] and r["ol"] == 2 and r["code"] and r["pre"] and r["paras"] >= 2
+                   and r["links"] == [["https://example.com/a?b=1&c=2", "_blank", "noopener noreferrer"]])
+            return ok_, f"{r}"
+        await b_check("AI2-06  نمایش جواب: <script> فقط متن است؛ فهرست شماره‌دار، `کد` و بلوک کد چپ‌به‌راست؛ فقط https لینک می‌شود (javascript: نه)", ai2_06)
+
+        LAST_BUBBLE = "document.getElementById('aiChatHistoryContainer').lastElementChild"
+
+        async def ai2_07():
+            c, pw = await w_page({"phone": "09121234567", "name": ""})
+            await pw.evaluate(DRAWER_ASK, "دستگاه روشن نمی‌شود و تصویر نمی‌دهد")
+            before = await pw.evaluate("aiDrawerCase.pending && aiDrawerCase.pending.candidates.length")
+            await pw.evaluate("toggleAiDrawer(true)"); await pw.click("#aiDrawerResetBtn")
+            after = await pw.evaluate("""() => ({ kids: document.getElementById('aiChatHistoryContainer').children.length, history: aiChatHistory.length,
+                pending: aiDrawerCase.pending, turns: aiDrawerCase.turns.length, label: document.getElementById('aiDrawerResetBtn').textContent.trim() })""")
+            two = await pw.evaluate(DRAWER_ASK, "۲")
+            title = await pw.evaluate(f"({KB_TITLE})('hw.no_display', 'fa')")
+            await c.close()
+            ok_ = (before == 2 and after == {"kids": 1, "history": 0, "pending": None, "turns": 0, "label": "گفتگوی تازه"} and title not in two["text"])
+            return ok_, f"before={before} after={after} two={two['text'][:60]!r}"
+        await b_check("AI2-07  «گفتگوی تازه» گفتگوی کشو را از نو شروع می‌کند (خوش‌آمد می‌ماند)؛ «۲» بعد از آن انتخاب گزینهٔ قبلی نیست", ai2_07)
+
+        async def ai2_08():
+            c, pw = await w_page({"phone": "09121234567", "name": ""})
+            await pw.evaluate("toggleAiDrawer(true)"); await pw.click("#aiLangEn")
+            en = await pw.evaluate(DRAWER_ASK, "لپ‌تاپم شارژ نمیشه")
+            pressed = await pw.evaluate("[aiLangChoice, document.getElementById('aiLangEn').getAttribute('aria-pressed'), document.getElementById('aiLangFa').getAttribute('aria-pressed')]")
+            m = await pw.evaluate(MAIN_ASK, "لپ‌تاپم شارژ نمیشه")
+            await pw.click("#aiLangEn")
+            auto = await pw.evaluate(DRAWER_ASK, "لپ‌تاپم شارژ نمیشه")
+            pressed2 = await pw.evaluate("[aiLangChoice, document.getElementById('aiLangEn').getAttribute('aria-pressed'), document.getElementById('aiLangFa').getAttribute('aria-pressed')]")
+            await pw.click("#aiLangFa")
+            fa = await pw.evaluate(DRAWER_ASK, "my laptop won't charge")
+            t_en = await pw.evaluate(f"({KB_TITLE})('hw.charging', 'en')"); t_fa = await pw.evaluate(f"({KB_TITLE})('hw.charging', 'fa')")
+            await c.close()
+            ok_ = (en["dir"] == "ltr" and t_en in en["text"] and pressed == ["en", "true", "false"] and m["dir"] == "ltr" and t_en in m["text"]
+                   and auto["dir"] == "rtl" and t_fa in auto["text"] and pressed2 == ["auto", "false", "false"] and fa["dir"] == "rtl" and t_fa in fa["text"])
+            return ok_, f"en={en['dir']} {pressed} main={m['dir']} auto={auto['dir']} {pressed2} forcedFa={fa['dir']}"
+        await b_check("AI2-08  دکمهٔ «EN» جواب پرسش فارسی را انگلیسی می‌کند (کشو و عیب‌یاب اصلی)، زدن دوباره‌اش به خودکار برمی‌گردد و «فا» جواب پرسش انگلیسی را فارسی می‌کند", ai2_08)
+
+        async def ai2_09():
+            c, pw = await w_page({"phone": "09121234567", "name": ""})
+            await c.grant_permissions(["clipboard-read", "clipboard-write"])
+            await pw.evaluate(DRAWER_ASK, "لپ‌تاپم شارژ نمیشه")
+            steps = await pw.evaluate("PoshtibanGuideKB.cards.find(c => c.id === 'hw.charging').body.fa.steps.slice(0, 3)")
+            await pw.evaluate("toggleAiDrawer(true)")
+            await pw.click(f"#aiChatHistoryContainer > :last-child [data-ai-copy]")
+            await pw.wait_for_timeout(200)
+            clip = await pw.evaluate("navigator.clipboard.readText()")
+            await pw.evaluate(MAIN_ASK, "my laptop won't charge")
+            await pw.click("#aiReportActions [data-ai-copy]"); await pw.wait_for_timeout(200)
+            clip_en = await pw.evaluate("navigator.clipboard.readText()")
+            steps_en = await pw.evaluate("PoshtibanGuideKB.cards.find(c => c.id === 'hw.charging').body.en.steps.slice(0, 3)")
+            fail = await pw.evaluate("""async () => { const toasts = [], real = window.showToast; window.showToast = m => toasts.push(m);
+                navigator.clipboard.writeText = () => Promise.reject(new Error('denied'));
+                document.querySelector('#aiReportActions [data-ai-copy]').click(); await new Promise(r => setTimeout(r, 200));
+                window.showToast = real; return toasts; }""")
+            await c.close()
+            want = "\n".join(f"{'۱۲۳'[i]}. {s}" for i, s in enumerate(steps))
+            want_en = "\n".join(f"{i + 1}. {s}" for i, s in enumerate(steps_en))
+            ok_ = clip == want and clip_en == want_en and "کپی نشد؛ مراحل را دستی انتخاب کن" in fail
+            return ok_, f"clip={clip[:60]!r} en={clip_en[:40]!r} failToast={fail}"
+        await b_check("AI2-09  «کپی مراحل» قدم‌های همان جواب را شماره‌دار کپی می‌کند (کشو و عیب‌یاب اصلی)؛ اگر کپی نشد پیام «کپی نشد؛ مراحل را دستی انتخاب کن»", ai2_09)
+
+        async def ai2_10():
+            c, pw = await w_page({"phone": "09121234567", "name": ""})
+            await pw.evaluate(DRAWER_ASK, "لپ‌تاپم با ویندوز 11 شارژ نمیشه، رمز ویندوزم 4821 است و کلیدم sk_live_51ABCDEF")
+            await pw.evaluate(DRAWER_ASK, "نشد")
+            await pw.evaluate("toggleAiDrawer(true)")
+            await pw.click("#aiChatHistoryContainer > :last-child [data-ai-handoff]")
+            await pw.wait_for_timeout(300)
+            r = await pw.evaluate("""() => ({ open: !document.getElementById('remoteModal').classList.contains('hidden'),
+                drawerClosed: document.getElementById('aiChatDrawer').classList.contains('hidden') || document.getElementById('aiChatDrawer').classList.contains('translate-x-full'),
+                value: document.getElementById('remoteProblemInput').value, label: document.querySelector('#aiChatHistoryContainer > :last-child [data-ai-handoff]').textContent.trim() })""")
+            title = await pw.evaluate(f"({KB_TITLE})('hw.charging', 'fa')")
+            await c.close()
+            v = r["value"]
+            ok_ = (r["open"] and r["drawerClosed"] and title in v and "Windows 11" in v and "لپ‌تاپ" in v and "4821" not in v
+                   and "sk_live" not in v.lower() and len(v) <= 1000 and r["label"] == "درخواست ریموت با همین خلاصه")
+            return ok_, f"{r}"
+        await b_check("AI2-10  «درخواست ریموت با همین خلاصه» فرم ریموت را با خلاصهٔ گفتگو (مشکل، دستگاه، ویندوز، قدم‌های امتحان‌شده) پر می‌کند؛ رمز و کلید در خلاصه نیست؛ حداکثر ۱۰۰۰ نویسه", ai2_10)
+
+        async def ai2_11():
+            if not AXE_JS.exists():
+                return False, f"axe-core not found at {AXE_JS}"
+            axe = AXE_JS.read_text(encoding="utf-8")
+            rows = []
+            for scheme in ("light", "dark"):
+                for width in (320, 390, 1280):
+                    xc = await b.new_context(viewport={"width": width, "height": 900}, reduced_motion="reduce", color_scheme=scheme)
+                    await xc.add_init_script(f"window.POSHTIBAN_CONFIG = {{ apiBase: '{API_BASE}' }}; window.LOCAL_THINK_MS = 0;")
+                    await xc.route(API_BASE + "/**", api_route)
+                    xp = await xc.new_page(); await xp.goto(FILE, wait_until="load"); await xp.wait_for_timeout(600)
+                    await xp.evaluate("toggleAiDrawer(true)"); await xp.wait_for_timeout(400)
+                    await xp.evaluate(DRAWER_ASK, "لپ‌تاپم شارژ نمیشه")
+                    await xp.evaluate(MAIN_ASK, "لپ‌تاپم شارژ نمیشه")
+                    m = await xp.evaluate("""() => { const sel = ['#aiDrawerResetBtn', '#aiLangFa', '#aiLangEn', '#aiChatHistoryContainer > :last-child [data-ai-copy]',
+                            '#aiChatHistoryContainer > :last-child [data-ai-handoff]', '#aiReportActions [data-ai-copy]', '#aiReportActions [data-ai-handoff]'];
+                        const small = sel.filter(s => { const e = document.querySelector(s); if (!e) return true; const r = e.getBoundingClientRect(); return r.height < 44 || r.width < 44; });
+                        const D = document.getElementById('aiChatDrawer');
+                        return { small, sideways: document.documentElement.scrollWidth > innerWidth || D.scrollWidth > D.clientWidth }; }""")
+                    await xp.evaluate(axe)
+                    m["axe"] = await xp.evaluate("""async () => (await axe.run('#aiChatDrawer')).violations.map(v => v.id + ':' + v.nodes.length)""")
+                    rows.append((scheme, width, m))
+                    await xc.close()
+            bad = [(s, w, m) for s, w, m in rows if m["small"] or m["sideways"] or m["axe"]]
+            return not bad, f"bad={bad}"
+        await b_check("AI2-11  دکمه‌های تازه (گفتگوی تازه، فا/EN، کپی مراحل، درخواست ریموت با همین خلاصه) دست‌کم ۴۴px؛ در ۳۲۰/۳۹۰/۱۲۸۰ جابه‌جایی افقی نیست؛ axe روی کشو در حالت روشن و تیره خطا ندارد", ai2_11)
+
         # ==================== DL — official download links for the remote apps (approved 2026-10-25) ====================
         DL_ANY, DL_DORSAN = "https://anydesk.com/en/all-platforms", "https://dorsandesk.ir/"
         DL_LINKS = """sel => [...document.querySelectorAll(sel + ' a.pp-dl')].map(a => { const r = a.getBoundingClientRect();

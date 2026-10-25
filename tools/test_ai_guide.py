@@ -58,6 +58,12 @@ UNITS = [
     ("scoring: a trigger listed in several languages counts once", "G.classify(G.normalize('ssd')).find(r => r.id === 'upg.ram_ssd').score", 8),
     ("scoring: a phrase inside a longer matched phrase doesn't count again", "G.classify(G.normalize('very slow')).find(r => r.id === 'perf.slow_pc').score", 10),
     # T5 case memory
+    # T7: naming the Windows version is a fact, not the topic; a key-like string is not a stop code
+    ("route: «ویندوز 11» as a fact doesn't steal the problem", "G.respond(G.createCase(), 'لپ‌تاپم با ویندوز 11 شارژ نمیشه').cardId", "hw.charging"),
+    ("route: a Windows 11 install question still finds upg.win11", "[G.respond(G.createCase(), 'آیا ویندوز ۱۱ روی پردازندهٔ نسل ۷ اینتل نصب می‌شه؟').cardId, G.respond(G.createCase(), 'can I upgrade to windows 11').cardId]", ["upg.win11", "upg.win11"]),
+    ("route: a key-like string is not a stop code", "G.classify(G.normalize('کلیدم sk_live_51ABCDEF')).some(r => r.id === 'err.bsod')", False),
+    # T7 hand-off: only error codes reach the technician, never key-like strings or file paths
+    ("case: summary keeps error codes but drops key-like codes and paths", "(k => { G.respond(k, 'لپ‌تاپم صفحه آبی CRITICAL_PROCESS_DIED میده، خطای 0x80070005 و کلیدم sk_live_51ABCDEF و فایل C:\\\\Users\\\\ali\\\\pass.txt'); const s = G.caseSummary(k, 'fa'); return [s.includes('CRITICAL_PROCESS_DIED'), s.includes('0x80070005'), /sk_live/i.test(s), /Users|pass\\.txt/i.test(s)]; })(G.createCase())", [True, True, False, False]),
     ("case: summary holds the user's facts, not the guide's guesses", "(k => { G.respond(k, 'blue screen MEMORY_MANAGEMENT on my laptop with Windows 11'); G.respond(k, \"didn't work\"); const s = G.caseSummary(k, 'en'); return [s.includes('MEMORY_MANAGEMENT'), s.includes('Windows 11'), s.includes('laptop'), /Likely|driver/i.test(s), s.length <= 500]; })(G.createCase())", [True, True, True, False, True]),
     ("case: «مشکل دیگه» starts a fresh case", "(k => { G.respond(k, 'کامپیوترم روشن نمیشه'); G.respond(k, 'مشکل دیگه دارم'); return k.cardId; })(G.createCase())", None),
     ("case: «۲» picks the second clarify option", "(k => { const r1 = G.respond(k, 'لپ‌تاپم کند شده و داغ می‌کنه'); const r2 = G.respond(k, '۲'); return [r1.route, r2.route, r2.cardId === r1.candidates[1]]; })(G.createCase())", ["clarify", "answer", True]),

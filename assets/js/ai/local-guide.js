@@ -204,7 +204,10 @@
     if (k.cardId) lines.push(`${L.problem} ${cardById(k.cardId).body[lang].title}`);
     if (k.facts.device) lines.push(`${L.device} ${L[k.facts.device]}`);
     if (k.facts.os) lines.push(`${L.os} ${k.facts.os}`);
-    if (k.facts.codes.length) lines.push(`${L.codes} ${k.facts.codes.join(', ')}`);
+    // only error codes go to the technician: a key-like string ("sk_live_51…") or a file path may be private
+    const known = c => Object.values(KB.codes).some(t => t[c]);
+    const codes = k.facts.codes.filter(c => known(c) || /^0x[0-9a-f]{8}$/.test(c) || /^[A-Z]+(?:_[A-Z]+)+$/.test(c));
+    if (codes.length) lines.push(`${L.codes} ${codes.join(', ')}`);
     if (k.tried.length) lines.push(`${L.tried} ${k.tried.map(n => num(n, lang)).join(lang === 'fa' ? '، ' : ', ')}`);
     return lines.join('\n').slice(0, 500);
   }
