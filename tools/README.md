@@ -40,6 +40,7 @@ The audit opens the generated offline page in Chromium. It is a regression check
 
 - `python3 tools/portal_smoke.py [--check]` — end-to-end website + portal + API check (needs the three local servers; see `guides/portal.md`).
 - `python3 -m unittest tools/ops/test_preview_server.py` — preview server forwarding (cookies, allowed routes).
-- `python3 tools/test_ai_*.py` — the four AI troubleshooter suites.
+- `python3 tools/test_ai_*.py` — the AI troubleshooter suites; `test_ai_guide.py` is the built-in guide (AI2: unit checks + `ai_eval/guide_cases.json`; `--holdout` measures `ai_eval/guide_holdout.json`, which is never used for tuning; needs Node.js).
+- `python3 tools/ai_eval/baseline_old_engines.py PAGE OUT.md [CASES.json]` — scores the pre-AI2 engines (a page built from commit `ddf5928`) with the same scorer.
 
 Review boards, uploaded references and older test output are local workspace material and are excluded by `.gitignore`.

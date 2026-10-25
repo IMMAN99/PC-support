@@ -2,7 +2,7 @@
 """AI2 Stage 0: scores the two OLD built-in engines (before AI2) on tools/ai_eval/guide_cases.json, with the same
 scorer as tools/test_ai_guide.py. Old answers are mapped to card ids by their heading (table below; unmapped → no card).
 Needs a page that still has runLocalIntelligentEngine / generateSmartHardwareAdvisorReply (commit ddf5928 or earlier).
-Usage (repo root): python3 tools/ai_eval/baseline_old_engines.py PAGE.html reports/AI2_baseline.md"""
+Usage (repo root): python3 tools/ai_eval/baseline_old_engines.py PAGE.html OUT.md [CASES.json]  (default: guide_cases.json)"""
 import asyncio, json, sys
 from pathlib import Path
 from playwright.async_api import async_playwright
@@ -11,7 +11,8 @@ ROOT = Path(__file__).resolve().parent.parent.parent
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from guide_score import score, report  # noqa: E402
 
-CASES = json.loads((ROOT / "tools/ai_eval/guide_cases.json").read_text(encoding="utf-8"))["cases"]
+CASES_FILE = Path(sys.argv[3]) if len(sys.argv) > 3 else ROOT / "tools/ai_eval/guide_cases.json"
+CASES = json.loads(CASES_FILE.read_text(encoding="utf-8"))["cases"]
 # heading fragment of an old answer → (route, card)
 MAP = [
     ("برای تشخیص دقیق‌تر، یک نشانه بگو", ("clarify", None)),
@@ -58,7 +59,7 @@ def main():
     page, out = sys.argv[1], Path(sys.argv[2])
     res = asyncio.run(collect(page))
     text = ["# AI2 baseline — the old built-in engines (before AI2)", "",
-            f"Cases: {len(CASES)} from `tools/ai_eval/guide_cases.json`. Old answers mapped to cards by heading; "
+            f"Cases: {len(CASES)} from `{CASES_FILE.relative_to(ROOT) if CASES_FILE.is_relative_to(ROOT) else CASES_FILE.name}`. Old answers mapped to cards by heading; "
             "every old answer is Persian. Same scorer and targets as `tools/test_ai_guide.py`.", ""]
     for eng, title in (("main", "Main troubleshooter (runLocalIntelligentEngine)"), ("drawer", "Chat drawer (generateSmartHardwareAdvisorReply)")):
         m, rows, below = score(CASES, res[eng], {})

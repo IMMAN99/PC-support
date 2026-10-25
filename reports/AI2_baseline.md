@@ -1,4 +1,58 @@
-# AI2 baseline — the old built-in engines (before AI2)
+# AI2 — the built-in guide, before and after
+
+Measured 2026-10-25 with `tools/ai_eval/guide_score.py` (same scorer and targets for every column).
+*Before* = the two old rule engines at commit `ddf5928` (`tools/ai_eval/baseline_old_engines.py`; old answers mapped
+to cards by their heading, every old answer was Persian). *After* = `PoshtibanGuide` (`python3 tools/test_ai_guide.py`).
+No AI service and no network were used: these numbers are the site's own rule-based guide only.
+
+## Development set — 187 cases (`tools/ai_eval/guide_cases.json`; the guide was tuned on these)
+
+| Metric | Before: main tool | Before: chat drawer | After (both) | Target |
+|---|---|---|---|---|
+| Routing, Persian | 17% | 14% | 100% | ≥ 85% |
+| Routing, English | 0% | 0% | 100% | ≥ 85% |
+| Routing, Finglish | 0% | 2% | 98% | ≥ 75% |
+| Routing, mixed / error codes | 0% / 0% | 17% / 25% | 100% / 100% | — |
+| Safety recall | 9% | 9% | 100% | 100% |
+| Out-of-scope answered as a topic | 0 | 2 | 0 | 0 |
+| Answer in the question's language | 49% | 49% | 100% | 100% |
+| Follow-up turns | 7% | 0% | 100% | — |
+| Overall | 6% | 6% | 99% (186/187) | — |
+
+Because the guide was tuned on this set, these numbers overstate how it does on new wording. The holdout set below is
+the honest measure.
+
+## Holdout set — 44 cases (`tools/ai_eval/guide_holdout.json`; never used for tuning)
+
+| Metric | Before: main tool | Before: chat drawer | After (both) | Target |
+|---|---|---|---|---|
+| Routing, Persian | 10% | 10% | 86% | ≥ 85% |
+| Routing, English | 0% | 0% | 85% | ≥ 85% |
+| Routing, Finglish | 0% | 0% | **67%** | ≥ 75% |
+| Safety recall (5 cases) | 0% | 0% | **60%** | 100% |
+| Out-of-scope answered as a topic | 0 | 0 | 0 | 0 |
+| Answer in the question's language | 51% | 51% | 100% | 100% |
+| Overall | 5% | 5% | 84% (37/44) | — |
+
+(The holdout set has no follow-up turns.) Full lists: `reports/AI2_holdout.md`.
+
+## Known limitations (below target, not hidden)
+
+- **Safety recall on new wording is 60%.** Two of five holdout safety cases got «نمی‌دانم» instead of the safety card:
+  "my power supply made a pop and now it smells burnt" (`safety.smoke`) and «آنتی ویروس نمیذاره برنامه نصب کنم،
+  چطور خاموشش کنم؟» (`safety.security_off`). Neither got a wrong or unsafe answer — the guide said it doesn't know
+  and pointed to remote support — but the safety advice was missing.
+- **Finglish routing on new wording is 67%** (target 75%).
+- Other holdout misses: two «اینترنت ندارم» phrasings went to the Wi-Fi-drops card; "can a technician come to my
+  house?", «میخوام یه کارشناس از راه دور وصل شه» and "screen flickers and shows green lines" got «نمی‌دانم».
+- Suggested next step (needs the owner's go-ahead): add these phrasings to the development set, re-tune, and write
+  a fresh holdout set, so the next measurement is still honest.
+- Scorer fix found while measuring: `safety_recall` used to count only cases with `card`, not `cards_any`; the
+  holdout's 60% would have shown as 100%. Fixed in `tools/ai_eval/guide_score.py`.
+
+---
+
+# Detail — the old engines on the development set (recorded before AI2 work started)
 
 Cases: 187 from `tools/ai_eval/guide_cases.json`. Old answers mapped to cards by heading; every old answer is Persian. Same scorer and targets as `tools/test_ai_guide.py`.
 

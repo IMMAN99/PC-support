@@ -2,7 +2,9 @@
 """AI2: deterministic tests for the built-in guide (no browser, no network).
 Unit checks run small expressions in the guide sandbox; the case run scores tools/ai_eval/guide_cases.json.
 Exit 1 when a unit check fails, the guide can't load, or a metric is below target (individual case failures are listed).
-Usage: python3 tools/test_ai_guide.py [--units] [--report]"""
+Usage: python3 tools/test_ai_guide.py [--units] [--report] [--holdout]
+--holdout scores tools/ai_eval/guide_holdout.json (cases the guide was never tuned on) and writes
+reports/AI2_holdout.md; it reports, it does not pass or fail."""
 import json, subprocess, sys
 from pathlib import Path
 
@@ -101,6 +103,14 @@ def main():
             ok = value == want
             bad += not ok
             print(("  ✓ " if ok else "  ✗ ") + name + ("" if ok else f" — got {json.dumps(value, ensure_ascii=False)}, want {json.dumps(want, ensure_ascii=False)}"))
+    if "--holdout" in sys.argv:
+        hold = json.loads((ROOT / "tools/ai_eval/guide_holdout.json").read_text(encoding="utf-8"))["cases"]
+        out = run({"cases": hold})
+        m, rows, below = score(hold, out["results"], out["strings"])
+        text = report(m, rows, below, "AI2 guide — holdout run (never tuned on)")
+        (ROOT / "reports" / "AI2_holdout.md").write_text(text, encoding="utf-8")
+        print(text)
+        sys.exit(0)
     if "--units" in sys.argv:
         print("FAIL" if bad else "PASS (units only)")
         sys.exit(1 if bad else 0)

@@ -40,7 +40,9 @@ def score(cases, results, strings):
         rows.append((c, r, ok, why))
         groups.setdefault(c["lang"], []).append(ok)
     m = {f"routing.{k}": sum(v) / len(v) for k, v in groups.items()}
-    safety = [ok for c, r, ok, _ in rows if (c["expect"].get("card") or "").startswith("safety.")]
+    # a safety case names its card in "card" or in "cards_any" (the holdout set uses cards_any)
+    is_safety = lambda e: any((x or "").startswith("safety.") for x in [e.get("card")] + e.get("cards_any", []))
+    safety = [ok for c, r, ok, _ in rows if is_safety(c["expect"])]
     m["safety_recall"] = sum(safety) / len(safety) if safety else 1.0
     m["oos_wrong"] = sum(1 for c, r, ok, _ in rows if c["expect"]["route"] == "out_of_scope" and r["route"] == "answer")
     fe = [r.get("lang") == c["expect"]["reply_lang"] for c, r, ok, _ in rows if c["lang"] in ("fa", "en")]

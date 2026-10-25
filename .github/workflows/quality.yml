@@ -57,6 +57,10 @@ jobs:
           python tools/test_ai_evaluation.py
           python tools/test_ai_benchmark_cases.py
 
+      # AI2: the built-in guide's unit checks and its 187-case set (Node runs the guide with no network)
+      - name: Built-in guide tests
+        run: python tools/test_ai_guide.py
+
       - name: Run the browser regression audit
         run: python tools/audit.py
 
