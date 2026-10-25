@@ -80,6 +80,7 @@ npm-debug.log*
 !/tools/patches/patch_ai2_ui.py
 !/tools/patches/patch_ai2_live.py
 !/tools/patches/patch_ai2_image.py
+!/tools/patches/patch_ai2_fix.py
 # Screenshot helpers: only the R1 ones are published
 /tools/shots/*
 !/tools/shots/shots_r1a.py

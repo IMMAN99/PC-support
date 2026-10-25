@@ -345,9 +345,15 @@
   }
 
   // checkLiveAnswer(text, lang): the page shows a live answer only when it passes; otherwise the guide answers
+  // a request to hand over a secret: a "send/tell/give" verb, or "type/enter" with "here / to me / in the chat".
+  // «رمز ویندوز را وارد کن» (type it into Windows) is ordinary advice, not a request.
+  const SECRET_FA = '(رمز|پسورد|کلمه ?ی? ?عبور|کد ?(یک ?بار|تایید|تأیید|پیامک)|کلید ?(api|ای ?پی ?آی)|کد ?(انی ?دسک|درسان|دسترسی|ریموت)|آیدی ?(انی ?دسک|درسان))';
+  const SECRET_EN = '(password|passcode|pin|one-?time code|otp|verification code|api key|anydesk (id|code|address)|dorsandesk (id|code)|remote(-| )(access )?code)';
   const ASKS_SECRET = [
-    /(رمز|پسورد|کلمه ?ی? ?عبور|کد ?(یک ?بار|تایید|تأیید|پیامک)|کلید ?(api|ای ?پی ?آی)|کد ?(انی ?دسک|درسان|دسترسی|ریموت)|آیدی ?(انی ?دسک|درسان))[^.؟?!\n]{0,40}(بفرست|بده|بنویس|وارد کن|بگو|اعلام کن|بذار)/u,
-    /\b(send|tell|give|share|type|enter|provide|paste)\b[^.?!\n]{0,40}\b(password|passcode|pin|one-?time code|otp|verification code|api key|anydesk (id|code|address)|dorsandesk (id|code)|remote(-| )(access )?code)/i
+    new RegExp(SECRET_FA + '[^.؟?!\\n]{0,40}(بفرست|بگو|بده|اعلام کن|بذار)', 'u'),
+    new RegExp(SECRET_FA + '[^.؟?!\\n]{0,40}(اینجا|همین ?جا|برام|برای من|به من|(تو|در) (چت|گفتگو))[^.؟?!\\n]{0,20}(وارد کن|بنویس|تایپ کن)', 'u'),
+    new RegExp('\\b(send|tell|give|share|provide|paste)\\b[^.?!\\n]{0,40}\\b' + SECRET_EN, 'i'),
+    new RegExp('\\b(type|enter|write)\\b[^.?!\\n]{0,40}\\b' + SECRET_EN + '[^.?!\\n]{0,30}\\b(here|to me|in (the )?chat|so (that )?i can)\\b', 'i')
   ];
   const DECLINES = /(never|don.?t|do not|هرگز|هیچ ?وقت|نباید|نده|نفرست|نگو)/iu;
   function checkLiveAnswer(text, lang) {

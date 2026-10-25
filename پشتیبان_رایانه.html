@@ -2204,7 +2204,7 @@
     // One message for a failed AI call, plus the settings status. Returns true when it showed a message.
     function noteAiFailure(err, isVision = false) {
       const code = String((err && err.message) || "");
-      if (code === "AUTH_NO_KEY" || !getEffectiveApiKey()) return false;
+      if (code === "AUTH_NO_KEY" || code === "GUIDE_PICK" || !getEffectiveApiKey()) return false;
       if (code === "AI_ANSWER_REFUSED") {   // the service worked; its answer was not usable, so the key status stays as it is
         showToast("جواب سرویس هوش مصنوعی قابل استفاده نبود؛ راهنمای داخلی جواب داد.");
         return true;
@@ -2426,6 +2426,8 @@
     // the language an answer should be in: the switch, or the question's own language
     const aiReplyLang = (kase, text) => aiLangChoice !== 'auto' ? aiLangChoice
       : PoshtibanGuide.detectLanguage(text, kase.lang) === 'en' ? 'en' : 'fa';
+    // a reply to the guide's own numbered question goes to the guide, never to the AI service as a bare "۱"
+    const aiIsGuidePick = (kase, text) => !!kase.pending && /^([1-9۱-۹]|بله|آره|اره|yes|ok)[.!؟?]*$/i.test(String(text).trim());
     // a live answer that fails PoshtibanGuide.checkLiveAnswer is not shown; the guide answers instead
     function aiCheckedAnswer(text, lang) {
       const check = PoshtibanGuide.checkLiveAnswer(text, lang);
@@ -2545,6 +2547,7 @@
       const thinkStart = performance.now();
 
       try {
+        if (aiIsGuidePick(aiMainCase, userText)) throw new Error("GUIDE_PICK");
         const aiResponse = aiCheckedAnswer(await callAiApi(payload), liveLang);
         playHapticSound('success');
         renderAiDiagnosticOutput(liveLang === 'en' ? "Guide for the problem you described" : "گزارش عیب‌یابی بر اساس شرح مشکل شما",
@@ -3835,6 +3838,7 @@
       const thinkStart = performance.now();
 
       try {
+        if (aiIsGuidePick(aiDrawerCase, userMsg)) throw new Error("GUIDE_PICK");
         const replyText = aiCheckedAnswer(await callAiApi(payload), liveLang);
         clearInterval(thinkTimer);
         loadingBubble.remove();

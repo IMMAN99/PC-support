@@ -4090,6 +4090,25 @@ async def main():
             return ok_, f"none={r['none'][:120]!r} code={r['code'][:160]!r}"
         await b_check("AI2-16  عکس بدون کلید: «بدون کلید هوش مصنوعی، سایت نمی‌تواند عکس را بخواند…» و ادعای «تحلیل/بررسی تصویر» نیست؛ با کد MEMORY_MANAGEMENT در توضیحات، کارت صفحهٔ آبی می‌آید", ai2_16)
 
+        async def ai2_17():
+            c, pw = await w_page({"phone": "09121234567", "name": ""})
+            await pw.evaluate(AI_FAKE)
+            await pw.evaluate("t => { __ai.reply = __ok(t); __set('openai', 'K'); }", WRONG_LANG)
+            await pw.evaluate(MAIN_ASK, "دستگاه روشن نمی‌شود و تصویر نمی‌دهد")      # refused live answer → the guide asks which one
+            await pw.evaluate(DRAWER_ASK, "دستگاه روشن نمی‌شود و تصویر نمی‌دهد")
+            await pw.evaluate("() => { __ai.calls.length = 0; __ai.reply = __ok('پاسخ زنده نباید بیاید'); }")
+            await pw.click("#aiTriageChips button >> nth=0")
+            await wait_js(pw, "document.getElementById('aiTriageChips').classList.contains('hidden')")
+            await pw.wait_for_timeout(200)
+            m = await pw.evaluate("document.getElementById('diagReportDesc').innerText")
+            d = await pw.evaluate(DRAWER_ASK, "۱")
+            calls = await pw.evaluate("__ai.calls.length")
+            title = await pw.evaluate(f"({KB_TITLE})('hw.no_power', 'fa')")
+            await c.close()
+            ok_ = calls == 0 and title in m and title in d["text"] and "پاسخ زنده نباید بیاید" not in m + d["text"]
+            return ok_, f"liveCalls={calls} main={m[:50]!r} drawer={d['text'][:50]!r}"
+        await b_check("AI2-17  با کلید هم، انتخاب یکی از گزینه‌های راهنمای داخلی («۱» یا چیپ) را خود راهنما جواب می‌دهد و «۱» به سرویس هوش مصنوعی فرستاده نمی‌شود", ai2_17)
+
         # ==================== DL — official download links for the remote apps (approved 2026-10-25) ====================
         DL_ANY, DL_DORSAN = "https://anydesk.com/en/all-platforms", "https://dorsandesk.ir/"
         DL_LINKS = """sel => [...document.querySelectorAll(sel + ' a.pp-dl')].map(a => { const r = a.getBoundingClientRect();
@@ -4208,7 +4227,7 @@ async def main():
            "AI1": {f"AI1-{i:02d}" for i in range(1, 8)},
            "DL": {"DL-01", "DL-02"},
            "TH": {"TH-01", "TH-02"},
-           "AI2": {f"AI2-{i:02d}" for i in range(1, 17)}}
+           "AI2": {f"AI2-{i:02d}" for i in range(1, 18)}}
     NAME = {"P1": "بستهٔ ۱ · درست‌کارکرد", "P2": "بستهٔ ۲ · دسترس‌پذیری",
             "P3": "بستهٔ ۳ · موبایل", "POS": "ریموت‌محوری (سیاست جدید)",
             "R2": "راند ۲ · بازخورد فروشگاه", "R3": "راند ۳ · تغییرات جدید",
