@@ -10,9 +10,14 @@ Inputs :  پشتیبان_رایانه.html          (source of truth, edit this 
 Output :  پیش‌نمایش_آفلاین.html          (generated — never edit by hand)
 
 Production (LA): POSHTIBAN_BUILD_MODE=production POSHTIBAN_PORTAL_BASE=https://portal.<domain> [POSHTIBAN_OUT=dist/site/index.html]
-          The same single file for the real site: the site's own title, the API on the same origin, the portal address,
-          no script or stylesheet from another site, photo text reading (CDN OCR) switched off.
+          The real site: the site's own title, the API on the same origin, the portal address, no script or stylesheet
+          from another site, photo text reading (CDN OCR) switched off. QA-1 (P-01, S-01): scripts and the six font
+          weights are separate files next to index.html (assets/js/*.<hash>.js, assets/fonts/*.<hash>.woff2) so the
+          first view needs only the HTML and later visits use the browser cache; the page has no inline script except
+          the theme boot, which deploy/Caddyfile allows by its sha256 hash.
 """
+import base64
+import hashlib
 import json
 import os
 import re
@@ -45,7 +50,38 @@ e_cdn = main_html.find("  <!-- Brand Styling, iOS Auto-Zoom Fix")
 if s_cdn == -1 or e_cdn == -1:
     raise ValueError("Could not locate CDN or styling boundary markers in main HTML.")
 
-offline_font_block = f"""<!-- ===== OFFLINE PREVIEW BUILD: all CDN assets inlined ===== -->
+OUT_DIR = os.path.dirname(os.path.abspath(OFFLINE_HTML_PATH))
+
+
+def emit(rel_dir, name, data: bytes) -> str:
+    """Production: write data as OUT_DIR/rel_dir/<name>.<hash><ext> (content-hashed, cacheable for a year)."""
+    stem, ext = os.path.splitext(name)
+    file_name = f"{stem}.{hashlib.sha256(data).hexdigest()[:10]}{ext}"
+    os.makedirs(os.path.join(OUT_DIR, rel_dir), exist_ok=True)
+    with open(os.path.join(OUT_DIR, rel_dir, file_name), "wb") as f:
+        f.write(data)
+    return f"{rel_dir}/{file_name}"
+
+
+if PRODUCTION:
+    import shutil
+    for stale in ("assets/js", "assets/fonts"):  # earlier builds' hashed files
+        shutil.rmtree(os.path.join(OUT_DIR, stale), ignore_errors=True)
+    # P-01: one woff2 file per weight; the browser downloads only the weights the page shows. 400/700 are preloaded.
+    faces, preload = [], []
+    for block in re.findall(r"@font-face\{[^}]*\}", fonts_css):
+        weight = re.search(r"font-weight:(\d+)", block).group(1)
+        b64 = re.search(r"url\(data:font/woff2;base64,([A-Za-z0-9+/=]+)\)", block).group(1)
+        url = emit("assets/fonts", f"vazirmatn-{weight}.woff2", base64.b64decode(b64))
+        faces.append(re.sub(r"url\(data:font/woff2;base64,[A-Za-z0-9+/=]+\)", f"url({url})", block))
+        if weight in ("400", "700"):
+            preload.append(f'<link rel="preload" href="{url}" as="font" type="font/woff2" crossorigin>')
+    if len(faces) != 6:
+        raise ValueError(f"Expected 6 Vazirmatn faces, found {len(faces)}.")
+    offline_font_block = ("<!-- ===== PRODUCTION BUILD: fonts are separate cached files ===== -->\n  "
+                          + "\n  ".join(preload) + "\n  <style>\n" + "\n".join(faces) + "\n  </style>\n  ")
+else:
+    offline_font_block = f"""<!-- ===== OFFLINE PREVIEW BUILD: all CDN assets inlined ===== -->
   <style>
 {fonts_css}
   </style>
@@ -53,13 +89,18 @@ offline_font_block = f"""<!-- ===== OFFLINE PREVIEW BUILD: all CDN assets inline
 
 offline_html = main_html[:s_cdn] + offline_font_block + main_html[e_cdn:]
 
-# Bundle approved local AI modules into the generated single-file preview.
+# Local scripts, in page order. The offline preview inlines them (one file that works from disk); production
+# writes each as a content-hashed file next to the page (QA-1: cacheable, and no inline script for the CSP).
 LOCAL_JS_MODULES = (
     "assets/js/ai/guide-knowledge.js",
     "assets/js/ai/local-guide.js",
+    "assets/js/site/actions.js",
+    "assets/js/site/app.js",
+    "assets/js/site/motion.js",
     "assets/js/ai/provider-contract.js",
     "assets/js/ai/mock-provider.js",
 )
+js_sources = {}
 for relative_path in LOCAL_JS_MODULES:
     source_tag = f'<script src="{relative_path}"></script>'
     if offline_html.count(source_tag) != 1:
@@ -67,6 +108,11 @@ for relative_path in LOCAL_JS_MODULES:
     module_path = os.path.join(ROOT, relative_path)
     with open(module_path, "r", encoding="utf-8") as f:
         module_source = f.read()
+    js_sources[relative_path] = module_source
+    if PRODUCTION:
+        url = emit("assets/js", os.path.basename(relative_path), module_source.encode("utf-8"))
+        offline_html = offline_html.replace(source_tag, f'<script src="{url}"></script>', 1)
+        continue
     inline_tag = (
         "<script>\n"
         f"/* Bundled local module: {relative_path} */\n"
@@ -85,8 +131,10 @@ if API_BASE is not None:
     if not re.fullmatch(r"(https?://[A-Za-z0-9.\-:\[\]]+)?(/[A-Za-z0-9._~/\-]*)?", API_BASE):
         raise ValueError("POSHTIBAN_API_BASE must be empty, a path, or an http(s) origin with an optional path.")
     page_config = {"apiBase": API_BASE.rstrip("/"), **({"portalBase": PORTAL_BASE.rstrip("/")} if PORTAL_BASE else {})}
+    # QA-1: data, not a script (the CSP allows no inline script but the theme boot); the theme boot reads it.
     offline_html = offline_html.replace(
-        "<head>", "<head>\n<script>window.POSHTIBAN_CONFIG = " + json.dumps(page_config) + ";</script>", 1)
+        "<head>", '<head>\n<script type="application/json" id="poshtiban-config">'
+        + json.dumps(page_config).replace("</", "<\\/") + "</script>", 1)
 
 # retitle for the offline build (regex: the source title may change as positioning evolves)
 offline_html, n_titles = re.subn(
@@ -117,8 +165,17 @@ if f'<meta name="poshtiban-build-mode" content="{"production" if PRODUCTION else
     raise ValueError("Offline preview build-mode marker is missing.")
 if re.search(r'<link[^>]*rel=["\']stylesheet["\'][^>]*href=["\']https?:', offline_html, re.I):
     raise ValueError("The built page must not load a stylesheet from another site.")
-if re.search(r'<script[^>]*src=', offline_html, re.I):
+if re.search(r'<script[^>]*src=["\']?(https?:)?//', offline_html, re.I):
+    raise ValueError("The built page must not load a script from another site.")
+if not PRODUCTION and re.search(r'<script[^>]*src=', offline_html, re.I):
     raise ValueError("Offline preview must not include an external script tag; local modules must be bundled inline.")
+if PRODUCTION:
+    # S-01: the only executable inline script is the theme boot (its hash is in deploy/Caddyfile)
+    inline_scripts = [m.group(1) for m in re.finditer(r"<script(?![^>]*\bsrc=)(?![^>]*type=\"application/(?:ld\+)?json\")[^>]*>(.*?)</script>", offline_html, re.S)]
+    if len(inline_scripts) != 1:
+        raise ValueError(f"Production page must have exactly one inline script (theme boot), found {len(inline_scripts)}.")
+    if re.search(r"\son[a-z]+=[\"']", offline_html):
+        raise ValueError("Production page must not have inline event handler attributes.")
 
 os.makedirs(os.path.dirname(os.path.abspath(OFFLINE_HTML_PATH)), exist_ok=True)
 with open(OFFLINE_HTML_PATH, "w", encoding="utf-8") as f:
@@ -145,16 +202,18 @@ HOOKS = {
 }
 
 tokens = set()
+# the page markup and its scripts (QA-1: the page script lives in assets/js/site/)
+page_text = main_html + "".join(js_sources.values())
 # 1) every class="…" attribute — includes the ones inside JS template strings
-for m in re.finditer(r'class="([^"]*)"', main_html):
+for m in re.finditer(r'class="([^"]*)"', page_text):
     tokens.update(m.group(1).split())
 # 2) classList / className assignments
-for m in re.finditer(r'classList\.(?:add|remove|toggle|contains)\(\s*[\'"]([^\'"]+)[\'"]', main_html):
+for m in re.finditer(r'classList\.(?:add|remove|toggle|contains)\(\s*[\'"]([^\'"]+)[\'"]', page_text):
     tokens.update(m.group(1).split())
-for m in re.finditer(r'\.className\s*=\s*[\'"`]([^\'"`]+)[\'"`]', main_html):
+for m in re.finditer(r'\.className\s*=\s*[\'"`]([^\'"`]+)[\'"`]', page_text):
     tokens.update(m.group(1).split())
 # 3) two multi-class constants declared as bare strings in JS
-for m in re.finditer(r'const\s+\w*[Cc]lass\s*=\s*"([^"]*)"', main_html):
+for m in re.finditer(r'const\s+\w*[Cc]lass\s*=\s*"([^"]*)"', page_text):
     tokens.update(m.group(1).split())
 
 utility = re.compile(r'^(?:(?:sm|md|lg|xl|2xl|dark|hover|focus|focus-visible|active|disabled|group-hover|print|rtl|ltr):)*'
@@ -163,6 +222,41 @@ utility = re.compile(r'^(?:(?:sm|md|lg|xl|2xl|dark|hover|focus|focus-visible|act
 missing = sorted(t for t in tokens
                  if t not in own and t not in HOOKS and utility.match(t)
                  and ('.' + t) not in inline_css)
+
+# ---- QA-1: every data-on*="…" handler must be something assets/js/site/actions.js can run (calls with literal args) ----
+def split_outside_quotes(src, sep):
+    out, cur, q, i = [], "", "", 0
+    while i < len(src):
+        ch = src[i]
+        if q:
+            cur += ch
+            if ch == "\\":
+                i += 1
+                cur += src[i] if i < len(src) else ""
+            elif ch == q:
+                q = ""
+        elif ch in "'\"":
+            q, cur = ch, cur + ch
+        elif ch == sep:
+            out, cur = out + [cur], ""
+        else:
+            cur += ch
+        i += 1
+    return [x.strip() for x in out + [cur] if x.strip()]
+
+
+HANDLER_CALL = re.compile(r"^([A-Za-z_$][\w$]*(?:\.[A-Za-z_$][\w$]*)?)\((.*)\)$", re.S)
+HANDLER_ARG = re.compile(r"""^(this|event|true|false|null|-?\d+(\.\d+)?|'(?:[^'\\]|\\.)*'|"(?:[^"\\]|\\.)*"|\$\{\w+(\.\w+)*\}|'\$\{\w+(\.\w+)*\}')$""")
+bad_handlers = []
+for m in re.finditer(r'data-on(?:click|change|submit|keydown|input)="([^"]*)"', page_text):
+    for stmt in split_outside_quotes(m.group(1), ";"):
+        call = HANDLER_CALL.match(stmt)
+        if not call or (call.group(1) not in ("event.preventDefault", "event.stopPropagation") and "." in call.group(1)) or not all(
+                HANDLER_ARG.match(a) for a in split_outside_quotes(call.group(2), ",")):
+            bad_handlers.append(stmt)
+if bad_handlers:
+    print(f"⚠️  data-on* handlers that actions.js cannot run: {bad_handlers[:10]}")
+    raise SystemExit(1)
 
 print(f"Packaged {os.path.relpath(OFFLINE_HTML_PATH, ROOT)} successfully! ({len(offline_html)} chars, {os.path.getsize(OFFLINE_HTML_PATH)} bytes)")
 if missing:

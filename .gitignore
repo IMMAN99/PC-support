@@ -85,6 +85,7 @@ npm-debug.log*
 !/tools/patches/patch_ai2_names.py
 !/tools/patches/patch_la_retry.py
 !/tools/patches/patch_la_build.py
+!/tools/patches/patch_qa1_csp.py
 # Screenshot helpers: only the R1 ones are published
 /tools/shots/*
 !/tools/shots/shots_r1a.py

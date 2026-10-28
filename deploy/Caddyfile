@@ -29,10 +29,15 @@
 
 {$SITE_DOMAIN} {
 	import security
-	# One-file website: inline scripts and styles; a visitor's own AI service may be any https address (AI1).
-	header Content-Security-Policy "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' https:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
+	# Scripts are files (QA-1); the one inline script, the theme boot in <head>, is allowed by its hash
+	# (tools/test_production_build.py fails if the page and this hash differ). Styles stay inline. A visitor's own AI
+	# service may be any https address (AI1), so connect-src keeps https:.
+	header Content-Security-Policy "default-src 'self'; script-src 'self' 'sha256-gHOWvx9ZjDig0VSkAVIpfJPWeqv3Vjfdi8g8hUJPtKE='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' https:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
 	encode zstd gzip
 	import api
+	# P-01: scripts and fonts carry a content hash in their name, so browsers may keep them for a year
+	@hashed path /assets/js/* /assets/fonts/*
+	header @hashed Cache-Control "public, max-age=31536000, immutable"
 	handle {
 		root * /opt/poshtiban/site
 		try_files {path} /index.html
