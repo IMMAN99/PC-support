@@ -3211,8 +3211,7 @@ other: { name: "کار دیگر", type: "توضیح تو" }
       });
       updateIntakeCheckboxesState();
       if (!result.ok) {
-        showFormError('bookSubmitError', result.message);
-        if (result.message) showToast(result.message);
+        showFormError('bookSubmitError', result.message);   // F-01: shown once, under the form (a toast covered the button on phones)
         return;
       }
       playHapticSound('success');
@@ -3654,8 +3653,7 @@ other: { name: "کار دیگر", type: "توضیح تو" }
       });
       if (btn) btn.disabled = false;
       if (!result.ok) {
-        showFormError('remoteSubmitError', result.message);
-        if (result.message) showToast(result.message);
+        showFormError('remoteSubmitError', result.message);   // F-01: shown once, under the form (a toast covered the button on phones)
         return;
       }
       const code = result.code;

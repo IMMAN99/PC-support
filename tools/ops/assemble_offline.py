@@ -65,7 +65,7 @@ def emit(rel_dir, name, data: bytes) -> str:
 
 if PRODUCTION:
     import shutil
-    for stale in ("assets/js", "assets/fonts"):  # earlier builds' hashed files
+    for stale in ("assets/js", "assets/fonts", "assets/img"):  # earlier builds' hashed files
         shutil.rmtree(os.path.join(OUT_DIR, stale), ignore_errors=True)
     # P-01: one woff2 file per weight; the browser downloads only the weights the page shows. 400/700 are preloaded.
     faces, preload = [], []
@@ -143,6 +143,53 @@ offline_html, n_titles = re.subn(
     offline_html, count=1) if not PRODUCTION else (offline_html, 1)
 if n_titles != 1:
     raise ValueError("Could not retitle the offline build (no <title> found).")
+
+# QA-1 L-02: home-screen icon — inlined in the one-file preview; production serves it at the root, where iOS also looks
+ICON_TAG = '<link rel="apple-touch-icon" href="assets/img/apple-touch-icon.png">'
+if offline_html.count(ICON_TAG) != 1:
+    raise ValueError("Expected exactly one apple-touch-icon link in the main HTML.")
+with open(os.path.join(ROOT, "assets/img/apple-touch-icon.png"), "rb") as f:
+    icon_png = f.read()
+if PRODUCTION:
+    with open(os.path.join(OUT_DIR, "apple-touch-icon.png"), "wb") as f:
+        f.write(icon_png)
+    offline_html = offline_html.replace(ICON_TAG, '<link rel="apple-touch-icon" href="/apple-touch-icon.png">', 1)
+else:
+    offline_html = offline_html.replace(
+        ICON_TAG, '<link rel="apple-touch-icon" href="data:image/png;base64,' + base64.b64encode(icon_png).decode() + '">', 1)
+
+if PRODUCTION:
+    # QA-1 SEO-02 / SEO-03 / L-01: the website lives at the portal's parent domain (deploy/Caddyfile: portal.{SITE_DOMAIN})
+    portal_host = re.match(r"https://([^/:]+)", PORTAL_BASE).group(1)
+    if not portal_host.startswith("portal."):
+        raise ValueError("POSHTIBAN_PORTAL_BASE must be https://portal.<domain> (the website is https://<domain>).")
+    SITE_URL = "https://" + portal_host[len("portal."):] + "/"
+    with open(os.path.join(ROOT, "assets/img/share.png"), "rb") as f:
+        share_url = SITE_URL + emit("assets/img", "share.png", f.read())
+    seo_tags = (f'  <link rel="canonical" href="{SITE_URL}">\n'
+                f'  <meta property="og:url" content="{SITE_URL}">\n'
+                f'  <meta property="og:image" content="{share_url}">\n'
+                '  <meta property="og:image:width" content="1200">\n  <meta property="og:image:height" content="630">\n'
+                '  <meta property="og:image:alt" content="پشتیبان پی‌سی — پشتیبانی رایانه از راه دور و حضوری">\n'
+                f'  <meta name="twitter:image" content="{share_url}">\n')
+    if offline_html.count('<meta name="twitter:card" content="summary">') != 1:
+        raise ValueError("Expected the twitter:card summary tag.")
+    offline_html = offline_html.replace('<meta name="twitter:card" content="summary">',
+                                        seo_tags + '  <meta name="twitter:card" content="summary_large_image">', 1)
+    ld = re.search(r'(<script type="application/ld\+json" id="ldLocalBusiness">)(.*?)(</script>)', offline_html, re.S)
+    if not ld:
+        raise ValueError("LocalBusiness JSON-LD block not found.")
+    business = {**json.loads(ld.group(2)), "url": SITE_URL, "image": share_url}
+    offline_html = (offline_html[:ld.start(2)] + "\n  " + json.dumps(business, ensure_ascii=False, indent=2).replace("</", "<\\/")
+                    + "\n  " + offline_html[ld.end(2):])
+    with open(os.path.join(OUT_DIR, "robots.txt"), "w", encoding="utf-8") as f:
+        f.write(f"User-agent: *\nAllow: /\n\nSitemap: {SITE_URL}sitemap.xml\n")
+    with open(os.path.join(OUT_DIR, "sitemap.xml"), "w", encoding="utf-8") as f:
+        f.write('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
+                f"  <url><loc>{SITE_URL}</loc></url>\n</urlset>\n")
+    for page in ("404.html", "50x.html"):
+        with open(os.path.join(ROOT, "assets/pages", page), "rb") as src, open(os.path.join(OUT_DIR, page), "wb") as dst:
+            dst.write(src.read())
 
 # R1: the site stylesheet is inlined after the frozen Tailwind build, so its rules win ties.
 if offline_html.count(SITE_CSS_TAG) != 1:

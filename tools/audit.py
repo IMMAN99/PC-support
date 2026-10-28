@@ -3676,7 +3676,7 @@ async def main():
                    and {v: (r[v]["model"], r[v]["baseShown"]) for v, _ in r["options"]} == {
                        "openai": ("gpt-6-luna", False), "anthropic": ("claude-haiku-5-5", False), "openrouter": ("~openai/gpt-sol-latest", False),
                        "gemini": ("gemini-3.8-flash", False), "custom": ("", True)}
-                   and intro in r["text"] and "بعضی سرویس‌ها از ایران فقط با فیلترشکن کار می‌کنند." in r["text"]
+                   and intro in r["text"] and "OpenAI، Claude و Gemini از ایران معمولاً فقط با فیلترشکن جواب می‌دهند." in r["text"]
                    and "بدون کلید، راهنمای خود سایت جواب می‌دهد." in r["text"] and "Gemini API" not in r["text"] and "گوگل فرستاده" not in r["text"]
                    and "AIza" not in r["placeholder"] and all(r["labels"]) and "Vazirmatn" not in str(r["fonts"]))
             return ok_, f"{r}"

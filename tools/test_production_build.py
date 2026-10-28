@@ -41,6 +41,16 @@ async def main():
             h = "'sha256-" + base64.b64encode(hashlib.sha256(body.encode("utf-8")).digest()).decode() + "'"
             if h not in site_csp: bad.append(f"inline script hash {h} is not in deploy/Caddyfile's website CSP")
         if "'unsafe-inline'" in site_csp.split("script-src", 1)[1].split(";", 1)[0]: bad.append("script-src allows 'unsafe-inline'")
+        # QA-1 SEO-01/02, L-01/02: search files, error pages, icon, share image and business data for https://poshtiban.example/
+        site = out.parent
+        for f in ("robots.txt", "sitemap.xml", "404.html", "50x.html", "apple-touch-icon.png"):
+            if not (site / f).is_file(): bad.append(f"missing {f}")
+        if "Sitemap: https://poshtiban.example/sitemap.xml" not in (site / "robots.txt").read_text(): bad.append("robots.txt sitemap line")
+        if '<link rel="canonical" href="https://poshtiban.example/">' not in html: bad.append("canonical")
+        share = re.search(r'<meta property="og:image" content="https://poshtiban\.example/(assets/img/share\.[0-9a-f]{10}\.png)">', html)
+        if not share or not (site / share.group(1)).is_file(): bad.append("og:image")
+        lb = json.loads(re.search(r'<script type="application/ld\+json" id="ldLocalBusiness">(.*?)</script>', html, re.S).group(1))
+        if lb.get("@type") != "LocalBusiness" or lb.get("url") != "https://poshtiban.example/" or "aggregateRating" in lb: bad.append(f"LocalBusiness {lb}")
         async with async_playwright() as p:
             b = await p.chromium.launch(); pg = await b.new_page(); errs = []
             pg.on("pageerror", lambda e: errs.append(str(e)))

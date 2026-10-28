@@ -92,7 +92,8 @@ body.pp-body { background: var(--bg); color: var(--ink); }
 @media (min-width: 901px) and (max-width: 1180px) { .pp-hdr-bar { gap: 12px; } .pp-nav { gap: 14px; } }
 @media (min-width: 901px) and (max-width: 1100px) {
   .pp-hdr-label, #shopHoursStatusText { display: none !important; }
-  #shopHoursStatusCount { display: inline !important; }
+  .pp-badge-short { display: inline-flex !important; }
+  .pp-badge { padding: 0 8px; }   /* R-01: room for the small «آنلاین» label at 901px */
   .pp-hdr-link { min-width: 44px; justify-content: center; }
 }
 @media (max-width: 379px) { .pp-logo-text { display: none; } }
@@ -532,3 +533,10 @@ html.dark #apiKeyStatusText.text-rose-500 { color: #FDA4AF; }
   background: var(--surface); color: var(--ink); font-size: 12px; font-weight: 700; display: inline-flex; align-items: center; justify-content: center; }
 .pp-ai-ctl:hover { border-color: var(--accent); }
 .pp-ai-ctl[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--on-ink); }
+
+/* A-01 (QA 2026-10-28): consent, legal and notice text is at least 13px (10–11px stays for badges only) */
+.pp-fine { font-size: 13px; line-height: 1.75; }
+/* R-01 (QA 2026-10-28): on narrow headers the status pill shows the count with a small «آنلاین» under it, not only a dot */
+.pp-badge-short { flex-direction: column; align-items: center; line-height: 1.05; }
+.pp-badge-short small { font-size: 10px; font-weight: 600; opacity: .85; }
+@media (max-width: 900px) { .pp-badge-short { display: inline-flex; } }
