@@ -2,7 +2,7 @@
 """AI2: deterministic tests for the built-in guide (no browser, no network).
 Unit checks run small expressions in the guide sandbox; the case run scores tools/ai_eval/guide_cases.json.
 Exit 1 when a unit check fails, the guide can't load, or a metric is below target (individual case failures are listed).
-Usage: python3 tools/test_ai_guide.py [--units] [--report] [--holdout]
+Usage: python3 tools/test_ai_guide.py [--units] [--report] [--holdout [2]]
 --holdout scores tools/ai_eval/guide_holdout.json (cases the guide was never tuned on) and writes
 reports/AI2_holdout.md; it reports, it does not pass or fail."""
 import json, subprocess, sys
@@ -67,6 +67,7 @@ UNITS = [
     ("prompt: at most 6 user turns", "(k => { for (let i = 0; i < 9; i++) G.noteLive(k, 'q' + i, 'a' + i); return G.buildPrompt(k, 'last', 'en', 'chat').messages.filter(m => m.role === 'user').length; })(G.createCase())", 6),
     ("live check: wrong language, secret request, empty, too long; safety advice and short replies pass", "[G.checkLiveAnswer('Your laptop is probably not charging because the adapter or the battery is worn out. Try another charger first.', 'fa'), G.checkLiveAnswer('رمز ویندوزت را بفرست تا بررسی کنم.', 'fa'), G.checkLiveAnswer('Please send me your AnyDesk code so I can connect.', 'en'), G.checkLiveAnswer('  ', 'fa'), G.checkLiveAnswer('ب'.repeat(6001), 'fa'), G.checkLiveAnswer('هرگز رمزت را برای کسی نفرست. شارژر دیگری امتحان کن.', 'fa'), G.checkLiveAnswer('Never share your password with anyone.', 'en'), G.checkLiveAnswer('LIVE-openai', 'fa'), G.checkLiveAnswer('دستور `sfc /scannow` و `DISM /Online /Cleanup-Image /RestoreHealth` را در Command Prompt اجرا کن.', 'fa')].map(r => r.ok ? 'ok' : r.reason)", ["lang", "secret", "secret", "empty", "length", "ok", "ok", "ok", "ok"]),
     ("live check: typing your own password into Windows or Wi-Fi is not a request for it (final review)", "[G.checkLiveAnswer('بعد از ریستارت، رمز ویندوز را وارد کن و ببین درست شده یا نه.', 'fa'), G.checkLiveAnswer('On the laptop, enter your Wi-Fi password again and reconnect.', 'en'), G.checkLiveAnswer('رمز وای‌فای را در تنظیمات دوباره بنویس.', 'fa'), G.checkLiveAnswer('رمزت را اینجا بنویس تا بررسی کنم.', 'fa'), G.checkLiveAnswer('Type your password here so I can check it.', 'en')].map(r => r.ok ? 'ok' : r.reason)", ["ok", "ok", "ok", "secret", "secret"]),
+    ("unknown answers carry the safety line (fa and en)", "[G.respond(G.createCase(), 'سیستمم یه مشکلی داره').markdown.includes('از برق جدا کن'), G.respond(G.createCase(), 'something is wrong with my pc').markdown.includes('unplug it')]", [True, True]),
     # T7: naming the Windows version is a fact, not the topic; a key-like string is not a stop code
     ("route: «ویندوز 11» as a fact doesn't steal the problem", "G.respond(G.createCase(), 'لپ‌تاپم با ویندوز 11 شارژ نمیشه').cardId", "hw.charging"),
     ("route: a Windows 11 install question still finds upg.win11", "[G.respond(G.createCase(), 'آیا ویندوز ۱۱ روی پردازندهٔ نسل ۷ اینتل نصب می‌شه؟').cardId, G.respond(G.createCase(), 'can I upgrade to windows 11').cardId]", ["upg.win11", "upg.win11"]),
@@ -105,11 +106,14 @@ def main():
             bad += not ok
             print(("  ✓ " if ok else "  ✗ ") + name + ("" if ok else f" — got {json.dumps(value, ensure_ascii=False)}, want {json.dumps(want, ensure_ascii=False)}"))
     if "--holdout" in sys.argv:
-        hold = json.loads((ROOT / "tools/ai_eval/guide_holdout.json").read_text(encoding="utf-8"))["cases"]
+        # --holdout [N]: guide_holdout.json, or guide_holdoutN.json for a later set
+        i = sys.argv.index("--holdout")
+        n = sys.argv[i + 1] if len(sys.argv) > i + 1 and sys.argv[i + 1].isdigit() else ""
+        hold = json.loads((ROOT / f"tools/ai_eval/guide_holdout{n}.json").read_text(encoding="utf-8"))["cases"]
         out = run({"cases": hold})
         m, rows, below = score(hold, out["results"], out["strings"])
-        text = report(m, rows, below, "AI2 guide — holdout run (never tuned on)")
-        (ROOT / "reports" / "AI2_holdout.md").write_text(text, encoding="utf-8")
+        text = report(m, rows, below, f"AI2 guide — holdout{n} run (never tuned on)")
+        (ROOT / "reports" / f"AI2_holdout{n}.md").write_text(text, encoding="utf-8")
         print(text)
         sys.exit(0)
     if "--units" in sys.argv:

@@ -301,9 +301,6 @@
        تا دکمه در گاتر جا شود و با هاور/فوکوس باز می‌شود. زیر ۱۴۲۰px که دکمه فقط
        لحظه‌ای ظاهر می‌شود، برچسب روشن می‌ماند تا معنی‌اش روشن باشد. */
     .launcher-wide-only { display: inline-block; vertical-align: middle; }
-    /* «AI» فقط جایی که برچسب جمع می‌شود (≥۱۴۲۰px) دیده می‌شود تا دکمه در گاتر جا شود */
-    .launcher-ai-chip { display: none; }
-    @media (min-width: 1420px) { .launcher-ai-chip { display: inline; } }
     @media (min-width: 1420px) {
       .launcher-wide-only {
         max-width: 0; opacity: 0; overflow: hidden; white-space: nowrap;
@@ -510,7 +507,7 @@
       <a class="pp-menu-link" href="#remote-support" onclick="closeMobileMenu()">پشتیبانی ریموت<span aria-hidden="true">←</span></a>
       <a class="pp-menu-link" href="#office" onclick="closeMobileMenu()">تعمیر حضوری و دفتر ما<span aria-hidden="true">←</span></a>
       <button type="button" class="pp-menu-link" onclick="closeMobileMenu(); openTrackingModal();">پیگیری درخواست<span aria-hidden="true">←</span></button>
-      <button type="button" class="pp-menu-link" onclick="closeMobileMenu(); toggleAiDrawer(true);">مشاور هوشمند فنی<span aria-hidden="true">←</span></button>
+      <button type="button" class="pp-menu-link" onclick="closeMobileMenu(); toggleAiDrawer(true);">راهنمای رایانه<span aria-hidden="true">←</span></button>
       <button type="button" class="pp-menu-link" data-feature="credits" onclick="closeMobileMenu(); openWalletModal();">اعتبار و کیف پول<span aria-hidden="true">←</span></button>
       <div id="drawerName" class="pp-menu-name" data-portal hidden></div>
       <a id="drawerLoginCustomer" class="pp-menu-link" data-portal hidden onclick="closeMobileMenu()">ورود مشتری<span aria-hidden="true">←</span></a>
@@ -1021,7 +1018,7 @@
               <b id="simUpgradeProjectedScore" class="text-xl font-black text-brand-blue">۷۵٪</b>
             </div>
             <button onclick="askAiAboutBottleneck()" class="mt-1 px-3 py-1 rounded-full bg-purple-500/10 hover:bg-purple-500/20 text-purple-600 dark:text-purple-400 text-[11px] font-bold transition flex items-center gap-1 border border-purple-500/20">
-              <span>✦ دربارهٔ ارتقا از مشاور هوشمند بپرس</span>
+              <span>✦ دربارهٔ ارتقا از راهنما بپرس</span>
             </button>
           </div>
         </div>
@@ -1166,8 +1163,8 @@
         </div>
         <div class="pp-ask-card">
           <b>سؤالت اینجا نیست؟</b>
-          <span>از مشاور هوشمند بپرس، یا در ساعت کاری به دفتر زنگ بزن.</span>
-          <div class="pp-ask-row"><button type="button" class="pp-btn" onclick="toggleAiDrawer(true)">از مشاور هوشمند بپرس</button><a href="tel:+982188972211" class="pp-tel-dark" dir="ltr">۰۲۱-۸۸۹۷۲۲۱۱</a></div>
+          <span>از راهنمای رایانه بپرس، یا در ساعت کاری به دفتر زنگ بزن.</span>
+          <div class="pp-ask-row"><button type="button" class="pp-btn" onclick="toggleAiDrawer(true)">از راهنمای رایانه بپرس</button><a href="tel:+982188972211" class="pp-tel-dark" dir="ltr">۰۲۱-۸۸۹۷۲۲۱۱</a></div>
         </div>
       </div>
       <div class="pp-faq-list" id="faqList">
@@ -1257,10 +1254,9 @@
        only the status chip + icon at rest (the label slides out on hover/focus).
        Below that it is not shown at all (assets/site.css, M1): the phone menu and the hero have the same way in. -->
   <div id="aiFloatingLauncher" class="fixed bottom-5 right-4 sm:bottom-6 sm:right-6 z-40">
-    <button onclick="toggleAiDrawer(true)" id="aiFloatingLauncherBtn" title="مشاور هوشمند فنی" aria-label="مشاور هوشمند فنی پشتیبان پی‌سی" class="group flex items-center gap-2 p-2.5 rounded-full bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-500 hover:to-indigo-500 text-white shadow-2xl hover:scale-105 active:scale-95 transition-all duration-200 border border-white/20 ai-glow">
+    <button onclick="toggleAiDrawer(true)" id="aiFloatingLauncherBtn" title="راهنمای رایانه" aria-label="راهنمای رایانهٔ پشتیبان پی‌سی" class="group flex items-center gap-2 p-2.5 rounded-full bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-500 hover:to-indigo-500 text-white shadow-2xl hover:scale-105 active:scale-95 transition-all duration-200 border border-white/20 ai-glow">
       <span class="text-base leading-none shrink-0" aria-hidden="true">✦</span>
-      <span class="text-[11px] sm:text-xs font-bold whitespace-nowrap launcher-wide-only">مشاور هوشمند فنی</span>
-      <span class="launcher-ai-chip text-[10px] px-2 py-0.5 rounded-full bg-white/15 shrink-0">AI</span>
+      <span class="text-[11px] sm:text-xs font-bold whitespace-nowrap launcher-wide-only">راهنمای رایانه</span>
     </button>
   </div>
 
@@ -1334,7 +1330,7 @@
     <!-- Drawer Input Form -->
     <div class="p-4 border-t border-black/[0.08] dark:border-white/[0.08] bg-white/50 dark:bg-black/50">
       <form onsubmit="handleAiChatSubmit(event)" class="flex gap-2">
-        <input type="text" id="aiChatDrawerInput" aria-label="متن پیام به مشاور هوشمند" placeholder="سؤالت را بنویس…" class="flex-1 bg-brand-lightGray dark:bg-[#1a1a1c] border border-black/[0.08] dark:border-white/[0.08] rounded-xl px-3.5 py-2 text-xs text-brand-dark dark:text-white focus:outline-none focus:border-brand-blue">
+        <input type="text" id="aiChatDrawerInput" aria-label="متن پیام به راهنما" placeholder="سؤالت را بنویس…" class="flex-1 bg-brand-lightGray dark:bg-[#1a1a1c] border border-black/[0.08] dark:border-white/[0.08] rounded-xl px-3.5 py-2 text-xs text-brand-dark dark:text-white focus:outline-none focus:border-brand-blue">
         <button type="submit" id="aiChatDrawerSendBtn" class="px-3.5 py-2 bg-brand-blue hover:bg-brand-blueHover text-white rounded-xl text-xs font-bold transition flex items-center justify-center">
           <span>ارسال</span>
         </button>
@@ -2074,7 +2070,7 @@
         ✕
       </button>
 
-      <span class="text-xs font-bold text-purple-600 dark:text-purple-400 uppercase">تنظیمات مشاور هوشمند</span>
+      <span class="text-xs font-bold text-purple-600 dark:text-purple-400 uppercase">تنظیمات هوش مصنوعی</span>
       <h3 id="aiSettingsModalTitle" class="text-lg font-bold mt-1 text-brand-dark dark:text-white">کلید هوش مصنوعی خودت (اختیاری)</h3>
       <p class="text-xs text-brand-gray mt-1 leading-relaxed">
         اگر از یک سرویس هوش مصنوعی کلید داری، سرویس را انتخاب کن و کلیدت را وارد کن تا سؤال‌ها و عکس‌هایت کامل‌تر بررسی شوند. در این حالت متن و عکست برای همان سرویس فرستاده می‌شود؛ پس اطلاعات خصوصی نفرست. کلید فقط تا وقتی این صفحه باز است نگه داشته می‌شود و با بارگذاری دوباره پاک می‌شود. چون کلید در مرورگر استفاده می‌شود، افزونه‌های مرورگر هم ممکن است به آن دسترسی داشته باشند. بدون کلید، راهنمای خود سایت جواب می‌دهد.

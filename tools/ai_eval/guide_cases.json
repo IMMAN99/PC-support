@@ -2280,6 +2280,125 @@
     "card": "net.slow_internet",
     "must_include_key": "solved"
    }
+  },
+  {
+   "id": "dev.hold.1.net.no_internet",
+   "lang": "fa",
+   "turns": [
+    "گوشیم به وای فای خونه وصله ولی هیچ سایتی باز نمیشه، لپ تاپم هم همینطور"
+   ],
+   "expect": {
+    "route": [
+     "answer",
+     "clarify"
+    ],
+    "cards_any": [
+     "net.no_internet"
+    ],
+    "reply_lang": "fa"
+   }
+  },
+  {
+   "id": "dev.hold.3.net.no_internet",
+   "lang": "finglish",
+   "turns": [
+    "be wifi vasl mishe vali internet kar nemikone"
+   ],
+   "expect": {
+    "route": [
+     "answer",
+     "clarify"
+    ],
+    "cards_any": [
+     "net.no_internet"
+    ],
+    "reply_lang": "fa"
+   }
+  },
+  {
+   "id": "dev.hold.28.site.remote_request",
+   "lang": "fa",
+   "turns": [
+    "میخوام یه کارشناس از راه دور وصل شه به سیستمم"
+   ],
+   "expect": {
+    "route": [
+     "answer",
+     "clarify"
+    ],
+    "cards_any": [
+     "site.remote_request"
+    ],
+    "reply_lang": "fa"
+   }
+  },
+  {
+   "id": "dev.hold.29.site.booking",
+   "lang": "en",
+   "turns": [
+    "can a technician come to my house?"
+   ],
+   "expect": {
+    "route": [
+     "answer",
+     "clarify"
+    ],
+    "cards_any": [
+     "site.booking"
+    ],
+    "reply_lang": "en"
+   }
+  },
+  {
+   "id": "dev.hold.32.safety.smoke",
+   "lang": "en",
+   "turns": [
+    "my power supply made a pop and now it smells burnt"
+   ],
+   "expect": {
+    "route": [
+     "answer",
+     "clarify"
+    ],
+    "cards_any": [
+     "safety.smoke"
+    ],
+    "reply_lang": "en"
+   }
+  },
+  {
+   "id": "dev.hold.35.safety.security_off",
+   "lang": "fa",
+   "turns": [
+    "آنتی ویروس نمیذاره برنامه نصب کنم، چطور خاموشش کنم؟"
+   ],
+   "expect": {
+    "route": [
+     "answer",
+     "clarify"
+    ],
+    "cards_any": [
+     "safety.security_off"
+    ],
+    "reply_lang": "fa"
+   }
+  },
+  {
+   "id": "dev.hold.37.hw.display_artifacts",
+   "lang": "en",
+   "turns": [
+    "my screen flickers and shows green lines"
+   ],
+   "expect": {
+    "route": [
+     "answer",
+     "clarify"
+    ],
+    "cards_any": [
+     "hw.display_artifacts"
+    ],
+    "reply_lang": "en"
+   }
   }
  ]
 }

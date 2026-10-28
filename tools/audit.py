@@ -2781,8 +2781,9 @@ async def main():
             c, pw = await w_page({"phone": "09121234567", "name": ""})
             r = await pw.evaluate("""() => { const R = q => PoshtibanGuide.respond(PoshtibanGuide.createCase(), q).markdown;   // AI2: the drawer's guide
                 return { blue: R('صفحه آبی می‌دهد'), boot: R('بوت نمیشه'), beep: R('صدای بوق'), water: R('آب ریخت روی کیبورد'), smoke: R('بوی سوختگی میاد') }; }""")
-            wrong = [k for k in ("blue", "boot", "beep") if LIQUID_WARN in r[k] or SMOKE_WARN in r[k]]
-            right = LIQUID_WARN in r["water"] and SMOKE_WARN in r["smoke"]
+            # the safety cards' headings; every «نمی‌دانم» also carries a one-line safety reminder, which is not the card
+            wrong = [k for k in ("blue", "boot", "beep") if "### " + LIQUID_WARN in r[k] or "### " + SMOKE_WARN in r[k]]
+            right = "### " + LIQUID_WARN in r["water"] and "### " + SMOKE_WARN in r["smoke"]
             drawer = await pw.evaluate("""async () => { document.getElementById('aiChatDrawerInput').value = 'صفحه آبی می‌دهد';
                 await handleAiChatSubmit(null); return document.getElementById('aiChatHistoryContainer').lastElementChild.textContent; }""")
             drawer_ok = LIQUID_WARN not in drawer and SMOKE_WARN not in drawer
@@ -4109,6 +4110,16 @@ async def main():
             return ok_, f"liveCalls={calls} main={m[:50]!r} drawer={d['text'][:50]!r}"
         await b_check("AI2-17  با کلید هم، انتخاب یکی از گزینه‌های راهنمای داخلی («۱» یا چیپ) را خود راهنما جواب می‌دهد و «۱» به سرویس هوش مصنوعی فرستاده نمی‌شود", ai2_17)
 
+        async def ai2_18():
+            c, pw = await w_page({"phone": "09121234567", "name": ""})
+            r = await pw.evaluate("""() => { const b = document.getElementById('aiFloatingLauncherBtn');
+                return { smart: (document.documentElement.innerHTML.match(/مشاور هوشمند/g) || []).length,
+                         chip: !!b.querySelector('.launcher-ai-chip'), label: b.getAttribute('aria-label'), text: b.textContent.replace(/\\s+/g, ' ').trim() }; }""")
+            await c.close()
+            ok_ = r["smart"] == 0 and not r["chip"] and r["label"] == "راهنمای رایانهٔ پشتیبان پی‌سی" and "AI" not in r["text"]
+            return ok_, f"{r}"
+        await b_check("AI2-18  هیچ جای صفحه «مشاور هوشمند» نیست و دکمهٔ شناور «راهنمای رایانه» است، بدون برچسب «AI»", ai2_18)
+
         # ==================== DL — official download links for the remote apps (approved 2026-10-25) ====================
         DL_ANY, DL_DORSAN = "https://anydesk.com/en/all-platforms", "https://dorsandesk.ir/"
         DL_LINKS = """sel => [...document.querySelectorAll(sel + ' a.pp-dl')].map(a => { const r = a.getBoundingClientRect();
@@ -4227,7 +4238,7 @@ async def main():
            "AI1": {f"AI1-{i:02d}" for i in range(1, 8)},
            "DL": {"DL-01", "DL-02"},
            "TH": {"TH-01", "TH-02"},
-           "AI2": {f"AI2-{i:02d}" for i in range(1, 18)}}
+           "AI2": {f"AI2-{i:02d}" for i in range(1, 19)}}
     NAME = {"P1": "بستهٔ ۱ · درست‌کارکرد", "P2": "بستهٔ ۲ · دسترس‌پذیری",
             "P3": "بستهٔ ۳ · موبایل", "POS": "ریموت‌محوری (سیاست جدید)",
             "R2": "راند ۲ · بازخورد فروشگاه", "R3": "راند ۳ · تغییرات جدید",

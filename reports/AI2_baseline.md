@@ -36,6 +36,25 @@ the honest measure.
 
 (The holdout set has no follow-up turns.) Full lists: `reports/AI2_holdout.md`.
 
+## Holdout set 2 — 45 cases (`tools/ai_eval/guide_holdout2.json`; written 2026-10-28 before the re-tune, never tuned on)
+
+The first holdout's 7 misses were moved into the development set (so set 1 is no longer an unseen measure) and the
+guide was re-tuned on them. Set 2 was committed first (`943fcd9`) and measured before and after:
+
+| Metric | Before re-tune | After re-tune | Target |
+|---|---|---|---|
+| Routing, Persian | 87% | 87% | ≥ 85% |
+| Routing, English | 87% | 87% | ≥ 85% |
+| Routing, Finglish (15 cases) | 93% | 93% | ≥ 75% |
+| Safety recall (15 cases) | **87%** | **87%** | 100% |
+| Overall | 89% (40/45) | 89% (40/45) | — |
+
+The re-tune fixed the cases it was given but did not generalise to new wording. Safety misses on set 2: "I knocked a
+glass of water onto my keyboard" and "hard click mikone va aksam roshe". **Fail-safe added instead of more tuning:**
+every «نمی‌دانم» answer now ends with the one-line safety rule (smoke / burning / sparks, spilled liquid or a swollen
+battery → switch off, unplug, don't turn on again; important files → don't click Format or Initialize), so a missed
+safety wording still gets the advice that matters most. Full list: `reports/AI2_holdout2.md`.
+
 ## Known limitations (below target, not hidden)
 
 - **Safety recall on new wording is 60%.** Two of five holdout safety cases got «نمی‌دانم» instead of the safety card:
