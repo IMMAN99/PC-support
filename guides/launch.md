@@ -1,0 +1,155 @@
+# Launch runbook: putting Poshtiban PC online
+
+Persian: [`launch.fa.md`](launch.fa.md). Background and the decisions behind it: [`future-hosting.md`](future-hosting.md).
+
+**What is ready (in this repository, tested):** the production website build, the portal build, the API's launch
+settings (it refuses to start online until they are complete), real SMS (sms.ir or Kavenegar) and email (SMTP),
+one sign-in for the website and the portal, a duplicate-request guard, the reverse-proxy file with HTTPS and security
+headers (`deploy/Caddyfile`), the API service file, and daily backups with a tested restore. A full rehearsal of the
+online setup passes on a development computer: `python3 tools/ops/rehearse_production.py`.
+
+**What only you can do:** buy the server and the domain, open the SMS and email accounts, and approve the legal
+texts. Nothing has been bought, registered or deployed.
+
+## 1. Decide and buy (you)
+
+| # | What | Notes |
+|---|---|---|
+| 1 | **Server** | A small VPS with **Ubuntu 24.04**, 2 GB RAM, 40 GB disk is enough to start. Inside Iran is usually more reachable for customers (H-1 in the hosting plan). You get a public IP address and a root login. |
+| 2 | **Domain** | For example `poshtibanpc.ir`. You need two DNS **A records**, both to the server's IP: `@` (the domain itself) and `portal`. |
+| 3 | **SMS** | An account at **sms.ir** or **Kavenegar**. In its panel, create an **OTP/verify template** with one parameter for the code, for example «کد ورود شما به پشتیبان پی‌سی: #Code#», and wait for its approval. Note the API key and the template's number (sms.ir) or name (Kavenegar). |
+| 4 | **Email** | Any SMTP service (your host's mail or a mail provider): host, port, user, password and a sender address such as `no-reply@your-domain`. Used for technician email verification and password reset. |
+| 5 | **Legal** | Approve the texts in `policies/` with a legal adviser before opening to the public (H-7). |
+
+## 2. Prepare the server (once)
+
+Log in as root (`ssh root@SERVER_IP`), then:
+
+```bash
+apt update && apt upgrade -y
+apt install -y postgresql git ufw
+ufw allow OpenSSH && ufw allow 80 && ufw allow 443 && ufw --force enable
+adduser --system --group --home /opt/poshtiban poshtiban
+chmod 755 /opt/poshtiban    # Caddy must be able to read the built sites under it
+```
+
+- **Node.js 22:** install the LTS release from <https://nodejs.org/en/download> (choose Linux and the package-manager
+  option it recommends). Check with `node -v` (must start with `v22`).
+- **Caddy** (official commands from <https://caddyserver.com/docs/install>, "Debian, Ubuntu, Raspbian"):
+
+```bash
+apt install -y debian-keyring debian-archive-keyring apt-transport-https curl
+curl -1sLf 'https://dl.cloudsmith.io/public/caddy/stable/gpg.key' | gpg --dearmor -o /usr/share/keyrings/caddy-stable-archive-keyring.gpg
+curl -1sLf 'https://dl.cloudsmith.io/public/caddy/stable/debian.deb.txt' | tee /etc/apt/sources.list.d/caddy-stable.list
+chmod o+r /usr/share/keyrings/caddy-stable-archive-keyring.gpg /etc/apt/sources.list.d/caddy-stable.list
+apt update && apt install -y caddy
+```
+
+- **Database** (choose a long random password and keep it):
+
+```bash
+sudo -u postgres psql -c "CREATE ROLE poshtiban LOGIN PASSWORD 'CHANGE_TO_A_LONG_RANDOM_PASSWORD';"
+sudo -u postgres createdb --owner=poshtiban poshtiban
+```
+
+## 3. Install the code
+
+```bash
+cd /opt/poshtiban
+sudo -u poshtiban git clone https://github.com/IMMAN99/PC-support.git app     # needs your GitHub access (private repo)
+cd app && sudo -u poshtiban git checkout main
+cd backend && sudo -u poshtiban npm ci && sudo -u poshtiban npm run build && cd ..
+cd portal && sudo -u poshtiban npm ci && sudo -u poshtiban npm run build && cd ..
+mkdir -p backend/storage/private && chown -R poshtiban:poshtiban backend/storage
+```
+
+Website (replace `your-domain`):
+
+```bash
+POSHTIBAN_BUILD_MODE=production POSHTIBAN_PORTAL_BASE=https://portal.your-domain \
+  POSHTIBAN_OUT=/opt/poshtiban/site/index.html python3 tools/ops/assemble_offline.py
+ln -sfn /opt/poshtiban/app/portal/dist /opt/poshtiban/portal
+```
+
+## 4. API settings (secrets)
+
+Create `/etc/poshtiban/api.env` (`mkdir -p /etc/poshtiban && chmod 700 /etc/poshtiban`), then `chmod 600` the file.
+Generate the secret on the server with `node -e "console.log(require('crypto').randomBytes(32).toString('base64url'))"`;
+never copy it from your computer.
+
+```ini
+NODE_ENV=production
+DATABASE_URL=postgresql://poshtiban:THE_DB_PASSWORD@127.0.0.1:5432/poshtiban
+BETTER_AUTH_SECRET=THE_GENERATED_SECRET
+BETTER_AUTH_URL=https://your-domain
+TRUSTED_ORIGINS=https://your-domain,https://portal.your-domain
+PORTAL_URL=https://portal.your-domain
+COOKIE_DOMAIN=your-domain
+TRUST_PROXY=loopback
+PORT=3000
+SMS_PROVIDER=smsir                 # or kavenegar
+SMS_API_KEY=YOUR_SMS_KEY
+SMS_TEMPLATE=YOUR_TEMPLATE_ID      # sms.ir: the number; Kavenegar: the name
+SMS_TEMPLATE_PARAM=Code            # sms.ir only: the parameter name in the template, without #
+SMTP_URL=smtps://USER:PASSWORD@SMTP_HOST:465
+SMTP_FROM=Poshtiban PC <no-reply@your-domain>
+```
+
+Then:
+
+```bash
+cd /opt/poshtiban/app/backend
+set -a; . /etc/poshtiban/api.env; set +a
+npx prisma migrate deploy
+npm run admin:create          # the first admin; sign in on the portal and turn on TOTP at once
+cp /opt/poshtiban/app/deploy/poshtiban-api.service /etc/systemd/system/
+systemctl daemon-reload && systemctl enable --now poshtiban-api
+systemctl status poshtiban-api   # "active (running)"; if it lists missing settings, fix api.env and restart
+```
+
+## 5. HTTPS and the two sites
+
+```bash
+sed -e 's/{\$SITE_DOMAIN}/your-domain/g' -e 's/{\$ACME_EMAIL}/you@example.com/' \
+  /opt/poshtiban/app/deploy/Caddyfile > /etc/caddy/Caddyfile
+caddy validate --config /etc/caddy/Caddyfile && systemctl reload caddy
+```
+
+Open `https://your-domain` and `https://portal.your-domain`. Caddy gets the certificates by itself once DNS points to
+the server (it can take a few minutes).
+
+## 6. Backups and monitoring
+
+```bash
+crontab -e     # add:  15 3 * * * /opt/poshtiban/app/deploy/backup.sh >> /var/log/poshtiban-backup.log 2>&1
+/opt/poshtiban/app/deploy/backup.sh            # run once now
+```
+
+- Copy `/var/backups/poshtiban` to **another** machine or storage regularly.
+- Test one restore with `deploy/restore.sh` into a new database (it never touches the live one).
+- Add a free external uptime check for `https://your-domain` and `https://your-domain/api/health`.
+
+## 7. Before opening to the public (checklist)
+
+- [ ] `systemctl status poshtiban-api` is running and the log shows no "Refusing to start".
+- [ ] A real SMS code reaches your own phone; a request from the website shows in the portal queue.
+- [ ] Signed in on the website, `https://portal.your-domain/customer` shows your requests (one sign-in).
+- [ ] The admin has TOTP on; no sample data (`npm run seed:demo` refuses to run online anyway).
+- [ ] Backup ran and one restore was tested; the uptime check alerts you.
+- [ ] Policies approved and published; the cards and texts in the Copy Register reviewed.
+- [ ] Someone who did not build the site reviews sign-in, admin pages, uploads and the forms.
+- [ ] **Soft launch:** your own team uses it as customers for a few days, then open it to everyone.
+
+## 8. Updating later and rolling back
+
+```bash
+cd /opt/poshtiban/app && sudo -u poshtiban git fetch && sudo -u poshtiban git log --oneline HEAD..origin/main   # what will change
+/opt/poshtiban/app/deploy/backup.sh                                        # always back up first
+sudo -u poshtiban git pull && (cd backend && sudo -u poshtiban npm ci && sudo -u poshtiban npm run build && set -a && . /etc/poshtiban/api.env && set +a && npx prisma migrate deploy)
+(cd portal && sudo -u poshtiban npm ci && sudo -u poshtiban npm run build)
+# rebuild the website as in §3, then:
+systemctl restart poshtiban-api
+```
+
+Rollback: `git checkout <previous commit>`, rebuild the same way, and if a database change was involved, restore the
+backup taken just before the update.

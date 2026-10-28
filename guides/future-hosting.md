@@ -31,7 +31,7 @@ One server is enough at this size: the API, PostgreSQL and a reverse proxy (Cadd
 
 ## 3. Code and settings changes needed before going online
 
-These are small, but each one needs testing. **None is done yet.**
+**Done (2026-10-28) and tested** — see [`launch.md`](launch.md) for how to set each one on the server; `tools/ops/rehearse_production.py` runs them together on a development computer. The table below is kept for the record.
 
 | Item | Today (local) | Needed online |
 |---|---|---|

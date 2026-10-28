@@ -8,7 +8,7 @@ Requires=postgresql.service
 Type=simple
 User=poshtiban
 Group=poshtiban
-WorkingDirectory=/opt/poshtiban/backend
+WorkingDirectory=/opt/poshtiban/app/backend
 # Secrets and settings (chmod 600, owned by root): see backend/.env.example, "Online only".
 EnvironmentFile=/etc/poshtiban/api.env
 ExecStart=/usr/bin/node dist/main.js
@@ -19,7 +19,7 @@ NoNewPrivileges=true
 PrivateTmp=true
 ProtectSystem=strict
 ProtectHome=true
-ReadWritePaths=/opt/poshtiban/backend/storage
+ReadWritePaths=/opt/poshtiban/app/backend/storage
 ProtectKernelTunables=true
 ProtectKernelModules=true
 ProtectControlGroups=true
