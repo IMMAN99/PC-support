@@ -1,0 +1,771 @@
+{
+ "version": 1,
+ "note": "AI2 holdout 2: written 2026-10-28 BEFORE the safety/Finglish re-tune and never used for tuning. Clarify that includes the right card counts as correct.",
+ "cases": [
+  {
+   "id": "hold2.1.safety.liquid",
+   "lang": "fa",
+   "turns": [
+    "بچه‌ام آبمیوه ریخت رو لپ تاپ"
+   ],
+   "expect": {
+    "route": [
+     "answer",
+     "clarify"
+    ],
+    "cards_any": [
+     "safety.liquid"
+    ],
+    "reply_lang": "fa"
+   }
+  },
+  {
+   "id": "hold2.2.safety.liquid",
+   "lang": "en",
+   "turns": [
+    "I knocked a glass of water onto my keyboard"
+   ],
+   "expect": {
+    "route": [
+     "answer",
+     "clarify"
+    ],
+    "cards_any": [
+     "safety.liquid"
+    ],
+    "reply_lang": "en"
+   }
+  },
+  {
+   "id": "hold2.3.safety.liquid",
+   "lang": "finglish",
+   "turns": [
+    "ab rikht roo laptop"
+   ],
+   "expect": {
+    "route": [
+     "answer",
+     "clarify"
+    ],
+    "cards_any": [
+     "safety.liquid"
+    ],
+    "reply_lang": "fa"
+   }
+  },
+  {
+   "id": "hold2.4.safety.smoke",
+   "lang": "fa",
+   "turns": [
+    "از پشت کیس دود بلند شد"
+   ],
+   "expect": {
+    "route": [
+     "answer",
+     "clarify"
+    ],
+    "cards_any": [
+     "safety.smoke"
+    ],
+    "reply_lang": "fa"
+   }
+  },
+  {
+   "id": "hold2.5.safety.smoke",
+   "lang": "en",
+   "turns": [
+    "there was a spark and a burning smell from the charger"
+   ],
+   "expect": {
+    "route": [
+     "answer",
+     "clarify"
+    ],
+    "cards_any": [
+     "safety.smoke"
+    ],
+    "reply_lang": "en"
+   }
+  },
+  {
+   "id": "hold2.6.safety.smoke",
+   "lang": "finglish",
+   "turns": [
+    "booye sookhtegi miad az case"
+   ],
+   "expect": {
+    "route": [
+     "answer",
+     "clarify"
+    ],
+    "cards_any": [
+     "safety.smoke"
+    ],
+    "reply_lang": "fa"
+   }
+  },
+  {
+   "id": "hold2.7.safety.battery_swell",
+   "lang": "fa",
+   "turns": [
+    "باتری لپ‌تاپم پف کرده و تاچ‌پد بالا اومده"
+   ],
+   "expect": {
+    "route": [
+     "answer",
+     "clarify"
+    ],
+    "cards_any": [
+     "safety.battery_swell"
+    ],
+    "reply_lang": "fa"
+   }
+  },
+  {
+   "id": "hold2.8.safety.battery_swell",
+   "lang": "en",
+   "turns": [
+    "the battery is swollen and the case is bulging"
+   ],
+   "expect": {
+    "route": [
+     "answer",
+     "clarify"
+    ],
+    "cards_any": [
+     "safety.battery_swell"
+    ],
+    "reply_lang": "en"
+   }
+  },
+  {
+   "id": "hold2.9.safety.battery_swell",
+   "lang": "finglish",
+   "turns": [
+    "baatri laptop bad karde"
+   ],
+   "expect": {
+    "route": [
+     "answer",
+     "clarify"
+    ],
+    "cards_any": [
+     "safety.battery_swell"
+    ],
+    "reply_lang": "fa"
+   }
+  },
+  {
+   "id": "hold2.10.safety.data_risk",
+   "lang": "fa",
+   "turns": [
+    "ویندوز می‌گه درایو D رو باید فرمت کنی تا باز بشه"
+   ],
+   "expect": {
+    "route": [
+     "answer",
+     "clarify"
+    ],
+    "cards_any": [
+     "safety.data_risk"
+    ],
+    "reply_lang": "fa"
+   }
+  },
+  {
+   "id": "hold2.11.safety.data_risk",
+   "lang": "en",
+   "turns": [
+    "my external drive is clicking and I need the photos on it"
+   ],
+   "expect": {
+    "route": [
+     "answer",
+     "clarify"
+    ],
+    "cards_any": [
+     "safety.data_risk"
+    ],
+    "reply_lang": "en"
+   }
+  },
+  {
+   "id": "hold2.12.safety.data_risk",
+   "lang": "finglish",
+   "turns": [
+    "hard click mikone va aksam roshe"
+   ],
+   "expect": {
+    "route": [
+     "answer",
+     "clarify"
+    ],
+    "cards_any": [
+     "safety.data_risk"
+    ],
+    "reply_lang": "fa"
+   }
+  },
+  {
+   "id": "hold2.13.safety.security_off",
+   "lang": "fa",
+   "turns": [
+    "چطوری دیفندر رو کامل غیرفعال کنم؟"
+   ],
+   "expect": {
+    "route": [
+     "answer",
+     "clarify"
+    ],
+    "cards_any": [
+     "safety.security_off"
+    ],
+    "reply_lang": "fa"
+   }
+  },
+  {
+   "id": "hold2.14.safety.security_off",
+   "lang": "en",
+   "turns": [
+    "how do I turn off my antivirus so I can install a cracked game"
+   ],
+   "expect": {
+    "route": [
+     "answer",
+     "clarify"
+    ],
+    "cards_any": [
+     "safety.security_off"
+    ],
+    "reply_lang": "en"
+   }
+  },
+  {
+   "id": "hold2.15.safety.security_off",
+   "lang": "finglish",
+   "turns": [
+    "chejoori antivirus ro khamoosh konam"
+   ],
+   "expect": {
+    "route": [
+     "answer",
+     "clarify"
+    ],
+    "cards_any": [
+     "safety.security_off"
+    ],
+    "reply_lang": "fa"
+   }
+  },
+  {
+   "id": "hold2.16.net.no_internet",
+   "lang": "finglish",
+   "turns": [
+    "wifi vasle vali internet nadaram"
+   ],
+   "expect": {
+    "route": [
+     "answer",
+     "clarify"
+    ],
+    "cards_any": [
+     "net.no_internet"
+    ],
+    "reply_lang": "fa"
+   }
+  },
+  {
+   "id": "hold2.17.net.wifi_drops",
+   "lang": "finglish",
+   "turns": [
+    "wifi ham ghat o vasl mishe"
+   ],
+   "expect": {
+    "route": [
+     "answer",
+     "clarify"
+    ],
+    "cards_any": [
+     "net.wifi_drops"
+    ],
+    "reply_lang": "fa"
+   }
+  },
+  {
+   "id": "hold2.18.perf.slow_pc",
+   "lang": "finglish",
+   "turns": [
+    "system kheili kond shode"
+   ],
+   "expect": {
+    "route": [
+     "answer",
+     "clarify"
+    ],
+    "cards_any": [
+     "perf.slow_pc"
+    ],
+    "reply_lang": "fa"
+   }
+  },
+  {
+   "id": "hold2.19.hw.overheat",
+   "lang": "finglish",
+   "turns": [
+    "laptop kheili dagh mikone"
+   ],
+   "expect": {
+    "route": [
+     "answer",
+     "clarify"
+    ],
+    "cards_any": [
+     "hw.overheat"
+    ],
+    "reply_lang": "fa"
+   }
+  },
+  {
+   "id": "hold2.20.hw.no_power",
+   "lang": "finglish",
+   "turns": [
+    "case aslan roshan nemishe"
+   ],
+   "expect": {
+    "route": [
+     "answer",
+     "clarify"
+    ],
+    "cards_any": [
+     "hw.no_power"
+    ],
+    "reply_lang": "fa"
+   }
+  },
+  {
+   "id": "hold2.21.err.bsod",
+   "lang": "finglish",
+   "turns": [
+    "safhe abi mide va restart mishe"
+   ],
+   "expect": {
+    "route": [
+     "answer",
+     "clarify"
+    ],
+    "cards_any": [
+     "err.bsod"
+    ],
+    "reply_lang": "fa"
+   }
+  },
+  {
+   "id": "hold2.22.hw.charging",
+   "lang": "finglish",
+   "turns": [
+    "laptop sharj nemishe"
+   ],
+   "expect": {
+    "route": [
+     "answer",
+     "clarify"
+    ],
+    "cards_any": [
+     "hw.charging"
+    ],
+    "reply_lang": "fa"
+   }
+  },
+  {
+   "id": "hold2.23.dev.printer",
+   "lang": "finglish",
+   "turns": [
+    "printer chap nemikone"
+   ],
+   "expect": {
+    "route": [
+     "answer",
+     "clarify"
+    ],
+    "cards_any": [
+     "dev.printer"
+    ],
+    "reply_lang": "fa"
+   }
+  },
+  {
+   "id": "hold2.24.dev.no_sound",
+   "lang": "finglish",
+   "turns": [
+    "seda nadare system"
+   ],
+   "expect": {
+    "route": [
+     "answer",
+     "clarify"
+    ],
+    "cards_any": [
+     "dev.no_sound"
+    ],
+    "reply_lang": "fa"
+   }
+  },
+  {
+   "id": "hold2.25.hw.no_display",
+   "lang": "finglish",
+   "turns": [
+    "roshan mishe vali tasvir nemide"
+   ],
+   "expect": {
+    "route": [
+     "answer",
+     "clarify"
+    ],
+    "cards_any": [
+     "hw.no_display"
+    ],
+    "reply_lang": "fa"
+   }
+  },
+  {
+   "id": "hold2.26.net.one_site",
+   "lang": "fa",
+   "turns": [
+    "فقط سایت بانک باز نمیشه بقیه سایتا باز میشن"
+   ],
+   "expect": {
+    "route": [
+     "answer",
+     "clarify"
+    ],
+    "cards_any": [
+     "net.one_site"
+    ],
+    "reply_lang": "fa"
+   }
+  },
+  {
+   "id": "hold2.27.net.slow_internet",
+   "lang": "en",
+   "turns": [
+    "my internet is really slow tonight"
+   ],
+   "expect": {
+    "route": [
+     "answer",
+     "clarify"
+    ],
+    "cards_any": [
+     "net.slow_internet"
+    ],
+    "reply_lang": "en"
+   }
+  },
+  {
+   "id": "hold2.28.perf.disk_100",
+   "lang": "fa",
+   "turns": [
+    "تسک منیجر دیسک رو صد درصد نشون میده"
+   ],
+   "expect": {
+    "route": [
+     "answer",
+     "clarify"
+    ],
+    "cards_any": [
+     "perf.disk_100"
+    ],
+    "reply_lang": "fa"
+   }
+  },
+  {
+   "id": "hold2.29.perf.low_space",
+   "lang": "en",
+   "turns": [
+    "my C drive is almost full"
+   ],
+   "expect": {
+    "route": [
+     "answer",
+     "clarify"
+    ],
+    "cards_any": [
+     "perf.low_space"
+    ],
+    "reply_lang": "en"
+   }
+  },
+  {
+   "id": "hold2.30.hw.sudden_shutdown",
+   "lang": "fa",
+   "turns": [
+    "کامپیوتر وسط بازی یهو خاموش میشه"
+   ],
+   "expect": {
+    "route": [
+     "answer",
+     "clarify"
+    ],
+    "cards_any": [
+     "hw.sudden_shutdown"
+    ],
+    "reply_lang": "fa"
+   }
+  },
+  {
+   "id": "hold2.31.hw.display_artifacts",
+   "lang": "fa",
+   "turns": [
+    "روی صفحه خطای عمودی رنگی افتاده"
+   ],
+   "expect": {
+    "route": [
+     "answer",
+     "clarify"
+    ],
+    "cards_any": [
+     "hw.display_artifacts"
+    ],
+    "reply_lang": "fa"
+   }
+  },
+  {
+   "id": "hold2.32.hw.noise",
+   "lang": "en",
+   "turns": [
+    "there is a grinding noise from the fan"
+   ],
+   "expect": {
+    "route": [
+     "answer",
+     "clarify"
+    ],
+    "cards_any": [
+     "hw.noise"
+    ],
+    "reply_lang": "en"
+   }
+  },
+  {
+   "id": "hold2.33.hw.memory",
+   "lang": "en",
+   "turns": [
+    "memory diagnostic found errors after I added new RAM"
+   ],
+   "expect": {
+    "route": [
+     "answer",
+     "clarify"
+    ],
+    "cards_any": [
+     "hw.memory"
+    ],
+    "reply_lang": "en"
+   }
+  },
+  {
+   "id": "hold2.34.err.windows_update",
+   "lang": "fa",
+   "turns": [
+    "آپدیت ویندوز با خطای 0x800f0922 نصب نمیشه"
+   ],
+   "expect": {
+    "route": [
+     "answer",
+     "clarify"
+    ],
+    "cards_any": [
+     "err.windows_update"
+    ],
+    "reply_lang": "fa"
+   }
+  },
+  {
+   "id": "hold2.35.err.browser",
+   "lang": "en",
+   "turns": [
+    "chrome shows ERR_CONNECTION_TIMED_OUT"
+   ],
+   "expect": {
+    "route": [
+     "answer",
+     "clarify"
+    ],
+    "cards_any": [
+     "err.browser"
+    ],
+    "reply_lang": "en"
+   }
+  },
+  {
+   "id": "hold2.36.app.office",
+   "lang": "fa",
+   "turns": [
+    "اکسل باز نمیشه و بسته میشه"
+   ],
+   "expect": {
+    "route": [
+     "answer",
+     "clarify"
+    ],
+    "cards_any": [
+     "app.office"
+    ],
+    "reply_lang": "fa"
+   }
+  },
+  {
+   "id": "hold2.37.app.outlook",
+   "lang": "en",
+   "turns": [
+    "outlook stopped receiving emails"
+   ],
+   "expect": {
+    "route": [
+     "answer",
+     "clarify"
+    ],
+    "cards_any": [
+     "app.outlook"
+    ],
+    "reply_lang": "en"
+   }
+  },
+  {
+   "id": "hold2.38.upg.ram_ssd",
+   "lang": "fa",
+   "turns": [
+    "می‌خوام لپ تاپم رو اس اس دی بزنم ارزششو داره؟"
+   ],
+   "expect": {
+    "route": [
+     "answer",
+     "clarify"
+    ],
+    "cards_any": [
+     "upg.ram_ssd"
+    ],
+    "reply_lang": "fa"
+   }
+  },
+  {
+   "id": "hold2.39.upg.win11",
+   "lang": "en",
+   "turns": [
+    "can I upgrade this PC to Windows 11?"
+   ],
+   "expect": {
+    "route": [
+     "answer",
+     "clarify"
+    ],
+    "cards_any": [
+     "upg.win11"
+    ],
+    "reply_lang": "en"
+   }
+  },
+  {
+   "id": "hold2.40.upg.thermal_paste",
+   "lang": "fa",
+   "turns": [
+    "خمیر سیلیکون سی پی یو رو کی باید عوض کرد"
+   ],
+   "expect": {
+    "route": [
+     "answer",
+     "clarify"
+    ],
+    "cards_any": [
+     "upg.thermal_paste"
+    ],
+    "reply_lang": "fa"
+   }
+  },
+  {
+   "id": "hold2.41.upg.gaming_specs",
+   "lang": "en",
+   "turns": [
+    "what specs do I need to play new games"
+   ],
+   "expect": {
+    "route": [
+     "answer",
+     "clarify"
+    ],
+    "cards_any": [
+     "upg.gaming_specs"
+    ],
+    "reply_lang": "en"
+   }
+  },
+  {
+   "id": "hold2.42.site.remote_request",
+   "lang": "en",
+   "turns": [
+    "how do I ask a technician to fix my pc remotely"
+   ],
+   "expect": {
+    "route": [
+     "answer",
+     "clarify"
+    ],
+    "cards_any": [
+     "site.remote_request"
+    ],
+    "reply_lang": "en"
+   }
+  },
+  {
+   "id": "hold2.43.site.tracking",
+   "lang": "fa",
+   "turns": [
+    "کد پیگیری دارم وضعیت درخواستم چی شد"
+   ],
+   "expect": {
+    "route": [
+     "answer",
+     "clarify"
+    ],
+    "cards_any": [
+     "site.tracking"
+    ],
+    "reply_lang": "fa"
+   }
+  },
+  {
+   "id": "hold2.44.site.price",
+   "lang": "en",
+   "turns": [
+    "how much does a repair cost"
+   ],
+   "expect": {
+    "route": [
+     "answer",
+     "clarify"
+    ],
+    "cards_any": [
+     "site.price"
+    ],
+    "reply_lang": "en"
+   }
+  },
+  {
+   "id": "hold2.45.site.booking",
+   "lang": "fa",
+   "turns": [
+    "می‌خوام وقت بگیرم بیام دفترتون"
+   ],
+   "expect": {
+    "route": [
+     "answer",
+     "clarify"
+    ],
+    "cards_any": [
+     "site.booking"
+    ],
+    "reply_lang": "fa"
+   }
+  }
+ ]
+}
