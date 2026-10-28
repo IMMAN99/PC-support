@@ -1,0 +1,30 @@
+# Poshtiban PC API (systemd). Copy to /etc/systemd/system/, then: systemctl daemon-reload && systemctl enable --now poshtiban-api
+[Unit]
+Description=Poshtiban PC API
+After=network.target postgresql.service
+Requires=postgresql.service
+
+[Service]
+Type=simple
+User=poshtiban
+Group=poshtiban
+WorkingDirectory=/opt/poshtiban/backend
+# Secrets and settings (chmod 600, owned by root): see backend/.env.example, "Online only".
+EnvironmentFile=/etc/poshtiban/api.env
+ExecStart=/usr/bin/node dist/main.js
+Restart=on-failure
+RestartSec=5
+# Hardening: the API needs only its own folder (private documents in storage/) and the network.
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/opt/poshtiban/backend/storage
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+LockPersonality=true
+
+[Install]
+WantedBy=multi-user.target

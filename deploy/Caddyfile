@@ -1,0 +1,55 @@
+# Poshtiban PC — reverse proxy (Caddy 2). Copy to /etc/caddy/Caddyfile; set SITE_DOMAIN and ACME_EMAIL in
+# /etc/caddy/env (see guides/launch.md). Caddy gets and renews the HTTPS certificates itself.
+#   https://{SITE_DOMAIN}         website (one file)  + /api → API
+#   https://portal.{SITE_DOMAIN}  portal (React app)  + /api → API
+# The API listens on 127.0.0.1:3000 only. Caddy sets X-Forwarded-For to the visitor's address (it does not pass on a
+# client-sent value unless trusted_proxies is configured), and the API reads it with TRUST_PROXY=loopback.
+# tools/ops/rehearse_production.py reads the header lines below, so the rehearsal tests these exact values.
+
+{
+	email {$ACME_EMAIL}
+}
+
+(security) {
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "DENY"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=()"
+		-Server
+	}
+}
+
+(api) {
+	handle /api/* {
+		reverse_proxy 127.0.0.1:3000
+	}
+}
+
+{$SITE_DOMAIN} {
+	import security
+	# One-file website: inline scripts and styles; a visitor's own AI service may be any https address (AI1).
+	header Content-Security-Policy "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' https:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
+	encode zstd gzip
+	import api
+	handle {
+		root * /opt/poshtiban/site
+		try_files {path} /index.html
+		file_server
+	}
+	log
+}
+
+portal.{$SITE_DOMAIN} {
+	import security
+	header Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
+	encode zstd gzip
+	import api
+	handle {
+		root * /opt/poshtiban/portal
+		try_files {path} /index.html
+		file_server
+	}
+	log
+}

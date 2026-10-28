@@ -1,0 +1,161 @@
+#!/usr/bin/env python3
+"""LA: production rehearsal on this computer, before anything is bought or deployed.
+
+Runs the real API with NODE_ENV=production and launch settings, behind an HTTPS stand-in for the Caddy proxy that adds
+the exact security headers from deploy/Caddyfile, serves the production website build and the portal build on two host
+names (poshtiban.localhost and portal.poshtiban.localhost, which resolve to this machine), and walks a customer:
+website request with an SMS code -> tracking -> the same sign-in on the portal sub-domain. The SMS provider is answered
+inside the rehearsal process (tools/ops/rehearsal_sms.mjs); nothing leaves the machine. Uses the TEST database.
+
+Also checks: the API refuses to start in production with a setting missing; no security-policy (CSP) violation or page
+error on either site; the security headers arrive; the session cookie is Secure and set for the parent domain.
+
+Usage (repo root, PostgreSQL running, backend/.env with TEST_DATABASE_URL): python3 tools/ops/rehearse_production.py"""
+import asyncio, json, os, re, secrets, subprocess, sys, tempfile, time, urllib.error, urllib.request, ssl
+from pathlib import Path
+from playwright.async_api import async_playwright
+
+ROOT = Path(__file__).resolve().parents[2]
+BACKEND, PORTAL = ROOT / "backend", ROOT / "portal"
+PORT, SITE, PORTAL_HOST = 8443, "poshtiban.localhost", "portal.poshtiban.localhost"   # *.localhost = this machine
+SITE_URL, PORTAL_URL = f"https://{SITE}:{PORT}", f"https://{PORTAL_HOST}:{PORT}"
+PHONE = "0912" + str(secrets.randbelow(10_000_000)).zfill(7)
+
+
+def env_file(path):
+    out = {}
+    for line in Path(path).read_text().splitlines():
+        m = re.match(r"\s*([A-Z_]+)=(.*)", line)
+        if m: out[m[1]] = m[2].strip()
+    return out
+
+
+def caddy_headers():
+    """The header values in deploy/Caddyfile: the (security) block and each site's Content-Security-Policy."""
+    text = (ROOT / "deploy/Caddyfile").read_text()
+    sec = re.search(r"\(security\) \{\s*header \{(.*?)\n\t\}", text, re.S)[1]
+    common = {m[1]: m[2] for m in re.finditer(r'^\t\t([A-Za-z-]+) "([^"]*)"', sec, re.M)}
+    csp = re.findall(r'header Content-Security-Policy "([^"]*)"', text)
+    assert len(csp) == 2 and common, "Caddyfile headers not found"
+    return {"common": common, "site": csp[0], "portal": csp[1]}
+
+
+def run(cmd, cwd, env=None):
+    r = subprocess.run(cmd, cwd=cwd, env={**os.environ, **(env or {})}, capture_output=True, text=True)
+    if r.returncode != 0:
+        raise SystemExit(f"FAIL {' '.join(cmd)}:\n{r.stdout[-800:]}\n{r.stderr[-800:]}")
+    return r
+
+
+def wait_url(url, ctx=None, seconds=40):
+    opener = urllib.request.build_opener(urllib.request.ProxyHandler({}), urllib.request.HTTPSHandler(context=ctx))   # local: no proxy
+    end = time.time() + seconds
+    while time.time() < end:
+        try:
+            opener.open(url, timeout=2); return True
+        except urllib.error.HTTPError:
+            return True   # it answered
+        except Exception:
+            time.sleep(0.5)
+    return False
+
+
+async def main():
+    bad, notes = [], []
+    tmp = Path(tempfile.mkdtemp(prefix="rehearsal-"))
+    local = env_file(BACKEND / ".env")
+    db = local["TEST_DATABASE_URL"]
+    # builds: website (production), portal, API
+    run([sys.executable, "tools/ops/assemble_offline.py"], ROOT, {"POSHTIBAN_BUILD_MODE": "production",
+        "POSHTIBAN_OUT": str(tmp / "site/index.html"), "POSHTIBAN_PORTAL_BASE": PORTAL_URL})
+    run(["npm", "run", "build"], PORTAL)
+    run(["npm", "run", "build"], BACKEND)
+    run(["npx", "prisma", "migrate", "deploy"], BACKEND, {"DATABASE_URL": db})
+    # a self-signed certificate for both names (rehearsal only; online, Caddy gets real certificates)
+    run(["openssl", "req", "-x509", "-newkey", "rsa:2048", "-nodes", "-days", "1", "-subj", f"/CN={SITE}",
+         "-addext", f"subjectAltName=DNS:{SITE},DNS:{PORTAL_HOST}", "-keyout", str(tmp / "key.pem"), "-out", str(tmp / "cert.pem")], ROOT)
+
+    launch = {"NODE_ENV": "production", "DATABASE_URL": db, "BETTER_AUTH_SECRET": secrets.token_urlsafe(32),
+              "BETTER_AUTH_URL": SITE_URL, "TRUSTED_ORIGINS": f"{SITE_URL},{PORTAL_URL}", "PORTAL_URL": PORTAL_URL,
+              "TRUST_PROXY": "loopback", "COOKIE_DOMAIN": SITE, "SMS_PROVIDER": "kavenegar", "SMS_API_KEY": "REHEARSAL",
+              "SMS_TEMPLATE": "rehearsal", "SMTP_URL": "smtp://127.0.0.1:2525", "SMTP_FROM": "Poshtiban PC <no-reply@poshtiban.localhost>",
+              "STORAGE_DIR": str(tmp / "private"), "PORT": "3000"}
+    # 1) half-configured: the API must refuse to start
+    r = subprocess.run(["node", "dist/main.js"], cwd=BACKEND, env={**os.environ, **launch, "SMS_PROVIDER": "outbox", "TRUST_PROXY": ""},
+                       capture_output=True, text=True, timeout=60)
+    if r.returncode == 0 or "SMS_PROVIDER" not in r.stderr or "TRUST_PROXY" not in r.stderr:
+        bad.append(f"half-configured API did not refuse to start: exit {r.returncode} {r.stderr[-300:]!r}")
+    # 2) the full launch settings
+    sms_log = tmp / "sms.jsonl"; sms_log.touch()
+    api = subprocess.Popen(["node", "--import", str(ROOT / "tools/ops/rehearsal_sms.mjs"), "dist/main.js"], cwd=BACKEND,
+                           env={**os.environ, **launch, "REHEARSAL_SMS_LOG": str(sms_log)}, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+    proxy = subprocess.Popen(["node", str(ROOT / "tools/ops/rehearsal_proxy.mjs"), str(PORT), str(tmp / "cert.pem"), str(tmp / "key.pem"),
+                              str(tmp / "site"), str(PORTAL / "dist"), SITE, PORTAL_HOST], env={**os.environ, "REHEARSAL_HEADERS": json.dumps(caddy_headers())})
+    try:
+        insecure = ssl.create_default_context(); insecure.check_hostname = False; insecure.verify_mode = ssl.CERT_NONE
+        if not wait_url(f"https://127.0.0.1:{PORT}/", insecure): bad.append("rehearsal proxy did not start")
+        if not wait_url("http://127.0.0.1:3000/api/health"):
+            raise SystemExit("FAIL: the API did not start:\n" + api.stdout.read()[-800:] if api.poll() is not None else "FAIL: API not answering")
+        async with async_playwright() as p:
+            b = await p.chromium.launch(args=["--no-proxy-server"])
+            ctx = await b.new_context(ignore_https_errors=True, viewport={"width": 1280, "height": 900})
+            errs = []
+            async def watch(pg):
+                pg.on("pageerror", lambda e: errs.append(f"pageerror {e}"))
+                pg.on("console", lambda m: errs.append(f"console {m.text}") if m.type == "error" else None)
+            pg = await ctx.new_page(); await watch(pg)
+            resp = await pg.goto(SITE_URL + "/", wait_until="load"); await pg.wait_for_timeout(800)
+            h = resp.headers
+            for k in ("strict-transport-security", "content-security-policy", "x-frame-options", "x-content-type-options", "referrer-policy"):
+                if k not in h: bad.append(f"website header missing: {k}")
+            # a remote request as a new customer
+            await pg.evaluate("""phone => { openRemoteModal(); document.getElementById('remoteNameInput').value = 'مشتری تمرین';
+                document.getElementById('remotePhoneInput').value = phone; document.getElementById('remoteProblemInput').value = 'تمرین راه‌اندازی';
+                document.getElementById('remoteConsentCheck').checked = true; }""", PHONE)
+            await pg.click("#remoteSubmitBtn")
+            await pg.wait_for_selector("#phoneCodeModal:not(.hidden)", state="attached", timeout=15000)   # selectors: the CSP blocks eval-based waits
+            for _ in range(40):
+                lines = [json.loads(l) for l in sms_log.read_text().splitlines() if l.strip()]
+                if lines: break
+                await pg.wait_for_timeout(250)
+            if not lines or lines[-1]["to"] != PHONE: bad.append(f"SMS provider not called for the number: {lines}")
+            await pg.fill("#phoneCodeInput", lines[-1]["code"] if lines else "000000")
+            await pg.click("#phoneCodeSubmit")
+            await pg.wait_for_selector("#remoteSuccessView:not(.hidden)", state="attached", timeout=15000)
+            code = (await pg.text_content("#remoteSuccessCode")).strip()
+            if not re.fullmatch(r"PC-[A-Z0-9]{6}", code): bad.append(f"no tracking code: {code!r}")
+            cookies = await ctx.cookies(SITE_URL)
+            sess = [c for c in cookies if "session_token" in c["name"]]
+            if not sess or not sess[0]["secure"] or sess[0]["domain"].lstrip(".") != SITE: bad.append(f"session cookie: {sess}")
+            # tracking
+            await pg.evaluate("closeRemoteModal()")
+            await pg.evaluate("c => { openTrackingModal(); document.getElementById('trackingSearchInput').value = c; }", code)
+            await pg.fill("#trackingLast4Input", PHONE[-4:])
+            await pg.evaluate("searchTrackingTicket()")
+            await pg.wait_for_selector("#trackingResultCard:not(.hidden)", state="attached", timeout=10000)
+            # the same sign-in on the portal sub-domain
+            pp = await ctx.new_page(); await watch(pp)
+            presp = await pp.goto(PORTAL_URL + "/customer", wait_until="load")
+            if "content-security-policy" not in presp.headers: bad.append("portal CSP header missing")
+            try:
+                await pp.wait_for_selector(f"text={code}", timeout=15000)
+            except Exception:
+                bad.append(f"portal did not show {code} with the website's sign-in: {(await pp.text_content('body'))[:200]!r}")
+            await b.close()
+        csp = [e for e in errs if "Content Security Policy" in e or "Refused to" in e]
+        # the first request answers 401 PHONE_CODE_REQUIRED by design (the page then asks for the SMS code)
+        other = [e for e in errs if e not in csp and "favicon" not in e and "status of 401" not in e]
+        if csp: bad.append(f"security-policy violations: {csp[:5]}")
+        if other: bad.append(f"page errors: {other[:5]}")
+        notes.append(f"request {code} made and tracked; portal showed it on the sub-domain")
+    finally:
+        for proc in (proxy, api):
+            proc.terminate()
+            try: proc.wait(timeout=10)
+            except Exception: proc.kill()
+    print("\n".join(notes))
+    print("REHEARSAL: PASS" if not bad else "REHEARSAL: FAIL\n- " + "\n- ".join(bad))
+    sys.exit(1 if bad else 0)
+
+
+asyncio.run(main())
