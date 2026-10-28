@@ -61,6 +61,9 @@ jobs:
       - name: Built-in guide tests
         run: python tools/test_ai_guide.py
 
+      - name: Production website build
+        run: python tools/test_production_build.py
+
       - name: Run the browser regression audit
         run: python tools/audit.py
 

@@ -26,6 +26,8 @@ export const config = {
   portalUrl: process.env.PORTAL_URL ?? "http://127.0.0.1:5173",
   // Online: the real website and portal addresses (TRUSTED_ORIGINS, comma-separated).
   trustedOrigins: list(process.env.TRUSTED_ORIGINS).length ? list(process.env.TRUSTED_ORIGINS) : ["http://127.0.0.1:8899", "http://127.0.0.1:5173"],
+  // Website on example.com and portal on portal.example.com: the parent domain, so one sign-in covers both.
+  cookieDomain: process.env.COOKIE_DOMAIN || undefined,
   // Behind a reverse proxy: Express "trust proxy" value (e.g. "loopback" when the proxy runs on the same machine).
   // Unset: the connection address is the visitor (no proxy), and a client-sent X-Forwarded-For is ignored.
   trustProxy: process.env.TRUST_PROXY || undefined,

@@ -8,6 +8,10 @@ Inputs :  پشتیبان_رایانه.html          (source of truth, edit this 
           assets/tailwind-frozen.css   (complete frozen Tailwind 3.4.17 build + gap-fill patch)
           assets/site.css              (R1 site styles: tokens + components; inlined after Tailwind)
 Output :  پیش‌نمایش_آفلاین.html          (generated — never edit by hand)
+
+Production (LA): POSHTIBAN_BUILD_MODE=production POSHTIBAN_PORTAL_BASE=https://portal.<domain> [POSHTIBAN_OUT=dist/site/index.html]
+          The same single file for the real site: the site's own title, the API on the same origin, the portal address,
+          no script or stylesheet from another site, photo text reading (CDN OCR) switched off.
 """
 import json
 import os
@@ -17,7 +21,8 @@ import re
 # next to the source of truth, so both stay easy to find)
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 MAIN_HTML_PATH = os.path.join(ROOT, "پشتیبان_رایانه.html")
-OFFLINE_HTML_PATH = os.path.join(ROOT, "پیش‌نمایش_آفلاین.html")
+PRODUCTION = os.environ.get("POSHTIBAN_BUILD_MODE") == "production"
+OFFLINE_HTML_PATH = os.environ.get("POSHTIBAN_OUT") or os.path.join(ROOT, "dist/site/index.html" if PRODUCTION else "پیش‌نمایش_آفلاین.html")
 FONTS_CSS_PATH = os.path.join(ROOT, "assets/vazirmatn-inlined.css")
 FROZEN_CSS_PATH = os.path.join(ROOT, "assets/tailwind-frozen.css")
 SITE_CSS_PATH = os.path.join(ROOT, "assets/site.css")
@@ -72,18 +77,22 @@ for relative_path in LOCAL_JS_MODULES:
 
 # S5: optional API address for hosting elsewhere. Unset = the page uses its own origin over http(s)
 # (run-preview.sh forwards /api to the backend) and makes no request when opened as a file.
-API_BASE = os.environ.get("POSHTIBAN_API_BASE")
+API_BASE = os.environ.get("POSHTIBAN_API_BASE", "" if PRODUCTION else None)
+PORTAL_BASE = os.environ.get("POSHTIBAN_PORTAL_BASE")
+if PRODUCTION and not (PORTAL_BASE and re.fullmatch(r"https://[A-Za-z0-9.\-]+(:\d+)?/?", PORTAL_BASE)):
+    raise ValueError("Production needs POSHTIBAN_PORTAL_BASE, the portal's https:// address (e.g. https://portal.example.com).")
 if API_BASE is not None:
     if not re.fullmatch(r"(https?://[A-Za-z0-9.\-:\[\]]+)?(/[A-Za-z0-9._~/\-]*)?", API_BASE):
         raise ValueError("POSHTIBAN_API_BASE must be empty, a path, or an http(s) origin with an optional path.")
+    page_config = {"apiBase": API_BASE.rstrip("/"), **({"portalBase": PORTAL_BASE.rstrip("/")} if PORTAL_BASE else {})}
     offline_html = offline_html.replace(
-        "<head>", "<head>\n<script>window.POSHTIBAN_CONFIG = " + json.dumps({"apiBase": API_BASE.rstrip("/")}) + ";</script>", 1)
+        "<head>", "<head>\n<script>window.POSHTIBAN_CONFIG = " + json.dumps(page_config) + ";</script>", 1)
 
 # retitle for the offline build (regex: the source title may change as positioning evolves)
 offline_html, n_titles = re.subn(
     r"<title>.*?</title>",
     "<title>پیش‌نمایش آفلاین | پشتیبان پی‌سی (نسخه تک‌فایلی بدون اینترنت)</title>",
-    offline_html, count=1)
+    offline_html, count=1) if not PRODUCTION else (offline_html, 1)
 if n_titles != 1:
     raise ValueError("Could not retitle the offline build (no <title> found).")
 
@@ -98,17 +107,20 @@ if head_close == -1:
 
 offline_html = (
     offline_html[:head_close]
-    + "\n  <meta name=\"poshtiban-build-mode\" content=\"offline-preview\">\n"
+    + f"\n  <meta name=\"poshtiban-build-mode\" content=\"{'production' if PRODUCTION else 'offline-preview'}\">\n"
     + f"  <style id=\"frozen-tailwind\">\n{frozen_css}\n  </style>\n"
     + f"  <style id=\"site-css\">\n{site_css}\n  </style>\n"
     + offline_html[head_close:]
 )
 
-if '<meta name="poshtiban-build-mode" content="offline-preview">' not in offline_html:
+if f'<meta name="poshtiban-build-mode" content="{"production" if PRODUCTION else "offline-preview"}">' not in offline_html:
     raise ValueError("Offline preview build-mode marker is missing.")
+if re.search(r'<link[^>]*rel=["\']stylesheet["\'][^>]*href=["\']https?:', offline_html, re.I):
+    raise ValueError("The built page must not load a stylesheet from another site.")
 if re.search(r'<script[^>]*src=', offline_html, re.I):
     raise ValueError("Offline preview must not include an external script tag; local modules must be bundled inline.")
 
+os.makedirs(os.path.dirname(os.path.abspath(OFFLINE_HTML_PATH)), exist_ok=True)
 with open(OFFLINE_HTML_PATH, "w", encoding="utf-8") as f:
     f.write(offline_html)
 
@@ -152,7 +164,7 @@ missing = sorted(t for t in tokens
                  if t not in own and t not in HOOKS and utility.match(t)
                  and ('.' + t) not in inline_css)
 
-print(f"Packaged پیش‌نمایش_آفلاین.html successfully! ({len(offline_html)} chars, {os.path.getsize(OFFLINE_HTML_PATH)} bytes)")
+print(f"Packaged {os.path.relpath(OFFLINE_HTML_PATH, ROOT)} successfully! ({len(offline_html)} chars, {os.path.getsize(OFFLINE_HTML_PATH)} bytes)")
 if missing:
     print(f"⚠️  {len(missing)} class(es) used by the page have no CSS rule: {missing[:20]}")
     raise SystemExit(1)

@@ -83,6 +83,8 @@ npm-debug.log*
 !/tools/patches/patch_ai2_image.py
 !/tools/patches/patch_ai2_fix.py
 !/tools/patches/patch_ai2_names.py
+!/tools/patches/patch_la_retry.py
+!/tools/patches/patch_la_build.py
 # Screenshot helpers: only the R1 ones are published
 /tools/shots/*
 !/tools/shots/shots_r1a.py
@@ -108,3 +110,4 @@ npm-debug.log*
 /backups/
 /backend/storage/
 /portal/dist/
+/dist/

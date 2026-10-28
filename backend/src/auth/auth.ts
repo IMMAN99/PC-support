@@ -70,7 +70,10 @@ export const auth = betterAuth({
     enabled: config.authRateLimit, window: 60, max: 30,
     customRules: { "/phone-number/send-otp": { window: 3600, max: config.customerCodesPerIpPerHour } },
   },
-  advanced: { ipAddress: { ipAddressHeaders: ["x-forwarded-for"] } }, // set from the socket in setup-app.ts
+  advanced: {
+    ipAddress: { ipAddressHeaders: ["x-forwarded-for"] }, // set from the socket in setup-app.ts
+    ...(config.cookieDomain ? { crossSubDomainCookies: { enabled: true, domain: config.cookieDomain } } : {}),
+  },
   plugins: [
     // System roles: "admin" and "technician" (new accounts default to technician).
     admin({ defaultRole: "technician", adminRoles: ["admin"] }),

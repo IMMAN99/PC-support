@@ -2714,6 +2714,10 @@
       if (isOfflinePreviewBuild()) {
         return Promise.reject(new Error("OCR_OFFLINE_UNAVAILABLE"));
       }
+      // LA (W1-18): the real site loads no script from another site; photo text reading stays off there
+      if (document.querySelector('meta[name="poshtiban-build-mode"]')?.content === "production") {
+        return Promise.reject(new Error("OCR_DISABLED"));
+      }
       if (window.Tesseract && typeof window.Tesseract.recognize === "function") {
         return Promise.resolve(window.Tesseract);
       }
@@ -2979,6 +2983,8 @@
           const detail =
             ocrError.message === 'OCR_OFFLINE_UNAVAILABLE'
               ? 'OCR در پیش‌نمایش آفلاین در دسترس نیست؛ متن Stop Code را دستی وارد کنید.'
+              : ocrError.message === 'OCR_DISABLED'
+              ? 'خواندن خودکار متن عکس در سایت فعال نیست؛ متن Stop Code را در توضیحات بنویس.'
               : ocrError.message === 'OCR_LIBRARY_LOAD_FAILED'
                 ? 'کتابخانهٔ OCR بارگذاری نشد؛ اتصال اینترنت را بررسی کنید یا متن خطا را دستی وارد کنید.'
                 : 'خواندن خودکار متن تصویر ممکن نشد؛ لطفاً متن Stop Code را در توضیحات بنویسید.';
@@ -4499,8 +4505,16 @@
     }
 
     let lastSubmittedLast4 = '';
+    // The same form content sent again after a failure keeps its key, so the server returns the request it already
+    // made (the answer may have been lost on a slow line); a new form fill gets a new key.
+    let pendingRequestKey = null;
+    const newRequestKey = () => (window.crypto && crypto.randomUUID) ? crypto.randomUUID()
+      : 'k' + Date.now().toString(36) + Math.random().toString(36).slice(2, 12);
     async function submitServiceRequest(body) {
       if (API_BASE === null) return { ok: false, message: SUBMIT_ERRORS.unreachable };
+      const sig = JSON.stringify(body);
+      if (!pendingRequestKey || pendingRequestKey.sig !== sig) pendingRequestKey = { sig, key: newRequestKey() };
+      body = Object.assign({}, body, { clientKey: pendingRequestKey.key });
       let newPanel = false;
       try {
         // W1-1: post first; the server asks for a code (401) only when this browser is not signed in. The page's own
@@ -4515,6 +4529,7 @@
           r = await apiCall('/api/requests', body);
         }
         if (r.status === 201 && r.data && /^PC-[A-Z0-9]{6}$/.test(r.data.code)) {
+          pendingRequestKey = null;
           if (!customerSession) await loadCustomerSession();   // signed in elsewhere: the server filed it under that number
           lastSubmittedLast4 = (customerSession ? customerSession.phone : body.phone).slice(-4);
           return { ok: true, code: r.data.code, newPanel };
