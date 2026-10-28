@@ -19,10 +19,12 @@ export function setupApp(app: INestApplication) {
     }
     next();
   });
-  // Better Auth's rate limiter reads the client IP from a header. We overwrite it with the real socket
-  // address on every request, so a client cannot choose its own value (no reverse proxy in this setup).
+  // Better Auth's rate limiter reads the client IP from a header. We overwrite it on every request, so a client
+  // cannot choose its own value: the socket address, or behind a trusted proxy (TRUST_PROXY) the address the proxy
+  // passed on, as Express resolves it into req.ip. Nest's throttler and the audit log use req.ip too.
+  if (config.trustProxy) app.getHttpAdapter().getInstance().set("trust proxy", config.trustProxy);
   app.use((req: Request, _res: Response, next: NextFunction) => {
-    req.headers["x-forwarded-for"] = req.socket.remoteAddress ?? "";
+    req.headers["x-forwarded-for"] = (config.trustProxy ? req.ip : req.socket.remoteAddress) ?? "";
     next();
   });
 }

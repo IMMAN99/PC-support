@@ -1,11 +1,18 @@
 import "reflect-metadata";
 import { NestFactory } from "@nestjs/core";
 import { AppModule } from "./app.module.js";
-import { config } from "./config.js";
+import { config, productionProblems } from "./config.js";
 import { setupApp } from "./setup-app.js";
 import { eraseInactiveCustomers, eraseOldRequests, runRetention } from "./retention/retention.js";
 
 async function bootstrap() {
+  if (process.env.NODE_ENV === "production") {
+    const problems = productionProblems(config);
+    if (problems.length) {
+      console.error("Refusing to start in production:\n- " + problems.join("\n- "));
+      process.exit(1);
+    }
+  }
   // bodyParser off: Better Auth reads the raw body; the auth module re-adds parsers for other routes.
   const app = await NestFactory.create(AppModule, { bodyParser: false });
   setupApp(app);

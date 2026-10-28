@@ -8,6 +8,7 @@ function required(name: string): string {
 }
 
 const secret = required("BETTER_AUTH_SECRET");
+const list = (v: string | undefined) => (v ?? "").split(",").map((x) => x.trim()).filter(Boolean);
 if (secret.length < 32) throw new Error("BETTER_AUTH_SECRET must be at least 32 characters");
 
 export const config = {
@@ -23,7 +24,15 @@ export const config = {
   customerCodesPerIpPerHour: 10,
   // Local addresses of the public site and the portal (plan §4).
   portalUrl: process.env.PORTAL_URL ?? "http://127.0.0.1:5173",
-  trustedOrigins: ["http://127.0.0.1:8899", "http://127.0.0.1:5173"],
+  // Online: the real website and portal addresses (TRUSTED_ORIGINS, comma-separated).
+  trustedOrigins: list(process.env.TRUSTED_ORIGINS).length ? list(process.env.TRUSTED_ORIGINS) : ["http://127.0.0.1:8899", "http://127.0.0.1:5173"],
+  // Behind a reverse proxy: Express "trust proxy" value (e.g. "loopback" when the proxy runs on the same machine).
+  // Unset: the connection address is the visitor (no proxy), and a client-sent X-Forwarded-For is ignored.
+  trustProxy: process.env.TRUST_PROXY || undefined,
+  // Where SMS codes go: "outbox" (development: stored, never sent) or a provider in src/messaging/sms.ts.
+  smsProvider: process.env.SMS_PROVIDER ?? "outbox",
+  // Email (technician verification, password reset): smtp:// or smtps:// URL; empty = development outbox.
+  smtpUrl: process.env.SMTP_URL ?? "",
   // Private documents: outside any served folder (git-ignored).
   storageDir: process.env.STORAGE_DIR ?? "storage/private",
   policiesDir: process.env.POLICIES_DIR ?? "../policies",
@@ -38,3 +47,17 @@ export const config = {
   unclaimedAlertMinutes: 15,
   presenceFreshSeconds: 120, // Q-S5-1: no heartbeat for 2 minutes = not online
 };
+
+/** What must be set before the API may run online (main.ts refuses to start in production otherwise). */
+export function productionProblems(c: typeof config): string[] {
+  const p: string[] = [];
+  const https = (u: string) => u.startsWith("https://");
+  if (c.isDev) p.push("NODE_ENV must be production (development shows test messages)");
+  if (!https(c.baseUrl)) p.push("BETTER_AUTH_URL must be the site's https:// address");
+  if (!c.trustedOrigins.length || !c.trustedOrigins.every(https)) p.push("TRUSTED_ORIGINS must list the https:// website and portal addresses");
+  if (!https(c.portalUrl)) p.push("PORTAL_URL must be the portal's https:// address");
+  if (!c.trustProxy) p.push("TRUST_PROXY must be set when the API runs behind the reverse proxy (e.g. loopback)");
+  if (c.smsProvider === "outbox") p.push("SMS_PROVIDER must be a real SMS provider (codes would never reach customers)");
+  if (!/^smtps?:\/\//.test(c.smtpUrl)) p.push("SMTP_URL must be set (technician email verification and password reset)");
+  return p;
+}
