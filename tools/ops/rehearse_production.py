@@ -80,11 +80,15 @@ async def main():
               "TRUST_PROXY": "loopback", "COOKIE_DOMAIN": SITE, "SMS_PROVIDER": "kavenegar", "SMS_API_KEY": "REHEARSAL",
               "SMS_TEMPLATE": "rehearsal", "SMTP_URL": "smtp://127.0.0.1:2525", "SMTP_FROM": "Poshtiban PC <no-reply@poshtiban.localhost>",
               "STORAGE_DIR": str(tmp / "private"), "PORT": "3000"}
-    # 1) half-configured: the API must refuse to start
-    r = subprocess.run(["node", "dist/main.js"], cwd=BACKEND, env={**os.environ, **launch, "SMS_PROVIDER": "outbox", "TRUST_PROXY": ""},
-                       capture_output=True, text=True, timeout=60)
-    if r.returncode == 0 or "SMS_PROVIDER" not in r.stderr or "TRUST_PROXY" not in r.stderr:
-        bad.append(f"half-configured API did not refuse to start: exit {r.returncode} {r.stderr[-300:]!r}")
+    # 1) half-configured: the API must refuse to start, also when NODE_ENV is missing
+    for node_env in ("production", ""):
+        try:
+            r = subprocess.run(["node", "dist/main.js"], cwd=BACKEND, env={**os.environ, **launch, "NODE_ENV": node_env, "SMS_PROVIDER": "outbox", "TRUST_PROXY": ""},
+                               capture_output=True, text=True, timeout=60)
+        except subprocess.TimeoutExpired:
+            r = subprocess.CompletedProcess([], 0, "", "it started and kept running")
+        if r.returncode == 0 or "SMS_PROVIDER" not in r.stderr or "TRUST_PROXY" not in r.stderr:
+            bad.append(f"half-configured API (NODE_ENV={node_env!r}) did not refuse to start: exit {r.returncode} {r.stderr[-300:]!r}")
     # 2) the full launch settings
     sms_log = tmp / "sms.jsonl"; sms_log.touch()
     api = subprocess.Popen(["node", "--import", str(ROOT / "tools/ops/rehearsal_sms.mjs"), "dist/main.js"], cwd=BACKEND,

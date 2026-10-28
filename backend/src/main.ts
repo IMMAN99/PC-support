@@ -6,7 +6,8 @@ import { setupApp } from "./setup-app.js";
 import { eraseInactiveCustomers, eraseOldRequests, runRetention } from "./retention/retention.js";
 
 async function bootstrap() {
-  if (process.env.NODE_ENV === "production") {
+  // Anything but development is treated as online, so a missing NODE_ENV can't skip the launch checks.
+  if (!config.isDev) {
     const problems = productionProblems(config);
     if (problems.length) {
       console.error("Refusing to start in production:\n- " + problems.join("\n- "));
