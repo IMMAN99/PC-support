@@ -2615,7 +2615,85 @@
       });
     }
 
+    /* QA-4 (U-01): prices — the one place to change them. creditToman is the value of one credit (about one minute of a
+       technician's work); every Toman figure on the page is computed from it.
+       Research 2026-10-29 (Iran first): the 1405 national ICT tariff base is 595,000 Toman per person-hour before role
+       coefficients; Tehran market remote support 350–500k Toman for the first hour; software install 100–300k, driver fixes
+       200–500k, Windows install 400–850k, on-site visit and diagnosis 360k (tariff); home support subscriptions 1.2–3.5M and
+       office support 3–20M Toman a month. Abroad, remote help is roughly $50–200 an hour. At 7,000 Toman a credit, an hour of
+       remote work is 420,000 Toman: inside the market range and below the tariff base, so the free diagnosis + fixed price
+       per job stays competitive. Job sizes in credits are the approved examples of the money rules (Part A). */
+    const PRICING = {
+      creditToman: 7000,
+      freeDiagnosisMinutes: 15,
+      custom: { min: 30, max: 3000 },
+      volumeDiscount: [{ from: 900, off: 10 }, { from: 300, off: 5 }],   // percent off bought credits, largest first
+      packs: [60, 300, 900],
+      planDiscount: 15,                                                   // monthly plans: percent off their credits
+      plans: [
+        { name: 'خانگی', credits: 300, who: 'تا ۲ رایانه در خانه' },
+        { name: 'دفتر', credits: 900, who: 'تا ۱۰ رایانه، یک حساب', featured: true },
+        { name: 'دفتر پیشرفته', credits: 3000, who: 'تا ۱۰ رایانه، کار بیشتر هر ماه' }
+      ],
+      planPerks: ['بررسی اولیهٔ رایگان در هر درخواست برای رایانه‌های ثبت‌شده', 'نوبت جلوتر در صف درخواست‌ها'],
+      jobs: [
+        ['نصب یا راه‌اندازی یک نرم‌افزار', 30],
+        ['رفع مشکل درایور یا چاپگر', 30],
+        ['ویروس‌زدایی و پاک‌سازی سیستم', 60],
+        ['نصب ویندوز و درایورها (در دفتر)', 90],
+        ['آمدن کارشناس به محل تو (جدا از هزینهٔ کار)', 50]
+      ]   // the urgent option (Part C) is not built yet, so it has no price here
+    };
+    const roundToman = t => Math.round(t / 1000) * 1000;
+    function creditsPrice(credits) {
+      const tier = PRICING.volumeDiscount.find(d => credits >= d.from);
+      const off = tier ? tier.off : 0;
+      return { toman: roundToman(credits * PRICING.creditToman * (100 - off) / 100), off };
+    }
+    const planPrice = credits => roundToman(credits * PRICING.creditToman * (100 - PRICING.planDiscount) / 100);
+    const latinDigits = s => String(s).replace(/[۰-۹]/g, d => '۰۱۲۳۴۵۶۷۸۹'.indexOf(d)).replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d));
+
+    function updateCreditCalc() {
+      const input = document.getElementById('creditCalcInput');
+      const out = document.getElementById('creditCalcOut');
+      if (!input || !out) return;
+      const n = parseInt(latinDigits(input.value).replace(/[^0-9]/g, ''), 10);
+      const { min, max } = PRICING.custom;
+      if (!n || n < min || n > max) {
+        out.textContent = `عددی بین ${faNum(min)} و ${faNum(max)} بنویس`;
+        out.dataset.state = 'error';
+        return;
+      }
+      const p = creditsPrice(n);
+      out.textContent = `${faNum(p.toman)} تومان` + (p.off ? ` (${faNum(p.off)}٪ تخفیف)` : '');
+      out.dataset.state = 'ok';
+    }
+
+    function renderPricing() {
+      const P = PRICING;
+      document.querySelectorAll('[data-price="creditToman"]').forEach(el => { el.textContent = faNum(P.creditToman); });
+      document.querySelectorAll('[data-price="freeMinutes"]').forEach(el => { el.textContent = faNum(P.freeDiagnosisMinutes); });
+      document.querySelectorAll('[data-price="customRange"]').forEach(el => { el.textContent = `${faNum(P.custom.min)} تا ${faNum(P.custom.max)}`; });
+      const jobs = document.getElementById('priceJobs');
+      if (jobs) jobs.innerHTML = P.jobs.map(([name, c]) =>
+        `<tr><th scope="row">${mdEscape(name)}</th><td>${faNum(c)}</td><td>${faNum(roundToman(c * P.creditToman))}</td></tr>`).join('');
+      const packs = document.getElementById('pricePacks');
+      if (packs) packs.innerHTML = P.packs.map(c => {
+        const p = creditsPrice(c);
+        return `<div class="pp-pack"><b>${faNum(c)} اعتبار</b><span class="pp-price">${faNum(p.toman)} <small>تومان</small></span>`
+          + (p.off ? `<span class="pp-off">${faNum(p.off)}٪ تخفیف</span>` : '<span class="pp-off pp-off-none">بدون تخفیف</span>') + '</div>';
+      }).join('');
+      const plans = document.getElementById('pricePlans');
+      if (plans) plans.innerHTML = P.plans.map(pl =>
+        `<div class="pp-plan${pl.featured ? ' is-featured' : ''}"><span class="pp-plan-name">طرح ${mdEscape(pl.name)}</span>`
+        + `<span class="pp-price">${faNum(planPrice(pl.credits))} <small>تومان در ماه</small></span>`
+        + `<ul><li>${faNum(pl.credits)} اعتبار در ماه (حدود ${faNum(Math.round(pl.credits / 60))} ساعت کار)</li><li>${mdEscape(pl.who)}</li>`
+        + P.planPerks.map(x => `<li>${mdEscape(x)}</li>`).join('') + '</ul></div>').join('');
+      updateCreditCalc();
+    }
+
     function initR1Home() {
+      renderPricing();
       initDialogs();
       initTabs(document.getElementById('legalTabs'));
       legalFromHash();

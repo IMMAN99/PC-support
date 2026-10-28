@@ -122,7 +122,7 @@
   <!-- Brand Styling, iOS Auto-Zoom Fix, Scroll Prevention & Print Media Styles -->
   <style>
     /* S1: features without real terms yet (A-36, A-38). Markup and code kept; remove a selector to show it again. */
-    [data-feature="credits"], [data-feature="plans"], [data-feature="messengers"] { display: none !important; }
+    [data-feature="credits"], [data-feature="messengers"] { display: none !important; }
     html, body {
       font-family: 'Vazirmatn', system-ui, BlinkMacSystemFont, sans-serif;
       font-feature-settings: "ss01";
@@ -1063,88 +1063,43 @@
   </div>
   </section>
 
-  <!-- Care Plans Section -->
-  <section id="plans" data-feature="plans" class="py-20 max-w-5xl mx-auto px-4 sm:px-6">
-    <div class="text-center max-w-xl mx-auto mb-12 rise">
-      <span class="text-xs font-bold text-brand-blue uppercase">اطلاعات خدمات دوره‌ای</span>
-      <h2 class="text-2xl sm:text-3xl font-extrabold mt-1 text-brand-dark dark:text-white">اطلاعات خدمات دوره‌ای</h2>
-      <p class="text-xs sm:text-sm text-brand-gray mt-2">اطلاعات خدمات، شرایط و هزینه‌های دوره‌ای اعلام نشده است.</p>
+  <!-- QA-4 (U-01, owner request 2026-10-29): prices. Every Toman figure is computed in assets/js/site/app.js from
+       PRICING.creditToman (one place to change); the markup only holds the structure. -->
+  <section id="plans" class="pp-wrap pp-sec pp-rv" aria-labelledby="plansTitle">
+    <div class="pp-sec-head">
+      <div class="pp-sec-title">
+        <h2 id="plansTitle" class="pp-h2">قیمت‌ها و طرح‌ها</h2>
+        <p class="pp-sec-lead">بررسی اولیه تا <span data-price="freeMinutes"></span> دقیقه رایگان است. پیش از هر کار پولی قیمت را می‌گوییم و بی‌تأیید تو کاری انجام نمی‌دهیم. هزینه‌ها با «اعتبار» حساب می‌شود؛ هر اعتبار تقریباً یک دقیقه کار کارشناس است.</p>
+      </div>
+      <span class="pp-credit-rate">هر اعتبار = <b data-price="creditToman"></b> تومان</span>
     </div>
 
-    <div class="grid grid-cols-1 md:grid-cols-3 gap-6 rise-stagger">
-      
-      <!-- Plan 1 -->
-      <div class="bg-white dark:bg-brand-darkCard rounded-[28px] p-6 sm:p-8 border border-black/[0.08] dark:border-white/[0.08] shadow-sm flex flex-col justify-between">
-        <div>
-          <span class="text-xs font-bold text-brand-gray">گزینهٔ شخصی</span>
-          <h3 class="text-xl font-bold mt-1 text-brand-dark dark:text-white">طرح شخصی</h3>
-          <p class="text-xs text-brand-gray mt-2">شرایط و جزئیات این گزینه اعلام نشده است.</p>
-          <div class="mt-6 font-mono text-2xl font-black text-brand-dark dark:text-white plan-price-disclosure">
-            اعلام نشده <span class="text-xs font-normal text-brand-gray">قیمت و دورهٔ پرداخت اعلام نشده</span>
-          </div>
-          <ul class="mt-6 space-y-2.5 text-xs text-brand-gray">
-            <li class="flex items-center gap-2">• زمان پاسخ‌گویی اعلام نشده</li>
-            <li class="flex items-center gap-2">• <b class="text-brand-dark dark:text-white">میزان و شرایط اعتبار اعلام نشده</b></li>
-            <li class="flex items-center gap-2">• جزئیات خدمات اعلام نشده</li>
-            <li class="flex items-center gap-2">• تخفیف و شرایط خرید اعلام نشده</li>
-          </ul>
-        </div>
-        <button data-onclick="openBookingModal('ssd')" class="mt-8 w-full py-2.5 rounded-full bg-brand-lightGray dark:bg-neutral-800 hover:bg-neutral-200 dark:hover:bg-neutral-700 text-brand-dark dark:text-white text-xs font-bold transition">
-          مشاهدهٔ جزئیات اعلام‌نشده
-        </button>
+    <div class="pp-price-grid">
+      <div class="pp-price-card">
+        <h3>نمونهٔ کارها</h3>
+        <table class="pp-price-table">
+          <caption class="sr-only">قیمت نمونهٔ کارها به اعتبار و تومان</caption>
+          <thead><tr><th scope="col">کار</th><th scope="col">اعتبار</th><th scope="col">تومان</th></tr></thead>
+          <tbody id="priceJobs"></tbody>
+        </table>
+        <p class="pp-fine text-brand-gray">قیمت قطعه یا نرم‌افزاری که باید خریده شود جداست و پیش از خرید گفته می‌شود. اگر مشکل حل نشود، اعتبار برمی‌گردد.</p>
       </div>
 
-      <!-- Plan 2 (details unannounced) -->
-      <div class="bg-white dark:bg-brand-darkCard rounded-[28px] p-6 sm:p-8 border-2 border-brand-blue shadow-lg relative flex flex-col justify-between">
-        <span class="absolute -top-3 right-6 bg-brand-blue text-white text-[10px] font-bold px-3 py-0.5 rounded-full">
-          اطلاعات گزینهٔ حرفه‌ای
-        </span>
-        <div>
-          <span class="text-xs font-bold text-brand-blue">گزینهٔ حرفه‌ای</span>
-          <h3 class="text-xl font-bold mt-1 text-brand-dark dark:text-white">استفادهٔ حرفه‌ای</h3>
-          <p class="text-xs text-brand-gray mt-2">شرایط و جزئیات این گزینه اعلام نشده است.</p>
-          <div class="mt-6 font-mono text-2xl font-black text-brand-dark dark:text-white plan-price-disclosure">
-            اعلام نشده <span class="text-xs font-normal text-brand-gray">قیمت و دورهٔ پرداخت اعلام نشده</span>
-          </div>
-          <ul class="mt-6 space-y-2.5 text-xs text-brand-gray">
-            <li class="flex items-center gap-2">• <b class="text-brand-dark dark:text-white">میزان و شرایط اعتبار اعلام نشده</b> — شرایط زمان‌بندی اعلام نشده</li>
-            <li class="flex items-center gap-2">• خدمات دوره‌ای و هزینه اعلام نشده</li>
-            <li class="flex items-center gap-2">• جزئیات بررسی و پایش اعلام نشده</li>
-            <li class="flex items-center gap-2">• شرایط پذیرش حضوری اعلام نشده</li>
-          </ul>
+      <div class="pp-price-card">
+        <h3>خرید اعتبار</h3>
+        <div class="pp-packs" id="pricePacks"></div>
+        <label for="creditCalcInput" class="pp-calc-label">یا مقدار دلخواه (<span data-price="customRange"></span> اعتبار):</label>
+        <div class="pp-calc">
+          <input id="creditCalcInput" type="text" inputmode="numeric" autocomplete="off" dir="ltr" value="۱۲۰" data-oninput="updateCreditCalc()" aria-describedby="creditCalcOut">
+          <output id="creditCalcOut" for="creditCalcInput" aria-live="polite"></output>
         </div>
-        <button data-onclick="openBookingModal('thermal')" class="mt-8 w-full py-2.5 rounded-full bg-brand-blue hover:bg-brand-blueHover text-white text-xs font-bold transition shadow-sm">
-          جزئیات گزینهٔ حرفه‌ای اعلام نشده
-        </button>
+        <p class="pp-fine text-brand-gray">خرید آنلاین اعتبار با فعال شدن درگاه پرداخت باز می‌شود. اعتبار خریداری‌شده تا ۱۲ ماه قابل استفاده است. هیچ‌وقت مستقیم به کارشناس پول نده.</p>
       </div>
-
-      <!-- Plan 3 -->
-      <div class="bg-white dark:bg-brand-darkCard rounded-[28px] p-6 sm:p-8 border border-black/[0.08] dark:border-white/[0.08] shadow-sm flex flex-col justify-between">
-        <div>
-          <span class="text-xs font-bold text-brand-gray">گزینهٔ سازمانی</span>
-          <h3 class="text-xl font-bold mt-1 text-brand-dark dark:text-white">استفادهٔ سازمانی</h3>
-          <p class="text-xs text-brand-gray mt-2">دامنهٔ خدمات سازمانی و تعداد دستگاه‌های قابل پوشش اعلام نشده است.</p>
-          <div class="mt-6 font-mono text-2xl font-black text-brand-dark dark:text-white plan-price-disclosure">
-            شرایط قرارداد اعلام نشده <span class="text-xs font-normal text-brand-gray">قیمت و دورهٔ پرداخت اعلام نشده</span>
-          </div>
-          <ul class="mt-6 space-y-2.5 text-xs text-brand-gray">
-            <li class="flex items-center gap-2">• <b class="text-brand-dark dark:text-white">میزان و شرایط اعتبار اعلام نشده</b></li>
-            <li class="flex items-center gap-2">• زمان پاسخ‌گویی و دامنهٔ خدمت اعلام نشده</li>
-            <li class="flex items-center gap-2">• امکان ارائهٔ خدمت حضوری اعلام نشده</li>
-            <li class="flex items-center gap-2">• جزئیات پایش و پشتیبان‌گیری اعلام نشده</li>
-            <li class="flex items-center gap-2">• شرایط قرارداد و گزارش‌دهی اعلام نشده</li>
-          </ul>
-        </div>
-        <button data-onclick="openBookingModal('mobo')" class="mt-8 w-full py-2.5 rounded-full bg-brand-lightGray dark:bg-neutral-800 hover:bg-neutral-200 dark:hover:bg-neutral-700 text-brand-dark dark:text-white text-xs font-bold transition">
-          اطلاعات خدمات سازمانی
-        </button>
-      </div>
-
     </div>
 
-    <p class="text-[11px] text-brand-gray text-center mt-6 leading-relaxed">
-      شرایط قیمت، پرداخت و اعتبار این گزینه‌ها اعلام نشده است. برای اطلاعات قطعی، جزئیات را پیش از هر سفارش دریافت کنید.
-    </p>
+    <h3 class="pp-plans-title">طرح‌های ماهانه برای خانه و دفتر</h3>
+    <div class="pp-plans grid" id="pricePlans"></div>
+    <p class="pp-fine text-brand-gray">اعتبار ماهانهٔ طرح پیش از اعتبار خریداری‌شده مصرف می‌شود و در پایان همان ماه تمام می‌شود. تمدید دستی است. برای ثبت طرح با دفتر تماس بگیر: <a href="tel:+982188972211" dir="ltr">۰۲۱-۸۸۹۷۲۲۱۱</a></p>
   </section>
 
   <!-- R1 office (blend): card + map drawing, office/visit switch, tap-to-call, booking, warranty note -->
@@ -1191,8 +1146,8 @@
         <h2 id="faqTitle" class="pp-h2">پرسش‌های متداول</h2>
         <p class="pp-sec-lead">جواب سؤال‌هایی که بیشتر از ما می‌پرسند.</p>
         <div class="pp-filters" role="group" aria-label="دسته‌بندی پرسش‌ها" id="faqFilters">
-          <button type="button" class="pp-filter" data-cat="all" aria-pressed="true" data-onclick="faqFilter('all')">همه <span>۶</span></button>
-          <button type="button" class="pp-filter" data-cat="remote" aria-pressed="false" data-onclick="faqFilter('remote')">ریموت <span>۲</span></button>
+          <button type="button" class="pp-filter" data-cat="all" aria-pressed="true" data-onclick="faqFilter('all')">همه <span>۷</span></button>
+          <button type="button" class="pp-filter" data-cat="remote" aria-pressed="false" data-onclick="faqFilter('remote')">ریموت <span>۳</span></button>
           <button type="button" class="pp-filter" data-cat="ai" aria-pressed="false" data-onclick="faqFilter('ai')">عیب‌یاب هوشمند <span>۱</span></button>
           <button type="button" class="pp-filter" data-cat="repair" aria-pressed="false" data-onclick="faqFilter('repair')">تعمیر و قطعه <span>۳</span></button>
         </div>
@@ -1215,16 +1170,20 @@
           <button type="button" class="pp-faq-q" data-onclick="toggleFaq(this)" aria-expanded="false" aria-controls="faqAnswer6"><span class="pp-faq-num">۳</span><span>موقع اتصال از راه دور، چطور امن بمانم؟</span><span class="faq-icon" aria-hidden="true">+</span></button>
           <div id="faqAnswer6" class="faq-answer pp-faq-a hidden">AnyDesk یا درسان‌دسک را فقط از سایت رسمی‌اش دانلود کن، کد یک‌بارمصرف را فقط به کارشناس ما بگو و آخر کار اتصال را قطع کن. کارشناس ما هیچ‌وقت رمز ویندوز یا رمز بانکی‌ات را نمی‌خواهد.<div class="pp-dl-row"><a class="pp-dl" href="https://anydesk.com/en/all-platforms" target="_blank" rel="noopener noreferrer">دانلود AnyDesk<span class="sr-only"> (در صفحهٔ تازه باز می‌شود)</span></a><a class="pp-dl" href="https://dorsandesk.ir/" target="_blank" rel="noopener noreferrer">دانلود درسان‌دسک<span class="sr-only"> (در صفحهٔ تازه باز می‌شود)</span></a></div></div>
         </div>
+        <div class="pp-faq-item" data-cat="remote">
+          <button type="button" class="pp-faq-q" data-onclick="toggleFaq(this)" aria-expanded="false" aria-controls="faqAnswer7"><span class="pp-faq-num">۴</span><span>پشتیبانی ریموت چقدر هزینه دارد؟</span><span class="faq-icon" aria-hidden="true">+</span></button>
+          <div id="faqAnswer7" class="faq-answer pp-faq-a hidden">بررسی اولیه تا <span data-price="freeMinutes"></span> دقیقه رایگان است. بعد از آن کارشناس قیمت کار را به اعتبار می‌گوید (هر اعتبار تقریباً یک دقیقه کار است) و فقط با تأیید تو شروع می‌کند. اگر مشکل حل نشود، چیزی پرداخت نمی‌کنی. قیمت نمونهٔ کارها و طرح‌های ماهانه در بخش «قیمت‌ها و طرح‌ها» آمده است.</div>
+        </div>
         <div class="pp-faq-item" data-cat="repair">
-          <button type="button" class="pp-faq-q" data-onclick="toggleFaq(this)" aria-expanded="false" aria-controls="faqAnswer2"><span class="pp-faq-num">۴</span><span>موقع ارتقا به SSD، اطلاعاتم از بین می‌رود؟</span><span class="faq-icon" aria-hidden="true">+</span></button>
+          <button type="button" class="pp-faq-q" data-onclick="toggleFaq(this)" aria-expanded="false" aria-controls="faqAnswer2"><span class="pp-faq-num">۵</span><span>موقع ارتقا به SSD، اطلاعاتم از بین می‌رود؟</span><span class="faq-icon" aria-hidden="true">+</span></button>
           <div id="faqAnswer2" class="faq-answer pp-faq-a hidden">معمولاً ویندوز و فایل‌هایت را روی SSD جدید منتقل می‌کنیم. اگر هارد قدیمی خراب باشد، شاید انتقال کامل ممکن نباشد؛ برای همین قبل از هر کاری از فایل‌های مهمت نسخهٔ پشتیبان بگیر.</div>
         </div>
         <div class="pp-faq-item" data-cat="repair">
-          <button type="button" class="pp-faq-q" data-onclick="toggleFaq(this)" aria-expanded="false" aria-controls="faqAnswer3"><span class="pp-faq-num">۵</span><span>تعمیر چقدر طول می‌کشد؟</span><span class="faq-icon" aria-hidden="true">+</span></button>
+          <button type="button" class="pp-faq-q" data-onclick="toggleFaq(this)" aria-expanded="false" aria-controls="faqAnswer3"><span class="pp-faq-num">۶</span><span>تعمیر چقدر طول می‌کشد؟</span><span class="faq-icon" aria-hidden="true">+</span></button>
           <div id="faqAnswer3" class="faq-answer pp-faq-a hidden">به نوع مشکل، مدل دستگاه و لازم بودن قطعه بستگی دارد. بعد از بررسی دستگاه، زمان تقریبی را به تو می‌گوییم.</div>
         </div>
         <div class="pp-faq-item" data-cat="repair">
-          <button type="button" class="pp-faq-q" data-onclick="toggleFaq(this)" aria-expanded="false" aria-controls="faqAnswer4"><span class="pp-faq-num">۶</span><span>قطعه‌ها گارانتی دارند؟</span><span class="faq-icon" aria-hidden="true">+</span></button>
+          <button type="button" class="pp-faq-q" data-onclick="toggleFaq(this)" aria-expanded="false" aria-controls="faqAnswer4"><span class="pp-faq-num">۷</span><span>قطعه‌ها گارانتی دارند؟</span><span class="faq-icon" aria-hidden="true">+</span></button>
           <div id="faqAnswer4" class="faq-answer pp-faq-a hidden">بله؛ قطعه‌هایی که استفاده می‌کنیم گارانتی معتبر شرکت‌های گارانتی را دارند و ضمانتشان با همان شرکت است. هزینه و زمان کار هم بعد از بررسی دستگاه با تو هماهنگ می‌شود.</div>
         </div>
       </div>
@@ -1254,7 +1213,7 @@
         <a href="#office">تعمیر حضوری</a>
         <button type="button" data-onclick="openTrackingModal()">پیگیری درخواست</button>
         <a href="#faq">پرسش‌های متداول</a>
-        <a href="#plans" data-feature="plans">طرح‌های پشتیبانی</a>
+        <a href="#plans">قیمت‌ها و طرح‌ها</a>
         <a id="footJoin" data-portal hidden>همکاری با ما</a>
       </nav>
       <div class="pp-foot-office">
@@ -1966,6 +1925,7 @@
               </div>
             </div>
 
+          <p class="pp-fine pp-cost-line" id="remoteCostLine">بررسی اولیه تا <span data-price="freeMinutes"></span> دقیقه رایگان است؛ پیش از هر کار پولی قیمت را به تو می‌گوییم و بی‌تأیید تو کاری انجام نمی‌دهیم. هر اعتبار <span data-price="creditToman"></span> تومان — <a href="#plans" data-onclick="closeRemoteModal()">فهرست قیمت‌ها</a></p>
           <label class="flex items-start gap-2.5 p-3 rounded-xl bg-brand-lightGray dark:bg-white/5 border border-black/[0.06] dark:border-white/[0.08] cursor-pointer">
             <input type="checkbox" id="remoteConsentCheck" required class="mt-0.5 shrink-0"
                    data-onchange="dimLabelWhenUnchecked(this)">

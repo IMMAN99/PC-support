@@ -353,7 +353,7 @@ async def main():
         # item 6 — no unverified business hours are printed in the visible page copy.
         body_text = await pg.evaluate("() => document.body.innerText")
         # S1 (A-29): the confirmed office hours are shown; no other hours and no 24-hour expert claim.
-        stale_claims = ("۹:۳۰", "09:30", "پشتیبانی ریموت شبانه‌روزی", "کارشناس آنلاین داری", "۱۵ دقیقه")
+        stale_claims = ("۹:۳۰", "09:30", "پشتیبانی ریموت شبانه‌روزی", "کارشناس آنلاین داری", "ظرف ۱۵ دقیقه")
         check(not any(token in body_text for token in stale_claims)
               and "شنبه تا چهارشنبه" in body_text and "۱۰:۰۰" in body_text and "۱۷:۰۰" in body_text,
               "R2-06  ساعت کاری تأییدشدهٔ دفتر (شنبه تا چهارشنبه ۱۰ تا ۱۷) دیده می‌شود؛ ادعای کارشناس شبانه‌روزی نیست",
@@ -562,9 +562,9 @@ async def main():
             const closedAgain = b.getAttribute('aria-expanded') === 'false' && !answer.classList.contains('rotate-180');
             return {count: btns.length, before, after, wasHidden, nowHidden, rotated, closedAgain};
         }""")
-        check(faq["count"] == 6 and faq["before"] == "false" and faq["after"] == "true"
+        check(faq["count"] == 7 and faq["before"] == "false" and faq["after"] == "true"
               and faq["wasHidden"] and not faq["nowHidden"] and faq["rotated"] and faq["closedAgain"],
-              "F-13  آکاردئون FAQ: aria-expanded/aria-controls باز و بسته می‌شود (۶ مورد)",
+              "F-13  آکاردئون FAQ: aria-expanded/aria-controls باز و بسته می‌شود (۷ مورد)",
               f"count={faq['count']} aria {faq['before']}→{faq['after']} rotated={faq['rotated']}")
 
         # An element only counts as "covering text" if it is actually perceptible:
@@ -684,7 +684,7 @@ async def main():
             const pageText = document.body.textContent.replace(/\s+/g, ' ');
             // No numeric/currency prices are disclosed; keep a guard against currency nodes.
             const priceNodes = [...document.querySelectorAll('body *')]
-                .filter(e => !e.children.length && e.textContent.includes('تومان') && !e.closest('#legalModal'))   // QA-3: the terms explain credits
+                .filter(e => !e.children.length && e.tagName !== 'SCRIPT' && e.textContent.includes('تومان') && !e.closest('#legalModal, #plans, #remoteCostLine'))   // QA-3/QA-4: legal text and the price section
                 .map(e => ({ txt: txt(e).slice(0, 20), inPlans: !!e.closest('#plans') }));
             return {
                 nav, headerAll, pageText,
@@ -705,7 +705,7 @@ async def main():
               "R3-01  ناوبری، CTA راهنمایی از راه دور و کنترل تم در ترتیب مورد انتظارند",
               f"nav={r3['nav'][:4]}")
         check(not r3["priceNodes"] and r3["priceProps"] == 0,
-              "R3-02  مبلغ عددی یا ویژگی قیمتِ تأییدنشده در صفحه/کاتالوگ خدمات درج نشده است",
+              "R3-02  مبلغ تومانی فقط در بخش قیمت‌ها و خط هزینهٔ فرم ریموت است (QA-4)؛ کاتالوگ خدمات قیمت ندارد",
               f"price-nodes={len(r3['priceNodes'])} priceProps={r3['priceProps']}")
         check(not r3["greetingHasPrice"],
               "R3-03  دستیار هوشمند از ابتدا موضوع قیمت را مطرح نمی‌کند",
@@ -1150,7 +1150,8 @@ async def main():
 
             // ۳) اعتبار ماهانهٔ طرح‌های Care
             const plans = document.getElementById('plans').innerText;
-            out.care = { undisclosed: (plans.match(/میزان و شرایط اعتبار اعلام نشده/g) || []).length,
+            out.care = { undisclosed: [...document.querySelectorAll('#pricePlans .pp-plan .pp-price')].filter((el, i) =>
+                             el.textContent.includes(faNum(Math.round(PRICING.plans[i].credits * PRICING.creditToman * (100 - PRICING.planDiscount) / 100 / 1000) * 1000))).length,
                          unlimited: /نامحدود/.test(plans),
                          wallet: (document.getElementById('walletCareNote') || {}).textContent || '' };
 
@@ -1190,13 +1191,32 @@ async def main():
               and cx["dispute"]["btnHiddenAfter"] and cx["dispute"]["shortReasonRejected"],
               "R3-12 الف  فرم یادداشت محلی، شرایط بررسی نامشخص، اعتبارسنجی شرح و ذخیرهٔ مرورگری را پوشش می‌دهد",
               f"وضعیت=«{cx['dispute']['statusAfter'][:52]}» · شرح کوتاه رد شد={cx['dispute']['shortReasonRejected']}")
+        # QA-4 (U-01): one constant drives every Toman figure; the calculator takes Persian digits and applies volume tiers.
+        qa4 = await pg.evaluate("""() => {
+            const out = {}, inp = document.getElementById('creditCalcInput'), res = document.getElementById('creditCalcOut');
+            const put = v => { inp.value = v; inp.dispatchEvent(new Event('input', { bubbles: true })); return [res.textContent, res.dataset.state]; };
+            out.c300 = put('۳۰۰'); out.c120 = put('120'); out.c29 = put('۲۹'); out.c3001 = put('3001'); out.c900 = put('۹۰۰');
+            out.rate = document.querySelector('#plans [data-price="creditToman"]').textContent;
+            out.costLine = document.getElementById('remoteCostLine').textContent.replace(/\\s+/g, ' ');
+            const old = PRICING.creditToman; PRICING.creditToman = 10000; renderPricing();
+            out.changed = [document.querySelector('#plans [data-price="creditToman"]').textContent,
+                           document.querySelector('#pricePacks .pp-price').textContent.trim(),
+                           document.querySelector('#priceJobs td:last-child').textContent];
+            PRICING.creditToman = old; renderPricing(); put('۱۲۰');
+            return out; }""")
+        check(qa4["c300"] == ["۱٬۹۹۵٬۰۰۰ تومان (۵٪ تخفیف)", "ok"] and qa4["c120"] == ["۸۴۰٬۰۰۰ تومان", "ok"]
+              and qa4["c29"][1] == "error" and qa4["c3001"][1] == "error" and qa4["c900"] == ["۵٬۶۷۰٬۰۰۰ تومان (۱۰٪ تخفیف)", "ok"]
+              and qa4["rate"] == "۷٬۰۰۰" and "بررسی اولیه تا ۱۵ دقیقه رایگان است" in qa4["costLine"] and "هر اعتبار ۷٬۰۰۰ تومان" in qa4["costLine"]
+              and qa4["changed"] == ["۱۰٬۰۰۰", "۶۰۰٬۰۰۰ تومان", "۳۰۰٬۰۰۰"],
+              "QA4-01  قیمت‌ها: هر اعتبار ۷٬۰۰۰ تومان در یک ثابت؛ ماشین‌حساب رقم فارسی را می‌خواند، تخفیف ۵٪/۱۰٪ و بازهٔ ۳۰ تا ۳۰۰۰ را اجرا می‌کند؛ عوض کردن ثابت همهٔ مبلغ‌ها را عوض می‌کند؛ خط هزینه در فرم ریموت",
+              f"{qa4}")
         check(cx["dispute"]["staleWithinWindow"] is False and "اعلام نشده" in cx["dispute"]["staleStatus"]
               and cx["dispute"]["staleBtnHidden"],
               "R3-12 ب  پنجرهٔ داخلیِ شبیه‌ساز پس از مهلت بسته می‌شود؛ رابط شرایط زمانی را اعلام‌نشده می‌گذارد",
               f"پنجرهٔ داخلی باز={cx['dispute']['staleWithinWindow']} · «{cx['dispute']['staleStatus']}»")
         check(cx["care"]["undisclosed"] == 3 and cx["care"]["unlimited"] is False
               and "اعلام نشده" in cx["care"]["wallet"],
-              "R3-13  هر سه کارت طرح، مقدار/شرایط را اعلام‌نشده می‌گذارند و ادعای «نامحدود» ندارند",
+              "R3-13  هر سه کارت طرح قیمت ماهانهٔ حساب‌شده از PRICING را دارند و ادعای «نامحدود» ندارند؛ کیف شبیه‌ساز اعلام‌نشده می‌ماند",
               f"کارت‌های خنثی={cx['care']['undisclosed']} · «نامحدود»={cx['care']['unlimited']} · کیف=«{cx['care']['wallet'][:64]}»")
 
         # ---------- R2-09 (R1): the header bar fits at every width ----------
@@ -1284,12 +1304,12 @@ async def main():
                 await pg.wait_for_timeout(35)
                 plan = await pg.evaluate(r"""() => {
                     const section = document.getElementById('plans');
-                    const blocks = [...document.querySelectorAll('#plans .font-mono')];
+                    const blocks = [...document.querySelectorAll('#plans .pp-price')];
                     return { pageOverflow: document.documentElement.scrollWidth - innerWidth,
                              sectionOverflow: section.scrollWidth - section.clientWidth,
                              blocks: blocks.map(blk => {
                                const b = blk.getBoundingClientRect();
-                               const card = blk.closest('.grid > div');
+                               const card = blk.closest('.pp-plan, .pp-pack');
                                const c = card.getBoundingClientRect();
                                const spans = [...blk.querySelectorAll('span')].map(span => {
                                  const r = span.getBoundingClientRect();
@@ -1300,14 +1320,14 @@ async def main():
                                         insideCard: b.left >= c.left - 1 && b.right <= c.right + 1 && spans.every(Boolean) };
                              }) };
                 }""")
-                if (plan["pageOverflow"] > 1 or plan["sectionOverflow"] > 1 or len(plan["blocks"]) != 3
+                if (plan["pageOverflow"] > 1 or plan["sectionOverflow"] > 1 or len(plan["blocks"]) != 6   # QA-4: 3 packs + 3 plans
                     or any(b["ws"] != "normal" or b["overflow"] > 1 or not b["insideCard"] for b in plan["blocks"])):
                     plan_bad.append(f"{theme}/{w}px page={plan['pageOverflow']} section={plan['sectionOverflow']} blocks={plan['blocks']}")
         await pg.set_viewport_size({"width": 1440, "height": 900})
         await pg.evaluate("setThemeMode('auto')")
         await pg.wait_for_timeout(200)
         check(not plan_bad,
-              "R2-10  توضیح مقدار/هزینهٔ هر سه گزینه داخل کارت می‌ماند و در ۱۹ عرض و هر دو تم نمی‌بُرد",
+              "R2-10  قیمت هر بستهٔ اعتبار و هر طرح داخل کارتش می‌ماند و در ۱۹ عرض و هر دو تم نمی‌بُرد",
               "; ".join(plan_bad[:4]) if plan_bad else "سه کارت در ۳۸ حالت (۱۹ عرض × روشن/تیره)، بدون سرریز")
 
         # F-17: Persian text must not be rendered with a mono stack (it has no Persian glyphs
@@ -1352,8 +1372,8 @@ async def main():
         # R1-02 — page order and section landmarks as approved.
         order = await pg.evaluate("""() => [...document.querySelectorAll('#main > section')].filter(s => !s.closest('[data-feature]'))
             .map(s => s.id || s.className.split(' ').find(c => c === 'pp-strip') || '?')""")
-        check(order == ["overview", "pp-strip", "get-help", "ai-diagnostic", "remote-support", "slow-pc", "office", "faq"],
-              "R1-02  ترتیب صفحه: هیرو · نوار وضعیت · از کجا شروع کنم · عیب‌یاب · ریموت · سیستمت کند است · دفتر · پرسش‌ها", f"{order}")
+        check(order == ["overview", "pp-strip", "get-help", "ai-diagnostic", "remote-support", "slow-pc", "plans", "office", "faq"],
+              "R1-02  ترتیب صفحه: هیرو · نوار وضعیت · از کجا شروع کنم · عیب‌یاب · ریموت · سیستمت کند است · قیمت‌ها · دفتر · پرسش‌ها", f"{order}")
 
         # R1-03 — hero: each problem button changes the laptop screen and ends in the right next step.
         hero = await pg.evaluate("""() => {
@@ -1511,10 +1531,10 @@ async def main():
             r.first = q.innerText.replace(/\\s+/g, ' ').trim();
             return r;
         }""")
-        check(len(faq["all"]) == 6 and faq["filters"] == ["همه ۶", "ریموت ۲", "عیب‌یاب هوشمند ۱", "تعمیر و قطعه ۳"]
-              and faq["remote"] == [["remote", "۱"], ["remote", "۲"]] and [n for _, n in faq["repair"]] == ["۱", "۲", "۳"]
+        check(len(faq["all"]) == 7 and faq["filters"] == ["همه ۷", "ریموت ۳", "عیب‌یاب هوشمند ۱", "تعمیر و قطعه ۳"]
+              and faq["remote"] == [["remote", "۱"], ["remote", "۲"], ["remote", "۳"]] and [n for _, n in faq["repair"]] == ["۱", "۲", "۳"]
               and faq["open"] == ["true", True] and "عیب‌یاب هوشمند چقدر دقیق است؟" in faq["first"],
-              "R1-09  پرسش‌ها: ۶ پرسش تأییدشده، فیلتر دسته با شمارش، شماره‌گذاری دوباره و باز/بسته شدن",
+              "R1-09  پرسش‌ها: ۷ پرسش (QA-4: «پشتیبانی ریموت چقدر هزینه دارد؟»)، فیلتر دسته با شمارش، شماره‌گذاری دوباره و باز/بسته شدن",
               f"filters={faq['filters']} · remote={faq['remote']} · open={faq['open']}")
 
         # R1-10 — footer: help links, tap-to-call, live badge; QA-3 (owner, 2026-10-29): privacy, terms, cookie policy and
@@ -1527,7 +1547,7 @@ async def main():
                      policy: [...f.querySelectorAll('.pp-foot-legal a, .pp-foot-legal button')].map(e => e.getAttribute('href') || e.textContent.trim()),
                      copy: f.innerText.includes('© ۱۴۰۵ پشتیبان پی‌سی'), badge: !!document.getElementById('footerPresenceLine') };
         }""")
-        check(foot["links"] == ["عیب‌یاب هوشمند", "پشتیبانی ریموت", "تعمیر حضوری", "پیگیری درخواست", "پرسش‌های متداول"]
+        check(foot["links"] == ["عیب‌یاب هوشمند", "پشتیبانی ریموت", "تعمیر حضوری", "پیگیری درخواست", "پرسش‌های متداول", "قیمت‌ها و طرح‌ها"]
               and foot["tel"] == ["tel:+982188972211"] and foot["top"] and foot["policy"] == ["#privacy", "#terms", "#cookies", "تنظیمات کوکی"] and foot["copy"] and foot["badge"],
               "R1-10  فوتر: راه‌های کمک، تماس با یک لمس، نشان زنده، بازگشت به بالا؛ پیوند حریم خصوصی، شرایط، کوکی‌ها و تنظیمات کوکی",
               f"{foot}")
@@ -1851,15 +1871,13 @@ async def main():
         # D-03 — cards lift on hover (desktop with a precise pointer).
         await pg.emulate_media(reduced_motion="no-preference")
         await pg.reload(wait_until="load"); await pg.wait_for_timeout(250)
-        await pg.evaluate("document.getElementById('plans').removeAttribute('data-feature')")
-        card = pg.locator("#plans .grid > div").first
+        card = pg.locator("#plans .pp-plan").first
         await card.scroll_into_view_if_needed(); await pg.wait_for_timeout(900)   # smooth scroll settles first
         await card.hover(); await pg.wait_for_timeout(450)
         ty = await card.evaluate("""el => { const t = getComputedStyle(el).translate;
             if (!t || t === 'none') return 0; const parts = t.split(' ');
             return parseFloat(parts.length > 1 ? parts[1] : parts[0]) || 0; }""")
         check(ty <= -2.0, "D-03  بلندشدن کارت در هاور (۴px — فقط دسکتاپ با اشاره‌گر دقیق)", f"translateY={ty:.2f}px")
-        await pg.evaluate("document.getElementById('plans').setAttribute('data-feature', 'plans')")
 
         # D-10 — main buttons share one hover language (≈1.02).
         btn = pg.locator("#aiAnalyzeBtn")
@@ -1940,9 +1958,9 @@ async def main():
                     && document.getElementById('remoteNotPossible').querySelectorAll('li').length === 7,
             };
         }""")
-        check(not s1["plansShown"] and s1["plansLinksShown"] == 0 and s1["walletShown"] == 0 and not s1["creditChip"]
+        check(s1["plansShown"] and s1["plansLinksShown"] >= 1 and s1["walletShown"] == 0 and not s1["creditChip"]
               and s1["messengersShown"] == 0 and not s1["eitaa"],
-              "S1-01  طرح‌ها، کیف پول/اعتبار و ردیف پیام‌رسان پنهان‌اند و از ناوبری در دسترس نیستند (A-36, A-38)",
+              "S1-01  قیمت‌ها و طرح‌ها دیده می‌شوند (QA-4)؛ کیف پول شبیه‌ساز و ردیف پیام‌رسان تا داشتن حساب‌های واقعی پنهان‌اند",
               f"plans={s1['plansShown']} links={s1['plansLinksShown']} wallet={s1['walletShown']} chip={s1['creditChip']} msg={s1['messengersShown']} eitaa={s1['eitaa']}")
         check(s1["tools"] == ["AnyDesk", "درسان‌دسک (DorsanDesk)", "نمی‌دانم؛ کارشناس راهنمایی‌ام کند"] and s1["remoteChips"] == 0,
               "S1-01  ابزار ریموت فقط AnyDesk و درسان‌دسک است (A-03)", f"tools={s1['tools']} chips={s1['remoteChips']}")
