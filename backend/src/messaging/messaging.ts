@@ -1,0 +1,57 @@
+import nodemailer, { type Transporter } from "nodemailer";
+import { config } from "../config.js";
+import { sendToOutbox } from "../dev-outbox/outbox.js";
+
+/** SMS provider settings (SMS_PROVIDER, SMS_API_KEY, SMS_TEMPLATE, SMS_TEMPLATE_PARAM, SMS_API_BASE for tests). */
+export type SmsSettings = { provider: string; apiKey: string; template: string; param: string; base: string };
+
+const fail = () => new Error("SMS_FAILED"); // never carries the key, the number or the code
+
+/**
+ * Sends a one-time code through a template ("OTP") send, so the provider's approved text wraps the code.
+ * - smsir: POST https://api.sms.ir/v1/send/verify, X-API-KEY header, success status 1 (sms.ir/rest-api, checked 2026-10-28)
+ * - kavenegar: GET https://api.kavenegar.com/v1/{key}/verify/lookup.json?receptor&token&template, success return.status 200
+ *   (Kavenegar's official client examples, checked 2026-10-28)
+ */
+export async function sendSms(s: SmsSettings, to: string, code: string): Promise<void> {
+  const signal = AbortSignal.timeout(10_000);
+  let ok = false;
+  try {
+    if (s.provider === "smsir") {
+      const res = await fetch(`${s.base || "https://api.sms.ir"}/v1/send/verify`, {
+        method: "POST", signal,
+        headers: { "X-API-KEY": s.apiKey, "Content-Type": "application/json", Accept: "application/json" },
+        body: JSON.stringify({ mobile: to, templateId: Number(s.template), parameters: [{ name: s.param || "Code", value: code }] }),
+      });
+      ok = res.ok && ((await res.json()) as { status?: number })?.status === 1;
+    } else if (s.provider === "kavenegar") {
+      const q = new URLSearchParams({ receptor: to, token: code, template: s.template });
+      const res = await fetch(`${s.base || "https://api.kavenegar.com"}/v1/${encodeURIComponent(s.apiKey)}/verify/lookup.json?${q}`, { signal });
+      ok = res.ok && ((await res.json()) as { return?: { status?: number } })?.return?.status === 200;
+    }
+  } catch {
+    ok = false;
+  }
+  if (!ok) {
+    console.error(`SMS send failed (provider: ${s.provider})`);
+    throw fail();
+  }
+}
+
+/** A sign-in code: the development outbox, or the configured SMS provider online. */
+export async function sendSmsCode(to: string, code: string): Promise<void> {
+  if (config.sms.provider === "outbox") return sendToOutbox("sms", to, "Mobile verification code", code);
+  await sendSms(config.sms, to, code);
+}
+
+export function sendEmailVia(t: Transporter, from: string, to: string, subject: string, text: string) {
+  return t.sendMail({ from, to, subject, text });
+}
+
+let transport: Transporter | null = null;
+/** Technician email (verification, password reset): the development outbox, or SMTP online. */
+export async function sendEmail(to: string, subject: string, text: string): Promise<void> {
+  if (!config.smtpUrl) return sendToOutbox("email", to, subject, text);
+  transport ??= nodemailer.createTransport(config.smtpUrl);
+  await sendEmailVia(transport, config.smtpFrom, to, subject, text);
+}

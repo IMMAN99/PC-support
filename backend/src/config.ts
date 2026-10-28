@@ -29,10 +29,13 @@ export const config = {
   // Behind a reverse proxy: Express "trust proxy" value (e.g. "loopback" when the proxy runs on the same machine).
   // Unset: the connection address is the visitor (no proxy), and a client-sent X-Forwarded-For is ignored.
   trustProxy: process.env.TRUST_PROXY || undefined,
-  // Where SMS codes go: "outbox" (development: stored, never sent) or a provider in src/messaging/sms.ts.
-  smsProvider: process.env.SMS_PROVIDER ?? "outbox",
+  // Where SMS codes go: "outbox" (development: stored, never sent), "smsir" or "kavenegar" (src/messaging/messaging.ts).
+  // SMS_TEMPLATE is the provider's approved OTP template (sms.ir: its number; Kavenegar: its name).
+  sms: { provider: process.env.SMS_PROVIDER ?? "outbox", apiKey: process.env.SMS_API_KEY ?? "", template: process.env.SMS_TEMPLATE ?? "",
+    param: process.env.SMS_TEMPLATE_PARAM ?? "Code", base: process.env.SMS_API_BASE ?? "" },
   // Email (technician verification, password reset): smtp:// or smtps:// URL; empty = development outbox.
   smtpUrl: process.env.SMTP_URL ?? "",
+  smtpFrom: process.env.SMTP_FROM ?? "",
   // Private documents: outside any served folder (git-ignored).
   storageDir: process.env.STORAGE_DIR ?? "storage/private",
   policiesDir: process.env.POLICIES_DIR ?? "../policies",
@@ -57,7 +60,13 @@ export function productionProblems(c: typeof config): string[] {
   if (!c.trustedOrigins.length || !c.trustedOrigins.every(https)) p.push("TRUSTED_ORIGINS must list the https:// website and portal addresses");
   if (!https(c.portalUrl)) p.push("PORTAL_URL must be the portal's https:// address");
   if (!c.trustProxy) p.push("TRUST_PROXY must be set when the API runs behind the reverse proxy (e.g. loopback)");
-  if (c.smsProvider === "outbox") p.push("SMS_PROVIDER must be a real SMS provider (codes would never reach customers)");
+  if (!["smsir", "kavenegar"].includes(c.sms.provider)) p.push("SMS_PROVIDER must be smsir or kavenegar (codes would never reach customers)");
+  else {
+    if (!c.sms.apiKey) p.push("SMS_API_KEY must be the SMS provider's key");
+    if (!c.sms.template) p.push("SMS_TEMPLATE must be the provider's approved code template");
+  }
+  if (c.sms.base) p.push("SMS_API_BASE is for tests only; leave it empty online");
   if (!/^smtps?:\/\//.test(c.smtpUrl)) p.push("SMTP_URL must be set (technician email verification and password reset)");
+  if (!c.smtpFrom) p.push("SMTP_FROM must be the sender address, e.g. Poshtiban PC <no-reply@your-domain>");
   return p;
 }

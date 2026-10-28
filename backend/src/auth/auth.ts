@@ -5,7 +5,7 @@ import { admin, phoneNumber, twoFactor } from "better-auth/plugins";
 import { config } from "../config.js";
 import { prisma } from "../prisma.js";
 import { writeAudit } from "../audit/audit.js";
-import { sendToOutbox } from "../dev-outbox/outbox.js";
+import { sendEmail, sendSmsCode } from "../messaging/messaging.js";
 import { promoteWhenContactVerified } from "../applications/transitions.js";
 import { checkCodeLimit } from "../customers/code-limit.js";
 
@@ -35,7 +35,7 @@ const phonePlugin = phoneNumber({
   sendOTP: async ({ phoneNumber: to, code }) => {
     // Staff sign in with password (+ TOTP), never by code: no SMS goes to a staff number. The reply is the same.
     if (!(await assertCustomerNumber(to))) return;
-    await sendToOutbox("sms", to, "Mobile verification code", code);
+    await sendSmsCode(to, code);
   },
 });
 
@@ -52,13 +52,13 @@ export const auth = betterAuth({
     // public Better Auth route is refused in the hook below.
     minPasswordLength: 12,
     sendResetPassword: async ({ user, url }) => {
-      await sendToOutbox("email", user.email, "Reset your password", url);
+      await sendEmail(user.email, "Reset your password", url);
     },
   },
   emailVerification: {
     sendOnSignUp: true,
     sendVerificationEmail: async ({ user, url }) => {
-      await sendToOutbox("email", user.email, "Verify your email", url);
+      await sendEmail(user.email, "Verify your email", url);
     },
   },
   user: {
