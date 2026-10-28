@@ -1914,17 +1914,17 @@
     }
 
     /* R1 — theme: auto follows the device setting; the switch cycles auto → light → dark
-       and the choice is remembered in this browser (localStorage 'poshtiban_theme'). */
+       and the choice is remembered in this browser (localStorage 'poshtiban_theme') when the visitor allows it
+       (QA-3: consent.js); otherwise it lasts until the page is closed. */
     let themeTransitionTimer = null;
     const THEME_NAMES = { auto: 'خودکار', light: 'روشن', dark: 'تیره' };
     const THEME_NEXT = { auto: 'light', light: 'dark', dark: 'auto' };
     const THEME_ICON = { auto: 'ic-auto', light: 'ic-sun', dark: 'ic-moon' };
 
     function getThemeMode() {
-      try {
-        const saved = localStorage.getItem('poshtiban_theme');
-        return (saved === 'light' || saved === 'dark' || saved === 'auto') ? saved : 'auto';
-      } catch (_) { return window.__poshtibanThemeMode || 'auto'; }
+      // the theme boot reads the saved choice (only with consent); after that the choice lives in memory
+      const mode = window.__poshtibanThemeMode;
+      return (mode === 'light' || mode === 'dark' || mode === 'auto') ? mode : 'auto';
     }
     function deviceIsDark() { return !!(window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches); }
     function isNightByThemeRule(mode = getThemeMode()) { return mode === 'dark' || (mode === 'auto' && deviceIsDark()); }
@@ -1968,8 +1968,8 @@
 
     function setThemeMode(mode) {
       if (!['auto', 'light', 'dark'].includes(mode)) return;
-      try { localStorage.setItem('poshtiban_theme', mode); } catch (_) {}
       window.__poshtibanThemeMode = mode;
+      consentStore('poshtiban_theme', mode);   // QA-3: saved only when the visitor allows preferences
       applyThemePreference(true);
       if (typeof playHapticSound === 'function') playHapticSound('click');
       if (typeof showToast === 'function') {
@@ -2406,7 +2406,7 @@
       renderPresence();
       startPresencePolling();
       // S5: requests now live on the server; remove customer data older versions stored in this browser.
-      // W1-8: also the old local credits (phones and request codes). Only 'poshtiban_theme' stays in this browser.
+      // W1-8: also the old local credits (phones and request codes). Only 'poshtiban_theme' and 'poshtiban_consent' (QA-3) stay in this browser.
       try { localStorage.removeItem('poshtiban_tickets'); localStorage.removeItem('poshtiban_last_phone'); localStorage.removeItem('poshtiban_credits'); } catch (_) {}
       renderIntakeHours();
     }
@@ -2571,7 +2571,7 @@
 
     /* R2 (A-1): every window is a dialog. Watching the class attribute covers all open/close paths
        (buttons, backdrop, Esc, step changes) without touching each function. */
-    const DIALOG_IDS = ['remoteModal', 'bookingModal', 'trackingModal', 'walletModal', 'aiSettingsModal', 'aiChatDrawer', 'phoneCodeModal'];
+    const DIALOG_IDS = ['remoteModal', 'bookingModal', 'trackingModal', 'walletModal', 'aiSettingsModal', 'aiChatDrawer', 'phoneCodeModal', 'legalModal'];
     const dialogStack = [];
     let lastFocusOutside = null;   // the AI advisor focuses its own field before the observer runs
     const dialogIsOpen = el => !el.classList.contains('hidden') && !el.classList.contains('translate-x-full');
@@ -2617,6 +2617,9 @@
 
     function initR1Home() {
       initDialogs();
+      initTabs(document.getElementById('legalTabs'));
+      legalFromHash();
+      window.addEventListener('hashchange', legalFromHash);
       renderOfficeNow();
       setInterval(() => { if (!document.hidden) renderOfficeNow(); }, 60000);
       ['helpTabs', 'slowTabs', 'officeTabs'].forEach(id => initTabs(document.getElementById(id)));
@@ -3370,6 +3373,30 @@ other: { name: "کار دیگر", type: "توضیح تو" }
       lockBodyScroll();
     }
 
+    /* QA-3 (G-01): privacy notice, terms and cookie policy in one dialog; #privacy, #terms and #cookies open it. */
+    const LEGAL_TABS = ['privacy', 'terms', 'cookies'];
+    function openLegalModal(tab) {
+      const modal = document.getElementById('legalModal');
+      if (!modal) return;
+      const t = document.getElementById('legalTab-' + (LEGAL_TABS.includes(tab) ? tab : 'privacy'));
+      if (t) tabSelect(t, false);
+      modal.classList.remove('hidden');
+      modal.classList.add('grid');
+      lockBodyScroll();
+    }
+    function closeLegalModal() {
+      const modal = document.getElementById('legalModal');
+      if (!modal || modal.classList.contains('hidden')) return;
+      modal.classList.add('hidden');
+      modal.classList.remove('grid');
+      if (LEGAL_TABS.includes(location.hash.slice(1))) history.replaceState(null, '', location.pathname + location.search);
+      unlockBodyScroll();
+    }
+    function legalFromHash() {
+      const tab = location.hash.slice(1);
+      if (LEGAL_TABS.includes(tab)) openLegalModal(tab);
+    }
+
     function openTrackingModalWithCode(code, last4) {
       closeBookingModal();
       openTrackingModal();
@@ -3786,7 +3813,8 @@ other: { name: "کار دیگر", type: "توضیح تو" }
         { id: "remoteModal", close: closeRemoteModal },
         { id: "bookingModal", close: closeBookingModal },
         { id: "trackingModal", close: closeTrackingModal },
-        { id: "aiSettingsModal", close: closeAiSettingsModal }
+        { id: "aiSettingsModal", close: closeAiSettingsModal },
+        { id: "legalModal", close: closeLegalModal }
       ].forEach(({ id, close }) => {
         const el = document.getElementById(id);
         if (el) {
@@ -3802,6 +3830,9 @@ other: { name: "کار دیگر", type: "توضیح تو" }
           // W1-2: the code popup sits over a form; with focus outside the popup, Esc still closes only the popup
           const codeModal = document.getElementById('phoneCodeModal');
           if (codeModal && !codeModal.classList.contains('hidden')) return closePhoneCode(false);
+          // QA-3: the legal dialog can sit over a form; Esc closes only the legal dialog
+          const legal = document.getElementById('legalModal');
+          if (legal && !legal.classList.contains('hidden')) return closeLegalModal();
           // W1-15: an open dropdown in the remote form closes first; the form stays
           const openDrop = MODAL_DROPDOWNS.find(k => { const m = document.getElementById(k + '-menu'); return m && !m.classList.contains('hidden'); });
           if (openDrop) { closeModalDropdown(openDrop); document.getElementById(openDrop + '-trigger')?.focus(); return; }

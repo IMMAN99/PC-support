@@ -540,3 +540,42 @@ html.dark #apiKeyStatusText.text-rose-500 { color: #FDA4AF; }
 .pp-badge-short { flex-direction: column; align-items: center; line-height: 1.05; }
 .pp-badge-short small { font-size: 10px; font-weight: 600; opacity: .85; }
 @media (max-width: 900px) { .pp-badge-short { display: inline-flex; } }
+
+/* ---------- QA-3 (G-01): legal dialog, consent banner, footer legal links ---------- */
+.pp-foot-legal { display: flex; flex-wrap: wrap; gap: 4px 16px; }
+.pp-foot-legal a, .pp-foot-legal button { display: inline-flex; align-items: center; min-height: 44px; color: var(--frame-ink); text-decoration: none; font: inherit; font-size: 14px; background: none; border: 0; padding: 0; cursor: pointer; }
+.pp-foot-legal a:hover, .pp-foot-legal button:hover { color: #FF8A55; }
+.pp-legal-line a { color: var(--accent); font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
+
+.pp-legal-box { position: relative; width: 100%; max-width: 720px; max-height: calc(100vh - 32px); display: flex; flex-direction: column; gap: 14px;
+  margin: auto; padding: 24px 20px; border-radius: 28px; background: var(--surface); color: var(--ink); border: 1px solid var(--line); box-shadow: 0 30px 60px -20px var(--shadow); }
+.pp-legal-box h3 { font-size: 20px; font-weight: 800; margin: 0; padding-left: 48px; }
+.pp-legal-close { position: absolute; left: 18px; top: 18px; width: 44px; height: 44px; border-radius: 50%; border: 0; background: var(--blue2); color: var(--ink); font: inherit; cursor: pointer; }
+.pp-legal-tabs { align-self: stretch; }
+.pp-legal { overflow-y: auto; min-height: 0; padding-left: 6px; font-size: 15px; line-height: 1.9; color: var(--ink); }
+.pp-legal:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 8px; }
+.pp-legal h4 { font-size: 18px; font-weight: 800; margin: 12px 0 6px; }
+.pp-legal h5 { font-size: 16px; font-weight: 800; margin: 18px 0 4px; }
+.pp-legal p { margin: 0 0 10px; }
+.pp-legal ul { margin: 0 0 10px; padding-right: 20px; list-style: disc; }
+.pp-legal li { margin-bottom: 4px; }
+.pp-legal code { font-size: 13px; background: var(--blue2); padding: 1px 6px; border-radius: 6px; }
+.pp-legal-draft { padding: 10px 12px; border-radius: 12px; background: var(--peach); color: var(--peach-ink); font-size: 14px; }
+
+.pp-consent { position: fixed; z-index: 45; bottom: 16px; left: 16px; right: 16px; max-width: 560px; margin-inline-start: auto;
+  padding: 18px 18px 14px; border-radius: 22px; background: var(--surface); color: var(--ink); border: 1px solid var(--line);
+  box-shadow: 0 24px 48px -16px var(--shadow); font-size: 14px; line-height: 1.8; }
+.pp-consent[hidden] { display: none; }
+.pp-consent h2 { font-size: 16px; font-weight: 800; margin: 0 0 4px; }
+.pp-consent p { margin: 0 0 6px; }
+.pp-consent-links a { color: var(--accent); font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
+.pp-consent-details { margin: 6px 0; padding: 10px 12px; border-radius: 14px; background: var(--blue2); }
+.pp-consent-details label { display: flex; align-items: flex-start; gap: 10px; min-height: 44px; padding: 6px 0; cursor: pointer; }
+.pp-consent-details input { width: 20px; height: 20px; margin-top: 4px; flex: none; accent-color: var(--accent); }
+.pp-consent-details p { font-size: 13px; color: var(--muted); margin: 4px 0 0; }
+.pp-consent-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+/* accept and reject look the same (no nudging toward «accept») */
+.pp-consent-actions button { flex: 1 1 140px; min-height: 44px; padding: 10px 14px; border-radius: 14px; font: inherit; font-size: 14px; font-weight: 800; cursor: pointer;
+  border: 1px solid var(--ink); background: var(--surface); color: var(--ink); }
+.pp-consent-actions #consentAccept, .pp-consent-actions #consentReject { background: var(--on-bg); color: var(--on-ink); border-color: var(--on-bg); }
+.pp-consent-actions button:focus-visible { outline: 3px solid var(--orange); outline-offset: 2px; }

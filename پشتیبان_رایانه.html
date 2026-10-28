@@ -14,7 +14,9 @@
       } catch (_) {}
       var mode = 'auto';
       try {
-        var saved = localStorage.getItem('poshtiban_theme');
+        // QA-3: a saved theme is used only when the visitor allowed preferences (consent.js)
+        var consent = JSON.parse(localStorage.getItem('poshtiban_consent') || 'null');
+        var saved = consent && consent.prefs ? localStorage.getItem('poshtiban_theme') : null;
         if (saved === 'light' || saved === 'dark' || saved === 'auto') mode = saved;
       } catch (_) {}
       var dark = mode === 'dark' || (mode === 'auto' && !!(window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches));
@@ -1279,7 +1281,15 @@
           <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#ic-chat"/></svg>
         </a>
       </div>
-    <div class="pp-foot-bottom"><span>© ۱۴۰۵ پشتیبان پی‌سی</span></div>
+    <div class="pp-foot-bottom">
+      <span>© ۱۴۰۵ پشتیبان پی‌سی</span>
+      <nav class="pp-foot-legal" aria-label="متن‌های حقوقی">
+        <a href="#privacy">حریم خصوصی</a>
+        <a href="#terms">شرایط استفاده</a>
+        <a href="#cookies">سیاست کوکی‌ها</a>
+        <button type="button" data-onclick="openConsentSettings()">تنظیمات کوکی</button>
+      </nav>
+    </div>
   </footer>
 
   <!-- Floating AI-assistant launcher (item 4: the AI is the first thing to reach for).
@@ -1646,7 +1656,7 @@
             </button>
           </div>
           <p id="bookSubmitError" role="alert" class="hidden text-sm font-semibold text-rose-500 dark:text-rose-400 leading-relaxed"></p>
-          <p class="text-[10px] text-brand-gray text-center leading-relaxed">اطلاعاتت فقط برای پیگیری همین درخواست استفاده می‌شود و ۱۲ ماه بعد از پایان کار پاک می‌شود.</p>
+          <p class="pp-fine text-brand-gray text-center pp-legal-line">اطلاعاتت فقط برای پیگیری همین درخواست استفاده می‌شود و ۱۲ ماه بعد از پایان کار پاک می‌شود. با ثبت درخواست، <a href="#terms">شرایط استفاده</a> و <a href="#privacy">حریم خصوصی</a> را می‌پذیری.</p>
         </form>
       </div>
 
@@ -1968,7 +1978,7 @@
           <button type="submit" id="remoteSubmitBtn" class="w-full py-3 bg-brand-blue hover:bg-brand-blueHover text-white rounded-full text-xs font-bold transition shadow-sm">
             ثبت درخواست
           </button>
-          <p class="text-[10px] text-brand-gray text-center leading-relaxed">اطلاعاتت فقط برای پیگیری همین درخواست استفاده می‌شود و ۱۲ ماه بعد از پایان کار پاک می‌شود.</p>
+          <p class="pp-fine text-brand-gray text-center pp-legal-line">اطلاعاتت فقط برای پیگیری همین درخواست استفاده می‌شود و ۱۲ ماه بعد از پایان کار پاک می‌شود. با ثبت درخواست، <a href="#terms">شرایط استفاده</a> و <a href="#privacy">حریم خصوصی</a> را می‌پذیری.</p>
         </form>
       </div>
 
@@ -2095,6 +2105,42 @@
     </div>
   </div>
 
+  <!-- QA-3 (G-01): customer privacy notice, terms and cookie policy. Texts come from policies/*.fa.md at build time
+       (tools/ops/assemble_offline.py fills the LEGAL markers); #privacy, #terms and #cookies open this dialog. -->
+  <div id="legalModal" role="dialog" aria-modal="true" aria-labelledby="legalModalTitle" class="fixed inset-0 modal-glass-blur hidden z-50 place-items-center p-4 overflow-y-auto">
+    <div class="pp-legal-box">
+      <button type="button" data-onclick="closeLegalModal()" aria-label="بستن" class="pp-legal-close">✕</button>
+      <h3 id="legalModalTitle">متن‌های حقوقی</h3>
+      <div class="pp-seg pp-legal-tabs" role="tablist" aria-label="کدام متن؟" id="legalTabs">
+        <button type="button" role="tab" id="legalTab-privacy" aria-controls="legalPanel-privacy" aria-selected="true" tabindex="0">حریم خصوصی</button>
+        <button type="button" role="tab" id="legalTab-terms" aria-controls="legalPanel-terms" aria-selected="false" tabindex="-1">شرایط استفاده</button>
+        <button type="button" role="tab" id="legalTab-cookies" aria-controls="legalPanel-cookies" aria-selected="false" tabindex="-1">کوکی‌ها</button>
+      </div>
+      <div class="pp-legal" role="tabpanel" id="legalPanel-privacy" aria-labelledby="legalTab-privacy" tabindex="0"><!-- LEGAL:customer-privacy --></div>
+      <div class="pp-legal" role="tabpanel" id="legalPanel-terms" aria-labelledby="legalTab-terms" tabindex="0" hidden><!-- LEGAL:customer-terms --></div>
+      <div class="pp-legal" role="tabpanel" id="legalPanel-cookies" aria-labelledby="legalTab-cookies" tabindex="0" hidden><!-- LEGAL:cookies --></div>
+    </div>
+  </div>
+
+  <!-- QA-3 (G-01): cookie and browser-storage choice. assets/js/site/consent.js picks the wording by region (device time
+       zone only) and keeps non-essential storage off until it is allowed. Not modal: the page stays usable. -->
+  <section id="consentBanner" class="pp-consent" aria-labelledby="consentTitle" hidden>
+    <h2 id="consentTitle">کوکی‌ها و حافظهٔ مرورگر</h2>
+    <p id="consentText"></p>
+    <p class="pp-consent-links"><a href="#cookies">سیاست کوکی‌ها</a> · <a href="#privacy">حریم خصوصی</a></p>
+    <div id="consentDetails" class="pp-consent-details" hidden>
+      <label><input type="checkbox" checked disabled> <span><b>ضروری</b> — ورود به حساب و نگه داشتن همین انتخاب (همیشه روشن)</span></label>
+      <label><input type="checkbox" id="consentPrefs"> <span><b>تنظیمات نمایش</b> — به‌خاطر سپردن حالت روشن، تیره یا خودکار</span></label>
+      <p>ابزار آمار، تبلیغات یا ردیابی نداریم.</p>
+    </div>
+    <div class="pp-consent-actions">
+      <button type="button" id="consentAccept" data-onclick="consentChoose(true)"></button>
+      <button type="button" id="consentReject" data-onclick="consentChoose(false)"></button>
+      <button type="button" id="consentMore" data-onclick="consentToggleDetails()" aria-expanded="false" aria-controls="consentDetails">تنظیمات</button>
+      <button type="button" id="consentSave" data-onclick="consentSaveDetails()" hidden>ذخیرهٔ انتخاب</button>
+    </div>
+  </section>
+
   <!-- AI Custom API Key Settings Modal (aiSettingsModal) -->
   <div id="aiSettingsModal" role="dialog" aria-modal="true" aria-labelledby="aiSettingsModalTitle" class="fixed inset-0 modal-glass-blur hidden z-50 place-items-center p-4 overflow-y-auto">
     <div class="bg-white dark:bg-[#1c1c1e] text-brand-dark dark:text-white rounded-[28px] max-w-md w-full p-6 sm:p-7 shadow-2xl relative my-auto border border-black/[0.08] dark:border-white/[0.08]">
@@ -2186,6 +2232,7 @@
   <script src="assets/js/ai/guide-knowledge.js"></script>
   <script src="assets/js/ai/local-guide.js"></script>
   <script src="assets/js/site/actions.js"></script>
+  <script src="assets/js/site/consent.js"></script>
   <script src="assets/js/site/app.js"></script>
 <!-- PACKAGE-3 (mobile: launcher overlap, booking/access information, Persian letter-spacing) -->
 <!-- ROUND-3-CREDITS-RULES: business rules frozen for v1 — 2-minute setup grace from the operator's

@@ -11,7 +11,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 SOURCE_HTML = ROOT / "پشتیبان_رایانه.html"
-SITE_JS = [ROOT / "assets/js/site" / n for n in ("actions.js", "app.js", "motion.js")]
+SITE_JS = [ROOT / "assets/js/site" / n for n in ("actions.js", "consent.js", "app.js", "motion.js")]
 
 
 def source_text():
@@ -684,7 +684,7 @@ async def main():
             const pageText = document.body.textContent.replace(/\s+/g, ' ');
             // No numeric/currency prices are disclosed; keep a guard against currency nodes.
             const priceNodes = [...document.querySelectorAll('body *')]
-                .filter(e => !e.children.length && e.textContent.includes('تومان'))
+                .filter(e => !e.children.length && e.textContent.includes('تومان') && !e.closest('#legalModal'))   // QA-3: the terms explain credits
                 .map(e => ({ txt: txt(e).slice(0, 20), inPlans: !!e.closest('#plans') }));
             return {
                 nav, headerAll, pageText,
@@ -1255,9 +1255,11 @@ async def main():
             const read = () => ({ use: btn.querySelector('use').getAttribute('href'), svg: !!btn.querySelector('svg'),
                                   persisted: localStorage.getItem('poshtiban_theme'), label: btn.getAttribute('aria-label'),
                                   mobile: mob.textContent.trim(), dark: document.documentElement.classList.contains('dark') });
+            localStorage.setItem('poshtiban_consent', JSON.stringify({ v: CONSENT_VERSION, region: 'other', prefs: true }));   // QA-3
             setThemeMode('dark'); const dark = read();
             setThemeMode('light'); const light = read();
             setThemeMode('auto'); const auto = read();
+            localStorage.removeItem('poshtiban_consent'); localStorage.removeItem('poshtiban_theme');
             return { iconEmoji: [...new Set(iconEmoji)], uses: uses.length, broken: [...new Set(broken)], dark, light, auto,
                      svgCount: document.querySelectorAll('svg[viewBox="0 0 24 24"]').length,
                      symbols: document.querySelectorAll('symbol[id^="ic-"]').length };
@@ -1515,24 +1517,27 @@ async def main():
               "R1-09  پرسش‌ها: ۶ پرسش تأییدشده، فیلتر دسته با شمارش، شماره‌گذاری دوباره و باز/بسته شدن",
               f"filters={faq['filters']} · remote={faq['remote']} · open={faq['open']}")
 
-        # R1-10 — footer: help links, tap-to-call, live badge; no terms/privacy links before the policies are approved (D-2).
+        # R1-10 — footer: help links, tap-to-call, live badge; QA-3 (owner, 2026-10-29): privacy, terms, cookie policy and
+        # cookie settings are linked (draft texts, marked as drafts until legal review).
         foot = await pg.evaluate("""() => {
             const f = document.querySelector('footer');
             return { links: [...f.querySelectorAll('.pp-foot-links a, .pp-foot-links button')].filter(e => e.offsetParent !== null).map(e => e.textContent.trim()),
                      tel: [...f.querySelectorAll('a[href^="tel:"]')].map(a => a.getAttribute('href')),
                      top: !!f.querySelector('a[href="#overview"][aria-label="بازگشت به بالای صفحه"]'),
-                     policy: /شرایط استفاده|حریم خصوصی/.test(f.innerText),
+                     policy: [...f.querySelectorAll('.pp-foot-legal a, .pp-foot-legal button')].map(e => e.getAttribute('href') || e.textContent.trim()),
                      copy: f.innerText.includes('© ۱۴۰۵ پشتیبان پی‌سی'), badge: !!document.getElementById('footerPresenceLine') };
         }""")
         check(foot["links"] == ["عیب‌یاب هوشمند", "پشتیبانی ریموت", "تعمیر حضوری", "پیگیری درخواست", "پرسش‌های متداول"]
-              and foot["tel"] == ["tel:+982188972211"] and foot["top"] and not foot["policy"] and foot["copy"] and foot["badge"],
-              "R1-10  فوتر: راه‌های کمک، تماس با یک لمس، نشان زنده، بازگشت به بالا؛ بدون پیوند شرایط/حریم خصوصی تا تأیید متن‌ها",
+              and foot["tel"] == ["tel:+982188972211"] and foot["top"] and foot["policy"] == ["#privacy", "#terms", "#cookies", "تنظیمات کوکی"] and foot["copy"] and foot["badge"],
+              "R1-10  فوتر: راه‌های کمک، تماس با یک لمس، نشان زنده، بازگشت به بالا؛ پیوند حریم خصوصی، شرایط، کوکی‌ها و تنظیمات کوکی",
               f"{foot}")
 
         # R1-11 — theme: auto follows the device; a manual choice wins and survives a reload; location is never asked.
         theme_rows = {}
         for scheme in ("light", "dark"):
             tctx = await b.new_context(color_scheme=scheme, reduced_motion="reduce", viewport={"width": 1280, "height": 800})
+            # QA-3: a saved theme needs the visitor's consent to preferences
+            await tctx.add_init_script("""try { localStorage.setItem('poshtiban_consent', JSON.stringify({ v: 'draft-2026-10-29', region: 'other', prefs: true })); } catch (_) {}""")
             await tctx.add_init_script("""window.__geoAsked = 0;
               Object.defineProperty(Navigator.prototype, 'geolocation', { configurable: true,
                 get() { window.__geoAsked++; return { getCurrentPosition() {}, watchPosition() {} }; } });""")
@@ -1549,6 +1554,63 @@ async def main():
               and TL[1] == ["dark", True, "حالت نمایش: تیره", 0] and TD[1] == ["light", False, "حالت نمایش: روشن", 0],
               "R1-11  تم خودکار از تنظیم دستگاه پیروی می‌کند؛ انتخاب دستی پس از بارگذاری دوباره می‌ماند؛ مکان پرسیده نمی‌شود",
               f"light device={TL} · dark device={TD}")
+
+        # QA-3 (G-01) — region-aware consent: EU/other opt-in, US opt-out with Global Privacy Control; rejected = not stored.
+        async def consent_run(tz, gpc=False, choice=None):
+            cctx = await b.new_context(timezone_id=tz, reduced_motion="reduce", viewport={"width": 390, "height": 844})
+            if gpc:
+                await cctx.add_init_script("Object.defineProperty(Navigator.prototype, 'globalPrivacyControl', { configurable: true, get: () => true });")
+            cp = await cctx.new_page()
+            await cp.goto(FILE, wait_until="load"); await cp.wait_for_timeout(300)
+            first = await cp.evaluate("""() => { const b = document.getElementById('consentBanner');
+                return { shown: !b.hidden, region: b.dataset.region, accept: document.getElementById('consentAccept').textContent,
+                         reject: document.getElementById('consentReject').textContent, gdpr: document.getElementById('consentText').textContent.includes('GDPR'),
+                         sell: document.getElementById('consentText').textContent.includes('نمی‌فروشیم') }; }""")
+            if choice is not None:
+                await cp.click("#consentAccept" if choice else "#consentReject")
+            await cp.evaluate("setThemeMode('dark')")
+            await cp.reload(wait_until="load"); await cp.wait_for_timeout(300)
+            after = await cp.evaluate("""() => ({ dark: document.documentElement.classList.contains('dark'), mode: getThemeMode(),
+                stored: localStorage.getItem('poshtiban_theme'), banner: !document.getElementById('consentBanner').hidden,
+                prefs: (JSON.parse(localStorage.getItem('poshtiban_consent') || 'null') || {}).prefs })""")
+            await cctx.close()
+            return first, after
+        eu_rej = await consent_run("Europe/Berlin", choice=False)
+        eu_none = await consent_run("Europe/Berlin")
+        ir_acc = await consent_run("Asia/Tehran", choice=True)
+        us_def = await consent_run("America/Los_Angeles")
+        us_gpc = await consent_run("America/Los_Angeles", gpc=True)
+        check(eu_rej[0]["shown"] and eu_rej[0]["region"] == "eu" and eu_rej[0]["gdpr"] and eu_rej[0]["accept"] == "پذیرش همه"
+              and eu_rej[0]["reject"] == "فقط ضروری" and eu_rej[1] == {"dark": False, "mode": "auto", "stored": None, "banner": False, "prefs": False}
+              and eu_none[1]["stored"] is None and eu_none[1]["banner"] and not eu_none[1]["dark"]
+              and ir_acc[0]["region"] == "other" and ir_acc[1]["stored"] == "dark" and ir_acc[1]["dark"] and not ir_acc[1]["banner"]
+              and us_def[0]["region"] == "us" and us_def[0]["sell"] and us_def[0]["accept"] == "باشه" and us_def[1]["stored"] == "dark" and us_def[1]["dark"]
+              and us_gpc[1]["stored"] is None and not us_gpc[1]["dark"],
+              "QA3-01  کوکی‌ها بر اساس منطقه: اروپا و ایران تا اجازه نباشد چیزی جز ضروری ذخیره نمی‌شود («فقط ضروری» = حالت نمایش ذخیره نمی‌شود)، آمریکا پیش‌فرض روشن و با Global Privacy Control خاموش",
+              f"eu-reject={eu_rej} · eu-none={eu_none[1]} · ir-accept={ir_acc[1]} · us={us_def[0]['region']}/{us_def[1]} · us-gpc={us_gpc[1]}")
+
+        # QA-3 (G-01) — legal dialog: #privacy/#terms/#cookies open it on the right tab with the draft note; Esc closes it and
+        # clears the hash; from the remote form a legal link opens over the form and Esc closes only the legal dialog.
+        lctx = await b.new_context(reduced_motion="reduce", viewport={"width": 390, "height": 844})
+        lp = await lctx.new_page()
+        await lp.goto(FILE + "#terms", wait_until="load"); await lp.wait_for_timeout(400)
+        legal = await lp.evaluate("""() => { const m = document.getElementById('legalModal'), sel = m.querySelector('[aria-selected="true"]');
+            const panel = document.getElementById(sel.getAttribute('aria-controls'));
+            return { open: !m.classList.contains('hidden'), tab: sel.id, draft: !!panel.querySelector('.pp-legal-draft'),
+                     words: panel.innerText.length, focus: m.contains(document.activeElement),
+                     all: ['privacy', 'terms', 'cookies'].map(k => document.getElementById('legalPanel-' + k).innerText.length > 800) }; }""")
+        await lp.keyboard.press("Escape"); await lp.wait_for_timeout(150)
+        closed = await lp.evaluate("[document.getElementById('legalModal').classList.contains('hidden'), location.hash]")
+        await lp.evaluate("openRemoteModal()"); await lp.wait_for_timeout(150)
+        await lp.click("#remoteModal .pp-legal-line a[href='#privacy']"); await lp.wait_for_timeout(200)
+        over = await lp.evaluate("[!document.getElementById('legalModal').classList.contains('hidden'), document.querySelector('#legalModal [aria-selected=\"true\"]').id]")
+        await lp.keyboard.press("Escape"); await lp.wait_for_timeout(150)
+        after_esc = await lp.evaluate("[document.getElementById('legalModal').classList.contains('hidden'), !document.getElementById('remoteModal').classList.contains('hidden')]")
+        await lctx.close()
+        check(legal["open"] and legal["tab"] == "legalTab-terms" and legal["draft"] and all(legal["all"]) and legal["focus"]
+              and closed == [True, ""] and over == [True, "legalTab-privacy"] and after_esc == [True, True],
+              "QA3-02  متن‌های حقوقی: #terms پنجره را روی «شرایط استفاده» باز می‌کند (با برچسب پیش‌نویس، هر سه متن کامل)، Esc می‌بندد و # پاک می‌شود؛ از فرم ریموت روی فرم باز می‌شود و Esc فقط خودش را می‌بندد",
+              f"legal={legal} closed={closed} over={over} afterEsc={after_esc}")
 
         # R1-12 — theme change is a soft one-shot transition; none with reduced motion.
         await pg.emulate_media(reduced_motion="no-preference")
@@ -2740,7 +2802,7 @@ async def main():
             used = await pw.evaluate("window.__w1aStore.slice()")
             final = await pw.evaluate("Object.keys(localStorage).sort()")
             await c.close()
-            load_ok = all(x.startswith("removeItem:") or x.endswith(":poshtiban_theme") for x in on_load) and "removeItem:poshtiban_credits" in on_load
+            load_ok = all(x.startswith("removeItem:") or x.endswith(":poshtiban_theme") or x == "getItem:poshtiban_consent" for x in on_load) and "removeItem:poshtiban_credits" in on_load
             ok_ = after_load == ["poshtiban_theme"] and load_ok and [x for x in used if not x.endswith(":poshtiban_theme")] == [] and final == ["poshtiban_theme"]
             return ok_, f"afterLoad={after_load} onLoad={on_load} phone+track={used} final={final}"
         await b_check("W1A-08  دادهٔ قدیمی «poshtiban_credits» با باز شدن صفحه پاک می‌شود؛ بارگذاری، تایپ شماره و پیگیری کد به هیچ دادهٔ مرورگر جز «poshtiban_theme» دست نمی‌زنند", w08)

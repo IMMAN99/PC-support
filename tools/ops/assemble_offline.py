@@ -95,6 +95,7 @@ LOCAL_JS_MODULES = (
     "assets/js/ai/guide-knowledge.js",
     "assets/js/ai/local-guide.js",
     "assets/js/site/actions.js",
+    "assets/js/site/consent.js",
     "assets/js/site/app.js",
     "assets/js/site/motion.js",
     "assets/js/ai/provider-contract.js",
@@ -143,6 +144,52 @@ offline_html, n_titles = re.subn(
     offline_html, count=1) if not PRODUCTION else (offline_html, 1)
 if n_titles != 1:
     raise ValueError("Could not retitle the offline build (no <title> found).")
+
+# QA-3 (G-01): customer privacy notice, terms and cookie policy from policies/*.fa.md into the legal dialog.
+import html as html_lib
+
+
+def render_policy(md: str) -> str:
+    """The small Markdown subset the policy texts use: # / ## headings, > note, - lists, **bold**, `code`, paragraphs."""
+    def inline(text):
+        text = html_lib.escape(text, quote=False)
+        text = re.sub(r"\*\*(.+?)\*\*", r"<b>\1</b>", text)
+        return re.sub(r"`([^`]+)`", r'<code dir="ltr">\1</code>', text)
+    out, items, para = [], [], []
+
+    def flush():
+        if para:
+            out.append("<p>" + inline(" ".join(para)) + "</p>")
+            para.clear()
+        if items:
+            out.append("<ul>" + "".join(f"<li>{inline(i)}</li>" for i in items) + "</ul>")
+            items.clear()
+    for line in md.splitlines():
+        s = line.strip()
+        if not s:
+            flush()
+        elif s.startswith("## "):
+            flush(); out.append(f"<h5>{inline(s[3:])}</h5>")
+        elif s.startswith("# "):
+            flush(); out.append(f"<h4>{inline(s[2:])}</h4>")
+        elif s.startswith("> "):
+            flush(); out.append(f'<p class="pp-legal-draft">{inline(s[2:])}</p>')
+        elif s.startswith("- "):
+            if para: flush()
+            items.append(s[2:])
+        else:
+            if items: flush()
+            para.append(s)
+    flush()
+    return "".join(out)
+
+
+for name in ("customer-privacy", "customer-terms", "cookies"):
+    marker = f"<!-- LEGAL:{name} -->"
+    if offline_html.count(marker) != 1:
+        raise ValueError(f"Expected exactly one {marker} in the main HTML.")
+    with open(os.path.join(ROOT, "policies", f"{name}.fa.md"), encoding="utf-8") as f:
+        offline_html = offline_html.replace(marker, render_policy(f.read()), 1)
 
 # QA-1 L-02: home-screen icon — inlined in the one-file preview; production serves it at the root, where iOS also looks
 ICON_TAG = '<link rel="apple-touch-icon" href="assets/img/apple-touch-icon.png">'
