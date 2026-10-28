@@ -27,11 +27,16 @@ export class PublicRequestsController {
     if (!s) throw new UnauthorizedException("PHONE_CODE_REQUIRED");
     const u = s.user as UserSession["user"] & { role?: string; phoneNumber?: string | null };
     if (u.role !== "customer" || !u.phoneNumber) throw new ForbiddenException("CUSTOMERS_ONLY");
+    const clientKey = b.clientKey ?? null;
+    if (clientKey !== null && (typeof clientKey !== "string" || !/^[A-Za-z0-9-]{8,64}$/.test(clientKey))) throw new BadRequestException("INVALID_CLIENT_KEY");
+    const again = () => clientKey ? prisma.serviceRequest.findUnique({ where: { customerId_clientKey: { customerId: u.id, clientKey } } }) : null;
+    const earlier = await again();
+    if (earlier) return { code: earlier.code };   // the same form fill sent again (slow answer, retry): same request
     const type = b.type;
     if (type !== "remote" && type !== "onsite") throw new BadRequestException("INVALID_TYPE");
     const name = str(b, "name", 2, 100)!;
     const data: Prisma.ServiceRequestCreateInput = {
-      code: newCode(), type, customerName: name, customerPhone: u.phoneNumber, customer: { connect: { id: u.id } },
+      code: newCode(), type, customerName: name, customerPhone: u.phoneNumber, customer: { connect: { id: u.id } }, clientKey,
       category: str(b, "category", 2, 200)!, description: str(b, "description", 0, 1000, false) ?? "",
     };
     if (type === "remote") {
@@ -64,8 +69,12 @@ export class PublicRequestsController {
         await writeAudit({ action: "request.created", actorId: u.id, target: r.id, details: { type }, ip: req.ip ?? null });
         return { code: r.code };
       } catch (e) {
-        // tracking code collision (very unlikely): try a new code
-        if (attempt < 3 && e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002") { data.code = newCode(); continue; }
+        if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002") {
+          const same = await again();   // two copies of one submit raced: the other one won
+          if (same) return { code: same.code };
+          // tracking code collision (very unlikely): try a new code
+          if (attempt < 3) { data.code = newCode(); continue; }
+        }
         throw e;
       }
     }

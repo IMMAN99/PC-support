@@ -185,6 +185,9 @@ model ServiceRequest {
   closedAt             DateTime?
   personalDataErasedAt DateTime?
   isSample             Boolean        @default(false)
+  // A random key the website sends with one form fill and reuses on retry: a slow request that the visitor
+  // sends again returns the same request instead of a second one.
+  clientKey            String?
   customerId           String?
   customer             User?          @relation(fields: [customerId], references: [id], onDelete: SetNull)
   createdAt            DateTime       @default(now())
@@ -194,6 +197,7 @@ model ServiceRequest {
   @@index([status, createdAt])
   @@index([assigneeId])
   @@index([customerId])
+  @@unique([customerId, clientKey])
   @@map("service_request")
 }
 

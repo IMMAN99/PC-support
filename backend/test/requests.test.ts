@@ -56,6 +56,20 @@ describe("customer requests and queue", () => {
     assert.equal(await prisma.serviceRequest.count(), 0);
   });
 
+  it("a retried submit with the same key does not create a second request", async () => {
+    const c = await customerAgent(app), other = await customerAgent(app);
+    const post = (who: typeof c, key: string) => who.agent.post("/api/requests").set("Origin", ORIGIN).send({ ...REMOTE_REQUEST, clientKey: key });
+    const first = await post(c, "k-7f3a9c21-retry");
+    const again = await post(c, "k-7f3a9c21-retry");
+    assert.equal(first.status, 201);
+    assert.equal(again.status, 201);
+    assert.equal(again.body.code, first.body.code);
+    assert.equal(await prisma.serviceRequest.count({ where: { customerId: c.userId } }), 1);
+    assert.notEqual((await post(c, "k-another-request")).body.code, first.body.code);   // a new form fill is a new request
+    assert.notEqual((await post(other, "k-7f3a9c21-retry")).body.code, first.body.code); // keys are per customer
+    assert.equal((await post(c, "bad key!")).status, 400);
+  });
+
   it("the request uses the signed-in number, not the typed one", async () => {
     const c = await customerAgent(app);
     const r = await createRequest(app, { phone: "09120000000" }, c);

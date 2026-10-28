@@ -81,6 +81,8 @@ async def api_route(route):
         if API["customer"].get("role", "customer") != "customer":
             return await reply(403, {"message": "CUSTOMERS_ONLY", "statusCode": 403})
         API["bodies"].append(body)
+        if API["mode"] == "lost":   # LA: the server made the request but the answer never arrived (slow line, timeout)
+            return await route.abort("timedout")
         if API["mode"] == "busy":
             return await reply(429, {"message": "ThrottlerException: Too Many Requests"})
         code = f"PC-TS{len(API['bodies']):04d}"
@@ -4120,6 +4122,28 @@ async def main():
             return ok_, f"{r}"
         await b_check("AI2-18  هیچ جای صفحه «مشاور هوشمند» نیست و دکمهٔ شناور «راهنمای رایانه» است، بدون برچسب «AI»", ai2_18)
 
+        # ==================== LA — launch readiness (owner: "make this website ready to launch", 2026-10-28) ====================
+        async def la01():
+            c, pw = await w_page({"phone": "09121234567", "name": ""})
+            n = len(API["bodies"])
+            API["mode"] = "lost"
+            await fill_remote(pw, None)
+            await pw.click("#remoteSubmitBtn")
+            await wait_js(pw, "!document.getElementById('remoteSubmitError').classList.contains('hidden')")
+            API["mode"] = "ok"
+            await pw.click("#remoteSubmitBtn")
+            await wait_js(pw, "!document.getElementById('remoteSuccessView').classList.contains('hidden')")
+            await pw.evaluate("closeRemoteModal()")
+            await fill_remote(pw, None)
+            await pw.click("#remoteSubmitBtn")
+            await wait_js(pw, "!document.getElementById('remoteSuccessView').classList.contains('hidden')")
+            await c.close()
+            keys = [b.get("clientKey") for b in API["bodies"][n:]]
+            ok_ = len(keys) == 3 and keys[0] and keys[0] == keys[1] and keys[2] and keys[2] != keys[0]
+            return ok_, f"keys={keys}"
+        await b_check("LA-01  ارسالی که جوابش نرسید، دوباره با همان کلید فرستاده می‌شود (سرور درخواست دوم نمی‌سازد)؛ درخواست تازه کلید تازه دارد", la01)
+        API.update(customer={"phone": "09121234567", "name": ""}, mode="ok", otp_mode="ok", verify_mode="ok")
+
         # ==================== DL — official download links for the remote apps (approved 2026-10-25) ====================
         DL_ANY, DL_DORSAN = "https://anydesk.com/en/all-platforms", "https://dorsandesk.ir/"
         DL_LINKS = """sel => [...document.querySelectorAll(sel + ' a.pp-dl')].map(a => { const r = a.getBoundingClientRect();
@@ -4238,7 +4262,8 @@ async def main():
            "AI1": {f"AI1-{i:02d}" for i in range(1, 8)},
            "DL": {"DL-01", "DL-02"},
            "TH": {"TH-01", "TH-02"},
-           "AI2": {f"AI2-{i:02d}" for i in range(1, 19)}}
+           "AI2": {f"AI2-{i:02d}" for i in range(1, 19)},
+           "LA": {f"LA-{i:02d}" for i in range(1, 20)}}
     NAME = {"P1": "بستهٔ ۱ · درست‌کارکرد", "P2": "بستهٔ ۲ · دسترس‌پذیری",
             "P3": "بستهٔ ۳ · موبایل", "POS": "ریموت‌محوری (سیاست جدید)",
             "R2": "راند ۲ · بازخورد فروشگاه", "R3": "راند ۳ · تغییرات جدید",
@@ -4246,10 +4271,10 @@ async def main():
             "R1": "R1 · طراحی تازه", "B": "B · کد پیامکی و ورود مشتری", "M1": "M1 · اصلاح‌های موبایل", "L": "L · منوی ورود",
             "W1A": "W1A · مسیر درخواست و رزرو", "W1B": "W1B · درستی عیب‌یاب هوشمند",
             "W1C": "W1C · صفحه‌کلید، صفحه‌خوان و سخت‌سازی", "AI1": "AI1 · انتخاب سرویس هوش مصنوعی و کلید خود بازدیدکننده",
-            "DL": "DL · لینک دانلود برنامه‌های ریموت", "TH": "TH · مکث «فکر کردن» راهنمای داخلی", "AI2": "AI2 · راهنمای داخلی دوزبانه"}
+            "DL": "DL · لینک دانلود برنامه‌های ریموت", "TH": "TH · مکث «فکر کردن» راهنمای داخلی", "AI2": "AI2 · راهنمای داخلی دوزبانه", "LA": "LA · آمادگی راه‌اندازی"}
 
     def pkg_of(label):
-        m = re.search(r"(AI2-\d\d|TH-\d\d|DL-\d\d|AI1-\d\d|W1C-\d\d|W1C-H|W1C-F|W1B-\d\d|W1A-\d\d|L-\d\d|M1-\d\d|B-\d\d|R1-\d\d|S5-\d\d|S1-\d\d|D-\d\d|R3-\d\d|R2-\d\d|S3-\d\d|S4-\d\d|REMOTE-\d\d|POS-\d\d|F-\d\d)", label)
+        m = re.search(r"(LA-\d\d|AI2-\d\d|TH-\d\d|DL-\d\d|AI1-\d\d|W1C-\d\d|W1C-H|W1C-F|W1B-\d\d|W1A-\d\d|L-\d\d|M1-\d\d|B-\d\d|R1-\d\d|S5-\d\d|S1-\d\d|D-\d\d|R3-\d\d|R2-\d\d|S3-\d\d|S4-\d\d|REMOTE-\d\d|POS-\d\d|F-\d\d)", label)
         fid = m.group(0) if m else ""
         for k, ids in PKG.items():
             if fid in ids:
@@ -4264,7 +4289,7 @@ async def main():
     total_fail = len(bad)
     print(f"  PASS {len(ok)}   FAIL {total_fail}   INFO {len(info)}   (the list below is the to-do list)")
     print("=" * 96)
-    for key in ("AI2", "TH", "DL", "AI1", "W1C", "W1B", "W1A", "L", "M1", "B", "R1", "S5", "S1", "R3", "R2", "P1", "POS", "P2", "P3", "GUARD"):
+    for key in ("LA", "AI2", "TH", "DL", "AI1", "W1C", "W1B", "W1A", "L", "M1", "B", "R1", "S5", "S1", "R3", "R2", "P1", "POS", "P2", "P3", "GUARD"):
         rows = groups.get(key, [])
         if not rows:
             continue
@@ -4277,6 +4302,6 @@ async def main():
         for x in info:
             print("  ·", x)
     print()
-    sys.exit(1 if total_fail and any(pkg_of(l) in ("P1", "POS", "GUARD", "S1", "S5", "R1", "B", "M1", "L", "W1A", "W1B", "W1C", "AI1", "DL", "TH", "AI2") for l in bad) else 0)
+    sys.exit(1 if total_fail and any(pkg_of(l) in ("P1", "POS", "GUARD", "S1", "S5", "R1", "B", "M1", "L", "W1A", "W1B", "W1C", "AI1", "DL", "TH", "AI2", "LA") for l in bad) else 0)
 
 asyncio.run(main())
