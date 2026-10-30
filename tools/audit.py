@@ -1557,7 +1557,7 @@ async def main():
         for scheme in ("light", "dark"):
             tctx = await b.new_context(color_scheme=scheme, reduced_motion="reduce", viewport={"width": 1280, "height": 800})
             # QA-3: a saved theme needs the visitor's consent to preferences
-            await tctx.add_init_script("""try { localStorage.setItem('poshtiban_consent', JSON.stringify({ v: 'draft-2026-10-29', region: 'other', prefs: true })); } catch (_) {}""")
+            await tctx.add_init_script("""try { localStorage.setItem('poshtiban_consent', JSON.stringify({ v: '2026-10-30', region: 'other', prefs: true })); } catch (_) {}""")
             await tctx.add_init_script("""window.__geoAsked = 0;
               Object.defineProperty(Navigator.prototype, 'geolocation', { configurable: true,
                 get() { window.__geoAsked++; return { getCurrentPosition() {}, watchPosition() {} }; } });""")
@@ -1617,6 +1617,7 @@ async def main():
         legal = await lp.evaluate("""() => { const m = document.getElementById('legalModal'), sel = m.querySelector('[aria-selected="true"]');
             const panel = document.getElementById(sel.getAttribute('aria-controls'));
             return { open: !m.classList.contains('hidden'), tab: sel.id, draft: !!panel.querySelector('.pp-legal-draft'),
+                     company: document.getElementById('legalPanel-privacy').innerText.includes('شرکت فنی مهندسی پویندگان فرانگر'),
                      words: panel.innerText.length, focus: m.contains(document.activeElement),
                      all: ['privacy', 'terms', 'cookies'].map(k => document.getElementById('legalPanel-' + k).innerText.length > 800) }; }""")
         await lp.keyboard.press("Escape"); await lp.wait_for_timeout(150)
@@ -1627,9 +1628,9 @@ async def main():
         await lp.keyboard.press("Escape"); await lp.wait_for_timeout(150)
         after_esc = await lp.evaluate("[document.getElementById('legalModal').classList.contains('hidden'), !document.getElementById('remoteModal').classList.contains('hidden')]")
         await lctx.close()
-        check(legal["open"] and legal["tab"] == "legalTab-terms" and legal["draft"] and all(legal["all"]) and legal["focus"]
+        check(legal["open"] and legal["tab"] == "legalTab-terms" and not legal["draft"] and legal["company"] and all(legal["all"]) and legal["focus"]
               and closed == [True, ""] and over == [True, "legalTab-privacy"] and after_esc == [True, True],
-              "QA3-02  متن‌های حقوقی: #terms پنجره را روی «شرایط استفاده» باز می‌کند (با برچسب پیش‌نویس، هر سه متن کامل)، Esc می‌بندد و # پاک می‌شود؛ از فرم ریموت روی فرم باز می‌شود و Esc فقط خودش را می‌بندد",
+              "QA3-02  متن‌های حقوقی: #terms پنجره را روی «شرایط استفاده» باز می‌کند (نسخهٔ نهایی بدون برچسب پیش‌نویس، نام شرکت مسئول، هر سه متن کامل)، Esc می‌بندد و # پاک می‌شود؛ از فرم ریموت روی فرم باز می‌شود و Esc فقط خودش را می‌بندد",
               f"legal={legal} closed={closed} over={over} afterEsc={after_esc}")
 
         # R1-12 — theme change is a soft one-shot transition; none with reduced motion.

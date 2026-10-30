@@ -10,7 +10,7 @@
 (function () {
   'use strict';
   var KEY = 'poshtiban_consent';
-  var VERSION = 'draft-2026-10-29';   // policies/cookies.fa.md version; change both together
+  var VERSION = '2026-10-30';   // customer legal texts version (lawyer-reviewed 2026-10-30); a new value asks visitors again
   var PREF_KEYS = ['poshtiban_theme'];
 
   var US = /^(America\/(New_York|Chicago|Denver|Los_Angeles|Phoenix|Anchorage|Juneau|Sitka|Yakutat|Nome|Metlakatla|Adak|Boise|Detroit|Menominee|Indiana\/.+|Kentucky\/.+|North_Dakota\/.+)|Pacific\/Honolulu)$/;
