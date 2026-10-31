@@ -48,6 +48,9 @@ const ERRORS: Record<string, string> = {
   INVALID_LIST: "دست‌کم یک مهارت و یک برنامهٔ اتصال انتخاب کن.",
   UNKNOWN_SKILL: "یکی از مهارت‌ها شناخته نشد؛ صفحه را تازه کن.",
   UNKNOWN_TOOL: "یکی از برنامه‌های اتصال شناخته نشد؛ صفحه را تازه کن.",
+  PROFILE_NOT_FOUND: "پروفایل کاری‌ات پیدا نشد؛ با مدیر تماس بگیر.",
+  FIELD_NOT_EDITABLE: "این بخش‌ها را فقط مدیر می‌تواند عوض کند؛ اگر لازم است به مدیر بگو.",
+  INVALID_ON_SITE: "مشخص کن برای کار حضوری آماده‌ای یا نه.",
   INVALID_TEXT: "متن بلندتر از حد مجاز است.",
   INVALID_EMAIL_OR_PASSWORD: "ایمیل یا رمز عبور درست نیست.",
   // Same text: the sign-in never hints whether the username or the email exists.

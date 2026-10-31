@@ -32,13 +32,15 @@ export class TechnicianAccountController {
     if (Array.isArray(body.skills) && body.skills.some((x) => !SKILLS.includes(x))) throw new BadRequestException("UNKNOWN_SKILL");
     if (Array.isArray(body.tools) && body.tools.some((x) => !TOOLS.includes(x))) throw new BadRequestException("UNKNOWN_TOOL");
     if (typeof body.onSite !== "boolean") throw new BadRequestException("INVALID_ON_SITE");
+    const area = text(body.serviceArea, 200);
     const data = {
       skills: list(body.skills, SKILLS), tools: list(body.tools, TOOLS), onSite: body.onSite,
-      serviceArea: text(body.serviceArea, 200), preferredHours: text(body.preferredHours, 200),
+      serviceArea: body.onSite ? area : null, // no stale area once the technician stops working on site
+      preferredHours: text(body.preferredHours, 200),
     };
     // Same rules as submitting: at least one skill and tool, and an area when working on site.
     if (!data.skills.length || !data.tools.length) throw new BadRequestException("INVALID_LIST");
-    if (data.onSite && !data.serviceArea) throw new BadRequestException("SERVICE_AREA_REQUIRED");
+    if (data.onSite && !area) throw new BadRequestException("SERVICE_AREA_REQUIRED");
     const saved = await prisma.technicianProfile.update({ where: { userId: s.user.id }, data });
     const same = (k: (typeof FIELDS)[number]) => JSON.stringify(Array.isArray(old[k]) ? [...(old[k] as string[])].sort() : old[k])
       === JSON.stringify(Array.isArray(data[k]) ? [...(data[k] as string[])].sort() : data[k]);

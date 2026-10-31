@@ -151,6 +151,17 @@ describe("account page", () => {
       });
     });
 
+    it("unticking on-site sends serviceArea null", async () => {
+      routes["GET /api/technician/account"] = () => [200, { ...ACCOUNT, profile: { ...ACCOUNT.profile, onSite: true, serviceArea: "تهران" } }];
+      routes["PUT /api/technician/profile"] = () => [200, {}];
+      show("/technician/account");
+      expect(await screen.findByLabelText(/محدودهٔ کار حضوری/)).toHaveValue("تهران");
+      fireEvent.click(screen.getByLabelText(/برای کار حضوری/));
+      fireEvent.click(screen.getByRole("button", { name: "ذخیرهٔ پروفایل کاری" }));
+      await screen.findByText("ذخیره شد.");
+      expect(sent("PUT", "/api/technician/profile")[0].body).toMatchObject({ onSite: false, serviceArea: null });
+    });
+
     it("pending technician and admin: no work profile and no request for it", async () => {
       me = { ...TECH, applicationStatus: "submitted" };
       show("/technician/account");
@@ -169,6 +180,7 @@ describe("account page", () => {
   });
 
   it("error texts for the account endpoints", () => {
+    for (const code of ["PROFILE_NOT_FOUND", "FIELD_NOT_EDITABLE", "INVALID_ON_SITE"]) expect(errorText(code)).not.toBe(errorText("NO_SUCH_CODE"));
     expect(errorText("INVALID_PASSWORD")).toBe("رمز فعلی درست نیست.");
     expect(errorText("CUSTOMER_EMAIL_FIXED")).toBe("ایمیل حساب مشتری عوض نمی‌شود.");
     expect(errorText("USERNAME_TOO_SHORT")).toBe(errorText("INVALID_USERNAME"));

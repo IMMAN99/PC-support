@@ -242,6 +242,17 @@ describe("account: work profile after approval", () => {
     assert.equal((await put(t.agent, { ...NEW, onSite: "yes" })).status, 400);
   });
 
+  it("not on site: the service area is not stored, whatever the body says", async () => {
+    const t = await approvedTechnician(app, admin, "ap6@example.test");
+    assert.equal((await put(t.agent, NEW)).status, 200);
+    const res = await put(t.agent, { ...NEW, onSite: false, serviceArea: "تهران، ونک" });
+    assert.equal(res.status, 200, JSON.stringify(res.body));
+    assert.equal(res.body.serviceArea, null);
+    assert.equal((await t.agent.get("/api/technician/account")).body.profile.serviceArea, null);
+    const audit = await prisma.auditLog.findFirstOrThrow({ where: { action: "technician.profile_updated", actorId: t.userId }, orderBy: { createdAt: "desc" } });
+    assert.deepEqual((audit.details as { fields: string[] }).fields.sort(), ["onSite", "serviceArea"]);
+  });
+
   it("technicians who are not approved get 403", async () => {
     const t = await submittedTechnician(app, "ap5@example.test");
     assert.equal((await put(t.agent, NEW)).status, 403);

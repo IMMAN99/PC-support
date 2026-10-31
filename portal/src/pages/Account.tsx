@@ -215,7 +215,7 @@ function WorkProfileSection() {
     setSaved(false);
     await act.run(async () => {
       await api("/api/technician/profile", { method: "PUT", json: {
-        skills: f.skills, tools: f.tools, onSite: f.onSite, serviceArea: f.serviceArea.trim(), preferredHours: f.preferredHours.trim(),
+        skills: f.skills, tools: f.tools, onSite: f.onSite, serviceArea: f.onSite ? f.serviceArea.trim() : null, preferredHours: f.preferredHours.trim(),
       } });
       setSaved(true);
     });
