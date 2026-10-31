@@ -33,13 +33,18 @@ function Require({ role, children, totp = true }: { role: "admin" | "technician"
   return <>{children}</>;
 }
 
-const ADMIN_LINKS: [string, string, boolean?][] = [
+export const ADMIN_LINKS: [string, string, boolean?][] = [
   ["/admin/requests", "درخواست‌های مشتری"], ["/admin", "درخواست‌های همکاری", true], ["/admin/admins", "مدیرها"],
   ["/admin/audit", "گزارش فعالیت"], ["/admin/outbox", "پیام‌های آزمایشی"],
+  ["/admin/change-requests", "درخواست‌های اصلاح"], ["/admin/leave", "مرخصی‌ها"], ["/admin/account", "اطلاعات من"],
 ];
 const CUSTOMER_LINKS: [string, string, boolean?][] = [["/customer", "درخواست‌ها", true], ["/customer/info", "اطلاعات من"]];
+export const TECH_LINKS_APPROVED: [string, string, boolean?][] = [
+  ["/technician", "صف درخواست‌ها", true], ["/technician/leave", "مرخصی"], ["/technician/account", "اطلاعات من"], ["/apply", "وضعیت همکاری"],
+];
+export const TECH_LINKS_PENDING: [string, string, boolean?][] = [["/apply", "درخواست همکاری", true], ["/technician/account", "اطلاعات من"]];
 
-function TopBar() {
+export function TopBar() {
   const { me, signOut } = useSession();
   const navigate = useNavigate();
   const location = useLocation();
@@ -47,7 +52,9 @@ function TopBar() {
   const menuBtn = useRef<HTMLButtonElement>(null);
   const admin = me?.role === "admin" && me.twoFactorEnabled;
   const customer = me?.role === "customer";
-  const menu = admin ? ADMIN_LINKS : customer ? CUSTOMER_LINKS : null;
+  const technician = me?.role === "technician";
+  const menu = admin ? ADMIN_LINKS : customer ? CUSTOMER_LINKS
+    : technician ? (me.applicationStatus === "approved" ? TECH_LINKS_APPROVED : TECH_LINKS_PENDING) : null;
   useEffect(() => { setOpen(false); }, [location.pathname]);
   useEffect(() => {
     if (!open) return;
@@ -63,7 +70,7 @@ function TopBar() {
         <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#FFB38A" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
           <rect x="3" y="4" width="18" height="12" rx="2" /><path d="M8 20h8M12 16v4" /><path d="M7 10h2l1.5-2.5L13 12l1.5-2H17" />
         </svg>
-        پشتیبان پی‌سی <span className="muted small">· {customer ? "پنل مشتری" : "پرتال کارشناس‌ها"}</span>
+        پشتیبان پی‌سی <span className="muted small">· {customer ? "پنل مشتری" : me ? <>پرتال · <span className="top-name" title={me.name}>{me.name}</span></> : "پرتال کارشناس‌ها"}</span>
       </Link>
       {menu && <nav className="desk" aria-label={admin ? "منوی مدیر" : "منو"}>{links}</nav>}
       <div className="right">

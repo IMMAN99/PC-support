@@ -1,12 +1,21 @@
 import { Controller, Get } from "@nestjs/common";
 import { Session, type UserSession } from "@thallesp/nestjs-better-auth";
+import { prisma } from "../prisma.js";
 
 /** Any signed-in account (the global guard rejects anonymous requests). */
 @Controller("me")
 export class MeController {
   @Get()
-  me(@Session() session: UserSession) {
+  async me(@Session() session: UserSession) {
     const u = session.user as UserSession["user"] & { role?: string; twoFactorEnabled?: boolean; isSenior?: boolean };
-    return { id: u.id, email: u.email, name: u.name, role: u.role, isSenior: !!u.isSenior, twoFactorEnabled: !!u.twoFactorEnabled };
+    const [row, application] = await Promise.all([
+      prisma.user.findUnique({ where: { id: u.id }, select: { phoneNumber: true } }),
+      u.role === "technician" ? prisma.technicianApplication.findUnique({ where: { userId: u.id }, select: { status: true } }) : null,
+    ]);
+    // username / displayUsername: null until their columns exist (Task 2).
+    return {
+      id: u.id, email: u.email, name: u.name, role: u.role, isSenior: !!u.isSenior, twoFactorEnabled: !!u.twoFactorEnabled,
+      username: null, displayUsername: null, phoneNumber: row?.phoneNumber ?? null, applicationStatus: application?.status ?? null,
+    };
   }
 }

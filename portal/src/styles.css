@@ -36,6 +36,7 @@ a { color: var(--accent); }
   background: var(--frame); color: #fff; box-shadow: 0 10px 30px -18px rgba(11,20,36,.6); }
 .brand { display: flex; align-items: center; gap: 8px; min-height: 44px; font-weight: 900; font-size: 17px; color: #fff; text-decoration: none; white-space: nowrap; }
 .brand .muted { color: var(--frame-ink); font-weight: 600; }
+.topbar .top-name { max-width: 16ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: inline-block; vertical-align: bottom; }
 .topbar nav { display: flex; flex-wrap: wrap; gap: 4px 18px; font-size: 14px; font-weight: 600; }
 .topbar nav.desk a { display: inline-flex; align-items: center; min-height: 44px; color: var(--frame-ink); text-decoration: none; border-bottom: 2px solid transparent; }
 .topbar nav.desk a.active, .topbar nav.desk a:hover { color: #fff; border-bottom-color: var(--orange); }
