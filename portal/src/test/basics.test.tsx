@@ -34,6 +34,10 @@ describe("api()", () => {
     await expect(api("/api/x")).rejects.toMatchObject({ status: 403, code: "NOT_EDITABLE_NOW" });
     await expect(api("/api/x")).rejects.toBeInstanceOf(ApiError);
   });
+  it("prefers Better Auth's code over its English message (wrong password)", async () => {
+    globalThis.fetch = vi.fn(async () => new Response(JSON.stringify({ message: "Invalid email or password", code: "INVALID_EMAIL_OR_PASSWORD" }), { status: 401 })) as typeof fetch;
+    await expect(api("/api/auth/sign-in/email")).rejects.toMatchObject({ status: 401, code: "INVALID_EMAIL_OR_PASSWORD" });
+  });
   it("sends JSON with credentials", async () => {
     const f = vi.fn(async () => new Response("{}", { status: 200 }));
     globalThis.fetch = f as unknown as typeof fetch;
