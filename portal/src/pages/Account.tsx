@@ -1,5 +1,6 @@
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { api, latinDigits } from "../api";
+import { SKILLS, TOOLS } from "../fa";
 import { useSession } from "../session";
 import { Card, DevMessages, ErrorNote, useAction } from "../components/ui";
 
@@ -18,6 +19,7 @@ export function Account() {
       <EmailSection />
       <MobileSection />
       <PasswordSection />
+      {me.role === "technician" && me.applicationStatus === "approved" && <WorkProfileSection />}
     </main>
   );
 }
@@ -190,6 +192,56 @@ function PasswordSection() {
         {done && <div className="note ok" role="status">رمز عوض شد. از بقیهٔ دستگاه‌ها خارج شدی.</div>}
         <button className="btn-primary" disabled={act.busy}>تغییر رمز</button>
       </form>
+    </Card>
+  );
+}
+
+interface WorkProfile { skills: string[]; tools: string[]; onSite: boolean; serviceArea: string | null; preferredHours: string | null }
+
+/** The five fields an approved technician may still change (same wording as the application form); the rest stays with the review. */
+function WorkProfileSection() {
+  const [f, setF] = useState<{ skills: string[]; tools: string[]; onSite: boolean; serviceArea: string; preferredHours: string } | null>(null);
+  const [saved, setSaved] = useState(false);
+  const act = useAction();
+  useEffect(() => {
+    api<{ profile: WorkProfile }>("/api/technician/account").then(({ profile: p }) =>
+      setF({ ...p, serviceArea: p.serviceArea ?? "", preferredHours: p.preferredHours ?? "" }), act.setError);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  const toggle = (k: "skills" | "tools", v: string) => f && setF({ ...f, [k]: f[k].includes(v) ? f[k].filter((x) => x !== v) : [...f[k], v] });
+  async function save(e: FormEvent) {
+    e.preventDefault();
+    if (!f) return;
+    setSaved(false);
+    await act.run(async () => {
+      await api("/api/technician/profile", { method: "PUT", json: {
+        skills: f.skills, tools: f.tools, onSite: f.onSite, serviceArea: f.serviceArea.trim(), preferredHours: f.preferredHours.trim(),
+      } });
+      setSaved(true);
+    });
+  }
+  return (
+    <Card title="پروفایل کاری">
+      {f && (
+        <form onSubmit={save}>
+          <p className="field"><strong>در چه کارهایی مهارت داری؟</strong></p>
+          <div className="chips">{Object.entries(SKILLS).map(([k, v]) =>
+            <label key={k} className="chip"><input type="checkbox" checked={f.skills.includes(k)} onChange={() => toggle("skills", k)} />{v}</label>)}</div>
+          <p className="field" style={{ marginTop: 14 }}><strong>با کدام برنامهٔ اتصال کار می‌کنی؟</strong></p>
+          <div className="chips">{Object.entries(TOOLS).map(([k, v]) =>
+            <label key={k} className="chip"><input type="checkbox" checked={f.tools.includes(k)} onChange={() => toggle("tools", k)} />{v}</label>)}</div>
+          <label className="check"><input type="checkbox" checked={f.onSite} onChange={(e) => setF({ ...f, onSite: e.target.checked })} />
+            <span>برای کار حضوری (مراجعه به محل مشتری) هم آماده‌ام.</span></label>
+          {f.onSite && <label className="field"><span>محدودهٔ کار حضوری (شهر و محله‌ها)</span>
+            <input type="text" required maxLength={200} value={f.serviceArea} onChange={(e) => setF({ ...f, serviceArea: e.target.value })} /></label>}
+          <label className="field"><span>ساعت‌هایی که معمولاً در دسترسی (اختیاری؛ فقط برای برنامه‌ریزی)</span>
+            <input type="text" maxLength={200} value={f.preferredHours} onChange={(e) => setF({ ...f, preferredHours: e.target.value })} /></label>
+          <ErrorNote error={act.error} />
+          {saved && <div className="note ok" role="status">ذخیره شد.</div>}
+          <button className="btn-primary" disabled={act.busy}>ذخیرهٔ پروفایل کاری</button>
+        </form>
+      )}
+      {!f && <ErrorNote error={act.error} />}
     </Card>
   );
 }

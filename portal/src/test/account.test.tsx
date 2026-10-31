@@ -34,7 +34,7 @@ describe("account page", () => {
     expect(await screen.findByRole("heading", { name: "اطلاعات من" })).toBeInTheDocument();
     expect(screen.getByText("سارا محمدی", { selector: "main *" })).toBeInTheDocument();
     expect(screen.getByText(/برای اصلاح نام درخواست اصلاح بفرست/)).toBeInTheDocument();
-    expect(headings()).toEqual(["اطلاعات من", "نام", "نام کاربری", "ایمیل", "موبایل", "رمز عبور"]);
+    expect(headings()).toEqual(["اطلاعات من", "نام", "نام کاربری", "ایمیل", "موبایل", "رمز عبور", "پروفایل کاری"]);
     expect(screen.getByLabelText("نام کاربری")).toHaveValue("Sara_M");
     expect(screen.getByText("tech@test.example")).toBeInTheDocument();
     expect(screen.getByText("09120000001")).toBeInTheDocument();
@@ -123,6 +123,49 @@ describe("account page", () => {
     fireEvent.click(save);
     expect(await screen.findByText(/رمز عوض شد/)).toBeInTheDocument();
     expect(sent("POST", "/api/auth/change-password").at(-1)!.body).toEqual({ currentPassword: "old-password-123", newPassword: "new-password-4567" });
+  });
+
+  describe("work profile", () => {
+    const ACCOUNT = { profile: { skills: ["printers"], tools: ["anydesk"], onSite: false, serviceArea: null, preferredHours: null }, changeRequests: [] };
+
+    it("approved technician: loads the five fields and saves only those keys", async () => {
+      routes["GET /api/technician/account"] = () => [200, ACCOUNT];
+      routes["PUT /api/technician/profile"] = () => [200, {}];
+      show("/technician/account");
+      const printers = await screen.findByLabelText("چاپگر");
+      expect(printers).toBeChecked();
+      expect(screen.getByLabelText("AnyDesk")).toBeChecked();
+      expect(screen.getByLabelText("شبکه و وای‌فای")).not.toBeChecked();
+      expect(screen.queryByLabelText(/محدودهٔ کار حضوری/)).toBeNull();
+      expect(screen.queryByLabelText(/چند سال سابقه/)).toBeNull();
+
+      fireEvent.click(screen.getByLabelText("شبکه و وای‌فای"));
+      fireEvent.click(screen.getByLabelText("درسان‌دسک"));
+      fireEvent.click(screen.getByLabelText(/برای کار حضوری/));
+      fireEvent.change(screen.getByLabelText(/محدودهٔ کار حضوری/), { target: { value: " تهران، ونک " } });
+      fireEvent.change(screen.getByLabelText(/ساعت‌هایی که معمولاً/), { target: { value: "عصرها" } });
+      fireEvent.click(screen.getByRole("button", { name: "ذخیرهٔ پروفایل کاری" }));
+      expect(await screen.findByText("ذخیره شد.")).toBeInTheDocument();
+      expect(sent("PUT", "/api/technician/profile")[0].body).toEqual({
+        skills: ["printers", "network_wifi"], tools: ["anydesk", "dorsandesk"], onSite: true, serviceArea: "تهران، ونک", preferredHours: "عصرها",
+      });
+    });
+
+    it("pending technician and admin: no work profile and no request for it", async () => {
+      me = { ...TECH, applicationStatus: "submitted" };
+      show("/technician/account");
+      expect(await screen.findByRole("heading", { name: "اطلاعات من" })).toBeInTheDocument();
+      expect(screen.queryByRole("heading", { name: "پروفایل کاری" })).toBeNull();
+      expect(calls.filter((c) => c.url === "/api/technician/account")).toHaveLength(0);
+    });
+
+    it("a refused save is explained in Persian", async () => {
+      routes["GET /api/technician/account"] = () => [200, ACCOUNT];
+      routes["PUT /api/technician/profile"] = () => [400, { message: "SERVICE_AREA_REQUIRED" }];
+      show("/technician/account");
+      fireEvent.click(await screen.findByRole("button", { name: "ذخیرهٔ پروفایل کاری" }));
+      expect(await screen.findByText("برای کار حضوری، محدودهٔ کار را بنویس.")).toBeInTheDocument();
+    });
   });
 
   it("error texts for the account endpoints", () => {

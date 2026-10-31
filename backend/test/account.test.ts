@@ -2,8 +2,8 @@ import "./env.js";
 import { after, before, beforeEach, describe, it } from "node:test";
 import assert from "node:assert/strict";
 import type { INestApplication } from "@nestjs/common";
-import { adminWithTotp, type Agent, customerAgent, lastOutbox, makeApp, nextMobile, ORIGIN, PASSWORD, prisma, request, resetAll,
-  signIn, signUpTechnician, verifyContact } from "./helpers.js";
+import { adminWithTotp, approvedTechnician, type Agent, customerAgent, lastOutbox, makeApp, nextMobile, ORIGIN, PASSWORD, prisma, request, resetAll,
+  signIn, signUpTechnician, submittedTechnician, verifyContact } from "./helpers.js";
 
 const NEW_EMAIL = "new@test.example";
 const NEW_PASSWORD = "another-long-password-42";
@@ -175,5 +175,76 @@ describe("account: email, mobile, password", () => {
     const again = await post(t.agent, "/change-password", { currentPassword: NEW_PASSWORD, newPassword: PASSWORD, revokeOtherSessions: false });
     assert.equal(again.status, 200, JSON.stringify(again.body));
     assert.equal((await other2.get("/api/me")).status, 401);
+  });
+});
+
+describe("account: work profile after approval", () => {
+  let app: INestApplication;
+  let admin: Agent;
+  before(async () => { app = await makeApp(); });
+  after(async () => { await app.close(); });
+  beforeEach(async () => { await resetAll(); admin = (await adminWithTotp(app)).agent; });
+
+  const put = (agent: Agent, body: object) => agent.put("/api/technician/profile").set("Origin", ORIGIN).send(body);
+  const NEW = { skills: ["printers", "malware"], tools: ["dorsandesk"], onSite: true, serviceArea: "تهران، ونک", preferredHours: "عصرها" };
+
+  it("saves the five fields, GET returns them, audit lists the changed keys, status stays approved", async () => {
+    const t = await approvedTechnician(app, admin, "ap1@example.test");
+    const before = await prisma.technicianProfile.findUniqueOrThrow({ where: { userId: t.userId } });
+    const res = await put(t.agent, NEW);
+    assert.equal(res.status, 200, JSON.stringify(res.body));
+    assert.deepEqual(res.body, NEW);
+
+    const got = await t.agent.get("/api/technician/account");
+    assert.equal(got.status, 200);
+    assert.deepEqual(got.body, { profile: NEW, changeRequests: [] });
+
+    const after = await prisma.technicianProfile.findUniqueOrThrow({ where: { userId: t.userId } });
+    assert.equal(after.yearsExperience, before.yearsExperience); // untouched fields stay
+    assert.equal((await prisma.technicianApplication.findUniqueOrThrow({ where: { userId: t.userId } })).status, "approved");
+    const audit = await prisma.auditLog.findFirstOrThrow({ where: { action: "technician.profile_updated", actorId: t.userId } });
+    assert.deepEqual((audit.details as { fields: string[] }).fields.sort(), ["onSite", "preferredHours", "serviceArea", "skills", "tools"]);
+
+    // saving the same values again changes nothing
+    assert.equal((await put(t.agent, NEW)).status, 200);
+    const again = await prisma.auditLog.findMany({ where: { action: "technician.profile_updated", actorId: t.userId }, orderBy: { createdAt: "desc" } });
+    assert.deepEqual((again[0].details as { fields: string[] }).fields, []);
+  });
+
+  it("unknown skill or tool → 400 with its own code", async () => {
+    const t = await approvedTechnician(app, admin, "ap2@example.test");
+    const skill = await put(t.agent, { ...NEW, skills: ["printers", "time_travel"] });
+    assert.equal(skill.status, 400);
+    assert.equal(skill.body.message, "UNKNOWN_SKILL");
+    const tool = await put(t.agent, { ...NEW, tools: ["teamviewer"] });
+    assert.equal(tool.status, 400);
+    assert.equal(tool.body.message, "UNKNOWN_TOOL");
+    assert.deepEqual((await t.agent.get("/api/technician/account")).body.profile.skills, ["windows_boot", "network_wifi"]);
+  });
+
+  it("fields only the review covers → 400 FIELD_NOT_EDITABLE, nothing saved", async () => {
+    const t = await approvedTechnician(app, admin, "ap3@example.test");
+    for (const key of ["bio", "workHistory", "languages", "yearsExperience"]) {
+      const res = await put(t.agent, { ...NEW, [key]: key === "languages" ? ["en"] : key === "yearsExperience" ? 20 : "x" });
+      assert.equal(res.status, 400, key);
+      assert.equal(res.body.message, "FIELD_NOT_EDITABLE", key);
+    }
+    assert.deepEqual((await t.agent.get("/api/technician/account")).body.profile.skills, ["windows_boot", "network_wifi"]);
+  });
+
+  it("same limits as the application form", async () => {
+    const t = await approvedTechnician(app, admin, "ap4@example.test");
+    assert.equal((await put(t.agent, { ...NEW, serviceArea: "x".repeat(201) })).body.message, "INVALID_TEXT");
+    assert.equal((await put(t.agent, { ...NEW, preferredHours: "x".repeat(201) })).body.message, "INVALID_TEXT");
+    assert.equal((await put(t.agent, { ...NEW, skills: [] })).status, 400);
+    assert.equal((await put(t.agent, { ...NEW, tools: [] })).status, 400);
+    assert.equal((await put(t.agent, { ...NEW, serviceArea: "" })).body.message, "SERVICE_AREA_REQUIRED");
+    assert.equal((await put(t.agent, { ...NEW, onSite: "yes" })).status, 400);
+  });
+
+  it("technicians who are not approved get 403", async () => {
+    const t = await submittedTechnician(app, "ap5@example.test");
+    assert.equal((await put(t.agent, NEW)).status, 403);
+    assert.equal((await t.agent.get("/api/technician/account")).status, 403);
   });
 });

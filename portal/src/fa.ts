@@ -44,6 +44,11 @@ export function itemLabel(item: string): string {
 
 /** Server error codes → short Persian messages. Unknown codes fall back to a generic line. */
 const ERRORS: Record<string, string> = {
+  SERVICE_AREA_REQUIRED: "برای کار حضوری، محدودهٔ کار را بنویس.",
+  INVALID_LIST: "دست‌کم یک مهارت و یک برنامهٔ اتصال انتخاب کن.",
+  UNKNOWN_SKILL: "یکی از مهارت‌ها شناخته نشد؛ صفحه را تازه کن.",
+  UNKNOWN_TOOL: "یکی از برنامه‌های اتصال شناخته نشد؛ صفحه را تازه کن.",
+  INVALID_TEXT: "متن بلندتر از حد مجاز است.",
   INVALID_EMAIL_OR_PASSWORD: "ایمیل یا رمز عبور درست نیست.",
   // Same text: the sign-in never hints whether the username or the email exists.
   INVALID_USERNAME_OR_PASSWORD: "ایمیل یا رمز عبور درست نیست.",

@@ -75,12 +75,12 @@ export interface ProfileInput {
   serviceArea?: string; preferredHours?: string; languages?: string[]; bio?: string;
 }
 
-const text = (v: unknown, max: number) => {
+export const text = (v: unknown, max: number) => {
   if (v == null || v === "") return null;
   if (typeof v !== "string" || v.length > max) throw new BadRequestException("INVALID_TEXT");
   return v.trim();
 };
-const list = (v: unknown, allowed?: string[]) => {
+export const list = (v: unknown, allowed?: string[]) => {
   if (!Array.isArray(v) || v.some((x) => typeof x !== "string" || x.length > 60)) throw new BadRequestException("INVALID_LIST");
   if (allowed && v.some((x) => !allowed.includes(x))) throw new BadRequestException("UNKNOWN_VALUE");
   return [...new Set(v as string[])];

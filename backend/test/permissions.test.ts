@@ -33,6 +33,8 @@ const MATRIX: Record<string, Record<Persona, number>> = {
   "POST /api/applications/me/withdraw":                  row(401, 409, 409, 403, 403),
   "POST /api/applications/me/reapply":                   row(401, 409, 409, 403, 403),
   "GET /api/technician/dashboard":                       row(401, 403, 200, 403, 403),
+  "GET /api/technician/account":                         row(401, 403, 200, 403, 403),
+  "PUT /api/technician/profile":                         row(401, 403, 400, 403, 403),
   "GET /api/admin/audit":                                ADMIN_ONLY(200),
   "GET /api/dev/outbox":                                 ADMIN_ONLY(200),
   "GET /api/dev/outbox/mine":                            row(401, 200, 200, 200, 200),
