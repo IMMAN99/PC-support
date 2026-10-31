@@ -1556,13 +1556,15 @@ async def main():
         theme_rows = {}
         for scheme in ("light", "dark"):
             tctx = await b.new_context(color_scheme=scheme, reduced_motion="reduce", viewport={"width": 1280, "height": 800})
-            # QA-3: a saved theme needs the visitor's consent to preferences
-            await tctx.add_init_script("""try { localStorage.setItem('poshtiban_consent', JSON.stringify({ v: '2026-10-30', region: 'other', prefs: true })); } catch (_) {}""")
             await tctx.add_init_script("""window.__geoAsked = 0;
               Object.defineProperty(Navigator.prototype, 'geolocation', { configurable: true,
                 get() { window.__geoAsked++; return { getCurrentPosition() {}, watchPosition() {} }; } });""")
             tp = await tctx.new_page()
-            await tp.goto(FILE, wait_until="load"); await tp.wait_for_timeout(300)
+            await tp.goto(FILE, wait_until="load")
+            # QA-3: a saved theme needs the visitor's consent to preferences. Seeded from the page, then reloaded: a
+            # storage write in an init script on file:// pages makes Chromium drop the previous page's writes now and then.
+            await tp.evaluate("localStorage.setItem('poshtiban_consent', JSON.stringify({ v: CONSENT_VERSION, region: 'other', prefs: true }))")
+            await tp.reload(wait_until="load"); await tp.wait_for_timeout(300)
             auto = await tp.evaluate("[getThemeMode(), document.documentElement.classList.contains('dark'), window.__geoAsked]")
             await tp.evaluate("setThemeMode(document.documentElement.classList.contains('dark') ? 'light' : 'dark')")
             await tp.reload(wait_until="load"); await tp.wait_for_timeout(300)
