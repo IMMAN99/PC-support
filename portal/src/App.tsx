@@ -22,6 +22,7 @@ import { CustomerHome } from "./pages/CustomerHome";
 import { CustomerNewRequest } from "./pages/CustomerNewRequest";
 import { CustomerRequest } from "./pages/CustomerRequest";
 import { CustomerInfo } from "./pages/CustomerInfo";
+import { Account } from "./pages/Account";
 
 /** UI-only routing. The server decides every permission; these redirects only avoid showing dead ends. */
 function Require({ role, children, totp = true }: { role: "admin" | "technician" | "customer"; children: ReactNode; totp?: boolean }) {
@@ -109,6 +110,7 @@ export function App() {
         <Route path="/apply" element={<Require role="technician"><Apply /></Require>} />
         <Route path="/technician" element={<Require role="technician"><TechnicianHome /></Require>} />
         <Route path="/technician/requests/:id" element={<Require role="technician"><RequestDetail role="technician" /></Require>} />
+        <Route path="/technician/account" element={<Require role="technician"><Account /></Require>} />
         <Route path="/admin/totp" element={<Require role="admin" totp={false}><AdminTotp /></Require>} />
         <Route path="/admin" element={<Require role="admin"><AdminApplications /></Require>} />
         <Route path="/admin/applications/:id" element={<Require role="admin"><AdminReview /></Require>} />
@@ -117,6 +119,7 @@ export function App() {
         <Route path="/admin/outbox" element={<Require role="admin"><AdminOutbox /></Require>} />
         <Route path="/admin/requests" element={<Require role="admin"><AdminRequests /></Require>} />
         <Route path="/admin/requests/:id" element={<Require role="admin"><RequestDetail role="admin" /></Require>} />
+        <Route path="/admin/account" element={<Require role="admin"><Account /></Require>} />
         <Route path="/customer/signin" element={<CustomerSignIn />} />
         <Route path="/customer" element={<Require role="customer"><CustomerHome /></Require>} />
         <Route path="/customer/new" element={<Require role="customer"><CustomerNewRequest /></Require>} />

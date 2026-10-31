@@ -1,7 +1,7 @@
 import { betterAuth } from "better-auth";
 import { prismaAdapter } from "better-auth/adapters/prisma";
 import { APIError, createAuthMiddleware } from "better-auth/api";
-import { admin, phoneNumber, twoFactor, username, USERNAME_ERROR_CODES } from "better-auth/plugins";
+import { admin, emailOTP, phoneNumber, twoFactor, username, USERNAME_ERROR_CODES } from "better-auth/plugins";
 import { config } from "../config.js";
 import { prisma } from "../prisma.js";
 import { writeAudit } from "../audit/audit.js";
@@ -14,8 +14,12 @@ import { isValidUsername, normalizeUsername } from "./username.js";
 export const MOBILE_RE = /^09\d{9}$/;
 
 // Endpoints from Better Auth plugins that this project does not use: they would allow
-// password-less sign-in (phone OTP) or bypass the technician sign-up rules.
-const BLOCKED_PATHS = ["/sign-in/phone-number", "/phone-number/request-password-reset", "/phone-number/reset-password"];
+// password-less sign-in (phone or email OTP) or bypass the technician sign-up rules. Email OTP is only for
+// changing the email. Admins cannot rename accounts either: names change only by change request (T-2).
+const BLOCKED_PATHS = ["/sign-in/phone-number", "/phone-number/request-password-reset", "/phone-number/reset-password",
+  "/email-otp/send-verification-otp", "/email-otp/verify-email", "/email-otp/check-verification-otp",
+  "/email-otp/request-password-reset", "/email-otp/reset-password", "/sign-in/email-otp", "/forget-password/email-otp",
+  "/admin/update-user"];
 
 /** Customers have no email; Better Auth needs one, so they get a placeholder that can never receive mail. */
 export const customerEmail = (phone: string) => `${phone}@customer.invalid`;
@@ -26,8 +30,12 @@ export async function assertCustomerNumber(phone: string): Promise<boolean> {
   return !user || user.role === "customer";
 }
 
-/** The username before an /update-user call, read in hooks.before and audited in hooks.after (keyed by the request body). */
-const usernameBefore = new WeakMap<object, string | null>();
+/** Who is changing their username, email or mobile and the value before, read in hooks.before and audited in
+ *  hooks.after (keyed by the request body). */
+const changing = new WeakMap<object, { userId: string; value: string | null }>();
+const CHANGE_AUDIT: Record<string, string> = {
+  "/update-user": "account.username_changed", "/email-otp/change-email": "account.email_changed", "/phone-number/verify": "account.mobile_changed",
+};
 
 const phonePlugin = phoneNumber({
   otpLength: 6,
@@ -83,6 +91,13 @@ export const auth = betterAuth({
     admin({ defaultRole: "technician", adminRoles: ["admin"] }),
     twoFactor({ issuer: "Poshtiban PC" }),
     phonePlugin,
+    emailOTP({
+      otpLength: 6, expiresIn: 300, allowedAttempts: 5, changeEmail: { enabled: true },
+      sendVerificationOTP: async ({ email, otp, type }) => {
+        // Only change-email is reachable; the plugin's other OTP routes are in BLOCKED_PATHS.
+        if (type === "change-email") await sendEmail(email, "کد تغییر ایمیل پشتیبان پی‌سی", `کد: ${otp} (۵ دقیقه اعتبار دارد)`);
+      },
+    }),
     username({
       minUsernameLength: 3, maxUsernameLength: 30,
       usernameNormalization: normalizeUsername, usernameValidator: isValidUsername,
@@ -122,8 +137,19 @@ export const auth = betterAuth({
         body.username = typed;
         body.displayUsername = typeof body.displayUsername === "string" ? body.displayUsername.trim() : typed;
         const session = await getSessionFromHeaders(ctx.headers);
-        if (session) usernameBefore.set(body, (session.user as { username?: string | null }).username ?? null);
+        if (session) changing.set(body, { userId: session.user.id, value: (session.user as { username?: string | null }).username ?? null });
       }
+      if (ctx.path === "/email-otp/request-email-change" || ctx.path === "/email-otp/change-email") {
+        const session = await getSessionFromHeaders(ctx.headers);
+        // A customer's placeholder email is derived from their number; it is their identity, not a mailbox.
+        if (session?.user.role === "customer") throw new APIError("FORBIDDEN", { message: "CUSTOMER_EMAIL_FIXED" });
+        if (String(ctx.body?.newEmail ?? "").trim().toLowerCase().endsWith("@customer.invalid")) {
+          throw new APIError("BAD_REQUEST", { message: "INVALID_EMAIL" });
+        }
+        if (session && ctx.body && ctx.path === "/email-otp/change-email") changing.set(ctx.body, { userId: session.user.id, value: session.user.email });
+      }
+      // The spec signs out every other session on a password change; the client cannot opt out.
+      if (ctx.path === "/change-password" && ctx.body) ctx.body.revokeOtherSessions = true;
       if (ctx.path === "/phone-number/send-otp" && overHttp) {
         // Per-number limit for everyone, signed in or not (customer accounts are free). Staff numbers pass here too
         // (same reply); sendOTP skips them.
@@ -137,6 +163,7 @@ export const auth = betterAuth({
           if (ctx.body?.updatePhoneNumber !== true) throw new APIError("FORBIDDEN", { message: "updatePhoneNumber required" });
           // A customer's number is their identity (placeholder email is derived from it); changing it would strand the old number.
           if (session.user.role === "customer") throw new APIError("FORBIDDEN", { message: "CUSTOMER_NUMBER_FIXED" });
+          changing.set(ctx.body, { userId: session.user.id, value: (session.user as { phoneNumber?: string | null }).phoneNumber ?? null });
         } else if (!(await assertCustomerNumber(String(ctx.body?.phoneNumber ?? "")))) {
           // Verify without updatePhoneNumber signs in whoever owns the number; for staff that would skip
           // password + TOTP. Same reply as a wrong code, so the number's owner is not revealed.
@@ -154,13 +181,29 @@ export const auth = betterAuth({
       }
     }),
     after: createAuthMiddleware(async (ctx) => {
-      if (ctx.path !== "/update-user" || !ctx.body || !usernameBefore.has(ctx.body)) return;
-      if (ctx.context.returned instanceof Error) return;
-      const from = usernameBefore.get(ctx.body) ?? null;
-      const to = normalizeUsername(String(ctx.body.username));
-      const session = await getSessionFromHeaders(ctx.headers);
-      if (session && from !== to) {
-        await writeAudit({ action: "account.username_changed", actorId: session.user.id, target: session.user.id, details: { from, to } });
+      const returned = ctx.context.returned;
+      const was = ctx.body ? changing.get(ctx.body) : undefined;
+      if (returned instanceof Error) {
+        // A number another account owns: same reply as a wrong code (only reached with the right code, after the
+        // plugin's own checks), so missing codes and spent tries answer as for any free number.
+        if (was && ctx.path === "/phone-number/verify" && (returned as APIError).body?.code === "PHONE_NUMBER_EXIST") {
+          throw APIError.from("BAD_REQUEST", phonePlugin.$ERROR_CODES.INVALID_OTP);
+        }
+        return;
+      }
+      if (ctx.path === "/change-password") {
+        const id = (returned as { user?: { id?: string } } | undefined)?.user?.id;
+        if (id) await writeAudit({ action: "account.password_changed", actorId: id, target: id });
+        return;
+      }
+      if (!was || !CHANGE_AUDIT[ctx.path]) return;
+      const to = ctx.path === "/update-user" ? normalizeUsername(String(ctx.body.username))
+        : ctx.path === "/email-otp/change-email" ? String(ctx.body.newEmail).toLowerCase() : String(ctx.body.phoneNumber);
+      if (was.value === to) return;
+      await writeAudit({ action: CHANGE_AUDIT[ctx.path], actorId: was.userId, target: was.userId, details: { from: was.value, to } });
+      if (ctx.path === "/email-otp/change-email" && was.value) {
+        await sendEmail(was.value, "ایمیل حسابت عوض شد",
+          "ایمیل حساب پشتیبان پی‌سی تو عوض شد. اگر این کار را خودت نکردی، همین حالا رمز عبورت را عوض کن و به ما خبر بده.");
       }
     }),
   },

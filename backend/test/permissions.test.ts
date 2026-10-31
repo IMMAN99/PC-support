@@ -86,6 +86,12 @@ const AUTH_ADMIN: Record<string, Record<Persona, number>> = {
   "POST /api/auth/admin/impersonate-user": row(403, 403, 403, 403, 403),
   // Only username/displayUsername pass; any other field is refused (T-2: name only by change request).
   "POST /api/auth/update-user":            row(403, 403, 403, 403, 403),
+  "POST /api/auth/admin/update-user":      row(403, 403, 403, 403, 403),
+  // Account changes (signed-in only, see account.test.ts): Better Auth checks the body before the session, and the
+  // matrix body has no newEmail/otp/password, so everyone gets 400 here.
+  "POST /api/auth/email-otp/request-email-change": row(400, 400, 400, 400, 400),
+  "POST /api/auth/email-otp/change-email":         row(400, 400, 400, 400, 400),
+  "POST /api/auth/change-password":                row(400, 400, 400, 400, 400),
 };
 
 describe("permission matrix", () => {

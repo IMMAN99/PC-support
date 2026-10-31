@@ -48,6 +48,8 @@ const ERRORS: Record<string, string> = {
   // Same text: the sign-in never hints whether the username or the email exists.
   INVALID_USERNAME_OR_PASSWORD: "ایمیل یا رمز عبور درست نیست.",
   INVALID_USERNAME: "نام کاربری باید ۳ تا ۳۰ نویسه باشد: حرف فارسی یا انگلیسی، عدد، _ یا . — و فقط عدد نباشد.",
+  USERNAME_TOO_SHORT: "نام کاربری باید ۳ تا ۳۰ نویسه باشد: حرف فارسی یا انگلیسی، عدد، _ یا . — و فقط عدد نباشد.",
+  USERNAME_TOO_LONG: "نام کاربری باید ۳ تا ۳۰ نویسه باشد: حرف فارسی یا انگلیسی، عدد، _ یا . — و فقط عدد نباشد.",
   USERNAME_IS_ALREADY_TAKEN: "این نام کاربری گرفته شده.",
   NAME_BY_CHANGE_REQUEST: "نام فقط با درخواست اصلاح عوض می‌شود.",
   EMAIL_IN_USE: "با این ایمیل قبلاً حساب ساخته شده است.",
@@ -55,6 +57,8 @@ const ERRORS: Record<string, string> = {
   POLICIES_NOT_ACCEPTED: "برای ثبت‌نام، شرایط همکاری و اطلاعیهٔ حریم خصوصی را بپذیر.",
   INVALID_NAME: "نام و نام خانوادگی را کامل بنویس.",
   INVALID_EMAIL: "ایمیل درست نیست.",
+  INVALID_PASSWORD: "رمز فعلی درست نیست.",
+  CUSTOMER_EMAIL_FIXED: "ایمیل حساب مشتری عوض نمی‌شود.",
   FILE_TYPE_NOT_ALLOWED: "فقط فایل JPG، PNG یا PDF قابل بارگذاری است.",
   FILE_TOO_LARGE: "حجم فایل بیشتر از ۱۰ مگابایت است.",
   TOO_MANY_FILES: "حداکثر ۱۰ فایل می‌توانی بارگذاری کنی.",
