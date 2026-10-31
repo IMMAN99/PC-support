@@ -1,15 +1,19 @@
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 import { api, ApiError, faDigits, latinDigits } from "../api";
 import { DOCS, errorText, itemLabel, STATUS } from "../fa";
 import { Markdown } from "../components/Markdown";
 import { SignUp } from "../pages/SignUp";
+import { SignIn } from "../pages/SignIn";
 
 describe("honest wording", () => {
   it("never claims identity verification", () => {
     const all = [...Object.values(STATUS), ...Object.values(DOCS)].join(" ");
     expect(all).not.toMatch(/احراز هویت|هویت احراز|هویت تأیید/);
     expect(STATUS.approved).toContain("مدارک توسط مدیر بررسی شد");
+  });
+  it("a wrong username reads like a wrong email (no hint which one exists)", () => {
+    expect(errorText("INVALID_USERNAME_OR_PASSWORD")).toBe(errorText("INVALID_EMAIL_OR_PASSWORD"));
   });
   it("maps server codes and falls back to a generic line", () => {
     expect(errorText("EMAIL_IN_USE")).toContain("قبلاً");
@@ -63,5 +67,38 @@ describe("SignUp page", () => {
     boxes.forEach((b) => expect(b).toBeRequired());
     expect(screen.getByRole("link", { name: "شرایط همکاری کارشناس‌ها" })).toHaveAttribute("href", "/policy/terms");
     expect(screen.getByRole("link", { name: "اطلاعیهٔ حریم خصوصی" })).toHaveAttribute("href", "/policy/privacy");
+  });
+  it("asks for a username and says when it is taken", async () => {
+    const f = vi.fn(async () => new Response(JSON.stringify({ available: false }), { status: 200 }));
+    globalThis.fetch = f as unknown as typeof fetch;
+    render(<MemoryRouter><SignUp /></MemoryRouter>);
+    const field = screen.getByLabelText("نام کاربری");
+    expect(field).toBeRequired();
+    fireEvent.change(field, { target: { value: "sara_k" } });
+    expect(await screen.findByText("این نام کاربری گرفته شده", {}, { timeout: 2000 })).toBeInTheDocument();
+    expect(f).toHaveBeenCalledWith("/api/auth/is-username-available", expect.objectContaining({ body: '{"username":"sara_k"}' }));
+  });
+});
+
+describe("SignIn page", () => {
+  async function signInWith(value: string) {
+    const f = vi.fn(async () => new Response(JSON.stringify({ twoFactorRedirect: true }), { status: 200 }));
+    globalThis.fetch = f as unknown as typeof fetch;
+    render(<MemoryRouter><SignIn /></MemoryRouter>);
+    fireEvent.change(screen.getByLabelText("ایمیل یا نام کاربری"), { target: { value } });
+    fireEvent.change(screen.getByLabelText("رمز عبور"), { target: { value: "correct-horse-battery-staple" } });
+    fireEvent.click(screen.getByRole("button", { name: "ورود" }));
+    await waitFor(() => expect(f).toHaveBeenCalled());
+    return f.mock.calls[0] as unknown as [string, RequestInit];
+  }
+  it("a username signs in by username", async () => {
+    const [url, init] = await signInWith("sara_k");
+    expect(url).toBe("/api/auth/sign-in/username");
+    expect(JSON.parse(String(init.body))).toEqual({ username: "sara_k", password: "correct-horse-battery-staple" });
+  });
+  it("an email signs in by email", async () => {
+    const [url, init] = await signInWith("a@b.example");
+    expect(url).toBe("/api/auth/sign-in/email");
+    expect(JSON.parse(String(init.body))).toEqual({ email: "a@b.example", password: "correct-horse-battery-staple" });
   });
 });

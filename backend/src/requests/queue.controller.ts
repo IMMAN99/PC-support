@@ -74,7 +74,9 @@ export class RequestDetailController {
     await writeAudit({ action: "request.viewed", actorId: actor.id, target: r.id, ip: req.ip ?? null });
     const assignee = r.assigneeId ? await prisma.user.findUnique({ where: { id: r.assigneeId }, select: { id: true, name: true } }) : null;
     const customerDevices = r.customerId ? await prisma.customerDevice.findMany({ where: { userId: r.customerId }, orderBy: { createdAt: "asc" } }) : undefined;
-    return { ...r, assignee, ...(customerDevices ? { customerDevices } : {}) };
+    const customerUsername = actor.kind === "admin" && r.customerId
+      ? (await prisma.user.findUnique({ where: { id: r.customerId }, select: { displayUsername: true } }))?.displayUsername ?? null : undefined;
+    return { ...r, assignee, ...(customerDevices ? { customerDevices } : {}), ...(customerUsername !== undefined ? { customerUsername } : {}) };
   }
 
   @Post(":id/move")

@@ -80,10 +80,12 @@ const MATRIX: Record<string, Record<Persona, number>> = {
   "POST /api/admin/requests/:id/cancel":                 ADMIN_ONLY(404),
 };
 
-/** Better Auth's own admin endpoints (outside Nest guards) follow the same rules. */
+/** Better Auth's own endpoints (outside Nest guards) follow the same rules. */
 const AUTH_ADMIN: Record<string, Record<Persona, number>> = {
   "GET /api/auth/admin/list-users":        row(401, 403, 403, 403, 200),
   "POST /api/auth/admin/impersonate-user": row(403, 403, 403, 403, 403),
+  // Only username/displayUsername pass; any other field is refused (T-2: name only by change request).
+  "POST /api/auth/update-user":            row(403, 403, 403, 403, 403),
 };
 
 describe("permission matrix", () => {

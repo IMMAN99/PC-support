@@ -16,7 +16,7 @@ describe("technician onboarding", () => {
   it("sign-up needs both policies accepted; public Better Auth sign-up is refused", async () => {
     const http = request(app.getHttpServer());
     const noConsent = await http.post("/api/technicians/sign-up").set("Origin", ORIGIN)
-      .send({ name: "آزمایش", email: "t0@example.test", password: "correct-horse-battery-staple", acceptTerms: true });
+      .send({ name: "آزمایش", email: "t0@example.test", username: "t0_user", password: "correct-horse-battery-staple", acceptTerms: true });
     assert.equal(noConsent.status, 400);
     const direct = await http.post("/api/auth/sign-up/email").set("Origin", ORIGIN)
       .send({ name: "x", email: "t1@example.test", password: "correct-horse-battery-staple" });

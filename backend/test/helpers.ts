@@ -72,10 +72,13 @@ export async function lastOutbox(recipient: string, channel: "email" | "sms") {
 let phoneSeq = 0;
 export function nextMobile() { phoneSeq++; return `0912${String(process.pid % 1000).padStart(3, "0")}${String(phoneSeq).padStart(4, "0")}`; }
 
+/** Unique, valid username for a test email: "u_" + the local part. */
+export const usernameFor = (email: string) => `u_${email.split("@")[0].toLowerCase().replace(/[^a-z0-9_.]/g, "_")}`.slice(0, 30);
+
 /** Signs up a technician through the public endpoint and signs in. Status: contact_unverified. */
 export async function signUpTechnician(app: INestApplication, email: string) {
   const res = await request(app.getHttpServer()).post("/api/technicians/sign-up").set("Origin", ORIGIN)
-    .send({ name: "کارشناس آزمایشی", email, password: PASSWORD, acceptTerms: true, acceptPrivacy: true });
+    .send({ name: "کارشناس آزمایشی", email, username: usernameFor(email), password: PASSWORD, acceptTerms: true, acceptPrivacy: true });
   if (res.status !== 201) throw new Error(`sign-up failed ${res.status} ${JSON.stringify(res.body)}`);
   return (await signIn(app, email)).agent;
 }

@@ -45,6 +45,11 @@ export function itemLabel(item: string): string {
 /** Server error codes → short Persian messages. Unknown codes fall back to a generic line. */
 const ERRORS: Record<string, string> = {
   INVALID_EMAIL_OR_PASSWORD: "ایمیل یا رمز عبور درست نیست.",
+  // Same text: the sign-in never hints whether the username or the email exists.
+  INVALID_USERNAME_OR_PASSWORD: "ایمیل یا رمز عبور درست نیست.",
+  INVALID_USERNAME: "نام کاربری باید ۳ تا ۳۰ نویسه باشد: حرف فارسی یا انگلیسی، عدد، _ یا . — و فقط عدد نباشد.",
+  USERNAME_IS_ALREADY_TAKEN: "این نام کاربری گرفته شده.",
+  NAME_BY_CHANGE_REQUEST: "نام فقط با درخواست اصلاح عوض می‌شود.",
   EMAIL_IN_USE: "با این ایمیل قبلاً حساب ساخته شده است.",
   PASSWORD_LENGTH: "رمز عبور باید حداقل ۱۲ حرف باشد.",
   POLICIES_NOT_ACCEPTED: "برای ثبت‌نام، شرایط همکاری و اطلاعیهٔ حریم خصوصی را بپذیر.",

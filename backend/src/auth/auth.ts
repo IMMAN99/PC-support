@@ -1,13 +1,14 @@
 import { betterAuth } from "better-auth";
 import { prismaAdapter } from "better-auth/adapters/prisma";
 import { APIError, createAuthMiddleware } from "better-auth/api";
-import { admin, phoneNumber, twoFactor } from "better-auth/plugins";
+import { admin, phoneNumber, twoFactor, username, USERNAME_ERROR_CODES } from "better-auth/plugins";
 import { config } from "../config.js";
 import { prisma } from "../prisma.js";
 import { writeAudit } from "../audit/audit.js";
 import { sendEmail, sendSmsCode } from "../messaging/messaging.js";
 import { promoteWhenContactVerified } from "../applications/transitions.js";
 import { checkCodeLimit } from "../customers/code-limit.js";
+import { isValidUsername, normalizeUsername } from "./username.js";
 
 /** Iranian mobile numbers, Latin digits (the portal converts Persian digits before sending). */
 export const MOBILE_RE = /^09\d{9}$/;
@@ -24,6 +25,9 @@ export async function assertCustomerNumber(phone: string): Promise<boolean> {
   const user = await prisma.user.findUnique({ where: { phoneNumber: phone }, select: { role: true } });
   return !user || user.role === "customer";
 }
+
+/** The username before an /update-user call, read in hooks.before and audited in hooks.after (keyed by the request body). */
+const usernameBefore = new WeakMap<object, string | null>();
 
 const phonePlugin = phoneNumber({
   otpLength: 6,
@@ -79,6 +83,11 @@ export const auth = betterAuth({
     admin({ defaultRole: "technician", adminRoles: ["admin"] }),
     twoFactor({ issuer: "Poshtiban PC" }),
     phonePlugin,
+    username({
+      minUsernameLength: 3, maxUsernameLength: 30,
+      usernameNormalization: normalizeUsername, usernameValidator: isValidUsername,
+      validationOrder: { username: "post-normalization" },
+    }),
   ],
   hooks: {
     before: createAuthMiddleware(async (ctx) => {
@@ -88,6 +97,32 @@ export const auth = betterAuth({
       }
       if (ctx.path === "/sign-up/email" && overHttp) {
         throw new APIError("FORBIDDEN", { message: "USE_TECHNICIAN_SIGN_UP" });
+      }
+      if (ctx.path === "/sign-in/username" || ctx.path === "/is-username-available") {
+        // The plugin checks these two un-normalized; normalize first so «SARA_K» and «علي» find «sara_k» and «علی».
+        const name = normalizeUsername(String(ctx.body?.username ?? ""));
+        // Bad format gets the same answer as a wrong password (the plugin would answer 422 and hint at the rules).
+        if (ctx.path === "/sign-in/username" && !isValidUsername(name)) {
+          throw APIError.from("UNAUTHORIZED", USERNAME_ERROR_CODES.INVALID_USERNAME_OR_PASSWORD);
+        }
+        if (ctx.body) ctx.body.username = name;
+      }
+      if (ctx.path === "/update-user" && overHttp) {
+        // Name (and image) change only through a change request (T-2); this route is for the username alone.
+        const body = (ctx.body ?? {}) as Record<string, unknown>;
+        if (Object.keys(body).some((k) => k !== "username" && k !== "displayUsername")) {
+          throw new APIError("FORBIDDEN", { message: "NAME_BY_CHANGE_REQUEST" });
+        }
+        const typed = typeof body.username === "string" ? body.username.trim() : null;
+        // displayUsername is the typed form of the same username, never free text (spec §5); null would clear it.
+        if (typed === null || (body.displayUsername !== undefined
+          && (typeof body.displayUsername !== "string" || normalizeUsername(body.displayUsername) !== normalizeUsername(typed)))) {
+          throw new APIError("BAD_REQUEST", { message: "INVALID_USERNAME" });
+        }
+        body.username = typed;
+        body.displayUsername = typeof body.displayUsername === "string" ? body.displayUsername.trim() : typed;
+        const session = await getSessionFromHeaders(ctx.headers);
+        if (session) usernameBefore.set(body, (session.user as { username?: string | null }).username ?? null);
       }
       if (ctx.path === "/phone-number/send-otp" && overHttp) {
         // Per-number limit for everyone, signed in or not (customer accounts are free). Staff numbers pass here too
@@ -116,6 +151,16 @@ export const auth = betterAuth({
       const session = ctx.context.session ?? (await getSessionFromHeaders(ctx.headers));
       if (session && session.user.role === "admin" && !session.user.twoFactorEnabled) {
         throw new APIError("FORBIDDEN", { message: "TOTP_REQUIRED" });
+      }
+    }),
+    after: createAuthMiddleware(async (ctx) => {
+      if (ctx.path !== "/update-user" || !ctx.body || !usernameBefore.has(ctx.body)) return;
+      if (ctx.context.returned instanceof Error) return;
+      const from = usernameBefore.get(ctx.body) ?? null;
+      const to = normalizeUsername(String(ctx.body.username));
+      const session = await getSessionFromHeaders(ctx.headers);
+      if (session && from !== to) {
+        await writeAudit({ action: "account.username_changed", actorId: session.user.id, target: session.user.id, details: { from, to } });
       }
     }),
   },

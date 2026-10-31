@@ -17,8 +17,8 @@ describe("GET /api/me", () => {
     assert.equal(a.status, 200);
     assert.equal(a.body.applicationStatus, "approved");
     assert.match(a.body.phoneNumber, /^09\d{9}$/);
-    assert.equal(a.body.username, null);
-    assert.equal(a.body.displayUsername, null);
+    assert.equal(a.body.username, "u_t1");
+    assert.equal(a.body.displayUsername, "u_t1");
 
     const draft = await signUpTechnician(app, "t2@test.example");
     assert.equal((await draft.get("/api/me")).body.applicationStatus, "contact_unverified");

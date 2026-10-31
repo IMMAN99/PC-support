@@ -9,13 +9,12 @@ export class MeController {
   async me(@Session() session: UserSession) {
     const u = session.user as UserSession["user"] & { role?: string; twoFactorEnabled?: boolean; isSenior?: boolean };
     const [row, application] = await Promise.all([
-      prisma.user.findUnique({ where: { id: u.id }, select: { phoneNumber: true } }),
+      prisma.user.findUnique({ where: { id: u.id }, select: { phoneNumber: true, username: true, displayUsername: true } }),
       u.role === "technician" ? prisma.technicianApplication.findUnique({ where: { userId: u.id }, select: { status: true } }) : null,
     ]);
-    // username / displayUsername: null until their columns exist (Task 2).
     return {
       id: u.id, email: u.email, name: u.name, role: u.role, isSenior: !!u.isSenior, twoFactorEnabled: !!u.twoFactorEnabled,
-      username: null, displayUsername: null, phoneNumber: row?.phoneNumber ?? null, applicationStatus: application?.status ?? null,
+      username: row?.username ?? null, displayUsername: row?.displayUsername ?? null, phoneNumber: row?.phoneNumber ?? null, applicationStatus: application?.status ?? null,
     };
   }
 }
