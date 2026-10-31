@@ -125,7 +125,7 @@ async def run_page(browser, label, url):
     # A newly entered key works only in memory; the mocked request carries it in the auth header.
     await page.evaluate("openAiSettingsModal(true)")
     await page.locator("#userCustomApiKeyInput").fill(SESSION_TEST_VALUE)
-    await page.locator("#aiSettingsModal button[onclick='saveCustomApiKey()']").click()
+    await page.locator("#aiSettingsModal button[data-onclick='saveCustomApiKey()']").click()
     request_check = await page.evaluate("""async (testKey) => {
       const names = (storage) => Array.from({ length: storage.length }, (_, i) => storage.key(i));
       const stateAfterSave = {

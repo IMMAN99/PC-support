@@ -8,7 +8,7 @@ import { readFileSync, existsSync, statSync } from "node:fs";
 import { extname, join, normalize } from "node:path";
 const [port, cert, key, siteDir, portalDir, siteHost, portalHost] = process.argv.slice(2);
 const headers = JSON.parse(process.env.REHEARSAL_HEADERS);
-const types = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".css": "text/css", ".svg": "image/svg+xml", ".json": "application/json", ".png": "image/png", ".woff2": "font/woff2" };
+const types = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".css": "text/css", ".svg": "image/svg+xml", ".json": "application/json", ".png": "image/png", ".woff2": "font/woff2", ".txt": "text/plain; charset=utf-8", ".xml": "application/xml" };
 createServer({ cert: readFileSync(cert), key: readFileSync(key) }, (req, res) => {
   const host = (req.headers.host || "").split(":")[0];
   const site = host === siteHost ? "site" : host === portalHost ? "portal" : null;
@@ -22,7 +22,12 @@ createServer({ cert: readFileSync(cert), key: readFileSync(key) }, (req, res) =>
   }
   const root = site === "site" ? siteDir : portalDir;
   let file = normalize(join(root, decodeURIComponent(req.url.split("?")[0])));
-  if (!file.startsWith(root) || !existsSync(file) || statSync(file).isDirectory()) file = join(root, "index.html");   // try_files {path} /index.html
-  res.writeHead(200, { "Content-Type": types[extname(file)] || "application/octet-stream" });
+  let status = 200;
+  if (existsSync(file) && statSync(file).isDirectory()) file = join(file, "index.html");
+  if (!file.startsWith(root) || !existsSync(file)) {
+    if (site === "site") { file = join(root, "404.html"); status = 404; }   // QA-1: real 404 page, like Caddy's handle_errors
+    else file = join(root, "index.html");                                    // portal: try_files {path} /index.html
+  }
+  res.writeHead(status, { "Content-Type": types[extname(file)] || "application/octet-stream" });
   res.end(readFileSync(file));
 }).listen(Number(port), "127.0.0.1");

@@ -112,6 +112,11 @@ async def main():
             h = resp.headers
             for k in ("strict-transport-security", "content-security-policy", "x-frame-options", "x-content-type-options", "referrer-policy"):
                 if k not in h: bad.append(f"website header missing: {k}")
+            # QA-2 (SEO-03 / L-01): an unknown path is a real 404 page, not a copy of the home page
+            nf = await ctx.new_page()
+            r404 = await nf.goto(SITE_URL + "/no-such-page", wait_until="load")
+            if r404.status != 404 or "این صفحه پیدا نشد" not in await nf.inner_text("body"): bad.append(f"unknown path: {r404.status}")
+            await nf.close()
             # a remote request as a new customer
             await pg.evaluate("""phone => { openRemoteModal(); document.getElementById('remoteNameInput').value = 'مشتری تمرین';
                 document.getElementById('remotePhoneInput').value = phone; document.getElementById('remoteProblemInput').value = 'تمرین راه‌اندازی';

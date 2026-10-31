@@ -126,6 +126,8 @@ crontab -e     # add:  15 3 * * * /opt/poshtiban/app/deploy/backup.sh >> /var/lo
 ```
 
 - Copy `/var/backups/poshtiban` to **another** machine or storage regularly.
+- On that other machine, delete copies older than 14 days too (the same rule as `deploy/backup.sh`). Old copies would
+  keep customers' names, phone numbers and addresses longer than the 12 months the website promises.
 - Test one restore with `deploy/restore.sh` into a new database (it never touches the live one).
 - Add a free external uptime check for `https://your-domain` and `https://your-domain/api/health`.
 

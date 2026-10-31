@@ -11,6 +11,12 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 SOURCE_HTML = ROOT / "پشتیبان_رایانه.html"
+SITE_JS = [ROOT / "assets/js/site" / n for n in ("actions.js", "consent.js", "app.js", "motion.js")]
+
+
+def source_text():
+    """The editable source: the HTML plus the page scripts that QA-1 moved to assets/js/site/."""
+    return "\n".join(f.read_text(encoding="utf-8") for f in [SOURCE_HTML, *SITE_JS])
 OFFLINE_HTML = ROOT / "پیش‌نمایش_آفلاین.html"
 FILE = OFFLINE_HTML.as_uri()
 ok, bad, info = [], [], []
@@ -312,7 +318,7 @@ async def main():
                      navRemoteText: navRemote ? navRemote.textContent.trim() : '(missing)',
                      navRemoteDot: !!(navRemote && navRemote.querySelector('span.bg-emerald-500')),
                      boxes,
-                     launcherOnclick: launcher ? (launcher.getAttribute('onclick') || '') : '',
+                     launcherOnclick: launcher ? (launcher.getAttribute('data-onclick') || '') : '',
                      staleIds: ['heroPresenceDot', 'heroPresenceText', 'heroPresenceChip']
                                  .filter(id => document.getElementById(id)) };
         }""")
@@ -347,7 +353,7 @@ async def main():
         # item 6 — no unverified business hours are printed in the visible page copy.
         body_text = await pg.evaluate("() => document.body.innerText")
         # S1 (A-29): the confirmed office hours are shown; no other hours and no 24-hour expert claim.
-        stale_claims = ("۹:۳۰", "09:30", "پشتیبانی ریموت شبانه‌روزی", "کارشناس آنلاین داری", "۱۵ دقیقه")
+        stale_claims = ("۹:۳۰", "09:30", "پشتیبانی ریموت شبانه‌روزی", "کارشناس آنلاین داری", "ظرف ۱۵ دقیقه")
         check(not any(token in body_text for token in stale_claims)
               and "شنبه تا چهارشنبه" in body_text and "۱۰:۰۰" in body_text and "۱۷:۰۰" in body_text,
               "R2-06  ساعت کاری تأییدشدهٔ دفتر (شنبه تا چهارشنبه ۱۰ تا ۱۷) دیده می‌شود؛ ادعای کارشناس شبانه‌روزی نیست",
@@ -440,7 +446,7 @@ async def main():
 
         # ---------- F-06 / F-07: keyboard-reachable interactive elements ----------
         k = await pg.evaluate("""() => ({
-            divOnclick: document.querySelectorAll('div[onclick], span[onclick]').length,
+            divOnclick: document.querySelectorAll('div[data-onclick], span[data-onclick]').length,
             serviceCardsBtn: [...document.querySelectorAll('[id^=serviceCard_]')].filter(e => e.tagName === 'BUTTON').length,
             uploadLabel: !!document.querySelector('label[for="aiImageFileInput"]') ||
                          (() => { const z = document.getElementById('dropZoneArea');
@@ -448,7 +454,7 @@ async def main():
             unlabeled: [...document.querySelectorAll('input:not([type=hidden]), select, textarea')]
                         .filter(e => !e.labels?.length && !e.getAttribute('aria-label') && !e.getAttribute('aria-labelledby')).length
         })""")
-        check(k["divOnclick"] == 0, "F-06  هیچ div[onclick] باقی نمانده", f"remaining={k['divOnclick']}")
+        check(k["divOnclick"] == 0, "F-06  هیچ div[data-onclick] باقی نمانده", f"remaining={k['divOnclick']}")
         check(k["serviceCardsBtn"] >= 4, "F-06  کارت‌های خدمات دکمهٔ واقعی هستند", f"buttons={k['serviceCardsBtn']}")
         check(k["uploadLabel"], "F-07  ناحیهٔ بارگذاری تصویر با label/button قابل‌دسترس")
         check(k["unlabeled"] == 0, "F-07  هیچ فیلد بدون برچسب نمانده", f"unlabeled={k['unlabeled']}")
@@ -556,9 +562,9 @@ async def main():
             const closedAgain = b.getAttribute('aria-expanded') === 'false' && !answer.classList.contains('rotate-180');
             return {count: btns.length, before, after, wasHidden, nowHidden, rotated, closedAgain};
         }""")
-        check(faq["count"] == 6 and faq["before"] == "false" and faq["after"] == "true"
+        check(faq["count"] == 7 and faq["before"] == "false" and faq["after"] == "true"
               and faq["wasHidden"] and not faq["nowHidden"] and faq["rotated"] and faq["closedAgain"],
-              "F-13  آکاردئون FAQ: aria-expanded/aria-controls باز و بسته می‌شود (۶ مورد)",
+              "F-13  آکاردئون FAQ: aria-expanded/aria-controls باز و بسته می‌شود (۷ مورد)",
               f"count={faq['count']} aria {faq['before']}→{faq['after']} rotated={faq['rotated']}")
 
         # An element only counts as "covering text" if it is actually perceptible:
@@ -617,7 +623,7 @@ async def main():
                     idle_hits.append(f"{sel}[{block}]: {hits}")
         mo = await m.evaluate("""() => {
             const badge = document.getElementById('liveWorkStatusBadge');
-            const aiBtn = [...document.querySelectorAll('button')].find(b => /toggleAiDrawer/.test(b.getAttribute('onclick')||'') && /2xl:flex/.test(b.className));
+            const aiBtn = [...document.querySelectorAll('button')].find(b => /toggleAiDrawer/.test(b.getAttribute('data-onclick')||'') && /2xl:flex/.test(b.className));
             return {badgeVisible: badge ? getComputedStyle(badge).display !== 'none' : false,
                     aiHeaderVisible: aiBtn ? getComputedStyle(aiBtn).display !== 'none' : false,
                     overflow: document.documentElement.scrollWidth > window.innerWidth + 1};
@@ -678,7 +684,7 @@ async def main():
             const pageText = document.body.textContent.replace(/\s+/g, ' ');
             // No numeric/currency prices are disclosed; keep a guard against currency nodes.
             const priceNodes = [...document.querySelectorAll('body *')]
-                .filter(e => !e.children.length && e.textContent.includes('تومان'))
+                .filter(e => !e.children.length && e.tagName !== 'SCRIPT' && e.textContent.includes('تومان') && !e.closest('#legalModal, #plans, #remoteCostLine'))   // QA-3/QA-4: legal text and the price section
                 .map(e => ({ txt: txt(e).slice(0, 20), inPlans: !!e.closest('#plans') }));
             return {
                 nav, headerAll, pageText,
@@ -699,7 +705,7 @@ async def main():
               "R3-01  ناوبری، CTA راهنمایی از راه دور و کنترل تم در ترتیب مورد انتظارند",
               f"nav={r3['nav'][:4]}")
         check(not r3["priceNodes"] and r3["priceProps"] == 0,
-              "R3-02  مبلغ عددی یا ویژگی قیمتِ تأییدنشده در صفحه/کاتالوگ خدمات درج نشده است",
+              "R3-02  مبلغ تومانی فقط در بخش قیمت‌ها و خط هزینهٔ فرم ریموت است (QA-4)؛ کاتالوگ خدمات قیمت ندارد",
               f"price-nodes={len(r3['priceNodes'])} priceProps={r3['priceProps']}")
         check(not r3["greetingHasPrice"],
               "R3-03  دستیار هوشمند از ابتدا موضوع قیمت را مطرح نمی‌کند",
@@ -1144,7 +1150,8 @@ async def main():
 
             // ۳) اعتبار ماهانهٔ طرح‌های Care
             const plans = document.getElementById('plans').innerText;
-            out.care = { undisclosed: (plans.match(/میزان و شرایط اعتبار اعلام نشده/g) || []).length,
+            out.care = { undisclosed: [...document.querySelectorAll('#pricePlans .pp-plan .pp-price')].filter((el, i) =>
+                             el.textContent.includes(faNum(Math.round(PRICING.plans[i].credits * PRICING.creditToman * (100 - PRICING.planDiscount) / 100 / 1000) * 1000))).length,
                          unlimited: /نامحدود/.test(plans),
                          wallet: (document.getElementById('walletCareNote') || {}).textContent || '' };
 
@@ -1184,13 +1191,32 @@ async def main():
               and cx["dispute"]["btnHiddenAfter"] and cx["dispute"]["shortReasonRejected"],
               "R3-12 الف  فرم یادداشت محلی، شرایط بررسی نامشخص، اعتبارسنجی شرح و ذخیرهٔ مرورگری را پوشش می‌دهد",
               f"وضعیت=«{cx['dispute']['statusAfter'][:52]}» · شرح کوتاه رد شد={cx['dispute']['shortReasonRejected']}")
+        # QA-4 (U-01): one constant drives every Toman figure; the calculator takes Persian digits and applies volume tiers.
+        qa4 = await pg.evaluate("""() => {
+            const out = {}, inp = document.getElementById('creditCalcInput'), res = document.getElementById('creditCalcOut');
+            const put = v => { inp.value = v; inp.dispatchEvent(new Event('input', { bubbles: true })); return [res.textContent, res.dataset.state]; };
+            out.c300 = put('۳۰۰'); out.c120 = put('120'); out.c29 = put('۲۹'); out.c3001 = put('3001'); out.c900 = put('۹۰۰');
+            out.rate = document.querySelector('#plans [data-price="creditToman"]').textContent;
+            out.costLine = document.getElementById('remoteCostLine').textContent.replace(/\\s+/g, ' ');
+            const old = PRICING.creditToman; PRICING.creditToman = 10000; renderPricing();
+            out.changed = [document.querySelector('#plans [data-price="creditToman"]').textContent,
+                           document.querySelector('#pricePacks .pp-price').textContent.trim(),
+                           document.querySelector('#priceJobs td:last-child').textContent];
+            PRICING.creditToman = old; renderPricing(); put('۱۲۰');
+            return out; }""")
+        check(qa4["c300"] == ["۱٬۹۹۵٬۰۰۰ تومان (۵٪ تخفیف)", "ok"] and qa4["c120"] == ["۸۴۰٬۰۰۰ تومان", "ok"]
+              and qa4["c29"][1] == "error" and qa4["c3001"][1] == "error" and qa4["c900"] == ["۵٬۶۷۰٬۰۰۰ تومان (۱۰٪ تخفیف)", "ok"]
+              and qa4["rate"] == "۷٬۰۰۰" and "بررسی اولیه تا ۱۵ دقیقه رایگان است" in qa4["costLine"] and "هر اعتبار ۷٬۰۰۰ تومان" in qa4["costLine"]
+              and qa4["changed"] == ["۱۰٬۰۰۰", "۶۰۰٬۰۰۰ تومان", "۳۰۰٬۰۰۰"],
+              "QA4-01  قیمت‌ها: هر اعتبار ۷٬۰۰۰ تومان در یک ثابت؛ ماشین‌حساب رقم فارسی را می‌خواند، تخفیف ۵٪/۱۰٪ و بازهٔ ۳۰ تا ۳۰۰۰ را اجرا می‌کند؛ عوض کردن ثابت همهٔ مبلغ‌ها را عوض می‌کند؛ خط هزینه در فرم ریموت",
+              f"{qa4}")
         check(cx["dispute"]["staleWithinWindow"] is False and "اعلام نشده" in cx["dispute"]["staleStatus"]
               and cx["dispute"]["staleBtnHidden"],
               "R3-12 ب  پنجرهٔ داخلیِ شبیه‌ساز پس از مهلت بسته می‌شود؛ رابط شرایط زمانی را اعلام‌نشده می‌گذارد",
               f"پنجرهٔ داخلی باز={cx['dispute']['staleWithinWindow']} · «{cx['dispute']['staleStatus']}»")
         check(cx["care"]["undisclosed"] == 3 and cx["care"]["unlimited"] is False
               and "اعلام نشده" in cx["care"]["wallet"],
-              "R3-13  هر سه کارت طرح، مقدار/شرایط را اعلام‌نشده می‌گذارند و ادعای «نامحدود» ندارند",
+              "R3-13  هر سه کارت طرح قیمت ماهانهٔ حساب‌شده از PRICING را دارند و ادعای «نامحدود» ندارند؛ کیف شبیه‌ساز اعلام‌نشده می‌ماند",
               f"کارت‌های خنثی={cx['care']['undisclosed']} · «نامحدود»={cx['care']['unlimited']} · کیف=«{cx['care']['wallet'][:64]}»")
 
         # ---------- R2-09 (R1): the header bar fits at every width ----------
@@ -1249,9 +1275,11 @@ async def main():
             const read = () => ({ use: btn.querySelector('use').getAttribute('href'), svg: !!btn.querySelector('svg'),
                                   persisted: localStorage.getItem('poshtiban_theme'), label: btn.getAttribute('aria-label'),
                                   mobile: mob.textContent.trim(), dark: document.documentElement.classList.contains('dark') });
+            localStorage.setItem('poshtiban_consent', JSON.stringify({ v: CONSENT_VERSION, region: 'other', prefs: true }));   // QA-3
             setThemeMode('dark'); const dark = read();
             setThemeMode('light'); const light = read();
             setThemeMode('auto'); const auto = read();
+            localStorage.removeItem('poshtiban_consent'); localStorage.removeItem('poshtiban_theme');
             return { iconEmoji: [...new Set(iconEmoji)], uses: uses.length, broken: [...new Set(broken)], dark, light, auto,
                      svgCount: document.querySelectorAll('svg[viewBox="0 0 24 24"]').length,
                      symbols: document.querySelectorAll('symbol[id^="ic-"]').length };
@@ -1276,12 +1304,12 @@ async def main():
                 await pg.wait_for_timeout(35)
                 plan = await pg.evaluate(r"""() => {
                     const section = document.getElementById('plans');
-                    const blocks = [...document.querySelectorAll('#plans .font-mono')];
+                    const blocks = [...document.querySelectorAll('#plans .pp-price')];
                     return { pageOverflow: document.documentElement.scrollWidth - innerWidth,
                              sectionOverflow: section.scrollWidth - section.clientWidth,
                              blocks: blocks.map(blk => {
                                const b = blk.getBoundingClientRect();
-                               const card = blk.closest('.grid > div');
+                               const card = blk.closest('.pp-plan, .pp-pack');
                                const c = card.getBoundingClientRect();
                                const spans = [...blk.querySelectorAll('span')].map(span => {
                                  const r = span.getBoundingClientRect();
@@ -1292,14 +1320,14 @@ async def main():
                                         insideCard: b.left >= c.left - 1 && b.right <= c.right + 1 && spans.every(Boolean) };
                              }) };
                 }""")
-                if (plan["pageOverflow"] > 1 or plan["sectionOverflow"] > 1 or len(plan["blocks"]) != 3
+                if (plan["pageOverflow"] > 1 or plan["sectionOverflow"] > 1 or len(plan["blocks"]) != 6   # QA-4: 3 packs + 3 plans
                     or any(b["ws"] != "normal" or b["overflow"] > 1 or not b["insideCard"] for b in plan["blocks"])):
                     plan_bad.append(f"{theme}/{w}px page={plan['pageOverflow']} section={plan['sectionOverflow']} blocks={plan['blocks']}")
         await pg.set_viewport_size({"width": 1440, "height": 900})
         await pg.evaluate("setThemeMode('auto')")
         await pg.wait_for_timeout(200)
         check(not plan_bad,
-              "R2-10  توضیح مقدار/هزینهٔ هر سه گزینه داخل کارت می‌ماند و در ۱۹ عرض و هر دو تم نمی‌بُرد",
+              "R2-10  قیمت هر بستهٔ اعتبار و هر طرح داخل کارتش می‌ماند و در ۱۹ عرض و هر دو تم نمی‌بُرد",
               "; ".join(plan_bad[:4]) if plan_bad else "سه کارت در ۳۸ حالت (۱۹ عرض × روشن/تیره)، بدون سرریز")
 
         # F-17: Persian text must not be rendered with a mono stack (it has no Persian glyphs
@@ -1344,8 +1372,8 @@ async def main():
         # R1-02 — page order and section landmarks as approved.
         order = await pg.evaluate("""() => [...document.querySelectorAll('#main > section')].filter(s => !s.closest('[data-feature]'))
             .map(s => s.id || s.className.split(' ').find(c => c === 'pp-strip') || '?')""")
-        check(order == ["overview", "pp-strip", "get-help", "ai-diagnostic", "remote-support", "slow-pc", "office", "faq"],
-              "R1-02  ترتیب صفحه: هیرو · نوار وضعیت · از کجا شروع کنم · عیب‌یاب · ریموت · سیستمت کند است · دفتر · پرسش‌ها", f"{order}")
+        check(order == ["overview", "pp-strip", "get-help", "ai-diagnostic", "remote-support", "slow-pc", "plans", "office", "faq"],
+              "R1-02  ترتیب صفحه: هیرو · نوار وضعیت · از کجا شروع کنم · عیب‌یاب · ریموت · سیستمت کند است · قیمت‌ها · دفتر · پرسش‌ها", f"{order}")
 
         # R1-03 — hero: each problem button changes the laptop screen and ends in the right next step.
         hero = await pg.evaluate("""() => {
@@ -1417,7 +1445,7 @@ async def main():
             document.getElementById('helpTab-track').click(); r.click = vis();
             r.selected = [...document.querySelectorAll('#helpTabs [aria-selected="true"]')].map(t => t.id);
             r.tabindex = [...document.querySelectorAll('#helpTabs [role="tab"]')].map(t => t.tabIndex);
-            r.actions = [...document.querySelectorAll('#get-help [role="tabpanel"] .pp-btn')].map(b => b.getAttribute('onclick') || b.getAttribute('href'));
+            r.actions = [...document.querySelectorAll('#get-help [role="tabpanel"] .pp-btn')].map(b => b.getAttribute('data-onclick') || b.getAttribute('href'));
             r.lists = [...document.querySelectorAll('#get-help [role="tabpanel"] .pp-ticks')].map(u => u.children.length);
             helpSelect('ai');
             return r;
@@ -1503,30 +1531,33 @@ async def main():
             r.first = q.innerText.replace(/\\s+/g, ' ').trim();
             return r;
         }""")
-        check(len(faq["all"]) == 6 and faq["filters"] == ["همه ۶", "ریموت ۲", "عیب‌یاب هوشمند ۱", "تعمیر و قطعه ۳"]
-              and faq["remote"] == [["remote", "۱"], ["remote", "۲"]] and [n for _, n in faq["repair"]] == ["۱", "۲", "۳"]
+        check(len(faq["all"]) == 7 and faq["filters"] == ["همه ۷", "ریموت ۳", "عیب‌یاب هوشمند ۱", "تعمیر و قطعه ۳"]
+              and faq["remote"] == [["remote", "۱"], ["remote", "۲"], ["remote", "۳"]] and [n for _, n in faq["repair"]] == ["۱", "۲", "۳"]
               and faq["open"] == ["true", True] and "عیب‌یاب هوشمند چقدر دقیق است؟" in faq["first"],
-              "R1-09  پرسش‌ها: ۶ پرسش تأییدشده، فیلتر دسته با شمارش، شماره‌گذاری دوباره و باز/بسته شدن",
+              "R1-09  پرسش‌ها: ۷ پرسش (QA-4: «پشتیبانی ریموت چقدر هزینه دارد؟»)، فیلتر دسته با شمارش، شماره‌گذاری دوباره و باز/بسته شدن",
               f"filters={faq['filters']} · remote={faq['remote']} · open={faq['open']}")
 
-        # R1-10 — footer: help links, tap-to-call, live badge; no terms/privacy links before the policies are approved (D-2).
+        # R1-10 — footer: help links, tap-to-call, live badge; QA-3 (owner, 2026-10-29): privacy, terms, cookie policy and
+        # cookie settings are linked (draft texts, marked as drafts until legal review).
         foot = await pg.evaluate("""() => {
             const f = document.querySelector('footer');
             return { links: [...f.querySelectorAll('.pp-foot-links a, .pp-foot-links button')].filter(e => e.offsetParent !== null).map(e => e.textContent.trim()),
                      tel: [...f.querySelectorAll('a[href^="tel:"]')].map(a => a.getAttribute('href')),
                      top: !!f.querySelector('a[href="#overview"][aria-label="بازگشت به بالای صفحه"]'),
-                     policy: /شرایط استفاده|حریم خصوصی/.test(f.innerText),
+                     policy: [...f.querySelectorAll('.pp-foot-legal a, .pp-foot-legal button')].map(e => e.getAttribute('href') || e.textContent.trim()),
                      copy: f.innerText.includes('© ۱۴۰۵ پشتیبان پی‌سی'), badge: !!document.getElementById('footerPresenceLine') };
         }""")
-        check(foot["links"] == ["عیب‌یاب هوشمند", "پشتیبانی ریموت", "تعمیر حضوری", "پیگیری درخواست", "پرسش‌های متداول"]
-              and foot["tel"] == ["tel:+982188972211"] and foot["top"] and not foot["policy"] and foot["copy"] and foot["badge"],
-              "R1-10  فوتر: راه‌های کمک، تماس با یک لمس، نشان زنده، بازگشت به بالا؛ بدون پیوند شرایط/حریم خصوصی تا تأیید متن‌ها",
+        check(foot["links"] == ["عیب‌یاب هوشمند", "پشتیبانی ریموت", "تعمیر حضوری", "پیگیری درخواست", "پرسش‌های متداول", "قیمت‌ها و طرح‌ها"]
+              and foot["tel"] == ["tel:+982188972211"] and foot["top"] and foot["policy"] == ["#privacy", "#terms", "#cookies", "تنظیمات کوکی"] and foot["copy"] and foot["badge"],
+              "R1-10  فوتر: راه‌های کمک، تماس با یک لمس، نشان زنده، بازگشت به بالا؛ پیوند حریم خصوصی، شرایط، کوکی‌ها و تنظیمات کوکی",
               f"{foot}")
 
         # R1-11 — theme: auto follows the device; a manual choice wins and survives a reload; location is never asked.
         theme_rows = {}
         for scheme in ("light", "dark"):
             tctx = await b.new_context(color_scheme=scheme, reduced_motion="reduce", viewport={"width": 1280, "height": 800})
+            # QA-3: a saved theme needs the visitor's consent to preferences
+            await tctx.add_init_script("""try { localStorage.setItem('poshtiban_consent', JSON.stringify({ v: '2026-10-30', region: 'other', prefs: true })); } catch (_) {}""")
             await tctx.add_init_script("""window.__geoAsked = 0;
               Object.defineProperty(Navigator.prototype, 'geolocation', { configurable: true,
                 get() { window.__geoAsked++; return { getCurrentPosition() {}, watchPosition() {} }; } });""")
@@ -1543,6 +1574,64 @@ async def main():
               and TL[1] == ["dark", True, "حالت نمایش: تیره", 0] and TD[1] == ["light", False, "حالت نمایش: روشن", 0],
               "R1-11  تم خودکار از تنظیم دستگاه پیروی می‌کند؛ انتخاب دستی پس از بارگذاری دوباره می‌ماند؛ مکان پرسیده نمی‌شود",
               f"light device={TL} · dark device={TD}")
+
+        # QA-3 (G-01) — region-aware consent: EU/other opt-in, US opt-out with Global Privacy Control; rejected = not stored.
+        async def consent_run(tz, gpc=False, choice=None):
+            cctx = await b.new_context(timezone_id=tz, reduced_motion="reduce", viewport={"width": 390, "height": 844})
+            if gpc:
+                await cctx.add_init_script("Object.defineProperty(Navigator.prototype, 'globalPrivacyControl', { configurable: true, get: () => true });")
+            cp = await cctx.new_page()
+            await cp.goto(FILE, wait_until="load"); await cp.wait_for_timeout(300)
+            first = await cp.evaluate("""() => { const b = document.getElementById('consentBanner');
+                return { shown: !b.hidden, region: b.dataset.region, accept: document.getElementById('consentAccept').textContent,
+                         reject: document.getElementById('consentReject').textContent, gdpr: document.getElementById('consentText').textContent.includes('GDPR'),
+                         sell: document.getElementById('consentText').textContent.includes('نمی‌فروشیم') }; }""")
+            if choice is not None:
+                await cp.click("#consentAccept" if choice else "#consentReject")
+            await cp.evaluate("setThemeMode('dark')")
+            await cp.reload(wait_until="load"); await cp.wait_for_timeout(300)
+            after = await cp.evaluate("""() => ({ dark: document.documentElement.classList.contains('dark'), mode: getThemeMode(),
+                stored: localStorage.getItem('poshtiban_theme'), banner: !document.getElementById('consentBanner').hidden,
+                prefs: (JSON.parse(localStorage.getItem('poshtiban_consent') || 'null') || {}).prefs })""")
+            await cctx.close()
+            return first, after
+        eu_rej = await consent_run("Europe/Berlin", choice=False)
+        eu_none = await consent_run("Europe/Berlin")
+        ir_acc = await consent_run("Asia/Tehran", choice=True)
+        us_def = await consent_run("America/Los_Angeles")
+        us_gpc = await consent_run("America/Los_Angeles", gpc=True)
+        check(eu_rej[0]["shown"] and eu_rej[0]["region"] == "eu" and eu_rej[0]["gdpr"] and eu_rej[0]["accept"] == "پذیرش همه"
+              and eu_rej[0]["reject"] == "فقط ضروری" and eu_rej[1] == {"dark": False, "mode": "auto", "stored": None, "banner": False, "prefs": False}
+              and eu_none[1]["stored"] is None and eu_none[1]["banner"] and not eu_none[1]["dark"]
+              and ir_acc[0]["region"] == "other" and ir_acc[1]["stored"] == "dark" and ir_acc[1]["dark"] and not ir_acc[1]["banner"]
+              and us_def[0]["region"] == "us" and us_def[0]["sell"] and us_def[0]["accept"] == "باشه" and us_def[1]["stored"] == "dark" and us_def[1]["dark"]
+              and us_gpc[1]["stored"] is None and not us_gpc[1]["dark"],
+              "QA3-01  کوکی‌ها بر اساس منطقه: اروپا و ایران تا اجازه نباشد چیزی جز ضروری ذخیره نمی‌شود («فقط ضروری» = حالت نمایش ذخیره نمی‌شود)، آمریکا پیش‌فرض روشن و با Global Privacy Control خاموش",
+              f"eu-reject={eu_rej} · eu-none={eu_none[1]} · ir-accept={ir_acc[1]} · us={us_def[0]['region']}/{us_def[1]} · us-gpc={us_gpc[1]}")
+
+        # QA-3 (G-01) — legal dialog: #privacy/#terms/#cookies open it on the right tab with the draft note; Esc closes it and
+        # clears the hash; from the remote form a legal link opens over the form and Esc closes only the legal dialog.
+        lctx = await b.new_context(reduced_motion="reduce", viewport={"width": 390, "height": 844})
+        lp = await lctx.new_page()
+        await lp.goto(FILE + "#terms", wait_until="load"); await lp.wait_for_timeout(400)
+        legal = await lp.evaluate("""() => { const m = document.getElementById('legalModal'), sel = m.querySelector('[aria-selected="true"]');
+            const panel = document.getElementById(sel.getAttribute('aria-controls'));
+            return { open: !m.classList.contains('hidden'), tab: sel.id, draft: !!panel.querySelector('.pp-legal-draft'),
+                     company: document.getElementById('legalPanel-privacy').innerText.includes('شرکت فنی مهندسی پویندگان فرانگر'),
+                     words: panel.innerText.length, focus: m.contains(document.activeElement),
+                     all: ['privacy', 'terms', 'cookies'].map(k => document.getElementById('legalPanel-' + k).innerText.length > 800) }; }""")
+        await lp.keyboard.press("Escape"); await lp.wait_for_timeout(150)
+        closed = await lp.evaluate("[document.getElementById('legalModal').classList.contains('hidden'), location.hash]")
+        await lp.evaluate("openRemoteModal()"); await lp.wait_for_timeout(150)
+        await lp.click("#remoteModal .pp-legal-line a[href='#privacy']"); await lp.wait_for_timeout(200)
+        over = await lp.evaluate("[!document.getElementById('legalModal').classList.contains('hidden'), document.querySelector('#legalModal [aria-selected=\"true\"]').id]")
+        await lp.keyboard.press("Escape"); await lp.wait_for_timeout(150)
+        after_esc = await lp.evaluate("[document.getElementById('legalModal').classList.contains('hidden'), !document.getElementById('remoteModal').classList.contains('hidden')]")
+        await lctx.close()
+        check(legal["open"] and legal["tab"] == "legalTab-terms" and not legal["draft"] and legal["company"] and all(legal["all"]) and legal["focus"]
+              and closed == [True, ""] and over == [True, "legalTab-privacy"] and after_esc == [True, True],
+              "QA3-02  متن‌های حقوقی: #terms پنجره را روی «شرایط استفاده» باز می‌کند (نسخهٔ نهایی بدون برچسب پیش‌نویس، نام شرکت مسئول، هر سه متن کامل)، Esc می‌بندد و # پاک می‌شود؛ از فرم ریموت روی فرم باز می‌شود و Esc فقط خودش را می‌بندد",
+              f"legal={legal} closed={closed} over={over} afterEsc={after_esc}")
 
         # R1-12 — theme change is a soft one-shot transition; none with reduced motion.
         await pg.emulate_media(reduced_motion="no-preference")
@@ -1636,7 +1725,7 @@ async def main():
               f"light={contrast['light'][:4]} · dark={contrast['dark'][:4]}")
 
         # R1-17 — no photos and no outside images (the redesign uses drawings only).
-        src_r1 = SOURCE_HTML.read_text(encoding="utf-8")
+        src_r1 = source_text()
         imgs = await pg.evaluate("""() => [...document.querySelectorAll('img')].filter(i => (i.getAttribute('src') || '').trim()).map(i => i.getAttribute('src').slice(0, 30))""")
         placeholders = re.findall(r"(?<![A-Za-z_])(__[A-Z]+__)", src_r1)
         check(not imgs and "data:image/webp;base64," not in src_r1 and not re.findall(r'<img[^>]+src="https?://', src_r1) and not placeholders,
@@ -1645,7 +1734,7 @@ async def main():
         # ==================== R2 quality fixes (Poshtiban_PC_R2_Fixes_Preview.md) ====================
         # R1-18 — every window is a dialog: role, name; keyboard focus moves in, stays in (Tab / Shift+Tab), returns on Esc.
         await pg.goto(FILE, wait_until="load"); await pg.wait_for_timeout(600)
-        WINDOWS = [("remoteModal", "#remoteRequestHeaderCta"), ("trackingModal", "header button[onclick=\"openTrackingModal()\"]"),
+        WINDOWS = [("remoteModal", "#remoteRequestHeaderCta"), ("trackingModal", "header button[data-onclick=\"openTrackingModal()\"]"),
                    ("bookingModal", "#office .pp-btn"), ("aiChatDrawer", "#aiFloatingLauncherBtn")]
         dlg_bad = []
         for wid, opener in WINDOWS:
@@ -1775,7 +1864,7 @@ async def main():
               and all(s == "online" and c == "rgb(61, 220, 151)" for s, c in dots["on"])
               and all(s == "unknown" and c == "rgb(154, 166, 188)" for s, c in dots["unk"]),
               "D-09  همهٔ نقطه‌های وضعیت (هدر، نوار وضعیت، منو، فوتر) هماهنگ‌اند: سبز، قرمز، خاکستری", f"{dots}")
-        src_dots = SOURCE_HTML.read_text(encoding="utf-8")
+        src_dots = source_text()
         bad_dots = [c for c in re.findall(r'class="([^"]*animate-(?:pulse|ping)[^"]*)"', src_dots)
                     if any(t in c for t in ("amber", "neutral", "gray", "slate", "zinc"))]
         check(not bad_dots, "D-09  نشانگرهای ثابت کهربایی/خاکستری پالس ندارند (قاعدهٔ سراسری)", f"offenders={len(bad_dots)}")
@@ -1783,15 +1872,13 @@ async def main():
         # D-03 — cards lift on hover (desktop with a precise pointer).
         await pg.emulate_media(reduced_motion="no-preference")
         await pg.reload(wait_until="load"); await pg.wait_for_timeout(250)
-        await pg.evaluate("document.getElementById('plans').removeAttribute('data-feature')")
-        card = pg.locator("#plans .grid > div").first
+        card = pg.locator("#plans .pp-plan").first
         await card.scroll_into_view_if_needed(); await pg.wait_for_timeout(900)   # smooth scroll settles first
         await card.hover(); await pg.wait_for_timeout(450)
         ty = await card.evaluate("""el => { const t = getComputedStyle(el).translate;
             if (!t || t === 'none') return 0; const parts = t.split(' ');
             return parseFloat(parts.length > 1 ? parts[1] : parts[0]) || 0; }""")
         check(ty <= -2.0, "D-03  بلندشدن کارت در هاور (۴px — فقط دسکتاپ با اشاره‌گر دقیق)", f"translateY={ty:.2f}px")
-        await pg.evaluate("document.getElementById('plans').setAttribute('data-feature', 'plans')")
 
         # D-10 — main buttons share one hover language (≈1.02).
         btn = pg.locator("#aiAnalyzeBtn")
@@ -1858,7 +1945,7 @@ async def main():
             return {
                 plansShown: shown(document.getElementById('plans')),
                 plansLinksShown: any('a[href="#plans"]').filter(shown).length,
-                walletShown: any('[onclick*="openWalletModal"]').filter(shown).length,
+                walletShown: any('[data-onclick*="openWalletModal"]').filter(shown).length,
                 creditChip: shown(document.getElementById('remoteCreditChip')),
                 messengersShown: any('[data-feature="messengers"]').filter(shown).length,
                 eitaa: !!document.querySelector('a[href*="eitaa"]'),
@@ -1872,9 +1959,9 @@ async def main():
                     && document.getElementById('remoteNotPossible').querySelectorAll('li').length === 7,
             };
         }""")
-        check(not s1["plansShown"] and s1["plansLinksShown"] == 0 and s1["walletShown"] == 0 and not s1["creditChip"]
+        check(s1["plansShown"] and s1["plansLinksShown"] >= 1 and s1["walletShown"] == 0 and not s1["creditChip"]
               and s1["messengersShown"] == 0 and not s1["eitaa"],
-              "S1-01  طرح‌ها، کیف پول/اعتبار و ردیف پیام‌رسان پنهان‌اند و از ناوبری در دسترس نیستند (A-36, A-38)",
+              "S1-01  قیمت‌ها و طرح‌ها دیده می‌شوند (QA-4)؛ کیف پول شبیه‌ساز و ردیف پیام‌رسان تا داشتن حساب‌های واقعی پنهان‌اند",
               f"plans={s1['plansShown']} links={s1['plansLinksShown']} wallet={s1['walletShown']} chip={s1['creditChip']} msg={s1['messengersShown']} eitaa={s1['eitaa']}")
         check(s1["tools"] == ["AnyDesk", "درسان‌دسک (DorsanDesk)", "نمی‌دانم؛ کارشناس راهنمایی‌ام کند"] and s1["remoteChips"] == 0,
               "S1-01  ابزار ریموت فقط AnyDesk و درسان‌دسک است (A-03)", f"tools={s1['tools']} chips={s1['remoteChips']}")
@@ -1886,7 +1973,7 @@ async def main():
               f"tel={s1['tel']} office=«{s1['officeText'][:60]}…»")
         check(s1["notPossible"], "S1-04  کادر «کی اتصال از راه دور ممکن نیست؟» با ۷ حالت (C-418n)")
         # The offline preview keeps its own build title, so the published source is checked here.
-        src_head = SOURCE_HTML.read_text(encoding="utf-8")
+        src_head = source_text()
         src_title = (re.search(r"<title>(.*?)</title>", src_head) or [None, ""])[1]
         src_desc = (re.search(r'<meta name="description" content="([^"]*)"', src_head) or [None, ""])[1]
         check(src_title == "پشتیبان پی‌سی | پشتیبانی رایانه از راه دور و حضوری در تهران"
@@ -2211,7 +2298,7 @@ async def main():
         demo = await pg.evaluate("""() => ({ demo: typeof DEMO_TICKETS, setDemo: typeof setTrackingDemo,
             tickets: localStorage.getItem('poshtiban_tickets') })""")
         demo["cardHidden"] = off["cardHidden"]
-        src5 = SOURCE_HTML.read_text(encoding="utf-8")
+        src5 = source_text()
         check(demo["demo"] == "undefined" and demo["setDemo"] == "undefined" and demo["cardHidden"] and demo["tickets"] is None
               and not re.search(r"DEMO_TICKETS|PC-1405-|BK-1405-|QC-1405-|RM-1405-|Asus Vivobook|Lenovo Legion 5", src5),
               "S5-07  DEMO_TICKETS، دکمه‌های نمونه و کدهای ساختگی حذف‌اند؛ کارت پیگیری خالی شروع می‌شود (A-23)",
@@ -2389,7 +2476,7 @@ async def main():
             expired_ok = (reprompt and editable and expired["posts"] == 2 and done401
                           and expired["otp"] == {"phoneNumber": "09127654321"})
             # the mock is cross-origin with its own session state, so the cookie mode is checked in the source
-            m = re.search(r"async function apiCall\(.*?\n    }\n", SOURCE_HTML.read_text(encoding="utf-8"), re.S)
+            m = re.search(r"async function apiCall\(.*?\n    }\n", source_text(), re.S)
             cookie_ok = bool(m) and "credentials: 'same-origin'" in m.group(0) and "'omit'" not in m.group(0)
             # «خروج»: sign-out is posted and both phone fields become editable again
             await pb.evaluate("openRemoteModal()")
@@ -2734,7 +2821,7 @@ async def main():
             used = await pw.evaluate("window.__w1aStore.slice()")
             final = await pw.evaluate("Object.keys(localStorage).sort()")
             await c.close()
-            load_ok = all(x.startswith("removeItem:") or x.endswith(":poshtiban_theme") for x in on_load) and "removeItem:poshtiban_credits" in on_load
+            load_ok = all(x.startswith("removeItem:") or x.endswith(":poshtiban_theme") or x == "getItem:poshtiban_consent" for x in on_load) and "removeItem:poshtiban_credits" in on_load
             ok_ = after_load == ["poshtiban_theme"] and load_ok and [x for x in used if not x.endswith(":poshtiban_theme")] == [] and final == ["poshtiban_theme"]
             return ok_, f"afterLoad={after_load} onLoad={on_load} phone+track={used} final={final}"
         await b_check("W1A-08  دادهٔ قدیمی «poshtiban_credits» با باز شدن صفحه پاک می‌شود؛ بارگذاری، تایپ شماره و پیگیری کد به هیچ دادهٔ مرورگر جز «poshtiban_theme» دست نمی‌زنند", w08)
@@ -2830,7 +2917,7 @@ async def main():
                 closeBookingModal(); openBookingModal('ssd'); closeBookingModal();
                 openBookingModal();                                   // an argument-less «رزرو نوبت حضوری» button
                 const plain = [...selectedBookingServiceIds];
-                const next = document.querySelector('#bookingStep1 button[onclick*="goToBookingStep(2)"]');
+                const next = document.querySelector('#bookingStep1 button[data-onclick="bookingStep1Next()"]');
                 next.click(); const blocked = shown(1) && !shown(2), toast = toasts.slice();
                 toggleBookingService('thermal'); next.click(); const moved = shown(2);
                 closeBookingModal(); window.showToast = real;
@@ -2853,7 +2940,7 @@ async def main():
                 await runAiTextDiagnosis();
                 return [next(a), next(b), e.includes(esc), next(document.getElementById('diagReportDesc').textContent)]; }""")
             await c.close()
-            old_gone = "درخواست بیرونی ارسال نمی‌کند" not in SOURCE_HTML.read_text(encoding="utf-8")
+            old_gone = "درخواست بیرونی ارسال نمی‌کند" not in source_text()
             return all(r) and old_gone, f"thermal/liquid/escalates/rendered={r} oldLineGone={old_gone}"
         await b_check("W1B-12  هر پاسخ راهنمای داخلی قدم بعدی را می‌گوید («نشد» یا «اگر حل نشد:») و وقتی قدم‌ها تمام شود به «درخواست پشتیبانی ریموت» می‌رسد؛ خط قدیمی «درخواست بیرونی ارسال نمی‌کند» نیست", w1b12)
 
@@ -2897,7 +2984,7 @@ async def main():
             out = {}
             await pw.evaluate("openBookingModal('ssd')")
             await pw.wait_for_timeout(150)
-            await pw.focus("#bookingStep1 button[onclick*='goToBookingStep(2)']"); await pw.keyboard.press("Enter")
+            await pw.focus("#bookingStep1 button[data-onclick='bookingStep1Next()']"); await pw.keyboard.press("Enter")
             await pw.wait_for_timeout(100)
             out["step2"] = await pw.evaluate(FOCUS_H3, "#bookingStep2")
             await pw.focus("#calDaysGrid button >> nth=0"); await pw.keyboard.press("Enter")
@@ -2908,10 +2995,10 @@ async def main():
                          one: pressed.length === 1, n: all.length, labelled: all.every(b => (b.getAttribute('aria-label') || '').includes(JALAALI_MONTH_NAMES[calVisibleMonth])
                            && b.hasAttribute('aria-pressed')), label: a && a.getAttribute('aria-label'), month: JALAALI_MONTH_NAMES[calVisibleMonth],
                          badge: document.getElementById('calSelectedDateBadge').textContent.trim() }; }""")
-            await pw.focus("#bookingStep2 button[onclick='goToBookingStep(3)']"); await pw.keyboard.press("Enter")
+            await pw.focus("#bookingStep2 button[data-onclick='goToBookingStep(3)']"); await pw.keyboard.press("Enter")
             await pw.wait_for_timeout(100)
             out["step3"] = await pw.evaluate(FOCUS_H3, "#bookingStep3")
-            await pw.focus("#bookingStep3 button[onclick='goToBookingStep(2)']"); await pw.keyboard.press("Enter")
+            await pw.focus("#bookingStep3 button[data-onclick='goToBookingStep(2)']"); await pw.keyboard.press("Enter")
             await pw.wait_for_timeout(100)
             out["back"] = await pw.evaluate(FOCUS_H3, "#bookingStep2")
             await pw.evaluate("closeBookingModal()")
@@ -2961,16 +3048,16 @@ async def main():
             await fc.add_init_script(f"window.POSHTIBAN_CONFIG = {{ apiBase: '{API_BASE}' }};")
             await fc.route(API_BASE + "/**", api_route)
             fp = await fc.new_page(); await fp.goto(FILE, wait_until="load"); await fp.wait_for_timeout(600)
-            STATE = """() => { const b = document.querySelectorAll('button[onclick^="toggleFaq"]')[0], a = b.nextElementSibling;
+            STATE = """() => { const b = document.querySelectorAll('button[data-onclick^="toggleFaq"]')[0], a = b.nextElementSibling;
                 return { exp: b.getAttribute('aria-expanded'), shown: getComputedStyle(a).display !== 'none', cls: a.classList.contains('hidden') }; }"""
             res = []
             for gap in (0, 40, 120):
                 for start_open in (False, True):
                     cur = await fp.evaluate(STATE)
                     if (cur["exp"] == "true") != start_open:
-                        await fp.evaluate("document.querySelectorAll('button[onclick^=\"toggleFaq\"]')[0].click()")
+                        await fp.evaluate("document.querySelectorAll('button[data-onclick^=\"toggleFaq\"]')[0].click()")
                         await fp.wait_for_timeout(500)
-                    await fp.evaluate("""async gap => { const b = document.querySelectorAll('button[onclick^="toggleFaq"]')[0];
+                    await fp.evaluate("""async gap => { const b = document.querySelectorAll('button[data-onclick^="toggleFaq"]')[0];
                         b.click(); await new Promise(r => setTimeout(r, gap)); b.click(); }""", gap)
                     await fp.wait_for_timeout(600)
                     s = await fp.evaluate(STATE)
@@ -3187,7 +3274,7 @@ async def main():
                 const tabs = tl ? [...tl.querySelectorAll('[role="tab"]')] : [];
                 const areas = [...document.querySelectorAll('textarea')].map(t => { const cs = getComputedStyle(t);
                     return { id: t.id, lh: parseFloat(cs.lineHeight) || 0, fs: parseFloat(cs.fontSize) }; });
-                const samples = [...document.querySelectorAll('#aiTextDiagnosticCard button[onclick^="setAiPromptSnippet"]')].map(boxH);
+                const samples = [...document.querySelectorAll('#aiTextDiagnosticCard button[data-onclick^="setAiPromptSnippet"]')].map(boxH);
                 const hasLabel = [...document.querySelectorAll('body *')].some(e => !e.children.length && e.textContent.trim() === 'بررسی هوشمند مشکلت');
                 return { areas, tablist: !!tl, tabCount: tabs.length, tabH: tabs.map(boxH), name: tl ? (tl.getAttribute('aria-label') || (document.getElementById(tl.getAttribute('aria-labelledby') || '') || {}).textContent || '').trim() : '',
                          pp: tl ? tl.classList.contains('pp-seg') : false,
@@ -3670,7 +3757,7 @@ async def main():
                    and {v: (r[v]["model"], r[v]["baseShown"]) for v, _ in r["options"]} == {
                        "openai": ("gpt-6-luna", False), "anthropic": ("claude-haiku-5-5", False), "openrouter": ("~openai/gpt-sol-latest", False),
                        "gemini": ("gemini-3.8-flash", False), "custom": ("", True)}
-                   and intro in r["text"] and "بعضی سرویس‌ها از ایران فقط با فیلترشکن کار می‌کنند." in r["text"]
+                   and intro in r["text"] and "OpenAI، Claude و Gemini از ایران معمولاً فقط با فیلترشکن جواب می‌دهند." in r["text"]
                    and "بدون کلید، راهنمای خود سایت جواب می‌دهد." in r["text"] and "Gemini API" not in r["text"] and "گوگل فرستاده" not in r["text"]
                    and "AIza" not in r["placeholder"] and all(r["labels"]) and "Vazirmatn" not in str(r["fonts"]))
             return ok_, f"{r}"
@@ -3829,7 +3916,7 @@ async def main():
 
         async def ai2_02():
             c, pw = await w_page({"phone": "09121234567", "name": ""})
-            chips = await pw.evaluate("() => [...document.querySelectorAll('#aiQuickChips button')].map(b => (b.getAttribute('onclick').match(/'(.*)'/) || [])[1])")
+            chips = await pw.evaluate("() => [...document.querySelectorAll('#aiQuickChips button')].map(b => (b.getAttribute('data-onclick').match(/'(.*)'/) || [])[1])")
             unknown = await pw.evaluate("PoshtibanGuideKB.strings.unknown.fa")
             answers = []
             for q in chips:
@@ -4226,7 +4313,7 @@ async def main():
         await b.close()
 
         # ---------- wording guard: reject specific around-the-clock claims, keep neutral disclosures ----------
-        src_page = SOURCE_HTML.read_text(encoding="utf-8")
+        src_page = source_text()
         leftovers = re.findall(r"۲۴/۷|24/7", src_page)
         check(not leftovers, "LANG-01  ادعای مشخص «۲۴/۷» یا «24/7» در متن سایت نیست",
               f"occurrences={len(leftovers)}")
@@ -4237,7 +4324,7 @@ async def main():
               f"roundClock={len(round_clock)} · تست ۲۴ ساعتهٔ داخلی حفظ شده: {'تست پایداری حداقل ۲۴ ساعته' in src_page}")
 
         # ---------- F-14 / F-15: wording + letter-spacing (static/style) ----------
-        src = SOURCE_HTML.read_text(encoding="utf-8")
+        src = source_text()
         check("شیفت عصر" not in src, "F-14  «شیفت عصر» → «بعدازظهر»")
         check("خدمت انتخابی" not in src, "F-14  الگوی «N خدمت» بدون «انتخابی»")
     # ---------- report (grouped by package) ----------

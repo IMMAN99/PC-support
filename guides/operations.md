@@ -71,7 +71,7 @@ $day = Get-Date -Format yyyy-MM-dd
 Compress-Archive -Path backend\storage\private -DestinationPath "D:\poshtiban-backup\documents-$day.zip"
 ```
 
-Copy the backup folder to a second place (an external drive). The documents are identity papers: keep the backup somewhere only you can open.
+Copy the backup folder to a second place (an external drive). Delete copies there that are older than 14 days, so customer details do not outlive the 12-month promise. The documents are identity papers: keep the backup somewhere only you can open.
 
 **Restore** (only when something is lost; stop the API first). This replaces the current data with the backup:
 
