@@ -1672,8 +1672,8 @@ async def main():
         menu = await pg.evaluate("""() => {
             const btn = document.getElementById('mobileMenuBtn'), d = document.getElementById('mobileDrawer');
             const r = { sideways320: document.documentElement.scrollWidth - innerWidth };
-            btn.click(); r.open = [btn.getAttribute('aria-expanded'), !d.classList.contains('hidden'), document.body.style.overflow];
-            d.querySelector('a').click(); r.link = [btn.getAttribute('aria-expanded'), d.classList.contains('hidden'), document.body.style.overflow];
+            btn.click(); r.open = [btn.getAttribute('aria-expanded'), !d.classList.contains('hidden'), document.documentElement.style.overflow];
+            d.querySelector('a').click(); r.link = [btn.getAttribute('aria-expanded'), d.classList.contains('hidden'), document.documentElement.style.overflow];
             btn.click(); document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
             window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
             r.esc = [btn.getAttribute('aria-expanded'), d.classList.contains('hidden')];
@@ -1687,6 +1687,29 @@ async def main():
               and menu["link"] == ["false", True, ""] and menu["esc"] == ["false", True],
               "R1-14  گوشی: منو با دکمه باز و با پیوند یا Esc بسته می‌شود و اسکرول صفحه برمی‌گردد؛ در ۳۲۰ و ۳۹۰px اسکرول افقی نیست",
               f"{menu} · 390px={sideways390}")
+
+        # M2-01 — the phone menu opened halfway down the page stays on screen with the header, the page behind it does
+        # not scroll (mouse wheel), and the status pill shows the count and «آنلاین» on one line.
+        await pg.set_viewport_size({"width": 390, "height": 844}); await pg.wait_for_timeout(150)
+        await pg.evaluate("window.scrollTo({ top: 1600, behavior: 'instant' })"); await pg.wait_for_timeout(150)   # the page scrolls smoothly otherwise
+        await pg.evaluate("document.getElementById('mobileMenuBtn').click()"); await pg.wait_for_timeout(150)
+        y0 = await pg.evaluate("scrollY")
+        await pg.mouse.move(195, 700); await pg.mouse.wheel(0, 400); await pg.wait_for_timeout(300)
+        mid = await pg.evaluate("""() => {
+            const d = document.getElementById('mobileDrawer');
+            const r = { hdr: Math.round(document.getElementById('mainHeader').getBoundingClientRect().top),
+                        drawer: Math.round(d.getBoundingClientRect().top), y: scrollY };
+            closeMobileMenu(); window.scrollTo({ top: 0, behavior: 'instant' });
+            const c = document.getElementById('shopHoursStatusCount').getBoundingClientRect(), l = document.querySelector('.pp-badge-short small').getBoundingClientRect();
+            r.oneLine = Math.abs((c.top + c.height / 2) - (l.top + l.height / 2)) < 6;
+            return r; }""")
+        mid["moved"] = mid.pop("y") - y0
+        await pg.set_viewport_size({"width": 320, "height": 700}); await pg.wait_for_timeout(150)
+        mid["sideways320"] = await pg.evaluate("document.documentElement.scrollWidth - innerWidth")
+        await pg.set_viewport_size({"width": 1440, "height": 900}); await pg.wait_for_timeout(150)
+        check(mid["hdr"] == 0 and 0 <= mid["drawer"] < 120 and mid["moved"] == 0 and mid["oneLine"] and mid["sideways320"] <= 0,
+              "M2-01  منوی گوشی وسط صفحه هم با هدر روی صفحه می‌ماند و صفحهٔ پشتش اسکرول نمی‌شود؛ نشان آنلاین عدد و «آنلاین» را در یک خط نشان می‌دهد",
+              f"{mid}")
 
         # R1-15 — touch targets: every visible control in the rebuilt parts is at least 44×44 px (desktop and phone).
         small = {}
@@ -2664,11 +2687,11 @@ async def main():
             await pw.keyboard.press("Escape")
             await pw.wait_for_timeout(200)
             r = await pw.evaluate("""() => ({ popup: !document.getElementById('phoneCodeModal').classList.contains('hidden'),
-                form: !document.getElementById('remoteModal').classList.contains('hidden'), lock: document.body.style.overflow,
+                form: !document.getElementById('remoteModal').classList.contains('hidden'), lock: document.documentElement.style.overflow,
                 kept: document.getElementById('remoteProblemInput').value })""")
             # the popup alone counts as an open window for the scroll lock
             lock = await pw.evaluate("""() => { closeRemoteModal(); requirePhoneCode('09121112233'); lockBodyScroll(); unlockBodyScroll();
-                const held = document.body.style.overflow; closePhoneCode(false); return held; }""")
+                const held = document.documentElement.style.overflow; closePhoneCode(false); return held; }""")
             await c.close()
             ok_ = opened and not r["popup"] and r["form"] and r["lock"] == "hidden" and r["kept"] == "متن نگه‌داشته" and lock == "hidden"
             return ok_, f"opened={opened} afterEsc={r} lockWithPopupOnly=«{lock}»"
