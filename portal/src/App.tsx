@@ -12,6 +12,7 @@ import { TechnicianHome } from "./pages/TechnicianHome";
 import { AdminTotp } from "./pages/AdminTotp";
 import { AdminApplications } from "./pages/AdminApplications";
 import { AdminReview } from "./pages/AdminReview";
+import { AdminChangeRequest, AdminChangeRequests } from "./pages/AdminChangeRequests";
 import { AdminAdmins } from "./pages/AdminAdmins";
 import { AdminAudit } from "./pages/AdminAudit";
 import { AdminOutbox } from "./pages/AdminOutbox";
@@ -119,6 +120,8 @@ export function App() {
         <Route path="/admin/outbox" element={<Require role="admin"><AdminOutbox /></Require>} />
         <Route path="/admin/requests" element={<Require role="admin"><AdminRequests /></Require>} />
         <Route path="/admin/requests/:id" element={<Require role="admin"><RequestDetail role="admin" /></Require>} />
+        <Route path="/admin/change-requests" element={<Require role="admin"><AdminChangeRequests /></Require>} />
+        <Route path="/admin/change-requests/:id" element={<Require role="admin"><AdminChangeRequest /></Require>} />
         <Route path="/admin/account" element={<Require role="admin"><Account /></Require>} />
         <Route path="/customer/signin" element={<CustomerSignIn />} />
         <Route path="/customer" element={<Require role="customer"><CustomerHome /></Require>} />

@@ -4,6 +4,7 @@ import { prisma } from "../prisma.js";
 import { writeAudit } from "../audit/audit.js";
 import { list, text } from "../applications/applicant.service.js";
 import { SKILLS, TOOLS } from "../applications/rules.js";
+import { listFor } from "../change-requests/change-requests.service.js";
 import { ApprovedTechnicianGuard } from "./approved.guard.js";
 
 const FIELDS = ["skills", "tools", "onSite", "serviceArea", "preferredHours"] as const;
@@ -20,7 +21,7 @@ export class TechnicianAccountController {
   async account(@Session() s: UserSession) {
     const profile = await prisma.technicianProfile.findUnique({ where: { userId: s.user.id } });
     if (!profile) throw new NotFoundException("PROFILE_NOT_FOUND");
-    return { profile: view(profile), changeRequests: [] }; // change requests: Task 5
+    return { profile: view(profile), changeRequests: await listFor(s.user.id) };
   }
 
   /** Same limits as the application form; the application status stays approved (no new review). */

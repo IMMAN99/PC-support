@@ -34,7 +34,7 @@ describe("account page", () => {
     expect(await screen.findByRole("heading", { name: "اطلاعات من" })).toBeInTheDocument();
     expect(screen.getByText("سارا محمدی", { selector: "main *" })).toBeInTheDocument();
     expect(screen.getByText(/برای اصلاح نام درخواست اصلاح بفرست/)).toBeInTheDocument();
-    expect(headings()).toEqual(["اطلاعات من", "نام", "نام کاربری", "ایمیل", "موبایل", "رمز عبور", "پروفایل کاری"]);
+    expect(headings()).toEqual(["اطلاعات من", "نام", "نام کاربری", "ایمیل", "موبایل", "رمز عبور", "پروفایل کاری", "درخواست اصلاح"]);
     expect(screen.getByLabelText("نام کاربری")).toHaveValue("Sara_M");
     expect(screen.getByText("tech@test.example")).toBeInTheDocument();
     expect(screen.getByText("09120000001")).toBeInTheDocument();

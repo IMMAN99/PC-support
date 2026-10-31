@@ -34,6 +34,10 @@ export const DOCS: Record<string, string> = {
   agreement: "قرارداد همکاری امضاشده",
 };
 
+/** What a change request is about: the name or one of the document types. */
+export const CR_SUBJECT: Record<string, string> = { name: "نام", ...DOCS };
+export const CR_STATUS: Record<string, string> = { open: "در انتظار بررسی", approved: "تأیید شد", rejected: "رد شد", withdrawn: "پس گرفته شد" };
+
 export function itemLabel(item: string): string {
   if (item === "profile") return "اطلاعات پروفایل";
   if (item === "profile:serviceArea") return "محدودهٔ کار حضوری";
@@ -94,6 +98,12 @@ const ERRORS: Record<string, string> = {
   TECHNICIAN_REQUIRED: "یک کارشناس انتخاب کن.",
   REQUEST_CLOSED: "این درخواست بسته شده است.",
   NOT_CANCELLABLE: "کارشناس این درخواست را برداشته؛ برای لغو با دفتر تماس بگیر.",
+  CHANGE_REQUEST_OPEN: "برای همین مورد یک درخواست باز داری؛ اول نتیجه‌اش را صبر کن یا پسش بگیر.",
+  CHANGE_REQUEST_NOT_FOUND: "این درخواست پیدا نشد؛ صفحه را تازه کن.",
+  NOT_OPEN: "این درخواست دیگر باز نیست؛ صفحه را تازه کن.",
+  FILE_REQUIRED: "برای این مورد باید فایل بفرستی.",
+  NOTE_TOO_LONG: "توضیح حداکثر ۱۰۰۰ حرف باشد.",
+  UNKNOWN_SUBJECT: "موضوع درخواست را از فهرست انتخاب کن.",
   TOO_MANY_DEVICES: "حداکثر ۲۰ دستگاه می‌توانی ثبت کنی.",
 };
 

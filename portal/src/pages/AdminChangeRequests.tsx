@@ -1,0 +1,87 @@
+import { useCallback, useEffect, useState } from "react";
+import { Link, useParams } from "react-router";
+import { api, faDate } from "../api";
+import { CR_STATUS, CR_SUBJECT } from "../fa";
+import { ErrorNote, useAction } from "../components/ui";
+
+interface Row {
+  id: string; subject: string; note: string; newName: string | null; hasFile: boolean; status: string; reason: string | null;
+  createdAt: string; decidedAt: string | null; user: { id: string; name: string; email: string };
+}
+interface Detail extends Row { currentName: string; currentDocuments: { id: string; createdAt: string }[] }
+
+/** Open requests first (the server sorts); decided ones stay for reference. */
+export function AdminChangeRequests() {
+  const [rows, setRows] = useState<Row[] | null>(null);
+  const [error, setError] = useState<unknown>(null);
+  useEffect(() => { api<Row[]>("/api/admin/change-requests").then(setRows).catch(setError); }, []);
+  return (
+    <main>
+      <h1>درخواست‌های اصلاح</h1>
+      <ErrorNote error={error} />
+      {rows && (rows.length === 0 ? <p className="muted">موردی نیست.</p> : (
+        <div className="card table-wrap"><table className="cards-on-phone">
+          <thead><tr><th>کارشناس</th><th>موضوع</th><th>وضعیت</th><th>زمان</th><th></th></tr></thead>
+          <tbody>{rows.map((r) => <tr key={r.id}>
+            <td data-label="کارشناس">{r.user.name}</td>
+            <td data-label="موضوع">{CR_SUBJECT[r.subject] ?? r.subject}</td>
+            <td data-label="وضعیت">{CR_STATUS[r.status]}</td>
+            <td data-label="زمان">{faDate(r.createdAt)}</td>
+            <td data-label=""><Link to={`/admin/change-requests/${r.id}`}>بررسی</Link></td>
+          </tr>)}</tbody>
+        </table></div>
+      ))}
+    </main>
+  );
+}
+
+export function AdminChangeRequest() {
+  const { id } = useParams();
+  const [d, setD] = useState<Detail | null>(null);
+  const [loadError, setLoadError] = useState<unknown>(null);
+  const [newName, setNewName] = useState("");
+  const [reason, setReason] = useState("");
+  const act = useAction();
+  const load = useCallback(() => api<Detail>(`/api/admin/change-requests/${id}`).then((x) => { setD(x); setNewName(x.newName ?? ""); }).catch(setLoadError), [id]);
+  useEffect(() => { void load(); }, [load]);
+  if (loadError) return <main><ErrorNote error={loadError} /></main>;
+  if (!d) return <main><p className="muted">در حال بارگذاری…</p></main>;
+  const post = (path: string, json: unknown) => act.run(async () => { await api(`/api/admin/change-requests/${d.id}/${path}`, { method: "POST", json }); setReason(""); await load(); });
+  const isName = d.subject === "name";
+  return (
+    <main>
+      <p className="small"><Link to="/admin/change-requests">→ بازگشت به فهرست</Link></p>
+      <div className="spread"><h1>{CR_SUBJECT[d.subject] ?? d.subject} · {d.user.name}</h1><span className="badge warn">{CR_STATUS[d.status]}</span></div>
+      <p className="muted small">{d.user.email} · {faDate(d.createdAt)}</p>
+      <ErrorNote error={act.error} />
+
+      <section className="card">
+        <h2>درخواست</h2>
+        <p>{d.note}</p>
+        {isName && <p>نام فعلی: <strong>{d.currentName}</strong></p>}
+        {isName && d.newName && <p>نام درخواستی: <strong>{d.newName}</strong></p>}
+        {d.hasFile && <p><a href={`/api/admin/change-requests/${d.id}/file`} target="_blank" rel="noreferrer">مشاهدهٔ فایل جدید</a></p>}
+        {!isName && d.currentDocuments.map((doc) =>
+          <p key={doc.id}><a href={`/api/admin/documents/${doc.id}`} target="_blank" rel="noreferrer">مشاهدهٔ مدرک فعلی</a> <span className="muted small">· {faDate(doc.createdAt)}</span></p>)}
+        {!isName && d.currentDocuments.length === 0 && <p className="muted small">مدرک فعلی از این نوع ثبت نشده.</p>}
+        <p className="muted small">هر بار مشاهدهٔ فایل در گزارش فعالیت ثبت می‌شود.</p>
+      </section>
+
+      {d.status === "open" ? (
+        <section className="card">
+          <h2>تصمیم</h2>
+          {isName && <label className="field"><span>نام جدید</span>
+            <input type="text" minLength={3} maxLength={100} value={newName} onChange={(e) => setNewName(e.target.value)} /></label>}
+          <div className="row">
+            <button type="button" className="btn-primary" disabled={act.busy} onClick={() => {
+              if (confirm(isName ? "نام تغییر کند؟" : "مدرک جدید جایگزین مدرک فعلی شود؟")) void post("approve", isName ? { newName: newName.trim() } : {});
+            }}>تأیید</button>
+          </div>
+          <label className="field" style={{ marginTop: 16 }}><span>دلیل رد (به کارشناس نشان داده می‌شود)</span>
+            <textarea value={reason} onChange={(e) => setReason(e.target.value)} /></label>
+          <button type="button" className="btn-danger" disabled={act.busy || reason.trim().length < 3} onClick={() => void post("reject", { reason: reason.trim() })}>رد</button>
+        </section>
+      ) : d.reason && <section className="card"><h2>دلیل</h2><p>{d.reason}</p></section>}
+    </main>
+  );
+}
