@@ -179,8 +179,10 @@
     }
 
     /* Scroll Locking Helper */
+    // Locks the page itself (the root element): with overflow on <body>, <body> became the sticky header's scroll box,
+    // so a menu opened halfway down vanished with the header and the page still scrolled.
     function lockBodyScroll() {
-      document.body.style.overflow = 'hidden';
+      document.documentElement.style.overflow = 'hidden';
     }
 
     function unlockBodyScroll() {
@@ -194,7 +196,7 @@
         !document.getElementById('phoneCodeModal')?.classList.contains('hidden');
       
       if (!anyModalOpen) {
-        document.body.style.overflow = '';
+        document.documentElement.style.overflow = '';
       }
     }
 
