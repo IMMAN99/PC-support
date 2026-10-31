@@ -7,7 +7,7 @@ import type { INestApplication } from "@nestjs/common";
 import { config } from "../src/config.js";
 import { detectType, stripJpegMetadata, stripPngMetadata } from "../src/documents/file-checks.js";
 import { runRetention } from "../src/retention/retention.js";
-import { adminWithTotp, fixture, makeApp, ORIGIN, prisma, resetAll, signUpTechnician, submittedTechnician, verifyContact,
+import { adminWithTotp, approvedTechnician, fixture, makeApp, ORIGIN, prisma, resetAll, signUpTechnician, submittedTechnician, verifyContact,
   type Agent } from "./helpers.js";
 
 const PNG_1x1 = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==", "base64");
@@ -109,5 +109,31 @@ describe("document upload and access", () => {
     const onDisk = new Set(readdirSync(config.storageDir));
     for (const d of await prisma.technicianDocument.findMany({ where: { deletedAt: { not: null } } })) assert.ok(!onDisk.has(d.storedName));
     assert.equal(await prisma.auditLog.count({ where: { action: "document.deleted", details: { path: ["by"], equals: "retention" }, createdAt: { gte: since } } }), 2);
+  });
+
+  it("retention also deletes the file of a still-open change request and closes it (spec §9)", async () => {
+    const t = await approvedTechnician(app, admin, "cr-ret@example.test");
+    const keep = await approvedTechnician(app, admin, "cr-keep@example.test");
+    const make = async (agent: Agent) => (await agent.post("/api/technician/change-requests").set("Origin", ORIGIN)
+      .field("subject", "id_selfie").field("note", "x").attach("file", fixture("national-id-sample.jpg"), "secret-name.jpg")).body.id as string;
+    const id = await make(t.agent);
+    const keepId = await make(keep.agent);
+    const row = await prisma.changeRequest.findUniqueOrThrow({ where: { id } });
+    const keepRow = await prisma.changeRequest.findUniqueOrThrow({ where: { id: keepId } });
+    await prisma.technicianApplication.update({ where: { id: t.applicationId }, data: { status: "revoked", decidedAt: new Date(Date.now() - 400 * 86_400_000) } });
+
+    await runRetention();
+    assert.equal(existsSync(join(config.storageDir, row.storedName!)), false);
+    const done = await prisma.changeRequest.findUniqueOrThrow({ where: { id } });
+    assert.equal(done.status, "withdrawn");
+    assert.equal(done.storedName, null);
+    assert.equal(done.reason, "retention");
+    assert.ok(done.decidedAt);
+    const audit = await prisma.auditLog.findFirstOrThrow({ where: { action: "change_request.withdrawn", target: id } });
+    assert.deepEqual(audit.details, { subject: "id_selfie", by: "retention" });
+    assert.doesNotMatch(JSON.stringify(audit.details), /secret-name|\.jpg/);
+    // someone not due is untouched
+    assert.ok(existsSync(join(config.storageDir, keepRow.storedName!)));
+    assert.equal((await prisma.changeRequest.findUniqueOrThrow({ where: { id: keepId } })).status, "open");
   });
 });

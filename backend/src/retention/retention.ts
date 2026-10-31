@@ -27,6 +27,14 @@ export async function runRetention(now = new Date()): Promise<number> {
       await writeAudit({ action: "document.deleted", actorId: null, target: doc.id, details: { type: doc.type, by: "retention", status: app.status } });
       deleted++;
     }
+    // Spec §9: change-request files follow the document retention; a still-open request is closed with its file.
+    for (const cr of await prisma.changeRequest.findMany({ where: { userId: app.userId, status: "open" } })) {
+      const { count } = await prisma.changeRequest.updateMany({ where: { id: cr.id, status: "open" },
+        data: { status: "withdrawn", reason: "retention", decidedAt: now, storedName: null } });
+      if (count !== 1) continue;
+      if (cr.storedName) await removeStoredFile(cr.storedName);
+      await writeAudit({ action: "change_request.withdrawn", actorId: null, target: cr.id, details: { subject: cr.subject, by: "retention" } });
+    }
   }
   return deleted;
 }
