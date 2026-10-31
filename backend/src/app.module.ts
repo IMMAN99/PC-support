@@ -18,6 +18,7 @@ import { PublicRequestsController } from "./requests/public.controller.js";
 import { QueueController, RequestDetailController } from "./requests/queue.controller.js";
 import { AdminRequestsController } from "./admin/requests.controller.js";
 import { CustomerController } from "./customers/customer.controller.js";
+import { AdminLeaveController, TechnicianLeaveController } from "./leave/leave.controller.js";
 import { AdminChangeRequestsController, TechnicianChangeRequestsController } from "./change-requests/change-requests.controller.js";
 import { PresenceController } from "./presence/presence.controller.js";
 
@@ -31,7 +32,7 @@ import { PresenceController } from "./presence/presence.controller.js";
   controllers: [
     HealthController, MeController, PoliciesController, SignUpController, ApplicantController, TechnicianDashboardController, TechnicianAccountController, TechnicianChangeRequestsController,
     PublicRequestsController, QueueController, RequestDetailController, PresenceController, CustomerController,
-    AuditController, AdminApplicationsController, AdminPeopleController, AdminRequestsController, AdminChangeRequestsController,
+    AuditController, AdminApplicationsController, AdminPeopleController, AdminRequestsController, AdminChangeRequestsController, TechnicianLeaveController, AdminLeaveController,
     ...(config.isDev ? [DevOutboxController] : []),
   ],
 })

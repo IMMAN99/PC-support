@@ -13,6 +13,8 @@ import { AdminTotp } from "./pages/AdminTotp";
 import { AdminApplications } from "./pages/AdminApplications";
 import { AdminReview } from "./pages/AdminReview";
 import { AdminChangeRequest, AdminChangeRequests } from "./pages/AdminChangeRequests";
+import { Leave } from "./pages/Leave";
+import { AdminLeave } from "./pages/AdminLeave";
 import { AdminAdmins } from "./pages/AdminAdmins";
 import { AdminAudit } from "./pages/AdminAudit";
 import { AdminOutbox } from "./pages/AdminOutbox";
@@ -111,6 +113,7 @@ export function App() {
         <Route path="/apply" element={<Require role="technician"><Apply /></Require>} />
         <Route path="/technician" element={<Require role="technician"><TechnicianHome /></Require>} />
         <Route path="/technician/requests/:id" element={<Require role="technician"><RequestDetail role="technician" /></Require>} />
+        <Route path="/technician/leave" element={<Require role="technician"><Leave /></Require>} />
         <Route path="/technician/account" element={<Require role="technician"><Account /></Require>} />
         <Route path="/admin/totp" element={<Require role="admin" totp={false}><AdminTotp /></Require>} />
         <Route path="/admin" element={<Require role="admin"><AdminApplications /></Require>} />
@@ -122,6 +125,7 @@ export function App() {
         <Route path="/admin/requests/:id" element={<Require role="admin"><RequestDetail role="admin" /></Require>} />
         <Route path="/admin/change-requests" element={<Require role="admin"><AdminChangeRequests /></Require>} />
         <Route path="/admin/change-requests/:id" element={<Require role="admin"><AdminChangeRequest /></Require>} />
+        <Route path="/admin/leave" element={<Require role="admin"><AdminLeave /></Require>} />
         <Route path="/admin/account" element={<Require role="admin"><Account /></Require>} />
         <Route path="/customer/signin" element={<CustomerSignIn />} />
         <Route path="/customer" element={<Require role="customer"><CustomerHome /></Require>} />

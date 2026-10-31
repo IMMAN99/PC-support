@@ -104,8 +104,19 @@ const ERRORS: Record<string, string> = {
   FILE_REQUIRED: "برای این مورد باید فایل بفرستی.",
   NOTE_TOO_LONG: "توضیح حداکثر ۱۰۰۰ حرف باشد.",
   UNKNOWN_SUBJECT: "موضوع درخواست را از فهرست انتخاب کن.",
+  LEAVE_HOURS: "مرخصی باید بین ۱ تا ۱۰ ساعت کامل باشد.",
+  LEAVE_IN_PAST: "زمان شروع گذشته است.",
+  INVALID_DATE: "تاریخ یا ساعت درست نیست.",
+  REASON_TOO_LONG: "دلیل حداکثر ۳۰۰ حرف باشد.",
+  LEAVE_NOT_FOUND: "این مرخصی پیدا نشد؛ صفحه را تازه کن.",
+  NOT_PENDING: "این درخواست دیگر در انتظار تأیید نیست؛ صفحه را تازه کن.",
+  ON_LEAVE: "الان در مرخصی هستی؛ بعد از پایانش می‌توانی در دسترس شوی.",
   TOO_MANY_DEVICES: "حداکثر ۲۰ دستگاه می‌توانی ثبت کنی.",
 };
+
+export const LEAVE_STATUS: Record<string, string> = { pending: "در انتظار تأیید", approved: "تأیید شد", rejected: "رد شد", cancelled: "لغو شد" };
+/** NOT_CANCELLABLE is shared with the customer's cancel; on the leave page it means this. */
+export const LEAVE_ERRORS: Record<string, string> = { NOT_CANCELLABLE: "این مرخصی دیگر لغو نمی‌شود." };
 
 export function errorText(code: string, status?: number): string {
   if (ERRORS[code]) return ERRORS[code];

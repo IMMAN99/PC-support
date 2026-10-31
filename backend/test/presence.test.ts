@@ -72,4 +72,35 @@ describe("technician presence (S5)", () => {
     assert.equal(await online(), 0, "a new sign-in resets to away (Q-S5-2)");
     assert.equal((await t.agent.get("/api/presence/me")).body.available, false);
   });
+
+  it("approved leave: no availability, not counted online, onLeaveUntil shown, works again after the window (T-6)", async () => {
+    const t = await approvedTechnician(app, admin, "p5@example.test");
+    assert.equal((await beat(t.agent, true)).status, 200);
+    assert.equal(await online(), 1);
+    const leave = await prisma.leaveRequest.create({ data: { technicianId: t.userId, startsAt: new Date(Date.now() - 3_600_000), hours: 2, status: "approved" } });
+    const until = new Date(leave.startsAt.getTime() + 2 * 3_600_000);
+
+    assert.equal(await online(), 0, "stored available=true is ignored during leave");
+    const me = (await t.agent.get("/api/presence/me")).body;
+    assert.deepEqual(me, { available: false, onLeaveUntil: until.toISOString() });
+
+    await prisma.technicianPresence.update({ where: { userId: t.userId }, data: { available: true } });
+    const blocked = await beat(t.agent, true);
+    assert.equal(blocked.status, 409);
+    assert.equal(blocked.body.message, "ON_LEAVE");
+    assert.equal((await prisma.technicianPresence.findUniqueOrThrow({ where: { userId: t.userId } })).available, false, "stored as away");
+    assert.equal((await beat(t.agent, false)).status, 200, "switching off is always fine");
+
+    // pending leave and other people's leave change nothing
+    await prisma.leaveRequest.update({ where: { id: leave.id }, data: { status: "pending" } });
+    assert.equal((await beat(t.agent, true)).status, 200);
+    assert.deepEqual((await t.agent.get("/api/presence/me")).body, { available: true, onLeaveUntil: null });
+    assert.equal(await online(), 1);
+
+    // window over: leave ended an hour ago
+    await prisma.leaveRequest.update({ where: { id: leave.id }, data: { status: "approved", startsAt: new Date(Date.now() - 3 * 3_600_000) } });
+    assert.equal((await beat(t.agent, true)).status, 200);
+    assert.equal(await online(), 1);
+    assert.equal((await t.agent.get("/api/presence/me")).body.onLeaveUntil, null);
+  });
 });

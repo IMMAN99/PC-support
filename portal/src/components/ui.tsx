@@ -2,9 +2,9 @@ import { useEffect, useState, type ReactNode } from "react";
 import { errorText } from "../fa";
 import { ApiError } from "../api";
 
-export function ErrorNote({ error }: { error: unknown }) {
+export function ErrorNote({ error, texts }: { error: unknown; texts?: Record<string, string> }) {
   if (!error) return null;
-  const text = error instanceof ApiError ? errorText(error.code, error.status) : "مشکلی پیش آمد؛ دوباره امتحان کن.";
+  const text = error instanceof ApiError ? texts?.[error.code] ?? errorText(error.code, error.status) : "مشکلی پیش آمد؛ دوباره امتحان کن.";
   return <div className="note bad" role="alert">{text}</div>;
 }
 

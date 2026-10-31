@@ -8,7 +8,7 @@ beforeEach(() => { QUEUE = { isSenior: false, waiting: [], escalated: [], mine: 
 function mockServer(heartbeat: () => Promise<Response>) {
   const f = vi.fn(async (url: string, _init?: RequestInit) => {
     const u = String(url);
-    if (u.endsWith("/api/presence/me")) return new Response(JSON.stringify({ available: false }), { status: 200 });
+    if (u.endsWith("/api/presence/me")) return new Response(JSON.stringify({ available: false, onLeaveUntil: null }), { status: 200 });
     if (u.endsWith("/api/presence/heartbeat")) return heartbeat();
     if (u.endsWith("/api/queue")) return new Response(JSON.stringify(QUEUE), { status: 200 });
     return new Response("{}", { status: 404 });

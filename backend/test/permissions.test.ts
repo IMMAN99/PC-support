@@ -43,6 +43,12 @@ const MATRIX: Record<string, Record<Persona, number>> = {
   "GET /api/admin/applications":                         ADMIN_ONLY(200),
   "GET /api/admin/applications/:id":                     ADMIN_ONLY(404),
   "GET /api/admin/documents/:id":                        ADMIN_ONLY(404),
+  "GET /api/technician/leave":                           row(401, 403, 200, 403, 403),
+  "POST /api/technician/leave":                          row(401, 403, 400, 403, 403), // the probe body has no hours
+  "POST /api/technician/leave/:id/cancel":               row(401, 403, 404, 403, 403),
+  "GET /api/admin/leave":                                ADMIN_ONLY(200),
+  "POST /api/admin/leave/:id/approve":                   ADMIN_ONLY(404),
+  "POST /api/admin/leave/:id/reject":                    ADMIN_ONLY(400), // the probe body has no reason
   "GET /api/admin/change-requests":                      ADMIN_ONLY(200),
   "GET /api/admin/change-requests/:id":                  ADMIN_ONLY(404),
   "GET /api/admin/change-requests/:id/file":             ADMIN_ONLY(404),
