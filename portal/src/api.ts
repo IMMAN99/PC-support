@@ -15,7 +15,8 @@ export async function api<T = unknown>(path: string, init: RequestInit & { json?
   const body = text ? safeJson(text) : null;
   if (!res.ok) {
     const b = body as { message?: unknown; code?: string } | null;
-    const code = typeof b?.message === "string" ? b.message : b?.code ?? `HTTP_${res.status}`;
+    // Better Auth sends {code, message: English text}; our own API sends the code in `message`.
+    const code = typeof b?.code === "string" ? b.code : typeof b?.message === "string" ? b.message : `HTTP_${res.status}`;
     throw new ApiError(res.status, code, body);
   }
   return body as T;
