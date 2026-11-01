@@ -179,3 +179,10 @@ td a { display: inline-flex; align-items: center; min-height: 44px; }   /* row l
   h1 { font-size: 22px; }
   .card { padding: 14px 16px; }
 }
+
+/* ---------- search results ---------- */
+.dim { opacity: .55; transition: opacity .15s; }
+mark { background: var(--peach); color: var(--peach-ink); border-radius: 3px; padding: 0 2px; }
+.search { margin: 0 0 14px; }
+.search input[type="search"] { flex: 1 1 220px; }
+ul.plain { list-style: none; padding: 0; margin: 6px 0 0; }

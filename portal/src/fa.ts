@@ -140,6 +140,7 @@ export function errorText(code: string, status?: number): string {
   if (code.startsWith("REAPPLY_AFTER:")) return "هنوز نمی‌توانی دوباره درخواست بدهی؛ ۳۰ روز بعد از رد درخواست امکانش هست.";
   if (code.startsWith("MOVE_NOT_ALLOWED") || code === "STATUS_CHANGED") return "وضعیت این درخواست اجازهٔ این کار را نمی‌دهد. صفحه را تازه کن.";
   if (code.startsWith("RELEASE_AFTER:")) return `هنوز ۱۵ دقیقه از انتظار برای مشتری نگذشته؛ از ${new Date(code.slice(14)).toLocaleTimeString("fa-IR", { timeZone: "Asia/Tehran", hour: "2-digit", minute: "2-digit" })} می‌توانی آزادش کنی.`;
+  if (status === 404) return "این مورد دیگر وجود ندارد"; // spec §8a: a listed row deleted meanwhile
   if (status === 429) return "تعداد درخواست‌ها زیاد بود؛ یک دقیقه بعد دوباره امتحان کن.";
   if (status === 401) return "اول وارد حسابت شو.";
   if (status === 403) return "اجازهٔ این کار را نداری.";
@@ -175,3 +176,20 @@ export const REMOTE_TOPICS = ["خطاهای ویندوز و صفحهٔ آبی", 
 export const ONSITE_TOPICS = ["ارتقای SSD", "تعویض خمیر حرارتی و سرویس فن", "ارتقای رم", "تعمیر مادربرد و مدار تغذیه", "کار دیگر"];
 export const SLOTS = ["۱۰:۰۰ الی ۱۳:۰۰", "۱۴:۰۰ الی ۱۷:۰۰"];
 export const OPEN_STATUSES = ["new", "assigned", "in_progress", "waiting_customer", "escalated", "appointment_scheduled"];
+
+/** Activity-log actions (every `writeAudit` action in the backend) plus the prefix groups «leave.» etc. — the filter is a prefix match (spec §10). */
+export const AUDIT_ACTION_GROUPS = ["account.", "admin.", "application.", "audit.", "auth.", "change_request.", "customer.", "document.", "leave.", "request.", "technician."];
+export const AUDIT_ACTIONS = [
+  "account.email_changed", "account.mobile_changed", "account.mobile_conflict", "account.password_changed", "account.username_changed",
+  "admin.created", "admin.removed",
+  "application.interview_recorded", "application.note_added", "application.profile_saved", "application.viewed",
+  "audit.viewed", "auth.sign_in",
+  "change_request.approved", "change_request.created", "change_request.rejected", "change_request.withdrawn",
+  "customer.code_sent", "customer.device_added", "customer.device_removed", "customer.device_updated", "customer.note_added",
+  "customer.profile_updated", "customer.request_cancelled", "customer.signed_in",
+  "declarations.accepted", "document.deleted", "document.uploaded", "document.viewed",
+  "leave.approved", "leave.cancelled", "leave.end_approved", "leave.end_rejected", "leave.end_requested", "leave.rejected", "leave.requested",
+  "request.created", "request.viewed", "seed.demo",
+  "technician.profile_updated", "technician.senior_removed", "technician.senior_set", "technician.signed_up",
+];
+export const ROLE_NAME: Record<string, string> = { admin: "مدیر", technician: "کارشناس", customer: "مشتری" };

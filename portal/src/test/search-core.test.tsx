@@ -376,6 +376,32 @@ describe("useServerSearch", () => {
     expect(screen.getByText("a")).toBeInTheDocument();
   });
 
+  it("errorStatus carries the ApiError status of a failure and is cleared by the next success (T8-a)", async () => {
+    let status = 401;
+    mockFetch(() => (status ? fail(status, "UNAUTHORIZED") : ok([{ id: "1", name: "a" }])));
+    const { result } = renderHook(() => useServerSearch<Row>(EP, {}, "k"));
+    await waitFor(() => expect(result.current.state).toBe("error"));
+    expect(result.current.errorStatus).toBe(401);
+    status = 0;
+    act(() => result.current.retry());
+    await waitFor(() => expect(result.current.state).toBe("idle"));
+    expect(result.current.errorStatus).toBeNull();
+  });
+
+  it("refresh() finding no session removes every pp-search: key and nothing else (T8-a)", async () => {
+    sessionStorage.setItem("pp-search:requests", "سارا");
+    sessionStorage.setItem("pp-search:audit-person", "u1");
+    sessionStorage.setItem("other", "keep");
+    globalThis.fetch = vi.fn(async () => fail(401, "UNAUTHORIZED")) as unknown as typeof fetch;
+    // The provider's own mount-time refresh() is the one that finds no session.
+    function Probe() { const { loading } = useSession(); return <p>{loading ? "…" : "done"}</p>; }
+    render(<SessionProvider><Probe /></SessionProvider>);
+    await screen.findByText("done");
+    expect(sessionStorage.getItem("pp-search:requests")).toBeNull();
+    expect(sessionStorage.getItem("pp-search:audit-person")).toBeNull();
+    expect(sessionStorage.getItem("other")).toBe("keep");
+  });
+
   it("too short, limits and zero words send no request; loading, empty and error are distinct", async () => {
     const gate = deferred();
     let hold = false;
