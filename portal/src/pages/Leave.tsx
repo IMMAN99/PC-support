@@ -66,7 +66,7 @@ export function Leave() {
               {l.decisionReason && <p className="small">دلیل: {l.decisionReason}</p>}
               {cancellable(l) && <> <button type="button" disabled={act.busy} onClick={() => void cancel(l.id)}>لغو</button></>}
               {l.endedAt && <p className="small">پایان زودتر تأیید شد · تا {faTime(l.endedAt)}</p>}
-              {l.endRequestedAt && !l.endDecision && <p className="small">درخواست پایان مرخصی: در انتظار تأیید</p>}
+              {l.endRequestedAt && !l.endDecision && leaveEndMs(l) > Date.now() && <p className="small">درخواست پایان مرخصی: در انتظار تأیید</p>}
               {l.endDecision === "rejected" && <p className="small">درخواست پایان رد شد{l.endDecisionReason && <> · دلیل: {l.endDecisionReason}</>}</p>}
               {endable(l) && (ending === l.id ? (
                 <div>

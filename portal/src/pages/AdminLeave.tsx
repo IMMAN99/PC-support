@@ -25,7 +25,7 @@ export function AdminLeave() {
       {rows && (rows.length === 0 ? <p className="muted">درخواستی نیست.</p> : (
         <ul>{rows.map((r) => {
           const reason = (reasons[r.id] ?? "").trim();
-          const over = leaveEndMs({ ...r, endedAt: null }) <= Date.now(); // the server refuses approving it too
+          const over = leaveEndMs(r) <= Date.now(); // the server refuses approving it too
           return (
             <li key={r.id} className="card">
               <div className="spread"><strong>{r.technician.name}</strong><span className={`badge ${r.status === "pending" ? "warn" : r.status === "approved" ? "ok" : ""}`}>{LEAVE_STATUS[r.status] ?? r.status}</span></div>
@@ -34,10 +34,10 @@ export function AdminLeave() {
               {r.overlaps.map((o) => <p key={o.id} className="note warn small">هم‌زمان با مرخصی تأییدشدهٔ {o.technicianName}: {faDate(o.startsAt)} · {faDigits(o.hours)} ساعت</p>)}
               {r.endedAt && <p className="small">پایان زودتر تأیید شد · تا {faTime(r.endedAt)}</p>}
               {r.endDecision === "rejected" && <p className="small">درخواست پایان رد شد · دلیل: {r.endDecisionReason}</p>}
-              {r.endRequestedAt && !r.endDecision && (
+              {r.endRequestedAt && !r.endDecision && !over && (
                 <div>
                   <p className="note warn small">درخواست پایان مرخصی ({faTime(r.endRequestedAt)}){r.endRequestReason && <> · {r.endRequestReason}</>}</p>
-                  {!over && <button type="button" className="btn-primary" disabled={act.busy} onClick={() => void post(r.id, "end/approve", {})}>تأیید پایان</button>}
+                  <button type="button" className="btn-primary" disabled={act.busy} onClick={() => void post(r.id, "end/approve", {})}>تأیید پایان</button>
                   <label className="field"><span>دلیل رد</span>
                     <input type="text" maxLength={1000} value={reasons[r.id] ?? ""} onChange={(e) => setReasons({ ...reasons, [r.id]: e.target.value })} /></label>
                   <button type="button" className="btn-danger" disabled={act.busy || reason.length < 3} onClick={() => void post(r.id, "end/reject", { reason })}>رد</button>

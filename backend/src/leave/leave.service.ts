@@ -12,7 +12,9 @@ const ISO_WITH_ZONE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d{1,3})?)?(Z|[+-
 /** The effective end: the approved early end if there is one, else start + hours. Every end comparison goes through here (the SQL in onlineCount mirrors it with COALESCE). */
 export const endOf = (l: Pick<LeaveRequest, "startsAt" | "hours" | "endedAt">) => l.endedAt ?? new Date(l.startsAt.getTime() + l.hours * HOUR);
 
-const endRequestPending = (l: Pick<LeaveRequest, "endRequestedAt" | "endDecision">) => !!l.endRequestedAt && !l.endDecision;
+/** An end request counts as waiting only while the leave runs; once the leave is over by itself the request is moot. */
+const endRequestPending = (l: Pick<LeaveRequest, "endRequestedAt" | "endDecision" | "startsAt" | "hours" | "endedAt">, now = new Date()) =>
+  !!l.endRequestedAt && !l.endDecision && endOf(l) > now;
 
 /** Optional free text: trimmed, empty becomes null, at most 300 characters. */
 function optionalReason(raw: unknown): string | null {
@@ -72,9 +74,10 @@ export async function requestEnd(technicianId: string, id: string, body: Record<
   if (!row) throw new NotFoundException("LEAVE_NOT_FOUND"); // also when it belongs to someone else
   const now = new Date();
   if (row.status !== "approved" || row.startsAt > now || endOf(row) <= now) throw new ConflictException("NOT_ENDABLE");
-  if (endRequestPending(row)) throw new ConflictException("END_REQUEST_OPEN");
+  if (endRequestPending(row, now)) throw new ConflictException("END_REQUEST_OPEN");
   const { count } = await prisma.leaveRequest.updateMany({
-    where: { id, technicianId, status: "approved", endedAt: null, OR: [{ endRequestedAt: null }, { endDecision: { not: null } }] },
+    // running now: started, and the natural end (start + hours) still ahead; hours never change
+    where: { id, technicianId, status: "approved", endedAt: null, startsAt: { lte: now, gt: new Date(now.getTime() - row.hours * HOUR) }, OR: [{ endRequestedAt: null }, { endDecision: { not: null } }] },
     data: { endRequestedAt: now, endRequestReason: reason, endDecision: null, endDecidedBy: null, endDecidedAt: null, endDecisionReason: null },
   });
   if (count !== 1) throw new ConflictException("END_REQUEST_OPEN");
@@ -84,13 +87,12 @@ export async function requestEnd(technicianId: string, id: string, body: Record<
 async function decideEnd(adminId: string, id: string, decision: "approved" | "rejected", endDecisionReason: string | null) {
   const row = await prisma.leaveRequest.findUnique({ where: { id } });
   if (!row) throw new NotFoundException("LEAVE_NOT_FOUND");
-  if (!endRequestPending(row)) throw new ConflictException("NO_END_REQUEST");
+  if (!row.endRequestedAt || row.endDecision) throw new ConflictException("NO_END_REQUEST");
   const now = new Date();
-  if (decision === "approved" && endOf(row) <= now) throw new ConflictException("LEAVE_ENDED");
+  if (endOf(row) <= now) throw new ConflictException("LEAVE_ENDED");
   const { count } = await prisma.leaveRequest.updateMany({
     // hours never change, so "startsAt > now - hours" is the natural end still ahead: a leave that runs out meanwhile loses the race
-    where: { id, status: "approved", endedAt: null, endDecision: null, endRequestedAt: { not: null },
-      ...(decision === "approved" ? { startsAt: { gt: new Date(now.getTime() - row.hours * HOUR) } } : {}) },
+    where: { id, status: "approved", endedAt: null, endDecision: null, endRequestedAt: { not: null }, startsAt: { gt: new Date(now.getTime() - row.hours * HOUR) } },
     data: { endDecision: decision, endDecidedBy: adminId, endDecidedAt: now, endDecisionReason, ...(decision === "approved" ? { endedAt: now } : {}) },
   });
   if (count !== 1) throw new ConflictException("NO_END_REQUEST");
@@ -122,8 +124,9 @@ export async function reject(adminId: string, id: string, reasonInput: unknown) 
 /** Waiting requests (and approved leave with an open end request) first, then by start; each row names the other approved leave that intersects its window. */
 export async function adminList() {
   const rows = await prisma.leaveRequest.findMany({ include: { technician: { select: { id: true, name: true } } }, orderBy: { startsAt: "asc" } });
+  const now = new Date();
   const approved = rows.filter((r) => r.status === "approved");
-  const waiting = (r: LeaveRequest) => (r.status === "pending" || endRequestPending(r) ? 0 : 1);
+  const waiting = (r: LeaveRequest) => (r.status === "pending" || endRequestPending(r, now) ? 0 : 1);
   return rows.sort((a, b) => waiting(a) - waiting(b)).map(({ technician, ...r }) => ({
     ...toView(r), technician,
     overlaps: approved.filter((o) => o.id !== r.id && o.startsAt < endOf(r) && r.startsAt < endOf(o))

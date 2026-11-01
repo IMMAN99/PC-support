@@ -164,6 +164,15 @@ describe("technician: request to end a leave early", () => {
     expect(within(items[1]).getByRole("button", { name: END })).toBeInTheDocument();
   });
 
+  it("an unanswered end request of a leave that is over shows nothing about the request", async () => {
+    routes["GET /api/technician/leave"] = () => [200, [{ ...RUNNING, startsAt: new Date(Date.now() - 9 * 3_600_000).toISOString(), hours: 2, endRequestedAt: PAST }]];
+    show("/technician/leave");
+    const [item] = await screen.findAllByRole("listitem");
+    expect(item).toHaveTextContent("تأیید شد");
+    expect(item).not.toHaveTextContent("در انتظار تأیید مدیر");
+    expect(item).not.toHaveTextContent("درخواست پایان");
+  });
+
   it("a lost race shows the Persian text of the error, not the generic fallback", async () => {
     routes["GET /api/technician/leave"] = () => [200, [RUNNING]];
     routes["POST /api/technician/leave/l0/end-request"] = () => [409, { message: "END_REQUEST_OPEN" }];
@@ -275,6 +284,16 @@ describe("admin: leave", () => {
     expect(sent("POST", "/api/admin/leave/r1/end/reject")[0].body).toEqual({ reason: "کسی جایگزین نیست" });
     fireEvent.click(within(items[0]).getByRole("button", { name: "تأیید پایان" }));
     await waitFor(() => expect(sent("POST", "/api/admin/leave/r1/end/approve")).toHaveLength(1));
+  });
+
+  it("an unanswered end request of a leave that is over has no buttons and no request text", async () => {
+    const over = new Date(Date.now() - 9 * 3_600_000).toISOString();
+    routes["GET /api/admin/leave"] = () => [200, [{ ...ROW, status: "approved", startsAt: over, hours: 2, endRequestedAt: PAST, endRequestReason: "قدیمی" }]];
+    show("/admin/leave");
+    const [item] = await screen.findAllByRole("listitem");
+    expect(item).not.toHaveTextContent("قدیمی");
+    expect(item).not.toHaveTextContent("درخواست پایان");
+    expect(within(item).queryByRole("button")).toBeNull();
   });
 
   it("says so when the list is empty", async () => {

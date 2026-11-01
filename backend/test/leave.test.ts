@@ -333,4 +333,44 @@ describe("request to end an approved leave early (Task 8)", () => {
     assert.equal((await post(noTotp, `/api/admin/leave/${live.id}/end/reject`, { reason: "x" })).status, 403);
     assert.equal((await prisma.leaveRequest.findUniqueOrThrow({ where: { id: live.id } })).endDecision, null);
   });
+
+  it("an end request nobody answered expires with the leave: not waiting any more, approve and reject → 409 LEAVE_ENDED", async () => {
+    const a = await approvedTechnician(app, admin, "e8@example.test");
+    const old = await running(a.userId, { startsAt: new Date(Date.now() - 9 * H), hours: 2 });
+    await prisma.leaveRequest.update({ where: { id: old.id }, data: { endRequestedAt: new Date(Date.now() - 8 * H), endRequestReason: "x" } });
+    const newer = await running(a.userId, { startsAt: new Date(Date.now() - 20 * H), hours: 1 }); // plain approved, started earlier
+    const ids = async () => (await admin.get("/api/admin/leave")).body.map((r: { id: string }) => r.id);
+    assert.deepEqual(await ids(), [newer.id, old.id], "the moot request no longer sorts first");
+    refused(await approveEnd(old.id), 409, "LEAVE_ENDED");
+    refused(await rejectEnd(old.id, { reason: "دیگر لازم نیست" }), 409, "LEAVE_ENDED");
+    const row = await prisma.leaveRequest.findUniqueOrThrow({ where: { id: old.id } });
+    assert.equal(row.endDecision, null);
+    assert.equal(row.endedAt, null);
+  });
+
+  it("the guarded updates themselves refuse a leave that ran out after the row was read", async () => {
+    const a = await approvedTechnician(app, admin, "e9@example.test");
+    // Reads the row as it was, then lets the leave run out before the guarded update (the Prisma delegate is a proxy, so patch by assignment).
+    const staleThenExpire = async <T>(method: "findUnique" | "findFirst", id: string, run: () => Promise<T>) => {
+      const delegate = prisma.leaveRequest as unknown as Record<string, (args: unknown) => Promise<unknown>>;
+      const original = delegate[method];
+      delegate[method] = async (args) => {
+        const stale = await original.call(delegate, args);
+        await prisma.leaveRequest.update({ where: { id }, data: { startsAt: new Date(Date.now() - 9 * H) } });
+        return stale;
+      };
+      try { return await run(); } finally { delegate[method] = original; }
+    };
+
+    const live = await running(a.userId);
+    assert.equal((await endReq(a.agent, live.id)).status, 204);
+    refused(await staleThenExpire("findUnique", live.id, () => approveEnd(live.id)), 409, "NO_END_REQUEST");
+    const row = await prisma.leaveRequest.findUniqueOrThrow({ where: { id: live.id } });
+    assert.equal(row.endedAt, null, "approve guard: no early end on a leave that is over");
+    assert.equal(row.endDecision, null);
+
+    const live2 = await running(a.userId);
+    refused(await staleThenExpire("findFirst", live2.id, () => endReq(a.agent, live2.id)), 409, "END_REQUEST_OPEN");
+    assert.equal((await prisma.leaveRequest.findUniqueOrThrow({ where: { id: live2.id } })).endRequestedAt, null, "request guard: no dead row");
+  });
 });
