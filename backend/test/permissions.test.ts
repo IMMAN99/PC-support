@@ -46,6 +46,7 @@ const MATRIX: Record<string, Record<Persona, number>> = {
   "GET /api/admin/applications/:id":                     ADMIN_ONLY(404),
   "POST /api/admin/applications/search":                 ADMIN_ONLY(200),
   "POST /api/admin/people/search":                       ADMIN_ONLY(200),
+  "POST /api/admin/audit/search":                        ADMIN_ONLY(200),
   "GET /api/admin/documents/:id":                        ADMIN_ONLY(404),
   "GET /api/technician/leave":                           row(401, 403, 200, 403, 403),
   "POST /api/technician/leave":                          row(401, 403, 400, 403, 403), // the probe body has no hours
