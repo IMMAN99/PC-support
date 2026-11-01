@@ -1,5 +1,6 @@
+import { useEffect, useState } from "react";
 import { Link } from "react-router";
-import { faDate } from "../api";
+import { api, faDate } from "../api";
 import { REQUEST_STATUS, REQUEST_TYPE, SAMPLE_LABEL } from "../fa";
 import { Highlight } from "../search/Highlight";
 import { SearchBox } from "../search/SearchBox";
@@ -18,7 +19,15 @@ export function AdminRequests() {
   const s = useServerSearch<Row>("/api/admin/requests/search", { status, type }, "requests");
   useExpiredSession(s.errorStatus);
   const hl = s.mode === "exact" ? s.words : []; // typo matches have no exact span to mark
-  const alerts = s.items.filter((r) => r.unclaimedAlert).length;
+  // The banner is the queue's, not the search's: counted from the plain list of new requests (up to 200), whatever q and the filters say.
+  const [alerts, setAlerts] = useState(0);
+  const listing = s.state === "loading";
+  useEffect(() => {
+    if (listing) return;
+    let live = true;
+    api<Row[]>("/api/admin/requests?status=new").then((r) => { if (live && Array.isArray(r)) setAlerts(r.filter((x) => x.unclaimedAlert).length); }).catch(() => {}); // keep the last count if it fails
+    return () => { live = false; };
+  }, [listing]);
   return (
     <main>
       <h1>درخواست‌های مشتری</h1>

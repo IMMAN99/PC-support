@@ -37,7 +37,7 @@ describe("S-1 admin requests", () => {
     await screen.findByText("PC-ABC123");
     expect(posts(REQ)).toEqual([{ limit: 50 }]);
     expect(screen.queryByLabelText("نام کاربری مشتری")).toBeNull();
-    expect(calls.some((c) => c.url.startsWith("/api/admin/requests?") || c.url === "/api/admin/requests")).toBe(false);
+    expect(calls.filter((c) => !c.url.endsWith("/search") && c.url.startsWith("/api/admin/requests")).every((c) => c.url === "/api/admin/requests?status=new")).toBe(true); // only the alert banner's list
 
     fireEvent.change(screen.getByLabelText("وضعیت"), { target: { value: "new" } });
     fireEvent.change(screen.getByLabelText("نوع"), { target: { value: "remote" } });
@@ -99,6 +99,44 @@ describe("S-1 admin requests", () => {
     release(json({ items: [], nextCursor: null, total: 0, mode: "exact" }));
     await screen.findAllByText("چیزی پیدا نشد");
     expect(container.querySelector("[aria-busy='true']")).toBeNull();
+  });
+
+  describe("unclaimed-alert banner", () => {
+    const BANNER = /^[2۲] درخواست بیش از ۱۵ دقیقه در صف مانده است\.$/;
+    const banner = () => screen.queryByText(/بیش از ۱۵ دقیقه در صف مانده است/);
+    const ALERTS = "/api/admin/requests?status=new";
+    const stuck = [req({ id: "s1", unclaimedAlert: true }), req({ id: "s2", unclaimedAlert: true }), req({ id: "s3", unclaimedAlert: false })];
+
+    it("counts from GET /api/admin/requests?status=new, not from the search page, and ignores the search text and filters", async () => {
+      // The search page holds no alerting row (they are on page 2 / excluded by q), yet the banner shows both.
+      mockFetch((u) => u === ALERTS ? json(stuck) : json({ items: [req()], nextCursor: "c1", total: 60, mode: "all" }));
+      at(<AdminRequests />);
+      expect(await screen.findByText(BANNER)).toBeInTheDocument();
+      typeInto("جستجو", "کریمی");
+      fireEvent.change(screen.getByLabelText("نوع"), { target: { value: "onsite" } });
+      await waitFor(() => expect(posts(REQ).at(-1)).toEqual({ type: "onsite", q: "کریمی", limit: 50 }));
+      await screen.findByText("PC-ABC123");
+      expect(screen.getByText(BANNER)).toBeInTheDocument();
+    });
+
+    it("the GET address carries no query text and no filters", async () => {
+      mockFetch((u) => u === ALERTS ? json(stuck) : json({ items: [], nextCursor: null, total: 0, mode: "exact" }));
+      at(<AdminRequests />, "/admin/requests?status=resolved&type=remote");
+      await waitFor(() => expect(banner()).not.toBeNull());
+      typeInto("جستجو", "09121234567");
+      await waitFor(() => expect(posts(REQ).at(-1)).toMatchObject({ q: "09121234567" }));
+      const gets = calls.filter((c) => c.url.startsWith("/api/admin/requests") && !c.url.endsWith("/search")).map((c) => c.url);
+      expect(gets.length).toBeGreaterThan(0);
+      expect(new Set(gets)).toEqual(new Set([ALERTS]));
+    });
+
+    it("no banner when nothing is stuck", async () => {
+      mockFetch((u) => u === ALERTS ? json([stuck[2]]) : json({ items: [req()], nextCursor: null, total: 1, mode: "all" }));
+      at(<AdminRequests />);
+      await screen.findByText("PC-ABC123");
+      await waitFor(() => expect(calls.some((c) => c.url === ALERTS)).toBe(true));
+      expect(banner()).toBeNull();
+    });
   });
 
   it("a 401 refreshes the session (so the guard can redirect), and shows the error with «دوباره»", async () => {
