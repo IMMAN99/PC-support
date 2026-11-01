@@ -42,10 +42,13 @@ Then, inside `psql` (pick your own password instead of `YOUR_PASSWORD`):
 
 ```sql
 CREATE ROLE poshtiban LOGIN PASSWORD 'YOUR_PASSWORD' CREATEDB;
-CREATE DATABASE poshtiban_dev OWNER poshtiban;
-CREATE DATABASE poshtiban_test OWNER poshtiban;
+CREATE DATABASE poshtiban_dev OWNER poshtiban TEMPLATE template0 ENCODING 'UTF8' LOCALE 'en_US.UTF-8';
+CREATE DATABASE poshtiban_test OWNER poshtiban TEMPLATE template0 ENCODING 'UTF8' LOCALE 'en_US.UTF-8';
 \q
 ```
+
+The locale is named on purpose: Homebrew may create the server with locale `C`, and with `C` search cannot index Persian
+text. Never use `C` or `POSIX` here.
 
 ## 4. Configure (once)
 
@@ -73,6 +76,16 @@ npm run build
 npm test               # expected: "# fail 0"
 npm run admin:create   # email, name and a password of 12+ characters
 ```
+
+Check that the database can index Persian text for search (pg_trgm needs a locale that treats Persian letters as letters;
+with locale `C` it makes no trigrams, the index is not used and typo matching finds nothing):
+
+```bash
+psql -h 127.0.0.1 -U poshtiban -d poshtiban_dev -c "SELECT array_length(show_trgm('سارا'), 1);"   # password from step 3; expected: 5
+```
+
+If it shows nothing (NULL), drop and recreate both databases as in step 3 and run `npm run db:migrate` again. The API also
+warns about this at start (and refuses to start online).
 
 Then the portal:
 

@@ -49,8 +49,10 @@ apt update && apt install -y caddy
 
 ```bash
 sudo -u postgres psql -c "CREATE ROLE poshtiban LOGIN PASSWORD 'CHANGE_TO_A_LONG_RANDOM_PASSWORD';"
-sudo -u postgres createdb --owner=poshtiban poshtiban
+sudo -u postgres createdb --owner=poshtiban --template=template0 --encoding=UTF8 --locale=C.UTF-8 poshtiban
 ```
+
+`--locale=C.UTF-8` lets search index Persian text; never `C` or `POSIX` (the API refuses to start on such a database).
 
 ## 3. Install the code
 
@@ -101,6 +103,7 @@ Then:
 cd /opt/poshtiban/app/backend
 set -a; . /etc/poshtiban/api.env; set +a
 npx prisma migrate deploy
+sudo -u postgres psql -d poshtiban -c "SELECT array_length(show_trgm('سارا'), 1);"   # expected: 5, not empty
 npm run admin:create          # the first admin; sign in on the portal and turn on TOTP at once
 cp /opt/poshtiban/app/deploy/poshtiban-api.service /etc/systemd/system/
 systemctl daemon-reload && systemctl enable --now poshtiban-api
