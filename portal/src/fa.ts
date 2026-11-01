@@ -117,6 +117,18 @@ const ERRORS: Record<string, string> = {
   END_REQUEST_OPEN: "برای این مرخصی یک درخواست پایان باز داری؛ منتظر نتیجه‌اش باش.",
   NO_END_REQUEST: "درخواست پایانی در انتظار نیست؛ صفحه را تازه کن.",
   TOO_MANY_DEVICES: "حداکثر ۲۰ دستگاه می‌توانی ثبت کنی.",
+  // Part S search. The two limit texts are also the search box messages.
+  QUERY_TOO_LONG: "حداکثر ۱۰۰ نویسه",
+  TOO_MANY_WORDS: "حداکثر ۵ کلمه",
+  EMPTY_QUERY: "حداقل ۲ حرف بنویس",
+  TOO_SHORT: "حداقل ۲ حرف بنویس؛ برای شماره دست‌کم ۴ رقم.",
+  BAD_QUERY: "متن جستجو درست نیست؛ دوباره بنویس.",
+  BAD_CURSOR: "فهرست عوض شده؛ دوباره جستجو کن.",
+  CURSOR_MISMATCH: "فهرست عوض شده؛ دوباره جستجو کن.",
+  BAD_LIMIT: "تعداد نتیجه‌ها درست نیست؛ صفحه را تازه کن.",
+  BAD_PERSON: "این شخص پیدا نشد؛ از فهرست انتخاب کن.",
+  BAD_DATE: "تاریخ درست نیست.",
+  BAD_ACTION: "نوع کار را از فهرست انتخاب کن.",
 };
 
 export const LEAVE_STATUS: Record<string, string> = { pending: "در انتظار تأیید", approved: "تأیید شد", rejected: "رد شد", cancelled: "لغو شد" };

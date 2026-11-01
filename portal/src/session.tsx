@@ -28,6 +28,13 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     }
   }, []);
   const signOut = useCallback(async () => {
+    // Search text stays per tab only until sign-out (spec Part S §9).
+    try {
+      for (let i = sessionStorage.length - 1; i >= 0; i--) {
+        const k = sessionStorage.key(i);
+        if (k?.startsWith("pp-search:")) sessionStorage.removeItem(k);
+      }
+    } catch { /* storage unavailable: nothing stored */ }
     // Leave the online count at once instead of waiting for the 2-minute timeout (fails harmlessly for non-technicians).
     await api("/api/presence/heartbeat", { method: "POST", json: { available: false } }).catch(() => {});
     await api("/api/auth/sign-out", { method: "POST", json: {} }).catch(() => {});
