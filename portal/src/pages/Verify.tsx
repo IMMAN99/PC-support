@@ -2,7 +2,7 @@ import { useState, type FormEvent } from "react";
 import { Navigate } from "react-router";
 import { api, latinDigits } from "../api";
 import { useApplication } from "../useApplication";
-import { DevMessages, ErrorNote, useAction } from "../components/ui";
+import { DevMessages, ErrorNote, NoCodeHint, useAction } from "../components/ui";
 
 export function Verify() {
   const { data, error: loadError, reload } = useApplication();
@@ -69,6 +69,7 @@ export function Verify() {
           ) : (
             <form onSubmit={confirmCode}>
               <p className="muted small">کد ۶ رقمی به <span className="mono">{sentTo}</span> فرستاده شد. کد ۵ دقیقه اعتبار دارد.</p>
+              <NoCodeHint />
               <label className="field"><span>کد</span>
                 <input type="text" dir="ltr" inputMode="numeric" autoComplete="one-time-code" required value={code} onChange={(e) => setCode(e.target.value)} /></label>
               <ErrorNote error={phoneAct.error} />

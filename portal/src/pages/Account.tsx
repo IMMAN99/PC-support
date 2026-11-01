@@ -2,7 +2,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import { api, ApiError, latinDigits } from "../api";
 import { CR_STATUS, CR_SUBJECT, SKILLS, TOOLS } from "../fa";
 import { useSession } from "../session";
-import { Card, DevMessages, ErrorNote, useAction } from "../components/ui";
+import { Card, DevMessages, ErrorNote, NoCodeHint, useAction } from "../components/ui";
 
 /** «اطلاعات من» for technicians and admins (spec §4): name read-only; username, email, mobile and password by the owner. */
 export function Account() {
@@ -146,6 +146,7 @@ function MobileSection() {
       ) : (
         <form onSubmit={confirm}>
           <p className="muted small">کد ۶ رقمی به <span className="mono">{sentTo}</span> فرستاده شد. کد ۵ دقیقه اعتبار دارد.</p>
+          <NoCodeHint />
           <label className="field"><span>کد پیامک</span>
             <input type="text" dir="ltr" inputMode="numeric" autoComplete="one-time-code" required value={code} onChange={(e) => setCode(e.target.value)} /></label>
           <ErrorNote error={act.error} />

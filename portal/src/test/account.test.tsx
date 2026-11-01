@@ -2,6 +2,7 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 import { App } from "../App";
 import { SessionProvider, type Me } from "../session";
+import { act } from "react";
 import { errorText } from "../fa";
 
 const TECH: Me = { id: "t1", email: "tech@test.example", name: "سارا محمدی", role: "technician", isSenior: false, twoFactorEnabled: false,
@@ -93,6 +94,92 @@ describe("account page", () => {
     expect(await screen.findByText("شمارهٔ موبایل عوض شد.")).toBeInTheDocument();
     expect(sent("POST", "/api/auth/phone-number/send-otp")[0].body).toEqual({ phoneNumber: "09120000002" });
     expect(sent("POST", "/api/auth/phone-number/verify")[0].body).toEqual({ phoneNumber: "09120000002", code: "654321", updatePhoneNumber: true });
+  });
+
+  const HINT = "کد نرسید؟ اگر این شماره قبلاً در سایت ثبت شده، با پشتیبانی تماس بگیر.";
+  const CONTACT = { name: "سارا", email: "tech@test.example", emailVerified: true, phoneNumber: null, phoneNumberVerified: false };
+  // the empty act first flushes the hint's mount effect, which starts its timer
+  const afterMinutes = async (m: number) => { await act(async () => {}); await act(async () => { vi.advanceTimersByTime(m * 60_000); }); };
+
+  it("mobile: a number another account owns is explained, not the generic line", async () => {
+    routes["POST /api/auth/phone-number/send-otp"] = () => [200, { status: true }];
+    routes["POST /api/auth/phone-number/verify"] = () => [400, { code: "MOBILE_TAKEN", message: "MOBILE_TAKEN" }];
+    expect(errorText("MOBILE_TAKEN", 400)).toBe("این شماره به حساب دیگری وصل است. اگر مال توست، با پشتیبانی تماس بگیر.");
+    show("/technician/account");
+    fireEvent.change(await screen.findByLabelText("شمارهٔ موبایل جدید"), { target: { value: "09120000002" } });
+    fireEvent.click(screen.getAllByRole("button", { name: "ارسال کد" })[1]);
+    fireEvent.change(await screen.findByLabelText("کد پیامک"), { target: { value: "654321" } });
+    fireEvent.click(screen.getByRole("button", { name: "تأیید شماره" }));
+    expect(await screen.findByText(errorText("MOBILE_TAKEN", 400))).toBeInTheDocument();
+  });
+
+  describe("«کد نرسید؟» hint after 2 minutes", () => {
+    beforeEach(() => { vi.useFakeTimers({ shouldAdvanceTime: true }); });
+    afterEach(() => { vi.useRealTimers(); });
+
+    it("account mobile: not before 2 minutes, shown after, gone once the number is verified", async () => {
+      routes["POST /api/auth/phone-number/send-otp"] = () => [200, { status: true }];
+      routes["POST /api/auth/phone-number/verify"] = () => [200, { status: true }];
+      show("/technician/account");
+      fireEvent.change(await screen.findByLabelText("شمارهٔ موبایل جدید"), { target: { value: "09120000002" } });
+      fireEvent.click(screen.getAllByRole("button", { name: "ارسال کد" })[1]);
+      await screen.findByLabelText("کد پیامک");
+      await afterMinutes(1.9);
+      expect(screen.queryByText(HINT)).toBeNull();
+      await afterMinutes(0.2);
+      expect(screen.getByText(HINT)).toBeInTheDocument();
+      fireEvent.change(screen.getByLabelText("کد پیامک"), { target: { value: "654321" } });
+      fireEvent.click(screen.getByRole("button", { name: "تأیید شماره" }));
+      expect(await screen.findByText("شمارهٔ موبایل عوض شد.")).toBeInTheDocument();
+      expect(screen.queryByText(HINT)).toBeNull();
+      await afterMinutes(5);
+      expect(screen.queryByText(HINT)).toBeNull();
+    });
+
+    it("account mobile: a new send restarts the 2 minutes", async () => {
+      routes["POST /api/auth/phone-number/send-otp"] = () => [200, { status: true }];
+      show("/technician/account");
+      const send = async () => {
+        fireEvent.change(await screen.findByLabelText("شمارهٔ موبایل جدید"), { target: { value: "09120000002" } });
+        fireEvent.click(screen.getAllByRole("button", { name: "ارسال کد" })[1]);
+        await screen.findByLabelText("کد پیامک");
+      };
+      await send();
+      await afterMinutes(1.5);
+      fireEvent.click(screen.getByRole("button", { name: "شمارهٔ دیگر" }));
+      await send();
+      await afterMinutes(1.5);
+      expect(screen.queryByText(HINT)).toBeNull();
+      await afterMinutes(0.6);
+      expect(screen.getByText(HINT)).toBeInTheDocument();
+    });
+
+    it("onboarding verify: not before 2 minutes, shown after", async () => {
+      routes["GET /api/applications/me"] = () => [200, { status: "contact_unverified", contact: CONTACT }];
+      routes["POST /api/auth/phone-number/send-otp"] = () => [200, { status: true }];
+      show("/verify");
+      fireEvent.change(await screen.findByLabelText("شمارهٔ موبایل"), { target: { value: "09120000002" } });
+      fireEvent.click(screen.getByRole("button", { name: "فرستادن کد" }));
+      await screen.findByLabelText("کد");
+      await afterMinutes(1.9);
+      expect(screen.queryByText(HINT)).toBeNull();
+      await afterMinutes(0.2);
+      expect(screen.getByText(HINT)).toBeInTheDocument();
+    });
+
+    it("onboarding verify: after a successful verification the hint is gone", async () => {
+      routes["GET /api/applications/me"] = () => [200, { status: "contact_unverified", contact: CONTACT }];
+      routes["POST /api/auth/phone-number/send-otp"] = () => [200, { status: true }];
+      routes["POST /api/auth/phone-number/verify"] = () => { routes["GET /api/applications/me"] = () => [200, { status: "contact_unverified", contact: { ...CONTACT, phoneNumberVerified: true } }]; return [200, { status: true }]; };
+      show("/verify");
+      fireEvent.change(await screen.findByLabelText("شمارهٔ موبایل"), { target: { value: "09120000002" } });
+      fireEvent.click(screen.getByRole("button", { name: "فرستادن کد" }));
+      fireEvent.change(await screen.findByLabelText("کد"), { target: { value: "654321" } });
+      fireEvent.click(screen.getByRole("button", { name: "تأیید شماره" }));
+      await waitFor(() => expect(sent("POST", "/api/auth/phone-number/verify")).toHaveLength(1));
+      await afterMinutes(5);
+      expect(screen.queryByText(HINT)).toBeNull();
+    });
   });
 
   it("password: current, new (12–128) and a matching repeat; wrong current password is explained", async () => {

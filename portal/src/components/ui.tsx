@@ -52,6 +52,13 @@ export function ThemeToggle() {
 }
 
 /** Development-only: shows the simulated SMS/email the backend stored instead of sending. */
+/** Shown 2 minutes after it mounts; mount it only while a sent code is pending (a new send remounts it). */
+export function NoCodeHint() {
+  const [late, setLate] = useState(false);
+  useEffect(() => { const t = setTimeout(() => setLate(true), 120_000); return () => clearTimeout(t); }, []);
+  return late ? <p className="muted small">کد نرسید؟ اگر این شماره قبلاً در سایت ثبت شده، با پشتیبانی تماس بگیر.</p> : null;
+}
+
 export function DevMessages({ phone, refreshKey }: { phone?: string; refreshKey?: number }) {
   const [items, setItems] = useState<{ channel: string; subject: string; body: string; createdAt: string }[] | null>(null);
   useEffect(() => {

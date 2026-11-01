@@ -184,10 +184,14 @@ export const auth = betterAuth({
       const returned = ctx.context.returned;
       const was = ctx.body ? changing.get(ctx.body) : undefined;
       if (returned instanceof Error) {
-        // A number another account owns: same reply as a wrong code (only reached with the right code, after the
-        // plugin's own checks), so missing codes and spent tries answer as for any free number.
+        // A number another account owns. Only reached with the right code (the plugin's own checks come first), which
+        // only the phone's holder receives, so saying so reveals nothing; missing codes and spent tries still answer
+        // as for any free number.
         if (was && ctx.path === "/phone-number/verify" && (returned as APIError).body?.code === "PHONE_NUMBER_EXIST") {
-          throw APIError.from("BAD_REQUEST", phonePlugin.$ERROR_CODES.INVALID_OTP);
+          const phoneNumber = String(ctx.body.phoneNumber);
+          const owner = await prisma.user.findFirst({ where: { phoneNumber }, select: { id: true } });
+          await writeAudit({ action: "account.mobile_conflict", actorId: was.userId, target: was.userId, details: { phoneNumber, ownerId: owner?.id ?? null } });
+          throw new APIError("BAD_REQUEST", { code: "MOBILE_TAKEN", message: "MOBILE_TAKEN" });
         }
         return;
       }

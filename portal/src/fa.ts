@@ -79,6 +79,7 @@ const ERRORS: Record<string, string> = {
   INVALID_OTP: "کد درست نیست.",
   OTP_EXPIRED: "کد منقضی شده؛ دوباره کد بگیر.",
   TOO_MANY_ATTEMPTS: "تعداد تلاش‌ها زیاد بود؛ کمی بعد دوباره امتحان کن.",
+  MOBILE_TAKEN: "این شماره به حساب دیگری وصل است. اگر مال توست، با پشتیبانی تماس بگیر.",
   PHONE_NUMBER_EXIST: "این شماره قبلاً برای حساب دیگری ثبت شده است.",
   REASON_REQUIRED: "دلیل را بنویس (حداقل ۳ حرف).",
   MESSAGE_REQUIRED: "پیام برای کارشناس را بنویس.",

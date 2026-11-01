@@ -167,10 +167,21 @@ describe("account: email, mobile, password", () => {
     assert.equal((await post(t.agent, "/phone-number/send-otp", { phoneNumber: c.phone })).status, 200);
     const customerCode = (await lastOutbox(c.phone, "sms")).body;
     const taken = await post(t.agent, "/phone-number/verify", { phoneNumber: c.phone, code: customerCode, updatePhoneNumber: true });
+    // The right code (only the phone's holder has it) gets a clear answer and an audit row; the number does not move.
     assert.equal(taken.status, 400);
-    assert.equal(taken.body.code, "INVALID_OTP");
+    assert.equal(taken.body.code, "MOBILE_TAKEN");
     assert.equal((await t.agent.get("/api/me")).body.phoneNumber, next);
     assert.equal((await prisma.user.findUniqueOrThrow({ where: { id: c.userId } })).phoneNumber, c.phone);
+    const conflict = await prisma.auditLog.findFirstOrThrow({ where: { action: "account.mobile_conflict", actorId: t.user.id } });
+    assert.deepEqual(conflict.details, { phoneNumber: c.phone, ownerId: c.userId });
+    assert.equal(await prisma.auditLog.count({ where: { action: "account.mobile_changed", details: { path: ["to"], equals: c.phone } } }), 0);
+
+    // A wrong code for a taken number is still the plain wrong-code answer.
+    assert.equal((await post(t.agent, "/phone-number/send-otp", { phoneNumber: c.phone })).status, 200);
+    const wrong = await post(t.agent, "/phone-number/verify", { phoneNumber: c.phone, code: "000000", updatePhoneNumber: true });
+    assert.equal(wrong.status, 400);
+    assert.equal(wrong.body.code, "INVALID_OTP");
+    assert.equal(await prisma.auditLog.count({ where: { action: "account.mobile_conflict", actorId: t.user.id } }), 1);
   });
 
   it("password: wrong current password refused; a change signs out every other session, whatever the body says", async () => {
