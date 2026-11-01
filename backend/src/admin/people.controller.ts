@@ -4,6 +4,10 @@ import { AdminOnly } from "../auth/admin-only.decorator.js";
 import { writeAudit } from "../audit/audit.js";
 import { prisma } from "../prisma.js";
 import { createAdmin } from "../cli/create-admin.js";
+import { Prisma } from "../generated/prisma/client.js";
+import { searchPage } from "../search/engine.js";
+import { recordSearch } from "../search/metrics.js";
+import { codePointLength, validateQuery } from "../search/normalize.js";
 
 type AdminReq = Request & { session: { user: { id: string } } };
 
@@ -21,6 +25,40 @@ export class AdminPeopleController {
     await prisma.user.update({ where: { id: userId }, data: { isSenior: body.isSenior } });
     await writeAudit({ action: body.isSenior ? "technician.senior_set" : "technician.senior_removed", actorId: req.session.user.id,
       target: userId, details: typeof body.reason === "string" && body.reason ? { reason: body.reason.slice(0, 500) } : {} });
+  }
+
+  /**
+   * S-3 person picker (spec Part S §13): any user may be looked up (technician, customer, admin). Only id, name, role and
+   * username leave; never email or mobile. One page of 20, no cursor. No `q` is an empty list, not everybody.
+   */
+  @Post("people/search")
+  @HttpCode(200)
+  async search(@Body() body: unknown) {
+    const t0 = performance.now();
+    const b = (body && typeof body === "object" ? body : {}) as Record<string, unknown>;
+    const metric = { list: "people" as const, mode: "none" as "exact" | "typo" | "all" | "none", words: 0, queryLength: 0, digitsOnly: false,
+      results: 0, page: 1, latencyMs: 0, status: 200 };
+    try {
+      const { q } = b;
+      if (q != null && typeof q !== "string") throw new BadRequestException("BAD_QUERY");
+      if (typeof q !== "string") return [];
+      metric.queryLength = codePointLength(q);
+      const words = validateQuery(q);
+      Object.assign(metric, { words: words.length, digitsOnly: /^[0-9]+$/.test(words.join("")) });
+      const page = await searchPage(
+        { from: Prisma.sql`"user" u`, text: Prisma.sql`u."searchText"`, createdAt: Prisma.sql`u."createdAt"`, id: Prisma.sql`u.id`, where: [] },
+        words, null, 20, {});
+      const rows = await prisma.user.findMany({ where: { id: { in: page.ids } }, select: { id: true, name: true, role: true, username: true } });
+      const byId = new Map(rows.map((r) => [r.id, r]));
+      const items = page.ids.flatMap((id) => byId.get(id) ?? []);
+      Object.assign(metric, { mode: page.mode, results: items.length });
+      return items;
+    } catch (e) {
+      metric.status = e instanceof BadRequestException ? 400 : 500;
+      throw e;
+    } finally {
+      recordSearch({ ...metric, latencyMs: performance.now() - t0 });
+    }
   }
 
   @Get("admins")

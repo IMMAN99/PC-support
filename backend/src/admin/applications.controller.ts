@@ -8,6 +8,10 @@ import { prisma } from "../prisma.js";
 import { moveApplication } from "../applications/transitions.js";
 import { REQUESTABLE_ITEMS } from "../applications/rules.js";
 import { missingForSubmit } from "../applications/applicant.service.js";
+import { Prisma } from "../generated/prisma/client.js";
+import { searchPage } from "../search/engine.js";
+import { recordSearch } from "../search/metrics.js";
+import { codePointLength, validateQuery } from "../search/normalize.js";
 
 type AdminReq = Request & { session: { user: { id: string } } };
 const STATUSES: ApplicationStatus[] = ["contact_unverified", "draft", "submitted", "under_review", "info_requested", "approved", "rejected", "suspended", "revoked", "withdrawn"];
@@ -16,6 +20,14 @@ function reasonOf(body: { reason?: unknown }) {
   const r = typeof body.reason === "string" ? body.reason.trim() : "";
   if (r.length < 3 || r.length > 1000) throw new BadRequestException("REASON_REQUIRED");
   return r;
+}
+
+/** The list row shared by GET and the search: the applicant's name, email and senior flag are added to the application. */
+async function withApplicants<A extends { id: string; userId: string; status: string; submittedAt: Date | null; createdAt: Date }>(apps: A[]) {
+  const users = await prisma.user.findMany({ where: { id: { in: apps.map((a) => a.userId) } },
+    select: { id: true, name: true, email: true, isSenior: true } });
+  return apps.map((a) => ({ id: a.id, status: a.status, submittedAt: a.submittedAt, createdAt: a.createdAt,
+    user: users.find((u) => u.id === a.userId) }));
 }
 
 @Controller("admin")
@@ -28,10 +40,42 @@ export class AdminApplicationsController {
       where: status ? { status: status as ApplicationStatus } : {},
       orderBy: [{ submittedAt: "asc" }, { createdAt: "asc" }],
     });
-    const users = await prisma.user.findMany({ where: { id: { in: apps.map((a) => a.userId) } },
-      select: { id: true, name: true, email: true, isSenior: true } });
-    return apps.map((a) => ({ id: a.id, status: a.status, submittedAt: a.submittedAt, createdAt: a.createdAt,
-      user: users.find((u) => u.id === a.userId) }));
+    return withApplicants(apps);
+  }
+
+  /** S-2 (spec Part S): same rows as `list` (every application, joined to its user); the query travels in the body and is never logged. */
+  @Post("applications/search")
+  @HttpCode(200)
+  async search(@Body() body: unknown) {
+    const t0 = performance.now();
+    const b = (body && typeof body === "object" ? body : {}) as Record<string, unknown>;
+    const metric = { list: "applications" as const, mode: "none" as "exact" | "typo" | "all" | "none", words: 0, queryLength: 0, digitsOnly: false,
+      results: 0, page: b.cursor == null ? 1 : 2, latencyMs: 0, status: 200 };
+    try {
+      const { q, status, cursor } = b;
+      if (q != null && typeof q !== "string") throw new BadRequestException("BAD_QUERY");
+      if (cursor != null && (typeof cursor !== "string" || !cursor)) throw new BadRequestException("BAD_CURSOR");
+      if (status && !STATUSES.includes(status as ApplicationStatus)) throw new BadRequestException("UNKNOWN_STATUS");
+      if (typeof q === "string") metric.queryLength = codePointLength(q);
+      const words = typeof q === "string" ? validateQuery(q) : null;
+      if (words) Object.assign(metric, { words: words.length, digitsOnly: /^[0-9]+$/.test(words.join("")) });
+      const page = await searchPage(
+        { from: Prisma.sql`technician_application a JOIN "user" u ON u.id = a."userId"`, text: Prisma.sql`u."searchText"`,
+          createdAt: Prisma.sql`a."createdAt"`, id: Prisma.sql`a.id`,
+          where: status ? [Prisma.sql`a.status = ${status}::"ApplicationStatus"`] : [] },
+        words, (cursor as string | undefined) ?? null, (b.limit ?? 50) as number, { status: status ? String(status) : undefined });
+      const rows = await prisma.technicianApplication.findMany({ where: { id: { in: page.ids } } });
+      const byId = new Map(rows.map((r) => [r.id, r]));
+      // A row deleted between the two queries is simply left out.
+      const items = await withApplicants(page.ids.flatMap((id) => byId.get(id) ?? []));
+      Object.assign(metric, { mode: page.mode, results: items.length });
+      return { items, nextCursor: page.nextCursor, total: page.total, mode: page.mode };
+    } catch (e) {
+      metric.status = e instanceof BadRequestException ? 400 : 500;
+      throw e;
+    } finally {
+      recordSearch({ ...metric, latencyMs: performance.now() - t0 });
+    }
   }
 
   @Get("applications/:id")
