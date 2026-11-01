@@ -75,7 +75,7 @@ Check that the database can index Persian text for search (pg_trgm needs a local
 with locale `C` it makes no trigrams, the index is not used and typo matching finds nothing):
 
 ```bash
-psql -h 127.0.0.1 -U poshtiban -d poshtiban_dev -c "SELECT array_length(show_trgm('سارا'), 1);"   # password from step 3; expected: 5
+psql -h 127.0.0.1 -U poshtiban -d poshtiban_dev -c "SELECT array_length(show_trgm(U&'\0633\0627\0631\0627'), 1);"   # password from step 3; expected: 5
 ```
 
 If it shows nothing (NULL), drop and recreate both databases as in step 3 and run `npm run db:migrate` again. The API also

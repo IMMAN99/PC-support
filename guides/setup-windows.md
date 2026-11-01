@@ -54,10 +54,10 @@ Check that the database can index Persian text for search: in **SQL Shell (psql)
 `poshtiban` and run
 
 ```sql
-SELECT array_length(show_trgm('سارا'), 1);
+SELECT array_length(show_trgm(U&'\0633\0627\0631\0627'), 1);
 ```
 
-Expected: `5`. If it shows nothing (NULL), the database locale is `C`/`POSIX`, and the API warns about it at start (and
+Expected: `5` (the Persian word is written as escapes so the console code page does not matter). If it shows nothing (NULL), the database locale is `C`/`POSIX`, and the API warns about it at start (and
 refuses to start online). To see which Windows locales work on your PC, run the check script in `tools\ops` (it only
 creates and deletes four temporary databases; `poshtiban_dev` and `poshtiban_test` are not changed):
 

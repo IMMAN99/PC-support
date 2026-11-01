@@ -103,7 +103,7 @@ Then:
 cd /opt/poshtiban/app/backend
 set -a; . /etc/poshtiban/api.env; set +a
 npx prisma migrate deploy
-sudo -u postgres psql -d poshtiban -c "SELECT array_length(show_trgm('سارا'), 1);"   # expected: 5, not empty
+sudo -u postgres psql -d poshtiban -c "SELECT array_length(show_trgm(U&'\0633\0627\0631\0627'), 1);"   # expected: 5, not empty
 npm run admin:create          # the first admin; sign in on the portal and turn on TOTP at once
 cp /opt/poshtiban/app/deploy/poshtiban-api.service /etc/systemd/system/
 systemctl daemon-reload && systemctl enable --now poshtiban-api
