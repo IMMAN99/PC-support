@@ -117,7 +117,7 @@ cd ..; python tools\ops\assemble_offline.py
 سرور برای هر جستجو یک خط JSON در گزارش کارش می‌نویسد (`search.metrics`): کدام فهرست، حالت دقیق یا غلط‌یاب، تعداد کلمه، بازهٔ طول، بازهٔ تعداد نتیجه، زمان به میلی‌ثانیه و کد HTTP — **هیچ‌وقت خود متن جستجو را نه**. روی سرور (سرویس systemd با نام `poshtiban-api`، گزارش در journald؛ ابزار `jq` لازم است) این دستور خلاصهٔ شبانه‌روز گذشته را می‌دهد: تعداد جستجو، تعداد نتیجهٔ خالی و زمان صدک ۹۵ برای هر فهرست و حالت:
 
 ```bash
-journalctl -u poshtiban-api --since -1d -o cat | grep '"event":"search.metrics"' | jq -sr 'group_by(.list + "/" + .mode)[] | "\(.[0].list)/\(.[0].mode)\t\(length) searches\t\(map(select(.resultBucket == "0")) | length) empty\tp95 \(map(.latencyMs) | sort | .[(length * 0.95 | ceil) - 1]) ms"'
+journalctl -u poshtiban-api --since -1d -o cat | grep '"event":"search.metrics"' | jq -sr 'map(select(.status == 200 and .mode != "none" and .page == 1)) | group_by(.list + "/" + .mode)[] | "\(.[0].list)/\(.[0].mode)\t\(length) searches\t\(map(select(.resultBucket == "0")) | length) empty\tp95 \(map(.latencyMs) | sort | .[(length * 0.95 | ceil) - 1]) ms"'
 ```
 
 حالت `none` یعنی فهرست بدون متن باز شده است. روی رایانهٔ خودت این خط‌ها در پنجرهٔ سرور هستند.

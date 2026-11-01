@@ -355,13 +355,22 @@ def main():
         # ---- S: admin request search — part of the name (match is marked), then the mobile's last digits (Latin and Persian)
         box = admin.get_by_role("searchbox", name="جستجو")
         mine = admin.locator("tr", has_text=code)
-        box.fill("آزمایشی دود")
+
+        def type_query(q):
+            """Type q and wait for the server's answer (the box debounces and old rows stay until it arrives)."""
+            with admin.expect_response(lambda r: "/api/admin/requests/search" in r.url and r.request.method == "POST" and r.status == 200):
+                box.fill(q)
+
+        type_query("آزمایشی دود")
         expect(mine).to_be_visible()
         expect(mine.locator("mark").first).to_be_visible()
         for q in (cust_mobile[-7:], "".join("۰۱۲۳۴۵۶۷۸۹"[int(c)] for c in cust_mobile[-7:])):
-            box.fill(q)
+            type_query("7777777")   # a miss first: the row must go away and come back by this query alone (Persian digits normalise to the same query as Latin)
+            expect(mine).to_have_count(0)
+            type_query(q)
             expect(mine).to_be_visible()   # the mobile is not shown in the table, so no <mark> is expected here
-        box.fill("آزمایشی دود")
+            expect(mine.locator("mark")).to_have_count(0)   # the rows are the mobile search's own, not the name search's leftovers
+        type_query("آزمایشی دود")
         expect(mine.locator("mark").first).to_be_visible()
         # query text lives only in this tab's sessionStorage, never in the address
         shown = unquote(admin.url)

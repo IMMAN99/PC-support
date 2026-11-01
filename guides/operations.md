@@ -115,7 +115,7 @@ Logs: the API prints to window 1. There is no log file; copy what you see.
 The API writes one JSON line per search to its log (`search.metrics`): which list, exact or typo mode, how many words, length bucket, result bucket, time in ms and HTTP status — **never the words typed**. On the server (systemd unit `poshtiban-api`, log in journald; needs `jq`) this summarises the last day — searches, empty results and the 95th-percentile time per list and mode:
 
 ```bash
-journalctl -u poshtiban-api --since -1d -o cat | grep '"event":"search.metrics"' | jq -sr 'group_by(.list + "/" + .mode)[] | "\(.[0].list)/\(.[0].mode)\t\(length) searches\t\(map(select(.resultBucket == "0")) | length) empty\tp95 \(map(.latencyMs) | sort | .[(length * 0.95 | ceil) - 1]) ms"'
+journalctl -u poshtiban-api --since -1d -o cat | grep '"event":"search.metrics"' | jq -sr 'map(select(.status == 200 and .mode != "none" and .page == 1)) | group_by(.list + "/" + .mode)[] | "\(.[0].list)/\(.[0].mode)\t\(length) searches\t\(map(select(.resultBucket == "0")) | length) empty\tp95 \(map(.latencyMs) | sort | .[(length * 0.95 | ceil) - 1]) ms"'
 ```
 
 `mode` `none` means a list opened without text. Locally the lines are in the API window.
