@@ -94,6 +94,7 @@ const MATRIX: Record<string, Record<Persona, number>> = {
   "POST /api/customer/requests/:code/notes":               row(401, 403, 403, 403, 403),
   "POST /api/customer/requests/:code/cancel":              row(401, 403, 403, 403, 403),
   "GET /api/admin/requests":                             ADMIN_ONLY(200),
+  "POST /api/admin/requests/search":                     ADMIN_ONLY(200),
   "GET /api/admin/technicians":                          ADMIN_ONLY(200),
   "POST /api/admin/requests/:id/assign":                 ADMIN_ONLY(400),
   "POST /api/admin/requests/:id/unassign":               ADMIN_ONLY(404),
