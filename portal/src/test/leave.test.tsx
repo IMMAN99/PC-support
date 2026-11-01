@@ -3,6 +3,7 @@ import { MemoryRouter } from "react-router";
 import { App } from "../App";
 import { SessionProvider, type Me } from "../session";
 import { errorText } from "../fa";
+import { faTime } from "../api";
 import { TechnicianHome } from "../pages/TechnicianHome";
 
 const TECH: Me = { id: "t1", email: "tech@test.example", name: "سارا محمدی", role: "technician", isSenior: false, twoFactorEnabled: false,
@@ -10,7 +11,8 @@ const TECH: Me = { id: "t1", email: "tech@test.example", name: "سارا محم�
 const ADMIN: Me = { ...TECH, id: "a1", name: "مدیر", role: "admin", twoFactorEnabled: true, applicationStatus: null };
 const FUTURE = new Date(Date.now() + 86_400_000).toISOString();
 const PAST = new Date(Date.now() - 3_600_000).toISOString();
-const LV = { id: "l0", startsAt: FUTURE, hours: 2, reason: null, status: "pending", decisionReason: null, createdAt: "2026-10-31T08:00:00Z" };
+const LV = { id: "l0", startsAt: FUTURE, hours: 2, reason: null, status: "pending", decisionReason: null, createdAt: "2026-10-31T08:00:00Z",
+  endRequestedAt: null, endRequestReason: null, endDecision: null, endDecisionReason: null, endedAt: null };
 
 type Handler = (body: Record<string, unknown> | undefined) => [number, unknown?];
 let me: Me;
@@ -87,7 +89,7 @@ describe("technician: leave", () => {
   });
 
   it("every error code the leave routes can answer has its own Persian text", () => {
-    for (const code of ["LEAVE_HOURS", "LEAVE_IN_PAST", "INVALID_DATE", "REASON_TOO_LONG", "REASON_REQUIRED", "LEAVE_NOT_FOUND", "NOT_PENDING", "ON_LEAVE", "LEAVE_ENDED", "NOT_CANCELLABLE", "INVALID_TEXT"]) {
+    for (const code of ["LEAVE_HOURS", "LEAVE_IN_PAST", "INVALID_DATE", "REASON_TOO_LONG", "REASON_REQUIRED", "LEAVE_NOT_FOUND", "NOT_PENDING", "ON_LEAVE", "LEAVE_ENDED", "NOT_CANCELLABLE", "INVALID_TEXT", "NOT_ENDABLE", "END_REQUEST_OPEN", "NO_END_REQUEST"]) {
       expect(errorText(code), code).not.toBe(errorText("NO_SUCH_CODE"));
     }
     expect(errorText("LEAVE_HOURS")).toBe("مرخصی باید بین ۱ تا ۱۰ ساعت کامل باشد.");
@@ -100,6 +102,75 @@ describe("technician: leave", () => {
     show("/technician/leave");
     fireEvent.click(await screen.findByRole("button", { name: "لغو" }));
     expect(await screen.findByText("این مرخصی دیگر لغو نمی‌شود.")).toBeInTheDocument();
+  });
+});
+
+describe("technician: request to end a leave early", () => {
+  const RUNNING = { ...LV, status: "approved", startsAt: PAST, hours: 3 }; // started an hour ago, ends in two
+  const END = "درخواست پایان مرخصی";
+
+  it("the button is only on an approved leave that is in progress without an open request", async () => {
+    routes["GET /api/technician/leave"] = () => [200, [
+      { ...RUNNING, id: "a" },
+      { ...LV, id: "b", status: "approved" },
+      { ...LV, id: "c", status: "pending", startsAt: PAST },
+      { ...RUNNING, id: "d", startsAt: new Date(Date.now() - 9 * 3_600_000).toISOString(), hours: 2 },
+      { ...RUNNING, id: "e", endedAt: PAST, endDecision: "approved", endRequestedAt: PAST },
+      { ...RUNNING, id: "f", endRequestedAt: PAST },
+    ]];
+    show("/technician/leave");
+    const items = await screen.findAllByRole("listitem");
+    expect(screen.getAllByRole("button", { name: END })).toHaveLength(1);
+    expect(within(items[0]).getByRole("button", { name: END })).toBeInTheDocument();
+    expect(items[4]).toHaveTextContent("پایان زودتر تأیید شد");
+    expect(items[5]).toHaveTextContent("درخواست پایان مرخصی: در انتظار تأیید");
+  });
+
+  it("opens an optional reason field, sends it and reloads", async () => {
+    routes["GET /api/technician/leave"] = () => [200, [RUNNING]];
+    routes["POST /api/technician/leave/l0/end-request"] = () => [204];
+    show("/technician/leave");
+    fireEvent.click(await screen.findByRole("button", { name: END }));
+    fireEvent.change(screen.getByLabelText("دلیل پایان (اختیاری)"), { target: { value: " کارم زود تمام شد " } });
+    fireEvent.click(screen.getByRole("button", { name: "ارسال" }));
+    await waitFor(() => expect(sent("POST", "/api/technician/leave/l0/end-request")).toHaveLength(1));
+    expect(sent("POST", "/api/technician/leave/l0/end-request")[0].body).toEqual({ reason: "کارم زود تمام شد" });
+    await waitFor(() => expect(sent("GET", "/api/technician/leave").length).toBeGreaterThan(1));
+  });
+
+  it("sends no reason when left empty", async () => {
+    routes["GET /api/technician/leave"] = () => [200, [RUNNING]];
+    routes["POST /api/technician/leave/l0/end-request"] = () => [204];
+    show("/technician/leave");
+    fireEvent.click(await screen.findByRole("button", { name: END }));
+    fireEvent.click(screen.getByRole("button", { name: "ارسال" }));
+    await waitFor(() => expect(sent("POST", "/api/technician/leave/l0/end-request")).toHaveLength(1));
+    expect(sent("POST", "/api/technician/leave/l0/end-request")[0].body).toEqual({});
+  });
+
+  it("shows the new end time after approval and the reason after a rejection (which may be asked again)", async () => {
+    const endedAt = new Date(Date.now() - 600_000).toISOString();
+    routes["GET /api/technician/leave"] = () => [200, [
+      { ...RUNNING, id: "a", endedAt, endDecision: "approved", endRequestedAt: PAST },
+      { ...RUNNING, id: "b", endDecision: "rejected", endRequestedAt: PAST, endDecisionReason: "کسی جایگزین نیست" },
+    ]];
+    show("/technician/leave");
+    const items = await screen.findAllByRole("listitem");
+    expect(items[0]).toHaveTextContent("پایان زودتر تأیید شد");
+    expect(items[0]).toHaveTextContent(faTime(endedAt));
+    expect(within(items[0]).queryByRole("button", { name: END })).toBeNull();
+    expect(items[1]).toHaveTextContent("درخواست پایان رد شد");
+    expect(items[1]).toHaveTextContent("کسی جایگزین نیست");
+    expect(within(items[1]).getByRole("button", { name: END })).toBeInTheDocument();
+  });
+
+  it("a lost race shows the Persian text of the error, not the generic fallback", async () => {
+    routes["GET /api/technician/leave"] = () => [200, [RUNNING]];
+    routes["POST /api/technician/leave/l0/end-request"] = () => [409, { message: "END_REQUEST_OPEN" }];
+    show("/technician/leave");
+    fireEvent.click(await screen.findByRole("button", { name: END }));
+    fireEvent.click(screen.getByRole("button", { name: "ارسال" }));
+    expect(await screen.findByText(errorText("END_REQUEST_OPEN"))).toBeInTheDocument();
   });
 });
 
@@ -172,6 +243,38 @@ describe("admin: leave", () => {
     expect(within(items[0]).queryByRole("button", { name: "تأیید" })).toBeNull();
     expect(within(items[0]).getByRole("button", { name: "رد" })).toBeInTheDocument();
     expect(within(items[1]).getByRole("button", { name: "تأیید" })).toBeInTheDocument();
+  });
+
+  it("a pending end request shows its time and reason with «تأیید پایان» / «رد» (reason required); nothing on other rows", async () => {
+    const asked = new Date(Date.now() - 600_000).toISOString();
+    const running = { ...ROW, id: "r1", status: "approved", startsAt: PAST, hours: 3, endRequestedAt: asked, endRequestReason: "کارم زود تمام شد" };
+    routes["GET /api/admin/leave"] = () => [200, [
+      running,
+      { ...ROW, id: "r2", status: "approved", startsAt: PAST, hours: 3 },
+      { ...running, id: "r3", endDecision: "rejected", endDecisionReason: "نه" },
+      { ...running, id: "r4", startsAt: new Date(Date.now() - 9 * 3_600_000).toISOString(), hours: 2 },
+    ]];
+    routes["POST /api/admin/leave/r1/end/approve"] = () => [204];
+    routes["POST /api/admin/leave/r1/end/reject"] = () => [204];
+    show("/admin/leave");
+    const items = await screen.findAllByRole("listitem");
+    expect(items[0]).toHaveTextContent("درخواست پایان مرخصی");
+    expect(items[0]).toHaveTextContent("کارم زود تمام شد");
+    expect(items[0]).toHaveTextContent(faTime(asked));
+    expect(within(items[1]).queryByRole("button", { name: "تأیید پایان" })).toBeNull();
+    expect(within(items[2]).queryByRole("button", { name: "تأیید پایان" })).toBeNull();
+    expect(within(items[2]).queryByRole("button", { name: "رد" })).toBeNull();
+    expect(items[2]).toHaveTextContent("درخواست پایان رد شد");
+    expect(within(items[3]).queryByRole("button", { name: "تأیید پایان" }), "natural end passed").toBeNull();
+
+    const reject = within(items[0]).getByRole("button", { name: "رد" });
+    expect(reject).toBeDisabled();
+    fireEvent.change(within(items[0]).getByLabelText("دلیل رد"), { target: { value: " کسی جایگزین نیست " } });
+    fireEvent.click(reject);
+    await waitFor(() => expect(sent("POST", "/api/admin/leave/r1/end/reject")).toHaveLength(1));
+    expect(sent("POST", "/api/admin/leave/r1/end/reject")[0].body).toEqual({ reason: "کسی جایگزین نیست" });
+    fireEvent.click(within(items[0]).getByRole("button", { name: "تأیید پایان" }));
+    await waitFor(() => expect(sent("POST", "/api/admin/leave/r1/end/approve")).toHaveLength(1));
   });
 
   it("says so when the list is empty", async () => {

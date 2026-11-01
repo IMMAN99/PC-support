@@ -2,7 +2,7 @@ import "./env.js";
 import { after, before, beforeEach, describe, it } from "node:test";
 import assert from "node:assert/strict";
 import type { INestApplication } from "@nestjs/common";
-import { activeLeave } from "../src/leave/leave.service.js";
+import { activeLeave, endOf } from "../src/leave/leave.service.js";
 import { adminWithTotp, approvedTechnician, createAdmin, makeApp, ORIGIN, PASSWORD, prisma, resetAll, signIn, type Agent } from "./helpers.js";
 
 const H = 3_600_000;
@@ -37,7 +37,7 @@ describe("hourly leave (T-6)", () => {
     for (const hours of [1, 10]) {
       const ok = await ask(t.agent, { startsAt, hours, reason: " سفر کوتاه " });
       assert.equal(ok.status, 201, JSON.stringify(ok.body));
-      assert.deepEqual(Object.keys(ok.body).sort(), ["createdAt", "decisionReason", "hours", "id", "reason", "startsAt", "status"]);
+      assert.deepEqual(Object.keys(ok.body).sort(), ["createdAt", "decisionReason", "endDecision", "endDecisionReason", "endRequestReason", "endRequestedAt", "endedAt", "hours", "id", "reason", "startsAt", "status"]);
       assert.equal(ok.body.status, "pending");
       assert.equal(ok.body.reason, "سفر کوتاه");
       assert.equal(ok.body.startsAt, startsAt);
@@ -101,7 +101,7 @@ describe("hourly leave (T-6)", () => {
     assert.equal(res.status, 200);
     assert.deepEqual(res.body.map((r: { id: string }) => r.id), [pending.id, later.id, approved.id, touching.id]);
     const row = res.body[0];
-    assert.deepEqual(Object.keys(row).sort(), ["createdAt", "decisionReason", "hours", "id", "overlaps", "reason", "startsAt", "status", "technician"]);
+    assert.deepEqual(Object.keys(row).sort(), ["createdAt", "decisionReason", "endDecision", "endDecisionReason", "endRequestReason", "endRequestedAt", "endedAt", "hours", "id", "overlaps", "reason", "startsAt", "status", "technician"]);
     assert.deepEqual(row.technician, { id: b.userId, name: row.technician.name });
     assert.deepEqual(row.overlaps.map((o: { id: string }) => o.id).sort(), [approved.id, touching.id].sort());
     const o = row.overlaps.find((x: { id: string }) => x.id === approved.id);
@@ -181,5 +181,156 @@ describe("hourly leave (T-6)", () => {
     assert.equal(await activeLeave(t.userId, new Date(start.getTime() + 2 * H)), null, "ending exactly now is over");
     await seed(t.userId, new Date(start.getTime() + H), 4); // overlapping approved leave: the later end wins
     assert.deepEqual(await activeLeave(t.userId, new Date(start.getTime() + 90 * 60_000)), { until: new Date(start.getTime() + 5 * H) });
+  });
+});
+
+describe("request to end an approved leave early (Task 8)", () => {
+  let app: INestApplication;
+  let admin: Agent;
+  before(async () => { app = await makeApp(); });
+  after(async () => { await app.close(); });
+  beforeEach(async () => { await resetAll(); await prisma.leaveRequest.deleteMany(); admin = (await adminWithTotp(app)).agent; });
+
+  const post = (a: Agent, path: string, body: object = {}) => a.post(path).set("Origin", ORIGIN).send(body);
+  const endReq = (a: Agent, id: string, body: object = {}) => post(a, `/api/technician/leave/${id}/end-request`, body);
+  const approveEnd = (id: string) => post(admin, `/api/admin/leave/${id}/end/approve`);
+  const rejectEnd = (id: string, body: object = {}) => post(admin, `/api/admin/leave/${id}/end/reject`, body);
+  const mine = async (a: Agent, id: string) => (await a.get("/api/technician/leave")).body.find((x: { id: string }) => x.id === id);
+  const running = (technicianId: string, over: Partial<{ startsAt: Date; hours: number; status: "pending" | "approved" }> = {}) =>
+    prisma.leaveRequest.create({ data: { technicianId, startsAt: new Date(Date.now() - H), hours: 3, status: "approved", ...over } });
+  const refused = (res: { status: number; body: { message?: string } }, status: number, code: string) => {
+    assert.equal(res.status, status, JSON.stringify(res.body));
+    assert.equal(res.body.message, code);
+  };
+
+  it("endOf: the early end replaces the planned one", () => {
+    const startsAt = new Date("2030-01-01T10:00:00.000Z");
+    assert.equal(endOf({ startsAt, hours: 2, endedAt: null }).toISOString(), "2030-01-01T12:00:00.000Z");
+    assert.equal(endOf({ startsAt, hours: 2, endedAt: new Date("2030-01-01T11:00:00.000Z") }).toISOString(), "2030-01-01T11:00:00.000Z");
+  });
+
+  it("end-request: only own approved leave that is in progress; once at a time; may ask again after a rejection", async () => {
+    const a = await approvedTechnician(app, admin, "e1@example.test");
+    const b = await approvedTechnician(app, admin, "e2@example.test");
+    const future = await running(a.userId, { startsAt: new Date(Date.now() + H) });
+    const pending = await running(a.userId, { status: "pending" });
+    const over = await running(a.userId, { startsAt: new Date(Date.now() - 5 * H), hours: 2 });
+    for (const l of [future, pending, over]) refused(await endReq(a.agent, l.id), 409, "NOT_ENDABLE");
+
+    const live = await running(a.userId);
+    refused(await endReq(b.agent, live.id), 404, "LEAVE_NOT_FOUND");
+    refused(await endReq(a.agent, live.id, { reason: "ا".repeat(301) }), 400, "REASON_TOO_LONG");
+    refused(await endReq(a.agent, live.id, { reason: 5 }), 400, "INVALID_TEXT");
+    assert.equal((await prisma.leaveRequest.findUniqueOrThrow({ where: { id: live.id } })).endRequestedAt, null);
+
+    assert.equal((await endReq(a.agent, live.id, { reason: " کارم زود تمام شد " })).status, 204);
+    const row = await prisma.leaveRequest.findUniqueOrThrow({ where: { id: live.id } });
+    assert.ok(row.endRequestedAt);
+    assert.equal(row.endRequestReason, "کارم زود تمام شد");
+    refused(await endReq(a.agent, live.id), 409, "END_REQUEST_OPEN");
+    const audit = await prisma.auditLog.findFirstOrThrow({ where: { action: "leave.end_requested", target: live.id, actorId: a.userId } });
+    assert.doesNotMatch(JSON.stringify(audit.details), /زود/);
+
+    const seen = await mine(a.agent, live.id);
+    assert.ok(seen.endRequestedAt);
+    assert.equal(seen.endDecision, null);
+    assert.equal(seen.endedAt, null);
+
+    assert.equal((await rejectEnd(live.id, { reason: "کسی جایگزین نیست" })).status, 204);
+    const again = await endReq(a.agent, live.id);
+    assert.equal(again.status, 204, "a rejected request may be asked again");
+    const reopened = await prisma.leaveRequest.findUniqueOrThrow({ where: { id: live.id } });
+    assert.equal(reopened.endDecision, null);
+    assert.equal(reopened.endDecisionReason, null);
+    assert.equal(reopened.endDecidedBy, null);
+    assert.equal(reopened.endDecidedAt, null);
+    assert.equal(reopened.endRequestReason, null);
+  });
+
+  it("approve: ends the leave now; presence, online count and overlaps follow the new end", async () => {
+    const a = await approvedTechnician(app, admin, "e3@example.test");
+    const other = await approvedTechnician(app, admin, "e4@example.test");
+    const live = await running(a.userId);
+    const later = await prisma.leaveRequest.create({ data: { technicianId: other.userId, startsAt: new Date(Date.now() + 30 * 60_000), hours: 1, status: "pending" } });
+    const overlapsOf = async () => (await admin.get("/api/admin/leave")).body.find((r: { id: string }) => r.id === later.id).overlaps.map((o: { id: string }) => o.id);
+    assert.deepEqual(await overlapsOf(), [live.id], "before: the planned end (+2h) overlaps");
+
+    refused(await approveEnd(live.id), 409, "NO_END_REQUEST");
+    assert.equal((await endReq(a.agent, live.id, { reason: "x" })).status, 204);
+    assert.ok((await a.agent.get("/api/presence/me")).body.onLeaveUntil);
+    const before = Date.now();
+    assert.equal((await approveEnd(live.id)).status, 204);
+    const done = await prisma.leaveRequest.findUniqueOrThrow({ where: { id: live.id } });
+    assert.equal(done.endDecision, "approved");
+    assert.ok(done.endedAt && done.endedAt.getTime() >= before - 1000 && done.endedAt.getTime() <= Date.now());
+    assert.equal(done.endDecidedBy && typeof done.endDecidedBy, "string");
+    assert.ok(done.endDecidedAt);
+    assert.equal(done.status, "approved");
+    const audit = await prisma.auditLog.findFirstOrThrow({ where: { action: "leave.end_approved", target: live.id } });
+    assert.doesNotMatch(JSON.stringify(audit.details), /x/);
+
+    assert.equal(await activeLeave(a.userId), null);
+    assert.deepEqual(await overlapsOf(), [], "after: the shorter end no longer overlaps");
+    const view = await mine(a.agent, live.id);
+    assert.equal(view.endDecision, "approved");
+    assert.equal(view.endedAt, done.endedAt?.toISOString());
+    refused(await approveEnd(live.id), 409, "NO_END_REQUEST");
+    refused(await endReq(a.agent, live.id), 409, "NOT_ENDABLE");
+    refused(await post(a.agent, `/api/technician/leave/${live.id}/cancel`), 409, "NOT_CANCELLABLE");
+  });
+
+  it("approve: a leave that ended naturally meanwhile → 409 LEAVE_ENDED", async () => {
+    const a = await approvedTechnician(app, admin, "e5@example.test");
+    const live = await running(a.userId);
+    assert.equal((await endReq(a.agent, live.id)).status, 204);
+    await prisma.leaveRequest.update({ where: { id: live.id }, data: { startsAt: new Date(Date.now() - 5 * H) } });
+    refused(await approveEnd(live.id), 409, "LEAVE_ENDED");
+    const row = await prisma.leaveRequest.findUniqueOrThrow({ where: { id: live.id } });
+    assert.equal(row.endedAt, null);
+    assert.equal(row.endDecision, null);
+  });
+
+  it("reject: needs a reason, leaves the leave unchanged, technician sees the reason; only while pending", async () => {
+    const a = await approvedTechnician(app, admin, "e6@example.test");
+    const live = await running(a.userId);
+    refused(await rejectEnd(live.id, { reason: "ممکن نیست" }), 409, "NO_END_REQUEST");
+    assert.equal((await endReq(a.agent, live.id)).status, 204);
+    refused(await rejectEnd(live.id), 400, "REASON_REQUIRED");
+    refused(await rejectEnd(live.id, { reason: "  " }), 400, "REASON_REQUIRED");
+    assert.equal((await rejectEnd(live.id, { reason: "کسی جایگزین نیست" })).status, 204);
+    const row = await prisma.leaveRequest.findUniqueOrThrow({ where: { id: live.id } });
+    assert.equal(row.endedAt, null);
+    assert.equal(row.endDecision, "rejected");
+    assert.equal(row.status, "approved");
+    assert.equal(await activeLeave(a.userId) !== null, true);
+    const seen = await mine(a.agent, live.id);
+    assert.equal(seen.endDecision, "rejected");
+    assert.equal(seen.endDecisionReason, "کسی جایگزین نیست");
+    const audit = await prisma.auditLog.findFirstOrThrow({ where: { action: "leave.end_rejected", target: live.id } });
+    assert.doesNotMatch(JSON.stringify(audit.details), /جایگزین/);
+    refused(await rejectEnd(live.id, { reason: "دوباره" }), 409, "NO_END_REQUEST");
+    assert.equal((await post(admin, `/api/admin/leave/${"00000000-0000-4000-8000-000000000000"}/end/approve`)).status, 404);
+  });
+
+  it("admin list: a leave with a pending end request sorts with the waiting ones; only an admin with TOTP decides", async () => {
+    const a = await approvedTechnician(app, admin, "e7@example.test");
+    const older = await running(a.userId, { startsAt: new Date(Date.now() - 8 * H), hours: 2 }); // plain approved, started earlier
+    const live = await running(a.userId);
+    const waiting = await prisma.leaveRequest.create({ data: { technicianId: a.userId, startsAt: new Date(Date.now() + 40 * H), hours: 1, status: "pending" } });
+    const order = async () => (await admin.get("/api/admin/leave")).body;
+    assert.deepEqual((await order()).map((r: { id: string }) => r.id), [waiting.id, older.id, live.id]);
+    assert.equal((await endReq(a.agent, live.id, { reason: "سلام" })).status, 204);
+    const rows = await order();
+    assert.deepEqual(rows.map((r: { id: string }) => r.id), [live.id, waiting.id, older.id], "waiting rows by start, then the rest");
+    assert.equal(rows[0].endRequestReason, "سلام");
+    assert.ok(rows[0].endRequestedAt);
+
+    assert.equal((await post(a.agent, `/api/admin/leave/${live.id}/end/approve`)).status, 403);
+    assert.equal((await post(a.agent, `/api/admin/leave/${live.id}/end/reject`, { reason: "x" })).status, 403);
+    await createAdmin("nototp2@example.test", "No TOTP", PASSWORD);
+    const noTotp = (await signIn(app, "nototp2@example.test")).agent;
+    assert.equal((await post(noTotp, `/api/admin/leave/${live.id}/end/approve`)).status, 403);
+    assert.equal((await post(noTotp, `/api/admin/leave/${live.id}/end/reject`, { reason: "x" })).status, 403);
+    assert.equal((await prisma.leaveRequest.findUniqueOrThrow({ where: { id: live.id } })).endDecision, null);
   });
 });

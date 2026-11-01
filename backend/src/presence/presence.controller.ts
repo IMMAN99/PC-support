@@ -16,7 +16,7 @@ export async function onlineCount(now = new Date()): Promise<number> {
     WHERE p.available AND p."lastSeenAt" >= ${since}
       AND u.role = 'technician' AND u.banned IS NOT TRUE AND a.status = 'approved'
       AND NOT EXISTS (SELECT 1 FROM leave_request l WHERE l."technicianId" = p."userId" AND l.status = 'approved'
-        AND l."startsAt" <= ${now} AND l."startsAt" + make_interval(hours => l.hours) > ${now})`;
+        AND l."startsAt" <= ${now} AND COALESCE(l."endedAt", l."startsAt" + make_interval(hours => l.hours)) > ${now})`;
   return row.n;
 }
 

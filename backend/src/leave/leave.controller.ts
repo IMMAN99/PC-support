@@ -19,6 +19,12 @@ export class TechnicianLeaveController {
   @Post(":id/cancel")
   @HttpCode(204)
   async cancel(@Session() s: UserSession, @Param("id", ParseUUIDPipe) id: string) { await svc.cancel(s.user.id, id); }
+
+  @Post(":id/end-request")
+  @HttpCode(204)
+  async requestEnd(@Session() s: UserSession, @Param("id", ParseUUIDPipe) id: string, @Body() body: Record<string, unknown> = {}) {
+    await svc.requestEnd(s.user.id, id, body);
+  }
 }
 
 @Controller("admin/leave")
@@ -35,5 +41,15 @@ export class AdminLeaveController {
   @HttpCode(204)
   async reject(@Param("id", ParseUUIDPipe) id: string, @Body() body: { reason?: unknown } = {}, @Req() req: AdminReq) {
     await svc.reject(req.session.user.id, id, body?.reason);
+  }
+
+  @Post(":id/end/approve")
+  @HttpCode(204)
+  async approveEnd(@Param("id", ParseUUIDPipe) id: string, @Req() req: AdminReq) { await svc.approveEnd(req.session.user.id, id); }
+
+  @Post(":id/end/reject")
+  @HttpCode(204)
+  async rejectEnd(@Param("id", ParseUUIDPipe) id: string, @Body() body: { reason?: unknown } = {}, @Req() req: AdminReq) {
+    await svc.rejectEnd(req.session.user.id, id, body?.reason);
   }
 }

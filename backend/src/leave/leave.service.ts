@@ -9,11 +9,23 @@ const MAX_HOURS = 10;
 /** An ISO instant with an explicit offset (the portal sends Tehran's +03:30); a bare local time would depend on the server's zone. */
 const ISO_WITH_ZONE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d{1,3})?)?(Z|[+-]\d{2}:\d{2})$/;
 
-export const endOf = (l: Pick<LeaveRequest, "startsAt" | "hours">) => new Date(l.startsAt.getTime() + l.hours * HOUR);
+/** The effective end: the approved early end if there is one, else start + hours. Every end comparison goes through here (the SQL in onlineCount mirrors it with COALESCE). */
+export const endOf = (l: Pick<LeaveRequest, "startsAt" | "hours" | "endedAt">) => l.endedAt ?? new Date(l.startsAt.getTime() + l.hours * HOUR);
+
+const endRequestPending = (l: Pick<LeaveRequest, "endRequestedAt" | "endDecision">) => !!l.endRequestedAt && !l.endDecision;
+
+/** Optional free text: trimmed, empty becomes null, at most 300 characters. */
+function optionalReason(raw: unknown): string | null {
+  if (raw != null && typeof raw !== "string") throw new BadRequestException("INVALID_TEXT");
+  const reason = typeof raw === "string" ? raw.trim() : "";
+  if (reason.length > 300) throw new BadRequestException("REASON_TOO_LONG");
+  return reason || null;
+}
 
 /** What a technician sees of a leave request. */
 export const toView = (l: LeaveRequest) => ({
   id: l.id, startsAt: l.startsAt, hours: l.hours, reason: l.reason, status: l.status, decisionReason: l.decisionReason, createdAt: l.createdAt,
+  endRequestedAt: l.endRequestedAt, endRequestReason: l.endRequestReason, endDecision: l.endDecision, endDecisionReason: l.endDecisionReason, endedAt: l.endedAt,
 });
 
 /** Approved leave that covers `now` (start counts, end does not); `until` is the latest end of the leave covering `now`. */
@@ -31,14 +43,12 @@ export const listFor = async (technicianId: string) =>
 export async function create(technicianId: string, body: Record<string, unknown>) {
   const { hours, reason: rawReason, startsAt: rawStart } = body ?? {};
   if (typeof hours !== "number" || !Number.isInteger(hours) || hours < 1 || hours > MAX_HOURS) throw new BadRequestException("LEAVE_HOURS");
-  if (rawReason != null && typeof rawReason !== "string") throw new BadRequestException("INVALID_TEXT");
-  const reason = typeof rawReason === "string" ? rawReason.trim() : "";
-  if (reason.length > 300) throw new BadRequestException("REASON_TOO_LONG");
+  const reason = optionalReason(rawReason);
   const startsAt = typeof rawStart === "string" && ISO_WITH_ZONE.test(rawStart) ? new Date(rawStart) : null;
   if (!startsAt || isNaN(startsAt.getTime())) throw new BadRequestException("INVALID_DATE");
   if (startsAt.getTime() < Date.now()) throw new BadRequestException("LEAVE_IN_PAST");
 
-  const row = await prisma.leaveRequest.create({ data: { technicianId, startsAt, hours, reason: reason || null } });
+  const row = await prisma.leaveRequest.create({ data: { technicianId, startsAt, hours, reason } });
   await writeAudit({ action: "leave.requested", actorId: technicianId, target: row.id, details: { startsAt: startsAt.toISOString(), hours } });
   return toView(row);
 }
@@ -54,6 +64,42 @@ export async function cancel(technicianId: string, id: string) {
   if (count !== 1) throw new ConflictException("NOT_CANCELLABLE");
   await writeAudit({ action: "leave.cancelled", actorId: technicianId, target: id, details: { was: row.status } });
 }
+
+/** The technician asks to end an approved leave that is running; one open request at a time, a rejected one may be asked again. */
+export async function requestEnd(technicianId: string, id: string, body: Record<string, unknown>) {
+  const reason = optionalReason(body?.reason);
+  const row = await prisma.leaveRequest.findFirst({ where: { id, technicianId } });
+  if (!row) throw new NotFoundException("LEAVE_NOT_FOUND"); // also when it belongs to someone else
+  const now = new Date();
+  if (row.status !== "approved" || row.startsAt > now || endOf(row) <= now) throw new ConflictException("NOT_ENDABLE");
+  if (endRequestPending(row)) throw new ConflictException("END_REQUEST_OPEN");
+  const { count } = await prisma.leaveRequest.updateMany({
+    where: { id, technicianId, status: "approved", endedAt: null, OR: [{ endRequestedAt: null }, { endDecision: { not: null } }] },
+    data: { endRequestedAt: now, endRequestReason: reason, endDecision: null, endDecidedBy: null, endDecidedAt: null, endDecisionReason: null },
+  });
+  if (count !== 1) throw new ConflictException("END_REQUEST_OPEN");
+  await writeAudit({ action: "leave.end_requested", actorId: technicianId, target: id });
+}
+
+async function decideEnd(adminId: string, id: string, decision: "approved" | "rejected", endDecisionReason: string | null) {
+  const row = await prisma.leaveRequest.findUnique({ where: { id } });
+  if (!row) throw new NotFoundException("LEAVE_NOT_FOUND");
+  if (!endRequestPending(row)) throw new ConflictException("NO_END_REQUEST");
+  const now = new Date();
+  if (decision === "approved" && endOf(row) <= now) throw new ConflictException("LEAVE_ENDED");
+  const { count } = await prisma.leaveRequest.updateMany({
+    // hours never change, so "startsAt > now - hours" is the natural end still ahead: a leave that runs out meanwhile loses the race
+    where: { id, status: "approved", endedAt: null, endDecision: null, endRequestedAt: { not: null },
+      ...(decision === "approved" ? { startsAt: { gt: new Date(now.getTime() - row.hours * HOUR) } } : {}) },
+    data: { endDecision: decision, endDecidedBy: adminId, endDecidedAt: now, endDecisionReason, ...(decision === "approved" ? { endedAt: now } : {}) },
+  });
+  if (count !== 1) throw new ConflictException("NO_END_REQUEST");
+  await writeAudit({ action: `leave.end_${decision}`, actorId: adminId, target: id });
+}
+
+export const approveEnd = (adminId: string, id: string) => decideEnd(adminId, id, "approved", null);
+
+export const rejectEnd = (adminId: string, id: string, reasonInput: unknown) => decideEnd(adminId, id, "rejected", requireReason(reasonInput));
 
 async function decide(adminId: string, id: string, status: "approved" | "rejected", decisionReason: string | null) {
   const row = await prisma.leaveRequest.findUnique({ where: { id } });
@@ -73,11 +119,11 @@ export async function reject(adminId: string, id: string, reasonInput: unknown) 
   await decide(adminId, id, "rejected", requireReason(reasonInput));
 }
 
-/** Waiting requests first, then by start; each row names the other approved leave that intersects its window. */
+/** Waiting requests (and approved leave with an open end request) first, then by start; each row names the other approved leave that intersects its window. */
 export async function adminList() {
   const rows = await prisma.leaveRequest.findMany({ include: { technician: { select: { id: true, name: true } } }, orderBy: { startsAt: "asc" } });
   const approved = rows.filter((r) => r.status === "approved");
-  const waiting = (r: { status: string }) => (r.status === "pending" ? 0 : 1);
+  const waiting = (r: LeaveRequest) => (r.status === "pending" || endRequestPending(r) ? 0 : 1);
   return rows.sort((a, b) => waiting(a) - waiting(b)).map(({ technician, ...r }) => ({
     ...toView(r), technician,
     overlaps: approved.filter((o) => o.id !== r.id && o.startsAt < endOf(r) && r.startsAt < endOf(o))

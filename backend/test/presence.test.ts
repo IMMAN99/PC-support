@@ -103,4 +103,21 @@ describe("technician presence (S5)", () => {
     assert.equal(await online(), 1);
     assert.equal((await t.agent.get("/api/presence/me")).body.onLeaveUntil, null);
   });
+
+  it("an early end (endedAt) frees the technician at once: heartbeat 200, counted online, onLeaveUntil null", async () => {
+    const t = await approvedTechnician(app, admin, "p6@example.test");
+    const base = await online(); // earlier tests leave technicians online
+    const leave = await prisma.leaveRequest.create({ data: { technicianId: t.userId, startsAt: new Date(Date.now() - 3_600_000), hours: 5, status: "approved" } });
+    assert.equal((await beat(t.agent, true)).status, 409);
+    assert.equal(await online(), base);
+    await prisma.leaveRequest.update({ where: { id: leave.id }, data: { endedAt: new Date(Date.now() - 1000), endDecision: "approved" } });
+    assert.equal((await t.agent.get("/api/presence/me")).body.onLeaveUntil, null);
+    assert.equal((await beat(t.agent, true)).status, 200);
+    assert.equal(await online(), base + 1, "SQL uses the early end");
+    // an end in the future still counts as on leave
+    await prisma.leaveRequest.update({ where: { id: leave.id }, data: { endedAt: new Date(Date.now() + 600_000) } });
+    await prisma.technicianPresence.update({ where: { userId: t.userId }, data: { available: true } });
+    assert.equal(await online(), base);
+    assert.equal((await beat(t.agent, true)).status, 409);
+  });
 });

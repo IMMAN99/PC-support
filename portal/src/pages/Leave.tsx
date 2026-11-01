@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
-import { api, faDate, faDigits } from "../api";
+import { api, faDate, faDigits, faTime, leaveEndMs } from "../api";
 import { LEAVE_ERRORS, LEAVE_STATUS } from "../fa";
 import { ErrorNote, useAction } from "../components/ui";
 
-interface LeaveItem { id: string; startsAt: string; hours: number; reason: string | null; status: string; decisionReason: string | null; createdAt: string }
+interface LeaveItem { id: string; startsAt: string; hours: number; reason: string | null; status: string; decisionReason: string | null; createdAt: string;
+  endRequestedAt: string | null; endRequestReason: string | null; endDecision: "approved" | "rejected" | null; endDecisionReason: string | null; endedAt: string | null }
 const HOURS = Array.from({ length: 10 }, (_, i) => i + 1);
 
 /** Hourly leave: the start is typed in Tehran time; during approved leave the availability switch stays off. */
@@ -14,6 +15,8 @@ export function Leave() {
   const [hours, setHours] = useState("1");
   const [reason, setReason] = useState("");
   const [done, setDone] = useState(false);
+  const [ending, setEnding] = useState<string | null>(null); // the leave whose end-request form is open
+  const [endReason, setEndReason] = useState("");
   const act = useAction();
   const load = useCallback(() => api<LeaveItem[]>("/api/technician/leave").then(setItems).catch((e) => act.setError(e)), []); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { void load(); }, [load]);
@@ -27,6 +30,12 @@ export function Leave() {
     });
   };
   const cancel = (id: string) => act.run(async () => { await api(`/api/technician/leave/${id}/cancel`, { method: "POST", json: {} }); await load(); });
+  const sendEnd = (id: string) => act.run(async () => {
+    const note = endReason.trim();
+    await api(`/api/technician/leave/${id}/end-request`, { method: "POST", json: note ? { reason: note } : {} });
+    setEnding(null); setEndReason(""); await load();
+  });
+  const endable = (l: LeaveItem) => l.status === "approved" && new Date(l.startsAt).getTime() <= Date.now() && leaveEndMs(l) > Date.now() && !(l.endRequestedAt && !l.endDecision);
   const cancellable = (l: LeaveItem) => l.status === "pending" || (l.status === "approved" && new Date(l.startsAt).getTime() > Date.now());
 
   return (
@@ -56,6 +65,16 @@ export function Leave() {
               {l.reason && <span className="muted small"> · {l.reason}</span>}
               {l.decisionReason && <p className="small">دلیل: {l.decisionReason}</p>}
               {cancellable(l) && <> <button type="button" disabled={act.busy} onClick={() => void cancel(l.id)}>لغو</button></>}
+              {l.endedAt && <p className="small">پایان زودتر تأیید شد · تا {faTime(l.endedAt)}</p>}
+              {l.endRequestedAt && !l.endDecision && <p className="small">درخواست پایان مرخصی: در انتظار تأیید</p>}
+              {l.endDecision === "rejected" && <p className="small">درخواست پایان رد شد{l.endDecisionReason && <> · دلیل: {l.endDecisionReason}</>}</p>}
+              {endable(l) && (ending === l.id ? (
+                <div>
+                  <label className="field"><span>دلیل پایان (اختیاری)</span><textarea maxLength={300} value={endReason} onChange={(e) => setEndReason(e.target.value)} /></label>
+                  <button type="button" className="btn-primary" disabled={act.busy} onClick={() => void sendEnd(l.id)}>ارسال</button>{" "}
+                  <button type="button" onClick={() => setEnding(null)}>بستن</button>
+                </div>
+              ) : <> <button type="button" disabled={act.busy} onClick={() => { setEnding(l.id); setEndReason(""); }}>درخواست پایان مرخصی</button></>)}
             </li>
           ))}</ul>
         ))}

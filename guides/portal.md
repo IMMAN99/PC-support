@@ -91,9 +91,9 @@ Sign-in at `/signin` takes **«ایمیل یا نام کاربری»** — eithe
 
 **Admin — «درخواست‌های اصلاح»** (`/admin/change-requests`): open requests first. The detail shows the current value or document next to the new one. «تأیید» applies it (a new name is saved on the account, a new document replaces the old one and the old file is deleted); «رد» needs a reason and deletes the uploaded file. The technician sees the result in «اطلاعات من». Every step is in «گزارش فعالیت».
 
-**Leave — technician «مرخصی»** (`/technician/leave`): date, start time, number of hours (1–10), optional reason (300 characters). **Times are Tehran time.** A request in the past is refused. «لغو» works on a waiting request, or an approved one that has not started. While approved leave is running the technician cannot switch to «در دسترس هستم» and is not counted in the website's online badge.
+**Leave — technician «مرخصی»** (`/technician/leave`): date, start time, number of hours (1–10), optional reason (300 characters). **Times are Tehran time.** A request in the past is refused. «لغو» works on a waiting request, or an approved one that has not started. While approved leave is running the technician cannot switch to «در دسترس هستم» and is not counted in the website's online badge. To finish a running leave early, press «درخواست پایان مرخصی» (optional reason); the page shows «در انتظار تأیید», then «پایان زودتر تأیید شد» with the new end time (the technician can switch to «در دسترس هستم» at once) or «درخواست پایان رد شد» with the reason (it may be asked again).
 
-**Leave — admin «مرخصی‌ها»** (`/admin/leave`): waiting requests first, each with any approved leave of other technicians that overlaps. «تأیید», or «رد» with a reason (required). Both are audited.
+**Leave — admin «مرخصی‌ها»** (`/admin/leave`): waiting requests first, each with any approved leave of other technicians that overlaps. «تأیید», or «رد» with a reason (required). Both are audited. A running leave with an end request is listed with the waiting ones and shows the request (time and reason) with «تأیید پایان» or «رد» (reason required); approving ends the leave at that moment.
 
 ## 4. Useful commands
 

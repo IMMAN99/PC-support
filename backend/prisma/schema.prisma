@@ -154,6 +154,11 @@ enum RequestStatus {
   cancelled
 }
 
+enum LeaveEndDecision {
+  approved
+  rejected
+}
+
 /// Customer support request (S4). Moves are enforced in src/requests/moves.ts.
 /// One active request per technician: partial unique index in the migration (A-25).
 model ServiceRequest {
@@ -402,6 +407,15 @@ model LeaveRequest {
   decidedAt      DateTime?
   decisionReason String?
   createdAt      DateTime    @default(now())
+
+  // Request to end an approved leave early; endedAt is the actual early end (Task 8).
+  endRequestedAt    DateTime?
+  endRequestReason  String?
+  endDecision       LeaveEndDecision?
+  endDecidedBy      String?
+  endDecidedAt      DateTime?
+  endDecisionReason String?
+  endedAt           DateTime?
 
   @@index([technicianId, startsAt])
   @@map("leave_request")
