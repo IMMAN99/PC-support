@@ -87,7 +87,7 @@ describe("technician: leave", () => {
   });
 
   it("every error code the leave routes can answer has its own Persian text", () => {
-    for (const code of ["LEAVE_HOURS", "LEAVE_IN_PAST", "INVALID_DATE", "REASON_TOO_LONG", "REASON_REQUIRED", "LEAVE_NOT_FOUND", "NOT_PENDING", "ON_LEAVE", "NOT_CANCELLABLE", "INVALID_TEXT"]) {
+    for (const code of ["LEAVE_HOURS", "LEAVE_IN_PAST", "INVALID_DATE", "REASON_TOO_LONG", "REASON_REQUIRED", "LEAVE_NOT_FOUND", "NOT_PENDING", "ON_LEAVE", "LEAVE_ENDED", "NOT_CANCELLABLE", "INVALID_TEXT"]) {
       expect(errorText(code), code).not.toBe(errorText("NO_SUCH_CODE"));
     }
     expect(errorText("LEAVE_HOURS")).toBe("مرخصی باید بین ۱ تا ۱۰ ساعت کامل باشد.");
@@ -162,6 +162,16 @@ describe("admin: leave", () => {
     fireEvent.click(within(items[0]).getByRole("button", { name: "تأیید" }));
     await waitFor(() => expect(sent("POST", "/api/admin/leave/r1/approve")).toHaveLength(1));
     await waitFor(() => expect(sent("GET", "/api/admin/leave").length).toBeGreaterThan(2));
+  });
+
+  it("hides «تأیید» for a pending request whose window is over; «رد» stays", async () => {
+    const ended = new Date(Date.now() - 5 * 3_600_000).toISOString();
+    routes["GET /api/admin/leave"] = () => [200, [{ ...ROW, id: "r1", startsAt: ended, hours: 2 }, { ...ROW, id: "r2" }]];
+    show("/admin/leave");
+    const items = await screen.findAllByRole("listitem");
+    expect(within(items[0]).queryByRole("button", { name: "تأیید" })).toBeNull();
+    expect(within(items[0]).getByRole("button", { name: "رد" })).toBeInTheDocument();
+    expect(within(items[1]).getByRole("button", { name: "تأیید" })).toBeInTheDocument();
   });
 
   it("says so when the list is empty", async () => {

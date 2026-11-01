@@ -1,6 +1,7 @@
 import { BadRequestException, Body, Controller, Get, HttpCode, Param, ParseUUIDPipe, Post, Query, Req } from "@nestjs/common";
 import type { Request } from "express";
 import type { RequestStatus, RequestType } from "../generated/prisma/enums.js";
+import { normalizeUsername } from "../auth/username.js";
 import { AdminOnly } from "../auth/admin-only.decorator.js";
 import { config } from "../config.js";
 import { prisma } from "../prisma.js";
@@ -13,11 +14,13 @@ const STATUSES: RequestStatus[] = ["new", "assigned", "in_progress", "waiting_cu
 @AdminOnly()
 export class AdminRequestsController {
   @Get("requests")
-  async list(@Query("status") status?: string, @Query("type") type?: string) {
+  async list(@Query("status") status?: string, @Query("type") type?: string, @Query("customerUsername") customerUsername?: string) {
     if (status && !STATUSES.includes(status as RequestStatus)) throw new BadRequestException("UNKNOWN_STATUS");
     if (type && type !== "remote" && type !== "onsite") throw new BadRequestException("UNKNOWN_TYPE");
     const rows = await prisma.serviceRequest.findMany({
-      where: { ...(status ? { status: status as RequestStatus } : {}), ...(type ? { type: type as RequestType } : {}) },
+      where: { ...(status ? { status: status as RequestStatus } : {}), ...(type ? { type: type as RequestType } : {}),
+        // Usernames are stored normalized; an unknown one matches nothing.
+        ...(customerUsername ? { customer: { is: { username: normalizeUsername(String(customerUsername)) } } } : {}) },
       orderBy: { createdAt: "desc" }, take: 200,
       select: { id: true, code: true, type: true, status: true, category: true, customerName: true, assigneeId: true,
         createdAt: true, updatedAt: true, isSample: true },

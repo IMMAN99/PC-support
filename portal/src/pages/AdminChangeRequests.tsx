@@ -71,10 +71,10 @@ export function AdminChangeRequest() {
         <section className="card">
           <h2>تصمیم</h2>
           {isName && <label className="field"><span>نام جدید</span>
-            <input type="text" minLength={3} maxLength={100} value={newName} onChange={(e) => setNewName(e.target.value)} /></label>}
+            <input type="text" required minLength={3} maxLength={100} value={newName} onChange={(e) => setNewName(e.target.value)} /></label>}
           <div className="row">
-            <button type="button" className="btn-primary" disabled={act.busy} onClick={() => {
-              if (confirm(isName ? "نام تغییر کند؟" : "مدرک جدید جایگزین مدرک فعلی شود؟")) void post("approve", isName ? { newName: newName.trim() } : {});
+            <button type="button" className="btn-primary" disabled={act.busy || (isName && newName.trim().length < 3)} onClick={() => {
+              if (confirm(isName ? `نام به «${newName.trim()}» تغییر کند؟` : "مدرک جدید جایگزین مدرک فعلی شود؟")) void post("approve", isName ? { newName: newName.trim() } : {});
             }}>تأیید</button>
           </div>
           <label className="field" style={{ marginTop: 16 }}><span>دلیل رد (به کارشناس نشان داده می‌شود)</span>

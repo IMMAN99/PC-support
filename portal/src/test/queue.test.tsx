@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 import { TechnicianHome } from "../pages/TechnicianHome";
 
@@ -46,5 +46,28 @@ describe("queue strip", () => {
     QUEUE.appointments = [{ id: "r9", code: "PC-AAA111", appointmentKind: "office", appointmentAt: "2026-10-22T07:30:00Z" }];
     render(<MemoryRouter><TechnicianHome /></MemoryRouter>);
     expect(await screen.findByRole("heading", { name: "نوبت‌های حضوری من" })).toBeInTheDocument();
+  });
+});
+
+describe("availability: leave ends", () => {
+  afterEach(() => vi.useRealTimers());
+  it("re-reads presence when the leave is over, enabling the switch without a reload", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "setInterval", "Date"], now: new Date("2026-01-05T10:00:00Z") });
+    let me = { available: false, onLeaveUntil: "2026-01-05T10:05:00Z" as string | null };
+    const f = vi.fn(async (url: string) => {
+      const u = String(url);
+      if (u.endsWith("/api/presence/me")) return new Response(JSON.stringify(me), { status: 200 });
+      if (u.endsWith("/api/queue")) return new Response(JSON.stringify(QUEUE), { status: 200 });
+      return new Response("{}", { status: 404 });
+    });
+    globalThis.fetch = f as unknown as typeof fetch;
+    render(<MemoryRouter><TechnicianHome /></MemoryRouter>);
+    await act(async () => { await vi.advanceTimersByTimeAsync(10); });
+    expect(screen.getByRole("switch", { name: "در دسترس هستم" })).toBeDisabled();
+    expect(screen.getByText(/در مرخصی هستی/)).toBeInTheDocument();
+    me = { available: false, onLeaveUntil: null };
+    await act(async () => { await vi.advanceTimersByTimeAsync(5 * 60_000 + 1000); });
+    expect(screen.queryByText(/در مرخصی هستی/)).not.toBeInTheDocument();
+    expect(screen.getByRole("switch", { name: "در دسترس هستم" })).toBeEnabled();
   });
 });

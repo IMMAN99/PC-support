@@ -202,8 +202,11 @@ export const auth = betterAuth({
       if (was.value === to) return;
       await writeAudit({ action: CHANGE_AUDIT[ctx.path], actorId: was.userId, target: was.userId, details: { from: was.value, to } });
       if (ctx.path === "/email-otp/change-email" && was.value) {
-        await sendEmail(was.value, "ایمیل حسابت عوض شد",
-          "ایمیل حساب پشتیبان پی‌سی تو عوض شد. اگر این کار را خودت نکردی، همین حالا رمز عبورت را عوض کن و به ما خبر بده.");
+        // The change is done and audited; a failed courtesy notice must not make the answer an error (log without address or code).
+        try {
+          await sendEmail(was.value, "ایمیل حسابت عوض شد",
+            "ایمیل حساب پشتیبان پی‌سی تو عوض شد. اگر این کار را خودت نکردی، همین حالا رمز عبورت را عوض کن و به ما خبر بده.");
+        } catch { console.error("email change notice failed"); }
       }
     }),
   },

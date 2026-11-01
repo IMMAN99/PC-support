@@ -2,6 +2,7 @@ import "./env.js";
 import { after, before, beforeEach, describe, it } from "node:test";
 import assert from "node:assert/strict";
 import type { INestApplication } from "@nestjs/common";
+import { config } from "../src/config.js";
 import { adminWithTotp, approvedTechnician, type Agent, customerAgent, lastOutbox, makeApp, nextMobile, ORIGIN, PASSWORD, prisma, request, resetAll,
   signIn, signUpTechnician, submittedTechnician, verifyContact } from "./helpers.js";
 
@@ -49,6 +50,22 @@ describe("account: email, mobile, password", () => {
     const audit = await prisma.auditLog.findFirstOrThrow({ where: { action: "account.email_changed", actorId: t.user.id } });
     assert.deepEqual(audit.details, { from: t.email, to: NEW_EMAIL });
     assert.doesNotMatch(JSON.stringify(audit.details), new RegExp(code));
+  });
+
+  it("email: a failing notice to the old address does not turn the finished change into an error", async () => {
+    const t = await technician();
+    const code = await requestCode(t.agent);
+    const errors: string[] = [], orig = console.error;
+    console.error = (...a: unknown[]) => { errors.push(a.join(" ")); };
+    config.smtpUrl = "smtp://127.0.0.1:1"; // closed port: only the notice (sent after the change) goes through SMTP
+    try {
+      const ok = await post(t.agent, "/email-otp/change-email", { newEmail: NEW_EMAIL, otp: code });
+      assert.equal(ok.status, 200, JSON.stringify(ok.body));
+    } finally { config.smtpUrl = ""; console.error = orig; }
+    assert.equal((await t.agent.get("/api/me")).body.email, NEW_EMAIL);
+    assert.ok(await prisma.auditLog.findFirst({ where: { action: "account.email_changed", actorId: t.user.id } }));
+    assert.ok(errors.some((e) => e.includes("email change notice failed")), errors.join("|"));
+    assert.ok(!errors.some((e) => e.includes(t.email) || e.includes(code)));
   });
 
   it("email: an expired code is refused", async () => {

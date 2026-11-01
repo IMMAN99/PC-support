@@ -10,12 +10,14 @@ interface Row { id: string; code: string; type: string; status: string; category
 export function AdminRequests() {
   const [status, setStatus] = useState("");
   const [type, setType] = useState("");
+  const [typed, setTyped] = useState("");
+  const [username, setUsername] = useState(""); // the applied filter (Q-T1: find a customer's requests by username)
   const [rows, setRows] = useState<Row[] | null>(null);
   const [error, setError] = useState<unknown>(null);
   useEffect(() => {
-    const qs = new URLSearchParams({ ...(status && { status }), ...(type && { type }) }).toString();
+    const qs = new URLSearchParams({ ...(status && { status }), ...(type && { type }), ...(username && { customerUsername: username }) }).toString();
     api<Row[]>(`/api/admin/requests${qs ? `?${qs}` : ""}`).then(setRows).catch(setError);
-  }, [status, type]);
+  }, [status, type, username]);
   const alerts = rows?.filter((r) => r.unclaimedAlert).length ?? 0;
   return (
     <main>
@@ -27,6 +29,11 @@ export function AdminRequests() {
         <label className="field"><span>نوع</span><select value={type} onChange={(e) => setType(e.target.value)}>
           <option value="">همه</option>{Object.entries(REQUEST_TYPE).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
       </div>
+      <form className="row" onSubmit={(e) => { e.preventDefault(); setUsername(typed.trim()); }}>
+        <label className="field"><span>نام کاربری مشتری</span><input type="text" dir="ltr" value={typed} onChange={(e) => setTyped(e.target.value)} /></label>
+        <button type="submit" className="btn-primary">جستجو</button>
+        {username && <button type="button" onClick={() => { setTyped(""); setUsername(""); }}>پاک کردن</button>}
+      </form>
       <ErrorNote error={error} />
       {rows && (rows.length === 0 ? <p className="muted">موردی نیست.</p> : (
         <div className="card table-wrap"><table className="cards-on-phone">

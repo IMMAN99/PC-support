@@ -56,7 +56,10 @@ export async function cancel(technicianId: string, id: string) {
 }
 
 async function decide(adminId: string, id: string, status: "approved" | "rejected", decisionReason: string | null) {
-  if (!(await prisma.leaveRequest.findUnique({ where: { id }, select: { id: true } }))) throw new NotFoundException("LEAVE_NOT_FOUND");
+  const row = await prisma.leaveRequest.findUnique({ where: { id } });
+  if (!row) throw new NotFoundException("LEAVE_NOT_FOUND");
+  // A window that is already over cannot be granted (rejecting it stays possible); only a still-pending row is checked, so decided ones answer NOT_PENDING.
+  if (status === "approved" && row.status === "pending" && endOf(row).getTime() <= Date.now()) throw new ConflictException("LEAVE_ENDED");
   const { count } = await prisma.leaveRequest.updateMany({
     where: { id, status: "pending" }, data: { status, decidedBy: adminId, decidedAt: new Date(), decisionReason },
   });

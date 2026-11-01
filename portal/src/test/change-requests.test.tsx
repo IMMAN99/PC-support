@@ -59,6 +59,24 @@ describe("technician: change requests", () => {
     await waitFor(() => expect(sent("GET", "/api/technician/account").length).toBeGreaterThan(2)); // list reloaded
   });
 
+  it("before approval: the section is there with only «نام», the list comes from the change-requests route, and the work profile is not shown", async () => {
+    me = { ...TECH, applicationStatus: "contact_unverified" };
+    routes["GET /api/technician/change-requests"] = () => [200, [{ ...CR, id: "c1", subject: "name", newName: "نام تازه", note: "اشتباه تایپی" }]];
+    routes["POST /api/technician/change-requests"] = () => [201, { ...CR }];
+    show("/technician/account");
+    const section = (await screen.findByRole("heading", { name: "درخواست اصلاح" })).closest("section")!;
+    expect(await within(section).findByText("اشتباه تایپی")).toBeInTheDocument();
+    expect(sent("GET", "/api/technician/account")).toHaveLength(0);
+    const subject = within(section).getByLabelText("چه چیزی اصلاح شود؟") as HTMLSelectElement;
+    expect([...subject.options].map((o) => o.value)).toEqual(["name"]);
+    expect(screen.queryByRole("heading", { name: "پروفایل کاری" })).toBeNull();
+    fireEvent.change(within(section).getByLabelText("توضیح"), { target: { value: "x" } });
+    fireEvent.change(within(section).getByLabelText("نام جدید"), { target: { value: "نام دیگر" } });
+    fireEvent.click(within(section).getByRole("button", { name: "ارسال درخواست" }));
+    await screen.findByText("درخواستت ثبت شد.");
+    await waitFor(() => expect(sent("GET", "/api/technician/change-requests").length).toBeGreaterThan(1));
+  });
+
   it("name subject: new name and note go as form fields, file optional", async () => {
     account([]);
     routes["POST /api/technician/change-requests"] = () => [201, { ...CR }];
@@ -151,6 +169,22 @@ describe("admin: change requests", () => {
     fireEvent.click(screen.getByRole("button", { name: "تأیید" }));
     await waitFor(() => expect(sent("POST", "/api/admin/change-requests/r1/approve")).toHaveLength(1));
     expect(sent("POST", "/api/admin/change-requests/r1/approve")[0].body).toEqual({ newName: "سارا محمدی‌نژاد" });
+  });
+
+  it("name request: «تأیید» is disabled for a name under 3 characters, and the confirm shows the name that will be saved", async () => {
+    routes["GET /api/admin/change-requests/r1"] = () => [200, { ...ROW, id: "r1", subject: "name", note: "x", newName: "نام تازه", currentName: "سارا محمدی", currentDocuments: [] }];
+    routes["POST /api/admin/change-requests/r1/approve"] = () => [204];
+    show("/admin/change-requests/r1");
+    const name = await screen.findByLabelText("نام جدید");
+    expect(name).toBeRequired();
+    fireEvent.change(name, { target: { value: "  " } });
+    expect(screen.getByRole("button", { name: "تأیید" })).toBeDisabled();
+    fireEvent.change(name, { target: { value: "ab" } });
+    expect(screen.getByRole("button", { name: "تأیید" })).toBeDisabled();
+    fireEvent.change(name, { target: { value: " نام نهایی " } });
+    const confirm = vi.spyOn(window, "confirm").mockReturnValue(true);
+    fireEvent.click(screen.getByRole("button", { name: "تأیید" }));
+    expect(confirm).toHaveBeenCalledWith("نام به «نام نهایی» تغییر کند؟");
   });
 
   it("document request: links to the new file (new tab) and the current document; «رد» needs a reason", async () => {

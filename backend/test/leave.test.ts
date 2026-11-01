@@ -147,6 +147,18 @@ describe("hourly leave (T-6)", () => {
     assert.equal((await post(admin, `/api/admin/leave/${"00000000-0000-4000-8000-000000000000"}/approve`)).status, 404);
   });
 
+  it("decide: a pending leave whose window already ended cannot be approved (409 LEAVE_ENDED) but can be rejected", async () => {
+    const t = await tech();
+    const ended = await seed(t.userId, new Date(Date.now() - 3 * H), 2, "pending"); // ended an hour ago
+    const running = await seed(t.userId, new Date(Date.now() - H), 2, "pending"); // started, still running
+    const res = await post(admin, `/api/admin/leave/${ended.id}/approve`);
+    assert.equal(res.status, 409);
+    assert.equal(res.body.message, "LEAVE_ENDED");
+    assert.equal((await prisma.leaveRequest.findUniqueOrThrow({ where: { id: ended.id } })).status, "pending");
+    assert.equal((await post(admin, `/api/admin/leave/${running.id}/approve`)).status, 204);
+    assert.equal((await post(admin, `/api/admin/leave/${ended.id}/reject`, { reason: "گذشته است" })).status, 204);
+  });
+
   it("only an admin with TOTP decides; technicians cannot approve their own leave", async () => {
     const t = await tech();
     const id = (await ask(t.agent, { startsAt: iso(H), hours: 1 })).body.id;

@@ -1,4 +1,4 @@
-import { BadRequestException, ConflictException, NotFoundException } from "@nestjs/common";
+import { BadRequestException, ConflictException, ForbiddenException, NotFoundException } from "@nestjs/common";
 import type { DocumentType } from "../generated/prisma/enums.js";
 import type { ChangeRequest } from "../generated/prisma/client.js";
 import { prisma } from "../prisma.js";
@@ -32,6 +32,9 @@ export const listFor = async (userId: string) =>
 export async function create(userId: string, body: Record<string, unknown>, file: Upload | undefined) {
   const subject = body.subject;
   if (typeof subject !== "string" || (subject !== "name" && !DOCUMENT_TYPES.includes(subject as DocumentType))) throw new BadRequestException("UNKNOWN_SUBJECT");
+  if (subject !== "name" && (await prisma.technicianApplication.findUnique({ where: { userId }, select: { status: true } }))?.status !== "approved") {
+    throw new ForbiddenException("NOT_APPROVED"); // documents are replaced only after approval; before it the application form is the place
+  }
   const note = typeof body.note === "string" ? body.note.trim() : "";
   if (!note) throw new BadRequestException("NOTE_REQUIRED");
   if (note.length > 1000) throw new BadRequestException("NOTE_TOO_LONG");
@@ -82,7 +85,7 @@ export async function approve(adminId: string, id: string, typedName: unknown) {
   const row = await openRequest(id);
   const decided = { status: "approved" as const, decidedBy: adminId };
   if (row.subject === "name") {
-    const newName = cleanName(typedName || row.newName);
+    const newName = cleanName(typedName ?? row.newName);
     const user = await prisma.user.findUniqueOrThrow({ where: { id: row.userId }, select: { name: true } });
     await prisma.$transaction(async (tx) => {
       await close(tx, id, decided);

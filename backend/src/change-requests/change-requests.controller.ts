@@ -7,14 +7,17 @@ import { writeAudit } from "../audit/audit.js";
 import { config } from "../config.js";
 import { streamStoredFile } from "../documents/serve.js";
 import { prisma } from "../prisma.js";
-import { ApprovedTechnicianGuard } from "../technicians/approved.guard.js";
+import { TechnicianGuard } from "../technicians/technician.guard.js";
 import * as svc from "./change-requests.service.js";
 
 type AdminReq = Request & { session: { user: { id: string } } };
 
 @Controller("technician/change-requests")
-@UseGuards(ApprovedTechnicianGuard)
+@UseGuards(TechnicianGuard) // name requests are open to applicants; the service keeps document subjects approved-only
 export class TechnicianChangeRequestsController {
+  @Get()
+  list(@Session() s: UserSession) { return svc.listFor(s.user.id); }
+
   @Post()
   @UseInterceptors(FileInterceptor("file", { limits: { fileSize: config.maxDocumentBytes, files: 1 } }))
   create(@Session() s: UserSession, @Body() body: Record<string, unknown> = {}, @UploadedFile() file?: Express.Multer.File) {

@@ -25,6 +25,12 @@ function Availability() {
     const t = setInterval(() => void send(true), 30_000);
     return () => clearInterval(t);
   }, [available, send]);
+  // The leave ends on its own: re-read presence a second after it does, so the switch comes back without a reload.
+  useEffect(() => {
+    if (!leaveUntil) return;
+    const t = setTimeout(() => void loadMe(), Math.max(0, new Date(leaveUntil).getTime() - Date.now()) + 1000);
+    return () => clearTimeout(t);
+  }, [leaveUntil, loadMe]);
   if (available === null && !failed) return null;
   return (
     <section className="switch-card" data-on={!!available} aria-live="polite">

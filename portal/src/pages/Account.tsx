@@ -19,7 +19,7 @@ export function Account() {
       <EmailSection />
       <MobileSection />
       <PasswordSection />
-      {me.role === "technician" && me.applicationStatus === "approved" && <><WorkProfileSection /><ChangeRequestsSection /></>}
+      {me.role === "technician" && (me.applicationStatus === "approved" ? <><WorkProfileSection /><ChangeRequestsSection approved /></> : <ChangeRequestsSection approved={false} />)}
     </main>
   );
 }
@@ -249,8 +249,8 @@ function WorkProfileSection() {
 interface ChangeRequest { id: string; subject: string; note: string; newName: string | null; hasFile: boolean; status: string; reason: string | null; createdAt: string }
 const MAX_BYTES = 10 * 1024 * 1024;
 
-/** Name and document corrections go through an admin (spec §7): one open request per subject, withdraw while open. */
-function ChangeRequestsSection() {
+/** Name and document corrections go through an admin (spec §7): one open request per subject, withdraw while open. Before approval: name only. */
+function ChangeRequestsSection({ approved }: { approved: boolean }) {
   const [items, setItems] = useState<ChangeRequest[] | null>(null);
   const [subject, setSubject] = useState("name");
   const [note, setNote] = useState("");
@@ -259,7 +259,8 @@ function ChangeRequestsSection() {
   const [fileKey, setFileKey] = useState(0);
   const [sent, setSent] = useState(false);
   const act = useAction();
-  const load = () => api<{ changeRequests: ChangeRequest[] }>("/api/technician/account").then((a) => setItems(a.changeRequests), act.setError);
+  const load = () => (approved ? api<{ changeRequests: ChangeRequest[] }>("/api/technician/account").then((a) => a.changeRequests)
+    : api<ChangeRequest[]>("/api/technician/change-requests")).then(setItems, act.setError);
   useEffect(() => { void load(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   async function submit(e: FormEvent) {
     e.preventDefault();
@@ -280,7 +281,7 @@ function ChangeRequestsSection() {
   const withdraw = (id: string) => act.run(async () => { await api(`/api/technician/change-requests/${id}/withdraw`, { method: "POST" }); await load(); });
   return (
     <Card title="درخواست اصلاح">
-      <p className="muted small">نام و مدارکت را فقط مدیر می‌تواند عوض کند. اینجا بنویس چه چیزی اصلاح شود؛ نتیجه همین‌جا نشان داده می‌شود.</p>
+      <p className="muted small">{approved ? "نام و مدارکت" : "نامت"} را فقط مدیر می‌تواند عوض کند. اینجا بنویس چه چیزی اصلاح شود؛ نتیجه همین‌جا نشان داده می‌شود.</p>
       {items && items.length > 0 && <ul style={{ listStyle: "none", padding: 0 }}>{items.map((r) => (
         <li key={r.id}>
           <div className="spread"><strong>{CR_SUBJECT[r.subject] ?? r.subject}</strong><span className={`badge ${r.status === "approved" ? "ok" : r.status === "rejected" ? "bad" : "warn"}`}>{CR_STATUS[r.status]}</span></div>
@@ -292,7 +293,7 @@ function ChangeRequestsSection() {
       <form onSubmit={submit}>
         <label className="field"><span>چه چیزی اصلاح شود؟</span>
           <select value={subject} onChange={(e) => setSubject(e.target.value)}>
-            {Object.entries(CR_SUBJECT).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
+            {Object.entries(CR_SUBJECT).filter(([k]) => approved || k === "name").map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
         {subject === "name" && <label className="field"><span>نام جدید</span>
           <input type="text" required minLength={3} maxLength={100} value={newName} onChange={(e) => setNewName(e.target.value)} /></label>}
         <label className="field"><span>توضیح</span>

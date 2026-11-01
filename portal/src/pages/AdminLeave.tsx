@@ -24,6 +24,7 @@ export function AdminLeave() {
       {rows && (rows.length === 0 ? <p className="muted">درخواستی نیست.</p> : (
         <ul>{rows.map((r) => {
           const reason = (reasons[r.id] ?? "").trim();
+          const over = new Date(r.startsAt).getTime() + r.hours * 3_600_000 <= Date.now(); // the server refuses approving it too
           return (
             <li key={r.id} className="card">
               <div className="spread"><strong>{r.technician.name}</strong><span className={`badge ${r.status === "pending" ? "warn" : r.status === "approved" ? "ok" : ""}`}>{LEAVE_STATUS[r.status] ?? r.status}</span></div>
@@ -32,7 +33,8 @@ export function AdminLeave() {
               {r.overlaps.map((o) => <p key={o.id} className="note warn small">هم‌زمان با مرخصی تأییدشدهٔ {o.technicianName}: {faDate(o.startsAt)} · {faDigits(o.hours)} ساعت</p>)}
               {r.status === "pending" && (
                 <div>
-                  <button type="button" className="btn-primary" disabled={act.busy} onClick={() => void post(r.id, "approve", {})}>تأیید</button>
+                  {over ? <p className="small muted">زمان این مرخصی تمام شده؛ فقط می‌توانی ردش کنی.</p>
+                    : <button type="button" className="btn-primary" disabled={act.busy} onClick={() => void post(r.id, "approve", {})}>تأیید</button>}
                   <label className="field"><span>دلیل رد</span>
                     <input type="text" maxLength={1000} value={reasons[r.id] ?? ""} onChange={(e) => setReasons({ ...reasons, [r.id]: e.target.value })} /></label>
                   <button type="button" className="btn-danger" disabled={act.busy || reason.length < 3} onClick={() => void post(r.id, "reject", { reason })}>رد</button>

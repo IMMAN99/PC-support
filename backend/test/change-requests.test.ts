@@ -5,7 +5,7 @@ import { existsSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import type { INestApplication } from "@nestjs/common";
 import { config } from "../src/config.js";
-import { adminWithTotp, approvedTechnician, createAdmin, fixture, makeApp, ORIGIN, PASSWORD, prisma, resetAll, signIn, signUpTechnician,
+import { adminWithTotp, approvedTechnician, createAdmin, customerAgent, fixture, makeApp, ORIGIN, PASSWORD, prisma, resetAll, signIn, signUpTechnician,
   type Agent } from "./helpers.js";
 
 describe("change requests", () => {
@@ -75,9 +75,36 @@ describe("change requests", () => {
     assert.equal((await send(t.agent, { subject: "name", note: "دوباره", newName: "نام دیگر" })).status, 409);
   });
 
-  it("only approved technicians can send", async () => {
+  it("before approval: name requests only (create, list, withdraw, admin approves); document subjects → 403 NOT_APPROVED", async () => {
     const pending = await signUpTechnician(app, "pend@example.test");
-    assert.equal((await send(pending, { subject: "name", note: "x", newName: "نام تازه" })).status, 403);
+    const list = async () => (await pending.get("/api/technician/change-requests")).body as { id: string; status: string; subject: string }[];
+    assert.deepEqual(await list(), []);
+
+    const doc = await send(pending, { subject: "national_id", note: "x", file: jpg() });
+    assert.equal(doc.status, 403);
+    assert.equal(doc.body.message, "NOT_APPROVED");
+    assert.equal(await prisma.changeRequest.count(), 0);
+
+    const made = await send(pending, { subject: "name", note: "اشتباه تایپی", newName: "نام تازه" });
+    assert.equal(made.status, 201, JSON.stringify(made.body));
+    assert.deepEqual((await list()).map((r) => [r.id, r.status, r.subject]), [[made.body.id, "open", "name"]]);
+    assert.equal((await send(pending, { subject: "name", note: "دوباره", newName: "نام دیگر" })).status, 409);
+    assert.equal((await post(pending, `/api/technician/change-requests/${made.body.id}/withdraw`)).status, 204);
+    assert.equal((await list())[0].status, "withdrawn");
+    assert.equal((await pending.get("/api/technician/account")).status, 403, "the account route stays approved-only");
+
+    const again = await send(pending, { subject: "name", note: "اشتباه تایپی", newName: "نام اصلاح‌شده" });
+    assert.equal((await post(admin, `/api/admin/change-requests/${again.body.id}/approve`)).status, 204);
+    const user = await prisma.user.findUniqueOrThrow({ where: { email: "pend@example.test" } });
+    assert.equal(user.name, "نام اصلاح‌شده");
+  });
+
+  it("the change-request routes are for technicians only (customer and admin refused)", async () => {
+    const c = await customerAgent(app);
+    for (const agent of [c.agent, admin]) {
+      assert.equal((await agent.get("/api/technician/change-requests")).status, 403);
+      assert.equal((await send(agent, { subject: "name", note: "x", newName: "نام تازه" })).status, 403);
+    }
   });
 
   it("withdraw: own open request → 204 and the file is gone; others' → 404; decided → 409", async () => {
@@ -154,9 +181,11 @@ describe("change requests", () => {
   it("approve name with a bad typed name is refused and nothing changes", async () => {
     const t = await tech();
     const id = (await send(t.agent, { subject: "name", note: "x", newName: "نام درخواستی" })).body.id;
-    const res = await post(admin, `/api/admin/change-requests/${id}/approve`, { newName: "ab" });
-    assert.equal(res.status, 400);
-    assert.equal(res.body.message, "INVALID_NAME");
+    for (const newName of ["ab", "", "   ", "x".repeat(101)]) { // a present but empty/short name must not fall back to the request's
+      const res = await post(admin, `/api/admin/change-requests/${id}/approve`, { newName });
+      assert.equal(res.status, 400, JSON.stringify(newName));
+      assert.equal(res.body.message, "INVALID_NAME");
+    }
     assert.equal((await prisma.changeRequest.findUniqueOrThrow({ where: { id } })).status, "open");
   });
 
