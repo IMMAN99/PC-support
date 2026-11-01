@@ -10,8 +10,7 @@ import { REQUESTABLE_ITEMS } from "../applications/rules.js";
 import { missingForSubmit } from "../applications/applicant.service.js";
 import { Prisma } from "../generated/prisma/client.js";
 import { searchPage } from "../search/engine.js";
-import { recordSearch } from "../search/metrics.js";
-import { codePointLength, validateQuery } from "../search/normalize.js";
+import { orderedByIds, runSearch } from "../search/run.js";
 
 type AdminReq = Request & { session: { user: { id: string } } };
 const STATUSES: ApplicationStatus[] = ["contact_unverified", "draft", "submitted", "under_review", "info_requested", "approved", "rejected", "suspended", "revoked", "withdrawn"];
@@ -46,36 +45,20 @@ export class AdminApplicationsController {
   /** S-2 (spec Part S): same rows as `list` (every application, joined to its user); the query travels in the body and is never logged. */
   @Post("applications/search")
   @HttpCode(200)
-  async search(@Body() body: unknown) {
-    const t0 = performance.now();
-    const b = (body && typeof body === "object" ? body : {}) as Record<string, unknown>;
-    const metric = { list: "applications" as const, mode: "none" as "exact" | "typo" | "all" | "none", words: 0, queryLength: 0, digitsOnly: false,
-      results: 0, page: b.cursor == null ? 1 : 2, latencyMs: 0, status: 200 };
-    try {
-      const { q, status, cursor } = b;
-      if (q != null && typeof q !== "string") throw new BadRequestException("BAD_QUERY");
-      if (cursor != null && (typeof cursor !== "string" || !cursor)) throw new BadRequestException("BAD_CURSOR");
-      if (status && !STATUSES.includes(status as ApplicationStatus)) throw new BadRequestException("UNKNOWN_STATUS");
-      if (typeof q === "string") metric.queryLength = codePointLength(q);
-      const words = typeof q === "string" ? validateQuery(q) : null;
-      if (words) Object.assign(metric, { words: words.length, digitsOnly: /^[0-9]+$/.test(words.join("")) });
+  search(@Body() body: unknown) {
+    return runSearch("applications", body, async ({ b, words, cursor }) => {
+      const { status } = b;
       const page = await searchPage(
         { from: Prisma.sql`technician_application a JOIN "user" u ON u.id = a."userId"`, text: Prisma.sql`u."searchText"`,
           createdAt: Prisma.sql`a."createdAt"`, id: Prisma.sql`a.id`,
           where: status ? [Prisma.sql`a.status = ${status}::"ApplicationStatus"`] : [] },
-        words, (cursor as string | undefined) ?? null, (b.limit ?? 50) as number, { status: status ? String(status) : undefined });
+        words, cursor, (b.limit ?? 50) as number, { status: status ? String(status) : undefined });
       const rows = await prisma.technicianApplication.findMany({ where: { id: { in: page.ids } } });
-      const byId = new Map(rows.map((r) => [r.id, r]));
-      // A row deleted between the two queries is simply left out.
-      const items = await withApplicants(page.ids.flatMap((id) => byId.get(id) ?? []));
-      Object.assign(metric, { mode: page.mode, results: items.length });
-      return { items, nextCursor: page.nextCursor, total: page.total, mode: page.mode };
-    } catch (e) {
-      metric.status = e instanceof BadRequestException ? 400 : 500;
-      throw e;
-    } finally {
-      recordSearch({ ...metric, latencyMs: performance.now() - t0 });
-    }
+      const items = await withApplicants(orderedByIds(page.ids, rows));
+      return { mode: page.mode, results: items.length, response: { items, nextCursor: page.nextCursor, total: page.total, mode: page.mode } };
+    }, { validate: ({ status }) => {
+      if (status && !STATUSES.includes(status as ApplicationStatus)) throw new BadRequestException("UNKNOWN_STATUS");
+    } });
   }
 
   @Get("applications/:id")
