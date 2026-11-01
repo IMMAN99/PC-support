@@ -58,11 +58,17 @@ async function plan(words: string[], typo: boolean): Promise<string> {
   });
 }
 
-// §7 fixture: 20 Persian surnames (already in search_key form), 5 deterministic typos each.
+// §7 fixture: 20 Persian surnames, 5 deterministic typos each. Rows and queries go through normalisation like real data:
+// search_fx stores search_key(raw text) (the SQL function the triggers use) and each typo query goes through validateQuery.
 const SURNAMES = ["محمدی", "کریمی", "حسینی", "رضایی", "احمدی", "موسوی", "جعفری", "صادقی", "رحیمی", "هاشمی",
   "نوروزی", "قاسمی", "کاظمی", "یوسفی", "ابراهیمی", "اسماعیلی", "سلیمانی", "مرادی", "عباسی", "شریفی"];
 const FIRST = ["سارا", "مهرنوش", "علی", "رضا", "مریم", "زهرا", "حسین", "فاطمه", "امیر", "نیلوفر",
   "پریسا", "بهرام", "کامران", "شیرین", "داوود", "لیلا", "مهدی", "نرگس", "پویا", "ترانه"];
+// About 20 % stored with Arabic «ي/ك» (as in the §7 probe): every row of the surnames with i % 5 === 1, and the first name
+// of every fifth row; mobiles partly in Persian or Arabic-Indic digits. The fourth typo of every name (k === 3) is typed in
+// Arabic letters. If normalisation stops folding these, those cases stop matching and the found share drops.
+const arabic = (s: string) => s.replace(/ی/g, "ي").replace(/ک/g, "ك");
+const STORED_SURNAMES = SURNAMES.map((s, i) => (i % 5 === 1 ? arabic(s) : s));
 // Edit k of name i: delete, replace, swap, delete, replace, at positions spread over the word ((i + 2k) mod length).
 function typos(word: string, i: number): string[] {
   const c = [...word];
@@ -83,12 +89,16 @@ describe("search engine (spec §6–§8b, §15)", () => {
       await prisma.$executeRawUnsafe(`CREATE TABLE ${t} (id uuid PRIMARY KEY, "createdAt" timestamp(3) NOT NULL, "searchText" text NOT NULL)`);
       await prisma.$executeRawUnsafe(`CREATE INDEX ${t}_trgm ON ${t} USING gin ("searchText" gin_trgm_ops)`);
     }
-    // 20 000 rows: first name × surname × mobile, newest first by g.
+    // 20 000 rows: first name × surname × mobile, newest first by g; searchText = search_key(raw), as the triggers write it.
     await prisma.$executeRaw`
+      WITH r AS (
+        SELECT g, (${FIRST}::text[])[1 + g % 20] AS f, (${STORED_SURNAMES}::text[])[1 + (g / 20) % 20] AS s, '0912' || lpad(g::text, 7, '0') AS m
+        FROM generate_series(1, 20000) g)
       INSERT INTO search_fx (id, "createdAt", "searchText")
       SELECT gen_random_uuid(), timestamp '2026-06-01' - g * interval '1 minute',
-             (${FIRST}::text[])[1 + g % 20] || ' ' || (${SURNAMES}::text[])[1 + (g / 20) % 20] || ' 0912' || lpad(g::text, 7, '0')
-      FROM generate_series(1, 20000) g`;
+             search_key(CASE WHEN g % 5 = 0 THEN translate(f, 'یک', 'يك') ELSE f END || ' ' || s || ' ' ||
+               CASE g % 10 WHEN 2 THEN translate(m, '0123456789', '۰۱۲۳۴۵۶۷۸۹') WHEN 7 THEN translate(m, '0123456789', '٠١٢٣٤٥٦٧٨٩') ELSE m END)
+      FROM r`;
     await prisma.$executeRawUnsafe(`ANALYZE search_fx`);
   });
   beforeEach(async () => { await prisma.$executeRawUnsafe(`TRUNCATE search_t`); });
@@ -254,15 +264,23 @@ describe("search engine (spec §6–§8b, §15)", () => {
 
   describe("typo threshold fixture (§7)", () => {
     it(`finds at least 75 % of 100 Persian typos at threshold ${TYPO_THRESHOLD}`, async (t) => {
-      const cases = SURNAMES.flatMap((name, i) => typos(name, i).map((typo) => ({ name, typo })));
+      const cases = SURNAMES.flatMap((name, i) => typos(name, i).map((typo, k) => ({ name, typo: k === 3 ? arabic(typo) : typo })));
       assert.equal(cases.length, 100);
-      for (const c of cases) assert.notEqual(c.typo, c.name);
+      for (const c of cases) assert.notEqual(searchKey(c.typo), c.name);
+      // The seeded rows were normalised: no Arabic letters or non-Latin digits left, Arabic-stored surnames found in Persian form.
+      const [norm] = await prisma.$queryRaw<{ odd: number; karimi: number }[]>`
+        SELECT count(*) FILTER (WHERE "searchText" ~ '[يك۰-۹٠-٩]')::int AS odd, count(*) FILTER (WHERE "searchText" LIKE '%کریمی%')::int AS karimi FROM search_fx`;
+      assert.deepEqual(norm, { odd: 0, karimi: 1000 });
+      assert.ok(cases.some((c) => c.typo !== searchKey(c.typo)));
+      // Measured 2026-11-01: 77 % (margin 2 cases). The generator is fixed and deterministic; never tune it to pass.
       let found = 0;
       await prisma.$transaction(async (tx) => {
         await tx.$executeRawUnsafe(`SET LOCAL pg_trgm.word_similarity_threshold = ${TYPO_THRESHOLD}`);
         for (const c of cases) {
+          const [word, ...rest] = validateQuery(c.typo);
+          assert.equal(rest.length, 0);
           const [r] = await tx.$queryRaw<{ ok: boolean }[]>`
-            SELECT EXISTS (SELECT 1 FROM search_fx WHERE ${c.typo} <% "searchText" AND ${likeCondition(Prisma.sql`"searchText"`, c.name)}) AS ok`;
+            SELECT EXISTS (SELECT 1 FROM search_fx WHERE ${word} <% "searchText" AND ${likeCondition(Prisma.sql`"searchText"`, c.name)}) AS ok`;
           if (r.ok) found++;
         }
       }, { timeout: 60_000 });
