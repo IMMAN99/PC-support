@@ -38,17 +38,17 @@ export function AdminRequests() {
         <label className="field"><span>نوع</span><select value={type} onChange={(e) => url.set("type", e.target.value)}>
           <option value="">همه</option>{Object.entries(REQUEST_TYPE).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
       </div>
-      <SearchBox value={s.query} onChange={s.setQuery} onClear={s.clear} state={s.state} limitError={s.limitError} total={s.total} mode={s.mode} onRetry={s.retry} />
+      <SearchBox value={s.query} onChange={s.setQuery} onClear={s.clear} state={s.state} limitError={s.limitError} total={s.total} mode={s.mode} onRetry={s.retry} errorMessage={s.errorMessage} />
       {s.state === "idle" && s.items.length === 0 && <p className="muted">موردی نیست.</p>}
       {s.items.length > 0 && (
         <SearchResults busy={s.state === "loading"} hasMore={s.hasMore} onMore={s.loadMore}><table className="cards-on-phone">
           <thead><tr><th>کد</th><th>نوع</th><th>موضوع</th><th>مشتری</th><th>وضعیت</th><th>کارشناس</th><th>ثبت</th></tr></thead>
           <tbody>{s.items.map((r) => <tr key={r.id}>
             <td data-label="کد"><Link to={`/admin/requests/${r.id}`} className="mono"><Highlight text={r.code} words={hl} /></Link>{r.isSample && <div><span className="badge warn">{SAMPLE_LABEL}</span></div>}</td>
-            <td data-label="نوع">{REQUEST_TYPE[r.type]}</td><td data-label="موضوع"><Highlight text={r.category} words={hl} /></td>
+            <td data-label="نوع">{REQUEST_TYPE[r.type]}</td><td data-label="موضوع">{r.category}</td>
             <td data-label="مشتری">{r.customerName ? <Highlight text={r.customerName} words={hl} /> : "—"}</td>
             <td data-label="وضعیت">{REQUEST_STATUS[r.status]}{r.unclaimedAlert && <div><span className="badge bad">بیش از ۱۵ دقیقه</span></div>}</td>
-            <td data-label="کارشناس">{r.assignee ? <Highlight text={r.assignee.name} words={hl} /> : "—"}</td><td data-label="ثبت">{faDate(r.createdAt)}</td>
+            <td data-label="کارشناس">{r.assignee ? r.assignee.name : "—"}</td><td data-label="ثبت">{faDate(r.createdAt)}</td>
           </tr>)}</tbody>
         </table></SearchResults>
       )}

@@ -207,7 +207,7 @@ function Harness({ filters = {} }: { filters?: Record<string, string> }) {
   return (
     <>
       <SearchBox value={s.query} onChange={s.setQuery} onClear={s.clear} state={s.state} limitError={s.limitError}
-        total={s.total} mode={s.mode} onRetry={s.retry} />
+        total={s.total} mode={s.mode} onRetry={s.retry} errorMessage={s.errorMessage} />
       <ul>{s.items.map((r) => <li key={r.id}>{r.name}</li>)}</ul>
       {s.hasMore && <button type="button" onClick={s.loadMore}>بیشتر</button>}
     </>
@@ -376,6 +376,19 @@ describe("useServerSearch", () => {
     expect(screen.getByText("a")).toBeInTheDocument();
   });
 
+  it("a 400 shows its own text and no «دوباره»; a 500 keeps the retry (M5)", async () => {
+    let failing: Response | null = fail(400, "BAD_DATE");
+    mockFetch(() => failing ?? ok([{ id: "1", name: "a" }]));
+    render(<Harness />);
+    expect(await screen.findByText("تاریخ درست نیست.")).toBeInTheDocument();
+    expect(screen.queryByText("جستجو انجام نشد؛ دوباره امتحان کن.")).toBeNull();
+    expect(screen.queryByRole("button", { name: "دوباره" })).toBeNull();
+    failing = fail(500, "X");
+    fireEvent.change(screen.getByRole("searchbox", { name: "جستجو" }), { target: { value: "سارا" } });
+    expect(await screen.findByRole("button", { name: "دوباره" })).toBeInTheDocument();
+    expect(screen.queryByText("تاریخ درست نیست.")).toBeNull();
+  });
+
   it("errorStatus carries the ApiError status of a failure and is cleared by the next success (T8-a)", async () => {
     let status = 401;
     mockFetch(() => (status ? fail(status, "UNAUTHORIZED") : ok([{ id: "1", name: "a" }])));
@@ -435,6 +448,16 @@ describe("useServerSearch", () => {
 
 describe("<SearchBox>", () => {
   const base = { value: "سارا", onChange: () => {}, onClear: () => {}, limitError: undefined };
+  it.each(["912", "۹۱۲"])("a too-short all-digits query %s shows the digits text (M3)", (value) => {
+    render(<SearchBox {...base} value={value} state="too-short" total={null} mode="all" />);
+    expect(screen.getByText("حداقل ۲ حرف بنویس؛ برای شماره دست‌کم ۴ رقم.")).toBeInTheDocument();
+  });
+
+  it("a too-short non-digit query keeps the two-letter text", () => {
+    render(<SearchBox {...base} value="س" state="too-short" total={null} mode="all" />);
+    expect(screen.getByText("حداقل ۲ حرف بنویس")).toBeInTheDocument();
+  });
+
   it("result line «۱۲۳ نتیجه»", () => {
     render(<SearchBox {...base} state="ready" total={123} mode="exact" />);
     expect(screen.getByText("۱۲۳ نتیجه")).toBeInTheDocument();

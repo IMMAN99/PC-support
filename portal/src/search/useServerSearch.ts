@@ -27,6 +27,7 @@ export function useServerSearch<Row extends { id: string }>(endpoint: string, fi
   const [page, setPage] = useState<SearchPage<Row>>({ items: [], nextCursor: null, total: null, mode: "all" });
   const [status, setStatus] = useState<"loading" | "done" | "error">("loading");
   const [errorStatus, setErrorStatus] = useState<number | null>(null);
+  const [errorCode, setErrorCode] = useState<string | null>(null); // set for a 400 only
   const seq = useRef(0); // latest-request-wins: an answer whose number is not current is dropped
   const lastCursor = useRef<string | null>(null);
 
@@ -43,6 +44,7 @@ export function useServerSearch<Row extends { id: string }>(endpoint: string, fi
     lastCursor.current = cursor;
     setStatus("loading");
     setErrorStatus(null);
+    setErrorCode(null);
     try {
       const r = await api<SearchPage<Row>>(endpoint, { method: "POST", json: { ...JSON.parse(bodyKey), cursor: cursor ?? undefined, limit: 50 } });
       if (id !== seq.current) return;
@@ -57,6 +59,7 @@ export function useServerSearch<Row extends { id: string }>(endpoint: string, fi
       // A cursor from before a redeploy or for other filters: start again from page 1 without an error.
       if (cursor !== null && e instanceof ApiError && (e.code === "BAD_CURSOR" || e.code === "CURSOR_MISMATCH")) return void load(null);
       setErrorStatus(e instanceof ApiError ? e.status : null);
+      setErrorCode(e instanceof ApiError && e.status === 400 ? e.code : null); // a bad filter or query: retrying the same request cannot help
       setStatus("error"); // 401 included: an expired session is an error, never "nothing found"
     }
   }, [endpoint, bodyKey]);
@@ -89,6 +92,7 @@ export function useServerSearch<Row extends { id: string }>(endpoint: string, fi
     /** The words of the query whose results are shown (for highlighting). */
     words: q ? q.split(" ") : [],
     items: page.items, total: page.total, mode: page.mode, state, errorStatus,
+    errorMessage: errorCode ? errorText(errorCode, 400) : undefined,
     limitError: state === "limit" && blocked ? errorText(blocked) : undefined,
     loadMore: () => { if (page.nextCursor && status !== "loading") void load(page.nextCursor); },
     hasMore: page.nextCursor !== null,

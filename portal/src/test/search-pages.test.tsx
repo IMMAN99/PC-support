@@ -73,6 +73,18 @@ describe("S-1 admin requests", () => {
     expect(container.querySelector("mark")).toBeNull();
   });
 
+  it("marks only searched columns: code and customer, never the topic or the technician", async () => {
+    mockFetch(() => json({ items: [req()], nextCursor: null, total: 1, mode: "exact" }));
+    const { container } = at(<AdminRequests />);
+    await screen.findByText("PC-ABC123");
+    typeInto("جستجو", "شبکه علی");
+    await waitFor(() => expect(posts(REQ).at(-1)).toEqual({ q: "شبکه علی", limit: 50 }));
+    await screen.findByText("۱ نتیجه");
+    expect(container.querySelector("mark")).toBeNull();
+    typeInto("جستجو", "کریمی");
+    await waitFor(() => expect(container.querySelector("mark")).toHaveTextContent("کریمی"));
+  });
+
   it("«بیشتر» loads the next page with its cursor and appends", async () => {
     mockFetch((_u, b) => b.cursor
       ? json({ items: [req({ id: "r2", code: "PC-NEXT22" })], nextCursor: null, total: null, mode: "all" })
@@ -193,12 +205,25 @@ describe("S-3 activity log", () => {
     expect(sessionStorage.getItem("pp-search:audit-person")).toBeNull();
   });
 
-  it("a pasted id or its first 8 characters that matches nobody by name filters directly", async () => {
+  it("a pasted full id that matches nobody by name filters directly", async () => {
     mockFetch((u, b) => u === PEOPLE ? json([]) : handler([row()])(u));
     at(<AdminAudit />);
     await screen.findByRole("table");
-    typeInto("شخص", "u1abcdef");
-    await waitFor(() => expect(posts(AUD).at(-1)).toEqual({ person: "u1abcdef", limit: 50 }));
+    const id = "3mnMglOnHbMnLpTRCAdqwP11jiWFl5rn"; // Better Auth ids: 32 letters and digits
+    typeInto("شخص", id);
+    await waitFor(() => expect(posts(AUD).at(-1)).toEqual({ person: id, limit: 50 }));
+  });
+
+  it("unmatched text that merely looks like an id (a username) sets no filter; «فیلتر با شناسه» does it on request", async () => {
+    mockFetch((u, b) => u === PEOPLE ? json([]) : handler([row()])(u));
+    at(<AdminAudit />);
+    await screen.findByRole("table");
+    typeInto("شخص", "karimi99");
+    expect(await screen.findByText("چیزی پیدا نشد")).toBeInTheDocument();
+    expect(screen.getByLabelText("شخص")).toHaveValue("karimi99");
+    expect(posts(AUD).every((b) => !("person" in b))).toBe(true);
+    fireEvent.click(screen.getByRole("button", { name: "فیلتر با شناسه" }));
+    await waitFor(() => expect(posts(AUD).at(-1)).toEqual({ person: "karimi99", limit: 50 }));
   });
 
   it("action, from and to are URL filters and go into the body", async () => {

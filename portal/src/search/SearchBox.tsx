@@ -1,4 +1,6 @@
 import { faDigits } from "../api";
+import { errorText } from "../fa";
+import { searchWords } from "./normalize";
 import type { SearchMode, SearchState } from "./useServerSearch";
 
 interface Props {
@@ -10,10 +12,12 @@ interface Props {
   total: number | null;
   mode: SearchMode;
   onRetry?: () => void;
+  /** A 400 from the server: its own text replaces the generic error and the retry button (a retry cannot help). */
+  errorMessage?: string;
 }
 
 /** Search box with its status line (spec §12). No maxLength: pasted text is never cut; limits show as a message (§6). */
-export function SearchBox({ value, onChange, onClear, state, limitError, total, mode, onRetry }: Props) {
+export function SearchBox({ value, onChange, onClear, state, limitError, total, mode, onRetry, errorMessage }: Props) {
   return (
     <div className="search">
       <div className="row">
@@ -22,7 +26,7 @@ export function SearchBox({ value, onChange, onClear, state, limitError, total, 
         {value && <button type="button" onClick={onClear}>پاک کردن</button>}
       </div>
       <div className="muted small" aria-live="polite">
-        {state === "too-short" && <p>حداقل ۲ حرف بنویس</p>}
+        {state === "too-short" && <p>{/^[0-9]+$/.test(searchWords(value).join(" ")) ? errorText("TOO_SHORT") : "حداقل ۲ حرف بنویس"}</p>}
         {state === "limit" && <p>{limitError}</p>}
         {state === "loading" && <p>در حال جستجو…</p>}
         {state === "empty" && <p>چیزی پیدا نشد</p>}
@@ -31,8 +35,8 @@ export function SearchBox({ value, onChange, onClear, state, limitError, total, 
       </div>
       {state === "error" && (
         <div className="note bad row" role="alert">
-          <span>جستجو انجام نشد؛ دوباره امتحان کن.</span>
-          {onRetry && <button type="button" onClick={onRetry}>دوباره</button>}
+          <span>{errorMessage ?? "جستجو انجام نشد؛ دوباره امتحان کن."}</span>
+          {onRetry && !errorMessage && <button type="button" onClick={onRetry}>دوباره</button>}
         </div>
       )}
     </div>
