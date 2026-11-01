@@ -41,6 +41,7 @@ export function searchWords(raw: string): string[] {
 
 /** §6 pipeline with its limits; returns the words or throws 400 with the error code. */
 export function validateQuery(raw: string): string[] {
+  if (raw.includes("\u0000")) throw new BadRequestException("BAD_QUERY"); // valid JSON, but PostgreSQL text cannot hold it (would be a 500)
   if (codePointLength(trimSearchWhitespace(raw)) > 100) throw new BadRequestException("QUERY_TOO_LONG");
   const words = searchWords(raw);
   if (!words.length) throw new BadRequestException("EMPTY_QUERY");

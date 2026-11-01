@@ -221,6 +221,9 @@ describe("admin activity-log search (S-3)", () => {
     assert.equal(await msg({ to: "20010305" }), "BAD_DATE");
     assert.equal(await msg({ from: "2001-03-06", to: "2001-03-05" }), "BAD_DATE");
     assert.equal(await msg({ action: 5 }), "BAD_ACTION");
+    const nul = String.fromCharCode(0);
+    assert.equal(await msg({ person: "abcdefgh" + nul }), "BAD_PERSON");
+    assert.equal(await msg({ action: "request" + nul }), "BAD_ACTION");
     assert.equal(await msg({ action: "a".repeat(101) }), "BAD_ACTION");
     assert.equal(await msg({ cursor: "" }), "BAD_CURSOR");
     assert.equal(await msg({ cursor: "nope" }), "BAD_CURSOR");

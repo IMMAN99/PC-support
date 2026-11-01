@@ -58,8 +58,8 @@ export class AuditController {
       });
       return { mode: page.mode, results: items.length, response: { items, nextCursor: page.nextCursor, total: page.total, mode: page.mode } };
     }, { validate: ({ person, action, from, to }) => {
-      if (set(person) && (typeof person !== "string" || person.length < 8 || person.length > 64)) throw new BadRequestException("BAD_PERSON");
-      if (set(action) && (typeof action !== "string" || action.length > 100)) throw new BadRequestException("BAD_ACTION");
+      if (set(person) && (typeof person !== "string" || person.length < 8 || person.length > 64 || person.includes("\u0000"))) throw new BadRequestException("BAD_PERSON");
+      if (set(action) && (typeof action !== "string" || action.length > 100 || action.includes("\u0000"))) throw new BadRequestException("BAD_ACTION");
       const f = set(from) ? tehranDayStart(from) : null;
       const t = set(to) ? tehranDayStart(to) : null;
       if (f && t && f > t) throw new BadRequestException("BAD_DATE");

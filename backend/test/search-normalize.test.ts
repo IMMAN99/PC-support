@@ -35,6 +35,11 @@ describe("search normalisation", () => {
     }
   });
 
+  it("validateQuery refuses a NUL character (PostgreSQL cannot store it) as BAD_QUERY", () => {
+    const nul = String.fromCharCode(0);
+    for (const q of [nul, "sara" + nul, nul + "sara", "sa" + nul + "ra"]) assert.equal(code(q), "BAD_QUERY");
+  });
+
   it("validateQuery limits", () => {
     const N = "\u0085";
     assert.deepEqual(validateQuery(N + "سارا" + N), ["سارا"]);
