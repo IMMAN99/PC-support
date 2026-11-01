@@ -13,7 +13,7 @@ Uses only synthetic documents. Run from the repository root:  python3 tools/port
 import argparse, base64, hashlib, hmac, os, struct, subprocess, sys, time
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
-from urllib.parse import parse_qs, urlparse
+from urllib.parse import parse_qs, unquote, urlparse
 
 ROOT = Path(__file__).resolve().parent.parent
 PORTAL = "http://127.0.0.1:5173"
@@ -351,6 +351,25 @@ def main():
         admin.goto(f"{PORTAL}/admin/requests")
         expect(admin.get_by_role("link", name=code)).to_be_visible()
         shot(admin, "09-admin-requests")
+
+        # ---- S: admin request search — part of the name (match is marked), then the mobile's last digits (Latin and Persian)
+        box = admin.get_by_role("searchbox", name="جستجو")
+        mine = admin.locator("tr", has_text=code)
+        box.fill("آزمایشی دود")
+        expect(mine).to_be_visible()
+        expect(mine.locator("mark").first).to_be_visible()
+        for q in (cust_mobile[-7:], "".join("۰۱۲۳۴۵۶۷۸۹"[int(c)] for c in cust_mobile[-7:])):
+            box.fill(q)
+            expect(mine).to_be_visible()   # the mobile is not shown in the table, so no <mark> is expected here
+        box.fill("آزمایشی دود")
+        expect(mine.locator("mark").first).to_be_visible()
+        # query text lives only in this tab's sessionStorage, never in the address
+        shown = unquote(admin.url)
+        assert "آزمایشی" not in shown and cust_mobile[-7:] not in shown and "q=" not in shown, shown
+        assert any(k.startswith("pp-search:") for k in admin.evaluate("Object.keys(sessionStorage)"))
+        shot(admin, "09-admin-requests-search"); axe_scan(admin, "admin/requests (search)")
+        admin.get_by_role("button", name="پاک کردن").click()
+        expect(box).to_have_value("")
 
         # ---- B: a second request from the panel needs no code; info page; the portal's own code sign-in
         sent_before = len(sms_codes(cust_mobile))

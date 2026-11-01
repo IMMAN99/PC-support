@@ -95,6 +95,17 @@ Sign-in at `/signin` takes **«ایمیل یا نام کاربری»** — eithe
 
 **Leave — admin «مرخصی‌ها»** (`/admin/leave`): waiting requests first, each with any approved leave of other technicians that overlaps. «تأیید», or «رد» with a reason (required). Both are audited. A running leave with an end request is listed with the waiting ones and shows the request (time and reason) with «تأیید پایان» or «رد» (reason required); approving ends the leave at that moment.
 
+## 3e. Search (Part S)
+
+Search boxes (placeholder «جستجو…») are on the admin lists «درخواست‌های مشتری» (`/admin/requests`), «درخواست‌های همکاری» (`/admin`) and «گزارش فعالیت» (`/admin/audit`), and as in-page filters on the customer's «درخواست‌ها», the technician queue, «درخواست‌های اصلاح» and «مرخصی‌ها».
+
+- **What you can type:** part of a name, email, username, request code or mobile number, in Persian or Latin letters and in Persian, Arabic or Latin digits (Arabic «ي» and «ك» match Persian «ی» and «ک»; upper and lower case are the same). Several words (up to 5) all have to match, in any order. Minimum: 2 letters; digits only need 4 or more.
+- **Typos:** if nothing matches exactly and every word has 3+ letters, the list shows near matches under «نتیجه‌ای دقیقاً پیدا نشد؛ این‌ها نزدیک‌اند:» (no highlighting). Matches found are marked in colour. «بیشتر» loads the next 50.
+- **Admin requests / applications:** the search covers the request code, the customer's name, mobile and username (requests) or name, email, username and mobile (applications). The mobile number is not shown in the table, so a match by number appears without a mark.
+- **Activity log:** pick a person (a list that searches by name or username), an action, and «از تاریخ» / «تا تاریخ» (Tehran dates).
+- **Privacy:** what you type is sent in the request body, never in the address, and is kept only in this browser tab (cleared on sign-out). The address holds only filters such as the status. Nothing you search for is written to server logs or statistics. «پاک کردن» or Esc empties the box.
+- **Check by hand:** sign in as admin → `/admin/requests` → type part of a customer's name → the row appears with the match marked → type the last digits of the mobile (try Persian digits too) → the same row → refresh the page: the text is still there; open the same page in a new tab: the box is empty.
+
 ## 4. Useful commands
 
 | Command (inside `backend`) | What it does |
@@ -109,7 +120,7 @@ Sign-in at `/signin` takes **«ایمیل یا نام کاربری»** — eithe
 | `npm test` | Portal unit checks |
 | `npm run dev` | Development server with live reload (instead of build + preview) |
 
-Automated end-to-end check (needs Python with Playwright, as for the site audit, and all three windows running): `python tools/portal_smoke.py`. It goes from technician sign-up (with a username) to approval, then the account page (changing the username), an hourly leave request for tomorrow approved by the admin on «مرخصی‌ها» (with an accessibility scan of the new pages), and on to a website request (through the code popup, reading the code from the test messages), the customer panel (note, no «لغو» while in progress, a second request without a code, a device, code sign-in), claim, «تمام شد» on the website's tracking page, the «server down» case, and signing in again by the new username. It creates throwaway accounts ending in `@smoke.example.test`, a throwaway customer number and test requests in the development database.
+Automated end-to-end check (needs Python with Playwright, as for the site audit, and all three windows running): `python tools/portal_smoke.py`. It goes from technician sign-up (with a username) to approval, then the account page (changing the username), an hourly leave request for tomorrow approved by the admin on «مرخصی‌ها» (with an accessibility scan of the new pages), and on to a website request (through the code popup, reading the code from the test messages), the customer panel (note, no «لغو» while in progress, a second request without a code, a device, code sign-in), claim, «تمام شد» on the website's tracking page, the «server down» case, signing in again by the new username, and typing part of the customer's name and the last digits of the mobile (Latin and Persian) into the search box on «درخواست‌های مشتری» (marked match, nothing of the query in the address, accessibility scan with a query typed). It creates throwaway accounts ending in `@smoke.example.test`, a throwaway customer number and test requests in the development database.
 
 Each run uses **3 of the 10 codes per address per hour** (technician, website popup, portal sign-in). After 3 runs within an hour, restart the API (window 1) — the counter is in memory — or the next run stops at a code step with «تعداد درخواست کد زیاد شد».
 
