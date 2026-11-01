@@ -3,7 +3,7 @@ import { after, describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { BadRequestException } from "@nestjs/common";
-import { searchKey, searchWords, validateQuery } from "../src/search/normalize.js";
+import { searchKey, searchWords, trimSearchWhitespace, validateQuery } from "../src/search/normalize.js";
 import { trigramLocaleProblem } from "../src/search/locale.js";
 import { prisma } from "./helpers.js";
 
@@ -38,21 +38,21 @@ describe("search normalisation", () => {
   it("validateQuery limits", () => {
     const N = "\u0085";
     assert.deepEqual(validateQuery(N + "سارا" + N), ["سارا"]);
-    for (const w of [" ", "　", " ", "\t"]) assert.deepEqual(validateQuery(w + "سارا" + w), ["سارا"]);
+    for (const w of ["\u00A0", "\u3000", "\u2028", "\t"]) assert.deepEqual(validateQuery(w + "سارا" + w), ["سارا"]);
     assert.deepEqual(validateQuery(N + "a".repeat(100) + N), ["a".repeat(100)]);
     assert.equal(code(N + "a".repeat(101) + N), "QUERY_TOO_LONG");
     // Zero-width characters count before normalisation.
-    assert.equal(code("ب".repeat(99) + "‌‌"), "QUERY_TOO_LONG");
-    assert.deepEqual(validateQuery("ب".repeat(98) + "‌‌"), ["ب".repeat(98)]);
+    assert.equal(code("ب".repeat(99) + "\u200C\u200C"), "QUERY_TOO_LONG");
+    assert.deepEqual(validateQuery("ب".repeat(98) + "\u200C\u200C"), ["ب".repeat(98)]);
     // An emoji is one code point (two UTF-16 units).
     assert.deepEqual(validateQuery("\u{1F600}".repeat(100)), ["\u{1F600}".repeat(100)]);
     assert.equal(code("\u{1F600}".repeat(101)), "QUERY_TOO_LONG");
     // A leading U+200B is not trimmed but is removed by searchKey.
-    assert.deepEqual(validateQuery("​sara"), ["sara"]);
-    assert.deepEqual(validateQuery("aa\u0085bb　cc\tdd\u0085　ee"), ["aa", "bb", "cc", "dd", "ee"]);
-    assert.equal(code("aa\u0085bb　cc\tdd\u0085ee ff"), "TOO_MANY_WORDS");
-    assert.equal(code("​"), "EMPTY_QUERY");
-    assert.equal(code("\u0085​　‌\u0009﻿ "), "EMPTY_QUERY");
+    assert.deepEqual(validateQuery("\u200Bsara"), ["sara"]);
+    assert.deepEqual(validateQuery("aa\u0085bb\u3000cc\tdd\u0085\u3000ee"), ["aa", "bb", "cc", "dd", "ee"]);
+    assert.equal(code("aa\u0085bb\u3000cc\tdd\u0085ee ff"), "TOO_MANY_WORDS");
+    assert.equal(code("\u200B"), "EMPTY_QUERY");
+    assert.equal(code("\u0085\u200B\u3000\u200C\u0009\uFEFF\u00A0"), "EMPTY_QUERY");
     assert.equal(code(""), "EMPTY_QUERY");
     assert.equal(code("a"), "TOO_SHORT");
     assert.equal(code(" ب "), "TOO_SHORT");
@@ -60,6 +60,19 @@ describe("search normalisation", () => {
     // Digits only need at least 4 digits.
     assert.equal(code("۰۹۱"), "TOO_SHORT");
     assert.deepEqual(validateQuery("۰۹۱۲"), ["0912"]);
+  });
+
+  it("trimming a long inner whitespace run is linear (no regex backtracking)", () => {
+    for (const w of [" ", "\u3000"]) {
+      const raw = "a" + w.repeat(100_000) + "b";
+      const t0 = performance.now();
+      assert.equal(trimSearchWhitespace(raw), raw);
+      assert.equal(code(raw), "QUERY_TOO_LONG");
+      assert.ok(performance.now() - t0 < 200, `took ${performance.now() - t0} ms`);
+    }
+    assert.equal(trimSearchWhitespace("\u0085\u3000 a\u2028b \t\u00A0"), "a\u2028b");
+    assert.equal(trimSearchWhitespace("\u3000\u2028"), "");
+    assert.equal(trimSearchWhitespace("\u200Ba\u200B"), "\u200Ba\u200B");
   });
 
   it("trigram locale check", async () => {
