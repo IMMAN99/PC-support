@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link, Navigate, useNavigate } from "react-router";
-import { api, ApiError, faDate } from "../api";
+import { api, ApiError, faDate, faTime } from "../api";
 import { APPOINTMENT, REQUEST_STATUS, REQUEST_TOOL, REQUEST_TYPE, SAMPLE_LABEL } from "../fa";
 import { ErrorNote, useAction } from "../components/ui";
 
@@ -12,24 +12,35 @@ interface Queue { isSenior: boolean; waiting: Summary[]; escalated: Summary[]; m
 /** A-06/A-22: available/away switch; while available, a heartbeat every 30 s keeps the site badge counting this technician. */
 function Availability() {
   const [available, setAvailable] = useState<boolean | null>(null);
+  const [leaveUntil, setLeaveUntil] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);
+  const loadMe = useCallback(() => api<{ available: boolean; onLeaveUntil?: string | null }>("/api/presence/me")
+    .then((r) => { setAvailable(r.available); setLeaveUntil(r.onLeaveUntil ?? null); }).catch(() => setFailed(true)), []);
   const send = useCallback((value: boolean) => api<{ available: boolean }>("/api/presence/heartbeat", { method: "POST", json: { available: value } })
-    .then((r) => { setAvailable(r.available); setFailed(false); }).catch(() => setFailed(true)), []);
-  useEffect(() => { void api<{ available: boolean }>("/api/presence/me").then((r) => setAvailable(r.available)).catch(() => setFailed(true)); }, []);
+    .then((r) => { setAvailable(r.available); setFailed(false); })
+    .catch((e) => { if (e instanceof ApiError && e.code === "ON_LEAVE") { setFailed(false); void loadMe(); } else setFailed(true); }), [loadMe]);
+  useEffect(() => { void loadMe(); }, [loadMe]);
   useEffect(() => {
     if (!available) return;
     const t = setInterval(() => void send(true), 30_000);
     return () => clearInterval(t);
   }, [available, send]);
+  // The leave ends on its own: re-read presence a second after it does, so the switch comes back without a reload.
+  useEffect(() => {
+    if (!leaveUntil) return;
+    const t = setTimeout(() => void loadMe(), Math.max(0, new Date(leaveUntil).getTime() - Date.now()) + 1000);
+    return () => clearTimeout(t);
+  }, [leaveUntil, loadMe]);
   if (available === null && !failed) return null;
   return (
     <section className="switch-card" data-on={!!available} aria-live="polite">
       <div>
-        <p>{available ? "در دسترس هستی؛ روی سایت جزو کارشناس‌های آنلاین شمرده می‌شوی." : "در دسترس نیستی؛ روی سایت شمرده نمی‌شوی."}</p>
+        <p>{leaveUntil ? `تا ${faTime(leaveUntil)} در مرخصی هستی؛ روی سایت شمرده نمی‌شوی.`
+          : available ? "در دسترس هستی؛ روی سایت جزو کارشناس‌های آنلاین شمرده می‌شوی." : "در دسترس نیستی؛ روی سایت شمرده نمی‌شوی."}</p>
         {failed && <p className="small">ارتباط با سرور برقرار نشد؛ وضعیتت ممکن است به‌روز نباشد.</p>}
         {available && <p className="small">تا وقتی این صفحه باز است وضعیتت هر ۳۰ ثانیه تأیید می‌شود. اگر صفحه بسته شود، بعد از ۲ دقیقه دیگر آنلاین شمرده نمی‌شوی.</p>}
       </div>
-      <button type="button" role="switch" className="switch" aria-checked={!!available} onClick={() => void send(!available)}>در دسترس هستم</button>
+      <button type="button" role="switch" className="switch" aria-checked={!!available} disabled={!!leaveUntil} onClick={() => void send(!available)}>در دسترس هستم</button>
     </section>
   );
 }

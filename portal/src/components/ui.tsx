@@ -2,9 +2,9 @@ import { useEffect, useState, type ReactNode } from "react";
 import { errorText } from "../fa";
 import { ApiError } from "../api";
 
-export function ErrorNote({ error }: { error: unknown }) {
+export function ErrorNote({ error, texts }: { error: unknown; texts?: Record<string, string> }) {
   if (!error) return null;
-  const text = error instanceof ApiError ? errorText(error.code, error.status) : "مشکلی پیش آمد؛ دوباره امتحان کن.";
+  const text = error instanceof ApiError ? texts?.[error.code] ?? errorText(error.code, error.status) : "مشکلی پیش آمد؛ دوباره امتحان کن.";
   return <div className="note bad" role="alert">{text}</div>;
 }
 
@@ -52,6 +52,13 @@ export function ThemeToggle() {
 }
 
 /** Development-only: shows the simulated SMS/email the backend stored instead of sending. */
+/** Shown 2 minutes after it mounts; mount it only while a sent code is pending (a new send remounts it). */
+export function NoCodeHint() {
+  const [late, setLate] = useState(false);
+  useEffect(() => { const t = setTimeout(() => setLate(true), 120_000); return () => clearTimeout(t); }, []);
+  return late ? <p className="muted small">کد نرسید؟ اگر این شماره قبلاً در سایت ثبت شده، با پشتیبانی تماس بگیر.</p> : null;
+}
+
 export function DevMessages({ phone, refreshKey }: { phone?: string; refreshKey?: number }) {
   const [items, setItems] = useState<{ channel: string; subject: string; body: string; createdAt: string }[] | null>(null);
   useEffect(() => {

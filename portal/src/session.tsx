@@ -1,7 +1,12 @@
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
 import { api, ApiError } from "./api";
 
-export interface Me { id: string; email: string; name: string; role: string; isSenior: boolean; twoFactorEnabled: boolean }
+export interface Me {
+  id: string; email: string; name: string; role: string; isSenior: boolean; twoFactorEnabled: boolean;
+  username: string | null; displayUsername: string | null; phoneNumber: string | null;
+  /** Only for technicians; null for everyone else. */
+  applicationStatus: string | null;
+}
 interface SessionState { me: Me | null; loading: boolean; refresh: () => Promise<Me | null>; signOut: () => Promise<void> }
 
 const Ctx = createContext<SessionState>({ me: null, loading: true, refresh: async () => null, signOut: async () => {} });
@@ -38,5 +43,5 @@ export const useSession = () => useContext(Ctx);
 export function homeFor(me: Me): string {
   if (me.role === "admin") return me.twoFactorEnabled ? "/admin" : "/admin/totp";
   if (me.role === "customer") return "/customer";
-  return "/apply";
+  return me.applicationStatus === "approved" ? "/technician" : "/apply";
 }

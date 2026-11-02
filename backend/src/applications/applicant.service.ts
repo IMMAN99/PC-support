@@ -75,12 +75,12 @@ export interface ProfileInput {
   serviceArea?: string; preferredHours?: string; languages?: string[]; bio?: string;
 }
 
-const text = (v: unknown, max: number) => {
+export const text = (v: unknown, max: number) => {
   if (v == null || v === "") return null;
   if (typeof v !== "string" || v.length > max) throw new BadRequestException("INVALID_TEXT");
   return v.trim();
 };
-const list = (v: unknown, allowed?: string[]) => {
+export const list = (v: unknown, allowed?: string[]) => {
   if (!Array.isArray(v) || v.some((x) => typeof x !== "string" || x.length > 60)) throw new BadRequestException("INVALID_LIST");
   if (allowed && v.some((x) => !allowed.includes(x))) throw new BadRequestException("UNKNOWN_VALUE");
   return [...new Set(v as string[])];
@@ -99,13 +99,9 @@ export async function saveProfile(userId: string, body: Partial<ProfileInput>) {
   await writeAudit({ action: "application.profile_saved", actorId: userId, target: userId });
 }
 
-export async function addDocument(userId: string, type: string, file: { buffer: Buffer; originalname: string; size: number } | undefined) {
-  if (!DOCUMENT_TYPES.includes(type as DocumentType)) throw new BadRequestException("UNKNOWN_DOCUMENT_TYPE");
-  await assertEditable(userId, `doc:${type}`);
-  if (!file) throw new BadRequestException("FILE_REQUIRED");
+/** Size, content type (JPG/PNG/PDF by content only), metadata removal and storage outside the served folders. */
+export async function storeUploadedFile(file: { buffer: Buffer; originalname: string; size: number }) {
   if (file.size > config.maxDocumentBytes) throw new PayloadTooLargeException("FILE_TOO_LARGE");
-  const count = await prisma.technicianDocument.count({ where: { userId, deletedAt: null } });
-  if (count >= config.maxDocumentsPerApplicant) throw new ConflictException("TOO_MANY_FILES");
   const kind = detectType(file.buffer);
   if (!kind) throw new BadRequestException("FILE_TYPE_NOT_ALLOWED"); // JPG, PNG or PDF by content only
   let bytes = file.buffer;
@@ -119,11 +115,21 @@ export async function addDocument(userId: string, type: string, file: { buffer: 
   await mkdir(config.storageDir, { recursive: true });
   await writeFile(join(config.storageDir, storedName), bytes, { flag: "wx" });
   const originalName = file.originalname.replace(/[^\p{L}\p{N}._ -]/gu, "_").slice(0, 120);
+  return { storedName, originalName, mimeType: kind.mime, size: bytes.length };
+}
+
+export async function addDocument(userId: string, type: string, file: { buffer: Buffer; originalname: string; size: number } | undefined) {
+  if (!DOCUMENT_TYPES.includes(type as DocumentType)) throw new BadRequestException("UNKNOWN_DOCUMENT_TYPE");
+  await assertEditable(userId, `doc:${type}`);
+  if (!file) throw new BadRequestException("FILE_REQUIRED");
+  const count = await prisma.technicianDocument.count({ where: { userId, deletedAt: null } });
+  if (count >= config.maxDocumentsPerApplicant) throw new ConflictException("TOO_MANY_FILES");
+  const stored = await storeUploadedFile(file);
   const doc = await prisma.technicianDocument.create({
-    data: { userId, type: type as DocumentType, storedName, originalName, mimeType: kind.mime, size: bytes.length },
+    data: { userId, type: type as DocumentType, storedName: stored.storedName, originalName: stored.originalName, mimeType: stored.mimeType, size: stored.size },
   });
   await writeAudit({ action: "document.uploaded", actorId: userId, target: doc.id, details: { type } });
-  return { id: doc.id, type: doc.type, originalName, mimeType: kind.mime, size: doc.size, createdAt: doc.createdAt };
+  return { id: doc.id, type: doc.type, originalName: stored.originalName, mimeType: stored.mimeType, size: doc.size, createdAt: doc.createdAt };
 }
 
 export async function deleteDocument(userId: string, documentId: string) {

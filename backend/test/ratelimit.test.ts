@@ -8,7 +8,8 @@ import { createAdmin, customerAgent, makeApp, ORIGIN, PASSWORD, prisma, request,
 
 describe("rate limiting", () => {
   let app: INestApplication;
-  before(async () => { app = await makeApp(); await resetAll(); await createAdmin("rl@example.test", "RL", PASSWORD); });
+  before(async () => { app = await makeApp(); await resetAll(); await createAdmin("rl@example.test", "RL", PASSWORD);
+    await prisma.user.update({ where: { email: "rl@example.test" }, data: { username: "rl_user" } }); });
   after(async () => { await app.close(); });
 
   it("repeated sign-in attempts are slowed down (429)", async () => {
@@ -16,6 +17,16 @@ describe("rate limiting", () => {
     for (let i = 0; i < 6; i++) {
       const res = await request(app.getHttpServer()).post("/api/auth/sign-in/email").set("Origin", ORIGIN)
         .send({ email: "rl@example.test", password: "wrong-password-123" });
+      codes.push(res.status);
+    }
+    assert.ok(codes.includes(429), `codes: ${codes}`);
+  });
+
+  it("repeated sign-in by username is slowed down (429)", async () => {
+    const codes: number[] = [];
+    for (let i = 0; i < 6; i++) {
+      const res = await request(app.getHttpServer()).post("/api/auth/sign-in/username").set("Origin", ORIGIN)
+        .send({ username: "rl_user", password: "wrong-password-123" });
       codes.push(res.status);
     }
     assert.ok(codes.includes(429), `codes: ${codes}`);

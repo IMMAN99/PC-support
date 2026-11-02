@@ -1,11 +1,9 @@
-import { BadRequestException, Body, Controller, Get, HttpCode, NotFoundException, Param, ParseUUIDPipe, Post, Put, Query, Req, Res, StreamableFile } from "@nestjs/common";
-import { createReadStream } from "node:fs";
-import { join } from "node:path";
+import { BadRequestException, Body, Controller, Get, HttpCode, NotFoundException, Param, ParseUUIDPipe, Post, Put, Query, Req, Res } from "@nestjs/common";
 import type { Request, Response } from "express";
 import type { ApplicationStatus } from "../generated/prisma/enums.js";
 import { AdminOnly } from "../auth/admin-only.decorator.js";
 import { writeAudit } from "../audit/audit.js";
-import { config } from "../config.js";
+import { streamStoredFile } from "../documents/serve.js";
 import { prisma } from "../prisma.js";
 import { moveApplication } from "../applications/transitions.js";
 import { REQUESTABLE_ITEMS } from "../applications/rules.js";
@@ -60,13 +58,7 @@ export class AdminApplicationsController {
     if (!doc || doc.deletedAt) throw new NotFoundException();
     await writeAudit({ action: "document.viewed", actorId: req.session.user.id, target: doc.id,
       details: { type: doc.type, owner: doc.userId }, ip: req.ip ?? null });
-    res.set({
-      "Content-Type": doc.mimeType,
-      "X-Content-Type-Options": "nosniff",
-      "Cache-Control": "no-store",
-      "Content-Disposition": `${doc.mimeType === "application/pdf" ? "attachment" : "inline"}; filename="document.${doc.storedName.split(".").pop()}"`,
-    });
-    return new StreamableFile(createReadStream(join(config.storageDir, doc.storedName)));
+    return streamStoredFile(res, doc);
   }
 
   @Post("applications/:id/open")

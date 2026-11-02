@@ -1,4 +1,4 @@
-import { render } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 import { AdminRequests } from "../pages/AdminRequests";
 import { AdminApplications } from "../pages/AdminApplications";
@@ -39,5 +39,19 @@ describe("admin tables on phones", () => {
   it("every admin table cell names its column — applications", async () => {
     const { container } = render(<MemoryRouter><AdminApplications /></MemoryRouter>);
     await expectLabelledCells(container);
+  });
+});
+
+describe("admin requests: customer username search", () => {
+  it("sends the typed username as customerUsername and drops it when cleared", async () => {
+    const urls: string[] = [];
+    globalThis.fetch = vi.fn(async (url: string) => { urls.push(String(url)); return new Response("[]", { status: 200 }); }) as unknown as typeof fetch;
+    render(<MemoryRouter><AdminRequests /></MemoryRouter>);
+    fireEvent.change(await screen.findByLabelText("نام کاربری مشتری"), { target: { value: " Sara_M " } });
+    fireEvent.click(screen.getByRole("button", { name: "جستجو" }));
+    await vi.waitFor(() => expect(urls.at(-1)).toBe("/api/admin/requests?customerUsername=Sara_M"));
+    fireEvent.click(screen.getByRole("button", { name: "پاک کردن" }));
+    await vi.waitFor(() => expect(urls.at(-1)).toBe("/api/admin/requests"));
+    expect(screen.getByLabelText("نام کاربری مشتری")).toHaveValue("");
   });
 });

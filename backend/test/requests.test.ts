@@ -223,6 +223,22 @@ describe("customer requests and queue", () => {
     assert.equal(list.find((x) => x.id === a.id)!.unclaimedAlert, true);
   });
 
+  it("admin: lookup by customer username (normalized); unknown username → empty list", async () => {
+    const c1 = await customerAgent(app), c2 = await customerAgent(app);
+    const mine = await createRequest(app, {}, c1);
+    await createRequest(app, {}, c2);
+    await prisma.user.update({ where: { id: c1.userId }, data: { username: "کاربر_1", displayUsername: "کاربر_1" } }); // stored normalized
+    await prisma.user.update({ where: { id: c2.userId }, data: { username: "other_user" } });
+    const ids = async (q: string) => ((await admin.get(`/api/admin/requests?customerUsername=${encodeURIComponent(q)}`)).body as { id: string }[]).map((r) => r.id);
+    assert.deepEqual(await ids("کاربر_1"), [mine.id]);
+    assert.deepEqual(await ids("  كاربر_۱ "), [mine.id], "Arabic letters, Persian digits and spaces normalize");
+    assert.equal((await ids("Other_User")).length, 1, "case-insensitive");
+    const none = await admin.get("/api/admin/requests?customerUsername=nobody_here");
+    assert.equal(none.status, 200);
+    assert.deepEqual(none.body, []);
+    assert.equal((await admin.get("/api/admin/requests")).body.length, 2, "no filter = all");
+  });
+
   it("personal data is erased 12 months after closing; then tracking no longer finds it", async () => {
     const r = await createRequest(app);
     const fresh = await createRequest(app);

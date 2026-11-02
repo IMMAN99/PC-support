@@ -45,12 +45,12 @@ Open the portal at `http://127.0.0.1:5173` and the website at `http://127.0.0.1:
 
 Use the sample documents in `backend\fixtures\synthetic\` — they are clearly marked «نمونهٔ آزمایشی». **Do not upload real ID documents** while this is a prototype.
 
-1. **Technician sign-up:** open `/signup`, fill in name, email and a password of 12+ characters, tick both boxes, press «ساخت حساب».
+1. **Technician sign-up:** open `/signup`, fill in name, email, «نام کاربری» (3–30 characters: Persian or Latin letters, digits, `_` and `.`; not digits only) and a password of 12+ characters, tick both boxes, press «ساخت حساب».
 2. **Verify:** on the next page, the yellow «پیام‌های آزمایشی» box shows the email link — click it. Then type a mobile number (Persian or Latin digits), press «فرستادن کد», and type the 6-digit code that appears in the yellow box.
 3. **Application:** tick skills and a tool, enter years of experience, save; upload `national-id-sample.png` as «کارت ملی»; tick the code of conduct and press «ثبت پذیرش»; press «ارسال درخواست».
 4. **Admin:** in a **private/incognito window**, open `/signin` and sign in with the admin from `npm run admin:create`. The first time, you are sent to the TOTP page: enter your password, scan the QR code with your authenticator app, save the backup codes, and type the 6-digit code.
 5. **Review:** in «درخواست‌های همکاری», open the technician, press «شروع بررسی», look at the document («مشاهده»), record the interview, then «تأیید» — or try «درخواست اطلاعات بیشتر» / «رد».
-6. **Back as technician:** refresh — the status says «تأیید شد — مدارک توسط مدیر بررسی شد», and «رفتن به صف درخواست‌ها» opens the request queue.
+6. **Back as technician:** refresh — you land on the request queue (`/technician`). The status «تأیید شد — مدارک توسط مدیر بررسی شد» is on «وضعیت همکاری» (`/apply`). The top bar now reads «پشتیبان پی‌سی · پرتال · {your name}».
 
 ## 3b. Website → queue → website (S4–S5)
 
@@ -77,6 +77,24 @@ Every request from the website now needs a customer who has proved their mobile 
 
 Try also: wrong codes, a `.svg` renamed to `.png` (refused), on-site work (needs three more documents and a service area), withdrawing, and «گزارش فعالیت» (every action is listed and can't be edited).
 
+## 3d. Technician account, change requests and leave (Part T)
+
+Sign-in at `/signin` takes **«ایمیل یا نام کاربری»** — either works with the same password. Customers keep their own SMS-code sign-in. An admin with TOTP signing in by username is still asked for the TOTP code.
+
+**«اطلاعات من»** (menu; `/technician/account` for technicians, `/admin/account` for admins; the same page for both, without the work profile and change requests for admins):
+
+1. **Username:** type a new one and press «ذخیرهٔ نام کاربری». Taken, reserved or invalid names are refused. Technicians who signed up before this part create theirs here.
+2. **Email and mobile:** a 6-digit code goes to the new address or number (5 minutes, 5 tries) — in testing it appears in the yellow «پیام‌های آزمایشی» box or the admin outbox page. After an email change a notice goes to the old address. A number already used by another account (checked only after the right code is typed) is refused with «این شماره به حساب دیگری وصل است. اگر مال توست، با پشتیبانی تماس بگیر.»; if no code arrives within 2 minutes the page suggests contacting support.
+3. **Password:** current password, then the new one (12+ characters).
+4. **Work profile** (approved technicians): skills, tools, on-site area and working hours can be edited directly.
+5. **Name and documents** cannot be edited by the technician. Use «درخواست اصلاح»: pick «نام» or a document type, write a note (required, up to 1000 characters), attach a JPG/PNG/PDF (required for documents, optional for a name). One open request per subject; «پس گرفتن» withdraws it.
+
+**Admin — «درخواست‌های اصلاح»** (`/admin/change-requests`): open requests first. The detail shows the current value or document next to the new one. «تأیید» applies it (a new name is saved on the account, a new document replaces the old one and the old file is deleted); «رد» needs a reason and deletes the uploaded file. The technician sees the result in «اطلاعات من». Every step is in «گزارش فعالیت».
+
+**Leave — technician «مرخصی»** (`/technician/leave`): date, start time, number of hours (1–10), optional reason (300 characters). **Times are Tehran time.** A request in the past is refused. «لغو» works on a waiting request, or an approved one that has not started. While approved leave is running the technician cannot switch to «در دسترس هستم» and is not counted in the website's online badge. To finish a running leave early, press «درخواست پایان مرخصی» (optional reason); the page shows «در انتظار تأیید», then «پایان زودتر تأیید شد» with the new end time (the technician can switch to «در دسترس هستم» at once) or «درخواست پایان رد شد» with the reason (it may be asked again).
+
+**Leave — admin «مرخصی‌ها»** (`/admin/leave`): waiting requests first, each with any approved leave of other technicians that overlaps. «تأیید», or «رد» with a reason (required). Both are audited. A running leave with an end request is listed with the waiting ones and shows the request (time and reason) with «تأیید پایان» or «رد» (reason required); approving ends the leave at that moment.
+
 ## 4. Useful commands
 
 | Command (inside `backend`) | What it does |
@@ -91,7 +109,7 @@ Try also: wrong codes, a `.svg` renamed to `.png` (refused), on-site work (needs
 | `npm test` | Portal unit checks |
 | `npm run dev` | Development server with live reload (instead of build + preview) |
 
-Automated end-to-end check (needs Python with Playwright, as for the site audit, and all three windows running): `python tools/portal_smoke.py`. It goes from technician sign-up to a website request (through the code popup, reading the code from the test messages), the customer panel (note, no «لغو» while in progress, a second request without a code, a device, code sign-in), claim, «تمام شد» on the website's tracking page, and the «server down» case. It creates throwaway accounts ending in `@smoke.example.test`, a throwaway customer number and test requests in the development database.
+Automated end-to-end check (needs Python with Playwright, as for the site audit, and all three windows running): `python tools/portal_smoke.py`. It goes from technician sign-up (with a username) to approval, then the account page (changing the username), an hourly leave request for tomorrow approved by the admin on «مرخصی‌ها» (with an accessibility scan of the new pages), and on to a website request (through the code popup, reading the code from the test messages), the customer panel (note, no «لغو» while in progress, a second request without a code, a device, code sign-in), claim, «تمام شد» on the website's tracking page, the «server down» case, and signing in again by the new username. It creates throwaway accounts ending in `@smoke.example.test`, a throwaway customer number and test requests in the development database.
 
 Each run uses **3 of the 10 codes per address per hour** (technician, website popup, portal sign-in). After 3 runs within an hour, restart the API (window 1) — the counter is in memory — or the next run stops at a code step with «تعداد درخواست کد زیاد شد».
 
@@ -104,5 +122,6 @@ Each run uses **3 of the 10 codes per address per hour** (technician, website po
 - No real SMS: customer codes are also written as test messages (development only) and no SMS provider is connected. A provider needs your approval and a purchase ([`future-hosting.md`](future-hosting.md) H-4).
 - Customer sessions last 7 days of use, like staff sessions (renewed while used), not 30 days as the spec's example said.
 - For one customer sign-in to cover the website **and** the portal, both must be served from one site (one domain) with the API. Locally this works because browsers share cookies between ports on `127.0.0.1`; online it needs the same domain (or a parent domain) for the website, the portal and `/api` ([`future-hosting.md`](future-hosting.md) §3).
-- A technician who opens `/customer` is sent to `/apply` (their usual home).
+- A technician who opens `/customer` is sent to their usual home: `/technician` once approved, `/apply` before that.
+- Part T: a national ID **number** is never stored (only the document image); the name and documents change only through a change request; leave times are Tehran time (fixed +03:30).
 - The wallet/credits simulator stays hidden and is no longer connected to the remote form.

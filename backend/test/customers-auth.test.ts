@@ -131,7 +131,7 @@ describe("customer sign-in by SMS code", () => {
   it("technician sign-up cannot take a customer placeholder email", async () => {
     const email = `${nextMobile()}@customer.invalid`;
     const res = await request(app.getHttpServer()).post("/api/technicians/sign-up").set("Origin", ORIGIN)
-      .send({ name: "کارشناس آزمایشی", email, password: "correct-horse-battery-staple", acceptTerms: true, acceptPrivacy: true });
+      .send({ name: "کارشناس آزمایشی", email, username: "cust_placeholder", password: "correct-horse-battery-staple", acceptTerms: true, acceptPrivacy: true });
     assert.equal(res.status, 400, JSON.stringify(res.body));
     assert.equal(await prisma.user.count({ where: { email } }), 0);
   });
