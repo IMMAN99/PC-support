@@ -48,6 +48,7 @@ Stop each with **Ctrl + C**. Order doesn't matter, but if the API is stopped the
 | See who did what | Portal → «گزارش فعالیت» (can't be edited by anyone) |
 | Test messages (codes, email links) | Portal → «پیام‌های آزمایشی» — development mode only |
 | Remove sample data | `cd backend` → `npm run seed:demo -- --remove` |
+| Search statistics | See §7b. Search text is never logged |
 
 ## 4. Automatic clean-up (retention)
 
@@ -108,6 +109,18 @@ Make a backup (§5) **before** `npm run db:migrate`. If `npm test` shows `# fail
 | `npm test` fails | Don't change anything; copy the last 30 lines and send them to me |
 
 Logs: the API prints to window 1. There is no log file; copy what you see.
+
+## 7b. Search statistics (Part S)
+
+The API writes one JSON line per search to its log (`search.metrics`): which list, exact or typo mode, how many words, length bucket, result bucket, time in ms and HTTP status — **never the words typed**. On the server (systemd unit `poshtiban-api`, log in journald; needs `jq`) this summarises the last day — searches, empty results and the 95th-percentile time per list and mode:
+
+```bash
+journalctl -u poshtiban-api --since -1d -o cat | grep '"event":"search.metrics"' | jq -sr 'map(select(.status == 200 and .mode != "none" and .page == 1)) | group_by(.list + "/" + .mode)[] | "\(.[0].list)/\(.[0].mode)\t\(length) searches\t\(map(select(.resultBucket == "0")) | length) empty\tp95 \(map(.latencyMs) | sort | .[(length * 0.95 | ceil) - 1]) ms"'
+```
+
+`mode` `none` means a list opened without text. Locally the lines are in the API window.
+
+`GET /api/admin/search-stats` (admin signed in with TOTP) shows live numbers for the **running API process only**: `processStartedAt` and `sampleCount` (searches in the last-1000 window), and per list the searches since start, the share of typo mode and of empty results, and p50/p95 times. They start empty after every restart or update, so for anything older use the log command above.
 
 ## 8. Things that are not real yet
 

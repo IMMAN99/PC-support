@@ -9,6 +9,8 @@ On a Mac or a Linux computer, use [`setup-macos.md`](setup-macos.md) or [`setup-
 1. **Node.js 22 LTS** — download the Windows installer (`.msi`) from nodejs.org and install with the default options. Check in a new terminal: `node -v` (should show v22.12 or newer).
 2. **PostgreSQL 16 or newer** — download the Windows installer from postgresql.org (EDB installer). During setup:
    - keep the port **5432**;
+   - keep the installer's default **locale** (or choose `fa-IR` or `en-US`); **never** choose `C` or `POSIX` — with it,
+     Persian search cannot use its index and typo matching finds nothing;
    - choose a password for the `postgres` superuser and keep it safe;
    - the Stack Builder at the end is not needed.
 3. **Git for Windows** — already used for this project.
@@ -22,6 +24,9 @@ CREATE ROLE poshtiban LOGIN PASSWORD 'YOUR_PASSWORD' CREATEDB;
 CREATE DATABASE poshtiban_dev OWNER poshtiban;
 CREATE DATABASE poshtiban_test OWNER poshtiban;
 ```
+
+Do not add `LOCALE 'C'` (or `POSIX`) to these commands: the databases take the installer's locale, which supports Persian
+search.
 
 ## 3. Configure (once)
 
@@ -44,6 +49,35 @@ npm ci
 npm run db:migrate
 npm run build
 ```
+
+Check that the database can index Persian text for search: in **SQL Shell (psql)**, connect to `poshtiban_dev` as
+`poshtiban` and run
+
+```sql
+SELECT array_length(show_trgm(U&'\0633\0627\0631\0627'), 1);
+```
+
+Expected: `5` (the Persian word is written as escapes so the console code page does not matter). If it shows nothing (NULL), the database locale is `C`/`POSIX`, and the API warns about it at start (and
+refuses to start online). To see which Windows locales work on your PC, run the check script in `tools\ops` (it only
+creates and deletes four temporary databases; `poshtiban_dev` and `poshtiban_test` are not changed):
+
+```powershell
+cd tools\ops
+powershell -ExecutionPolicy Bypass -File .\check_trgm_windows.ps1
+```
+
+It asks for the `poshtiban` password and writes `trgm-check-result.txt` next to the script: `fa_trigrams` must be more than
+0 and `startup_check_would_say` must be `OK`. Then recreate the two databases with a locale that shows `OK`, for example
+(in SQL Shell as `postgres`; development data is test data):
+
+```sql
+DROP DATABASE poshtiban_dev;
+DROP DATABASE poshtiban_test;
+CREATE DATABASE poshtiban_dev OWNER poshtiban TEMPLATE template0 ENCODING 'UTF8' LOCALE 'en-US';
+CREATE DATABASE poshtiban_test OWNER poshtiban TEMPLATE template0 ENCODING 'UTF8' LOCALE 'en-US';
+```
+
+and run `npm run db:migrate` again.
 
 ## 5. Check everything works
 

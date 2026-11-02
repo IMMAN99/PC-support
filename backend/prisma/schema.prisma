@@ -197,12 +197,15 @@ model ServiceRequest {
   customer             User?          @relation(fields: [customerId], references: [id], onDelete: SetNull)
   createdAt            DateTime       @default(now())
   updatedAt            DateTime       @updatedAt
+  // Part S: set only by database triggers (migration 20261102090000_part_s_search); the application never writes it.
+  searchText           String         @default("")
   events               RequestEvent[]
 
   @@index([status, createdAt])
   @@index([assigneeId])
   @@index([customerId])
   @@unique([customerId, clientKey])
+  @@index([searchText(ops: raw("gin_trgm_ops"))], type: Gin, map: "service_request_searchText_trgm")
   @@map("service_request")
 }
 
@@ -248,10 +251,13 @@ model User {
   phoneNumberVerified Boolean?
   username            String?
   displayUsername     String?
+  // Part S: set only by database triggers (migration 20261102090000_part_s_search); the application never writes it.
+  searchText          String              @default("")
 
   @@unique([email])
   @@unique([phoneNumber])
   @@unique([username])
+  @@index([searchText(ops: raw("gin_trgm_ops"))], type: Gin, map: "user_searchText_trgm")
   @@map("user")
 }
 

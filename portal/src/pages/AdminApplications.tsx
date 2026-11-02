@@ -1,40 +1,43 @@
-import { useEffect, useState } from "react";
 import { Link } from "react-router";
-import { api, faDate } from "../api";
+import { faDate } from "../api";
 import { STATUS } from "../fa";
-import { ErrorNote } from "../components/ui";
+import { Highlight } from "../search/Highlight";
+import { SearchBox } from "../search/SearchBox";
+import { SearchResults } from "../search/SearchResults";
+import { useExpiredSession } from "../search/useExpiredSession";
+import { useServerSearch } from "../search/useServerSearch";
+import { useUrlFilters } from "../search/useUrlFilters";
 
 interface Row { id: string; status: string; submittedAt: string | null; createdAt: string; user?: { name: string; email: string; isSenior: boolean } }
 
 export function AdminApplications() {
-  const [status, setStatus] = useState("submitted");
-  const [rows, setRows] = useState<Row[] | null>(null);
-  const [error, setError] = useState<unknown>(null);
-  useEffect(() => {
-    setRows(null);
-    api<Row[]>(`/api/admin/applications${status ? `?status=${status}` : ""}`).then(setRows).catch(setError);
-  }, [status]);
+  const url = useUrlFilters();
+  const status = url.has("status") ? url.get("status") : "submitted"; // «همه» is an explicit empty status in the address
+  const s = useServerSearch<Row>("/api/admin/applications/search", { status }, "applications");
+  useExpiredSession(s.errorStatus);
+  const hl = s.mode === "exact" ? s.words : [];
   return (
     <main>
       <h1>درخواست‌های همکاری</h1>
       <label className="field" style={{ maxWidth: 320 }}><span>وضعیت</span>
-        <select value={status} onChange={(e) => setStatus(e.target.value)}>
+        <select value={status} onChange={(e) => url.set("status", e.target.value, true)}>
           <option value="">همه</option>
           {Object.entries(STATUS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
         </select></label>
-      <ErrorNote error={error} />
-      {rows && (rows.length === 0 ? <p className="muted">موردی نیست.</p> : (
-        <div className="card table-wrap"><table className="cards-on-phone">
+      <SearchBox value={s.query} onChange={s.setQuery} onClear={s.clear} state={s.state} limitError={s.limitError} total={s.total} mode={s.mode} onRetry={s.retry} errorMessage={s.errorMessage} />
+      {s.state === "idle" && s.items.length === 0 && <p className="muted">موردی نیست.</p>}
+      {s.items.length > 0 && (
+        <SearchResults busy={s.state === "loading"} hasMore={s.hasMore} onMore={s.loadMore}><table className="cards-on-phone">
           <thead><tr><th>نام</th><th>ایمیل</th><th>وضعیت</th><th>ارسال</th><th></th></tr></thead>
-          <tbody>{rows.map((r) => <tr key={r.id}>
-            <td data-label="نام">{r.user?.name}{r.user?.isSenior && <span className="badge ok"> ارشد</span>}</td>
-            <td data-label="ایمیل" className="mono">{r.user?.email}</td>
+          <tbody>{s.items.map((r) => <tr key={r.id}>
+            <td data-label="نام">{r.user && <Highlight text={r.user.name} words={hl} />}{r.user?.isSenior && <span className="badge ok"> ارشد</span>}</td>
+            <td data-label="ایمیل" className="mono">{r.user && <Highlight text={r.user.email} words={hl} />}</td>
             <td data-label="وضعیت">{STATUS[r.status]}</td>
             <td data-label="ارسال">{faDate(r.submittedAt)}</td>
             <td data-label=""><Link to={`/admin/applications/${r.id}`}>بررسی</Link></td>
           </tr>)}</tbody>
-        </table></div>
-      ))}
+        </table></SearchResults>
+      )}
     </main>
   );
 }

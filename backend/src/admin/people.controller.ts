@@ -4,6 +4,9 @@ import { AdminOnly } from "../auth/admin-only.decorator.js";
 import { writeAudit } from "../audit/audit.js";
 import { prisma } from "../prisma.js";
 import { createAdmin } from "../cli/create-admin.js";
+import { Prisma } from "../generated/prisma/client.js";
+import { searchPage } from "../search/engine.js";
+import { orderedByIds, runSearch } from "../search/run.js";
 
 type AdminReq = Request & { session: { user: { id: string } } };
 
@@ -21,6 +24,24 @@ export class AdminPeopleController {
     await prisma.user.update({ where: { id: userId }, data: { isSenior: body.isSenior } });
     await writeAudit({ action: body.isSenior ? "technician.senior_set" : "technician.senior_removed", actorId: req.session.user.id,
       target: userId, details: typeof body.reason === "string" && body.reason ? { reason: body.reason.slice(0, 500) } : {} });
+  }
+
+  /**
+   * S-3 person picker (spec Part S §13): any user may be looked up (technician, customer, admin). Only id, name, role and
+   * username leave; never email or mobile. One page of 20, no cursor. No `q` is an empty list, not everybody.
+   */
+  @Post("people/search")
+  @HttpCode(200)
+  search(@Body() body: unknown) {
+    // Only q is read: the picker has no cursor, so a stray one in the body is ignored, not validated.
+    return runSearch("people", { q: (body as { q?: unknown } | null)?.q }, async ({ words }) => {
+      const page = await searchPage(
+        { from: Prisma.sql`"user" u`, text: Prisma.sql`u."searchText"`, createdAt: Prisma.sql`u."createdAt"`, id: Prisma.sql`u.id`, where: [] },
+        words, null, 20, {});
+      const rows = await prisma.user.findMany({ where: { id: { in: page.ids } }, select: { id: true, name: true, role: true, username: true } });
+      const items = orderedByIds(page.ids, rows);
+      return { mode: page.mode, results: items.length, response: items };
+    }, { emptyWhenNoQuery: [] });
   }
 
   @Get("admins")

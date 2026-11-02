@@ -3,6 +3,8 @@ import { Link, useParams } from "react-router";
 import { api, faDate } from "../api";
 import { CR_STATUS, CR_SUBJECT } from "../fa";
 import { ErrorNote, useAction } from "../components/ui";
+import { Highlight } from "../search/Highlight";
+import { useLocalSearch } from "../search/useLocalSearch";
 
 interface Row {
   id: string; subject: string; note: string; newName: string | null; hasFile: boolean; status: string; reason: string | null;
@@ -15,18 +17,20 @@ export function AdminChangeRequests() {
   const [rows, setRows] = useState<Row[] | null>(null);
   const [error, setError] = useState<unknown>(null);
   useEffect(() => { api<Row[]>("/api/admin/change-requests").then(setRows).catch(setError); }, []);
+  const { box, filtered, words } = useLocalSearch(rows, (r) => [r.user.name, CR_SUBJECT[r.subject] ?? r.subject, CR_STATUS[r.status], faDate(r.createdAt)].join(" "));
   return (
     <main>
       <h1>درخواست‌های اصلاح</h1>
       <ErrorNote error={error} />
-      {rows && (rows.length === 0 ? <p className="muted">موردی نیست.</p> : (
+      {rows && rows.length > 0 && box}
+      {rows && (rows.length === 0 ? <p className="muted">موردی نیست.</p> : filtered.length > 0 && (
         <div className="card table-wrap"><table className="cards-on-phone">
           <thead><tr><th>کارشناس</th><th>موضوع</th><th>وضعیت</th><th>زمان</th><th></th></tr></thead>
-          <tbody>{rows.map((r) => <tr key={r.id}>
-            <td data-label="کارشناس">{r.user.name}</td>
-            <td data-label="موضوع">{CR_SUBJECT[r.subject] ?? r.subject}</td>
-            <td data-label="وضعیت">{CR_STATUS[r.status]}</td>
-            <td data-label="زمان">{faDate(r.createdAt)}</td>
+          <tbody>{filtered.map((r) => <tr key={r.id}>
+            <td data-label="کارشناس"><Highlight text={r.user.name} words={words} /></td>
+            <td data-label="موضوع"><Highlight text={CR_SUBJECT[r.subject] ?? r.subject} words={words} /></td>
+            <td data-label="وضعیت"><Highlight text={CR_STATUS[r.status] ?? ""} words={words} /></td>
+            <td data-label="زمان"><Highlight text={faDate(r.createdAt)} words={words} /></td>
             <td data-label=""><Link to={`/admin/change-requests/${r.id}`}>بررسی</Link></td>
           </tr>)}</tbody>
         </table></div>

@@ -1,0 +1,737 @@
+[
+  {
+    "name": "Arabic yeh to Persian yeh",
+    "input": "\u0639\u0644\u064a",
+    "key": "\u0639\u0644\u06cc",
+    "words": [
+      "\u0639\u0644\u06cc"
+    ]
+  },
+  {
+    "name": "Arabic kaf to Persian kaf",
+    "input": "\u0643\u0631\u064a\u0645\u064a",
+    "key": "\u06a9\u0631\u06cc\u0645\u06cc",
+    "words": [
+      "\u06a9\u0631\u06cc\u0645\u06cc"
+    ]
+  },
+  {
+    "name": "teh marbuta to heh",
+    "input": "\u0641\u0627\u0637\u0645\u0629",
+    "key": "\u0641\u0627\u0637\u0645\u0647",
+    "words": [
+      "\u0641\u0627\u0637\u0645\u0647"
+    ]
+  },
+  {
+    "name": "alef with hamza and madda kept",
+    "input": "\u0623\u062d\u0645\u062f \u0625\u064a\u0645\u0627\u0646 \u0622\u0631\u0634",
+    "key": "\u0623\u062d\u0645\u062f \u0625\u06cc\u0645\u0627\u0646 \u0622\u0631\u0634",
+    "words": [
+      "\u0623\u062d\u0645\u062f",
+      "\u0625\u06cc\u0645\u0627\u0646",
+      "\u0622\u0631\u0634"
+    ]
+  },
+  {
+    "name": "Persian digits to Latin",
+    "input": "\u06f0\u06f9\u06f1\u06f2\u06f3\u06f4\u06f5\u06f6\u06f7\u06f8\u06f9",
+    "key": "09123456789",
+    "words": [
+      "09123456789"
+    ]
+  },
+  {
+    "name": "Arabic digits to Latin",
+    "input": "\u0660\u0669\u0661\u0662\u0663\u0664\u0665\u0666\u0667\u0668\u0669",
+    "key": "09123456789",
+    "words": [
+      "09123456789"
+    ]
+  },
+  {
+    "name": "mixed Persian and Arabic digits",
+    "input": "\u06f0\u0669\u06f1\u0662",
+    "key": "0912",
+    "words": [
+      "0912"
+    ]
+  },
+  {
+    "name": "diacritics removed",
+    "input": "\u0645\u064f\u062d\u064e\u0645\u064e\u0651\u062f",
+    "key": "\u0645\u062d\u0645\u062f",
+    "words": [
+      "\u0645\u062d\u0645\u062f"
+    ]
+  },
+  {
+    "name": "diacritic range ends U+064B and U+065F removed",
+    "input": "\u0627\u064b\u0628\u065f",
+    "key": "\u0627\u0628",
+    "words": [
+      "\u0627\u0628"
+    ]
+  },
+  {
+    "name": "U+0670 outside the diacritic range kept",
+    "input": "\u0627\u0670\u0628",
+    "key": "\u0627\u0670\u0628",
+    "words": [
+      "\u0627\u0670\u0628"
+    ]
+  },
+  {
+    "name": "tatweel removed",
+    "input": "\u0633\u0640\u0627\u0631\u0627",
+    "key": "\u0633\u0627\u0631\u0627",
+    "words": [
+      "\u0633\u0627\u0631\u0627"
+    ]
+  },
+  {
+    "name": "ZWNJ removed",
+    "input": "\u0645\u0647\u0631\u200c\u0646\u0648\u0634",
+    "key": "\u0645\u0647\u0631\u0646\u0648\u0634",
+    "words": [
+      "\u0645\u0647\u0631\u0646\u0648\u0634"
+    ]
+  },
+  {
+    "name": "U+200B removed",
+    "input": "ab\u200bcd",
+    "key": "abcd",
+    "words": [
+      "abcd"
+    ]
+  },
+  {
+    "name": "U+FEFF removed",
+    "input": "\ufeffsara",
+    "key": "sara",
+    "words": [
+      "sara"
+    ]
+  },
+  {
+    "name": "U+200D kept",
+    "input": "a\u200db",
+    "key": "a\u200db",
+    "words": [
+      "a\u200db"
+    ]
+  },
+  {
+    "name": "ZWNJ between spaces collapses to one space",
+    "input": "\u0633\u0627\u0631\u0627 \u200c \u0645\u062d\u0645\u062f\u06cc",
+    "key": "\u0633\u0627\u0631\u0627 \u0645\u062d\u0645\u062f\u06cc",
+    "words": [
+      "\u0633\u0627\u0631\u0627",
+      "\u0645\u062d\u0645\u062f\u06cc"
+    ]
+  },
+  {
+    "name": "Turkish I letters: ASCII-only lower-casing",
+    "input": "\u0130Ii\u0131",
+    "key": "\u0130ii\u0131",
+    "words": [
+      "\u0130ii\u0131"
+    ]
+  },
+  {
+    "name": "dotted capital I alone kept",
+    "input": "\u0130",
+    "key": "\u0130",
+    "words": [
+      "\u0130"
+    ]
+  },
+  {
+    "name": "capital I alone",
+    "input": "I",
+    "key": "i",
+    "words": [
+      "i"
+    ]
+  },
+  {
+    "name": "small i alone",
+    "input": "i",
+    "key": "i",
+    "words": [
+      "i"
+    ]
+  },
+  {
+    "name": "dotless i alone kept",
+    "input": "\u0131",
+    "key": "\u0131",
+    "words": [
+      "\u0131"
+    ]
+  },
+  {
+    "name": "non-ASCII capital kept",
+    "input": "\u00c4BC",
+    "key": "\u00c4bc",
+    "words": [
+      "\u00c4bc"
+    ]
+  },
+  {
+    "name": "English mixed case",
+    "input": "SaRa KARIMI",
+    "key": "sara karimi",
+    "words": [
+      "sara",
+      "karimi"
+    ]
+  },
+  {
+    "name": "mixed Persian Arabic digits English",
+    "input": "\u0639\u0644\u064a \u06f0\u06f9\u06f1\u06f2 Sara",
+    "key": "\u0639\u0644\u06cc 0912 sara",
+    "words": [
+      "\u0639\u0644\u06cc",
+      "0912",
+      "sara"
+    ]
+  },
+  {
+    "name": "LIKE wildcard characters kept",
+    "input": "50%off a_b a\\b",
+    "key": "50%off a_b a\\b",
+    "words": [
+      "50%off",
+      "a_b",
+      "a\\b"
+    ]
+  },
+  {
+    "name": "emoji kept",
+    "input": "\ud83d\ude00 Sara",
+    "key": "\ud83d\ude00 sara",
+    "words": [
+      "\ud83d\ude00",
+      "sara"
+    ]
+  },
+  {
+    "name": "whitespace run collapsed",
+    "input": "a \t\n b",
+    "key": "a b",
+    "words": [
+      "a",
+      "b"
+    ]
+  },
+  {
+    "name": "section 3 parity fixture (25 whitespace characters)",
+    "input": "\u00a0a\tb\nc\u000bd\fe\rf g\u0085h\u00a0i\u1680j\u2000k\u2001l\u2002m\u2003n\u2004o\u2005p\u2006q\u2007r\u2008s\u2009t\u200au\u2028v\u2029w\u202fx\u205fy\u3000x\u200by\u200cz\ufeffw\u200dv\u3000",
+    "key": "a b c d e f g h i j k l m n o p q r s t u v w x y xyzw\u200dv",
+    "words": [
+      "a",
+      "b",
+      "c",
+      "d",
+      "e",
+      "f",
+      "g",
+      "h",
+      "i",
+      "j",
+      "k",
+      "l",
+      "m",
+      "n",
+      "o",
+      "p",
+      "q",
+      "r",
+      "s",
+      "t",
+      "u",
+      "v",
+      "w",
+      "x",
+      "y",
+      "xyzw\u200dv"
+    ]
+  },
+  {
+    "name": "leading and trailing U+0085 trimmed",
+    "input": "\u0085\u0633\u0627\u0631\u0627\u0085",
+    "key": "\u0633\u0627\u0631\u0627",
+    "words": [
+      "\u0633\u0627\u0631\u0627"
+    ]
+  },
+  {
+    "name": "U+200B alone is empty",
+    "input": "\u200b",
+    "key": "",
+    "words": []
+  },
+  {
+    "name": "only whitespace and zero-width characters is empty",
+    "input": "\u0085\u200b\u3000\u200c\t\ufeff\u00a0",
+    "key": "",
+    "words": []
+  },
+  {
+    "name": "empty string",
+    "input": "",
+    "key": "",
+    "words": []
+  },
+  {
+    "name": "whitespace U+0009 alone between letters",
+    "input": "x\ty",
+    "key": "x y",
+    "words": [
+      "x",
+      "y"
+    ]
+  },
+  {
+    "name": "whitespace U+000A alone between letters",
+    "input": "x\ny",
+    "key": "x y",
+    "words": [
+      "x",
+      "y"
+    ]
+  },
+  {
+    "name": "whitespace U+000B alone between letters",
+    "input": "x\u000by",
+    "key": "x y",
+    "words": [
+      "x",
+      "y"
+    ]
+  },
+  {
+    "name": "whitespace U+000C alone between letters",
+    "input": "x\fy",
+    "key": "x y",
+    "words": [
+      "x",
+      "y"
+    ]
+  },
+  {
+    "name": "whitespace U+000D alone between letters",
+    "input": "x\ry",
+    "key": "x y",
+    "words": [
+      "x",
+      "y"
+    ]
+  },
+  {
+    "name": "whitespace U+0020 alone between letters",
+    "input": "x y",
+    "key": "x y",
+    "words": [
+      "x",
+      "y"
+    ]
+  },
+  {
+    "name": "whitespace U+0085 alone between letters",
+    "input": "x\u0085y",
+    "key": "x y",
+    "words": [
+      "x",
+      "y"
+    ]
+  },
+  {
+    "name": "whitespace U+00A0 alone between letters",
+    "input": "x\u00a0y",
+    "key": "x y",
+    "words": [
+      "x",
+      "y"
+    ]
+  },
+  {
+    "name": "whitespace U+1680 alone between letters",
+    "input": "x\u1680y",
+    "key": "x y",
+    "words": [
+      "x",
+      "y"
+    ]
+  },
+  {
+    "name": "whitespace U+2000 alone between letters",
+    "input": "x\u2000y",
+    "key": "x y",
+    "words": [
+      "x",
+      "y"
+    ]
+  },
+  {
+    "name": "whitespace U+2001 alone between letters",
+    "input": "x\u2001y",
+    "key": "x y",
+    "words": [
+      "x",
+      "y"
+    ]
+  },
+  {
+    "name": "whitespace U+2002 alone between letters",
+    "input": "x\u2002y",
+    "key": "x y",
+    "words": [
+      "x",
+      "y"
+    ]
+  },
+  {
+    "name": "whitespace U+2003 alone between letters",
+    "input": "x\u2003y",
+    "key": "x y",
+    "words": [
+      "x",
+      "y"
+    ]
+  },
+  {
+    "name": "whitespace U+2004 alone between letters",
+    "input": "x\u2004y",
+    "key": "x y",
+    "words": [
+      "x",
+      "y"
+    ]
+  },
+  {
+    "name": "whitespace U+2005 alone between letters",
+    "input": "x\u2005y",
+    "key": "x y",
+    "words": [
+      "x",
+      "y"
+    ]
+  },
+  {
+    "name": "whitespace U+2006 alone between letters",
+    "input": "x\u2006y",
+    "key": "x y",
+    "words": [
+      "x",
+      "y"
+    ]
+  },
+  {
+    "name": "whitespace U+2007 alone between letters",
+    "input": "x\u2007y",
+    "key": "x y",
+    "words": [
+      "x",
+      "y"
+    ]
+  },
+  {
+    "name": "whitespace U+2008 alone between letters",
+    "input": "x\u2008y",
+    "key": "x y",
+    "words": [
+      "x",
+      "y"
+    ]
+  },
+  {
+    "name": "whitespace U+2009 alone between letters",
+    "input": "x\u2009y",
+    "key": "x y",
+    "words": [
+      "x",
+      "y"
+    ]
+  },
+  {
+    "name": "whitespace U+200A alone between letters",
+    "input": "x\u200ay",
+    "key": "x y",
+    "words": [
+      "x",
+      "y"
+    ]
+  },
+  {
+    "name": "whitespace U+2028 alone between letters",
+    "input": "x\u2028y",
+    "key": "x y",
+    "words": [
+      "x",
+      "y"
+    ]
+  },
+  {
+    "name": "whitespace U+2029 alone between letters",
+    "input": "x\u2029y",
+    "key": "x y",
+    "words": [
+      "x",
+      "y"
+    ]
+  },
+  {
+    "name": "whitespace U+202F alone between letters",
+    "input": "x\u202fy",
+    "key": "x y",
+    "words": [
+      "x",
+      "y"
+    ]
+  },
+  {
+    "name": "whitespace U+205F alone between letters",
+    "input": "x\u205fy",
+    "key": "x y",
+    "words": [
+      "x",
+      "y"
+    ]
+  },
+  {
+    "name": "whitespace U+3000 alone between letters",
+    "input": "x\u3000y",
+    "key": "x y",
+    "words": [
+      "x",
+      "y"
+    ]
+  },
+  {
+    "name": "whitespace U+0009 run of three, leading and trailing",
+    "input": "\tx\t\t\ty\t",
+    "key": "x y",
+    "words": [
+      "x",
+      "y"
+    ]
+  },
+  {
+    "name": "whitespace U+000A run of three, leading and trailing",
+    "input": "\nx\n\n\ny\n",
+    "key": "x y",
+    "words": [
+      "x",
+      "y"
+    ]
+  },
+  {
+    "name": "whitespace U+000B run of three, leading and trailing",
+    "input": "\u000bx\u000b\u000b\u000by\u000b",
+    "key": "x y",
+    "words": [
+      "x",
+      "y"
+    ]
+  },
+  {
+    "name": "whitespace U+000C run of three, leading and trailing",
+    "input": "\fx\f\f\fy\f",
+    "key": "x y",
+    "words": [
+      "x",
+      "y"
+    ]
+  },
+  {
+    "name": "whitespace U+000D run of three, leading and trailing",
+    "input": "\rx\r\r\ry\r",
+    "key": "x y",
+    "words": [
+      "x",
+      "y"
+    ]
+  },
+  {
+    "name": "whitespace U+0020 run of three, leading and trailing",
+    "input": " x   y ",
+    "key": "x y",
+    "words": [
+      "x",
+      "y"
+    ]
+  },
+  {
+    "name": "whitespace U+0085 run of three, leading and trailing",
+    "input": "\u0085x\u0085\u0085\u0085y\u0085",
+    "key": "x y",
+    "words": [
+      "x",
+      "y"
+    ]
+  },
+  {
+    "name": "whitespace U+00A0 run of three, leading and trailing",
+    "input": "\u00a0x\u00a0\u00a0\u00a0y\u00a0",
+    "key": "x y",
+    "words": [
+      "x",
+      "y"
+    ]
+  },
+  {
+    "name": "whitespace U+1680 run of three, leading and trailing",
+    "input": "\u1680x\u1680\u1680\u1680y\u1680",
+    "key": "x y",
+    "words": [
+      "x",
+      "y"
+    ]
+  },
+  {
+    "name": "whitespace U+2000 run of three, leading and trailing",
+    "input": "\u2000x\u2000\u2000\u2000y\u2000",
+    "key": "x y",
+    "words": [
+      "x",
+      "y"
+    ]
+  },
+  {
+    "name": "whitespace U+2001 run of three, leading and trailing",
+    "input": "\u2001x\u2001\u2001\u2001y\u2001",
+    "key": "x y",
+    "words": [
+      "x",
+      "y"
+    ]
+  },
+  {
+    "name": "whitespace U+2002 run of three, leading and trailing",
+    "input": "\u2002x\u2002\u2002\u2002y\u2002",
+    "key": "x y",
+    "words": [
+      "x",
+      "y"
+    ]
+  },
+  {
+    "name": "whitespace U+2003 run of three, leading and trailing",
+    "input": "\u2003x\u2003\u2003\u2003y\u2003",
+    "key": "x y",
+    "words": [
+      "x",
+      "y"
+    ]
+  },
+  {
+    "name": "whitespace U+2004 run of three, leading and trailing",
+    "input": "\u2004x\u2004\u2004\u2004y\u2004",
+    "key": "x y",
+    "words": [
+      "x",
+      "y"
+    ]
+  },
+  {
+    "name": "whitespace U+2005 run of three, leading and trailing",
+    "input": "\u2005x\u2005\u2005\u2005y\u2005",
+    "key": "x y",
+    "words": [
+      "x",
+      "y"
+    ]
+  },
+  {
+    "name": "whitespace U+2006 run of three, leading and trailing",
+    "input": "\u2006x\u2006\u2006\u2006y\u2006",
+    "key": "x y",
+    "words": [
+      "x",
+      "y"
+    ]
+  },
+  {
+    "name": "whitespace U+2007 run of three, leading and trailing",
+    "input": "\u2007x\u2007\u2007\u2007y\u2007",
+    "key": "x y",
+    "words": [
+      "x",
+      "y"
+    ]
+  },
+  {
+    "name": "whitespace U+2008 run of three, leading and trailing",
+    "input": "\u2008x\u2008\u2008\u2008y\u2008",
+    "key": "x y",
+    "words": [
+      "x",
+      "y"
+    ]
+  },
+  {
+    "name": "whitespace U+2009 run of three, leading and trailing",
+    "input": "\u2009x\u2009\u2009\u2009y\u2009",
+    "key": "x y",
+    "words": [
+      "x",
+      "y"
+    ]
+  },
+  {
+    "name": "whitespace U+200A run of three, leading and trailing",
+    "input": "\u200ax\u200a\u200a\u200ay\u200a",
+    "key": "x y",
+    "words": [
+      "x",
+      "y"
+    ]
+  },
+  {
+    "name": "whitespace U+2028 run of three, leading and trailing",
+    "input": "\u2028x\u2028\u2028\u2028y\u2028",
+    "key": "x y",
+    "words": [
+      "x",
+      "y"
+    ]
+  },
+  {
+    "name": "whitespace U+2029 run of three, leading and trailing",
+    "input": "\u2029x\u2029\u2029\u2029y\u2029",
+    "key": "x y",
+    "words": [
+      "x",
+      "y"
+    ]
+  },
+  {
+    "name": "whitespace U+202F run of three, leading and trailing",
+    "input": "\u202fx\u202f\u202f\u202fy\u202f",
+    "key": "x y",
+    "words": [
+      "x",
+      "y"
+    ]
+  },
+  {
+    "name": "whitespace U+205F run of three, leading and trailing",
+    "input": "\u205fx\u205f\u205f\u205fy\u205f",
+    "key": "x y",
+    "words": [
+      "x",
+      "y"
+    ]
+  },
+  {
+    "name": "whitespace U+3000 run of three, leading and trailing",
+    "input": "\u3000x\u3000\u3000\u3000y\u3000",
+    "key": "x y",
+    "words": [
+      "x",
+      "y"
+    ]
+  }
+]
