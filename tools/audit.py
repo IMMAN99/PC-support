@@ -104,6 +104,329 @@ async def api_route(route):
     return await reply(404, {"message": "NOT_FOUND"})
 
 
+# ======================================================================================================
+# W2 static checks: `python3 tools/audit.py --w2`. A separate branch of the CLI; the legacy run below is unchanged.
+# A precondition that is missing (en.js, the copy-status file, a token) is a FAIL, never a skip.
+# ======================================================================================================
+W2_EARLY_SCRIPTS = ("assets/js/ai/guide-knowledge.js", "assets/js/ai/local-guide.js", "assets/js/site/actions.js")
+W2_NON_KEY_JS = {"actions.js", "i18n.js"}          # the t() engine itself and the early dispatcher define no keys of their own
+W2_FA_BASELINE = ROOT / "tools/fixtures/w2_fa_baseline.json"
+W2_STATUS = ROOT / "tools/i18n_copy_status.json"
+W2_RESERVED = ROOT / "tools/i18n_reserved.txt"
+W2_EN, W2_FA = ROOT / "assets/i18n/en.js", ROOT / "assets/i18n/fa.js"
+W2_ARABIC = re.compile(r"[؀-ۿ]")
+
+
+def w2_read(p):
+    return Path(p).read_text(encoding="utf-8") if Path(p).exists() else None
+
+
+def w2_table(path):
+    """Evaluate a dictionary file (register('en'|'fa', {...})) in node with a fake window; returns {lang: {key: str}} or None."""
+    import json, subprocess
+    if not Path(path).exists():
+        return None
+    js = ("const vm=require('vm'),fs=require('fs');const out={};const w={PoshtibanI18n:{register:(l,t)=>{out[l]=Object.assign(out[l]||{},t)}}};"
+          "w.window=w;vm.runInNewContext(fs.readFileSync(process.argv[1],'utf8'),w,{timeout:5000});console.log(JSON.stringify(out));")
+    r = subprocess.run(["node", "-e", js, str(path)], capture_output=True, text=True)
+    return json.loads(r.stdout) if r.returncode == 0 and r.stdout.strip() else {"__error__": (r.stderr or "")[-300:]}
+
+
+def w2_used_keys():
+    """(static keys from data-i18n / data-i18n-attr, script keys from t('…')). data-i18n-attr is read as `attr:key` pairs split on ; or ,"""
+    html = w2_read(SOURCE_HTML) or ""
+    static = set(re.findall(r'data-i18n="([^"]+)"', html))
+    for v in re.findall(r'data-i18n-attr="([^"]+)"', html):
+        static.update(p.split(":", 1)[1].strip() for p in re.split(r"[;,]", v) if ":" in p)
+    script = set()
+    for f in sorted((ROOT / "assets/js/site").glob("*.js")):
+        if f.name not in W2_NON_KEY_JS:
+            script.update(re.findall(r"""(?<![\w$.])t\(\s*['"]([^'"]+)['"]""", f.read_text(encoding="utf-8")))
+    return static, script
+
+
+def w2_reserved():
+    t = w2_read(W2_RESERVED) or ""
+    return {ln.split()[0] for ln in t.splitlines() if ln.strip() and not ln.lstrip().startswith("#")}
+
+
+def w2_load_dicts():
+    en, fa = w2_table(W2_EN), w2_table(W2_FA)
+    if en is None:
+        return None, None, "assets/i18n/en.js does not exist yet"
+    for name, d in (("en.js", en), ("fa.js", fa)):
+        if d and "__error__" in d:
+            return None, None, f"{name} does not evaluate: {d['__error__']}"
+    return (en or {}).get("en", {}), (fa or {}).get("fa", {}), ""
+
+
+def w2_keys_both_directions():
+    en, fa, why = w2_load_dicts()
+    if why:
+        return False, why
+    static, script = w2_used_keys()
+    used = static | script
+    res = w2_reserved()
+    problems = []
+    for k in sorted(used - set(en)): problems.append(f"used but missing in en.js: {k}")
+    for k in sorted(script - set(fa)): problems.append(f"script key missing in fa.js: {k}")
+    for k in sorted(set(en) - used - set(fa) - res): problems.append(f"en.js key with no Persian source: {k}")
+    for k in sorted((set(en) | set(fa)) - used - res): problems.append(f"unused key not in i18n_reserved.txt: {k}")
+    for k in sorted(set(fa) - set(en) - res): problems.append(f"fa.js key missing in en.js: {k}")
+    return not problems, f"{len(used)} used keys, {len(en)} en, {len(fa)} fa; " + ("; ".join(problems[:8]) or "ok")
+
+
+def w2_placeholder_parity():
+    en, fa, why = w2_load_dicts()
+    if why:
+        return False, why
+    ph = lambda s: sorted(re.findall(r"\{(\w+)\}", s if isinstance(s, str) else ""))
+    bad = [k for k in en if k in fa and ph(en[k]) != ph(fa[k])]
+    return not bad, f"{len(en)} en keys; differing placeholder sets: {bad[:8] or 'none'}"
+
+
+def w2_status_load():
+    import json
+    t = w2_read(W2_STATUS)
+    return None if t is None else json.loads(t)
+
+
+def w2_copy_status():
+    en, _fa, why = w2_load_dicts()
+    if why:
+        return False, why
+    st = w2_status_load()
+    if st is None:
+        return False, "tools/i18n_copy_status.json does not exist yet"
+    missing = [k for k in en if k not in st or k == "fa_changes"]
+    bad = [k for k in en if k in st and k != "fa_changes" and st[k] not in ("draft", "approved")]
+    return not missing and not bad, f"{len(en)} en keys; no status: {missing[:8] or 'none'}; invalid status: {bad[:8] or 'none'}"
+
+
+def w2_lum(h):
+    h = h.lstrip("#"); c = [int(h[i:i + 2], 16) / 255 for i in (0, 2, 4)]
+    c = [x / 12.92 if x <= 0.03928 else ((x + 0.055) / 1.055) ** 2.4 for x in c]
+    return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]
+
+
+def w2_ratio(a, b):
+    hi, lo = sorted((w2_lum(a), w2_lum(b)), reverse=True)
+    return (hi + 0.05) / (lo + 0.05)
+
+
+# (foreground token, background token or literal #hex, theme, ratio the spec prints, minimum or None = recorded only)
+W2_TOKEN_ROWS = [
+    # text, 4.5:1
+    *[("ink", b, "light", r, 4.5) for b, r in (("bg", 15.04), ("surface", 16.02), ("raised", 13.75))],
+    *[("muted", b, "light", r, 4.5) for b, r in (("bg", 8.34), ("surface", 8.89), ("raised", 7.63))],
+    ("placeholder", "surface", "light", 5.66, 4.5), ("placeholder", "bg", "light", 5.31, 4.5),
+    ("accent", "bg", "light", 4.86, 4.5), ("accent", "surface", "light", 5.18, 4.5),
+    ("orange-ink", "orange", "light", 5.64, 4.5),
+    ("ink", "peach", "light", 13.50, 4.5), ("ink", "blue", "light", 12.83, 4.5), ("ink", "green", "light", 14.04, 4.5),
+    *[("ink", b, "dark", r, 4.5) for b, r in (("bg", 17.30), ("surface", 15.04), ("raised", 12.67))],
+    ("muted", "surface", "dark", 11.82, 4.5), ("muted", "raised", "dark", 9.95, 4.5), ("muted", "online-tile", "dark", 10.01, 4.5),
+    ("placeholder", "surface", "dark", 8.28, 4.5), ("placeholder", "raised", "dark", 6.97, 4.5),
+    ("accent", "surface", "dark", 9.29, 4.5), ("accent", "bg", "dark", 10.68, 4.5),
+    # component boundary, 3:1 (orange vs light surfaces is recorded only: the label identifies the control)
+    *[("outline", b, "light", r, 3.0) for b, r in (("bg", 3.97), ("surface", 4.23), ("raised", 3.63))],
+    *[("outline", b, "dark", r, 3.0) for b, r in (("bg", 5.01), ("surface", 4.36), ("raised", 3.67))],
+    ("online", "surface", "light", 3.21, 3.0), ("online", "green", "light", 2.81, None), ("online-tile-dot", "green", "light", 4.35, 3.0),
+    ("online", "online-tile", "dark", 7.68, 3.0), ("online", "surface", "dark", 9.07, 3.0),
+    *[("orange", b, "light", r, None) for b, r in (("bg", 2.67), ("surface", 2.84), ("raised", 2.44), ("peach", 2.39), ("blue", 2.28), ("green", 2.49))],
+    ("orange", "bg", "dark", 6.49, 3.0), ("orange", "surface", "dark", 5.64, 3.0), ("orange", "raised", "dark", 4.75, 3.0),
+    # focus ring: the outer band is next to the surface (3:1); the inner band next to the component (per control, recorded here)
+    *[("ring-out", b, "light", r, 3.0) for b, r in (("bg", 15.04), ("surface", 16.02), ("raised", 13.75), ("orange", 5.64),
+                                                    ("green", 14.04), ("peach", 13.50), ("blue", 12.83))],
+    ("ring-in", "ink", "light", 16.02, 3.0), ("ring-in", "orange", "light", 2.84, None),
+    *[("ring-out", b, "dark", r, 3.0) for b, r in (("bg", 10.68), ("surface", 9.29), ("raised", 7.83), ("online-tile", 7.87), ("#05080F", 11.62))],
+    ("ring-out", "orange", "dark", 1.65, None), ("ring-in", "orange", "dark", 6.49, 3.0),
+    # band to band, 9:1
+    ("ring-in", "ring-out", "light", 16.02, 9.0), ("ring-in", "ring-out", "dark", 10.68, 9.0),
+]
+# token values the spec's §3 table fixes (light, dark); None = not fixed by the spec
+W2_TOKEN_VALUES = {
+    "bg": ("F5F8FC", "0B1424"), "surface": ("FFFFFF", "13213C"), "raised": ("E9EEF6", "1C2E50"), "ink": ("13213C", "F5F8FC"),
+    "muted": ("3C4A66", "D5DEEC"), "placeholder": ("5A6785", "A9BCD6"), "outline": ("6B7C99", "7186AD"), "edge": ("C9D6EA", "2A3B5C"),
+    "ring-in": ("FFFFFF", "0B1424"), "ring-out": ("13213C", "FFB48F"), "orange": ("FF6B2C", "FF6B2C"), "orange-ink": ("13213C", "13213C"),
+    "accent": ("C2410C", "FFB48F"), "online": ("1FA463", "3DDC97"), "online-tile": (None, "10342A"), "online-tile-dot": ("15804C", None),
+    "peach": ("FFE7DA", None), "blue": ("DCE7F7", None), "green": ("E3F4EA", None),
+}
+
+
+def w2_css_tokens():
+    css = (ROOT / "assets/site.css").read_text(encoding="utf-8")
+    def block(sel):
+        m = re.search(re.escape(sel) + r"\s*\{([^}]*)\}", css)
+        return dict(re.findall(r"--([\w-]+)\s*:\s*(#[0-9A-Fa-f]{6})\b", m.group(1))) if m else {}
+    light = block(":root")
+    return light, {**light, **block("html.dark")}
+
+
+def w2_contrast_tokens():
+    light, dark = w2_css_tokens()
+    th = {"light": light, "dark": dark}
+    bad = []
+    for name, (lv, dv) in W2_TOKEN_VALUES.items():
+        for theme, want in (("light", lv), ("dark", dv)):
+            if want and th[theme].get(name, "").lstrip("#").upper() != want:
+                bad.append(f"{theme} --{name} = {th[theme].get(name, 'MISSING')} (spec #{want})")
+    value_bad = len(bad)
+    for fg, bg, theme, expect, minimum in W2_TOKEN_ROWS:
+        t = th[theme]
+        a, b = t.get(fg), (bg if bg.startswith("#") else t.get(bg))
+        if not a or not b:
+            bad.append(f"{theme} {fg} on {bg}: token missing"); continue
+        r = w2_ratio(a, b)
+        if abs(r - expect) > 0.011 or (minimum is not None and r < minimum):
+            bad.append(f"{theme} {fg} on {bg}: {r:.2f} (spec {expect}, min {minimum})")
+    return not bad, f"{value_bad} token values off, {len(bad) - value_bad} of {len(W2_TOKEN_ROWS)} ratio rows off; " + "; ".join(bad[:6])
+
+
+def w2_js_strings(path):
+    """Persian string literals (strings/templates/regex skipped like the task 1 inventory); returns [text]."""
+    src = Path(path).read_text(encoding="utf-8")
+    out, i, n = [], 0, len(src)
+    def tpl(i):
+        j, st = i, []
+        while j < n:
+            c = src[j]
+            if c == "\\": st.append(src[j:j + 2]); j += 2; continue
+            if c == "`": return j + 1, "".join(st)
+            if c == "$" and src[j + 1:j + 2] == "{":
+                j = code(j + 2, True); st.append("${…}"); continue
+            st.append(c); j += 1
+        return j, "".join(st)
+    prev = ["("]
+    def code(i, close=False):
+        depth = 0
+        while i < n:
+            c, nx = src[i], src[i + 1:i + 2]
+            if c == "/" and nx == "/":
+                k = src.find("\n", i); i = n if k < 0 else k; continue
+            if c == "/" and nx == "*":
+                k = src.find("*/", i + 2); i = n if k < 0 else k + 2; continue
+            if c in "'\"":
+                j = i + 1
+                while j < n and src[j] != c and src[j] != "\n": j += 2 if src[j] == "\\" else 1
+                if W2_ARABIC.search(src[i + 1:j]): out.append(src[i + 1:j])
+                i = j + 1; prev[0] = "a"; continue
+            if c == "`":
+                j, st = tpl(i + 1)
+                if W2_ARABIC.search(st): out.append(st)
+                i = j; prev[0] = "a"; continue
+            if c == "/":
+                if prev[0] in "(,=:[!&|?{};+-*%<>~^R":
+                    j, incls = i + 1, False
+                    while j < n and src[j] != "\n":
+                        if src[j] == "\\": j += 2; continue
+                        if src[j] == "[": incls = True
+                        elif src[j] == "]": incls = False
+                        elif src[j] == "/" and not incls: break
+                        j += 1
+                    j += 1
+                    while j < n and src[j].isalpha(): j += 1
+                    i = j; prev[0] = "a"; continue
+                prev[0] = "/"; i += 1; continue
+            if close and c == "{": depth += 1
+            if close and c == "}":
+                if depth == 0: return i + 1
+                depth -= 1
+            if not c.isspace():
+                if c.isalpha() or c in "_$":
+                    k = i
+                    while k < n and (src[k].isalnum() or src[k] in "_$"): k += 1
+                    prev[0] = "R" if src[i:k] in ("return", "typeof", "case", "in", "of", "void", "throw", "delete", "new") else "a"; i = k; continue
+                prev[0] = c
+            i += 1
+        return i
+    code(0)
+    return out
+
+
+def w2_rendered_persian_html():
+    """Leaf text and text attributes of the Persian page at 1280 px, light, 2 s after load (the task 1 method; selectors dropped)."""
+    import functools, http.server, threading, urllib.parse
+    from playwright.sync_api import sync_playwright
+    class H(http.server.SimpleHTTPRequestHandler):
+        def log_message(self, *a): pass
+        def do_GET(self):
+            return self.send_error(404) if self.path.startswith("/api/") else super().do_GET()
+    srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(H, directory=str(ROOT)))
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    stub = "var l=document.createElement('link');l.rel='stylesheet';l.href='/assets/tailwind-frozen.css';document.head.appendChild(l);"
+    js = r"""() => { const AR=/[؀-ۿ]/, out=[];
+      for (const el of document.body.querySelectorAll('*')) {
+        if (['SCRIPT','STYLE','NOSCRIPT','TEMPLATE'].includes(el.tagName)) continue;
+        const own=[...el.childNodes].filter(n=>n.nodeType===3).map(n=>n.textContent.replace(/\s+/g,' ').trim()).join(' ').trim();
+        if (own&&AR.test(own)) out.push(own);
+        for (const a of ['placeholder','aria-label','title','alt','value']) { const v=el.getAttribute(a);
+          if (v&&AR.test(v)&&(a!=='value'||el.tagName==='OPTION'||el.tagName==='BUTTON')) out.push(v.trim()); } }
+      return out; }"""
+    try:
+        with sync_playwright() as p:
+            b = p.chromium.launch(); ctx = b.new_context(viewport={"width": 1280, "height": 900}, locale="fa-IR")
+            ctx.route("https://cdn.tailwindcss.com/**", lambda r: r.fulfill(status=200, content_type="application/javascript", body=stub))
+            ctx.route(lambda u: not u.startswith("http://127.0.0.1") and not u.startswith("data:"), lambda r: r.abort())
+            pg = ctx.new_page(); pg.goto(f"http://127.0.0.1:{srv.server_address[1]}/" + urllib.parse.quote(SOURCE_HTML.name), wait_until="load")
+            pg.wait_for_timeout(2000); texts = pg.evaluate(js); b.close()
+    finally:
+        srv.shutdown()
+    return texts
+
+
+def w2_fa_unchanged():
+    import json
+    from collections import Counter
+    base = json.loads(W2_FA_BASELINE.read_text(encoding="utf-8"))
+    st = w2_status_load() or {}
+    changes = st.get("fa_changes", [])
+    allow_from = {c["from"] for c in changes if c.get("from")}; allow_to = {c["to"] for c in changes if c.get("to")}
+    cur_html = Counter(w2_rendered_persian_html()); base_html = Counter(e["text"] for e in base["html"])
+    gone = [t for t in base_html if cur_html[t] < base_html[t] and t not in allow_from]
+    new = [t for t in cur_html if cur_html[t] > base_html[t] and t not in allow_to]
+    # script strings moved to fa.js (task 15) must still exist somewhere in the Persian sources
+    cur_js = set()
+    for f in [ROOT / "assets/js/site/app.js", ROOT / "assets/js/site/consent.js", W2_FA]:
+        if f.exists(): cur_js.update(w2_js_strings(f))
+    base_js = {e["text"] for e in base["scripts"]}
+    gone_js = [t for t in base_js if t not in cur_js and t not in allow_from]
+    return not (gone or new or gone_js), (f"html {sum(base_html.values())} baseline texts; changed/removed {len(gone)}, new {len(new)}; "
+        f"script strings {len(base_js)}, missing {len(gone_js)}. e.g. {(gone + new + gone_js)[:3]}")
+
+
+def w2_fixtures_not_referenced():
+    refs = [f.name for f in [SOURCE_HTML, *SITE_JS, *(ROOT / "assets/js/ai").glob("*.js")] if "tools/fixtures" in f.read_text(encoding="utf-8")]
+    return not refs, f"files referencing tools/fixtures/: {refs or 'none'}"
+
+
+def w2_no_t_in_early_scripts():
+    bad = []
+    for rel in W2_EARLY_SCRIPTS:
+        src = re.sub(r"/\*.*?\*/|//[^\n]*", "", (ROOT / rel).read_text(encoding="utf-8"), flags=re.S)
+        if re.search(r"(?<![\w$])t\(|PoshtibanI18n|__t\b", src):
+            bad.append(rel)
+    return not bad, f"early scripts calling t() or the guarded accessor: {bad or 'none'}"
+
+
+def w2_main():
+    checks = [w2_keys_both_directions, w2_placeholder_parity, w2_copy_status, w2_contrast_tokens, w2_fa_unchanged,
+              w2_fixtures_not_referenced, w2_no_t_in_early_scripts]
+    passed = failed = 0
+    for fn in checks:
+        try:
+            ok_, detail = fn()
+        except Exception as e:                 # a crashing check is a failing check
+            ok_, detail = False, f"check crashed: {type(e).__name__}: {e}"
+        passed += ok_; failed += not ok_
+        print(f"  {'PASS' if ok_ else 'FAIL'}  {fn.__name__} - {detail}")
+    print(f"W2 CHECK: {passed} passed, {failed} failed")
+    return 1 if failed else 0
+
+
+if "--w2" in sys.argv[1:]:
+    sys.exit(w2_main())
+
+
 async def main():
     from playwright.async_api import async_playwright
     async with async_playwright() as p:

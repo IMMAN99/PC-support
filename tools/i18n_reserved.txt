@@ -1,0 +1,2 @@
+# Keys that may stay unused in the dictionaries. One per line: <key> <reason>.
+# audit.py --w2 fails on any unused key that is not listed here. Empty at the start of W2.
