@@ -9,7 +9,7 @@ Everything a run finds is reported; nothing is hidden. Exit code 1 when any resu
 Spec: docs/superpowers/specs/2026-11-01-w2-website-redesign-design.md (13 matrix and browser health, 7.3 header, 10 perf, 19 screenshots,
 3.1 focus ring and visibility with the F and V fixtures in tools/fixtures/focus_ring_fixtures.html).
 """
-import argparse, datetime, functools, http.server, io, json, math, os, re, subprocess, sys, tempfile, threading, urllib.parse
+import argparse, datetime, functools, http.server, io, json, math, os, re, subprocess, sys, tempfile, threading, time, urllib.parse
 from pathlib import Path
 from PIL import Image, ImageChops
 from playwright.sync_api import sync_playwright
@@ -49,7 +49,8 @@ class Health:
         page.add_init_script(self.INIT)
         page.on("pageerror", lambda e: self._add("pageerror", getattr(e, "message", str(e)), self._src(getattr(e, "stack", "") or "")))
         page.on("console", self._console)
-        page.on("requestfailed", lambda r: self._add("requestfailed", r.url, ""))
+        page.on("requestfailed", lambda r: self._add("requestfailed", r.url, self._path(r.url)))
+        self.page_t0 = time.monotonic()
         page.on("response", self._response)
         self.page = page
 
@@ -67,8 +68,8 @@ class Health:
         m = re.search(r"(https?://[^\s)]+?):\d+:\d+", text or "")
         return self._path(m.group(1)) if m else ""
 
-    def _add(self, cat, key, source, **extra):
-        self.items[cat].append({"key": key, "source": source, **extra})
+    def _add(self, cat, key, source, **extra):     # t: evidence rule 4 compares it with the injection's timestamp
+        self.items[cat].append({"key": key, "source": source, "t": time.monotonic(), **extra})
 
     def _console(self, m):
         if m.type in ("error", "warning"):
@@ -93,6 +94,9 @@ class Health:
         except Exception as e:     # never silently empty: the collector itself failing is a failing health item
             w = {"onerror": [{"message": f"health collector failed to read onerror/unhandledrejection data: {type(e).__name__}: {e}"[:300], "source": ""}], "rejection": []}
         for e in w["onerror"]: self._add("onerror", e["message"], self._path(e["source"]))
+        for it in self.items["pageerror"]:     # a parse error's stack names no file; the same error's window.onerror record does
+            if not it["source"]:
+                it["source"] = next((o["source"] for o in self.items["onerror"] if o["source"] and o["key"].endswith(": " + it["key"])), "")
         for e in w["rejection"]: self._add("unhandledrejection", e["message"], "")
         need = set(required)
         try:
@@ -101,9 +105,10 @@ class Health:
             self._add("missing_asset", f"required-asset scan failed: {type(e).__name__}: {e}"[:300], "")
         if self.lang == "en":
             need.add(self.origin + "/assets/i18n/en.js")
+        failed = {i["key"] for i in self.items["requestfailed"]}
         for u in sorted(need):
             if u.startswith(self.origin) and self.responses.get(u) != 200:
-                self._add("missing_asset", f"{u} -> {self.responses.get(u, 'not requested')}", "")
+                self._add("missing_asset", f"{u} -> {self.responses.get(u, 'request failed' if u in failed else 'not requested')}", self._path(u))
         if self.lang != "en":
             for u in self.responses:
                 if u.split("?")[0].endswith("/assets/i18n/en.js"):
@@ -129,7 +134,7 @@ class Site:
     response then carries `x-w2-inject: <test id>` (the failure modes of part 2b build on it)."""
 
     def __init__(self, root, csp=None):
-        self.root, self.csp, self.inject, self.log = Path(root), csp, {}, []
+        self.root, self.csp, self.inject, self.log, self.hits = Path(root), csp, {}, [], []
         site = self
 
         class H(http.server.SimpleHTTPRequestHandler):
@@ -144,6 +149,9 @@ class Site:
                 site.log.append(path)
                 if path in site.inject:
                     status, body, ctype, test_id = site.inject[path]
+                    site.hits.append((path, test_id, time.monotonic()))
+                    if status == 0:        # mode `block`: no response at all, so the browser reports one failed request
+                        self.close_connection = True; return
                     self.send_response(status); self.send_header("Content-Type", ctype); self.send_header("x-w2-inject", test_id)
                     self.send_header("Content-Length", str(len(body))); self.end_headers(); self.wfile.write(body); return
                 if path == FIXTURE_PATH and not (site.root / FIXTURE_PATH.lstrip("/")).exists():   # prod root: the test-only page from the repo
@@ -1326,9 +1334,998 @@ def run_visibility(ctx):
     return out
 
 
+# ----------------------------------------------------------------------------------------------- part 2c: section 12 matrices, encoded once
+# Everything the failure, probe, recovery and coverage code uses is read from these tables; nothing below repeats them.
+TEL = "tel:+982188972211"
+
+# Every start-up script in load order (section 12 effects table, rows S-01...S-12). file None = the inline boot script.
+# `from`: the task that creates a file that does not exist yet; its tests are "not applicable (feature not built yet)" until it exists.
+SCRIPTS = {
+    "S-01": {"file": None, "name": "inline boot script (designStep4ThemeBoot)"},
+    "S-02": {"file": "assets/js/ai/guide-knowledge.js"},
+    "S-03": {"file": "assets/js/ai/local-guide.js"},
+    "S-04": {"file": "assets/js/site/actions.js"},
+    "S-05": {"file": "assets/js/site/i18n.js", "from": "task 15"},
+    "S-06": {"file": "assets/i18n/fa.js", "from": "task 18"},
+    "S-07": {"file": "assets/i18n/en.js", "from": "task 16 (fixture dictionary) / 17", "english": True},
+    "S-08": {"file": "assets/js/site/consent.js"},
+    "S-09": {"file": "assets/js/site/app.js"},
+    "S-10": {"file": "assets/js/site/motion.js", "motion": True},   # motion.js only acts when motion is allowed (boot adds `js`)
+    "S-11": {"file": "assets/js/ai/provider-contract.js"},
+    "S-12": {"file": "assets/js/ai/mock-provider.js"},
+}
+MODES = {"block": "block", "syntax": "syntax", "throw-early": "early", "throw-late": "late"}   # whole-file mode -> test-id suffix
+
+# Staged injection points (section 12 P table). P0 = throw-early and P5 = throw-late (whole-file tests); P1-P4 are the partial tests.
+P_POINTS = {"S-01": ("theme", "loader"), "S-02": ("P0", "P1", "P5"), "S-03": ("P0", "P1", "P5"), "S-04": ("P0", "P2", "P5"),
+            "S-05": ("P0", "P1", "P2", "P5"), "S-06": ("P0", "P4", "P5"), "S-07": ("P0", "P4", "P5"), "S-08": ("P0", "P2", "P5"),
+            "S-09": ("P0", "P2", "P3", "P5"), "S-10": ("P0", "P2", "P5"), "S-11": ("P0", "P1", "P5"), "S-12": ("P0", "P5")}
+PARTIAL = ("P1", "P2", "P3", "P4")
+P_HOOK = {("S-02", "P1"): ("global", "PoshtibanGuideKB"), ("S-03", "P1"): ("global", "PoshtibanGuide"), ("S-04", "P2"): ("listener", None),
+          ("S-05", "P1"): ("global", "PoshtibanI18n"), ("S-05", "P2"): ("listener", None), ("S-06", "P4"): ("register", None),
+          ("S-07", "P4"): ("register", None), ("S-08", "P2"): ("listener", None), ("S-09", "P2"): ("listener", None),
+          ("S-09", "P3"): ("query", None), ("S-10", "P2"): ("ctor", "IntersectionObserver"), ("S-11", "P1"): ("global", "PoshtibanAI")}
+# k for P2/P3 = half the file's clean-run count of calls made while document.currentScript is that file, rounded down.
+# Recorded in task 2 (Chromium 141, dev target, 2026-11-04) as (k, clean-run count). The partial group re-measures the counts
+# and fails while one differs, until k is re-recorded. k = 0 means the point can't be reached (no k-th call): a specification defect.
+P_K = {("S-04", "P2"): (2, 5), ("S-08", "P2"): (0, 1), ("S-09", "P2"): (0, 1), ("S-09", "P3"): (0, 0)}
+P_K_PENDING = {("S-05", "P2"): "recorded when assets/js/site/i18n.js exists (task 15)"}
+
+# The functional probes (section 13), in table order: id -> (widths, active from). None = active now.
+# FP-DRAWER runs at 1440: #aiFloatingLauncherBtn is display:none below 1420 px (site.css), so 375 and 1280 can't reach it (spec defect D3).
+# FP-NAV-MENU (375) and FP-LOGIN (1280) are single-width in the spec; FP-THEME-SWITCH/KEEP need #themeToggleBtn, hidden below 640 px.
+PROBES = {
+    "FP-NAV-LINK": ((375, 1280), None), "FP-NAV-MENU": ((375,), None), "FP-HDR-STICKY": ((375, 1280), None),
+    "FP-LOGIN": ((1280,), None), "FP-LINK": ((375, 1280), None), "FP-HERO": ((375, 1280), "task 5"),
+    "FP-AI": ((375, 1280), None), "FP-DRAWER": ((1440,), None), "FP-TABS": ((375, 1280), None), "FP-REMOTE": ((375, 1280), None),
+    "FP-WIN": ((375, 1280), None), "FP-FAQ": ((375, 1280), None), "FP-OFFICE": ((375, 1280), None), "FP-CALC": ((375, 1280), None),
+    "FP-CONSENT-SHOW": ((375, 1280), None), "FP-CONSENT-ACT": ((375, 1280), None), "FP-THEME-SWITCH": ((1280,), None),
+    "FP-THEME-KEEP": ((1280,), None), "FP-LANG-BTN": ((375, 1280), "task 16"), "FP-LANG-URL": ((375, 1280), "task 16"),
+    "FP-FORM": ((375, 1280), "task 18 (section 5.8 messages)"),
+}
+FP_STORAGE = {"FP-CONSENT-SHOW": "none", "FP-CONSENT-ACT": "none", "FP-THEME-KEEP": "prefs"}   # default: consent record, prefs off
+
+# Step 10 record: the binding of each probe's first-step control (data-on* = dispatched by actions.js; addEventListener = bound by
+# the named file). The probes group re-reads it from the page and fails on a difference. "-" = no script control (CSS or markup).
+BINDING = {"FP-NAV-LINK": "- (native anchor)", "FP-NAV-MENU": "data-on* (#mobileMenuBtn toggleMobileMenu)", "FP-HDR-STICKY": "- (CSS)",
+           # FP-LOGIN: mixed. app.js initLoginMenu binds mouseenter (opens), focusout, outside click and Esc with addEventListener; the click
+           # itself is data-onclick. A pointer click works without actions.js (the hover opens it); Enter/Space on the button doesn't.
+           "FP-LOGIN": "addEventListener (app.js initLoginMenu: mouseenter opens, Esc closes) + data-on* click (#loginBtn toggleLoginMenu)", "FP-LINK": "- (markup)", "FP-AI": "data-on* (#aiAnalyzeBtn runAiTextDiagnosis)",
+           "FP-DRAWER": "data-on* (#aiFloatingLauncherBtn toggleAiDrawer)", "FP-TABS": "addEventListener (app.js initTabs)",
+           "FP-REMOTE": "data-on* (#remoteRequestHeaderCta openRemoteModal)", "FP-WIN": "data-on* (openBookingModal; the legal window: hashchange in app.js)",
+           "FP-FAQ": "data-on* (faqFilter)", "FP-OFFICE": "addEventListener (app.js initTabs on #officeTabs)",
+           "FP-CALC": "data-on* (#creditCalcInput data-oninput updateCreditCalc)", "FP-CONSENT-SHOW": "- (consent.js start)",
+           "FP-CONSENT-ACT": "data-on* (#consentAccept consentChoose)", "FP-THEME-SWITCH": "data-on* (#themeToggleBtn cycleThemeMode)",
+           "FP-THEME-KEEP": "data-on* (#themeToggleBtn cycleThemeMode)"}
+BINDING_SEL = {"FP-NAV-MENU": "#mobileMenuBtn", "FP-LOGIN": "#loginBtn", "FP-AI": "#aiAnalyzeBtn", "FP-DRAWER": "#aiFloatingLauncherBtn",
+               "FP-TABS": "#helpTab-hard", "FP-REMOTE": "#remoteRequestHeaderCta", "FP-WIN": '[data-onclick*="openBookingModal"]',
+               "FP-FAQ": '#faqFilters [data-cat="remote"]', "FP-OFFICE": "#officeTab-visit", "FP-CALC": "#creditCalcInput",
+               "FP-CONSENT-ACT": "#consentAccept", "FP-THEME-SWITCH": "#themeToggleBtn", "FP-THEME-KEEP": "#themeToggleBtn"}
+DATA_ON = tuple(p for p, b in BINDING.items() if b.startswith("data-on*"))
+# Decision 9 (b): probes that interact with the 3 hidden .rise blocks, with the control inside one (HTML lines 681, 888, 953).
+MOTION_B = {"FP-AI": "#aiAnalyzeBtn", "FP-CALC": "#benchBtnHdd"}
+
+# FP-CALC expected outputs, recorded in task 2 on the clean site (section 13 "expected values recorded in task 2").
+CALC_INPUTS = ("0", "abc", "120", "۱۲۰")
+CALC_BASELINE = {"credit 0": "عددی بین ۳۰ و ۳٬۰۰۰ بنویس", "credit abc": "عددی بین ۳۰ و ۳٬۰۰۰ بنویس", "credit 120": "۸۴۰٬۰۰۰ تومان",
+                 "credit ۱۲۰": "۸۴۰٬۰۰۰ تومان", "bench Hdd": "۵۵ ثانیه | ۱۸٫۵ ثانیه | ۱۱۰ MB/s", "bench Sata": "۱۴ ثانیه | ۴٫۲ ثانیه | ۵۵۰ MB/s",
+                 "bench Nvme": "۷ ثانیه | ۲٫۴ ثانیه | ۵٬۰۰۰ MB/s", "bottleneck score": "۳۰٪"}   # recorded 2026-11-04, 375 and 1280 identical
+
+# Owner decision 8 option (b), current behaviour: probes recorded in task 2 as stopped when app.js halts at line 260 (S-02, S-03).
+# Recorded 2026-11-04 from S-02-block and S-03-block (identical): the DOMContentLoaded start-up (app.js:3864) is never registered, and
+# hoisted functions that read a top-level let/const declared after line 260 throw a TDZ ReferenceError when a control calls them.
+# Still working: FP-NAV-LINK, FP-NAV-MENU, FP-HDR-STICKY, FP-LINK, FP-FAQ, FP-CONSENT-SHOW, FP-CONSENT-ACT.
+GUIDE_B_STOPPED = ("FP-LOGIN", "FP-AI", "FP-DRAWER", "FP-TABS", "FP-REMOTE", "FP-WIN", "FP-OFFICE", "FP-CALC", "FP-THEME-SWITCH", "FP-THEME-KEEP")
+GUIDE_EXTRA = [("pageerror", "GUIDE_KNOWLEDGE_MISSING", "assets/js/ai/local-guide.js"),
+               ("onerror", "Uncaught Error: GUIDE_KNOWLEDGE_MISSING", "assets/js/ai/local-guide.js")]
+APP260_EXTRA = [("pageerror", "PoshtibanGuide is not defined", "assets/js/site/app.js"),
+                ("onerror", "Uncaught ReferenceError: PoshtibanGuide is not defined", "assets/js/site/app.js")]
+# Owner decision 9 option (b): motion.js leaves these blocks at opacity 0 (count re-checked by the S-10 tests).
+RISE_COUNT = (3, 0)     # (.rise, .rise-stagger), recorded in task 2
+
+# Script acceptance matrix (section 12), decisions 8 and 9 under option (b). must: "all" = every active probe not listed as unavailable.
+# unavailable: probe -> the documented degradation. extra: items allowed beyond the mode's own event (modes block/syntax/throw-early
+# and the P1-P4 points; throw-late allows none). App: the S-09 "must pass" list is explicit; everything else is asserted unavailable.
+_APP_MUST = ("FP-NAV-LINK", "FP-HDR-STICKY", "FP-LINK", "FP-LANG-BTN", "FP-LANG-URL", "FP-CONSENT-SHOW", "FP-CONSENT-ACT")
+ACCEPT = {
+    "S-01-theme": {"unavailable": {"FP-THEME-KEEP": "the saved theme isn't applied for this load; auto is shown"}, "extra": []},
+    "S-01-loader": {"unavailable": {"FP-LANG-URL": "?lang=en shows Persian at start"}, "extra": []},
+    "S-02": {"unavailable": "GUIDE_B", "extra": GUIDE_EXTRA + APP260_EXTRA},
+    "S-03": {"unavailable": "GUIDE_B", "extra": APP260_EXTRA},
+    "S-04": {"unavailable": {p: "its control is bound with data-on* (actions.js)" for p in DATA_ON if p != "FP-CONSENT-SHOW"}, "extra": []},
+    "S-05": {"unavailable": {"FP-LANG-BTN": "language buttons disabled"}, "extra": []},
+    "S-06": {"unavailable": {}, "extra": []},
+    "S-07": {"unavailable": {"FP-LANG-URL": "English for this attempt"}, "extra": []},
+    "S-08": {"unavailable": {"FP-CONSENT-SHOW": "no banner", "FP-CONSENT-ACT": "no banner", "FP-THEME-KEEP": "nothing stored"}, "extra": []},
+    # FP-NAV-MENU's handler toggleMobileMenu is in app.js (task 2 record), so it is asserted unavailable with the rest
+    "S-09": {"unavailable": {p: "its handler or start-up is in app.js" for p in PROBES if p not in _APP_MUST}, "extra": []},
+    "S-10": {"unavailable": "MOTION_B", "extra": []},
+    "S-11": {"unavailable": {}, "extra": [("pageerror", "AI_CONTRACT_MODULE_MISSING", "assets/js/ai/mock-provider.js"),
+                                          ("onerror", "Uncaught Error: AI_CONTRACT_MODULE_MISSING", "assets/js/ai/mock-provider.js")]},
+    "S-12": {"unavailable": {}, "extra": []},
+}
+# P tests whose P-table row says "may degrade" for a probe: pass, or the degradation (reported as unavailable as specified), never an
+# unexpected health item. actions.js P2 (k = 2): only the `click` listener is attached, so data-onsubmit / data-oninput controls stop.
+MAY_DEGRADE = {"S-04-P2": {"FP-REMOTE": "data-onsubmit not attached (P2)", "FP-DRAWER": "data-onsubmit not attached (P2)",
+                           "FP-CALC": "data-oninput not attached (P2)"}}
+# Post-failure interaction sequences (section 12 Q table): id -> (failure test it follows, needs).
+Q_SEQ = {"Q-01": ("S-05-block", "S-05"), "Q-02": ("S-06-block", "S-06"), "Q-03": ("S-07-block", "S-07"), "Q-04": ("S-08-block", "S-08"),
+         "Q-05": ("S-04-block", "S-04"), "Q-06": ("S-09-block", "S-09"), "Q-07": ("S-02-block, S-03-block", "S-02"),
+         "Q-08": ("S-10-block", "S-10"), "Q-09": ("S-01-loader", "S-01-loader"), "Q-10": ("S-11-block, S-12-block", "S-11")}
+
+# Other test families (section 12 coverage table: "rows of their tables"). The row IDs as the spec tables list them; I, L, R, U and
+# N are built in tasks 15-16, EN in tasks 16-18, W is the feature coverage matrix. F and V are the 2b tables above.
+FAMILY_ROWS = {
+    "I": [f"I-{i:02d}" for i in range(1, 22)], "L": [f"L-{i:02d}" for i in range(1, 46)], "R": [f"R-{i:02d}" for i in range(1, 11)],
+    "U": [f"U-{i:02d}" for i in range(1, 27)], "N": [f"N-{i:02d}" for i in range(1, 10)], "FC": ["FC-01", "FC-02"],
+}
+# W rows with their probe (feature coverage matrix, section 13). W-06's status is the task 2 record (step 10).
+W_ROWS = {"W-01": "FP-LOGIN", "W-02": "FP-WIN", "W-03": "FP-REMOTE, FP-FORM", "W-04": "FP-WIN", "W-05": "FP-WIN", "W-06": "FP-WIN",
+          "W-07": "-", "W-08": "FP-AI", "W-09": "AI-V1", "W-10": "FP-WIN", "W-11": "FP-DRAWER", "W-12": "FP-TABS", "W-13": "FP-TABS, FP-CALC",
+          "W-14": "FP-CALC", "W-15": "FP-FAQ", "W-16": "FP-CONSENT-SHOW, FP-CONSENT-ACT", "W-17": "FP-THEME-SWITCH, FP-THEME-KEEP",
+          "W-18": "FP-HDR-STICKY, FP-NAV-MENU", "W-19": "FP-OFFICE, FP-LINK", "W-20": "FP-WIN", "W-21": "FP-HERO", "W-22": "-", "W-23": "FP-LINK"}
+# English workflow probes: id -> (light widths, also dark at 375, executions per run).
+EN_ROWS = {"EN-01": ((375, 1280), False, 1), "EN-02": ((375, 1280), True, 1), "EN-03": ((375, 1280), False, 1),
+           "EN-04": ((375, 1280), False, 1), "EN-05": ((375, 1280), True, 2), "EN-06": ((375, 1280), True, 1),
+           "EN-07": ((375, 1280), False, 1), "EN-08": ((375, 1280), False, 1)}
+# The specification's coverage table (section 12), the reference the generated counts are compared with.
+SPEC_COVERAGE = {"script_rows": 12, "whole_file_tests": 44, "boot_tests": 2, "partial_tests": 12, "failure_tests": 58, "q_sequences": 10,
+                 "sub_probes": 21, "sub_probe_results": 1218, "en_runs": 19, "en_executions": 22,
+                 "families": {"I": 21, "L": 45, "R": 10, "U": 26, "N": 9, "F": 10, "FC": 2, "W": 23, "EN": 8, "V": 14}, "v_runs": 25}
+
+
+def failure_tests():
+    """The generated failure-test list: (test id, script id, kind, mode or point). 44 whole-file + 2 boot + 12 partial."""
+    out = []
+    for sid, row in SCRIPTS.items():
+        if row["file"] is None:
+            out += [(f"{sid}-{p}", sid, "boot", p) for p in P_POINTS[sid]]
+            continue
+        out += [(f"{sid}-{suffix}", sid, "mode", mode) for mode, suffix in MODES.items()]
+        out += [(f"{sid}-{p}", sid, "partial", p) for p in P_POINTS[sid] if p in PARTIAL]
+    return out
+
+
+def coverage():
+    """Section 12 coverage table, derived from the tables above; a difference from SPEC_COVERAGE is a specification defect."""
+    ft = failure_tests()
+    kinds = {k: sum(1 for t in ft if t[2] == k) for k in ("mode", "boot", "partial")}
+    en_runs = [(e, w, "light") for e, (ws, dark, _) in EN_ROWS.items() for w in ws] + [(e, 375, "dark") for e, (_, dark, _) in EN_ROWS.items() if dark]
+    v_base = sorted({re.match(r"V-\d+", v).group(0) for v in V_RUNS})
+    got = {"script_rows": len(SCRIPTS), "whole_file_tests": kinds["mode"], "boot_tests": kinds["boot"], "partial_tests": kinds["partial"],
+           "failure_tests": len(ft), "q_sequences": len(Q_SEQ), "sub_probes": len(PROBES), "sub_probe_results": len(ft) * len(PROBES),
+           "en_runs": len(en_runs), "en_executions": sum(EN_ROWS[e][2] for e, _, _ in en_runs),
+           "families": {**{k: len(v) for k, v in FAMILY_ROWS.items() if k != "FC"}, "F": len([f for f in F_EXPECTED if re.fullmatch(r"F-\d+", f)]), "FC": len(FAMILY_ROWS["FC"]),
+                        "W": len(W_ROWS), "EN": len(EN_ROWS), "V": len(v_base)}, "v_runs": len(V_RUNS)}
+    got["families"] = {k: got["families"][k] for k in SPEC_COVERAGE["families"]}
+    methods = {"script_rows": "len(SCRIPTS): the inline boot script + 11 files",
+               "whole_file_tests": "files with a path (11) x len(MODES) (4), generated by failure_tests()",
+               "boot_tests": "P_POINTS['S-01'] (S-01-theme, S-01-loader)", "partial_tests": "P_POINTS entries in P1-P4",
+               "failure_tests": "len(failure_tests())", "q_sequences": "len(Q_SEQ)", "sub_probes": "len(PROBES)",
+               "sub_probe_results": "failure tests x sub-probes", "en_runs": "EN_ROWS light widths + dark-at-375 rows",
+               "en_executions": "sum of executions per run (EN-05: 2)", "families": "rows of FAMILY_ROWS, F_EXPECTED, W_ROWS, EN_ROWS, V_RUNS base ids",
+               "v_runs": "len(V_RUNS)"}
+    defects = []
+    for k, ref in SPEC_COVERAGE.items():
+        if k == "families":
+            defects += [f"family {f}: generated {got['families'].get(f)} vs spec {n}" for f, n in ref.items() if got["families"].get(f) != n]
+        elif got[k] != ref:
+            defects.append(f"{k}: generated {got[k]} vs spec {ref}")
+    spec_ids = spec_table_ids()
+    if spec_ids is not None:     # the encoded family rows against the spec's own table rows, when the (git-ignored) spec is present
+        enc = {**FAMILY_ROWS, "W": list(W_ROWS), "EN": list(EN_ROWS), "F": [f for f in F_EXPECTED if re.fullmatch(r"F-\d+", f)],
+               "V": list(V_RUNS), "Q": list(Q_SEQ)}
+        for fam, ids in enc.items():
+            if fam in spec_ids and sorted(ids) != spec_ids[fam]:
+                defects.append(f"family {fam}: encoded rows differ from the spec table rows ({len(ids)} vs {len(spec_ids[fam])})")
+    return {"generated": got, "spec": SPEC_COVERAGE, "method": methods, "match": not defects, "specification_defects": defects,
+            "failure_tests": [t[0] for t in ft], "sub_probes": list(PROBES), "q": list(Q_SEQ),
+            "spec_rows_checked": spec_ids is not None}
+
+
+SPEC = ROOT / "docs/superpowers/specs/2026-11-01-w2-website-redesign-design.md"
+
+
+def spec_table_ids():
+    if not SPEC.exists():
+        return None
+    txt = SPEC.read_text(encoding="utf-8")
+    out = {}
+    for fam in ("I", "L", "R", "U", "N", "W", "EN", "F", "V", "Q"):
+        out[fam] = sorted(set(re.findall(rf"^\| \*{{0,2}}({fam}-\d+[a-z]?)\b", txt, re.M)))
+    return out
+
+
+# ----------------------------------------------------------------------------------------------- injection (spec 12)
+class Inj:
+    """One failure injection: the server entry (evidence rule 1), the addInitScript hooks (rule 2), and the expected items."""
+    def __init__(self, test, sid, kind, point):
+        self.test, self.sid, self.kind, self.point = test, sid, kind, point
+        self.file = SCRIPTS[sid]["file"]
+        self.motion = bool(SCRIPTS[sid].get("motion"))
+        self.init, self.server = [], None
+        self.label = MODES.get(point, point)    # the message suffix: early / late / P1...
+        if kind == "mode":
+            body = (ROOT / self.file).read_bytes()
+            marker = f"window.__w2Injected={{test:{json.dumps(test)},file:{json.dumps(self.file)},point:{json.dumps(self.label)},n:1}};"
+            throw = f"throw new Error({json.dumps(f'w2-inject:{test}:{self.label}')});"
+            new = {"block": None, "syntax": b"{", "throw-early": (marker + throw).encode(), "throw-late": body + b"\n;" + (marker + throw).encode()}[point]
+            self.server = (0, b"", "application/javascript", test) if new is None else (200, new, "application/javascript; charset=utf-8", test)
+        elif kind == "partial":    # the original file, served through the injection route so rule 1 holds; the hook does the rest
+            self.server = (200, (ROOT / self.file).read_bytes(), "application/javascript; charset=utf-8", test)
+            how, name = P_HOOK[(sid, point)]
+            k = P_K.get((sid, point), (1, None))[0]
+            self.init.append(P_HOOK_JS % (json.dumps(test), json.dumps(self.file), json.dumps(point), k, json.dumps(how), json.dumps(name)))
+        elif point == "theme":
+            self.init.append(BOOT_THEME_JS)
+        self.extra = [] if point in ("throw-late", "P5") else list(ACCEPT.get(test, ACCEPT.get(sid, {"extra": []}))["extra"])
+
+    def own(self, origin):
+        """The mode's own event(s): one failure, seen in each health category it reaches (category, exact, source)."""
+        url, f = f"{origin}/{self.file}" if self.file else "", self.file
+        if self.point == "block":
+            return [("requestfailed", url, f), ("console_error", "Failed to load resource: net::ERR_EMPTY_RESPONSE", f),
+                    ("missing_asset", f"{url} -> request failed", f)]
+        if self.point == "syntax":
+            return [("pageerror", "Unexpected end of input", f), ("onerror", "Uncaught SyntaxError: Unexpected end of input", f)]
+        if self.kind == "boot" or (self.sid, self.point) == ("S-10", "P2"):
+            return []     # the boot phases and motion.js P2 catch the error themselves (evidence rule 3: documented recovery)
+        m = f"w2-inject:{self.test}:{self.label}"
+        return [("pageerror", m, f), ("onerror", f"Uncaught Error: {m}", f)]
+
+    def register(self, origin):
+        for cat, exact, src in self.own(origin):
+            Health.expect(self.test, cat, exact, src, f"{self.test}: the injected failure itself (section 12 {self.point})")
+        for cat, exact, src in self.extra:
+            Health.expect(self.test, cat, exact, src, f"{self.test}: named individually by the section 12 acceptance matrix")
+
+    def arm(self, site):
+        if self.server:
+            site.inject["/" + self.file] = self.server
+
+    def disarm(self, site):
+        site.inject.clear()
+
+
+# P1: a setter on the global the file assigns records the call, removes itself (so the global stays undefined, as when the file
+# fails) and throws. P2: the k-th addEventListener call while document.currentScript is the file throws. P3: the k-th
+# querySelector/getElementById call made by the file. motion.js P2: its first IntersectionObserver construction throws.
+P_HOOK_JS = r"""(() => { const T = %s, F = %s, P = %s, K = %d, HOW = %s, NAME = %s;
+  const mine = () => { const s = document.currentScript; return !!(s && s.src && new URL(s.src).pathname === '/' + F); };
+  const fire = n => { window.__w2Injected = {test: T, file: F, point: P, n}; throw new Error('w2-inject:' + T + ':' + P); };
+  if (HOW === 'global') Object.defineProperty(window, NAME, {configurable: true, get() { return undefined; },
+    set(v) { delete window[NAME]; fire(1); }});
+  if (HOW === 'listener') { const A = EventTarget.prototype.addEventListener; let n = 0;
+    EventTarget.prototype.addEventListener = function (...a) { if (mine() && ++n === K) fire(n); return A.apply(this, a); }; }
+  if (HOW === 'query') { let n = 0; for (const [o, m] of [[Document.prototype, 'querySelector'], [Document.prototype, 'getElementById'], [Element.prototype, 'querySelector']]) {
+    const f = o[m]; o[m] = function (...a) { if (mine() && ++n === K) fire(n); return f.apply(this, a); }; } }
+  if (HOW === 'ctor') { const C = window[NAME]; let n = 0;
+    window[NAME] = function (...a) { if (mine() && ++n === 1) fire(n); return new C(...a); }; window[NAME].prototype = C.prototype; }
+})();"""
+# S-01-theme: localStorage.getItem throws for every key while the boot script runs; restored once it has run.
+BOOT_THEME_JS = r"""(() => { const g = Storage.prototype.getItem; let n = 0;
+  Storage.prototype.getItem = function (k) { const s = document.currentScript;
+    if (s && s.id === 'designStep4ThemeBoot') { window.__w2Injected = {test: 'S-01-theme', file: 'inline boot script', point: 'theme', n: ++n};
+      throw new Error('w2-inject:S-01-theme:theme'); }
+    return g.call(this, k); };
+  document.addEventListener('readystatechange', () => { Storage.prototype.getItem = g; }, {once: true}); })();"""
+# Clean-run counts for P2/P3 (step 10: k values).
+COUNT_JS = r"""(() => { const C = window.__w2count = {listener: {}, query: {}};
+  const key = () => { const s = document.currentScript; return s && s.src ? new URL(s.src).pathname.slice(1) : null; };
+  const A = EventTarget.prototype.addEventListener;
+  EventTarget.prototype.addEventListener = function (...a) { const k = key(); if (k) C.listener[k] = (C.listener[k] || 0) + 1; return A.apply(this, a); };
+  for (const [o, m] of [[Document.prototype, 'querySelector'], [Document.prototype, 'getElementById'], [Element.prototype, 'querySelector']]) {
+    const f = o[m]; o[m] = function (...a) { const k = key(); if (k) C.query[k] = (C.query[k] || 0) + 1; return f.apply(this, a); }; }
+})();"""
+
+
+def applicability(test, sid, kind, point):
+    """None when the test can run; otherwise (outcome, reason)."""
+    row = SCRIPTS[sid]
+    if row["file"] and not (ROOT / row["file"]).exists():
+        return "not applicable", f"feature not built yet: {row['file']} doesn't exist (active from {row.get('from')})"
+    if test == "S-01-loader":
+        return "not applicable", "feature not built yet: the boot script has no loader phase until task 16 (no document.createElement('script') to fail)"
+    if kind == "partial" and (sid, point) in P_K and P_K[(sid, point)][0] < 1:
+        k, n = P_K[(sid, point)]
+        what = "addEventListener" if point == "P2" else "querySelector/getElementById"
+        return "spec defect", (f"P point can't be reached as specified: the clean run makes {n} {what} call(s) while document.currentScript is "
+                               f"{row['file']}, so k = floor({n}/2) = {k} and there is no k-th call to fail")
+    return None
+
+
+# ----------------------------------------------------------------------------------------------- functional probes (spec 13)
+FP_JS = r"""() => { window.__w2fp = {
+  vis(e) { if (typeof e === 'string') e = document.querySelector(e); if (!e) return false; const r = e.getBoundingClientRect(), s = getComputedStyle(e);
+    return r.width > 0 && r.height > 0 && s.visibility !== 'hidden' && s.display !== 'none' && !e.closest('[hidden]'); },
+  inView(id) { const e = document.getElementById(id); if (!e) return false; const r = e.getBoundingClientRect(); return r.top < innerHeight - 10 && r.bottom > 10; },
+  shown(id) { const e = document.getElementById(id); return !!e && !e.classList.contains('hidden') && this.vis(e); },
+  focusId() { const a = document.activeElement; return a && a !== document.body ? (a.id || a.tagName) : null; },
+  tel() { return [...document.querySelectorAll('a[href="tel:+982188972211"]')].some(a => this.vis(a)); },
+}; return true; }"""
+SEED = {"dismissed": "{v:%s, region:'other', prefs:false, at:'2026-11-07T00:00:00Z'}", "prefs": "{v:%s, region:'other', prefs:true, at:'2026-11-07T00:00:00Z'}"}
+
+
+def raf2(page):
+    page.evaluate("() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))")
+
+
+def poll(page, js, ms=2500):
+    try:
+        page.wait_for_function(js, timeout=ms); return True
+    except Exception:
+        return False
+
+
+def fp_page(ctx, w, test, inj=None, storage="dismissed", seed_extra="", before_goto=None):
+    """A fresh probe page: Persian, light, width w, API answered by fixed data. The storage seed is written once per context."""
+    c, page, health = ctx.page(w, VIEWPORT_H.get(w, 900), test_id=test, consent_dismissed=False)
+    page.set_default_timeout(2500)
+    seed = "" if storage == "none" else f"localStorage.setItem('poshtiban_consent', JSON.stringify({SEED[storage] % json.dumps(consent_version())}));"
+    page.add_init_script("try{if(!sessionStorage.getItem('__w2seed')){sessionStorage.setItem('__w2seed','1');" + seed + seed_extra + "}}catch(_){}")
+    for js in (inj.init if inj else []):
+        page.add_init_script(js)
+    if inj and inj.motion:
+        page.emulate_media(reduced_motion="no-preference")
+    c.route(f"{ctx.site.origin}/api/requests", lambda r: r.fulfill(status=201, json={"code": "PC-ABC123"}) if r.request.method == "POST" else r.fallback())
+    if before_goto: before_goto(page)
+    try:
+        page.goto(ctx.site.url(), wait_until="load")
+        settle(page); page.evaluate(FP_JS)
+    except Exception:
+        c.close(); raise
+    return c, page, health
+
+
+def fp_reload(page):
+    page.reload(wait_until="load"); settle(page); page.evaluate(FP_JS)
+
+
+def _ev(page, js, *a):
+    return page.evaluate(js, *a)
+
+
+def fp_nav_link(page, w):
+    href = _ev(page, """() => { const a = [...document.querySelectorAll('#mainHeader a[href^="#"]')].filter(e => __w2fp.vis(e)
+        && e.getAttribute('href').length > 1 && document.getElementById(e.getAttribute('href').slice(1)));
+      return a.length ? a[a.length - 1].getAttribute('href') : null; }""")
+    if not href:
+        return False, False, "no visible header link to a section"
+    _ev(page, "() => scrollTo({top: document.documentElement.scrollHeight, behavior: 'instant'})")
+    page.locator(f'#mainHeader a[href="{href}"]:visible').first.click()
+    ok = poll(page, f"() => location.hash === {json.dumps(href)} && __w2fp.inView({json.dumps(href[1:])})")
+    return ok, ok, f"{href}: hash {_ev(page, 'location.hash')!r}, section in view {ok}"
+
+
+def fp_nav_menu(page, w):
+    page.click("#mobileMenuBtn")
+    if not poll(page, "() => __w2fp.shown('mobileDrawer') && document.getElementById('mobileMenuBtn').getAttribute('aria-expanded') === 'true'", 1500):
+        return False, False, "#mobileMenuBtn click: #mobileDrawer stayed closed"
+    page.click("#mobileMenuBtn")
+    closed = poll(page, "() => document.getElementById('mobileDrawer').classList.contains('hidden')", 1500)
+    f = _ev(page, "__w2fp.focusId()")
+    return True, closed and f == "mobileMenuBtn", f"opened; closed by the button {closed}; focus {f}"
+
+
+def fp_hdr_sticky(page, w):
+    top = lambda: _ev(page, "() => { const r = document.getElementById('mainHeader').getBoundingClientRect(); return [Math.round(r.top), __w2fp.vis('#mainHeader')]; }")
+    _ev(page, "() => scrollTo({top: 1600, behavior: 'instant'})"); raf2(page); a = top()
+    _ev(page, "() => scrollTo({top: 0, behavior: 'instant'})"); raf2(page); b = top()
+    ok = abs(a[0]) <= 1 and a[1] and abs(b[0]) <= 1 and b[1]
+    return ok, ok, f"header top at scrollY 1600: {a}; at 0: {b}"
+
+
+def fp_login(page, w):
+    page.click("#loginBtn")
+    if not poll(page, "() => document.getElementById('loginBtn').getAttribute('aria-expanded') === 'true' && __w2fp.vis('#loginMenu')", 1500):
+        return False, False, "#loginBtn click: #loginMenu stayed closed"
+    page.keyboard.press("Escape")
+    closed = poll(page, "() => document.getElementById('loginBtn').getAttribute('aria-expanded') === 'false' && !__w2fp.vis('#loginMenu')", 1500)
+    f = _ev(page, "__w2fp.focusId()")
+    return True, closed and f == "loginBtn", f"opened; Esc closed {closed}; focus {f}"
+
+
+def fp_link(page, w):
+    r = _ev(page, """() => { const chk = h => { const a = [...document.querySelectorAll(`a[href="${h}"]`)];
+        return a.length > 0 && a.every(e => e.target === '_blank' && /\\bnoopener\\b/.test(e.rel)); };
+      return {tel: !!document.querySelector('a[href="tel:+982188972211"]'), anydesk: chk('https://anydesk.com/en/all-platforms'), dorsandesk: chk('https://dorsandesk.ir/')}; }""")
+    ok = all(r.values())
+    return ok, ok, str(r)
+
+
+def fp_ai(page, w):
+    page.fill("#aiProblemInput", "لپ‌تاپم خیلی داغ می‌شه و فنش صدای زیادی می‌ده")
+    page.click("#aiAnalyzeBtn")
+    busy = poll(page, "() => document.getElementById('aiAnalyzeBtn').disabled", 700)
+    shown = poll(page, "() => __w2fp.shown('diagReportCard') && !document.getElementById('aiAnalyzeBtn').disabled", 8000)
+    if not shown:
+        return False, False, f"no answer in #diagReportCard (busy seen {busy})"
+    t = _ev(page, "document.getElementById('diagReportCard').innerText")
+    guide = "راهنمای داخلی سایت" in t and len(t.strip()) > 60
+    return True, guide, f"answer {len(t.strip())} chars, guide source label {guide}, busy seen then cleared {busy}"
+
+
+def fp_drawer(page, w):
+    page.click("#aiFloatingLauncherBtn")
+    if not poll(page, "() => { const d = document.getElementById('aiChatDrawer'); return !d.classList.contains('hidden') && !d.classList.contains('translate-x-full'); }", 2000):
+        return False, False, "#aiFloatingLauncherBtn click: #aiChatDrawer stayed closed"
+    n0 = _ev(page, "document.getElementById('aiChatHistoryContainer').children.length")
+    page.fill("#aiChatDrawerInput", "صفحه‌ی کامپیوترم آبی می‌شه")
+    page.press("#aiChatDrawerInput", "Enter")
+    reply = poll(page, f"() => document.getElementById('aiChatHistoryContainer').children.length >= {n0} + 2", 8000)
+    page.keyboard.press("Escape")
+    closed = poll(page, "() => document.getElementById('aiChatDrawer').classList.contains('translate-x-full') || document.getElementById('aiChatDrawer').classList.contains('hidden')", 2000)
+    f = _ev(page, "__w2fp.focusId()")
+    return True, reply and closed and f == "aiFloatingLauncherBtn", f"opened; reply {reply}; Esc closed {closed}; focus {f}"
+
+
+def fp_tabs(page, w):
+    sel = lambda tab, panel, others: f"""() => document.getElementById('{tab}').getAttribute('aria-selected') === 'true' && !document.getElementById('{panel}').hidden
+        && {json.dumps(others)}.every(p => document.getElementById(p).hidden)"""
+    page.click("#helpTab-hard")
+    help_click = poll(page, sel("helpTab-hard", "helpPanel-hard", ["helpPanel-ai", "helpPanel-soft", "helpPanel-track"]), 1500)
+    page.click("#slowTab-bottleneck")
+    slow_click = poll(page, sel("slowTab-bottleneck", "bottleneck", ["speed-booster"]), 1500)
+    page.focus("#slowTab-bottleneck"); page.keyboard.press("ArrowLeft")
+    slow_keys = poll(page, sel("slowTab-speed", "speed-booster", ["bottleneck"]) + " && document.activeElement.id === 'slowTab-speed'", 1500)
+    page.focus("#helpTab-hard"); page.keyboard.press("ArrowLeft")
+    help_keys = _ev(page, "[document.activeElement.id, [...document.querySelectorAll('#helpTabs [aria-selected=\"true\"]')].map(t => t.id)]")
+    return help_click, help_click and slow_click and slow_keys, (f"#helpTabs click {help_click}; #slowTabs click {slow_click}, arrow keys {slow_keys}; "
+                                                                f"#helpTabs ArrowLeft (recorded only, rules from task 7) -> {help_keys}")
+
+
+def fp_remote(page, w):
+    page.click("#remoteRequestHeaderCta")
+    if not poll(page, "() => __w2fp.shown('remoteModal')", 1500):
+        return False, False, "#remoteRequestHeaderCta click: #remoteModal stayed closed"
+    page.click("#remoteSubmitBtn")
+    empty = poll(page, """() => { const a = document.activeElement, m = document.getElementById('remoteModal'), t = document.getElementById('toastBox'),
+        e = document.getElementById('remoteSubmitError');
+      // the message: the browser's own validation message on the focused field (native `required`), a toast or the inline error
+      return !!a && m.contains(a) && a.matches('input,textarea') && !!((a.matches(':invalid') && a.validationMessage)
+        || (t && !t.classList.contains('opacity-0') && t.textContent.trim()) || (e && !e.classList.contains('hidden'))); }""", 1500)
+    first = _ev(page, "() => { const a = document.activeElement; return (a.id || a.tagName) + ': ' + (a.validationMessage || document.getElementById('toastBox')?.textContent || '').trim(); }")
+    page.fill("#remoteNameInput", "آزمون"); page.fill("#remotePhoneInput", "09121234567"); page.fill("#remoteProblemInput", "ویندوز بالا نمی‌آید")
+    _ev(page, "() => { const c = document.getElementById('remoteConsentCheck'); c.checked = true; c.dispatchEvent(new Event('change', {bubbles: true})); }")
+    page.click("#remoteSubmitBtn")
+    ok_view = poll(page, "() => __w2fp.shown('remoteSuccessView') && document.getElementById('remoteSuccessCode').textContent.trim() === 'PC-ABC123'", 5000)
+    closed = False
+    if ok_view:
+        page.locator('#remoteSuccessView [data-onclick="closeRemoteModal()"]:visible').first.click()
+        closed = poll(page, "() => !__w2fp.shown('remoteModal')", 1500)
+    f = _ev(page, "__w2fp.focusId()")
+    ok = empty and ok_view and closed and f == "remoteRequestHeaderCta"
+    return True, ok, f"opened; empty submit: message shown with focus in the form {empty} (focus {first}); mocked 201 confirmation {ok_view}; closed {closed}; focus {f}"
+
+
+WINDOWS = (("bookingModal", '[data-onclick*="openBookingModal"]', "closeBookingModal()"), ("trackingModal", '[data-onclick*="openTrackingModal"]', "closeTrackingModal()"),
+           ("walletModal", "#remoteCreditChip", "closeWalletModal()"), ("legalModal", 'a[href="#terms"]', "closeLegalModal()"))
+
+
+def fp_win(page, w):
+    rows, first_open = {}, None
+    for mid, opener, close in WINDOWS:
+        def open_():
+            loc = page.locator(f"{opener}:visible")
+            if loc.count():
+                loc.first.click(); how = "click"
+            else:    # W-06: every wallet opener is display:none (data-feature="credits"); a scripted click still reaches actions.js
+                _ev(page, f"() => document.querySelector({json.dumps(opener)}).click()"); how = "scripted click (opener hidden)"
+            return poll(page, f"() => __w2fp.shown({json.dumps(mid)})", 1500), how
+        o1, how = open_()
+        if first_open is None:
+            first_open = o1
+        c1 = c2 = o2 = False; f1 = None
+        if o1:
+            page.locator(f'#{mid} [data-onclick="{close}"]:visible').first.click()
+            c1 = poll(page, f"() => !__w2fp.shown({json.dumps(mid)})", 1500); f1 = _ev(page, "__w2fp.focusId()")
+            o2, _ = open_()
+            if o2:
+                page.keyboard.press("Escape"); c2 = poll(page, f"() => !__w2fp.shown({json.dumps(mid)})", 1500)
+        rows[mid] = {"open": o1, "opened_by": how, "close_button": c1, "esc": c2, "focus_after_close (recorded; focus stack from task 13)": f1}
+    ok = all(r["open"] and r["close_button"] and r["esc"] for r in rows.values())
+    return bool(first_open), ok, str(rows)
+
+
+def fp_faq(page, w):
+    n = "() => [...document.querySelectorAll('#faqList .pp-faq-item')].filter(i => !i.hidden).length"
+    a = _ev(page, n)
+    page.locator('#faqFilters [data-cat="remote"]').click()
+    ok = poll(page, f"() => ({n})() !== {a}", 1500)
+    return ok, ok, f"visible items {a} -> {_ev(page, n)}"
+
+
+def fp_office(page, w):
+    page.click("#officeTab-visit")
+    v = poll(page, "() => document.getElementById('officeMap').dataset.mode === 'visit' && !document.getElementById('officePanel-visit').hidden && document.getElementById('officePanel-office').hidden", 1500)
+    page.click("#officeTab-office")
+    o = poll(page, "() => document.getElementById('officeMap').dataset.mode === 'office' && !document.getElementById('officePanel-office').hidden && document.getElementById('officePanel-visit').hidden", 1500)
+    return v, v and o, f"visit: text and map changed {v}; back to office {o}"
+
+
+def calc_values(page):
+    out, stable = {}, "() => new Promise(r => { let a = null, n = 0; const t = setInterval(() => { const b = %s; if (b === a && ++n >= 3) { clearInterval(t); r(b); } else if (b !== a) { a = b; n = 0; } }, 120); setTimeout(() => { clearInterval(t); r(a); }, 3000); })"
+    for v in CALC_INPUTS:
+        page.fill("#creditCalcInput", v)
+        out[f"credit {v}"] = page.evaluate(stable % "document.getElementById('creditCalcOut').innerText.trim()")
+    for b in ("Hdd", "Sata", "Nvme"):
+        page.click(f"#benchBtn{b}")
+        out[f"bench {b}"] = page.evaluate(stable % "['benchBootTime','benchAppTime','benchReadSpeed'].map(i => document.getElementById(i).textContent.trim()).join(' | ')")
+    page.click("#slowTab-bottleneck")
+    out["bottleneck score"] = page.evaluate(stable % "document.getElementById('simScoreVal').textContent.trim()")
+    return out
+
+
+def fp_calc(page, w):
+    before = _ev(page, "document.getElementById('creditCalcOut').innerText.trim()")
+    vals = calc_values(page)
+    worked = vals["credit 0"] != before
+    if CALC_BASELINE is None:
+        return worked, False, f"baseline not recorded; values {vals}"
+    diff = {k: (v, CALC_BASELINE.get(k)) for k, v in vals.items() if v != CALC_BASELINE.get(k)}
+    return worked, not diff, f"output changed on input {worked}; differences from the task 2 baseline: {diff or 'none'}"
+
+
+def fp_consent_show(page, w):
+    ok = poll(page, "() => __w2fp.vis('#consentBanner')", 1500)
+    return ok, ok, f"#consentBanner shown on a first visit: {ok}"
+
+
+def fp_consent_act(page, w):
+    if not poll(page, "() => __w2fp.vis('#consentBanner')", 1500):
+        return False, False, "#consentBanner not shown, so #consentAccept can't be pressed; nothing stored: " + str(_ev(page, "localStorage.getItem('poshtiban_consent')"))
+    page.click("#consentAccept")
+    hid = poll(page, "() => !__w2fp.vis('#consentBanner') && (JSON.parse(localStorage.getItem('poshtiban_consent') || 'null') || {}).prefs === true", 1500)
+    if not hid:
+        return False, False, f"#consentAccept did nothing: banner visible {_ev(page, '__w2fp.vis(\"#consentBanner\")')}, record {_ev(page, 'localStorage.getItem(\"poshtiban_consent\")')}"
+    page.locator('[data-onclick*="openConsentSettings"]:visible').first.click()
+    re_ = poll(page, "() => __w2fp.vis('#consentBanner')", 1500)
+    _ev(page, "localStorage.setItem('poshtiban_theme', 'dark')")
+    page.click("#consentReject")
+    ref = poll(page, "() => !__w2fp.vis('#consentBanner') && (JSON.parse(localStorage.getItem('poshtiban_consent') || 'null') || {}).prefs === false && localStorage.getItem('poshtiban_theme') === null", 1500)
+    return True, re_ and ref, f"accept hides and stores prefs; settings path reopens {re_}; refusing removes poshtiban_theme {ref}"
+
+
+def _theme(page):
+    return _ev(page, "[document.getElementById('themeToggleBtn').getAttribute('aria-label'), document.documentElement.classList.contains('dark')]")
+
+
+def fp_theme_switch(page, w):
+    seq = [_theme(page)]
+    for _ in range(2):
+        page.click("#themeToggleBtn"); raf2(page); seq.append(_theme(page))
+    want = ["خودکار", "روشن", "تیره"]
+    ok = all(want[i] in seq[i][0] for i in range(3)) and seq[2][1] and not seq[1][1]
+    return seq[1][0] != seq[0][0], ok, f"labels/dark: {seq}"
+
+
+def fp_theme_keep(page, w):
+    for _ in range(3):
+        if "تیره" in _theme(page)[0]:
+            break
+        page.click("#themeToggleBtn"); raf2(page)
+    chosen = _theme(page)
+    fp_reload(page)
+    after = _theme(page)
+    ok = "تیره" in after[0] and after[1]
+    return ok, ok, f"chosen {chosen}; after reload {after}; stored {_ev(page, 'localStorage.getItem(\"poshtiban_theme\")')!r}"
+
+
+FP_FN = {"FP-NAV-LINK": fp_nav_link, "FP-NAV-MENU": fp_nav_menu, "FP-HDR-STICKY": fp_hdr_sticky, "FP-LOGIN": fp_login, "FP-LINK": fp_link,
+         "FP-AI": fp_ai, "FP-DRAWER": fp_drawer, "FP-TABS": fp_tabs, "FP-REMOTE": fp_remote, "FP-WIN": fp_win, "FP-FAQ": fp_faq,
+         "FP-OFFICE": fp_office, "FP-CALC": fp_calc, "FP-CONSENT-SHOW": fp_consent_show, "FP-CONSENT-ACT": fp_consent_act,
+         "FP-THEME-SWITCH": fp_theme_switch, "FP-THEME-KEEP": fp_theme_keep}
+RISE_JS = """() => [...document.querySelectorAll('.rise, .rise-stagger')].map(e => ({id: e.id || e.querySelector('[id]')?.id || e.className.slice(0, 40),
+  opacity: getComputedStyle(e).opacity, in: e.classList.contains('in')}))"""
+HIDDEN_IN_RISE = """(sel) => { const e = document.querySelector(sel); const r = e && e.closest('.rise, .rise-stagger'); return !!r && getComputedStyle(r).opacity === '0'; }"""
+
+
+def unavailable_set(test, sid):
+    u = ACCEPT.get(test, ACCEPT.get(sid, {})).get("unavailable", {})
+    if u == "GUIDE_B":
+        return {p: "stopped when app.js halts at line 260 (decision 8 (b), recorded in task 2)" for p in GUIDE_B_STOPPED or ()}
+    if u == "MOTION_B":     # decision 9 (b): interaction with the 3 hidden blocks
+        return {p: "its control is inside a .rise block left at opacity 0 (decision 9 (b))" for p in MOTION_B}
+    return u
+
+
+def run_probe(ctx, pid, test, inj=None, expect="pass", why=""):
+    """One sub-probe: pass / unavailable as specified / failed / not applicable. Unavailable is asserted: the first step runs, it must
+    do nothing, no unexpected health item may appear, and the phone fallback must be visible."""
+    widths, active = PROBES[pid]
+    if active:
+        return {"status": "not applicable", "detail": f"feature not built yet (active from {active})"}
+    per, bad = {}, []
+    for w in widths:
+        c = None
+        try:
+            c, page, health = fp_page(ctx, w, test, inj, FP_STORAGE.get(pid, "dismissed"))
+            try:
+                worked, ok, detail = FP_FN[pid](page, w)
+            except Exception as e:    # a control that can't be operated: a failure, or (asserted unavailable / may degrade) the degradation
+                if expect == "pass":
+                    raise
+                worked, ok, detail = False, False, f"control not operable: {type(e).__name__}: {str(e).splitlines()[0]}"[:300]
+            hidden_block = pid in MOTION_B and page.evaluate(HIDDEN_IN_RISE, MOTION_B[pid])   # after the probe scrolled to it
+            tel = page.evaluate("__w2fp.tel()")
+            hc, hx = health_check(health.finish())
+            per[w] = {"worked": worked, "ok": ok, "detail": detail, "health": hc[1], "tel_visible": tel, "expected_items": hx["expected"]}
+            if hc[0] != "pass":
+                bad.append(f"{w}: unexpected health items {hc[1]}")
+            if expect == "pass" and not ok:
+                bad.append(f"{w}: {detail}")
+            if expect == "may" and not ok:
+                per[w]["degraded"] = True
+            if expect == "unavailable":
+                if why.startswith("its control is inside a .rise"):
+                    per[w]["block_hidden_after_interaction"] = hidden_block
+                    if not hidden_block:
+                        bad.append(f"{w}: {MOTION_B[pid]}'s block is not at opacity 0 after the interaction")
+                elif worked:
+                    bad.append(f"{w}: works although specified unavailable ({detail})")
+                if not tel:
+                    bad.append(f"{w}: phone fallback not visible")
+        except Exception as e:
+            per[w] = {"error": f"{type(e).__name__}: {e}"[:300]}
+            if expect == "may":
+                per[w]["degraded"] = True
+            else:
+                bad.append(f"{w}: {per[w]['error']}")
+        finally:
+            if c: c.close()
+    if expect == "may":
+        st = "failed" if bad else ("unavailable as specified" if any(v.get("degraded") for v in per.values()) else "pass")
+    else:
+        st = "failed" if bad else ("pass" if expect == "pass" else "unavailable as specified")
+    return {"status": st, "expected": expect, "reason": why or None, "failures": bad, "widths": per}
+
+
+def run_probe_set(ctx, test, inj=None, unavailable=None, only=None):
+    unavailable, may = unavailable or {}, MAY_DEGRADE.get(test, {})
+    return {p: run_probe(ctx, p, test, inj, "unavailable" if p in unavailable else "may" if p in may else "pass", unavailable.get(p) or may.get(p, ""))
+            for p in PROBES if not only or p in only}
+
+
+# ----------------------------------------------------------------------------------------------- group: probes (clean site)
+def run_probes(ctx):
+    out = []
+    res = run_probe_set(ctx, "FP-clean")
+    c, page, health = fp_page(ctx, 1280, "FP-clean-binding")
+    try:
+        found = page.evaluate("""(m) => Object.fromEntries(Object.entries(m).map(([p, s]) => { const e = document.querySelector(s);
+            const a = e && [...e.attributes].find(x => x.name.startsWith('data-on')); return [p, a ? `${a.name}=${a.value}` : null]; }))""", BINDING_SEL)
+    finally:
+        c.close()
+    for p, r in res.items():
+        checks = {"probe": ("pass" if r["status"] in ("pass", "not applicable") else "fail", r.get("detail") or "; ".join(r["failures"]) or "pass")}
+        if p in BINDING_SEL:
+            rec = "data-on*" in BINDING[p]
+            checks["binding_recorded"] = ("pass" if rec == bool(found[p]) else "fail", f"recorded {BINDING[p]!r}; page: {found[p] or 'no data-on* attribute'}")
+        st = "n/a" if r["status"] == "not applicable" else ("pass" if all(s == "pass" for s, _ in checks.values()) else "fail")
+        out.append({"id": p, "status": st, "outcome": r["status"], "failed_checks": [n for n, (s, _) in checks.items() if s == "fail"],
+                    "checks": {n: {"status": s, "detail": d} for n, (s, d) in checks.items()}, "widths": r.get("widths"), "binding": BINDING.get(p)})
+    return out
+
+
+# ----------------------------------------------------------------------------------------------- groups: blocked and partial (spec 12)
+def evidence(ctx, test, sid, kind, point, inj):
+    """Evidence rules 1-5 on one page at 1280. Returns (outcome, checks, record)."""
+    w, hdr = 1280, []
+    n_hits = len(ctx.site.hits)
+    storage, extra = ("prefs", "localStorage.setItem('poshtiban_theme','dark');") if test == "S-01-theme" else ("dismissed", "")
+    watch = lambda page: page.on("response", lambda r: hdr.append((r.url, r.headers.get("x-w2-inject")))
+                                 if inj.file and urllib.parse.urlsplit(r.url).path == "/" + inj.file else None)
+    c, page, health = fp_page(ctx, w, test, inj, storage, extra, watch)
+    try:
+        return _evidence(ctx, test, sid, point, inj, c, page, health, hdr, n_hits)
+    finally:
+        c.close()
+
+
+def _evidence(ctx, test, sid, point, inj, c, page, health, hdr, n_hits):
+    page.wait_for_timeout(300)
+    if sid == "S-10":     # reveal-on-scroll needs the blocks to be scrolled into view
+        for y in range(0, page.evaluate("document.documentElement.scrollHeight"), 500):
+            page.evaluate(f"scrollTo({{top: {y}, behavior: 'instant'}})"); page.wait_for_timeout(40)
+        page.wait_for_timeout(1000)
+    rep = health.finish()
+    st = page.evaluate("""() => ({marker: window.__w2Injected || null, lang: document.documentElement.lang, dir: document.documentElement.dir,
+        html: document.documentElement.className, bodyVisible: getComputedStyle(document.body).visibility !== 'hidden' && getComputedStyle(document.body).display !== 'none',
+        pending: document.documentElement.classList.contains('i18n-pending'), themeMode: window.__poshtibanThemeMode,
+        globals: Object.fromEntries(['PoshtibanGuideKB', 'PoshtibanGuide', 'PoshtibanAI', 'consentChoose', 'openRemoteModal', 'PoshtibanI18n'].map(g => [g, typeof window[g]])),
+        tel: !!document.querySelector('a[href="tel:+982188972211"]')})""")
+    if sid == "S-10":
+        st["rise"] = page.evaluate(RISE_JS)
+    hits = [h for h in ctx.site.hits[n_hits:] if h[1] == test]
+    t_inj = hits[0][2] if hits else health.page_t0
+    checks, url = {}, f"{ctx.site.origin}/{inj.file}" if inj.file else ""
+    # rule 1: the right file
+    if inj.file:
+        r1 = len(hits) == 1 and (point == "block" or (len(hdr) == 1 and hdr[0][1] == test))
+        if point == "block":
+            r1 = r1 and sum(1 for i in health.items["requestfailed"] if i["key"] == url) == 1
+        checks["rule1_right_file"] = ("pass" if r1 else "fail", f"route hits {len(hits)} for /{inj.file}; responses {hdr}")
+    else:
+        checks["rule1_right_file"] = ("pass", "inline boot script: no file; the hook is installed by addInitScript")
+    # rule 2: the point was reached
+    if point in ("block", "syntax"):
+        checks["rule2_point_reached"] = ("pass", f"mode {point}: nothing in the file runs, so no marker (marker {st['marker']})")
+    else:
+        m = st["marker"] or {}
+        ok2 = m.get("test") == test and m.get("point") == inj.label
+        checks["rule2_point_reached"] = ("pass" if ok2 else "fail", f"window.__w2Injected = {st['marker']}")
+    # rule 3: the intended error happened (exactly once, from the injected file), or the file's documented recovery
+    own = inj.own(ctx.site.origin)
+    counts = {(cat, ex): sum(1 for i in health.items[cat] if i["key"] == ex and i["source"] == src) for cat, ex, src in own}
+    if own:
+        ok3 = all(n == 1 for n in counts.values())
+        checks["rule3_intended_error"] = ("pass" if ok3 else "fail", f"exactly-once counts {[(c, e[:60], n) for (c, e), n in counts.items()]}")
+    elif sid == "S-10":
+        ok3 = "js" not in st["html"].split() and not health.items["pageerror"]
+        checks["rule3_intended_error"] = ("pass" if ok3 else "fail", f"motion.js caught it: `js` removed from <html> {'js' not in st['html'].split()}; page errors {len(health.items['pageerror'])}")
+    else:
+        ok3 = not health.items["pageerror"] and not health.items["console_error"]
+        checks["rule3_intended_error"] = ("pass" if ok3 else "fail", f"caught by the boot phase: page errors {len(health.items['pageerror'])}, console errors {len(health.items['console_error'])}")
+    for cat, ex, src in inj.extra:     # each named exception exactly once
+        n = sum(1 for i in health.items[cat] if i["key"] == ex and i["source"] == src)
+        checks[f"named_once:{cat}:{ex[:40]}"] = ("pass" if n == 1 else "fail", f"{n} x {ex!r} from {src}")
+    # rule 4: nothing failed earlier
+    early = [f"{c_}: {i['key'][:120]}" for c_ in CATEGORIES for i in rep[c_]["unexpected"] if i["t"] < t_inj]
+    # rule 5: the resulting state
+    hc, hx = health_check(rep)
+    checks["health"] = hc
+    r5 = st["lang"] == "fa" and st["dir"] == "rtl" and st["bodyVisible"] and not st["pending"] and st["tel"]
+    detail5 = f"lang {st['lang']} dir {st['dir']} body visible {st['bodyVisible']} i18n-pending {st['pending']}; globals {st['globals']}"
+    if test == "S-01-theme":
+        r5 = r5 and st["themeMode"] == "auto" and "dark" not in st["html"].split()
+        detail5 += f"; theme mode {st['themeMode']!r} (saved 'dark' must not apply), html class {st['html']!r}"
+        c2 = c.new_page(); c2.goto(ctx.site.url(), wait_until="load")     # a reload without the injection: the saved dark theme applies
+        again = c2.evaluate("[window.__poshtibanThemeMode, document.documentElement.classList.contains('dark')]")
+        checks["reload_without_injection"] = ("pass" if again == ["dark", True] else "fail", f"theme after a reload without the hook: {again}")
+    if sid == "S-10":    # decision 9 (b): nothing reveals the blocks after block/syntax/throw-early; P2 (own catch) and throw-late show them
+        hidden = [r["id"] for r in st["rise"] if r["opacity"] == "0"]
+        n_rise = (page.evaluate("document.querySelectorAll('.rise').length"), page.evaluate("document.querySelectorAll('.rise-stagger').length"))
+        want_hidden = point in ("block", "syntax", "throw-early")
+        ok_m = n_rise == RISE_COUNT and (len(hidden) == sum(RISE_COUNT) if want_hidden else not hidden)
+        r5 = r5 and ok_m
+        detail5 += f"; .rise/.rise-stagger {n_rise} (recorded {RISE_COUNT}); at opacity 0 after scrolling: {hidden} (all hidden expected: {want_hidden})"
+    checks["rule5_state"] = ("pass" if r5 else "fail", detail5)
+    if early:
+        return "invalid", checks, {"earlier_errors": early, "state": st}
+    failed = [n for n, (s, _) in checks.items() if s == "fail"]
+    return ("failed" if failed else "pass"), checks, {"state": st, "health": hx}
+
+
+def run_failure_test(ctx, test, sid, kind, point, with_probes=True):
+    na = applicability(test, sid, kind, point)
+    if na:
+        outcome, why = na
+        probes = {p: {"status": "not applicable" if outcome == "not applicable" else "not run", "detail": why} for p in PROBES}
+        return {"id": test, "status": "n/a" if outcome == "not applicable" else "fail", "outcome": outcome, "reason": why,
+                "failed_checks": [] if outcome == "not applicable" else ["spec_defect"], "checks": {}, "probes": probes}
+    inj = Inj(test, sid, kind, point)
+    inj.register(ctx.site.origin)
+    inj.arm(ctx.site)
+    try:
+        try:
+            outcome, checks, rec = evidence(ctx, test, sid, kind, point, inj)
+        except Exception as e:
+            outcome, checks, rec = "failed", {"run": ("fail", f"{type(e).__name__}: {e}"[:300])}, {}
+        unavailable = {} if point in ("throw-late", "P5") else unavailable_set(test, sid)
+        if sid == "S-10" and point == "P2":
+            unavailable = {}
+        probes = run_probe_set(ctx, test, inj, unavailable) if with_probes else {}
+    finally:
+        inj.disarm(ctx.site)
+    for p in PROBES:
+        if with_probes and probes[p]["status"] in ("failed", "not run") and outcome == "pass":
+            outcome = "failed"
+    sub = {s: sum(1 for r in probes.values() if r["status"] == s) for s in ("pass", "unavailable as specified", "failed", "not run", "not applicable")}
+    failed = [n for n, (s, _) in checks.items() if s == "fail"] + [p for p, r in probes.items() if r["status"] in ("failed", "not run")]
+    return {"id": test, "status": "pass" if outcome == "pass" else "fail", "outcome": outcome, "failed_checks": failed,
+            "checks": {n: {"status": s, "detail": d} for n, (s, d) in checks.items()}, "probes": probes, "probe_counts": sub,
+            "unavailable_asserted": sorted(unavailable), "record": rec}
+
+
+def run_blocked(ctx):
+    return [run_failure_test(ctx, t, sid, kind, p) for t, sid, kind, p in failure_tests() if kind in ("mode", "boot") and want(t)]
+
+
+def clean_counts(ctx):
+    c, page, health = ctx.page(1280, 800, test_id="P-k-count")
+    try:
+        page.add_init_script(COUNT_JS); page.goto(ctx.site.url(), wait_until="load")
+        return page.evaluate("window.__w2count")
+    finally:
+        c.close()
+
+
+def run_partial(ctx):
+    out = []
+    if want("P-k-record"):
+        cnt = clean_counts(ctx)
+        rows = {}
+        for (sid, p), (k, n) in P_K.items():
+            f = SCRIPTS[sid]["file"]
+            now = cnt["listener" if p == "P2" else "query"].get(f, 0)
+            rows[f"{sid}-{p}"] = ("pass" if now == n and k == now // 2 else "fail", f"{f}: clean-run count now {now}, recorded {n}, k recorded {k} (= {now // 2} from now)")
+        for (sid, p), why in P_K_PENDING.items():
+            rows[f"{sid}-{p}"] = ("pass", why) if not (ROOT / SCRIPTS[sid]["file"]).exists() else ("fail", "the file exists now: record k")
+        out.append(result("P-k-record", rows, counts=cnt))
+    out += [run_failure_test(ctx, t, sid, kind, p) for t, sid, kind, p in failure_tests() if kind == "partial" and want(t)]
+    return out
+
+
+# ----------------------------------------------------------------------------------------------- group: recovery (Q sequences)
+def q_remote_window(page):
+    """Q-01: open the remote window from #remoteRequestHeaderCta; Tab moves inside it; Esc closes it; focus returns to the button."""
+    page.click("#remoteRequestHeaderCta")
+    if not poll(page, "() => __w2fp.shown('remoteModal')", 1500):
+        return False, "the remote window did not open"
+    page.keyboard.press("Tab")
+    inside = page.evaluate("document.getElementById('remoteModal').contains(document.activeElement)")
+    page.keyboard.press("Escape")
+    closed = poll(page, "() => !__w2fp.shown('remoteModal')", 1500)
+    f = page.evaluate("__w2fp.focusId()")
+    return inside and closed and f == "remoteRequestHeaderCta", f"opened; Tab inside {inside}; Esc closed {closed}; focus {f}"
+
+
+def q_theme_change(page):
+    a = _theme(page); page.click("#themeToggleBtn"); raf2(page); b = _theme(page)
+    return a[0] != b[0], f"{a} -> {b}"
+
+
+def q_consent_keep(page):
+    """Accept preferences in the banner; pick dark; reload; the theme is kept."""
+    if not poll(page, "() => __w2fp.vis('#consentBanner')", 1500):
+        return False, "no banner"
+    page.click("#consentAccept")
+    if not poll(page, "() => !__w2fp.vis('#consentBanner')", 1500):
+        return False, "accept did nothing"
+    return fp_theme_keep(page, 1280)[1:]
+
+
+def q_step(ctx, test, inj, name, fn, expect, storage="dismissed", w=1280):
+    """One Q step on a fresh page: expect 'works' or 'degraded' (the control does nothing, nothing throws)."""
+    c = None
+    try:
+        c, page, health = fp_page(ctx, w, test, inj, storage)
+        ok, detail = fn(page)
+        hc, _ = health_check(health.finish())
+        good = (ok if expect == "works" else not ok) and hc[0] == "pass"
+        return {"step": name, "expected": expect, "status": "pass" if good else "fail", "detail": detail, "health": hc[1]}
+    except Exception as e:
+        return {"step": name, "expected": expect, "status": "fail", "detail": f"{type(e).__name__}: {e}"[:300]}
+    finally:
+        if c: c.close()
+
+
+def _na(name, why):
+    return {"step": name, "status": "not applicable", "detail": f"feature not built yet ({why})"}
+
+
+def _probe_step(r, name):
+    st = r["status"]
+    return {"step": name, "expected": r.get("expected"), "status": "pass" if st in ("pass", "unavailable as specified") else ("not applicable" if st == "not applicable" else "fail"),
+            "detail": st + ("" if not r.get("failures") else f": {r['failures']}")}
+
+
+def run_q(ctx, qid):
+    follows, need = Q_SEQ[qid]
+    first = follows.split(",")[0].strip()
+    t = next(x for x in failure_tests() if x[0] == first)
+    na = applicability(*t)
+    if na:
+        return {"id": qid, "status": "n/a", "outcome": na[0], "reason": f"follows {follows}: {na[1]}", "failed_checks": [], "steps": []}
+    steps = []
+    for test in [s.strip() for s in follows.split(",")]:
+        tid, sid, kind, point = next(x for x in failure_tests() if x[0] == test)
+        inj = Inj(tid, sid, kind, point); inj.register(ctx.site.origin); inj.arm(ctx.site)
+        tag = lambda s: f"{tid}: {s}" if "," in follows else s
+        try:
+            if qid == "Q-04":
+                steps.append(q_step(ctx, tid, inj, "no banner", lambda p: (not poll(p, "() => __w2fp.vis('#consentBanner')", 1200), "banner hidden"), "works", "none"))
+                steps.append(q_step(ctx, tid, inj, "theme switches for the page", q_theme_change, "works"))
+                steps.append(q_step(ctx, tid, inj, "after a reload the theme is not kept", lambda p: fp_theme_keep(p, 1280)[1:], "degraded", "prefs"))
+                steps.append(_na("language switches for the page; not kept after a reload", "task 16"))
+                steps.append(q_step(ctx, tid, inj, "remote window: open, Tab inside, Esc, focus returns", q_remote_window, "works"))
+                steps.append(_na("hero box submit answered by the guide", "task 5"))
+                steps.append(_probe_step(run_probe(ctx, "FP-FAQ", tid, inj), "FAQ filter"))
+            elif qid == "Q-05":
+                for p in ("FP-NAV-LINK", "FP-CONSENT-SHOW"):
+                    steps.append(_probe_step(run_probe(ctx, p, tid, inj), p))
+                steps.append(q_step(ctx, tid, inj, "native fields accept text", lambda p: (p.fill("#aiProblemInput", "متن") or p.input_value("#aiProblemInput") == "متن", "typed into #aiProblemInput"), "works"))
+                steps.append(_na("FP-LANG-BTN switches; FP-LANG-URL works", "task 16"))
+                for p in ("FP-CONSENT-ACT", "FP-REMOTE", "FP-NAV-MENU"):
+                    steps.append(_probe_step(run_probe(ctx, p, tid, inj, "unavailable", "data-on*"), f"{p} asserted unavailable"))
+                steps.append(q_step(ctx, tid, inj, "the tel: link is present", lambda p: (p.evaluate("__w2fp.tel()"), "visible tel link"), "works"))
+            elif qid == "Q-06":
+                steps.append(_probe_step(run_probe(ctx, "FP-NAV-LINK", tid, inj), "links and anchors work"))
+                steps.append(_na("static text switches language with the button", "task 16"))
+                steps.append(_probe_step(run_probe(ctx, "FP-CONSENT-ACT", tid, inj), "consent banner buttons work"))
+                steps.append(_na("hero submit does nothing", "task 5"))
+                steps.append(q_step(ctx, tid, inj, "windows do nothing and nothing throws", lambda p: fp_remote(p, 1280)[::2], "degraded"))
+            elif qid == "Q-07":     # decision 8 (b): the steps recorded in task 2 that still work, and those that stop
+                stopped = set(GUIDE_B_STOPPED or ())
+                steps.append({"step": tag("named exceptions exactly once each; Persian, visible"), **_evidence_step(ctx, tid, sid, kind, point, inj)})
+                steps.append(q_step(ctx, tid, inj, tag("remote window: open, Tab inside, Esc, focus returns"), q_remote_window,
+                                    "degraded" if "FP-REMOTE" in stopped else "works"))
+                steps.append(_na(tag("hero box submit"), "task 5"))
+                steps.append(_probe_step(run_probe(ctx, "FP-FAQ", tid, inj, "unavailable" if "FP-FAQ" in stopped else "pass", "decision 8 (b)"), tag("FAQ filter")))
+                steps.append(q_step(ctx, tid, inj, tag("theme change"), q_theme_change, "degraded" if "FP-THEME-SWITCH" in stopped else "works"))
+                steps.append(q_step(ctx, tid, inj, tag("accept preferences; reload; theme kept"), q_consent_keep,
+                                    "degraded" if stopped & {"FP-CONSENT-ACT", "FP-THEME-KEEP"} else "works", "none"))
+                steps.append(_na(tag("language button disabled; ?lang=en gives Persian"), "task 16"))
+            elif qid == "Q-08":
+                steps.append(q_motion(ctx, tid, inj))
+            elif qid == "Q-10":
+                res = run_probe_set(ctx, tid, inj, {})
+                steps += [_probe_step(r, tag(p)) for p, r in res.items()]
+        finally:
+            inj.disarm(ctx.site)
+    bad = [s["step"] for s in steps if s["status"] == "fail"]
+    return {"id": qid, "status": "fail" if bad else "pass", "outcome": "failed" if bad else "pass", "follows": follows,
+            "failed_checks": bad, "steps": steps}
+
+
+def _evidence_step(ctx, tid, sid, kind, point, inj):
+    outcome, checks, _ = evidence(ctx, tid, sid, kind, point, inj)
+    return {"status": "pass" if outcome == "pass" else "fail", "detail": {n: s for n, (s, _) in checks.items()}}
+
+
+def q_motion(ctx, tid, inj):
+    """Q-08 under decision 9 (b): with motion allowed the three blocks stay at opacity 0; whether Tab reaches the hidden AI text card
+    is recorded (a known accessibility defect of (b)); with reduced motion they show."""
+    c = None
+    try:
+        c, page, health = fp_page(ctx, 1280, tid, inj)
+        page.wait_for_timeout(500)
+        for y in range(0, page.evaluate("document.documentElement.scrollHeight"), 600):
+            page.evaluate(f"scrollTo({{top: {y}, behavior: 'instant'}})"); page.wait_for_timeout(30)
+        rise = page.evaluate(RISE_JS)
+        page.evaluate("scrollTo({top: 0, behavior: 'instant'})")
+        reached = None
+        for i in range(250):
+            page.keyboard.press("Tab")
+            hit = page.evaluate("() => { const a = document.activeElement; const r = a && a.closest('.rise, .rise-stagger'); return r && getComputedStyle(r).opacity === '0' ? (a.id || a.tagName) + ' in ' + (r.id || r.className.slice(0, 30)) : null; }")
+            if hit:
+                reached = f"Tab stop {i + 1}: {hit}"; break
+        hc, _ = health_check(health.finish())
+        c.close(); c = None
+        c, page, health2 = fp_page(ctx, 1280, tid, _no_motion(inj))
+        shown = page.evaluate(RISE_JS)
+        hc2, _ = health_check(health2.finish())
+        hidden_ok = len(rise) == sum(RISE_COUNT) and all(r["opacity"] == "0" for r in rise)
+        shown_ok = all(r["opacity"] == "1" for r in shown)
+        ok = hidden_ok and shown_ok and hc[0] == "pass" and hc2[0] == "pass"
+        return {"step": "three blocks stay hidden with motion allowed; reduced motion shows them; Tab reach recorded",
+                "status": "pass" if ok else "fail",
+                "detail": {"motion_allowed": rise, "reduced_motion": shown, "tab_reaches_hidden_block (recorded, accessibility defect of (b))": reached or "not within 250 Tab stops",
+                           "health": [hc[1], hc2[1]]}}
+    except Exception as e:
+        return {"step": "Q-08", "status": "fail", "detail": f"{type(e).__name__}: {e}"[:300]}
+    finally:
+        if c: c.close()
+
+
+def _no_motion(inj):
+    import copy
+    n = copy.copy(inj); n.motion = False
+    return n
+
+
+def run_recovery(ctx):
+    return [run_q(ctx, q) for q in Q_SEQ if want(q)]
+
+
+# Recorded in task 2 on the clean site, Chromium 141, dev target (2026-11-04).
+
+
 # ----------------------------------------------------------------------------------------------- registry and CLI
-GROUPS = {name: None for name in GROUP_NAMES}      # None = not built yet (parts 2b and 2c)
-GROUPS.update({"matrix": run_matrix, "focus": run_focus, "visibility": run_visibility, "header": run_header, "zoom": run_zoom, "perf": run_perf})
+GROUPS = {name: None for name in GROUP_NAMES}      # None = not built yet (later tasks)
+NARROWABLE = {"focus", "visibility", "probes", "blocked", "partial", "recovery"}
+GROUPS.update({"matrix": run_matrix, "focus": run_focus, "visibility": run_visibility, "header": run_header, "zoom": run_zoom, "perf": run_perf,
+               "probes": run_probes, "blocked": run_blocked, "partial": run_partial, "recovery": run_recovery})
 
 
 def main():
@@ -1338,11 +2335,18 @@ def main():
     ap.add_argument("--shots", metavar="DIR")
     ap.add_argument("--out", default="reports/w2_smoke.json")
     ap.add_argument("--coverage", action="store_true")
-    ap.add_argument("--ids", help="focus/visibility only: comma-separated result-id prefixes to narrow a run, e.g. F-,V-13 or FR-fa-light "
-                                  "(a narrowed run says so in its report; 3a acceptance needs all 25 V runs)")
+    ap.add_argument("--ids", help="comma-separated result-id prefixes to narrow the focus, visibility, probes, blocked, partial or recovery "
+                                  "groups, e.g. F-,V-13, FR-fa-light, S-09, S-04-P2, Q-05 (a narrowed run says so in its report; 3a acceptance needs all 25 V runs)")
     a = ap.parse_args()
     if a.coverage:
-        print("coverage: not implemented (part 2c)"); return 2
+        cov = coverage()
+        out = ROOT / "reports/w2_coverage.json"; out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_text(json.dumps(cov, ensure_ascii=False, indent=1), encoding="utf-8")
+        for k, v in cov["generated"].items():
+            print(f"  {k}: {v}" + ("" if v == cov["spec"][k] else f"   (spec: {cov['spec'][k]})"))
+        print(f"spec table rows cross-checked: {cov['spec_rows_checked']}")
+        print("COVERAGE: " + ("matches the section 12 table" if cov["match"] else "SPECIFICATION DEFECT: " + "; ".join(cov["specification_defects"])) + f" -> {out}")
+        return 0 if cov["match"] else 1
     names = [n.strip() for n in a.only.split(",")] if a.only else [n for n, f in GROUPS.items() if f]
     for n in names:
         if n not in GROUPS:
@@ -1350,13 +2354,17 @@ def main():
         if GROUPS[n] is None:
             print(f"group {n!r} is not built yet (part 2b/2c); refusing to skip it silently"); return 2
     if a.ids:
-        if set(names) - {"focus", "visibility"}:
-            print("--ids narrows only the focus and visibility groups; pass --only focus,visibility"); return 2
+        if set(names) - NARROWABLE:
+            print(f"--ids narrows only the {', '.join(sorted(NARROWABLE))} groups; pass --only with those"); return 2
         global IDS
         IDS = tuple(p.strip() for p in a.ids.split(",") if p.strip())
         known = (list(F_EXPECTED) + ["FC-01"] + [f"FR-{l}-{t}-{w}" for l, t, w in _site_states()] if "focus" in names else []) + \
                 (list(V_RUNS) + list(V_REGRESSION) + ["V-12-page-step", "3a-acceptance"] + [f"VIS-{l}-{t}-{w}" for l, t, w in _site_states()]
-                 if "visibility" in names else [])
+                 if "visibility" in names else []) + \
+                (list(PROBES) if "probes" in names else []) + \
+                ([t[0] for t in failure_tests() if t[2] != "partial"] if "blocked" in names else []) + \
+                (["P-k-record"] + [t[0] for t in failure_tests() if t[2] == "partial"] if "partial" in names else []) + \
+                (list(Q_SEQ) if "recovery" in names else [])
         dead = [p for p in IDS if not any(k.startswith(p) for k in known)]
         if not IDS or dead:
             print(f"--ids {a.ids!r}: {dead or 'empty'} matches no result id of {', '.join(names)}; refusing an empty run"); return 2
@@ -1380,12 +2388,12 @@ def main():
     report["manual"] = [m for res in report["groups"].values() for r in res for m in r.get("manual", [])]
     out = Path(a.out); out = out if out.is_absolute() else ROOT / out
     out.parent.mkdir(parents=True, exist_ok=True); out.write_text(json.dumps(report, ensure_ascii=False, indent=1), encoding="utf-8")
-    total = fail = 0
+    total = fail = na = 0
     for n, res in report["groups"].items():
-        f = sum(r["status"] == "fail" for r in res); total += len(res); fail += f
-        print(f"{n}: {len(res) - f} pass, {f} fail of {len(res)}")
+        f = sum(r["status"] == "fail" for r in res); x = sum(r["status"] == "n/a" for r in res); total += len(res); fail += f; na += x
+        print(f"{n}: {len(res) - f - x} pass, {f} fail" + (f", {x} not applicable" if x else "") + f" of {len(res)}")
     print(f"manual review items: {len(report['manual'])}")
-    print(f"SMOKE: {total - fail} passed, {fail} failed -> {out}")
+    print(f"SMOKE: {total - fail - na} passed, {fail} failed" + (f", {na} not applicable (feature not built yet)" if na else "") + f" -> {out}")
     return 1 if fail else 0
 
 
