@@ -561,7 +561,8 @@ FOCUS_LIB = r"""() => { if (window.__w2f) return true; const F = window.__w2f = 
     if (Math.abs(b) > 1e-6 || Math.abs(c) > 1e-6) return Math.abs(a - d) < 1e-6 && Math.abs(b + c) < 1e-6 ? 'transform rotate' : 'transform skew';
     return a <= 0 || d <= 0 ? 'transform negative scale' : null; };
   const cbOf = (e, pos) => { for (let x = e.parentElement; x; x = x.parentElement) { const s = getComputedStyle(x);
-    const mk = s.transform !== 'none' || s.perspective !== 'none' || s.filter !== 'none' || /paint|strict|content|layout/.test(s.contain);
+    const mk = s.transform !== 'none' || s.perspective !== 'none' || s.filter !== 'none' || (s.backdropFilter && s.backdropFilter !== 'none') ||
+      /transform|perspective|filter/.test(s.willChange) || /paint|strict|content|layout/.test(s.contain);   // these also contain position: fixed
     if (pos === 'absolute' ? s.position !== 'static' || mk : mk) return x; } return null; };
   const inter = (a, b) => { const q = [Math.max(a[0], b[0]), Math.max(a[1], b[1]), Math.min(a[2], b[2]), Math.min(a[3], b[3])]; return q[2] > q[0] && q[3] > q[1] ? q.map(r2) : null; };
   // step 0: the effective clip region (viewport + clipping ancestors the component doesn't escape) and the unsupported mechanisms
@@ -575,7 +576,8 @@ FOCUS_LIB = r"""() => { if (window.__w2f) return true; const F = window.__w2f = 
       if (s.overflowClipMargin && s.overflowClipMargin !== '0px') uns.push('overflow-clip-margin');
       const t = tf(s.transform); if (t) uns.push(t);
       if (s.perspective !== 'none') uns.push('perspective');
-      if (x !== F.el) { const skipping = skipTo !== undefined && skipTo !== x; if (skipTo === x) skipTo = undefined;
+      let skipping = false;          // inside an escape (below the containing block) an ancestor's own position changes nothing
+      if (x !== F.el) { skipping = skipTo !== undefined && skipTo !== x; if (skipTo === x) skipTo = undefined;
         if (!skipping && x !== de && !(x === document.body && rootVisible)) { const cp = /paint|strict|content/.test(s.contain);
           const cx = s.overflowX !== 'visible' || cp, cy = s.overflowY !== 'visible' || cp;
           if (cx || cy) { const b = x.getBoundingClientRect(), sx = x.offsetWidth ? b.width / x.offsetWidth : 1, sy = x.offsetHeight ? b.height / x.offsetHeight : 1;
@@ -583,7 +585,7 @@ FOCUS_LIB = r"""() => { if (window.__w2f) return true; const F = window.__w2f = 
             const cr = [cx ? l : -1e9, cy ? tp : -1e9, cx ? l + x.clientWidth * sx : 1e9, cy ? tp + x.clientHeight * sy : 1e9];
             clippers.push({el: F.desc(x), rect: cr.map(r2), overflow: s.overflowX + '/' + s.overflowY + (cp ? ' contain:' + s.contain : '')});
             clip = [Math.max(clip[0], cr[0]), Math.max(clip[1], cr[1]), Math.min(clip[2], cr[2]), Math.min(clip[3], cr[3])]; } } }
-      if (s.position === 'fixed' || s.position === 'absolute') skipTo = cbOf(x, s.position); }
+      if (!skipping && (s.position === 'fixed' || s.position === 'absolute')) skipTo = cbOf(x, s.position); }
     const u = [...new Set(uns)];
     return {box, vp, clip: clip.map(r2), clippers, unsupported: u, region: u.length ? inter(box, vp) : inter(box, clip)}; };
   F.ring = () => { const s = getComputedStyle(F.el), r = F.el.getBoundingClientRect(), sh = [];
@@ -592,6 +594,7 @@ FOCUS_LIB = r"""() => { if (window.__w2f) return true; const F = window.__w2f = 
       sh.push({color: col, inset: /inset/.test(p), x: n[0] || 0, y: n[1] || 0, blur: n[2] || 0, spread: n[3] || 0}); }
     const rad = k => { const v = s[k].split(' ')[0]; return v.endsWith('%') ? parseFloat(v) / 100 * Math.min(r.width, r.height) : parseFloat(v) || 0; };
     return {box: [r.left, r.top, r.right, r.bottom].map(r2), outline: {style: s.outlineStyle, width: parseFloat(s.outlineWidth) || 0, offset: parseFloat(s.outlineOffset) || 0, color: s.outlineColor},
+            border: {top: parseFloat(s.borderTopWidth) || 0, right: parseFloat(s.borderRightWidth) || 0, bottom: parseFloat(s.borderBottomWidth) || 0, left: parseFloat(s.borderLeftWidth) || 0},
             shadows: sh, radius: {tl: rad('borderTopLeftRadius'), tr: rad('borderTopRightRadius'), br: rad('borderBottomRightRadius'), bl: rad('borderBottomLeftRadius')}}; };
   // step 3 reference: hide the named overlays, their pseudo-only entries and every element above the component; guard first
   F.hideRef = (sels, pseudo, idx) => { const els = new Set(); sels.forEach(q => document.querySelectorAll(q).forEach(e => els.add(e)));
@@ -906,10 +909,14 @@ def ring_pixels(img, rs, comp):
     box, rad = rs["box"], rs["radius"]
     w, h = box[2] - box[0], box[3] - box[1]
     outer = b2[1] if b2 else (b1[1] if b1 else 0)
-    dist = {"A": -3, "B1": (b1[0] + b1[1]) / 2 if b1 else None, "B2": (b2[0] + b2[1]) / 2 if b2 else None, "S": outer + 2}
+    dist = {"A": None, "B1": (b1[0] + b1[1]) / 2 if b1 else None, "B2": (b2[0] + b2[1]) / 2 if b2 else None, "S": outer + 2}
     sides, out = {}, "pass"
     for side in SIDES:
         straight = _side_pts(box, rad, side, 0)[1]
+        # A = the component's edge colour that B1 meets: the middle of the border when it is >= 1 px (d = 0 is the outermost
+        # inside row/column), else 1 px inside the edge (clear of the anti-aliased edge pixel)
+        bw = rs.get("border", {}).get(side, 0)
+        dist["A"] = 0.5 - bw / 2 if bw >= 1 else -1
         pts = {k: (_side_pts(box, rad, side, d)[0] if d is not None else None) for k, d in dist.items()}
         col = {k: ([_pix(img, p) for p in v] if v else None) for k, v in pts.items()}
         s = {"samples": {k: v for k, v in col.items()}}
@@ -1003,7 +1010,8 @@ def check_ring(page, theme, user_sel=None, shot_path=None):
 
 # ----------------------------------------------------------------------------------------------- fixtures: F and V (expected values from spec 3.1)
 F_EXPECTED = {"F-01": "fail", "F-02": "fail", "F-03": "pass", "F-04": "pass", "F-05": "pass", "F-06": "pass", "F-07": "fail",
-              "F-08": "fail", "F-09": "pass", "F-10": "inconclusive"}
+              "F-08": "fail", "F-09": "pass", "F-10": "inconclusive",
+              "F-R1": "pass"}   # F-R1: regression fixture, not a spec F id (fix round 1): a 1 px navy border on a white fill decides the inner edge
 F_THEME = {"F-02": "dark", "F-06": "dark", "F-07": "dark"}
 F_MUST_FAIL = ("F-01", "F-02", "F-07", "F-08")
 _INC_U = "inconclusive (unsupported clipping: {})"
@@ -1032,6 +1040,13 @@ V_RUNS = {
         ("a", "clip-path"), ("b", "mask"), ("c", "clip"), ("d", "overflow-clip-margin"), ("e", "transform rotate"), ("f", "3D transform"))},
     "V-14g": ("fixture=v14&variant=g", "visible", "pass", "pass", {"component"}, None),
 }
+# Regression runs, not spec V ids (fix round 1) and not part of the 25-run 3a acceptance: step 0's containing-block chain.
+# V-R1: a fixed button under an absolute ancestor inside an overflow:hidden box escapes the box (visible).
+# V-R2: a fixed button directly in an overflow:hidden box with will-change: transform is contained by it and sits above its scrollport (clipped).
+V_REGRESSION = {
+    "V-R1": ("fixture=vr1&variant=a", "visible", "pass", "pass", {"component"}, None),
+    "V-R2": ("fixture=vr1&variant=b", "entirely hidden (clipped)", "fail", None, None, None),
+}
 # Expected manual outcomes (spec V-13 table); the automated expectation is the inconclusive result above.
 V_MANUAL = {"V-13c": "fail (A and B identical)", "V-13d": "fail (a 2-level trace near white; not identifiable at 100% zoom)",
             "V-13e": "fail (a 1-level trace)"}
@@ -1041,7 +1056,7 @@ IDS = ()               # --ids: result-id prefixes that narrow the focus and vis
 
 def want(rid):
     return not IDS or rid.startswith(IDS)
-assert len(V_RUNS) == 25 and len(F_EXPECTED) == 10
+assert len(V_RUNS) == 25 and len(F_EXPECTED) == 11
 
 
 def fixture_page(ctx, query, tid):
@@ -1066,8 +1081,9 @@ def tab_to(page, want):
 
 def run_f(ctx, fid):
     theme = F_THEME.get(fid, "light")
-    c, page, health = fixture_page(ctx, f"fixture=f{fid[2:]}", fid)
-    try:
+    c = None
+    try:            # page creation and navigation inside: a failure is a recorded failed run, never an aborted group
+        c, page, health = fixture_page(ctx, f"fixture=f{fid[2:].lower()}", fid)
         tab_to(page, "#ctl")
         r = check_ring(page, theme, shot_path=_shot_dir(ctx) / f"{fid}.png")
         hc, _ = health_check(health.finish())
@@ -1085,7 +1101,7 @@ def run_f(ctx, fid):
     except Exception as e:
         return {"id": fid, "status": "fail", "failed_checks": ["run"], "error": f"{type(e).__name__}: {e}"[:400]}
     finally:
-        c.close()
+        if c: c.close()
 
 
 def _slim_ring(r):
@@ -1106,10 +1122,10 @@ def _hit_ids(h):
 
 
 def run_v(ctx, vid):
-    query, e3a, e3b, ering, ehit, panel = V_RUNS[vid]
-    c, page, health = fixture_page(ctx, query, vid)
-    rec = {}
+    query, e3a, e3b, ering, ehit, panel = {**V_RUNS, **V_REGRESSION}[vid]
+    c, rec = None, {}
     try:
+        c, page, health = fixture_page(ctx, query, vid)
         fx = query.split("=")[1].split("&")[0]
         if panel:                                   # user-opened: Tab to the opener, Enter, then Tab once to the covered button
             _assert(page.evaluate("document.activeElement === document.body && scrollY === 0"), "on load: activeElement is not body or scrollY is not 0")
@@ -1128,8 +1144,12 @@ def run_v(ctx, vid):
             _assert(page.evaluate("scrollY") == 0, "focusing the target scrolled the page")
         before = check_ring(page, "light", user_sel=panel) if panel else None
         r3a, rec = check_3a(page, user_panel=panel, evidence=_shot_dir(ctx) / vid)
+        ks = rec.get("keys", [])
+        for k in ks:         # setup table: activeElement stays the target after every key; any deviation is an invalid run
+            _assert(not k["focus_advanced"], f"{vid}: after {k['key']} activeElement is no longer #{fx}-target")
+        if vid == "V-10" and ks:
+            _assert(not ks[0]["panel_shown"] and ks[0]["scrollY"] == 0, f"V-10: after Escape the panel is still shown or the page scrolled ({ks[0]})")
         if vid == "V-12":
-            ks = rec.get("keys", [])
             if len(ks) >= 2:
                 _assert(ks[0]["panel_shown"] and ks[1]["key"] == "PageDown" and 110 <= ks[1]["scrollY"] <= 200,
                         f"V-12: after PageDown scrollY {ks[1]['scrollY']} (must be 110..200) or the panel closed on Escape")
@@ -1162,7 +1182,7 @@ def run_v(ctx, vid):
     except Exception as e:
         return {"id": vid, "status": "fail", "failed_checks": ["run"], "error": f"{type(e).__name__}: {e}"[:400], "record": rec}
     finally:
-        c.close()
+        if c: c.close()
 
 
 def _save_full(page, ctx, name):
@@ -1191,7 +1211,7 @@ def run_site_state(ctx, lang, theme, w, what):
     tid = f"{'FR' if what == 'focus' else 'VIS'}-{lang}-{theme}-{w}"
     c, page, health = ctx.page(w, VIEWPORT_H[w], lang, theme, test_id=tid)
     try:
-        ctx.load(page, lang); lib(page)
+        ctx.load(page, lang); fonts = settle(page); lib(page)
         controls, manual, invalid = [], [], []
         for n, g in enumerate(tab_walk(page)):
             try:
@@ -1215,7 +1235,8 @@ def run_site_state(ctx, lang, theme, w, what):
         for x in controls:
             v = "invalid" if "invalid" in x else (x[key] if what == "focus" else verdict_3a(x[key]))
             counts[v] = counts.get(v, 0) + 1
-        checks = {"controls_reached": ("pass" if controls else "fail", f"{len(controls)} focus stops reached by Tab"),
+        checks = {"fonts": ("pass" if fonts else "fail", f"Vazirmatn FontFace loaded and check('16px Vazirmatn') = {fonts}"),
+                  "controls_reached": ("pass" if controls else "fail", f"{len(controls)} focus stops reached by Tab"),
                   ("ring" if what == "focus" else "3a"): ("fail" if counts.get("fail") or counts.get("invalid") else "pass", f"{counts}"),
                   "health": hc}
         if what == "focus":
@@ -1227,7 +1248,7 @@ def run_site_state(ctx, lang, theme, w, what):
         for x in controls:
             for y in x.get("why", []):
                 k = re.sub(r"\b\d+(?:\.\d+)?\b", "#", y)[:90]; reasons[k] = reasons.get(k, 0) + 1
-        out = result(tid, checks, conditions=conditions(page, w, 1, 100, theme, lang, True), counts=counts, controls=controls,
+        out = result(tid, checks, conditions=conditions(page, w, 1, 100, theme, lang, fonts), counts=counts, controls=controls,
                      top_reasons=sorted(reasons.items(), key=lambda kv: -kv[1])[:8], invalid=invalid)
         if manual:
             out["manual"] = manual
@@ -1275,20 +1296,24 @@ def run_focus(ctx):
 
 def page_step(ctx):
     """Step 10 record: Chromium's PageDown distance at an 800 px viewport, on a page long enough not to cap it (V-12 needs >= 110)."""
-    c, page, health = fixture_page(ctx, "fixture=v01", "V-12-page-step")
+    tid, c = "V-12-page-step", None
     try:
+        c, page, health = fixture_page(ctx, "fixture=v01", tid)
         page.evaluate("document.body.style.height = '4000px'"); frames(page)
         page.keyboard.press("PageDown"); _scroll_settle(page)
         y = page.evaluate("scrollY")
-        return result("V-12-page-step", {"page_step_ge_110": ("pass" if y >= 110 else "fail", f"PageDown from scrollY 0 at 1280x800 moved to scrollY {y}")},
-                      page_step_px=y, browser=f"chromium {ctx.version}")
+        hc, _ = health_check(health.finish())
+        return result(tid, {"page_step_ge_110": ("pass" if y >= 110 else "fail", f"PageDown from scrollY 0 at 1280x800 moved to scrollY {y}"),
+                            "health": hc}, page_step_px=y, browser=f"chromium {ctx.version}")
+    except Exception as e:
+        return {"id": tid, "status": "fail", "failed_checks": ["run"], "error": f"{type(e).__name__}: {e}"[:400]}
     finally:
-        c.close()
+        if c: c.close()
 
 
 def run_visibility(ctx):
     ran = [run_v(ctx, v) for v in V_RUNS if want(v)]
-    out = ran + ([page_step(ctx)] if want("V-12-page-step") else [])
+    out = ran + [run_v(ctx, v) for v in V_REGRESSION if want(v)] + ([page_step(ctx)] if want("V-12-page-step") else [])
     if want("3a-acceptance"):
         bad = [r["id"] for r in ran if r["status"] != "pass"]
         why = (f"PENDING: fixtures disagree with the spec: {', '.join(bad)}" if bad else
@@ -1329,6 +1354,12 @@ def main():
             print("--ids narrows only the focus and visibility groups; pass --only focus,visibility"); return 2
         global IDS
         IDS = tuple(p.strip() for p in a.ids.split(",") if p.strip())
+        known = (list(F_EXPECTED) + ["FC-01"] + [f"FR-{l}-{t}-{w}" for l, t, w in _site_states()] if "focus" in names else []) + \
+                (list(V_RUNS) + list(V_REGRESSION) + ["V-12-page-step", "3a-acceptance"] + [f"VIS-{l}-{t}-{w}" for l, t, w in _site_states()]
+                 if "visibility" in names else [])
+        dead = [p for p in IDS if not any(k.startswith(p) for k in known)]
+        if not IDS or dead:
+            print(f"--ids {a.ids!r}: {dead or 'empty'} matches no result id of {', '.join(names)}; refusing an empty run"); return 2
     if a.shots: Path(a.shots).mkdir(parents=True, exist_ok=True)
     site, tmp = start_site(a.target)
     report = {"target": a.target, "commit": subprocess.run(["git", "rev-parse", "--short", "HEAD"], cwd=ROOT, capture_output=True, text=True).stdout.strip(),

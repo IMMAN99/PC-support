@@ -47,7 +47,9 @@
     f07: ['dark', '#0B1424', '#FF6B2C'],
     f08: ['light', '#FFFFFF', 'rgba(11,20,36,.62)'],              // the window backdrop over the #F5F8FC page, composited about #646B76
     f09: ['light', '#E3F4EA', '#E3F4EA'],
-    f10: ['light', 'linear-gradient(to right, #13213C, #FFFFFF)', '#FFFFFF']
+    f10: ['light', 'linear-gradient(to right, #13213C, #FFFFFF)', '#FFFFFF'],
+    // F-R1: regression fixture, not a spec F id: white fill, 1 px navy border, on navy. The border is the edge B1 meets (16.02): pass
+    fr1: ['light', '#FFFFFF', '#13213C', '1px solid #13213C']
   };
   var html = '', bodyH = 800, page = '#FFFFFF';
 
@@ -56,7 +58,8 @@
     document.documentElement.setAttribute('data-theme', f[0]);
     page = f[0] === 'dark' ? '#0B1424' : '#F5F8FC';
     html = '<div id="surface" style="position:absolute;left:40px;top:40px;width:400px;height:260px;background:' + f[2] + '">' +
-           '<button id="ctl" class="t" aria-label="Control" style="position:absolute;left:120px;top:108px;background:' + f[1] + '"></button></div>';
+           '<button id="ctl" class="t" aria-label="Control" style="position:absolute;left:120px;top:108px;background:' + f[1] +
+           (f[3] ? ';border:' + f[3] : '') + '"></button></div>';
   } else if (fx === 'v01') {
     html = target('v01-target', 'position:absolute;left:100px;top:100px');
   } else if (fx === 'v02') {
@@ -94,6 +97,16 @@
              f: 'opacity:1;background:rgba(255,255,255,.97);backdrop-filter:blur(8px)'}[v];
     html = target('v13-target', 'position:relative;left:100px;top:100px') +
            '<div id="v13-overlay" style="position:absolute;left:92px;top:92px;width:176px;height:60px;z-index:10;pointer-events:auto;' + o + '"></div>';
+  } else if (fx === 'vr1') {
+    // regression runs V-R1/V-R2 (not spec V ids): a position:fixed button under an absolute ancestor inside an overflow:hidden box.
+    // a: nothing contains the fixed button, so it escapes the box and renders at (100,100): visible.
+    // b: the button is a direct child of the box, which has will-change:transform and so contains the fixed button;
+    //    top:-200px puts it above the box's scrollport: clipped.
+    html = v === 'b'
+      ? '<div id="vr1-clip" style="position:absolute;left:100px;top:300px;width:200px;height:100px;overflow:hidden;will-change:transform">' +
+        target('vr1-target', 'position:fixed;left:0;top:-200px') + '</div>'
+      : '<div id="vr1-clip" style="position:absolute;left:100px;top:300px;width:200px;height:100px;overflow:hidden">' +
+        '<div id="vr1-abs" style="position:absolute;left:0;top:0">' + target('vr1-target', 'position:fixed;left:100px;top:100px') + '</div></div>';
   } else if (fx === 'v14') {
     var s = {a: 'clip-path:inset(0 0 100% 0)', b: 'mask-image:linear-gradient(transparent,transparent);-webkit-mask-image:linear-gradient(transparent,transparent)',
              c: 'clip:rect(0 0 0 0)', d: 'overflow:clip;overflow-clip-margin:8px', e: 'overflow:hidden;transform:rotate(45deg)',
