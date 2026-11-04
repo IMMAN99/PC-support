@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>W2 focus-ring fixtures (test only)</title>
+<!--
+  TEST-ONLY page for tools/site_smoke.py (groups focus and visibility). Never shipped, never referenced by the site
+  (audit.py --w2: w2_fixtures_not_referenced). Spec: docs/superpowers/specs/2026-11-01-w2-website-redesign-design.md, 3.1:
+  F-01..F-10 (adversarial focus fixtures) and V-01..V-14 (visibility fixtures, 25 runs).
+  One fixture per load: ?fixture=f01 ... f10, v01 ... v14, with &variant=a ... f (v13) or a ... g (v14).
+  The page carries its own W2 ring (3 tokens), because the site's ring is restyled only in task 3.
+-->
+<style>
+  :root { --ring-inner: #FFFFFF; --ring-outer: #13213C; }                 /* light: inner 2 px #FFFFFF + outer 2 px #13213C */
+  html[data-theme="dark"] { --ring-inner: #0B1424; --ring-outer: #FFB48F; } /* dark: inner 2 px #0B1424 + outer 2 px #FFB48F */
+  *, *::before, *::after { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body { background: #FFFFFF; height: 800px; font: 16px/1.4 system-ui, sans-serif; }
+  :focus-visible { outline: 2px solid var(--ring-outer); outline-offset: 2px; box-shadow: 0 0 0 2px var(--ring-inner); }
+  .t { display: block; width: 160px; height: 44px; padding: 0; margin: 0; border: 0; border-radius: 0; background: #13213C; }
+  .opener { position: absolute; left: 400px; top: 100px; width: 140px; height: 44px; border: 0; border-radius: 0; background: #13213C; color: #FFFFFF; font: inherit; }
+  .occ { position: absolute; background: #FFFFFF; opacity: 1; }
+  .cover { left: 92px; top: 92px; width: 176px; height: 60px; z-index: 10; }          /* the button plus 8 px on every side */
+  #v03-sibling { position: absolute; left: 0; top: 0; width: 0; height: 0; }
+  #v03-sibling::after { content: ""; position: absolute; left: 92px; top: 92px; width: 176px; height: 60px; background: #FFFFFF; z-index: 10; }
+</style>
+</head>
+<body>
+<noscript>This test-only page builds one fixture from its query (?fixture=...).</noscript>
+<script>
+(function () {
+  'use strict';
+  var q = new URLSearchParams(location.search), fx = q.get('fixture') || '', v = q.get('variant') || '';
+  var T = '<button id="ID" class="t" aria-label="Target" STYLE></button>';
+  function target(id, style) { return T.replace('ID', id).replace('STYLE', style ? 'style="' + style + '"' : ''); }
+
+  // F fixtures: a plain box A on a surface S with the W2 ring (spec 3.1 "Adversarial fixtures (F)")
+  var F = {
+    f01: ['light', '#FFFFFF', '#13213C'],
+    f02: ['dark', '#0B1424', '#FFB48F'],
+    f03: ['light', '#FFFFFF', '#FFFFFF'],
+    f04: ['light', 'transparent', '#13213C'],
+    f05: ['light', '#FF6B2C', '#F5F8FC'],
+    f06: ['dark', '#FF6B2C', '#0B1424'],
+    f07: ['dark', '#0B1424', '#FF6B2C'],
+    f08: ['light', '#FFFFFF', 'rgba(11,20,36,.62)'],              // the window backdrop over the #F5F8FC page, composited about #646B76
+    f09: ['light', '#E3F4EA', '#E3F4EA'],
+    f10: ['light', 'linear-gradient(to right, #13213C, #FFFFFF)', '#FFFFFF']
+  };
+  var html = '', bodyH = 800, page = '#FFFFFF';
+
+  if (F[fx]) {
+    var f = F[fx];
+    document.documentElement.setAttribute('data-theme', f[0]);
+    page = f[0] === 'dark' ? '#0B1424' : '#F5F8FC';
+    html = '<div id="surface" style="position:absolute;left:40px;top:40px;width:400px;height:260px;background:' + f[2] + '">' +
+           '<button id="ctl" class="t" aria-label="Control" style="position:absolute;left:120px;top:108px;background:' + f[1] + '"></button></div>';
+  } else if (fx === 'v01') {
+    html = target('v01-target', 'position:absolute;left:100px;top:100px');
+  } else if (fx === 'v02') {
+    html = target('v02-target', 'position:absolute;left:100px;top:100px') +
+           '<div id="v02-overlay" class="occ cover" style="pointer-events:none"></div>';
+  } else if (fx === 'v03') {
+    html = target('v03-target', 'position:absolute;left:100px;top:100px') + '<div id="v03-sibling"></div>';
+  } else if (fx === 'v04') {
+    html = target('v04-target', 'position:absolute;left:100px;top:100px;opacity:0');
+  } else if (fx === 'v05') {
+    // overflow:hidden ancestor (no transform, no clip-path); the button sits 200 px above the scrollport, where no scrolling reaches it
+    html = '<div id="v05-clip" style="position:absolute;left:100px;top:300px;width:200px;height:100px;overflow:hidden">' +
+           target('v05-target', 'position:relative;top:-200px') + '</div>';
+  } else if (fx === 'v06' || fx === 'v07') {
+    // the opaque sticky header; V-06 covers the whole button (and its ring), V-07 only its top half (100..122)
+    html = '<header id="mainHeader" data-w2-occluder style="position:sticky;top:0;height:' + (fx === 'v06' ? 200 : 122) +
+           'px;margin-bottom:-' + (fx === 'v06' ? 200 : 122) + 'px;background:#FFFFFF;z-index:10"></header>' +
+           target(fx + '-target', 'position:absolute;left:100px;top:100px');
+  } else if (fx === 'v08' || fx === 'v09') {
+    // the opaque cookie banner (fixed, 600..800); V-08 covers the whole button (650..694), V-09 its lower part (580..624)
+    html = target(fx + '-target', 'position:absolute;left:100px;top:' + (fx === 'v08' ? 650 : 580) + 'px') +
+           '<div id="consentBanner" data-w2-occluder style="position:fixed;left:0;right:0;bottom:0;height:200px;background:#FFFFFF;z-index:10"></div>';
+  } else if (fx === 'v10' || fx === 'v11' || fx === 'v12') {
+    var top = fx === 'v12' ? 740 : 100;
+    if (fx === 'v12') bodyH = 1000;
+    var panel = fx === 'v12'
+      ? 'position:fixed;inset-inline:0;bottom:0;height:120px;background:#FFFFFF;z-index:10'
+      : 'position:absolute;left:92px;top:' + (top - 8) + 'px;width:176px;height:60px;background:#FFFFFF;z-index:10';
+    html = '<button id="' + fx + '-open" class="opener" type="button" aria-expanded="false" aria-controls="' + fx + '-panel">Open panel</button>' +
+           target(fx + '-target', 'position:absolute;left:100px;top:' + top + 'px') +
+           '<div id="' + fx + '-panel" hidden style="' + panel + '"><p style="margin:8px">Panel</p></div>';
+  } else if (fx === 'v13') {
+    var o = {a: 'background:#FFFFFF;opacity:0.6', b: 'background:#FFFFFF;opacity:0.97', c: 'background:#FFFFFF;opacity:0.999',
+             d: 'background:#FFFFFF;opacity:0.99', e: 'background:#FFFFFF;opacity:0.995',
+             f: 'opacity:1;background:rgba(255,255,255,.97);backdrop-filter:blur(8px)'}[v];
+    html = target('v13-target', 'position:relative;left:100px;top:100px') +
+           '<div id="v13-overlay" style="position:absolute;left:92px;top:92px;width:176px;height:60px;z-index:10;pointer-events:auto;' + o + '"></div>';
+  } else if (fx === 'v14') {
+    var s = {a: 'clip-path:inset(0 0 100% 0)', b: 'mask-image:linear-gradient(transparent,transparent);-webkit-mask-image:linear-gradient(transparent,transparent)',
+             c: 'clip:rect(0 0 0 0)', d: 'overflow:clip;overflow-clip-margin:8px', e: 'overflow:hidden;transform:rotate(45deg)',
+             f: 'transform:rotateY(90deg)', g: 'clip-path:inset(0)'}[v];
+    // d and e: #v14-clip at top 300 (spec: 100) so the button, moved 200 px up, stays inside the viewport and only the clip hides it
+    var t14 = (v === 'd' || v === 'e') ? 300 : 100;
+    html = '<div id="v14-clip" style="position:absolute;left:100px;top:' + t14 + 'px;padding:16px;' + s + '">' +
+           target('v14-target', (v === 'd' || v === 'e') ? 'position:relative;top:-200px' : '') + '</div>';
+  }
+  if (!html) { document.body.textContent = 'Unknown fixture: ' + fx + (v ? ' / ' + v : ''); return; }
+  document.body.style.height = bodyH + 'px';
+  document.body.style.background = page;
+  document.body.insertAdjacentHTML('afterbegin', html);
+  document.body.setAttribute('data-fixture', fx + (v ? '-' + v : ''));
+
+  // user-opened non-modal panels: the opener shows the panel without taking focus; only V-10 closes on Escape
+  var open = document.getElementById(fx + '-open'), pan = document.getElementById(fx + '-panel');
+  if (open && pan) {
+    open.addEventListener('click', function () {
+      var show = pan.hidden; pan.hidden = !show; open.setAttribute('aria-expanded', show ? 'true' : 'false');
+    });
+    if (fx === 'v10') document.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape' && !pan.hidden) { pan.hidden = true; open.setAttribute('aria-expanded', 'false'); }
+    });
+  }
+})();
+</script>
+</body>
+</html>
