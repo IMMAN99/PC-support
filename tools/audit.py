@@ -6,7 +6,7 @@ Renders the generated offline HTML in headless Chromium and prints a PASS/FAIL r
 Run from the repository root: python3 tools/audit.py
 Input/output paths are resolved relative to this script. Install development requirements and Chromium first; see README.md.
 """
-import asyncio, os, re, sys
+import asyncio, datetime, os, re, sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -191,6 +191,24 @@ def w2_status_load():
     return None if t is None else json.loads(t)
 
 
+def w2_status_en(st):
+    """i18n_copy_status.json layout (plan task 17): {"en": {key: "draft"|"approved"}, "fa_changes": {key: {"from": str|None, "to": str, "status": ...}}}"""
+    return (st or {}).get("en", {})
+
+
+def w2_status_fa_changes(st):
+    return (st or {}).get("fa_changes", {})
+
+
+def w2_status_selfcheck():
+    sample = {"en": {"hero.title": "draft", "nav.home": "approved"},
+              "fa_changes": {"hero.title": {"from": "قدیم", "to": "جدید", "status": "draft"}, "nav.new": {"from": None, "to": "تازه", "status": "approved"}}}
+    assert w2_status_en(sample) == sample["en"] and set(w2_status_fa_changes(sample)) == {"hero.title", "nav.new"}
+    ch = w2_status_fa_changes(sample).values()
+    assert {c["from"] for c in ch if c.get("from")} == {"قدیم"} and {c["to"] for c in ch if c.get("to")} == {"جدید", "تازه"}
+    assert w2_status_en({}) == {} and w2_status_fa_changes(None) == {}
+
+
 def w2_copy_status():
     en, _fa, why = w2_load_dicts()
     if why:
@@ -198,8 +216,9 @@ def w2_copy_status():
     st = w2_status_load()
     if st is None:
         return False, "tools/i18n_copy_status.json does not exist yet"
-    missing = [k for k in en if k not in st or k == "fa_changes"]
-    bad = [k for k in en if k in st and k != "fa_changes" and st[k] not in ("draft", "approved")]
+    stat = w2_status_en(st)
+    missing = [k for k in en if k not in stat]
+    bad = [k for k in en if k in stat and stat[k] not in ("draft", "approved")]
     return not missing and not bad, f"{len(en)} en keys; no status: {missing[:8] or 'none'}; invalid status: {bad[:8] or 'none'}"
 
 
@@ -364,10 +383,11 @@ def w2_rendered_persian_html():
       return out; }"""
     try:
         with sync_playwright() as p:
-            b = p.chromium.launch(); ctx = b.new_context(viewport={"width": 1280, "height": 900}, locale="fa-IR")
+            b = p.chromium.launch(); ctx = b.new_context(viewport={"width": 1280, "height": 900}, locale="fa-IR", timezone_id="Asia/Tehran")
             ctx.route("https://cdn.tailwindcss.com/**", lambda r: r.fulfill(status=200, content_type="application/javascript", body=stub))
             ctx.route(lambda u: not u.startswith("http://127.0.0.1") and not u.startswith("data:"), lambda r: r.abort())
-            pg = ctx.new_page(); pg.goto(f"http://127.0.0.1:{srv.server_address[1]}/" + urllib.parse.quote(SOURCE_HTML.name), wait_until="load")
+            pg = ctx.new_page(); pg.clock.set_fixed_time(datetime.datetime(2026, 11, 7, 7, 30, tzinfo=datetime.timezone.utc))   # Saturday 11:00 Tehran (spec 19): the status texts depend on the clock
+            pg.goto(f"http://127.0.0.1:{srv.server_address[1]}/" + urllib.parse.quote(SOURCE_HTML.name), wait_until="load")
             pg.wait_for_timeout(2000); texts = pg.evaluate(js); b.close()
     finally:
         srv.shutdown()
@@ -379,7 +399,7 @@ def w2_fa_unchanged():
     from collections import Counter
     base = json.loads(W2_FA_BASELINE.read_text(encoding="utf-8"))
     st = w2_status_load() or {}
-    changes = st.get("fa_changes", [])
+    changes = list(w2_status_fa_changes(st).values())
     allow_from = {c["from"] for c in changes if c.get("from")}; allow_to = {c["to"] for c in changes if c.get("to")}
     cur_html = Counter(w2_rendered_persian_html()); base_html = Counter(e["text"] for e in base["html"])
     gone = [t for t in base_html if cur_html[t] < base_html[t] and t not in allow_from]
@@ -409,6 +429,7 @@ def w2_no_t_in_early_scripts():
 
 
 def w2_main():
+    w2_status_selfcheck(); print("  selfcheck ok: i18n_copy_status.json layout")
     checks = [w2_keys_both_directions, w2_placeholder_parity, w2_copy_status, w2_contrast_tokens, w2_fa_unchanged,
               w2_fixtures_not_referenced, w2_no_t_in_early_scripts]
     passed = failed = 0

@@ -90,15 +90,15 @@ class Health:
         """Collect the injected listeners and the missing-asset category; returns the per-category report."""
         try:
             w = self.page.evaluate("window.__w2h || {onerror: [], rejection: []}")
-        except Exception:
-            w = {"onerror": [], "rejection": []}
+        except Exception as e:     # never silently empty: the collector itself failing is a failing health item
+            w = {"onerror": [{"message": f"health collector failed to read onerror/unhandledrejection data: {type(e).__name__}: {e}"[:300], "source": ""}], "rejection": []}
         for e in w["onerror"]: self._add("onerror", e["message"], self._path(e["source"]))
         for e in w["rejection"]: self._add("unhandledrejection", e["message"], "")
         need = set(required)
         try:
             need.update(self.page.evaluate("""[...document.querySelectorAll('script[src],link[rel=stylesheet][href]')].map(e => e.src || e.href)""" ))
-        except Exception:
-            pass
+        except Exception as e:
+            self._add("missing_asset", f"required-asset scan failed: {type(e).__name__}: {e}"[:300], "")
         if self.lang == "en":
             need.add(self.origin + "/assets/i18n/en.js")
         for u in sorted(need):
@@ -210,8 +210,9 @@ class Ctx:
                   lambda r: r.abort())             # nothing leaves the machine; an aborted request shows up as a failed request
         if self.target == "dev":
             ctx.route("https://cdn.tailwindcss.com/**", lambda r: r.fulfill(status=200, content_type="application/javascript", body=TAILWIND_STUB))
-            # dev only, like the Tailwind stub: the source HTML links Google Fonts (the production build inlines the font); empty CSS
-            ctx.route("https://fonts.googleapis.com/**", lambda r: r.fulfill(status=200, content_type="text/css", body=""))
+            # dev only, like the Tailwind stub: the source HTML links Google Fonts; the production build inlines this same face
+            ctx.route("https://fonts.googleapis.com/**", lambda r: r.fulfill(status=200, content_type="text/css",
+                      body=(ROOT / "assets/vazirmatn-inlined.css").read_text(encoding="utf-8")))
         page = ctx.new_page()
         page.clock.set_fixed_time(FROZEN_TIME)
         init = []
@@ -226,7 +227,9 @@ class Ctx:
         settle(page)
 
 
-SETTLE = """async () => { await document.fonts.ready; return document.fonts.check('16px Vazirmatn'); }"""
+# check() is true when no such face exists, so readiness also needs a Vazirmatn FontFace that is actually loaded
+SETTLE = """async () => { await document.fonts.ready; return document.fonts.check('16px Vazirmatn') &&
+  [...document.fonts].some(f => f.family.replace(/["']/g, '') === 'Vazirmatn' && f.status === 'loaded'); }"""
 
 
 def settle(page):
@@ -250,8 +253,12 @@ def conditions(page, width, dpr, zoom, theme, lang, fonts_ready):
 PAGE_CHECKS_JS = r"""(lang) => {
   const vis = e => { const r = e.getBoundingClientRect(), s = getComputedStyle(e);
     return r.width > 0 && r.height > 0 && s.visibility !== 'hidden' && s.display !== 'none' && !e.closest('[hidden],[inert]'); };
+  // visually hidden controls that appear on focus (the skip link) are measured in their focused state
+  const sy = scrollY, hidden = new Set();
+  const measure = e => { const r0 = e.getBoundingClientRect(); if (r0.width > 2 || r0.height > 2) return e.getBoundingClientRect();
+    e.focus({preventScroll: true}); const r = e.getBoundingClientRect(); hidden.add(e); return r; };
   const targets = [...document.querySelectorAll('a[href],button,input:not([type=hidden]),select,textarea,summary,[role=button],[role=tab],[tabindex]:not([tabindex="-1"])')]
-    .filter(e => !e.disabled && vis(e)).map(e => { const r = e.getBoundingClientRect();
+    .filter(e => !e.disabled && vis(e)).map(e => { const r = measure(e); if (hidden.has(e)) { e.blur(); scrollTo(0, sy); }
       return {sel: e.id ? '#' + e.id : e.tagName.toLowerCase() + (e.className && typeof e.className === 'string' ? '.' + e.className.trim().split(/\s+/)[0] : ''),
               w: Math.round(r.width * 10) / 10, h: Math.round(r.height * 10) / 10, text: (e.textContent || e.getAttribute('aria-label') || '').trim().slice(0, 30)}; });
   const small = targets.filter(t => t.w < 44 || t.h < 44);
@@ -265,7 +272,7 @@ PAGE_CHECKS_JS = r"""(lang) => {
     if (AR.test(own) || ['placeholder','aria-label','title','alt'].some(a => AR.test(el.getAttribute(a) || ''))) { leaks++; if (leakSample.length < 3) leakSample.push((own || el.id || el.tagName).trim().slice(0, 30)); } }
   return {scrollWidth: de.scrollWidth, clientWidth: de.clientWidth, bodyScrollWidth: document.body.scrollWidth,
           targets: targets.length, small: small.length, smallSample: small.slice(0, 6), h1Lines: lines, htmlLang: de.lang, htmlDir: de.dir,
-          fontsOk: document.fonts.check('16px Vazirmatn'), persianLeaks: leaks, leakSample};
+          fontsOk: [...document.fonts].some(f => f.family.replace(/["']/g, '') === 'Vazirmatn' && f.status === 'loaded'), persianLeaks: leaks, leakSample};
 }"""
 
 
@@ -279,8 +286,8 @@ def run_axe(ctx, page):
 
 
 def result(test_id, checks, **extra):
-    """checks: {name: (status, detail)}; the result fails if any check failed. `not run` is reported and does not hide a failure."""
-    failed = [n for n, (s, _) in checks.items() if s == "fail"]
+    """checks: {name: (status, detail)}; the result fails if any check failed or did not run (reported as `not run` in its check)."""
+    failed = [n for n, (s, _) in checks.items() if s in ("fail", "not run")]   # a check that did not run is never a pass
     return {"id": test_id, "status": "fail" if failed else "pass", "failed_checks": failed,
             "checks": {n: {"status": s, "detail": d} for n, (s, d) in checks.items()}, **extra}
 
@@ -308,7 +315,7 @@ def run_matrix(ctx):
                     hc, hextra = health_check(rep)
                     checks = {
                         "health": hc,
-                        "fonts": ("pass" if fonts else "fail", f"document.fonts.check('16px Vazirmatn') = {fonts}"),
+                        "fonts": ("pass" if fonts else "fail", f"Vazirmatn FontFace loaded and check('16px Vazirmatn') = {fonts}"),
                         "lang_dir": ("pass" if (m["htmlLang"], m["htmlDir"]) == (("fa", "rtl") if lang == "fa" else ("en", "ltr")) else "fail",
                                      f"html lang={m['htmlLang']!r} dir={m['htmlDir']!r}, expected {lang}"),
                         "no_sideways_scroll": ("pass" if m["scrollWidth"] <= m["clientWidth"] and m["bodyScrollWidth"] <= m["clientWidth"] else "fail",
@@ -381,7 +388,8 @@ HEADER_JS = r"""(w) => {
 def header_checks(m, w, menu_open):
     checks = {}
     want_lang_in_menu = w < 360
-    miss = [x for x in m["missing"] if not (want_lang_in_menu and x.startswith("lang") and menu_open)]
+    # below 360 px the language button lives in the menu: not required in the bar, required in the open menu's top row
+    miss = [x for x in m["missing"] if not (want_lang_in_menu and x.startswith("lang") and not menu_open)]
     checks["items_present"] = ("fail" if miss else "pass", f"missing {miss}" if miss else f"widths {m['widths']}")
     checks["no_overlap"] = ("fail" if m["overlaps"] else "pass", f"overlaps {m['overlaps']}")
     checks["centred_2px"] = ("fail" if m["off"] else "pass", f"off-centre {m['off']}")
@@ -390,8 +398,11 @@ def header_checks(m, w, menu_open):
     checks["no_clipping"] = ("fail" if m["clipped"] or m["rowClipped"] or m["pageOverflow"] else "pass", f"clipped {m['clipped']} row {m['rowClipped']} page {m['pageOverflow']}")
     checks["no_wrapping"] = ("fail" if m["wrapped"] else "pass", f"wrapped {m['wrapped']}")
     lp = m["langPlace"]
-    checks["language_button_placement"] = (("pass" if (lp == "menu") == want_lang_in_menu and lp else "fail") if (lp or not menu_open) else "fail",
-                                           f"language button in {lp!r}, spec: {'menu top row' if want_lang_in_menu else 'bar'} at {w}px")
+    if want_lang_in_menu and not menu_open:
+        checks["language_button_placement"] = ("pass", f"{w}px, menu closed: the language button is in the menu, not required in the bar (found in {lp!r})")
+    else:
+        ok = lp == ("menu" if want_lang_in_menu else "bar")
+        checks["language_button_placement"] = ("pass" if ok else "fail", f"language button in {lp!r}, spec: {'menu top row' if want_lang_in_menu else 'bar'} at {w}px")
     if menu_open:
         lg = m["longest"]
         ok = lg and not lg["clipped"] and lg["lines"] <= 1 and lg["h"] >= 44 and lg["left"] >= 0 and lg["right"] <= m["vw"]
