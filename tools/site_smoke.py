@@ -49,11 +49,33 @@ class Health:
       window.addEventListener('error', e => { if (e.target === window || !e.target) h.onerror.push({message: String(e.message), source: src(e), t: performance.now()}); });
       window.addEventListener('unhandledrejection', e => h.rejection.push({message: String((e.reason && e.reason.message) || e.reason), source: '', t: performance.now()})); })();"""
 
+    # S-09 / Q-06 (spec v2.4.11 section 12 app.js row): with app.js missing, each activation of a data-on* control whose handler is
+    # not a function makes actions.js throw `Unknown handler function: <name>` once. This mirror of actions.js's walk logs each such
+    # activation (console.debug survives reloads); finish() allows exactly that many errors per handler name, from actions.js only.
+    UNKNOWN_HANDLER_TESTS = ("S-09-block", "S-09-syntax", "S-09-early")
+    UNK_JS = r"""(() => { const CALL = /^([A-Za-z_$][\w$]*(?:\.[A-Za-z_$][\w$]*)?)\(/;
+      for (const type of ['click', 'change', 'submit', 'keydown', 'input']) window.addEventListener(type, ev => { try {
+        for (let el = ev.target; el && el !== document; el = el.parentNode) {
+          if (el.nodeType !== 1 || !el.hasAttribute('data-on' + type)) continue;
+          let stop = false;
+          for (const c of el.getAttribute('data-on' + type).split(';').map(x => x.trim()).filter(Boolean)) {
+            const m = CALL.exec(c); if (!m) return;
+            if (m[1] === 'event.stopPropagation') { stop = true; continue; }
+            if (m[1] === 'event.preventDefault') continue;
+            if (typeof (m[1].includes('.') ? undefined : window[m[1]]) !== 'function') { console.debug('w2-unk:' + m[1]); return; }
+          }
+          if (stop) return;
+        } } catch (_) {} }, true); })();"""
+    UNK_SRC = "assets/js/site/actions.js"
+
     def __init__(self, page, test_id, origin, lang="fa"):
         self.test_id, self.origin, self.lang = test_id, origin, lang
         self.items = {c: [] for c in CATEGORIES}
         self.responses = {}                      # url -> status, for the missing-asset category
+        self.unk = []                            # handler names of data-on* activations that actions.js can't dispatch (S-09)
         page.add_init_script(self.INIT)
+        if test_id in self.UNKNOWN_HANDLER_TESTS:
+            page.add_init_script(self.UNK_JS)
         page.on("pageerror", lambda e: self._add("pageerror", getattr(e, "message", str(e)), self._src(getattr(e, "stack", "") or "")))
         page.on("console", self._console)
         page.on("requestfailed", lambda r: self._add("requestfailed", r.url, self._path(r.url)))
@@ -79,7 +101,9 @@ class Health:
         self.items[cat].append({"key": key, "source": source, "t": time.monotonic(), **extra})
 
     def _console(self, m):
-        if m.type in ("error", "warning"):
+        if m.type == "debug" and m.text.startswith("w2-unk:"):
+            self.unk.append(m.text[7:])
+        elif m.type in ("error", "warning"):
             self._add("console_" + m.type, m.text, self._path(m.location.get("url", "")) if m.location else "")
 
     def _response(self, r):
@@ -125,6 +149,12 @@ class Health:
             for u in self.responses:
                 if u.split("?")[0].endswith("/assets/i18n/en.js"):
                     self._add("missing_asset", f"English dictionary requested in a Persian state: {u}", "")
+        for c, pre in (("pageerror", ""), ("onerror", "Uncaught Error: ")):    # S-09: one allowed error per activation, per name
+            left = list(self.unk)
+            for it in self.items[c]:
+                n = it["key"][len(pre + "Unknown handler function: "):] if it["key"].startswith(pre + "Unknown handler function: ") else None
+                if n is not None and it["source"] == self.UNK_SRC and n in left:
+                    left.remove(n); it["listed"] = f"allowed: actions.js `Unknown handler function: {n}` for one clicked data-on* control (section 12 app.js row)"
         out = {}
         for c in CATEGORIES:
             exp, unexp = [], []
@@ -315,7 +345,8 @@ def result(test_id, checks, **extra):
 def health_check(rep):
     n = {c: len(rep[c]["unexpected"]) for c in CATEGORIES}
     bad = {c: [i["key"][:140] for i in rep[c]["unexpected"][:3]] for c in CATEGORIES if n[c]}
-    return ("fail" if bad else "pass", f"unexpected {n}" + (f" e.g. {bad}" if bad else "")), {"counts": n, "expected": {c: len(rep[c]["expected"]) for c in CATEGORIES}}
+    return ("fail" if bad else "pass", f"unexpected {n}" + (f" e.g. {bad}" if bad else "")), {"counts": n, "expected": {c: len(rep[c]["expected"]) for c in CATEGORIES},
+                                                                                 "allowed": [f"{c}: {i['listed']}" for c in CATEGORIES for i in rep[c]["expected"] if isinstance(i.get("listed"), str)]}
 
 
 # ----------------------------------------------------------------------------------------------- group: matrix
@@ -525,6 +556,9 @@ FIXTURE_PATH = "/tools/fixtures/focus_ring_fixtures.html"
 RING = {"light": ("#FFFFFF", "#13213C"), "dark": ("#0B1424", "#FFB48F")}   # (inner band B1, outer band B2), spec 3 tokens
 CLEAR, MIN_PX, SPREAD_MAX, MIN_SIDE, BAND_MIN = 8, 4, 0.10, 12, 2
 # Hidden in the step 3 reference capture (spec 3.1 step 3): the site's overlays and the fixtures' named occluders.
+# The first five are the named page-level overlays: one that contains the focused component is its ancestor, not an occluder, and is
+# skipped (spec v2.4.11 3.1 step 3); the fixtures' occluders keep the guard.
+REF_PAGE = 5
 REF_HIDE = ["#mainHeader", "#consentBanner", "#aiChatDrawer", "#toastBox", ".modal-glass-blur:not(.hidden)",
             "#v02-overlay", "#v10-panel", "#v11-panel", "#v12-panel", "#v13-overlay", "[data-w2-occluder]"]
 # Elements hidden through their pseudo-elements only (the element itself stays as it is, spec V-03).
@@ -613,11 +647,12 @@ FOCUS_LIB = r"""() => { if (window.__w2f) return true; const F = window.__w2f = 
       const n = p.replace(col, '').replace('inset', '').trim().split(/\s+/).map(parseFloat);
       sh.push({color: col, inset: /inset/.test(p), x: n[0] || 0, y: n[1] || 0, blur: n[2] || 0, spread: n[3] || 0}); }
     const rad = k => { const v = s[k].split(' ')[0]; return v.endsWith('%') ? parseFloat(v) / 100 * Math.min(r.width, r.height) : parseFloat(v) || 0; };
-    return {box: [r.left, r.top, r.right, r.bottom].map(r2), outline: {style: s.outlineStyle, width: parseFloat(s.outlineWidth) || 0, offset: parseFloat(s.outlineOffset) || 0, color: s.outlineColor},
+    return {box: [r.left, r.top, r.right, r.bottom].map(r2), scope: [s.getPropertyValue('--ring-in').trim(), s.getPropertyValue('--ring-out').trim()], outline: {style: s.outlineStyle, width: parseFloat(s.outlineWidth) || 0, offset: parseFloat(s.outlineOffset) || 0, color: s.outlineColor},
             border: {top: parseFloat(s.borderTopWidth) || 0, right: parseFloat(s.borderRightWidth) || 0, bottom: parseFloat(s.borderBottomWidth) || 0, left: parseFloat(s.borderLeftWidth) || 0},
             shadows: sh, radius: {tl: rad('borderTopLeftRadius'), tr: rad('borderTopRightRadius'), br: rad('borderBottomRightRadius'), bl: rad('borderBottomLeftRadius')}}; };
   // step 3 reference: hide the named overlays, their pseudo-only entries and every element above the component; guard first
-  F.hideRef = (sels, pseudo, idx) => { const els = new Set(); sels.forEach(q => document.querySelectorAll(q).forEach(e => els.add(e)));
+  F.hideRef = (sels, pseudo, idx, nPage) => { const els = new Set(), skipped = [];
+    sels.forEach((q, j) => document.querySelectorAll(q).forEach(e => { if (j < nPage && e.contains(F.el)) skipped.push(F.desc(e)); else els.add(e); }));
     const pseudoEls = new Set(); Object.keys(pseudo).forEach(q => document.querySelectorAll(q).forEach(e => pseudoEls.add(e)));
     idx.forEach(i => { const e = F.regs[i]; if (e && !pseudoEls.has(e)) els.add(e); });
     const bad = [...els].filter(e => e === F.el || e.contains(F.el)).map(F.desc);
@@ -625,7 +660,7 @@ FOCUS_LIB = r"""() => { if (window.__w2f) return true; const F = window.__w2f = 
     els.forEach(e => e.setAttribute('data-w2-hide', ''));
     const pq = Object.entries(pseudo).filter(([q]) => document.querySelector(q)).map(([, v]) => v);
     F.css('ref', '[data-w2-hide], [data-w2-hide] * { visibility: hidden !important; }' + (pq.length ? pq.join(', ') + ' { visibility: hidden !important; }' : ''));
-    return {invalid: false, hidden: [...els].map(F.desc).concat(pq)}; };
+    return {invalid: false, hidden: [...els].map(F.desc).concat(pq), skipped}; };
   F.unhideRef = () => { F.uncss('ref'); document.querySelectorAll('[data-w2-hide]').forEach(e => e.removeAttribute('data-w2-hide'));
     return !document.querySelector('[data-w2-hide], style[data-w2-test]'); };
   // 3b cover: elements above the component near each side (interior points) and fixed/sticky layers over the ring band
@@ -787,11 +822,13 @@ def step_3_4(page, rec, data, evidence=None):
     st0, reg, grid, stack = data["st0"], data["reg"], data["grid"], data["stack"]
     idx = sorted({a["i"] for p in stack for a in p["above"]})
     snap0 = page.evaluate("() => __w2f.snap()")
-    h = page.evaluate("([s, p, i]) => __w2f.hideRef(s, p, i)", [REF_HIDE, REF_PSEUDO, idx])
+    h = page.evaluate("([s, p, i, n]) => __w2f.hideRef(s, p, i, n)", [REF_HIDE, REF_PSEUDO, idx, REF_PAGE])
     if h["invalid"]:
         page.evaluate("() => __w2f.unhideRef()")
         raise Invalid(f"step 3 guard: a hidden element is or contains the focused component: {h['guard']}")
     rec["reference_hidden"] = h["hidden"]
+    if h["skipped"]:
+        rec["reference_skipped_containers"] = h["skipped"]
     try:
         page.evaluate("() => __w2f.set({'outline-style': 'none', 'box-shadow': 'none', 'transition': 'none'})"); frames(page)
         r1 = shot(page); _same(page, st0, "reference R1")
@@ -884,12 +921,15 @@ def ring_geometry(rs):
 
 
 def ring_computed(rs, theme):
-    """Evidence 1, computed style (C40's conditions). Never a pass on its own."""
-    inner, outer = RING[theme]
+    """Evidence 1, computed style (C40's conditions). Never a pass on its own. The expected colours are the element's own --ring-in /
+    --ring-out scope (decision 10: light-theme navy areas carry the dark pair), which must be one of the two specified pairs; a page
+    without the tokens (the fixtures) uses the theme's pair."""
+    sc = tuple(c.upper() for c in rs.get("scope") or ())
+    inner, outer = sc if sc and all(sc) else RING[theme]
     b1, b2, sh = ring_geometry(rs)
     o = rs["outline"]
     oc, oa = _rgb(o["color"]); ic, ia = _rgb(sh["color"]) if sh else (None, 0)
-    fails = []
+    fails = [] if (inner, outer) in RING.values() else [f"ring scope ({inner}, {outer}) is not a specified pair"]
     if o["style"] == "none" or o["width"] < BAND_MIN: fails.append(f"outer band (outline) {o['style']} {o['width']}px")
     if not sh or sh["spread"] < BAND_MIN: fails.append("inner band (non-inset box-shadow spread >= 2px) missing")
     if oc != _hex(outer) or oa < 1: fails.append(f"outer colour {o['color']} != {outer}")
@@ -898,7 +938,8 @@ def ring_computed(rs, theme):
     if o["offset"] < 0 or any(s["inset"] for s in rs["shadows"]): fails.append("ring not drawn outside the component")
     geo = bool(b1 and b2 and b1[1] - b1[0] >= BAND_MIN and b2[1] - b2[0] >= BAND_MIN and o["offset"] <= sh["spread"])
     if not geo: fails.append(f"B1 does not exist geometrically between A and B2 (B1 {b1}, B2 {b2})")
-    return {"status": "fail" if fails else "ok (not a pass on its own)", "fails": fails, "B1": b1, "B2": b2, "B1_geometric": geo}
+    return {"status": "fail" if fails else "ok (not a pass on its own)", "fails": fails, "B1": b1, "B2": b2, "B1_geometric": geo,
+            "expected": [inner, outer], "scope": "theme" if (inner, outer) == RING[theme] else "navy area (decision 10)"}
 
 
 def _side_pts(box, rad, side, d, fracs=(.25, .5, .75)):
@@ -924,7 +965,8 @@ def _pix(img, p):
 
 def ring_pixels(img, rs, comp):
     """Evidence 2, rendered pixels: A, B1, B2, S at 3 points per side placed from the computed geometry; adjacency rule and
-    band-to-band. Result pass / fail / inconclusive (spread > 10% luminance along a side, rounded side, or a control < 12 px)."""
+    band-to-band. Result pass / fail / inconclusive (spread > 10% luminance along a side, or a control < 12 px). A fully round side
+    is judged at its apex only (spec v2.4.11 3.1)."""
     b1, b2, _ = ring_geometry(rs)
     box, rad = rs["box"], rs["radius"]
     w, h = box[2] - box[0], box[3] - box[1]
@@ -932,14 +974,18 @@ def ring_pixels(img, rs, comp):
     dist = {"A": None, "B1": (b1[0] + b1[1]) / 2 if b1 else None, "B2": (b2[0] + b2[1]) / 2 if b2 else None, "S": outer + 2}
     sides, out = {}, "pass"
     for side in SIDES:
-        straight = _side_pts(box, rad, side, 0)[1]
+        # a fully round side (pill or chip end) is sampled at its apex only; the 1 px tangent neighbours judge that sample's reliability
+        apex = _side_pts(box, rad, side, 0)[1] < 1
+        at = lambda d: (_side_pts(box, rad, side, d)[0] if not apex else
+                        [(x + dx, y + dy) for (x, y) in _side_pts(box, rad, side, d, (.5,))[0]
+                         for dx, dy in (((0, -1), (0, 0), (0, 1)) if side in ("left", "right") else ((-1, 0), (0, 0), (1, 0)))])
         # A = the component's edge colour that B1 meets: the middle of the border when it is >= 1 px (d = 0 is the outermost
         # inside row/column), else 1 px inside the edge (clear of the anti-aliased edge pixel)
         bw = rs.get("border", {}).get(side, 0)
         dist["A"] = 0.5 - bw / 2 if bw >= 1 else -1
-        pts = {k: (_side_pts(box, rad, side, d)[0] if d is not None else None) for k, d in dist.items()}
+        pts = {k: (at(d) if d is not None else None) for k, d in dist.items()}
         col = {k: ([_pix(img, p) for p in v] if v else None) for k, v in pts.items()}
-        s = {"samples": {k: v for k, v in col.items()}}
+        s = {"samples": {k: v for k, v in col.items()}, **({"apex_only": True} if apex else {})}
         if any(v is not None and None in v for v in col.values()):
             s.update(status="fail", why="ring not in view (sample point outside the viewport)")
         elif col["B1"] is None or col["B2"] is None:
@@ -951,11 +997,10 @@ def ring_pixels(img, rs, comp):
             spread = {k: round(max(map(lum, v)) - min(map(lum, v)), 3) for k, v in col.items()}
             if any(v > SPREAD_MAX for v in spread.values()):
                 s.update(status="inconclusive", why=f"luminance spread along the side {spread}")
-            elif straight < 6:
-                s.update(status="inconclusive", why=f"rounded side (straight segment {straight:.1f}px)")
             else:
-                bad = [p for p in pairs if not ((p["B1/A"] >= 3 or p["B2/S"] >= 3) and p["B1/B2"] >= 9)]
-                s.update(status="fail" if bad else "pass", why=f"{len(bad)} of 3 points miss the adjacency or band-to-band rule" if bad else "")
+                judged = pairs[1:2] if apex else pairs
+                bad = [p for p in judged if not ((p["B1/A"] >= 3 or p["B2/S"] >= 3) and p["B1/B2"] >= 9)]
+                s.update(status="fail" if bad else "pass", why=f"{len(bad)} of {len(judged)} points miss the adjacency or band-to-band rule" if bad else "")
         sides[side] = s
     st = [s["status"] for s in sides.values()]
     out = "fail" if "fail" in st else "inconclusive" if "inconclusive" in st else "pass"
@@ -1373,19 +1418,22 @@ P_POINTS = {"S-01": ("theme", "loader"), "S-02": ("P0", "P1", "P5"), "S-03": ("P
             "S-05": ("P0", "P1", "P2", "P5"), "S-06": ("P0", "P4", "P5"), "S-07": ("P0", "P4", "P5"), "S-08": ("P0", "P2", "P5"),
             "S-09": ("P0", "P2", "P3", "P5"), "S-10": ("P0", "P2", "P5"), "S-11": ("P0", "P1", "P5"), "S-12": ("P0", "P5")}
 PARTIAL = ("P1", "P2", "P3", "P4")
-P_AS_ROW = {"S-02", "S-03"}     # P table "Must still work: under 8 (b), as S-02": their P1 asserts the S row's unavailable probes
+P_AS_ROW = {"S-02", "S-03"}     # P table: the guide files' P1 is "as S-02": it asserts the S row's unavailable probes
 P_HOOK = {("S-02", "P1"): ("global", "PoshtibanGuideKB"), ("S-03", "P1"): ("global", "PoshtibanGuide"), ("S-04", "P2"): ("listener", None),
           ("S-05", "P1"): ("global", "PoshtibanI18n"), ("S-05", "P2"): ("listener", None), ("S-06", "P4"): ("register", None),
           ("S-07", "P4"): ("register", None), ("S-08", "P2"): ("listener", None), ("S-09", "P2"): ("listener", None),
           ("S-09", "P3"): ("query", None), ("S-10", "P2"): ("ctor", "IntersectionObserver"), ("S-11", "P1"): ("global", "PoshtibanAI")}
-# k for P2/P3 = half the file's clean-run count of calls made while document.currentScript is that file, rounded down.
-# Recorded in task 2 (Chromium 141, dev target, 2026-11-04) as (k, clean-run count). The partial group re-measures the counts
-# and fails while one differs, until k is re-recorded. k = 0 means the point can't be reached (no k-th call): a specification defect.
-P_K = {("S-04", "P2"): (2, 5), ("S-08", "P2"): (0, 1), ("S-09", "P2"): (0, 1), ("S-09", "P3"): (0, 0)}
+# k for P2/P3 = max(1, floor(n/2)); n = the file's clean-run count of calls made by its code (attributed from the call stack) during
+# start-up, up to window `load` (spec v2.4.11 section 12; counting stops when `load` is dispatched, so async callbacks that land
+# after it don't make n vary: 8 of 8 clean runs gave the same counts). n = 0: the point is reported not applicable with the reason.
+# Recorded as (k, n), Chromium 141, dev target, 2026-11-05 (task 2f). The partial group re-measures n and fails while one differs,
+# until k is re-recorded.
+P_K = {("S-04", "P2"): (2, 5), ("S-08", "P2"): (1, 1), ("S-09", "P2"): (19, 38), ("S-09", "P3"): (61, 123)}
 P_K_PENDING = {("S-05", "P2"): "recorded when assets/js/site/i18n.js exists (task 15)"}
 
 # The functional probes (section 13), in table order: id -> (widths, active from). None = active now.
-# FP-DRAWER runs at 1440: #aiFloatingLauncherBtn is display:none below 1420 px (site.css), so 375 and 1280 can't reach it (spec defect D3).
+# FP-DRAWER: each width's reachable opener (spec v2.4.11 section 13, D3): the menu link at 375, the ask-row button at 1280,
+# #aiFloatingLauncherBtn at 1440 (display:none below 1420 px, site.css).
 # FP-NAV-MENU (375) and FP-LOGIN (1280) are single-width in the spec; FP-THEME-SWITCH/KEEP need #themeToggleBtn, hidden below 640 px.
 PROBES = {
     "FP-NAV-LINK": ((375, 1280), None), "FP-NAV-MENU": ((375,), None), "FP-HDR-STICKY": ((375, 1280), None),
@@ -1426,27 +1474,28 @@ CALC_BASELINE = {"credit 0": "عددی بین ۳۰ و ۳٬۰۰۰ بنویس", "c
                  "credit ۱۲۰": "۸۴۰٬۰۰۰ تومان", "bench Hdd": "۵۵ ثانیه | ۱۸٫۵ ثانیه | ۱۱۰ MB/s", "bench Sata": "۱۴ ثانیه | ۴٫۲ ثانیه | ۵۵۰ MB/s",
                  "bench Nvme": "۷ ثانیه | ۲٫۴ ثانیه | ۵٬۰۰۰ MB/s", "bottleneck score": "۳۰٪"}   # recorded 2026-11-04, 375 and 1280 identical
 
-# Owner decision 8 option (b), current behaviour: probes recorded in task 2 as stopped when app.js halts at line 260 (S-02, S-03).
-# Recorded 2026-11-04 from S-02-block and S-03-block (identical): the DOMContentLoaded start-up (app.js:3864) is never registered, and
-# hoisted functions that read a top-level let/const declared after line 260 throw a TDZ ReferenceError when a control calls them.
-# Still working: FP-NAV-LINK, FP-NAV-MENU, FP-HDR-STICKY, FP-LINK, FP-FAQ, FP-CONSENT-SHOW, FP-CONSENT-ACT.
-GUIDE_B_STOPPED = ("FP-LOGIN", "FP-AI", "FP-DRAWER", "FP-TABS", "FP-REMOTE", "FP-WIN", "FP-OFFICE", "FP-CALC", "FP-THEME-SWITCH", "FP-THEME-KEEP")
+# Owner decision 8, answered (a) on 2026-11-05 (section 12 "(a) Isolate in W2"): task 20 guards the guide's start-up in app.js. With
+# either guide file blocked or throwing, everything except the guide answer works; FP-HERO, FP-AI and FP-DRAWER show the phone and
+# remote-support fallback. Allowed: the failed request (or the test throw), plus, for guide-knowledge.js, the one GUIDE_KNOWLEDGE_MISSING
+# page error from local-guide.js; any error from app.js fails. Until task 20 the S-02/S-03 tests (throw-late/P5 excepted: nothing
+# differs there) and Q-07 are not applicable (feature not built yet).
+DECISION8_A = ("S-02", "S-03")
+DECISION8_A_FROM = "task 20"
+GUIDE_A_FALLBACK = {p: "shows the phone and remote-support fallback instead of a guide answer (decision 8 (a))" for p in ("FP-HERO", "FP-AI", "FP-DRAWER")}
 GUIDE_EXTRA = [("pageerror", "GUIDE_KNOWLEDGE_MISSING", "assets/js/ai/local-guide.js"),
                ("onerror", "Uncaught Error: GUIDE_KNOWLEDGE_MISSING", "assets/js/ai/local-guide.js")]
-APP260_EXTRA = [("pageerror", "PoshtibanGuide is not defined", "assets/js/site/app.js"),
-                ("onerror", "Uncaught ReferenceError: PoshtibanGuide is not defined", "assets/js/site/app.js")]
 # Owner decision 9 option (b): motion.js leaves these blocks at opacity 0 (count re-checked by the S-10 tests).
 RISE_COUNT = (3, 0)     # (.rise, .rise-stagger), recorded in task 2
 
-# Script acceptance matrix (section 12), decisions 8 and 9 under option (b). must: "all" = every active probe not listed as unavailable.
+# Script acceptance matrix (section 12), decision 8 under option (a), decision 9 under option (b). must: "all" = every active probe not listed as unavailable.
 # unavailable: probe -> the documented degradation. extra: items allowed beyond the mode's own event (modes block/syntax/throw-early
 # and the P1-P4 points; throw-late allows none). App: the S-09 "must pass" list is explicit; everything else is asserted unavailable.
 _APP_MUST = ("FP-NAV-LINK", "FP-HDR-STICKY", "FP-LINK", "FP-LANG-BTN", "FP-LANG-URL", "FP-CONSENT-SHOW", "FP-CONSENT-ACT")
 ACCEPT = {
     "S-01-theme": {"unavailable": {"FP-THEME-KEEP": "the saved theme isn't applied for this load; auto is shown"}, "extra": []},
     "S-01-loader": {"unavailable": {"FP-LANG-URL": "?lang=en shows Persian at start"}, "extra": []},
-    "S-02": {"unavailable": "GUIDE_B", "extra": GUIDE_EXTRA + APP260_EXTRA},
-    "S-03": {"unavailable": "GUIDE_B", "extra": APP260_EXTRA},
+    "S-02": {"unavailable": GUIDE_A_FALLBACK, "extra": GUIDE_EXTRA},
+    "S-03": {"unavailable": GUIDE_A_FALLBACK, "extra": []},
     "S-04": {"unavailable": {p: "its control is bound with data-on* (actions.js)" for p in DATA_ON if p != "FP-CONSENT-SHOW"}, "extra": []},
     "S-05": {"unavailable": {"FP-LANG-BTN": "language buttons disabled"}, "extra": []},
     "S-06": {"unavailable": {}, "extra": []},
@@ -1462,7 +1511,14 @@ ACCEPT = {
 # P tests whose P-table row says "may degrade" for a probe: pass, or the degradation (reported as unavailable as specified), never an
 # unexpected health item. actions.js P2 (k = 2): only the `click` listener is attached, so data-onsubmit / data-oninput controls stop.
 MAY_DEGRADE = {"S-04-P2": {"FP-REMOTE": "data-onsubmit not attached (P2)", "FP-DRAWER": "data-onsubmit not attached (P2)",
-                           "FP-CALC": "data-oninput not attached (P2)"}}
+                           "FP-CALC": "data-oninput not attached (P2)"},
+               # consent.js P2 (k = n = 1): its only start-up listener is the failing call, so the banner is never started ("banner
+               # buttons not yet bound; storage")
+               "S-08-P2": {"FP-CONSENT-SHOW": "consent.js start-up listener not attached (P2)", "FP-CONSENT-ACT": "banner not started (P2)",
+                           "FP-THEME-KEEP": "storage (P2)"},
+               # app.js P2 (k = 19) and P3 (k = 61): the features not yet started at the point, recorded 2026-11-05 (task 2f)
+               "S-09-P2": {p: "not yet started at app.js P2 (recorded in task 2f)" for p in ("FP-DRAWER", "FP-WIN", "FP-OFFICE", "FP-THEME-KEEP")},
+               "S-09-P3": {p: "not yet started at app.js P3 (recorded in task 2f)" for p in ("FP-DRAWER", "FP-TABS", "FP-WIN", "FP-OFFICE", "FP-THEME-KEEP")}}
 # Evidence rule 5, global objects: what each file publishes, and the type it has when published. A failing row (block, syntax,
 # throw-early, its P1-P4 point) leaves its own globals unpublished; throw-late / P5 leave everything published. A P1 hook keeps the
 # hooked global unpublished. Guide files: local-guide.js can't publish without guide-knowledge.js.
@@ -1618,10 +1674,14 @@ class Inj:
 
 
 # P1: a setter on the global the file assigns records the call, removes itself (so the global stays undefined, as when the file
-# fails) and throws. P2: the k-th addEventListener call while document.currentScript is the file throws. P3: the k-th
-# querySelector/getElementById call made by the file. motion.js P2: its first IntersectionObserver construction throws.
+# fails) and throws. P2: the k-th addEventListener call made by the file's code (attributed from the call stack: the first script URL
+# on it) during start-up, until window `load` is dispatched; P3: the same for querySelector/getElementById. motion.js P2:
+# its first IntersectionObserver construction throws.
+W2_AT_JS = r"""const __w2at = () => { const m = String(new Error().stack).match(/(https?:\/\/[^\s)]+?):\d+:\d+/); return m ? new URL(m[1]).pathname.slice(1) : null; };
+  let __w2loaded = false; window.addEventListener('load', () => { __w2loaded = true; }, {capture: true, once: true});"""
 P_HOOK_JS = r"""(() => { const T = %s, F = %s, P = %s, K = %d, HOW = %s, NAME = %s;
-  const mine = () => { const s = document.currentScript; return !!(s && s.src && new URL(s.src).pathname === '/' + F); };
+  """ + W2_AT_JS + r"""
+  const mine = () => !__w2loaded && __w2at() === F;
   const fire = n => { window.__w2Injected = {test: T, file: F, point: P, n, t: performance.now()}; throw new Error('w2-inject:' + T + ':' + P); };
   if (HOW === 'global') Object.defineProperty(window, NAME, {configurable: true, get() { return undefined; },
     set(v) { delete window[NAME]; fire(1); }});
@@ -1639,9 +1699,10 @@ BOOT_THEME_JS = r"""(() => { const g = Storage.prototype.getItem; let n = 0;
       throw new Error('w2-inject:S-01-theme:theme'); }
     return g.call(this, k); };
   document.addEventListener('readystatechange', () => { Storage.prototype.getItem = g; }, {once: true}); })();"""
-# Clean-run counts for P2/P3 (step 10: k values).
+# Clean-run counts for P2/P3 (step 10: k values), attributed exactly as the P hook attributes them.
 COUNT_JS = r"""(() => { const C = window.__w2count = {listener: {}, query: {}};
-  const key = () => { const s = document.currentScript; return s && s.src ? new URL(s.src).pathname.slice(1) : null; };
+  """ + W2_AT_JS + r"""
+  const key = () => __w2loaded ? null : __w2at();
   const A = EventTarget.prototype.addEventListener;
   EventTarget.prototype.addEventListener = function (...a) { const k = key(); if (k) C.listener[k] = (C.listener[k] || 0) + 1; return A.apply(this, a); };
   for (const [o, m] of [[Document.prototype, 'querySelector'], [Document.prototype, 'getElementById'], [Element.prototype, 'querySelector']]) {
@@ -1656,11 +1717,11 @@ def applicability(test, sid, kind, point):
         return "not applicable", f"feature not built yet: {row['file']} doesn't exist (active from {row.get('from')})"
     if test == "S-01-loader":
         return "not applicable", "feature not built yet: the boot script has no loader phase until task 16 (no document.createElement('script') to fail)"
-    if kind == "partial" and (sid, point) in P_K and P_K[(sid, point)][0] < 1:
-        k, n = P_K[(sid, point)]
+    if kind == "partial" and P_K.get((sid, point), (1, 1))[1] == 0:
         what = "addEventListener" if point == "P2" else "querySelector/getElementById"
-        return "spec defect", (f"P point can't be reached as specified: the clean run makes {n} {what} call(s) while document.currentScript is "
-                               f"{row['file']}, so k = floor({n}/2) = {k} and there is no k-th call to fail")
+        return "not applicable", f"n = 0: the clean run makes no {what} call from {row['file']}'s code during start-up, so there is no call to fail"
+    if sid in DECISION8_A and point not in ("throw-late", "P5"):
+        return "not applicable", f"feature not built yet: decision 8 (a) isolation of the guide's start-up in app.js ({DECISION8_A_FROM})"
     return None
 
 
@@ -1984,8 +2045,6 @@ HIDDEN_IN_RISE = """(sel) => { const e = document.querySelector(sel); const r = 
 
 def unavailable_set(test, sid):
     u = ACCEPT.get(test, ACCEPT.get(sid, {})).get("unavailable", {})
-    if u == "GUIDE_B":
-        return {p: "stopped when app.js halts at line 260 (decision 8 (b), recorded in task 2)" for p in GUIDE_B_STOPPED or ()}
     if u == "MOTION_B":     # decision 9 (b): interaction with the 3 hidden blocks
         return {p: "its control is inside a .rise block left at opacity 0 (decision 9 (b))" for p in MOTION_B}
     return u
@@ -2012,7 +2071,8 @@ def run_probe(ctx, pid, test, inj=None, expect="pass", why=""):
             page.evaluate(FP_JS)     # again: a degraded control (native form submit) may have navigated the page
             tel = page.evaluate("__w2fp.tel()")
             hc, hx = health_check(health.finish())
-            per[w] = {"worked": worked, "ok": ok, "detail": detail, "health": hc[1], "tel_visible": tel, "expected_items": hx["expected"]}
+            per[w] = {"worked": worked, "ok": ok, "detail": detail, "health": hc[1], "tel_visible": tel, "expected_items": hx["expected"],
+                      **({"allowed_unknown_handler": hx["allowed"]} if hx["allowed"] else {})}
             if hc[0] != "pass":
                 bad.append(f"{w}: unexpected health items {hc[1]}")
             if expect == "pass" and not ok:
@@ -2225,7 +2285,7 @@ def run_partial(ctx):
         for (sid, p), (k, n) in P_K.items():
             f = SCRIPTS[sid]["file"]
             now = cnt["listener" if p == "P2" else "query"].get(f, 0)
-            rows[f"{sid}-{p}"] = ("pass" if now == n and k == now // 2 else "fail", f"{f}: clean-run count now {now}, recorded {n}, k recorded {k} (= {now // 2} from now)")
+            rows[f"{sid}-{p}"] = ("pass" if now == n and k == max(1, now // 2) else "fail", f"{f}: clean-run count n now {now}, recorded {n}, k recorded {k} (= {max(1, now // 2)} from now)")
         for (sid, p), why in P_K_PENDING.items():
             rows[f"{sid}-{p}"] = ("pass", why) if not (ROOT / SCRIPTS[sid]["file"]).exists() else ("fail", "the file exists now: record k")
         out.append(result("P-k-record", rows, counts=cnt))
@@ -2268,9 +2328,10 @@ def q_step(ctx, test, inj, name, fn, expect, storage="dismissed", w=1280):
     try:
         c, page, health = fp_page(ctx, w, test, inj, storage)
         ok, detail = fn(page)
-        hc, _ = health_check(health.finish())
+        hc, hx = health_check(health.finish())
         good = (ok if expect == "works" else not ok) and hc[0] == "pass"
-        return {"step": name, "expected": expect, "status": "pass" if good else "fail", "detail": detail + ("" if hc[0] == "pass" else f"; {hc[1]}"), "health": hc[1]}
+        return {"step": name, "expected": expect, "status": "pass" if good else "fail", "detail": detail + ("" if hc[0] == "pass" else f"; {hc[1]}"), "health": hc[1],
+                **({"allowed_unknown_handler": hx["allowed"]} if hx["allowed"] else {})}
     except Exception as e:
         return {"step": name, "expected": expect, "status": "fail", "detail": f"{type(e).__name__}: {e}"[:300]}
     finally:
@@ -2323,16 +2384,14 @@ def run_q(ctx, qid):
                 steps.append(_probe_step(run_probe(ctx, "FP-CONSENT-ACT", tid, inj), "consent banner buttons work"))
                 steps.append(_na("hero submit does nothing", "task 5"))
                 steps.append(q_step(ctx, tid, inj, "windows do nothing and nothing throws", lambda p: fp_remote(p, 1280)[::2], "degraded"))
-            elif qid == "Q-07":     # decision 8 (b): the steps recorded in task 2 that still work, and those that stop
-                stopped = set(GUIDE_B_STOPPED or ())
-                steps.append({"step": tag("named exceptions exactly once each; Persian, visible"), **_evidence_step(ctx, tid, sid, kind, point, inj)})
-                steps.append(q_step(ctx, tid, inj, tag("remote window: open, Tab inside, Esc, focus returns"), q_remote_window,
-                                    "degraded" if "FP-REMOTE" in stopped else "works"))
+            elif qid == "Q-07":     # decision 8 (a): Q-01 passes, except that the AI tool shows the phone and remote-support fallback
+                steps.append({"step": tag("only the allowed items; Persian, visible"), **_evidence_step(ctx, tid, sid, kind, point, inj)})
+                steps.append(q_step(ctx, tid, inj, tag("remote window: open, Tab inside, Esc, focus returns"), q_remote_window, "works"))
                 steps.append(_na(tag("hero box submit"), "task 5"))
-                steps.append(_probe_step(run_probe(ctx, "FP-FAQ", tid, inj, "unavailable" if "FP-FAQ" in stopped else "pass", "decision 8 (b)"), tag("FAQ filter")))
-                steps.append(q_step(ctx, tid, inj, tag("theme change"), q_theme_change, "degraded" if "FP-THEME-SWITCH" in stopped else "works"))
-                steps.append(q_step(ctx, tid, inj, tag("accept preferences; reload; theme kept"), q_consent_keep,
-                                    "degraded" if stopped & {"FP-CONSENT-ACT", "FP-THEME-KEEP"} else "works", "none"))
+                steps.append(_probe_step(run_probe(ctx, "FP-AI", tid, inj, "unavailable", GUIDE_A_FALLBACK["FP-AI"]), tag("AI tool: fallback, no guide answer")))
+                steps.append(_probe_step(run_probe(ctx, "FP-FAQ", tid, inj), tag("FAQ filter")))
+                steps.append(q_step(ctx, tid, inj, tag("theme change"), q_theme_change, "works"))
+                steps.append(q_step(ctx, tid, inj, tag("accept preferences; reload; theme kept"), q_consent_keep, "works", "none"))
                 steps.append(_na(tag("language button disabled; ?lang=en gives Persian"), "task 16"))
             elif qid == "Q-08":
                 steps.append(q_motion(ctx, tid, inj))
