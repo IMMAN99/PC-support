@@ -155,6 +155,7 @@ class Health:
                 n = it["key"][len(pre + "Unknown handler function: "):] if it["key"].startswith(pre + "Unknown handler function: ") else None
                 if n is not None and it["source"] == self.UNK_SRC and n in left:
                     left.remove(n); it["listed"] = f"allowed: actions.js `Unknown handler function: {n}` for one clicked data-on* control (section 12 app.js row)"
+            self.unused_allowance = getattr(self, "unused_allowance", {}) | {c: left}    # activations whose allowed error never occurred
         out = {}
         for c in CATEGORIES:
             exp, unexp = [], []
@@ -163,6 +164,8 @@ class Health:
                             and e["source"] == it["source"]), None)
                 (exp if hit or it.get("listed") else unexp).append(it)
             out[c] = {"unexpected": unexp, "expected": exp}
+        if any(getattr(self, "unused_allowance", {}).values()):
+            out["unused_allowance"] = self.unused_allowance
         return out
 
 
@@ -346,7 +349,8 @@ def health_check(rep):
     n = {c: len(rep[c]["unexpected"]) for c in CATEGORIES}
     bad = {c: [i["key"][:140] for i in rep[c]["unexpected"][:3]] for c in CATEGORIES if n[c]}
     return ("fail" if bad else "pass", f"unexpected {n}" + (f" e.g. {bad}" if bad else "")), {"counts": n, "expected": {c: len(rep[c]["expected"]) for c in CATEGORIES},
-                                                                                 "allowed": [f"{c}: {i['listed']}" for c in CATEGORIES for i in rep[c]["expected"] if isinstance(i.get("listed"), str)]}
+                                                                                 "allowed": [f"{c}: {i['listed']}" for c in CATEGORIES for i in rep[c]["expected"] if isinstance(i.get("listed"), str)],
+                                                                                 "unused_allowance": rep.get("unused_allowance") or {}}
 
 
 # ----------------------------------------------------------------------------------------------- group: matrix
@@ -553,6 +557,8 @@ def run_perf(ctx):
 # ----------------------------------------------------------------------------------------------- focus ring and visibility (spec 3.1)
 # Test settings from spec 3.1 (never tuned silently: a fixture that disagrees is reported, and 3a stays pending until corrected).
 FIXTURE_PATH = "/tools/fixtures/focus_ring_fixtures.html"
+# Decision 10: in the light theme, controls inside these navy areas carry the dark ring pair.
+NAVY_SCOPE = "html:not(.dark) :is(.pp-hdr, .pp-cta-navy, .pp-ask-card, .pp-foot)"   # site.css, same selector
 RING = {"light": ("#FFFFFF", "#13213C"), "dark": ("#0B1424", "#FFB48F")}   # (inner band B1, outer band B2), spec 3 tokens
 CLEAR, MIN_PX, SPREAD_MAX, MIN_SIDE, BAND_MIN = 8, 4, 0.10, 12, 2
 # Hidden in the step 3 reference capture (spec 3.1 step 3): the site's overlays and the fixtures' named occluders.
@@ -566,7 +572,7 @@ REF_PSEUDO = {"#v03-sibling": "#v03-sibling::after",
               "[data-w2-occluder-pseudo]": "[data-w2-occluder-pseudo]::before, [data-w2-occluder-pseudo]::after"}
 REVEAL_KEYS = ("Escape", "PageDown", "PageUp", "ArrowDown", "ArrowUp")   # step 5; Space and Enter never (they would activate)
 
-FOCUS_LIB = r"""() => { if (window.__w2f) return true; const F = window.__w2f = {regs: [], saved: {}, ids: new WeakMap(), n: 0};
+FOCUS_LIB = r"""() => { const NAVY_SCOPE = """ + json.dumps(NAVY_SCOPE) + r"""; if (window.__w2f) return true; const F = window.__w2f = {regs: [], saved: {}, ids: new WeakMap(), n: 0};
   const REPL = new Set(['img','video','canvas','svg','iframe','input','select','textarea','button','object','embed']);
   const r2 = v => Math.round(v * 100) / 100;
   F.desc = e => !e || !e.tagName ? String(e) : e.id ? '#' + e.id :
@@ -649,7 +655,11 @@ FOCUS_LIB = r"""() => { if (window.__w2f) return true; const F = window.__w2f = 
     const rad = k => { const v = s[k].split(' ')[0]; return v.endsWith('%') ? parseFloat(v) / 100 * Math.min(r.width, r.height) : parseFloat(v) || 0; };
     return {box: [r.left, r.top, r.right, r.bottom].map(r2), scope: [s.getPropertyValue('--ring-in').trim(), s.getPropertyValue('--ring-out').trim()], outline: {style: s.outlineStyle, width: parseFloat(s.outlineWidth) || 0, offset: parseFloat(s.outlineOffset) || 0, color: s.outlineColor},
             border: {top: parseFloat(s.borderTopWidth) || 0, right: parseFloat(s.borderRightWidth) || 0, bottom: parseFloat(s.borderBottomWidth) || 0, left: parseFloat(s.borderLeftWidth) || 0},
-            shadows: sh, radius: {tl: rad('borderTopLeftRadius'), tr: rad('borderTopRightRadius'), br: rad('borderBottomRightRadius'), bl: rad('borderBottomLeftRadius')}}; };
+            shadows: sh, radius: (() => { const q = {tl: rad('borderTopLeftRadius'), tr: rad('borderTopRightRadius'), br: rad('borderBottomRightRadius'), bl: rad('borderBottomLeftRadius')};
+              // clamp as CSS does (overlapping curves): scale all radii by f = min(side / (r1 + r2)) when f < 1
+              const f = Math.min(1, r.width / (q.tl + q.tr || 1), r.width / (q.bl + q.br || 1), r.height / (q.tl + q.bl || 1), r.height / (q.tr + q.br || 1));
+              for (const k in q) q[k] *= f; return q; })(),
+            navy: F.el.matches(NAVY_SCOPE + ', ' + NAVY_SCOPE + ' *')}; };
   // step 3 reference: hide the named overlays, their pseudo-only entries and every element above the component; guard first
   F.hideRef = (sels, pseudo, idx, nPage) => { const els = new Set(), skipped = [];
     sels.forEach((q, j) => document.querySelectorAll(q).forEach(e => { if (j < nPage && e.contains(F.el)) skipped.push(F.desc(e)); else els.add(e); }));
@@ -925,11 +935,13 @@ def ring_computed(rs, theme):
     --ring-out scope (decision 10: light-theme navy areas carry the dark pair), which must be one of the two specified pairs; a page
     without the tokens (the fixtures) uses the theme's pair."""
     sc = tuple(c.upper() for c in rs.get("scope") or ())
-    inner, outer = sc if sc and all(sc) else RING[theme]
+    navy = theme == "light" and rs.get("navy")
+    inner, outer = RING["dark" if navy else theme]
+    tok_bad = bool(sc and all(sc) and sc != (inner, outer))
     b1, b2, sh = ring_geometry(rs)
     o = rs["outline"]
     oc, oa = _rgb(o["color"]); ic, ia = _rgb(sh["color"]) if sh else (None, 0)
-    fails = [] if (inner, outer) in RING.values() else [f"ring scope ({inner}, {outer}) is not a specified pair"]
+    fails = [f"ring tokens {sc} differ from the expected {'navy-area (decision 10)' if navy else theme} pair ({inner}, {outer})"] if tok_bad else []
     if o["style"] == "none" or o["width"] < BAND_MIN: fails.append(f"outer band (outline) {o['style']} {o['width']}px")
     if not sh or sh["spread"] < BAND_MIN: fails.append("inner band (non-inset box-shadow spread >= 2px) missing")
     if oc != _hex(outer) or oa < 1: fails.append(f"outer colour {o['color']} != {outer}")
@@ -939,7 +951,7 @@ def ring_computed(rs, theme):
     geo = bool(b1 and b2 and b1[1] - b1[0] >= BAND_MIN and b2[1] - b2[0] >= BAND_MIN and o["offset"] <= sh["spread"])
     if not geo: fails.append(f"B1 does not exist geometrically between A and B2 (B1 {b1}, B2 {b2})")
     return {"status": "fail" if fails else "ok (not a pass on its own)", "fails": fails, "B1": b1, "B2": b2, "B1_geometric": geo,
-            "expected": [inner, outer], "scope": "theme" if (inner, outer) == RING[theme] else "navy area (decision 10)"}
+            "expected": [inner, outer], "scope": "navy area (decision 10)" if navy else "theme", "tokens": list(sc)}
 
 
 def _side_pts(box, rad, side, d, fracs=(.25, .5, .75)):
@@ -1283,8 +1295,8 @@ def run_site_state(ctx, lang, theme, w, what):
                 if what == "focus":
                     r = check_ring(page, theme, shot_path=_shot_dir(ctx) / f"{tid}-{n:03d}.png")
                     controls.append({"n": n, "el": g["d"], "ring": r["ring"], "computed": r["computed"]["status"], "pixels": r["pixels"]["status"],
-                                     "3b": r["3b"]["status"], "why": (r["computed"]["fails"][:2] + [f"{s}: {v['why']}" for s, v in r["pixels"]["sides"].items() if v["status"] != "pass"][:2]
-                                                                      + [f"3b {s}: {v['why']}" for s, v in r["3b"]["sides"].items() if v["status"] != "pass"][:2])})
+                                     "3b": r["3b"]["status"], "why": (r["computed"]["fails"] + [f"{s}: {v['why']}" for s, v in r["pixels"]["sides"].items() if v["status"] != "pass"]
+                                                                      + [f"3b {s}: {v['why']}" for s, v in r["3b"]["sides"].items() if v["status"] != "pass"])})
                     if r["ring"] == "inconclusive":
                         manual.append({"id": f"{tid}#{n} {g['d']}", "screenshot": r["screenshot"], "why": "ring pixels inconclusive"})
                 else:
@@ -2072,7 +2084,8 @@ def run_probe(ctx, pid, test, inj=None, expect="pass", why=""):
             tel = page.evaluate("__w2fp.tel()")
             hc, hx = health_check(health.finish())
             per[w] = {"worked": worked, "ok": ok, "detail": detail, "health": hc[1], "tel_visible": tel, "expected_items": hx["expected"],
-                      **({"allowed_unknown_handler": hx["allowed"]} if hx["allowed"] else {})}
+                      **({"allowed_unknown_handler": hx["allowed"]} if hx["allowed"] else {}),
+                      **({"unused_allowance": hx["unused_allowance"]} if hx["unused_allowance"] else {})}
             if hc[0] != "pass":
                 bad.append(f"{w}: unexpected health items {hc[1]}")
             if expect == "pass" and not ok:
