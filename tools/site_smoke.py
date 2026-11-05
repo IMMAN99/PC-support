@@ -2066,7 +2066,8 @@ def run_probes(ctx):
         if p in BINDING_SEL:
             rec = "data-on*" in BINDING[p]
             checks["binding_recorded"] = ("pass" if rec == bool(found[p]) else "fail", f"recorded {BINDING[p]!r}; page: {found[p] or 'no data-on* attribute'}")
-        st = "n/a" if r["status"] == "not applicable" else ("pass" if all(s == "pass" for s, _ in checks.values()) else "fail")
+        st = "n/a" if r["status"] == "not applicable" else ("fail" if any(s != "pass" for s, _ in checks.values())
+              else "pass with spec deviation" if r["status"].startswith("pass with") else "pass")   # a deviation is never a plain pass
         out.append({"id": p, "status": st, "outcome": r["status"], "failed_checks": [n for n, (s, _) in checks.items() if s == "fail"],
                     "checks": {n: {"status": s, "detail": d} for n, (s, d) in checks.items()}, "widths": r.get("widths"), "binding": BINDING.get(p)})
     return out
@@ -2192,10 +2193,13 @@ def run_failure_test(ctx, test, sid, kind, point, with_probes=True):
     for p in PROBES:
         if with_probes and probes[p]["status"] in ("failed", "not run") and outcome == "pass":
             outcome = "failed"
-    sub = {s: sum(1 for r in probes.values() if r["status"].startswith(s)) for s in ("pass", "unavailable as specified", "failed", "not run", "not applicable")}
-    sub["of which pass with spec deviation"] = sum(1 for r in probes.values() if r["status"].startswith("pass with"))
+    # disjoint keys: "pass" = plain passes only; the sum of the values is always 21
+    sub = {s: sum(1 for r in probes.values() if r["status"] == s) for s in ("pass", "unavailable as specified", "failed", "not run", "not applicable")}
+    sub["pass with spec deviation"] = sum(1 for r in probes.values() if r["status"].startswith("pass with spec deviation"))
     failed = [n for n, (s, _) in checks.items() if s == "fail"] + [p for p, r in probes.items() if r["status"] in ("failed", "not run")]
-    return {"id": test, "status": "pass" if outcome == "pass" else "fail", "outcome": outcome, "failed_checks": failed,
+    if outcome == "pass" and sub["pass with spec deviation"]:
+        outcome = "pass with spec deviation"     # a sub-probe passed only under a recorded deviation: never a plain pass
+    return {"id": test, "status": outcome if outcome.startswith("pass") else "fail", "outcome": outcome, "failed_checks": failed,
             "checks": {n: {"status": s, "detail": d} for n, (s, d) in checks.items()}, "probes": probes, "probe_counts": sub,
             "unavailable_asserted": sorted(unavailable), "record": rec}
 
@@ -2453,7 +2457,7 @@ def main():
                 print(f"== {n}", flush=True)
                 res = GROUPS[n](ctx); report["groups"][n] = res
                 for r in res:
-                    print(f"  {r['status'].upper():4} {r['id']}" + (f"  [{', '.join(r['failed_checks'])}]" if r["failed_checks"] else "") + (f"  {r['error']}" if r.get("error") else ""))
+                    print(f"  {('PASS*' if r['status'] == 'pass with spec deviation' else r['status'].upper()):4} {r['id']}" + (f"  [{', '.join(r['failed_checks'])}]" if r["failed_checks"] else "") + (f"  {r['error']}" if r.get("error") else ""))
             ctx.browser.close()
     finally:
         site.close()
@@ -2461,12 +2465,13 @@ def main():
     report["manual"] = [m for res in report["groups"].values() for r in res for m in r.get("manual", [])]
     out = Path(a.out); out = out if out.is_absolute() else ROOT / out
     out.parent.mkdir(parents=True, exist_ok=True); out.write_text(json.dumps(report, ensure_ascii=False, indent=1), encoding="utf-8")
-    total = fail = na = 0
+    total = fail = na = dev = 0
     for n, res in report["groups"].items():
-        f = sum(r["status"] == "fail" for r in res); x = sum(r["status"] == "n/a" for r in res); total += len(res); fail += f; na += x
-        print(f"{n}: {len(res) - f - x} pass, {f} fail" + (f", {x} not applicable" if x else "") + f" of {len(res)}")
+        f = sum(r["status"] == "fail" for r in res); x = sum(r["status"] == "n/a" for r in res); d = sum(r["status"] == "pass with spec deviation" for r in res)
+        total += len(res); fail += f; na += x; dev += d
+        print(f"{n}: {len(res) - f - x - d} pass" + (f", {d} pass with spec deviation" if d else "") + f", {f} fail" + (f", {x} not applicable" if x else "") + f" of {len(res)}")
     print(f"manual review items: {len(report['manual'])}")
-    print(f"SMOKE: {total - fail - na} passed, {fail} failed" + (f", {na} not applicable (feature not built yet)" if na else "") + f" -> {out}")
+    print(f"SMOKE: {total - fail - na - dev} passed, {dev} passed with spec deviation, {fail} failed" + (f", {na} not applicable (feature not built yet)" if na else "") + f" -> {out}")
     return 1 if fail else 0
 
 
