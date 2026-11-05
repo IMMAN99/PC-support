@@ -431,13 +431,15 @@
 
     /* W2 4.1 point 3: the hero box hands its text, unchanged, to the tool's own submit path, then shows the answer.
        Empty or whitespace-only text sends nothing: the hint shows and focus stays in the box. */
+    const HERO_EMPTY_HINT = "اول مشکلت را بنویس.";
     async function submitHeroAsk(event) {
       if (event && event.preventDefault) event.preventDefault();
       const box = document.getElementById('heroAskInput');
       const hint = document.getElementById('heroAskHint');
       if (!box) return;
-      if (!box.value.trim()) { if (hint) hint.hidden = false; box.focus(); return; }
-      if (hint) hint.hidden = true;
+      // the hint is a role=status region: clear then set, so a repeated empty Enter is announced again
+      if (!box.value.trim()) { if (hint) { hint.textContent = ''; setTimeout(() => { hint.textContent = HERO_EMPTY_HINT; }, 50); } box.focus(); return; }
+      if (hint) hint.textContent = '';
       if (aiRequest.busy) return;
       const input = document.getElementById('aiProblemInput');
       if (input) input.value = box.value;
@@ -2526,7 +2528,8 @@
       if (byUser) {
         heroUserPicked = true; card.querySelector('.pp-scan-body').setAttribute('aria-live', 'polite');
         const box = document.getElementById('heroAskInput');   // W2 4.1 point 7: fills the box; no submit, no scroll
-        if (box) { box.value = P.label; document.getElementById('heroAskHint').hidden = true; }
+        const hint = document.getElementById('heroAskHint');
+        if (box && !aiRequest.busy) { box.value = P.label; if (hint) hint.textContent = ''; }
       }
       document.querySelectorAll('.pp-chip[data-problem]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.problem === id)));
       const screen = document.getElementById('heroScreen');
@@ -2764,6 +2767,7 @@
       });
       initSteps();
       document.getElementById('heroAskInput')?.addEventListener('keydown', heroAskKey);
+      document.getElementById('heroAskInput')?.addEventListener('input', () => { const h = document.getElementById('heroAskHint'); if (h) h.textContent = ''; });
       setTimeout(() => { if (!heroUserPicked) heroPick('bsod', false); }, ppReduced() ? 0 : 900);
       if (window.matchMedia) {
         const wide = matchMedia('(min-width: 901px)');

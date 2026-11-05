@@ -577,7 +577,7 @@
           <textarea id="heroAskInput" class="pp-ask-input" rows="1" aria-describedby="heroAskHint"></textarea>
           <button id="heroAskBtn" type="submit" class="pp-btn">شروع عیب‌یابی سیستم</button>
         </div>
-        <p id="heroAskHint" class="pp-ask-hint" hidden>اول مشکلت را بنویس.</p>
+        <p id="heroAskHint" class="pp-ask-hint" role="status"></p>
       </form>
       <div class="pp-ask-wrap" id="heroChips">
         <span class="pp-ask" id="heroAskLabel">مشکلت چیست؟ یکی را بزن:</span>
@@ -592,6 +592,7 @@
         <span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true" focusable="false"><path d="M12 3l7 3v5c0 4.5-3 8.3-7 9.6C8 19.3 5 15.5 5 11V6z"></path></svg>اتصال فقط با اجازهٔ تو</span>
         <span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"></circle><path d="M12 7v5l3 2"></path></svg>دفتر: شنبه تا چهارشنبه، ۱۰ تا ۱۷</span>
       </div>
+      <div class="pp-hero-alt"><button type="button" class="pp-btn-ghost" data-onclick="openRemoteModal()">درخواست پشتیبانی ریموت</button></div>
     </div>
 
     <div class="pp-stage">
@@ -813,7 +814,7 @@
             <h3 id="diagReportTitle" class="text-base sm:text-lg font-bold text-brand-dark dark:text-white">
               نشانه‌های افزایش دما یا افت کارایی
             </h3>
-            <div id="diagReportDesc" class="text-xs text-brand-gray mt-2 leading-relaxed whitespace-pre-line">
+            <div id="diagReportDesc" role="status" aria-live="polite" class="text-xs text-brand-gray mt-2 leading-relaxed whitespace-pre-line">
               داغ‌شدن یا افت کارایی می‌تواند علت‌های مختلفی داشته باشد؛ از این نشانه به‌تنهایی علت قطعی مشخص نمی‌شود.
             </div>
             <!-- AI2: «کپی مراحل» and «درخواست ریموت با همین خلاصه» for the guide's answer -->

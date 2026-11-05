@@ -1,0 +1,11 @@
+{
+ "en": {},
+ "fa_changes": {
+  "hero.title.line1": {"from": "عیب‌یاب هوشمند", "to": "عیب‌یاب هوشمند هر ساعت شبانه‌روز", "status": "approved",
+   "note": "Task 5: owner decision C2 (2026-11-02) removed the highlight span, so the h1's two text runs became one. The words are unchanged."},
+  "hero.title.line2": {"from": "هر ساعت شبانه‌روز", "to": "عیب‌یاب هوشمند هر ساعت شبانه‌روز", "status": "approved",
+   "note": "Task 5: same re-segmentation as hero.title.line1 (decision C2)."},
+  "hero.ask.label": {"from": null, "to": "مشکلت را ساده بنویس:", "status": "approved",
+   "note": "Task 5: the approved #aiProblemHeading text, reused unchanged as the hidden label of #heroAskInput (spec 4.1 point 1)."}
+ }
+}

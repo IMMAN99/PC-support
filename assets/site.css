@@ -112,7 +112,7 @@ html:not(.dark) :is(.pp-hdr, .pp-cta-navy, .pp-ask-card, .pp-foot, #aiFloatingLa
 
 /* ---------- hero ---------- */
 /* W2 hero (spec 4, C1–C4): one centred column — h1 (no highlight), approved paragraph, ask box, chips, trust line —
-   then the October laptop and scan card under them. The ask box is the page's only shadowed in-flow element. */
+   then the October laptop and scan card under them. The ask box carries the hero's one new shadow (C7). */
 .pp-hero { padding-top: 48px; padding-bottom: 40px; display: flex; flex-direction: column; align-items: center; gap: 32px; }
 .pp-hero-copy { display: flex; flex-direction: column; align-items: center; gap: 20px; min-width: 0; width: 100%; max-width: 780px; text-align: center; }
 .pp-eyebrow { align-self: flex-start; padding: 8px 14px; border-radius: 999px; background: var(--peach); color: var(--peach-ink); font-weight: 700; font-size: 14px; }
@@ -127,6 +127,8 @@ html:not(.dark) :is(.pp-hdr, .pp-cta-navy, .pp-ask-card, .pp-foot, #aiFloatingLa
   font: inherit; font-size: 16px; line-height: 24px; resize: none; text-align: right; }
 .pp-ask-box .pp-btn { border-radius: 999px; flex: none; }
 .pp-actions { display: flex; }   /* hero action row: audit:R2-04 reads its first control (now the ask button) */
+.pp-hero-alt { display: flex; justify-content: center; }
+.pp-ask-hint:empty { display: none; }
 .pp-ask-hint { margin: 0; font-size: 15px; font-weight: 700; color: var(--accent); }
 .pp-ask-wrap { display: flex; flex-direction: column; align-items: center; gap: 10px; }
 .pp-ask { font-weight: 700; font-size: 16px; }
