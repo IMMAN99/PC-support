@@ -432,13 +432,14 @@
     /* W2 4.1 point 3: the hero box hands its text, unchanged, to the tool's own submit path, then shows the answer.
        Empty or whitespace-only text sends nothing: the hint shows and focus stays in the box. */
     const HERO_EMPTY_HINT = "اول مشکلت را بنویس.";
+    let heroHintTimer = 0;
     async function submitHeroAsk(event) {
       if (event && event.preventDefault) event.preventDefault();
       const box = document.getElementById('heroAskInput');
       const hint = document.getElementById('heroAskHint');
       if (!box) return;
       // the hint is a role=status region: clear then set, so a repeated empty Enter is announced again
-      if (!box.value.trim()) { if (hint) { hint.textContent = ''; setTimeout(() => { hint.textContent = HERO_EMPTY_HINT; }, 50); } box.focus(); return; }
+      if (!box.value.trim()) { if (hint) { hint.textContent = ''; clearTimeout(heroHintTimer); heroHintTimer = setTimeout(() => { hint.textContent = HERO_EMPTY_HINT; }, 50); } box.focus(); return; }
       if (hint) hint.textContent = '';
       if (aiRequest.busy) return;
       const input = document.getElementById('aiProblemInput');
@@ -993,6 +994,13 @@
       if (reportCard) {
         reportCard.classList.remove("hidden");
         reportCard.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      }
+      // W2 4.1 point 3: an always-rendered live region outside the (until now hidden) card; cleared, then set a frame later,
+      // so the first answer and repeats are announced once
+      const live = document.getElementById("diagReportLive");
+      if (live) {
+        live.textContent = '';
+        requestAnimationFrame(() => { live.textContent = [reportTitle && reportTitle.textContent, reportDesc && reportDesc.textContent].filter(Boolean).join(' — ').trim(); });
       }
     }
 
@@ -2767,7 +2775,7 @@
       });
       initSteps();
       document.getElementById('heroAskInput')?.addEventListener('keydown', heroAskKey);
-      document.getElementById('heroAskInput')?.addEventListener('input', () => { const h = document.getElementById('heroAskHint'); if (h) h.textContent = ''; });
+      document.getElementById('heroAskInput')?.addEventListener('input', () => { clearTimeout(heroHintTimer); const h = document.getElementById('heroAskHint'); if (h) h.textContent = ''; });
       setTimeout(() => { if (!heroUserPicked) heroPick('bsod', false); }, ppReduced() ? 0 : 900);
       if (window.matchMedia) {
         const wide = matchMedia('(min-width: 901px)');

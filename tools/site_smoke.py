@@ -2527,7 +2527,9 @@ def hero_enter_submits_once(page):
     v = page.input_value("#aiProblemInput"); n = page.evaluate("window.__w2heroCalls")
     return {"copied_unchanged": _ck(v == HERO_TEXT, f"#aiProblemInput = «{v}»"), "one_call": _ck(n == 1, f"runAiTextDiagnosis calls {n}"),
             "answer_and_focus": _ck(done, f"answer shown, busy cleared, focus {page.evaluate('__w2fp.focusId()')}"),
-            "hero_keeps_text": _ck(page.input_value("#heroAskInput") == HERO_TEXT, "the hero box keeps the last text (4.1 point 5)")}
+            "hero_keeps_text": _ck(page.input_value("#heroAskInput") == HERO_TEXT, "the hero box keeps the last text (4.1 point 5)"),
+            "answer_announced": _ck(poll(page, "() => { const l = document.getElementById('diagReportLive'); return l && l.getAttribute('role') === 'status' && !l.closest('[hidden], .hidden') && l.textContent.includes(document.getElementById('diagReportTitle').textContent.trim()); }", 1500),
+                                    "#diagReportLive (role=status, outside the hidden card) holds the answer title and text")}
 
 
 def hero_empty_blocked(page):
