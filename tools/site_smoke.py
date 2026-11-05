@@ -2283,7 +2283,8 @@ def _na(name, why):
 
 def _probe_step(r, name):
     st = r["status"]
-    return {"step": name, "expected": r.get("expected"), "status": "pass" if st.startswith("pass") or st == "unavailable as specified" else ("not applicable" if st == "not applicable" else "fail"),
+    return {"step": name, "expected": r.get("expected"), "status": "pass with spec deviation" if st.startswith("pass with spec deviation")
+            else "pass" if st in ("pass", "unavailable as specified") else ("not applicable" if st == "not applicable" else "fail"),
             "detail": st + ("" if not r.get("failures") else f": {r['failures']}")}
 
 
@@ -2341,7 +2342,9 @@ def run_q(ctx, qid):
         finally:
             inj.disarm(ctx.site)
     bad = [s["step"] for s in steps if s["status"] == "fail"]
-    return {"id": qid, "status": "fail" if bad else "pass", "outcome": "failed" if bad else "pass", "follows": follows,
+    # a failed step wins; otherwise any step passing only under a recorded deviation makes the row a deviation pass
+    ok = "pass with spec deviation" if any(s["status"] == "pass with spec deviation" for s in steps) else "pass"
+    return {"id": qid, "status": "fail" if bad else ok, "outcome": "failed" if bad else ok, "follows": follows,
             "failed_checks": bad, "steps": steps}
 
 
@@ -2453,6 +2456,7 @@ def main():
         with sync_playwright() as pw:
             ctx = Ctx(pw, site, a.target, a.shots)
             report["browser"] = f"chromium {ctx.version}"; report["axe"] = "present" if ctx.axe else "absent: axe results are 'not run'"
+            print("legend: PASS* = pass with spec deviation (a recorded deviation, never counted as a plain pass)")
             for n in names:
                 print(f"== {n}", flush=True)
                 res = GROUPS[n](ctx); report["groups"][n] = res
