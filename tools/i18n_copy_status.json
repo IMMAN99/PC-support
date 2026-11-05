@@ -6,6 +6,18 @@
   "hero.title.line2": {"from": "هر ساعت شبانه‌روز", "to": "عیب‌یاب هوشمند هر ساعت شبانه‌روز", "status": "approved",
    "note": "Task 5: same re-segmentation as hero.title.line1 (decision C2)."},
   "hero.ask.label": {"from": null, "to": "مشکلت را ساده بنویس:", "status": "approved",
-   "note": "Task 5: the approved #aiProblemHeading text, reused unchanged as the hidden label of #heroAskInput (spec 4.1 point 1)."}
+   "note": "Task 5: the approved #aiProblemHeading text, reused unchanged as the hidden label of #heroAskInput (spec 4.1 point 1)."},
+  "help.tab.ai.num": {"from": "۰۱", "to": null, "status": "draft",
+   "note": "Task 7: spec C6 / 7.1 replace the numbered cards with drawings, so the number is removed; titles and subtitles are unchanged."},
+  "help.tab.soft.num": {"from": "۰۲", "to": null, "status": "draft",
+   "note": "Task 7: spec C6 / 7.1 replace the numbered cards with drawings, so the number is removed; titles and subtitles are unchanged."},
+  "help.tab.hard.num": {"from": "۰۳", "to": null, "status": "draft",
+   "note": "Task 7: spec C6 / 7.1 replace the numbered cards with drawings, so the number is removed; titles and subtitles are unchanged."},
+  "help.tab.track.num": {"from": "۰۴", "to": null, "status": "draft",
+   "note": "Task 7: spec C6 / 7.1 replace the numbered cards with drawings, so the number is removed; titles and subtitles are unchanged."},
+  "help.tabs.prev": {"from": null, "to": "کارت قبلی", "status": "draft",
+   "note": "Task 7: new aria-label of the phone previous/next button (spec 7.1). A new Persian string: draft until the owner approves it (spec 17)."},
+  "help.tabs.next": {"from": null, "to": "کارت بعدی", "status": "draft",
+   "note": "Task 7: new aria-label of the phone previous/next button (spec 7.1). A new Persian string: draft until the owner approves it (spec 17)."}
  }
 }

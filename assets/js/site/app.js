@@ -2558,21 +2558,26 @@
     let heroUserPicked = false;
     function heroNextStep() { const P = HERO_PROBLEMS[heroCurrent]; if (P) P.go(); }
 
-    /* "Where do I start?" tabs: click, or arrow keys (RTL: left = next), Home / End. */
-    /* Tabs (help cards, "is your PC slow?", office switch): click, arrow keys (RTL: left = next), Home / End.
+    /* Tabs (help cards, "is your PC slow?", office switch, legal): click, arrow keys in the reading direction
+       (RTL: ArrowLeft = next), Home / End; Enter / Space are the buttons' own click.
+       selectTab is the only place that sets aria-selected, the roving tabindex and the panels' hidden (spec 7.1).
        Each tab names its panel with aria-controls; a 'pp-tab' event tells the section which tab is on. */
-    function tabSelect(tab, focus) {
-      const list = tab.closest('[role="tablist"]');
-      list.querySelectorAll('[role="tab"]').forEach(t => {
+    function selectTab(list, tab, { focus = false } = {}) {
+      const all = [...list.querySelectorAll('[role="tab"]')];
+      all.forEach(t => {
         const on = t === tab;
         t.setAttribute('aria-selected', String(on));
         t.tabIndex = on ? 0 : -1;
         const panel = document.getElementById(t.getAttribute('aria-controls'));
         if (panel) panel.hidden = !on;
       });
-      if (focus) tab.focus();
+      list.parentElement.querySelectorAll('.pp-tab-dot').forEach((d, k) => d.classList.toggle('is-on', all[k] === tab));
+      if (focus) tab.focus({ preventScroll: true });
+      // the phone swipe row: bring the tab into the row's view (no scrollLeft maths: RTL scroll origins differ, spec 5.5)
+      if (list.scrollWidth > list.clientWidth + 1) tab.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: ppReduced() ? 'auto' : 'smooth' });
       list.dispatchEvent(new CustomEvent('pp-tab', { detail: tab }));
     }
+    function tabSelect(tab, focus) { selectTab(tab.closest('[role="tablist"]'), tab, { focus }); }
     function initTabs(list) {
       if (!list) return;
       list.addEventListener('click', e => { const t = e.target.closest('[role="tab"]'); if (t) tabSelect(t, false); });
@@ -2580,11 +2585,22 @@
         const all = [...list.querySelectorAll('[role="tab"]')];
         const i = all.indexOf(document.activeElement);
         if (i < 0) return;
-        const to = { ArrowLeft: i + 1, ArrowRight: i - 1, Home: 0, End: all.length - 1 }[e.key];
+        const fwd = getComputedStyle(list).direction === 'rtl' ? 'ArrowLeft' : 'ArrowRight';
+        const back = fwd === 'ArrowLeft' ? 'ArrowRight' : 'ArrowLeft';
+        const to = { [fwd]: i + 1, [back]: i - 1, Home: 0, End: all.length - 1 }[e.key];
         if (to === undefined) return;
         e.preventDefault();
         tabSelect(all[(to + all.length) % all.length], true);
       });
+      // previous / next buttons (shown <= 768 px only while the row overflows): step in reading order
+      const wrap = list.parentElement;
+      wrap.querySelectorAll('.pp-tabs-nav').forEach(b => b.addEventListener('click', () => {
+        const all = [...list.querySelectorAll('[role="tab"]')];
+        const i = all.findIndex(t => t.getAttribute('aria-selected') === 'true');
+        tabSelect(all[Math.min(all.length - 1, Math.max(0, i + Number(b.dataset.step)))], false);
+      }));
+      if (wrap.querySelector('.pp-tabs-nav') && 'ResizeObserver' in window)
+        new ResizeObserver(() => { wrap.dataset.overflow = String(list.scrollWidth > list.clientWidth + 1); }).observe(list);
     }
     function helpSelect(id, focus) { const t = document.getElementById('helpTab-' + id); if (t) tabSelect(t, focus); }
 

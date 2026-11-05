@@ -1904,10 +1904,10 @@ def fp_tabs(page, w):
     slow_click = poll(page, sel("slowTab-bottleneck", "bottleneck", ["speed-booster"]), 1500)
     page.focus("#slowTab-bottleneck"); page.keyboard.press("ArrowLeft")
     slow_keys = poll(page, sel("slowTab-speed", "speed-booster", ["bottleneck"]) + " && document.activeElement.id === 'slowTab-speed'", 1500)
-    page.focus("#helpTab-hard"); page.keyboard.press("ArrowLeft")
-    help_keys = _ev(page, "[document.activeElement.id, [...document.querySelectorAll('#helpTabs [aria-selected=\"true\"]')].map(t => t.id)]")
-    return help_click, help_click and slow_click and slow_keys, (f"#helpTabs click {help_click}; #slowTabs click {slow_click}, arrow keys {slow_keys}; "
-                                                                f"#helpTabs ArrowLeft (recorded only, rules from task 7) -> {help_keys}")
+    page.focus("#helpTab-hard"); page.keyboard.press("ArrowLeft")      # RTL: ArrowLeft = next in reading order (task 7 rules)
+    help_keys = poll(page, sel("helpTab-track", "helpPanel-track", ["helpPanel-ai", "helpPanel-soft", "helpPanel-hard"]) + " && document.activeElement.id === 'helpTab-track'", 1500)
+    return help_click, help_click and help_keys and slow_click and slow_keys, (f"#helpTabs click {help_click}, ArrowLeft hard -> track {help_keys}; "
+                                                                              f"#slowTabs click {slow_click}, arrow keys {slow_keys}")
 
 
 def fp_remote(page, w):
@@ -2644,11 +2644,110 @@ def run_tiles(ctx):
            [_hero_case(ctx, tid + "_375", fn, 375) for tid, fn in TILES_TESTS.items()]
 
 
+# ----------------------------------------------------------------------------------------------- help tabs (task 7, spec 7.1, C6)
+TABS_STATE_JS = r"""() => { const tabs = [...document.querySelectorAll('#helpTabs [role="tab"]')];
+  const on = tabs.filter(t => t.getAttribute('aria-selected') === 'true');
+  return {on: on.map(t => t.id), tabindex: tabs.map(t => t.tabIndex), focus: document.activeElement.id,
+          shown: tabs.filter(t => !document.getElementById(t.getAttribute('aria-controls')).hidden).map(t => t.id),
+          dots: [...document.querySelectorAll('#get-help .pp-tab-dot')].map(d => d.classList.contains('is-on'))}; }"""
+HELP_IDS = ["helpTab-ai", "helpTab-soft", "helpTab-hard", "helpTab-track"]
+
+
+def _tabs_sync(st, want, focus=True):
+    i = HELP_IDS.index(want)
+    ok = st["on"] == [want] and st["shown"] == [want] and st["tabindex"] == [0 if k == i else -1 for k in range(4)] \
+        and (not focus or st["focus"] == want) and (not st["dots"] or st["dots"] == [k == i for k in range(4)])
+    return _ck(ok, f"want {want}: {st}")
+
+
+def tabs_state_sync(page):
+    out = {}
+    page.click("#helpTab-soft"); out["click"] = _tabs_sync(page.evaluate(TABS_STATE_JS), "helpTab-soft")
+    for key, want in (("ArrowLeft", "helpTab-hard"), ("ArrowRight", "helpTab-soft"), ("End", "helpTab-track"), ("Home", "helpTab-ai"),
+                      ("ArrowRight", "helpTab-track"), ("ArrowLeft", "helpTab-ai")):
+        page.keyboard.press(key); out[f"{key}_{want}"] = _tabs_sync(page.evaluate(TABS_STATE_JS), want)
+    page.focus("#helpTab-hard"); page.keyboard.press("Enter"); out["enter"] = _tabs_sync(page.evaluate(TABS_STATE_JS), "helpTab-hard")
+    page.focus("#helpTab-track"); page.keyboard.press(" "); out["space"] = _tabs_sync(page.evaluate(TABS_STATE_JS), "helpTab-track")
+    return out
+
+
+def tabs_arrows_follow_direction(page):
+    page.focus("#helpTab-ai"); page.keyboard.press("ArrowRight")
+    rtl = page.evaluate(TABS_STATE_JS)
+    page.evaluate("document.documentElement.dir = 'ltr'")
+    page.focus("#helpTab-ai"); page.click("#helpTab-ai"); page.keyboard.press("ArrowRight")
+    ltr = page.evaluate(TABS_STATE_JS)
+    page.keyboard.press("ArrowLeft"); ltr_back = page.evaluate(TABS_STATE_JS)
+    page.evaluate("document.documentElement.dir = 'rtl'")
+    return {"rtl_right_is_previous": _tabs_sync(rtl, "helpTab-track"), "ltr_right_is_next": _tabs_sync(ltr, "helpTab-soft"),
+            "ltr_left_is_previous": _tabs_sync(ltr_back, "helpTab-ai")}
+
+
+ROW_JS = r"""() => { const l = document.getElementById('helpTabs'), r = l.getBoundingClientRect(), cs = getComputedStyle(l);
+  const sel = l.querySelector('[aria-selected="true"]').getBoundingClientRect(), de = document.documentElement;
+  const nav = [...document.querySelectorAll('#get-help .pp-tabs-nav')];
+  return {ox: cs.overflowX, snap: cs.scrollSnapType, sw: l.scrollWidth, cw: l.clientWidth, page: [de.scrollWidth, de.clientWidth],
+          guard: [getComputedStyle(de).overflowX, getComputedStyle(document.body).overflowX],
+          inView: sel.left >= r.left - 1 && sel.right <= r.right + 1, startEdge: [Math.round(l.querySelector('[role="tab"]').getBoundingClientRect().right), Math.round(r.right)],
+          nav: nav.map(b => __w2fp.vis(b)), navTargets: nav.map(b => { const q = b.getBoundingClientRect(); return [Math.round(q.width), Math.round(q.height)]; }),
+          tops: [...l.querySelectorAll('[role="tab"]')].map(t => Math.round(t.getBoundingClientRect().top)),
+          dotsHidden: [...document.querySelectorAll('#get-help .pp-tabs-dots')].map(d => d.getAttribute('aria-hidden')),
+          dotsShown: [...document.querySelectorAll('#get-help .pp-tabs-dots')].map(d => d.getClientRects().length > 0)}; }"""
+
+
+def tabs_phone_swipe(page):
+    r0 = page.evaluate(ROW_JS)
+    page.focus("#helpTab-ai"); page.keyboard.press("End")
+    page.wait_for_timeout(600)
+    r1 = page.evaluate(ROW_JS)
+    return {"row_scrolls": _ck(r0["ox"] in ("auto", "scroll") and "x" in r0["snap"] and r0["sw"] > r0["cw"], f"overflow-x {r0['ox']}, snap {r0['snap']}, {r0['sw']} > {r0['cw']}"),
+            "starts_inline_start": _ck(r0["startEdge"][0] >= r0["startEdge"][1] - 24, f"first tab right {r0['startEdge'][0]} vs row right {r0['startEdge'][1]} (RTL)"),
+            "page_no_hscroll": _ck(r1["page"][0] <= r1["page"][1] and "clip" in r1["guard"], f"scrollWidth/clientWidth {r1['page']}, overflow-x html/body {r1['guard']}"),
+            "selected_in_view": _ck(r1["inView"] and page.evaluate(TABS_STATE_JS)["on"] == ["helpTab-track"], f"after End: in view {r1['inView']}"),
+            "dots_hidden": _ck(r0["dotsHidden"] == ["true"], f"dots aria-hidden {r0['dotsHidden']}")}
+
+
+def tabs_prevnext_only_when_overflow(page):
+    out = {}
+    for w in (375, 768, 1024, 1280):
+        page.set_viewport_size({"width": w, "height": VIEWPORT_H[w]}); page.wait_for_timeout(250)
+        r = page.evaluate(ROW_JS)
+        over = r["sw"] > r["cw"] + 1
+        want = w <= 768 and over
+        out[f"nav_{w}"] = _ck(r["nav"] == [want, want] and (not want or all(a >= 44 and b >= 44 for a, b in r["navTargets"])),
+                              f"overflow {over}, nav shown {r['nav']}, sizes {r['navTargets']}")
+        if w >= 1024:
+            out[f"grid_{w}"] = _ck(not over and len(set(r["tops"])) == 1 and r["dotsShown"] == [False], f"one row of four, tops {r['tops']}, dots shown {r['dotsShown']}")
+    page.set_viewport_size({"width": 375, "height": VIEWPORT_H[375]}); page.wait_for_timeout(250)
+    page.click("#get-help .pp-tabs-nav[data-step='1']")
+    st = page.evaluate(TABS_STATE_JS)
+    out["next_selects"] = _ck(st["on"] == ["helpTab-soft"] and st["shown"] == ["helpTab-soft"], f"next -> {st['on']}")
+    page.click("#get-help .pp-tabs-nav[data-step='-1']")
+    out["prev_selects"] = _ck(page.evaluate(TABS_STATE_JS)["on"] == ["helpTab-ai"], "previous -> helpTab-ai")
+    return out
+
+
+def tabs_drawings(page):
+    d = page.evaluate("""() => [...document.querySelectorAll('#helpTabs [role="tab"]')].map(t => { const s = t.querySelector('.pp-tab-art svg'), b = t.querySelector('.pp-tab-art');
+      return s ? {bytes: new Blob([s.outerHTML]).size, hidden: b.getAttribute('aria-hidden'), text: s.querySelectorAll('text').length + (s.textContent.trim() ? 1 : 0),
+                  box: [b.getBoundingClientRect().width, b.getBoundingClientRect().height], num: !!t.querySelector('.pp-tab-num')} : null; })""")
+    ok = all(x and x["bytes"] <= 6144 and x["hidden"] == "true" and x["text"] == 0 and not x["num"] for x in d)
+    return {"svg_le_6kb_decorative": _ck(ok, f"{d}"), "fixed_boxes": _ck(all(x and x["box"] == d[0]["box"] for x in d), f"boxes {[x and x['box'] for x in d]}")}
+
+
+def run_tabs(ctx):
+    return [_hero_case(ctx, "tabs_state_sync", tabs_state_sync), _hero_case(ctx, "tabs_state_sync_375", tabs_state_sync, 375),
+            _hero_case(ctx, "tabs_arrows_follow_direction", tabs_arrows_follow_direction),
+            _hero_case(ctx, "tabs_phone_swipe", tabs_phone_swipe, 375),
+            _hero_case(ctx, "tabs_prevnext_only_when_overflow", tabs_prevnext_only_when_overflow, 375),
+            _hero_case(ctx, "tabs_drawings", tabs_drawings)]
+
+
 # ----------------------------------------------------------------------------------------------- registry and CLI
 GROUPS = {name: None for name in GROUP_NAMES}      # None = not built yet (later tasks)
 NARROWABLE = {"focus", "visibility", "probes", "blocked", "partial", "recovery"}
 GROUPS.update({"matrix": run_matrix, "focus": run_focus, "visibility": run_visibility, "header": run_header, "zoom": run_zoom, "perf": run_perf,
-               "probes": run_probes, "hero": run_hero, "tiles": run_tiles, "blocked": run_blocked, "partial": run_partial, "recovery": run_recovery})
+               "probes": run_probes, "hero": run_hero, "tiles": run_tiles, "tabs": run_tabs, "blocked": run_blocked, "partial": run_partial, "recovery": run_recovery})
 
 
 def main():

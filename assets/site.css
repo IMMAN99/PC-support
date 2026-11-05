@@ -214,14 +214,34 @@ html.dark .pp-tile-navy .pp-tile-ic { background: #13213C; }
 .pp-sec-head { display: flex; justify-content: space-between; align-items: end; gap: 12px; flex-wrap: wrap; }
 .pp-h2 { margin: 0; font-size: clamp(28px, 3.4vw, 42px); font-weight: 900; color: var(--ink); line-height: 1.4; }
 .pp-sec-hint { font-size: 15px; color: var(--soft); }
-.pp-tabs-wrap { position: relative; }
-.pp-dashline { position: absolute; top: 50%; right: 6%; left: 6%; height: 2px; background: repeating-linear-gradient(90deg, var(--grid) 0 10px, transparent 10px 20px); }
-.pp-tabs { position: relative; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 160px), 1fr)); gap: 14px; }
-.pp-tab { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; min-height: 140px; padding: 20px; border-radius: 24px; font: inherit; text-align: right; cursor: pointer; border: 2px solid var(--line); background: var(--surface); color: var(--ink); }
+/* W2 C6 / spec 7.1: below 1024 px one scroll-snap row (overflow-x on the row only), from 1024 px one grid row of four */
+.pp-tabs-wrap { position: relative; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 4px 12px; }
+.pp-dashline { position: absolute; top: 88px; right: 6%; left: 6%; height: 2px; background: repeating-linear-gradient(90deg, var(--grid) 0 10px, transparent 10px 20px); }
+.pp-tabs { position: relative; flex: 1 0 100%; min-width: 0; display: flex; gap: 14px; overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x mandatory;
+  scrollbar-width: none; padding: 8px; margin: 0 -8px; scroll-padding-inline: 8px; }
+.pp-tabs::-webkit-scrollbar { display: none; }
+.pp-tabs > .pp-tab { flex: 0 0 min(74%, 240px); scroll-snap-align: start; }
+@media (min-width: 1024px) {
+  .pp-tabs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); overflow: visible; }
+}
+.pp-tab { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; min-height: 140px; padding: 20px; border-radius: 24px; font: inherit; text-align: start; cursor: pointer; border: 2px solid var(--line); background: var(--surface); color: var(--ink); }
 .pp-tab[aria-selected="true"] { border-color: var(--on-bg); background: var(--on-bg); color: var(--on-ink); }
-.pp-tab-num { font-size: 28px; font-weight: 900; line-height: 1; color: var(--accent); }
-.pp-tab[aria-selected="true"] .pp-tab-num { color: var(--orange); }
-html.dark .pp-tab[aria-selected="true"] .pp-tab-num { color: #C2410C; }
+.pp-tab-art { flex: none; width: 64px; height: 64px; color: var(--accent); }
+.pp-tab-art svg { display: block; width: 64px; height: 64px; }
+.pp-tab-art .pp-art-fill { fill: currentColor; fill-opacity: .14; }
+.pp-tab-art .pp-art-hi { stroke: var(--orange); }
+.pp-tab[aria-selected="true"] .pp-tab-art { color: var(--on-ink); }
+.pp-tabs-dots { order: 2; display: flex; gap: 8px; padding: 6px 0; }
+.pp-tab-dot { width: 8px; height: 8px; border-radius: 999px; background: var(--grid); transition: width .2s; }
+.pp-tab-dot.is-on { width: 22px; background: var(--accent); }
+@media (min-width: 1024px) { .pp-tabs-dots { display: none; } }
+.pp-tabs-nav { display: none; order: 1; width: 44px; height: 44px; border-radius: 999px; place-items: center; cursor: pointer; border: 2px solid var(--line); background: var(--surface); color: var(--ink); }
+.pp-tabs-nav[data-step="1"] { order: 3; }
+.pp-tabs-nav svg { width: 20px; height: 20px; }
+.pp-tabs-nav[data-step="1"] svg { transform: scaleX(-1); }
+html[dir="ltr"] .pp-tabs-nav[data-step="1"] svg { transform: none; }
+html[dir="ltr"] .pp-tabs-nav[data-step="-1"] svg { transform: scaleX(-1); }
+@media (max-width: 768px) { .pp-tabs-wrap[data-overflow="true"] .pp-tabs-nav { display: grid; } }
 .pp-tab b { font-size: 18px; }
 .pp-tab-sub { font-size: 14px; line-height: 1.8; opacity: .9; }
 .pp-panel { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: 24px; padding: 26px 28px; border-radius: 28px; background: var(--surface); color: var(--ink); box-shadow: 0 16px 40px -26px var(--shadow); }
