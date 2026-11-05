@@ -1450,7 +1450,7 @@ P_K_PENDING = {("S-05", "P2"): "recorded when assets/js/site/i18n.js exists (tas
 # FP-NAV-MENU (375) and FP-LOGIN (1280) are single-width in the spec; FP-THEME-SWITCH/KEEP need #themeToggleBtn, hidden below 640 px.
 PROBES = {
     "FP-NAV-LINK": ((375, 1280), None), "FP-NAV-MENU": ((375,), None), "FP-HDR-STICKY": ((375, 1280), None),
-    "FP-LOGIN": ((1280,), None), "FP-LINK": ((375, 1280), None), "FP-HERO": ((375, 1280), "task 5"),
+    "FP-LOGIN": ((1280,), None), "FP-LINK": ((375, 1280), None), "FP-HERO": ((375, 1280), None),
     "FP-AI": ((375, 1280), None), "FP-DRAWER": ((375, 1280, 1440), None), "FP-TABS": ((375, 1280), None), "FP-REMOTE": ((375, 1280), None),
     "FP-WIN": ((375, 1280), None), "FP-FAQ": ((375, 1280), None), "FP-OFFICE": ((375, 1280), None), "FP-CALC": ((375, 1280), None),
     "FP-CONSENT-SHOW": ((375, 1280), None), "FP-CONSENT-ACT": ((375, 1280), None), "FP-THEME-SWITCH": ((1280,), None),
@@ -2047,7 +2047,23 @@ def fp_theme_keep(page, w):
     return ok, ok, f"chosen {chosen}; after reload {after}; stored {_ev(page, 'localStorage.getItem(\"poshtiban_theme\")')!r}"
 
 
-FP_FN = {"FP-NAV-LINK": fp_nav_link, "FP-NAV-MENU": fp_nav_menu, "FP-HDR-STICKY": fp_hdr_sticky, "FP-LOGIN": fp_login, "FP-LINK": fp_link,
+def fp_hero(page, w):
+    """FP-HERO (section 13): empty submit shows the hint and makes no request; text submit copies it unchanged, runs the tool once, sets
+    then clears the busy state, and focuses #diagReportTitle."""
+    page.evaluate(HERO_SPY)
+    page.fill("#heroAskInput", " ")
+    page.click("#heroAskBtn")
+    empty_ok = poll(page, "() => __w2fp.vis('#heroAskHint')", 800) and page.evaluate("window.__w2heroCalls") == 0
+    page.fill("#heroAskInput", HERO_TEXT)
+    page.click("#heroAskBtn")
+    busy = poll(page, "() => document.getElementById('heroAskBtn').getAttribute('aria-busy') === 'true'", 700)
+    copied = page.input_value("#aiProblemInput") == HERO_TEXT
+    done = poll(page, HERO_DONE, 8000)
+    n = page.evaluate("window.__w2heroCalls")
+    return copied or n > 0, empty_ok and copied and n == 1 and done, f"empty blocked {empty_ok}; copied {copied}; calls {n}; busy seen {busy}; answer+focus {done}"
+
+
+FP_FN = {"FP-HERO": fp_hero, "FP-NAV-LINK": fp_nav_link, "FP-NAV-MENU": fp_nav_menu, "FP-HDR-STICKY": fp_hdr_sticky, "FP-LOGIN": fp_login, "FP-LINK": fp_link,
          "FP-AI": fp_ai, "FP-DRAWER": fp_drawer, "FP-TABS": fp_tabs, "FP-REMOTE": fp_remote, "FP-WIN": fp_win, "FP-FAQ": fp_faq,
          "FP-OFFICE": fp_office, "FP-CALC": fp_calc, "FP-CONSENT-SHOW": fp_consent_show, "FP-CONSENT-ACT": fp_consent_act,
          "FP-THEME-SWITCH": fp_theme_switch, "FP-THEME-KEEP": fp_theme_keep}
@@ -2382,7 +2398,7 @@ def run_q(ctx, qid):
                 steps.append(q_step(ctx, tid, inj, "after a reload the theme is not kept", lambda p: fp_theme_keep(p, 1280)[1:], "degraded", "prefs"))
                 steps.append(_na("language switches for the page; not kept after a reload", "task 16"))
                 steps.append(q_step(ctx, tid, inj, "remote window: open, Tab inside, Esc, focus returns", q_remote_window, "works"))
-                steps.append(_na("hero box submit answered by the guide", "task 5"))
+                steps.append(_probe_step(run_probe(ctx, "FP-HERO", tid, inj), "hero box submit answered by the guide"))
                 steps.append(_probe_step(run_probe(ctx, "FP-FAQ", tid, inj), "FAQ filter"))
             elif qid == "Q-05":
                 for p in ("FP-NAV-LINK", "FP-CONSENT-SHOW"):
@@ -2396,12 +2412,12 @@ def run_q(ctx, qid):
                 steps.append(_probe_step(run_probe(ctx, "FP-NAV-LINK", tid, inj), "links and anchors work"))
                 steps.append(_na("static text switches language with the button", "task 16"))
                 steps.append(_probe_step(run_probe(ctx, "FP-CONSENT-ACT", tid, inj), "consent banner buttons work"))
-                steps.append(_na("hero submit does nothing", "task 5"))
+                steps.append(_probe_step(run_probe(ctx, "FP-HERO", tid, inj, "unavailable", "data-on*"), "hero submit does nothing"))
                 steps.append(q_step(ctx, tid, inj, "windows do nothing and nothing throws", lambda p: fp_remote(p, 1280)[::2], "degraded"))
             elif qid == "Q-07":     # decision 8 (a): Q-01 passes, except that the AI tool shows the phone and remote-support fallback
                 steps.append({"step": tag("only the allowed items; Persian, visible"), **_evidence_step(ctx, tid, sid, kind, point, inj)})
                 steps.append(q_step(ctx, tid, inj, tag("remote window: open, Tab inside, Esc, focus returns"), q_remote_window, "works"))
-                steps.append(_na(tag("hero box submit"), "task 5"))
+                steps.append(_probe_step(run_probe(ctx, "FP-HERO", tid, inj, "unavailable", GUIDE_A_FALLBACK["FP-HERO"]), tag("hero box submit: fallback, no guide answer")))
                 steps.append(_probe_step(run_probe(ctx, "FP-AI", tid, inj, "unavailable", GUIDE_A_FALLBACK["FP-AI"]), tag("AI tool: fallback, no guide answer")))
                 steps.append(_probe_step(run_probe(ctx, "FP-FAQ", tid, inj), tag("FAQ filter")))
                 steps.append(q_step(ctx, tid, inj, tag("theme change"), q_theme_change, "works"))
@@ -2474,11 +2490,117 @@ def run_recovery(ctx):
 # Recorded in task 2 on the clean site, Chromium 141, dev target (2026-11-04).
 
 
+# ----------------------------------------------------------------------------------------------- group: hero (spec 4.1, 7.2; task 5)
+# Wraps the global runAiTextDiagnosis (a classic-script global, so app.js's own call goes through it) and counts calls.
+HERO_SPY = """() => { if (window.__w2heroCalls !== undefined) return; window.__w2heroCalls = 0; const f = window.runAiTextDiagnosis;
+  window.runAiTextDiagnosis = function () { window.__w2heroCalls++; return f.apply(this, arguments); }; }"""
+HERO_TEXT = "لپ‌تاپم داغ می‌شود"
+HERO_DONE = "() => __w2fp.shown('diagReportCard') && !document.getElementById('aiAnalyzeBtn').disabled && document.activeElement && document.activeElement.id === 'diagReportTitle'"
+BUSY_JS = """() => ({hero: [document.getElementById('heroAskBtn').disabled, document.getElementById('heroAskBtn').getAttribute('aria-busy')],
+  tool: [document.getElementById('aiAnalyzeBtn').disabled, document.getElementById('aiAnalyzeBtn').getAttribute('aria-busy')],
+  region: document.getElementById('diagReportCard').getAttribute('aria-busy')})"""
+
+
+def _hero_case(ctx, tid, fn, w=1280, h=None):
+    c = None
+    try:
+        c, page, health = fp_page(ctx, w, tid)
+        if h: page.set_viewport_size({"width": w, "height": h})
+        page.evaluate(HERO_SPY)
+        checks = fn(page)
+        checks["health"] = health_check(health.finish())[0]
+        return result(tid, checks)
+    except Exception as e:
+        return {"id": tid, "status": "fail", "failed_checks": ["run"], "error": f"{type(e).__name__}: {e}"[:400]}
+    finally:
+        if c: c.close()
+
+
+def _ck(ok, detail):
+    return ("pass" if ok else "fail", detail)
+
+
+def hero_enter_submits_once(page):
+    page.fill("#heroAskInput", HERO_TEXT)
+    page.press("#heroAskInput", "Enter")
+    done = poll(page, HERO_DONE, 8000)
+    v = page.input_value("#aiProblemInput"); n = page.evaluate("window.__w2heroCalls")
+    return {"copied_unchanged": _ck(v == HERO_TEXT, f"#aiProblemInput = «{v}»"), "one_call": _ck(n == 1, f"runAiTextDiagnosis calls {n}"),
+            "answer_and_focus": _ck(done, f"answer shown, busy cleared, focus {page.evaluate('__w2fp.focusId()')}"),
+            "hero_keeps_text": _ck(page.input_value("#heroAskInput") == HERO_TEXT, "the hero box keeps the last text (4.1 point 5)")}
+
+
+def hero_empty_blocked(page):
+    page.fill("#heroAskInput", "   ")
+    page.press("#heroAskInput", "Enter")
+    page.wait_for_timeout(300)
+    n = page.evaluate("window.__w2heroCalls"); f = page.evaluate("__w2fp.focusId()")
+    d = page.get_attribute("#heroAskInput", "aria-describedby") or ""
+    return {"no_call": _ck(n == 0, f"calls {n}"), "hint_visible": _ck(page.evaluate("__w2fp.vis('#heroAskHint')"), "#heroAskHint shown"),
+            "hint_linked": _ck("heroAskHint" in d.split(), f"aria-describedby «{d}»"), "focus_stays": _ck(f == "heroAskInput", f"focus {f}")}
+
+
+def hero_double_submit_blocked(page):
+    page.fill("#heroAskInput", HERO_TEXT)
+    t = page.evaluate("""() => { const b = document.getElementById('heroAskInput'); const t0 = performance.now();
+      for (let i = 0; i < 2; i++) b.dispatchEvent(new KeyboardEvent('keydown', {key: 'Enter', bubbles: true, cancelable: true}));
+      return performance.now() - t0; }""")
+    page.keyboard.press("Enter")     # and a real third press while busy
+    during = page.evaluate(BUSY_JS)
+    done = poll(page, HERO_DONE, 8000)
+    after = page.evaluate(BUSY_JS); n = page.evaluate("window.__w2heroCalls")
+    busy = during["hero"] == [True, "true"] and during["tool"] == [True, "true"] and during["region"] == "true"
+    clear = after["hero"][0] is False and after["tool"][0] is False and "true" not in (after["hero"][1], after["tool"][1], after["region"])
+    return {"two_presses_within_50ms": _ck(t < 50, f"{t:.1f} ms"), "one_call": _ck(n == 1, f"calls {n}"),
+            "busy_together": _ck(busy, f"during {during}"), "cleared_together": _ck(done and clear, f"after {after}")}
+
+
+def hero_chip_no_submit(page):
+    y0 = page.evaluate("scrollY")
+    page.evaluate("document.querySelector('.pp-chip[data-problem=\"fan\"]').click()")
+    page.wait_for_timeout(300)
+    s = page.evaluate("""() => ({box: document.getElementById('heroAskInput').value, scr: document.getElementById('heroScreen').dataset.problem,
+      head: document.getElementById('heroScanHead').textContent, tool: document.getElementById('aiProblemInput').value, y: scrollY,
+      calls: window.__w2heroCalls, label: document.querySelector('.pp-chip[data-problem="fan"]').textContent.trim()})""")
+    return {"box_holds_chip": _ck(s["box"] == s["label"], f"box «{s['box']}»"), "laptop_and_scan": _ck(s["scr"] == "fan" and s["label"] in s["head"], f"screen {s['scr']}, head «{s['head']}»"),
+            "no_submit": _ck(s["calls"] == 0 and s["tool"] == "", f"calls {s['calls']}, tool input «{s['tool']}»"), "no_scroll": _ck(s["y"] == y0, f"scrollY {y0} -> {s['y']}")}
+
+
+def hero_reduced_motion_jump(page):
+    page.emulate_media(reduced_motion="reduce")
+    page.fill("#heroAskInput", HERO_TEXT)
+    page.evaluate("""() => { const ys = window.__w2ys = [scrollY]; (function f() { if (ys[ys.length - 1] !== scrollY) ys.push(scrollY);
+      if (ys.length < 50) requestAnimationFrame(f); })(); }""")
+    page.press("#heroAskInput", "Enter")
+    done = poll(page, HERO_DONE, 8000); page.wait_for_timeout(200)
+    ys = page.evaluate("window.__w2ys")
+    # a jump: scrollY takes one new value per scroll call (at most two: to the tool, then to the answer), never a run of in-between frames
+    return {"answer": _ck(done, "answer shown and focused"), "instant": _ck(len(ys) >= 2 and len(ys) <= 3, f"distinct scrollY values per frame {ys}")}
+
+
+def hero_phone_ask_in_first_screen(page):
+    m = page.evaluate("() => ({bottom: document.getElementById('heroAskForm').getBoundingClientRect().bottom, ih: innerHeight, sy: scrollY})")
+    order = page.evaluate("""() => ['heroTitle', 'heroLead', 'heroAskForm', 'heroChips', 'heroTrust', 'heroScan'].map(id => document.getElementById(id).getBoundingClientRect().top)""")
+    return {"ask_in_first_screen": _ck(m["sy"] == 0 and m["bottom"] <= m["ih"], f"form bottom {m['bottom']:.0f} <= innerHeight {m['ih']} (375 x {VIEWPORT_H[375]})"),
+            "phone_order": _ck(order == sorted(order), f"tops h1, paragraph, ask box, chips, trust line, scan card {[round(x) for x in order]}")}
+
+
+HERO_TESTS = {"hero_enter_submits_once": hero_enter_submits_once, "hero_empty_blocked": hero_empty_blocked,
+              "hero_double_submit_blocked": hero_double_submit_blocked, "hero_chip_no_submit": hero_chip_no_submit,
+              "hero_reduced_motion_jump": hero_reduced_motion_jump}
+
+
+def run_hero(ctx):
+    out = [_hero_case(ctx, tid, fn) for tid, fn in HERO_TESTS.items()]
+    out.append(_hero_case(ctx, "hero_phone_ask_in_first_screen", hero_phone_ask_in_first_screen, 375))
+    return out
+
+
 # ----------------------------------------------------------------------------------------------- registry and CLI
 GROUPS = {name: None for name in GROUP_NAMES}      # None = not built yet (later tasks)
 NARROWABLE = {"focus", "visibility", "probes", "blocked", "partial", "recovery"}
 GROUPS.update({"matrix": run_matrix, "focus": run_focus, "visibility": run_visibility, "header": run_header, "zoom": run_zoom, "perf": run_perf,
-               "probes": run_probes, "blocked": run_blocked, "partial": run_partial, "recovery": run_recovery})
+               "probes": run_probes, "hero": run_hero, "blocked": run_blocked, "partial": run_partial, "recovery": run_recovery})
 
 
 def main():

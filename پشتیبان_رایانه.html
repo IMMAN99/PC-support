@@ -568,9 +568,18 @@
   <section id="overview" class="pp-wrap pp-hero" aria-labelledby="heroTitle">
     <div class="pp-hero-copy">
       <span class="pp-eyebrow">پشتیبانی رایانه در تهران · ریموت و حضوری</span>
-      <h1 id="heroTitle" class="pp-h1"><span class="pp-hl">عیب‌یاب هوشمند</span><br>هر ساعت شبانه‌روز <span class="pp-nw">کنار توست</span></h1>
-      <p class="pp-lead">مشکل ویندوز، شبکه، ایمیل یا نرم‌افزار داری؟ اول از عیب‌یاب هوشمند کمک بگیر. اگر حل نشد، درخواست ریموت بده؛ هر وقت یک کارشناس آنلاین باشد، درخواستت را برمی‌دارد و با اجازهٔ خودت از طریق AnyDesk یا درسان‌دسک وصل می‌شود.</p>
-      <div class="pp-ask-wrap">
+      <h1 id="heroTitle" class="pp-h1">عیب‌یاب هوشمند<br>هر ساعت شبانه‌روز <span class="pp-nw">کنار توست</span></h1>
+      <p class="pp-lead" id="heroLead">مشکل ویندوز، شبکه، ایمیل یا نرم‌افزار داری؟ اول از عیب‌یاب هوشمند کمک بگیر. اگر حل نشد، درخواست ریموت بده؛ هر وقت یک کارشناس آنلاین باشد، درخواستت را برمی‌دارد و با اجازهٔ خودت از طریق AnyDesk یا درسان‌دسک وصل می‌شود.</p>
+      <!-- W2 4.1: a real form; Enter submits (Shift+Enter = new line); one request state with the AI tool (app.js aiRequest) -->
+      <form id="heroAskForm" class="pp-ask-form" novalidate data-onsubmit="event.preventDefault(); submitHeroAsk(event)">
+        <label for="heroAskInput" class="sr-only">مشکلت را ساده بنویس:</label>
+        <div class="pp-ask-box pp-actions">
+          <textarea id="heroAskInput" class="pp-ask-input" rows="1" aria-describedby="heroAskHint"></textarea>
+          <button id="heroAskBtn" type="submit" class="pp-btn">شروع عیب‌یابی سیستم</button>
+        </div>
+        <p id="heroAskHint" class="pp-ask-hint" hidden>اول مشکلت را بنویس.</p>
+      </form>
+      <div class="pp-ask-wrap" id="heroChips">
         <span class="pp-ask" id="heroAskLabel">مشکلت چیست؟ یکی را بزن:</span>
         <div class="pp-chips" role="group" aria-labelledby="heroAskLabel">
           <button type="button" class="pp-chip" data-problem="bsod" aria-pressed="false" data-onclick="heroPick('bsod', true)">صفحهٔ آبی</button>
@@ -579,11 +588,7 @@
           <button type="button" class="pp-chip" data-problem="fan" aria-pressed="false" data-onclick="heroPick('fan', true)">صدای زیاد فن</button>
         </div>
       </div>
-      <div class="pp-actions">
-        <a href="#ai-diagnostic" class="pp-btn">شروع عیب‌یابی سیستم</a>
-        <button type="button" class="pp-btn-ghost" data-onclick="openRemoteModal()">درخواست پشتیبانی ریموت</button>
-      </div>
-      <div class="pp-trust">
+      <div class="pp-trust" id="heroTrust">
         <span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true" focusable="false"><path d="M12 3l7 3v5c0 4.5-3 8.3-7 9.6C8 19.3 5 15.5 5 11V6z"></path></svg>اتصال فقط با اجازهٔ تو</span>
         <span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"></circle><path d="M12 7v5l3 2"></path></svg>دفتر: شنبه تا چهارشنبه، ۱۰ تا ۱۷</span>
       </div>

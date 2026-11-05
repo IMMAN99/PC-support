@@ -111,21 +111,30 @@ html:not(.dark) :is(.pp-hdr, .pp-cta-navy, .pp-ask-card, .pp-foot, #aiFloatingLa
 @media (max-width: 299px) { .pp-logo-text { display: none; } }
 
 /* ---------- hero ---------- */
-.pp-hero { padding-top: 48px; padding-bottom: 40px; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 440px), 1fr)); gap: 40px; align-items: center; }
-.pp-hero-copy { display: flex; flex-direction: column; gap: 20px; min-width: 0; }
+/* W2 hero (spec 4, C1–C4): one centred column — h1 (no highlight), approved paragraph, ask box, chips, trust line —
+   then the October laptop and scan card under them. The ask box is the page's only shadowed in-flow element. */
+.pp-hero { padding-top: 48px; padding-bottom: 40px; display: flex; flex-direction: column; align-items: center; gap: 32px; }
+.pp-hero-copy { display: flex; flex-direction: column; align-items: center; gap: 20px; min-width: 0; width: 100%; max-width: 780px; text-align: center; }
 .pp-eyebrow { align-self: flex-start; padding: 8px 14px; border-radius: 999px; background: var(--peach); color: var(--peach-ink); font-weight: 700; font-size: 14px; }
+.pp-hero-copy .pp-eyebrow { align-self: center; }
 .pp-h1 { margin: 0; font-size: clamp(32px, 4.6vw, 60px); line-height: 1.3; font-weight: 900; color: var(--ink); }
-.pp-hl { color: var(--accent); white-space: nowrap; }
 .pp-nw { white-space: nowrap; }
 .pp-lead { margin: 0; font-size: 18px; line-height: 2; color: var(--muted); }
-.pp-ask-wrap { display: flex; flex-direction: column; gap: 10px; }
+.pp-ask-form { width: 100%; display: flex; flex-direction: column; gap: 8px; }
+.pp-ask-box { display: flex; align-items: center; gap: 8px; flex-wrap: nowrap; padding: 8px; border-radius: 999px; background: var(--surface);
+  border: 1px solid var(--outline); border-bottom: 3px solid var(--orange); box-shadow: 0 18px 40px -20px var(--shadow); }
+.pp-ask-input { flex: 1; min-width: 0; min-height: 44px; padding: 10px 14px; border: 0; border-radius: 999px; background: transparent; color: var(--ink);
+  font: inherit; font-size: 16px; line-height: 24px; resize: none; text-align: right; }
+.pp-ask-box .pp-btn { border-radius: 999px; flex: none; }
+.pp-actions { display: flex; }   /* hero action row: audit:R2-04 reads its first control (now the ask button) */
+.pp-ask-hint { margin: 0; font-size: 15px; font-weight: 700; color: var(--accent); }
+.pp-ask-wrap { display: flex; flex-direction: column; align-items: center; gap: 10px; }
 .pp-ask { font-weight: 700; font-size: 16px; }
-.pp-chips { display: flex; flex-wrap: wrap; gap: 10px; }
+.pp-chips { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
 .pp-chip { min-height: 44px; padding: 10px 16px; border-radius: 999px; border: 2px solid var(--ink); background: var(--surface); color: var(--ink); font: inherit; font-size: 15px; font-weight: 700; cursor: pointer; transition: transform .15s; }
 .pp-chip:hover { transform: translateY(-3px); }
 .pp-chip[aria-pressed="true"] { background: var(--on-bg); color: var(--on-ink); border-color: var(--on-bg); }
-.pp-actions { display: flex; gap: 12px; flex-wrap: wrap; }
-.pp-trust { display: flex; gap: 10px 22px; flex-wrap: wrap; font-size: 14px; color: var(--soft); }
+.pp-trust { display: flex; gap: 10px 22px; flex-wrap: wrap; justify-content: center; font-size: 14px; color: var(--soft); }
 .pp-trust span { display: flex; align-items: center; gap: 6px; }
 .pp-trust svg { width: 16px; height: 16px; flex: none; }
 
@@ -164,7 +173,10 @@ html.dark .pp-next { background: #24365D; }
   .pp-stage { height: 540px; }
   .pp-laptop-wrap { top: 52px; }
   .pp-scan { right: 0; left: 0; }
-  .pp-lead { font-size: 17px; }
+  .pp-lead { font-size: 17px; line-height: 1.85; }
+  .pp-hero-copy { gap: 16px; }
+  .pp-ask-box { flex-wrap: wrap; border-radius: 28px; }
+  .pp-ask-box .pp-btn { width: 100%; }
 }
 
 /* ---------- live strip ---------- */

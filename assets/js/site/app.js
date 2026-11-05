@@ -369,6 +369,21 @@
     /**
      * Optional free-text guidance from the visitor's chosen AI service, with a local-rule fallback.
      */
+    /* W2 4.1 point 4: one request state for both submit buttons (#heroAskBtn, #aiAnalyzeBtn) and the answer region.
+       Set and cleared together; while busy, a second submit from either place is ignored. */
+    const aiRequest = { busy: false };
+    function setAiBusy(on) {
+      aiRequest.busy = on;
+      ['heroAskBtn', 'aiAnalyzeBtn'].forEach(id => {
+        const b = document.getElementById(id);
+        if (!b) return;
+        b.disabled = on;
+        if (on) b.setAttribute('aria-busy', 'true'); else b.removeAttribute('aria-busy');
+      });
+      const region = document.getElementById('diagReportCard');
+      if (region) { if (on) region.setAttribute('aria-busy', 'true'); else region.removeAttribute('aria-busy'); }
+    }
+
     async function runAiTextDiagnosis() {
       const inputEl = document.getElementById("aiProblemInput");
       const userText = inputEl ? inputEl.value.trim() : "";
@@ -378,12 +393,12 @@
         return;
       }
 
+      if (aiRequest.busy) return;
       playHapticSound('click');
       const btnText = document.getElementById("aiBtnText");
       const spinner = document.getElementById("aiBtnSpinner");
-      const btn = document.getElementById("aiAnalyzeBtn");
 
-      if (btn) btn.disabled = true;
+      setAiBusy(true);
       if (btnText) btnText.textContent = "در حال بررسی…";
       if (spinner) spinner.classList.remove("hidden");
 
@@ -408,10 +423,39 @@
             actionsHtml: aiActionsHtml(aiLastReply, aiMainCase, 'main'), stepsText: aiStepsText(aiLastReply, aiMainCase) });
         if (!noteAiFailure(err)) showToast("نتیجهٔ بررسی آماده شد ✓");
       } finally {
-        if (btn) btn.disabled = false;
+        setAiBusy(false);
         if (btnText) btnText.textContent = "بررسی هوشمند مشکل ✦";
         if (spinner) spinner.classList.add("hidden");
       }
+    }
+
+    /* W2 4.1 point 3: the hero box hands its text, unchanged, to the tool's own submit path, then shows the answer.
+       Empty or whitespace-only text sends nothing: the hint shows and focus stays in the box. */
+    async function submitHeroAsk(event) {
+      if (event && event.preventDefault) event.preventDefault();
+      const box = document.getElementById('heroAskInput');
+      const hint = document.getElementById('heroAskHint');
+      if (!box) return;
+      if (!box.value.trim()) { if (hint) hint.hidden = false; box.focus(); return; }
+      if (hint) hint.hidden = true;
+      if (aiRequest.busy) return;
+      const input = document.getElementById('aiProblemInput');
+      if (input) input.value = box.value;
+      const behavior = ppReduced() ? 'instant' : 'smooth';
+      document.getElementById('aiTextDiagnosticCard')?.scrollIntoView({ behavior, block: 'start' });
+      await runAiTextDiagnosis();
+      const card = document.getElementById('diagReportCard');
+      const title = document.getElementById('diagReportTitle');
+      if (!card || card.classList.contains('hidden') || !title) return;
+      card.scrollIntoView({ behavior, block: 'start' });
+      title.tabIndex = -1;
+      title.focus({ preventScroll: true });
+    }
+    function heroAskKey(e) {
+      if (e.key !== 'Enter' || e.shiftKey || e.isComposing) return;
+      e.preventDefault();
+      const form = document.getElementById('heroAskForm');
+      if (form) form.requestSubmit ? form.requestSubmit() : submitHeroAsk(e);
     }
 
     function setAiPromptSnippet(snippet) {
@@ -2479,7 +2523,11 @@
       if (!P || !card) return;
       heroTimers.forEach(clearTimeout); heroTimers = [];
       heroCurrent = id;
-      if (byUser) { heroUserPicked = true; card.querySelector('.pp-scan-body').setAttribute('aria-live', 'polite'); }
+      if (byUser) {
+        heroUserPicked = true; card.querySelector('.pp-scan-body').setAttribute('aria-live', 'polite');
+        const box = document.getElementById('heroAskInput');   // W2 4.1 point 7: fills the box; no submit, no scroll
+        if (box) { box.value = P.label; document.getElementById('heroAskHint').hidden = true; }
+      }
       document.querySelectorAll('.pp-chip[data-problem]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.problem === id)));
       const screen = document.getElementById('heroScreen');
       screen.dataset.problem = id;
@@ -2715,6 +2763,7 @@
         t.focus();
       });
       initSteps();
+      document.getElementById('heroAskInput')?.addEventListener('keydown', heroAskKey);
       setTimeout(() => { if (!heroUserPicked) heroPick('bsod', false); }, ppReduced() ? 0 : 900);
       if (window.matchMedia) {
         const wide = matchMedia('(min-width: 901px)');
