@@ -29,7 +29,7 @@ VIEWPORT_H = {320: 700, 375: 800, 768: 1024, 1024: 800, 1280: 800, 1440: 900}
 MATRIX_WIDTHS = (320, 375, 768, 1024, 1280, 1440)
 HEADER_WIDTHS = (320, 360, 375)
 GROUP_NAMES = ("matrix", "focus", "visibility", "header", "zoom", "lang", "loader", "probes", "blocked", "partial",
-               "recovery", "layers", "hero", "tabs", "ai", "perf", "links")
+               "recovery", "layers", "hero", "tiles", "tabs", "ai", "perf", "links")
 
 # ----------------------------------------------------------------------------------------------- health
 CATEGORIES = ("pageerror", "onerror", "console_error", "console_warning", "requestfailed", "http", "missing_asset", "unhandledrejection")
@@ -2598,11 +2598,57 @@ def run_hero(ctx):
     return out
 
 
+# ----------------------------------------------------------------------------------------------- status tiles (task 6)
+TILES_JS = r"""(theme) => {
+  document.documentElement.classList.toggle('dark', theme === 'dark');
+  const out = {}, vis = e => { const r = e.getBoundingClientRect(), s = getComputedStyle(e); return r.width > 0 && r.height > 0 && s.visibility !== 'hidden' && s.display !== 'none'; };
+  const glyph = el => [...el.querySelectorAll('.pp-st-ic > svg')].filter(vis).map(s => s.dataset.g);
+  const snap = (id) => { const t = document.getElementById(id), cs = getComputedStyle(t);
+    return {text: t.innerText.replace(/\s+/g, ' ').trim(), bg: cs.backgroundColor, glyph: glyph(t), shadow: cs.boxShadow}; };
+  setPresenceOnline(2);  out.online = snap('stripPresence');
+  const d = document.getElementById('stripPresenceDot'); out.dot = getComputedStyle(d).backgroundColor; out.dotBox = d.getBoundingClientRect().toJSON();
+  setPresenceOnline(0);  out.offline = snap('stripPresence');
+  setPresenceOnline(null); out.unknown = snap('stripPresence');
+  out.office = snap('stripOffice'); out.officeOpen = document.getElementById('stripOfficeIc').dataset.open;
+  out.place = (() => { const a = document.querySelector('#stripOffice ~ a.pp-tile'); const cs = getComputedStyle(a); return {text: a.innerText.trim(), bg: cs.backgroundColor, radius: cs.borderRadius}; })();
+  out.radius = getComputedStyle(document.getElementById('stripPresence')).borderRadius;
+  return out; }"""
+
+
+def tiles_status_not_colour_only(page):
+    checks = {}
+    for theme, want_dot, want_tile in (("light", (21, 128, 76), (227, 244, 234)), ("dark", (61, 220, 151), (16, 52, 42))):
+        r = page.evaluate(TILES_JS, theme)
+        dot, _ = _rgb(r["dot"]); tile, _ = _rgb(r["online"]["bg"])
+        ratio = contrast(dot, tile)
+        checks[f"{theme}_online_dot"] = _ck(dot == want_dot and tile == want_tile and ratio >= (4.3 if theme == "light" else 7.5),
+                                           f"dot {r['dot']} on tile {r['online']['bg']} = {ratio:.2f}:1")
+        # text and an icon carry every state; the three presence states differ in both
+        sts = [r["online"], r["offline"], r["unknown"]]
+        checks[f"{theme}_text_per_state"] = _ck(all(s["text"] for s in sts) and len({s["text"] for s in sts}) == 3,
+                                               "; ".join(s["text"][:30] for s in sts))
+        checks[f"{theme}_icon_per_state"] = _ck(all(len(s["glyph"]) == 1 for s in sts) and len({s["glyph"][0] for s in sts}) == 3,
+                                               f"glyphs {[s['glyph'] for s in sts]}")
+        checks[f"{theme}_tint_per_state"] = _ck(len({s["bg"] for s in sts}) == 3, f"tile fills {[s['bg'] for s in sts]}")
+        checks[f"{theme}_office_text_icon"] = _ck(bool(r["office"]["text"]) and len(r["office"]["glyph"]) == 1, f"«{r['office']['text'][:30]}» {r['office']['glyph']}")
+        checks[f"{theme}_shape"] = _ck(r["radius"] == "24px" and r["online"]["shadow"] == "none" and r["place"]["radius"] == "24px",
+                                      f"radius {r['radius']}, shadow {r['online']['shadow']}")
+    return checks
+
+
+TILES_TESTS = {"tiles_status_not_colour_only": tiles_status_not_colour_only}
+
+
+def run_tiles(ctx):
+    return [_hero_case(ctx, tid, fn) for tid, fn in TILES_TESTS.items()] + \
+           [_hero_case(ctx, tid + "_375", fn, 375) for tid, fn in TILES_TESTS.items()]
+
+
 # ----------------------------------------------------------------------------------------------- registry and CLI
 GROUPS = {name: None for name in GROUP_NAMES}      # None = not built yet (later tasks)
 NARROWABLE = {"focus", "visibility", "probes", "blocked", "partial", "recovery"}
 GROUPS.update({"matrix": run_matrix, "focus": run_focus, "visibility": run_visibility, "header": run_header, "zoom": run_zoom, "perf": run_perf,
-               "probes": run_probes, "hero": run_hero, "blocked": run_blocked, "partial": run_partial, "recovery": run_recovery})
+               "probes": run_probes, "hero": run_hero, "tiles": run_tiles, "blocked": run_blocked, "partial": run_partial, "recovery": run_recovery})
 
 
 def main():

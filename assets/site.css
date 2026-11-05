@@ -14,7 +14,7 @@
   --orange: #FF6B2C; --orange-ink: #13213C;
   --raised: #E9EEF6; --placeholder: #5A6785; --outline: #6B7C99; --edge: #C9D6EA;
   --ring-in: #FFFFFF; --ring-out: #13213C;
-  --online: #1FA463; --online-tile-dot: #15804C;
+  --online: #1FA463; --online-tile: #E3F4EA; --online-tile-dot: #15804C;
 }
 html.dark {
   color-scheme: dark;
@@ -25,7 +25,7 @@ html.dark {
   --laptop: #2A3A5C; --laptop2: #3A4C70; --on-bg: #E8EEF8; --on-ink: #0B1424; --shadow: rgba(0,0,0,.6);
   --raised: #1C2E50; --placeholder: #A9BCD6; --outline: #7186AD; --edge: #2A3B5C;
   --ring-in: #0B1424; --ring-out: #FFB48F;
-  --online: #3DDC97; --online-tile: #10342A;
+  --online: #3DDC97; --online-tile: #10342A; --online-tile-dot: #3DDC97;
 }
 
 body.pp-body { background: var(--bg); color: var(--ink); }
@@ -183,17 +183,25 @@ html.dark .pp-next { background: #24365D; }
 
 /* ---------- live strip ---------- */
 .pp-strip { padding-bottom: 24px; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: 16px; }
-.pp-tile { padding: 20px 22px; border-radius: 24px; background: var(--surface); color: var(--ink); box-shadow: 0 10px 30px -22px var(--shadow); display: flex; align-items: center; gap: 16px; text-decoration: none; min-width: 0; }
+.pp-tile { padding: 20px 22px; border-radius: 24px; background: var(--blue); color: var(--ink); border: 1px solid var(--edge); display: flex; align-items: center; gap: 16px; text-decoration: none; min-width: 0; }
 .pp-tile b { display: block; font-size: 17px; }
 .pp-tile-sub { display: block; font-size: 14px; color: var(--muted); line-height: 1.8; }
-.pp-tile-ic { width: 62px; height: 62px; flex: none; border-radius: 20px; background: var(--blue); color: var(--ink); display: grid; place-items: center; position: relative; }
+.pp-tile-ic { width: 62px; height: 62px; flex: none; border-radius: 20px; background: var(--blue2); color: var(--ink); display: grid; place-items: center; position: relative; }
 .pp-tile-ic svg { width: 30px; height: 30px; }
-.pp-tile-ic[data-state="online"] { background: var(--green); color: var(--green-ink); }
-.pp-tile-ic[data-state="offline"] { background: var(--peach); color: var(--peach-ink); }
-.pp-tile-ic[data-state="unknown"] { background: var(--blue2); color: var(--soft); }
 .pp-tile-ic .pp-dot { position: absolute; top: 8px; left: 8px; width: 10px; height: 10px; }
+.pp-tile .pp-dot[data-state="online"] { background: var(--online-tile-dot); }
 .pp-count { font-size: 30px; font-weight: 900; }
-.pp-tile-ic[data-open="true"] { background: var(--green); color: var(--green-ink); }
+/* W2 tile tints: green = online / open, peach = nobody online, blue = unknown / closed. The status is also written in the text and drawn as a glyph (.pp-st-ic). */
+.pp-tile:has(> [data-state="online"], > [data-open="true"]) { background: var(--online-tile); }
+.pp-tile:has(> [data-state="offline"]) { background: var(--peach); }
+.pp-tile-ic[data-state="online"], .pp-tile-ic[data-open="true"] { background: transparent; border: 2px solid var(--green-ink); color: var(--green-ink); }
+.pp-tile-ic[data-state="offline"] { background: transparent; border: 2px solid var(--peach-ink); color: var(--peach-ink); }
+.pp-tile-ic[data-state="unknown"] { color: var(--soft); }
+.pp-st-ic { position: absolute; bottom: -7px; left: -7px; width: 24px; height: 24px; border-radius: 50%; background: var(--surface); color: var(--ink); border: 2px solid currentColor; display: grid; place-items: center; }
+.pp-st-ic svg { display: none; width: 14px; height: 14px; }
+[data-state="online"] > .pp-st-ic svg[data-g="check"], [data-open="true"] > .pp-st-ic svg[data-g="check"],
+[data-state="offline"] > .pp-st-ic svg[data-g="off"], [data-state="unknown"] > .pp-st-ic svg[data-g="unknown"],
+[data-open="false"] > .pp-st-ic svg[data-g="closed"] { display: block; }
 .pp-tile-navy { background: #13213C; color: #FFFFFF; }
 html.dark .pp-tile-navy { background: #1C2D50; }
 .pp-tile-navy:hover { color: #FFFFFF; }
