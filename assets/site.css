@@ -6,20 +6,26 @@
 
 :root {
   color-scheme: light;
-  --bg: #F5F8FC; --surface: #FFFFFF; --ink: #13213C; --muted: #3A4A66; --soft: #4A5873;
+  --bg: #F5F8FC; --surface: #FFFFFF; --ink: #13213C; --muted: #3C4A66; --soft: #4A5873;
   --line: #DCE4EF; --frame: #13213C; --frame2: #1C2D50; --frame-line: #2E4370; --frame-ink: #D5DEEE;
   --peach: #FFE7DA; --peach-ink: #9A3412; --hi: #FFD7C2; --blue: #DCE7F7; --blue2: #EEF3FA;
   --green: #E3F4EA; --green-ink: #146C43; --accent: #C2410C; --blob: #DCE7F7; --grid: #C8D7EE;
   --laptop: #13213C; --laptop2: #2A3A5C; --on-bg: #13213C; --on-ink: #FFFFFF; --shadow: rgba(19,33,60,.4);
-  --orange: #FF6B2C; --orange-ink: #1A0A02;
+  --orange: #FF6B2C; --orange-ink: #13213C;
+  --raised: #E9EEF6; --placeholder: #5A6785; --outline: #6B7C99; --edge: #C9D6EA;
+  --ring-in: #FFFFFF; --ring-out: #13213C;
+  --online: #1FA463; --online-tile-dot: #15804C;
 }
 html.dark {
   color-scheme: dark;
-  --bg: #0B1424; --surface: #13213C; --ink: #E8EEF8; --muted: #C2CDDF; --soft: #AEBBD0;
+  --bg: #0B1424; --surface: #13213C; --ink: #F5F8FC; --muted: #D5DEEC; --soft: #AEBBD0;
   --line: #24365D; --frame: #0F1B31; --frame2: #1C2D50; --frame-line: #2E4370; --frame-ink: #D5DEEE;
   --peach: #3A2418; --peach-ink: #FFB38A; --hi: #5A2E17; --blue: #1C2D50; --blue2: #16294A;
-  --green: #123A2A; --green-ink: #7FE7B5; --accent: #FF8A55; --blob: #14243F; --grid: #1C2D50;
+  --green: #123A2A; --green-ink: #7FE7B5; --accent: #FFB48F; --blob: #14243F; --grid: #1C2D50;
   --laptop: #2A3A5C; --laptop2: #3A4C70; --on-bg: #E8EEF8; --on-ink: #0B1424; --shadow: rgba(0,0,0,.6);
+  --raised: #1C2E50; --placeholder: #A9BCD6; --outline: #7186AD; --edge: #2A3B5C;
+  --ring-in: #0B1424; --ring-out: #FFB48F;
+  --online: #3DDC97; --online-tile: #10342A;
 }
 
 body.pp-body { background: var(--bg); color: var(--ink); }
@@ -42,10 +48,14 @@ body.pp-body { background: var(--bg); color: var(--ink); }
   font: inherit; font-weight: 700; font-size: 16px; text-decoration: none; cursor: pointer;
 }
 .pp-btn-ghost:hover { background: var(--blue2); }
-.pp-btn:focus-visible, .pp-btn-ghost:focus-visible, .pp-hdr a:focus-visible, .pp-hdr button:focus-visible,
-.pp-chip:focus-visible, .pp-tab:focus-visible, .pp-tile:focus-visible, .pp-next:focus-visible {
-  outline: 3px solid var(--accent); outline-offset: 2px;
-}
+/* W2 two-tone focus ring: inner band = box-shadow (ring-in), outer band = outline (ring-out). Sits outside the control. */
+/* Raised specificity plus !important on outline: the inline <style> in the page head sets an accent outline with !important
+   (`:is(a, button, …):focus-visible`, `.dark …`, and a 3px/3px rule for #bookingModal service cards); the HTML is not touched in this task. */
+html:root :focus-visible:focus-visible:focus-visible { outline: 2px solid var(--ring-out) !important; outline-offset: 2px !important; box-shadow: 0 0 0 2px var(--ring-in);
+  scroll-margin: 8px; scroll-margin-top: 84px; }   /* keeps the ring (4px) clear of the viewport edge and the sticky header (≈72px) when focus scrolls the control into view */
+html #bookingModal [id^="serviceCard_"]:focus-visible { outline-width: 2px !important; outline-offset: 2px !important; }
+/* adjacent buttons with no gap (disk switch): lift the focused one so a later sibling's background does not cover its ring */
+.pp-diskswitch button:focus-visible { position: relative; z-index: 1; }
 
 /* ---------- header ---------- */
 .pp-hdr { position: sticky; top: 0; z-index: 40; background: var(--frame); box-shadow: 0 10px 30px -18px rgba(11,20,36,.6); }
@@ -394,7 +404,8 @@ html.dark [role="dialog"] { --field-line: #6B7FA6; }
 [role="dialog"] .text-xs { font-size: 15px; }
 [role="dialog"] .text-neutral-800, html.dark [role="dialog"] .dark\:text-neutral-200 { color: var(--ink); }
 [role="dialog"] :is(input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]), textarea, button[aria-haspopup="listbox"]) { background-color: var(--surface); border: 1px solid var(--field-line); color: var(--ink); }
-[role="dialog"] h3[tabindex="-1"]:focus, [role="dialog"] h3[tabindex="-1"]:focus-visible { outline: none !important; }   /* the title only marks where the window starts */
+[role="dialog"] h3[tabindex="-1"]:focus, [role="dialog"] h3[tabindex="-1"]:focus-visible { outline: none !important; }
+html:root [role="dialog"] h3[tabindex="-1"]:focus-visible { outline: none !important; box-shadow: none; }   /* the title only marks where the window starts */
 [role="dialog"] button[aria-label="بستن"], #aiChatDrawer button[aria-label="تنظیمات کلید هوش مصنوعی"] { width: 44px; height: 44px; }
 
 /* D-4: disk switch — 44 px buttons; stacked on phones */
@@ -507,7 +518,6 @@ html.dark #apiKeyStatusText.text-rose-500 { color: #FDA4AF; }
   font: inherit; font-weight: 700; font-size: 14px; text-decoration: none;
 }
 .pp-dl:hover { background: var(--blue2); }
-.pp-dl:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
 
 /* ---------- TH: three "thinking" dots in the AI drawer (still with reduce motion) ---------- */
 .pp-think { display: inline-flex; gap: 4px; align-items: center; }
@@ -553,7 +563,7 @@ html.dark #apiKeyStatusText.text-rose-500 { color: #FDA4AF; }
 .pp-legal-close { position: absolute; left: 18px; top: 18px; width: 44px; height: 44px; border-radius: 50%; border: 0; background: var(--blue2); color: var(--ink); font: inherit; cursor: pointer; }
 .pp-legal-tabs { align-self: stretch; }
 .pp-legal { overflow-y: auto; min-height: 0; padding-left: 6px; font-size: 15px; line-height: 1.9; color: var(--ink); }
-.pp-legal:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 8px; }
+.pp-legal:focus-visible { border-radius: 8px; }
 .pp-legal h4 { font-size: 18px; font-weight: 800; margin: 12px 0 6px; }
 .pp-legal h5 { font-size: 16px; font-weight: 800; margin: 18px 0 4px; }
 .pp-legal p { margin: 0 0 10px; }
@@ -578,7 +588,6 @@ html.dark #apiKeyStatusText.text-rose-500 { color: #FDA4AF; }
 .pp-consent-actions button { flex: 1 1 140px; min-height: 44px; padding: 10px 14px; border-radius: 14px; font: inherit; font-size: 14px; font-weight: 800; cursor: pointer;
   border: 1px solid var(--ink); background: var(--surface); color: var(--ink); }
 .pp-consent-actions #consentAccept, .pp-consent-actions #consentReject { background: var(--on-bg); color: var(--on-ink); border-color: var(--on-bg); }
-.pp-consent-actions button:focus-visible { outline: 3px solid var(--orange); outline-offset: 2px; }
 
 /* ---------- QA-4 (U-01): prices ---------- */
 .pp-credit-rate { display: inline-flex; align-items: center; gap: 6px; padding: 10px 16px; border-radius: 14px; background: var(--peach); color: var(--peach-ink); font-size: 15px; font-weight: 700; }
@@ -603,7 +612,6 @@ html.dark #apiKeyStatusText.text-rose-500 { color: #FDA4AF; }
 .pp-calc-label { font-size: 15px; font-weight: 700; color: var(--ink); }
 .pp-calc { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
 .pp-calc input { width: 140px; min-height: 48px; padding: 10px 14px; border-radius: 14px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); font: inherit; font-size: 18px; font-weight: 700; text-align: center; }
-.pp-calc input:focus-visible { outline: 3px solid var(--accent); outline-offset: 1px; }
 .pp-calc output { font-size: 18px; font-weight: 900; color: var(--ink); }
 .pp-calc output[data-state="error"] { font-size: 14px; font-weight: 700; color: #B42318; }
 html.dark .pp-calc output[data-state="error"] { color: #FDA29B; }
