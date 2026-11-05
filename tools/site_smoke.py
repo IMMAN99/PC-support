@@ -1,13 +1,17 @@
 #!/usr/bin/env python3
-"""W2 site smoke harness (parts 2a and 2b: server, browser-health collector, matrix, focus, visibility, header, zoom and perf groups).
+"""W2 site smoke harness (parts 2a-2c: server, browser-health collector, matrix, focus, visibility, header, zoom, perf, functional probes,
+failure injection with the blocked and partial tests, recovery sequences, coverage counts).
 
   python3 tools/site_smoke.py --target dev --only matrix,header,zoom,perf [--shots DIR] [--out reports/w2_smoke.json]
   python3 tools/site_smoke.py --target dev --only focus,visibility [--ids F-,FC-,V-,3a-]   (--ids narrows a long run)
+  python3 tools/site_smoke.py --target dev --only probes,partial,recovery | --only blocked --ids S-02,S-09-block
+  python3 tools/site_smoke.py --coverage        (writes reports/w2_coverage.json from the section 12 tables encoded in this file)
 
 Groups are registered once in GROUPS. A group that is not built yet (None) is refused by --only, never silently skipped.
 Everything a run finds is reported; nothing is hidden. Exit code 1 when any result failed, 2 for a usage problem.
 Spec: docs/superpowers/specs/2026-11-01-w2-website-redesign-design.md (13 matrix and browser health, 7.3 header, 10 perf, 19 screenshots,
-3.1 focus ring and visibility with the F and V fixtures in tools/fixtures/focus_ring_fixtures.html).
+3.1 focus ring and visibility with the F and V fixtures in tools/fixtures/focus_ring_fixtures.html, 12 failure injection, P points,
+evidence rules, Q sequences and coverage accounting, 13 functional probes).
 """
 import argparse, datetime, functools, http.server, io, json, math, os, re, subprocess, sys, tempfile, threading, time, urllib.parse
 from pathlib import Path
@@ -38,8 +42,11 @@ REDIRECTS_F = []       # classification (f): {"test", "source", "status", "targe
 
 class Health:
     """Eight browser-health categories (spec 13) for one page and one test ID."""
-    INIT = """(() => { const h = window.__w2h = {onerror: [], rejection: []};
-      window.addEventListener('error', e => { if (e.target === window || !e.target) h.onerror.push({message: String(e.message), source: e.filename || ''}); });
+    INIT = r"""(() => { const h = window.__w2h = {onerror: [], rejection: []};
+      // source: the first script URL on the error's stack (as for page errors), so an error a test hook throws on behalf of a file
+      // is attributed to that file; else the event's filename (a parse error has no stack location)
+      const src = e => { const m = e.error && e.error.stack && String(e.error.stack).match(/(https?:\/\/[^\s)]+?):\d+:\d+/); return m ? m[1] : (e.filename || ''); };
+      window.addEventListener('error', e => { if (e.target === window || !e.target) h.onerror.push({message: String(e.message), source: src(e)}); });
       window.addEventListener('unhandledrejection', e => h.rejection.push({message: String((e.reason && e.reason.message) || e.reason), source: ''})); })();"""
 
     def __init__(self, page, test_id, origin, lang="fa"):
@@ -131,7 +138,7 @@ def health_summary(rep):
 # ----------------------------------------------------------------------------------------------- server
 class Site:
     """Read-only, GET-only server on 127.0.0.1:0. `inject` maps a path to a replacement (status, body, content type) and the
-    response then carries `x-w2-inject: <test id>` (the failure modes of part 2b build on it)."""
+    response then carries `x-w2-inject: <test id>`; status 0 sends no response at all (mode `block`). `hits` logs every injected request."""
 
     def __init__(self, root, csp=None):
         self.root, self.csp, self.inject, self.log, self.hits = Path(root), csp, {}, [], []
@@ -1361,6 +1368,7 @@ P_POINTS = {"S-01": ("theme", "loader"), "S-02": ("P0", "P1", "P5"), "S-03": ("P
             "S-05": ("P0", "P1", "P2", "P5"), "S-06": ("P0", "P4", "P5"), "S-07": ("P0", "P4", "P5"), "S-08": ("P0", "P2", "P5"),
             "S-09": ("P0", "P2", "P3", "P5"), "S-10": ("P0", "P2", "P5"), "S-11": ("P0", "P1", "P5"), "S-12": ("P0", "P5")}
 PARTIAL = ("P1", "P2", "P3", "P4")
+P_AS_ROW = {"S-02", "S-03"}     # P table "Must still work: under 8 (b), as S-02": their P1 asserts the S row's unavailable probes
 P_HOOK = {("S-02", "P1"): ("global", "PoshtibanGuideKB"), ("S-03", "P1"): ("global", "PoshtibanGuide"), ("S-04", "P2"): ("listener", None),
           ("S-05", "P1"): ("global", "PoshtibanI18n"), ("S-05", "P2"): ("listener", None), ("S-06", "P4"): ("register", None),
           ("S-07", "P4"): ("register", None), ("S-08", "P2"): ("listener", None), ("S-09", "P2"): ("listener", None),
@@ -1651,8 +1659,10 @@ def raf2(page):
 
 
 def poll(page, js, ms=2500):
+    # the predicate never throws in the page: after a navigation (a degraded native form submit) __w2fp is gone, and a throwing
+    # predicate would show up as a page error that the site didn't cause
     try:
-        page.wait_for_function(js, timeout=ms); return True
+        page.wait_for_function(f"() => {{ try {{ return ({js})(); }} catch (_) {{ return false; }} }}", timeout=ms); return True
     except Exception:
         return False
 
@@ -1916,7 +1926,7 @@ FP_FN = {"FP-NAV-LINK": fp_nav_link, "FP-NAV-MENU": fp_nav_menu, "FP-HDR-STICKY"
          "FP-OFFICE": fp_office, "FP-CALC": fp_calc, "FP-CONSENT-SHOW": fp_consent_show, "FP-CONSENT-ACT": fp_consent_act,
          "FP-THEME-SWITCH": fp_theme_switch, "FP-THEME-KEEP": fp_theme_keep}
 RISE_JS = """() => [...document.querySelectorAll('.rise, .rise-stagger')].map(e => ({id: e.id || e.querySelector('[id]')?.id || e.className.slice(0, 40),
-  opacity: getComputedStyle(e).opacity, in: e.classList.contains('in')}))"""
+  opacity: getComputedStyle(e).opacity, in: e.classList.contains('in'), rendered: e.getClientRects().length > 0}))"""
 HIDDEN_IN_RISE = """(sel) => { const e = document.querySelector(sel); const r = e && e.closest('.rise, .rise-stagger'); return !!r && getComputedStyle(r).opacity === '0'; }"""
 
 
@@ -1947,6 +1957,7 @@ def run_probe(ctx, pid, test, inj=None, expect="pass", why=""):
                     raise
                 worked, ok, detail = False, False, f"control not operable: {type(e).__name__}: {str(e).splitlines()[0]}"[:300]
             hidden_block = pid in MOTION_B and page.evaluate(HIDDEN_IN_RISE, MOTION_B[pid])   # after the probe scrolled to it
+            page.evaluate(FP_JS)     # again: a degraded control (native form submit) may have navigated the page
             tel = page.evaluate("__w2fp.tel()")
             hc, hx = health_check(health.finish())
             per[w] = {"worked": worked, "ok": ok, "detail": detail, "health": hc[1], "tel_visible": tel, "expected_items": hx["expected"]}
@@ -2086,7 +2097,9 @@ def _evidence(ctx, test, sid, point, inj, c, page, health, hdr, n_hits):
         hidden = [r["id"] for r in st["rise"] if r["opacity"] == "0"]
         n_rise = (page.evaluate("document.querySelectorAll('.rise').length"), page.evaluate("document.querySelectorAll('.rise-stagger').length"))
         want_hidden = point in ("block", "syntax", "throw-early")
-        ok_m = n_rise == RISE_COUNT and (len(hidden) == sum(RISE_COUNT) if want_hidden else not hidden)
+        # a block in a hidden tab panel (the bottleneck card) is never intersecting, so it stays at 0 on the clean site too
+        shown_hidden = [r["id"] for r in st["rise"] if r["opacity"] == "0" and r["rendered"]]
+        ok_m = n_rise == RISE_COUNT and (len(hidden) == sum(RISE_COUNT) if want_hidden else not shown_hidden)
         r5 = r5 and ok_m
         detail5 += f"; .rise/.rise-stagger {n_rise} (recorded {RISE_COUNT}); at opacity 0 after scrolling: {hidden} (all hidden expected: {want_hidden})"
     checks["rule5_state"] = ("pass" if r5 else "fail", detail5)
@@ -2111,9 +2124,8 @@ def run_failure_test(ctx, test, sid, kind, point, with_probes=True):
             outcome, checks, rec = evidence(ctx, test, sid, kind, point, inj)
         except Exception as e:
             outcome, checks, rec = "failed", {"run": ("fail", f"{type(e).__name__}: {e}"[:300])}, {}
-        unavailable = {} if point in ("throw-late", "P5") else unavailable_set(test, sid)
-        if sid == "S-10" and point == "P2":
-            unavailable = {}
+        # P1-P4 follow the P table: the guide files' P1 is "as S-02"; the other rows' points keep every probe (MAY_DEGRADE lists the rest)
+        unavailable = {} if point in ("throw-late", "P5") or (kind == "partial" and sid not in P_AS_ROW) else unavailable_set(test, sid)
         probes = run_probe_set(ctx, test, inj, unavailable) if with_probes else {}
     finally:
         inj.disarm(ctx.site)
@@ -2193,7 +2205,7 @@ def q_step(ctx, test, inj, name, fn, expect, storage="dismissed", w=1280):
         ok, detail = fn(page)
         hc, _ = health_check(health.finish())
         good = (ok if expect == "works" else not ok) and hc[0] == "pass"
-        return {"step": name, "expected": expect, "status": "pass" if good else "fail", "detail": detail, "health": hc[1]}
+        return {"step": name, "expected": expect, "status": "pass" if good else "fail", "detail": detail + ("" if hc[0] == "pass" else f"; {hc[1]}"), "health": hc[1]}
     except Exception as e:
         return {"step": name, "expected": expect, "status": "fail", "detail": f"{type(e).__name__}: {e}"[:300]}
     finally:
