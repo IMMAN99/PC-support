@@ -108,7 +108,7 @@ html:not(.dark) :is(.pp-hdr, .pp-cta-navy, .pp-ask-card, .pp-foot, #aiFloatingLa
   .pp-badge { padding: 0 6px; gap: 4px; }   /* R-01: room for «۱ آنلاین» on one line at 901px */
   .pp-hdr-link { min-width: 44px; justify-content: center; }
 }
-@media (max-width: 379px) { .pp-logo-text { display: none; } }
+@media (max-width: 299px) { .pp-logo-text { display: none; } }
 
 /* ---------- hero ---------- */
 .pp-hero { padding-top: 48px; padding-bottom: 40px; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 440px), 1fr)); gap: 40px; align-items: center; }
@@ -627,3 +627,29 @@ html.dark .pp-calc output[data-state="error"] { color: #FDA29B; }
 @media (prefers-reduced-motion: reduce) { .pp-plan, .pp-pack { transition: none; } }
 .pp-cost-line { padding: 10px 12px; border-radius: 12px; background: var(--green); color: var(--green-ink); }
 .pp-cost-line a { color: inherit; font-weight: 800; text-decoration: underline; text-underline-offset: 3px; }
+
+/* W2 task 4: Direction D header, language button placeholder (enabled in task 16), narrow widths (spec 7.3) */
+.pp-langbtn { min-width: 44px; min-height: 44px; padding: 0 10px; border-radius: 999px; border: 1px solid var(--frame-line); background: transparent; color: var(--frame-ink); font: inherit; font-size: 13px; font-weight: 700; letter-spacing: .04em; cursor: pointer; flex: none; }
+.pp-langbtn:hover:not(:disabled) { background: var(--frame2); color: #FFFFFF; }
+.pp-langbtn:disabled { cursor: not-allowed; }
+.pp-hdr-cta { border-radius: 999px; }
+.pp-menu-top { display: flex; justify-content: flex-end; gap: 8px; padding: 8px 0 4px; }
+.pp-menu-top #mobileLangBtn { display: none; }
+@media (max-width: 900px) {
+  /* 360 px must hold wordmark + EN + online + «ریموت» + ☰ (spec 7.3), so the decorative logo icon and the spacer go */
+  .pp-hdr-bar { padding: 8px 12px; gap: 6px; }
+  .pp-hdr-bar > .pp-grow { display: none; }
+  .pp-logo { font-size: 16px; margin-inline-end: auto; }
+  .pp-logo svg { display: none; }
+  .pp-hdr-cta { padding: 10px 12px; }
+  .pp-menu-btn { margin-inline-start: 2px; }   /* ☰ keeps >= 8 px from its neighbour */
+}
+@media (max-width: 359px) {
+  .pp-hdr-bar > #langToggleBtn { display: none; }
+  .pp-menu-top { flex-direction: column; }
+  .pp-menu-top #mobileLangBtn, .pp-menu-top #mobileThemeBtn { display: block; width: 100%; }
+}
+/* the EN button costs ~52 px; keep the signed-in bar unclipped from 901 to 1180 px (audit:L-01, audit:N-04) */
+@media (min-width: 901px) and (max-width: 1260px) { .pp-logo { font-size: 17px; } .pp-hdr-cta { padding: 10px 12px; } }
+@media (min-width: 1101px) and (max-width: 1260px) { .pp-hdr-bar { gap: 10px; } #loginBtn .pp-hdr-label { max-width: 8em; } }
+@media (min-width: 901px) and (max-width: 1100px) { .pp-logo { font-size: 16px; } .pp-logo svg { display: none; } .pp-hdr-cta { padding: 10px; } }

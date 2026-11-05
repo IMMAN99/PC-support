@@ -403,7 +403,8 @@ HEADER_JS = r"""(w) => {
   const sels = {logo: '.pp-logo', lang: '#langToggleBtn', online: '#liveWorkStatusBadge', remote: '#remoteRequestHeaderCta', menu: '#mobileMenuBtn', theme: '#themeToggleBtn'};
   const items = {}, missing = [];
   for (const [k, s] of Object.entries(sels)) {
-    const e = document.querySelector(s);
+    // below 360 px the language control shown is the menu copy #mobileLangBtn (task 4 brief)
+    const e = k === 'lang' ? ([...document.querySelectorAll('#langToggleBtn, #mobileLangBtn')].find(vis) || document.querySelector(s)) : document.querySelector(s);
     if (!e) { if (k !== 'theme') missing.push(k); continue; }
     if (!vis(e)) { if (k !== 'theme') missing.push(k + ' (not shown)'); continue; }
     const r = e.getBoundingClientRect(), lines = (() => { let worst = 0, tw = document.createTreeWalker(e, NodeFilter.SHOW_TEXT);   // wrapping = one text node on several lines

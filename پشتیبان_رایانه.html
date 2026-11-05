@@ -526,6 +526,7 @@
         <span id="shopHoursStatusText" class="pp-desk">وضعیت در دسترس نیست</span>
         <span class="pp-short pp-badge-short" aria-hidden="true"><span id="shopHoursStatusCount">—</span><small>آنلاین</small></span>
       </button>
+      <button type="button" id="langToggleBtn" class="pp-langbtn" disabled lang="en" aria-label="English">EN</button>
       <button type="button" id="themeToggleBtn" class="pp-iconbtn pp-desk" data-theme-cycle data-onclick="cycleThemeMode()" aria-label="حالت نمایش: خودکار" title="حالت نمایش: خودکار">
         <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#ic-auto"/></svg>
       </button>
@@ -538,6 +539,10 @@
     </div>
     <div class="pp-progress" aria-hidden="true"></div>
     <nav id="mobileDrawer" class="pp-menu hidden" aria-label="منوی موبایل">
+      <div class="pp-menu-top">
+        <button type="button" id="mobileLangBtn" class="pp-langbtn" disabled lang="en" aria-label="English">EN</button>
+        <button type="button" id="mobileThemeBtn" class="pp-theme-text" data-theme-cycle data-onclick="cycleThemeMode()"><span data-theme-label>حالت نمایش: خودکار</span></button>
+      </div>
       <a class="pp-menu-link" href="#ai-diagnostic" data-onclick="closeMobileMenu()">عیب‌یاب هوشمند<span aria-hidden="true">←</span></a>
       <a class="pp-menu-link" href="#remote-support" data-onclick="closeMobileMenu()">پشتیبانی ریموت<span aria-hidden="true">←</span></a>
       <a class="pp-menu-link" href="#office" data-onclick="closeMobileMenu()">تعمیر حضوری و دفتر ما<span aria-hidden="true">←</span></a>
@@ -552,7 +557,6 @@
       <a id="drawerJoin" class="pp-menu-link" data-portal hidden data-onclick="closeMobileMenu()">همکاری با ما<span aria-hidden="true">←</span></a>
       <div class="pp-menu-foot">
         <span><span id="drawerPresenceDot" class="pp-dot" data-state="unknown" aria-hidden="true"></span><span id="drawerPresenceLine">وضعیت کارشناس‌ها فعلاً معلوم نیست</span></span>
-        <button type="button" id="mobileThemeBtn" class="pp-theme-text" data-theme-cycle data-onclick="cycleThemeMode()"><span data-theme-label>حالت نمایش: خودکار</span></button>
       </div>
     </nav>
   </header>
