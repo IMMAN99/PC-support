@@ -2291,15 +2291,18 @@ async def main():
             inp = pg.locator("#aiProblemInput")
             await inp.focus(); await pg.keyboard.press("Tab"); await pg.keyboard.press("Shift+Tab")
             bounds[theme] = await pg.evaluate("""cal => { const css = e => getComputedStyle(e), i = document.getElementById('aiProblemInput'), d = document.getElementById('dropZoneArea');
-                return { cal, input: [css(i).borderTopWidth, css(i).borderTopStyle], outline: [css(i).outlineWidth, css(i).outlineStyle, css(i).outlineColor],
+                return { cal, input: [css(i).borderTopWidth, css(i).borderTopStyle], outline: [css(i).outlineWidth, css(i).outlineStyle, css(i).outlineColor], off: css(i).outlineOffset, shadow: css(i).boxShadow,
                          fv: i.matches(':focus-visible'), drop: [css(d).borderTopWidth, css(d).borderTopStyle],
                          sections: [...document.querySelectorAll('#main > section')].map(s => css(s).borderTopWidth) }; }""", cal_div)
             await pg.evaluate("document.getElementById('aiProblemInput').blur()")
         await pg.evaluate("setThemeMode('auto')")
         check(all(v["cal"] == ["1px", "solid"] and v["input"] == ["1px", "solid"] and v["fv"] and v["outline"][:2] == ["2px", "solid"]
                   and v["drop"] == ["2px", "dashed"] and set(v["sections"]) == {"0px"} for v in bounds.values())
-              and "194, 65, 12" in bounds["light"]["outline"][2] and "255, 138, 85" in bounds["dark"]["outline"][2],
-              "S4-07  خط تقویم، کادر ورودی، حلقهٔ فوکوس (نارنجی تیره/روشن) و کادر dashed بارگذاری در هر دو تم حفظ‌اند؛ سکشن‌ها بدون خط",
+              and all(v["off"] == "2px" for v in bounds.values())
+              and "19, 33, 60" in bounds["light"]["outline"][2] and "255, 180, 143" in bounds["dark"]["outline"][2]
+              and "255, 255, 255" in bounds["light"]["shadow"] and "11, 20, 36" in bounds["dark"]["shadow"]
+              and all("2px" in v["shadow"] for v in bounds.values()),
+              "S4-07  خط تقویم، کادر ورودی، حلقهٔ فوکوس دو‌رنگ (بیرونی ۲px ring-out، درونی ۲px ring-in، فاصلهٔ ۲px) و کادر dashed بارگذاری در هر دو تم حفظ‌اند؛ سکشن‌ها بدون خط",
               f"{bounds}")
 
 

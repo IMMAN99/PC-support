@@ -55,6 +55,8 @@ html:root :focus-visible:focus-visible:focus-visible { outline: 2px solid var(--
   scroll-margin: 8px; scroll-margin-top: 84px; }   /* keeps the ring (4px) clear of the viewport edge and the sticky header (≈72px) when focus scrolls the control into view */
 html #bookingModal [id^="serviceCard_"]:focus-visible { outline-width: 2px !important; outline-offset: 2px !important; }
 /* adjacent buttons with no gap (disk switch): lift the focused one so a later sibling's background does not cover its ring */
+/* Decision 10 (owner, 2026-11-05): light theme, controls inside navy areas use the dark-theme ring. */
+html:not(.dark) :is(.pp-hdr, .pp-cta-navy, .pp-ask-card, .pp-foot) { --ring-in: #0B1424; --ring-out: #FFB48F; }
 .pp-diskswitch button:focus-visible { position: relative; z-index: 1; }
 
 /* ---------- header ---------- */
