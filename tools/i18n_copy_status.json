@@ -64,8 +64,8 @@
     "remote.intro.seeSteps": {
       "from": null,
       "to": "قدم‌ها را ببین",
-      "status": "draft",
-      "note": "Task 8: new outline button in the navy intro panel that scrolls to the steps (spec C8, listed in spec 17). A new Persian string: draft until the owner approves it."
+      "status": "approved",
+      "note": "Task 8: new outline button in the navy intro panel that scrolls to the steps (spec C8, listed in spec 17). A new Persian string: draft until the owner approves it. Approved by the owner 2026-11-11."
     }
   }
 }
