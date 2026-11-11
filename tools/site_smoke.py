@@ -1446,7 +1446,8 @@ P_HOOK = {("S-02", "P1"): ("global", "PoshtibanGuideKB"), ("S-03", "P1"): ("glob
 # Recorded as (k, n), Chromium 141, dev target, 2026-11-05 (task 2f). The partial group re-measures n and fails while one differs,
 # until k is re-recorded.
 # S-05 P2 recorded 2026-11-11 (task 15): i18n.js adds the popstate listener and one click listener per language button.
-P_K = {("S-04", "P2"): (2, 5), ("S-05", "P2"): (1, 3), ("S-08", "P2"): (1, 1), ("S-09", "P2"): (19, 38), ("S-09", "P3"): (61, 123)}
+# S-09 P2/P3 re-recorded 2026-11-11 for the app.js drift of tasks 9 and 13 (were (19, 38) and (61, 123)); 3 of 3 clean runs agree.
+P_K = {("S-04", "P2"): (2, 5), ("S-05", "P2"): (1, 3), ("S-08", "P2"): (1, 1), ("S-09", "P2"): (21, 42), ("S-09", "P3"): (64, 129)}
 P_K_PENDING = {}
 
 # The functional probes (section 13), in table order: id -> (widths, active from). None = active now.
