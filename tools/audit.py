@@ -2224,14 +2224,19 @@ async def main():
         check((not rm["js"]) and rm["op"] > 0.9, "D-02ب  کاهش حرکت: هیچ محتوایی پنهان نمی‌شود", f"{rm}")
 
         # D-09 — every presence dot follows the same state (green / red / grey).
+        DOT_IDS = ['shopHoursStatusDot', 'stripPresenceDot', 'drawerPresenceDot', 'footerPresenceDot']
         dots = await pg.evaluate("""() => {
             const ids = ['shopHoursStatusDot', 'stripPresenceDot', 'drawerPresenceDot', 'footerPresenceDot'];
             const snap = () => ids.map(id => { const e = document.getElementById(id); return [e.dataset.state, getComputedStyle(e).backgroundColor]; });
             setPresenceOnline(0); const off = snap(); setPresenceOnline(2); const on = snap(); setPresenceOnline(null); const unk = snap();
-            return { off, on, unk };
+            const probe = document.createElement('i'); probe.style.background = 'var(--online-tile-dot)'; document.body.append(probe);
+            const tileDot = getComputedStyle(probe).backgroundColor; probe.remove();
+            return { off, on, unk, tileDot };
         }""")
+        # C9 (owner, 2026-11-05): the dot on the green status tile uses --online-tile-dot (#15804C in light) for 3:1 contrast.
+        on_ok = lambda i, c: c == (dots["tileDot"] if DOT_IDS[i] == "stripPresenceDot" else "rgb(61, 220, 151)")
         check(all(s == "offline" and c == "rgb(229, 72, 77)" for s, c in dots["off"])
-              and all(s == "online" and c == "rgb(61, 220, 151)" for s, c in dots["on"])
+              and all(s == "online" and on_ok(i, c) for i, (s, c) in enumerate(dots["on"]))
               and all(s == "unknown" and c == "rgb(154, 166, 188)" for s, c in dots["unk"]),
               "D-09  همهٔ نقطه‌های وضعیت (هدر، نوار وضعیت، منو، فوتر) هماهنگ‌اند: سبز، قرمز، خاکستری", f"{dots}")
         src_dots = source_text()
