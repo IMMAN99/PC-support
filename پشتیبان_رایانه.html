@@ -904,9 +904,9 @@
     <div class="pp-tabpanel-head"><b>هارد معمولی، SSD یا NVMe؛ چقدر فرق دارند؟</b><p>ببین اگر هارد قدیمی را با SSD عوض کنی، سیستمت چقدر سریع‌تر می‌شود. عددها نمونه‌اند و سرعت واقعی به مدل قطعه و سیستمت بستگی دارد.</p></div>
 
     <!-- SSD Comparison Controls -->
-    <div class="bg-white dark:bg-brand-darkCard rounded-[28px] p-6 sm:p-8 border border-black/[0.08] dark:border-white/[0.08] shadow-sm rise bench-card">
-      <div class="flex justify-center mb-8">
-        <div class="pp-diskswitch inline-flex p-1 rounded-full bg-brand-lightGray dark:bg-neutral-800 border border-black/[0.06] dark:border-white/[0.06]">
+    <div class="pp-tool rise bench-card">
+      <div class="pp-tool-top">
+        <div class="pp-diskswitch">
           <button data-onclick="setStorageBenchmark('hdd')" id="benchBtnHdd" class="px-4 py-1.5 rounded-full text-xs font-bold transition text-brand-gray hover:text-brand-dark dark:hover:text-white">
             هارد مکانیکی (HDD)
           </button>
@@ -920,39 +920,39 @@
       </div>
 
       <!-- Speed Meters Grid -->
-      <div class="grid grid-cols-1 sm:grid-cols-3 gap-6 text-center">
+      <div class="pp-meters">
         
-        <div class="p-5 rounded-2xl bg-brand-lightGray dark:bg-[#1c1c1e] border border-black/[0.04] dark:border-white/[0.04]">
-          <span class="text-[11px] text-brand-gray font-medium">زمان بوت ویندوز ۱۱</span>
-          <div class="text-3xl font-black mt-2 text-brand-dark dark:text-white font-mono" id="benchBootTime">
+        <div class="pp-meter">
+          <span class="pp-meter-label">زمان بوت ویندوز ۱۱</span>
+          <div class="pp-meter-val" id="benchBootTime">
             ۷ ثانیه
           </div>
-          <div class="w-full bg-black/10 dark:bg-white/10 h-1.5 rounded-full mt-3 overflow-hidden">
-            <div id="benchBootBar" class="h-full bg-emerald-500 rounded-full transition-all duration-500 bench-bar" style="width: 92%"></div>
+          <div class="pp-bar">
+            <div id="benchBootBar" class="bench-bar" style="width: 92%"></div>
           </div>
-          <span id="benchBootDiff" class="text-[10px] text-emerald-500 font-bold block mt-2">حدود ۸ برابر سریع‌تر از هارد معمولی</span>
+          <span id="benchBootDiff" class="pp-meter-diff">حدود ۸ برابر سریع‌تر از هارد معمولی</span>
         </div>
 
-        <div class="p-5 rounded-2xl bg-brand-lightGray dark:bg-[#1c1c1e] border border-black/[0.04] dark:border-white/[0.04]">
-          <span class="text-[11px] text-brand-gray font-medium">اجرای فتوشاپ و پریمیر</span>
-          <div class="text-3xl font-black mt-2 text-brand-dark dark:text-white font-mono" id="benchAppTime">
+        <div class="pp-meter">
+          <span class="pp-meter-label">اجرای فتوشاپ و پریمیر</span>
+          <div class="pp-meter-val" id="benchAppTime">
             ۲.۴ ثانیه
           </div>
-          <div class="w-full bg-black/10 dark:bg-white/10 h-1.5 rounded-full mt-3 overflow-hidden">
-            <div id="benchAppBar" class="h-full bg-brand-blue rounded-full transition-all duration-500 bench-bar" style="width: 90%"></div>
+          <div class="pp-bar">
+            <div id="benchAppBar" class="bench-bar" style="width: 90%"></div>
           </div>
-          <span id="benchAppDiff" class="text-[10px] text-brand-blue font-bold block mt-2">حدود ۸ برابر سریع‌تر</span>
+          <span id="benchAppDiff" class="pp-meter-diff">حدود ۸ برابر سریع‌تر</span>
         </div>
 
-        <div class="p-5 rounded-2xl bg-brand-lightGray dark:bg-[#1c1c1e] border border-black/[0.04] dark:border-white/[0.04]">
-          <span class="text-[11px] text-brand-gray font-medium">سرعت خواندن متوالی</span>
-          <div class="text-3xl font-black mt-2 text-brand-dark dark:text-white font-mono" id="benchReadSpeed">
+        <div class="pp-meter">
+          <span class="pp-meter-label">سرعت خواندن متوالی</span>
+          <div class="pp-meter-val" id="benchReadSpeed">
             ۵,۰۰۰ MB/s
           </div>
-          <div class="w-full bg-black/10 dark:bg-white/10 h-1.5 rounded-full mt-3 overflow-hidden">
-            <div id="benchReadBar" class="h-full bg-purple-500 rounded-full transition-all duration-500 bench-bar" style="width: 95%"></div>
+          <div class="pp-bar">
+            <div id="benchReadBar" class="bench-bar" style="width: 95%"></div>
           </div>
-          <span id="benchReadDiff" class="text-[10px] text-purple-500 font-bold block mt-2">حدود ۴۵ برابر سریع‌تر</span>
+          <span id="benchReadDiff" class="pp-meter-diff">حدود ۴۵ برابر سریع‌تر</span>
         </div>
 
       </div>
@@ -969,85 +969,85 @@
         <div class="pp-fact"><span class="pp-fact-ic" aria-hidden="true"><svg viewBox="0 0 24 24"><use href="#ic-alert"/></svg></span><div><b>یک قطعهٔ ضعیف کل سیستم را کند می‌کند</b><span>سازگاری قطعه با سیستمت را کارشناس بعد از بررسی می‌گوید.</span></div></div>
       </div>
 
-      <div class="bg-white dark:bg-brand-darkCard rounded-[28px] p-6 sm:p-8 border border-black/[0.08] dark:border-white/[0.08] shadow-sm rise">
+      <div class="pp-tool rise">
         
         <!-- Selectors: Modern Frosted Glass Custom Dropdowns -->
-        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-8">
+        <div class="pp-sim-fields">
           
           <!-- CPU Dropdown -->
-          <div class="relative" id="customDropCpuContainer">
-            <label class="block text-xs font-bold text-brand-dark dark:text-white mb-2">نوع پردازنده (CPU):</label>
+          <div class="pp-drop" id="customDropCpuContainer">
+            <label class="pp-field-label">نوع پردازنده (CPU):</label>
             <input type="hidden" id="simCpu" value="mid">
-            <button type="button" data-onclick="toggleCustomDropdown('cpu')" id="simCpu-trigger" aria-haspopup="listbox" aria-expanded="false" class="w-full flex items-center justify-between bg-brand-lightGray dark:bg-[#1c1c1e] hover:bg-black/5 dark:hover:bg-white/5 border border-black/[0.08] dark:border-white/[0.08] rounded-xl px-3.5 py-2.5 text-xs text-brand-dark dark:text-white font-medium transition focus:outline-none focus:ring-2 focus:ring-brand-blue/40 shadow-sm">
+            <button type="button" data-onclick="toggleCustomDropdown('cpu')" id="simCpu-trigger" aria-haspopup="listbox" aria-expanded="false" class="pp-drop-btn">
               <span id="simCpu-label">نسل ۸ تا ۱۱ اینتل / AMD Ryzen 3000</span>
-              <svg id="simCpu-arrow" class="w-4 h-4 text-brand-gray transition-transform duration-200" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <svg id="simCpu-arrow" class="pp-drop-arrow transition-transform duration-200" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path>
               </svg>
             </button>
-            <div id="simCpu-menu" class="hidden absolute left-0 right-0 top-full mt-1.5 z-40 bg-white/95 dark:bg-[#1c1c1e]/95 backdrop-blur-xl border border-black/[0.08] dark:border-white/[0.1] rounded-2xl shadow-xl p-1.5 space-y-1 transition-all">
+            <div id="simCpu-menu" class="hidden pp-drop-menu">
               <button type="button" data-onclick="selectCustomDropdownOption('cpu', 'old', 'نسل ۴ تا ۷ اینتل / قدیمی')" class="simCpu-opt w-full text-right px-3 py-2 rounded-xl text-xs text-brand-dark dark:text-white hover:bg-brand-blue/10 hover:text-brand-blue transition flex items-center justify-between" data-value="old">
                 <span>نسل ۴ تا ۷ اینتل / قدیمی</span>
-                <span class="check-icon hidden text-brand-blue font-bold">✓</span>
+                <span class="check-icon hidden">✓</span>
               </button>
               <button type="button" data-onclick="selectCustomDropdownOption('cpu', 'mid', 'نسل ۸ تا ۱۱ اینتل / AMD Ryzen 3000')" class="simCpu-opt w-full text-right px-3 py-2 rounded-xl text-xs text-brand-dark dark:text-white bg-brand-blue/10 text-brand-blue font-bold transition flex items-center justify-between" data-value="mid">
                 <span>نسل ۸ تا ۱۱ اینتل / AMD Ryzen 3000</span>
-                <span class="check-icon text-brand-blue font-bold">✓</span>
+                <span class="check-icon">✓</span>
               </button>
               <button type="button" data-onclick="selectCustomDropdownOption('cpu', 'new', 'نسل ۱۲ به بعد / Ryzen 5000+')" class="simCpu-opt w-full text-right px-3 py-2 rounded-xl text-xs text-brand-dark dark:text-white hover:bg-brand-blue/10 hover:text-brand-blue transition flex items-center justify-between" data-value="new">
                 <span>نسل ۱۲ به بعد / Ryzen 5000+</span>
-                <span class="check-icon hidden text-brand-blue font-bold">✓</span>
+                <span class="check-icon hidden">✓</span>
               </button>
             </div>
           </div>
 
           <!-- RAM Dropdown -->
-          <div class="relative" id="customDropRamContainer">
-            <label class="block text-xs font-bold text-brand-dark dark:text-white mb-2">حافظه رم (RAM):</label>
+          <div class="pp-drop" id="customDropRamContainer">
+            <label class="pp-field-label">حافظه رم (RAM):</label>
             <input type="hidden" id="simRam" value="8">
-            <button type="button" data-onclick="toggleCustomDropdown('ram')" id="simRam-trigger" aria-haspopup="listbox" aria-expanded="false" class="w-full flex items-center justify-between bg-brand-lightGray dark:bg-[#1c1c1e] hover:bg-black/5 dark:hover:bg-white/5 border border-black/[0.08] dark:border-white/[0.08] rounded-xl px-3.5 py-2.5 text-xs text-brand-dark dark:text-white font-medium transition focus:outline-none focus:ring-2 focus:ring-brand-blue/40 shadow-sm">
+            <button type="button" data-onclick="toggleCustomDropdown('ram')" id="simRam-trigger" aria-haspopup="listbox" aria-expanded="false" class="pp-drop-btn">
               <span id="simRam-label">۸ گیگابایت (معمولی)</span>
-              <svg id="simRam-arrow" class="w-4 h-4 text-brand-gray transition-transform duration-200" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <svg id="simRam-arrow" class="pp-drop-arrow transition-transform duration-200" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path>
               </svg>
             </button>
-            <div id="simRam-menu" class="hidden absolute left-0 right-0 top-full mt-1.5 z-40 bg-white/95 dark:bg-[#1c1c1e]/95 backdrop-blur-xl border border-black/[0.08] dark:border-white/[0.1] rounded-2xl shadow-xl p-1.5 space-y-1 transition-all">
+            <div id="simRam-menu" class="hidden pp-drop-menu">
               <button type="button" data-onclick="selectCustomDropdownOption('ram', '4', '۴ گیگابایت (محدود)')" class="simRam-opt w-full text-right px-3 py-2 rounded-xl text-xs text-brand-dark dark:text-white hover:bg-brand-blue/10 hover:text-brand-blue transition flex items-center justify-between" data-value="4">
                 <span>۴ گیگابایت (محدود)</span>
-                <span class="check-icon hidden text-brand-blue font-bold">✓</span>
+                <span class="check-icon hidden">✓</span>
               </button>
               <button type="button" data-onclick="selectCustomDropdownOption('ram', '8', '۸ گیگابایت (معمولی)')" class="simRam-opt w-full text-right px-3 py-2 rounded-xl text-xs text-brand-dark dark:text-white bg-brand-blue/10 text-brand-blue font-bold transition flex items-center justify-between" data-value="8">
                 <span>۸ گیگابایت (معمولی)</span>
-                <span class="check-icon text-brand-blue font-bold">✓</span>
+                <span class="check-icon">✓</span>
               </button>
               <button type="button" data-onclick="selectCustomDropdownOption('ram', '16', '۱۶ گیگابایت یا بیشتر (ایده‌آل)')" class="simRam-opt w-full text-right px-3 py-2 rounded-xl text-xs text-brand-dark dark:text-white hover:bg-brand-blue/10 hover:text-brand-blue transition flex items-center justify-between" data-value="16">
                 <span>۱۶ گیگابایت یا بیشتر (ایده‌آل)</span>
-                <span class="check-icon hidden text-brand-blue font-bold">✓</span>
+                <span class="check-icon hidden">✓</span>
               </button>
             </div>
           </div>
 
           <!-- Storage Dropdown -->
-          <div class="relative" id="customDropStorageContainer">
-            <label class="block text-xs font-bold text-brand-dark dark:text-white mb-2">نوع هارد:</label>
+          <div class="pp-drop" id="customDropStorageContainer">
+            <label class="pp-field-label">نوع هارد:</label>
             <input type="hidden" id="simStorage" value="hdd">
-            <button type="button" data-onclick="toggleCustomDropdown('storage')" id="simStorage-trigger" aria-haspopup="listbox" aria-expanded="false" class="w-full flex items-center justify-between bg-brand-lightGray dark:bg-[#1c1c1e] hover:bg-black/5 dark:hover:bg-white/5 border border-black/[0.08] dark:border-white/[0.08] rounded-xl px-3.5 py-2.5 text-xs text-brand-dark dark:text-white font-medium transition focus:outline-none focus:ring-2 focus:ring-brand-blue/40 shadow-sm">
+            <button type="button" data-onclick="toggleCustomDropdown('storage')" id="simStorage-trigger" aria-haspopup="listbox" aria-expanded="false" class="pp-drop-btn">
               <span id="simStorage-label">هارد دیسک مکانیکی معمولی (HDD)</span>
-              <svg id="simStorage-arrow" class="w-4 h-4 text-brand-gray transition-transform duration-200" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <svg id="simStorage-arrow" class="pp-drop-arrow transition-transform duration-200" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path>
               </svg>
             </button>
-            <div id="simStorage-menu" class="hidden absolute left-0 right-0 top-full mt-1.5 z-40 bg-white/95 dark:bg-[#1c1c1e]/95 backdrop-blur-xl border border-black/[0.08] dark:border-white/[0.1] rounded-2xl shadow-xl p-1.5 space-y-1 transition-all">
+            <div id="simStorage-menu" class="hidden pp-drop-menu">
               <button type="button" data-onclick="selectCustomDropdownOption('storage', 'hdd', 'هارد دیسک مکانیکی معمولی (HDD)')" class="simStorage-opt w-full text-right px-3 py-2 rounded-xl text-xs text-brand-dark dark:text-white bg-brand-blue/10 text-brand-blue font-bold transition flex items-center justify-between" data-value="hdd">
                 <span>هارد دیسک مکانیکی معمولی (HDD)</span>
-                <span class="check-icon text-brand-blue font-bold">✓</span>
+                <span class="check-icon">✓</span>
               </button>
               <button type="button" data-onclick="selectCustomDropdownOption('storage', 'sata', 'حافظه اس‌اس‌دی ساتا (SATA SSD)')" class="simStorage-opt w-full text-right px-3 py-2 rounded-xl text-xs text-brand-dark dark:text-white hover:bg-brand-blue/10 hover:text-brand-blue transition flex items-center justify-between" data-value="sata">
                 <span>حافظه اس‌اس‌دی ساتا (SATA SSD)</span>
-                <span class="check-icon hidden text-brand-blue font-bold">✓</span>
+                <span class="check-icon hidden">✓</span>
               </button>
               <button type="button" data-onclick="selectCustomDropdownOption('storage', 'nvme', 'اس‌اس‌دی فوق‌سریع NVMe M.2')" class="simStorage-opt w-full text-right px-3 py-2 rounded-xl text-xs text-brand-dark dark:text-white hover:bg-brand-blue/10 hover:text-brand-blue transition flex items-center justify-between" data-value="nvme">
                 <span>اس‌اس‌دی فوق‌سریع NVMe M.2</span>
-                <span class="check-icon hidden text-brand-blue font-bold">✓</span>
+                <span class="check-icon hidden">✓</span>
               </button>
             </div>
           </div>
@@ -1055,23 +1055,23 @@
         </div>
 
         <!-- Simulator Gauge Display -->
-        <div class="bg-brand-lightGray dark:bg-[#161617] rounded-2xl p-6 border border-black/[0.06] dark:border-white/[0.08] flex flex-col sm:flex-row items-center justify-between gap-6">
-          <div class="flex items-center gap-4">
-            <div class="text-3xl sm:text-4xl font-black text-amber-500" id="simScoreVal">
+        <div class="pp-gauge">
+          <div class="pp-gauge-main">
+            <div class="pp-gauge-score" id="simScoreVal">
               ۳۰٪
             </div>
             <div>
               <span id="simStatusPill" class="text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-amber-500/10 text-amber-500 mb-1 inline-block">امتیاز تقریبی سیستم</span>
-              <h3 id="simBottleneckTitle" class="text-sm font-bold text-brand-dark dark:text-white">هارد مکانیکی احتمالاً سیستمت را کند کرده</h3>
-              <p id="simBottleneckDesc" class="text-xs text-brand-gray mt-0.5">با عوض کردن هارد مکانیکی با SSD، معمولاً بالا آمدن ویندوز و باز شدن برنامه‌ها خیلی سریع‌تر می‌شود.</p>
+              <h3 id="simBottleneckTitle" class="pp-gauge-title">هارد مکانیکی احتمالاً سیستمت را کند کرده</h3>
+              <p id="simBottleneckDesc" class="pp-gauge-desc">با عوض کردن هارد مکانیکی با SSD، معمولاً بالا آمدن ویندوز و باز شدن برنامه‌ها خیلی سریع‌تر می‌شود.</p>
             </div>
           </div>
-          <div class="shrink-0 flex flex-col items-center sm:items-end gap-2 border-t sm:border-t-0 sm:border-r border-black/[0.06] dark:border-white/[0.08] pt-4 sm:pt-0 sm:pr-6">
+          <div class="pp-gauge-up">
             <div>
-              <span id="simUpgradeLabel" class="text-[11px] text-brand-gray block text-center sm:text-left">اگر این قطعه را ارتقا بدهی، تقریباً:</span>
-              <b id="simUpgradeProjectedScore" class="text-xl font-black text-brand-blue">۷۵٪</b>
+              <span id="simUpgradeLabel" class="pp-gauge-uplabel">اگر این قطعه را ارتقا بدهی، تقریباً:</span>
+              <b id="simUpgradeProjectedScore" class="pp-gauge-upval">۷۵٪</b>
             </div>
-            <button data-onclick="askAiAboutBottleneck()" class="mt-1 px-3 py-1 rounded-full bg-purple-500/10 hover:bg-purple-500/20 text-purple-600 dark:text-purple-400 text-[11px] font-bold transition flex items-center gap-1 border border-purple-500/20">
+            <button data-onclick="askAiAboutBottleneck()" class="pp-btn-ghost pp-gauge-ask">
               <span>✦ دربارهٔ ارتقا از راهنما بپرس</span>
             </button>
           </div>

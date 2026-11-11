@@ -475,7 +475,7 @@ html.dark .dark\:bg-\[\#111112\], html.dark .dark\:bg-brand-darkCanvas { backgro
 /* A-2 + D-3: tool colours on the palette, every text ≥ 4.5:1; green stays for "online" only */
 #benchBootBar, #benchAppBar { background-color: var(--orange); }
 #benchReadBar { background-color: var(--accent); }
-#benchBootDiff, #benchAppDiff, #benchReadDiff { color: var(--accent); }
+#benchBootDiff, #benchAppDiff, #benchReadDiff { color: var(--peach-ink); }   /* on the raised tile: --accent is 4.44:1 there, --peach-ink is above 4.5:1 */
 #simScoreVal { color: var(--ink); }
 #simStatusPill { background-color: var(--peach) !important; color: var(--peach-ink) !important; }
 #remoteModalPresence.text-emerald-600 { color: var(--green-ink); }
@@ -496,11 +496,51 @@ html.dark [role="dialog"] { --field-line: #6B7FA6; }
 html:root [role="dialog"] h3[tabindex="-1"]:focus-visible { outline: none !important; box-shadow: none; }   /* the title only marks where the window starts */
 [role="dialog"] button[aria-label="بستن"], #aiChatDrawer button[aria-label="تنظیمات کلید هوش مصنوعی"] { width: 44px; height: 44px; }
 
-/* D-4: disk switch — 44 px buttons; stacked on phones */
-.pp-diskswitch button { min-height: 44px; }
+/* ---------- W2 task 10: slow PC tools (Direction D: cards 24 px, pills, no shadow except the open menus).
+   The JS rewrites className on the disk buttons and the menu options, so those are styled by id, not by class. ---------- */
+.pp-tool { padding: 24px; border-radius: 24px; background: var(--surface); color: var(--ink); border: 1px solid var(--edge); }
+@media (min-width: 640px) { .pp-tool { padding: 32px; } }
+.pp-tool-top { display: flex; justify-content: center; margin-bottom: 28px; }
+.pp-diskswitch { display: inline-flex; padding: 8px; gap: 12px; border-radius: 999px; background: var(--raised); border: 1px solid var(--edge); }
+.pp-diskswitch button { min-height: 44px; padding: 8px 18px; border-radius: 999px; border: 0; background: transparent; color: var(--ink); font: inherit; font-size: 14px; font-weight: 700; box-shadow: none; cursor: pointer; }
+.pp-diskswitch button:hover { background: var(--blue2); color: var(--ink); }
+.pp-diskswitch button.text-brand-blue { background: var(--on-bg); color: var(--on-ink); box-shadow: none; }
+.pp-meters { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); gap: 16px; text-align: center; }
+.pp-meter { padding: 20px; border-radius: 24px; background: var(--raised); display: flex; flex-direction: column; gap: 6px; }
+.pp-meter-label { font-size: 14px; color: var(--muted); font-weight: 600; }
+.pp-meter-val { font-size: 30px; font-weight: 800; line-height: 1.3; color: var(--ink); }
+.pp-bar { height: 8px; border-radius: 999px; background: var(--edge); overflow: hidden; margin-top: 4px; }
+.pp-bar .bench-bar { height: 100%; border-radius: 999px; transition: width .5s ease-out; }
+.pp-meter-diff { font-size: 14px; font-weight: 700; display: block; margin-top: 4px; }
+.pp-sim-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); gap: 16px; margin-bottom: 28px; }
+.pp-field-label { display: block; font-size: 14px; font-weight: 700; color: var(--ink); margin-bottom: 8px; }
+.pp-drop { position: relative; }
+.pp-drop-btn { width: 100%; min-height: 48px; display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 16px; border-radius: 12px;   /* = the remote form menu (rounded-xl); audit:R2-08 compares the two */  border: 2px solid var(--outline); background: var(--surface); color: var(--ink); font: inherit; font-size: 15px; font-weight: 600; text-align: start; cursor: pointer; box-shadow: none; }
+.pp-drop-btn:hover { background: var(--blue2); }
+.pp-drop-arrow { width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor; color: var(--muted); }
+.pp-drop-menu { position: absolute; inset-inline: 0; top: 100%; margin-top: 6px; z-index: 40; padding: 6px; border-radius: 20px; background: var(--surface); border: 1px solid var(--edge); box-shadow: 0 18px 40px -20px var(--shadow); display: flex; flex-direction: column; gap: 2px; }
+.pp-drop-menu.hidden { display: none; }
+#slow-pc :is(#simCpu-menu, #simRam-menu, #simStorage-menu) button { min-height: 44px; padding: 8px 14px; border-radius: 14px; border: 0; background: transparent; color: var(--ink); font: inherit; font-size: 15px; font-weight: 500; text-align: start; cursor: pointer; }
+#slow-pc :is(#simCpu-menu, #simRam-menu, #simStorage-menu) button:hover { background: var(--blue2); color: var(--ink); }
+#slow-pc :is(#simCpu-menu, #simRam-menu, #simStorage-menu) button.font-bold { background: var(--raised); color: var(--ink); font-weight: 800; }
+#slow-pc :is(#simCpu-menu, #simRam-menu, #simStorage-menu) .check-icon { color: var(--peach-ink); font-weight: 800; }
+.pp-gauge { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 20px; padding: 24px; border-radius: 24px; background: var(--raised); }
+.pp-gauge-main { display: flex; align-items: center; gap: 16px; min-width: 0; flex: 1 1 320px; }
+.pp-gauge-score { font-size: 40px; font-weight: 800; line-height: 1.2; flex: none; }
+#simStatusPill { border-radius: 999px; font-size: 13px; padding: 2px 12px; }
+.pp-gauge-title { margin: 0; font-size: 17px; font-weight: 800; color: var(--ink); }
+.pp-gauge-desc { margin: 4px 0 0; font-size: 15px; line-height: 1.8; color: var(--muted); }
+.pp-gauge-up { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; padding-inline-start: 24px; border-inline-start: 1px solid var(--edge); flex: none; }
+.pp-gauge-uplabel { display: block; font-size: 14px; color: var(--muted); }
+.pp-gauge-upval { font-size: 24px; font-weight: 800; color: var(--peach-ink); }
+.pp-gauge-ask.pp-gauge-ask { min-height: 44px; padding: 8px 18px; border-radius: 999px; font-size: 14px; }
+@media (max-width: 640px) {
+  .pp-gauge-up { width: 100%; align-items: center; padding-inline-start: 0; border-inline-start: 0; padding-top: 16px; border-top: 1px solid var(--edge); }
+  .pp-gauge-main { flex-basis: 100%; }
+}
 @media (max-width: 520px) {
-  .pp-diskswitch { display: flex; flex-direction: column; width: 100%; border-radius: 18px; }
-  .pp-diskswitch button { width: 100%; border-radius: 14px; }
+  .pp-diskswitch { display: flex; flex-direction: column; width: 100%; border-radius: 24px; }
+  .pp-diskswitch button { width: 100%; }
 }
 
 /* ---------- motion (all of it stops with reduced-motion) ---------- */
