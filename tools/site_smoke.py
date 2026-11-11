@@ -29,7 +29,7 @@ VIEWPORT_H = {320: 700, 375: 800, 768: 1024, 1024: 800, 1280: 800, 1440: 900}
 MATRIX_WIDTHS = (320, 375, 768, 1024, 1280, 1440)
 HEADER_WIDTHS = (320, 360, 375)
 GROUP_NAMES = ("matrix", "focus", "visibility", "header", "zoom", "lang", "loader", "probes", "blocked", "partial",
-               "recovery", "layers", "hero", "tiles", "tabs", "remote", "ai", "perf", "links")
+               "recovery", "layers", "hero", "tiles", "tabs", "remote", "ai", "plans", "perf", "links")
 
 # ----------------------------------------------------------------------------------------------- health
 CATEGORIES = ("pageerror", "onerror", "console_error", "console_warning", "requestfailed", "http", "missing_asset", "unhandledrejection")
@@ -2810,6 +2810,34 @@ def run_remote(ctx):
             _hero_case(ctx, "remote_drawing_phone_cap", remote_drawing_phone_cap, 375)]
 
 
+# ----------------------------------------------------------------------------------------------- plans and pricing (task 11)
+# Every price, pack and plan text equals the baseline (own text of each element, as the audit extracts it); the calculator answers as before.
+PLANS_TEXT_JS = r"""() => { const out = [];
+  document.querySelectorAll('#plans, #plans *:not(#creditCalcOut)').forEach(e => { const t = [...e.childNodes].filter(n => n.nodeType === 3).map(n => n.textContent).join('').replace(/\s+/g, ' ').trim(); if (t) out.push(t); });
+  return out; }"""
+CALC_JS = "() => { const o = document.getElementById('creditCalcOut'); return [o.textContent, o.dataset.state]; }"
+# reference outputs of the calculator at BASE 16fcee1 (inputs ۱۲۰, 120, 0, abc)
+CALC_REF = {"۱۲۰": ["۸۴۰٬۰۰۰ تومان", "ok"], "120": ["۸۴۰٬۰۰۰ تومان", "ok"], "0": ["عددی بین ۳۰ و ۳٬۰۰۰ بنویس", "error"], "abc": ["عددی بین ۳۰ و ۳٬۰۰۰ بنویس", "error"]}
+
+
+def plans_prices_unchanged(page):
+    from collections import Counter
+    base = json.loads((ROOT / "tools/fixtures/w2_fa_baseline.json").read_text(encoding="utf-8"))["html"]
+    want = Counter(re.sub(r"\s+", " ", e["text"]).strip() for e in base if e["selector"].split(" ")[0] in ("#plans", "#plansTitle", "#priceJobs", "#pricePacks", "#pricePlans"))
+    have = Counter(page.evaluate(PLANS_TEXT_JS))
+    miss, extra = list((want - have).elements()), list((have - want).elements())
+    got = {}
+    for v in CALC_REF:
+        page.fill("#creditCalcInput", v); got[v] = page.evaluate(CALC_JS)
+    page.fill("#creditCalcInput", "۱۲۰")
+    return {"texts_equal_baseline": _ck(not miss and not extra and sum(want.values()) > 60, f"{sum(want.values())} baseline texts; missing {miss[:3]}, extra {extra[:3]}"),
+            "calculator_outputs": _ck(got == CALC_REF, f"{got}")}
+
+
+def run_plans(ctx):
+    return [_hero_case(ctx, "prices_unchanged", plans_prices_unchanged), _hero_case(ctx, "prices_unchanged_375", plans_prices_unchanged, 375)]
+
+
 # ----------------------------------------------------------------------------------------------- AI tool and drawer (task 9, spec 4, 5.5)
 # The drawer sits on the inline-start side: right in Persian, left in English. Open, its start edge touches the viewport edge; closed,
 # it is fully off-screen on that side. The English case forces dir="ltr" on <html> until task 16 ships the English interface.
@@ -2897,7 +2925,7 @@ def run_ai(ctx):
 GROUPS = {name: None for name in GROUP_NAMES}      # None = not built yet (later tasks)
 NARROWABLE = {"focus", "visibility", "probes", "blocked", "partial", "recovery"}
 GROUPS.update({"matrix": run_matrix, "focus": run_focus, "visibility": run_visibility, "header": run_header, "zoom": run_zoom, "perf": run_perf,
-               "probes": run_probes, "hero": run_hero, "tiles": run_tiles, "tabs": run_tabs, "remote": run_remote, "ai": run_ai, "blocked": run_blocked, "partial": run_partial, "recovery": run_recovery})
+               "probes": run_probes, "hero": run_hero, "tiles": run_tiles, "tabs": run_tabs, "remote": run_remote, "ai": run_ai, "plans": run_plans, "blocked": run_blocked, "partial": run_partial, "recovery": run_recovery})
 
 
 def main():
