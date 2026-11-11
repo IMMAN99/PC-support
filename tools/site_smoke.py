@@ -3399,7 +3399,9 @@ def run_ai(ctx):
 # the keys come later). The browser I tests (5.7 "Where each I test runs") inject a minimal queueing stand-in for task 16's boot stub
 # where a scenario needs one; I-01, I-02, I-12 test that stub itself and I-17 its loader, so they are not applicable until task 16.
 I18N_SRC = "assets/js/site/i18n.js"
-LANG_EN = {"w2.fixture": "FIXTURE TITLE"}
+LANG_EN = {"w2.fixture": "FIXTURE TITLE", "meta.title": "FIXTURE PAGE TITLE", "meta.description": "FIXTURE DESCRIPTION"}
+FA_TITLE = re.search(r"<title>(.*?)</title>", SOURCE_HTML.read_text(encoding="utf-8")).group(1)
+FA_DESC = re.search(r'<meta name="description" content="([^"]*)"', SOURCE_HTML.read_text(encoding="utf-8")).group(1)
 LANG_STUB = "window.PoshtibanI18n = {_stub: true, _q: %s, register(l, t) { this._q.push({lang: l, table: t}); }, t: () => '', shown: () => 'fa'};"
 LANG_STUB_EN = LANG_STUB % json.dumps([{"lang": "en", "table": LANG_EN}])
 LANG_STUB_BROKEN = ("window.__w2got = []; window.PoshtibanI18n = {_stub: true, get _q() { throw new Error('w2-inject:_q'); },"
@@ -3422,7 +3424,7 @@ LANG_FIXTURE = """(en) => { const p = document.createElement('p'); p.id = 'w2Lan
   p.textContent = 'متن آزمون'; document.body.appendChild(p); if (en) PoshtibanI18n.register('en', en); }"""
 LANG_STATE = """() => ({lang: document.documentElement.lang, dir: document.documentElement.dir, shown: window.PoshtibanI18n && PoshtibanI18n.shown(),
   url: location.search + location.hash, fixture: (document.getElementById('w2LangFixture') || {}).textContent, focus: __w2fp.focusId(),
-  og: document.querySelector('meta[property="og:locale"]').content, engine: !!(window.PoshtibanI18n && PoshtibanI18n._engine),
+  og: document.querySelector('meta[property="og:locale"]').content, title: document.title, desc: document.querySelector('meta[name="description"]').content, engine: !!(window.PoshtibanI18n && PoshtibanI18n._engine),
   stub: !!(window.PoshtibanI18n && PoshtibanI18n._stub), disabled: ['langToggleBtn', 'mobileLangBtn'].map(i => document.getElementById(i).disabled)})"""
 
 
@@ -3445,7 +3447,8 @@ def _lang_switch(page, want, url=True):
     page.focus("#langToggleBtn"); page.keyboard.press("Enter")
     st = page.evaluate(LANG_STATE)
     ok = st["shown"] == want and st["lang"] == want and st["dir"] == ("ltr" if want == "en" else "rtl") and st["og"] == ("en_US" if want == "en" else "fa_IR") \
-        and st["fixture"] == ("FIXTURE TITLE" if want == "en" else "متن آزمون") and st["focus"] == "langToggleBtn" and (not url or ("lang=en" in st["url"]) == (want == "en"))
+        and st["fixture"] == ("FIXTURE TITLE" if want == "en" else "متن آزمون") \
+        and (st["title"], st["desc"]) == (("FIXTURE PAGE TITLE", "FIXTURE DESCRIPTION") if want == "en" else (FA_TITLE, FA_DESC)) and st["focus"] == "langToggleBtn" and (not url or ("lang=en" in st["url"]) == (want == "en"))
     return _ck(ok, str(st))
 
 
@@ -3681,7 +3684,6 @@ I_NEEDS_16 = {"I-01": "i18n.js blocked: Persian from task 16's boot stub t() and
               "I-02": "i18n.js throw-early: as I-01, needs task 16's boot stub",
               "I-12": "English visit with i18n.js throw-early: needs task 16's boot stub, loader and 3 s timer",
               "I-17": "takeover throws on an English visit: needs task 16's boot attempt, timer and loader (the takeover step adopts them)"}
-I_UNIT_ONLY = ("I-03", "I-04", "I-08", "I-09", "I-10")    # spec 5.7: unit tests only (tools/test_site_i18n.mjs)
 
 
 def run_lang(ctx):

@@ -136,6 +136,7 @@ def w2_used_keys():
     """(static keys from data-i18n / data-i18n-attr, script keys from t('…')). data-i18n-attr is read as `attr:key` pairs split on ; or ,"""
     html = w2_read(SOURCE_HTML) or ""
     static = set(re.findall(r'data-i18n="([^"]+)"', html))
+    static.update({"meta.title", "meta.description"})   # <title> and the meta description: i18n.js applies these two keys itself (task 15)
     for v in re.findall(r'data-i18n-attr="([^"]+)"', html):
         static.update(p.split(":", 1)[1].strip() for p in re.split(r"[;,]", v) if ":" in p)
     script = set()

@@ -45,14 +45,15 @@ export function loadI18n({ search = '', hash = '', stub, build, fail = {}, run =
   const make = (tag, attrs, text, parent) => new El(tag, attrs, text, parent, spy);
   const els = build ? build(make) : [];
   const og = make('meta', { property: 'og:locale', content: 'fa_IR' });
+  const desc = make('meta', { name: 'description', content: 'توضیح صفحه' });
   const buttons = { langToggleBtn: make('button', { id: 'langToggleBtn', disabled: '' }), mobileLangBtn: make('button', { id: 'mobileLangBtn', disabled: '' }) };
   if (fail.bind) for (const b of Object.values(buttons)) b.addEventListener = () => { throw new Error('test: bind'); };
   if (fail.enable) for (const b of Object.values(buttons)) b.removeAttribute = () => { throw new Error('test: enable'); };
   const documentElement = make('html', { lang: 'fa', dir: 'rtl' });
   const document = {
-    documentElement, readyState: 'complete', currentScript: null,
+    documentElement, readyState: 'complete', currentScript: null, title: 'عنوان صفحه',
     querySelectorAll: (sel) => (sel.includes('data-i18n') ? els.filter((e) => e.hasAttribute('data-i18n') || e.hasAttribute('data-i18n-attr')) : []),
-    querySelector: (sel) => (sel === 'meta[property="og:locale"]' ? og : null),
+    querySelector: (sel) => ({ 'meta[property="og:locale"]': og, 'meta[name="description"]': desc })[sel] || null,
     getElementById: (id) => buttons[id] || null,
     addEventListener() {},
   };
@@ -75,7 +76,7 @@ export function loadI18n({ search = '', hash = '', stub, build, fail = {}, run =
   const exec = (file = I18N) => vm.runInContext(fs.readFileSync(file, 'utf8'), context, { filename: file });   // throws ENOENT before task 15
   if (run) exec();
   const of = (kind) => logs.filter(([k]) => k === kind).map(([, m]) => m);
-  return { window, document, location, history, els, og, buttons, spy, logs, of, run: exec, I: () => window.PoshtibanI18n };
+  return { window, document, location, history, els, og, desc, buttons, spy, logs, of, run: exec, I: () => window.PoshtibanI18n };
 }
 
 const noise = (of) => ({ warn: of('warn'), error: of('error') });
@@ -171,35 +172,33 @@ test('apply uses no innerHTML', () => {
   assert.equal(p.els[0].textContent, '<img src=x onerror=alert(1)>', 'translations are data (textContent)');
 });
 
-// Spec 5.6 U-01...U-18: [id, search, stored (consented; null = none), expected lang, expected normalized search]
+// Spec 5.6 U-01...U-18, literal: [id, search, stored (consented; null = none), URL lang (null = invalid/absent), result, normalized search]
 const U = [
-  ['U-01', '?lang=en&lang=fa', 'en', 'en', ''],
-  ['U-02', '?lang=fa&lang=en', null, 'fa', ''],
-  ['U-03', '?lang=en&lang=en', 'fa', 'en', '?lang=en'],
-  ['U-04', '?lang=fa&lang=fa', 'en', 'fa', '?lang=fa'],
-  ['U-05', '?lang=de', 'en', 'en', ''],
-  ['U-06', '?lang=', null, 'fa', ''],
-  ['U-07', '?lang=EN', null, 'fa', ''],
-  ['U-08', '?q=1&lang=en', null, 'en', '?q=1&lang=en'],
-  ['U-09', '?lang=de&q=1', null, 'fa', '?q=1'],
-  ['U-10', '?lang=de&q=1', 'en', 'en', '?q=1'],
-  ['U-11', '?lang=EN', 'en', 'en', ''],
-  ['U-12', '?lang=en&lang=fa', 'fa', 'fa', ''],
-  ['U-13', '?a=1&lang=en&b=2&lang=en', null, 'en', '?a=1&lang=en&b=2'],
-  ['U-14', '?lang=fa', 'en', 'fa', '?lang=fa'],
-  ['U-15', '?lang=en', null, 'en', '?lang=en'],
-  ['U-16', '?lang=invalid&lang=en', null, 'fa', ''],
-  ['U-17', '?lang=invalid&lang=en', 'en', 'en', ''],
-  ['U-18', '', null, 'fa', ''],
+  ['U-01', '?lang=en&lang=fa', 'en', null, 'en', ''],
+  ['U-02', '?lang=fa&lang=en', null, null, 'fa', ''],
+  ['U-03', '?lang=en&lang=en', 'fa', 'en', 'en', '?lang=en'],
+  ['U-04', '?lang=fa&lang=fa', 'en', 'fa', 'fa', '?lang=fa'],
+  ['U-05', '?lang=de', 'en', null, 'en', ''],
+  ['U-06', '?lang=', null, null, 'fa', ''],
+  ['U-07', '?lang=EN', null, null, 'fa', ''],
+  ['U-08', '?q=1&lang=en', null, 'en', 'en', '?q=1&lang=en'],
+  ['U-09', '?lang=de&q=1', null, null, 'fa', '?q=1'],
+  ['U-10', '?lang=de&q=1', 'en', null, 'en', '?q=1'],
+  ['U-11', '?lang=EN', 'en', null, 'en', ''],
+  ['U-12', '?lang=en&lang=fa', 'fa', null, 'fa', ''],
+  ['U-13', '?a=1&lang=en&b=2&lang=en', null, 'en', 'en', '?a=1&lang=en&b=2'],
+  ['U-14', '?lang=fa', 'en', 'fa', 'fa', '?lang=fa'],
+  ['U-15', '?lang=en', null, 'en', 'en', '?lang=en'],
+  ['U-16', '?lang=invalid&lang=en', null, null, 'fa', ''],
+  ['U-17', '?lang=invalid&lang=en', 'en', null, 'en', ''],
+  ['U-18', '', null, null, 'fa', ''],
 ];
 
 test('parseLangParam', async (t) => {
   const I = loadI18n().I();
-  for (const [id, search, stored, lang, normalized] of U) {
+  for (const [id, search, stored, urlLang, lang, normalized] of U) {
     await t.test(id, () => {
       const r = I.parseLangParam(search);
-      const valid = new URLSearchParams(search).getAll('lang');
-      const urlLang = valid.length && valid.every((v) => v === valid[0]) && ['fa', 'en'].includes(valid[0]) ? valid[0] : null;
       assert.deepEqual({ ...r }, { lang: urlLang, normalized });
       assert.equal(I.resolveLang({ search, prefs: stored !== null, stored }), lang);
     });
@@ -377,4 +376,56 @@ test('stage 3 steps are isolated (I-14, I-18, I-19, I-20, I-21 unit form)', asyn
       if (enabled) { p.buttons.langToggleBtn.click(); assert.equal(p.I().shown(), 'en', 'switching works'); }
     });
   }
+});
+
+test('apply switches title and meta description (5.6, 11)', () => {
+  const p = loadI18n();
+  const I = p.I();
+  I.register('en', { 'meta.title': 'Poshtiban PC', 'meta.description': 'Computer help' });
+  I.apply('en');
+  assert.equal(p.document.title, 'Poshtiban PC');
+  assert.equal(p.desc.getAttribute('content'), 'Computer help');
+  I.apply('fa');
+  assert.equal(p.document.title, 'عنوان صفحه', 'the Persian original comes back');
+  assert.equal(p.desc.getAttribute('content'), 'توضیح صفحه');
+  I.register('en', { 'meta.title': 'Only title' });
+  I.apply('en');
+  assert.equal(p.document.title, 'Only title');
+  assert.equal(p.desc.getAttribute('content'), 'توضیح صفحه', 'a missing en key falls back to Persian');
+  assert.deepEqual(noise(p.of), { warn: [], error: [] });
+});
+
+test('data-i18n-attr writes only allowed attributes', () => {
+  const p = loadI18n({ build: (make) => [make('a', { 'data-i18n-attr': 'href:k.href; onclick:k.on; title:k.title', href: '#x', onclick: '', title: 'عنوان' })] });
+  const I = p.I();
+  I.register('en', { 'k.href': 'javascript:alert(1)', 'k.on': 'alert(1)', 'k.title': 'Title' });
+  I.apply('en');
+  const [a] = p.els;
+  assert.equal(a.getAttribute('href'), '#x');
+  assert.equal(a.getAttribute('onclick'), '');
+  assert.equal(a.getAttribute('title'), 'Title');
+  I.apply('fa');
+  I.apply('en');
+  assert.deepEqual(p.of('warn'), ['i18n: attribute not allowed href', 'i18n: attribute not allowed onclick'], 'one warning per attribute name');
+});
+
+test("register('en') records document.currentScript", () => {
+  const p = loadI18n();
+  const I = p.I();
+  const script = { src: 'assets/i18n/en.js' };
+  p.document.currentScript = script;
+  I.register('en', { a: 'A' });
+  assert.equal(I._enScript(), script);
+  p.document.currentScript = null;
+  I.register('fa', { a: 'ا' });
+  assert.equal(I._enScript(), script, "only 'en' registrations are recorded");
+  const q = loadI18n({ stub: { _stub: true, _q: [{ lang: 'en', table: { a: 'A' }, script }] } });
+  assert.equal(q.I()._enScript(), script, 'adopted from the stub queue entry');
+});
+
+test('a throwing _engine getter ends as init failed, not a page error', () => {
+  const stub = { _stub: true, _q: [], get _engine() { throw new Error('test: _engine'); } };
+  const p = loadI18n({ stub });
+  assert.equal(p.I(), stub);
+  assert.deepEqual(p.of('error'), ['i18n: init failed']);
 });

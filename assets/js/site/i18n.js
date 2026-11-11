@@ -4,17 +4,17 @@
 (function () {
   'use strict';
   var w = window;
-  var prev = w.PoshtibanI18n;
-  if (prev && prev._engine === true) { console.warn('i18n: already initialised'); return; }
-  if (w.__poshtibanI18nInitFailed) { console.warn('i18n: not retried'); return; }   // 5.7: no retry of a failed takeover in the same page
+  var prev;   // read inside the top-level try below, so an odd window.PoshtibanI18n ends as 'init failed', not a page error
 
   var BUTTONS = ['langToggleBtn', 'mobileLangBtn'];
   var OG = { fa: 'fa_IR', en: 'en_US' };
+  var ATTRS = { placeholder: 1, 'aria-label': 1, title: 1, alt: 1 };   // 5.2: the only attributes a key may write
   var hasOwn = function (o, k) { return Object.prototype.hasOwnProperty.call(o, k); };
   var tables = {};                       // lang -> null-prototype copy of the last accepted table
   var shownLang = 'fa';
   var warned = Object.create(null);      // unknown keys already reported
   var originals = new WeakMap();         // element -> {text, attrs}: the Persian HTML, captured on first apply
+  var head = null;                       // {title, desc}: the Persian <title> and meta description, captured on first apply
   var enScript = null;                   // document.currentScript of the last 'en' registration (en.js acceptance, task 16)
   var bound = false;
   var bootTimer = null;
@@ -84,7 +84,10 @@
     if (!v) return out;
     v.split(/[;,]/).forEach(function (p) {
       var i = p.indexOf(':');
-      if (i > 0) out.push([p.slice(0, i).trim(), p.slice(i + 1).trim()]);
+      var name = p.slice(0, i).trim();
+      if (i <= 0) return;
+      if (hasOwn(ATTRS, name)) out.push([name, p.slice(i + 1).trim()]);
+      else if (!warned['attr:' + name]) { warned['attr:' + name] = true; console.warn('i18n: attribute not allowed', name); }
     });
     return out;
   }
@@ -118,6 +121,9 @@
     if (lang !== 'fa' && lang !== 'en') return;
     var d = document, root = d.documentElement, writes = [];
     var anchor = anchorOf();
+    // <title> and the meta description carry no data-i18n (build and audit tools read them verbatim): keys meta.title / meta.description
+    var desc = d.querySelector('meta[name="description"]');
+    if (!head && shownLang === 'fa') head = { title: d.title, desc: desc ? desc.getAttribute('content') : null };
     var els = d.querySelectorAll('[data-i18n],[data-i18n-attr]');
     for (var i = 0; i < els.length; i++) {
       var el = els[i];
@@ -140,6 +146,14 @@
       var x = writes[j];
       if (x[1] === null) { if (x[0].textContent !== x[2]) x[0].textContent = x[2]; }
       else if (x[0].getAttribute(x[1]) !== x[2]) x[0].setAttribute(x[1], x[2]);
+    }
+    if (head) {
+      var title = pick(lang, 'meta.title', head.title);
+      if (d.title !== title) d.title = title;
+      if (desc && head.desc !== null) {
+        var dv = pick(lang, 'meta.description', head.desc);
+        if (desc.getAttribute('content') !== dv) desc.setAttribute('content', dv);
+      }
     }
     root.setAttribute('lang', lang);
     root.setAttribute('dir', lang === 'en' ? 'ltr' : 'rtl');
@@ -227,9 +241,8 @@
     bound = true;
   }
 
-  // The buttons are enabled only once English can be shown (until task 16's loader, that means an 'en' table is registered).
   function enable() {
-    if (!tables.en) return;
+    if (!tables.en) return;   // shortcut: buttons enabled only with an en table; task 16 makes enable unconditional (the loader handles no-table)
     buttons().forEach(function (b) { b.removeAttribute('disabled'); });
   }
 
@@ -238,6 +251,9 @@
   }
 
   try {
+    prev = w.PoshtibanI18n;
+    if (prev && prev._engine === true) { console.warn('i18n: already initialised'); return; }
+    if (w.__poshtibanI18nInitFailed) { console.warn('i18n: not retried'); return; }   // 5.7: no retry of a failed takeover in the same page
     // stage 1: build in locals; the stub queue is read as a copy and never changed
     var queued = prev ? Array.prototype.slice.call(prev._q || []) : [];
     for (var i = 0; i < queued.length; i++) {
@@ -252,6 +268,7 @@
     }
     var engine = {
       register: register, t: t, shown: shown, apply: apply, parseLangParam: parseLangParam, resolveLang: resolveLang, _engine: true,
+      _enScript: function () { return enScript; },   // the en.js acceptance record (task 16 adopts it); read by the unit tests
     };
     // stage 2: install with one assignment
     w.PoshtibanI18n = engine;
