@@ -1046,20 +1046,20 @@
       const drawer = document.getElementById("aiChatDrawer");
       if (!drawer) return;
 
-      const isClosed = drawer.classList.contains("translate-x-full") || drawer.classList.contains("hidden");
+      const isClosed = drawer.classList.contains("pp-drawer-closed") || drawer.classList.contains("hidden");
       const shouldOpen = forceOpen !== undefined ? forceOpen : isClosed;
 
       if (shouldOpen) {
         drawer.classList.remove("hidden");
         lockBodyScroll();
         setTimeout(() => {
-          drawer.classList.remove("translate-x-full");
+          drawer.classList.remove("pp-drawer-closed");
           // F-08: فوکوس داخل فیلد پیام تا کاربر کیبورد بتواند فوراً بنویسد
           const input = document.getElementById("aiChatDrawerInput");
           if (input) input.focus();
         }, 320);
       } else {
-        drawer.classList.add("translate-x-full");
+        drawer.classList.add("pp-drawer-closed");
         setTimeout(() => {
           drawer.classList.add("hidden");
           unlockBodyScroll();
@@ -2651,7 +2651,7 @@
     const DIALOG_IDS = ['remoteModal', 'bookingModal', 'trackingModal', 'walletModal', 'aiSettingsModal', 'aiChatDrawer', 'phoneCodeModal', 'legalModal'];
     const dialogStack = [];
     let lastFocusOutside = null;   // the AI advisor focuses its own field before the observer runs
-    const dialogIsOpen = el => !el.classList.contains('hidden') && !el.classList.contains('translate-x-full');
+    const dialogIsOpen = el => !el.classList.contains('hidden') && !el.classList.contains('pp-drawer-closed');
     const dialogFocusables = el => [...el.querySelectorAll('a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex="0"]')]
       .filter(e => e.offsetParent !== null);
     function initDialogs() {

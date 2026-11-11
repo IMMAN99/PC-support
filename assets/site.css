@@ -413,6 +413,31 @@ html.dark .pp-ask-card { background: #1C2D50; }
 .pp-ai { padding-top: 72px; padding-bottom: 40px; scroll-margin-top: 72px; }
 .pp-ai-head { text-align: center; display: flex; flex-direction: column; align-items: center; gap: 10px; margin-bottom: 28px; }
 .pp-ai-head .pp-sec-lead { max-width: 640px; }
+/* W2 task 9 (spec 4, Direction D): pill tabs, 24 px cards on the edge line, no card shadows, 44 px actions, field edges at 3:1 */
+#aiTabs, #aiTabs [role="tab"] { border-radius: 999px; }
+@media (max-width: 559.9px) { #aiTabs { border-radius: 28px; } }
+#ai-diagnostic :is(#aiTextDiagnosticCard, #aiVisionDiagnosticCard, #diagReportCard) { border-radius: 24px; border-color: var(--edge); }
+#standardSymptomsCard label { border-radius: 24px; }
+#standardSymptomsCard label:not(:hover) { border-color: var(--edge); }
+#ai-diagnostic :is(.shadow-sm, .shadow-md) { --tw-shadow: 0 0 #0000; --tw-shadow-colored: 0 0 #0000; }
+#aiAnalyzeBtn, #aiVisionSubmitBtn, #diagReportCard button { min-height: 44px; }
+#ai-diagnostic :is(#aiProblemInput, #aiVisionNotes):not(:focus) { border-color: var(--outline); }
+#ai-diagnostic :is(#aiProblemInput, #aiVisionNotes)::placeholder, #aiChatDrawerInput::placeholder { color: var(--placeholder); }
+#dropZoneArea:not(:hover) { border-color: var(--outline); }
+#dropZoneArea { border-radius: 24px; }
+
+/* ---------- AI chat drawer (task 9, spec 5.5): it sits on the inline-start side and slides off that side, so the
+   English interface (dir="ltr") puts it on the left with no further change. The border faces the page. ---------- */
+.pp-drawer { inset-inline-start: 0; border-inline-end: 1px solid var(--edge); }
+[dir="rtl"] .pp-drawer-closed { transform: translateX(100%); }
+[dir="ltr"] .pp-drawer-closed { transform: translateX(-100%); }
+@media (prefers-reduced-motion: reduce) { .pp-drawer.pp-drawer { transition: none; } }
+#aiChatDrawer :is(.border-b, .border-t) { border-color: var(--edge); }
+#aiChatDrawer .bg-emerald-500\/5 { background-color: transparent; }   /* green is for "online" only */
+#aiFloatingLauncherBtn { min-width: 44px; min-height: 44px; justify-content: center; }   /* the drawer's opener at 1440 px: a real 44 px target */
+#aiQuickChips { flex-wrap: wrap; overflow-x: visible; }   /* a side-scrolled row clipped the focus ring of a chip at the edge (375 px) */
+#aiChatDrawerInput { min-height: 44px; border-radius: 999px; padding-inline: 16px; }
+#aiChatDrawerSendBtn, #aiChatDrawer [data-onclick^="toggleAiDrawer(false); openRemoteModal"] { min-height: 44px; min-width: 44px; border-radius: 999px; }
 
 /* ---------- legacy Tailwind palette → site tokens ----------
    Parts that keep their original markup (AI tool, speed/bottleneck tools, windows, AI drawer)

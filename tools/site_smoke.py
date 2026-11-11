@@ -1881,14 +1881,14 @@ def fp_drawer(page, w):
         if not poll(page, "() => __w2fp.shown('mobileDrawer')", 1500):
             return False, False, "#mobileMenuBtn click: the menu (with the drawer link) stayed closed"
     page.locator(op).first.click()
-    if not poll(page, "() => { const d = document.getElementById('aiChatDrawer'); return !d.classList.contains('hidden') && !d.classList.contains('translate-x-full'); }", 2000):
+    if not poll(page, "() => { const d = document.getElementById('aiChatDrawer'); return !d.classList.contains('hidden') && !d.classList.contains('pp-drawer-closed'); }", 2000):
         return False, False, f"{op} click: #aiChatDrawer stayed closed"
     n0 = _ev(page, "document.getElementById('aiChatHistoryContainer').children.length")
     page.fill("#aiChatDrawerInput", "صفحه‌ی کامپیوترم آبی می‌شه")
     page.press("#aiChatDrawerInput", "Enter")
     reply = poll(page, f"() => document.getElementById('aiChatHistoryContainer').children.length >= {n0} + 2", 8000)
     page.keyboard.press("Escape")
-    closed = poll(page, "() => document.getElementById('aiChatDrawer').classList.contains('translate-x-full') || document.getElementById('aiChatDrawer').classList.contains('hidden')", 2000)
+    closed = poll(page, "() => document.getElementById('aiChatDrawer').classList.contains('pp-drawer-closed') || document.getElementById('aiChatDrawer').classList.contains('hidden')", 2000)
     f = _ev(page, "__w2fp.focusId()")
     back = _ev(page, f"() => document.activeElement === document.querySelector({json.dumps(op)})")
     need_back = w != 375
@@ -2810,11 +2810,94 @@ def run_remote(ctx):
             _hero_case(ctx, "remote_drawing_phone_cap", remote_drawing_phone_cap, 375)]
 
 
+# ----------------------------------------------------------------------------------------------- AI tool and drawer (task 9, spec 4, 5.5)
+# The drawer sits on the inline-start side: right in Persian, left in English. Open, its start edge touches the viewport edge; closed,
+# it is fully off-screen on that side. The English case forces dir="ltr" on <html> until task 16 ships the English interface.
+DRAWER_GEOM_JS = r"""() => { const d = document.getElementById('aiChatDrawer'), r = d.getBoundingClientRect(), cs = getComputedStyle(d);
+  return {l: r.left, r: r.right, w: r.width, vw: document.documentElement.clientWidth, bl: parseFloat(cs.borderLeftWidth), br: parseFloat(cs.borderRightWidth)}; }"""
+DRAWER_OPEN_JS = "() => { const d = document.getElementById('aiChatDrawer'); return !d.classList.contains('hidden') && !d.classList.contains('pp-drawer-closed') && getComputedStyle(d).transform === 'none'; }"
+
+
+def _drawer_side(page, ltr):
+    if ltr:
+        page.evaluate("document.documentElement.setAttribute('dir', 'ltr')")
+    page.evaluate("toggleAiDrawer(true)")
+    opened = poll(page, DRAWER_OPEN_JS, 2500)
+    page.wait_for_timeout(350)   # the 300 ms slide
+    o = page.evaluate(DRAWER_GEOM_JS)
+    page.evaluate("toggleAiDrawer(false)")
+    page.wait_for_timeout(400)
+    # the closed drawer is display:none; show it without its slide to measure where the closed state puts it
+    page.evaluate("() => { const d = document.getElementById('aiChatDrawer'); d.style.transition = 'none'; d.classList.remove('hidden'); }")
+    c = page.evaluate(DRAWER_GEOM_JS)
+    closed_cls = page.evaluate("document.getElementById('aiChatDrawer').classList.contains('pp-drawer-closed')")
+    page.evaluate("() => { const d = document.getElementById('aiChatDrawer'); d.classList.add('hidden'); d.style.transition = ''; }")
+    side = "left" if ltr else "right"
+    start_ok = abs(o["l"]) <= 1 if ltr else abs(o["r"] - o["vw"]) <= 1
+    off_ok = c["r"] <= 0.5 if ltr else c["l"] >= c["vw"] - 0.5
+    edge = o["br"] if ltr else o["bl"]   # the border faces the page: inline-end
+    return {f"open_{side}": _ck(opened and start_ok and o["w"] > 0, f"opened {opened}; box {o['l']:.1f}..{o['r']:.1f} in viewport {o['vw']}"),
+            f"closed_off_{side}": _ck(closed_cls and off_ok, f"pp-drawer-closed {closed_cls}; box {c['l']:.1f}..{c['r']:.1f} in viewport {c['vw']}"),
+            "border_inline_end": _ck(edge > 0, f"border-left {o['bl']}, border-right {o['br']}")}
+
+
+def drawer_side_rtl(page):
+    return _drawer_side(page, False)
+
+
+def drawer_side_ltr(page):
+    return _drawer_side(page, True)
+
+
+def ai_tool_functions_unchanged(page):
+    # tabs still switch their panels; FP-AI (guide answer) and FP-DRAWER (reply, Esc, focus) still pass
+    tabs = {}
+    for tab, panel in (("aiTabVisionBtn", "aiVisionDiagnosticCard"), ("aiTabStandardBtn", "standardSymptomsCard"), ("aiTabPromptBtn", "aiTextDiagnosticCard")):
+        page.click(f"#{tab}")
+        tabs[tab] = page.evaluate(f"() => document.getElementById('{tab}').getAttribute('aria-selected') === 'true' && __w2fp.shown('{panel}')")
+    w = page.viewport_size["width"]
+    ran_ai, ok_ai, d_ai = fp_ai(page, w)
+    page.evaluate("scrollTo(0, 0)")
+    ran_dr, ok_dr, d_dr = fp_drawer(page, w)
+    return {"tabs_switch": _ck(all(tabs.values()), f"{tabs}"), "fp_ai": _ck(ran_ai and ok_ai, d_ai), "fp_drawer": _ck(ran_dr and ok_dr, d_dr)}
+
+
+def drawer_focus_ring(ctx, theme, w):
+    """The two-tone ring (computed, pixels, 3b) on every control Tab reaches inside the open drawer (the focus group walks the page with it closed)."""
+    tid = f"drawer_focus_ring-{theme}-{w}"
+    c, page, health = ctx.page(w, VIEWPORT_H[w], "fa", theme, test_id=tid)
+    try:
+        ctx.load(page, "fa"); settle(page); lib(page)
+        page.evaluate("toggleAiDrawer(true)"); poll(page, DRAWER_OPEN_JS, 2500); page.wait_for_timeout(400)
+        rows, bad = [], []
+        for n, g in enumerate(tab_walk(page, 40)):
+            inside = page.evaluate("() => document.getElementById('aiChatDrawer').contains(document.activeElement)")
+            r = check_ring(page, theme, shot_path=_shot_dir(ctx) / f"{tid}-{n:03d}.png")
+            rows.append([g["d"], r["ring"], r["3b"]["status"]])
+            if not inside or r["ring"] != "pass" or r["3b"]["status"] == "fail":
+                why = r["computed"]["fails"] + [f"{k}: {v['why']}" for k, v in r["pixels"]["sides"].items() if v["status"] != "pass"] + \
+                      [f"3b {k}: {v['why']}" for k, v in r["3b"]["sides"].items() if v["status"] != "pass"]
+                bad.append(f"{g['d']}: inside {inside}, ring {r['ring']}, 3b {r['3b']['status']} {why}"[:400])
+        checks = {"controls_reached": _ck(len(rows) >= 8, f"{len(rows)} drawer focus stops"), "ring_and_3b": _ck(not bad, "; ".join(bad) or f"{rows}"),
+                  "health": health_check(health.finish())[0]}
+        return result(tid, checks, controls=rows)
+    except Exception as e:
+        return {"id": tid, "status": "fail", "failed_checks": ["run"], "error": f"{type(e).__name__}: {e}"[:400]}
+    finally:
+        c.close()
+
+
+def run_ai(ctx):
+    return [drawer_focus_ring(ctx, t, w) for t in ("light", "dark") for w in (375, 1440)] + [_hero_case(ctx, "drawer_side_follows_direction_rtl", drawer_side_rtl), _hero_case(ctx, "drawer_side_follows_direction_rtl_375", drawer_side_rtl, 375),
+            _hero_case(ctx, "drawer_side_follows_direction_ltr", drawer_side_ltr), _hero_case(ctx, "drawer_side_follows_direction_ltr_375", drawer_side_ltr, 375),
+            _hero_case(ctx, "ai_tool_functions_unchanged", ai_tool_functions_unchanged), _hero_case(ctx, "ai_tool_functions_unchanged_375", ai_tool_functions_unchanged, 375)]
+
+
 # ----------------------------------------------------------------------------------------------- registry and CLI
 GROUPS = {name: None for name in GROUP_NAMES}      # None = not built yet (later tasks)
 NARROWABLE = {"focus", "visibility", "probes", "blocked", "partial", "recovery"}
 GROUPS.update({"matrix": run_matrix, "focus": run_focus, "visibility": run_visibility, "header": run_header, "zoom": run_zoom, "perf": run_perf,
-               "probes": run_probes, "hero": run_hero, "tiles": run_tiles, "tabs": run_tabs, "remote": run_remote, "blocked": run_blocked, "partial": run_partial, "recovery": run_recovery})
+               "probes": run_probes, "hero": run_hero, "tiles": run_tiles, "tabs": run_tabs, "remote": run_remote, "ai": run_ai, "blocked": run_blocked, "partial": run_partial, "recovery": run_recovery})
 
 
 def main():
