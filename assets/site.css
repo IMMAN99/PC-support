@@ -53,6 +53,7 @@ body.pp-body { background: var(--bg); color: var(--ink); }
    (`:is(a, button, …):focus-visible`, `.dark …`, and a 3px/3px rule for #bookingModal service cards); the HTML is not touched in this task. */
 html:root :focus-visible:focus-visible:focus-visible { outline: 2px solid var(--ring-out) !important; outline-offset: 2px !important; box-shadow: 0 0 0 2px var(--ring-in);
   scroll-margin: 8px; scroll-margin-top: 84px; }   /* keeps the ring (4px) clear of the viewport edge and the sticky header (≈72px) when focus scrolls the control into view */
+a.sr-only[href="#main"]:focus { display: inline-flex; align-items: center; min-height: 44px; }   /* W2 task 13: the skip link is a 44 px target when shown */
 html #bookingModal [id^="serviceCard_"]:focus-visible { outline-width: 2px !important; outline-offset: 2px !important; }
 /* Decision 10 (owner, 2026-11-05; extended the same day to the floating chat launcher, which floats over the navy footer): light theme, controls inside navy areas and the launcher use the dark-theme ring. */
 html:not(.dark) :is(.pp-hdr, .pp-cta-navy, .pp-remote-intro, .pp-ask-card, .pp-foot, #aiFloatingLauncherBtn) { --ring-in: #0B1424; --ring-out: #FFB48F; }
@@ -146,7 +147,7 @@ html:not(.dark) :is(.pp-hdr, .pp-cta-navy, .pp-remote-intro, .pp-ask-card, .pp-f
 .pp-laptop-wrap { position: absolute; top: 40px; right: 50%; transform: translateX(50%); width: min(380px, 86%); }
 .pp-laptop-lid { width: 88%; margin: 0 auto; aspect-ratio: 16 / 10; border-radius: 18px 18px 6px 6px; background: var(--laptop); padding: 11px; box-shadow: 0 30px 60px -30px var(--shadow); }
 .pp-screen { width: 100%; height: 100%; border-radius: 8px; overflow: hidden; position: relative; background: #EEF3FA; transition: background .3s; }
-.pp-screen[data-problem="bsod"] { background: #1E6FD9; }
+.pp-screen[data-problem="bsod"] { background: #1A66CC; }   /* W2 task 13: white 11 px text 5.48:1 (was 4.53:1) */
 .pp-screen[data-problem="slow"] { background: #FFF4EC; }
 .pp-scr { position: absolute; inset: 0; display: grid; place-items: center; color: #13213C; font-weight: 700; }
 .pp-scr[hidden] { display: none; }
@@ -582,7 +583,7 @@ html:root #main:focus-visible { outline: none !important; box-shadow: none; }   
   .pp-map-route path, .pp-map-pin, .pp-faq-a, .pp-office-text, .pp-steps-fill, .pp-step, .pp-steps-dot,
   .pp-rv, .pp-progress, .pp-dot[data-state="online"] { animation: none !important; }
   .pp-progress { transform: scaleX(0); }
-  .pp-lift, .pp-btn, .pp-chip, .pp-step, .pp-steps-fill, .pp-faq-q .faq-icon { transition: none; }
+  .pp-lift, .pp-btn, .pp-chip, .pp-step, .pp-steps-fill, .pp-faq-q .faq-icon, .pp-screen, #toastBox { transition: none; }
   .pp-lift:hover, .pp-btn:hover, .pp-chip:hover { transform: none; }
 }
 

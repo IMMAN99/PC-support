@@ -2706,6 +2706,16 @@
         else if (e.shiftKey && at === first) { e.preventDefault(); last.focus(); }
         else if (!e.shiftKey && at === last) { e.preventDefault(); first.focus(); }
       });
+      /* Chromium scrolls a focused control only when its box is out of view; scroll-margin then sets the gap. A box in view whose
+         4 px focus ring is cut off at the viewport edge (or under the sticky header) is left as is, so scroll it the rest of the way. */
+      document.addEventListener('focusin', e => {
+        const el = e.target;
+        if (!(el instanceof Element) || !el.matches(':focus-visible') || getComputedStyle(el).position === 'fixed') return;
+        const r = el.getBoundingClientRect(), hdr = layerTop() || el.closest('#mainHeader') ? null : document.getElementById('mainHeader');
+        const top = hdr && getComputedStyle(hdr).position === 'sticky' ? hdr.getBoundingClientRect().bottom : 0;
+        if (r.top - 4 < top || r.bottom + 4 > document.documentElement.clientHeight)
+          el.scrollIntoView({ block: 'nearest', behavior: ppReduced() ? 'instant' : 'smooth' });
+      });
     }
 
     /* QA-4 (U-01): prices — the one place to change them. creditToman is the value of one credit (about one minute of a

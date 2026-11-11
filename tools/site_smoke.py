@@ -678,10 +678,14 @@ FOCUS_LIB = r"""() => { const NAVY_SCOPE = """ + json.dumps(NAVY_SCOPE) + r"""; 
   F.cover = (inner, band, userSel) => { const U = userSel ? [...document.querySelectorAll(userSel)] : [];
     const tag = e => ({d: F.desc(e), cls: effOp(e) > 0 ? F.classify(e) : 'transparent', user: U.some(u => u === e || u.contains(e))});   // opacity 0 paints nothing: never a cover for 3b
     F.css('pe', '*, *::before, *::after { pointer-events: auto !important; }');
-    try { const a = inner.map(([x, y]) => { const L = document.elementsFromPoint(x, y); let k = L.findIndex(e => e.contains(F.el)); if (k < 0) k = L.length;
+    // task 13: the component isn't hit on the ring band, so every layer there used to count as above it. A layer measured BEHIND the
+    // component at an interior point of the same side is behind it everywhere (paint order is one order), e.g. the header under the skip link.
+    try { const behind = new Set();
+          const a = inner.map(([x, y]) => { const L = document.elementsFromPoint(x, y); let k = L.findIndex(e => e.contains(F.el)); if (k < 0) k = L.length;
+            L.slice(k + 1).forEach(e => behind.add(e));
             return L.slice(0, k).filter(e => !F.el.contains(e)).map(tag).filter(t => t.cls !== 'transparent'); });
           const b = band.map(([x, y]) => { const L = document.elementsFromPoint(x, y); let k = L.findIndex(e => e.contains(F.el)); if (k < 0) k = L.length;
-            return L.slice(0, k).filter(e => !F.el.contains(e) && layer(e)).map(tag).filter(t => t.cls !== 'transparent'); });
+            return L.slice(0, k).filter(e => !F.el.contains(e) && layer(e) && !behind.has(e)).map(tag).filter(t => t.cls !== 'transparent'); });
           return {inner: a, band: b}; }
     finally { F.uncss('pe'); } };
   F.shown = q => { const e = document.querySelector(q); return !!e && !e.hidden && getComputedStyle(e).display !== 'none' && getComputedStyle(e).visibility !== 'hidden'; };
