@@ -3262,9 +3262,9 @@ def _ring_why(r):
            [f"3b {k}: {v['why']}" for k, v in r["3b"]["sides"].items() if v["status"] != "pass"]
 
 
-def consent_banner_focus_and_targets(ctx, theme, w):
-    tid = f"consent_banner_focus_and_targets-fa-{theme}-{w}"
-    c, page, health = ctx.page(w, VIEWPORT_H[w], "fa", theme, test_id=tid, consent_dismissed=False)
+def consent_banner_focus_and_targets(ctx, theme, w, h=None):
+    tid = f"consent_banner_focus_and_targets-fa-{theme}-{w}" + (f"x{h}" if h else "")
+    c, page, health = ctx.page(w, h or VIEWPORT_H[w], "fa", theme, test_id=tid, consent_dismissed=False)
     try:
         ctx.load(page, "fa"); settle(page); lib(page)
         shown = poll(page, "() => !document.getElementById('consentBanner').hidden", 3000)
@@ -3284,13 +3284,19 @@ def consent_banner_focus_and_targets(ctx, theme, w):
                 bad.append(f"{cid}: focus on {at}, ring {r['ring']}, 3b {r['3b']['status']} {_ring_why(r)}"[:400])
         page.keyboard.press("Enter"); page.wait_for_timeout(150)      # the settings button opens the details: save button, checkbox labels
         small += [b for b in page.evaluate(BANNER_BOXES_JS) if (b[1] < 44 or b[2] < 44) and b not in small]
-        page.focus("#consentSave"); page.keyboard.press("Shift+Tab"); page.keyboard.press("Tab"); _scroll_settle(page); page.evaluate("() => { __w2f.grab(); __w2f.settle(); }")
-        r = check_ring(page, theme, shot_path=_shot_dir(ctx) / f"{tid}-consentSave.png")
-        rows.append([page.evaluate("() => document.activeElement.id"), r["ring"], r["3b"]["status"]])
-        if r["ring"] == "fail" or r["3b"]["status"] == "fail":
-            bad.append(f"consentSave: ring {r['ring']}, 3b {r['3b']['status']} {_ring_why(r)}"[:400])
+        fit = page.evaluate("() => { const r = document.getElementById('consentBanner').getBoundingClientRect(); return [r.top, r.bottom, innerHeight]; }")
+        misfit = []
+        for cid in [i for i in ("consentAccept", "consentReject", "consentMore", "consentSave") if page.evaluate("i => !document.getElementById(i).hidden", i)]:       # details open; the settings button hides itself: every button reachable, in view, ringed
+            page.focus(f"#{cid}"); page.keyboard.press("Shift+Tab"); page.keyboard.press("Tab"); _scroll_settle(page); page.evaluate("() => { __w2f.grab(); __w2f.settle(); }")
+            r = check_ring(page, theme, shot_path=_shot_dir(ctx) / f"{tid}-{cid}-open.png")
+            box = page.evaluate("id => { const e = document.getElementById(id).getBoundingClientRect(), b = document.getElementById('consentBanner').getBoundingClientRect(); return [e.top - 4 >= b.top && e.bottom + 4 <= b.bottom && e.top >= 0 && e.bottom <= innerHeight, e.width, e.height]; }", cid)
+            rows.append([cid + "+open", r["ring"], r["3b"]["status"]])
+            if not box[0] or box[1] < 44 or box[2] < 44: misfit.append(f"{cid} {box}")
+            if r["ring"] == "fail" or r["3b"]["status"] == "fail":
+                bad.append(f"{cid} (details open): ring {r['ring']}, 3b {r['3b']['status']} {_ring_why(r)}"[:400])
         page.screenshot(path=str(_shot_dir(ctx) / f"{tid}-details.png"))
         checks = {"banner_shown": _ck(shown, "banner visible on a first visit"), "targets_44": _ck(not small, f"under 44 x 44: {small}"),
+                  "fits_viewport": _ck(fit[0] >= 0 and fit[1] <= fit[2] + 0.5 and not misfit, f"banner top/bottom/viewport {fit}; controls out of view or under 44 (with a 4px ring margin): {misfit}"),
                   "pill_buttons": _ck(not sq, f"buttons with a radius under half their height: {sq}"),
                   "ring_and_3b": _ck(not bad, "; ".join(bad) or f"{rows}"), "health": health_check(health.finish())[0]}
         return result(tid, checks, controls=rows)
@@ -3301,7 +3307,7 @@ def consent_banner_focus_and_targets(ctx, theme, w):
 
 
 def run_consent(ctx):
-    return [consent_banner_focus_and_targets(ctx, t, w) for t in ("light", "dark") for w in (375, 1440)]
+    return [consent_banner_focus_and_targets(ctx, t, w, h) for t in ("light", "dark") for w, h in ((375, None), (1440, None), (320, 568))]
 
 
 # ----------------------------------------------------------------------------------------------- AI tool and drawer (task 9, spec 4, 5.5)
