@@ -4414,7 +4414,7 @@ async def main():
             await pw.click("#aiChatHistoryContainer > :last-child [data-ai-handoff]")
             await pw.wait_for_timeout(300)
             r = await pw.evaluate("""() => ({ open: !document.getElementById('remoteModal').classList.contains('hidden'),
-                drawerClosed: document.getElementById('aiChatDrawer').classList.contains('hidden') || document.getElementById('aiChatDrawer').classList.contains('translate-x-full'),
+                drawerClosed: document.getElementById('aiChatDrawer').classList.contains('hidden') || document.getElementById('aiChatDrawer').classList.contains('pp-drawer-closed'),
                 value: document.getElementById('remoteProblemInput').value, label: document.querySelector('#aiChatHistoryContainer > :last-child [data-ai-handoff]').textContent.trim() })""")
             title = await pw.evaluate(f"({KB_TITLE})('hw.charging', 'fa')")
             await c.close()
