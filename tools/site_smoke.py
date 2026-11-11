@@ -29,7 +29,7 @@ VIEWPORT_H = {320: 700, 375: 800, 768: 1024, 1024: 800, 1280: 800, 1440: 900}
 MATRIX_WIDTHS = (320, 375, 768, 1024, 1280, 1440)
 HEADER_WIDTHS = (320, 360, 375)
 GROUP_NAMES = ("matrix", "focus", "visibility", "header", "zoom", "lang", "loader", "probes", "blocked", "partial",
-               "recovery", "layers", "hero", "tiles", "tabs", "ai", "perf", "links")
+               "recovery", "layers", "hero", "tiles", "tabs", "remote", "ai", "perf", "links")
 
 # ----------------------------------------------------------------------------------------------- health
 CATEGORIES = ("pageerror", "onerror", "console_error", "console_warning", "requestfailed", "http", "missing_asset", "unhandledrejection")
@@ -559,7 +559,7 @@ def run_perf(ctx):
 # Test settings from spec 3.1 (never tuned silently: a fixture that disagrees is reported, and 3a stays pending until corrected).
 FIXTURE_PATH = "/tools/fixtures/focus_ring_fixtures.html"
 # Decision 10: in the light theme, controls inside these navy areas carry the dark ring pair.
-NAVY_SCOPE = "html:not(.dark) :is(.pp-hdr, .pp-cta-navy, .pp-ask-card, .pp-foot, #aiFloatingLauncherBtn)"   # site.css, same selector
+NAVY_SCOPE = "html:not(.dark) :is(.pp-hdr, .pp-cta-navy, .pp-remote-intro, .pp-ask-card, .pp-foot, #aiFloatingLauncherBtn)"   # site.css, same selector
 RING = {"light": ("#FFFFFF", "#13213C"), "dark": ("#0B1424", "#FFB48F")}   # (inner band B1, outer band B2), spec 3 tokens
 CLEAR, MIN_PX, SPREAD_MAX, MIN_SIDE, BAND_MIN = 8, 4, 0.10, 12, 2
 # Hidden in the step 3 reference capture (spec 3.1 step 3): the site's overlays and the fixtures' named occluders.
@@ -2743,11 +2743,78 @@ def run_tabs(ctx):
             _hero_case(ctx, "tabs_drawings", tabs_drawings)]
 
 
+# ----------------------------------------------------------------------------------------------- remote support (task 8, spec C8, 7.2, 8)
+REMOTE_STEPS = [("درخواست بده", "اسم، شماره و مشکلت را بنویس؛ یک کد پیگیری می‌گیری."),
+                ("اتصال با اجازهٔ تو", "کارشناس از راهی که خودت انتخاب کردی (تماس یا پیام‌رسان) با تو در ارتباط است؛ AnyDesk یا درسان‌دسک را باز می‌کنی و شناسه و کد یک‌بارمصرف را فقط به همان کارشناس می‌گویی."),
+                ("حل مشکل یا ارجاع", "اگر از راه دور حل نشد، آوردن دستگاه به دفتر یا آمدن کارشناس پیش تو را هماهنگ می‌کنیم.")]
+REMOTE_JS = r"""() => { const S = document.getElementById('remote-support'), V = e => __w2fp.vis(e);
+  const has = t => [...S.querySelectorAll('*')].some(e => V(e) && [...e.childNodes].some(n => n.nodeType === 3 && n.textContent.includes(t)));
+  const link = h => [...S.querySelectorAll(`a[href="${h}"]`)].map(a => { const r = a.getBoundingClientRect();
+    return {vis: V(a), blank: a.target === '_blank', noopener: /\bnoopener\b/.test(a.rel), w: Math.round(r.width), h: Math.round(r.height)}; });
+  const list = h => { const c = [...S.querySelectorAll('h3')].find(e => e.textContent.trim().endsWith(h)), ul = c && c.parentElement.querySelector('ul');
+    return {head: !!c && V(c), items: ul ? [...ul.children].filter(V).length : 0}; };
+  return {steps: [...S.querySelectorAll('#remoteSteps .pp-step')].map(b => [V(b), b.querySelector('b').textContent.trim(), b.querySelector('span:last-child').textContent.trim()]),
+          permission: has('اتصال فقط با اجازهٔ تو'), code: has('کد یک‌بارمصرف'),
+          anydesk: link('https://anydesk.com/en/all-platforms'), dorsandesk: link('https://dorsandesk.ir/'),
+          notPossible: list('کی اتصال از راه دور ممکن نیست؟'), safety: list('برای امنیت خودت:')}; }"""
+
+
+def remote_content_intact(page):
+    r = page.evaluate(REMOTE_JS)
+    link_ok = lambda ls: len(ls) >= 1 and all(l["vis"] and l["blank"] and l["noopener"] and l["w"] >= 44 and l["h"] >= 44 for l in ls)
+    return {"three_steps": _ck(r["steps"] == [[True, b, s] for b, s in REMOTE_STEPS], f"{r['steps']}"),
+            "permission": _ck(r["permission"], "«اتصال فقط با اجازهٔ تو» visible"), "one_time_code": _ck(r["code"], "«کد یک‌بارمصرف» visible"),
+            "anydesk": _ck(link_ok(r["anydesk"]), f"{r['anydesk']}"), "dorsandesk": _ck(link_ok(r["dorsandesk"]), f"{r['dorsandesk']}"),
+            "not_possible_7": _ck(r["notPossible"] == {"head": True, "items": 7}, f"{r['notPossible']}"),
+            "safety_5": _ck(r["safety"] == {"head": True, "items": 5}, f"{r['safety']}")}
+
+
+INTRO_JS = r"""() => { const p = document.querySelector('#remote-support .pp-remote-intro'); if (!p) return null;
+  const q = s => p.querySelector(s), R = e => e ? e.getBoundingClientRect() : null, h2 = q('h2'), cs = getComputedStyle(p);
+  const btn = q('.pp-btn[data-onclick="openRemoteModal()"]'), more = q('a.pp-btn-line[href="#remoteSteps"]'), art = q('.pp-remote-art');
+  const box = e => e && [Math.round(R(e).width), Math.round(R(e).height)];
+  return {radius: cs.borderTopLeftRadius, bg: cs.backgroundColor, h2: h2 && h2.id, centred: h2 && getComputedStyle(h2).textAlign,
+          btn: btn && btn.textContent.trim(), more: more && more.textContent.trim(), btnBox: box(btn), moreBox: box(more),
+          art: art && {vis: __w2fp.vis(art), hidden: art.getAttribute('aria-hidden'), top: R(art).top, h: R(art).height,
+                       btnBottom: Math.max(R(btn).bottom, R(more).bottom), ih: innerHeight}}; }"""
+
+
+def remote_intro_panel(page):
+    r = page.evaluate(INTRO_JS)
+    if not r:
+        return {"panel": _ck(False, "no #remote-support .pp-remote-intro")}
+    out = {"panel": _ck(r["radius"] == "32px" and r["h2"] == "remoteTitle" and r["centred"] == "center", f"radius {r['radius']}, bg {r['bg']}, h2 {r['h2']} {r['centred']}"),
+           "buttons": _ck(r["btn"] == "ثبت درخواست ریموت" and r["more"] == "قدم‌ها را ببین" and all(min(b) >= 44 for b in (r["btnBox"], r["moreBox"])),
+                          f"«{r['btn']}» {r['btnBox']}, «{r['more']}» {r['moreBox']}")}
+    page.click("#remote-support .pp-remote-intro a.pp-btn-line")
+    page.wait_for_timeout(900)
+    s = page.evaluate("""() => { const t = document.getElementById('remoteSteps').getBoundingClientRect().top, h = document.getElementById('mainHeader').getBoundingClientRect().bottom;
+                          return [Math.round(t), Math.round(h), innerHeight]; }""")
+    out["see_steps_scrolls"] = _ck(s[1] <= s[0] < s[2] - 100, f"#remoteSteps top {s[0]}, header bottom {s[1]}, viewport {s[2]}")
+    page.click("#remote-support .pp-remote-intro .pp-btn[data-onclick='openRemoteModal()']")
+    out["request_opens_modal"] = _ck(poll(page, "() => __w2fp.shown('remoteModal')", 1500), "#remoteModal shown")
+    return out
+
+
+def remote_drawing_phone_cap(page):
+    r = page.evaluate(INTRO_JS)
+    a = r and r["art"]
+    return {"drawing": _ck(bool(a) and a["vis"] and a["hidden"] == "true", f"{a}"),
+            "cap_30pct": _ck(bool(a) and a["h"] <= 0.30 * a["ih"] + 0.5, a and f"height {a['h']:.1f} vs 30% of {a['ih']} = {0.3 * a['ih']:.1f}"),
+            "below_button": _ck(bool(a) and a["top"] >= a["btnBottom"] - 0.5, a and f"drawing top {a['top']:.1f}, buttons bottom {a['btnBottom']:.1f}")}
+
+
+def run_remote(ctx):
+    return [_hero_case(ctx, "remote_content_intact", remote_content_intact), _hero_case(ctx, "remote_content_intact_375", remote_content_intact, 375),
+            _hero_case(ctx, "remote_intro_panel", remote_intro_panel), _hero_case(ctx, "remote_intro_panel_375", remote_intro_panel, 375),
+            _hero_case(ctx, "remote_drawing_phone_cap", remote_drawing_phone_cap, 375)]
+
+
 # ----------------------------------------------------------------------------------------------- registry and CLI
 GROUPS = {name: None for name in GROUP_NAMES}      # None = not built yet (later tasks)
 NARROWABLE = {"focus", "visibility", "probes", "blocked", "partial", "recovery"}
 GROUPS.update({"matrix": run_matrix, "focus": run_focus, "visibility": run_visibility, "header": run_header, "zoom": run_zoom, "perf": run_perf,
-               "probes": run_probes, "hero": run_hero, "tiles": run_tiles, "tabs": run_tabs, "blocked": run_blocked, "partial": run_partial, "recovery": run_recovery})
+               "probes": run_probes, "hero": run_hero, "tiles": run_tiles, "tabs": run_tabs, "remote": run_remote, "blocked": run_blocked, "partial": run_partial, "recovery": run_recovery})
 
 
 def main():

@@ -54,6 +54,18 @@
       "to": "کارت بعدی",
       "status": "approved",
       "note": "Task 7: new aria-label of the phone previous/next button (spec 7.1). A new Persian string: draft until the owner approves it (spec 17). Approved by the owner 2026-11-06."
+    },
+    "remote.intro.request": {
+      "from": null,
+      "to": "ثبت درخواست ریموت",
+      "status": "approved",
+      "note": "Task 8: the approved #remote-support button label, reused unchanged on the orange button of the new navy intro panel (spec C8). The October button under the steps stays, so the text now appears once more."
+    },
+    "remote.intro.seeSteps": {
+      "from": null,
+      "to": "قدم‌ها را ببین",
+      "status": "draft",
+      "note": "Task 8: new outline button in the navy intro panel that scrolls to the steps (spec C8, listed in spec 17). A new Persian string: draft until the owner approves it."
     }
   }
 }

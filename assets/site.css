@@ -55,7 +55,7 @@ html:root :focus-visible:focus-visible:focus-visible { outline: 2px solid var(--
   scroll-margin: 8px; scroll-margin-top: 84px; }   /* keeps the ring (4px) clear of the viewport edge and the sticky header (≈72px) when focus scrolls the control into view */
 html #bookingModal [id^="serviceCard_"]:focus-visible { outline-width: 2px !important; outline-offset: 2px !important; }
 /* Decision 10 (owner, 2026-11-05; extended the same day to the floating chat launcher, which floats over the navy footer): light theme, controls inside navy areas and the launcher use the dark-theme ring. */
-html:not(.dark) :is(.pp-hdr, .pp-cta-navy, .pp-ask-card, .pp-foot, #aiFloatingLauncherBtn) { --ring-in: #0B1424; --ring-out: #FFB48F; }
+html:not(.dark) :is(.pp-hdr, .pp-cta-navy, .pp-remote-intro, .pp-ask-card, .pp-foot, #aiFloatingLauncherBtn) { --ring-in: #0B1424; --ring-out: #FFB48F; }
 /* adjacent buttons with no gap (disk switch): lift the focused one so a later sibling's background does not cover its ring */
 .pp-diskswitch button:focus-visible { position: relative; z-index: 1; }
 
@@ -286,10 +286,10 @@ html[dir="ltr"] .pp-tabs-nav[data-step="-1"] svg { transform: scaleX(-1); }
 .pp-steps-dot[data-i="0"] { right: 0; } .pp-steps-dot[data-i="1"] { right: 50%; } .pp-steps-dot[data-i="2"] { right: 100%; }
 .pp-steps-dot.is-on { background: var(--orange); border-color: var(--orange); }
 .pp-steps { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); gap: 18px; }
-.pp-step { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; padding: 24px; border-radius: 28px; font: inherit; text-align: right; color: var(--ink); background: var(--surface); cursor: pointer; border: 2px solid transparent; box-shadow: 0 8px 24px -16px var(--shadow); transition: transform .3s, box-shadow .3s, border-color .3s; }
+.pp-step { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; padding: 24px; border-radius: 24px; font: inherit; text-align: right; color: var(--ink); background: var(--surface); cursor: pointer; border: 2px solid var(--edge); transition: transform .3s, border-color .3s; }
 .pp-step b { font-size: 20px; }
 .pp-step > span:last-child { color: var(--muted); line-height: 1.9; font-size: 15px; }
-.pp-step[aria-current="step"] { border-color: var(--ink); transform: translateY(-6px); box-shadow: 0 24px 50px -26px var(--shadow); }
+.pp-step[aria-current="step"] { border-color: var(--ink); transform: translateY(-6px); }
 .pp-step-num { width: 50px; height: 50px; border-radius: 16px; display: grid; place-items: center; font-size: 22px; font-weight: 900; background: var(--blue); color: var(--ink); }
 .pp-step-num.pp-num-peach { background: var(--peach); color: var(--peach-ink); }
 .pp-num-green { background: var(--green); color: var(--green-ink); }
@@ -298,6 +298,25 @@ html[dir="ltr"] .pp-tabs-nav[data-step="-1"] svg { transform: scaleX(-1); }
 html.dark .pp-cta-navy { background: #1C2D50; }
 .pp-cta-navy b { display: block; font-size: 22px; }
 .pp-cta-navy span { color: #D5DEEE; line-height: 1.8; }
+/* Remote support intro (spec C8): navy panel, centred heading, approved sentence, two buttons, laptop drawing rising from the bottom edge.
+   The drawing stays under the buttons and is capped at 30% of the screen height (spec 7.2). The October steps follow, restyled with tokens. */
+.pp-remote-intro { display: flex; flex-direction: column; align-items: center; gap: 16px; padding: 48px 24px 0; border-radius: 32px; overflow: hidden;
+  background: #13213C; color: #FFFFFF; text-align: center; }
+html.dark .pp-remote-intro { background: #1C2D50; }
+.pp-remote-intro .pp-h2 { color: #FFFFFF; text-align: center; }
+.pp-remote-intro .pp-sec-lead { color: #D5DEEE; max-width: 640px; }
+.pp-remote-cta { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; padding: 8px 4px; }
+.pp-remote-cta .pp-btn { border-radius: 999px; }
+.pp-btn-line { display: inline-flex; align-items: center; justify-content: center; min-height: 48px; padding: 14px 24px; border-radius: 999px;
+  color: #FFFFFF; box-shadow: inset 0 0 0 2px #D5DEEE; font-weight: 700; font-size: 16px; text-decoration: none; }
+.pp-btn-line:hover { background: rgba(255,255,255,.08); color: #FFFFFF; }
+.pp-remote-art { width: 100%; margin-top: 8px; }
+.pp-remote-art svg { display: block; width: min(100%, 420px); height: auto; max-height: 30vh; margin-inline: auto; }
+#remoteSteps { scroll-margin-top: 128px; }
+/* focus-scroll keeps the whole row of steps clear of the bottom edge: the next step sits 6 px lower than the lifted current one, plus its 4 px ring */
+#remoteSteps .pp-step:focus-visible { scroll-margin-bottom: 24px; }
+#remote-support .pp-card { border-radius: 24px; box-shadow: none; border: 1px solid var(--edge); }   /* no focusable card here, so no ring is overridden */
+@media (max-width: 700px) { .pp-remote-intro { padding: 32px 18px 0; } }
 @media (max-width: 700px) {
   .pp-steps-line { display: none; }
   .pp-steps { position: relative; padding-right: 22px; }
