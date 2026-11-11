@@ -213,8 +213,11 @@
         var saved = consent && consent.prefs ? localStorage.getItem('poshtiban_theme') : null;
         if (saved === 'light' || saved === 'dark' || saved === 'auto') mode = saved;
       } catch (_) {}
-      var dark = mode === 'dark' || (mode === 'auto' && !!(window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches));
-      document.documentElement.classList.toggle('dark', dark);
+      var dark = false;
+      try {   // W2 12: the theme phase has its own catch; an error leaves the light auto theme and the language phase still runs
+        dark = mode === 'dark' || (mode === 'auto' && !!(window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches));
+        document.documentElement.classList.toggle('dark', dark);
+      } catch (_) {}
       window.__poshtibanThemeMode = mode;
       window.__poshtibanThemeDark = dark;
       // DESIGN-STEP1: soft reveal only when motion is allowed and IntersectionObserver exists

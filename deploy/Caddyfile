@@ -32,7 +32,7 @@
 	# Scripts are files (QA-1); the one inline script, the theme boot in <head>, is allowed by its hash
 	# (tools/test_production_build.py fails if the page and this hash differ). Styles stay inline. A visitor's own AI
 	# service may be any https address (AI1), so connect-src keeps https:.
-	header Content-Security-Policy "default-src 'self'; script-src 'self' 'sha256-I7mCyonCgWn5E/7jEzaGvDepTOe/s6ay/tSLj/jgMDc='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' https:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
+	header Content-Security-Policy "default-src 'self'; script-src 'self' 'sha256-SnB3wesu38v1/z1WQAygl6m60Q6x0qYRFan1oD//Jas='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' https:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
 	encode zstd gzip
 	import api
 	# P-01: scripts, fonts and the share image carry a content hash in their name, so browsers may keep them for a year

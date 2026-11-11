@@ -502,6 +502,8 @@ test('validateDictUrl: every rejection reason in order, never throws (L-14...L-2
   ];
   for (const [v, reason] of bad) assert.deepEqual({ ...B.validateDictUrl(v, href) }, { ok: false, reason }, JSON.stringify(v));
   assert.deepEqual({ ...B.validateDictUrl('assets/i18n/en.js', 'file:///x/index.html') }, { ok: false, reason: 'protocol' }, 'file: page');
+  assert.deepEqual({ ...B.validateDictUrl('https://localhost/en.js', 'file:///x/index.html') }, { ok: false, reason: 'null-origin' },
+    'null-origin is checked before the origin comparison, so it is reachable (a resolved http(s) URL never has origin "null")');
   assert.deepEqual({ ...B.validateDictUrl('assets/i18n/en.js', 'about:blank') }, { ok: false, reason: 'unparsable' }, 'a relative URL on about:blank does not resolve');
   assert.deepEqual({ ...B.validateDictUrl('assets/i18n/en.js', 'not a url') }, { ok: false, reason: 'unparsable' }, 'a bad base never throws');
   const ok = [['sub/dir/en.js', ORIGIN + '/app/sub/dir/en.js'], ['/app/assets/en.js', ORIGIN + '/app/assets/en.js'],
@@ -831,6 +833,19 @@ test('switch stores poshtiban_lang through consentStore only; a throwing store s
   assert.equal(p.location.search, '?lang=en');
   delete p.window.consentStore;
   assert.doesNotThrow(() => p.buttons.langToggleBtn.click(), 'consent.js missing: nothing stored, no error');
+});
+
+test('after a fallback a popstate on the same URL (a #link) starts no attempt', () => {
+  const p = loadI18n({ search: '?lang=en', readyState: 'loading' });
+  p.tick();
+  const B = p.B();
+  assert.equal(B.loader.state(1), 'fallback');
+  for (const h of ['#main', '#overview', '#ai-diagnostic']) {
+    Object.assign(p.location, { hash: h });
+    p.window.listeners.popstate[0]({ type: 'popstate' });
+  }
+  assert.equal(B.loader.current(), 1, 'no new attempt');
+  assert.equal(p.head.children.length, 1, 'no new dictionary request');
 });
 
 test('popstate uses the consented stored choice (5.6 back/forward) and never writes storage', () => {

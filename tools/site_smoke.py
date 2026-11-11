@@ -1557,10 +1557,11 @@ MAY_DEGRADE = {"S-04-P2": {"FP-REMOTE": "data-onsubmit not attached (P2)", "FP-D
                "S-09-P2": {p: "not yet started at app.js P2 (recorded in task 2f)" for p in ("FP-DRAWER", "FP-WIN", "FP-OFFICE", "FP-THEME-KEEP")},
                "S-09-P3": {p: "not yet started at app.js P3 (recorded in task 2f)" for p in ("FP-DRAWER", "FP-TABS", "FP-WIN", "FP-OFFICE", "FP-THEME-KEEP")},
                "S-05-P1": {"FP-LANG-BTN": "engine not installed (P1, as I-13): the stub stays and the buttons stay disabled"},
-               # decision 9 (a), task 16: the content shows, but motion.js's counter formatting (alFmt: ٫ and ٬) doesn't run, so the
-               # storage benchmark shows app.js's own strings (e.g. «۱۸.۵ ثانیه», app.js setStorageBenchmark) - S-10 "counters stop"
-               **{f"S-10-{m}": {"FP-CALC": "motion.js counters stop: the benchmark keeps app.js's own number strings (Latin . and ,)"}
-                  for m in ("block", "syntax", "early")}}
+               }
+# Decision 9 (a), task 16: with motion.js not running, its counter formatting (alFmt: ٫ and ٬) doesn't either, so the storage benchmark
+# shows app.js's own strings (e.g. «۱۸.۵ ثانیه», app.js setStorageBenchmark; section 12 S-10 "counters stop"). FP-CALC stays required;
+# only the benchmark keys leave its baseline diff (they are recorded), the credit calculator and the bottleneck score are still checked.
+CALC_SKIP_BENCH = ("S-10-block", "S-10-syntax", "S-10-early")
 # Evidence rule 5, global objects: what each file publishes, and the type it has when published. A failing row (block, syntax,
 # throw-early, its P1-P4 point) leaves its own globals unpublished; throw-late / P5 leave everything published. A P1 hook keeps the
 # hooked global unpublished. Guide files: local-guide.js can't publish without guide-knowledge.js.
@@ -2034,14 +2035,16 @@ def calc_values(page):
     return out
 
 
-def fp_calc(page, w):
+def fp_calc(page, w, skip_bench=False):
     before = _ev(page, "document.getElementById('creditCalcOut').innerText.trim()")
     vals = calc_values(page)
     worked = vals["credit 0"] != before
     if CALC_BASELINE is None:
         return worked, False, f"baseline not recorded; values {vals}"
     diff = {k: (v, CALC_BASELINE.get(k)) for k, v in vals.items() if v != CALC_BASELINE.get(k)}
-    return worked, not diff, f"output changed on input {worked}; differences from the task 2 baseline: {diff or 'none'}"
+    rec = {k: d for k, d in diff.items() if skip_bench and k.startswith("bench ")}    # S-10: recorded, not compared (CALC_SKIP_BENCH)
+    diff = {k: d for k, d in diff.items() if k not in rec}
+    return worked, not diff, f"output changed on input {worked}; differences from the task 2 baseline: {diff or 'none'}" + (f"; benchmark without motion.js counters (recorded): {rec}" if rec else "")
 
 
 def fp_consent_show(page, w):
@@ -2162,6 +2165,8 @@ def run_probe(ctx, pid, test, inj=None, expect="pass", why=""):
             fn = FP_FN[pid]
             if pid == "FP-LANG-URL" and test.startswith(LANG_URL_PERSIAN):
                 fn = lambda p, w_: fp_lang_url(p, w_, persian=True)
+            if pid == "FP-CALC" and test in CALC_SKIP_BENCH:
+                fn = lambda p, w_: fp_calc(p, w_, skip_bench=True)
             try:
                 worked, ok, detail = fn(page, w)
             except Exception as e:    # a control that can't be operated: a failure, or (asserted unavailable / may degrade) the degradation
@@ -4037,25 +4042,30 @@ def en05(ctx, tid, accept, w, theme):
 
 
 def en07(page):
+    """EN-07 (owner ruling 2026-11-12, option 1): with the window closed, type into the hero box and fill the remote form; switch with the
+    header language button by keyboard (focus stays on it); reopen the window: the typed values are kept. fa -> en -> fa."""
     page.fill("#heroAskInput", HERO_TEXT)
-    sec = page.evaluate("() => [...document.querySelectorAll('section[id]')].find(s => s.getBoundingClientRect().bottom > 0).id")
     page.evaluate("() => openRemoteModal()"); poll(page, "() => __w2fp.shown('remoteModal')", 1500)
-    page.fill("#remoteNameInput", "آزمون")
-    before = page.evaluate(LAYER_JS)
+    page.fill("#remoteNameInput", "آزمون"); page.fill("#remoteProblemInput", "ویندوز بالا نمی‌آید")
+    page.keyboard.press("Escape"); poll(page, "() => !__w2fp.shown('remoteModal')", 1500)
+    sec = lambda: page.evaluate("() => [...document.querySelectorAll('section[id]')].find(s => s.getBoundingClientRect().bottom > 0).id")
+    s0 = sec()
     out = {"fa_before": _ck(_lang_ok(_st(page), "fa"), str(_st(page)))}
-    # the header is inert under the open window (task 13), so the press is the button's own click() (a keyboard press can't reach it)
-    page.evaluate("() => document.getElementById('langToggleBtn').click()")
-    _settled_en(page)
-    st = _st(page)
-    keep = lambda: (page.input_value("#heroAskInput"), page.input_value("#remoteNameInput"), page.evaluate(LAYER_JS) == before,
-                    page.evaluate("() => [...document.querySelectorAll('section[id]')].find(s => s.getBoundingClientRect().bottom > 0).id"))
-    k = keep()
-    out["en_after_step2"] = _ck(_lang_ok(st, "en") and k == (HERO_TEXT, "آزمون", True, sec), f"{st}; kept {k}")
-    out["focus_on_language_button"] = ("n/a", f"recorded: focus {st['focus']}; the language button is inert while the window is open (task 13 layers), so it can't hold focus")
-    page.evaluate("() => document.getElementById('langToggleBtn').click()")
-    poll(page, "() => PoshtibanI18n.shown() === 'fa'", 2000)
-    k = keep()
-    out["fa_after_step3"] = _ck(_lang_ok(_st(page), "fa") and k == (HERO_TEXT, "آزمون", True, sec), f"kept {k}")
+
+    def kept():
+        hero = page.input_value("#heroAskInput")
+        page.evaluate("() => openRemoteModal()"); poll(page, "() => __w2fp.shown('remoteModal')", 1500)
+        vals = (hero, page.input_value("#remoteNameInput"), page.input_value("#remoteProblemInput"))
+        page.keyboard.press("Escape"); poll(page, "() => !__w2fp.shown('remoteModal')", 1500)
+        return vals
+    want = (HERO_TEXT, "آزمون", "ویندوز بالا نمی‌آید")
+    out["to_en_keyboard_focus_kept"] = _lang_switch(page, "en")
+    out["section_in_view_en"] = _ck(sec() == s0, f"{sec()} (was {s0})")
+    k = kept()
+    out["values_kept_en"] = _ck(k == want, str(k))
+    out["to_fa_keyboard_focus_kept"] = _lang_switch(page, "fa")
+    k = kept()
+    out["values_kept_fa"] = _ck(k == want, str(k))
     return out
 
 
@@ -4192,6 +4202,21 @@ def _fails_fast(want_reason, ms=1500):
         dt = round((time.monotonic() - t0) * 1000)
         return {"failed_at_once": _ck(dt < ms, f"{dt} ms"), "state": _ended(page, "failed", want_reason, notice=True)}
     return f
+
+
+def l02_hash(page, reqs):
+    """Review I-1: after `failed`, in-page #links and back (popstate on the same ?lang=en) start no attempt and send no request."""
+    out = _fails_fast("network")(page, reqs)
+    n = len(_dict_reqs(reqs))
+    hrefs = page.evaluate("""() => [...document.querySelectorAll('a[href^="#"]')].map(a => a.getAttribute('href'))
+      .filter(h => h.length > 1 && document.getElementById(h.slice(1)) && !/^#(terms|privacy)/.test(h)).slice(0, 3)""")
+    for h in hrefs:
+        page.evaluate("(h) => document.querySelector(`a[href=\"${h}\"]`).click()", h); page.wait_for_timeout(150)
+    page.evaluate("() => history.back()"); page.wait_for_timeout(400)
+    st = _st(page)
+    out["no_new_attempt_or_request"] = _ck(len(hrefs) == 3 and st["attempt"] == 1 and len(_dict_reqs(reqs)) == n == 1 and st["notice"],
+                                          f"links {hrefs}; attempt {st['attempt']}; requests {_dict_reqs(reqs)}; notice {st['notice']}")
+    return out
 
 
 def l03(page, reqs):
@@ -4459,6 +4484,7 @@ def run_loader(ctx):
     blk1 = lambda tid: _blk(EN_URL(ctx), f"{tid}: attempt 1 fails on purpose")
     L("L-01", l01, {E: per_attempt((C, 0))})
     L("L-02", _fails_fast("network"), {E: per_attempt((A, 0))}, allowed=blk1("L-02"))
+    L("L-02 hash links", l02_hash, {E: per_attempt((A, 0))}, allowed=blk1("L-02 hash links"))
     L("L-03", l03, {E: per_attempt((C, 3.6))})
     L("L-04", l04, {E: per_attempt((C, 3.6))})
     L("L-05", _retry_applies(1), {E: per_attempt((C, 4.2), (C, 0))})

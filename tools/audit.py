@@ -4398,6 +4398,7 @@ async def main():
             await pw.click(f"#aiChatHistoryContainer > :last-child [data-ai-copy]")
             await pw.wait_for_timeout(200)
             clip = await pw.evaluate("navigator.clipboard.readText()")
+            await pw.evaluate("toggleAiDrawer(false)")   # task 13: the main tool is inert under the open drawer (owner approved 2026-11-12)
             await pw.evaluate(MAIN_ASK, "my laptop won't charge")
             await pw.click("#aiReportActions [data-ai-copy]"); await pw.wait_for_timeout(200)
             clip_en = await pw.evaluate("navigator.clipboard.readText()")

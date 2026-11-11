@@ -297,7 +297,8 @@
   function onPop() {   // back / forward: the precedence for the new URL; nothing is stored
     var s = stored();
     var lang = resolveLang({ search: w.location.search, prefs: s !== null, stored: s });
-    if (lang !== (loading() ? 'en' : shownLang)) want(lang);
+    // compare with the visitor's request: after a fallback ?lang=en stays as the request, so a #link (popstate) must not retry (5.7)
+    if (lang !== (requested || shownLang)) want(lang);
   }
 
   function buttons() {
