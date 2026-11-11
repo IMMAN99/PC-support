@@ -173,8 +173,12 @@
       if (!toast) return;
       toast.textContent = msg;
       toast.classList.remove("opacity-0", "pointer-events-none");
+      // #toastBox is in <main>, which is inert under an open window or the drawer: the top layer's own status line says it too
+      const said = layerTop()?.querySelector('[data-layer-status]');
+      if (said) said.textContent = msg;
       setTimeout(() => {
         toast.classList.add("opacity-0", "pointer-events-none");
+        if (said && said.textContent === msg) said.textContent = '';
       }, 3200);
     }
 
@@ -1041,6 +1045,7 @@
      * Floating AI Assistant Chat Drawer with Multi-Turn Conversation
      */
 
+    let drawerTimer = null;   // the pending slide timer: a toggle within 300 ms cancels the other direction's
     function toggleAiDrawer(forceOpen) {
       playHapticSound('click');
       const drawer = document.getElementById("aiChatDrawer");
@@ -1053,7 +1058,8 @@
         drawer.classList.remove("hidden");
         layerOpen(drawer, document.activeElement);
         lockBodyScroll();
-        setTimeout(() => {
+        clearTimeout(drawerTimer);
+        drawerTimer = setTimeout(() => {
           drawer.classList.remove("pp-drawer-closed");
           // F-08: فوکوس داخل فیلد پیام تا کاربر کیبورد بتواند فوراً بنویسد
           const input = document.getElementById("aiChatDrawerInput");
@@ -1062,7 +1068,8 @@
       } else {
         drawer.classList.add("pp-drawer-closed");
         layerClose(drawer);
-        setTimeout(() => {
+        clearTimeout(drawerTimer);
+        drawerTimer = setTimeout(() => {
           drawer.classList.add("hidden");
           unlockBodyScroll();
         }, 300);
@@ -2677,6 +2684,7 @@
     }
     function layerOpen(root, opener) {
       if (!root || layers.some(l => l.root === root)) return;
+      if (opener && opener.closest('#mobileDrawer')) opener = document.getElementById('mobileMenuBtn');   // the phone menu closes first
       layers.push({ root, openers: [opener && opener !== document.body && !root.contains(opener) ? opener : null] });
       layerInert();
       requestAnimationFrame(() => { if (layerTop() === root && !root.contains(document.activeElement)) layerFocusInto(root); });
@@ -2689,13 +2697,25 @@
       layerInert();
       if (gone.openers.some(layerTryFocus)) return;
       const top = layerTop();
-      if (top) layerFocusInto(top); else layerTryFocus(document.getElementById('main'));
+      if (top) return layerFocusInto(top);
+      // last resort only: a static tabindex on <main> would make every click on text focus it, and the next Tab restart at the top
+      const main = document.getElementById('main');
+      main.tabIndex = -1;
+      main.addEventListener('blur', () => main.removeAttribute('tabindex'), { once: true });
+      if (!layerTryFocus(main)) main.removeAttribute('tabindex');
     }
     function layerCloseAll() {
       for (let n = layers.length; n > 0 && layerTop(); n--) LAYER_CLOSE[layerTop().id]();
     }
     function initDialogs() {
-      DIALOG_IDS.forEach(id => document.getElementById(id)?.querySelectorAll('h3').forEach(h => { h.tabIndex = -1; }));
+      DIALOG_IDS.forEach(id => {
+        const root = document.getElementById(id);
+        if (!root) return;
+        root.querySelectorAll('h3').forEach(h => { h.tabIndex = -1; });
+        const st = document.createElement('p');   // present from load, so a change is announced (showToast)
+        st.className = 'sr-only'; st.setAttribute('role', 'status'); st.dataset.layerStatus = '';
+        root.appendChild(st);
+      });
       document.addEventListener('keydown', e => {
         const top = layerTop();
         if (e.key !== 'Tab' || !top) return;
@@ -2707,14 +2727,15 @@
         else if (!e.shiftKey && at === last) { e.preventDefault(); first.focus(); }
       });
       /* Chromium scrolls a focused control only when its box is out of view; scroll-margin then sets the gap. A box in view whose
-         4 px focus ring is cut off at the viewport edge (or under the sticky header) is left as is, so scroll it the rest of the way. */
+         4 px focus ring is cut off at the viewport edge (or under the sticky header) is left as is, and so is it by block 'nearest';
+         aligning the clipped edge ('end' / 'start') applies scroll-margin (8 px; 84 px at the top) and brings the whole ring in. */
       document.addEventListener('focusin', e => {
         const el = e.target;
         if (!(el instanceof Element) || !el.matches(':focus-visible') || getComputedStyle(el).position === 'fixed') return;
         const r = el.getBoundingClientRect(), hdr = layerTop() || el.closest('#mainHeader') ? null : document.getElementById('mainHeader');
         const top = hdr && getComputedStyle(hdr).position === 'sticky' ? hdr.getBoundingClientRect().bottom : 0;
         if (r.top - 4 < top || r.bottom + 4 > document.documentElement.clientHeight)
-          el.scrollIntoView({ block: 'nearest', behavior: ppReduced() ? 'instant' : 'smooth' });
+          el.scrollIntoView({ block: r.bottom + 4 > document.documentElement.clientHeight ? 'end' : 'start', behavior: ppReduced() ? 'instant' : 'smooth' });
       });
     }
 

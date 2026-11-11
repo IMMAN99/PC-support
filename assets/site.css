@@ -147,7 +147,7 @@ html:not(.dark) :is(.pp-hdr, .pp-cta-navy, .pp-remote-intro, .pp-ask-card, .pp-f
 .pp-laptop-wrap { position: absolute; top: 40px; right: 50%; transform: translateX(50%); width: min(380px, 86%); }
 .pp-laptop-lid { width: 88%; margin: 0 auto; aspect-ratio: 16 / 10; border-radius: 18px 18px 6px 6px; background: var(--laptop); padding: 11px; box-shadow: 0 30px 60px -30px var(--shadow); }
 .pp-screen { width: 100%; height: 100%; border-radius: 8px; overflow: hidden; position: relative; background: #EEF3FA; transition: background .3s; }
-.pp-screen[data-problem="bsod"] { background: #1A66CC; }   /* W2 task 13: white 11 px text 5.48:1 (was 4.53:1) */
+.pp-screen[data-problem="bsod"] { background: #1A66CC; }   /* W2 task 13: white 11 px text 5.50:1 (was 4.85:1; mid-transition 3.81) */
 .pp-screen[data-problem="slow"] { background: #FFF4EC; }
 .pp-scr { position: absolute; inset: 0; display: grid; place-items: center; color: #13213C; font-weight: 700; }
 .pp-scr[hidden] { display: none; }
@@ -501,6 +501,7 @@ html:root #main:focus-visible { outline: none !important; box-shadow: none; }   
 .modal-glass-blur > div { border-color: var(--edge); }
 [role="dialog"] .bg-black\/5, html.dark [role="dialog"] .dark\:bg-white\/10 { background-color: var(--raised); }
 [role="dialog"] button.bg-brand-blue:not(.cal-day-cell) { border-radius: 999px; }
+#bookingModal .poshtiban-scrollbar:has(> [id^="serviceCard_"]) { padding-block: 6px; }   /* the scrolled list clipped the first and last card's ring (4 px) */
 
 /* ---------- W2 task 10: slow PC tools (Direction D: cards 24 px, pills, no shadow except the open menus).
    The JS rewrites className on the disk buttons and the menu options, so those are styled by id, not by class. ---------- */

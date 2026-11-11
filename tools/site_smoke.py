@@ -2928,6 +2928,14 @@ def _ls(page):
     return page.evaluate(LAYER_JS)
 
 
+# no drawer mid-slide (open: 320 ms with pp-drawer-closed still set; close: 300 ms before `hidden`), then two frames for the focus move
+QUIET = "() => { const d = document.getElementById('aiChatDrawer'); return !(d.classList.contains('pp-drawer-closed') && !d.classList.contains('hidden')); }"
+
+
+def _quiet(page):
+    poll(page, QUIET, 2000); raf2(page)
+
+
 def _drawer_open(page, w):
     """Open the drawer from its real opener at this width (DRAWER_OPENER); returns the opener selector."""
     op = DRAWER_OPENER[w]
@@ -2935,18 +2943,21 @@ def _drawer_open(page, w):
         page.click("#mobileMenuBtn"); poll(page, "() => __w2fp.shown('mobileDrawer')", 1500)
     page.locator(op).first.click()
     poll(page, "() => { const d = document.getElementById('aiChatDrawer'); return !d.classList.contains('hidden') && !d.classList.contains('pp-drawer-closed'); }", 2000)
-    page.wait_for_timeout(400)      # the 320 ms open timer puts focus in the message field
+    _quiet(page)      # the 320 ms open timer puts focus in the message field
     return op
 
 
-def _drawer_reply(page):
+def _drawer_reply(page, text="صفحه‌ی کامپیوترم آبی می‌شه"):
     n0 = page.evaluate("document.getElementById('aiChatHistoryContainer').children.length")
-    page.fill("#aiChatDrawerInput", "صفحه‌ی کامپیوترم آبی می‌شه"); page.press("#aiChatDrawerInput", "Enter")
+    page.fill("#aiChatDrawerInput", text); page.press("#aiChatDrawerInput", "Enter")
     return poll(page, f"() => document.getElementById('aiChatHistoryContainer').children.length >= {n0} + 2", 8000)
 
 
 def _back_ok(page, s, op, w):
-    """Focus return after the last layer closed: on the opener where it is shown, else on <main>; never in a hidden element or on body."""
+    """Focus return after the last layer closed: on the opener where it is shown, else on <main>; never in a hidden element or on body.
+    An opener in the phone menu (closed before the layer opens) is recorded as the menu button."""
+    if "#mobileDrawer" in op:
+        op = "#mobileMenuBtn"
     on_op = page.evaluate(f"() => document.activeElement === document.querySelector({json.dumps(op)})")
     vis_op = page.evaluate(f"() => __w2fp.vis(document.querySelector({json.dumps(op)}))")
     on_main = s["focus"] == "main"
@@ -2979,7 +2990,7 @@ def layer_window_from_window(page):
     page.route("**/api/auth/phone-number/send-otp", lambda r: r.fulfill(status=200, json={}))
     _remote_filled(page)
     page.click("#remoteSubmitBtn")
-    up = poll(page, "() => __w2fp.shown('phoneCodeModal')", 3000); page.wait_for_timeout(100)
+    up = poll(page, "() => __w2fp.shown('phoneCodeModal')", 3000); _quiet(page)
     s = _ls(page)
     return {"code_window_open": _ck(up and s["open"] == ["remoteModal", "phoneCodeModal"], f"{s['open']}"),
             "top_is_code_window": _ck(s["top"] == "phoneCodeModal", f"top {s['top']}"),
@@ -2998,11 +3009,11 @@ def layer_close_top_only(page):
     """N-03: close only the top layer, by its button and by Esc. remote -> legal (button); drawer -> AI key window (Esc)."""
     w = page.viewport_size["width"]
     _remote_filled(page); _legal_from_remote(page)
-    page.click("#legalModal .pp-legal-close"); page.wait_for_timeout(150)
+    page.click("#legalModal .pp-legal-close"); _quiet(page)
     a = _ls(page)
-    page.click("#remoteModal button[aria-label='بستن']"); page.wait_for_timeout(150)
+    page.click("#remoteModal button[aria-label='بستن']"); _quiet(page)
     _drawer_open(page, w); _settings_from_drawer(page)
-    page.keyboard.press("Escape"); page.wait_for_timeout(450)
+    page.keyboard.press("Escape"); _quiet(page)
     b = _ls(page)
     return {"button_closes_top_only": _ck(a["open"] == ["remoteModal"] and a["top"] == "remoteModal" and a["inert_ok"], f"{a}"),
             "esc_closes_top_only": _ck(b["open"] == ["aiChatDrawer"] and b["top"] == "aiChatDrawer" and b["inert_ok"], f"{b}")}
@@ -3012,12 +3023,12 @@ def layer_focus_return(page):
     """N-04: focus goes back to the opener inside the parent layer, then to the page opener (or <main> where it is no longer shown)."""
     w = page.viewport_size["width"]
     op = _drawer_open(page, w); _settings_from_drawer(page)
-    page.keyboard.press("Escape"); page.wait_for_timeout(450)
+    page.keyboard.press("Escape"); _quiet(page)
     a = _ls(page)
-    page.keyboard.press("Escape"); poll(page, WAIT_SHUT % '"aiChatDrawer"', 1500); page.wait_for_timeout(100)
+    page.keyboard.press("Escape"); _quiet(page)
     b = _ls(page); ok_b, d_b = _back_ok(page, b, op, w)
     _remote_filled(page); _legal_from_remote(page)
-    page.keyboard.press("Escape"); page.wait_for_timeout(150)
+    page.keyboard.press("Escape"); _quiet(page)
     c = _ls(page)
     return {"to_opener_in_drawer": _ck(a["focus"] == "BUTTON[تنظیمات کلید هوش مصنوعی]" and a["focus_in"] == "aiChatDrawer", f"{a}"),
             "drawer_to_page_opener_or_main": _ck(ok_b and b["open"] == [], d_b),
@@ -3036,11 +3047,11 @@ def layer_parent_state_kept(page):
     s0 = page.evaluate(ST)
     link.click(); poll(page, "() => __w2fp.shown('legalModal')", 1500)
     page.click("#legalTab-terms")
-    page.keyboard.press("Escape"); page.wait_for_timeout(150)
+    page.keyboard.press("Escape"); _quiet(page)
     s1 = page.evaluate(ST); st = _ls(page)
     return {"values_scroll_choice_kept": _ck(s0 == s1, f"before {s0}; after {s1}"),
             "parent_active_again": _ck(st["open"] == ["remoteModal"] and st["top"] == "remoteModal" and st["inert_ok"], f"{st}"),
-            "selected_tab": ("pass", "recorded: no window that has tabs opens a child window (the legal window's tabs are in the child, not the parent)")}
+            "selected_tab": ("n/a", "not applicable: no window that has tabs opens a child window (the legal window's tabs are in the child, not the parent)")}
 
 
 def layer_background_inert(page):
@@ -3068,7 +3079,7 @@ def layer_escape_sequence(page):
     op = _drawer_open(page, w); _settings_from_drawer(page)
     seq = [_ls(page)["open"]]
     for _ in range(3):
-        page.keyboard.press("Escape"); page.wait_for_timeout(450)
+        page.keyboard.press("Escape"); _quiet(page)
         seq.append(_ls(page)["open"])
     s = _ls(page); ok, d = _back_ok(page, s, op, w)
     return {"one_layer_per_esc": _ck(seq == [["aiSettingsModal", "aiChatDrawer"], ["aiChatDrawer"], [], []], f"{seq}"),
@@ -3081,12 +3092,25 @@ def layer_drawer_handoff(page):
     w = page.viewport_size["width"]
     op = _drawer_open(page, w)
     page.locator('#aiChatDrawer [data-onclick^="toggleAiDrawer(false); openRemoteModal"]').click()
-    poll(page, WAIT_SHUT % '"aiChatDrawer"', 1500); page.wait_for_timeout(150)
+    _quiet(page)
     a = _ls(page)
-    page.click("#remoteModal button[aria-label='بستن']"); page.wait_for_timeout(150)
+    page.click("#remoteModal button[aria-label='بستن']"); _quiet(page)
     b = _ls(page); ok, d = _back_ok(page, b, op, w)
+    # the reply's own hand-off (handoffAiCase('drawer'): closes the drawer first, fills the form with the case summary)
+    page.evaluate("scrollTo(0, 0)"); _drawer_open(page, w); replied = _drawer_reply(page) and _drawer_reply(page, "لپ‌تاپم خیلی داغ می‌شه و فنش صدای زیادی می‌ده")   # the second is an answer with the hand-off
+    poll(page, "() => !!document.querySelector('#aiChatHistoryContainer [data-ai-handoff]')", 8000)   # the reply replaces a loading bubble
+    btn = page.locator("#aiChatHistoryContainer [data-ai-handoff]")
+    n = btn.count()
+    if n: btn.last.click(); _quiet(page)
+    c = _ls(page); summary = page.evaluate("document.getElementById('remoteProblemInput').value.trim().length")
+    if c["top"] == "remoteModal":
+        page.click("#remoteModal button[aria-label='بستن']"); _quiet(page)
+    e = _ls(page); ok2, d2 = _back_ok(page, e, op, w)
     return {"drawer_closed_remote_top": _ck(a["open"] == ["remoteModal"] and a["top"] == "remoteModal" and a["focus_in"] == "remoteModal" and a["inert_ok"], f"{a}"),
-            "back_to_drawer_opener": _ck(ok and b["top"] is None, d)}
+            "back_to_drawer_opener": _ck(ok and b["top"] is None, d),
+            "reply_handoff": _ck(replied and n and c["open"] == ["remoteModal"] and c["top"] == "remoteModal" and c["inert_ok"] and summary > 0,
+                                 f"reply {replied}, hand-off buttons {n}, summary {summary} chars; {c}"),
+            "reply_handoff_back": _ck(ok2 and e["top"] is None, d2)}
 
 
 def layer_parent_closed_with_child(page):
@@ -3096,16 +3120,110 @@ def layer_parent_closed_with_child(page):
     op = _drawer_open(page, w)
     replied = _drawer_reply(page)
     page.locator('#aiChatHistoryContainer [data-onclick="openBookingModal(); toggleAiDrawer(false);"]').last.click()
-    poll(page, WAIT_SHUT % '"aiChatDrawer"', 1500); page.wait_for_timeout(150)
+    _quiet(page)
     a = _ls(page)
-    page.keyboard.press("Escape"); page.wait_for_timeout(200)
+    page.keyboard.press("Escape"); _quiet(page)
     b = _ls(page); ok, d = _back_ok(page, b, op, w)
-    page.keyboard.press("Escape"); page.wait_for_timeout(450)
+    page.keyboard.press("Escape"); _quiet(page)
     c = _ls(page)
     return {"reply": _ck(replied, f"drawer reply {replied}"),
             "booking_only_layer": _ck(a["open"] == ["bookingModal"] and a["top"] == "bookingModal" and a["inert_ok"] and a["focus_in"] == "bookingModal" and not a["focus_hidden"], f"{a}"),
             "focus_visible_opener_or_main": _ck(ok and b["open"] == [] and b["top"] is None and b["inert_ok"], d),
             "esc_after_is_harmless": _ck(c["open"] == [] and c["focus"] == b["focus"] and c["inert_ok"], f"{c}")}
+
+
+def layer_drawer_rapid_toggle(page):
+    """Review I-1: close then reopen within the 300 ms slide (and open then close) leaves one consistent state: the drawer shown and
+    on top, or hidden with the stack empty; never hidden on top of an inert page, never focus in a hidden drawer."""
+    _drawer_open(page, page.viewport_size["width"])
+    page.evaluate("() => { toggleAiDrawer(false); setTimeout(() => toggleAiDrawer(true), 100); }")
+    page.wait_for_timeout(700); _quiet(page)       # past both slide timers on purpose: the bug was the stale 300 ms timer
+    a = _ls(page)
+    page.evaluate("() => { toggleAiDrawer(false); setTimeout(() => { toggleAiDrawer(true); setTimeout(() => toggleAiDrawer(false), 100); }, 100); }")
+    page.wait_for_timeout(900); _quiet(page)
+    b = _ls(page)
+    return {"reopen_stays_open": _ck(a["open"] == ["aiChatDrawer"] and a["top"] == "aiChatDrawer" and a["inert_ok"] and a["focus_in"] == "aiChatDrawer", f"{a}"),
+            "reclose_stays_closed": _ck(b["open"] == [] and b["top"] is None and b["inert_ok"] and not b["focus_hidden"] and page.evaluate(
+                "document.getElementById('aiChatDrawer').classList.contains('hidden')"), f"{b}")}
+
+
+def layer_toast_announced(page):
+    """Review I-3: a toast raised inside a window (booking step 1 with nothing chosen) is in a live region outside inert content."""
+    page.locator('[data-onclick*="openBookingModal"]:visible').first.click(); _quiet(page)
+    page.locator('#bookingModal [data-onclick="bookingStep1Next()"]').click()
+    poll(page, "() => !document.getElementById('toastBox').classList.contains('opacity-0')", 1500)
+    r = page.evaluate("""() => { const msg = document.getElementById('toastBox').textContent.trim();
+        const live = [...document.querySelectorAll('[role="status"], [role="alert"], [aria-live]:not([aria-live="off"])')]
+          .filter(e => !e.closest('[inert]') && e.textContent.trim() === msg).map(e => e.id || e.closest('[id]').id + ' ' + e.tagName);
+        return {msg, live, top: layerTop() && layerTop().id}; }""")
+    return {"toast_in_live_region": _ck(bool(r["msg"]) and r["top"] == "bookingModal" and any(x.startswith("bookingModal") for x in r["live"]), f"{r}")}
+
+
+def focus_ring_scroll_into_view(page):
+    """Review I-4: a control whose box is in view but whose ring is cut off (box 1.5 px from the bottom edge, or 1 px under the sticky
+    header) and that is reached by Tab / Shift+Tab ends with the whole ring (box + 4 px) in view and below the header."""
+    RING = """id => { const r = document.getElementById(id).getBoundingClientRect(), h = document.getElementById('mainHeader').getBoundingClientRect().bottom;
+        return {id: document.activeElement.id, top: Math.round(r.top * 10) / 10, bottom: Math.round(r.bottom * 10) / 10, hdr: h, vh: document.documentElement.clientHeight,
+                ok: r.top - 4 >= h && r.bottom + 4 <= document.documentElement.clientHeight}; }"""
+    lib(page)
+    page.focus("#benchBtnHdd")
+    page.evaluate("""() => { const r = document.getElementById('benchBtnSata').getBoundingClientRect();
+        scrollTo({top: scrollY + r.bottom - document.documentElement.clientHeight + 1.5, behavior: 'instant'}); }""")
+    before = page.evaluate("() => document.getElementById('benchBtnSata').getBoundingClientRect().bottom")
+    page.keyboard.press("Tab"); _scroll_settle(page)
+    a = page.evaluate(RING, "benchBtnSata")
+    page.evaluate("""() => { const r = document.getElementById('benchBtnHdd').getBoundingClientRect(), h = document.getElementById('mainHeader').getBoundingClientRect().bottom;
+        scrollTo({top: scrollY + r.top - h - 1, behavior: 'instant'}); }""")
+    before_top = page.evaluate("() => document.getElementById('benchBtnHdd').getBoundingClientRect().top - document.getElementById('mainHeader').getBoundingClientRect().bottom")
+    page.keyboard.press("Shift+Tab"); _scroll_settle(page)
+    b = page.evaluate(RING, "benchBtnHdd")
+    return {"bottom_edge": _ck(a["id"] == "benchBtnSata" and a["ok"], f"box bottom before Tab {before:.1f}; after {a}"),
+            "under_header": _ck(b["id"] == "benchBtnHdd" and b["ok"], f"box top {before_top:.1f} px below the header before Shift+Tab; after {b}")}
+
+
+def layer_main_click_then_tab(page):
+    """Review I-2: <main> takes focus only as the layers' last fallback. A click on section text leaves focus on body (as at d076a61),
+    and the next Tab moves on from the click point, not back to the hero."""
+    lib(page)
+    h = page.locator("#faq h2").first
+    h.scroll_into_view_if_needed(); h.click()
+    a = page.evaluate("() => ({focus: document.activeElement.id || document.activeElement.tagName, tab: document.getElementById('main').getAttribute('tabindex')})")
+    page.keyboard.press("Tab"); _scroll_settle(page)
+    b = page.evaluate("""() => { const a = document.activeElement, h = document.querySelector('#faq h2');
+        return {focus: a.id || a.tagName, after: !!(h.compareDocumentPosition(a) & Node.DOCUMENT_POSITION_FOLLOWING)}; }""")
+    return {"click_leaves_body": _ck(a["focus"] == "BODY" and a["tab"] is None, f"{a}"), "tab_moves_on": _ck(b["after"] and b["focus"] != "heroAskInput", f"{b}")}
+
+
+WINDOW_OPEN = {"remoteModal": "openRemoteModal()", "bookingModal": "openBookingModal()"}
+
+
+def window_focus_ring(ctx, wid, theme, w):
+    """Review M-5: the two-tone ring (computed, pixels, 3b) on every control Tab reaches inside an open window (surface, raised, pills)."""
+    tid = f"window_focus_ring-{wid}-{theme}-{w}"
+    c, page, health = ctx.page(w, VIEWPORT_H[w], "fa", theme, test_id=tid)
+    try:
+        ctx.load(page, "fa"); settle(page); lib(page)
+        page.evaluate(WINDOW_OPEN[wid]); raf2(page); page.wait_for_timeout(100)
+        rows, bad = [], []
+        for n, g in enumerate(tab_walk(page, 60)):
+            inside = page.evaluate(f"() => document.getElementById('{wid}').contains(document.activeElement)")
+            r = check_ring(page, theme, shot_path=_shot_dir(ctx) / f"{tid}-{n:03d}.png")
+            rows.append([g["d"], r["ring"], r["3b"]["status"]])
+            if not inside or r["ring"] == "fail" or r["3b"]["status"] == "fail":
+                why = r["computed"]["fails"] + [f"{k}: {v['why']}" for k, v in r["pixels"]["sides"].items() if v["status"] != "pass"] + \
+                      [f"3b {k}: {v['why']}" for k, v in r["3b"]["sides"].items() if v["status"] != "pass"]
+                bad.append(f"{g['d']}: inside {inside}, ring {r['ring']}, 3b {r['3b']['status']} {why}"[:400])
+        checks = {"controls_reached": _ck(len(rows) >= 5, f"{len(rows)} focus stops"), "ring_and_3b": _ck(not bad, "; ".join(bad) or f"{rows}"),
+                  "health": health_check(health.finish())[0]}
+        out = result(tid, checks, controls=rows)
+        inc = [x[0] for x in rows if x[1] == "inconclusive"]
+        if inc:
+            out["manual"] = [{"id": f"{tid} {d}", "why": "ring pixels inconclusive"} for d in inc]
+        return out
+    except Exception as e:
+        return {"id": tid, "status": "fail", "failed_checks": ["run"], "error": f"{type(e).__name__}: {e}"[:400]}
+    finally:
+        c.close()
 
 
 LAYER_TESTS = (("N-01", layer_window_from_window), ("N-02", layer_drawer_over_layer), ("N-03", layer_close_top_only), ("N-04", layer_focus_return),
@@ -3126,7 +3244,10 @@ def _layer_case(ctx, row, fn, w):
 
 
 def run_layers(ctx):
-    return [_layer_case(ctx, row, fn, w) for row, fn in LAYER_TESTS for w in ((1280,) if row == "N-02" else (1280, 375))]
+    extra = [(None, fn) for fn in (layer_drawer_rapid_toggle, layer_toast_announced, layer_main_click_then_tab, focus_ring_scroll_into_view)]   # review fixes, not spec rows
+    out = [_layer_case(ctx, row, fn, w) for row, fn in LAYER_TESTS + tuple(extra) for w in ((1280,) if row == "N-02" else (1280, 375))]
+    out += [_layer_case(ctx, None, focus_ring_scroll_into_view, 1440)]
+    return out + [window_focus_ring(ctx, wid, t, w) for wid in WINDOW_OPEN for t in ("light", "dark") for w in (375, 1440)]
 
 
 # ----------------------------------------------------------------------------------------------- AI tool and drawer (task 9, spec 4, 5.5)
