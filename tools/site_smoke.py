@@ -29,7 +29,7 @@ VIEWPORT_H = {320: 700, 375: 800, 768: 1024, 1024: 800, 1280: 800, 1440: 900}
 MATRIX_WIDTHS = (320, 375, 768, 1024, 1280, 1440)
 HEADER_WIDTHS = (320, 360, 375)
 GROUP_NAMES = ("matrix", "focus", "visibility", "header", "zoom", "lang", "loader", "probes", "blocked", "partial",
-               "recovery", "layers", "hero", "tiles", "tabs", "remote", "ai", "plans", "perf", "links")
+               "recovery", "layers", "hero", "tiles", "tabs", "remote", "ai", "plans", "office", "faq", "perf", "links")
 
 # ----------------------------------------------------------------------------------------------- health
 CATEGORIES = ("pageerror", "onerror", "console_error", "console_warning", "requestfailed", "http", "missing_asset", "unhandledrejection")
@@ -2838,6 +2838,70 @@ def run_plans(ctx):
     return [_hero_case(ctx, "prices_unchanged", plans_prices_unchanged), _hero_case(ctx, "prices_unchanged_375", plans_prices_unchanged, 375)]
 
 
+# ----------------------------------------------------------------------------------------------- office and FAQ (task 12)
+# Office: the tablist switches text and map through selectTab; the one tel link and the fax text stay. FAQ: question count and
+# order equal the baseline; each filter shows its subset, renumbered; items open and close.
+OFFICE_JS = r"""() => { const V = e => __w2fp.vis(e), S = document.getElementById('office'), R = e => { const r = e.getBoundingClientRect(); return [Math.round(r.width), Math.round(r.height)]; };
+  const tabs = [...S.querySelectorAll('[role="tab"]')], tel = [...S.querySelectorAll('a[href^="tel:"]')];
+  return {tabs: tabs.map(t => [t.id, t.getAttribute('aria-selected'), t.tabIndex, V(document.getElementById(t.getAttribute('aria-controls'))), R(t)]),
+          mode: document.getElementById('officeMap').dataset.mode, tel: tel.map(a => [a.getAttribute('href'), V(a), R(a)]),
+          fax: [...S.querySelectorAll('.pp-fax')].map(e => [V(e), e.textContent.replace(/\s+/g, ' ').trim()]),
+          route: getComputedStyle(S.querySelector('.pp-map-route')).display}; }"""
+
+
+def office_switch_and_call(page):
+    a = page.evaluate(OFFICE_JS)
+    page.click("#officeTab-visit")
+    b = page.evaluate(OFFICE_JS)
+    page.focus("#officeTab-visit"); page.keyboard.press("ArrowLeft" if page.evaluate("document.documentElement.dir") != "ltr" else "ArrowRight")
+    c = page.evaluate(OFFICE_JS)
+    sel = lambda r: [(t[0], t[1], t[2], t[3]) for t in r["tabs"]]
+    O, Vt = ("officeTab-office", "officeTab-visit")
+    return {"starts_office": _ck(sel(a) == [(O, "true", 0, True), (Vt, "false", -1, False)] and a["mode"] == "office" and a["route"] == "none", f"{sel(a)} {a['mode']} route {a['route']}"),
+            "click_switches_text_and_map": _ck(sel(b) == [(O, "false", -1, False), (Vt, "true", 0, True)] and b["mode"] == "visit" and b["route"] != "none", f"{sel(b)} {b['mode']} route {b['route']}"),
+            "arrow_switches_back": _ck(sel(c) == sel(a) and c["mode"] == "office", f"{sel(c)} {c['mode']}"),
+            "tab_targets_44": _ck(all(min(t[4]) >= 44 for t in a["tabs"]), f"{[t[4] for t in a['tabs']]}"),
+            "one_tel_link": _ck(len(a["tel"]) == 1 and a["tel"][0][0] == "tel:+982188972211" and a["tel"][0][1] and min(a["tel"][0][2]) >= 44, f"{a['tel']}"),
+            "fax_text": _ck(a["fax"] == [[True, "فکس: ۰۲۱-۸۸۹۸۵۹۵۰"]], f"{a['fax']}")}
+
+
+FAQ_JS = r"""() => { const L = document.getElementById('faqList'), V = e => __w2fp.vis(e), R = e => { const r = e.getBoundingClientRect(); return [Math.round(r.width), Math.round(r.height)]; };
+  return {items: [...L.querySelectorAll('.pp-faq-item')].filter(i => V(i)).map(i => [i.dataset.cat, i.querySelector('.pp-faq-num').textContent, i.querySelector('.pp-faq-q > span:nth-child(2)').textContent.trim()]),
+          filters: [...document.querySelectorAll('#faqFilters .pp-filter')].map(b => [b.textContent.replace(/\s+/g, ' ').trim(), b.getAttribute('aria-pressed'), R(b)]),
+          qs: [...L.querySelectorAll('.pp-faq-q')].map(b => [b.getAttribute('aria-expanded'), V(document.getElementById(b.getAttribute('aria-controls'))), R(b)])}; }"""
+FAQ_FA = "۱۲۳۴۵۶۷"
+FAQ_SUBSETS = {"all": [0, 1, 2, 3, 4, 5, 6], "ai": [0], "remote": [1, 2, 3], "repair": [4, 5, 6]}
+
+
+def faq_items_filters(page):
+    base = json.loads((ROOT / "tools/fixtures/w2_fa_baseline.json").read_text(encoding="utf-8"))["html"]
+    qs = [re.sub(r"\s+", " ", e["text"]).strip() for e in base if re.fullmatch(r"#faqList > div:nth-of-type\(\d+\) > button > span:nth-of-type\(2\)", e["selector"])]
+    out = {"baseline_questions": _ck(len(qs) == 7, f"{len(qs)} questions in the baseline")}
+    r = page.evaluate(FAQ_JS)
+    out["same_questions_in_order"] = _ck([i[2] for i in r["items"]] == qs, f"{[i[2] for i in r['items']]}")
+    out["numbered_1_to_7"] = _ck("".join(i[1] for i in r["items"]) == FAQ_FA, f"{[i[1] for i in r['items']]}")
+    out["filter_labels"] = _ck([f[0] for f in r["filters"]] == ["همه ۷", "ریموت ۳", "عیب‌یاب هوشمند ۱", "تعمیر و قطعه ۳"] and all(min(f[2]) >= 44 for f in r["filters"]), f"{r['filters']}")
+    for cat, idx in FAQ_SUBSETS.items():
+        page.click(f"#faqFilters [data-cat='{cat}']")
+        r = page.evaluate(FAQ_JS)
+        out[f"filter_{cat}"] = _ck([i[2] for i in r["items"]] == [qs[k] for k in idx] and "".join(i[1] for i in r["items"]) == FAQ_FA[:len(idx)]
+                                   and [f[1] for f in r["filters"]].count("true") == 1, f"{[(i[0], i[1]) for i in r['items']]}")
+    page.click("#faqFilters [data-cat='all']")
+    page.click("#faqList .pp-faq-q"); r = page.evaluate(FAQ_JS)
+    out["open"] = _ck(r["qs"][0][:2] == ["true", True] and all(q[1] is False for q in r["qs"][1:]) and min(r["qs"][0][2]) >= 44, f"{r['qs']}")
+    page.click("#faqList .pp-faq-q"); r = page.evaluate(FAQ_JS)
+    out["close"] = _ck(all(q[:2] == ["false", False] for q in r["qs"]), f"{r['qs']}")
+    return out
+
+
+def run_office(ctx):
+    return [_hero_case(ctx, "office_switch_and_call", office_switch_and_call), _hero_case(ctx, "office_switch_and_call_375", office_switch_and_call, 375)]
+
+
+def run_faq(ctx):
+    return [_hero_case(ctx, "faq_items_filters", faq_items_filters), _hero_case(ctx, "faq_items_filters_375", faq_items_filters, 375)]
+
+
 # ----------------------------------------------------------------------------------------------- AI tool and drawer (task 9, spec 4, 5.5)
 # The drawer sits on the inline-start side: right in Persian, left in English. Open, its start edge touches the viewport edge; closed,
 # it is fully off-screen on that side. The English case forces dir="ltr" on <html> until task 16 ships the English interface.
@@ -2925,7 +2989,7 @@ def run_ai(ctx):
 GROUPS = {name: None for name in GROUP_NAMES}      # None = not built yet (later tasks)
 NARROWABLE = {"focus", "visibility", "probes", "blocked", "partial", "recovery"}
 GROUPS.update({"matrix": run_matrix, "focus": run_focus, "visibility": run_visibility, "header": run_header, "zoom": run_zoom, "perf": run_perf,
-               "probes": run_probes, "hero": run_hero, "tiles": run_tiles, "tabs": run_tabs, "remote": run_remote, "ai": run_ai, "plans": run_plans, "blocked": run_blocked, "partial": run_partial, "recovery": run_recovery})
+               "probes": run_probes, "hero": run_hero, "tiles": run_tiles, "tabs": run_tabs, "remote": run_remote, "ai": run_ai, "plans": run_plans, "office": run_office, "faq": run_faq, "blocked": run_blocked, "partial": run_partial, "recovery": run_recovery})
 
 
 def main():
