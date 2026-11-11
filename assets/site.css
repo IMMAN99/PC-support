@@ -401,12 +401,12 @@ html.dark .pp-ask-card { background: #1C2D50; }
 .pp-foot-badge { align-self: flex-start; cursor: default; white-space: normal; }
 .pp-foot b { color: #FFB38A; font-size: 14px; }
 .pp-foot-links a, .pp-foot-links button { display: inline-flex; align-items: center; min-height: 44px; align-self: flex-start; color: var(--frame-ink); text-decoration: none; font: inherit; font-size: 15px; background: none; border: 0; padding: 0; cursor: pointer; }
-.pp-foot-links a:hover, .pp-foot-links button:hover { color: #FF8A55; }
+.pp-foot-links a:hover, .pp-foot-links button:hover { color: #FFB38A; text-decoration: underline; text-underline-offset: 4px; }
 .pp-foot-office { font-size: 15px; color: var(--frame-ink); line-height: 1.8; }
 .pp-foot-office a { color: #FFFFFF; font-weight: 700; display: inline-flex; min-height: 44px; align-items: center; }
-.pp-foot-top a { width: 52px; height: 52px; border-radius: 16px; background: var(--frame2); display: grid; place-items: center; color: #FFFFFF; }
+.pp-foot-top a { width: 52px; height: 52px; border-radius: 999px; background: var(--frame2); display: grid; place-items: center; color: #FFFFFF; }
 .pp-foot-top svg { width: 22px; height: 22px; }
-.pp-foot-bottom { max-width: 1240px; margin: 0 auto; padding: 16px 16px 8px; border-top: 1px solid var(--frame-line); display: flex; justify-content: space-between; gap: 16px; flex-wrap: wrap; font-size: 14px; color: #AEBBD0; }
+.pp-foot-bottom { max-width: 1240px; margin: 0 auto; padding: 16px 16px 8px; border-top: 1px solid var(--frame-line); display: flex; justify-content: space-between; gap: 16px; flex-wrap: wrap; font-size: 14px; color: var(--frame-ink); }
 @media (min-width: 1024px) { .pp-foot { padding-bottom: 24px; } }
 
 /* ---------- AI troubleshooter head ---------- */
@@ -494,7 +494,12 @@ html.dark [role="dialog"] { --field-line: #6B7FA6; }
 [role="dialog"] :is(input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]), textarea, button[aria-haspopup="listbox"]) { background-color: var(--surface); border: 1px solid var(--field-line); color: var(--ink); }
 [role="dialog"] h3[tabindex="-1"]:focus, [role="dialog"] h3[tabindex="-1"]:focus-visible { outline: none !important; }
 html:root [role="dialog"] h3[tabindex="-1"]:focus-visible { outline: none !important; box-shadow: none; }   /* the title only marks where the window starts */
+html:root #main:focus-visible { outline: none !important; box-shadow: none; }   /* W2 task 13: <main> takes focus only as the last fallback when a layer closes */
 [role="dialog"] button[aria-label="بستن"], #aiChatDrawer button[aria-label="تنظیمات کلید هوش مصنوعی"] { width: 44px; height: 44px; }
+/* W2 task 13: windows in Direction D: surface panel with the decorative edge, raised secondary pills, orange action pills */
+.modal-glass-blur > div { border-color: var(--edge); }
+[role="dialog"] .bg-black\/5, html.dark [role="dialog"] .dark\:bg-white\/10 { background-color: var(--raised); }
+[role="dialog"] button.bg-brand-blue:not(.cal-day-cell) { border-radius: 999px; }
 
 /* ---------- W2 task 10: slow PC tools (Direction D: cards 24 px, pills, no shadow except the open menus).
    The JS rewrites className on the disk buttons and the menu options, so those are styled by id, not by class. ---------- */
@@ -682,11 +687,11 @@ html.dark #apiKeyStatusText.text-rose-500 { color: #FDA4AF; }
 /* ---------- QA-3 (G-01): legal dialog, consent banner, footer legal links ---------- */
 .pp-foot-legal { display: flex; flex-wrap: wrap; gap: 4px 16px; }
 .pp-foot-legal a, .pp-foot-legal button { display: inline-flex; align-items: center; min-height: 44px; color: var(--frame-ink); text-decoration: none; font: inherit; font-size: 14px; background: none; border: 0; padding: 0; cursor: pointer; }
-.pp-foot-legal a:hover, .pp-foot-legal button:hover { color: #FF8A55; }
+.pp-foot-legal a:hover, .pp-foot-legal button:hover { color: #FFB38A; text-decoration: underline; text-underline-offset: 4px; }
 .pp-legal-line a { color: var(--accent); font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
 
 .pp-legal-box { position: relative; width: 100%; max-width: 720px; max-height: calc(100vh - 32px); display: flex; flex-direction: column; gap: 14px;
-  margin: auto; padding: 24px 20px; border-radius: 28px; background: var(--surface); color: var(--ink); border: 1px solid var(--line); box-shadow: 0 30px 60px -20px var(--shadow); }
+  margin: auto; padding: 24px 20px; border-radius: 28px; background: var(--surface); color: var(--ink); border: 1px solid var(--edge); box-shadow: 0 30px 60px -20px var(--shadow); }
 .pp-legal-box h3 { font-size: 20px; font-weight: 800; margin: 0; padding-left: 48px; }
 .pp-legal-close { position: absolute; left: 18px; top: 18px; width: 44px; height: 44px; border-radius: 50%; border: 0; background: var(--blue2); color: var(--ink); font: inherit; cursor: pointer; }
 .pp-legal-tabs { align-self: stretch; }

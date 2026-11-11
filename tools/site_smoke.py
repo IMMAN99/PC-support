@@ -2902,6 +2902,229 @@ def run_faq(ctx):
     return [_hero_case(ctx, "faq_items_filters", faq_items_filters), _hero_case(ctx, "faq_items_filters_375", faq_items_filters, 375)]
 
 
+# ----------------------------------------------------------------------------------------------- layers: windows, drawer, focus stack (task 13, spec 9)
+# One test per spec 9 row, N-01...N-09 in order, at 1280 and 375. A layer is open when its root has neither `hidden` nor `pp-drawer-closed`.
+# The stack itself is read through layerTop() (app.js); every other assertion is on the DOM: inert, focus, visibility.
+LAYER_IDS = ["remoteModal", "bookingModal", "trackingModal", "walletModal", "aiSettingsModal", "aiChatDrawer", "phoneCodeModal", "legalModal"]
+LAYER_JS = r"""() => { const IDS = """ + json.dumps(LAYER_IDS) + r""", a = document.activeElement, el = id => document.getElementById(id);
+  const open = id => !!el(id) && !el(id).classList.contains('hidden') && !el(id).classList.contains('pp-drawer-closed');
+  const top = typeof layerTop === 'function' ? (layerTop() ? layerTop().id : null) : 'no layerTop()';
+  const kids = [...document.body.children].filter(e => e.tagName !== 'SCRIPT');
+  const topEl = typeof layerTop === 'function' ? layerTop() : null;
+  const desc = e => !e ? null : e === document.body ? 'BODY' : (e.id || e.tagName) + (e.getAttribute('aria-label') ? '[' + e.getAttribute('aria-label') + ']' : '');
+  const hidden = !!a && a !== document.body && (!a.getClientRects().length || !!a.closest('.hidden, .pp-drawer-closed, [hidden]'));
+  return {open: IDS.filter(open), top, focus: desc(a), focus_in: IDS.find(id => el(id) && el(id).contains(a)) || null, focus_hidden: hidden,
+          focus_body: a === document.body || !a,
+          inert_ok: topEl ? kids.every(e => e.inert === (e !== topEl)) : !IDS.some(open) && kids.every(e => !e.inert),
+          inert: kids.filter(e => e.inert).map(e => e.id || e.tagName)}; }"""
+WAIT_SHUT = "() => { const d = document.getElementById(%s); return d.classList.contains('hidden'); }"
+
+
+def _ls(page):
+    return page.evaluate(LAYER_JS)
+
+
+def _drawer_open(page, w):
+    """Open the drawer from its real opener at this width (DRAWER_OPENER); returns the opener selector."""
+    op = DRAWER_OPENER[w]
+    if w == 375:
+        page.click("#mobileMenuBtn"); poll(page, "() => __w2fp.shown('mobileDrawer')", 1500)
+    page.locator(op).first.click()
+    poll(page, "() => { const d = document.getElementById('aiChatDrawer'); return !d.classList.contains('hidden') && !d.classList.contains('pp-drawer-closed'); }", 2000)
+    page.wait_for_timeout(400)      # the 320 ms open timer puts focus in the message field
+    return op
+
+
+def _drawer_reply(page):
+    n0 = page.evaluate("document.getElementById('aiChatHistoryContainer').children.length")
+    page.fill("#aiChatDrawerInput", "صفحه‌ی کامپیوترم آبی می‌شه"); page.press("#aiChatDrawerInput", "Enter")
+    return poll(page, f"() => document.getElementById('aiChatHistoryContainer').children.length >= {n0} + 2", 8000)
+
+
+def _back_ok(page, s, op, w):
+    """Focus return after the last layer closed: on the opener where it is shown, else on <main>; never in a hidden element or on body."""
+    on_op = page.evaluate(f"() => document.activeElement === document.querySelector({json.dumps(op)})")
+    vis_op = page.evaluate(f"() => __w2fp.vis(document.querySelector({json.dumps(op)}))")
+    on_main = s["focus"] == "main"
+    return (on_op if vis_op else on_main) and not s["focus_hidden"] and not s["focus_body"], f"opener {op} shown {vis_op}, on it {on_op}; {s}"
+
+
+def _remote_filled(page):
+    page.click("#remoteRequestHeaderCta"); poll(page, "() => __w2fp.shown('remoteModal')", 1500)
+    page.fill("#remoteNameInput", "آزمون"); page.fill("#remotePhoneInput", "09121234567"); page.fill("#remoteProblemInput", "ویندوز بالا نمی‌آید")
+    page.evaluate("() => { const c = document.getElementById('remoteConsentCheck'); c.checked = true; c.dispatchEvent(new Event('change', {bubbles: true})); }")
+
+
+def _legal_from_remote(page):
+    """The privacy link in the remote form's legal line opens the legal window over the form (a real click, no scripted call)."""
+    page.locator("#remoteModal .pp-legal-line a[href='#privacy']").first.click()
+    return poll(page, "() => __w2fp.shown('legalModal')", 1500)
+
+
+def _settings_from_drawer(page):
+    page.locator('#aiChatDrawer button[aria-label="تنظیمات کلید هوش مصنوعی"]').focus(); page.keyboard.press("Enter")
+    return poll(page, "() => __w2fp.shown('aiSettingsModal')", 1500)
+
+
+def layer_window_from_window(page):
+    """N-01: remote -> phone code (the form's real submit; the server asks for a code). Focus goes into the code window; the form is inert."""
+    Health.expect(page.__tid, "http", f"401 {page.evaluate('location.origin')}/api/requests", "", "N-01: the mocked server asks for a phone code")
+    Health.expect(page.__tid, "console_error", "Failed to load resource: the server responded with a status of 401 (Unauthorized)", "api/requests",
+                  "N-01: the mocked server asks for a phone code (401 PHONE_CODE_REQUIRED)")
+    page.route("**/api/requests", lambda r: r.fulfill(status=401, json={"message": "PHONE_CODE_REQUIRED"}) if r.request.method == "POST" else r.fallback())
+    page.route("**/api/auth/phone-number/send-otp", lambda r: r.fulfill(status=200, json={}))
+    _remote_filled(page)
+    page.click("#remoteSubmitBtn")
+    up = poll(page, "() => __w2fp.shown('phoneCodeModal')", 3000); page.wait_for_timeout(100)
+    s = _ls(page)
+    return {"code_window_open": _ck(up and s["open"] == ["remoteModal", "phoneCodeModal"], f"{s['open']}"),
+            "top_is_code_window": _ck(s["top"] == "phoneCodeModal", f"top {s['top']}"),
+            "focus_in_code_window": _ck(s["focus_in"] == "phoneCodeModal", f"focus {s['focus']} in {s['focus_in']}"),
+            "form_window_inert": _ck(s["inert_ok"] and "remoteModal" in s["inert"], f"inert {s['inert']}")}
+
+
+def layer_drawer_over_layer(page):
+    """N-02: is there a path that opens the drawer while another layer is open? Every drawer opener inside a layer root would be one."""
+    found = page.evaluate("""ids => ids.flatMap(id => [...document.getElementById(id).querySelectorAll('[data-onclick*="toggleAiDrawer(true)"], [data-onclick*="toggleAiDrawer()"]')]
+        .map(b => id + ': ' + b.getAttribute('data-onclick')))""", LAYER_IDS)
+    return {"no_drawer_opener_inside_a_layer": _ck(not found, f"{found or 'none: the drawer opens only from the page (launcher, FAQ ask row, phone menu), which is inert while a layer is open'}")}
+
+
+def layer_close_top_only(page):
+    """N-03: close only the top layer, by its button and by Esc. remote -> legal (button); drawer -> AI key window (Esc)."""
+    w = page.viewport_size["width"]
+    _remote_filled(page); _legal_from_remote(page)
+    page.click("#legalModal .pp-legal-close"); page.wait_for_timeout(150)
+    a = _ls(page)
+    page.click("#remoteModal button[aria-label='بستن']"); page.wait_for_timeout(150)
+    _drawer_open(page, w); _settings_from_drawer(page)
+    page.keyboard.press("Escape"); page.wait_for_timeout(450)
+    b = _ls(page)
+    return {"button_closes_top_only": _ck(a["open"] == ["remoteModal"] and a["top"] == "remoteModal" and a["inert_ok"], f"{a}"),
+            "esc_closes_top_only": _ck(b["open"] == ["aiChatDrawer"] and b["top"] == "aiChatDrawer" and b["inert_ok"], f"{b}")}
+
+
+def layer_focus_return(page):
+    """N-04: focus goes back to the opener inside the parent layer, then to the page opener (or <main> where it is no longer shown)."""
+    w = page.viewport_size["width"]
+    op = _drawer_open(page, w); _settings_from_drawer(page)
+    page.keyboard.press("Escape"); page.wait_for_timeout(450)
+    a = _ls(page)
+    page.keyboard.press("Escape"); poll(page, WAIT_SHUT % '"aiChatDrawer"', 1500); page.wait_for_timeout(100)
+    b = _ls(page); ok_b, d_b = _back_ok(page, b, op, w)
+    _remote_filled(page); _legal_from_remote(page)
+    page.keyboard.press("Escape"); page.wait_for_timeout(150)
+    c = _ls(page)
+    return {"to_opener_in_drawer": _ck(a["focus"] == "BUTTON[تنظیمات کلید هوش مصنوعی]" and a["focus_in"] == "aiChatDrawer", f"{a}"),
+            "drawer_to_page_opener_or_main": _ck(ok_b and b["open"] == [], d_b),
+            "to_link_in_form": _ck(c["focus_in"] == "remoteModal" and page.evaluate("() => document.activeElement.matches('.pp-legal-line a[href=\"#privacy\"]')"), f"{c}")}
+
+
+def layer_parent_state_kept(page):
+    """N-05: the form underneath keeps its values, its scroll position and its menu choice while the legal window opens and closes."""
+    _remote_filled(page)
+    page.click("#remoteOsSelect-trigger"); page.locator("#remoteOsSelect-menu button").nth(2).click()
+    link = page.locator("#remoteModal .pp-legal-line a[href='#privacy']").first
+    link.scroll_into_view_if_needed()
+    ST = """() => ({vals: ['remoteNameInput', 'remotePhoneInput', 'remoteProblemInput'].map(i => document.getElementById(i).value),
+        consent: document.getElementById('remoteConsentCheck').checked, os: document.getElementById('remoteOsSelect-trigger').textContent.replace(/\\s+/g, ' ').trim(),
+        scroll: document.getElementById('remoteModal').scrollTop, win: scrollY})"""
+    s0 = page.evaluate(ST)
+    link.click(); poll(page, "() => __w2fp.shown('legalModal')", 1500)
+    page.click("#legalTab-terms")
+    page.keyboard.press("Escape"); page.wait_for_timeout(150)
+    s1 = page.evaluate(ST); st = _ls(page)
+    return {"values_scroll_choice_kept": _ck(s0 == s1, f"before {s0}; after {s1}"),
+            "parent_active_again": _ck(st["open"] == ["remoteModal"] and st["top"] == "remoteModal" and st["inert_ok"], f"{st}"),
+            "selected_tab": ("pass", "recorded: no window that has tabs opens a child window (the legal window's tabs are in the child, not the parent)")}
+
+
+def layer_background_inert(page):
+    """N-06: with remote -> legal open, Tab and script focus can't reach the form underneath or the page; the top layer isn't inert."""
+    _remote_filled(page); _legal_from_remote(page)
+    s = _ls(page)
+    out = []
+    for k in ["Tab"] * 30 + ["Shift+Tab"] * 10:
+        page.keyboard.press(k)
+        out.append(page.evaluate("document.getElementById('legalModal').contains(document.activeElement)"))
+    tried = page.evaluate("""() => { const was = document.activeElement; const r = [];
+        for (const sel of ['#remoteRequestHeaderCta', '#remoteNameInput', '#heroAskInput']) { document.querySelector(sel).focus(); r.push(document.activeElement === document.querySelector(sel)); }
+        was.focus(); return r; }""")
+    hit = page.evaluate("""() => { const b = document.getElementById('remoteRequestHeaderCta').getBoundingClientRect(), e = document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2);
+        return e && e.closest('#legalModal') ? 'legalModal' : e ? (e.id || e.tagName) : null; }""")
+    return {"inert_siblings": _ck(s["top"] == "legalModal" and s["inert_ok"] and {"remoteModal", "main", "mainHeader"} <= set(s["inert"]), f"{s}"),
+            "tab_stays_in_top": _ck(all(out), f"{out.count(False)} of {len(out)} Tab presses left the legal window"),
+            "script_focus_blocked": _ck(not any(tried), f"header CTA, form field, hero field focused: {tried}"),
+            "click_hits_top_layer": _ck(hit == "legalModal", f"a click on the header CTA lands on {hit}")}
+
+
+def layer_escape_sequence(page):
+    """N-07: each Esc closes one layer, in order, until none is open; one more Esc does nothing harmful."""
+    w = page.viewport_size["width"]
+    op = _drawer_open(page, w); _settings_from_drawer(page)
+    seq = [_ls(page)["open"]]
+    for _ in range(3):
+        page.keyboard.press("Escape"); page.wait_for_timeout(450)
+        seq.append(_ls(page)["open"])
+    s = _ls(page); ok, d = _back_ok(page, s, op, w)
+    return {"one_layer_per_esc": _ck(seq == [["aiSettingsModal", "aiChatDrawer"], ["aiChatDrawer"], [], []], f"{seq}"),
+            "stack_empty": _ck(s["top"] is None and s["inert_ok"], f"{s}"),
+            "focus_back_visible": _ck(ok, d)}
+
+
+def layer_drawer_handoff(page):
+    """N-08: the drawer's remote button closes the drawer, opens the remote window; closing that returns focus to the drawer's opener."""
+    w = page.viewport_size["width"]
+    op = _drawer_open(page, w)
+    page.locator('#aiChatDrawer [data-onclick^="toggleAiDrawer(false); openRemoteModal"]').click()
+    poll(page, WAIT_SHUT % '"aiChatDrawer"', 1500); page.wait_for_timeout(150)
+    a = _ls(page)
+    page.click("#remoteModal button[aria-label='بستن']"); page.wait_for_timeout(150)
+    b = _ls(page); ok, d = _back_ok(page, b, op, w)
+    return {"drawer_closed_remote_top": _ck(a["open"] == ["remoteModal"] and a["top"] == "remoteModal" and a["focus_in"] == "remoteModal" and a["inert_ok"], f"{a}"),
+            "back_to_drawer_opener": _ck(ok and b["top"] is None, d)}
+
+
+def layer_parent_closed_with_child(page):
+    """N-09: a reply's «رزرو نوبت حضوری ←» opens the booking window, then closes the drawer under it (openBookingModal(); toggleAiDrawer(false)).
+    Booking stays the only layer; closing it sends focus to the nearest visible opener (the drawer's) or <main>; Esc afterwards is harmless."""
+    w = page.viewport_size["width"]
+    op = _drawer_open(page, w)
+    replied = _drawer_reply(page)
+    page.locator('#aiChatHistoryContainer [data-onclick="openBookingModal(); toggleAiDrawer(false);"]').last.click()
+    poll(page, WAIT_SHUT % '"aiChatDrawer"', 1500); page.wait_for_timeout(150)
+    a = _ls(page)
+    page.keyboard.press("Escape"); page.wait_for_timeout(200)
+    b = _ls(page); ok, d = _back_ok(page, b, op, w)
+    page.keyboard.press("Escape"); page.wait_for_timeout(450)
+    c = _ls(page)
+    return {"reply": _ck(replied, f"drawer reply {replied}"),
+            "booking_only_layer": _ck(a["open"] == ["bookingModal"] and a["top"] == "bookingModal" and a["inert_ok"] and a["focus_in"] == "bookingModal" and not a["focus_hidden"], f"{a}"),
+            "focus_visible_opener_or_main": _ck(ok and b["open"] == [] and b["top"] is None and b["inert_ok"], d),
+            "esc_after_is_harmless": _ck(c["open"] == [] and c["focus"] == b["focus"] and c["inert_ok"], f"{c}")}
+
+
+LAYER_TESTS = (("N-01", layer_window_from_window), ("N-02", layer_drawer_over_layer), ("N-03", layer_close_top_only), ("N-04", layer_focus_return),
+               ("N-05", layer_parent_state_kept), ("N-06", layer_background_inert), ("N-07", layer_escape_sequence), ("N-08", layer_drawer_handoff),
+               ("N-09", layer_parent_closed_with_child))
+
+
+def _layer_case(ctx, row, fn, w):
+    tid = fn.__name__ + ("" if w == 1280 else f"_{w}")
+    def run(page):
+        page.__tid = tid      # N-01 registers its expected 401 under this id
+        return fn(page)
+    r = _hero_case(ctx, tid, run, w)
+    r["row"] = row
+    if row == "N-02" and r["status"] == "pass":     # spec 9: no path -> recorded as not applicable, with the reason
+        r["status"], r["reason"] = "n/a", r["checks"]["no_drawer_opener_inside_a_layer"]["detail"]
+    return r
+
+
+def run_layers(ctx):
+    return [_layer_case(ctx, row, fn, w) for row, fn in LAYER_TESTS for w in ((1280,) if row == "N-02" else (1280, 375))]
+
+
 # ----------------------------------------------------------------------------------------------- AI tool and drawer (task 9, spec 4, 5.5)
 # The drawer sits on the inline-start side: right in Persian, left in English. Open, its start edge touches the viewport edge; closed,
 # it is fully off-screen on that side. The English case forces dir="ltr" on <html> until task 16 ships the English interface.
@@ -2989,7 +3212,7 @@ def run_ai(ctx):
 GROUPS = {name: None for name in GROUP_NAMES}      # None = not built yet (later tasks)
 NARROWABLE = {"focus", "visibility", "probes", "blocked", "partial", "recovery"}
 GROUPS.update({"matrix": run_matrix, "focus": run_focus, "visibility": run_visibility, "header": run_header, "zoom": run_zoom, "perf": run_perf,
-               "probes": run_probes, "hero": run_hero, "tiles": run_tiles, "tabs": run_tabs, "remote": run_remote, "ai": run_ai, "plans": run_plans, "office": run_office, "faq": run_faq, "blocked": run_blocked, "partial": run_partial, "recovery": run_recovery})
+               "probes": run_probes, "hero": run_hero, "tiles": run_tiles, "tabs": run_tabs, "remote": run_remote, "ai": run_ai, "plans": run_plans, "office": run_office, "faq": run_faq, "layers": run_layers, "blocked": run_blocked, "partial": run_partial, "recovery": run_recovery})
 
 
 def main():

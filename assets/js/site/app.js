@@ -1051,6 +1051,7 @@
 
       if (shouldOpen) {
         drawer.classList.remove("hidden");
+        layerOpen(drawer, document.activeElement);
         lockBodyScroll();
         setTimeout(() => {
           drawer.classList.remove("pp-drawer-closed");
@@ -1060,6 +1061,7 @@
         }, 320);
       } else {
         drawer.classList.add("pp-drawer-closed");
+        layerClose(drawer);
         setTimeout(() => {
           drawer.classList.add("hidden");
           unlockBodyScroll();
@@ -1680,11 +1682,12 @@
       renderCreditUI();
       modal.classList.remove('hidden');
       modal.classList.add('grid');
+      layerOpen(modal, document.activeElement);
       lockBodyScroll();
     }
     function closeWalletModal() {
       const modal = document.getElementById('walletModal');
-      if (modal) { modal.classList.add('hidden'); modal.classList.remove('grid'); }
+      if (modal) { modal.classList.add('hidden'); modal.classList.remove('grid'); layerClose(modal); }
       unlockBodyScroll();
     }
 
@@ -2335,6 +2338,7 @@
         const modal = document.getElementById('phoneCodeModal');
         modal.classList.remove('hidden');
         modal.classList.add('grid');
+        layerOpen(modal, document.activeElement);
         input.focus();   // the code field first: phones offer the SMS code there (one-time-code)
         sendPhoneCode();
       });
@@ -2399,6 +2403,7 @@
       const modal = document.getElementById('phoneCodeModal');
       modal.classList.add('hidden');
       modal.classList.remove('grid');
+      layerClose(modal);
       st.done(ok);
       if (ok || !st.field) return;
       // The dialog helper hands focus back to the send button, which is disabled while the request waits:
@@ -2646,43 +2651,54 @@
       if (r && !r.checked) { r.checked = true; updateBookVisitChoice(); }
     }
 
-    /* R2 (A-1): every window is a dialog. Watching the class attribute covers all open/close paths
-       (buttons, backdrop, Esc, step changes) without touching each function. */
+    /* W2 task 13 (spec 9): the focus stack. Every window and the drawer is a layer root, a direct child of <body>.
+       Opening pushes {root, opener}; only the top layer is interactive (every other child of <body> is inert);
+       closing focuses the opener, else an ancestor's opener that is still shown, else <main>. Esc closes only the top. */
     const DIALOG_IDS = ['remoteModal', 'bookingModal', 'trackingModal', 'walletModal', 'aiSettingsModal', 'aiChatDrawer', 'phoneCodeModal', 'legalModal'];
-    const dialogStack = [];
-    let lastFocusOutside = null;   // the AI advisor focuses its own field before the observer runs
-    const dialogIsOpen = el => !el.classList.contains('hidden') && !el.classList.contains('pp-drawer-closed');
+    const LAYER_CLOSE = { remoteModal: () => closeRemoteModal(), bookingModal: () => closeBookingModal(), trackingModal: () => closeTrackingModal(),
+      walletModal: () => closeWalletModal(), aiSettingsModal: () => closeAiSettingsModal(), aiChatDrawer: () => toggleAiDrawer(false),
+      phoneCodeModal: () => closePhoneCode(false), legalModal: () => closeLegalModal() };
+    const layers = [];   // {root, openers}: openers[0] is the layer's own; a parent closed under it adds its own after it
     const dialogFocusables = el => [...el.querySelectorAll('a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex="0"]')]
       .filter(e => e.offsetParent !== null);
+    function layerTop() { return layers.length ? layers[layers.length - 1].root : null; }
+    function layerInert() {
+      const top = layerTop();
+      for (const el of document.body.children) el.inert = !!top && el !== top;
+    }
+    function layerTryFocus(el) {   // shown, not in a closed or closing layer, and actually focusable
+      if (!el || !el.isConnected || !el.getClientRects().length || el.closest('.hidden, .pp-drawer-closed')) return false;
+      el.focus({ preventScroll: true });
+      return document.activeElement === el;
+    }
+    function layerFocusInto(root) {
+      const title = [...root.querySelectorAll('h3')].find(h => h.offsetParent !== null);
+      (title || dialogFocusables(root)[0])?.focus({ preventScroll: true });
+    }
+    function layerOpen(root, opener) {
+      if (!root || layers.some(l => l.root === root)) return;
+      layers.push({ root, openers: [opener && opener !== document.body && !root.contains(opener) ? opener : null] });
+      layerInert();
+      requestAnimationFrame(() => { if (layerTop() === root && !root.contains(document.activeElement)) layerFocusInto(root); });
+    }
+    function layerClose(root) {
+      const i = layers.findIndex(l => l.root === root);
+      if (i < 0) return;
+      const gone = layers.splice(i, 1)[0];
+      if (i < layers.length) { layers[i].openers.push(...gone.openers); return layerInert(); }   // closed under its child: the child stays on top
+      layerInert();
+      if (gone.openers.some(layerTryFocus)) return;
+      const top = layerTop();
+      if (top) layerFocusInto(top); else layerTryFocus(document.getElementById('main'));
+    }
+    function layerCloseAll() {
+      for (let n = layers.length; n > 0 && layerTop(); n--) LAYER_CLOSE[layerTop().id]();
+    }
     function initDialogs() {
-      DIALOG_IDS.forEach(id => {
-        const el = document.getElementById(id);
-        if (!el) return;
-        el.querySelectorAll('h3').forEach(h => { h.tabIndex = -1; });
-        let wasOpen = dialogIsOpen(el);
-        new MutationObserver(() => {
-          const open = dialogIsOpen(el);
-          if (open === wasOpen) return;
-          wasOpen = open;
-          if (open) {
-            dialogStack.push({ el, back: el.contains(document.activeElement) ? lastFocusOutside : document.activeElement });
-            requestAnimationFrame(() => {
-              if (el.contains(document.activeElement)) return;
-              const title = [...el.querySelectorAll('h3')].find(h => h.offsetParent !== null);
-              (title || dialogFocusables(el)[0])?.focus({ preventScroll: true });
-            });
-          } else {
-            const i = dialogStack.findIndex(d => d.el === el);
-            if (i < 0) return;
-            const back = dialogStack.splice(i, 1)[0].back;
-            if (back && back.isConnected && back.offsetParent !== null) back.focus({ preventScroll: true });
-          }
-        }).observe(el, { attributes: true, attributeFilter: ['class'] });
-      });
-      document.addEventListener('focusin', e => { if (!e.target.closest('[role="dialog"]')) lastFocusOutside = e.target; });
+      DIALOG_IDS.forEach(id => document.getElementById(id)?.querySelectorAll('h3').forEach(h => { h.tabIndex = -1; }));
       document.addEventListener('keydown', e => {
-        if (e.key !== 'Tab' || !dialogStack.length) return;
-        const top = dialogStack[dialogStack.length - 1].el;
+        const top = layerTop();
+        if (e.key !== 'Tab' || !top) return;
         const items = dialogFocusables(top);
         if (!items.length) return;
         const first = items[0], last = items[items.length - 1], at = document.activeElement;
@@ -2866,6 +2882,7 @@ other: { name: "کار دیگر", type: "توضیح تو" }
       if (!modal) return;
       modal.classList.remove("hidden");
       modal.classList.add("grid");
+      layerOpen(modal, document.activeElement);
       lockBodyScroll();
 
       // Ensure intake checkboxes start unchecked
@@ -2904,6 +2921,7 @@ other: { name: "کار دیگر", type: "توضیح تو" }
       if (modal) {
         modal.classList.add("hidden");
         modal.classList.remove("grid");
+        layerClose(modal);
       }
       unlockBodyScroll();
     }
@@ -3451,6 +3469,7 @@ other: { name: "کار دیگر", type: "توضیح تو" }
       if (!modal) return;
       modal.classList.remove("hidden");
       modal.classList.add("grid");
+      layerOpen(modal, document.activeElement);
       lockBodyScroll();
       updateAiKeySettingsStatus();
     }
@@ -3462,6 +3481,7 @@ other: { name: "کار دیگر", type: "توضیح تو" }
       if (modal) {
         modal.classList.add("hidden");
         modal.classList.remove("grid");
+        layerClose(modal);
       }
       unlockBodyScroll();
     }
@@ -3527,6 +3547,7 @@ other: { name: "کار دیگر", type: "توضیح تو" }
       if (!modal) return;
       modal.classList.remove("hidden");
       modal.classList.add("grid");
+      layerOpen(modal, document.activeElement);
       lockBodyScroll();
     }
 
@@ -3539,6 +3560,7 @@ other: { name: "کار دیگر", type: "توضیح تو" }
       if (t) tabSelect(t, false);
       modal.classList.remove('hidden');
       modal.classList.add('grid');
+      layerOpen(modal, document.activeElement);
       lockBodyScroll();
     }
     function closeLegalModal() {
@@ -3546,6 +3568,7 @@ other: { name: "کار دیگر", type: "توضیح تو" }
       if (!modal || modal.classList.contains('hidden')) return;
       modal.classList.add('hidden');
       modal.classList.remove('grid');
+      layerClose(modal);
       if (LEGAL_TABS.includes(location.hash.slice(1))) history.replaceState(null, '', location.pathname + location.search);
       unlockBodyScroll();
     }
@@ -3569,6 +3592,7 @@ other: { name: "کار دیگر", type: "توضیح تو" }
       if (modal) {
         modal.classList.add("hidden");
         modal.classList.remove("grid");
+        layerClose(modal);
       }
       unlockBodyScroll();
     }
@@ -3778,6 +3802,7 @@ other: { name: "کار دیگر", type: "توضیح تو" }
       renderPresence();
       modal.classList.remove("hidden");
       modal.classList.add("grid");
+      layerOpen(modal, document.activeElement);
       lockBodyScroll();
     }
 
@@ -3786,6 +3811,7 @@ other: { name: "کار دیگر", type: "توضیح تو" }
       if (modal) {
         modal.classList.add("hidden");
         modal.classList.remove("grid");
+        layerClose(modal);
       }
       unlockBodyScroll();
     }
@@ -3984,23 +4010,14 @@ other: { name: "کار دیگر", type: "توضیح تو" }
       // Escape key listener
       window.addEventListener("keydown", (e) => {
         if (e.key === "Escape") {
-          // W1-2: the code popup sits over a form; with focus outside the popup, Esc still closes only the popup
-          const codeModal = document.getElementById('phoneCodeModal');
-          if (codeModal && !codeModal.classList.contains('hidden')) return closePhoneCode(false);
-          // QA-3: the legal dialog can sit over a form; Esc closes only the legal dialog
-          const legal = document.getElementById('legalModal');
-          if (legal && !legal.classList.contains('hidden')) return closeLegalModal();
           // W1-15: an open dropdown in the remote form closes first; the form stays
           const openDrop = MODAL_DROPDOWNS.find(k => { const m = document.getElementById(k + '-menu'); return m && !m.classList.contains('hidden'); });
           if (openDrop) { closeModalDropdown(openDrop); document.getElementById(openDrop + '-trigger')?.focus(); return; }
-          closeRemoteModal();
-          closeBookingModal();
-          closeTrackingModal();
-          closeAiSettingsModal();
-          toggleAiDrawer(false);
+          // W2 task 13: only the top layer closes (W1-2 and QA-3: the code popup and the legal window over a form are top layers)
+          const top = layerTop();
+          if (top) return LAYER_CLOSE[top.id]();
           ['cpu', 'ram', 'storage'].forEach(closeCustomDropdown);
           closeMobileMenu();
-          closeWalletModal();
         }
       });
 
