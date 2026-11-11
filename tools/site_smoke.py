@@ -29,7 +29,7 @@ VIEWPORT_H = {320: 700, 375: 800, 768: 1024, 1024: 800, 1280: 800, 1440: 900}
 MATRIX_WIDTHS = (320, 375, 768, 1024, 1280, 1440)
 HEADER_WIDTHS = (320, 360, 375)
 GROUP_NAMES = ("matrix", "focus", "visibility", "header", "zoom", "lang", "loader", "probes", "blocked", "partial",
-               "recovery", "layers", "hero", "tiles", "tabs", "remote", "ai", "plans", "office", "faq", "perf", "links")
+               "recovery", "layers", "hero", "tiles", "tabs", "remote", "ai", "plans", "office", "faq", "consent", "perf", "links")
 
 # ----------------------------------------------------------------------------------------------- health
 CATEGORIES = ("pageerror", "onerror", "console_error", "console_warning", "requestfailed", "http", "missing_asset", "unhandledrejection")
@@ -3250,6 +3250,60 @@ def run_layers(ctx):
     return out + [window_focus_ring(ctx, wid, t, w) for wid in WINDOW_OPEN for t in ("light", "dark") for w in (375, 1440)]
 
 
+# ----------------------------------------------------------------------------------------------- cookie banner (task 14)
+# The banner is shown (the harness normally dismisses it). Every button Tab reaches in it has the two-tone ring (computed, pixels, 3b) and is
+# at least 44 x 44; the checkbox labels are too. The banner stays a light surface, so the ring is the default one, not the navy one.
+BANNER_BOXES_JS = r"""() => [...document.querySelectorAll('#consentBanner button:not([hidden]), #consentBanner label')].filter(e => e.getClientRects().length)
+  .map(e => { const r = e.getBoundingClientRect(); return [e.id || e.tagName, Math.round(r.width * 10) / 10, Math.round(r.height * 10) / 10]; })"""
+
+
+def _ring_why(r):
+    return r["computed"]["fails"] + [f"{k}: {v['why']}" for k, v in r["pixels"]["sides"].items() if v["status"] != "pass"] + \
+           [f"3b {k}: {v['why']}" for k, v in r["3b"]["sides"].items() if v["status"] != "pass"]
+
+
+def consent_banner_focus_and_targets(ctx, theme, w):
+    tid = f"consent_banner_focus_and_targets-fa-{theme}-{w}"
+    c, page, health = ctx.page(w, VIEWPORT_H[w], "fa", theme, test_id=tid, consent_dismissed=False)
+    try:
+        ctx.load(page, "fa"); settle(page); lib(page)
+        shown = poll(page, "() => !document.getElementById('consentBanner').hidden", 3000)
+        page.screenshot(path=str(_shot_dir(ctx) / f"{tid}-banner.png"))
+        small = [b for b in page.evaluate(BANNER_BOXES_JS) if b[1] < 44 or b[2] < 44]
+        sq = page.evaluate("""() => [...document.querySelectorAll('#consentBanner .pp-consent-actions button:not([hidden])')]
+            .map(e => [e.id, e.getBoundingClientRect().height, parseFloat(getComputedStyle(e).borderTopLeftRadius)]).filter(x => x[2] < x[1] / 2).map(x => x[0])""")
+        page.focus("#consentAccept"); page.keyboard.press("Shift+Tab"); page.keyboard.press("Tab")    # reached by keyboard: :focus-visible
+        rows, bad = [], []
+        for n, cid in enumerate(("consentAccept", "consentReject", "consentMore")):
+            if n: page.keyboard.press("Tab")
+            _scroll_settle(page); page.evaluate("() => { __w2f.grab(); __w2f.settle(); }")
+            at = page.evaluate("() => document.activeElement.id")
+            r = check_ring(page, theme, shot_path=_shot_dir(ctx) / f"{tid}-{cid}.png")
+            rows.append([at, r["ring"], r["3b"]["status"]])
+            if at != cid or r["ring"] == "fail" or r["3b"]["status"] == "fail":
+                bad.append(f"{cid}: focus on {at}, ring {r['ring']}, 3b {r['3b']['status']} {_ring_why(r)}"[:400])
+        page.keyboard.press("Enter"); page.wait_for_timeout(150)      # the settings button opens the details: save button, checkbox labels
+        small += [b for b in page.evaluate(BANNER_BOXES_JS) if (b[1] < 44 or b[2] < 44) and b not in small]
+        page.focus("#consentSave"); page.keyboard.press("Shift+Tab"); page.keyboard.press("Tab"); _scroll_settle(page); page.evaluate("() => { __w2f.grab(); __w2f.settle(); }")
+        r = check_ring(page, theme, shot_path=_shot_dir(ctx) / f"{tid}-consentSave.png")
+        rows.append([page.evaluate("() => document.activeElement.id"), r["ring"], r["3b"]["status"]])
+        if r["ring"] == "fail" or r["3b"]["status"] == "fail":
+            bad.append(f"consentSave: ring {r['ring']}, 3b {r['3b']['status']} {_ring_why(r)}"[:400])
+        page.screenshot(path=str(_shot_dir(ctx) / f"{tid}-details.png"))
+        checks = {"banner_shown": _ck(shown, "banner visible on a first visit"), "targets_44": _ck(not small, f"under 44 x 44: {small}"),
+                  "pill_buttons": _ck(not sq, f"buttons with a radius under half their height: {sq}"),
+                  "ring_and_3b": _ck(not bad, "; ".join(bad) or f"{rows}"), "health": health_check(health.finish())[0]}
+        return result(tid, checks, controls=rows)
+    except Exception as e:
+        return {"id": tid, "status": "fail", "failed_checks": ["run"], "error": f"{type(e).__name__}: {e}"[:400]}
+    finally:
+        c.close()
+
+
+def run_consent(ctx):
+    return [consent_banner_focus_and_targets(ctx, t, w) for t in ("light", "dark") for w in (375, 1440)]
+
+
 # ----------------------------------------------------------------------------------------------- AI tool and drawer (task 9, spec 4, 5.5)
 # The drawer sits on the inline-start side: right in Persian, left in English. Open, its start edge touches the viewport edge; closed,
 # it is fully off-screen on that side. The English case forces dir="ltr" on <html> until task 16 ships the English interface.
@@ -3337,7 +3391,7 @@ def run_ai(ctx):
 GROUPS = {name: None for name in GROUP_NAMES}      # None = not built yet (later tasks)
 NARROWABLE = {"focus", "visibility", "probes", "blocked", "partial", "recovery"}
 GROUPS.update({"matrix": run_matrix, "focus": run_focus, "visibility": run_visibility, "header": run_header, "zoom": run_zoom, "perf": run_perf,
-               "probes": run_probes, "hero": run_hero, "tiles": run_tiles, "tabs": run_tabs, "remote": run_remote, "ai": run_ai, "plans": run_plans, "office": run_office, "faq": run_faq, "layers": run_layers, "blocked": run_blocked, "partial": run_partial, "recovery": run_recovery})
+               "probes": run_probes, "hero": run_hero, "tiles": run_tiles, "tabs": run_tabs, "remote": run_remote, "ai": run_ai, "plans": run_plans, "office": run_office, "faq": run_faq, "consent": run_consent, "layers": run_layers, "blocked": run_blocked, "partial": run_partial, "recovery": run_recovery})
 
 
 def main():
