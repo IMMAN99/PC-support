@@ -95,6 +95,8 @@ LOCAL_JS_MODULES = (
     "assets/js/ai/guide-knowledge.js",
     "assets/js/ai/local-guide.js",
     "assets/js/site/actions.js",
+    "assets/js/site/i18n.js",
+    "assets/i18n/fa.js",
     "assets/js/site/consent.js",
     "assets/js/site/app.js",
     "assets/js/site/motion.js",

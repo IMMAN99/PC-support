@@ -1420,7 +1420,7 @@ SCRIPTS = {
     "S-03": {"file": "assets/js/ai/local-guide.js"},
     "S-04": {"file": "assets/js/site/actions.js"},
     "S-05": {"file": "assets/js/site/i18n.js", "from": "task 15"},
-    "S-06": {"file": "assets/i18n/fa.js", "from": "task 18"},
+    "S-06": {"file": "assets/i18n/fa.js", "from": "task 15"},
     "S-07": {"file": "assets/i18n/en.js", "from": "task 16 (fixture dictionary) / 17", "english": True},
     "S-08": {"file": "assets/js/site/consent.js"},
     "S-09": {"file": "assets/js/site/app.js"},
@@ -1445,8 +1445,9 @@ P_HOOK = {("S-02", "P1"): ("global", "PoshtibanGuideKB"), ("S-03", "P1"): ("glob
 # after it don't make n vary: 8 of 8 clean runs gave the same counts). n = 0: the point is reported not applicable with the reason.
 # Recorded as (k, n), Chromium 141, dev target, 2026-11-05 (task 2f). The partial group re-measures n and fails while one differs,
 # until k is re-recorded.
-P_K = {("S-04", "P2"): (2, 5), ("S-08", "P2"): (1, 1), ("S-09", "P2"): (19, 38), ("S-09", "P3"): (61, 123)}
-P_K_PENDING = {("S-05", "P2"): "recorded when assets/js/site/i18n.js exists (task 15)"}
+# S-05 P2 recorded 2026-11-11 (task 15): i18n.js adds the popstate listener and one click listener per language button.
+P_K = {("S-04", "P2"): (2, 5), ("S-05", "P2"): (1, 3), ("S-08", "P2"): (1, 1), ("S-09", "P2"): (19, 38), ("S-09", "P3"): (61, 123)}
+P_K_PENDING = {}
 
 # The functional probes (section 13), in table order: id -> (widths, active from). None = active now.
 # FP-DRAWER: each width's reachable opener (spec v2.4.11 section 13, D3): the menu link at 375, the ask-row button at 1280,
@@ -3393,11 +3394,310 @@ def run_ai(ctx):
             _hero_case(ctx, "ai_tool_functions_unchanged", ai_tool_functions_unchanged), _hero_case(ctx, "ai_tool_functions_unchanged_375", ai_tool_functions_unchanged, 375)]
 
 
+# ----------------------------------------------------------------------------------------------- language engine (task 15, spec 5.4, 5.7)
+# Step 4 smoke tests: English comes from a temporary in-test register('en', {...}) plus one test-only keyed element (the real en.js and
+# the keys come later). The browser I tests (5.7 "Where each I test runs") inject a minimal queueing stand-in for task 16's boot stub
+# where a scenario needs one; I-01, I-02, I-12 test that stub itself and I-17 its loader, so they are not applicable until task 16.
+I18N_SRC = "assets/js/site/i18n.js"
+LANG_EN = {"w2.fixture": "FIXTURE TITLE"}
+LANG_STUB = "window.PoshtibanI18n = {_stub: true, _q: %s, register(l, t) { this._q.push({lang: l, table: t}); }, t: () => '', shown: () => 'fa'};"
+LANG_STUB_EN = LANG_STUB % json.dumps([{"lang": "en", "table": LANG_EN}])
+LANG_STUB_BROKEN = ("window.__w2got = []; window.PoshtibanI18n = {_stub: true, get _q() { throw new Error('w2-inject:_q'); },"
+                    " register(l, t) { window.__w2got.push(l); }, t: () => '', shown: () => 'fa'};")
+FROM_I18N = "(() => String(new Error().stack).includes('/" + I18N_SRC + "'))()"
+LANG_INJECT = {   # stage-3 failures (I-14, I-18...I-21); each throws only for i18n.js's own call
+    "replaceState": "(() => { const f = History.prototype.replaceState; History.prototype.replaceState = function (...a) {"
+                    " if (" + FROM_I18N + ") throw new Error('w2-inject:replaceState'); return f.apply(this, a); }; })();",
+    "popstate": "(() => { const f = EventTarget.prototype.addEventListener; EventTarget.prototype.addEventListener = function (t, ...a) {"
+                " if (t === 'popstate' && " + FROM_I18N + ") throw new Error('w2-inject:popstate'); return f.call(this, t, ...a); }; })();",
+    "bind": "(() => { const f = EventTarget.prototype.addEventListener; EventTarget.prototype.addEventListener = function (t, ...a) {"
+            " if (t === 'click' && this.id === 'langToggleBtn' && " + FROM_I18N + ") throw new Error('w2-inject:bind'); return f.call(this, t, ...a); }; })();",
+    "enable": "(() => { const f = Element.prototype.removeAttribute; Element.prototype.removeAttribute = function (n) {"
+              " if (n === 'disabled' && /^(langToggleBtn|mobileLangBtn)$/.test(this.id)) throw new Error('w2-inject:enable'); return f.call(this, n); }; })();",
+}
+LANG_COUNT = ("(() => { const C = window.__w2lc = {}; const f = EventTarget.prototype.addEventListener;"
+              " EventTarget.prototype.addEventListener = function (t, ...a) { if (" + FROM_I18N + ") { const k = (this === window ? 'window' : this.id || this.nodeName) + ':' + t;"
+              " C[k] = (C[k] || 0) + 1; } return f.call(this, t, ...a); }; })();")
+LANG_FIXTURE = """(en) => { const p = document.createElement('p'); p.id = 'w2LangFixture'; p.hidden = true; p.setAttribute('data-i18n', 'w2.fixture');
+  p.textContent = 'متن آزمون'; document.body.appendChild(p); if (en) PoshtibanI18n.register('en', en); }"""
+LANG_STATE = """() => ({lang: document.documentElement.lang, dir: document.documentElement.dir, shown: window.PoshtibanI18n && PoshtibanI18n.shown(),
+  url: location.search + location.hash, fixture: (document.getElementById('w2LangFixture') || {}).textContent, focus: __w2fp.focusId(),
+  og: document.querySelector('meta[property="og:locale"]').content, engine: !!(window.PoshtibanI18n && PoshtibanI18n._engine),
+  stub: !!(window.PoshtibanI18n && PoshtibanI18n._stub), disabled: ['langToggleBtn', 'mobileLangBtn'].map(i => document.getElementById(i).disabled)})"""
+
+
+def _lang_page(ctx, tid, init=(), query="", route=None, w=1280):
+    c, page, health = ctx.page(w, VIEWPORT_H.get(w, 900), test_id=tid)
+    page.set_default_timeout(2500)
+    msgs = []
+    page.on("console", lambda m: msgs.append((m.type, m.text)))
+    for js in init:
+        page.add_init_script(js)
+    if route: route(page)
+    page.goto(ctx.site.url(query), wait_until="load")
+    settle(page); page.evaluate(FP_JS)
+    return c, page, health, msgs
+
+
+def _lang_switch(page, want, url=True):
+    """Press the header language button with the keyboard (focus stays on it); `want` is the language expected after. url=False: the
+    test made history.replaceState throw, so only the URL may not follow."""
+    page.focus("#langToggleBtn"); page.keyboard.press("Enter")
+    st = page.evaluate(LANG_STATE)
+    ok = st["shown"] == want and st["lang"] == want and st["dir"] == ("ltr" if want == "en" else "rtl") and st["og"] == ("en_US" if want == "en" else "fa_IR") \
+        and st["fixture"] == ("FIXTURE TITLE" if want == "en" else "متن آزمون") and st["focus"] == "langToggleBtn" and (not url or ("lang=en" in st["url"]) == (want == "en"))
+    return _ck(ok, str(st))
+
+
+def _lang_case(ctx, tid, fn, w=1280):
+    c = None
+    try:
+        c, page, health, _ = _lang_page(ctx, tid, w=w)
+        page.evaluate(HERO_SPY)
+        page.evaluate(LANG_FIXTURE, LANG_EN)
+        checks = fn(page)
+        checks["health"] = health_check(health.finish())[0]
+        return result(tid, checks)
+    except Exception as e:
+        return {"id": tid, "status": "fail", "failed_checks": ["run"], "error": f"{type(e).__name__}: {e}"[:400]}
+    finally:
+        if c: c.close()
+
+
+def lang_hero_text_survives(page):
+    out = {"buttons_enabled": _ck(page.evaluate(LANG_STATE)["disabled"] == [False, False], "enabled once an en table exists")}
+    page.fill("#heroAskInput", HERO_TEXT)
+    out["hero_in_view_before"] = _ck(page.evaluate("() => __w2fp.inView('overview')"), "hero in view")
+    out["to_en"] = _lang_switch(page, "en")
+    out["text_kept_en"] = _ck(page.input_value("#heroAskInput") == HERO_TEXT, page.input_value("#heroAskInput"))
+    out["hero_in_view_after"] = _ck(page.evaluate("() => __w2fp.inView('overview')"), "scroll anchor: hero still in view")
+    out["to_fa"] = _lang_switch(page, "fa")
+    out["text_kept_fa"] = _ck(page.input_value("#heroAskInput") == HERO_TEXT, page.input_value("#heroAskInput"))
+    page.focus("#heroAskInput"); page.keyboard.press("Enter")
+    poll(page, HERO_DONE, 6000)
+    out["enter_submits_once"] = _ck(page.evaluate("() => window.__w2heroCalls") == 1, f"calls {page.evaluate('() => window.__w2heroCalls')}")
+    return out
+
+
+ANSWER_JS = "() => document.getElementById('diagReportCard').textContent.replace(/\\s+/g, ' ').trim()"
+
+
+def lang_answer_not_retranslated(page):
+    out = {"to_en": _lang_switch(page, "en")}
+    page.fill("#heroAskInput", HERO_TEXT); page.focus("#heroAskInput"); page.keyboard.press("Enter")
+    out["answer_arrived"] = _ck(poll(page, HERO_DONE, 6000), "answer shown while English is on")
+    # a keyed element inside a [data-i18n-skip] container in the answer: the engine must not walk into it
+    page.evaluate("""() => { const s = document.createElement('div'); s.setAttribute('data-i18n-skip', ''); const k = document.createElement('span');
+      k.id = 'w2SkipProbe'; k.setAttribute('data-i18n', 'w2.fixture'); k.textContent = 'پاسخ'; s.appendChild(k); document.getElementById('diagReportCard').appendChild(s); }""")
+    a = page.evaluate(ANSWER_JS)
+    out["to_fa"] = _lang_switch(page, "fa")
+    out["answer_unchanged_fa"] = _ck(page.evaluate(ANSWER_JS) == a and bool(a), "answer text identical after the switch")
+    out["to_en_again"] = _lang_switch(page, "en")
+    out["answer_unchanged_en"] = _ck(page.evaluate(ANSWER_JS) == a, "answer text identical after the second switch")
+    out["skip_probe"] = _ck(page.text_content("#w2SkipProbe") == "پاسخ", page.text_content("#w2SkipProbe"))
+    return out
+
+
+def lang_open_window_survives(page):
+    _remote_filled(page)
+    page.focus("#remoteProblemInput")
+    before = page.evaluate(LAYER_JS)
+    # the background is inert while the window is open, so the switch comes from the engine (as a loader or popstate would apply it)
+    page.evaluate("() => PoshtibanI18n.apply('en')")
+    after = page.evaluate(LAYER_JS); st = page.evaluate(LANG_STATE)
+    vals = page.evaluate("() => ['remoteNameInput', 'remotePhoneInput', 'remoteProblemInput'].map(i => document.getElementById(i).value).concat(document.getElementById('remoteConsentCheck').checked)")
+    out = {"applied": _ck(st["shown"] == "en" and st["dir"] == "ltr" and st["fixture"] == "FIXTURE TITLE", str(st)),
+           "window_open_same_layer": _ck(after == before and after["top"] == "remoteModal" and after["inert_ok"], f"before {before} after {after}"),
+           "values_kept": _ck(vals == ["آزمون", "09121234567", "ویندوز بالا نمی‌آید", True], str(vals))}
+    page.evaluate("() => PoshtibanI18n.apply('fa')")
+    out["back_to_fa_window_open"] = _ck(page.evaluate(LAYER_JS) == before, "unchanged after switching back")
+    return out
+
+
+def lang_selected_tab_survives(page):
+    page.click("#helpTab-soft")
+    out = {"selected": _tabs_sync(page.evaluate(TABS_STATE_JS), "helpTab-soft")}
+    out["to_en"] = _lang_switch(page, "en")
+    out["kept_en"] = _tabs_sync(page.evaluate(TABS_STATE_JS), "helpTab-soft", focus=False)
+    out["to_fa"] = _lang_switch(page, "fa")
+    out["kept_fa"] = _tabs_sync(page.evaluate(TABS_STATE_JS), "helpTab-soft", focus=False)
+    return out
+
+
+LANG_SMOKE = (("smoke: hero text survives switch", lang_hero_text_survives), ("smoke: answer not re-translated", lang_answer_not_retranslated),
+              ("smoke: open window survives switch", lang_open_window_survives), ("smoke: selected tab survives switch", lang_selected_tab_survives))
+
+
+def _i_case(ctx, tid, fn, init=(), query="", route=None, allowed=()):
+    """One browser I test: `allowed` = (category, exact message, why) items from i18n.js listed for this test only (spec 5.7 last column)."""
+    for cat, exact, why in allowed:
+        Health.expect(tid, cat, exact, I18N_SRC, why)
+    c = None
+    try:
+        c, page, health, msgs = _lang_page(ctx, tid, init, query, route)
+        checks = fn(page, msgs)
+        rep = health.finish()
+        checks["health"] = health_check(rep)[0]
+        got = sorted((cat, i["key"]) for cat in CATEGORIES for i in rep[cat]["expected"])
+        checks["allowed_items_exactly"] = _ck(got == sorted((cat, m) for cat, m, _ in allowed), f"observed {got}")
+        return result(tid, checks)
+    except Exception as e:
+        return {"id": tid, "status": "fail", "failed_checks": ["run"], "error": f"{type(e).__name__}: {e}"[:400]}
+    finally:
+        if c: c.close()
+
+
+def _infos(msgs):
+    return [t for k, t in msgs if k == "info" and t.startswith("i18n:")]
+
+
+def _engine_ok(page, msgs, en=True, url=True):
+    st = page.evaluate(LANG_STATE)
+    out = {"engine_installed": _ck(st["engine"] and not st["stub"] and st["shown"] == "fa" and st["lang"] == "fa", str(st)),
+           "tables_once": _ck(_infos(msgs) == [], f"replacement infos {_infos(msgs)}")}
+    if en:
+        out["buttons_enabled"] = _ck(st["disabled"] == [False, False], str(st["disabled"]))
+        page.evaluate(LANG_FIXTURE, None)      # the keyed test element only; the table is the queued one
+        out["switch_works"] = _lang_switch(page, "en", url)
+    return out
+
+
+def _run_again(page):
+    page.add_script_tag(url=I18N_SRC); raf2(page)
+
+
+def i05(page, msgs):
+    t = _ck(page.evaluate("() => PoshtibanI18n.t('w2.none')") == "", "the fa table is empty until task 18: t() gives '' (with the expected warning), never the key")
+    return {**_engine_ok(page, msgs), "t_persian": t}
+
+
+def i05_default(page, msgs):     # the Persian default path: no English table, so the buttons stay disabled until task 16's loader
+    st = page.evaluate(LANG_STATE)
+    return {"engine_installed": _ck(st["engine"] and st["lang"] == "fa" and st["dir"] == "rtl" and st["og"] == "fa_IR" and st["url"] == "", str(st)),
+            "buttons_disabled": _ck(st["disabled"] == [True, True], str(st["disabled"])), "no_i18n_messages": _ck(not [m for m in msgs if m[1].startswith("i18n:")], str(msgs[:5]))}
+
+
+def i06_route(page):
+    def html(route):
+        r = route.fetch(); b = r.text()
+        a, f = '  <script src="assets/js/site/i18n.js"></script>\n', '  <script src="assets/i18n/fa.js"></script>\n'
+        assert b.count(a + f) == 1, "script order changed"
+        route.fulfill(response=r, body=b.replace(a + f, f + a))
+    page.route("**/" + urllib.parse.quote(SOURCE_HTML.name), html)
+    page.route("**/assets/i18n/fa.js", lambda r: r.fulfill(status=200, content_type="application/javascript",
+               body="window.PoshtibanI18n.register('fa', {'w2.i06': 'ششم'});"))
+
+
+def i06(page, msgs):
+    out = _engine_ok(page, msgs)
+    out["queued_fa_served"] = _ck(page.evaluate("() => PoshtibanI18n.t('w2.i06')") == "ششم", "the engine serves the fa table queued before it ran")
+    return out
+
+
+def _stub_kept(page, msgs, n_fa=1):
+    st = page.evaluate(LANG_STATE)
+    got = page.evaluate("() => window.__w2got || PoshtibanI18n._q.map(e => e.lang)")
+    return {"stub_stays": _ck(st["stub"] and not st["engine"] and st["lang"] == "fa", str(st)),
+            "fa_reaches_stub": _ck(got == ["fa"] * n_fa, f"registrations reaching the stub {got}"),
+            "buttons_disabled": _ck(st["disabled"] == [True, True], str(st["disabled"]))}
+
+
+def i07(page, msgs):
+    out = _stub_kept(page, msgs)
+    out["stub_t"] = ("n/a", "the stub's t() answering from the new table is task 16's stub; the stand-in here only records registrations")
+    return out
+
+
+I13_INIT = ("(() => { const s = {_stub: true, _q: [], register(l, t) { this._q.push({lang: l, table: t}); }, t: () => '', shown: () => 'fa'};"
+            " Object.defineProperty(window, 'PoshtibanI18n', {configurable: true, get() { return s; }, set(v) { window.__w2rec = v; throw new Error('w2-inject:I-13'); }}); })();")
+
+
+def i13(page, msgs):
+    out = _stub_kept(page, msgs)
+    out["engine_built_then_refused"] = _ck(page.evaluate("() => !!(window.__w2rec && window.__w2rec._engine)"), "the setter saw the complete engine")
+    out["stub_answers_fa"] = _ck(page.evaluate("() => PoshtibanI18n.shown() === 'fa' && PoshtibanI18n.t('x') === ''"), "t() and shown() answer Persian")
+    return out
+
+
+def i11(page, msgs):
+    _run_again(page)
+    return _engine_ok(page, msgs)
+
+
+def i15(page, msgs):
+    _run_again(page)
+    out = _engine_ok(page, msgs, en=False)
+    lc = page.evaluate("() => window.__w2lc")
+    out["listeners_once"] = _ck(lc == {"window:popstate": 1, "langToggleBtn:click": 1, "mobileLangBtn:click": 1}, str(lc))
+    return out
+
+
+def i16(page, msgs):
+    _run_again(page)
+    return _stub_kept(page, msgs)
+
+
+def i14(page, msgs):
+    out = _engine_ok(page, msgs, url=False)
+    out["url_not_normalised"] = _ck(page.evaluate("() => location.search") == "?lang=de", page.evaluate("() => location.search"))
+    return out
+
+
+def i18(page, msgs):
+    out = _engine_ok(page, msgs)
+    out["no_popstate_listener"] = _ck(page.evaluate("() => window.__w2lc['window:popstate'] === undefined"), str(page.evaluate("() => window.__w2lc")))
+    return out
+
+
+def i19(page, msgs):
+    st = page.evaluate(LANG_STATE)
+    page.evaluate(LANG_FIXTURE, None)
+    return {"engine_installed": _ck(st["engine"] and not st["stub"], str(st)), "buttons_disabled": _ck(st["disabled"] == [True, True], str(st["disabled"])),
+            "programmatic_en_works": _ck(page.evaluate("() => { PoshtibanI18n.apply('en'); return document.getElementById('w2LangFixture').textContent; }") == "FIXTURE TITLE",
+                                         "?lang=en itself is task 16's loader; the engine's apply('en') stands for it")}
+
+
+def _err(step):
+    return ("console_error", f"i18n: {step} failed", f"spec 5.7 I table: the injected {step} failure is reported once")
+
+
+INIT_FAILED = ("console_error", "i18n: init failed", "spec 5.7 I table: the takeover is refused and reported once")
+I_BROWSER = {      # id -> (fn, init scripts, query, route, allowed items); spec 5.7 I table
+    "I-05": (i05, [LANG_STUB_EN], "", None, [("console_warning", "i18n: missing key w2.none", "the test's own deliberate unknown key (t() never returns it)")]),
+    "I-05-default": (i05_default, [], "", None, []),
+    "I-06": (i06, [LANG_STUB_EN], "", i06_route, []),
+    "I-07": (i07, [LANG_STUB_BROKEN], "", None, [INIT_FAILED]),
+    "I-11": (i11, [LANG_STUB_EN], "", None, [("console_warning", "i18n: already initialised", "spec 5.7 I-11")]),
+    "I-13": (i13, [I13_INIT], "", None, [INIT_FAILED]),
+    "I-14": (i14, [LANG_STUB_EN, LANG_INJECT["replaceState"]], "?lang=de", None, [_err("normalise")]),
+    "I-15": (i15, [LANG_COUNT, LANG_STUB_EN], "", None, [("console_warning", "i18n: already initialised", "spec 5.7 I-15 (as I-11)")]),
+    "I-16": (i16, [LANG_STUB_BROKEN], "", None, [INIT_FAILED, ("console_warning", "i18n: not retried", "spec 5.7 I-16")]),
+    "I-18": (i18, [LANG_COUNT, LANG_INJECT["popstate"], LANG_STUB_EN], "", None, [_err("popstate")]),
+    "I-19": (i19, [LANG_INJECT["bind"], LANG_STUB_EN], "", None, [_err("bind")]),
+    "I-20": (i19, [LANG_INJECT["enable"], LANG_STUB_EN], "", None, [_err("enable")]),
+    "I-21": (i14, [LANG_STUB_EN, LANG_INJECT["replaceState"], LANG_INJECT["popstate"]], "?lang=de", None, [_err("normalise"), _err("popstate")]),
+}
+I_NEEDS_16 = {"I-01": "i18n.js blocked: Persian from task 16's boot stub t() and its fa queue",
+              "I-02": "i18n.js throw-early: as I-01, needs task 16's boot stub",
+              "I-12": "English visit with i18n.js throw-early: needs task 16's boot stub, loader and 3 s timer",
+              "I-17": "takeover throws on an English visit: needs task 16's boot attempt, timer and loader (the takeover step adopts them)"}
+I_UNIT_ONLY = ("I-03", "I-04", "I-08", "I-09", "I-10")    # spec 5.7: unit tests only (tools/test_site_i18n.mjs)
+
+
+def run_lang(ctx):
+    out = [_lang_case(ctx, tid, fn) for tid, fn in LANG_SMOKE]
+    for tid, (fn, init, query, route, allowed) in I_BROWSER.items():
+        out.append(_i_case(ctx, tid, fn, init, query, route, allowed))
+    for tid, why in I_NEEDS_16.items():
+        out.append({"id": tid, "status": "n/a", "failed_checks": [], "reason": "not applicable (needs task 16): " + why})
+    return out
+
+
 # ----------------------------------------------------------------------------------------------- registry and CLI
 GROUPS = {name: None for name in GROUP_NAMES}      # None = not built yet (later tasks)
 NARROWABLE = {"focus", "visibility", "probes", "blocked", "partial", "recovery"}
 GROUPS.update({"matrix": run_matrix, "focus": run_focus, "visibility": run_visibility, "header": run_header, "zoom": run_zoom, "perf": run_perf,
-               "probes": run_probes, "hero": run_hero, "tiles": run_tiles, "tabs": run_tabs, "remote": run_remote, "ai": run_ai, "plans": run_plans, "office": run_office, "faq": run_faq, "consent": run_consent, "layers": run_layers, "blocked": run_blocked, "partial": run_partial, "recovery": run_recovery})
+               "probes": run_probes, "hero": run_hero, "tiles": run_tiles, "tabs": run_tabs, "remote": run_remote, "ai": run_ai, "plans": run_plans, "office": run_office, "faq": run_faq, "consent": run_consent, "layers": run_layers, "lang": run_lang, "blocked": run_blocked, "partial": run_partial, "recovery": run_recovery})
 
 
 def main():
