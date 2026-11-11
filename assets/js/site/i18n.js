@@ -1,6 +1,8 @@
 // i18n engine (W2 spec 5.4-5.7). Replaces the boot stub window.PoshtibanI18n in three stages (5.7 takeover contract):
 // 1 build in locals from a copy of the stub queue, 2 install with one assignment, 3 named side effects, each isolated.
-// Writes use textContent / setAttribute only; translations are data. No copy lives here.
+// Writes use textContent / setAttribute only; translations are data. The only copy here is the dictionary-failure notice (it must
+// show when the dictionary did not load, so it can't come from en.js). The loader, records and URL rules live in the boot script
+// (window.__poshtibanI18nBoot, task 16); this file adopts them.
 (function () {
   'use strict';
   var w = window;
@@ -15,9 +17,12 @@
   var warned = Object.create(null);      // unknown keys already reported
   var originals = new WeakMap();         // element -> {text, attrs}: the Persian HTML, captured on first apply
   var head = null;                       // {title, desc}: the Persian <title> and meta description, captured on first apply
-  var enScript = null;                   // document.currentScript of the last 'en' registration (en.js acceptance, task 16)
-  var bound = false;
   var bootTimer = null;
+  var boot = null;                       // window.__poshtibanI18nBoot once adopted (attach)
+  var requested = null;                  // the language the visitor asked for last; may differ from shownLang while loading or after a fallback
+  var notice = null;
+  // Draft copy (tools/i18n_copy_status.json): the bilingual dictionary-failure notice (5.7 step 5)
+  var NOTICE = { fa: 'نسخهٔ انگلیسی بار نشد.', en: 'The English version could not be loaded.', btnFa: 'دوباره امتحان کن', btnEn: 'Try English again' };
 
   function isPlain(o) {
     if (!o || typeof o !== 'object') return false;
@@ -25,8 +30,9 @@
     return p === null || Object.getPrototypeOf(p) === null;
   }
 
-  // Registration rules shared with the stub (5.7). Returns the copy to store, or null for an invalid table. May throw (a getter);
-  // callers catch. A table whose keys are all non-strings is invalid; an empty table ({}) is valid.
+  // Registration rules shared with the boot stub (5.7). Returns the copy to store, or null for an invalid table. May throw (a getter);
+  // callers catch. A table whose keys are all non-strings is invalid, and so is an English table with no strings at all (the
+  // acceptance contract); register('fa', {}) is valid.
   function clean(lang, table) {
     if ((lang !== 'fa' && lang !== 'en') || !isPlain(table)) return null;
     var out = Object.create(null), keys = Object.keys(table), dropped = 0;
@@ -34,12 +40,12 @@
       var v = table[keys[i]];
       if (typeof v === 'string') out[keys[i]] = v; else dropped++;
     }
-    if (keys.length && dropped === keys.length) return null;
+    if (dropped === keys.length && (keys.length || lang === 'en')) return null;
     if (dropped) console.warn('i18n: non-string values dropped', lang);
     return out;
   }
 
-  function store(lang, table) {
+  function put(lang, table) {
     if (tables[lang]) console.info('i18n: table replaced', lang);
     tables[lang] = table;
   }
@@ -48,9 +54,13 @@
     try {
       var c = clean(lang, table);
       if (!c) { console.warn('i18n: invalid table'); return; }
-      if (lang === 'en') enScript = document.currentScript || null;
-      store(lang, c);
-      if (lang === 'en' && bound) step('enable', enable);
+      if (lang === 'en') {   // English counts only through its element record (or the offline inline script): acceptance contract
+        var cs = document.currentScript || null, b = w.__poshtibanI18nBoot;
+        if (cs && cs.hasAttribute && cs.hasAttribute('data-i18n-inline')) tables.en = c;
+        if (b && b.onRegister) b.onRegister(c, cs); else if (!tables.en) console.warn('i18n: registration ignored (no attempt)');
+        return;
+      }
+      put(lang, c);
     } catch (_) {
       try { console.warn('i18n: invalid table'); } catch (_) { /* never throws */ }
     }
@@ -200,49 +210,124 @@
     if (next !== l.pathname + l.search + l.hash) h.replaceState(h.state, '', next);
   }
 
+  // --- the loader (boot script) adopted: attempts, accepted registrations, the notice
+  function attach() {
+    if (boot) return boot;
+    var b = w.__poshtibanI18nBoot;
+    if (!b || !b.loader) return null;
+    b.hooks.apply = function (table) { tables.en = table; hideNotice(); apply('en'); };
+    b.hooks.fallback = function () { if (shownLang !== 'fa') apply('fa'); showNotice(); };
+    boot = b;
+    b.kick();
+    return b;
+  }
+
+  function loading() { return !!boot && boot.loader.state(boot.loader.current()) === 'loading'; }
+
+  // A new attempt (5.7 step 8): applies at once if an accepted dictionary is in memory, else requests the file again.
+  function want(lang) {
+    requested = lang;
+    if (lang === 'fa') {
+      if (boot) boot.loader.cancel();
+      hideNotice();
+      apply('fa');
+    } else if (tables.en) {
+      apply('en');
+    } else if (attach()) {
+      boot.loader.retry();
+      syncNotice();
+    }
+  }
+
+  function el(tag, lang, text) {
+    var e = document.createElement(tag);
+    if (lang) { e.setAttribute('lang', lang); e.setAttribute('dir', lang === 'en' ? 'ltr' : 'rtl'); }
+    if (text) e.textContent = text;
+    return e;
+  }
+
+  function showNotice() {
+    if (!notice) {
+      notice = el('div');
+      notice.id = 'i18nNotice';
+      notice.className = 'pp-i18n-notice';
+      notice.setAttribute('role', 'status');
+      notice.appendChild(el('p', 'fa', NOTICE.fa));
+      notice.appendChild(el('p', 'en', NOTICE.en));
+      var b = el('button');
+      b.type = 'button';
+      b.id = 'i18nRetryBtn';
+      b.appendChild(el('span', 'fa', NOTICE.btnFa));
+      b.appendChild(el('span', 'en', NOTICE.btnEn));
+      b.addEventListener('click', function () { if (!loading()) want('en'); });   // no retry while an attempt is loading (R-10)
+      notice.appendChild(b);
+      notice.btn = b;
+      document.body.appendChild(notice);
+    }
+    notice.hidden = false;
+    syncNotice();
+  }
+
+  function hideNotice() { if (notice) notice.hidden = true; }
+
+  function syncNotice() { if (notice) notice.btn.disabled = loading(); }
+
+  function store(k, v) {
+    try { if (typeof w.consentStore === 'function') w.consentStore(k, v); } catch (_) { /* 5.6: a failed write changes nothing on the page */ }
+  }
+
+  function stored() {   // 5.6: read only when the consent record parses and prefs is true (the boot script's rule)
+    try {
+      var c = JSON.parse(w.localStorage.getItem('poshtiban_consent') || 'null');
+      return c && c.prefs === true ? w.localStorage.getItem('poshtiban_lang') : null;
+    } catch (_) { return null; }
+  }
+
   // A switch changes only lang: ?lang=en for English, none for Persian; other parameters and the hash stay (5.6).
   function switchTo(lang) {
-    if (lang === 'en' && !tables.en) return;   // shortcut: no dictionary yet does nothing; task 16's loader starts an attempt here
-    apply(lang);
+    want(lang);
     try {
       var u = new URL(w.location.href);
       if (lang === 'en') u.searchParams.set('lang', 'en'); else u.searchParams.delete('lang');
       replaceUrl(u.search);
     } catch (_) { /* the page is switched; only the URL could not follow */ }
-    // task 16: store poshtiban_lang through consentStore() when preferences are allowed
+    store('poshtiban_lang', lang);
   }
 
-  function onPop() {
-    // task 16 passes the consented stored choice (poshtiban_lang); until then only the URL and the default count
-    var want = resolveLang({ search: w.location.search, prefs: false, stored: null });
-    if (want !== shownLang) {
-      if (want === 'en' && !tables.en) return;
-      apply(want);
-    }
+  function onPop() {   // back / forward: the precedence for the new URL; nothing is stored
+    var s = stored();
+    var lang = resolveLang({ search: w.location.search, prefs: s !== null, stored: s });
+    if (lang !== (loading() ? 'en' : shownLang)) want(lang);
   }
 
   function buttons() {
     return BUTTONS.map(function (id) { return document.getElementById(id); }).filter(Boolean);
   }
 
-  function onButton() { switchTo(shownLang === 'en' ? 'fa' : 'en'); }
+  // While an attempt loads, a press means "back to Persian"; after a fallback it retries English (5.7 step 8).
+  function onButton() { switchTo(shownLang === 'en' || loading() ? 'fa' : 'en'); }
 
   function normalise() {
     var r = parseLangParam(w.location.search);
     if (r.normalized !== w.location.search) replaceUrl(r.normalized);
   }
 
-  function takeover() { bootTimer = w.__poshtibanI18nTimer || null; }   // task 16: adopt the boot attempt, its records and timer
+  // Adopt the boot attempt (same ID, timer and records). A failed takeover leaves attempt 1 to the boot timer (I-17).
+  function takeover() {
+    bootTimer = w.__poshtibanI18nTimer || null;
+    var b = attach();
+    var s = b && b.loader.current() ? b.loader.state(b.loader.current()) : null;
+    if (s === 'loading') requested = 'en';
+    if (s === 'fallback' || s === 'failed') { requested = 'en'; showNotice(); }
+  }
 
   function popstate() { w.addEventListener('popstate', onPop); }
 
   function bind() {
     buttons().forEach(function (b) { b.addEventListener('click', onButton); });
-    bound = true;
   }
 
   function enable() {
-    if (!tables.en) return;   // shortcut: buttons enabled only with an en table; task 16 makes enable unconditional (the loader handles no-table)
     buttons().forEach(function (b) { b.removeAttribute('disabled'); });
   }
 
@@ -258,17 +343,17 @@
     var queued = prev ? Array.prototype.slice.call(prev._q || []) : [];
     for (var i = 0; i < queued.length; i++) {
       try {
-        var e = queued[i], c = clean(e.lang, e.table);
+        var e = queued[i];
+        if (e.lang === 'en') continue;   // the stub already handed English to its element record (acceptance contract)
+        var c = clean(e.lang, e.table);
         if (!c) throw new Error('invalid');
-        store(e.lang, c);
-        if (e.lang === 'en') enScript = e.script || null;
+        put(e.lang, c);
       } catch (_) {
         console.warn('i18n: invalid table');
       }
     }
     var engine = {
       register: register, t: t, shown: shown, apply: apply, parseLangParam: parseLangParam, resolveLang: resolveLang, _engine: true,
-      _enScript: function () { return enScript; },   // the en.js acceptance record (task 16 adopts it); read by the unit tests
     };
     // stage 2: install with one assignment
     w.PoshtibanI18n = engine;

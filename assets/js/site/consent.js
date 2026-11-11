@@ -11,7 +11,7 @@
   'use strict';
   var KEY = 'poshtiban_consent';
   var VERSION = '2026-10-30';   // customer legal texts version (lawyer-reviewed 2026-10-30); a new value asks visitors again
-  var PREF_KEYS = ['poshtiban_theme'];
+  var PREF_KEYS = ['poshtiban_theme', 'poshtiban_lang'];   // W2 5.6: the language choice follows the theme's rule
 
   var US = /^(America\/(New_York|Chicago|Denver|Los_Angeles|Phoenix|Anchorage|Juneau|Sitka|Yakutat|Nome|Metlakatla|Adak|Boise|Detroit|Menominee|Indiana\/.+|Kentucky\/.+|North_Dakota\/.+)|Pacific\/Honolulu)$/;
   var OPT_IN = /^(Europe\/.+|Atlantic\/(Canary|Madeira|Azores|Reykjavik|Faroe)|Arctic\/Longyearbyen|America\/(Sao_Paulo|Bahia|Fortaleza|Recife|Belem|Manaus|Cuiaba|Campo_Grande|Porto_Velho|Boa_Vista|Rio_Branco|Araguaina|Maceio|Santarem|Noronha|Eirunepe|Toronto|Vancouver|Edmonton|Winnipeg|Halifax|St_Johns|Regina|Moncton|Whitehorse|Yellowknife|Iqaluit|Glace_Bay|Goose_Bay|Swift_Current|Dawson|Dawson_Creek|Fort_Nelson|Creston|Inuvik|Rankin_Inlet|Resolute|Cambridge_Bay|Atikokan|Blanc-Sablon))$/;
@@ -93,6 +93,9 @@
     if (prefs && window.__poshtibanThemeMode && window.__poshtibanThemeMode !== 'auto') {
       try { localStorage.setItem('poshtiban_theme', window.__poshtibanThemeMode); } catch (_) {}
     }
+    // W2 5.6: and the language shown now (guarded: i18n.js or its boot stub may be missing)
+    var I = window.PoshtibanI18n;
+    if (prefs && I && typeof I.shown === 'function') consentStore('poshtiban_lang', I.shown());
     hideBanner();
     if (typeof showToast === 'function') showToast(prefs ? 'انتخابت ذخیره شد.' : 'فقط موارد ضروری ذخیره می‌شود.');
   }

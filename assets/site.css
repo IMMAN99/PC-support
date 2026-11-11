@@ -789,3 +789,16 @@ html.dark .pp-calc output[data-state="error"] { color: #FDA29B; }
 @media (min-width: 901px) and (max-width: 1260px) { .pp-logo { font-size: 17px; } .pp-hdr-cta { padding: 10px 12px; } }
 @media (min-width: 1101px) and (max-width: 1260px) { .pp-hdr-bar { gap: 10px; } #loginBtn .pp-hdr-label { max-width: 8em; } }
 @media (min-width: 901px) and (max-width: 1100px) { .pp-logo { font-size: 16px; } .pp-logo svg { display: none; } .pp-hdr-cta { padding: 10px; } }
+
+/* W2 5.7: English first paint. While the dictionary loads the content is hidden; the page and header colours stay. */
+html.i18n-pending body > * { visibility: hidden; }
+/* W2 5.7: the bilingual dictionary-failure notice with its retry button (i18n.js) */
+.pp-i18n-notice { position: fixed; z-index: 46; bottom: 16px; inset-inline: 16px; max-width: 420px; margin-inline-start: auto;
+  padding: 12px 16px; border-radius: 20px; border: 1px solid var(--line); background: var(--surface); color: var(--ink);
+  box-shadow: 0 10px 30px -12px var(--shadow); font-size: 14px; }
+.pp-i18n-notice[hidden] { display: none; }
+.pp-i18n-notice p { margin: 0 0 4px; }
+.pp-i18n-notice button { display: inline-flex; gap: 8px; align-items: center; min-height: 44px; margin-top: 6px; padding: 0 16px; border-radius: 999px;
+  background: var(--frame); color: #FFFFFF; font-weight: 700; }
+.pp-i18n-notice button:disabled { opacity: .6; cursor: progress; }
+.pp-i18n-notice button span + span::before { content: "·"; margin-inline-end: 8px; }

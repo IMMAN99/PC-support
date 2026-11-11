@@ -10,6 +10,7 @@
       }, { threshold: 0.12, rootMargin: '0px 0px -36px 0px' });
       var els = document.querySelectorAll('.rise, .rise-stagger');
       for (var j = 0; j < els.length; j++) io.observe(els[j]);
+      window.__poshtibanMotionReady = true;   // W2 decision 9 (a): the boot script's load check leaves `js` in place
     } catch (e) { document.documentElement.classList.remove('js'); } })();
 
   (function () {

@@ -2260,7 +2260,9 @@
       const show = { loginWrap: on, loginBtn: on, loginCustomer: !user, loginTech: !user, loginJoin: !user, menuPanel: user, menuSignOut: user,
         drawerName: !!name, drawerLoginCustomer: !user, drawerLoginTech: !user, drawerPanel: user, drawerSignOut: user, drawerJoin: on, footJoin: on };
       for (const id in show) { const el = document.getElementById(id); if (el) el.hidden = !(on && show[id]); }
-      if (on) for (const id in PORTAL_LINKS) { const a = document.getElementById(id); if (a) a.href = PORTAL_BASE + PORTAL_LINKS[id]; }
+      // W2 5.6: portal links carry the shown language (?lang=fa|en); the portal validates it on its own (P2)
+      const I = window.PoshtibanI18n, lang = I && typeof I.shown === 'function' && I.shown() === 'en' ? 'en' : 'fa';
+      if (on) for (const id in PORTAL_LINKS) { const a = document.getElementById(id); if (a) a.href = PORTAL_BASE + PORTAL_LINKS[id] + '?lang=' + lang; }
       closeLoginMenu();
     }
     function closeLoginMenu(focusBack) {
@@ -4066,6 +4068,8 @@ other: { name: "کار دیگر", type: "توضیح تو" }
           if (container && !container.contains(e.target)) closeModalDropdown(key);
         });
       });
+      // W2 5.6: the portal links follow the shown language (added last, so the P2/P3 call order before it is unchanged)
+      window.addEventListener('pp:languagechange', renderPortalLinks);
     });
 
     if (legacyGeminiKeyPendingRemoval) {

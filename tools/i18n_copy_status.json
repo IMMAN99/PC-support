@@ -1,5 +1,8 @@
 {
-  "en": {},
+  "en": {
+    "i18n.notice.text": "draft",
+    "i18n.notice.retry": "draft"
+  },
   "fa_changes": {
     "hero.title.line1": {
       "from": "عیب‌یاب هوشمند",
@@ -66,6 +69,18 @@
       "to": "قدم‌ها را ببین",
       "status": "approved",
       "note": "Task 8: new outline button in the navy intro panel that scrolls to the steps (spec C8, listed in spec 17). A new Persian string: draft until the owner approves it. Approved by the owner 2026-11-11."
+    },
+    "i18n.notice.text": {
+      "from": null,
+      "to": "نسخهٔ انگلیسی بار نشد.",
+      "status": "draft",
+      "note": "Task 16: the bilingual dictionary-failure notice (spec 5.7 step 5), built by i18n.js; it must show when English did not load, so both languages live in i18n.js. Draft, for owner approval. English: 'The English version could not be loaded.'"
+    },
+    "i18n.notice.retry": {
+      "from": null,
+      "to": "دوباره امتحان کن",
+      "status": "draft",
+      "note": "Task 16: the bilingual dictionary-failure notice (spec 5.7 step 5), built by i18n.js; it must show when English did not load, so both languages live in i18n.js. Draft, for owner approval. English: 'Try English again'."
     }
   }
 }

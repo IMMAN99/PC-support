@@ -7,6 +7,200 @@
   <!-- R1: no theme flash — auto follows the device setting; a saved choice wins -->
   <script id="designStep4ThemeBoot">
     (function () {
+      var w = window, d = document, root = d.documentElement;
+      var B = null;
+      // W2 5.7 phase 1, the i18n boot stub: queues registrations until i18n.js takes over; t() answers Persian from the fa queue.
+      // The registration rules, the en.js element records and the loader state machine live here so English first paint and
+      // the 3 s recovery work even when i18n.js never runs. i18n.js adopts window.__poshtibanI18nBoot.
+      try {
+        var has = function (o, k) { return Object.prototype.hasOwnProperty.call(o, k); };
+        var isPlain = function (o) {
+          if (!o || typeof o !== 'object') return false;
+          var p = Object.getPrototypeOf(o);
+          return p === null || Object.getPrototypeOf(p) === null;
+        };
+        // Registration rules, identical in i18n.js: a table with keys but no string values is invalid, and so is an English
+        // table with no string values at all (acceptance contract); register('fa', {}) is valid.
+        var clean = function (lang, table) {
+          if ((lang !== 'fa' && lang !== 'en') || !isPlain(table)) return null;
+          var out = Object.create(null), keys = Object.keys(table), n = 0;
+          for (var i = 0; i < keys.length; i++) if (typeof table[keys[i]] === 'string') { out[keys[i]] = table[keys[i]]; n++; }
+          if (!n && (keys.length || lang === 'en')) return null;
+          if (n < keys.length) console.warn('i18n: non-string values dropped', lang);
+          return out;
+        };
+        var readDictConfig = function (doc) {
+          var el = doc.getElementById('poshtiban-config'), def = { ok: true, value: 'assets/i18n/en.js' }, cfg;
+          if (!el) return def;
+          try { cfg = JSON.parse(el.textContent); } catch (_) { return { ok: false, reason: 'config-json' }; }
+          var i18n = cfg && typeof cfg === 'object' ? cfg.i18n : undefined;
+          if (i18n === undefined) return def;
+          if (!isPlain(i18n)) return { ok: false, reason: 'type' };
+          if (i18n.en === undefined) return def;
+          return typeof i18n.en === 'string' ? { ok: true, value: i18n.en } : { ok: false, reason: 'type' };
+        };
+        var validateDictUrl = function (value, href) {
+          try {
+            if (typeof value !== 'string') return { ok: false, reason: 'type' };
+            if (value === '') return { ok: false, reason: 'empty' };
+            if (value.trim() !== value) return { ok: false, reason: 'whitespace' };   // also whitespace-only
+            if (value.slice(0, 2) === '//') return { ok: false, reason: 'protocol-relative' };
+            if (value.indexOf('\\') >= 0) return { ok: false, reason: 'backslash' };
+            if (/[\u0000-\u001f\u007f]/.test(value)) return { ok: false, reason: 'control' };
+            var u, origin;
+            try { u = new URL(value, href); origin = new URL(href).origin; } catch (_) { return { ok: false, reason: 'unparsable' }; }
+            if (u.protocol !== 'http:' && u.protocol !== 'https:') return { ok: false, reason: 'protocol' };
+            if (u.username || u.password) return { ok: false, reason: 'credentials' };
+            if (origin === 'null') return { ok: false, reason: 'null-origin' };   // before the comparison, or it could never be reached
+            if (u.origin !== origin) return { ok: false, reason: 'origin' };
+            return { ok: true, url: u.href };
+          } catch (_) { return { ok: false, reason: 'unparsable' }; }
+        };
+        var retryUrl = function (validated, id, href) {
+          try {
+            var base = new URL(validated), u = new URL(validated);
+            u.searchParams.set('i18n-retry', String(id));
+            var v = validateDictUrl(u.href, href);
+            if (u.origin !== base.origin || u.pathname !== base.pathname || !v.ok) return { ok: false, reason: 'unparsable' };
+            return v;
+          } catch (_) { return { ok: false, reason: 'unparsable' }; }
+        };
+        // 5.7 attempt state machine: idle -> loading -> applied | fallback | failed, or obsolete when a newer attempt starts.
+        var createLoader = function (env) {
+          var cur = 0, at = {}, accepted = null;
+          var end = function (id, s, reason) {
+            var a = at[id];
+            if (!a || a.s !== 'loading') return;
+            a.s = s; env.clearTimeout(a.timer); env.onFallback(reason, s, id);
+          };
+          var tryApply = function () {
+            var id = cur;
+            if (!at[id] || at[id].s !== 'loading' || !accepted) return;
+            env.domReady().then(function () {
+              var a = at[id];
+              if (id !== cur || !a || a.s !== 'loading' || !accepted) return;
+              a.s = 'applied'; env.clearTimeout(a.timer); env.onApply(accepted, id);
+            });
+          };
+          var begin = function () {
+            var prev = at[cur];
+            if (prev && prev.s === 'loading') { prev.s = 'obsolete'; env.clearTimeout(prev.timer); }
+            var id = ++cur, a = at[id] = { s: 'loading' };
+            a.timer = env.setTimeout(function () { end(id, 'fallback', 'timeout'); }, 3000);   // the timer first, then the request
+            if (accepted) { tryApply(); return id; }
+            var href = env.href();
+            if (/^file:/i.test(href)) return id;   // a page opened from a file: the inline dictionary only (offline build)
+            var c = readDictConfig(env.doc), v = c.ok ? validateDictUrl(c.value, href) : c;
+            if (v.ok && id > 1) v = retryUrl(v.url, id, href);
+            if (!v.ok) { console.warn('i18n: dictionary rejected: ' + v.reason); end(id, 'failed', v.reason); return id; }
+            env.insertScript(v.url, id);
+            return id;
+          };
+          return {
+            start: begin, retry: begin,
+            current: function () { return cur; },
+            state: function (id) { return at[id] ? at[id].s : undefined; },
+            cancel: function () { var a = at[cur]; if (a && a.s === 'loading') { a.s = 'obsolete'; env.clearTimeout(a.timer); } },
+            fail: function (id, reason) { end(id, 'failed', reason); },
+            accept: function (table) { accepted = table; tryApply(); },
+            loaded: function (rec) {   // only an accepted record is stored; only the attempt's own element can fail it
+              rec.loaded = true; rec.open = false;
+              if (!rec.errored && rec.table) { accepted = rec.table; tryApply(); return; }
+              if (rec.id === cur) end(rec.id, 'failed', rec.errored ? rec.reason : 'no-registration');
+            },
+            failed: function (rec) { rec.open = false; if (rec.id === cur) end(rec.id, 'failed', 'network'); }
+          };
+        };
+        var waiters = [];
+        var kick = function () {   // DOM ready and the engine attached: the loader may apply
+          if (d.readyState === 'loading' || !B.hooks.apply) return;
+          var x = waiters; waiters = [];
+          for (var i = 0; i < x.length; i++) x[i]();
+        };
+        B = w.__poshtibanI18nBoot = {
+          hooks: {}, records: [], kick: kick, clean: clean, readDictConfig: readDictConfig, validateDictUrl: validateDictUrl,
+          retryUrl: retryUrl, _createLoader: createLoader,
+          chooseLang: function (search, stored) {   // 5.6, the same rule as i18n.js parseLangParam + resolveLang (L-29)
+            var v = new URLSearchParams(search).getAll('lang');
+            if (v.length && (v[0] === 'fa' || v[0] === 'en') && v.every(function (x) { return x === v[0]; })) return v[0];
+            var s = stored();
+            return s === 'fa' || s === 'en' ? s : 'fa';
+          },
+          onRegister: function (c, cs) {   // a cleaned English table from the stub or the engine (en.js acceptance contract)
+            if (cs && cs.hasAttribute && cs.hasAttribute('data-i18n-inline')) { B.loader.accept(c); return; }
+            var rec = null;
+            for (var i = 0; i < B.records.length; i++) if (B.records[i].el === cs) rec = B.records[i];
+            if (!rec) { console.warn('i18n: registration ignored (no attempt)'); return; }
+            if (rec.table) console.warn('i18n: registered twice');
+            rec.table = c;
+          }
+        };
+        var norm = function (x) { try { var u = new URL(x, location.href); u.hash = ''; return u.href; } catch (_) { return ''; } };
+        B.loader = createLoader({
+          doc: d,
+          href: function () { return location.href; },
+          setTimeout: function (f, ms) { return (w.__poshtibanI18nTimer = setTimeout(f, ms)); },
+          clearTimeout: function (t) { clearTimeout(t); },
+          domReady: function () { return new Promise(function (r) { waiters.push(r); kick(); }); },
+          insertScript: function (url, id) {
+            var s = d.createElement('script');
+            var rec = { id: id, src: url, el: s, table: null, errored: false, loaded: false, open: true };
+            s.async = true;
+            s.setAttribute('data-i18n-attempt', String(id));
+            s.onload = function () { B.loader.loaded(rec); };
+            s.onerror = function () { B.loader.failed(rec); };
+            s.src = url;
+            B.records.push(rec);
+            (d.head || root).appendChild(s);
+          },
+          onApply: function (table, id) { B.hooks.apply(table, id); root.classList.remove('i18n-pending'); },
+          onFallback: function (reason, s, id) {   // Persian shown, page visible; i18n.js (if present) adds the notice
+            B.reason = reason;
+            root.setAttribute('lang', 'fa'); root.setAttribute('dir', 'rtl'); root.classList.remove('i18n-pending');
+            if (B.hooks.fallback) B.hooks.fallback(reason, s, id);
+          }
+        });
+        d.addEventListener('DOMContentLoaded', kick);
+        // Error attribution while a record is open: document.currentScript, then the exact normalised URL; an error from another
+        // known script isn't ours; anything else is ambiguous and rejects (never proof of clean execution).
+        w.addEventListener('error', function (e) {
+          try {
+            var open = B.records.filter(function (r) { return r.open; });
+            if (!open.length) return;
+            var fn = norm((e && e.filename) || ''), cs = d.currentScript, known = false, scripts = d.querySelectorAll('script[src]');
+            for (var i = 0; i < scripts.length; i++) if (fn && norm(scripts[i].src) === fn) known = true;
+            open.forEach(function (r) {
+              var by = cs === r.el ? 'currentScript' : fn && fn === norm(r.src) ? 'filename' : null;
+              if (!by && known) return;
+              r.errored = true;
+              if (r.reason !== 'execution-error') { r.reason = by ? 'execution-error' : 'execution-error-ambiguous'; r.by = by || 'none'; }
+            });
+          } catch (_) {}
+        });
+        var q = [], warned = Object.create(null);
+        w.PoshtibanI18n = {
+          _stub: true, _q: q,
+          register: function (lang, table) {
+            try {
+              var c = clean(lang, table);
+              if (!c) { console.warn('i18n: invalid table'); return; }
+              var cs = d.currentScript || null;
+              if (lang === 'en') B.onRegister(c, cs);
+              q.push({ lang: lang, table: c, script: cs });
+            } catch (_) { try { console.warn('i18n: invalid table'); } catch (_) {} }
+          },
+          t: function (key, params) {
+            try {
+              var k = String(key), tb = null;
+              for (var i = q.length - 1; i >= 0 && !tb; i--) if (q[i].lang === 'fa') tb = q[i].table;
+              if (!tb || !has(tb, k)) { if (!warned[k]) { warned[k] = 1; console.warn('i18n: missing key', k); } return ''; }
+              if (!params || typeof params !== 'object') return tb[k];
+              return tb[k].replace(/\{(\w+)\}/g, function (m, n) { return has(params, n) ? String(params[n]) : m; });
+            } catch (_) { return ''; }
+          },
+          shown: function () { return 'fa'; }
+        };
+      } catch (_) {}
       // QA-1: the production build puts its settings in a JSON block (no inline script but this one is allowed)
       try {
         var cfg = document.getElementById('poshtiban-config');
@@ -28,7 +222,26 @@
         if (('IntersectionObserver' in window) && !(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches)) {
           document.documentElement.classList.add('js');
         }
+        // W2 decision 9 (a): if motion.js never set up its reveal, show the blocks without animation
+        window.addEventListener('load', function () { if (!window.__poshtibanMotionReady) document.documentElement.classList.remove('js'); });
       } catch (_) {}
+      // W2 5.6 / 5.7: the language before paint (URL, then the consented stored choice, then Persian); English hides the page
+      // (i18n-pending) and starts attempt 1. Any error here shows Persian at once.
+      try {
+        var lang = B.chooseLang(location.search, function () {
+          try {
+            var c = JSON.parse(localStorage.getItem('poshtiban_consent') || 'null');
+            return c && c.prefs === true ? localStorage.getItem('poshtiban_lang') : null;
+          } catch (_) { return null; }
+        });
+        if (lang === 'en') {
+          root.setAttribute('lang', 'en'); root.setAttribute('dir', 'ltr'); root.classList.add('i18n-pending');
+          B.loader.start();
+        }
+      } catch (_) {
+        try { root.classList.remove('i18n-pending'); root.setAttribute('lang', 'fa'); root.setAttribute('dir', 'rtl'); } catch (_) {}
+        try { if (B.loader.current()) B.loader.fail(B.loader.current(), 'loader-phase'); } catch (_) {}
+      }
     })();
   </script>
   <title>پشتیبان پی‌سی | پشتیبانی رایانه از راه دور و حضوری در تهران</title>

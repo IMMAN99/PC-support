@@ -30,6 +30,7 @@ def note(label, detail):
 # ---------- S5: mocked public API (the real one is tested in backend/test and tools/site_e2e.py) ----------
 API_BASE = "http://api.test"
 PORTAL = "http://portal.test"   # L: the login menu links to the portal; a trailing slash in the setting must be stripped
+LANG_Q = "?lang=fa"             # W2 task 16 (spec 5.6): portal links carry the shown language; these checks run in Persian
 PRIVACY_LINE = "اطلاعاتت فقط برای پیگیری همین درخواست استفاده می‌شود و ۱۲ ماه بعد از پایان کار پاک می‌شود."
 # B: the mock models the customer session itself (api.test is cross-origin, so no cookie flows there).
 # "customer" is the signed-in customer or None; the main page starts signed in so the older form checks keep
@@ -3768,7 +3769,7 @@ async def main():
                     if r["over"] > 1 or r["doc"] > 1 or r["clipped"] or r["w"] < 44 or r["h"] < 44 or not r["name"] or (w > 1100 and not r["label"]):
                         fit.append(f"{'in' if cust else 'out'}/{w}: {r}")
                 await c.close()
-            want = [(t, PORTAL + h) for t, h in LOGIN_ITEMS]
+            want = [(t, PORTAL + h + LANG_Q) for t, h in LOGIN_ITEMS]
             ok_ = (not fit and s0["btnVisible"] and s0["text"] == "ورود" and s0["name"] == "ورود" and s0["exp"] == "false" and s0["ctl"] == "loginMenu" and not s0["shown"]
                    and s1["exp"] == "true" and s1["shown"] and s1["menuName"] == "ورود" and [tuple(i) for i in items] == want
                    and len(boxes) == 3 and all(w >= 44 and h >= 44 for _, w, h in boxes)
@@ -3788,7 +3789,7 @@ async def main():
                 side = await lp.evaluate("document.documentElement.scrollWidth - document.documentElement.clientWidth")
                 res[w] = (rows, boxes, wrap, side)
                 await c.close()
-            want = [(t, PORTAL + h) for t, h in LOGIN_ITEMS]
+            want = [(t, PORTAL + h + LANG_Q) for t, h in LOGIN_ITEMS]
             ok_ = all([tuple(r) for r in rows] == want and len(boxes) == 3 and all(h >= 44 for _, _, h in boxes) and wrap == 0 and side <= 0
                       for rows, boxes, wrap, side in res.values())
             return ok_, f"{res}"
@@ -3796,8 +3797,8 @@ async def main():
 
         async def l03():
             out = {}
-            PANEL = [("پنل من", PORTAL + "/customer")]
-            JOIN = [("همکاری با ما", PORTAL + "/signup")]
+            PANEL = [("پنل من", PORTAL + "/customer" + LANG_Q)]
+            JOIN = [("همکاری با ما", PORTAL + "/signup" + LANG_Q)]
             async def sign_out(page):
                 await page.evaluate("openRemoteModal()")
                 await page.click("#remoteCustomerLine button")
@@ -3824,9 +3825,9 @@ async def main():
             await lp.click("#mobileMenuBtn")
             m2 = [tuple(r) for r in await lp.evaluate(SHOW_L, [LOGIN_TEXTS, '#mobileDrawer'])]
             await c.close()
-            ok_ = (d1 == ["پنل من", PORTAL + "/customer"] and d2 == "ورود" and d3 == "پنل من"
+            ok_ = (d1 == ["پنل من", PORTAL + "/customer" + LANG_Q] and d2 == "ورود" and d3 == "پنل من"
                    and sorted(m1) == sorted(PANEL + JOIN)
-                   and sorted(m2) == sorted([("ورود مشتری", PORTAL + "/customer/signin"), ("ورود کارشناس", PORTAL + "/signin")] + JOIN))
+                   and sorted(m2) == sorted([("ورود مشتری", PORTAL + "/customer/signin" + LANG_Q), ("ورود کارشناس", PORTAL + "/signin" + LANG_Q)] + JOIN))
             return ok_, f"desktop signed-in={d1} after-logout={d2} after-code={d3} · phone signed-in={m1} after-logout={m2}"
         await l_check("L-03  مشتری واردشده (بدون نام): دکمهٔ هدر «پنل من» و پیوند منو → /customer؛ منوی گوشی «پنل من» و «همکاری با ما» بدون دو ردیف ورود؛ بعد از «خروج» برمی‌گردد به «ورود»؛ بعد از ورود با پنجرهٔ کد دوباره «پنل من»", l03)
 
@@ -3874,7 +3875,7 @@ async def main():
                 ratios += await lp.evaluate(CONTRAST_L, LOGIN_SELS)
                 await c.close()
                 res[scheme] = (foot, fb, ratios)
-            ok_ = all([tuple(f) for f in foot] == [("همکاری با ما", PORTAL + "/signup")] and len(fb) == 1 and fb[0][2] >= 44
+            ok_ = all([tuple(f) for f in foot] == [("همکاری با ما", PORTAL + "/signup" + LANG_Q)] and len(fb) == 1 and fb[0][2] >= 44
                       and len(ratios) >= 14 and all(r >= 4.5 for _, r in ratios) for foot, fb, ratios in res.values())
             return ok_, f"footer={[r[0] for r in res.values()][0]} min={ {k: min(r for _, r in v[2]) for k, v in res.items()} } n={ {k: len(v[2]) for k, v in res.items()} }"
         await l_check("L-05  پایین صفحه «همکاری با ما» → /signup (۴۴px)؛ تضاد همهٔ موارد تازه (هدر، منو، ردیف‌های گوشی، «پنل من»، پایین صفحه) ≥ ۴٫۵:۱ در تم روشن و تیره", l05)
@@ -3916,7 +3917,7 @@ async def main():
             await lp.click("#menuSignOut")
             await wait_js(lp, BTN_LBL + " === 'ورود'")
             so = await lp.evaluate(N_STATE)
-            want = [("پنل من", "A", PORTAL + "/customer"), ("خروج", "BUTTON", None)]
+            want = [("پنل من", "A", PORTAL + "/customer" + LANG_Q), ("خروج", "BUTTON", None)]
             ok_ = (s0["text"] == NAME_N and s0["name"] == NAME_N and not s0["shown"] and s0["exp"] == "false"
                    and sh["shown"] and sh["exp"] == "true" and [tuple(i) for i in ih] == want
                    and still and not gone and kept
@@ -3935,7 +3936,7 @@ async def main():
                 await lp.hover("#loginBtn")
                 res[tag] = (await lp.evaluate(N_STATE), await lp.evaluate(MENU_ITEMS))
                 await c.close()
-            want = [("پنل من", "A", PORTAL + "/customer"), ("خروج", "BUTTON", None)]
+            want = [("پنل من", "A", PORTAL + "/customer" + LANG_Q), ("خروج", "BUTTON", None)]
             ok_ = all(s["text"] == "پنل من" and s["name"] == "پنل من" and s["shown"] and [tuple(i) for i in it] == want for s, it in res.values())
             return ok_, f"{ {k: (v[0]['text'], v[0]['name']) for k, v in res.items()} }"
         await l_check("N-02  نام خالی یا برابر شمارهٔ مشتری (نام موقت سرور): برچسب و نام دکمه «پنل من» است و منو همان دو گزینه", n02)
@@ -3968,10 +3969,10 @@ async def main():
             await lp.click("#loginBtn")
             items_back = [(t, h) for t, _, h in await lp.evaluate(MENU_ITEMS)]
             await c.close()
-            want_out = [(t, PORTAL + h) for t, h in LOGIN_ITEMS]
+            want_out = [(t, PORTAL + h + LANG_Q) for t, h in LOGIN_ITEMS]
             ok_ = (out1["text"] == "ورود" and out1["name"] == "ورود" and items_out == want_out
                    and s_in["text"] == "سارا احمدی" and s_in["name"] == "سارا احمدی"
-                   and items_in == [("پنل من", PORTAL + "/customer"), ("خروج", None)]
+                   and items_in == [("پنل من", PORTAL + "/customer" + LANG_Q), ("خروج", None)]
                    and s_back["text"] == "ورود" and items_back == want_out and API["customer"] is None)
             return ok_, f"signed-out={out1['text']}/{items_out} code-sign-in={s_in['text']}/{items_in} after-logout={s_back['text']}/{items_back}"
         await l_check("N-03  خروج و ورود با پنجرهٔ کد: برچسب نام ← «ورود» ← نام تازه ← «ورود»، و گزینه‌های منو هر بار عوض می‌شود", n03)
@@ -3997,7 +3998,7 @@ async def main():
                     res["after"] = after
                 await c.close()
             ok_ = all(res[w][0] == ["drawerName", "drawerPanel", "drawerSignOut", "drawerJoin"] and res[w][1][0] == nm and res[w][1][1] == "DIV" and not res[w][1][2]
-                      and res[w][1][3] <= res[w][1][4] and sorted(res[w][2]) == sorted([("پنل من", PORTAL + "/customer"), ("خروج", None), ("همکاری با ما", PORTAL + "/signup")])
+                      and res[w][1][3] <= res[w][1][4] and sorted(res[w][2]) == sorted([("پنل من", PORTAL + "/customer" + LANG_Q), ("خروج", None), ("همکاری با ما", PORTAL + "/signup" + LANG_Q)])
                       and len(res[w][3]) == 3 and all(h >= 44 for _, _, h in res[w][3]) and res[w][4] <= 0 and res[w][5] <= 0
                       for w, nm in ((390, NAME_N), (320, LONG_N))) and sorted(res["after"]) == sorted(["ورود مشتری", "ورود کارشناس", "همکاری با ما"])
             # desktop header: a long name is cut with an ellipsis and never widens the bar; icon-only widths get the name as the accessible name
@@ -4039,7 +4040,7 @@ async def main():
                 hv_gone = not (await lp.evaluate(N_STATE))["shown"]
                 await c.close()
                 res[scheme] = (lbl["text"], html_, dn, ratios, hv, hv_gone)
-            want = [(t, PORTAL + h) for t, h in LOGIN_ITEMS]
+            want = [(t, PORTAL + h + LANG_Q) for t, h in LOGIN_ITEMS]
             ok_ = all(r[0] == "<b>x</b>" and r[1] == 0 and r[2] == ["<b>x</b>", 0] and len(r[3]) >= 6 and all(x >= 4.5 for _, x in r[3])
                       and r[4] == want and r[5] for r in res.values())
             return ok_, f"{ {k: (v[0], v[1], v[2], min(x for _, x in v[3]), len(v[3]), v[5]) for k, v in res.items()} }"

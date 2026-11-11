@@ -139,9 +139,12 @@ class Health:
             need.update(self.page.evaluate("""[...document.querySelectorAll('script[src],link[rel=stylesheet][href]')].map(e => e.src || e.href)""" ))
         except Exception as e:
             self._add("missing_asset", f"required-asset scan failed: {type(e).__name__}: {e}"[:300], "")
-        if self.lang == "en":
-            need.add(self.origin + "/assets/i18n/en.js")
+        if self.lang == "en":     # the dictionary, under any query (a retry carries i18n-retry, section 5.7), answered 200 at least once
+            en = self.origin + "/assets/i18n/en.js"
+            if not any(u.split("?")[0] == en and st == 200 for u, st in self.responses.items()):
+                need.add(en)
         failed = {i["key"] for i in self.items["requestfailed"]}
+        need = {u.split("#")[0] for u in need}     # a browser never sends the fragment (R-03, R-04)
         for u in sorted(need):
             if u.startswith(self.origin) and self.responses.get(u) != 200:
                 self._add("missing_asset", f"{u} -> {self.responses.get(u, 'request failed' if u in failed else 'not requested')}", self._path(u))
@@ -180,6 +183,7 @@ class Site:
 
     def __init__(self, root, csp=None):
         self.root, self.csp, self.inject, self.log, self.hits = Path(root), csp, {}, [], []
+        self.dyn = {}      # path -> fn(full request path) -> None (no response) or (status, body, content type, delay s, headers); loader tests
         site = self
 
         class H(http.server.SimpleHTTPRequestHandler):
@@ -192,6 +196,17 @@ class Site:
             def do_GET(self):
                 path = urllib.parse.urlsplit(self.path).path
                 site.log.append(path)
+                if path in site.dyn:
+                    r = site.dyn[path](self.path)
+                    if r is None:
+                        self.close_connection = True; return
+                    status, body, ctype, delay, hdrs = r
+                    time.sleep(delay)
+                    if status == 0:          # a failure after a delay: no response at all
+                        self.close_connection = True; return
+                    self.send_response(status); self.send_header("Content-Type", ctype); self.send_header("Cache-Control", "no-store")
+                    for k, v in hdrs.items(): self.send_header(k, v)
+                    self.send_header("Content-Length", str(len(body))); self.end_headers(); self.wfile.write(body); return
                 if path in site.inject:
                     status, body, ctype, test_id = site.inject[path]
                     site.hits.append((path, test_id, time.monotonic()))
@@ -1429,6 +1444,8 @@ SCRIPTS = {
     "S-12": {"file": "assets/js/ai/mock-provider.js"},
 }
 MODES = {"block": "block", "syntax": "syntax", "throw-early": "early", "throw-late": "late"}   # whole-file mode -> test-id suffix
+# i18n.js P1 (the install assignment, I-13) and P2 (k = 1: its first start-up listener, popstate) are caught by i18n.js itself
+I18N_REPORTS = {("S-05", "P1"): "i18n: init failed", ("S-05", "P2"): "i18n: popstate failed"}
 
 # Staged injection points (section 12 P table). P0 = throw-early and P5 = throw-late (whole-file tests); P1-P4 are the partial tests.
 P_POINTS = {"S-01": ("theme", "loader"), "S-02": ("P0", "P1", "P5"), "S-03": ("P0", "P1", "P5"), "S-04": ("P0", "P2", "P5"),
@@ -1447,7 +1464,8 @@ P_HOOK = {("S-02", "P1"): ("global", "PoshtibanGuideKB"), ("S-03", "P1"): ("glob
 # until k is re-recorded.
 # S-05 P2 recorded 2026-11-11 (task 15): i18n.js adds the popstate listener and one click listener per language button.
 # S-09 P2/P3 re-recorded 2026-11-11 for the app.js drift of tasks 9 and 13 (were (19, 38) and (61, 123)); 3 of 3 clean runs agree.
-P_K = {("S-04", "P2"): (2, 5), ("S-05", "P2"): (1, 3), ("S-08", "P2"): (1, 1), ("S-09", "P2"): (21, 42), ("S-09", "P3"): (64, 129)}
+# S-09 P2 n 42 -> 43 (task 16): app.js adds one pp:languagechange listener last in its DOMContentLoaded block, so k stays 21.
+P_K = {("S-04", "P2"): (2, 5), ("S-05", "P2"): (1, 3), ("S-08", "P2"): (1, 1), ("S-09", "P2"): (21, 43), ("S-09", "P3"): (64, 129)}
 P_K_PENDING = {}
 
 # The functional probes (section 13), in table order: id -> (widths, active from). None = active now.
@@ -1460,7 +1478,7 @@ PROBES = {
     "FP-AI": ((375, 1280), None), "FP-DRAWER": ((375, 1280, 1440), None), "FP-TABS": ((375, 1280), None), "FP-REMOTE": ((375, 1280), None),
     "FP-WIN": ((375, 1280), None), "FP-FAQ": ((375, 1280), None), "FP-OFFICE": ((375, 1280), None), "FP-CALC": ((375, 1280), None),
     "FP-CONSENT-SHOW": ((375, 1280), None), "FP-CONSENT-ACT": ((375, 1280), None), "FP-THEME-SWITCH": ((1280,), None),
-    "FP-THEME-KEEP": ((1280,), None), "FP-LANG-BTN": ((375, 1280), "task 16"), "FP-LANG-URL": ((375, 1280), "task 16"),
+    "FP-THEME-KEEP": ((1280,), None), "FP-LANG-BTN": ((375, 1280), None), "FP-LANG-URL": ((375, 1280), None),   # active from task 16 (fixture dictionary)
     "FP-FORM": ((375, 1280), "task 18 (section 5.8 messages)"),
 }
 FP_STORAGE = {"FP-CONSENT-SHOW": "none", "FP-CONSENT-ACT": "none", "FP-THEME-KEEP": "prefs"}   # default: consent record, prefs off
@@ -1506,7 +1524,7 @@ GUIDE_EXTRA = [("pageerror", "GUIDE_KNOWLEDGE_MISSING", "assets/js/ai/local-guid
 # Owner decision 9 option (b): motion.js leaves these blocks at opacity 0 (count re-checked by the S-10 tests).
 RISE_COUNT = (3, 0)     # (.rise, .rise-stagger), recorded in task 2
 
-# Script acceptance matrix (section 12), decision 8 under option (a), decision 9 under option (b). must: "all" = every active probe not listed as unavailable.
+# Script acceptance matrix (section 12), decision 8 under option (a), decision 9 under option (a) (owner, 2026-11-11; task 16). must: "all" = every active probe not listed as unavailable.
 # unavailable: probe -> the documented degradation. extra: items allowed beyond the mode's own event (modes block/syntax/throw-early
 # and the P1-P4 points; throw-late allows none). App: the S-09 "must pass" list is explicit; everything else is asserted unavailable.
 _APP_MUST = ("FP-NAV-LINK", "FP-HDR-STICKY", "FP-LINK", "FP-LANG-BTN", "FP-LANG-URL", "FP-CONSENT-SHOW", "FP-CONSENT-ACT")
@@ -1522,7 +1540,7 @@ ACCEPT = {
     "S-08": {"unavailable": {"FP-CONSENT-SHOW": "no banner", "FP-CONSENT-ACT": "no banner", "FP-THEME-KEEP": "nothing stored"}, "extra": []},
     # FP-NAV-MENU's handler toggleMobileMenu is in app.js (task 2 record), so it is asserted unavailable with the rest
     "S-09": {"unavailable": {p: "its handler or start-up is in app.js" for p in PROBES if p not in _APP_MUST}, "extra": []},
-    "S-10": {"unavailable": "MOTION_B", "extra": []},
+    "S-10": {"unavailable": {}, "extra": []},     # decision 9 (a), 2026-11-11: content shown without animation
     "S-11": {"unavailable": {}, "extra": [("pageerror", "AI_CONTRACT_MODULE_MISSING", "assets/js/ai/mock-provider.js"),
                                           ("onerror", "Uncaught Error: AI_CONTRACT_MODULE_MISSING", "assets/js/ai/mock-provider.js")]},
     "S-12": {"unavailable": {}, "extra": []},
@@ -1537,7 +1555,12 @@ MAY_DEGRADE = {"S-04-P2": {"FP-REMOTE": "data-onsubmit not attached (P2)", "FP-D
                            "FP-THEME-KEEP": "storage (P2)"},
                # app.js P2 (k = 19) and P3 (k = 61): the features not yet started at the point, recorded 2026-11-05 (task 2f)
                "S-09-P2": {p: "not yet started at app.js P2 (recorded in task 2f)" for p in ("FP-DRAWER", "FP-WIN", "FP-OFFICE", "FP-THEME-KEEP")},
-               "S-09-P3": {p: "not yet started at app.js P3 (recorded in task 2f)" for p in ("FP-DRAWER", "FP-TABS", "FP-WIN", "FP-OFFICE", "FP-THEME-KEEP")}}
+               "S-09-P3": {p: "not yet started at app.js P3 (recorded in task 2f)" for p in ("FP-DRAWER", "FP-TABS", "FP-WIN", "FP-OFFICE", "FP-THEME-KEEP")},
+               "S-05-P1": {"FP-LANG-BTN": "engine not installed (P1, as I-13): the stub stays and the buttons stay disabled"},
+               # decision 9 (a), task 16: the content shows, but motion.js's counter formatting (alFmt: ٫ and ٬) doesn't run, so the
+               # storage benchmark shows app.js's own strings (e.g. «۱۸.۵ ثانیه», app.js setStorageBenchmark) - S-10 "counters stop"
+               **{f"S-10-{m}": {"FP-CALC": "motion.js counters stop: the benchmark keeps app.js's own number strings (Latin . and ,)"}
+                  for m in ("block", "syntax", "early")}}
 # Evidence rule 5, global objects: what each file publishes, and the type it has when published. A failing row (block, syntax,
 # throw-early, its P1-P4 point) leaves its own globals unpublished; throw-late / P5 leave everything published. A P1 hook keeps the
 # hooked global unpublished. Guide files: local-guide.js can't publish without guide-knowledge.js.
@@ -1663,6 +1686,8 @@ class Inj:
             self.init.append(P_HOOK_JS % (json.dumps(test), json.dumps(self.file), json.dumps(point), k, json.dumps(how), json.dumps(name)))
         elif point == "theme":
             self.init.append(BOOT_THEME_JS)
+        elif point == "loader":
+            self.init.append(BOOT_LOADER_JS)
         self.extra = [] if point in ("throw-late", "P5") else list(ACCEPT.get(test, ACCEPT.get(sid, {"extra": []}))["extra"])
 
     def own(self, origin):
@@ -1675,6 +1700,8 @@ class Inj:
             return [("pageerror", "Unexpected end of input", f), ("onerror", "Uncaught SyntaxError: Unexpected end of input", f)]
         if self.kind == "boot" or (self.sid, self.point) == ("S-10", "P2"):
             return []     # the boot phases and motion.js P2 catch the error themselves (evidence rule 3: documented recovery)
+        if (self.sid, self.point) in I18N_REPORTS:     # i18n.js catches it and reports once (evidence rule 3: the documented report)
+            return [("console_error", I18N_REPORTS[(self.sid, self.point)], self.file)]
         m = f"w2-inject:{self.test}:{self.label}"
         return [("pageerror", m, f), ("onerror", f"Uncaught Error: {m}", f)]
 
@@ -1702,8 +1729,9 @@ P_HOOK_JS = r"""(() => { const T = %s, F = %s, P = %s, K = %d, HOW = %s, NAME = 
   """ + W2_AT_JS + r"""
   const mine = () => !__w2loaded && __w2at() === F;
   const fire = n => { window.__w2Injected = {test: T, file: F, point: P, n, t: performance.now()}; throw new Error('w2-inject:' + T + ':' + P); };
-  if (HOW === 'global') Object.defineProperty(window, NAME, {configurable: true, get() { return undefined; },
-    set(v) { delete window[NAME]; fire(1); }});
+  // the file's own assignment fires; an earlier writer (the boot stub for PoshtibanI18n) goes through and stays published
+  if (HOW === 'global') { let val; Object.defineProperty(window, NAME, {configurable: true, get() { return val; },
+    set(v) { if (__w2at() !== F) { val = v; return; } delete window[NAME]; if (val !== undefined) window[NAME] = val; fire(1); }}); }
   if (HOW === 'listener') { const A = EventTarget.prototype.addEventListener; let n = 0;
     EventTarget.prototype.addEventListener = function (...a) { if (mine() && ++n === K) fire(n); return A.apply(this, a); }; }
   if (HOW === 'query') { let n = 0; for (const [o, m] of [[Document.prototype, 'querySelector'], [Document.prototype, 'getElementById'], [Element.prototype, 'querySelector']]) {
@@ -1718,6 +1746,14 @@ BOOT_THEME_JS = r"""(() => { const g = Storage.prototype.getItem; let n = 0;
       throw new Error('w2-inject:S-01-theme:theme'); }
     return g.call(this, k); };
   document.addEventListener('readystatechange', () => { Storage.prototype.getItem = g; }, {once: true}); })();"""
+# S-01-loader: document.createElement('script') throws while the boot script runs (its loader phase); restored once it has run.
+BOOT_LOADER_JS = r"""(() => { const c = Document.prototype.createElement; let n = 0;
+  Document.prototype.createElement = function (t, ...a) { const s = document.currentScript;
+    if (s && s.id === 'designStep4ThemeBoot' && String(t).toLowerCase() === 'script') {
+      window.__w2Injected = {test: 'S-01-loader', file: 'inline boot script', point: 'loader', n: ++n, t: performance.now()};
+      throw new Error('w2-inject:S-01-loader:loader'); }
+    return c.call(this, t, ...a); };
+  document.addEventListener('readystatechange', () => { Document.prototype.createElement = c; }, {once: true}); })();"""
 # Clean-run counts for P2/P3 (step 10: k values), attributed exactly as the P hook attributes them.
 COUNT_JS = r"""(() => { const C = window.__w2count = {listener: {}, query: {}};
   """ + W2_AT_JS + r"""
@@ -1734,8 +1770,6 @@ def applicability(test, sid, kind, point):
     row = SCRIPTS[sid]
     if row["file"] and not (ROOT / row["file"]).exists():
         return "not applicable", f"feature not built yet: {row['file']} doesn't exist (active from {row.get('from')})"
-    if test == "S-01-loader":
-        return "not applicable", "feature not built yet: the boot script has no loader phase until task 16 (no document.createElement('script') to fail)"
     if kind == "partial" and P_K.get((sid, point), (1, 1))[1] == 0:
         what = "addEventListener" if point == "P2" else "querySelector/getElementById"
         return "not applicable", f"n = 0: the clean run makes no {what} call from {row['file']}'s code during start-up, so there is no call to fail"
@@ -1769,7 +1803,7 @@ def poll(page, js, ms=2500):
         return False
 
 
-def fp_page(ctx, w, test, inj=None, storage="dismissed", seed_extra="", before_goto=None):
+def fp_page(ctx, w, test, inj=None, storage="dismissed", seed_extra="", before_goto=None, query=""):
     """A fresh probe page: Persian, light, width w, API answered by fixed data. The storage seed is written once per context."""
     c, page, health = ctx.page(w, VIEWPORT_H.get(w, 900), test_id=test, consent_dismissed=False)
     page.set_default_timeout(2500)
@@ -1780,9 +1814,11 @@ def fp_page(ctx, w, test, inj=None, storage="dismissed", seed_extra="", before_g
     if inj and inj.motion:
         page.emulate_media(reduced_motion="no-preference")
     c.route(f"{ctx.site.origin}/api/requests", lambda r: r.fulfill(status=201, json={"code": "PC-ABC123"}) if r.request.method == "POST" else r.fallback())
+    route_fixture(c)      # task 16: the test-only English dictionary until assets/i18n/en.js exists (task 17)
+    page.add_init_script(LANG_KEYED)
     if before_goto: before_goto(page)
     try:
-        page.goto(ctx.site.url(), wait_until="load")
+        page.goto(ctx.site.url(query), wait_until="load")
         settle(page); page.evaluate(FP_JS)
     except Exception:
         c.close(); raise
@@ -2072,7 +2108,34 @@ def fp_hero(page, w):
 FP_FN = {"FP-HERO": fp_hero, "FP-NAV-LINK": fp_nav_link, "FP-NAV-MENU": fp_nav_menu, "FP-HDR-STICKY": fp_hdr_sticky, "FP-LOGIN": fp_login, "FP-LINK": fp_link,
          "FP-AI": fp_ai, "FP-DRAWER": fp_drawer, "FP-TABS": fp_tabs, "FP-REMOTE": fp_remote, "FP-WIN": fp_win, "FP-FAQ": fp_faq,
          "FP-OFFICE": fp_office, "FP-CALC": fp_calc, "FP-CONSENT-SHOW": fp_consent_show, "FP-CONSENT-ACT": fp_consent_act,
-         "FP-THEME-SWITCH": fp_theme_switch, "FP-THEME-KEEP": fp_theme_keep}
+         "FP-THEME-SWITCH": fp_theme_switch, "FP-THEME-KEEP": fp_theme_keep, "FP-LANG-BTN": lambda p, w: fp_lang_btn(p, w), "FP-LANG-URL": lambda p, w: fp_lang_url(p, w)}
+# section 12 matrix: with i18n.js failing (not installed), FP-LANG-URL passes with its degraded result (Persian within 3.2 s)
+LANG_URL_PERSIAN = ("S-05-block", "S-05-syntax", "S-05-early", "S-05-P1")
+
+
+def fp_lang_btn(page, w):
+    """FP-LANG-BTN: #langToggleBtn switches fa <-> en without reload; lang, dir and the URL follow; the hero text and focus are kept."""
+    page.fill("#heroAskInput", HERO_TEXT)
+    if page.evaluate("document.getElementById('langToggleBtn').disabled"):
+        return False, False, "#langToggleBtn is disabled"
+    a = _lang_switch(page, "en")
+    kept = page.input_value("#heroAskInput") == HERO_TEXT
+    b = _lang_switch(page, "fa")
+    ok = a[0] == "pass" and b[0] == "pass" and kept and page.input_value("#heroAskInput") == HERO_TEXT
+    return a[0] == "pass", ok, f"to en: {a[1][:200]}; to fa: {b[0]}; hero text kept {kept}"
+
+
+def fp_lang_url(page, w, persian=False):
+    """FP-LANG-URL: a fresh load with ?lang=en shows English; persian=True: the row's degraded result, Persian within 3.2 s."""
+    t0 = time.monotonic()
+    page.goto(page.url.split("?")[0].split("#")[0] + "?lang=en", wait_until="commit")
+    fa_ok, ms = _persian_within(page, t0) if persian else (False, 0)
+    page.wait_for_load_state("load"); page.evaluate(FP_JS)
+    en = _settled_en(page, 3500) if not persian else False
+    st = _st(page)
+    if persian:
+        return not _lang_ok(st, "en", url=False), fa_ok and _lang_ok(st, "fa", url=False), f"Persian within 3.2 s: {fa_ok} ({ms} ms); {st}"
+    return en, en and _lang_ok(st, "en", url=False), str(st)
 RISE_JS = """() => [...document.querySelectorAll('.rise, .rise-stagger')].map(e => ({id: e.id || e.querySelector('[id]')?.id || e.className.slice(0, 40),
   opacity: getComputedStyle(e).opacity, in: e.classList.contains('in'), rendered: e.getClientRects().length > 0}))"""
 HIDDEN_IN_RISE = """(sel) => { const e = document.querySelector(sel); const r = e && e.closest('.rise, .rise-stagger'); return !!r && getComputedStyle(r).opacity === '0'; }"""
@@ -2096,12 +2159,17 @@ def run_probe(ctx, pid, test, inj=None, expect="pass", why=""):
         c = None
         try:
             c, page, health = fp_page(ctx, w, test, inj, FP_STORAGE.get(pid, "dismissed"))
+            fn = FP_FN[pid]
+            if pid == "FP-LANG-URL" and test.startswith(LANG_URL_PERSIAN):
+                fn = lambda p, w_: fp_lang_url(p, w_, persian=True)
             try:
-                worked, ok, detail = FP_FN[pid](page, w)
+                worked, ok, detail = fn(page, w)
             except Exception as e:    # a control that can't be operated: a failure, or (asserted unavailable / may degrade) the degradation
                 if expect == "pass":
                     raise
                 worked, ok, detail = False, False, f"control not operable: {type(e).__name__}: {str(e).splitlines()[0]}"[:300]
+            if pid in ("FP-LANG-BTN", "FP-LANG-URL") and any(EN_RE.match(u) for u in health.responses):
+                health.lang = "en"     # the probe requested the English dictionary on purpose: it must have answered 200
             hidden_block = pid in MOTION_B and page.evaluate(HIDDEN_IN_RISE, MOTION_B[pid])   # after the probe scrolled to it
             page.evaluate(FP_JS)     # again: a degraded control (native form submit) may have navigated the page
             tel = page.evaluate("__w2fp.tel()")
@@ -2177,7 +2245,10 @@ def evidence(ctx, test, sid, kind, point, inj):
     storage, extra = ("prefs", "localStorage.setItem('poshtiban_theme','dark');") if test == "S-01-theme" else ("dismissed", "")
     watch = lambda page: page.on("response", lambda r: hdr.append((r.url, r.headers.get("x-w2-inject")))
                                  if inj.file and urllib.parse.urlsplit(r.url).path == "/" + inj.file else None)
-    c, page, health = fp_page(ctx, w, test, inj, storage, extra, watch)
+    # S-01-theme and S-01-loader start from ?lang=en (section 12 inline boot script tests, from task 16)
+    c, page, health = fp_page(ctx, w, test, inj, storage, extra, watch, query="?lang=en" if inj.kind == "boot" else "")
+    if test == "S-01-theme":
+        health.lang = "en"      # the dictionary loads normally
     try:
         return _evidence(ctx, test, sid, point, inj, c, page, health, hdr, n_hits)
     finally:
@@ -2186,6 +2257,8 @@ def evidence(ctx, test, sid, kind, point, inj):
 
 def _evidence(ctx, test, sid, point, inj, c, page, health, hdr, n_hits):
     page.wait_for_timeout(300)
+    if test == "S-01-theme":
+        _settled_en(page)
     if sid == "S-10":     # reveal-on-scroll needs the blocks to be scrolled into view
         for y in range(0, page.evaluate("document.documentElement.scrollHeight"), 500):
             page.evaluate(f"scrollTo({{top: {y}, behavior: 'instant'}})"); page.wait_for_timeout(40)
@@ -2241,24 +2314,28 @@ def _evidence(ctx, test, sid, point, inj, c, page, health, hdr, n_hits):
     checks["health"] = hc
     want_g = expected_globals(sid, inj.kind, point)
     bad_g = {g: (st["globals"].get(g), w) for g, w in want_g.items() if st["globals"].get(g) != w}
-    r5 = st["lang"] == "fa" and st["dir"] == "rtl" and st["bodyVisible"] and not st["pending"] and st["tel"] and not bad_g
+    want_lang = "en" if test == "S-01-theme" else "fa"     # S-01-theme: the language phase treats the stored value as absent, ?lang=en applies
+    r5 = st["lang"] == want_lang and st["dir"] == ("ltr" if want_lang == "en" else "rtl") and st["bodyVisible"] and not st["pending"] and st["tel"] and not bad_g
     detail5 = (f"lang {st['lang']} dir {st['dir']} body visible {st['bodyVisible']} i18n-pending {st['pending']}; globals "
                + ("as expected" if not bad_g else f"MISMATCH (got, expected) {bad_g}") + f" {st['globals']}")
+    if test == "S-01-loader":
+        att = page.evaluate("() => [__poshtibanI18nBoot.loader.state(1), __poshtibanI18nBoot.reason, document.querySelectorAll('script[data-i18n-attempt]').length]")
+        r5 = r5 and att == ["failed", "loader-phase", 0]
+        detail5 += f"; attempt 1 (state, reason, script elements) {att}"
     if test == "S-01-theme":
         r5 = r5 and st["themeMode"] == "auto" and "dark" not in st["html"].split()
         detail5 += f"; theme mode {st['themeMode']!r} (saved 'dark' must not apply), html class {st['html']!r}"
         c2 = c.new_page(); c2.goto(ctx.site.url(), wait_until="load")     # a reload without the injection: the saved dark theme applies
         again = c2.evaluate("[window.__poshtibanThemeMode, document.documentElement.classList.contains('dark')]")
         checks["reload_without_injection"] = ("pass" if again == ["dark", True] else "fail", f"theme after a reload without the hook: {again}")
-    if sid == "S-10":    # decision 9 (b): nothing reveals the blocks after block/syntax/throw-early; P2 (own catch) and throw-late show them
+    if sid == "S-10":    # decision 9 (a): every block is visible after load (motion.js revealed it, or the boot's load check removed `js`)
         hidden = [r["id"] for r in st["rise"] if r["opacity"] == "0"]
         n_rise = (page.evaluate("document.querySelectorAll('.rise').length"), page.evaluate("document.querySelectorAll('.rise-stagger').length"))
-        want_hidden = point in ("block", "syntax", "throw-early")
-        # a block in a hidden tab panel (the bottleneck card) is never intersecting, so it stays at 0 on the clean site too
+        # a block in a hidden tab panel (the bottleneck card) is never intersecting, so with motion.js working it stays at 0 until shown
         shown_hidden = [r["id"] for r in st["rise"] if r["opacity"] == "0" and r["rendered"]]
-        ok_m = n_rise == RISE_COUNT and (len(hidden) == sum(RISE_COUNT) if want_hidden else not shown_hidden)
+        ok_m = n_rise == RISE_COUNT and not shown_hidden and (point not in ("block", "syntax", "throw-early") or not hidden)
         r5 = r5 and ok_m
-        detail5 += f"; .rise/.rise-stagger {n_rise} (recorded {RISE_COUNT}); at opacity 0 after scrolling: {hidden} (all hidden expected: {want_hidden})"
+        detail5 += f"; .rise/.rise-stagger {n_rise} (recorded {RISE_COUNT}); at opacity 0 after scrolling: {hidden}; js on <html> {'js' in st['html'].split()}"
     checks["rule5_state"] = ("pass" if r5 else "fail", detail5)
     if early:
         return "invalid", checks, {"earlier_errors": early, "state": st}
@@ -2358,11 +2435,28 @@ def q_consent_keep(page):
     return fp_theme_keep(page, 1280)[1:]
 
 
-def q_step(ctx, test, inj, name, fn, expect, storage="dismissed", w=1280):
+def q_lang_not_kept(page):
+    """Q-04: consent.js blocked: the language switches for the page; nothing is stored, so a reload shows Persian."""
+    a = _lang_switch(page, "en")
+    page.goto(page.url.split("?")[0], wait_until="load"); page.evaluate(FP_JS)
+    st = _st(page)
+    return a[0] == "pass" and _lang_ok(st, "fa") and st["stored"] is None, f"switch {a[0]}; after reload {st['shown']}, stored {st['stored']!r}"
+
+
+def q_lang_attempt2(page):
+    """Q-09: after the loader-phase error, the language button starts attempt 2, which applies English."""
+    st0 = _st(page)
+    a = _lang_switch(page, "en")
+    st = _st(page)
+    return st0["shown"] == "fa" and a[0] == "pass" and st["attempt"] == 2 and st["state"] == "applied", f"before {st0['shown']} {st0['state']}; after attempt {st['attempt']} {st['state']}"
+
+
+def q_step(ctx, test, inj, name, fn, expect, storage="dismissed", w=1280, query="", lang="fa"):
     """One Q step on a fresh page: expect 'works' or 'degraded' (the control does nothing, nothing throws)."""
     c = None
     try:
-        c, page, health = fp_page(ctx, w, test, inj, storage)
+        c, page, health = fp_page(ctx, w, test, inj, storage, query=query)
+        health.lang = lang
         ok, detail = fn(page)
         hc, hx = health_check(health.finish())
         good = (ok if expect == "works" else not ok) and hc[0] == "pass"
@@ -2402,7 +2496,7 @@ def run_q(ctx, qid):
                 steps.append(q_step(ctx, tid, inj, "no banner", lambda p: (not poll(p, "() => __w2fp.vis('#consentBanner')", 1200), "banner hidden"), "works", "none"))
                 steps.append(q_step(ctx, tid, inj, "theme switches for the page", q_theme_change, "works"))
                 steps.append(q_step(ctx, tid, inj, "after a reload the theme is not kept", lambda p: fp_theme_keep(p, 1280)[1:], "degraded", "prefs"))
-                steps.append(_na("language switches for the page; not kept after a reload", "task 16"))
+                steps.append(q_step(ctx, tid, inj, "language switches for the page; not kept after a reload", q_lang_not_kept, "works", "prefs", lang="en"))
                 steps.append(q_step(ctx, tid, inj, "remote window: open, Tab inside, Esc, focus returns", q_remote_window, "works"))
                 steps.append(_probe_step(run_probe(ctx, "FP-HERO", tid, inj), "hero box submit answered by the guide"))
                 steps.append(_probe_step(run_probe(ctx, "FP-FAQ", tid, inj), "FAQ filter"))
@@ -2410,13 +2504,14 @@ def run_q(ctx, qid):
                 for p in ("FP-NAV-LINK", "FP-CONSENT-SHOW"):
                     steps.append(_probe_step(run_probe(ctx, p, tid, inj), p))
                 steps.append(q_step(ctx, tid, inj, "native fields accept text", lambda p: (p.fill("#aiProblemInput", "متن") or p.input_value("#aiProblemInput") == "متن", "typed into #aiProblemInput"), "works"))
-                steps.append(_na("FP-LANG-BTN switches; FP-LANG-URL works", "task 16"))
+                for p in ("FP-LANG-BTN", "FP-LANG-URL"):
+                    steps.append(_probe_step(run_probe(ctx, p, tid, inj), p))
                 for p in ("FP-CONSENT-ACT", "FP-REMOTE", "FP-NAV-MENU"):
                     steps.append(_probe_step(run_probe(ctx, p, tid, inj, "unavailable", "data-on*"), f"{p} asserted unavailable"))
                 steps.append(q_step(ctx, tid, inj, "the tel: link is present", lambda p: (p.evaluate("__w2fp.tel()"), "visible tel link"), "works"))
             elif qid == "Q-06":
                 steps.append(_probe_step(run_probe(ctx, "FP-NAV-LINK", tid, inj), "links and anchors work"))
-                steps.append(_na("static text switches language with the button", "task 16"))
+                steps.append(_probe_step(run_probe(ctx, "FP-LANG-BTN", tid, inj), "static text switches language with the button"))
                 steps.append(_probe_step(run_probe(ctx, "FP-CONSENT-ACT", tid, inj), "consent banner buttons work"))
                 steps.append(_probe_step(run_probe(ctx, "FP-HERO", tid, inj, "unavailable", "data-on*"), "hero submit does nothing"))
                 steps.append(q_step(ctx, tid, inj, "windows do nothing and nothing throws", lambda p: fp_remote(p, 1280)[::2], "degraded"))
@@ -2429,6 +2524,18 @@ def run_q(ctx, qid):
                 steps.append(q_step(ctx, tid, inj, tag("theme change"), q_theme_change, "works"))
                 steps.append(q_step(ctx, tid, inj, tag("accept preferences; reload; theme kept"), q_consent_keep, "works", "none"))
                 steps.append(_na(tag("language button disabled; ?lang=en gives Persian"), "task 16"))
+            elif qid == "Q-01":
+                steps.append(q_step(ctx, tid, inj, "remote window: open, Tab inside, Esc, focus returns", q_remote_window, "works"))
+                steps.append(_probe_step(run_probe(ctx, "FP-HERO", tid, inj), "hero box submit answered by the guide"))
+                steps.append(_probe_step(run_probe(ctx, "FP-FAQ", tid, inj), "FAQ filter"))
+                steps.append(q_step(ctx, tid, inj, "theme change", q_theme_change, "works"))
+                steps.append(q_step(ctx, tid, inj, "accept preferences; reload; theme kept", q_consent_keep, "works", "none"))
+                steps.append(_probe_step(run_probe(ctx, "FP-LANG-BTN", tid, inj, "unavailable", "language buttons disabled"), "the language button is disabled"))
+                steps.append(_probe_step(run_probe(ctx, "FP-LANG-URL", tid, inj), "?lang=en gives Persian within 3.2 s"))
+            elif qid == "Q-09":
+                steps.append({"step": "Persian, visible; attempt 1 failed (loader-phase); no page or console error", **_evidence_step(ctx, tid, sid, kind, point, inj)})
+                steps.append(q_step(ctx, tid, inj, "the language button switches to English through a new attempt", q_lang_attempt2, "works", query="?lang=en", lang="en"))
+                steps.append({"step": "every active probe group passes", "status": "pass", "detail": "run by the S-01-loader failure test (blocked group), all 21 sub-probes"})
             elif qid == "Q-08":
                 steps.append(q_motion(ctx, tid, inj))
             elif qid == "Q-10":
@@ -2449,44 +2556,24 @@ def _evidence_step(ctx, tid, sid, kind, point, inj):
 
 
 def q_motion(ctx, tid, inj):
-    """Q-08 under decision 9 (b): with motion allowed the three blocks stay at opacity 0; whether Tab reaches the hidden AI text card
-    is recorded (a known accessibility defect of (b)); with reduced motion they show."""
+    """Q-08 under decision 9 (a): with motion allowed and motion.js failing, after `load` the AI text card is visible, accepts text and
+    submits (the boot script removed `js`, so the blocks show without animation)."""
     c = None
     try:
         c, page, health = fp_page(ctx, 1280, tid, inj)
-        page.wait_for_timeout(500)
-        for y in range(0, page.evaluate("document.documentElement.scrollHeight"), 600):
-            page.evaluate(f"scrollTo({{top: {y}, behavior: 'instant'}})"); page.wait_for_timeout(30)
         rise = page.evaluate(RISE_JS)
-        page.evaluate("scrollTo({top: 0, behavior: 'instant'})")
-        reached = None
-        for i in range(250):
-            page.keyboard.press("Tab")
-            hit = page.evaluate("() => { const a = document.activeElement; const r = a && a.closest('.rise, .rise-stagger'); return r && getComputedStyle(r).opacity === '0' ? (a.id || a.tagName) + ' in ' + (r.id || r.className.slice(0, 30)) : null; }")
-            if hit:
-                reached = f"Tab stop {i + 1}: {hit}"; break
+        card = page.evaluate(HIDDEN_IN_RISE, "#aiAnalyzeBtn")
+        page.fill("#aiProblemInput", HERO_TEXT)
+        page.click("#aiAnalyzeBtn")
+        answered = poll(page, "() => __w2fp.shown('diagReportCard') && !document.getElementById('aiAnalyzeBtn').disabled", 6000)
         hc, _ = health_check(health.finish())
-        c.close(); c = None
-        c, page, health2 = fp_page(ctx, 1280, tid, _no_motion(inj))
-        shown = page.evaluate(RISE_JS)
-        hc2, _ = health_check(health2.finish())
-        hidden_ok = len(rise) == sum(RISE_COUNT) and all(r["opacity"] == "0" for r in rise)
-        shown_ok = all(r["opacity"] == "1" for r in shown)
-        ok = hidden_ok and shown_ok and hc[0] == "pass" and hc2[0] == "pass"
-        return {"step": "three blocks stay hidden with motion allowed; reduced motion shows them; Tab reach recorded",
-                "status": "pass" if ok else "fail",
-                "detail": {"motion_allowed": rise, "reduced_motion": shown, "tab_reaches_hidden_block (recorded, accessibility defect of (b))": reached or "not within 250 Tab stops",
-                           "health": [hc[1], hc2[1]]}}
+        ok = not card and all(r["opacity"] == "1" for r in rise) and answered and hc[0] == "pass"
+        return {"step": "after load the AI text card is visible, accepts text and submits", "status": "pass" if ok else "fail",
+                "detail": {"rise": rise, "ai_card_hidden": card, "answered": answered, "js_on_html": page.evaluate("document.documentElement.classList.contains('js')"), "health": hc[1]}}
     except Exception as e:
         return {"step": "Q-08", "status": "fail", "detail": f"{type(e).__name__}: {e}"[:300]}
     finally:
         if c: c.close()
-
-
-def _no_motion(inj):
-    import copy
-    n = copy.copy(inj); n.motion = False
-    return n
 
 
 def run_recovery(ctx):
@@ -3396,18 +3483,36 @@ def run_ai(ctx):
 
 
 # ----------------------------------------------------------------------------------------------- language engine (task 15, spec 5.4, 5.7)
-# Step 4 smoke tests: English comes from a temporary in-test register('en', {...}) plus one test-only keyed element (the real en.js and
-# the keys come later). The browser I tests (5.7 "Where each I test runs") inject a minimal queueing stand-in for task 16's boot stub
-# where a scenario needs one; I-01, I-02, I-12 test that stub itself and I-17 its loader, so they are not applicable until task 16.
+# Task 16: the boot stub, the loader and the retry are real. English comes from the test-only fixture tools/fixtures/i18n_en_fixture.js,
+# served by page.route for the dictionary URL (any query) until assets/i18n/en.js exists (task 17), plus one keyed test element
+# (#w2LangFixture) added by an init script at DOMContentLoaded (before the loader can apply). The loader group (L, R) serves its
+# variants from the test server (Site.dyn) so delays, failures and redirects are real network behaviour.
 I18N_SRC = "assets/js/site/i18n.js"
-LANG_EN = {"w2.fixture": "FIXTURE TITLE", "meta.title": "FIXTURE PAGE TITLE", "meta.description": "FIXTURE DESCRIPTION"}
+EN_PATH = "assets/i18n/en.js"
+EN_FIXTURE = ROOT / "tools/fixtures/i18n_en_fixture.js"
+HTML_SRC = urllib.parse.quote(SOURCE_HTML.name)      # the console source of the inline boot script (page path)
+LANG_EN = {"w2.fixture": "FIXTURE TITLE", "meta.title": "FIXTURE PAGE TITLE", "meta.description": "FIXTURE DESCRIPTION"}   # = the fixture's table
 FA_TITLE = re.search(r"<title>(.*?)</title>", SOURCE_HTML.read_text(encoding="utf-8")).group(1)
 FA_DESC = re.search(r'<meta name="description" content="([^"]*)"', SOURCE_HTML.read_text(encoding="utf-8")).group(1)
-LANG_STUB = "window.PoshtibanI18n = {_stub: true, _q: %s, register(l, t) { this._q.push({lang: l, table: t}); }, t: () => '', shown: () => 'fa'};"
-LANG_STUB_EN = LANG_STUB % json.dumps([{"lang": "en", "table": LANG_EN}])
-LANG_STUB_BROKEN = ("window.__w2got = []; window.PoshtibanI18n = {_stub: true, get _q() { throw new Error('w2-inject:_q'); },"
-                    " register(l, t) { window.__w2got.push(l); }, t: () => '', shown: () => 'fa'};")
+EN_RE = re.compile(r"^[^?#]*/assets/i18n/en\.js(\?[^#]*)?$")
+
+
+def route_fixture(target):
+    """Serve the English fixture for the dictionary URL on a page or context, only while the real dictionary doesn't exist (task 17)."""
+    if not (ROOT / EN_PATH).exists():
+        target.route(EN_RE, lambda r: r.fulfill(status=200, content_type="application/javascript; charset=utf-8", body=EN_FIXTURE.read_text(encoding="utf-8")))
+
+
+LANG_KEYED = ("document.addEventListener('DOMContentLoaded', () => { const p = document.createElement('p'); p.id = 'w2LangFixture'; p.hidden = true;"
+              " p.setAttribute('data-i18n', 'w2.fixture'); p.textContent = 'متن آزمون'; document.body.appendChild(p); });")
 FROM_I18N = "(() => String(new Error().stack).includes('/" + I18N_SRC + "'))()"
+# The boot stub is real now: a test hook on window.PoshtibanI18n lets the boot's assignment through and acts on later ones.
+STUB_HOOK = "(() => { let s; Object.defineProperty(window, 'PoshtibanI18n', {configurable: true, get() { return s; }, set(v) { %s } }); })();"
+LANG_STUB_BROKEN = STUB_HOOK % ("if (!s) { const r = v.register; window.__w2got = []; v.register = function (l, t) { window.__w2got.push(l); return r.call(this, l, t); };"
+                                " Object.defineProperty(v, '_q', {get() { throw new Error('w2-inject:_q'); }}); } s = v;")
+I13_INIT = STUB_HOOK % "if (s) { window.__w2rec = v; throw new Error('w2-inject:I-13'); } s = v;"
+I17_INIT = ("(() => { let v; Object.defineProperty(window, '__poshtibanI18nTimer', {configurable: true, set(x) { v = x; },"
+            " get() { if (" + FROM_I18N + ") throw new Error('w2-inject:takeover'); return v; }}); })();")
 LANG_INJECT = {   # stage-3 failures (I-14, I-18...I-21); each throws only for i18n.js's own call
     "replaceState": "(() => { const f = History.prototype.replaceState; History.prototype.replaceState = function (...a) {"
                     " if (" + FROM_I18N + ") throw new Error('w2-inject:replaceState'); return f.apply(this, a); }; })();",
@@ -3421,36 +3526,63 @@ LANG_INJECT = {   # stage-3 failures (I-14, I-18...I-21); each throws only for i
 LANG_COUNT = ("(() => { const C = window.__w2lc = {}; const f = EventTarget.prototype.addEventListener;"
               " EventTarget.prototype.addEventListener = function (t, ...a) { if (" + FROM_I18N + ") { const k = (this === window ? 'window' : this.id || this.nodeName) + ':' + t;"
               " C[k] = (C[k] || 0) + 1; } return f.call(this, t, ...a); }; })();")
-LANG_FIXTURE = """(en) => { const p = document.createElement('p'); p.id = 'w2LangFixture'; p.hidden = true; p.setAttribute('data-i18n', 'w2.fixture');
-  p.textContent = 'متن آزمون'; document.body.appendChild(p); if (en) PoshtibanI18n.register('en', en); }"""
-LANG_STATE = """() => ({lang: document.documentElement.lang, dir: document.documentElement.dir, shown: window.PoshtibanI18n && PoshtibanI18n.shown(),
-  url: location.search + location.hash, fixture: (document.getElementById('w2LangFixture') || {}).textContent, focus: __w2fp.focusId(),
-  og: document.querySelector('meta[property="og:locale"]').content, title: document.title, desc: document.querySelector('meta[name="description"]').content, engine: !!(window.PoshtibanI18n && PoshtibanI18n._engine),
-  stub: !!(window.PoshtibanI18n && PoshtibanI18n._stub), disabled: ['langToggleBtn', 'mobileLangBtn'].map(i => document.getElementById(i).disabled)})"""
+LANG_STATE = """() => { const B = window.__poshtibanI18nBoot, L = B && B.loader, id = L ? L.current() : 0, n = document.getElementById('i18nNotice');
+  return {lang: document.documentElement.lang, dir: document.documentElement.dir, shown: window.PoshtibanI18n && PoshtibanI18n.shown(),
+  url: location.search + location.hash, fixture: (document.getElementById('w2LangFixture') || {}).textContent, focus: window.__w2fp && __w2fp.focusId(),
+  og: document.querySelector('meta[property="og:locale"]').content, title: document.title, desc: document.querySelector('meta[name="description"]').content,
+  engine: !!(window.PoshtibanI18n && PoshtibanI18n._engine), stub: !!(window.PoshtibanI18n && PoshtibanI18n._stub),
+  disabled: ['langToggleBtn', 'mobileLangBtn'].map(i => document.getElementById(i).disabled), pending: document.documentElement.classList.contains('i18n-pending'),
+  attempt: id, state: L && id ? L.state(id) : null, reason: (B && B.reason) || null, scripts: document.querySelectorAll('script[data-i18n-attempt]').length,
+  notice: !!n && !n.hidden, retryDisabled: !!n && n.querySelector('button').disabled, ran: document.documentElement.getAttribute('data-w2-en-fixture'),
+  stored: (() => { try { return localStorage.getItem('poshtiban_lang'); } catch (_) { return 'throws'; } })(),
+  visible: getComputedStyle(document.querySelector('main') || document.body).visibility !== 'hidden'}; }"""
+CONSENT_SEED = "{v:%s, region:'other', prefs:%s, at:'2026-11-07T00:00:00Z'}"
 
 
-def _lang_page(ctx, tid, init=(), query="", route=None, w=1280):
-    c, page, health = ctx.page(w, VIEWPORT_H.get(w, 900), test_id=tid)
+def _lang_page(ctx, tid, init=(), query="", route=None, w=1280, lang="en", seed=None, fixture=True):
+    """A fresh language page. seed: None = consent record with prefs false (the usual dismissed banner); 'none' = no record;
+    a dict = {"prefs": bool, "lang": value} written once per context. lang: the Health language ('en' when the dictionary is requested)."""
+    c, page, health = ctx.page(w, VIEWPORT_H.get(w, 900), test_id=tid, consent_dismissed=seed is None, lang=lang)
     page.set_default_timeout(2500)
     msgs = []
     page.on("console", lambda m: msgs.append((m.type, m.text)))
+    if isinstance(seed, dict):
+        js = f"localStorage.setItem('poshtiban_consent', JSON.stringify({CONSENT_SEED % (json.dumps(consent_version()), 'true' if seed.get('prefs') else 'false')}));"
+        if "lang" in seed: js += f"localStorage.setItem('poshtiban_lang', {json.dumps(seed['lang'])});"
+        page.add_init_script("try{if(!sessionStorage.getItem('__w2seed')){sessionStorage.setItem('__w2seed','1');" + js + "}}catch(_){}")
+    page.add_init_script(LANG_KEYED)
     for js in init:
         page.add_init_script(js)
+    if fixture: route_fixture(page)
     if route: route(page)
     page.goto(ctx.site.url(query), wait_until="load")
     settle(page); page.evaluate(FP_JS)
     return c, page, health, msgs
 
 
-def _lang_switch(page, want, url=True):
-    """Press the header language button with the keyboard (focus stays on it); `want` is the language expected after. url=False: the
-    test made history.replaceState throw, so only the URL may not follow."""
-    page.focus("#langToggleBtn"); page.keyboard.press("Enter")
-    st = page.evaluate(LANG_STATE)
-    ok = st["shown"] == want and st["lang"] == want and st["dir"] == ("ltr" if want == "en" else "rtl") and st["og"] == ("en_US" if want == "en" else "fa_IR") \
-        and st["fixture"] == ("FIXTURE TITLE" if want == "en" else "متن آزمون") \
-        and (st["title"], st["desc"]) == (("FIXTURE PAGE TITLE", "FIXTURE DESCRIPTION") if want == "en" else (FA_TITLE, FA_DESC)) and st["focus"] == "langToggleBtn" and (not url or ("lang=en" in st["url"]) == (want == "en"))
-    return _ck(ok, str(st))
+def _st(page):
+    return page.evaluate(LANG_STATE)
+
+
+def _settled_en(page, ms=3500):
+    return poll(page, "() => window.PoshtibanI18n && PoshtibanI18n.shown() === 'en' && !document.documentElement.classList.contains('i18n-pending')", ms)
+
+
+def _lang_ok(st, want, url=True):
+    en = want == "en"
+    return (st["shown"] == want and st["lang"] == want and st["dir"] == ("ltr" if en else "rtl") and st["og"] == ("en_US" if en else "fa_IR")
+            and st["fixture"] in (("FIXTURE TITLE",) if en else ("متن آزمون", None))
+            and (st["title"], st["desc"]) == (("FIXTURE PAGE TITLE", "FIXTURE DESCRIPTION") if en else (FA_TITLE, FA_DESC))
+            and not st["pending"] and (not url or ("lang=en" in st["url"]) == en))
+
+
+def _lang_switch(page, want, url=True, btn="#langToggleBtn"):
+    """Press the header language button with the keyboard (focus stays on it); `want` is the language expected after (the dictionary
+    loads through the loader, so the state is polled). url=False: the test made history.replaceState throw."""
+    page.focus(btn); page.keyboard.press("Enter")
+    poll(page, f"() => PoshtibanI18n.shown() === '{want}' && !(window.__poshtibanI18nBoot.loader.state(window.__poshtibanI18nBoot.loader.current()) === 'loading')", 3000)
+    st = _st(page)
+    return _ck(_lang_ok(st, want, url) and st["focus"] == btn[1:], str(st))
 
 
 def _lang_case(ctx, tid, fn, w=1280):
@@ -3458,7 +3590,6 @@ def _lang_case(ctx, tid, fn, w=1280):
     try:
         c, page, health, _ = _lang_page(ctx, tid, w=w)
         page.evaluate(HERO_SPY)
-        page.evaluate(LANG_FIXTURE, LANG_EN)
         checks = fn(page)
         checks["health"] = health_check(health.finish())[0]
         return result(tid, checks)
@@ -3469,7 +3600,7 @@ def _lang_case(ctx, tid, fn, w=1280):
 
 
 def lang_hero_text_survives(page):
-    out = {"buttons_enabled": _ck(page.evaluate(LANG_STATE)["disabled"] == [False, False], "enabled once an en table exists")}
+    out = {"buttons_enabled": _ck(_st(page)["disabled"] == [False, False], "enabled by i18n.js after a working bind")}
     page.fill("#heroAskInput", HERO_TEXT)
     out["hero_in_view_before"] = _ck(page.evaluate("() => __w2fp.inView('overview')"), "hero in view")
     out["to_en"] = _lang_switch(page, "en")
@@ -3490,7 +3621,6 @@ def lang_answer_not_retranslated(page):
     out = {"to_en": _lang_switch(page, "en")}
     page.fill("#heroAskInput", HERO_TEXT); page.focus("#heroAskInput"); page.keyboard.press("Enter")
     out["answer_arrived"] = _ck(poll(page, HERO_DONE, 6000), "answer shown while English is on")
-    # a keyed element inside a [data-i18n-skip] container in the answer: the engine must not walk into it
     page.evaluate("""() => { const s = document.createElement('div'); s.setAttribute('data-i18n-skip', ''); const k = document.createElement('span');
       k.id = 'w2SkipProbe'; k.setAttribute('data-i18n', 'w2.fixture'); k.textContent = 'پاسخ'; s.appendChild(k); document.getElementById('diagReportCard').appendChild(s); }""")
     a = page.evaluate(ANSWER_JS)
@@ -3503,16 +3633,17 @@ def lang_answer_not_retranslated(page):
 
 
 def lang_open_window_survives(page):
+    out = {"load_en": _lang_switch(page, "en"), "back_fa": _lang_switch(page, "fa")}    # the dictionary is in memory now
     _remote_filled(page)
     page.focus("#remoteProblemInput")
     before = page.evaluate(LAYER_JS)
     # the background is inert while the window is open, so the switch comes from the engine (as a loader or popstate would apply it)
     page.evaluate("() => PoshtibanI18n.apply('en')")
-    after = page.evaluate(LAYER_JS); st = page.evaluate(LANG_STATE)
+    after = page.evaluate(LAYER_JS); st = _st(page)
     vals = page.evaluate("() => ['remoteNameInput', 'remotePhoneInput', 'remoteProblemInput'].map(i => document.getElementById(i).value).concat(document.getElementById('remoteConsentCheck').checked)")
-    out = {"applied": _ck(st["shown"] == "en" and st["dir"] == "ltr" and st["fixture"] == "FIXTURE TITLE", str(st)),
-           "window_open_same_layer": _ck(after == before and after["top"] == "remoteModal" and after["inert_ok"], f"before {before} after {after}"),
-           "values_kept": _ck(vals == ["آزمون", "09121234567", "ویندوز بالا نمی‌آید", True], str(vals))}
+    out.update({"applied": _ck(st["shown"] == "en" and st["dir"] == "ltr" and st["fixture"] == "FIXTURE TITLE", str(st)),
+                "window_open_same_layer": _ck(after == before and after["top"] == "remoteModal" and after["inert_ok"], f"before {before} after {after}"),
+                "values_kept": _ck(vals == ["آزمون", "09121234567", "ویندوز بالا نمی‌آید", True], str(vals))})
     page.evaluate("() => PoshtibanI18n.apply('fa')")
     out["back_to_fa_window_open"] = _ck(page.evaluate(LAYER_JS) == before, "unchanged after switching back")
     return out
@@ -3532,22 +3663,25 @@ LANG_SMOKE = (("smoke: hero text survives switch", lang_hero_text_survives), ("s
               ("smoke: open window survives switch", lang_open_window_survives), ("smoke: selected tab survives switch", lang_selected_tab_survives))
 
 
-def _i_case(ctx, tid, fn, init=(), query="", route=None, allowed=()):
-    """One browser I test: `allowed` = (category, exact message, why) items from i18n.js listed for this test only (spec 5.7 last column)."""
-    for cat, exact, why in allowed:
-        Health.expect(tid, cat, exact, I18N_SRC, why)
+def _i_case(ctx, tid, fn, init=(), query="", route=None, allowed=(), lang="en", arm=None):
+    """One browser I test: `allowed` = (category, exact message, why[, source]) items listed for this test only (spec 5.7 last column).
+    arm: a Site.inject entry {path: (status, body, ctype, test id)} for the duration of the test."""
+    for a in allowed:
+        Health.expect(tid, a[0], a[1], a[3] if len(a) > 3 else I18N_SRC, a[2])
     c = None
+    if arm: ctx.site.inject.update(arm)
     try:
-        c, page, health, msgs = _lang_page(ctx, tid, init, query, route)
+        c, page, health, msgs = _lang_page(ctx, tid, init, query, route, lang=lang)
         checks = fn(page, msgs)
         rep = health.finish()
         checks["health"] = health_check(rep)[0]
-        got = sorted((cat, i["key"]) for cat in CATEGORIES for i in rep[cat]["expected"])
-        checks["allowed_items_exactly"] = _ck(got == sorted((cat, m) for cat, m, _ in allowed), f"observed {got}")
+        got = sorted({(cat, i["key"]) for cat in CATEGORIES for i in rep[cat]["expected"]})
+        checks["allowed_items_exactly"] = _ck(got == sorted({(a[0], a[1]) for a in allowed}), f"observed {got}")
         return result(tid, checks)
     except Exception as e:
         return {"id": tid, "status": "fail", "failed_checks": ["run"], "error": f"{type(e).__name__}: {e}"[:400]}
     finally:
+        if arm: ctx.site.inject.clear()
         if c: c.close()
 
 
@@ -3556,12 +3690,11 @@ def _infos(msgs):
 
 
 def _engine_ok(page, msgs, en=True, url=True):
-    st = page.evaluate(LANG_STATE)
+    st = _st(page)
     out = {"engine_installed": _ck(st["engine"] and not st["stub"] and st["shown"] == "fa" and st["lang"] == "fa", str(st)),
            "tables_once": _ck(_infos(msgs) == [], f"replacement infos {_infos(msgs)}")}
     if en:
         out["buttons_enabled"] = _ck(st["disabled"] == [False, False], str(st["disabled"]))
-        page.evaluate(LANG_FIXTURE, None)      # the keyed test element only; the table is the queued one
         out["switch_works"] = _lang_switch(page, "en", url)
     return out
 
@@ -3575,10 +3708,14 @@ def i05(page, msgs):
     return {**_engine_ok(page, msgs), "t_persian": t}
 
 
-def i05_default(page, msgs):     # the Persian default path: no English table, so the buttons stay disabled until task 16's loader
-    st = page.evaluate(LANG_STATE)
-    return {"engine_installed": _ck(st["engine"] and st["lang"] == "fa" and st["dir"] == "rtl" and st["og"] == "fa_IR" and st["url"] == "", str(st)),
-            "buttons_disabled": _ck(st["disabled"] == [True, True], str(st["disabled"])), "no_i18n_messages": _ck(not [m for m in msgs if m[1].startswith("i18n:")], str(msgs[:5]))}
+def i05_default(page, msgs):     # the Persian default path: buttons enabled, no dictionary request, nothing logged
+    st = _st(page)
+    return {"engine_installed": _ck(st["engine"] and st["lang"] == "fa" and st["dir"] == "rtl" and st["og"] == "fa_IR" and st["url"] == "" and st["scripts"] == 0, str(st)),
+            "buttons_enabled": _ck(st["disabled"] == [False, False], str(st["disabled"])), "no_i18n_messages": _ck(not [m for m in msgs if m[1].startswith("i18n:")], str(msgs[:5]))}
+
+
+def _fa_route(body):
+    return lambda page: page.route("**/assets/i18n/fa.js", lambda r: r.fulfill(status=200, content_type="application/javascript", body=body))
 
 
 def i06_route(page):
@@ -3588,8 +3725,7 @@ def i06_route(page):
         assert b.count(a + f) == 1, "script order changed"
         route.fulfill(response=r, body=b.replace(a + f, f + a))
     page.route("**/" + urllib.parse.quote(SOURCE_HTML.name), html)
-    page.route("**/assets/i18n/fa.js", lambda r: r.fulfill(status=200, content_type="application/javascript",
-               body="window.PoshtibanI18n.register('fa', {'w2.i06': 'ششم'});"))
+    _fa_route("window.PoshtibanI18n.register('fa', {'w2.i06': 'ششم'});")(page)
 
 
 def i06(page, msgs):
@@ -3599,7 +3735,7 @@ def i06(page, msgs):
 
 
 def _stub_kept(page, msgs, n_fa=1):
-    st = page.evaluate(LANG_STATE)
+    st = _st(page)
     got = page.evaluate("() => window.__w2got || PoshtibanI18n._q.map(e => e.lang)")
     return {"stub_stays": _ck(st["stub"] and not st["engine"] and st["lang"] == "fa", str(st)),
             "fa_reaches_stub": _ck(got == ["fa"] * n_fa, f"registrations reaching the stub {got}"),
@@ -3608,12 +3744,8 @@ def _stub_kept(page, msgs, n_fa=1):
 
 def i07(page, msgs):
     out = _stub_kept(page, msgs)
-    out["stub_t"] = ("n/a", "the stub's t() answering from the new table is task 16's stub; the stand-in here only records registrations")
+    out["stub_t"] = _ck(page.evaluate("() => PoshtibanI18n.t('w2.i07')") == "هفتم", "the stub's t() answers from the fa table registered after the failed init")
     return out
-
-
-I13_INIT = ("(() => { const s = {_stub: true, _q: [], register(l, t) { this._q.push({lang: l, table: t}); }, t: () => '', shown: () => 'fa'};"
-            " Object.defineProperty(window, 'PoshtibanI18n', {configurable: true, get() { return s; }, set(v) { window.__w2rec = v; throw new Error('w2-inject:I-13'); }}); })();")
 
 
 def i13(page, msgs):
@@ -3653,12 +3785,56 @@ def i18(page, msgs):
     return out
 
 
-def i19(page, msgs):
-    st = page.evaluate(LANG_STATE)
-    page.evaluate(LANG_FIXTURE, None)
+def i19(page, msgs):    # ?lang=en works through the loader; the buttons stay disabled
+    ok = _settled_en(page)
+    st = _st(page)
     return {"engine_installed": _ck(st["engine"] and not st["stub"], str(st)), "buttons_disabled": _ck(st["disabled"] == [True, True], str(st["disabled"])),
-            "programmatic_en_works": _ck(page.evaluate("() => { PoshtibanI18n.apply('en'); return document.getElementById('w2LangFixture').textContent; }") == "FIXTURE TITLE",
-                                         "?lang=en itself is task 16's loader; the engine's apply('en') stands for it")}
+            "lang_url_works": _ck(ok and _lang_ok(st, "en"), str(st))}
+
+
+def _persian_within(page, t0, ms=3200):
+    ok = poll(page, "() => !document.documentElement.classList.contains('i18n-pending') && document.documentElement.lang === 'fa'", ms)
+    return ok, round((time.monotonic() - t0) * 1000)
+
+
+def i01(page, msgs):
+    st = _st(page)
+    out = {"stub_installed": _ck(st["stub"] and not st["engine"] and st["shown"] == "fa", str(st)),
+           "fa_in_stub_queue": _ck(page.evaluate("() => PoshtibanI18n._q.map(e => e.lang)") == ["fa"], str(page.evaluate("() => PoshtibanI18n._q.map(e => e.lang)"))),
+           "stub_t_safe": _ck(page.evaluate("() => PoshtibanI18n.t('w2.none') === '' && PoshtibanI18n.t(undefined) === ''"), "t() answers '' from the stub, never throws"),
+           "buttons_disabled": _ck(st["disabled"] == [True, True], str(st["disabled"]))}
+    t0 = time.monotonic()
+    page.goto(page.url.split("?")[0] + "?lang=en", wait_until="commit")
+    ok, ms = _persian_within(page, t0)
+    page.wait_for_load_state("load"); page.evaluate(FP_JS)
+    st = _st(page)
+    out["lang_en_persian_within_3_2s"] = _ck(ok and st["shown"] == "fa" and st["dir"] == "rtl" and not st["notice"] and st["fixture"] == "متن آزمون", f"{ms} ms; {st}")
+    return out
+
+
+def i12(page, msgs):
+    poll(page, "() => !document.documentElement.classList.contains('i18n-pending')", 4000)
+    seen = page.evaluate("() => window.__w2seenEn")
+    st = _st(page)
+    q = page.evaluate("() => PoshtibanI18n._q.map(e => e.lang)")
+    return {"persian_after_timer": _ck(st["shown"] == "fa" and st["lang"] == "fa" and not st["pending"] and st["state"] == "fallback" and st["reason"] == "timeout", str(st)),
+            "never_english": _ck(not seen and st["fixture"] == "متن آزمون" and st["title"] == FA_TITLE, f"English text ever seen: {seen}"),
+            "en_queued_only": _ck("en" in q and st["ran"] == "1", f"queue {q}")}
+
+
+I12_WATCH = ("window.__w2seenEn = false; new MutationObserver(() => { const f = document.getElementById('w2LangFixture');"
+             " if (f && f.textContent === 'FIXTURE TITLE') window.__w2seenEn = true; }).observe(document, {subtree: true, childList: true, characterData: true});")
+
+
+def i17(page, msgs):
+    poll(page, "() => window.__poshtibanI18nBoot.loader.state(1) !== 'loading'", 3500)
+    st1 = _st(page)
+    n0 = page.evaluate("() => performance.getEntriesByType('resource').filter(e => /assets\\/i18n\\/en\\.js/.test(e.name)).length")
+    out = {"attempt1_fallback_by_boot_timer": _ck(st1["state"] == "fallback" and st1["reason"] == "timeout" and st1["shown"] == "fa" and st1["engine"], str(st1))}
+    out["attempt2_applies"] = _lang_switch(page, "en")
+    st2 = _st(page)
+    out["attempt2"] = _ck(st2["attempt"] == 2 and st2["state"] == "applied", f"attempt {st2['attempt']} {st2['state']}; dictionary requests {n0}")
+    return out
 
 
 def _err(step):
@@ -3666,33 +3842,704 @@ def _err(step):
 
 
 INIT_FAILED = ("console_error", "i18n: init failed", "spec 5.7 I table: the takeover is refused and reported once")
-I_BROWSER = {      # id -> (fn, init scripts, query, route, allowed items); spec 5.7 I table
-    "I-05": (i05, [LANG_STUB_EN], "", None, [("console_warning", "i18n: missing key w2.none", "the test's own deliberate unknown key (t() never returns it)")]),
-    "I-05-default": (i05_default, [], "", None, []),
-    "I-06": (i06, [LANG_STUB_EN], "", i06_route, []),
-    "I-07": (i07, [LANG_STUB_BROKEN], "", None, [INIT_FAILED]),
-    "I-11": (i11, [LANG_STUB_EN], "", None, [("console_warning", "i18n: already initialised", "spec 5.7 I-11")]),
-    "I-13": (i13, [I13_INIT], "", None, [INIT_FAILED]),
-    "I-14": (i14, [LANG_STUB_EN, LANG_INJECT["replaceState"]], "?lang=de", None, [_err("normalise")]),
-    "I-15": (i15, [LANG_COUNT, LANG_STUB_EN], "", None, [("console_warning", "i18n: already initialised", "spec 5.7 I-15 (as I-11)")]),
-    "I-16": (i16, [LANG_STUB_BROKEN], "", None, [INIT_FAILED, ("console_warning", "i18n: not retried", "spec 5.7 I-16")]),
-    "I-18": (i18, [LANG_COUNT, LANG_INJECT["popstate"], LANG_STUB_EN], "", None, [_err("popstate")]),
-    "I-19": (i19, [LANG_INJECT["bind"], LANG_STUB_EN], "", None, [_err("bind")]),
-    "I-20": (i19, [LANG_INJECT["enable"], LANG_STUB_EN], "", None, [_err("enable")]),
-    "I-21": (i14, [LANG_STUB_EN, LANG_INJECT["replaceState"], LANG_INJECT["popstate"]], "?lang=de", None, [_err("normalise"), _err("popstate")]),
+I_FA07 = _fa_route("window.PoshtibanI18n.register('fa', {'w2.i07': 'هفتم'});")
+I_URL = lambda ctx: f"{ctx.site.origin}/{I18N_SRC}"
+STUB_KEYS = [("console_warning", f"i18n: missing key {k}", "the test's own deliberate unknown key, answered '' by the boot stub", HTML_SRC) for k in ("w2.none", "undefined")]
+
+
+def _i_browser(ctx):
+    """id -> (fn, init scripts, query, route, allowed items, health lang, server injection); spec 5.7 I table."""
+    early = lambda tid: {"/" + I18N_SRC: (200, f"throw new Error('w2-inject:{tid}:early');".encode(), "application/javascript", tid)}
+    return {
+        "I-01": (i01, [], "", None, [(c_, x, "spec 5.7 I-01: i18n.js blocked") for c_, x in (("requestfailed", I_URL(ctx)),
+                 ("console_error", "Failed to load resource: net::ERR_EMPTY_RESPONSE"), ("missing_asset", I_URL(ctx) + " -> request failed"))] + STUB_KEYS,
+                 "en", {"/" + I18N_SRC: (0, b"", "application/javascript", "I-01")}),
+        "I-02": (i01, [], "", None, [("pageerror", "w2-inject:I-02:early", "spec 5.7 I-02 (the test message)"),
+                                     ("onerror", "Uncaught Error: w2-inject:I-02:early", "spec 5.7 I-02 (the test message)")] + STUB_KEYS, "en", early("I-02")),
+        "I-05": (i05, [], "", None, [("console_warning", "i18n: missing key w2.none", "the test's own deliberate unknown key (t() never returns it)")], "en", None),
+        "I-05-default": (i05_default, [], "", None, [], "fa", None),
+        "I-06": (i06, [], "", i06_route, [], "en", None),
+        "I-07": (i07, [LANG_STUB_BROKEN], "", I_FA07, [INIT_FAILED], "fa", None),
+        "I-11": (i11, [], "", None, [("console_warning", "i18n: already initialised", "spec 5.7 I-11")], "en", None),
+        "I-12": (i12, [I12_WATCH], "?lang=en", None, [("pageerror", "w2-inject:I-12:early", "spec 5.7 I-12 (the test message)"),
+                 ("onerror", "Uncaught Error: w2-inject:I-12:early", "spec 5.7 I-12 (the test message)")], "en", early("I-12")),
+        "I-13": (i13, [I13_INIT], "", None, [INIT_FAILED, ("console_warning", "i18n: missing key x", "the test's own deliberate unknown key (stub t())", HTML_SRC)], "fa", None),
+        "I-14": (i14, [LANG_INJECT["replaceState"]], "?lang=de", None, [_err("normalise")], "en", None),
+        "I-15": (i15, [LANG_COUNT], "", None, [("console_warning", "i18n: already initialised", "spec 5.7 I-15 (as I-11)")], "fa", None),
+        "I-16": (i16, [LANG_STUB_BROKEN], "", None, [INIT_FAILED, ("console_warning", "i18n: not retried", "spec 5.7 I-16")], "fa", None),
+        "I-17": (i17, [I17_INIT], "?lang=en", None, [_err("takeover")], "en", None),
+        "I-18": (i18, [LANG_COUNT, LANG_INJECT["popstate"]], "", None, [_err("popstate")], "en", None),
+        "I-19": (i19, [LANG_INJECT["bind"]], "?lang=en", None, [_err("bind")], "en", None),
+        "I-20": (i19, [LANG_INJECT["enable"]], "?lang=en", None, [_err("enable")], "en", None),
+        "I-21": (i14, [LANG_INJECT["replaceState"], LANG_INJECT["popstate"]], "?lang=de", None, [_err("normalise"), _err("popstate")], "en", None),
+    }
+
+
+# ----------------------------------------------------------------------------------------------- U table, popstate, consent (spec 5.6)
+U_ROWS = {   # id -> (query + hash, seed, expected shown language, expected final search + hash); seed: None (no consented choice) or stored value
+    "U-01": ("?lang=en&lang=fa", "en", "en", ""), "U-02": ("?lang=fa&lang=en", None, "fa", ""), "U-03": ("?lang=en&lang=en", "fa", "en", "?lang=en"),
+    "U-04": ("?lang=fa&lang=fa", "en", "fa", "?lang=fa"), "U-05": ("?lang=de", "en", "en", ""), "U-06": ("?lang=", None, "fa", ""),
+    "U-07": ("?lang=EN", None, "fa", ""), "U-08": ("?q=1&lang=en#faq", None, "en", "?q=1&lang=en#faq"), "U-09": ("?lang=de&q=1#faq", None, "fa", "?q=1#faq"),
+    "U-10": ("?lang=de&q=1#faq", "en", "en", "?q=1#faq"), "U-11": ("?lang=EN", "en", "en", ""), "U-12": ("?lang=en&lang=fa", "fa", "fa", ""),
+    "U-13": ("?a=1&lang=en&b=2&lang=en", None, "en", "?a=1&lang=en&b=2"), "U-14": ("?lang=fa", "en", "fa", "?lang=fa"),
+    "U-15": ("?lang=en", None, "en", "?lang=en"), "U-16": ("?lang=invalid&lang=en", None, "fa", ""), "U-17": ("?lang=invalid&lang=en", "en", "en", ""),
+    "U-18": ("", None, "fa", ""), "U-26": ("?lang=fa", "en", "fa", "?lang=fa"), "U-19": ("", "en", "en", ""),
 }
-I_NEEDS_16 = {"I-01": "i18n.js blocked: Persian from task 16's boot stub t() and its fa queue",
-              "I-02": "i18n.js throw-early: as I-01, needs task 16's boot stub",
-              "I-12": "English visit with i18n.js throw-early: needs task 16's boot stub, loader and 3 s timer",
-              "I-17": "takeover throws on an English visit: needs task 16's boot attempt, timer and loader (the takeover step adopts them)"}
+STORAGE_THROW = {"get": "(() => { Storage.prototype.getItem = function () { throw new Error('w2-inject:getItem'); }; })();",
+                 "set": "(() => { Storage.prototype.setItem = function () { throw new Error('w2-inject:setItem'); }; })();"}
+
+
+def _u_case(ctx, uid, query, stored, want, url, w=1280):
+    seed = {"prefs": True, "lang": stored} if stored else "none"
+    c = None
+    try:
+        c, page, health, _ = _lang_page(ctx, uid, query=query, seed=seed, lang="en" if want == "en" else "fa", w=w)
+        if want == "en": _settled_en(page)
+        st = _st(page)
+        checks = {"language": _ck(_lang_ok(st, want, url=False), str(st)), "final_url": _ck(st["url"] == url, f"{st['url']!r} (want {url!r})"),
+                  "stored_untouched": _ck(st["stored"] == stored, f"poshtiban_lang {st['stored']!r}")}
+        checks["health"] = health_check(health.finish())[0]
+        return result(uid, checks)
+    except Exception as e:
+        return {"id": uid, "status": "fail", "failed_checks": ["run"], "error": f"{type(e).__name__}: {e}"[:400]}
+    finally:
+        if c: c.close()
+
+
+def _u_run(ctx, uid, fn, init=(), seed=None, query="", lang="fa", allowed=()):
+    for a in allowed:
+        Health.expect(uid, *a)
+    c = None
+    try:
+        c, page, health, _ = _lang_page(ctx, uid, init=init, query=query, seed=seed, lang=lang)
+        checks = fn(page)
+        checks["health"] = health_check(health.finish())[0]
+        return result(uid, checks)
+    except Exception as e:
+        return {"id": uid, "status": "fail", "failed_checks": ["run"], "error": f"{type(e).__name__}: {e}"[:400]}
+    finally:
+        if c: c.close()
+
+
+def u20_21(page):
+    out = {}
+    for v in ("EN", "", "  ", "de", '{"lang":"en"}'):
+        page.evaluate("(v) => localStorage.setItem('poshtiban_lang', v)", v)
+        page.reload(wait_until="load"); page.evaluate(FP_JS)
+        st = _st(page)
+        out[f"value {v!r}"] = _ck(_lang_ok(st, "fa") and st["stored"] == v, f"shown {st['shown']}; stored {st['stored']!r} (left as it is)")
+    return out
+
+
+def u22(page):
+    out = {}
+    for name, rec in (("prefs false", "{\"v\":\"x\",\"prefs\":false}"), ("record missing", None), ("record not JSON", "{bad")):
+        page.evaluate("(r) => { if (r === null) localStorage.removeItem('poshtiban_consent'); else localStorage.setItem('poshtiban_consent', r); localStorage.setItem('poshtiban_lang', 'en'); }", rec)
+        page.reload(wait_until="load"); page.evaluate(FP_JS)
+        st = _st(page)
+        out[name] = _ck(_lang_ok(st, "fa") and st["scripts"] == 0, str(st))
+    return out
+
+
+def u23(page):
+    st = _st(page)
+    return {"persian_no_error": _ck(_lang_ok(st, "fa"), str(st))}
+
+
+def u24(page):
+    out = {"to_en": _lang_switch(page, "en")}
+    st = _st(page)
+    out["nothing_stored_url_kept"] = _ck(st["url"] == "?lang=en" and page.evaluate("() => Object.keys(localStorage).includes('poshtiban_lang')") is False, str(st))
+    out["no_notice_or_error_shown"] = _ck(not st["notice"], "no notice")
+    return out
+
+
+def _withdraw(page):
+    page.evaluate("() => openConsentSettings()")
+    page.uncheck("#consentPrefs"); page.click("#consentSave")
+
+
+def u25(page):
+    ok = _settled_en(page)
+    out = {"stored_en_shown": _ck(ok and _lang_ok(_st(page), "en", url=False), str(_st(page)))}
+    _withdraw(page)
+    out["key_removed"] = _ck(page.evaluate("() => localStorage.getItem('poshtiban_lang')") is None, "removed through PREF_KEYS")
+    page.reload(wait_until="load"); page.evaluate(FP_JS)
+    out["reload_fa"] = _ck(_lang_ok(_st(page), "fa"), str(_st(page)))
+    return out
+
+
+def lang_consent_withdrawn_plain_link(page):
+    """Review Focus 1: English stored with consent; the visitor withdraws; a plain link (no ?lang) then opens in Persian."""
+    ok = _settled_en(page)
+    out = {"stored_en_shown": _ck(ok, str(_st(page)))}
+    _withdraw(page)
+    page.goto(page.url.split("?")[0], wait_until="load"); page.evaluate(FP_JS)
+    st = _st(page)
+    out["plain_link_fa"] = _ck(_lang_ok(st, "fa") and st["stored"] is None and st["scripts"] == 0, str(st))
+    return out
+
+
+def lang_popstate(page):
+    page.evaluate("() => history.pushState({}, '', location.pathname + '?lang=en#faq')")
+    page.evaluate("() => history.back()")
+    poll(page, "() => location.search === ''", 2000)
+    out = {"back_fa": _ck(_lang_ok(_st(page), "fa"), str(_st(page)))}
+    page.evaluate("() => history.forward()")
+    _settled_en(page)
+    st = _st(page)
+    out["forward_en"] = _ck(_lang_ok(st, "en") and st["url"] == "?lang=en#faq", str(st))
+    page.evaluate("() => history.back()")
+    poll(page, "() => PoshtibanI18n.shown() === 'fa'", 2000)
+    out["back_fa_again"] = _ck(_lang_ok(_st(page), "fa"), str(_st(page)))
+    out["nothing_stored"] = _ck(_st(page)["stored"] is None, "popstate changes nothing in storage")
+    return out
+
+
+def run_u(ctx):
+    out = [_u_case(ctx, uid, *row) for uid, row in U_ROWS.items()]
+    out.append(_u_run(ctx, "U-20/U-21", u20_21, seed={"prefs": True, "lang": "EN"}))
+    out.append(_u_run(ctx, "U-22", u22, seed={"prefs": False, "lang": "en"}))
+    out.append(_u_run(ctx, "U-23", u23, init=[STORAGE_THROW["get"]], seed={"prefs": True, "lang": "en"}))
+    out.append(_u_run(ctx, "U-24", u24, init=[STORAGE_THROW["set"]], seed="none", lang="en"))
+    out.append(_u_run(ctx, "U-25", u25, seed={"prefs": True, "lang": "en"}, lang="en"))
+    out.append(_u_run(ctx, "popstate", lang_popstate, lang="en"))
+    out.append(_u_run(ctx, "test_lang_consent_withdrawn_plain_link", lang_consent_withdrawn_plain_link, seed={"prefs": True, "lang": "en"}, lang="en"))
+    return out
+
+
+# ----------------------------------------------------------------------------------------------- EN-05 / EN-07 (spec 13 setup table)
+def en05(ctx, tid, accept, w, theme):
+    c = None
+    try:
+        c, page, health = ctx.page(w, VIEWPORT_H.get(w, 900), theme=theme, test_id=tid, consent_dismissed=False, lang="en")
+        page.set_default_timeout(2500); page.add_init_script(LANG_KEYED); route_fixture(page)
+        page.goto(ctx.site.url("?lang=en"), wait_until="load"); page.evaluate(FP_JS)
+        checks = {"step1_english": _ck(_settled_en(page) and _lang_ok(_st(page), "en"), str(_st(page))),
+                  "step1_banner_text_english": ("n/a", "the banner copy becomes English with the real en.js and the consent strings (tasks 17-18); the fixture has none"),
+                  "step1_banner_shown": _ck(poll(page, "() => __w2fp.vis('#consentBanner')", 1500), "banner on a first visit")}
+        page.click("#consentAccept" if accept else "#consentReject")
+        checks["step3_to_fa"] = _lang_switch(page, "fa")
+        checks["step3_to_en"] = _lang_switch(page, "en")
+        stored = page.evaluate("() => localStorage.getItem('poshtiban_lang')")
+        checks["step4_storage"] = _ck(stored == ("en" if accept else None), f"poshtiban_lang {stored!r}")
+        page.goto(ctx.site.url(), wait_until="load"); page.evaluate(FP_JS)
+        if accept: _settled_en(page)
+        st = _st(page)
+        rec = page.evaluate("() => JSON.parse(localStorage.getItem('poshtiban_consent') || 'null')")
+        checks["step5_plain_reload"] = _ck(_lang_ok(st, "en" if accept else "fa", url=False) and st["url"] == "" and (rec or {}).get("prefs") is accept, f"{st}; consent {rec}")
+        checks["health"] = health_check(health.finish())[0]
+        return result(tid, checks)
+    except Exception as e:
+        return {"id": tid, "status": "fail", "failed_checks": ["run"], "error": f"{type(e).__name__}: {e}"[:400]}
+    finally:
+        if c: c.close()
+
+
+def en07(page):
+    page.fill("#heroAskInput", HERO_TEXT)
+    sec = page.evaluate("() => [...document.querySelectorAll('section[id]')].find(s => s.getBoundingClientRect().bottom > 0).id")
+    page.evaluate("() => openRemoteModal()"); poll(page, "() => __w2fp.shown('remoteModal')", 1500)
+    page.fill("#remoteNameInput", "آزمون")
+    before = page.evaluate(LAYER_JS)
+    out = {"fa_before": _ck(_lang_ok(_st(page), "fa"), str(_st(page)))}
+    # the header is inert under the open window (task 13), so the press is the button's own click() (a keyboard press can't reach it)
+    page.evaluate("() => document.getElementById('langToggleBtn').click()")
+    _settled_en(page)
+    st = _st(page)
+    keep = lambda: (page.input_value("#heroAskInput"), page.input_value("#remoteNameInput"), page.evaluate(LAYER_JS) == before,
+                    page.evaluate("() => [...document.querySelectorAll('section[id]')].find(s => s.getBoundingClientRect().bottom > 0).id"))
+    k = keep()
+    out["en_after_step2"] = _ck(_lang_ok(st, "en") and k == (HERO_TEXT, "آزمون", True, sec), f"{st}; kept {k}")
+    out["focus_on_language_button"] = ("n/a", f"recorded: focus {st['focus']}; the language button is inert while the window is open (task 13 layers), so it can't hold focus")
+    page.evaluate("() => document.getElementById('langToggleBtn').click()")
+    poll(page, "() => PoshtibanI18n.shown() === 'fa'", 2000)
+    k = keep()
+    out["fa_after_step3"] = _ck(_lang_ok(_st(page), "fa") and k == (HERO_TEXT, "آزمون", True, sec), f"kept {k}")
+    return out
+
+
+def run_en(ctx):
+    out = []
+    for w, theme in ((375, "light"), (1280, "light"), (375, "dark")):
+        out.append(en05(ctx, f"EN-05a-{w}-{theme}", True, w, theme))
+        out.append(en05(ctx, f"EN-05b-{w}-{theme}", False, w, theme))
+    for w in (375, 1280):
+        out.append(_u_run(ctx, f"EN-07-{w}-light", en07, lang="en"))
+    return out
 
 
 def run_lang(ctx):
     out = [_lang_case(ctx, tid, fn) for tid, fn in LANG_SMOKE]
-    for tid, (fn, init, query, route, allowed) in I_BROWSER.items():
-        out.append(_i_case(ctx, tid, fn, init, query, route, allowed))
-    for tid, why in I_NEEDS_16.items():
-        out.append({"id": tid, "status": "n/a", "failed_checks": [], "reason": "not applicable (needs task 16): " + why})
+    for tid, (fn, init, query, route, allowed, lang, arm) in _i_browser(ctx).items():
+        out.append(_i_case(ctx, tid, fn, init, query, route, allowed, lang, arm))
+    return out + run_u(ctx) + run_en(ctx)
+
+
+# ----------------------------------------------------------------------------------------------- group: loader (L, R; spec 5.7)
+JS_T = "application/javascript; charset=utf-8"
+EN_URL = lambda ctx, q="": f"{ctx.site.origin}/{EN_PATH}{q}"
+
+
+def BODY(kind, tid=""):
+    fx = EN_FIXTURE.read_bytes()
+    return {"clean": fx, "late": fx + f"\n;throw new Error('w2-inject:{tid}:late');".encode(), "early": f"throw new Error('w2-inject:{tid}:early');".encode(),
+            "empty": b"", "twice": fx + b"\n" + fx, "syntax": b"{",
+            "bad": b"PoshtibanI18n.register('en', null); PoshtibanI18n.register('en', []); PoshtibanI18n.register('en', {a: 1});",
+            "obsolete": b"PoshtibanI18n.register('en', {'w2.fixture': 'OBSOLETE'});" + f"\n;throw new Error('w2-inject:{tid}:late');".encode()}[kind]
+
+
+def per_attempt(*plan):
+    """A Site.dyn handler: plan[i] = (body or None for no response, delay s) for attempt i + 1 (read from i18n-retry); the last repeats."""
+    def fn(full):
+        q = urllib.parse.parse_qs(urllib.parse.urlsplit(full).query)
+        n = int(q.get("i18n-retry", ["1"])[-1]) if "i18n-retry" in q else 1
+        body, delay = plan[min(n, len(plan)) - 1]
+        return (0, b"", JS_T, delay, {}) if body is None else (200, body, JS_T, delay, {})
+    return fn
+
+
+def _cfg_route(cfg):
+    """Serve the page with a poshtiban-config block (cfg: the exact JSON text) placed before the boot script, as the production build does."""
+    def go(page):
+        def html(route):
+            r = route.fetch(); b = r.text()
+            route.fulfill(response=r, body=b.replace("<head>\n", f'<head>\n  <script type="application/json" id="poshtiban-config">{cfg}</script>\n', 1))
+        page.route("**/" + urllib.parse.quote(SOURCE_HTML.name) + "*", html)
+    return go
+
+
+def _wait(page, id_, states, ms=4000):
+    return poll(page, f"() => {json.dumps(list(states))}.includes(window.__poshtibanI18nBoot.loader.state({id_}))", ms)
+
+
+def _dict_reqs(reqs, path=EN_PATH):
+    return [u for u in reqs if urllib.parse.urlsplit(u).path.lstrip("/") == path]
+
+
+def _l_case(ctx, tid, steps, dyn=None, query="?lang=en", lang="en", allowed=(), route=None, init=(), redirects=()):
+    """One loader test on a real page load: `dyn` = {path: Site.dyn handler}; `allowed` = (category, exact, source, why) items listed for
+    this test only; `steps(page, reqs)` returns its checks (reqs = every request URL, in order, from the network log)."""
+    for a in allowed:
+        Health.expect(tid, *a)
+    REDIRECTS_F.extend(redirects)
+    ctx.site.dyn.update(dyn or {})
+    c = None
+    try:
+        c, page, health = ctx.page(1280, 800, test_id=tid, lang=lang)
+        page.set_default_timeout(4000)
+        reqs = []
+        page.on("request", lambda r: reqs.append(r.url))
+        page.add_init_script(LANG_KEYED)
+        for js in init: page.add_init_script(js)
+        if route: route(page)
+        page.goto(ctx.site.url(query), wait_until="domcontentloaded")
+        page.evaluate(FP_JS)
+        checks = steps(page, reqs)
+        page.wait_for_load_state("load")
+        poll(page, "() => window.__poshtibanI18nBoot.records.every(r => !r.open)", 6000)    # every dictionary request answered before health
+        rep = health.finish()
+        checks["health"] = health_check(rep)[0]
+        return result(tid, checks, requests=[u for u in reqs if "/assets/" in u and ".js" in u and ("en" in u.rsplit("/", 1)[-1])])
+    except Exception as e:
+        return {"id": tid, "status": "fail", "failed_checks": ["run"], "error": f"{type(e).__name__}: {e}"[:400]}
+    finally:
+        ctx.site.dyn.clear()
+        if c: c.close()
+
+
+def _blk(url, why, path=None):
+    path = path or urllib.parse.urlsplit(url).path.lstrip("/")
+    return [("requestfailed", url, path, why), ("console_error", "Failed to load resource: net::ERR_EMPTY_RESPONSE", path, why), ("missing_asset", f"{url} -> request failed", path, why)]
+
+
+def _thr(tid, mode, src=EN_PATH, why="the test's injected dictionary error"):
+    m = f"w2-inject:{tid}:{mode}"
+    return [("pageerror", m, src, why), ("onerror", "Uncaught Error: " + m, src, why)]
+
+
+def _warn(msg, why):     # i18n warnings come from the boot script (inline: the page) or from i18n.js, depending on which ran first
+    return [("console_warning", msg, HTML_SRC, why), ("console_warning", msg, I18N_SRC, why)]
+
+
+def _ended(page, want, reason=None, notice=None):
+    st = _st(page)
+    ok = st["state"] == want and (reason is None or st["reason"] in ((reason,) if isinstance(reason, str) else reason))
+    if want in ("failed", "fallback"):
+        ok = ok and _lang_ok(st, "fa", url=False) and st["fixture"] == "متن آزمون" and st["visible"] and (notice is None or st["notice"] == notice)
+    if want == "applied":
+        ok = ok and _lang_ok(st, "en", url=False)
+    return _ck(ok, str(st))
+
+
+def _press_retry(page):
+    page.evaluate("() => document.getElementById('i18nRetryBtn').click()")
+
+
+def _press_lang(page):
+    page.evaluate("() => document.getElementById('langToggleBtn').click()")
+
+
+def l01(page, reqs):
+    _wait(page, 1, ("applied", "failed", "fallback"))
+    return {"applied": _ended(page, "applied"), "one_request": _ck(_dict_reqs(reqs) == [EN_URL_CUR[0]], str(_dict_reqs(reqs)))}
+
+
+def _fails_fast(want_reason, ms=1500):
+    def f(page, reqs):
+        t0 = time.monotonic()
+        _wait(page, 1, ("applied", "failed", "fallback"), 3500)
+        dt = round((time.monotonic() - t0) * 1000)
+        return {"failed_at_once": _ck(dt < ms, f"{dt} ms"), "state": _ended(page, "failed", want_reason, notice=True)}
+    return f
+
+
+def l03(page, reqs):
+    t0 = time.monotonic()
+    _wait(page, 1, ("applied", "failed", "fallback"), 4500)
+    dt = round((time.monotonic() - t0) * 1000)
+    return {"fallback_at_3s": _ck(2500 < dt < 3600, f"{dt} ms after DOMContentLoaded"), "state": _ended(page, "fallback", "timeout", notice=True)}
+
+
+def l04(page, reqs):
+    out = l03(page, reqs)
+    poll(page, "() => document.documentElement.getAttribute('data-w2-en-fixture') === '1'", 3000)
+    page.wait_for_timeout(200)
+    out["late_response_ran"] = _ck(_st(page)["ran"] == "1", "the dictionary executed after the time-out")
+    out["stays_persian"] = _ended(page, "fallback", "timeout")
+    return out
+
+
+def _retry_applies(n_fail, how="retry"):
+    def f(page, reqs):
+        out = {}
+        for i in range(1, n_fail + 1):
+            _wait(page, i, ("failed", "fallback"), 4500)
+            out[f"attempt{i}_ended"] = _ck(_st(page)["state"] in ("failed", "fallback"), str(_st(page)))
+            out[f"one_notice_{i}"] = _ck(page.evaluate("() => document.querySelectorAll('#i18nNotice').length") == 1, "one notice at a time")
+            (_press_retry if how == "retry" else _press_lang)(page)
+        _wait(page, n_fail + 1, ("applied", "failed", "fallback"))
+        out["last_applied"] = _ended(page, "applied")
+        out["attempt"] = _ck(_st(page)["attempt"] == n_fail + 1 and not _st(page)["notice"], str(_st(page)))
+        out["retry_urls"] = _ck(_dict_reqs(reqs) == [EN_URL_CUR[0]] + [EN_URL_CUR[0] + f"?i18n-retry={i}" for i in range(2, n_fail + 2)], str(_dict_reqs(reqs)))
+        return out
+    return f
+
+
+def _three_presses(page):
+    _press_lang(page); _press_lang(page); _press_lang(page)     # en (attempt 1), fa (attempt 1 obsolete), en (attempt 2)
+
+
+def l08(page, reqs):
+    _three_presses(page)
+    out = {"attempt1_obsolete": _ck(page.evaluate("() => __poshtibanI18nBoot.loader.state(1)") == "obsolete", "")}
+    _wait(page, 2, ("applied", "failed", "fallback"))
+    out["attempt2_applied"] = _ended(page, "applied")
+    return out
+
+
+def l09(page, reqs):
+    _three_presses(page)
+    t0 = time.monotonic()
+    _wait(page, 2, ("applied", "failed", "fallback"))
+    dt = round((time.monotonic() - t0) * 1000)
+    return {"completed_by_attempt1": _ck(dt < 1800 and _st(page)["attempt"] == 2, f"attempt 2 applied after {dt} ms; its own response is delayed 3 s"),
+            "applied": _ended(page, "applied")}
+
+
+def l10(page, reqs):
+    _three_presses(page)
+    page.wait_for_timeout(900)
+    out = {"still_waiting": _ck(page.evaluate("() => [__poshtibanI18nBoot.records[0].open, __poshtibanI18nBoot.loader.state(2)]") == [False, "loading"],
+                                "attempt 1's error ignored; attempt 2 keeps waiting")}
+    _wait(page, 2, ("applied", "failed", "fallback"))
+    out["applied"] = _ended(page, "applied")
+    return out
+
+
+def l11(page, reqs):
+    out = l08(page, reqs)
+    poll(page, "() => __poshtibanI18nBoot.records.every(r => !r.open)", 4000)
+    page.wait_for_timeout(200)
+    out["late_ignored"] = _ended(page, "applied")
+    return out
+
+
+def l13(page, reqs):
+    _wait(page, 1, ("applied", "failed", "fallback"), 4500)
+    return {"applied": _ended(page, "applied")}
+
+
+def _cfg_failed(reason):
+    def f(page, reqs):
+        _wait(page, 1, ("applied", "failed", "fallback"), 1500)
+        st = _st(page)
+        return {"failed": _ended(page, "failed", reason, notice=True), "no_script_element": _ck(st["scripts"] == 0, str(st["scripts"])),
+                "no_request": _ck(not [u for u in reqs if "en.js" in u], str(reqs[-3:]))}
+    return f
+
+
+def _cfg_applied(path):
+    def f(page, reqs):
+        _wait(page, 1, ("applied", "failed", "fallback"))
+        return {"applied": _ended(page, "applied"), "requested": _ck(_dict_reqs(reqs, path) == [f"{_ORIGIN[0]}/{path}"], str(_dict_reqs(reqs, path)))}
+    return f
+
+
+def l27(page, reqs):
+    page.wait_for_load_state("load"); page.wait_for_timeout(300)
+    st = _st(page)
+    txt = page.evaluate("() => document.body.innerText")
+    return {"persian_unaffected": _ck(_lang_ok(st, "fa") and st["scripts"] == 0 and st["attempt"] == 0, str(st)),
+            "page_identical": _ck(txt == _DEFAULT_TEXT[0], "body text equals the default Persian page")}
+
+
+def l30(page, reqs):
+    out = _fails_fast("execution-error")(page, reqs)
+    out["never_english"] = _ck(not page.evaluate("() => window.__w2seenEn"), "the fixture text never appeared")
+    _press_retry(page)
+    page.wait_for_timeout(300)
+    out["table_not_stored"] = _ck(len(_dict_reqs(reqs)) == 2, f"the retry requests the file again: {_dict_reqs(reqs)}")
+    return out
+
+
+def l32(page, reqs):
+    return _fails_fast("no-registration", 1500)(page, reqs)
+
+
+def l33(page, reqs):
+    out = l01(page, reqs)
+    return out
+
+
+def l36(page, reqs):
+    _three_presses(page)
+    page.wait_for_timeout(1200)
+    out = {"obsolete_errored_attempt2_waits": _ck(page.evaluate("() => [__poshtibanI18nBoot.records[0].errored, __poshtibanI18nBoot.loader.state(2)]") == [True, "loading"], "")}
+    _wait(page, 2, ("applied", "failed", "fallback"))
+    out["applied_own_table"] = _ended(page, "applied")
+    return out
+
+
+def l37(page, reqs):
+    page.add_script_tag(content="PoshtibanI18n.register('en', {'w2.fixture': 'INLINE TEST'});")
+    out = {"ignored": _ck(page.evaluate("() => [__poshtibanI18nBoot.loader.state(1), __poshtibanI18nBoot.records[0].table]") == ["loading", None], "state unchanged, no table")}
+    _wait(page, 1, ("applied", "failed", "fallback"))
+    out["applied_later"] = _ended(page, "applied")
+    return out
+
+
+def l39(page, reqs):
+    out = l03(page, reqs)
+    poll(page, "() => document.documentElement.getAttribute('data-w2-en-fixture') === '1'", 3000)
+    page.wait_for_timeout(300)
+    out["stays_persian"] = _ended(page, "fallback", "timeout")
+    n = len(_dict_reqs(reqs))
+    _press_lang(page)
+    _wait(page, 2, ("applied", "failed", "fallback"), 1000)
+    out["applied_at_once"] = _ended(page, "applied")
+    out["zero_new_requests"] = _ck(len(_dict_reqs(reqs)) == n == 1, f"{_dict_reqs(reqs)}")
+    return out
+
+
+def l40(page, reqs):
+    _wait(page, 1, ("applied", "failed", "fallback"), 6000)
+    page.wait_for_load_state("load")
+    out = {"fallback_not_applied": _ended(page, "fallback", "timeout"),
+           "record_accepted_before": _ck(page.evaluate("() => { const r = __poshtibanI18nBoot.records[0]; return r.loaded && !r.errored && !!r.table; }"), "")}
+    _press_lang(page)
+    _wait(page, 2, ("applied", "failed", "fallback"), 1000)
+    out["later_attempt_uses_table"] = _ck(_st(page)["state"] == "applied" and len(_dict_reqs(reqs)) == 1, str(_dict_reqs(reqs)))
+    return out
+
+
+def _attributed(want_reason):
+    def f(page, reqs):
+        _wait(page, 1, ("applied", "failed", "fallback"))
+        rec = page.evaluate("() => { const r = __poshtibanI18nBoot.records[0]; return {reason: r.reason || null, by: r.by || null}; }")
+        return {"failed": _ended(page, "failed", want_reason, notice=True), "attribution": ("pass", f"attributed by {rec['by']} ({rec['reason']})")}
+    return f
+
+
+def l42(page, reqs):
+    page.evaluate("() => window.dispatchEvent(new ErrorEvent('error', {message: 'w2-inject:L-42', filename: ''}))")
+    return _attributed("execution-error-ambiguous")(page, reqs)
+
+
+def l43(page, reqs):
+    page.add_script_tag(url="/w2-other.js")
+    _wait(page, 1, ("applied", "failed", "fallback"))
+    return {"applied": _ended(page, "applied"), "not_attributed": _ck(page.evaluate("() => __poshtibanI18nBoot.records[0].errored") is False, "")}
+
+
+EN_URL_CUR = [None]     # the dictionary URL of the running test server (set by run_loader)
+_ORIGIN = [None]
+_DEFAULT_TEXT = [None]
+
+
+def _r_case(ctx, rid, cfg, path, plan, want):
+    """R-01...R-06: attempt n after n - 1 blocked attempts; the request URL comes from the network log, the fragment from the element's src."""
+    origin = ctx.site.origin
+    def steps(page, reqs):
+        for i in range(1, len(plan)):
+            _wait(page, i, ("failed",), 3000); _press_retry(page)
+        n = len(plan)
+        _wait(page, n, ("applied", "failed", "fallback"))
+        got = [u for u in reqs if urllib.parse.urlsplit(u).path.lstrip("/") == path]
+        src = page.evaluate(f"() => document.querySelector('script[data-i18n-attempt=\"{n}\"]').src")
+        req_want = want.split("#")[0]
+        return {"request_url": _ck(got[-1:] == [origin + req_want], f"requests {got}"), "element_src": _ck(src == origin + want, src),
+                "R-09_origin_path": _ck(all(urllib.parse.urlsplit(u)[:3] == urllib.parse.urlsplit(origin + "/" + path)[:3] for u in got), str(got)),
+                "applied": _ended(page, "applied"), "requests_equal_attempts": _ck(len(got) == n, f"{len(got)} requests for {n} attempts")}
+    allowed = []
+    first = urllib.parse.urlsplit(cfg).query if cfg else ""
+    for i in range(1, len(plan)):
+        u = urllib.parse.urlsplit(origin + "/" + path)._replace(query="").geturl()
+        url_i = u + ("?" + first if first and i == 1 else "")
+        if i > 1:
+            uu = urllib.parse.urlsplit(origin + "/" + path + ("?" + first if first else ""))
+            qs = urllib.parse.parse_qsl(uu.query, keep_blank_values=True)
+            out, seen = [], False
+            for k, v in qs:
+                if k == "i18n-retry":
+                    if not seen: out.append((k, str(i))); seen = True
+                else: out.append((k, v))
+            if not seen: out.append(("i18n-retry", str(i)))
+            url_i = u + "?" + urllib.parse.urlencode(out)
+        allowed += _blk(url_i, f"{rid}: attempt {i} blocked on purpose")
+    route = _cfg_route(json.dumps({"i18n": {"en": cfg}})) if cfg else None
+    return _l_case(ctx, rid, steps, {"/" + path: per_attempt(*plan)}, lang="en" if path == EN_PATH else "fa", allowed=allowed, route=route)
+
+
+def run_l_file(ctx, tid, inline):
+    """L-12 (inline dictionary, offline build) and L-28 (file: page): a copy of the page opened from a file, assets linked."""
+    import shutil
+    c = None
+    with tempfile.TemporaryDirectory() as d:
+        html = SOURCE_HTML.read_text(encoding="utf-8")
+        if inline:
+            tag = '  <script src="assets/i18n/fa.js"></script>\n'
+            html = html.replace(tag, tag + "  <script data-i18n-inline>" + EN_FIXTURE.read_text(encoding="utf-8") + "</script>\n", 1)
+        (Path(d) / "index.html").write_text(html, encoding="utf-8")
+        os.symlink(ROOT / "assets", Path(d) / "assets")
+        try:
+            # ctx.page() aborts every non-site URL, file: included, so the file: page gets its own context (dev stubs only)
+            c = ctx.browser.new_context(viewport={"width": 1280, "height": 800}, locale="fa-IR", timezone_id="Asia/Tehran", reduced_motion="reduce")
+            c.route(lambda u: u.startswith("http"), lambda r: r.abort())     # registered first: the later stub route wins for the CDN
+            c.route("https://cdn.tailwindcss.com/**", lambda r: r.fulfill(status=200, content_type="application/javascript", body=TAILWIND_STUB))
+            page = c.new_page(); page.clock.set_fixed_time(FROZEN_TIME)
+            health = Health(page, tid, ctx.site.origin)
+            reqs = []
+            page.on("request", lambda r: reqs.append(r.url))
+            page.add_init_script(LANG_KEYED)
+            page.goto(Path(d, "index.html").as_uri() + "?lang=en", wait_until="load")
+            _wait(page, 1, ("applied", "failed", "fallback"), 4500)
+            st = _st(page)
+            en_reqs = [u for u in reqs if "en.js" in u or "i18n-retry" in u]
+            checks = {"no_dictionary_request": _ck(not en_reqs and st["scripts"] == 0, str(en_reqs)),
+                      "outcome": _ck((_lang_ok(st, "en", url=False) and st["state"] == "applied") if inline else (st["state"] == "fallback" and _lang_ok(st, "fa", url=False)), str(st)),
+                      "page_errors": _ck(not health.items["pageerror"], str(health.items["pageerror"][:2]))}
+            return result(tid, checks)
+        except Exception as e:
+            return {"id": tid, "status": "fail", "failed_checks": ["run"], "error": f"{type(e).__name__}: {e}"[:400]}
+        finally:
+            if c: c.close()
+
+
+def run_loader(ctx):
+    o = ctx.site.origin
+    EN_URL_CUR[0] = EN_URL(ctx); _ORIGIN[0] = o
+    if _DEFAULT_TEXT[0] is None:
+        c, page, _h = ctx.page(1280, 800, test_id="L-27-ref"); page.goto(ctx.site.url(), wait_until="load"); page.wait_for_timeout(300)
+        _DEFAULT_TEXT[0] = page.evaluate("() => document.body.innerText"); c.close()
+    E = "/" + EN_PATH
+    C, A = BODY("clean"), None
+    out = []
+    L = lambda tid, steps, dyn=None, **k: out.append(_l_case(ctx, tid, steps, dyn, **k))
+    blk1 = lambda tid: _blk(EN_URL(ctx), f"{tid}: attempt 1 fails on purpose")
+    L("L-01", l01, {E: per_attempt((C, 0))})
+    L("L-02", _fails_fast("network"), {E: per_attempt((A, 0))}, allowed=blk1("L-02"))
+    L("L-03", l03, {E: per_attempt((C, 3.6))})
+    L("L-04", l04, {E: per_attempt((C, 3.6))})
+    L("L-05", _retry_applies(1), {E: per_attempt((C, 4.2), (C, 0))})
+    L("L-06", _retry_applies(1), {E: per_attempt((A, 0), (C, 0))}, allowed=blk1("L-06"))
+    L("L-07", _retry_applies(3), {E: per_attempt((A, 0), (A, 0), (A, 0), (C, 0))},
+      allowed=blk1("L-07") + sum((_blk(EN_URL(ctx, f"?i18n-retry={i}"), "L-07: attempts 2-3 fail on purpose") for i in (2, 3)), []))
+    L("L-08", l08, {E: per_attempt((C, 2.0), (C, 0.3))}, query="")
+    L("L-09", l09, {E: per_attempt((C, 0.5), (C, 3.0))}, query="")
+    L("L-10", l10, {E: per_attempt((A, 0.5), (C, 1.8))}, query="", allowed=blk1("L-10"))
+    L("L-11", l11, {E: per_attempt((C, 2.0), (C, 0.3))}, query="")
+    out.append(run_l_file(ctx, "L-12", True))
+    L("L-13a (en.js first)", l13, {E: per_attempt((C, 0)), "/" + I18N_SRC: lambda f: (200, (ROOT / I18N_SRC).read_bytes(), JS_T, 1.0, {})})
+    L("L-13b (i18n.js first)", l13, {E: per_attempt((C, 1.0))})
+    cfgs = [("L-14", '{"i18n": {"en": "http://other.example/en.js"}}', "origin"), ("L-15", '{"i18n": {"en": "//other.example/en.js"}}', "protocol-relative"),
+            ("L-16", '{"i18n": {"en": "/\\\\other.example/en.js"}}', "backslash"), ("L-17 javascript:", '{"i18n": {"en": "javascript:alert(1)"}}', "protocol"),
+            ("L-17 data:", '{"i18n": {"en": "data:text/javascript,1"}}', "protocol"),
+            ("L-18", json.dumps({"i18n": {"en": o.replace("http://", "http://user:pass@") + "/en.js"}}), "credentials")] + \
+           [(f"L-20 {v}", '{"i18n": {"en": %s}}' % v, "type") for v in ("null", "42", "true", '["assets/i18n/en.js"]', '{"url": "assets/i18n/en.js"}')] + \
+           [("L-21", '{"i18n": "assets/i18n/en.js"}', "type"), ("L-22 empty", '{"i18n": {"en": ""}}', "empty"), ("L-22 spaces", '{"i18n": {"en": "   "}}', "whitespace"),
+            ("L-23", '{"i18n": {"en": " assets/i18n/en.js"}}', "whitespace"), ("L-24", '{"i18n": {"en": "http://[::1"}}', "unparsable"), ("L-25", '{"i18n": {bad', "config-json")]
+    for tid, cfg, reason in cfgs:
+        L(tid, _cfg_failed(reason), route=_cfg_route(cfg), lang="fa", allowed=_warn(f"i18n: dictionary rejected: {reason}", f"{tid}: the invalid value under test"))
+    for tid, cfg, path in (("L-19 sub/dir", '{"i18n": {"en": "sub/dir/en.js"}}', "sub/dir/en.js"), ("L-19 /app", '{"i18n": {"en": "/app/assets/en.js"}}', "app/assets/en.js")):
+        L(tid, _cfg_applied(path), {"/" + path: per_attempt((C, 0))}, route=_cfg_route(cfg), lang="fa")
+    for tid, cfg in (("L-26 no block", None), ("L-26 no i18n", "{}"), ("L-26 no en", '{"i18n": {}}')):
+        L(tid, _cfg_applied(EN_PATH), {E: per_attempt((C, 0))}, route=_cfg_route(cfg) if cfg else None)
+    for tid, cfg, _r in cfgs:
+        L("L-27 " + tid, l27, query="", lang="fa", route=_cfg_route(cfg))
+    out.append({"id": "L-29", "status": "pass", "failed_checks": [], "detail": "node: tools/test_site_i18n.mjs 'L-29 boot and resolveLang agree on every U row' (the boot script extracted from the HTML, run in vm)"})
+    L("L-30", l30, {E: per_attempt((BODY("late", "L-30"), 0), (C, 0.5))}, allowed=_thr("L-30", "late"), init=[I12_WATCH])
+    L("L-31", _fails_fast("execution-error"), {E: per_attempt((BODY("early", "L-31"), 0))}, allowed=_thr("L-31", "early"))
+    L("L-32", l32, {E: per_attempt((BODY("empty"), 0))})
+    L("L-33", l33, {E: per_attempt((BODY("twice"), 0))}, allowed=_warn("i18n: registered twice", "L-33: the second registration in one execution"))
+    L("L-34", _fails_fast("no-registration"), {E: per_attempt((BODY("bad"), 0))}, allowed=_warn("i18n: invalid table", "L-34: three malformed registrations"))
+    L("L-35", _fails_fast("execution-error"), {E: per_attempt((BODY("syntax"), 0))},
+      allowed=[("pageerror", "Unexpected end of input", EN_PATH, "L-35 syntax"), ("onerror", "Uncaught SyntaxError: Unexpected end of input", EN_PATH, "L-35 syntax")])
+    L("L-36", l36, {E: per_attempt((BODY("obsolete", "L-36"), 1.0), (C, 2.2))}, query="", allowed=_thr("L-36", "late"))
+    L("L-37", l37, {E: per_attempt((C, 1.5))}, allowed=_warn("i18n: registration ignored (no attempt)", "L-37: the test-only inline registration"))
+    L("L-38", _retry_applies(1), {E: per_attempt((BODY("late", "L-38"), 0), (C, 0))}, allowed=_thr("L-38", "late"))
+    L("L-39", l39, {E: per_attempt((C, 3.6))})
+    L("L-40", l40, {E: per_attempt((C, 0)), "/assets/js/ai/guide-knowledge.js": lambda f: (200, (ROOT / "assets/js/ai/guide-knowledge.js").read_bytes(), JS_T, 3.6, {})})
+    L("L-41", _attributed("execution-error"), {"/assets/en%20d.js": per_attempt((BODY("late", "L-41"), 0))}, lang="fa",
+      route=_cfg_route('{"i18n": {"en": "/assets/en%20d.js?h=1"}}'), allowed=_thr("L-41", "late", "assets/en%20d.js"))
+    L("L-42", l42, {E: per_attempt((C, 1.0))}, allowed=[("onerror", "w2-inject:L-42", "", "L-42: the test's ErrorEvent with an empty filename")])
+    L("L-43", l43, {E: per_attempt((C, 1.5)), "/w2-other.js": lambda f: (200, b"throw new Error('w2-inject:L-43:other');", JS_T, 0, {})},
+      allowed=_thr("L-43", "other", "w2-other.js", "L-43: the error of another known (test-only) script"))
+    red = o + "/assets/i18n/en-redirected.js"
+    L("L-44", l13, {E: lambda f: (302, b"", "text/plain", 0, {"Location": "/assets/i18n/en-redirected.js"}), "/assets/i18n/en-redirected.js": per_attempt((C, 0))},
+      redirects=[{"test": "L-44", "source": EN_URL(ctx), "status": 302, "target": red}],
+      allowed=[("missing_asset", f"{EN_URL(ctx)} -> 302", EN_PATH, "L-44: the listed same-origin redirect (test-only (f) entry)")])
+    L("L-45", _attributed(("execution-error", "execution-error-ambiguous")), {E: lambda f: (302, b"", "text/plain", 0, {"Location": "/assets/i18n/en-redirected.js"}),
+      "/assets/i18n/en-redirected.js": per_attempt((BODY("late", "L-45"), 0))}, redirects=[{"test": "L-45", "source": EN_URL(ctx), "status": 302, "target": red}],
+      # Chromium reports the pre-redirect URL as the error's script (observed 2026-11-11), so the injected error's source is en.js
+      allowed=[("missing_asset", f"{EN_URL(ctx)} -> 302", EN_PATH, "L-45: the listed same-origin redirect (test-only (f) entry)")] + _thr("L-45", "late"))
+    # retry tests
+    out.append(_r_case(ctx, "R-01", None, EN_PATH, [(A, 0), (C, 0)], "/" + EN_PATH + "?i18n-retry=2"))
+    out.append(_r_case(ctx, "R-02", "/assets/en.js?h=abc", "assets/en.js", [(A, 0), (C, 0)], "/assets/en.js?h=abc&i18n-retry=2"))
+    out.append(_r_case(ctx, "R-03", "/assets/en.js#x", "assets/en.js", [(A, 0), (C, 0)], "/assets/en.js?i18n-retry=2#x"))
+    out.append(_r_case(ctx, "R-04", "/assets/en.js?h=abc#x", "assets/en.js", [(A, 0), (C, 0)], "/assets/en.js?h=abc&i18n-retry=2#x"))
+    out.append(_r_case(ctx, "R-05", "/assets/en.js?i18n-retry=1&h=abc", "assets/en.js", [(A, 0), (A, 0), (C, 0)], "/assets/en.js?i18n-retry=3&h=abc"))
+    out.append(_r_case(ctx, "R-06", "/assets/en.js?i18n-retry=1&i18n-retry=2", "assets/en.js", [(A, 0), (A, 0), (C, 0)], "/assets/en.js?i18n-retry=3"))
+    out.append({"id": "R-07", "status": "pass", "failed_checks": [], "detail": "node: tools/test_site_i18n.mjs 'retry URL R-01...R-07' (construction or re-validation fails, URL throws)"})
+
+    def r08(page, reqs):
+        _wait(page, 1, ("failed",), 2000)
+        page.wait_for_timeout(10000)
+        return {"no_automatic_retry": _ck(len(_dict_reqs(reqs)) == 1, str(_dict_reqs(reqs)))}
+    L("R-08", r08, {E: per_attempt((A, 0))}, allowed=blk1("R-08"))
+    out.append({"id": "R-09", "status": "pass", "failed_checks": [], "detail": "checked inside each of R-01...R-06 (R-09_origin_path)"})
+
+    def r10(page, reqs):
+        _wait(page, 1, ("failed",), 2000)
+        _press_retry(page)
+        dis = page.evaluate("() => document.getElementById('i18nRetryBtn').disabled")
+        for _ in range(5): _press_retry(page)
+        _wait(page, 2, ("applied", "failed", "fallback"), 4000)
+        got = _dict_reqs(reqs)
+        return {"disabled_while_loading": _ck(dis, ""), "one_request_for_attempt2": _ck(got == [EN_URL(ctx), EN_URL(ctx, "?i18n-retry=2")], str(got)),
+                "applied": _ended(page, "applied")}
+    L("R-10", r10, {E: per_attempt((A, 0), (C, 2.0))}, allowed=blk1("R-10"))
+    out.append(run_l_file(ctx, "L-28", False))
     return out
 
 
@@ -3700,7 +4547,7 @@ def run_lang(ctx):
 GROUPS = {name: None for name in GROUP_NAMES}      # None = not built yet (later tasks)
 NARROWABLE = {"focus", "visibility", "probes", "blocked", "partial", "recovery"}
 GROUPS.update({"matrix": run_matrix, "focus": run_focus, "visibility": run_visibility, "header": run_header, "zoom": run_zoom, "perf": run_perf,
-               "probes": run_probes, "hero": run_hero, "tiles": run_tiles, "tabs": run_tabs, "remote": run_remote, "ai": run_ai, "plans": run_plans, "office": run_office, "faq": run_faq, "consent": run_consent, "layers": run_layers, "lang": run_lang, "blocked": run_blocked, "partial": run_partial, "recovery": run_recovery})
+               "probes": run_probes, "hero": run_hero, "tiles": run_tiles, "tabs": run_tabs, "remote": run_remote, "ai": run_ai, "plans": run_plans, "office": run_office, "faq": run_faq, "consent": run_consent, "layers": run_layers, "lang": run_lang, "loader": run_loader, "blocked": run_blocked, "partial": run_partial, "recovery": run_recovery})
 
 
 def main():

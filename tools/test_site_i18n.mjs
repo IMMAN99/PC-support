@@ -34,13 +34,50 @@ class El {
   set outerHTML(v) { this.spy.push('outerHTML'); }
   insertAdjacentHTML() { this.spy.push('insertAdjacentHTML'); }
   click() { for (const f of this.listeners.click || []) f({ type: 'click', currentTarget: this }); }
+  appendChild(c) { (this.children ||= []).push(c); c.parent = this; return c; }
+  get classList() {
+    const set = () => new Set((this.attrs.class || '').split(/\s+/).filter(Boolean));
+    const save = (s) => { this.attrs.class = [...s].join(' '); };
+    return {
+      add: (c) => { const s = set(); s.add(c); save(s); }, remove: (c) => { const s = set(); s.delete(c); save(s); },
+      contains: (c) => set().has(c), toggle: (c, f) => { const s = set(); if (f === undefined ? !s.has(c) : f) s.add(c); else s.delete(c); save(s); },
+    };
+  }
+}
+
+/** The inline boot script (designStep4ThemeBoot), extracted from the HTML (task 16: stub, loader, records, language choice). */
+export const BOOT = fs.readFileSync(path.join(root, 'پشتیبان_رایانه.html'), 'utf8').match(/<script id="designStep4ThemeBoot">([\s\S]*?)<\/script>/)[1];
+
+/** Fake timers: setTimeout never fires on its own; tick() fires every pending callback (in order), as if 3 s passed. */
+function fakeTimers() {
+  let n = 0;
+  const pending = new Map();
+  return {
+    setTimeout: (f, ms) => { pending.set(++n, [f, ms]); return n; },
+    clearTimeout: (id) => { pending.delete(id); },
+    pending,
+    tick() { for (const [id, [f]] of [...pending]) { pending.delete(id); f(); } },
+  };
+}
+
+/** A fake localStorage; `throwGet` / `throwSet` make getItem / setItem throw (U-23, U-24). */
+function fakeStorage(init = {}, { throwGet = false, throwSet = false } = {}) {
+  const m = new Map(Object.entries(init));
+  return {
+    m,
+    getItem(k) { if (throwGet) throw new Error('test: getItem'); return m.has(k) ? m.get(k) : null; },
+    setItem(k, v) { if (throwSet) throw new Error('test: setItem'); m.set(k, String(v)); },
+    removeItem(k) { m.delete(k); },
+  };
 }
 
 /**
- * A fresh page: `stub` is put at window.PoshtibanI18n before i18n.js runs; `build(make)` adds keyed elements; `fail` names the
- * stage-3 injections (replaceState, popstate, bind, enable). Returns the fakes plus run() to execute i18n.js (or fa.js) again.
+ * A fresh page: the boot script runs first (boot: false skips it), then `stub` (if given) replaces window.PoshtibanI18n, then i18n.js.
+ * `build(make)` adds keyed elements; `fail` names the stage-3 injections (replaceState, popstate, bind, enable); `config` is the
+ * poshtiban-config block text (undefined = no block); `storage` seeds localStorage. Returns the fakes plus run() to execute i18n.js
+ * (or fa.js) again, tick() for the timers, and en(table) for an accepted inline English registration (the offline build's path).
  */
-export function loadI18n({ search = '', hash = '', stub, build, fail = {}, run = true } = {}) {
+export function loadI18n({ search = '', hash = '', origin = 'http://localhost', stub, build, fail = {}, run = true, boot = true, config, storage = {}, storageFail = {}, readyState = 'complete' } = {}) {
   const spy = [], logs = [], events = [];
   const make = (tag, attrs, text, parent) => new El(tag, attrs, text, parent, spy);
   const els = build ? build(make) : [];
@@ -50,34 +87,50 @@ export function loadI18n({ search = '', hash = '', stub, build, fail = {}, run =
   if (fail.bind) for (const b of Object.values(buttons)) b.addEventListener = () => { throw new Error('test: bind'); };
   if (fail.enable) for (const b of Object.values(buttons)) b.removeAttribute = () => { throw new Error('test: enable'); };
   const documentElement = make('html', { lang: 'fa', dir: 'rtl' });
+  const head = make('head'), body = make('body');
+  const cfg = config === undefined ? null : make('script', { id: 'poshtiban-config', type: 'application/json' }, config);
+  const docListeners = {};
   const document = {
-    documentElement, readyState: 'complete', currentScript: null, title: 'عنوان صفحه',
-    querySelectorAll: (sel) => (sel.includes('data-i18n') ? els.filter((e) => e.hasAttribute('data-i18n') || e.hasAttribute('data-i18n-attr')) : []),
+    documentElement, head, body, readyState, currentScript: null, title: 'عنوان صفحه',
+    querySelectorAll: (sel) => (sel.includes('data-i18n') ? els.filter((e) => e.hasAttribute('data-i18n') || e.hasAttribute('data-i18n-attr'))
+      : sel === 'script[src]' ? (head.children || []).filter((e) => e.src) : []),
     querySelector: (sel) => ({ 'meta[property="og:locale"]': og, 'meta[name="description"]': desc })[sel] || null,
-    getElementById: (id) => buttons[id] || null,
-    addEventListener() {},
+    getElementById: (id) => buttons[id] || (id === 'poshtiban-config' ? cfg : null),
+    createElement: (tag) => make(tag),
+    addEventListener(type, fn) { (docListeners[type] ||= []).push(fn); },
   };
   const location = {};
-  const setHref = (u) => { const x = new URL(u, location.href || 'http://localhost/'); Object.assign(location, { href: x.href, origin: x.origin, search: x.search, hash: x.hash, pathname: x.pathname }); };
-  setHref('http://localhost/' + search + hash);
+  const setHref = (u) => { const x = new URL(u, location.href || origin + '/'); Object.assign(location, { href: x.href, origin: x.origin, protocol: x.protocol, search: x.search, hash: x.hash, pathname: x.pathname }); };
+  setHref(origin + '/' + search + hash);
   const history = { state: null, urls: [], replaceState(s, t, u) { if (fail.replaceState) throw new Error('test: replaceState'); this.urls.push(u); setHref(u); } };
   const listeners = {};
+  const timers = fakeTimers();
+  const localStorage = fakeStorage(storage, storageFail);
   const window = {
-    location, document, history, listeners, events, scrollBy() {},
+    location, document, history, listeners, events, localStorage, scrollBy() {},
+    matchMedia: () => ({ matches: false }),
     addEventListener(type, fn) { if (fail.popstate && type === 'popstate') throw new Error('test: popstate'); (listeners[type] ||= []).push(fn); },
     dispatchEvent(e) { events.push(e); return true; },
   };
-  if (stub !== undefined) window.PoshtibanI18n = stub;
   window.window = window;
   const con = {};
   for (const k of ['log', 'info', 'warn', 'error', 'debug']) con[k] = (...a) => logs.push([k, a.map(String).join(' ')]);
   class CustomEvent { constructor(type, init = {}) { this.type = type; this.detail = init.detail; } }
-  const context = vm.createContext({ window, document, location, history, console: con, URL, URLSearchParams, CustomEvent, setTimeout, clearTimeout });
+  const context = vm.createContext({ window, document, location, history, localStorage, console: con, URL, URLSearchParams, CustomEvent,
+    setTimeout: timers.setTimeout, clearTimeout: timers.clearTimeout, matchMedia: window.matchMedia });
+  if (boot) vm.runInContext(BOOT, context, { filename: 'boot.js' });
+  if (stub !== undefined) window.PoshtibanI18n = stub;
   const exec = (file = I18N) => vm.runInContext(fs.readFileSync(file, 'utf8'), context, { filename: file });   // throws ENOENT before task 15
   if (run) exec();
   const of = (kind) => logs.filter(([k]) => k === kind).map(([, m]) => m);
-  return { window, document, location, history, els, og, desc, buttons, spy, logs, of, run: exec, I: () => window.PoshtibanI18n };
+  const ready = () => { document.readyState = 'interactive'; for (const f of docListeners.DOMContentLoaded || []) f({ type: 'DOMContentLoaded' }); };
+  const inline = make('script', { 'data-i18n-inline': '' });
+  const en = (table) => { document.currentScript = inline; try { window.PoshtibanI18n.register('en', table); } finally { document.currentScript = null; } };
+  return { window, document, location, history, els, og, desc, buttons, spy, logs, of, timers, localStorage, head, body, ready, en,
+    context, run: exec, tick: () => timers.tick(), B: () => window.__poshtibanI18nBoot, I: () => window.PoshtibanI18n };
 }
+
+const flush = () => new Promise((r) => setImmediate(r));
 
 const noise = (of) => ({ warn: of('warn'), error: of('error') });
 
@@ -90,7 +143,7 @@ test('t falls back to fa then empty, never key', () => {
   const p = loadI18n();
   const I = p.I();
   I.register('fa', { a: 'الف', only_fa: 'سلام {name}', n: '{n} مورد' });
-  I.register('en', { a: 'A' });
+  p.en({ a: 'A' });
   assert.equal(I.shown(), 'fa');
   assert.equal(I.t('a'), 'الف');
   assert.equal(I.t('n', { n: 3 }), '3 مورد');
@@ -117,7 +170,7 @@ test('register drains stub queue', () => {
   assert.notEqual(I, stub);
   assert.equal(I.t('a'), 'الف');
   I.apply('en');
-  assert.equal(I.t('a'), 'A');
+  assert.equal(I.t('a'), 'الف', "a queued 'en' entry is not a table: English is accepted only through its element record (5.7)");
   assert.equal(q.length, 2, 'the stub queue is read as a copy, never changed');
   assert.deepEqual(noise(p.of), { warn: [], error: [] });
   assert.equal(p.of('info').length, 0, 'drained once, no replacement');
@@ -139,7 +192,7 @@ const EN = { 'hero.title': 'Title', 'hero.ph': 'Write', 'hero.label': 'Question'
 test('apply skips data-i18n-skip subtrees', () => {
   const p = loadI18n({ build: page });
   const I = p.I();
-  I.register('en', EN);
+  p.en(EN);
   const [h1, input, answer, deep, noEn] = p.els;
   I.apply('en');
   assert.equal(h1.textContent, 'Title');
@@ -164,7 +217,7 @@ test('apply skips data-i18n-skip subtrees', () => {
 
 test('apply uses no innerHTML', () => {
   const p = loadI18n({ build: page });
-  p.I().register('en', { ...EN, 'hero.title': '<img src=x onerror=alert(1)>' });
+  p.en({ ...EN, 'hero.title': '<img src=x onerror=alert(1)>' });
   p.I().apply('en');
   p.I().apply('fa');
   p.I().apply('en');
@@ -243,14 +296,12 @@ test('I-03 stage 1 throws: stub unchanged, init failed once, queue intact', () =
 
 test('I-04 one queued table throws while being read', () => {
   const bad = { get a() { throw new Error('test: getter'); } };
-  const stub = { _stub: true, _q: [{ lang: 'fa', table: bad }, { lang: 'en', table: { a: 'A' } }, { lang: 'fa', table: { b: 'ب' } }] };
+  const stub = { _stub: true, _q: [{ lang: 'fa', table: bad }, { lang: 'fa', table: { a: 'ا' } }, { lang: 'fa', table: { b: 'ب' } }] };
   const p = loadI18n({ stub });
   const I = p.I();
   assert.equal(I._engine, true);
   assert.deepEqual(p.of('warn'), ['i18n: invalid table'], 'the bad table is skipped with one warning');
   assert.equal(I.t('b'), 'ب', 'the other tables are kept');
-  I.apply('en');
-  assert.equal(I.t('a'), 'A');
   assert.deepEqual(p.of('error'), []);
 });
 
@@ -265,10 +316,9 @@ test('I-05 normal start', () => {
   assert.equal(p.window.listeners.popstate.length, 1);
   for (const b of Object.values(p.buttons)) {
     assert.equal(b.listeners.click.length, 1, 'bound with addEventListener, once');
-    assert.ok(b.hasAttribute('disabled'), 'no English table yet: the button stays disabled');
+    assert.ok(!b.hasAttribute('disabled'), 'enabled after a working bind (5.7 enable step; the loader handles a missing dictionary)');
   }
-  I.register('en', EN);
-  for (const b of Object.values(p.buttons)) assert.ok(!b.hasAttribute('disabled'), 'enabled once English exists');
+  p.en(EN);
   p.buttons.langToggleBtn.click();
   assert.equal(I.shown(), 'en');
   assert.equal(p.location.search, '?lang=en');
@@ -279,7 +329,7 @@ test('I-05 normal start', () => {
 
 test('U-08 switch to Persian keeps other parameters and the hash', () => {
   const p = loadI18n({ search: '?q=1&lang=en', hash: '#faq' });
-  p.I().register('en', { a: 'A' });
+  p.en({ a: 'A' });
   p.I().apply('en');
   p.buttons.langToggleBtn.click();
   assert.equal(p.I().shown(), 'fa');
@@ -288,7 +338,7 @@ test('U-08 switch to Persian keeps other parameters and the hash', () => {
 
 test('popstate re-applies the language of the new URL', () => {
   const p = loadI18n();
-  p.I().register('en', { a: 'A' });
+  p.en({ a: 'A' });
   Object.assign(p.location, { search: '?lang=en' });
   p.window.listeners.popstate[0]({ type: 'popstate' });
   assert.equal(p.I().shown(), 'en');
@@ -359,7 +409,6 @@ test('I-13 the final assignment throws: the stub stays', () => {
 });
 
 test('stage 3 steps are isolated (I-14, I-18, I-19, I-20, I-21 unit form)', async (t) => {
-  const en = { _stub: true, _q: [{ lang: 'en', table: { a: 'A' } }] };
   const cases = [
     ['I-14', { replaceState: true }, ['i18n: normalise failed'], true],
     ['I-18', { popstate: true }, ['i18n: popstate failed'], true],
@@ -369,7 +418,8 @@ test('stage 3 steps are isolated (I-14, I-18, I-19, I-20, I-21 unit form)', asyn
   ];
   for (const [id, fail, errors, enabled] of cases) {
     await t.test(id, () => {
-      const p = loadI18n({ search: '?lang=de', stub: en, fail });
+      const p = loadI18n({ search: '?lang=de', fail });
+      p.en({ a: 'A' });
       assert.equal(p.I()._engine, true, 'engine installed');
       assert.deepEqual(p.of('error'), errors);
       for (const b of Object.values(p.buttons)) assert.equal(!b.hasAttribute('disabled'), enabled);
@@ -381,14 +431,14 @@ test('stage 3 steps are isolated (I-14, I-18, I-19, I-20, I-21 unit form)', asyn
 test('apply switches title and meta description (5.6, 11)', () => {
   const p = loadI18n();
   const I = p.I();
-  I.register('en', { 'meta.title': 'Poshtiban PC', 'meta.description': 'Computer help' });
+  p.en({ 'meta.title': 'Poshtiban PC', 'meta.description': 'Computer help' });
   I.apply('en');
   assert.equal(p.document.title, 'Poshtiban PC');
   assert.equal(p.desc.getAttribute('content'), 'Computer help');
   I.apply('fa');
   assert.equal(p.document.title, 'عنوان صفحه', 'the Persian original comes back');
   assert.equal(p.desc.getAttribute('content'), 'توضیح صفحه');
-  I.register('en', { 'meta.title': 'Only title' });
+  p.en({ 'meta.title': 'Only title' });
   I.apply('en');
   assert.equal(p.document.title, 'Only title');
   assert.equal(p.desc.getAttribute('content'), 'توضیح صفحه', 'a missing en key falls back to Persian');
@@ -398,7 +448,7 @@ test('apply switches title and meta description (5.6, 11)', () => {
 test('data-i18n-attr writes only allowed attributes', () => {
   const p = loadI18n({ build: (make) => [make('a', { 'data-i18n-attr': 'href:k.href; onclick:k.on; title:k.title', href: '#x', onclick: '', title: 'عنوان' })] });
   const I = p.I();
-  I.register('en', { 'k.href': 'javascript:alert(1)', 'k.on': 'alert(1)', 'k.title': 'Title' });
+  p.en({ 'k.href': 'javascript:alert(1)', 'k.on': 'alert(1)', 'k.title': 'Title' });
   I.apply('en');
   const [a] = p.els;
   assert.equal(a.getAttribute('href'), '#x');
@@ -409,23 +459,397 @@ test('data-i18n-attr writes only allowed attributes', () => {
   assert.deepEqual(p.of('warn'), ['i18n: attribute not allowed href', 'i18n: attribute not allowed onclick'], 'one warning per attribute name');
 });
 
-test("register('en') records document.currentScript", () => {
-  const p = loadI18n();
-  const I = p.I();
-  const script = { src: 'assets/i18n/en.js' };
-  p.document.currentScript = script;
-  I.register('en', { a: 'A' });
-  assert.equal(I._enScript(), script);
-  p.document.currentScript = null;
-  I.register('fa', { a: 'ا' });
-  assert.equal(I._enScript(), script, "only 'en' registrations are recorded");
-  const q = loadI18n({ stub: { _stub: true, _q: [{ lang: 'en', table: { a: 'A' }, script }] } });
-  assert.equal(q.I()._enScript(), script, 'adopted from the stub queue entry');
-});
-
 test('a throwing _engine getter ends as init failed, not a page error', () => {
   const stub = { _stub: true, _q: [], get _engine() { throw new Error('test: _engine'); } };
   const p = loadI18n({ stub });
   assert.equal(p.I(), stub);
   assert.deepEqual(p.of('error'), ['i18n: init failed']);
+});
+
+// ------------------------------------------------------------------------------------------------ task 16: boot stub, loader, retry
+const ORIGIN = 'http://localhost';
+const DEF = ORIGIN + '/assets/i18n/en.js';
+const boot = (o) => loadI18n({ run: false, ...o });
+
+test('readDictConfig: absent, malformed and accepted config (L-20...L-26)', () => {
+  const B = boot().B();
+  const doc = (txt) => ({ getElementById: (id) => (id === 'poshtiban-config' && txt !== undefined ? { textContent: txt } : null) });
+  const def = { ok: true, value: 'assets/i18n/en.js' };
+  assert.deepEqual({ ...B.readDictConfig(doc(undefined)) }, def, 'L-26 no block');
+  assert.deepEqual({ ...B.readDictConfig(doc('{}')) }, def, 'L-26 block without i18n');
+  assert.deepEqual({ ...B.readDictConfig(doc('{"i18n": {}}')) }, def, 'L-26 i18n without en');
+  assert.deepEqual({ ...B.readDictConfig(doc('{"i18n": {"en": "sub/dir/en.js"}}')) }, { ok: true, value: 'sub/dir/en.js' });
+  assert.deepEqual({ ...B.readDictConfig(doc('{"i18n": {"en": " x"}}')) }, { ok: true, value: ' x' }, 'the raw string; whitespace is the validator\'s job');
+  assert.deepEqual({ ...B.readDictConfig(doc('{bad json')) }, { ok: false, reason: 'config-json' }, 'L-25');
+  for (const en of ['null', '42', 'true', '["assets/i18n/en.js"]', '{"url": "assets/i18n/en.js"}']) {
+    assert.deepEqual({ ...B.readDictConfig(doc(`{"i18n": {"en": ${en}}}`)) }, { ok: false, reason: 'type' }, `L-20 en: ${en}`);
+  }
+  for (const i18n of ['"assets/i18n/en.js"', 'null', '[]', '42']) {
+    assert.deepEqual({ ...B.readDictConfig(doc(`{"i18n": ${i18n}}`)) }, { ok: false, reason: 'type' }, `L-21 i18n: ${i18n}`);
+  }
+});
+
+test('validateDictUrl: every rejection reason in order, never throws (L-14...L-24, L-19, L-26)', () => {
+  const B = boot().B();
+  const href = ORIGIN + '/app/page.html?x=1#h';
+  const bad = [
+    [null, 'type'], [42, 'type'], [true, 'type'], [['a'], 'type'], [{ url: 'a' }, 'type'], [undefined, 'type'],
+    ['', 'empty'], ['   ', 'whitespace'], [' assets/i18n/en.js', 'whitespace'], ['assets/i18n/en.js\n', 'whitespace'],
+    ['//other.example/en.js', 'protocol-relative'], ['//localhost/en.js', 'protocol-relative'], ['/\\other.example/en.js', 'backslash'],
+    ['a\u0001b.js', 'control'], ['a\u007fb.js', 'control'], ['http://[::1', 'unparsable'],
+    ['javascript:alert(1)', 'protocol'], ['data:text/javascript,1', 'protocol'],
+    ['http://user:pass@localhost/en.js', 'credentials'], ['http://other.example/en.js', 'origin'], ['https://localhost/en.js', 'origin'],
+  ];
+  for (const [v, reason] of bad) assert.deepEqual({ ...B.validateDictUrl(v, href) }, { ok: false, reason }, JSON.stringify(v));
+  assert.deepEqual({ ...B.validateDictUrl('assets/i18n/en.js', 'file:///x/index.html') }, { ok: false, reason: 'protocol' }, 'file: page');
+  assert.deepEqual({ ...B.validateDictUrl('assets/i18n/en.js', 'about:blank') }, { ok: false, reason: 'unparsable' }, 'a relative URL on about:blank does not resolve');
+  assert.deepEqual({ ...B.validateDictUrl('assets/i18n/en.js', 'not a url') }, { ok: false, reason: 'unparsable' }, 'a bad base never throws');
+  const ok = [['sub/dir/en.js', ORIGIN + '/app/sub/dir/en.js'], ['/app/assets/en.js', ORIGIN + '/app/assets/en.js'],
+    ['assets/i18n/en.js', ORIGIN + '/app/assets/i18n/en.js'], ['/assets/en.js?h=abc#x', ORIGIN + '/assets/en.js?h=abc#x'],
+    [ORIGIN + '/en.js', ORIGIN + '/en.js'], ['/assets/en%20d.js?h=1', ORIGIN + '/assets/en%20d.js?h=1']];
+  for (const [v, url] of ok) assert.deepEqual({ ...B.validateDictUrl(v, href) }, { ok: true, url }, `L-19 ${v}`);
+});
+
+test('retry URL R-01...R-07', () => {
+  const B = boot().B();
+  const href = ORIGIN + '/';
+  const r = (v, id) => B.retryUrl(B.validateDictUrl(v, href).url, id, href);
+  assert.deepEqual({ ...r('assets/i18n/en.js', 2) }, { ok: true, url: ORIGIN + '/assets/i18n/en.js?i18n-retry=2' }, 'R-01');
+  assert.deepEqual({ ...r('/assets/en.js?h=abc', 2) }, { ok: true, url: ORIGIN + '/assets/en.js?h=abc&i18n-retry=2' }, 'R-02');
+  assert.deepEqual({ ...r('/assets/en.js#x', 2) }, { ok: true, url: ORIGIN + '/assets/en.js?i18n-retry=2#x' }, 'R-03');
+  assert.deepEqual({ ...r('/assets/en.js?h=abc#x', 2) }, { ok: true, url: ORIGIN + '/assets/en.js?h=abc&i18n-retry=2#x' }, 'R-04');
+  assert.deepEqual({ ...r('/assets/en.js?i18n-retry=1&h=abc', 3) }, { ok: true, url: ORIGIN + '/assets/en.js?i18n-retry=3&h=abc' }, 'R-05');
+  assert.deepEqual({ ...r('/assets/en.js?i18n-retry=1&i18n-retry=2', 3) }, { ok: true, url: ORIGIN + '/assets/en.js?i18n-retry=3' }, 'R-06');
+  for (const u of [r('/assets/en.js?h=abc#x', 2), r('assets/i18n/en.js', 2)]) {   // R-09 (unit form): same origin and path
+    assert.equal(new URL(u.url).origin, ORIGIN);
+  }
+  // R-07: construction or re-validation fails, or URL throws
+  assert.deepEqual({ ...B.retryUrl('not a url', 2, href) }, { ok: false, reason: 'unparsable' });
+  assert.deepEqual({ ...B.retryUrl('http://other.example/en.js', 2, href) }, { ok: false, reason: 'unparsable' }, 're-validation fails');
+  assert.deepEqual({ ...B.retryUrl(null, 2, href) }, { ok: false, reason: 'unparsable' });
+  const p = boot();
+  p.context.URL = function () { throw new Error('test: URL'); };
+  assert.deepEqual({ ...p.B().retryUrl(ORIGIN + '/assets/i18n/en.js', 2, href) }, { ok: false, reason: 'unparsable' }, 'URL throws');
+});
+
+/** A fake loader environment (spec 5.7 state machine), with a DOM-ready promise the test resolves. */
+function env({ config, href = ORIGIN + '/' } = {}) {
+  const t = fakeTimers(), log = [], inserted = [];
+  let ready;
+  const readyP = new Promise((r) => { ready = r; });
+  const doc = { getElementById: (id) => (id === 'poshtiban-config' && config !== undefined ? { textContent: config } : null) };
+  const e = { doc, href: () => href, setTimeout: t.setTimeout, clearTimeout: t.clearTimeout, domReady: () => readyP,
+    insertScript: (url, id) => inserted.push({ url, id }),
+    onApply: (table, id) => log.push(['applied', id, table]), onFallback: (reason, state, id) => log.push([state, id, reason]) };
+  return { e, t, log, inserted, ready };
+}
+const loader = (o) => { const x = env(o); const p = boot(); x.L = p.B()._createLoader(x.e); x.p = p; return x; };
+const rec = (id, o = {}) => ({ id, table: null, errored: false, loaded: false, ...o });
+const T = { a: 'A' };
+
+test('loader L-01 normal load, timer first, then insert', async () => {
+  const x = loader();
+  const id = x.L.start();
+  assert.equal(id, 1);
+  assert.equal(x.t.pending.size, 1, 'the 3 s timer is registered');
+  assert.deepEqual(x.inserted, [{ url: DEF, id: 1 }], 'attempt 1 carries no i18n-retry');
+  assert.equal(x.L.state(1), 'loading');
+  x.L.loaded(rec(1, { table: T }));
+  await flush();
+  assert.equal(x.L.state(1), 'loading', 'waits for the DOM');
+  x.ready(); await flush();
+  assert.equal(x.L.state(1), 'applied');
+  assert.deepEqual(x.log, [['applied', 1, T]]);
+  assert.equal(x.t.pending.size, 0, 'timer cancelled');
+});
+
+test('loader L-02 onerror, L-03 time-out, L-04 late response', async () => {
+  const a = loader(); a.ready(); a.L.start(); a.L.failed(rec(1));
+  assert.deepEqual(a.log, [['failed', 1, 'network']]);
+  assert.equal(a.t.pending.size, 0);
+  const b = loader(); b.ready(); b.L.start(); b.t.tick();
+  assert.deepEqual(b.log, [['fallback', 1, 'timeout']]);
+  b.L.loaded(rec(1, { table: T })); await flush();
+  assert.equal(b.L.state(1), 'fallback', 'L-04: a late response changes nothing on screen');
+  assert.equal(b.log.length, 1);
+});
+
+test('loader L-05/L-06/L-07 retries; L-38 retry URL', async () => {
+  const x = loader(); x.ready();
+  x.L.start(); x.t.tick();                                  // fallback
+  assert.equal(x.L.retry(), 2);
+  x.L.failed(rec(2));                                       // L-06 style failure
+  assert.equal(x.L.retry(), 3);
+  x.L.loaded(rec(3));                                       // no registration
+  assert.equal(x.L.retry(), 4);
+  x.L.loaded(rec(4, { table: T })); await flush();
+  assert.deepEqual(x.log.map((l) => l.slice(0, 3).map(String)), [['fallback', '1', 'timeout'], ['failed', '2', 'network'], ['failed', '3', 'no-registration'], ['applied', '4', '[object Object]']]);
+  assert.deepEqual(x.inserted.map((i) => i.url), [DEF, DEF + '?i18n-retry=2', DEF + '?i18n-retry=3', DEF + '?i18n-retry=4']);
+});
+
+test('loader L-08...L-11 overlapping and obsolete attempts', async () => {
+  const x = loader(); x.ready();
+  x.L.start(); x.L.retry();                                 // L-08: retry while attempt 1 is loading
+  assert.equal(x.L.state(1), 'obsolete');
+  assert.equal(x.t.pending.size, 1, 'the obsolete timer is cancelled');
+  x.L.failed(rec(1));                                       // L-10: obsolete error ignored
+  x.L.loaded(rec(1, { errored: true, reason: 'execution-error', table: T }));
+  assert.equal(x.L.state(2), 'loading');
+  x.L.loaded(rec(1, { table: T })); await flush();         // L-09: an obsolete clean element completes the current attempt
+  assert.equal(x.L.state(2), 'applied');
+  x.L.loaded(rec(2, { table: { a: 'late' } })); x.L.failed(rec(2)); await flush();   // L-11: late results after applied
+  assert.deepEqual(x.log.map((l) => l[0]), ['applied']);
+});
+
+test('loader L-12 inline dictionary and L-28 file: page: no request', async () => {
+  const x = loader(); x.ready();
+  x.L.accept(T);
+  x.L.start(); await flush();
+  assert.deepEqual(x.inserted, [], 'L-12: no script inserted');
+  assert.equal(x.L.state(1), 'applied');
+  const f = loader({ href: 'file:///home/x/index.html' }); f.ready();
+  f.L.start();
+  assert.deepEqual(f.inserted, [], 'L-28: URL loading never attempted');
+  assert.equal(f.L.state(1), 'loading', 'waits for an inline registration');
+  f.L.accept(T); await flush();
+  assert.equal(f.L.state(1), 'applied');
+  assert.deepEqual(f.p.of('warn'), [], 'no validation warning on a file: page');
+});
+
+test('loader L-14...L-25: an invalid config fails at once, no element, the reason warned without the value', async () => {
+  const cases = [['{"i18n": {"en": "http://other.example/en.js"}}', 'origin'], ['{"i18n": {"en": "//other.example/en.js"}}', 'protocol-relative'],
+    ['{"i18n": {"en": "/\\\\other.example/en.js"}}', 'backslash'], ['{"i18n": {"en": "javascript:alert(1)"}}', 'protocol'],
+    ['{"i18n": {"en": "http://user:pass@localhost/en.js"}}', 'credentials'], ['{"i18n": {"en": null}}', 'type'], ['{"i18n": "assets/i18n/en.js"}', 'type'],
+    ['{"i18n": {"en": ""}}', 'empty'], ['{"i18n": {"en": "   "}}', 'whitespace'], ['{"i18n": {"en": " assets/i18n/en.js"}}', 'whitespace'],
+    ['{"i18n": {"en": "http://[::1"}}', 'unparsable'], ['{bad', 'config-json']];
+  for (const [config, reason] of cases) {
+    const x = loader({ config });
+    x.L.start();
+    assert.deepEqual(x.inserted, [], reason);
+    assert.deepEqual(x.log, [['failed', 1, reason]]);
+    assert.deepEqual(x.p.of('warn'), [`i18n: dictionary rejected: ${reason}`]);
+  }
+  const ok = loader({ config: '{"i18n": {"en": "sub/dir/en.js"}}' }); ok.L.start();
+  assert.deepEqual(ok.inserted, [{ url: ORIGIN + '/sub/dir/en.js', id: 1 }], 'L-19');
+});
+
+test('loader L-30...L-34, L-36, L-37, L-39, L-40', async () => {
+  const run = (r) => { const x = loader(); x.ready(); x.L.start(); x.L.loaded(rec(1, r)); return x; };
+  assert.deepEqual(run({ table: T, errored: true, reason: 'execution-error' }).log, [['failed', 1, 'execution-error']], 'L-30');
+  assert.deepEqual(run({ errored: true, reason: 'execution-error' }).log, [['failed', 1, 'execution-error']], 'L-31 / L-35');
+  assert.deepEqual(run({}).log, [['failed', 1, 'no-registration']], 'L-32 / L-34');
+  assert.deepEqual(run({ table: T, errored: true, reason: 'execution-error-ambiguous' }).log, [['failed', 1, 'execution-error-ambiguous']], 'L-42');
+  // L-30: the discarded table is never stored: a later attempt still requests the file
+  const s = run({ table: T, errored: true, reason: 'execution-error' }); s.L.retry();
+  assert.deepEqual(s.inserted.map((i) => i.url), [DEF, DEF + '?i18n-retry=2']);
+  // L-36: an obsolete element registers then throws while attempt 2 is loading; attempt 2's own element succeeds
+  const o = loader(); o.ready(); o.L.start(); o.L.retry();
+  o.L.loaded(rec(1, { table: { a: 'old' }, errored: true, reason: 'execution-error' })); await flush();
+  assert.equal(o.L.state(2), 'loading');
+  o.L.loaded(rec(2, { table: T })); await flush();
+  assert.deepEqual(o.log, [['applied', 2, T]]);
+  // L-39: time-out, the same response arrives cleanly, then the visitor retries: applied at once, no new request
+  const l = loader(); l.ready(); l.L.start(); l.t.tick(); l.L.loaded(rec(1, { table: T })); await flush();
+  assert.equal(l.L.state(1), 'fallback');
+  l.L.retry(); await flush();
+  assert.equal(l.L.state(2), 'applied');
+  assert.equal(l.inserted.length, 1, '0 new dictionary requests');
+  // L-40: accepted before DOM ready, the timer fires first: fallback, English not applied, the table kept for later
+  const d = loader(); d.L.start(); d.L.loaded(rec(1, { table: T })); d.t.tick(); d.ready(); await flush();
+  assert.deepEqual(d.log, [['fallback', 1, 'timeout']]);
+  d.L.retry(); await flush();
+  assert.equal(d.L.state(2), 'applied');
+  assert.equal(d.inserted.length, 1);
+});
+
+test('loader: rapid toggle 10x ends in last requested', async () => {
+  const p = loadI18n();
+  const I = p.I();
+  for (let i = 0; i < 10; i++) p.buttons.langToggleBtn.click();
+  const B = p.B();
+  assert.equal(I.shown(), 'fa');
+  assert.equal(B.loader.state(B.loader.current()), 'obsolete', 'the last requested language is Persian: no attempt left loading');
+  assert.equal(p.location.search, '');
+  for (let i = 0; i < 11; i++) p.buttons.langToggleBtn.click();
+  assert.equal(p.location.search, '?lang=en');
+  const id = B.loader.current();
+  assert.equal(B.loader.state(id), 'loading');
+  const last = p.head.children.at(-1);
+  assert.equal(last.getAttribute('data-i18n-attempt'), String(id));
+  p.document.currentScript = last; p.I().register('en', T); p.document.currentScript = null;
+  last.onload(); await flush();
+  assert.equal(I.shown(), 'en', 'the 21st press asked for English: it is applied');
+});
+
+test('stub: Persian-only t(), shown fa, no apply; same registration rules as the engine', () => {
+  const p = boot();
+  const S = p.I();
+  assert.equal(S._stub, true);
+  assert.equal(typeof S.apply, 'undefined');
+  assert.equal(S.shown(), 'fa');
+  assert.equal(S.t('a'), '', 'no table yet');
+  S.register('fa', { a: 'یک {n}' });
+  S.register('fa', { a: 'دو {n}' });
+  assert.equal(S.t('a', { n: 3 }), 'دو 3', 'the latest fa table');
+  assert.equal(S.t('zz'), '');
+  assert.doesNotThrow(() => S.t({ toString() { throw new Error('x'); } }));
+  const inputs = [['fa', null], ['fa', []], ['fa', 'x'], ['fa', 42], ['fa', { a: 1 }], ['de', { a: 'x' }], ['en', {}], ['en', { a: 1 }], ['fa', {}], ['fa', { a: 'x', n: 1 }]];
+  const warnsOf = (I, logs) => inputs.map(([l, t]) => { const n = logs().length; I.register(l, t); return logs().slice(n); });
+  const stubP = boot(); const engP = loadI18n();
+  const ws = warnsOf(stubP.I(), () => stubP.of('warn')), we = warnsOf(engP.I(), () => engP.of('warn'));
+  assert.deepEqual(ws, we, 'stub and engine apply the same rules');
+  assert.deepEqual(ws[6], ['i18n: invalid table'], "decision: register('en', {}) has no string values: rejected (acceptance contract 'no string values at all')");
+  assert.deepEqual(ws[8], [], "register('fa', {}) is valid (fa.js registers it until task 18)");
+});
+
+test('L-37 a registration from a script without data-i18n-attempt is ignored with one warning', () => {
+  for (const p of [boot({ search: '?lang=en' }), loadI18n({ search: '?lang=en' })]) {
+    p.document.currentScript = { hasAttribute: () => false, getAttribute: () => null };
+    p.I().register('en', T);
+    p.document.currentScript = null;
+    assert.deepEqual(p.of('warn'), ['i18n: registration ignored (no attempt)']);
+    assert.equal(p.B().records[0].table, null);
+    assert.equal(p.B().loader.state(1), 'loading', 'the attempt state does not change');
+  }
+});
+
+test('L-29 boot and resolveLang agree on every U row; English start hides, inserts and times', () => {
+  const consent = (prefs) => JSON.stringify({ v: 'x', region: 'other', prefs, at: 'x' });
+  const I = loadI18n().I();
+  for (const [id, search, stored, , lang] of U) {
+    const p = boot({ search, storage: stored === null ? {} : { poshtiban_consent: consent(true), poshtiban_lang: stored } });
+    const html = p.document.documentElement;
+    assert.equal(html.getAttribute('lang'), I.resolveLang({ search, prefs: stored !== null, stored }), id);
+    assert.equal(html.getAttribute('lang'), lang, id);
+    assert.equal(html.getAttribute('dir'), lang === 'en' ? 'ltr' : 'rtl', id);
+    assert.equal(html.classList.contains('i18n-pending'), lang === 'en', id);
+    assert.equal((p.head.children || []).length, lang === 'en' ? 1 : 0, `${id}: a dictionary request only for English`);
+    assert.equal(p.timers.pending.size, lang === 'en' ? 1 : 0);
+  }
+  // stored-value rules (U-19...U-23)
+  const st = (storage, storageFail) => boot({ storage, storageFail }).document.documentElement.getAttribute('lang');
+  assert.equal(st({ poshtiban_consent: consent(true), poshtiban_lang: 'en' }), 'en', 'U-19');
+  for (const v of ['EN', '', '  ', 'de', '{"lang":"en"}']) assert.equal(st({ poshtiban_consent: consent(true), poshtiban_lang: v }), 'fa', `U-20/U-21 ${v}`);
+  for (const c of [consent(false), undefined, '{bad', JSON.stringify({ prefs: 'true' })]) {
+    assert.equal(st({ ...(c === undefined ? {} : { poshtiban_consent: c }), poshtiban_lang: 'en' }), 'fa', `U-22 ${c}`);
+  }
+  const u23 = boot({ storage: { poshtiban_consent: consent(true), poshtiban_lang: 'en' }, storageFail: { throwGet: true } });
+  assert.equal(u23.document.documentElement.getAttribute('lang'), 'fa', 'U-23');
+  assert.deepEqual(u23.of('error'), []);
+  const u26 = boot({ search: '?lang=fa', storage: { poshtiban_consent: consent(true), poshtiban_lang: 'en' } });
+  assert.equal(u26.document.documentElement.getAttribute('lang'), 'fa', 'U-26');
+});
+
+test('boot English visit end to end: records, takeover, accepted registration, applied', async () => {
+  const p = loadI18n({ search: '?lang=en', readyState: 'loading', build: page });
+  const [el] = p.head.children;
+  assert.equal(el.src, DEF);
+  assert.equal(el.getAttribute('data-i18n-attempt'), '1');
+  assert.equal(p.window.__poshtibanI18nTimer, 1, 'the boot timer is exposed');
+  const r = p.B().records[0];
+  assert.deepEqual([r.id, r.src, r.table, r.errored, r.loaded], [1, DEF, null, false, false]);
+  p.document.currentScript = el; p.I().register('en', EN); p.document.currentScript = null;
+  el.onload();
+  await flush();
+  assert.equal(p.I().shown(), 'fa', 'the DOM is not ready yet');
+  p.ready(); await flush();
+  assert.equal(p.I().shown(), 'en');
+  assert.equal(p.els[0].textContent, 'Title');
+  assert.ok(!p.document.documentElement.classList.contains('i18n-pending'));
+  assert.equal(p.timers.pending.size, 0);
+  assert.equal(p.location.search, '?lang=en');
+  assert.deepEqual(noise(p.of), { warn: [], error: [] });
+});
+
+test('L-13 en.js before i18n.js, and I-12: with no engine the stub only queues; the boot timer shows Persian', async () => {
+  const p = boot({ search: '?lang=en', readyState: 'loading' });
+  const [el] = p.head.children;
+  p.document.currentScript = el; p.I().register('en', T); p.document.currentScript = null;
+  el.onload(); p.ready(); await flush();
+  assert.equal(p.document.documentElement.getAttribute('lang'), 'en', 'no engine: nothing applies yet');
+  assert.deepEqual(Array.from(p.I()._q, (e) => e.lang), ['en'], 'I-12: en queued only');
+  // L-13: i18n.js runs now (after en.js finished): the accepted record applies
+  p.run(); await flush();
+  assert.equal(p.I().shown(), 'en');
+  const q = boot({ search: '?lang=en', readyState: 'loading' });
+  const [e2] = q.head.children;
+  e2.onload();
+  q.tick();
+  assert.equal(q.document.documentElement.getAttribute('lang'), 'fa', 'I-12 / I-01: Persian after the boot timer');
+  assert.equal(q.document.documentElement.getAttribute('dir'), 'rtl');
+  assert.ok(!q.document.documentElement.classList.contains('i18n-pending'));
+});
+
+test('error attribution: currentScript, then the exact URL, else ambiguous; another known script is not ours (L-41...L-43)', () => {
+  const p = boot({ search: '?lang=en', readyState: 'loading' });
+  const [el] = p.head.children;
+  const fire = (o) => p.window.listeners.error.forEach((f) => f({ target: p.window, ...o }));
+  const r = p.B().records[0];
+  const other = p.head.appendChild(new El('script')); other.src = ORIGIN + '/assets/js/site/app.js';
+  fire({ filename: other.src, message: 'x' });
+  assert.equal(r.errored, false, 'L-43: a known other script');
+  p.document.currentScript = el; fire({ filename: '' }); p.document.currentScript = null;
+  assert.deepEqual([r.errored, r.reason, r.by], [true, 'execution-error', 'currentScript'], 'L-41 by currentScript');
+  const q = boot({ search: '?lang=en', readyState: 'loading' });
+  const fq = (o) => q.window.listeners.error.forEach((f) => f({ target: q.window, ...o }));
+  fq({ filename: DEF + '#frag' });
+  assert.deepEqual([q.B().records[0].reason, q.B().records[0].by], ['execution-error', 'filename'], 'by the exact normalised URL (fragment removed)');
+  const a = boot({ search: '?lang=en', readyState: 'loading' });
+  a.window.listeners.error.forEach((f) => f({ target: a.window, filename: '' }));
+  assert.equal(a.B().records[0].reason, 'execution-error-ambiguous', 'L-42');
+  a.head.children[0].onload();
+  assert.equal(a.B().loader.state(1), 'failed');
+});
+
+test('timeout shows the bilingual notice; its retry starts attempt 2 with the retry URL, disabled while loading', () => {
+  const p = loadI18n({ search: '?lang=en', readyState: 'loading' });
+  p.tick();
+  const n = (p.body.children || []).find((e) => e.id === 'i18nNotice');
+  assert.ok(n && !n.hidden, 'the notice is shown');
+  const btn = n.children.find((e) => e.tagName === 'BUTTON');
+  btn.click();
+  assert.equal(p.head.children.at(-1).src, DEF + '?i18n-retry=2');
+  assert.equal(btn.disabled, true, 'disabled while attempt 2 is loading');
+  btn.click();
+  assert.equal(p.head.children.length, 2, 'R-10 (unit form): no second request while loading');
+  p.head.children.at(-1).onerror();
+  assert.equal(btn.disabled, false);
+  assert.equal(p.I().shown(), 'fa');
+});
+
+test('switch stores poshtiban_lang through consentStore only; a throwing store still switches (U-24)', () => {
+  const p = loadI18n();
+  const calls = [];
+  p.window.consentStore = (k, v) => { calls.push([k, v]); return true; };
+  p.en(T);
+  p.buttons.langToggleBtn.click();
+  p.buttons.langToggleBtn.click();
+  assert.deepEqual(calls, [['poshtiban_lang', 'en'], ['poshtiban_lang', 'fa']]);
+  p.window.consentStore = () => { throw new Error('test: setItem'); };
+  p.buttons.langToggleBtn.click();
+  assert.equal(p.I().shown(), 'en');
+  assert.equal(p.location.search, '?lang=en');
+  delete p.window.consentStore;
+  assert.doesNotThrow(() => p.buttons.langToggleBtn.click(), 'consent.js missing: nothing stored, no error');
+});
+
+test('popstate uses the consented stored choice (5.6 back/forward) and never writes storage', () => {
+  const p = loadI18n({ search: '?lang=fa', storage: { poshtiban_consent: JSON.stringify({ prefs: true }), poshtiban_lang: 'en' } });
+  p.en(T);
+  Object.assign(p.location, { search: '' });
+  p.window.listeners.popstate[0]({ type: 'popstate' });
+  assert.equal(p.I().shown(), 'en');
+  assert.equal(p.localStorage.m.get('poshtiban_lang'), 'en');
+});
+
+test('decision 9 (a): on load the boot script removes js unless motion.js flagged ready', () => {
+  const p = boot();
+  p.document.documentElement.classList.add('js');
+  p.window.listeners.load.forEach((f) => f());
+  assert.ok(!p.document.documentElement.classList.contains('js'));
+  const q = boot();
+  q.document.documentElement.classList.add('js');
+  q.window.__poshtibanMotionReady = true;
+  q.window.listeners.load.forEach((f) => f());
+  assert.ok(q.document.documentElement.classList.contains('js'));
 });
