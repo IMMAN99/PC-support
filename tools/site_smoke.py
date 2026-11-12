@@ -1959,7 +1959,7 @@ def fp_drawer(page, w):
     n0 = _ev(page, "document.getElementById('aiChatHistoryContainer').children.length")
     page.fill("#aiChatDrawerInput", "صفحه‌ی کامپیوترم آبی می‌شه")
     page.press("#aiChatDrawerInput", "Enter")
-    reply = poll(page, f"() => document.getElementById('aiChatHistoryContainer').children.length >= {n0} + 2", 8000)
+    reply = poll(page, f"() => {{ const l = document.getElementById('aiChatHistoryContainer'); return l.children.length >= {n0} + 2 && (l.lastElementChild.innerText.includes('راهنمای داخلی سایت') || !!l.lastElementChild.querySelector('a[href^=\\'tel:\\']')); }}", 8000)   # the answer, not the thinking bubble
     guide = "راهنمای داخلی سایت (بدون هوش مصنوعی)" in (_ev(page, "document.getElementById('aiChatHistoryContainer').lastElementChild.innerText") or "")   # worked = the guide answered
     page.keyboard.press("Escape")
     closed = poll(page, "() => document.getElementById('aiChatDrawer').classList.contains('pp-drawer-closed') || document.getElementById('aiChatDrawer').classList.contains('hidden')", 2000)
@@ -3681,7 +3681,7 @@ def ai_v1(ctx):
     existing OCR message shows, the safety message never does, and no request goes to cdn.jsdelivr.net."""
     tid = "AI-V1"
     if ctx.target != "prod":
-        return {"id": tid, "status": "n/a", "outcome": "not applicable", "detail": "production target only (--target prod)"}
+        return {"id": tid, "status": "n/a", "outcome": "not applicable", "failed_checks": [], "detail": "production target only (--target prod)"}
     c, page, health = ctx.page(1280, 800, "fa", "light", test_id=tid)
     try:
         cdn = []
