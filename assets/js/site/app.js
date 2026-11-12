@@ -13,14 +13,14 @@
       const I = window.PoshtibanI18n;
       try { return I && typeof I.shown === 'function' && I.shown() === 'en' ? 'en' : 'fa'; } catch (_) { return 'fa'; }
     }
-    // W2 5.5: one number helper (replaces both faNum definitions). lang picks the digits; words around a number (Toman, hours)
-    // come from the shown language's table, so callers pass no lang or the shown one.
+    // W2 5.5: one number helper (replaces both faNum definitions). fmtNum's lang picks the digits; fmtToman and fmtHours take no lang:
+    // the words around a number (Toman, hours) always come from the shown language's table.
     function fmtNum(n, lang) { return Number(n).toLocaleString((lang || curLang()) === 'en' ? 'en-US' : 'fa-IR'); }
-    function fmtToman(n, lang) { return T('unit.toman', { n: fmtNum(n, lang) }); }
-    function fmtHours(lang) { return T('office.hours.text'); }
+    function fmtToman(n) { return T('unit.toman', { n: fmtNum(n) }); }
+    function fmtHours() { return T('office.hours.text'); }
     // W2 5.8: codes the site already handles. Only these may pick a message or flow; any other code counts as none.
-    // CUSTOMERS_ONLY (403, a signed-in staff browser) keeps its existing message, «invalid» (audit:W1A-01).
-    const API_CODE_KEYS = { PHONE_CODE_REQUIRED: K('api.error.auth'), NOT_FOUND: K('api.error.notfound'), CUSTOMERS_ONLY: K('api.error.invalid') };
+    // CUSTOMERS_ONLY (403, a signed-in staff browser) has its own key; its Persian text equals the old «invalid» text (audit:W1A-01).
+    const API_CODE_KEYS = { PHONE_CODE_REQUIRED: K('api.error.auth'), NOT_FOUND: K('api.error.notfound'), CUSTOMERS_ONLY: K('api.error.customersOnly') };
     // W2 5.8 outcome table: result = {status, code, timedOut, aborted, networkError, offlineHint}; null = silent (our own cancellation).
     // navigator.onLine is only a hint here: it picks the wording after a request has really failed, never stops one.
     function apiErrorMessageKey(result) {
@@ -2241,9 +2241,10 @@
         return { status: res.status, data };
       } catch (e) {
         const aborted = !!e && e.name === 'AbortError';
+        // only a TypeError is a connection failure (5.8); any other error falls to the generic message
         // navigator.onLine only picks the wording (5.8): it never stops a request, and true doesn't prove the server is reachable
         throw Object.assign(new Error(timedOut ? 'TIMEOUT' : aborted ? 'ABORTED' : 'NETWORK'),
-          { timedOut, aborted: aborted && !timedOut, networkError: !aborted, offlineHint: navigator.onLine === false });
+          { timedOut, aborted: aborted && !timedOut, networkError: !aborted && e instanceof TypeError, offlineHint: navigator.onLine === false });
       } finally { clearTimeout(timer); }
     }
     // the 5.8 message for a failed call, in the shown language; '' for our own silent cancellation

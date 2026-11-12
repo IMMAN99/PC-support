@@ -628,6 +628,7 @@
     "api.error.forbidden": "You don't have access to this.",
     "api.error.generic": "Something went wrong. Try again or call 021-88972211.",
     "api.error.invalid": "Check what you entered.",
+    "api.error.customersOnly": "This sign-in is for customers. Staff should use the technician portal.",
     "api.error.notfound": "Not found.",
     "api.error.offline": "You seem to be offline. Check your internet and try again.",
     "api.error.timeout": "It took too long. Try again.",

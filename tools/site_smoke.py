@@ -2101,9 +2101,9 @@ def fp_calc(page, w, skip_bench=False):
     if CALC_BASELINE is None:
         return worked, False, f"baseline not recorded; values {vals}"
     base = CALC_BASELINE
-    if _no_fa(page):   # S-06: the outputs are script messages, so '' (numbers inside messages too)
+    if _no_fa(page):   # S-06: the outputs are script messages, so '' (numbers inside messages too): assert that, never force `worked`
         base = {k: (" |  | " if k.startswith("bench ") else "") for k in CALC_BASELINE}
-        worked = True
+        worked = all(vals[k] == base[k] for k in vals if k in base and not (skip_bench and k.startswith("bench ")))
     diff = {k: (v, base.get(k)) for k, v in vals.items() if v != base.get(k)}
     rec = {k: d for k, d in diff.items() if skip_bench and k.startswith("bench ")}    # S-10: recorded, not compared (CALC_SKIP_BENCH)
     diff = {k: d for k, d in diff.items() if k not in rec}
