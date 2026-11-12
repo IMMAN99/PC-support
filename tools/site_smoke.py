@@ -1737,6 +1737,13 @@ P_HOOK_JS = r"""(() => { const T = %s, F = %s, P = %s, K = %d, HOW = %s, NAME = 
     EventTarget.prototype.addEventListener = function (...a) { if (mine() && ++n === K) fire(n); return A.apply(this, a); }; }
   if (HOW === 'query') { let n = 0; for (const [o, m] of [[Document.prototype, 'querySelector'], [Document.prototype, 'getElementById'], [Element.prototype, 'querySelector']]) {
     const f = o[m]; o[m] = function (...a) { if (mine() && ++n === K) fire(n); return f.apply(this, a); }; } }
+  // P4 (fa.js, en.js): PoshtibanI18n.register is wrapped on every object assigned to the global (the boot stub, then the engine);
+  // the first call from the file (document.currentScript, else the call stack) is recorded (the real register runs), then the hook
+  // throws once; a later retry (network restored) registers normally
+  if (HOW === 'register') { let val; const src = () => { const s = document.currentScript; return s && s.src ? new URL(s.src).pathname.slice(1) : __w2at(); };
+    const wrap = o => { if (!o || typeof o.register !== 'function' || o.__w2p4) return o; const r = o.register;
+      o.register = function (...a) { const out = r.apply(this, a); if (!window.__w2Injected && src() === F) fire(1); return out; }; o.__w2p4 = true; return o; };
+    Object.defineProperty(window, 'PoshtibanI18n', {configurable: true, enumerable: true, get() { return val; }, set(v) { val = wrap(v); }}); }
   if (HOW === 'ctor') { const C = window[NAME]; let n = 0;
     window[NAME] = function (...a) { if (mine() && ++n === 1) fire(n); return new C(...a); }; window[NAME].prototype = C.prototype; }
 })();"""
@@ -1805,8 +1812,12 @@ def poll(page, js, ms=2500):
 
 
 def fp_page(ctx, w, test, inj=None, storage="dismissed", seed_extra="", before_goto=None, query=""):
-    """A fresh probe page: Persian, light, width w, API answered by fixed data. The storage seed is written once per context."""
-    c, page, health = ctx.page(w, VIEWPORT_H.get(w, 900), test_id=test, consent_dismissed=False)
+    """A fresh probe page: Persian, light, width w, API answered by fixed data. The storage seed is written once per context.
+    A failure test on en.js (S-07) visits in English (section 12: "en.js (English visit)")."""
+    english = bool(inj and SCRIPTS[inj.sid].get("english"))
+    if english and not query:
+        query = "?lang=en"
+    c, page, health = ctx.page(w, VIEWPORT_H.get(w, 900), test_id=test, consent_dismissed=False, **({"lang": "en"} if english else {}))
     page.set_default_timeout(2500)
     seed = "" if storage == "none" else f"localStorage.setItem('poshtiban_consent', JSON.stringify({SEED[storage] % json.dumps(consent_version())}));"
     page.add_init_script("try{if(!sessionStorage.getItem('__w2seed')){sessionStorage.setItem('__w2seed','1');" + seed + seed_extra + "}}catch(_){}")
@@ -1815,7 +1826,7 @@ def fp_page(ctx, w, test, inj=None, storage="dismissed", seed_extra="", before_g
     if inj and inj.motion:
         page.emulate_media(reduced_motion="no-preference")
     c.route(f"{ctx.site.origin}/api/requests", lambda r: r.fulfill(status=201, json={"code": "PC-ABC123"}) if r.request.method == "POST" else r.fallback())
-    route_fixture(c)      # task 16: the test-only English dictionary (kept after task 17 as the probes' test double)
+    route_fixture(c, ctx.site)      # task 16: the test-only English dictionary (kept after task 17 as the probes' test double)
     page.add_init_script(LANG_KEYED)
     if before_goto: before_goto(page)
     try:
@@ -2163,6 +2174,8 @@ def run_probe(ctx, pid, test, inj=None, expect="pass", why=""):
         try:
             c, page, health = fp_page(ctx, w, test, inj, FP_STORAGE.get(pid, "dismissed"))
             fn = FP_FN[pid]
+            if pid == "FP-LANG-BTN" and inj is not None and inj.file == EN_PATH:   # en.js row: "FP-LANG-BTN after retry" (network restored)
+                inj.disarm(ctx.site)
             if pid == "FP-LANG-URL" and test.startswith(LANG_URL_PERSIAN):
                 fn = lambda p, w_: fp_lang_url(p, w_, persian=True)
             if pid == "FP-CALC" and test in CALC_SKIP_BENCH:
@@ -2205,6 +2218,8 @@ def run_probe(ctx, pid, test, inj=None, expect="pass", why=""):
                 bad.append(f"{w}: {per[w]['error']}")
         finally:
             if c: c.close()
+            if pid == "FP-LANG-BTN" and inj is not None and inj.file == EN_PATH:
+                inj.arm(ctx.site)
     if expect == "may":
         st = "failed" if bad else ("unavailable as specified" if any(v.get("degraded") for v in per.values()) else "pass")
     else:
@@ -2323,6 +2338,11 @@ def _evidence(ctx, test, sid, point, inj, c, page, health, hdr, n_hits):
     r5 = st["lang"] == want_lang and st["dir"] == ("ltr" if want_lang == "en" else "rtl") and st["bodyVisible"] and not st["pending"] and st["tel"] and not bad_g
     detail5 = (f"lang {st['lang']} dir {st['dir']} body visible {st['bodyVisible']} i18n-pending {st['pending']}; globals "
                + ("as expected" if not bad_g else f"MISMATCH (got, expected) {bad_g}") + f" {st['globals']}")
+    if inj.file == EN_PATH:     # section 12 en.js row: Persian with the retry notice; attempt 1 ended failed (or fallback)
+        en_st = _st(page)
+        ok_en = en_st["notice"] and en_st["state"] in ("failed", "fallback") and en_st["shown"] == "fa"
+        r5 = r5 and ok_en
+        detail5 += f"; English attempt: state {en_st['state']}, reason {en_st['reason']}, notice {en_st['notice']}, shown {en_st['shown']}"
     if test == "S-01-loader":
         att = page.evaluate("() => [__poshtibanI18nBoot.loader.state(1), __poshtibanI18nBoot.reason, document.querySelectorAll('script[data-i18n-attempt]').length]")
         r5 = r5 and att == ["failed", "loader-phase", 0]
@@ -2364,7 +2384,8 @@ def run_failure_test(ctx, test, sid, kind, point, with_probes=True):
         except Exception as e:
             outcome, checks, rec = "failed", {"run": ("fail", f"{type(e).__name__}: {e}"[:300])}, {}
         # P1-P4 follow the P table: the guide files' P1 is "as S-02"; the other rows' points keep every probe (MAY_DEGRADE lists the rest)
-        unavailable = {} if point in ("throw-late", "P5") or (kind == "partial" and sid not in P_AS_ROW) else unavailable_set(test, sid)
+        # en.js is the exception: under throw-late and P4/P5 it still fails safely (section 12: "except en.js, which fails safely, L-30")
+        unavailable = {} if (point in ("throw-late", "P5") or (kind == "partial" and sid not in P_AS_ROW)) and sid != "S-07" else unavailable_set(test, sid)
         probes = run_probe_set(ctx, test, inj, unavailable) if with_probes else {}
     finally:
         inj.disarm(ctx.site)
@@ -2456,6 +2477,63 @@ def q_lang_attempt2(page):
     return st0["shown"] == "fa" and a[0] == "pass" and st["attempt"] == 2 and st["state"] == "applied", f"before {st0['shown']} {st0['state']}; after attempt {st['attempt']} {st['state']}"
 
 
+RAW_KEY_JS = r"""(keys) => { const ks = new Set(keys); const hit = [];
+  for (const el of document.body.querySelectorAll('*')) { if (['SCRIPT','STYLE','NOSCRIPT','TEMPLATE'].includes(el.tagName)) continue;
+    const own = [...el.childNodes].filter(n => n.nodeType === 3).map(n => n.textContent.trim()).filter(Boolean);
+    for (const t of own.concat(['placeholder', 'aria-label', 'title', 'alt'].map(a => el.getAttribute(a) || '')))
+      if (ks.has(t.trim())) hit.push(t.trim()); }
+  return hit; }"""
+
+
+def q_no_raw_key(page):
+    """Q-02: with fa.js blocked no raw key is shown: no element text or text attribute equals a dictionary key. (Script messages
+    become t() calls in task 18; until then app.js shows its own strings, so '' messages can't be observed yet.)"""
+    keys = sorted(_en_keys())
+    hit = page.evaluate(RAW_KEY_JS, keys)
+    return not hit, f"raw keys shown {hit[:5]} (of {len(keys)} keys checked)"
+
+
+_EN_KEYS = None
+def _en_keys():
+    global _EN_KEYS
+    if _EN_KEYS is None:
+        js = ("const vm=require('vm'),fs=require('fs');const out={};const w={PoshtibanI18n:{register:(l,t)=>{out[l]=Object.assign(out[l]||{},t)}}};"
+              "w.window=w;vm.runInNewContext(fs.readFileSync(process.argv[1],'utf8'),w);console.log(JSON.stringify(Object.keys(out.en||{})));")
+        _EN_KEYS = set(json.loads(subprocess.run(["node", "-e", js, str(ROOT / EN_PATH)], capture_output=True, text=True, check=True).stdout))
+    return _EN_KEYS
+
+
+def q_en_retry(ctx, tid, inj):
+    """Q-03: English visit with en.js failing (network error): Persian with the notice; the network is restored; the notice's retry
+    applies English with the R-01 URL; Persian and back with the header button keep the hero text and the focus on the button."""
+    c = None
+    try:
+        c, page, health = fp_page(ctx, 1280, tid, inj)
+        reqs = []
+        page.on("request", lambda r: reqs.append(r.url) if EN_RE.match(r.url) else None)
+        st0 = _st(page)
+        persian = st0["shown"] == "fa" and st0["lang"] == "fa" and st0["notice"] and st0["state"] in ("failed", "fallback")
+        page.fill("#heroAskInput", HERO_TEXT)
+        inj.disarm(ctx.site)          # the network is restored: the fixture answers the retry
+        page.click("#i18nNotice button")
+        applied = _settled_en(page)
+        st1 = _st(page)
+        r01 = any(urllib.parse.urlsplit(u).query == "i18n-retry=2" and urllib.parse.urlsplit(u).path == "/" + EN_PATH for u in reqs)
+        a = _lang_switch(page, "fa"); kept_a = page.input_value("#heroAskInput") == HERO_TEXT
+        b = _lang_switch(page, "en"); kept_b = page.input_value("#heroAskInput") == HERO_TEXT
+        hc, _ = health_check(health.finish())
+        ok = persian and applied and _lang_ok(st1, "en") and st1["attempt"] == 2 and r01 and a[0] == b[0] == "pass" and kept_a and kept_b and hc[0] == "pass"
+        return {"step": "Persian with the notice; retry with the network restored applies English (R-01 URL); fa and back keep the hero text and focus",
+                "expected": "works", "status": "pass" if ok else "fail",
+                "detail": {"before": {k: st0[k] for k in ("shown", "state", "reason", "notice")}, "applied": applied, "attempt": st1["attempt"],
+                           "retry_requests": reqs, "r01_url": r01, "to_fa": a[0], "back_to_en": b[0], "hero_kept": [kept_a, kept_b], "health": hc[1]}}
+    except Exception as e:
+        return {"step": "Q-03", "status": "fail", "detail": f"{type(e).__name__}: {e}"[:300]}
+    finally:
+        inj.arm(ctx.site)
+        if c: c.close()
+
+
 def q_step(ctx, test, inj, name, fn, expect, storage="dismissed", w=1280, query="", lang="fa"):
     """One Q step on a fresh page: expect 'works' or 'degraded' (the control does nothing, nothing throws)."""
     c = None
@@ -2537,6 +2615,18 @@ def run_q(ctx, qid):
                 steps.append(q_step(ctx, tid, inj, "accept preferences; reload; theme kept", q_consent_keep, "works", "none"))
                 steps.append(_probe_step(run_probe(ctx, "FP-LANG-BTN", tid, inj, "unavailable", "language buttons disabled"), "the language button is disabled"))
                 steps.append(_probe_step(run_probe(ctx, "FP-LANG-URL", tid, inj), "?lang=en gives Persian within 3.2 s"))
+            elif qid == "Q-02":     # section 12: as Q-01; flows complete; script messages '' and no raw key; English via the button works
+                steps.append({"step": "only the injected failure; Persian, visible", **_evidence_step(ctx, tid, sid, kind, point, inj)})
+                steps.append(q_step(ctx, tid, inj, "remote window: open, Tab inside, Esc, focus returns", q_remote_window, "works"))
+                steps.append(_probe_step(run_probe(ctx, "FP-HERO", tid, inj), "hero box submit answered by the guide"))
+                steps.append(_probe_step(run_probe(ctx, "FP-FAQ", tid, inj), "FAQ filter"))
+                steps.append(q_step(ctx, tid, inj, "theme change", q_theme_change, "works"))
+                steps.append(q_step(ctx, tid, inj, "accept preferences; reload; theme kept", q_consent_keep, "works", "none"))
+                steps.append(q_step(ctx, tid, inj, "script messages are empty strings; no raw key appears", q_no_raw_key, "works"))
+                steps.append(_probe_step(run_probe(ctx, "FP-LANG-BTN", tid, inj), "English via the button works"))
+            elif qid == "Q-03":     # section 12: en.js network error on an English visit
+                steps.append({"step": "Persian with the notice; only the failed request", **_evidence_step(ctx, tid, sid, kind, point, inj)})
+                steps.append(q_en_retry(ctx, tid, inj))
             elif qid == "Q-09":
                 steps.append({"step": "Persian, visible; attempt 1 failed (loader-phase); no page or console error", **_evidence_step(ctx, tid, sid, kind, point, inj)})
                 steps.append(q_step(ctx, tid, inj, "the language button switches to English through a new attempt", q_lang_attempt2, "works", query="?lang=en", lang="en"))
@@ -2548,7 +2638,7 @@ def run_q(ctx, qid):
                 steps += [_probe_step(r, tag(p)) for p, r in res.items()]
         finally:
             inj.disarm(ctx.site)
-    bad = [s["step"] for s in steps if s["status"] == "fail"]
+    bad = [s["step"] for s in steps if s["status"] == "fail"] or ([] if steps else ["no steps: a Q sequence without steps is never a pass"])
     # a failed step wins; otherwise any step passing only under a recorded deviation makes the row a deviation pass
     ok = "pass with spec deviation" if any(s["status"] == "pass with spec deviation" for s in steps) else "pass"
     return {"id": qid, "status": "fail" if bad else ok, "outcome": "failed" if bad else ok, "follows": follows,
@@ -3507,11 +3597,16 @@ FA_DESC = re.search(r'<meta name="description" content="([^"]*)"', SOURCE_HTML.r
 EN_RE = re.compile(r"^[^?#]*/assets/i18n/en\.js(\?[^#]*)?$")
 
 
-def route_fixture(target):
+def route_fixture(target, site=None):
     """Serve the English fixture for the dictionary URL on a page or context. Task 17: the real assets/i18n/en.js exists now, but the
     language, loader and probe tests keep the fixture as their test double, so their checks don't depend on draft copy. The matrix
-    (ctx.page) loads the real dictionary."""
-    target.route(EN_RE, lambda r: r.fulfill(status=200, content_type="application/javascript; charset=utf-8", body=EN_FIXTURE.read_text(encoding="utf-8")))
+    (ctx.page) loads the real dictionary. While a failure test has armed a server injection for en.js (S-07, Q-03), the request goes
+    through to the test server, so the fixture never masks the injected file (evidence rule 1)."""
+    def handle(r):
+        if site is not None and "/" + EN_PATH in site.inject:
+            return r.fallback()
+        r.fulfill(status=200, content_type="application/javascript; charset=utf-8", body=EN_FIXTURE.read_text(encoding="utf-8"))
+    target.route(EN_RE, handle)
 
 
 LANG_KEYED = ("document.addEventListener('DOMContentLoaded', () => { const p = document.createElement('p'); p.id = 'w2LangFixture'; p.hidden = true;"
