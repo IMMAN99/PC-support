@@ -3697,8 +3697,7 @@ def ai_v1(ctx):
         checks = {"ocr_load_fails": _ck(r["ocr"] in ("OCR_DISABLED", "OCR_LIBRARY_LOAD_FAILED") and r["scripts"] == 0, f"{r['ocr']}; script tags {r['scripts']}"),
                   "no_request_to_cdn": _ck(not cdn, f"{cdn}"),
                   "existing_message": _ck("خواندن خودکار متن عکس در سایت فعال نیست" in r["report"] or "بارگذاری نشد" in r["report"], r["report"][-160:]),
-                  "never_safety": _ck("به دلایل ایمنی" not in r["report"] and "به دلایل ایمنی" not in r["title"], r["title"]),
-                  "health": health_check(health.finish())[0]}
+                  "never_safety": _ck("به دلایل ایمنی" not in r["report"] and "به دلایل ایمنی" not in r["title"], r["title"])}   # no health check: the test's own HTTP 400 is a console error by design
         return result(tid, checks)
     except Exception as e:
         return {"id": tid, "status": "fail", "failed_checks": ["run"], "error": f"{type(e).__name__}: {e}"[:400]}
