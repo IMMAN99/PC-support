@@ -22,7 +22,8 @@
   var requested = null;                  // the language the visitor asked for last; may differ from shownLang while loading or after a fallback
   var notice = null;
   // Draft copy (tools/i18n_copy_status.json): the bilingual dictionary-failure notice (5.7 step 5)
-  var NOTICE = { fa: 'نسخهٔ انگلیسی بار نشد.', en: 'The English version could not be loaded.', btnFa: 'دوباره امتحان کن', btnEn: 'Try English again' };
+  var NOTICE = { fa: 'نسخهٔ انگلیسی بار نشد.', en: 'The English version could not be loaded.', btnFa: 'دوباره امتحان کن', btnEn: 'Try English again',
+    closeFa: 'بستن پیام', closeEn: 'Close message' };
 
   function isPlain(o) {
     if (!o || typeof o !== 'object') return false;
@@ -262,13 +263,38 @@
       b.addEventListener('click', function () { if (!loading()) want('en'); });   // no retry while an attempt is loading (R-10)
       notice.appendChild(b);
       notice.btn = b;
-      document.body.appendChild(notice);
+      var x = el('button');
+      x.type = 'button';
+      x.id = 'i18nNoticeClose';
+      x.className = 'pp-i18n-close';
+      x.setAttribute('aria-label', NOTICE.closeFa + ' / ' + NOTICE.closeEn);
+      x.textContent = '×';
+      x.addEventListener('click', closeNotice);
+      notice.appendChild(x);
+      // owner decision 2026-11-12: a slim bar in the page flow right under the header; it pushes the content down and never
+      // covers a control (it is not a layer). Without the header (a test page) it goes at the end of <body>.
+      var hdr = document.getElementById('mainHeader');
+      if (hdr && hdr.parentNode && hdr.parentNode.insertBefore) hdr.parentNode.insertBefore(notice, hdr.nextSibling);
+      else document.body.appendChild(notice);
     }
     notice.hidden = false;
     syncNotice();
   }
 
   function hideNotice() { if (notice) notice.hidden = true; }
+
+  // Close hides the bar for this attempt; a later failure shows it again. Focus goes to the language button when it is shown
+  // (it retries English), else to the menu button that holds it at narrow widths.
+  function closeNotice() {
+    hideNotice();
+    try {
+      var ids = ['langToggleBtn', 'mobileMenuBtn'];
+      for (var i = 0; i < ids.length; i++) {
+        var t = document.getElementById(ids[i]);
+        if (t && t.getClientRects().length && !t.disabled) { t.focus(); return; }
+      }
+    } catch (_) { /* focus is a convenience */ }
+  }
 
   function syncNotice() { if (notice) notice.btn.disabled = loading(); }
 

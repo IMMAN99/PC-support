@@ -803,6 +803,23 @@ test('error attribution: currentScript, then the exact URL, else ambiguous; anot
   assert.equal(a.B().loader.state(1), 'failed');
 });
 
+test('the notice close button hides it for this attempt; a later failure shows the same notice again (one at a time)', () => {
+  const p = loadI18n({ search: '?lang=en', readyState: 'loading' });
+  p.tick();
+  const notices = () => (p.body.children || []).filter((e) => e.id === 'i18nNotice');
+  const n = notices()[0];
+  const btns = n.children.filter((e) => e.tagName === 'BUTTON');
+  assert.equal(btns.length, 2, 'retry, then close');
+  const close = btns[1];
+  assert.equal(close.getAttribute('aria-label'), 'بستن پیام / Close message', 'a bilingual accessible name');
+  close.click();
+  assert.equal(n.hidden, true, 'closed for this attempt');
+  btns[0].click();                          // retry (attempt 2) ...
+  p.head.children.at(-1).onerror();         // ... fails again
+  assert.equal(notices().length, 1, 'L-07: one notice at a time');
+  assert.equal(n.hidden, false, 'a new failure shows it again');
+});
+
 test('timeout shows the bilingual notice; its retry starts attempt 2 with the retry URL, disabled while loading', () => {
   const p = loadI18n({ search: '?lang=en', readyState: 'loading' });
   p.tick();

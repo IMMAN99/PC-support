@@ -544,7 +544,8 @@
     "aisettings.legacy.remove": "draft",
     "aisettings.legacy.later": "draft",
     "aisettings.clear": "draft",
-    "aisettings.save": "draft"
+    "aisettings.save": "draft",
+    "i18n.notice.close": "draft"
   },
   "fa_changes": {
     "hero.title.line1": {
@@ -744,6 +745,12 @@
       "to": "— به‌خاطر سپردن حالت روشن، تیره یا خودکار و زبان سایت",
       "status": "approved",
       "note": "owner 2026-11-12: the display-settings category also stores the site language (poshtiban_lang, task 16), so the disclosure names it (task 17 review I-3). The consent.js region texts (script strings) still name only the theme; task 18 aligns them."
+    },
+    "i18n.notice.close": {
+      "from": null,
+      "to": "بستن پیام",
+      "status": "draft",
+      "note": "Task 17 fix round 2 (owner decision 2026-11-12: the English-retry notice is an in-flow bar with a close button). The close button's accessible name, built by i18n.js in both languages: «بستن پیام / Close message». Draft, for owner approval. English: 'Close message'."
     }
   }
 }

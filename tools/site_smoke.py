@@ -4574,6 +4574,69 @@ def run_l_file(ctx, tid, inline):
             if c: c.close()
 
 
+# Fix round 2 (owner decision 2026-11-12): the English-retry notice is a bar in the page flow under the header. It must not intersect
+# any control (the consent banner, the footer), close hides it for this attempt with focus on the language button, a later failure
+# shows it again, and retry still applies English.
+NOTICE_GEOM_JS = r"""() => { const n = document.getElementById('i18nNotice'); if (!n || n.hidden) return null;
+  const nr = n.getBoundingClientRect(), top = r => ({x: r.left, y: r.top + scrollY, r: r.right, b: r.bottom + scrollY});
+  const hit = (a, b) => a.x < b.r && b.x < a.r && a.y < b.b && b.y < a.b;
+  const fixed = e => { for (let x = e; x && x !== document.body; x = x.parentElement) if (['fixed', 'sticky'].includes(getComputedStyle(x).position)) return true; return false; };
+  // in-flow controls: no overlap in page coordinates. Fixed/sticky controls (the consent banner, the sticky header) are painted above a
+  // static bar, so the bar can only hide them if it is on top at their centre: checked with elementFromPoint at the top of the page
+  scrollTo({top: 0, behavior: 'instant'});
+  const N = top(n.getBoundingClientRect()), out = [];
+  for (const e of document.querySelectorAll('a[href],button,input:not([type=hidden]),select,textarea,summary,[role=button],[role=tab]')) {
+    if (n.contains(e) || !e.getClientRects().length || getComputedStyle(e).visibility === 'hidden') continue;
+    const r = e.getBoundingClientRect(); if (!r.width || !r.height) continue;
+    if (fixed(e)) { const t = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+      if (t && n.contains(t)) out.push((e.id || e.tagName) + ' (fixed, covered)');
+    } else if (hit(N, top(r))) out.push(e.id || e.tagName + ':' + (e.textContent || '').trim().slice(0, 20)); }
+  const ca = document.getElementById('consentAccept');
+  return {position: getComputedStyle(n).position, afterHeader: n.previousElementSibling && n.previousElementSibling.id, height: Math.round(nr.height),
+    overlaps: out, consentShown: !!ca && !!ca.getClientRects().length, footerControls: document.querySelectorAll('footer a[href], footer button').length,
+    targets: [...n.querySelectorAll('button')].map(b => { const r = b.getBoundingClientRect(); return [b.id, Math.round(r.width), Math.round(r.height)]; }),
+    sideways: document.documentElement.scrollWidth > document.documentElement.clientWidth}; }"""
+
+
+def notice_bar(ctx, tid, w):
+    E, C, A = "/" + EN_PATH, BODY("clean"), None
+    for a in _blk(EN_URL(ctx), f"{tid}: attempt 1 fails on purpose") + _blk(EN_URL(ctx, "?i18n-retry=2"), f"{tid}: attempt 2 fails on purpose"):
+        Health.expect(tid, *a)
+    ctx.site.dyn.update({E: per_attempt((A, 0), (A, 0), (C, 0))})
+    c = None
+    try:
+        c, page, health = ctx.page(w, VIEWPORT_H.get(w, 900), test_id=tid, lang="en", consent_dismissed=False)
+        page.set_default_timeout(4000); page.add_init_script(LANG_KEYED)
+        page.goto(ctx.site.url("?lang=en"), wait_until="load"); page.evaluate(FP_JS)
+        _wait(page, 1, ("failed", "fallback")); settle(page)
+        g = page.evaluate(NOTICE_GEOM_JS) or {}
+        checks = {
+            "in_flow_under_header": _ck(g.get("position") == "static" and g.get("afterHeader") == "mainHeader", str({k: g.get(k) for k in ("position", "afterHeader", "height")})),
+            "no_control_intersects": _ck(g.get("consentShown") and g.get("footerControls", 0) > 0 and not g.get("overlaps"), f"consent banner shown {g.get('consentShown')}; footer controls {g.get('footerControls')}; overlaps {g.get('overlaps')}"),
+            "targets_44": _ck(len(g.get("targets", [])) == 2 and all(t[1] >= 44 and t[2] >= 44 for t in g["targets"]), str(g.get("targets"))),
+            "no_sideways_scroll": _ck(g.get("sideways") is False, str(g.get("sideways"))),
+        }
+        page.focus("#i18nNoticeClose"); page.keyboard.press("Enter")
+        closed = page.evaluate("() => [document.getElementById('i18nNotice').hidden, document.activeElement && document.activeElement.id]")
+        want_focus = "langToggleBtn" if page.evaluate("() => !!document.getElementById('langToggleBtn').getClientRects().length") else "mobileMenuBtn"
+        checks["close_hides_and_focus"] = _ck(closed == [True, want_focus], f"(hidden, focus) {closed}, expected focus {want_focus}")
+        _press_lang(page)                                  # the language button retries: attempt 2 fails, the bar shows again
+        _wait(page, 2, ("failed", "fallback"))
+        st = _st(page)
+        checks["new_failure_shows_again"] = _ck(st["notice"] and page.evaluate("() => document.querySelectorAll('#i18nNotice').length") == 1, str(st))
+        _press_retry(page)                                 # attempt 3 is clean
+        _wait(page, 3, ("applied", "failed", "fallback"))
+        checks["retry_applies"] = _ended(page, "applied")
+        poll(page, "() => window.__poshtibanI18nBoot.records.every(r => !r.open)", 6000)
+        checks["health"] = health_check(health.finish())[0]
+        return result(tid, checks, geometry=g)
+    except Exception as e:
+        return {"id": tid, "status": "fail", "failed_checks": ["run"], "error": f"{type(e).__name__}: {e}"[:400]}
+    finally:
+        ctx.site.dyn.clear()
+        if c: c.close()
+
+
 def run_loader(ctx):
     o = ctx.site.origin
     EN_URL_CUR[0] = EN_URL(ctx); _ORIGIN[0] = o
@@ -4668,6 +4731,8 @@ def run_loader(ctx):
         return {"disabled_while_loading": _ck(dis, ""), "one_request_for_attempt2": _ck(got == [EN_URL(ctx), EN_URL(ctx, "?i18n-retry=2")], str(got)),
                 "applied": _ended(page, "applied")}
     L("R-10", r10, {E: per_attempt((A, 0), (C, 2.0))}, allowed=blk1("R-10"))
+    for w_ in (375, 1280):
+        out.append(notice_bar(ctx, f"notice-bar-{w_}", w_))
     out.append(run_l_file(ctx, "L-28", False))
     return out
 
