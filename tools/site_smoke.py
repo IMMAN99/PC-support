@@ -29,7 +29,7 @@ VIEWPORT_H = {320: 700, 375: 800, 768: 1024, 1024: 800, 1280: 800, 1440: 900}
 MATRIX_WIDTHS = (320, 375, 768, 1024, 1280, 1440)
 HEADER_WIDTHS = (320, 360, 375)
 GROUP_NAMES = ("matrix", "focus", "visibility", "header", "zoom", "lang", "loader", "probes", "blocked", "partial",
-               "recovery", "layers", "hero", "tiles", "tabs", "remote", "ai", "plans", "office", "faq", "consent", "perf", "links")
+               "recovery", "layers", "hero", "tiles", "tabs", "remote", "ai", "plans", "office", "faq", "consent", "perf", "links", "direction_mirror")
 
 # ----------------------------------------------------------------------------------------------- health
 CATEGORIES = ("pageerror", "onerror", "console_error", "console_warning", "requestfailed", "http", "missing_asset", "unhandledrejection")
@@ -441,13 +441,16 @@ HEADER_JS = r"""(w) => {
   const small = keys.filter(k => items[k].w < 43.5 || items[k].h < 43.5).map(k => k + ' ' + Math.round(items[k].w) + 'x' + Math.round(items[k].h));
   const de = document.documentElement;
   const drawer = document.querySelector('#mobileDrawer'), drawerOpen = drawer && vis(drawer);
+  // line count from the text only: an inline SVG arrow (task 19) is centred, so its top differs from the text line's top
+  const textRects = el => { const out = [], tw = document.createTreeWalker(el, NodeFilter.SHOW_TEXT); let n;
+    while (n = tw.nextNode()) { if (!n.nodeValue.trim()) continue; const r = document.createRange(); r.selectNodeContents(n); out.push(...[...r.getClientRects()].filter(q => q.width > 0)); } return out; };
   let longest = null;
   if (drawerOpen) {
     const links = [...drawer.querySelectorAll('a,button')].filter(vis);
     const withText = links.map(l => ({l, t: (l.textContent || '').trim()})).sort((a, b) => b.t.length - a.t.length)[0];
     if (withText) { const r = withText.l.getBoundingClientRect(), rg = document.createRange(); rg.selectNodeContents(withText.l);
       longest = {text: withText.t.slice(0, 40), w: Math.round(r.width), h: Math.round(r.height), right: Math.round(r.right), left: Math.round(r.left),
-                 clipped: withText.l.scrollWidth > withText.l.clientWidth + 1, lines: new Set([...rg.getClientRects()].filter(q => q.width > 0).map(q => Math.round(q.top / 6))).size}; }
+                 clipped: withText.l.scrollWidth > withText.l.clientWidth + 1, lines: new Set(textRects(withText.l).map(q => Math.round(q.top / 6))).size}; }
   }
   const widths = Object.fromEntries(keys.map(k => [k, Math.round(items[k].w * 10) / 10]));
   return {missing, widths, overlaps, off, gap, small, wrapped: keys.filter(k => items[k].lines > 1), clipped: keys.filter(k => items[k].clipped),
@@ -5050,11 +5053,124 @@ def run_loader(ctx):
     return out
 
 
+# ----------------------------------------------------------------------------------------------- group: direction_mirror (task 19, spec 5.5)
+# (section, selector, anchor, same_width): anchor "s" = the element hangs on the inline-start edge, "e" = on the inline-end edge. Text widths differ between
+# Persian and English, so only the anchored edge is compared (distance from the viewport's start / end edge, +-2 px), and the width for grid cells whose
+# width does not depend on text.
+MIRROR_ITEMS = [
+    ("header", ".pp-logo", "s", False), ("header", "#remoteRequestHeaderCta", "e", False), ("header", "#mobileMenuBtn", "e", False),
+    ("hero", "#heroAskForm", "s", True), ("hero", ".pp-ask-box", "s", True), ("hero", "#heroAskBtn", "e", False),
+    ("hero", ".pp-float", "s", False), ("hero", "#heroScan", "s", True),
+    ("strip", ".pp-strip .pp-tile", "s", True),
+    ("get-help", ".pp-tabs > .pp-tab", "s", True), ("get-help", "#helpTitle", "s", False),
+    ("ai-diagnostic", "#aiProblemInput", "s", True),
+    ("remote-support", "#remoteSteps > .pp-step", "s", True), ("remote-support", ".pp-facts > .pp-fact", "s", True),
+    ("remote-support", ".pp-two > .pp-card", "s", True),
+    ("remote-support", ".pp-steps-dot", "s", True), ("remote-support", ".pp-steps-track", "s", False),
+    ("slow-pc", ".pp-meters > .pp-meter", "s", True),
+    ("plans", ".pp-price-grid > .pp-price-card", "s", True), ("plans", "#pricePacks > .pp-pack", "s", True), ("plans", "#pricePlans > .pp-plan", "s", True),
+    ("plans", "#plansTitle", "s", False),
+    ("office", "#officeCard", "s", True), ("office", "#officeMap", "e", True), ("office", "#warrantyCard", "s", True),
+    ("faq", ".pp-faq-side", "s", True), ("faq", "#faqList", "e", True), ("faq", "#faqFilters", "s", True),
+    ("launcher", "#aiFloatingLauncher", "s", False), ("footer", ".pp-foot-brand", "s", False), ("footer", ".pp-foot-top", "e", False),
+]
+MIRROR_JS = r"""(items) => {
+  const W = document.documentElement.clientWidth, rtl = document.documentElement.dir === 'rtl', out = {};
+  for (const [sec, sel] of items) {
+    const key = sec + '|' + sel;
+    out[key] = [...document.querySelectorAll(sel)].map(e => {
+      const r = e.getBoundingClientRect(), cs = getComputedStyle(e);
+      if (r.width <= 0 || r.height <= 0 || cs.visibility === 'hidden') return null;
+      return {s: rtl ? W - r.right : r.left, e: rtl ? r.left : W - r.right, w: r.width};
+    });
+  }
+  return out;
+}"""
+# Arrows: every [data-arrow] SVG; the font has no arrow glyphs, so a visible raw arrow character is a defect (one recorded exception).
+ARROWS_JS = r"""() => {
+  const vis = e => { const r = e.getBoundingClientRect(), s = getComputedStyle(e); return r.width > 0 && r.height > 0 && s.visibility !== 'hidden' && s.display !== 'none'; };
+  const svgs = [...document.querySelectorAll('svg[data-arrow]')];
+  const glyph = [];
+  const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT); let n;
+  while (n = w.nextNode()) { if (/[←→]/.test(n.nodeValue) && n.parentElement && !['SCRIPT','STYLE'].includes(n.parentElement.tagName)) glyph.push((n.parentElement.getAttribute('data-i18n') || n.parentElement.tagName) + ':' + n.nodeValue.trim().slice(0, 30)); }
+  return {n: svgs.length, vis: svgs.filter(vis).length, kinds: [...new Set(svgs.map(e => e.getAttribute('data-arrow')))].sort(),
+          tf: [...new Set(svgs.filter(vis).map(e => getComputedStyle(e).transform))], glyph};
+}"""
+# Phone numbers, codes and prices: a text node holding one must sit in <bdi>, dir="ltr", or a CSS-LTR element inside an RTL page.
+ISOLATE_JS = r"""() => {
+  const re = /[+]?[0-9۰-۹][0-9۰-۹\s().\-+٬,]{5,}|[A-Za-z]{2,}[-_ ]?[0-9]{2,}|[A-Z]{2,}-[0-9A-Z]+/;
+  const bad = [], w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT); let n, seen = 0;
+  while (n = w.nextNode()) {
+    const t = n.nodeValue.trim(), e = n.parentElement;
+    if (!t || !re.test(t) || ['SCRIPT', 'STYLE', 'NOSCRIPT'].includes(e.tagName) || (!e.offsetParent && getComputedStyle(e).position !== 'fixed')) continue;
+    seen++;
+    let ok = false, x = e;
+    while (x && x !== document.documentElement) { const cs = getComputedStyle(x); if (x.tagName === 'BDI' || x.getAttribute('dir') === 'ltr' || (x !== document.body && cs.direction === 'ltr') || cs.unicodeBidi === 'isolate') { ok = true; break; } x = x.parentElement; }
+    if (!ok) bad.push(e.tagName + (e.id ? '#' + e.id : '') + ':' + t.slice(0, 40));
+  }
+  return {seen, bad};
+}"""
+MIRROR_ARROW_EXEMPT = ("drawer.remote.link",)    # audit.py S5-08 requires its Persian text, arrow glyph included, in the page
+
+
+def mirror_snapshot(ctx, lang, w, tid):
+    c, page, health = ctx.page(w, VIEWPORT_H[w], lang, "light", test_id=tid)
+    try:
+        ctx.load(page, lang)
+        page.evaluate("() => document.querySelectorAll('.pp-rv').forEach(e => e.classList.add('in', 'is-in', 'pp-in'))")
+        boxes = page.evaluate(MIRROR_JS, [[a, b] for a, b, _, _ in MIRROR_ITEMS])
+        arrows = page.evaluate(ARROWS_JS)
+        iso = page.evaluate(ISOLATE_JS)
+        page.evaluate("() => { try { openBookingModal(); } catch (_) {} }"); page.wait_for_timeout(450)
+        boxes["booking|close"] = page.evaluate("() => { const b = document.querySelector('#bookingModal button[aria-label]'); if (!b) return [null]; const W = document.documentElement.clientWidth, rtl = document.documentElement.dir === 'rtl', r = b.getBoundingClientRect(); return [{s: rtl ? W - r.right : r.left, e: rtl ? r.left : W - r.right, w: r.width}]; }")
+        page.evaluate("() => { try { closeBookingModal(); } catch (_) {} }"); page.wait_for_timeout(450)
+        page.evaluate("() => { try { toggleAiDrawer(true); } catch (_) {} }"); page.wait_for_timeout(450)
+        boxes["drawer|panel"] = page.evaluate("() => { const b = document.querySelector('#aiChatDrawer'); if (!b) return [null]; const W = document.documentElement.clientWidth, rtl = document.documentElement.dir === 'rtl', r = b.getBoundingClientRect(); return [{s: rtl ? W - r.right : r.left, e: rtl ? r.left : W - r.right, w: r.width}]; }")
+        rep = health.finish()
+        return boxes, arrows, iso, rep
+    finally:
+        c.close()
+
+
+def run_direction_mirror(ctx):
+    out = []
+    items = MIRROR_ITEMS + [("booking", "close", "e", False), ("drawer", "panel", "s", False)]
+    for w in (375, 1440):
+        tid = f"DM-{w}"
+        try:
+            fa, fa_ar, fa_iso, fa_rep = mirror_snapshot(ctx, "fa", w, tid + "-fa")
+            en, en_ar, en_iso, en_rep = mirror_snapshot(ctx, "en", w, tid + "-en")
+            checks, bad, compared = {}, [], 0
+            for sec, sel, anchor, same_w in items:
+                k = sec + "|" + sel
+                a, b = fa.get(k, []), en.get(k, [])
+                if len(a) != len(b) or [x is None for x in a] != [x is None for x in b]:
+                    bad.append(f"{k}: visible {sum(x is not None for x in a)} fa vs {sum(x is not None for x in b)} en"); continue
+                for i, (x, y) in enumerate(zip(a, b)):
+                    if x is None: continue
+                    compared += 1
+                    if abs(x[anchor] - y[anchor]) > 2 or (same_w and abs(x["w"] - y["w"]) > 2):
+                        bad.append(f"{k}[{i}] {anchor}: fa {x[anchor]:.1f}/{x['w']:.1f} en {y[anchor]:.1f}/{y['w']:.1f}")
+            checks["boxes_mirror_2px"] = _ck(not bad and compared > 0, f"{compared} boxes compared; " + "; ".join(bad[:12]))
+            checks["arrows_flip_in_ltr"] = _ck(
+                fa_ar["vis"] > 0 and fa_ar["n"] == en_ar["n"] and fa_ar["tf"] == ["none"] and len(en_ar["tf"]) == 1 and en_ar["tf"][0].startswith("matrix(-1"),
+                f"fa {fa_ar['n']} svg transform {fa_ar['tf']} kinds {fa_ar['kinds']}; en {en_ar['n']} svg transform {en_ar['tf']}")
+            raw = [g for g in fa_ar["glyph"] + en_ar["glyph"] if not any(x in g for x in MIRROR_ARROW_EXEMPT)]
+            checks["no_arrow_glyph_text"] = _ck(not raw, f"raw arrow characters outside the exempt key: {raw[:5]}")
+            checks["ltr_values_isolated"] = _ck(fa_iso["seen"] > 0 and not fa_iso["bad"] and not en_iso["bad"],
+                                               f"fa {fa_iso['seen']} values, not isolated: {fa_iso['bad'][:6]}; en: {en_iso['bad'][:6]}")
+            checks["health"] = health_check(fa_rep)[0]
+            out.append(result(tid, checks))
+        except Exception as e:
+            out.append({"id": tid, "status": "fail", "failed_checks": ["run"], "error": f"{type(e).__name__}: {e}"[:400]})
+    return out
+
+
 # ----------------------------------------------------------------------------------------------- registry and CLI
 GROUPS = {name: None for name in GROUP_NAMES}      # None = not built yet (later tasks)
 NARROWABLE = {"focus", "visibility", "probes", "blocked", "partial", "recovery"}
 GROUPS.update({"matrix": run_matrix, "focus": run_focus, "visibility": run_visibility, "header": run_header, "zoom": run_zoom, "perf": run_perf,
-               "probes": run_probes, "hero": run_hero, "tiles": run_tiles, "tabs": run_tabs, "remote": run_remote, "ai": run_ai, "plans": run_plans, "office": run_office, "faq": run_faq, "consent": run_consent, "layers": run_layers, "lang": run_lang, "loader": run_loader, "blocked": run_blocked, "partial": run_partial, "recovery": run_recovery})
+               "probes": run_probes, "hero": run_hero, "tiles": run_tiles, "tabs": run_tabs, "remote": run_remote, "ai": run_ai, "plans": run_plans, "office": run_office, "faq": run_faq, "consent": run_consent, "layers": run_layers, "lang": run_lang, "loader": run_loader, "direction_mirror": run_direction_mirror, "blocked": run_blocked, "partial": run_partial, "recovery": run_recovery})
 
 
 def main():

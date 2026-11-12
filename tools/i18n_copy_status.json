@@ -1181,6 +1181,48 @@
       "to": " مرورگرت علامت Global Privacy Control فرستاده است؛ به همین خاطر حالت نمایش و زبان ذخیره نمی‌شوند مگر خودت بخواهی.",
       "status": "draft",
       "note": "Task 18: the cookie banner now names theme (light, dark or automatic) and language, matching the owner-approved preferences line consent.prefs.text (2026-11-12)."
+    },
+    "strip.office.link": {
+      "from": "نشانی کامل و رزرو نوبت ←",
+      "to": "نشانی کامل و رزرو نوبت",
+      "status": "draft",
+      "note": "Task 19: the arrow character left the text (the font has no arrow glyph); an inline SVG [data-arrow] beside the text replaces it and flips in English. The words are unchanged."
+    },
+    "booking.step1.next": {
+      "from": "ادامه: انتخاب زمان ←",
+      "to": "ادامه: انتخاب زمان",
+      "status": "draft",
+      "note": "Task 19: the arrow character left the text (the font has no arrow glyph); an inline SVG [data-arrow] beside the text replaces it and flips in English. The words are unchanged."
+    },
+    "booking.step2.next": {
+      "from": "ادامه: اطلاعات تماس ←",
+      "to": "ادامه: اطلاعات تماس",
+      "status": "draft",
+      "note": "Task 19: the arrow character left the text (the font has no arrow glyph); an inline SVG [data-arrow] beside the text replaces it and flips in English. The words are unchanged."
+    },
+    "booking.step2.back": {
+      "from": "→ بازگشت",
+      "to": "بازگشت",
+      "status": "draft",
+      "note": "Task 19: the arrow character left the text (the font has no arrow glyph); an inline SVG [data-arrow] beside the text replaces it and flips in English. The words are unchanged."
+    },
+    "booking.step3.back": {
+      "from": "→ بازگشت",
+      "to": "بازگشت",
+      "status": "draft",
+      "note": "Task 19: the arrow character left the text (the font has no arrow glyph); an inline SVG [data-arrow] beside the text replaces it and flips in English. The words are unchanged."
+    },
+    "ai.bubble.book": {
+      "from": "رزرو نوبت حضوری ←",
+      "to": "رزرو نوبت حضوری",
+      "status": "draft",
+      "note": "Task 19: the arrow character left the text (the font has no arrow glyph); an inline SVG [data-arrow] beside the text replaces it and flips in English. The words are unchanged."
+    },
+    "ai.bubble.template": {
+      "from": "\n          <div class=\"flex items-center justify-between mb-1.5\">\n            <div class=\"flex items-center gap-1.5 text-purple-600 dark:text-purple-400 font-bold text-[11px]\">\n              <span class=\"w-2 h-2 rounded-full bg-purple-500 animate-pulse\"></span>\n              <span>${…}</span>\n            </div>\n          </div>\n          ${…}\n          <div class=\"mt-3 pt-2 border-t border-black/[0.04] dark:border-white/[0.04] flex justify-between items-center\">\n            <button data-onclick=\"openBookingModal(); toggleAiDrawer(false);\" class=\"text-[10px] text-brand-blue font-bold hover:underline\">\n              رزرو نوبت حضوری ←\n            </button>\n          </div>\n        ",
+      "to": null,
+      "status": "draft",
+      "note": "Task 19: the drawer answer's template (booking button) no longer ends in the arrow character; the SVG arrow is added by the script (ARROW_NEXT). The words are unchanged."
     }
   }
 }

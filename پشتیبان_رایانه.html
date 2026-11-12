@@ -657,6 +657,7 @@
     @media (prefers-reduced-motion: no-preference) {
       html.js .bench-card .bench-bar { transform: scaleX(0); transform-origin: 100% 50%;
         transition: transform .7s cubic-bezier(.16,1,.3,1) .12s, width .5s ease-out; }
+      html[dir="ltr"].js .bench-card .bench-bar { transform-origin: 0 50%; }
       html.js .bench-card.in .bench-bar { transform: scaleX(1); }
     }
 
@@ -759,18 +760,18 @@
         <button type="button" id="mobileLangBtn" class="pp-langbtn" disabled lang="en" aria-label="English">EN</button>
         <button type="button" id="mobileThemeBtn" class="pp-theme-text" data-theme-cycle data-onclick="cycleThemeMode()"><span data-theme-label>حالت نمایش: خودکار</span></button>
       </div>
-      <a class="pp-menu-link" href="#ai-diagnostic" data-onclick="closeMobileMenu()"><span data-i18n="menu.ai">عیب‌یاب هوشمند</span><span aria-hidden="true">←</span></a>
-      <a class="pp-menu-link" href="#remote-support" data-onclick="closeMobileMenu()"><span data-i18n="menu.remote">پشتیبانی ریموت</span><span aria-hidden="true">←</span></a>
-      <a class="pp-menu-link" href="#office" data-onclick="closeMobileMenu()"><span data-i18n="menu.office">تعمیر حضوری و دفتر ما</span><span aria-hidden="true">←</span></a>
-      <button type="button" class="pp-menu-link" data-onclick="closeMobileMenu(); openTrackingModal();"><span data-i18n="menu.track">پیگیری درخواست</span><span aria-hidden="true">←</span></button>
-      <button type="button" class="pp-menu-link" data-onclick="closeMobileMenu(); toggleAiDrawer(true);"><span data-i18n="menu.guide">راهنمای رایانه</span><span aria-hidden="true">←</span></button>
-      <button type="button" class="pp-menu-link" data-feature="credits" data-onclick="closeMobileMenu(); openWalletModal();"><span data-i18n="menu.wallet">اعتبار و کیف پول</span><span aria-hidden="true">←</span></button>
+      <a class="pp-menu-link" href="#ai-diagnostic" data-onclick="closeMobileMenu()"><span data-i18n="menu.ai">عیب‌یاب هوشمند</span><svg class="pp-arw" data-arrow="next" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M19 12H5M11 6l-6 6 6 6"></path></svg></a>
+      <a class="pp-menu-link" href="#remote-support" data-onclick="closeMobileMenu()"><span data-i18n="menu.remote">پشتیبانی ریموت</span><svg class="pp-arw" data-arrow="next" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M19 12H5M11 6l-6 6 6 6"></path></svg></a>
+      <a class="pp-menu-link" href="#office" data-onclick="closeMobileMenu()"><span data-i18n="menu.office">تعمیر حضوری و دفتر ما</span><svg class="pp-arw" data-arrow="next" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M19 12H5M11 6l-6 6 6 6"></path></svg></a>
+      <button type="button" class="pp-menu-link" data-onclick="closeMobileMenu(); openTrackingModal();"><span data-i18n="menu.track">پیگیری درخواست</span><svg class="pp-arw" data-arrow="next" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M19 12H5M11 6l-6 6 6 6"></path></svg></button>
+      <button type="button" class="pp-menu-link" data-onclick="closeMobileMenu(); toggleAiDrawer(true);"><span data-i18n="menu.guide">راهنمای رایانه</span><svg class="pp-arw" data-arrow="next" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M19 12H5M11 6l-6 6 6 6"></path></svg></button>
+      <button type="button" class="pp-menu-link" data-feature="credits" data-onclick="closeMobileMenu(); openWalletModal();"><span data-i18n="menu.wallet">اعتبار و کیف پول</span><svg class="pp-arw" data-arrow="next" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M19 12H5M11 6l-6 6 6 6"></path></svg></button>
       <div id="drawerName" data-i18n-skip class="pp-menu-name" data-portal hidden></div>
-      <a id="drawerLoginCustomer" class="pp-menu-link" data-portal hidden data-onclick="closeMobileMenu()"><span data-i18n="menu.login.customer">ورود مشتری</span><span aria-hidden="true">←</span></a>
-      <a id="drawerLoginTech" class="pp-menu-link" data-portal hidden data-onclick="closeMobileMenu()"><span data-i18n="menu.login.tech">ورود کارشناس</span><span aria-hidden="true">←</span></a>
-      <a id="drawerPanel" class="pp-menu-link" data-portal hidden data-onclick="closeMobileMenu()"><span data-i18n="menu.panel">پنل من</span><span aria-hidden="true">←</span></a>
-      <button type="button" id="drawerSignOut" class="pp-menu-link" data-portal hidden data-onclick="closeMobileMenu(); signOutCustomer()"><span data-i18n="menu.sign.out">خروج</span><span aria-hidden="true">←</span></button>
-      <a id="drawerJoin" class="pp-menu-link" data-portal hidden data-onclick="closeMobileMenu()"><span data-i18n="menu.join">همکاری با ما</span><span aria-hidden="true">←</span></a>
+      <a id="drawerLoginCustomer" class="pp-menu-link" data-portal hidden data-onclick="closeMobileMenu()"><span data-i18n="menu.login.customer">ورود مشتری</span><svg class="pp-arw" data-arrow="next" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M19 12H5M11 6l-6 6 6 6"></path></svg></a>
+      <a id="drawerLoginTech" class="pp-menu-link" data-portal hidden data-onclick="closeMobileMenu()"><span data-i18n="menu.login.tech">ورود کارشناس</span><svg class="pp-arw" data-arrow="next" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M19 12H5M11 6l-6 6 6 6"></path></svg></a>
+      <a id="drawerPanel" class="pp-menu-link" data-portal hidden data-onclick="closeMobileMenu()"><span data-i18n="menu.panel">پنل من</span><svg class="pp-arw" data-arrow="next" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M19 12H5M11 6l-6 6 6 6"></path></svg></a>
+      <button type="button" id="drawerSignOut" class="pp-menu-link" data-portal hidden data-onclick="closeMobileMenu(); signOutCustomer()"><span data-i18n="menu.sign.out">خروج</span><svg class="pp-arw" data-arrow="next" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M19 12H5M11 6l-6 6 6 6"></path></svg></button>
+      <a id="drawerJoin" class="pp-menu-link" data-portal hidden data-onclick="closeMobileMenu()"><span data-i18n="menu.join">همکاری با ما</span><svg class="pp-arw" data-arrow="next" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M19 12H5M11 6l-6 6 6 6"></path></svg></a>
       <div class="pp-menu-foot">
         <span><span id="drawerPresenceDot" class="pp-dot" data-state="unknown" aria-hidden="true"></span><span id="drawerPresenceLine">وضعیت کارشناس‌ها فعلاً معلوم نیست</span></span>
       </div>
@@ -834,7 +835,7 @@
           <div class="pp-scan-head"><b id="heroScanHead">یک مشکل را انتخاب کن</b><span data-i18n="hero.scan.sample">نمونهٔ پاسخ عیب‌یاب</span></div>
           <div class="pp-scan-line" id="heroCauses" hidden><span class="pp-num" aria-hidden="true" data-i18n="hero.causes.num">۱</span><span><b data-i18n="hero.causes.title">علت‌های احتمالی:</b> <span data-fill="causes"></span></span></div>
           <div class="pp-scan-line" id="heroSelf" hidden><span class="pp-num pp-num-peach" aria-hidden="true" data-i18n="hero.self.num">۲</span><span><b data-i18n="hero.self.title">خودت امتحان کن:</b> <span data-fill="self"></span></span></div>
-          <button type="button" class="pp-next" id="heroNext" hidden data-onclick="heroNextStep()"><span data-fill="next"></span><span aria-hidden="true">←</span></button>
+          <button type="button" class="pp-next" id="heroNext" hidden data-onclick="heroNextStep()"><span data-fill="next"></span><svg class="pp-arw" data-arrow="next" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M19 12H5M11 6l-6 6 6 6"></path></svg></button>
         </div>
       </div>
     </div>
@@ -852,7 +853,7 @@
     </div>
     <a href="#office" class="pp-tile pp-tile-navy pp-lift">
       <div class="pp-tile-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 21s-6.5-5.6-6.5-11A6.5 6.5 0 0 1 18.5 10c0 5.4-6.5 11-6.5 11z"></path><circle cx="12" cy="10" r="2.4"></circle></svg></div>
-      <div><b data-i18n="strip.office.title">دفتر ما: تهران، میدان فاطمی</b><span class="pp-tile-sub" data-i18n="strip.office.link">نشانی کامل و رزرو نوبت ←</span></div>
+      <div><b data-i18n="strip.office.title">دفتر ما: تهران، میدان فاطمی</b><span class="pp-tile-sub"><span data-i18n="strip.office.link">نشانی کامل و رزرو نوبت</span> <svg class="pp-arw" data-arrow="next" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M19 12H5M11 6l-6 6 6 6"></path></svg></span></div>
     </a>
   </section>
 
@@ -1044,7 +1045,7 @@
           <div class="flex flex-wrap sm:flex-col items-stretch gap-2 shrink-0 self-start sm:self-center">
             <button data-onclick="bookDiagnosedIssue()" class="px-6 py-3 bg-brand-blue hover:bg-brand-blueHover text-white rounded-full text-xs font-bold transition shadow-sm flex items-center justify-center gap-2">
               <span data-i18n="ai.report.book">رزرو نوبت برای این مشکل</span>
-              <span>←</span>
+              <svg class="pp-arw" data-arrow="next" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M19 12H5M11 6l-6 6 6 6"></path></svg>
             </button>
           </div>
         </div>
@@ -1163,7 +1164,7 @@
         <div class="pp-meter">
           <span class="pp-meter-label" data-i18n="slow.speed.read.label">سرعت خواندن متوالی</span>
           <div class="pp-meter-val" id="benchReadSpeed">
-            ۵,۰۰۰ MB/s
+            <bdi>۵,۰۰۰ MB/s</bdi>
           </div>
           <div class="pp-bar">
             <div id="benchReadBar" class="bench-bar" style="width: 95%"></div>
@@ -1461,7 +1462,7 @@
     </div>
     <!-- Domestic & Global Messengers Direct Channels -->
       <div data-feature="messengers" class="flex flex-wrap items-center justify-center gap-2.5 text-xs">
-        <span class="text-brand-gray font-medium text-[11px] ml-2" data-i18n="footer.messengers">در پیام‌رسان‌ها با ما در ارتباط باش:</span>
+        <span class="text-brand-gray font-medium text-[11px] pp-me-2" data-i18n="footer.messengers">در پیام‌رسان‌ها با ما در ارتباط باش:</span>
         <a href="https://ble.ir" target="_blank" rel="noopener noreferrer" class="px-3.5 py-1.5 rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500/20 font-bold transition flex items-center gap-1.5">
           <span data-i18n="footer.bale">بله</span>
           <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#ic-message"/></svg>
@@ -1490,7 +1491,7 @@
        ≥1420px: a real gutter exists beside the 1152px column, so it stays put there and shows
        only the status chip + icon at rest (the label slides out on hover/focus).
        Below that it is not shown at all (assets/site.css, M1): the phone menu and the hero have the same way in. -->
-  <div id="aiFloatingLauncher" class="fixed bottom-5 right-4 sm:bottom-6 sm:right-6 z-40">
+  <div id="aiFloatingLauncher" class="fixed bottom-5 sm:bottom-6 z-40">
     <button data-onclick="toggleAiDrawer(true)" id="aiFloatingLauncherBtn" title="راهنمای رایانه" aria-label="راهنمای رایانهٔ پشتیبان پی‌سی" class="group flex items-center gap-2 p-2.5 rounded-full bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-500 hover:to-indigo-500 text-white shadow-2xl hover:scale-105 active:scale-95 transition-all duration-200 border border-white/20 ai-glow" data-i18n-attr="aria-label:drawer.launcher.aria; title:drawer.launcher.title">
       <span class="text-base leading-none shrink-0" aria-hidden="true">✦</span>
       <span class="text-[11px] sm:text-xs font-bold whitespace-nowrap launcher-wide-only" data-i18n="drawer.launcher">راهنمای رایانه</span>
@@ -1579,7 +1580,7 @@
   <div id="bookingModal" role="dialog" aria-modal="true" aria-label="رزرو نوبت حضوری" class="fixed inset-0 modal-glass-blur hidden z-50 place-items-center p-4 overflow-y-auto" data-i18n-attr="aria-label:booking.aria">
     <div class="bg-white dark:bg-[#1c1c1e] text-brand-dark dark:text-white rounded-[28px] max-w-lg w-full p-6 sm:p-8 shadow-2xl relative my-auto border border-black/[0.08] dark:border-white/[0.08]">
       
-      <button data-onclick="closeBookingModal()" aria-label="بستن" class="absolute left-6 top-6 w-8 h-8 rounded-full bg-black/5 dark:bg-white/10 flex items-center justify-center hover:opacity-75 transition" data-i18n-attr="aria-label:booking.close.aria">
+      <button data-onclick="closeBookingModal()" aria-label="بستن" class="absolute pp-x-end top-6 w-8 h-8 rounded-full bg-black/5 dark:bg-white/10 flex items-center justify-center hover:opacity-75 transition" data-i18n-attr="aria-label:booking.close.aria">
         ✕
       </button>
 
@@ -1590,7 +1591,7 @@
         <p class="text-xs text-brand-gray mt-1" data-i18n="booking.step1.lead">یک یا چند مورد را انتخاب کن:</p>
 
         <!-- Services list with custom sleek scrollbar -->
-        <div class="mt-6 space-y-2.5 max-h-64 overflow-y-auto pl-2 pr-1 poshtiban-scrollbar">
+        <div class="mt-6 space-y-2.5 max-h-64 overflow-y-auto pp-pe-2 pp-ps-1 poshtiban-scrollbar">
           
           <button type="button" id="serviceCard_ssd" data-onclick="toggleBookingService('ssd')" aria-pressed="false" class="booking-service-card w-full text-right cursor-pointer p-3.5 rounded-2xl border border-black/[0.08] dark:border-white/[0.08] flex items-center justify-between hover:border-brand-blue transition">
             <span class="flex items-center gap-3">
@@ -1689,9 +1690,7 @@
           <span class="text-brand-gray"><span data-i18n="booking.step1.selected">انتخاب‌های تو:</span> <b id="bookSelectedCountText" class="text-brand-blue">۱ مورد</b></span>
         </div>
 
-        <button data-onclick="bookingStep1Next()" class="mt-6 w-full py-3 bg-brand-blue hover:bg-brand-blueHover text-white rounded-full text-xs font-bold transition shadow-sm" data-i18n="booking.step1.next">
-          ادامه: انتخاب زمان ←
-        </button>
+        <button data-onclick="bookingStep1Next()" class="mt-6 w-full py-3 bg-brand-blue hover:bg-brand-blueHover text-white rounded-full text-xs font-bold transition shadow-sm flex items-center justify-center gap-2"><span data-i18n="booking.step1.next">ادامه: انتخاب زمان</span><svg class="pp-arw" data-arrow="next" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M19 12H5M11 6l-6 6 6 6"></path></svg></button>
       </div>
 
       <!-- Step 2: Date & Slot Selection (Calendar-based, Sat-Wed, max 2 months ahead) -->
@@ -1764,12 +1763,8 @@
 
 
         <div class="mt-5 flex gap-3">
-          <button type="button" data-onclick="goToBookingStep(1)" class="w-1/3 py-3 bg-black/5 dark:bg-white/10 text-brand-dark dark:text-white rounded-full text-xs font-bold transition" data-i18n="booking.step2.back">
-            → بازگشت
-          </button>
-          <button type="button" data-onclick="goToBookingStep(3)" class="w-2/3 py-3 bg-brand-blue hover:bg-brand-blueHover text-white rounded-full text-xs font-bold transition" data-i18n="booking.step2.next">
-            ادامه: اطلاعات تماس ←
-          </button>
+          <button type="button" data-onclick="goToBookingStep(1)" class="w-1/3 py-3 bg-black/5 dark:bg-white/10 text-brand-dark dark:text-white rounded-full text-xs font-bold transition flex items-center justify-center gap-2"><svg class="pp-arw" data-arrow="back" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 12h14M13 6l6 6-6 6"></path></svg><span data-i18n="booking.step2.back">بازگشت</span></button>
+          <button type="button" data-onclick="goToBookingStep(3)" class="w-2/3 py-3 bg-brand-blue hover:bg-brand-blueHover text-white rounded-full text-xs font-bold transition flex items-center justify-center gap-2"><span data-i18n="booking.step2.next">ادامه: اطلاعات تماس</span><svg class="pp-arw" data-arrow="next" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M19 12H5M11 6l-6 6 6 6"></path></svg></button>
         </div>
       </div>
 
@@ -1842,9 +1837,7 @@
           </div>
 
           <div class="flex gap-3 pt-2">
-            <button type="button" data-onclick="goToBookingStep(2)" class="w-1/3 py-3 bg-black/5 dark:bg-white/10 text-brand-dark dark:text-white rounded-full text-xs font-bold transition" data-i18n="booking.step3.back">
-              → بازگشت
-            </button>
+            <button type="button" data-onclick="goToBookingStep(2)" class="w-1/3 py-3 bg-black/5 dark:bg-white/10 text-brand-dark dark:text-white rounded-full text-xs font-bold transition flex items-center justify-center gap-2"><svg class="pp-arw" data-arrow="back" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 12h14M13 6l6 6-6 6"></path></svg><span data-i18n="booking.step3.back">بازگشت</span></button>
             <button type="submit" id="bookSubmitBtn" disabled class="w-2/3 py-3 rounded-full text-xs font-bold transition-all book-submit-btn-disabled" data-i18n="booking.submit">
               ثبت درخواست ✓
             </button>
@@ -1888,7 +1881,7 @@
 
         <!-- Intake Checklist Reminder on Receipt -->
         <div class="mb-6 p-3.5 rounded-2xl bg-emerald-500/10 border border-emerald-500/20 text-xs text-right space-y-1.5 text-emerald-800 dark:text-emerald-300">
-          <ul class="text-[11px] text-brand-gray dark:text-white/80 list-disc list-inside space-y-0.5 mr-1">
+          <ul class="text-[11px] text-brand-gray dark:text-white/80 list-disc list-inside space-y-0.5 pp-ms-1">
             <li data-i18n="booking.done.tip.charger">شارژر دستگاه را فراموش نکن</li>
             <li data-i18n="booking.done.tip.passwords">رمزهایت را در هیچ فرم یا یادداشتی ننویس</li>
           </ul>
@@ -1911,7 +1904,7 @@
   <div id="trackingModal" role="dialog" aria-modal="true" aria-labelledby="trackingModalTitle" class="fixed inset-0 modal-glass-blur hidden z-50 place-items-center p-4 overflow-y-auto">
     <div class="bg-white dark:bg-[#1c1c1e] text-brand-dark dark:text-white rounded-[28px] max-w-lg w-full p-6 sm:p-8 shadow-2xl relative my-auto border border-black/[0.08] dark:border-white/[0.08]">
       
-      <button data-onclick="closeTrackingModal()" aria-label="بستن" class="absolute left-6 top-6 w-8 h-8 rounded-full bg-black/5 dark:bg-white/10 flex items-center justify-center hover:opacity-75 transition" data-i18n-attr="aria-label:track.close.aria">
+      <button data-onclick="closeTrackingModal()" aria-label="بستن" class="absolute pp-x-end top-6 w-8 h-8 rounded-full bg-black/5 dark:bg-white/10 flex items-center justify-center hover:opacity-75 transition" data-i18n-attr="aria-label:track.close.aria">
         ✕
       </button>
 
@@ -1982,7 +1975,7 @@
   <div id="remoteModal" role="dialog" aria-modal="true" aria-labelledby="remoteModalTitle" class="fixed inset-0 modal-glass-blur hidden z-50 place-items-center p-4 overflow-y-auto">
     <div class="bg-white dark:bg-[#1c1c1e] text-brand-dark dark:text-white rounded-[28px] max-w-lg w-full p-6 sm:p-8 shadow-2xl relative my-auto border border-black/[0.08] dark:border-white/[0.08]">
 
-      <button data-onclick="closeRemoteModal()" aria-label="بستن" class="absolute left-6 top-6 w-8 h-8 rounded-full bg-black/5 dark:bg-white/10 flex items-center justify-center hover:opacity-75 transition" data-i18n-attr="aria-label:rform.close.aria">
+      <button data-onclick="closeRemoteModal()" aria-label="بستن" class="absolute pp-x-end top-6 w-8 h-8 rounded-full bg-black/5 dark:bg-white/10 flex items-center justify-center hover:opacity-75 transition" data-i18n-attr="aria-label:rform.close.aria">
         ✕
       </button>
 
@@ -2253,7 +2246,7 @@
   <!-- ROUND-3: کیف پول اعتبار -->
   <div id="walletModal" role="dialog" aria-modal="true" aria-labelledby="walletModalTitle" class="fixed inset-0 modal-glass-blur hidden z-50 place-items-center p-4 overflow-y-auto">
     <div class="bg-white dark:bg-[#1c1c1e] text-brand-dark dark:text-white rounded-[28px] max-w-lg w-full p-6 sm:p-8 shadow-2xl relative my-auto border border-black/[0.08] dark:border-white/[0.08]">
-      <button data-onclick="closeWalletModal()" aria-label="بستن" class="absolute left-6 top-6 w-8 h-8 rounded-full bg-black/5 dark:bg-white/10 flex items-center justify-center hover:opacity-75 transition" data-i18n-attr="aria-label:wallet.close.aria">✕</button>
+      <button data-onclick="closeWalletModal()" aria-label="بستن" class="absolute pp-x-end top-6 w-8 h-8 rounded-full bg-black/5 dark:bg-white/10 flex items-center justify-center hover:opacity-75 transition" data-i18n-attr="aria-label:wallet.close.aria">✕</button>
       <span class="text-xs font-bold text-brand-blue uppercase" data-i18n="wallet.eyebrow">میز کاربری</span>
       <h3 id="walletModalTitle" class="text-xl font-bold mt-1 text-brand-dark dark:text-white" data-i18n="wallet.title">اعتبار محلی</h3>
       <p class="text-xs text-brand-gray mt-1 leading-relaxed"><b data-i18n="wallet.lead.title">هزینه و شرایط استفاده اعلام نشده است</b> <span data-i18n="wallet.lead.text">— طبق منطق محلی همین صفحه، برای هر شماره یک سهمیهٔ آغازین در نظر گرفته شده و پس از آن واحدهای محلی محاسبه می‌شوند. این صفحه پرداخت یا خدمت بیرونی انجام نمی‌دهد.</span></p>
@@ -2343,7 +2336,7 @@
   <div id="aiSettingsModal" role="dialog" aria-modal="true" aria-labelledby="aiSettingsModalTitle" class="fixed inset-0 modal-glass-blur hidden z-50 place-items-center p-4 overflow-y-auto">
     <div class="bg-white dark:bg-[#1c1c1e] text-brand-dark dark:text-white rounded-[28px] max-w-md w-full p-6 sm:p-7 shadow-2xl relative my-auto border border-black/[0.08] dark:border-white/[0.08]">
       
-      <button data-onclick="closeAiSettingsModal()" aria-label="بستن" class="absolute left-6 top-6 w-8 h-8 rounded-full bg-black/5 dark:bg-white/10 flex items-center justify-center hover:opacity-75 transition" data-i18n-attr="aria-label:aisettings.close.aria">
+      <button data-onclick="closeAiSettingsModal()" aria-label="بستن" class="absolute pp-x-end top-6 w-8 h-8 rounded-full bg-black/5 dark:bg-white/10 flex items-center justify-center hover:opacity-75 transition" data-i18n-attr="aria-label:aisettings.close.aria">
         ✕
       </button>
 

@@ -335,6 +335,8 @@
 
     // the answer's steps as numbered plain text (the guide shows steps in chunks: kase.step is where this chunk starts)
     const aiStepsText = (reply, kase) => reply.steps.map((st, i) => `${aiDigit((kase.step || 0) + i + 1, reply.lang)}. ${st}`).join('\n');
+    // W2 5.5: arrows are SVG (the font has no arrow glyphs); site.css flips [data-arrow] in LTR. Drawn pointing at the reading end of RTL text.
+    const ARROW_NEXT = '<svg class="pp-arw" data-arrow="next" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M19 12H5M11 6l-6 6 6 6"></path></svg>';
     function aiActionsHtml(reply, kase, where) {
       const en = reply.lang === 'en', out = [];
       if (reply.steps.length) out.push(`<button type="button" data-ai-copy data-onclick="copyAiSteps(this)" class="pp-ai-ctl">${en ? 'Copy steps' : 'کپی مراحل'}</button>`);
@@ -1800,7 +1802,7 @@
           ${formatMarkdownToHtml(replyText)}
           <div class="mt-3 pt-2 border-t border-black/[0.04] dark:border-white/[0.04] flex justify-between items-center">
             <button data-onclick="openBookingModal(); toggleAiDrawer(false);" class="text-[10px] text-brand-blue font-bold hover:underline">
-              ${liveLang === 'en' ? 'Book an in-person visit →' : 'رزرو نوبت حضوری ←'}
+              ${liveLang === 'en' ? 'Book an in-person visit' : 'رزرو نوبت حضوری'} ${ARROW_NEXT}
             </button>
           </div>
         `;
@@ -1828,7 +1830,7 @@
           ${formatMarkdownToHtml(fallbackReply)}
           <div class="mt-3 pt-2 border-t border-black/[0.04] dark:border-white/[0.04] flex flex-wrap gap-2 justify-between items-center">
             <button data-onclick="openBookingModal(); toggleAiDrawer(false);" class="text-[10px] text-brand-blue font-bold hover:underline">
-              ${en ? 'Book an in-person visit →' : 'رزرو نوبت حضوری ←'}
+              ${en ? 'Book an in-person visit' : 'رزرو نوبت حضوری'} ${ARROW_NEXT}
             </button>
             ${aiActionsHtml(guide, aiDrawerCase, 'drawer')}
           </div>
@@ -3790,7 +3792,9 @@ other: { name: "کار دیگر", type: "توضیح تو" }
     function benchTexts(type) {
       const row = BENCH[type] || BENCH.nvme;
       ['benchBootTime', 'benchAppTime', 'benchReadSpeed', 'benchBootDiff', 'benchAppDiff', 'benchReadDiff'].forEach((id, i) => {
-        const el = document.getElementById(id); if (el) el.textContent = T(row[i]);
+        const el = document.getElementById(id); if (!el) return;
+        const v = T(row[i]);
+        if (/[A-Za-z]/.test(v)) el.innerHTML = '<bdi>' + mdEscape(v) + '</bdi>'; else el.textContent = v;   // a Latin unit (MB/s) stays one isolated run
       });
     }
     function setStorageBenchmark(type) {
