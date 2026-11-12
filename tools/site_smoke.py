@@ -4611,7 +4611,7 @@ def notice_bar(ctx, tid, w):
         _wait(page, 1, ("failed", "fallback")); settle(page)
         g = page.evaluate(NOTICE_GEOM_JS) or {}
         checks = {
-            "in_flow_under_header": _ck(g.get("position") == "static" and g.get("afterHeader") == "mainHeader", str({k: g.get(k) for k in ("position", "afterHeader", "height")})),
+            "in_flow_under_header": _ck(g.get("position") in ("static", "relative") and g.get("afterHeader") == "mainHeader", str({k: g.get(k) for k in ("position", "afterHeader", "height")})),
             "no_control_intersects": _ck(g.get("consentShown") and g.get("footerControls", 0) > 0 and not g.get("overlaps"), f"consent banner shown {g.get('consentShown')}; footer controls {g.get('footerControls')}; overlaps {g.get('overlaps')}"),
             "targets_44": _ck(len(g.get("targets", [])) == 2 and all(t[1] >= 44 and t[2] >= 44 for t in g["targets"]), str(g.get("targets"))),
             "no_sideways_scroll": _ck(g.get("sideways") is False, str(g.get("sideways"))),

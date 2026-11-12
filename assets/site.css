@@ -797,13 +797,14 @@ html.dark .pp-calc output[data-state="error"] { color: #FDA29B; }
 /* W2 5.7: English first paint. While the dictionary loads the content is hidden; the page and header colours stay. */
 html.i18n-pending body > * { visibility: hidden; }
 /* W2 5.7: the bilingual dictionary-failure notice with its retry button (i18n.js) */
-.pp-i18n-notice { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; padding: 8px max(16px, calc((100% - 1240px) / 2));
+.pp-i18n-notice { position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; padding: 8px max(16px, calc((100% - 1240px) / 2));
+  padding-inline-end: calc(max(16px, calc((100% - 1240px) / 2)) + 52px);   /* room for the close button, taken out of the flow (review M-A) */
   border-bottom: 1px solid var(--line); background: var(--surface); color: var(--ink); font-size: 14px; }   /* in-flow bar under the header (owner 2026-11-12) */
 .pp-i18n-notice[hidden] { display: none; }
 .pp-i18n-notice p { margin: 0; }
-.pp-i18n-notice #i18nRetryBtn { display: inline-flex; gap: 8px; align-items: center; min-height: 44px; padding: 0 16px; border: 0; border-radius: 999px;
-  background: var(--frame); color: #FFFFFF; font: inherit; font-weight: 700; cursor: pointer; }
+.pp-i18n-notice #i18nRetryBtn { display: inline-flex; gap: 8px; align-items: center; min-height: 44px; padding: 0 16px; border-radius: 999px;
+  border: 1px solid var(--outline); background: var(--frame); color: #FFFFFF; font: inherit; font-weight: 700; cursor: pointer; }   /* outline >= 3:1 on the bar in both themes (M-B) */
 .pp-i18n-notice #i18nRetryBtn:disabled { opacity: .6; cursor: progress; }
-.pp-i18n-notice #i18nRetryBtn span + span::before { content: "·"; margin-inline-end: 8px; }
-.pp-i18n-close { width: 44px; height: 44px; flex: none; margin-inline-start: auto; border: 1px solid var(--outline); border-radius: 999px;
+.pp-i18n-notice #i18nRetryBtn span:first-child::after { content: "·"; margin-inline-start: 8px; }   /* between the labels in both directions (M-C) */
+.pp-i18n-close { position: absolute; inset-block-start: 8px; inset-inline-end: max(16px, calc((100% - 1240px) / 2)); width: 44px; height: 44px; margin: 0; border: 1px solid var(--outline); border-radius: 999px;
   background: transparent; color: var(--ink); font: inherit; font-size: 20px; line-height: 1; cursor: pointer; }
