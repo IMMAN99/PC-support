@@ -370,6 +370,15 @@ test('I-09 unknown key', () => {
   assert.deepEqual(p.of('warn'), ['i18n: missing key no.such.key']);
 });
 
+test('S-06: with no Persian table at all (fa.js failed) t() gives an empty string and logs nothing', () => {
+  const p = loadI18n();
+  const I = p.I();
+  assert.equal(I.t('api.error.generic'), '');
+  assert.equal(I.t('presence.short.online', { n: 3 }), '');
+  assert.deepEqual(p.of('warn'), []);
+  assert.deepEqual(p.of('error'), []);
+});
+
 test('I-10 malformed tables', () => {
   const p = loadI18n();
   const I = p.I();
@@ -884,4 +893,90 @@ test('decision 9 (a): on load the boot script removes js unless motion.js flagge
   q.window.__poshtibanMotionReady = true;
   q.window.listeners.load.forEach((f) => f());
   assert.ok(q.document.documentElement.classList.contains('js'));
+});
+
+// ---------------------------------------------------------------------------------------- task 18: app.js helpers (spec 5.5, 5.8)
+/** The app.js helper block (w2:helpers markers) in a vm, with the real fa.js / en.js tables behind a fake engine showing `lang`. */
+function appHelpers(lang = 'fa', { noEngine = false } = {}) {
+  const src = fs.readFileSync(path.join(root, 'assets/js/site/app.js'), 'utf8');
+  const m = src.match(/\/\* w2:helpers:start[^\n]*\n([\s\S]*?)\/\* w2:helpers:end \*\//);
+  assert.ok(m, 'app.js has the w2:helpers block');
+  const tables = {};
+  const reg = { PoshtibanI18n: { register: (l, t) => { tables[l] = t; } } };
+  reg.window = reg;
+  vm.runInNewContext(fs.readFileSync(FA, 'utf8'), reg);
+  vm.runInNewContext(fs.readFileSync(path.join(root, 'assets/i18n/en.js'), 'utf8'), reg);
+  const t = (k, p) => {
+    let s = (tables[lang] || {})[k];
+    if (s === undefined) s = (tables.fa || {})[k];
+    if (s === undefined) return '';
+    return p ? s.replace(/\{(\w+)\}/g, (x, n) => (n in p ? String(p[n]) : x)) : s;
+  };
+  const w = { navigator: { onLine: true } };
+  w.window = w;
+  if (!noEngine) w.PoshtibanI18n = { t, shown: () => lang };
+  vm.runInNewContext(m[1] + '\n;Object.assign(window, { T, curLang, fmtNum, fmtToman, fmtHours, apiErrorMessageKey, apiResult, API_CODE_KEYS });', w);
+  return w;
+}
+
+test('apiErrorMessageKey table: one case per 5.8 row', () => {
+  const h = appHelpers();
+  const cases = [
+    [{ timedOut: true, aborted: true }, 'api.error.timeout'], [{ status: 408 }, 'api.error.timeout'], [{ status: 504 }, 'api.error.timeout'],
+    [{ aborted: true }, null],
+    [{ networkError: true, offlineHint: true }, 'api.error.offline'], [{ networkError: true, offlineHint: false }, 'api.error.connection'],
+    [{ status: 400 }, 'api.error.invalid'], [{ status: 422 }, 'api.error.invalid'], [{ status: 401 }, 'api.error.auth'],
+    [{ status: 403 }, 'api.error.forbidden'], [{ status: 404 }, 'api.error.notfound'], [{ status: 409 }, 'api.error.conflict'],
+    [{ status: 413 }, 'api.error.toolarge'], [{ status: 429 }, 'api.error.busy'],
+    [{ status: 500 }, 'api.error.unavailable'], [{ status: 503 }, 'api.error.unavailable'], [{ status: 599 }, 'api.error.unavailable'],
+    [{ status: 418 }, 'api.error.generic'], [{ status: 302 }, 'api.error.generic'], [{ status: 100 }, 'api.error.generic'],
+    [{ status: 200, malformed: true }, 'api.error.generic'], [{}, 'api.error.generic'],
+  ];
+  for (const [r, want] of cases) assert.equal(h.apiErrorMessageKey(r), want, JSON.stringify(r));
+  // the thrown apiCall error and the response map onto the table's input
+  assert.equal(h.apiErrorMessageKey(h.apiResult(null, Object.assign(new Error('x'), { aborted: true }))), null);
+  assert.equal(h.apiErrorMessageKey(h.apiResult(null, Object.assign(new Error('x'), { networkError: true, offlineHint: true }))), 'api.error.offline');
+  assert.equal(h.apiErrorMessageKey(h.apiResult({ status: 400, data: { message: '<b>RAW</b>' } })), 'api.error.invalid');
+  assert.equal(h.apiErrorMessageKey(h.apiResult({ status: 500, data: null })), 'api.error.unavailable');
+  // every key the table can return exists in both languages
+  for (const lang of ['fa', 'en']) {
+    const g = appHelpers(lang);
+    for (const k of new Set(cases.map((c) => c[1]).filter(Boolean))) assert.ok(g.T(k), `${lang} ${k}`);
+  }
+  assert.equal(appHelpers('en').T('api.error.unavailable'), "The service isn't available right now. Try again or call.");
+  assert.equal(appHelpers('en').T('api.error.generic'), 'Something went wrong. Try again or call 021-88972211.');
+  assert.ok(appHelpers('fa').T('api.error.generic').includes('۰۲۱-۸۸۹۷۲۲۱۱'));
+});
+
+test('unknown code -> status key; whitelisted codes only', () => {
+  const h = appHelpers();
+  assert.equal(h.apiErrorMessageKey({ status: 429, code: 'SOMETHING_NEW' }), 'api.error.busy');
+  assert.equal(h.apiErrorMessageKey({ status: 400, code: 'toString' }), 'api.error.invalid');
+  assert.equal(h.apiErrorMessageKey({ status: 401, code: 'PHONE_CODE_REQUIRED' }), h.API_CODE_KEYS.PHONE_CODE_REQUIRED);
+  assert.equal(h.apiErrorMessageKey({ status: 404, code: 'NOT_FOUND' }), 'api.error.notfound');
+  assert.equal(h.apiErrorMessageKey({ status: 403, code: 'CUSTOMERS_ONLY' }), 'api.error.invalid');   // audit:W1A-01
+  assert.equal(h.apiErrorMessageKey({ status: 403 }), 'api.error.forbidden');
+});
+
+test('fmtNum / fmtToman / fmtHours in fa and en', () => {
+  const fa = appHelpers('fa'), en = appHelpers('en');
+  assert.equal(fa.fmtNum(1200000), '۱٬۲۰۰٬۰۰۰');
+  assert.equal(en.fmtNum(1200000), '1,200,000');
+  assert.equal(fa.fmtNum(5, 'en'), '5');
+  assert.equal(en.fmtToman(1200000), '1,200,000 Toman');
+  assert.equal(fa.fmtToman(840000), '۸۴۰٬۰۰۰ تومان');      // the current Persian format (FP-CALC baseline)
+  assert.equal(en.fmtHours(), 'Sat–Wed, 10:00–17:00');
+  assert.equal(fa.fmtHours(), 'شنبه تا چهارشنبه، ۱۰:۰۰ تا ۱۷:۰۰');
+  assert.equal(en.curLang(), 'en');
+});
+
+test('T() is guarded: no engine, or an engine that throws, gives an empty string', () => {
+  const none = appHelpers('fa', { noEngine: true });
+  assert.equal(none.T('api.error.generic'), '');
+  assert.equal(none.curLang(), 'fa');
+  assert.equal(none.fmtToman(5), '');
+  const h = appHelpers('fa');
+  h.PoshtibanI18n = { t() { throw new Error('boom'); }, shown() { throw new Error('boom'); } };
+  assert.equal(h.T('x'), '');
+  assert.equal(h.curLang(), 'fa');
 });

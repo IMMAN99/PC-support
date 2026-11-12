@@ -682,6 +682,11 @@ html.dark #apiKeyStatusText.text-rose-500 { color: #FDA4AF; }
 
 /* A-01 (QA 2026-10-28): consent, legal and notice text is at least 13px (10–11px stays for badges only) */
 .pp-fine { font-size: 13px; line-height: 1.75; }
+/* W2 9: inline form errors (remote form), tied to their field with aria-describedby; the danger colour is the existing rose-600/400 pair */
+.pp-field-error { margin-top: 6px; font-size: 12px; line-height: 1.6; font-weight: 600; color: #be123c; }
+html.dark .pp-field-error { color: #fb7185; }
+[aria-invalid="true"] { border-color: #be123c !important; }
+html.dark [aria-invalid="true"] { border-color: #fb7185 !important; }
 /* R-01 (QA 2026-10-28): on narrow headers the status pill shows the count and a small «آنلاین» on one line, not only a dot */
 .pp-badge-short { flex-direction: row; align-items: baseline; gap: 2px; line-height: 1.2; }
 .pp-badge-short small { font-size: 11px; font-weight: 600; opacity: .85; }

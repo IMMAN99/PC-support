@@ -19,7 +19,10 @@
     const alFa = str => String(str).replace(/\d/g, d => AL_FA[+d]);
 
     /* ---------- شمارندهٔ اعداد (فقط حرکت مجاز) ---------- */
+    // W2 5.5: the shown language's digits (guarded: i18n.js may be missing; Persian is the default)
+    const alEn = () => { try { const I = window.PoshtibanI18n; return !!I && typeof I.shown === 'function' && I.shown() === 'en'; } catch (_) { return false; } };
     function alFmt(n, dec) {
+      if (alEn()) return dec ? n.toFixed(dec) : Math.round(n).toLocaleString('en-US');
       const str = dec ? n.toFixed(dec).replace('.', '٫')
                       : Math.round(n).toLocaleString('en-US').replace(/,/g, '٬');
       return alFa(str);
@@ -72,7 +75,7 @@
       if (!reduced()) AL_NUMS.forEach(id => {
         const n = document.getElementById(id); if (!n) return;
         const t = n.textContent.trim(); n.dataset.alTarget = t;
-        n.textContent = t.replace(/^[\d\u06F0-\u06F9,٬٫.]+/, v => /[٫.]/.test(v) ? '۰٫۰' : '۰');
+        n.textContent = t.replace(/^[\d\u06F0-\u06F9,٬٫.]+/, v => /[٫.]/.test(v) ? (alEn() ? '0.0' : '۰٫۰') : (alEn() ? '0' : '۰'));
       });
       const io = new IntersectionObserver(es => {
         es.forEach(e => { if (e.isIntersecting) { alCountAll(); io.disconnect(); } });

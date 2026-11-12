@@ -462,7 +462,8 @@ def header_checks(m, w, menu_open):
     checks = {}
     want_lang_in_menu = w < 360
     # below 360 px the language button lives in the menu: not required in the bar, required in the open menu's top row
-    miss = [x for x in m["missing"] if not (want_lang_in_menu and x.startswith("lang") and not menu_open)]
+    miss = [x for x in m["missing"] if not (want_lang_in_menu and x.startswith("lang") and not menu_open)
+            and not (w >= 1024 and x.startswith("menu"))]     # the menu button exists below the desktop header only (1280 runs: task 18)
     checks["items_present"] = ("fail" if miss else "pass", f"missing {miss}" if miss else f"widths {m['widths']}")
     checks["no_overlap"] = ("fail" if m["overlaps"] else "pass", f"overlaps {m['overlaps']}")
     checks["centred_2px"] = ("fail" if m["off"] else "pass", f"off-centre {m['off']}")
@@ -484,11 +485,13 @@ def header_checks(m, w, menu_open):
     return checks
 
 
-def measure_header(ctx, w, h, lang, theme, menu_open, dpr, zoom, tid):
+def measure_header(ctx, w, h, lang, theme, menu_open, dpr, zoom, tid, presence="fixture"):
     c, page, health = ctx.page(w, h, lang, theme, dpr=dpr, test_id=tid)
     try:
         ctx.load(page, lang)
         fonts = settle(page)
+        if presence != "fixture":    # task 18: each presence state's badge text (unknown / online / offline), set as the poll would
+            page.evaluate("n => setPresenceOnline(n)", {"unknown": None, "online": 3, "offline": 0}[presence]); settle(page)
         if menu_open:
             page.click("#mobileMenuBtn"); page.wait_for_timeout(200); settle(page)
         m = page.evaluate(HEADER_JS, w)
@@ -506,8 +509,10 @@ def measure_header(ctx, w, h, lang, theme, menu_open, dpr, zoom, tid):
 
 
 def run_header(ctx):
-    return [measure_header(ctx, w, 800, lang, theme, mo, 1, 100, f"H-{lang}-{theme}-{w}-{'open' if mo else 'closed'}")
-            for w in HEADER_WIDTHS for lang in ("fa", "en") for theme in ("light", "dark") for mo in (False, True)]
+    return ([measure_header(ctx, w, 800, lang, theme, mo, 1, 100, f"H-{lang}-{theme}-{w}-{'open' if mo else 'closed'}")
+             for w in HEADER_WIDTHS for lang in ("fa", "en") for theme in ("light", "dark") for mo in (False, True)]
+            + [measure_header(ctx, 1280, 800, lang, "light", False, 1, 100, f"H-{lang}-light-1280-{st}", presence=st)
+               for lang in ("fa", "en") for st in ("unknown", "online", "offline")])
 
 
 # ----------------------------------------------------------------------------------------------- group: zoom
@@ -1467,7 +1472,9 @@ P_HOOK = {("S-02", "P1"): ("global", "PoshtibanGuideKB"), ("S-03", "P1"): ("glob
 # S-05 P2 recorded 2026-11-11 (task 15): i18n.js adds the popstate listener and one click listener per language button.
 # S-09 P2/P3 re-recorded 2026-11-11 for the app.js drift of tasks 9 and 13 (were (19, 38) and (61, 123)); 3 of 3 clean runs agree.
 # S-09 P2 n 42 -> 43 (task 16): app.js adds one pp:languagechange listener last in its DOMContentLoaded block, so k stays 21.
-P_K = {("S-04", "P2"): (2, 5), ("S-05", "P2"): (1, 3), ("S-08", "P2"): (1, 1), ("S-09", "P2"): (21, 43), ("S-09", "P3"): (64, 129)}
+# S-08 P2 n 1 -> 2 (task 18): consent.js adds one pp:languagechange listener after its start-up listener, so k stays 1 and still
+# hits the start-up listener (the banner is never started, as recorded).
+P_K = {("S-04", "P2"): (2, 5), ("S-05", "P2"): (1, 3), ("S-08", "P2"): (1, 2), ("S-09", "P2"): (21, 43), ("S-09", "P3"): (64, 129)}
 P_K_PENDING = {}
 
 # The functional probes (section 13), in table order: id -> (widths, active from). None = active now.
@@ -1481,7 +1488,7 @@ PROBES = {
     "FP-WIN": ((375, 1280), None), "FP-FAQ": ((375, 1280), None), "FP-OFFICE": ((375, 1280), None), "FP-CALC": ((375, 1280), None),
     "FP-CONSENT-SHOW": ((375, 1280), None), "FP-CONSENT-ACT": ((375, 1280), None), "FP-THEME-SWITCH": ((1280,), None),
     "FP-THEME-KEEP": ((1280,), None), "FP-LANG-BTN": ((375, 1280), None), "FP-LANG-URL": ((375, 1280), None),   # active from task 16 (fixture dictionary)
-    "FP-FORM": ((375, 1280), "task 18 (section 5.8 messages)"),
+    "FP-FORM": ((375, 1280), None),   # active from task 18 (section 5.8 messages)
 }
 FP_STORAGE = {"FP-CONSENT-SHOW": "none", "FP-CONSENT-ACT": "none", "FP-THEME-KEEP": "prefs"}   # default: consent record, prefs off
 
@@ -1492,17 +1499,20 @@ BINDING = {"FP-NAV-LINK": "- (native anchor)", "FP-NAV-MENU": "data-on* (#mobile
            # itself is data-onclick. A pointer click works without actions.js (the hover opens it); Enter/Space on the button doesn't.
            "FP-LOGIN": "data-on* click/Enter (#loginBtn toggleLoginMenu) + addEventListener hover, focusout, Esc (app.js initLoginMenu)", "FP-LINK": "- (markup)", "FP-AI": "data-on* (#aiAnalyzeBtn runAiTextDiagnosis)",
            "FP-DRAWER": "data-on* (#aiFloatingLauncherBtn toggleAiDrawer)", "FP-TABS": "addEventListener (app.js initTabs)",
-           "FP-REMOTE": "data-on* (#remoteRequestHeaderCta openRemoteModal)", "FP-WIN": "data-on* (openBookingModal; the legal window: hashchange in app.js)",
+           "FP-REMOTE": "data-on* (#remoteRequestHeaderCta openRemoteModal)", "FP-FORM": "data-on* (#remoteRequestHeaderCta openRemoteModal)",
+           # FP-HERO: #heroAskForm is data-onsubmit (task 5); recorded in task 18 (S-04 "guide unreachable: its buttons use data-on*")
+           "FP-HERO": "data-on* (#heroAskForm submitHeroAsk)", "FP-WIN": "data-on* (openBookingModal; the legal window: hashchange in app.js)",
            "FP-FAQ": "data-on* (faqFilter)", "FP-OFFICE": "addEventListener (app.js initTabs on #officeTabs)",
            "FP-CALC": "data-on* (#creditCalcInput data-oninput updateCreditCalc)", "FP-CONSENT-SHOW": "- (consent.js start)",
            "FP-CONSENT-ACT": "data-on* (#consentAccept consentChoose)", "FP-THEME-SWITCH": "data-on* (#themeToggleBtn cycleThemeMode)",
            "FP-THEME-KEEP": "data-on* (#themeToggleBtn cycleThemeMode)"}
 BINDING_SEL = {"FP-NAV-MENU": "#mobileMenuBtn", "FP-LOGIN": "#loginBtn", "FP-AI": "#aiAnalyzeBtn", "FP-DRAWER": "#aiFloatingLauncherBtn",
-               "FP-TABS": "#helpTab-hard", "FP-REMOTE": "#remoteRequestHeaderCta", "FP-WIN": '[data-onclick*="openBookingModal"]',
+               "FP-TABS": "#helpTab-hard", "FP-REMOTE": "#remoteRequestHeaderCta", "FP-FORM": "#remoteRequestHeaderCta", "FP-HERO": "#heroAskForm", "FP-WIN": '[data-onclick*="openBookingModal"]',
                "FP-FAQ": '#faqFilters [data-cat="remote"]', "FP-OFFICE": "#officeTab-visit", "FP-CALC": "#creditCalcInput",
                "FP-CONSENT-ACT": "#consentAccept", "FP-THEME-SWITCH": "#themeToggleBtn", "FP-THEME-KEEP": "#themeToggleBtn"}
 # Recorded spec deviations: a probe that passes only under a deviation reports its own status, never a plain pass.
-PROBE_DEVIATION = {"FP-REMOTE": "D8: empty submit shows the browser's native validation message on the first invalid field (focused), not inline errors"}
+# D8 (the browser's own validation instead of inline errors) ended in task 18: the remote form has inline errors (spec 9).
+PROBE_DEVIATION = {}
 DATA_ON = tuple(p for p, b in BINDING.items() if b.startswith("data-on*"))
 # Decision 9 (b): probes that interact with the 3 hidden .rise blocks, with the control inside one (HTML lines 681, 888, 953).
 MOTION_B = {"FP-AI": "#aiAnalyzeBtn", "FP-CALC": "#benchBtnHdd"}
@@ -1549,7 +1559,10 @@ ACCEPT = {
 }
 # P tests whose P-table row says "may degrade" for a probe: pass, or the degradation (reported as unavailable as specified), never an
 # unexpected health item. actions.js P2 (k = 2): only the `click` listener is attached, so data-onsubmit / data-oninput controls stop.
-MAY_DEGRADE = {"S-04-P2": {"FP-REMOTE": "data-onsubmit not attached (P2)", "FP-DRAWER": "data-onsubmit not attached (P2)",
+# FP-HERO added in task 18: #heroAskForm is data-onsubmit too (task 5), so at this point its submit is the browser's own (P table:
+# "data-on* controls of the event types not attached" may degrade); before, the probe crashed on the reloaded page instead.
+MAY_DEGRADE = {"S-04-P2": {"FP-REMOTE": "data-onsubmit not attached (P2)", "FP-FORM": "data-onsubmit not attached (P2)", "FP-DRAWER": "data-onsubmit not attached (P2)",
+                           "FP-HERO": "data-onsubmit not attached (P2)",
                            "FP-CALC": "data-oninput not attached (P2)"},
                # consent.js P2 (k = n = 1): its only start-up listener is the failing call, so the banner is never started ("banner
                # buttons not yet bound; storage")
@@ -1820,6 +1833,7 @@ def fp_page(ctx, w, test, inj=None, storage="dismissed", seed_extra="", before_g
     if english and not query:
         query = "?lang=en"
     c, page, health = ctx.page(w, VIEWPORT_H.get(w, 900), test_id=test, consent_dismissed=False, **({"lang": "en"} if english else {}))
+    page.__tid = test
     page.set_default_timeout(2500)
     seed = "" if storage == "none" else f"localStorage.setItem('poshtiban_consent', JSON.stringify({SEED[storage] % json.dumps(consent_version())}));"
     page.add_init_script("try{if(!sessionStorage.getItem('__w2seed')){sessionStorage.setItem('__w2seed','1');" + seed + seed_extra + "}}catch(_){}")
@@ -1971,23 +1985,52 @@ def fp_remote(page, w):
     if not poll(page, "() => __w2fp.shown('remoteModal')", 1500):
         return False, False, "#remoteRequestHeaderCta click: #remoteModal stayed closed"
     page.click("#remoteSubmitBtn")
-    empty = poll(page, """() => { const a = document.activeElement, m = document.getElementById('remoteModal'), t = document.getElementById('toastBox'),
-        e = document.getElementById('remoteSubmitError');
-      // D8: the site has no inline errors; only the browser's own validation message on the FIRST invalid field, focused, counts
-      const first = m.querySelector('form input:invalid, form textarea:invalid, form select:invalid');
-      return !!a && a === first && !!a.validationMessage; }""", 1500)
-    first = _ev(page, "() => { const a = document.activeElement; return (a.id || a.tagName) + ': ' + (a.validationMessage || document.getElementById('toastBox')?.textContent || '').trim(); }")
+    # spec 9: inline errors tied with aria-invalid / aria-describedby, focus on the first; the text is the shown language's
+    # ('' when fa.js failed: script messages are empty strings, S-06)
+    empty = poll(page, """() => { const a = document.activeElement, e = document.getElementById('remoteNameError');
+      const want = typeof T === 'function' ? T('rform.error.name') : null;
+      return !!a && a.id === 'remoteNameInput' && a.getAttribute('aria-invalid') === 'true'
+        && (a.getAttribute('aria-describedby') || '').split(' ').includes('remoteNameError') && !!e && !e.hidden && e.textContent === want
+        && document.getElementById('remotePhoneInput').getAttribute('aria-invalid') === 'true'
+        && document.getElementById('remoteConsentCheck').getAttribute('aria-invalid') === 'true'; }""", 1500)
+    first = _ev(page, "() => { const a = document.activeElement; return (a.id || a.tagName) + ': ' + (document.getElementById('remoteNameError')?.textContent || '').trim(); }")
     page.fill("#remoteNameInput", "آزمون"); page.fill("#remotePhoneInput", "09121234567"); page.fill("#remoteProblemInput", "ویندوز بالا نمی‌آید")
     _ev(page, "() => { const c = document.getElementById('remoteConsentCheck'); c.checked = true; c.dispatchEvent(new Event('change', {bubbles: true})); }")
     page.click("#remoteSubmitBtn")
     ok_view = poll(page, "() => __w2fp.shown('remoteSuccessView') && document.getElementById('remoteSuccessCode').textContent.trim() === 'PC-ABC123'", 5000)
+    cleared = _ev(page, "() => ['remoteNameInput', 'remotePhoneInput', 'remoteConsentCheck'].every(id => !document.getElementById(id).hasAttribute('aria-invalid'))")
     closed = False
     if ok_view:
         page.locator('#remoteSuccessView [data-onclick="closeRemoteModal()"]:visible').first.click()
         closed = poll(page, "() => !__w2fp.shown('remoteModal')", 1500)
     f = _ev(page, "__w2fp.focusId()")
-    ok = empty and ok_view and closed and f == "remoteRequestHeaderCta"
-    return True, ok, f"opened; empty submit: message shown with focus in the form {empty} (focus {first}); mocked 201 confirmation {ok_view}; closed {closed}; focus {f}"
+    ok = empty and ok_view and cleared and closed and f == "remoteRequestHeaderCta"
+    return True, ok, f"opened; empty submit: inline errors, focus on the first {empty} (focus {first}); mocked 201 confirmation {ok_view}; errors cleared {cleared}; closed {closed}; focus {f}"
+
+
+def fp_form(page, w):
+    """FP-FORM (section 13, task 18): a mocked 500 on the remote form shows the section 5.8 message (in the shown language; '' when
+    fa.js failed); the fields are kept; the button is enabled again; the server's own text never reaches the page."""
+    origin = page.evaluate("location.origin")
+    Health.expect(page.__tid, "http", f"500 {origin}/api/requests", "", "FP-FORM: the mocked server error (section 5.8, 5xx row)")
+    Health.expect(page.__tid, "console_error", "Failed to load resource: the server responded with a status of 500 (Internal Server Error)", "api/requests",
+                  "FP-FORM: the browser's own log line for the mocked 500")
+    page.route("**/api/requests", lambda r: r.fulfill(status=500, json={"message": "<b>RAW</b> server text"}) if r.request.method == "POST" else r.fallback())
+    page.click("#remoteRequestHeaderCta")
+    if not poll(page, "() => __w2fp.shown('remoteModal')", 1500):
+        return False, False, "#remoteRequestHeaderCta click: #remoteModal stayed closed"
+    vals = ("آزمون فرم", "09121234567", "پرینتر وصل نمی‌شود")
+    page.fill("#remoteNameInput", vals[0]); page.fill("#remotePhoneInput", vals[1]); page.fill("#remoteProblemInput", vals[2])
+    _ev(page, "() => { const c = document.getElementById('remoteConsentCheck'); c.checked = true; c.dispatchEvent(new Event('change', {bubbles: true})); }")
+    page.click("#remoteSubmitBtn")
+    shown = poll(page, """() => { const e = document.getElementById('remoteSubmitError'), want = T('api.error.unavailable'), b = document.getElementById('remoteSubmitBtn');
+      return !b.disabled && (want ? !e.classList.contains('hidden') && e.textContent.trim() === want : e.textContent === ''); }""", 6000)
+    st = _ev(page, """() => ({ msg: document.getElementById('remoteSubmitError').textContent.trim(), btn: document.getElementById('remoteSubmitBtn').disabled,
+      kept: ['remoteNameInput', 'remotePhoneInput', 'remoteProblemInput'].map(id => document.getElementById(id).value),
+      form: !document.getElementById('remoteFormView').classList.contains('hidden'), raw: document.documentElement.outerHTML.includes('RAW') })""")
+    ok = shown and tuple(st["kept"]) == vals and not st["btn"] and st["form"] and not st["raw"]
+    return True, ok, f"mocked 500: message {st['msg']!r} shown {shown}; fields kept {tuple(st['kept']) == vals}; button enabled {not st['btn']}; server text in DOM {st['raw']}"
+
 
 
 WINDOWS = (("bookingModal", '[data-onclick*="openBookingModal"]', "closeBookingModal()"), ("trackingModal", '[data-onclick*="openTrackingModal"]', "closeTrackingModal()"),
@@ -2054,7 +2097,11 @@ def fp_calc(page, w, skip_bench=False):
     worked = vals["credit 0"] != before
     if CALC_BASELINE is None:
         return worked, False, f"baseline not recorded; values {vals}"
-    diff = {k: (v, CALC_BASELINE.get(k)) for k, v in vals.items() if v != CALC_BASELINE.get(k)}
+    base = CALC_BASELINE
+    if _no_fa(page):   # S-06: the outputs are script messages, so '' (numbers inside messages too)
+        base = {k: (" |  | " if k.startswith("bench ") else "") for k in CALC_BASELINE}
+        worked = True
+    diff = {k: (v, base.get(k)) for k, v in vals.items() if v != base.get(k)}
     rec = {k: d for k, d in diff.items() if skip_bench and k.startswith("bench ")}    # S-10: recorded, not compared (CALC_SKIP_BENCH)
     diff = {k: d for k, d in diff.items() if k not in rec}
     return worked, not diff, f"output changed on input {worked}; differences from the task 2 baseline: {diff or 'none'}" + (f"; benchmark without motion.js counters (recorded): {rec}" if rec else "")
@@ -2088,21 +2135,28 @@ def fp_theme_switch(page, w):
     seq = [_theme(page)]
     for _ in range(2):
         page.click("#themeToggleBtn"); raf2(page); seq.append(_theme(page))
-    want = ["خودکار", "روشن", "تیره"]
+    want = ["", "", ""] if _no_fa(page) else ["خودکار", "روشن", "تیره"]     # S-06: the label is a script message, ''
     ok = all(want[i] in seq[i][0] for i in range(3)) and seq[2][1] and not seq[1][1]
-    return seq[1][0] != seq[0][0], ok, f"labels/dark: {seq}"
+    return seq[1][0] != seq[0][0] or seq[2][1], ok, f"labels/dark: {seq}"
 
 
 def fp_theme_keep(page, w):
+    nofa = _no_fa(page)     # S-06: labels are '', so the dark class alone says which mode is on
     for _ in range(3):
-        if "تیره" in _theme(page)[0]:
+        if (_theme(page)[1] and _ev(page, "window.__poshtibanThemeMode") == "dark") if nofa else "تیره" in _theme(page)[0]:
             break
         page.click("#themeToggleBtn"); raf2(page)
     chosen = _theme(page)
     fp_reload(page)
     after = _theme(page)
-    ok = "تیره" in after[0] and after[1]
+    ok = (nofa or "تیره" in after[0]) and after[1]
     return ok, ok, f"chosen {chosen}; after reload {after}; stored {_ev(page, 'localStorage.getItem(\"poshtiban_theme\")')!r}"
+
+
+def _no_fa(page):
+    """fa.js failed (S-06 P0 modes): every script message is '' by design (section 12 row "script messages are ''; asserted, no raw
+    key"), so the probes below assert that degradation in place of the Persian text."""
+    return page.evaluate("() => typeof T === 'function' && T('theme.auto') === '' && T('api.error.generic') === ''")
 
 
 def fp_hero(page, w):
@@ -2111,7 +2165,8 @@ def fp_hero(page, w):
     page.evaluate(HERO_SPY)
     page.fill("#heroAskInput", " ")
     page.click("#heroAskBtn")
-    empty_ok = poll(page, "() => __w2fp.vis('#heroAskHint')", 800) and page.evaluate("window.__w2heroCalls") == 0
+    empty_ok = (poll(page, "() => __w2fp.vis('#heroAskHint')", 800) or (_no_fa(page) and page.evaluate("document.getElementById('heroAskHint').textContent") == "")) \
+        and page.evaluate("window.__w2heroCalls") == 0
     page.fill("#heroAskInput", HERO_TEXT)
     page.click("#heroAskBtn")
     busy = poll(page, "() => document.getElementById('heroAskBtn').getAttribute('aria-busy') === 'true'", 700)
@@ -2124,7 +2179,8 @@ def fp_hero(page, w):
 FP_FN = {"FP-HERO": fp_hero, "FP-NAV-LINK": fp_nav_link, "FP-NAV-MENU": fp_nav_menu, "FP-HDR-STICKY": fp_hdr_sticky, "FP-LOGIN": fp_login, "FP-LINK": fp_link,
          "FP-AI": fp_ai, "FP-DRAWER": fp_drawer, "FP-TABS": fp_tabs, "FP-REMOTE": fp_remote, "FP-WIN": fp_win, "FP-FAQ": fp_faq,
          "FP-OFFICE": fp_office, "FP-CALC": fp_calc, "FP-CONSENT-SHOW": fp_consent_show, "FP-CONSENT-ACT": fp_consent_act,
-         "FP-THEME-SWITCH": fp_theme_switch, "FP-THEME-KEEP": fp_theme_keep, "FP-LANG-BTN": lambda p, w: fp_lang_btn(p, w), "FP-LANG-URL": lambda p, w: fp_lang_url(p, w)}
+         "FP-THEME-SWITCH": fp_theme_switch, "FP-THEME-KEEP": fp_theme_keep, "FP-LANG-BTN": lambda p, w: fp_lang_btn(p, w), "FP-LANG-URL": lambda p, w: fp_lang_url(p, w),
+         "FP-FORM": fp_form}
 # section 12 matrix: with i18n.js failing (not installed), FP-LANG-URL passes with its degraded result (Persian within 3.2 s)
 LANG_URL_PERSIAN = ("S-05-block", "S-05-syntax", "S-05-early", "S-05-P1")
 
@@ -2449,8 +2505,10 @@ def q_remote_window(page):
 
 
 def q_theme_change(page):
-    a = _theme(page); page.click("#themeToggleBtn"); raf2(page); b = _theme(page)
-    return a[0] != b[0], f"{a} -> {b}"
+    mode = lambda: _ev(page, "window.__poshtibanThemeMode")
+    a, ma = _theme(page), mode(); page.click("#themeToggleBtn"); raf2(page); b, mb = _theme(page), mode()
+    # S-06 (fa.js failed): the label is a script message, '', so the mode itself must change
+    return (a[0] != b[0]) or (_no_fa(page) and ma != mb), f"{a} {ma} -> {b} {mb}"
 
 
 def q_consent_keep(page):
@@ -2487,9 +2545,20 @@ RAW_KEY_JS = r"""(keys) => { const ks = new Set(keys); const hit = [];
   return hit; }"""
 
 
+def q_messages_empty(page):
+    """Q-02 (task 18): with fa.js failing and English not applied, every script message is '': t() answers '' for script keys, an empty
+    hero submit shows an empty hint, the presence badge text and a toast are empty, and nothing throws."""
+    r = page.evaluate("""async () => { const keys = ['api.error.generic', 'ai.hint.empty', 'presence.short.unknown', 'theme.toast.dark', 'consent.toast.saved'];
+      const t = keys.map(k => T(k)); document.getElementById('heroAskInput').value = ''; submitHeroAsk({ preventDefault() {} });
+      await new Promise(r => setTimeout(r, 120)); cycleThemeMode();
+      return { t, hint: document.getElementById('heroAskHint').textContent, badge: document.getElementById('shopHoursStatusText').textContent,
+               toast: document.getElementById('toastBox').textContent, shown: PoshtibanI18n.shown() }; }""")
+    ok = r["shown"] == "fa" and all(x == "" for x in r["t"]) and r["hint"] == "" and r["badge"] == "" and r["toast"] == ""
+    return ok, str(r)
+
+
 def q_no_raw_key(page):
-    """Q-02: with fa.js blocked no raw key is shown: no element text or text attribute equals a dictionary key. (Script messages
-    become t() calls in task 18; until then app.js shows its own strings, so '' messages can't be observed yet.)"""
+    """Q-02: with fa.js blocked no raw key is shown: no element text or text attribute equals a dictionary key."""
     keys = sorted(_en_keys())
     hit = page.evaluate(RAW_KEY_JS, keys)
     return not hit, f"raw keys shown {hit[:5]} (of {len(keys)} keys checked)"
@@ -2624,7 +2693,8 @@ def run_q(ctx, qid):
                 steps.append(_probe_step(run_probe(ctx, "FP-FAQ", tid, inj), "FAQ filter"))
                 steps.append(q_step(ctx, tid, inj, "theme change", q_theme_change, "works"))
                 steps.append(q_step(ctx, tid, inj, "accept preferences; reload; theme kept", q_consent_keep, "works", "none"))
-                steps.append(q_step(ctx, tid, inj, "script messages are empty strings; no raw key appears", q_no_raw_key, "works"))
+                steps.append(q_step(ctx, tid, inj, "script messages are empty strings", q_messages_empty, "works"))
+                steps.append(q_step(ctx, tid, inj, "no raw key appears", q_no_raw_key, "works"))
                 steps.append(_probe_step(run_probe(ctx, "FP-LANG-BTN", tid, inj), "English via the button works"))
             elif qid == "Q-03":     # section 12: en.js network error on an English visit
                 steps.append({"step": "Persian with the notice; only the failed request", **_evidence_step(ctx, tid, sid, kind, point, inj)})
@@ -2997,7 +3067,8 @@ def remote_drawing_phone_cap(page):
 def run_remote(ctx):
     return [_hero_case(ctx, "remote_content_intact", remote_content_intact), _hero_case(ctx, "remote_content_intact_375", remote_content_intact, 375),
             _hero_case(ctx, "remote_intro_panel", remote_intro_panel), _hero_case(ctx, "remote_intro_panel_375", remote_intro_panel, 375),
-            _hero_case(ctx, "remote_drawing_phone_cap", remote_drawing_phone_cap, 375)]
+            _hero_case(ctx, "remote_drawing_phone_cap", remote_drawing_phone_cap, 375),
+            remote_no_server_text(ctx, "fa"), remote_no_server_text(ctx, "en")]
 
 
 # ----------------------------------------------------------------------------------------------- plans and pricing (task 11)
@@ -3676,21 +3747,29 @@ def _settled_en(page, ms=3500):
     return poll(page, "() => window.PoshtibanI18n && PoshtibanI18n.shown() === 'en' && !document.documentElement.classList.contains('i18n-pending')", ms)
 
 
-def _lang_ok(st, want, url=True):
+def _lang_ok(st, want, url=True, real=False):
+    """real: the page runs with the real en.js (task 18 EN probes), not the test fixture: its title, no fixture element."""
     en = want == "en"
+    if real:
+        return (st["shown"] == want and st["lang"] == want and st["dir"] == ("ltr" if en else "rtl") and st["og"] == ("en_US" if en else "fa_IR")
+                and st["fixture"] is None and st["title"] == (_en_title() if en else FA_TITLE) and not st["pending"] and (not url or ("lang=en" in st["url"]) == en))
     return (st["shown"] == want and st["lang"] == want and st["dir"] == ("ltr" if en else "rtl") and st["og"] == ("en_US" if en else "fa_IR")
             and st["fixture"] in (("FIXTURE TITLE",) if en else ("متن آزمون", None))
             and (st["title"], st["desc"]) == (("FIXTURE PAGE TITLE", "FIXTURE DESCRIPTION") if en else (FA_TITLE, FA_DESC))
             and not st["pending"] and (not url or ("lang=en" in st["url"]) == en))
 
 
-def _lang_switch(page, want, url=True, btn="#langToggleBtn"):
+def _en_title():
+    return re.search(r'"meta\.title": "([^"]+)"', (ROOT / EN_PATH).read_text(encoding="utf-8")).group(1)
+
+
+def _lang_switch(page, want, url=True, btn="#langToggleBtn", real=False):
     """Press the header language button with the keyboard (focus stays on it); `want` is the language expected after (the dictionary
     loads through the loader, so the state is polled). url=False: the test made history.replaceState throw."""
     page.focus(btn); page.keyboard.press("Enter")
     poll(page, f"() => PoshtibanI18n.shown() === '{want}' && !(window.__poshtibanI18nBoot.loader.state(window.__poshtibanI18nBoot.loader.current()) === 'loading')", 3000)
     st = _st(page)
-    return _ck(_lang_ok(st, want, url) and st["focus"] == btn[1:], str(st))
+    return _ck(_lang_ok(st, want, url, real) and st["focus"] == btn[1:], str(st))
 
 
 def _lang_case(ctx, tid, fn, w=1280):
@@ -3826,6 +3905,14 @@ def _fa_route(body):
     return lambda page: page.route("**/assets/i18n/fa.js", lambda r: r.fulfill(status=200, content_type="application/javascript", body=body))
 
 
+def _fa_with(key, value):
+    """The real fa.js with one test key added to its table (task 18: app.js reads its messages from it, so a stand-in table without
+    them would only add missing-key warnings that the I test isn't about)."""
+    src = (ROOT / "assets/i18n/fa.js").read_text(encoding="utf-8")
+    assert src.count("I.register('fa', {") == 1
+    return src.replace("I.register('fa', {", "I.register('fa', {" + json.dumps(key) + ": " + json.dumps(value, ensure_ascii=False) + ",")
+
+
 def i06_route(page):
     def html(route):
         r = route.fetch(); b = r.text()
@@ -3833,7 +3920,7 @@ def i06_route(page):
         assert b.count(a + f) == 1, "script order changed"
         route.fulfill(response=r, body=b.replace(a + f, f + a))
     page.route("**/" + urllib.parse.quote(SOURCE_HTML.name), html)
-    _fa_route("window.PoshtibanI18n.register('fa', {'w2.i06': 'ششم'});")(page)
+    _fa_route(_fa_with("w2.i06", "ششم"))(page)
 
 
 def i06(page, msgs):
@@ -3950,7 +4037,7 @@ def _err(step):
 
 
 INIT_FAILED = ("console_error", "i18n: init failed", "spec 5.7 I table: the takeover is refused and reported once")
-I_FA07 = _fa_route("window.PoshtibanI18n.register('fa', {'w2.i07': 'هفتم'});")
+I_FA07 = _fa_route(_fa_with("w2.i07", "هفتم"))
 I_URL = lambda ctx: f"{ctx.site.origin}/{I18N_SRC}"
 STUB_KEYS = [("console_warning", f"i18n: missing key {k}", "the test's own deliberate unknown key, answered '' by the boot stub", HTML_SRC) for k in ("w2.none", "undefined")]
 
@@ -4116,26 +4203,252 @@ def run_u(ctx):
     return out
 
 
+# ----------------------------------------------------------------------------------------------- EN probes (spec 13, task 18)
+# Persian text outside the section 5.2 allow-list, in the whole page or inside one container (the matrix rule, PAGE_CHECKS_JS)
+LEAKS_JS = r"""(scope) => { const AR = /[؀-ۿ]/, out = []; const root = scope ? document.querySelector(scope) : document.body;
+  for (const el of [root, ...root.querySelectorAll('*')]) {
+    if (['SCRIPT','STYLE','NOSCRIPT','TEMPLATE'].includes(el.tagName) || el.closest('#langToggleBtn,#aiLangFa,[data-i18n-skip],[lang="fa"]:not(html)')) continue;
+    if (['INPUT','TEXTAREA'].includes(el.tagName) && el.value && AR.test(el.value)) continue;   // the visitor's own typing is never translated
+    const own = [...el.childNodes].filter(n => n.nodeType === 3).map(n => n.textContent).join('');
+    if (AR.test(own) || ['placeholder','aria-label','title','alt'].some(a => AR.test(el.getAttribute(a) || ''))) out.push((own.trim() || el.id || el.tagName).slice(0, 40)); }
+  return out; }"""
+# owner decision 11 (2026-11-12): "12 Dey 1406 (2 Jan 2028)", optionally after the weekday
+EN_DATE_RE = re.compile(r"^(?:(?:Saturday|Sunday|Monday|Tuesday|Wednesday|Thursday|Friday), )?\d{1,2} (?:Farvardin|Ordibehesht|Khordad|Tir|Mordad|Shahrivar|Mehr|Aban|Azar|Dey|Bahman|Esfand) \d{4} \(\d{1,2} (?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec) \d{4}\)")
+
+
+def _en_run(ctx, tid, fn, w=1280, theme="light", query="?lang=en", allowed=(), seed="dismissed"):
+    """A fresh page with the real English dictionary (no fixture), the mocked API, consent seeded; English settled before fn."""
+    for a in allowed:
+        Health.expect(tid, *a)
+    c = None
+    try:
+        c, page, health = ctx.page(w, VIEWPORT_H.get(w, 900), lang="en", theme=theme, test_id=tid, consent_dismissed=seed == "dismissed")
+        page.__tid = tid
+        page.set_default_timeout(3000)
+        c.route(f"{ctx.site.origin}/api/requests", lambda r: r.fulfill(status=201, json={"code": "PC-ABC123"}) if r.request.method == "POST" else r.fallback())
+        page.goto(ctx.site.url(query), wait_until="load"); settle(page); page.evaluate(FP_JS)
+        checks = {"english_applied": _ck(_settled_en(page), str(_st(page)))}
+        checks.update(fn(page))
+        checks["health"] = health_check(health.finish())[0]
+        return result(tid, checks)
+    except Exception as e:
+        return {"id": tid, "status": "fail", "failed_checks": ["run"], "error": f"{type(e).__name__}: {e}"[:400]}
+    finally:
+        if c: c.close()
+
+
+def _http_allow(tid, status, path, phrase):
+    return [("http", f"{status} ORIGIN/{path}", "", f"{tid}: the mocked {status}"),
+            ("console_error", f"Failed to load resource: the server responded with a status of {status} ({phrase})", path, f"{tid}: the browser's own log line for the mocked {status}")]
+
+
+def _allow(ctx, items):
+    return [(c, e.replace("ORIGIN", ctx.site.origin), src, why) for c, e, src, why in items]
+
+
+def _fill_remote(page, name="Sara Test", phone="09121234567", problem="Printer not found"):
+    page.evaluate("() => openRemoteModal()"); poll(page, "() => __w2fp.shown('remoteModal')", 1500)
+    page.fill("#remoteNameInput", name); page.fill("#remotePhoneInput", phone); page.fill("#remoteProblemInput", problem)
+    page.evaluate("() => { const c = document.getElementById('remoteConsentCheck'); c.checked = true; c.dispatchEvent(new Event('change', {bubbles: true})); }")
+
+
+def en01(page):
+    """EN-01 (W-02): a submit that needs a code opens the code window with an English title; a wrong code shows the English message;
+    Persian digits are sent as Latin; focus stays inside."""
+    bodies = []
+    page.route("**/api/requests", lambda r: r.fulfill(status=401, json={"message": "PHONE_CODE_REQUIRED"}) if r.request.method == "POST" else r.fallback())
+    page.route("**/api/auth/phone-number/send-otp", lambda r: r.fulfill(status=200, json={}))
+    page.route("**/api/auth/phone-number/verify", lambda r: (bodies.append(r.request.post_data_json), r.fulfill(status=400, json={"message": "<b>RAW</b>"}))[1])
+    _fill_remote(page)
+    page.click("#remoteSubmitBtn")
+    opened = poll(page, "() => __w2fp.shown('phoneCodeModal')", 3000)
+    title = page.evaluate("() => document.getElementById('phoneCodeTitle').textContent.trim()")
+    text = page.evaluate("() => document.getElementById('phoneCodeText').textContent.trim()")
+    page.fill("#phoneCodeInput", "۱۲۳۴۵۶"); page.click("#phoneCodeSubmit")
+    msg_ok = poll(page, "() => { const e = document.getElementById('phoneCodeError'); return !e.classList.contains('hidden') && e.textContent.trim() === T('phonecode.wrong'); }", 3000)
+    st = page.evaluate("() => ({ msg: document.getElementById('phoneCodeError').textContent.trim(), inside: document.getElementById('phoneCodeModal').contains(document.activeElement) })")
+    leaks = page.evaluate(LEAKS_JS, "#phoneCodeModal")
+    return {"code_window_english_title": _ck(opened and title == page.evaluate("() => PoshtibanI18n.t('phonecode.title')") and not re.search("[؀-ۿ]", title + text), f"{title!r} / {text!r}"),
+            "wrong_code_english_message": _ck(msg_ok and st["msg"] == "The code is wrong or has expired; try again.", st["msg"]),
+            "persian_digits_sent_latin": _ck(bool(bodies) and bodies[-1].get("code") == "123456", str(bodies[-1:] )),
+            "focus_inside": _ck(st["inside"], str(st)),
+            "no_persian_in_window": _ck(not leaks, str(leaks[:5]))}
+
+
+def en02(page):
+    """EN-02 (W-03): English inline errors with focus on the first; a mocked 500 shows the English 5.8 message with the fields kept;
+    a mocked success shows the English confirmation and the tracking code."""
+    page.evaluate("() => openRemoteModal()"); poll(page, "() => __w2fp.shown('remoteModal')", 1500)
+    page.click("#remoteSubmitBtn")
+    inline = page.evaluate("""() => ({ focus: document.activeElement.id, name: document.getElementById('remoteNameError').textContent,
+      phone: document.getElementById('remotePhoneError').textContent, consent: document.getElementById('remoteConsentError').textContent,
+      described: document.getElementById('remoteNameInput').getAttribute('aria-describedby') })""")
+    ok_inline = (inline["focus"] == "remoteNameInput" and inline["name"] == "Write your full name (at least 2 letters)."
+                 and inline["phone"].startswith("Enter your mobile number") and inline["consent"].startswith("To send the request") and "remoteNameError" in (inline["described"] or ""))
+    page.route("**/api/requests", lambda r: r.fulfill(status=500, json={"message": "<b>RAW</b>"}) if r.request.method == "POST" else r.fallback())
+    page.fill("#remoteNameInput", "Sara Test"); page.fill("#remotePhoneInput", "09121234567"); page.fill("#remoteProblemInput", "Printer not found")
+    page.evaluate("() => { const c = document.getElementById('remoteConsentCheck'); c.checked = true; }")
+    page.click("#remoteSubmitBtn")
+    err = poll(page, "() => document.getElementById('remoteSubmitError').textContent.trim() === \"The service isn't available right now. Try again or call.\"", 5000)
+    kept = page.evaluate("() => ['remoteNameInput', 'remotePhoneInput', 'remoteProblemInput'].map(id => document.getElementById(id).value)")
+    page.unroute("**/api/requests")
+    page.click("#remoteSubmitBtn")
+    done = poll(page, "() => __w2fp.shown('remoteSuccessView') && document.getElementById('remoteSuccessCode').textContent.trim() === 'PC-ABC123'", 5000)
+    leaks = page.evaluate(LEAKS_JS, "#remoteSuccessView")
+    raw = page.evaluate("() => document.documentElement.outerHTML.includes('RAW')")
+    return {"inline_errors_english_focus_first": _ck(ok_inline, str(inline)),
+            "mocked_500_english_message_fields_kept": _ck(err and kept == ["Sara Test", "09121234567", "Printer not found"], f"{err} {kept}"),
+            "mocked_success_english_with_code": _ck(done and not leaks, f"success {done}; Persian {leaks[:5]}"),
+            "no_server_text": _ck(not raw, f"RAW in DOM {raw}")}
+
+
+def en03(page):
+    """EN-03 (W-04): the booking flow completes with fixed data; every label and message is English; dates are the Jalali date in English
+    with the Gregorian date beside it (owner decision 11)."""
+    page.evaluate("() => openBookingModal('ssd')"); poll(page, "() => __w2fp.shown('bookingModal')", 1500)
+    l1 = page.evaluate(LEAKS_JS, "#bookingStep1")
+    page.evaluate("() => goToBookingStep(2)")
+    badge = page.evaluate("() => document.getElementById('calSelectedDateBadge').textContent.trim()")
+    month = page.evaluate("() => document.getElementById('calCurrentMonthYear').textContent.trim()")
+    day_label = page.evaluate("() => (document.querySelector('#calDaysGrid button') || {getAttribute: () => ''}).getAttribute('aria-label')")
+    l2 = page.evaluate(LEAKS_JS, "#bookingStep2")
+    page.evaluate("() => goToBookingStep(3)")
+    page.fill("#bookNameInput", "Sara Test"); page.fill("#bookPhoneInput", "09121234567")
+    for cid in ("checkIntakeCharger", "checkIntakeBackup", "checkIntakePassword"):
+        page.check(f"#{cid}")
+    summary = page.evaluate("() => document.getElementById('bookSummaryTime').textContent.trim()")
+    l3 = page.evaluate(LEAKS_JS, "#bookingStep3")
+    page.click("#bookSubmitBtn")
+    done = poll(page, "() => !document.getElementById('bookingStep4').classList.contains('hidden')", 5000)
+    success = page.evaluate("() => document.getElementById('bookSuccessTime').textContent.trim()")
+    l4 = page.evaluate(LEAKS_JS, "#bookingStep4")
+    leaks = l1 + l2 + l3 + l4
+    return {"date_badge_jalali_and_gregorian": _ck(bool(EN_DATE_RE.match(badge)), badge),
+            "day_label_jalali_and_gregorian": _ck(bool(EN_DATE_RE.match(day_label or "")), day_label),
+            "month_title_english": _ck(bool(re.match(r"^(Farvardin|Ordibehesht|Khordad|Tir|Mordad|Shahrivar|Mehr|Aban|Azar|Dey|Bahman|Esfand) \d{4}$", month)), month),
+            "summary_and_success_dates": _ck(bool(EN_DATE_RE.match(summary)) and bool(EN_DATE_RE.match(success)), f"{summary!r} / {success!r}"),
+            "flow_completes": _ck(done, f"step 4 shown {done}"),
+            "every_label_english": _ck(not leaks, str(leaks[:6]))}
+
+
+TRACK_STATUSES = {"new": "Received; waiting for a technician", "assigned": "A technician has taken your request", "in_progress": "In progress",
+                  "waiting_customer": "Waiting for you", "escalated": "Passed to a senior technician", "appointment_scheduled": "In-person appointment arranged",
+                  "resolved": "Done", "cancelled": "Cancelled"}
+
+
+def en04(page):
+    """EN-04 (W-05): a fixed code shows its status, the steps and "not found" in English, for each of the 8 statuses."""
+    cur = {"status": "new"}
+    page.route("**/api/requests/track", lambda r: r.fulfill(status=404, json={"message": "NOT_FOUND"}) if cur["status"] == "missing"
+               else r.fulfill(status=200, json={"code": "PC-ABC123", "type": "remote", "status": cur["status"], "publicNote": "", "appointment": None}))
+    page.evaluate("() => openTrackingModal()"); poll(page, "() => __w2fp.shown('trackingModal')", 1500)
+    page.fill("#trackingSearchInput", "PC-ABC123"); page.fill("#trackingLast4Input", "4567")
+    got, leaks = {}, []
+    for st in list(TRACK_STATUSES) + ["missing"]:
+        cur["status"] = st
+        page.evaluate("() => { document.getElementById('trackStatusBadge').textContent = ''; return searchTrackingTicket(); }")
+        poll(page, "() => document.getElementById('trackStatusBadge').textContent.trim() !== ''", 3000)
+        got[st] = page.evaluate("() => document.getElementById('trackStatusBadge').textContent.trim()")
+        leaks += page.evaluate(LEAKS_JS, "#trackingModal")
+    want = {**TRACK_STATUSES, "missing": "No request found"}
+    return {"eight_statuses_and_not_found_english": _ck(got == want, str({k: v for k, v in got.items() if want[k] != v} or "all match")),
+            "steps_and_labels_english": _ck(not leaks, str(sorted(set(leaks))[:6]))}
+
+
+def en06(page):
+    """EN-06 (W-08, W-11): the tool and drawer chrome are English; an English question gets an English answer with its source label in
+    English. No quality claim about the guide's content (section 6.1)."""
+    page.evaluate("() => { window.LOCAL_THINK_MS = 0; toggleAiDrawer(true); }"); poll(page, "() => __w2fp.shown('aiChatDrawer')", 1500)
+    chrome = page.evaluate(LEAKS_JS, "#aiChatDrawer")
+    page.fill("#aiChatDrawerInput", "my laptop gets very hot")
+    page.press("#aiChatDrawerInput", "Enter")
+    ok = poll(page, "() => { const b = [...document.querySelectorAll('#aiChatHistoryContainer > [data-i18n-skip][dir]')].pop(); return !!b && b.dir === 'ltr' && b.textContent.includes('Site guide (no AI)'); }", 5000)
+    tool = page.evaluate(LEAKS_JS, "#aiTextDiagnosticCard")
+    return {"drawer_chrome_english": _ck(not chrome, str(chrome[:5])), "english_answer_with_english_source": _ck(ok, f"answer bubble ltr with 'Site guide (no AI)' {ok}"),
+            "tool_chrome_english": _ck(not tool, str(tool[:5]))}
+
+
+def en08(page):
+    """EN-08 (5.2): an empty hero submit, an invalid phone and a mocked 429 each show an English message; then no Persian outside the
+    section 5.2 allow-list on the rendered page."""
+    page.fill("#heroAskInput", ""); page.click("#heroAskBtn")
+    hint = poll(page, "() => document.getElementById('heroAskHint').textContent === 'Describe your problem first.'", 2000)
+    _fill_remote(page, phone="0912")
+    page.click("#remoteSubmitBtn")
+    phone = page.evaluate("() => document.getElementById('remotePhoneError').textContent")
+    page.route("**/api/requests", lambda r: r.fulfill(status=429, json={"message": "<b>RAW</b>"}) if r.request.method == "POST" else r.fallback())
+    page.fill("#remotePhoneInput", "09121234567"); page.click("#remoteSubmitBtn")
+    busy = poll(page, "() => document.getElementById('remoteSubmitError').textContent.trim() === 'Too many tries. Wait a moment.'", 5000)
+    page.keyboard.press("Escape"); poll(page, "() => !__w2fp.shown('remoteModal')", 1500)
+    leaks = page.evaluate(LEAKS_JS, None)
+    return {"empty_hero_english_hint": _ck(hint, "hint"), "invalid_phone_english": _ck(phone.startswith("Enter your mobile number correctly"), phone),
+            "mocked_429_english": _ck(busy, f"busy {busy}"), "rendered_allow_list": _ck(not leaks, f"{len(leaks)} Persian nodes {leaks[:5]}")}
+
+
+EN_FN = {"EN-01": en01, "EN-02": en02, "EN-03": en03, "EN-04": en04, "EN-06": en06, "EN-08": en08}
+EN_ALLOW = {"EN-01": _http_allow("EN-01", 401, "api/requests", "Unauthorized") + _http_allow("EN-01", 400, "api/auth/phone-number/verify", "Bad Request"),
+            "EN-02": _http_allow("EN-02", 500, "api/requests", "Internal Server Error"), "EN-08": _http_allow("EN-08", 429, "api/requests", "Too Many Requests"),
+            "EN-04": _http_allow("EN-04", 404, "api/requests/track", "Not Found")}
+
+
+def remote_no_server_text(ctx, lang):
+    """Task 18 Step 1: the mocked API answers 400 with {message: '<b>RAW</b>'} (remote form, tracking, booking) and 500 with the same body
+    (one-time code); "RAW" never appears on the page; the message is the 5.8 row's, in the shown language."""
+    tid = f"remote_no_server_text_{lang}"
+    allow = (_http_allow(tid, 400, "api/requests", "Bad Request") + _http_allow(tid, 400, "api/requests/track", "Bad Request"))
+    def fn(page):
+        page.route("**/api/requests", lambda r: r.fulfill(status=400, json={"message": "<b>RAW</b>"}) if r.request.method == "POST" else r.fallback())
+        page.route("**/api/requests/track", lambda r: r.fulfill(status=400, json={"message": "<b>RAW</b>"}))
+        _fill_remote(page, name="Sara Test" if lang == "en" else "سارا محمدی")
+        page.click("#remoteSubmitBtn")
+        shown = poll(page, "() => { const e = document.getElementById('remoteSubmitError'); return !e.classList.contains('hidden') && e.textContent.trim() === T('api.error.invalid') && !!T('api.error.invalid'); }", 5000)
+        page.keyboard.press("Escape"); poll(page, "() => !__w2fp.shown('remoteModal')", 1500)
+        page.evaluate("() => openTrackingModal()"); poll(page, "() => __w2fp.shown('trackingModal')", 1500)
+        page.fill("#trackingSearchInput", "PC-ABC123"); page.fill("#trackingLast4Input", "4567")
+        page.evaluate("() => searchTrackingTicket()")
+        toast = poll(page, "() => document.getElementById('toastBox').textContent.trim() === T('api.error.invalid')", 3000)
+        raw = page.evaluate("() => document.documentElement.outerHTML.includes('RAW') || document.body.innerText.includes('RAW')")
+        return {"remote_400_row_message": _ck(shown, "remote form"), "tracking_400_row_message": _ck(toast, "toast"), "raw_never_in_dom": _ck(not raw, f"RAW found {raw}")}
+    if lang == "en":
+        return _en_run(ctx, tid, fn, allowed=_allow(ctx, allow))
+    for a in _allow(ctx, allow):
+        Health.expect(tid, *a)
+    return _hero_case(ctx, tid, fn)
+
+
+def run_en_probes(ctx):
+    """EN-01...EN-08 except EN-05 and EN-07 (run in the lang group): 375 and 1280 light; EN-02 and EN-06 also dark at 375 (section 13)."""
+    out = []
+    for eid, fn in EN_FN.items():
+        widths, dark, _ = EN_ROWS[eid]
+        for w, theme in [(w, "light") for w in widths] + ([(375, "dark")] if dark else []):
+            tid = f"{eid}-{w}-{theme}"
+            out.append(_en_run(ctx, tid, fn, w, theme, allowed=_allow(ctx, [(c, e, s_, why.replace(eid, tid)) for c, e, s_, why in EN_ALLOW.get(eid, [])])))
+    return out
+
+
 # ----------------------------------------------------------------------------------------------- EN-05 / EN-07 (spec 13 setup table)
 def en05(ctx, tid, accept, w, theme):
     c = None
     try:
         c, page, health = ctx.page(w, VIEWPORT_H.get(w, 900), theme=theme, test_id=tid, consent_dismissed=False, lang="en")
-        page.set_default_timeout(2500); page.add_init_script(LANG_KEYED); route_fixture(page)
+        page.set_default_timeout(2500)     # task 18: the real en.js (the banner copy is in it now), so no fixture element
         page.goto(ctx.site.url("?lang=en"), wait_until="load"); page.evaluate(FP_JS)
-        checks = {"step1_english": _ck(_settled_en(page) and _lang_ok(_st(page), "en"), str(_st(page))),
-                  "step1_banner_text_english": ("n/a", "the banner copy becomes English with the real en.js and the consent strings (tasks 17-18); the fixture has none"),
+        checks = {"step1_english": _ck(_settled_en(page) and _lang_ok(_st(page), "en", real=True), str(_st(page))),
                   "step1_banner_shown": _ck(poll(page, "() => __w2fp.vis('#consentBanner')", 1500), "banner on a first visit")}
+        banner = page.evaluate("() => ['consentText', 'consentAccept', 'consentReject'].map(id => document.getElementById(id).textContent.trim())")
+        leaks = page.evaluate(LEAKS_JS, "#consentBanner")
+        checks["step1_banner_text_english"] = _ck(all(banner) and banner[0].startswith("This site keeps") and not leaks, f"{banner}; Persian {leaks[:3]}")
         page.click("#consentAccept" if accept else "#consentReject")
-        checks["step3_to_fa"] = _lang_switch(page, "fa")
-        checks["step3_to_en"] = _lang_switch(page, "en")
+        checks["step3_to_fa"] = _lang_switch(page, "fa", real=True)
+        checks["step3_to_en"] = _lang_switch(page, "en", real=True)
         stored = page.evaluate("() => localStorage.getItem('poshtiban_lang')")
         checks["step4_storage"] = _ck(stored == ("en" if accept else None), f"poshtiban_lang {stored!r}")
         page.goto(ctx.site.url(), wait_until="load"); page.evaluate(FP_JS)
         if accept: _settled_en(page)
         st = _st(page)
         rec = page.evaluate("() => JSON.parse(localStorage.getItem('poshtiban_consent') || 'null')")
-        checks["step5_plain_reload"] = _ck(_lang_ok(st, "en" if accept else "fa", url=False) and st["url"] == "" and (rec or {}).get("prefs") is accept, f"{st}; consent {rec}")
+        checks["step5_plain_reload"] = _ck(_lang_ok(st, "en" if accept else "fa", url=False, real=True) and st["url"] == "" and (rec or {}).get("prefs") is accept, f"{st}; consent {rec}")
         checks["health"] = health_check(health.finish())[0]
         return result(tid, checks)
     except Exception as e:
@@ -4173,7 +4486,7 @@ def en07(page):
 
 
 def run_en(ctx):
-    out = []
+    out = run_en_probes(ctx)
     for w, theme in ((375, "light"), (1280, "light"), (375, "dark")):
         out.append(en05(ctx, f"EN-05a-{w}-{theme}", True, w, theme))
         out.append(en05(ctx, f"EN-05b-{w}-{theme}", False, w, theme))

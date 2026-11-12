@@ -143,7 +143,8 @@ def w2_used_keys():
     script = set()
     for f in sorted((ROOT / "assets/js/site").glob("*.js")):
         if f.name not in W2_NON_KEY_JS:
-            script.update(re.findall(r"""(?<![\w$.])t\(\s*['"]([^'"]+)['"]""", f.read_text(encoding="utf-8")))
+            # t('…'), the guarded accessor T('…') and key references K('…') (resolved later with T, task 18)
+            script.update(re.findall(r"""(?<![\w$.])[tTK]\(\s*['"]([^'"]+)['"]""", f.read_text(encoding="utf-8")))
     return static, script
 
 
@@ -406,12 +407,17 @@ def w2_fa_unchanged():
     cur_html = Counter(w2_rendered_persian_html()); base_html = Counter(e["text"] for e in base["html"])
     gone = [t for t in base_html if cur_html[t] < base_html[t] and t not in allow_from]
     new = [t for t in cur_html if cur_html[t] > base_html[t] and t not in allow_to]
-    # script strings moved to fa.js (task 15) must still exist somewhere in the Persian sources
-    cur_js = set()
+    # script strings moved to fa.js (task 18) must still exist somewhere in the Persian sources. A moved string changes form: a
+    # template's ${…} becomes a {name} placeholder, pieces joined with + become one value and markup stays in the script. So every
+    # Persian run of a baseline string (split at ${…}, {name} and tags; quotes, backslashes and backticks ignored) must still appear.
+    cur_js = []
     for f in [ROOT / "assets/js/site/app.js", ROOT / "assets/js/site/consent.js", W2_FA]:
-        if f.exists(): cur_js.update(w2_js_strings(f))
+        if f.exists(): cur_js.extend(w2_js_strings(f))
+    norm = lambda t: re.sub(r"[\\`'\"]", "", t)
+    corpus = norm("\n".join(cur_js))
+    runs = lambda t: [r.strip() for r in re.split(r"\$\{…\}|\{\w+\}|<[^>]*>", norm(t)) if W2_ARABIC.search(r)]
     base_js = {e["text"] for e in base["scripts"]}
-    gone_js = [t for t in base_js if t not in cur_js and t not in allow_from]
+    gone_js = [t for t in base_js if t not in allow_from and any(r not in corpus for r in runs(t))]
     return not (gone or new or gone_js), (f"html {sum(base_html.values())} baseline texts; changed/removed {len(gone)}, new {len(new)}; "
         f"script strings {len(base_js)}, missing {len(gone_js)}. e.g. {(gone + new + gone_js)[:3]}")
 

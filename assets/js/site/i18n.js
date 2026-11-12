@@ -78,7 +78,9 @@
       var s = lookup(shownLang, k);
       if (s === undefined && shownLang !== 'fa') s = lookup('fa', k);
       if (s === undefined) {
-        if (!warned[k]) { warned[k] = true; console.warn('i18n: missing key', k); }
+        // a key missing from a loaded Persian table is a defect worth a warning; with no Persian table at all (fa.js failed, S-06)
+        // every script message is '' by design, so nothing is logged (spec 12: no extra events)
+        if (tables.fa && !warned[k]) { warned[k] = true; console.warn('i18n: missing key', k); }
         return '';
       }
       if (!params || typeof params !== 'object') return s;

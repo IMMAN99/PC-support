@@ -49,19 +49,17 @@
     try { localStorage.setItem(key, value); return true; } catch (_) { return false; }
   }
 
+  // Script strings live in fa.js / en.js (W2 5.1); read through the guarded accessor when shown, so a missing i18n.js or fa.js
+  // gives '' and never throws. The wording follows the owner-approved preferences line (2026-11-12): theme and language.
+  function T(key) {
+    var I = window.PoshtibanI18n;
+    try { return I && typeof I.t === 'function' ? I.t(key) : ''; } catch (_) { return ''; }
+  }
+  function K(key) { return key; }   // a key reference, read later with T() (audit.py counts it as used)
   var COPY = {
-    eu: {
-      text: 'این سایت فقط چیزهای ضروری (ورود به حساب و همین انتخاب) را در مرورگرت نگه می‌دارد. اگر اجازه بدهی، حالت نمایش (روشن یا تیره) را هم به‌خاطر می‌سپارد. طبق قانون حفاظت از داده‌های اروپا (GDPR) تا اجازه ندهی، چیز دیگری ذخیره نمی‌شود. ابزار آمار یا تبلیغات نداریم.',
-      accept: 'پذیرش همه', reject: 'فقط ضروری'
-    },
-    us: {
-      text: 'این سایت چیزهای ضروری (ورود به حساب و همین انتخاب) و حالت نمایش (روشن یا تیره) را در مرورگرت نگه می‌دارد؛ می‌توانی به‌خاطر سپردن حالت نمایش را خاموش کنی. ما اطلاعات شخصی تو را نمی‌فروشیم و برای تبلیغات به اشتراک نمی‌گذاریم.',
-      accept: 'باشه', reject: 'خاموش کردن'
-    },
-    other: {
-      text: 'این سایت فقط چیزهای ضروری (ورود به حساب و همین انتخاب) را در مرورگرت نگه می‌دارد. اگر اجازه بدهی، حالت نمایش (روشن یا تیره) را هم به‌خاطر می‌سپارد. ابزار آمار یا تبلیغات نداریم.',
-      accept: 'پذیرش همه', reject: 'فقط ضروری'
-    }
+    eu: { text: K('consent.banner.eu'), accept: K('consent.btn.acceptall'), reject: K('consent.btn.essential') },
+    us: { text: K('consent.banner.us'), accept: K('consent.btn.ok'), reject: K('consent.btn.off') },
+    other: { text: K('consent.banner.other'), accept: K('consent.btn.acceptall'), reject: K('consent.btn.essential') }
   };
 
   function el(id) { return document.getElementById(id); }
@@ -69,15 +67,17 @@
     var b = el('consentBanner');
     if (!b) return;
     var c = COPY[region];
-    el('consentText').textContent = gpc && region === 'us'
-      ? c.text + ' مرورگرت علامت Global Privacy Control فرستاده است؛ به همین خاطر حالت نمایش ذخیره نمی‌شود مگر خودت بخواهی.'
-      : c.text;
-    el('consentAccept').textContent = c.accept;
-    el('consentReject').textContent = c.reject;
+    renderBannerText();
     el('consentPrefs').checked = consentAllows('preferences');
     b.dataset.region = region;
     b.hidden = false;
     setDetails(!!withDetails);
+  }
+  function renderBannerText() {
+    var c = COPY[region];
+    el('consentText').textContent = T(c.text) + (gpc && region === 'us' ? T('consent.banner.gpc') : '');
+    el('consentAccept').textContent = T(c.accept);
+    el('consentReject').textContent = T(c.reject);
   }
   function hideBanner() { var b = el('consentBanner'); if (b) b.hidden = true; }
   function setDetails(open) {
@@ -97,7 +97,7 @@
     var I = window.PoshtibanI18n;
     if (prefs && I && typeof I.shown === 'function') consentStore('poshtiban_lang', I.shown());
     hideBanner();
-    if (typeof showToast === 'function') showToast(prefs ? 'انتخابت ذخیره شد.' : 'فقط موارد ضروری ذخیره می‌شود.');
+    if (typeof showToast === 'function') showToast(prefs ? T('consent.toast.saved') : T('consent.toast.essential'));
   }
   function consentToggleDetails() { setDetails(true); el('consentPrefs').focus(); }
   function consentSaveDetails() { consentChoose(el('consentPrefs').checked); }
@@ -114,4 +114,6 @@
 
   function start() { if (!read()) showBanner(false); }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
+  // W2 5.4: the banner's own texts follow a language switch (added after start, so the P2 point still hits the start listener)
+  window.addEventListener('pp:languagechange', function () { try { var b = el('consentBanner'); if (b && !b.hidden) renderBannerText(); } catch (_) {} });
 })();
