@@ -786,6 +786,9 @@ html.dark .pp-calc output[data-state="error"] { color: #FDA29B; }
   .pp-menu-top { flex-direction: column; }
   .pp-menu-top #mobileLangBtn, .pp-menu-top #mobileThemeBtn { display: block; width: 100%; }
 }
+/* English at 360-374 px: «Poshtiban PC», «online» and «Remote» are wider than the Persian, so the row tightens (task 17 review I-2);
+   the menu button keeps >= 8 px from its neighbour (4 px gap + 4 px margin) */
+@media (max-width: 374px) { html[lang="en"] .pp-hdr-bar { gap: 4px; } html[lang="en"] .pp-menu-btn { margin-inline-start: 4px; } }
 /* the EN button costs ~52 px; keep the signed-in bar unclipped from 901 to 1180 px (audit:L-01, audit:N-04) */
 @media (min-width: 901px) and (max-width: 1260px) { .pp-logo { font-size: 17px; } .pp-hdr-cta { padding: 10px 12px; } }
 @media (min-width: 1101px) and (max-width: 1260px) { .pp-hdr-bar { gap: 10px; } #loginBtn .pp-hdr-label { max-width: 8em; } }

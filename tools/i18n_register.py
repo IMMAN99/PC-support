@@ -60,7 +60,7 @@ def persian_sources():
     html = HTML.read_text(encoding="utf-8")
     p = Sources(); p.feed(html)
     src = dict(p.out)
-    src["meta.title"] = (re.search(r"<title>(.*?)</title>", html, re.S).group(1).strip(), "<title>")
+    src["meta.title"] = (re.search(r"<title>(.*?)</title>", html, re.S).group(1).strip(), "`<title>`")
     src["meta.description"] = (re.search(r'<meta name="description" content="([^"]*)"', html).group(1), "meta description")
     for k, v in table(FA, "fa").items():
         src.setdefault(k, (v, "fa.js"))

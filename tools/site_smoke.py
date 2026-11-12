@@ -335,7 +335,7 @@ PAGE_CHECKS_JS = r"""(lang) => {
   const de = document.documentElement;
   const AR = /[؀-ۿ]/; let leaks = 0, leakSample = [];
   if (lang === 'en') for (const el of document.body.querySelectorAll('*')) {
-    if (['SCRIPT','STYLE','NOSCRIPT','TEMPLATE'].includes(el.tagName) || el.closest('#langToggleBtn,[data-i18n-skip],[lang="fa"]:not(html)')) continue;
+    if (['SCRIPT','STYLE','NOSCRIPT','TEMPLATE'].includes(el.tagName) || el.closest('#langToggleBtn,#aiLangFa,[data-i18n-skip],[lang="fa"]:not(html)')) continue;
     const own = [...el.childNodes].filter(n => n.nodeType === 3).map(n => n.textContent).join('');
     if (AR.test(own) || ['placeholder','aria-label','title','alt'].some(a => AR.test(el.getAttribute(a) || ''))) { leaks++; if (leakSample.length < 3) leakSample.push((own || el.id || el.tagName).trim().slice(0, 30)); } }
   return {scrollWidth: de.scrollWidth, clientWidth: de.clientWidth, bodyScrollWidth: document.body.scrollWidth,
@@ -452,7 +452,9 @@ HEADER_JS = r"""(w) => {
   const widths = Object.fromEntries(keys.map(k => [k, Math.round(items[k].w * 10) / 10]));
   return {missing, widths, overlaps, off, gap, small, wrapped: keys.filter(k => items[k].lines > 1), clipped: keys.filter(k => items[k].clipped),
           rowClipped: row.scrollWidth > row.clientWidth + 1, pageOverflow: de.scrollWidth > de.clientWidth, drawerOpen, longest,
-          langPlace: items.lang ? (items.lang.inDrawer ? 'menu' : items.lang.inBar ? 'bar' : 'elsewhere') : null, vw: de.clientWidth};
+          langPlace: items.lang ? (items.lang.inDrawer ? 'menu' : items.lang.inBar ? 'bar' : 'elsewhere') : null, vw: de.clientWidth,
+          // the presence badge's state and text change its width, so every measurement records them (task 17 review M-4)
+          badge: (() => { const b = document.getElementById('liveWorkStatusBadge'); return b && {state: b.dataset.state, text: b.innerText.replace(/\s+/g, ' ').trim(), w: Math.round(b.getBoundingClientRect().width)}; })()};
 }"""
 
 
@@ -496,7 +498,7 @@ def measure_header(ctx, w, h, lang, theme, menu_open, dpr, zoom, tid):
         checks["language_applied"] = ("pass" if got == lang else "fail", f"html lang {got!r}, state asks for {lang!r} (English arrives in task 16)")
         hc, hextra = health_check(health.finish())
         checks["health"] = hc
-        return result(tid, checks, conditions=conditions(page, w, dpr, zoom, theme, lang, fonts), measured=m)
+        return result(tid, checks, conditions={**conditions(page, w, dpr, zoom, theme, lang, fonts), "presence_badge": m.get("badge")}, measured=m)
     except Exception as e:
         return {"id": tid, "status": "fail", "failed_checks": ["run"], "error": f"{type(e).__name__}: {e}"[:300]}
     finally:
@@ -3015,7 +3017,7 @@ def plans_prices_unchanged(page):
     have = Counter(page.evaluate(PLANS_TEXT_JS))
     # re-segmented runs listed in fa_changes (task 17: words unchanged, the runs around a number were wrapped in keyed spans) count as
     # the same text, as in audit.py w2_fa_unchanged
-    ch = json.loads((ROOT / "tools/i18n_copy_status.json").read_text(encoding="utf-8")).get("fa_changes", {}).values()
+    ch = [c for k, c in json.loads((ROOT / "tools/i18n_copy_status.json").read_text(encoding="utf-8")).get("fa_changes", {}).items() if k.startswith("plans.")]
     allow_from, allow_to = {c["from"] for c in ch if c.get("from")}, {c["to"] for c in ch if c.get("to")}
     miss = [t for t in (want - have).elements() if t not in allow_from]
     extra = [t for t in (have - want).elements() if t not in allow_to]

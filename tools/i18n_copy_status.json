@@ -138,7 +138,7 @@
     "remote.title": "draft",
     "remote.lead": "draft",
     "remote.intro.request": "draft",
-    "remote.intro.seeSteps": "draft",
+    "remote.intro.see.steps": "draft",
     "remote.step1.num": "draft",
     "remote.step1.title": "draft",
     "remote.step1.text": "draft",
@@ -607,7 +607,7 @@
       "status": "approved",
       "note": "Task 8: the approved #remote-support button label, reused unchanged on the orange button of the new navy intro panel (spec C8). The October button under the steps stays, so the text now appears once more."
     },
-    "remote.intro.seeSteps": {
+    "remote.intro.see.steps": {
       "from": null,
       "to": "قدم‌ها را ببین",
       "status": "approved",
@@ -738,6 +738,12 @@
       "to": "تومان —",
       "status": "draft",
       "note": "Task 17: the words are unchanged. The text runs around a number or link were wrapped in keyed spans so English can replace each run, so the rendered page now shows them as separate text nodes. Re-segmentation only, for owner confirmation."
+    },
+    "consent.prefs.text": {
+      "from": "— به‌خاطر سپردن حالت روشن، تیره یا خودکار",
+      "to": "— به‌خاطر سپردن حالت روشن، تیره یا خودکار و زبان سایت",
+      "status": "approved",
+      "note": "owner 2026-11-12: the display-settings category also stores the site language (poshtiban_lang, task 16), so the disclosure names it (task 17 review I-3). The consent.js region texts (script strings) still name only the theme; task 18 aligns them."
     }
   }
 }
