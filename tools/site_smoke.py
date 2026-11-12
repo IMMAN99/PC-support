@@ -1815,7 +1815,7 @@ def fp_page(ctx, w, test, inj=None, storage="dismissed", seed_extra="", before_g
     if inj and inj.motion:
         page.emulate_media(reduced_motion="no-preference")
     c.route(f"{ctx.site.origin}/api/requests", lambda r: r.fulfill(status=201, json={"code": "PC-ABC123"}) if r.request.method == "POST" else r.fallback())
-    route_fixture(c)      # task 16: the test-only English dictionary until assets/i18n/en.js exists (task 17)
+    route_fixture(c)      # task 16: the test-only English dictionary (kept after task 17 as the probes' test double)
     page.add_init_script(LANG_KEYED)
     if before_goto: before_goto(page)
     try:
@@ -2923,7 +2923,12 @@ def plans_prices_unchanged(page):
     base = json.loads((ROOT / "tools/fixtures/w2_fa_baseline.json").read_text(encoding="utf-8"))["html"]
     want = Counter(re.sub(r"\s+", " ", e["text"]).strip() for e in base if e["selector"].split(" ")[0] in ("#plans", "#plansTitle", "#priceJobs", "#pricePacks", "#pricePlans"))
     have = Counter(page.evaluate(PLANS_TEXT_JS))
-    miss, extra = list((want - have).elements()), list((have - want).elements())
+    # re-segmented runs listed in fa_changes (task 17: words unchanged, the runs around a number were wrapped in keyed spans) count as
+    # the same text, as in audit.py w2_fa_unchanged
+    ch = json.loads((ROOT / "tools/i18n_copy_status.json").read_text(encoding="utf-8")).get("fa_changes", {}).values()
+    allow_from, allow_to = {c["from"] for c in ch if c.get("from")}, {c["to"] for c in ch if c.get("to")}
+    miss = [t for t in (want - have).elements() if t not in allow_from]
+    extra = [t for t in (have - want).elements() if t not in allow_to]
     got = {}
     for v in CALC_REF:
         page.fill("#creditCalcInput", v); got[v] = page.evaluate(CALC_JS)
@@ -3503,9 +3508,10 @@ EN_RE = re.compile(r"^[^?#]*/assets/i18n/en\.js(\?[^#]*)?$")
 
 
 def route_fixture(target):
-    """Serve the English fixture for the dictionary URL on a page or context, only while the real dictionary doesn't exist (task 17)."""
-    if not (ROOT / EN_PATH).exists():
-        target.route(EN_RE, lambda r: r.fulfill(status=200, content_type="application/javascript; charset=utf-8", body=EN_FIXTURE.read_text(encoding="utf-8")))
+    """Serve the English fixture for the dictionary URL on a page or context. Task 17: the real assets/i18n/en.js exists now, but the
+    language, loader and probe tests keep the fixture as their test double, so their checks don't depend on draft copy. The matrix
+    (ctx.page) loads the real dictionary."""
+    target.route(EN_RE, lambda r: r.fulfill(status=200, content_type="application/javascript; charset=utf-8", body=EN_FIXTURE.read_text(encoding="utf-8")))
 
 
 LANG_KEYED = ("document.addEventListener('DOMContentLoaded', () => { const p = document.createElement('p'); p.id = 'w2LangFixture'; p.hidden = true;"
