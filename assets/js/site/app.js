@@ -3793,9 +3793,7 @@ other: { name: "کار دیگر", type: "توضیح تو" }
     function benchTexts(type) {
       const row = BENCH[type] || BENCH.nvme;
       ['benchBootTime', 'benchAppTime', 'benchReadSpeed', 'benchBootDiff', 'benchAppDiff', 'benchReadDiff'].forEach((id, i) => {
-        const el = document.getElementById(id); if (!el) return;
-        const v = T(row[i]);
-        if (/[A-Za-z]/.test(v)) el.innerHTML = '<bdi>' + mdEscape(v) + '</bdi>'; else el.textContent = v;   // a Latin unit (MB/s) stays one isolated run
+        const el = document.getElementById(id); if (el) el.textContent = T(row[i]);   // .pp-meter-val is unicode-bidi: isolate, so a Latin unit (MB/s) stays one run
       });
     }
     function setStorageBenchmark(type) {
