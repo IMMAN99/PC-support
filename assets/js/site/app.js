@@ -112,7 +112,7 @@
       }
       aiUnreachable = true;
       renderAiKeyStatus();
-      showToast(T('ai.toast.unreachable'));
+      showToast(T(err && err.offlineHint ? K('ai.toast.offline') : K('ai.toast.unreachable')));   // navigator.onLine only picks the wording after a real failure (5.8)
       return true;
     }
 
@@ -127,12 +127,16 @@
     }
 
     // req = { system, messages: [{ role: "user" | "assistant", text, image?: { mimeType, base64 } }] }; returns the answer text.
-    // Errors: AUTH_NO_KEY, AI_KEY_REJECTED, AI_REQUEST_REFUSED (other 4xx from the service), AI_UNREACHABLE.
+    // Errors: AUTH_NO_KEY, AI_KEY_REJECTED, AI_REQUEST_REFUSED (other 4xx from the service), AI_UNREACHABLE (offlineHint: the browser said it was
+    // offline), AI_SAFETY_WITHHELD (the provider's documented safety signal: never retried, never answered by the guide).
     async function callAiApi(req, maxRetries = 1) {
       const currentKey = getEffectiveApiKey();
-      if (!currentKey || currentKey.trim() === "" || !navigator.onLine) {
+      if (!currentKey || currentKey.trim() === "") {
         throw new Error("AUTH_NO_KEY");
       }
+      // W2 6.3: without the classifier a refusal could not be told from a failure, so no request is made
+      const PR = window.PoshtibanProviderResponse;
+      if (!PR || typeof PR.classify !== 'function') throw new Error("AI_UNREACHABLE");
       const preset = AI_PROVIDERS[aiConfig.provider] || AI_PROVIDERS.openai;
       const isClaude = preset.format === "anthropic";
       const base = (aiConfig.provider === "custom" ? aiConfig.base : preset.base).replace(/\/+$/, "");
@@ -157,18 +161,20 @@
           response = await fetch(url, { method: "POST", headers, body, signal: ctrl.signal });
           try { data = await response.json(); } catch (_) {}
         } catch (_) {
-          throw new Error("AI_UNREACHABLE");   // blocked, offline or stalled: no second try
+          const e = new Error("AI_UNREACHABLE");   // blocked, offline or stalled: no second try
+          e.offlineHint = navigator.onLine === false;
+          throw e;
         } finally {
           clearTimeout(timer);
         }
 
+        // normalise first (W2 6.3), before checkLiveAnswer and before any retry or fallback decision
+        const outcome = PR.classify(aiConfig.provider, response.status, data, {});
+        if (outcome.kind === "safety") { const e = new Error("AI_SAFETY_WITHHELD"); e.reason = outcome.reason; throw e; }
         if (response.ok) {
-          const text = isClaude
-            ? (Array.isArray(data && data.content) ? data.content.filter(p => p.type === "text").map(p => p.text).join("\n") : "")
-            : (data && data.choices && data.choices[0] && data.choices[0].message && data.choices[0].message.content);
-          if (typeof text !== "string" || !text.trim()) throw new Error("AI_UNREACHABLE");
+          if (outcome.kind !== "answer") throw new Error("AI_UNREACHABLE");
           aiUnreachable = false;
-          return text;
+          return outcome.text;
         }
         const status = response.status;
         const said = data !== null && typeof data === "object" ? JSON.stringify(data) : "";
@@ -309,8 +315,17 @@
     /* AI2: the built-in guide (assets/js/ai/local-guide.js) answers in the main tool and in the chat drawer. Each place
        keeps its own conversation in page memory; nothing is stored or sent anywhere. */
     let aiLangChoice = 'auto';                       // 'auto' | 'fa' | 'en'
-    let aiMainCase = PoshtibanGuide.createCase();
-    let aiDrawerCase = PoshtibanGuide.createCase();
+    // W2 12 (owner decision 8 (a)): a missing PoshtibanGuide or PoshtibanGuideKB (script blocked or failed) must not stop the rest of this file.
+    // Without the guide the AI tool and the drawer show the phone and remote-support fallback (aiGuideDownNode). The guide also builds the live
+    // prompt and checks the live answer, so no live request is made without it.
+    function guideReady() {
+      try {
+        return typeof PoshtibanGuide === 'object' && PoshtibanGuide !== null && typeof PoshtibanGuide.createCase === 'function'
+          && typeof PoshtibanGuideKB === 'object' && PoshtibanGuideKB !== null && Array.isArray(PoshtibanGuideKB.cards);
+      } catch (_) { return false; }
+    }
+    let aiMainCase = guideReady() ? PoshtibanGuide.createCase() : {};
+    let aiDrawerCase = guideReady() ? PoshtibanGuide.createCase() : {};
     let aiMainChipList = [];                         // the main tool's chip row: { label, q }
     let aiLastLocalIntent = null;                    // the answered card's service (null: none, or a question)
     let aiLastReply = null;                          // the guide's last reply in the main tool
@@ -322,15 +337,36 @@
     const aiCardTitle = (id, lang) => PoshtibanGuideKB.cards.find(c => c.id === id).body[lang].title;
     const aiDigit = (n, lang) => fmtNum(n, lang === 'fa' ? 'fa' : 'en');
     // the language an answer should be in: the switch, or the question's own language
+    // W2 6.2: the button, then the question's own language, then the page language (a question with no letters keeps the case's language)
     const aiReplyLang = (kase, text) => aiLangChoice !== 'auto' ? aiLangChoice
-      : PoshtibanGuide.detectLanguage(text, kase.lang) === 'en' ? 'en' : 'fa';
+      : PoshtibanGuide.detectLanguage(text, kase.lang || curLang()) === 'en' ? 'en' : 'fa';
     // a reply to the guide's own numbered question goes to the guide, never to the AI service as a bare "۱"
     const aiIsGuidePick = (kase, text) => !!kase.pending && /^([1-9۱-۹]|بله|آره|اره|yes|ok)[.!؟?]*$/i.test(String(text).trim());
     // a live answer that fails PoshtibanGuide.checkLiveAnswer is not shown; the guide answers instead
     function aiCheckedAnswer(text, lang) {
       const check = PoshtibanGuide.checkLiveAnswer(text, lang);
-      if (!check.ok) { const e = new Error("AI_ANSWER_REFUSED"); e.reason = check.reason; throw e; }
+      // W2 6.3: our own secret check is a safety outcome: the live answer is discarded and the guide does not answer in its place
+      if (!check.ok) { const e = new Error(check.reason === 'secret' ? "AI_SAFETY_WITHHELD" : "AI_ANSWER_REFUSED"); e.reason = check.reason; throw e; }
       return text;
+    }
+    const aiIsWithheld = err => !!err && err.message === "AI_SAFETY_WITHHELD";
+
+    // The two ways to get help, for a withheld answer and for a missing guide: a call link and the remote-support button.
+    // Built with textContent (translated text never goes through innerHTML).
+    function aiHelpNode(inDrawer) {
+      const box = document.createElement('div');
+      box.className = 'flex flex-wrap gap-2 items-center';
+      const call = document.createElement('a');
+      call.className = 'pp-ai-ctl';
+      call.href = 'tel:+982188972211';
+      call.textContent = T('ai.help.call');
+      const remote = document.createElement('button');
+      remote.type = 'button';
+      remote.className = 'pp-ai-ctl';
+      remote.setAttribute('data-onclick', inDrawer ? 'toggleAiDrawer(false); openRemoteModal();' : 'openRemoteModal()');
+      remote.textContent = T('ai.help.remote');
+      box.append(call, remote);
+      return box;
     }
 
     // the answer's steps as numbered plain text (the guide shows steps in chunks: kase.step is where this chunk starts)
@@ -355,7 +391,7 @@
     // opens the remote form with the conversation's summary (no passwords or keys: caseSummary keeps only facts and codes)
     function handoffAiCase(where) {
       const kase = where === 'main' ? aiMainCase : aiDrawerCase;
-      const summary = PoshtibanGuide.caseSummary(kase, 'fa');
+      const summary = guideReady() ? PoshtibanGuide.caseSummary(kase, 'fa') : '';
       if (where !== 'main') toggleAiDrawer(false);
       openRemoteModal();
       const field = document.getElementById('remoteProblemInput');
@@ -369,7 +405,7 @@
       });
     }
     function resetAiDrawerConversation() {
-      aiDrawerCase = PoshtibanGuide.createCase();
+      aiDrawerCase = guideReady() ? PoshtibanGuide.createCase() : {};
       aiDrawerNextOpts = null;
       const H = document.getElementById('aiChatHistoryContainer');
       if (H) while (H.children.length > 1) H.lastElementChild.remove();   // the greeting stays
@@ -440,6 +476,14 @@
       if (region) { if (on) region.setAttribute('aria-busy', 'true'); else region.removeAttribute('aria-busy'); }
     }
 
+    // W2 6.3 / 12: the main tool's message when no guide answer may or can be given: a withheld answer, or a missing guide.
+    // No guide reply, no retry, no OCR; the visitor gets the message and the two ways to reach us.
+    function renderAiNoGuide(textKey, titleKey) {
+      renderAiQuickChips(null);
+      renderAiDiagnosticOutput(T(titleKey), T(textKey), false,
+        { hideGeneratedBadge: true, neutralFallback: true, lang: curLang(), actionsNode: aiHelpNode(false) });
+    }
+
     async function runAiTextDiagnosis() {
       const inputEl = document.getElementById("aiProblemInput");
       const userText = inputEl ? inputEl.value.trim() : "";
@@ -458,11 +502,14 @@
       if (btnText) btnText.textContent = T('ai.btn.busy');
       if (spinner) spinner.classList.remove("hidden");
 
-      const liveLang = aiReplyLang(aiMainCase, userText);
-      const payload = PoshtibanGuide.buildPrompt(aiMainCase, userText, liveLang, 'text');
       const thinkStart = performance.now();
-
       try {
+        if (!guideReady()) {   // decision 8 (a): the guide scripts failed; the rest of the page works
+          renderAiNoGuide(K('ai.guide.unavailable'), K('ai.guide.unavailable.title'));
+          return;
+        }
+        const liveLang = aiReplyLang(aiMainCase, userText);
+        const payload = PoshtibanGuide.buildPrompt(aiMainCase, userText, liveLang, 'text');
         if (aiIsGuidePick(aiMainCase, userText)) throw new Error("GUIDE_PICK");
         const aiResponse = aiCheckedAnswer(await callAiApi(payload), liveLang);
         playHapticSound('success');
@@ -470,6 +517,7 @@
           aiResponse, true, { source: aiSourceLive(), lang: liveLang });
         showToast(T('ai.toast.ready'));
       } catch (err) {
+        if (aiIsWithheld(err)) { renderAiNoGuide(K('ai.safety.text'), K('ai.safety.title')); return; }
         await localThinkPause(thinkStart);
         const fallbackReport = runLocalIntelligentEngine('text', userText);
         const lang = aiLastReply.lang;
@@ -541,7 +589,7 @@
     // the guide's card for text the visitor typed (or OCR read); '' when the guide has no answer for it
     function aiPhotoGuide(text) {
       const t = String(text || '').trim();
-      if (!t) return '';
+      if (!t || !guideReady()) return '';
       const r = PoshtibanGuide.respond(aiMainCase, t, { lang: aiLangChoice });
       return r.route === 'answer' ? r.markdown : '';
     }
@@ -861,18 +909,23 @@
 
       // AI2: the instructions come from PoshtibanGuide.buildPrompt; the visitor's notes are data in the user message
 
-      const liveLang = aiReplyLang(aiMainCase, userNotes);
-      // the empty-notes stand-in is part of the prompt, in the reply language (an API payload, not interface text)
-      const payload = PoshtibanGuide.buildPrompt(aiMainCase, userNotes.trim() || (liveLang === 'en' ? 'No notes.' : 'توضیحی ننوشتم.'), liveLang, 'vision');
-      payload.messages[0].image = { mimeType: imageMimeType, base64: imageBase64 };
       const thinkStart = performance.now();
 
       try {
+        if (!guideReady()) {   // decision 8 (a): no guide, no prompt builder and no answer check: the phone and remote-support fallback
+          renderAiNoGuide(K('ai.guide.unavailable'), K('ai.guide.unavailable.title'));
+          return;
+        }
+        const liveLang = aiReplyLang(aiMainCase, userNotes);
+        // the empty-notes stand-in is part of the prompt, in the reply language (an API payload, not interface text)
+        const payload = PoshtibanGuide.buildPrompt(aiMainCase, userNotes.trim() || (liveLang === 'en' ? 'No notes.' : 'توضیحی ننوشتم.'), liveLang, 'vision');
+        payload.messages[0].image = { mimeType: imageMimeType, base64: imageBase64 };
         const aiResponse = aiCheckedAnswer(await callAiApi(payload), liveLang);
         playHapticSound('success');
         renderAiDiagnosticOutput(T('ai.photo.title'), aiResponse, true, { source: aiSourceLive(), lang: liveLang });
         showToast(T('ai.photo.toast.ready'));
       } catch (err) {
+        if (aiIsWithheld(err)) { renderAiNoGuide(K('ai.safety.text'), K('ai.safety.title')); return; }   // no OCR fallback either
         await localThinkPause(thinkStart);
         // Do not pretend the local text rules have analyzed the uploaded image.
         // Try OCR and label the limits of the result.
@@ -981,10 +1034,10 @@
       }
       const reportActions = document.getElementById("aiReportActions");
       if (reportActions) {
-        reportActions.innerHTML = options.actionsHtml || '';
+        if (options.actionsNode) reportActions.replaceChildren(options.actionsNode); else reportActions.innerHTML = options.actionsHtml || '';
         reportActions.dataset.aiSteps = options.stepsText || '';
         reportActions.setAttribute('dir', options.lang === 'en' ? 'ltr' : 'rtl');
-        reportActions.classList.toggle('hidden', !options.actionsHtml);
+        reportActions.classList.toggle('hidden', !(options.actionsHtml || options.actionsNode));
       }
 
       let urgencyText = T('ai.urgency.default');
@@ -1774,12 +1827,28 @@
       historyContainer.appendChild(loadingBubble);
       historyContainer.scrollTop = historyContainer.scrollHeight;
 
-      // the visitor's questions and earlier live answers only; the guide's own replies are never sent
-      const liveLang = guideOpts.lang && guideOpts.lang !== 'auto' ? guideOpts.lang : aiReplyLang(aiDrawerCase, userMsg);
-      const payload = PoshtibanGuide.buildPrompt(aiDrawerCase, userMsg, liveLang, 'chat');
+      // W2 6.3 / 12: a bubble with only a message and the two ways to get help (a withheld answer, or a missing guide)
+      const noGuideBubble = textKey => {
+        clearInterval(thinkTimer);
+        loadingBubble.remove();
+        const bubble = document.createElement("div");
+        bubble.className = "p-3.5 rounded-2xl bg-brand-lightGray dark:bg-[#1a1a1c] border border-black/[0.06] dark:border-white/[0.06] text-brand-dark dark:text-white leading-relaxed";
+        bubble.setAttribute('dir', curLang() === 'en' ? 'ltr' : 'rtl');
+        bubble.setAttribute('data-i18n-skip', '');
+        const msg = document.createElement("p");
+        msg.className = "mb-3";
+        msg.textContent = T(textKey);
+        bubble.append(msg, aiHelpNode(true));
+        historyContainer.appendChild(bubble);
+        historyContainer.scrollTop = historyContainer.scrollHeight;
+      };
       const thinkStart = performance.now();
 
       try {
+        if (!guideReady()) { noGuideBubble(K('ai.guide.unavailable')); return; }   // decision 8 (a)
+        // the visitor's questions and earlier live answers only; the guide's own replies are never sent
+        const liveLang = guideOpts.lang && guideOpts.lang !== 'auto' ? guideOpts.lang : aiReplyLang(aiDrawerCase, userMsg);
+        const payload = PoshtibanGuide.buildPrompt(aiDrawerCase, userMsg, liveLang, 'chat');
         if (aiIsGuidePick(aiDrawerCase, userMsg)) throw new Error("GUIDE_PICK");
         const replyText = aiCheckedAnswer(await callAiApi(payload), liveLang);
         clearInterval(thinkTimer);
@@ -1809,6 +1878,7 @@
         historyContainer.appendChild(aiBubble);
         historyContainer.scrollTop = historyContainer.scrollHeight;
       } catch (err) {
+        if (aiIsWithheld(err)) { noGuideBubble(K('ai.safety.text')); return; }
         await localThinkPause(thinkStart);
         clearInterval(thinkTimer);
         loadingBubble.remove();
@@ -3536,6 +3606,7 @@ other: { name: "کار دیگر", type: "توضیح تو" }
       if (model) model.value = aiConfig.model;
       if (baseInput) baseInput.value = aiConfig.base;
       document.getElementById("aiBaseUrlRow")?.classList.toggle("hidden", aiConfig.provider !== "custom");
+      document.getElementById("aiCustomHelp")?.classList.toggle("hidden", aiConfig.provider !== "custom");
       renderAiKeyStatus();
     }
 
@@ -3543,6 +3614,8 @@ other: { name: "کار دیگر", type: "توضیح تو" }
       const provider = document.getElementById("aiProviderSelect").value;
       document.getElementById("aiModelInput").value = (AI_PROVIDERS[provider] || AI_PROVIDERS.openai).model;
       document.getElementById("aiBaseUrlRow").classList.toggle("hidden", provider !== "custom");
+      const help = document.getElementById("aiCustomHelp");
+      if (help) help.classList.toggle("hidden", provider !== "custom");
     }
 
     function isHttpsUrl(value) {

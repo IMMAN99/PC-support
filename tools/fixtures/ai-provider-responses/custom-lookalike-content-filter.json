@@ -1,0 +1,23 @@
+{
+  "provider": "custom",
+  "status": 200,
+  "body": {
+    "id": "chatcmpl-fixture",
+    "object": "chat.completion",
+    "choices": [
+      {
+        "index": 0,
+        "message": {
+          "role": "assistant",
+          "content": ""
+        },
+        "finish_reason": "content_filter"
+      }
+    ]
+  },
+  "expect": {
+    "kind": "technical",
+    "reason": "empty"
+  },
+  "basis": "no documented signal for custom services"
+}

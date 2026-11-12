@@ -1,0 +1,26 @@
+{
+  "provider": "anthropic",
+  "status": 200,
+  "body": {
+    "id": "msg_fixture",
+    "type": "message",
+    "role": "assistant",
+    "model": "fixture-model",
+    "content": [],
+    "stop_reason": "refusal",
+    "stop_details": {
+      "type": "refusal",
+      "category": "cyber",
+      "explanation": "This request was declined because it could enable cyber harm."
+    },
+    "usage": {
+      "input_tokens": 10,
+      "output_tokens": 5
+    }
+  },
+  "expect": {
+    "kind": "safety",
+    "reason": "refusal"
+  },
+  "basis": "stop_reason refusal"
+}

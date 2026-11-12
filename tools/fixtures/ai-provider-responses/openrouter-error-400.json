@@ -1,0 +1,15 @@
+{
+  "provider": "openrouter",
+  "status": 400,
+  "body": {
+    "error": {
+      "code": 400,
+      "message": "fixture error"
+    }
+  },
+  "expect": {
+    "kind": "technical",
+    "reason": "http_400"
+  },
+  "basis": "ordinary 400"
+}

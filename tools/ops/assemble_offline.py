@@ -98,6 +98,7 @@ LOCAL_JS_MODULES = (
     "assets/js/site/i18n.js",
     "assets/i18n/fa.js",
     "assets/js/site/consent.js",
+    "assets/js/ai/provider-response.js",
     "assets/js/site/app.js",
     "assets/js/site/motion.js",
     "assets/js/ai/provider-contract.js",

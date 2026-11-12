@@ -1,0 +1,16 @@
+{
+  "provider": "openrouter",
+  "status": 403,
+  "body": {
+    "error": {
+      "code": 403,
+      "message": "fixture error",
+      "metadata": {}
+    }
+  },
+  "expect": {
+    "kind": "technical",
+    "reason": "http_403"
+  },
+  "basis": "403 without a typed refusal or policy value"
+}

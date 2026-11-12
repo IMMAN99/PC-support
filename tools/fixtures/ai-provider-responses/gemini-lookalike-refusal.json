@@ -1,0 +1,24 @@
+{
+  "provider": "gemini",
+  "status": 200,
+  "body": {
+    "id": "chatcmpl-fixture",
+    "object": "chat.completion",
+    "choices": [
+      {
+        "index": 0,
+        "message": {
+          "role": "assistant",
+          "content": null,
+          "refusal": "I can't help with that."
+        },
+        "finish_reason": "stop"
+      }
+    ]
+  },
+  "expect": {
+    "kind": "technical",
+    "reason": "empty"
+  },
+  "basis": "no documented signal: message.refusal is NOT safety"
+}

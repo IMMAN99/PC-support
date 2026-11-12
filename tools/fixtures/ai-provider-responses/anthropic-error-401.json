@@ -1,0 +1,17 @@
+{
+  "provider": "anthropic",
+  "status": 401,
+  "body": {
+    "type": "error",
+    "error": {
+      "type": "authentication_error",
+      "message": "fixture error"
+    },
+    "request_id": "req_fixture"
+  },
+  "expect": {
+    "kind": "technical",
+    "reason": "http_401"
+  },
+  "basis": "ordinary 401"
+}

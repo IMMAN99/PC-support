@@ -1,0 +1,17 @@
+{
+  "provider": "anthropic",
+  "status": 429,
+  "body": {
+    "type": "error",
+    "error": {
+      "type": "rate_limit_error",
+      "message": "fixture error"
+    },
+    "request_id": "req_fixture"
+  },
+  "expect": {
+    "kind": "technical",
+    "reason": "http_429"
+  },
+  "basis": "ordinary 429"
+}

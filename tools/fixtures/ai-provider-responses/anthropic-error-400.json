@@ -1,0 +1,17 @@
+{
+  "provider": "anthropic",
+  "status": 400,
+  "body": {
+    "type": "error",
+    "error": {
+      "type": "invalid_request_error",
+      "message": "fixture error"
+    },
+    "request_id": "req_fixture"
+  },
+  "expect": {
+    "kind": "technical",
+    "reason": "http_400"
+  },
+  "basis": "ordinary 400"
+}

@@ -33,7 +33,7 @@ async def main():
         # QA-1 (S-01/P-01): scripts and fonts are separate files; the only inline script is allowed by the Caddyfile hash
         js = sorted(p.name for p in (out.parent / "assets/js").glob("*.js"))
         fonts = sorted(p.name for p in (out.parent / "assets/fonts").glob("*.woff2"))
-        if len(js) != 10 or len(fonts) != 6: bad.append(f"emitted files js={js} fonts={fonts}")
+        if len(js) != 11 or len(fonts) != 6: bad.append(f"emitted files js={js} fonts={fonts}")
         if "base64," in html and "font/woff2;base64" in html: bad.append("fonts still inline")
         inline = [m.group(1) for m in re.finditer(r'<script(?![^>]*\bsrc=)(?![^>]*type="application/(?:ld\+)?json")[^>]*>(.*?)</script>', html, re.S)]
         site_csp = re.findall(r'header Content-Security-Policy "([^"]*)"', (ROOT / "deploy/Caddyfile").read_text())[0]

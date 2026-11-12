@@ -1,0 +1,10 @@
+{
+  "provider": "openai",
+  "status": 200,
+  "body": "{\"choices\": [",
+  "expect": {
+    "kind": "technical",
+    "reason": "malformed"
+  },
+  "basis": "body that is not an object (unparseable JSON arrives as a string here)"
+}

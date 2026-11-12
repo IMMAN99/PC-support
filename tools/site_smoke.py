@@ -1529,10 +1529,8 @@ CALC_BASELINE = {"credit 0": "عددی بین ۳۰ و ۳٬۰۰۰ بنویس", "c
 # Owner decision 8, answered (a) on 2026-11-05 (section 12 "(a) Isolate in W2"): task 20 guards the guide's start-up in app.js. With
 # either guide file blocked or throwing, everything except the guide answer works; FP-HERO, FP-AI and FP-DRAWER show the phone and
 # remote-support fallback. Allowed: the failed request (or the test throw), plus, for guide-knowledge.js, the one GUIDE_KNOWLEDGE_MISSING
-# page error from local-guide.js; any error from app.js fails. Until task 20 the S-02/S-03 tests (throw-late/P5 excepted: nothing
-# differs there) and Q-07 are not applicable (feature not built yet).
-DECISION8_A = ("S-02", "S-03")
-DECISION8_A_FROM = "task 20"
+# page error from local-guide.js; any error from app.js fails. Built in task 20 (guideReady() in app.js): these tests are active; the
+# (b) tests were never built. "Unavailable" for these probes means: no guide answer (worked False); the fallback itself is asserted in Q-07.
 GUIDE_A_FALLBACK = {p: "shows the phone and remote-support fallback instead of a guide answer (decision 8 (a))" for p in ("FP-HERO", "FP-AI", "FP-DRAWER")}
 GUIDE_EXTRA = [("pageerror", "GUIDE_KNOWLEDGE_MISSING", "assets/js/ai/local-guide.js"),
                ("onerror", "Uncaught Error: GUIDE_KNOWLEDGE_MISSING", "assets/js/ai/local-guide.js")]
@@ -1574,6 +1572,10 @@ MAY_DEGRADE = {"S-04-P2": {"FP-REMOTE": "data-onsubmit not attached (P2)", "FP-F
                # app.js P2 (k = 19) and P3 (k = 61): the features not yet started at the point, recorded 2026-11-05 (task 2f)
                "S-09-P2": {p: "not yet started at app.js P2 (recorded in task 2f)" for p in ("FP-DRAWER", "FP-WIN", "FP-OFFICE", "FP-THEME-KEEP")},
                "S-09-P3": {p: "not yet started at app.js P3 (recorded in task 2f)" for p in ("FP-DRAWER", "FP-TABS", "FP-WIN", "FP-OFFICE", "FP-THEME-KEEP")},
+               # guide-knowledge.js P1 (task 20, decision 8 (a)): its injected error is thrown at a random point of the page load; when it falls
+               # inside the English attempt's execution window the loader fails the attempt as "execution-error-ambiguous" (spec 5.7), so
+               # ?lang=en may give Persian with the retry notice. Seen at 375 or at 1280 in different runs (race, not the guide guard).
+               "S-02-P1": {"FP-LANG-URL": "?lang=en may fail as execution-error-ambiguous when the injected P1 error lands in the attempt's execution window"},
                "S-05-P1": {"FP-LANG-BTN": "engine not installed (P1, as I-13): the stub stays and the buttons stay disabled"},
                }
 # Decision 9 (a), task 16: with motion.js not running, its counter formatting (alFmt: ٫ and ٬) doesn't either, so the storage benchmark
@@ -1799,8 +1801,6 @@ def applicability(test, sid, kind, point):
     if kind == "partial" and P_K.get((sid, point), (1, 1))[1] == 0:
         what = "addEventListener" if point == "P2" else "querySelector/getElementById"
         return "not applicable", f"n = 0: the clean run makes no {what} call from {row['file']}'s code during start-up, so there is no call to fail"
-    if sid in DECISION8_A and point not in ("throw-late", "P5"):
-        return "not applicable", f"feature not built yet: decision 8 (a) isolation of the guide's start-up in app.js ({DECISION8_A_FROM})"
     return None
 
 
@@ -1937,8 +1937,8 @@ def fp_ai(page, w):
     if not shown:
         return False, False, f"no answer in #diagReportCard (busy seen {busy})"
     t = _ev(page, "document.getElementById('diagReportCard').innerText")
-    guide = "راهنمای داخلی سایت" in t and len(t.strip()) > 60
-    return True, guide, f"answer {len(t.strip())} chars, guide source label {guide}, busy seen then cleared {busy}"
+    guide = "راهنمای داخلی سایت (بدون هوش مصنوعی)" in t and len(t.strip()) > 60
+    return guide, guide, f"answer {len(t.strip())} chars, guide source label {guide}, busy seen then cleared {busy}"
 
 
 # The drawer's reachable opener per width (D3: the launcher is display:none below 1420 px). 375: the phone menu's link; 1280: the FAQ
@@ -1960,12 +1960,13 @@ def fp_drawer(page, w):
     page.fill("#aiChatDrawerInput", "صفحه‌ی کامپیوترم آبی می‌شه")
     page.press("#aiChatDrawerInput", "Enter")
     reply = poll(page, f"() => document.getElementById('aiChatHistoryContainer').children.length >= {n0} + 2", 8000)
+    guide = "راهنمای داخلی سایت (بدون هوش مصنوعی)" in (_ev(page, "document.getElementById('aiChatHistoryContainer').lastElementChild.innerText") or "")   # worked = the guide answered
     page.keyboard.press("Escape")
     closed = poll(page, "() => document.getElementById('aiChatDrawer').classList.contains('pp-drawer-closed') || document.getElementById('aiChatDrawer').classList.contains('hidden')", 2000)
     f = _ev(page, "__w2fp.focusId()")
     back = _ev(page, f"() => document.activeElement === document.querySelector({json.dumps(op)})")
     need_back = w != 375
-    return True, reply and closed and (back or not need_back), f"opened by {op}; reply {reply}; Esc closed {closed}; focus {f} (on the opener {back}{'' if need_back else ', recorded only: the menu closed'})"
+    return guide, reply and closed and (back or not need_back), f"opened by {op}; reply {reply}; guide label {guide}; Esc closed {closed}; focus {f} (on the opener {back}{'' if need_back else ', recorded only: the menu closed'})"
 
 
 def fp_tabs(page, w):
@@ -2176,7 +2177,8 @@ def fp_hero(page, w):
     copied = page.input_value("#aiProblemInput") == HERO_TEXT
     done = poll(page, HERO_DONE, 8000)
     n = page.evaluate("window.__w2heroCalls")
-    return copied or n > 0, empty_ok and copied and n == 1 and done, f"empty blocked {empty_ok}; copied {copied}; calls {n}; busy seen {busy}; answer+focus {done}"
+    guide = "راهنمای داخلی سایت (بدون هوش مصنوعی)" in (_ev(page, "document.getElementById('diagReportCard').innerText") or "")    # worked = the guide answered (decision 8 (a))
+    return guide, empty_ok and copied and n == 1 and done, f"empty blocked {empty_ok}; copied {copied}; calls {n}; busy seen {busy}; answer+focus {done}; guide source label {guide}"
 
 
 FP_FN = {"FP-HERO": fp_hero, "FP-NAV-LINK": fp_nav_link, "FP-NAV-MENU": fp_nav_menu, "FP-HDR-STICKY": fp_hdr_sticky, "FP-LOGIN": fp_login, "FP-LINK": fp_link,
@@ -2514,6 +2516,25 @@ def q_theme_change(page):
     return (a[0] != b[0]) or (_no_fa(page) and ma != mb), f"{a} {ma} -> {b} {mb}"
 
 
+def q_guide_fallback(page):
+    """Decision 8 (a) / Q-07: with the guide gone, the AI tool and the drawer each show a message with the call link and the remote-support
+    button, and no guide answer."""
+    page.evaluate("() => { window.LOCAL_THINK_MS = 0; }")
+    page.fill("#aiProblemInput", "لپ‌تاپم خیلی داغ می‌شه")
+    page.click("#aiAnalyzeBtn")
+    tool_shown = poll(page, "() => __w2fp.shown('diagReportCard') && !document.getElementById('aiAnalyzeBtn').disabled", 5000)
+    probe = "(el) => ({tel: !!el.querySelector('a[href^=\"tel:\"]'), remote: !!el.querySelector('[data-onclick*=\"openRemoteModal\"]'), guide: el.innerText.includes('راهنمای داخلی سایت (بدون')})"
+    tool = page.evaluate(f"() => ({probe})(document.getElementById('diagReportCard'))")
+    page.evaluate("() => toggleAiDrawer(true)")
+    poll(page, "() => __w2fp.shown('aiChatDrawer')", 2000)
+    page.fill("#aiChatDrawerInput", "صفحه‌ی کامپیوترم آبی می‌شه")
+    page.press("#aiChatDrawerInput", "Enter")
+    poll(page, "() => !!document.getElementById('aiChatHistoryContainer').lastElementChild.querySelector('a[href^=\"tel:\"]')", 5000)
+    drawer = page.evaluate(f"() => ({probe})(document.getElementById('aiChatHistoryContainer').lastElementChild)")
+    ok = tool_shown and tool["tel"] and tool["remote"] and not tool["guide"] and drawer["tel"] and drawer["remote"] and not drawer["guide"]
+    return ok, f"tool {tool}; drawer {drawer}"
+
+
 def q_consent_keep(page):
     """Accept preferences in the banner; pick dark; reload; the theme is kept."""
     if not poll(page, "() => __w2fp.vis('#consentBanner')", 1500):
@@ -2677,10 +2698,12 @@ def run_q(ctx, qid):
                 steps.append(q_step(ctx, tid, inj, tag("remote window: open, Tab inside, Esc, focus returns"), q_remote_window, "works"))
                 steps.append(_probe_step(run_probe(ctx, "FP-HERO", tid, inj, "unavailable", GUIDE_A_FALLBACK["FP-HERO"]), tag("hero box submit: fallback, no guide answer")))
                 steps.append(_probe_step(run_probe(ctx, "FP-AI", tid, inj, "unavailable", GUIDE_A_FALLBACK["FP-AI"]), tag("AI tool: fallback, no guide answer")))
+                steps.append(q_step(ctx, tid, inj, tag("tool and drawer show a message with the call link and the remote-support button"), q_guide_fallback, "works"))
                 steps.append(_probe_step(run_probe(ctx, "FP-FAQ", tid, inj), tag("FAQ filter")))
                 steps.append(q_step(ctx, tid, inj, tag("theme change"), q_theme_change, "works"))
                 steps.append(q_step(ctx, tid, inj, tag("accept preferences; reload; theme kept"), q_consent_keep, "works", "none"))
-                steps.append(_na(tag("language button disabled; ?lang=en gives Persian"), "task 16"))
+                steps.append(_probe_step(run_probe(ctx, "FP-LANG-BTN", tid, inj), tag("the language button works (the engine is unaffected)")))
+                steps.append(_probe_step(run_probe(ctx, "FP-LANG-URL", tid, inj), tag("?lang=en gives English")))
             elif qid == "Q-01":
                 steps.append(q_step(ctx, tid, inj, "remote window: open, Tab inside, Esc, focus returns", q_remote_window, "works"))
                 steps.append(_probe_step(run_probe(ctx, "FP-HERO", tid, inj), "hero box submit answered by the guide"))
@@ -3652,8 +3675,39 @@ def drawer_focus_ring(ctx, theme, w):
         c.close()
 
 
+def ai_v1(ctx):
+    """AI-V1 (spec 14, task 20, --target prod): the vision OCR fallback can't load Tesseract in production (the site's CSP and the
+    production build's OCR switch-off). After an ordinary provider failure (HTTP 400, no safety signal) the failure is `technical`: the
+    existing OCR message shows, the safety message never does, and no request goes to cdn.jsdelivr.net."""
+    tid = "AI-V1"
+    if ctx.target != "prod":
+        return {"id": tid, "status": "n/a", "outcome": "not applicable", "detail": "production target only (--target prod)"}
+    c, page, health = ctx.page(1280, 800, "fa", "light", test_id=tid)
+    try:
+        cdn = []
+        page.on("request", lambda r: cdn.append(r.url) if "jsdelivr" in r.url else None)
+        page.route("https://api.openai.com/**", lambda r: r.fulfill(status=400, json={"error": {"message": "x", "type": "invalid_request_error"}}))
+        ctx.load(page, "fa"); settle(page); lib(page)
+        page.evaluate("() => aiSessionKey.set('TEST-ONLY-NOT-A-REAL-KEY')")
+        r = page.evaluate("""async () => { window.LOCAL_THINK_MS = 0; let e = '';
+          try { await loadTesseractOcr(); } catch (x) { e = x.message; }
+          selectedVisionBase64 = 'c2FtcGxl'; selectedVisionMimeType = 'image/jpeg'; await runAiVisionDiagnosis();
+          return { ocr: e, scripts: document.querySelectorAll('script[src*="tesseract"], script[src*="jsdelivr"]').length,
+                   report: document.getElementById('diagReportDesc').innerText, title: document.getElementById('diagReportTitle').textContent }; }""")
+        checks = {"ocr_load_fails": _ck(r["ocr"] in ("OCR_DISABLED", "OCR_LIBRARY_LOAD_FAILED") and r["scripts"] == 0, f"{r['ocr']}; script tags {r['scripts']}"),
+                  "no_request_to_cdn": _ck(not cdn, f"{cdn}"),
+                  "existing_message": _ck("خواندن خودکار متن عکس در سایت فعال نیست" in r["report"] or "بارگذاری نشد" in r["report"], r["report"][-160:]),
+                  "never_safety": _ck("به دلایل ایمنی" not in r["report"] and "به دلایل ایمنی" not in r["title"], r["title"]),
+                  "health": health_check(health.finish())[0]}
+        return result(tid, checks)
+    except Exception as e:
+        return {"id": tid, "status": "fail", "failed_checks": ["run"], "error": f"{type(e).__name__}: {e}"[:400]}
+    finally:
+        c.close()
+
+
 def run_ai(ctx):
-    return [drawer_focus_ring(ctx, t, w) for t in ("light", "dark") for w in (375, 1440)] + [_hero_case(ctx, "drawer_side_follows_direction_rtl", drawer_side_rtl), _hero_case(ctx, "drawer_side_follows_direction_rtl_375", drawer_side_rtl, 375),
+    return [ai_v1(ctx)] + [drawer_focus_ring(ctx, t, w) for t in ("light", "dark") for w in (375, 1440)] + [_hero_case(ctx, "drawer_side_follows_direction_rtl", drawer_side_rtl), _hero_case(ctx, "drawer_side_follows_direction_rtl_375", drawer_side_rtl, 375),
             _hero_case(ctx, "drawer_side_follows_direction_ltr", drawer_side_ltr), _hero_case(ctx, "drawer_side_follows_direction_ltr_375", drawer_side_ltr, 375),
             _hero_case(ctx, "ai_tool_functions_unchanged", ai_tool_functions_unchanged), _hero_case(ctx, "ai_tool_functions_unchanged_375", ai_tool_functions_unchanged, 375)]
 

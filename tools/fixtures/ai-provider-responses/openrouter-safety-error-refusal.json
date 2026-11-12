@@ -1,0 +1,18 @@
+{
+  "provider": "openrouter",
+  "status": 403,
+  "body": {
+    "error": {
+      "code": 403,
+      "message": "fixture error",
+      "metadata": {
+        "error_type": "refusal"
+      }
+    }
+  },
+  "expect": {
+    "kind": "safety",
+    "reason": "refusal"
+  },
+  "basis": "typed error refusal"
+}

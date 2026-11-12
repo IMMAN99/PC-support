@@ -1,0 +1,26 @@
+{
+  "provider": "anthropic",
+  "status": 200,
+  "body": {
+    "id": "msg_fixture",
+    "type": "message",
+    "role": "assistant",
+    "model": "fixture-model",
+    "content": [
+      {
+        "type": "text",
+        "text": "Restart the router, then check the cable."
+      }
+    ],
+    "stop_reason": "end_turn",
+    "stop_details": null,
+    "usage": {
+      "input_tokens": 10,
+      "output_tokens": 5
+    }
+  },
+  "expect": {
+    "kind": "answer"
+  },
+  "basis": "ordinary answer"
+}

@@ -904,7 +904,15 @@
     "consent.toast.essential": "draft",
     "track.result.title": "draft",
     "toast.placeholder": "draft",
-    "ai.badge.placeholder": "draft"
+    "ai.badge.placeholder": "draft",
+    "ai.guide.unavailable": "draft",
+    "ai.guide.unavailable.title": "draft",
+    "ai.help.call": "draft",
+    "ai.help.remote": "draft",
+    "ai.safety.text": "draft",
+    "ai.safety.title": "draft",
+    "ai.toast.offline": "draft",
+    "aisettings.custom.help": "draft"
   },
   "fa_changes": {
     "hero.title.line1": {
@@ -1224,6 +1232,12 @@
       "to": null,
       "status": "draft",
       "note": "Task 19: the drawer answer's template (booking button) no longer ends in the arrow character; the SVG arrow is added by the script (ARROW_NEXT). The words are unchanged."
+    },
+    "aisettings.custom.help": {
+      "from": null,
+      "to": "برای سرویس دیگر، سایت نمی‌تواند بفهمد که پاسخی به دلیل ایمنی رد شده است. متنی که سرویس بفرستد، حتی اگر شبیه رد درخواست باشد، مثل هر پاسخ دیگری نمایش داده می‌شود.",
+      "status": "draft",
+      "note": "Task 20: new line under the service field, shown for a custom service only (spec 6.3: a custom service's refusal can't be told from an answer). Draft."
     }
   }
 }

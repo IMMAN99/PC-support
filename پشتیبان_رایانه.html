@@ -2385,6 +2385,7 @@
           <label for="aiBaseUrlInput" class="block text-xs font-semibold text-neutral-800 dark:text-neutral-200 mb-1" data-i18n="aisettings.baseurl.label">نشانی سرویس</label>
           <input type="url" id="aiBaseUrlInput" autocomplete="off" spellcheck="false" placeholder="https://…/v1" dir="ltr" class="w-full bg-neutral-100 dark:bg-[#252528] border border-black/[0.08] dark:border-white/[0.08] rounded-xl px-3.5 py-2.5 text-xs text-brand-dark dark:text-white focus:outline-none focus:border-brand-blue transition font-mono">
         </div>
+        <p id="aiCustomHelp" class="pp-fine text-brand-gray hidden" data-i18n="aisettings.custom.help">برای سرویس دیگر، سایت نمی‌تواند بفهمد که پاسخی به دلیل ایمنی رد شده است. متنی که سرویس بفرستد، حتی اگر شبیه رد درخواست باشد، مثل هر پاسخ دیگری نمایش داده می‌شود.</p>
         <div>
           <label for="aiModelInput" class="block text-xs font-semibold text-neutral-800 dark:text-neutral-200 mb-1" data-i18n="aisettings.model.label">مدل</label>
           <input type="text" id="aiModelInput" autocomplete="off" spellcheck="false" dir="ltr" class="w-full bg-neutral-100 dark:bg-[#252528] border border-black/[0.08] dark:border-white/[0.08] rounded-xl px-3.5 py-2.5 text-xs text-brand-dark dark:text-white focus:outline-none focus:border-brand-blue transition font-mono">
@@ -2426,6 +2427,7 @@
   <script src="assets/js/site/i18n.js"></script>
   <script src="assets/i18n/fa.js"></script>
   <script src="assets/js/site/consent.js"></script>
+  <script src="assets/js/ai/provider-response.js"></script>
   <script src="assets/js/site/app.js"></script>
 <!-- PACKAGE-3 (mobile: launcher overlap, booking/access information, Persian letter-spacing) -->
 <!-- ROUND-3-CREDITS-RULES: business rules frozen for v1 — 2-minute setup grace from the operator's
