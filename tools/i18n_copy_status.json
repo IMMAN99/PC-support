@@ -1257,7 +1257,7 @@
     "noscript.fa": {
       "from": null,
       "to": "جاوااسکریپت مرورگرت خاموش است و بخش‌هایی از سایت، مثل فرم‌ها و راهنمای رایانه، کار نمی‌کنند. برای کمک مستقیم، شنبه تا چهارشنبه ساعت ۱۰ تا ۱۷ با",
-      "status": "draft",
+      "status": "approved",
       "note": "Task 21: <noscript> notice (Persian and English are new draft copy; the English lines of the 404 and 50x pages are listed as error.404.en and error.50x.en; the Persian error pages are unchanged)."
     }
   }
