@@ -122,6 +122,20 @@ describe("account: email, mobile, password", () => {
     assert.equal(await prisma.devOutbox.count({ where: { recipient: NEW_EMAIL } }), 0);
   });
 
+  it("password reset ends every existing session (a stolen cookie stops working)", async () => {
+    const t = await technician();
+    const thief = (await signIn(app, t.email)).agent;
+    assert.equal((await thief.get("/api/me")).status, 200);
+    const req = await post(request.agent(app.getHttpServer()), "/request-password-reset", { email: t.email, redirectTo: `${ORIGIN}/reset` });
+    assert.equal(req.status, 200, JSON.stringify(req.body));
+    const token = (await lastOutbox(t.email, "email")).body.match(/reset-password\/([^?\s/]+)/)![1];
+    const done = await post(request.agent(app.getHttpServer()), "/reset-password", { newPassword: NEW_PASSWORD, token });
+    assert.equal(done.status, 200, JSON.stringify(done.body));
+    assert.equal((await thief.get("/api/me")).status, 401);
+    assert.equal((await t.agent.get("/api/me")).status, 401);
+    assert.equal((await signIn(app, t.email, NEW_PASSWORD)).status, 200);
+  });
+
   it("email-otp sign-in, verification and password endpoints are blocked", async () => {
     const anon = request.agent(app.getHttpServer());
     for (const path of ["/email-otp/send-verification-otp", "/email-otp/verify-email", "/email-otp/check-verification-otp",
