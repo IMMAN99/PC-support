@@ -22,6 +22,8 @@ export const config = {
   // Customer sign-in codes (Part B); both follow authRateLimit.
   customerCodesPerNumberPerHour: 3,
   customerCodesPerIpPerHour: 10,
+  customerCodeGapSeconds: 60, // owner decision 2026-11-14 (SEC-02): minimum wait between codes to one number
+  customerCodesPerNumberPerDay: 10, // owner decision 2026-11-14 (SEC-02), rolling 24 hours
   // Local addresses of the public site and the portal (plan §4).
   portalUrl: process.env.PORTAL_URL ?? "http://127.0.0.1:5173",
   // Online: the real website and portal addresses (TRUSTED_ORIGINS, comma-separated).

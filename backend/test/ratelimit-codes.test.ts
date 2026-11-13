@@ -1,0 +1,44 @@
+import "./ratelimit-env.js";
+import "./env.js";
+import { createHash, randomInt } from "node:crypto";
+import { after, before, describe, it } from "node:test";
+import assert from "node:assert/strict";
+import type { INestApplication } from "@nestjs/common";
+import { config } from "../src/config.js";
+import { makeApp, ORIGIN, prisma, request } from "./helpers.js";
+
+// Own file: Better Auth's per-IP limit (10 codes per hour) is kept in memory per process.
+describe("customer code limits (SEC-02)", () => {
+  let app: INestApplication;
+  before(async () => { app = await makeApp(); });
+  after(async () => { await app.close(); });
+
+  const sendCode = (phone: string) => request(app.getHttpServer()).post("/api/auth/phone-number/send-otp").set("Origin", ORIGIN).send({ phoneNumber: phone });
+  const phoneKey = (phone: string) => createHash("sha256").update(config.authSecret + phone).digest("hex");
+
+  it("customer codes: 60 seconds between codes for the same number, enforced by the server", async () => {
+    config.customerCodeGapSeconds = 60;
+    const phone = `0919${String(randomInt(10_000_000)).padStart(7, "0")}`;
+    const res = [await sendCode(phone), await sendCode(phone)];
+    assert.deepEqual(res.map((r) => r.status), [200, 429]);
+    assert.equal(res[1].body.message, "TOO_MANY_CODES");
+    assert.equal(await prisma.devOutbox.count({ where: { recipient: phone, channel: "sms" } }), 1);
+  });
+
+  it("customer codes: 10 per number per rolling 24 hours", async () => {
+    config.customerCodeGapSeconds = 60;
+    const old = (h: number) => ({ action: "customer.code_sent", target: "", createdAt: new Date(Date.now() - h * 3600_000) });
+    const full = `0919${String(randomInt(10_000_000)).padStart(7, "0")}`, almost = `0919${String(randomInt(10_000_000)).padStart(7, "0")}`;
+    // Earlier than the hour and the gap, inside 24 h: only the daily limit can refuse.
+    await prisma.auditLog.createMany({ data: Array.from({ length: 10 }, () => ({ ...old(5), target: phoneKey(full) })) });
+    await prisma.auditLog.createMany({ data: Array.from({ length: 9 }, () => ({ ...old(5), target: phoneKey(almost) })) });
+    const over = await sendCode(full);
+    assert.equal(over.status, 429);
+    assert.equal(over.body.message, "TOO_MANY_CODES");
+    assert.equal((await sendCode(almost)).status, 200);
+    // Rows older than 24 hours do not count.
+    const aged = `0919${String(randomInt(10_000_000)).padStart(7, "0")}`;
+    await prisma.auditLog.createMany({ data: Array.from({ length: 10 }, () => ({ ...old(25), target: phoneKey(aged) })) });
+    assert.equal((await sendCode(aged)).status, 200);
+  });
+});

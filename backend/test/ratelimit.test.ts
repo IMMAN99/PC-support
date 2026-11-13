@@ -4,6 +4,7 @@ import { randomInt } from "node:crypto";
 import { after, before, describe, it } from "node:test";
 import assert from "node:assert/strict";
 import type { INestApplication } from "@nestjs/common";
+import { config } from "../src/config.js";
 import { createAdmin, customerAgent, makeApp, ORIGIN, PASSWORD, prisma, request, resetAll } from "./helpers.js";
 
 describe("rate limiting", () => {
@@ -45,6 +46,7 @@ describe("rate limiting", () => {
   });
 
   it("customer codes: 3 per number per hour", async () => {
+    config.customerCodeGapSeconds = 0; // the hourly limit alone; the resend gap has its own test
     // Random number: the per-number count lives in the append-only audit log, which tests never clear.
     const phone = `0919${String(randomInt(10_000_000)).padStart(7, "0")}`;
     const res = [];
@@ -55,6 +57,7 @@ describe("rate limiting", () => {
   });
 
   it("customer codes: a signed-in customer is limited per number too", async () => {
+    config.customerCodeGapSeconds = 0;
     const { agent } = await customerAgent(app);
     const phone = `0919${String(randomInt(10_000_000)).padStart(7, "0")}`;
     const res = [];
