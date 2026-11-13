@@ -516,7 +516,7 @@ def measure_header(ctx, w, h, lang, theme, menu_open, dpr, zoom, tid, presence="
 
 
 def run_header(ctx):
-    return ([measure_header(ctx, w, 800, lang, theme, mo, 1, 100, f"H-{lang}-{theme}-{w}-{'open' if mo else 'closed'}")
+    return (run_t23(ctx) + [measure_header(ctx, w, 800, lang, theme, mo, 1, 100, f"H-{lang}-{theme}-{w}-{'open' if mo else 'closed'}")
              for w in HEADER_WIDTHS for lang in ("fa", "en") for theme in ("light", "dark") for mo in (False, True)]
             + [measure_header(ctx, 1280, 800, lang, "light", False, 1, 100, f"H-{lang}-light-1280-{st}", presence=st)
                for lang in ("fa", "en") for st in ("unknown", "online", "offline")])
@@ -5377,6 +5377,72 @@ def run_production(ctx):
     unexpected = [r for r in REDIRECTS_SEEN if not r["listed"]]
     out.append(result("PROD-REDIRECTS", {"every_redirect_listed": _ck(not unexpected, f"{len(REDIRECTS_SEEN)} redirect(s) seen in this run so far; unexpected: {unexpected[:3] or 'none'}")},
                       redirects_seen=list(REDIRECTS_SEEN)))
+    return out
+
+
+# ----------------------------------------------------------------------------------------------- task 23: digit shapes and header sign-in fit
+DIGITS_JS = r"""async (sels) => {
+  await document.fonts.ready;
+  const out = {};
+  // The page font turns Latin digits into Persian shapes with ss01. Inside each element (so it inherits that element's features) a span of
+  // Latin digits is measured against one of Persian digits: the same width means the same shapes, a different width means Latin shapes.
+  for (const [k, sel] of Object.entries(sels)) {
+    const el = document.querySelector(sel); if (!el) { out[k] = null; continue; }
+    const w = t => { const s = document.createElement('span'); s.style.cssText = 'position:absolute;visibility:hidden;white-space:nowrap;direction:ltr'; s.textContent = t; el.appendChild(s);
+      const r = s.getBoundingClientRect().width; s.remove(); return r; };
+    const lat = w('0123456789'), per = w('\u06F0\u06F1\u06F2\u06F3\u06F4\u06F5\u06F6\u06F7\u06F8\u06F9');
+    out[k] = {latin: Math.abs(lat - per) > 1, lat, per, features: getComputedStyle(el).fontFeatureSettings};
+  }
+  return out;
+}"""
+SIGNIN_JS = r"""() => {
+  const b = document.getElementById('loginBtn'); if (!b) return null;
+  const r = b.getBoundingClientRect(); if (!r.width) return {shown: false};
+  const l = b.querySelector('.pp-hdr-label') || b, s = getComputedStyle(l);
+  // 901-1100 px: every header link is icon-only by design (R-01), so the name is the aria-label and nothing can be cut
+  if (s.display === 'none') return {shown: true, text: b.getAttribute('aria-label'), sw: 0, cw: 0, ellipsis: false, textInside: !!b.getAttribute('aria-label'), iconOnly: true};
+  const rg = document.createRange(); rg.selectNodeContents(l); const t = rg.getBoundingClientRect();
+  return {shown: true, text: l.textContent.trim(), sw: l.scrollWidth, cw: l.clientWidth, ellipsis: s.textOverflow === 'ellipsis' && l.scrollWidth > l.clientWidth,
+          textInside: t.left >= r.left - 1 && t.right <= r.right + 1, btnRight: r.right, vw: document.documentElement.clientWidth};
+}"""
+
+
+def run_t23(ctx):
+    out = []
+    for lang in ("fa", "en"):
+        tid = f"T23-digits-{lang}"
+        c, page, health = ctx.page(1440, 900, lang, "light", test_id=tid)
+        try:
+            ctx.load(page, lang)
+            page.evaluate("n => setPresenceOnline(n)", 3); settle(page)
+            d = page.evaluate(DIGITS_JS, {"presence_pill": "#liveWorkStatusBadge", "office_hours": "#officePanel-office strong", "phone": ".pp-office-actions a[href^=tel] span[dir]"})
+            want = lang == "en"
+            checks = {k: _ck(v is not None and v["latin"] == want, f"{k}: Latin shapes {v and v['latin']}, want {want}; {v}") for k, v in d.items()}
+            out.append(result(tid, checks))
+        except Exception as e:
+            out.append({"id": tid, "status": "fail", "failed_checks": ["run"], "error": f"{type(e).__name__}: {e}"[:300]})
+        finally:
+            c.close()
+    for lang in ("fa", "en"):
+        for w in (1440, 1280, 1024, 375):
+            tid = f"T23-signin-{lang}-{w}"
+            c, page, health = ctx.page(w, 800, lang, "light", test_id=tid)
+            try:
+                ctx.load(page, lang)
+                if w < 1024:
+                    page.click("#mobileMenuBtn"); page.wait_for_timeout(200)
+                    m = page.evaluate("() => { const a = document.getElementById('drawerLoginCustomer'); if (!a) return null; const r = a.getBoundingClientRect();"
+                                      " const l = a.querySelector('span'); return r.width ? {shown: true, text: l.textContent.trim(), sw: l.scrollWidth, cw: l.clientWidth, ellipsis: false, textInside: true} : {shown: false}; }")
+                else:
+                    m = page.evaluate(SIGNIN_JS)
+                if not m or not m.get("shown"):
+                    out.append(result(tid, {"sign_in_shown": _ck(ctx.target == "dev", f"sign-in not shown ({m}); only acceptable on the dev target, where the portal is off")}))
+                    continue
+                out.append(result(tid, {"not_truncated": _ck(m["sw"] <= m["cw"] + 1 and not m["ellipsis"] and m["textInside"], f"{m}")}))
+            except Exception as e:
+                out.append({"id": tid, "status": "fail", "failed_checks": ["run"], "error": f"{type(e).__name__}: {e}"[:300]})
+            finally:
+                c.close()
     return out
 
 

@@ -802,6 +802,13 @@ html.dark .pp-calc output[data-state="error"] { color: #FDA29B; }
 @media (min-width: 1101px) and (max-width: 1260px) { .pp-hdr-bar { gap: 10px; } #loginBtn .pp-hdr-label { max-width: 8em; } }
 @media (min-width: 901px) and (max-width: 1100px) { .pp-logo { font-size: 16px; } .pp-logo svg { display: none; } .pp-hdr-cta { padding: 10px; } }
 
+/* T23: the page font's ss01 feature draws 0-9 as Persian shapes; the English page keeps its Latin digits (fa is untouched) */
+html[lang="en"], html[lang="en"] body { font-feature-settings: normal; }
+/* T23: English «Sign in» (icon + 43 px text + padding = 79 px) was squeezed to 52 px and cut to «Si…» by the full bar; it keeps its width from 1181 px (a long signed-in name still gets the ellipsis) */
+@media (min-width: 1181px) { html[lang="en"] .pp-login { min-width: 80px; } }
+@media (min-width: 1101px) and (max-width: 1180px) { html[lang="en"] #loginBtn .pp-hdr-label { display: none; } }   /* no room for the word here: icon only, like 901-1100 px (it has an aria-label) */
+@media (min-width: 1261px) { html[lang="en"] .pp-hdr-bar { gap: 14px; } }   /* pays for those 28 px: the bar was 12 px over without it */
+
 /* W2 5.7: English first paint. While the dictionary loads the content is hidden; the page and header colours stay. */
 html.i18n-pending body > * { visibility: hidden; }
 /* W2 5.7: the bilingual dictionary-failure notice with its retry button (i18n.js) */
