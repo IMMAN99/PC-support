@@ -61,6 +61,7 @@ export function productionProblems(c: typeof config): string[] {
   if (!https(c.baseUrl)) p.push("BETTER_AUTH_URL must be the site's https:// address");
   if (!c.trustedOrigins.length || !c.trustedOrigins.every(https)) p.push("TRUSTED_ORIGINS must list the https:// website and portal addresses");
   if (!https(c.portalUrl)) p.push("PORTAL_URL must be the portal's https:// address");
+  if (!c.authRateLimit) p.push("AUTH_RATE_LIMIT=off is for tests only; remove it online (it switches off every sign-in and SMS limit)");
   if (!c.trustProxy) p.push("TRUST_PROXY must be set when the API runs behind the reverse proxy (e.g. loopback)");
   if (!["smsir", "kavenegar"].includes(c.sms.provider)) p.push("SMS_PROVIDER must be smsir or kavenegar (codes would never reach customers)");
   else {
