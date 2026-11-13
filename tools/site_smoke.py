@@ -3742,8 +3742,11 @@ def route_fixture(target, site=None):
     target.route(EN_RE, handle)
 
 
-LANG_KEYED = ("document.addEventListener('DOMContentLoaded', () => { const p = document.createElement('p'); p.id = 'w2LangFixture'; p.hidden = true;"
-              " p.setAttribute('data-i18n', 'w2.fixture'); p.textContent = 'متن آزمون'; document.body.appendChild(p); });")
+# task 24: i18n.js now applies English as soon as it runs (end of <body>), before DOMContentLoaded, so the keyed test element is added
+# as soon as <body> exists (a MutationObserver), never at DOMContentLoaded.
+LANG_KEYED = ("(() => { const add = () => { if (!document.body || document.getElementById('w2LangFixture')) return !!document.body; const p = document.createElement('p'); p.id = 'w2LangFixture';"
+              " p.hidden = true; p.setAttribute('data-i18n', 'w2.fixture'); p.textContent = 'متن آزمون'; document.body.insertBefore(p, document.body.firstChild); return true; };"
+              " if (!add()) { const o = new MutationObserver(() => { if (add()) o.disconnect(); }); o.observe(document.documentElement, {childList: true}); } })();")
 FROM_I18N = "(() => String(new Error().stack).includes('/" + I18N_SRC + "'))()"
 # The boot stub is real now: a test hook on window.PoshtibanI18n lets the boot's assignment through and acts on later ones.
 STUB_HOOK = "(() => { let s; Object.defineProperty(window, 'PoshtibanI18n', {configurable: true, get() { return s; }, set(v) { %s } }); })();"
@@ -4857,6 +4860,23 @@ def l40(page, reqs):
     return out
 
 
+# L-46 (task 24): English is applied while the page is still loading (app.js, the last big script, is held back 2.5 s), the page is
+# never shown in Persian first, and the dictionary was requested once, before any page script.
+L46_INIT = ("(() => { window.__w2flash = []; const root = document.documentElement; new MutationObserver(() => { if (!root.classList.contains('i18n-pending') && root.lang !== 'en')"
+            " window.__w2flash.push([root.lang, document.readyState]); }).observe(root, {attributes: true}); })();")
+
+
+def l46(page, reqs):
+    _wait(page, 1, ("applied", "failed", "fallback"), 2300)
+    at = page.evaluate("() => [document.readyState, document.documentElement.classList.contains('i18n-pending'), document.documentElement.lang, document.title]")
+    order = [u for u in reqs if urllib.parse.urlsplit(u).path.lstrip("/") in (EN_PATH, I18N_SRC, "assets/js/site/app.js", "assets/js/ai/guide-knowledge.js")]
+    names = [urllib.parse.urlsplit(u).path.rsplit("/", 1)[-1] for u in order]
+    return {"applied": _ended(page, "applied"),
+            "applied_before_dom_ready": _ck(at[0] == "loading" and not at[1] and at[2] == "en" and at[3] == "FIXTURE PAGE TITLE", str(at)),
+            "no_persian_first": _ck(page.evaluate("() => window.__w2flash") == [], str(page.evaluate("() => window.__w2flash"))),
+            "dictionary_requested_first": _ck(names[:1] == ["en.js"] and names.count("en.js") == 1, str(names))}
+
+
 def _attributed(want_reason):
     def f(page, reqs):
         _wait(page, 1, ("applied", "failed", "fallback"))
@@ -5067,7 +5087,9 @@ def run_loader(ctx):
     L("L-37", l37, {E: per_attempt((C, 1.5))}, allowed=_warn("i18n: registration ignored (no attempt)", "L-37: the test-only inline registration"))
     L("L-38", _retry_applies(1), {E: per_attempt((BODY("late", "L-38"), 0), (C, 0))}, allowed=_thr("L-38", "late"))
     L("L-39", l39, {E: per_attempt((C, 3.6))})
-    L("L-40", l40, {E: per_attempt((C, 0)), "/assets/js/ai/guide-knowledge.js": lambda f: (200, (ROOT / "assets/js/ai/guide-knowledge.js").read_bytes(), JS_T, 3.6, {})})
+    L("L-40", l40, {E: per_attempt((C, 0)), "/" + I18N_SRC: lambda f: (200, (ROOT / I18N_SRC).read_bytes(), JS_T, 3.6, {})})   # task 24: the engine (i18n.js) is what the accepted record waits for
+    L("L-46", l46, {E: per_attempt((C, 0)), "/assets/js/site/app.js": lambda f: (200, (ROOT / "assets/js/site/app.js").read_bytes(), JS_T, 2.5, {})},
+      init=[L46_INIT])
     L("L-41", _attributed("execution-error"), {"/assets/en%20d.js": per_attempt((BODY("late", "L-41"), 0))}, lang="fa",
       route=_cfg_route('{"i18n": {"en": "/assets/en%20d.js?h=1"}}'), allowed=_thr("L-41", "late", "assets/en%20d.js"))
     L("L-42", l42, {E: per_attempt((C, 1.0))}, allowed=[("onerror", "w2-inject:L-42", "", "L-42: the test's ErrorEvent with an empty filename")])
