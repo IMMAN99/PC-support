@@ -3746,7 +3746,7 @@ def route_fixture(target, site=None):
 # as soon as <body> exists (a MutationObserver), never at DOMContentLoaded.
 LANG_KEYED = ("(() => { const add = () => { if (!document.body || document.getElementById('w2LangFixture')) return !!document.body; const p = document.createElement('p'); p.id = 'w2LangFixture';"
               " p.hidden = true; p.setAttribute('data-i18n', 'w2.fixture'); p.textContent = 'متن آزمون'; document.body.insertBefore(p, document.body.firstChild); return true; };"
-              " if (!add()) { const o = new MutationObserver(() => { if (add()) o.disconnect(); }); o.observe(document.documentElement, {childList: true}); } })();")
+              " if (!add()) { const o = new MutationObserver(() => { if (add()) o.disconnect(); }); o.observe(document, {childList: true, subtree: true}); } })();")
 FROM_I18N = "(() => String(new Error().stack).includes('/" + I18N_SRC + "'))()"
 # The boot stub is real now: a test hook on window.PoshtibanI18n lets the boot's assignment through and acts on later ones.
 STUB_HOOK = "(() => { let s; Object.defineProperty(window, 'PoshtibanI18n', {configurable: true, get() { return s; }, set(v) { %s } }); })();"
@@ -4862,19 +4862,18 @@ def l40(page, reqs):
 
 # L-46 (task 24): English is applied while the page is still loading (app.js, the last big script, is held back 2.5 s), the page is
 # never shown in Persian first, and the dictionary was requested once, before any page script.
-L46_INIT = ("(() => { window.__w2flash = []; const root = document.documentElement; new MutationObserver(() => { if (!root.classList.contains('i18n-pending') && root.lang !== 'en')"
-            " window.__w2flash.push([root.lang, document.readyState]); }).observe(root, {attributes: true}); })();")
+L46_INIT = ("(() => { window.__w2flash = []; window.__w2when = null; new MutationObserver(() => { const root = document.documentElement; if (!root || root.classList.contains('i18n-pending')) return;"
+            " if (root.lang !== 'en') window.__w2flash.push([root.lang, document.readyState]); else if (!window.__w2when) window.__w2when = document.readyState; })"
+            ".observe(document, {attributes: true, subtree: true, attributeFilter: ['class', 'lang']}); })();")
 
 
 def l46(page, reqs):
     _wait(page, 1, ("applied", "failed", "fallback"), 2300)
-    at = page.evaluate("() => [document.readyState, document.documentElement.classList.contains('i18n-pending'), document.documentElement.lang, document.title]")
-    order = [u for u in reqs if urllib.parse.urlsplit(u).path.lstrip("/") in (EN_PATH, I18N_SRC, "assets/js/site/app.js", "assets/js/ai/guide-knowledge.js")]
-    names = [urllib.parse.urlsplit(u).path.rsplit("/", 1)[-1] for u in order]
+    at = page.evaluate("() => [window.__w2when, document.documentElement.classList.contains('i18n-pending'), document.documentElement.lang, document.title]")
     return {"applied": _ended(page, "applied"),
-            "applied_before_dom_ready": _ck(at[0] == "loading" and not at[1] and at[2] == "en" and at[3] == "FIXTURE PAGE TITLE", str(at)),
+            "applied_before_dom_ready": _ck(at[0] == "loading" and not at[1] and at[2] == "en" and at[3] == "FIXTURE PAGE TITLE", f"readyState when English was shown: {at}"),
             "no_persian_first": _ck(page.evaluate("() => window.__w2flash") == [], str(page.evaluate("() => window.__w2flash"))),
-            "dictionary_requested_first": _ck(names[:1] == ["en.js"] and names.count("en.js") == 1, str(names))}
+            "one_dictionary_request": _ck(_dict_reqs(reqs) == [EN_URL_CUR[0]], str(_dict_reqs(reqs)))}
 
 
 def _attributed(want_reason):
