@@ -29,7 +29,8 @@ VIEWPORT_H = {320: 700, 375: 800, 768: 1024, 1024: 800, 1280: 800, 1440: 900}
 MATRIX_WIDTHS = (320, 375, 768, 1024, 1280, 1440)
 HEADER_WIDTHS = (320, 360, 375)
 GROUP_NAMES = ("matrix", "focus", "visibility", "header", "zoom", "lang", "loader", "probes", "blocked", "partial",
-               "recovery", "layers", "hero", "tiles", "tabs", "remote", "ai", "plans", "office", "faq", "consent", "perf", "links", "direction_mirror")
+               "recovery", "layers", "hero", "tiles", "tabs", "remote", "ai", "plans", "office", "faq", "consent", "perf", "links", "direction_mirror",
+               "production")
 
 # ----------------------------------------------------------------------------------------------- health
 CATEGORIES = ("pageerror", "onerror", "console_error", "console_warning", "requestfailed", "http", "missing_asset", "unhandledrejection")
@@ -37,6 +38,8 @@ CATEGORY_TITLES = {"pageerror": "page errors", "onerror": "window.onerror", "con
                    "console_warning": "console warnings", "requestfailed": "failed requests", "http": "HTTP >= 400 or redirect",
                    "missing_asset": "missing assets", "unhandledrejection": "unhandled rejections"}
 EXPECTED = []          # Expected(test_id, category, exact, source, reason); anything not listed fails (spec 13)
+EN_DICT_RE = re.compile(r"^/assets/(?:i18n/en|js/en\.[0-9a-f]{10})\.js$")
+REDIRECTS_SEEN = []    # every redirect any page saw: {"test", "source", "status", "location", "target", "listed"} (spec 13 category 6 report)
 REDIRECTS_F = []       # classification (f): {"test", "source", "status", "target"}; starts empty, one entry per intentional redirect
 
 
@@ -115,6 +118,7 @@ class Health:
             listed = same and any(e["test"] == self.test_id and e["source"] == r.url and e["status"] == r.status and e["target"] == tgt
                                   and tgt.startswith(self.origin) for e in REDIRECTS_F)
             self._add("http", f"redirect {r.status} {r.url} -> {tgt}", "", redirect=True, listed=listed)
+            REDIRECTS_SEEN.append({"test": self.test_id, "source": r.url, "status": r.status, "location": loc, "target": tgt, "listed": listed})
         elif same and r.status >= 400:
             self._add("http", f"{r.status} {r.url}", "")
 
@@ -140,9 +144,9 @@ class Health:
         except Exception as e:
             self._add("missing_asset", f"required-asset scan failed: {type(e).__name__}: {e}"[:300], "")
         if self.lang == "en":     # the dictionary, under any query (a retry carries i18n-retry, section 5.7), answered 200 at least once
-            en = self.origin + "/assets/i18n/en.js"
-            if not any(u.split("?")[0] == en and st == 200 for u, st in self.responses.items()):
-                need.add(en)
+            # dev: assets/i18n/en.js; production (task 21): the hashed file the config block names, /assets/js/en.<hash>.js
+            if not any(EN_DICT_RE.match(urllib.parse.urlsplit(u).path) and u.startswith(self.origin) and st == 200 for u, st in self.responses.items()):
+                need.add(self.origin + "/assets/i18n/en.js")
         failed = {i["key"] for i in self.items["requestfailed"]}
         need = {u.split("#")[0] for u in need}     # a browser never sends the fragment (R-03, R-04)
         for u in sorted(need):
@@ -150,7 +154,7 @@ class Health:
                 self._add("missing_asset", f"{u} -> {self.responses.get(u, 'request failed' if u in failed else 'not requested')}", self._path(u))
         if self.lang != "en":
             for u in self.responses:
-                if u.split("?")[0].endswith("/assets/i18n/en.js"):
+                if EN_DICT_RE.match(urllib.parse.urlsplit(u).path):
                     self._add("missing_asset", f"English dictionary requested in a Persian state: {u}", "")
         for c, pre in (("pageerror", ""), ("onerror", "Uncaught Error: ")):    # S-09: one allowed error per activation, per name
             left = list(self.unk)
@@ -3723,7 +3727,7 @@ HTML_SRC = urllib.parse.quote(SOURCE_HTML.name)      # the console source of the
 LANG_EN = {"w2.fixture": "FIXTURE TITLE", "meta.title": "FIXTURE PAGE TITLE", "meta.description": "FIXTURE DESCRIPTION"}   # = the fixture's table
 FA_TITLE = re.search(r"<title>(.*?)</title>", SOURCE_HTML.read_text(encoding="utf-8")).group(1)
 FA_DESC = re.search(r'<meta name="description" content="([^"]*)"', SOURCE_HTML.read_text(encoding="utf-8")).group(1)
-EN_RE = re.compile(r"^[^?#]*/assets/i18n/en\.js(\?[^#]*)?$")
+EN_RE = re.compile(r"^[^?#]*/assets/(?:i18n/en|js/en\.[0-9a-f]{10})\.js(\?[^#]*)?$")     # task 21: production names the hashed file
 
 
 def route_fixture(target, site=None):
@@ -5219,11 +5223,163 @@ def run_direction_mirror(ctx):
     return out
 
 
+# ----------------------------------------------------------------------------------------------- group: production (task 21)
+def _offline_build(tmp):
+    """The one-file offline preview, built into tmp (never the repo's copy)."""
+    out = Path(tmp) / "offline.html"
+    r = subprocess.run([sys.executable, "tools/ops/assemble_offline.py"], cwd=ROOT, capture_output=True, text=True,
+                       env={**{k: v for k, v in os.environ.items() if k != "POSHTIBAN_BUILD_MODE"}, "POSHTIBAN_OUT": str(out)})
+    if r.returncode:
+        raise RuntimeError("offline build failed: " + r.stderr[-300:])
+    return out
+
+
+def prod_offline_en(ctx):
+    """Review Focus 5: file://...?lang=en shows English with no request for a dictionary and a visible page."""
+    tid = "PROD-OFFLINE-EN"
+    c = None
+    try:
+        with tempfile.TemporaryDirectory() as d:
+            out = _offline_build(d)
+            c = ctx.browser.new_context(viewport={"width": 1280, "height": 800}, locale="en-US", timezone_id="Asia/Tehran", reduced_motion="reduce")
+            page = c.new_page(); reqs, errs = [], []
+            page.on("request", lambda r: reqs.append(r.url))
+            page.on("pageerror", lambda e: errs.append(str(e)))
+            page.on("console", lambda m: errs.append(f"{m.type}: {m.text}") if m.type in ("error", "warning") else None)
+            page.add_init_script("try{localStorage.setItem('poshtiban_consent', JSON.stringify({v:'%s', region:'other', prefs:false, at:'2026-11-07T00:00:00Z'}));}catch(_){}" % consent_version())
+            page.goto(out.as_uri() + "?lang=en", wait_until="load"); settle(page)
+            _settled_en(page, 4000)
+            st = page.evaluate("""() => ({lang: document.documentElement.lang, dir: document.documentElement.dir, pending: document.documentElement.classList.contains('i18n-pending'),
+              shown: window.PoshtibanI18n && PoshtibanI18n.shown(), title: document.title, og: document.querySelector('meta[property="og:locale"]').content,
+              h1: (document.querySelector('h1') || {}).innerText || '', vis: getComputedStyle(document.body).visibility + '/' + getComputedStyle(document.body).display,
+              h: document.body.getBoundingClientRect().height})""")
+            net = [u for u in reqs if not u.startswith(("file:", "data:", "blob:"))]
+            checks = {"english": _ck(st["shown"] == "en" and st["lang"] == "en" and st["dir"] == "ltr" and not st["pending"] and st["title"] == _en_title(), str(st)),
+                      "page_visible": _ck(st["h"] > 500 and st["vis"] == "visible/block" and bool(st["h1"].strip()), f"{st['vis']} height {st['h']} h1 {st['h1'][:40]!r}"),
+                      "og_locale_static": _ck(st["og"] == "en_US" or st["og"] == "fa_IR", st["og"]),
+                      "no_network_requests": _ck(not net, f"{len(net)} request(s) other than file/data: {net[:3]}"),
+                      "no_dictionary_request": _ck(not [u for u in reqs if re.search(r"/en(\.[0-9a-f]+)?\.js", u)], str([u for u in reqs if "en." in u][:3])),
+                      "no_errors_or_warnings": _ck(not errs, str(errs[:3]))}
+            return result(tid, checks)
+    except Exception as e:
+        return {"id": tid, "status": "fail", "failed_checks": ["run"], "error": f"{type(e).__name__}: {e}"[:400]}
+    finally:
+        if c: c.close()
+
+
+def prod_noscript(ctx):
+    """12 (JavaScript off): the notice is visible with the tel: link and the Persian and English drafts."""
+    tid = "PROD-NOSCRIPT"
+    c = None
+    try:
+        c = ctx.browser.new_context(viewport={"width": 375, "height": 800}, java_script_enabled=False, locale="fa-IR")
+        c.route(lambda u: not u.startswith(ctx.site.origin) and not u.startswith("data:"), lambda r: r.abort())
+        page = c.new_page(); page.goto(ctx.site.url(), wait_until="load")
+        box = page.locator("#noscriptNotice")
+        tel = box.locator("a[href='tel:+982188972211']")
+        fa, en = box.locator("p[lang=fa]"), box.locator("p[lang=en]")
+        bb = box.bounding_box() or {}
+        checks = {"visible": _ck(box.is_visible() and bb.get("y", 9e9) < 400 and bb.get("width", 0) >= 300, str(bb)),
+                  "tel_links": _ck(tel.count() == 2 and all(tel.nth(i).is_visible() for i in range(2)), f"{tel.count()} tel: link(s)"),
+                  "persian_draft": _ck(fa.is_visible() and "جاوااسکریپت" in fa.inner_text() and fa.get_attribute("dir") == "rtl", fa.inner_text()[:50]),
+                  "english_draft": _ck(en.is_visible() and "JavaScript is turned off" in en.inner_text() and en.get_attribute("dir") == "ltr", en.inner_text()[:50]),
+                  "persian_content_present": _ck(page.locator("h1").first.inner_text().strip() != "", "the static Persian page is there")}
+        return result(tid, checks)
+    except Exception as e:
+        return {"id": tid, "status": "fail", "failed_checks": ["run"], "error": f"{type(e).__name__}: {e}"[:400]}
+    finally:
+        if c: c.close()
+
+
+def prod_error_pages(ctx):
+    """12 / SEO-03 (L-01): the 404 and 50x pages carry both languages and are answered with their status codes (classification (e)).
+    Caddy chooses the page (deploy/Caddyfile handle_errors, checked below); the test server answers the same files with those codes."""
+    out = []
+    caddy = (ROOT / "deploy/Caddyfile").read_text(encoding="utf-8")
+    for tid, path, status, name, fa, en in (("PROD-ERROR-404", "/__w2_404", 404, "404.html", "این صفحه پیدا نشد", "This page was not found"),
+                                            ("PROD-ERROR-50x", "/__w2_503", 503, "50x.html", "سایت الان در دسترس نیست", "The site is not available right now")):
+        c = None
+        try:
+            f = ctx.site.root / name
+            body = (f if f.exists() else ROOT / "assets/pages" / name).read_bytes()
+            ctx.site.inject[path] = (status, body, "text/html; charset=utf-8", tid)
+            Health.expect(tid, "http", f"{status} {ctx.site.origin}{path}", "", f"{tid}: the {name} page's own status code (classification (e))")
+            c, page, health = ctx.page(375, 800, test_id=tid)
+            resp = page.goto(ctx.site.origin + path, wait_until="load")
+            rep = health.finish(required=())
+            hc = health_check(rep)[0]
+            checks = {"status_code": _ck(resp.status == status and resp.headers.get("x-w2-inject") == tid, f"{resp.status}"),
+                      "persian_line": _ck(page.get_by_text(fa).first.is_visible() and page.locator("html").get_attribute("lang") == "fa", fa),
+                      "english_line": _ck(page.locator("div.en[lang=en]").get_by_text(en).first.is_visible(), en),
+                      "english_links_keep_language": _ck(page.locator("div.en a[href^='/?lang=en'], div.en a[href^='tel:']").count() >= 2, "links in the English block"),
+                      "no_script": _ck(page.locator("script").count() == 0, "no script element"),
+                      "caddy_maps_status_to_page": _ck(f"rewrite * /{name}" in caddy, f"deploy/Caddyfile rewrites to /{name}"),
+                      "health": hc}
+            out.append(result(tid, checks))
+        except Exception as e:
+            out.append({"id": tid, "status": "fail", "failed_checks": ["run"], "error": f"{type(e).__name__}: {e}"[:400]})
+        finally:
+            ctx.site.inject.pop(path, None)
+            if c: c.close()
+    return out
+
+
+def prod_fixture_not_shipped(ctx):
+    tid = "PROD-FIXTURE-NOT-SHIPPED"
+    try:
+        marks = ("w2.fixture", "FIXTURE TITLE", "focus_ring_fixtures", "i18n_en_fixture", "tools/fixtures")
+        with tempfile.TemporaryDirectory() as d:
+            off = _offline_build(d).read_text(encoding="utf-8")
+        files = [f for f in ctx.site.root.rglob("*") if f.is_file()] if ctx.target == "prod" else []
+        shipped = [str(f.relative_to(ctx.site.root)) for f in files if f.name in ("i18n_en_fixture.js", "focus_ring_fixtures.html")]
+        hit = [str(f.relative_to(ctx.site.root)) for f in files if f.suffix in (".html", ".js", ".json") and any(m in f.read_text(encoding="utf-8", errors="ignore") for m in marks)]
+        return result(tid, {"dist_has_no_fixture_file": _ck(not shipped and (ctx.target != "prod" or bool(files)), f"{len(files)} dist files; fixtures: {shipped or 'none'}" if ctx.target == "prod" else "dev target: dist not checked (the build test does)"),
+                            "dist_text_has_no_fixture": _ck(not hit, str(hit or "none")),
+                            "offline_file_has_no_fixture": _ck(not any(m in off for m in marks), "offline single file scanned")})
+    except Exception as e:
+        return {"id": tid, "status": "fail", "failed_checks": ["run"], "error": f"{type(e).__name__}: {e}"[:400]}
+
+
+def prod_english_hashed(ctx):
+    """PROD-EN: --target prod only. An English visit loads the hashed dictionary named by the config block, once, from the same origin."""
+    tid = "PROD-EN"
+    if ctx.target != "prod":
+        return {"id": tid, "status": "n/a", "outcome": "not applicable", "failed_checks": [], "detail": "production target only (--target prod)"}
+    def fn(page):
+        cfg = page.evaluate("JSON.parse(document.getElementById('poshtiban-config').textContent)")
+        want = ctx.site.origin + cfg["i18n"]["en"]
+        got = [u for u in page_reqs if EN_DICT_RE.match(urllib.parse.urlsplit(u).path)]
+        return {"config_names_hashed_file": _ck(bool(re.fullmatch(r"/assets/js/en\.[0-9a-f]{10}\.js", cfg["i18n"]["en"])), cfg["i18n"]["en"]),
+                "dictionary_requested_once_from_config": _ck(got == [want], f"{got} vs {want}"),
+                "english_title": _ck(page.title() == _en_title(), page.title()),
+                "no_dev_path_request": _ck(not [u for u in page_reqs if u.endswith("/assets/i18n/en.js")], "no request for assets/i18n/en.js")}
+    page_reqs = []
+    c = None
+    try:
+        c, page, health = ctx.page(1280, 900, lang="en", test_id=tid)
+        page.on("request", lambda r: page_reqs.append(r.url))
+        page.goto(ctx.site.url("?lang=en"), wait_until="load"); settle(page); _settled_en(page)
+        checks = fn(page); checks["health"] = health_check(health.finish())[0]
+        return result(tid, checks)
+    except Exception as e:
+        return {"id": tid, "status": "fail", "failed_checks": ["run"], "error": f"{type(e).__name__}: {e}"[:400]}
+    finally:
+        if c: c.close()
+
+
+def run_production(ctx):
+    out = [prod_english_hashed(ctx), prod_offline_en(ctx), prod_noscript(ctx), *prod_error_pages(ctx), prod_fixture_not_shipped(ctx)]
+    unexpected = [r for r in REDIRECTS_SEEN if not r["listed"]]
+    out.append(result("PROD-REDIRECTS", {"every_redirect_listed": _ck(not unexpected, f"{len(REDIRECTS_SEEN)} redirect(s) seen in this run so far; unexpected: {unexpected[:3] or 'none'}")},
+                      redirects_seen=list(REDIRECTS_SEEN)))
+    return out
+
+
 # ----------------------------------------------------------------------------------------------- registry and CLI
 GROUPS = {name: None for name in GROUP_NAMES}      # None = not built yet (later tasks)
 NARROWABLE = {"focus", "visibility", "probes", "blocked", "partial", "recovery"}
 GROUPS.update({"matrix": run_matrix, "focus": run_focus, "visibility": run_visibility, "header": run_header, "zoom": run_zoom, "perf": run_perf,
-               "probes": run_probes, "hero": run_hero, "tiles": run_tiles, "tabs": run_tabs, "remote": run_remote, "ai": run_ai, "plans": run_plans, "office": run_office, "faq": run_faq, "consent": run_consent, "layers": run_layers, "lang": run_lang, "loader": run_loader, "direction_mirror": run_direction_mirror, "blocked": run_blocked, "partial": run_partial, "recovery": run_recovery})
+               "probes": run_probes, "hero": run_hero, "tiles": run_tiles, "tabs": run_tabs, "remote": run_remote, "ai": run_ai, "plans": run_plans, "office": run_office, "faq": run_faq, "consent": run_consent, "layers": run_layers, "lang": run_lang, "production": run_production, "loader": run_loader, "direction_mirror": run_direction_mirror, "blocked": run_blocked, "partial": run_partial, "recovery": run_recovery})
 
 
 def main():
@@ -5284,6 +5440,8 @@ def main():
     finally:
         site.close()
         if tmp: tmp.cleanup()
+    report["redirects_seen"] = REDIRECTS_SEEN
+    print(f"redirects seen (category 6): {len(REDIRECTS_SEEN)}" + "".join(f"\n  {r['status']} {r['test']}: {r['source']} -> {r['location']} ({'expected (f-entry)' if r['listed'] else 'unexpected'})" for r in REDIRECTS_SEEN[:20]))
     report["manual"] = [m for res in report["groups"].values() for r in res for m in r.get("manual", [])]
     out = Path(a.out); out = out if out.is_absolute() else ROOT / out
     out.parent.mkdir(parents=True, exist_ok=True); out.write_text(json.dumps(report, ensure_ascii=False, indent=1), encoding="utf-8")
