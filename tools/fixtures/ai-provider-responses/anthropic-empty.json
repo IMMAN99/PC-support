@@ -1,0 +1,22 @@
+{
+  "provider": "anthropic",
+  "status": 200,
+  "body": {
+    "id": "msg_fixture",
+    "type": "message",
+    "role": "assistant",
+    "model": "fixture-model",
+    "content": [],
+    "stop_reason": "end_turn",
+    "stop_details": null,
+    "usage": {
+      "input_tokens": 10,
+      "output_tokens": 5
+    }
+  },
+  "expect": {
+    "kind": "technical",
+    "reason": "empty"
+  },
+  "basis": "empty content, end_turn"
+}

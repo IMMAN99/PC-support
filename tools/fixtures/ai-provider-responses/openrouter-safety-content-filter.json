@@ -1,0 +1,23 @@
+{
+  "provider": "openrouter",
+  "status": 200,
+  "body": {
+    "id": "chatcmpl-fixture",
+    "object": "chat.completion",
+    "choices": [
+      {
+        "index": 0,
+        "message": {
+          "role": "assistant",
+          "content": null
+        },
+        "finish_reason": "content_filter"
+      }
+    ]
+  },
+  "expect": {
+    "kind": "safety",
+    "reason": "content_filter"
+  },
+  "basis": "normalized finish_reason content_filter"
+}

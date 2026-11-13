@@ -1,0 +1,10 @@
+{
+  "provider": "openrouter",
+  "status": 200,
+  "body": "not json",
+  "expect": {
+    "kind": "technical",
+    "reason": "malformed"
+  },
+  "basis": "not an object"
+}

@@ -1,0 +1,3271 @@
+[
+ {
+  "file": "assets/js/site/app.js",
+  "line": 4,
+  "text": "لپ‌تاپ",
+  "kind": "user",
+  "reason": "unsure"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 17,
+  "text": "سرویس دیگر",
+  "kind": "user",
+  "reason": "unsure"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 52,
+  "text": "جواب سرویس هوش مصنوعی قابل استفاده نبود؛ راهنمای داخلی جواب داد.",
+  "kind": "user",
+  "reason": "toast/notice text"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 58,
+  "text": "کلید هوش مصنوعی پذیرفته نشد؛ فعلاً راهنمای داخلی جواب می‌دهد.",
+  "kind": "user",
+  "reason": "toast/notice text"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 62,
+  "text": "این مدل عکس را نمی‌خواند؛ راهنمای داخلی جواب داد.",
+  "kind": "user",
+  "reason": "toast/notice text"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 67,
+  "text": "سرویس هوش مصنوعی در دسترس نیست؛ فعلاً راهنمای داخلی جواب می‌دهد.",
+  "kind": "user",
+  "reason": "toast/notice text"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 213,
+  "text": "^(.*?)([.,،؛:!?؟]*)$",
+  "kind": "internal",
+  "reason": "matching pattern (regex literal)"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 244,
+  "text": "^\\s*([0-9۰-۹]+)[.)] (.*)$",
+  "kind": "internal",
+  "reason": "matching pattern (regex literal)"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 245,
+  "text": "[۰-۹]",
+  "kind": "internal",
+  "reason": "matching pattern (regex literal)"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 245,
+  "text": "۰۱۲۳۴۵۶۷۸۹",
+  "kind": "internal",
+  "reason": "digit conversion table"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 267,
+  "text": "راهنمای داخلی سایت (بدون هوش مصنوعی)",
+  "kind": "user",
+  "reason": "unsure"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 268,
+  "text": "پاسخ هوش مصنوعی: ",
+  "kind": "user",
+  "reason": "unsure"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 275,
+  "text": "^([1-9۱-۹]|بله|آره|اره|yes|ok)[.!؟?]*$",
+  "kind": "internal",
+  "reason": "matching pattern (regex literal)"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 287,
+  "text": "کپی مراحل",
+  "kind": "user",
+  "reason": "unsure"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 288,
+  "text": "درخواست ریموت با همین خلاصه",
+  "kind": "user",
+  "reason": "unsure"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 295,
+  "text": "مراحل کپی شد ✓",
+  "kind": "user",
+  "reason": "toast/notice text"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 297,
+  "text": "کپی نشد؛ مراحل را دستی انتخاب کن",
+  "kind": "user",
+  "reason": "toast/notice text"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 377,
+  "text": "اول مشکلت را بنویس.",
+  "kind": "user",
+  "reason": "toast/notice text"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 387,
+  "text": "در حال بررسی…",
+  "kind": "user",
+  "reason": "DOM text/markup or attribute"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 398,
+  "text": "گزارش عیب‌یابی بر اساس شرح مشکل شما",
+  "kind": "user",
+  "reason": "unsure"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 400,
+  "text": "نتیجهٔ بررسی آماده شد ✓",
+  "kind": "user",
+  "reason": "toast/notice text"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 406,
+  "text": "گزارش عیب‌یابی بر اساس شرح مشکل شما",
+  "kind": "user",
+  "reason": "unsure"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 409,
+  "text": "نتیجهٔ بررسی آماده شد ✓",
+  "kind": "user",
+  "reason": "toast/notice text"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 412,
+  "text": "بررسی هوشمند مشکل ✦",
+  "kind": "user",
+  "reason": "DOM text/markup or attribute"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 436,
+  "text": "بدون کلید هوش مصنوعی، سایت نمی‌تواند عکس را بخواند. متن دقیق خطا را بنویس تا راهنمای داخلی کمکت کند.",
+  "kind": "user",
+  "reason": "unsure"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 437,
+  "text": "سرویس هوش مصنوعی جواب قابل استفاده‌ای نداد و سایت خودش نمی‌تواند عکس را بخواند. متن دقیق خطا را بنویس تا راهنمای داخلی کمکت کند.",
+  "kind": "user",
+  "reason": "unsure"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 452,
+  "text": "فقط تصویر JPG، PNG یا WebP تا ۱۰ مگابایت قابل بارگذاری است.",
+  "kind": "user",
+  "reason": "toast/notice text"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 458,
+  "text": "در حال آماده کردن عکس…",
+  "kind": "user",
+  "reason": "DOM text/markup or attribute"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 506,
+  "text": "${…} — ${…} کیلوبایت",
+  "kind": "user",
+  "reason": "DOM text/markup or attribute"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 508,
+  "text": "عکس آماده شد ✓",
+  "kind": "user",
+  "reason": "toast/notice text"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 512,
+  "text": "این عکس باز نشد؛ یک عکس دیگر امتحان کن.",
+  "kind": "user",
+  "reason": "toast/notice text"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 518,
+  "text": "این عکس باز نشد؛ یک عکس دیگر امتحان کن.",
+  "kind": "user",
+  "reason": "toast/notice text"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 648,
+  "text": "در حال خواندن متن تصویر (${…}٪)...",
+  "kind": "user",
+  "reason": "unsure"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 708,
+  "text": "### نتیجهٔ بررسی تصویر (حالت جایگزین OCR)\\n\\n",
+  "kind": "user",
+  "reason": "unsure"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 712,
+  "text": "**Stop Code خوانده‌شده از OCR (نیازمند تأیید):** \\`${…}\\`\\n\\n",
+  "kind": "user",
+  "reason": "unsure"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 714,
+  "text": "**توضیح:** این فقط شناسایی متنِ قابل‌خواندن در تصویر است؛ ",
+  "kind": "user",
+  "reason": "unsure"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 715,
+  "text": "علت اصلی از روی کد به‌تنهایی مشخص نمی‌شود و برای نتیجه‌گیری ",
+  "kind": "user",
+  "reason": "unsure"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 716,
+  "text": "باید شرایط رخداد، لاگ‌ها و وضعیت سخت‌افزار بررسی شوند.\\n\\n",
+  "kind": "user",
+  "reason": "unsure"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 718,
+  "text": "**گام‌های بعدی پیشنهادی:** تغییرات اخیر درایور یا ویندوز را ",
+  "kind": "user",
+  "reason": "unsure"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 719,
+  "text": "یادداشت کنید و در صورت امکان گزارش خطا و وضعیت سلامت حافظه و ",
+  "kind": "user",
+  "reason": "unsure"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 720,
+  "text": "درایو را بررسی کنید؛ پیش از تعویض قطعه، آزمون‌های تشخیصی انجام دهید.\\n\\n",
+  "kind": "user",
+  "reason": "unsure"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 723,
+  "text": "**Stop Code ذکرشده در توضیحات کاربر (از تصویر تأیید نشد):** \\`${…}\\`\\n\\n",
+  "kind": "user",
+  "reason": "unsure"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 725,
+  "text": "**توضیح:** این کد فقط در توضیحات واردشده دیده می‌شود؛ OCR اجرا نشد و تصویر آن را تأیید نکرده است. کد به‌تنهایی علت اصلی را مشخص نمی‌کند؛ شرایط رخداد، لاگ‌ها و وضعیت سخت‌افزار نیز باید بررسی شوند.\\n\\n",
+  "kind": "user",
+  "reason": "unsure"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 726,
+  "text": "**توضیح:** این کد فقط در توضیحات واردشده دیده می‌شود و OCR آن را از تصویر تأیید نکرده است. کد به‌تنهایی علت اصلی را مشخص نمی‌کند؛ شرایط رخداد، لاگ‌ها و وضعیت سخت‌افزار نیز باید بررسی شوند.\\n\\n",
+  "kind": "user",
+  "reason": "unsure"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 728,
+  "text": "در صورت امکان عکس واضح‌تر و مستقیم از صفحهٔ خطا بفرستید یا ",
+  "kind": "user",
+  "reason": "unsure"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 729,
+  "text": "کد نمایش‌داده‌شده را دوباره بررسی کنید.\\n\\n",
+  "kind": "user",
+  "reason": "unsure"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 732,
+  "text": "**Stop Code:** OCR اجرا نشد؛ بنابراین کد توقف از روی تصویر بررسی نشد.\\n\\n",
+  "kind": "user",
+  "reason": "unsure"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 734,
+  "text": "لطفاً متن Stop Code را دستی در توضیحات بنویسید یا پس از ",
+  "kind": "user",
+  "reason": "unsure"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 735,
+  "text": "برقراری اتصال به نسخهٔ آنلاین، تصویر واضح و مستقیم را دوباره بررسی کنید. این ",
+  "kind": "user",
+  "reason": "unsure"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 736,
+  "text": "نتیجه به معنی تحلیل کامل تصویر یا تشخیص علت خرابی نیست.\\n\\n",
+  "kind": "user",
+  "reason": "unsure"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 739,
+  "text": "**Stop Code:** از متن OCR، کد توقف شناخته‌شده‌ای با اطمینان ",
+  "kind": "user",
+  "reason": "unsure"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 740,
+  "text": "شناسایی نشد. OCR ممکن است به‌دلیل وضوح، زاویه، زبان یا ",
+  "kind": "user",
+  "reason": "unsure"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 741,
+  "text": "فشرده‌سازی اشتباه کند.\\n\\n",
+  "kind": "user",
+  "reason": "unsure"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 743,
+  "text": "لطفاً عکس واضح‌تر و مستقیم از صفحهٔ خطا بفرستید یا متن ",
+  "kind": "user",
+  "reason": "unsure"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 744,
+  "text": "Stop Code را در کادر توضیحات بنویسید. این نتیجه به معنی ",
+  "kind": "user",
+  "reason": "unsure"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 745,
+  "text": "تحلیل کامل تصویر یا تشخیص علت خرابی نیست.\\n\\n",
+  "kind": "user",
+  "reason": "unsure"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 750,
+  "text": "**متن استخراج‌شده از تصویر:**\\n\\n> ${…}\\n\\n",
+  "kind": "user",
+  "reason": "unsure"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 753,
+  "text": "**متن استخراج‌شده:** OCR اجرا نشد؛ از تصویر متنی استخراج نشد.\\n\\n",
+  "kind": "user",
+  "reason": "unsure"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 756,
+  "text": "**متن استخراج‌شده:** متنی قابل‌خواندن به دست نیامد.\\n\\n",
+  "kind": "user",
+  "reason": "unsure"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 761,
+  "text": "**توضیحات کاربر:** ${…}\\n\\n",
+  "kind": "user",
+  "reason": "unsure"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 765,
+  "text": "**محدودیت این نتیجه:** مدل تحلیل تصویر در دسترس نبود. ",
+  "kind": "user",
+  "reason": "unsure"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 766,
+  "text": "OCR فقط متن را می‌خواند و تصویر را مانند مدل چندوجهی تحلیل نمی‌کند.",
+  "kind": "user",
+  "reason": "unsure"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 776,
+  "text": "اول عکس خطا یا صفحهٔ آبی را بفرست.",
+  "kind": "user",
+  "reason": "toast/notice text"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 787,
+  "text": "در حال بررسی عکس…",
+  "kind": "user",
+  "reason": "DOM text/markup or attribute"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 793,
+  "text": "توضیحی ننوشتم.",
+  "kind": "user",
+  "reason": "unsure"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 800,
+  "text": "راهنمایی دربارهٔ نشانه‌های تصویر",
+  "kind": "user",
+  "reason": "unsure"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 801,
+  "text": "بررسی عکس آماده شد ✓",
+  "kind": "user",
+  "reason": "toast/notice text"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 812,
+  "text": "مدل در دسترس نیست؛ تلاش برای خواندن متن تصویر...",
+  "kind": "user",
+  "reason": "unsure"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 834,
+  "text": "OCR در پیش‌نمایش آفلاین در دسترس نیست؛ متن Stop Code را دستی وارد کنید.",
+  "kind": "user",
+  "reason": "unsure"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 836,
+  "text": "خواندن خودکار متن عکس در سایت فعال نیست؛ متن Stop Code را در توضیحات بنویس.",
+  "kind": "user",
+  "reason": "unsure"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 838,
+  "text": "کتابخانهٔ OCR بارگذاری نشد؛ اتصال اینترنت را بررسی کنید یا متن خطا را دستی وارد کنید.",
+  "kind": "user",
+  "reason": "unsure"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 839,
+  "text": "خواندن خودکار متن تصویر ممکن نشد؛ لطفاً متن Stop Code را در توضیحات بنویسید.",
+  "kind": "user",
+  "reason": "unsure"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 843,
+  "text": "نتیجهٔ جایگزین؛ تحلیل کامل تصویر انجام نشد",
+  "kind": "user",
+  "reason": "unsure"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 844,
+  "text": "**وضعیت OCR:** ${…}",
+  "kind": "user",
+  "reason": "unsure"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 850,
+  "text": "مدل و OCR در دسترس نیستند؛ متن خطا را وارد کنید.",
+  "kind": "user",
+  "reason": "unsure"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 854,
+  "text": "نتیجهٔ جایگزین مبتنی بر OCR؛ نه تحلیل کامل تصویر",
+  "kind": "user",
+  "reason": "unsure"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 862,
+  "text": "متن تصویر استخراج شد؛ نتیجه محدود است.",
+  "kind": "user",
+  "reason": "unsure"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 863,
+  "text": "متن قابل‌خواندن در تصویر پیدا نشد.",
+  "kind": "user",
+  "reason": "unsure"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 868,
+  "text": "بررسی عکس",
+  "kind": "user",
+  "reason": "unsure"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 875,
+  "text": "بحرانی|سوختن",
+  "kind": "user",
+  "reason": "unsure"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 876,
+  "text": "SSD|هارد",
+  "kind": "user",
+  "reason": "unsure"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 877,
+  "text": "(?:رم|RAM)(?!\\\\p{L})",
+  "kind": "user",
+  "reason": "unsure"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 878,
+  "text": "داغ|حرارت",
+  "kind": "user",
+  "reason": "unsure"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 915,
+  "text": "راهنمایی اولیه؛ نتیجه نیازمند بررسی است",
+  "kind": "user",
+  "reason": "unsure"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 924,
+  "text": "بحرانی - توقف کامل عملکرد سیستم",
+  "kind": "user",
+  "reason": "unsure"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 928,
+  "text": "گلوگاه ذخیره‌سازی و خطر از دست رفتن اطلاعات",
+  "kind": "user",
+  "reason": "unsure"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 932,
+  "text": "ناپایداری ماژول حافظهٔ رم",
+  "kind": "user",
+  "reason": "unsure"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 936,
+  "text": "نیازمند سرویس دوره‌ای سیستم خنک‌کننده",
+  "kind": "user",
+  "reason": "unsure"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 978,
+  "text": "${…} از ${…} مرحله",
+  "kind": "user",
+  "reason": "DOM text/markup or attribute"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 1035,
+  "text": "مقدار محلی ۱",
+  "kind": "user",
+  "reason": "DOM text/markup or attribute"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 1035,
+  "text": "واحد محلی",
+  "kind": "user",
+  "reason": "unsure"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 1035,
+  "text": "اعلام نشده",
+  "kind": "user",
+  "reason": "unsure"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 1036,
+  "text": "مقدار محلی ۲",
+  "kind": "user",
+  "reason": "DOM text/markup or attribute"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 1036,
+  "text": "واحد محلی",
+  "kind": "user",
+  "reason": "unsure"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 1036,
+  "text": "اعلام نشده",
+  "kind": "user",
+  "reason": "unsure"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 1037,
+  "text": "مقدار محلی ۳",
+  "kind": "user",
+  "reason": "DOM text/markup or attribute"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 1037,
+  "text": "واحد محلی",
+  "kind": "user",
+  "reason": "unsure"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 1037,
+  "text": "اعلام نشده",
+  "kind": "user",
+  "reason": "unsure"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 1051,
+  "text": "[۰-۹]",
+  "kind": "internal",
+  "reason": "matching pattern (regex literal)"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 1051,
+  "text": "۰۱۲۳۴۵۶۷۸۹",
+  "kind": "internal",
+  "reason": "digit conversion table"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 1052,
+  "text": "[٠-٩]",
+  "kind": "internal",
+  "reason": "matching pattern (regex literal)"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 1052,
+  "text": "٠١٢٣٤٥٦٧٨٩",
+  "kind": "internal",
+  "reason": "digit conversion table"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 1057,
+  "text": "بدون شماره",
+  "kind": "user",
+  "reason": "unsure"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 1061,
+  "text": "فروردین",
+  "kind": "user",
+  "reason": "unsure"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 1061,
+  "text": "اردیبهشت",
+  "kind": "user",
+  "reason": "unsure"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 1061,
+  "text": "خرداد",
+  "kind": "user",
+  "reason": "unsure"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 1061,
+  "text": "تیر",
+  "kind": "user",
+  "reason": "unsure"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 1061,
+  "text": "مرداد",
+  "kind": "user",
+  "reason": "unsure"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 1061,
+  "text": "شهریور",
+  "kind": "user",
+  "reason": "unsure"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 1061,
+  "text": "مهر",
+  "kind": "user",
+  "reason": "unsure"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 1061,
+  "text": "آبان",
+  "kind": "user",
+  "reason": "unsure"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 1061,
+  "text": "آذر",
+  "kind": "user",
+  "reason": "unsure"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 1061,
+  "text": "دی",
+  "kind": "user",
+  "reason": "unsure"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 1061,
+  "text": "بهمن",
+  "kind": "user",
+  "reason": "unsure"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 1061,
+  "text": "اسفند",
+  "kind": "user",
+  "reason": "unsure"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 1116,
+  "text": "انقضای اعتبار: ${…} اعتبار پس از ${…} ماه سوخت شد",
+  "kind": "user",
+  "reason": "unsure"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 1160,
+  "text": "شارژ پیشین",
+  "kind": "user",
+  "reason": "unsure"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 1196,
+  "text": "سهمیهٔ محلی اولیه برای شمارهٔ ${…} ثبت شد",
+  "kind": "user",
+  "reason": "unsure"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 1229,
+  "text": "بدون کد",
+  "kind": "user",
+  "reason": "unsure"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 1247,
+  "text": "شمارندهٔ محلی آغاز شد؛ اتصال واقعی یا پرداخت انجام نمی‌شود.",
+  "kind": "user",
+  "reason": "toast/notice text"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 1276,
+  "text": "۰",
+  "kind": "internal",
+  "reason": "digit conversion table"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 1276,
+  "text": "۰",
+  "kind": "internal",
+  "reason": "digit conversion table"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 1276,
+  "text": "۰۱۲۳۴۵۶۷۸۹",
+  "kind": "internal",
+  "reason": "digit conversion table"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 1280,
+  "text": "شمارندهٔ محلی آماده است",
+  "kind": "user",
+  "reason": "unsure"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 1281,
+  "text": "شمارنده متوقف است",
+  "kind": "user",
+  "reason": "unsure"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 1282,
+  "text": "وقفهٔ محلی ثبت شده است",
+  "kind": "user",
+  "reason": "unsure"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 1283,
+  "text": "محاسبهٔ محلی در حال اجراست",
+  "kind": "user",
+  "reason": "unsure"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 1286,
+  "text": "ادامهٔ جلسه",
+  "kind": "user",
+  "reason": "unsure"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 1286,
+  "text": "توقف موقت",
+  "kind": "user",
+  "reason": "unsure"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 1289,
+  "text": "اتصال برگشت",
+  "kind": "user",
+  "reason": "unsure"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 1289,
+  "text": "وقفهٔ محلی",
+  "kind": "user",
+  "reason": "unsure"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 1294,
+  "text": "اعتبار محلی: ${…} دقیقه",
+  "kind": "user",
+  "reason": "DOM text/markup or attribute"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 1296,
+  "text": "${…} / سقف ${…} واحد محلی",
+  "kind": "user",
+  "reason": "DOM text/markup or attribute"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 1303,
+  "text": "اعتبار محلی رو به پایان است",
+  "kind": "user",
+  "reason": "DOM text/markup or attribute"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 1307,
+  "text": "اعتبار محلی رو به پایان است؛ هزینه و شرایط استفاده اعلام نشده است.",
+  "kind": "user",
+  "reason": "toast/notice text"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 1314,
+  "text": "سقف شمارندهٔ محلی تکمیل شد.",
+  "kind": "user",
+  "reason": "toast/notice text"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 1319,
+  "text": "اعتبار محلی کافی نیست؛ شمارنده متوقف شد.",
+  "kind": "user",
+  "reason": "toast/notice text"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 1360,
+  "text": "جلسهٔ ${…} (${…}): ${…} دقیقه محاسبه — ${…} دقیقه از سهمیهٔ محلی${…}${…}",
+  "kind": "user",
+  "reason": "unsure"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 1360,
+  "text": " · سقف ${…}",
+  "kind": "user",
+  "reason": "unsure"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 1360,
+  "text": " · قطعی ${…} دقیقه (بدون محاسبه)",
+  "kind": "user",
+  "reason": "unsure"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 1373,
+  "text": "${…} · شمارندهٔ محلی: ${…} دقیقه · ${…} واحد محلی",
+  "kind": "user",
+  "reason": "unsure"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 1386,
+  "text": "شمارندهٔ محلی ادامه یافت.",
+  "kind": "user",
+  "reason": "toast/notice text"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 1389,
+  "text": "شمارندهٔ محلی متوقف شد.",
+  "kind": "user",
+  "reason": "toast/notice text"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 1401,
+  "text": "وقفهٔ محلی پایان یافت؛ شمارنده ادامه دارد.",
+  "kind": "user",
+  "reason": "toast/notice text"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 1405,
+  "text": "وقفهٔ محلی ثبت شد؛ اتصال راه دور برقرار نیست.",
+  "kind": "user",
+  "reason": "toast/notice text"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 1435,
+  "text": "لطفاً در یک جمله بنویسید چه چیزی حل نشد.",
+  "kind": "user",
+  "reason": "toast/notice text"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 1438,
+  "text": "برای این کد جلسهٔ محاسبه‌شده‌ای ثبت نشده است.",
+  "kind": "user",
+  "reason": "toast/notice text"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 1439,
+  "text": "اعتراض این جلسه قبلاً ثبت شده است.",
+  "kind": "user",
+  "reason": "toast/notice text"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 1440,
+  "text": "شرایط زمانی ثبت اعتراض اعلام نشده است.",
+  "kind": "user",
+  "reason": "toast/notice text"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 1445,
+  "text": "یادداشت محلی برای جلسهٔ ${…}؛ شرایط بررسی اعلام نشده است.",
+  "kind": "user",
+  "reason": "unsure"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 1449,
+  "text": "یادداشت محلی ذخیره شد؛ بررسی یا تغییر اعتبار بیرونی انجام نمی‌شود.",
+  "kind": "user",
+  "reason": "toast/notice text"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 1464,
+  "text": "یادداشت محلی ذخیره شده است؛ بررسی بیرونی متصل نیست.",
+  "kind": "user",
+  "reason": "DOM text/markup or attribute"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 1469,
+  "text": "شرایط و روش بررسی اعتراض اعلام نشده است.",
+  "kind": "user",
+  "reason": "DOM text/markup or attribute"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 1470,
+  "text": "ثبت یادداشت محلی",
+  "kind": "user",
+  "reason": "DOM text/markup or attribute"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 1473,
+  "text": "شرایط زمانی ثبت اعتراض اعلام نشده است.",
+  "kind": "user",
+  "reason": "DOM text/markup or attribute"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 1485,
+  "text": "تغییر محلی اعتبار · ${…}",
+  "kind": "user",
+  "reason": "unsure"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 1487,
+  "text": "مقدار محلی اعتبار به‌روز شد: ${…}",
+  "kind": "user",
+  "reason": "toast/notice text"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 1497,
+  "text": "کیف پول نمایشی بازنشانی شد.",
+  "kind": "user",
+  "reason": "toast/notice text"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 1509,
+  "text": "هزینه و شرایط استفاده اعلام نشده است",
+  "kind": "user",
+  "reason": "DOM text/markup or attribute"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 1514,
+  "text": "اعتبار محلی برای این شماره ثبت نشده است؛ هزینه و شرایط اعلام نشده.",
+  "kind": "user",
+  "reason": "unsure"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 1516,
+  "text": "اعتبار محلی: ${…} دقیقه؛ شرایط استفاده اعلام نشده.",
+  "kind": "user",
+  "reason": "unsure"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 1517,
+  "text": "اعتبار محلی این شماره باقی نمانده است.",
+  "kind": "user",
+  "reason": "unsure"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 1530,
+  "text": "مدت اعتبار و شرایط استفاده اعلام نشده است.",
+  "kind": "user",
+  "reason": "unsure"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 1531,
+  "text": "مدت اعتبار و شرایط استفاده اعلام نشده است.",
+  "kind": "user",
+  "reason": "unsure"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 1535,
+  "text": "میزان اعتبار و شرایط خدمات دوره‌ای اعلام نشده است.",
+  "kind": "user",
+  "reason": "DOM text/markup or attribute"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 1542,
+  "text": "${…} دقیقهٔ محلی",
+  "kind": "user",
+  "reason": "unsure"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 1543,
+  "text": "اعلام نشده",
+  "kind": "user",
+  "reason": "unsure"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 1550,
+  "text": "${…} دقیقهٔ محلی",
+  "kind": "user",
+  "reason": "unsure"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 1550,
+  "text": "مقدار محلی باقی نمانده است",
+  "kind": "user",
+  "reason": "unsure"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 1553,
+  "text": "<span class=\"text-brand-gray\">اعتبار فقط در همین مرورگر ذخیره می‌شود؛ هزینه و شرایط استفاده اعلام نشده است.</span>",
+  "kind": "user",
+  "reason": "DOM text/markup or attribute"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 1560,
+  "text": "\n          <button type=\"button\" data-onclick=\"topUpCredits('${…}')\" class=\"text-right p-3 rounded-2xl border border-black/[0.08] dark:border-white/[0.08] hover:border-brand-blue transition\">\n            <b class=\"block text-sm font-black text-brand-blue\">${…}</b>\n            <span class=\"block text-[10px] text-brand-gray\">${…} — ${…}</span>\n            <span class=\"block text-[10px] font-bold text-brand-dark dark:text-white mt-1\">${…}</span>\n            <span class=\"block text-[10px] text-brand-gray\">قیمت یا پرداختی از این صفحه انجام نمی‌شود</span>\n          </button>",
+  "kind": "user",
+  "reason": "DOM text/markup or attribute"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 1570,
+  "text": "مقادیر این بخش فقط در همین مرورگر ذخیره می‌شوند؛ درگاه پرداخت یا خدمت پشتیبانی متصل نیست.",
+  "kind": "user",
+  "reason": "unsure"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 1571,
+  "text": "درگاه پرداخت به این صفحه متصل نیست.",
+  "kind": "user",
+  "reason": "unsure"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 1579,
+  "text": "<span class=\"text-brand-gray\">هنوز گردشی ثبت نشده است.</span>",
+  "kind": "user",
+  "reason": "DOM text/markup or attribute"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 1585,
+  "text": "شمارندهٔ محلی فعال است — ${…} دقیقه اعتبار محلی",
+  "kind": "user",
+  "reason": "DOM text/markup or attribute"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 1589,
+  "text": "هزینه و شرایط استفاده اعلام نشده است",
+  "kind": "user",
+  "reason": "unsure"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 1591,
+  "text": "اعتبار محلی برای ${…}: ${…} دقیقه",
+  "kind": "user",
+  "reason": "unsure"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 1592,
+  "text": "اعتبار محلی برای ${…}: ${…} دقیقه",
+  "kind": "user",
+  "reason": "unsure"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 1603,
+  "text": "\n        <button type=\"button\" data-onclick=\"chooseSessionCap(${…})\" aria-pressed=\"${…}\"\n                class=\"px-2.5 py-1 rounded-full text-[10px] font-bold border transition ${…}\">\n          ${…} اعتبار\n        </button>",
+  "kind": "user",
+  "reason": "DOM text/markup or attribute"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 1671,
+  "text": "\n        <span class=\"pp-think text-purple-500\" aria-hidden=\"true\"><i></i><i></i><i></i></span>\n        <span class=\"ai-gradient-text font-bold\" aria-hidden=\"true\" data-think-text>در حال بررسی…</span>\n        <span class=\"sr-only\">در حال بررسی…</span>\n      ",
+  "kind": "user",
+  "reason": "DOM text/markup or attribute"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 1676,
+  "text": "در حال بررسی…",
+  "kind": "user",
+  "reason": "unsure"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 1676,
+  "text": "در حال مقایسهٔ قطعه‌ها…",
+  "kind": "user",
+  "reason": "unsure"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 1676,
+  "text": "در حال آماده‌کردن جواب…",
+  "kind": "user",
+  "reason": "unsure"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 1703,
+  "text": "\n          <div class=\"flex items-center justify-between mb-1.5\">\n            <div class=\"flex items-center gap-1.5 text-purple-600 dark:text-purple-400 font-bold text-[11px]\">\n              <span class=\"w-2 h-2 rounded-full bg-purple-500 animate-pulse\"></span>\n              <span>${…}</span>\n            </div>\n          </div>\n          ${…}\n          <div class=\"mt-3 pt-2 border-t border-black/[0.04] dark:border-white/[0.04] flex justify-between items-center\">\n            <button data-onclick=\"openBookingModal(); toggleAiDrawer(false);\" class=\"text-[10px] text-brand-blue font-bold hover:underline\">\n              رزرو نوبت حضوری ←\n            </button>\n          </div>\n        ",
+  "kind": "user",
+  "reason": "DOM text/markup or attribute"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 1740,
+  "text": "رزرو نوبت حضوری ←",
+  "kind": "user",
+  "reason": "unsure"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 1763,
+  "text": "برای سیستمی با ${…}، ${…} و ${…}، ارتقای کدام قطعه اثر بیشتری دارد؟",
+  "kind": "user",
+  "reason": "unsure"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 1922,
+  "text": "خودکار",
+  "kind": "user",
+  "reason": "unsure"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 1922,
+  "text": "روشن",
+  "kind": "user",
+  "reason": "unsure"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 1922,
+  "text": "تیره",
+  "kind": "user",
+  "reason": "unsure"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 1936,
+  "text": "حالت نمایش: ",
+  "kind": "user",
+  "reason": "DOM text/markup or attribute"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 1978,
+  "text": "حالت خودکار روشن شد.",
+  "kind": "user",
+  "reason": "unsure"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 1978,
+  "text": "حالت تیره فعال شد.",
+  "kind": "user",
+  "reason": "unsure"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 1978,
+  "text": "حالت روشن فعال شد.",
+  "kind": "user",
+  "reason": "unsure"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 2048,
+  "text": "${…} آنلاین",
+  "kind": "user",
+  "reason": "unsure"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 2048,
+  "text": "۰ آنلاین",
+  "kind": "user",
+  "reason": "unsure"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 2048,
+  "text": "وضعیت در دسترس نیست",
+  "kind": "user",
+  "reason": "unsure"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 2050,
+  "text": "${…} کارشناس الان آنلاین است",
+  "kind": "user",
+  "reason": "unsure"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 2051,
+  "text": "الان کارشناسی آنلاین نیست؛ درخواستت در صف می‌ماند",
+  "kind": "user",
+  "reason": "unsure"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 2052,
+  "text": "وضعیت کارشناس‌ها فعلاً معلوم نیست",
+  "kind": "user",
+  "reason": "unsure"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 2074,
+  "text": "${…} کارشناس آنلاین",
+  "kind": "user",
+  "reason": "unsure"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 2074,
+  "text": "الان کارشناسی آنلاین نیست",
+  "kind": "user",
+  "reason": "unsure"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 2074,
+  "text": "وضعیت کارشناس‌ها فعلاً معلوم نیست",
+  "kind": "user",
+  "reason": "unsure"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 2075,
+  "text": "هر وقت کارشناس آنلاین باشد، درخواستت را برمی‌دارد",
+  "kind": "user",
+  "reason": "unsure"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 2075,
+  "text": "درخواستت در صف می‌ماند",
+  "kind": "user",
+  "reason": "unsure"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 2075,
+  "text": "هر ساعت می‌توانی درخواست بدهی",
+  "kind": "user",
+  "reason": "unsure"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 2089,
+  "text": "${…} کارشناس آنلاین است — درخواستت را ثبت کن",
+  "kind": "user",
+  "reason": "unsure"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 2090,
+  "text": "۰ کارشناس آنلاین — درخواستت در صف می‌ماند",
+  "kind": "user",
+  "reason": "unsure"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 2091,
+  "text": "وضعیت کارشناس‌ها فعلاً معلوم نیست",
+  "kind": "user",
+  "reason": "unsure"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 2154,
+  "text": "الان نمی‌توانیم درخواستت را ثبت کنیم؛ چیزهایی که نوشتی سر جایش است. کمی بعد دوباره امتحان کن.",
+  "kind": "user",
+  "reason": "unsure"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 2155,
+  "text": "بعضی از اطلاعات درست نیست؛ یک بار دیگر بررسی کن.",
+  "kind": "user",
+  "reason": "unsure"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 2156,
+  "text": "چند درخواست پشت‌سرهم فرستادی؛ چند دقیقه بعد دوباره امتحان کن.",
+  "kind": "user",
+  "reason": "unsure"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 2161,
+  "text": "۰۱۲۳۴۵۶۷۸۹",
+  "kind": "internal",
+  "reason": "digit conversion table"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 2172,
+  "text": "با شمارهٔ ${…} وارد شده‌ای ·",
+  "kind": "user",
+  "reason": "DOM text/markup or attribute"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 2189,
+  "text": "پنل من",
+  "kind": "user",
+  "reason": "unsure"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 2189,
+  "text": "ورود",
+  "kind": "user",
+  "reason": "unsure"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 2269,
+  "text": "کد درست نیست یا وقتش تمام شده؛ دوباره امتحان کن.",
+  "kind": "user",
+  "reason": "unsure"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 2270,
+  "text": "تعداد درخواست کد زیاد شد؛ کمی بعد دوباره امتحان کن.",
+  "kind": "user",
+  "reason": "unsure"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 2278,
+  "text": "کد ۶ رقمی را که به ${…} پیامک شد بنویس تا درخواستت برای کارشناس‌ها فرستاده شود.",
+  "kind": "user",
+  "reason": "unsure"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 2296,
+  "text": "ارسال دوباره (${…})",
+  "kind": "user",
+  "reason": "unsure"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 2296,
+  "text": "ارسال دوباره",
+  "kind": "user",
+  "reason": "unsure"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 2334,
+  "text": "ارسال دوباره",
+  "kind": "user",
+  "reason": "DOM text/markup or attribute"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 2401,
+  "text": "شنبه تا چهارشنبه، ۱۰:۰۰ تا ۱۷:۰۰",
+  "kind": "user",
+  "reason": "DOM text/markup or attribute"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 2425,
+  "text": "شنبه",
+  "kind": "user",
+  "reason": "unsure"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 2425,
+  "text": "یکشنبه",
+  "kind": "user",
+  "reason": "unsure"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 2425,
+  "text": "دوشنبه",
+  "kind": "user",
+  "reason": "unsure"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 2425,
+  "text": "سه‌شنبه",
+  "kind": "user",
+  "reason": "unsure"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 2425,
+  "text": "چهارشنبه",
+  "kind": "user",
+  "reason": "unsure"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 2425,
+  "text": "پنجشنبه",
+  "kind": "user",
+  "reason": "unsure"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 2425,
+  "text": "جمعه",
+  "kind": "user",
+  "reason": "unsure"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 2426,
+  "text": "ساعت کاری دفتر",
+  "kind": "user",
+  "reason": "DOM text/markup or attribute"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 2426,
+  "text": "شنبه تا چهارشنبه، ۱۰:۰۰ تا ۱۷:۰۰",
+  "kind": "user",
+  "reason": "unsure"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 2437,
+  "text": "دفتر الان باز است",
+  "kind": "user",
+  "reason": "DOM text/markup or attribute"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 2437,
+  "text": "تا ساعت ۱۷:۰۰ · شنبه تا چهارشنبه",
+  "kind": "user",
+  "reason": "unsure"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 2438,
+  "text": "دفتر الان بسته است",
+  "kind": "user",
+  "reason": "DOM text/markup or attribute"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 2438,
+  "text": "امروز ساعت ۱۰:۰۰ باز می‌شود",
+  "kind": "user",
+  "reason": "unsure"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 2441,
+  "text": "دفتر الان بسته است",
+  "kind": "user",
+  "reason": "DOM text/markup or attribute"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 2441,
+  "text": " ساعت ۱۰:۰۰ باز می‌شود",
+  "kind": "user",
+  "reason": "unsure"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 2469,
+  "text": "صفحهٔ آبی",
+  "kind": "user",
+  "reason": "DOM text/markup or attribute"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 2469,
+  "text": "درایوری که بعد از آپدیت ناسازگار شده، یا خطای رم یا هارد.",
+  "kind": "user",
+  "reason": "unsure"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 2469,
+  "text": "آخرین برنامه یا درایوری را که نصب کردی حذف کن.",
+  "kind": "user",
+  "reason": "unsure"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 2469,
+  "text": "باز تکرار شد؟ درخواست پشتیبانی ریموت",
+  "kind": "user",
+  "reason": "unsure"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 2470,
+  "text": "سیستم کند شده",
+  "kind": "user",
+  "reason": "DOM text/markup or attribute"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 2470,
+  "text": "هارد مکانیکی قدیمی یا برنامه‌های زیادی موقع روشن شدن.",
+  "kind": "user",
+  "reason": "unsure"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 2470,
+  "text": "در Task Manager، برنامه‌های Startup را کم کن.",
+  "kind": "user",
+  "reason": "unsure"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 2470,
+  "text": "ارتقای SSD: رزرو نوبت حضوری",
+  "kind": "user",
+  "reason": "unsure"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 2471,
+  "text": "اینترنت وصل نمی‌شود",
+  "kind": "user",
+  "reason": "DOM text/markup or attribute"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 2471,
+  "text": "تنظیمات شبکه، درایور کارت شبکه یا مودم.",
+  "kind": "user",
+  "reason": "unsure"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 2471,
+  "text": "مودم و سیستم را یک بار خاموش و روشن کن.",
+  "kind": "user",
+  "reason": "unsure"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 2471,
+  "text": "بدون اینترنت ریموت ممکن نیست: بررسی حضوری",
+  "kind": "user",
+  "reason": "unsure"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 2472,
+  "text": "صدای زیاد فن",
+  "kind": "user",
+  "reason": "DOM text/markup or attribute"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 2472,
+  "text": "گرد و خاک یا خمیر حرارتی خشک‌شده.",
+  "kind": "user",
+  "reason": "unsure"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 2472,
+  "text": "دریچه‌های هوا را باز نگه دار.",
+  "kind": "user",
+  "reason": "unsure"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 2472,
+  "text": "سرویس فن: رزرو نوبت حضوری",
+  "kind": "user",
+  "reason": "unsure"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 2489,
+  "text": "در حال بررسی: ",
+  "kind": "user",
+  "reason": "unsure"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 2489,
+  "text": "نتیجه: ",
+  "kind": "user",
+  "reason": "unsure"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 2542,
+  "text": "قدم‌ها خودشان جلو می‌روند؛ روی هر کدام بزن",
+  "kind": "user",
+  "reason": "unsure"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 2542,
+  "text": "قدم ",
+  "kind": "user",
+  "reason": "unsure"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 2542,
+  "text": " از ۳",
+  "kind": "user",
+  "reason": "unsure"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 2636,
+  "text": "خانگی",
+  "kind": "user",
+  "reason": "unsure"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 2636,
+  "text": "تا ۲ رایانه در خانه",
+  "kind": "user",
+  "reason": "unsure"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 2637,
+  "text": "دفتر",
+  "kind": "user",
+  "reason": "unsure"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 2637,
+  "text": "تا ۱۰ رایانه، یک حساب",
+  "kind": "user",
+  "reason": "unsure"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 2638,
+  "text": "دفتر پیشرفته",
+  "kind": "user",
+  "reason": "unsure"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 2638,
+  "text": "تا ۱۰ رایانه، کار بیشتر هر ماه",
+  "kind": "user",
+  "reason": "unsure"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 2640,
+  "text": "بررسی اولیهٔ رایگان در هر درخواست برای رایانه‌های ثبت‌شده",
+  "kind": "user",
+  "reason": "unsure"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 2640,
+  "text": "نوبت جلوتر در صف درخواست‌ها",
+  "kind": "user",
+  "reason": "unsure"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 2642,
+  "text": "نصب یا راه‌اندازی یک نرم‌افزار",
+  "kind": "user",
+  "reason": "unsure"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 2643,
+  "text": "رفع مشکل درایور یا چاپگر",
+  "kind": "user",
+  "reason": "unsure"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 2644,
+  "text": "ویروس‌زدایی و پاک‌سازی سیستم",
+  "kind": "user",
+  "reason": "unsure"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 2645,
+  "text": "نصب ویندوز و درایورها (در دفتر)",
+  "kind": "user",
+  "reason": "unsure"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 2646,
+  "text": "آمدن کارشناس به محل تو (جدا از هزینهٔ کار)",
+  "kind": "user",
+  "reason": "unsure"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 2656,
+  "text": "[۰-۹]",
+  "kind": "internal",
+  "reason": "matching pattern (regex literal)"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 2656,
+  "text": "۰۱۲۳۴۵۶۷۸۹",
+  "kind": "internal",
+  "reason": "digit conversion table"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 2656,
+  "text": "[٠-٩]",
+  "kind": "internal",
+  "reason": "matching pattern (regex literal)"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 2656,
+  "text": "٠١٢٣٤٥٦٧٨٩",
+  "kind": "internal",
+  "reason": "digit conversion table"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 2665,
+  "text": "عددی بین ${…} و ${…} بنویس",
+  "kind": "user",
+  "reason": "DOM text/markup or attribute"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 2670,
+  "text": "${…} تومان",
+  "kind": "user",
+  "reason": "DOM text/markup or attribute"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 2670,
+  "text": " (${…}٪ تخفیف)",
+  "kind": "user",
+  "reason": "unsure"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 2678,
+  "text": "${…} تا ${…}",
+  "kind": "user",
+  "reason": "DOM text/markup or attribute"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 2685,
+  "text": "<div class=\"pp-pack\"><b>${…} اعتبار</b><span class=\"pp-price\">${…} <small>تومان</small></span>",
+  "kind": "user",
+  "reason": "DOM text/markup or attribute"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 2686,
+  "text": "<span class=\"pp-off\">${…}٪ تخفیف</span>",
+  "kind": "user",
+  "reason": "DOM text/markup or attribute"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 2686,
+  "text": "<span class=\"pp-off pp-off-none\">بدون تخفیف</span>",
+  "kind": "user",
+  "reason": "DOM text/markup or attribute"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 2690,
+  "text": "<div class=\"pp-plan${…}\"><span class=\"pp-plan-name\">طرح ${…}</span>",
+  "kind": "user",
+  "reason": "DOM text/markup or attribute"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 2691,
+  "text": "<span class=\"pp-price\">${…} <small>تومان در ماه</small></span>",
+  "kind": "user",
+  "reason": "DOM text/markup or attribute"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 2692,
+  "text": "<ul><li>${…} اعتبار در ماه (حدود ${…} ساعت کار)</li><li>${…}</li>",
+  "kind": "user",
+  "reason": "DOM text/markup or attribute"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 2740,
+  "text": "داغ شدن یا کند شدن ${…}",
+  "kind": "user",
+  "reason": "DOM text/markup or attribute"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 2741,
+  "text": "داغ شدن می‌تواند از گرد و خاک، خشک شدن خمیر حرارتی یا تهویهٔ ضعیف باشد. اول دریچه‌های هوا را تمیز کن؛ اگر درست نشد، تعویض خمیر حرارتی و سرویس فن کمک می‌کند.",
+  "kind": "user",
+  "reason": "DOM text/markup or attribute"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 2743,
+  "text": "راهنمایی اولیه",
+  "kind": "user",
+  "reason": "DOM text/markup or attribute"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 2748,
+  "text": "تصویر نمی‌دهد یا تصویر به‌هم می‌ریزد",
+  "kind": "user",
+  "reason": "DOM text/markup or attribute"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 2749,
+  "text": "ممکن است از کابل، مانیتور، رم یا کارت گرافیک باشد. اول کابل و مانیتور را امتحان کن؛ اگر درست نشد، دستگاه باید حضوری بررسی شود.",
+  "kind": "user",
+  "reason": "DOM text/markup or attribute"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 2751,
+  "text": "احتمالاً بررسی حضوری لازم است",
+  "kind": "user",
+  "reason": "DOM text/markup or attribute"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 2756,
+  "text": "ویندوز کند شده",
+  "kind": "user",
+  "reason": "DOM text/markup or attribute"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 2757,
+  "text": "کندی می‌تواند از هارد قدیمی، رم کم، برنامه‌های اضافه یا ویروس باشد. اگر ویندوز بالا می‌آید، معمولاً از راه دور بررسی‌اش می‌کنیم.",
+  "kind": "user",
+  "reason": "DOM text/markup or attribute"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 2759,
+  "text": "معمولاً از راه دور قابل بررسی است",
+  "kind": "user",
+  "reason": "DOM text/markup or attribute"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 2764,
+  "text": "صفحهٔ آبی یا کرش‌های پشت‌سرهم",
+  "kind": "user",
+  "reason": "DOM text/markup or attribute"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 2765,
+  "text": "کد خطای روی صفحهٔ آبی را یادداشت کن و از فایل‌های مهمت نسخهٔ پشتیبان بگیر. اگر ویندوز هنوز بالا می‌آید، از راه دور بررسی‌اش می‌کنیم؛ اگر نه، بررسی حضوری لازم است.",
+  "kind": "user",
+  "reason": "DOM text/markup or attribute"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 2767,
+  "text": "راهنمایی اولیه",
+  "kind": "user",
+  "reason": "DOM text/markup or attribute"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 2775,
+  "text": "ارتقای SSD",
+  "kind": "user",
+  "reason": "unsure"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 2775,
+  "text": "خدمت",
+  "kind": "user",
+  "reason": "unsure"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 2776,
+  "text": "تعویض خمیر حرارتی و سرویس فن",
+  "kind": "user",
+  "reason": "unsure"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 2776,
+  "text": "خدمت",
+  "kind": "user",
+  "reason": "unsure"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 2777,
+  "text": "ارتقای رم",
+  "kind": "user",
+  "reason": "unsure"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 2777,
+  "text": "خدمت",
+  "kind": "user",
+  "reason": "unsure"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 2778,
+  "text": "تعمیر مادربرد و مدار تغذیه",
+  "kind": "user",
+  "reason": "unsure"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 2778,
+  "text": "خدمت",
+  "kind": "user",
+  "reason": "unsure"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 2779,
+  "text": "کار دیگر",
+  "kind": "user",
+  "reason": "unsure"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 2779,
+  "text": "توضیح تو",
+  "kind": "user",
+  "reason": "unsure"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 2784,
+  "text": "۱۰:۰۰ الی ۱۳:۰۰",
+  "kind": "user",
+  "reason": "unsure"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 2840,
+  "text": "حداقل یک مورد را انتخاب کن.",
+  "kind": "user",
+  "reason": "toast/notice text"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 2880,
+  "text": "بدون موضوع",
+  "kind": "user",
+  "reason": "unsure"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 2881,
+  "text": "${…} مورد",
+  "kind": "user",
+  "reason": "unsure"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 2951,
+  "text": "فروردین",
+  "kind": "user",
+  "reason": "unsure"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 2951,
+  "text": "اردیبهشت",
+  "kind": "user",
+  "reason": "unsure"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 2951,
+  "text": "خرداد",
+  "kind": "user",
+  "reason": "unsure"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 2951,
+  "text": "تیر",
+  "kind": "user",
+  "reason": "unsure"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 2951,
+  "text": "مرداد",
+  "kind": "user",
+  "reason": "unsure"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 2951,
+  "text": "شهریور",
+  "kind": "user",
+  "reason": "unsure"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 2951,
+  "text": "مهر",
+  "kind": "user",
+  "reason": "unsure"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 2951,
+  "text": "آبان",
+  "kind": "user",
+  "reason": "unsure"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 2951,
+  "text": "آذر",
+  "kind": "user",
+  "reason": "unsure"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 2951,
+  "text": "دی",
+  "kind": "user",
+  "reason": "unsure"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 2951,
+  "text": "بهمن",
+  "kind": "user",
+  "reason": "unsure"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 2951,
+  "text": "اسفند",
+  "kind": "user",
+  "reason": "unsure"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 2952,
+  "text": "شنبه",
+  "kind": "user",
+  "reason": "unsure"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 2952,
+  "text": "یک‌شنبه",
+  "kind": "user",
+  "reason": "unsure"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 2952,
+  "text": "دوشنبه",
+  "kind": "user",
+  "reason": "unsure"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 2952,
+  "text": "سه‌شنبه",
+  "kind": "user",
+  "reason": "unsure"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 2952,
+  "text": "چهارشنبه",
+  "kind": "user",
+  "reason": "unsure"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 2952,
+  "text": "پنج‌شنبه",
+  "kind": "user",
+  "reason": "unsure"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 2952,
+  "text": "جمعه",
+  "kind": "user",
+  "reason": "unsure"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 2975,
+  "text": "۱۰:۰۰ الی ۱۳:۰۰",
+  "kind": "internal",
+  "reason": "matching/comparison pattern"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 2975,
+  "text": "۱۴:۰۰ الی ۱۷:۰۰",
+  "kind": "user",
+  "reason": "unsure"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 3004,
+  "text": "${…}، ${…} ${…} ${…}",
+  "kind": "user",
+  "reason": "unsure"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 3004,
+  "text": "٬",
+  "kind": "internal",
+  "reason": "matching pattern (regex literal)"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 3042,
+  "text": "٬",
+  "kind": "internal",
+  "reason": "matching pattern (regex literal)"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 3099,
+  "text": "این روز را نمی‌شود انتخاب کرد",
+  "kind": "user",
+  "reason": "DOM text/markup or attribute"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 3104,
+  "text": "تاریخ گذشته",
+  "kind": "user",
+  "reason": "unsure"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 3104,
+  "text": "فراتر از سقف ۲ ماه آینده",
+  "kind": "user",
+  "reason": "unsure"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 3110,
+  "text": "${…}، ${…} ${…} ${…}",
+  "kind": "user",
+  "reason": "DOM text/markup or attribute"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 3110,
+  "text": "٬",
+  "kind": "internal",
+  "reason": "matching pattern (regex literal)"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 3135,
+  "text": "${…}، ${…} ${…} ${…}",
+  "kind": "user",
+  "reason": "unsure"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 3135,
+  "text": "٬",
+  "kind": "internal",
+  "reason": "matching pattern (regex literal)"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 3185,
+  "text": "بدون توضیح",
+  "kind": "user",
+  "reason": "unsure"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 3192,
+  "text": "${…} — زمان پیشنهادی؛ نیازمند هماهنگی",
+  "kind": "user",
+  "reason": "DOM text/markup or attribute"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 3193,
+  "text": "${…} مورد",
+  "kind": "user",
+  "reason": "DOM text/markup or attribute"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 3194,
+  "text": "بعد از بررسی دستگاه با تو هماهنگ می‌شود",
+  "kind": "user",
+  "reason": "DOM text/markup or attribute"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 3212,
+  "text": "قبل از آمدن کارشناس:",
+  "kind": "user",
+  "reason": "unsure"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 3212,
+  "text": "قبل از آوردن دستگاه:",
+  "kind": "user",
+  "reason": "unsure"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 3213,
+  "text": "شارژر دستگاه را آماده می‌گذارم.",
+  "kind": "user",
+  "reason": "unsure"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 3213,
+  "text": "شارژر دستگاه را هم همراهم می‌آورم.",
+  "kind": "user",
+  "reason": "unsure"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 3226,
+  "text": "${…} از ۳",
+  "kind": "user",
+  "reason": "DOM text/markup or attribute"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 3246,
+  "text": "قبل از ثبت، هر ۳ مورد را تیک بزن.",
+  "kind": "user",
+  "reason": "toast/notice text"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 3254,
+  "text": "برای «کار دیگر»، مشکلت را کوتاه بنویس.",
+  "kind": "user",
+  "reason": "toast/notice text"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 3265,
+  "text": "نشانی‌ات را کامل بنویس.",
+  "kind": "user",
+  "reason": "toast/notice text"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 3278,
+  "text": "شماره موبایلت را درست وارد کن؛ ۱۱ رقم، مثلاً ۰۹۱۲XXXXXXX",
+  "kind": "user",
+  "reason": "toast/notice text"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 3283,
+  "text": "ارتقای SSD",
+  "kind": "user",
+  "reason": "unsure"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 3283,
+  "text": "تعویض خمیر حرارتی و سرویس فن",
+  "kind": "user",
+  "reason": "unsure"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 3283,
+  "text": "ارتقای رم",
+  "kind": "user",
+  "reason": "unsure"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 3283,
+  "text": "تعمیر مادربرد و مدار تغذیه",
+  "kind": "user",
+  "reason": "unsure"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 3283,
+  "text": "کار دیگر",
+  "kind": "user",
+  "reason": "unsure"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 3285,
+  "text": "دستگاه: ${…}",
+  "kind": "user",
+  "reason": "unsure"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 3285,
+  "text": "توضیح: ${…}",
+  "kind": "user",
+  "reason": "unsure"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 3291,
+  "text": "، ",
+  "kind": "user",
+  "reason": "unsure"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 3312,
+  "text": "${…} مورد",
+  "kind": "user",
+  "reason": "DOM text/markup or attribute"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 3313,
+  "text": "${…} — زمان پیشنهادی",
+  "kind": "user",
+  "reason": "DOM text/markup or attribute"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 3315,
+  "text": "کارشناس برای قطعی کردن زمان و نشانی با تو تماس می‌گیرد.",
+  "kind": "user",
+  "reason": "unsure"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 3316,
+  "text": "کارشناس برای قطعی کردن زمان با تو تماس می‌گیرد؛ تا آن موقع لطفاً به دفتر نیا.",
+  "kind": "user",
+  "reason": "unsure"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 3320,
+  "text": "درخواستت ثبت شد ✓",
+  "kind": "user",
+  "reason": "toast/notice text"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 3354,
+  "text": "کلید پذیرفته نشد",
+  "kind": "user",
+  "reason": "DOM text/markup or attribute"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 3357,
+  "text": "سرویس در دسترس نیست",
+  "kind": "user",
+  "reason": "DOM text/markup or attribute"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 3360,
+  "text": "کلید فعال است: ${…} (تا بستن صفحه)",
+  "kind": "user",
+  "reason": "DOM text/markup or attribute"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 3363,
+  "text": "کلید قدیمی ذخیره‌شده استفاده نمی‌شود",
+  "kind": "user",
+  "reason": "DOM text/markup or attribute"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 3366,
+  "text": "راهنمای خود سایت فعال است",
+  "kind": "user",
+  "reason": "DOM text/markup or attribute"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 3398,
+  "text": "نشانی سرویس باید با https:// شروع شود.",
+  "kind": "user",
+  "reason": "toast/notice text"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 3399,
+  "text": "نام مدل را بنویس.",
+  "kind": "user",
+  "reason": "toast/notice text"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 3408,
+  "text": "کلید ذخیره شد؛ با بستن یا بارگذاری دوبارهٔ صفحه پاک می‌شود.",
+  "kind": "user",
+  "reason": "toast/notice text"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 3410,
+  "text": "کلید پاک شد. کلید قدیمی هم استفاده نمی‌شود.",
+  "kind": "user",
+  "reason": "toast/notice text"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 3426,
+  "text": "کلید قدیمی پاک شد.",
+  "kind": "user",
+  "reason": "toast/notice text"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 3429,
+  "text": "کلید قدیمی پاک نشد؛ نگران نباش، سایت از آن استفاده نمی‌کند.",
+  "kind": "user",
+  "reason": "toast/notice text"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 3443,
+  "text": "کلیدها پاک شدند.",
+  "kind": "user",
+  "reason": "toast/notice text"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 3443,
+  "text": "کلید پاک شد. کلید قدیمی پاک نشد، ولی سایت از آن استفاده نمی‌کند.",
+  "kind": "user",
+  "reason": "toast/notice text"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 3501,
+  "text": "ثبت شد؛ منتظر کارشناس",
+  "kind": "user",
+  "reason": "unsure"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 3501,
+  "text": "کارشناس درخواستت را برداشت",
+  "kind": "user",
+  "reason": "unsure"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 3501,
+  "text": "در حال انجام",
+  "kind": "user",
+  "reason": "unsure"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 3502,
+  "text": "منتظر تو هستیم",
+  "kind": "user",
+  "reason": "unsure"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 3502,
+  "text": "به کارشناس ارشد سپرده شد",
+  "kind": "user",
+  "reason": "unsure"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 3503,
+  "text": "نوبت حضوری هماهنگ شد",
+  "kind": "user",
+  "reason": "unsure"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 3503,
+  "text": "تمام شد",
+  "kind": "user",
+  "reason": "unsure"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 3503,
+  "text": "لغو شد",
+  "kind": "user",
+  "reason": "unsure"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 3505,
+  "text": "آوردن دستگاه به دفتر",
+  "kind": "user",
+  "reason": "unsure"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 3505,
+  "text": "مراجعهٔ کارشناس",
+  "kind": "user",
+  "reason": "unsure"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 3517,
+  "text": "کد پیگیری را وارد کن.",
+  "kind": "user",
+  "reason": "toast/notice text"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 3521,
+  "text": "۴ رقم آخر موبایلت را وارد کن.",
+  "kind": "user",
+  "reason": "toast/notice text"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 3542,
+  "text": "الان نمی‌توانیم وضعیت را ببینیم؛ کمی بعد دوباره امتحان کن.",
+  "kind": "user",
+  "reason": "toast/notice text"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 3546,
+  "text": "درخواست ${…}",
+  "kind": "user",
+  "reason": "DOM text/markup or attribute"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 3551,
+  "text": "درخواستی پیدا نشد",
+  "kind": "user",
+  "reason": "DOM text/markup or attribute"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 3552,
+  "text": "با این کد و شماره درخواستی پیدا نکردیم؛ یک بار دیگر بررسی کن.",
+  "kind": "user",
+  "reason": "DOM text/markup or attribute"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 3570,
+  "text": "وضعیت درخواست ${…} ✓",
+  "kind": "user",
+  "reason": "toast/notice text"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 3601,
+  "text": "۵۵ ثانیه",
+  "kind": "user",
+  "reason": "DOM text/markup or attribute"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 3602,
+  "text": "۱۸.۵ ثانیه",
+  "kind": "user",
+  "reason": "DOM text/markup or attribute"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 3603,
+  "text": "۱۱۰ MB/s",
+  "kind": "user",
+  "reason": "DOM text/markup or attribute"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 3607,
+  "text": "مبنای مقایسه",
+  "kind": "user",
+  "reason": "DOM text/markup or attribute"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 3608,
+  "text": "مبنای مقایسه",
+  "kind": "user",
+  "reason": "DOM text/markup or attribute"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 3609,
+  "text": "مبنای مقایسه",
+  "kind": "user",
+  "reason": "DOM text/markup or attribute"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 3612,
+  "text": "۱۴ ثانیه",
+  "kind": "user",
+  "reason": "DOM text/markup or attribute"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 3613,
+  "text": "۴.۲ ثانیه",
+  "kind": "user",
+  "reason": "DOM text/markup or attribute"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 3614,
+  "text": "۵۵۰ MB/s",
+  "kind": "user",
+  "reason": "DOM text/markup or attribute"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 3618,
+  "text": "حدود ۴ برابر سریع‌تر از هارد معمولی",
+  "kind": "user",
+  "reason": "DOM text/markup or attribute"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 3619,
+  "text": "حدود ۴ برابر سریع‌تر",
+  "kind": "user",
+  "reason": "DOM text/markup or attribute"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 3620,
+  "text": "۵ برابر سریع‌تر",
+  "kind": "user",
+  "reason": "DOM text/markup or attribute"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 3623,
+  "text": "۷ ثانیه",
+  "kind": "user",
+  "reason": "DOM text/markup or attribute"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 3624,
+  "text": "۲.۴ ثانیه",
+  "kind": "user",
+  "reason": "DOM text/markup or attribute"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 3625,
+  "text": "۵,۰۰۰ MB/s",
+  "kind": "user",
+  "reason": "DOM text/markup or attribute"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 3629,
+  "text": "حدود ۸ برابر سریع‌تر از هارد معمولی",
+  "kind": "user",
+  "reason": "DOM text/markup or attribute"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 3630,
+  "text": "حدود ۸ برابر سریع‌تر",
+  "kind": "user",
+  "reason": "DOM text/markup or attribute"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 3631,
+  "text": "حدود ۴۵ برابر سریع‌تر",
+  "kind": "user",
+  "reason": "DOM text/markup or attribute"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 3648,
+  "text": "${…}٪",
+  "kind": "user",
+  "reason": "DOM text/markup or attribute"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 3651,
+  "text": "هارد مکانیکی احتمالاً سیستمت را کند کرده",
+  "kind": "user",
+  "reason": "unsure"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 3651,
+  "text": "با عوض کردن هارد مکانیکی با SSD، معمولاً بالا آمدن ویندوز و باز شدن برنامه‌ها خیلی سریع‌تر می‌شود.",
+  "kind": "user",
+  "reason": "unsure"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 3652,
+  "text": "رم کم احتمالاً سیستمت را کند کرده",
+  "kind": "user",
+  "reason": "unsure"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 3652,
+  "text": "با ۴ گیگابایت رم، باز بودن چند برنامه با هم سیستم را کند می‌کند؛ رم بیشتر معمولاً کمک می‌کند.",
+  "kind": "user",
+  "reason": "unsure"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 3653,
+  "text": "پردازندهٔ قدیمی احتمالاً سیستمت را کند کرده",
+  "kind": "user",
+  "reason": "unsure"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 3653,
+  "text": "پردازنده‌های نسل‌های قدیمی برای ویندوز و برنامه‌های جدید کند هستند؛ گاهی ارتقای پردازنده یا خود سیستم لازم است.",
+  "kind": "user",
+  "reason": "unsure"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 3654,
+  "text": "قطعه‌های سیستمت با هم هماهنگ‌اند",
+  "kind": "user",
+  "reason": "unsure"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 3654,
+  "text": "در این ترکیب، قطعهٔ مشخصی جلوی سرعت را نگرفته. اگر باز هم کندی داری، شاید مشکل نرم‌افزاری باشد؛ عیب‌یاب هوشمند را امتحان کن.",
+  "kind": "user",
+  "reason": "unsure"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 3659,
+  "text": "امتیاز تقریبی سیستم",
+  "kind": "user",
+  "reason": "DOM text/markup or attribute"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 3663,
+  "text": "ارتقای ضروری لازم نیست",
+  "kind": "user",
+  "reason": "unsure"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 3663,
+  "text": "اگر این قطعه را ارتقا بدهی، تقریباً:",
+  "kind": "user",
+  "reason": "unsure"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 3665,
+  "text": "${…}٪",
+  "kind": "user",
+  "reason": "unsure"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 3718,
+  "text": "[۰-۹]",
+  "kind": "internal",
+  "reason": "matching pattern (regex literal)"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 3718,
+  "text": "۰۱۲۳۴۵۶۷۸۹",
+  "kind": "internal",
+  "reason": "digit conversion table"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 3719,
+  "text": "[٠-٩]",
+  "kind": "internal",
+  "reason": "matching pattern (regex literal)"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 3719,
+  "text": "٠١٢٣٤٥٦٧٨٩",
+  "kind": "internal",
+  "reason": "digit conversion table"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 3737,
+  "text": "سایر / نمی‌دانم",
+  "kind": "user",
+  "reason": "unsure"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 3738,
+  "text": "سایر",
+  "kind": "user",
+  "reason": "unsure"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 3741,
+  "text": "تماس تلفنی",
+  "kind": "user",
+  "reason": "unsure"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 3744,
+  "text": "شماره موبایلت را درست وارد کن؛ ۱۱ رقم، مثلاً ۰۹۱۲XXXXXXX",
+  "kind": "user",
+  "reason": "toast/notice text"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 3749,
+  "text": "برای ثبت درخواست، تیک اجازهٔ اتصال را بزن.",
+  "kind": "user",
+  "reason": "toast/notice text"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 3753,
+  "text": "درسان‌دسک (DorsanDesk)",
+  "kind": "user",
+  "reason": "unsure"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 3754,
+  "text": "تماس تلفنی",
+  "kind": "user",
+  "reason": "unsure"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 3754,
+  "text": "واتساپ",
+  "kind": "user",
+  "reason": "unsure"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 3754,
+  "text": "تلگرام",
+  "kind": "user",
+  "reason": "unsure"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 3754,
+  "text": "بله",
+  "kind": "user",
+  "reason": "unsure"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 3775,
+  "text": "هر وقت کارشناسی آنلاین باشد، از راهی که انتخاب کردی با تو در ارتباط می‌شود. این کد را نگه دار.",
+  "kind": "user",
+  "reason": "DOM text/markup or attribute"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 3780,
+  "text": "وقتی کارشناس تماس گرفت، AnyDesk را از سایت رسمی‌اش نصب کن.",
+  "kind": "user",
+  "reason": "unsure"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 3781,
+  "text": "درسان‌دسک (DorsanDesk)",
+  "kind": "user",
+  "reason": "unsure"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 3781,
+  "text": "درسان‌دسک",
+  "kind": "user",
+  "reason": "unsure"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 3781,
+  "text": "وقتی کارشناس تماس گرفت، درسان‌دسک را از سایت رسمی‌اش نصب کن.",
+  "kind": "user",
+  "reason": "unsure"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 3787,
+  "text": "وقتی کارشناس تماس گرفت، برنامه‌ای را که می‌گوید از سایت رسمی‌اش نصب کن.",
+  "kind": "user",
+  "reason": "unsure"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 3789,
+  "text": "<a class=\"pp-dl\" href=\"${…}\" target=\"_blank\" rel=\"noopener noreferrer\">دانلود ${…}<span class=\"sr-only\"> (در صفحهٔ تازه باز می‌شود)</span></a>",
+  "kind": "user",
+  "reason": "DOM text/markup or attribute"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 3793,
+  "text": "درخواست پشتیبانی ریموت ${…}%0Aنام: ${…}%0Aموبایل: ${…}%0Aسیستم: ${…}%0Aمشکل: ${…} — ${…}%0Aابزار: ${…}",
+  "kind": "user",
+  "reason": "unsure"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 3796,
+  "text": "<a href=\"https://wa.me/${…}?text=${…}\" target=\"_blank\" rel=\"noopener noreferrer\" class=\"px-3.5 py-2 rounded-full bg-green-500/10 text-green-600 dark:text-green-400 text-[11px] font-bold hover:bg-green-500/20 transition\">ارسال همین درخواست در واتساپ</a>",
+  "kind": "user",
+  "reason": "DOM text/markup or attribute"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 3799,
+  "text": "<a href=\"https://t.me/${…}\" target=\"_blank\" rel=\"noopener noreferrer\" class=\"px-3.5 py-2 rounded-full bg-sky-500/10 text-sky-600 dark:text-sky-400 text-[11px] font-bold hover:bg-sky-500/20 transition\">ادامه در تلگرام</a>",
+  "kind": "user",
+  "reason": "DOM text/markup or attribute"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 3810,
+  "text": "درخواستت ثبت شد ✓",
+  "kind": "user",
+  "reason": "toast/notice text"
+ },
+ {
+  "file": "assets/js/site/app.js",
+  "line": 3966,
+  "text": "حداقل یک مورد را انتخاب کن.",
+  "kind": "user",
+  "reason": "toast/notice text"
+ },
+ {
+  "file": "assets/js/site/consent.js",
+  "line": 54,
+  "text": "این سایت فقط چیزهای ضروری (ورود به حساب و همین انتخاب) را در مرورگرت نگه می‌دارد. اگر اجازه بدهی، حالت نمایش (روشن یا تیره) را هم به‌خاطر می‌سپارد. طبق قانون حفاظت از داده‌های اروپا (GDPR) تا اجازه ندهی، چیز دیگری ذخیره نمی‌شود. ابزار آمار یا تبلیغات نداریم.",
+  "kind": "user",
+  "reason": "unsure"
+ },
+ {
+  "file": "assets/js/site/consent.js",
+  "line": 55,
+  "text": "پذیرش همه",
+  "kind": "user",
+  "reason": "unsure"
+ },
+ {
+  "file": "assets/js/site/consent.js",
+  "line": 55,
+  "text": "فقط ضروری",
+  "kind": "user",
+  "reason": "unsure"
+ },
+ {
+  "file": "assets/js/site/consent.js",
+  "line": 58,
+  "text": "این سایت چیزهای ضروری (ورود به حساب و همین انتخاب) و حالت نمایش (روشن یا تیره) را در مرورگرت نگه می‌دارد؛ می‌توانی به‌خاطر سپردن حالت نمایش را خاموش کنی. ما اطلاعات شخصی تو را نمی‌فروشیم و برای تبلیغات به اشتراک نمی‌گذاریم.",
+  "kind": "user",
+  "reason": "unsure"
+ },
+ {
+  "file": "assets/js/site/consent.js",
+  "line": 59,
+  "text": "باشه",
+  "kind": "user",
+  "reason": "unsure"
+ },
+ {
+  "file": "assets/js/site/consent.js",
+  "line": 59,
+  "text": "خاموش کردن",
+  "kind": "user",
+  "reason": "unsure"
+ },
+ {
+  "file": "assets/js/site/consent.js",
+  "line": 62,
+  "text": "این سایت فقط چیزهای ضروری (ورود به حساب و همین انتخاب) را در مرورگرت نگه می‌دارد. اگر اجازه بدهی، حالت نمایش (روشن یا تیره) را هم به‌خاطر می‌سپارد. ابزار آمار یا تبلیغات نداریم.",
+  "kind": "user",
+  "reason": "unsure"
+ },
+ {
+  "file": "assets/js/site/consent.js",
+  "line": 63,
+  "text": "پذیرش همه",
+  "kind": "user",
+  "reason": "unsure"
+ },
+ {
+  "file": "assets/js/site/consent.js",
+  "line": 63,
+  "text": "فقط ضروری",
+  "kind": "user",
+  "reason": "unsure"
+ },
+ {
+  "file": "assets/js/site/consent.js",
+  "line": 73,
+  "text": " مرورگرت علامت Global Privacy Control فرستاده است؛ به همین خاطر حالت نمایش ذخیره نمی‌شود مگر خودت بخواهی.",
+  "kind": "user",
+  "reason": "DOM text/markup or attribute"
+ },
+ {
+  "file": "assets/js/site/consent.js",
+  "line": 97,
+  "text": "انتخابت ذخیره شد.",
+  "kind": "user",
+  "reason": "toast/notice text"
+ },
+ {
+  "file": "assets/js/site/consent.js",
+  "line": 97,
+  "text": "فقط موارد ضروری ذخیره می‌شود.",
+  "kind": "user",
+  "reason": "toast/notice text"
+ }
+]

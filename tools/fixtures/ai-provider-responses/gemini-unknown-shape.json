@@ -1,0 +1,16 @@
+{
+  "provider": "gemini",
+  "status": 200,
+  "body": {
+    "candidates": [
+      {
+        "finishReason": "SAFETY"
+      }
+    ]
+  },
+  "expect": {
+    "kind": "technical",
+    "reason": "unknown_shape"
+  },
+  "basis": "native Gemini shape is not this endpoint's schema"
+}

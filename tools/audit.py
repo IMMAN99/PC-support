@@ -6,7 +6,7 @@ Renders the generated offline HTML in headless Chromium and prints a PASS/FAIL r
 Run from the repository root: python3 tools/audit.py
 Input/output paths are resolved relative to this script. Install development requirements and Chromium first; see README.md.
 """
-import asyncio, os, re, sys
+import asyncio, datetime, os, re, sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -30,6 +30,7 @@ def note(label, detail):
 # ---------- S5: mocked public API (the real one is tested in backend/test and tools/site_e2e.py) ----------
 API_BASE = "http://api.test"
 PORTAL = "http://portal.test"   # L: the login menu links to the portal; a trailing slash in the setting must be stripped
+LANG_Q = "?lang=fa"             # W2 task 16 (spec 5.6): portal links carry the shown language; these checks run in Persian
 PRIVACY_LINE = "اطلاعاتت فقط برای پیگیری همین درخواست استفاده می‌شود و ۱۲ ماه بعد از پایان کار پاک می‌شود."
 # B: the mock models the customer session itself (api.test is cross-origin, so no cookie flows there).
 # "customer" is the signed-in customer or None; the main page starts signed in so the older form checks keep
@@ -102,6 +103,357 @@ async def api_route(route):
         return await reply(200, {"code": body["code"], "type": r["type"], "status": r["status"],
                                  "publicNote": r["publicNote"], "appointment": r["appointment"]})
     return await reply(404, {"message": "NOT_FOUND"})
+
+
+# ======================================================================================================
+# W2 static checks: `python3 tools/audit.py --w2`. A separate branch of the CLI; the legacy run below is unchanged.
+# A precondition that is missing (en.js, the copy-status file, a token) is a FAIL, never a skip.
+# ======================================================================================================
+W2_EARLY_SCRIPTS = ("assets/js/ai/guide-knowledge.js", "assets/js/ai/local-guide.js", "assets/js/site/actions.js")
+W2_NON_KEY_JS = {"actions.js", "i18n.js"}          # the t() engine itself and the early dispatcher define no keys of their own
+W2_FA_BASELINE = ROOT / "tools/fixtures/w2_fa_baseline.json"
+W2_STATUS = ROOT / "tools/i18n_copy_status.json"
+W2_RESERVED = ROOT / "tools/i18n_reserved.txt"
+W2_EN, W2_FA = ROOT / "assets/i18n/en.js", ROOT / "assets/i18n/fa.js"
+W2_ARABIC = re.compile(r"[؀-ۿ]")
+
+
+def w2_read(p):
+    return Path(p).read_text(encoding="utf-8") if Path(p).exists() else None
+
+
+def w2_table(path):
+    """Evaluate a dictionary file (register('en'|'fa', {...})) in node with a fake window; returns {lang: {key: str}} or None."""
+    import json, subprocess
+    if not Path(path).exists():
+        return None
+    js = ("const vm=require('vm'),fs=require('fs');const out={};const w={PoshtibanI18n:{register:(l,t)=>{out[l]=Object.assign(out[l]||{},t)}}};"
+          "w.window=w;vm.runInNewContext(fs.readFileSync(process.argv[1],'utf8'),w,{timeout:5000});console.log(JSON.stringify(out));")
+    r = subprocess.run(["node", "-e", js, str(path)], capture_output=True, text=True)
+    return json.loads(r.stdout) if r.returncode == 0 and r.stdout.strip() else {"__error__": (r.stderr or "")[-300:]}
+
+
+def w2_used_keys():
+    """(static keys from data-i18n / data-i18n-attr, script keys from t('…')). data-i18n-attr is read as `attr:key` pairs split on ; or ,"""
+    html = w2_read(SOURCE_HTML) or ""
+    static = set(re.findall(r'data-i18n="([^"]+)"', html))
+    static.update({"meta.title", "meta.description"})   # <title> and the meta description: i18n.js applies these two keys itself (task 15)
+    for v in re.findall(r'data-i18n-attr="([^"]+)"', html):
+        static.update(p.split(":", 1)[1].strip() for p in re.split(r"[;,]", v) if ":" in p)
+    script = set()
+    for f in sorted((ROOT / "assets/js/site").glob("*.js")):
+        if f.name not in W2_NON_KEY_JS:
+            # t('…'), the guarded accessor T('…') and key references K('…') (resolved later with T, task 18)
+            script.update(re.findall(r"""(?<![\w$.])[tTK]\(\s*['"]([^'"]+)['"]""", f.read_text(encoding="utf-8")))
+    return static, script
+
+
+def w2_reserved():
+    t = w2_read(W2_RESERVED) or ""
+    return {ln.split()[0] for ln in t.splitlines() if ln.strip() and not ln.lstrip().startswith("#")}
+
+
+def w2_load_dicts():
+    en, fa = w2_table(W2_EN), w2_table(W2_FA)
+    if en is None:
+        return None, None, "assets/i18n/en.js does not exist yet"
+    for name, d in (("en.js", en), ("fa.js", fa)):
+        if d and "__error__" in d:
+            return None, None, f"{name} does not evaluate: {d['__error__']}"
+    return (en or {}).get("en", {}), (fa or {}).get("fa", {}), ""
+
+
+def w2_keys_both_directions():
+    en, fa, why = w2_load_dicts()
+    if why:
+        return False, why
+    static, script = w2_used_keys()
+    used = static | script
+    res = w2_reserved()
+    problems = []
+    for k in sorted(used - set(en)): problems.append(f"used but missing in en.js: {k}")
+    for k in sorted(script - set(fa)): problems.append(f"script key missing in fa.js: {k}")
+    for k in sorted(set(en) - used - set(fa) - res): problems.append(f"en.js key with no Persian source: {k}")
+    for k in sorted((set(en) | set(fa)) - used - res): problems.append(f"unused key not in i18n_reserved.txt: {k}")
+    for k in sorted(set(fa) - set(en) - res): problems.append(f"fa.js key missing in en.js: {k}")
+    return not problems, f"{len(used)} used keys, {len(en)} en, {len(fa)} fa; " + ("; ".join(problems[:8]) or "ok")
+
+
+def w2_placeholder_parity():
+    en, fa, why = w2_load_dicts()
+    if why:
+        return False, why
+    ph = lambda s: sorted(re.findall(r"\{(\w+)\}", s if isinstance(s, str) else ""))
+    bad = [k for k in en if k in fa and ph(en[k]) != ph(fa[k])]
+    return not bad, f"{len(en)} en keys; differing placeholder sets: {bad[:8] or 'none'}"
+
+
+def w2_status_load():
+    import json
+    t = w2_read(W2_STATUS)
+    return None if t is None else json.loads(t)
+
+
+def w2_status_en(st):
+    """i18n_copy_status.json layout (plan task 17): {"en": {key: "draft"|"approved"}, "fa_changes": {key: {"from": str|None, "to": str, "status": ...}}}"""
+    return (st or {}).get("en", {})
+
+
+def w2_status_fa_changes(st):
+    return (st or {}).get("fa_changes", {})
+
+
+def w2_status_selfcheck():
+    sample = {"en": {"hero.title": "draft", "nav.home": "approved"},
+              "fa_changes": {"hero.title": {"from": "قدیم", "to": "جدید", "status": "draft"}, "nav.new": {"from": None, "to": "تازه", "status": "approved"}}}
+    assert w2_status_en(sample) == sample["en"] and set(w2_status_fa_changes(sample)) == {"hero.title", "nav.new"}
+    ch = w2_status_fa_changes(sample).values()
+    assert {c["from"] for c in ch if c.get("from")} == {"قدیم"} and {c["to"] for c in ch if c.get("to")} == {"جدید", "تازه"}
+    assert w2_status_en({}) == {} and w2_status_fa_changes(None) == {}
+
+
+def w2_copy_status():
+    en, _fa, why = w2_load_dicts()
+    if why:
+        return False, why
+    st = w2_status_load()
+    if st is None:
+        return False, "tools/i18n_copy_status.json does not exist yet"
+    stat = w2_status_en(st)
+    missing = [k for k in en if k not in stat]
+    bad = [k for k in en if k in stat and stat[k] not in ("draft", "approved")]
+    return not missing and not bad, f"{len(en)} en keys; no status: {missing[:8] or 'none'}; invalid status: {bad[:8] or 'none'}"
+
+
+def w2_lum(h):
+    h = h.lstrip("#"); c = [int(h[i:i + 2], 16) / 255 for i in (0, 2, 4)]
+    c = [x / 12.92 if x <= 0.03928 else ((x + 0.055) / 1.055) ** 2.4 for x in c]
+    return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]
+
+
+def w2_ratio(a, b):
+    hi, lo = sorted((w2_lum(a), w2_lum(b)), reverse=True)
+    return (hi + 0.05) / (lo + 0.05)
+
+
+# (foreground token, background token or literal #hex, theme, ratio the spec prints, minimum or None = recorded only)
+W2_TOKEN_ROWS = [
+    # text, 4.5:1
+    *[("ink", b, "light", r, 4.5) for b, r in (("bg", 15.04), ("surface", 16.02), ("raised", 13.75))],
+    *[("muted", b, "light", r, 4.5) for b, r in (("bg", 8.34), ("surface", 8.89), ("raised", 7.63))],
+    ("placeholder", "surface", "light", 5.66, 4.5), ("placeholder", "bg", "light", 5.31, 4.5),
+    ("accent", "bg", "light", 4.86, 4.5), ("accent", "surface", "light", 5.18, 4.5),
+    ("orange-ink", "orange", "light", 5.64, 4.5),
+    ("ink", "peach", "light", 13.50, 4.5), ("ink", "blue", "light", 12.83, 4.5), ("ink", "green", "light", 14.04, 4.5),
+    *[("ink", b, "dark", r, 4.5) for b, r in (("bg", 17.30), ("surface", 15.04), ("raised", 12.67))],
+    ("muted", "surface", "dark", 11.82, 4.5), ("muted", "raised", "dark", 9.95, 4.5), ("muted", "online-tile", "dark", 10.01, 4.5),
+    ("placeholder", "surface", "dark", 8.28, 4.5), ("placeholder", "raised", "dark", 6.97, 4.5),
+    ("accent", "surface", "dark", 9.29, 4.5), ("accent", "bg", "dark", 10.68, 4.5),
+    # component boundary, 3:1 (orange vs light surfaces is recorded only: the label identifies the control)
+    *[("outline", b, "light", r, 3.0) for b, r in (("bg", 3.97), ("surface", 4.23), ("raised", 3.63))],
+    *[("outline", b, "dark", r, 3.0) for b, r in (("bg", 5.01), ("surface", 4.36), ("raised", 3.67))],
+    ("online", "surface", "light", 3.21, 3.0), ("online", "green", "light", 2.81, None), ("online-tile-dot", "green", "light", 4.35, 3.0),
+    ("online", "online-tile", "dark", 7.68, 3.0), ("online", "surface", "dark", 9.07, 3.0),
+    *[("orange", b, "light", r, None) for b, r in (("bg", 2.67), ("surface", 2.84), ("raised", 2.44), ("peach", 2.39), ("blue", 2.28), ("green", 2.49))],
+    ("orange", "bg", "dark", 6.49, 3.0), ("orange", "surface", "dark", 5.64, 3.0), ("orange", "raised", "dark", 4.75, 3.0),
+    # focus ring: the outer band is next to the surface (3:1); the inner band next to the component (per control, recorded here)
+    *[("ring-out", b, "light", r, 3.0) for b, r in (("bg", 15.04), ("surface", 16.02), ("raised", 13.75), ("orange", 5.64),
+                                                    ("green", 14.04), ("peach", 13.50), ("blue", 12.83))],
+    ("ring-in", "ink", "light", 16.02, 3.0), ("ring-in", "orange", "light", 2.84, None),
+    *[("ring-out", b, "dark", r, 3.0) for b, r in (("bg", 10.68), ("surface", 9.29), ("raised", 7.83), ("online-tile", 7.87), ("#05080F", 11.62))],
+    ("ring-out", "orange", "dark", 1.65, None), ("ring-in", "orange", "dark", 6.49, 3.0),
+    # band to band, 9:1
+    ("ring-in", "ring-out", "light", 16.02, 9.0), ("ring-in", "ring-out", "dark", 10.68, 9.0),
+]
+# token values the spec's §3 table fixes (light, dark); None = not fixed by the spec
+W2_TOKEN_VALUES = {
+    "bg": ("F5F8FC", "0B1424"), "surface": ("FFFFFF", "13213C"), "raised": ("E9EEF6", "1C2E50"), "ink": ("13213C", "F5F8FC"),
+    "muted": ("3C4A66", "D5DEEC"), "placeholder": ("5A6785", "A9BCD6"), "outline": ("6B7C99", "7186AD"), "edge": ("C9D6EA", "2A3B5C"),
+    "ring-in": ("FFFFFF", "0B1424"), "ring-out": ("13213C", "FFB48F"), "orange": ("FF6B2C", "FF6B2C"), "orange-ink": ("13213C", "13213C"),
+    "accent": ("C2410C", "FFB48F"), "online": ("1FA463", "3DDC97"), "online-tile": (None, "10342A"), "online-tile-dot": ("15804C", None),
+    "peach": ("FFE7DA", None), "blue": ("DCE7F7", None), "green": ("E3F4EA", None),
+}
+
+
+def w2_css_tokens():
+    css = (ROOT / "assets/site.css").read_text(encoding="utf-8")
+    def block(sel):
+        m = re.search(re.escape(sel) + r"\s*\{([^}]*)\}", css)
+        return dict(re.findall(r"--([\w-]+)\s*:\s*(#[0-9A-Fa-f]{6})\b", m.group(1))) if m else {}
+    light = block(":root")
+    return light, {**light, **block("html.dark")}
+
+
+def w2_contrast_tokens():
+    light, dark = w2_css_tokens()
+    th = {"light": light, "dark": dark}
+    bad = []
+    for name, (lv, dv) in W2_TOKEN_VALUES.items():
+        for theme, want in (("light", lv), ("dark", dv)):
+            if want and th[theme].get(name, "").lstrip("#").upper() != want:
+                bad.append(f"{theme} --{name} = {th[theme].get(name, 'MISSING')} (spec #{want})")
+    value_bad = len(bad)
+    for fg, bg, theme, expect, minimum in W2_TOKEN_ROWS:
+        t = th[theme]
+        a, b = t.get(fg), (bg if bg.startswith("#") else t.get(bg))
+        if not a or not b:
+            bad.append(f"{theme} {fg} on {bg}: token missing"); continue
+        r = w2_ratio(a, b)
+        if abs(r - expect) > 0.011 or (minimum is not None and r < minimum):
+            bad.append(f"{theme} {fg} on {bg}: {r:.2f} (spec {expect}, min {minimum})")
+    return not bad, f"{value_bad} token values off, {len(bad) - value_bad} of {len(W2_TOKEN_ROWS)} ratio rows off; " + "; ".join(bad[:6])
+
+
+def w2_js_strings(path):
+    """Persian string literals (strings/templates/regex skipped like the task 1 inventory); returns [text]."""
+    src = Path(path).read_text(encoding="utf-8")
+    out, i, n = [], 0, len(src)
+    def tpl(i):
+        j, st = i, []
+        while j < n:
+            c = src[j]
+            if c == "\\": st.append(src[j:j + 2]); j += 2; continue
+            if c == "`": return j + 1, "".join(st)
+            if c == "$" and src[j + 1:j + 2] == "{":
+                j = code(j + 2, True); st.append("${…}"); continue
+            st.append(c); j += 1
+        return j, "".join(st)
+    prev = ["("]
+    def code(i, close=False):
+        depth = 0
+        while i < n:
+            c, nx = src[i], src[i + 1:i + 2]
+            if c == "/" and nx == "/":
+                k = src.find("\n", i); i = n if k < 0 else k; continue
+            if c == "/" and nx == "*":
+                k = src.find("*/", i + 2); i = n if k < 0 else k + 2; continue
+            if c in "'\"":
+                j = i + 1
+                while j < n and src[j] != c and src[j] != "\n": j += 2 if src[j] == "\\" else 1
+                if W2_ARABIC.search(src[i + 1:j]): out.append(src[i + 1:j])
+                i = j + 1; prev[0] = "a"; continue
+            if c == "`":
+                j, st = tpl(i + 1)
+                if W2_ARABIC.search(st): out.append(st)
+                i = j; prev[0] = "a"; continue
+            if c == "/":
+                if prev[0] in "(,=:[!&|?{};+-*%<>~^R":
+                    j, incls = i + 1, False
+                    while j < n and src[j] != "\n":
+                        if src[j] == "\\": j += 2; continue
+                        if src[j] == "[": incls = True
+                        elif src[j] == "]": incls = False
+                        elif src[j] == "/" and not incls: break
+                        j += 1
+                    j += 1
+                    while j < n and src[j].isalpha(): j += 1
+                    i = j; prev[0] = "a"; continue
+                prev[0] = "/"; i += 1; continue
+            if close and c == "{": depth += 1
+            if close and c == "}":
+                if depth == 0: return i + 1
+                depth -= 1
+            if not c.isspace():
+                if c.isalpha() or c in "_$":
+                    k = i
+                    while k < n and (src[k].isalnum() or src[k] in "_$"): k += 1
+                    prev[0] = "R" if src[i:k] in ("return", "typeof", "case", "in", "of", "void", "throw", "delete", "new") else "a"; i = k; continue
+                prev[0] = c
+            i += 1
+        return i
+    code(0)
+    return out
+
+
+def w2_rendered_persian_html():
+    """Leaf text and text attributes of the Persian page at 1280 px, light, 2 s after load (the task 1 method; selectors dropped)."""
+    import functools, http.server, threading, urllib.parse
+    from playwright.sync_api import sync_playwright
+    class H(http.server.SimpleHTTPRequestHandler):
+        def log_message(self, *a): pass
+        def do_GET(self):
+            return self.send_error(404) if self.path.startswith("/api/") else super().do_GET()
+    srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(H, directory=str(ROOT)))
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    stub = "var l=document.createElement('link');l.rel='stylesheet';l.href='/assets/tailwind-frozen.css';document.head.appendChild(l);"
+    js = r"""() => { const AR=/[؀-ۿ]/, out=[];
+      for (const el of document.body.querySelectorAll('*')) {
+        if (['SCRIPT','STYLE','NOSCRIPT','TEMPLATE'].includes(el.tagName)) continue;
+        const own=[...el.childNodes].filter(n=>n.nodeType===3).map(n=>n.textContent.replace(/\s+/g,' ').trim()).join(' ').trim();
+        if (own&&AR.test(own)) out.push(own);
+        for (const a of ['placeholder','aria-label','title','alt','value']) { const v=el.getAttribute(a);
+          if (v&&AR.test(v)&&(a!=='value'||el.tagName==='OPTION'||el.tagName==='BUTTON')) out.push(v.trim()); } }
+      return out; }"""
+    try:
+        with sync_playwright() as p:
+            b = p.chromium.launch(); ctx = b.new_context(viewport={"width": 1280, "height": 900}, locale="fa-IR", timezone_id="Asia/Tehran")
+            ctx.route("https://cdn.tailwindcss.com/**", lambda r: r.fulfill(status=200, content_type="application/javascript", body=stub))
+            ctx.route(lambda u: not u.startswith("http://127.0.0.1") and not u.startswith("data:"), lambda r: r.abort())
+            pg = ctx.new_page(); pg.clock.set_fixed_time(datetime.datetime(2026, 11, 7, 7, 30, tzinfo=datetime.timezone.utc))   # Saturday 11:00 Tehran (spec 19): the status texts depend on the clock
+            pg.goto(f"http://127.0.0.1:{srv.server_address[1]}/" + urllib.parse.quote(SOURCE_HTML.name), wait_until="load")
+            pg.wait_for_timeout(2000); texts = pg.evaluate(js); b.close()
+    finally:
+        srv.shutdown()
+    return texts
+
+
+def w2_fa_unchanged():
+    import json
+    from collections import Counter
+    base = json.loads(W2_FA_BASELINE.read_text(encoding="utf-8"))
+    st = w2_status_load() or {}
+    changes = list(w2_status_fa_changes(st).values())
+    allow_from = {c["from"] for c in changes if c.get("from")}; allow_to = {c["to"] for c in changes if c.get("to")}
+    cur_html = Counter(w2_rendered_persian_html()); base_html = Counter(e["text"] for e in base["html"])
+    gone = [t for t in base_html if cur_html[t] < base_html[t] and t not in allow_from]
+    new = [t for t in cur_html if cur_html[t] > base_html[t] and t not in allow_to]
+    # script strings moved to fa.js (task 18) must still exist somewhere in the Persian sources. A moved string changes form: a
+    # template's ${…} becomes a {name} placeholder, pieces joined with + become one value and markup stays in the script. So every
+    # Persian run of a baseline string (split at ${…}, {name} and tags; quotes, backslashes and backticks ignored) must still appear.
+    cur_js = []
+    for f in [ROOT / "assets/js/site/app.js", ROOT / "assets/js/site/consent.js", W2_FA]:
+        if f.exists(): cur_js.extend(w2_js_strings(f))
+    norm = lambda t: re.sub(r"[\\`'\"]", "", t)
+    corpus = norm("\n".join(cur_js))
+    runs = lambda t: [r.strip() for r in re.split(r"\$\{…\}|\{\w+\}|<[^>]*>", norm(t)) if W2_ARABIC.search(r)]
+    base_js = {e["text"] for e in base["scripts"]}
+    gone_js = [t for t in base_js if t not in allow_from and any(r not in corpus for r in runs(t))]
+    return not (gone or new or gone_js), (f"html {sum(base_html.values())} baseline texts; changed/removed {len(gone)}, new {len(new)}; "
+        f"script strings {len(base_js)}, missing {len(gone_js)}. e.g. {(gone + new + gone_js)[:3]}")
+
+
+def w2_fixtures_not_referenced():
+    refs = [f.name for f in [SOURCE_HTML, *SITE_JS, *(ROOT / "assets/js/ai").glob("*.js")] if "tools/fixtures" in f.read_text(encoding="utf-8")]
+    return not refs, f"files referencing tools/fixtures/: {refs or 'none'}"
+
+
+def w2_no_t_in_early_scripts():
+    bad = []
+    for rel in W2_EARLY_SCRIPTS:
+        src = re.sub(r"/\*.*?\*/|//[^\n]*", "", (ROOT / rel).read_text(encoding="utf-8"), flags=re.S)
+        if re.search(r"(?<![\w$])t\(|PoshtibanI18n|__t\b", src):
+            bad.append(rel)
+    return not bad, f"early scripts calling t() or the guarded accessor: {bad or 'none'}"
+
+
+def w2_main():
+    w2_status_selfcheck(); print("  selfcheck ok: i18n_copy_status.json layout")
+    checks = [w2_keys_both_directions, w2_placeholder_parity, w2_copy_status, w2_contrast_tokens, w2_fa_unchanged,
+              w2_fixtures_not_referenced, w2_no_t_in_early_scripts]
+    passed = failed = 0
+    for fn in checks:
+        try:
+            ok_, detail = fn()
+        except Exception as e:                 # a crashing check is a failing check
+            ok_, detail = False, f"check crashed: {type(e).__name__}: {e}"
+        passed += ok_; failed += not ok_
+        print(f"  {'PASS' if ok_ else 'FAIL'}  {fn.__name__} - {detail}")
+    print(f"W2 CHECK: {passed} passed, {failed} failed")
+    return 1 if failed else 0
+
+
+if "--w2" in sys.argv[1:]:
+    sys.exit(w2_main())
 
 
 async def main():
@@ -1879,14 +2231,19 @@ async def main():
         check((not rm["js"]) and rm["op"] > 0.9, "D-02ب  کاهش حرکت: هیچ محتوایی پنهان نمی‌شود", f"{rm}")
 
         # D-09 — every presence dot follows the same state (green / red / grey).
+        DOT_IDS = ['shopHoursStatusDot', 'stripPresenceDot', 'drawerPresenceDot', 'footerPresenceDot']
         dots = await pg.evaluate("""() => {
             const ids = ['shopHoursStatusDot', 'stripPresenceDot', 'drawerPresenceDot', 'footerPresenceDot'];
             const snap = () => ids.map(id => { const e = document.getElementById(id); return [e.dataset.state, getComputedStyle(e).backgroundColor]; });
             setPresenceOnline(0); const off = snap(); setPresenceOnline(2); const on = snap(); setPresenceOnline(null); const unk = snap();
-            return { off, on, unk };
+            const probe = document.createElement('i'); probe.style.background = 'var(--online-tile-dot)'; document.body.append(probe);
+            const tileDot = getComputedStyle(probe).backgroundColor; probe.remove();
+            return { off, on, unk, tileDot };
         }""")
+        # C9 (owner, 2026-11-05): the dot on the green status tile uses --online-tile-dot (#15804C in light) for 3:1 contrast.
+        on_ok = lambda i, c: c == (dots["tileDot"] if DOT_IDS[i] == "stripPresenceDot" else "rgb(61, 220, 151)")
         check(all(s == "offline" and c == "rgb(229, 72, 77)" for s, c in dots["off"])
-              and all(s == "online" and c == "rgb(61, 220, 151)" for s, c in dots["on"])
+              and all(s == "online" and on_ok(i, c) for i, (s, c) in enumerate(dots["on"]))
               and all(s == "unknown" and c == "rgb(154, 166, 188)" for s, c in dots["unk"]),
               "D-09  همهٔ نقطه‌های وضعیت (هدر، نوار وضعیت، منو، فوتر) هماهنگ‌اند: سبز، قرمز، خاکستری", f"{dots}")
         src_dots = source_text()
@@ -1947,15 +2304,18 @@ async def main():
             inp = pg.locator("#aiProblemInput")
             await inp.focus(); await pg.keyboard.press("Tab"); await pg.keyboard.press("Shift+Tab")
             bounds[theme] = await pg.evaluate("""cal => { const css = e => getComputedStyle(e), i = document.getElementById('aiProblemInput'), d = document.getElementById('dropZoneArea');
-                return { cal, input: [css(i).borderTopWidth, css(i).borderTopStyle], outline: [css(i).outlineWidth, css(i).outlineStyle, css(i).outlineColor],
+                return { cal, input: [css(i).borderTopWidth, css(i).borderTopStyle], outline: [css(i).outlineWidth, css(i).outlineStyle, css(i).outlineColor], off: css(i).outlineOffset, shadow: css(i).boxShadow,
                          fv: i.matches(':focus-visible'), drop: [css(d).borderTopWidth, css(d).borderTopStyle],
                          sections: [...document.querySelectorAll('#main > section')].map(s => css(s).borderTopWidth) }; }""", cal_div)
             await pg.evaluate("document.getElementById('aiProblemInput').blur()")
         await pg.evaluate("setThemeMode('auto')")
         check(all(v["cal"] == ["1px", "solid"] and v["input"] == ["1px", "solid"] and v["fv"] and v["outline"][:2] == ["2px", "solid"]
                   and v["drop"] == ["2px", "dashed"] and set(v["sections"]) == {"0px"} for v in bounds.values())
-              and "194, 65, 12" in bounds["light"]["outline"][2] and "255, 138, 85" in bounds["dark"]["outline"][2],
-              "S4-07  خط تقویم، کادر ورودی، حلقهٔ فوکوس (نارنجی تیره/روشن) و کادر dashed بارگذاری در هر دو تم حفظ‌اند؛ سکشن‌ها بدون خط",
+              and all(v["off"] == "2px" for v in bounds.values())
+              and "19, 33, 60" in bounds["light"]["outline"][2] and "255, 180, 143" in bounds["dark"]["outline"][2]
+              and "255, 255, 255" in bounds["light"]["shadow"] and "11, 20, 36" in bounds["dark"]["shadow"]
+              and all("2px" in v["shadow"] for v in bounds.values()),
+              "S4-07  خط تقویم، کادر ورودی، حلقهٔ فوکوس دو‌رنگ (بیرونی ۲px ring-out، درونی ۲px ring-in، فاصلهٔ ۲px) و کادر dashed بارگذاری در هر دو تم حفظ‌اند؛ سکشن‌ها بدون خط",
               f"{bounds}")
 
 
@@ -3415,7 +3775,7 @@ async def main():
                     if r["over"] > 1 or r["doc"] > 1 or r["clipped"] or r["w"] < 44 or r["h"] < 44 or not r["name"] or (w > 1100 and not r["label"]):
                         fit.append(f"{'in' if cust else 'out'}/{w}: {r}")
                 await c.close()
-            want = [(t, PORTAL + h) for t, h in LOGIN_ITEMS]
+            want = [(t, PORTAL + h + LANG_Q) for t, h in LOGIN_ITEMS]
             ok_ = (not fit and s0["btnVisible"] and s0["text"] == "ورود" and s0["name"] == "ورود" and s0["exp"] == "false" and s0["ctl"] == "loginMenu" and not s0["shown"]
                    and s1["exp"] == "true" and s1["shown"] and s1["menuName"] == "ورود" and [tuple(i) for i in items] == want
                    and len(boxes) == 3 and all(w >= 44 and h >= 44 for _, w, h in boxes)
@@ -3435,7 +3795,7 @@ async def main():
                 side = await lp.evaluate("document.documentElement.scrollWidth - document.documentElement.clientWidth")
                 res[w] = (rows, boxes, wrap, side)
                 await c.close()
-            want = [(t, PORTAL + h) for t, h in LOGIN_ITEMS]
+            want = [(t, PORTAL + h + LANG_Q) for t, h in LOGIN_ITEMS]
             ok_ = all([tuple(r) for r in rows] == want and len(boxes) == 3 and all(h >= 44 for _, _, h in boxes) and wrap == 0 and side <= 0
                       for rows, boxes, wrap, side in res.values())
             return ok_, f"{res}"
@@ -3443,8 +3803,8 @@ async def main():
 
         async def l03():
             out = {}
-            PANEL = [("پنل من", PORTAL + "/customer")]
-            JOIN = [("همکاری با ما", PORTAL + "/signup")]
+            PANEL = [("پنل من", PORTAL + "/customer" + LANG_Q)]
+            JOIN = [("همکاری با ما", PORTAL + "/signup" + LANG_Q)]
             async def sign_out(page):
                 await page.evaluate("openRemoteModal()")
                 await page.click("#remoteCustomerLine button")
@@ -3471,9 +3831,9 @@ async def main():
             await lp.click("#mobileMenuBtn")
             m2 = [tuple(r) for r in await lp.evaluate(SHOW_L, [LOGIN_TEXTS, '#mobileDrawer'])]
             await c.close()
-            ok_ = (d1 == ["پنل من", PORTAL + "/customer"] and d2 == "ورود" and d3 == "پنل من"
+            ok_ = (d1 == ["پنل من", PORTAL + "/customer" + LANG_Q] and d2 == "ورود" and d3 == "پنل من"
                    and sorted(m1) == sorted(PANEL + JOIN)
-                   and sorted(m2) == sorted([("ورود مشتری", PORTAL + "/customer/signin"), ("ورود کارشناس", PORTAL + "/signin")] + JOIN))
+                   and sorted(m2) == sorted([("ورود مشتری", PORTAL + "/customer/signin" + LANG_Q), ("ورود کارشناس", PORTAL + "/signin" + LANG_Q)] + JOIN))
             return ok_, f"desktop signed-in={d1} after-logout={d2} after-code={d3} · phone signed-in={m1} after-logout={m2}"
         await l_check("L-03  مشتری واردشده (بدون نام): دکمهٔ هدر «پنل من» و پیوند منو → /customer؛ منوی گوشی «پنل من» و «همکاری با ما» بدون دو ردیف ورود؛ بعد از «خروج» برمی‌گردد به «ورود»؛ بعد از ورود با پنجرهٔ کد دوباره «پنل من»", l03)
 
@@ -3521,7 +3881,7 @@ async def main():
                 ratios += await lp.evaluate(CONTRAST_L, LOGIN_SELS)
                 await c.close()
                 res[scheme] = (foot, fb, ratios)
-            ok_ = all([tuple(f) for f in foot] == [("همکاری با ما", PORTAL + "/signup")] and len(fb) == 1 and fb[0][2] >= 44
+            ok_ = all([tuple(f) for f in foot] == [("همکاری با ما", PORTAL + "/signup" + LANG_Q)] and len(fb) == 1 and fb[0][2] >= 44
                       and len(ratios) >= 14 and all(r >= 4.5 for _, r in ratios) for foot, fb, ratios in res.values())
             return ok_, f"footer={[r[0] for r in res.values()][0]} min={ {k: min(r for _, r in v[2]) for k, v in res.items()} } n={ {k: len(v[2]) for k, v in res.items()} }"
         await l_check("L-05  پایین صفحه «همکاری با ما» → /signup (۴۴px)؛ تضاد همهٔ موارد تازه (هدر، منو، ردیف‌های گوشی، «پنل من»، پایین صفحه) ≥ ۴٫۵:۱ در تم روشن و تیره", l05)
@@ -3563,7 +3923,7 @@ async def main():
             await lp.click("#menuSignOut")
             await wait_js(lp, BTN_LBL + " === 'ورود'")
             so = await lp.evaluate(N_STATE)
-            want = [("پنل من", "A", PORTAL + "/customer"), ("خروج", "BUTTON", None)]
+            want = [("پنل من", "A", PORTAL + "/customer" + LANG_Q), ("خروج", "BUTTON", None)]
             ok_ = (s0["text"] == NAME_N and s0["name"] == NAME_N and not s0["shown"] and s0["exp"] == "false"
                    and sh["shown"] and sh["exp"] == "true" and [tuple(i) for i in ih] == want
                    and still and not gone and kept
@@ -3582,7 +3942,7 @@ async def main():
                 await lp.hover("#loginBtn")
                 res[tag] = (await lp.evaluate(N_STATE), await lp.evaluate(MENU_ITEMS))
                 await c.close()
-            want = [("پنل من", "A", PORTAL + "/customer"), ("خروج", "BUTTON", None)]
+            want = [("پنل من", "A", PORTAL + "/customer" + LANG_Q), ("خروج", "BUTTON", None)]
             ok_ = all(s["text"] == "پنل من" and s["name"] == "پنل من" and s["shown"] and [tuple(i) for i in it] == want for s, it in res.values())
             return ok_, f"{ {k: (v[0]['text'], v[0]['name']) for k, v in res.items()} }"
         await l_check("N-02  نام خالی یا برابر شمارهٔ مشتری (نام موقت سرور): برچسب و نام دکمه «پنل من» است و منو همان دو گزینه", n02)
@@ -3615,10 +3975,10 @@ async def main():
             await lp.click("#loginBtn")
             items_back = [(t, h) for t, _, h in await lp.evaluate(MENU_ITEMS)]
             await c.close()
-            want_out = [(t, PORTAL + h) for t, h in LOGIN_ITEMS]
+            want_out = [(t, PORTAL + h + LANG_Q) for t, h in LOGIN_ITEMS]
             ok_ = (out1["text"] == "ورود" and out1["name"] == "ورود" and items_out == want_out
                    and s_in["text"] == "سارا احمدی" and s_in["name"] == "سارا احمدی"
-                   and items_in == [("پنل من", PORTAL + "/customer"), ("خروج", None)]
+                   and items_in == [("پنل من", PORTAL + "/customer" + LANG_Q), ("خروج", None)]
                    and s_back["text"] == "ورود" and items_back == want_out and API["customer"] is None)
             return ok_, f"signed-out={out1['text']}/{items_out} code-sign-in={s_in['text']}/{items_in} after-logout={s_back['text']}/{items_back}"
         await l_check("N-03  خروج و ورود با پنجرهٔ کد: برچسب نام ← «ورود» ← نام تازه ← «ورود»، و گزینه‌های منو هر بار عوض می‌شود", n03)
@@ -3644,7 +4004,7 @@ async def main():
                     res["after"] = after
                 await c.close()
             ok_ = all(res[w][0] == ["drawerName", "drawerPanel", "drawerSignOut", "drawerJoin"] and res[w][1][0] == nm and res[w][1][1] == "DIV" and not res[w][1][2]
-                      and res[w][1][3] <= res[w][1][4] and sorted(res[w][2]) == sorted([("پنل من", PORTAL + "/customer"), ("خروج", None), ("همکاری با ما", PORTAL + "/signup")])
+                      and res[w][1][3] <= res[w][1][4] and sorted(res[w][2]) == sorted([("پنل من", PORTAL + "/customer" + LANG_Q), ("خروج", None), ("همکاری با ما", PORTAL + "/signup" + LANG_Q)])
                       and len(res[w][3]) == 3 and all(h >= 44 for _, _, h in res[w][3]) and res[w][4] <= 0 and res[w][5] <= 0
                       for w, nm in ((390, NAME_N), (320, LONG_N))) and sorted(res["after"]) == sorted(["ورود مشتری", "ورود کارشناس", "همکاری با ما"])
             # desktop header: a long name is cut with an ellipsis and never widens the bar; icon-only widths get the name as the accessible name
@@ -3686,7 +4046,7 @@ async def main():
                 hv_gone = not (await lp.evaluate(N_STATE))["shown"]
                 await c.close()
                 res[scheme] = (lbl["text"], html_, dn, ratios, hv, hv_gone)
-            want = [(t, PORTAL + h) for t, h in LOGIN_ITEMS]
+            want = [(t, PORTAL + h + LANG_Q) for t, h in LOGIN_ITEMS]
             ok_ = all(r[0] == "<b>x</b>" and r[1] == 0 and r[2] == ["<b>x</b>", 0] and len(r[3]) >= 6 and all(x >= 4.5 for _, x in r[3])
                       and r[4] == want and r[5] for r in res.values())
             return ok_, f"{ {k: (v[0], v[1], v[2], min(x for _, x in v[3]), len(v[3]), v[5]) for k, v in res.items()} }"
@@ -4044,6 +4404,7 @@ async def main():
             await pw.click(f"#aiChatHistoryContainer > :last-child [data-ai-copy]")
             await pw.wait_for_timeout(200)
             clip = await pw.evaluate("navigator.clipboard.readText()")
+            await pw.evaluate("toggleAiDrawer(false)")   # task 13: the main tool is inert under the open drawer (owner approved 2026-11-12)
             await pw.evaluate(MAIN_ASK, "my laptop won't charge")
             await pw.click("#aiReportActions [data-ai-copy]"); await pw.wait_for_timeout(200)
             clip_en = await pw.evaluate("navigator.clipboard.readText()")
@@ -4067,7 +4428,7 @@ async def main():
             await pw.click("#aiChatHistoryContainer > :last-child [data-ai-handoff]")
             await pw.wait_for_timeout(300)
             r = await pw.evaluate("""() => ({ open: !document.getElementById('remoteModal').classList.contains('hidden'),
-                drawerClosed: document.getElementById('aiChatDrawer').classList.contains('hidden') || document.getElementById('aiChatDrawer').classList.contains('translate-x-full'),
+                drawerClosed: document.getElementById('aiChatDrawer').classList.contains('hidden') || document.getElementById('aiChatDrawer').classList.contains('pp-drawer-closed'),
                 value: document.getElementById('remoteProblemInput').value, label: document.querySelector('#aiChatHistoryContainer > :last-child [data-ai-handoff]').textContent.trim() })""")
             title = await pw.evaluate(f"({KB_TITLE})('hw.charging', 'fa')")
             await c.close()
@@ -4107,22 +4468,31 @@ async def main():
         WRONG_LANG = "Your laptop is probably not charging because the adapter or the battery is worn out. Try another charger first, then check the battery health."
         REFUSED_TOAST = "جواب سرویس هوش مصنوعی قابل استفاده نبود؛ راهنمای داخلی جواب داد."
 
+        SAFETY_FA = "این پاسخ به دلایل ایمنی نمایش داده نشد"   # fa ai.safety.text, the start of it
+
         async def ai2_12():
             c, pw = await w_page({"phone": "09121234567", "name": ""})
             await pw.evaluate(AI_FAKE)
             r = {}
             for k, reply in (("lang", WRONG_LANG), ("secret", "برای بررسی، رمز ویندوزت را بفرست تا کمکت کنم.")):
-                await pw.evaluate("t => { __ai.reply = __ok(t); __set('openai', 'K'); __toasts.length = 0; }", reply)
+                await pw.evaluate("t => { __ai.reply = __ok(t); __set('openai', 'K'); __toasts.length = 0; __ai.calls.length = 0; }", reply)
                 m = await pw.evaluate(MAIN_ASK, "لپ‌تاپم شارژ نمیشه")
+                n_main = await pw.evaluate("__ai.calls.length")
+                await pw.evaluate("__ai.calls.length = 0")
                 d = await pw.evaluate(DRAWER_ASK, "لپ‌تاپم شارژ نمیشه")
+                n_drawer = await pw.evaluate("__ai.calls.length")
                 r[k] = {"main": m["badge"], "mainText": m["text"][:40], "drawer": LOCAL_LABEL in d["text"], "leak": reply[:30] in m["text"] + d["text"],
-                        "toast": await pw.evaluate("__toasts.slice()"), "status": await pw.evaluate("__status()")}
+                        "safety": SAFETY_FA in m["text"] and SAFETY_FA in d["text"], "local": LOCAL_LABEL in m["text"] + d["text"],
+                        "calls": [n_main, n_drawer], "toast": await pw.evaluate("__toasts.slice()"), "status": await pw.evaluate("__status()")}
             title = await pw.evaluate(f"({KB_TITLE})('hw.charging', 'fa')")
             await c.close()
-            ok_ = all(v["main"] == LOCAL_LABEL and title in v["mainText"] and v["drawer"] and not v["leak"] and REFUSED_TOAST in v["toast"]
-                      and v["status"] == "کلید فعال است: OpenAI (تا بستن صفحه)" for v in r.values())
-            return ok_, f"{r}"
-        await b_check("AI2-12  جواب سرویس هوش مصنوعی به زبان اشتباه یا با درخواست رمز نشان داده نمی‌شود؛ راهنمای داخلی با برچسب خودش جواب می‌دهد و کلید «فعال» می‌ماند", ai2_12)
+            key_ok = all(v["status"] == "کلید فعال است: OpenAI (تا بستن صفحه)" for v in r.values())
+            # wrong language: the guide answers (as before). secret (W2 6.3, task 20): the safety message, no guide answer, one request per question, no leak
+            lang_ok = r["lang"]["main"] == LOCAL_LABEL and title in r["lang"]["mainText"] and r["lang"]["drawer"] and not r["lang"]["leak"] and REFUSED_TOAST in r["lang"]["toast"]
+            sec = r["secret"]
+            secret_ok = sec["safety"] and not sec["local"] and not sec["leak"] and sec["calls"] == [1, 1]
+            return lang_ok and secret_ok and key_ok, f"{r}"
+        await b_check("AI2-12  جواب سرویس هوش مصنوعی به زبان اشتباه نشان داده نمی‌شود و راهنمای داخلی با برچسب خودش جواب می‌دهد؛ جواب با درخواست رمز هم نشان داده نمی‌شود و فقط پیام ایمنی می‌آید؛ کلید «فعال» می‌ماند", ai2_12)
 
         async def ai2_13():
             c, pw = await w_page({"phone": "09121234567", "name": ""})

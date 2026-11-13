@@ -1,0 +1,4880 @@
+{
+ "commit": "6fd924c",
+ "html": [
+  {
+   "selector": "body > a",
+   "text": "پرش به محتوای اصلی"
+  },
+  {
+   "selector": "#mainHeader > div:nth-of-type(1) > a@aria-label",
+   "text": "پشتیبان پی‌سی — بالای صفحه"
+  },
+  {
+   "selector": "#mainHeader > div:nth-of-type(1) > a > span",
+   "text": "پشتیبان پی‌سی"
+  },
+  {
+   "selector": "#mainHeader > div:nth-of-type(1) > nav@aria-label",
+   "text": "اصلی"
+  },
+  {
+   "selector": "#mainHeader > div:nth-of-type(1) > nav > a:nth-of-type(1)",
+   "text": "عیب‌یاب هوشمند"
+  },
+  {
+   "selector": "#mainHeader > div:nth-of-type(1) > nav > a:nth-of-type(2)",
+   "text": "پشتیبانی ریموت"
+  },
+  {
+   "selector": "#mainHeader > div:nth-of-type(1) > nav > a:nth-of-type(3)",
+   "text": "تعمیر حضوری"
+  },
+  {
+   "selector": "#mainHeader > div:nth-of-type(1) > nav > a:nth-of-type(4)",
+   "text": "دفتر ما"
+  },
+  {
+   "selector": "#mainHeader > div:nth-of-type(1) > button:nth-of-type(1)@aria-label",
+   "text": "پیگیری درخواست"
+  },
+  {
+   "selector": "#mainHeader > div:nth-of-type(1) > button:nth-of-type(1) > span",
+   "text": "پیگیری"
+  },
+  {
+   "selector": "#loginBtn@aria-label",
+   "text": "ورود"
+  },
+  {
+   "selector": "#loginBtn > span",
+   "text": "ورود"
+  },
+  {
+   "selector": "#loginMenu@aria-label",
+   "text": "ورود"
+  },
+  {
+   "selector": "#loginCustomer",
+   "text": "ورود مشتری"
+  },
+  {
+   "selector": "#loginTech",
+   "text": "ورود کارشناس"
+  },
+  {
+   "selector": "#loginJoin",
+   "text": "همکاری با ما"
+  },
+  {
+   "selector": "#menuPanel",
+   "text": "پنل من"
+  },
+  {
+   "selector": "#menuSignOut",
+   "text": "خروج"
+  },
+  {
+   "selector": "#mainHeader > div:nth-of-type(1) > button:nth-of-type(2)",
+   "text": "اعتبار و کیف پول"
+  },
+  {
+   "selector": "#liveWorkStatusBadge@aria-label",
+   "text": "وضعیت در دسترس نیست — وضعیت کارشناس‌ها فعلاً معلوم نیست"
+  },
+  {
+   "selector": "#liveWorkStatusBadge@title",
+   "text": "وضعیت کارشناس‌ها فعلاً معلوم نیست"
+  },
+  {
+   "selector": "#shopHoursStatusText",
+   "text": "وضعیت در دسترس نیست"
+  },
+  {
+   "selector": "#liveWorkStatusBadge > span:nth-of-type(3) > small",
+   "text": "آنلاین"
+  },
+  {
+   "selector": "#themeToggleBtn@aria-label",
+   "text": "حالت نمایش: خودکار"
+  },
+  {
+   "selector": "#themeToggleBtn@title",
+   "text": "حالت نمایش: خودکار"
+  },
+  {
+   "selector": "#remoteRequestHeaderCta@aria-label",
+   "text": "درخواست پشتیبانی ریموت"
+  },
+  {
+   "selector": "#remoteRequestHeaderCta > span:nth-of-type(1)",
+   "text": "درخواست ریموت"
+  },
+  {
+   "selector": "#remoteRequestHeaderCta > span:nth-of-type(2)",
+   "text": "ریموت"
+  },
+  {
+   "selector": "#mobileMenuBtn@aria-label",
+   "text": "منو"
+  },
+  {
+   "selector": "#mobileDrawer@aria-label",
+   "text": "منوی موبایل"
+  },
+  {
+   "selector": "#mobileDrawer > a:nth-of-type(1)",
+   "text": "عیب‌یاب هوشمند"
+  },
+  {
+   "selector": "#mobileDrawer > a:nth-of-type(2)",
+   "text": "پشتیبانی ریموت"
+  },
+  {
+   "selector": "#mobileDrawer > a:nth-of-type(3)",
+   "text": "تعمیر حضوری و دفتر ما"
+  },
+  {
+   "selector": "#mobileDrawer > button:nth-of-type(1)",
+   "text": "پیگیری درخواست"
+  },
+  {
+   "selector": "#mobileDrawer > button:nth-of-type(2)",
+   "text": "راهنمای رایانه"
+  },
+  {
+   "selector": "#mobileDrawer > button:nth-of-type(3)",
+   "text": "اعتبار و کیف پول"
+  },
+  {
+   "selector": "#drawerLoginCustomer",
+   "text": "ورود مشتری"
+  },
+  {
+   "selector": "#drawerLoginTech",
+   "text": "ورود کارشناس"
+  },
+  {
+   "selector": "#drawerPanel",
+   "text": "پنل من"
+  },
+  {
+   "selector": "#drawerSignOut",
+   "text": "خروج"
+  },
+  {
+   "selector": "#drawerJoin",
+   "text": "همکاری با ما"
+  },
+  {
+   "selector": "#drawerPresenceLine",
+   "text": "وضعیت کارشناس‌ها فعلاً معلوم نیست"
+  },
+  {
+   "selector": "#mobileThemeBtn@aria-label",
+   "text": "حالت نمایش: خودکار"
+  },
+  {
+   "selector": "#mobileThemeBtn@title",
+   "text": "حالت نمایش: خودکار"
+  },
+  {
+   "selector": "#mobileThemeBtn > span",
+   "text": "حالت نمایش: خودکار"
+  },
+  {
+   "selector": "#overview > div:nth-of-type(1) > span",
+   "text": "پشتیبانی رایانه در تهران · ریموت و حضوری"
+  },
+  {
+   "selector": "#heroTitle",
+   "text": "هر ساعت شبانه‌روز"
+  },
+  {
+   "selector": "#heroTitle > span:nth-of-type(1)",
+   "text": "عیب‌یاب هوشمند"
+  },
+  {
+   "selector": "#heroTitle > span:nth-of-type(2)",
+   "text": "کنار توست"
+  },
+  {
+   "selector": "#overview > div:nth-of-type(1) > p",
+   "text": "مشکل ویندوز، شبکه، ایمیل یا نرم‌افزار داری؟ اول از عیب‌یاب هوشمند کمک بگیر. اگر حل نشد، درخواست ریموت بده؛ هر وقت یک کارشناس آنلاین باشد، درخواستت را برمی‌دارد و با اجازهٔ خودت از طریق AnyDesk یا درسان‌دسک وصل می‌شود."
+  },
+  {
+   "selector": "#heroAskLabel",
+   "text": "مشکلت چیست؟ یکی را بزن:"
+  },
+  {
+   "selector": "#overview > div:nth-of-type(1) > div:nth-of-type(1) > div > button:nth-of-type(1)",
+   "text": "صفحهٔ آبی"
+  },
+  {
+   "selector": "#overview > div:nth-of-type(1) > div:nth-of-type(1) > div > button:nth-of-type(2)",
+   "text": "سیستم کند شده"
+  },
+  {
+   "selector": "#overview > div:nth-of-type(1) > div:nth-of-type(1) > div > button:nth-of-type(3)",
+   "text": "اینترنت وصل نمی‌شود"
+  },
+  {
+   "selector": "#overview > div:nth-of-type(1) > div:nth-of-type(1) > div > button:nth-of-type(4)",
+   "text": "صدای زیاد فن"
+  },
+  {
+   "selector": "#overview > div:nth-of-type(1) > div:nth-of-type(2) > a",
+   "text": "شروع عیب‌یابی سیستم"
+  },
+  {
+   "selector": "#overview > div:nth-of-type(1) > div:nth-of-type(2) > button",
+   "text": "درخواست پشتیبانی ریموت"
+  },
+  {
+   "selector": "#overview > div:nth-of-type(1) > div:nth-of-type(3) > span:nth-of-type(1)",
+   "text": "اتصال فقط با اجازهٔ تو"
+  },
+  {
+   "selector": "#overview > div:nth-of-type(1) > div:nth-of-type(3) > span:nth-of-type(2)",
+   "text": "دفتر: شنبه تا چهارشنبه، ۱۰ تا ۱۷"
+  },
+  {
+   "selector": "#overview > div:nth-of-type(2) > div:nth-of-type(2)",
+   "text": "ویندوز، مک و لینوکس"
+  },
+  {
+   "selector": "#heroScreen > div:nth-of-type(1)",
+   "text": "یک مشکل را انتخاب کن"
+  },
+  {
+   "selector": "#heroScanHead",
+   "text": "در حال بررسی: صفحهٔ آبی…"
+  },
+  {
+   "selector": "#heroScan > div:nth-of-type(2) > div:nth-of-type(1) > span",
+   "text": "نمونهٔ پاسخ عیب‌یاب"
+  },
+  {
+   "selector": "#heroCauses > span:nth-of-type(1)",
+   "text": "۱"
+  },
+  {
+   "selector": "#heroCauses > span:nth-of-type(2) > b",
+   "text": "علت‌های احتمالی:"
+  },
+  {
+   "selector": "#heroCauses > span:nth-of-type(2) > span",
+   "text": "درایوری که بعد از آپدیت ناسازگار شده، یا خطای رم یا هارد."
+  },
+  {
+   "selector": "#heroSelf > span:nth-of-type(1)",
+   "text": "۲"
+  },
+  {
+   "selector": "#heroSelf > span:nth-of-type(2) > b",
+   "text": "خودت امتحان کن:"
+  },
+  {
+   "selector": "#heroSelf > span:nth-of-type(2) > span",
+   "text": "آخرین برنامه یا درایوری را که نصب کردی حذف کن."
+  },
+  {
+   "selector": "#heroNext > span:nth-of-type(1)",
+   "text": "باز تکرار شد؟ درخواست پشتیبانی ریموت"
+  },
+  {
+   "selector": "#main > section:nth-of-type(2)@aria-label",
+   "text": "وضعیت الان"
+  },
+  {
+   "selector": "#stripPresenceTitle",
+   "text": "وضعیت کارشناس‌ها فعلاً معلوم نیست"
+  },
+  {
+   "selector": "#stripPresenceSub",
+   "text": "هر ساعت می‌توانی درخواست بدهی"
+  },
+  {
+   "selector": "#stripOfficeTitle",
+   "text": "دفتر الان باز است"
+  },
+  {
+   "selector": "#stripOfficeSub",
+   "text": "تا ساعت ۱۷:۰۰ · شنبه تا چهارشنبه"
+  },
+  {
+   "selector": "#main > section:nth-of-type(2) > a > div:nth-of-type(2) > b",
+   "text": "دفتر ما: تهران، میدان فاطمی"
+  },
+  {
+   "selector": "#main > section:nth-of-type(2) > a > div:nth-of-type(2) > span",
+   "text": "نشانی کامل و رزرو نوبت ←"
+  },
+  {
+   "selector": "#helpTitle",
+   "text": "از کجا شروع کنم؟"
+  },
+  {
+   "selector": "#get-help > div:nth-of-type(1) > span",
+   "text": "هر کارت را بزن تا ببینی چه کمکی می‌گیری"
+  },
+  {
+   "selector": "#helpTabs@aria-label",
+   "text": "راه‌های کمک گرفتن"
+  },
+  {
+   "selector": "#helpTab-ai > span:nth-of-type(1)",
+   "text": "۰۱"
+  },
+  {
+   "selector": "#helpTab-ai > b",
+   "text": "عیب‌یاب هوشمند"
+  },
+  {
+   "selector": "#helpTab-ai > span:nth-of-type(2)",
+   "text": "اول خودت امتحان کن"
+  },
+  {
+   "selector": "#helpTab-soft > span:nth-of-type(1)",
+   "text": "۰۲"
+  },
+  {
+   "selector": "#helpTab-soft > b",
+   "text": "پشتیبانی ریموت"
+  },
+  {
+   "selector": "#helpTab-soft > span:nth-of-type(2)",
+   "text": "مشکل نرم‌افزاری"
+  },
+  {
+   "selector": "#helpTab-hard > span:nth-of-type(1)",
+   "text": "۰۳"
+  },
+  {
+   "selector": "#helpTab-hard > b",
+   "text": "تعمیر حضوری"
+  },
+  {
+   "selector": "#helpTab-hard > span:nth-of-type(2)",
+   "text": "مشکل سخت‌افزاری"
+  },
+  {
+   "selector": "#helpTab-track > span:nth-of-type(1)",
+   "text": "۰۴"
+  },
+  {
+   "selector": "#helpTab-track > b",
+   "text": "پیگیری"
+  },
+  {
+   "selector": "#helpTab-track > span:nth-of-type(2)",
+   "text": "درخواست داده‌ام"
+  },
+  {
+   "selector": "#helpPanel-ai > div > ul > li:nth-of-type(1)",
+   "text": "شرح مشکل"
+  },
+  {
+   "selector": "#helpPanel-ai > div > ul > li:nth-of-type(2)",
+   "text": "عکس خطا / صفحهٔ آبی"
+  },
+  {
+   "selector": "#helpPanel-ai > div > ul > li:nth-of-type(3)",
+   "text": "نشانه‌های رایج"
+  },
+  {
+   "selector": "#helpPanel-ai > div > a",
+   "text": "شروع عیب‌یابی سیستم"
+  },
+  {
+   "selector": "#helpPanel-soft > div > b",
+   "text": "از راه دور حلش کن"
+  },
+  {
+   "selector": "#helpPanel-soft > div > p",
+   "text": "کارشناس با اجازهٔ خودت از طریق AnyDesk یا درسان‌دسک به سیستمت وصل می‌شود و هر وقت خواستی، می‌توانی اتصال را قطع کنی."
+  },
+  {
+   "selector": "#helpPanel-soft > div > button",
+   "text": "ثبت درخواست ریموت"
+  },
+  {
+   "selector": "#helpPanel-soft > ul > li:nth-of-type(1)",
+   "text": "صفحهٔ آبی و خطاهای درایور"
+  },
+  {
+   "selector": "#helpPanel-soft > ul > li:nth-of-type(2)",
+   "text": "مشکل شبکه، وای‌فای، چاپگر و اشتراک فایل"
+  },
+  {
+   "selector": "#helpPanel-soft > ul > li:nth-of-type(3)",
+   "text": "آفیس، ایمیل و نرم‌افزارهای اداری"
+  },
+  {
+   "selector": "#helpPanel-soft > ul > li:nth-of-type(4)",
+   "text": "ویروس، پنجره‌های ناخواسته و کندی برنامه‌ها"
+  },
+  {
+   "selector": "#helpPanel-soft > ul > li:nth-of-type(5)",
+   "text": "نسخهٔ پشتیبان و بازیابی فایل‌ها (بازیابی همیشه ممکن نیست)"
+  },
+  {
+   "selector": "#helpPanel-soft > ul > li:nth-of-type(6)",
+   "text": "تنظیمات ویندوز و پارتیشن‌بندی"
+  },
+  {
+   "selector": "#helpPanel-hard > div > b",
+   "text": "بررسی حضوری"
+  },
+  {
+   "selector": "#helpPanel-hard > div > p",
+   "text": "دستگاه را به دفتر ما در تهران بیاور یا کارشناس پیش تو بیاید. قطعه‌ها گارانتی معتبر شرکت‌های گارانتی را دارند."
+  },
+  {
+   "selector": "#helpPanel-hard > div > button",
+   "text": "رزرو نوبت حضوری"
+  },
+  {
+   "selector": "#helpPanel-hard > ul > li:nth-of-type(1)",
+   "text": "قطعات، مادربرد و مدار تغذیه"
+  },
+  {
+   "selector": "#helpPanel-hard > ul > li:nth-of-type(2)",
+   "text": "صفحه‌نمایش، صفحه‌کلید، لولا و درگاه‌ها (بعضی آسیب‌ها قابل تعمیر نیستند)"
+  },
+  {
+   "selector": "#helpPanel-hard > ul > li:nth-of-type(3)",
+   "text": "ارتقای SSD و رم (انتقال اطلاعات همیشه ممکن نیست)"
+  },
+  {
+   "selector": "#helpPanel-hard > ul > li:nth-of-type(4)",
+   "text": "دما، خمیر حرارتی و فن"
+  },
+  {
+   "selector": "#helpPanel-hard > ul > li:nth-of-type(5)",
+   "text": "سلامت هارد و حافظه (بازیابی اطلاعات همیشه ممکن نیست)"
+  },
+  {
+   "selector": "#helpPanel-track > div > b",
+   "text": "پیگیری درخواست"
+  },
+  {
+   "selector": "#helpPanel-track > div > p",
+   "text": "با کد پیگیری و ۴ رقم آخر موبایلت، آخرین وضعیت درخواستت را ببین؛ از ثبت درخواست تا حل مشکل یا تحویل دستگاه."
+  },
+  {
+   "selector": "#helpPanel-track > div > button",
+   "text": "پیگیری درخواست"
+  },
+  {
+   "selector": "#helpPanel-track > ul > li:nth-of-type(1)",
+   "text": "ثبت شد؛ منتظر کارشناس"
+  },
+  {
+   "selector": "#helpPanel-track > ul > li:nth-of-type(2)",
+   "text": "کارشناس درخواستت را برداشت"
+  },
+  {
+   "selector": "#helpPanel-track > ul > li:nth-of-type(3)",
+   "text": "در حال انجام"
+  },
+  {
+   "selector": "#helpPanel-track > ul > li:nth-of-type(4)",
+   "text": "تمام شد"
+  },
+  {
+   "selector": "#ai-diagnostic > div > div:nth-of-type(1) > span",
+   "text": "ابزار هوشمند عیب‌یابی"
+  },
+  {
+   "selector": "#aiTitle",
+   "text": "عیب‌یاب هوشمند رایانه"
+  },
+  {
+   "selector": "#ai-diagnostic > div > div:nth-of-type(1) > p",
+   "text": "مشکل سیستمت را بنویس یا عکس صفحهٔ آبی یا پیام خطا را بفرست تا علت‌های احتمالی و راه‌حل‌های پیشنهادی را ببینی."
+  },
+  {
+   "selector": "#aiTabPromptBtn",
+   "text": "✦ شرح مشکل"
+  },
+  {
+   "selector": "#aiTabVisionBtn > span",
+   "text": "عکس خطا / صفحهٔ آبی"
+  },
+  {
+   "selector": "#aiTabStandardBtn > span",
+   "text": "نشانه‌های رایج"
+  },
+  {
+   "selector": "#aiProblemHeading",
+   "text": "مشکلت را ساده بنویس:"
+  },
+  {
+   "selector": "#aiProblemInput@placeholder",
+   "text": "مثال: لپ‌تاپم بعد از ۱۰ دقیقه بازی فن با صدای زیاد کار میکنه و صفحه خاموش میشه یا ویندوز خطای CRITICAL_PROCESS_DIED میده..."
+  },
+  {
+   "selector": "#aiTextDiagnosticCard > div:nth-of-type(3) > span",
+   "text": "نمونه‌های سریع:"
+  },
+  {
+   "selector": "#aiTextDiagnosticCard > div:nth-of-type(3) > button:nth-of-type(1)",
+   "text": "تصویر ندادن و دور بالای فن"
+  },
+  {
+   "selector": "#aiTextDiagnosticCard > div:nth-of-type(3) > button:nth-of-type(2)",
+   "text": "صفحه آبی CRITICAL_PROCESS"
+  },
+  {
+   "selector": "#aiTextDiagnosticCard > div:nth-of-type(3) > button:nth-of-type(3)",
+   "text": "صدای تق‌تق هارد دیسک"
+  },
+  {
+   "selector": "#aiTextDiagnosticCard > div:nth-of-type(5) > span",
+   "text": "علت‌های احتمالی، خطرهای سخت‌افزاری و کارهایی که خودت می‌توانی انجام بدهی"
+  },
+  {
+   "selector": "#aiBtnText",
+   "text": "بررسی هوشمند مشکل ✦"
+  },
+  {
+   "selector": "#aiVisionDiagnosticCard > div:nth-of-type(1) > span",
+   "text": "بررسی عکس خطا"
+  },
+  {
+   "selector": "#aiVisionDiagnosticCard > div:nth-of-type(1) > h3",
+   "text": "عکس ارور، صفحهٔ آبی یا قطعهٔ خراب را بفرست"
+  },
+  {
+   "selector": "#aiVisionDiagnosticCard > div:nth-of-type(1) > p",
+   "text": "عکس خطا را بفرست و اگر خواستی چند کلمه دربارهٔ آن بنویس؛ علت‌های احتمالی و راه‌حل‌های پیشنهادی را می‌بینی. نتیجه قطعی نیست."
+  },
+  {
+   "selector": "#dropZoneArea@aria-label",
+   "text": "فرستادن عکس خطا یا صفحهٔ آبی"
+  },
+  {
+   "selector": "#dropZonePlaceholder > p:nth-of-type(1)",
+   "text": "کلیک کن یا عکس را اینجا بکش و رها کن"
+  },
+  {
+   "selector": "#dropZonePlaceholder > p:nth-of-type(2)",
+   "text": "عکس گوشی از صفحهٔ مانیتور یا اسکرین‌شات خطا — JPG، PNG یا WebP تا ۱۰ مگابایت"
+  },
+  {
+   "selector": "#imagePreviewElement@alt",
+   "text": "پیش‌نمایش تصویر خطا"
+  },
+  {
+   "selector": "#dropZonePreview > button",
+   "text": "✕ حذف و انتخاب عکس دیگر"
+  },
+  {
+   "selector": "#aiVisionDiagnosticCard > div:nth-of-type(2) > label",
+   "text": "توضیح بیشتر دربارهٔ عکس (اختیاری):"
+  },
+  {
+   "selector": "#aiVisionNotes@placeholder",
+   "text": "مثال: ارور موقع بازی پیش اومد و استاپ‌کد WHEA UNCORRECTABLE ERROR نشون داد"
+  },
+  {
+   "selector": "#aiVisionBtnText",
+   "text": "بررسی عکس"
+  },
+  {
+   "selector": "#standardSymptomsCard > div > label:nth-of-type(1) > div > h3",
+   "text": "داغ شدن شدید و دور بالای فن"
+  },
+  {
+   "selector": "#standardSymptomsCard > div > label:nth-of-type(1) > div > p",
+   "text": "سیستم پس از مدتی داغ می‌کند، فن با صدای زیاد کار می‌کند یا خاموش می‌شود."
+  },
+  {
+   "selector": "#standardSymptomsCard > div > label:nth-of-type(2) > div > h3",
+   "text": "تصویر ندادن یا ریستارت ناگهانی"
+  },
+  {
+   "selector": "#standardSymptomsCard > div > label:nth-of-type(2) > div > p",
+   "text": "چراغ‌ها روشن می‌شوند اما مانیتور خاموش می‌ماند یا بوق مکرر رم شنیده می‌شود."
+  },
+  {
+   "selector": "#standardSymptomsCard > div > label:nth-of-type(3) > div > h3",
+   "text": "کندی شدید بالا آمدن ویندوز و برنامه‌ها"
+  },
+  {
+   "selector": "#standardSymptomsCard > div > label:nth-of-type(3) > div > p",
+   "text": "بالا آمدن سیستم چند دقیقه طول می‌کشد و Task Manager استفاده ۱۰۰٪ دیسک نشان می‌دهد."
+  },
+  {
+   "selector": "#standardSymptomsCard > div > label:nth-of-type(4) > div > h3",
+   "text": "صفحهٔ آبی (Blue Screen) و کرش‌های پشت‌سرهم"
+  },
+  {
+   "selector": "#standardSymptomsCard > div > label:nth-of-type(4) > div > p",
+   "text": "خطاهای مکرر توقف ویندوز حین بازی یا اجرای برنامه‌های روزمره."
+  },
+  {
+   "selector": "#aiGeneratedBadge > span:nth-of-type(2)",
+   "text": "راهنمایی اولیه — برای اطمینان، بررسی کارشناس لازم است"
+  },
+  {
+   "selector": "#diagBadgeUrgency",
+   "text": "راهنمایی اولیه"
+  },
+  {
+   "selector": "#diagReportTitle",
+   "text": "داغ شدن یا کند شدن لپ‌تاپ"
+  },
+  {
+   "selector": "#diagReportDesc",
+   "text": "داغ شدن می‌تواند از گرد و خاک، خشک شدن خمیر حرارتی یا تهویهٔ ضعیف باشد. اول دریچه‌های هوا را تمیز کن؛ اگر درست نشد، تعویض خمیر حرارتی و سرویس فن کمک می‌کند."
+  },
+  {
+   "selector": "#diagReportCard > div:nth-of-type(2) > div:nth-of-type(2) > button > span:nth-of-type(1)",
+   "text": "رزرو نوبت برای این مشکل"
+  },
+  {
+   "selector": "#remoteTitle",
+   "text": "پشتیبانی ریموت در سه قدم"
+  },
+  {
+   "selector": "#remote-support > div:nth-of-type(1) > div > p",
+   "text": "کارشناس با اجازهٔ خودت از طریق AnyDesk یا درسان‌دسک به سیستمت وصل می‌شود و مشکل نرم‌افزاری را همان‌جا حل می‌کند."
+  },
+  {
+   "selector": "#stepsHint",
+   "text": "قدم‌ها خودشان جلو می‌روند؛ روی هر کدام بزن"
+  },
+  {
+   "selector": "#remoteSteps > button:nth-of-type(1) > span:nth-of-type(1)",
+   "text": "۱"
+  },
+  {
+   "selector": "#remoteSteps > button:nth-of-type(1) > b",
+   "text": "درخواست بده"
+  },
+  {
+   "selector": "#remoteSteps > button:nth-of-type(1) > span:nth-of-type(2)",
+   "text": "اسم، شماره و مشکلت را بنویس؛ یک کد پیگیری می‌گیری."
+  },
+  {
+   "selector": "#remoteSteps > button:nth-of-type(2) > span:nth-of-type(1)",
+   "text": "۲"
+  },
+  {
+   "selector": "#remoteSteps > button:nth-of-type(2) > b",
+   "text": "اتصال با اجازهٔ تو"
+  },
+  {
+   "selector": "#remoteSteps > button:nth-of-type(2) > span:nth-of-type(2)",
+   "text": "کارشناس از راهی که خودت انتخاب کردی (تماس یا پیام‌رسان) با تو در ارتباط است؛ AnyDesk یا درسان‌دسک را باز می‌کنی و شناسه و کد یک‌بارمصرف را فقط به همان کارشناس می‌گویی."
+  },
+  {
+   "selector": "#remoteSteps > button:nth-of-type(3) > span:nth-of-type(1)",
+   "text": "۳"
+  },
+  {
+   "selector": "#remoteSteps > button:nth-of-type(3) > b",
+   "text": "حل مشکل یا ارجاع"
+  },
+  {
+   "selector": "#remoteSteps > button:nth-of-type(3) > span:nth-of-type(2)",
+   "text": "اگر از راه دور حل نشد، آوردن دستگاه به دفتر یا آمدن کارشناس پیش تو را هماهنگ می‌کنیم."
+  },
+  {
+   "selector": "#remote-support > div:nth-of-type(4) > div > b",
+   "text": "جوابت را نگرفتی؟"
+  },
+  {
+   "selector": "#remote-support > div:nth-of-type(4) > div > span",
+   "text": "بعد از ثبت، یک کد پیگیری می‌گیری و هر وقت خواستی وضعیت درخواستت را می‌بینی."
+  },
+  {
+   "selector": "#remote-support > div:nth-of-type(4) > button",
+   "text": "ثبت درخواست ریموت"
+  },
+  {
+   "selector": "#remote-support > div:nth-of-type(5) > div:nth-of-type(1) > div > b",
+   "text": "اتصال فقط با اجازهٔ تو"
+  },
+  {
+   "selector": "#remote-support > div:nth-of-type(5) > div:nth-of-type(1) > div > span",
+   "text": "تا تو اجازه ندهی، کسی به سیستمت وصل نمی‌شود و هر وقت خواستی، می‌توانی اتصال را قطع کنی."
+  },
+  {
+   "selector": "#remote-support > div:nth-of-type(5) > div:nth-of-type(2) > div > b",
+   "text": "AnyDesk یا درسان‌دسک"
+  },
+  {
+   "selector": "#remote-support > div:nth-of-type(5) > div:nth-of-type(2) > div > span",
+   "text": "برنامه را فقط از سایت رسمی‌اش دانلود کن؛ اگر لازم باشد، کارشناس قدم‌به‌قدم راهنمایی‌ات می‌کند."
+  },
+  {
+   "selector": "#remote-support > div:nth-of-type(5) > div:nth-of-type(2) > div > div > a:nth-of-type(1)",
+   "text": "دانلود AnyDesk"
+  },
+  {
+   "selector": "#remote-support > div:nth-of-type(5) > div:nth-of-type(2) > div > div > a:nth-of-type(1) > span",
+   "text": "(در صفحهٔ تازه باز می‌شود)"
+  },
+  {
+   "selector": "#remote-support > div:nth-of-type(5) > div:nth-of-type(2) > div > div > a:nth-of-type(2)",
+   "text": "دانلود درسان‌دسک"
+  },
+  {
+   "selector": "#remote-support > div:nth-of-type(5) > div:nth-of-type(2) > div > div > a:nth-of-type(2) > span",
+   "text": "(در صفحهٔ تازه باز می‌شود)"
+  },
+  {
+   "selector": "#remote-support > div:nth-of-type(5) > div:nth-of-type(3) > div > b",
+   "text": "ویندوز، مک و لینوکس"
+  },
+  {
+   "selector": "#remote-support > div:nth-of-type(5) > div:nth-of-type(3) > div > span",
+   "text": "فقط به یک اینترنت پایدار نیاز داری."
+  },
+  {
+   "selector": "#remoteNotPossible > h3",
+   "text": "کی اتصال از راه دور ممکن نیست؟"
+  },
+  {
+   "selector": "#remoteNotPossible > p",
+   "text": "برای وصل شدن از راه دور، سیستمت باید روشن شود، سیستم‌عامل بالا بیاید، به اینترنت وصل باشد و خودت پای سیستم باشی. در این حالت‌ها ریموت ممکن نیست و بررسی حضوری را هماهنگ می‌کنیم:"
+  },
+  {
+   "selector": "#remoteNotPossible > ul > li:nth-of-type(1)",
+   "text": "سیستم روشن نمی‌شود، تصویر نمی‌دهد یا مدام خاموش و روشن می‌شود"
+  },
+  {
+   "selector": "#remoteNotPossible > ul > li:nth-of-type(2)",
+   "text": "ویندوز بالا نمی‌آید یا مدام صفحهٔ آبی می‌دهد و ری‌استارت می‌شود"
+  },
+  {
+   "selector": "#remoteNotPossible > ul > li:nth-of-type(3)",
+   "text": "سیستم اصلاً به اینترنت وصل نمی‌شود"
+  },
+  {
+   "selector": "#remoteNotPossible > ul > li:nth-of-type(4)",
+   "text": "ویروس یا باج‌افزار جلوی کار ویندوز یا نصب برنامهٔ ریموت را گرفته"
+  },
+  {
+   "selector": "#remoteNotPossible > ul > li:nth-of-type(5)",
+   "text": "صفحه‌کلید، ماوس یا صفحه‌نمایش کار نمی‌کند و نمی‌توانی اتصال را تأیید کنی"
+  },
+  {
+   "selector": "#remoteNotPossible > ul > li:nth-of-type(6)",
+   "text": "اجازهٔ نصب برنامه نداری؛ مثلاً روی سیستم اداری با محدودیت مدیر شبکه"
+  },
+  {
+   "selector": "#remoteNotPossible > ul > li:nth-of-type(7)",
+   "text": "خرابی سخت‌افزاری مثل خرابی هارد، داغ شدن و خاموش شدن، ریختن مایعات یا ضربه"
+  },
+  {
+   "selector": "#remoteNotPossible > button",
+   "text": "رزرو نوبت حضوری"
+  },
+  {
+   "selector": "#remote-support > div:nth-of-type(6) > div:nth-of-type(2) > h3",
+   "text": "برای امنیت خودت:"
+  },
+  {
+   "selector": "#remote-support > div:nth-of-type(6) > div:nth-of-type(2) > ul > li:nth-of-type(1)",
+   "text": "فقط به کارشناس پشتیبان پی‌سی اجازهٔ اتصال بده"
+  },
+  {
+   "selector": "#remote-support > div:nth-of-type(6) > div:nth-of-type(2) > ul > li:nth-of-type(2)",
+   "text": "کد یک‌بارمصرف را فقط به کارشناس ما بگو، نه هیچ‌کس دیگر"
+  },
+  {
+   "selector": "#remote-support > div:nth-of-type(6) > div:nth-of-type(2) > ul > li:nth-of-type(3)",
+   "text": "قبل از اتصال، فایل‌ها و پنجره‌های شخصی‌ات را ببند"
+  },
+  {
+   "selector": "#remote-support > div:nth-of-type(6) > div:nth-of-type(2) > ul > li:nth-of-type(4)",
+   "text": "آخر کار، اتصال را قطع کن و برنامه را ببند"
+  },
+  {
+   "selector": "#remote-support > div:nth-of-type(6) > div:nth-of-type(2) > ul > li:nth-of-type(5)",
+   "text": "کارشناس ما هیچ‌وقت رمز ویندوز یا رمز بانکی‌ات را نمی‌خواهد"
+  },
+  {
+   "selector": "#remote-support > div:nth-of-type(6) > div:nth-of-type(2) > div > span:nth-of-type(2)",
+   "text": "درسان‌دسک"
+  },
+  {
+   "selector": "#slowTitle",
+   "text": "سیستمت کند است؟"
+  },
+  {
+   "selector": "#slowTabs@aria-label",
+   "text": "سیستمت کند است؟"
+  },
+  {
+   "selector": "#slowTab-speed",
+   "text": "مقایسهٔ سرعت هارد"
+  },
+  {
+   "selector": "#slowTab-bottleneck",
+   "text": "تحلیل گلوگاه"
+  },
+  {
+   "selector": "#speed-booster > div:nth-of-type(1) > b",
+   "text": "هارد معمولی، SSD یا NVMe؛ چقدر فرق دارند؟"
+  },
+  {
+   "selector": "#speed-booster > div:nth-of-type(1) > p",
+   "text": "ببین اگر هارد قدیمی را با SSD عوض کنی، سیستمت چقدر سریع‌تر می‌شود. عددها نمونه‌اند و سرعت واقعی به مدل قطعه و سیستمت بستگی دارد."
+  },
+  {
+   "selector": "#benchBtnHdd",
+   "text": "هارد مکانیکی (HDD)"
+  },
+  {
+   "selector": "#benchBtnSata",
+   "text": "اس‌اس‌دی ساتا (SATA SSD)"
+  },
+  {
+   "selector": "#benchBtnNvme",
+   "text": "فوق‌سریع (NVMe Gen4)"
+  },
+  {
+   "selector": "#speed-booster > div:nth-of-type(2) > div:nth-of-type(2) > div:nth-of-type(1) > span:nth-of-type(1)",
+   "text": "زمان بوت ویندوز ۱۱"
+  },
+  {
+   "selector": "#benchBootTime",
+   "text": "۰ ثانیه"
+  },
+  {
+   "selector": "#benchBootDiff",
+   "text": "حدود ۸ برابر سریع‌تر از هارد معمولی"
+  },
+  {
+   "selector": "#speed-booster > div:nth-of-type(2) > div:nth-of-type(2) > div:nth-of-type(2) > span:nth-of-type(1)",
+   "text": "اجرای فتوشاپ و پریمیر"
+  },
+  {
+   "selector": "#benchAppTime",
+   "text": "۰٫۰ ثانیه"
+  },
+  {
+   "selector": "#benchAppDiff",
+   "text": "حدود ۸ برابر سریع‌تر"
+  },
+  {
+   "selector": "#speed-booster > div:nth-of-type(2) > div:nth-of-type(2) > div:nth-of-type(3) > span:nth-of-type(1)",
+   "text": "سرعت خواندن متوالی"
+  },
+  {
+   "selector": "#benchReadSpeed",
+   "text": "۰ MB/s"
+  },
+  {
+   "selector": "#benchReadDiff",
+   "text": "حدود ۴۵ برابر سریع‌تر"
+  },
+  {
+   "selector": "#bottleneck > div > div:nth-of-type(1) > b",
+   "text": "کدام قطعه سیستمت را کند کرده؟"
+  },
+  {
+   "selector": "#bottleneck > div > div:nth-of-type(1) > p",
+   "text": "مشخصات سیستمت را انتخاب کن تا ببینی کدام قطعه احتمالاً جلوی سرعتش را گرفته. این یک تخمین ساده است، نه تست واقعی سیستم."
+  },
+  {
+   "selector": "#bottleneck > div > div:nth-of-type(2) > div:nth-of-type(1) > div > b",
+   "text": "تخمین بر اساس انتخاب تو"
+  },
+  {
+   "selector": "#bottleneck > div > div:nth-of-type(2) > div:nth-of-type(1) > div > span",
+   "text": "برای نتیجهٔ دقیق، سیستم باید تست شود."
+  },
+  {
+   "selector": "#bottleneck > div > div:nth-of-type(2) > div:nth-of-type(2) > div > b",
+   "text": "یک قطعهٔ ضعیف کل سیستم را کند می‌کند"
+  },
+  {
+   "selector": "#bottleneck > div > div:nth-of-type(2) > div:nth-of-type(2) > div > span",
+   "text": "سازگاری قطعه با سیستمت را کارشناس بعد از بررسی می‌گوید."
+  },
+  {
+   "selector": "#customDropCpuContainer > label",
+   "text": "نوع پردازنده (CPU):"
+  },
+  {
+   "selector": "#simCpu-label",
+   "text": "نسل ۸ تا ۱۱ اینتل / AMD Ryzen 3000"
+  },
+  {
+   "selector": "#simCpu-menu > button:nth-of-type(1) > span:nth-of-type(1)",
+   "text": "نسل ۴ تا ۷ اینتل / قدیمی"
+  },
+  {
+   "selector": "#simCpu-menu > button:nth-of-type(2) > span:nth-of-type(1)",
+   "text": "نسل ۸ تا ۱۱ اینتل / AMD Ryzen 3000"
+  },
+  {
+   "selector": "#simCpu-menu > button:nth-of-type(3) > span:nth-of-type(1)",
+   "text": "نسل ۱۲ به بعد / Ryzen 5000+"
+  },
+  {
+   "selector": "#customDropRamContainer > label",
+   "text": "حافظه رم (RAM):"
+  },
+  {
+   "selector": "#simRam-label",
+   "text": "۸ گیگابایت (معمولی)"
+  },
+  {
+   "selector": "#simRam-menu > button:nth-of-type(1) > span:nth-of-type(1)",
+   "text": "۴ گیگابایت (محدود)"
+  },
+  {
+   "selector": "#simRam-menu > button:nth-of-type(2) > span:nth-of-type(1)",
+   "text": "۸ گیگابایت (معمولی)"
+  },
+  {
+   "selector": "#simRam-menu > button:nth-of-type(3) > span:nth-of-type(1)",
+   "text": "۱۶ گیگابایت یا بیشتر (ایده‌آل)"
+  },
+  {
+   "selector": "#customDropStorageContainer > label",
+   "text": "نوع هارد:"
+  },
+  {
+   "selector": "#simStorage-label",
+   "text": "هارد دیسک مکانیکی معمولی (HDD)"
+  },
+  {
+   "selector": "#simStorage-menu > button:nth-of-type(1) > span:nth-of-type(1)",
+   "text": "هارد دیسک مکانیکی معمولی (HDD)"
+  },
+  {
+   "selector": "#simStorage-menu > button:nth-of-type(2) > span:nth-of-type(1)",
+   "text": "حافظه اس‌اس‌دی ساتا (SATA SSD)"
+  },
+  {
+   "selector": "#simStorage-menu > button:nth-of-type(3) > span:nth-of-type(1)",
+   "text": "اس‌اس‌دی فوق‌سریع NVMe M.2"
+  },
+  {
+   "selector": "#simScoreVal",
+   "text": "۳۰٪"
+  },
+  {
+   "selector": "#simStatusPill",
+   "text": "امتیاز تقریبی سیستم"
+  },
+  {
+   "selector": "#simBottleneckTitle",
+   "text": "هارد مکانیکی احتمالاً سیستمت را کند کرده"
+  },
+  {
+   "selector": "#simBottleneckDesc",
+   "text": "با عوض کردن هارد مکانیکی با SSD، معمولاً بالا آمدن ویندوز و باز شدن برنامه‌ها خیلی سریع‌تر می‌شود."
+  },
+  {
+   "selector": "#simUpgradeLabel",
+   "text": "اگر این قطعه را ارتقا بدهی، تقریباً:"
+  },
+  {
+   "selector": "#simUpgradeProjectedScore",
+   "text": "۷۵٪"
+  },
+  {
+   "selector": "#bottleneck > div > div:nth-of-type(3) > div:nth-of-type(2) > div:nth-of-type(2) > button > span",
+   "text": "✦ دربارهٔ ارتقا از راهنما بپرس"
+  },
+  {
+   "selector": "#plansTitle",
+   "text": "قیمت‌ها و طرح‌ها"
+  },
+  {
+   "selector": "#plans > div:nth-of-type(1) > div > p",
+   "text": "بررسی اولیه تا دقیقه رایگان است. پیش از هر کار پولی قیمت را می‌گوییم و بی‌تأیید تو کاری انجام نمی‌دهیم. هزینه‌ها با «اعتبار» حساب می‌شود؛ هر اعتبار تقریباً یک دقیقه کار کارشناس است."
+  },
+  {
+   "selector": "#plans > div:nth-of-type(1) > div > p > span",
+   "text": "۱۵"
+  },
+  {
+   "selector": "#plans > div:nth-of-type(1) > span",
+   "text": "هر اعتبار = تومان"
+  },
+  {
+   "selector": "#plans > div:nth-of-type(1) > span > b",
+   "text": "۷٬۰۰۰"
+  },
+  {
+   "selector": "#plans > div:nth-of-type(2) > div:nth-of-type(1) > h3",
+   "text": "نمونهٔ کارها"
+  },
+  {
+   "selector": "#plans > div:nth-of-type(2) > div:nth-of-type(1) > table > caption",
+   "text": "قیمت نمونهٔ کارها به اعتبار و تومان"
+  },
+  {
+   "selector": "#plans > div:nth-of-type(2) > div:nth-of-type(1) > table > thead > tr > th:nth-of-type(1)",
+   "text": "کار"
+  },
+  {
+   "selector": "#plans > div:nth-of-type(2) > div:nth-of-type(1) > table > thead > tr > th:nth-of-type(2)",
+   "text": "اعتبار"
+  },
+  {
+   "selector": "#plans > div:nth-of-type(2) > div:nth-of-type(1) > table > thead > tr > th:nth-of-type(3)",
+   "text": "تومان"
+  },
+  {
+   "selector": "#priceJobs > tr:nth-of-type(1) > th",
+   "text": "نصب یا راه‌اندازی یک نرم‌افزار"
+  },
+  {
+   "selector": "#priceJobs > tr:nth-of-type(1) > td:nth-of-type(1)",
+   "text": "۳۰"
+  },
+  {
+   "selector": "#priceJobs > tr:nth-of-type(1) > td:nth-of-type(2)",
+   "text": "۲۱۰٬۰۰۰"
+  },
+  {
+   "selector": "#priceJobs > tr:nth-of-type(2) > th",
+   "text": "رفع مشکل درایور یا چاپگر"
+  },
+  {
+   "selector": "#priceJobs > tr:nth-of-type(2) > td:nth-of-type(1)",
+   "text": "۳۰"
+  },
+  {
+   "selector": "#priceJobs > tr:nth-of-type(2) > td:nth-of-type(2)",
+   "text": "۲۱۰٬۰۰۰"
+  },
+  {
+   "selector": "#priceJobs > tr:nth-of-type(3) > th",
+   "text": "ویروس‌زدایی و پاک‌سازی سیستم"
+  },
+  {
+   "selector": "#priceJobs > tr:nth-of-type(3) > td:nth-of-type(1)",
+   "text": "۶۰"
+  },
+  {
+   "selector": "#priceJobs > tr:nth-of-type(3) > td:nth-of-type(2)",
+   "text": "۴۲۰٬۰۰۰"
+  },
+  {
+   "selector": "#priceJobs > tr:nth-of-type(4) > th",
+   "text": "نصب ویندوز و درایورها (در دفتر)"
+  },
+  {
+   "selector": "#priceJobs > tr:nth-of-type(4) > td:nth-of-type(1)",
+   "text": "۹۰"
+  },
+  {
+   "selector": "#priceJobs > tr:nth-of-type(4) > td:nth-of-type(2)",
+   "text": "۶۳۰٬۰۰۰"
+  },
+  {
+   "selector": "#priceJobs > tr:nth-of-type(5) > th",
+   "text": "آمدن کارشناس به محل تو (جدا از هزینهٔ کار)"
+  },
+  {
+   "selector": "#priceJobs > tr:nth-of-type(5) > td:nth-of-type(1)",
+   "text": "۵۰"
+  },
+  {
+   "selector": "#priceJobs > tr:nth-of-type(5) > td:nth-of-type(2)",
+   "text": "۳۵۰٬۰۰۰"
+  },
+  {
+   "selector": "#plans > div:nth-of-type(2) > div:nth-of-type(1) > p",
+   "text": "قیمت قطعه یا نرم‌افزاری که باید خریده شود جداست و پیش از خرید گفته می‌شود. اگر مشکل حل نشود، اعتبار برمی‌گردد."
+  },
+  {
+   "selector": "#plans > div:nth-of-type(2) > div:nth-of-type(2) > h3",
+   "text": "خرید اعتبار"
+  },
+  {
+   "selector": "#pricePacks > div:nth-of-type(1) > b",
+   "text": "۶۰ اعتبار"
+  },
+  {
+   "selector": "#pricePacks > div:nth-of-type(1) > span:nth-of-type(1)",
+   "text": "۴۲۰٬۰۰۰"
+  },
+  {
+   "selector": "#pricePacks > div:nth-of-type(1) > span:nth-of-type(1) > small",
+   "text": "تومان"
+  },
+  {
+   "selector": "#pricePacks > div:nth-of-type(1) > span:nth-of-type(2)",
+   "text": "بدون تخفیف"
+  },
+  {
+   "selector": "#pricePacks > div:nth-of-type(2) > b",
+   "text": "۳۰۰ اعتبار"
+  },
+  {
+   "selector": "#pricePacks > div:nth-of-type(2) > span:nth-of-type(1)",
+   "text": "۱٬۹۹۵٬۰۰۰"
+  },
+  {
+   "selector": "#pricePacks > div:nth-of-type(2) > span:nth-of-type(1) > small",
+   "text": "تومان"
+  },
+  {
+   "selector": "#pricePacks > div:nth-of-type(2) > span:nth-of-type(2)",
+   "text": "۵٪ تخفیف"
+  },
+  {
+   "selector": "#pricePacks > div:nth-of-type(3) > b",
+   "text": "۹۰۰ اعتبار"
+  },
+  {
+   "selector": "#pricePacks > div:nth-of-type(3) > span:nth-of-type(1)",
+   "text": "۵٬۶۷۰٬۰۰۰"
+  },
+  {
+   "selector": "#pricePacks > div:nth-of-type(3) > span:nth-of-type(1) > small",
+   "text": "تومان"
+  },
+  {
+   "selector": "#pricePacks > div:nth-of-type(3) > span:nth-of-type(2)",
+   "text": "۱۰٪ تخفیف"
+  },
+  {
+   "selector": "#plans > div:nth-of-type(2) > div:nth-of-type(2) > label",
+   "text": "یا مقدار دلخواه ( اعتبار):"
+  },
+  {
+   "selector": "#plans > div:nth-of-type(2) > div:nth-of-type(2) > label > span",
+   "text": "۳۰ تا ۳٬۰۰۰"
+  },
+  {
+   "selector": "#creditCalcOut",
+   "text": "۸۴۰٬۰۰۰ تومان"
+  },
+  {
+   "selector": "#plans > div:nth-of-type(2) > div:nth-of-type(2) > p",
+   "text": "خرید آنلاین اعتبار با فعال شدن درگاه پرداخت باز می‌شود. اعتبار خریداری‌شده تا ۱۲ ماه قابل استفاده است. هیچ‌وقت مستقیم به کارشناس پول نده."
+  },
+  {
+   "selector": "#plans > h3",
+   "text": "طرح‌های ماهانه برای خانه و دفتر"
+  },
+  {
+   "selector": "#pricePlans > div:nth-of-type(1) > span:nth-of-type(1)",
+   "text": "طرح خانگی"
+  },
+  {
+   "selector": "#pricePlans > div:nth-of-type(1) > span:nth-of-type(2)",
+   "text": "۱٬۷۸۵٬۰۰۰"
+  },
+  {
+   "selector": "#pricePlans > div:nth-of-type(1) > span:nth-of-type(2) > small",
+   "text": "تومان در ماه"
+  },
+  {
+   "selector": "#pricePlans > div:nth-of-type(1) > ul > li:nth-of-type(1)",
+   "text": "۳۰۰ اعتبار در ماه (حدود ۵ ساعت کار)"
+  },
+  {
+   "selector": "#pricePlans > div:nth-of-type(1) > ul > li:nth-of-type(2)",
+   "text": "تا ۲ رایانه در خانه"
+  },
+  {
+   "selector": "#pricePlans > div:nth-of-type(1) > ul > li:nth-of-type(3)",
+   "text": "بررسی اولیهٔ رایگان در هر درخواست برای رایانه‌های ثبت‌شده"
+  },
+  {
+   "selector": "#pricePlans > div:nth-of-type(1) > ul > li:nth-of-type(4)",
+   "text": "نوبت جلوتر در صف درخواست‌ها"
+  },
+  {
+   "selector": "#pricePlans > div:nth-of-type(2) > span:nth-of-type(1)",
+   "text": "طرح دفتر"
+  },
+  {
+   "selector": "#pricePlans > div:nth-of-type(2) > span:nth-of-type(2)",
+   "text": "۵٬۳۵۵٬۰۰۰"
+  },
+  {
+   "selector": "#pricePlans > div:nth-of-type(2) > span:nth-of-type(2) > small",
+   "text": "تومان در ماه"
+  },
+  {
+   "selector": "#pricePlans > div:nth-of-type(2) > ul > li:nth-of-type(1)",
+   "text": "۹۰۰ اعتبار در ماه (حدود ۱۵ ساعت کار)"
+  },
+  {
+   "selector": "#pricePlans > div:nth-of-type(2) > ul > li:nth-of-type(2)",
+   "text": "تا ۱۰ رایانه، یک حساب"
+  },
+  {
+   "selector": "#pricePlans > div:nth-of-type(2) > ul > li:nth-of-type(3)",
+   "text": "بررسی اولیهٔ رایگان در هر درخواست برای رایانه‌های ثبت‌شده"
+  },
+  {
+   "selector": "#pricePlans > div:nth-of-type(2) > ul > li:nth-of-type(4)",
+   "text": "نوبت جلوتر در صف درخواست‌ها"
+  },
+  {
+   "selector": "#pricePlans > div:nth-of-type(3) > span:nth-of-type(1)",
+   "text": "طرح دفتر پیشرفته"
+  },
+  {
+   "selector": "#pricePlans > div:nth-of-type(3) > span:nth-of-type(2)",
+   "text": "۱۷٬۸۵۰٬۰۰۰"
+  },
+  {
+   "selector": "#pricePlans > div:nth-of-type(3) > span:nth-of-type(2) > small",
+   "text": "تومان در ماه"
+  },
+  {
+   "selector": "#pricePlans > div:nth-of-type(3) > ul > li:nth-of-type(1)",
+   "text": "۳٬۰۰۰ اعتبار در ماه (حدود ۵۰ ساعت کار)"
+  },
+  {
+   "selector": "#pricePlans > div:nth-of-type(3) > ul > li:nth-of-type(2)",
+   "text": "تا ۱۰ رایانه، کار بیشتر هر ماه"
+  },
+  {
+   "selector": "#pricePlans > div:nth-of-type(3) > ul > li:nth-of-type(3)",
+   "text": "بررسی اولیهٔ رایگان در هر درخواست برای رایانه‌های ثبت‌شده"
+  },
+  {
+   "selector": "#pricePlans > div:nth-of-type(3) > ul > li:nth-of-type(4)",
+   "text": "نوبت جلوتر در صف درخواست‌ها"
+  },
+  {
+   "selector": "#plans > p",
+   "text": "اعتبار ماهانهٔ طرح پیش از اعتبار خریداری‌شده مصرف می‌شود و در پایان همان ماه تمام می‌شود. تمدید دستی است. برای ثبت طرح با دفتر تماس بگیر:"
+  },
+  {
+   "selector": "#plans > p > a",
+   "text": "۰۲۱-۸۸۹۷۲۲۱۱"
+  },
+  {
+   "selector": "#officeTitle",
+   "text": "بررسی حضوری در تهران"
+  },
+  {
+   "selector": "#officeTabs@aria-label",
+   "text": "کجا بررسی شود؟"
+  },
+  {
+   "selector": "#officeTab-office",
+   "text": "دستگاه را به دفتر می‌آورم"
+  },
+  {
+   "selector": "#officeTab-visit",
+   "text": "کارشناس پیش من بیاید"
+  },
+  {
+   "selector": "#officePanel-office > b",
+   "text": "دفتر پشتیبان پی‌سی"
+  },
+  {
+   "selector": "#officePanel-office > span",
+   "text": "تهران، میدان فاطمی، خیابان پیروزه، کوچه رادافزون (۴.۱)، پلاک ۷۵، واحد اول"
+  },
+  {
+   "selector": "#officePanel-office > strong",
+   "text": "پذیرش حضوری: شنبه تا چهارشنبه، ساعت ۱۰ تا ۱۷"
+  },
+  {
+   "selector": "#officePanel-visit > b",
+   "text": "کارشناس پیش تو می‌آید"
+  },
+  {
+   "selector": "#officePanel-visit > span",
+   "text": "موقع رزرو، نشانی‌ات را می‌نویسی؛ کارشناس برای قطعی کردن زمان و نشانی با تو تماس می‌گیرد."
+  },
+  {
+   "selector": "#officePanel-visit > strong",
+   "text": "فعلاً فقط داخل تهران"
+  },
+  {
+   "selector": "#officeCard > div:nth-of-type(4) > button",
+   "text": "رزرو نوبت حضوری"
+  },
+  {
+   "selector": "#officeCard > div:nth-of-type(4) > a",
+   "text": "تماس:"
+  },
+  {
+   "selector": "#officeCard > div:nth-of-type(4) > a > span",
+   "text": "۰۲۱-۸۸۹۷۲۲۱۱"
+  },
+  {
+   "selector": "#officeCard > div:nth-of-type(4) > span",
+   "text": "فکس:"
+  },
+  {
+   "selector": "#officeCard > div:nth-of-type(4) > span > span",
+   "text": "۰۲۱-۸۸۹۸۵۹۵۰"
+  },
+  {
+   "selector": "#warrantyCard > span:nth-of-type(2)",
+   "text": "قطعه‌هایی که استفاده می‌کنیم گارانتی معتبر شرکت‌های گارانتی را دارند و ضمانتشان با همان شرکت است."
+  },
+  {
+   "selector": "#warrantyCard > span:nth-of-type(2) > b",
+   "text": "گارانتی قطعه‌ها:"
+  },
+  {
+   "selector": "#faqTitle",
+   "text": "پرسش‌های متداول"
+  },
+  {
+   "selector": "#faq > div > div:nth-of-type(1) > p",
+   "text": "جواب سؤال‌هایی که بیشتر از ما می‌پرسند."
+  },
+  {
+   "selector": "#faqFilters@aria-label",
+   "text": "دسته‌بندی پرسش‌ها"
+  },
+  {
+   "selector": "#faqFilters > button:nth-of-type(1)",
+   "text": "همه"
+  },
+  {
+   "selector": "#faqFilters > button:nth-of-type(1) > span",
+   "text": "۷"
+  },
+  {
+   "selector": "#faqFilters > button:nth-of-type(2)",
+   "text": "ریموت"
+  },
+  {
+   "selector": "#faqFilters > button:nth-of-type(2) > span",
+   "text": "۳"
+  },
+  {
+   "selector": "#faqFilters > button:nth-of-type(3)",
+   "text": "عیب‌یاب هوشمند"
+  },
+  {
+   "selector": "#faqFilters > button:nth-of-type(3) > span",
+   "text": "۱"
+  },
+  {
+   "selector": "#faqFilters > button:nth-of-type(4)",
+   "text": "تعمیر و قطعه"
+  },
+  {
+   "selector": "#faqFilters > button:nth-of-type(4) > span",
+   "text": "۳"
+  },
+  {
+   "selector": "#faq > div > div:nth-of-type(1) > div:nth-of-type(2) > b",
+   "text": "سؤالت اینجا نیست؟"
+  },
+  {
+   "selector": "#faq > div > div:nth-of-type(1) > div:nth-of-type(2) > span",
+   "text": "از راهنمای رایانه بپرس، یا در ساعت کاری به دفتر زنگ بزن."
+  },
+  {
+   "selector": "#faq > div > div:nth-of-type(1) > div:nth-of-type(2) > div > button",
+   "text": "از راهنمای رایانه بپرس"
+  },
+  {
+   "selector": "#faq > div > div:nth-of-type(1) > div:nth-of-type(2) > div > a",
+   "text": "۰۲۱-۸۸۹۷۲۲۱۱"
+  },
+  {
+   "selector": "#faqList > div:nth-of-type(1) > button > span:nth-of-type(1)",
+   "text": "۱"
+  },
+  {
+   "selector": "#faqList > div:nth-of-type(1) > button > span:nth-of-type(2)",
+   "text": "عیب‌یاب هوشمند چقدر دقیق است؟"
+  },
+  {
+   "selector": "#faqAnswer1",
+   "text": "عیب‌یاب هوشمند از روی توضیح یا عکسی که می‌فرستی، علت‌های احتمالی و راه‌حل‌های پیشنهادی را می‌گوید. ممکن است اشتباه کند و تشخیصش قطعی نیست؛ برای کارهای حساس، مثل باز کردن دستگاه یا پاک کردن اطلاعات، اول با کارشناس ما مشورت کن."
+  },
+  {
+   "selector": "#faqList > div:nth-of-type(2) > button > span:nth-of-type(1)",
+   "text": "۲"
+  },
+  {
+   "selector": "#faqList > div:nth-of-type(2) > button > span:nth-of-type(2)",
+   "text": "کی جوابم را می‌گیرم؟"
+  },
+  {
+   "selector": "#faqAnswer5",
+   "text": "هر ساعت می‌توانی درخواست بدهی؛ هر وقت کارشناسی آنلاین باشد، درخواستت را برمی‌دارد. تعداد کارشناس‌های آنلاین را بالای صفحه می‌بینی. حضوری هم شنبه تا چهارشنبه، ساعت ۱۰ تا ۱۷ در دفتر هستیم."
+  },
+  {
+   "selector": "#faqList > div:nth-of-type(3) > button > span:nth-of-type(1)",
+   "text": "۳"
+  },
+  {
+   "selector": "#faqList > div:nth-of-type(3) > button > span:nth-of-type(2)",
+   "text": "موقع اتصال از راه دور، چطور امن بمانم؟"
+  },
+  {
+   "selector": "#faqAnswer6",
+   "text": "AnyDesk یا درسان‌دسک را فقط از سایت رسمی‌اش دانلود کن، کد یک‌بارمصرف را فقط به کارشناس ما بگو و آخر کار اتصال را قطع کن. کارشناس ما هیچ‌وقت رمز ویندوز یا رمز بانکی‌ات را نمی‌خواهد."
+  },
+  {
+   "selector": "#faqAnswer6 > div > a:nth-of-type(1)",
+   "text": "دانلود AnyDesk"
+  },
+  {
+   "selector": "#faqAnswer6 > div > a:nth-of-type(1) > span",
+   "text": "(در صفحهٔ تازه باز می‌شود)"
+  },
+  {
+   "selector": "#faqAnswer6 > div > a:nth-of-type(2)",
+   "text": "دانلود درسان‌دسک"
+  },
+  {
+   "selector": "#faqAnswer6 > div > a:nth-of-type(2) > span",
+   "text": "(در صفحهٔ تازه باز می‌شود)"
+  },
+  {
+   "selector": "#faqList > div:nth-of-type(4) > button > span:nth-of-type(1)",
+   "text": "۴"
+  },
+  {
+   "selector": "#faqList > div:nth-of-type(4) > button > span:nth-of-type(2)",
+   "text": "پشتیبانی ریموت چقدر هزینه دارد؟"
+  },
+  {
+   "selector": "#faqAnswer7",
+   "text": "بررسی اولیه تا دقیقه رایگان است. بعد از آن کارشناس قیمت کار را به اعتبار می‌گوید (هر اعتبار تقریباً یک دقیقه کار است) و فقط با تأیید تو شروع می‌کند. اگر مشکل حل نشود، چیزی پرداخت نمی‌کنی. قیمت نمونهٔ کارها و طرح‌های ماهانه در بخش «قیمت‌ها و طرح‌ها» آمده است."
+  },
+  {
+   "selector": "#faqAnswer7 > span",
+   "text": "۱۵"
+  },
+  {
+   "selector": "#faqList > div:nth-of-type(5) > button > span:nth-of-type(1)",
+   "text": "۵"
+  },
+  {
+   "selector": "#faqList > div:nth-of-type(5) > button > span:nth-of-type(2)",
+   "text": "موقع ارتقا به SSD، اطلاعاتم از بین می‌رود؟"
+  },
+  {
+   "selector": "#faqAnswer2",
+   "text": "معمولاً ویندوز و فایل‌هایت را روی SSD جدید منتقل می‌کنیم. اگر هارد قدیمی خراب باشد، شاید انتقال کامل ممکن نباشد؛ برای همین قبل از هر کاری از فایل‌های مهمت نسخهٔ پشتیبان بگیر."
+  },
+  {
+   "selector": "#faqList > div:nth-of-type(6) > button > span:nth-of-type(1)",
+   "text": "۶"
+  },
+  {
+   "selector": "#faqList > div:nth-of-type(6) > button > span:nth-of-type(2)",
+   "text": "تعمیر چقدر طول می‌کشد؟"
+  },
+  {
+   "selector": "#faqAnswer3",
+   "text": "به نوع مشکل، مدل دستگاه و لازم بودن قطعه بستگی دارد. بعد از بررسی دستگاه، زمان تقریبی را به تو می‌گوییم."
+  },
+  {
+   "selector": "#faqList > div:nth-of-type(7) > button > span:nth-of-type(1)",
+   "text": "۷"
+  },
+  {
+   "selector": "#faqList > div:nth-of-type(7) > button > span:nth-of-type(2)",
+   "text": "قطعه‌ها گارانتی دارند؟"
+  },
+  {
+   "selector": "#faqAnswer4",
+   "text": "بله؛ قطعه‌هایی که استفاده می‌کنیم گارانتی معتبر شرکت‌های گارانتی را دارند و ضمانتشان با همان شرکت است. هزینه و زمان کار هم بعد از بررسی دستگاه با تو هماهنگ می‌شود."
+  },
+  {
+   "selector": "#toastBox",
+   "text": "پیام سایت"
+  },
+  {
+   "selector": "body > footer > div:nth-of-type(1) > div:nth-of-type(1) > span:nth-of-type(1)",
+   "text": "پشتیبان پی‌سی"
+  },
+  {
+   "selector": "body > footer > div:nth-of-type(1) > div:nth-of-type(1) > span:nth-of-type(2)",
+   "text": "پشتیبانی رایانه، از راه دور و حضوری"
+  },
+  {
+   "selector": "#footerPresenceLine",
+   "text": "وضعیت کارشناس‌ها فعلاً معلوم نیست"
+  },
+  {
+   "selector": "body > footer > div:nth-of-type(1) > nav@aria-label",
+   "text": "پیوندهای پایین صفحه"
+  },
+  {
+   "selector": "body > footer > div:nth-of-type(1) > nav > b",
+   "text": "راه‌های کمک"
+  },
+  {
+   "selector": "body > footer > div:nth-of-type(1) > nav > a:nth-of-type(1)",
+   "text": "عیب‌یاب هوشمند"
+  },
+  {
+   "selector": "body > footer > div:nth-of-type(1) > nav > a:nth-of-type(2)",
+   "text": "پشتیبانی ریموت"
+  },
+  {
+   "selector": "body > footer > div:nth-of-type(1) > nav > a:nth-of-type(3)",
+   "text": "تعمیر حضوری"
+  },
+  {
+   "selector": "body > footer > div:nth-of-type(1) > nav > button",
+   "text": "پیگیری درخواست"
+  },
+  {
+   "selector": "body > footer > div:nth-of-type(1) > nav > a:nth-of-type(4)",
+   "text": "پرسش‌های متداول"
+  },
+  {
+   "selector": "body > footer > div:nth-of-type(1) > nav > a:nth-of-type(5)",
+   "text": "قیمت‌ها و طرح‌ها"
+  },
+  {
+   "selector": "#footJoin",
+   "text": "همکاری با ما"
+  },
+  {
+   "selector": "body > footer > div:nth-of-type(1) > div:nth-of-type(2) > b",
+   "text": "دفتر"
+  },
+  {
+   "selector": "body > footer > div:nth-of-type(1) > div:nth-of-type(2) > span:nth-of-type(1)",
+   "text": "تهران، میدان فاطمی، خیابان پیروزه، کوچه رادافزون (۴.۱)، پلاک ۷۵، واحد اول"
+  },
+  {
+   "selector": "body > footer > div:nth-of-type(1) > div:nth-of-type(2) > span:nth-of-type(2)",
+   "text": "شنبه تا چهارشنبه، ۱۰:۰۰ تا ۱۷:۰۰"
+  },
+  {
+   "selector": "body > footer > div:nth-of-type(1) > div:nth-of-type(2) > span:nth-of-type(3)",
+   "text": "تلفن: · فکس:"
+  },
+  {
+   "selector": "body > footer > div:nth-of-type(1) > div:nth-of-type(2) > span:nth-of-type(3) > a",
+   "text": "۰۲۱-۸۸۹۷۲۲۱۱"
+  },
+  {
+   "selector": "body > footer > div:nth-of-type(1) > div:nth-of-type(2) > span:nth-of-type(3) > span",
+   "text": "۰۲۱-۸۸۹۸۵۹۵۰"
+  },
+  {
+   "selector": "body > footer > div:nth-of-type(1) > div:nth-of-type(3) > a@aria-label",
+   "text": "بازگشت به بالای صفحه"
+  },
+  {
+   "selector": "body > footer > div:nth-of-type(2) > span",
+   "text": "در پیام‌رسان‌ها با ما در ارتباط باش:"
+  },
+  {
+   "selector": "body > footer > div:nth-of-type(2) > a:nth-of-type(1) > span",
+   "text": "بله"
+  },
+  {
+   "selector": "body > footer > div:nth-of-type(2) > a:nth-of-type(2) > span",
+   "text": "تلگرام"
+  },
+  {
+   "selector": "body > footer > div:nth-of-type(2) > a:nth-of-type(3) > span",
+   "text": "واتساپ"
+  },
+  {
+   "selector": "body > footer > div:nth-of-type(3) > span",
+   "text": "© ۱۴۰۵ پشتیبان پی‌سی"
+  },
+  {
+   "selector": "body > footer > div:nth-of-type(3) > nav@aria-label",
+   "text": "متن‌های حقوقی"
+  },
+  {
+   "selector": "body > footer > div:nth-of-type(3) > nav > a:nth-of-type(1)",
+   "text": "حریم خصوصی"
+  },
+  {
+   "selector": "body > footer > div:nth-of-type(3) > nav > a:nth-of-type(2)",
+   "text": "شرایط استفاده"
+  },
+  {
+   "selector": "body > footer > div:nth-of-type(3) > nav > a:nth-of-type(3)",
+   "text": "سیاست کوکی‌ها"
+  },
+  {
+   "selector": "body > footer > div:nth-of-type(3) > nav > button",
+   "text": "تنظیمات کوکی"
+  },
+  {
+   "selector": "#aiFloatingLauncherBtn@aria-label",
+   "text": "راهنمای رایانهٔ پشتیبان پی‌سی"
+  },
+  {
+   "selector": "#aiFloatingLauncherBtn@title",
+   "text": "راهنمای رایانه"
+  },
+  {
+   "selector": "#aiFloatingLauncherBtn > span:nth-of-type(2)",
+   "text": "راهنمای رایانه"
+  },
+  {
+   "selector": "#aiChatDrawerTitle",
+   "text": "راهنمای پشتیبان پی‌سی"
+  },
+  {
+   "selector": "#aiChatDrawer > div:nth-of-type(1) > div:nth-of-type(1) > div:nth-of-type(2) > span",
+   "text": "بدون کلید، راهنمای داخلی سایت جواب می‌دهد"
+  },
+  {
+   "selector": "#aiChatDrawer > div:nth-of-type(1) > div:nth-of-type(2) > button:nth-of-type(1)@aria-label",
+   "text": "تنظیمات کلید هوش مصنوعی"
+  },
+  {
+   "selector": "#aiChatDrawer > div:nth-of-type(1) > div:nth-of-type(2) > button:nth-of-type(1)@title",
+   "text": "تنظیمات کلید هوش مصنوعی"
+  },
+  {
+   "selector": "#aiChatDrawer > div:nth-of-type(1) > div:nth-of-type(2) > button:nth-of-type(2)@aria-label",
+   "text": "بستن"
+  },
+  {
+   "selector": "#aiDrawerResetBtn",
+   "text": "گفتگوی تازه"
+  },
+  {
+   "selector": "#aiChatDrawer > div:nth-of-type(2) > div@aria-label",
+   "text": "زبان جواب راهنما"
+  },
+  {
+   "selector": "#aiLangFa",
+   "text": "فا"
+  },
+  {
+   "selector": "#aiChatHistoryContainer@aria-label",
+   "text": "تاریخچهٔ گفتگو"
+  },
+  {
+   "selector": "#aiChatHistoryContainer > div",
+   "text": "سلام! من راهنمای داخلی پشتیبان پی‌سی هستم. مشکل رایانه‌ات را بنویس تا قدم‌به‌قدم کمکت کنم؛ دربارهٔ ارتقا و خطاهای ویندوز هم می‌توانی بپرسی. جواب‌هایم راهنمایی‌اند، نه تشخیص قطعی؛ اگر لازم شد، کارشناس‌های ما کمکت می‌کنند. You can also write in English."
+  },
+  {
+   "selector": "#aiChatHistoryContainer > div > div > span",
+   "text": "راهنمای داخلی سایت (بدون هوش مصنوعی)"
+  },
+  {
+   "selector": "#aiQuickChips > button:nth-of-type(1)",
+   "text": "سیستم مورد نیاز بازی‌ها"
+  },
+  {
+   "selector": "#aiQuickChips > button:nth-of-type(2)",
+   "text": "سازگاری ویندوز ۱۱"
+  },
+  {
+   "selector": "#aiQuickChips > button:nth-of-type(3)",
+   "text": "زمان تعویض خمیر حرارتی"
+  },
+  {
+   "selector": "#aiChatDrawer > div:nth-of-type(5) > button > span:nth-of-type(2)",
+   "text": "جوابت را نگرفتی؟ درخواست پشتیبانی ریموت بده ←"
+  },
+  {
+   "selector": "#aiChatDrawerInput@placeholder",
+   "text": "سؤالت را بنویس…"
+  },
+  {
+   "selector": "#aiChatDrawerInput@aria-label",
+   "text": "متن پیام به راهنما"
+  },
+  {
+   "selector": "#aiChatDrawerSendBtn > span",
+   "text": "ارسال"
+  },
+  {
+   "selector": "#bookingModal@aria-label",
+   "text": "رزرو نوبت حضوری"
+  },
+  {
+   "selector": "#bookingModal > div > button@aria-label",
+   "text": "بستن"
+  },
+  {
+   "selector": "#bookingStep1 > span",
+   "text": "مرحله ۱ از ۳"
+  },
+  {
+   "selector": "#bookingStep1 > h3",
+   "text": "چه کاری لازم داری؟"
+  },
+  {
+   "selector": "#bookingStep1 > p",
+   "text": "یک یا چند مورد را انتخاب کن:"
+  },
+  {
+   "selector": "#serviceCard_ssd > span > span:nth-of-type(2) > b",
+   "text": "ارتقای SSD"
+  },
+  {
+   "selector": "#serviceCard_ssd > span > span:nth-of-type(2) > span",
+   "text": "همراه با انتقال ویندوز و فایل‌ها به حافظهٔ جدید"
+  },
+  {
+   "selector": "#serviceCard_thermal > span > span:nth-of-type(2) > b",
+   "text": "تعویض خمیر حرارتی و سرویس فن"
+  },
+  {
+   "selector": "#serviceCard_thermal > span > span:nth-of-type(2) > span",
+   "text": "برای داغ شدن، صدای زیاد فن یا خاموش شدن ناگهانی"
+  },
+  {
+   "selector": "#serviceCard_ram > span > span:nth-of-type(2) > b",
+   "text": "ارتقای رم"
+  },
+  {
+   "selector": "#serviceCard_ram > span > span:nth-of-type(2) > span",
+   "text": "اول سازگاری رم با سیستمت را بررسی می‌کنیم"
+  },
+  {
+   "selector": "#serviceCard_mobo > span > span:nth-of-type(2) > b",
+   "text": "تعمیر مادربرد و مدار تغذیه"
+  },
+  {
+   "selector": "#serviceCard_mobo > span > span:nth-of-type(2) > span",
+   "text": "برای روشن نشدن یا خاموش شدن‌های ناگهانی"
+  },
+  {
+   "selector": "#serviceCard_other > span:nth-of-type(1) > span:nth-of-type(2) > b",
+   "text": "کار دیگر"
+  },
+  {
+   "selector": "#serviceCard_other > span:nth-of-type(1) > span:nth-of-type(2) > span",
+   "text": "مشکلت را خودت توضیح بده"
+  },
+  {
+   "selector": "#serviceCard_other > span:nth-of-type(2)",
+   "text": "توضیح می‌دهم"
+  },
+  {
+   "selector": "#bookOtherServiceWrap > label",
+   "text": "مشکلت را بنویس"
+  },
+  {
+   "selector": "#bookOtherServiceInput@placeholder",
+   "text": "مثلاً مدل دستگاه، کد خطا یا مشکلی که می‌بینی…"
+  },
+  {
+   "selector": "#bookOtherServiceWrap > p",
+   "text": "لازم نیست اسم فنی قطعه را بدانی؛ مشکل را ساده بنویس."
+  },
+  {
+   "selector": "#bookingStep1 > fieldset > legend",
+   "text": "کجا بررسی شود؟"
+  },
+  {
+   "selector": "#bookingStep1 > fieldset > div:nth-of-type(1) > label:nth-of-type(1) > span",
+   "text": "دستگاه را به دفتر می‌آورم"
+  },
+  {
+   "selector": "#bookingStep1 > fieldset > div:nth-of-type(1) > label:nth-of-type(2) > span > span:nth-of-type(1)",
+   "text": "کارشناس پیش من بیاید"
+  },
+  {
+   "selector": "#bookingStep1 > fieldset > div:nth-of-type(1) > label:nth-of-type(2) > span > span:nth-of-type(2)",
+   "text": "فعلاً فقط داخل تهران"
+  },
+  {
+   "selector": "#bookAddressWrap > label",
+   "text": "نشانی تو:"
+  },
+  {
+   "selector": "#bookAddressInput@placeholder",
+   "text": "شهر، محله و نشانی دقیق"
+  },
+  {
+   "selector": "#bookingStep1 > div:nth-of-type(3) > span",
+   "text": "انتخاب‌های تو:"
+  },
+  {
+   "selector": "#bookSelectedCountText",
+   "text": "بدون موضوع"
+  },
+  {
+   "selector": "#bookingStep1 > button",
+   "text": "ادامه: انتخاب زمان ←"
+  },
+  {
+   "selector": "#bookingStep2 > div:nth-of-type(1) > span",
+   "text": "مرحله ۲ از ۳"
+  },
+  {
+   "selector": "#bookingStep2 > h3",
+   "text": "چه روزی و چه ساعتی برایت راحت است؟"
+  },
+  {
+   "selector": "#bookingStep2 > p",
+   "text": "زمانی که انتخاب می‌کنی پیشنهاد توست؛ کارشناس با تو تماس می‌گیرد و زمان قطعی را هماهنگ می‌کند."
+  },
+  {
+   "selector": "#bookingStep2 > div:nth-of-type(2) > div:nth-of-type(1) > div:nth-of-type(1) > span:nth-of-type(2)",
+   "text": "تا ۲ ماه آینده را می‌توانی انتخاب کنی"
+  },
+  {
+   "selector": "#calPrevMonthBtn@aria-label",
+   "text": "ماه قبل"
+  },
+  {
+   "selector": "#calPrevMonthBtn@title",
+   "text": "ماه قبل"
+  },
+  {
+   "selector": "#calNextMonthBtn@aria-label",
+   "text": "ماه بعد"
+  },
+  {
+   "selector": "#calNextMonthBtn@title",
+   "text": "ماه بعد"
+  },
+  {
+   "selector": "#bookingStep2 > div:nth-of-type(2) > div:nth-of-type(2) > span:nth-of-type(1)",
+   "text": "ش"
+  },
+  {
+   "selector": "#bookingStep2 > div:nth-of-type(2) > div:nth-of-type(2) > span:nth-of-type(2)",
+   "text": "ی"
+  },
+  {
+   "selector": "#bookingStep2 > div:nth-of-type(2) > div:nth-of-type(2) > span:nth-of-type(3)",
+   "text": "د"
+  },
+  {
+   "selector": "#bookingStep2 > div:nth-of-type(2) > div:nth-of-type(2) > span:nth-of-type(4)",
+   "text": "س"
+  },
+  {
+   "selector": "#bookingStep2 > div:nth-of-type(2) > div:nth-of-type(2) > span:nth-of-type(5)",
+   "text": "چ"
+  },
+  {
+   "selector": "#bookingStep2 > div:nth-of-type(2) > div:nth-of-type(2) > span:nth-of-type(6)",
+   "text": "پ"
+  },
+  {
+   "selector": "#bookingStep2 > div:nth-of-type(2) > div:nth-of-type(2) > span:nth-of-type(6)@title",
+   "text": "این روز را نمی‌شود انتخاب کرد"
+  },
+  {
+   "selector": "#bookingStep2 > div:nth-of-type(2) > div:nth-of-type(2) > span:nth-of-type(7)",
+   "text": "ج"
+  },
+  {
+   "selector": "#bookingStep2 > div:nth-of-type(2) > div:nth-of-type(2) > span:nth-of-type(7)@title",
+   "text": "این روز را نمی‌شود انتخاب کرد"
+  },
+  {
+   "selector": "#bookingStep2 > div:nth-of-type(3) > div > span:nth-of-type(2)",
+   "text": "تاریخ انتخابی:"
+  },
+  {
+   "selector": "#calSelectedDateBadge",
+   "text": "شنبه، ۱۱ مهر ۱۴۰۵"
+  },
+  {
+   "selector": "#calTodayTag",
+   "text": "امروز"
+  },
+  {
+   "selector": "#bookingStep2 > div:nth-of-type(4) > button:nth-of-type(1) > span:nth-of-type(2)",
+   "text": "صبح، ۱۰ تا ۱۳"
+  },
+  {
+   "selector": "#bookingStep2 > div:nth-of-type(4) > button:nth-of-type(2) > span:nth-of-type(2)",
+   "text": "بعدازظهر، ۱۴ تا ۱۷"
+  },
+  {
+   "selector": "#bookingStep2 > div:nth-of-type(5) > button:nth-of-type(1)",
+   "text": "→ بازگشت"
+  },
+  {
+   "selector": "#bookingStep2 > div:nth-of-type(5) > button:nth-of-type(2)",
+   "text": "ادامه: اطلاعات تماس ←"
+  },
+  {
+   "selector": "#bookingStep3 > span",
+   "text": "مرحله ۳ از ۳"
+  },
+  {
+   "selector": "#bookingStep3 > h3",
+   "text": "اطلاعات تماس"
+  },
+  {
+   "selector": "#bookingStep3 > form > div:nth-of-type(1) > label",
+   "text": "نام و نام‌خانوادگی:"
+  },
+  {
+   "selector": "#bookNameInput@placeholder",
+   "text": "مثال: علیرضا شمس"
+  },
+  {
+   "selector": "#bookingStep3 > form > div:nth-of-type(2) > label",
+   "text": "شماره موبایل:"
+  },
+  {
+   "selector": "#bookPhoneInput@placeholder",
+   "text": "۰۹۱۲XXXXXXX"
+  },
+  {
+   "selector": "#bookCustomerLine > button",
+   "text": "خروج"
+  },
+  {
+   "selector": "#bookingStep3 > form > div:nth-of-type(3) > label",
+   "text": "مدل دستگاه یا مشکل:"
+  },
+  {
+   "selector": "#bookModelInput@placeholder",
+   "text": "مثلاً لپ‌تاپ ۱۵ اینچی، اولترابوک یا کیس گیمینگ"
+  },
+  {
+   "selector": "#bookingStep3 > form > div:nth-of-type(4) > div:nth-of-type(1) > span:nth-of-type(1)",
+   "text": "زمان انتخابی:"
+  },
+  {
+   "selector": "#bookSummaryTime",
+   "text": "زمان پیشنهادی"
+  },
+  {
+   "selector": "#bookingStep3 > form > div:nth-of-type(4) > div:nth-of-type(2) > span:nth-of-type(1)",
+   "text": "تعداد موارد:"
+  },
+  {
+   "selector": "#bookSummaryServiceCount",
+   "text": "۱ مورد"
+  },
+  {
+   "selector": "#bookingStep3 > form > div:nth-of-type(4) > div:nth-of-type(3) > span:nth-of-type(1)",
+   "text": "هزینه:"
+  },
+  {
+   "selector": "#bookSummaryPriceText",
+   "text": "بعد از بررسی دستگاه با تو هماهنگ می‌شود"
+  },
+  {
+   "selector": "#bookSummaryOtherRow > span:nth-of-type(1)",
+   "text": "توضیح تو:"
+  },
+  {
+   "selector": "#intakeChecklistTitle",
+   "text": "قبل از آوردن دستگاه:"
+  },
+  {
+   "selector": "#intakeCheckCountText",
+   "text": "۰ از ۳"
+  },
+  {
+   "selector": "#bookingStep3 > form > div:nth-of-type(5) > div:nth-of-type(2) > label:nth-of-type(1) > span > strong",
+   "text": "شارژر و لوازم همراه:"
+  },
+  {
+   "selector": "#intakeChargerText",
+   "text": "شارژر دستگاه را هم همراهم می‌آورم."
+  },
+  {
+   "selector": "#bookingStep3 > form > div:nth-of-type(5) > div:nth-of-type(2) > label:nth-of-type(2) > span",
+   "text": "اگر بتوانم، از فایل‌های مهمم نسخهٔ پشتیبان می‌گیرم."
+  },
+  {
+   "selector": "#bookingStep3 > form > div:nth-of-type(5) > div:nth-of-type(2) > label:nth-of-type(2) > span > strong",
+   "text": "نسخهٔ پشتیبان:"
+  },
+  {
+   "selector": "#bookingStep3 > form > div:nth-of-type(5) > div:nth-of-type(2) > label:nth-of-type(3) > span",
+   "text": "رمزهایم را در این فرم نمی‌نویسم؛ اگر لازم باشد، کارشناس حضوری می‌پرسد."
+  },
+  {
+   "selector": "#bookingStep3 > form > div:nth-of-type(5) > div:nth-of-type(2) > label:nth-of-type(3) > span > strong",
+   "text": "رمزها:"
+  },
+  {
+   "selector": "#bookingStep3 > form > div:nth-of-type(6) > button:nth-of-type(1)",
+   "text": "→ بازگشت"
+  },
+  {
+   "selector": "#bookSubmitBtn",
+   "text": "ثبت درخواست ✓"
+  },
+  {
+   "selector": "#bookingStep3 > form > p:nth-of-type(2)",
+   "text": "اطلاعاتت فقط برای پیگیری همین درخواست استفاده می‌شود و ۱۲ ماه بعد از پایان کار پاک می‌شود. با ثبت درخواست، و را می‌پذیری."
+  },
+  {
+   "selector": "#bookingStep3 > form > p:nth-of-type(2) > a:nth-of-type(1)",
+   "text": "شرایط استفاده"
+  },
+  {
+   "selector": "#bookingStep3 > form > p:nth-of-type(2) > a:nth-of-type(2)",
+   "text": "حریم خصوصی"
+  },
+  {
+   "selector": "#bookingStep4 > h3",
+   "text": "درخواستت ثبت شد"
+  },
+  {
+   "selector": "#bookSuccessLine",
+   "text": "کارشناس برای قطعی کردن زمان با تو تماس می‌گیرد؛ تا آن موقع لطفاً به دفتر نیا."
+  },
+  {
+   "selector": "#bookingStep4 > div:nth-of-type(2) > div:nth-of-type(1) > span",
+   "text": "کد پیگیری:"
+  },
+  {
+   "selector": "#bookSuccessPanel",
+   "text": "پنل تو آماده است؛ از این به بعد بدون کد درخواست می‌فرستی و درخواست‌هایت را در پنل می‌بینی."
+  },
+  {
+   "selector": "#bookingStep4 > div:nth-of-type(2) > div:nth-of-type(2) > span:nth-of-type(1)",
+   "text": "نام:"
+  },
+  {
+   "selector": "#bookingStep4 > div:nth-of-type(2) > div:nth-of-type(3) > span:nth-of-type(1)",
+   "text": "انتخاب‌های تو:"
+  },
+  {
+   "selector": "#bookSuccessServicesCount",
+   "text": "۱ مورد"
+  },
+  {
+   "selector": "#bookingStep4 > div:nth-of-type(2) > div:nth-of-type(4) > span:nth-of-type(1)",
+   "text": "زمان پیشنهادی:"
+  },
+  {
+   "selector": "#bookSuccessOfficeRow > span:nth-of-type(1)",
+   "text": "نشانی دفتر:"
+  },
+  {
+   "selector": "#bookSuccessOfficeRow > span:nth-of-type(2)",
+   "text": "تهران، میدان فاطمی، خیابان پیروزه، کوچه رادافزون (۴.۱)، پلاک ۷۵، واحد اول"
+  },
+  {
+   "selector": "#bookingStep4 > div:nth-of-type(3) > ul > li:nth-of-type(1)",
+   "text": "شارژر دستگاه را فراموش نکن"
+  },
+  {
+   "selector": "#bookingStep4 > div:nth-of-type(3) > ul > li:nth-of-type(2)",
+   "text": "رمزهایت را در هیچ فرم یا یادداشتی ننویس"
+  },
+  {
+   "selector": "#bookingStep4 > div:nth-of-type(4) > button:nth-of-type(1)",
+   "text": "پیگیری درخواست"
+  },
+  {
+   "selector": "#bookingStep4 > div:nth-of-type(4) > button:nth-of-type(2)",
+   "text": "بستن"
+  },
+  {
+   "selector": "#trackingModal > div > button@aria-label",
+   "text": "بستن"
+  },
+  {
+   "selector": "#trackingModal > div > span",
+   "text": "پیگیری"
+  },
+  {
+   "selector": "#trackingModalTitle",
+   "text": "پیگیری وضعیت درخواست"
+  },
+  {
+   "selector": "#trackingModal > div > p",
+   "text": "کد پیگیری و ۴ رقم آخر موبایلت را وارد کن:"
+  },
+  {
+   "selector": "#trackingSearchInput@placeholder",
+   "text": "مثلاً PC-7K3QX9"
+  },
+  {
+   "selector": "#trackingSearchInput@aria-label",
+   "text": "کد پیگیری"
+  },
+  {
+   "selector": "#trackingLast4Input@placeholder",
+   "text": "مثلاً ۴۵۶۷"
+  },
+  {
+   "selector": "#trackingLast4Input@aria-label",
+   "text": "۴ رقم آخر موبایل"
+  },
+  {
+   "selector": "#trackingLast4Input@title",
+   "text": "۴ رقم آخر موبایل"
+  },
+  {
+   "selector": "#trackingForm > button",
+   "text": "بررسی وضعیت"
+  },
+  {
+   "selector": "#trackCreditsRow > span",
+   "text": "محاسبهٔ اعتبار محلی:"
+  },
+  {
+   "selector": "#trackDisputeRow > span",
+   "text": "اعتراض به مصرف این جلسه:"
+  },
+  {
+   "selector": "#trackDisputeReason@placeholder",
+   "text": "در یک جمله بنویسید چه چیزی حل نشد…"
+  },
+  {
+   "selector": "#trackDisputeReason@aria-label",
+   "text": "شرح اعتراض به مصرف جلسه"
+  },
+  {
+   "selector": "#trackDisputeForm > button",
+   "text": "ثبت اعتراض"
+  },
+  {
+   "selector": "#trackingResultCard > div:nth-of-type(3) > div > span",
+   "text": "درخواست:"
+  },
+  {
+   "selector": "#stepLabel1",
+   "text": "ثبت"
+  },
+  {
+   "selector": "#stepLabel2",
+   "text": "کارشناس"
+  },
+  {
+   "selector": "#stepLabel3",
+   "text": "در حال انجام"
+  },
+  {
+   "selector": "#stepLabel4",
+   "text": "تمام"
+  },
+  {
+   "selector": "#trackingResultCard > div:nth-of-type(5) > b",
+   "text": "یادداشت کارشناس:"
+  },
+  {
+   "selector": "#trackAppointmentRow > b",
+   "text": "زمان نوبت:"
+  },
+  {
+   "selector": "#remoteModal > div > button@aria-label",
+   "text": "بستن"
+  },
+  {
+   "selector": "#remoteFormView > span",
+   "text": "پشتیبانی ریموت"
+  },
+  {
+   "selector": "#remoteModalTitle",
+   "text": "درخواست پشتیبانی ریموت"
+  },
+  {
+   "selector": "#remoteModalPresence",
+   "text": "وضعیت کارشناس‌ها فعلاً معلوم نیست"
+  },
+  {
+   "selector": "#remoteFormView > p:nth-of-type(2)",
+   "text": "کارشناس از راهی که انتخاب می‌کنی با تو در ارتباط است و با اجازهٔ خودت از طریق AnyDesk یا درسان‌دسک وصل می‌شود. شناسه و کد یک‌بارمصرف را فقط به همان کارشناس بگو."
+  },
+  {
+   "selector": "#remoteCreditChip > span:nth-of-type(1)",
+   "text": "اعتبار محلی:"
+  },
+  {
+   "selector": "#remoteCreditBalance",
+   "text": "۰"
+  },
+  {
+   "selector": "#remoteCreditNote",
+   "text": "هزینه و شرایط استفاده اعلام نشده است"
+  },
+  {
+   "selector": "#remoteFormView > form > div:nth-of-type(1) > label",
+   "text": "نام و نام‌خانوادگی"
+  },
+  {
+   "selector": "#remoteNameInput@placeholder",
+   "text": "مثال: سارا محمدی"
+  },
+  {
+   "selector": "#remoteFormView > form > div:nth-of-type(2) > div:nth-of-type(1) > label",
+   "text": "شماره موبایل"
+  },
+  {
+   "selector": "#remotePhoneInput@placeholder",
+   "text": "۰۹۱۲XXXXXXX"
+  },
+  {
+   "selector": "#remoteCustomerLine > button",
+   "text": "خروج"
+  },
+  {
+   "selector": "#remoteFormView > form > div:nth-of-type(2) > div:nth-of-type(2) > label",
+   "text": "سیستم‌عامل"
+  },
+  {
+   "selector": "#remoteOsSelect-label",
+   "text": "ویندوز ۱۰ / ۱۱"
+  },
+  {
+   "selector": "#remoteOsSelect-menu > button:nth-of-type(1) > span:nth-of-type(1)",
+   "text": "ویندوز ۱۰ / ۱۱"
+  },
+  {
+   "selector": "#remoteOsSelect-menu > button:nth-of-type(2) > span:nth-of-type(1)",
+   "text": "ویندوز ۷ / ۸"
+  },
+  {
+   "selector": "#remoteOsSelect-menu > button:nth-of-type(3) > span:nth-of-type(1)",
+   "text": "مک (macOS)"
+  },
+  {
+   "selector": "#remoteOsSelect-menu > button:nth-of-type(4) > span:nth-of-type(1)",
+   "text": "لینوکس"
+  },
+  {
+   "selector": "#remoteOsSelect-menu > button:nth-of-type(5) > span:nth-of-type(1)",
+   "text": "سایر / نمی‌دانم"
+  },
+  {
+   "selector": "#remoteFormView > form > div:nth-of-type(3) > div:nth-of-type(1) > label",
+   "text": "نوع مشکل"
+  },
+  {
+   "selector": "#remoteCategorySelect-label",
+   "text": "خطاهای ویندوز و صفحهٔ آبی"
+  },
+  {
+   "selector": "#remoteCategorySelect-menu > button:nth-of-type(1) > span:nth-of-type(1)",
+   "text": "خطاهای ویندوز و صفحهٔ آبی"
+  },
+  {
+   "selector": "#remoteCategorySelect-menu > button:nth-of-type(2) > span:nth-of-type(1)",
+   "text": "شبکه، اینترنت و وای‌فای"
+  },
+  {
+   "selector": "#remoteCategorySelect-menu > button:nth-of-type(3) > span:nth-of-type(1)",
+   "text": "نرم‌افزار، آفیس و ایمیل"
+  },
+  {
+   "selector": "#remoteCategorySelect-menu > button:nth-of-type(4) > span:nth-of-type(1)",
+   "text": "ویروس، بدافزار و امنیت"
+  },
+  {
+   "selector": "#remoteCategorySelect-menu > button:nth-of-type(5) > span:nth-of-type(1)",
+   "text": "درایور و سخت‌افزار"
+  },
+  {
+   "selector": "#remoteCategorySelect-menu > button:nth-of-type(6) > span:nth-of-type(1)",
+   "text": "نسخهٔ پشتیبان و بازیابی فایل"
+  },
+  {
+   "selector": "#remoteCategorySelect-menu > button:nth-of-type(7) > span:nth-of-type(1)",
+   "text": "سایر"
+  },
+  {
+   "selector": "#remoteFormView > form > div:nth-of-type(3) > div:nth-of-type(2) > label",
+   "text": "نرم‌افزار اتصال"
+  },
+  {
+   "selector": "#remoteToolSelect-menu > button:nth-of-type(2) > span:nth-of-type(1)",
+   "text": "درسان‌دسک (DorsanDesk)"
+  },
+  {
+   "selector": "#remoteToolSelect-menu > button:nth-of-type(3) > span:nth-of-type(1)",
+   "text": "نمی‌دانم؛ کارشناس راهنمایی‌ام کند"
+  },
+  {
+   "selector": "#remoteFormView > form > div:nth-of-type(4) > label",
+   "text": "مشکلت را کوتاه بنویس"
+  },
+  {
+   "selector": "#remoteProblemInput@placeholder",
+   "text": "مثلاً بعد از آپدیت، صدای سیستم قطع شده یا پرینتر در شبکه دیده نمی‌شود"
+  },
+  {
+   "selector": "#remoteFormView > form > div:nth-of-type(5) > label",
+   "text": "از چه راهی با تو در ارتباط باشیم؟"
+  },
+  {
+   "selector": "#remoteChannelSelect-label",
+   "text": "تماس تلفنی"
+  },
+  {
+   "selector": "#remoteChannelSelect-menu > button:nth-of-type(1) > span:nth-of-type(1)",
+   "text": "تماس تلفنی"
+  },
+  {
+   "selector": "#remoteChannelSelect-menu > button:nth-of-type(2) > span:nth-of-type(1)",
+   "text": "واتساپ"
+  },
+  {
+   "selector": "#remoteChannelSelect-menu > button:nth-of-type(3) > span:nth-of-type(1)",
+   "text": "تلگرام"
+  },
+  {
+   "selector": "#remoteChannelSelect-menu > button:nth-of-type(4) > span:nth-of-type(1)",
+   "text": "بله"
+  },
+  {
+   "selector": "#remoteCostLine",
+   "text": "بررسی اولیه تا دقیقه رایگان است؛ پیش از هر کار پولی قیمت را به تو می‌گوییم و بی‌تأیید تو کاری انجام نمی‌دهیم. هر اعتبار تومان —"
+  },
+  {
+   "selector": "#remoteCostLine > span:nth-of-type(1)",
+   "text": "۱۵"
+  },
+  {
+   "selector": "#remoteCostLine > span:nth-of-type(2)",
+   "text": "۷٬۰۰۰"
+  },
+  {
+   "selector": "#remoteCostLine > a",
+   "text": "فهرست قیمت‌ها"
+  },
+  {
+   "selector": "#remoteFormView > form > label > span",
+   "text": "اجازه می‌دهم کارشناس پشتیبان پی‌سی برای حل این مشکل، با تأیید خودم از راه دور به سیستمم وصل شود. هر وقت بخواهم می‌توانم اتصال را قطع کنم."
+  },
+  {
+   "selector": "#remoteSubmitBtn",
+   "text": "ثبت درخواست"
+  },
+  {
+   "selector": "#remoteFormView > form > p:nth-of-type(3)",
+   "text": "اطلاعاتت فقط برای پیگیری همین درخواست استفاده می‌شود و ۱۲ ماه بعد از پایان کار پاک می‌شود. با ثبت درخواست، و را می‌پذیری."
+  },
+  {
+   "selector": "#remoteFormView > form > p:nth-of-type(3) > a:nth-of-type(1)",
+   "text": "شرایط استفاده"
+  },
+  {
+   "selector": "#remoteFormView > form > p:nth-of-type(3) > a:nth-of-type(2)",
+   "text": "حریم خصوصی"
+  },
+  {
+   "selector": "#remoteSuccessView > h3",
+   "text": "درخواستت ثبت شد"
+  },
+  {
+   "selector": "#remoteSuccessView > p:nth-of-type(1)",
+   "text": "کد پیگیری"
+  },
+  {
+   "selector": "#remoteSuccessPanel",
+   "text": "پنل تو آماده است؛ از این به بعد بدون کد درخواست می‌فرستی و درخواست‌هایت را در پنل می‌بینی."
+  },
+  {
+   "selector": "#remoteSuccessView > div:nth-of-type(4)",
+   "text": "اعتبار محلی:"
+  },
+  {
+   "selector": "#remoteSuccessCredit",
+   "text": "هزینه و شرایط استفاده اعلام نشده است"
+  },
+  {
+   "selector": "#remoteSuccessView > div:nth-of-type(4) > div > span",
+   "text": "سقف محلی این شمارنده:"
+  },
+  {
+   "selector": "#remoteSuccessView > div:nth-of-type(4) > div > p",
+   "text": "این شمارنده در همین مرورگر اجرا می‌شود؛ اتصال واقعی یا پرداخت از آن انجام نمی‌شود."
+  },
+  {
+   "selector": "#sessionStartBtn",
+   "text": "شروع شمارندهٔ محلی"
+  },
+  {
+   "selector": "#remoteSuccessView > div:nth-of-type(5) > button:nth-of-type(1)",
+   "text": "بستن"
+  },
+  {
+   "selector": "#remoteSuccessView > div:nth-of-type(5) > button:nth-of-type(2)",
+   "text": "پیگیری این درخواست"
+  },
+  {
+   "selector": "#phoneCodeTitle",
+   "text": "تأیید شمارهٔ موبایل"
+  },
+  {
+   "selector": "#phoneCodeSubmit",
+   "text": "تأیید و ارسال درخواست"
+  },
+  {
+   "selector": "#phoneCodeResend",
+   "text": "ارسال دوباره"
+  },
+  {
+   "selector": "#phoneCodeEdit",
+   "text": "شماره را اشتباه زدم"
+  },
+  {
+   "selector": "#creditSessionTitle",
+   "text": "شمارندهٔ محلی"
+  },
+  {
+   "selector": "#creditSessionClock",
+   "text": "۰۰:۰۰"
+  },
+  {
+   "selector": "#creditSessionBar > div > div:nth-of-type(2) > span:nth-of-type(1)",
+   "text": "نمایش وضعیت محلی"
+  },
+  {
+   "selector": "#creditSessionPhase",
+   "text": "مهلت شمارندهٔ محلی آماده است"
+  },
+  {
+   "selector": "#creditSessionFree",
+   "text": "اعتبار محلی: — دقیقه"
+  },
+  {
+   "selector": "#creditSessionBurn",
+   "text": "۰ / سقف ۱۲۰ اعتبار"
+  },
+  {
+   "selector": "#creditSessionAlertText",
+   "text": "اعتبار محلی رو به پایان است"
+  },
+  {
+   "selector": "#creditSessionAlert > button",
+   "text": "تغییر اعتبار"
+  },
+  {
+   "selector": "#creditSessionDropBtn",
+   "text": "وقفهٔ محلی"
+  },
+  {
+   "selector": "#creditSessionPauseBtn",
+   "text": "توقف موقت"
+  },
+  {
+   "selector": "#creditSessionBar > div > div:nth-of-type(2) > button:nth-of-type(3)",
+   "text": "پایان جلسه"
+  },
+  {
+   "selector": "#walletModal > div > button@aria-label",
+   "text": "بستن"
+  },
+  {
+   "selector": "#walletModal > div > span",
+   "text": "میز کاربری"
+  },
+  {
+   "selector": "#walletModalTitle",
+   "text": "اعتبار محلی"
+  },
+  {
+   "selector": "#walletModal > div > p",
+   "text": "— طبق منطق محلی همین صفحه، برای هر شماره یک سهمیهٔ آغازین در نظر گرفته شده و پس از آن واحدهای محلی محاسبه می‌شوند. این صفحه پرداخت یا خدمت بیرونی انجام نمی‌دهد."
+  },
+  {
+   "selector": "#walletModal > div > p > b",
+   "text": "هزینه و شرایط استفاده اعلام نشده است"
+  },
+  {
+   "selector": "#walletModal > div > div:nth-of-type(1) > div:nth-of-type(1) > span:nth-of-type(1)",
+   "text": "اعتبار فعلی"
+  },
+  {
+   "selector": "#walletBalance",
+   "text": "۰"
+  },
+  {
+   "selector": "#walletModal > div > div:nth-of-type(1) > div:nth-of-type(1) > span:nth-of-type(2)",
+   "text": "اعتبار"
+  },
+  {
+   "selector": "#walletModal > div > div:nth-of-type(1) > div:nth-of-type(2) > span",
+   "text": "مدت استفادهٔ این شماره"
+  },
+  {
+   "selector": "#walletFreeMinutes",
+   "text": "اعلام نشده"
+  },
+  {
+   "selector": "#walletModal > div > div:nth-of-type(2) > p > b",
+   "text": "مهلت اعتبار:"
+  },
+  {
+   "selector": "#walletModal > div > div:nth-of-type(3) > span",
+   "text": "شماره‌های ذخیره‌شدهٔ محلی"
+  },
+  {
+   "selector": "#walletModal > div > div:nth-of-type(3) > p",
+   "text": "اطلاعات اعتبار در همین مرورگر ذخیره می‌شود. هزینه، شرایط استفاده و هرگونه تأیید شماره از طریق پیامک اعلام یا انجام نمی‌شود."
+  },
+  {
+   "selector": "#walletModal > div > div:nth-of-type(4) > span",
+   "text": "شارژ اعتبار"
+  },
+  {
+   "selector": "#walletModal > div > div:nth-of-type(5) > span",
+   "text": "گردش اعتبار"
+  },
+  {
+   "selector": "#walletModal > div > div:nth-of-type(6) > button:nth-of-type(1)",
+   "text": "بستن"
+  },
+  {
+   "selector": "#walletModal > div > div:nth-of-type(6) > button:nth-of-type(2)",
+   "text": "بازنشانی (نمایشی)"
+  },
+  {
+   "selector": "#legalModal > div > button@aria-label",
+   "text": "بستن"
+  },
+  {
+   "selector": "#legalModalTitle",
+   "text": "متن‌های حقوقی"
+  },
+  {
+   "selector": "#legalTabs@aria-label",
+   "text": "کدام متن؟"
+  },
+  {
+   "selector": "#legalTab-privacy",
+   "text": "حریم خصوصی"
+  },
+  {
+   "selector": "#legalTab-terms",
+   "text": "شرایط استفاده"
+  },
+  {
+   "selector": "#legalTab-cookies",
+   "text": "کوکی‌ها"
+  },
+  {
+   "selector": "#consentTitle",
+   "text": "کوکی‌ها و حافظهٔ مرورگر"
+  },
+  {
+   "selector": "#consentText",
+   "text": "این سایت فقط چیزهای ضروری (ورود به حساب و همین انتخاب) را در مرورگرت نگه می‌دارد. اگر اجازه بدهی، حالت نمایش (روشن یا تیره) را هم به‌خاطر می‌سپارد. ابزار آمار یا تبلیغات نداریم."
+  },
+  {
+   "selector": "#consentBanner > p:nth-of-type(2) > a:nth-of-type(1)",
+   "text": "سیاست کوکی‌ها"
+  },
+  {
+   "selector": "#consentBanner > p:nth-of-type(2) > a:nth-of-type(2)",
+   "text": "حریم خصوصی"
+  },
+  {
+   "selector": "#consentDetails > label:nth-of-type(1) > span",
+   "text": "— ورود به حساب و نگه داشتن همین انتخاب (همیشه روشن)"
+  },
+  {
+   "selector": "#consentDetails > label:nth-of-type(1) > span > b",
+   "text": "ضروری"
+  },
+  {
+   "selector": "#consentDetails > label:nth-of-type(2) > span",
+   "text": "— به‌خاطر سپردن حالت روشن، تیره یا خودکار"
+  },
+  {
+   "selector": "#consentDetails > label:nth-of-type(2) > span > b",
+   "text": "تنظیمات نمایش"
+  },
+  {
+   "selector": "#consentDetails > p",
+   "text": "ابزار آمار، تبلیغات یا ردیابی نداریم."
+  },
+  {
+   "selector": "#consentAccept",
+   "text": "پذیرش همه"
+  },
+  {
+   "selector": "#consentReject",
+   "text": "فقط ضروری"
+  },
+  {
+   "selector": "#consentMore",
+   "text": "تنظیمات"
+  },
+  {
+   "selector": "#consentSave",
+   "text": "ذخیرهٔ انتخاب"
+  },
+  {
+   "selector": "#aiSettingsModal > div > button@aria-label",
+   "text": "بستن"
+  },
+  {
+   "selector": "#aiSettingsModal > div > span",
+   "text": "تنظیمات هوش مصنوعی"
+  },
+  {
+   "selector": "#aiSettingsModalTitle",
+   "text": "کلید هوش مصنوعی خودت (اختیاری)"
+  },
+  {
+   "selector": "#aiSettingsModal > div > p",
+   "text": "اگر از یک سرویس هوش مصنوعی کلید داری، سرویس را انتخاب کن و کلیدت را وارد کن تا سؤال‌ها و عکس‌هایت کامل‌تر بررسی شوند. در این حالت متن و عکست برای همان سرویس فرستاده می‌شود؛ پس اطلاعات خصوصی نفرست. کلید فقط تا وقتی این صفحه باز است نگه داشته می‌شود و با بارگذاری دوباره پاک می‌شود. چون کلید در مرورگر استفاده می‌شود، افزونه‌های مرورگر هم ممکن است به آن دسترسی داشته باشند. بدون کلید، راهنمای خود سایت جواب می‌دهد."
+  },
+  {
+   "selector": "#aiSettingsModal > div > div:nth-of-type(1) > div:nth-of-type(1) > label",
+   "text": "سرویس"
+  },
+  {
+   "selector": "#aiProviderSelect-menu > button:nth-of-type(4) > span:nth-of-type(1)",
+   "text": "Gemini (گوگل)"
+  },
+  {
+   "selector": "#aiProviderSelect-menu > button:nth-of-type(5) > span:nth-of-type(1)",
+   "text": "سرویس دیگر (سازگار با OpenAI)"
+  },
+  {
+   "selector": "#aiBaseUrlRow > label",
+   "text": "نشانی سرویس"
+  },
+  {
+   "selector": "#aiSettingsModal > div > div:nth-of-type(1) > div:nth-of-type(3) > label",
+   "text": "مدل"
+  },
+  {
+   "selector": "#aiSettingsModal > div > div:nth-of-type(1) > div:nth-of-type(4) > label",
+   "text": "کلید API (اختیاری):"
+  },
+  {
+   "selector": "#aiSettingsModal > div > div:nth-of-type(1) > p",
+   "text": "OpenAI، Claude و Gemini از ایران معمولاً فقط با فیلترشکن جواب می‌دهند. اگر سرویس تا ۱۲ ثانیه جواب ندهد، راهنمای داخلی سایت جواب می‌دهد."
+  },
+  {
+   "selector": "#apiKeyStatusBadge > span",
+   "text": "وضعیت فعلی:"
+  },
+  {
+   "selector": "#apiKeyStatusText",
+   "text": "راهنمای خود سایت فعال است"
+  },
+  {
+   "selector": "#legacyApiKeyMigrationNotice > p",
+   "text": "یک کلید قدیمی در این مرورگر ذخیره شده است. سایت از آن استفاده نمی‌کند و جایی نمی‌فرستدش. اگر بخواهی، می‌توانی پاکش کنی."
+  },
+  {
+   "selector": "#confirmLegacyApiKeyRemovalBtn",
+   "text": "پاک کردن کلید قدیمی"
+  },
+  {
+   "selector": "#dismissLegacyApiKeyMigrationBtn",
+   "text": "بعداً"
+  },
+  {
+   "selector": "#aiSettingsModal > div > div:nth-of-type(2) > button:nth-of-type(1)",
+   "text": "پاک کردن کلید"
+  },
+  {
+   "selector": "#aiSettingsModal > div > div:nth-of-type(2) > button:nth-of-type(2)",
+   "text": "ذخیره ✓"
+  }
+ ],
+ "scripts": [
+  {
+   "file": "assets/js/site/app.js",
+   "line": 4,
+   "text": "لپ‌تاپ"
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 17,
+   "text": "سرویس دیگر"
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 52,
+   "text": "جواب سرویس هوش مصنوعی قابل استفاده نبود؛ راهنمای داخلی جواب داد."
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 58,
+   "text": "کلید هوش مصنوعی پذیرفته نشد؛ فعلاً راهنمای داخلی جواب می‌دهد."
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 62,
+   "text": "این مدل عکس را نمی‌خواند؛ راهنمای داخلی جواب داد."
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 67,
+   "text": "سرویس هوش مصنوعی در دسترس نیست؛ فعلاً راهنمای داخلی جواب می‌دهد."
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 267,
+   "text": "راهنمای داخلی سایت (بدون هوش مصنوعی)"
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 268,
+   "text": "پاسخ هوش مصنوعی: "
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 287,
+   "text": "کپی مراحل"
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 288,
+   "text": "درخواست ریموت با همین خلاصه"
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 295,
+   "text": "مراحل کپی شد ✓"
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 297,
+   "text": "کپی نشد؛ مراحل را دستی انتخاب کن"
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 377,
+   "text": "اول مشکلت را بنویس."
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 387,
+   "text": "در حال بررسی…"
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 398,
+   "text": "گزارش عیب‌یابی بر اساس شرح مشکل شما"
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 400,
+   "text": "نتیجهٔ بررسی آماده شد ✓"
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 406,
+   "text": "گزارش عیب‌یابی بر اساس شرح مشکل شما"
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 409,
+   "text": "نتیجهٔ بررسی آماده شد ✓"
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 412,
+   "text": "بررسی هوشمند مشکل ✦"
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 436,
+   "text": "بدون کلید هوش مصنوعی، سایت نمی‌تواند عکس را بخواند. متن دقیق خطا را بنویس تا راهنمای داخلی کمکت کند."
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 437,
+   "text": "سرویس هوش مصنوعی جواب قابل استفاده‌ای نداد و سایت خودش نمی‌تواند عکس را بخواند. متن دقیق خطا را بنویس تا راهنمای داخلی کمکت کند."
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 452,
+   "text": "فقط تصویر JPG، PNG یا WebP تا ۱۰ مگابایت قابل بارگذاری است."
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 458,
+   "text": "در حال آماده کردن عکس…"
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 506,
+   "text": "${…} — ${…} کیلوبایت"
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 508,
+   "text": "عکس آماده شد ✓"
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 512,
+   "text": "این عکس باز نشد؛ یک عکس دیگر امتحان کن."
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 518,
+   "text": "این عکس باز نشد؛ یک عکس دیگر امتحان کن."
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 648,
+   "text": "در حال خواندن متن تصویر (${…}٪)..."
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 708,
+   "text": "### نتیجهٔ بررسی تصویر (حالت جایگزین OCR)\\n\\n"
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 712,
+   "text": "**Stop Code خوانده‌شده از OCR (نیازمند تأیید):** \\`${…}\\`\\n\\n"
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 714,
+   "text": "**توضیح:** این فقط شناسایی متنِ قابل‌خواندن در تصویر است؛ "
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 715,
+   "text": "علت اصلی از روی کد به‌تنهایی مشخص نمی‌شود و برای نتیجه‌گیری "
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 716,
+   "text": "باید شرایط رخداد، لاگ‌ها و وضعیت سخت‌افزار بررسی شوند.\\n\\n"
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 718,
+   "text": "**گام‌های بعدی پیشنهادی:** تغییرات اخیر درایور یا ویندوز را "
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 719,
+   "text": "یادداشت کنید و در صورت امکان گزارش خطا و وضعیت سلامت حافظه و "
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 720,
+   "text": "درایو را بررسی کنید؛ پیش از تعویض قطعه، آزمون‌های تشخیصی انجام دهید.\\n\\n"
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 723,
+   "text": "**Stop Code ذکرشده در توضیحات کاربر (از تصویر تأیید نشد):** \\`${…}\\`\\n\\n"
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 725,
+   "text": "**توضیح:** این کد فقط در توضیحات واردشده دیده می‌شود؛ OCR اجرا نشد و تصویر آن را تأیید نکرده است. کد به‌تنهایی علت اصلی را مشخص نمی‌کند؛ شرایط رخداد، لاگ‌ها و وضعیت سخت‌افزار نیز باید بررسی شوند.\\n\\n"
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 726,
+   "text": "**توضیح:** این کد فقط در توضیحات واردشده دیده می‌شود و OCR آن را از تصویر تأیید نکرده است. کد به‌تنهایی علت اصلی را مشخص نمی‌کند؛ شرایط رخداد، لاگ‌ها و وضعیت سخت‌افزار نیز باید بررسی شوند.\\n\\n"
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 728,
+   "text": "در صورت امکان عکس واضح‌تر و مستقیم از صفحهٔ خطا بفرستید یا "
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 729,
+   "text": "کد نمایش‌داده‌شده را دوباره بررسی کنید.\\n\\n"
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 732,
+   "text": "**Stop Code:** OCR اجرا نشد؛ بنابراین کد توقف از روی تصویر بررسی نشد.\\n\\n"
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 734,
+   "text": "لطفاً متن Stop Code را دستی در توضیحات بنویسید یا پس از "
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 735,
+   "text": "برقراری اتصال به نسخهٔ آنلاین، تصویر واضح و مستقیم را دوباره بررسی کنید. این "
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 736,
+   "text": "نتیجه به معنی تحلیل کامل تصویر یا تشخیص علت خرابی نیست.\\n\\n"
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 739,
+   "text": "**Stop Code:** از متن OCR، کد توقف شناخته‌شده‌ای با اطمینان "
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 740,
+   "text": "شناسایی نشد. OCR ممکن است به‌دلیل وضوح، زاویه، زبان یا "
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 741,
+   "text": "فشرده‌سازی اشتباه کند.\\n\\n"
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 743,
+   "text": "لطفاً عکس واضح‌تر و مستقیم از صفحهٔ خطا بفرستید یا متن "
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 744,
+   "text": "Stop Code را در کادر توضیحات بنویسید. این نتیجه به معنی "
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 745,
+   "text": "تحلیل کامل تصویر یا تشخیص علت خرابی نیست.\\n\\n"
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 750,
+   "text": "**متن استخراج‌شده از تصویر:**\\n\\n> ${…}\\n\\n"
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 753,
+   "text": "**متن استخراج‌شده:** OCR اجرا نشد؛ از تصویر متنی استخراج نشد.\\n\\n"
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 756,
+   "text": "**متن استخراج‌شده:** متنی قابل‌خواندن به دست نیامد.\\n\\n"
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 761,
+   "text": "**توضیحات کاربر:** ${…}\\n\\n"
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 765,
+   "text": "**محدودیت این نتیجه:** مدل تحلیل تصویر در دسترس نبود. "
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 766,
+   "text": "OCR فقط متن را می‌خواند و تصویر را مانند مدل چندوجهی تحلیل نمی‌کند."
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 776,
+   "text": "اول عکس خطا یا صفحهٔ آبی را بفرست."
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 787,
+   "text": "در حال بررسی عکس…"
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 793,
+   "text": "توضیحی ننوشتم."
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 800,
+   "text": "راهنمایی دربارهٔ نشانه‌های تصویر"
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 801,
+   "text": "بررسی عکس آماده شد ✓"
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 812,
+   "text": "مدل در دسترس نیست؛ تلاش برای خواندن متن تصویر..."
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 834,
+   "text": "OCR در پیش‌نمایش آفلاین در دسترس نیست؛ متن Stop Code را دستی وارد کنید."
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 836,
+   "text": "خواندن خودکار متن عکس در سایت فعال نیست؛ متن Stop Code را در توضیحات بنویس."
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 838,
+   "text": "کتابخانهٔ OCR بارگذاری نشد؛ اتصال اینترنت را بررسی کنید یا متن خطا را دستی وارد کنید."
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 839,
+   "text": "خواندن خودکار متن تصویر ممکن نشد؛ لطفاً متن Stop Code را در توضیحات بنویسید."
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 843,
+   "text": "نتیجهٔ جایگزین؛ تحلیل کامل تصویر انجام نشد"
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 844,
+   "text": "**وضعیت OCR:** ${…}"
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 850,
+   "text": "مدل و OCR در دسترس نیستند؛ متن خطا را وارد کنید."
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 854,
+   "text": "نتیجهٔ جایگزین مبتنی بر OCR؛ نه تحلیل کامل تصویر"
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 862,
+   "text": "متن تصویر استخراج شد؛ نتیجه محدود است."
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 863,
+   "text": "متن قابل‌خواندن در تصویر پیدا نشد."
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 868,
+   "text": "بررسی عکس"
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 875,
+   "text": "بحرانی|سوختن"
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 876,
+   "text": "SSD|هارد"
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 877,
+   "text": "(?:رم|RAM)(?!\\\\p{L})"
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 878,
+   "text": "داغ|حرارت"
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 915,
+   "text": "راهنمایی اولیه؛ نتیجه نیازمند بررسی است"
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 924,
+   "text": "بحرانی - توقف کامل عملکرد سیستم"
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 928,
+   "text": "گلوگاه ذخیره‌سازی و خطر از دست رفتن اطلاعات"
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 932,
+   "text": "ناپایداری ماژول حافظهٔ رم"
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 936,
+   "text": "نیازمند سرویس دوره‌ای سیستم خنک‌کننده"
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 978,
+   "text": "${…} از ${…} مرحله"
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 1035,
+   "text": "مقدار محلی ۱"
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 1035,
+   "text": "واحد محلی"
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 1035,
+   "text": "اعلام نشده"
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 1036,
+   "text": "مقدار محلی ۲"
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 1036,
+   "text": "واحد محلی"
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 1036,
+   "text": "اعلام نشده"
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 1037,
+   "text": "مقدار محلی ۳"
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 1037,
+   "text": "واحد محلی"
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 1037,
+   "text": "اعلام نشده"
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 1057,
+   "text": "بدون شماره"
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 1061,
+   "text": "فروردین"
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 1061,
+   "text": "اردیبهشت"
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 1061,
+   "text": "خرداد"
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 1061,
+   "text": "تیر"
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 1061,
+   "text": "مرداد"
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 1061,
+   "text": "شهریور"
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 1061,
+   "text": "مهر"
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 1061,
+   "text": "آبان"
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 1061,
+   "text": "آذر"
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 1061,
+   "text": "دی"
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 1061,
+   "text": "بهمن"
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 1061,
+   "text": "اسفند"
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 1116,
+   "text": "انقضای اعتبار: ${…} اعتبار پس از ${…} ماه سوخت شد"
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 1160,
+   "text": "شارژ پیشین"
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 1196,
+   "text": "سهمیهٔ محلی اولیه برای شمارهٔ ${…} ثبت شد"
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 1229,
+   "text": "بدون کد"
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 1247,
+   "text": "شمارندهٔ محلی آغاز شد؛ اتصال واقعی یا پرداخت انجام نمی‌شود."
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 1280,
+   "text": "شمارندهٔ محلی آماده است"
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 1281,
+   "text": "شمارنده متوقف است"
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 1282,
+   "text": "وقفهٔ محلی ثبت شده است"
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 1283,
+   "text": "محاسبهٔ محلی در حال اجراست"
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 1286,
+   "text": "ادامهٔ جلسه"
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 1286,
+   "text": "توقف موقت"
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 1289,
+   "text": "اتصال برگشت"
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 1289,
+   "text": "وقفهٔ محلی"
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 1294,
+   "text": "اعتبار محلی: ${…} دقیقه"
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 1296,
+   "text": "${…} / سقف ${…} واحد محلی"
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 1303,
+   "text": "اعتبار محلی رو به پایان است"
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 1307,
+   "text": "اعتبار محلی رو به پایان است؛ هزینه و شرایط استفاده اعلام نشده است."
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 1314,
+   "text": "سقف شمارندهٔ محلی تکمیل شد."
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 1319,
+   "text": "اعتبار محلی کافی نیست؛ شمارنده متوقف شد."
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 1360,
+   "text": "جلسهٔ ${…} (${…}): ${…} دقیقه محاسبه — ${…} دقیقه از سهمیهٔ محلی${…}${…}"
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 1360,
+   "text": " · سقف ${…}"
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 1360,
+   "text": " · قطعی ${…} دقیقه (بدون محاسبه)"
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 1373,
+   "text": "${…} · شمارندهٔ محلی: ${…} دقیقه · ${…} واحد محلی"
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 1386,
+   "text": "شمارندهٔ محلی ادامه یافت."
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 1389,
+   "text": "شمارندهٔ محلی متوقف شد."
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 1401,
+   "text": "وقفهٔ محلی پایان یافت؛ شمارنده ادامه دارد."
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 1405,
+   "text": "وقفهٔ محلی ثبت شد؛ اتصال راه دور برقرار نیست."
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 1435,
+   "text": "لطفاً در یک جمله بنویسید چه چیزی حل نشد."
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 1438,
+   "text": "برای این کد جلسهٔ محاسبه‌شده‌ای ثبت نشده است."
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 1439,
+   "text": "اعتراض این جلسه قبلاً ثبت شده است."
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 1440,
+   "text": "شرایط زمانی ثبت اعتراض اعلام نشده است."
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 1445,
+   "text": "یادداشت محلی برای جلسهٔ ${…}؛ شرایط بررسی اعلام نشده است."
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 1449,
+   "text": "یادداشت محلی ذخیره شد؛ بررسی یا تغییر اعتبار بیرونی انجام نمی‌شود."
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 1464,
+   "text": "یادداشت محلی ذخیره شده است؛ بررسی بیرونی متصل نیست."
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 1469,
+   "text": "شرایط و روش بررسی اعتراض اعلام نشده است."
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 1470,
+   "text": "ثبت یادداشت محلی"
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 1473,
+   "text": "شرایط زمانی ثبت اعتراض اعلام نشده است."
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 1485,
+   "text": "تغییر محلی اعتبار · ${…}"
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 1487,
+   "text": "مقدار محلی اعتبار به‌روز شد: ${…}"
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 1497,
+   "text": "کیف پول نمایشی بازنشانی شد."
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 1509,
+   "text": "هزینه و شرایط استفاده اعلام نشده است"
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 1514,
+   "text": "اعتبار محلی برای این شماره ثبت نشده است؛ هزینه و شرایط اعلام نشده."
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 1516,
+   "text": "اعتبار محلی: ${…} دقیقه؛ شرایط استفاده اعلام نشده."
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 1517,
+   "text": "اعتبار محلی این شماره باقی نمانده است."
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 1530,
+   "text": "مدت اعتبار و شرایط استفاده اعلام نشده است."
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 1531,
+   "text": "مدت اعتبار و شرایط استفاده اعلام نشده است."
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 1535,
+   "text": "میزان اعتبار و شرایط خدمات دوره‌ای اعلام نشده است."
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 1542,
+   "text": "${…} دقیقهٔ محلی"
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 1543,
+   "text": "اعلام نشده"
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 1550,
+   "text": "${…} دقیقهٔ محلی"
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 1550,
+   "text": "مقدار محلی باقی نمانده است"
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 1553,
+   "text": "<span class=\"text-brand-gray\">اعتبار فقط در همین مرورگر ذخیره می‌شود؛ هزینه و شرایط استفاده اعلام نشده است.</span>"
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 1560,
+   "text": "\n          <button type=\"button\" data-onclick=\"topUpCredits('${…}')\" class=\"text-right p-3 rounded-2xl border border-black/[0.08] dark:border-white/[0.08] hover:border-brand-blue transition\">\n            <b class=\"block text-sm font-black text-brand-blue\">${…}</b>\n            <span class=\"block text-[10px] text-brand-gray\">${…} — ${…}</span>\n            <span class=\"block text-[10px] font-bold text-brand-dark dark:text-white mt-1\">${…}</span>\n            <span class=\"block text-[10px] text-brand-gray\">قیمت یا پرداختی از این صفحه انجام نمی‌شود</span>\n          </button>"
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 1570,
+   "text": "مقادیر این بخش فقط در همین مرورگر ذخیره می‌شوند؛ درگاه پرداخت یا خدمت پشتیبانی متصل نیست."
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 1571,
+   "text": "درگاه پرداخت به این صفحه متصل نیست."
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 1579,
+   "text": "<span class=\"text-brand-gray\">هنوز گردشی ثبت نشده است.</span>"
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 1585,
+   "text": "شمارندهٔ محلی فعال است — ${…} دقیقه اعتبار محلی"
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 1589,
+   "text": "هزینه و شرایط استفاده اعلام نشده است"
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 1591,
+   "text": "اعتبار محلی برای ${…}: ${…} دقیقه"
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 1592,
+   "text": "اعتبار محلی برای ${…}: ${…} دقیقه"
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 1603,
+   "text": "\n        <button type=\"button\" data-onclick=\"chooseSessionCap(${…})\" aria-pressed=\"${…}\"\n                class=\"px-2.5 py-1 rounded-full text-[10px] font-bold border transition ${…}\">\n          ${…} اعتبار\n        </button>"
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 1671,
+   "text": "\n        <span class=\"pp-think text-purple-500\" aria-hidden=\"true\"><i></i><i></i><i></i></span>\n        <span class=\"ai-gradient-text font-bold\" aria-hidden=\"true\" data-think-text>در حال بررسی…</span>\n        <span class=\"sr-only\">در حال بررسی…</span>\n      "
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 1676,
+   "text": "در حال بررسی…"
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 1676,
+   "text": "در حال مقایسهٔ قطعه‌ها…"
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 1676,
+   "text": "در حال آماده‌کردن جواب…"
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 1703,
+   "text": "\n          <div class=\"flex items-center justify-between mb-1.5\">\n            <div class=\"flex items-center gap-1.5 text-purple-600 dark:text-purple-400 font-bold text-[11px]\">\n              <span class=\"w-2 h-2 rounded-full bg-purple-500 animate-pulse\"></span>\n              <span>${…}</span>\n            </div>\n          </div>\n          ${…}\n          <div class=\"mt-3 pt-2 border-t border-black/[0.04] dark:border-white/[0.04] flex justify-between items-center\">\n            <button data-onclick=\"openBookingModal(); toggleAiDrawer(false);\" class=\"text-[10px] text-brand-blue font-bold hover:underline\">\n              رزرو نوبت حضوری ←\n            </button>\n          </div>\n        "
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 1740,
+   "text": "رزرو نوبت حضوری ←"
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 1763,
+   "text": "برای سیستمی با ${…}، ${…} و ${…}، ارتقای کدام قطعه اثر بیشتری دارد؟"
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 1922,
+   "text": "خودکار"
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 1922,
+   "text": "روشن"
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 1922,
+   "text": "تیره"
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 1936,
+   "text": "حالت نمایش: "
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 1978,
+   "text": "حالت خودکار روشن شد."
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 1978,
+   "text": "حالت تیره فعال شد."
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 1978,
+   "text": "حالت روشن فعال شد."
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 2048,
+   "text": "${…} آنلاین"
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 2048,
+   "text": "۰ آنلاین"
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 2048,
+   "text": "وضعیت در دسترس نیست"
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 2050,
+   "text": "${…} کارشناس الان آنلاین است"
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 2051,
+   "text": "الان کارشناسی آنلاین نیست؛ درخواستت در صف می‌ماند"
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 2052,
+   "text": "وضعیت کارشناس‌ها فعلاً معلوم نیست"
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 2074,
+   "text": "${…} کارشناس آنلاین"
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 2074,
+   "text": "الان کارشناسی آنلاین نیست"
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 2074,
+   "text": "وضعیت کارشناس‌ها فعلاً معلوم نیست"
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 2075,
+   "text": "هر وقت کارشناس آنلاین باشد، درخواستت را برمی‌دارد"
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 2075,
+   "text": "درخواستت در صف می‌ماند"
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 2075,
+   "text": "هر ساعت می‌توانی درخواست بدهی"
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 2089,
+   "text": "${…} کارشناس آنلاین است — درخواستت را ثبت کن"
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 2090,
+   "text": "۰ کارشناس آنلاین — درخواستت در صف می‌ماند"
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 2091,
+   "text": "وضعیت کارشناس‌ها فعلاً معلوم نیست"
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 2154,
+   "text": "الان نمی‌توانیم درخواستت را ثبت کنیم؛ چیزهایی که نوشتی سر جایش است. کمی بعد دوباره امتحان کن."
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 2155,
+   "text": "بعضی از اطلاعات درست نیست؛ یک بار دیگر بررسی کن."
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 2156,
+   "text": "چند درخواست پشت‌سرهم فرستادی؛ چند دقیقه بعد دوباره امتحان کن."
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 2172,
+   "text": "با شمارهٔ ${…} وارد شده‌ای ·"
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 2189,
+   "text": "پنل من"
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 2189,
+   "text": "ورود"
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 2269,
+   "text": "کد درست نیست یا وقتش تمام شده؛ دوباره امتحان کن."
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 2270,
+   "text": "تعداد درخواست کد زیاد شد؛ کمی بعد دوباره امتحان کن."
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 2278,
+   "text": "کد ۶ رقمی را که به ${…} پیامک شد بنویس تا درخواستت برای کارشناس‌ها فرستاده شود."
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 2296,
+   "text": "ارسال دوباره (${…})"
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 2296,
+   "text": "ارسال دوباره"
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 2334,
+   "text": "ارسال دوباره"
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 2401,
+   "text": "شنبه تا چهارشنبه، ۱۰:۰۰ تا ۱۷:۰۰"
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 2425,
+   "text": "شنبه"
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 2425,
+   "text": "یکشنبه"
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 2425,
+   "text": "دوشنبه"
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 2425,
+   "text": "سه‌شنبه"
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 2425,
+   "text": "چهارشنبه"
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 2425,
+   "text": "پنجشنبه"
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 2425,
+   "text": "جمعه"
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 2426,
+   "text": "ساعت کاری دفتر"
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 2426,
+   "text": "شنبه تا چهارشنبه، ۱۰:۰۰ تا ۱۷:۰۰"
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 2437,
+   "text": "دفتر الان باز است"
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 2437,
+   "text": "تا ساعت ۱۷:۰۰ · شنبه تا چهارشنبه"
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 2438,
+   "text": "دفتر الان بسته است"
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 2438,
+   "text": "امروز ساعت ۱۰:۰۰ باز می‌شود"
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 2441,
+   "text": "دفتر الان بسته است"
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 2441,
+   "text": " ساعت ۱۰:۰۰ باز می‌شود"
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 2469,
+   "text": "صفحهٔ آبی"
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 2469,
+   "text": "درایوری که بعد از آپدیت ناسازگار شده، یا خطای رم یا هارد."
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 2469,
+   "text": "آخرین برنامه یا درایوری را که نصب کردی حذف کن."
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 2469,
+   "text": "باز تکرار شد؟ درخواست پشتیبانی ریموت"
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 2470,
+   "text": "سیستم کند شده"
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 2470,
+   "text": "هارد مکانیکی قدیمی یا برنامه‌های زیادی موقع روشن شدن."
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 2470,
+   "text": "در Task Manager، برنامه‌های Startup را کم کن."
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 2470,
+   "text": "ارتقای SSD: رزرو نوبت حضوری"
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 2471,
+   "text": "اینترنت وصل نمی‌شود"
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 2471,
+   "text": "تنظیمات شبکه، درایور کارت شبکه یا مودم."
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 2471,
+   "text": "مودم و سیستم را یک بار خاموش و روشن کن."
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 2471,
+   "text": "بدون اینترنت ریموت ممکن نیست: بررسی حضوری"
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 2472,
+   "text": "صدای زیاد فن"
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 2472,
+   "text": "گرد و خاک یا خمیر حرارتی خشک‌شده."
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 2472,
+   "text": "دریچه‌های هوا را باز نگه دار."
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 2472,
+   "text": "سرویس فن: رزرو نوبت حضوری"
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 2489,
+   "text": "در حال بررسی: "
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 2489,
+   "text": "نتیجه: "
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 2542,
+   "text": "قدم‌ها خودشان جلو می‌روند؛ روی هر کدام بزن"
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 2542,
+   "text": "قدم "
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 2542,
+   "text": " از ۳"
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 2636,
+   "text": "خانگی"
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 2636,
+   "text": "تا ۲ رایانه در خانه"
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 2637,
+   "text": "دفتر"
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 2637,
+   "text": "تا ۱۰ رایانه، یک حساب"
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 2638,
+   "text": "دفتر پیشرفته"
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 2638,
+   "text": "تا ۱۰ رایانه، کار بیشتر هر ماه"
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 2640,
+   "text": "بررسی اولیهٔ رایگان در هر درخواست برای رایانه‌های ثبت‌شده"
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 2640,
+   "text": "نوبت جلوتر در صف درخواست‌ها"
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 2642,
+   "text": "نصب یا راه‌اندازی یک نرم‌افزار"
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 2643,
+   "text": "رفع مشکل درایور یا چاپگر"
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 2644,
+   "text": "ویروس‌زدایی و پاک‌سازی سیستم"
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 2645,
+   "text": "نصب ویندوز و درایورها (در دفتر)"
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 2646,
+   "text": "آمدن کارشناس به محل تو (جدا از هزینهٔ کار)"
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 2665,
+   "text": "عددی بین ${…} و ${…} بنویس"
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 2670,
+   "text": "${…} تومان"
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 2670,
+   "text": " (${…}٪ تخفیف)"
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 2678,
+   "text": "${…} تا ${…}"
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 2685,
+   "text": "<div class=\"pp-pack\"><b>${…} اعتبار</b><span class=\"pp-price\">${…} <small>تومان</small></span>"
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 2686,
+   "text": "<span class=\"pp-off\">${…}٪ تخفیف</span>"
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 2686,
+   "text": "<span class=\"pp-off pp-off-none\">بدون تخفیف</span>"
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 2690,
+   "text": "<div class=\"pp-plan${…}\"><span class=\"pp-plan-name\">طرح ${…}</span>"
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 2691,
+   "text": "<span class=\"pp-price\">${…} <small>تومان در ماه</small></span>"
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 2692,
+   "text": "<ul><li>${…} اعتبار در ماه (حدود ${…} ساعت کار)</li><li>${…}</li>"
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 2740,
+   "text": "داغ شدن یا کند شدن ${…}"
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 2741,
+   "text": "داغ شدن می‌تواند از گرد و خاک، خشک شدن خمیر حرارتی یا تهویهٔ ضعیف باشد. اول دریچه‌های هوا را تمیز کن؛ اگر درست نشد، تعویض خمیر حرارتی و سرویس فن کمک می‌کند."
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 2743,
+   "text": "راهنمایی اولیه"
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 2748,
+   "text": "تصویر نمی‌دهد یا تصویر به‌هم می‌ریزد"
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 2749,
+   "text": "ممکن است از کابل، مانیتور، رم یا کارت گرافیک باشد. اول کابل و مانیتور را امتحان کن؛ اگر درست نشد، دستگاه باید حضوری بررسی شود."
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 2751,
+   "text": "احتمالاً بررسی حضوری لازم است"
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 2756,
+   "text": "ویندوز کند شده"
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 2757,
+   "text": "کندی می‌تواند از هارد قدیمی، رم کم، برنامه‌های اضافه یا ویروس باشد. اگر ویندوز بالا می‌آید، معمولاً از راه دور بررسی‌اش می‌کنیم."
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 2759,
+   "text": "معمولاً از راه دور قابل بررسی است"
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 2764,
+   "text": "صفحهٔ آبی یا کرش‌های پشت‌سرهم"
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 2765,
+   "text": "کد خطای روی صفحهٔ آبی را یادداشت کن و از فایل‌های مهمت نسخهٔ پشتیبان بگیر. اگر ویندوز هنوز بالا می‌آید، از راه دور بررسی‌اش می‌کنیم؛ اگر نه، بررسی حضوری لازم است."
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 2767,
+   "text": "راهنمایی اولیه"
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 2775,
+   "text": "ارتقای SSD"
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 2775,
+   "text": "خدمت"
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 2776,
+   "text": "تعویض خمیر حرارتی و سرویس فن"
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 2776,
+   "text": "خدمت"
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 2777,
+   "text": "ارتقای رم"
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 2777,
+   "text": "خدمت"
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 2778,
+   "text": "تعمیر مادربرد و مدار تغذیه"
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 2778,
+   "text": "خدمت"
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 2779,
+   "text": "کار دیگر"
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 2779,
+   "text": "توضیح تو"
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 2784,
+   "text": "۱۰:۰۰ الی ۱۳:۰۰"
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 2840,
+   "text": "حداقل یک مورد را انتخاب کن."
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 2880,
+   "text": "بدون موضوع"
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 2881,
+   "text": "${…} مورد"
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 2951,
+   "text": "فروردین"
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 2951,
+   "text": "اردیبهشت"
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 2951,
+   "text": "خرداد"
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 2951,
+   "text": "تیر"
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 2951,
+   "text": "مرداد"
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 2951,
+   "text": "شهریور"
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 2951,
+   "text": "مهر"
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 2951,
+   "text": "آبان"
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 2951,
+   "text": "آذر"
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 2951,
+   "text": "دی"
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 2951,
+   "text": "بهمن"
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 2951,
+   "text": "اسفند"
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 2952,
+   "text": "شنبه"
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 2952,
+   "text": "یک‌شنبه"
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 2952,
+   "text": "دوشنبه"
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 2952,
+   "text": "سه‌شنبه"
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 2952,
+   "text": "چهارشنبه"
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 2952,
+   "text": "پنج‌شنبه"
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 2952,
+   "text": "جمعه"
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 2975,
+   "text": "۱۴:۰۰ الی ۱۷:۰۰"
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 3004,
+   "text": "${…}، ${…} ${…} ${…}"
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 3099,
+   "text": "این روز را نمی‌شود انتخاب کرد"
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 3104,
+   "text": "تاریخ گذشته"
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 3104,
+   "text": "فراتر از سقف ۲ ماه آینده"
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 3110,
+   "text": "${…}، ${…} ${…} ${…}"
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 3135,
+   "text": "${…}، ${…} ${…} ${…}"
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 3185,
+   "text": "بدون توضیح"
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 3192,
+   "text": "${…} — زمان پیشنهادی؛ نیازمند هماهنگی"
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 3193,
+   "text": "${…} مورد"
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 3194,
+   "text": "بعد از بررسی دستگاه با تو هماهنگ می‌شود"
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 3212,
+   "text": "قبل از آمدن کارشناس:"
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 3212,
+   "text": "قبل از آوردن دستگاه:"
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 3213,
+   "text": "شارژر دستگاه را آماده می‌گذارم."
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 3213,
+   "text": "شارژر دستگاه را هم همراهم می‌آورم."
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 3226,
+   "text": "${…} از ۳"
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 3246,
+   "text": "قبل از ثبت، هر ۳ مورد را تیک بزن."
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 3254,
+   "text": "برای «کار دیگر»، مشکلت را کوتاه بنویس."
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 3265,
+   "text": "نشانی‌ات را کامل بنویس."
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 3278,
+   "text": "شماره موبایلت را درست وارد کن؛ ۱۱ رقم، مثلاً ۰۹۱۲XXXXXXX"
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 3283,
+   "text": "ارتقای SSD"
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 3283,
+   "text": "تعویض خمیر حرارتی و سرویس فن"
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 3283,
+   "text": "ارتقای رم"
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 3283,
+   "text": "تعمیر مادربرد و مدار تغذیه"
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 3283,
+   "text": "کار دیگر"
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 3285,
+   "text": "دستگاه: ${…}"
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 3285,
+   "text": "توضیح: ${…}"
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 3291,
+   "text": "، "
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 3312,
+   "text": "${…} مورد"
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 3313,
+   "text": "${…} — زمان پیشنهادی"
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 3315,
+   "text": "کارشناس برای قطعی کردن زمان و نشانی با تو تماس می‌گیرد."
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 3316,
+   "text": "کارشناس برای قطعی کردن زمان با تو تماس می‌گیرد؛ تا آن موقع لطفاً به دفتر نیا."
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 3320,
+   "text": "درخواستت ثبت شد ✓"
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 3354,
+   "text": "کلید پذیرفته نشد"
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 3357,
+   "text": "سرویس در دسترس نیست"
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 3360,
+   "text": "کلید فعال است: ${…} (تا بستن صفحه)"
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 3363,
+   "text": "کلید قدیمی ذخیره‌شده استفاده نمی‌شود"
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 3366,
+   "text": "راهنمای خود سایت فعال است"
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 3398,
+   "text": "نشانی سرویس باید با https:// شروع شود."
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 3399,
+   "text": "نام مدل را بنویس."
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 3408,
+   "text": "کلید ذخیره شد؛ با بستن یا بارگذاری دوبارهٔ صفحه پاک می‌شود."
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 3410,
+   "text": "کلید پاک شد. کلید قدیمی هم استفاده نمی‌شود."
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 3426,
+   "text": "کلید قدیمی پاک شد."
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 3429,
+   "text": "کلید قدیمی پاک نشد؛ نگران نباش، سایت از آن استفاده نمی‌کند."
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 3443,
+   "text": "کلیدها پاک شدند."
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 3443,
+   "text": "کلید پاک شد. کلید قدیمی پاک نشد، ولی سایت از آن استفاده نمی‌کند."
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 3501,
+   "text": "ثبت شد؛ منتظر کارشناس"
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 3501,
+   "text": "کارشناس درخواستت را برداشت"
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 3501,
+   "text": "در حال انجام"
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 3502,
+   "text": "منتظر تو هستیم"
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 3502,
+   "text": "به کارشناس ارشد سپرده شد"
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 3503,
+   "text": "نوبت حضوری هماهنگ شد"
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 3503,
+   "text": "تمام شد"
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 3503,
+   "text": "لغو شد"
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 3505,
+   "text": "آوردن دستگاه به دفتر"
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 3505,
+   "text": "مراجعهٔ کارشناس"
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 3517,
+   "text": "کد پیگیری را وارد کن."
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 3521,
+   "text": "۴ رقم آخر موبایلت را وارد کن."
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 3542,
+   "text": "الان نمی‌توانیم وضعیت را ببینیم؛ کمی بعد دوباره امتحان کن."
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 3546,
+   "text": "درخواست ${…}"
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 3551,
+   "text": "درخواستی پیدا نشد"
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 3552,
+   "text": "با این کد و شماره درخواستی پیدا نکردیم؛ یک بار دیگر بررسی کن."
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 3570,
+   "text": "وضعیت درخواست ${…} ✓"
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 3601,
+   "text": "۵۵ ثانیه"
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 3602,
+   "text": "۱۸.۵ ثانیه"
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 3603,
+   "text": "۱۱۰ MB/s"
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 3607,
+   "text": "مبنای مقایسه"
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 3608,
+   "text": "مبنای مقایسه"
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 3609,
+   "text": "مبنای مقایسه"
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 3612,
+   "text": "۱۴ ثانیه"
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 3613,
+   "text": "۴.۲ ثانیه"
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 3614,
+   "text": "۵۵۰ MB/s"
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 3618,
+   "text": "حدود ۴ برابر سریع‌تر از هارد معمولی"
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 3619,
+   "text": "حدود ۴ برابر سریع‌تر"
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 3620,
+   "text": "۵ برابر سریع‌تر"
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 3623,
+   "text": "۷ ثانیه"
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 3624,
+   "text": "۲.۴ ثانیه"
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 3625,
+   "text": "۵,۰۰۰ MB/s"
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 3629,
+   "text": "حدود ۸ برابر سریع‌تر از هارد معمولی"
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 3630,
+   "text": "حدود ۸ برابر سریع‌تر"
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 3631,
+   "text": "حدود ۴۵ برابر سریع‌تر"
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 3648,
+   "text": "${…}٪"
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 3651,
+   "text": "هارد مکانیکی احتمالاً سیستمت را کند کرده"
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 3651,
+   "text": "با عوض کردن هارد مکانیکی با SSD، معمولاً بالا آمدن ویندوز و باز شدن برنامه‌ها خیلی سریع‌تر می‌شود."
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 3652,
+   "text": "رم کم احتمالاً سیستمت را کند کرده"
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 3652,
+   "text": "با ۴ گیگابایت رم، باز بودن چند برنامه با هم سیستم را کند می‌کند؛ رم بیشتر معمولاً کمک می‌کند."
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 3653,
+   "text": "پردازندهٔ قدیمی احتمالاً سیستمت را کند کرده"
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 3653,
+   "text": "پردازنده‌های نسل‌های قدیمی برای ویندوز و برنامه‌های جدید کند هستند؛ گاهی ارتقای پردازنده یا خود سیستم لازم است."
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 3654,
+   "text": "قطعه‌های سیستمت با هم هماهنگ‌اند"
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 3654,
+   "text": "در این ترکیب، قطعهٔ مشخصی جلوی سرعت را نگرفته. اگر باز هم کندی داری، شاید مشکل نرم‌افزاری باشد؛ عیب‌یاب هوشمند را امتحان کن."
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 3659,
+   "text": "امتیاز تقریبی سیستم"
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 3663,
+   "text": "ارتقای ضروری لازم نیست"
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 3663,
+   "text": "اگر این قطعه را ارتقا بدهی، تقریباً:"
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 3665,
+   "text": "${…}٪"
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 3737,
+   "text": "سایر / نمی‌دانم"
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 3738,
+   "text": "سایر"
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 3741,
+   "text": "تماس تلفنی"
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 3744,
+   "text": "شماره موبایلت را درست وارد کن؛ ۱۱ رقم، مثلاً ۰۹۱۲XXXXXXX"
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 3749,
+   "text": "برای ثبت درخواست، تیک اجازهٔ اتصال را بزن."
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 3753,
+   "text": "درسان‌دسک (DorsanDesk)"
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 3754,
+   "text": "تماس تلفنی"
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 3754,
+   "text": "واتساپ"
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 3754,
+   "text": "تلگرام"
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 3754,
+   "text": "بله"
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 3775,
+   "text": "هر وقت کارشناسی آنلاین باشد، از راهی که انتخاب کردی با تو در ارتباط می‌شود. این کد را نگه دار."
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 3780,
+   "text": "وقتی کارشناس تماس گرفت، AnyDesk را از سایت رسمی‌اش نصب کن."
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 3781,
+   "text": "درسان‌دسک (DorsanDesk)"
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 3781,
+   "text": "درسان‌دسک"
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 3781,
+   "text": "وقتی کارشناس تماس گرفت، درسان‌دسک را از سایت رسمی‌اش نصب کن."
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 3787,
+   "text": "وقتی کارشناس تماس گرفت، برنامه‌ای را که می‌گوید از سایت رسمی‌اش نصب کن."
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 3789,
+   "text": "<a class=\"pp-dl\" href=\"${…}\" target=\"_blank\" rel=\"noopener noreferrer\">دانلود ${…}<span class=\"sr-only\"> (در صفحهٔ تازه باز می‌شود)</span></a>"
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 3793,
+   "text": "درخواست پشتیبانی ریموت ${…}%0Aنام: ${…}%0Aموبایل: ${…}%0Aسیستم: ${…}%0Aمشکل: ${…} — ${…}%0Aابزار: ${…}"
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 3796,
+   "text": "<a href=\"https://wa.me/${…}?text=${…}\" target=\"_blank\" rel=\"noopener noreferrer\" class=\"px-3.5 py-2 rounded-full bg-green-500/10 text-green-600 dark:text-green-400 text-[11px] font-bold hover:bg-green-500/20 transition\">ارسال همین درخواست در واتساپ</a>"
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 3799,
+   "text": "<a href=\"https://t.me/${…}\" target=\"_blank\" rel=\"noopener noreferrer\" class=\"px-3.5 py-2 rounded-full bg-sky-500/10 text-sky-600 dark:text-sky-400 text-[11px] font-bold hover:bg-sky-500/20 transition\">ادامه در تلگرام</a>"
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 3810,
+   "text": "درخواستت ثبت شد ✓"
+  },
+  {
+   "file": "assets/js/site/app.js",
+   "line": 3966,
+   "text": "حداقل یک مورد را انتخاب کن."
+  },
+  {
+   "file": "assets/js/site/consent.js",
+   "line": 54,
+   "text": "این سایت فقط چیزهای ضروری (ورود به حساب و همین انتخاب) را در مرورگرت نگه می‌دارد. اگر اجازه بدهی، حالت نمایش (روشن یا تیره) را هم به‌خاطر می‌سپارد. طبق قانون حفاظت از داده‌های اروپا (GDPR) تا اجازه ندهی، چیز دیگری ذخیره نمی‌شود. ابزار آمار یا تبلیغات نداریم."
+  },
+  {
+   "file": "assets/js/site/consent.js",
+   "line": 55,
+   "text": "پذیرش همه"
+  },
+  {
+   "file": "assets/js/site/consent.js",
+   "line": 55,
+   "text": "فقط ضروری"
+  },
+  {
+   "file": "assets/js/site/consent.js",
+   "line": 58,
+   "text": "این سایت چیزهای ضروری (ورود به حساب و همین انتخاب) و حالت نمایش (روشن یا تیره) را در مرورگرت نگه می‌دارد؛ می‌توانی به‌خاطر سپردن حالت نمایش را خاموش کنی. ما اطلاعات شخصی تو را نمی‌فروشیم و برای تبلیغات به اشتراک نمی‌گذاریم."
+  },
+  {
+   "file": "assets/js/site/consent.js",
+   "line": 59,
+   "text": "باشه"
+  },
+  {
+   "file": "assets/js/site/consent.js",
+   "line": 59,
+   "text": "خاموش کردن"
+  },
+  {
+   "file": "assets/js/site/consent.js",
+   "line": 62,
+   "text": "این سایت فقط چیزهای ضروری (ورود به حساب و همین انتخاب) را در مرورگرت نگه می‌دارد. اگر اجازه بدهی، حالت نمایش (روشن یا تیره) را هم به‌خاطر می‌سپارد. ابزار آمار یا تبلیغات نداریم."
+  },
+  {
+   "file": "assets/js/site/consent.js",
+   "line": 63,
+   "text": "پذیرش همه"
+  },
+  {
+   "file": "assets/js/site/consent.js",
+   "line": 63,
+   "text": "فقط ضروری"
+  },
+  {
+   "file": "assets/js/site/consent.js",
+   "line": 73,
+   "text": " مرورگرت علامت Global Privacy Control فرستاده است؛ به همین خاطر حالت نمایش ذخیره نمی‌شود مگر خودت بخواهی."
+  },
+  {
+   "file": "assets/js/site/consent.js",
+   "line": 97,
+   "text": "انتخابت ذخیره شد."
+  },
+  {
+   "file": "assets/js/site/consent.js",
+   "line": 97,
+   "text": "فقط موارد ضروری ذخیره می‌شود."
+  }
+ ]
+}

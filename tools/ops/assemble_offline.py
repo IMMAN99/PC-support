@@ -95,12 +95,24 @@ LOCAL_JS_MODULES = (
     "assets/js/ai/guide-knowledge.js",
     "assets/js/ai/local-guide.js",
     "assets/js/site/actions.js",
+    "assets/js/site/i18n.js",
+    "assets/i18n/fa.js",
     "assets/js/site/consent.js",
+    "assets/js/ai/provider-response.js",
     "assets/js/site/app.js",
     "assets/js/site/motion.js",
     "assets/js/ai/provider-contract.js",
     "assets/js/ai/mock-provider.js",
 )
+# W2 5.7: the English dictionary is not a page script. The offline file inlines it right after fa.js, marked data-i18n-inline
+# (the inline path: no request, nothing to validate). Production emits it hashed and the boot script loads it from the
+# config block's i18n.en; it is served under /assets/js/, which deploy/Caddyfile already caches as immutable.
+EN_DICT_PATH = "assets/i18n/en.js"
+with open(os.path.join(ROOT, EN_DICT_PATH), "r", encoding="utf-8") as f:
+    en_dict_source = f.read()
+if "w2.fixture" in en_dict_source:
+    raise ValueError("The test fixture dictionary must never be bundled.")
+en_dict_url = "/" + emit("assets/js", "en.js", en_dict_source.encode("utf-8")) if PRODUCTION else None
 js_sources = {}
 for relative_path in LOCAL_JS_MODULES:
     source_tag = f'<script src="{relative_path}"></script>'
@@ -120,6 +132,8 @@ for relative_path in LOCAL_JS_MODULES:
         f"{module_source}\n"
         "</script>"
     )
+    if relative_path == "assets/i18n/fa.js":
+        inline_tag += f"\n<script data-i18n-inline>\n/* Bundled local module: {EN_DICT_PATH} */\n{en_dict_source}\n</script>"
     offline_html = offline_html.replace(source_tag, inline_tag, 1)
 
 # S5: optional API address for hosting elsewhere. Unset = the page uses its own origin over http(s)
@@ -131,7 +145,8 @@ if PRODUCTION and not (PORTAL_BASE and re.fullmatch(r"https://[A-Za-z0-9.\-]+(:\
 if API_BASE is not None:
     if not re.fullmatch(r"(https?://[A-Za-z0-9.\-:\[\]]+)?(/[A-Za-z0-9._~/\-]*)?", API_BASE):
         raise ValueError("POSHTIBAN_API_BASE must be empty, a path, or an http(s) origin with an optional path.")
-    page_config = {"apiBase": API_BASE.rstrip("/"), **({"portalBase": PORTAL_BASE.rstrip("/")} if PORTAL_BASE else {})}
+    page_config = {"apiBase": API_BASE.rstrip("/"), **({"portalBase": PORTAL_BASE.rstrip("/")} if PORTAL_BASE else {}),
+                   **({"i18n": {"en": en_dict_url}} if PRODUCTION else {})}
     # QA-1: data, not a script (the CSP allows no inline script but the theme boot); the theme boot reads it.
     offline_html = offline_html.replace(
         "<head>", '<head>\n<script type="application/json" id="poshtiban-config">'

@@ -1,0 +1,17 @@
+{
+  "provider": "openai",
+  "status": 429,
+  "body": {
+    "error": {
+      "message": "fixture error",
+      "type": "rate_limit_exceeded",
+      "param": null,
+      "code": "rate_limit_exceeded"
+    }
+  },
+  "expect": {
+    "kind": "technical",
+    "reason": "http_429"
+  },
+  "basis": "ordinary 429"
+}

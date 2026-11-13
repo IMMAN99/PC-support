@@ -1,0 +1,12 @@
+{
+  "provider": "anthropic",
+  "status": 200,
+  "body": {
+    "result": "hi"
+  },
+  "expect": {
+    "kind": "technical",
+    "reason": "unknown_shape"
+  },
+  "basis": "no content array"
+}

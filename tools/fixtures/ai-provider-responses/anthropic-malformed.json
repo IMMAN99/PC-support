@@ -1,0 +1,10 @@
+{
+  "provider": "anthropic",
+  "status": 200,
+  "body": "{\"content\": [",
+  "expect": {
+    "kind": "technical",
+    "reason": "malformed"
+  },
+  "basis": "not an object"
+}

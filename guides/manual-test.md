@@ -53,6 +53,23 @@ Use the same mobile as in B4. Codes are read in the admin page «پیام‌ها
 - [ ] H7. «اطلاعات من»: change the name, add a device (name + connection ID), edit it, delete it.
 - [ ] H8. «حذف حساب» → confirm. → You are sent to the customer sign-in; the old request pages no longer open. Sign in again with a new code: an empty panel.
 
+## I. Website redesign (W2): checks only you can do
+
+These need your own devices and your eyes; the automated results are in the PR description. Persian is the default; do each line in Persian (`/`) and English (`/?lang=en`), light and dark, unless the line says otherwise. Write *visible* / *not visible* or *ok* / *not ok* with the device, browser version and date.
+
+- [ ] I1. Keyboard walk: press Tab from the top of the page to the footer, then Shift+Tab back. → Every focused control shows a clear two-colour ring that nothing covers (header, cookie banner, chat button); the skip link works; Esc closes each window and focus returns to the control that opened it.
+- [ ] I2. Focus items the tests could not decide (the list is in the PR description: for each, a screenshot at 100% and at 200% zoom). → Record *visible* or *not visible* for each.
+- [ ] I3. Windows contrast theme (FC-02): Settings → Accessibility → Contrast themes → Aquatic or Night sky, in Edge or Chrome. Tab through the header, the hero, one window and the cookie banner. → A focus indicator is visible on every control; take screenshots.
+- [ ] I4. Screen reader: NVDA on Windows (and VoiceOver on a Mac or iPhone if you have one), in Persian and in English. → The page language is read correctly after switching; the help cards, the menu, the language and theme buttons say their state; toasts are read once; windows announce their title.
+- [ ] I5. Real phone: swipe the row of four "ways to get help" cards. → The cards slide, the dots follow, the page itself never scrolls sideways.
+- [ ] I6. Safari, Edge and Firefox on your devices: open the site, switch language and theme, open the phone menu at 375 px (or on the phone). → Same layout as Chrome; header fits; no text cut off.
+- [ ] I7. AnyDesk and DorsanDesk links: click each in the remote-support section. → A new tab opens at `https://anydesk.com/en/all-platforms` and `https://dorsandesk.ir/`; write down the final address.
+- [ ] I8. Slow network: on mobile data (or Slow 4G in the browser), open `/` and `/?lang=en`. → Persian text appears quickly; English never flashes Persian first; if English takes over 3 seconds, the slim retry bar shows under the header and the page stays Persian.
+- [ ] I9. Look: compare the screenshots of every section (375 and 1440 px, Persian and English, light and dark) with Direction D. → Write your decision per section.
+- [ ] I10. English text: read it through. → Approve it, or write the changes. Launch only when the number of `draft` strings in `tools/i18n_copy_status.json` is 0 (it is not yet).
+- [ ] I11. Real server: after the first deploy with Caddy, open a wrong address and stop the API for a moment. → The 404 and 50x pages show in your language, with the real status codes (404 and 502/503).
+- [ ] I12. AI refusal with a real Anthropic key (yours, entered in AI settings, never pasted into a chat): ask something the model refuses. → The site shows the safety message, not a technical error, and does not retry or switch to another answer.
+
 ## F. Backup
 
 - [ ] F1. Make a backup ([`operations.md`](operations.md) §5). → Two files: `db-….dump` and `documents-….zip`.

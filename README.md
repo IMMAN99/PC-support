@@ -11,6 +11,7 @@ Persian-language, right-to-left single-page front end for general PC guidance, w
 - **`assets/`** — frozen Tailwind CSS, embedded Vazirmatn font CSS, and image assets plus their PNG source files (since R1 the page uses no photos; the files are kept).
 - **`tools/ops/assemble_offline.py`** — packages the source into the generated preview and checks Tailwind class coverage.
 - **`tools/audit.py`** — optional Playwright/Chromium regression audit for the generated preview.
+- **`tools/site_smoke.py`, `tools/w2_perf_lab.py`, `tools/w2_section_shots.py`** — W2 website-redesign checks (browser smoke groups, lab performance, section screenshots); what only a person can check is the new section I of [`guides/manual-test.md`](guides/manual-test.md) / [`manual-test.fa.md`](guides/manual-test.fa.md).
 
 Do not edit the generated preview by hand. Update the source, rebuild, and run the checks instead.
 

@@ -1,0 +1,10 @@
+{
+  "provider": "custom",
+  "status": 200,
+  "body": "<html>blocked</html>",
+  "expect": {
+    "kind": "technical",
+    "reason": "malformed"
+  },
+  "basis": "a block page"
+}

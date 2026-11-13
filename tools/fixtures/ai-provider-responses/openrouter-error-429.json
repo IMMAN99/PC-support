@@ -1,0 +1,15 @@
+{
+  "provider": "openrouter",
+  "status": 429,
+  "body": {
+    "error": {
+      "code": 429,
+      "message": "fixture error"
+    }
+  },
+  "expect": {
+    "kind": "technical",
+    "reason": "http_429"
+  },
+  "basis": "ordinary 429"
+}

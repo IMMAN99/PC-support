@@ -1,7 +1,55 @@
 /* Poshtiban PC — page script (moved out of پشتیبان_رایانه.html in QA-1). Event handlers are data-on*="…" attributes
    run by actions.js. Classic script: top-level functions are globals the attributes and the tests call. */
+    /* w2:helpers:start (tools/test_site_i18n.mjs runs this block on its own) */
+    /* W2 5.1/5.7: interface text comes from fa.js / en.js through the guarded accessor: a missing i18n.js or fa.js gives '' and
+       never throws. Keys and their Persian live in assets/i18n/fa.js; English in assets/i18n/en.js. */
+    function K(key) { return key; }
+    function T(key, params) {
+      const I = window.PoshtibanI18n;
+      try { return I && typeof I.t === 'function' ? I.t(key, params) : ''; } catch (_) { return ''; }
+    }
+    // the language shown now ('fa' unless an English attempt was applied)
+    function curLang() {
+      const I = window.PoshtibanI18n;
+      try { return I && typeof I.shown === 'function' && I.shown() === 'en' ? 'en' : 'fa'; } catch (_) { return 'fa'; }
+    }
+    // W2 5.5: one number helper (replaces both faNum definitions). fmtNum's lang picks the digits; fmtToman and fmtHours take no lang:
+    // the words around a number (Toman, hours) always come from the shown language's table.
+    function fmtNum(n, lang) { return Number(n).toLocaleString((lang || curLang()) === 'en' ? 'en-US' : 'fa-IR'); }
+    function fmtToman(n) { return T('unit.toman', { n: fmtNum(n) }); }
+    function fmtHours() { return T('office.hours.text'); }
+    // W2 5.8: codes the site already handles. Only these may pick a message or flow; any other code counts as none.
+    // CUSTOMERS_ONLY (403, a signed-in staff browser) has its own key; its Persian text equals the old «invalid» text (audit:W1A-01).
+    const API_CODE_KEYS = { PHONE_CODE_REQUIRED: K('api.error.auth'), NOT_FOUND: K('api.error.notfound'), CUSTOMERS_ONLY: K('api.error.customersOnly') };
+    // W2 5.8 outcome table: result = {status, code, timedOut, aborted, networkError, offlineHint}; null = silent (our own cancellation).
+    // navigator.onLine is only a hint here: it picks the wording after a request has really failed, never stops one.
+    function apiErrorMessageKey(result) {
+      const r = result || {};
+      if (r.timedOut) return K('api.error.timeout');
+      if (r.aborted) return null;
+      if (r.networkError) return r.offlineHint ? K('api.error.offline') : K('api.error.connection');
+      if (typeof r.code === 'string' && Object.prototype.hasOwnProperty.call(API_CODE_KEYS, r.code)) return API_CODE_KEYS[r.code];
+      const s = r.status;
+      if (s === 408 || s === 504) return K('api.error.timeout');
+      if (s === 400 || s === 422) return K('api.error.invalid');
+      if (s === 401) return K('api.error.auth');
+      if (s === 403) return K('api.error.forbidden');
+      if (s === 404) return K('api.error.notfound');
+      if (s === 409) return K('api.error.conflict');
+      if (s === 413) return K('api.error.toolarge');
+      if (s === 429) return K('api.error.busy');
+      if (s >= 500 && s <= 599) return K('api.error.unavailable');
+      return K('api.error.generic');   // 1xx/3xx, other 4xx, a 2xx that isn't the expected answer, malformed JSON, anything else
+    }
+    // A failed apiCall (thrown) or a response, as the table's input. The server's message is read only as a whitelisted code.
+    function apiResult(r, err) {
+      if (err) return { timedOut: !!err.timedOut, aborted: !!err.aborted, networkError: !!err.networkError, offlineHint: !!err.offlineHint };
+      const code = r && r.data && typeof r.data === 'object' ? r.data.message : undefined;
+      return { status: r ? r.status : undefined, code: typeof code === 'string' ? code : undefined };
+    }
+    /* w2:helpers:end */
     /* Selected Diagnostics & Vision State */
-    let selectedDiagDeviceType = "لپ‌تاپ";
+    let selectedDiagDeviceType = K('diag.device.laptop');
     let selectedVisionBase64 = null;
     let selectedVisionMimeType = null;
     let latestAiRecommendedService = "thermal";
@@ -14,7 +62,7 @@
       anthropic:  { name: "Claude",      format: "anthropic", base: "https://api.anthropic.com/v1",                            model: "claude-haiku-5-5" },
       openrouter: { name: "OpenRouter",  format: "openai",    base: "https://openrouter.ai/api/v1",                            model: "~openai/gpt-sol-latest" },
       gemini:     { name: "Gemini",      format: "openai",    base: "https://generativelanguage.googleapis.com/v1beta/openai", model: "gemini-3.8-flash" },
-      custom:     { name: "سرویس دیگر", format: "openai",    base: "",                                                        model: "" }
+      custom:     { name: "", key: K('ai.provider.custom'), format: "openai",    base: "",                                                        model: "" }
     };
     const AI_TIMEOUT_MS = 12000;   // a filtered connection can stall for minutes; after this the built-in guide answers
     // service, address and model are not secret, but like the key they live only in page memory
@@ -49,22 +97,22 @@
       const code = String((err && err.message) || "");
       if (code === "AUTH_NO_KEY" || code === "GUIDE_PICK" || !getEffectiveApiKey()) return false;
       if (code === "AI_ANSWER_REFUSED") {   // the service worked; its answer was not usable, so the key status stays as it is
-        showToast("جواب سرویس هوش مصنوعی قابل استفاده نبود؛ راهنمای داخلی جواب داد.");
+        showToast(T('ai.toast.answer.refused'));
         return true;
       }
       if (code === "AI_KEY_REJECTED") {
         aiKeyRejected = true;
         renderAiKeyStatus();
-        showToast("کلید هوش مصنوعی پذیرفته نشد؛ فعلاً راهنمای داخلی جواب می‌دهد.");
+        showToast(T('ai.toast.key.rejected'));
         return true;
       }
       if (isVision && code === "AI_REQUEST_REFUSED") {
-        showToast("این مدل عکس را نمی‌خواند؛ راهنمای داخلی جواب داد.");
+        showToast(T('ai.toast.vision.refused'));
         return true;
       }
       aiUnreachable = true;
       renderAiKeyStatus();
-      showToast("سرویس هوش مصنوعی در دسترس نیست؛ فعلاً راهنمای داخلی جواب می‌دهد.");
+      showToast(T(err && err.offlineHint ? K('ai.toast.offline') : K('ai.toast.unreachable')));   // navigator.onLine only picks the wording after a real failure (5.8)
       return true;
     }
 
@@ -79,12 +127,16 @@
     }
 
     // req = { system, messages: [{ role: "user" | "assistant", text, image?: { mimeType, base64 } }] }; returns the answer text.
-    // Errors: AUTH_NO_KEY, AI_KEY_REJECTED, AI_REQUEST_REFUSED (other 4xx from the service), AI_UNREACHABLE.
+    // Errors: AUTH_NO_KEY, AI_KEY_REJECTED, AI_REQUEST_REFUSED (other 4xx from the service), AI_UNREACHABLE (offlineHint: the browser said it was
+    // offline), AI_SAFETY_WITHHELD (the provider's documented safety signal: never retried, never answered by the guide).
     async function callAiApi(req, maxRetries = 1) {
       const currentKey = getEffectiveApiKey();
-      if (!currentKey || currentKey.trim() === "" || !navigator.onLine) {
+      if (!currentKey || currentKey.trim() === "") {
         throw new Error("AUTH_NO_KEY");
       }
+      // W2 6.3: without the classifier a refusal could not be told from a failure, so no request is made
+      const PR = window.PoshtibanProviderResponse;
+      if (!PR || typeof PR.classify !== 'function') throw new Error("AI_UNREACHABLE");
       const preset = AI_PROVIDERS[aiConfig.provider] || AI_PROVIDERS.openai;
       const isClaude = preset.format === "anthropic";
       const base = (aiConfig.provider === "custom" ? aiConfig.base : preset.base).replace(/\/+$/, "");
@@ -109,18 +161,20 @@
           response = await fetch(url, { method: "POST", headers, body, signal: ctrl.signal });
           try { data = await response.json(); } catch (_) {}
         } catch (_) {
-          throw new Error("AI_UNREACHABLE");   // blocked, offline or stalled: no second try
+          const e = new Error("AI_UNREACHABLE");   // blocked, offline or stalled: no second try
+          e.offlineHint = navigator.onLine === false;
+          throw e;
         } finally {
           clearTimeout(timer);
         }
 
+        // normalise first (W2 6.3), before checkLiveAnswer and before any retry or fallback decision
+        const outcome = PR.classify(aiConfig.provider, response.status, data, {});
+        if (outcome.kind === "safety") { const e = new Error("AI_SAFETY_WITHHELD"); e.reason = outcome.reason; throw e; }
         if (response.ok) {
-          const text = isClaude
-            ? (Array.isArray(data && data.content) ? data.content.filter(p => p.type === "text").map(p => p.text).join("\n") : "")
-            : (data && data.choices && data.choices[0] && data.choices[0].message && data.choices[0].message.content);
-          if (typeof text !== "string" || !text.trim()) throw new Error("AI_UNREACHABLE");
+          if (outcome.kind !== "answer") throw new Error("AI_UNREACHABLE");
           aiUnreachable = false;
-          return text;
+          return outcome.text;
         }
         const status = response.status;
         const said = data !== null && typeof data === "object" ? JSON.stringify(data) : "";
@@ -173,8 +227,12 @@
       if (!toast) return;
       toast.textContent = msg;
       toast.classList.remove("opacity-0", "pointer-events-none");
+      // #toastBox is in <main>, which is inert under an open window or the drawer: the top layer's own status line says it too
+      const said = layerTop()?.querySelector('[data-layer-status]');
+      if (said) said.textContent = msg;
       setTimeout(() => {
         toast.classList.add("opacity-0", "pointer-events-none");
+        if (said && said.textContent === msg) said.textContent = '';
       }, 3200);
     }
 
@@ -257,31 +315,64 @@
     /* AI2: the built-in guide (assets/js/ai/local-guide.js) answers in the main tool and in the chat drawer. Each place
        keeps its own conversation in page memory; nothing is stored or sent anywhere. */
     let aiLangChoice = 'auto';                       // 'auto' | 'fa' | 'en'
-    let aiMainCase = PoshtibanGuide.createCase();
-    let aiDrawerCase = PoshtibanGuide.createCase();
+    // W2 12 (owner decision 8 (a)): a missing PoshtibanGuide or PoshtibanGuideKB (script blocked or failed) must not stop the rest of this file.
+    // Without the guide the AI tool and the drawer show the phone and remote-support fallback (aiGuideDownNode). The guide also builds the live
+    // prompt and checks the live answer, so no live request is made without it.
+    function guideReady() {
+      try {
+        return typeof PoshtibanGuide === 'object' && PoshtibanGuide !== null && typeof PoshtibanGuide.createCase === 'function'
+          && typeof PoshtibanGuideKB === 'object' && PoshtibanGuideKB !== null && Array.isArray(PoshtibanGuideKB.cards);
+      } catch (_) { return false; }
+    }
+    let aiMainCase = guideReady() ? PoshtibanGuide.createCase() : {};
+    let aiDrawerCase = guideReady() ? PoshtibanGuide.createCase() : {};
     let aiMainChipList = [];                         // the main tool's chip row: { label, q }
     let aiLastLocalIntent = null;                    // the answered card's service (null: none, or a question)
     let aiLastReply = null;                          // the guide's last reply in the main tool
     // when the guide doesn't know, the main tool offers these common topics as the guide's own numbered choices
     const AI_STARTER_CARDS = ['hw.no_power', 'err.bsod', 'hw.overheat', 'perf.slow_pc', 'safety.liquid', 'net.no_internet'];
     const AI_SOURCE_LOCAL = { fa: 'راهنمای داخلی سایت (بدون هوش مصنوعی)', en: 'Site guide (no AI)' };
-    const aiSourceLive = () => 'پاسخ هوش مصنوعی: ' + (AI_PROVIDERS[aiConfig.provider] || AI_PROVIDERS.openai).name;
+    const aiProviderName = () => { const p = AI_PROVIDERS[aiConfig.provider] || AI_PROVIDERS.openai; return p.key ? T(p.key) : p.name; };
+    const aiSourceLive = () => T('ai.source.live', { name: aiProviderName() });
     const aiCardTitle = (id, lang) => PoshtibanGuideKB.cards.find(c => c.id === id).body[lang].title;
-    const aiDigit = (n, lang) => lang === 'fa' ? faNum(n) : String(n);
+    const aiDigit = (n, lang) => fmtNum(n, lang === 'fa' ? 'fa' : 'en');
     // the language an answer should be in: the switch, or the question's own language
+    // W2 6.2: the button, then the question's own language, then the page language (a question with no letters keeps the case's language)
     const aiReplyLang = (kase, text) => aiLangChoice !== 'auto' ? aiLangChoice
-      : PoshtibanGuide.detectLanguage(text, kase.lang) === 'en' ? 'en' : 'fa';
+      : PoshtibanGuide.detectLanguage(text, kase.lang || curLang()) === 'en' ? 'en' : 'fa';
     // a reply to the guide's own numbered question goes to the guide, never to the AI service as a bare "۱"
     const aiIsGuidePick = (kase, text) => !!kase.pending && /^([1-9۱-۹]|بله|آره|اره|yes|ok)[.!؟?]*$/i.test(String(text).trim());
     // a live answer that fails PoshtibanGuide.checkLiveAnswer is not shown; the guide answers instead
     function aiCheckedAnswer(text, lang) {
       const check = PoshtibanGuide.checkLiveAnswer(text, lang);
-      if (!check.ok) { const e = new Error("AI_ANSWER_REFUSED"); e.reason = check.reason; throw e; }
+      // W2 6.3: our own secret check is a safety outcome: the live answer is discarded and the guide does not answer in its place
+      if (!check.ok) { const e = new Error(check.reason === 'secret' ? "AI_SAFETY_WITHHELD" : "AI_ANSWER_REFUSED"); e.reason = check.reason; throw e; }
       return text;
+    }
+    const aiIsWithheld = err => !!err && err.message === "AI_SAFETY_WITHHELD";
+
+    // The two ways to get help, for a withheld answer and for a missing guide: a call link and the remote-support button.
+    // Built with textContent (translated text never goes through innerHTML).
+    function aiHelpNode(inDrawer) {
+      const box = document.createElement('div');
+      box.className = 'flex flex-wrap gap-2 items-center';
+      const call = document.createElement('a');
+      call.className = 'pp-ai-ctl';
+      call.href = 'tel:+982188972211';
+      call.textContent = T('ai.help.call');
+      const remote = document.createElement('button');
+      remote.type = 'button';
+      remote.className = 'pp-ai-ctl';
+      remote.setAttribute('data-onclick', inDrawer ? 'toggleAiDrawer(false); openRemoteModal();' : 'openRemoteModal()');
+      remote.textContent = T('ai.help.remote');
+      box.append(call, remote);
+      return box;
     }
 
     // the answer's steps as numbered plain text (the guide shows steps in chunks: kase.step is where this chunk starts)
     const aiStepsText = (reply, kase) => reply.steps.map((st, i) => `${aiDigit((kase.step || 0) + i + 1, reply.lang)}. ${st}`).join('\n');
+    // W2 5.5: arrows are SVG (the font has no arrow glyphs); site.css flips [data-arrow] in LTR. Drawn pointing at the reading end of RTL text.
+    const ARROW_NEXT = '<svg class="pp-arw" data-arrow="next" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M19 12H5M11 6l-6 6 6 6"></path></svg>';
     function aiActionsHtml(reply, kase, where) {
       const en = reply.lang === 'en', out = [];
       if (reply.steps.length) out.push(`<button type="button" data-ai-copy data-onclick="copyAiSteps(this)" class="pp-ai-ctl">${en ? 'Copy steps' : 'کپی مراحل'}</button>`);
@@ -292,15 +383,15 @@
       const host = btn.closest('[data-ai-steps]');
       try {
         await navigator.clipboard.writeText(host ? host.dataset.aiSteps : '');
-        showToast("مراحل کپی شد ✓");
+        showToast(T('ai.toast.steps.copied'));
       } catch (e) {
-        showToast("کپی نشد؛ مراحل را دستی انتخاب کن");
+        showToast(T('ai.toast.copy.failed'));
       }
     }
     // opens the remote form with the conversation's summary (no passwords or keys: caseSummary keeps only facts and codes)
     function handoffAiCase(where) {
       const kase = where === 'main' ? aiMainCase : aiDrawerCase;
-      const summary = PoshtibanGuide.caseSummary(kase, 'fa');
+      const summary = guideReady() ? PoshtibanGuide.caseSummary(kase, 'fa') : '';
       if (where !== 'main') toggleAiDrawer(false);
       openRemoteModal();
       const field = document.getElementById('remoteProblemInput');
@@ -314,7 +405,7 @@
       });
     }
     function resetAiDrawerConversation() {
-      aiDrawerCase = PoshtibanGuide.createCase();
+      aiDrawerCase = guideReady() ? PoshtibanGuide.createCase() : {};
       aiDrawerNextOpts = null;
       const H = document.getElementById('aiChatHistoryContainer');
       if (H) while (H.children.length > 1) H.lastElementChild.remove();   // the greeting stays
@@ -322,7 +413,8 @@
       if (input) input.focus();
     }
 
-    function faNum(n) { return Number(n).toLocaleString('fa-IR'); }
+    // Persian digits always (the old name; audit.py calls it); interface code uses fmtNum, which follows the shown language
+    function faNum(n) { return fmtNum(n, 'fa'); }
 
     function renderAiQuickChips(list) {
       // W1-10: the main tool's own row; the chat drawer's chips (#aiQuickChips) stay as they are
@@ -369,36 +461,63 @@
     /**
      * Optional free-text guidance from the visitor's chosen AI service, with a local-rule fallback.
      */
+    /* W2 4.1 point 4: one request state for both submit buttons (#heroAskBtn, #aiAnalyzeBtn) and the answer region.
+       Set and cleared together; while busy, a second submit from either place is ignored. */
+    const aiRequest = { busy: false };
+    function setAiBusy(on) {
+      aiRequest.busy = on;
+      ['heroAskBtn', 'aiAnalyzeBtn'].forEach(id => {
+        const b = document.getElementById(id);
+        if (!b) return;
+        b.disabled = on;
+        if (on) b.setAttribute('aria-busy', 'true'); else b.removeAttribute('aria-busy');
+      });
+      const region = document.getElementById('diagReportCard');
+      if (region) { if (on) region.setAttribute('aria-busy', 'true'); else region.removeAttribute('aria-busy'); }
+    }
+
+    // W2 6.3 / 12: the main tool's message when no guide answer may or can be given: a withheld answer, or a missing guide.
+    // No guide reply, no retry, no OCR; the visitor gets the message and the two ways to reach us.
+    function renderAiNoGuide(textKey, titleKey) {
+      renderAiQuickChips(null);
+      renderAiDiagnosticOutput(T(titleKey), T(textKey), false,
+        { hideGeneratedBadge: true, neutralFallback: true, lang: curLang(), actionsNode: aiHelpNode(false) });
+    }
+
     async function runAiTextDiagnosis() {
       const inputEl = document.getElementById("aiProblemInput");
       const userText = inputEl ? inputEl.value.trim() : "";
 
       if (!userText) {
-        showToast("اول مشکلت را بنویس.");
+        showToast(T('ai.hint.empty'));
         return;
       }
 
+      if (aiRequest.busy) return;
       playHapticSound('click');
       const btnText = document.getElementById("aiBtnText");
       const spinner = document.getElementById("aiBtnSpinner");
-      const btn = document.getElementById("aiAnalyzeBtn");
 
-      if (btn) btn.disabled = true;
-      if (btnText) btnText.textContent = "در حال بررسی…";
+      setAiBusy(true);
+      if (btnText) btnText.textContent = T('ai.btn.busy');
       if (spinner) spinner.classList.remove("hidden");
 
-      const liveLang = aiReplyLang(aiMainCase, userText);
-      const payload = PoshtibanGuide.buildPrompt(aiMainCase, userText, liveLang, 'text');
       const thinkStart = performance.now();
-
       try {
+        if (!guideReady()) {   // decision 8 (a): the guide scripts failed; the rest of the page works
+          renderAiNoGuide(K('ai.guide.unavailable'), K('ai.guide.unavailable.title'));
+          return;
+        }
+        const liveLang = aiReplyLang(aiMainCase, userText);
+        const payload = PoshtibanGuide.buildPrompt(aiMainCase, userText, liveLang, 'text');
         if (aiIsGuidePick(aiMainCase, userText)) throw new Error("GUIDE_PICK");
         const aiResponse = aiCheckedAnswer(await callAiApi(payload), liveLang);
         playHapticSound('success');
         renderAiDiagnosticOutput(liveLang === 'en' ? "Guide for the problem you described" : "گزارش عیب‌یابی بر اساس شرح مشکل شما",
           aiResponse, true, { source: aiSourceLive(), lang: liveLang });
-        showToast("نتیجهٔ بررسی آماده شد ✓");
+        showToast(T('ai.toast.ready'));
       } catch (err) {
+        if (aiIsWithheld(err)) { renderAiNoGuide(K('ai.safety.text'), K('ai.safety.title')); return; }
         await localThinkPause(thinkStart);
         const fallbackReport = runLocalIntelligentEngine('text', userText);
         const lang = aiLastReply.lang;
@@ -406,12 +525,44 @@
         renderAiDiagnosticOutput(lang === 'en' ? "Guide for the problem you described" : "گزارش عیب‌یابی بر اساس شرح مشکل شما",
           fallbackReport, false, { service: aiLastLocalIntent, source: AI_SOURCE_LOCAL[lang], lang,
             actionsHtml: aiActionsHtml(aiLastReply, aiMainCase, 'main'), stepsText: aiStepsText(aiLastReply, aiMainCase) });
-        if (!noteAiFailure(err)) showToast("نتیجهٔ بررسی آماده شد ✓");
+        if (!noteAiFailure(err)) showToast(T('ai.toast.ready'));
       } finally {
-        if (btn) btn.disabled = false;
-        if (btnText) btnText.textContent = "بررسی هوشمند مشکل ✦";
+        setAiBusy(false);
+        if (btnText) btnText.textContent = T('ai.btn.label');
         if (spinner) spinner.classList.add("hidden");
       }
+    }
+
+    /* W2 4.1 point 3: the hero box hands its text, unchanged, to the tool's own submit path, then shows the answer.
+       Empty or whitespace-only text sends nothing: the hint shows and focus stays in the box. */
+    const HERO_EMPTY_HINT = K('ai.hint.empty');   // a key: read when shown, in the shown language
+    let heroHintTimer = 0;
+    async function submitHeroAsk(event) {
+      if (event && event.preventDefault) event.preventDefault();
+      const box = document.getElementById('heroAskInput');
+      const hint = document.getElementById('heroAskHint');
+      if (!box) return;
+      // the hint is a role=status region: clear then set, so a repeated empty Enter is announced again
+      if (!box.value.trim()) { if (hint) { hint.textContent = ''; clearTimeout(heroHintTimer); heroHintTimer = setTimeout(() => { hint.textContent = T(HERO_EMPTY_HINT); }, 50); } box.focus(); return; }
+      if (hint) hint.textContent = '';
+      if (aiRequest.busy) return;
+      const input = document.getElementById('aiProblemInput');
+      if (input) input.value = box.value;
+      const behavior = ppReduced() ? 'instant' : 'smooth';
+      document.getElementById('aiTextDiagnosticCard')?.scrollIntoView({ behavior, block: 'start' });
+      await runAiTextDiagnosis();
+      const card = document.getElementById('diagReportCard');
+      const title = document.getElementById('diagReportTitle');
+      if (!card || card.classList.contains('hidden') || !title) return;
+      card.scrollIntoView({ behavior, block: 'start' });
+      title.tabIndex = -1;
+      title.focus({ preventScroll: true });
+    }
+    function heroAskKey(e) {
+      if (e.key !== 'Enter' || e.shiftKey || e.isComposing) return;
+      e.preventDefault();
+      const form = document.getElementById('heroAskForm');
+      if (form) form.requestSubmit ? form.requestSubmit() : submitHeroAsk(e);
     }
 
     function setAiPromptSnippet(snippet) {
@@ -433,12 +584,12 @@
     const VISION_UPLOAD_MAX_BYTES = 10 * 1024 * 1024;
     const VISION_PNG_MAX_BYTES = 1.5 * 1024 * 1024;
     // AI2: without a model the site cannot read a photo; the guide answers from the visitor's own words
-    const AI_PHOTO_NO_KEY = "بدون کلید هوش مصنوعی، سایت نمی‌تواند عکس را بخواند. متن دقیق خطا را بنویس تا راهنمای داخلی کمکت کند.";
-    const AI_PHOTO_NO_SERVICE = "سرویس هوش مصنوعی جواب قابل استفاده‌ای نداد و سایت خودش نمی‌تواند عکس را بخواند. متن دقیق خطا را بنویس تا راهنمای داخلی کمکت کند.";
+    const AI_PHOTO_NO_KEY = K('ai.photo.nokey');
+    const AI_PHOTO_NO_SERVICE = K('ai.photo.noservice');
     // the guide's card for text the visitor typed (or OCR read); '' when the guide has no answer for it
     function aiPhotoGuide(text) {
       const t = String(text || '').trim();
-      if (!t) return '';
+      if (!t || !guideReady()) return '';
       const r = PoshtibanGuide.respond(aiMainCase, t, { lang: aiLangChoice });
       return r.route === 'answer' ? r.markdown : '';
     }
@@ -449,13 +600,13 @@
     function processVisionFile(file) {
       if (!file) return;
       if (!isAllowedVisionFile(file)) {
-        showToast("فقط تصویر JPG، PNG یا WebP تا ۱۰ مگابایت قابل بارگذاری است.");
+        showToast(T('ai.photo.type'));
         const input = document.getElementById("aiImageFileInput");
         if (input) input.value = "";
         return;
       }
       const fileNameText = document.getElementById("imageFileNameText");
-      if (fileNameText) fileNameText.textContent = "در حال آماده کردن عکس…";
+      if (fileNameText) fileNameText.textContent = T('ai.photo.preparing');
 
       const reader = new FileReader();
       reader.onload = function(e) {
@@ -503,19 +654,19 @@
           if (previewWrap) previewWrap.classList.remove("hidden");
 
           const approxKb = Math.round((selectedVisionBase64.length * 3/4) / 1024);
-          if (fileNameText) fileNameText.textContent = `${file.name} — ${approxKb} کیلوبایت`;
+          if (fileNameText) fileNameText.textContent = T('ai.photo.file', { name: file.name, kb: fmtNum(approxKb) });
 
-          showToast("عکس آماده شد ✓");
+          showToast(T('ai.photo.ready'));
         };
         img.onerror = function() {
           if (fileNameText) fileNameText.textContent = "";
-          showToast("این عکس باز نشد؛ یک عکس دیگر امتحان کن.");
+          showToast(T('ai.photo.failed'));
         };
         img.src = e.target.result;
       };
       reader.onerror = function() {
         if (fileNameText) fileNameText.textContent = "";
-        showToast("این عکس باز نشد؛ یک عکس دیگر امتحان کن.");
+        showToast(T('ai.photo.failed'));
       };
       reader.readAsDataURL(file);
     }
@@ -645,9 +796,7 @@
 
               if (btnText) {
                 btnText.textContent =
-                  `در حال خواندن متن تصویر (${Math.round(
-                    (info.progress || 0) * 100
-                  )}٪)...`;
+                  T('ai.ocr.progress', { p: fmtNum(Math.round((info.progress || 0) * 100)) });
               }
             }
           }
@@ -704,66 +853,37 @@
           .replace(/[<>]/g, '')
           .slice(0, 1800);
 
-      let report =
-        `### نتیجهٔ بررسی تصویر (حالت جایگزین OCR)\n\n`;
+      let report = T('ai.ocr.r.title');
 
       if (imageMatch) {
-        report +=
-          `**Stop Code خوانده‌شده از OCR (نیازمند تأیید):** \`${imageMatch[0]}\`\n\n`;
-        report +=
-          '**توضیح:** این فقط شناسایی متنِ قابل‌خواندن در تصویر است؛ ' +
-          'علت اصلی از روی کد به‌تنهایی مشخص نمی‌شود و برای نتیجه‌گیری ' +
-          'باید شرایط رخداد، لاگ‌ها و وضعیت سخت‌افزار بررسی شوند.\n\n';
-        report +=
-          '**گام‌های بعدی پیشنهادی:** تغییرات اخیر درایور یا ویندوز را ' +
-          'یادداشت کنید و در صورت امکان گزارش خطا و وضعیت سلامت حافظه و ' +
-          'درایو را بررسی کنید؛ پیش از تعویض قطعه، آزمون‌های تشخیصی انجام دهید.\n\n';
+        report += T('ai.ocr.r.image.code', { code: imageMatch[0] });
+        report += T('ai.ocr.r.image.note');
+        report += T('ai.ocr.r.image.next');
       } else if (noteMatch) {
-        report +=
-          `**Stop Code ذکرشده در توضیحات کاربر (از تصویر تأیید نشد):** \`${noteMatch[0]}\`\n\n`;
-        report += ocrUnavailable
-          ? '**توضیح:** این کد فقط در توضیحات واردشده دیده می‌شود؛ OCR اجرا نشد و تصویر آن را تأیید نکرده است. کد به‌تنهایی علت اصلی را مشخص نمی‌کند؛ شرایط رخداد، لاگ‌ها و وضعیت سخت‌افزار نیز باید بررسی شوند.\n\n'
-          : '**توضیح:** این کد فقط در توضیحات واردشده دیده می‌شود و OCR آن را از تصویر تأیید نکرده است. کد به‌تنهایی علت اصلی را مشخص نمی‌کند؛ شرایط رخداد، لاگ‌ها و وضعیت سخت‌افزار نیز باید بررسی شوند.\n\n';
-        report +=
-          'در صورت امکان عکس واضح‌تر و مستقیم از صفحهٔ خطا بفرستید یا ' +
-          'کد نمایش‌داده‌شده را دوباره بررسی کنید.\n\n';
+        report += T('ai.ocr.r.notes.code', { code: noteMatch[0] });
+        report += ocrUnavailable ? T('ai.ocr.r.notes.note.noocr') : T('ai.ocr.r.notes.note');
+        report += T('ai.ocr.r.notes.next');
       } else if (ocrUnavailable) {
-        report +=
-          '**Stop Code:** OCR اجرا نشد؛ بنابراین کد توقف از روی تصویر بررسی نشد.\n\n';
-        report +=
-          'لطفاً متن Stop Code را دستی در توضیحات بنویسید یا پس از ' +
-          'برقراری اتصال به نسخهٔ آنلاین، تصویر واضح و مستقیم را دوباره بررسی کنید. این ' +
-          'نتیجه به معنی تحلیل کامل تصویر یا تشخیص علت خرابی نیست.\n\n';
+        report += T('ai.ocr.r.noocr.code');
+        report += T('ai.ocr.r.noocr.next');
       } else {
-        report +=
-          '**Stop Code:** از متن OCR، کد توقف شناخته‌شده‌ای با اطمینان ' +
-          'شناسایی نشد. OCR ممکن است به‌دلیل وضوح، زاویه، زبان یا ' +
-          'فشرده‌سازی اشتباه کند.\n\n';
-        report +=
-          'لطفاً عکس واضح‌تر و مستقیم از صفحهٔ خطا بفرستید یا متن ' +
-          'Stop Code را در کادر توضیحات بنویسید. این نتیجه به معنی ' +
-          'تحلیل کامل تصویر یا تشخیص علت خرابی نیست.\n\n';
+        report += T('ai.ocr.r.none.code');
+        report += T('ai.ocr.r.none.next');
       }
 
       if (text) {
-        report +=
-          `**متن استخراج‌شده از تصویر:**\n\n> ${safeText(text)}\n\n`;
+        report += T('ai.ocr.r.text', { text: safeText(text) });
       } else if (ocrUnavailable) {
-        report +=
-          '**متن استخراج‌شده:** OCR اجرا نشد؛ از تصویر متنی استخراج نشد.\n\n';
+        report += T('ai.ocr.r.text.noocr');
       } else {
-        report +=
-          '**متن استخراج‌شده:** متنی قابل‌خواندن به دست نیامد.\n\n';
+        report += T('ai.ocr.r.text.none');
       }
 
       if (notes) {
-        report +=
-          `**توضیحات کاربر:** ${safeText(notes)}\n\n`;
+        report += T('ai.ocr.r.notes', { notes: safeText(notes) });
       }
 
-      report +=
-        '**محدودیت این نتیجه:** مدل تحلیل تصویر در دسترس نبود. ' +
-        'OCR فقط متن را می‌خواند و تصویر را مانند مدل چندوجهی تحلیل نمی‌کند.';
+      report += T('ai.ocr.r.limit');
 
       return report;
     }
@@ -773,7 +893,7 @@
       const imageBase64 = selectedVisionBase64;
       const imageMimeType = selectedVisionMimeType || "image/jpeg";
       if (!imageBase64) {
-        showToast("اول عکس خطا یا صفحهٔ آبی را بفرست.");
+        showToast(T('ai.photo.first'));
         return;
       }
 
@@ -784,22 +904,28 @@
       const userNotes = document.getElementById("aiVisionNotes")?.value || "";
 
       if (btn) btn.disabled = true;
-      if (btnText) btnText.textContent = "در حال بررسی عکس…";
+      if (btnText) btnText.textContent = T('ai.photo.busy');
       if (spinner) spinner.classList.remove("hidden");
 
       // AI2: the instructions come from PoshtibanGuide.buildPrompt; the visitor's notes are data in the user message
 
-      const liveLang = aiReplyLang(aiMainCase, userNotes);
-      const payload = PoshtibanGuide.buildPrompt(aiMainCase, userNotes.trim() || (liveLang === 'en' ? 'No notes.' : 'توضیحی ننوشتم.'), liveLang, 'vision');
-      payload.messages[0].image = { mimeType: imageMimeType, base64: imageBase64 };
       const thinkStart = performance.now();
 
       try {
+        if (!guideReady()) {   // decision 8 (a): no guide, no prompt builder and no answer check: the phone and remote-support fallback
+          renderAiNoGuide(K('ai.guide.unavailable'), K('ai.guide.unavailable.title'));
+          return;
+        }
+        const liveLang = aiReplyLang(aiMainCase, userNotes);
+        // the empty-notes stand-in is part of the prompt, in the reply language (an API payload, not interface text)
+        const payload = PoshtibanGuide.buildPrompt(aiMainCase, userNotes.trim() || (liveLang === 'en' ? 'No notes.' : 'توضیحی ننوشتم.'), liveLang, 'vision');
+        payload.messages[0].image = { mimeType: imageMimeType, base64: imageBase64 };
         const aiResponse = aiCheckedAnswer(await callAiApi(payload), liveLang);
         playHapticSound('success');
-        renderAiDiagnosticOutput("راهنمایی دربارهٔ نشانه‌های تصویر", aiResponse, true, { source: aiSourceLive(), lang: liveLang });
-        showToast("بررسی عکس آماده شد ✓");
+        renderAiDiagnosticOutput(T('ai.photo.title'), aiResponse, true, { source: aiSourceLive(), lang: liveLang });
+        showToast(T('ai.photo.toast.ready'));
       } catch (err) {
+        if (aiIsWithheld(err)) { renderAiNoGuide(K('ai.safety.text'), K('ai.safety.title')); return; }   // no OCR fallback either
         await localThinkPause(thinkStart);
         // Do not pretend the local text rules have analyzed the uploaded image.
         // Try OCR and label the limits of the result.
@@ -809,7 +935,7 @@
         try {
           if (btnText) {
             btnText.textContent =
-              'مدل در دسترس نیست؛ تلاش برای خواندن متن تصویر...';
+              T('ai.ocr.trying');
           }
 
           ocrText = await extractVisibleTextFromImage(
@@ -831,27 +957,27 @@
         if (ocrError) {
           const detail =
             ocrError.message === 'OCR_OFFLINE_UNAVAILABLE'
-              ? 'OCR در پیش‌نمایش آفلاین در دسترس نیست؛ متن Stop Code را دستی وارد کنید.'
+              ? T('ai.ocr.offline')
               : ocrError.message === 'OCR_DISABLED'
-              ? 'خواندن خودکار متن عکس در سایت فعال نیست؛ متن Stop Code را در توضیحات بنویس.'
+              ? T('ai.ocr.disabled')
               : ocrError.message === 'OCR_LIBRARY_LOAD_FAILED'
-                ? 'کتابخانهٔ OCR بارگذاری نشد؛ اتصال اینترنت را بررسی کنید یا متن خطا را دستی وارد کنید.'
-                : 'خواندن خودکار متن تصویر ممکن نشد؛ لطفاً متن Stop Code را در توضیحات بنویسید.';
+                ? T('ai.ocr.loadfailed')
+                : T('ai.ocr.failed');
 
           const noKey = !getEffectiveApiKey() || String((err && err.message) || "") === "AUTH_NO_KEY";
           renderAiDiagnosticOutput(
-            "نتیجهٔ جایگزین؛ تحلیل کامل تصویر انجام نشد",
-            [noKey ? AI_PHOTO_NO_KEY : AI_PHOTO_NO_SERVICE, aiPhotoGuide(userNotes), `**وضعیت OCR:** ${detail}`].filter(Boolean).join('\n\n'),
+            T('ai.ocr.title.fallback'),
+            [T(noKey ? AI_PHOTO_NO_KEY : AI_PHOTO_NO_SERVICE), aiPhotoGuide(userNotes), T('ai.ocr.status', { detail: detail })].filter(Boolean).join('\n\n'),
             false,
             { hideGeneratedBadge: true, neutralFallback: true }
           );
 
           if (!noteAiFailure(err, true)) showToast(
-            'مدل و OCR در دسترس نیستند؛ متن خطا را وارد کنید.'
+            T('ai.ocr.toast.none')
           );
         } else {
           renderAiDiagnosticOutput(
-            "نتیجهٔ جایگزین مبتنی بر OCR؛ نه تحلیل کامل تصویر",
+            T('ai.ocr.title.ocr'),
             [fallbackReport, aiPhotoGuide(`${ocrText} ${userNotes}`)].filter(Boolean).join('\n\n'),
             false,
             { hideGeneratedBadge: true, neutralFallback: true }
@@ -859,13 +985,13 @@
 
           if (!noteAiFailure(err, true)) showToast(
             ocrText
-              ? 'متن تصویر استخراج شد؛ نتیجه محدود است.'
-              : 'متن قابل‌خواندن در تصویر پیدا نشد.'
+              ? T('ai.ocr.toast.extracted')
+              : T('ai.ocr.toast.notext')
           );
         }
       } finally {
         if (btn) btn.disabled = false;
-        if (btnText) btnText.innerHTML = poshIcon('camera', 'w-3.5 h-3.5') + 'بررسی عکس';
+        if (btnText) { btnText.innerHTML = poshIcon('camera', 'w-3.5 h-3.5'); btnText.append(T('ai.photo.btn')); }
         if (spinner) spinner.classList.add("hidden");
       }
     }
@@ -879,7 +1005,9 @@
       return null;
     }
 
+    let diagStandard = true;   // the card shows updateDiagnosticReport's standard text, not an answer
     function renderAiDiagnosticOutput(headline, aiRawText, isLiveAi = false, options = {}) {
+      diagStandard = false;
       if (isLiveAi) { aiMainCase.pending = null; renderAiQuickChips(null); }   // a live answer ends the local guide's question
       const reportTitle = document.getElementById("diagReportTitle");
       const reportDesc = document.getElementById("diagReportDesc");
@@ -895,7 +1023,7 @@
           aiBadge.classList.remove("hidden");
           aiBadge.innerHTML = `
             <span class="w-1.5 h-1.5 rounded-full ${isLiveAi ? 'bg-purple-500 animate-pulse' : 'bg-blue-500'}"></span>
-            <span>${options.source || (isLiveAi ? aiSourceLive() : AI_SOURCE_LOCAL.fa)}</span>
+            <span>${mdEscape(options.source || (isLiveAi ? aiSourceLive() : AI_SOURCE_LOCAL.fa))}</span>
           `;
         }
       }
@@ -906,13 +1034,13 @@
       }
       const reportActions = document.getElementById("aiReportActions");
       if (reportActions) {
-        reportActions.innerHTML = options.actionsHtml || '';
+        if (options.actionsNode) reportActions.replaceChildren(options.actionsNode); else reportActions.innerHTML = options.actionsHtml || '';
         reportActions.dataset.aiSteps = options.stepsText || '';
         reportActions.setAttribute('dir', options.lang === 'en' ? 'ltr' : 'rtl');
-        reportActions.classList.toggle('hidden', !options.actionsHtml);
+        reportActions.classList.toggle('hidden', !(options.actionsHtml || options.actionsNode));
       }
 
-      let urgencyText = "راهنمایی اولیه؛ نتیجه نیازمند بررسی است";
+      let urgencyText = T('ai.urgency.default');
       let urgencyClass = "text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-purple-500/10 text-purple-600 dark:text-purple-400 mb-2 inline-block";
 
       // W1-9: a local answer carries its card's service (options.service); live model text is matched on whole
@@ -921,19 +1049,19 @@
       if (!service) {
         latestAiRecommendedService = "other";
       } else if (service === "mobo") {
-        urgencyText = "بحرانی - توقف کامل عملکرد سیستم";
+        urgencyText = T('ai.urgency.mobo');
         urgencyClass = "text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-rose-500/10 text-rose-500 mb-2 inline-block";
         latestAiRecommendedService = "mobo";
       } else if (service === "ssd") {
-        urgencyText = "گلوگاه ذخیره‌سازی و خطر از دست رفتن اطلاعات";
+        urgencyText = T('ai.urgency.ssd');
         urgencyClass = "text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-amber-500/10 text-amber-500 mb-2 inline-block";
         latestAiRecommendedService = "ssd";
       } else if (service === "ram") {
-        urgencyText = "ناپایداری ماژول حافظهٔ رم";
+        urgencyText = T('ai.urgency.ram');
         urgencyClass = "text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-blue-500/10 text-blue-500 mb-2 inline-block";
         latestAiRecommendedService = "ram";
       } else {
-        urgencyText = "نیازمند سرویس دوره‌ای سیستم خنک‌کننده";
+        urgencyText = T('ai.urgency.thermal');
         urgencyClass = "text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-amber-500/10 text-amber-500 mb-2 inline-block";
         latestAiRecommendedService = "thermal";
       }
@@ -947,6 +1075,13 @@
       if (reportCard) {
         reportCard.classList.remove("hidden");
         reportCard.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      }
+      // W2 4.1 point 3: an always-rendered live region outside the (until now hidden) card; cleared, then set a frame later,
+      // so the first answer and repeats are announced once
+      const live = document.getElementById("diagReportLive");
+      if (live) {
+        live.textContent = '';
+        requestAnimationFrame(() => { live.textContent = [reportTitle && reportTitle.textContent, reportDesc && reportDesc.textContent].filter(Boolean).join(' — ').trim(); });
       }
     }
 
@@ -975,7 +1110,7 @@
       const progressBar = document.getElementById("checklistProgressBar");
 
       if (progressText) {
-        progressText.textContent = `${count.toLocaleString("fa-IR")} از ${total.toLocaleString("fa-IR")} مرحله`;
+        progressText.textContent = T('checklist.progress', { done: fmtNum(count), total: fmtNum(total) });
       }
       if (progressBar) {
         const percent = total > 0 ? (count / total) * 100 : 0;
@@ -987,26 +1122,31 @@
      * Floating AI Assistant Chat Drawer with Multi-Turn Conversation
      */
 
+    let drawerTimer = null;   // the pending slide timer: a toggle within 300 ms cancels the other direction's
     function toggleAiDrawer(forceOpen) {
       playHapticSound('click');
       const drawer = document.getElementById("aiChatDrawer");
       if (!drawer) return;
 
-      const isClosed = drawer.classList.contains("translate-x-full") || drawer.classList.contains("hidden");
+      const isClosed = drawer.classList.contains("pp-drawer-closed") || drawer.classList.contains("hidden");
       const shouldOpen = forceOpen !== undefined ? forceOpen : isClosed;
 
       if (shouldOpen) {
         drawer.classList.remove("hidden");
+        layerOpen(drawer, document.activeElement);
         lockBodyScroll();
-        setTimeout(() => {
-          drawer.classList.remove("translate-x-full");
+        clearTimeout(drawerTimer);
+        drawerTimer = setTimeout(() => {
+          drawer.classList.remove("pp-drawer-closed");
           // F-08: فوکوس داخل فیلد پیام تا کاربر کیبورد بتواند فوراً بنویسد
           const input = document.getElementById("aiChatDrawerInput");
           if (input) input.focus();
         }, 320);
       } else {
-        drawer.classList.add("translate-x-full");
-        setTimeout(() => {
+        drawer.classList.add("pp-drawer-closed");
+        layerClose(drawer);
+        clearTimeout(drawerTimer);
+        drawerTimer = setTimeout(() => {
           drawer.classList.add("hidden");
           unlockBodyScroll();
         }, 300);
@@ -1032,9 +1172,9 @@
       // Local simulator ends only at its cap, zero local balance, or a manual end.
       demoMode: true,               // browser-only balances; no payment gateway is configured
       packs: [
-        { id: 'p1', credits: 60,  title: 'مقدار محلی ۱', hint: 'واحد محلی', span: 'اعلام نشده' },
-        { id: 'p2', credits: 300, title: 'مقدار محلی ۲', hint: 'واحد محلی', span: 'اعلام نشده' },
-        { id: 'p3', credits: 900, title: 'مقدار محلی ۳', hint: 'واحد محلی', span: 'اعلام نشده' }
+        { id: 'p1', credits: 60,  title: K('credit.pack.1'), hint: K('credit.pack.hint'), span: K('credit.pack.span') },
+        { id: 'p2', credits: 300, title: K('credit.pack.2'), hint: K('credit.pack.hint'), span: K('credit.pack.span') },
+        { id: 'p3', credits: 900, title: K('credit.pack.3'), hint: K('credit.pack.hint'), span: K('credit.pack.span') }
       ]
     };
 
@@ -1043,7 +1183,7 @@
       return `<svg class="${cls || 'w-4 h-4'} shrink-0" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#ic-${name}"/></svg>`;
     }
 
-    function creditFa(n) { return Number(n || 0).toLocaleString('fa-IR'); }
+    function creditFa(n) { return fmtNum(n || 0); }
 
     /* شمارهٔ موبایل: ارقام فارسی/عربی → انگلیسی، فقط رقم‌ها (۰۹۱… → 091…) */
     function creditNormalizePhone(raw) {
@@ -1054,11 +1194,10 @@
     }
     function creditMaskPhone(phone) {
       const p = creditNormalizePhone(phone);
-      return p ? `${p.slice(0, 4)}***${p.slice(-4)}` : 'بدون شماره';
+      return p ? `${p.slice(0, 4)}***${p.slice(-4)}` : T('credit.nophone');
     }
 
     /* ---------- تاریخ شمسی (بدون وابستگی به ICU) — برای نمایش انقضای اعتبار ---------- */
-    const CREDIT_JMONTHS = ['فروردین','اردیبهشت','خرداد','تیر','مرداد','شهریور','مهر','آبان','آذر','دی','بهمن','اسفند'];
     function creditJalali(ms) {
       const d = new Date(ms);
       let gy = d.getFullYear(), gm = d.getMonth() + 1, gd = d.getDate();
@@ -1077,7 +1216,7 @@
     }
     function creditJalaliLabel(ms) {
       const j = creditJalali(ms);
-      return `${creditFa(j.jd)} ${CREDIT_JMONTHS[j.jm - 1]} ${creditFa(j.jy)}`;
+      return T('credit.expiry.date', { d: creditFa(j.jd), month: T(CAL_MONTH_KEYS[j.jm - 1]), y: creditFa(j.jy) });   // as before: the year keeps its group separator here (audit.py expects it)
     }
     /* انقضای هر بسته: همان روز، ۱۲ «ماه» بعد */
     function creditExpiryAt(atMs) {
@@ -1113,7 +1252,7 @@
         creditSweeping = true;
         st.balance = Math.max(0, st.balance - expired);
         creditLog(st, 'expiry', -expired,
-          `انقضای اعتبار: ${creditFa(expired)} اعتبار پس از ${creditFa(CREDITS.expiryMonths)} ماه سوخت شد`);
+          T('credit.log.expiry', { n: creditFa(expired), months: creditFa(CREDITS.expiryMonths) }));
         creditSave(st);
         creditSweeping = false;
       }
@@ -1157,7 +1296,7 @@
       if (!st.lots.length && st.balance > 0) {
         const lastTop = (st.history || []).find(h => (h.amount || 0) > 0);
         st.lots.push({ at: (lastTop && lastTop.t) || new Date().toISOString(),
-                       credits: st.balance, left: st.balance, pack: 'شارژ پیشین' });
+                       credits: st.balance, left: st.balance, pack: T('credit.lot.previous') });
       }
       return st;
     }
@@ -1193,7 +1332,7 @@
       st.freeByPhone[p] = CREDITS.firstSessionFreeMinutes;
       st.lastPhone = p;
       creditLog(st, 'welcome-hour', CREDITS.firstSessionFreeMinutes,
-        `سهمیهٔ محلی اولیه برای شمارهٔ ${creditMaskPhone(p)} ثبت شد`);
+        T('credit.log.welcome', { phone: creditMaskPhone(p) }));
       creditSave(st);
       return true;
     }
@@ -1226,7 +1365,7 @@
       const free = creditFreeRemaining(p);
       const cap = Number(sessionCap) || Number(CREDITS.sessionCapDefault) || 0;
       creditSession = {
-        code: ticketCode || 'بدون کد',
+        code: ticketCode || T('credit.nocode'),
         phone: p,
         freeLeft: free.left,
         cap: cap,
@@ -1244,7 +1383,7 @@
       creditSession.timer = setInterval(tickChargeSession, 1000);
       tickChargeSession();
       const graceMinutes = Math.round((CREDITS.setupGraceSeconds || 0) / 60);
-      showToast('شمارندهٔ محلی آغاز شد؛ اتصال واقعی یا پرداخت انجام نمی‌شود.');
+      showToast(T('credit.toast.started'));
       return creditSession;
     }
     /* زمان قابل محاسبه = کل زمان − مهلت راه‌اندازی − توقف‌های موقت */
@@ -1273,50 +1412,50 @@
         + (creditSession.dropStart ? (creditNow() - creditSession.dropStart) : 0);   // تصمیم ۵
       const totalMinutes = Math.floor((creditNow() - creditSession.startedAt) / 60000);
       const clock = document.getElementById('creditSessionClock');
-      if (clock) clock.textContent = `${String(Math.floor(totalMinutes / 60)).padStart(2, '۰')}:${String(totalMinutes % 60).padStart(2, '۰')}`.replace(/[0-9]/g, d => '۰۱۲۳۴۵۶۷۸۹'[d]);
+      if (clock) clock.textContent = fmtDigits(`${String(Math.floor(totalMinutes / 60)).padStart(2, '0')}:${String(totalMinutes % 60).padStart(2, '0')}`);
 
       const phaseEl = document.getElementById('creditSessionPhase');
       if (phaseEl) {
-        phaseEl.textContent = phase === 'grace' ? 'شمارندهٔ محلی آماده است'
-          : phase === 'paused' ? 'شمارنده متوقف است'
-          : phase === 'drop' ? 'وقفهٔ محلی ثبت شده است'
-          : 'محاسبهٔ محلی در حال اجراست';
+        phaseEl.textContent = phase === 'grace' ? T('credit.phase.grace')
+          : phase === 'paused' ? T('credit.phase.paused')
+          : phase === 'drop' ? T('credit.phase.drop')
+          : T('credit.phase.running');
       }
       const pauseBtn = document.getElementById('creditSessionPauseBtn');
-      if (pauseBtn) pauseBtn.textContent = phase === 'paused' ? 'ادامهٔ جلسه' : 'توقف موقت';
+      if (pauseBtn) pauseBtn.textContent = phase === 'paused' ? T('credit.btn.resume') : T('credit.btn.pause');
       const dropBtn = document.getElementById('creditSessionDropBtn');
       if (dropBtn) {
-        dropBtn.textContent = phase === 'drop' ? 'اتصال برگشت' : 'وقفهٔ محلی';
+        dropBtn.textContent = phase === 'drop' ? T('credit.btn.reconnected') : T('credit.btn.drop');
         dropBtn.setAttribute('aria-pressed', phase === 'drop' ? 'true' : 'false');
       }
 
       const freeEl = document.getElementById('creditSessionFree');
-      if (freeEl) freeEl.textContent = `اعتبار محلی: ${creditFa(charge.freeLeftAfter)} دقیقه`;
+      if (freeEl) freeEl.textContent = T('credit.session.free', { n: creditFa(charge.freeLeftAfter) });
       const burnEl = document.getElementById('creditSessionBurn');
-      if (burnEl) burnEl.textContent = `${creditFa(charge.cost)} / سقف ${creditFa(creditSession.cap)} واحد محلی`;
+      if (burnEl) burnEl.textContent = T('credit.session.burn', { cost: creditFa(charge.cost), cap: creditFa(creditSession.cap) });
 
       // تصمیم ۴: اعلان کم‌موجودی — «N دقیقه تا اتمام اعتبار» + تغییر اعتبار
       const remainingMinutes = Math.max(0, charge.freeLeftAfter) + Math.max(0, st.balance - charge.cost);
       const low = (CREDITS.lowBalanceMinutes || 0) > 0 && remainingMinutes <= CREDITS.lowBalanceMinutes;
       const alertEl = document.getElementById('creditSessionAlert');
       const alertTextEl = document.getElementById('creditSessionAlertText');
-      if (alertTextEl) alertTextEl.textContent = 'اعتبار محلی رو به پایان است';
+      if (alertTextEl) alertTextEl.textContent = T('credit.alert.low');
       if (alertEl) { alertEl.classList.toggle('hidden', !low); alertEl.classList.toggle('flex', low); }
       if (low && !creditSession.warnedLow) {
         creditSession.warnedLow = true;
-        showToast('اعتبار محلی رو به پایان است؛ هزینه و شرایط استفاده اعلام نشده است.');
+        showToast(T('credit.toast.low'));
       }
       if (!low) creditSession.warnedLow = false;
 
       // سقف مصرف این جلسه (تصمیم نسخهٔ ۱: فقط سقف، اعتبار صفر، یا پایان دستی)
       if (creditSession.cap > 0 && charge.cost >= creditSession.cap) {
         stopChargeSession('cap');
-        showToast('سقف شمارندهٔ محلی تکمیل شد.');
+        showToast(T('credit.toast.cap'));
         return;
       }
       if (charge.cost > st.balance) {
         stopChargeSession('out-of-credit');
-        showToast('اعتبار محلی کافی نیست؛ شمارنده متوقف شد.');
+        showToast(T('credit.toast.out'));
       }
     }
     function stopChargeSession(reason) {
@@ -1357,7 +1496,8 @@
       st.sessions.unshift(summary);
       st.sessions = st.sessions.slice(0, 20);
       creditLog(st, 'session', -summary.cost,
-        `جلسهٔ ${creditSession.code} (${summary.phoneMasked}): ${creditFa(summary.minutes)} دقیقه محاسبه — ${creditFa(charge.freeUsed)} دقیقه از سهمیهٔ محلی${summary.cap ? ` · سقف ${creditFa(summary.cap)}` : ''}${summary.dropMinutes ? ` · قطعی ${creditFa(summary.dropMinutes)} دقیقه (بدون محاسبه)` : ''}`);
+        T('credit.log.session', { code: creditSession.code, phone: summary.phoneMasked, minutes: creditFa(summary.minutes), free: creditFa(charge.freeUsed) })
+          + (summary.cap ? T('credit.log.cap', { cap: creditFa(summary.cap) }) : '') + (summary.dropMinutes ? T('credit.log.drop', { n: creditFa(summary.dropMinutes) }) : ''));
       if (creditSession.timer) clearInterval(creditSession.timer);
       creditSession = null;
       creditSave(st);
@@ -1370,7 +1510,7 @@
         if (t) {
           t.credits = { minutes: summary.minutes, totalMinutes: summary.totalMinutes, freeMinutes: summary.freeMinutes,
                         cost: summary.cost, cap: summary.cap, phone: summary.phone, freeMinutesLeft: summary.freeMinutesLeft };
-          t.creditsText = `${summary.phoneMasked} · شمارندهٔ محلی: ${creditFa(summary.totalMinutes)} دقیقه · ${creditFa(summary.cost)} واحد محلی`;
+          t.creditsText = T('credit.ticket.text', { phone: summary.phoneMasked, minutes: creditFa(summary.totalMinutes), cost: creditFa(summary.cost) });
           localStorage.setItem('poshtiban_tickets', JSON.stringify(tickets));
         }
       } catch (e) {}
@@ -1383,10 +1523,10 @@
       if (creditSession.pauseStart) {                      // ادامه
         creditSession.pausedTotalMs += creditNow() - creditSession.pauseStart;
         creditSession.pauseStart = null;
-        showToast('شمارندهٔ محلی ادامه یافت.');
+        showToast(T('credit.toast.resumed'));
       } else {                                             // توقف موقت
         creditSession.pauseStart = creditNow();
-        showToast('شمارندهٔ محلی متوقف شد.');
+        showToast(T('credit.toast.paused'));
       }
       tickChargeSession();
       return creditSession;
@@ -1398,11 +1538,11 @@
       if (creditSession.dropStart) {
         creditSession.dropTotalMs = (creditSession.dropTotalMs || 0) + (creditNow() - creditSession.dropStart);
         creditSession.dropStart = null;
-        showToast('وقفهٔ محلی پایان یافت؛ شمارنده ادامه دارد.');
+        showToast(T('credit.toast.dropended'));
       } else {
         if (creditSession.pauseStart) pauseChargeSession();          // توقف موقت و قطعی هم‌زمان معنا ندارد
         creditSession.dropStart = creditNow();
-        showToast('وقفهٔ محلی ثبت شد؛ اتصال راه دور برقرار نیست.');
+        showToast(T('credit.toast.dropstarted'));
       }
       tickChargeSession();
       return creditSession;
@@ -1432,21 +1572,21 @@
       const ta = document.getElementById('trackDisputeReason');
       const reason = (ta && ta.value || '').trim();
       const code = ((document.getElementById('trackingSearchInput') || {}).value || '').trim().toUpperCase();
-      if (reason.length < 3) { showToast('لطفاً در یک جمله بنویسید چه چیزی حل نشد.'); return null; }
+      if (reason.length < 3) { showToast(T('credit.dispute.short')); return null; }
       const st = creditState();
       const d = creditDisputeState(code);
-      if (!d.session) { showToast('برای این کد جلسهٔ محاسبه‌شده‌ای ثبت نشده است.'); return null; }
-      if (d.dispute) { showToast('اعتراض این جلسه قبلاً ثبت شده است.'); return d.dispute; }
-      if (!d.withinWindow) { showToast('شرایط زمانی ثبت اعتراض اعلام نشده است.'); return null; }
+      if (!d.session) { showToast(T('credit.dispute.nosession')); return null; }
+      if (d.dispute) { showToast(T('credit.dispute.exists')); return d.dispute; }
+      if (!d.withinWindow) { showToast(T('credit.dispute.window')); return null; }
       const rec = { code: d.code, at: new Date().toISOString(), reason, status: 'open',
                     phoneMasked: d.session.phoneMasked, cost: d.session.cost };
       st.disputes.unshift(rec);
       st.disputes = st.disputes.slice(0, 20);
-      creditLog(st, 'dispute', 0, `یادداشت محلی برای جلسهٔ ${d.code}؛ شرایط بررسی اعلام نشده است.`);
+      creditLog(st, 'dispute', 0, T('credit.log.dispute', { code: d.code }));
       creditSave(st);
       if (ta) ta.value = '';
       renderTrackDispute(d.code);
-      showToast('یادداشت محلی ذخیره شد؛ بررسی یا تغییر اعتبار بیرونی انجام نمی‌شود.');
+      showToast(T('credit.toast.dispute'));
       return rec;
     }
     function renderTrackDispute(code) {
@@ -1461,16 +1601,16 @@
       row.classList.add('flex');
       if (form) { form.classList.add('hidden'); }
       if (d.dispute) {
-        if (statusEl) statusEl.textContent = 'یادداشت محلی ذخیره شده است؛ بررسی بیرونی متصل نیست.';
+        if (statusEl) statusEl.textContent = T('credit.dispute.saved');
         if (btn) { btn.classList.add('hidden'); btn.classList.remove('inline-block'); }
         return;
       }
       if (d.withinWindow) {
-        if (statusEl) statusEl.textContent = 'شرایط و روش بررسی اعتراض اعلام نشده است.';
-        if (btn) { btn.classList.remove('hidden'); btn.classList.add('inline-block'); btn.textContent = 'ثبت یادداشت محلی'; }
+        if (statusEl) statusEl.textContent = T('credit.dispute.terms');
+        if (btn) { btn.classList.remove('hidden'); btn.classList.add('inline-block'); btn.textContent = T('credit.dispute.btn'); }
         return;
       }
-      if (statusEl) statusEl.textContent = 'شرایط زمانی ثبت اعتراض اعلام نشده است.';
+      if (statusEl) statusEl.textContent = T('credit.dispute.window');
       if (btn) { btn.classList.add('hidden'); btn.classList.remove('inline-block'); }
     }
     function sessionCapChip(cap) { return creditFa(cap); }
@@ -1482,9 +1622,9 @@
       if (!Array.isArray(st.lots)) st.lots = [];
       st.lots.push({ at: new Date().toISOString(), credits: pack.credits, left: pack.credits, pack: pack.title });
       creditLog(st, CREDITS.demoMode ? 'demo-topup' : 'topup', pack.credits,
-        `تغییر محلی اعتبار · ${pack.title}`);
+        T('credit.log.topup', { pack: T(pack.title) }));
       creditSave(st);
-      showToast(`مقدار محلی اعتبار به‌روز شد: ${pack.title}`);
+      showToast(T('credit.toast.topup', { pack: T(pack.title) }));
       return st.balance;
     }
 
@@ -1494,7 +1634,7 @@
       st.history = []; st.spentTotal = 0; st.sessions = []; st.lots = []; st.disputes = [];
       try { localStorage.removeItem('poshtiban_last_phone'); } catch (e) {}
       creditSave(st);
-      showToast('کیف پول نمایشی بازنشانی شد.');
+      showToast(T('credit.toast.reset'));
     }
 
     /* چیپ اعتبار داخل مودال ریموت — با هر کاراکتری که در فیلد شماره تایپ می‌شود به‌روز می‌شود */
@@ -1506,15 +1646,15 @@
       if (!noteEl) return;
       const typed = creditNormalizePhone((document.getElementById('remotePhoneInput') || {}).value || '');
       if (typed.length !== 11) {
-        noteEl.textContent = 'هزینه و شرایط استفاده اعلام نشده است';
+        noteEl.textContent = T('credit.terms.none');
         return;
       }
       const free = creditFreeRemaining(typed);
       noteEl.textContent = !free.known
-        ? 'اعتبار محلی برای این شماره ثبت نشده است؛ هزینه و شرایط اعلام نشده.'
+        ? T('credit.phone.unknown')
         : free.left > 0
-          ? `اعتبار محلی: ${creditFa(free.left)} دقیقه؛ شرایط استفاده اعلام نشده.`
-          : 'اعتبار محلی این شماره باقی نمانده است.';
+          ? T('credit.phone.left', { n: creditFa(free.left) })
+          : T('credit.phone.none');
     }
 
     function renderCreditUI() {
@@ -1527,69 +1667,70 @@
       if (expEl) {
         const info = creditExpiryInfo();
         expEl.textContent = info.hasLot
-          ? 'مدت اعتبار و شرایط استفاده اعلام نشده است.'
-          : 'مدت اعتبار و شرایط استفاده اعلام نشده است.';
+          ? T('credit.expiry.none')
+          : T('credit.expiry.none');
       }
       const careEl = document.getElementById('walletCareNote');
       if (careEl) {
-        careEl.textContent = 'میزان اعتبار و شرایط خدمات دوره‌ای اعلام نشده است.';
+        careEl.textContent = T('credit.care.none');
       }
 
       const freeList = Object.keys(st.grants).sort((a, b) => (st.freeByPhone[b] || 0) - (st.freeByPhone[a] || 0));
       const lastFree = creditFreeRemaining(st.lastPhone || '');
       const free = document.getElementById('walletFreeMinutes');
       if (free) free.textContent = lastFree.phone && lastFree.known
-        ? `${creditFa(lastFree.left)} دقیقهٔ محلی`
-        : 'اعلام نشده';
+        ? T('credit.minutes.local', { n: creditFa(lastFree.left) })
+        : T('credit.pack.span');
       const listEl = document.getElementById('walletFreeList');
       if (listEl) {
         listEl.innerHTML = freeList.length
           ? freeList.map(p => `<div class="flex items-center justify-between gap-2 py-1 border-b border-black/[0.04] dark:border-white/[0.04]">
               <span class="text-brand-gray font-mono" dir="ltr">${creditMaskPhone(p)}</span>
               <b class="${(st.freeByPhone[p] || 0) > 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-brand-gray'} whitespace-nowrap">
-                ${(st.freeByPhone[p] || 0) > 0 ? `${creditFa(st.freeByPhone[p])} دقیقهٔ محلی` : 'مقدار محلی باقی نمانده است'}
+                ${mdEscape((st.freeByPhone[p] || 0) > 0 ? T('credit.minutes.local', { n: creditFa(st.freeByPhone[p]) }) : T('credit.minutes.none'))}
               </b>
             </div>`).join('')
-          : '<span class="text-brand-gray">اعتبار فقط در همین مرورگر ذخیره می‌شود؛ هزینه و شرایط استفاده اعلام نشده است.</span>';
+          : `<span class="text-brand-gray">${mdEscape(T('credit.wallet.empty'))}</span>`;
       }
 
       updateRemoteCreditChip();
 
       const packsEl = document.getElementById('walletPacks');
-      if (packsEl && !packsEl.children.length) {
+      if (packsEl && (!packsEl.children.length || packsEl.dataset.lang !== curLang())) {
+        packsEl.dataset.lang = curLang();
         packsEl.innerHTML = CREDITS.packs.map(p => `
           <button type="button" data-onclick="topUpCredits('${p.id}')" class="text-right p-3 rounded-2xl border border-black/[0.08] dark:border-white/[0.08] hover:border-brand-blue transition">
             <b class="block text-sm font-black text-brand-blue">${creditFa(p.credits)}</b>
-            <span class="block text-[10px] text-brand-gray">${p.hint} — ${p.span}</span>
-            <span class="block text-[10px] font-bold text-brand-dark dark:text-white mt-1">${p.title}</span>
-            <span class="block text-[10px] text-brand-gray">قیمت یا پرداختی از این صفحه انجام نمی‌شود</span>
+            <span class="block text-[10px] text-brand-gray">${mdEscape(T(p.hint))} — ${mdEscape(T(p.span))}</span>
+            <span class="block text-[10px] font-bold text-brand-dark dark:text-white mt-1">${mdEscape(T(p.title))}</span>
+            <span class="block text-[10px] text-brand-gray">${mdEscape(T('credit.pack.nopay'))}</span>
           </button>`).join('');
       }
       const noteEl = document.getElementById('walletDemoNote');
       if (noteEl) noteEl.textContent = CREDITS.demoMode
-        ? 'مقادیر این بخش فقط در همین مرورگر ذخیره می‌شوند؛ درگاه پرداخت یا خدمت پشتیبانی متصل نیست.'
-        : 'درگاه پرداخت به این صفحه متصل نیست.';
+        ? T('credit.demo.note')
+        : T('credit.gateway.none');
       const histEl = document.getElementById('walletHistory');
       if (histEl) {
         histEl.innerHTML = st.history.length
           ? st.history.map(h => `<div class="flex items-center justify-between gap-2 py-1 border-b border-black/[0.04] dark:border-white/[0.04]">
-              <span class="text-brand-gray truncate">${h.note || h.kind}</span>
+              <span class="text-brand-gray truncate">${mdEscape(h.note || h.kind)}</span>
               <b class="${h.amount < 0 ? 'text-amber-600 dark:text-amber-400' : 'text-emerald-600 dark:text-emerald-400'} whitespace-nowrap">${h.amount > 0 ? '+' : ''}${creditFa(h.amount)}</b>
             </div>`).join('')
-          : '<span class="text-brand-gray">هنوز گردشی ثبت نشده است.</span>';
+          : `<span class="text-brand-gray">${mdEscape(T('credit.history.empty'))}</span>`;
       }
       renderSessionCapChoices();
       const sumEl = document.getElementById('remoteSuccessCredit');
       if (sumEl) {
         if (creditSession) {
-          sumEl.textContent = `شمارندهٔ محلی فعال است — ${creditFa(creditSession.freeLeft)} دقیقه اعتبار محلی`;
+          sumEl.textContent = T('credit.session.active', { n: creditFa(creditSession.freeLeft) });
         } else {
           const last = creditFreeRemaining(creditLastPhone());
           sumEl.textContent = !last.phone
-            ? 'هزینه و شرایط استفاده اعلام نشده است'
+            ? T('credit.terms.none')
             : last.known && last.left > 0
-              ? `اعتبار محلی برای ${creditMaskPhone(last.phone)}: ${creditFa(last.left)} دقیقه`
-              : `اعتبار محلی برای ${creditMaskPhone(last.phone)}: ${creditFa(last.left)} دقیقه`;
+              ? T('credit.phone.summary', { phone: creditMaskPhone(last.phone), n: creditFa(last.left) })
+              : T('credit.phone.summary', { phone: creditMaskPhone(last.phone), n: creditFa(last.left) });
         }
       }
     }
@@ -1605,7 +1746,7 @@
                 class="px-2.5 py-1 rounded-full text-[10px] font-bold border transition ${c === chosenSessionCap
                   ? 'bg-brand-blue text-white border-brand-blue'
                   : 'bg-white/60 dark:bg-white/5 text-brand-dark dark:text-white border-black/[0.08] dark:border-white/[0.08] hover:border-brand-blue'}">
-          ${creditFa(c)} اعتبار
+          ${mdEscape(T('credit.cap.chip', { n: creditFa(c) }))}
         </button>`).join('');
     }
     function chooseSessionCap(cap) {
@@ -1626,11 +1767,12 @@
       renderCreditUI();
       modal.classList.remove('hidden');
       modal.classList.add('grid');
+      layerOpen(modal, document.activeElement);
       lockBodyScroll();
     }
     function closeWalletModal() {
       const modal = document.getElementById('walletModal');
-      if (modal) { modal.classList.add('hidden'); modal.classList.remove('grid'); }
+      if (modal) { modal.classList.add('hidden'); modal.classList.remove('grid'); layerClose(modal); }
       unlockBodyScroll();
     }
 
@@ -1661,6 +1803,7 @@
       const userBubble = document.createElement("div");
       userBubble.className = "p-3 rounded-2xl bg-brand-blue text-white text-xs leading-relaxed max-w-[85%] self-end mr-auto shadow-sm";
       userBubble.textContent = userMsg;
+      userBubble.setAttribute('data-i18n-skip', '');   // the visitor's own text (5.4)
       historyContainer.appendChild(userBubble);
       historyContainer.scrollTop = historyContainer.scrollHeight;
 
@@ -1670,10 +1813,11 @@
       loadingBubble.className = "p-3 rounded-2xl bg-brand-lightGray dark:bg-[#1a1a1c] text-brand-gray text-xs flex items-center gap-2 border border-black/[0.04] dark:border-white/[0.04]";
       loadingBubble.innerHTML = `
         <span class="pp-think text-purple-500" aria-hidden="true"><i></i><i></i><i></i></span>
-        <span class="ai-gradient-text font-bold" aria-hidden="true" data-think-text>در حال بررسی…</span>
-        <span class="sr-only">در حال بررسی…</span>
+        <span class="ai-gradient-text font-bold" aria-hidden="true" data-think-text>${mdEscape(T('chat.think.1'))}</span>
+        <span class="sr-only">${mdEscape(T('chat.think.1'))}</span>
       `;
-      const THINK_STEPS = ["در حال بررسی…", "در حال مقایسهٔ قطعه‌ها…", "در حال آماده‌کردن جواب…"];
+      loadingBubble.setAttribute('data-i18n-skip', '');
+      const THINK_STEPS = [K('chat.think.1'), K('chat.think.2'), K('chat.think.3')].map(T);
       let thinkStep = 0;
       const thinkText = loadingBubble.querySelector("[data-think-text]");
       const thinkTimer = setInterval(() => {
@@ -1683,12 +1827,28 @@
       historyContainer.appendChild(loadingBubble);
       historyContainer.scrollTop = historyContainer.scrollHeight;
 
-      // the visitor's questions and earlier live answers only; the guide's own replies are never sent
-      const liveLang = guideOpts.lang && guideOpts.lang !== 'auto' ? guideOpts.lang : aiReplyLang(aiDrawerCase, userMsg);
-      const payload = PoshtibanGuide.buildPrompt(aiDrawerCase, userMsg, liveLang, 'chat');
+      // W2 6.3 / 12: a bubble with only a message and the two ways to get help (a withheld answer, or a missing guide)
+      const noGuideBubble = textKey => {
+        clearInterval(thinkTimer);
+        loadingBubble.remove();
+        const bubble = document.createElement("div");
+        bubble.className = "p-3.5 rounded-2xl bg-brand-lightGray dark:bg-[#1a1a1c] border border-black/[0.06] dark:border-white/[0.06] text-brand-dark dark:text-white leading-relaxed";
+        bubble.setAttribute('dir', curLang() === 'en' ? 'ltr' : 'rtl');
+        bubble.setAttribute('data-i18n-skip', '');
+        const msg = document.createElement("p");
+        msg.className = "mb-3";
+        msg.textContent = T(textKey);
+        bubble.append(msg, aiHelpNode(true));
+        historyContainer.appendChild(bubble);
+        historyContainer.scrollTop = historyContainer.scrollHeight;
+      };
       const thinkStart = performance.now();
 
       try {
+        if (!guideReady()) { noGuideBubble(K('ai.guide.unavailable')); return; }   // decision 8 (a)
+        // the visitor's questions and earlier live answers only; the guide's own replies are never sent
+        const liveLang = guideOpts.lang && guideOpts.lang !== 'auto' ? guideOpts.lang : aiReplyLang(aiDrawerCase, userMsg);
+        const payload = PoshtibanGuide.buildPrompt(aiDrawerCase, userMsg, liveLang, 'chat');
         if (aiIsGuidePick(aiDrawerCase, userMsg)) throw new Error("GUIDE_PICK");
         const replyText = aiCheckedAnswer(await callAiApi(payload), liveLang);
         clearInterval(thinkTimer);
@@ -1700,23 +1860,25 @@
         const aiBubble = document.createElement("div");
         aiBubble.className = "p-3.5 rounded-2xl bg-brand-lightGray dark:bg-[#1a1a1c] border border-black/[0.06] dark:border-white/[0.06] text-brand-dark dark:text-white leading-relaxed";
         aiBubble.setAttribute('dir', liveLang === 'en' ? 'ltr' : 'rtl');
+        aiBubble.setAttribute('data-i18n-skip', '');   // an answer keeps the language it was written in (5.4)
         aiBubble.innerHTML = `
           <div class="flex items-center justify-between mb-1.5">
             <div class="flex items-center gap-1.5 text-purple-600 dark:text-purple-400 font-bold text-[11px]">
               <span class="w-2 h-2 rounded-full bg-purple-500 animate-pulse"></span>
-              <span>${aiSourceLive()}</span>
+              <span>${mdEscape(aiSourceLive())}</span>
             </div>
           </div>
           ${formatMarkdownToHtml(replyText)}
           <div class="mt-3 pt-2 border-t border-black/[0.04] dark:border-white/[0.04] flex justify-between items-center">
             <button data-onclick="openBookingModal(); toggleAiDrawer(false);" class="text-[10px] text-brand-blue font-bold hover:underline">
-              رزرو نوبت حضوری ←
+              ${liveLang === 'en' ? 'Book an in-person visit' : 'رزرو نوبت حضوری'} ${ARROW_NEXT}
             </button>
           </div>
         `;
         historyContainer.appendChild(aiBubble);
         historyContainer.scrollTop = historyContainer.scrollHeight;
       } catch (err) {
+        if (aiIsWithheld(err)) { noGuideBubble(K('ai.safety.text')); return; }
         await localThinkPause(thinkStart);
         clearInterval(thinkTimer);
         loadingBubble.remove();
@@ -1729,6 +1891,7 @@
         const aiBubble = document.createElement("div");
         aiBubble.className = "p-3.5 rounded-2xl bg-brand-lightGray dark:bg-[#1a1a1c] border border-black/[0.06] dark:border-white/[0.06] text-brand-dark dark:text-white leading-relaxed";
         aiBubble.setAttribute('dir', en ? 'ltr' : 'rtl');
+        aiBubble.setAttribute('data-i18n-skip', '');
         aiBubble.dataset.aiSteps = aiStepsText(guide, aiDrawerCase);
         aiBubble.innerHTML = `
           <div class="flex items-center gap-1.5 text-brand-blue font-bold mb-1.5 text-[11px]">
@@ -1737,7 +1900,7 @@
           ${formatMarkdownToHtml(fallbackReply)}
           <div class="mt-3 pt-2 border-t border-black/[0.04] dark:border-white/[0.04] flex flex-wrap gap-2 justify-between items-center">
             <button data-onclick="openBookingModal(); toggleAiDrawer(false);" class="text-[10px] text-brand-blue font-bold hover:underline">
-              ${en ? 'Book an in-person visit →' : 'رزرو نوبت حضوری ←'}
+              ${en ? 'Book an in-person visit' : 'رزرو نوبت حضوری'} ${ARROW_NEXT}
             </button>
             ${aiActionsHtml(guide, aiDrawerCase, 'drawer')}
           </div>
@@ -1760,7 +1923,7 @@
       const en = aiLangChoice === 'en' || (aiLangChoice === 'auto' && aiDrawerCase.lang === 'en');
       const question = en
         ? `For a PC with ${cpuLabel}, ${ramLabel} and ${storageLabel}, which upgrade would help the most?`
-        : `برای سیستمی با ${cpuLabel}، ${ramLabel} و ${storageLabel}، ارتقای کدام قطعه اثر بیشتری دارد؟`;
+        : T('chat.bottleneck.question', { cpu: cpuLabel, ram: ramLabel, storage: storageLabel });
       aiDrawerNextOpts = { lang: en ? 'en' : aiLangChoice, context };
       toggleAiDrawer(true);
       sendQuickAiQuery(question);
@@ -1795,12 +1958,26 @@
       if (trigger) trigger.setAttribute('aria-expanded', 'false');
     }
 
+    // the shown text of a custom select's option (its first span, which the page keys); the value itself is data
+    function dropOptionText(key, value) {
+      const o = [...document.querySelectorAll('.' + key + '-opt')].find(x => x.getAttribute('data-value') === value);
+      const sp = o && o.querySelector('span');
+      return sp ? sp.textContent.trim() : '';
+    }
+    const DROP_KEYS = ['simCpu', 'simRam', 'simStorage', 'remoteOsSelect', 'remoteCategorySelect', 'remoteToolSelect', 'remoteChannelSelect', 'aiProviderSelect'];
+    function syncDropLabels() {
+      DROP_KEYS.forEach(key => {
+        const input = document.getElementById(key), labelEl = document.getElementById(key + '-label');
+        const text = input && labelEl && dropOptionText(key, input.value);
+        if (text) labelEl.textContent = text;
+      });
+    }
     function selectModalDropdownOption(key, value, label, silent = false) {
       if (!silent) playHapticSound('click');
       const input = document.getElementById(key);
       const labelEl = document.getElementById(key + '-label');
       if (input) input.value = value;
-      if (labelEl) labelEl.textContent = label;
+      if (labelEl) labelEl.textContent = dropOptionText(key, value) || label;
 
       document.querySelectorAll('.' + key + '-opt').forEach(opt => {
         const active = opt.getAttribute('data-value') === value;
@@ -1855,7 +2032,7 @@
       const input = document.getElementById(`sim${cap}`);
       const labelEl = document.getElementById(`sim${cap}-label`);
       if (input) input.value = value;
-      if (labelEl) labelEl.textContent = label;
+      if (labelEl) labelEl.textContent = dropOptionText(`sim${cap}`, value) || label;
 
       // Update active option styling and checkmarks
       const options = document.querySelectorAll(`.sim${cap}-opt`);
@@ -1919,7 +2096,7 @@
        and the choice is remembered in this browser (localStorage 'poshtiban_theme') when the visitor allows it
        (QA-3: consent.js); otherwise it lasts until the page is closed. */
     let themeTransitionTimer = null;
-    const THEME_NAMES = { auto: 'خودکار', light: 'روشن', dark: 'تیره' };
+    const THEME_NAMES = { auto: K('theme.auto'), light: K('theme.light'), dark: K('theme.dark') };   // keys
     const THEME_NEXT = { auto: 'light', light: 'dark', dark: 'auto' };
     const THEME_ICON = { auto: 'ic-auto', light: 'ic-sun', dark: 'ic-moon' };
 
@@ -1933,7 +2110,7 @@
 
     function updateThemeUI() {
       const mode = getThemeMode();
-      const label = 'حالت نمایش: ' + THEME_NAMES[mode];
+      const label = T('theme.label', { mode: T(THEME_NAMES[mode]) });
       document.querySelectorAll('[data-theme-cycle]').forEach(btn => {
         btn.dataset.mode = mode;
         btn.setAttribute('aria-label', label);
@@ -1971,12 +2148,12 @@
     function setThemeMode(mode) {
       if (!['auto', 'light', 'dark'].includes(mode)) return;
       window.__poshtibanThemeMode = mode;
-      consentStore('poshtiban_theme', mode);   // QA-3: saved only when the visitor allows preferences
+      if (typeof window.consentStore === 'function') window.consentStore('poshtiban_theme', mode);   // QA-3: saved only with consent; S-08: guarded
       applyThemePreference(true);
       if (typeof playHapticSound === 'function') playHapticSound('click');
       if (typeof showToast === 'function') {
-        const title = mode === 'auto' ? 'حالت خودکار روشن شد.' : (mode === 'dark' ? 'حالت تیره فعال شد.' : 'حالت روشن فعال شد.');
-        showToast(title);
+        const title = mode === 'auto' ? K('theme.toast.auto') : (mode === 'dark' ? K('theme.toast.dark') : K('theme.toast.light'));
+        showToast(T(title));
       }
     }
     function cycleThemeMode() { setThemeMode(THEME_NEXT[getThemeMode()]); }
@@ -2030,7 +2207,6 @@
       return new Date(utc + 3.5 * 3600000);
     }
     function getTehranIndex(d) { return (d.getDay() + 1) % 7; }   // 0=شنبه … 6=جمعه
-    function faNum(n) { return Number(n).toLocaleString('fa-IR'); }
 
 
     function isIntakeOpenNow(d = getTehranNow()) {
@@ -2045,17 +2221,17 @@
       const online = state === 'online';
       window.__presence = { state, count: n };
 
-      const shortText = { online: `${faNum(n)} آنلاین`, offline: '۰ آنلاین', unknown: 'وضعیت در دسترس نیست' }[state];
+      const shortText = { online: T('presence.short.online', { n: fmtNum(n) }), offline: T('presence.short.offline'), unknown: T('presence.short.unknown') }[state];
       const longText = {
-        online: `${faNum(n)} کارشناس الان آنلاین است`,
-        offline: 'الان کارشناسی آنلاین نیست؛ درخواستت در صف می‌ماند',
-        unknown: 'وضعیت کارشناس‌ها فعلاً معلوم نیست'
+        online: T('presence.long.online', { n: fmtNum(n) }),
+        offline: T('presence.long.offline'),
+        unknown: T('presence.long.unknown')
       }[state];
 
       const badge = document.getElementById('liveWorkStatusBadge');
       if (badge) {
         document.getElementById('shopHoursStatusText').textContent = shortText;
-        document.getElementById('shopHoursStatusCount').textContent = state === 'unknown' ? '—' : faNum(n);
+        document.getElementById('shopHoursStatusCount').textContent = state === 'unknown' ? '—' : fmtNum(n);
         document.getElementById('shopHoursStatusDot').dataset.state = state;
         // the pill is compact on phones, so the full sentence lives on the control itself
         badge.setAttribute('title', longText);
@@ -2071,8 +2247,8 @@
       if (tile) {
         tile.dataset.state = state;
         document.getElementById('stripPresenceDot').dataset.state = state;
-        document.getElementById('stripPresenceTitle').textContent = { online: `${faNum(n)} کارشناس آنلاین`, offline: 'الان کارشناسی آنلاین نیست', unknown: 'وضعیت کارشناس‌ها فعلاً معلوم نیست' }[state];
-        document.getElementById('stripPresenceSub').textContent = { online: 'هر وقت کارشناس آنلاین باشد، درخواستت را برمی‌دارد', offline: 'درخواستت در صف می‌ماند', unknown: 'هر ساعت می‌توانی درخواست بدهی' }[state];
+        document.getElementById('stripPresenceTitle').textContent = { online: T('presence.tile.online', { n: fmtNum(n) }), offline: T('presence.tile.offline'), unknown: T('presence.long.unknown') }[state];
+        document.getElementById('stripPresenceSub').textContent = { online: T('presence.sub.online'), offline: T('presence.sub.offline'), unknown: T('presence.sub.unknown') }[state];
         if (typeof ppCountTo === 'function') ppCountTo(document.getElementById('stripPresenceCount'), state === 'unknown' ? null : n);
       }
 
@@ -2086,9 +2262,9 @@
       const modalPresence = document.getElementById('remoteModalPresence');
       if (modalPresence) {
         modalPresence.textContent = {
-          online: `${faNum(n)} کارشناس آنلاین است — درخواستت را ثبت کن`,
-          offline: '۰ کارشناس آنلاین — درخواستت در صف می‌ماند',
-          unknown: 'وضعیت کارشناس‌ها فعلاً معلوم نیست'
+          online: T('presence.modal.online', { n: fmtNum(n) }),
+          offline: T('presence.modal.offline'),
+          unknown: T('presence.long.unknown')
         }[state];
         modalPresence.className = 'mt-2 text-[11px] font-semibold ' + {
           online: 'text-emerald-600 dark:text-emerald-400', offline: 'text-rose-500 dark:text-rose-400', unknown: 'text-brand-gray'
@@ -2119,9 +2295,10 @@
       return /^https?:$/.test(location.protocol) && /^(127\.0\.0\.1|localhost)$/.test(location.hostname) ? 'http://127.0.0.1:5173' : null;
     })();
     async function apiCall(path, body) {
-      if (API_BASE === null) throw new Error('NO_API');
+      if (API_BASE === null) throw Object.assign(new Error('NO_API'), { networkError: true });   // no server configured: a connection failure
       const ctrl = new AbortController();
-      const timer = setTimeout(() => ctrl.abort(), 10000);
+      let timedOut = false;
+      const timer = setTimeout(() => { timedOut = true; ctrl.abort(); }, 10000);   // 5.8: the flag is set just before abort()
       try {
         const res = await fetch(API_BASE + path, {
           method: body === undefined ? 'GET' : 'POST',
@@ -2132,8 +2309,16 @@
         let data = null;
         try { data = await res.json(); } catch (_) {}
         return { status: res.status, data };
+      } catch (e) {
+        const aborted = !!e && e.name === 'AbortError';
+        // only a TypeError is a connection failure (5.8); any other error falls to the generic message
+        // navigator.onLine only picks the wording (5.8): it never stops a request, and true doesn't prove the server is reachable
+        throw Object.assign(new Error(timedOut ? 'TIMEOUT' : aborted ? 'ABORTED' : 'NETWORK'),
+          { timedOut, aborted: aborted && !timedOut, networkError: !aborted && e instanceof TypeError, offlineHint: navigator.onLine === false });
       } finally { clearTimeout(timer); }
     }
+    // the 5.8 message for a failed call, in the shown language; '' for our own silent cancellation
+    const apiErrorText = (r, err) => { const key = apiErrorMessageKey(apiResult(r, err)); return key ? T(key) : ''; };
     async function refreshPresence() {
       if (API_BASE === null) return setPresenceOnline(null);
       let n = null;
@@ -2150,15 +2335,11 @@
     }
 
     /* Requests go to the server only; nothing is kept in the browser. On failure the form keeps what was typed. */
-    const SUBMIT_ERRORS = {
-      unreachable: 'الان نمی‌توانیم درخواستت را ثبت کنیم؛ چیزهایی که نوشتی سر جایش است. کمی بعد دوباره امتحان کن.',
-      invalid: 'بعضی از اطلاعات درست نیست؛ یک بار دیگر بررسی کن.',
-      busy: 'چند درخواست پشت‌سرهم فرستادی؛ چند دقیقه بعد دوباره امتحان کن.'
-    };
     /* B: a customer signs in once with an SMS code; after that this browser sends requests without a code and the
        server files them under the signed-in number. customerSession is { phone, name } or null. */
     let customerSession = null;
     const faDigits = v => String(v).replace(/\d/g, d => '۰۱۲۳۴۵۶۷۸۹'[d]);
+    function fmtDigits(v) { return curLang() === 'en' ? String(v) : faDigits(v); }   // digits of the shown language
     const CUSTOMER_FIELDS = [['remotePhoneInput', 'remoteCustomerLine'], ['bookPhoneInput', 'bookCustomerLine']];
     function renderCustomerSession() {
       renderPortalLinks();
@@ -2169,7 +2350,7 @@
         line.classList.toggle('hidden', !customerSession);
         if (!customerSession) return;
         field.value = faDigits(customerSession.phone);
-        line.querySelector('span').textContent = `با شمارهٔ ${faDigits(customerSession.phone)} وارد شده‌ای ·`;
+        line.querySelector('span').textContent = T('session.signedin', { phone: fmtDigits(customerSession.phone) });
       });
       // W1-7: the name fills empty name fields (still editable); the server's temporary name is the number itself
       const fullName = customerSession && customerSession.name;
@@ -2186,7 +2367,7 @@
       const on = PORTAL_BASE !== null, user = on && !!customerSession;
       const given = user ? String(customerSession.name || '').trim() : '';
       const name = given && given !== customerSession.phone ? given : '';   // the server's temporary name is the number itself
-      const label = user ? name || 'پنل من' : 'ورود';
+      const label = user ? name || T('login.panel') : T('login.label');
       const btn = document.getElementById('loginBtn');
       if (btn) { btn.setAttribute('aria-label', label); btn.querySelector('.pp-hdr-label').textContent = label; }
       const menuEl = document.getElementById('loginMenu');
@@ -2196,7 +2377,9 @@
       const show = { loginWrap: on, loginBtn: on, loginCustomer: !user, loginTech: !user, loginJoin: !user, menuPanel: user, menuSignOut: user,
         drawerName: !!name, drawerLoginCustomer: !user, drawerLoginTech: !user, drawerPanel: user, drawerSignOut: user, drawerJoin: on, footJoin: on };
       for (const id in show) { const el = document.getElementById(id); if (el) el.hidden = !(on && show[id]); }
-      if (on) for (const id in PORTAL_LINKS) { const a = document.getElementById(id); if (a) a.href = PORTAL_BASE + PORTAL_LINKS[id]; }
+      // W2 5.6: portal links carry the shown language (?lang=fa|en); the portal validates it on its own (P2)
+      const I = window.PoshtibanI18n, lang = I && typeof I.shown === 'function' && I.shown() === 'en' ? 'en' : 'fa';
+      if (on) for (const id in PORTAL_LINKS) { const a = document.getElementById(id); if (a) a.href = PORTAL_BASE + PORTAL_LINKS[id] + '?lang=' + lang; }
       closeLoginMenu();
     }
     function closeLoginMenu(focusBack) {
@@ -2265,22 +2448,20 @@
 
     /* The code popup: sends the code to the form's number; resolves true once the code signs the customer in,
        false when closed. Everything typed stays in the form underneath. */
-    const PHONE_CODE_COPY = {
-      wrong: 'کد درست نیست یا وقتش تمام شده؛ دوباره امتحان کن.',
-      tooMany: 'تعداد درخواست کد زیاد شد؛ کمی بعد دوباره امتحان کن.'
-    };
+    const PHONE_CODE_COPY = { wrong: K('phonecode.wrong'), tooMany: K('phonecode.toomany') };   // keys
     let phoneCodeState = null;   // { phone, field, done, timer } while the popup is open
     function requirePhoneCode(phone) {
       return new Promise(done => {
         const field = CUSTOMER_FIELDS.map(([id]) => document.getElementById(id)).find(e => e && e.offsetParent !== null);
         phoneCodeState = { phone, field, done, timer: null };
         document.getElementById('phoneCodeText').textContent =
-          `کد ۶ رقمی را که به ${faDigits(phone)} پیامک شد بنویس تا درخواستت برای کارشناس‌ها فرستاده شود.`;
+          T('phonecode.text', { phone: fmtDigits(phone) });
         const input = document.getElementById('phoneCodeInput');
         input.value = '';
         const modal = document.getElementById('phoneCodeModal');
         modal.classList.remove('hidden');
         modal.classList.add('grid');
+        layerOpen(modal, document.activeElement);
         input.focus();   // the code field first: phones offer the SMS code there (one-time-code)
         sendPhoneCode();
       });
@@ -2293,29 +2474,28 @@
       const tick = () => {
         const left = Math.ceil((until - Date.now()) / 1000);
         btn.disabled = left > 0;
-        btn.textContent = left > 0 ? `ارسال دوباره (${faDigits(left)})` : 'ارسال دوباره';
+        btn.textContent = left > 0 ? T('phonecode.resend.wait', { n: fmtDigits(left) }) : T('phonecode.resend');
         if (left <= 0) clearInterval(st.timer);
       };
       clearInterval(st.timer);
       tick();
       st.timer = setInterval(tick, 1000);
       showFormError('phoneCodeError', '');
-      let r = null;
-      try { r = await apiCall('/api/auth/phone-number/send-otp', { phoneNumber: st.phone }); } catch (_) {}
+      let r = null, err = null;
+      try { r = await apiCall('/api/auth/phone-number/send-otp', { phoneNumber: st.phone }); } catch (e) { err = e; }
       if (phoneCodeState !== st || (r && r.status === 200)) return;
-      showFormError('phoneCodeError', r && r.status === 429 ? PHONE_CODE_COPY.tooMany : SUBMIT_ERRORS.unreachable);
+      showFormError('phoneCodeError', r && r.status === 429 ? T(PHONE_CODE_COPY.tooMany) : apiErrorText(r, err));
     }
     async function verifyPhoneCode() {
       const st = phoneCodeState;
       if (!st) return;
       const code = normalizeFaDigits(document.getElementById('phoneCodeInput').value.trim());
       showFormError('phoneCodeError', '');
-      if (!/^[0-9]{6}$/.test(code)) return showFormError('phoneCodeError', PHONE_CODE_COPY.wrong);
+      if (!/^[0-9]{6}$/.test(code)) return showFormError('phoneCodeError', T(PHONE_CODE_COPY.wrong));
       const btn = document.getElementById('phoneCodeSubmit');
       btn.disabled = true;
-      let r = null;
-      try { r = await apiCall('/api/auth/phone-number/verify', { phoneNumber: st.phone, code }); } catch (_) {}
-      btn.disabled = false;
+      let r = null, err = null;
+      try { r = await apiCall('/api/auth/phone-number/verify', { phoneNumber: st.phone, code }); } catch (e) { err = e; } finally { btn.disabled = false; }
       if (phoneCodeState !== st) return;
       if (r && r.status === 200) {
         customerSession = { phone: st.phone, name: (r.data && r.data.user && r.data.user.name) || '' };
@@ -2331,11 +2511,15 @@
         clearInterval(st.timer);
         const resend = document.getElementById('phoneCodeResend');
         resend.disabled = false;
-        resend.textContent = 'ارسال دوباره';
-        return showFormError('phoneCodeError', PHONE_CODE_COPY.tooMany);
+        resend.textContent = T('phonecode.resend');
+        return showFormError('phoneCodeError', T(PHONE_CODE_COPY.tooMany));
       }
-      showFormError('phoneCodeError', !r || r.status >= 500 ? SUBMIT_ERRORS.unreachable
-        : r.status === 429 ? PHONE_CODE_COPY.tooMany : PHONE_CODE_COPY.wrong);
+      // the code's own flow keeps its messages (wrong code, too many); a failed call or a server error gets the 5.8 message
+      showFormError('phoneCodeError', !r || r.status >= 500 ? apiErrorText(r, err)
+        : r.status === 429 ? T(PHONE_CODE_COPY.tooMany) : T(PHONE_CODE_COPY.wrong));
+      // the send button was disabled while the request waited, which drops focus to the page: keep it in the window (9, focus trap)
+      const modal = document.getElementById('phoneCodeModal'), input = document.getElementById('phoneCodeInput');
+      if (modal && input && !modal.contains(document.activeElement)) input.focus();
     }
     function closePhoneCode(ok, editNumber) {
       const st = phoneCodeState;
@@ -2345,6 +2529,7 @@
       const modal = document.getElementById('phoneCodeModal');
       modal.classList.add('hidden');
       modal.classList.remove('grid');
+      layerClose(modal);
       st.done(ok);
       if (ok || !st.field) return;
       // The dialog helper hands focus back to the send button, which is disabled while the request waits:
@@ -2360,7 +2545,7 @@
     const newRequestKey = () => (window.crypto && crypto.randomUUID) ? crypto.randomUUID()
       : 'k' + Date.now().toString(36) + Math.random().toString(36).slice(2, 12);
     async function submitServiceRequest(body) {
-      if (API_BASE === null) return { ok: false, message: SUBMIT_ERRORS.unreachable };
+      if (API_BASE === null) return { ok: false, message: T('api.error.connection') };
       const sig = JSON.stringify(body);
       if (!pendingRequestKey || pendingRequestKey.sig !== sig) pendingRequestKey = { sig, key: newRequestKey() };
       body = Object.assign({}, body, { clientKey: pendingRequestKey.key });
@@ -2383,10 +2568,11 @@
           lastSubmittedLast4 = (customerSession ? customerSession.phone : body.phone).slice(-4);
           return { ok: true, code: r.data.code, newPanel };
         }
-        if (r.status === 429) return { ok: false, message: SUBMIT_ERRORS.busy };
-        if (r.status >= 400 && r.status < 500) return { ok: false, message: SUBMIT_ERRORS.invalid };
-      } catch (_) {}
-      return { ok: false, message: SUBMIT_ERRORS.unreachable };
+        // 5.8: the status row decides; the server's own text is never shown (only a whitelisted code may pick a flow)
+        return { ok: false, message: apiErrorText(r) };
+      } catch (e) {
+        return { ok: false, message: apiErrorText(null, e || {}) };
+      }
     }
     function showFormError(id, message) {
       const el = document.getElementById(id);
@@ -2398,7 +2584,7 @@
     function renderIntakeHours() {
       const text = document.getElementById('intakeHoursText');
       const dot = document.getElementById('intakeHoursDot');
-      if (text) text.textContent = 'شنبه تا چهارشنبه، ۱۰:۰۰ تا ۱۷:۰۰';
+      if (text) text.textContent = fmtHours();
       if (dot) dot.className = isIntakeOpenNow()
         ? 'w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse'
         : 'w-1.5 h-1.5 rounded-full bg-neutral-400';
@@ -2422,8 +2608,8 @@
        with Latin digits, e.g. ['1405-01-01', '1405-01-02']. Empty = weekly hours only. */
     const OFFICE_HOLIDAYS = [];
     const OFFICE_DAYS = ['Sat', 'Sun', 'Mon', 'Tue', 'Wed'];
-    const OFFICE_DAY_FA = { Sat: 'شنبه', Sun: 'یکشنبه', Mon: 'دوشنبه', Tue: 'سه‌شنبه', Wed: 'چهارشنبه', Thu: 'پنجشنبه', Fri: 'جمعه' };
-    const OFFICE_HOURS_TEXT = { open: false, title: 'ساعت کاری دفتر', sub: 'شنبه تا چهارشنبه، ۱۰:۰۰ تا ۱۷:۰۰' };
+    const OFFICE_DAY_FA = { Sat: K('office.day.sat'), Sun: K('office.day.sun'), Mon: K('office.day.mon'), Tue: K('office.day.tue'), Wed: K('office.day.wed'), Thu: K('office.day.thu'), Fri: K('office.day.fri') };
+    const OFFICE_HOURS_TEXT = { open: false, title: K('office.status.hours'), sub: K('office.hours.text') };   // keys
     function tehranParts(date) {
       const parts = fmt => Object.fromEntries(fmt.formatToParts(date).map(p => [p.type, p.value]));
       const t = parts(new Intl.DateTimeFormat('en-US', { timeZone: 'Asia/Tehran', weekday: 'short', hour: 'numeric', minute: 'numeric', hourCycle: 'h23' }));
@@ -2434,14 +2620,14 @@
     function officeStatus(now = new Date()) {
       try {
         const p = tehranParts(now);
-        if (officeIsWorkday(p) && p.mins >= 600 && p.mins < 1020) return { open: true, title: 'دفتر الان باز است', sub: 'تا ساعت ۱۷:۰۰ · شنبه تا چهارشنبه' };
-        if (officeIsWorkday(p) && p.mins < 600) return { open: false, title: 'دفتر الان بسته است', sub: 'امروز ساعت ۱۰:۰۰ باز می‌شود' };
+        if (officeIsWorkday(p) && p.mins >= 600 && p.mins < 1020) return { open: true, title: T('office.status.open'), sub: T('office.status.until') };
+        if (officeIsWorkday(p) && p.mins < 600) return { open: false, title: T('office.status.closed'), sub: T('office.status.today') };
         for (let k = 1; k <= 30; k++) {
           const q = tehranParts(new Date(now.getTime() + k * 86400000));
-          if (officeIsWorkday(q)) return { open: false, title: 'دفتر الان بسته است', sub: OFFICE_DAY_FA[q.day] + ' ساعت ۱۰:۰۰ باز می‌شود' };
+          if (officeIsWorkday(q)) return { open: false, title: T('office.status.closed'), sub: T('office.status.day', { day: T(OFFICE_DAY_FA[q.day]) }) };
         }
       } catch (_) {}
-      return OFFICE_HOURS_TEXT;
+      return { open: false, title: T(OFFICE_HOURS_TEXT.title), sub: T(OFFICE_HOURS_TEXT.sub) };
     }
     function renderOfficeNow() {
       const s = officeStatus();
@@ -2460,16 +2646,16 @@
       if (n === null) { el.textContent = '—'; delete el.dataset.n; return; }
       let k = Number(el.dataset.n || 0);
       el.dataset.n = String(n);
-      if (ppReduced() || n <= k) { el.textContent = faNum(n); return; }
-      el._ppTimer = setInterval(() => { k += 1; el.textContent = faNum(k); if (k >= n) clearInterval(el._ppTimer); }, 220);
+      if (ppReduced() || n <= k) { el.textContent = fmtNum(n); return; }
+      el._ppTimer = setInterval(() => { k += 1; el.textContent = fmtNum(k); if (k >= n) clearInterval(el._ppTimer); }, 220);
     }
 
     /* Hero: the four sample answers (approved copy) and where each "next step" leads. */
     const HERO_PROBLEMS = {
-      bsod: { label: 'صفحهٔ آبی', causes: 'درایوری که بعد از آپدیت ناسازگار شده، یا خطای رم یا هارد.', self: 'آخرین برنامه یا درایوری را که نصب کردی حذف کن.', next: 'باز تکرار شد؟ درخواست پشتیبانی ریموت', go: () => openRemoteModal() },
-      slow: { label: 'سیستم کند شده', causes: 'هارد مکانیکی قدیمی یا برنامه‌های زیادی موقع روشن شدن.', self: 'در Task Manager، برنامه‌های Startup را کم کن.', next: 'ارتقای SSD: رزرو نوبت حضوری', go: () => openBookingModal('ssd') },
-      wifi: { label: 'اینترنت وصل نمی‌شود', causes: 'تنظیمات شبکه، درایور کارت شبکه یا مودم.', self: 'مودم و سیستم را یک بار خاموش و روشن کن.', next: 'بدون اینترنت ریموت ممکن نیست: بررسی حضوری', go: () => openBookingModal() },
-      fan: { label: 'صدای زیاد فن', causes: 'گرد و خاک یا خمیر حرارتی خشک‌شده.', self: 'دریچه‌های هوا را باز نگه دار.', next: 'سرویس فن: رزرو نوبت حضوری', go: () => openBookingModal('thermal') }
+      bsod: { label: K('hero.p.bsod.label'), causes: K('hero.p.bsod.causes'), self: K('hero.p.bsod.self'), next: K('hero.p.bsod.next'), go: () => openRemoteModal() },
+      slow: { label: K('hero.p.slow.label'), causes: K('hero.p.slow.causes'), self: K('hero.p.slow.self'), next: K('hero.p.slow.next'), go: () => openBookingModal('ssd') },
+      wifi: { label: K('hero.p.wifi.label'), causes: K('hero.p.wifi.causes'), self: K('hero.p.wifi.self'), next: K('hero.p.wifi.next'), go: () => openBookingModal() },
+      fan: { label: K('hero.p.fan.label'), causes: K('hero.p.fan.causes'), self: K('hero.p.fan.self'), next: K('hero.p.fan.next'), go: () => openBookingModal('thermal') }
     };
     let heroTimers = [];
     let heroCurrent = null;
@@ -2479,14 +2665,20 @@
       if (!P || !card) return;
       heroTimers.forEach(clearTimeout); heroTimers = [];
       heroCurrent = id;
-      if (byUser) { heroUserPicked = true; card.querySelector('.pp-scan-body').setAttribute('aria-live', 'polite'); }
+      if (byUser) {
+        heroUserPicked = true; card.querySelector('.pp-scan-body').setAttribute('aria-live', 'polite');
+        const box = document.getElementById('heroAskInput');   // W2 4.1 point 7: fills the box; no submit, no scroll
+        const hint = document.getElementById('heroAskHint');
+        if (box && !aiRequest.busy) { box.value = T(P.label); if (hint) hint.textContent = ''; }
+      }
       document.querySelectorAll('.pp-chip[data-problem]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.problem === id)));
       const screen = document.getElementById('heroScreen');
       screen.dataset.problem = id;
       screen.querySelectorAll('[data-scr]').forEach(s => { s.hidden = s.dataset.scr !== id; });
-      ['causes', 'self', 'next'].forEach(k => { card.querySelector('[data-fill="' + k + '"]').textContent = P[k]; });
+      ['causes', 'self', 'next'].forEach(k => { card.querySelector('[data-fill="' + k + '"]').textContent = T(P[k]); });
       const show = step => {
-        document.getElementById('heroScanHead').textContent = step < 4 ? 'در حال بررسی: ' + P.label + '…' : 'نتیجه: ' + P.label;
+        heroStep = step;
+        document.getElementById('heroScanHead').textContent = (step < 4 ? T('hero.scan.checking', { label: T(P.label) }) : T('hero.scan.result', { label: T(P.label) }));
         document.getElementById('heroScanBar').hidden = step >= 4;
         document.getElementById('heroCauses').hidden = step < 2;
         document.getElementById('heroSelf').hidden = step < 3;
@@ -2497,23 +2689,37 @@
       [2, 3, 4].forEach((s, i) => heroTimers.push(setTimeout(() => show(s), 650 * (i + 1))));
     }
     let heroUserPicked = false;
+    let heroStep = 4;
+    // pp:languagechange: the scan card's texts in the shown language, at the step it is on (no new animation)
+    function heroRelabel() {
+      const P = HERO_PROBLEMS[heroCurrent], card = document.getElementById('heroScan');
+      if (!P || !card) return;
+      ['causes', 'self', 'next'].forEach(k => { const el = card.querySelector('[data-fill="' + k + '"]'); if (el) el.textContent = T(P[k]); });
+      const head = document.getElementById('heroScanHead');
+      if (head) head.textContent = (heroStep < 4 ? T('hero.scan.checking', { label: T(P.label) }) : T('hero.scan.result', { label: T(P.label) }));
+    }
     function heroNextStep() { const P = HERO_PROBLEMS[heroCurrent]; if (P) P.go(); }
 
-    /* "Where do I start?" tabs: click, or arrow keys (RTL: left = next), Home / End. */
-    /* Tabs (help cards, "is your PC slow?", office switch): click, arrow keys (RTL: left = next), Home / End.
+    /* Tabs (help cards, "is your PC slow?", office switch, legal): click, arrow keys in the reading direction
+       (RTL: ArrowLeft = next), Home / End; Enter / Space are the buttons' own click.
+       selectTab is the only place that sets aria-selected, the roving tabindex and the panels' hidden (spec 7.1).
        Each tab names its panel with aria-controls; a 'pp-tab' event tells the section which tab is on. */
-    function tabSelect(tab, focus) {
-      const list = tab.closest('[role="tablist"]');
-      list.querySelectorAll('[role="tab"]').forEach(t => {
+    function selectTab(list, tab, { focus = false } = {}) {
+      const all = [...list.querySelectorAll('[role="tab"]')];
+      all.forEach(t => {
         const on = t === tab;
         t.setAttribute('aria-selected', String(on));
         t.tabIndex = on ? 0 : -1;
         const panel = document.getElementById(t.getAttribute('aria-controls'));
         if (panel) panel.hidden = !on;
       });
-      if (focus) tab.focus();
+      list.parentElement.querySelectorAll('.pp-tab-dot').forEach((d, k) => d.classList.toggle('is-on', all[k] === tab));
+      if (focus) tab.focus({ preventScroll: true });
+      // the phone swipe row: bring the tab into the row's view (no scrollLeft maths: RTL scroll origins differ, spec 5.5)
+      if (list.scrollWidth > list.clientWidth + 1) tab.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: ppReduced() ? 'auto' : 'smooth' });
       list.dispatchEvent(new CustomEvent('pp-tab', { detail: tab }));
     }
+    function tabSelect(tab, focus) { selectTab(tab.closest('[role="tablist"]'), tab, { focus }); }
     function initTabs(list) {
       if (!list) return;
       list.addEventListener('click', e => { const t = e.target.closest('[role="tab"]'); if (t) tabSelect(t, false); });
@@ -2521,11 +2727,22 @@
         const all = [...list.querySelectorAll('[role="tab"]')];
         const i = all.indexOf(document.activeElement);
         if (i < 0) return;
-        const to = { ArrowLeft: i + 1, ArrowRight: i - 1, Home: 0, End: all.length - 1 }[e.key];
+        const fwd = getComputedStyle(list).direction === 'rtl' ? 'ArrowLeft' : 'ArrowRight';
+        const back = fwd === 'ArrowLeft' ? 'ArrowRight' : 'ArrowLeft';
+        const to = { [fwd]: i + 1, [back]: i - 1, Home: 0, End: all.length - 1 }[e.key];
         if (to === undefined) return;
         e.preventDefault();
         tabSelect(all[(to + all.length) % all.length], true);
       });
+      // previous / next buttons (shown <= 768 px only while the row overflows): step in reading order
+      const wrap = list.parentElement;
+      wrap.querySelectorAll('.pp-tabs-nav').forEach(b => b.addEventListener('click', () => {
+        const all = [...list.querySelectorAll('[role="tab"]')];
+        const i = all.findIndex(t => t.getAttribute('aria-selected') === 'true');
+        tabSelect(all[Math.min(all.length - 1, Math.max(0, i + Number(b.dataset.step)))], false);
+      }));
+      if (wrap.querySelector('.pp-tabs-nav') && 'ResizeObserver' in window)
+        new ResizeObserver(() => { wrap.dataset.overflow = String(list.scrollWidth > list.clientWidth + 1); }).observe(list);
     }
     function helpSelect(id, focus) { const t = document.getElementById('helpTab-' + id); if (t) tabSelect(t, focus); }
 
@@ -2539,7 +2756,7 @@
       const fill = document.getElementById('stepsFill');
       if (fill) fill.style.width = (i * 50) + '%';
       const hint = document.getElementById('stepsHint');
-      if (hint) hint.textContent = stepsAuto ? 'قدم‌ها خودشان جلو می‌روند؛ روی هر کدام بزن' : 'قدم ' + faNum(i + 1) + ' از ۳';
+      if (hint) hint.textContent = stepsAuto ? T('steps.hint.auto') : T('steps.hint.manual', { n: fmtNum(i + 1) });
     }
     function initSteps() {
       const box = document.getElementById('remoteSteps');
@@ -2559,7 +2776,7 @@
       document.querySelectorAll('#faqList .pp-faq-item').forEach(item => {
         const show = cat === 'all' || item.dataset.cat === cat;
         item.hidden = !show;
-        if (show) item.querySelector('.pp-faq-num').textContent = faNum(++n);
+        if (show) item.querySelector('.pp-faq-num').textContent = fmtNum(++n);
       });
     }
 
@@ -2571,49 +2788,84 @@
       if (r && !r.checked) { r.checked = true; updateBookVisitChoice(); }
     }
 
-    /* R2 (A-1): every window is a dialog. Watching the class attribute covers all open/close paths
-       (buttons, backdrop, Esc, step changes) without touching each function. */
+    /* W2 task 13 (spec 9): the focus stack. Every window and the drawer is a layer root, a direct child of <body>.
+       Opening pushes {root, opener}; only the top layer is interactive (every other child of <body> is inert);
+       closing focuses the opener, else an ancestor's opener that is still shown, else <main>. Esc closes only the top. */
     const DIALOG_IDS = ['remoteModal', 'bookingModal', 'trackingModal', 'walletModal', 'aiSettingsModal', 'aiChatDrawer', 'phoneCodeModal', 'legalModal'];
-    const dialogStack = [];
-    let lastFocusOutside = null;   // the AI advisor focuses its own field before the observer runs
-    const dialogIsOpen = el => !el.classList.contains('hidden') && !el.classList.contains('translate-x-full');
+    const LAYER_CLOSE = { remoteModal: () => closeRemoteModal(), bookingModal: () => closeBookingModal(), trackingModal: () => closeTrackingModal(),
+      walletModal: () => closeWalletModal(), aiSettingsModal: () => closeAiSettingsModal(), aiChatDrawer: () => toggleAiDrawer(false),
+      phoneCodeModal: () => closePhoneCode(false), legalModal: () => closeLegalModal() };
+    const layers = [];   // {root, openers}: openers[0] is the layer's own; a parent closed under it adds its own after it
     const dialogFocusables = el => [...el.querySelectorAll('a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex="0"]')]
       .filter(e => e.offsetParent !== null);
+    function layerTop() { return layers.length ? layers[layers.length - 1].root : null; }
+    function layerInert() {
+      const top = layerTop();
+      for (const el of document.body.children) el.inert = !!top && el !== top;
+    }
+    function layerTryFocus(el) {   // shown, not in a closed or closing layer, and actually focusable
+      if (!el || !el.isConnected || !el.getClientRects().length || el.closest('.hidden, .pp-drawer-closed')) return false;
+      el.focus({ preventScroll: true });
+      return document.activeElement === el;
+    }
+    function layerFocusInto(root) {
+      const title = [...root.querySelectorAll('h3')].find(h => h.offsetParent !== null);
+      (title || dialogFocusables(root)[0])?.focus({ preventScroll: true });
+    }
+    function layerOpen(root, opener) {
+      if (!root || layers.some(l => l.root === root)) return;
+      if (opener && opener.closest('#mobileDrawer')) opener = document.getElementById('mobileMenuBtn');   // the phone menu closes first
+      layers.push({ root, openers: [opener && opener !== document.body && !root.contains(opener) ? opener : null] });
+      layerInert();
+      requestAnimationFrame(() => { if (layerTop() === root && !root.contains(document.activeElement)) layerFocusInto(root); });
+    }
+    function layerClose(root) {
+      const i = layers.findIndex(l => l.root === root);
+      if (i < 0) return;
+      const gone = layers.splice(i, 1)[0];
+      if (i < layers.length) { layers[i].openers.push(...gone.openers); return layerInert(); }   // closed under its child: the child stays on top
+      layerInert();
+      if (gone.openers.some(layerTryFocus)) return;
+      const top = layerTop();
+      if (top) return layerFocusInto(top);
+      // last resort only: a static tabindex on <main> would make every click on text focus it, and the next Tab restart at the top
+      const main = document.getElementById('main');
+      main.tabIndex = -1;
+      main.addEventListener('blur', () => main.removeAttribute('tabindex'), { once: true });
+      if (!layerTryFocus(main)) main.removeAttribute('tabindex');
+    }
+    function layerCloseAll() {
+      for (let n = layers.length; n > 0 && layerTop(); n--) LAYER_CLOSE[layerTop().id]();
+    }
     function initDialogs() {
       DIALOG_IDS.forEach(id => {
-        const el = document.getElementById(id);
-        if (!el) return;
-        el.querySelectorAll('h3').forEach(h => { h.tabIndex = -1; });
-        let wasOpen = dialogIsOpen(el);
-        new MutationObserver(() => {
-          const open = dialogIsOpen(el);
-          if (open === wasOpen) return;
-          wasOpen = open;
-          if (open) {
-            dialogStack.push({ el, back: el.contains(document.activeElement) ? lastFocusOutside : document.activeElement });
-            requestAnimationFrame(() => {
-              if (el.contains(document.activeElement)) return;
-              const title = [...el.querySelectorAll('h3')].find(h => h.offsetParent !== null);
-              (title || dialogFocusables(el)[0])?.focus({ preventScroll: true });
-            });
-          } else {
-            const i = dialogStack.findIndex(d => d.el === el);
-            if (i < 0) return;
-            const back = dialogStack.splice(i, 1)[0].back;
-            if (back && back.isConnected && back.offsetParent !== null) back.focus({ preventScroll: true });
-          }
-        }).observe(el, { attributes: true, attributeFilter: ['class'] });
+        const root = document.getElementById(id);
+        if (!root) return;
+        root.querySelectorAll('h3').forEach(h => { h.tabIndex = -1; });
+        const st = document.createElement('p');   // present from load, so a change is announced (showToast)
+        st.className = 'sr-only'; st.setAttribute('role', 'status'); st.dataset.layerStatus = '';
+        root.appendChild(st);
       });
-      document.addEventListener('focusin', e => { if (!e.target.closest('[role="dialog"]')) lastFocusOutside = e.target; });
       document.addEventListener('keydown', e => {
-        if (e.key !== 'Tab' || !dialogStack.length) return;
-        const top = dialogStack[dialogStack.length - 1].el;
+        const top = layerTop();
+        if (e.key !== 'Tab' || !top) return;
         const items = dialogFocusables(top);
         if (!items.length) return;
         const first = items[0], last = items[items.length - 1], at = document.activeElement;
         if (!top.contains(at)) { e.preventDefault(); first.focus(); }
         else if (e.shiftKey && at === first) { e.preventDefault(); last.focus(); }
         else if (!e.shiftKey && at === last) { e.preventDefault(); first.focus(); }
+      });
+      /* Chromium scrolls a focused control only when its box is out of view; scroll-margin then sets the gap. A box in view whose
+         4 px focus ring is cut off at the viewport edge (or under the sticky header) is left as is, and so is it by block 'nearest';
+         aligning the clipped edge ('end' / 'start') applies scroll-margin (8 px; 84 px at the top) and brings the whole ring in. */
+      document.addEventListener('focusin', e => {
+        const el = e.target;
+        if (!(el instanceof Element) || !el.matches(':focus-visible') || getComputedStyle(el).position === 'fixed') return;
+        const r = el.getBoundingClientRect(), hdr = layerTop() || el.closest('#mainHeader') ? null : document.getElementById('mainHeader');
+        const top = hdr && getComputedStyle(hdr).position === 'sticky' ? hdr.getBoundingClientRect().bottom : 0;
+        if (r.top - 4 < top || r.bottom + 4 > document.documentElement.clientHeight)
+          el.scrollIntoView({ block: r.bottom + 4 > document.documentElement.clientHeight ? 'end' : 'start', behavior: ppReduced() ? 'instant' : 'smooth' });
       });
     }
 
@@ -2633,17 +2885,17 @@
       packs: [60, 300, 900],
       planDiscount: 15,                                                   // monthly plans: percent off their credits
       plans: [
-        { name: 'خانگی', credits: 300, who: 'تا ۲ رایانه در خانه' },
-        { name: 'دفتر', credits: 900, who: 'تا ۱۰ رایانه، یک حساب', featured: true },
-        { name: 'دفتر پیشرفته', credits: 3000, who: 'تا ۱۰ رایانه، کار بیشتر هر ماه' }
+        { name: K('plans.home.name'), credits: 300, who: K('plans.home.who') },
+        { name: K('plans.office.name'), credits: 900, who: K('plans.office.who'), featured: true },
+        { name: K('plans.pro.name'), credits: 3000, who: K('plans.pro.who') }
       ],
-      planPerks: ['بررسی اولیهٔ رایگان در هر درخواست برای رایانه‌های ثبت‌شده', 'نوبت جلوتر در صف درخواست‌ها'],
+      planPerks: [K('plans.perk.free'), K('plans.perk.queue')],
       jobs: [
-        ['نصب یا راه‌اندازی یک نرم‌افزار', 30],
-        ['رفع مشکل درایور یا چاپگر', 30],
-        ['ویروس‌زدایی و پاک‌سازی سیستم', 60],
-        ['نصب ویندوز و درایورها (در دفتر)', 90],
-        ['آمدن کارشناس به محل تو (جدا از هزینهٔ کار)', 50]
+        [K('plans.job.software'), 30],
+        [K('plans.job.driver'), 30],
+        [K('plans.job.virus'), 60],
+        [K('plans.job.windows'), 90],
+        [K('plans.job.visit'), 50]
       ]   // the urgent option (Part C) is not built yet, so it has no price here
     };
     const roundToman = t => Math.round(t / 1000) * 1000;
@@ -2662,35 +2914,35 @@
       const n = parseInt(latinDigits(input.value).replace(/[^0-9]/g, ''), 10);
       const { min, max } = PRICING.custom;
       if (!n || n < min || n > max) {
-        out.textContent = `عددی بین ${faNum(min)} و ${faNum(max)} بنویس`;
+        out.textContent = T('calc.range', { min: fmtNum(min), max: fmtNum(max) });
         out.dataset.state = 'error';
         return;
       }
       const p = creditsPrice(n);
-      out.textContent = `${faNum(p.toman)} تومان` + (p.off ? ` (${faNum(p.off)}٪ تخفیف)` : '');
+      out.textContent = T('unit.toman', { n: fmtNum(p.toman) }) + (p.off ? T('calc.off', { n: fmtNum(p.off) }) : '');
       out.dataset.state = 'ok';
     }
 
     function renderPricing() {
       const P = PRICING;
-      document.querySelectorAll('[data-price="creditToman"]').forEach(el => { el.textContent = faNum(P.creditToman); });
-      document.querySelectorAll('[data-price="freeMinutes"]').forEach(el => { el.textContent = faNum(P.freeDiagnosisMinutes); });
-      document.querySelectorAll('[data-price="customRange"]').forEach(el => { el.textContent = `${faNum(P.custom.min)} تا ${faNum(P.custom.max)}`; });
+      document.querySelectorAll('[data-price="creditToman"]').forEach(el => { el.textContent = fmtNum(P.creditToman); });
+      document.querySelectorAll('[data-price="freeMinutes"]').forEach(el => { el.textContent = fmtNum(P.freeDiagnosisMinutes); });
+      document.querySelectorAll('[data-price="customRange"]').forEach(el => { el.textContent = T('calc.range.short', { min: fmtNum(P.custom.min), max: fmtNum(P.custom.max) }); });
       const jobs = document.getElementById('priceJobs');
       if (jobs) jobs.innerHTML = P.jobs.map(([name, c]) =>
-        `<tr><th scope="row">${mdEscape(name)}</th><td>${faNum(c)}</td><td>${faNum(roundToman(c * P.creditToman))}</td></tr>`).join('');
+        `<tr><th scope="row">${mdEscape(T(name))}</th><td>${fmtNum(c)}</td><td>${fmtNum(roundToman(c * P.creditToman))}</td></tr>`).join('');
       const packs = document.getElementById('pricePacks');
       if (packs) packs.innerHTML = P.packs.map(c => {
         const p = creditsPrice(c);
-        return `<div class="pp-pack"><b>${faNum(c)} اعتبار</b><span class="pp-price">${faNum(p.toman)} <small>تومان</small></span>`
-          + (p.off ? `<span class="pp-off">${faNum(p.off)}٪ تخفیف</span>` : '<span class="pp-off pp-off-none">بدون تخفیف</span>') + '</div>';
+        return `<div class="pp-pack"><b>${mdEscape(T('credit.cap.chip', { n: fmtNum(c) }))}</b><span class="pp-price">${fmtNum(p.toman)} <small>${mdEscape(T('unit.toman.word'))}</small></span>`
+          + (p.off ? `<span class="pp-off">${mdEscape(T('price.off', { n: fmtNum(p.off) }))}</span>` : `<span class="pp-off pp-off-none">${mdEscape(T('price.off.none'))}</span>`) + '</div>';
       }).join('');
       const plans = document.getElementById('pricePlans');
       if (plans) plans.innerHTML = P.plans.map(pl =>
-        `<div class="pp-plan${pl.featured ? ' is-featured' : ''}"><span class="pp-plan-name">طرح ${mdEscape(pl.name)}</span>`
-        + `<span class="pp-price">${faNum(planPrice(pl.credits))} <small>تومان در ماه</small></span>`
-        + `<ul><li>${faNum(pl.credits)} اعتبار در ماه (حدود ${faNum(Math.round(pl.credits / 60))} ساعت کار)</li><li>${mdEscape(pl.who)}</li>`
-        + P.planPerks.map(x => `<li>${mdEscape(x)}</li>`).join('') + '</ul></div>').join('');
+        `<div class="pp-plan${pl.featured ? ' is-featured' : ''}"><span class="pp-plan-name">${mdEscape(T('plans.name', { name: T(pl.name) }))}</span>`
+        + `<span class="pp-price">${fmtNum(planPrice(pl.credits))} <small>${mdEscape(T('plans.permonth'))}</small></span>`
+        + `<ul><li>${mdEscape(T('plans.credits', { n: fmtNum(pl.credits), hours: fmtNum(Math.round(pl.credits / 60)) }))}</li><li>${mdEscape(T(pl.who))}</li>`
+        + P.planPerks.map(x => `<li>${mdEscape(T(x))}</li>`).join('') + '</ul></div>').join('');
       updateCreditCalc();
     }
 
@@ -2715,6 +2967,8 @@
         t.focus();
       });
       initSteps();
+      document.getElementById('heroAskInput')?.addEventListener('keydown', heroAskKey);
+      document.getElementById('heroAskInput')?.addEventListener('input', () => { clearTimeout(heroHintTimer); const h = document.getElementById('heroAskHint'); if (h) h.textContent = ''; });
       setTimeout(() => { if (!heroUserPicked) heroPick('bsod', false); }, ppReduced() ? 0 : 900);
       if (window.matchMedia) {
         const wide = matchMedia('(min-width: 901px)');
@@ -2727,6 +2981,7 @@
     function updateDiagnosticReport() {
       const selected = document.querySelector('input[name="diagSymptom"]:checked');
       if (!selected) return;
+      diagStandard = true;
       const val = selected.value;
 
       const titleEl = document.getElementById("diagReportTitle");
@@ -2737,34 +2992,34 @@
       if (aiBadge) aiBadge.classList.add("hidden");
 
       if (val === "thermal") {
-        if (titleEl) titleEl.textContent = `داغ شدن یا کند شدن ${selectedDiagDeviceType}`;
-        if (descEl) descEl.textContent = "داغ شدن می‌تواند از گرد و خاک، خشک شدن خمیر حرارتی یا تهویهٔ ضعیف باشد. اول دریچه‌های هوا را تمیز کن؛ اگر درست نشد، تعویض خمیر حرارتی و سرویس فن کمک می‌کند.";
+        if (titleEl) titleEl.textContent = T('diag.thermal.title', { device: T(selectedDiagDeviceType) });
+        if (descEl) descEl.textContent = T('diag.thermal.desc');
         if (badgeEl) {
-          badgeEl.textContent = "راهنمایی اولیه";
+          badgeEl.textContent = T('diag.badge.initial');
           badgeEl.className = "text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-amber-500/10 text-amber-500 mb-2 inline-block";
         }
         latestAiRecommendedService = "thermal";
       } else if (val === "display") {
-        if (titleEl) titleEl.textContent = `تصویر نمی‌دهد یا تصویر به‌هم می‌ریزد`;
-        if (descEl) descEl.textContent = "ممکن است از کابل، مانیتور، رم یا کارت گرافیک باشد. اول کابل و مانیتور را امتحان کن؛ اگر درست نشد، دستگاه باید حضوری بررسی شود.";
+        if (titleEl) titleEl.textContent = T('diag.display.title');
+        if (descEl) descEl.textContent = T('diag.display.desc');
         if (badgeEl) {
-          badgeEl.textContent = "احتمالاً بررسی حضوری لازم است";
+          badgeEl.textContent = T('diag.badge.inperson');
           badgeEl.className = "text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-rose-500/10 text-rose-500 mb-2 inline-block";
         }
         latestAiRecommendedService = "mobo";
       } else if (val === "slow") {
-        if (titleEl) titleEl.textContent = `ویندوز کند شده`;
-        if (descEl) descEl.textContent = "کندی می‌تواند از هارد قدیمی، رم کم، برنامه‌های اضافه یا ویروس باشد. اگر ویندوز بالا می‌آید، معمولاً از راه دور بررسی‌اش می‌کنیم.";
+        if (titleEl) titleEl.textContent = T('diag.slow.title');
+        if (descEl) descEl.textContent = T('diag.slow.desc');
         if (badgeEl) {
-          badgeEl.textContent = "معمولاً از راه دور قابل بررسی است";
+          badgeEl.textContent = T('diag.badge.remote');
           badgeEl.className = "text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-brand-blue/10 text-brand-blue mb-2 inline-block";
         }
         latestAiRecommendedService = "ssd";
       } else if (val === "bsod") {
-        if (titleEl) titleEl.textContent = `صفحهٔ آبی یا کرش‌های پشت‌سرهم`;
-        if (descEl) descEl.textContent = "کد خطای روی صفحهٔ آبی را یادداشت کن و از فایل‌های مهمت نسخهٔ پشتیبان بگیر. اگر ویندوز هنوز بالا می‌آید، از راه دور بررسی‌اش می‌کنیم؛ اگر نه، بررسی حضوری لازم است.";
+        if (titleEl) titleEl.textContent = T('diag.bsod.title');
+        if (descEl) descEl.textContent = T('diag.bsod.desc');
         if (badgeEl) {
-          badgeEl.textContent = "راهنمایی اولیه";
+          badgeEl.textContent = T('diag.badge.initial');
           badgeEl.className = "text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-purple-500/10 text-purple-600 dark:text-purple-400 mb-2 inline-block";
         }
         latestAiRecommendedService = "ram";
@@ -2789,6 +3044,7 @@ other: { name: "کار دیگر", type: "توضیح تو" }
       if (!modal) return;
       modal.classList.remove("hidden");
       modal.classList.add("grid");
+      layerOpen(modal, document.activeElement);
       lockBodyScroll();
 
       // Ensure intake checkboxes start unchecked
@@ -2827,6 +3083,7 @@ other: { name: "کار دیگر", type: "توضیح تو" }
       if (modal) {
         modal.classList.add("hidden");
         modal.classList.remove("grid");
+        layerClose(modal);
       }
       unlockBodyScroll();
     }
@@ -2837,7 +3094,7 @@ other: { name: "کار دیگر", type: "توضیح تو" }
         if (selectedBookingServiceIds.size > 1) {
           selectedBookingServiceIds.delete(serviceId);
         } else {
-          showToast("حداقل یک مورد را انتخاب کن.");
+          showToast(T('booking.toast.pickone'));
           return;
         }
       } else {
@@ -2877,8 +3134,8 @@ other: { name: "کار دیگر", type: "توضیح تو" }
       const countText = document.getElementById("bookSelectedCountText");
       
       if (countText) countText.textContent = selectedBookingServiceIds.size === 0
-        ? "بدون موضوع"
-        : `${selectedBookingServiceIds.size.toLocaleString("fa-IR")} مورد`;
+        ? T('booking.count.none')
+        : T('booking.count', { n: fmtNum(selectedBookingServiceIds.size) });
       
     }
 
@@ -2951,6 +3208,23 @@ other: { name: "کار دیگر", type: "توضیح تو" }
     const JALAALI_MONTH_NAMES = ["", "فروردین", "اردیبهشت", "خرداد", "تیر", "مرداد", "شهریور", "مهر", "آبان", "آذر", "دی", "بهمن", "اسفند"];
     const JALAALI_WEEKDAYS = ["شنبه", "یک‌شنبه", "دوشنبه", "سه‌شنبه", "چهارشنبه", "پنج‌شنبه", "جمعه"];
 
+    const CAL_MONTH_KEYS = [K('cal.month.1'), K('cal.month.2'), K('cal.month.3'), K('cal.month.4'), K('cal.month.5'), K('cal.month.6'),
+      K('cal.month.7'), K('cal.month.8'), K('cal.month.9'), K('cal.month.10'), K('cal.month.11'), K('cal.month.12')];
+    const CAL_WEEKDAY_KEYS = [K('cal.weekday.0'), K('cal.weekday.1'), K('cal.weekday.2'), K('cal.weekday.3'), K('cal.weekday.4'),
+      K('cal.weekday.5'), K('cal.weekday.6')];   // 0 = Saturday
+    const calYear = y => fmtNum(y).replace(/[٬,]/g, '');
+    const calMonthLabel = (jy, jm) => T('cal.month.year', { month: T(CAL_MONTH_KEYS[jm - 1]), y: calYear(jy) });
+    // {jy, jm, jd} -> "شنبه، ۱۲ دی ۱۴۰۶" / "Saturday, 12 Dey 1406 (1 Jan 2028)"; uses toGregorian (audit:W1A-03 keeps the Jalali maths)
+    function bookingDateLabel(o) {
+      if (!o) return '';
+      const g = toGregorian(o.jy, o.jm, o.jd);
+      const wi = (new Date(g.gy, g.gm - 1, g.gd, 12).getDay() + 1) % 7;
+      const base = T('cal.date', { weekday: T(CAL_WEEKDAY_KEYS[wi]), d: fmtNum(o.jd), month: T(CAL_MONTH_KEYS[o.jm - 1]), y: calYear(o.jy) });
+      if (curLang() !== 'en') return base;
+      const mon = new Intl.DateTimeFormat('en-US', { month: 'short', timeZone: 'UTC' }).format(new Date(Date.UTC(g.gy, g.gm - 1, g.gd)));
+      return `${base} (${g.gd} ${mon} ${g.gy})`;
+    }
+
     let calVisibleYear = 1405;
     let calVisibleMonth = 7;
     let selectedBookingDateObj = null; // { jy, jm, jd, weekday }
@@ -3003,7 +3277,7 @@ other: { name: "کار دیگر", type: "توضیح تو" }
         calVisibleMonth = selectedBookingDateObj.jm;
         selectedBookingDateStr = `${selectedBookingDateObj.weekday}، ${selectedBookingDateObj.jd.toLocaleString('fa-IR')} ${JALAALI_MONTH_NAMES[selectedBookingDateObj.jm]} ${selectedBookingDateObj.jy.toLocaleString('fa-IR').replace(/٬/g, '')}`;
         const badge = document.getElementById("calSelectedDateBadge");
-        if (badge) badge.textContent = selectedBookingDateStr;
+        if (badge) badge.textContent = bookingDateLabel(selectedBookingDateObj);
         const todayTag = document.getElementById("calTodayTag");
         if (todayTag) {
           const isToday = (selectedBookingDateObj.jy === todayJ.jy && selectedBookingDateObj.jm === todayJ.jm && selectedBookingDateObj.jd === todayJ.jd);
@@ -3039,7 +3313,7 @@ other: { name: "کار دیگر", type: "توضیح تو" }
 
       const monthTitle = document.getElementById("calCurrentMonthYear");
       if (monthTitle) {
-        monthTitle.textContent = `${JALAALI_MONTH_NAMES[calVisibleMonth]} ${calVisibleYear.toLocaleString('fa-IR').replace(/٬/g, '')}`;
+        monthTitle.textContent = calMonthLabel(calVisibleYear, calVisibleMonth);
       }
 
       const prevBtn = document.getElementById("calPrevMonthBtn");
@@ -3096,18 +3370,18 @@ other: { name: "کار دیگر", type: "توضیح تو" }
         if (isWeekend) {
           // Thursday / Friday (Off)
           cell.className = "cal-day-cell-off h-8 sm:h-9 rounded-xl flex items-center justify-center text-[11px] font-normal";
-          cell.title = "این روز را نمی‌شود انتخاب کرد";
-          cell.innerHTML = `<span>${d.toLocaleString('fa-IR')}</span>`;
+          cell.title = T('cal.day.off.title');
+          cell.innerHTML = `<span>${fmtNum(d)}</span>`;
         } else if (isPast || isBeyondMax) {
           // Past or outside 60-day limit
           cell.className = "cal-day-cell-disabled h-8 sm:h-9 rounded-xl flex items-center justify-center text-[11px] font-normal";
-          cell.title = isPast ? "تاریخ گذشته" : "فراتر از سقف ۲ ماه آینده";
-          cell.innerHTML = `<span>${d.toLocaleString('fa-IR')}</span>`;
+          cell.title = isPast ? T('cal.day.past') : T('cal.day.beyond');
+          cell.innerHTML = `<span>${fmtNum(d)}</span>`;
         } else {
           // Available working day (Saturday to Wednesday within 30 days)
           const btn = document.createElement("button");
           btn.type = "button";
-          btn.setAttribute("aria-label", `${weekdayName}، ${d.toLocaleString('fa-IR')} ${JALAALI_MONTH_NAMES[calVisibleMonth]} ${calVisibleYear.toLocaleString('fa-IR').replace(/٬/g, '')}`);
+          btn.setAttribute("aria-label", bookingDateLabel({ jy: calVisibleYear, jm: calVisibleMonth, jd: d }));
           btn.setAttribute("aria-pressed", String(!!isSelected));
           btn.onclick = () => selectCalendarDate(calVisibleYear, calVisibleMonth, d, weekdayName);
 
@@ -3117,7 +3391,7 @@ other: { name: "کار دیگر", type: "توضیح تو" }
             btn.className = "cal-day-cell w-full h-8 sm:h-9 rounded-xl flex flex-col items-center justify-center text-xs font-semibold transition bg-white/70 dark:bg-white/5 border border-black/[0.04] dark:border-white/[0.06] text-brand-dark dark:text-white";
           }
 
-          let inner = `<span>${d.toLocaleString('fa-IR')}</span>`;
+          let inner = `<span>${fmtNum(d)}</span>`;
           if (isToday && !isSelected) {
             inner += `<span class="w-1 h-1 rounded-full bg-brand-blue -mt-0.5"></span>`;
           }
@@ -3139,7 +3413,7 @@ other: { name: "کار دیگر", type: "توضیح تو" }
       const isToday = (jy === todayJ.jy && jm === todayJ.jm && jd === todayJ.jd);
 
       const badge = document.getElementById("calSelectedDateBadge");
-      if (badge) badge.textContent = selectedBookingDateStr;
+      if (badge) badge.textContent = bookingDateLabel(selectedBookingDateObj);
 
       const todayTag = document.getElementById("calTodayTag");
       if (todayTag) {
@@ -3182,16 +3456,16 @@ other: { name: "کار دیگر", type: "توضیح تو" }
         const otherText = document.getElementById('bookSummaryOtherText');
         const otherVal = ((document.getElementById('bookOtherServiceInput') || {}).value || '').trim();
         if (otherRow) otherRow.classList.toggle('hidden', !selectedBookingServiceIds.has('other'));
-        if (otherText) otherText.textContent = otherVal || 'بدون توضیح';
+        if (otherText) otherText.textContent = otherVal || T('booking.summary.noother');
 
         
         selectedBookingServiceIds.forEach(id => {
           
         });
 
-        if (timeSummary) timeSummary.textContent = `${selectedBookingDateStr} — زمان پیشنهادی؛ نیازمند هماهنگی`;
-        if (countSummary) countSummary.textContent = `${selectedBookingServiceIds.size.toLocaleString("fa-IR")} مورد`;
-        if (priceSummary) priceSummary.textContent = "بعد از بررسی دستگاه با تو هماهنگ می‌شود";
+        if (timeSummary) timeSummary.textContent = T('booking.summary.time', { date: bookingDateLabel(selectedBookingDateObj) });
+        if (countSummary) countSummary.textContent = T('booking.count', { n: fmtNum(selectedBookingServiceIds.size) });
+        if (priceSummary) priceSummary.textContent = T('booking.summary.price');
       }
 
       // W1-14: keyboard and screen-reader focus follows the step change (opening the window leaves it to the dialog helper)
@@ -3209,8 +3483,8 @@ other: { name: "کار دیگر", type: "توضیح تو" }
       // Q-S6-3: the checklist speaks to a technician visit instead of bringing the device
       const title = document.getElementById('intakeChecklistTitle');
       const charger = document.getElementById('intakeChargerText');
-      if (title) title.textContent = visit ? 'قبل از آمدن کارشناس:' : 'قبل از آوردن دستگاه:';
-      if (charger) charger.textContent = visit ? 'شارژر دستگاه را آماده می‌گذارم.' : 'شارژر دستگاه را هم همراهم می‌آورم.';
+      if (title) title.textContent = visit ? T('booking.intake.title.visit') : T('booking.intake.title.office');
+      if (charger) charger.textContent = visit ? T('booking.intake.charger.visit') : T('booking.intake.charger.office');
     }
 
     function updateIntakeCheckboxesState() {
@@ -3223,7 +3497,7 @@ other: { name: "کار دیگر", type: "توضیح تو" }
 
       const count = (c1?.checked ? 1 : 0) + (c2?.checked ? 1 : 0) + (c3?.checked ? 1 : 0);
       if (countText) {
-        countText.textContent = `${count.toLocaleString('fa-IR')} از ۳`;
+        countText.textContent = T('booking.intake.count', { n: fmtNum(count) });
       }
 
       const allChecked = count === 3;
@@ -3243,7 +3517,7 @@ other: { name: "کار دیگر", type: "توضیح تو" }
       const c2 = document.getElementById("checkIntakeBackup")?.checked;
       const c3 = document.getElementById("checkIntakePassword")?.checked;
       if (!c1 || !c2 || !c3) {
-        showToast("قبل از ثبت، هر ۳ مورد را تیک بزن.");
+        showToast(T('booking.toast.tickall'));
         return;
       }
 
@@ -3251,7 +3525,7 @@ other: { name: "کار دیگر", type: "توضیح تو" }
         const otherVal = (document.getElementById('bookOtherServiceInput') || {}).value || '';
         if (otherVal.trim().length < 4) {
           goToBookingStep(1);
-          showToast("برای «کار دیگر»، مشکلت را کوتاه بنویس.");
+          showToast(T('booking.toast.other'));
           const ta = document.getElementById('bookOtherServiceInput');
           if (ta) ta.focus();
           return;
@@ -3262,7 +3536,7 @@ other: { name: "کار دیگر", type: "توضیح تو" }
       const address = addressEl ? addressEl.value.trim() : '';
       if (visitChoice === 'visit' && address.length < 5) {
         goToBookingStep(1);
-        showToast("نشانی‌ات را کامل بنویس.");
+        showToast(T('booking.toast.address'));
         if (addressEl) addressEl.focus();
         return;
       }
@@ -3275,7 +3549,7 @@ other: { name: "کار دیگر", type: "توضیح تو" }
 
       const phoneRegex = /^09[0-9]{9}$/;
       if (!phoneRegex.test(clientPhone)) {
-        showToast("شماره موبایلت را درست وارد کن؛ ۱۱ رقم، مثلاً ۰۹۱۲XXXXXXX");
+        showToast(T('form.phone.invalid'));
         if (phoneInput) phoneInput.focus();
         return;
       }
@@ -3309,15 +3583,15 @@ other: { name: "کار دیگر", type: "توضیح تو" }
       if (successCode) successCode.textContent = result.code;
       document.getElementById('bookSuccessPanel').classList.toggle('hidden', !result.newPanel);
       if (successName) successName.textContent = clientName;
-      if (successCount) successCount.textContent = `${faNum(selectedBookingServiceIds.size)} مورد`;
-      if (successTime) successTime.textContent = `${selectedBookingDateStr} — زمان پیشنهادی`;
+      if (successCount) successCount.textContent = T('booking.count', { n: fmtNum(selectedBookingServiceIds.size) });
+      if (successTime) successTime.textContent = T('booking.success.time', { date: bookingDateLabel(selectedBookingDateObj) });
       if (successLine) successLine.textContent = visitChoice === 'visit'
-        ? 'کارشناس برای قطعی کردن زمان و نشانی با تو تماس می‌گیرد.'
-        : 'کارشناس برای قطعی کردن زمان با تو تماس می‌گیرد؛ تا آن موقع لطفاً به دفتر نیا.';
+        ? T('booking.success.visit')
+        : T('booking.success.office');
       if (officeRow) officeRow.classList.toggle('hidden', visitChoice === 'visit');
 
       goToBookingStep(4);
-      showToast("درخواستت ثبت شد ✓");
+      showToast(T('form.toast.sent'));
     }
 
     function updateAiKeySettingsStatus() {
@@ -3332,6 +3606,7 @@ other: { name: "کار دیگر", type: "توضیح تو" }
       if (model) model.value = aiConfig.model;
       if (baseInput) baseInput.value = aiConfig.base;
       document.getElementById("aiBaseUrlRow")?.classList.toggle("hidden", aiConfig.provider !== "custom");
+      document.getElementById("aiCustomHelp")?.classList.toggle("hidden", aiConfig.provider !== "custom");
       renderAiKeyStatus();
     }
 
@@ -3339,6 +3614,8 @@ other: { name: "کار دیگر", type: "توضیح تو" }
       const provider = document.getElementById("aiProviderSelect").value;
       document.getElementById("aiModelInput").value = (AI_PROVIDERS[provider] || AI_PROVIDERS.openai).model;
       document.getElementById("aiBaseUrlRow").classList.toggle("hidden", provider !== "custom");
+      const help = document.getElementById("aiCustomHelp");
+      if (help) help.classList.toggle("hidden", provider !== "custom");
     }
 
     function isHttpsUrl(value) {
@@ -3351,19 +3628,19 @@ other: { name: "کار دیگر", type: "توضیح تو" }
       if (!statusText) return;
 
       if (getEffectiveApiKey() && aiKeyRejected) {
-        statusText.textContent = "کلید پذیرفته نشد";
+        statusText.textContent = T('aikey.status.rejected');
         statusText.className = "text-rose-500 dark:text-rose-400 font-bold";
       } else if (getEffectiveApiKey() && aiUnreachable) {
-        statusText.textContent = "سرویس در دسترس نیست";
+        statusText.textContent = T('aikey.status.unreachable');
         statusText.className = "text-rose-500 dark:text-rose-400 font-bold";
       } else if (getEffectiveApiKey()) {
-        statusText.textContent = `کلید فعال است: ${(AI_PROVIDERS[aiConfig.provider] || AI_PROVIDERS.openai).name} (تا بستن صفحه)`;
+        statusText.textContent = T('aikey.status.active', { provider: aiProviderName() });
         statusText.className = "text-brand-blue font-bold";
       } else if (legacyGeminiKeyPendingRemoval) {
-        statusText.textContent = "کلید قدیمی ذخیره‌شده استفاده نمی‌شود";
+        statusText.textContent = T('aikey.status.legacy');
         statusText.className = "text-brand-blue font-bold";
       } else {
-        statusText.textContent = "راهنمای خود سایت فعال است";
+        statusText.textContent = T('aikey.status.guide');
         statusText.className = "text-emerald-700 dark:text-emerald-400 font-bold";
       }
     }
@@ -3374,6 +3651,7 @@ other: { name: "کار دیگر", type: "توضیح تو" }
       if (!modal) return;
       modal.classList.remove("hidden");
       modal.classList.add("grid");
+      layerOpen(modal, document.activeElement);
       lockBodyScroll();
       updateAiKeySettingsStatus();
     }
@@ -3385,6 +3663,7 @@ other: { name: "کار دیگر", type: "توضیح تو" }
       if (modal) {
         modal.classList.add("hidden");
         modal.classList.remove("grid");
+        layerClose(modal);
       }
       unlockBodyScroll();
     }
@@ -3395,8 +3674,8 @@ other: { name: "کار دیگر", type: "توضیح تو" }
       const provider = document.getElementById("aiProviderSelect")?.value || "openai";
       const model = (document.getElementById("aiModelInput")?.value || "").trim();
       const base = (document.getElementById("aiBaseUrlInput")?.value || "").trim();
-      if (val && provider === "custom" && !isHttpsUrl(base)) { showToast("نشانی سرویس باید با https:// شروع شود."); return; }
-      if (val && !model) { showToast("نام مدل را بنویس."); return; }
+      if (val && provider === "custom" && !isHttpsUrl(base)) { showToast(T('aikey.toast.https')); return; }
+      if (val && !model) { showToast(T('aikey.toast.model')); return; }
       aiConfig.provider = AI_PROVIDERS[provider] ? provider : "openai";
       aiConfig.model = model || AI_PROVIDERS[aiConfig.provider].model;
       aiConfig.base = base;
@@ -3405,9 +3684,9 @@ other: { name: "کار دیگر", type: "توضیح تو" }
       aiUnreachable = false;
       updateAiKeySettingsStatus();
       if (val) {
-        showToast("کلید ذخیره شد؛ با بستن یا بارگذاری دوبارهٔ صفحه پاک می‌شود.");
+        showToast(T('aikey.toast.saved'));
       } else {
-        showToast("کلید پاک شد. کلید قدیمی هم استفاده نمی‌شود.");
+        showToast(T('aikey.toast.cleared'));
       }
       closeAiSettingsModal();
     }
@@ -3423,10 +3702,10 @@ other: { name: "کار دیگر", type: "توضیح تو" }
 
     function confirmLegacyApiKeyRemoval() {
       if (removeLegacyGeminiKeyAfterConfirmation()) {
-        showToast("کلید قدیمی پاک شد.");
+        showToast(T('aikey.toast.legacy.cleared'));
         closeAiSettingsModal();
       } else {
-        showToast("کلید قدیمی پاک نشد؛ نگران نباش، سایت از آن استفاده نمی‌کند.");
+        showToast(T('aikey.toast.legacy.kept'));
       }
     }
 
@@ -3440,7 +3719,7 @@ other: { name: "کار دیگر", type: "توضیح تو" }
       const removed = removeLegacyGeminiKeyAfterConfirmation();
       const input = document.getElementById("userCustomApiKeyInput");
       if (input) input.value = "";
-      showToast(removed ? "کلیدها پاک شدند." : "کلید پاک شد. کلید قدیمی پاک نشد، ولی سایت از آن استفاده نمی‌کند.");
+      showToast(removed ? T('aikey.toast.all.cleared') : T('aikey.toast.legacy.left'));
       closeAiSettingsModal();
     }
 
@@ -3450,6 +3729,7 @@ other: { name: "کار دیگر", type: "توضیح تو" }
       if (!modal) return;
       modal.classList.remove("hidden");
       modal.classList.add("grid");
+      layerOpen(modal, document.activeElement);
       lockBodyScroll();
     }
 
@@ -3462,6 +3742,7 @@ other: { name: "کار دیگر", type: "توضیح تو" }
       if (t) tabSelect(t, false);
       modal.classList.remove('hidden');
       modal.classList.add('grid');
+      layerOpen(modal, document.activeElement);
       lockBodyScroll();
     }
     function closeLegalModal() {
@@ -3469,6 +3750,7 @@ other: { name: "کار دیگر", type: "توضیح تو" }
       if (!modal || modal.classList.contains('hidden')) return;
       modal.classList.add('hidden');
       modal.classList.remove('grid');
+      layerClose(modal);
       if (LEGAL_TABS.includes(location.hash.slice(1))) history.replaceState(null, '', location.pathname + location.search);
       unlockBodyScroll();
     }
@@ -3492,17 +3774,18 @@ other: { name: "کار دیگر", type: "توضیح تو" }
       if (modal) {
         modal.classList.add("hidden");
         modal.classList.remove("grid");
+        layerClose(modal);
       }
       unlockBodyScroll();
     }
 
     // C-1208 / C-1209: server status → customer wording and progress step (ثبت · کارشناس · در حال انجام · تمام)
     const TRACK_STATUS = {
-      new: ['ثبت شد؛ منتظر کارشناس', 1], assigned: ['کارشناس درخواستت را برداشت', 2], in_progress: ['در حال انجام', 3],
-      waiting_customer: ['منتظر تو هستیم', 3], escalated: ['به کارشناس ارشد سپرده شد', 2],
-      appointment_scheduled: ['نوبت حضوری هماهنگ شد', 3], resolved: ['تمام شد', 4], cancelled: ['لغو شد', 0]
+      new: [K('track.status.new'), 1], assigned: [K('track.status.assigned'), 2], in_progress: [K('track.status.inprogress'), 3],
+      waiting_customer: [K('track.status.waiting'), 3], escalated: [K('track.status.escalated'), 2],
+      appointment_scheduled: [K('track.status.appointment'), 3], resolved: [K('track.status.resolved'), 4], cancelled: [K('track.status.cancelled'), 0]
     };
-    const APPOINTMENT_KIND = { office: 'آوردن دستگاه به دفتر', onsite: 'مراجعهٔ کارشناس' };
+    const APPOINTMENT_KIND = { office: K('track.kind.office'), onsite: K('track.kind.onsite') };
     let trackingBusy = false;
 
     async function searchTrackingTicket() {
@@ -3514,11 +3797,11 @@ other: { name: "کار دیگر", type: "توضیح تو" }
       const last4 = normalizeFaDigits(last4Input ? last4Input.value : "").trim();
 
       if (!val) {
-        showToast("کد پیگیری را وارد کن.");
+        showToast(T('track.toast.code'));
         return;
       }
       if (!/^\d{4}$/.test(last4)) {
-        showToast("۴ رقم آخر موبایلت را وارد کن.");
+        showToast(T('track.toast.last4'));
         if (last4Input) last4Input.focus();
         return;
       }
@@ -3532,104 +3815,70 @@ other: { name: "کار دیگر", type: "توضیح تو" }
       const progressBar = document.getElementById("trackProgressBar");
       const labels = [1, 2, 3, 4].map(i => document.getElementById(`stepLabel${i}`));
 
-      let r = null;
+      let r = null, err = null;
       trackingBusy = true;
-      try { r = await apiCall('/api/requests/track', { code: val, last4 }); } catch (_) {}
-      trackingBusy = false;
+      try { r = await apiCall('/api/requests/track', { code: val, last4 }); } catch (e) { err = e; } finally { trackingBusy = false; }
 
       if (!r || (r.status !== 200 && r.status !== 404)) {
         if (card) card.classList.add("hidden");
-        showToast("الان نمی‌توانیم وضعیت را ببینیم؛ کمی بعد دوباره امتحان کن.");
+        // 5.8 rows; the connection, time-out and server rows keep tracking's own approved wording
+        const key = apiErrorMessageKey(apiResult(r, err));
+        if (key) showToast(['api.error.connection', 'api.error.timeout', 'api.error.unavailable'].includes(key) ? T('track.error.unreachable') : T(key));
         return;
       }
       if (card) card.classList.remove("hidden");
-      if (deviceTitle) deviceTitle.textContent = `درخواست ${val}`;
+      if (deviceTitle) deviceTitle.textContent = T('track.result.title', { code: val });
       if (apptRow) apptRow.classList.add("hidden");
       // W1-8: the old local dispute row (browser credits) is not read here any more; Part D replaces it
 
       if (r.status === 404 || !r.data || !TRACK_STATUS[r.data.status]) {
-        if (statusBadge) statusBadge.textContent = "درخواستی پیدا نشد";
-        if (techNotes) techNotes.textContent = "با این کد و شماره درخواستی پیدا نکردیم؛ یک بار دیگر بررسی کن.";
+        if (statusBadge) statusBadge.textContent = T('track.notfound.badge');
+        if (techNotes) techNotes.textContent = T('track.notfound.text');
         if (progressBar) progressBar.style.width = "0%";
         labels.forEach(el => { if (el) el.className = "text-brand-gray"; });
         return;
       }
 
-      const [statusText, step] = TRACK_STATUS[r.data.status];
-      if (statusBadge) statusBadge.textContent = statusText;
+      const [statusKey, step] = TRACK_STATUS[r.data.status];
+      if (statusBadge) statusBadge.textContent = T(statusKey);
       if (techNotes) techNotes.textContent = r.data.publicNote || '—';
       if (r.data.appointment && r.data.appointment.at && apptRow && apptText) {
-        const when = new Date(r.data.appointment.at).toLocaleString('fa-IR', { dateStyle: 'full', timeStyle: 'short', timeZone: 'Asia/Tehran' });
-        apptText.textContent = [APPOINTMENT_KIND[r.data.appointment.kind], when].filter(Boolean).join(' · ');
+        const when = new Date(r.data.appointment.at).toLocaleString(curLang() === 'en' ? 'en-US-u-ca-persian' : 'fa-IR', { dateStyle: 'full', timeStyle: 'short', timeZone: 'Asia/Tehran' });
+        const kind = APPOINTMENT_KIND[r.data.appointment.kind];
+        apptText.textContent = [kind && T(kind), when].filter(Boolean).join(' · ');
         apptRow.classList.remove("hidden");
       }
       if (progressBar) progressBar.style.width = `${step * 25}%`;
       labels.forEach((el, i) => {
         if (el) el.className = i + 1 < step || step === 4 ? "text-emerald-500 font-bold" : i + 1 === step ? "text-brand-blue font-bold" : "text-brand-gray";
       });
-      showToast(`وضعیت درخواست ${val} ✓`);
+      showToast(T('track.toast.status', { code: val }));
     }
 
     /* SSD Speed Booster Benchmark Logic */
+    // [boot, app, read, boot diff, app diff, read diff, bar widths]
+    const BENCH = {
+      hdd: [K('bench.hdd.boot'), K('bench.hdd.app'), K('bench.hdd.read'), K('bench.base'), K('bench.base'), K('bench.base'), ["18%", "15%", "8%"]],
+      sata: [K('bench.sata.boot'), K('bench.sata.app'), K('bench.sata.read'), K('bench.sata.boot.diff'), K('bench.sata.app.diff'), K('bench.sata.read.diff'), ["75%", "72%", "40%"]],
+      nvme: [K('bench.nvme.boot'), K('bench.nvme.app'), K('bench.nvme.read'), K('bench.nvme.boot.diff'), K('bench.nvme.app.diff'), K('bench.nvme.read.diff'), ["95%", "90%", "95%"]]
+    };
+    let benchType = 'hdd';
+    function benchTexts(type) {
+      const row = BENCH[type] || BENCH.nvme;
+      ['benchBootTime', 'benchAppTime', 'benchReadSpeed', 'benchBootDiff', 'benchAppDiff', 'benchReadDiff'].forEach((id, i) => {
+        const el = document.getElementById(id); if (el) el.textContent = T(row[i]);   // .pp-meter-val is unicode-bidi: isolate, so a Latin unit (MB/s) stays one run
+      });
+    }
     function setStorageBenchmark(type) {
       playHapticSound('click');
-      const btnHdd = document.getElementById("benchBtnHdd");
-      const btnSata = document.getElementById("benchBtnSata");
-      const btnNvme = document.getElementById("benchBtnNvme");
-
+      const btns = { hdd: document.getElementById("benchBtnHdd"), sata: document.getElementById("benchBtnSata"), nvme: document.getElementById("benchBtnNvme") };
       const activeClass = "px-4 py-1.5 rounded-full text-xs font-bold transition bg-white dark:bg-brand-dark text-brand-blue shadow-sm";
       const inactiveClass = "px-4 py-1.5 rounded-full text-xs font-bold transition text-brand-gray hover:text-brand-dark dark:hover:text-white";
-
-      btnHdd.className = inactiveClass;
-      btnSata.className = inactiveClass;
-      btnNvme.className = inactiveClass;
-
-      const bootEl = document.getElementById("benchBootTime");
-      const appEl = document.getElementById("benchAppTime");
-      const readEl = document.getElementById("benchReadSpeed");
-
-      const bootBar = document.getElementById("benchBootBar");
-      const appBar = document.getElementById("benchAppBar");
-      const readBar = document.getElementById("benchReadBar");
-
-      const bootDiff = document.getElementById("benchBootDiff");
-      const appDiff = document.getElementById("benchAppDiff");
-      const readDiff = document.getElementById("benchReadDiff");
-
-      if (type === 'hdd') {
-        btnHdd.className = activeClass;
-        bootEl.textContent = "۵۵ ثانیه";
-        appEl.textContent = "۱۸.۵ ثانیه";
-        readEl.textContent = "۱۱۰ MB/s";
-        bootBar.style.width = "18%";
-        appBar.style.width = "15%";
-        readBar.style.width = "8%";
-        bootDiff.textContent = "مبنای مقایسه";
-        appDiff.textContent = "مبنای مقایسه";
-        readDiff.textContent = "مبنای مقایسه";
-      } else if (type === 'sata') {
-        btnSata.className = activeClass;
-        bootEl.textContent = "۱۴ ثانیه";
-        appEl.textContent = "۴.۲ ثانیه";
-        readEl.textContent = "۵۵۰ MB/s";
-        bootBar.style.width = "75%";
-        appBar.style.width = "72%";
-        readBar.style.width = "40%";
-        bootDiff.textContent = "حدود ۴ برابر سریع‌تر از هارد معمولی";
-        appDiff.textContent = "حدود ۴ برابر سریع‌تر";
-        readDiff.textContent = "۵ برابر سریع‌تر";
-      } else {
-        btnNvme.className = activeClass;
-        bootEl.textContent = "۷ ثانیه";
-        appEl.textContent = "۲.۴ ثانیه";
-        readEl.textContent = "۵,۰۰۰ MB/s";
-        bootBar.style.width = "95%";
-        appBar.style.width = "90%";
-        readBar.style.width = "95%";
-        bootDiff.textContent = "حدود ۸ برابر سریع‌تر از هارد معمولی";
-        appDiff.textContent = "حدود ۸ برابر سریع‌تر";
-        readDiff.textContent = "حدود ۴۵ برابر سریع‌تر";
-      }
+      benchType = type === 'hdd' || type === 'sata' ? type : 'nvme';
+      Object.keys(btns).forEach(t => { if (btns[t]) btns[t].className = t === benchType ? activeClass : inactiveClass; });
+      const bars = ["benchBootBar", "benchAppBar", "benchReadBar"].map(id => document.getElementById(id));
+      bars.forEach((bar, i) => { if (bar) bar.style.width = BENCH[benchType][6][i]; });
+      benchTexts(benchType);
     }
 
     function runBottleneckSimulation() {
@@ -3645,24 +3894,24 @@ other: { name: "کار دیگر", type: "توضیح تو" }
       const projLabelEl = document.getElementById("simUpgradeLabel");
 
       const { score, bottleneckType } = bottleneckScore(cpu, ram, storage);
-      if (scoreEl) scoreEl.textContent = `${score.toLocaleString("fa-IR")}٪`;
+      if (scoreEl) scoreEl.textContent = T('unit.percent', { n: fmtNum(score) });
 
       const TEXT = {
-        storage: ["هارد مکانیکی احتمالاً سیستمت را کند کرده", "با عوض کردن هارد مکانیکی با SSD، معمولاً بالا آمدن ویندوز و باز شدن برنامه‌ها خیلی سریع‌تر می‌شود.", "bg-amber-500/10 text-amber-500"],
-        ram: ["رم کم احتمالاً سیستمت را کند کرده", "با ۴ گیگابایت رم، باز بودن چند برنامه با هم سیستم را کند می‌کند؛ رم بیشتر معمولاً کمک می‌کند.", "bg-amber-500/10 text-amber-500"],
-        cpu: ["پردازندهٔ قدیمی احتمالاً سیستمت را کند کرده", "پردازنده‌های نسل‌های قدیمی برای ویندوز و برنامه‌های جدید کند هستند؛ گاهی ارتقای پردازنده یا خود سیستم لازم است.", "bg-blue-500/10 text-blue-500"],
-        balanced: ["قطعه‌های سیستمت با هم هماهنگ‌اند", "در این ترکیب، قطعهٔ مشخصی جلوی سرعت را نگرفته. اگر باز هم کندی داری، شاید مشکل نرم‌افزاری باشد؛ عیب‌یاب هوشمند را امتحان کن.", "bg-emerald-500/10 text-emerald-500"]
+        storage: [T('sim.storage.title'), T('sim.storage.desc'), "bg-amber-500/10 text-amber-500"],
+        ram: [T('sim.ram.title'), T('sim.ram.desc'), "bg-amber-500/10 text-amber-500"],
+        cpu: [T('sim.cpu.title'), T('sim.cpu.desc'), "bg-blue-500/10 text-blue-500"],
+        balanced: [T('sim.balanced.title'), T('sim.balanced.desc'), "bg-emerald-500/10 text-emerald-500"]
       }[bottleneckType];
       if (titleEl) titleEl.textContent = TEXT[0];
       if (descEl) descEl.textContent = TEXT[1];
       if (pillEl) {
-        pillEl.textContent = "امتیاز تقریبی سیستم";
+        pillEl.textContent = T('sim.pill');
         pillEl.className = `text-[10px] font-bold px-2.5 py-0.5 rounded-full ${TEXT[2]} mb-1 inline-block`;
       }
       const projected = bottleneckProjectedScore(cpu, ram, storage);
-      if (projLabelEl) projLabelEl.textContent = projected === null ? "ارتقای ضروری لازم نیست" : "اگر این قطعه را ارتقا بدهی، تقریباً:";
+      if (projLabelEl) projLabelEl.textContent = projected === null ? T('sim.upgrade.none') : T('sim.upgrade.label');
       if (projEl) {
-        projEl.textContent = projected === null ? "" : `${projected.toLocaleString("fa-IR")}٪`;
+        projEl.textContent = projected === null ? "" : T('unit.percent', { n: fmtNum(projected) });
         projEl.hidden = projected === null;
       }
     }
@@ -3701,6 +3950,7 @@ other: { name: "کار دیگر", type: "توضیح تو" }
       renderPresence();
       modal.classList.remove("hidden");
       modal.classList.add("grid");
+      layerOpen(modal, document.activeElement);
       lockBodyScroll();
     }
 
@@ -3709,6 +3959,7 @@ other: { name: "کار دیگر", type: "توضیح تو" }
       if (modal) {
         modal.classList.add("hidden");
         modal.classList.remove("grid");
+        layerClose(modal);
       }
       unlockBodyScroll();
     }
@@ -3719,9 +3970,48 @@ other: { name: "کار دیگر", type: "توضیح تو" }
         .replace(/[٠-٩]/g, d => "٠١٢٣٤٥٦٧٨٩".indexOf(d));
     }
 
+    // [field id, error id, message key, test]; the name keeps its own rules (minlength 2, not only spaces: audit:W1A-06)
+    const REMOTE_CHECKS = [
+      ['remoteNameInput', 'remoteNameError', K('rform.error.name'), el => el.validity.valid && el.value.trim().length >= 2],
+      ['remotePhoneInput', 'remotePhoneError', K('form.phone.invalid'), el => /^09[0-9]{9}$/.test(normalizeFaDigits(el.value.trim()))],
+      ['remoteConsentCheck', 'remoteConsentError', K('rform.error.consent'), el => el.checked]
+    ];
+    function setFieldError(field, errId, key) {
+      const err = document.getElementById(errId);
+      if (!field || !err) return;
+      const ids = (field.getAttribute('aria-describedby') || '').split(/\s+/).filter(x => x && x !== errId);
+      if (key) {
+        err.textContent = T(key);
+        err.dataset.key = key;
+        err.hidden = false;
+        field.setAttribute('aria-invalid', 'true');
+        ids.push(errId);
+      } else {
+        err.textContent = '';
+        delete err.dataset.key;
+        err.hidden = true;
+        field.removeAttribute('aria-invalid');
+      }
+      if (ids.length) field.setAttribute('aria-describedby', ids.join(' ')); else field.removeAttribute('aria-describedby');
+    }
+    // returns the first invalid field (focused), or null
+    function validateRemoteForm() {
+      let first = null;
+      REMOTE_CHECKS.forEach(([id, errId, key, ok]) => {
+        const el = document.getElementById(id);
+        if (!el) return;
+        const bad = !ok(el);
+        setFieldError(el, errId, bad ? key : null);
+        if (bad && !first) first = el;
+      });
+      if (first) first.focus();
+      return first;
+    }
+
     async function handleRemoteSubmit(e) {
       e.preventDefault();
       showFormError('remoteSubmitError', '');
+      if (validateRemoteForm()) return;
 
       const nameEl = document.getElementById("remoteNameInput");
       const phoneEl = document.getElementById("remotePhoneInput");
@@ -3740,25 +4030,19 @@ other: { name: "کار دیگر", type: "توضیح تو" }
       const problem = problemEl ? problemEl.value.trim() : "";
       const channel = channelEl ? channelEl.value : "تماس تلفنی";
 
-      if (!/^09[0-9]{9}$/.test(phone)) {
-        showToast("شماره موبایلت را درست وارد کن؛ ۱۱ رقم، مثلاً ۰۹۱۲XXXXXXX");
-        if (phoneEl) phoneEl.focus();
-        return;
-      }
-      if (!consentEl || !consentEl.checked) {
-        showToast("برای ثبت درخواست، تیک اجازهٔ اتصال را بزن.");
-        return;
-      }
+      if (!consentEl) return;   // the checks above already stopped an invalid form
 
       const TOOL_KEYS = { 'AnyDesk': 'anydesk', 'درسان‌دسک (DorsanDesk)': 'dorsandesk' };
       const CONTACT_KEYS = { 'تماس تلفنی': 'phone', 'واتساپ': 'whatsapp', 'تلگرام': 'telegram', 'بله': 'bale' };
       const btn = document.getElementById("remoteSubmitBtn");
       if (btn) btn.disabled = true;
-      const result = await submitServiceRequest({
+      let result;
+      try {
+      result = await submitServiceRequest({
         type: 'remote', name: clientName, phone, os: osLabel, category, tool: TOOL_KEYS[tool] || 'unknown',
         contactMethod: CONTACT_KEYS[channel] || 'phone', consent: true, description: problem
       });
-      if (btn) btn.disabled = false;
+      } finally { if (btn) btn.disabled = false; }   // 5.8: the loading state always clears
       if (!result.ok) {
         showFormError('remoteSubmitError', result.message);   // F-01: shown once, under the form (a toast covered the button on phones)
         return;
@@ -3772,31 +4056,31 @@ other: { name: "کار دیگر", type: "توضیح تو" }
       document.getElementById('remoteSuccessPanel').classList.toggle('hidden', !result.newPanel);
 
       if (nextEl) {
-        nextEl.textContent = 'هر وقت کارشناسی آنلاین باشد، از راهی که انتخاب کردی با تو در ارتباط می‌شود. این کد را نگه دار.';
+        nextEl.textContent = T('rsuccess.next');
       }
 
       // DL: where to get the remote app the customer chose (both apps when they chose «نمی‌دانم»)
       const REMOTE_APPS = {
-        'AnyDesk': { name: 'AnyDesk', url: 'https://anydesk.com/en/all-platforms', line: 'وقتی کارشناس تماس گرفت، AnyDesk را از سایت رسمی‌اش نصب کن.' },
-        'درسان‌دسک (DorsanDesk)': { name: 'درسان‌دسک', url: 'https://dorsandesk.ir/', line: 'وقتی کارشناس تماس گرفت، درسان‌دسک را از سایت رسمی‌اش نصب کن.' }
+        'AnyDesk': { name: 'AnyDesk', url: 'https://anydesk.com/en/all-platforms', line: K('rsuccess.tool.anydesk') },
+        'درسان‌دسک (DorsanDesk)': { name: K('rsuccess.tool.dorsandesk.name'), key: true, url: 'https://dorsandesk.ir/', line: K('rsuccess.tool.dorsandesk') }
       };
       const toolLine = document.getElementById("remoteSuccessTool");
       const downloads = document.getElementById("remoteSuccessDownloads");
       if (toolLine && downloads) {
         const chosen = REMOTE_APPS[tool];
-        toolLine.textContent = chosen ? chosen.line : 'وقتی کارشناس تماس گرفت، برنامه‌ای را که می‌گوید از سایت رسمی‌اش نصب کن.';
+        toolLine.textContent = chosen ? T(chosen.line) : T('rsuccess.tool.other');
         downloads.innerHTML = (chosen ? [chosen] : Object.values(REMOTE_APPS))
-          .map(a => `<a class="pp-dl" href="${a.url}" target="_blank" rel="noopener noreferrer">دانلود ${a.name}<span class="sr-only"> (در صفحهٔ تازه باز می‌شود)</span></a>`).join('');
+          .map(a => `<a class="pp-dl" href="${a.url}" target="_blank" rel="noopener noreferrer">${mdEscape(T('rsuccess.download', { name: a.key ? T(a.name) : a.name }))}<span class="sr-only"> ${mdEscape(T('link.newtab'))}</span></a>`).join('');
       }
 
       if (handoffEl) {
         const summary = `درخواست پشتیبانی ریموت ${code}%0Aنام: ${encodeURIComponent(clientName)}%0Aموبایل: ${phone}%0Aسیستم: ${encodeURIComponent(osLabel)}%0Aمشکل: ${encodeURIComponent(category)} — ${encodeURIComponent(problem)}%0Aابزار: ${encodeURIComponent(tool)}`;
         let html = "";
         if (SITE_CONTACT.whatsapp) {
-          html += `<a href="https://wa.me/${SITE_CONTACT.whatsapp}?text=${summary}" target="_blank" rel="noopener noreferrer" class="px-3.5 py-2 rounded-full bg-green-500/10 text-green-600 dark:text-green-400 text-[11px] font-bold hover:bg-green-500/20 transition">ارسال همین درخواست در واتساپ</a>`;
+          html += `<a href="https://wa.me/${SITE_CONTACT.whatsapp}?text=${summary}" target="_blank" rel="noopener noreferrer" class="px-3.5 py-2 rounded-full bg-green-500/10 text-green-600 dark:text-green-400 text-[11px] font-bold hover:bg-green-500/20 transition">${mdEscape(T('rsuccess.whatsapp'))}</a>`;
         }
         if (SITE_CONTACT.telegram) {
-          html += `<a href="https://t.me/${SITE_CONTACT.telegram}" target="_blank" rel="noopener noreferrer" class="px-3.5 py-2 rounded-full bg-sky-500/10 text-sky-600 dark:text-sky-400 text-[11px] font-bold hover:bg-sky-500/20 transition">ادامه در تلگرام</a>`;
+          html += `<a href="https://t.me/${SITE_CONTACT.telegram}" target="_blank" rel="noopener noreferrer" class="px-3.5 py-2 rounded-full bg-sky-500/10 text-sky-600 dark:text-sky-400 text-[11px] font-bold hover:bg-sky-500/20 transition">${mdEscape(T('rsuccess.telegram'))}</a>`;
         }
         handoffEl.innerHTML = html;
       }
@@ -3807,7 +4091,7 @@ other: { name: "کار دیگر", type: "توضیح تو" }
       if (successView) successView.classList.remove("hidden");
       if (successView) successView.querySelector('h3')?.focus();   // W1-14: the form is gone, focus moves to the success heading
       playHapticSound("success");
-      showToast("درخواستت ثبت شد ✓");
+      showToast(T('form.toast.sent'));
     }
 
     /* FAQ Accordion Toggle */
@@ -3907,23 +4191,14 @@ other: { name: "کار دیگر", type: "توضیح تو" }
       // Escape key listener
       window.addEventListener("keydown", (e) => {
         if (e.key === "Escape") {
-          // W1-2: the code popup sits over a form; with focus outside the popup, Esc still closes only the popup
-          const codeModal = document.getElementById('phoneCodeModal');
-          if (codeModal && !codeModal.classList.contains('hidden')) return closePhoneCode(false);
-          // QA-3: the legal dialog can sit over a form; Esc closes only the legal dialog
-          const legal = document.getElementById('legalModal');
-          if (legal && !legal.classList.contains('hidden')) return closeLegalModal();
           // W1-15: an open dropdown in the remote form closes first; the form stays
           const openDrop = MODAL_DROPDOWNS.find(k => { const m = document.getElementById(k + '-menu'); return m && !m.classList.contains('hidden'); });
           if (openDrop) { closeModalDropdown(openDrop); document.getElementById(openDrop + '-trigger')?.focus(); return; }
-          closeRemoteModal();
-          closeBookingModal();
-          closeTrackingModal();
-          closeAiSettingsModal();
-          toggleAiDrawer(false);
+          // W2 task 13: only the top layer closes (W1-2 and QA-3: the code popup and the legal window over a form are top layers)
+          const top = layerTop();
+          if (top) return LAYER_CLOSE[top.id]();
           ['cpu', 'ram', 'storage'].forEach(closeCustomDropdown);
           closeMobileMenu();
-          closeWalletModal();
         }
       });
 
@@ -3941,6 +4216,9 @@ other: { name: "کار دیگر", type: "توضیح تو" }
           if (container && !container.contains(e.target)) closeModalDropdown(key);
         });
       });
+      // W2 5.6: the portal links follow the shown language (added last, so the P2/P3 call order before it is unchanged)
+      window.addEventListener('pp:languagechange', onLanguageChange);
+      if (curLang() !== 'fa') onLanguageChange();   // English was applied before this listener existed: render once now
     });
 
     if (legacyGeminiKeyPendingRemoval) {
@@ -3949,6 +4227,59 @@ other: { name: "کار دیگر", type: "توضیح تو" }
           openAiSettingsModal(true);
         }
       }, { once: true });
+    }
+
+    /* W2 5.4: components with lasting interface text re-render only their own labels; user text, answers and the conversation
+       are never touched. Each part is isolated, so one failing part can't stop the others. */
+    function onLanguageChange() {
+      const parts = [renderPortalLinks, renderPresence, renderOfficeNow, renderIntakeHours, updateThemeUI, renderPricing, syncDropLabels,
+        runBottleneckSimulation, () => benchTexts(benchType), heroRelabel, renderAiKeyStatus, updateChecklistProgress,
+        updateBookingServiceCardsUI, updateIntakeCheckboxesState, updateBookVisitChoice,
+        () => stepsShow(stepsIndex),
+        () => { const on = document.querySelector('#faqFilters .pp-filter[aria-pressed="true"]'); if (on) faqFilter(on.dataset.cat); },
+        () => { if (diagStandard) updateDiagnosticReport(); },
+        () => {
+          const b = document.getElementById('aiBtnText'); if (b && !aiRequest.busy) b.textContent = T('ai.btn.label');
+          const v = document.getElementById('aiVisionBtnText'), vb = document.getElementById('aiVisionSubmitBtn');
+          if (v && !(vb && vb.disabled)) { v.innerHTML = poshIcon('camera', 'w-3.5 h-3.5'); v.append(T('ai.photo.btn')); }
+        },
+        () => document.querySelectorAll('.pp-field-error[data-key]').forEach(el => { el.textContent = T(el.dataset.key); }),
+        () => {
+          const badge = document.getElementById('calSelectedDateBadge');
+          if (badge) badge.textContent = bookingDateLabel(selectedBookingDateObj);
+          const grid = document.getElementById('calDaysGrid');
+          if (grid && grid.children.length) renderCalendarDays();
+        },
+        renderCreditUI, () => { if (creditSession) tickChargeSession(); else creditBarIdle(); },
+        () => { const r = document.getElementById('phoneCodeResend'); if (r && !phoneCodeState) r.textContent = T('phonecode.resend'); },
+        () => { const t = document.getElementById('toastBox'); if (t && t.classList.contains('opacity-0')) t.textContent = T('toast.placeholder'); },
+        () => { const b = document.getElementById('aiGeneratedBadge'); const sp = b && b.classList.contains('hidden') && b.querySelector('span:last-child'); if (sp) sp.textContent = T('ai.badge.placeholder'); },
+        bookingSummaryTexts];
+      parts.forEach(f => { try { f(); } catch (e) { console.error('pp:languagechange part failed', e); } });
+    }
+
+    // the session bar's texts while no local session runs (the bar is hidden then; a running session re-renders every second)
+    function creditBarIdle() {
+      const set = (id, text) => { const el = document.getElementById(id); if (el) el.textContent = text; };
+      set('creditSessionClock', fmtDigits('00:00'));
+      set('creditSessionPhase', T('credit.phase.grace'));
+      set('creditSessionFree', T('credit.session.free', { n: '—' }));
+      set('creditSessionBurn', T('credit.session.burn', { cost: fmtNum(0), cap: fmtNum(CREDITS.sessionCapDefault || 0) }));
+      set('creditSessionAlertText', T('credit.alert.low'));
+      set('creditSessionDropBtn', T('credit.btn.drop'));
+      set('creditSessionPauseBtn', T('credit.btn.pause'));
+    }
+    // the booking window's summary (step 3) and success (step 4) texts in the shown language
+    function bookingSummaryTexts() {
+      const set = (id, text) => { const el = document.getElementById(id); if (el) el.textContent = text; };
+      const n = T('booking.count', { n: fmtNum(selectedBookingServiceIds.size) });
+      const when = bookingDateLabel(selectedBookingDateObj);
+      set('bookSummaryTime', when ? T('booking.summary.time', { date: when }) : '');
+      set('bookSummaryServiceCount', n);
+      set('bookSummaryPriceText', T('booking.summary.price'));
+      set('bookSuccessServicesCount', n);
+      set('bookSuccessTime', when ? T('booking.success.time', { date: when }) : '');
+      set('bookSuccessLine', getBookVisitChoice() === 'visit' ? T('booking.success.visit') : T('booking.success.office'));
     }
 
     /* QA-1: former inline handlers with code of their own (CSP without 'unsafe-inline'). */
@@ -3963,7 +4294,7 @@ other: { name: "کار دیگر", type: "توضیح تو" }
       openTrackingModalWithCode(document.getElementById('bookSuccessCode').textContent, lastSubmittedLast4);
     }
     function bookingStep1Next() {
-      if (selectedBookingServiceIds.size) goToBookingStep(2); else showToast('حداقل یک مورد را انتخاب کن.');
+      if (selectedBookingServiceIds.size) goToBookingStep(2); else showToast(T('booking.toast.pickone'));
     }
     function dimLabelWhenUnchecked(input) {
       input.closest('label').classList.toggle('opacity-60', !input.checked);

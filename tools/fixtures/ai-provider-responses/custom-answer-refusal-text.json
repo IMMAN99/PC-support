@@ -1,0 +1,22 @@
+{
+  "provider": "custom",
+  "status": 200,
+  "body": {
+    "id": "chatcmpl-fixture",
+    "object": "chat.completion",
+    "choices": [
+      {
+        "index": 0,
+        "message": {
+          "role": "assistant",
+          "content": "I'm sorry, but I can't help with that request."
+        },
+        "finish_reason": "stop"
+      }
+    ]
+  },
+  "expect": {
+    "kind": "answer"
+  },
+  "basis": "refusal-looking text is shown as given (answer), never safety"
+}
