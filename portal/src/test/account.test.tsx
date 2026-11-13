@@ -268,6 +268,8 @@ describe("account page", () => {
 
   it("error texts for the account endpoints", () => {
     for (const code of ["PROFILE_NOT_FOUND", "FIELD_NOT_EDITABLE", "INVALID_ON_SITE"]) expect(errorText(code)).not.toBe(errorText("NO_SUCH_CODE"));
+    expect(errorText("OPEN_REQUEST_LIMIT", 429)).toBe("هم‌زمان حداکثر ۳ درخواست باز می‌توانی داشته باشی؛ بعد از پایان یکی از آن‌ها دوباره امتحان کن.");
+    expect(errorText("DAILY_REQUEST_LIMIT", 429)).toBe("در ۲۴ ساعت گذشته به حداکثر تعداد درخواست رسیده‌ای؛ فردا دوباره امتحان کن.");
     expect(errorText("INVALID_PASSWORD")).toBe("رمز فعلی درست نیست.");
     expect(errorText("CUSTOMER_EMAIL_FIXED")).toBe("ایمیل حساب مشتری عوض نمی‌شود.");
     expect(errorText("USERNAME_TOO_SHORT")).toBe(errorText("INVALID_USERNAME"));

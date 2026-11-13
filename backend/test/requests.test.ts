@@ -70,6 +70,31 @@ describe("customer requests and queue", () => {
     assert.equal((await post(c, "bad key!")).status, 400);
   });
 
+  it("a customer may hold 3 open requests; closing one makes room (SEC-04)", async () => {
+    const c = await customerAgent(app);
+    for (let i = 0; i < 3; i++) await createRequest(app, {}, c);
+    const over = await c.agent.post("/api/requests").set("Origin", ORIGIN).send(REMOTE_REQUEST);
+    assert.equal(over.status, 429);
+    assert.equal(over.body.message, "OPEN_REQUEST_LIMIT");
+    assert.equal(await prisma.serviceRequest.count({ where: { customerId: c.userId } }), 3);
+    assert.equal((await customerAgent(app).then((o) => o.agent.post("/api/requests").set("Origin", ORIGIN).send(REMOTE_REQUEST))).status, 201); // per customer
+    await prisma.serviceRequest.updateMany({ where: { customerId: c.userId }, data: { status: "cancelled" } });
+    await createRequest(app, {}, c);
+  });
+
+  it("a customer may file 10 requests per rolling 24 hours, closed ones included (SEC-04)", async () => {
+    const c = await customerAgent(app);
+    for (let i = 0; i < 10; i++) {
+      await createRequest(app, {}, c);
+      await prisma.serviceRequest.updateMany({ where: { customerId: c.userId }, data: { status: "cancelled" } });
+    }
+    const over = await c.agent.post("/api/requests").set("Origin", ORIGIN).send(REMOTE_REQUEST);
+    assert.equal(over.status, 429);
+    assert.equal(over.body.message, "DAILY_REQUEST_LIMIT");
+    await prisma.serviceRequest.updateMany({ where: { customerId: c.userId }, data: { createdAt: new Date(Date.now() - 25 * 3600_000) } });
+    await createRequest(app, {}, c);
+  });
+
   it("the request uses the signed-in number, not the typed one", async () => {
     const c = await customerAgent(app);
     const r = await createRequest(app, { phone: "09120000000" }, c);

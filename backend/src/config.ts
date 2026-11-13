@@ -24,6 +24,9 @@ export const config = {
   customerCodesPerIpPerHour: 10,
   customerCodeGapSeconds: 60, // owner decision 2026-11-14 (SEC-02): minimum wait between codes to one number
   customerCodesPerNumberPerDay: 10, // owner decision 2026-11-14 (SEC-02), rolling 24 hours
+  // Customer requests (SEC-04, owner decision 2026-11-14): open at once, and new ones per rolling 24 hours.
+  customerOpenRequestsMax: 3,
+  customerRequestsPerDay: 10,
   // Local addresses of the public site and the portal (plan §4).
   portalUrl: process.env.PORTAL_URL ?? "http://127.0.0.1:5173",
   // Online: the real website and portal addresses (TRUSTED_ORIGINS, comma-separated).
