@@ -4468,22 +4468,31 @@ async def main():
         WRONG_LANG = "Your laptop is probably not charging because the adapter or the battery is worn out. Try another charger first, then check the battery health."
         REFUSED_TOAST = "جواب سرویس هوش مصنوعی قابل استفاده نبود؛ راهنمای داخلی جواب داد."
 
+        SAFETY_FA = "این پاسخ به دلایل ایمنی نمایش داده نشد"   # fa ai.safety.text, the start of it
+
         async def ai2_12():
             c, pw = await w_page({"phone": "09121234567", "name": ""})
             await pw.evaluate(AI_FAKE)
             r = {}
             for k, reply in (("lang", WRONG_LANG), ("secret", "برای بررسی، رمز ویندوزت را بفرست تا کمکت کنم.")):
-                await pw.evaluate("t => { __ai.reply = __ok(t); __set('openai', 'K'); __toasts.length = 0; }", reply)
+                await pw.evaluate("t => { __ai.reply = __ok(t); __set('openai', 'K'); __toasts.length = 0; __ai.calls.length = 0; }", reply)
                 m = await pw.evaluate(MAIN_ASK, "لپ‌تاپم شارژ نمیشه")
+                n_main = await pw.evaluate("__ai.calls.length")
+                await pw.evaluate("__ai.calls.length = 0")
                 d = await pw.evaluate(DRAWER_ASK, "لپ‌تاپم شارژ نمیشه")
+                n_drawer = await pw.evaluate("__ai.calls.length")
                 r[k] = {"main": m["badge"], "mainText": m["text"][:40], "drawer": LOCAL_LABEL in d["text"], "leak": reply[:30] in m["text"] + d["text"],
-                        "toast": await pw.evaluate("__toasts.slice()"), "status": await pw.evaluate("__status()")}
+                        "safety": SAFETY_FA in m["text"] and SAFETY_FA in d["text"], "local": LOCAL_LABEL in m["text"] + d["text"],
+                        "calls": [n_main, n_drawer], "toast": await pw.evaluate("__toasts.slice()"), "status": await pw.evaluate("__status()")}
             title = await pw.evaluate(f"({KB_TITLE})('hw.charging', 'fa')")
             await c.close()
-            ok_ = all(v["main"] == LOCAL_LABEL and title in v["mainText"] and v["drawer"] and not v["leak"] and REFUSED_TOAST in v["toast"]
-                      and v["status"] == "کلید فعال است: OpenAI (تا بستن صفحه)" for v in r.values())
-            return ok_, f"{r}"
-        await b_check("AI2-12  جواب سرویس هوش مصنوعی به زبان اشتباه یا با درخواست رمز نشان داده نمی‌شود؛ راهنمای داخلی با برچسب خودش جواب می‌دهد و کلید «فعال» می‌ماند", ai2_12)
+            key_ok = all(v["status"] == "کلید فعال است: OpenAI (تا بستن صفحه)" for v in r.values())
+            # wrong language: the guide answers (as before). secret (W2 6.3, task 20): the safety message, no guide answer, one request per question, no leak
+            lang_ok = r["lang"]["main"] == LOCAL_LABEL and title in r["lang"]["mainText"] and r["lang"]["drawer"] and not r["lang"]["leak"] and REFUSED_TOAST in r["lang"]["toast"]
+            sec = r["secret"]
+            secret_ok = sec["safety"] and not sec["local"] and not sec["leak"] and sec["calls"] == [1, 1]
+            return lang_ok and secret_ok and key_ok, f"{r}"
+        await b_check("AI2-12  جواب سرویس هوش مصنوعی به زبان اشتباه نشان داده نمی‌شود و راهنمای داخلی با برچسب خودش جواب می‌دهد؛ جواب با درخواست رمز هم نشان داده نمی‌شود و فقط پیام ایمنی می‌آید؛ کلید «فعال» می‌ماند", ai2_12)
 
         async def ai2_13():
             c, pw = await w_page({"phone": "09121234567", "name": ""})
