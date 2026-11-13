@@ -5296,14 +5296,16 @@ def prod_error_pages(ctx):
     Caddy chooses the page (deploy/Caddyfile handle_errors, checked below); the test server answers the same files with those codes."""
     out = []
     caddy = (ROOT / "deploy/Caddyfile").read_text(encoding="utf-8")
-    for tid, path, status, name, fa, en in (("PROD-ERROR-404", "/__w2_404", 404, "404.html", "این صفحه پیدا نشد", "This page was not found"),
-                                            ("PROD-ERROR-50x", "/__w2_503", 503, "50x.html", "سایت الان در دسترس نیست", "The site is not available right now")):
+    for tid, path, status, phrase, name, fa, en in (("PROD-ERROR-404", "/__w2_404", 404, "Not Found", "404.html", "این صفحه پیدا نشد", "This page was not found"),
+                                            ("PROD-ERROR-50x", "/__w2_503", 503, "Service Unavailable", "50x.html", "سایت الان در دسترس نیست", "The site is not available right now")):
         c = None
         try:
             f = ctx.site.root / name
             body = (f if f.exists() else ROOT / "assets/pages" / name).read_bytes()
             ctx.site.inject[path] = (status, body, "text/html; charset=utf-8", tid)
             Health.expect(tid, "http", f"{status} {ctx.site.origin}{path}", "", f"{tid}: the {name} page's own status code (classification (e))")
+            Health.expect(tid, "console_error", f"Failed to load resource: the server responded with a status of {status} ({phrase})", path.lstrip("/"),
+                          f"{tid}: the browser's own log line for the {name} page's status code (classification (e))")
             c, page, health = ctx.page(375, 800, test_id=tid)
             resp = page.goto(ctx.site.origin + path, wait_until="load")
             rep = health.finish(required=())
