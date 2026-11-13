@@ -772,6 +772,26 @@ test('boot English visit end to end: records, takeover, accepted registration, a
   assert.deepEqual(noise(p.of), { warn: [], error: [] });
 });
 
+test('task 24: i18n.js as a body script (everything above it is parsed) applies English without waiting for DOMContentLoaded', async () => {
+  const p = loadI18n({ search: '?lang=en', readyState: 'loading', build: page, run: false });
+  const [el] = p.head.children;
+  p.document.currentScript = el; p.I().register('en', EN); p.document.currentScript = null;
+  el.onload();
+  const tag = p.body.appendChild(new El('script')); tag.parentNode = p.body; p.document.body = p.body;
+  p.document.currentScript = tag; p.run(); p.document.currentScript = null;
+  await flush();
+  assert.equal(p.document.readyState, 'loading', 'the page is still loading');
+  assert.equal(p.I().shown(), 'en');
+  assert.equal(p.els[0].textContent, 'Title');
+  assert.ok(!p.document.documentElement.classList.contains('i18n-pending'));
+  // a head-placed i18n.js (currentScript in <head>) still waits for the DOM
+  const q = loadI18n({ search: '?lang=en', readyState: 'loading', build: page, run: false });
+  q.head.children[0].onload();
+  q.document.currentScript = q.head.children[0]; q.run(); q.document.currentScript = null;
+  await flush();
+  assert.equal(q.I().shown(), 'fa');
+});
+
 test('L-13 en.js before i18n.js, and I-12: with no engine the stub only queues; the boot timer shows Persian', async () => {
   const p = boot({ search: '?lang=en', readyState: 'loading' });
   const [el] = p.head.children;

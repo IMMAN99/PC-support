@@ -113,7 +113,7 @@
         };
         var waiters = [];
         var kick = function () {   // DOM ready and the engine attached: the loader may apply
-          if (d.readyState === 'loading' || !B.hooks.apply) return;
+          if ((d.readyState === 'loading' && !B.parsed) || !B.hooks.apply) return;   // task 24: B.parsed = i18n.js ran as a body script
           var x = waiters; waiters = [];
           for (var i = 0; i < x.length; i++) x[i]();
         };
@@ -2429,10 +2429,11 @@
     </div>
   </div>
 
+  <!-- task 24: i18n.js runs first, so English shows as soon as it and en.js are in (all page content is above this line) -->
+  <script src="assets/js/site/i18n.js"></script>
   <script src="assets/js/ai/guide-knowledge.js"></script>
   <script src="assets/js/ai/local-guide.js"></script>
   <script src="assets/js/site/actions.js"></script>
-  <script src="assets/js/site/i18n.js"></script>
   <script src="assets/i18n/fa.js"></script>
   <script src="assets/js/site/consent.js"></script>
   <script src="assets/js/ai/provider-response.js"></script>

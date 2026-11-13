@@ -221,6 +221,9 @@
     b.hooks.apply = function (table) { tables.en = table; hideNotice(); apply('en'); };
     b.hooks.fallback = function () { if (shownLang !== 'fa') apply('fa'); showNotice(); };
     boot = b;
+    // task 24: a body script is run when everything above it is parsed (the page ends with scripts only), so English need not wait for DOMContentLoaded
+    var cs = document.currentScript;
+    if (cs && cs.parentNode === document.body) b.parsed = true;
     b.kick();
     return b;
   }
