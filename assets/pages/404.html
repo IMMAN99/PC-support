@@ -21,6 +21,7 @@
         font-weight: 800; font-size: 15px; text-decoration: none; }
     .primary { background: var(--orange); color: var(--orange-ink); }
     .ghost { border: 1px solid var(--line); color: var(--ink); }
+    .en { direction: ltr; margin-top: 24px; padding-top: 24px; border-top: 1px solid var(--line); }
     a:focus-visible { outline: 3px solid var(--orange); outline-offset: 2px; }
   </style>
 </head>
@@ -32,6 +33,15 @@
     <div class="actions">
       <a class="primary" href="/">رفتن به صفحهٔ اصلی</a>
       <a class="ghost" href="/#remote-support">پشتیبانی ریموت</a>
+    </div>
+    <div class="en" lang="en" dir="ltr">
+      <p class="code">Error 404</p>
+      <h2 style="font-size:20px;margin:4px 0 8px">This page was not found</h2>
+      <p>Is the address right? The page may have moved. From the home page you can check your computer problem or follow up on your request.</p>
+      <div class="actions">
+        <a class="primary" href="/?lang=en">Go to the home page</a>
+        <a class="ghost" href="/?lang=en#remote-support">Remote support</a>
+      </div>
     </div>
   </main>
 </body>

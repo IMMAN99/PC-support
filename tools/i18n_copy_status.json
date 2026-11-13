@@ -912,7 +912,10 @@
     "ai.safety.text": "draft",
     "ai.safety.title": "draft",
     "ai.toast.offline": "draft",
-    "aisettings.custom.help": "draft"
+    "aisettings.custom.help": "draft",
+    "noscript.en": "draft",
+    "error.404.en": "draft",
+    "error.50x.en": "draft"
   },
   "fa_changes": {
     "hero.title.line1": {
@@ -1250,6 +1253,12 @@
       "to": "این پاسخ به دلایل ایمنی نمایش داده نشد. برای کمک می‌توانی تماس بگیری یا پشتیبانی از راه دور بخواهی.",
       "status": "approved",
       "note": "Task 20: safety message; Persian approved by owner 2026-11-13."
+    },
+    "noscript.fa": {
+      "from": null,
+      "to": "جاوااسکریپت مرورگرت خاموش است و بخش‌هایی از سایت، مثل فرم‌ها و راهنمای رایانه، کار نمی‌کنند. برای کمک مستقیم، شنبه تا چهارشنبه ساعت ۱۰ تا ۱۷ با",
+      "status": "draft",
+      "note": "Task 21: <noscript> notice (Persian and English are new draft copy; the English lines of the 404 and 50x pages are listed as error.404.en and error.50x.en; the Persian error pages are unchanged)."
     }
   }
 }
