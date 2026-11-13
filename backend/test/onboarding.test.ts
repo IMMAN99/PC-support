@@ -3,7 +3,7 @@ import { after, before, beforeEach, describe, it } from "node:test";
 import assert from "node:assert/strict";
 import type { INestApplication } from "@nestjs/common";
 import { MOVES } from "../src/applications/transitions.js";
-import { adminWithTotp, completeDraft, fixture, makeApp, ORIGIN, prisma, request, resetAll, signUpTechnician,
+import { adminWithTotp, completeDraft, customerAgent, fixture, lastOutbox, makeApp, ORIGIN, prisma, request, resetAll, signUpTechnician,
   submittedTechnician, verifyContact, type Agent } from "./helpers.js";
 
 describe("technician onboarding", () => {
@@ -16,7 +16,7 @@ describe("technician onboarding", () => {
   it("sign-up needs both policies accepted; public Better Auth sign-up is refused", async () => {
     const http = request(app.getHttpServer());
     const noConsent = await http.post("/api/technicians/sign-up").set("Origin", ORIGIN)
-      .send({ name: "آزمایش", email: "t0@example.test", password: "correct-horse-battery-staple", acceptTerms: true });
+      .send({ name: "آزمایش", email: "t0@example.test", username: "t0_user", password: "correct-horse-battery-staple", acceptTerms: true });
     assert.equal(noConsent.status, 400);
     const direct = await http.post("/api/auth/sign-up/email").set("Origin", ORIGIN)
       .send({ name: "x", email: "t1@example.test", password: "correct-horse-battery-staple" });
@@ -36,6 +36,20 @@ describe("technician onboarding", () => {
     assert.equal(me.body.status, "draft");
     assert.equal(me.body.contact.phoneNumberVerified, true);
     assert.equal(me.body.contact.emailVerified, true);
+  });
+
+  it("onboarding: verifying a mobile another account owns answers MOBILE_TAKEN (with the right code) and stays unverified", async () => {
+    const c = await customerAgent(app);
+    const agent = await signUpTechnician(app, "t2b@example.test");
+    assert.equal((await agent.post("/api/auth/phone-number/send-otp").set("Origin", ORIGIN).send({ phoneNumber: c.phone })).status, 200);
+    const code = (await lastOutbox(c.phone, "sms")).body;
+    const res = await agent.post("/api/auth/phone-number/verify").set("Origin", ORIGIN).send({ phoneNumber: c.phone, code, updatePhoneNumber: true });
+    assert.equal(res.status, 400);
+    assert.equal(res.body.code, "MOBILE_TAKEN");
+    assert.equal((await agent.get("/api/applications/me")).body.contact.phoneNumberVerified, false);
+    const user = await prisma.user.findUniqueOrThrow({ where: { email: "t2b@example.test" } });
+    const audit = await prisma.auditLog.findFirstOrThrow({ where: { action: "account.mobile_conflict", actorId: user.id } });
+    assert.deepEqual(audit.details, { phoneNumber: c.phone, ownerId: c.userId });
   });
 
   it("phone OTP: wrong code refused; phone password login and reset are disabled; signed-in verify needs updatePhoneNumber", async () => {

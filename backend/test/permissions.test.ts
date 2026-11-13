@@ -33,12 +33,35 @@ const MATRIX: Record<string, Record<Persona, number>> = {
   "POST /api/applications/me/withdraw":                  row(401, 409, 409, 403, 403),
   "POST /api/applications/me/reapply":                   row(401, 409, 409, 403, 403),
   "GET /api/technician/dashboard":                       row(401, 403, 200, 403, 403),
+  "GET /api/technician/account":                         row(401, 403, 200, 403, 403),
+  "PUT /api/technician/profile":                         row(401, 403, 400, 403, 403),
+  "GET /api/technician/change-requests":                 row(401, 200, 200, 403, 403), // name requests are open to applicants
+  "POST /api/technician/change-requests":                row(401, 400, 400, 403, 403),
+  "POST /api/technician/change-requests/:id/withdraw":   row(401, 404, 404, 403, 403),
   "GET /api/admin/audit":                                ADMIN_ONLY(200),
+  "GET /api/admin/search-stats":                         ADMIN_ONLY(200),
   "GET /api/dev/outbox":                                 ADMIN_ONLY(200),
   "GET /api/dev/outbox/mine":                            row(401, 200, 200, 200, 200),
   "GET /api/admin/applications":                         ADMIN_ONLY(200),
   "GET /api/admin/applications/:id":                     ADMIN_ONLY(404),
+  "POST /api/admin/applications/search":                 ADMIN_ONLY(200),
+  "POST /api/admin/people/search":                       ADMIN_ONLY(200),
+  "POST /api/admin/audit/search":                        ADMIN_ONLY(200),
   "GET /api/admin/documents/:id":                        ADMIN_ONLY(404),
+  "GET /api/technician/leave":                           row(401, 403, 200, 403, 403),
+  "POST /api/technician/leave":                          row(401, 403, 400, 403, 403), // the probe body has no hours
+  "POST /api/technician/leave/:id/cancel":               row(401, 403, 404, 403, 403),
+  "POST /api/technician/leave/:id/end-request":         row(401, 403, 404, 403, 403),
+  "GET /api/admin/leave":                                ADMIN_ONLY(200),
+  "POST /api/admin/leave/:id/approve":                   ADMIN_ONLY(404),
+  "POST /api/admin/leave/:id/reject":                    ADMIN_ONLY(400), // the probe body has no reason
+  "POST /api/admin/leave/:id/end/approve":               ADMIN_ONLY(404),
+  "POST /api/admin/leave/:id/end/reject":                ADMIN_ONLY(400), // the probe body has no reason
+  "GET /api/admin/change-requests":                      ADMIN_ONLY(200),
+  "GET /api/admin/change-requests/:id":                  ADMIN_ONLY(404),
+  "GET /api/admin/change-requests/:id/file":             ADMIN_ONLY(404),
+  "POST /api/admin/change-requests/:id/approve":         ADMIN_ONLY(404),
+  "POST /api/admin/change-requests/:id/reject":          ADMIN_ONLY(400), // the probe body has no reason
   "POST /api/admin/applications/:id/open":               ADMIN_ONLY(404),
   "POST /api/admin/applications/:id/approve":            ADMIN_ONLY(404),
   "POST /api/admin/applications/:id/reject":             ADMIN_ONLY(400),
@@ -74,16 +97,25 @@ const MATRIX: Record<string, Record<Persona, number>> = {
   "POST /api/customer/requests/:code/notes":               row(401, 403, 403, 403, 403),
   "POST /api/customer/requests/:code/cancel":              row(401, 403, 403, 403, 403),
   "GET /api/admin/requests":                             ADMIN_ONLY(200),
+  "POST /api/admin/requests/search":                     ADMIN_ONLY(200),
   "GET /api/admin/technicians":                          ADMIN_ONLY(200),
   "POST /api/admin/requests/:id/assign":                 ADMIN_ONLY(400),
   "POST /api/admin/requests/:id/unassign":               ADMIN_ONLY(404),
   "POST /api/admin/requests/:id/cancel":                 ADMIN_ONLY(404),
 };
 
-/** Better Auth's own admin endpoints (outside Nest guards) follow the same rules. */
+/** Better Auth's own endpoints (outside Nest guards) follow the same rules. */
 const AUTH_ADMIN: Record<string, Record<Persona, number>> = {
   "GET /api/auth/admin/list-users":        row(401, 403, 403, 403, 200),
   "POST /api/auth/admin/impersonate-user": row(403, 403, 403, 403, 403),
+  // Only username/displayUsername pass; any other field is refused (T-2: name only by change request).
+  "POST /api/auth/update-user":            row(403, 403, 403, 403, 403),
+  "POST /api/auth/admin/update-user":      row(403, 403, 403, 403, 403),
+  // Account changes (signed-in only, see account.test.ts): Better Auth checks the body before the session, and the
+  // matrix body has no newEmail/otp/password, so everyone gets 400 here.
+  "POST /api/auth/email-otp/request-email-change": row(400, 400, 400, 400, 400),
+  "POST /api/auth/email-otp/change-email":         row(400, 400, 400, 400, 400),
+  "POST /api/auth/change-password":                row(400, 400, 400, 400, 400),
 };
 
 describe("permission matrix", () => {

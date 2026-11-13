@@ -12,6 +12,8 @@ interface Detail {
   createdAt: string; assignee: { id: string; name: string } | null;
   events: { id: string; fromStatus: string | null; toStatus: string; note: string | null; createdAt: string; byCustomer?: boolean }[];
   customerDevices?: { id: string; label: string; os: string | null; tool: string; remoteId: string | null }[];
+  /** Admins only: the customer's username as typed. */
+  customerUsername?: string | null;
 }
 
 /** Request detail for the assignee (role "technician") or an admin. The server checks both cases. */
@@ -65,6 +67,7 @@ export function RequestDetail({ role }: { role: "technician" | "admin" }) {
         <section className="card">
           <h2>مشتری</h2>
           <p>{d.customerName ?? "—"}</p>
+          {role === "admin" && d.customerUsername && <p className="small">نام کاربری: <span dir="ltr">{d.customerUsername}</span></p>}
           {d.customerPhone && <p><a href={`tel:${d.customerPhone}`} className="mono">{d.customerPhone}</a></p>}
           {d.contactMethod && <p className="small">روش تماس دلخواه: {CONTACT[d.contactMethod]}</p>}
           {d.address && <p className="small">نشانی: {d.address}</p>}

@@ -3,6 +3,7 @@ import { NestFactory } from "@nestjs/core";
 import { AppModule } from "./app.module.js";
 import { config, productionProblems } from "./config.js";
 import { setupApp } from "./setup-app.js";
+import { trigramLocaleProblem } from "./search/locale.js";
 import { eraseInactiveCustomers, eraseOldRequests, runRetention } from "./retention/retention.js";
 
 async function bootstrap() {
@@ -13,6 +14,14 @@ async function bootstrap() {
       console.error("Refusing to start in production:\n- " + problems.join("\n- "));
       process.exit(1);
     }
+  }
+  // Part S §5: Persian search needs a database locale that makes trigrams from Persian letters.
+  const trgm = await trigramLocaleProblem();
+  if (trgm) {
+    if (!config.isDev) {
+      console.error("Refusing to start in production:\n- " + trgm);
+      process.exit(1);
+    } else console.warn(trgm);
   }
   // bodyParser off: Better Auth reads the raw body; the auth module re-adds parsers for other routes.
   const app = await NestFactory.create(AppModule, { bodyParser: false });

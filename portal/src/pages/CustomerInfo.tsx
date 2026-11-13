@@ -12,18 +12,21 @@ const EMPTY_DEVICE = { label: "", os: "", tool: "anydesk", remoteId: "" };
 
 /** Name, contact method, address; devices (add, edit, delete); deleting the account (spec §7). */
 export function CustomerInfo() {
-  const { refresh } = useSession();
+  const { me, refresh } = useSession();
   const navigate = useNavigate();
   const [p, setP] = useState<Profile | null>(null);
   const [loadError, setLoadError] = useState<unknown>(null);
   const [form, setForm] = useState({ name: "", contactMethod: "", address: "" });
   const [saved, setSaved] = useState(false);
+  const [username, setUsername] = useState(me?.displayUsername ?? "");
+  const [usernameSaved, setUsernameSaved] = useState(false);
   const [devices, setDevices] = useState<Device[]>([]);
   const [dev, setDev] = useState(EMPTY_DEVICE);
   const [editing, setEditing] = useState<string | null>(null);
   const profileAct = useAction();
   const deviceAct = useAction();
   const deleteAct = useAction();
+  const usernameAct = useAction();
   useEffect(() => {
     api<Profile>("/api/customer/me").then((x) => {
       setP(x); setDevices(x.devices);
@@ -40,6 +43,15 @@ export function CustomerInfo() {
     await profileAct.run(async () => {
       await api("/api/customer/me", { method: "PATCH", json: { name: form.name.trim(), contactMethod: form.contactMethod || undefined, address: form.address.trim() } });
       setSaved(true);
+    });
+  }
+  async function saveUsername(e: FormEvent) {
+    e.preventDefault();
+    setUsernameSaved(false);
+    await usernameAct.run(async () => {
+      await api("/api/auth/update-user", { method: "POST", json: { username: username.trim() } });
+      await refresh();
+      setUsernameSaved(true);
     });
   }
   async function saveDevice(e: FormEvent) {
@@ -81,6 +93,14 @@ export function CustomerInfo() {
         <ErrorNote error={profileAct.error} />
         {saved && <div className="note ok" role="status">ذخیره شد.</div>}
         <button className="btn-primary" disabled={profileAct.busy}>ذخیره</button>
+      </form>
+
+      <form className="card" onSubmit={saveUsername}>
+        <label className="field"><span>نام کاربری</span>
+          <input type="text" dir="ltr" required minLength={3} maxLength={30} value={username} onChange={(e) => setUsername(e.target.value)} /></label>
+        <ErrorNote error={usernameAct.error} />
+        {usernameSaved && <div className="note ok" role="status">ذخیره شد.</div>}
+        <button className="btn-primary" disabled={usernameAct.busy}>ذخیرهٔ نام کاربری</button>
       </form>
 
       <section className="card">

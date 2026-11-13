@@ -213,6 +213,15 @@ describe("customer panel API", () => {
     assert.equal(det.body.customerDevices[0].remoteId, "123 456 789");
   });
 
+  it("admin detail shows the customer's username; the technician's does not", async () => {
+    const c = await customerAgent(app);
+    assert.equal((await post(c, "/api/auth/update-user", { username: "Cust_Name" })).status, 200);
+    const r = await createRequest(app, {}, c);
+    assert.equal((await admin.get(`/api/requests/${r.id}`)).body.customerUsername, "Cust_Name");
+    await assign(r.id);
+    assert.equal((await tech.get(`/api/requests/${r.id}`)).body.customerUsername, undefined);
+  });
+
   it("delete account: sessions, profile and devices go; requests stay unlinked", async () => {
     const c = await customerAgent(app);
     await post(c, "/api/customer/devices", device);

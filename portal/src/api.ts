@@ -39,3 +39,12 @@ export function faDate(iso: string | null | undefined): string {
   if (!iso) return "—";
   return new Date(iso).toLocaleString("fa-IR", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Tehran" });
 }
+
+/** When a leave really ends: the approved early end, else start + hours (mirrors the server's endOf). */
+export function leaveEndMs(l: { startsAt: string; hours: number; endedAt: string | null }): number {
+  return l.endedAt ? new Date(l.endedAt).getTime() : new Date(l.startsAt).getTime() + l.hours * 3_600_000;
+}
+
+export function faTime(iso: string): string {
+  return new Date(iso).toLocaleTimeString("fa-IR", { hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZone: "Asia/Tehran" });
+}

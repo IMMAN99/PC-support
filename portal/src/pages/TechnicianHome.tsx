@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link, Navigate, useNavigate } from "react-router";
-import { api, ApiError, faDate } from "../api";
+import { api, ApiError, faDate, faTime } from "../api";
 import { APPOINTMENT, REQUEST_STATUS, REQUEST_TOOL, REQUEST_TYPE, SAMPLE_LABEL } from "../fa";
 import { ErrorNote, useAction } from "../components/ui";
+import { Highlight } from "../search/Highlight";
+import { useLocalSearch } from "../search/useLocalSearch";
 
 interface Summary { id: string; code: string; type: string; category: string; os: string | null; tool: string | null; description: string;
   createdAt: string; isSample: boolean; escalationNote: string | null }
@@ -12,24 +14,35 @@ interface Queue { isSenior: boolean; waiting: Summary[]; escalated: Summary[]; m
 /** A-06/A-22: available/away switch; while available, a heartbeat every 30 s keeps the site badge counting this technician. */
 function Availability() {
   const [available, setAvailable] = useState<boolean | null>(null);
+  const [leaveUntil, setLeaveUntil] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);
+  const loadMe = useCallback(() => api<{ available: boolean; onLeaveUntil?: string | null }>("/api/presence/me")
+    .then((r) => { setAvailable(r.available); setLeaveUntil(r.onLeaveUntil ?? null); }).catch(() => setFailed(true)), []);
   const send = useCallback((value: boolean) => api<{ available: boolean }>("/api/presence/heartbeat", { method: "POST", json: { available: value } })
-    .then((r) => { setAvailable(r.available); setFailed(false); }).catch(() => setFailed(true)), []);
-  useEffect(() => { void api<{ available: boolean }>("/api/presence/me").then((r) => setAvailable(r.available)).catch(() => setFailed(true)); }, []);
+    .then((r) => { setAvailable(r.available); setFailed(false); })
+    .catch((e) => { if (e instanceof ApiError && e.code === "ON_LEAVE") { setFailed(false); void loadMe(); } else setFailed(true); }), [loadMe]);
+  useEffect(() => { void loadMe(); }, [loadMe]);
   useEffect(() => {
     if (!available) return;
     const t = setInterval(() => void send(true), 30_000);
     return () => clearInterval(t);
   }, [available, send]);
+  // The leave ends on its own: re-read presence a second after it does, so the switch comes back without a reload.
+  useEffect(() => {
+    if (!leaveUntil) return;
+    const t = setTimeout(() => void loadMe(), Math.max(0, new Date(leaveUntil).getTime() - Date.now()) + 1000);
+    return () => clearTimeout(t);
+  }, [leaveUntil, loadMe]);
   if (available === null && !failed) return null;
   return (
     <section className="switch-card" data-on={!!available} aria-live="polite">
       <div>
-        <p>{available ? "در دسترس هستی؛ روی سایت جزو کارشناس‌های آنلاین شمرده می‌شوی." : "در دسترس نیستی؛ روی سایت شمرده نمی‌شوی."}</p>
+        <p>{leaveUntil ? `تا ${faTime(leaveUntil)} در مرخصی هستی؛ روی سایت شمرده نمی‌شوی.`
+          : available ? "در دسترس هستی؛ روی سایت جزو کارشناس‌های آنلاین شمرده می‌شوی." : "در دسترس نیستی؛ روی سایت شمرده نمی‌شوی."}</p>
         {failed && <p className="small">ارتباط با سرور برقرار نشد؛ وضعیتت ممکن است به‌روز نباشد.</p>}
         {available && <p className="small">تا وقتی این صفحه باز است وضعیتت هر ۳۰ ثانیه تأیید می‌شود. اگر صفحه بسته شود، بعد از ۲ دقیقه دیگر آنلاین شمرده نمی‌شوی.</p>}
       </div>
-      <button type="button" role="switch" className="switch" aria-checked={!!available} onClick={() => void send(!available)}>در دسترس هستم</button>
+      <button type="button" role="switch" className="switch" aria-checked={!!available} disabled={!!leaveUntil} onClick={() => void send(!available)}>در دسترس هستم</button>
     </section>
   );
 }
@@ -42,6 +55,9 @@ export function TechnicianHome() {
   const [blocked, setBlocked] = useState(false);
   const [tab, setTab] = useState<"waiting" | "escalated">("waiting");
   const act = useAction();
+  const shown = q && (tab === "waiting" ? q.waiting : q.escalated);
+  const { box, filtered, words } = useLocalSearch(shown, (r) => [r.code, REQUEST_TYPE[r.type], r.category, r.description, r.escalationNote, r.os, r.tool && REQUEST_TOOL[r.tool],
+    r.isSample && SAMPLE_LABEL].filter(Boolean).join(" "));
   const load = useCallback(() => api<Queue>("/api/queue").then(setQ).catch((e) => { if (e instanceof ApiError && e.status === 403) setBlocked(true); }), []);
   useEffect(() => {
     void load();
@@ -50,7 +66,7 @@ export function TechnicianHome() {
   }, [load]);
   if (blocked) return <Navigate to="/apply" replace />;
   if (!q) return <main><p className="muted">در حال بارگذاری…</p></main>;
-  const list = tab === "waiting" ? q.waiting : q.escalated;
+  const list = shown!;
   const claim = (id: string) => act.run(async () => { await api(`/api/queue/${id}/claim`, { method: "POST", json: {} }); navigate(`/technician/requests/${id}`); });
 
   return (
@@ -69,15 +85,16 @@ export function TechnicianHome() {
         <button type="button" role="tab" aria-selected={tab === "escalated"} onClick={() => setTab("escalated")}>ارجاع‌شده‌ها ({q.escalated.length})</button>
       </div>}
       <ErrorNote error={act.error} />
-      {list.length === 0 ? <p className="muted">درخواستی در صف نیست.</p> : list.map((r) => (
+      {list.length > 0 && box}
+      {list.length === 0 ? <p className="muted">درخواستی در صف نیست.</p> : filtered.map((r) => (
         <section className="card" key={r.id}>
           <div className="spread">
-            <h3><span className="mono">{r.code}</span> · {REQUEST_TYPE[r.type]} · {r.category}</h3>
+            <h3><span className="mono"><Highlight text={r.code} words={words} /></span> · <Highlight text={REQUEST_TYPE[r.type] ?? ""} words={words} /> · <Highlight text={r.category} words={words} /></h3>
             <span className="row">{r.isSample && <span className="badge warn">{SAMPLE_LABEL}</span>}<span className={`badge ${minutes(r.createdAt) >= 15 ? "bad" : ""}`}>{minutes(r.createdAt)} دقیقه</span></span>
           </div>
-          <p>{r.description || "—"}</p>
-          {r.escalationNote && <p className="small">ارجاع: {r.escalationNote}</p>}
-          <p className="muted small">{[r.os, r.tool && REQUEST_TOOL[r.tool]].filter(Boolean).join(" · ")}</p>
+          <p>{r.description ? <Highlight text={r.description} words={words} /> : "—"}</p>
+          {r.escalationNote && <p className="small">ارجاع: <Highlight text={r.escalationNote} words={words} /></p>}
+          <p className="muted small"><Highlight text={[r.os, r.tool && REQUEST_TOOL[r.tool]].filter(Boolean).join(" · ")} words={words} /></p>
           <button type="button" className="btn-primary" disabled={act.busy || !!q.mine} onClick={() => void claim(r.id)}>برداشتن</button>
         </section>
       ))}

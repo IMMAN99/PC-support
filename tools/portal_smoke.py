@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Portal + site smoke test (S3–S5, B): sign-up → verify → application → submit → admin TOTP → approve →
-available → website badge → website request (SMS code popup) → queue → claim → customer panel note → technician
+account page (username, leave) → available → website badge → website request (SMS code popup) → queue → claim → customer panel note → technician
 sees it → resolve → website tracking → second request from the panel without a code → portal code sign-in.
 
 Needs the API (development mode) on 127.0.0.1:3000, the portal on 127.0.0.1:5173 and the website preview
@@ -11,8 +11,9 @@ with a fresh 0912… number. Codes are read only through the signed-in admin (GE
 Uses only synthetic documents. Run from the repository root:  python3 tools/portal_smoke.py [--shots DIR]
 """
 import argparse, base64, hashlib, hmac, os, struct, subprocess, sys, time
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
-from urllib.parse import parse_qs, urlparse
+from urllib.parse import parse_qs, unquote, urlparse
 
 ROOT = Path(__file__).resolve().parent.parent
 PORTAL = "http://127.0.0.1:5173"
@@ -44,6 +45,7 @@ def main():
     if shots: shots.mkdir(parents=True, exist_ok=True)
     stamp = int(time.time())
     tech_email, admin_email = f"tech{stamp}@smoke.example.test", f"admin{stamp}@smoke.example.test"
+    user_a, user_b = f"smoke_a{stamp}", f"Smoke_B{stamp}"   # username at sign-up; the account page changes it (sign-in is case-blind)
     mobile = f"0939{stamp % 10_000_000:07d}"
     cust_mobile = f"0912{stamp % 10_000_000:07d}"   # new number each run: the per-number code limit is 3 an hour
     make_admin(admin_email)
@@ -108,6 +110,15 @@ def main():
             page.set_viewport_size(size)
             page.emulate_media(reduced_motion="no-preference")
 
+        def axe_scan(page, name):
+            """Always-on accessibility scan (WCAG A+AA) of one portal screen, in the current theme and size."""
+            page.emulate_media(reduced_motion="reduce"); page.wait_for_timeout(150)   # not mid-way through the fade-in
+            page.add_script_tag(path=str(AXE))
+            v = page.evaluate("""async () => (await axe.run(document, {runOnly: {type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']},
+                resultTypes: ['violations']})).violations.map(x => x.id + ':' + x.nodes.slice(0, 3).map(n => n.target.join(' ')).join(' | '))""")
+            page.emulate_media(reduced_motion="no-preference")
+            problems.extend(f"{name}: axe {x}" for x in v)
+
         def shot(page, name):
             if shots: page.screenshot(path=str(shots / f"{name}.png"), full_page=True)
             if args.check and page.url.startswith(PORTAL): check(page, name)
@@ -118,6 +129,7 @@ def main():
         shot(tech, "01-signup")
         tech.get_by_label("نام و نام خانوادگی (مثل کارت ملی)").fill("کارشناس آزمایشی")
         tech.get_by_label("ایمیل").fill(tech_email)
+        tech.get_by_label("نام کاربری").fill(user_a)
         tech.get_by_label("رمز عبور (حداقل ۱۲ حرف)").fill(PASSWORD)
         for box in tech.get_by_role("checkbox").all(): box.check()
         tech.get_by_role("button", name="ساخت حساب").click()
@@ -183,6 +195,38 @@ def main():
         assert "هویت احراز" not in tech.content()
         tech.get_by_role("link", name="رفتن به صف درخواست‌ها").click()
         expect(tech.get_by_role("heading", name="صف درخواست‌ها")).to_be_visible()
+
+        # ---- T: an approved technician lands on /technician; header «پرتال · name»; account page, username, leave
+        tech.goto(PORTAL + "/")
+        tech.wait_for_url("**/technician")
+        expect(tech.locator("header.topbar")).to_contain_text("پرتال · کارشناس آزمایشی")
+        tech.get_by_role("link", name="اطلاعات من").first.click()
+        tech.wait_for_url("**/technician/account")
+        expect(tech.get_by_label("نام کاربری")).to_have_value(user_a)
+        tech.get_by_label("نام کاربری").fill(user_b)
+        tech.get_by_role("button", name="ذخیرهٔ نام کاربری").click()
+        expect(tech.get_by_text("ذخیره شد.").first).to_be_visible()
+        shot(tech, "04b-technician-account"); axe_scan(tech, "technician/account")
+        tomorrow = (datetime.now(timezone(timedelta(hours=3, minutes=30))) + timedelta(days=1)).strftime("%Y-%m-%d")
+        tech.get_by_role("link", name="مرخصی").first.click()
+        tech.wait_for_url("**/technician/leave")
+        tech.get_by_label("تاریخ").fill(tomorrow)
+        tech.get_by_label("ساعت شروع").fill("10:00")
+        tech.get_by_label("مدت (ساعت)").select_option("2")
+        tech.get_by_label("دلیل (اختیاری)").fill(f"smoke-{stamp}")
+        tech.get_by_role("button", name="ثبت درخواست مرخصی").click()
+        expect(tech.get_by_text("درخواستت ثبت شد؛ منتظر تأیید مدیر باش.")).to_be_visible()
+        expect(tech.locator("li", has_text=f"smoke-{stamp}")).to_contain_text("در انتظار تأیید")
+        shot(tech, "04c-technician-leave"); axe_scan(tech, "technician/leave")
+        admin.goto(f"{PORTAL}/admin/leave")
+        leave = admin.locator("li.card", has_text=f"smoke-{stamp}")
+        expect(leave).to_contain_text("کارشناس آزمایشی")
+        shot(admin, "06b-admin-leave"); axe_scan(admin, "admin/leave")
+        leave.get_by_role("button", name="تأیید", exact=True).click()
+        expect(leave).to_contain_text("تأیید شد")
+        tech.reload()
+        expect(tech.locator("li", has_text=f"smoke-{stamp}")).to_contain_text("تأیید شد")
+        tech.goto(f"{PORTAL}/technician")
 
         # ---- S5: the website badge follows the technician's available/away switch
         site = browser.new_context(viewport={"width": 1280, "height": 900}).new_page()
@@ -298,15 +342,43 @@ def main():
         finally:
             down.terminate()
         tech.goto(f"{PORTAL}/signin")
-        tech.get_by_label("ایمیل").fill(tech_email)
+        tech.get_by_label("ایمیل یا نام کاربری").fill(user_b)   # T: sign in by the new username (mixed case on purpose)
         tech.get_by_label("رمز عبور").fill(PASSWORD)
         tech.get_by_role("button", name="ورود").click()
-        tech.wait_for_url("**/apply")
+        tech.wait_for_url("**/technician")   # approved technicians land on the queue, not /apply
         tech.goto(f"{PORTAL}/technician")
         expect(tech.get_by_role("switch", name="در دسترس هستم")).to_have_attribute("aria-checked", "false")   # away again after a new sign-in
         admin.goto(f"{PORTAL}/admin/requests")
         expect(admin.get_by_role("link", name=code)).to_be_visible()
         shot(admin, "09-admin-requests")
+
+        # ---- S: admin request search — part of the name (match is marked), then the mobile's last digits (Latin and Persian)
+        box = admin.get_by_role("searchbox", name="جستجو")
+        mine = admin.locator("tr", has_text=code)
+
+        def type_query(q):
+            """Type q and wait for the server's answer (the box debounces and old rows stay until it arrives)."""
+            with admin.expect_response(lambda r: "/api/admin/requests/search" in r.url and r.request.method == "POST" and r.status == 200):
+                box.fill(q)
+
+        type_query("آزمایشی دود")
+        expect(mine).to_be_visible()
+        expect(mine.locator("mark").first).to_be_visible()
+        for q in (cust_mobile[-7:], "".join("۰۱۲۳۴۵۶۷۸۹"[int(c)] for c in cust_mobile[-7:])):
+            type_query("7777777")   # a miss first: the row must go away and come back by this query alone (Persian digits normalise to the same query as Latin)
+            expect(mine).to_have_count(0)
+            type_query(q)
+            expect(mine).to_be_visible()   # the mobile is not shown in the table, so no <mark> is expected here
+            expect(mine.locator("mark")).to_have_count(0)   # the rows are the mobile search's own, not the name search's leftovers
+        type_query("آزمایشی دود")
+        expect(mine.locator("mark").first).to_be_visible()
+        # query text lives only in this tab's sessionStorage, never in the address
+        shown = unquote(admin.url)
+        assert "آزمایشی" not in shown and cust_mobile[-7:] not in shown and "q=" not in shown, shown
+        assert any(k.startswith("pp-search:") for k in admin.evaluate("Object.keys(sessionStorage)"))
+        shot(admin, "09-admin-requests-search"); axe_scan(admin, "admin/requests (search)")
+        admin.get_by_role("button", name="پاک کردن").click()
+        expect(box).to_have_value("")
 
         # ---- B: a second request from the panel needs no code; info page; the portal's own code sign-in
         sent_before = len(sms_codes(cust_mobile))
