@@ -4,6 +4,7 @@ import { AdminReview } from "../pages/AdminReview";
 import { AdminHome } from "../pages/AdminHome";
 import { AdminRequests } from "../pages/AdminRequests";
 import { AdminAudit } from "../pages/AdminAudit";
+import { AdminChangeRequest } from "../pages/AdminChangeRequests";
 
 function serve(map: Record<string, unknown>) {
   globalThis.fetch = vi.fn(async (url: string) => {
@@ -129,5 +130,20 @@ describe("application review decision (DES-04)", () => {
     expect(screen.getByRole("button", { name: "ثبت مصاحبه" })).toBeDisabled();
     fireEvent.change(result, { target: { value: "passed" } });
     expect(screen.getByRole("button", { name: "ثبت مصاحبه" })).toBeEnabled();
+  });
+});
+
+describe("change request before/after (DES-10)", () => {
+  it("shows the current and the requested name side by side with only the changed part marked", async () => {
+    const d = { id: "c1", subject: "name", note: "غلط املایی", newName: "علی رضایی", hasFile: false, status: "open", reason: null, createdAt: "2026-10-20T08:00:00Z", decidedAt: null,
+      user: { id: "u1", name: "علی رضائی", email: "a@example.test" }, currentName: "علی رضائی", currentDocuments: [] };
+    globalThis.fetch = vi.fn(async () => new Response(JSON.stringify(d), { status: 200 })) as unknown as typeof fetch;
+    const { container } = render(<MemoryRouter initialEntries={["/admin/change-requests/c1"]}><Routes><Route path="/admin/change-requests/:id" element={<AdminChangeRequest />} /></Routes></MemoryRouter>);
+    await screen.findByText("نام فعلی");
+    expect(screen.getByText("نام درخواستی")).toBeInTheDocument();
+    const [before, after] = [...container.querySelectorAll(".diff-col")];
+    expect(before.querySelector("mark")).toHaveTextContent("ئ");
+    expect(after.querySelector("mark")).toHaveTextContent("ی");
+    expect(before.textContent).toContain("علی رض");
   });
 });
