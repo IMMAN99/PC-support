@@ -1266,8 +1266,8 @@
     "footer.operator.lead": {
       "from": null,
       "to": "اداره‌شده توسط",
-      "status": "draft",
-      "note": "site-public-1 LEGAL-01: lead-in of the new footer line naming the responsible company (the Persian legal name follows it in its own lang=fa span, unchanged in both languages). New Persian draft, for owner approval."
+      "status": "approved",
+      "note": "site-public-1 LEGAL-01: lead-in of the new footer line naming the responsible company (the Persian legal name follows it in its own lang=fa span, unchanged in both languages). New Persian draft, for owner approval. Persian approved by the owner 2026-11-14."
     },
     "footer.operator.name": {
       "from": null,
@@ -1278,14 +1278,14 @@
     "aisettings.provider.choose": {
       "from": null,
       "to": "انتخاب سرویس",
-      "status": "draft",
-      "note": "site-public-1 IRAN-01: no AI service is preselected. New Persian draft, for owner approval."
+      "status": "approved",
+      "note": "site-public-1 IRAN-01: no AI service is preselected. New Persian draft, for owner approval. Persian approved by the owner 2026-11-14."
     },
     "aisettings.provider.needed": {
       "from": null,
       "to": "برای ذخیره، اول یک سرویس انتخاب کن.",
-      "status": "draft",
-      "note": "site-public-1 IRAN-01: no AI service is preselected. New Persian draft, for owner approval."
+      "status": "approved",
+      "note": "site-public-1 IRAN-01: no AI service is preselected. New Persian draft, for owner approval. Persian approved by the owner 2026-11-14."
     }
   }
 }
