@@ -3,8 +3,8 @@ import { after, before, beforeEach, describe, it } from "node:test";
 import assert from "node:assert/strict";
 import type { INestApplication } from "@nestjs/common";
 import { MOVES } from "../src/applications/transitions.js";
-import { adminWithTotp, completeDraft, customerAgent, fixture, lastOutbox, makeApp, ORIGIN, prisma, request, resetAll, signUpTechnician,
-  submittedTechnician, verifyContact, type Agent } from "./helpers.js";
+import { adminWithTotp, approvedTechnician, completeDraft, createRequest, customerAgent, fixture, lastOutbox, makeApp, ORIGIN, prisma, request, resetAll, signUpTechnician,
+  signIn, submittedTechnician, verifyContact, type Agent } from "./helpers.js";
 
 describe("technician onboarding", () => {
   let app: INestApplication;
@@ -128,13 +128,34 @@ describe("technician onboarding", () => {
     await admin.post(`/api/admin/applications/${applicationId}/open`).set("Origin", ORIGIN);
     await admin.post(`/api/admin/applications/${applicationId}/approve`).set("Origin", ORIGIN);
     assert.equal((await admin.post(`/api/admin/applications/${applicationId}/suspend`).set("Origin", ORIGIN).send({ reason: "بررسی شکایت" })).status, 200);
-    assert.equal((await agent.get("/api/technician/dashboard")).status, 403);
+    assert.equal((await agent.get("/api/technician/dashboard")).status, 401); // sessions end with the suspension
     assert.equal((await admin.post(`/api/admin/applications/${applicationId}/reinstate`).set("Origin", ORIGIN)).status, 200);
-    assert.equal((await agent.get("/api/technician/dashboard")).status, 200);
+    const again = (await signIn(app, "t7@example.test")).agent;
+    assert.equal((await again.get("/api/technician/dashboard")).status, 200);
     assert.equal((await admin.post(`/api/admin/applications/${applicationId}/revoke`).set("Origin", ORIGIN).send({ reason: "پایان همکاری" })).status, 200);
-    assert.equal((await agent.get("/api/technician/dashboard")).status, 403);
+    assert.equal((await again.get("/api/technician/dashboard")).status, 401);
     assert.equal((await admin.post(`/api/admin/applications/${applicationId}/reinstate`).set("Origin", ORIGIN)).status, 409);
   });
+
+  for (const move of ["suspend", "revoke"] as const) {
+    it(`${move}: the technician's held request goes back to the queue and their sessions end`, async () => {
+      const t = await approvedTechnician(app, admin, `t-${move}@example.test`);
+      const r = await createRequest(app);
+      assert.equal((await t.agent.post(`/api/queue/${r.id}/claim`).set("Origin", ORIGIN)).status, 200);
+      assert.equal((await t.agent.post(`/api/requests/${r.id}/move`).set("Origin", ORIGIN).send({ to: "in_progress" })).status, 200);
+      const adminId = (await prisma.user.findUniqueOrThrow({ where: { email: "admin@example.test" } })).id;
+      assert.equal((await admin.post(`/api/admin/applications/${t.applicationId}/${move}`).set("Origin", ORIGIN).send({ reason: "بررسی" })).status, 200);
+      const after = await prisma.serviceRequest.findUniqueOrThrow({ where: { id: r.id } });
+      assert.equal(after.status, "new");
+      assert.equal(after.assigneeId, null);
+      const ev = await prisma.requestEvent.findFirstOrThrow({ where: { requestId: r.id, toStatus: "new", fromStatus: "in_progress" } });
+      assert.equal(ev.actorId, adminId);
+      assert.match(ev.note ?? "", /technician/);
+      assert.ok(await prisma.auditLog.findFirst({ where: { action: "request.unassigned", target: r.id, actorId: adminId } }));
+      assert.equal(await prisma.session.count({ where: { userId: t.userId } }), 0);
+      assert.equal((await t.agent.get("/api/technician/dashboard")).status, 401);
+    });
+  }
 
   it("every move outside the allowed table returns 409 (exhaustive over statuses × admin actions)", async () => {
     const { applicationId } = await submittedTechnician(app, "t8@example.test");

@@ -22,6 +22,11 @@ export const config = {
   // Customer sign-in codes (Part B); both follow authRateLimit.
   customerCodesPerNumberPerHour: 3,
   customerCodesPerIpPerHour: 10,
+  customerCodeGapSeconds: 60, // owner decision 2026-11-14 (SEC-02): minimum wait between codes to one number
+  customerCodesPerNumberPerDay: 10, // owner decision 2026-11-14 (SEC-02), rolling 24 hours
+  // Customer requests (SEC-04, owner decision 2026-11-14): open at once, and new ones per rolling 24 hours.
+  customerOpenRequestsMax: 3,
+  customerRequestsPerDay: 10,
   // Local addresses of the public site and the portal (plan §4).
   portalUrl: process.env.PORTAL_URL ?? "http://127.0.0.1:5173",
   // Online: the real website and portal addresses (TRUSTED_ORIGINS, comma-separated).
@@ -61,6 +66,7 @@ export function productionProblems(c: typeof config): string[] {
   if (!https(c.baseUrl)) p.push("BETTER_AUTH_URL must be the site's https:// address");
   if (!c.trustedOrigins.length || !c.trustedOrigins.every(https)) p.push("TRUSTED_ORIGINS must list the https:// website and portal addresses");
   if (!https(c.portalUrl)) p.push("PORTAL_URL must be the portal's https:// address");
+  if (!c.authRateLimit) p.push("AUTH_RATE_LIMIT=off is for tests only; remove it online (it switches off every sign-in and SMS limit)");
   if (!c.trustProxy) p.push("TRUST_PROXY must be set when the API runs behind the reverse proxy (e.g. loopback)");
   if (!["smsir", "kavenegar"].includes(c.sms.provider)) p.push("SMS_PROVIDER must be smsir or kavenegar (codes would never reach customers)");
   else {

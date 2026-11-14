@@ -3,7 +3,7 @@ import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { config, productionProblems } from "../src/config.js";
 
-const launch = { ...config, isDev: false, baseUrl: "https://poshtiban.example", trustProxy: "loopback",
+const launch = { ...config, isDev: false, authRateLimit: true, baseUrl: "https://poshtiban.example", trustProxy: "loopback",
   trustedOrigins: ["https://poshtiban.example"], portalUrl: "https://poshtiban.example/portal", sms: { provider: "kavenegar", apiKey: "K", template: "t", param: "", base: "" }, smtpUrl: "smtps://u:p@mail.example:465", smtpFrom: "no-reply@poshtiban.example" };
 
 describe("production start checks", () => {
@@ -21,5 +21,9 @@ describe("production start checks", () => {
 
   it("development mode is never allowed to start as production", () => {
     assert.ok(productionProblems({ ...launch, isDev: true }).some((x) => x.startsWith("NODE_ENV")));
+  });
+
+  it("online, the rate limits must be on (AUTH_RATE_LIMIT=off is refused)", () => {
+    assert.ok(productionProblems({ ...launch, authRateLimit: false }).some((x) => x.startsWith("AUTH_RATE_LIMIT")));
   });
 });

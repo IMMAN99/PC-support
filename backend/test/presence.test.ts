@@ -42,7 +42,7 @@ describe("technician presence (S5)", () => {
 
     await admin.post(`/api/admin/applications/${t.applicationId}/suspend`).set("Origin", ORIGIN).send({ reason: "آزمایش" });
     assert.equal(await online(), 0, "suspended technicians drop out at once");
-    assert.equal((await beat(t.agent, true)).status, 403, "and can't send heartbeats");
+    assert.equal((await beat(t.agent, true)).status, 401, "and can't send heartbeats (the session ended with the suspension)");
   });
 
   it("refuses writes from untrusted browser origins and sends hardening headers (S6)", async () => {

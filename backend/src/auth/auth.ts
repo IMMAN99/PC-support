@@ -63,6 +63,7 @@ export const auth = betterAuth({
     // Sign-up runs only through POST /api/technicians/sign-up (it records policy consent); the
     // public Better Auth route is refused in the hook below.
     minPasswordLength: 12,
+    revokeSessionsOnPasswordReset: true,
     sendResetPassword: async ({ user, url }) => {
       await sendEmail(user.email, "Reset your password", url);
     },
