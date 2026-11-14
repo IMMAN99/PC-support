@@ -453,12 +453,13 @@ html.dark .pp-ask-card { background: #1C2D50; }
 /* V3 footer: --fk-* are the footer's own inks. Dark: navy footer under a lighter navy call band. Light: pale blue footer under a navy band. */
 .pp-foot { --fk-ink: #FFFFFF; --fk-soft: var(--frame-ink); --fk-hi: #FFB38A; --fk-line: var(--frame-line);
   background: var(--frame); color: var(--fk-ink); border-radius: 36px 36px 0 0; margin-top: 104px; padding-bottom: 72px; display: flow-root; }   /* flow-root: the band's negative top margin must stay inside the footer */
+html.dark .pp-foot { background: #060D1A; border-top: 1px solid var(--frame-line); }
 html:not(.dark) .pp-foot { --fk-ink: var(--ink); --fk-soft: var(--muted); --fk-hi: var(--accent); --fk-line: var(--edge); background: var(--blue2); }
 .pp-foot-band { position: relative; z-index: 1; width: calc(100% - 32px); max-width: 1208px; margin: -64px auto 0; padding: 24px 28px; border-radius: 26px;
   background: var(--frame2); border: 1px solid var(--frame-line); color: #FFFFFF; display: flex; justify-content: space-between; align-items: center; gap: 18px 24px; flex-wrap: wrap; }
 html:not(.dark) .pp-foot-band { background: var(--frame); }
 .pp-foot-band-text { flex: 1 1 320px; min-width: 0; }
-.pp-foot-band-title { margin: 0; font-size: clamp(20px, 2.4vw, 26px); font-weight: 900; line-height: 1.5; }
+.pp-foot-band-title { text-wrap: balance; margin: 0; font-size: clamp(20px, 2.4vw, 26px); font-weight: 900; line-height: 1.5; }
 .pp-foot-band-line { margin: 4px 0 0; color: #D5DEEE; font-size: 15px; line-height: 1.8; }
 .pp-foot-band-cta { display: flex; flex-wrap: wrap; gap: 12px; }
 .pp-foot-band-cta .pp-btn { border-radius: 999px; }
@@ -479,6 +480,7 @@ html:not(.dark) .pp-foot-logo svg { stroke: var(--accent); }
 .pp-foot-office a { color: var(--fk-ink); font-weight: 700; display: inline-flex; min-height: 44px; align-items: center; }
 .pp-foot-top a { width: 52px; height: 52px; border-radius: 999px; background: var(--frame2); display: grid; place-items: center; color: #FFFFFF; }
 .pp-foot-top svg { width: 22px; height: 22px; }
+.pp-foot-word::before { content: attr(title); }   /* drawn text, not page text: axe and screen readers see an empty decoration; the brand name comes from footer.brand via the title attribute */
 .pp-foot-word { max-width: 1240px; margin: 8px auto 12px; padding: 0 16px; overflow: hidden; white-space: nowrap; text-align: center; font-weight: 900; line-height: 1.15;
   font-size: clamp(36px, 10.5vw, 160px); color: var(--fk-ink); opacity: .07; user-select: none; pointer-events: none; }
 .pp-foot-bottom { max-width: 1240px; margin: 0 auto; padding: 16px 16px 8px; border-top: 1px solid var(--fk-line); display: flex; justify-content: space-between; gap: 16px; flex-wrap: wrap; font-size: 14px; color: var(--fk-soft); }

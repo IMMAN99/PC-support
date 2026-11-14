@@ -6010,13 +6010,13 @@ def v3_foot_contrast(page):
 
 
 V3_FOOT_BAND = ("هنوز حل نشده؟ یک کارشناس وصل می‌شود.", "اول عیب‌یاب هوشمند، بعد ریموت، و اگر لازم شد حضوری.")
-# every link of the footer on origin/dev: (selector, href or data-onclick)
-V3_FOOT_LINKS = [(".pp-foot-links a[href='#ai-diagnostic']", None), (".pp-foot-links a[href='#remote-support']", None), (".pp-foot-links a[href='#office']", None),
-                 (".pp-foot-links button[data-onclick='openTrackingModal()']", None), (".pp-foot-links a[href='#faq']", None), (".pp-foot-links a[href='#plans']", None),
-                 ("#footJoin[data-portal]", None), (".pp-foot-office a[href='tel:+982188972211']", None), (".pp-foot-top a[href='#overview']", None),
-                 (".pp-foot-legal a[href='#privacy']", None), (".pp-foot-legal a[href='#terms']", None), (".pp-foot-legal a[href='#cookies']", None),
-                 (".pp-foot-legal button[data-onclick='openConsentSettings()']", None), ("[data-feature='messengers'] a[href='https://ble.ir']", None),
-                 ("[data-feature='messengers'] a[href='https://t.me']", None), ("[data-feature='messengers'] a[href='https://wa.me']", None)]
+# every a and button of the footer on origin/dev (676d895), 16 in all: (selector inside footer.pp-foot, data-i18n key or None)
+V3_FOOT_LINKS = [(".pp-foot-links a[href='#ai-diagnostic']", "footer.ai"), (".pp-foot-links a[href='#remote-support']", "footer.remote"), (".pp-foot-links a[href='#office']", "footer.repair"),
+                 (".pp-foot-links button[data-onclick='openTrackingModal()']", "footer.track"), (".pp-foot-links a[href='#faq']", "footer.faq"), (".pp-foot-links a[href='#plans']", "footer.plans"),
+                 ("#footJoin[data-portal]", "footer.join"), (".pp-foot-office a[href='tel:+982188972211']", "footer.phone"), (".pp-foot-top a[href='#overview']", None),
+                 ("a[href='https://ble.ir']", None), ("a[href='https://t.me']", None), ("a[href='https://wa.me']", None),
+                 (".pp-foot-legal a[href='#privacy']", "footer.privacy"), (".pp-foot-legal a[href='#terms']", "footer.terms"), (".pp-foot-legal a[href='#cookies']", "footer.cookies"),
+                 (".pp-foot-legal button[data-onclick='openConsentSettings()']", "footer.cookie.settings")]
 
 
 def v3_check_foot_band(ctx):
@@ -6043,6 +6043,22 @@ def v3_check_foot_band(ctx):
             page.click("footer.pp-foot .pp-foot-band button[data-onclick='openRemoteModal()']", timeout=4000); page.wait_for_timeout(500)
             opened = page.evaluate("(() => { const m = document.getElementById('remoteModal'); return !!m && !m.classList.contains('hidden') && getComputedStyle(m).display !== 'none'; })()")
             checks["remote_opens"] = ("pass" if opened else "fail", f"remote dialog visible: {opened}")
+        ce, pe = v3_page(ctx, "light", "en", 1440, 900)    # English: the en.js drafts, and both buttons still work
+        try:
+            src = (ROOT / "assets/i18n/en.js").read_text(encoding="utf-8")
+            want = [re.search(r'"footer\.band\.%s": "([^"]*)"' % k, src).group(1) for k in ("title", "line")]
+            got = pe.evaluate("['title', 'line'].map(k => document.querySelector('footer.pp-foot [data-i18n=\"footer.band.' + k + '\"]').textContent.trim())")
+            checks["en_text"] = ("pass" if got == want else "fail", f"shown {got}, en.js {want}")
+            lab = pe.evaluate("[...document.querySelectorAll('footer.pp-foot .pp-foot-band a, footer.pp-foot .pp-foot-band button')].map(e => e.textContent.trim())")
+            checks["en_buttons_labels"] = ("pass" if lab == ["Request remote help", "Start troubleshooting"] else "fail", f"{lab}")
+            pe.click("footer.pp-foot .pp-foot-band a[href='#ai-diagnostic']"); pe.wait_for_timeout(900)
+            top = pe.evaluate("document.getElementById('ai-diagnostic').getBoundingClientRect().top")
+            pe.evaluate(V3_SCROLL, 0); pe.wait_for_timeout(200)
+            pe.click("footer.pp-foot .pp-foot-band button[data-onclick='openRemoteModal()']", timeout=4000); pe.wait_for_timeout(500)
+            op = pe.evaluate("!document.getElementById('remoteModal').classList.contains('hidden')")
+            checks["en_buttons_work"] = ("pass" if 60 <= top < 400 and op else "fail", f"#ai-diagnostic top {top:.0f}, dialog open {op}")
+        finally:
+            ce.close()
         return result("V3-FOOT-BAND", checks)
     finally:
         c.close()
@@ -6051,13 +6067,16 @@ def v3_check_foot_band(ctx):
 def v3_check_foot_blocks(ctx):
     c, page = v3_page(ctx, "light", "fa", 1440, 900)
     try:
-        miss = [s for s, _ in V3_FOOT_LINKS if not page.evaluate("(s) => !!document.querySelector('footer.pp-foot ' + s) || !!document.querySelector(s)", s)]
+        miss = [f"{sel} [{k}]" for sel, k in V3_FOOT_LINKS if not page.evaluate(
+            "([s, k]) => { const e = document.querySelector('footer.pp-foot ' + s); return !!e && (k === null || e.getAttribute('data-i18n') === k); }", [sel, k])]
+        n = page.evaluate("document.querySelectorAll('footer.pp-foot a, footer.pp-foot button').length")
         hidden = page.evaluate("getComputedStyle(document.querySelector('footer.pp-foot [data-feature=messengers]')).display")
         txt = re.sub(r"\s+", " ", page.evaluate("document.querySelector('footer.pp-foot').textContent"))
         need = ["اداره‌شده توسط", "شرکت فنی مهندسی پویندگان فرانگر", "راه‌های کمک", "دفتر", "© ۱۴۰۵ پشتیبان پی‌سی", "قیمت‌ها و طرح‌ها"]
         lack = [t for t in need if t not in txt]
         lang = page.evaluate("(() => { const e = [...document.querySelectorAll('footer.pp-foot [lang=fa]')].map(x => x.textContent.trim()); return e; })()")
-        return result("V3-FOOT-BLOCKS", {"links_present": ("pass" if not miss else "fail", f"{len(V3_FOOT_LINKS)} links; missing {miss}"),
+        return result("V3-FOOT-BLOCKS", {"links_present": ("pass" if not miss else "fail", f"{len(V3_FOOT_LINKS)} links of origin/dev (href or handler, and key); missing {miss}"),
+                                         "count_not_lower": ("pass" if n >= len(V3_FOOT_LINKS) else "fail", f"{n} links and buttons in the footer, origin/dev had {len(V3_FOOT_LINKS)}"),
                                          "messengers_hidden": ("pass" if hidden == "none" else "fail", f"display {hidden!r}"),
                                          "texts_kept": ("pass" if not lack else "fail", f"missing {lack}"),
                                          "company_in_lang_fa": ("pass" if "شرکت فنی مهندسی پویندگان فرانگر" in lang else "fail", f"{lang}")})
@@ -6072,9 +6091,10 @@ def v3_check_foot_word(ctx):
             c, page = v3_page(ctx, "light", lang, w, h)
             try:
                 r = page.evaluate("""() => { const e = document.querySelector('footer.pp-foot .pp-foot-word');
-                  return {has: !!e, aria: e && e.getAttribute('aria-hidden'), i18n: e && !!e.querySelector('[data-i18n]') || (e && e.hasAttribute('data-i18n')),
+                  return {has: !!e, aria: e && e.getAttribute('aria-hidden'), text: e && e.textContent.trim(), key: e && e.getAttribute('data-i18n-attr'), shown: e && getComputedStyle(e, '::before').content,
                           sw: document.documentElement.scrollWidth, cw: document.documentElement.clientWidth, bsw: document.body.scrollWidth}; }""")
-                ok = r["has"] and r["aria"] == "true" and r["sw"] <= r["cw"] and r["bsw"] <= r["cw"]
+                want = '"Poshtiban PC"' if lang == "en" else '"پشتیبان پی\u200cسی"'
+                ok = r["has"] and r["aria"] == "true" and r["text"] == "" and r["shown"] == want and r["key"] == "title:footer.brand" and r["sw"] <= r["cw"] and r["bsw"] <= r["cw"]
                 checks[f"{w}_{lang}"] = ("pass" if ok else "fail", f"{r}")
             finally:
                 c.close()

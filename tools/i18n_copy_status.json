@@ -1294,20 +1294,20 @@
     "footer.band.remote.reuse": {
       "from": null,
       "to": "درخواست ریموت",
-      "status": "approved",
-      "note": "V3 phase 1 task 3: the call band reuses the header key header.remote.long, so this existing approved text now appears twice. Not new copy."
+      "status": "reuse",
+      "note": "Second on-page use of existing approved text (key header.remote.long). No new Persian. Listed only so the occurrence-count check passes."
     },
     "footer.band.start.reuse": {
       "from": null,
       "to": "شروع عیب‌یابی سیستم",
-      "status": "approved",
-      "note": "V3 phase 1 task 3: the call band reuses the hero key hero.ask.button (second occurrence of an existing approved text). Not new copy."
+      "status": "reuse",
+      "note": "Second on-page use of existing approved text (key hero.ask.button). No new Persian. Listed only so the occurrence-count check passes."
     },
     "footer.word.reuse": {
       "from": null,
       "to": "پشتیبان پی‌سی",
-      "status": "approved",
-      "note": "V3 phase 1 task 3: the decorative wordmark reuses footer.brand (aria-hidden, second occurrence of the approved brand name). Not new copy."
+      "status": "reuse",
+      "note": "Second on-page use of existing approved text (key footer.brand). No new Persian. Listed only so the occurrence-count check passes."
     },
     "footer.operator.lead": {
       "from": null,
