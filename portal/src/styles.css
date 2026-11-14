@@ -134,6 +134,9 @@ button, .btn { font: inherit; font-weight: 800; font-size: 15px; min-height: 44p
 .btn-danger-link { background: transparent; color: var(--bad); text-decoration: underline; text-underline-offset: 4px; padding: 0 12px; }
 .btn-danger-link:hover { background: var(--bad-bg); }
 button:disabled { opacity: .55; cursor: not-allowed; }
+/* DES-13: a disabled main button is a grey surface with readable text (>= 4.5:1), not faded orange; the reason sits beside it (.why) */
+button.btn-primary:disabled, button.btn-danger:disabled { opacity: 1; background: var(--blue2); color: var(--soft); box-shadow: inset 0 0 0 1px var(--line); }
+.why { margin: 6px 0 0; font-size: 13px; color: var(--soft); }
 .block { width: 100%; }
 
 /* ---------- badges, notes, checklist ---------- */
@@ -308,3 +311,14 @@ input[type=search]::-webkit-search-cancel-button { -webkit-appearance: none; app
 .skel span { display: block; height: 14px; margin: 10px 0; border-radius: 8px; background: var(--blue2); }
 .skel span:first-child { width: 40%; height: 18px; }
 .skel span:last-child { width: 25%; }
+
+/* ---------- application steps (DES-12) ---------- */
+details.step > summary { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 44px; cursor: pointer; list-style: none; }
+details.step > summary::-webkit-details-marker { display: none; }
+details.step > summary h2 { margin: 0; }
+details.step > summary::after { content: "▾"; color: var(--soft); }
+details.step[open] > summary::after { content: "▴"; }
+details.step[open] > summary { margin-bottom: 8px; }
+details.step > summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; border-radius: 8px; }
+.req { color: var(--accent); font-style: normal; font-weight: 900; }
+.progress p { margin: 0 0 8px; }

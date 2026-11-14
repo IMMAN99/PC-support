@@ -68,3 +68,48 @@ describe("queue rows (DES-11, DES-17)", () => {
     expect(screen.getByRole("button", { name: "تلاش دوباره" })).toBeInTheDocument();
   });
 });
+
+import { Apply } from "../pages/Apply";
+const APP = { status: "draft", submittedAt: null, decisionReason: null, requestedItems: [], requestMessage: null, reapplyAfter: null,
+  contact: { name: "سارا", email: "a@b.test", emailVerified: true, phoneNumber: "0912", phoneNumberVerified: true },
+  profile: { skills: ["network"], tools: ["anydesk"], yearsExperience: 3, workHistory: null, onSite: false, serviceArea: null, preferredHours: null, languages: [], bio: null },
+  documents: [], missing: ["doc:national_id", "declaration:code_of_conduct"], requiredDocuments: ["national_id"],
+  declarations: [{ key: "code_of_conduct", title: "اصول رفتار", version: "1", acceptedAt: null }] };
+function apply(over = {}) {
+  globalThis.fetch = vi.fn(async (url: string) => String(url).endsWith("/api/applications/me") ? new Response(JSON.stringify({ ...APP, ...over }), { status: 200 })
+    : new Response(JSON.stringify({ text: "متن" }), { status: 200 })) as unknown as typeof fetch;
+  return render(<MemoryRouter><Apply /></MemoryRouter>);
+}
+
+describe("application steps (DES-12, DES-13)", () => {
+  it("says which step the applicant is on and lists what is missing above the steps", async () => {
+    const { container } = apply();
+    expect(await screen.findByText("مرحلهٔ ۲ از ۴")).toBeInTheDocument();
+    const missing = screen.getByText("برای ارسال، این موارد هنوز کامل نشده‌اند:");
+    const firstStep = container.querySelector("details")!;
+    expect(missing.compareDocumentPosition(firstStep) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(container.querySelector(".progress")).toHaveTextContent("پذیرش اصول رفتار حرفه‌ای و متن‌ها");
+  });
+  it("collapses a finished step and keeps the unfinished one open", async () => {
+    const { container } = apply();
+    await screen.findByText("مرحلهٔ ۲ از ۴");
+    const [profile, docs, decl] = [...container.querySelectorAll("details")];
+    expect(profile).not.toHaveAttribute("open");
+    expect(docs).toHaveAttribute("open");
+    expect(decl).toHaveAttribute("open");
+  });
+  it("marks required fields with a star and a legend", async () => {
+    apply({ profile: null, missing: ["profile"] });
+    const years = await screen.findByLabelText(/چند سال سابقهٔ کار داری/);
+    expect(years).toBeRequired();
+    expect(years.closest("label")!.querySelector(".req")).not.toBeNull();
+    expect(screen.getByText("ستاره‌دار یعنی لازم است.")).toBeInTheDocument();
+  });
+  it("gives a reason beside each disabled main button", async () => {
+    apply();
+    await screen.findByText("مرحلهٔ ۲ از ۴");
+    expect(screen.getByRole("button", { name: "بارگذاری" })).toHaveAccessibleDescription("اول فایل را انتخاب کن.");
+    expect(await screen.findByRole("button", { name: "ثبت پذیرش" })).toHaveAccessibleDescription("اول همهٔ کادرها را تیک بزن.");
+    expect(screen.getByRole("button", { name: "ارسال درخواست" })).toHaveAccessibleDescription("اول موارد ناقص بالای صفحه را کامل کن.");
+  });
+});
