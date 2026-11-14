@@ -302,7 +302,7 @@
     "footer.telegram": "draft",
     "footer.whatsapp": "draft",
     "footer.copyright": "approved",
-    "footer.operator": "draft",
+    "footer.operator.lead": "draft",
     "footer.legal.aria": "draft",
     "footer.privacy": "draft",
     "footer.terms": "draft",
@@ -1261,11 +1261,17 @@
       "status": "approved",
       "note": "Task 21: <noscript> notice (Persian and English are new draft copy; the English lines of the 404 and 50x pages are listed as error.404.en and error.50x.en; the Persian error pages are unchanged)."
     },
-    "footer.operator": {
+    "footer.operator.lead": {
       "from": null,
-      "to": "اداره‌شده توسط شرکت فنی مهندسی پویندگان فرانگر",
+      "to": "اداره‌شده توسط",
       "status": "draft",
-      "note": "site-public-1 LEGAL-01: new footer line naming the responsible company, next to the copyright line. New Persian draft, for owner approval."
+      "note": "site-public-1 LEGAL-01: lead-in of the new footer line naming the responsible company (the Persian legal name follows it in its own lang=fa span, unchanged in both languages). New Persian draft, for owner approval."
+    },
+    "footer.operator.name": {
+      "from": null,
+      "to": "شرکت فنی مهندسی پویندگان فرانگر",
+      "status": "approved",
+      "note": "site-public-1 LEGAL-01: the legal name given by the owner (brief 2026-11-14), shown unchanged in both languages in a lang=fa span; not translated, so it has no English key."
     }
   }
 }

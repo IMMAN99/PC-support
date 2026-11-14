@@ -305,7 +305,7 @@
     "footer.telegram": "Telegram",
     "footer.whatsapp": "WhatsApp",
     "footer.copyright": "© 1405 (2026) Poshtiban PC",
-    "footer.operator": "Operated by شرکت فنی مهندسی پویندگان فرانگر",
+    "footer.operator.lead": "Operated by",
     "footer.legal.aria": "Legal texts",
     "footer.privacy": "Privacy (in Persian)",
     "footer.terms": "Terms of use (in Persian)",
