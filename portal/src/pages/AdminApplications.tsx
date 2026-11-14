@@ -13,15 +13,16 @@ interface Row { id: string; status: string; submittedAt: string | null; createdA
 
 export function AdminApplications() {
   const url = useUrlFilters();
-  const status = url.has("status") ? url.get("status") : "submitted"; // «همه» is an explicit empty status in the address
+  const status = url.has("status") ? url.get("status") : "needs_action"; // «همه» is an explicit empty status in the address
   const s = useServerSearch<Row>("/api/admin/applications/search", { status }, "applications");
   useExpiredSession(s.errorStatus);
   const hl = s.mode === "exact" ? s.words : [];
   return (
-    <main>
+    <main className="wide">
       <h1>درخواست‌های همکاری</h1>
       <label className="field" style={{ maxWidth: 320 }}><span>وضعیت</span>
         <select value={status} onChange={(e) => url.set("status", e.target.value, true)}>
+          <option value="needs_action">نیازمند بررسی</option>
           <option value="">همه</option>
           {Object.entries(STATUS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
         </select></label>

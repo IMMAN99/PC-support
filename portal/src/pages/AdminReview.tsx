@@ -42,7 +42,7 @@ export function AdminReview() {
 
   return (
     <main>
-      <p className="small"><Link to="/admin">→ بازگشت به فهرست</Link></p>
+      <p className="small"><Link to="/admin/applications">→ بازگشت به فهرست</Link></p>
       <div className="spread"><h1>{d.user.name}</h1><StatusBadge domain="application" status={a.status} /></div>
       <p className="muted small">این بررسی فقط سازگاری مدارک با پروفایل را نشان می‌دهد و استعلام رسمی هویت نیست.</p>
       <ErrorNote error={act.error} />

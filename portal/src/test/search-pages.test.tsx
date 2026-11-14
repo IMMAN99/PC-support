@@ -166,13 +166,13 @@ describe("S-2 admin applications", () => {
 
   it("keeps the default status filter in the URL only and highlights name and email", async () => {
     mockFetch(() => json({ items: [app], nextCursor: null, total: 1, mode: "exact" }));
-    const { container } = at(<AdminApplications />, "/admin");
+    const { container } = at(<AdminApplications />, "/admin/applications");
     await screen.findByText("بررسی");
-    expect(posts(APP)).toEqual([{ status: "submitted", limit: 50 }]);
+    expect(posts(APP)).toEqual([{ status: "needs_action", limit: 50 }]);
     typeInto("جستجو", "tech");
-    await waitFor(() => expect(posts(APP).at(-1)).toEqual({ status: "submitted", q: "tech", limit: 50 }));
+    await waitFor(() => expect(posts(APP).at(-1)).toEqual({ status: "needs_action", q: "tech", limit: 50 }));
     await waitFor(() => expect(container.querySelector("mark")).toHaveTextContent("tech"));
-    expect(screen.getByTestId("loc")).toHaveTextContent(/^\/admin$/);
+    expect(screen.getByTestId("loc")).toHaveTextContent(/^\/admin\/applications$/);
 
     fireEvent.change(screen.getByLabelText("وضعیت"), { target: { value: "" } }); // «همه»
     await waitFor(() => expect(posts(APP).at(-1)).toEqual({ q: "tech", limit: 50 }));

@@ -12,6 +12,8 @@ import { PolicyPage } from "./pages/Policy";
 import { TechnicianHome } from "./pages/TechnicianHome";
 import { AdminTotp } from "./pages/AdminTotp";
 import { AdminApplications } from "./pages/AdminApplications";
+import { AdminHome } from "./pages/AdminHome";
+import { useAdminCounts } from "./adminCounts";
 import { AdminReview } from "./pages/AdminReview";
 import { AdminChangeRequest, AdminChangeRequests } from "./pages/AdminChangeRequests";
 import { Leave } from "./pages/Leave";
@@ -39,13 +41,13 @@ function Require({ role, children, totp = true }: { role: "admin" | "technician"
 }
 
 export const ADMIN_LINKS: [string, string, boolean?][] = [
-  ["/admin/requests", "درخواست‌های مشتری"], ["/admin", "درخواست‌های همکاری", true], ["/admin/admins", "مدیرها"],
+  ["/admin", "نمای کلی", true], ["/admin/requests", "درخواست‌های مشتری"], ["/admin/applications", "درخواست‌های همکاری"], ["/admin/admins", "مدیرها"],
   ["/admin/audit", "گزارش فعالیت"], ["/admin/outbox", "پیام‌های آزمایشی"],
   ["/admin/change-requests", "درخواست‌های اصلاح"], ["/admin/leave", "مرخصی‌ها"], ["/admin/account", "اطلاعات من"],
 ];
 /** Phone menu groups for admins (DES-33): paths from ADMIN_LINKS, grouped as work / people / system. */
 const ADMIN_GROUPS: [string, string[]][] = [
-  ["کار", ["/admin/requests", "/admin", "/admin/change-requests", "/admin/leave"]],
+  ["کار", ["/admin", "/admin/requests", "/admin/applications", "/admin/change-requests", "/admin/leave"]],
   ["افراد", ["/admin/admins", "/admin/account"]],
   ["سیستم", ["/admin/audit", "/admin/outbox"]],
 ];
@@ -59,7 +61,7 @@ export const TECH_LINKS_PENDING: [string, string, boolean?][] = [["/apply", "د�
 const ROUTE_TITLES: [string, string][] = [
   ["/signin", "ورود کارشناس‌ها"], ["/signup", "ثبت‌نام کارشناس"], ["/forgot", "فراموشی رمز"], ["/reset", "تنظیم رمز تازه"], ["/policy/:key", "قوانین و سیاست‌ها"],
   ["/verify", "تأیید ایمیل و موبایل"], ["/apply", "درخواست همکاری"], ["/technician", "صف درخواست‌ها"], ["/technician/requests/:id", "درخواست"],
-  ["/technician/leave", "مرخصی"], ["/technician/account", "اطلاعات من"], ["/admin/totp", "ورود دومرحله‌ای"], ["/admin", "درخواست‌های همکاری"],
+  ["/technician/leave", "مرخصی"], ["/technician/account", "اطلاعات من"], ["/admin/totp", "ورود دومرحله‌ای"], ["/admin", "نمای کلی"], ["/admin/applications", "درخواست‌های همکاری"],
   ["/admin/applications/:id", "بررسی درخواست همکاری"], ["/admin/admins", "مدیرها"], ["/admin/audit", "گزارش فعالیت"], ["/admin/outbox", "پیام‌های آزمایشی"],
   ["/admin/requests", "درخواست‌های مشتری"], ["/admin/requests/:id", "درخواست مشتری"], ["/admin/change-requests", "درخواست‌های اصلاح"],
   ["/admin/change-requests/:id", "بررسی درخواست اصلاح"], ["/admin/leave", "مرخصی‌ها"], ["/admin/account", "اطلاعات من"], ["/customer/signin", "ورود مشتری"],
@@ -97,21 +99,6 @@ export function SkipLink() {
   }}>رفتن به محتوا</a>;
 }
 
-/** Counts shown on the admin menu: new customer requests and submitted applications (best effort; no number if a call fails). */
-function useAdminCounts(enabled: boolean) {
-  const [c, setC] = useState<Record<string, number>>({});
-  const { pathname } = useLocation();
-  useEffect(() => {
-    if (!enabled) return;
-    let live = true;
-    const get = (path: string, key: string) => api<unknown>(path).then((r) => { if (live && Array.isArray(r)) setC((o) => ({ ...o, [key]: r.length })); }).catch(() => {});
-    void get("/api/admin/requests?status=new", "/admin/requests");
-    void get("/api/admin/applications?status=submitted", "/admin");
-    return () => { live = false; };
-  }, [enabled, pathname]);
-  return c;
-}
-
 export function TopBar() {
   const { me, signOut } = useSession();
   const navigate = useNavigate();
@@ -131,7 +118,7 @@ export function TopBar() {
     return () => document.removeEventListener("keydown", onKey);
   }, [open]);
   const out = async () => { setOpen(false); await signOut(); navigate(customer ? "/customer/signin" : "/signin"); };
-  const counts = useAdminCounts(!!admin);
+  const counts = useAdminCounts(!!admin, location.pathname);
   const link = ([to, text, end]: [string, string, boolean?]) => <NavLink key={to} to={to} end={end} onClick={() => setOpen(false)}>{text}
     {!!counts[to] && <><span className="menu-count" aria-hidden="true">{counts[to].toLocaleString("fa-IR")}</span><span className="sr-only"> ({counts[to].toLocaleString("fa-IR")} مورد تازه)</span></>}</NavLink>;
   const links = menu?.map(link);
@@ -189,7 +176,8 @@ export function App() {
         <Route path="/technician/leave" element={<Require role="technician"><Leave /></Require>} />
         <Route path="/technician/account" element={<Require role="technician"><Account /></Require>} />
         <Route path="/admin/totp" element={<Require role="admin" totp={false}><AdminTotp /></Require>} />
-        <Route path="/admin" element={<Require role="admin"><AdminApplications /></Require>} />
+        <Route path="/admin" element={<Require role="admin"><AdminHome /></Require>} />
+        <Route path="/admin/applications" element={<Require role="admin"><AdminApplications /></Require>} />
         <Route path="/admin/applications/:id" element={<Require role="admin"><AdminReview /></Require>} />
         <Route path="/admin/admins" element={<Require role="admin"><AdminAdmins /></Require>} />
         <Route path="/admin/audit" element={<Require role="admin"><AdminAudit /></Require>} />

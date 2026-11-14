@@ -15,6 +15,11 @@ import { orderedByIds, runSearch } from "../search/run.js";
 type AdminReq = Request & { session: { user: { id: string } } };
 const STATUSES: ApplicationStatus[] = ["contact_unverified", "draft", "submitted", "under_review", "info_requested", "approved", "rejected", "suspended", "revoked", "withdrawn"];
 
+/** DES-01: «needs action» is a filter value of its own: submitted plus under review. */
+const NEEDS_ACTION = "needs_action";
+const NEEDS_ACTION_STATUSES = ["submitted", "under_review"] as const;
+const knownStatus = (s: unknown) => s === NEEDS_ACTION || STATUSES.includes(s as ApplicationStatus);
+
 function reasonOf(body: { reason?: unknown }) {
   const r = typeof body.reason === "string" ? body.reason.trim() : "";
   if (r.length < 3 || r.length > 1000) throw new BadRequestException("REASON_REQUIRED");
@@ -34,9 +39,9 @@ async function withApplicants<A extends { id: string; userId: string; status: st
 export class AdminApplicationsController {
   @Get("applications")
   async list(@Query("status") status?: string) {
-    if (status && !STATUSES.includes(status as ApplicationStatus)) throw new BadRequestException("UNKNOWN_STATUS");
+    if (status && !knownStatus(status)) throw new BadRequestException("UNKNOWN_STATUS");
     const apps = await prisma.technicianApplication.findMany({
-      where: status ? { status: status as ApplicationStatus } : {},
+      where: status === NEEDS_ACTION ? { status: { in: [...NEEDS_ACTION_STATUSES] } } : status ? { status: status as ApplicationStatus } : {},
       orderBy: [{ submittedAt: "asc" }, { createdAt: "asc" }],
     });
     return withApplicants(apps);
@@ -51,13 +56,14 @@ export class AdminApplicationsController {
       const page = await searchPage(
         { from: Prisma.sql`technician_application a JOIN "user" u ON u.id = a."userId"`, text: Prisma.sql`u."searchText"`,
           createdAt: Prisma.sql`a."createdAt"`, id: Prisma.sql`a.id`,
-          where: status ? [Prisma.sql`a.status = ${status}::"ApplicationStatus"`] : [] },
+          where: status === NEEDS_ACTION ? [Prisma.sql`a.status IN ('submitted', 'under_review')`]
+            : status ? [Prisma.sql`a.status = ${status}::"ApplicationStatus"`] : [] },
         words, cursor, (b.limit ?? 50) as number, { status: status ? String(status) : undefined });
       const rows = await prisma.technicianApplication.findMany({ where: { id: { in: page.ids } } });
       const items = await withApplicants(orderedByIds(page.ids, rows));
       return { mode: page.mode, results: items.length, response: { items, nextCursor: page.nextCursor, total: page.total, mode: page.mode } };
     }, { validate: ({ status }) => {
-      if (status && !STATUSES.includes(status as ApplicationStatus)) throw new BadRequestException("UNKNOWN_STATUS");
+      if (status && !knownStatus(status)) throw new BadRequestException("UNKNOWN_STATUS");
     } });
   }
 

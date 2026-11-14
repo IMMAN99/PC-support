@@ -71,6 +71,19 @@ describe("admin application search (S-2) and people picker", () => {
     }
   });
 
+  it("status needs_action means submitted and under_review, in GET and in the search (DES-01)", async () => {
+    const a = await tech("na1@example.test", "یک", "09125550021");
+    const b = await tech("na2@example.test", "دو", "09125550022");
+    const c = await tech("na3@example.test", "سه", "09125550023");
+    await prisma.technicianApplication.update({ where: { userId: a.id }, data: { status: "submitted", submittedAt: new Date() } });
+    await prisma.technicianApplication.update({ where: { userId: b.id }, data: { status: "under_review" } });
+    await prisma.technicianApplication.update({ where: { userId: c.id }, data: { status: "approved" } });
+    assert.deepEqual(await ids({ status: "needs_action" }), [a.id, b.id].sort());
+    const get = await admin.get("/api/admin/applications?status=needs_action");
+    assert.equal(get.status, 200);
+    assert.deepEqual((get.body as Item[]).map((i) => i.user.id).sort(), [a.id, b.id].sort());
+  });
+
   it("combines status with q, and returns newest first with total and mode", async () => {
     const a = await tech("old@example.test", "علی قدیمی", "09125550021");
     await prisma.technicianApplication.update({ where: { userId: a.id }, data: { createdAt: new Date(Date.now() - 3_600_000) } });

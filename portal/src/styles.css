@@ -248,3 +248,12 @@ mark { background: var(--peach); color: var(--peach-ink); border-radius: 3px; pa
 .search { margin: 0 0 14px; }
 .search input[type="search"] { flex: 1 1 220px; }
 ul.plain { list-style: none; padding: 0; margin: 6px 0 0; }
+
+/* ---------- admin overview (DES-01) ---------- */
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); gap: 14px; margin: 14px 0; }
+.tile { display: flex; flex-direction: column; gap: 4px; margin: 0; color: var(--ink); text-decoration: none; }
+.tile:hover { border-color: var(--orange); }
+.tile .ic { width: 24px; height: 24px; color: var(--accent); }
+.tile-n { font-size: 34px; font-weight: 900; line-height: 1.3; }
+.tile.has-work .tile-n { color: var(--accent); }
+.topbar nav.desk .menu-count { margin-inline-start: 6px; min-width: 22px; padding: 0 6px; border-radius: 999px; background: var(--orange); color: var(--orange-ink); font-size: 12px; line-height: 20px; text-align: center; }
