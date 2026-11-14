@@ -1,5 +1,6 @@
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { MemoryRouter } from "react-router";
+import { MemoryRouter, Route, Routes } from "react-router";
+import { AdminReview } from "../pages/AdminReview";
 import { AdminHome } from "../pages/AdminHome";
 import { AdminRequests } from "../pages/AdminRequests";
 import { AdminAudit } from "../pages/AdminAudit";
@@ -77,5 +78,56 @@ describe("activity log rows (DES-03)", () => {
     expect(container.querySelectorAll("details")).toHaveLength(1);
     expect(screen.getByText("جزئیات", { selector: "summary" })).toBeInTheDocument();
     expect(container.querySelector("td[data-label='IP']")).toHaveClass("nw");
+  });
+});
+
+describe("application review decision (DES-04)", () => {
+  const detail = { application: { id: "a1", userId: "u1", status: "under_review", submittedAt: null, decidedAt: null, decisionReason: null, requestedItems: [], requestMessage: null,
+    interviewAt: null, interviewOutcome: null, interviewNotes: null, notes: [] },
+    user: { id: "u1", name: "کارشناس", email: "t@example.test", emailVerified: true, phoneNumber: null, phoneNumberVerified: false, isSenior: false },
+    profile: null, documents: [], declarations: [], missing: [], requestableItems: ["id_card"] };
+  let posts: string[] = [];
+  beforeEach(() => {
+    posts = [];
+    globalThis.fetch = vi.fn(async (url: string, init?: RequestInit) => {
+      if (init?.method === "POST") { posts.push(String(url)); return new Response("{}", { status: 200 }); }
+      return new Response(JSON.stringify(detail), { status: 200 });
+    }) as unknown as typeof fetch;
+  });
+  const show = () => render(<MemoryRouter initialEntries={["/admin/applications/a1"]}><Routes><Route path="/admin/applications/:id" element={<AdminReview />} /></Routes></MemoryRouter>);
+
+  it("has three separate actions; reject needs a reason and a confirmation", async () => {
+    show();
+    await screen.findByRole("heading", { name: "رد درخواست" });
+    expect(screen.getByRole("heading", { name: "تأیید" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "درخواست اطلاعات بیشتر" })).toBeInTheDocument();
+    const reject = screen.getByRole("button", { name: "رد" });
+    expect(reject).toBeDisabled();
+    fireEvent.change(screen.getByLabelText(/دلیل رد/), { target: { value: "مدارک ناقص است" } });
+    expect(reject).toBeEnabled();
+    fireEvent.click(reject);
+    const dlg = await screen.findByRole("alertdialog");
+    expect(posts).toEqual([]);
+    fireEvent.click(within(dlg).getByRole("button", { name: "رد درخواست" }));
+    await waitFor(() => expect(posts).toEqual(["/api/admin/applications/a1/reject"]));
+  });
+
+  it("asking for more info is confirmed too and needs at least one item", async () => {
+    show();
+    const send = await screen.findByRole("button", { name: "فرستادن درخواست" });
+    expect(send).toBeDisabled();
+    fireEvent.click(screen.getByRole("checkbox"));
+    fireEvent.click(send);
+    fireEvent.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "فرستادن" }));
+    await waitFor(() => expect(posts).toEqual(["/api/admin/applications/a1/request-info"]));
+  });
+
+  it("the interview result starts empty and cannot be saved without a choice", async () => {
+    show();
+    const result = await screen.findByLabelText("نتیجه");
+    expect(result).toHaveValue("");
+    expect(screen.getByRole("button", { name: "ثبت مصاحبه" })).toBeDisabled();
+    fireEvent.change(result, { target: { value: "passed" } });
+    expect(screen.getByRole("button", { name: "ثبت مصاحبه" })).toBeEnabled();
   });
 });
