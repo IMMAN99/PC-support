@@ -5764,9 +5764,191 @@ def v3_check_height(ctx):
     return result("V3-HDR-HEIGHT", checks)
 
 
+# V3 phase 1, task 2: the hero (two columns, glow, large laptop, floating chips).
+V3_HERO_RECTS_JS = r"""() => { const R = s => { const e = document.querySelector(s); if (!e) return null; const b = e.getBoundingClientRect();
+  return {l: b.left, r: b.right, t: b.top, b: b.bottom, w: b.width, h: b.height}; };
+  const h1 = document.getElementById('heroTitle'), lh = parseFloat(getComputedStyle(h1).lineHeight);
+  return {vw: document.documentElement.clientWidth, vh: innerHeight, dir: document.documentElement.dir, sx: scrollX, sy: scrollY, sw: document.documentElement.scrollWidth,
+    title: R('#heroTitle'), lines: Math.round(h1.getBoundingClientRect().height / lh), ask: R('.pp-ask-box'), btn: R('#heroAskBtn'), lid: R('.pp-laptop-lid'),
+    copy: R('.pp-hero-copy'), stage: R('.pp-stage'), scan: R('#heroScan')}; }"""
+V3_HERO_CHIPS_JS = r"""() => { const chips = [...document.querySelectorAll('#overview .pp-chip')].map(b => { const r = b.getBoundingClientRect();
+    return {l: r.left, r: r.right, t: r.top, b: r.bottom, tag: b.tagName, pressed: b.getAttribute('aria-pressed')}; });
+  const texts = []; for (const e of document.querySelectorAll('#heroScreen .pp-scr:not([hidden])')) { const w = document.createTreeWalker(e, NodeFilter.SHOW_TEXT);
+    for (let n; (n = w.nextNode());) { if (!n.nodeValue.trim()) continue; const g = document.createRange(); g.selectNodeContents(n); const b = g.getBoundingClientRect();
+      if (b.width > 1) texts.push({l: b.left, r: b.right, t: b.top, b: b.bottom}); } }
+  const c = document.querySelector('.pp-hero-copy').getBoundingClientRect(), vw = document.documentElement.clientWidth;
+  return {chips, texts, copy: {l: c.left, r: c.right, t: c.top, b: c.bottom}, vw}; }"""
+V3_HERO_TEXT_JS = r"""() => { const h = document.getElementById('overview'), out = [], w = document.createTreeWalker(h, NodeFilter.SHOW_TEXT);
+  for (let n; (n = w.nextNode());) { if (!n.nodeValue.trim()) continue; const e = n.parentElement, cs = getComputedStyle(e);
+    if (cs.display === 'none' || cs.visibility === 'hidden' || e.closest('[hidden]') || e.closest('.sr-only')) continue;
+    const r = document.createRange(); r.selectNodeContents(n); const b = r.getBoundingClientRect(); if (b.width < 2 || b.height < 2) continue;
+    const c = cs.color.match(/[\d.]+/g).map(Number);
+    out.push({x: b.left + scrollX, y: b.top + scrollY, w: b.width, h: b.height, c: c.slice(0, 3), t: n.nodeValue.trim().slice(0, 24), big: !!e.closest('.pp-hl') || parseFloat(cs.fontSize) >= 24}); }
+  const r = h.getBoundingClientRect(); return {items: out, box: [r.left + scrollX, r.top + scrollY, r.width, r.height]}; }"""
+
+
+def _hit(a, b):
+    return a["l"] < b["r"] - 0.5 and b["l"] < a["r"] - 0.5 and a["t"] < b["b"] - 0.5 and b["t"] < a["b"] - 0.5
+
+
+def v3_hero_contrast(page):
+    """(lowest contrast of normal text, lowest of large text, mean luminance of the hero background, worst text). Hero text is made transparent,
+    the hero photographed, and every pixel of each text box compared with the text colour (worst pixel counts)."""
+    import numpy as np
+    d = page.evaluate(V3_HERO_TEXT_JS)
+    page.add_style_tag(content="#overview *{color:transparent!important;text-shadow:none!important;-webkit-text-fill-color:transparent!important}")
+    page.wait_for_timeout(60)
+    x, y, w, h = d["box"]
+    png = page.screenshot(full_page=True, clip={"x": x, "y": y, "width": w, "height": h})
+    page.evaluate("() => { const s = [...document.querySelectorAll('style')].pop(); if (s) s.remove(); }")
+    im = np.asarray(Image.open(io.BytesIO(png)).convert("RGB"), dtype=float) / 255
+    L = np.where(im <= 0.03928, im / 12.92, ((im + 0.055) / 1.055) ** 2.4) @ np.array([0.2126, 0.7152, 0.0722])
+    worst = {False: (99.0, ""), True: (99.0, "")}
+    for it in d["items"]:
+        x0, y0 = max(0, int(it["x"] - x) + 1), max(0, int(it["y"] - y) + 1)
+        x1, y1 = min(L.shape[1], int(it["x"] - x + it["w"]) - 1), min(L.shape[0], int(it["y"] - y + it["h"]) - 1)
+        if x1 <= x0 or y1 <= y0:
+            continue
+        lt = _lum(it["c"]); box = L[y0:y1, x0:x1]
+        m = float((np.maximum(box + .05, lt + .05) / np.minimum(box + .05, lt + .05)).min())
+        if m < worst[it["big"]][0]:
+            worst[it["big"]] = (m, it["t"])
+    return worst[False], worst[True], float(L.mean())
+
+
+def v3_check_hero_fold(ctx):
+    checks = {}
+    for w, h in ((1440, 900), (1280, 720)):
+        c, page = v3_page(ctx, "light", "fa", w, h)
+        try:
+            r = page.evaluate(V3_HERO_RECTS_JS)
+            bad = [k for k in ("title", "ask", "btn", "lid") if r[k] is None or r[k]["b"] > r["vh"] or r[k]["t"] < 0]
+            checks[f"fold_{w}"] = ("pass" if not bad and r["sy"] == 0 else "fail",
+                                   f"scrollY {r['sy']}; viewport h {r['vh']}; bottoms " + ", ".join(f"{k} {round(r[k]['b'])}" for k in ("title", "ask", "btn", "lid") if r[k]) + f"; outside: {bad}")
+        finally:
+            c.close()
+    return result("V3-HERO-FOLD", checks)
+
+
+def v3_hero_cols(r, wide):
+    if wide:
+        ok = r["stage"]["r"] <= r["copy"]["l"] + 1 if r["dir"] == "rtl" else r["stage"]["l"] >= r["copy"]["r"] - 1
+    else:
+        ok = r["stage"]["t"] >= r["copy"]["b"] - 1
+    return ok and r["sw"] <= r["vw"], (f"dir {r['dir']}; copy x {round(r['copy']['l'])}-{round(r['copy']['r'])}, y {round(r['copy']['t'])}-{round(r['copy']['b'])}; "
+                                       f"stage x {round(r['stage']['l'])}-{round(r['stage']['r'])}, y {round(r['stage']['t'])}; scrollWidth {r['sw']} vs {r['vw']}")
+
+
+def v3_check_hero_cols(ctx, lang="fa", tid="V3-HERO-COLS"):
+    checks = {}
+    for w, h, wide in ((1440, 900, True), (390, 800, False)):
+        c, page = v3_page(ctx, "light", lang, w, h)
+        try:
+            ok, d = v3_hero_cols(page.evaluate(V3_HERO_RECTS_JS), wide)
+            checks[f"{'columns' if wide else 'stacked'}_{w}"] = ("pass" if ok else "fail", d)
+        finally:
+            c.close()
+    return result(tid, checks)
+
+
+def v3_check_hero_wrap(ctx, lang="fa", tid="V3-HERO-WRAP"):
+    checks = {}
+    for w, h, mx in ((1440, 900, 2), (1024, 800, 3), (900, 800, 3), (390, 800, 3)):
+        c, page = v3_page(ctx, "light", lang, w, h)
+        try:
+            r = page.evaluate(V3_HERO_RECTS_JS)
+            checks[f"lines_{w}"] = ("pass" if r["lines"] <= mx else "fail", f"headline {r['lines']} lines (max {mx}); laptop x {round(r['lid']['l'])}-{round(r['lid']['r'])} of {r['vw']}")
+            if w == 900 or w == 1024:
+                inside = r["lid"]["l"] >= 0 and r["lid"]["r"] <= r["vw"] and r["sw"] <= r["vw"]
+                checks[f"laptop_inside_{w}"] = ("pass" if inside else "fail", f"laptop {round(r['lid']['l'])}-{round(r['lid']['r'])}, scrollWidth {r['sw']} of {r['vw']}")
+        finally:
+            c.close()
+    return result(tid, checks)
+
+
+def v3_check_hero_chips(ctx, lang="fa", tid="V3-HERO-CHIPS"):
+    checks = {}
+    c, page = v3_page(ctx, "light", lang, 1440, 900)
+    try:
+        page.click("#overview .pp-chip[data-problem='bsod']"); page.wait_for_timeout(500)
+        d = page.evaluate(V3_HERO_CHIPS_JS)
+        ch = d["chips"]
+        checks["four_buttons"] = ("pass" if len(ch) == 4 and all(x["tag"] == "BUTTON" and x["pressed"] in ("true", "false") for x in ch) else "fail", f"{len(ch)} chips; {[(x['tag'], x['pressed']) for x in ch]}")
+        over = [(i, j) for i in range(4) for j in range(i + 1, 4) if _hit(ch[i], ch[j])]
+        on_text = [i for i, x in enumerate(ch) for t in d["texts"] if _hit(x, t)]
+        on_copy = [i for i, x in enumerate(ch) if _hit(x, d["copy"])]
+        out = [i for i, x in enumerate(ch) if x["l"] < 0 or x["r"] > d["vw"]]
+        checks["chips_clear"] = ("pass" if not (over or on_text or on_copy or out) else "fail",
+                                 f"{len(d['texts'])} screen text boxes; chips overlapping each other {over}; over screen text {on_text}; over the copy {on_copy}; outside viewport {out}")
+        before = page.evaluate("document.getElementById('heroScan').innerText")
+        page.click("#overview .pp-chip[data-problem='slow']"); page.wait_for_timeout(500)
+        after = page.evaluate("[document.getElementById('heroScan').innerText, document.querySelector('#overview .pp-chip[data-problem=\"slow\"]').getAttribute('aria-pressed'), document.getElementById('heroAskInput').value]")
+        checks["click_behaviour"] = ("pass" if after[1] == "true" and after[0] != before and after[2] else "fail",
+                                     f"second chip aria-pressed {after[1]!r}; scan text changed {after[0] != before}; ask input {after[2][:30]!r}")
+    finally:
+        c.close()
+    return result(tid, checks)
+
+
+def v3_check_hero_en(ctx):
+    parts = [v3_check_hero_cols(ctx, "en", "x"), v3_check_hero_chips(ctx, "en", "x"), v3_check_hero_wrap(ctx, "en", "x")]
+    checks = {}
+    for p in parts:
+        for n, v in p["checks"].items():
+            checks[n] = (v["status"], v["detail"])
+    c, page = v3_page(ctx, "light", "en", 1440, 900)
+    try:
+        r = page.evaluate(V3_HERO_RECTS_JS)
+        checks["ltr_mirrored"] = ("pass" if r["dir"] == "ltr" and r["copy"]["l"] < r["stage"]["l"] and r["stage"]["r"] <= r["vw"] else "fail",
+                                  f"dir {r['dir']}; copy starts {round(r['copy']['l'])}, stage {round(r['stage']['l'])}-{round(r['stage']['r'])} of {r['vw']}")
+    finally:
+        c.close()
+    return result("V3-HERO-EN", checks)
+
+
+def v3_check_hero_theme(ctx):
+    checks = {}
+    for theme in ("dark", "light"):
+        for lang in ("fa", "en"):
+            c, page = v3_page(ctx, theme, lang, 1440, 900)
+            try:
+                col = page.evaluate("getComputedStyle(document.getElementById('heroTitle')).color.match(/[\\d.]+/g).slice(0, 3).map(Number)")
+                ink = page.evaluate("(() => { const d = document.createElement('i'); d.style.color = 'var(--ink)'; document.body.append(d); const v = getComputedStyle(d).color.match(/[\\d.]+/g).slice(0, 3).map(Number); d.remove(); return v; })()")
+                normal, large, bg = v3_hero_contrast(page)
+                ok_c = normal[0] >= 4.5 and large[0] >= 3.0
+                ok_t = (_lum(col) > 0.6 and bg < 0.12) if theme == "dark" else (col == ink and bg > 0.6)
+                checks[f"{theme}_{lang}"] = ("pass" if ok_c and ok_t else "fail",
+                    f"h1 colour {col}, --ink {ink}; hero mean luminance {bg:.3f}; lowest normal text {normal[0]:.2f} ({normal[1]!r}), lowest large/accent text {large[0]:.2f} ({large[1]!r})")
+            finally:
+                c.close()
+    return result("V3-HERO-THEME", checks)
+
+
+def v3_check_hero_motion(ctx):
+    c, page = v3_page(ctx, "light", "fa", 1440, 900)    # v3_page already emulates reduced motion
+    try:
+        run = page.evaluate("() => document.getElementById('overview').getAnimations({subtree: true}).filter(a => a.playState === 'running').map(a => a.animationName || a.transitionProperty || '?')")
+        return result("V3-HERO-MOTION", {"no_running_animation": ("pass" if not run else "fail", f"running in #overview with reduced motion: {run[:6]}")})
+    finally:
+        c.close()
+
+
+def v3_check_hero_text(ctx):
+    base = json.loads((ROOT / "tools/fixtures/w2_fa_baseline.json").read_text(encoding="utf-8"))
+    want = [e["text"] for e in base["html"] if e["selector"].startswith("#overview")] + ["عیب‌یاب هوشمند", "هر ساعت شبانه‌روز", "کنار توست"]
+    c, page = v3_page(ctx, "light", "fa", 1440, 900)
+    try:
+        txt = re.sub(r"\s+", " ", page.evaluate("document.getElementById('overview').textContent"))
+        miss = [t for t in want if re.sub(r"\s+", " ", t) not in txt]
+        return result("V3-HERO-TEXT", {"nothing_removed": ("pass" if not miss else "fail", f"{len(want)} approved hero texts; missing {miss[:3]}")})
+    finally:
+        c.close()
+
+
 def run_v3shell(ctx):
     out = []
-    for f in (v3_check_plans, v3_check_nav, v3_check_group, v3_check_height, v3_check_fixed, v3_check_states, v3_check_noblur, v3_check_menu, v3_check_anchor, v3_check_contrast):
+    for f in (v3_check_plans, v3_check_nav, v3_check_group, v3_check_height, v3_check_fixed, v3_check_states, v3_check_noblur, v3_check_menu, v3_check_anchor, v3_check_contrast,
+              v3_check_hero_fold, v3_check_hero_cols, v3_check_hero_wrap, v3_check_hero_chips, v3_check_hero_en, v3_check_hero_theme, v3_check_hero_motion, v3_check_hero_text):
         try:
             out.append(f(ctx))
         except Exception as e:
