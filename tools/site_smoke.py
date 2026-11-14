@@ -30,7 +30,7 @@ MATRIX_WIDTHS = (320, 375, 768, 1024, 1280, 1440)
 HEADER_WIDTHS = (320, 360, 375)
 GROUP_NAMES = ("matrix", "focus", "visibility", "header", "zoom", "lang", "loader", "probes", "blocked", "partial",
                "recovery", "layers", "hero", "tiles", "tabs", "remote", "ai", "plans", "office", "faq", "consent", "perf", "links", "direction_mirror",
-               "production")
+               "production", "v3shell")
 
 # ----------------------------------------------------------------------------------------------- health
 CATEGORIES = ("pageerror", "onerror", "console_error", "console_warning", "requestfailed", "http", "missing_asset", "unhandledrejection")
@@ -5498,11 +5498,204 @@ def run_t23(ctx):
     return out
 
 
+# ----------------------------------------------------------------------------------------------- group: v3shell
+# V3 phase 1 (visual refresh): the fixed glass header. Later tasks of the phase add hero and footer checks to this same group.
+def v3_page(ctx, theme="light", lang="fa", width=1440, height=900):
+    """A loaded page under the spec 19 conditions. Returns (browser context, page); the caller closes the context."""
+    c, page, _health = ctx.page(width, height, lang, theme, test_id="v3shell")
+    ctx.load(page, lang)
+    return c, page
+
+
+V3_ALPHA_JS = r"""(sel) => { const m = getComputedStyle(document.querySelector(sel)).backgroundColor.match(/[\d.]+/g).map(Number);
+  return m.length > 3 ? m[3] : 1; }"""
+V3_SCROLL = "(y) => { window.scrollTo({top: y, behavior: 'instant'}); }"
+V3_TEXT_JS = r"""() => { const h = document.getElementById('mainHeader'), out = [];
+  const w = document.createTreeWalker(h, NodeFilter.SHOW_TEXT);
+  for (let n; (n = w.nextNode());) {
+    if (!n.nodeValue.trim()) continue;
+    const e = n.parentElement, cs = getComputedStyle(e);
+    if (cs.display === 'none' || cs.visibility === 'hidden' || e.closest('[hidden]') || e.closest('.hidden')) continue;
+    const r = document.createRange(); r.selectNodeContents(n); const b = r.getBoundingClientRect();
+    if (b.width < 2 || b.height < 2) continue;
+    const c = cs.color.match(/[\d.]+/g).map(Number);
+    out.push({x: b.left, y: b.top, w: b.width, h: b.height, c: c.slice(0, 3), t: n.nodeValue.trim().slice(0, 20)}); }
+  return out; }"""
+
+
+def _lum(rgb):
+    f = lambda v: v / 12.92 if v <= 0.03928 else ((v + 0.055) / 1.055) ** 2.4
+    r, g, b = (f(x / 255) for x in rgb)
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b
+
+
+def v3_header_contrast(page):
+    """Lowest contrast of any header text against the pixels painted behind it right now: the text is made transparent, the header
+    is photographed, and every pixel of each text box is compared with the text colour (the worst pixel counts, not the mean)."""
+    import numpy as np
+    items = page.evaluate(V3_TEXT_JS)
+    page.add_style_tag(content="#mainHeader *{color:transparent!important;text-shadow:none!important}#mainHeader svg{opacity:0!important}")
+    page.wait_for_timeout(60)
+    hb = page.evaluate("() => { const r = document.getElementById('mainHeader').getBoundingClientRect(); return [r.left, r.top, r.width, r.height]; }")
+    png = page.screenshot(clip={"x": hb[0], "y": hb[1], "width": hb[2], "height": hb[3]})
+    page.evaluate("() => { const s = [...document.querySelectorAll('style')].pop(); if (s) s.remove(); }")
+    im = np.asarray(Image.open(io.BytesIO(png)).convert("RGB"), dtype=float) / 255
+    lin = np.where(im <= 0.03928, im / 12.92, ((im + 0.055) / 1.055) ** 2.4)
+    L = lin @ np.array([0.2126, 0.7152, 0.0722])
+    worst, who = 99.0, ""
+    for it in items:
+        x0, y0 = max(0, int(it["x"] - hb[0]) + 1), max(0, int(it["y"] - hb[1]) + 1)
+        x1, y1 = min(L.shape[1], int(it["x"] - hb[0] + it["w"]) - 1), min(L.shape[0], int(it["y"] - hb[1] + it["h"]) - 1)
+        if x1 <= x0 or y1 <= y0:
+            continue
+        lt = _lum(it["c"]); box = L[y0:y1, x0:x1]
+        cr = np.minimum((box + .05) / (lt + .05), (lt + .05) / (box + .05)) if False else np.maximum(box + .05, lt + .05) / np.minimum(box + .05, lt + .05)
+        m = float(cr.min())
+        if m < worst:
+            worst, who = m, it["t"]
+    return worst, who
+
+
+def v3_check_fixed(ctx):
+    out = []
+    for w, h in ((390, 800), (1440, 900)):
+        c, page = v3_page(ctx, "light", "fa", w, h)
+        try:
+            page.evaluate(V3_SCROLL, 1200); page.wait_for_timeout(200)
+            r = page.evaluate("() => { const e = document.getElementById('mainHeader'), b = e.getBoundingClientRect(); return [b.top, b.height, getComputedStyle(e).position, scrollY]; }")
+            out.append((r[0] == 0 and r[1] > 0 and r[3] > 500 and r[2] == 'fixed', f"{w}x{h}: top {r[0]}, height {r[1]}, position {r[2]}, scrollY {r[3]}"))
+        finally:
+            c.close()
+    return result("V3-HDR-FIXED", {"fixed_at_top_0": ("pass" if all(o for o, _ in out) else "fail", "; ".join(d for _, d in out))})
+
+
+def v3_check_states(ctx):
+    checks = {}
+    for theme in ("light", "dark"):
+        c, page = v3_page(ctx, theme)
+        try:
+            d0 = page.evaluate("document.getElementById('mainHeader').dataset.hdr")
+            page.evaluate(V3_SCROLL, 400); page.wait_for_timeout(300)
+            d1 = page.evaluate("document.getElementById('mainHeader').dataset.hdr")
+            a = page.evaluate(V3_ALPHA_JS, "#mainHeader")
+            bf = page.evaluate("getComputedStyle(document.getElementById('mainHeader')).backdropFilter")
+            page.mouse.move(700, 30); page.hover("#mainHeader .pp-logo"); page.wait_for_timeout(400)
+            ah = page.evaluate(V3_ALPHA_JS, "#mainHeader")
+            page.mouse.move(700, 600); page.wait_for_timeout(400)
+            page.focus("#mainHeader .pp-nav a"); page.wait_for_timeout(400)
+            af = page.evaluate(V3_ALPHA_JS, "#mainHeader")
+            ok = d0 == "top" and d1 == "glass" and a < 1 and bf not in ("none", "") and ah == 1 and af == 1
+            checks[f"states_{theme}"] = ("pass" if ok else "fail", f"data-hdr {d0!r} at 0 / {d1!r} at 400; glass alpha {a}, backdrop-filter {bf!r}; hover alpha {ah}; focus alpha {af}")
+        finally:
+            c.close()
+    return result("V3-HDR-STATES", checks)
+
+
+def v3_check_contrast(ctx):
+    checks, rows = {}, []
+    for theme in ("light", "dark"):
+        for w, h in ((390, 800), (1440, 900)):
+            c, page = v3_page(ctx, theme, "fa", w, h)
+            try:
+                page.mouse.move(w // 2, h - 4)
+                total = page.evaluate("document.documentElement.scrollHeight")
+                worst, at, who = 99.0, 0, ""
+                for y in list(range(0, max(total - h, 0) + 1, 200)) + [max(total - h, 0)]:
+                    page.evaluate(V3_SCROLL, y); page.wait_for_timeout(110)
+                    m, t = v3_header_contrast(page)
+                    if m < worst:
+                        worst, at, who = m, y, t
+                ok = worst >= 4.5
+                checks[f"contrast_{theme}_{w}"] = ("pass" if ok else "fail", f"min contrast {worst:.2f} at scrollY {at} (text {who!r}), page height {total}")
+            finally:
+                c.close()
+    return result("V3-HDR-CONTRAST", checks)
+
+
+def v3_check_menu(ctx):
+    c, page = v3_page(ctx, "light", "fa", 390, 800)
+    try:
+        page.evaluate(V3_SCROLL, 1500); page.wait_for_timeout(250)
+        page.click("#mobileMenuBtn"); page.wait_for_timeout(400)
+        r = page.evaluate("() => { const b = document.getElementById('mobileDrawer').getBoundingClientRect(); return [b.left, b.top, b.right, b.bottom, innerWidth, innerHeight]; }")
+        a = page.evaluate(V3_ALPHA_JS, "#mainHeader"); am = page.evaluate(V3_ALPHA_JS, "#mobileDrawer")
+        ok = r[0] >= 0 and r[1] >= 0 and r[2] <= r[4] and r[3] <= r[5] and a == 1 and am == 1 and page.evaluate("document.getElementById('mainHeader').dataset.hdr") == "glass"
+        return result("V3-HDR-MENU", {"menu_inside_and_solid": ("pass" if ok else "fail", f"drawer box {[round(v) for v in r]}; header alpha {a}; drawer alpha {am}")})
+    finally:
+        c.close()
+
+
+def v3_check_anchor(ctx):
+    checks = {}
+    c, page = v3_page(ctx, "light", "fa", 1440, 900)
+    try:
+        hrefs = page.evaluate("() => [...document.querySelectorAll('#mainHeader .pp-nav a')].map(a => a.getAttribute('href'))")
+        for i, href in enumerate(hrefs):
+            page.evaluate(V3_SCROLL, 0); page.wait_for_timeout(100)
+            page.click(f"#mainHeader .pp-nav a >> nth={i}")
+            prev = -1
+            for _ in range(40):
+                y = page.evaluate("scrollY")
+                if y == prev: break
+                prev = y; page.wait_for_timeout(100)
+            r = page.evaluate("(h) => [document.querySelector(h).getBoundingClientRect().top, document.getElementById('mainHeader').getBoundingClientRect().bottom]", href)
+            checks[f"anchor_{i}_{href}"] = ("pass" if r[0] >= r[1] - 0.5 else "fail", f"target top {r[0]:.0f}, header bottom {r[1]:.0f}")
+        # keyboard focus must not land under the header either
+        page.evaluate(V3_SCROLL, 0); page.wait_for_timeout(100)
+        for _ in range(60):
+            page.keyboard.press("Tab")
+        r = page.evaluate("() => { const e = document.activeElement.getBoundingClientRect(); return [e.top, document.getElementById('mainHeader').getBoundingClientRect().bottom, scrollY]; }")
+        checks["focus_below_header"] = ("pass" if r[2] < 5 or r[0] >= r[1] else "fail", f"focused control top {r[0]:.0f}, header bottom {r[1]:.0f}, scrollY {r[2]:.0f}")
+    finally:
+        c.close()
+    return result("V3-HDR-ANCHOR", checks)
+
+
+def v3_check_noblur(ctx):
+    c, page = v3_page(ctx, "light", "fa", 1440, 900)
+    try:
+        page.evaluate(V3_SCROLL, 400); page.wait_for_timeout(300)
+        page.mouse.move(700, 600)
+        page.evaluate("document.documentElement.classList.add('no-blur')"); page.wait_for_timeout(300)
+        a = page.evaluate(V3_ALPHA_JS, "#mainHeader")
+        bf = page.evaluate("getComputedStyle(document.getElementById('mainHeader')).backdropFilter")
+        st = page.evaluate("document.getElementById('mainHeader').dataset.hdr")
+        return result("V3-HDR-NOBLUR", {"solid_without_blur": ("pass" if st == "glass" and a == 1 and bf in ("none", "") else "fail", f"data-hdr {st!r}, alpha {a}, backdrop-filter {bf!r}")})
+    finally:
+        c.close()
+
+
+def v3_check_plans(ctx):
+    checks = {}
+    c, page = v3_page(ctx, "light", "fa", 1440, 900)
+    try:
+        r = page.evaluate("""() => { const a = [...document.querySelectorAll('#mainHeader .pp-nav a')], i = a.findIndex(e => e.dataset.i18n === 'nav.plans');
+          const repair = a.findIndex(e => e.dataset.i18n === 'nav.repair'), e = a[i];
+          return {i, repair, text: e && e.textContent.trim(), href: e && e.getAttribute('href')}; }""")
+        ok = r["i"] > r["repair"] >= 0 and r["text"] == "قیمت‌ها" and r["href"] == "#plans"
+        checks["nav_link"] = ("pass" if ok else "fail", f"{r}")
+        m = page.evaluate("() => [...document.querySelectorAll('#mobileDrawer a')].map(a => a.getAttribute('href') + ':' + (a.querySelector('[data-i18n]')||{}).dataset?.i18n)")
+        checks["menu_link"] = ("pass" if "#plans:menu.plans" in m else "fail", f"drawer links {m}")
+    finally:
+        c.close()
+    return result("V3-HDR-PLANS", checks)
+
+
+def run_v3shell(ctx):
+    out = []
+    for f in (v3_check_plans, v3_check_fixed, v3_check_states, v3_check_noblur, v3_check_menu, v3_check_anchor, v3_check_contrast):
+        try:
+            out.append(f(ctx))
+        except Exception as e:
+            out.append({"id": f.__name__, "status": "fail", "failed_checks": ["run"], "error": f"{type(e).__name__}: {e}"[:300]})
+    return out
+
+
 # ----------------------------------------------------------------------------------------------- registry and CLI
 GROUPS = {name: None for name in GROUP_NAMES}      # None = not built yet (later tasks)
 NARROWABLE = {"focus", "visibility", "probes", "blocked", "partial", "recovery"}
 GROUPS.update({"matrix": run_matrix, "focus": run_focus, "visibility": run_visibility, "header": run_header, "zoom": run_zoom, "perf": run_perf,
-               "probes": run_probes, "hero": run_hero, "tiles": run_tiles, "tabs": run_tabs, "remote": run_remote, "ai": run_ai, "plans": run_plans, "office": run_office, "faq": run_faq, "consent": run_consent, "layers": run_layers, "lang": run_lang, "production": run_production, "loader": run_loader, "direction_mirror": run_direction_mirror, "blocked": run_blocked, "partial": run_partial, "recovery": run_recovery})
+               "probes": run_probes, "hero": run_hero, "tiles": run_tiles, "tabs": run_tabs, "remote": run_remote, "ai": run_ai, "plans": run_plans, "office": run_office, "faq": run_faq, "consent": run_consent, "layers": run_layers, "lang": run_lang, "production": run_production, "loader": run_loader, "direction_mirror": run_direction_mirror, "blocked": run_blocked, "partial": run_partial, "recovery": run_recovery, "v3shell": run_v3shell})
 
 
 def main():
