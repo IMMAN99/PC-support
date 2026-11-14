@@ -48,3 +48,61 @@ export function leaveEndMs(l: { startsAt: string; hours: number; endedAt: string
 export function faTime(iso: string): string {
   return new Date(iso).toLocaleTimeString("fa-IR", { hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZone: "Asia/Tehran" });
 }
+
+/** A Gregorian ISO date (2026-11-14) as the Jalali text people type and read (1405/08/23). */
+export function isoToJalali(iso: string): string {
+  const [m, d, y] = JALALI_FMT.format(Date.parse(`${iso}T12:00:00Z`)).replace(/\D+$/, "").split("/");
+  return `${y}/${m.padStart(2, "0")}/${d.padStart(2, "0")}`;
+}
+/** A typed Jalali date plus a 24-hour time (Tehran, +03:30 all year) as an ISO timestamp, or null when either is not valid. */
+export function jalaliDateTimeToIso(date: string, time: string): string | null {
+  const iso = jalaliToIso(date), clock = /^([01]?\d|2[0-3]):([0-5]\d)$/.exec(latinDigits(time.trim()));
+  return iso && clock ? `${iso}T${clock[1].padStart(2, "0")}:${clock[2]}:00+03:30` : null;
+}
+
+/** DES-25: the public site's address when the portal runs on portal.<site> (production); null on any other host (local dev). */
+export function siteUrl(l: { protocol: string; hostname: string; port: string } = window.location): string | null {
+  return l.hostname.startsWith("portal.") ? `${l.protocol}//${l.hostname.slice(7)}${l.port ? `:${l.port}` : ""}/` : null;
+}
+
+/** DES-21: «۳ ساعت پیش» for a timestamp (30 days or older: the full date; a time slightly in the future counts as now). */
+export function faRelative(iso: string, now = Date.now()): string {
+  const m = Math.floor((now - new Date(iso).getTime()) / 60_000);
+  if (m < 1) return "همین حالا";
+  if (m < 60) return faDigits(`${m} دقیقه پیش`);
+  if (m < 1440) return faDigits(`${Math.floor(m / 60)} ساعت پیش`);
+  if (m < 43_200) return faDigits(`${Math.floor(m / 1440)} روز پیش`);
+  return faDate(iso);
+}
+
+/** DES-11: a waiting time in days, hours or minutes (two units at most), never raw minutes. */
+export function faAge(m: number): string {
+  const d = Math.floor(m / 1440), h = Math.floor((m % 1440) / 60), r = m % 60;
+  return faDigits(d > 0 ? `${d} روز${h ? ` و ${h} ساعت` : ""}` : h > 0 ? `${h} ساعت${r ? ` و ${r} دقیقه` : ""}` : `${r} دقیقه`);
+}
+/** Urgency of a waiting request: under 15 minutes neutral, up to an hour warn, longer bad. */
+export const ageTier = (m: number): "" | "warn" | "bad" => (m >= 60 ? "bad" : m >= 15 ? "warn" : "");
+
+const JALALI_FMT = new Intl.DateTimeFormat("en-US-u-ca-persian-nu-latn", { year: "numeric", month: "numeric", day: "numeric", timeZone: "UTC" });
+/** DES-16: a Jalali date typed as 1405/08/23 (Persian or Latin digits, / or -) to a Gregorian ISO date, or null when it is not a real date. */
+export function jalaliToIso(text: string): string | null {
+  const m = /^(\d{4})[/-](\d{1,2})[/-](\d{1,2})$/.exec(latinDigits(text.trim()));
+  if (!m) return null;
+  const [jy0, jm, jd] = [Number(m[1]), Number(m[2]), Number(m[3])];
+  if (jm < 1 || jm > 12 || jd < 1 || jd > 31) return null;
+  const jy = jy0 + 1595;   // the common 33-year arithmetic conversion
+  let days = -355668 + 365 * jy + Math.floor(jy / 33) * 8 + Math.floor(((jy % 33) + 3) / 4) + jd + (jm < 7 ? (jm - 1) * 31 : (jm - 7) * 30 + 186);
+  let gy = 400 * Math.floor(days / 146097);
+  days %= 146097;
+  if (days > 36524) { gy += 100 * Math.floor(--days / 36524); days %= 36524; if (days >= 365) days++; }
+  gy += 4 * Math.floor(days / 1461);
+  days %= 1461;
+  if (days > 365) { gy += Math.floor((days - 1) / 365); days = (days - 1) % 365; }
+  const gl = [31, (gy % 4 === 0 && gy % 100 !== 0) || gy % 400 === 0 ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+  let gm = 0, gd = days + 1;
+  while (gd > gl[gm]) gd -= gl[gm++];
+  const t = Date.UTC(gy, gm, gd, 12);
+  // a day that does not exist (31 Shahrivar, 30 Esfand of a common year) comes back as another date: reject it
+  const [pm, pd, py] = JALALI_FMT.format(t).replace(/\D+$/, "").split("/").map(Number);
+  return py === jy0 && pm === jm && pd === jd ? new Date(t).toISOString().slice(0, 10) : null;
+}

@@ -71,3 +71,22 @@ describe("availability: leave ends", () => {
     expect(screen.getByRole("switch", { name: "در دسترس هستم" })).toBeEnabled();
   });
 });
+
+describe("queue load failure (PUX-01)", () => {
+  it("shows an error with a retry instead of loading forever, and the retry loads the queue", async () => {
+    let failing = true;
+    globalThis.fetch = vi.fn(async (url: string) => {
+      const u = String(url);
+      if (u.endsWith("/api/presence/me")) return new Response(JSON.stringify({ available: false, onLeaveUntil: null }), { status: 200 });
+      if (u.endsWith("/api/queue")) return failing ? new Response(JSON.stringify({ error: "x" }), { status: 500 }) : new Response(JSON.stringify(QUEUE), { status: 200 });
+      return new Response("{}", { status: 404 });
+    }) as unknown as typeof fetch;
+    render(<MemoryRouter><TechnicianHome /></MemoryRouter>);
+    expect(await screen.findByRole("alert")).toBeInTheDocument();
+    expect(screen.queryByText("در حال بارگذاری…")).toBeNull();
+    failing = false;
+    fireEvent.click(screen.getByRole("button", { name: "تلاش دوباره" }));
+    expect(await screen.findByRole("heading", { name: "صف درخواست‌ها" })).toBeInTheDocument();
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+});

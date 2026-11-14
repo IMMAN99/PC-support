@@ -35,17 +35,17 @@ describe("S-1 admin requests", () => {
     mockFetch(() => json({ items: [req()], nextCursor: null, total: 1, mode: "all" }));
     at(<AdminRequests />, "/admin/requests");
     await screen.findByText("PC-ABC123");
-    expect(posts(REQ)).toEqual([{ limit: 50 }]);
+    expect(posts(REQ)).toEqual([{ limit: 20 }]);
     expect(screen.queryByLabelText("نام کاربری مشتری")).toBeNull();
     expect(calls.filter((c) => !c.url.endsWith("/search") && c.url.startsWith("/api/admin/requests")).every((c) => c.url === "/api/admin/requests?status=new")).toBe(true); // only the alert banner's list
 
     fireEvent.change(screen.getByLabelText("وضعیت"), { target: { value: "new" } });
     fireEvent.change(screen.getByLabelText("نوع"), { target: { value: "remote" } });
-    await waitFor(() => expect(posts(REQ).at(-1)).toEqual({ status: "new", type: "remote", limit: 50 }));
+    await waitFor(() => expect(posts(REQ).at(-1)).toEqual({ status: "new", type: "remote", limit: 20 }));
     expect(screen.getByTestId("loc")).toHaveTextContent("/admin/requests?status=new&type=remote");
 
     typeInto("جستجو", "09121234567");
-    await waitFor(() => expect(posts(REQ).at(-1)).toEqual({ status: "new", type: "remote", q: "09121234567", limit: 50 }));
+    await waitFor(() => expect(posts(REQ).at(-1)).toEqual({ status: "new", type: "remote", q: "09121234567", limit: 20 }));
     expect(screen.getByTestId("loc")).toHaveTextContent(/^\/admin\/requests\?status=new&type=remote$/);
     expect(sessionStorage.getItem("pp-search:requests")).toBe("09121234567");
   });
@@ -54,7 +54,7 @@ describe("S-1 admin requests", () => {
     mockFetch(() => json({ items: [req()], nextCursor: null, total: 1, mode: "all" }));
     at(<AdminRequests />, "/admin/requests?status=new&type=remote");
     await screen.findByText("PC-ABC123");
-    expect(posts(REQ)).toEqual([{ status: "new", type: "remote", limit: 50 }]);
+    expect(posts(REQ)).toEqual([{ status: "new", type: "remote", limit: 20 }]);
     expect(screen.getByLabelText("جستجو")).toHaveValue("");
     expect(screen.getByLabelText("وضعیت")).toHaveValue("new");
   });
@@ -78,7 +78,7 @@ describe("S-1 admin requests", () => {
     const { container } = at(<AdminRequests />);
     await screen.findByText("PC-ABC123");
     typeInto("جستجو", "شبکه علی");
-    await waitFor(() => expect(posts(REQ).at(-1)).toEqual({ q: "شبکه علی", limit: 50 }));
+    await waitFor(() => expect(posts(REQ).at(-1)).toEqual({ q: "شبکه علی", limit: 20 }));
     await screen.findByText("۱ نتیجه");
     expect(container.querySelector("mark")).toBeNull();
     typeInto("جستجو", "کریمی");
@@ -93,7 +93,7 @@ describe("S-1 admin requests", () => {
     fireEvent.click(await screen.findByRole("button", { name: "بیشتر" }));
     await screen.findByText("PC-NEXT22");
     expect(screen.getByText("PC-ABC123")).toBeInTheDocument();
-    expect(posts(REQ).at(-1)).toEqual({ cursor: "c1", limit: 50 });
+    expect(posts(REQ).at(-1)).toEqual({ cursor: "c1", limit: 20 });
     expect(screen.queryByRole("button", { name: "بیشتر" })).toBeNull();
   });
 
@@ -126,7 +126,7 @@ describe("S-1 admin requests", () => {
       expect(await screen.findByText(BANNER)).toBeInTheDocument();
       typeInto("جستجو", "کریمی");
       fireEvent.change(screen.getByLabelText("نوع"), { target: { value: "onsite" } });
-      await waitFor(() => expect(posts(REQ).at(-1)).toEqual({ type: "onsite", q: "کریمی", limit: 50 }));
+      await waitFor(() => expect(posts(REQ).at(-1)).toEqual({ type: "onsite", q: "کریمی", limit: 20 }));
       await screen.findByText("PC-ABC123");
       expect(screen.getByText(BANNER)).toBeInTheDocument();
     });
@@ -166,13 +166,13 @@ describe("S-2 admin applications", () => {
 
   it("keeps the default status filter in the URL only and highlights name and email", async () => {
     mockFetch(() => json({ items: [app], nextCursor: null, total: 1, mode: "exact" }));
-    const { container } = at(<AdminApplications />, "/admin");
+    const { container } = at(<AdminApplications />, "/admin/applications");
     await screen.findByText("بررسی");
-    expect(posts(APP)).toEqual([{ status: "submitted", limit: 50 }]);
+    expect(posts(APP)).toEqual([{ status: "needs_action", limit: 50 }]);
     typeInto("جستجو", "tech");
-    await waitFor(() => expect(posts(APP).at(-1)).toEqual({ status: "submitted", q: "tech", limit: 50 }));
+    await waitFor(() => expect(posts(APP).at(-1)).toEqual({ status: "needs_action", q: "tech", limit: 50 }));
     await waitFor(() => expect(container.querySelector("mark")).toHaveTextContent("tech"));
-    expect(screen.getByTestId("loc")).toHaveTextContent(/^\/admin$/);
+    expect(screen.getByTestId("loc")).toHaveTextContent(/^\/admin\/applications$/);
 
     fireEvent.change(screen.getByLabelText("وضعیت"), { target: { value: "" } }); // «همه»
     await waitFor(() => expect(posts(APP).at(-1)).toEqual({ q: "tech", limit: 50 }));
@@ -193,15 +193,15 @@ describe("S-3 activity log", () => {
     mockFetch(handler([row()]));
     at(<AdminAudit />, "/admin/audit");
     await screen.findByRole("table");
-    expect(posts(AUD)).toEqual([{ limit: 50 }]);
+    expect(posts(AUD)).toEqual([{ limit: 20 }]);
     typeInto("شخص", "سارا");
     fireEvent.click(await screen.findByRole("button", { name: /سارا کریمی/ }));
     expect(posts(PEOPLE)).toEqual([{ q: "سارا" }]);
-    await waitFor(() => expect(posts(AUD).at(-1)).toEqual({ person: "u1abcdefghijklmnop", limit: 50 }));
+    await waitFor(() => expect(posts(AUD).at(-1)).toEqual({ person: "u1abcdefghijklmnop", limit: 20 }));
     expect(screen.getByTestId("loc")).toHaveTextContent(/^\/admin\/audit$/);
     expect(sessionStorage.getItem("pp-search:audit-person")).toBe("u1abcdefghijklmnop");
     fireEvent.click(screen.getByRole("button", { name: "پاک کردن" }));
-    await waitFor(() => expect(posts(AUD).at(-1)).toEqual({ limit: 50 }));
+    await waitFor(() => expect(posts(AUD).at(-1)).toEqual({ limit: 20 }));
     expect(sessionStorage.getItem("pp-search:audit-person")).toBeNull();
   });
 
@@ -211,7 +211,7 @@ describe("S-3 activity log", () => {
     await screen.findByRole("table");
     const id = "3mnMglOnHbMnLpTRCAdqwP11jiWFl5rn"; // Better Auth ids: 32 letters and digits
     typeInto("شخص", id);
-    await waitFor(() => expect(posts(AUD).at(-1)).toEqual({ person: id, limit: 50 }));
+    await waitFor(() => expect(posts(AUD).at(-1)).toEqual({ person: id, limit: 20 }));
   });
 
   it("unmatched text that merely looks like an id (a username) sets no filter; «فیلتر با شناسه» does it on request", async () => {
@@ -223,7 +223,7 @@ describe("S-3 activity log", () => {
     expect(screen.getByLabelText("شخص")).toHaveValue("karimi99");
     expect(posts(AUD).every((b) => !("person" in b))).toBe(true);
     fireEvent.click(screen.getByRole("button", { name: "فیلتر با شناسه" }));
-    await waitFor(() => expect(posts(AUD).at(-1)).toEqual({ person: "karimi99", limit: 50 }));
+    await waitFor(() => expect(posts(AUD).at(-1)).toEqual({ person: "karimi99", limit: 20 }));
   });
 
   it("action, from and to are URL filters and go into the body", async () => {
@@ -231,9 +231,9 @@ describe("S-3 activity log", () => {
     at(<AdminAudit />);
     await screen.findByRole("table");
     fireEvent.change(screen.getByLabelText("رویداد"), { target: { value: "leave." } });
-    fireEvent.change(screen.getByLabelText("از تاریخ"), { target: { value: "2026-10-01" } });
-    fireEvent.change(screen.getByLabelText("تا تاریخ"), { target: { value: "2026-10-20" } });
-    await waitFor(() => expect(posts(AUD).at(-1)).toEqual({ action: "leave.", from: "2026-10-01", to: "2026-10-20", limit: 50 }));
+    fireEvent.change(screen.getByLabelText("از تاریخ"), { target: { value: "1405/07/09" } });
+    fireEvent.change(screen.getByLabelText("تا تاریخ"), { target: { value: "1405/07/28" } });
+    await waitFor(() => expect(posts(AUD).at(-1)).toEqual({ action: "leave.", from: "2026-10-01", to: "2026-10-20", limit: 20 }));
     expect(screen.getByTestId("loc")).toHaveTextContent("/?action=leave.&from=2026-10-01&to=2026-10-20");
   });
 
@@ -241,7 +241,7 @@ describe("S-3 activity log", () => {
     mockFetch(handler([row()]));
     at(<AdminAudit />, "/admin/audit?action=leave.&from=2026-10-01");
     await screen.findByRole("table");
-    expect(posts(AUD)).toEqual([{ action: "leave.", from: "2026-10-01", limit: 50 }]);
+    expect(posts(AUD)).toEqual([{ action: "leave.", from: "2026-10-01", limit: 20 }]);
     expect(screen.getByLabelText("شخص")).toHaveValue("");
   });
 
@@ -261,8 +261,8 @@ describe("S-3 activity log", () => {
     at(<AdminAudit />);
     fireEvent.click(await screen.findByRole("button", { name: "بیشتر" }));
     const table = within(screen.getByRole("table"));
-    await waitFor(() => expect(table.getByText("auth.sign_in")).toBeInTheDocument());
-    expect(table.getByText("leave.approved")).toBeInTheDocument();
+    await waitFor(() => expect(table.getByText("ورود")).toBeInTheDocument());
+    expect(table.getByText("مرخصی تأیید شد")).toBeInTheDocument();
   });
 });
 

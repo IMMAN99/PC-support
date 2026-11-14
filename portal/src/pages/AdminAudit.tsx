@@ -1,7 +1,9 @@
 import { useEffect, useState } from "react";
+import { Link } from "react-router";
 import { api, ApiError, faDate, faDigits } from "../api";
-import { AUDIT_ACTIONS, AUDIT_ACTION_GROUPS, ROLE_NAME, errorText } from "../fa";
+import { AUDIT_ACTIONS, AUDIT_ACTION_GROUPS, AUDIT_GROUP_LABEL, AUDIT_LABEL, ROLE_NAME, errorText } from "../fa";
 import { checkQuery } from "../search/normalize";
+import { EmptyState, JalaliDateFilter } from "../components/ui";
 import { SearchResults } from "../search/SearchResults";
 import { useExpiredSession } from "../search/useExpiredSession";
 import { useServerSearch } from "../search/useServerSearch";
@@ -75,6 +77,10 @@ function PersonPicker({ person, onPick }: { person: { id: string; name: string }
   );
 }
 
+const hasDetails = (d: unknown) => d != null && !(typeof d === "object" && Object.keys(d as object).length === 0);
+/** Requests and change requests have an admin page; other targets (a user, a document) stay as a short id. */
+const targetPage = (action: string, id: string) => action.startsWith("request.") ? `/admin/requests/${id}` : action.startsWith("change_request.") ? `/admin/change-requests/${id}` : null;
+
 export function AdminAudit() {
   const url = useUrlFilters();
   const action = url.get("action");
@@ -82,20 +88,20 @@ export function AdminAudit() {
   const to = url.get("to");
   const [person, setPersonState] = useState(() => ({ id: stored(PERSON_KEY), name: stored(NAME_KEY) }));
   const setPerson = (p: { id: string; name: string }) => { store(PERSON_KEY, p.id); store(NAME_KEY, p.name); setPersonState(p); };
-  const s = useServerSearch<Row>("/api/admin/audit/search", { person: person.id, action, from, to }, "audit");
+  const s = useServerSearch<Row>("/api/admin/audit/search", { person: person.id, action, from, to }, "audit", 20);
   useExpiredSession(s.errorStatus);
   return (
-    <main>
+    <main className="wide">
       <h1>گزارش فعالیت</h1>
       <p className="muted">این گزارش قابل ویرایش یا حذف نیست.</p>
-      <div className="row">
+      <div className="filters">
         <PersonPicker person={person} onPick={setPerson} />
-        <label className="field"><span>رویداد</span><select dir="ltr" value={action} onChange={(e) => url.set("action", e.target.value)}>
+        <label className="field"><span>رویداد</span><select value={action} onChange={(e) => url.set("action", e.target.value)}>
           <option value="">همه</option>
-          {AUDIT_ACTION_GROUPS.map((g) => <option key={g} value={g}>{g}*</option>)}
-          {AUDIT_ACTIONS.map((a) => <option key={a} value={a}>{a}</option>)}</select></label>
-        <label className="field"><span>از تاریخ</span><input type="date" value={from} onChange={(e) => url.set("from", e.target.value)} /></label>
-        <label className="field"><span>تا تاریخ</span><input type="date" value={to} onChange={(e) => url.set("to", e.target.value)} /></label>
+          {AUDIT_ACTION_GROUPS.map((g) => <option key={g} value={g}>{AUDIT_GROUP_LABEL[g] ?? g} (همه)</option>)}
+          {AUDIT_ACTIONS.map((a) => <option key={a} value={a}>{AUDIT_LABEL[a] ?? a}</option>)}</select></label>
+        <JalaliDateFilter label="از تاریخ" value={from} onChange={(v) => url.set("from", v)} />
+        <JalaliDateFilter label="تا تاریخ" value={to} onChange={(v) => url.set("to", v)} />
       </div>
       <div className="muted small" aria-live="polite">
         {s.state === "loading" && <p>در حال جستجو…</p>}
@@ -103,15 +109,18 @@ export function AdminAudit() {
         {s.state === "ready" && s.total !== null && <p>{faDigits(s.total)} نتیجه</p>}
       </div>
       {s.state === "error" && <div className="note bad row" role="alert"><span>{s.errorMessage ?? "جستجو انجام نشد؛ دوباره امتحان کن."}</span>
-        {!s.errorMessage && <button type="button" onClick={s.retry}>دوباره</button>}</div>}
-      {s.state === "idle" && s.items.length === 0 && <p className="muted">موردی نیست.</p>}
+        {!s.errorMessage && <button type="button" className="btn-ghost" onClick={s.retry}>دوباره</button>}</div>}
+      {s.state === "idle" && s.items.length === 0 && <EmptyState icon="history" title="موردی نیست." />}
       {s.items.length > 0 && <SearchResults busy={s.state === "loading"} hasMore={s.hasMore} onMore={s.loadMore}><table className="cards-on-phone">
         <thead><tr><th>زمان</th><th>رویداد</th><th>انجام‌دهنده</th><th>هدف</th><th>جزئیات</th><th>IP</th></tr></thead>
         <tbody>{s.items.map((r) => <tr key={r.id}>
-          <td data-label="زمان">{faDate(r.createdAt)}</td><td data-label="رویداد" className="mono">{r.action}</td>
+          <td data-label="زمان" className="nw">{faDate(r.createdAt)}</td><td data-label="رویداد">{AUDIT_LABEL[r.action] ?? r.action}</td>
           <td data-label="انجام‌دهنده">{r.actorName ? r.actorName
             : r.actorId ? <><span>حساب حذف‌شده</span> <span className="mono small">{r.actorId.slice(0, 8)}</span></> : "سیستم"}</td>
-          <td data-label="هدف" className="mono small">{r.target?.slice(0, 8) ?? "—"}</td><td data-label="جزئیات" className="mono small">{JSON.stringify(r.details)}</td><td data-label="IP" className="mono small">{r.ip ?? ""}</td>
+          <td data-label="هدف" className="nw">{!r.target ? "—" : <>{targetPage(r.action, r.target) && <><Link to={targetPage(r.action, r.target)!}>باز کردن</Link>{" "}</>}
+            <span className="mono small muted" title={r.target}>{r.target.slice(0, 8)}</span></>}</td>
+          <td data-label="جزئیات">{hasDetails(r.details) ? <details><summary>جزئیات</summary><pre className="mono small">{JSON.stringify(r.details, null, 1)}</pre></details> : ""}</td>
+          <td data-label="IP" className="mono small nw">{r.ip ?? ""}</td>
         </tr>)}</tbody>
       </table></SearchResults>}
     </main>

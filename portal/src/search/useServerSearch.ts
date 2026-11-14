@@ -18,10 +18,10 @@ function qFor(raw: string, prev: string | undefined): string | undefined {
 }
 
 /**
- * Server search for an admin list (spec §6, §8, §8a, §9, §12): POST `endpoint` with { q, ...filters, cursor, limit: 50 }.
+ * Server search for an admin list (spec §6, §8, §8a, §9, §12): POST `endpoint` with { q, ...filters, cursor, limit: pageSize (default 50) }.
  * The query lives only in this tab's sessionStorage (pp-search:<storageKey>); filters stay with the caller (URL).
  */
-export function useServerSearch<Row extends { id: string }>(endpoint: string, filters: Record<string, string>, storageKey: string) {
+export function useServerSearch<Row extends { id: string }>(endpoint: string, filters: Record<string, string>, storageKey: string, pageSize = 50) {
   const [query, setQueryState] = useState(() => readStored(storageKey));
   const [q, setQ] = useState(() => qFor(query, undefined));
   const [page, setPage] = useState<SearchPage<Row>>({ items: [], nextCursor: null, total: null, mode: "all" });
@@ -46,7 +46,7 @@ export function useServerSearch<Row extends { id: string }>(endpoint: string, fi
     setErrorStatus(null);
     setErrorCode(null);
     try {
-      const r = await api<SearchPage<Row>>(endpoint, { method: "POST", json: { ...JSON.parse(bodyKey), cursor: cursor ?? undefined, limit: 50 } });
+      const r = await api<SearchPage<Row>>(endpoint, { method: "POST", json: { ...JSON.parse(bodyKey), cursor: cursor ?? undefined, limit: pageSize } });
       if (id !== seq.current) return;
       setPage((p) => {
         if (cursor === null) return r;

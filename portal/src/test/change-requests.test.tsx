@@ -165,8 +165,8 @@ describe("admin: change requests", () => {
     const name = screen.getByLabelText("نام جدید");
     expect(name).toHaveValue("نام تازه");
     fireEvent.change(name, { target: { value: "سارا محمدی‌نژاد" } });
-    vi.spyOn(window, "confirm").mockReturnValue(true);
     fireEvent.click(screen.getByRole("button", { name: "تأیید" }));
+    fireEvent.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "تأیید" }));
     await waitFor(() => expect(sent("POST", "/api/admin/change-requests/r1/approve")).toHaveLength(1));
     expect(sent("POST", "/api/admin/change-requests/r1/approve")[0].body).toEqual({ newName: "سارا محمدی‌نژاد" });
   });
@@ -182,9 +182,8 @@ describe("admin: change requests", () => {
     fireEvent.change(name, { target: { value: "ab" } });
     expect(screen.getByRole("button", { name: "تأیید" })).toBeDisabled();
     fireEvent.change(name, { target: { value: " نام نهایی " } });
-    const confirm = vi.spyOn(window, "confirm").mockReturnValue(true);
     fireEvent.click(screen.getByRole("button", { name: "تأیید" }));
-    expect(confirm).toHaveBeenCalledWith("نام به «نام نهایی» تغییر کند؟");
+    expect(within(await screen.findByRole("alertdialog")).getByText("نام به «نام نهایی» تغییر کند؟")).toBeInTheDocument();
   });
 
   it("document request: links to the new file (new tab) and the current document; «رد» needs a reason", async () => {

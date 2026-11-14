@@ -171,6 +171,17 @@ export const CUSTOMER_STATUS: Record<string, string> = {
   new: "ثبت شد؛ منتظر کارشناس", assigned: "کارشناس درخواستت را برداشت", in_progress: "در حال انجام", waiting_customer: "منتظر تو هستیم",
   escalated: "به کارشناس ارشد سپرده شد", appointment_scheduled: "نوبت حضوری هماهنگ شد", resolved: "تمام شد", cancelled: "لغو شد",
 };
+/** DES-19: what the customer should do next, per request status (draft wording). */
+export const CUSTOMER_NEXT: Record<string, string> = {
+  new: "منتظر برداشتن توسط کارشناس؛ هدف ما پاسخ تا ۱۵ دقیقه است.",
+  assigned: "کارشناس درخواستت را برداشته و به‌زودی با تو تماس می‌گیرد.",
+  in_progress: "کارشناس روی مشکلت کار می‌کند؛ کاری از تو لازم نیست.",
+  waiting_customer: "کارشناس منتظر جواب توست؛ درخواست را باز کن و یادداشت بگذار.",
+  escalated: "به کارشناس ارشد سپرده شد؛ کاری از تو لازم نیست.",
+  appointment_scheduled: "نوبت حضوری هماهنگ شد؛ زمان و جزئیات را در درخواست ببین.",
+  resolved: "کار تمام شد. اگر مشکل برگشت، درخواست تازه بفرست.",
+  cancelled: "این درخواست لغو شده است.",
+};
 export const VISIT: Record<string, string> = { office: "دستگاه را به دفتر می‌آورم", visit: "کارشناس پیش من بیاید" };
 export const OS_CHOICES = ["ویندوز ۱۰ / ۱۱", "ویندوز ۷ / ۸", "مک (macOS)", "لینوکس", "سایر / نمی‌دانم"];
 export const REMOTE_TOPICS = ["خطاهای ویندوز و صفحهٔ آبی", "شبکه، اینترنت و وای‌فای", "ویروس، بدافزار و امنیت", "نرم‌افزار، آفیس و ایمیل",
@@ -194,4 +205,28 @@ export const AUDIT_ACTIONS = [
   "request.created", "request.viewed", "seed.demo",
   "technician.profile_updated", "technician.senior_removed", "technician.senior_set", "technician.signed_up",
 ];
+/** DES-03 (draft wording): readable names for the log. An action not listed here is shown as its key. */
+export const AUDIT_LABEL: Record<string, string> = {
+  "account.email_changed": "ایمیل عوض شد", "account.mobile_changed": "موبایل عوض شد", "account.mobile_conflict": "شمارهٔ موبایل تکراری بود",
+  "account.password_changed": "رمز عوض شد", "account.username_changed": "نام کاربری عوض شد",
+  "admin.created": "مدیر ساخته شد", "admin.removed": "دسترسی مدیر برداشته شد",
+  "application.interview_recorded": "مصاحبه ثبت شد", "application.note_added": "یادداشت به درخواست همکاری اضافه شد",
+  "application.profile_saved": "پروفایل کارشناس ذخیره شد", "application.viewed": "درخواست همکاری دیده شد",
+  "audit.viewed": "گزارش فعالیت دیده شد", "auth.sign_in": "ورود",
+  "change_request.approved": "درخواست اصلاح تأیید شد", "change_request.created": "درخواست اصلاح ثبت شد",
+  "change_request.rejected": "درخواست اصلاح رد شد", "change_request.withdrawn": "درخواست اصلاح پس گرفته شد",
+  "customer.code_sent": "کد ورود برای مشتری فرستاده شد", "customer.device_added": "دستگاه مشتری اضافه شد", "customer.device_removed": "دستگاه مشتری حذف شد",
+  "customer.device_updated": "دستگاه مشتری ویرایش شد", "customer.note_added": "مشتری یادداشت افزود", "customer.profile_updated": "اطلاعات مشتری عوض شد",
+  "customer.request_cancelled": "مشتری درخواست را لغو کرد", "customer.signed_in": "ورود مشتری",
+  "declarations.accepted": "متن‌ها پذیرفته شد", "document.deleted": "مدرک پاک شد", "document.uploaded": "مدرک بارگذاری شد", "document.viewed": "مدرک دیده شد",
+  "leave.approved": "مرخصی تأیید شد", "leave.cancelled": "مرخصی لغو شد", "leave.end_approved": "پایان زودتر مرخصی تأیید شد",
+  "leave.end_rejected": "پایان زودتر مرخصی رد شد", "leave.end_requested": "پایان زودتر مرخصی خواسته شد", "leave.rejected": "مرخصی رد شد", "leave.requested": "مرخصی خواسته شد",
+  "request.created": "درخواست مشتری ثبت شد", "request.viewed": "درخواست مشتری دیده شد", "seed.demo": "داده‌های نمونه ساخته شد",
+  "technician.profile_updated": "پروفایل کارشناس عوض شد", "technician.senior_removed": "سطح ارشد برداشته شد", "technician.senior_set": "کارشناس ارشد شد",
+  "technician.signed_up": "کارشناس ثبت‌نام کرد",
+};
+export const AUDIT_GROUP_LABEL: Record<string, string> = {
+  "account.": "حساب", "admin.": "مدیرها", "application.": "درخواست همکاری", "audit.": "گزارش فعالیت", "auth.": "ورود", "change_request.": "درخواست اصلاح",
+  "customer.": "مشتری", "document.": "مدارک", "leave.": "مرخصی", "request.": "درخواست مشتری", "technician.": "کارشناس",
+};
 export const ROLE_NAME: Record<string, string> = { admin: "مدیر", technician: "کارشناس", customer: "مشتری" };

@@ -38,15 +38,15 @@ describe("technician: leave", () => {
     routes["GET /api/technician/leave"] = () => [200, []];
     routes["POST /api/technician/leave"] = () => [201, LV];
     show("/technician/leave");
-    const hours = await screen.findByLabelText("مدت (ساعت)");
+    const hours = await screen.findByLabelText("مدت");
     expect([...(hours as HTMLSelectElement).options].map((o) => o.value)).toEqual(["1", "2", "3", "4", "5", "6", "7", "8", "9", "10"]);
-    fireEvent.change(screen.getByLabelText("تاریخ"), { target: { value: "2099-01-05" } });
+    fireEvent.change(screen.getByLabelText("تاریخ"), { target: { value: "۱۴۰۵/۰۸/۲۳" } });
     fireEvent.change(screen.getByLabelText("ساعت شروع"), { target: { value: "09:30" } });
     fireEvent.change(hours, { target: { value: "3" } });
     fireEvent.change(screen.getByLabelText("دلیل (اختیاری)"), { target: { value: " کار شخصی " } });
     fireEvent.click(screen.getByRole("button", { name: "ثبت درخواست مرخصی" }));
     expect(await screen.findByText("درخواستت ثبت شد؛ منتظر تأیید مدیر باش.")).toBeInTheDocument();
-    expect(sent("POST", "/api/technician/leave")[0].body).toEqual({ startsAt: "2099-01-05T09:30:00+03:30", hours: 3, reason: "کار شخصی" });
+    expect(sent("POST", "/api/technician/leave")[0].body).toEqual({ startsAt: "2026-11-14T09:30:00+03:30", hours: 3, reason: "کار شخصی" });
     await waitFor(() => expect(sent("GET", "/api/technician/leave").length).toBeGreaterThan(1)); // list reloaded
   });
 
@@ -54,7 +54,7 @@ describe("technician: leave", () => {
     routes["GET /api/technician/leave"] = () => [200, []];
     routes["POST /api/technician/leave"] = () => [400, { message: "LEAVE_IN_PAST" }];
     show("/technician/leave");
-    fireEvent.change(await screen.findByLabelText("تاریخ"), { target: { value: "2020-01-05" } });
+    fireEvent.change(await screen.findByLabelText("تاریخ"), { target: { value: "1398/10/15" } });
     fireEvent.change(screen.getByLabelText("ساعت شروع"), { target: { value: "09:30" } });
     fireEvent.click(screen.getByRole("button", { name: "ثبت درخواست مرخصی" }));
     expect(await screen.findByText("زمان شروع گذشته است.")).toBeInTheDocument();

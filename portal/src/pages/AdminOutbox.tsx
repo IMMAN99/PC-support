@@ -10,7 +10,7 @@ export function AdminOutbox() {
   useEffect(() => { api<Msg[]>("/api/dev/outbox").then(setRows).catch(setError); }, []);
   if (error instanceof ApiError && error.status === 404) return <main><h1>پیام‌های آزمایشی</h1><p className="muted">این بخش فقط در حالت توسعه وجود دارد.</p></main>;
   return (
-    <main>
+    <main className="wide">
       <h1>پیام‌های آزمایشی</h1>
       <div className="note dev">در این نسخه هیچ پیامک یا ایمیلی فرستاده نمی‌شود. پیام‌هایی که باید فرستاده می‌شدند اینجا نگه داشته می‌شوند.</div>
       <ErrorNote error={error} />

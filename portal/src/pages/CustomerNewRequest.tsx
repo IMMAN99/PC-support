@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { Link, useNavigate } from "react-router";
+import { Link, useNavigate, useSearchParams } from "react-router";
 import { api } from "../api";
 import { CONTACT, OS_CHOICES, ONSITE_TOPICS, REMOTE_TOPICS, REQUEST_TOOL, REQUEST_TYPE, SLOTS, VISIT } from "../fa";
 import { ErrorNote, useAction } from "../components/ui";
@@ -9,15 +9,17 @@ import type { Profile } from "./CustomerInfo";
 export function CustomerNewRequest() {
   const navigate = useNavigate();
   const act = useAction();
+  const [params] = useSearchParams();
   const [p, setP] = useState<Profile | null>(null);
   const [loadError, setLoadError] = useState<unknown>(null);
-  const [f, setF] = useState({ type: "remote", name: "", category: REMOTE_TOPICS[0], description: "", os: OS_CHOICES[0], tool: "anydesk",
+  const first = params.get("type") === "onsite" ? "onsite" : "remote";   // DES-18: the welcome choices link here
+  const [f, setF] = useState({ type: first, name: "", category: (first === "remote" ? REMOTE_TOPICS : ONSITE_TOPICS)[0], description: "", os: OS_CHOICES[0], tool: "anydesk",
     contactMethod: "phone", consent: false, preferredDate: "", preferredSlot: SLOTS[0], visitChoice: "office", address: "" });
   const set = (k: keyof typeof f, v: string | boolean) => setF((x) => ({ ...x, [k]: v }));
   useEffect(() => {
     api<Profile>("/api/customer/me").then((x) => {
       setP(x);
-      setF((o) => ({ ...o, name: x.name, contactMethod: x.contactMethod ?? o.contactMethod, address: x.address ?? "" }));
+      setF((o) => ({ ...o, name: x.name === x.phone ? "" : x.name, contactMethod: x.contactMethod ?? o.contactMethod, address: x.address ?? "" }));
     }).catch(setLoadError);
   }, []);
 
@@ -44,7 +46,7 @@ export function CustomerNewRequest() {
 
   const remote = f.type === "remote";
   return (
-    <main>
+    <main className="form">
       <p className="small"><Link to="/customer">→ بازگشت</Link></p>
       <h1>درخواست جدید</h1>
       <form className="card" onSubmit={send}>
