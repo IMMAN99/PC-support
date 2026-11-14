@@ -5947,10 +5947,138 @@ def v3_check_hero_text(ctx):
         c.close()
 
 
+V3_FOOT_TEXT_JS = r"""() => { const f = document.querySelector('footer.pp-foot'), out = [];
+  const w = document.createTreeWalker(f, NodeFilter.SHOW_TEXT);
+  for (let n; (n = w.nextNode());) { if (!n.nodeValue.trim()) continue; const e = n.parentElement, cs = getComputedStyle(e);
+    if (cs.display === 'none' || cs.visibility === 'hidden' || e.closest('[hidden]') || e.closest('[aria-hidden="true"]') || e.closest('[data-feature]')) continue;
+    const r = document.createRange(); r.selectNodeContents(n); const b = r.getBoundingClientRect(); if (b.width < 2 || b.height < 2) continue;
+    out.push({x: b.left + scrollX, y: b.top + scrollY, w: b.width, h: b.height, c: cs.color.match(/[\d.]+/g).map(Number).slice(0, 3), t: n.nodeValue.trim().slice(0, 24)}); }
+  const r = f.getBoundingClientRect(); return {items: out, box: [r.left + scrollX, r.top + scrollY - 200, r.width, r.height + 200]}; }"""
+
+
+def v3_foot_contrast(page):
+    """Lowest contrast of any visible footer text (and the band above its edge) against the pixels behind it; the decorative wordmark is aria-hidden and skipped."""
+    import numpy as np
+    d = page.evaluate(V3_FOOT_TEXT_JS)
+    page.add_style_tag(content="footer.pp-foot *{color:transparent!important;text-shadow:none!important;-webkit-text-fill-color:transparent!important}footer.pp-foot svg{opacity:0!important}")
+    page.wait_for_timeout(60)
+    x, y, w, h = d["box"]
+    png = page.screenshot(full_page=True, clip={"x": x, "y": y, "width": w, "height": h})
+    page.evaluate("() => { const s = [...document.querySelectorAll('style')].pop(); if (s) s.remove(); }")
+    im = np.asarray(Image.open(io.BytesIO(png)).convert("RGB"), dtype=float) / 255
+    L = np.where(im <= 0.03928, im / 12.92, ((im + 0.055) / 1.055) ** 2.4) @ np.array([0.2126, 0.7152, 0.0722])
+    worst = (99.0, "")
+    for it in d["items"]:
+        x0, y0 = max(0, int(it["x"] - x) + 1), max(0, int(it["y"] - y) + 1)
+        x1, y1 = min(L.shape[1], int(it["x"] - x + it["w"]) - 1), min(L.shape[0], int(it["y"] - y + it["h"]) - 1)
+        if x1 <= x0 or y1 <= y0:
+            continue
+        lt = _lum(it["c"]); box = L[y0:y1, x0:x1]
+        m = float((np.maximum(box + .05, lt + .05) / np.minimum(box + .05, lt + .05)).min())
+        if m < worst[0]:
+            worst = (m, it["t"])
+    return worst
+
+
+V3_FOOT_BAND = ("هنوز حل نشده؟ یک کارشناس وصل می‌شود.", "اول عیب‌یاب هوشمند، بعد ریموت، و اگر لازم شد حضوری.")
+# every link of the footer on origin/dev: (selector, href or data-onclick)
+V3_FOOT_LINKS = [(".pp-foot-links a[href='#ai-diagnostic']", None), (".pp-foot-links a[href='#remote-support']", None), (".pp-foot-links a[href='#office']", None),
+                 (".pp-foot-links button[data-onclick='openTrackingModal()']", None), (".pp-foot-links a[href='#faq']", None), (".pp-foot-links a[href='#plans']", None),
+                 ("#footJoin[data-portal]", None), (".pp-foot-office a[href='tel:+982188972211']", None), (".pp-foot-top a[href='#overview']", None),
+                 (".pp-foot-legal a[href='#privacy']", None), (".pp-foot-legal a[href='#terms']", None), (".pp-foot-legal a[href='#cookies']", None),
+                 (".pp-foot-legal button[data-onclick='openConsentSettings()']", None), ("[data-feature='messengers'] a[href='https://ble.ir']", None),
+                 ("[data-feature='messengers'] a[href='https://t.me']", None), ("[data-feature='messengers'] a[href='https://wa.me']", None)]
+
+
+def v3_check_foot_band(ctx):
+    c, page = v3_page(ctx, "light", "fa", 1440, 900)
+    try:
+        r = page.evaluate("""() => { const b = document.querySelector('footer.pp-foot .pp-foot-band'); if (!b) return null;
+          const bt = b.querySelector('[data-i18n="footer.band.title"]'), bl = b.querySelector('[data-i18n="footer.band.line"]');
+          const btns = [...b.querySelectorAll('a, button')].map(e => ({h: e.getBoundingClientRect().height, on: e.getAttribute('data-onclick'), href: e.getAttribute('href'), key: e.getAttribute('data-i18n')}));
+          return {title: bt && bt.textContent.trim(), line: bl && bl.textContent.trim(), btns}; }""")
+        hdr = page.evaluate("(() => { const e = document.getElementById('remoteRequestHeaderCta'); return e.getAttribute('data-onclick'); })()")
+        if not r:
+            return result("V3-FOOT-BAND", {"band_present": ("fail", "footer .pp-foot-band missing")})
+        b = r["btns"]
+        checks = {"text": ("pass" if (r["title"], r["line"]) == V3_FOOT_BAND else "fail", f"title {r['title']!r}, line {r['line']!r}"),
+                  "two_buttons": ("pass" if len(b) == 2 else "fail", f"{len(b)} buttons"),
+                  "remote_same_as_header": ("pass" if len(b) == 2 and b[0]["on"] == hdr == "openRemoteModal()" and b[0]["key"] == "header.remote.long" else "fail", f"band {b[:1]}, header onclick {hdr!r}"),
+                  "start_to_ai": ("pass" if len(b) == 2 and b[1]["href"] == "#ai-diagnostic" and b[1]["key"] == "hero.ask.button" else "fail", f"{b[1:]}"),
+                  "tap_44": ("pass" if b and all(x["h"] >= 44 for x in b) else "fail", f"heights {[round(x['h']) for x in b]}")}
+        if len(b) == 2:    # the second button really scrolls there, clear of the fixed header
+            page.click("footer.pp-foot .pp-foot-band a[href='#ai-diagnostic']"); page.wait_for_timeout(900)
+            top = page.evaluate("document.getElementById('ai-diagnostic').getBoundingClientRect().top")
+            checks["start_scrolls"] = ("pass" if 60 <= top < 400 else "fail", f"#ai-diagnostic top {top:.0f}")
+            page.evaluate(V3_SCROLL, 0); page.wait_for_timeout(200)
+            page.click("footer.pp-foot .pp-foot-band button[data-onclick='openRemoteModal()']", timeout=4000); page.wait_for_timeout(500)
+            opened = page.evaluate("(() => { const m = document.getElementById('remoteModal'); return !!m && !m.classList.contains('hidden') && getComputedStyle(m).display !== 'none'; })()")
+            checks["remote_opens"] = ("pass" if opened else "fail", f"remote dialog visible: {opened}")
+        return result("V3-FOOT-BAND", checks)
+    finally:
+        c.close()
+
+
+def v3_check_foot_blocks(ctx):
+    c, page = v3_page(ctx, "light", "fa", 1440, 900)
+    try:
+        miss = [s for s, _ in V3_FOOT_LINKS if not page.evaluate("(s) => !!document.querySelector('footer.pp-foot ' + s) || !!document.querySelector(s)", s)]
+        hidden = page.evaluate("getComputedStyle(document.querySelector('footer.pp-foot [data-feature=messengers]')).display")
+        txt = re.sub(r"\s+", " ", page.evaluate("document.querySelector('footer.pp-foot').textContent"))
+        need = ["اداره‌شده توسط", "شرکت فنی مهندسی پویندگان فرانگر", "راه‌های کمک", "دفتر", "© ۱۴۰۵ پشتیبان پی‌سی", "قیمت‌ها و طرح‌ها"]
+        lack = [t for t in need if t not in txt]
+        lang = page.evaluate("(() => { const e = [...document.querySelectorAll('footer.pp-foot [lang=fa]')].map(x => x.textContent.trim()); return e; })()")
+        return result("V3-FOOT-BLOCKS", {"links_present": ("pass" if not miss else "fail", f"{len(V3_FOOT_LINKS)} links; missing {miss}"),
+                                         "messengers_hidden": ("pass" if hidden == "none" else "fail", f"display {hidden!r}"),
+                                         "texts_kept": ("pass" if not lack else "fail", f"missing {lack}"),
+                                         "company_in_lang_fa": ("pass" if "شرکت فنی مهندسی پویندگان فرانگر" in lang else "fail", f"{lang}")})
+    finally:
+        c.close()
+
+
+def v3_check_foot_word(ctx):
+    checks = {}
+    for w, h in ((320, 700), (390, 800), (1440, 900)):
+        for lang in ("fa", "en"):
+            c, page = v3_page(ctx, "light", lang, w, h)
+            try:
+                r = page.evaluate("""() => { const e = document.querySelector('footer.pp-foot .pp-foot-word');
+                  return {has: !!e, aria: e && e.getAttribute('aria-hidden'), i18n: e && !!e.querySelector('[data-i18n]') || (e && e.hasAttribute('data-i18n')),
+                          sw: document.documentElement.scrollWidth, cw: document.documentElement.clientWidth, bsw: document.body.scrollWidth}; }""")
+                ok = r["has"] and r["aria"] == "true" and r["sw"] <= r["cw"] and r["bsw"] <= r["cw"]
+                checks[f"{w}_{lang}"] = ("pass" if ok else "fail", f"{r}")
+            finally:
+                c.close()
+    return result("V3-FOOT-WORD", checks)
+
+
+def v3_check_foot_theme(ctx):
+    checks = {}
+    for theme in ("dark", "light"):
+        for lang, w in (("fa", 1440), ("en", 1440), ("fa", 390)):
+            c, page = v3_page(ctx, theme, lang, w, 900)
+            try:
+                page.evaluate("window.scrollTo(0, document.documentElement.scrollHeight)"); page.wait_for_timeout(200)
+                m, t = v3_foot_contrast(page)
+                checks[f"{theme}_{lang}_{w}"] = ("pass" if m >= 4.5 else "fail", f"lowest footer text contrast {m:.2f} ({t!r})")
+            finally:
+                c.close()
+    return result("V3-FOOT-THEME", checks)
+
+
+def v3_check_foot_404(ctx):
+    checks = {}
+    for name in ("assets/pages/404.html", "assets/pages/50x.html"):
+        t = (ROOT / name).read_text(encoding="utf-8")
+        checks[name] = ("pass" if "pp-foot-band" not in t and "footer.band" not in t else "fail", f"{name}: band markup {'found' if 'pp-foot-band' in t else 'absent'}")
+    return result("V3-FOOT-404", checks)
+
+
 def run_v3shell(ctx):
     out = []
     for f in (v3_check_plans, v3_check_nav, v3_check_group, v3_check_height, v3_check_fixed, v3_check_states, v3_check_noblur, v3_check_menu, v3_check_anchor, v3_check_contrast,
-              v3_check_hero_fold, v3_check_hero_cols, v3_check_hero_wrap, v3_check_hero_chips, v3_check_hero_en, v3_check_hero_theme, v3_check_hero_motion, v3_check_hero_text):
+              v3_check_hero_fold, v3_check_hero_cols, v3_check_hero_wrap, v3_check_hero_chips, v3_check_hero_en, v3_check_hero_theme, v3_check_hero_motion, v3_check_hero_text,
+              v3_check_foot_band, v3_check_foot_blocks, v3_check_foot_word, v3_check_foot_theme, v3_check_foot_404):
         try:
             out.append(f(ctx))
         except Exception as e:
