@@ -99,6 +99,7 @@ h3 { font-size: 16px; font-weight: 800; margin: 0 0 6px; }
 .card { background: var(--card); border: 1px solid var(--line); border-radius: var(--r-card); padding: 20px 24px; margin: 14px 0; box-shadow: var(--sh-card); }
 .card h2 .ic, .section-title .ic { width: 22px; height: 22px; flex: none; color: var(--accent); }
 .card h2 { display: flex; align-items: center; gap: 8px; }
+.grid3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 120px), 1fr)); gap: 0 14px; }
 .grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); gap: 14px; }
 .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .spread { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; }

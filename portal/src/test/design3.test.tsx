@@ -181,3 +181,35 @@ describe("request actions (DES-14)", () => {
     expect(screen.getByLabelText(/زمان پیشنهادی/)).toBeRequired();
   });
 });
+
+import { jalaliToIso } from "../api";
+describe("Jalali leave date (DES-16)", () => {
+  it("converts known dates, including the leap Esfand 30", () => {
+    expect(jalaliToIso("1405/08/23")).toBe("2026-11-14");
+    expect(jalaliToIso("۱۴۰۶/۰۱/۰۱")).toBe("2027-03-21");
+    expect(jalaliToIso("1403-12-30")).toBe("2025-03-20");
+  });
+  it("rejects what is not a real Jalali date", () => {
+    for (const t of ["", "1405/13/01", "1405/07/31", "1404/12/30", "1405/8", "hello", "1405/00/10"]) expect(jalaliToIso(t), t).toBeNull();
+  });
+  it("agrees with the platform calendar for every day of 1400-1450", () => {
+    const f = new Intl.DateTimeFormat("en-US-u-ca-persian-nu-latn", { year: "numeric", month: "numeric", day: "numeric", timeZone: "UTC" });
+    for (let t = Date.UTC(2021, 2, 21, 12); t < Date.UTC(2071, 2, 21, 12); t += 86_400_000) {
+      const [m, d, y] = f.format(t).replace(" AP", "").split("/");
+      expect(jalaliToIso(`${y}/${m}/${d}`)).toBe(new Date(t).toISOString().slice(0, 10));
+    }
+  });
+});
+
+describe("leave form layout (DES-16)", () => {
+  it("shows the hours with their unit and puts date, start and hours in one row", async () => {
+    globalThis.fetch = vi.fn(async () => new Response("[]", { status: 200 })) as unknown as typeof fetch;
+    const { Leave } = await import("../pages/Leave");
+    const { container } = render(<Leave />);
+    const hours = await screen.findByLabelText("مدت");
+    expect([...(hours as HTMLSelectElement).options][0]).toHaveTextContent("۱ ساعت");
+    expect(container.querySelector(".grid3")).toContainElement(screen.getByLabelText("تاریخ"));
+    expect(container.querySelector(".grid3")).toContainElement(hours);
+    expect(screen.getByLabelText("تاریخ")).toHaveAccessibleDescription(/مثلاً ۱۴۰۵\/۰۸\/۲۳/);
+  });
+});

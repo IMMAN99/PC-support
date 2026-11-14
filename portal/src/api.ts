@@ -56,3 +56,27 @@ export function faAge(m: number): string {
 }
 /** Urgency of a waiting request: under 15 minutes neutral, up to an hour warn, longer bad. */
 export const ageTier = (m: number): "" | "warn" | "bad" => (m >= 60 ? "bad" : m >= 15 ? "warn" : "");
+
+const JALALI_FMT = new Intl.DateTimeFormat("en-US-u-ca-persian-nu-latn", { year: "numeric", month: "numeric", day: "numeric", timeZone: "UTC" });
+/** DES-16: a Jalali date typed as 1405/08/23 (Persian or Latin digits, / or -) to a Gregorian ISO date, or null when it is not a real date. */
+export function jalaliToIso(text: string): string | null {
+  const m = /^(\d{4})[/-](\d{1,2})[/-](\d{1,2})$/.exec(latinDigits(text.trim()));
+  if (!m) return null;
+  const [jy0, jm, jd] = [Number(m[1]), Number(m[2]), Number(m[3])];
+  if (jm < 1 || jm > 12 || jd < 1 || jd > 31) return null;
+  const jy = jy0 + 1595;   // the common 33-year arithmetic conversion
+  let days = -355668 + 365 * jy + Math.floor(jy / 33) * 8 + Math.floor(((jy % 33) + 3) / 4) + jd + (jm < 7 ? (jm - 1) * 31 : (jm - 7) * 30 + 186);
+  let gy = 400 * Math.floor(days / 146097);
+  days %= 146097;
+  if (days > 36524) { gy += 100 * Math.floor(--days / 36524); days %= 36524; if (days >= 365) days++; }
+  gy += 4 * Math.floor(days / 1461);
+  days %= 1461;
+  if (days > 365) { gy += Math.floor((days - 1) / 365); days = (days - 1) % 365; }
+  const gl = [31, (gy % 4 === 0 && gy % 100 !== 0) || gy % 400 === 0 ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+  let gm = 0, gd = days + 1;
+  while (gd > gl[gm]) gd -= gl[gm++];
+  const t = Date.UTC(gy, gm, gd, 12);
+  // a day that does not exist (31 Shahrivar, 30 Esfand of a common year) comes back as another date: reject it
+  const [pm, pd, py] = JALALI_FMT.format(t).replace(/\D+$/, "").split("/").map(Number);
+  return py === jy0 && pm === jm && pd === jd ? new Date(t).toISOString().slice(0, 10) : null;
+}
