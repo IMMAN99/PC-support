@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 import { faAge, ageTier } from "../api";
 import { TechnicianHome } from "../pages/TechnicianHome";
@@ -111,5 +111,73 @@ describe("application steps (DES-12, DES-13)", () => {
     expect(screen.getByRole("button", { name: "بارگذاری" })).toHaveAccessibleDescription("اول فایل را انتخاب کن.");
     expect(await screen.findByRole("button", { name: "ثبت پذیرش" })).toHaveAccessibleDescription("اول همهٔ کادرها را تیک بزن.");
     expect(screen.getByRole("button", { name: "ارسال درخواست" })).toHaveAccessibleDescription("اول موارد ناقص بالای صفحه را کامل کن.");
+  });
+});
+
+import { Route, Routes } from "react-router";
+import { RequestDetail } from "../components/RequestDetail";
+const DETAIL = { id: "x", code: "PC-AAA111", type: "remote", status: "in_progress", category: "شبکه", os: null, tool: null, description: "d", customerName: "علی", customerPhone: null,
+  contactMethod: null, preferredDate: null, preferredSlot: null, visitChoice: null, address: null, escalationNote: null, appointmentKind: null, appointmentAt: null,
+  appointmentNote: null, publicNote: null, closingNote: null, waitingSince: null, isSample: false, createdAt: "2026-11-01T08:00:00Z", assignee: null, events: [] };
+let moves: Record<string, unknown>[];
+function detail(status = "in_progress") {
+  moves = [];
+  globalThis.fetch = vi.fn(async (url: string, init?: RequestInit) => {
+    if (String(url).endsWith("/move")) { moves.push(JSON.parse(String(init!.body))); return new Response("{}", { status: 200 }); }
+    return new Response(JSON.stringify({ ...DETAIL, status }), { status: 200 });
+  }) as unknown as typeof fetch;
+  return render(<MemoryRouter initialEntries={["/technician/requests/x"]}><Routes><Route path="/technician/requests/:id" element={<RequestDetail role="technician" />} /></Routes></MemoryRouter>);
+}
+
+describe("request actions (DES-14)", () => {
+  it("has no shared note box; escalate opens its own panel and needs a note", async () => {
+    detail();
+    fireEvent.click(await screen.findByRole("button", { name: "ارجاع به کارشناس ارشد" }));
+    expect(screen.queryByLabelText(/یادداشت \(برای ارجاع/)).toBeNull();
+    expect(screen.getByRole("heading", { name: "ارجاع: یادداشت لازم است" })).toBeInTheDocument();
+    const send = screen.getByRole("button", { name: "ارسال ارجاع" });
+    expect(send).toBeDisabled();
+    expect(send).toHaveAccessibleDescription("اول یادداشت را بنویس.");
+    const box = screen.getByLabelText(/چرا ارجاع می‌دهی/);
+    expect(box).toBeRequired();
+    fireEvent.change(box, { target: { value: "نیاز به دسترسی ارشد" } });
+    fireEvent.click(send);
+    await waitFor(() => expect(moves).toHaveLength(1));
+    expect(moves[0]).toMatchObject({ to: "escalated", note: "نیاز به دسترسی ارشد" });
+  });
+  it("resolve asks for the closing note in its own panel", async () => {
+    detail();
+    fireEvent.click(await screen.findByRole("button", { name: "تمام شد" }));
+    expect(screen.getByRole("heading", { name: "پایان کار: یادداشت لازم است" })).toBeInTheDocument();
+    expect(moves).toHaveLength(0);
+    fireEvent.change(screen.getByLabelText(/یادداشت پایان/), { target: { value: "رفع شد" } });
+    fireEvent.click(screen.getByRole("button", { name: "ثبت پایان کار" }));
+    await waitFor(() => expect(moves[0]).toMatchObject({ to: "resolved", note: "رفع شد" }));
+  });
+  it("cancel is a link that opens a panel whose red button is the confirmation", async () => {
+    detail();
+    const link = await screen.findByRole("button", { name: "لغو" });
+    expect(link).toHaveClass("btn-danger-link");
+    fireEvent.click(link);
+    expect(screen.queryByRole("alertdialog")).toBeNull();
+    const confirmBtn = screen.getByRole("button", { name: "لغو درخواست" });
+    expect(confirmBtn).toHaveClass("btn-danger");
+    expect(confirmBtn).toBeDisabled();
+    fireEvent.change(screen.getByLabelText(/دلیل لغو/), { target: { value: "مشتری جواب نداد" } });
+    fireEvent.click(confirmBtn);
+    await waitFor(() => expect(moves[0]).toMatchObject({ to: "cancelled", note: "مشتری جواب نداد" }));
+  });
+  it("keeps one primary action in the bar, also while waiting for the customer", async () => {
+    const { container } = detail("waiting_customer");
+    await screen.findByRole("button", { name: "ادامهٔ کار" });
+    expect(container.querySelectorAll(".actions-main .btn-primary")).toHaveLength(1);
+  });
+  it("puts the appointment form in a panel too, not under the bar", async () => {
+    detail();
+    await screen.findByRole("button", { name: "تمام شد" });
+    expect(screen.queryByRole("heading", { name: "نیاز به بررسی حضوری؟" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "نوبت حضوری" }));
+    expect(screen.getByRole("heading", { name: "نوبت حضوری" })).toBeInTheDocument();
+    expect(screen.getByLabelText(/زمان پیشنهادی/)).toBeRequired();
   });
 });

@@ -322,3 +322,8 @@ details.step[open] > summary { margin-bottom: 8px; }
 details.step > summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; border-radius: 8px; }
 .req { color: var(--accent); font-style: normal; font-weight: 900; }
 .progress p { margin: 0 0 8px; }
+
+/* ---------- request action panel (DES-14) ---------- */
+.action-panel { margin: 14px 0; padding: 14px 16px; border: 1px solid var(--field); border-radius: 18px; background: var(--blue2); }
+.action-panel h3 { margin: 0 0 10px; }
+.action-panel textarea, .action-panel input, .action-panel select { background: var(--card); }

@@ -117,7 +117,7 @@ describe("technician action bar (DES-34)", () => {
   const detail = { id: "x", code: "PC-AAA111", type: "remote", status: "in_progress", category: "شبکه", os: null, tool: null, description: "d", customerName: "علی", customerPhone: null,
     contactMethod: null, preferredDate: null, preferredSlot: null, visitChoice: null, address: null, escalationNote: null, appointmentKind: null, appointmentAt: null,
     appointmentNote: null, publicNote: null, closingNote: null, waitingSince: null, isSample: false, createdAt: "2026-11-01T08:00:00Z", assignee: null, events: [] };
-  it("keeps the primary action in the bar and the rest behind «بیشتر»; cancel asks first", async () => {
+  it("keeps the primary action in the bar and the rest behind «بیشتر»; cancel opens its panel", async () => {
     serve(TECH, { "/api/requests/x": detail });
     show("/technician/requests/x");
     const more = await screen.findByRole("button", { name: /بیشتر/ });
@@ -130,7 +130,7 @@ describe("technician action bar (DES-34)", () => {
     expect(more).toHaveAttribute("aria-expanded", "true");
     expect(sheet).toHaveAttribute("data-open", "true");
     fireEvent.click(screen.getByRole("button", { name: "لغو" }));
-    expect(await screen.findByRole("alertdialog", { name: "این درخواست لغو شود؟" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "لغو درخواست: یادداشت لازم است" })).toBeInTheDocument();   // DES-14: the panel replaced the dialog
     expect(screen.getByText("در حال انجام", { selector: ".badge" })).toHaveClass("tone-work");
   });
 });
