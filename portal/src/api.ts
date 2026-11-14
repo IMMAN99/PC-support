@@ -49,6 +49,11 @@ export function faTime(iso: string): string {
   return new Date(iso).toLocaleTimeString("fa-IR", { hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZone: "Asia/Tehran" });
 }
 
+/** DES-25: the public site's address when the portal runs on portal.<site> (production); null on any other host (local dev). */
+export function siteUrl(l: { protocol: string; hostname: string; port: string } = window.location): string | null {
+  return l.hostname.startsWith("portal.") ? `${l.protocol}//${l.hostname.slice(7)}${l.port ? `:${l.port}` : ""}/` : null;
+}
+
 /** DES-21: «۳ ساعت پیش» for a timestamp (30 days or older: the full date; a time slightly in the future counts as now). */
 export function faRelative(iso: string, now = Date.now()): string {
   const m = Math.floor((now - new Date(iso).getTime()) / 60_000);

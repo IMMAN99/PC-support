@@ -367,3 +367,29 @@ details.step > summary:focus-visible { outline: 2px solid var(--accent); outline
 .danger-zone { border-color: var(--bad); }
 .danger-zone h2, .danger-zone h2 .ic { color: var(--bad); }
 .danger-zone p { margin: 0 0 8px; color: var(--soft); }
+
+/* ---------- entry pages (DES-24, DES-25, DES-26) ---------- */
+main.entry { max-width: 1080px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; padding-top: 28px; }
+.entry-side { padding: 22px 24px; border-radius: var(--r-card); background: var(--frame); color: #fff; border: 1px solid var(--frame-line); }
+.entry-side h1 { margin: 0 0 6px; font-size: 22px; color: #fff; }
+.entry-side .lead { color: var(--frame-ink); margin: 0; }
+.entry-points, .entry-back { display: none; }
+.entry-main { min-width: 0; }
+.entry-main > .card:first-child { margin-top: 0; }
+.entry-main h2 { font-size: 20px; margin: 0 0 12px; }
+.entry-main > h2, .entry-main #entry-panel > h2 { margin-top: 4px; }
+.entry-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; padding: 5px; border-radius: 16px; background: var(--blue2); margin: 0 0 14px; }
+.entry-tab { background: transparent; color: var(--ink); border-radius: 12px; }
+.entry-tab[aria-selected="true"] { background: var(--ink); color: var(--card); }
+.code-boxes { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; margin: 0 0 14px; max-width: 340px; }
+.code-boxes input { min-height: 52px; padding: 0; text-align: center; font-size: 22px; font-weight: 800; border-radius: 12px; }
+@media (min-width: 900px) {
+  main.entry { grid-template-columns: minmax(0, 1fr) minmax(0, 480px); gap: 40px; align-items: start; padding-top: 56px; }
+  .entry-side { padding: 36px 36px; min-height: 380px; }
+  .entry-side h1 { font-size: 30px; }
+  .entry-points { display: flex; flex-direction: column; gap: 14px; margin: 26px 0 0; padding: 0; list-style: none; }
+  .entry-points li { display: flex; gap: 12px; align-items: flex-start; color: var(--frame-ink); }
+  .entry-points .ic { width: 28px; height: 28px; padding: 5px; border-radius: 10px; background: var(--frame2); color: #FFB38A; }
+  .entry-back { display: inline-block; margin-top: 26px; color: #FFB38A; font-weight: 800; }
+}
+main.read { max-width: 760px; }   /* long policy text: a readable line length */

@@ -23,7 +23,6 @@ import { AdminAudit } from "./pages/AdminAudit";
 import { AdminOutbox } from "./pages/AdminOutbox";
 import { AdminRequests } from "./pages/AdminRequests";
 import { RequestDetail } from "./components/RequestDetail";
-import { CustomerSignIn } from "./pages/CustomerSignIn";
 import { CustomerHome } from "./pages/CustomerHome";
 import { CustomerNewRequest } from "./pages/CustomerNewRequest";
 import { CustomerRequest } from "./pages/CustomerRequest";
@@ -125,7 +124,7 @@ export function TopBar() {
   const groups = admin ? ADMIN_GROUPS.map(([name, paths]) => [name, paths.map((p) => ADMIN_LINKS.find((l) => l[0] === p)!)] as const) : null;
   return (
     <header className={`topbar${menu && menu.length > 5 ? " many" : ""}`}>
-      <Link to={me ? homeFor(me) : "/signin"} className="brand">
+      <Link to={me ? homeFor(me) : "/customer/signin"} className="brand">
         <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#FFB38A" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
           <rect x="3" y="4" width="18" height="12" rx="2" /><path d="M8 20h8M12 16v4" /><path d="M7 10h2l1.5-2.5L13 12l1.5-2H17" />
         </svg>
@@ -153,7 +152,7 @@ export function TopBar() {
 function Home() {
   const { me, loading } = useSession();
   if (loading) return null;
-  return <Navigate to={me ? homeFor(me) : "/signin"} replace />;
+  return <Navigate to={me ? homeFor(me) : "/customer/signin"} replace />;
 }
 
 export function App() {
@@ -188,7 +187,7 @@ export function App() {
         <Route path="/admin/change-requests/:id" element={<Require role="admin"><AdminChangeRequest /></Require>} />
         <Route path="/admin/leave" element={<Require role="admin"><AdminLeave /></Require>} />
         <Route path="/admin/account" element={<Require role="admin"><Account /></Require>} />
-        <Route path="/customer/signin" element={<CustomerSignIn />} />
+        <Route path="/customer/signin" element={<SignIn tab="customer" />} />
         <Route path="/customer" element={<Require role="customer"><CustomerHome /></Require>} />
         <Route path="/customer/new" element={<Require role="customer"><CustomerNewRequest /></Require>} />
         <Route path="/customer/requests/:code" element={<Require role="customer"><CustomerRequest /></Require>} />

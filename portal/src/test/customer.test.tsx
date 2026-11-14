@@ -44,11 +44,11 @@ describe("customer sign-in by SMS code", () => {
     routes["POST /api/auth/phone-number/verify"] = () => { me = CUSTOMER; return [200, { status: true, token: "t", user: {} }]; };
     routes["GET /api/customer/requests"] = () => [200, []];
     show("/customer/signin");
-    expect(await screen.findByRole("heading", { name: "ورود مشتری با شمارهٔ موبایل" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "ورود با شمارهٔ موبایل" })).toBeInTheDocument();
     fireEvent.change(screen.getByLabelText("شمارهٔ موبایل"), { target: { value: "۰۹۱۲۰۰۰۰۰۰۰" } });
     fireEvent.click(screen.getByRole("button", { name: "فرستادن کد" }));
     expect(await screen.findByText("کد ۶ رقمی را که به شماره‌ات پیامک شد بنویس.")).toBeInTheDocument();
-    fireEvent.change(screen.getByLabelText("کد"), { target: { value: "۱۲۳۴۵۶" } });
+    fireEvent.change(screen.getAllByLabelText(/^رقم [۱-۶] از ۶$/)[0], { target: { value: "۱۲۳۴۵۶" } });
     fireEvent.click(screen.getByRole("button", { name: "ورود" }));
     await waitFor(() => expect(where()).toBe("/customer"));
     expect(sent("POST", "/api/auth/phone-number/send-otp")[0].body).toEqual({ phoneNumber: "09120000000" });
@@ -64,7 +64,7 @@ describe("customer sign-in by SMS code", () => {
     show("/customer/signin");
     fireEvent.change(await screen.findByLabelText("شمارهٔ موبایل"), { target: { value: "09120000000" } });
     fireEvent.click(screen.getByRole("button", { name: "فرستادن کد" }));
-    fireEvent.change(await screen.findByLabelText("کد"), { target: { value: "000000" } });
+    fireEvent.change((await screen.findAllByLabelText(/^رقم [۱-۶] از ۶$/))[0], { target: { value: "000000" } });
     fireEvent.click(screen.getByRole("button", { name: "ورود" }));
     expect(await screen.findByText("کد درست نیست یا وقتش تمام شده؛ دوباره امتحان کن.")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "شمارهٔ دیگر" }));
@@ -75,7 +75,8 @@ describe("customer sign-in by SMS code", () => {
   it("the staff sign-in page offers the customer choice", async () => {
     me = null;
     show("/signin");
-    expect(await screen.findByRole("link", { name: "ورود مشتری با شمارهٔ موبایل" })).toHaveAttribute("href", "/customer/signin");
+    fireEvent.click(await screen.findByRole("tab", { name: "مشتری" }));
+    await waitFor(() => expect(where()).toBe("/customer/signin"));
   });
 });
 

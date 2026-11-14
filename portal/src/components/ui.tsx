@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { CR_STATUS, CUSTOMER_STATUS, errorText, LEAVE_STATUS, REQUEST_STATUS, STATUS } from "../fa";
-import { ApiError } from "../api";
+import { ApiError, faDigits, latinDigits } from "../api";
 
 export function ErrorNote({ error, texts }: { error: unknown; texts?: Record<string, string> }) {
   if (!error) return null;
@@ -44,6 +44,28 @@ export function LongText({ text, limit = 300 }: { text: string; limit?: number }
     <p className={`user-text long-text${long && !open ? " clamped" : ""}`}>{text}</p>
     {long && <button type="button" className="btn-ghost more-text" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? "نمایش کمتر" : "نمایش بیشتر"}</button>}
   </>;
+}
+
+/** DES-26: six one-digit boxes. A pasted or auto-filled code (any box) is spread over the boxes; Persian digits become Latin. */
+export function CodeInput({ value, onChange, label = "کد", autoFocus }: { value: string; onChange: (v: string) => void; label?: string; autoFocus?: boolean }) {
+  const refs = useRef<(HTMLInputElement | null)[]>([]);
+  const digits = Array.from({ length: 6 }, (_, i) => value[i] ?? "");
+  const put = (i: number, raw: string) => {
+    const d = latinDigits(raw).replace(/\D/g, "");
+    if (!d) { onChange(digits.map((x, k) => (k === i ? "" : x)).join("").trimEnd()); return; }
+    const next = [...digits];
+    for (let k = 0; k < d.length && i + k < 6; k++) next[i + k] = d[k];
+    onChange(next.join(""));
+    refs.current[Math.min(i + d.length, 5)]?.focus();
+  };
+  return (
+    <div className="code-boxes" role="group" aria-label={label} dir="ltr">
+      {digits.map((d, i) => <input key={i} ref={(el) => { refs.current[i] = el; }} type="text" inputMode="numeric" autoComplete={i === 0 ? "one-time-code" : "off"}
+        aria-label={`رقم ${faDigits(i + 1)} از ۶`} value={d} autoFocus={autoFocus && i === 0} onFocus={(e) => e.target.select()}
+        onChange={(e) => put(i, e.target.value)}
+        onKeyDown={(e) => { if (e.key === "Backspace" && !d && i > 0) refs.current[i - 1]?.focus(); }} />)}
+    </div>
+  );
 }
 
 /** DES-17: grey placeholder cards while a list loads (static: the portal has no looping animation). */

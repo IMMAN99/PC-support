@@ -3,8 +3,11 @@ import { Link, useNavigate } from "react-router";
 import { api, latinDigits } from "../api";
 import { homeFor, useSession } from "../session";
 import { ErrorNote, useAction } from "../components/ui";
+import { EntryLayout } from "../components/Entry";
+import { CustomerSignIn } from "./CustomerSignIn";
 
-export function SignIn() {
+/** DES-24: customers and staff are two equal tabs of one entry page; the URL follows the tab (/customer/signin, /signin). */
+export function SignIn({ tab = "staff" }: { tab?: "customer" | "staff" }) {
   const { refresh } = useSession();
   const navigate = useNavigate();
   const { busy, error, run } = useAction();
@@ -40,9 +43,15 @@ export function SignIn() {
     });
   }
 
+  const go = (t: "customer" | "staff") => { if (t !== tab) navigate(t === "customer" ? "/customer/signin" : "/signin", { replace: true }); };
+  const tabs = (["customer", "staff"] as const).map((t) =>
+    <button key={t} type="button" role="tab" id={`tab-${t}`} aria-selected={tab === t} aria-controls="entry-panel" className="entry-tab" onClick={() => go(t)}>
+      {t === "customer" ? "مشتری" : "کارشناس و مدیر"}</button>);
   return (
-    <main className="narrow">
-      <h1>ورود</h1>
+    <EntryLayout>
+      <div className="entry-tabs" role="tablist" aria-label="نوع ورود">{tabs}</div>
+      <div id="entry-panel" role="tabpanel" aria-labelledby={`tab-${tab}`}>
+      {tab === "customer" ? <CustomerSignIn /> : <><h2>ورود با ایمیل یا نام کاربری</h2>
       {!needCode ? (
         <form onSubmit={onPassword} className="card">
           <label className="field"><span>ایمیل یا نام کاربری</span>
@@ -55,7 +64,6 @@ export function SignIn() {
             <Link to="/forgot">رمزم را فراموش کرده‌ام</Link>
             <Link to="/signup">ثبت‌نام کارشناس</Link>
           </p>
-          <Link to="/customer/signin" className="btn btn-ghost block">ورود مشتری با شمارهٔ موبایل</Link>
         </form>
       ) : (
         <form onSubmit={onCode} className="card">
@@ -68,7 +76,8 @@ export function SignIn() {
           <p className="small"><button type="button" className="btn-ghost" onClick={() => { setBackup(!backup); setCode(""); }}>
             {backup ? "استفاده از کد برنامه" : "به برنامه دسترسی ندارم؛ کد پشتیبان دارم"}</button></p>
         </form>
-      )}
-    </main>
+      )}</>}
+      </div>
+    </EntryLayout>
   );
 }

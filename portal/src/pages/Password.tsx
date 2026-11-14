@@ -2,6 +2,7 @@ import { useState, type FormEvent } from "react";
 import { Link, useSearchParams } from "react-router";
 import { api } from "../api";
 import { ErrorNote, useAction } from "../components/ui";
+import { EntryLayout } from "../components/Entry";
 
 export function Forgot() {
   const { busy, error, run } = useAction();
@@ -15,8 +16,8 @@ export function Forgot() {
     });
   }
   return (
-    <main className="narrow">
-      <h1>فراموشی رمز عبور</h1>
+    <EntryLayout>
+      <h2>فراموشی رمز عبور</h2>
       {sent ? (
         <div className="note ok">اگر این ایمیل حساب داشته باشد، پیوند تغییر رمز برایش فرستاده می‌شود.
           <br />در نسخهٔ آزمایشی چیزی فرستاده نمی‌شود؛ مدیر پیوند را در «پیام‌های آزمایشی» می‌بیند.</div>
@@ -29,7 +30,7 @@ export function Forgot() {
         </form>
       )}
       <p className="small"><Link to="/signin">بازگشت به ورود</Link></p>
-    </main>
+    </EntryLayout>
   );
 }
 
@@ -46,10 +47,10 @@ export function Reset() {
       setDone(true);
     });
   }
-  if (!token || params.get("error")) return <main className="narrow"><div className="note bad">این پیوند معتبر نیست یا منقضی شده است.</div><Link to="/forgot">درخواست پیوند جدید</Link></main>;
+  if (!token || params.get("error")) return <EntryLayout><div className="note bad">این پیوند معتبر نیست یا منقضی شده است.</div><Link to="/forgot">درخواست پیوند جدید</Link></EntryLayout>;
   return (
-    <main className="narrow">
-      <h1>رمز عبور جدید</h1>
+    <EntryLayout>
+      <h2>رمز عبور جدید</h2>
       {done ? <div className="note ok">رمزت عوض شد. <Link to="/signin">وارد شو</Link></div> : (
         <form onSubmit={onSubmit} className="card">
           <label className="field"><span>رمز جدید (حداقل ۱۲ حرف)</span>
@@ -58,6 +59,6 @@ export function Reset() {
           <button className="btn-primary block" disabled={busy}>ذخیره</button>
         </form>
       )}
-    </main>
+    </EntryLayout>
   );
 }

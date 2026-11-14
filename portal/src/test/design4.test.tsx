@@ -1,7 +1,7 @@
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter, useLocation } from "react-router";
 import { App } from "../App";
-import { faRelative } from "../api";
+import { faRelative, siteUrl } from "../api";
 import { SessionProvider } from "../session";
 
 const CUSTOMER = { id: "c1", email: "09120000000@customer.invalid", name: "سارا", role: "customer", isSenior: false, twoFactorEnabled: false };
@@ -176,5 +176,81 @@ describe("customer info (DES-22)", () => {
     const btn = await screen.findByRole("button", { name: "حذف حساب" });
     expect(btn.closest(".card")).toHaveClass("danger-zone");
     expect(container.querySelectorAll(".danger-zone")).toHaveLength(1);
+  });
+});
+
+describe("entry page (DES-24, DES-25, DES-26)", () => {
+  it("customers and staff are two equal tabs on one page; customer is the default for «/»", async () => {
+    me = null;
+    show("/");
+    await waitFor(() => expect(where()).toBe("/customer/signin"));
+    const tabs = screen.getAllByRole("tab");
+    expect(tabs.map((t) => t.textContent)).toEqual(["مشتری", "کارشناس و مدیر"]);
+    expect(tabs[0]).toHaveAttribute("aria-selected", "true");
+    expect(screen.getByLabelText("شمارهٔ موبایل")).toBeInTheDocument();
+    fireEvent.click(tabs[1]);
+    await waitFor(() => expect(where()).toBe("/signin"));
+    expect(screen.getByRole("tab", { name: "کارشناس و مدیر" })).toHaveAttribute("aria-selected", "true");
+    expect(screen.getByLabelText("ایمیل یا نام کاربری")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "ثبت‌نام کارشناس" })).toHaveAttribute("href", "/signup");
+  });
+  it("the entry pages explain the portal beside the form", async () => {
+    me = null;
+    show("/signup");
+    expect(await screen.findByRole("heading", { level: 1, name: /پشتیبان پی‌سی/ })).toBeInTheDocument();
+    expect(screen.getByText(/هدف ما پاسخ تا ۱۵ دقیقه است/)).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 2, name: "ثبت‌نام کارشناس" })).toBeInTheDocument();
+  });
+  it("links back to the public site only when the portal runs on portal.<site>", () => {
+    expect(siteUrl({ protocol: "https:", hostname: "portal.example.ir", port: "" })).toBe("https://example.ir/");
+    expect(siteUrl({ protocol: "http:", hostname: "127.0.0.1", port: "5173" })).toBeNull();
+  });
+
+  describe("code step", () => {
+    beforeEach(() => { me = null; routes["POST /api/auth/phone-number/send-otp"] = () => [200, { status: true }]; });
+    const toCode = async () => {
+      show("/customer/signin");
+      fireEvent.change(await screen.findByLabelText("شمارهٔ موبایل"), { target: { value: "09123456789" } });
+      fireEvent.click(screen.getByRole("button", { name: "فرستادن کد" }));
+      await screen.findByRole("group", { name: "کد" });
+    };
+    it("six boxes, a pasted code fills them, the number is masked", async () => {
+      await toCode();
+      const boxes = screen.getAllByLabelText(/^رقم [۱-۶] از ۶$/);
+      expect(boxes).toHaveLength(6);
+      expect(screen.getByText("0912•••6789")).toBeInTheDocument();
+      fireEvent.change(boxes[0], { target: { value: "۱۲۳۴۵۶" } });
+      expect(boxes.map((b) => (b as HTMLInputElement).value).join("")).toBe("123456");
+      routes["POST /api/auth/phone-number/verify"] = () => { me = CUSTOMER; return [200, {}]; };
+      routes["GET /api/customer/requests"] = () => [200, []];
+      fireEvent.click(screen.getByRole("button", { name: "ورود" }));
+      await waitFor(() => expect(where()).toBe("/customer"));
+      expect(sent("POST", "/api/auth/phone-number/verify")[0].body).toEqual({ phoneNumber: "09123456789", code: "123456" });
+    });
+    it("typing one digit moves to the next box; backspace in an empty box goes back", async () => {
+      await toCode();
+      const boxes = screen.getAllByLabelText(/^رقم [۱-۶] از ۶$/);
+      fireEvent.change(boxes[0], { target: { value: "7" } });
+      expect(boxes[1]).toHaveFocus();
+      fireEvent.keyDown(boxes[1], { key: "Backspace" });
+      expect(boxes[0]).toHaveFocus();
+    });
+    it("resend is locked for 60 seconds with a countdown, then sends again", async () => {
+      vi.useFakeTimers({ shouldAdvanceTime: true });
+      try {
+        await toCode();
+        const resend = screen.getByRole("button", { name: /ارسال دوباره/ });
+        expect(resend).toBeDisabled();
+        expect(resend).toHaveTextContent("ارسال دوباره (۶۰ ثانیه)");
+        await act(async () => { await vi.advanceTimersByTimeAsync(25_000); });
+        expect(screen.getByRole("button", { name: /ارسال دوباره/ })).toHaveTextContent("(۳۵ ثانیه)");
+        await act(async () => { await vi.advanceTimersByTimeAsync(40_000); });
+        const again = screen.getByRole("button", { name: "ارسال دوباره" });
+        expect(again).toBeEnabled();
+        fireEvent.click(again);
+        await waitFor(() => expect(sent("POST", "/api/auth/phone-number/send-otp")).toHaveLength(2));
+        expect(screen.getByRole("button", { name: /ارسال دوباره/ })).toBeDisabled();
+      } finally { vi.useRealTimers(); }
+    });
   });
 });

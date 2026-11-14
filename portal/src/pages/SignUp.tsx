@@ -3,6 +3,7 @@ import { Link, useNavigate } from "react-router";
 import { api } from "../api";
 import { useSession } from "../session";
 import { ErrorNote, useAction } from "../components/ui";
+import { EntryLayout } from "../components/Entry";
 
 export function SignUp() {
   const navigate = useNavigate();
@@ -36,8 +37,8 @@ export function SignUp() {
   }
 
   return (
-    <main className="narrow">
-      <h1>ثبت‌نام کارشناس</h1>
+    <EntryLayout>
+      <h2>ثبت‌نام کارشناس</h2>
       <p className="lead">با ثبت‌نام، درخواست همکاری‌ات را شروع می‌کنی. تا وقتی مدیر درخواستت را تأیید نکند، به درخواست‌های مشتری‌ها دسترسی نداری.</p>
       <form onSubmit={onSubmit} className="card">
         <label className="field"><span>نام و نام خانوادگی (مثل کارت ملی)</span>
@@ -58,6 +59,6 @@ export function SignUp() {
         <button className="btn-primary block" disabled={busy}>{busy ? "در حال ثبت…" : "ساخت حساب"}</button>
         <p className="small">حساب داری؟ <Link to="/signin">وارد شو</Link></p>
       </form>
-    </main>
+    </EntryLayout>
   );
 }
