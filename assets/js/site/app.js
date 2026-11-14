@@ -66,7 +66,8 @@
     };
     const AI_TIMEOUT_MS = 12000;   // a filtered connection can stall for minutes; after this the built-in guide answers
     // service, address and model are not secret, but like the key they live only in page memory
-    const aiConfig = { provider: "openai", base: "", model: AI_PROVIDERS.openai.model };
+    // IRAN-01: no service is preselected (OpenAI is the one most often unreachable from Iran); the visitor picks one
+    const aiConfig = { provider: "", base: "", model: "" };
     // The visitor's own AI key lives only in this closure: memory-only, never stored or logged, not a window property. Other scripts on this page can still reach it
     // (e.g. via getEffectiveApiKey), so third-party scripts must be pinned or self-hosted before going online (W1-18).
     const aiSessionKey = (() => { let key = ""; return { get: () => key, set: v => { key = v; } }; })();
@@ -88,6 +89,16 @@
     function getEffectiveApiKey() {
       return aiSessionKey.get();
     }
+
+    // AI-01: on the real site the photo tab exists only while the visitor's own AI key is set (the image goes to their provider);
+    // without a key the only way to read a photo was OCR, which that site cannot run
+    function syncVisionTab() {
+      if (!isProductionBuild()) return;
+      const show = !!getEffectiveApiKey();
+      document.getElementById("aiTabVisionBtn")?.classList.toggle("hidden", !show);
+      if (!show && !document.getElementById("aiVisionDiagnosticCard")?.classList.contains("hidden")) switchDiagMode("ai-text");
+    }
+    syncVisionTab();
 
     // the service refused the key / could not be reached; both cleared when the settings are saved again
     let aiKeyRejected = false;
@@ -706,6 +717,11 @@
 
     let tesseractLoaderPromise = null;
 
+    // AI-01: the real site's CSP allows no script from another site, so photo text reading (OCR) can never work there
+    function isProductionBuild() {
+      return document.querySelector('meta[name="poshtiban-build-mode"]')?.content === "production";
+    }
+
     function isOfflinePreviewBuild() {
       return document.querySelector('meta[name="poshtiban-build-mode"]')?.content === "offline-preview";
     }
@@ -715,7 +731,7 @@
         return Promise.reject(new Error("OCR_OFFLINE_UNAVAILABLE"));
       }
       // LA (W1-18): the real site loads no script from another site; photo text reading stays off there
-      if (document.querySelector('meta[name="poshtiban-build-mode"]')?.content === "production") {
+      if (isProductionBuild()) {
         return Promise.reject(new Error("OCR_DISABLED"));
       }
       if (window.Tesseract && typeof window.Tesseract.recognize === "function") {
@@ -930,9 +946,10 @@
         // Do not pretend the local text rules have analyzed the uploaded image.
         // Try OCR and label the limits of the result.
         let ocrText = '';
-        let ocrError = null;
+        const ocrOff = isProductionBuild();   // AI-01: nothing to try and nothing to say about OCR on the real site
+        let ocrError = ocrOff ? new Error('OCR_DISABLED') : null;
 
-        try {
+        if (!ocrOff) try {
           if (btnText) {
             btnText.textContent =
               T('ai.ocr.trying');
@@ -967,12 +984,12 @@
           const noKey = !getEffectiveApiKey() || String((err && err.message) || "") === "AUTH_NO_KEY";
           renderAiDiagnosticOutput(
             T('ai.ocr.title.fallback'),
-            [T(noKey ? AI_PHOTO_NO_KEY : AI_PHOTO_NO_SERVICE), aiPhotoGuide(userNotes), T('ai.ocr.status', { detail: detail })].filter(Boolean).join('\n\n'),
+            [T(noKey ? AI_PHOTO_NO_KEY : AI_PHOTO_NO_SERVICE), aiPhotoGuide(userNotes), ocrOff ? '' : T('ai.ocr.status', { detail: detail })].filter(Boolean).join('\n\n'),
             false,
             { hideGeneratedBadge: true, neutralFallback: true }
           );
 
-          if (!noteAiFailure(err, true)) showToast(
+          if (!noteAiFailure(err, true) && !ocrOff) showToast(
             T('ai.ocr.toast.none')
           );
         } else {
@@ -3599,8 +3616,10 @@ other: { name: "کار دیگر", type: "توضیح تو" }
       const migrationNotice = document.getElementById("legacyApiKeyMigrationNotice");
       if (input) input.value = "";
       if (migrationNotice) migrationNotice.classList.toggle("hidden", !legacyGeminiKeyPendingRemoval);
+      syncVisionTab();
       const opt = document.querySelector(`.aiProviderSelect-opt[data-value="${aiConfig.provider}"]`);
       if (opt) selectModalDropdownOption("aiProviderSelect", aiConfig.provider, opt.querySelector("span").textContent, true);
+      syncProviderNeeded();
       const model = document.getElementById("aiModelInput");
       const baseInput = document.getElementById("aiBaseUrlInput");
       if (model) model.value = aiConfig.model;
@@ -3610,7 +3629,16 @@ other: { name: "کار دیگر", type: "توضیح تو" }
       renderAiKeyStatus();
     }
 
+    // IRAN-01: Save stays off, with its reason shown, until a service is chosen
+    function syncProviderNeeded() {
+      const chosen = !!document.getElementById("aiProviderSelect")?.value;
+      const save = document.getElementById("aiSaveBtn");
+      if (save) save.disabled = !chosen;
+      document.getElementById("aiProviderNeeded")?.classList.toggle("hidden", chosen);
+    }
+
     function onAiProviderChange() {
+      syncProviderNeeded();
       const provider = document.getElementById("aiProviderSelect").value;
       document.getElementById("aiModelInput").value = (AI_PROVIDERS[provider] || AI_PROVIDERS.openai).model;
       document.getElementById("aiBaseUrlRow").classList.toggle("hidden", provider !== "custom");
@@ -3671,12 +3699,13 @@ other: { name: "کار دیگر", type: "توضیح تو" }
     function saveCustomApiKey() {
       const input = document.getElementById("userCustomApiKeyInput");
       const val = input ? input.value.trim() : "";
-      const provider = document.getElementById("aiProviderSelect")?.value || "openai";
+      const provider = document.getElementById("aiProviderSelect")?.value || "";
+      if (!AI_PROVIDERS[provider]) return;   // Save is off until a service is chosen; this is only a guard
       const model = (document.getElementById("aiModelInput")?.value || "").trim();
       const base = (document.getElementById("aiBaseUrlInput")?.value || "").trim();
       if (val && provider === "custom" && !isHttpsUrl(base)) { showToast(T('aikey.toast.https')); return; }
       if (val && !model) { showToast(T('aikey.toast.model')); return; }
-      aiConfig.provider = AI_PROVIDERS[provider] ? provider : "openai";
+      aiConfig.provider = provider;
       aiConfig.model = model || AI_PROVIDERS[aiConfig.provider].model;
       aiConfig.base = base;
       aiSessionKey.set(val);

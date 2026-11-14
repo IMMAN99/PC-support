@@ -124,6 +124,9 @@ async def run_page(browser, label, url):
 
     # A newly entered key works only in memory; the mocked request carries it in the auth header.
     await page.evaluate("openAiSettingsModal(true)")
+    # IRAN-01: no service is preselected; Save stays off until one is chosen
+    await page.locator("#aiProviderSelect-trigger").click()
+    await page.locator(".aiProviderSelect-opt[data-value=openai]").click()
     await page.locator("#userCustomApiKeyInput").fill(SESSION_TEST_VALUE)
     await page.locator("#aiSettingsModal button[data-onclick='saveCustomApiKey()']").click()
     request_check = await page.evaluate("""async (testKey) => {
