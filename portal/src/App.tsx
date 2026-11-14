@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { Link, Navigate, NavLink, Route, Routes, useLocation, useNavigate } from "react-router";
+import { Link, matchPath, Navigate, NavLink, Route, Routes, useLocation, useNavigate } from "react-router";
 import { homeFor, useSession } from "./session";
-import { ThemeToggle } from "./components/ui";
+import { api } from "./api";
+import { OnlinePill, ThemeToggle } from "./components/ui";
 import { SignIn } from "./pages/SignIn";
 import { SignUp } from "./pages/SignUp";
 import { Forgot, Reset } from "./pages/Password";
@@ -42,11 +43,74 @@ export const ADMIN_LINKS: [string, string, boolean?][] = [
   ["/admin/audit", "گزارش فعالیت"], ["/admin/outbox", "پیام‌های آزمایشی"],
   ["/admin/change-requests", "درخواست‌های اصلاح"], ["/admin/leave", "مرخصی‌ها"], ["/admin/account", "اطلاعات من"],
 ];
+/** Phone menu groups for admins (DES-33): paths from ADMIN_LINKS, grouped as work / people / system. */
+const ADMIN_GROUPS: [string, string[]][] = [
+  ["کار", ["/admin/requests", "/admin", "/admin/change-requests", "/admin/leave"]],
+  ["افراد", ["/admin/admins", "/admin/account"]],
+  ["سیستم", ["/admin/audit", "/admin/outbox"]],
+];
 const CUSTOMER_LINKS: [string, string, boolean?][] = [["/customer", "درخواست‌ها", true], ["/customer/info", "اطلاعات من"]];
 export const TECH_LINKS_APPROVED: [string, string, boolean?][] = [
   ["/technician", "صف درخواست‌ها", true], ["/technician/leave", "مرخصی"], ["/technician/account", "اطلاعات من"], ["/apply", "وضعیت همکاری"],
 ];
 export const TECH_LINKS_PENDING: [string, string, boolean?][] = [["/apply", "درخواست همکاری", true], ["/technician/account", "اطلاعات من"]];
+
+/** PA11Y-02: one Persian title per route (draft wording). */
+const ROUTE_TITLES: [string, string][] = [
+  ["/signin", "ورود کارشناس‌ها"], ["/signup", "ثبت‌نام کارشناس"], ["/forgot", "فراموشی رمز"], ["/reset", "تنظیم رمز تازه"], ["/policy/:key", "قوانین و سیاست‌ها"],
+  ["/verify", "تأیید ایمیل و موبایل"], ["/apply", "درخواست همکاری"], ["/technician", "صف درخواست‌ها"], ["/technician/requests/:id", "درخواست"],
+  ["/technician/leave", "مرخصی"], ["/technician/account", "اطلاعات من"], ["/admin/totp", "ورود دومرحله‌ای"], ["/admin", "درخواست‌های همکاری"],
+  ["/admin/applications/:id", "بررسی درخواست همکاری"], ["/admin/admins", "مدیرها"], ["/admin/audit", "گزارش فعالیت"], ["/admin/outbox", "پیام‌های آزمایشی"],
+  ["/admin/requests", "درخواست‌های مشتری"], ["/admin/requests/:id", "درخواست مشتری"], ["/admin/change-requests", "درخواست‌های اصلاح"],
+  ["/admin/change-requests/:id", "بررسی درخواست اصلاح"], ["/admin/leave", "مرخصی‌ها"], ["/admin/account", "اطلاعات من"], ["/customer/signin", "ورود مشتری"],
+  ["/customer", "درخواست‌ها"], ["/customer/new", "درخواست جدید"], ["/customer/requests/:code", "پیگیری درخواست"], ["/customer/info", "اطلاعات من"],
+];
+export const SITE_NAME = "پشتیبان پی‌سی";
+export function titleFor(pathname: string): string {
+  const hit = ROUTE_TITLES.find(([p]) => matchPath({ path: p, end: true }, pathname));
+  return `${hit ? hit[1] : "صفحه پیدا نشد"} | ${SITE_NAME}`;
+}
+
+/** Sets the route's title and, after a route change (not the first load), moves focus to the page heading so screen readers announce the new page. */
+function RouteEffects() {
+  const { pathname } = useLocation();
+  const first = useRef(true);
+  useEffect(() => {
+    document.title = titleFor(pathname);
+    if (first.current) { first.current = false; return; }
+    const t = setTimeout(() => {
+      const target = document.querySelector<HTMLElement>("main h1") ?? document.querySelector<HTMLElement>("main");
+      if (!target) return;
+      target.tabIndex = -1;
+      target.focus({ preventScroll: false });
+    }, 0);
+    return () => clearTimeout(t);
+  }, [pathname]);
+  return null;
+}
+
+export function SkipLink() {
+  return <a href="#main" className="skip-link" onClick={(e) => {
+    e.preventDefault();
+    const m = document.querySelector<HTMLElement>("main");
+    if (m) { m.tabIndex = -1; m.focus(); }
+  }}>رفتن به محتوا</a>;
+}
+
+/** Counts shown on the admin menu: new customer requests and submitted applications (best effort; no number if a call fails). */
+function useAdminCounts(enabled: boolean) {
+  const [c, setC] = useState<Record<string, number>>({});
+  const { pathname } = useLocation();
+  useEffect(() => {
+    if (!enabled) return;
+    let live = true;
+    const get = (path: string, key: string) => api<unknown>(path).then((r) => { if (live && Array.isArray(r)) setC((o) => ({ ...o, [key]: r.length })); }).catch(() => {});
+    void get("/api/admin/requests?status=new", "/admin/requests");
+    void get("/api/admin/applications?status=submitted", "/admin");
+    return () => { live = false; };
+  }, [enabled, pathname]);
+  return c;
+}
 
 export function TopBar() {
   const { me, signOut } = useSession();
@@ -67,9 +131,13 @@ export function TopBar() {
     return () => document.removeEventListener("keydown", onKey);
   }, [open]);
   const out = async () => { setOpen(false); await signOut(); navigate(customer ? "/customer/signin" : "/signin"); };
-  const links = menu?.map(([to, text, end]) => <NavLink key={to} to={to} end={end} onClick={() => setOpen(false)}>{text}</NavLink>);
+  const counts = useAdminCounts(!!admin);
+  const link = ([to, text, end]: [string, string, boolean?]) => <NavLink key={to} to={to} end={end} onClick={() => setOpen(false)}>{text}
+    {!!counts[to] && <><span className="menu-count" aria-hidden="true">{counts[to].toLocaleString("fa-IR")}</span><span className="sr-only"> ({counts[to].toLocaleString("fa-IR")} مورد تازه)</span></>}</NavLink>;
+  const links = menu?.map(link);
+  const groups = admin ? ADMIN_GROUPS.map(([name, paths]) => [name, paths.map((p) => ADMIN_LINKS.find((l) => l[0] === p)!)] as const) : null;
   return (
-    <header className="topbar">
+    <header className={`topbar${menu && menu.length > 5 ? " many" : ""}`}>
       <Link to={me ? homeFor(me) : "/signin"} className="brand">
         <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#FFB38A" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
           <rect x="3" y="4" width="18" height="12" rx="2" /><path d="M8 20h8M12 16v4" /><path d="M7 10h2l1.5-2.5L13 12l1.5-2H17" />
@@ -78,15 +146,18 @@ export function TopBar() {
       </Link>
       {menu && <nav className="desk" aria-label={admin ? "منوی مدیر" : "منو"}>{links}</nav>}
       <div className="right">
+        {me && <OnlinePill />}
+        {customer && <Link to="/customer/new" className="btn btn-primary hdr-cta">درخواست جدید</Link>}
         <ThemeToggle />
         {me && <button type="button" className={`btn-ghost${menu ? " desk" : ""}`} onClick={() => void out()}>خروج</button>}
         {menu && <button type="button" ref={menuBtn} className="menu-btn" aria-label="منو" aria-expanded={open} aria-controls="adminMenu" onClick={() => setOpen((o) => !o)}>
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16" /></svg>
         </button>}
       </div>
+      {menu && open && <button type="button" className="menu-backdrop" aria-label="بستن منو" tabIndex={-1} onClick={() => setOpen(false)} />}
       {menu && <nav id="adminMenu" className="topbar-menu" aria-label={admin ? "منوی مدیر" : "منو"} hidden={!open}>
-        {links}
-        <button type="button" onClick={() => void out()}>خروج</button>
+        {groups ? groups.map(([name, items]) => <div key={name} role="group" aria-label={name}><div className="menu-group" aria-hidden="true">{name}</div>{items.map(link)}</div>) : links}
+        <button type="button" className="menu-out" onClick={() => void out()}>خروج</button>
       </nav>}
     </header>
   );
@@ -101,6 +172,8 @@ function Home() {
 export function App() {
   return (
     <>
+      <SkipLink />
+      <RouteEffects />
       <TopBar />
       <Routes>
         <Route path="/" element={<Home />} />

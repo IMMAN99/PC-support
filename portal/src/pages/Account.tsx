@@ -2,7 +2,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import { api, ApiError, latinDigits } from "../api";
 import { CR_STATUS, CR_SUBJECT, SKILLS, TOOLS } from "../fa";
 import { useSession } from "../session";
-import { Card, DevMessages, ErrorNote, NoCodeHint, useAction } from "../components/ui";
+import { Card, DevMessages, ErrorNote, NoCodeHint, useAction, StatusBadge } from "../components/ui";
 
 /** «اطلاعات من» for technicians and admins (spec §4): name read-only; username, email, mobile and password by the owner. */
 export function Account() {
@@ -285,7 +285,7 @@ function ChangeRequestsSection({ approved }: { approved: boolean }) {
       <p className="muted small">{approved ? "نام و مدارکت" : "نامت"} را فقط مدیر می‌تواند عوض کند. اینجا بنویس چه چیزی اصلاح شود؛ نتیجه همین‌جا نشان داده می‌شود.</p>
       {items && items.length > 0 && <ul style={{ listStyle: "none", padding: 0 }}>{items.map((r) => (
         <li key={r.id}>
-          <div className="spread"><strong>{CR_SUBJECT[r.subject] ?? r.subject}</strong><span className={`badge ${r.status === "approved" ? "ok" : r.status === "rejected" ? "bad" : "warn"}`}>{CR_STATUS[r.status]}</span></div>
+          <div className="spread"><strong>{CR_SUBJECT[r.subject] ?? r.subject}</strong><StatusBadge domain="change" status={r.status} /></div>
           {r.newName && <p className="small">نام جدید: {r.newName}</p>}
           <p className="small muted">{r.note}</p>
           {r.status === "rejected" && r.reason && <p className="note bad small">دلیل رد: {r.reason}</p>}

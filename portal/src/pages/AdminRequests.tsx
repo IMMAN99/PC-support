@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router";
 import { api, faDate } from "../api";
 import { REQUEST_STATUS, REQUEST_TYPE, SAMPLE_LABEL } from "../fa";
+import { StatusBadge } from "../components/ui";
 import { Highlight } from "../search/Highlight";
 import { SearchBox } from "../search/SearchBox";
 import { SearchResults } from "../search/SearchResults";
@@ -29,7 +30,7 @@ export function AdminRequests() {
     return () => { live = false; };
   }, [listing]);
   return (
-    <main>
+    <main className="wide">
       <h1>درخواست‌های مشتری</h1>
       {alerts > 0 && <div className="note bad" role="status">{alerts} درخواست بیش از ۱۵ دقیقه در صف مانده است.</div>}
       <div className="row">
@@ -47,7 +48,7 @@ export function AdminRequests() {
             <td data-label="کد"><Link to={`/admin/requests/${r.id}`} className="mono"><Highlight text={r.code} words={hl} /></Link>{r.isSample && <div><span className="badge warn">{SAMPLE_LABEL}</span></div>}</td>
             <td data-label="نوع">{REQUEST_TYPE[r.type]}</td><td data-label="موضوع">{r.category}</td>
             <td data-label="مشتری">{r.customerName ? <Highlight text={r.customerName} words={hl} /> : "—"}</td>
-            <td data-label="وضعیت">{REQUEST_STATUS[r.status]}{r.unclaimedAlert && <div><span className="badge bad">بیش از ۱۵ دقیقه</span></div>}</td>
+            <td data-label="وضعیت"><StatusBadge domain="request" status={r.status} />{r.unclaimedAlert && <div><span className="badge bad">بیش از ۱۵ دقیقه</span></div>}</td>
             <td data-label="کارشناس">{r.assignee ? r.assignee.name : "—"}</td><td data-label="ثبت">{faDate(r.createdAt)}</td>
           </tr>)}</tbody>
         </table></SearchResults>

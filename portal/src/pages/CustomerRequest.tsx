@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { Link, useParams } from "react-router";
 import { api, faDate } from "../api";
 import { APPOINTMENT, CONTACT, CUSTOMER_STATUS, OPEN_STATUSES, REQUEST_TOOL, REQUEST_TYPE, VISIT } from "../fa";
-import { ErrorNote, useAction } from "../components/ui";
+import { ErrorNote, StatusBadge, useAction, useConfirm } from "../components/ui";
 
 interface Detail {
   code: string; type: string; status: string; category: string; description: string; os: string | null; tool: string | null;
@@ -18,6 +18,7 @@ export function CustomerRequest() {
   const [loadError, setLoadError] = useState<unknown>(null);
   const [note, setNote] = useState("");
   const act = useAction();
+  const { confirm, dialog } = useConfirm();
   const load = useCallback(() => api<Detail>(`/api/customer/requests/${code}`).then(setD).catch(setLoadError), [code]);
   useEffect(() => { void load(); }, [load]);
 
@@ -31,7 +32,7 @@ export function CustomerRequest() {
     await api(`/api/customer/requests/${d.code}/notes`, { method: "POST", json: { body: note.trim() } });
     setNote(""); await load();
   }); };
-  const cancel = () => { if (confirm("این درخواست لغو شود؟")) void act.run(async () => {
+  const cancel = async () => { if (await confirm({ title: "این درخواست لغو شود؟", confirmLabel: "لغو درخواست", destructive: true })) void act.run(async () => {
     await api(`/api/customer/requests/${d.code}/cancel`, { method: "POST", json: {} }); await load();
   }); };
 
@@ -40,7 +41,7 @@ export function CustomerRequest() {
       <p className="small"><Link to="/customer">→ بازگشت</Link></p>
       <div className="spread">
         <h1><span className="mono">{d.code}</span> · {REQUEST_TYPE[d.type]}</h1>
-        <span className="badge">{CUSTOMER_STATUS[d.status]}</span>
+        <StatusBadge domain="customer" status={d.status} />
       </div>
       <ErrorNote error={act.error} />
       {d.publicNote && <div className="note ok">یادداشت کارشناس: {d.publicNote}</div>}
@@ -55,7 +56,7 @@ export function CustomerRequest() {
         {d.type === "onsite" && <p className="small">{[d.preferredDate, d.preferredSlot, d.visitChoice && VISIT[d.visitChoice]].filter(Boolean).join(" · ")}</p>}
         {address && <p className="small">نشانی: {address}</p>}
         <p className="muted small">ثبت: {faDate(d.createdAt)}</p>
-        {d.status === "new" && <button type="button" className="btn-danger" disabled={act.busy} onClick={cancel}>لغو</button>}
+        {d.status === "new" && <button type="button" className="btn-danger-link" disabled={act.busy} onClick={() => void cancel()}>لغو</button>}
       </section>
       {OPEN_STATUSES.includes(d.status) && (
         <form className="card" onSubmit={addNote}>
@@ -68,6 +69,7 @@ export function CustomerRequest() {
         <h2>تاریخچه</h2>
         <ol className="timeline">{d.events.map((e, i) => <li key={i}>{faDate(e.createdAt)} · {e.byCustomer && e.toStatus !== "cancelled" && (e.note || d.erased) ? `یادداشت تو: ${e.note ?? ERASED}` : CUSTOMER_STATUS[e.toStatus]}</li>)}</ol>
       </section>
+      {dialog}
     </main>
   );
 }

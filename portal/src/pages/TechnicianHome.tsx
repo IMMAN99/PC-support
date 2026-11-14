@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link, Navigate, useNavigate } from "react-router";
 import { api, ApiError, faDate, faTime } from "../api";
-import { APPOINTMENT, REQUEST_STATUS, REQUEST_TOOL, REQUEST_TYPE, SAMPLE_LABEL } from "../fa";
-import { ErrorNote, useAction } from "../components/ui";
+import { APPOINTMENT, REQUEST_TOOL, REQUEST_TYPE, SAMPLE_LABEL } from "../fa";
+import { EmptyState, ErrorNote, StatusBadge, useAction } from "../components/ui";
 import { Highlight } from "../search/Highlight";
 import { useLocalSearch } from "../search/useLocalSearch";
 
@@ -53,19 +53,22 @@ export function TechnicianHome() {
   const navigate = useNavigate();
   const [q, setQ] = useState<Queue | null>(null);
   const [blocked, setBlocked] = useState(false);
+  const [loadError, setLoadError] = useState<unknown>(null);
   const [tab, setTab] = useState<"waiting" | "escalated">("waiting");
   const act = useAction();
   const shown = q && (tab === "waiting" ? q.waiting : q.escalated);
   const { box, filtered, words } = useLocalSearch(shown, (r) => [r.code, REQUEST_TYPE[r.type], r.category, r.description, r.escalationNote, r.os, r.tool && REQUEST_TOOL[r.tool],
     r.isSample && SAMPLE_LABEL].filter(Boolean).join(" "));
-  const load = useCallback(() => api<Queue>("/api/queue").then(setQ).catch((e) => { if (e instanceof ApiError && e.status === 403) setBlocked(true); }), []);
+  const load = useCallback(() => api<Queue>("/api/queue").then((x) => { setQ(x); setLoadError(null); }).catch((e) => { if (e instanceof ApiError && e.status === 403) setBlocked(true); else setLoadError(e); }), []);
   useEffect(() => {
     void load();
     const t = setInterval(() => { if (!document.hidden) void load(); }, 15_000);
     return () => clearInterval(t);
   }, [load]);
   if (blocked) return <Navigate to="/apply" replace />;
-  if (!q) return <main><p className="muted">در حال بارگذاری…</p></main>;
+  if (!q) return loadError
+    ? <main><h1>صف درخواست‌ها</h1><ErrorNote error={loadError} /><button type="button" className="btn-primary" onClick={() => { setLoadError(null); void load(); }}>تلاش دوباره</button></main>
+    : <main><p className="muted">در حال بارگذاری…</p></main>;
   const list = shown!;
   const claim = (id: string) => act.run(async () => { await api(`/api/queue/${id}/claim`, { method: "POST", json: {} }); navigate(`/technician/requests/${id}`); });
 
@@ -75,7 +78,7 @@ export function TechnicianHome() {
       <Availability />
       <p className="lead">{q.isSenior ? "کارشناس ارشد" : "کارشناس"} · هر بار فقط یک درخواست فعال. فهرست هر ۱۵ ثانیه به‌روز می‌شود.</p>
       <div className="strip">{q.mine ? (
-        <div>درخواست فعال تو: <Link to={`/technician/requests/${q.mine.id}`} className="mono">{q.mine.code}</Link> · {REQUEST_STATUS[q.mine.status]}</div>
+        <div>درخواست فعال تو: <Link to={`/technician/requests/${q.mine.id}`} className="mono">{q.mine.code}</Link> · <StatusBadge domain="request" status={q.mine.status} /></div>
       ) : <div>الان درخواست فعالی نداری؛ می‌توانی یکی را از صف برداری.</div>}
       {q.appointments.length > 0 && <section><h2>نوبت‌های حضوری من</h2><ul>
         {q.appointments.map((a) => <li key={a.id}><Link to={`/technician/requests/${a.id}`} className="mono">{a.code}</Link> · {APPOINTMENT[a.appointmentKind]} · {faDate(a.appointmentAt)}</li>)}
@@ -86,13 +89,13 @@ export function TechnicianHome() {
       </div>}
       <ErrorNote error={act.error} />
       {list.length > 0 && box}
-      {list.length === 0 ? <p className="muted">درخواستی در صف نیست.</p> : filtered.map((r) => (
+      {list.length === 0 ? <EmptyState icon="inbox" title="درخواستی در صف نیست." /> : filtered.map((r) => (
         <section className="card" key={r.id}>
           <div className="spread">
             <h3><span className="mono"><Highlight text={r.code} words={words} /></span> · <Highlight text={REQUEST_TYPE[r.type] ?? ""} words={words} /> · <Highlight text={r.category} words={words} /></h3>
             <span className="row">{r.isSample && <span className="badge warn">{SAMPLE_LABEL}</span>}<span className={`badge ${minutes(r.createdAt) >= 15 ? "bad" : ""}`}>{minutes(r.createdAt)} دقیقه</span></span>
           </div>
-          <p>{r.description ? <Highlight text={r.description} words={words} /> : "—"}</p>
+          <p className="user-text">{r.description ? <Highlight text={r.description} words={words} /> : "—"}</p>
           {r.escalationNote && <p className="small">ارجاع: <Highlight text={r.escalationNote} words={words} /></p>}
           <p className="muted small"><Highlight text={[r.os, r.tool && REQUEST_TOOL[r.tool]].filter(Boolean).join(" · ")} words={words} /></p>
           <button type="button" className="btn-primary" disabled={act.busy || !!q.mine} onClick={() => void claim(r.id)}>برداشتن</button>

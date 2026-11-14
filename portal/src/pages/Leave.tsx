@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { api, faDate, faDigits, faTime, leaveEndMs } from "../api";
 import { LEAVE_ERRORS, LEAVE_STATUS } from "../fa";
-import { ErrorNote, useAction } from "../components/ui";
+import { ErrorNote, useAction, StatusBadge } from "../components/ui";
 
 interface LeaveItem { id: string; startsAt: string; hours: number; reason: string | null; status: string; decisionReason: string | null; createdAt: string;
   endRequestedAt: string | null; endRequestReason: string | null; endDecision: "approved" | "rejected" | null; endDecisionReason: string | null; endedAt: string | null }
@@ -39,7 +39,7 @@ export function Leave() {
   const cancellable = (l: LeaveItem) => l.status === "pending" || (l.status === "approved" && new Date(l.startsAt).getTime() > Date.now());
 
   return (
-    <main>
+    <main className="form">
       <h1>مرخصی</h1>
       <p className="lead">مرخصی ساعتی (۱ تا ۱۰ ساعت). ساعت‌ها به وقت تهران است. وقتی مرخصی‌ات تأیید شده و شروع شود، نمی‌توانی «در دسترس» باشی.</p>
       <ErrorNote error={act.error} texts={LEAVE_ERRORS} />
@@ -60,7 +60,7 @@ export function Leave() {
         {items && (items.length === 0 ? <p className="muted">هنوز درخواستی نداده‌ای.</p> : (
           <ul>{items.map((l) => (
             <li key={l.id}>
-              <span className={`badge ${l.status === "approved" ? "ok" : l.status === "pending" ? "warn" : ""}`}>{LEAVE_STATUS[l.status] ?? l.status}</span>{" "}
+              <StatusBadge domain="leave" status={l.status} />{" "}
               {faDate(l.startsAt)} · {faDigits(l.hours)} ساعت
               {l.reason && <span className="muted small"> · {l.reason}</span>}
               {l.decisionReason && <p className="small">دلیل: {l.decisionReason}</p>}

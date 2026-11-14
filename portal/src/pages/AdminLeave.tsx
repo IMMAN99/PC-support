@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { api, faDate, faDigits, faTime, leaveEndMs } from "../api";
 import { LEAVE_STATUS } from "../fa";
-import { ErrorNote, useAction } from "../components/ui";
+import { ErrorNote, useAction, StatusBadge } from "../components/ui";
 import { Highlight } from "../search/Highlight";
 import { useLocalSearch } from "../search/useLocalSearch";
 
@@ -33,7 +33,7 @@ export function AdminLeave() {
           const over = leaveEndMs(r) <= Date.now(); // the server refuses approving it too
           return (
             <li key={r.id} className="card">
-              <div className="spread"><strong><Highlight text={r.technician.name} words={words} /></strong><span className={`badge ${r.status === "pending" ? "warn" : r.status === "approved" ? "ok" : ""}`}><Highlight text={LEAVE_STATUS[r.status] ?? r.status} words={words} /></span></div>
+              <div className="spread"><strong><Highlight text={r.technician.name} words={words} /></strong><StatusBadge domain="leave" status={r.status} label={<Highlight text={LEAVE_STATUS[r.status] ?? r.status} words={words} />} /></div>
               <p><Highlight text={faDate(r.startsAt)} words={words} /> · <Highlight text={`${faDigits(r.hours)} ساعت`} words={words} />{r.reason && <span className="muted"> · <Highlight text={r.reason} words={words} /></span>}</p>
               {r.decisionReason && <p className="small">دلیل: <Highlight text={r.decisionReason} words={words} /></p>}
               {r.overlaps.map((o) => <p key={o.id} className="note warn small">هم‌زمان با مرخصی تأییدشدهٔ <Highlight text={o.technicianName} words={words} />: {faDate(o.startsAt)} · {faDigits(o.hours)} ساعت</p>)}
@@ -45,7 +45,7 @@ export function AdminLeave() {
                   <button type="button" className="btn-primary" disabled={act.busy} onClick={() => void post(r.id, "end/approve", {})}>تأیید پایان</button>
                   <label className="field"><span>دلیل رد</span>
                     <input type="text" maxLength={1000} value={reasons[r.id] ?? ""} onChange={(e) => setReasons({ ...reasons, [r.id]: e.target.value })} /></label>
-                  <button type="button" className="btn-danger" disabled={act.busy || reason.length < 3} onClick={() => void post(r.id, "end/reject", { reason })}>رد</button>
+                  <button type="button" className="btn-danger-link" disabled={act.busy || reason.length < 3} onClick={() => void post(r.id, "end/reject", { reason })}>رد</button>
                 </div>
               )}
               {r.status === "pending" && (
@@ -54,7 +54,7 @@ export function AdminLeave() {
                     : <button type="button" className="btn-primary" disabled={act.busy} onClick={() => void post(r.id, "approve", {})}>تأیید</button>}
                   <label className="field"><span>دلیل رد</span>
                     <input type="text" maxLength={1000} value={reasons[r.id] ?? ""} onChange={(e) => setReasons({ ...reasons, [r.id]: e.target.value })} /></label>
-                  <button type="button" className="btn-danger" disabled={act.busy || reason.length < 3} onClick={() => void post(r.id, "reject", { reason })}>رد</button>
+                  <button type="button" className="btn-danger-link" disabled={act.busy || reason.length < 3} onClick={() => void post(r.id, "reject", { reason })}>رد</button>
                 </div>
               )}
             </li>

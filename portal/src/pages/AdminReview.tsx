@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Link, useParams } from "react-router";
 import { api, faDate, faDigits } from "../api";
 import { DOCS, itemLabel, SKILLS, STATUS, TOOLS } from "../fa";
-import { ErrorNote, useAction } from "../components/ui";
+import { ErrorNote, StatusBadge, useAction, useConfirm } from "../components/ui";
 
 interface Detail {
   application: { id: string; userId: string; status: string; submittedAt: string | null; decidedAt: string | null; decisionReason: string | null;
@@ -24,6 +24,7 @@ export function AdminReview() {
   const [d, setD] = useState<Detail | null>(null);
   const [loadError, setLoadError] = useState<unknown>(null);
   const act = useAction();
+  const { confirm, dialog } = useConfirm();
   const load = useCallback(() => api<Detail>(`/api/admin/applications/${id}`).then(setD).catch(setLoadError), [id]);
   useEffect(() => { void load(); }, [load]);
   const [reason, setReason] = useState("");
@@ -42,7 +43,7 @@ export function AdminReview() {
   return (
     <main>
       <p className="small"><Link to="/admin">→ بازگشت به فهرست</Link></p>
-      <div className="spread"><h1>{d.user.name}</h1><span className="badge warn">{STATUS[a.status]}</span></div>
+      <div className="spread"><h1>{d.user.name}</h1><StatusBadge domain="application" status={a.status} /></div>
       <p className="muted small">این بررسی فقط سازگاری مدارک با پروفایل را نشان می‌دهد و استعلام رسمی هویت نیست.</p>
       <ErrorNote error={act.error} />
 
@@ -106,7 +107,7 @@ export function AdminReview() {
         {a.status === "submitted" && <button type="button" className="btn-primary" disabled={act.busy} onClick={() => void post("open")}>شروع بررسی</button>}
         {a.status === "under_review" && <>
           <div className="row">
-            <button type="button" className="btn-primary" disabled={act.busy} onClick={() => { if (confirm("این کارشناس تأیید شود؟")) void post("approve"); }}>تأیید</button>
+            <button type="button" className="btn-primary" disabled={act.busy} onClick={async () => { if (await confirm({ title: "این کارشناس تأیید شود؟", confirmLabel: "تأیید" })) void post("approve"); }}>تأیید</button>
           </div>
           <h3 style={{ marginTop: 16 }}>درخواست اطلاعات بیشتر</h3>
           <div className="chips">{d.requestableItems.map((i) => <label key={i} className="chip">
@@ -119,11 +120,11 @@ export function AdminReview() {
           <label className="field" style={{ marginTop: 16 }}><span>دلیل (برای رد، تعلیق یا لغو لازم است؛ به کارشناس نشان داده می‌شود)</span>
             <textarea value={reason} onChange={(e) => setReason(e.target.value)} /></label>
           <div className="row">
-            {a.status === "under_review" && <button type="button" className="btn-danger" disabled={act.busy} onClick={() => void post("reject", { reason })}>رد</button>}
-            {a.status === "approved" && <button type="button" className="btn-danger" disabled={act.busy} onClick={() => void post("suspend", { reason })}>تعلیق</button>}
+            {a.status === "under_review" && <button type="button" className="btn-danger-link" disabled={act.busy} onClick={() => void post("reject", { reason })}>رد</button>}
+            {a.status === "approved" && <button type="button" className="btn-danger-link" disabled={act.busy} onClick={() => void post("suspend", { reason })}>تعلیق</button>}
             {a.status === "suspended" && <button type="button" className="btn-primary" disabled={act.busy} onClick={() => void post("reinstate")}>بازگرداندن</button>}
-            {["approved", "suspended"].includes(a.status) && <button type="button" className="btn-danger" disabled={act.busy}
-              onClick={() => { if (confirm("همکاری برای همیشه لغو شود؟")) void post("revoke", { reason }); }}>لغو همکاری</button>}
+            {["approved", "suspended"].includes(a.status) && <button type="button" className="btn-danger-link" disabled={act.busy}
+              onClick={async () => { if (await confirm({ title: "همکاری برای همیشه لغو شود؟", confirmLabel: "لغو همکاری", destructive: true })) void post("revoke", { reason }); }}>لغو همکاری</button>}
           </div>
         </>}
         {a.status === "approved" && <div className="row" style={{ marginTop: 16 }}>
@@ -149,6 +150,7 @@ export function AdminReview() {
         <h2>پذیرش متن‌ها</h2>
         <ul className="small">{d.declarations.map((x, i) => <li key={i}>{POLICY_TITLE[x.key] ?? x.key} · <span className="mono">{x.version}</span> · {faDate(x.acceptedAt)}</li>)}</ul>
       </section>
+    {dialog}
     </main>
   );
 }

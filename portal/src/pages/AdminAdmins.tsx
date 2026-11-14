@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { api, faDate } from "../api";
 import { useSession } from "../session";
-import { ErrorNote, useAction } from "../components/ui";
+import { ErrorNote, useAction, useConfirm } from "../components/ui";
 
 interface AdminRow { id: string; name: string; email: string; twoFactorEnabled: boolean; banned: boolean | null; createdAt: string }
 
@@ -9,6 +9,7 @@ export function AdminAdmins() {
   const { me } = useSession();
   const [rows, setRows] = useState<AdminRow[]>([]);
   const act = useAction();
+  const { confirm, dialog } = useConfirm();
   const [f, setF] = useState({ name: "", email: "", password: "" });
   const load = useCallback(() => api<AdminRow[]>("/api/admin/admins").then(setRows).catch(act.setError), []);
   useEffect(() => { void load(); }, [load]);
@@ -25,8 +26,8 @@ export function AdminAdmins() {
         <tbody>{rows.map((r) => <tr key={r.id}>
           <td data-label="نام">{r.name}{r.id === me?.id && " (خودت)"}</td><td data-label="ایمیل" className="mono">{r.email}</td>
           <td data-label="TOTP">{r.twoFactorEnabled ? "فعال" : "فعال نشده"}</td><td data-label="وضعیت">{r.banned ? "غیرفعال" : "فعال"}</td><td data-label="ساخت">{faDate(r.createdAt)}</td>
-          <td data-label="">{!r.banned && <button type="button" className="btn-danger" disabled={act.busy} onClick={() => {
-            if (confirm(`دسترسی مدیر «${r.name}» برداشته و حسابش غیرفعال شود؟`)) void act.run(async () => { await api(`/api/admin/admins/${r.id}`, { method: "DELETE" }); await load(); });
+          <td data-label="">{!r.banned && <button type="button" className="btn-danger-link" disabled={act.busy} onClick={async () => {
+            if (await confirm({ title: `دسترسی مدیر «${r.name}» برداشته و حسابش غیرفعال شود؟`, confirmLabel: "برداشتن دسترسی", destructive: true })) void act.run(async () => { await api(`/api/admin/admins/${r.id}`, { method: "DELETE" }); await load(); });
           }}>برداشتن دسترسی</button>}</td>
         </tr>)}</tbody>
       </table></div>
@@ -41,6 +42,7 @@ export function AdminAdmins() {
           <input type="password" dir="ltr" autoComplete="new-password" required minLength={12} value={f.password} onChange={(e) => setF({ ...f, password: e.target.value })} /></label>
         <button className="btn-primary" disabled={act.busy}>افزودن</button>
       </form>
+    {dialog}
     </main>
   );
 }

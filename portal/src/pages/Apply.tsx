@@ -3,7 +3,7 @@ import { Link, Navigate } from "react-router";
 import { api, faDate, faDigits } from "../api";
 import { DOCS, itemLabel, SKILLS, STATUS, TOOLS } from "../fa";
 import { useApplication, type Overview } from "../useApplication";
-import { ErrorNote, useAction } from "../components/ui";
+import { ErrorNote, StatusBadge, useAction, useConfirm } from "../components/ui";
 import { Markdown } from "../components/Markdown";
 
 const MAX_BYTES = 10 * 1024 * 1024;
@@ -18,8 +18,7 @@ export function Apply() {
     <main>
       <div className="spread">
         <h1>درخواست همکاری</h1>
-        <span className={`badge ${data.status === "approved" ? "ok" : ["rejected", "revoked", "suspended"].includes(data.status) ? "bad" : "warn"}`}>
-          {STATUS[data.status]}</span>
+        <StatusBadge domain="application" status={data.status} />
       </div>
       <StatusNotes data={data} reload={reload} />
       {editing && <>
@@ -36,6 +35,7 @@ const canEdit = (d: Overview, item: string) => d.status === "draft" || d.request
 
 function StatusNotes({ data, reload }: { data: Overview; reload: () => Promise<void> }) {
   const act = useAction();
+  const { confirm, dialog } = useConfirm();
   const move = (path: string) => act.run(async () => { await api(`/api/applications/me/${path}`, { method: "POST", json: {} }); await reload(); });
   const s = data.status;
   return <>
@@ -53,10 +53,11 @@ function StatusNotes({ data, reload }: { data: Overview; reload: () => Promise<v
     <ErrorNote error={act.error} />
     <div className="row">
       {(s === "submitted" || s === "info_requested") && <button type="button" className="btn-ghost" disabled={act.busy}
-        onClick={() => { if (confirm("درخواستت را پس می‌گیری؟")) void move("withdraw"); }}>پس گرفتن درخواست</button>}
+        onClick={async () => { if (await confirm({ title: "درخواستت را پس می‌گیری؟", confirmLabel: "پس گرفتن", destructive: true })) void move("withdraw"); }}>پس گرفتن درخواست</button>}
       {(s === "rejected" || s === "withdrawn") && <button type="button" className="btn-primary" disabled={act.busy ||
         (s === "rejected" && !!data.reapplyAfter && new Date(data.reapplyAfter) > new Date())} onClick={() => void move("reapply")}>شروع دوباره</button>}
     </div>
+    {dialog}
   </>;
 }
 
@@ -149,7 +150,7 @@ function DocumentsStep({ data, reload }: { data: Overview; reload: () => Promise
         <thead><tr><th>نوع</th><th>فایل</th><th>حجم</th><th></th></tr></thead>
         <tbody>{data.documents.map((d) => <tr key={d.id}>
           <td data-label="نوع">{DOCS[d.type]}</td><td data-label="فایل" className="mono">{d.originalName}</td><td data-label="حجم">{faDigits(Math.ceil(d.size / 1024))} KB</td>
-          <td data-label="">{canEdit(data, `doc:${d.type}`) && <button type="button" className="btn-danger" disabled={act.busy} onClick={() => void remove(d.id)}>حذف</button>}</td>
+          <td data-label="">{canEdit(data, `doc:${d.type}`) && <button type="button" className="btn-danger-link" disabled={act.busy} onClick={() => void remove(d.id)}>حذف</button>}</td>
         </tr>)}</tbody></table></div>}
       {editableTypes.length > 0 && <form onSubmit={onUpload} className="grid2" style={{ marginTop: 12 }}>
         <label className="field"><span>نوع مدرک</span>

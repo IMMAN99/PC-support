@@ -1,6 +1,7 @@
 import { Link } from "react-router";
 import { faDate } from "../api";
 import { STATUS } from "../fa";
+import { StatusBadge } from "../components/ui";
 import { Highlight } from "../search/Highlight";
 import { SearchBox } from "../search/SearchBox";
 import { SearchResults } from "../search/SearchResults";
@@ -32,7 +33,7 @@ export function AdminApplications() {
           <tbody>{s.items.map((r) => <tr key={r.id}>
             <td data-label="نام">{r.user && <Highlight text={r.user.name} words={hl} />}{r.user?.isSenior && <span className="badge ok"> ارشد</span>}</td>
             <td data-label="ایمیل" className="mono">{r.user && <Highlight text={r.user.email} words={hl} />}</td>
-            <td data-label="وضعیت">{STATUS[r.status]}</td>
+            <td data-label="وضعیت"><StatusBadge domain="application" status={r.status} /></td>
             <td data-label="ارسال">{faDate(r.submittedAt)}</td>
             <td data-label=""><Link to={`/admin/applications/${r.id}`}>بررسی</Link></td>
           </tr>)}</tbody>

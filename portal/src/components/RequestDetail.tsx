@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 import { api, faDate } from "../api";
 import { APPOINTMENT, CONTACT, REQUEST_STATUS, REQUEST_TOOL, REQUEST_TYPE, SAMPLE_LABEL } from "../fa";
-import { ErrorNote, useAction } from "./ui";
+import { Card, ErrorNote, Icon, StatusBadge, useAction, useConfirm } from "./ui";
 
 interface Detail {
   id: string; code: string; type: string; status: string; category: string; os: string | null; tool: string | null; description: string;
@@ -23,6 +23,8 @@ export function RequestDetail({ role }: { role: "technician" | "admin" }) {
   const [d, setD] = useState<Detail | null>(null);
   const [loadError, setLoadError] = useState<unknown>(null);
   const act = useAction();
+  const { confirm, dialog } = useConfirm();
+  const [more, setMore] = useState(false);
   const [note, setNote] = useState("");
   const [publicNote, setPublicNote] = useState("");
   const [appt, setAppt] = useState({ kind: "office", at: "" });
@@ -60,13 +62,12 @@ export function RequestDetail({ role }: { role: "technician" | "admin" }) {
       <p className="small"><Link to={back}>→ بازگشت</Link></p>
       <div className="spread">
         <h1><span className="mono">{d.code}</span> · {REQUEST_TYPE[d.type]}</h1>
-        <span className="row">{d.isSample && <span className="badge warn">{SAMPLE_LABEL}</span>}<span className="badge">{REQUEST_STATUS[s]}</span></span>
+        <span className="row">{d.isSample && <span className="badge warn">{SAMPLE_LABEL}</span>}<StatusBadge domain="request" status={s} /></span>
       </div>
       <ErrorNote error={act.error} />
       <div className="grid2">
-        <section className="card">
-          <h2>مشتری</h2>
-          <p>{d.customerName ?? "—"}</p>
+        <Card title="مشتری" icon="user">
+          <p className="user-text">{d.customerName ?? "—"}</p>
           {role === "admin" && d.customerUsername && <p className="small">نام کاربری: <span dir="ltr">{d.customerUsername}</span></p>}
           {d.customerPhone && <p><a href={`tel:${d.customerPhone}`} className="mono">{d.customerPhone}</a></p>}
           {d.contactMethod && <p className="small">روش تماس دلخواه: {CONTACT[d.contactMethod]}</p>}
@@ -77,42 +78,45 @@ export function RequestDetail({ role }: { role: "technician" | "admin" }) {
               {x.remoteId && <> · <span className="mono">{x.remoteId}</span></>}</li>)}</ul>
           </>}
           <p className="muted small">این اطلاعات فقط برای کارشناسِ این درخواست و مدیرها نمایش داده می‌شود و هر بار دیدنش ثبت می‌شود.</p>
-        </section>
-        <section className="card">
-          <h2>مشکل</h2>
+        </Card>
+        <Card title="مشکل" icon="wrench">
           <p><strong>{d.category}</strong></p>
-          <p>{d.description || "—"}</p>
+          <p className="user-text">{d.description || "—"}</p>
           {d.os && <p className="small">سیستم‌عامل: {d.os}</p>}
           {d.tool && <p className="small">برنامهٔ اتصال: {REQUEST_TOOL[d.tool] ?? d.tool}</p>}
           {d.type === "onsite" && <p className="small">زمان پیشنهادی مشتری: {d.preferredDate ?? "—"} {d.preferredSlot ?? ""} · {d.visitChoice === "visit" ? "مراجعهٔ کارشناس" : "آوردن به دفتر"}</p>}
           {d.escalationNote && <div className="note warn">ارجاع: {d.escalationNote}</div>}
           {d.appointmentAt && <div className="note ok">{APPOINTMENT[d.appointmentKind ?? "office"]} · {faDate(d.appointmentAt)} {d.appointmentNote && `· ${d.appointmentNote}`}</div>}
           <p className="muted small">ثبت: {faDate(d.createdAt)} {d.assignee && `· کارشناس: ${d.assignee.name}`}</p>
-        </section>
+        </Card>
       </div>
 
       {working && (
-        <section className="card">
-          <h2>کار روی درخواست</h2>
+        <Card title="کار روی درخواست" icon="list">
           {d.type === "remote" && isTech && s !== "new" && <div className="note warn small">قبل از اتصال اجازهٔ مشتری را بگیر. شناسه و کد یک‌بارمصرف را فقط از خود مشتری بگیر و هیچ رمزی از او نخواه.</div>}
           <label className="field"><span>یادداشت (برای ارجاع، پایان یا لغو لازم است؛ داخلی)</span>
             <textarea value={note} onChange={(e) => setNote(e.target.value)} /></label>
           <label className="field"><span>یادداشت برای مشتری (در صفحهٔ پیگیری دیده می‌شود)</span>
             <input type="text" maxLength={500} value={publicNote} onChange={(e) => setPublicNote(e.target.value)} /></label>
           <div className="row actions" ref={actionsRef}>
-            {isTech && s === "assigned" && <button type="button" className="btn-primary" disabled={act.busy} onClick={() => void doMove("in_progress")}>شروع کار</button>}
-            {isTech && s === "in_progress" && <button type="button" className="btn-ghost" disabled={act.busy} onClick={() => void doMove("waiting_customer")}>منتظر مشتری</button>}
-            {isTech && s === "waiting_customer" && <button type="button" className="btn-primary" disabled={act.busy} onClick={() => void doMove("in_progress")}>ادامهٔ کار</button>}
-            {["in_progress", "waiting_customer", "appointment_scheduled"].includes(s) &&
-              <button type="button" className="btn-primary" disabled={act.busy} onClick={() => void doMove("resolved")}>تمام شد</button>}
-            {isTech && ["assigned", "in_progress", "waiting_customer"].includes(s) &&
-              <button type="button" className="btn-ghost" disabled={act.busy} onClick={() => void doMove("escalated")}>ارجاع به کارشناس ارشد</button>}
-            {isTech && (s === "assigned" || s === "waiting_customer") &&
-              <button type="button" className="btn-ghost" disabled={act.busy} onClick={() => void post(`/api/requests/${d.id}/release`, {}, () => navigate("/technician"))}>آزاد کردن (برگشت به صف)</button>}
-            {(isTech ? ["assigned", "in_progress", "waiting_customer", "appointment_scheduled"] : ["new", "escalated", "assigned", "in_progress", "waiting_customer", "appointment_scheduled"]).includes(s) &&
-              <button type="button" className="btn-danger" disabled={act.busy} onClick={() => {
-                if (confirm("این درخواست لغو شود؟")) void (isTech ? doMove("cancelled") : post(`/api/admin/requests/${d.id}/cancel`, { note }));
-              }}>لغو</button>}
+            <div className="actions-main">
+              {isTech && s === "assigned" && <button type="button" className="btn-primary" disabled={act.busy} onClick={() => void doMove("in_progress")}>شروع کار</button>}
+              {isTech && s === "waiting_customer" && <button type="button" className="btn-primary" disabled={act.busy} onClick={() => void doMove("in_progress")}>ادامهٔ کار</button>}
+              {["in_progress", "waiting_customer", "appointment_scheduled"].includes(s) &&
+                <button type="button" className="btn-primary" disabled={act.busy} onClick={() => void doMove("resolved")}>تمام شد</button>}
+              <button type="button" className="btn-ghost more-btn" aria-expanded={more} aria-controls="actionsMore" onClick={() => setMore((o) => !o)}><Icon name="more" />بیشتر</button>
+            </div>
+            <div id="actionsMore" className="actions-more" data-open={more}>
+              {isTech && s === "in_progress" && <button type="button" className="btn-ghost" disabled={act.busy} onClick={() => void doMove("waiting_customer")}>منتظر مشتری</button>}
+              {isTech && ["assigned", "in_progress", "waiting_customer"].includes(s) &&
+                <button type="button" className="btn-ghost" disabled={act.busy} onClick={() => void doMove("escalated")}>ارجاع به کارشناس ارشد</button>}
+              {isTech && (s === "assigned" || s === "waiting_customer") &&
+                <button type="button" className="btn-ghost" disabled={act.busy} onClick={() => void post(`/api/requests/${d.id}/release`, {}, () => navigate("/technician"))}>آزاد کردن (برگشت به صف)</button>}
+              {(isTech ? ["assigned", "in_progress", "waiting_customer", "appointment_scheduled"] : ["new", "escalated", "assigned", "in_progress", "waiting_customer", "appointment_scheduled"]).includes(s) &&
+                <button type="button" className="btn-danger-link" disabled={act.busy} onClick={async () => {
+                  if (await confirm({ title: "این درخواست لغو شود؟", confirmLabel: "لغو درخواست", destructive: true })) void (isTech ? doMove("cancelled") : post(`/api/admin/requests/${d.id}/cancel`, { note }));
+                }}>لغو</button>}
+            </div>
           </div>
           {isTech && ["in_progress", "waiting_customer"].includes(s) && <>
             <h3 style={{ marginTop: 16 }}>نیاز به بررسی حضوری؟</h3>
@@ -138,16 +142,16 @@ export function RequestDetail({ role }: { role: "technician" | "admin" }) {
             {["assigned", "in_progress", "waiting_customer"].includes(s) &&
               <button type="button" className="btn-ghost" disabled={act.busy} onClick={() => void post(`/api/admin/requests/${d.id}/unassign`)}>برگرداندن به صف</button>}
           </div>}
-        </section>
+        </Card>
       )}
       {d.closingNote && <div className="note ok">یادداشت پایان: {d.closingNote}</div>}
 
-      <section className="card">
-        <h2>تاریخچه</h2>
+      <Card title="تاریخچه" icon="history">
         <ol className="timeline">{d.events.map((e) => <li key={e.id}>{faDate(e.createdAt)} · {e.byCustomer
           ? `مشتری: ${e.note ?? REQUEST_STATUS[e.toStatus]}`
           : <>{e.fromStatus ? `${REQUEST_STATUS[e.fromStatus]} ← ` : ""}{REQUEST_STATUS[e.toStatus]}{e.note && ` · ${e.note}`}</>}</li>)}</ol>
-      </section>
+      </Card>
+      {dialog}
     </main>
   );
 }

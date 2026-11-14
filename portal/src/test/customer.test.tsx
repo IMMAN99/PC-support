@@ -89,7 +89,7 @@ describe("customer panel", () => {
     expect(await screen.findByText("منتظر تو هستیم")).toBeInTheDocument();
     expect(screen.getByText("ثبت شد؛ منتظر کارشناس")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "PC-AAA111" })).toHaveAttribute("href", "/customer/requests/PC-AAA111");
-    expect(screen.getByRole("link", { name: "درخواست جدید" })).toHaveAttribute("href", "/customer/new");
+    for (const l of screen.getAllByRole("link", { name: "درخواست جدید" })) expect(l).toHaveAttribute("href", "/customer/new");   // header CTA and page button
     const table = container.querySelector("table")!;
     expect(table).toHaveClass("cards-on-phone");
     const heads = [...table.querySelectorAll("thead th")].map((th) => th.textContent);
@@ -108,11 +108,11 @@ describe("customer panel", () => {
     first.unmount();
 
     status = "new";
-    const ask = vi.fn(() => true);
-    window.confirm = ask;
     show("/customer/requests/PC-AAA111");
     fireEvent.click(await screen.findByRole("button", { name: "لغو" }));
-    expect(ask).toHaveBeenCalledWith("این درخواست لغو شود؟");
+    const dlg = await screen.findByRole("alertdialog");
+    expect(within(dlg).getByText("این درخواست لغو شود؟")).toBeInTheDocument();
+    fireEvent.click(within(dlg).getByRole("button", { name: "لغو درخواست" }));
     expect(await screen.findAllByText("لغو شد")).not.toHaveLength(0);
     expect(sent("POST", "/api/customer/requests/PC-AAA111/cancel")).toHaveLength(1);
     expect(screen.queryByRole("button", { name: "لغو" })).toBeNull();
@@ -198,14 +198,15 @@ describe("customer panel", () => {
   it("delete account asks twice with the exact text, then returns to the customer sign-in", async () => {
     routes["GET /api/customer/me"] = () => [200, { name: "سارا", phone: "09120000000", contactMethod: null, address: null, devices: [] }];
     routes["DELETE /api/customer/me"] = () => { me = null; return [204]; };
-    const ask = vi.fn(() => false);
-    window.confirm = ask;
     show("/customer/info");
     fireEvent.click(await screen.findByRole("button", { name: "حذف حساب" }));
-    expect(ask).toHaveBeenCalledWith("حسابت و دستگاه‌هایت پاک می‌شوند. درخواست‌ها طبق قانون نگهداری ۱۲ ماهه پاک می‌شوند.");
+    const dlg = await screen.findByRole("alertdialog");
+    expect(within(dlg).getByText("حسابت و دستگاه‌هایت پاک می‌شوند. درخواست‌ها طبق قانون نگهداری ۱۲ ماهه پاک می‌شوند.")).toBeInTheDocument();
+    fireEvent.click(within(dlg).getByRole("button", { name: "انصراف" }));
+    expect(screen.queryByRole("alertdialog")).toBeNull();
     expect(sent("DELETE", "/api/customer/me")).toHaveLength(0);
-    ask.mockReturnValue(true);
     fireEvent.click(screen.getByRole("button", { name: "حذف حساب" }));
+    fireEvent.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "پاک کردن حساب" }));
     await waitFor(() => expect(where()).toBe("/customer/signin"));
     expect(sent("DELETE", "/api/customer/me")).toHaveLength(1);
   });

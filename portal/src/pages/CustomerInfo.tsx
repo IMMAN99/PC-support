@@ -3,7 +3,7 @@ import { useNavigate } from "react-router";
 import { api } from "../api";
 import { useSession } from "../session";
 import { CONTACT, OS_CHOICES, REQUEST_TOOL } from "../fa";
-import { ErrorNote, useAction } from "../components/ui";
+import { ErrorNote, useAction, useConfirm } from "../components/ui";
 
 export interface Device { id: string; label: string; os: string | null; tool: string; remoteId: string | null }
 export interface Profile { name: string; phone: string; contactMethod: string | null; address: string | null; devices: Device[] }
@@ -26,6 +26,7 @@ export function CustomerInfo() {
   const profileAct = useAction();
   const deviceAct = useAction();
   const deleteAct = useAction();
+  const { confirm, dialog } = useConfirm();
   const usernameAct = useAction();
   useEffect(() => {
     api<Profile>("/api/customer/me").then((x) => {
@@ -68,8 +69,8 @@ export function CustomerInfo() {
     setDevices((list) => list.filter((x) => x.id !== id));
     if (editing === id) { setDev(EMPTY_DEVICE); setEditing(null); }
   });
-  const deleteAccount = () => {
-    if (!confirm("حسابت و دستگاه‌هایت پاک می‌شوند. درخواست‌ها طبق قانون نگهداری ۱۲ ماهه پاک می‌شوند.")) return;
+  const deleteAccount = async () => {
+    if (!await confirm({ title: "حسابت پاک شود؟", message: "حسابت و دستگاه‌هایت پاک می‌شوند. درخواست‌ها طبق قانون نگهداری ۱۲ ماهه پاک می‌شوند.", confirmLabel: "پاک کردن حساب", destructive: true })) return;
     void deleteAct.run(async () => {
       await api("/api/customer/me", { method: "DELETE" });
       await refresh();   // the server removed the session with the account
@@ -113,7 +114,7 @@ export function CustomerInfo() {
             <td data-label=""><div className="row">
               <button type="button" className="btn-ghost" disabled={deviceAct.busy}
                 onClick={() => { setEditing(x.id); setDev({ label: x.label, os: x.os ?? "", tool: x.tool, remoteId: x.remoteId ?? "" }); }}>ویرایش</button>
-              <button type="button" className="btn-danger" disabled={deviceAct.busy} onClick={() => void removeDevice(x.id)}>حذف</button>
+              <button type="button" className="btn-danger-link" disabled={deviceAct.busy} onClick={() => void removeDevice(x.id)}>حذف</button>
             </div></td>
           </tr>)}</tbody>
         </table></div>}
@@ -141,8 +142,9 @@ export function CustomerInfo() {
       <section className="card">
         <h2>حذف حساب</h2>
         <ErrorNote error={deleteAct.error} />
-        <button type="button" className="btn-danger" disabled={deleteAct.busy} onClick={deleteAccount}>حذف حساب</button>
+        <button type="button" className="btn-danger-link" disabled={deleteAct.busy} onClick={() => void deleteAccount()}>حذف حساب</button>
       </section>
+    {dialog}
     </main>
   );
 }

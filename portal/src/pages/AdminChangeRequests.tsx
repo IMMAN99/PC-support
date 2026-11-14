@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Link, useParams } from "react-router";
 import { api, faDate } from "../api";
 import { CR_STATUS, CR_SUBJECT } from "../fa";
-import { ErrorNote, useAction } from "../components/ui";
+import { ErrorNote, StatusBadge, useAction, useConfirm } from "../components/ui";
 import { Highlight } from "../search/Highlight";
 import { useLocalSearch } from "../search/useLocalSearch";
 
@@ -29,7 +29,7 @@ export function AdminChangeRequests() {
           <tbody>{filtered.map((r) => <tr key={r.id}>
             <td data-label="کارشناس"><Highlight text={r.user.name} words={words} /></td>
             <td data-label="موضوع"><Highlight text={CR_SUBJECT[r.subject] ?? r.subject} words={words} /></td>
-            <td data-label="وضعیت"><Highlight text={CR_STATUS[r.status] ?? ""} words={words} /></td>
+            <td data-label="وضعیت"><StatusBadge domain="change" status={r.status} label={<Highlight text={CR_STATUS[r.status] ?? ""} words={words} />} /></td>
             <td data-label="زمان"><Highlight text={faDate(r.createdAt)} words={words} /></td>
             <td data-label=""><Link to={`/admin/change-requests/${r.id}`}>بررسی</Link></td>
           </tr>)}</tbody>
@@ -46,6 +46,7 @@ export function AdminChangeRequest() {
   const [newName, setNewName] = useState("");
   const [reason, setReason] = useState("");
   const act = useAction();
+  const { confirm, dialog } = useConfirm();
   const load = useCallback(() => api<Detail>(`/api/admin/change-requests/${id}`).then((x) => { setD(x); setNewName(x.newName ?? ""); }).catch(setLoadError), [id]);
   useEffect(() => { void load(); }, [load]);
   if (loadError) return <main><ErrorNote error={loadError} /></main>;
@@ -55,7 +56,7 @@ export function AdminChangeRequest() {
   return (
     <main>
       <p className="small"><Link to="/admin/change-requests">→ بازگشت به فهرست</Link></p>
-      <div className="spread"><h1>{CR_SUBJECT[d.subject] ?? d.subject} · {d.user.name}</h1><span className="badge warn">{CR_STATUS[d.status]}</span></div>
+      <div className="spread"><h1>{CR_SUBJECT[d.subject] ?? d.subject} · {d.user.name}</h1><StatusBadge domain="change" status={d.status} /></div>
       <p className="muted small">{d.user.email} · {faDate(d.createdAt)}</p>
       <ErrorNote error={act.error} />
 
@@ -77,15 +78,16 @@ export function AdminChangeRequest() {
           {isName && <label className="field"><span>نام جدید</span>
             <input type="text" required minLength={3} maxLength={100} value={newName} onChange={(e) => setNewName(e.target.value)} /></label>}
           <div className="row">
-            <button type="button" className="btn-primary" disabled={act.busy || (isName && newName.trim().length < 3)} onClick={() => {
-              if (confirm(isName ? `نام به «${newName.trim()}» تغییر کند؟` : "مدرک جدید جایگزین مدرک فعلی شود؟")) void post("approve", isName ? { newName: newName.trim() } : {});
+            <button type="button" className="btn-primary" disabled={act.busy || (isName && newName.trim().length < 3)} onClick={async () => {
+              if (await confirm({ title: isName ? `نام به «${newName.trim()}» تغییر کند؟` : "مدرک جدید جایگزین مدرک فعلی شود؟", confirmLabel: "تأیید" })) void post("approve", isName ? { newName: newName.trim() } : {});
             }}>تأیید</button>
           </div>
           <label className="field" style={{ marginTop: 16 }}><span>دلیل رد (به کارشناس نشان داده می‌شود)</span>
             <textarea value={reason} onChange={(e) => setReason(e.target.value)} /></label>
-          <button type="button" className="btn-danger" disabled={act.busy || reason.trim().length < 3} onClick={() => void post("reject", { reason: reason.trim() })}>رد</button>
+          <button type="button" className="btn-danger-link" disabled={act.busy || reason.trim().length < 3} onClick={() => void post("reject", { reason: reason.trim() })}>رد</button>
         </section>
       ) : d.reason && <section className="card"><h2>دلیل</h2><p>{d.reason}</p></section>}
+    {dialog}
     </main>
   );
 }
