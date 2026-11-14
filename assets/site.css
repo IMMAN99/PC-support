@@ -875,10 +875,9 @@ html.dark .pp-hdr .pp-menu-btn { background: var(--frame2); }
 .pp-hdr .pp-menu-link:hover { color: var(--accent); }
 .pp-hdr .pp-menu-foot, .pp-hdr .pp-menu-name { color: var(--muted); }
 .pp-hdr .pp-theme-text { color: var(--ink); border-color: var(--outline); }
-/* the fifth link needs room: tighter link gaps in English, and no link in the 901-1000 px bar (901-1100 px in English; it stays in the phone menu and the footer) */
+/* the fifth link needs room: no pricing link in the bar from 901 to 1200 px (it stays in the phone menu and the footer), tighter gaps above */
+@media (min-width: 901px) and (max-width: 1200px) { .pp-hdr .pp-nav a[href="#plans"] { display: none; } }
 @media (min-width: 1001px) { html[lang="en"] .pp-nav { gap: 10px; } }
-@media (min-width: 1261px) { html[lang="en"] .pp-hdr-bar { gap: 12px; } }
-@media (min-width: 901px) and (max-width: 1000px) { .pp-hdr .pp-nav a[href="#plans"] { display: none; } }
-@media (min-width: 1001px) and (max-width: 1100px) { html[lang="en"] .pp-hdr .pp-nav a[href="#plans"] { display: none; } }
+@media (min-width: 1261px) { .pp-hdr .pp-nav { gap: 12px; } .pp-hdr .pp-hdr-bar { gap: 16px; } html[lang="en"] .pp-nav { gap: 10px; } html[lang="en"] .pp-hdr-bar { gap: 12px; } }
 /* the in-flow language notice sits under the fixed bar */
 .pp-i18n-notice { margin-top: var(--hdr-h); }
