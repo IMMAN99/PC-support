@@ -649,7 +649,7 @@ async def main():
                                  .map(b => b.textContent.replace(/\\s+/g, ' ').trim());
             const sections = [...document.querySelectorAll('section[id]')].map(s => s.id);
             const headerBtn = [...document.querySelectorAll('header button')].map(b => b.textContent.trim());
-            const footerFirst = ((document.querySelector('footer a') || {}).textContent || '').trim();
+            const footerFirst = ((document.querySelector('footer .pp-foot-links a') || {}).textContent || '').trim();
             const faqFirst = ((document.querySelector('#faq button[aria-expanded]') || {}).textContent || '').trim();
             const h1 = document.querySelector('h1').textContent.replace(/\\s+/g, ' ').trim();
             const heroText = document.getElementById('overview').textContent.replace(/\\s+/g, ' ');

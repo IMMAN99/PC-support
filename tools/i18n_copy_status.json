@@ -281,6 +281,8 @@
     "faq.q7": "draft",
     "faq.a7": "draft",
     "footer.brand": "draft",
+    "footer.band.title": "draft",
+    "footer.band.line": "draft",
     "footer.tagline": "draft",
     "footer.links.aria": "draft",
     "footer.help.title": "draft",
@@ -1276,6 +1278,36 @@
       "to": "قیمت‌ها",
       "status": "approved",
       "note": "V3 phase 1 task 1: the same link in the phone menu. Same approved word."
+    },
+    "footer.band.title": {
+      "from": null,
+      "to": "هنوز حل نشده؟ یک کارشناس وصل می‌شود.",
+      "status": "approved",
+      "note": "V3 phase 1 task 3: headline of the new call band above the footer. New Persian text, approved by the owner 2026-11-14."
+    },
+    "footer.band.line": {
+      "from": null,
+      "to": "اول عیب‌یاب هوشمند، بعد ریموت، و اگر لازم شد حضوری.",
+      "status": "approved",
+      "note": "V3 phase 1 task 3: line under the call band headline. New Persian text, approved by the owner 2026-11-14."
+    },
+    "footer.band.remote.reuse": {
+      "from": null,
+      "to": "درخواست ریموت",
+      "status": "approved",
+      "note": "V3 phase 1 task 3: the call band reuses the header key header.remote.long, so this existing approved text now appears twice. Not new copy."
+    },
+    "footer.band.start.reuse": {
+      "from": null,
+      "to": "شروع عیب‌یابی سیستم",
+      "status": "approved",
+      "note": "V3 phase 1 task 3: the call band reuses the hero key hero.ask.button (second occurrence of an existing approved text). Not new copy."
+    },
+    "footer.word.reuse": {
+      "from": null,
+      "to": "پشتیبان پی‌سی",
+      "status": "approved",
+      "note": "V3 phase 1 task 3: the decorative wordmark reuses footer.brand (aria-hidden, second occurrence of the approved brand name). Not new copy."
     },
     "footer.operator.lead": {
       "from": null,

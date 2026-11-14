@@ -284,6 +284,8 @@
     "faq.q7": "Do parts come with a warranty?",
     "faq.a7": "Yes. The parts we use come with a valid warranty, honored by the warranty company. The cost and time of the work are agreed with you after the device is checked.",
     "footer.brand": "Poshtiban PC",
+    "footer.band.title": "Still not solved? A technician will connect.",
+    "footer.band.line": "First the smart troubleshooter, then remote, and in person if needed.",
     "footer.tagline": "PC support, remote and in person",
     "footer.links.aria": "Footer links",
     "footer.help.title": "Ways to get help",
