@@ -5868,32 +5868,61 @@ def v3_check_hero_wrap(ctx, lang="fa", tid="V3-HERO-WRAP"):
     return result(tid, checks)
 
 
-def v3_check_hero_chips(ctx, lang="fa", tid="V3-HERO-CHIPS"):
+V3_HERO_STATE_JS = r"""(pid) => { const R = e => { const b = e.getBoundingClientRect(); return {l: b.left, r: b.right, t: b.top, b: b.bottom}; };
+  const chips = [...document.querySelectorAll('#overview .pp-chip')].map(e => ({...R(e), id: e.dataset.problem, tag: e.tagName, pressed: e.getAttribute('aria-pressed'), text: e.textContent.trim()}));
+  const vis = [];   // what is visible on the screen of this problem: text nodes, and drawings (svg) where there is no text
+  for (const e of document.querySelectorAll('#heroScreen .pp-scr:not([hidden])')) {
+    const w = document.createTreeWalker(e, NodeFilter.SHOW_TEXT);
+    for (let n; (n = w.nextNode());) { if (!n.nodeValue.trim()) continue; const g = document.createRange(); g.selectNodeContents(n); const b = g.getBoundingClientRect(); if (b.width > 1) vis.push({l: b.left, r: b.right, t: b.top, b: b.bottom}); }
+    for (const v of e.querySelectorAll('svg')) vis.push(R(v)); }
+  const lab = document.createRange(); lab.selectNodeContents(document.getElementById('heroAskLabel')); const lb = lab.getBoundingClientRect();
+  return {chips, vis, label: {l: lb.left, r: lb.right, t: lb.top, b: lb.bottom}, tag: R(document.querySelector('#overview .pp-float')), screen: R(document.getElementById('heroScreen')),
+    dir: document.documentElement.dir, head: document.getElementById('heroScanHead').textContent, input: document.getElementById('heroAskInput').value, vw: document.documentElement.clientWidth}; }"""
+
+
+def v3_check_hero_chips(ctx, langs=("fa", "en"), themes=("light", "dark"), sizes=((1440, 900), (1280, 720)), tid="V3-HERO-CHIPS"):
+    """Every chip, every state: click it, then pressed state, scan text and ask box, no overlap with the screen content of that problem,
+    with another chip, with the label or the tag, and 8 px of room to the viewport edge. The label and the tag keep clear of each other,
+    of every chip and of the laptop screen."""
     checks = {}
-    c, page = v3_page(ctx, "light", lang, 1440, 900)
-    try:
-        page.click("#overview .pp-chip[data-problem='bsod']"); page.wait_for_timeout(500)
-        d = page.evaluate(V3_HERO_CHIPS_JS)
-        ch = d["chips"]
-        checks["four_buttons"] = ("pass" if len(ch) == 4 and all(x["tag"] == "BUTTON" and x["pressed"] in ("true", "false") for x in ch) else "fail", f"{len(ch)} chips; {[(x['tag'], x['pressed']) for x in ch]}")
-        over = [(i, j) for i in range(4) for j in range(i + 1, 4) if _hit(ch[i], ch[j])]
-        on_text = [i for i, x in enumerate(ch) for t in d["texts"] if _hit(x, t)]
-        on_copy = [i for i, x in enumerate(ch) if _hit(x, d["copy"])]
-        out = [i for i, x in enumerate(ch) if x["l"] < 0 or x["r"] > d["vw"]]
-        checks["chips_clear"] = ("pass" if not (over or on_text or on_copy or out) else "fail",
-                                 f"{len(d['texts'])} screen text boxes; chips overlapping each other {over}; over screen text {on_text}; over the copy {on_copy}; outside viewport {out}")
-        before = page.evaluate("document.getElementById('heroScan').innerText")
-        page.click("#overview .pp-chip[data-problem='slow']"); page.wait_for_timeout(500)
-        after = page.evaluate("[document.getElementById('heroScan').innerText, document.querySelector('#overview .pp-chip[data-problem=\"slow\"]').getAttribute('aria-pressed'), document.getElementById('heroAskInput').value]")
-        checks["click_behaviour"] = ("pass" if after[1] == "true" and after[0] != before and after[2] else "fail",
-                                     f"second chip aria-pressed {after[1]!r}; scan text changed {after[0] != before}; ask input {after[2][:30]!r}")
-    finally:
-        c.close()
+    for theme in themes:
+        for lang in langs:
+            for w, h in sizes:
+                c, page = v3_page(ctx, theme, lang, w, h)
+                key = f"{theme}_{lang}_{w}"
+                try:
+                    bad, notes = [], []
+                    for pid in ("bsod", "slow", "wifi", "fan"):
+                        page.click(f"#overview .pp-chip[data-problem='{pid}']"); page.wait_for_timeout(450)
+                        d = page.evaluate(V3_HERO_STATE_JS, pid)
+                        ch = d["chips"]; me = next(x for x in ch if x["id"] == pid)
+                        if len(ch) != 4 or any(x["tag"] != "BUTTON" for x in ch): bad.append(f"{pid}: chips are not 4 buttons")
+                        if [x["id"] for x in ch if x["pressed"] == "true"] != [pid]: bad.append(f"{pid}: aria-pressed {[(x['id'], x['pressed']) for x in ch]}")
+                        if me["text"] not in d["head"] or d["input"] != me["text"]: bad.append(f"{pid}: scan head {d['head']!r}, ask box {d['input']!r}")
+                        on_vis = [i for i, x in enumerate(ch) for t in d["vis"] if _hit(x, t)]
+                        if on_vis: bad.append(f"{pid}: chips {on_vis} over the screen content")
+                        over = [(i, j) for i in range(4) for j in range(i + 1, 4) if _hit(ch[i], ch[j])]
+                        if over: bad.append(f"{pid}: chips overlap {over}")
+                        edge = [(x["id"], round(x["l"]), round(d["vw"] - x["r"])) for x in ch if x["l"] < 8 or d["vw"] - x["r"] < 8]
+                        if edge: bad.append(f"{pid}: less than 8 px to the viewport edge {edge}")
+                        if pid == "bsod":     # label and tag do not move with the chosen problem; check once per page
+                            pairs = {"label/tag": _hit(d["label"], d["tag"]), "label/screen": _hit(d["label"], d["screen"]), "tag/screen": _hit(d["tag"], d["screen"]),
+                                     "label/chip": any(_hit(d["label"], x) for x in ch), "tag/chip": any(_hit(d["tag"], x) for x in ch)}
+                            hits = [k for k, v in pairs.items() if v]
+                            first = next(x for x in ch if x["id"] == "bsod")     # the label belongs to the chips: right above the first chip, same start edge
+                            gap = first["t"] - d["label"]["b"]
+                            edge = abs(d["label"]["r"] - first["r"]) if d["dir"] == "rtl" else abs(d["label"]["l"] - first["l"])
+                            if not (0 <= gap <= 24 and edge <= 24): hits.append(f"label not right above the first chip (gap {gap:.0f} px, start edges {edge:.0f} px apart)")
+                            if hits: bad.append(f"label {[round(v) for v in d['label'].values()]} / tag {[round(v) for v in d['tag'].values()]}: {hits}")
+                            notes.append(f"label x {round(d['label']['l'])}-{round(d['label']['r'])} y {round(d['label']['t'])}-{round(d['label']['b'])}, tag x {round(d['tag']['l'])}-{round(d['tag']['r'])} y {round(d['tag']['t'])}-{round(d['tag']['b'])}")
+                    checks[key] = ("pass" if not bad else "fail", "; ".join(bad) if bad else "4 chips x 4 states clear; " + "; ".join(notes))
+                finally:
+                    c.close()
     return result(tid, checks)
 
 
 def v3_check_hero_en(ctx):
-    parts = [v3_check_hero_cols(ctx, "en", "x"), v3_check_hero_chips(ctx, "en", "x"), v3_check_hero_wrap(ctx, "en", "x")]
+    parts = [v3_check_hero_cols(ctx, "en", "x"), v3_check_hero_chips(ctx, ("en",), ("light",), ((1440, 900),), "x"), v3_check_hero_wrap(ctx, "en", "x")]
     checks = {}
     for p in parts:
         for n, v in p["checks"].items():
