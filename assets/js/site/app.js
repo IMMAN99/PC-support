@@ -89,6 +89,16 @@
       return aiSessionKey.get();
     }
 
+    // AI-01: on the real site the photo tab exists only while the visitor's own AI key is set (the image goes to their provider);
+    // without a key the only way to read a photo was OCR, which that site cannot run
+    function syncVisionTab() {
+      if (!isProductionBuild()) return;
+      const show = !!getEffectiveApiKey();
+      document.getElementById("aiTabVisionBtn")?.classList.toggle("hidden", !show);
+      if (!show && !document.getElementById("aiVisionDiagnosticCard")?.classList.contains("hidden")) switchDiagMode("ai-text");
+    }
+    syncVisionTab();
+
     // the service refused the key / could not be reached; both cleared when the settings are saved again
     let aiKeyRejected = false;
     let aiUnreachable = false;
@@ -706,6 +716,11 @@
 
     let tesseractLoaderPromise = null;
 
+    // AI-01: the real site's CSP allows no script from another site, so photo text reading (OCR) can never work there
+    function isProductionBuild() {
+      return document.querySelector('meta[name="poshtiban-build-mode"]')?.content === "production";
+    }
+
     function isOfflinePreviewBuild() {
       return document.querySelector('meta[name="poshtiban-build-mode"]')?.content === "offline-preview";
     }
@@ -715,7 +730,7 @@
         return Promise.reject(new Error("OCR_OFFLINE_UNAVAILABLE"));
       }
       // LA (W1-18): the real site loads no script from another site; photo text reading stays off there
-      if (document.querySelector('meta[name="poshtiban-build-mode"]')?.content === "production") {
+      if (isProductionBuild()) {
         return Promise.reject(new Error("OCR_DISABLED"));
       }
       if (window.Tesseract && typeof window.Tesseract.recognize === "function") {
@@ -930,9 +945,10 @@
         // Do not pretend the local text rules have analyzed the uploaded image.
         // Try OCR and label the limits of the result.
         let ocrText = '';
-        let ocrError = null;
+        const ocrOff = isProductionBuild();   // AI-01: nothing to try and nothing to say about OCR on the real site
+        let ocrError = ocrOff ? new Error('OCR_DISABLED') : null;
 
-        try {
+        if (!ocrOff) try {
           if (btnText) {
             btnText.textContent =
               T('ai.ocr.trying');
@@ -967,12 +983,12 @@
           const noKey = !getEffectiveApiKey() || String((err && err.message) || "") === "AUTH_NO_KEY";
           renderAiDiagnosticOutput(
             T('ai.ocr.title.fallback'),
-            [T(noKey ? AI_PHOTO_NO_KEY : AI_PHOTO_NO_SERVICE), aiPhotoGuide(userNotes), T('ai.ocr.status', { detail: detail })].filter(Boolean).join('\n\n'),
+            [T(noKey ? AI_PHOTO_NO_KEY : AI_PHOTO_NO_SERVICE), aiPhotoGuide(userNotes), ocrOff ? '' : T('ai.ocr.status', { detail: detail })].filter(Boolean).join('\n\n'),
             false,
             { hideGeneratedBadge: true, neutralFallback: true }
           );
 
-          if (!noteAiFailure(err, true)) showToast(
+          if (!noteAiFailure(err, true) && !ocrOff) showToast(
             T('ai.ocr.toast.none')
           );
         } else {
@@ -3599,6 +3615,7 @@ other: { name: "کار دیگر", type: "توضیح تو" }
       const migrationNotice = document.getElementById("legacyApiKeyMigrationNotice");
       if (input) input.value = "";
       if (migrationNotice) migrationNotice.classList.toggle("hidden", !legacyGeminiKeyPendingRemoval);
+      syncVisionTab();
       const opt = document.querySelector(`.aiProviderSelect-opt[data-value="${aiConfig.provider}"]`);
       if (opt) selectModalDropdownOption("aiProviderSelect", aiConfig.provider, opt.querySelector("span").textContent, true);
       const model = document.getElementById("aiModelInput");

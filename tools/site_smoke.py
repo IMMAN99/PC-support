@@ -3644,9 +3644,12 @@ def drawer_side_ltr(page):
 def ai_tool_functions_unchanged(page):
     # tabs still switch their panels; FP-AI (guide answer) and FP-DRAWER (reply, Esc, focus) still pass
     tabs = {}
+    if page.evaluate("() => document.getElementById('aiTabVisionBtn').offsetParent === null"):   # AI-01: production hides the photo tab until a key is set
+        page.evaluate("() => { aiSessionKey.set('TEST-ONLY-NOT-A-REAL-KEY'); updateAiKeySettingsStatus(); }")
     for tab, panel in (("aiTabVisionBtn", "aiVisionDiagnosticCard"), ("aiTabStandardBtn", "standardSymptomsCard"), ("aiTabPromptBtn", "aiTextDiagnosticCard")):
         page.click(f"#{tab}")
         tabs[tab] = page.evaluate(f"() => document.getElementById('{tab}').getAttribute('aria-selected') === 'true' && __w2fp.shown('{panel}')")
+    page.evaluate("() => { aiSessionKey.set(''); updateAiKeySettingsStatus(); }")   # no real provider call below
     w = page.viewport_size["width"]
     ran_ai, ok_ai, d_ai = fp_ai(page, w)
     page.evaluate("scrollTo(0, 0)")
@@ -3700,7 +3703,7 @@ def ai_v1(ctx):
                    report: document.getElementById('diagReportDesc').innerText, title: document.getElementById('diagReportTitle').textContent }; }""")
         checks = {"ocr_load_fails": _ck(r["ocr"] in ("OCR_DISABLED", "OCR_LIBRARY_LOAD_FAILED") and r["scripts"] == 0, f"{r['ocr']}; script tags {r['scripts']}"),
                   "no_request_to_cdn": _ck(not cdn, f"{cdn}"),
-                  "existing_message": _ck("خواندن خودکار متن عکس در سایت فعال نیست" in r["report"] or "بارگذاری نشد" in r["report"], r["report"][-160:]),
+                  "plain_message_no_ocr": _ck("سایت خودش نمی‌تواند عکس را بخواند" in r["report"] and "OCR" not in r["report"] and "OCR" not in r["title"], r["report"][-160:]),   # AI-01: production says nothing about OCR
                   "never_safety": _ck("به دلایل ایمنی" not in r["report"] and "به دلایل ایمنی" not in r["title"], r["title"])}   # no health check: the test's own HTTP 400 is a console error by design
         return result(tid, checks)
     except Exception as e:
@@ -3709,8 +3712,36 @@ def ai_v1(ctx):
         c.close()
 
 
+def ai_ocr_entry(ctx):
+    """AI-01 (site-public-1): photo-text reading (CDN OCR) cannot work behind the production CSP, so production never offers it: the photo
+    tab is hidden until the visitor's own AI key is set (the image then goes to their provider), fa and en, and no request goes to
+    cdn.jsdelivr.net. The development page keeps the tab as it is."""
+    tid = "AI-OCR-ENTRY"
+    c, page, health = ctx.page(1280, 800, "fa", "light", test_id=tid)
+    try:
+        cdn, checks = [], {}
+        page.on("request", lambda r: cdn.append(r.url) if "jsdelivr" in r.url else None)
+        vis = "() => { const b = document.getElementById('aiTabVisionBtn'); return !!b && b.offsetParent !== null; }"
+        for lang in ("fa", "en"):
+            ctx.load(page, lang); settle(page); lib(page)
+            checks[f"tab_{lang}_no_key"] = _ck(page.evaluate(vis) == (ctx.target != "prod"), f"{ctx.target}: tab visible {page.evaluate(vis)}")
+        if ctx.target == "prod":
+            page.evaluate("() => { aiSessionKey.set('TEST-ONLY-NOT-A-REAL-KEY'); updateAiKeySettingsStatus(); }")
+            checks["tab_with_key"] = _ck(page.evaluate(vis), "visible once a key is set")
+            page.click("#aiTabVisionBtn")
+            page.evaluate("() => { aiSessionKey.set(''); updateAiKeySettingsStatus(); }")
+            checks["tab_hidden_again_and_text_tab_active"] = _ck(not page.evaluate(vis) and page.evaluate("() => document.getElementById('aiTabPromptBtn').getAttribute('aria-selected') === 'true'"), "key cleared on the photo tab")
+            checks["no_ocr_wording_in_page"] = _ck(page.evaluate("() => !/OCR/i.test(document.getElementById('aiVisionDiagnosticCard').innerText + document.getElementById('aiTabs').innerText)"), "no OCR text in the photo panel or tabs")
+        checks["no_request_to_cdn"] = _ck(not cdn, f"{cdn}")
+        return result(tid, checks)
+    except Exception as e:
+        return {"id": tid, "status": "fail", "failed_checks": ["run"], "error": f"{type(e).__name__}: {e}"[:400]}
+    finally:
+        c.close()
+
+
 def run_ai(ctx):
-    return [ai_v1(ctx)] + [drawer_focus_ring(ctx, t, w) for t in ("light", "dark") for w in (375, 1440)] + [_hero_case(ctx, "drawer_side_follows_direction_rtl", drawer_side_rtl), _hero_case(ctx, "drawer_side_follows_direction_rtl_375", drawer_side_rtl, 375),
+    return [ai_v1(ctx), ai_ocr_entry(ctx)] + [drawer_focus_ring(ctx, t, w) for t in ("light", "dark") for w in (375, 1440)] + [_hero_case(ctx, "drawer_side_follows_direction_rtl", drawer_side_rtl), _hero_case(ctx, "drawer_side_follows_direction_rtl_375", drawer_side_rtl, 375),
             _hero_case(ctx, "drawer_side_follows_direction_ltr", drawer_side_ltr), _hero_case(ctx, "drawer_side_follows_direction_ltr_375", drawer_side_ltr, 375),
             _hero_case(ctx, "ai_tool_functions_unchanged", ai_tool_functions_unchanged), _hero_case(ctx, "ai_tool_functions_unchanged_375", ai_tool_functions_unchanged, 375)]
 
