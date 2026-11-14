@@ -294,7 +294,7 @@ function ChangeRequestsSection({ approved }: { approved: boolean }) {
   return (
     <Card title="درخواست اصلاح" icon="list">
       <p className="muted small">{approved ? "نام و مدارکت" : "نامت"} را فقط مدیر می‌تواند عوض کند. اینجا بنویس چه چیزی اصلاح شود؛ نتیجه همین‌جا نشان داده می‌شود.</p>
-      {items && items.length > 0 && <ul style={{ listStyle: "none", padding: 0 }}>{items.map((r) => (
+      {items && items.length > 0 && <ul className="plain cr-list">{items.map((r) => (
         <li key={r.id}>
           <div className="spread"><strong>{CR_SUBJECT[r.subject] ?? r.subject}</strong><StatusBadge domain="change" status={r.status} /></div>
           {r.newName && <p className="small">نام جدید: {r.newName}</p>}

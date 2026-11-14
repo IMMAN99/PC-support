@@ -24,7 +24,7 @@ export function SearchBox({ value, onChange, onClear, state, limitError, total, 
       <div className="row">
         <input type="search" aria-label="جستجو" placeholder="جستجو…" value={value} onChange={(e) => onChange(e.target.value)}
           onKeyDown={(e) => { if (e.key === "Escape") { e.preventDefault(); onClear(); } }} />
-        {value && <button type="button" onClick={onClear}>پاک کردن</button>}
+        {value && <button type="button" className="btn-ghost" onClick={onClear}>پاک کردن</button>}
       </div>
       <div className="muted small" aria-live="polite">
         {state === "too-short" && <p>{/^[0-9]+$/.test(searchWords(value).join(" ")) ? errorText("TOO_SHORT") : "حداقل ۲ حرف بنویس"}</p>}
@@ -38,7 +38,7 @@ export function SearchBox({ value, onChange, onClear, state, limitError, total, 
       {state === "error" && (
         <div className="note bad row" role="alert">
           <span>{errorMessage ?? "جستجو انجام نشد؛ دوباره امتحان کن."}</span>
-          {onRetry && !errorMessage && <button type="button" onClick={onRetry}>دوباره</button>}
+          {onRetry && !errorMessage && <button type="button" className="btn-ghost" onClick={onRetry}>دوباره</button>}
         </div>
       )}
     </div>

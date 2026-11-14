@@ -109,7 +109,7 @@ export function AdminAudit() {
         {s.state === "ready" && s.total !== null && <p>{faDigits(s.total)} نتیجه</p>}
       </div>
       {s.state === "error" && <div className="note bad row" role="alert"><span>{s.errorMessage ?? "جستجو انجام نشد؛ دوباره امتحان کن."}</span>
-        {!s.errorMessage && <button type="button" onClick={s.retry}>دوباره</button>}</div>}
+        {!s.errorMessage && <button type="button" className="btn-ghost" onClick={s.retry}>دوباره</button>}</div>}
       {s.state === "idle" && s.items.length === 0 && <EmptyState icon="history" title="موردی نیست." />}
       {s.items.length > 0 && <SearchResults busy={s.state === "loading"} hasMore={s.hasMore} onMore={s.loadMore}><table className="cards-on-phone">
         <thead><tr><th>زمان</th><th>رویداد</th><th>انجام‌دهنده</th><th>هدف</th><th>جزئیات</th><th>IP</th></tr></thead>

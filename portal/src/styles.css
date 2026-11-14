@@ -127,14 +127,19 @@ button, .btn { font: inherit; font-weight: 800; font-size: 15px; min-height: 44p
   cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
 .btn-primary { background: var(--orange); color: var(--orange-ink); }
 .btn-primary:hover { box-shadow: 0 10px 24px -12px rgba(255,107,44,.85); }
-.btn-ghost { background: transparent; color: var(--ink); box-shadow: inset 0 0 0 1px var(--field); }
-.btn-ghost:hover { background: var(--blue2); }
+.btn-ghost, button:not([class]) { background: transparent; color: var(--ink); box-shadow: inset 0 0 0 1px var(--field); }   /* a button with no class is a ghost (never the browser grey) */
+.btn-ghost:hover, button:not([class]):hover { background: var(--blue2); }
 /* DES-29: .btn-danger is the solid red CONFIRM step; the trigger that opens a confirmation is the quiet red text link .btn-danger-link */
 .btn-danger { background: var(--solid-bad); color: #fff; }
 .btn-danger:hover { filter: brightness(1.1); }
 .btn-danger-link { background: transparent; color: var(--bad); text-decoration: underline; text-underline-offset: 4px; padding: 0 12px; }
 .btn-danger-link:hover { background: var(--bad-bg); }
 button:disabled { opacity: .55; cursor: not-allowed; }
+/* DES-32 carry-over: every kind of disabled control gets a readable grey style (text >= 4.5:1), not a 55 % fade */
+button.btn-ghost:disabled, button:not([class]):disabled, button.btn-danger-link:disabled { opacity: 1; background: transparent; color: var(--soft); }
+button.btn-ghost:disabled, button:not([class]):disabled { box-shadow: inset 0 0 0 1px var(--line); }
+button.switch:disabled { opacity: 1; color: var(--soft); }
+button.switch:disabled::after { background-color: var(--line); background-image: radial-gradient(circle at 70% 50%, var(--soft) 11px, transparent 12px); }
 /* DES-13: a disabled main button is a grey surface with readable text (>= 4.5:1), not faded orange; the reason sits beside it (.why) */
 button.btn-primary:disabled, button.btn-danger:disabled { opacity: 1; background: var(--blue2); color: var(--soft); box-shadow: inset 0 0 0 1px var(--line); }
 .why { margin: 6px 0 0; font-size: 13px; color: var(--soft); }
@@ -394,3 +399,9 @@ main.entry { max-width: 1080px; display: grid; grid-template-columns: minmax(0, 
 }
 main.read { max-width: 760px; }   /* long policy text: a readable line length */
 .bad-text { color: var(--bad); }
+
+/* technician account: change requests as row cards (task 4 carry-over) */
+.cr-list { display: grid; gap: 10px; margin: 10px 0 18px; }
+.cr-list li { padding: 12px 16px; border: 1px solid var(--line); border-radius: 16px; background: var(--blue2); }
+.cr-list li > p { margin: 4px 0 0; }
+.cr-list li > button { margin-top: 8px; }
