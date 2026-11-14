@@ -3237,7 +3237,7 @@ async def main():
             booked = await pw.evaluate("""async () => { document.getElementById('aiProblemInput').value = 'اینترنت وصل نمیشه';
                 await runAiTextDiagnosis(); bookDiagnosedIssue(); const s = [...selectedBookingServiceIds]; closeBookingModal(); return s; }""")
             await pw.evaluate(GEM_MOCK)
-            await pw.evaluate("() => { openAiSettingsModal(true); document.getElementById('userCustomApiKeyInput').value = 'W1B-TEST-KEY'; saveCustomApiKey(); }")
+            await pw.evaluate("() => { openAiSettingsModal(true); if (!document.getElementById('aiProviderSelect').value) { document.getElementById('aiProviderSelect-trigger').click(); document.querySelector('.aiProviderSelect-opt[data-value=openai]').click(); } document.getElementById('userCustomApiKeyInput').value = 'W1B-TEST-KEY'; saveCustomApiKey(); }")
             live = {}
             for k, t in (("soft", "احتمالاً مشکل نرم‌افزاری است؛ گرمای محیط را هم در نظر بگیرید."), ("ram", "ممکن است ماژول رم شل شده باشد."),
                          ("mobo", "از روی این نشانه نمی‌توان دربارهٔ مادربرد نظر داد."), ("ssd", "هارد را با ابزار سازنده بررسی کنید.")):
@@ -3334,7 +3334,7 @@ async def main():
             await pw.evaluate(GEM_MOCK)
             r = await pw.evaluate("""async png => { const toasts = [], real = window.showToast; window.showToast = m => { toasts.push(m); real(m); };
                 const status = () => document.getElementById('apiKeyStatusText').textContent.trim();
-                openAiSettingsModal(true); document.getElementById('userCustomApiKeyInput').value = 'W1B-REJECTED-KEY'; saveCustomApiKey();
+                openAiSettingsModal(true); if (!document.getElementById('aiProviderSelect').value) { document.getElementById('aiProviderSelect-trigger').click(); document.querySelector('.aiProviderSelect-opt[data-value=openai]').click(); } document.getElementById('userCustomApiKeyInput').value = 'W1B-REJECTED-KEY'; saveCustomApiKey();
                 const before = status();
                 toasts.length = 0; __gem.status = 401;
                 document.getElementById('aiProblemInput').value = 'لپ‌تاپم داغ می‌کند'; await runAiTextDiagnosis();
@@ -3345,7 +3345,7 @@ async def main():
                 const t403 = toasts.slice();
                 toasts.length = 0; selectedVisionBase64 = png; selectedVisionMimeType = 'image/png'; await runAiVisionDiagnosis();
                 const tVision = toasts.slice();
-                openAiSettingsModal(true); document.getElementById('userCustomApiKeyInput').value = 'W1B-NEW-KEY'; saveCustomApiKey();
+                openAiSettingsModal(true); if (!document.getElementById('aiProviderSelect').value) { document.getElementById('aiProviderSelect-trigger').click(); document.querySelector('.aiProviderSelect-opt[data-value=openai]').click(); } document.getElementById('userCustomApiKeyInput').value = 'W1B-NEW-KEY'; saveCustomApiKey();
                 const after = status();
                 const all = s => [...Array(s.length).keys()].map(i => s.key(i) + '=' + s.getItem(s.key(i))).join('|');
                 window.showToast = real;
@@ -3487,7 +3487,7 @@ async def main():
                 const i = document.getElementById('userCustomApiKeyInput');
                 return { before, created: window.__ac, auto: i.getAttribute('autocomplete'), spell: i.getAttribute('spellcheck'),
                          winKey: window.sessionGeminiApiKey, lexKey: typeof sessionGeminiApiKey }; }""")
-            k = await hp.evaluate("""() => { openAiSettingsModal(true); const i = document.getElementById('userCustomApiKeyInput');
+            k = await hp.evaluate("""() => { openAiSettingsModal(true); if (!document.getElementById('aiProviderSelect').value) { document.getElementById('aiProviderSelect-trigger').click(); document.querySelector('.aiProviderSelect-opt[data-value=openai]').click(); } const i = document.getElementById('userCustomApiKeyInput');
                 i.value = 'W1C-KEY'; saveCustomApiKey(); const got = getEffectiveApiKey(), st = document.getElementById('apiKeyStatusText').textContent.trim();
                 clearCustomApiKey(); return { got, st, cleared: getEffectiveApiKey() }; }""")
             await hc.close()
@@ -3571,7 +3571,7 @@ async def main():
 
         async def w1cfd():
             c, pw = await w_page({"phone": "09121234567", "name": ""})
-            await pw.evaluate("""() => { openAiSettingsModal(true); document.getElementById('userCustomApiKeyInput').value = 'W1C-KEY'; saveCustomApiKey();
+            await pw.evaluate("""() => { openAiSettingsModal(true); if (!document.getElementById('aiProviderSelect').value) { document.getElementById('aiProviderSelect-trigger').click(); document.querySelector('.aiProviderSelect-opt[data-value=openai]').click(); } document.getElementById('userCustomApiKeyInput').value = 'W1C-KEY'; saveCustomApiKey();
                 noteAiFailure(new Error('AI_KEY_REJECTED')); openAiSettingsModal(true); }""")
             MEASURE = """() => { const el = document.getElementById('apiKeyStatusText');
                 const rgb = s => s.match(/[\\d.]+/g).slice(0, 4).map(Number);
@@ -3596,7 +3596,7 @@ async def main():
                   : real(url, opt); }""")
             r = await pw.evaluate("""async () => { const toasts = [], real = window.showToast; window.showToast = m => { toasts.push(m); real(m); };
                 const status = () => { openAiSettingsModal(true); const t = document.getElementById('apiKeyStatusText').textContent.trim(); closeAiSettingsModal(); return t; };
-                openAiSettingsModal(true); document.getElementById('userCustomApiKeyInput').value = 'W1C-KEY'; saveCustomApiKey();
+                openAiSettingsModal(true); if (!document.getElementById('aiProviderSelect').value) { document.getElementById('aiProviderSelect-trigger').click(); document.querySelector('.aiProviderSelect-opt[data-value=openai]').click(); } document.getElementById('userCustomApiKeyInput').value = 'W1C-KEY'; saveCustomApiKey();
                 const KEY = 'کلید هوش مصنوعی پذیرفته نشد؛ فعلاً راهنمای داخلی جواب می‌دهد.', out = {};
                 for (const [k, st, body] of [['b400', 400, { error: { code: 400, message: 'Request payload size exceeds the limit', status: 'INVALID_ARGUMENT' } }],
                                              ['n404', 404, { error: { code: 404, message: 'models/x is not found' } }],
@@ -3606,7 +3606,7 @@ async def main():
                   document.getElementById('aiProblemInput').value = 'لپ‌تاپم داغ می‌کند'; await runAiTextDiagnosis();
                   out[k] = { keyToast: toasts.includes(KEY), status: status() };
                   if (k !== 'bad400' && k !== 's401') {} // status must stay «active»
-                  openAiSettingsModal(true); document.getElementById('userCustomApiKeyInput').value = 'W1C-KEY'; saveCustomApiKey();   // reset
+                  openAiSettingsModal(true); if (!document.getElementById('aiProviderSelect').value) { document.getElementById('aiProviderSelect-trigger').click(); document.querySelector('.aiProviderSelect-opt[data-value=openai]').click(); } document.getElementById('userCustomApiKeyInput').value = 'W1C-KEY'; saveCustomApiKey();   // reset
                 }
                 return out; }""")
             await c.close()
@@ -3622,7 +3622,7 @@ async def main():
             await pw.evaluate(DIAG, "سیستمم یه مشکلی داره")
             before = await pw.evaluate("!document.getElementById('aiTriageChips').classList.contains('hidden')")
             await pw.evaluate(GEM_MOCK)
-            await pw.evaluate("() => { openAiSettingsModal(true); document.getElementById('userCustomApiKeyInput').value = 'W1C-KEY'; saveCustomApiKey(); __gem.text = 'احتمالاً مشکل نرم‌افزاری است.'; }")
+            await pw.evaluate("() => { openAiSettingsModal(true); if (!document.getElementById('aiProviderSelect').value) { document.getElementById('aiProviderSelect-trigger').click(); document.querySelector('.aiProviderSelect-opt[data-value=openai]').click(); } document.getElementById('userCustomApiKeyInput').value = 'W1C-KEY'; saveCustomApiKey(); __gem.text = 'احتمالاً مشکل نرم‌افزاری است.'; }")
             await pw.evaluate(DIAG, "ویندوز کند شده")
             after = await pw.evaluate("""() => ({ hidden: document.getElementById('aiTriageChips').classList.contains('hidden'),
                 n: document.querySelectorAll('#aiTriageChips button').length, pending: aiMainCase.pending === null })""")
@@ -4122,7 +4122,7 @@ async def main():
         async def ai01():
             c, pw = await ai_page()
             r = await pw.evaluate("""() => { openAiSettingsModal(true); const out = {}, opts = [...document.querySelectorAll('.aiProviderSelect-opt')];
-                out.options = opts.map(o => [o.dataset.value, o.querySelector('span').textContent.trim()]); out.first = document.getElementById('aiProviderSelect').value;
+                out.options = opts.map(o => [o.dataset.value, o.querySelector('span').textContent.trim()]); out.first = document.getElementById('aiProviderSelect').value; out.saveOff = document.getElementById('aiSaveBtn').disabled;
                 out.native = document.querySelectorAll('#aiSettingsModal select').length;
                 for (const o of opts) { document.getElementById('aiProviderSelect-trigger').click(); o.click();
                   out[o.dataset.value] = { model: document.getElementById('aiModelInput').value, baseShown: !document.getElementById('aiBaseUrlRow').classList.contains('hidden'),
@@ -4137,7 +4137,7 @@ async def main():
                      "در این حالت متن و عکست برای همان سرویس فرستاده می‌شود")
             ok_ = (r["options"] == [["openai", "OpenAI"], ["anthropic", "Claude (Anthropic)"], ["openrouter", "OpenRouter"],
                                     ["gemini", "Gemini (گوگل)"], ["custom", "سرویس دیگر (سازگار با OpenAI)"]]
-                   and r["first"] == "openai" and r["native"] == 0
+                   and r["first"] == "" and r["saveOff"] is True and r["native"] == 0
                    and all(r[v]["label"] == t and r[v]["menuClosed"] for v, t in r["options"])
                    and {v: (r[v]["model"], r[v]["baseShown"]) for v, _ in r["options"]} == {
                        "openai": ("gpt-6-luna", False), "anthropic": ("claude-haiku-5-5", False), "openrouter": ("~openai/gpt-sol-latest", False),

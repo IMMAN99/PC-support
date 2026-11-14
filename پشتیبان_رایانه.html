@@ -2362,17 +2362,17 @@
         <div>
           <label for="aiProviderSelect-trigger" class="block text-xs font-semibold text-neutral-800 dark:text-neutral-200 mb-1" data-i18n="aisettings.provider.label">سرویس</label>
           <div class="relative" id="aiProviderSelectContainer">
-            <input type="hidden" id="aiProviderSelect" value="openai">
+            <input type="hidden" id="aiProviderSelect" value="">
             <button type="button" data-onclick="toggleModalDropdown('aiProviderSelect')" id="aiProviderSelect-trigger" aria-haspopup="listbox" aria-expanded="false" aria-controls="aiProviderSelect-menu" class="w-full flex items-center justify-between bg-neutral-100 dark:bg-[#252528] hover:bg-black/[0.03] dark:hover:bg-white/[0.04] border border-black/[0.08] dark:border-white/[0.08] rounded-xl px-4 py-2.5 text-xs text-brand-dark dark:text-white font-medium transition focus:outline-none focus:border-brand-blue">
-              <span id="aiProviderSelect-label">OpenAI</span>
+              <span id="aiProviderSelect-label" data-i18n="aisettings.provider.choose">انتخاب سرویس</span>
               <svg id="aiProviderSelect-arrow" class="w-4 h-4 text-brand-gray transition-transform duration-200" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path>
               </svg>
             </button>
             <div id="aiProviderSelect-menu" role="listbox" class="hidden absolute left-0 right-0 top-full mt-1.5 z-40 bg-white/95 dark:bg-[#1c1c1e]/95 backdrop-blur-xl border border-black/[0.08] dark:border-white/[0.1] rounded-2xl shadow-xl p-1.5 space-y-1">
-              <button type="button" role="option" aria-selected="true" data-onclick="selectModalDropdownOption('aiProviderSelect', 'openai', 'OpenAI'); onAiProviderChange()" class="aiProviderSelect-opt w-full text-right px-3 py-2 rounded-xl text-xs text-brand-dark dark:text-white transition flex items-center justify-between bg-brand-blue/10 text-brand-blue font-bold" data-value="openai">
+              <button type="button" role="option" aria-selected="false" data-onclick="selectModalDropdownOption('aiProviderSelect', 'openai', 'OpenAI'); onAiProviderChange()" class="aiProviderSelect-opt w-full text-right px-3 py-2 rounded-xl text-xs text-brand-dark dark:text-white transition flex items-center justify-between hover:bg-brand-blue/10 hover:text-brand-blue" data-value="openai">
                 <span>OpenAI</span>
-                <span class="check-icon text-brand-blue font-bold">✓</span>
+                <span class="check-icon hidden text-brand-blue font-bold">✓</span>
               </button>
               <button type="button" role="option" aria-selected="false" data-onclick="selectModalDropdownOption('aiProviderSelect', 'anthropic', 'Claude (Anthropic)'); onAiProviderChange()" class="aiProviderSelect-opt w-full text-right px-3 py-2 rounded-xl text-xs text-brand-dark dark:text-white transition flex items-center justify-between hover:bg-brand-blue/10 hover:text-brand-blue" data-value="anthropic">
                 <span>Claude (Anthropic)</span>
@@ -2393,6 +2393,8 @@
             </div>
           </div>
         </div>
+        <p class="pp-fine text-brand-gray" data-i18n="aisettings.vpn.note">OpenAI، Claude و Gemini از ایران معمولاً فقط با فیلترشکن جواب می‌دهند. اگر سرویس تا ۱۲ ثانیه جواب ندهد، راهنمای داخلی سایت جواب می‌دهد.</p>
+        <p id="aiProviderNeeded" class="pp-fine text-brand-gray" data-i18n="aisettings.provider.needed">برای ذخیره، اول یک سرویس انتخاب کن.</p>
         <div id="aiBaseUrlRow" class="hidden">
           <label for="aiBaseUrlInput" class="block text-xs font-semibold text-neutral-800 dark:text-neutral-200 mb-1" data-i18n="aisettings.baseurl.label">نشانی سرویس</label>
           <input type="url" id="aiBaseUrlInput" autocomplete="off" spellcheck="false" placeholder="https://…/v1" dir="ltr" class="w-full bg-neutral-100 dark:bg-[#252528] border border-black/[0.08] dark:border-white/[0.08] rounded-xl px-3.5 py-2.5 text-xs text-brand-dark dark:text-white focus:outline-none focus:border-brand-blue transition font-mono">
@@ -2406,7 +2408,6 @@
           <label for="userCustomApiKeyInput" class="block text-xs font-semibold text-neutral-800 dark:text-neutral-200 mb-1" data-i18n="aisettings.key.label">کلید API (اختیاری):</label>
           <input type="password" id="userCustomApiKeyInput" autocomplete="off" spellcheck="false" dir="ltr" class="w-full bg-neutral-100 dark:bg-[#252528] border border-black/[0.08] dark:border-white/[0.08] rounded-xl px-3.5 py-2.5 text-xs text-brand-dark dark:text-white focus:outline-none focus:border-brand-blue transition font-mono">
         </div>
-        <p class="pp-fine text-brand-gray" data-i18n="aisettings.vpn.note">OpenAI، Claude و Gemini از ایران معمولاً فقط با فیلترشکن جواب می‌دهند. اگر سرویس تا ۱۲ ثانیه جواب ندهد، راهنمای داخلی سایت جواب می‌دهد.</p>
 
         <div id="apiKeyStatusBadge" class="p-2.5 rounded-xl bg-black/5 dark:bg-white/5 border border-black/[0.04] dark:border-white/[0.04] text-[11px] text-brand-gray flex items-center justify-between">
           <span data-i18n="aisettings.status.label">وضعیت فعلی:</span>
@@ -2425,7 +2426,7 @@
         <button data-onclick="clearCustomApiKey()" class="w-1/3 py-2.5 bg-black/5 dark:bg-white/10 hover:bg-black/10 text-brand-dark dark:text-white rounded-full text-xs font-bold transition" data-i18n="aisettings.clear">
           پاک کردن کلید
         </button>
-        <button data-onclick="saveCustomApiKey()" class="w-2/3 py-2.5 bg-brand-blue hover:bg-brand-blueHover text-white rounded-full text-xs font-bold transition" data-i18n="aisettings.save">
+        <button id="aiSaveBtn" disabled data-onclick="saveCustomApiKey()" class="w-2/3 py-2.5 bg-brand-blue hover:bg-brand-blueHover text-white rounded-full text-xs font-bold transition" data-i18n="aisettings.save">
           ذخیره ✓
         </button>
       </div>

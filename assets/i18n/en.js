@@ -543,6 +543,8 @@
     "aisettings.baseurl.label": "Service address",
     "aisettings.model.label": "Model",
     "aisettings.key.label": "API key (optional):",
+    "aisettings.provider.choose": "Choose a service",
+    "aisettings.provider.needed": "Choose a service first; then you can save.",
     "aisettings.vpn.note": "From Iran, OpenAI, Claude and Gemini are usually reachable only through a VPN. If the service doesn't answer within 12 seconds, the site guide answers.",
     "aisettings.status.label": "Current status:",
     "aisettings.legacy.text": "An old key is stored in this browser. The site doesn't use it or send it anywhere. You can delete it if you want.",

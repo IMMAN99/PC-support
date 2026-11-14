@@ -696,6 +696,7 @@ html.dark [aria-invalid="true"] { border-color: #fb7185 !important; }
 @media (max-width: 900px) { .pp-badge-short { display: inline-flex; } }
 
 /* ---------- QA-3 (G-01): legal dialog, consent banner, footer legal links ---------- */
+#aiSaveBtn:disabled { opacity: .5; cursor: not-allowed; }
 .pp-foot-who { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; }
 .pp-foot-legal { display: flex; flex-wrap: wrap; gap: 4px 16px; }
 .pp-foot-legal a, .pp-foot-legal button { display: inline-flex; align-items: center; min-height: 44px; color: var(--frame-ink); text-decoration: none; font: inherit; font-size: 14px; background: none; border: 0; padding: 0; cursor: pointer; }

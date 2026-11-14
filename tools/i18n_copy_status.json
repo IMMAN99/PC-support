@@ -539,6 +539,8 @@
     "aisettings.baseurl.label": "draft",
     "aisettings.model.label": "draft",
     "aisettings.key.label": "draft",
+    "aisettings.provider.choose": "draft",
+    "aisettings.provider.needed": "draft",
     "aisettings.vpn.note": "draft",
     "aisettings.status.label": "draft",
     "aisettings.legacy.text": "draft",
@@ -1272,6 +1274,18 @@
       "to": "شرکت فنی مهندسی پویندگان فرانگر",
       "status": "approved",
       "note": "site-public-1 LEGAL-01: the legal name given by the owner (brief 2026-11-14), shown unchanged in both languages in a lang=fa span; not translated, so it has no English key."
+    },
+    "aisettings.provider.choose": {
+      "from": null,
+      "to": "انتخاب سرویس",
+      "status": "draft",
+      "note": "site-public-1 IRAN-01: no AI service is preselected. New Persian draft, for owner approval."
+    },
+    "aisettings.provider.needed": {
+      "from": null,
+      "to": "برای ذخیره، اول یک سرویس انتخاب کن.",
+      "status": "draft",
+      "note": "site-public-1 IRAN-01: no AI service is preselected. New Persian draft, for owner approval."
     }
   }
 }
