@@ -884,6 +884,7 @@ html.dark .pp-hdr .pp-nav a[aria-current="true"] { background: var(--frame-line)
 .pp-hdr .pp-badge, html.dark .pp-hdr .pp-badge { background: var(--pill); }
 .pp-hdr-group { display: inline-flex; align-items: center; padding: 1px; border-radius: 999px; background: var(--pill); border: 1px solid var(--outline); flex: none; }
 .pp-hdr-group .pp-hdr-link, .pp-hdr-group .pp-iconbtn, .pp-hdr-group .pp-langbtn { min-width: 44px; min-height: 44px; border: 0; border-radius: 999px; padding: 0; justify-content: center; }
+.pp-hdr-group .pp-langbtn { display: inline-flex; align-items: center; }
 .pp-hdr-group .pp-hdr-label { display: none; }
 .pp-hdr-group .pp-hdr-link:hover { background: var(--blue2); }
 html.dark .pp-hdr-group .pp-hdr-link:hover { background: var(--frame2); }
@@ -891,7 +892,10 @@ html.dark .pp-hdr-group .pp-hdr-link:hover { background: var(--frame2); }
 @media (max-width: 900px) {
   .pp-hdr-group { display: contents; }
   .pp-hdr #langToggleBtn { background: var(--pill); }
+  .pp-hdr .pp-logo { padding: 0 6px; }
+  .pp-hdr-bar { padding-inline: 8px; gap: 5px; }
 }
+@media (max-width: 374px) { .pp-hdr .pp-logo { padding: 0 2px; } }
 @media (max-width: 359px) { .pp-hdr #langToggleBtn { display: none; } }
 @media (min-width: 901px) and (max-width: 1180px) { .pp-hdr .pp-nav a { padding: 0 9px; font-size: 13px; } .pp-hdr .pp-logo { padding: 0 8px; } }
 @media (min-width: 901px) and (max-width: 1000px) { .pp-hdr .pp-nav a { padding: 0 5px; } .pp-hdr-bar { gap: 6px; } .pp-hdr .pp-logo { padding: 0; } }
