@@ -49,6 +49,16 @@ export function faTime(iso: string): string {
   return new Date(iso).toLocaleTimeString("fa-IR", { hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZone: "Asia/Tehran" });
 }
 
+/** DES-21: «۳ ساعت پیش» for a timestamp (30 days or older: the full date; a time slightly in the future counts as now). */
+export function faRelative(iso: string, now = Date.now()): string {
+  const m = Math.floor((now - new Date(iso).getTime()) / 60_000);
+  if (m < 1) return "همین حالا";
+  if (m < 60) return faDigits(`${m} دقیقه پیش`);
+  if (m < 1440) return faDigits(`${Math.floor(m / 60)} ساعت پیش`);
+  if (m < 43_200) return faDigits(`${Math.floor(m / 1440)} روز پیش`);
+  return faDate(iso);
+}
+
 /** DES-11: a waiting time in days, hours or minutes (two units at most), never raw minutes. */
 export function faAge(m: number): string {
   const d = Math.floor(m / 1440), h = Math.floor((m % 1440) / 60), r = m % 60;

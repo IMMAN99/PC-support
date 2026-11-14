@@ -43,7 +43,7 @@ describe("customer requests filter", () => {
     expect(screen.getByText("PC-AAA111")).toBeInTheDocument();
     expect(screen.queryByText("PC-CCC333")).toBeNull();
     type("تمام شد"); // status label (customer wording), two words
-    expect(screen.getAllByRole("row")).toHaveLength(3); // head + 2
+    expect(document.querySelectorAll("li.req-card")).toHaveLength(2);
     expect(urls.length).toBe(before);
   });
   it("«چیزی پیدا نشد» only when nothing matches, Esc clears, limits show", async () => {
@@ -65,7 +65,7 @@ describe("customer requests filter", () => {
   it("an empty list has no search box", async () => {
     serve({ "/api/customer/requests": [] });
     show(<CustomerHome />);
-    await screen.findByText("موردی نیست.");
+    await screen.findByText(/هدف ما پاسخ تا ۱۵ دقیقه است/);
     expect(screen.queryByLabelText("جستجو")).toBeNull();
   });
 });

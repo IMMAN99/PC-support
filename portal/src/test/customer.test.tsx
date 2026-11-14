@@ -187,6 +187,7 @@ describe("customer panel", () => {
 
     const row = screen.getByText("لپ‌تاپ کار").closest("tr")!;
     fireEvent.click(within(row).getByRole("button", { name: "حذف" }));
+    fireEvent.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "حذف دستگاه" }));
     await waitFor(() => expect(screen.queryByText("لپ‌تاپ کار")).toBeNull());
     expect(sent("DELETE", "/api/customer/devices/d1")).toHaveLength(1);
   });

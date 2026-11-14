@@ -351,3 +351,19 @@ details.step > summary:focus-visible { outline: 2px solid var(--accent); outline
 .req-card.needs-reply { border: 2px solid var(--amber-ink); background: var(--amber-bg); }
 .req-card.needs-reply .req-next { font-weight: 800; color: var(--amber-ink); }
 @media (min-width: 561px) { .cta-phone { display: none; } }
+
+/* ---------- customer request page (DES-21, DES-23) ---------- */
+.title-row { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: center; }
+.title-row h1 { margin: 8px 0 6px; }
+.stepper { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin: 8px 0 14px; padding: 0; list-style: none; }
+.stepper li { padding: 8px 6px; border-radius: 12px; border: 1px solid var(--line); background: var(--card); color: var(--soft); font-size: 13px; font-weight: 700; text-align: center; }
+.stepper li.done { background: var(--green); border-color: var(--green-ink); color: var(--green-ink); }
+.stepper li.done::before { content: "✓ "; }   /* a mark, not only the colour */
+.stepper li[aria-current="step"] { background: var(--orange); border-color: var(--orange); color: var(--orange-ink); }
+.long-text { max-width: 70ch; white-space: pre-wrap; margin: 0 0 6px; }
+.long-text.clamped { display: -webkit-box; -webkit-line-clamp: 6; -webkit-box-orient: vertical; overflow: hidden; }
+.more-text { min-height: 44px; margin-bottom: 8px; }
+.timeline li strong { font-weight: 700; }
+.danger-zone { border-color: var(--bad); }
+.danger-zone h2, .danger-zone h2 .ic { color: var(--bad); }
+.danger-zone p { margin: 0 0 8px; color: var(--soft); }

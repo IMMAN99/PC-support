@@ -3,7 +3,7 @@ import { useNavigate } from "react-router";
 import { api } from "../api";
 import { useSession } from "../session";
 import { CONTACT, OS_CHOICES, REQUEST_TOOL } from "../fa";
-import { ErrorNote, useAction, useConfirm } from "../components/ui";
+import { Card, ErrorNote, Icon, useAction, useConfirm } from "../components/ui";
 
 export interface Device { id: string; label: string; os: string | null; tool: string; remoteId: string | null }
 export interface Profile { name: string; phone: string; contactMethod: string | null; address: string | null; devices: Device[] }
@@ -64,11 +64,14 @@ export function CustomerInfo() {
       setDev(EMPTY_DEVICE); setEditing(null);
     });
   }
-  const removeDevice = (id: string) => deviceAct.run(async () => {
-    await api(`/api/customer/devices/${id}`, { method: "DELETE" });
-    setDevices((list) => list.filter((x) => x.id !== id));
-    if (editing === id) { setDev(EMPTY_DEVICE); setEditing(null); }
-  });
+  const removeDevice = async (x: Device) => {
+    if (!await confirm({ title: "این دستگاه حذف شود؟", message: `«${x.label}» از دستگاه‌های ذخیره‌شده‌ات پاک می‌شود.`, confirmLabel: "حذف دستگاه", destructive: true })) return;
+    await deviceAct.run(async () => {
+      await api(`/api/customer/devices/${x.id}`, { method: "DELETE" });
+      setDevices((list) => list.filter((d) => d.id !== x.id));
+      if (editing === x.id) { setDev(EMPTY_DEVICE); setEditing(null); }
+    });
+  };
   const deleteAccount = async () => {
     if (!await confirm({ title: "حسابت پاک شود؟", message: "حسابت و دستگاه‌هایت پاک می‌شوند. درخواست‌ها طبق قانون نگهداری ۱۲ ماهه پاک می‌شوند.", confirmLabel: "پاک کردن حساب", destructive: true })) return;
     void deleteAct.run(async () => {
@@ -81,7 +84,8 @@ export function CustomerInfo() {
   return (
     <main>
       <h1>اطلاعات من</h1>
-      <form className="card" onSubmit={saveProfile}>
+      <form className="card form-card" onSubmit={saveProfile}>
+        <h2><Icon name="user" />مشخصات من</h2>
         <p className="small">شمارهٔ موبایل: <span className="mono">{p.phone}</span></p>
         <label className="field"><span>نام و نام خانوادگی</span>
           <input type="text" required minLength={2} maxLength={100} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} /></label>
@@ -96,7 +100,8 @@ export function CustomerInfo() {
         <button className="btn-primary" disabled={profileAct.busy}>ذخیره</button>
       </form>
 
-      <form className="card" onSubmit={saveUsername}>
+      <form className="card form-card" onSubmit={saveUsername}>
+        <h2><Icon name="shield" />ورود به حساب</h2>
         <label className="field"><span>نام کاربری</span>
           <input type="text" dir="ltr" required minLength={3} maxLength={30} value={username} onChange={(e) => setUsername(e.target.value)} /></label>
         <ErrorNote error={usernameAct.error} />
@@ -104,8 +109,7 @@ export function CustomerInfo() {
         <button className="btn-primary" disabled={usernameAct.busy}>ذخیرهٔ نام کاربری</button>
       </form>
 
-      <section className="card">
-        <h2>دستگاه‌ها</h2>
+      <Card title="دستگاه‌ها" icon="phone">
         {devices.length > 0 && <div className="table-wrap"><table className="cards-on-phone">
           <thead><tr><th>نام دستگاه</th><th>سیستم‌عامل</th><th>برنامهٔ اتصال</th><th>شناسهٔ اتصال</th><th></th></tr></thead>
           <tbody>{devices.map((x) => <tr key={x.id}>
@@ -114,7 +118,7 @@ export function CustomerInfo() {
             <td data-label=""><div className="row">
               <button type="button" className="btn-ghost" disabled={deviceAct.busy}
                 onClick={() => { setEditing(x.id); setDev({ label: x.label, os: x.os ?? "", tool: x.tool, remoteId: x.remoteId ?? "" }); }}>ویرایش</button>
-              <button type="button" className="btn-danger-link" disabled={deviceAct.busy} onClick={() => void removeDevice(x.id)}>حذف</button>
+              <button type="button" className="btn-danger-link" disabled={deviceAct.busy} onClick={() => void removeDevice(x)}>حذف</button>
             </div></td>
           </tr>)}</tbody>
         </table></div>}
@@ -137,10 +141,11 @@ export function CustomerInfo() {
             {editing && <button type="button" className="btn-ghost" onClick={() => { setDev(EMPTY_DEVICE); setEditing(null); }}>انصراف</button>}
           </div>
         </form>
-      </section>
+      </Card>
 
-      <section className="card">
-        <h2>حذف حساب</h2>
+      <section className="card danger-zone">
+        <h2><Icon name="alert" />حذف حساب</h2>
+        <p className="small">حسابت و دستگاه‌هایت پاک می‌شوند و این کار برگشت ندارد.</p>
         <ErrorNote error={deleteAct.error} />
         <button type="button" className="btn-danger-link" disabled={deleteAct.busy} onClick={() => void deleteAccount()}>حذف حساب</button>
       </section>

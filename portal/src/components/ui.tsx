@@ -36,6 +36,16 @@ export function EmptyState({ icon = "inbox", title, children }: { icon?: IconNam
   return <div className="empty"><Icon name={icon} /><strong>{title}</strong>{children && <p>{children}</p>}</div>;
 }
 
+/** DES-23: user-written text at a readable line length; past `limit` characters it is clamped with «نمایش بیشتر». */
+export function LongText({ text, limit = 300 }: { text: string; limit?: number }) {
+  const [open, setOpen] = useState(false);
+  const long = text.length > limit;
+  return <>
+    <p className={`user-text long-text${long && !open ? " clamped" : ""}`}>{text}</p>
+    {long && <button type="button" className="btn-ghost more-text" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? "نمایش کمتر" : "نمایش بیشتر"}</button>}
+  </>;
+}
+
 /** DES-17: grey placeholder cards while a list loads (static: the portal has no looping animation). */
 export function Skeleton({ rows = 3 }: { rows?: number }) {
   return <div role="status" aria-label="در حال بارگذاری" aria-busy="true">{Array.from({ length: rows }, (_, i) =>

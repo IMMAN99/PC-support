@@ -49,7 +49,7 @@ export function CustomerNewRequest() {
     <main>
       <p className="small"><Link to="/customer">→ بازگشت</Link></p>
       <h1>درخواست جدید</h1>
-      <form className="card" onSubmit={send}>
+      <form className="card form-card" onSubmit={send}>
         <fieldset className="chips">
           <legend>نوع</legend>
           {Object.entries(REQUEST_TYPE).map(([k, v]) => <label key={k} className="chip">
