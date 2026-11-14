@@ -393,3 +393,4 @@ main.entry { max-width: 1080px; display: grid; grid-template-columns: minmax(0, 
   .entry-back { display: inline-block; margin-top: 26px; color: #FFB38A; font-weight: 800; }
 }
 main.read { max-width: 760px; }   /* long policy text: a readable line length */
+.bad-text { color: var(--bad); }

@@ -49,6 +49,17 @@ export function faTime(iso: string): string {
   return new Date(iso).toLocaleTimeString("fa-IR", { hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZone: "Asia/Tehran" });
 }
 
+/** A Gregorian ISO date (2026-11-14) as the Jalali text people type and read (1405/08/23). */
+export function isoToJalali(iso: string): string {
+  const [m, d, y] = JALALI_FMT.format(Date.parse(`${iso}T12:00:00Z`)).replace(/\D+$/, "").split("/");
+  return `${y}/${m.padStart(2, "0")}/${d.padStart(2, "0")}`;
+}
+/** A typed Jalali date plus a 24-hour time (Tehran, +03:30 all year) as an ISO timestamp, or null when either is not valid. */
+export function jalaliDateTimeToIso(date: string, time: string): string | null {
+  const iso = jalaliToIso(date), clock = /^([01]?\d|2[0-3]):([0-5]\d)$/.exec(latinDigits(time.trim()));
+  return iso && clock ? `${iso}T${clock[1].padStart(2, "0")}:${clock[2]}:00+03:30` : null;
+}
+
 /** DES-25: the public site's address when the portal runs on portal.<site> (production); null on any other host (local dev). */
 export function siteUrl(l: { protocol: string; hostname: string; port: string } = window.location): string | null {
   return l.hostname.startsWith("portal.") ? `${l.protocol}//${l.hostname.slice(7)}${l.port ? `:${l.port}` : ""}/` : null;

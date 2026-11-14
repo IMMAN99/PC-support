@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
-import { api, faDate } from "../api";
+import { api, faDate, jalaliDateTimeToIso } from "../api";
 import { APPOINTMENT, CONTACT, REQUEST_STATUS, REQUEST_TOOL, REQUEST_TYPE, SAMPLE_LABEL } from "../fa";
-import { Card, ErrorNote, Icon, StatusBadge, useAction } from "./ui";
+import { Card, ErrorNote, Icon, JalaliDateTime, StatusBadge, useAction } from "./ui";
 
 interface Detail {
   id: string; code: string; type: string; status: string; category: string; os: string | null; tool: string | null; description: string;
@@ -36,7 +36,7 @@ export function RequestDetail({ role }: { role: "technician" | "admin" }) {
   const [more, setMore] = useState(false);
   const [note, setNote] = useState("");
   const [publicNote, setPublicNote] = useState("");
-  const [appt, setAppt] = useState({ kind: "office", at: "" });
+  const [appt, setAppt] = useState({ kind: "office", date: "", time: "" });
   const [techs, setTechs] = useState<{ id: string; name: string; isSenior: boolean; busy: boolean }[]>([]);
   const [techId, setTechId] = useState("");
   const load = useCallback(() => api<Detail>(`/api/requests/${id}`).then((x) => { setD(x); setPublicNote(x.publicNote ?? ""); }).catch(setLoadError), [id]);
@@ -64,9 +64,10 @@ export function RequestDetail({ role }: { role: "technician" | "admin" }) {
   const openPanel = (p: Panel) => { setPanel(p); setNote(""); setMore(false); act.setError(null); };
   const sendPanel = () => {
     if (panel === "cancelled" && !isTech) return post(`/api/admin/requests/${d.id}/cancel`, { note: note.trim() });
-    if (panel === "appointment_scheduled") return doMove(panel, { appointmentKind: appt.kind, appointmentAt: appt.at ? new Date(appt.at).toISOString() : undefined });
+    if (panel === "appointment_scheduled") return doMove(panel, { appointmentKind: appt.kind, appointmentAt: apptIso ? new Date(apptIso).toISOString() : undefined });
     if (panel) return doMove(panel);
   };
+  const apptIso = jalaliDateTimeToIso(appt.date, appt.time);
   const s = d.status;
   const isTech = role === "technician";
   const back = isTech ? "/technician" : "/admin/requests";
@@ -120,13 +121,13 @@ export function RequestDetail({ role }: { role: "technician" | "admin" }) {
                   <label className="field"><span>نوع</span>
                     <select value={appt.kind} onChange={(e) => setAppt({ ...appt, kind: e.target.value })}>
                       {Object.entries(APPOINTMENT).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
-                  <label className="field"><span>زمان پیشنهادی (با مشتری هماهنگ کن)<em className="req" aria-hidden="true"> *</em></span>
-                    <input type="datetime-local" dir="ltr" required value={appt.at} onChange={(e) => setAppt({ ...appt, at: e.target.value })} /></label>
                 </div>}
+                {panel === "appointment_scheduled" && <JalaliDateTime what="نوبت" required date={appt.date} time={appt.time} onChange={(v) => setAppt({ ...appt, ...v })}
+                  hint="زمان را با مشتری هماهنگ کن. تاریخ شمسی و ساعت ۲۴ ساعته، به وقت تهران؛ مثل ۱۴۰۵/۰۸/۲۳ و ۰۹:۳۰." />}
                 <label className="field"><span>{P.label}{P.required && <em className="req" aria-hidden="true"> *</em>}</span>
                   <textarea autoFocus required={P.required} maxLength={1000} value={note} onChange={(e) => setNote(e.target.value)} /></label>
                 <div className="row">
-                  <button type="button" className={P.danger ? "btn-danger" : "btn-primary"} disabled={act.busy || blocked || (panel === "appointment_scheduled" && !appt.at)}
+                  <button type="button" className={P.danger ? "btn-danger" : "btn-primary"} disabled={act.busy || blocked || (panel === "appointment_scheduled" && !apptIso)}
                     aria-describedby={blocked ? "apWhy" : undefined} onClick={() => void sendPanel()}>{P.confirm}</button>
                   <button type="button" className="btn-ghost" onClick={() => setPanel(null)}>انصراف</button>
                 </div>

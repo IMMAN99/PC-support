@@ -1,7 +1,7 @@
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter, useLocation } from "react-router";
 import { App } from "../App";
-import { faRelative, siteUrl } from "../api";
+import { faRelative, isoToJalali, jalaliDateTimeToIso, siteUrl } from "../api";
 import { SessionProvider } from "../session";
 
 const CUSTOMER = { id: "c1", email: "09120000000@customer.invalid", name: "سارا", role: "customer", isSenior: false, twoFactorEnabled: false };
@@ -252,5 +252,77 @@ describe("entry page (DES-24, DES-25, DES-26)", () => {
         expect(screen.getByRole("button", { name: /ارسال دوباره/ })).toBeDisabled();
       } finally { vi.useRealTimers(); }
     });
+  });
+});
+
+describe("Jalali date and time everywhere", () => {
+  it("converts between ISO dates and typed Jalali dates and times (Tehran +03:30)", () => {
+    expect(isoToJalali("2026-11-14")).toBe("1405/08/23");
+    expect(isoToJalali("2026-03-21")).toBe("1405/01/01");
+    expect(jalaliDateTimeToIso("۱۴۰۵/۰۸/۲۳", "۰۹:۳۰")).toBe("2026-11-14T09:30:00+03:30");
+    expect(jalaliDateTimeToIso("1405/08/23", "9:05")).toBe("2026-11-14T09:05:00+03:30");
+    for (const [d, t] of [["", "09:30"], ["1405/08/23", ""], ["1405/13/01", "09:30"], ["1405/08/23", "24:00"], ["1405/08/23", "9.30"]]) expect(jalaliDateTimeToIso(d, t)).toBeNull();
+  });
+});
+
+import { Route, Routes } from "react-router";
+import { RequestDetail } from "../components/RequestDetail";
+import { AdminReview } from "../pages/AdminReview";
+import { AdminAudit } from "../pages/AdminAudit";
+describe("no native date or time pickers", () => {
+  it("the appointment panel takes a Jalali date and a 24-hour time and sends the right instant", async () => {
+    const moves: Record<string, unknown>[] = [];
+    globalThis.fetch = vi.fn(async (url: string, init?: RequestInit) => {
+      if (String(url).endsWith("/move")) { moves.push(JSON.parse(String(init!.body))); return new Response("{}", { status: 200 }); }
+      return new Response(JSON.stringify({ id: "x", code: "PC-AAA111", type: "onsite", status: "in_progress", category: "شبکه", os: null, tool: null, description: "d", customerName: "علی", customerPhone: null,
+        contactMethod: null, preferredDate: null, preferredSlot: null, visitChoice: null, address: null, escalationNote: null, appointmentKind: null, appointmentAt: null,
+        appointmentNote: null, publicNote: null, closingNote: null, waitingSince: null, isSample: false, createdAt: "2026-11-01T08:00:00Z", assignee: null, events: [] }), { status: 200 });
+    }) as unknown as typeof fetch;
+    const { container } = render(<MemoryRouter initialEntries={["/technician/requests/x"]}><Routes><Route path="/technician/requests/:id" element={<RequestDetail role="technician" />} /></Routes></MemoryRouter>);
+    fireEvent.click(await screen.findByRole("button", { name: "نوبت حضوری" }));
+    expect(container.querySelector("input[type=datetime-local], input[type=date], input[type=time]")).toBeNull();
+    const send = screen.getByRole("button", { name: "ثبت نوبت حضوری" });
+    expect(send).toBeDisabled();
+    fireEvent.change(screen.getByLabelText(/تاریخ/), { target: { value: "۱۴۰۵/۰۸/۲۳" } });
+    fireEvent.change(screen.getByLabelText(/ساعت/), { target: { value: "14:30" } });
+    expect(send).toBeEnabled();
+    fireEvent.click(send);
+    await waitFor(() => expect(moves).toHaveLength(1));
+    expect(moves[0]).toMatchObject({ to: "appointment_scheduled", appointmentAt: "2026-11-14T11:00:00.000Z" });
+  });
+
+  it("the interview time on the application review is Jalali too", async () => {
+    const puts: Record<string, unknown>[] = [];
+    const detailBody = { application: { id: "a1", userId: "u1", status: "under_review", submittedAt: null, decidedAt: null, decisionReason: null, requestedItems: [], requestMessage: null,
+      interviewAt: null, interviewOutcome: null, interviewNotes: null, notes: [] },
+      user: { id: "u1", name: "کارشناس", email: "t@example.test", emailVerified: true, phoneNumber: null, phoneNumberVerified: false, isSenior: false },
+      profile: null, documents: [], declarations: [], missing: [], requestableItems: [] };
+    globalThis.fetch = vi.fn(async (_u: string, init?: RequestInit) => {
+      if (init?.method === "PUT") { puts.push(JSON.parse(String(init.body))); return new Response("{}", { status: 200 }); }
+      return new Response(JSON.stringify(detailBody), { status: 200 });
+    }) as unknown as typeof fetch;
+    const { container } = render(<MemoryRouter initialEntries={["/admin/applications/a1"]}><Routes><Route path="/admin/applications/:id" element={<AdminReview />} /></Routes></MemoryRouter>);
+    fireEvent.change(await screen.findByLabelText("نتیجه"), { target: { value: "passed" } });
+    expect(container.querySelector("input[type=datetime-local]")).toBeNull();
+    fireEvent.change(screen.getByLabelText(/تاریخ مصاحبه/), { target: { value: "1405/08/20" } });
+    fireEvent.change(screen.getByLabelText(/ساعت مصاحبه/), { target: { value: "10:00" } });
+    fireEvent.click(screen.getByRole("button", { name: "ثبت مصاحبه" }));
+    await waitFor(() => expect(puts).toHaveLength(1));
+    expect(puts[0]).toMatchObject({ outcome: "passed", heldAt: "2026-11-11T06:30:00.000Z" });
+  });
+
+  it("the audit filters take Jalali dates, keep ISO in the URL and the request, and show a shared link's dates in Jalali", async () => {
+    const bodies: Record<string, unknown>[] = [];
+    globalThis.fetch = vi.fn(async (_u: string, init?: RequestInit) => {
+      if (init?.body) bodies.push(JSON.parse(String(init.body)));
+      return new Response(JSON.stringify({ items: [], nextCursor: null, total: 0, mode: "all" }), { status: 200 });
+    }) as unknown as typeof fetch;
+    const { container } = render(<MemoryRouter initialEntries={["/admin/audit?from=2026-10-01"]}><AdminAudit /></MemoryRouter>);
+    expect(container.querySelector("input[type=date]")).toBeNull();
+    expect(screen.getByLabelText("از تاریخ")).toHaveValue("1405/07/09");
+    fireEvent.change(screen.getByLabelText("تا تاریخ"), { target: { value: "1405/07/28" } });
+    await waitFor(() => expect(bodies.at(-1)).toMatchObject({ from: "2026-10-01", to: "2026-10-20" }));
+    fireEvent.change(screen.getByLabelText("تا تاریخ"), { target: { value: "1405/13/40" } });
+    expect(screen.getByText(/تاریخ را درست وارد کن/)).toBeInTheDocument();
   });
 });

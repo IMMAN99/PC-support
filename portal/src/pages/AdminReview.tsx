@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link, useParams } from "react-router";
-import { api, faDate, faDigits } from "../api";
+import { api, faDate, faDigits, jalaliDateTimeToIso } from "../api";
 import { DOCS, itemLabel, SKILLS, STATUS, TOOLS } from "../fa";
-import { Card, ErrorNote, StatusBadge, useAction, useConfirm } from "../components/ui";
+import { Card, ErrorNote, JalaliDateTime, StatusBadge, useAction, useConfirm } from "../components/ui";
 
 interface Detail {
   application: { id: string; userId: string; status: string; submittedAt: string | null; decidedAt: string | null; decisionReason: string | null;
@@ -30,12 +30,13 @@ export function AdminReview() {
   const [reason, setReason] = useState("");
   const [items, setItems] = useState<string[]>([]);
   const [message, setMessage] = useState("");
-  const [interview, setInterview] = useState({ heldAt: "", outcome: "", notes: "" });
+  const [interview, setInterview] = useState({ date: "", time: "", outcome: "", notes: "" });
   const [note, setNote] = useState("");
 
   if (loadError) return <main><ErrorNote error={loadError} /></main>;
   if (!d) return <main><p className="muted">در حال بارگذاری…</p></main>;
   const a = d.application;
+  const heldIso = jalaliDateTimeToIso(interview.date, interview.time);
   const post = (path: string, json: unknown = {}) => act.run(async () => {
     await api(`/api/admin/applications/${a.id}/${path}`, { method: "POST", json }); setReason(""); await load();
   });
@@ -82,18 +83,17 @@ export function AdminReview() {
       <Card title="مصاحبه" icon="calendar">
         {a.interviewOutcome && <p>نتیجهٔ ثبت‌شده: {OUTCOME[a.interviewOutcome]} {a.interviewAt && `· ${faDate(a.interviewAt)}`} {a.interviewNotes && `· ${a.interviewNotes}`}</p>}
         <div className="grid2">
-          <label className="field"><span>زمان مصاحبه</span>
-            <input type="datetime-local" value={interview.heldAt} onChange={(e) => setInterview({ ...interview, heldAt: e.target.value })} /></label>
           <label className="field"><span>نتیجه</span>
             <select value={interview.outcome} onChange={(e) => setInterview({ ...interview, outcome: e.target.value })}>
               <option value="">انتخاب کن</option>
               {Object.entries(OUTCOME).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
         </div>
+        <JalaliDateTime what="مصاحبه" date={interview.date} time={interview.time} onChange={(v) => setInterview({ ...interview, ...v })} />
         <label className="field"><span>یادداشت مصاحبه</span>
           <textarea value={interview.notes} onChange={(e) => setInterview({ ...interview, notes: e.target.value })} /></label>
-        <button type="button" className="btn-ghost" disabled={act.busy || !interview.outcome} onClick={() => act.run(async () => {
+        <button type="button" className="btn-ghost" disabled={act.busy || !interview.outcome || (!!(interview.date.trim() || interview.time.trim()) && !heldIso)} onClick={() => act.run(async () => {
           await api(`/api/admin/applications/${a.id}/interview`, { method: "PUT", json: {
-            ...interview, heldAt: interview.heldAt ? new Date(interview.heldAt).toISOString() : null } });
+            outcome: interview.outcome, notes: interview.notes, heldAt: heldIso ? new Date(heldIso).toISOString() : null } });
           await load();
         })}>ثبت مصاحبه</button>
       </Card>

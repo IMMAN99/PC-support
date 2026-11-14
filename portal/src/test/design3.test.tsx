@@ -178,7 +178,7 @@ describe("request actions (DES-14)", () => {
     expect(screen.queryByRole("heading", { name: "نیاز به بررسی حضوری؟" })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "نوبت حضوری" }));
     expect(screen.getByRole("heading", { name: "نوبت حضوری" })).toBeInTheDocument();
-    expect(screen.getByLabelText(/زمان پیشنهادی/)).toBeRequired();
+    expect(screen.getByLabelText(/تاریخ نوبت/)).toBeRequired();
   });
 });
 

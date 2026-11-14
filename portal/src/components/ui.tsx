@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { CR_STATUS, CUSTOMER_STATUS, errorText, LEAVE_STATUS, REQUEST_STATUS, STATUS } from "../fa";
-import { ApiError, faDigits, latinDigits } from "../api";
+import { ApiError, faDigits, isoToJalali, jalaliDateTimeToIso, jalaliToIso, latinDigits } from "../api";
 
 export function ErrorNote({ error, texts }: { error: unknown; texts?: Record<string, string> }) {
   if (!error) return null;
@@ -66,6 +66,32 @@ export function CodeInput({ value, onChange, label = "کد", autoFocus }: { valu
         onKeyDown={(e) => { if (e.key === "Backspace" && !d && i > 0) refs.current[i - 1]?.focus(); }} />)}
     </div>
   );
+}
+
+/** Jalali date and 24-hour time as two text fields (the browser's own picker is English). `what` completes the labels: «تاریخ مصاحبه», «ساعت مصاحبه». */
+export function JalaliDateTime({ what, date, time, onChange, required, hint }: { what: string; date: string; time: string; onChange: (v: { date: string; time: string }) => void; required?: boolean; hint?: string }) {
+  const bad = (date.trim() !== "" || time.trim() !== "") && jalaliDateTimeToIso(date, time) === null;
+  const star = required ? <em className="req" aria-hidden="true"> *</em> : null;
+  return <>
+    <div className="grid2">
+      <label className="field"><span>تاریخ {what}{star}</span>
+        <input type="text" dir="ltr" inputMode="numeric" required={required} placeholder="1405/08/23" value={date} onChange={(e) => onChange({ date: e.target.value, time })} /></label>
+      <label className="field"><span>ساعت {what}{star}</span>
+        <input type="text" dir="ltr" inputMode="numeric" required={required} placeholder="09:30" value={time} onChange={(e) => onChange({ date, time: e.target.value })} /></label>
+    </div>
+    <p className={bad ? "why bad-text" : "why"}>{bad ? "تاریخ یا ساعت را درست وارد کن؛ مثل ۱۴۰۵/۰۸/۲۳ و ۰۹:۳۰." : hint ?? "تاریخ شمسی و ساعت ۲۴ ساعته، به وقت تهران؛ مثل ۱۴۰۵/۰۸/۲۳ و ۰۹:۳۰."}</p>
+  </>;
+}
+
+/** A filter date typed in Jalali; reports the ISO date (or "" when cleared) only when the text is a real date. */
+export function JalaliDateFilter({ label, value, onChange }: { label: string; value: string; onChange: (iso: string) => void }) {
+  const [text, setText] = useState(() => (value ? isoToJalali(value) : ""));
+  useEffect(() => { if (value !== (jalaliToIso(text) ?? "") && (value || text.trim() === "")) setText(value ? isoToJalali(value) : ""); }, [value]); // eslint-disable-line react-hooks/exhaustive-deps
+  const bad = text.trim() !== "" && jalaliToIso(text) === null;
+  return <label className="field"><span>{label}</span>
+    <input type="text" dir="ltr" inputMode="numeric" placeholder="1405/08/23" value={text} aria-invalid={bad || undefined}
+      onChange={(e) => { setText(e.target.value); const t = e.target.value.trim(); if (!t) onChange(""); else { const iso = jalaliToIso(t); if (iso) onChange(iso); } }} />
+    {bad && <span className="why bad-text">تاریخ را درست وارد کن؛ مثل ۱۴۰۵/۰۸/۲۳.</span>}</label>;
 }
 
 /** DES-17: grey placeholder cards while a list loads (static: the portal has no looping animation). */

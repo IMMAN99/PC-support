@@ -231,8 +231,8 @@ describe("S-3 activity log", () => {
     at(<AdminAudit />);
     await screen.findByRole("table");
     fireEvent.change(screen.getByLabelText("رویداد"), { target: { value: "leave." } });
-    fireEvent.change(screen.getByLabelText("از تاریخ"), { target: { value: "2026-10-01" } });
-    fireEvent.change(screen.getByLabelText("تا تاریخ"), { target: { value: "2026-10-20" } });
+    fireEvent.change(screen.getByLabelText("از تاریخ"), { target: { value: "1405/07/09" } });
+    fireEvent.change(screen.getByLabelText("تا تاریخ"), { target: { value: "1405/07/28" } });
     await waitFor(() => expect(posts(AUD).at(-1)).toEqual({ action: "leave.", from: "2026-10-01", to: "2026-10-20", limit: 20 }));
     expect(screen.getByTestId("loc")).toHaveTextContent("/?action=leave.&from=2026-10-01&to=2026-10-20");
   });
