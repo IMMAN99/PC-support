@@ -2880,7 +2880,7 @@
         const el = e.target;
         if (!(el instanceof Element) || !el.matches(':focus-visible') || getComputedStyle(el).position === 'fixed') return;
         const r = el.getBoundingClientRect(), hdr = layerTop() || el.closest('#mainHeader') ? null : document.getElementById('mainHeader');
-        const top = hdr && getComputedStyle(hdr).position === 'sticky' ? hdr.getBoundingClientRect().bottom : 0;
+        const top = hdr && /^(sticky|fixed)$/.test(getComputedStyle(hdr).position) ? hdr.getBoundingClientRect().bottom : 0;
         if (r.top - 4 < top || r.bottom + 4 > document.documentElement.clientHeight)
           el.scrollIntoView({ block: r.bottom + 4 > document.documentElement.clientHeight ? 'end' : 'start', behavior: ppReduced() ? 'instant' : 'smooth' });
       });
@@ -4176,7 +4176,7 @@ other: { name: "کار دیگر", type: "توضیح تو" }
     /* Initialization on Page Load */
     window.addEventListener("DOMContentLoaded", () => {
       // Header Dynamic Glass Effect on Scroll
-      window.addEventListener("scroll", () => {
+      const syncHeader = () => {
         const header = document.getElementById("mainHeader");
         if (!header) return;
         if (window.scrollY > 15) {
@@ -4184,7 +4184,10 @@ other: { name: "کار دیگر", type: "توضیح تو" }
         } else {
           header.classList.remove("frosted-glass-scrolled");
         }
-      }, { passive: true });
+        header.dataset.hdr = window.scrollY > 40 ? "glass" : "top";   // V3: see-through bar once the page has moved
+      };
+      window.addEventListener("scroll", syncHeader, { passive: true });
+      syncHeader();   // a reload halfway down the page starts in the right state
 
       initShopHours();
       loadCustomerSession();   // B

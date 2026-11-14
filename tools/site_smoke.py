@@ -5574,6 +5574,7 @@ def v3_check_states(ctx):
     for theme in ("light", "dark"):
         c, page = v3_page(ctx, theme)
         try:
+            page.mouse.move(700, 600)    # the pointer starts at 0,0, which is on the header, and would make it solid
             d0 = page.evaluate("document.getElementById('mainHeader').dataset.hdr")
             page.evaluate(V3_SCROLL, 400); page.wait_for_timeout(300)
             d1 = page.evaluate("document.getElementById('mainHeader').dataset.hdr")

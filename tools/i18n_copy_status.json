@@ -12,6 +12,7 @@
     "nav.remote": "draft",
     "nav.repair": "draft",
     "nav.office": "draft",
+    "nav.plans": "draft",
     "header.track.aria": "draft",
     "header.track": "draft",
     "header.login.customer": "draft",
@@ -29,6 +30,7 @@
     "menu.ai": "draft",
     "menu.remote": "draft",
     "menu.office": "draft",
+    "menu.plans": "draft",
     "menu.track": "draft",
     "menu.guide": "draft",
     "menu.wallet": "draft",
@@ -1262,6 +1264,18 @@
       "to": "جاوااسکریپت مرورگرت خاموش است و بخش‌هایی از سایت، مثل فرم‌ها و راهنمای رایانه، کار نمی‌کنند. برای کمک مستقیم، شنبه تا چهارشنبه ساعت ۱۰ تا ۱۷ با",
       "status": "approved",
       "note": "Task 21: <noscript> notice (Persian and English are new draft copy; the English lines of the 404 and 50x pages are listed as error.404.en and error.50x.en; the Persian error pages are unchanged)."
+    },
+    "nav.plans": {
+      "from": null,
+      "to": "قیمت‌ها",
+      "status": "approved",
+      "note": "V3 phase 1 task 1: new header link to the prices section (#plans). New Persian text, approved by the owner 2026-11-14."
+    },
+    "menu.plans": {
+      "from": null,
+      "to": "قیمت‌ها",
+      "status": "approved",
+      "note": "V3 phase 1 task 1: the same link in the phone menu. Same approved word."
     },
     "footer.operator.lead": {
       "from": null,
