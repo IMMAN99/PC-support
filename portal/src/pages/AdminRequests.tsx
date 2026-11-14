@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router";
 import { api, faDate } from "../api";
 import { REQUEST_STATUS, REQUEST_TYPE, SAMPLE_LABEL } from "../fa";
-import { StatusBadge } from "../components/ui";
+import { EmptyState, StatusBadge } from "../components/ui";
 import { Highlight } from "../search/Highlight";
 import { SearchBox } from "../search/SearchBox";
 import { SearchResults } from "../search/SearchResults";
@@ -17,7 +17,7 @@ export function AdminRequests() {
   const url = useUrlFilters();
   const status = url.get("status");
   const type = url.get("type");
-  const s = useServerSearch<Row>("/api/admin/requests/search", { status, type }, "requests");
+  const s = useServerSearch<Row>("/api/admin/requests/search", { status, type }, "requests", 20);
   useExpiredSession(s.errorStatus);
   const hl = s.mode === "exact" ? s.words : []; // typo matches have no exact span to mark
   // The banner is the queue's, not the search's: counted from the plain list of new requests (up to 200), whatever q and the filters say.
@@ -32,24 +32,24 @@ export function AdminRequests() {
   return (
     <main className="wide">
       <h1>درخواست‌های مشتری</h1>
-      {alerts > 0 && <div className="note bad" role="status">{alerts} درخواست بیش از ۱۵ دقیقه در صف مانده است.</div>}
-      <div className="row">
+      {alerts > 0 && <div className="note bad" role="status">{alerts} درخواست بیش از ۱۵ دقیقه در صف مانده است. <Link to="/admin/requests?status=new">دیدن صف</Link></div>}
+      <div className="filters">
         <label className="field"><span>وضعیت</span><select value={status} onChange={(e) => url.set("status", e.target.value)}>
           <option value="">همه</option>{Object.entries(REQUEST_STATUS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
         <label className="field"><span>نوع</span><select value={type} onChange={(e) => url.set("type", e.target.value)}>
           <option value="">همه</option>{Object.entries(REQUEST_TYPE).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
       </div>
       <SearchBox value={s.query} onChange={s.setQuery} onClear={s.clear} state={s.state} limitError={s.limitError} total={s.total} mode={s.mode} onRetry={s.retry} errorMessage={s.errorMessage} />
-      {s.state === "idle" && s.items.length === 0 && <p className="muted">موردی نیست.</p>}
+      {s.state === "idle" && s.items.length === 0 && <EmptyState icon="inbox" title="موردی نیست." />}
       {s.items.length > 0 && (
-        <SearchResults busy={s.state === "loading"} hasMore={s.hasMore} onMore={s.loadMore}><table className="cards-on-phone">
+        <SearchResults busy={s.state === "loading"} hasMore={s.hasMore} onMore={s.loadMore}><table className="cards-on-phone req-table">
           <thead><tr><th>کد</th><th>نوع</th><th>موضوع</th><th>مشتری</th><th>وضعیت</th><th>کارشناس</th><th>ثبت</th></tr></thead>
           <tbody>{s.items.map((r) => <tr key={r.id}>
-            <td data-label="کد"><Link to={`/admin/requests/${r.id}`} className="mono"><Highlight text={r.code} words={hl} /></Link>{r.isSample && <div><span className="badge warn">{SAMPLE_LABEL}</span></div>}</td>
-            <td data-label="نوع">{REQUEST_TYPE[r.type]}</td><td data-label="موضوع">{r.category}</td>
-            <td data-label="مشتری">{r.customerName ? <Highlight text={r.customerName} words={hl} /> : "—"}</td>
-            <td data-label="وضعیت"><StatusBadge domain="request" status={r.status} />{r.unclaimedAlert && <div><span className="badge bad">بیش از ۱۵ دقیقه</span></div>}</td>
-            <td data-label="کارشناس">{r.assignee ? r.assignee.name : "—"}</td><td data-label="ثبت">{faDate(r.createdAt)}</td>
+            <td data-label="کد" className="nw"><Link to={`/admin/requests/${r.id}`} className="mono"><Highlight text={r.code} words={hl} /></Link>{r.isSample && <div><span className="badge warn">{SAMPLE_LABEL}</span></div>}</td>
+            <td data-label="نوع" className="nw meta">{REQUEST_TYPE[r.type]}</td><td data-label="موضوع" className="meta">{r.category}</td>
+            <td data-label="مشتری" className="cust">{r.customerName ? <Highlight text={r.customerName} words={hl} /> : "—"}</td>
+            <td data-label="وضعیت" className="nw"><StatusBadge domain="request" status={r.status} />{r.unclaimedAlert && <div><span className="badge bad">بیش از ۱۵ دقیقه</span></div>}</td>
+            <td data-label="کارشناس" className={`meta${r.assignee ? "" : " none"}`}>{r.assignee ? r.assignee.name : "—"}</td><td data-label="ثبت" className="nw meta">{faDate(r.createdAt)}</td>
           </tr>)}</tbody>
         </table></SearchResults>
       )}

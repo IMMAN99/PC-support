@@ -19,7 +19,7 @@ export function AdminChangeRequests() {
   useEffect(() => { api<Row[]>("/api/admin/change-requests").then(setRows).catch(setError); }, []);
   const { box, filtered, words } = useLocalSearch(rows, (r) => [r.user.name, CR_SUBJECT[r.subject] ?? r.subject, CR_STATUS[r.status], faDate(r.createdAt)].join(" "));
   return (
-    <main>
+    <main className="wide">
       <h1>درخواست‌های اصلاح</h1>
       <ErrorNote error={error} />
       {rows && rows.length > 0 && box}
@@ -29,8 +29,8 @@ export function AdminChangeRequests() {
           <tbody>{filtered.map((r) => <tr key={r.id}>
             <td data-label="کارشناس"><Highlight text={r.user.name} words={words} /></td>
             <td data-label="موضوع"><Highlight text={CR_SUBJECT[r.subject] ?? r.subject} words={words} /></td>
-            <td data-label="وضعیت"><StatusBadge domain="change" status={r.status} label={<Highlight text={CR_STATUS[r.status] ?? ""} words={words} />} /></td>
-            <td data-label="زمان"><Highlight text={faDate(r.createdAt)} words={words} /></td>
+            <td data-label="وضعیت" className="nw"><StatusBadge domain="change" status={r.status} label={<Highlight text={CR_STATUS[r.status] ?? ""} words={words} />} /></td>
+            <td data-label="زمان" className="nw"><Highlight text={faDate(r.createdAt)} words={words} /></td>
             <td data-label=""><Link to={`/admin/change-requests/${r.id}`}>بررسی</Link></td>
           </tr>)}</tbody>
         </table></div>

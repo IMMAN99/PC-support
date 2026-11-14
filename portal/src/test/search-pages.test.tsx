@@ -35,17 +35,17 @@ describe("S-1 admin requests", () => {
     mockFetch(() => json({ items: [req()], nextCursor: null, total: 1, mode: "all" }));
     at(<AdminRequests />, "/admin/requests");
     await screen.findByText("PC-ABC123");
-    expect(posts(REQ)).toEqual([{ limit: 50 }]);
+    expect(posts(REQ)).toEqual([{ limit: 20 }]);
     expect(screen.queryByLabelText("نام کاربری مشتری")).toBeNull();
     expect(calls.filter((c) => !c.url.endsWith("/search") && c.url.startsWith("/api/admin/requests")).every((c) => c.url === "/api/admin/requests?status=new")).toBe(true); // only the alert banner's list
 
     fireEvent.change(screen.getByLabelText("وضعیت"), { target: { value: "new" } });
     fireEvent.change(screen.getByLabelText("نوع"), { target: { value: "remote" } });
-    await waitFor(() => expect(posts(REQ).at(-1)).toEqual({ status: "new", type: "remote", limit: 50 }));
+    await waitFor(() => expect(posts(REQ).at(-1)).toEqual({ status: "new", type: "remote", limit: 20 }));
     expect(screen.getByTestId("loc")).toHaveTextContent("/admin/requests?status=new&type=remote");
 
     typeInto("جستجو", "09121234567");
-    await waitFor(() => expect(posts(REQ).at(-1)).toEqual({ status: "new", type: "remote", q: "09121234567", limit: 50 }));
+    await waitFor(() => expect(posts(REQ).at(-1)).toEqual({ status: "new", type: "remote", q: "09121234567", limit: 20 }));
     expect(screen.getByTestId("loc")).toHaveTextContent(/^\/admin\/requests\?status=new&type=remote$/);
     expect(sessionStorage.getItem("pp-search:requests")).toBe("09121234567");
   });
@@ -54,7 +54,7 @@ describe("S-1 admin requests", () => {
     mockFetch(() => json({ items: [req()], nextCursor: null, total: 1, mode: "all" }));
     at(<AdminRequests />, "/admin/requests?status=new&type=remote");
     await screen.findByText("PC-ABC123");
-    expect(posts(REQ)).toEqual([{ status: "new", type: "remote", limit: 50 }]);
+    expect(posts(REQ)).toEqual([{ status: "new", type: "remote", limit: 20 }]);
     expect(screen.getByLabelText("جستجو")).toHaveValue("");
     expect(screen.getByLabelText("وضعیت")).toHaveValue("new");
   });
@@ -78,7 +78,7 @@ describe("S-1 admin requests", () => {
     const { container } = at(<AdminRequests />);
     await screen.findByText("PC-ABC123");
     typeInto("جستجو", "شبکه علی");
-    await waitFor(() => expect(posts(REQ).at(-1)).toEqual({ q: "شبکه علی", limit: 50 }));
+    await waitFor(() => expect(posts(REQ).at(-1)).toEqual({ q: "شبکه علی", limit: 20 }));
     await screen.findByText("۱ نتیجه");
     expect(container.querySelector("mark")).toBeNull();
     typeInto("جستجو", "کریمی");
@@ -93,7 +93,7 @@ describe("S-1 admin requests", () => {
     fireEvent.click(await screen.findByRole("button", { name: "بیشتر" }));
     await screen.findByText("PC-NEXT22");
     expect(screen.getByText("PC-ABC123")).toBeInTheDocument();
-    expect(posts(REQ).at(-1)).toEqual({ cursor: "c1", limit: 50 });
+    expect(posts(REQ).at(-1)).toEqual({ cursor: "c1", limit: 20 });
     expect(screen.queryByRole("button", { name: "بیشتر" })).toBeNull();
   });
 
@@ -126,7 +126,7 @@ describe("S-1 admin requests", () => {
       expect(await screen.findByText(BANNER)).toBeInTheDocument();
       typeInto("جستجو", "کریمی");
       fireEvent.change(screen.getByLabelText("نوع"), { target: { value: "onsite" } });
-      await waitFor(() => expect(posts(REQ).at(-1)).toEqual({ type: "onsite", q: "کریمی", limit: 50 }));
+      await waitFor(() => expect(posts(REQ).at(-1)).toEqual({ type: "onsite", q: "کریمی", limit: 20 }));
       await screen.findByText("PC-ABC123");
       expect(screen.getByText(BANNER)).toBeInTheDocument();
     });

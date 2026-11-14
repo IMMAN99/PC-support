@@ -1,5 +1,6 @@
 import { faDigits } from "../api";
 import { errorText } from "../fa";
+import { EmptyState } from "../components/ui";
 import { searchWords } from "./normalize";
 import type { SearchMode, SearchState } from "./useServerSearch";
 
@@ -29,10 +30,11 @@ export function SearchBox({ value, onChange, onClear, state, limitError, total, 
         {state === "too-short" && <p>{/^[0-9]+$/.test(searchWords(value).join(" ")) ? errorText("TOO_SHORT") : "حداقل ۲ حرف بنویس"}</p>}
         {state === "limit" && <p>{limitError}</p>}
         {state === "loading" && <p>در حال جستجو…</p>}
-        {state === "empty" && <p>چیزی پیدا نشد</p>}
         {state === "ready" && mode === "typo" && <p>نتیجه‌ای دقیقاً پیدا نشد؛ این‌ها نزدیک‌اند:</p>}
         {state === "ready" && total !== null && <p>{mode === "typo" && total > 100 ? "بیش از ۱۰۰" : `${faDigits(total)} نتیجه`}</p>}
       </div>
+      {state === "empty" && <div aria-live="polite"><EmptyState icon="list" title="چیزی پیدا نشد">
+        املای دیگری امتحان کن یا فیلترها را پاک کن. <button type="button" className="btn-ghost" onClick={onClear}>پاک کردن جستجو</button></EmptyState></div>}
       {state === "error" && (
         <div className="note bad row" role="alert">
           <span>{errorMessage ?? "جستجو انجام نشد؛ دوباره امتحان کن."}</span>

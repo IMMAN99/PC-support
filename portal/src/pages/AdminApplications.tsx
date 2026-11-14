@@ -1,7 +1,7 @@
 import { Link } from "react-router";
 import { faDate } from "../api";
 import { STATUS } from "../fa";
-import { StatusBadge } from "../components/ui";
+import { EmptyState, StatusBadge } from "../components/ui";
 import { Highlight } from "../search/Highlight";
 import { SearchBox } from "../search/SearchBox";
 import { SearchResults } from "../search/SearchResults";
@@ -20,22 +20,22 @@ export function AdminApplications() {
   return (
     <main className="wide">
       <h1>درخواست‌های همکاری</h1>
-      <label className="field" style={{ maxWidth: 320 }}><span>وضعیت</span>
+      <div className="filters"><label className="field"><span>وضعیت</span>
         <select value={status} onChange={(e) => url.set("status", e.target.value, true)}>
           <option value="needs_action">نیازمند بررسی</option>
           <option value="">همه</option>
           {Object.entries(STATUS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
-        </select></label>
+        </select></label></div>
       <SearchBox value={s.query} onChange={s.setQuery} onClear={s.clear} state={s.state} limitError={s.limitError} total={s.total} mode={s.mode} onRetry={s.retry} errorMessage={s.errorMessage} />
-      {s.state === "idle" && s.items.length === 0 && <p className="muted">موردی نیست.</p>}
+      {s.state === "idle" && s.items.length === 0 && <EmptyState icon="user" title="موردی نیست." />}
       {s.items.length > 0 && (
         <SearchResults busy={s.state === "loading"} hasMore={s.hasMore} onMore={s.loadMore}><table className="cards-on-phone">
           <thead><tr><th>نام</th><th>ایمیل</th><th>وضعیت</th><th>ارسال</th><th></th></tr></thead>
           <tbody>{s.items.map((r) => <tr key={r.id}>
             <td data-label="نام">{r.user && <Highlight text={r.user.name} words={hl} />}{r.user?.isSenior && <span className="badge ok"> ارشد</span>}</td>
-            <td data-label="ایمیل" className="mono">{r.user && <Highlight text={r.user.email} words={hl} />}</td>
-            <td data-label="وضعیت"><StatusBadge domain="application" status={r.status} /></td>
-            <td data-label="ارسال">{faDate(r.submittedAt)}</td>
+            <td data-label="ایمیل" className="mono nw">{r.user && <Highlight text={r.user.email} words={hl} />}</td>
+            <td data-label="وضعیت" className="nw"><StatusBadge domain="application" status={r.status} /></td>
+            <td data-label="ارسال" className="nw">{faDate(r.submittedAt)}</td>
             <td data-label=""><Link to={`/admin/applications/${r.id}`}>بررسی</Link></td>
           </tr>)}</tbody>
         </table></SearchResults>

@@ -201,6 +201,7 @@ table { width: 100%; border-collapse: collapse; font-size: 14px; }
 th, td { text-align: right; padding: 10px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
 th { color: var(--soft); font-weight: 700; background: var(--blue2); position: sticky; top: 0; }
 .card.table-wrap { padding: 0; overflow-x: auto; }   /* wide rows scroll instead of being cut off */
+td.nw, th.nw { white-space: nowrap; overflow-wrap: normal; }   /* DES-02: codes, types, statuses and dates never split mid-word */
 td a { display: inline-flex; align-items: center; min-height: 44px; }   /* row links are tap targets too */
 .table-wrap { overflow-x: auto; }
 @media (max-width: 699px) {
@@ -211,6 +212,8 @@ td a { display: inline-flex; align-items: center; min-height: 44px; }   /* row l
   table.cards-on-phone td { display: grid; grid-template-columns: minmax(80px, 30%) minmax(0, 1fr); gap: 10px; border: 0; padding: 4px 0; }
   table.cards-on-phone td > * { grid-column: 2; }   /* a badge under the value stays in the value column */
   table.cards-on-phone td::before { content: attr(data-label); color: var(--soft); font-weight: 700; }
+  table.cards-on-phone td > * { justify-self: start; }   /* DES-07: start = the right edge in RTL, also for LTR codes */
+  table.cards-on-phone td.mono { direction: rtl; }
   table.cards-on-phone td[data-label=""] { display: block; }
   table.cards-on-phone td[data-label=""]::before { content: none; }
 }
@@ -257,3 +260,21 @@ ul.plain { list-style: none; padding: 0; margin: 6px 0 0; }
 .tile-n { font-size: 34px; font-weight: 900; line-height: 1.3; }
 .tile.has-work .tile-n { color: var(--accent); }
 .topbar nav.desk .menu-count { margin-inline-start: 6px; min-width: 22px; padding: 0 6px; border-radius: 999px; background: var(--orange); color: var(--orange-ink); font-size: 12px; line-height: 20px; text-align: center; }
+
+/* ---------- filters (DES-06) and the compact request card (DES-07) ---------- */
+.filters { display: flex; flex-wrap: wrap; gap: 12px 14px; align-items: flex-start; margin: 0 0 14px; }
+.filters > label.field, .filters > .field { flex: 1 1 200px; max-width: 260px; margin: 0; }
+.filters > .field > label { display: block; margin-bottom: 6px; font-weight: 700; font-size: 14px; }
+input[type=search]::-webkit-search-cancel-button { -webkit-appearance: none; appearance: none; }   /* one clear control: the «پاک کردن» button */
+@media (max-width: 699px) {
+  table.req-table tr { display: flex; flex-wrap: wrap; align-items: center; gap: 0 10px; }
+  table.req-table td { display: block; width: auto; padding: 2px 0; }
+  table.req-table td::before { content: none; }
+  table.req-table td:nth-child(1) { order: 1; flex: 1 1 auto; }
+  table.req-table td:nth-child(5) { order: 2; }
+  table.req-table td.cust { order: 3; flex: 1 0 100%; font-weight: 700; }
+  table.req-table td.meta { order: 4; color: var(--soft); font-size: 13px; }
+  table.req-table td.meta.none { display: none; }
+  table.req-table td[data-label="کارشناس"]::before { content: attr(data-label) ": "; }
+  table.req-table td > div { display: inline; }
+}
