@@ -1000,3 +1000,17 @@ test('T() is guarded: no engine, or an engine that throws, gives an empty string
   assert.equal(h.T('x'), '');
   assert.equal(h.curLang(), 'fa');
 });
+
+// LEGAL-01 (site-public-1): the responsible company is in the footer (both languages) and in the JSON-LD.
+test('LEGAL-01: footer names the responsible company in fa and en, JSON-LD carries its legalName', () => {
+  const COMPANY = 'شرکت فنی مهندسی پویندگان فرانگر';
+  const html = fs.readFileSync(path.join(root, 'پشتیبان_رایانه.html'), 'utf8');
+  const foot = html.slice(html.indexOf('<footer'), html.indexOf('</footer>'));
+  const m = foot.match(/<[^>]*data-i18n="footer\.operator"[^>]*>([^<]*)</);
+  assert.ok(m && m[1].includes(COMPANY), 'footer.operator element with the company name in the Persian page');
+  const en = fs.readFileSync(path.join(root, 'assets/i18n/en.js'), 'utf8');
+  const e = en.match(/"footer\.operator":\s*"([^"]*)"/);
+  assert.ok(e && e[1].includes(COMPANY) && /^Operated by /.test(e[1]), 'English keeps the Persian legal name with an English lead-in');
+  const ld = JSON.parse(html.match(/<script type="application\/ld\+json" id="ldLocalBusiness">([\s\S]*?)<\/script>/)[1]);
+  assert.equal(ld.legalName, COMPANY);
+});
