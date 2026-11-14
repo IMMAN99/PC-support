@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { api, faDate } from "../api";
 import { useSession } from "../session";
-import { ErrorNote, useAction, useConfirm } from "../components/ui";
+import { ErrorNote, Icon, useAction, useConfirm } from "../components/ui";
 
 interface AdminRow { id: string; name: string; email: string; twoFactorEnabled: boolean; banned: boolean | null; createdAt: string }
 
@@ -18,21 +18,21 @@ export function AdminAdmins() {
     await act.run(async () => { await api("/api/admin/admins", { method: "POST", json: f }); setF({ name: "", email: "", password: "" }); await load(); });
   }
   return (
-    <main>
+    <main className="wide">
       <h1>مدیرها</h1>
       <ErrorNote error={act.error} />
       <div className="card table-wrap"><table className="cards-on-phone">
         <thead><tr><th>نام</th><th>ایمیل</th><th>TOTP</th><th>وضعیت</th><th>ساخت</th><th></th></tr></thead>
         <tbody>{rows.map((r) => <tr key={r.id}>
-          <td data-label="نام">{r.name}{r.id === me?.id && " (خودت)"}</td><td data-label="ایمیل" className="mono">{r.email}</td>
+          <td data-label="نام" className="user-text">{r.name}{r.id === me?.id && " (خودت)"}</td><td data-label="ایمیل" className="mono">{r.email}</td>
           <td data-label="TOTP">{r.twoFactorEnabled ? "فعال" : "فعال نشده"}</td><td data-label="وضعیت">{r.banned ? "غیرفعال" : "فعال"}</td><td data-label="ساخت">{faDate(r.createdAt)}</td>
           <td data-label="">{!r.banned && <button type="button" className="btn-danger-link" disabled={act.busy} onClick={async () => {
             if (await confirm({ title: `دسترسی مدیر «${r.name}» برداشته و حسابش غیرفعال شود؟`, confirmLabel: "برداشتن دسترسی", destructive: true })) void act.run(async () => { await api(`/api/admin/admins/${r.id}`, { method: "DELETE" }); await load(); });
           }}>برداشتن دسترسی</button>}</td>
         </tr>)}</tbody>
       </table></div>
-      <form onSubmit={add} className="card">
-        <h2>افزودن مدیر</h2>
+      <form onSubmit={add} className="card form-card">
+        <h2><Icon name="user" />افزودن مدیر</h2>
         <p className="muted small">مدیر جدید با این رمز وارد می‌شود و باید اول ورود دومرحله‌ای را فعال کند. رمز را از راه امن به او بده.</p>
         <div className="grid2">
           <label className="field"><span>نام</span><input type="text" required value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} /></label>

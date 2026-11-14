@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { api, faDate, faDigits, faTime, leaveEndMs } from "../api";
 import { LEAVE_STATUS } from "../fa";
-import { ErrorNote, useAction, StatusBadge } from "../components/ui";
+import { EmptyState, ErrorNote, useAction, StatusBadge } from "../components/ui";
 import { Highlight } from "../search/Highlight";
 import { useLocalSearch } from "../search/useLocalSearch";
 
@@ -27,7 +27,7 @@ export function AdminLeave() {
       <h1>مرخصی‌ها</h1>
       <ErrorNote error={act.error} />
       {rows && rows.length > 0 && box}
-      {rows && (rows.length === 0 ? <p className="muted">درخواستی نیست.</p> : filtered.length > 0 && (
+      {rows && (rows.length === 0 ? <EmptyState icon="calendar" title="درخواستی نیست." /> : filtered.length > 0 && (
         <ul>{filtered.map((r) => {
           const reason = (reasons[r.id] ?? "").trim();
           const over = leaveEndMs(r) <= Date.now(); // the server refuses approving it too
@@ -35,7 +35,7 @@ export function AdminLeave() {
             <li key={r.id} className="card">
               <div className="spread"><strong><Highlight text={r.technician.name} words={words} /></strong><StatusBadge domain="leave" status={r.status} label={<Highlight text={LEAVE_STATUS[r.status] ?? r.status} words={words} />} /></div>
               <p><Highlight text={faDate(r.startsAt)} words={words} /> · <Highlight text={`${faDigits(r.hours)} ساعت`} words={words} />{r.reason && <span className="muted"> · <Highlight text={r.reason} words={words} /></span>}</p>
-              {r.decisionReason && <p className="small">دلیل: <Highlight text={r.decisionReason} words={words} /></p>}
+              {r.decisionReason && <p className="small user-text">دلیل: <Highlight text={r.decisionReason} words={words} /></p>}
               {r.overlaps.map((o) => <p key={o.id} className="note warn small">هم‌زمان با مرخصی تأییدشدهٔ <Highlight text={o.technicianName} words={words} />: {faDate(o.startsAt)} · {faDigits(o.hours)} ساعت</p>)}
               {r.endedAt && <p className="small">پایان زودتر تأیید شد · تا {faTime(r.endedAt)}</p>}
               {r.endDecision === "rejected" && <p className="small">درخواست پایان رد شد · دلیل: {r.endDecisionReason}</p>}
