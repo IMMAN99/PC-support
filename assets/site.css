@@ -894,6 +894,7 @@ html.dark .pp-hdr-group .pp-hdr-link:hover { background: var(--frame2); }
   .pp-hdr #langToggleBtn { background: var(--pill); }
   .pp-hdr .pp-logo { padding: 0 6px; }
   .pp-hdr-bar { padding-inline: 8px; gap: 5px; }
+  .pp-hdr .pp-menu-btn { margin-inline-start: 3px; }   /* gap 5 + 3 = the 8 px the burger keeps from its neighbour */
 }
 @media (max-width: 374px) { .pp-hdr .pp-logo { padding: 0 2px; } }
 @media (max-width: 359px) { .pp-hdr #langToggleBtn { display: none; } }
