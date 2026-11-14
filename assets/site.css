@@ -205,7 +205,7 @@ html.dark .pp-hero-v3 :is(.pp-scan, .pp-ask-box, .pp-chip) { --surface: #FFFFFF;
   --peach: #FFE7DA; --peach-ink: #9A3412; --placeholder: #5A6785; --outline: #6B7C99; --line: #DCE4EF; --ring-in: #FFFFFF; --ring-out: #13213C; --accent: #C2410C; }
 .pp-hero-v3 .pp-stage { max-width: none; }
 .pp-hero-v3 .pp-blob { inset: auto; left: 50%; top: 14px; width: min(100%, 500px); aspect-ratio: 1; transform: translateX(-50%); border-radius: 50%; border: 1px solid var(--edge); }
-.pp-hero-v3 .pp-float { inset-inline-start: auto; inset-inline-end: 4%; top: -12px; }
+.pp-hero-v3 .pp-float { inset-inline-start: auto; inset-inline-end: 4%; top: -12px; }   /* the tag takes the other side from the label */
 .pp-hero-v3 .pp-scr-bsod { padding-inline: 22%; }
 @media (min-width: 900px) {
   .pp-hero.pp-hero-v3 { display: grid; grid-template-columns: 1.12fr .88fr; column-gap: 32px; align-items: center; }
@@ -227,7 +227,7 @@ html.dark .pp-hero-v3 :is(.pp-scan, .pp-ask-box, .pp-chip) { --surface: #FFFFFF;
   .pp-hero-v3 .pp-hero-alt { grid-row: 8; }
   .pp-hero-v3 .pp-stage, .pp-hero-v3 .pp-ask-wrap { grid-column: 2; grid-row: 1 / 10; align-self: center; height: var(--stage-h); }
   .pp-hero-v3 .pp-ask-wrap { position: relative; pointer-events: none; z-index: 3; display: block; }
-  .pp-hero-v3 .pp-ask { position: absolute; inset-inline: 0; top: 14px; text-align: center; font-size: 14px; color: var(--muted); }
+  .pp-hero-v3 .pp-ask { position: absolute; inset-inline-start: 4%; top: -28px; white-space: nowrap; font-size: 14px; color: var(--muted); }   /* sits right above the first chip it names */
   .pp-hero-v3 .pp-chips { display: contents; }
   .pp-hero-v3 .pp-chip { position: absolute; pointer-events: auto; white-space: nowrap; }
   .pp-hero-v3 .pp-chip[data-problem="bsod"] { top: 4px; inset-inline-start: 4%; }
