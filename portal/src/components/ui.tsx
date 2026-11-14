@@ -35,6 +35,17 @@ export function EmptyState({ icon = "inbox", title, children }: { icon?: IconNam
   return <div className="empty"><Icon name={icon} /><strong>{title}</strong>{children && <p>{children}</p>}</div>;
 }
 
+/** DES-17: grey placeholder cards while a list loads (static: the portal has no looping animation). */
+export function Skeleton({ rows = 3 }: { rows?: number }) {
+  return <div role="status" aria-label="در حال بارگذاری" aria-busy="true">{Array.from({ length: rows }, (_, i) =>
+    <div className="card skel" key={i}><span /><span /><span /></div>)}</div>;
+}
+
+/** DES-17: a failed load as a card with the one next step. */
+export function ErrorCard({ error, onRetry }: { error: unknown; onRetry: () => void }) {
+  return <section className="card"><ErrorNote error={error} /><button type="button" className="btn-ghost" onClick={onRetry}>تلاش دوباره</button></section>;
+}
+
 /** DES-27: the one status badge. Domain picks the wording and the tone map; colour is never the only signal (the word is always shown). */
 type Tone = "new" | "work" | "wait" | "appt" | "ok" | "cancel" | "bad";
 const STATUS_DOMAINS: Record<string, { label: Record<string, string>; tone: Record<string, Tone> }> = {

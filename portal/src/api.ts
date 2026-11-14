@@ -48,3 +48,11 @@ export function leaveEndMs(l: { startsAt: string; hours: number; endedAt: string
 export function faTime(iso: string): string {
   return new Date(iso).toLocaleTimeString("fa-IR", { hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZone: "Asia/Tehran" });
 }
+
+/** DES-11: a waiting time in days, hours or minutes (two units at most), never raw minutes. */
+export function faAge(m: number): string {
+  const d = Math.floor(m / 1440), h = Math.floor((m % 1440) / 60), r = m % 60;
+  return faDigits(d > 0 ? `${d} روز${h ? ` و ${h} ساعت` : ""}` : h > 0 ? `${h} ساعت${r ? ` و ${r} دقیقه` : ""}` : `${r} دقیقه`);
+}
+/** Urgency of a waiting request: under 15 minutes neutral, up to an hour warn, longer bad. */
+export const ageTier = (m: number): "" | "warn" | "bad" => (m >= 60 ? "bad" : m >= 15 ? "warn" : "");

@@ -287,3 +287,24 @@ input[type=search]::-webkit-search-cancel-button { -webkit-appearance: none; app
 .diff-col mark { font-weight: 900; }
 @media (max-width: 560px) { .filters > label.field, .filters > .field { flex-basis: 100%; max-width: none; } }
 .note a { white-space: nowrap; }
+
+/* ---------- technician queue rows (DES-11) and skeleton (DES-17) ---------- */
+.q-item { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 16px; align-items: center; padding: 14px 20px; margin: 10px 0; }
+.q-item > * { margin: 0; }
+.q-item h3 { grid-column: 1; }
+.q-age { grid-column: 2; grid-row: 1; justify-content: flex-end; }
+.q-desc { grid-column: 1; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
+.q-note, .q-meta { grid-column: 1; }
+.q-claim { grid-column: 2; grid-row: 2 / span 3; align-self: center; }
+.q-age .badge::before { background: transparent; box-shadow: inset 0 0 0 2px currentColor; }   /* neutral: hollow ring, warn: dot, bad: diamond (shape, not only colour) */
+.q-age .badge.warn::before { background: currentColor; box-shadow: none; }
+.q-age .badge.bad::before { background: currentColor; box-shadow: none; border-radius: 2px; transform: rotate(45deg); }
+@media (max-width: 699px) {
+  .q-item { grid-template-columns: minmax(0, 1fr); }
+  .q-age, .q-claim { grid-column: 1; grid-row: auto; justify-content: flex-start; }
+  .q-age { order: -1; }
+  .q-claim { width: 100%; margin-top: 6px; }
+}
+.skel span { display: block; height: 14px; margin: 10px 0; border-radius: 8px; background: var(--blue2); }
+.skel span:first-child { width: 40%; height: 18px; }
+.skel span:last-child { width: 25%; }
