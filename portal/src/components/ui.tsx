@@ -59,7 +59,7 @@ export function OnlinePill() {
     const t = setInterval(load, 60_000);
     return () => { live = false; clearInterval(t); };
   }, []);
-  return n === null ? null : <span className="pill-online" title="کارشناس‌های آنلاین">{n.toLocaleString("fa-IR")} آنلاین</span>;
+  return n === null ? null : <span className="pill-online" data-n={n} title="کارشناس‌های آنلاین">{n.toLocaleString("fa-IR")} آنلاین</span>;
 }
 
 interface AskOptions { title: string; message?: ReactNode; confirmLabel: string; destructive?: boolean }
