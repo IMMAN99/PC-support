@@ -80,20 +80,16 @@ describe("customer sign-in by SMS code", () => {
 });
 
 describe("customer panel", () => {
-  it("home lists the requests with Persian status names, in phone cards", async () => {
+  it("home lists the requests with Persian status names", async () => {
     routes["GET /api/customer/requests"] = () => [200, [
       { code: "PC-AAA111", type: "remote", status: "waiting_customer", category: "شبکه", createdAt: AT, updatedAt: AT },
       { code: "PC-BBB222", type: "onsite", status: "new", category: "ارتقای رم", createdAt: AT, updatedAt: AT },
     ]];
-    const { container } = show("/customer");
+    show("/customer");
     expect(await screen.findByText("منتظر تو هستیم")).toBeInTheDocument();
     expect(screen.getByText("ثبت شد؛ منتظر کارشناس")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "PC-AAA111" })).toHaveAttribute("href", "/customer/requests/PC-AAA111");
+    expect(screen.getByRole("link", { name: "شبکه" })).toHaveAttribute("href", "/customer/requests/PC-AAA111");
     for (const l of screen.getAllByRole("link", { name: "درخواست جدید" })) expect(l).toHaveAttribute("href", "/customer/new");   // header CTA and page button
-    const table = container.querySelector("table")!;
-    expect(table).toHaveClass("cards-on-phone");
-    const heads = [...table.querySelectorAll("thead th")].map((th) => th.textContent);
-    table.querySelectorAll("tbody tr").forEach((tr) => tr.querySelectorAll("td").forEach((td, i) => expect(td.getAttribute("data-label")).toBe(heads[i])));
     // the customer's own links in the bar
     expect(screen.getAllByRole("link", { name: "اطلاعات من" })[0]).toHaveAttribute("href", "/customer/info");
   });

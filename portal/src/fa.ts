@@ -171,6 +171,17 @@ export const CUSTOMER_STATUS: Record<string, string> = {
   new: "ثبت شد؛ منتظر کارشناس", assigned: "کارشناس درخواستت را برداشت", in_progress: "در حال انجام", waiting_customer: "منتظر تو هستیم",
   escalated: "به کارشناس ارشد سپرده شد", appointment_scheduled: "نوبت حضوری هماهنگ شد", resolved: "تمام شد", cancelled: "لغو شد",
 };
+/** DES-19: what the customer should do next, per request status (draft wording). */
+export const CUSTOMER_NEXT: Record<string, string> = {
+  new: "منتظر برداشتن توسط کارشناس؛ هدف ما پاسخ تا ۱۵ دقیقه است.",
+  assigned: "کارشناس درخواستت را برداشته و به‌زودی با تو تماس می‌گیرد.",
+  in_progress: "کارشناس روی مشکلت کار می‌کند؛ کاری از تو لازم نیست.",
+  waiting_customer: "کارشناس منتظر جواب توست؛ درخواست را باز کن و یادداشت بگذار.",
+  escalated: "به کارشناس ارشد سپرده شد؛ کاری از تو لازم نیست.",
+  appointment_scheduled: "نوبت حضوری هماهنگ شد؛ زمان و جزئیات را در درخواست ببین.",
+  resolved: "کار تمام شد. اگر مشکل برگشت، درخواست تازه بفرست.",
+  cancelled: "این درخواست لغو شده است.",
+};
 export const VISIT: Record<string, string> = { office: "دستگاه را به دفتر می‌آورم", visit: "کارشناس پیش من بیاید" };
 export const OS_CHOICES = ["ویندوز ۱۰ / ۱۱", "ویندوز ۷ / ۸", "مک (macOS)", "لینوکس", "سایر / نمی‌دانم"];
 export const REMOTE_TOPICS = ["خطاهای ویندوز و صفحهٔ آبی", "شبکه، اینترنت و وای‌فای", "ویروس، بدافزار و امنیت", "نرم‌افزار، آفیس و ایمیل",
