@@ -1715,11 +1715,11 @@ async def main():
             const hits = [];
             for (const e of els) for (const p of [null, '::before', '::after']) {
                 const bg = getComputedStyle(e, p).backgroundImage;
-                if (bg && bg.includes('radial-gradient')) hits.push((e.id || e.className || e.tagName).toString().slice(0, 30) + (p || ''));
+                if (bg && bg.includes('radial-gradient') && !e.closest('#overview')) hits.push((e.id || e.className || e.tagName).toString().slice(0, 30) + (p || ''));   // V3: the hero (#overview, .pp-hero-v3) is the one place allowed to carry the two glows
             }
             return hits;
         }""")
-        check(not washes, "R1-01  بدون هالهٔ رنگی یا نور محیطی (هیچ radial-gradient در صفحه)", f"found={washes[:4]}")
+        check(not washes, "R1-01  بدون هالهٔ رنگی یا نور محیطی (radial-gradient فقط در هیرو، #overview)", f"found={washes[:4]}")
 
         # R1-02 — page order and section landmarks as approved.
         order = await pg.evaluate("""() => [...document.querySelectorAll('#main > section')].filter(s => !s.closest('[data-feature]'))

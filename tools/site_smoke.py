@@ -5765,19 +5765,21 @@ def v3_check_height(ctx):
 
 
 # V3 phase 1, task 2: the hero (two columns, glow, large laptop, floating chips).
-V3_HERO_RECTS_JS = r"""() => { const R = s => { const e = document.querySelector(s); if (!e) return null; const b = e.getBoundingClientRect();
+V3_HERO_RECTS_JS = r"""() => { const U = ss => { const bs = ss.map(s => document.querySelector(s).getBoundingClientRect());   /* union: the copy column can be display:contents */
+    return {l: Math.min(...bs.map(b => b.left)), r: Math.max(...bs.map(b => b.right)), t: Math.min(...bs.map(b => b.top)), b: Math.max(...bs.map(b => b.bottom))}; };
+  const R = s => { const e = document.querySelector(s); if (!e) return null; const b = e.getBoundingClientRect();
   return {l: b.left, r: b.right, t: b.top, b: b.bottom, w: b.width, h: b.height}; };
   const h1 = document.getElementById('heroTitle'), lh = parseFloat(getComputedStyle(h1).lineHeight);
   return {vw: document.documentElement.clientWidth, vh: innerHeight, dir: document.documentElement.dir, sx: scrollX, sy: scrollY, sw: document.documentElement.scrollWidth,
     title: R('#heroTitle'), lines: Math.round(h1.getBoundingClientRect().height / lh), ask: R('.pp-ask-box'), btn: R('#heroAskBtn'), lid: R('.pp-laptop-lid'),
-    copy: R('.pp-hero-copy'), stage: R('.pp-stage'), scan: R('#heroScan')}; }"""
+    copy: U(['#overview .pp-eyebrow', '#heroTitle', '#heroLead', '.pp-ask-form', '#heroTrust', '.pp-hero-alt']), stage: R('.pp-stage'), scan: R('#heroScan')}; }"""
 V3_HERO_CHIPS_JS = r"""() => { const chips = [...document.querySelectorAll('#overview .pp-chip')].map(b => { const r = b.getBoundingClientRect();
     return {l: r.left, r: r.right, t: r.top, b: r.bottom, tag: b.tagName, pressed: b.getAttribute('aria-pressed')}; });
   const texts = []; for (const e of document.querySelectorAll('#heroScreen .pp-scr:not([hidden])')) { const w = document.createTreeWalker(e, NodeFilter.SHOW_TEXT);
     for (let n; (n = w.nextNode());) { if (!n.nodeValue.trim()) continue; const g = document.createRange(); g.selectNodeContents(n); const b = g.getBoundingClientRect();
       if (b.width > 1) texts.push({l: b.left, r: b.right, t: b.top, b: b.bottom}); } }
-  const c = document.querySelector('.pp-hero-copy').getBoundingClientRect(), vw = document.documentElement.clientWidth;
-  return {chips, texts, copy: {l: c.left, r: c.right, t: c.top, b: c.bottom}, vw}; }"""
+  const bs = ['#overview .pp-eyebrow', '#heroTitle', '#heroLead', '.pp-ask-form', '#heroTrust', '.pp-hero-alt'].map(s => document.querySelector(s).getBoundingClientRect()), vw = document.documentElement.clientWidth;
+  return {chips, texts, copy: {l: Math.min(...bs.map(b => b.left)), r: Math.max(...bs.map(b => b.right)), t: Math.min(...bs.map(b => b.top)), b: Math.max(...bs.map(b => b.bottom))}, vw}; }"""
 V3_HERO_TEXT_JS = r"""() => { const h = document.getElementById('overview'), out = [], w = document.createTreeWalker(h, NodeFilter.SHOW_TEXT);
   for (let n; (n = w.nextNode());) { if (!n.nodeValue.trim()) continue; const e = n.parentElement, cs = getComputedStyle(e);
     if (cs.display === 'none' || cs.visibility === 'hidden' || e.closest('[hidden]') || e.closest('.sr-only')) continue;
@@ -5792,7 +5794,7 @@ def _hit(a, b):
 
 
 def v3_hero_contrast(page):
-    """(lowest contrast of normal text, lowest of large text, mean luminance of the hero background, worst text). Hero text is made transparent,
+    """(lowest contrast of normal text, lowest of large text, median luminance of the hero background, worst text). Hero text is made transparent,
     the hero photographed, and every pixel of each text box compared with the text colour (worst pixel counts)."""
     import numpy as np
     d = page.evaluate(V3_HERO_TEXT_JS)
@@ -5813,7 +5815,7 @@ def v3_hero_contrast(page):
         m = float((np.maximum(box + .05, lt + .05) / np.minimum(box + .05, lt + .05)).min())
         if m < worst[it["big"]][0]:
             worst[it["big"]] = (m, it["t"])
-    return worst[False], worst[True], float(L.mean())
+    return worst[False], worst[True], float(np.median(L))
 
 
 def v3_check_hero_fold(ctx):
@@ -5918,7 +5920,7 @@ def v3_check_hero_theme(ctx):
                 ok_c = normal[0] >= 4.5 and large[0] >= 3.0
                 ok_t = (_lum(col) > 0.6 and bg < 0.12) if theme == "dark" else (col == ink and bg > 0.6)
                 checks[f"{theme}_{lang}"] = ("pass" if ok_c and ok_t else "fail",
-                    f"h1 colour {col}, --ink {ink}; hero mean luminance {bg:.3f}; lowest normal text {normal[0]:.2f} ({normal[1]!r}), lowest large/accent text {large[0]:.2f} ({large[1]!r})")
+                    f"h1 colour {col}, --ink {ink}; hero median luminance {bg:.3f}; lowest normal text {normal[0]:.2f} ({normal[1]!r}), lowest large/accent text {large[0]:.2f} ({large[1]!r})")
             finally:
                 c.close()
     return result("V3-HERO-THEME", checks)

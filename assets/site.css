@@ -15,6 +15,7 @@
   --raised: #E9EEF6; --placeholder: #5A6785; --outline: #6B7C99; --edge: #C9D6EA;
   --ring-in: #FFFFFF; --ring-out: #13213C;
   --online: #1FA463; --online-tile: #E3F4EA; --online-tile-dot: #15804C;
+  --glow-a: rgba(255,107,44,.12); --glow-b: rgba(37,99,235,.16); --hero-top: #FFFFFF; --hero-bot: #F5F8FC; --hl: #C2410C;   /* V3 hero: orange and blue glow, top/bottom of the hero wash; --hl = accent word (the brand orange is 2.84:1 on white, so light uses the darker --accent value) */
   --hdr-h: 67px; --glass-a: .2; --pill-a: .8; --glass: rgba(255,255,255,var(--glass-a)); --pill: rgba(255,255,255,var(--pill-a)); --glass-solid: #FFFFFF;   /* V3 header: height incl. the 3 px progress line; see-through level of the bar (.2 = owner target); --pill-a = level of the backing behind every text item, raised in .05 steps until header text keeps 4.5:1 over the whole page */
 }
 html.dark {
@@ -27,6 +28,7 @@ html.dark {
   --raised: #1C2E50; --placeholder: #A9BCD6; --outline: #7186AD; --edge: #2A3B5C;
   --ring-in: #0B1424; --ring-out: #FFB48F;
   --online: #3DDC97; --online-tile: #10342A; --online-tile-dot: #3DDC97;
+  --glow-a: rgba(255,107,44,.26); --glow-b: rgba(59,130,246,.34); --hero-top: #15284D; --hero-bot: #0F1B31; --hl: #FF6B2C;
   --glass-a: .2; --pill-a: .7; --glass: rgba(15,27,49,var(--glass-a)); --pill: rgba(15,27,49,var(--pill-a)); --glass-solid: #0F1B31;
 }
 
@@ -184,6 +186,57 @@ html.dark .pp-next { background: #24365D; }
   .pp-hero-copy { gap: 16px; }
   .pp-ask-box { flex-wrap: wrap; border-radius: 28px; }
   .pp-ask-box .pp-btn { width: 100%; }
+}
+
+/* ---------- V3 phase 1: hero (spec 7.2) ---------- */
+/* Full-bleed wash with two radial glows (the only radial gradients on the site: audit R1-01 allows #overview). Content keeps the 1240 px column. */
+.pp-hero.pp-hero-v3 { max-width: none; padding-inline: max(16px, calc((100% - 1240px) / 2 + 16px)); padding-bottom: 56px; align-items: stretch; position: relative;
+  background: radial-gradient(ellipse 55% 70% at 16% 66%, var(--glow-a), transparent 70%), radial-gradient(ellipse 50% 60% at 88% 10%, var(--glow-b), transparent 70%), linear-gradient(180deg, var(--hero-top), var(--hero-bot)); }
+.pp-hero-v3 .pp-hero-copy { align-items: flex-start; text-align: start; max-width: 780px; margin-inline: auto; }
+.pp-hero-v3 .pp-hero-copy .pp-eyebrow { align-self: flex-start; }
+.pp-hero-v3 .pp-h1 { font-size: clamp(32px, 3.4vw, 50px); line-height: 1.32; }
+.pp-hl { color: var(--hl); }
+.pp-hero-v3 .pp-ask-wrap { align-items: flex-start; }
+.pp-hero-v3 .pp-chips, .pp-hero-v3 .pp-trust, .pp-hero-v3 .pp-hero-alt { justify-content: flex-start; }
+.pp-hero-v3 .pp-chip { background: #FFFFFF; color: #13213C; box-shadow: 0 8px 22px -12px var(--shadow); }
+.pp-hero-v3 .pp-chip[aria-pressed="true"] { background: var(--orange); color: #13213C; border-color: var(--orange); }
+/* light cards inside the dark hero: same tokens, light values, so the ask box, the result card and the chips keep their contrast */
+html.dark .pp-hero-v3 :is(.pp-scan, .pp-ask-box, .pp-chip) { --surface: #FFFFFF; --ink: #13213C; --muted: #3C4A66; --soft: #4A5873; --blue: #DCE7F7; --blue2: #EEF3FA;
+  --peach: #FFE7DA; --peach-ink: #9A3412; --placeholder: #5A6785; --outline: #6B7C99; --line: #DCE4EF; --ring-in: #FFFFFF; --ring-out: #13213C; --accent: #C2410C; }
+.pp-hero-v3 .pp-stage { max-width: none; }
+.pp-hero-v3 .pp-blob { inset: auto; left: 50%; top: 14px; width: min(100%, 500px); aspect-ratio: 1; transform: translateX(-50%); border-radius: 50%; border: 1px solid var(--edge); }
+.pp-hero-v3 .pp-float { inset-inline-start: auto; inset-inline-end: 4%; top: -12px; }
+.pp-hero-v3 .pp-scr-bsod { padding-inline: 22%; }
+@media (min-width: 900px) {
+  .pp-hero.pp-hero-v3 { display: grid; grid-template-columns: 1.12fr .88fr; column-gap: 32px; align-items: center; }
+  .pp-hero-v3 .pp-hero-copy { max-width: none; margin: 0; }
+  .pp-hero-v3 .pp-stage { margin: 0; }
+  .pp-hero-v3 .pp-scr-bsod { padding-inline: 16%; }
+}
+/* From 1280 px the four chips float around the laptop: the copy column dissolves into the hero grid so the chip group can share the stage's grid cell
+   (CSS only, no second set of markup). Narrower than that the chips would leave the viewport, so 900-1279 keeps the wrapping row under the search box. */
+@media (min-width: 1280px) {
+  .pp-hero.pp-hero-v3 { grid-template-rows: 1fr repeat(6, auto) 1fr; row-gap: 20px; --stage-h: 590px; }
+  .pp-hero-v3 .pp-hero-copy { display: contents; }
+  .pp-hero-v3 .pp-hero-copy > * { grid-column: 1; min-width: 0; }
+  .pp-hero-v3 .pp-eyebrow { grid-row: 2; justify-self: start; }
+  .pp-hero-v3 .pp-h1 { grid-row: 3; }
+  .pp-hero-v3 .pp-lead { grid-row: 4; }
+  .pp-hero-v3 .pp-ask-form { grid-row: 5; }
+  .pp-hero-v3 .pp-trust { grid-row: 7; }
+  .pp-hero-v3 .pp-hero-alt { grid-row: 8; }
+  .pp-hero-v3 .pp-stage, .pp-hero-v3 .pp-ask-wrap { grid-column: 2; grid-row: 1 / 10; align-self: center; height: var(--stage-h); }
+  .pp-hero-v3 .pp-ask-wrap { position: relative; pointer-events: none; z-index: 3; display: block; }
+  .pp-hero-v3 .pp-ask { position: absolute; inset-inline: 0; top: 14px; text-align: center; font-size: 14px; color: var(--muted); }
+  .pp-hero-v3 .pp-chips { display: contents; }
+  .pp-hero-v3 .pp-chip { position: absolute; pointer-events: auto; white-space: nowrap; }
+  .pp-hero-v3 .pp-chip[data-problem="bsod"] { top: 4px; inset-inline-start: 4%; }
+  .pp-hero-v3 .pp-chip[data-problem="wifi"] { top: 84px; inset-inline-end: -16px; }
+  .pp-hero-v3 .pp-chip[data-problem="fan"] { top: 176px; inset-inline-end: -24px; }
+  .pp-hero-v3 .pp-chip[data-problem="slow"] { top: 268px; inset-inline-start: -10px; }
+  .pp-hero-v3 .pp-laptop-wrap { top: 40px; width: clamp(418px, calc(418px + (100vw - 1280px) * .33), 470px); }
+  .pp-hero-v3 .pp-scan { inset-inline: 28px; }
+  .pp-hero-v3 .pp-scr-bsod { padding-inline: 27%; }   /* the error text stays clear of the chips that overlap the screen edges */
 }
 
 /* ---------- live strip ---------- */
