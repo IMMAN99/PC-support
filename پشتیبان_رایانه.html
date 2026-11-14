@@ -732,9 +732,20 @@
         <a href="#office" data-i18n="nav.office">دفتر ما</a>
       </nav>
       <span class="pp-grow"></span>
+      <button type="button" data-onclick="openRemoteModal()" id="liveWorkStatusBadge" data-state="unknown" title="وضعیت کارشناس‌ها فعلاً معلوم نیست" class="pp-badge">
+        <span id="shopHoursStatusDot" class="pp-dot" data-state="unknown" aria-hidden="true"></span>
+        <span id="shopHoursStatusText" class="pp-desk">وضعیت در دسترس نیست</span>
+        <span class="pp-short pp-badge-short" aria-hidden="true"><span id="shopHoursStatusCount">—</span><small data-i18n="header.online.short">آنلاین</small></span>
+      </button>
+      <div class="pp-hdr-group">
       <button type="button" class="pp-hdr-link pp-desk" data-onclick="openTrackingModal()" aria-label="پیگیری درخواست" data-i18n-attr="aria-label:header.track.aria">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true" focusable="false"><circle cx="11" cy="11" r="6"></circle><path d="M20 20l-4.5-4.5"></path></svg><span class="pp-hdr-label" data-i18n="header.track">پیگیری</span>
       </button>
+      <button type="button" id="langToggleBtn" class="pp-langbtn" disabled lang="en" aria-label="English">EN</button>
+      <button type="button" id="themeToggleBtn" class="pp-iconbtn pp-desk" data-theme-cycle data-onclick="cycleThemeMode()" aria-label="حالت نمایش: خودکار" title="حالت نمایش: خودکار">
+        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#ic-auto"/></svg>
+      </button>
+      </div>
       <div id="loginWrap" class="pp-login pp-desk" data-portal hidden>
         <button type="button" id="loginBtn" class="pp-hdr-link" aria-expanded="false" aria-controls="loginMenu" aria-label="ورود" data-portal data-onclick="toggleLoginMenu()">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true" focusable="false"><circle cx="12" cy="8" r="3.6"></circle><path d="M4.8 20c.6-3.8 3.6-6 7.2-6s6.6 2.2 7.2 6"></path></svg><span class="pp-hdr-label">ورود</span>
@@ -748,15 +759,6 @@
         </div>
       </div>
       <button type="button" class="pp-hdr-link pp-desk" data-feature="credits" data-onclick="openWalletModal()" data-i18n="header.wallet">اعتبار و کیف پول</button>
-      <button type="button" data-onclick="openRemoteModal()" id="liveWorkStatusBadge" data-state="unknown" title="وضعیت کارشناس‌ها فعلاً معلوم نیست" class="pp-badge">
-        <span id="shopHoursStatusDot" class="pp-dot" data-state="unknown" aria-hidden="true"></span>
-        <span id="shopHoursStatusText" class="pp-desk">وضعیت در دسترس نیست</span>
-        <span class="pp-short pp-badge-short" aria-hidden="true"><span id="shopHoursStatusCount">—</span><small data-i18n="header.online.short">آنلاین</small></span>
-      </button>
-      <button type="button" id="langToggleBtn" class="pp-langbtn" disabled lang="en" aria-label="English">EN</button>
-      <button type="button" id="themeToggleBtn" class="pp-iconbtn pp-desk" data-theme-cycle data-onclick="cycleThemeMode()" aria-label="حالت نمایش: خودکار" title="حالت نمایش: خودکار">
-        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#ic-auto"/></svg>
-      </button>
       <button type="button" data-onclick="openRemoteModal()" id="remoteRequestHeaderCta" class="pp-btn pp-hdr-cta" aria-label="درخواست پشتیبانی ریموت" data-i18n-attr="aria-label:header.remote.aria">
         <span class="pp-desk" data-i18n="header.remote.long">درخواست ریموت</span><span class="pp-short" aria-hidden="true" data-i18n="header.remote.short">ریموت</span>
       </button>

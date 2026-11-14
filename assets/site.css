@@ -15,7 +15,7 @@
   --raised: #E9EEF6; --placeholder: #5A6785; --outline: #6B7C99; --edge: #C9D6EA;
   --ring-in: #FFFFFF; --ring-out: #13213C;
   --online: #1FA463; --online-tile: #E3F4EA; --online-tile-dot: #15804C;
-  --hdr-h: 67px; --glass-a: .6; --glass: rgba(255,255,255,var(--glass-a)); --glass-solid: #FFFFFF;   /* V3 header: height incl. the 3 px progress line; see-through level: owner target .2, raised in .05 steps until header text keeps 4.5:1 over the whole page (light .6, dark .8), touch .8 */
+  --hdr-h: 67px; --glass-a: .2; --pill-a: .8; --glass: rgba(255,255,255,var(--glass-a)); --pill: rgba(255,255,255,var(--pill-a)); --glass-solid: #FFFFFF;   /* V3 header: height incl. the 3 px progress line; see-through level of the bar (.2 = owner target); --pill-a = level of the backing behind every text item, raised in .05 steps until header text keeps 4.5:1 over the whole page */
 }
 html.dark {
   color-scheme: dark;
@@ -27,7 +27,7 @@ html.dark {
   --raised: #1C2E50; --placeholder: #A9BCD6; --outline: #7186AD; --edge: #2A3B5C;
   --ring-in: #0B1424; --ring-out: #FFB48F;
   --online: #3DDC97; --online-tile: #10342A; --online-tile-dot: #3DDC97;
-  --glass-a: .8; --glass: rgba(15,27,49,var(--glass-a)); --glass-solid: #0F1B31;
+  --glass-a: .2; --pill-a: .7; --glass: rgba(15,27,49,var(--glass-a)); --pill: rgba(15,27,49,var(--pill-a)); --glass-solid: #0F1B31;
 }
 
 body.pp-body { background: var(--bg); color: var(--ink); }
@@ -319,7 +319,7 @@ html.dark .pp-remote-intro { background: #1C2D50; }
 .pp-btn-line:hover { background: rgba(255,255,255,.08); color: #FFFFFF; }
 .pp-remote-art { width: 100%; margin-top: 8px; }
 .pp-remote-art svg { display: block; width: min(100%, 420px); height: auto; max-height: 30vh; margin-inline: auto; }
-#remoteSteps { scroll-margin-top: 128px; }
+#remoteSteps { scroll-margin-top: 61px; }   /* + html scroll-padding-top (fixed header, 67 px) = the 128 px it had before */
 /* focus-scroll keeps the whole row of steps clear of the bottom edge: the next step sits 6 px lower than the lifted current one, plus its 4 px ring */
 #remoteSteps .pp-step:focus-visible { scroll-margin-bottom: 24px; }
 #remote-support .pp-card { border-radius: 24px; box-shadow: none; border: 1px solid var(--edge); }   /* no focusable card here, so no ring is overridden */
@@ -794,7 +794,6 @@ html.dark .pp-calc output[data-state="error"] { color: #FDA29B; }
   .pp-menu-btn { margin-inline-start: 2px; }   /* ☰ keeps >= 8 px from its neighbour */
 }
 @media (max-width: 359px) {
-  .pp-hdr-bar > #langToggleBtn { display: none; }
   .pp-menu-top { flex-direction: column; }
   .pp-menu-top #mobileLangBtn, .pp-menu-top #mobileThemeBtn { display: block; width: 100%; }
 }
@@ -845,14 +844,13 @@ html[dir="ltr"] [data-arrow] { transform: scaleX(-1); }
 
 /* ---------- V3 phase 1: fixed glass header ----------
    data-hdr="top" (scrollY <= 40): no background, the hero shows through. data-hdr="glass": see-through with blur (--glass-a is
-   the share of colour kept; owner target .2, raised per theme only where text contrast needs it). Hover, keyboard focus and an
+   the share of colour kept, .2; text sits on pill backings --pill). Hover, keyboard focus and an
    open phone menu make the bar solid. Without backdrop-filter, with reduced transparency or on html.no-blur it is solid too. */
 html { scroll-padding-top: var(--hdr-h); }
 @media (max-width: 900px) { :root { --hdr-h: 63px; } }
 .pp-hdr { background: transparent; transition: background-color .2s, box-shadow .2s; }
 .pp-hdr[data-hdr="glass"] { background: var(--glass); -webkit-backdrop-filter: blur(24px) saturate(1.5); backdrop-filter: blur(24px) saturate(1.5); box-shadow: 0 1px 0 var(--line), 0 10px 30px -22px rgba(11,20,36,.5); }
 .pp-hdr[data-hdr="glass"]:hover, .pp-hdr[data-hdr="glass"]:focus-within, .pp-hdr:has(#mobileMenuBtn[aria-expanded="true"]) { background: var(--glass-solid); -webkit-backdrop-filter: none; backdrop-filter: none; }
-@media (hover: none) { :root, html.dark { --glass-a: .8; } }
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) { .pp-hdr[data-hdr="glass"] { background: var(--glass-solid); } }
 @media (prefers-reduced-transparency: reduce) { .pp-hdr[data-hdr="glass"] { background: var(--glass-solid); -webkit-backdrop-filter: none; backdrop-filter: none; } }
 html.no-blur .pp-hdr[data-hdr="glass"] { background: var(--glass-solid); -webkit-backdrop-filter: none; backdrop-filter: none; }
@@ -875,9 +873,33 @@ html.dark .pp-hdr .pp-menu-btn { background: var(--frame2); }
 .pp-hdr .pp-menu-link:hover { color: var(--accent); }
 .pp-hdr .pp-menu-foot, .pp-hdr .pp-menu-name { color: var(--muted); }
 .pp-hdr .pp-theme-text { color: var(--ink); border-color: var(--outline); }
-/* the fifth link needs room: no pricing link in the bar from 901 to 1200 px (it stays in the phone menu and the footer), tighter gaps above */
-@media (min-width: 901px) and (max-width: 1200px) { .pp-hdr .pp-nav a[href="#plans"] { display: none; } }
-@media (min-width: 1001px) { html[lang="en"] .pp-nav { gap: 10px; } }
-@media (min-width: 1261px) { .pp-hdr .pp-nav { gap: 12px; } .pp-hdr .pp-hdr-bar { gap: 16px; } html[lang="en"] .pp-nav { gap: 10px; } html[lang="en"] .pp-hdr-bar { gap: 12px; } }
+/* pill navigation, backings and the grouped control (spec 7.1) */
+.pp-hdr .pp-logo { background: var(--pill); border-radius: 999px; padding: 0 14px; }
+.pp-hdr .pp-nav { background: var(--pill); border-radius: 999px; padding: 2px; gap: 2px; box-shadow: inset 0 0 0 1px var(--line); }
+.pp-hdr .pp-nav a { border: 0; border-radius: 999px; padding: 0 14px; }
+.pp-hdr .pp-nav a:hover { background: var(--blue2); }
+.pp-hdr .pp-nav a[aria-current="true"] { background: var(--blue); }
+html.dark .pp-hdr .pp-nav a:hover { background: var(--frame2); }
+html.dark .pp-hdr .pp-nav a[aria-current="true"] { background: var(--frame-line); }
+.pp-hdr .pp-badge, html.dark .pp-hdr .pp-badge { background: var(--pill); }
+.pp-hdr-group { display: inline-flex; align-items: center; padding: 1px; border-radius: 999px; background: var(--pill); border: 1px solid var(--outline); flex: none; }
+.pp-hdr-group .pp-hdr-link, .pp-hdr-group .pp-iconbtn, .pp-hdr-group .pp-langbtn { min-width: 44px; min-height: 44px; border: 0; border-radius: 999px; padding: 0; justify-content: center; }
+.pp-hdr-group .pp-hdr-label { display: none; }
+.pp-hdr-group .pp-hdr-link:hover { background: var(--blue2); }
+html.dark .pp-hdr-group .pp-hdr-link:hover { background: var(--frame2); }
+.pp-hdr #loginBtn, .pp-hdr .pp-hdr-link[data-feature="credits"] { background: var(--pill); border-radius: 999px; padding: 0 14px; box-shadow: inset 0 0 0 1px var(--line); }
+@media (max-width: 900px) {
+  .pp-hdr-group { display: contents; }
+  .pp-hdr #langToggleBtn { background: var(--pill); }
+}
+@media (max-width: 359px) { .pp-hdr #langToggleBtn { display: none; } }
+@media (min-width: 901px) and (max-width: 1180px) { .pp-hdr .pp-nav a { padding: 0 9px; font-size: 13px; } .pp-hdr .pp-logo { padding: 0 8px; } }
+@media (min-width: 901px) and (max-width: 1000px) { .pp-hdr .pp-nav a { padding: 0 5px; } .pp-hdr-bar { gap: 6px; } .pp-hdr .pp-logo { padding: 0; } }
+@media (min-width: 1181px) { .pp-hdr .pp-nav a { padding: 0 10px; } .pp-hdr .pp-logo { padding: 0 10px; } }
+@media (min-width: 1261px) { .pp-hdr .pp-hdr-bar { gap: 12px; } }
+/* English words are longer: tighter pills */
+@media (min-width: 901px) { html[lang="en"] .pp-hdr .pp-nav a { padding: 0 6px; } html[lang="en"] .pp-hdr .pp-logo { padding: 0 6px; } }
+@media (min-width: 901px) and (max-width: 1180px) { html[lang="en"] .pp-hdr .pp-nav a { padding: 0 4px; font-size: 12.5px; } html[lang="en"] .pp-hdr .pp-logo { padding: 0; } html[lang="en"] .pp-hdr-bar { gap: 6px; } }
+@media (min-width: 1181px) { html[lang="en"] .pp-hdr-bar { gap: 8px; } }
 /* the in-flow language notice sits under the fixed bar */
 .pp-i18n-notice { margin-top: var(--hdr-h); }

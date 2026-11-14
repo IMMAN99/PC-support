@@ -5602,12 +5602,11 @@ def v3_check_contrast(ctx):
                     hover_none = page.evaluate("matchMedia('(hover: none)').matches")
                     if not hover_none:
                         checks[f"touch_emulation_{theme}"] = ("fail", "(hover: none) is false in the touch context")
-                else:
-                    page.mouse.move(w // 2, h - 4)
+                page.mouse.move(w // 2, h - 4)    # the pointer starts at 0,0, on the header, and would make it solid
                 total = page.evaluate("document.documentElement.scrollHeight")
                 worst, at, who = 99.0, 0, ""
                 for y in list(range(0, max(total - h, 0) + 1, 100)) + [max(total - h, 0)]:
-                    page.evaluate(V3_SCROLL, y); page.wait_for_timeout(110)
+                    page.evaluate(V3_SCROLL, y); page.wait_for_timeout(250)
                     m, t = v3_header_contrast(page)
                     if m < worst:
                         worst, at, who = m, y, t
