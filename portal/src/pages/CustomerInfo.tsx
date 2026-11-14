@@ -82,9 +82,9 @@ export function CustomerInfo() {
   };
 
   return (
-    <main>
+    <main className="read">
       <h1>اطلاعات من</h1>
-      <form className="card form-card" onSubmit={saveProfile}>
+      <form className="card" onSubmit={saveProfile}>
         <h2><Icon name="user" />مشخصات من</h2>
         <p className="small">شمارهٔ موبایل: <span className="mono">{p.phone}</span></p>
         <label className="field"><span>نام و نام خانوادگی</span>
@@ -100,7 +100,7 @@ export function CustomerInfo() {
         <button className="btn-primary" disabled={profileAct.busy}>ذخیره</button>
       </form>
 
-      <form className="card form-card" onSubmit={saveUsername}>
+      <form className="card" onSubmit={saveUsername}>
         <h2><Icon name="shield" />ورود به حساب</h2>
         <label className="field"><span>نام کاربری</span>
           <input type="text" dir="ltr" required minLength={3} maxLength={30} value={username} onChange={(e) => setUsername(e.target.value)} /></label>

@@ -405,3 +405,4 @@ main.read { max-width: 760px; }   /* long policy text: a readable line length */
 .cr-list li { padding: 12px 16px; border: 1px solid var(--line); border-radius: 16px; background: var(--blue2); }
 .cr-list li > p { margin: 4px 0 0; }
 .cr-list li > button { margin-top: 8px; }
+[tabindex="-1"]:focus { outline: none; }   /* headings and main that get focus on route change: no ring on a non-interactive element */
