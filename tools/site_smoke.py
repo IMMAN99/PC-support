@@ -588,7 +588,7 @@ def run_perf(ctx):
 # Test settings from spec 3.1 (never tuned silently: a fixture that disagrees is reported, and 3a stays pending until corrected).
 FIXTURE_PATH = "/tools/fixtures/focus_ring_fixtures.html"
 # Decision 10: in the light theme, controls inside these navy areas carry the dark ring pair.
-NAVY_SCOPE = "html:not(.dark) :is(.pp-hdr, .pp-cta-navy, .pp-remote-intro, .pp-ask-card, .pp-foot, #aiFloatingLauncherBtn)"   # site.css, same selector
+NAVY_SCOPE = "html:not(.dark) :is(.pp-login-menu, .pp-cta-navy, .pp-remote-intro, .pp-ask-card, .pp-foot, #aiFloatingLauncherBtn)"   # site.css, same selector
 RING = {"light": ("#FFFFFF", "#13213C"), "dark": ("#0B1424", "#FFB48F")}   # (inner band B1, outer band B2), spec 3 tokens
 CLEAR, MIN_PX, SPREAD_MAX, MIN_SIDE, BAND_MIN = 8, 4, 0.10, 12, 2
 # Hidden in the step 3 reference capture (spec 3.1 step 3): the site's overlays and the fixtures' named occluders.
