@@ -273,11 +273,11 @@ class Ctx:
         self.axe = AXE.read_text(encoding="utf-8") if AXE.exists() else None
         self.version = self.browser.version
 
-    def page(self, width, height, lang="fa", theme="light", dpr=1, test_id="t", consent_dismissed=True):
+    def page(self, width, height, lang="fa", theme="light", dpr=1, test_id="t", consent_dismissed=True, touch=False):
         """A fresh page under the spec 19 conditions: DPR as asked, reduced motion, clock frozen at Tehran office hours, API answered by
         fixed data, consent dismissed, theme and language set explicitly. Returns (context, page, health)."""
         ctx = self.browser.new_context(viewport={"width": width, "height": height}, device_scale_factor=dpr, locale="en-US" if lang == "en" else "fa-IR",
-                                       timezone_id="Asia/Tehran", color_scheme=theme, reduced_motion="reduce")
+                                       timezone_id="Asia/Tehran", color_scheme=theme, reduced_motion="reduce", has_touch=touch)
         ctx.route(lambda u: not u.startswith(self.site.origin) and not u.startswith("data:") and not u.startswith("blob:"),
                   lambda r: r.abort())             # nothing leaves the machine; an aborted request shows up as a failed request
         if self.target == "dev":
@@ -5500,9 +5500,9 @@ def run_t23(ctx):
 
 # ----------------------------------------------------------------------------------------------- group: v3shell
 # V3 phase 1 (visual refresh): the fixed glass header. Later tasks of the phase add hero and footer checks to this same group.
-def v3_page(ctx, theme="light", lang="fa", width=1440, height=900):
+def v3_page(ctx, theme="light", lang="fa", width=1440, height=900, touch=False):
     """A loaded page under the spec 19 conditions. Returns (browser context, page); the caller closes the context."""
-    c, page, _health = ctx.page(width, height, lang, theme, test_id="v3shell")
+    c, page, _health = ctx.page(width, height, lang, theme, test_id="v3shell", touch=touch)
     ctx.load(page, lang)
     return c, page
 
@@ -5593,21 +5593,26 @@ def v3_check_states(ctx):
 
 
 def v3_check_contrast(ctx):
-    checks, rows = {}, []
+    checks = {}
     for theme in ("light", "dark"):
-        for w, h in ((390, 800), (1440, 900)):
-            c, page = v3_page(ctx, theme, "fa", w, h)
+        for w, h, touch in ((390, 800, False), (1440, 900, False), (390, 800, True)):
+            c, page = v3_page(ctx, theme, "fa", w, h, touch=touch)
             try:
-                page.mouse.move(w // 2, h - 4)
+                if touch:
+                    hover_none = page.evaluate("matchMedia('(hover: none)').matches")
+                    if not hover_none:
+                        checks[f"touch_emulation_{theme}"] = ("fail", "(hover: none) is false in the touch context")
+                else:
+                    page.mouse.move(w // 2, h - 4)
                 total = page.evaluate("document.documentElement.scrollHeight")
                 worst, at, who = 99.0, 0, ""
-                for y in list(range(0, max(total - h, 0) + 1, 200)) + [max(total - h, 0)]:
+                for y in list(range(0, max(total - h, 0) + 1, 100)) + [max(total - h, 0)]:
                     page.evaluate(V3_SCROLL, y); page.wait_for_timeout(110)
                     m, t = v3_header_contrast(page)
                     if m < worst:
                         worst, at, who = m, y, t
                 ok = worst >= 4.5
-                checks[f"contrast_{theme}_{w}"] = ("pass" if ok else "fail", f"min contrast {worst:.2f} at scrollY {at} (text {who!r}), page height {total}")
+                checks[f"contrast_{theme}_{w}{'_touch' if touch else ''}"] = ("pass" if ok else "fail", f"min contrast {worst:.2f} at scrollY {at} (text {who!r}), page height {total}")
             finally:
                 c.close()
     return result("V3-HDR-CONTRAST", checks)
@@ -5677,14 +5682,92 @@ def v3_check_plans(ctx):
         checks["nav_link"] = ("pass" if ok else "fail", f"{r}")
         m = page.evaluate("() => [...document.querySelectorAll('#mobileDrawer a')].map(a => a.getAttribute('href') + ':' + (a.querySelector('[data-i18n]')||{}).dataset?.i18n)")
         checks["menu_link"] = ("pass" if "#plans:menu.plans" in m else "fail", f"drawer links {m}")
+        bad = []
+        for w in (901, 1024, 1100, 1280, 1440):
+            page.set_viewport_size({"width": w, "height": 900}); page.wait_for_timeout(200)
+            q = page.evaluate("""() => { const a = document.querySelector('#mainHeader .pp-nav a[href="#plans"]'), b = document.querySelector('#mainHeader .pp-hdr-bar'), r = a.getBoundingClientRect();
+              const kids = [...b.children].filter(e => e.getBoundingClientRect().width > 0 && getComputedStyle(e).display !== 'none');
+              return {shown: r.width > 0 && getComputedStyle(a).display !== 'none', overflow: b.scrollWidth - b.clientWidth, clipped: kids.filter(e => { const x = e.getBoundingClientRect(); return x.left < -1 || x.right > innerWidth + 1; }).length, doc: document.documentElement.scrollWidth - innerWidth}; }""")
+            if not q["shown"] or q["overflow"] > 1 or q["clipped"] or q["doc"] > 0:
+                bad.append((w, q))
+        checks["visible_no_overflow_fa_901_to_1440"] = ("pass" if not bad else "fail", f"bad widths {bad}")
     finally:
         c.close()
     return result("V3-HDR-PLANS", checks)
 
 
+def v3_check_nav(ctx):
+    checks = {}
+    c, page = v3_page(ctx, "light", "fa", 1440, 900)
+    try:
+        page.mouse.move(700, 600)
+        r = page.evaluate("""() => [...document.querySelectorAll('#mainHeader .pp-nav a')].map(a => [parseFloat(getComputedStyle(a).borderTopLeftRadius), a.getAttribute('href'), a.getAttribute('aria-current'), Math.round(a.getBoundingClientRect().height)])""")
+        checks["pill_radius"] = ("pass" if r and all(x[0] >= 20 for x in r) and all(x[3] >= 44 for x in r) else "fail", f"{r}")
+        cur = [i for i, x in enumerate(r) if x[2] == "true"]
+        checks["active_at_top"] = ("pass" if cur == [0] else "fail", f"aria-current on links {cur}")
+        page.evaluate("() => { const o = document.getElementById('office'); window.scrollTo({top: o.getBoundingClientRect().top + scrollY - 80, behavior: 'instant'}); }"); page.wait_for_timeout(400)
+        r = page.evaluate("""() => [...document.querySelectorAll('#mainHeader .pp-nav a')].map(a => [a.getAttribute('href'), a.getAttribute('aria-current')])""")
+        cur = [i for i, x in enumerate(r) if x[1] == "true"]
+        first_office = next(i for i, x in enumerate(r) if x[0] == "#office")
+        checks["active_at_office"] = ("pass" if cur == [first_office] else "fail", f"aria-current on {cur}, first #office link is {first_office}: {r}")
+    finally:
+        c.close()
+    return result("V3-HDR-NAV", checks)
+
+
+def v3_check_group(ctx):
+    checks = {}
+    c, page = v3_page(ctx, "light", "fa", 1440, 900)
+    try:
+        page.mouse.move(700, 600)
+        r = page.evaluate("""() => { const g = document.querySelector('#mainHeader .pp-hdr-group');
+          const tr = g && g.querySelector('[data-onclick="openTrackingModal()"]'), lg = document.getElementById('langToggleBtn'), th = document.getElementById('themeToggleBtn');
+          if (!g || !tr || !lg || !th) return {missing: [!!g, !!tr, !!lg, !!th]};
+          const cs = getComputedStyle(g), box = e => { const b = e.getBoundingClientRect(); return [Math.round(b.width), Math.round(b.height)]; };
+          const before = (a, b) => !!(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
+          const badge = document.getElementById('liveWorkStatusBadge'), login = document.getElementById('loginWrap'), cta = document.getElementById('remoteRequestHeaderCta');
+          return {sameParent: tr.parentElement === g && lg.parentElement === g && th.parentElement === g, border: parseFloat(cs.borderTopWidth) + (cs.boxShadow !== 'none' ? 1 : 0), borderStyle: cs.borderTopStyle,
+                  radius: parseFloat(cs.borderTopLeftRadius), boxes: [box(tr), box(lg), box(th)], order: before(tr, lg) && before(lg, th), around: before(badge, g) && before(g, login) && before(login, cta),
+                  label: tr.getAttribute('aria-label')}; }""")
+        ok = not r.get("missing") and r["sameParent"] and r["border"] > 0 and r["radius"] >= 20 and all(w >= 44 and h >= 44 for w, h in r["boxes"]) and r["order"] and r["around"] and r["label"]
+        checks["structure"] = ("pass" if ok else "fail", f"{r}")
+        page.click("#mainHeader .pp-hdr-group [data-onclick='openTrackingModal()']"); page.wait_for_timeout(300)
+        shown = page.evaluate("!document.getElementById('trackingModal').classList.contains('hidden')")
+        checks["track_opens_modal"] = ("pass" if shown else "fail", f"trackingModal shown {shown}")
+        page.evaluate("document.getElementById('trackingModal').classList.add('hidden'); document.getElementById('trackingModal').classList.remove('grid'); if (typeof layerClose === 'function') try { layerClose(document.getElementById('trackingModal')); } catch (e) {}")
+    finally:
+        c.close()
+    c, page = v3_page(ctx, "light", "fa", 1440, 900)
+    try:
+        page.mouse.move(700, 600)
+        a = page.evaluate("document.getElementById('themeToggleBtn').getAttribute('aria-label')")
+        page.click("#themeToggleBtn"); page.wait_for_timeout(300)
+        b = page.evaluate("document.getElementById('themeToggleBtn').getAttribute('aria-label')")
+        checks["theme_toggles"] = ("pass" if a != b else "fail", f"aria-label {a!r} -> {b!r}")
+        page.wait_for_function("!document.getElementById('langToggleBtn').disabled", timeout=5000)
+        page.click("#langToggleBtn"); page.wait_for_timeout(1200)
+        lang = page.evaluate("document.documentElement.lang")
+        checks["language_switches"] = ("pass" if lang == "en" else "fail", f"html lang {lang!r} after the click")
+    finally:
+        c.close()
+    return result("V3-HDR-GROUP", checks)
+
+
+def v3_check_height(ctx):
+    checks = {}
+    for w, h in ((390, 800), (1440, 900)):
+        c, page = v3_page(ctx, "light", "fa", w, h)
+        try:
+            r = page.evaluate("() => [document.getElementById('mainHeader').getBoundingClientRect().height, parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--hdr-h'))]")
+            checks[f"height_{w}"] = ("pass" if abs(r[0] - r[1]) < 0.5 else "fail", f"header {r[0]} px, --hdr-h {r[1]} px")
+        finally:
+            c.close()
+    return result("V3-HDR-HEIGHT", checks)
+
+
 def run_v3shell(ctx):
     out = []
-    for f in (v3_check_plans, v3_check_fixed, v3_check_states, v3_check_noblur, v3_check_menu, v3_check_anchor, v3_check_contrast):
+    for f in (v3_check_plans, v3_check_nav, v3_check_group, v3_check_height, v3_check_fixed, v3_check_states, v3_check_noblur, v3_check_menu, v3_check_anchor, v3_check_contrast):
         try:
             out.append(f(ctx))
         except Exception as e:
