@@ -213,3 +213,33 @@ describe("leave form layout (DES-16)", () => {
     expect(screen.getByLabelText("تاریخ")).toHaveAccessibleDescription(/مثلاً ۱۴۰۵\/۰۸\/۲۳/);
   });
 });
+
+import { App } from "../App";
+import { SessionProvider, type Me } from "../session";
+describe("account page: one section at a time, one primary (DES-15)", () => {
+  const TECH: Me = { id: "t1", email: "tech@test.example", name: "سارا محمدی", role: "technician", isSenior: false, twoFactorEnabled: false,
+    username: "sara_m", displayUsername: "Sara_M", phoneNumber: "09120000001", applicationStatus: "approved" };
+  function account() {
+    globalThis.fetch = vi.fn(async (url: string) => String(url) === "/api/me" ? new Response(JSON.stringify(TECH), { status: 200 })
+      : String(url).endsWith("/technician/account") ? new Response(JSON.stringify({ profile: { skills: [], tools: [], onSite: false, serviceArea: null, preferredHours: null }, changeRequests: [] }), { status: 200 })
+      : new Response("{}", { status: 404 })) as unknown as typeof fetch;
+    return render(<SessionProvider><MemoryRouter initialEntries={["/technician/account"]}><App /></MemoryRouter></SessionProvider>);
+  }
+  it("shows values with «ویرایش» and opens one form at a time", async () => {
+    account();
+    expect(await screen.findByRole("heading", { name: "اطلاعات من" })).toBeInTheDocument();
+    expect(screen.queryByLabelText("نام کاربری")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "ویرایش نام کاربری" }));
+    expect(screen.getByLabelText("نام کاربری")).toHaveValue("Sara_M");
+    fireEvent.click(screen.getByRole("button", { name: "ویرایش ایمیل" }));
+    expect(screen.queryByLabelText("نام کاربری")).toBeNull();
+    expect(screen.getByLabelText("ایمیل جدید")).toBeInTheDocument();
+  });
+  it("keeps orange for the work profile save only", async () => {
+    const { container } = account();
+    await screen.findByRole("button", { name: "ذخیرهٔ پروفایل کاری" });
+    fireEvent.click(screen.getByRole("button", { name: "ویرایش رمز عبور" }));
+    expect(screen.getByRole("button", { name: "تغییر رمز" })).toHaveClass("btn-ghost");
+    expect([...container.querySelectorAll(".btn-primary")].map((b) => b.textContent)).toEqual(["ذخیرهٔ پروفایل کاری"]);
+  });
+});

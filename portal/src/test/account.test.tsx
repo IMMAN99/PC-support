@@ -27,6 +27,8 @@ beforeEach(() => {
 
 const show = (path: string) => render(<SessionProvider><MemoryRouter initialEntries={[path]}><App /></MemoryRouter></SessionProvider>);
 const sent = (method: string, url: string) => calls.filter((c) => c.method === method && c.url === url);
+/** DES-15: the four security sections show their value; «ویرایش» opens one form at a time. */
+const openEdit = async (what: string) => { fireEvent.click(await screen.findByRole("button", { name: `ویرایش ${what}` })); };
 const headings = () => screen.getAllByRole("heading").map((h) => h.textContent);
 
 describe("account page", () => {
@@ -36,7 +38,7 @@ describe("account page", () => {
     expect(screen.getByText("سارا محمدی", { selector: "main *" })).toBeInTheDocument();
     expect(screen.getByText(/برای اصلاح نام درخواست اصلاح بفرست/)).toBeInTheDocument();
     expect(headings()).toEqual(["اطلاعات من", "نام", "نام کاربری", "ایمیل", "موبایل", "رمز عبور", "پروفایل کاری", "درخواست اصلاح"]);
-    expect(screen.getByLabelText("نام کاربری")).toHaveValue("Sara_M");
+    expect(screen.getByText("Sara_M")).toBeInTheDocument();
     expect(screen.getByText("tech@test.example")).toBeInTheDocument();
     expect(screen.getByText("09120000001")).toBeInTheDocument();
   });
@@ -52,7 +54,8 @@ describe("account page", () => {
   it("username: sends the typed form as username and display form", async () => {
     routes["POST /api/auth/update-user"] = () => [200, { status: true }];
     show("/technician/account");
-    fireEvent.change(await screen.findByLabelText("نام کاربری"), { target: { value: " New_Name " } });
+    await openEdit("نام کاربری");
+    fireEvent.change(screen.getByLabelText("نام کاربری"), { target: { value: " New_Name " } });
     fireEvent.click(screen.getByRole("button", { name: "ذخیرهٔ نام کاربری" }));
     await waitFor(() => expect(sent("POST", "/api/auth/update-user")).toHaveLength(1));
     expect(sent("POST", "/api/auth/update-user")[0].body).toEqual({ username: "New_Name", displayUsername: "New_Name" });
@@ -62,9 +65,10 @@ describe("account page", () => {
     routes["POST /api/auth/email-otp/request-email-change"] = () => [200, { success: true }];
     routes["POST /api/auth/email-otp/change-email"] = () => [200, { success: true }];
     show("/technician/account");
+    await openEdit("ایمیل");
     fireEvent.change(await screen.findByLabelText("ایمیل جدید"), { target: { value: " New@Test.example " } });
     expect(screen.queryByLabelText("کد ایمیل")).toBeNull();
-    fireEvent.click(screen.getAllByRole("button", { name: "ارسال کد" })[0]);
+    fireEvent.click(screen.getByRole("button", { name: "ارسال کد" }));
     fireEvent.change(await screen.findByLabelText("کد ایمیل"), { target: { value: "۱۲۳۴۵۶" } });
     fireEvent.click(screen.getByRole("button", { name: "تأیید ایمیل" }));
     expect(await screen.findByText("ایمیل عوض شد.")).toBeInTheDocument();
@@ -76,8 +80,9 @@ describe("account page", () => {
     routes["POST /api/auth/email-otp/request-email-change"] = () => [200, { success: true }];
     routes["POST /api/auth/email-otp/change-email"] = () => [400, { code: "INVALID_OTP", message: "Invalid OTP" }];
     show("/technician/account");
+    await openEdit("ایمیل");
     fireEvent.change(await screen.findByLabelText("ایمیل جدید"), { target: { value: "new@test.example" } });
-    fireEvent.click(screen.getAllByRole("button", { name: "ارسال کد" })[0]);
+    fireEvent.click(screen.getByRole("button", { name: "ارسال کد" }));
     fireEvent.change(await screen.findByLabelText("کد ایمیل"), { target: { value: "000000" } });
     fireEvent.click(screen.getByRole("button", { name: "تأیید ایمیل" }));
     expect(await screen.findByText("کد درست نیست.")).toBeInTheDocument();
@@ -87,8 +92,9 @@ describe("account page", () => {
     routes["POST /api/auth/phone-number/send-otp"] = () => [200, { status: true }];
     routes["POST /api/auth/phone-number/verify"] = () => [200, { status: true }];
     show("/technician/account");
+    await openEdit("موبایل");
     fireEvent.change(await screen.findByLabelText("شمارهٔ موبایل جدید"), { target: { value: "۰۹۱۲۰۰۰۰۰۰۲" } });
-    fireEvent.click(screen.getAllByRole("button", { name: "ارسال کد" })[1]);
+    fireEvent.click(screen.getByRole("button", { name: "ارسال کد" }));
     fireEvent.change(await screen.findByLabelText("کد پیامک"), { target: { value: "۶۵۴۳۲۱" } });
     fireEvent.click(screen.getByRole("button", { name: "تأیید شماره" }));
     expect(await screen.findByText("شمارهٔ موبایل عوض شد.")).toBeInTheDocument();
@@ -106,8 +112,9 @@ describe("account page", () => {
     routes["POST /api/auth/phone-number/verify"] = () => [400, { code: "MOBILE_TAKEN", message: "MOBILE_TAKEN" }];
     expect(errorText("MOBILE_TAKEN", 400)).toBe("این شماره به حساب دیگری وصل است. اگر مال توست، با پشتیبانی تماس بگیر.");
     show("/technician/account");
+    await openEdit("موبایل");
     fireEvent.change(await screen.findByLabelText("شمارهٔ موبایل جدید"), { target: { value: "09120000002" } });
-    fireEvent.click(screen.getAllByRole("button", { name: "ارسال کد" })[1]);
+    fireEvent.click(screen.getByRole("button", { name: "ارسال کد" }));
     fireEvent.change(await screen.findByLabelText("کد پیامک"), { target: { value: "654321" } });
     fireEvent.click(screen.getByRole("button", { name: "تأیید شماره" }));
     expect(await screen.findByText(errorText("MOBILE_TAKEN", 400))).toBeInTheDocument();
@@ -121,8 +128,9 @@ describe("account page", () => {
       routes["POST /api/auth/phone-number/send-otp"] = () => [200, { status: true }];
       routes["POST /api/auth/phone-number/verify"] = () => [200, { status: true }];
       show("/technician/account");
+      await openEdit("موبایل");
       fireEvent.change(await screen.findByLabelText("شمارهٔ موبایل جدید"), { target: { value: "09120000002" } });
-      fireEvent.click(screen.getAllByRole("button", { name: "ارسال کد" })[1]);
+      fireEvent.click(screen.getByRole("button", { name: "ارسال کد" }));
       await screen.findByLabelText("کد پیامک");
       await afterMinutes(1.9);
       expect(screen.queryByText(HINT)).toBeNull();
@@ -139,9 +147,10 @@ describe("account page", () => {
     it("account mobile: a new send restarts the 2 minutes", async () => {
       routes["POST /api/auth/phone-number/send-otp"] = () => [200, { status: true }];
       show("/technician/account");
+      await openEdit("موبایل");
       const send = async () => {
         fireEvent.change(await screen.findByLabelText("شمارهٔ موبایل جدید"), { target: { value: "09120000002" } });
-        fireEvent.click(screen.getAllByRole("button", { name: "ارسال کد" })[1]);
+        fireEvent.click(screen.getByRole("button", { name: "ارسال کد" }));
         await screen.findByLabelText("کد پیامک");
       };
       await send();
@@ -186,6 +195,7 @@ describe("account page", () => {
     routes["POST /api/auth/change-password"] = (b) => (b?.currentPassword === "old-password-123"
       ? [200, { token: "t", user: {} }] : [400, { code: "INVALID_PASSWORD", message: "Invalid password" }]);
     show("/technician/account");
+    await openEdit("رمز عبور");
     const current = await screen.findByLabelText("رمز فعلی");
     const next = screen.getByLabelText("رمز جدید");
     const repeat = screen.getByLabelText("تکرار رمز جدید");
