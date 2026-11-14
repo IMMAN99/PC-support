@@ -1260,6 +1260,12 @@
       "to": "جاوااسکریپت مرورگرت خاموش است و بخش‌هایی از سایت، مثل فرم‌ها و راهنمای رایانه، کار نمی‌کنند. برای کمک مستقیم، شنبه تا چهارشنبه ساعت ۱۰ تا ۱۷ با",
       "status": "approved",
       "note": "Task 21: <noscript> notice (Persian and English are new draft copy; the English lines of the 404 and 50x pages are listed as error.404.en and error.50x.en; the Persian error pages are unchanged)."
+    },
+    "footer.operator": {
+      "from": null,
+      "to": "اداره‌شده توسط شرکت فنی مهندسی پویندگان فرانگر",
+      "status": "draft",
+      "note": "site-public-1 LEGAL-01: new footer line naming the responsible company, next to the copyright line. New Persian draft, for owner approval."
     }
   }
 }

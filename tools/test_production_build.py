@@ -92,7 +92,7 @@ async def main():
                 await runAiVisionDiagnosis(); return document.getElementById('diagReportDesc').innerText; }""")
             await b.close()
         if ocr != {"e": "OCR_DISABLED", "scripts": 0}: bad.append(f"ocr {ocr}")
-        if "پیش‌نمایش آفلاین" in report or "خواندن خودکار متن عکس در سایت فعال نیست" not in report: bad.append(f"photo report wording: {report[-160:]!r}")
+        if "پیش‌نمایش آفلاین" in report or "OCR" in report or "سایت نمی\u200cتواند عکس را بخواند" not in report: bad.append(f"photo report wording: {report[-160:]!r}")
         if errs: bad.append(f"page errors {errs}")
         r2 = build(Path(d) / "x.html", POSHTIBAN_PORTAL_BASE="http://portal.poshtiban.example")
         if r2.returncode == 0: bad.append("an http:// portal address was accepted for production")
