@@ -6231,7 +6231,7 @@ V3S_STYLE_JS = """(ids) => { const out = [];
     const bad = [];
     for (const e of s.querySelectorAll('.pp-card, .pp-panel, .pp-price-card')) { if (!e.getClientRects().length) continue;
       const r = parseFloat(getComputedStyle(e).borderTopLeftRadius); if (r !== 28) bad.push('card ' + (e.className + '').slice(0, 24) + ' r=' + r); }
-    for (const e of s.querySelectorAll('.pp-btn, .pp-btn-ghost, .pp-chip, .pp-filter')) { if (!e.getClientRects().length) continue;
+    for (const e of s.querySelectorAll('.pp-btn, .pp-btn-ghost, .pp-chip, .pp-filter')) { if (!e.getClientRects().length) continue; if (e.closest('.pp-ask-card')) continue;   /* the ask card belongs to prices-faq */
       const r = parseFloat(getComputedStyle(e).borderTopLeftRadius), h = e.getBoundingClientRect().height; if (!(r >= 999 || Math.abs(r - h / 2) < 1)) bad.push('pill ' + (e.className + '').slice(0, 24) + ' r=' + r + ' h=' + Math.round(h)); }
     for (const e of s.querySelectorAll('.pp-h2')) { const w = parseInt(getComputedStyle(e).fontWeight, 10); if (w !== 900) bad.push('h2 weight ' + w); }
     out.push({id, bad}); }
