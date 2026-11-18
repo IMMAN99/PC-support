@@ -1055,5 +1055,13 @@ html.dark .pp-plan-tag { color: var(--on-ink); }   /* white on #FFB48F fails 4.5
 /* ---------- end V3 phase 2: sections ---------- */
 
 /* ---------- V3 phase 2: dialogs-pages ---------- */
+/* dialogs and consent banner (design 6.2): the card radius and shadow tokens, the hero eyebrow pill and heading weight; behaviour, focus trap and stacking untouched */
+.modal-glass-blur > div, .pp-legal-box { border-radius: var(--card-r); box-shadow: var(--card-shadow); }
+.pp-consent { border-radius: var(--card-r); box-shadow: var(--card-shadow), 0 24px 48px -28px var(--shadow); }   /* z-index 45 stays in the base rule */
+.modal-glass-blur h3 { font-weight: 900; }
+.modal-glass-blur span.uppercase.font-bold:is(.text-brand-blue, .text-purple-600) { display: inline-block; padding: 4px 12px; border-radius: 999px; background: var(--peach); color: var(--peach-ink); text-transform: none; }
+html.dark .modal-glass-blur span.uppercase.font-bold:is(.text-brand-blue, .dark\:text-purple-400) { color: var(--peach-ink); }
+#walletModal .text-emerald-600 { color: #047857; }   /* 3.38:1 on white; this green is 5.5:1 */
+html.dark #walletModal .dark\:text-emerald-400 { color: #34D399; }
 /* (rules for this part go here) */
 /* ---------- end V3 phase 2: dialogs-pages ---------- */

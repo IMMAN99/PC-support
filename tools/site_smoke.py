@@ -6527,7 +6527,107 @@ V3S_SECTIONS.append(v3s_check_sect_contrast)
 # ---------- V3 phase 2: dialogs-pages ----------
 V3S_DIALOGS = []
 
-# (checks for this part go here)
+V3D_IDS = (("remoteModal", "openRemoteModal()"), ("bookingModal", "openBookingModal()"), ("trackingModal", "openTrackingModal()"),
+           ("walletModal", "openWalletModal()"), ("legalModal", "openLegalModal('privacy')"), ("aiSettingsModal", "openAiSettingsModal(true)"))
+# worst text contrast inside a box (title / body / button text) against the first fully opaque ancestor colour; alpha layers are composited
+V3D_JS = r"""(id) => {
+  const root = document.getElementById(id), shown = e => { const r = e.getBoundingClientRect(), s = getComputedStyle(e); return r.width > 1 && r.height > 1 && s.visibility !== 'hidden' && !e.closest('.hidden, [hidden]'); };
+  const parse = c => { const m = c.match(/[\d.]+/g).map(Number); return [m[0], m[1], m[2], m.length > 3 ? m[3] : 1]; };
+  const lum = c => { const f = v => { v /= 255; return v <= .03928 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4; }; return .2126 * f(c[0]) + .7152 * f(c[1]) + .0722 * f(c[2]); };
+  const bgOf = e => { const layers = []; for (let n = e; n; n = n.parentElement) { const c = parse(getComputedStyle(n).backgroundColor); if (c[3] > 0) layers.push(c); if (c[3] >= 1) break; }
+    let out = [255, 255, 255, 1];
+    for (const c of layers.reverse()) out = [0, 1, 2].map(i => c[i] * c[3] + out[i] * (1 - c[3])).concat([1]); return out; };
+  const worst = {title: 99, body: 99, button: 99}, tag = {title: '', body: '', button: ''};
+  const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  for (let n; (n = w.nextNode());) {
+    const e = n.parentElement; if (!n.nodeValue.trim() || !shown(e) || e.closest('option, :disabled')) continue;
+    const t = parse(getComputedStyle(e).color), b = bgOf(e); if (t[3] < 1) { for (let i = 0; i < 3; i++) t[i] = t[i] * t[3] + b[i] * (1 - t[3]); }
+    const l1 = lum(t), l2 = lum(b), r = (Math.max(l1, l2) + .05) / (Math.min(l1, l2) + .05);
+    const k = e.closest('button, a[role=button]') ? 'button' : e.closest('h2, h3') ? 'title' : 'body';
+    if (r < worst[k]) { worst[k] = r; tag[k] = n.nodeValue.trim().slice(0, 24); } }
+  const panel = id === 'consentBanner' ? root : root.firstElementChild, ps = getComputedStyle(panel), pr = panel.getBoundingClientRect();
+  const prim = [...root.querySelectorAll('button')].filter(b => shown(b) && /bg-brand-blue|pp-btn|bg-brand-dark/.test(b.className) && !b.classList.contains('cal-day-cell'))
+    .map(b => [b.id || b.textContent.trim().slice(0, 14), parseFloat(getComputedStyle(b).borderTopLeftRadius), b.getBoundingClientRect().height]).filter(x => x[1] < x[2] / 2 - .5);
+  return {radius: parseFloat(ps.borderTopLeftRadius), w: pr.width, vw: innerWidth, worst, tag, square: prim, shadow: ps.boxShadow}; }"""
+V3D_TRAP_JS = r"""(id) => { const r = document.getElementById(id), f = [...r.querySelectorAll('a[href], button, input, select, textarea, [tabindex]')]
+  .filter(e => !e.disabled && e.tabIndex >= 0 && e.getClientRects().length && !e.closest('.hidden, [hidden]')); if (!f.length) return false; f[f.length - 1].focus(); return true; }"""
+
+
+def v3_check_dialogs(ctx):
+    checks = {}
+    for theme in ("light", "dark"):
+        for w, h in ((1440, 900), (390, 800)):
+            c, page = v3_page(ctx, theme, "fa", w, h)
+            try:
+                for mid, opener in V3D_IDS:
+                    page.evaluate(opener); page.wait_for_timeout(350)
+                    key = f"{mid}_{theme}_{w}"
+                    if page.evaluate("id => document.getElementById(id).classList.contains('hidden')", mid):
+                        checks[key] = ("fail", "dialog did not open"); continue
+                    r = page.evaluate(V3D_JS, mid)
+                    full = r["w"] >= r["vw"] - 34
+                    checks[f"radius_{key}"] = ("pass" if r["radius"] == 28 or (full and r["radius"] >= 24) else "fail", f"radius {r['radius']} width {r['w']:.0f}/{r['vw']}")
+                    checks[f"shadow_{key}"] = ("pass" if r["shadow"] != "none" else "fail", r["shadow"][:60])
+                    checks[f"pill_{key}"] = ("pass" if not r["square"] else "fail", f"not pill: {r['square']}")
+                    checks[f"dialog_contrast_{theme}_{mid}_{w}"] = ("pass" if min(r["worst"].values()) >= 4.5 else "fail", f"{ {k: round(v, 2) for k, v in r['worst'].items()} } {r['tag']}")
+                    if w == 1440 and page.evaluate(V3D_TRAP_JS, mid):
+                        page.keyboard.press("Tab"); page.wait_for_timeout(80)
+                        inside = page.evaluate("id => document.getElementById(id).contains(document.activeElement)", mid)
+                        checks[f"trap_{theme}_{mid}"] = ("pass" if inside else "fail", f"focus after Tab from the last control inside {mid}: {inside}")
+                    page.keyboard.press("Escape"); page.wait_for_timeout(250)
+            finally:
+                c.close()
+    return result("V3-S-DIALOGS", checks)
+V3S_DIALOGS.append(v3_check_dialogs)
+
+
+def v3_check_consent(ctx):
+    checks = {}
+    for theme in ("light", "dark"):
+        for w, h in ((1440, 900), (390, 800)):
+            c, page = v3_page(ctx, theme, "fa", w, h, consent_dismissed=False)
+            try:
+                page.wait_for_timeout(500)
+                z = page.evaluate("getComputedStyle(document.getElementById('consentBanner')).zIndex")
+                r = page.evaluate(V3D_JS, "consentBanner")
+                sq = page.evaluate(r"""() => [...document.querySelectorAll('#consentBanner .pp-consent-actions button')].filter(e => e.getClientRects().length)
+                  .filter(e => parseFloat(getComputedStyle(e).borderTopLeftRadius) < e.getBoundingClientRect().height / 2 - .5).map(e => e.id)""")
+                k = f"{theme}_{w}"
+                checks[f"stack_{k}"] = ("pass" if z == "45" else "fail", f"z-index {z}")
+                checks[f"radius_{k}"] = ("pass" if r["radius"] == 28 else "fail", f"radius {r['radius']}")
+                checks[f"pill_{k}"] = ("pass" if not sq else "fail", f"not pill {sq}")
+                checks[f"contrast_{k}"] = ("pass" if min(r["worst"].values()) >= 4.5 else "fail", f"{ {a: round(v, 2) for a, v in r['worst'].items()} }")
+            finally:
+                c.close()
+    return result("V3-S-CONSENT", checks)
+V3S_DIALOGS.append(v3_check_consent)
+
+
+def v3_check_pages(ctx):
+    checks = {}
+    for name in ("404", "50x"):
+        src = (ROOT / f"assets/pages/{name}.html").read_text(encoding="utf-8")
+        bad = "<script" in src or "pp-foot-band" in src
+        checks[f"standalone_{name}"] = ("fail" if bad else "pass", "script or footer band present" if bad else "no script, no footer band")
+        for theme in ("light", "dark"):
+            c, page, _h = ctx.page(390, 800, "fa", theme, test_id=f"v3s-pages-{name}-{theme}")
+            try:
+                page.set_content(src)
+                r = page.evaluate(r"""() => { const parse = c => c.match(/[\d.]+/g).map(Number), f = v => { v /= 255; return v <= .03928 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4; },
+                  lum = c => .2126 * f(c[0]) + .7152 * f(c[1]) + .0722 * f(c[2]);
+                  const main = document.querySelector('main'), mb = parse(getComputedStyle(main).backgroundColor);
+                  let worst = 99, who = '';
+                  for (const e of main.querySelectorAll('h1, h2, p, a')) { const t = parse(getComputedStyle(e).color), own = parse(getComputedStyle(e).backgroundColor), b = own.length < 4 || own[3] > 0 ? own : mb;
+                    const l1 = lum(t), l2 = lum(b), q = (Math.max(l1, l2) + .05) / (Math.min(l1, l2) + .05); if (q < worst) { worst = q; who = e.textContent.trim().slice(0, 20); } }
+                  const a = document.querySelector('a.primary, a.btn'), as = getComputedStyle(a);
+                  return {bg: getComputedStyle(document.body).backgroundImage, radius: parseFloat(as.borderTopLeftRadius), h: a.getBoundingClientRect().height, worst, who}; }""")
+                checks[f"glow_{name}_{theme}"] = ("pass" if "radial-gradient" in r["bg"] else "fail", r["bg"][:60])
+                checks[f"pill_{name}_{theme}"] = ("pass" if r["radius"] >= r["h"] / 2 - .5 else "fail", f"radius {r['radius']} height {r['h']:.0f}")
+                checks[f"contrast_{name}_{theme}"] = ("pass" if r["worst"] >= 4.5 else "fail", f"worst {r['worst']:.2f} ({r['who']})")
+            finally:
+                c.close()
+    return result("V3-S-PAGES", checks)
+V3S_DIALOGS.append(v3_check_pages)
 
 # ---------- end V3 phase 2: dialogs-pages ----------
 

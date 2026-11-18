@@ -7,15 +7,15 @@
   <title>مشکل موقت | پشتیبان پی‌سی</title>
   <!-- L-01: served by Caddy for 5xx errors on the website. No script; system fonts. -->
   <style>
-    :root { color-scheme: light dark; --bg: #F5F8FC; --card: #FFFFFF; --ink: #13213C; --muted: #3A4A66; --line: #DCE4EF; --orange: #FF6B2C; --orange-ink: #1A0A02; }
-    @media (prefers-color-scheme: dark) { :root { --bg: #0B1424; --card: #13213C; --ink: #E8EEF8; --muted: #C2CDDF; --line: #24365D; } }
+    :root { color-scheme: light dark; --bg: #F5F8FC; --card: #FFFFFF; --ink: #13213C; --muted: #3A4A66; --line: #DCE4EF; --orange: #FF6B2C; --orange-ink: #1A0A02; --glow-a: rgba(255,107,44,.12); --glow-b: rgba(37,99,235,.16); --hero-top: #FFFFFF; --hero-bot: #F5F8FC; --card-shadow: 0 10px 30px -22px rgba(19,33,60,.4); }
+    @media (prefers-color-scheme: dark) { :root { --bg: #0B1424; --card: #13213C; --ink: #E8EEF8; --muted: #C2CDDF; --line: #24365D; --glow-a: rgba(255,107,44,.26); --glow-b: rgba(59,130,246,.34); --hero-top: #15284D; --hero-bot: #0F1B31; --card-shadow: 0 10px 30px -22px rgba(0,0,0,.6); } }
     * { box-sizing: border-box; }
-    body { margin: 0; min-height: 100vh; display: grid; place-items: center; padding: 16px; background: var(--bg); color: var(--ink);
+    body { margin: 0; min-height: 100vh; display: grid; place-items: center; padding: 16px; background: radial-gradient(ellipse 55% 70% at 16% 66%, var(--glow-a), transparent 70%), radial-gradient(ellipse 50% 60% at 88% 10%, var(--glow-b), transparent 70%), linear-gradient(180deg, var(--hero-top), var(--hero-bot)); background-color: var(--bg); color: var(--ink);
            font-family: Vazirmatn, Tahoma, "Segoe UI", "Noto Naskh Arabic", sans-serif; line-height: 1.8; }
-    main { max-width: 460px; width: 100%; background: var(--card); border: 1px solid var(--line); border-radius: 24px; padding: 32px 24px; text-align: center; }
+    main { max-width: 460px; width: 100%; background: var(--card); border: 1px solid var(--line); border-radius: 28px; box-shadow: var(--card-shadow); padding: 32px 24px; text-align: center; }
     h1 { font-size: 24px; margin: 0 0 8px; }
     p { margin: 0 0 20px; color: var(--muted); font-size: 15px; }
-    a.btn { display: inline-flex; align-items: center; justify-content: center; min-height: 48px; padding: 12px 22px; border-radius: 16px;
+    a.btn { display: inline-flex; align-items: center; justify-content: center; min-height: 48px; padding: 12px 22px; border-radius: 999px;
         font-weight: 800; font-size: 15px; text-decoration: none; background: var(--orange); color: var(--orange-ink); }
     a { color: var(--ink); font-weight: 800; }
     .en { direction: ltr; margin-top: 24px; padding-top: 24px; border-top: 1px solid var(--line); }
