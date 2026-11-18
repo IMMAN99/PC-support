@@ -514,12 +514,12 @@ def result(tid, checks):
 
 class Portal:
     def __init__(self, pw, base):
-        self.base, self.browser = base, pw.chromium.launch()
+        self.base, self.browser, self.part = base, pw.chromium.launch(), None
 
     def page_for(self, role, theme="light", width=1440, height=900, path="/", fixtures=None):
         """A new page signed in as role (None = signed out). Returns (context, page); close the context when done.
-        Unknown /api paths answer 200 []; fixtures override FX_BASE/FX_SHELL/FX_ADMIN/FX_TC by longest matching prefix."""
-        fx = {**FX_BASE, **FX_SHELL, **FX_ADMIN, **FX_TC, **(fixtures or {})}
+        Unknown /api paths answer 200 []; uses FX_BASE + the running part's FX_* + fixtures, longest matching prefix first."""
+        fx = {**FX_BASE, **{"shell": FX_SHELL, "admin": FX_ADMIN, "tc": FX_TC}.get(self.part, {}), **(fixtures or {})}   # each part sees only its own fixtures
         ctx = self.browser.new_context(viewport={"width": width, "height": height}, color_scheme=theme)
         ctx.add_init_script(f"try{{localStorage.setItem('portal-theme',{json.dumps(theme)})}}catch(e){{}}")
         calls = []
@@ -574,6 +574,7 @@ def main():
         with sync_playwright() as pw:
             portal = Portal(pw, base)
             for name in a.only.split(","):
+                portal.part = name.strip()
                 for f in lists[name.strip()]:
                     try:
                         out.append(f(portal))

@@ -460,7 +460,6 @@ main.read { max-width: 760px; }   /* long policy text: a readable line length */
 /* ---------- end V3 phase 3: shell ---------- */
 
 /* ---------- V3 phase 3: admin ---------- */
-/* ---------- V3 phase 3: admin ---------- */
 /* .pv-table: the shared table style of the admin lists and the overview. The technician pages reuse it too (they only add their own rules). */
 table.pv-table { border-collapse: separate; border-spacing: 0; }
 table.pv-table th { padding: 12px 14px; font-size: 13px; position: static; border-bottom: 1px solid var(--line); }
@@ -504,18 +503,6 @@ main.wide > .filters { padding: 8px 10px; background: var(--card); border: 1px s
 /* ---------- end V3 phase 3: admin ---------- */
 
 /* ---------- V3 phase 3: tech-customer ---------- */
-/* temporary until the admin region's .pv-table merges; remove at merge */
-.pv-table { width: 100%; border-collapse: collapse; background: var(--card); border: 1px solid var(--line); border-radius: 18px; overflow: hidden; margin: 10px 0; }
-.pv-table th { text-align: start; font-size: 13px; color: var(--soft); padding: 10px 14px; background: var(--blue2); }
-.pv-table td { padding: 12px 14px; border-top: 1px solid var(--line); vertical-align: middle; }
-@media (max-width: 899px) {
-  .pv-table, .pv-table tbody, .pv-table tr, .pv-table td { display: block; }
-  .pv-table { background: none; border: 0; border-radius: 0; overflow: visible; }
-  .pv-table thead { display: none; }
-  .pv-table tr { background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: 8px 14px; margin: 10px 0; }
-  .pv-table td { border: 0; padding: 4px 0; }
-}
-/* end temporary */
 
 /* technician queue (design §6) */
 .pv-titlerow { display: flex; flex-wrap: wrap; gap: 8px 24px; align-items: center; justify-content: space-between; margin-bottom: 14px; }
