@@ -4185,18 +4185,20 @@ other: { name: "کار دیگر", type: "توضیح تو" }
           header.classList.remove("frosted-glass-scrolled");
         }
         header.dataset.hdr = window.scrollY > 40 ? "glass" : "top";   // V3: see-through bar once the page has moved
-        // V3: the nav pill of the section in view (first link of a repeated target); the first link at the top of the page
-        const links = [...header.querySelectorAll(".pp-nav a[href^='#']")];
+        // V3: the nav pill of the section in view; none above the first target (the hero is not a nav item);
+        // a repeated target marks its last link («دفتر ما» for #office, whose name matches the section)
         const probe = window.scrollY + header.getBoundingClientRect().height + 120;
-        let cur = links[0], best = -1;
-        for (const l of links) {
+        let cur = null, best = -1;
+        for (const l of navLinks) {
           const t = document.querySelector(l.getAttribute("href"));
           const y = t ? t.getBoundingClientRect().top + window.scrollY : Infinity;
-          if (y <= probe && y > best) { best = y; cur = l; }
+          if (y <= probe && y >= best) { best = y; cur = l; }
         }
-        for (const l of links) { if (l === cur) l.setAttribute("aria-current", "true"); else l.removeAttribute("aria-current"); }
+        for (const l of navLinks) { if (l === cur) l.setAttribute("aria-current", "true"); else l.removeAttribute("aria-current"); }
       };
-      window.addEventListener("scroll", syncHeader, { passive: true });
+      const navLinks = [...(document.getElementById("mainHeader")?.querySelectorAll(".pp-nav a[href^='#']") || [])];
+      let headerFrame = 0;   // one layout read per frame, not per scroll event
+      window.addEventListener("scroll", () => { if (!headerFrame) headerFrame = requestAnimationFrame(() => { headerFrame = 0; syncHeader(); }); }, { passive: true });
       syncHeader();   // a reload halfway down the page starts in the right state
 
       initShopHours();

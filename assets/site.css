@@ -488,7 +488,7 @@ html:not(.dark) .pp-foot-logo svg { stroke: var(--accent); }
 .pp-foot-top svg { width: 22px; height: 22px; }
 .pp-foot-word::before { content: attr(title); }   /* drawn text, not page text: axe and screen readers see an empty decoration; the brand name comes from footer.brand via the title attribute */
 .pp-foot-word { max-width: 1240px; margin: 8px auto 12px; padding: 0 16px; overflow: hidden; white-space: nowrap; text-align: center; font-weight: 900; line-height: 1.15;
-  font-size: clamp(36px, 10.5vw, 160px); color: var(--fk-ink); opacity: .07; user-select: none; pointer-events: none; }
+  font-size: clamp(36px, 8vw, 120px); color: var(--fk-ink); opacity: .07; user-select: none; pointer-events: none; }
 .pp-foot-bottom { max-width: 1240px; margin: 0 auto; padding: 16px 16px 8px; border-top: 1px solid var(--fk-line); display: flex; justify-content: space-between; gap: 16px; flex-wrap: wrap; font-size: 14px; color: var(--fk-soft); }
 @media (min-width: 1024px) { .pp-foot { padding-bottom: 24px; } }
 
@@ -926,7 +926,7 @@ html { scroll-padding-top: var(--hdr-h); }
 @media (max-width: 900px) { :root { --hdr-h: 63px; } }
 .pp-hdr { background: transparent; transition: background-color .2s, box-shadow .2s; }
 .pp-hdr[data-hdr="glass"] { background: var(--glass); -webkit-backdrop-filter: blur(24px) saturate(1.5); backdrop-filter: blur(24px) saturate(1.5); box-shadow: 0 1px 0 var(--line), 0 10px 30px -22px rgba(11,20,36,.5); }
-.pp-hdr[data-hdr="glass"]:hover, .pp-hdr[data-hdr="glass"]:focus-within, .pp-hdr:has(#mobileMenuBtn[aria-expanded="true"]) { background: var(--glass-solid); }   /* the blur stays: dropping it at once showed the page sharp through the bar while the background faded in (owner bug 2026-11-18) */
+.pp-hdr[data-hdr="glass"]:hover, .pp-hdr[data-hdr="glass"]:has(:focus-visible), .pp-hdr:has(#mobileMenuBtn[aria-expanded="true"]) { background: var(--glass-solid); }   /* the blur stays: dropping it at once showed the page sharp through the bar while the background faded in (owner bug 2026-11-18) */
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) { .pp-hdr[data-hdr="glass"] { background: var(--glass-solid); } }
 @media (prefers-reduced-transparency: reduce) { .pp-hdr[data-hdr="glass"] { background: var(--glass-solid); -webkit-backdrop-filter: none; backdrop-filter: none; } }
 html.no-blur .pp-hdr[data-hdr="glass"] { background: var(--glass-solid); -webkit-backdrop-filter: none; backdrop-filter: none; }

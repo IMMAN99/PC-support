@@ -5736,12 +5736,12 @@ def v3_check_nav(ctx):
         r = page.evaluate("""() => [...document.querySelectorAll('#mainHeader .pp-nav a')].map(a => [parseFloat(getComputedStyle(a).borderTopLeftRadius), a.getAttribute('href'), a.getAttribute('aria-current'), Math.round(a.getBoundingClientRect().height)])""")
         checks["pill_radius"] = ("pass" if r and all(x[0] >= 20 for x in r) and all(x[3] >= 44 for x in r) else "fail", f"{r}")
         cur = [i for i, x in enumerate(r) if x[2] == "true"]
-        checks["active_at_top"] = ("pass" if cur == [0] else "fail", f"aria-current on links {cur}")
+        checks["active_at_top"] = ("pass" if cur == [] else "fail", f"aria-current on links {cur} (the hero is not a nav item: none expected)")
         page.evaluate("() => { const o = document.getElementById('office'); window.scrollTo({top: o.getBoundingClientRect().top + scrollY - 80, behavior: 'instant'}); }"); page.wait_for_timeout(400)
         r = page.evaluate("""() => [...document.querySelectorAll('#mainHeader .pp-nav a')].map(a => [a.getAttribute('href'), a.getAttribute('aria-current')])""")
         cur = [i for i, x in enumerate(r) if x[1] == "true"]
-        first_office = next(i for i, x in enumerate(r) if x[0] == "#office")
-        checks["active_at_office"] = ("pass" if cur == [first_office] else "fail", f"aria-current on {cur}, first #office link is {first_office}: {r}")
+        last_office = max(i for i, x in enumerate(r) if x[0] == "#office")
+        checks["active_at_office"] = ("pass" if cur == [last_office] else "fail", f"aria-current on {cur}, last #office link («دفتر ما») is {last_office}: {r}")
     finally:
         c.close()
     return result("V3-HDR-NAV", checks)
