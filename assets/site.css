@@ -992,7 +992,24 @@ html.dark .pp-hdr-group .pp-hdr-link:hover { background: var(--frame2); }
 
 
 /* ---------- V3 phase 2: remote ---------- */
-/* (rules for this part go here) */
+/* one facts card: shared background, thin dividers; 1 column on phones, 3 from 900 px */
+.pp-facts.pp-facts-one { grid-template-columns: 1fr; gap: 0; background: var(--blue2); border-radius: var(--card-r); box-shadow: var(--card-shadow); overflow: hidden; }
+.pp-facts-one .pp-fact { background: transparent; border-radius: 0; padding: 12px 20px; }
+.pp-facts-one .pp-fact + .pp-fact { border-top: 1px solid var(--edge); }
+@media (min-width: 900px) {
+  .pp-facts.pp-facts-one { grid-template-columns: repeat(3, 1fr); }
+  .pp-facts-one .pp-fact + .pp-fact { border-top: 0; border-inline-start: 1px solid var(--edge); }
+}
+/* open/close panels: whole heading row is the tap target; +/- sign on phones only */
+#remote-support details.pp-acc > summary { list-style: none; cursor: pointer; display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; min-height: 44px; }
+#remote-support details.pp-acc > summary::-webkit-details-marker { display: none; }
+#remote-support details.pp-acc > summary::after { content: "+"; flex: none; width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; font-size: 22px; font-weight: 700; line-height: 1; background: var(--blue2); color: var(--ink); }
+#remote-support details.pp-acc[open] > summary::after { content: "\2013"; }
+#remote-support details.pp-acc { gap: 14px; }
+@media (min-width: 900px) {
+  #remote-support details.pp-acc > summary { cursor: default; }
+  #remote-support details.pp-acc > summary::after, #remote-support details.pp-acc[open] > summary::after { content: none; }
+}
 /* ---------- end V3 phase 2: remote ---------- */
 
 /* ---------- V3 phase 2: prices-faq ---------- */

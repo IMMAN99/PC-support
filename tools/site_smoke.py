@@ -3041,7 +3041,7 @@ REMOTE_JS = r"""() => { const S = document.getElementById('remote-support'), V =
   const has = t => [...S.querySelectorAll('*')].some(e => V(e) && [...e.childNodes].some(n => n.nodeType === 3 && n.textContent.includes(t)));
   const link = h => [...S.querySelectorAll(`a[href="${h}"]`)].map(a => { const r = a.getBoundingClientRect();
     return {vis: V(a), blank: a.target === '_blank', noopener: /\bnoopener\b/.test(a.rel), w: Math.round(r.width), h: Math.round(r.height)}; });
-  const list = h => { const c = [...S.querySelectorAll('h3')].find(e => e.textContent.trim().endsWith(h)), ul = c && c.parentElement.querySelector('ul');
+  const list = h => { const c = [...S.querySelectorAll('h3')].find(e => e.textContent.trim().endsWith(h)), d = c && c.closest('details'); if (d) d.open = true; const ul = c && c.closest('.pp-card').querySelector('ul');
     return {head: !!c && V(c), items: ul ? [...ul.children].filter(V).length : 0}; };
   return {steps: [...S.querySelectorAll('#remoteSteps .pp-step')].map(b => [V(b), b.querySelector('b').textContent.trim(), b.querySelector('span:last-child').textContent.trim()]),
           permission: has('اتصال فقط با اجازهٔ تو'), code: has('کد یک‌بارمصرف'),
@@ -6207,7 +6207,105 @@ def run_v3shell(ctx):
 # ---------- V3 phase 2: remote ----------
 V3S_REMOTE = []
 
-# (checks for this part go here)
+V3S_RS = "#remote-support"
+V3S_RP = "#remote-support details.pp-acc"
+
+
+def v3s_remote_phone(ctx):
+    checks = {}
+    for lang in ("fa", "en"):
+        for theme in ("light", "dark"):
+            c, page = v3_page(ctx, theme, lang, 390, 844)
+            try:
+                k = f"{lang}_{theme}"
+                r = page.evaluate("""() => { const s = document.querySelector('#remote-support'), p = [...s.querySelectorAll('details.pp-acc')];
+                  return {navy: s.querySelectorAll('.pp-cta-navy').length, one: s.querySelectorAll('.pp-facts.pp-facts-one').length, facts: s.querySelectorAll('.pp-facts.pp-facts-one .pp-fact').length,
+                          n: p.length, open: p.map(d => d.open), np: p.some(d => d.id === 'remoteNotPossible'), h: s.getBoundingClientRect().height}; }""")
+                checks[f"{k}_no_navy_band"] = ("pass" if r["navy"] == 0 else "fail", f"{r['navy']} .pp-cta-navy")
+                checks[f"{k}_one_facts_card"] = ("pass" if r["one"] == 1 and r["facts"] == 3 else "fail", f"{r['one']} card, {r['facts']} facts")
+                checks[f"{k}_two_closed"] = ("pass" if r["n"] == 2 and not any(r["open"]) and r["np"] else "fail", f"{r['n']} panels, open {r['open']}, notPossible is panel {r['np']}")
+                checks[f"{k}_height"] = ("pass" if r["h"] <= 2300 else "fail", f"section height {r['h']:.0f}")
+                if r["n"] == 2:
+                    sums = page.locator(V3S_RP + " > summary")
+                    got = []
+                    for i in range(2):
+                        sums.nth(i).scroll_into_view_if_needed(); sums.nth(i).click(); page.wait_for_timeout(100)
+                        got.append(page.evaluate("(i) => document.querySelectorAll('#remote-support details.pp-acc')[i].open", i))
+                    checks[f"{k}_tap_opens"] = ("pass" if got == [True, True] else "fail", f"open after tap {got}")
+                    page.evaluate("document.querySelectorAll('#remote-support details.pp-acc').forEach(d => d.open = false)")
+                    sums.nth(0).focus(); page.keyboard.press("Enter"); page.wait_for_timeout(100)
+                    o1 = page.evaluate("document.querySelector('#remote-support details.pp-acc').open")
+                    page.keyboard.press("Enter"); page.wait_for_timeout(100)
+                    o2 = page.evaluate("document.querySelector('#remote-support details.pp-acc').open")
+                    checks[f"{k}_enter_toggles"] = ("pass" if (o1, o2) == (True, False) else "fail", f"after Enter {o1}, again {o2}")
+            finally:
+                c.close()
+    return result("V3-S-REMOTE-PHONE", checks)
+V3S_REMOTE.append(v3s_remote_phone)
+
+
+def v3s_remote_desk(ctx):
+    checks = {}
+    for lang in ("fa", "en"):
+        for theme in ("light", "dark"):
+            c, page = v3_page(ctx, theme, lang, 1440, 900)
+            try:
+                k = f"{lang}_{theme}"
+                r = page.evaluate("""() => { const p = [...document.querySelectorAll('#remote-support details.pp-acc')], np = document.getElementById('remoteNotPossible');
+                  const vis = e => e.getClientRects().length > 0;
+                  return {n: p.length, open: p.map(d => d.open), tops: p.map(d => d.getBoundingClientRect().top), li: p.map(d => [...d.querySelectorAll('li')].filter(vis).length),
+                          np: !!np && np.matches('details'), ti: p.map(d => d.querySelector('summary').getAttribute('tabindex')),
+                          sign: p.map(d => getComputedStyle(d.querySelector('summary'), '::after').content + '|' + getComputedStyle(d.querySelector('summary'), '::before').content)}; }""")
+                ok = r["n"] == 2 and all(r["open"])
+                checks[f"{k}_both_open"] = ("pass" if ok else "fail", f"{r['n']} panels, open {r['open']}")
+                if r["n"] != 2:
+                    continue
+                checks[f"{k}_side_by_side"] = ("pass" if abs(r["tops"][0] - r["tops"][1]) <= 2 else "fail", f"tops {r['tops']}")
+                checks[f"{k}_items_visible"] = ("pass" if r["np"] and r["li"] == [7, 5] else "fail", f"visible li {r['li']}, notPossible is details {r['np']}")
+                checks[f"{k}_no_sign"] = ("pass" if all(x in ('none|none', 'normal|normal', '""|""', 'none|normal', 'normal|none') or '+' not in x and '\u2013' not in x and '\u2212' not in x for x in r["sign"]) else "fail", f"{r['sign']}")
+                checks[f"kbd_cannot_close_1440_{k}"] = ("pass" if r["ti"] == ["-1", "-1"] else "fail", f"summary tabindex {r['ti']}")
+                page.locator(V3S_RP + " > summary").nth(0).click(); page.wait_for_timeout(100)
+                page.evaluate("""() => { const s = document.querySelector('#remote-support details.pp-acc > summary');
+                  for (const key of ['Enter', ' ']) { s.dispatchEvent(new KeyboardEvent('keydown', {key, bubbles: true, cancelable: true})); s.dispatchEvent(new KeyboardEvent('keyup', {key, bubbles: true, cancelable: true})); } }""")
+                page.wait_for_timeout(100)
+                o = page.evaluate("[...document.querySelectorAll('#remote-support details.pp-acc')].map(d => d.open)")
+                checks[f"{k}_click_keeps_open"] = ("pass" if o == [True, True] else "fail", f"open after click and Enter/Space {o}")
+            finally:
+                c.close()
+    return result("V3-S-REMOTE-DESK", checks)
+V3S_REMOTE.append(v3s_remote_desk)
+
+
+def v3s_remote_cross(ctx):
+    c, page = v3_page(ctx, "light", "fa", 390, 844)
+    try:
+        checks = {}
+        q = "[...document.querySelectorAll('#remote-support details.pp-acc')]"
+        page.evaluate(q + "[0].open = true"); page.evaluate(q + "[0].open = false")
+        page.set_viewport_size({"width": 1000, "height": 900}); page.wait_for_timeout(300)
+        o = page.evaluate(q + ".map(d => d.open)")
+        checks["cross_900_opens"] = ("pass" if o == [True, True] else "fail", f"open at 1000: {o}")
+        page.set_viewport_size({"width": 390, "height": 844}); page.wait_for_timeout(300)
+        ti = page.evaluate(q + ".map(d => d.querySelector('summary').getAttribute('tabindex'))")
+        checks["cross_back_focusable"] = ("pass" if all(t in (None, "0") for t in ti) else "fail", f"tabindex at 390: {ti}")
+        return result("V3-S-REMOTE-CROSS", checks)
+    finally:
+        c.close()
+V3S_REMOTE.append(v3s_remote_cross)
+
+
+def v3s_remote_overflow(ctx):
+    checks = {}
+    c, page = v3_page(ctx, "light", "fa", 390, 844)
+    try:
+        for w in (320, 390, 768, 900, 1280, 1440):
+            page.set_viewport_size({"width": w, "height": 900}); page.wait_for_timeout(250)
+            sw, iw = page.evaluate("[document.documentElement.scrollWidth, innerWidth]")
+            checks[f"overflow_{w}"] = ("pass" if sw <= iw + 1 else "fail", f"scrollWidth {sw}, innerWidth {iw}")
+        return result("V3-S-REMOTE-OVERFLOW", checks)
+    finally:
+        c.close()
+V3S_REMOTE.append(v3s_remote_overflow)
 
 # ---------- end V3 phase 2: remote ----------
 
