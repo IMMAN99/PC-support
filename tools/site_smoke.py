@@ -6440,6 +6440,8 @@ V3S_TEXT_JS = r"""(id) => { const s = document.getElementById(id), out = [];
   while (w.nextNode()) { const n = w.currentNode, t = n.textContent.trim(), e = n.parentElement; if (!t || !e) continue;
     if (e.closest('[hidden], .hidden, [aria-hidden="true"], svg, script, style, .sr-only')) continue;
     let o = 1, a = e; while (a && a !== document.body) { o *= parseFloat(getComputedStyle(a).opacity); a = a.parentElement; } if (o < 1) continue;
+    if (e.closest('details:not([open])') && !e.closest('summary')) continue;   /* closed disclosure: content is not rendered */
+    if (!e.checkVisibility({contentVisibilityAuto: true, visibilityProperty: true})) continue;
     const cs = getComputedStyle(e); if (cs.visibility === 'hidden') continue;
     const rg = document.createRange(); rg.selectNodeContents(n); const r = rg.getBoundingClientRect(); if (r.width < 2 || r.height < 2) continue;
     out.push({t: t.slice(0, 24), c: cs.color.match(/[\d.]+/g).slice(0, 3).map(Number), x: r.left + scrollX, y: r.top + scrollY, w: r.width, h: r.height}); }
