@@ -1,10 +1,15 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router";
-import { api, faDate } from "../api";
+import { api, faDate, faDigits } from "../api";
 import { CUSTOMER_NEXT, CUSTOMER_STATUS, REQUEST_TYPE } from "../fa";
 import { ErrorNote, Icon, StatusBadge } from "../components/ui";
+import { useSession } from "../session";
 import { Highlight } from "../search/Highlight";
 import { useLocalSearch } from "../search/useLocalSearch";
+
+type Chip = "all" | "waiting" | "active" | "done";
+const CHIPS: [Chip, string][] = [["all", "همه"], ["waiting", "منتظر جواب تو"], ["active", "در حال انجام"], ["done", "تمام‌شده"]];
+const chipOf = (status: string): Chip => (status === "waiting_customer" ? "waiting" : status === "resolved" || status === "cancelled" ? "done" : "active");
 
 interface Row { code: string; type: string; status: string; category: string; createdAt: string }
 
@@ -26,19 +31,30 @@ function Welcome() {
 
 /** Customer panel home: every request linked to this account, newest first. */
 export function CustomerHome() {
+  const { me } = useSession();
+  const first = me?.name.trim().split(/\s+/)[0];
   const [rows, setRows] = useState<Row[] | null>(null);
   const [error, setError] = useState<unknown>(null);
+  const [chip, setChip] = useState<Chip>("all");
   useEffect(() => { api<Row[]>("/api/customer/requests").then(setRows).catch(setError); }, []);
-  const { box, filtered, words } = useLocalSearch(rows, (r) => [r.code, REQUEST_TYPE[r.type], r.category, CUSTOMER_STATUS[r.status], faDate(r.createdAt)].join(" "));
+  // waiting requests first; Array.sort is stable, so the newest-first order holds inside each group
+  const byChip = rows && [...rows].filter((r) => chip === "all" || chipOf(r.status) === chip).sort((a, b) => Number(b.status === "waiting_customer") - Number(a.status === "waiting_customer"));
+  const { box, filtered, words } = useLocalSearch(byChip, (r) => [r.code, REQUEST_TYPE[r.type], r.category, CUSTOMER_STATUS[r.status], faDate(r.createdAt)].join(" "));
   const empty = rows !== null && rows.length === 0;
+  const count = (c: Chip) => rows ? rows.filter((r) => c === "all" || chipOf(r.status) === c).length : 0;
+  const waiting = count("waiting");
   return (
     <main>
       <div className="spread">
-        <h1>درخواست‌ها</h1>
+        <h1>{first ? `سلام ${first}` : "سلام"}</h1>
         {/* the header already has this button from 561 px up (one primary action per view); the phone header hides it */}
         {!empty && <Link to="/customer/new" className="btn btn-primary cta-phone">درخواست جدید</Link>}
       </div>
+      {waiting > 0 && <p className="lead pv-summary">{waiting === 1 ? "یک درخواست منتظر جواب توست." : `${faDigits(waiting)} درخواست منتظر جواب توست.`}</p>}
       <ErrorNote error={error} />
+      {rows && rows.length > 0 && <div className="pv-chips" role="group" aria-label="وضعیت">
+        {CHIPS.map(([k, label]) => <button key={k} type="button" aria-pressed={chip === k} onClick={() => setChip(k)}>{label} <span className="pv-chip-n">{faDigits(count(k))}</span></button>)}
+      </div>}
       {rows && rows.length > 0 && box}
       {empty && <Welcome />}
       {rows && filtered.length > 0 && (
@@ -51,6 +67,7 @@ export function CustomerHome() {
             <h2 className="req-title"><Link to={`/customer/requests/${r.code}`}><Highlight text={r.category} words={words} /></Link></h2>
             <p className="muted small"><Highlight text={REQUEST_TYPE[r.type] ?? ""} words={words} /> · <span className="mono"><Highlight text={r.code} words={words} /></span></p>
             <p className="req-next">{CUSTOMER_NEXT[r.status]}</p>
+            <Link to={`/customer/requests/${r.code}`} className="btn btn-ghost pv-open">باز کردن ←</Link>
           </li>))}
         </ul>
       )}

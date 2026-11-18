@@ -504,5 +504,46 @@ main.wide > .filters { padding: 8px 10px; background: var(--card); border: 1px s
 /* ---------- end V3 phase 3: admin ---------- */
 
 /* ---------- V3 phase 3: tech-customer ---------- */
-/* (rules for this part go here) */
+/* temporary until the admin region's .pv-table merges; remove at merge */
+.pv-table { width: 100%; border-collapse: collapse; background: var(--card); border: 1px solid var(--line); border-radius: 18px; overflow: hidden; margin: 10px 0; }
+.pv-table th { text-align: start; font-size: 13px; color: var(--soft); padding: 10px 14px; background: var(--blue2); }
+.pv-table td { padding: 12px 14px; border-top: 1px solid var(--line); vertical-align: middle; }
+@media (max-width: 899px) {
+  .pv-table, .pv-table tbody, .pv-table tr, .pv-table td { display: block; }
+  .pv-table { background: none; border: 0; border-radius: 0; overflow: visible; }
+  .pv-table thead { display: none; }
+  .pv-table tr { background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: 8px 14px; margin: 10px 0; }
+  .pv-table td { border: 0; padding: 4px 0; }
+}
+/* end temporary */
+
+/* technician queue (design §6) */
+.pv-titlerow { display: flex; flex-wrap: wrap; gap: 8px 24px; align-items: center; justify-content: space-between; margin-bottom: 14px; }
+.pv-titlerow h1 { margin-bottom: 4px; }
+.pv-titlerow .lead { margin: 0; }
+.pv-titlerow .switch-card { position: static; margin: 0; max-width: 480px; }
+.pv-active { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; justify-content: space-between; margin: 0 0 14px; padding: 14px 20px;
+  border-radius: 18px; background: var(--frame); color: #fff; border: 1px solid var(--frame-line); }
+.pv-active p { margin: 4px 0 0; display: flex; gap: 10px; align-items: center; font-size: 17px; font-weight: 800; }
+.pv-idle { margin: 0 0 14px; }
+.pv-q td.pv-q-problem { max-width: 460px; overflow-wrap: anywhere; }
+.pv-q td p { margin: 0; }
+.pv-q td .q-desc { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.pv-q .q-claim { white-space: nowrap; }
+@media (max-width: 899px) {
+  .pv-q td[data-label]::before { content: attr(data-label) ": "; color: var(--soft); font-size: 13px; font-weight: 700; }
+  .pv-q td.pv-q-problem { max-width: none; }
+  .pv-q .q-claim { width: 100%; margin-top: 6px; }
+}
+.pv-appts { margin-top: 18px; }
+.pv-appts h2 { font-size: 16px; margin: 0 0 6px; }
+.pv-appts ul { margin: 0; padding-inline-start: 18px; }
+
+/* customer home (design §7) */
+.pv-summary { font-weight: 700; color: var(--ink); }
+.pv-chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 4px 0 12px; }
+.pv-chips button { display: inline-flex; align-items: center; gap: 6px; background: var(--card); color: var(--ink); box-shadow: inset 0 0 0 1px var(--field); }
+.pv-chips button[aria-pressed="true"] { background: var(--ink); color: var(--card); box-shadow: none; }
+.pv-chip-n { font-weight: 900; }
+.req-card .pv-open { margin-top: 10px; position: relative; z-index: 1; }   /* above the whole-card link of the title */
 /* ---------- end V3 phase 3: tech-customer ---------- */
