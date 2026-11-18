@@ -12,8 +12,8 @@ function renderBar(me: Partial<Me> | null) {
     : new Response(JSON.stringify({ error: "x" }), { status: 401 })) as unknown as typeof fetch;
   return render(<SessionProvider><MemoryRouter><TopBar /></MemoryRouter></SessionProvider>);
 }
-// Desktop links, then the sign-out button that sits beside them.
-const menuTexts = () => [...document.querySelectorAll("nav.desk a, .right button.desk")].map((e) => e.textContent);
+// Desktop links (customer: header, admin/technician: side menu), then the sign-out button that sits in the header.
+const menuTexts = () => [...document.querySelectorAll("nav.desk a, .pv-side nav a, .right button.desk")].sort((a, b) => Number(!!a.closest(".right")) - Number(!!b.closest(".right"))).map((e) => e.textContent);
 
 describe("homeFor", () => {
   it("sends each role to its landing page", () => {
@@ -30,7 +30,8 @@ describe("TopBar", () => {
   it("shows the name and the full menu for an approved technician", async () => {
     renderBar({});
     expect(await screen.findByText("سارا محمدی")).toHaveClass("top-name");
-    expect(document.querySelector(".brand")!.textContent).toMatch(/پشتیبان پی‌سی\s*·\s*پرتال\s*·\s*سارا محمدی/);
+    expect(document.querySelector(".brand")!.textContent).toMatch(/پشتیبان پی‌سی/);
+    expect(document.querySelector(".who")!.textContent).toMatch(/پرتال\s*·\s*سارا محمدی/);
     expect(menuTexts()).toEqual(["صف درخواست‌ها", "مرخصی", "اطلاعات من", "وضعیت همکاری", "خروج"]);
     expect(TECH_LINKS_APPROVED.map((l) => l[1])).toEqual(["صف درخواست‌ها", "مرخصی", "اطلاعات من", "وضعیت همکاری"]);
   });
@@ -46,7 +47,7 @@ describe("TopBar", () => {
   it("adds change requests, leave and account to the admin menu", async () => {
     renderBar({ role: "admin", name: "مدیر", twoFactorEnabled: true, applicationStatus: null });
     expect(await screen.findByText("مدیر")).toBeInTheDocument();
-    const nav = within(document.querySelector("nav.desk") as HTMLElement);
+    const nav = within(document.querySelector(".pv-side nav") as HTMLElement);
     for (const t of ["درخواست‌های اصلاح", "مرخصی‌ها", "اطلاعات من"]) expect(nav.getByText(t)).toBeInTheDocument();
     expect(ADMIN_LINKS.map((l) => l[1])).toEqual(expect.arrayContaining(["درخواست‌های اصلاح", "مرخصی‌ها", "اطلاعات من"]));
   });

@@ -29,9 +29,226 @@ FX_BASE = {}
 
 # ---------- V3 phase 3: shell ----------
 P3_SHELL = []
-FX_SHELL = {}
+_REQ_ROWS = [{"id": f"r{i}", "code": f"PC-{i}AAAA", "type": "remote", "status": "new", "category": "software", "customerName": "مشتری با نام بسیار طولانی " * 2,
+              "createdAt": "2026-11-19T08:00:00Z", "isSample": False, "unclaimedAlert": False, "assignee": None} for i in range(3)]
+FX_SHELL = {
+    "/api/admin/applications": [{"id": "ap1", "status": "submitted"}, {"id": "ap2", "status": "submitted"}],
+    "/api/admin/requests": lambda route, req: route.fulfill(json=_REQ_ROWS if req.url.endswith("status=new") else {"items": _REQ_ROWS, "nextCursor": None, "total": 3, "mode": "all"}),
+    "/api/admin/change-requests": [{"id": "c1", "status": "open"}, {"id": "c2", "status": "approved"}],
+    "/api/admin/leave": [{"id": "l1", "status": "pending"}],
+    "/api/queue": {"isSenior": True, "mine": None, "escalated": [], "appointments": [],
+                   "waiting": [{"id": f"q{i}", "code": f"PC-{i}AAAA", "type": "remote", "category": "software", "os": None, "tool": None, "description": "مشکل نمونه",
+                                "createdAt": "2026-11-19T08:00:00Z", "isSample": False, "escalationNote": None} for i in range(4)]},
+    "/api/presence": {"online": 3},
+}
+SHELL_PENDING = {"/api/queue": lambda route, req: route.fulfill(status=403, json={"message": "FORBIDDEN"})}
+ADMIN_GROUPS = {"کار": ["/admin", "/admin/requests", "/admin/applications", "/admin/change-requests", "/admin/leave"],
+                "افراد": ["/admin/admins", "/admin/account"], "سیستم": ["/admin/audit", "/admin/outbox"]}
+ADMIN_BADGES = {"/admin/applications": 2, "/admin/requests": 3, "/admin/change-requests": 1, "/admin/leave": 1}
+TECH_LINKS = ["/technician", "/technician/leave", "/technician/account", "/apply"]
+PENDING_LINKS = ["/apply", "/technician/account"]
+FOOT = "© ۱۴۰۵ پشتیبان پی‌سی"
 
-# (checks for this part go here)
+
+def _rgba(s):
+    import re
+    n = [float(x) for x in re.findall(r"[\d.]+", s)]
+    return (n + [1.0])[:4] if len(n) == 3 else n[:4]
+
+
+def _lum(c):
+    f = lambda v: (v / 255 / 12.92) if v / 255 <= 0.03928 else (((v / 255) + 0.055) / 1.055) ** 2.4
+    return 0.2126 * f(c[0]) + 0.7152 * f(c[1]) + 0.0722 * f(c[2])
+
+
+def _ratio(a, b):
+    la, lb = _lum(a), _lum(b)
+    return (max(la, lb) + 0.05) / (min(la, lb) + 0.05)
+
+
+def _side(page):
+    return page.evaluate("""() => { const s = document.querySelector('.pv-side'); if (!s) return null; const r = s.getBoundingClientRect(), cs = getComputedStyle(s);
+      return {visible: cs.display !== 'none' && r.width > 0, right: r.right, width: r.width, vw: innerWidth,
+        links: [...s.querySelectorAll('nav a')].map(a => ({href: new URL(a.href).pathname, cur: a.getAttribute('aria-current'), badge: (a.querySelector('.menu-count')||{}).textContent || ''})),
+        groups: [...s.querySelectorAll('[role=group]')].map(g => g.getAttribute('aria-label')), text: s.textContent}; }""")
+
+
+def _brands(page):
+    return page.evaluate("() => [...document.querySelectorAll('.brand')].filter(e => e.getClientRects().length && getComputedStyle(e).visibility !== 'hidden').length")
+
+
+def shell_admin_1440(portal):
+    ctx, page = portal.page_for("admin", path="/admin/requests")
+    sd = _side(page); fa = lambda n: str(n).translate(str.maketrans("0123456789", "۰۱۲۳۴۵۶۷۸۹"))
+    c = {}
+    c["side_visible_right"] = ("pass", "") if sd and sd["visible"] and sd["right"] > sd["vw"] - 2 else ("fail", str(sd and (sd["visible"], sd["right"])))
+    hrefs = [l["href"] for l in sd["links"]] if sd else []
+    want = [p for ps in ADMIN_GROUPS.values() for p in ps]
+    c["all_links"] = ("pass", "") if sorted(hrefs) == sorted(want) else ("fail", str(hrefs))
+    c["groups"] = ("pass", "") if sd and sd["groups"] == list(ADMIN_GROUPS) else ("fail", str(sd and sd["groups"]))
+    cur = [l["href"] for l in sd["links"] if l["cur"] == "page"] if sd else []
+    c["current"] = ("pass", "") if cur == ["/admin/requests"] else ("fail", str(cur))
+    got = {l["href"]: l["badge"] for l in sd["links"] if l["badge"]} if sd else {}
+    c["badges"] = ("pass", "") if got == {k: fa(v) for k, v in ADMIN_BADGES.items()} else ("fail", str(got))
+    n = _brands(page)
+    c["brand_once"] = ("pass", "") if n == 1 else ("fail", f"{n} visible brands")
+    ctx.close(); return result("shell_admin_1440", c)
+
+
+def shell_tech_1440(portal):
+    ctx, page = portal.page_for("technician", path="/technician")
+    sd = _side(page); c = {}
+    hrefs = [l["href"] for l in sd["links"]] if sd else []
+    c["links"] = ("pass", "") if sd and sd["visible"] and hrefs == TECH_LINKS else ("fail", str(hrefs))
+    got = {l["href"]: l["badge"] for l in sd["links"] if l["badge"]} if sd else {}
+    c["queue_badge"] = ("pass", "") if got == {"/technician": "۴"} else ("fail", str(got))
+    n = _brands(page)
+    c["brand_once"] = ("pass", "") if n == 1 else ("fail", f"{n} visible brands")
+    ctx.close()
+    ctx, page = portal.page_for("technician", path="/technician")
+    page.api_calls.clear(); page.click(".pv-side a[href='/technician/leave']"); page.wait_for_timeout(500)
+    k = page.api_calls.count("GET /api/queue")
+    c["one_queue_call_per_route"] = ("pass", "") if k == 1 else ("fail", f"{k} /api/queue calls after one navigation")
+    ctx.close(); return result("shell_tech_1440", c)
+
+
+def tech_pending_shell(portal):
+    ctx, page = portal.page_for("technician_pending", path="/apply", fixtures=SHELL_PENDING)
+    sd = _side(page); c = {}
+    hrefs = [l["href"] for l in sd["links"]] if sd else []
+    c["links"] = ("pass", "") if sd and sd["visible"] and hrefs == PENDING_LINKS else ("fail", str(hrefs))
+    c["no_badge"] = ("pass", "") if sd and not any(l["badge"] for l in sd["links"]) else ("fail", str(sd))
+    err = page.evaluate("() => document.querySelectorAll('.note.bad, [role=alert]').length")
+    c["no_error"] = ("pass", "") if err == 0 else ("fail", f"{err} error notes")
+    ctx.close(); return result("tech_pending_shell", c)
+
+
+def shell_customer_1440(portal):
+    ctx, page = portal.page_for("customer", path="/customer")
+    c = {}
+    c["no_side"] = ("pass", "") if page.query_selector(".pv-side") is None else ("fail", "side menu present")
+    hdr = page.evaluate("""() => { const h = document.querySelector('header.topbar'); return {links: [...h.querySelectorAll('nav.desk a')].map(a => a.textContent.trim()),
+      cta: [...h.querySelectorAll('a')].some(a => a.textContent.trim() === 'درخواست جدید' && a.getClientRects().length)}; }""")
+    c["links"] = ("pass", "") if hdr["links"] == ["درخواست‌ها", "اطلاعات من"] else ("fail", str(hdr["links"]))
+    c["cta"] = ("pass", "") if hdr["cta"] else ("fail", "no CTA")
+    ctx.close(); return result("shell_customer_1440", c)
+
+
+def shell_phone_390(portal):
+    c = {}
+    for role, path, want in (("admin", "/admin", 9), ("technician", "/technician", 4), ("technician_pending", "/apply", 2), ("customer", "/customer", 2)):
+        ctx, page = portal.page_for(role, width=390, height=800, path=path, fixtures=SHELL_PENDING if role == "technician_pending" else None)
+        side = page.evaluate("() => { const s = document.querySelector('.pv-side'); return !!s && getComputedStyle(s).display !== 'none'; }")
+        page.click("button.menu-btn"); page.wait_for_timeout(200)
+        n = page.evaluate("() => [...document.querySelectorAll('#adminMenu a')].filter(a => a.getClientRects().length).length")
+        ok = not side and n == want
+        c[role] = ("pass", "") if ok else ("fail", f"side visible={side}, drawer links={n}, want {want}")
+        ctx.close()
+    return result("shell_phone_390", c)
+
+
+def shell_glass(portal):
+    c = {}
+    for theme in ("light", "dark"):
+        ctx, page = portal.page_for("admin", theme=theme, path="/admin")
+        h = page.evaluate("() => { const cs = getComputedStyle(document.querySelector('header.topbar')); return [cs.backgroundColor, cs.backdropFilter || cs.webkitBackdropFilter, document.documentElement.dataset.theme]; }")
+        a = _rgba(h[0]); dark_ok = (a[0] < 100) == (theme == "dark")
+        c[theme] = ("pass", "") if a[3] < 0.9 and h[1] not in ("", "none") and h[2] == theme and dark_ok else ("fail", str(h))
+        ctx.close()
+    return result("shell_glass", c)
+
+
+def shell_foot(portal):
+    c = {}
+    for name, role, path in (("signed_in", "admin", "/admin"), ("signed_out", None, "/customer/signin")):
+        ctx, page = portal.page_for(role, path=path)
+        t = page.evaluate("() => [...document.querySelectorAll('.pv-foot')].map(e => e.textContent.trim())")
+        c[name] = ("pass", "") if t == [FOOT] else ("fail", str(t))
+        ctx.close()
+    return result("shell_foot", c)
+
+
+def portal_bg_contrast(portal):
+    from PIL import Image
+    import io
+    c = {}
+    for theme in ("light", "dark"):
+        for role, path in ((None, "/customer/signin"), ("admin", "/admin"), ("customer", "/customer")):
+            ctx, page = portal.page_for(role, theme=theme, path=path)
+            n = page.evaluate("() => getComputedStyle(document.body).backgroundImage.split('radial-gradient').length - 1")
+            els = page.evaluate("""() => [...document.querySelectorAll('main h1, main .lead')].filter(e => !e.closest('.card, .tile, .pp-card') && e.getClientRects().length)
+              .map((e, i) => { e.dataset.pvc = i; const r = e.getBoundingClientRect(); return {i, color: getComputedStyle(e).color, x: r.x, y: r.y + scrollY, w: r.width, h: r.height}; })""")
+            worst = 99.0
+            for e in els:
+                page.evaluate("i => { const e = document.querySelector(`[data-pvc='${i}']`); e.style.color = 'transparent'; }", e["i"])
+                png = page.screenshot(full_page=True, clip={"x": max(e["x"], 0), "y": e["y"], "width": max(1, min(e["w"], 1400)), "height": max(1, e["h"])})
+                img = Image.open(io.BytesIO(png)).convert("RGB"); fg = _rgba(e["color"])[:3]
+                px = list(img.get_flattened_data())[::7] or [(0, 0, 0)]
+                worst = min(worst, min(_ratio(fg, p) for p in px))
+                page.evaluate("i => { document.querySelector(`[data-pvc='${i}']`).style.color = ''; }", e["i"])
+            tag = f"{theme}_{role or 'out'}"
+            c[tag + "_gradients"] = ("pass", "") if n >= 4 else ("fail", f"{n} radial gradients")
+            c[tag + "_contrast"] = ("pass", f"{worst:.2f}") if els and worst >= 4.5 else ("fail", f"{len(els)} texts, worst {worst:.2f}")
+            ctx.close()
+    return result("portal_bg_contrast", c)
+
+
+def shell_keyboard(portal):
+    c = {}
+    for theme in ("light", "dark"):
+        ctx, page = portal.page_for("admin", theme=theme, path="/admin")
+        seen, rings = set(), []
+        for _ in range(45):
+            page.keyboard.press("Tab")
+            f = page.evaluate("""() => { const e = document.activeElement, cs = getComputedStyle(e), inside = !!e.closest('.pv-side');
+              return {side: inside, href: e.getAttribute('href'), ring: cs.outlineStyle !== 'none' && parseFloat(cs.outlineWidth) >= 2, hdr: !!e.closest('header'), tag: e.tagName + ':' + (e.getAttribute('href') || e.className)}; }""")
+            if f["side"] and f["href"]: seen.add(f["href"])
+            if not f["tag"].startswith("BODY"): rings.append(f["ring"] or f["tag"])   # Tab wrapped past the last stop
+        want = {p for ps in ADMIN_GROUPS.values() for p in ps}
+        c[theme + "_reaches_all"] = ("pass", "") if want <= seen else ("fail", f"missing {sorted(want - seen)}")
+        c[theme + "_ring"] = ("pass", "") if all(r is True for r in rings) else ("fail", f"no ring on {[r for r in rings if r is not True]}")
+        ctx.close()
+    return result("shell_keyboard", c)
+
+
+def shell_fit_900_1100(portal):
+    c = {}
+    old = ME["admin"]
+    ME["admin"] = {**old, "name": "محمدحسین عبدالرحمانی " * 3}
+    try:
+        for w in (900, 1000, 1100, 1440):
+            for path in ("/admin", "/admin/requests", "/admin/audit"):
+                ctx, page = portal.page_for("admin", width=w, path=path)
+                o = page.evaluate("() => document.documentElement.scrollWidth - innerWidth")
+                c[f"{w}{path}"] = ("pass", "") if o <= 0 else ("fail", f"overflow {o}px")
+                ctx.close()
+    finally:
+        ME["admin"] = old
+    return result("shell_fit_900_1100", c)
+
+
+def shell_phone_fit(portal):
+    c = {}
+    saved = dict(ME)
+    long_name = "محمدحسین عبدالرحمانی " * 3
+    for k in ("admin", "technician", "technician_pending", "customer"):
+        ME[k] = {**saved[k], "name": long_name[:60]}
+    try:
+        for role, path in (("admin", "/admin"), ("technician", "/technician"), ("technician_pending", "/apply"), ("customer", "/customer"), (None, "/customer/signin")):
+            for w in (320, 360, 390):
+                ctx, page = portal.page_for(role, width=w, height=700, path=path, fixtures=SHELL_PENDING if role == "technician_pending" else None)
+                r = page.evaluate("""() => ({over: document.documentElement.scrollWidth - innerWidth,
+                  out: [...document.querySelectorAll('header.topbar a, header.topbar button, header.topbar .who')].filter(e => e.getClientRects().length && !e.closest('#adminMenu'))
+                    .map(e => [e.className || e.tagName, e.getBoundingClientRect()]).filter(([, b]) => b.left < -0.5 || b.right > innerWidth + 0.5).map(([n]) => n)})""")
+                c[f"{role}_{w}"] = ("pass", "") if r["over"] <= 1 and not r["out"] else ("fail", f"overflow {r['over']}px, outside: {r['out']}")
+                ctx.close()
+    finally:
+        ME.update(saved)
+    return result("shell_phone_fit", c)
+
+
+P3_SHELL += [shell_phone_fit, shell_admin_1440, shell_tech_1440, tech_pending_shell, shell_customer_1440, shell_phone_390, shell_glass, shell_foot,
+             portal_bg_contrast, shell_keyboard, shell_fit_900_1100]
 
 # ---------- end V3 phase 3: shell ----------
 
