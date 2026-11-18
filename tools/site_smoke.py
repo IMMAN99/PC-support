@@ -3441,6 +3441,7 @@ def layer_drawer_rapid_toggle(page):
 
 def layer_toast_announced(page):
     """Review I-3: a toast raised inside a window (booking step 1 with nothing chosen) is in a live region outside inert content."""
+    page.evaluate("document.getElementById('remoteNotPossible').open = true")   # V3 phase 2: the panel with the booking button starts closed on phones
     page.locator('[data-onclick*="openBookingModal"]:visible').first.click(); _quiet(page)
     page.locator('#bookingModal [data-onclick="bookingStep1Next()"]').click()
     poll(page, "() => !document.getElementById('toastBox').classList.contains('opacity-0')", 1500)

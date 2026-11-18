@@ -1333,6 +1333,24 @@
       "to": "برای ذخیره، اول یک سرویس انتخاب کن.",
       "status": "approved",
       "note": "site-public-1 IRAN-01: no AI service is preselected. New Persian draft, for owner approval. Persian approved by the owner 2026-11-14."
+    },
+    "remote.cta.title": {
+      "from": "جوابت را نگرفتی؟",
+      "to": null,
+      "status": "approved",
+      "note": "V3 phase 2: owner approved removing the repeated remote-support band (2026-11-18 14:56, prototype 15:02)."
+    },
+    "remote.cta.text": {
+      "from": "بعد از ثبت، یک کد پیگیری می‌گیری و هر وقت خواستی وضعیت درخواستت را می‌بینی.",
+      "to": null,
+      "status": "approved",
+      "note": "V3 phase 2: owner approved removing the repeated remote-support band (2026-11-18 14:56, prototype 15:02)."
+    },
+    "plans.popular": {
+      "from": null,
+      "to": "پرطرفدار",
+      "status": "approved",
+      "note": "V3 phase 2: label on the featured monthly plan, approved by the owner 2026-11-18 15:02."
     }
   }
 }
