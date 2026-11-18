@@ -30,7 +30,7 @@ MATRIX_WIDTHS = (320, 375, 768, 1024, 1280, 1440)
 HEADER_WIDTHS = (320, 360, 375)
 GROUP_NAMES = ("matrix", "focus", "visibility", "header", "zoom", "lang", "loader", "probes", "blocked", "partial",
                "recovery", "layers", "hero", "tiles", "tabs", "remote", "ai", "plans", "office", "faq", "consent", "perf", "links", "direction_mirror",
-               "production", "v3shell")
+               "production", "v3shell", "v3sections")
 
 # ----------------------------------------------------------------------------------------------- health
 CATEGORIES = ("pageerror", "onerror", "console_error", "console_warning", "requestfailed", "http", "missing_asset", "unhandledrejection")
@@ -2049,6 +2049,8 @@ def fp_win(page, w):
     rows, first_open = {}, None
     for mid, opener, close in WINDOWS:
         def open_():
+            # V3 phase 2: on phones the booking button sits in a closed <details> panel; a person opens the panel first
+            _ev(page, f"() => document.querySelectorAll({json.dumps(opener)}).forEach(e => {{ const d = e.closest('details:not([open])'); if (d) d.open = true; }})")
             loc = page.locator(f"{opener}:visible")
             if loc.count():
                 loc.first.click(); how = "click"
@@ -3041,7 +3043,7 @@ REMOTE_JS = r"""() => { const S = document.getElementById('remote-support'), V =
   const has = t => [...S.querySelectorAll('*')].some(e => V(e) && [...e.childNodes].some(n => n.nodeType === 3 && n.textContent.includes(t)));
   const link = h => [...S.querySelectorAll(`a[href="${h}"]`)].map(a => { const r = a.getBoundingClientRect();
     return {vis: V(a), blank: a.target === '_blank', noopener: /\bnoopener\b/.test(a.rel), w: Math.round(r.width), h: Math.round(r.height)}; });
-  const list = h => { const c = [...S.querySelectorAll('h3')].find(e => e.textContent.trim().endsWith(h)), ul = c && c.parentElement.querySelector('ul');
+  const list = h => { const c = [...S.querySelectorAll('h3')].find(e => e.textContent.trim().endsWith(h)), d = c && c.closest('details'); if (d) d.open = true; const ul = c && c.closest('.pp-card').querySelector('ul');
     return {head: !!c && V(c), items: ul ? [...ul.children].filter(V).length : 0}; };
   return {steps: [...S.querySelectorAll('#remoteSteps .pp-step')].map(b => [V(b), b.querySelector('b').textContent.trim(), b.querySelector('span:last-child').textContent.trim()]),
           permission: has('اتصال فقط با اجازهٔ تو'), code: has('کد یک‌بارمصرف'),
@@ -3119,7 +3121,7 @@ def plans_prices_unchanged(page):
     # re-segmented runs listed in fa_changes (task 17: words unchanged, the runs around a number were wrapped in keyed spans) count as
     # the same text, as in audit.py w2_fa_unchanged
     ch = [c for k, c in json.loads((ROOT / "tools/i18n_copy_status.json").read_text(encoding="utf-8")).get("fa_changes", {}).items() if k.startswith("plans.")]
-    allow_from, allow_to = {c["from"] for c in ch if c.get("from")}, {c["to"] for c in ch if c.get("to")}
+    allow_from, allow_to = {c["from"] for c in ch if c.get("from")}, {c["to"] for c in ch if c.get("to")} | {"پرطرفدار"}  # V3 phase 2: the approved plan tag
     miss = [t for t in (want - have).elements() if t not in allow_from]
     extra = [t for t in (have - want).elements() if t not in allow_to]
     got = {}
@@ -3441,6 +3443,7 @@ def layer_drawer_rapid_toggle(page):
 
 def layer_toast_announced(page):
     """Review I-3: a toast raised inside a window (booking step 1 with nothing chosen) is in a live region outside inert content."""
+    page.evaluate("document.getElementById('remoteNotPossible').open = true")   # V3 phase 2: the panel with the booking button starts closed on phones
     page.locator('[data-onclick*="openBookingModal"]:visible').first.click(); _quiet(page)
     page.locator('#bookingModal [data-onclick="bookingStep1Next()"]').click()
     poll(page, "() => !document.getElementById('toastBox').classList.contains('opacity-0')", 1500)
@@ -6201,11 +6204,545 @@ def run_v3shell(ctx):
     return out
 
 
+# ----------------------------------------------------------------------------------------------- V3 phase 2 (group v3sections)
+# Each part adds its checks only inside its own region and registers them with V3S_<LIST>.append(fn).
+
+# ---------- V3 phase 2: remote ----------
+V3S_REMOTE = []
+
+V3S_RS = "#remote-support"
+V3S_RP = "#remote-support details.pp-acc"
+V3S_GAPS = """() => [...document.querySelectorAll('#remote-support details.pp-acc')].map(d => {
+  const k = [...d.querySelectorAll(':scope > p, :scope > ul, :scope > button, :scope > .pp-tags')].map(e => e.getBoundingClientRect()); const g = [];
+  for (let i = 1; i < k.length; i++) g.push(Math.round(k[i].top - k[i - 1].bottom)); return g; })"""
+
+
+def v3s_remote_phone(ctx):
+    checks = {}
+    for lang in ("fa", "en"):
+        for theme in ("light", "dark"):
+            c, page = v3_page(ctx, theme, lang, 390, 844)
+            try:
+                k = f"{lang}_{theme}"
+                r = page.evaluate("""() => { const s = document.querySelector('#remote-support'), p = [...s.querySelectorAll('details.pp-acc')];
+                  return {navy: s.querySelectorAll('.pp-cta-navy').length, one: s.querySelectorAll('.pp-facts.pp-facts-one').length, facts: s.querySelectorAll('.pp-facts.pp-facts-one .pp-fact').length,
+                          n: p.length, open: p.map(d => d.open), np: p.some(d => d.id === 'remoteNotPossible'), h: s.getBoundingClientRect().height}; }""")
+                checks[f"{k}_no_navy_band"] = ("pass" if r["navy"] == 0 else "fail", f"{r['navy']} .pp-cta-navy")
+                checks[f"{k}_one_facts_card"] = ("pass" if r["one"] == 1 and r["facts"] == 3 else "fail", f"{r['one']} card, {r['facts']} facts")
+                checks[f"{k}_two_closed"] = ("pass" if r["n"] == 2 and not any(r["open"]) and r["np"] else "fail", f"{r['n']} panels, open {r['open']}, notPossible is panel {r['np']}")
+                checks[f"{k}_height"] = ("pass" if r["h"] <= 2300 else "fail", f"section height {r['h']:.0f}")
+                if r["n"] == 2:
+                    sums = page.locator(V3S_RP + " > summary")
+                    got = []
+                    for i in range(2):
+                        sums.nth(i).scroll_into_view_if_needed(); sums.nth(i).click(); page.wait_for_timeout(100)
+                        got.append(page.evaluate("(i) => document.querySelectorAll('#remote-support details.pp-acc')[i].open", i))
+                    checks[f"{k}_tap_opens"] = ("pass" if got == [True, True] else "fail", f"open after tap {got}")
+                    page.evaluate("document.querySelectorAll('#remote-support details.pp-acc').forEach(d => d.open = false)")
+                    sums.nth(0).focus(); page.keyboard.press("Enter"); page.wait_for_timeout(100)
+                    o1 = page.evaluate("document.querySelector('#remote-support details.pp-acc').open")
+                    page.keyboard.press("Enter"); page.wait_for_timeout(100)
+                    o2 = page.evaluate("document.querySelector('#remote-support details.pp-acc').open")
+                    checks[f"{k}_enter_toggles"] = ("pass" if (o1, o2) == (True, False) else "fail", f"after Enter {o1}, again {o2}")
+            finally:
+                c.close()
+    c, page = v3_page(ctx, "light", "fa", 390, 844)
+    try:
+        page.evaluate("document.querySelectorAll('#remote-support details.pp-acc').forEach(d => d.open = true)"); page.wait_for_timeout(150)
+        for i, g in enumerate(page.evaluate(V3S_GAPS)):
+            checks[f"panel{i}_gaps"] = ("pass" if g and min(g) >= 12 else "fail", f"p to list, list to button: {g}")
+    finally:
+        c.close()
+    return result("V3-S-REMOTE-PHONE", checks)
+V3S_REMOTE.append(v3s_remote_phone)
+
+
+def v3s_remote_desk(ctx):
+    checks = {}
+    for lang in ("fa", "en"):
+        for theme in ("light", "dark"):
+            c, page = v3_page(ctx, theme, lang, 1440, 900)
+            try:
+                k = f"{lang}_{theme}"
+                r = page.evaluate("""() => { const p = [...document.querySelectorAll('#remote-support details.pp-acc')], np = document.getElementById('remoteNotPossible');
+                  const vis = e => e.getClientRects().length > 0;
+                  return {n: p.length, open: p.map(d => d.open), tops: p.map(d => d.getBoundingClientRect().top), li: p.map(d => [...d.querySelectorAll('li')].filter(vis).length),
+                          np: !!np && np.matches('details'), ti: p.map(d => d.querySelector('summary').getAttribute('tabindex')),
+                          sign: p.map(d => getComputedStyle(d.querySelector('summary'), '::after').content + '|' + getComputedStyle(d.querySelector('summary'), '::before').content)}; }""")
+                ok = r["n"] == 2 and all(r["open"])
+                checks[f"{k}_both_open"] = ("pass" if ok else "fail", f"{r['n']} panels, open {r['open']}")
+                if r["n"] != 2:
+                    continue
+                checks[f"{k}_side_by_side"] = ("pass" if abs(r["tops"][0] - r["tops"][1]) <= 2 else "fail", f"tops {r['tops']}")
+                checks[f"{k}_items_visible"] = ("pass" if r["np"] and r["li"] == [7, 5] else "fail", f"visible li {r['li']}, notPossible is details {r['np']}")
+                checks[f"{k}_no_sign"] = ("pass" if all(x in ('none|none', 'normal|normal', '""|""', 'none|normal', 'normal|none') or '+' not in x and '\u2013' not in x and '\u2212' not in x for x in r["sign"]) else "fail", f"{r['sign']}")
+                checks[f"kbd_cannot_close_1440_{k}"] = ("pass" if r["ti"] == ["-1", "-1"] else "fail", f"summary tabindex {r['ti']}")
+                page.locator(V3S_RP + " > summary").nth(0).click(); page.wait_for_timeout(100)
+                page.evaluate("""() => { const s = document.querySelector('#remote-support details.pp-acc > summary');
+                  for (const key of ['Enter', ' ']) { s.dispatchEvent(new KeyboardEvent('keydown', {key, bubbles: true, cancelable: true})); s.dispatchEvent(new KeyboardEvent('keyup', {key, bubbles: true, cancelable: true})); } }""")
+                page.wait_for_timeout(100)
+                o = page.evaluate("[...document.querySelectorAll('#remote-support details.pp-acc')].map(d => d.open)")
+                checks[f"{k}_click_keeps_open"] = ("pass" if o == [True, True] else "fail", f"open after click and Enter/Space {o}")
+            finally:
+                c.close()
+    c, page = v3_page(ctx, "light", "fa", 1440, 900)
+    try:
+        for i, g in enumerate(page.evaluate(V3S_GAPS)):
+            checks[f"panel{i}_gaps"] = ("pass" if g and min(g) >= 12 else "fail", f"p to list, list to button: {g}")
+    finally:
+        c.close()
+    return result("V3-S-REMOTE-DESK", checks)
+V3S_REMOTE.append(v3s_remote_desk)
+
+
+def v3s_remote_cross(ctx):
+    c, page = v3_page(ctx, "light", "fa", 390, 844)
+    try:
+        checks = {}
+        q = "[...document.querySelectorAll('#remote-support details.pp-acc')]"
+        page.evaluate(q + "[0].open = true"); page.evaluate(q + "[0].open = false")
+        page.set_viewport_size({"width": 1000, "height": 900}); page.wait_for_timeout(300)
+        o = page.evaluate(q + ".map(d => d.open)")
+        checks["cross_900_opens"] = ("pass" if o == [True, True] else "fail", f"open at 1000: {o}")
+        page.set_viewport_size({"width": 390, "height": 844}); page.wait_for_timeout(300)
+        ti = page.evaluate(q + ".map(d => d.querySelector('summary').getAttribute('tabindex'))")
+        checks["cross_back_focusable"] = ("pass" if all(t in (None, "0") for t in ti) else "fail", f"tabindex at 390: {ti}")
+        return result("V3-S-REMOTE-CROSS", checks)
+    finally:
+        c.close()
+V3S_REMOTE.append(v3s_remote_cross)
+
+
+def v3s_remote_overflow(ctx):
+    checks = {}
+    c, page = v3_page(ctx, "light", "fa", 390, 844)
+    try:
+        for w in (320, 390, 768, 900, 1280, 1440):
+            page.set_viewport_size({"width": w, "height": 900}); page.wait_for_timeout(250)
+            sw, iw = page.evaluate("[document.documentElement.scrollWidth, innerWidth]")
+            checks[f"overflow_{w}"] = ("pass" if sw <= iw + 1 else "fail", f"scrollWidth {sw}, innerWidth {iw}")
+        return result("V3-S-REMOTE-OVERFLOW", checks)
+    finally:
+        c.close()
+V3S_REMOTE.append(v3s_remote_overflow)
+
+
+def v3s_remote_dl_focus(ctx):
+    checks = {}
+    for w in (390, 1440):
+        c, page = v3_page(ctx, "light", "fa", w, 900)
+        try:
+            page.locator("#remote-support .pp-dl").first.scroll_into_view_if_needed()
+            for i in range(2):
+                page.locator("#remote-support .pp-dl").nth(i).focus(); page.keyboard.press("Shift+Tab"); page.keyboard.press("Tab"); page.wait_for_timeout(100)
+                r = page.evaluate("""() => { const a = document.activeElement, cs = getComputedStyle(a), o = (parseFloat(cs.outlineWidth) || 0) + (parseFloat(cs.outlineOffset) || 0), b = a.getBoundingClientRect();
+                  let n = a.parentElement, bad = null; const ring = {l: b.left - o, r: b.right + o, t: b.top - o, b: b.bottom + o};
+                  for (; n && n !== document.body; n = n.parentElement) { const s = getComputedStyle(n); if (s.overflow !== 'visible' || s.overflowX !== 'visible' || s.overflowY !== 'visible') { const q = n.getBoundingClientRect();
+                    if (ring.l < q.left || ring.r > q.right || ring.t < q.top || ring.b > q.bottom) { bad = n.className; break; } } }
+                  return {dl: a.classList.contains('pp-dl'), o, bad}; }""")
+                checks[f"dl{i}_{w}_ring_unclipped"] = ("pass" if r["dl"] and not r["bad"] else "fail", f"focused pp-dl {r['dl']}, ring {r['o']}px, clipped by {r['bad']}")
+        finally:
+            c.close()
+    return result("V3-S-REMOTE-DL-FOCUS", checks)
+V3S_REMOTE.append(v3s_remote_dl_focus)
+
+# ---------- end V3 phase 2: remote ----------
+
+
+# ---------- V3 phase 2: prices-faq ----------
+V3S_PRICE_FAQ = []
+
+V3_PF_OVF = "() => document.documentElement.scrollWidth <= innerWidth + 1"
+
+
+def v3_check_plans_phone(ctx):
+    checks = {}
+    for theme in ("light", "dark"):
+        c, page = v3_page(ctx, theme, "fa", 390, 844)
+        try:
+            r = page.evaluate("""() => { const row = document.getElementById('pricePlans'), vw = innerWidth;
+              const tag = document.querySelector('.pp-plan.is-featured .pp-plan-tag');
+              return {sw: row.scrollWidth, cw: row.clientWidth, snap: getComputedStyle(row).scrollSnapType,
+                ws: [...row.querySelectorAll('.pp-plan')].map(p => p.getBoundingClientRect().width / vw),
+                tag: tag && tag.textContent.trim(), first: !!tag && tag.parentElement.firstElementChild === tag,
+                page: document.documentElement.scrollWidth <= innerWidth + 1}; }""")
+            checks[f"{theme}_row_scrolls"] = ("pass" if r["sw"] > r["cw"] and "x" in r["snap"] else "fail", f"sw {r['sw']} cw {r['cw']} snap {r['snap']!r}")
+            checks[f"{theme}_page_no_overflow"] = ("pass" if r["page"] else "fail", "")
+            checks[f"{theme}_card_width"] = ("pass" if r["ws"] and all(.75 <= w <= .9 for w in r["ws"]) else "fail", f"{[round(w, 2) for w in r['ws']]}")
+            checks[f"{theme}_tag_fa"] = ("pass" if r["tag"] == "پرطرفدار" and r["first"] else "fail", f"{r['tag']!r} first child {r['first']}")
+            ct = page.evaluate("""() => { const t = document.querySelector('.pp-plan.is-featured .pp-plan-tag'); if (!t) return null;
+              const cs = getComputedStyle(t); return {fg: cs.color.match(/[\\d.]+/g).slice(0, 3).map(Number), bg: cs.backgroundColor.match(/[\\d.]+/g).slice(0, 3).map(Number)}; }""")
+            if ct:
+                a, b = sorted((_lum(ct["fg"]), _lum(ct["bg"])), reverse=True)
+                ratio = (a + .05) / (b + .05)
+                checks[f"{theme}_tag_contrast"] = ("pass" if ratio >= 4.5 else "fail", f"{ratio:.2f}:1")
+            else:
+                checks[f"{theme}_tag_contrast"] = ("fail", "no tag")
+        finally:
+            c.close()
+    return result("V3-S-PLANS-PHONE", checks)
+V3S_PRICE_FAQ.append(v3_check_plans_phone)
+
+
+def v3_check_plans_en_390(ctx):
+    c, page = v3_page(ctx, "light", "en", 390, 844)
+    try:
+        t = page.evaluate("(document.querySelector('.pp-plan.is-featured .pp-plan-tag') || {}).textContent")
+        ok = page.evaluate(V3_PF_OVF)
+        return result("plans_row_en_390", {"tag_en": ("pass" if (t or "").strip() == "Popular" else "fail", f"{t!r}"),
+                                           "page_no_overflow": ("pass" if ok else "fail", "")})
+    finally:
+        c.close()
+V3S_PRICE_FAQ.append(v3_check_plans_en_390)
+
+
+def v3_check_plans_desk(ctx):
+    c, page = v3_page(ctx, "light", "fa", 1440, 900)
+    try:
+        r = page.evaluate("""() => { const ps = [...document.querySelectorAll('#pricePlans .pp-plan')], t = document.querySelector('.pp-plan-tag');
+          const sec = document.getElementById('plans'); const tb = t && t.getBoundingClientRect();
+          return {tops: ps.map(p => p.getBoundingClientRect().top), n: ps.length, tagTop: tb && tb.top, secTop: sec.getBoundingClientRect().top,
+            vis: !!tb && tb.width > 0 && getComputedStyle(t).visibility !== 'hidden'}; }""")
+        row = r["n"] == 3 and max(r["tops"]) - min(r["tops"]) <= 2
+        return result("V3-S-PLANS-DESK", {"three_in_row": ("pass" if row else "fail", f"{r['n']} cards, tops {[round(x) for x in r['tops']]}"),
+                                          "tag_visible_unclipped": ("pass" if r["vis"] and r["tagTop"] >= r["secTop"] else "fail", f"tag top {r['tagTop']}, section top {r['secTop']}")})
+    finally:
+        c.close()
+V3S_PRICE_FAQ.append(v3_check_plans_desk)
+
+
+def v3_check_faq_phone(ctx):
+    c, page = v3_page(ctx, "light", "fa", 390, 844)
+    try:
+        r = page.evaluate("""() => { const q = s => document.querySelector(s), top = s => q(s).getBoundingClientRect().top;
+          const lead = q('#faq .pp-sec-lead').getBoundingClientRect();
+          return {order: [top('#faqTitle'), top('#faqFilters'), top('#faqList'), top('.pp-ask-card')], gap: q('#faqFilters').getBoundingClientRect().top - lead.bottom}; }""")
+        o = r["order"]
+        checks = {"order": ("pass" if o == sorted(o) and len(set(o)) == 4 else "fail", f"{[round(x) for x in o]}"),
+                  "no_gap": ("pass" if r["gap"] <= 32 else "fail", f"lead to filters {r['gap']:.0f}px")}
+        page.evaluate("""() => { const l = document.getElementById('faqList').getBoundingClientRect(); window.scrollTo({top: scrollY + l.top + l.height / 2 - 400, behavior: 'instant'}); }""")
+        page.wait_for_timeout(200)
+        s = page.evaluate("""() => { const f = document.getElementById('faqFilters'), h = document.getElementById('mainHeader').getBoundingClientRect(),
+          bg = getComputedStyle(f).backgroundColor.match(/[\\d.]+/g).map(Number); return {ft: f.getBoundingClientRect().top, hb: h.bottom, a: bg.length > 3 ? bg[3] : 1}; }""")
+        checks["faq_sticky_under_header"] = ("pass" if s["hb"] - 1 <= s["ft"] <= s["hb"] + 4 and s["a"] == 1 else "fail", f"filters top {s['ft']:.1f}, header bottom {s['hb']:.1f}, alpha {s['a']}")
+        page.click("#faqFilters [data-cat='remote']"); page.wait_for_timeout(200)
+        n = page.evaluate("[...document.querySelectorAll('#faqList .pp-faq-item')].filter(e => e.getBoundingClientRect().height > 0).length")
+        checks["remote_filter_3"] = ("pass" if n == 3 else "fail", f"{n} visible")
+        return result("V3-S-FAQ-PHONE", checks)
+    finally:
+        c.close()
+V3S_PRICE_FAQ.append(v3_check_faq_phone)
+
+
+def v3_check_faq_desk(ctx):
+    c, page = v3_page(ctx, "light", "fa", 1440, 900)
+    try:
+        r = page.evaluate("""() => { const t = s => document.querySelector(s).getBoundingClientRect(), a = document.querySelector('.pp-ask-card');
+          const kids = [...a.querySelectorAll('.pp-ask-row a, .pp-ask-row button')].map(e => e.getBoundingClientRect().top);
+          const txt = a.querySelector('b').getBoundingClientRect().top;
+          return {side: t('.pp-faq-side').top, list: t('#faqList').top, kids, txt, fit: a.scrollWidth <= a.clientWidth + 1}; }""")
+        return result("V3-S-FAQ-DESK", {"two_columns": ("pass" if abs(r["side"] - r["list"]) <= 40 else "fail", f"side {r['side']:.0f}, list {r['list']:.0f}"),
+            "ask_one_row": ("pass" if len(r["kids"]) == 2 and abs(r["kids"][0] - r["kids"][1]) <= 4 and abs(r["txt"] - r["kids"][0]) <= 60 else "fail", f"buttons {r['kids']}, text {r['txt']}"),
+            "ask_fits": ("pass" if r["fit"] else "fail", "buttons stay inside the card")})
+    finally:
+        c.close()
+V3S_PRICE_FAQ.append(v3_check_faq_desk)
+
+
+def v3_check_faq_ask_mid(ctx):
+    checks = {}
+    c, page = v3_page(ctx, "light", "fa", 900, 900)
+    try:
+        for w in (900, 1000, 1100, 1200, 1280):
+            page.set_viewport_size({"width": w, "height": 900}); page.wait_for_timeout(250)
+            r = page.evaluate("""() => { const a = document.querySelector('.pp-ask-card'), ar = a.getBoundingClientRect();
+              const sp = a.querySelector(':scope > span').getBoundingClientRect();
+              const out = [...a.querySelectorAll('*')].some(e => { const b = e.getBoundingClientRect(); return b.width > 0 && (b.right > ar.right + 1 || b.left < ar.left - 1); });
+              return {sw: sp.width, out, fit: a.scrollWidth <= a.clientWidth + 1}; }""")
+            checks[f"text_width_{w}"] = ("pass" if r["sw"] >= 200 else "fail", f"text block {r['sw']:.0f}px")
+            checks[f"no_overflow_{w}"] = ("pass" if r["fit"] and not r["out"] else "fail", f"fit {r['fit']}, child outside {r['out']}")
+        return result("V3-S-FAQ-DESK-MID", checks)
+    finally:
+        c.close()
+V3S_PRICE_FAQ.append(v3_check_faq_ask_mid)
+
+
+def v3_check_faq_focus_phone(ctx):
+    c, page = v3_page(ctx, "light", "fa", 390, 844)
+    try:
+        page.evaluate("""() => { const l = document.getElementById('faqList').getBoundingClientRect(); window.scrollTo({top: scrollY + l.top + 600, behavior: 'instant'}); }""")
+        page.wait_for_timeout(200)
+        qs = page.locator("#faqList .pp-faq-q")
+        qs.nth(2).focus(); page.keyboard.press("Shift+Tab"); page.keyboard.press("Shift+Tab"); page.wait_for_timeout(400)
+        r = page.evaluate("""() => { const a = document.activeElement, f = document.getElementById('faqFilters').getBoundingClientRect();
+          return {q: a.classList.contains('pp-faq-q'), top: a.getBoundingClientRect().top, fb: f.bottom}; }""")
+        return result("V3-S-FAQ-FOCUS-PHONE", {"focused_below_filters": ("pass" if r["q"] and r["top"] >= r["fb"] - 0.5 else "fail", f"focused question {r['q']}, top {r['top']:.1f}, filters bottom {r['fb']:.1f}")})
+    finally:
+        c.close()
+V3S_PRICE_FAQ.append(v3_check_faq_focus_phone)
+
+# ---------- end V3 phase 2: prices-faq ----------
+
+
+# ---------- V3 phase 2: sections ----------
+V3S_SECTIONS = []
+
+V3S_SEC_IDS = ["get-help", "ai-diagnostic", "remote-support", "slow-pc", "plans", "office", "faq"]
+V3S_OPENERS = {"get-help": "#helpTitle", "ai-diagnostic": "#aiTitle", "slow-pc": "#slowTitle", "plans": "#plansTitle", "faq": "#faqTitle", "office": "#office"}   # remote-support is already navy
+V3S_COMBOS = [("light", 1440), ("dark", 1440), ("light", 390), ("dark", 390)]
+V3S_STYLE_JS = """(ids) => { const out = [];
+  for (const id of ids) { const s = document.getElementById(id); if (!s) { out.push({id, missing: true}); continue; }
+    const bad = [];
+    for (const e of s.querySelectorAll('.pp-card, .pp-panel, .pp-price-card')) { if (!e.getClientRects().length) continue;
+      const r = parseFloat(getComputedStyle(e).borderTopLeftRadius); if (r !== 28) bad.push('card ' + (e.className + '').slice(0, 24) + ' r=' + r); }
+    for (const e of s.querySelectorAll('.pp-btn, .pp-btn-ghost, .pp-chip, .pp-filter')) { if (!e.getClientRects().length) continue; if (e.closest('.pp-ask-card')) continue;   /* the ask card belongs to prices-faq */
+      const r = parseFloat(getComputedStyle(e).borderTopLeftRadius), h = e.getBoundingClientRect().height; if (!(r >= 999 || Math.abs(r - h / 2) < 1)) bad.push('pill ' + (e.className + '').slice(0, 24) + ' r=' + r + ' h=' + Math.round(h)); }
+    for (const e of s.querySelectorAll('.pp-h2')) { const w = parseInt(getComputedStyle(e).fontWeight, 10); if (w !== 900) bad.push('h2 weight ' + w); }
+    out.push({id, bad}); }
+  return out; }"""
+V3S_GLOW_JS = """(map) => { const out = {};
+  for (const [id, sel] of Object.entries(map)) { const e = document.querySelector(sel); out[id] = e ? getComputedStyle(e).backgroundImage.includes('radial-gradient') : null; }
+  const stray = [];
+  for (const e of document.querySelectorAll('.pp-card *, .pp-card, p')) for (const p of [null, '::before', '::after'])
+    if (getComputedStyle(e, p).backgroundImage.includes('radial-gradient')) stray.push((e.id || e.className || e.tagName).toString().slice(0, 30) + (p || ''));
+  const o = document.querySelector('#helpTitle'), cs = o && getComputedStyle(o);
+  return {out, stray, anim: cs ? [cs.animationName, cs.transitionDuration] : null}; }"""
+V3S_TEXT_JS = r"""(id) => { const s = document.getElementById(id), out = [];
+  const w = document.createTreeWalker(s, NodeFilter.SHOW_TEXT);
+  while (w.nextNode()) { const n = w.currentNode, t = n.textContent.trim(), e = n.parentElement; if (!t || !e) continue;
+    if (e.closest('[hidden], .hidden, [aria-hidden="true"], svg, script, style, .sr-only')) continue;
+    let o = 1, a = e; while (a && a !== document.body) { o *= parseFloat(getComputedStyle(a).opacity); a = a.parentElement; } if (o < 1) continue;
+    if (e.closest('details:not([open])') && !e.closest('summary')) continue;   /* closed disclosure: content is not rendered */
+    if (!e.checkVisibility({contentVisibilityAuto: true, visibilityProperty: true})) continue;
+    const cs = getComputedStyle(e); if (cs.visibility === 'hidden') continue;
+    const rg = document.createRange(); rg.selectNodeContents(n); const r = rg.getBoundingClientRect(); if (r.width < 2 || r.height < 2) continue;
+    out.push({t: t.slice(0, 24), c: cs.color.match(/[\d.]+/g).slice(0, 3).map(Number), x: r.left + scrollX, y: r.top + scrollY, w: r.width, h: r.height}); }
+  const b = s.getBoundingClientRect(); return {items: out, box: [Math.max(0, b.left + scrollX), b.top + scrollY, Math.min(b.width, document.documentElement.clientWidth), b.height]}; }"""
+
+
+def v3s_section_contrast(page, sid):
+    """Lowest contrast of the visible text of one section against the pixels behind it (text made transparent, section photographed)."""
+    import numpy as np
+    d = page.evaluate(V3S_TEXT_JS, sid)
+    page.add_style_tag(content=f"#{sid} *{{color:transparent!important;text-shadow:none!important;-webkit-text-fill-color:transparent!important}}#{sid} svg{{opacity:0!important}}#mainHeader{{visibility:hidden!important}}")
+    page.wait_for_timeout(60)
+    x, y, w, h = d["box"]
+    png = page.screenshot(full_page=True, clip={"x": x, "y": y, "width": w, "height": h})
+    page.evaluate("() => { const s = [...document.querySelectorAll('style')].pop(); if (s) s.remove(); }")
+    im = np.asarray(Image.open(io.BytesIO(png)).convert("RGB"), dtype=float) / 255
+    L = np.where(im <= 0.03928, im / 12.92, ((im + 0.055) / 1.055) ** 2.4) @ np.array([0.2126, 0.7152, 0.0722])
+    worst = (99.0, "")
+    for it in d["items"]:
+        x0, y0 = max(0, int(it["x"] - x) + 1), max(0, int(it["y"] - y) + 1)
+        x1, y1 = min(L.shape[1], int(it["x"] - x + it["w"]) - 1), min(L.shape[0], int(it["y"] - y + it["h"]) - 1)
+        if x1 <= x0 or y1 <= y0:
+            continue
+        lt = _lum(it["c"]); box = L[y0:y1, x0:x1]
+        m = float((np.maximum(box + .05, lt + .05) / np.minimum(box + .05, lt + .05)).min())
+        if m < worst[0]:
+            worst = (m, it["t"])
+    return worst
+
+
+def v3s_check_sect_style(ctx):
+    checks = {}
+    for theme, w in V3S_COMBOS:
+        c, page = v3_page(ctx, theme, "fa", w, 900)
+        try:
+            for r in page.evaluate(V3S_STYLE_JS, V3S_SEC_IDS):
+                checks[f"{theme}_{w}_{r['id']}"] = ("fail", "section missing") if r.get("missing") else ("pass" if not r["bad"] else "fail", f"{r['bad'][:4]}")
+        finally:
+            c.close()
+    return result("V3-S-SECT-STYLE", checks)
+V3S_SECTIONS.append(v3s_check_sect_style)
+
+
+def v3s_check_sect_glow(ctx):
+    checks = {}
+    for theme, w in V3S_COMBOS:
+        c, page = v3_page(ctx, theme, "fa", w, 900)
+        try:
+            r = page.evaluate(V3S_GLOW_JS, V3S_OPENERS)
+            miss = [k for k, v in r["out"].items() if v is not True]
+            checks[f"{theme}_{w}_openers"] = ("pass" if not miss else "fail", f"openers without a radial gradient: {miss}")
+            checks[f"{theme}_{w}_stray"] = ("pass" if not r["stray"] else "fail", f"glow inside a card or on a p: {r['stray'][:4]}")
+        finally:
+            c.close()
+    c, page = v3_page(ctx, "light", "fa", 1440, 900)    # not animated, also with reduced motion
+    try:
+        page.emulate_media(reduced_motion="reduce")
+        r = page.evaluate(V3S_GLOW_JS, V3S_OPENERS)
+        checks["not_animated"] = ("pass" if r["anim"] and r["anim"][0] == "none" and set(r["anim"][1].split(", ")) <= {"0s"} else "fail", f"animation/transition on opener: {r['anim']}")
+    finally:
+        c.close()
+    return result("V3-S-SECT-GLOW", checks)
+V3S_SECTIONS.append(v3s_check_sect_glow)
+
+
+def v3s_check_sect_contrast(ctx):
+    checks = {}
+    for theme, w in V3S_COMBOS:
+        c, page = v3_page(ctx, theme, "fa", w, 900)
+        try:
+            page.add_style_tag(content=".pp-rv{opacity:1!important;transform:none!important;transition:none!important;animation:none!important}")
+            for sid in V3S_SEC_IDS:
+                m, t = v3s_section_contrast(page, sid)
+                checks[f"{theme}_{w}_{sid}"] = ("pass" if m >= 4.5 else "fail", f"lowest text contrast {m:.2f} ({t!r})")
+        finally:
+            c.close()
+    return result("V3-S-SECT-CONTRAST", checks)
+V3S_SECTIONS.append(v3s_check_sect_contrast)
+
+
+def v3s_check_eyebrow_glow(ctx):
+    """Pixel check on the rendered eyebrow (text visible): the h2 glow paints over it, so measure the real result."""
+    import io
+    from PIL import Image
+    checks = {}
+    for theme in ("light", "dark"):
+        c, page = v3_page(ctx, theme, "fa", 1440, 900)
+        try:
+            page.add_style_tag(content=".pp-rv{opacity:1!important;transform:none!important;transition:none!important;animation:none!important}")
+            el = page.locator("#ai-diagnostic .pp-eyebrow").first
+            el.scroll_into_view_if_needed(); page.wait_for_timeout(300)
+            im = Image.open(io.BytesIO(el.screenshot())).convert("RGB")
+            px = list(im.getdata())
+            bg = sorted(px, key=lambda p: _lum(p))[len(px) // 2]
+            fg = max(px, key=lambda p: abs(_lum(p) - _lum(bg)))
+            a, b = sorted((_lum(fg), _lum(bg)), reverse=True)
+            ratio = (a + .05) / (b + .05)
+            checks[f"{theme}_ai_eyebrow"] = ("pass" if ratio >= 4.5 else "fail", f"{ratio:.2f}:1 (text {fg}, bg {bg})")
+        finally:
+            c.close()
+    return result("V3-S-SECT-EYEBROW", checks)
+V3S_SECTIONS.append(v3s_check_eyebrow_glow)
+
+# ---------- end V3 phase 2: sections ----------
+
+
+# ---------- V3 phase 2: dialogs-pages ----------
+V3S_DIALOGS = []
+
+V3D_IDS = (("remoteModal", "openRemoteModal()"), ("bookingModal", "openBookingModal()"), ("trackingModal", "openTrackingModal()"),
+           ("walletModal", "openWalletModal()"), ("legalModal", "openLegalModal('privacy')"), ("aiSettingsModal", "openAiSettingsModal(true)"))
+# worst text contrast inside a box (title / body / button text) against the first fully opaque ancestor colour; alpha layers are composited
+V3D_JS = r"""(id) => {
+  const root = document.getElementById(id), shown = e => { const r = e.getBoundingClientRect(), s = getComputedStyle(e); return r.width > 1 && r.height > 1 && s.visibility !== 'hidden' && !e.closest('.hidden, [hidden]'); };
+  const parse = c => { const m = c.match(/[\d.]+/g).map(Number); return [m[0], m[1], m[2], m.length > 3 ? m[3] : 1]; };
+  const lum = c => { const f = v => { v /= 255; return v <= .03928 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4; }; return .2126 * f(c[0]) + .7152 * f(c[1]) + .0722 * f(c[2]); };
+  const bgOf = e => { const layers = []; for (let n = e; n; n = n.parentElement) { const c = parse(getComputedStyle(n).backgroundColor); if (c[3] > 0) layers.push(c); if (c[3] >= 1) break; }
+    let out = [255, 255, 255, 1];
+    for (const c of layers.reverse()) out = [0, 1, 2].map(i => c[i] * c[3] + out[i] * (1 - c[3])).concat([1]); return out; };
+  const worst = {title: 99, body: 99, button: 99}, tag = {title: '', body: '', button: ''};
+  const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  for (let n; (n = w.nextNode());) {
+    const e = n.parentElement; if (!n.nodeValue.trim() || !shown(e) || e.closest('option, :disabled')) continue;
+    const t = parse(getComputedStyle(e).color), b = bgOf(e); if (t[3] < 1) { for (let i = 0; i < 3; i++) t[i] = t[i] * t[3] + b[i] * (1 - t[3]); }
+    const l1 = lum(t), l2 = lum(b), r = (Math.max(l1, l2) + .05) / (Math.min(l1, l2) + .05);
+    const k = e.closest('button, a[role=button]') ? 'button' : e.closest('h2, h3') ? 'title' : 'body';
+    if (r < worst[k]) { worst[k] = r; tag[k] = n.nodeValue.trim().slice(0, 24); } }
+  const panel = id === 'consentBanner' ? root : root.firstElementChild, ps = getComputedStyle(panel), pr = panel.getBoundingClientRect();
+  const prim = [...root.querySelectorAll('button')].filter(b => shown(b) && /bg-brand-blue|pp-btn|bg-brand-dark/.test(b.className) && !b.classList.contains('cal-day-cell'))
+    .map(b => [b.id || b.textContent.trim().slice(0, 14), parseFloat(getComputedStyle(b).borderTopLeftRadius), b.getBoundingClientRect().height]).filter(x => x[1] < x[2] / 2 - .5);
+  return {radius: parseFloat(ps.borderTopLeftRadius), w: pr.width, vw: innerWidth, worst, tag, square: prim, shadow: ps.boxShadow}; }"""
+V3D_TRAP_JS = r"""(id) => { const r = document.getElementById(id), f = [...r.querySelectorAll('a[href], button, input, select, textarea, [tabindex]')]
+  .filter(e => !e.disabled && e.tabIndex >= 0 && e.getClientRects().length && !e.closest('.hidden, [hidden]')); if (!f.length) return false; f[f.length - 1].focus(); return true; }"""
+
+
+def v3_check_dialogs(ctx):
+    checks = {}
+    for theme in ("light", "dark"):
+        for w, h in ((1440, 900), (390, 800)):
+            c, page = v3_page(ctx, theme, "fa", w, h)
+            try:
+                for mid, opener in V3D_IDS:
+                    page.evaluate(opener); page.wait_for_timeout(350)
+                    key = f"{mid}_{theme}_{w}"
+                    if page.evaluate("id => document.getElementById(id).classList.contains('hidden')", mid):
+                        checks[key] = ("fail", "dialog did not open"); continue
+                    r = page.evaluate(V3D_JS, mid)
+                    full = r["w"] >= r["vw"] - 34
+                    checks[f"radius_{key}"] = ("pass" if r["radius"] == 28 or (full and r["radius"] >= 24) else "fail", f"radius {r['radius']} width {r['w']:.0f}/{r['vw']}")
+                    checks[f"shadow_{key}"] = ("pass" if r["shadow"] != "none" else "fail", r["shadow"][:60])
+                    checks[f"pill_{key}"] = ("pass" if not r["square"] else "fail", f"not pill: {r['square']}")
+                    checks[f"dialog_contrast_{theme}_{mid}_{w}"] = ("pass" if min(r["worst"].values()) >= 4.5 else "fail", f"{ {k: round(v, 2) for k, v in r['worst'].items()} } {r['tag']}")
+                    if w == 1440 and page.evaluate(V3D_TRAP_JS, mid):
+                        page.keyboard.press("Tab"); page.wait_for_timeout(80)
+                        inside = page.evaluate("id => document.getElementById(id).contains(document.activeElement)", mid)
+                        checks[f"trap_{theme}_{mid}"] = ("pass" if inside else "fail", f"focus after Tab from the last control inside {mid}: {inside}")
+                    page.keyboard.press("Escape"); page.wait_for_timeout(250)
+            finally:
+                c.close()
+    return result("V3-S-DIALOGS", checks)
+V3S_DIALOGS.append(v3_check_dialogs)
+
+
+def v3_check_consent(ctx):
+    checks = {}
+    for theme in ("light", "dark"):
+        for w, h in ((1440, 900), (390, 800)):
+            c, page = v3_page(ctx, theme, "fa", w, h, consent_dismissed=False)
+            try:
+                page.wait_for_timeout(500)
+                z = page.evaluate("getComputedStyle(document.getElementById('consentBanner')).zIndex")
+                r = page.evaluate(V3D_JS, "consentBanner")
+                sq = page.evaluate(r"""() => [...document.querySelectorAll('#consentBanner .pp-consent-actions button')].filter(e => e.getClientRects().length)
+                  .filter(e => parseFloat(getComputedStyle(e).borderTopLeftRadius) < e.getBoundingClientRect().height / 2 - .5).map(e => e.id)""")
+                k = f"{theme}_{w}"
+                checks[f"stack_{k}"] = ("pass" if z == "45" else "fail", f"z-index {z}")
+                checks[f"radius_{k}"] = ("pass" if r["radius"] == 28 else "fail", f"radius {r['radius']}")
+                checks[f"pill_{k}"] = ("pass" if not sq else "fail", f"not pill {sq}")
+                checks[f"contrast_{k}"] = ("pass" if min(r["worst"].values()) >= 4.5 else "fail", f"{ {a: round(v, 2) for a, v in r['worst'].items()} }")
+            finally:
+                c.close()
+    return result("V3-S-CONSENT", checks)
+V3S_DIALOGS.append(v3_check_consent)
+
+
+def v3_check_pages(ctx):
+    checks = {}
+    for name in ("404", "50x"):
+        src = (ROOT / f"assets/pages/{name}.html").read_text(encoding="utf-8")
+        bad = "<script" in src or "pp-foot-band" in src
+        checks[f"standalone_{name}"] = ("fail" if bad else "pass", "script or footer band present" if bad else "no script, no footer band")
+        for theme in ("light", "dark"):
+            c, page, _h = ctx.page(390, 800, "fa", theme, test_id=f"v3s-pages-{name}-{theme}")
+            try:
+                page.set_content(src)
+                r = page.evaluate(r"""() => { const parse = c => c.match(/[\d.]+/g).map(Number), f = v => { v /= 255; return v <= .03928 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4; },
+                  lum = c => .2126 * f(c[0]) + .7152 * f(c[1]) + .0722 * f(c[2]);
+                  const main = document.querySelector('main'), mb = parse(getComputedStyle(main).backgroundColor);
+                  let worst = 99, who = '';
+                  for (const e of main.querySelectorAll('h1, h2, p, a')) { const t = parse(getComputedStyle(e).color), own = parse(getComputedStyle(e).backgroundColor), b = own.length < 4 || own[3] > 0 ? own : mb;
+                    const l1 = lum(t), l2 = lum(b), q = (Math.max(l1, l2) + .05) / (Math.min(l1, l2) + .05); if (q < worst) { worst = q; who = e.textContent.trim().slice(0, 20); } }
+                  const a = document.querySelector('a.primary, a.btn'), as = getComputedStyle(a);
+                  return {bg: getComputedStyle(document.body).backgroundImage, radius: parseFloat(as.borderTopLeftRadius), h: a.getBoundingClientRect().height, worst, who}; }""")
+                checks[f"glow_{name}_{theme}"] = ("pass" if "radial-gradient" in r["bg"] else "fail", r["bg"][:60])
+                checks[f"pill_{name}_{theme}"] = ("pass" if r["radius"] >= r["h"] / 2 - .5 else "fail", f"radius {r['radius']} height {r['h']:.0f}")
+                checks[f"contrast_{name}_{theme}"] = ("pass" if r["worst"] >= 4.5 else "fail", f"worst {r['worst']:.2f} ({r['who']})")
+            finally:
+                c.close()
+    return result("V3-S-PAGES", checks)
+V3S_DIALOGS.append(v3_check_pages)
+
+# ---------- end V3 phase 2: dialogs-pages ----------
+
+
+def run_v3sections(ctx):
+    out = []
+    for f in V3S_REMOTE + V3S_PRICE_FAQ + V3S_SECTIONS + V3S_DIALOGS:
+        try:
+            out.append(f(ctx))
+        except Exception as e:
+            out.append({"id": f.__name__, "status": "fail", "failed_checks": ["run"], "error": f"{type(e).__name__}: {e}"[:300]})
+    return out
+
+
 # ----------------------------------------------------------------------------------------------- registry and CLI
 GROUPS = {name: None for name in GROUP_NAMES}      # None = not built yet (later tasks)
 NARROWABLE = {"focus", "visibility", "probes", "blocked", "partial", "recovery"}
 GROUPS.update({"matrix": run_matrix, "focus": run_focus, "visibility": run_visibility, "header": run_header, "zoom": run_zoom, "perf": run_perf,
-               "probes": run_probes, "hero": run_hero, "tiles": run_tiles, "tabs": run_tabs, "remote": run_remote, "ai": run_ai, "plans": run_plans, "office": run_office, "faq": run_faq, "consent": run_consent, "layers": run_layers, "lang": run_lang, "production": run_production, "loader": run_loader, "direction_mirror": run_direction_mirror, "blocked": run_blocked, "partial": run_partial, "recovery": run_recovery, "v3shell": run_v3shell})
+               "probes": run_probes, "hero": run_hero, "tiles": run_tiles, "tabs": run_tabs, "remote": run_remote, "ai": run_ai, "plans": run_plans, "office": run_office, "faq": run_faq, "consent": run_consent, "layers": run_layers, "lang": run_lang, "production": run_production, "loader": run_loader, "direction_mirror": run_direction_mirror, "blocked": run_blocked, "partial": run_partial, "recovery": run_recovery, "v3shell": run_v3shell, "v3sections": run_v3sections})
 
 
 def main():

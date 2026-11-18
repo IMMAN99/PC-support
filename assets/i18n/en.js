@@ -849,6 +849,7 @@
     "plans.job.visit": "A technician coming to you (separate from the cost of the work)",
     "plans.job.windows": "Installing Windows and drivers (at the office)",
     "plans.name": "{name} plan",
+    "plans.popular": "Popular",
     "plans.office.name": "Office",
     "plans.office.who": "Up to 10 computers, one account",
     "plans.perk.free": "A free first check on every request for registered computers",

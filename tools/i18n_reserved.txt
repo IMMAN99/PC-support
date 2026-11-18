@@ -1,2 +1,5 @@
 # Keys that may stay unused in the dictionaries. One per line: <key> <reason>.
 # audit.py --w2 fails on any unused key that is not listed here. Empty at the start of W2.
+remote.cta.title V3 phase 2 removed the repeated remote-support band (owner 2026-11-18); key kept until a copy cleanup with the owner's yes
+remote.cta.text V3 phase 2 removed the repeated remote-support band (owner 2026-11-18); key kept until a copy cleanup with the owner's yes
+remote.cta.button V3 phase 2 removed the repeated remote-support band (owner 2026-11-18); key kept until a copy cleanup with the owner's yes

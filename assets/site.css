@@ -16,6 +16,7 @@
   --ring-in: #FFFFFF; --ring-out: #13213C;
   --online: #1FA463; --online-tile: #E3F4EA; --online-tile-dot: #15804C;
   --glow-a: rgba(255,107,44,.12); --glow-b: rgba(37,99,235,.16); --hero-top: #FFFFFF; --hero-bot: #F5F8FC; --hl: #C2410C;   /* V3 hero: orange and blue glow, top/bottom of the hero wash; --hl = accent word (the brand orange is 2.84:1 on white, so light uses the darker --accent value) */
+  --card-r: 28px; --card-shadow: 0 10px 30px -22px var(--shadow); --band-bg: #13213C;   /* V3 phase 2: one card radius and shadow (today's .pp-card), navy band (today's .pp-cta-navy) */
   --hdr-h: 67px; --glass-a: .2; --pill-a: .8; --glass: rgba(255,255,255,var(--glass-a)); --pill: rgba(255,255,255,var(--pill-a)); --glass-solid: #FFFFFF;   /* V3 header: height incl. the 3 px progress line; see-through level of the bar (.2 = owner target); --pill-a = level of the backing behind every text item, raised in .05 steps until header text keeps 4.5:1 over the whole page */
 }
 html.dark {
@@ -29,6 +30,7 @@ html.dark {
   --ring-in: #0B1424; --ring-out: #FFB48F;
   --online: #3DDC97; --online-tile: #10342A; --online-tile-dot: #3DDC97;
   --glow-a: rgba(255,107,44,.26); --glow-b: rgba(59,130,246,.34); --hero-top: #15284D; --hero-bot: #0F1B31; --hl: #FF6B2C;
+  --band-bg: #1C2D50;
   --glass-a: .2; --pill-a: .7; --glass: rgba(15,27,49,var(--glass-a)); --pill: rgba(15,27,49,var(--pill-a)); --glass-solid: #0F1B31;
 }
 
@@ -987,3 +989,83 @@ html.dark .pp-hdr-group .pp-hdr-link:hover { background: var(--frame2); }
 @media (min-width: 1181px) { html[lang="en"] .pp-hdr-bar { gap: 8px; } }
 /* the in-flow language notice sits under the fixed bar */
 .pp-i18n-notice { position: relative; z-index: 1; margin-top: var(--hdr-h); margin-bottom: calc(-1 * var(--hdr-h)); }   /* it clears the fixed header itself, so the hero (which clears it too) moves up under it: no doubled gap */
+
+
+/* ---------- V3 phase 2: remote ---------- */
+/* one facts card: shared background, thin dividers; 1 column on phones, 3 from 900 px */
+.pp-facts.pp-facts-one { grid-template-columns: 1fr; gap: 0; background: var(--blue2); border-radius: var(--card-r); box-shadow: var(--card-shadow); overflow: hidden; }
+.pp-facts-one .pp-fact { background: transparent; border-radius: 0; padding: 12px 20px; }
+.pp-facts-one .pp-fact + .pp-fact { border-top: 1px solid var(--edge); }
+@media (min-width: 900px) {
+  .pp-facts.pp-facts-one { grid-template-columns: repeat(3, 1fr); }
+  .pp-facts-one .pp-fact + .pp-fact { border-top: 0; border-inline-start: 1px solid var(--edge); }
+}
+/* open/close panels: whole heading row is the tap target; +/- sign on phones only */
+#remote-support details.pp-acc > summary { list-style: none; cursor: pointer; display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; min-height: 44px; }
+#remote-support details.pp-acc > summary::-webkit-details-marker { display: none; }
+#remote-support details.pp-acc > summary::after { content: "+"; flex: none; width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; font-size: 22px; font-weight: 700; line-height: 1; background: var(--blue2); color: var(--ink); }
+#remote-support details.pp-acc[open] > summary::after { content: "\2013"; }
+#remote-support details.pp-acc { gap: 14px; }
+/* current Chrome/Safari put everything but the summary in ::details-content: give that box the card's column layout (older browsers ignore this) */
+#remote-support details.pp-acc::details-content { display: flex; flex-direction: column; gap: 14px; align-items: flex-start; }
+@media (min-width: 900px) {
+  #remote-support details.pp-acc > summary { cursor: default; }
+  #remote-support details.pp-acc > summary::after, #remote-support details.pp-acc[open] > summary::after { content: none; }
+}
+/* ---------- end V3 phase 2: remote ---------- */
+
+/* ---------- V3 phase 2: prices-faq ---------- */
+/* plans: a snap row on phones, the tag sits on the featured card's top edge */
+.pp-plan { position: relative; }
+.pp-plan-tag { position: absolute; top: 0; inset-inline-start: 20px; translate: 0 -50%; padding: 4px 14px; border-radius: 999px; background: var(--accent); color: #FFFFFF; font-size: 13px; font-weight: 800; line-height: 1.6; white-space: nowrap; }
+html.dark .pp-plan-tag { color: var(--on-ink); }   /* white on #FFB48F fails 4.5:1 */
+@media (max-width: 767.98px) {
+  #pricePlans { display: flex; gap: 12px; overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x mandatory; scrollbar-width: none;
+    margin-inline: -16px; padding: 20px 16px 8px; scroll-padding-inline: 16px; }
+  #pricePlans::-webkit-scrollbar { display: none; }
+  #pricePlans > .pp-plan { flex: 0 0 82%; scroll-snap-align: start; }
+}
+/* FAQ: under 900 px one column: title, lead, sticky filters, questions, ask card */
+@media (max-width: 899.98px) {
+  .pp-faq { display: flex; flex-direction: column; gap: 16px; }
+  .pp-faq-side { display: contents; }
+  .pp-faq-side > .pp-ask-card { order: 2; }
+  .pp-faq-list { order: 1; }
+  .pp-faq-side > .pp-filters { position: sticky; top: var(--hdr-h); z-index: 5; background: var(--bg); padding-block: 8px; }
+  html:root .pp-faq-q:focus-visible:focus-visible:focus-visible { scroll-margin-top: 120px; }   /* a focused question lands under the sticky filters (two rows, ~110 px); selector outranks the global focus rule's scroll-margin */
+  .pp-faq-q { scroll-margin-top: 120px; }
+}
+/* FAQ: from 1360 px the ask card is a navy band row (narrower, its column leaves the text under 200 px) */
+@media (min-width: 1360px) {
+  .pp-ask-card { background: var(--band-bg); display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: 20px; row-gap: 4px; }
+  .pp-ask-card > b, .pp-ask-card > span { grid-column: 1; }
+  .pp-ask-card > .pp-ask-row { grid-column: 2; grid-row: 1 / span 2; flex-wrap: nowrap; }
+}
+/* ---------- end V3 phase 2: prices-faq ---------- */
+
+/* ---------- V3 phase 2: sections ---------- */
+/* Scoping uses :where(#id) (zero specificity) so other parts' class rules win; the ask card's buttons are left alone.
+   Seven sections (remote-support intro, details.pp-acc, plans layout, FAQ filters and ask card belong to other parts). Phase 1 values already named: --card-r, --card-shadow,
+   --glow-a, --glow-b; the 900-weight .pp-h2 and the pill .pp-chip / .pp-filter are already in place; what was missing: pill .pp-btn / .pp-btn-ghost, one radius for .pp-panel / .pp-price-card / the office card. */
+:where(#get-help, #ai-diagnostic, #remote-support, #slow-pc, #plans, #office, #faq) :is(.pp-btn, .pp-btn-ghost):not(:where(.pp-ask-card *)) { border-radius: 999px; }
+:where(#get-help, #ai-diagnostic, #remote-support, #slow-pc, #plans, #office, #faq) :is(.pp-card, .pp-panel, .pp-price-card, .pp-office) { border-radius: var(--card-r); }
+#remote-support .pp-card { border-radius: var(--card-r); }   /* radius only: the base id rule (line ~389) sets 24 and an id is the only way to beat it; shadow/border there stay */
+:where(#get-help, #slow-pc, #plans) :is(.pp-panel, .pp-price-card) { box-shadow: var(--card-shadow); }
+/* Glow: one radial gradient behind each opening heading only (padding gives it room; the equal negative margin keeps the layout; 16 px = the page gutter, so no sideways overflow).
+   Fades out before the paragraph under it; never inside a card; not animated. #remote-support opens navy, so it has none. */
+:where(#get-help, #ai-diagnostic, #slow-pc, #plans, #faq) .pp-h2 { padding: 28px 16px; margin: -28px -16px;
+  background: radial-gradient(ellipse 70% 60% at 50% 40%, var(--glow-b), var(--glow-a) 45%, transparent 72%); }
+#office { background: radial-gradient(ellipse 60% 100% at 50% 0, var(--glow-b), var(--glow-a) 45%, transparent 75%) top / 100% 96px no-repeat; }   /* the office heading sits inside the card: the glow is in the section's own top padding */
+/* ---------- end V3 phase 2: sections ---------- */
+
+/* ---------- V3 phase 2: dialogs-pages ---------- */
+/* dialogs and consent banner (design 6.2): the card radius and shadow tokens, the hero eyebrow pill and heading weight; behaviour, focus trap and stacking untouched */
+.modal-glass-blur > div, .pp-legal-box { border-radius: var(--card-r); box-shadow: var(--card-shadow); }
+.pp-consent { border-radius: var(--card-r); box-shadow: var(--card-shadow), 0 24px 48px -28px var(--shadow); }   /* z-index 45 stays in the base rule */
+.modal-glass-blur h3 { font-weight: 900; }
+.modal-glass-blur span.uppercase.font-bold:is(.text-brand-blue, .text-purple-600) { display: inline-block; padding: 4px 12px; border-radius: 999px; background: var(--peach); color: var(--peach-ink); text-transform: none; }
+html.dark .modal-glass-blur span.uppercase.font-bold:is(.text-brand-blue, .dark\:text-purple-400) { color: var(--peach-ink); }
+#walletModal .text-emerald-600 { color: #047857; }   /* 3.38:1 on white; this green is 5.5:1 */
+html.dark #walletModal .dark\:text-emerald-400 { color: #34D399; }
+/* (rules for this part go here) */
+/* ---------- end V3 phase 2: dialogs-pages ---------- */
