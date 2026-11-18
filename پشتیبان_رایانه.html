@@ -1083,18 +1083,14 @@
       <button type="button" class="pp-step" data-step="1" aria-current="false"><span class="pp-step-num" data-i18n="remote.step2.num">۲</span><b data-i18n="remote.step2.title">اتصال با اجازهٔ تو</b><span data-i18n="remote.step2.text">کارشناس از راهی که خودت انتخاب کردی (تماس یا پیام‌رسان) با تو در ارتباط است؛ AnyDesk یا درسان‌دسک را باز می‌کنی و شناسه و کد یک‌بارمصرف را فقط به همان کارشناس می‌گویی.</span></button>
       <button type="button" class="pp-step" data-step="2" aria-current="false"><span class="pp-step-num pp-num-green" data-i18n="remote.step3.num">۳</span><b data-i18n="remote.step3.title">حل مشکل یا ارجاع</b><span data-i18n="remote.step3.text">اگر از راه دور حل نشد، آوردن دستگاه به دفتر یا آمدن کارشناس پیش تو را هماهنگ می‌کنیم.</span></button>
     </div>
-    <div class="pp-cta-navy">
-      <div><b data-i18n="remote.cta.title">جوابت را نگرفتی؟</b><span data-i18n="remote.cta.text">بعد از ثبت، یک کد پیگیری می‌گیری و هر وقت خواستی وضعیت درخواستت را می‌بینی.</span></div>
-      <button type="button" class="pp-btn" data-onclick="openRemoteModal()" data-i18n="remote.cta.button">ثبت درخواست ریموت</button>
-    </div>
-    <div class="pp-facts">
+    <div class="pp-facts pp-facts-one">
       <div class="pp-fact"><span class="pp-fact-ic" aria-hidden="true"><svg viewBox="0 0 24 24"><use href="#ic-lock"/></svg></span><div><b data-i18n="remote.fact.permission.title">اتصال فقط با اجازهٔ تو</b><span data-i18n="remote.fact.permission.text">تا تو اجازه ندهی، کسی به سیستمت وصل نمی‌شود و هر وقت خواستی، می‌توانی اتصال را قطع کنی.</span></div></div>
       <div class="pp-fact"><span class="pp-fact-ic" aria-hidden="true"><svg viewBox="0 0 24 24"><use href="#ic-chat"/></svg></span><div><b data-i18n="remote.fact.apps.title">AnyDesk یا درسان‌دسک</b><span data-i18n="remote.fact.apps.text">برنامه را فقط از سایت رسمی‌اش دانلود کن؛ اگر لازم باشد، کارشناس قدم‌به‌قدم راهنمایی‌ات می‌کند.</span><div class="pp-dl-row"><a class="pp-dl" href="https://anydesk.com/en/all-platforms" target="_blank" rel="noopener noreferrer"><span data-i18n="remote.fact.apps.anydesk">دانلود AnyDesk</span><span class="sr-only" data-i18n="remote.fact.apps.anydesk.newtab"> (در صفحهٔ تازه باز می‌شود)</span></a><a class="pp-dl" href="https://dorsandesk.ir/" target="_blank" rel="noopener noreferrer"><span data-i18n="remote.fact.apps.dorsan">دانلود درسان‌دسک</span><span class="sr-only" data-i18n="remote.fact.apps.dorsan.newtab"> (در صفحهٔ تازه باز می‌شود)</span></a></div></div></div>
       <div class="pp-fact"><span class="pp-fact-ic" aria-hidden="true"><svg viewBox="0 0 24 24"><use href="#ic-shield"/></svg></span><div><b data-i18n="remote.fact.os.title">ویندوز، مک و لینوکس</b><span data-i18n="remote.fact.os.text">فقط به یک اینترنت پایدار نیاز داری.</span></div></div>
     </div>
     <div class="pp-two">
-      <div class="pp-card" id="remoteNotPossible">
-        <h3 class="pp-h3"><span class="pp-mark pp-mark-peach" aria-hidden="true"></span><span data-i18n="remote.notpossible.title">کی اتصال از راه دور ممکن نیست؟</span></h3>
+      <details class="pp-card pp-acc" id="remoteNotPossible">
+        <summary><h3 class="pp-h3"><span class="pp-mark pp-mark-peach" aria-hidden="true"></span><span data-i18n="remote.notpossible.title">کی اتصال از راه دور ممکن نیست؟</span></h3></summary>
         <p data-i18n="remote.notpossible.lead">برای وصل شدن از راه دور، سیستمت باید روشن شود، سیستم‌عامل بالا بیاید، به اینترنت وصل باشد و خودت پای سیستم باشی. در این حالت‌ها ریموت ممکن نیست و بررسی حضوری را هماهنگ می‌کنیم:</p>
         <ul class="pp-dots">
           <li data-i18n="remote.notpossible.1">سیستم روشن نمی‌شود، تصویر نمی‌دهد یا مدام خاموش و روشن می‌شود</li>
@@ -1106,9 +1102,9 @@
           <li data-i18n="remote.notpossible.7">خرابی سخت‌افزاری مثل خرابی هارد، داغ شدن و خاموش شدن، ریختن مایعات یا ضربه</li>
         </ul>
         <button type="button" class="pp-btn-ghost" data-onclick="openBookingModal()" data-i18n="remote.notpossible.button">رزرو نوبت حضوری</button>
-      </div>
-      <div class="pp-card">
-        <h3 class="pp-h3"><span class="pp-mark pp-mark-green" aria-hidden="true"></span><span data-i18n="remote.safety.title">برای امنیت خودت:</span></h3>
+      </details>
+      <details class="pp-card pp-acc">
+        <summary><h3 class="pp-h3"><span class="pp-mark pp-mark-green" aria-hidden="true"></span><span data-i18n="remote.safety.title">برای امنیت خودت:</span></h3></summary>
         <ul class="pp-ticks">
           <li><span class="pp-tick" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5 9-10"></path></svg></span><span data-i18n="remote.safety.1">فقط به کارشناس پشتیبان پی‌سی اجازهٔ اتصال بده</span></li>
           <li><span class="pp-tick" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5 9-10"></path></svg></span><span data-i18n="remote.safety.2">کد یک‌بارمصرف را فقط به کارشناس ما بگو، نه هیچ‌کس دیگر</span></li>
@@ -1117,7 +1113,7 @@
           <li><span class="pp-tick" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5 9-10"></path></svg></span><span data-i18n="remote.safety.5">کارشناس ما هیچ‌وقت رمز ویندوز یا رمز بانکی‌ات را نمی‌خواهد</span></li>
         </ul>
         <div class="pp-tags"><span>AnyDesk</span><span data-i18n="remote.dorsan.name">درسان‌دسک</span></div>
-      </div>
+      </details>
     </div>
   </section>
 

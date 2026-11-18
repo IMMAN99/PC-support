@@ -2963,6 +2963,20 @@
       updateCreditCalc();
     }
 
+    // Remote-support panels: closed by tap on phones; at 900 px and up always open and not closable (no ::details-content, older browsers)
+    function initRemotePanels() {
+      const panels = [...document.querySelectorAll('#remote-support details.pp-acc')];
+      if (!panels.length || !window.matchMedia) return;
+      const wide = matchMedia('(min-width: 900px)');
+      const sync = () => panels.forEach(d => {
+        const s = d.querySelector('summary');
+        if (wide.matches) { d.open = true; s.setAttribute('tabindex', '-1'); } else s.removeAttribute('tabindex');
+      });
+      panels.forEach(d => d.querySelector('summary').addEventListener('click', e => { if (wide.matches) e.preventDefault(); }));
+      sync();
+      if (wide.addEventListener) wide.addEventListener('change', sync);
+    }
+
     function initR1Home() {
       renderPricing();
       initDialogs();
@@ -2984,6 +2998,7 @@
         t.focus();
       });
       initSteps();
+      initRemotePanels();
       document.getElementById('heroAskInput')?.addEventListener('keydown', heroAskKey);
       document.getElementById('heroAskInput')?.addEventListener('input', () => { clearTimeout(heroHintTimer); const h = document.getElementById('heroAskHint'); if (h) h.textContent = ''; });
       setTimeout(() => { if (!heroUserPicked) heroPick('bsod', false); }, ppReduced() ? 0 : 900);
