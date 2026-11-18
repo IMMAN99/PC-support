@@ -86,7 +86,18 @@ describe("queue load failure (PUX-01)", () => {
     expect(screen.queryByText("در حال بارگذاری…")).toBeNull();
     failing = false;
     fireEvent.click(screen.getByRole("button", { name: "تلاش دوباره" }));
-    expect(await screen.findByRole("heading", { name: "صف درخواست‌ها" })).toBeInTheDocument();
+    expect(await screen.findByText("درخواستی در صف نیست.")).toBeInTheDocument();   // V3p3: the title now sits in the title row, so the error page's h1 is replaced, not kept
+    expect(screen.getByRole("heading", { name: "صف درخواست‌ها" })).toBeInTheDocument();
     expect(screen.queryByRole("alert")).toBeNull();
+  });
+});
+
+describe("claim", () => {
+  it("posts to /api/queue/:id/claim from the table row", async () => {
+    const f = mockServer(async () => new Response(JSON.stringify({ available: false }), { status: 200 }));
+    QUEUE.waiting = [{ id: "r7", code: "PC-ZZZ777", type: "remote", category: "شبکه", os: null, tool: null, description: "x", createdAt: new Date().toISOString(), isSample: false, escalationNote: null }];
+    render(<MemoryRouter><TechnicianHome /></MemoryRouter>);
+    fireEvent.click(await screen.findByRole("button", { name: "برداشتن" }));
+    await vi.waitFor(() => expect(f.mock.calls.some(([u, i]) => String(u).endsWith("/api/queue/r7/claim") && (i as RequestInit).method === "POST")).toBe(true));
   });
 });
