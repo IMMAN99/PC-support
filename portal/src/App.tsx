@@ -98,6 +98,9 @@ export function SkipLink() {
   }}>رفتن به محتوا</a>;
 }
 
+/** Admins (with two-step sign-in) and technicians get the desktop side menu. */
+export const hasSide = (me: { role: string; twoFactorEnabled: boolean } | null) => !!me && ((me.role === "admin" && me.twoFactorEnabled) || me.role === "technician");
+
 export function TopBar() {
   const { me, signOut } = useSession();
   const navigate = useNavigate();
@@ -117,20 +120,32 @@ export function TopBar() {
     return () => document.removeEventListener("keydown", onKey);
   }, [open]);
   const out = async () => { setOpen(false); await signOut(); navigate(customer ? "/customer/signin" : "/signin"); };
-  const counts = useAdminCounts(!!admin, location.pathname);
+  const adminCounts = useAdminCounts(!!admin, location.pathname);
+  const [waiting, setWaiting] = useState<number | null>(null);
+  const approved = technician && me.applicationStatus === "approved";
+  useEffect(() => {
+    if (!approved) return;
+    let live = true;   // one call per route change; a 403 or any failure just leaves the badge out
+    api<{ waiting?: unknown[] }>("/api/queue").then((q) => { if (live && Array.isArray(q?.waiting)) setWaiting(q.waiting.length); }).catch(() => {});
+    return () => { live = false; };
+  }, [approved, location.pathname]);
+  const counts: Record<string, number> = approved && waiting ? { ...adminCounts, "/technician": waiting } : adminCounts;
   const link = ([to, text, end]: [string, string, boolean?]) => <NavLink key={to} to={to} end={end} onClick={() => setOpen(false)}>{text}
     {!!counts[to] && <><span className="menu-count" aria-hidden="true">{counts[to].toLocaleString("fa-IR")}</span><span className="sr-only"> ({counts[to].toLocaleString("fa-IR")} مورد تازه)</span></>}</NavLink>;
   const links = menu?.map(link);
+  const home = me ? homeFor(me) : "/customer/signin";
   const groups = admin ? ADMIN_GROUPS.map(([name, paths]) => [name, paths.map((p) => ADMIN_LINKS.find((l) => l[0] === p)!)] as const) : null;
   return (
-    <header className={`topbar${menu && menu.length > 5 ? " many" : ""}`}>
-      <Link to={me ? homeFor(me) : "/customer/signin"} className="brand">
-        <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#FFB38A" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <>
+    <header className="topbar">
+      <Link to={home} className="brand">
+        <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
           <rect x="3" y="4" width="18" height="12" rx="2" /><path d="M8 20h8M12 16v4" /><path d="M7 10h2l1.5-2.5L13 12l1.5-2H17" />
         </svg>
-        پشتیبان پی‌سی <span className="muted small">· {customer ? "پنل مشتری" : me ? <>پرتال · <span className="top-name" title={me.name}>{me.name}</span></> : "پرتال کارشناس‌ها"}</span>
+        پشتیبان پی‌سی
       </Link>
-      {menu && <nav className="desk" aria-label={admin ? "منوی مدیر" : "منو"}>{links}</nav>}
+      <span className="who muted small">{customer ? "پنل مشتری" : me ? <>پرتال · <span className="top-name" title={me.name}>{me.name}</span></> : "پرتال کارشناس‌ها"}</span>
+      {customer && menu && <nav className="desk" aria-label="منو">{links}</nav>}
       <div className="right">
         {me && <OnlinePill />}
         {customer && <Link to="/customer/new" className="btn btn-primary hdr-cta">درخواست جدید</Link>}
@@ -146,6 +161,18 @@ export function TopBar() {
         <button type="button" className="menu-out" onClick={() => void out()}>خروج</button>
       </nav>}
     </header>
+    {hasSide(me) && menu && <aside className="pv-side">
+      <Link to={home} className="brand">
+        <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <rect x="3" y="4" width="18" height="12" rx="2" /><path d="M8 20h8M12 16v4" /><path d="M7 10h2l1.5-2.5L13 12l1.5-2H17" />
+        </svg>
+        پشتیبان پی‌سی
+      </Link>
+      <nav aria-label={admin ? "منوی مدیر" : "منو"}>
+        {groups ? groups.map(([name, items]) => <div key={name} role="group" aria-label={name}><div className="menu-group" aria-hidden="true">{name}</div>{items.map(link)}</div>) : links}
+      </nav>
+    </aside>}
+    </>
   );
 }
 
@@ -156,11 +183,13 @@ function Home() {
 }
 
 export function App() {
+  const { me } = useSession();
   return (
-    <>
+    <div className={`pv-shell${hasSide(me) ? " has-side" : ""}`}>
       <SkipLink />
       <RouteEffects />
       <TopBar />
+      <div className="pv-main">
       <Routes>
         <Route path="/" element={<Home />} />
         <Route path="/signin" element={<SignIn />} />
@@ -194,6 +223,8 @@ export function App() {
         <Route path="/customer/info" element={<Require role="customer"><CustomerInfo /></Require>} />
         <Route path="*" element={<main><h1>صفحه پیدا نشد</h1><Link to="/">بازگشت</Link></main>} />
       </Routes>
-    </>
+      </div>
+      <footer className="pv-foot">© ۱۴۰۵ پشتیبان پی‌سی</footer>
+    </div>
   );
 }

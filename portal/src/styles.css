@@ -8,6 +8,7 @@
   --accent: #C2410C; --orange: #FF6B2C; --orange-ink: #1A0A02; --bad: #B91C1C; --bad-bg: #FDECEC;
   --field: #7A879E; --shadow: rgba(19,33,60,.35);
   --blue-bg: #E2ECFB; --blue-ink: #1D4ED8; --amber-bg: #FEF3C7; --amber-ink: #92400E; --purple-bg: #EDE7FB; --purple-ink: #5B21B6;
+  --glow-a: rgba(255,107,44,.12); --glow-b: rgba(37,99,235,.16); --hero-top: #FFFFFF; --hero-bot: #F5F8FC; --glass-hdr: rgba(255,255,255,.72);   /* glows and hero wash: same values as assets/site.css */
   --solid-bad: #B91C1C; --r-card: 24px; --r-pill: 999px; --sh-card: 0 18px 40px -26px var(--shadow); --on: #1FA463; --off: var(--field);   /* off switch ≥ 3:1 */
   color-scheme: light;
 }
@@ -16,6 +17,7 @@
   --frame: #0F1B31; --peach: #3A2418; --peach-ink: #FFB38A; --blue2: #16294A; --green: #123A2A; --green-ink: #7FE7B5;
   --accent: #FF8A55; --bad: #FCA5A5; --bad-bg: #3A1518; --field: #6B7FA6; --shadow: rgba(0,0,0,.6);
   --blue-bg: #1B3160; --blue-ink: #A9C8FF; --amber-bg: #3B2D0E; --amber-ink: #FCD34D; --purple-bg: #2D2152; --purple-ink: #CDBFFF; --solid-bad: #DC2626;
+  --glow-a: rgba(255,107,44,.26); --glow-b: rgba(59,130,246,.34); --hero-top: #15284D; --hero-bot: #0F1B31; --glass-hdr: rgba(15,27,49,.72);
   color-scheme: dark;
 }
 @media (prefers-color-scheme: dark) {
@@ -24,6 +26,7 @@
     --frame: #0F1B31; --peach: #3A2418; --peach-ink: #FFB38A; --blue2: #16294A; --green: #123A2A; --green-ink: #7FE7B5;
     --accent: #FF8A55; --bad: #FCA5A5; --bad-bg: #3A1518; --field: #6B7FA6; --shadow: rgba(0,0,0,.6);
     --blue-bg: #1B3160; --blue-ink: #A9C8FF; --amber-bg: #3B2D0E; --amber-ink: #FCD34D; --purple-bg: #2D2152; --purple-ink: #CDBFFF; --solid-bad: #DC2626;
+    --glow-a: rgba(255,107,44,.26); --glow-b: rgba(59,130,246,.34); --hero-top: #15284D; --hero-bot: #0F1B31; --glass-hdr: rgba(15,27,49,.72);
     color-scheme: dark;
   }
 }
@@ -31,7 +34,16 @@
 html, body { margin: 0; background: var(--bg); color: var(--ink);
   font-family: Vazirmatn, system-ui, "Segoe UI", sans-serif; font-feature-settings: "ss01"; font-size: 15px; line-height: 1.8;
   -webkit-font-smoothing: antialiased; }
-body { min-height: 100vh; overflow-wrap: anywhere; }
+body { min-height: 100vh; overflow-wrap: anywhere; background:
+  radial-gradient(900px 620px at 92% 13%, var(--glow-b), transparent 70%),
+  radial-gradient(760px 560px at 6% 22%, var(--glow-a), transparent 70%),
+  radial-gradient(1000px 700px at 18% 36%, var(--glow-b), transparent 70%),
+  radial-gradient(700px 520px at 95% 47%, var(--glow-a), transparent 70%),
+  radial-gradient(950px 650px at 80% 61%, var(--glow-b), transparent 70%),
+  radial-gradient(720px 540px at 8% 72%, var(--glow-a), transparent 70%),
+  radial-gradient(1000px 680px at 30% 86%, var(--glow-b), transparent 70%),
+  radial-gradient(640px 480px at 90% 95%, var(--glow-a), transparent 70%),
+  linear-gradient(170deg, var(--hero-top), var(--hero-bot) 30%, var(--hero-top) 55%, var(--hero-bot) 80%, var(--hero-top)); }   /* V3 phase 3: one continuous page background (same as the site) */
 a { color: var(--accent); }
 /* PUI-01: ss01 draws 0-9 as Persian shapes. UI numbers rely on it; codes, Latin strings and what people type must keep Latin digits
    (Persian digits typed as Persian characters are unaffected). */
@@ -408,7 +420,39 @@ main.read { max-width: 760px; }   /* long policy text: a readable line length */
 [tabindex="-1"]:focus { outline: none; }   /* headings and main that get focus on route change: no ring on a non-interactive element */
 
 /* ---------- V3 phase 3: shell ---------- */
-/* (rules for this part go here) */
+/* V3 phase 3 shell: glass header, side menu, bottom bar. The header keeps the .topbar class; colors follow the theme. */
+.pv-shell { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 1fr auto; min-height: 100vh; }
+.pv-main { min-width: 0; }
+.topbar { background: var(--glass-hdr); color: var(--ink); -webkit-backdrop-filter: blur(14px) saturate(1.2); backdrop-filter: blur(14px) saturate(1.2);
+  border-bottom: 1px solid var(--line); box-shadow: none; }
+.brand, .brand .muted { color: var(--ink); }
+.brand svg { color: var(--accent); }
+.topbar .who { white-space: nowrap; }
+.topbar nav.desk a { color: var(--ink); }
+.topbar nav.desk a.active, .topbar nav.desk a:hover { color: var(--accent); border-bottom-color: var(--orange); }
+.topbar .btn-ghost { color: var(--ink); box-shadow: inset 0 0 0 1px var(--field); }
+.topbar .btn-ghost:hover, .icon-btn:hover { color: var(--ink); background: var(--blue2); }
+.icon-btn { color: var(--ink); }
+.menu-btn { background: var(--card); color: var(--ink); box-shadow: inset 0 0 0 1px var(--field); }
+.pill-online { background: var(--card); border-color: var(--line); color: var(--ink); }
+.menu-backdrop { position: absolute; top: 0; inset-inline: 0; bottom: auto; height: 100vh; }   /* the header's backdrop-filter makes it the containing block, so fixed would only cover the bar */
+.pv-side { display: none; }
+.pv-foot { padding: 20px 16px 28px; text-align: center; font-size: 13px; color: var(--soft); }
+@media (min-width: 900px) {
+  .pv-shell.has-side { grid-template-columns: 248px minmax(0, 1fr); }
+  .has-side > .topbar, .has-side > .pv-main, .has-side > .pv-foot { grid-column: 2; }
+  .has-side > .topbar .brand { display: none; }
+  .pv-side { display: flex; flex-direction: column; gap: 6px; grid-column: 1; grid-row: 1 / span 3; position: sticky; top: 0; height: 100vh; overflow-y: auto;
+    padding: 14px 12px 20px; background: var(--glass-hdr); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); border-inline-end: 1px solid var(--line); }
+  .pv-side .brand { padding: 0 8px; margin-bottom: 14px; }
+  .pv-side nav { display: flex; flex-direction: column; gap: 2px; }
+  .pv-side .menu-group { margin: 14px 8px 4px; font-size: 12px; font-weight: 800; color: var(--soft); opacity: 1; }
+  .pv-side a { display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 12px; border-radius: 14px; color: var(--ink); text-decoration: none; font-weight: 700; font-size: 14px; }
+  .pv-side a:hover { background: var(--blue2); }
+  .pv-side a.active { background: var(--peach); color: var(--peach-ink); }
+  .pv-side a:focus-visible { outline-offset: -3px; }
+  .pv-side .menu-count { margin-inline-start: auto; min-width: 24px; padding: 0 7px; border-radius: 999px; background: var(--orange); color: var(--orange-ink); font-size: 12px; line-height: 22px; text-align: center; }
+}
 /* ---------- end V3 phase 3: shell ---------- */
 
 /* ---------- V3 phase 3: admin ---------- */
