@@ -37,7 +37,7 @@ export function AdminChangeRequests() {
       <ErrorNote error={error} />
       {rows && rows.length > 0 && box}
       {rows && (rows.length === 0 ? <EmptyState icon="list" title="موردی نیست." /> : filtered.length > 0 && (
-        <div className="card table-wrap"><table className="cards-on-phone">
+        <div className="card table-wrap"><table className="cards-on-phone pv-table">
           <thead><tr><th>کارشناس</th><th>موضوع</th><th>وضعیت</th><th>زمان</th><th></th></tr></thead>
           <tbody>{filtered.map((r) => <tr key={r.id}>
             <td data-label="کارشناس"><Highlight text={r.user.name} words={words} /></td>

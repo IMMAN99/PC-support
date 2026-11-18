@@ -42,7 +42,7 @@ export function AdminRequests() {
       <SearchBox value={s.query} onChange={s.setQuery} onClear={s.clear} state={s.state} limitError={s.limitError} total={s.total} mode={s.mode} onRetry={s.retry} errorMessage={s.errorMessage} />
       {s.state === "idle" && s.items.length === 0 && <EmptyState icon="inbox" title="موردی نیست." />}
       {s.items.length > 0 && (
-        <SearchResults busy={s.state === "loading"} hasMore={s.hasMore} onMore={s.loadMore}><table className="cards-on-phone req-table">
+        <SearchResults busy={s.state === "loading"} hasMore={s.hasMore} onMore={s.loadMore}><div className="card table-wrap"><table className="cards-on-phone pv-table req-table">
           <thead><tr><th>کد</th><th>نوع</th><th>موضوع</th><th>مشتری</th><th>وضعیت</th><th>کارشناس</th><th>ثبت</th></tr></thead>
           <tbody>{s.items.map((r) => <tr key={r.id}>
             <td data-label="کد" className="nw"><Link to={`/admin/requests/${r.id}`} className="mono"><Highlight text={r.code} words={hl} /></Link>{r.isSample && <div><span className="badge warn">{SAMPLE_LABEL}</span></div>}</td>
@@ -51,7 +51,7 @@ export function AdminRequests() {
             <td data-label="وضعیت" className="nw"><StatusBadge domain="request" status={r.status} />{r.unclaimedAlert && <div><span className="badge bad">بیش از ۱۵ دقیقه</span></div>}</td>
             <td data-label="کارشناس" className={`meta${r.assignee ? "" : " none"}`}>{r.assignee ? r.assignee.name : "—"}</td><td data-label="ثبت" className="nw meta">{faDate(r.createdAt)}</td>
           </tr>)}</tbody>
-        </table></SearchResults>
+        </table></div></SearchResults>
       )}
     </main>
   );
