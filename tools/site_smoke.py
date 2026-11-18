@@ -5500,9 +5500,9 @@ def run_t23(ctx):
 
 # ----------------------------------------------------------------------------------------------- group: v3shell
 # V3 phase 1 (visual refresh): the fixed glass header. Later tasks of the phase add hero and footer checks to this same group.
-def v3_page(ctx, theme="light", lang="fa", width=1440, height=900, touch=False):
+def v3_page(ctx, theme="light", lang="fa", width=1440, height=900, touch=False, consent_dismissed=True):
     """A loaded page under the spec 19 conditions. Returns (browser context, page); the caller closes the context."""
-    c, page, _health = ctx.page(width, height, lang, theme, test_id="v3shell", touch=touch)
+    c, page, _health = ctx.page(width, height, lang, theme, test_id="v3shell", touch=touch, consent_dismissed=consent_dismissed)
     ctx.load(page, lang)
     return c, page
 
@@ -5510,6 +5510,16 @@ def v3_page(ctx, theme="light", lang="fa", width=1440, height=900, touch=False):
 V3_ALPHA_JS = r"""(sel) => { const m = getComputedStyle(document.querySelector(sel)).backgroundColor.match(/[\d.]+/g).map(Number);
   return m.length > 3 ? m[3] : 1; }"""
 V3_SCROLL = "(y) => { window.scrollTo({top: y, behavior: 'instant'}); }"
+
+
+def v3_settle(page, limit=40):
+    """Wait until a smooth scroll has stopped: a fixed sleep is too short on a slow machine."""
+    prev = -1
+    for _ in range(limit):
+        y = page.evaluate("scrollY")
+        if y == prev:
+            return
+        prev = y; page.wait_for_timeout(100)
 V3_TEXT_JS = r"""() => { const h = document.getElementById('mainHeader'), out = [];
   const w = document.createTreeWalker(h, NodeFilter.SHOW_TEXT);
   for (let n; (n = w.nextNode());) {
@@ -5625,9 +5635,26 @@ def v3_check_menu(ctx):
         r = page.evaluate("() => { const b = document.getElementById('mobileDrawer').getBoundingClientRect(); return [b.left, b.top, b.right, b.bottom, innerWidth, innerHeight]; }")
         a = page.evaluate(V3_ALPHA_JS, "#mainHeader"); am = page.evaluate(V3_ALPHA_JS, "#mobileDrawer")
         ok = r[0] >= 0 and r[1] >= 0 and r[2] <= r[4] and r[3] <= r[5] and a == 1 and am == 1 and page.evaluate("document.getElementById('mainHeader').dataset.hdr") == "glass"
-        return result("V3-HDR-MENU", {"menu_inside_and_solid": ("pass" if ok else "fail", f"drawer box {[round(v) for v in r]}; header alpha {a}; drawer alpha {am}")})
+        checks = {"menu_inside_and_solid": ("pass" if ok else "fail", f"drawer box {[round(v) for v in r]}; header alpha {a}; drawer alpha {am}")}
     finally:
         c.close()
+    # a first visit still shows the consent banner: the open menu must sit above it, every item reachable
+    for w, h in ((390, 844), (320, 568)):
+        c, page = v3_page(ctx, "light", "fa", w, h, consent_dismissed=False)
+        try:
+            page.click("#mobileMenuBtn"); page.wait_for_timeout(400)
+            hit = page.evaluate("""() => { const out = [], banner = document.getElementById('consentBanner');
+              const shown = !!banner && banner.getClientRects().length > 0;
+              for (const e of document.querySelectorAll('#mobileDrawer a, #mobileDrawer button')) {
+                if (!e.getClientRects().length) continue;
+                e.scrollIntoView({block: 'nearest'}); const r = e.getBoundingClientRect();
+                const t = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+                if (!t || !e.contains(t)) out.push((e.id || e.textContent.trim().slice(0, 16)) + ' under ' + (t ? (t.id || t.className || t.tagName) : 'nothing')); }
+              return [shown, out]; }""")
+            checks[f"menu_above_consent_{w}"] = ("pass" if hit[0] and not hit[1] else "fail", f"banner shown {hit[0]}; covered items {hit[1]}")
+        finally:
+            c.close()
+    return result("V3-HDR-MENU", checks)
 
 
 def v3_check_anchor(ctx):
@@ -5989,7 +6016,8 @@ def v3_foot_contrast(page):
     """Lowest contrast of any visible footer text (and the band above its edge) against the pixels behind it; the decorative wordmark is aria-hidden and skipped."""
     import numpy as np
     d = page.evaluate(V3_FOOT_TEXT_JS)
-    page.add_style_tag(content="footer.pp-foot *{color:transparent!important;text-shadow:none!important;-webkit-text-fill-color:transparent!important}footer.pp-foot svg{opacity:0!important}")
+    # the fixed header can sit over the footer at the bottom of the page; its own contrast is V3-HDR-CONTRAST, so it is hidden here
+    page.add_style_tag(content="footer.pp-foot *{color:transparent!important;text-shadow:none!important;-webkit-text-fill-color:transparent!important}footer.pp-foot svg{opacity:0!important}#mainHeader{visibility:hidden!important}")
     page.wait_for_timeout(60)
     x, y, w, h = d["box"]
     png = page.screenshot(full_page=True, clip={"x": x, "y": y, "width": w, "height": h})
@@ -6036,7 +6064,7 @@ def v3_check_foot_band(ctx):
                   "start_to_ai": ("pass" if len(b) == 2 and b[1]["href"] == "#ai-diagnostic" and b[1]["key"] == "hero.ask.button" else "fail", f"{b[1:]}"),
                   "tap_44": ("pass" if b and all(x["h"] >= 44 for x in b) else "fail", f"heights {[round(x['h']) for x in b]}")}
         if len(b) == 2:    # the second button really scrolls there, clear of the fixed header
-            page.click("footer.pp-foot .pp-foot-band a[href='#ai-diagnostic']"); page.wait_for_timeout(900)
+            page.click("footer.pp-foot .pp-foot-band a[href='#ai-diagnostic']"); page.wait_for_timeout(200); v3_settle(page)
             top = page.evaluate("document.getElementById('ai-diagnostic').getBoundingClientRect().top")
             checks["start_scrolls"] = ("pass" if 60 <= top < 400 else "fail", f"#ai-diagnostic top {top:.0f}")
             page.evaluate(V3_SCROLL, 0); page.wait_for_timeout(200)
@@ -6051,7 +6079,7 @@ def v3_check_foot_band(ctx):
             checks["en_text"] = ("pass" if got == want else "fail", f"shown {got}, en.js {want}")
             lab = pe.evaluate("[...document.querySelectorAll('footer.pp-foot .pp-foot-band a, footer.pp-foot .pp-foot-band button')].map(e => e.textContent.trim())")
             checks["en_buttons_labels"] = ("pass" if lab == ["Request remote help", "Start troubleshooting"] else "fail", f"{lab}")
-            pe.click("footer.pp-foot .pp-foot-band a[href='#ai-diagnostic']"); pe.wait_for_timeout(900)
+            pe.click("footer.pp-foot .pp-foot-band a[href='#ai-diagnostic']"); pe.wait_for_timeout(200); v3_settle(pe)
             top = pe.evaluate("document.getElementById('ai-diagnostic').getBoundingClientRect().top")
             pe.evaluate(V3_SCROLL, 0); pe.wait_for_timeout(200)
             pe.click("footer.pp-foot .pp-foot-band button[data-onclick='openRemoteModal()']", timeout=4000); pe.wait_for_timeout(500)
@@ -6107,7 +6135,7 @@ def v3_check_foot_theme(ctx):
         for lang, w in (("fa", 1440), ("en", 1440), ("fa", 390)):
             c, page = v3_page(ctx, theme, lang, w, 900)
             try:
-                page.evaluate("window.scrollTo(0, document.documentElement.scrollHeight)"); page.wait_for_timeout(200)
+                page.evaluate(V3_SCROLL, 10 ** 6); page.wait_for_timeout(250)
                 m, t = v3_foot_contrast(page)
                 checks[f"{theme}_{lang}_{w}"] = ("pass" if m >= 4.5 else "fail", f"lowest footer text contrast {m:.2f} ({t!r})")
             finally:

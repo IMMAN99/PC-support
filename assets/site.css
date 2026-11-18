@@ -66,6 +66,7 @@ html:not(.dark) :is(.pp-login-menu, .pp-cta-navy, .pp-remote-intro, .pp-ask-card
 
 /* ---------- header ---------- */
 .pp-hdr { position: fixed; inset-inline: 0; top: 0; z-index: 40; color: var(--ink); }   /* V3: the bar floats over the page; its look is in the V3 phase 1 block at the end */
+.pp-hdr:has(#mobileMenuBtn[aria-expanded="true"]) { z-index: 50; }   /* an open menu sits above the consent banner (45) and below toasts (60) */
 .pp-hdr-bar { max-width: 1240px; margin: 0 auto; padding: 8px 16px; display: flex; align-items: center; gap: 18px; min-height: 64px; }
 .pp-logo { display: flex; align-items: center; gap: 10px; color: #FFFFFF; text-decoration: none; font-weight: 900; font-size: 19px; white-space: nowrap; min-height: 44px; }
 .pp-logo:hover { color: #FFFFFF; }

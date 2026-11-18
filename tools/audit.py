@@ -1052,10 +1052,10 @@ async def main():
                 greetingHasPrice: /قیمت/.test(txt(document.querySelector('#aiChatHistoryContainer')))
             };
         }""")
-        check(r3["nav"][:4] == ["عیب‌یاب هوشمند", "پشتیبانی ریموت", "تعمیر حضوری", "دفتر ما"]
+        check(r3["nav"][:5] == ["عیب‌یاب هوشمند", "پشتیبانی ریموت", "تعمیر حضوری", "قیمت‌ها", "دفتر ما"]   # V3 (owner 2026-11-14): «قیمت‌ها» after «تعمیر حضوری»
               and any("درخواست ریموت" in t for t in r3["headerAll"]),
               "R3-01  ناوبری، CTA راهنمایی از راه دور و کنترل تم در ترتیب مورد انتظارند",
-              f"nav={r3['nav'][:4]}")
+              f"nav={r3['nav'][:5]}")
         check(not r3["priceNodes"] and r3["priceProps"] == 0,
               "R3-02  مبلغ تومانی فقط در بخش قیمت‌ها و خط هزینهٔ فرم ریموت است (QA-4)؛ کاتالوگ خدمات قیمت ندارد",
               f"price-nodes={len(r3['priceNodes'])} priceProps={r3['priceProps']}")
