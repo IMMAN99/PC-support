@@ -115,6 +115,11 @@ html[dir="ltr"] .pp-progress { transform-origin: left; }
   .pp-badge { padding: 0 6px; gap: 4px; }   /* R-01: room for «۱ آنلاین» on one line at 901px */
   .pp-hdr-link { min-width: 44px; justify-content: center; }
 }
+@media (min-width: 1101px) and (max-width: 1180px) {   /* V3 pills are wider: the long «وضعیت در دسترس نیست» plus a long signed-in name overflowed the bar by 35 px at 1101 */
+  #shopHoursStatusText { display: none !important; }
+  .pp-badge-short { display: inline-flex !important; }
+  .pp-badge { padding: 0 6px; gap: 4px; }
+}
 @media (max-width: 299px) { .pp-logo-text { display: none; } }
 
 /* ---------- hero ---------- */
