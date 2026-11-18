@@ -1006,6 +1006,8 @@ html.dark .pp-hdr-group .pp-hdr-link:hover { background: var(--frame2); }
 #remote-support details.pp-acc > summary::after { content: "+"; flex: none; width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; font-size: 22px; font-weight: 700; line-height: 1; background: var(--blue2); color: var(--ink); }
 #remote-support details.pp-acc[open] > summary::after { content: "\2013"; }
 #remote-support details.pp-acc { gap: 14px; }
+/* current Chrome/Safari put everything but the summary in ::details-content: give that box the card's column layout (older browsers ignore this) */
+#remote-support details.pp-acc::details-content { display: flex; flex-direction: column; gap: 14px; align-items: flex-start; }
 @media (min-width: 900px) {
   #remote-support details.pp-acc > summary { cursor: default; }
   #remote-support details.pp-acc > summary::after, #remote-support details.pp-acc[open] > summary::after { content: none; }
@@ -1030,9 +1032,11 @@ html.dark .pp-plan-tag { color: var(--on-ink); }   /* white on #FFB48F fails 4.5
   .pp-faq-side > .pp-ask-card { order: 2; }
   .pp-faq-list { order: 1; }
   .pp-faq-side > .pp-filters { position: sticky; top: var(--hdr-h); z-index: 5; background: var(--bg); padding-block: 8px; }
+  html:root .pp-faq-q:focus-visible:focus-visible:focus-visible { scroll-margin-top: 120px; }   /* a focused question lands under the sticky filters (two rows, ~110 px); selector outranks the global focus rule's scroll-margin */
+  .pp-faq-q { scroll-margin-top: 120px; }
 }
-/* FAQ: from 900 px the ask card is a navy band row */
-@media (min-width: 900px) {
+/* FAQ: from 1360 px the ask card is a navy band row (narrower, its column leaves the text under 200 px) */
+@media (min-width: 1360px) {
   .pp-ask-card { background: var(--band-bg); display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: 20px; row-gap: 4px; }
   .pp-ask-card > b, .pp-ask-card > span { grid-column: 1; }
   .pp-ask-card > .pp-ask-row { grid-column: 2; grid-row: 1 / span 2; flex-wrap: nowrap; }

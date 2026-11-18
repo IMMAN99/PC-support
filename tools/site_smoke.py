@@ -6209,6 +6209,9 @@ V3S_REMOTE = []
 
 V3S_RS = "#remote-support"
 V3S_RP = "#remote-support details.pp-acc"
+V3S_GAPS = """() => [...document.querySelectorAll('#remote-support details.pp-acc')].map(d => {
+  const k = [...d.querySelectorAll(':scope > p, :scope > ul, :scope > button, :scope > .pp-tags')].map(e => e.getBoundingClientRect()); const g = [];
+  for (let i = 1; i < k.length; i++) g.push(Math.round(k[i].top - k[i - 1].bottom)); return g; })"""
 
 
 def v3s_remote_phone(ctx):
@@ -6240,6 +6243,13 @@ def v3s_remote_phone(ctx):
                     checks[f"{k}_enter_toggles"] = ("pass" if (o1, o2) == (True, False) else "fail", f"after Enter {o1}, again {o2}")
             finally:
                 c.close()
+    c, page = v3_page(ctx, "light", "fa", 390, 844)
+    try:
+        page.evaluate("document.querySelectorAll('#remote-support details.pp-acc').forEach(d => d.open = true)"); page.wait_for_timeout(150)
+        for i, g in enumerate(page.evaluate(V3S_GAPS)):
+            checks[f"panel{i}_gaps"] = ("pass" if g and min(g) >= 12 else "fail", f"p to list, list to button: {g}")
+    finally:
+        c.close()
     return result("V3-S-REMOTE-PHONE", checks)
 V3S_REMOTE.append(v3s_remote_phone)
 
@@ -6272,6 +6282,12 @@ def v3s_remote_desk(ctx):
                 checks[f"{k}_click_keeps_open"] = ("pass" if o == [True, True] else "fail", f"open after click and Enter/Space {o}")
             finally:
                 c.close()
+    c, page = v3_page(ctx, "light", "fa", 1440, 900)
+    try:
+        for i, g in enumerate(page.evaluate(V3S_GAPS)):
+            checks[f"panel{i}_gaps"] = ("pass" if g and min(g) >= 12 else "fail", f"p to list, list to button: {g}")
+    finally:
+        c.close()
     return result("V3-S-REMOTE-DESK", checks)
 V3S_REMOTE.append(v3s_remote_desk)
 
@@ -6306,6 +6322,26 @@ def v3s_remote_overflow(ctx):
     finally:
         c.close()
 V3S_REMOTE.append(v3s_remote_overflow)
+
+
+def v3s_remote_dl_focus(ctx):
+    checks = {}
+    for w in (390, 1440):
+        c, page = v3_page(ctx, "light", "fa", w, 900)
+        try:
+            page.locator("#remote-support .pp-dl").first.scroll_into_view_if_needed()
+            for i in range(2):
+                page.locator("#remote-support .pp-dl").nth(i).focus(); page.keyboard.press("Shift+Tab"); page.keyboard.press("Tab"); page.wait_for_timeout(100)
+                r = page.evaluate("""() => { const a = document.activeElement, cs = getComputedStyle(a), o = (parseFloat(cs.outlineWidth) || 0) + (parseFloat(cs.outlineOffset) || 0), b = a.getBoundingClientRect();
+                  let n = a.parentElement, bad = null; const ring = {l: b.left - o, r: b.right + o, t: b.top - o, b: b.bottom + o};
+                  for (; n && n !== document.body; n = n.parentElement) { const s = getComputedStyle(n); if (s.overflow !== 'visible' || s.overflowX !== 'visible' || s.overflowY !== 'visible') { const q = n.getBoundingClientRect();
+                    if (ring.l < q.left || ring.r > q.right || ring.t < q.top || ring.b > q.bottom) { bad = n.className; break; } } }
+                  return {dl: a.classList.contains('pp-dl'), o, bad}; }""")
+                checks[f"dl{i}_{w}_ring_unclipped"] = ("pass" if r["dl"] and not r["bad"] else "fail", f"focused pp-dl {r['dl']}, ring {r['o']}px, clipped by {r['bad']}")
+        finally:
+            c.close()
+    return result("V3-S-REMOTE-DL-FOCUS", checks)
+V3S_REMOTE.append(v3s_remote_dl_focus)
 
 # ---------- end V3 phase 2: remote ----------
 
@@ -6408,6 +6444,39 @@ def v3_check_faq_desk(ctx):
     finally:
         c.close()
 V3S_PRICE_FAQ.append(v3_check_faq_desk)
+
+
+def v3_check_faq_ask_mid(ctx):
+    checks = {}
+    c, page = v3_page(ctx, "light", "fa", 900, 900)
+    try:
+        for w in (900, 1000, 1100, 1200, 1280):
+            page.set_viewport_size({"width": w, "height": 900}); page.wait_for_timeout(250)
+            r = page.evaluate("""() => { const a = document.querySelector('.pp-ask-card'), ar = a.getBoundingClientRect();
+              const sp = a.querySelector(':scope > span').getBoundingClientRect();
+              const out = [...a.querySelectorAll('*')].some(e => { const b = e.getBoundingClientRect(); return b.width > 0 && (b.right > ar.right + 1 || b.left < ar.left - 1); });
+              return {sw: sp.width, out, fit: a.scrollWidth <= a.clientWidth + 1}; }""")
+            checks[f"text_width_{w}"] = ("pass" if r["sw"] >= 200 else "fail", f"text block {r['sw']:.0f}px")
+            checks[f"no_overflow_{w}"] = ("pass" if r["fit"] and not r["out"] else "fail", f"fit {r['fit']}, child outside {r['out']}")
+        return result("V3-S-FAQ-DESK-MID", checks)
+    finally:
+        c.close()
+V3S_PRICE_FAQ.append(v3_check_faq_ask_mid)
+
+
+def v3_check_faq_focus_phone(ctx):
+    c, page = v3_page(ctx, "light", "fa", 390, 844)
+    try:
+        page.evaluate("""() => { const l = document.getElementById('faqList').getBoundingClientRect(); window.scrollTo({top: scrollY + l.top + 600, behavior: 'instant'}); }""")
+        page.wait_for_timeout(200)
+        qs = page.locator("#faqList .pp-faq-q")
+        qs.nth(2).focus(); page.keyboard.press("Shift+Tab"); page.keyboard.press("Shift+Tab"); page.wait_for_timeout(400)
+        r = page.evaluate("""() => { const a = document.activeElement, f = document.getElementById('faqFilters').getBoundingClientRect();
+          return {q: a.classList.contains('pp-faq-q'), top: a.getBoundingClientRect().top, fb: f.bottom}; }""")
+        return result("V3-S-FAQ-FOCUS-PHONE", {"focused_below_filters": ("pass" if r["q"] and r["top"] >= r["fb"] - 0.5 else "fail", f"focused question {r['q']}, top {r['top']:.1f}, filters bottom {r['fb']:.1f}")})
+    finally:
+        c.close()
+V3S_PRICE_FAQ.append(v3_check_faq_focus_phone)
 
 # ---------- end V3 phase 2: prices-faq ----------
 
@@ -6520,6 +6589,30 @@ def v3s_check_sect_contrast(ctx):
             c.close()
     return result("V3-S-SECT-CONTRAST", checks)
 V3S_SECTIONS.append(v3s_check_sect_contrast)
+
+
+def v3s_check_eyebrow_glow(ctx):
+    """Pixel check on the rendered eyebrow (text visible): the h2 glow paints over it, so measure the real result."""
+    import io
+    from PIL import Image
+    checks = {}
+    for theme in ("light", "dark"):
+        c, page = v3_page(ctx, theme, "fa", 1440, 900)
+        try:
+            page.add_style_tag(content=".pp-rv{opacity:1!important;transform:none!important;transition:none!important;animation:none!important}")
+            el = page.locator("#ai-diagnostic .pp-eyebrow").first
+            el.scroll_into_view_if_needed(); page.wait_for_timeout(300)
+            im = Image.open(io.BytesIO(el.screenshot())).convert("RGB")
+            px = list(im.getdata())
+            bg = sorted(px, key=lambda p: _lum(p))[len(px) // 2]
+            fg = max(px, key=lambda p: abs(_lum(p) - _lum(bg)))
+            a, b = sorted((_lum(fg), _lum(bg)), reverse=True)
+            ratio = (a + .05) / (b + .05)
+            checks[f"{theme}_ai_eyebrow"] = ("pass" if ratio >= 4.5 else "fail", f"{ratio:.2f}:1 (text {fg}, bg {bg})")
+        finally:
+            c.close()
+    return result("V3-S-SECT-EYEBROW", checks)
+V3S_SECTIONS.append(v3s_check_eyebrow_glow)
 
 # ---------- end V3 phase 2: sections ----------
 
