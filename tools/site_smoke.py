@@ -2049,6 +2049,8 @@ def fp_win(page, w):
     rows, first_open = {}, None
     for mid, opener, close in WINDOWS:
         def open_():
+            # V3 phase 2: on phones the booking button sits in a closed <details> panel; a person opens the panel first
+            _ev(page, f"() => document.querySelectorAll({json.dumps(opener)}).forEach(e => {{ const d = e.closest('details:not([open])'); if (d) d.open = true; }})")
             loc = page.locator(f"{opener}:visible")
             if loc.count():
                 loc.first.click(); how = "click"
