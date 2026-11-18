@@ -5590,13 +5590,19 @@ def v3_check_states(ctx):
             d1 = page.evaluate("document.getElementById('mainHeader').dataset.hdr")
             a = page.evaluate(V3_ALPHA_JS, "#mainHeader")
             bf = page.evaluate("getComputedStyle(document.getElementById('mainHeader')).backdropFilter")
-            page.mouse.move(700, 30); page.hover("#mainHeader .pp-logo"); page.wait_for_timeout(400)
+            page.mouse.move(700, 30)
+            # owner bug 2026-11-18: on hover the blur vanished at once while the background was still fading in,
+            # so the page showed sharp through the bar; while the bar is not yet solid it must stay blurred
+            mid = page.evaluate("(() => { const s = getComputedStyle(document.getElementById('mainHeader')); return [s.backgroundColor, s.backdropFilter]; })()")
+            mid_ok = not (("rgba" in mid[0] and float(mid[0].rsplit(",", 1)[1].strip(" )")) < 1) and mid[1] in ("none", ""))
+            page.hover("#mainHeader .pp-logo"); page.wait_for_timeout(400)
             ah = page.evaluate(V3_ALPHA_JS, "#mainHeader")
             page.mouse.move(700, 600); page.wait_for_timeout(400)
             page.focus("#mainHeader .pp-nav a"); page.wait_for_timeout(400)
             af = page.evaluate(V3_ALPHA_JS, "#mainHeader")
             ok = d0 == "top" and d1 == "glass" and a < 1 and bf not in ("none", "") and ah == 1 and af == 1
             checks[f"states_{theme}"] = ("pass" if ok else "fail", f"data-hdr {d0!r} at 0 / {d1!r} at 400; glass alpha {a}, backdrop-filter {bf!r}; hover alpha {ah}; focus alpha {af}")
+            checks[f"hover_keeps_blur_{theme}"] = ("pass" if mid_ok else "fail", f"first frame of hover: background {mid[0]}, backdrop-filter {mid[1]!r}")
         finally:
             c.close()
     return result("V3-HDR-STATES", checks)

@@ -921,7 +921,7 @@ html { scroll-padding-top: var(--hdr-h); }
 @media (max-width: 900px) { :root { --hdr-h: 63px; } }
 .pp-hdr { background: transparent; transition: background-color .2s, box-shadow .2s; }
 .pp-hdr[data-hdr="glass"] { background: var(--glass); -webkit-backdrop-filter: blur(24px) saturate(1.5); backdrop-filter: blur(24px) saturate(1.5); box-shadow: 0 1px 0 var(--line), 0 10px 30px -22px rgba(11,20,36,.5); }
-.pp-hdr[data-hdr="glass"]:hover, .pp-hdr[data-hdr="glass"]:focus-within, .pp-hdr:has(#mobileMenuBtn[aria-expanded="true"]) { background: var(--glass-solid); -webkit-backdrop-filter: none; backdrop-filter: none; }
+.pp-hdr[data-hdr="glass"]:hover, .pp-hdr[data-hdr="glass"]:focus-within, .pp-hdr:has(#mobileMenuBtn[aria-expanded="true"]) { background: var(--glass-solid); }   /* the blur stays: dropping it at once showed the page sharp through the bar while the background faded in (owner bug 2026-11-18) */
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) { .pp-hdr[data-hdr="glass"] { background: var(--glass-solid); } }
 @media (prefers-reduced-transparency: reduce) { .pp-hdr[data-hdr="glass"] { background: var(--glass-solid); -webkit-backdrop-filter: none; backdrop-filter: none; } }
 html.no-blur .pp-hdr[data-hdr="glass"] { background: var(--glass-solid); -webkit-backdrop-filter: none; backdrop-filter: none; }
