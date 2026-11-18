@@ -5663,6 +5663,25 @@ def v3_check_menu(ctx):
     return result("V3-HDR-MENU", checks)
 
 
+def v3_check_notice_gap(ctx):
+    """The language-failure notice sits under the fixed header and clears it; the hero below must not clear the header a second time."""
+    checks = {}
+    for w in (1440, 390):
+        c, page = v3_page(ctx, "light", "fa", w, 900)
+        try:
+            gap = "() => document.getElementById('heroTitle').getBoundingClientRect().top"
+            plain = page.evaluate(gap) - page.evaluate("document.getElementById('mainHeader').getBoundingClientRect().bottom")
+            # the same element i18n.js inserts when en.js cannot load (assets/js/site/i18n.js showNotice)
+            page.evaluate("() => { const n = document.createElement('div'); n.id = 'i18nNotice'; n.className = 'pp-i18n-notice'; n.setAttribute('role', 'status'); n.innerHTML = '<p>x</p>'; const h = document.getElementById('mainHeader'); h.parentNode.insertBefore(n, h.nextSibling); }")
+            page.wait_for_timeout(100)
+            withn = page.evaluate(gap) - page.evaluate("document.getElementById('i18nNotice').getBoundingClientRect().bottom")
+            under = page.evaluate("document.getElementById('i18nNotice').getBoundingClientRect().top >= document.getElementById('mainHeader').getBoundingClientRect().bottom - 0.5")
+            checks[f"gap_{w}"] = ("pass" if under and abs(withn - plain) <= 2 else "fail", f"hero content {plain:.0f} px below the header without the notice, {withn:.0f} px below the notice with it; notice under header {under}")
+        finally:
+            c.close()
+    return result("V3-HDR-NOTICE", checks)
+
+
 def v3_check_anchor(ctx):
     checks = {}
     c, page = v3_page(ctx, "light", "fa", 1440, 900)
@@ -5723,6 +5742,19 @@ def v3_check_plans(ctx):
             if not q["shown"] or q["overflow"] > 1 or q["clipped"] or q["doc"] > 0:
                 bad.append((w, q))
         checks["visible_no_overflow_fa_901_to_1440"] = ("pass" if not bad else "fail", f"bad widths {bad}")
+    finally:
+        c.close()
+    # English labels are longer: the bar must fit there too (it overflowed by 59 px at 901 before the short button label)
+    c, page = v3_page(ctx, "light", "en", 901, 900)
+    try:
+        bad = []
+        for w in (901, 930, 960, 961, 1000, 1101, 1181, 1280):
+            page.set_viewport_size({"width": w, "height": 900}); page.wait_for_timeout(200)
+            q = page.evaluate("""() => { const b = document.querySelector('#mainHeader .pp-hdr-bar'), cta = document.getElementById('remoteRequestHeaderCta');
+              return {overflow: b.scrollWidth - b.clientWidth, doc: document.documentElement.scrollWidth - innerWidth, cta: cta.textContent.trim(), name: cta.getAttribute('aria-label'), h: Math.round(cta.getBoundingClientRect().height)}; }""")
+            if q["overflow"] > 1 or q["doc"] > 0 or q["name"] != "Request remote support" or q["h"] < 44:
+                bad.append((w, q))
+        checks["no_overflow_en_901_to_1280"] = ("pass" if not bad else "fail", f"bad widths {bad}")
     finally:
         c.close()
     return result("V3-HDR-PLANS", checks)
@@ -6159,7 +6191,7 @@ def v3_check_foot_404(ctx):
 
 def run_v3shell(ctx):
     out = []
-    for f in (v3_check_plans, v3_check_nav, v3_check_group, v3_check_height, v3_check_fixed, v3_check_states, v3_check_noblur, v3_check_menu, v3_check_anchor, v3_check_contrast,
+    for f in (v3_check_plans, v3_check_nav, v3_check_group, v3_check_height, v3_check_fixed, v3_check_states, v3_check_noblur, v3_check_menu, v3_check_notice_gap, v3_check_anchor, v3_check_contrast,
               v3_check_hero_fold, v3_check_hero_cols, v3_check_hero_wrap, v3_check_hero_chips, v3_check_hero_en, v3_check_hero_theme, v3_check_hero_motion, v3_check_hero_text,
               v3_check_foot_band, v3_check_foot_blocks, v3_check_foot_word, v3_check_foot_theme, v3_check_foot_404):
         try:

@@ -4179,11 +4179,6 @@ other: { name: "کار دیگر", type: "توضیح تو" }
       const syncHeader = () => {
         const header = document.getElementById("mainHeader");
         if (!header) return;
-        if (window.scrollY > 15) {
-          header.classList.add("frosted-glass-scrolled");
-        } else {
-          header.classList.remove("frosted-glass-scrolled");
-        }
         header.dataset.hdr = window.scrollY > 40 ? "glass" : "top";   // V3: see-through bar once the page has moved
         // V3: the nav pill of the section in view; none above the first target (the hero is not a nav item);
         // a repeated target marks its last link («دفتر ما» for #office, whose name matches the section)

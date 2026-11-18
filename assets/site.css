@@ -77,7 +77,6 @@ html:not(.dark) :is(.pp-login-menu, .pp-cta-navy, .pp-remote-intro, .pp-ask-card
 .pp-nav a:hover { color: #FFFFFF; border-bottom-color: var(--orange); }
 .pp-grow { flex: 1; }
 .pp-hdr-link { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 6px; border: 0; background: transparent; color: var(--frame-ink); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; white-space: nowrap; }
-.pp-hdr-link:hover { color: #FFFFFF; }
 .pp-badge { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--frame-line); background: var(--frame2); color: #C9D4E6; font: inherit; font-size: 13px; font-weight: 700; white-space: nowrap; cursor: pointer; }
 .pp-badge[data-state="online"] { color: #7FE7B5; }
 .pp-badge[data-state="offline"] { color: #FFB4A8; }
@@ -119,6 +118,10 @@ html[dir="ltr"] .pp-progress { transform-origin: left; }
   #shopHoursStatusText { display: none !important; }
   .pp-badge-short { display: inline-flex !important; }
   .pp-badge { padding: 0 6px; gap: 4px; }
+}
+@media (min-width: 901px) and (max-width: 960px) {   /* English labels are longer: «Request remote help» overflowed the bar by 59 px at 901; the short label, full name in aria-label */
+  html[lang="en"] #remoteRequestHeaderCta .pp-desk { display: none !important; }
+  html[lang="en"] #remoteRequestHeaderCta .pp-short { display: inline !important; }
 }
 @media (max-width: 299px) { .pp-logo-text { display: none; } }
 
@@ -983,4 +986,4 @@ html.dark .pp-hdr-group .pp-hdr-link:hover { background: var(--frame2); }
 @media (min-width: 901px) and (max-width: 1180px) { html[lang="en"] .pp-hdr .pp-nav a { padding: 0 4px; font-size: 12.5px; } html[lang="en"] .pp-hdr .pp-logo { padding: 0; } html[lang="en"] .pp-hdr-bar { gap: 6px; } }
 @media (min-width: 1181px) { html[lang="en"] .pp-hdr-bar { gap: 8px; } }
 /* the in-flow language notice sits under the fixed bar */
-.pp-i18n-notice { margin-top: var(--hdr-h); }
+.pp-i18n-notice { position: relative; z-index: 1; margin-top: var(--hdr-h); margin-bottom: calc(-1 * var(--hdr-h)); }   /* it clears the fixed header itself, so the hero (which clears it too) moves up under it: no doubled gap */
