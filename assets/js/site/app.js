@@ -2956,7 +2956,7 @@
       }).join('');
       const plans = document.getElementById('pricePlans');
       if (plans) plans.innerHTML = P.plans.map(pl =>
-        `<div class="pp-plan${pl.featured ? ' is-featured' : ''}"><span class="pp-plan-name">${mdEscape(T('plans.name', { name: T(pl.name) }))}</span>`
+        `<div class="pp-plan${pl.featured ? ' is-featured' : ''}">${pl.featured ? `<span class="pp-plan-tag">${mdEscape(T('plans.popular'))}</span>` : ''}<span class="pp-plan-name">${mdEscape(T('plans.name', { name: T(pl.name) }))}</span>`
         + `<span class="pp-price">${fmtNum(planPrice(pl.credits))} <small>${mdEscape(T('plans.permonth'))}</small></span>`
         + `<ul><li>${mdEscape(T('plans.credits', { n: fmtNum(pl.credits), hours: fmtNum(Math.round(pl.credits / 60)) }))}</li><li>${mdEscape(T(pl.who))}</li>`
         + P.planPerks.map(x => `<li>${mdEscape(T(x))}</li>`).join('') + '</ul></div>').join('');
