@@ -30,7 +30,7 @@ MATRIX_WIDTHS = (320, 375, 768, 1024, 1280, 1440)
 HEADER_WIDTHS = (320, 360, 375)
 GROUP_NAMES = ("matrix", "focus", "visibility", "header", "zoom", "lang", "loader", "probes", "blocked", "partial",
                "recovery", "layers", "hero", "tiles", "tabs", "remote", "ai", "plans", "office", "faq", "consent", "perf", "links", "direction_mirror",
-               "production", "v3shell")
+               "production", "v3shell", "v3sections")
 
 # ----------------------------------------------------------------------------------------------- health
 CATEGORIES = ("pageerror", "onerror", "console_error", "console_warning", "requestfailed", "http", "missing_asset", "unhandledrejection")
@@ -6201,11 +6201,56 @@ def run_v3shell(ctx):
     return out
 
 
+# ----------------------------------------------------------------------------------------------- V3 phase 2 (group v3sections)
+# Each part adds its checks only inside its own region and registers them with V3S_<LIST>.append(fn).
+
+# ---------- V3 phase 2: remote ----------
+V3S_REMOTE = []
+
+# (checks for this part go here)
+
+# ---------- end V3 phase 2: remote ----------
+
+
+# ---------- V3 phase 2: prices-faq ----------
+V3S_PRICE_FAQ = []
+
+# (checks for this part go here)
+
+# ---------- end V3 phase 2: prices-faq ----------
+
+
+# ---------- V3 phase 2: sections ----------
+V3S_SECTIONS = []
+
+# (checks for this part go here)
+
+# ---------- end V3 phase 2: sections ----------
+
+
+# ---------- V3 phase 2: dialogs-pages ----------
+V3S_DIALOGS = []
+
+# (checks for this part go here)
+
+# ---------- end V3 phase 2: dialogs-pages ----------
+
+
+def run_v3sections(ctx):
+    out = []
+    for f in V3S_REMOTE + V3S_PRICE_FAQ + V3S_SECTIONS + V3S_DIALOGS:
+        try:
+            out.append(f(ctx))
+        except Exception as e:
+            out.append({"id": f.__name__, "status": "fail", "failed_checks": ["run"], "error": f"{type(e).__name__}: {e}"[:300]})
+    return out
+
+
 # ----------------------------------------------------------------------------------------------- registry and CLI
 GROUPS = {name: None for name in GROUP_NAMES}      # None = not built yet (later tasks)
 NARROWABLE = {"focus", "visibility", "probes", "blocked", "partial", "recovery"}
 GROUPS.update({"matrix": run_matrix, "focus": run_focus, "visibility": run_visibility, "header": run_header, "zoom": run_zoom, "perf": run_perf,
-               "probes": run_probes, "hero": run_hero, "tiles": run_tiles, "tabs": run_tabs, "remote": run_remote, "ai": run_ai, "plans": run_plans, "office": run_office, "faq": run_faq, "consent": run_consent, "layers": run_layers, "lang": run_lang, "production": run_production, "loader": run_loader, "direction_mirror": run_direction_mirror, "blocked": run_blocked, "partial": run_partial, "recovery": run_recovery, "v3shell": run_v3shell})
+               "probes": run_probes, "hero": run_hero, "tiles": run_tiles, "tabs": run_tabs, "remote": run_remote, "ai": run_ai, "plans": run_plans, "office": run_office, "faq": run_faq, "consent": run_consent, "layers": run_layers, "lang": run_lang, "production": run_production, "loader": run_loader, "direction_mirror": run_direction_mirror, "blocked": run_blocked, "partial": run_partial, "recovery": run_recovery, "v3shell": run_v3shell, "v3sections": run_v3sections})
 
 
 def main():

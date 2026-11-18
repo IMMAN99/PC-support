@@ -16,6 +16,7 @@
   --ring-in: #FFFFFF; --ring-out: #13213C;
   --online: #1FA463; --online-tile: #E3F4EA; --online-tile-dot: #15804C;
   --glow-a: rgba(255,107,44,.12); --glow-b: rgba(37,99,235,.16); --hero-top: #FFFFFF; --hero-bot: #F5F8FC; --hl: #C2410C;   /* V3 hero: orange and blue glow, top/bottom of the hero wash; --hl = accent word (the brand orange is 2.84:1 on white, so light uses the darker --accent value) */
+  --card-r: 28px; --card-shadow: 0 10px 30px -22px var(--shadow); --band-bg: #13213C;   /* V3 phase 2: one card radius and shadow (today's .pp-card), navy band (today's .pp-cta-navy) */
   --hdr-h: 67px; --glass-a: .2; --pill-a: .8; --glass: rgba(255,255,255,var(--glass-a)); --pill: rgba(255,255,255,var(--pill-a)); --glass-solid: #FFFFFF;   /* V3 header: height incl. the 3 px progress line; see-through level of the bar (.2 = owner target); --pill-a = level of the backing behind every text item, raised in .05 steps until header text keeps 4.5:1 over the whole page */
 }
 html.dark {
@@ -29,6 +30,7 @@ html.dark {
   --ring-in: #0B1424; --ring-out: #FFB48F;
   --online: #3DDC97; --online-tile: #10342A; --online-tile-dot: #3DDC97;
   --glow-a: rgba(255,107,44,.26); --glow-b: rgba(59,130,246,.34); --hero-top: #15284D; --hero-bot: #0F1B31; --hl: #FF6B2C;
+  --band-bg: #1C2D50;
   --glass-a: .2; --pill-a: .7; --glass: rgba(15,27,49,var(--glass-a)); --pill: rgba(15,27,49,var(--pill-a)); --glass-solid: #0F1B31;
 }
 
@@ -987,3 +989,20 @@ html.dark .pp-hdr-group .pp-hdr-link:hover { background: var(--frame2); }
 @media (min-width: 1181px) { html[lang="en"] .pp-hdr-bar { gap: 8px; } }
 /* the in-flow language notice sits under the fixed bar */
 .pp-i18n-notice { position: relative; z-index: 1; margin-top: var(--hdr-h); margin-bottom: calc(-1 * var(--hdr-h)); }   /* it clears the fixed header itself, so the hero (which clears it too) moves up under it: no doubled gap */
+
+
+/* ---------- V3 phase 2: remote ---------- */
+/* (rules for this part go here) */
+/* ---------- end V3 phase 2: remote ---------- */
+
+/* ---------- V3 phase 2: prices-faq ---------- */
+/* (rules for this part go here) */
+/* ---------- end V3 phase 2: prices-faq ---------- */
+
+/* ---------- V3 phase 2: sections ---------- */
+/* (rules for this part go here) */
+/* ---------- end V3 phase 2: sections ---------- */
+
+/* ---------- V3 phase 2: dialogs-pages ---------- */
+/* (rules for this part go here) */
+/* ---------- end V3 phase 2: dialogs-pages ---------- */
