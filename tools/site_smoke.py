@@ -3119,7 +3119,7 @@ def plans_prices_unchanged(page):
     # re-segmented runs listed in fa_changes (task 17: words unchanged, the runs around a number were wrapped in keyed spans) count as
     # the same text, as in audit.py w2_fa_unchanged
     ch = [c for k, c in json.loads((ROOT / "tools/i18n_copy_status.json").read_text(encoding="utf-8")).get("fa_changes", {}).items() if k.startswith("plans.")]
-    allow_from, allow_to = {c["from"] for c in ch if c.get("from")}, {c["to"] for c in ch if c.get("to")}
+    allow_from, allow_to = {c["from"] for c in ch if c.get("from")}, {c["to"] for c in ch if c.get("to")} | {"پرطرفدار"}  # V3 phase 2: the approved plan tag
     miss = [t for t in (want - have).elements() if t not in allow_from]
     extra = [t for t in (have - want).elements() if t not in allow_to]
     got = {}
