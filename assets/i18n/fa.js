@@ -297,6 +297,7 @@
     "plans.job.visit": "آمدن کارشناس به محل تو (جدا از هزینهٔ کار)",
     "plans.job.windows": "نصب ویندوز و درایورها (در دفتر)",
     "plans.name": "طرح {name}",
+    "plans.popular": "پرطرفدار",
     "plans.office.name": "دفتر",
     "plans.office.who": "تا ۱۰ رایانه، یک حساب",
     "plans.perk.free": "بررسی اولیهٔ رایگان در هر درخواست برای رایانه‌های ثبت‌شده",

@@ -6215,7 +6215,101 @@ V3S_REMOTE = []
 # ---------- V3 phase 2: prices-faq ----------
 V3S_PRICE_FAQ = []
 
-# (checks for this part go here)
+V3_PF_OVF = "() => document.documentElement.scrollWidth <= innerWidth + 1"
+
+
+def v3_check_plans_phone(ctx):
+    checks = {}
+    for theme in ("light", "dark"):
+        c, page = v3_page(ctx, theme, "fa", 390, 844)
+        try:
+            r = page.evaluate("""() => { const row = document.getElementById('pricePlans'), vw = innerWidth;
+              const tag = document.querySelector('.pp-plan.is-featured .pp-plan-tag');
+              return {sw: row.scrollWidth, cw: row.clientWidth, snap: getComputedStyle(row).scrollSnapType,
+                ws: [...row.querySelectorAll('.pp-plan')].map(p => p.getBoundingClientRect().width / vw),
+                tag: tag && tag.textContent.trim(), first: !!tag && tag.parentElement.firstElementChild === tag,
+                page: document.documentElement.scrollWidth <= innerWidth + 1}; }""")
+            checks[f"{theme}_row_scrolls"] = ("pass" if r["sw"] > r["cw"] and "x" in r["snap"] else "fail", f"sw {r['sw']} cw {r['cw']} snap {r['snap']!r}")
+            checks[f"{theme}_page_no_overflow"] = ("pass" if r["page"] else "fail", "")
+            checks[f"{theme}_card_width"] = ("pass" if r["ws"] and all(.75 <= w <= .9 for w in r["ws"]) else "fail", f"{[round(w, 2) for w in r['ws']]}")
+            checks[f"{theme}_tag_fa"] = ("pass" if r["tag"] == "پرطرفدار" and r["first"] else "fail", f"{r['tag']!r} first child {r['first']}")
+            ct = page.evaluate("""() => { const t = document.querySelector('.pp-plan.is-featured .pp-plan-tag'); if (!t) return null;
+              const cs = getComputedStyle(t); return {fg: cs.color.match(/[\\d.]+/g).slice(0, 3).map(Number), bg: cs.backgroundColor.match(/[\\d.]+/g).slice(0, 3).map(Number)}; }""")
+            if ct:
+                a, b = sorted((_lum(ct["fg"]), _lum(ct["bg"])), reverse=True)
+                ratio = (a + .05) / (b + .05)
+                checks[f"{theme}_tag_contrast"] = ("pass" if ratio >= 4.5 else "fail", f"{ratio:.2f}:1")
+            else:
+                checks[f"{theme}_tag_contrast"] = ("fail", "no tag")
+        finally:
+            c.close()
+    return result("V3-S-PLANS-PHONE", checks)
+V3S_PRICE_FAQ.append(v3_check_plans_phone)
+
+
+def v3_check_plans_en_390(ctx):
+    c, page = v3_page(ctx, "light", "en", 390, 844)
+    try:
+        t = page.evaluate("(document.querySelector('.pp-plan.is-featured .pp-plan-tag') || {}).textContent")
+        ok = page.evaluate(V3_PF_OVF)
+        return result("plans_row_en_390", {"tag_en": ("pass" if (t or "").strip() == "Popular" else "fail", f"{t!r}"),
+                                           "page_no_overflow": ("pass" if ok else "fail", "")})
+    finally:
+        c.close()
+V3S_PRICE_FAQ.append(v3_check_plans_en_390)
+
+
+def v3_check_plans_desk(ctx):
+    c, page = v3_page(ctx, "light", "fa", 1440, 900)
+    try:
+        r = page.evaluate("""() => { const ps = [...document.querySelectorAll('#pricePlans .pp-plan')], t = document.querySelector('.pp-plan-tag');
+          const sec = document.getElementById('plans'); const tb = t && t.getBoundingClientRect();
+          return {tops: ps.map(p => p.getBoundingClientRect().top), n: ps.length, tagTop: tb && tb.top, secTop: sec.getBoundingClientRect().top,
+            vis: !!tb && tb.width > 0 && getComputedStyle(t).visibility !== 'hidden'}; }""")
+        row = r["n"] == 3 and max(r["tops"]) - min(r["tops"]) <= 2
+        return result("V3-S-PLANS-DESK", {"three_in_row": ("pass" if row else "fail", f"{r['n']} cards, tops {[round(x) for x in r['tops']]}"),
+                                          "tag_visible_unclipped": ("pass" if r["vis"] and r["tagTop"] >= r["secTop"] else "fail", f"tag top {r['tagTop']}, section top {r['secTop']}")})
+    finally:
+        c.close()
+V3S_PRICE_FAQ.append(v3_check_plans_desk)
+
+
+def v3_check_faq_phone(ctx):
+    c, page = v3_page(ctx, "light", "fa", 390, 844)
+    try:
+        r = page.evaluate("""() => { const q = s => document.querySelector(s), top = s => q(s).getBoundingClientRect().top;
+          const lead = q('#faq .pp-sec-lead').getBoundingClientRect();
+          return {order: [top('#faqTitle'), top('#faqFilters'), top('#faqList'), top('.pp-ask-card')], gap: q('#faqFilters').getBoundingClientRect().top - lead.bottom}; }""")
+        o = r["order"]
+        checks = {"order": ("pass" if o == sorted(o) and len(set(o)) == 4 else "fail", f"{[round(x) for x in o]}"),
+                  "no_gap": ("pass" if r["gap"] <= 32 else "fail", f"lead to filters {r['gap']:.0f}px")}
+        page.evaluate("""() => { const l = document.getElementById('faqList').getBoundingClientRect(); window.scrollTo({top: scrollY + l.top + l.height / 2 - 400, behavior: 'instant'}); }""")
+        page.wait_for_timeout(200)
+        s = page.evaluate("""() => { const f = document.getElementById('faqFilters'), h = document.getElementById('mainHeader').getBoundingClientRect(),
+          bg = getComputedStyle(f).backgroundColor.match(/[\\d.]+/g).map(Number); return {ft: f.getBoundingClientRect().top, hb: h.bottom, a: bg.length > 3 ? bg[3] : 1}; }""")
+        checks["faq_sticky_under_header"] = ("pass" if s["hb"] - 1 <= s["ft"] <= s["hb"] + 4 and s["a"] == 1 else "fail", f"filters top {s['ft']:.1f}, header bottom {s['hb']:.1f}, alpha {s['a']}")
+        page.click("#faqFilters [data-cat='remote']"); page.wait_for_timeout(200)
+        n = page.evaluate("[...document.querySelectorAll('#faqList .pp-faq-item')].filter(e => e.getBoundingClientRect().height > 0).length")
+        checks["remote_filter_3"] = ("pass" if n == 3 else "fail", f"{n} visible")
+        return result("V3-S-FAQ-PHONE", checks)
+    finally:
+        c.close()
+V3S_PRICE_FAQ.append(v3_check_faq_phone)
+
+
+def v3_check_faq_desk(ctx):
+    c, page = v3_page(ctx, "light", "fa", 1440, 900)
+    try:
+        r = page.evaluate("""() => { const t = s => document.querySelector(s).getBoundingClientRect(), a = document.querySelector('.pp-ask-card');
+          const kids = [...a.querySelectorAll('.pp-ask-row a, .pp-ask-row button')].map(e => e.getBoundingClientRect().top);
+          const txt = a.querySelector('b').getBoundingClientRect().top;
+          return {side: t('.pp-faq-side').top, list: t('#faqList').top, kids, txt, fit: a.scrollWidth <= a.clientWidth + 1}; }""")
+        return result("V3-S-FAQ-DESK", {"two_columns": ("pass" if abs(r["side"] - r["list"]) <= 40 else "fail", f"side {r['side']:.0f}, list {r['list']:.0f}"),
+            "ask_one_row": ("pass" if len(r["kids"]) == 2 and abs(r["kids"][0] - r["kids"][1]) <= 4 and abs(r["txt"] - r["kids"][0]) <= 60 else "fail", f"buttons {r['kids']}, text {r['txt']}"),
+            "ask_fits": ("pass" if r["fit"] else "fail", "buttons stay inside the card")})
+    finally:
+        c.close()
+V3S_PRICE_FAQ.append(v3_check_faq_desk)
 
 # ---------- end V3 phase 2: prices-faq ----------
 
