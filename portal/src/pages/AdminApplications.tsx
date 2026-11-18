@@ -29,7 +29,7 @@ export function AdminApplications() {
       <SearchBox value={s.query} onChange={s.setQuery} onClear={s.clear} state={s.state} limitError={s.limitError} total={s.total} mode={s.mode} onRetry={s.retry} errorMessage={s.errorMessage} />
       {s.state === "idle" && s.items.length === 0 && <EmptyState icon="user" title="موردی نیست." />}
       {s.items.length > 0 && (
-        <SearchResults busy={s.state === "loading"} hasMore={s.hasMore} onMore={s.loadMore}><table className="cards-on-phone">
+        <SearchResults busy={s.state === "loading"} hasMore={s.hasMore} onMore={s.loadMore}><div className="card table-wrap"><table className="cards-on-phone pv-table">
           <thead><tr><th>نام</th><th>ایمیل</th><th>وضعیت</th><th>ارسال</th><th></th></tr></thead>
           <tbody>{s.items.map((r) => <tr key={r.id}>
             <td data-label="نام">{r.user && <Highlight text={r.user.name} words={hl} />}{r.user?.isSenior && <span className="badge ok"> ارشد</span>}</td>
@@ -38,7 +38,7 @@ export function AdminApplications() {
             <td data-label="ارسال" className="nw">{faDate(r.submittedAt)}</td>
             <td data-label=""><Link to={`/admin/applications/${r.id}`}>بررسی</Link></td>
           </tr>)}</tbody>
-        </table></SearchResults>
+        </table></div></SearchResults>
       )}
     </main>
   );

@@ -23,43 +23,51 @@ export function AdminLeave() {
   const post = (id: string, path: string, json: unknown) => act.run(async () => { await api(`/api/admin/leave/${id}/${path}`, { method: "POST", json }); await load(); });
 
   return (
-    <main>
+    <main className="wide">
       <h1>مرخصی‌ها</h1>
       <ErrorNote error={act.error} />
       {rows && rows.length > 0 && box}
       {rows && (rows.length === 0 ? <EmptyState icon="calendar" title="درخواستی نیست." /> : filtered.length > 0 && (
-        <ul>{filtered.map((r) => {
-          const reason = (reasons[r.id] ?? "").trim();
-          const over = leaveEndMs(r) <= Date.now(); // the server refuses approving it too
-          return (
-            <li key={r.id} className="card">
-              <div className="spread"><strong><Highlight text={r.technician.name} words={words} /></strong><StatusBadge domain="leave" status={r.status} label={<Highlight text={LEAVE_STATUS[r.status] ?? r.status} words={words} />} /></div>
-              <p><Highlight text={faDate(r.startsAt)} words={words} /> · <Highlight text={`${faDigits(r.hours)} ساعت`} words={words} />{r.reason && <span className="muted"> · <Highlight text={r.reason} words={words} /></span>}</p>
-              {r.decisionReason && <p className="small user-text">دلیل: <Highlight text={r.decisionReason} words={words} /></p>}
-              {r.overlaps.map((o) => <p key={o.id} className="note warn small">هم‌زمان با مرخصی تأییدشدهٔ <Highlight text={o.technicianName} words={words} />: {faDate(o.startsAt)} · {faDigits(o.hours)} ساعت</p>)}
-              {r.endedAt && <p className="small">پایان زودتر تأیید شد · تا {faTime(r.endedAt)}</p>}
-              {r.endDecision === "rejected" && <p className="small">درخواست پایان رد شد · دلیل: {r.endDecisionReason}</p>}
-              {r.endRequestedAt && !r.endDecision && !over && (
-                <div>
-                  <p className="note warn small">درخواست پایان مرخصی ({faTime(r.endRequestedAt)}){r.endRequestReason && <> · {r.endRequestReason}</>}</p>
-                  <button type="button" className="btn-primary" disabled={act.busy} onClick={() => void post(r.id, "end/approve", {})}>تأیید پایان</button>
-                  <label className="field"><span>دلیل رد</span>
-                    <input type="text" maxLength={1000} value={reasons[r.id] ?? ""} onChange={(e) => setReasons({ ...reasons, [r.id]: e.target.value })} /></label>
-                  <button type="button" className="btn-danger-link" disabled={act.busy || reason.length < 3} onClick={() => void post(r.id, "end/reject", { reason })}>رد</button>
-                </div>
-              )}
-              {r.status === "pending" && (
-                <div>
-                  {over ? <p className="small muted">زمان این مرخصی تمام شده؛ فقط می‌توانی ردش کنی.</p>
-                    : <button type="button" className="btn-primary" disabled={act.busy} onClick={() => void post(r.id, "approve", {})}>تأیید</button>}
-                  <label className="field"><span>دلیل رد</span>
-                    <input type="text" maxLength={1000} value={reasons[r.id] ?? ""} onChange={(e) => setReasons({ ...reasons, [r.id]: e.target.value })} /></label>
-                  <button type="button" className="btn-danger-link" disabled={act.busy || reason.length < 3} onClick={() => void post(r.id, "reject", { reason })}>رد</button>
-                </div>
-              )}
-            </li>
-          );
-        })}</ul>
+        <div className="card table-wrap"><table className="cards-on-phone pv-table">
+          <thead><tr><th>کارشناس</th><th>وضعیت</th><th>زمان</th><th></th></tr></thead>
+          <tbody>{filtered.map((r) => {
+            const reason = (reasons[r.id] ?? "").trim();
+            const over = leaveEndMs(r) <= Date.now(); // the server refuses approving it too
+            return (
+              <tr key={r.id}>
+                <td data-label="کارشناس"><strong><Highlight text={r.technician.name} words={words} /></strong></td>
+                <td data-label="وضعیت" className="nw"><StatusBadge domain="leave" status={r.status} label={<Highlight text={LEAVE_STATUS[r.status] ?? r.status} words={words} />} /></td>
+                <td data-label="زمان">
+                  <p><Highlight text={faDate(r.startsAt)} words={words} /> · <Highlight text={`${faDigits(r.hours)} ساعت`} words={words} />{r.reason && <span className="muted"> · <Highlight text={r.reason} words={words} /></span>}</p>
+                  {r.decisionReason && <p className="small user-text">دلیل: <Highlight text={r.decisionReason} words={words} /></p>}
+                  {r.overlaps.map((o) => <p key={o.id} className="note warn small">هم‌زمان با مرخصی تأییدشدهٔ <Highlight text={o.technicianName} words={words} />: {faDate(o.startsAt)} · {faDigits(o.hours)} ساعت</p>)}
+                  {r.endedAt && <p className="small">پایان زودتر تأیید شد · تا {faTime(r.endedAt)}</p>}
+                  {r.endDecision === "rejected" && <p className="small">درخواست پایان رد شد · دلیل: {r.endDecisionReason}</p>}
+                  {r.endRequestedAt && !r.endDecision && !over && <p className="note warn small">درخواست پایان مرخصی ({faTime(r.endRequestedAt)}){r.endRequestReason && <> · {r.endRequestReason}</>}</p>}
+                  {r.status === "pending" && over && <p className="small muted">زمان این مرخصی تمام شده؛ فقط می‌توانی ردش کنی.</p>}
+                </td>
+                <td data-label="" className="pv-actions">
+                  {r.endRequestedAt && !r.endDecision && !over && (
+                    <div>
+                      <button type="button" className="btn-primary" disabled={act.busy} onClick={() => void post(r.id, "end/approve", {})}>تأیید پایان</button>
+                      <label className="field"><span>دلیل رد</span>
+                        <input type="text" maxLength={1000} value={reasons[r.id] ?? ""} onChange={(e) => setReasons({ ...reasons, [r.id]: e.target.value })} /></label>
+                      <button type="button" className="btn-danger-link" disabled={act.busy || reason.length < 3} onClick={() => void post(r.id, "end/reject", { reason })}>رد</button>
+                    </div>
+                  )}
+                  {r.status === "pending" && (
+                    <div>
+                      {!over && <button type="button" className="btn-primary" disabled={act.busy} onClick={() => void post(r.id, "approve", {})}>تأیید</button>}
+                      <label className="field"><span>دلیل رد</span>
+                        <input type="text" maxLength={1000} value={reasons[r.id] ?? ""} onChange={(e) => setReasons({ ...reasons, [r.id]: e.target.value })} /></label>
+                      <button type="button" className="btn-danger-link" disabled={act.busy || reason.length < 3} onClick={() => void post(r.id, "reject", { reason })}>رد</button>
+                    </div>
+                  )}
+                </td>
+              </tr>
+            );
+          })}</tbody>
+        </table></div>
       ))}
     </main>
   );

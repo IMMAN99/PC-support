@@ -223,7 +223,7 @@ describe("admin: leave", () => {
     routes["POST /api/admin/leave/r1/approve"] = () => [204];
     routes["POST /api/admin/leave/r1/reject"] = () => [204];
     show("/admin/leave");
-    const items = await screen.findAllByRole("listitem");
+    const items = await bodyRows();
     expect(items).toHaveLength(3);
     expect(items[0]).toHaveTextContent("سارا محمدی");
     expect(items[0]).toHaveTextContent("در انتظار تأیید");
@@ -248,7 +248,7 @@ describe("admin: leave", () => {
     const ended = new Date(Date.now() - 5 * 3_600_000).toISOString();
     routes["GET /api/admin/leave"] = () => [200, [{ ...ROW, id: "r1", startsAt: ended, hours: 2 }, { ...ROW, id: "r2" }]];
     show("/admin/leave");
-    const items = await screen.findAllByRole("listitem");
+    const items = await bodyRows();
     expect(within(items[0]).queryByRole("button", { name: "تأیید" })).toBeNull();
     expect(within(items[0]).getByRole("button", { name: "رد" })).toBeInTheDocument();
     expect(within(items[1]).getByRole("button", { name: "تأیید" })).toBeInTheDocument();
@@ -266,7 +266,7 @@ describe("admin: leave", () => {
     routes["POST /api/admin/leave/r1/end/approve"] = () => [204];
     routes["POST /api/admin/leave/r1/end/reject"] = () => [204];
     show("/admin/leave");
-    const items = await screen.findAllByRole("listitem");
+    const items = await bodyRows();
     expect(items[0]).toHaveTextContent("درخواست پایان مرخصی");
     expect(items[0]).toHaveTextContent("کارم زود تمام شد");
     expect(items[0]).toHaveTextContent(faTime(asked));
@@ -290,7 +290,7 @@ describe("admin: leave", () => {
     const over = new Date(Date.now() - 9 * 3_600_000).toISOString();
     routes["GET /api/admin/leave"] = () => [200, [{ ...ROW, status: "approved", startsAt: over, hours: 2, endRequestedAt: PAST, endRequestReason: "قدیمی" }]];
     show("/admin/leave");
-    const [item] = await screen.findAllByRole("listitem");
+    const [item] = await bodyRows();
     expect(item).not.toHaveTextContent("قدیمی");
     expect(item).not.toHaveTextContent("درخواست پایان");
     expect(within(item).queryByRole("button")).toBeNull();
@@ -302,3 +302,8 @@ describe("admin: leave", () => {
     expect(await screen.findByText("درخواستی نیست.")).toBeInTheDocument();
   });
 });
+
+/** The admin leave list is a table (V3 phase 3): its body rows are what the card list's items were. */
+async function bodyRows() {
+  return (await screen.findAllByRole("row")).slice(1);
+}

@@ -460,6 +460,46 @@ main.read { max-width: 760px; }   /* long policy text: a readable line length */
 /* ---------- end V3 phase 3: shell ---------- */
 
 /* ---------- V3 phase 3: admin ---------- */
+/* ---------- V3 phase 3: admin ---------- */
+/* .pv-table: the shared table style of the admin lists and the overview. The technician pages reuse it too (they only add their own rules). */
+table.pv-table { border-collapse: separate; border-spacing: 0; }
+table.pv-table th { padding: 12px 14px; font-size: 13px; position: static; border-bottom: 1px solid var(--line); }
+table.pv-table td { padding: 12px 14px; vertical-align: middle; }
+table.pv-table tbody tr:last-child td { border-bottom: 0; }
+table.pv-table tbody tr:hover td { background: var(--blue2); }
+table.pv-table td p { margin: 0 0 4px; }
+table.pv-table td.pv-actions > div { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+table.pv-table td.pv-actions .field { margin: 0; flex: 1 1 160px; }
+.card.table-wrap:has(> .pv-table) { overflow-x: auto; }
+@media (max-width: 899px) {
+  .card.table-wrap:has(> .pv-table) { background: transparent; box-shadow: none; border: 0; overflow: visible; padding: 0; }
+  table.pv-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  table.pv-table, table.pv-table tbody, table.pv-table tr, table.pv-table td { display: block; width: 100%; }
+  table.pv-table tr { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 10px 14px; margin: 10px 0; box-shadow: 0 8px 22px -18px var(--shadow); }
+  table.pv-table td { display: grid; grid-template-columns: minmax(80px, 30%) minmax(0, 1fr); gap: 10px; border: 0; padding: 4px 0; }
+  table.pv-table tbody tr:hover td { background: transparent; }
+  table.pv-table td > * { grid-column: 2; justify-self: start; }
+  table.pv-table td::before { content: attr(data-label); color: var(--soft); font-weight: 700; }
+  table.pv-table td[data-label=""] { display: block; }
+  table.pv-table td[data-label=""]::before { content: none; }
+}
+/* the overview: stat cards, the highlighted one, then two blocks side by side on desktop */
+.tile-hot { background: var(--peach); border-color: var(--orange); }
+.tile-hot .tile-n { color: var(--peach-ink); }
+.ov-grid { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr); gap: 14px; align-items: start; }
+.ov-block { margin: 0; padding: 18px 20px; }
+.ov-block:has(> .pv-table) { padding-inline: 8px; }
+.ov-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 8px; padding-inline: 12px; }
+.ov-head h2 { margin: 0; font-size: 18px; }
+.ov-head a { display: inline-flex; align-items: center; min-height: 44px; font-weight: 700; }
+.ov-feed li { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 10px 12px; border-bottom: 1px solid var(--line); }
+.ov-feed li:last-child { border-bottom: 0; }
+@media (max-width: 899px) {
+  .ov-grid { grid-template-columns: minmax(0, 1fr); }
+  .ov-block:has(> .pv-table) { background: transparent; box-shadow: none; border: 0; padding: 0; }
+}
+/* filters above a list: one bar, as a segmented control */
+main.wide > .filters { padding: 8px 10px; background: var(--card); border: 1px solid var(--line); border-radius: 16px; align-items: flex-end; }
 /* (rules for this part go here) */
 /* ---------- end V3 phase 3: admin ---------- */
 

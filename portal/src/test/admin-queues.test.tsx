@@ -1,0 +1,30 @@
+import { renderHook, waitFor } from "@testing-library/react";
+import { useAdminCounts, useAdminQueues } from "../adminCounts";
+
+function serve() {
+  globalThis.fetch = vi.fn(async (url: string) => {
+    const u = String(url);
+    const out = u.includes("applications") ? [{ id: "a" }, { id: "b" }] : u.includes("requests?status=new") ? [{ id: "r" }]
+      : u.includes("change-requests") ? [{ id: "c1", status: "open" }, { id: "c2", status: "approved" }]
+      : [{ id: "l1", status: "pending" }, { id: "l2", status: "approved" }];
+    return new Response(JSON.stringify(out), { status: 200 });
+  }) as unknown as typeof fetch;
+}
+
+describe("useAdminQueues", () => {
+  it("returns the counts and the waiting rows from the four queue calls", async () => {
+    serve();
+    const { result } = renderHook(() => useAdminQueues(true));
+    await waitFor(() => expect(Object.keys(result.current.counts)).toHaveLength(4));
+    expect(result.current.counts).toEqual({ "/admin/applications": 2, "/admin/requests": 1, "/admin/change-requests": 1, "/admin/leave": 1 });
+    expect(result.current.rows["/admin/change-requests"]).toEqual([{ id: "c1", status: "open" }]);
+    expect(result.current.rows["/admin/leave"]).toEqual([{ id: "l1", status: "pending" }]);
+    expect((globalThis.fetch as ReturnType<typeof vi.fn>).mock.calls).toHaveLength(4);
+  });
+  it("useAdminCounts still returns the counts only; nothing is fetched when disabled", async () => {
+    serve();
+    const { result } = renderHook(() => useAdminCounts(false));
+    expect(result.current).toEqual({});
+    expect(globalThis.fetch).not.toHaveBeenCalled();
+  });
+});
