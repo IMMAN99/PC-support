@@ -6223,7 +6223,109 @@ V3S_PRICE_FAQ = []
 # ---------- V3 phase 2: sections ----------
 V3S_SECTIONS = []
 
-# (checks for this part go here)
+V3S_SEC_IDS = ["get-help", "ai-diagnostic", "remote-support", "slow-pc", "plans", "office", "faq"]
+V3S_OPENERS = {"get-help": "#helpTitle", "ai-diagnostic": "#aiTitle", "slow-pc": "#slowTitle", "plans": "#plansTitle", "faq": "#faqTitle", "office": "#office"}   # remote-support is already navy
+V3S_COMBOS = [("light", 1440), ("dark", 1440), ("light", 390), ("dark", 390)]
+V3S_STYLE_JS = """(ids) => { const out = [];
+  for (const id of ids) { const s = document.getElementById(id); if (!s) { out.push({id, missing: true}); continue; }
+    const bad = [];
+    for (const e of s.querySelectorAll('.pp-card, .pp-panel, .pp-price-card')) { if (!e.getClientRects().length) continue;
+      const r = parseFloat(getComputedStyle(e).borderTopLeftRadius); if (r !== 28) bad.push('card ' + (e.className + '').slice(0, 24) + ' r=' + r); }
+    for (const e of s.querySelectorAll('.pp-btn, .pp-btn-ghost, .pp-chip, .pp-filter')) { if (!e.getClientRects().length) continue;
+      const r = parseFloat(getComputedStyle(e).borderTopLeftRadius), h = e.getBoundingClientRect().height; if (!(r >= 999 || Math.abs(r - h / 2) < 1)) bad.push('pill ' + (e.className + '').slice(0, 24) + ' r=' + r + ' h=' + Math.round(h)); }
+    for (const e of s.querySelectorAll('.pp-h2')) { const w = parseInt(getComputedStyle(e).fontWeight, 10); if (w !== 900) bad.push('h2 weight ' + w); }
+    out.push({id, bad}); }
+  return out; }"""
+V3S_GLOW_JS = """(map) => { const out = {};
+  for (const [id, sel] of Object.entries(map)) { const e = document.querySelector(sel); out[id] = e ? getComputedStyle(e).backgroundImage.includes('radial-gradient') : null; }
+  const stray = [];
+  for (const e of document.querySelectorAll('.pp-card *, .pp-card, p')) for (const p of [null, '::before', '::after'])
+    if (getComputedStyle(e, p).backgroundImage.includes('radial-gradient')) stray.push((e.id || e.className || e.tagName).toString().slice(0, 30) + (p || ''));
+  const o = document.querySelector('#helpTitle'), cs = o && getComputedStyle(o);
+  return {out, stray, anim: cs ? [cs.animationName, cs.transitionDuration] : null}; }"""
+V3S_TEXT_JS = r"""(id) => { const s = document.getElementById(id), out = [];
+  const w = document.createTreeWalker(s, NodeFilter.SHOW_TEXT);
+  while (w.nextNode()) { const n = w.currentNode, t = n.textContent.trim(), e = n.parentElement; if (!t || !e) continue;
+    if (e.closest('[hidden], .hidden, [aria-hidden="true"], svg, script, style, .sr-only')) continue;
+    let o = 1, a = e; while (a && a !== document.body) { o *= parseFloat(getComputedStyle(a).opacity); a = a.parentElement; } if (o < 1) continue;
+    const cs = getComputedStyle(e); if (cs.visibility === 'hidden') continue;
+    const rg = document.createRange(); rg.selectNodeContents(n); const r = rg.getBoundingClientRect(); if (r.width < 2 || r.height < 2) continue;
+    out.push({t: t.slice(0, 24), c: cs.color.match(/[\d.]+/g).slice(0, 3).map(Number), x: r.left + scrollX, y: r.top + scrollY, w: r.width, h: r.height}); }
+  const b = s.getBoundingClientRect(); return {items: out, box: [Math.max(0, b.left + scrollX), b.top + scrollY, Math.min(b.width, document.documentElement.clientWidth), b.height]}; }"""
+
+
+def v3s_section_contrast(page, sid):
+    """Lowest contrast of the visible text of one section against the pixels behind it (text made transparent, section photographed)."""
+    import numpy as np
+    d = page.evaluate(V3S_TEXT_JS, sid)
+    page.add_style_tag(content=f"#{sid} *{{color:transparent!important;text-shadow:none!important;-webkit-text-fill-color:transparent!important}}#{sid} svg{{opacity:0!important}}#mainHeader{{visibility:hidden!important}}")
+    page.wait_for_timeout(60)
+    x, y, w, h = d["box"]
+    png = page.screenshot(full_page=True, clip={"x": x, "y": y, "width": w, "height": h})
+    page.evaluate("() => { const s = [...document.querySelectorAll('style')].pop(); if (s) s.remove(); }")
+    im = np.asarray(Image.open(io.BytesIO(png)).convert("RGB"), dtype=float) / 255
+    L = np.where(im <= 0.03928, im / 12.92, ((im + 0.055) / 1.055) ** 2.4) @ np.array([0.2126, 0.7152, 0.0722])
+    worst = (99.0, "")
+    for it in d["items"]:
+        x0, y0 = max(0, int(it["x"] - x) + 1), max(0, int(it["y"] - y) + 1)
+        x1, y1 = min(L.shape[1], int(it["x"] - x + it["w"]) - 1), min(L.shape[0], int(it["y"] - y + it["h"]) - 1)
+        if x1 <= x0 or y1 <= y0:
+            continue
+        lt = _lum(it["c"]); box = L[y0:y1, x0:x1]
+        m = float((np.maximum(box + .05, lt + .05) / np.minimum(box + .05, lt + .05)).min())
+        if m < worst[0]:
+            worst = (m, it["t"])
+    return worst
+
+
+def v3s_check_sect_style(ctx):
+    checks = {}
+    for theme, w in V3S_COMBOS:
+        c, page = v3_page(ctx, theme, "fa", w, 900)
+        try:
+            for r in page.evaluate(V3S_STYLE_JS, V3S_SEC_IDS):
+                checks[f"{theme}_{w}_{r['id']}"] = ("fail", "section missing") if r.get("missing") else ("pass" if not r["bad"] else "fail", f"{r['bad'][:4]}")
+        finally:
+            c.close()
+    return result("V3-S-SECT-STYLE", checks)
+V3S_SECTIONS.append(v3s_check_sect_style)
+
+
+def v3s_check_sect_glow(ctx):
+    checks = {}
+    for theme, w in V3S_COMBOS:
+        c, page = v3_page(ctx, theme, "fa", w, 900)
+        try:
+            r = page.evaluate(V3S_GLOW_JS, V3S_OPENERS)
+            miss = [k for k, v in r["out"].items() if v is not True]
+            checks[f"{theme}_{w}_openers"] = ("pass" if not miss else "fail", f"openers without a radial gradient: {miss}")
+            checks[f"{theme}_{w}_stray"] = ("pass" if not r["stray"] else "fail", f"glow inside a card or on a p: {r['stray'][:4]}")
+        finally:
+            c.close()
+    c, page = v3_page(ctx, "light", "fa", 1440, 900)    # not animated, also with reduced motion
+    try:
+        page.emulate_media(reduced_motion="reduce")
+        r = page.evaluate(V3S_GLOW_JS, V3S_OPENERS)
+        checks["not_animated"] = ("pass" if r["anim"] and r["anim"][0] == "none" and set(r["anim"][1].split(", ")) <= {"0s"} else "fail", f"animation/transition on opener: {r['anim']}")
+    finally:
+        c.close()
+    return result("V3-S-SECT-GLOW", checks)
+V3S_SECTIONS.append(v3s_check_sect_glow)
+
+
+def v3s_check_sect_contrast(ctx):
+    checks = {}
+    for theme, w in V3S_COMBOS:
+        c, page = v3_page(ctx, theme, "fa", w, 900)
+        try:
+            page.add_style_tag(content=".pp-rv{opacity:1!important;transform:none!important;transition:none!important;animation:none!important}")
+            for sid in V3S_SEC_IDS:
+                m, t = v3s_section_contrast(page, sid)
+                checks[f"{theme}_{w}_{sid}"] = ("pass" if m >= 4.5 else "fail", f"lowest text contrast {m:.2f} ({t!r})")
+        finally:
+            c.close()
+    return result("V3-S-SECT-CONTRAST", checks)
+V3S_SECTIONS.append(v3s_check_sect_contrast)
 
 # ---------- end V3 phase 2: sections ----------
 

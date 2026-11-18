@@ -1000,7 +1000,16 @@ html.dark .pp-hdr-group .pp-hdr-link:hover { background: var(--frame2); }
 /* ---------- end V3 phase 2: prices-faq ---------- */
 
 /* ---------- V3 phase 2: sections ---------- */
-/* (rules for this part go here) */
+/* Seven sections (remote-support intro, details.pp-acc, plans layout, FAQ filters and ask card belong to other parts). Phase 1 values already named: --card-r, --card-shadow,
+   --glow-a, --glow-b; the 900-weight .pp-h2 and the pill .pp-chip / .pp-filter are already in place; what was missing: pill .pp-btn / .pp-btn-ghost, one radius for .pp-panel / .pp-price-card / the office card. */
+:is(#get-help, #ai-diagnostic, #remote-support, #slow-pc, #plans, #office, #faq) :is(.pp-btn, .pp-btn-ghost) { border-radius: 999px; }
+:is(#get-help, #ai-diagnostic, #remote-support, #slow-pc, #plans, #office, #faq) :is(.pp-card, .pp-panel, .pp-price-card, .pp-office) { border-radius: var(--card-r); }
+:is(#get-help, #slow-pc, #plans) :is(.pp-panel, .pp-price-card) { box-shadow: var(--card-shadow); }
+/* Glow: one radial gradient behind each opening heading only (padding gives it room; the equal negative margin keeps the layout; 16 px = the page gutter, so no sideways overflow).
+   Fades out before the paragraph under it; never inside a card; not animated. #remote-support opens navy, so it has none. */
+:is(#get-help, #ai-diagnostic, #slow-pc, #plans, #faq) .pp-h2 { padding: 28px 16px; margin: -28px -16px;
+  background: radial-gradient(ellipse 70% 60% at 50% 40%, var(--glow-b), var(--glow-a) 45%, transparent 72%); }
+#office { background: radial-gradient(ellipse 60% 100% at 50% 0, var(--glow-b), var(--glow-a) 45%, transparent 75%) top / 100% 96px no-repeat; }   /* the office heading sits inside the card: the glow is in the section's own top padding */
 /* ---------- end V3 phase 2: sections ---------- */
 
 /* ---------- V3 phase 2: dialogs-pages ---------- */
