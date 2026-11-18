@@ -367,8 +367,6 @@
       backdrop-filter: blur(24px) saturate(145%); -webkit-backdrop-filter: blur(24px) saturate(145%);
       box-shadow: 0 12px 36px -24px rgba(0,0,0,.72), inset 0 1px 0 rgba(255,255,255,.10);
     }
-    .frosted-glass-scrolled { box-shadow: 0 12px 34px -22px rgba(17,24,39,.25), inset 0 1px 0 rgba(255,255,255,.70); }
-    .dark .frosted-glass-scrolled { box-shadow: 0 16px 38px -23px rgba(0,0,0,.76), inset 0 1px 0 rgba(255,255,255,.10); }
     /* Explicit line-height fix for Hero headline to prevent Tailwind md:text-7xl (line-height: 1) from collapsing dots */
     .hero-headline {
       line-height: 1.45 !important;
@@ -718,7 +716,7 @@
   <a href="#main" class="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:right-3 focus:z-[60] focus:px-4 focus:py-2 focus:rounded-full focus:bg-brand-blue focus:text-white focus:text-xs focus:font-bold focus:shadow-lg" data-i18n="skip.link">پرش به محتوای اصلی</a>
 
   <!-- R1 header (blend): navy bar, live badge, theme switch, orange remote button; phone = one row + menu -->
-  <header id="mainHeader" class="pp-hdr">
+  <header id="mainHeader" class="pp-hdr" data-hdr="top">
     <div class="pp-hdr-bar">
       <a href="#overview" class="pp-logo" aria-label="پشتیبان پی‌سی — بالای صفحه" data-i18n-attr="aria-label:header.logo.aria">
         <svg viewBox="0 0 24 24" fill="none" stroke="#FFB38A" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3" y="4" width="18" height="12" rx="2"></rect><path d="M8 20h8M12 16v4"></path><path d="M7 10h2l1.5-2.5L13 12l1.5-2H17"></path></svg>
@@ -728,12 +726,24 @@
         <a href="#ai-diagnostic" data-i18n="nav.ai">عیب‌یاب هوشمند</a>
         <a href="#remote-support" data-i18n="nav.remote">پشتیبانی ریموت</a>
         <a href="#office" data-i18n="nav.repair">تعمیر حضوری</a>
+        <a href="#plans" data-i18n="nav.plans">قیمت‌ها</a>
         <a href="#office" data-i18n="nav.office">دفتر ما</a>
       </nav>
       <span class="pp-grow"></span>
+      <button type="button" data-onclick="openRemoteModal()" id="liveWorkStatusBadge" data-state="unknown" title="وضعیت کارشناس‌ها فعلاً معلوم نیست" class="pp-badge">
+        <span id="shopHoursStatusDot" class="pp-dot" data-state="unknown" aria-hidden="true"></span>
+        <span id="shopHoursStatusText" class="pp-desk">وضعیت در دسترس نیست</span>
+        <span class="pp-short pp-badge-short" aria-hidden="true"><span id="shopHoursStatusCount">—</span><small data-i18n="header.online.short">آنلاین</small></span>
+      </button>
+      <div class="pp-hdr-group">
       <button type="button" class="pp-hdr-link pp-desk" data-onclick="openTrackingModal()" aria-label="پیگیری درخواست" data-i18n-attr="aria-label:header.track.aria">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true" focusable="false"><circle cx="11" cy="11" r="6"></circle><path d="M20 20l-4.5-4.5"></path></svg><span class="pp-hdr-label" data-i18n="header.track">پیگیری</span>
       </button>
+      <button type="button" id="langToggleBtn" class="pp-langbtn" disabled lang="en" aria-label="English">EN</button>
+      <button type="button" id="themeToggleBtn" class="pp-iconbtn pp-desk" data-theme-cycle data-onclick="cycleThemeMode()" aria-label="حالت نمایش: خودکار" title="حالت نمایش: خودکار">
+        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#ic-auto"/></svg>
+      </button>
+      </div>
       <div id="loginWrap" class="pp-login pp-desk" data-portal hidden>
         <button type="button" id="loginBtn" class="pp-hdr-link" aria-expanded="false" aria-controls="loginMenu" aria-label="ورود" data-portal data-onclick="toggleLoginMenu()">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true" focusable="false"><circle cx="12" cy="8" r="3.6"></circle><path d="M4.8 20c.6-3.8 3.6-6 7.2-6s6.6 2.2 7.2 6"></path></svg><span class="pp-hdr-label">ورود</span>
@@ -747,15 +757,6 @@
         </div>
       </div>
       <button type="button" class="pp-hdr-link pp-desk" data-feature="credits" data-onclick="openWalletModal()" data-i18n="header.wallet">اعتبار و کیف پول</button>
-      <button type="button" data-onclick="openRemoteModal()" id="liveWorkStatusBadge" data-state="unknown" title="وضعیت کارشناس‌ها فعلاً معلوم نیست" class="pp-badge">
-        <span id="shopHoursStatusDot" class="pp-dot" data-state="unknown" aria-hidden="true"></span>
-        <span id="shopHoursStatusText" class="pp-desk">وضعیت در دسترس نیست</span>
-        <span class="pp-short pp-badge-short" aria-hidden="true"><span id="shopHoursStatusCount">—</span><small data-i18n="header.online.short">آنلاین</small></span>
-      </button>
-      <button type="button" id="langToggleBtn" class="pp-langbtn" disabled lang="en" aria-label="English">EN</button>
-      <button type="button" id="themeToggleBtn" class="pp-iconbtn pp-desk" data-theme-cycle data-onclick="cycleThemeMode()" aria-label="حالت نمایش: خودکار" title="حالت نمایش: خودکار">
-        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#ic-auto"/></svg>
-      </button>
       <button type="button" data-onclick="openRemoteModal()" id="remoteRequestHeaderCta" class="pp-btn pp-hdr-cta" aria-label="درخواست پشتیبانی ریموت" data-i18n-attr="aria-label:header.remote.aria">
         <span class="pp-desk" data-i18n="header.remote.long">درخواست ریموت</span><span class="pp-short" aria-hidden="true" data-i18n="header.remote.short">ریموت</span>
       </button>
@@ -772,6 +773,7 @@
       <a class="pp-menu-link" href="#ai-diagnostic" data-onclick="closeMobileMenu()"><span data-i18n="menu.ai">عیب‌یاب هوشمند</span><svg class="pp-arw" data-arrow="next" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M19 12H5M11 6l-6 6 6 6"></path></svg></a>
       <a class="pp-menu-link" href="#remote-support" data-onclick="closeMobileMenu()"><span data-i18n="menu.remote">پشتیبانی ریموت</span><svg class="pp-arw" data-arrow="next" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M19 12H5M11 6l-6 6 6 6"></path></svg></a>
       <a class="pp-menu-link" href="#office" data-onclick="closeMobileMenu()"><span data-i18n="menu.office">تعمیر حضوری و دفتر ما</span><svg class="pp-arw" data-arrow="next" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M19 12H5M11 6l-6 6 6 6"></path></svg></a>
+      <a class="pp-menu-link" href="#plans" data-onclick="closeMobileMenu()"><span data-i18n="menu.plans">قیمت‌ها</span><svg class="pp-arw" data-arrow="next" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M19 12H5M11 6l-6 6 6 6"></path></svg></a>
       <button type="button" class="pp-menu-link" data-onclick="closeMobileMenu(); openTrackingModal();"><span data-i18n="menu.track">پیگیری درخواست</span><svg class="pp-arw" data-arrow="next" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M19 12H5M11 6l-6 6 6 6"></path></svg></button>
       <button type="button" class="pp-menu-link" data-onclick="closeMobileMenu(); toggleAiDrawer(true);"><span data-i18n="menu.guide">راهنمای رایانه</span><svg class="pp-arw" data-arrow="next" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M19 12H5M11 6l-6 6 6 6"></path></svg></button>
       <button type="button" class="pp-menu-link" data-feature="credits" data-onclick="closeMobileMenu(); openWalletModal();"><span data-i18n="menu.wallet">اعتبار و کیف پول</span><svg class="pp-arw" data-arrow="next" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M19 12H5M11 6l-6 6 6 6"></path></svg></button>
@@ -791,10 +793,10 @@
   <main id="main">
 
   <!-- R1 hero (blend): light hero, laptop drawing whose screen follows the picked problem, auto "scan" card -->
-  <section id="overview" class="pp-wrap pp-hero" aria-labelledby="heroTitle">
+  <section id="overview" class="pp-wrap pp-hero pp-hero-v3" aria-labelledby="heroTitle">
     <div class="pp-hero-copy">
       <span class="pp-eyebrow" data-i18n="hero.eyebrow">پشتیبانی رایانه در تهران · ریموت و حضوری</span>
-      <h1 id="heroTitle" class="pp-h1"><span data-i18n="hero.title.line1">عیب‌یاب هوشمند</span><br><span data-i18n="hero.title.line2">هر ساعت شبانه‌روز</span> <span class="pp-nw" data-i18n="hero.title.end">کنار توست</span></h1>
+      <h1 id="heroTitle" class="pp-h1"><span data-i18n="hero.title.line1">عیب‌یاب هوشمند</span><br><span class="pp-hl" data-i18n="hero.title.line2">هر ساعت شبانه‌روز</span> <span class="pp-nw" data-i18n="hero.title.end">کنار توست</span></h1>
       <p class="pp-lead" id="heroLead" data-i18n="hero.lead">مشکل ویندوز، شبکه، ایمیل یا نرم‌افزار داری؟ اول از عیب‌یاب هوشمند کمک بگیر. اگر حل نشد، درخواست ریموت بده؛ هر وقت یک کارشناس آنلاین باشد، درخواستت را برمی‌دارد و با اجازهٔ خودت از طریق AnyDesk یا درسان‌دسک وصل می‌شود.</p>
       <!-- W2 4.1: a real form; Enter submits (Shift+Enter = new line); one request state with the AI tool (app.js aiRequest) -->
       <form id="heroAskForm" class="pp-ask-form" novalidate data-onsubmit="event.preventDefault(); submitHeroAsk(event)">
@@ -1445,6 +1447,16 @@
   <!-- R1 footer (blend): navy, rounded top; brand + live badge · help links · office · back to top.
        Terms / privacy links come after the policy texts are approved (D-2). -->
   <footer class="pp-foot">
+    <div class="pp-foot-band">
+      <div class="pp-foot-band-text">
+        <p class="pp-foot-band-title" data-i18n="footer.band.title">هنوز حل نشده؟ یک کارشناس وصل می‌شود.</p>
+        <p class="pp-foot-band-line" data-i18n="footer.band.line">اول عیب‌یاب هوشمند، بعد ریموت، و اگر لازم شد حضوری.</p>
+      </div>
+      <div class="pp-foot-band-cta">
+        <button type="button" class="pp-btn" data-onclick="openRemoteModal()" data-i18n="header.remote.long">درخواست ریموت</button>
+        <a class="pp-btn-line" href="#ai-diagnostic" data-i18n="hero.ask.button">شروع عیب‌یابی سیستم</a>
+      </div>
+    </div>
     <div class="pp-foot-grid">
       <div class="pp-foot-brand">
         <span class="pp-foot-logo"><svg viewBox="0 0 24 24" fill="none" stroke="#FFB38A" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3" y="4" width="18" height="12" rx="2"></rect><path d="M8 20h8M12 16v4"></path><path d="M7 10h2l1.5-2.5L13 12l1.5-2H17"></path></svg><span data-i18n="footer.brand">پشتیبان پی‌سی</span></span>
@@ -1485,6 +1497,7 @@
           <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#ic-chat"/></svg>
         </a>
       </div>
+    <div class="pp-foot-word" aria-hidden="true" title="پشتیبان پی‌سی" data-i18n-attr="title:footer.brand"></div>
     <div class="pp-foot-bottom">
       <div class="pp-foot-who">
         <span data-i18n="footer.copyright">© ۱۴۰۵ پشتیبان پی‌سی</span>

@@ -12,6 +12,7 @@
     "nav.remote": "draft",
     "nav.repair": "draft",
     "nav.office": "draft",
+    "nav.plans": "draft",
     "header.track.aria": "draft",
     "header.track": "draft",
     "header.login.customer": "draft",
@@ -29,6 +30,7 @@
     "menu.ai": "draft",
     "menu.remote": "draft",
     "menu.office": "draft",
+    "menu.plans": "draft",
     "menu.track": "draft",
     "menu.guide": "draft",
     "menu.wallet": "draft",
@@ -279,6 +281,8 @@
     "faq.q7": "draft",
     "faq.a7": "draft",
     "footer.brand": "draft",
+    "footer.band.title": "draft",
+    "footer.band.line": "draft",
     "footer.tagline": "draft",
     "footer.links.aria": "draft",
     "footer.help.title": "draft",
@@ -1262,6 +1266,48 @@
       "to": "جاوااسکریپت مرورگرت خاموش است و بخش‌هایی از سایت، مثل فرم‌ها و راهنمای رایانه، کار نمی‌کنند. برای کمک مستقیم، شنبه تا چهارشنبه ساعت ۱۰ تا ۱۷ با",
       "status": "approved",
       "note": "Task 21: <noscript> notice (Persian and English are new draft copy; the English lines of the 404 and 50x pages are listed as error.404.en and error.50x.en; the Persian error pages are unchanged)."
+    },
+    "nav.plans": {
+      "from": null,
+      "to": "قیمت‌ها",
+      "status": "approved",
+      "note": "V3 phase 1 task 1: new header link to the prices section (#plans). New Persian text, approved by the owner 2026-11-14."
+    },
+    "menu.plans": {
+      "from": null,
+      "to": "قیمت‌ها",
+      "status": "approved",
+      "note": "V3 phase 1 task 1: the same link in the phone menu. Same approved word."
+    },
+    "footer.band.title": {
+      "from": null,
+      "to": "هنوز حل نشده؟ یک کارشناس وصل می‌شود.",
+      "status": "approved",
+      "note": "V3 phase 1 task 3: headline of the new call band above the footer. New Persian text, approved by the owner 2026-11-14."
+    },
+    "footer.band.line": {
+      "from": null,
+      "to": "اول عیب‌یاب هوشمند، بعد ریموت، و اگر لازم شد حضوری.",
+      "status": "approved",
+      "note": "V3 phase 1 task 3: line under the call band headline. New Persian text, approved by the owner 2026-11-14."
+    },
+    "footer.band.remote.reuse": {
+      "from": null,
+      "to": "درخواست ریموت",
+      "status": "reuse",
+      "note": "Second on-page use of existing approved text (key header.remote.long). No new Persian. Listed only so the occurrence-count check passes."
+    },
+    "footer.band.start.reuse": {
+      "from": null,
+      "to": "شروع عیب‌یابی سیستم",
+      "status": "reuse",
+      "note": "Second on-page use of existing approved text (key hero.ask.button). No new Persian. Listed only so the occurrence-count check passes."
+    },
+    "footer.word.reuse": {
+      "from": null,
+      "to": "پشتیبان پی‌سی",
+      "status": "reuse",
+      "note": "Second on-page use of existing approved text (key footer.brand). No new Persian. Listed only so the occurrence-count check passes."
     },
     "footer.operator.lead": {
       "from": null,

@@ -30,7 +30,7 @@ MATRIX_WIDTHS = (320, 375, 768, 1024, 1280, 1440)
 HEADER_WIDTHS = (320, 360, 375)
 GROUP_NAMES = ("matrix", "focus", "visibility", "header", "zoom", "lang", "loader", "probes", "blocked", "partial",
                "recovery", "layers", "hero", "tiles", "tabs", "remote", "ai", "plans", "office", "faq", "consent", "perf", "links", "direction_mirror",
-               "production")
+               "production", "v3shell")
 
 # ----------------------------------------------------------------------------------------------- health
 CATEGORIES = ("pageerror", "onerror", "console_error", "console_warning", "requestfailed", "http", "missing_asset", "unhandledrejection")
@@ -273,11 +273,11 @@ class Ctx:
         self.axe = AXE.read_text(encoding="utf-8") if AXE.exists() else None
         self.version = self.browser.version
 
-    def page(self, width, height, lang="fa", theme="light", dpr=1, test_id="t", consent_dismissed=True):
+    def page(self, width, height, lang="fa", theme="light", dpr=1, test_id="t", consent_dismissed=True, touch=False):
         """A fresh page under the spec 19 conditions: DPR as asked, reduced motion, clock frozen at Tehran office hours, API answered by
         fixed data, consent dismissed, theme and language set explicitly. Returns (context, page, health)."""
         ctx = self.browser.new_context(viewport={"width": width, "height": height}, device_scale_factor=dpr, locale="en-US" if lang == "en" else "fa-IR",
-                                       timezone_id="Asia/Tehran", color_scheme=theme, reduced_motion="reduce")
+                                       timezone_id="Asia/Tehran", color_scheme=theme, reduced_motion="reduce", has_touch=touch)
         ctx.route(lambda u: not u.startswith(self.site.origin) and not u.startswith("data:") and not u.startswith("blob:"),
                   lambda r: r.abort())             # nothing leaves the machine; an aborted request shows up as a failed request
         if self.target == "dev":
@@ -588,7 +588,7 @@ def run_perf(ctx):
 # Test settings from spec 3.1 (never tuned silently: a fixture that disagrees is reported, and 3a stays pending until corrected).
 FIXTURE_PATH = "/tools/fixtures/focus_ring_fixtures.html"
 # Decision 10: in the light theme, controls inside these navy areas carry the dark ring pair.
-NAVY_SCOPE = "html:not(.dark) :is(.pp-hdr, .pp-cta-navy, .pp-remote-intro, .pp-ask-card, .pp-foot, #aiFloatingLauncherBtn)"   # site.css, same selector
+NAVY_SCOPE = "html:not(.dark) :is(.pp-login-menu, .pp-cta-navy, .pp-remote-intro, .pp-ask-card, .pp-foot, #aiFloatingLauncherBtn)"   # site.css, same selector
 RING = {"light": ("#FFFFFF", "#13213C"), "dark": ("#0B1424", "#FFB48F")}   # (inner band B1, outer band B2), spec 3 tokens
 CLEAR, MIN_PX, SPREAD_MAX, MIN_SIDE, BAND_MIN = 8, 4, 0.10, 12, 2
 # Hidden in the step 3 reference capture (spec 3.1 step 3): the site's overlays and the fixtures' named occluders.
@@ -5498,11 +5498,714 @@ def run_t23(ctx):
     return out
 
 
+# ----------------------------------------------------------------------------------------------- group: v3shell
+# V3 phase 1 (visual refresh): the fixed glass header. Later tasks of the phase add hero and footer checks to this same group.
+def v3_page(ctx, theme="light", lang="fa", width=1440, height=900, touch=False, consent_dismissed=True):
+    """A loaded page under the spec 19 conditions. Returns (browser context, page); the caller closes the context."""
+    c, page, _health = ctx.page(width, height, lang, theme, test_id="v3shell", touch=touch, consent_dismissed=consent_dismissed)
+    ctx.load(page, lang)
+    return c, page
+
+
+V3_ALPHA_JS = r"""(sel) => { const m = getComputedStyle(document.querySelector(sel)).backgroundColor.match(/[\d.]+/g).map(Number);
+  return m.length > 3 ? m[3] : 1; }"""
+V3_SCROLL = "(y) => { window.scrollTo({top: y, behavior: 'instant'}); }"
+
+
+def v3_settle(page, limit=40):
+    """Wait until a smooth scroll has stopped: a fixed sleep is too short on a slow machine."""
+    prev = -1
+    for _ in range(limit):
+        y = page.evaluate("scrollY")
+        if y == prev:
+            return
+        prev = y; page.wait_for_timeout(100)
+V3_TEXT_JS = r"""() => { const h = document.getElementById('mainHeader'), out = [];
+  const w = document.createTreeWalker(h, NodeFilter.SHOW_TEXT);
+  for (let n; (n = w.nextNode());) {
+    if (!n.nodeValue.trim()) continue;
+    const e = n.parentElement, cs = getComputedStyle(e);
+    if (cs.display === 'none' || cs.visibility === 'hidden' || e.closest('[hidden]') || e.closest('.hidden')) continue;
+    const r = document.createRange(); r.selectNodeContents(n); const b = r.getBoundingClientRect();
+    if (b.width < 2 || b.height < 2) continue;
+    const c = cs.color.match(/[\d.]+/g).map(Number);
+    out.push({x: b.left, y: b.top, w: b.width, h: b.height, c: c.slice(0, 3), t: n.nodeValue.trim().slice(0, 20)}); }
+  return out; }"""
+
+
+def _lum(rgb):
+    f = lambda v: v / 12.92 if v <= 0.03928 else ((v + 0.055) / 1.055) ** 2.4
+    r, g, b = (f(x / 255) for x in rgb)
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b
+
+
+def v3_header_contrast(page):
+    """Lowest contrast of any header text against the pixels painted behind it right now: the text is made transparent, the header
+    is photographed, and every pixel of each text box is compared with the text colour (the worst pixel counts, not the mean)."""
+    import numpy as np
+    items = page.evaluate(V3_TEXT_JS)
+    page.add_style_tag(content="#mainHeader *{color:transparent!important;text-shadow:none!important}#mainHeader svg{opacity:0!important}")
+    page.wait_for_timeout(60)
+    hb = page.evaluate("() => { const r = document.getElementById('mainHeader').getBoundingClientRect(); return [r.left, r.top, r.width, r.height]; }")
+    png = page.screenshot(clip={"x": hb[0], "y": hb[1], "width": hb[2], "height": hb[3]})
+    page.evaluate("() => { const s = [...document.querySelectorAll('style')].pop(); if (s) s.remove(); }")
+    im = np.asarray(Image.open(io.BytesIO(png)).convert("RGB"), dtype=float) / 255
+    lin = np.where(im <= 0.03928, im / 12.92, ((im + 0.055) / 1.055) ** 2.4)
+    L = lin @ np.array([0.2126, 0.7152, 0.0722])
+    worst, who = 99.0, ""
+    for it in items:
+        x0, y0 = max(0, int(it["x"] - hb[0]) + 1), max(0, int(it["y"] - hb[1]) + 1)
+        x1, y1 = min(L.shape[1], int(it["x"] - hb[0] + it["w"]) - 1), min(L.shape[0], int(it["y"] - hb[1] + it["h"]) - 1)
+        if x1 <= x0 or y1 <= y0:
+            continue
+        lt = _lum(it["c"]); box = L[y0:y1, x0:x1]
+        cr = np.minimum((box + .05) / (lt + .05), (lt + .05) / (box + .05)) if False else np.maximum(box + .05, lt + .05) / np.minimum(box + .05, lt + .05)
+        m = float(cr.min())
+        if m < worst:
+            worst, who = m, it["t"]
+    return worst, who
+
+
+def v3_check_fixed(ctx):
+    out = []
+    for w, h in ((390, 800), (1440, 900)):
+        c, page = v3_page(ctx, "light", "fa", w, h)
+        try:
+            page.evaluate(V3_SCROLL, 1200); page.wait_for_timeout(200)
+            r = page.evaluate("() => { const e = document.getElementById('mainHeader'), b = e.getBoundingClientRect(); return [b.top, b.height, getComputedStyle(e).position, scrollY]; }")
+            out.append((r[0] == 0 and r[1] > 0 and r[3] > 500 and r[2] == 'fixed', f"{w}x{h}: top {r[0]}, height {r[1]}, position {r[2]}, scrollY {r[3]}"))
+        finally:
+            c.close()
+    return result("V3-HDR-FIXED", {"fixed_at_top_0": ("pass" if all(o for o, _ in out) else "fail", "; ".join(d for _, d in out))})
+
+
+def v3_check_states(ctx):
+    checks = {}
+    for theme in ("light", "dark"):
+        c, page = v3_page(ctx, theme)
+        try:
+            page.mouse.move(700, 600)    # the pointer starts at 0,0, which is on the header, and would make it solid
+            d0 = page.evaluate("document.getElementById('mainHeader').dataset.hdr")
+            page.evaluate(V3_SCROLL, 400); page.wait_for_timeout(300)
+            d1 = page.evaluate("document.getElementById('mainHeader').dataset.hdr")
+            a = page.evaluate(V3_ALPHA_JS, "#mainHeader")
+            bf = page.evaluate("getComputedStyle(document.getElementById('mainHeader')).backdropFilter")
+            page.mouse.move(700, 30)
+            # owner bug 2026-11-18: on hover the blur vanished at once while the background was still fading in,
+            # so the page showed sharp through the bar; while the bar is not yet solid it must stay blurred
+            mid = page.evaluate("(() => { const s = getComputedStyle(document.getElementById('mainHeader')); return [s.backgroundColor, s.backdropFilter]; })()")
+            mid_ok = not (("rgba" in mid[0] and float(mid[0].rsplit(",", 1)[1].strip(" )")) < 1) and mid[1] in ("none", ""))
+            page.hover("#mainHeader .pp-logo"); page.wait_for_timeout(400)
+            ah = page.evaluate(V3_ALPHA_JS, "#mainHeader")
+            page.mouse.move(700, 600); page.wait_for_timeout(400)
+            page.focus("#mainHeader .pp-nav a"); page.wait_for_timeout(400)
+            af = page.evaluate(V3_ALPHA_JS, "#mainHeader")
+            ok = d0 == "top" and d1 == "glass" and a < 1 and bf not in ("none", "") and ah == 1 and af == 1
+            checks[f"states_{theme}"] = ("pass" if ok else "fail", f"data-hdr {d0!r} at 0 / {d1!r} at 400; glass alpha {a}, backdrop-filter {bf!r}; hover alpha {ah}; focus alpha {af}")
+            checks[f"hover_keeps_blur_{theme}"] = ("pass" if mid_ok else "fail", f"first frame of hover: background {mid[0]}, backdrop-filter {mid[1]!r}")
+        finally:
+            c.close()
+    return result("V3-HDR-STATES", checks)
+
+
+def v3_check_contrast(ctx):
+    checks = {}
+    for theme in ("light", "dark"):
+        for w, h, touch in ((390, 800, False), (1440, 900, False), (390, 800, True)):
+            c, page = v3_page(ctx, theme, "fa", w, h, touch=touch)
+            try:
+                if touch:
+                    hover_none = page.evaluate("matchMedia('(hover: none)').matches")
+                    if not hover_none:
+                        checks[f"touch_emulation_{theme}"] = ("fail", "(hover: none) is false in the touch context")
+                page.mouse.move(w // 2, h - 4)    # the pointer starts at 0,0, on the header, and would make it solid
+                total = page.evaluate("document.documentElement.scrollHeight")
+                worst, at, who = 99.0, 0, ""
+                for y in list(range(0, max(total - h, 0) + 1, 100)) + [max(total - h, 0)]:
+                    page.evaluate(V3_SCROLL, y); page.wait_for_timeout(250)
+                    m, t = v3_header_contrast(page)
+                    if m < worst:
+                        worst, at, who = m, y, t
+                ok = worst >= 4.5
+                checks[f"contrast_{theme}_{w}{'_touch' if touch else ''}"] = ("pass" if ok else "fail", f"min contrast {worst:.2f} at scrollY {at} (text {who!r}), page height {total}")
+            finally:
+                c.close()
+    return result("V3-HDR-CONTRAST", checks)
+
+
+def v3_check_menu(ctx):
+    c, page = v3_page(ctx, "light", "fa", 390, 800)
+    try:
+        page.evaluate(V3_SCROLL, 1500); page.wait_for_timeout(250)
+        page.click("#mobileMenuBtn"); page.wait_for_timeout(400)
+        r = page.evaluate("() => { const b = document.getElementById('mobileDrawer').getBoundingClientRect(); return [b.left, b.top, b.right, b.bottom, innerWidth, innerHeight]; }")
+        a = page.evaluate(V3_ALPHA_JS, "#mainHeader"); am = page.evaluate(V3_ALPHA_JS, "#mobileDrawer")
+        ok = r[0] >= 0 and r[1] >= 0 and r[2] <= r[4] and r[3] <= r[5] and a == 1 and am == 1 and page.evaluate("document.getElementById('mainHeader').dataset.hdr") == "glass"
+        checks = {"menu_inside_and_solid": ("pass" if ok else "fail", f"drawer box {[round(v) for v in r]}; header alpha {a}; drawer alpha {am}")}
+    finally:
+        c.close()
+    # a first visit still shows the consent banner: the open menu must sit above it, every item reachable
+    for w, h in ((390, 844), (320, 568)):
+        c, page = v3_page(ctx, "light", "fa", w, h, consent_dismissed=False)
+        try:
+            page.click("#mobileMenuBtn"); page.wait_for_timeout(400)
+            hit = page.evaluate("""() => { const out = [], banner = document.getElementById('consentBanner');
+              const shown = !!banner && banner.getClientRects().length > 0;
+              for (const e of document.querySelectorAll('#mobileDrawer a, #mobileDrawer button')) {
+                if (!e.getClientRects().length) continue;
+                e.scrollIntoView({block: 'nearest'}); const r = e.getBoundingClientRect();
+                const t = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+                if (!t || !e.contains(t)) out.push((e.id || e.textContent.trim().slice(0, 16)) + ' under ' + (t ? (t.id || t.className || t.tagName) : 'nothing')); }
+              return [shown, out]; }""")
+            checks[f"menu_above_consent_{w}"] = ("pass" if hit[0] and not hit[1] else "fail", f"banner shown {hit[0]}; covered items {hit[1]}")
+        finally:
+            c.close()
+    return result("V3-HDR-MENU", checks)
+
+
+def v3_check_notice_gap(ctx):
+    """The language-failure notice sits under the fixed header and clears it; the hero below must not clear the header a second time."""
+    checks = {}
+    for w in (1440, 390):
+        c, page = v3_page(ctx, "light", "fa", w, 900)
+        try:
+            gap = "() => document.getElementById('heroTitle').getBoundingClientRect().top"
+            plain = page.evaluate(gap) - page.evaluate("document.getElementById('mainHeader').getBoundingClientRect().bottom")
+            # the same element i18n.js inserts when en.js cannot load (assets/js/site/i18n.js showNotice)
+            page.evaluate("() => { const n = document.createElement('div'); n.id = 'i18nNotice'; n.className = 'pp-i18n-notice'; n.setAttribute('role', 'status'); n.innerHTML = '<p>x</p>'; const h = document.getElementById('mainHeader'); h.parentNode.insertBefore(n, h.nextSibling); }")
+            page.wait_for_timeout(100)
+            withn = page.evaluate(gap) - page.evaluate("document.getElementById('i18nNotice').getBoundingClientRect().bottom")
+            under = page.evaluate("document.getElementById('i18nNotice').getBoundingClientRect().top >= document.getElementById('mainHeader').getBoundingClientRect().bottom - 0.5")
+            checks[f"gap_{w}"] = ("pass" if under and abs(withn - plain) <= 2 else "fail", f"hero content {plain:.0f} px below the header without the notice, {withn:.0f} px below the notice with it; notice under header {under}")
+        finally:
+            c.close()
+    return result("V3-HDR-NOTICE", checks)
+
+
+def v3_check_anchor(ctx):
+    checks = {}
+    c, page = v3_page(ctx, "light", "fa", 1440, 900)
+    try:
+        hrefs = page.evaluate("() => [...document.querySelectorAll('#mainHeader .pp-nav a')].map(a => a.getAttribute('href'))")
+        for i, href in enumerate(hrefs):
+            page.evaluate(V3_SCROLL, 0); page.wait_for_timeout(100)
+            page.click(f"#mainHeader .pp-nav a >> nth={i}")
+            prev = -1
+            for _ in range(40):
+                y = page.evaluate("scrollY")
+                if y == prev: break
+                prev = y; page.wait_for_timeout(100)
+            r = page.evaluate("(h) => [document.querySelector(h).getBoundingClientRect().top, document.getElementById('mainHeader').getBoundingClientRect().bottom]", href)
+            checks[f"anchor_{i}_{href}"] = ("pass" if r[0] >= r[1] - 0.5 else "fail", f"target top {r[0]:.0f}, header bottom {r[1]:.0f}")
+        # keyboard focus must not land under the header either
+        page.evaluate(V3_SCROLL, 0); page.wait_for_timeout(100)
+        for _ in range(60):
+            page.keyboard.press("Tab")
+        r = page.evaluate("() => { const e = document.activeElement.getBoundingClientRect(); return [e.top, document.getElementById('mainHeader').getBoundingClientRect().bottom, scrollY]; }")
+        checks["focus_below_header"] = ("pass" if r[2] < 5 or r[0] >= r[1] else "fail", f"focused control top {r[0]:.0f}, header bottom {r[1]:.0f}, scrollY {r[2]:.0f}")
+    finally:
+        c.close()
+    return result("V3-HDR-ANCHOR", checks)
+
+
+def v3_check_noblur(ctx):
+    c, page = v3_page(ctx, "light", "fa", 1440, 900)
+    try:
+        page.evaluate(V3_SCROLL, 400); page.wait_for_timeout(300)
+        page.mouse.move(700, 600)
+        page.evaluate("document.documentElement.classList.add('no-blur')"); page.wait_for_timeout(300)
+        a = page.evaluate(V3_ALPHA_JS, "#mainHeader")
+        bf = page.evaluate("getComputedStyle(document.getElementById('mainHeader')).backdropFilter")
+        st = page.evaluate("document.getElementById('mainHeader').dataset.hdr")
+        return result("V3-HDR-NOBLUR", {"solid_without_blur": ("pass" if st == "glass" and a == 1 and bf in ("none", "") else "fail", f"data-hdr {st!r}, alpha {a}, backdrop-filter {bf!r}")})
+    finally:
+        c.close()
+
+
+def v3_check_plans(ctx):
+    checks = {}
+    c, page = v3_page(ctx, "light", "fa", 1440, 900)
+    try:
+        r = page.evaluate("""() => { const a = [...document.querySelectorAll('#mainHeader .pp-nav a')], i = a.findIndex(e => e.dataset.i18n === 'nav.plans');
+          const repair = a.findIndex(e => e.dataset.i18n === 'nav.repair'), e = a[i];
+          return {i, repair, text: e && e.textContent.trim(), href: e && e.getAttribute('href')}; }""")
+        ok = r["i"] > r["repair"] >= 0 and r["text"] == "قیمت‌ها" and r["href"] == "#plans"
+        checks["nav_link"] = ("pass" if ok else "fail", f"{r}")
+        m = page.evaluate("() => [...document.querySelectorAll('#mobileDrawer a')].map(a => a.getAttribute('href') + ':' + (a.querySelector('[data-i18n]')||{}).dataset?.i18n)")
+        checks["menu_link"] = ("pass" if "#plans:menu.plans" in m else "fail", f"drawer links {m}")
+        bad = []
+        for w in (901, 1024, 1100, 1280, 1440):
+            page.set_viewport_size({"width": w, "height": 900}); page.wait_for_timeout(200)
+            q = page.evaluate("""() => { const a = document.querySelector('#mainHeader .pp-nav a[href="#plans"]'), b = document.querySelector('#mainHeader .pp-hdr-bar'), r = a.getBoundingClientRect();
+              const kids = [...b.children].filter(e => e.getBoundingClientRect().width > 0 && getComputedStyle(e).display !== 'none');
+              return {shown: r.width > 0 && getComputedStyle(a).display !== 'none', overflow: b.scrollWidth - b.clientWidth, clipped: kids.filter(e => { const x = e.getBoundingClientRect(); return x.left < -1 || x.right > innerWidth + 1; }).length, doc: document.documentElement.scrollWidth - innerWidth}; }""")
+            if not q["shown"] or q["overflow"] > 1 or q["clipped"] or q["doc"] > 0:
+                bad.append((w, q))
+        checks["visible_no_overflow_fa_901_to_1440"] = ("pass" if not bad else "fail", f"bad widths {bad}")
+    finally:
+        c.close()
+    # English labels are longer: the bar must fit there too (it overflowed by 59 px at 901 before the short button label)
+    c, page = v3_page(ctx, "light", "en", 901, 900)
+    try:
+        bad = []
+        for w in (901, 930, 960, 961, 1000, 1101, 1181, 1280):
+            page.set_viewport_size({"width": w, "height": 900}); page.wait_for_timeout(200)
+            q = page.evaluate("""() => { const b = document.querySelector('#mainHeader .pp-hdr-bar'), cta = document.getElementById('remoteRequestHeaderCta');
+              return {overflow: b.scrollWidth - b.clientWidth, doc: document.documentElement.scrollWidth - innerWidth, cta: cta.textContent.trim(), name: cta.getAttribute('aria-label'), h: Math.round(cta.getBoundingClientRect().height)}; }""")
+            if q["overflow"] > 1 or q["doc"] > 0 or q["name"] != "Request remote support" or q["h"] < 44:
+                bad.append((w, q))
+        checks["no_overflow_en_901_to_1280"] = ("pass" if not bad else "fail", f"bad widths {bad}")
+    finally:
+        c.close()
+    return result("V3-HDR-PLANS", checks)
+
+
+def v3_check_nav(ctx):
+    checks = {}
+    c, page = v3_page(ctx, "light", "fa", 1440, 900)
+    try:
+        page.mouse.move(700, 600)
+        r = page.evaluate("""() => [...document.querySelectorAll('#mainHeader .pp-nav a')].map(a => [parseFloat(getComputedStyle(a).borderTopLeftRadius), a.getAttribute('href'), a.getAttribute('aria-current'), Math.round(a.getBoundingClientRect().height)])""")
+        checks["pill_radius"] = ("pass" if r and all(x[0] >= 20 for x in r) and all(x[3] >= 44 for x in r) else "fail", f"{r}")
+        cur = [i for i, x in enumerate(r) if x[2] == "true"]
+        checks["active_at_top"] = ("pass" if cur == [] else "fail", f"aria-current on links {cur} (the hero is not a nav item: none expected)")
+        page.evaluate("() => { const o = document.getElementById('office'); window.scrollTo({top: o.getBoundingClientRect().top + scrollY - 80, behavior: 'instant'}); }"); page.wait_for_timeout(400)
+        r = page.evaluate("""() => [...document.querySelectorAll('#mainHeader .pp-nav a')].map(a => [a.getAttribute('href'), a.getAttribute('aria-current')])""")
+        cur = [i for i, x in enumerate(r) if x[1] == "true"]
+        last_office = max(i for i, x in enumerate(r) if x[0] == "#office")
+        checks["active_at_office"] = ("pass" if cur == [last_office] else "fail", f"aria-current on {cur}, last #office link («دفتر ما») is {last_office}: {r}")
+    finally:
+        c.close()
+    return result("V3-HDR-NAV", checks)
+
+
+def v3_check_group(ctx):
+    checks = {}
+    c, page = v3_page(ctx, "light", "fa", 1440, 900)
+    try:
+        page.mouse.move(700, 600)
+        r = page.evaluate("""() => { const g = document.querySelector('#mainHeader .pp-hdr-group');
+          const tr = g && g.querySelector('[data-onclick="openTrackingModal()"]'), lg = document.getElementById('langToggleBtn'), th = document.getElementById('themeToggleBtn');
+          if (!g || !tr || !lg || !th) return {missing: [!!g, !!tr, !!lg, !!th]};
+          const cs = getComputedStyle(g), box = e => { const b = e.getBoundingClientRect(); return [Math.round(b.width), Math.round(b.height)]; };
+          const before = (a, b) => !!(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
+          const badge = document.getElementById('liveWorkStatusBadge'), login = document.getElementById('loginWrap'), cta = document.getElementById('remoteRequestHeaderCta');
+          return {sameParent: tr.parentElement === g && lg.parentElement === g && th.parentElement === g, border: parseFloat(cs.borderTopWidth) + (cs.boxShadow !== 'none' ? 1 : 0), borderStyle: cs.borderTopStyle,
+                  radius: parseFloat(cs.borderTopLeftRadius), boxes: [box(tr), box(lg), box(th)], order: before(tr, lg) && before(lg, th), around: before(badge, g) && before(g, login) && before(login, cta),
+                  label: tr.getAttribute('aria-label')}; }""")
+        ok = not r.get("missing") and r["sameParent"] and r["border"] > 0 and r["radius"] >= 20 and all(w >= 44 and h >= 44 for w, h in r["boxes"]) and r["order"] and r["around"] and r["label"]
+        checks["structure"] = ("pass" if ok else "fail", f"{r}")
+        page.click("#mainHeader .pp-hdr-group [data-onclick='openTrackingModal()']"); page.wait_for_timeout(300)
+        shown = page.evaluate("!document.getElementById('trackingModal').classList.contains('hidden')")
+        checks["track_opens_modal"] = ("pass" if shown else "fail", f"trackingModal shown {shown}")
+        page.evaluate("document.getElementById('trackingModal').classList.add('hidden'); document.getElementById('trackingModal').classList.remove('grid'); if (typeof layerClose === 'function') try { layerClose(document.getElementById('trackingModal')); } catch (e) {}")
+    finally:
+        c.close()
+    c, page = v3_page(ctx, "light", "fa", 1440, 900)
+    try:
+        page.mouse.move(700, 600)
+        a = page.evaluate("document.getElementById('themeToggleBtn').getAttribute('aria-label')")
+        page.click("#themeToggleBtn"); page.wait_for_timeout(300)
+        b = page.evaluate("document.getElementById('themeToggleBtn').getAttribute('aria-label')")
+        checks["theme_toggles"] = ("pass" if a != b else "fail", f"aria-label {a!r} -> {b!r}")
+        page.wait_for_function("!document.getElementById('langToggleBtn').disabled", timeout=5000)
+        page.click("#langToggleBtn"); page.wait_for_timeout(1200)
+        lang = page.evaluate("document.documentElement.lang")
+        checks["language_switches"] = ("pass" if lang == "en" else "fail", f"html lang {lang!r} after the click")
+    finally:
+        c.close()
+    return result("V3-HDR-GROUP", checks)
+
+
+def v3_check_height(ctx):
+    checks = {}
+    for w, h in ((390, 800), (1440, 900)):
+        c, page = v3_page(ctx, "light", "fa", w, h)
+        try:
+            r = page.evaluate("() => [document.getElementById('mainHeader').getBoundingClientRect().height, parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--hdr-h'))]")
+            checks[f"height_{w}"] = ("pass" if abs(r[0] - r[1]) < 0.5 else "fail", f"header {r[0]} px, --hdr-h {r[1]} px")
+        finally:
+            c.close()
+    return result("V3-HDR-HEIGHT", checks)
+
+
+# V3 phase 1, task 2: the hero (two columns, glow, large laptop, floating chips).
+V3_HERO_RECTS_JS = r"""() => { const U = ss => { const bs = ss.map(s => document.querySelector(s).getBoundingClientRect());   /* union: the copy column can be display:contents */
+    return {l: Math.min(...bs.map(b => b.left)), r: Math.max(...bs.map(b => b.right)), t: Math.min(...bs.map(b => b.top)), b: Math.max(...bs.map(b => b.bottom))}; };
+  const R = s => { const e = document.querySelector(s); if (!e) return null; const b = e.getBoundingClientRect();
+  return {l: b.left, r: b.right, t: b.top, b: b.bottom, w: b.width, h: b.height}; };
+  const h1 = document.getElementById('heroTitle'), lh = parseFloat(getComputedStyle(h1).lineHeight);
+  return {vw: document.documentElement.clientWidth, vh: innerHeight, dir: document.documentElement.dir, sx: scrollX, sy: scrollY, sw: document.documentElement.scrollWidth,
+    title: R('#heroTitle'), lines: Math.round(h1.getBoundingClientRect().height / lh), ask: R('.pp-ask-box'), btn: R('#heroAskBtn'), lid: R('.pp-laptop-lid'),
+    copy: U(['#overview .pp-eyebrow', '#heroTitle', '#heroLead', '.pp-ask-form', '#heroTrust', '.pp-hero-alt']), stage: R('.pp-stage'), scan: R('#heroScan')}; }"""
+V3_HERO_CHIPS_JS = r"""() => { const chips = [...document.querySelectorAll('#overview .pp-chip')].map(b => { const r = b.getBoundingClientRect();
+    return {l: r.left, r: r.right, t: r.top, b: r.bottom, tag: b.tagName, pressed: b.getAttribute('aria-pressed')}; });
+  const texts = []; for (const e of document.querySelectorAll('#heroScreen .pp-scr:not([hidden])')) { const w = document.createTreeWalker(e, NodeFilter.SHOW_TEXT);
+    for (let n; (n = w.nextNode());) { if (!n.nodeValue.trim()) continue; const g = document.createRange(); g.selectNodeContents(n); const b = g.getBoundingClientRect();
+      if (b.width > 1) texts.push({l: b.left, r: b.right, t: b.top, b: b.bottom}); } }
+  const bs = ['#overview .pp-eyebrow', '#heroTitle', '#heroLead', '.pp-ask-form', '#heroTrust', '.pp-hero-alt'].map(s => document.querySelector(s).getBoundingClientRect()), vw = document.documentElement.clientWidth;
+  return {chips, texts, copy: {l: Math.min(...bs.map(b => b.left)), r: Math.max(...bs.map(b => b.right)), t: Math.min(...bs.map(b => b.top)), b: Math.max(...bs.map(b => b.bottom))}, vw}; }"""
+V3_HERO_TEXT_JS = r"""() => { const h = document.getElementById('overview'), out = [], w = document.createTreeWalker(h, NodeFilter.SHOW_TEXT);
+  for (let n; (n = w.nextNode());) { if (!n.nodeValue.trim()) continue; const e = n.parentElement, cs = getComputedStyle(e);
+    if (cs.display === 'none' || cs.visibility === 'hidden' || e.closest('[hidden]') || e.closest('.sr-only')) continue;
+    const r = document.createRange(); r.selectNodeContents(n); const b = r.getBoundingClientRect(); if (b.width < 2 || b.height < 2) continue;
+    const c = cs.color.match(/[\d.]+/g).map(Number);
+    out.push({x: b.left + scrollX, y: b.top + scrollY, w: b.width, h: b.height, c: c.slice(0, 3), t: n.nodeValue.trim().slice(0, 24), big: !!e.closest('.pp-hl') || parseFloat(cs.fontSize) >= 24}); }
+  const r = h.getBoundingClientRect(); return {items: out, box: [r.left + scrollX, r.top + scrollY, r.width, r.height]}; }"""
+
+
+def _hit(a, b):
+    return a["l"] < b["r"] - 0.5 and b["l"] < a["r"] - 0.5 and a["t"] < b["b"] - 0.5 and b["t"] < a["b"] - 0.5
+
+
+def v3_hero_contrast(page):
+    """(lowest contrast of normal text, lowest of large text, median luminance of the hero background, worst text). Hero text is made transparent,
+    the hero photographed, and every pixel of each text box compared with the text colour (worst pixel counts)."""
+    import numpy as np
+    d = page.evaluate(V3_HERO_TEXT_JS)
+    page.add_style_tag(content="#overview *{color:transparent!important;text-shadow:none!important;-webkit-text-fill-color:transparent!important}")
+    page.wait_for_timeout(60)
+    x, y, w, h = d["box"]
+    png = page.screenshot(full_page=True, clip={"x": x, "y": y, "width": w, "height": h})
+    page.evaluate("() => { const s = [...document.querySelectorAll('style')].pop(); if (s) s.remove(); }")
+    im = np.asarray(Image.open(io.BytesIO(png)).convert("RGB"), dtype=float) / 255
+    L = np.where(im <= 0.03928, im / 12.92, ((im + 0.055) / 1.055) ** 2.4) @ np.array([0.2126, 0.7152, 0.0722])
+    worst = {False: (99.0, ""), True: (99.0, "")}
+    for it in d["items"]:
+        x0, y0 = max(0, int(it["x"] - x) + 1), max(0, int(it["y"] - y) + 1)
+        x1, y1 = min(L.shape[1], int(it["x"] - x + it["w"]) - 1), min(L.shape[0], int(it["y"] - y + it["h"]) - 1)
+        if x1 <= x0 or y1 <= y0:
+            continue
+        lt = _lum(it["c"]); box = L[y0:y1, x0:x1]
+        m = float((np.maximum(box + .05, lt + .05) / np.minimum(box + .05, lt + .05)).min())
+        if m < worst[it["big"]][0]:
+            worst[it["big"]] = (m, it["t"])
+    return worst[False], worst[True], float(np.median(L))
+
+
+def v3_check_hero_fold(ctx):
+    checks = {}
+    for w, h in ((1440, 900), (1280, 720)):
+        c, page = v3_page(ctx, "light", "fa", w, h)
+        try:
+            r = page.evaluate(V3_HERO_RECTS_JS)
+            bad = [k for k in ("title", "ask", "btn", "lid") if r[k] is None or r[k]["b"] > r["vh"] or r[k]["t"] < 0]
+            checks[f"fold_{w}"] = ("pass" if not bad and r["sy"] == 0 else "fail",
+                                   f"scrollY {r['sy']}; viewport h {r['vh']}; bottoms " + ", ".join(f"{k} {round(r[k]['b'])}" for k in ("title", "ask", "btn", "lid") if r[k]) + f"; outside: {bad}")
+        finally:
+            c.close()
+    return result("V3-HERO-FOLD", checks)
+
+
+def v3_hero_cols(r, wide):
+    if wide:
+        ok = r["stage"]["r"] <= r["copy"]["l"] + 1 if r["dir"] == "rtl" else r["stage"]["l"] >= r["copy"]["r"] - 1
+    else:
+        ok = r["stage"]["t"] >= r["copy"]["b"] - 1
+    return ok and r["sw"] <= r["vw"], (f"dir {r['dir']}; copy x {round(r['copy']['l'])}-{round(r['copy']['r'])}, y {round(r['copy']['t'])}-{round(r['copy']['b'])}; "
+                                       f"stage x {round(r['stage']['l'])}-{round(r['stage']['r'])}, y {round(r['stage']['t'])}; scrollWidth {r['sw']} vs {r['vw']}")
+
+
+def v3_check_hero_cols(ctx, lang="fa", tid="V3-HERO-COLS"):
+    checks = {}
+    for w, h, wide in ((1440, 900, True), (390, 800, False)):
+        c, page = v3_page(ctx, "light", lang, w, h)
+        try:
+            ok, d = v3_hero_cols(page.evaluate(V3_HERO_RECTS_JS), wide)
+            checks[f"{'columns' if wide else 'stacked'}_{w}"] = ("pass" if ok else "fail", d)
+        finally:
+            c.close()
+    return result(tid, checks)
+
+
+def v3_check_hero_wrap(ctx, lang="fa", tid="V3-HERO-WRAP"):
+    checks = {}
+    for w, h, mx in ((1440, 900, 2), (1024, 800, 3), (900, 800, 3), (390, 800, 3)):
+        c, page = v3_page(ctx, "light", lang, w, h)
+        try:
+            r = page.evaluate(V3_HERO_RECTS_JS)
+            checks[f"lines_{w}"] = ("pass" if r["lines"] <= mx else "fail", f"headline {r['lines']} lines (max {mx}); laptop x {round(r['lid']['l'])}-{round(r['lid']['r'])} of {r['vw']}")
+            if w == 900 or w == 1024:
+                inside = r["lid"]["l"] >= 0 and r["lid"]["r"] <= r["vw"] and r["sw"] <= r["vw"]
+                checks[f"laptop_inside_{w}"] = ("pass" if inside else "fail", f"laptop {round(r['lid']['l'])}-{round(r['lid']['r'])}, scrollWidth {r['sw']} of {r['vw']}")
+        finally:
+            c.close()
+    return result(tid, checks)
+
+
+V3_HERO_STATE_JS = r"""(pid) => { const R = e => { const b = e.getBoundingClientRect(); return {l: b.left, r: b.right, t: b.top, b: b.bottom}; };
+  const chips = [...document.querySelectorAll('#overview .pp-chip')].map(e => ({...R(e), id: e.dataset.problem, tag: e.tagName, pressed: e.getAttribute('aria-pressed'), text: e.textContent.trim()}));
+  const vis = [];   // what is visible on the screen of this problem: text nodes, and drawings (svg) where there is no text
+  for (const e of document.querySelectorAll('#heroScreen .pp-scr:not([hidden])')) {
+    const w = document.createTreeWalker(e, NodeFilter.SHOW_TEXT);
+    for (let n; (n = w.nextNode());) { if (!n.nodeValue.trim()) continue; const g = document.createRange(); g.selectNodeContents(n); const b = g.getBoundingClientRect(); if (b.width > 1) vis.push({l: b.left, r: b.right, t: b.top, b: b.bottom}); }
+    for (const v of e.querySelectorAll('svg')) vis.push(R(v)); }
+  const lab = document.createRange(); lab.selectNodeContents(document.getElementById('heroAskLabel')); const lb = lab.getBoundingClientRect();
+  return {chips, vis, label: {l: lb.left, r: lb.right, t: lb.top, b: lb.bottom}, tag: R(document.querySelector('#overview .pp-float')), screen: R(document.getElementById('heroScreen')),
+    dir: document.documentElement.dir, head: document.getElementById('heroScanHead').textContent, input: document.getElementById('heroAskInput').value, vw: document.documentElement.clientWidth}; }"""
+
+
+def v3_check_hero_chips(ctx, langs=("fa", "en"), themes=("light", "dark"), sizes=((1440, 900), (1280, 720)), tid="V3-HERO-CHIPS"):
+    """Every chip, every state: click it, then pressed state, scan text and ask box, no overlap with the screen content of that problem,
+    with another chip, with the label or the tag, and 8 px of room to the viewport edge. The label and the tag keep clear of each other,
+    of every chip and of the laptop screen."""
+    checks = {}
+    for theme in themes:
+        for lang in langs:
+            for w, h in sizes:
+                c, page = v3_page(ctx, theme, lang, w, h)
+                key = f"{theme}_{lang}_{w}"
+                try:
+                    bad, notes = [], []
+                    for pid in ("bsod", "slow", "wifi", "fan"):
+                        page.click(f"#overview .pp-chip[data-problem='{pid}']"); page.wait_for_timeout(450)
+                        d = page.evaluate(V3_HERO_STATE_JS, pid)
+                        ch = d["chips"]; me = next(x for x in ch if x["id"] == pid)
+                        if len(ch) != 4 or any(x["tag"] != "BUTTON" for x in ch): bad.append(f"{pid}: chips are not 4 buttons")
+                        if [x["id"] for x in ch if x["pressed"] == "true"] != [pid]: bad.append(f"{pid}: aria-pressed {[(x['id'], x['pressed']) for x in ch]}")
+                        if me["text"] not in d["head"] or d["input"] != me["text"]: bad.append(f"{pid}: scan head {d['head']!r}, ask box {d['input']!r}")
+                        on_vis = [i for i, x in enumerate(ch) for t in d["vis"] if _hit(x, t)]
+                        if on_vis: bad.append(f"{pid}: chips {on_vis} over the screen content")
+                        over = [(i, j) for i in range(4) for j in range(i + 1, 4) if _hit(ch[i], ch[j])]
+                        if over: bad.append(f"{pid}: chips overlap {over}")
+                        edge = [(x["id"], round(x["l"]), round(d["vw"] - x["r"])) for x in ch if x["l"] < 8 or d["vw"] - x["r"] < 8]
+                        if edge: bad.append(f"{pid}: less than 8 px to the viewport edge {edge}")
+                        if pid == "bsod":     # label and tag do not move with the chosen problem; check once per page
+                            pairs = {"label/tag": _hit(d["label"], d["tag"]), "label/screen": _hit(d["label"], d["screen"]), "tag/screen": _hit(d["tag"], d["screen"]),
+                                     "label/chip": any(_hit(d["label"], x) for x in ch), "tag/chip": any(_hit(d["tag"], x) for x in ch)}
+                            hits = [k for k, v in pairs.items() if v]
+                            first = next(x for x in ch if x["id"] == "bsod")     # the label belongs to the chips: right above the first chip, same start edge
+                            gap = first["t"] - d["label"]["b"]
+                            edge = abs(d["label"]["r"] - first["r"]) if d["dir"] == "rtl" else abs(d["label"]["l"] - first["l"])
+                            if not (0 <= gap <= 24 and edge <= 24): hits.append(f"label not right above the first chip (gap {gap:.0f} px, start edges {edge:.0f} px apart)")
+                            if hits: bad.append(f"label {[round(v) for v in d['label'].values()]} / tag {[round(v) for v in d['tag'].values()]}: {hits}")
+                            notes.append(f"label x {round(d['label']['l'])}-{round(d['label']['r'])} y {round(d['label']['t'])}-{round(d['label']['b'])}, tag x {round(d['tag']['l'])}-{round(d['tag']['r'])} y {round(d['tag']['t'])}-{round(d['tag']['b'])}")
+                    checks[key] = ("pass" if not bad else "fail", "; ".join(bad) if bad else "4 chips x 4 states clear; " + "; ".join(notes))
+                finally:
+                    c.close()
+    return result(tid, checks)
+
+
+def v3_check_hero_en(ctx):
+    parts = [v3_check_hero_cols(ctx, "en", "x"), v3_check_hero_chips(ctx, ("en",), ("light",), ((1440, 900),), "x"), v3_check_hero_wrap(ctx, "en", "x")]
+    checks = {}
+    for p in parts:
+        for n, v in p["checks"].items():
+            checks[n] = (v["status"], v["detail"])
+    c, page = v3_page(ctx, "light", "en", 1440, 900)
+    try:
+        r = page.evaluate(V3_HERO_RECTS_JS)
+        checks["ltr_mirrored"] = ("pass" if r["dir"] == "ltr" and r["copy"]["l"] < r["stage"]["l"] and r["stage"]["r"] <= r["vw"] else "fail",
+                                  f"dir {r['dir']}; copy starts {round(r['copy']['l'])}, stage {round(r['stage']['l'])}-{round(r['stage']['r'])} of {r['vw']}")
+    finally:
+        c.close()
+    return result("V3-HERO-EN", checks)
+
+
+def v3_check_hero_theme(ctx):
+    checks = {}
+    for theme in ("dark", "light"):
+        for lang in ("fa", "en"):
+            c, page = v3_page(ctx, theme, lang, 1440, 900)
+            try:
+                col = page.evaluate("getComputedStyle(document.getElementById('heroTitle')).color.match(/[\\d.]+/g).slice(0, 3).map(Number)")
+                ink = page.evaluate("(() => { const d = document.createElement('i'); d.style.color = 'var(--ink)'; document.body.append(d); const v = getComputedStyle(d).color.match(/[\\d.]+/g).slice(0, 3).map(Number); d.remove(); return v; })()")
+                normal, large, bg = v3_hero_contrast(page)
+                ok_c = normal[0] >= 4.5 and large[0] >= 3.0
+                ok_t = (_lum(col) > 0.6 and bg < 0.12) if theme == "dark" else (col == ink and bg > 0.6)
+                checks[f"{theme}_{lang}"] = ("pass" if ok_c and ok_t else "fail",
+                    f"h1 colour {col}, --ink {ink}; hero median luminance {bg:.3f}; lowest normal text {normal[0]:.2f} ({normal[1]!r}), lowest large/accent text {large[0]:.2f} ({large[1]!r})")
+            finally:
+                c.close()
+    return result("V3-HERO-THEME", checks)
+
+
+def v3_check_hero_motion(ctx):
+    c, page = v3_page(ctx, "light", "fa", 1440, 900)    # v3_page already emulates reduced motion
+    try:
+        run = page.evaluate("() => document.getElementById('overview').getAnimations({subtree: true}).filter(a => a.playState === 'running').map(a => a.animationName || a.transitionProperty || '?')")
+        return result("V3-HERO-MOTION", {"no_running_animation": ("pass" if not run else "fail", f"running in #overview with reduced motion: {run[:6]}")})
+    finally:
+        c.close()
+
+
+def v3_check_hero_text(ctx):
+    base = json.loads((ROOT / "tools/fixtures/w2_fa_baseline.json").read_text(encoding="utf-8"))
+    want = [e["text"] for e in base["html"] if e["selector"].startswith("#overview")] + ["عیب‌یاب هوشمند", "هر ساعت شبانه‌روز", "کنار توست"]
+    c, page = v3_page(ctx, "light", "fa", 1440, 900)
+    try:
+        txt = re.sub(r"\s+", " ", page.evaluate("document.getElementById('overview').textContent"))
+        miss = [t for t in want if re.sub(r"\s+", " ", t) not in txt]
+        return result("V3-HERO-TEXT", {"nothing_removed": ("pass" if not miss else "fail", f"{len(want)} approved hero texts; missing {miss[:3]}")})
+    finally:
+        c.close()
+
+
+V3_FOOT_TEXT_JS = r"""() => { const f = document.querySelector('footer.pp-foot'), out = [];
+  const w = document.createTreeWalker(f, NodeFilter.SHOW_TEXT);
+  for (let n; (n = w.nextNode());) { if (!n.nodeValue.trim()) continue; const e = n.parentElement, cs = getComputedStyle(e);
+    if (cs.display === 'none' || cs.visibility === 'hidden' || e.closest('[hidden]') || e.closest('[aria-hidden="true"]') || e.closest('[data-feature]')) continue;
+    const r = document.createRange(); r.selectNodeContents(n); const b = r.getBoundingClientRect(); if (b.width < 2 || b.height < 2) continue;
+    out.push({x: b.left + scrollX, y: b.top + scrollY, w: b.width, h: b.height, c: cs.color.match(/[\d.]+/g).map(Number).slice(0, 3), t: n.nodeValue.trim().slice(0, 24)}); }
+  const r = f.getBoundingClientRect(); return {items: out, box: [r.left + scrollX, r.top + scrollY - 200, r.width, r.height + 200]}; }"""
+
+
+def v3_foot_contrast(page):
+    """Lowest contrast of any visible footer text (and the band above its edge) against the pixels behind it; the decorative wordmark is aria-hidden and skipped."""
+    import numpy as np
+    d = page.evaluate(V3_FOOT_TEXT_JS)
+    # the fixed header can sit over the footer at the bottom of the page; its own contrast is V3-HDR-CONTRAST, so it is hidden here
+    page.add_style_tag(content="footer.pp-foot *{color:transparent!important;text-shadow:none!important;-webkit-text-fill-color:transparent!important}footer.pp-foot svg{opacity:0!important}#mainHeader{visibility:hidden!important}")
+    page.wait_for_timeout(60)
+    x, y, w, h = d["box"]
+    png = page.screenshot(full_page=True, clip={"x": x, "y": y, "width": w, "height": h})
+    page.evaluate("() => { const s = [...document.querySelectorAll('style')].pop(); if (s) s.remove(); }")
+    im = np.asarray(Image.open(io.BytesIO(png)).convert("RGB"), dtype=float) / 255
+    L = np.where(im <= 0.03928, im / 12.92, ((im + 0.055) / 1.055) ** 2.4) @ np.array([0.2126, 0.7152, 0.0722])
+    worst = (99.0, "")
+    for it in d["items"]:
+        x0, y0 = max(0, int(it["x"] - x) + 1), max(0, int(it["y"] - y) + 1)
+        x1, y1 = min(L.shape[1], int(it["x"] - x + it["w"]) - 1), min(L.shape[0], int(it["y"] - y + it["h"]) - 1)
+        if x1 <= x0 or y1 <= y0:
+            continue
+        lt = _lum(it["c"]); box = L[y0:y1, x0:x1]
+        m = float((np.maximum(box + .05, lt + .05) / np.minimum(box + .05, lt + .05)).min())
+        if m < worst[0]:
+            worst = (m, it["t"])
+    return worst
+
+
+V3_FOOT_BAND = ("هنوز حل نشده؟ یک کارشناس وصل می‌شود.", "اول عیب‌یاب هوشمند، بعد ریموت، و اگر لازم شد حضوری.")
+# every a and button of the footer on origin/dev (676d895), 16 in all: (selector inside footer.pp-foot, data-i18n key or None)
+V3_FOOT_LINKS = [(".pp-foot-links a[href='#ai-diagnostic']", "footer.ai"), (".pp-foot-links a[href='#remote-support']", "footer.remote"), (".pp-foot-links a[href='#office']", "footer.repair"),
+                 (".pp-foot-links button[data-onclick='openTrackingModal()']", "footer.track"), (".pp-foot-links a[href='#faq']", "footer.faq"), (".pp-foot-links a[href='#plans']", "footer.plans"),
+                 ("#footJoin[data-portal]", "footer.join"), (".pp-foot-office a[href='tel:+982188972211']", "footer.phone"), (".pp-foot-top a[href='#overview']", None),
+                 ("a[href='https://ble.ir']", None), ("a[href='https://t.me']", None), ("a[href='https://wa.me']", None),
+                 (".pp-foot-legal a[href='#privacy']", "footer.privacy"), (".pp-foot-legal a[href='#terms']", "footer.terms"), (".pp-foot-legal a[href='#cookies']", "footer.cookies"),
+                 (".pp-foot-legal button[data-onclick='openConsentSettings()']", "footer.cookie.settings")]
+
+
+def v3_check_foot_band(ctx):
+    c, page = v3_page(ctx, "light", "fa", 1440, 900)
+    try:
+        r = page.evaluate("""() => { const b = document.querySelector('footer.pp-foot .pp-foot-band'); if (!b) return null;
+          const bt = b.querySelector('[data-i18n="footer.band.title"]'), bl = b.querySelector('[data-i18n="footer.band.line"]');
+          const btns = [...b.querySelectorAll('a, button')].map(e => ({h: e.getBoundingClientRect().height, on: e.getAttribute('data-onclick'), href: e.getAttribute('href'), key: e.getAttribute('data-i18n')}));
+          return {title: bt && bt.textContent.trim(), line: bl && bl.textContent.trim(), btns}; }""")
+        hdr = page.evaluate("(() => { const e = document.getElementById('remoteRequestHeaderCta'); return e.getAttribute('data-onclick'); })()")
+        if not r:
+            return result("V3-FOOT-BAND", {"band_present": ("fail", "footer .pp-foot-band missing")})
+        b = r["btns"]
+        checks = {"text": ("pass" if (r["title"], r["line"]) == V3_FOOT_BAND else "fail", f"title {r['title']!r}, line {r['line']!r}"),
+                  "two_buttons": ("pass" if len(b) == 2 else "fail", f"{len(b)} buttons"),
+                  "remote_same_as_header": ("pass" if len(b) == 2 and b[0]["on"] == hdr == "openRemoteModal()" and b[0]["key"] == "header.remote.long" else "fail", f"band {b[:1]}, header onclick {hdr!r}"),
+                  "start_to_ai": ("pass" if len(b) == 2 and b[1]["href"] == "#ai-diagnostic" and b[1]["key"] == "hero.ask.button" else "fail", f"{b[1:]}"),
+                  "tap_44": ("pass" if b and all(x["h"] >= 44 for x in b) else "fail", f"heights {[round(x['h']) for x in b]}")}
+        if len(b) == 2:    # the second button really scrolls there, clear of the fixed header
+            page.click("footer.pp-foot .pp-foot-band a[href='#ai-diagnostic']"); page.wait_for_timeout(200); v3_settle(page)
+            top = page.evaluate("document.getElementById('ai-diagnostic').getBoundingClientRect().top")
+            checks["start_scrolls"] = ("pass" if 60 <= top < 400 else "fail", f"#ai-diagnostic top {top:.0f}")
+            page.evaluate(V3_SCROLL, 0); page.wait_for_timeout(200)
+            page.click("footer.pp-foot .pp-foot-band button[data-onclick='openRemoteModal()']", timeout=4000); page.wait_for_timeout(500)
+            opened = page.evaluate("(() => { const m = document.getElementById('remoteModal'); return !!m && !m.classList.contains('hidden') && getComputedStyle(m).display !== 'none'; })()")
+            checks["remote_opens"] = ("pass" if opened else "fail", f"remote dialog visible: {opened}")
+        ce, pe = v3_page(ctx, "light", "en", 1440, 900)    # English: the en.js drafts, and both buttons still work
+        try:
+            src = (ROOT / "assets/i18n/en.js").read_text(encoding="utf-8")
+            want = [re.search(r'"footer\.band\.%s": "([^"]*)"' % k, src).group(1) for k in ("title", "line")]
+            got = pe.evaluate("['title', 'line'].map(k => document.querySelector('footer.pp-foot [data-i18n=\"footer.band.' + k + '\"]').textContent.trim())")
+            checks["en_text"] = ("pass" if got == want else "fail", f"shown {got}, en.js {want}")
+            lab = pe.evaluate("[...document.querySelectorAll('footer.pp-foot .pp-foot-band a, footer.pp-foot .pp-foot-band button')].map(e => e.textContent.trim())")
+            checks["en_buttons_labels"] = ("pass" if lab == ["Request remote help", "Start troubleshooting"] else "fail", f"{lab}")
+            pe.click("footer.pp-foot .pp-foot-band a[href='#ai-diagnostic']"); pe.wait_for_timeout(200); v3_settle(pe)
+            top = pe.evaluate("document.getElementById('ai-diagnostic').getBoundingClientRect().top")
+            pe.evaluate(V3_SCROLL, 0); pe.wait_for_timeout(200)
+            pe.click("footer.pp-foot .pp-foot-band button[data-onclick='openRemoteModal()']", timeout=4000); pe.wait_for_timeout(500)
+            op = pe.evaluate("!document.getElementById('remoteModal').classList.contains('hidden')")
+            checks["en_buttons_work"] = ("pass" if 60 <= top < 400 and op else "fail", f"#ai-diagnostic top {top:.0f}, dialog open {op}")
+        finally:
+            ce.close()
+        return result("V3-FOOT-BAND", checks)
+    finally:
+        c.close()
+
+
+def v3_check_foot_blocks(ctx):
+    c, page = v3_page(ctx, "light", "fa", 1440, 900)
+    try:
+        miss = [f"{sel} [{k}]" for sel, k in V3_FOOT_LINKS if not page.evaluate(
+            "([s, k]) => { const e = document.querySelector('footer.pp-foot ' + s); return !!e && (k === null || e.getAttribute('data-i18n') === k); }", [sel, k])]
+        n = page.evaluate("document.querySelectorAll('footer.pp-foot a, footer.pp-foot button').length")
+        hidden = page.evaluate("getComputedStyle(document.querySelector('footer.pp-foot [data-feature=messengers]')).display")
+        txt = re.sub(r"\s+", " ", page.evaluate("document.querySelector('footer.pp-foot').textContent"))
+        need = ["اداره‌شده توسط", "شرکت فنی مهندسی پویندگان فرانگر", "راه‌های کمک", "دفتر", "© ۱۴۰۵ پشتیبان پی‌سی", "قیمت‌ها و طرح‌ها"]
+        lack = [t for t in need if t not in txt]
+        lang = page.evaluate("(() => { const e = [...document.querySelectorAll('footer.pp-foot [lang=fa]')].map(x => x.textContent.trim()); return e; })()")
+        return result("V3-FOOT-BLOCKS", {"links_present": ("pass" if not miss else "fail", f"{len(V3_FOOT_LINKS)} links of origin/dev (href or handler, and key); missing {miss}"),
+                                         "count_not_lower": ("pass" if n >= len(V3_FOOT_LINKS) else "fail", f"{n} links and buttons in the footer, origin/dev had {len(V3_FOOT_LINKS)}"),
+                                         "messengers_hidden": ("pass" if hidden == "none" else "fail", f"display {hidden!r}"),
+                                         "texts_kept": ("pass" if not lack else "fail", f"missing {lack}"),
+                                         "company_in_lang_fa": ("pass" if "شرکت فنی مهندسی پویندگان فرانگر" in lang else "fail", f"{lang}")})
+    finally:
+        c.close()
+
+
+def v3_check_foot_word(ctx):
+    checks = {}
+    for w, h in ((320, 700), (390, 800), (1440, 900)):
+        for lang in ("fa", "en"):
+            c, page = v3_page(ctx, "light", lang, w, h)
+            try:
+                r = page.evaluate("""() => { const e = document.querySelector('footer.pp-foot .pp-foot-word');
+                  return {has: !!e, aria: e && e.getAttribute('aria-hidden'), text: e && e.textContent.trim(), key: e && e.getAttribute('data-i18n-attr'), shown: e && getComputedStyle(e, '::before').content,
+                          sw: document.documentElement.scrollWidth, cw: document.documentElement.clientWidth, bsw: document.body.scrollWidth}; }""")
+                want = '"Poshtiban PC"' if lang == "en" else '"پشتیبان پی\u200cسی"'
+                ok = r["has"] and r["aria"] == "true" and r["text"] == "" and r["shown"] == want and r["key"] == "title:footer.brand" and r["sw"] <= r["cw"] and r["bsw"] <= r["cw"]
+                checks[f"{w}_{lang}"] = ("pass" if ok else "fail", f"{r}")
+            finally:
+                c.close()
+    return result("V3-FOOT-WORD", checks)
+
+
+def v3_check_foot_theme(ctx):
+    checks = {}
+    for theme in ("dark", "light"):
+        for lang, w in (("fa", 1440), ("en", 1440), ("fa", 390)):
+            c, page = v3_page(ctx, theme, lang, w, 900)
+            try:
+                page.evaluate(V3_SCROLL, 10 ** 6); page.wait_for_timeout(250)
+                m, t = v3_foot_contrast(page)
+                checks[f"{theme}_{lang}_{w}"] = ("pass" if m >= 4.5 else "fail", f"lowest footer text contrast {m:.2f} ({t!r})")
+            finally:
+                c.close()
+    return result("V3-FOOT-THEME", checks)
+
+
+def v3_check_foot_404(ctx):
+    checks = {}
+    for name in ("assets/pages/404.html", "assets/pages/50x.html"):
+        t = (ROOT / name).read_text(encoding="utf-8")
+        checks[name] = ("pass" if "pp-foot-band" not in t and "footer.band" not in t else "fail", f"{name}: band markup {'found' if 'pp-foot-band' in t else 'absent'}")
+    return result("V3-FOOT-404", checks)
+
+
+def run_v3shell(ctx):
+    out = []
+    for f in (v3_check_plans, v3_check_nav, v3_check_group, v3_check_height, v3_check_fixed, v3_check_states, v3_check_noblur, v3_check_menu, v3_check_notice_gap, v3_check_anchor, v3_check_contrast,
+              v3_check_hero_fold, v3_check_hero_cols, v3_check_hero_wrap, v3_check_hero_chips, v3_check_hero_en, v3_check_hero_theme, v3_check_hero_motion, v3_check_hero_text,
+              v3_check_foot_band, v3_check_foot_blocks, v3_check_foot_word, v3_check_foot_theme, v3_check_foot_404):
+        try:
+            out.append(f(ctx))
+        except Exception as e:
+            out.append({"id": f.__name__, "status": "fail", "failed_checks": ["run"], "error": f"{type(e).__name__}: {e}"[:300]})
+    return out
+
+
 # ----------------------------------------------------------------------------------------------- registry and CLI
 GROUPS = {name: None for name in GROUP_NAMES}      # None = not built yet (later tasks)
 NARROWABLE = {"focus", "visibility", "probes", "blocked", "partial", "recovery"}
 GROUPS.update({"matrix": run_matrix, "focus": run_focus, "visibility": run_visibility, "header": run_header, "zoom": run_zoom, "perf": run_perf,
-               "probes": run_probes, "hero": run_hero, "tiles": run_tiles, "tabs": run_tabs, "remote": run_remote, "ai": run_ai, "plans": run_plans, "office": run_office, "faq": run_faq, "consent": run_consent, "layers": run_layers, "lang": run_lang, "production": run_production, "loader": run_loader, "direction_mirror": run_direction_mirror, "blocked": run_blocked, "partial": run_partial, "recovery": run_recovery})
+               "probes": run_probes, "hero": run_hero, "tiles": run_tiles, "tabs": run_tabs, "remote": run_remote, "ai": run_ai, "plans": run_plans, "office": run_office, "faq": run_faq, "consent": run_consent, "layers": run_layers, "lang": run_lang, "production": run_production, "loader": run_loader, "direction_mirror": run_direction_mirror, "blocked": run_blocked, "partial": run_partial, "recovery": run_recovery, "v3shell": run_v3shell})
 
 
 def main():

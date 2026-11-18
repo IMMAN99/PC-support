@@ -649,7 +649,7 @@ async def main():
                                  .map(b => b.textContent.replace(/\\s+/g, ' ').trim());
             const sections = [...document.querySelectorAll('section[id]')].map(s => s.id);
             const headerBtn = [...document.querySelectorAll('header button')].map(b => b.textContent.trim());
-            const footerFirst = ((document.querySelector('footer a') || {}).textContent || '').trim();
+            const footerFirst = ((document.querySelector('footer .pp-foot-links a') || {}).textContent || '').trim();
             const faqFirst = ((document.querySelector('#faq button[aria-expanded]') || {}).textContent || '').trim();
             const h1 = document.querySelector('h1').textContent.replace(/\\s+/g, ' ').trim();
             const heroText = document.getElementById('overview').textContent.replace(/\\s+/g, ' ');
@@ -1052,10 +1052,10 @@ async def main():
                 greetingHasPrice: /قیمت/.test(txt(document.querySelector('#aiChatHistoryContainer')))
             };
         }""")
-        check(r3["nav"][:4] == ["عیب‌یاب هوشمند", "پشتیبانی ریموت", "تعمیر حضوری", "دفتر ما"]
+        check(r3["nav"][:5] == ["عیب‌یاب هوشمند", "پشتیبانی ریموت", "تعمیر حضوری", "قیمت‌ها", "دفتر ما"]   # V3 (owner 2026-11-14): «قیمت‌ها» after «تعمیر حضوری»
               and any("درخواست ریموت" in t for t in r3["headerAll"]),
               "R3-01  ناوبری، CTA راهنمایی از راه دور و کنترل تم در ترتیب مورد انتظارند",
-              f"nav={r3['nav'][:4]}")
+              f"nav={r3['nav'][:5]}")
         check(not r3["priceNodes"] and r3["priceProps"] == 0,
               "R3-02  مبلغ تومانی فقط در بخش قیمت‌ها و خط هزینهٔ فرم ریموت است (QA-4)؛ کاتالوگ خدمات قیمت ندارد",
               f"price-nodes={len(r3['priceNodes'])} priceProps={r3['priceProps']}")
@@ -1715,11 +1715,11 @@ async def main():
             const hits = [];
             for (const e of els) for (const p of [null, '::before', '::after']) {
                 const bg = getComputedStyle(e, p).backgroundImage;
-                if (bg && bg.includes('radial-gradient')) hits.push((e.id || e.className || e.tagName).toString().slice(0, 30) + (p || ''));
+                if (bg && bg.includes('radial-gradient') && !e.closest('#overview')) hits.push((e.id || e.className || e.tagName).toString().slice(0, 30) + (p || ''));   // V3: the hero (#overview, .pp-hero-v3) is the one place allowed to carry the two glows
             }
             return hits;
         }""")
-        check(not washes, "R1-01  بدون هالهٔ رنگی یا نور محیطی (هیچ radial-gradient در صفحه)", f"found={washes[:4]}")
+        check(not washes, "R1-01  بدون هالهٔ رنگی یا نور محیطی (radial-gradient فقط در هیرو، #overview)", f"found={washes[:4]}")
 
         # R1-02 — page order and section landmarks as approved.
         order = await pg.evaluate("""() => [...document.querySelectorAll('#main > section')].filter(s => !s.closest('[data-feature]'))
@@ -3372,6 +3372,9 @@ async def main():
             await pw.focus("#bookingStep1 button[data-onclick='bookingStep1Next()']"); await pw.keyboard.press("Enter")
             await pw.wait_for_timeout(100)
             out["step2"] = await pw.evaluate(FOCUS_H3, "#bookingStep2")
+            # late in a month only a few bookable days remain (2 on 27 Aban): check the grid in the next month then, as a visitor would
+            if await pw.evaluate("document.querySelectorAll('#calDaysGrid button').length") < 4:
+                await pw.click("#calNextMonthBtn"); await pw.wait_for_timeout(100)
             await pw.focus("#calDaysGrid button >> nth=0"); await pw.keyboard.press("Enter")
             await pw.wait_for_timeout(100)
             out["day"] = await pw.evaluate("""() => { const a = document.activeElement, all = [...document.querySelectorAll('#calDaysGrid button')];

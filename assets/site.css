@@ -15,6 +15,8 @@
   --raised: #E9EEF6; --placeholder: #5A6785; --outline: #6B7C99; --edge: #C9D6EA;
   --ring-in: #FFFFFF; --ring-out: #13213C;
   --online: #1FA463; --online-tile: #E3F4EA; --online-tile-dot: #15804C;
+  --glow-a: rgba(255,107,44,.12); --glow-b: rgba(37,99,235,.16); --hero-top: #FFFFFF; --hero-bot: #F5F8FC; --hl: #C2410C;   /* V3 hero: orange and blue glow, top/bottom of the hero wash; --hl = accent word (the brand orange is 2.84:1 on white, so light uses the darker --accent value) */
+  --hdr-h: 67px; --glass-a: .2; --pill-a: .8; --glass: rgba(255,255,255,var(--glass-a)); --pill: rgba(255,255,255,var(--pill-a)); --glass-solid: #FFFFFF;   /* V3 header: height incl. the 3 px progress line; see-through level of the bar (.2 = owner target); --pill-a = level of the backing behind every text item, raised in .05 steps until header text keeps 4.5:1 over the whole page */
 }
 html.dark {
   color-scheme: dark;
@@ -26,6 +28,8 @@ html.dark {
   --raised: #1C2E50; --placeholder: #A9BCD6; --outline: #7186AD; --edge: #2A3B5C;
   --ring-in: #0B1424; --ring-out: #FFB48F;
   --online: #3DDC97; --online-tile: #10342A; --online-tile-dot: #3DDC97;
+  --glow-a: rgba(255,107,44,.26); --glow-b: rgba(59,130,246,.34); --hero-top: #15284D; --hero-bot: #0F1B31; --hl: #FF6B2C;
+  --glass-a: .2; --pill-a: .7; --glass: rgba(15,27,49,var(--glass-a)); --pill: rgba(15,27,49,var(--pill-a)); --glass-solid: #0F1B31;
 }
 
 body.pp-body { background: var(--bg); color: var(--ink); }
@@ -52,16 +56,17 @@ body.pp-body { background: var(--bg); color: var(--ink); }
 /* Raised specificity plus !important on outline: the inline <style> in the page head sets an accent outline with !important
    (`:is(a, button, …):focus-visible`, `.dark …`, and a 3px/3px rule for #bookingModal service cards); the HTML is not touched in this task. */
 html:root :focus-visible:focus-visible:focus-visible { outline: 2px solid var(--ring-out) !important; outline-offset: 2px !important; box-shadow: 0 0 0 2px var(--ring-in);
-  scroll-margin: 8px; scroll-margin-top: 84px; }   /* keeps the ring (4px) clear of the viewport edge and the sticky header (≈72px) when focus scrolls the control into view */
+  scroll-margin: 8px; }   /* keeps the ring (4px) clear of the viewport edge; html scroll-padding-top (V3) keeps it clear of the fixed header */
 a.sr-only[href="#main"]:focus { display: inline-flex; align-items: center; min-height: 44px; }   /* W2 task 13: the skip link is a 44 px target when shown */
 html #bookingModal [id^="serviceCard_"]:focus-visible { outline-width: 2px !important; outline-offset: 2px !important; }
 /* Decision 10 (owner, 2026-11-05; extended the same day to the floating chat launcher, which floats over the navy footer): light theme, controls inside navy areas and the launcher use the dark-theme ring. */
-html:not(.dark) :is(.pp-hdr, .pp-cta-navy, .pp-remote-intro, .pp-ask-card, .pp-foot, #aiFloatingLauncherBtn) { --ring-in: #0B1424; --ring-out: #FFB48F; }
+html:not(.dark) :is(.pp-login-menu, .pp-cta-navy, .pp-remote-intro, .pp-ask-card, .pp-foot-band, #aiFloatingLauncherBtn) { --ring-in: #0B1424; --ring-out: #FFB48F; }
 /* adjacent buttons with no gap (disk switch): lift the focused one so a later sibling's background does not cover its ring */
 .pp-diskswitch button:focus-visible { position: relative; z-index: 1; }
 
 /* ---------- header ---------- */
-.pp-hdr { position: sticky; top: 0; z-index: 40; background: var(--frame); box-shadow: 0 10px 30px -18px rgba(11,20,36,.6); }
+.pp-hdr { position: fixed; inset-inline: 0; top: 0; z-index: 40; color: var(--ink); }   /* V3: the bar floats over the page; its look is in the V3 phase 1 block at the end */
+.pp-hdr:has(#mobileMenuBtn[aria-expanded="true"]) { z-index: 50; }   /* an open menu sits above the consent banner (45) and below toasts (60) */
 .pp-hdr-bar { max-width: 1240px; margin: 0 auto; padding: 8px 16px; display: flex; align-items: center; gap: 18px; min-height: 64px; }
 .pp-logo { display: flex; align-items: center; gap: 10px; color: #FFFFFF; text-decoration: none; font-weight: 900; font-size: 19px; white-space: nowrap; min-height: 44px; }
 .pp-logo:hover { color: #FFFFFF; }
@@ -72,7 +77,6 @@ html:not(.dark) :is(.pp-hdr, .pp-cta-navy, .pp-remote-intro, .pp-ask-card, .pp-f
 .pp-nav a:hover { color: #FFFFFF; border-bottom-color: var(--orange); }
 .pp-grow { flex: 1; }
 .pp-hdr-link { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 6px; border: 0; background: transparent; color: var(--frame-ink); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; white-space: nowrap; }
-.pp-hdr-link:hover { color: #FFFFFF; }
 .pp-badge { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--frame-line); background: var(--frame2); color: #C9D4E6; font: inherit; font-size: 13px; font-weight: 700; white-space: nowrap; cursor: pointer; }
 .pp-badge[data-state="online"] { color: #7FE7B5; }
 .pp-badge[data-state="offline"] { color: #FFB4A8; }
@@ -110,12 +114,21 @@ html[dir="ltr"] .pp-progress { transform-origin: left; }
   .pp-badge { padding: 0 6px; gap: 4px; }   /* R-01: room for «۱ آنلاین» on one line at 901px */
   .pp-hdr-link { min-width: 44px; justify-content: center; }
 }
+@media (min-width: 1101px) and (max-width: 1180px) {   /* V3 pills are wider: the long «وضعیت در دسترس نیست» plus a long signed-in name overflowed the bar by 35 px at 1101 */
+  #shopHoursStatusText { display: none !important; }
+  .pp-badge-short { display: inline-flex !important; }
+  .pp-badge { padding: 0 6px; gap: 4px; }
+}
+@media (min-width: 901px) and (max-width: 960px) {   /* English labels are longer: «Request remote help» overflowed the bar by 59 px at 901; the short label, full name in aria-label */
+  html[lang="en"] #remoteRequestHeaderCta .pp-desk { display: none !important; }
+  html[lang="en"] #remoteRequestHeaderCta .pp-short { display: inline !important; }
+}
 @media (max-width: 299px) { .pp-logo-text { display: none; } }
 
 /* ---------- hero ---------- */
 /* W2 hero (spec 4, C1–C4): one centred column — h1 (no highlight), approved paragraph, ask box, chips, trust line —
    then the October laptop and scan card under them. The ask box carries the hero's one new shadow (C7). */
-.pp-hero { padding-top: 48px; padding-bottom: 40px; display: flex; flex-direction: column; align-items: center; gap: 32px; }
+.pp-hero { padding-top: calc(48px + var(--hdr-h)); padding-bottom: 40px; display: flex; flex-direction: column; align-items: center; gap: 32px; }
 .pp-hero-copy { display: flex; flex-direction: column; align-items: center; gap: 20px; min-width: 0; width: 100%; max-width: 780px; text-align: center; }
 .pp-eyebrow { align-self: flex-start; padding: 8px 14px; border-radius: 999px; background: var(--peach); color: var(--peach-ink); font-weight: 700; font-size: 14px; }
 .pp-hero-copy .pp-eyebrow { align-self: center; }
@@ -174,7 +187,7 @@ html[dir="ltr"] .pp-float { --r: 6deg; }
 html.dark .pp-next { background: #24365D; }
 .pp-next:hover { background: #1C2D50; }
 @media (max-width: 520px) {
-  .pp-hero { padding-top: 28px; }
+  .pp-hero { padding-top: calc(28px + var(--hdr-h)); }
   .pp-stage { height: 540px; }
   .pp-laptop-wrap { top: 52px; }
   .pp-scan { right: 0; left: 0; }
@@ -182,6 +195,57 @@ html.dark .pp-next { background: #24365D; }
   .pp-hero-copy { gap: 16px; }
   .pp-ask-box { flex-wrap: wrap; border-radius: 28px; }
   .pp-ask-box .pp-btn { width: 100%; }
+}
+
+/* ---------- V3 phase 1: hero (spec 7.2) ---------- */
+/* Full-bleed wash with two radial glows (the only radial gradients on the site: audit R1-01 allows #overview). Content keeps the 1240 px column. */
+.pp-hero.pp-hero-v3 { max-width: none; padding-inline: max(16px, calc((100% - 1240px) / 2 + 16px)); padding-bottom: 56px; align-items: stretch; position: relative;
+  background: radial-gradient(ellipse 55% 70% at 16% 66%, var(--glow-a), transparent 70%), radial-gradient(ellipse 50% 60% at 88% 10%, var(--glow-b), transparent 70%), linear-gradient(180deg, var(--hero-top), var(--hero-bot)); }
+.pp-hero-v3 .pp-hero-copy { align-items: flex-start; text-align: start; max-width: 780px; margin-inline: auto; }
+.pp-hero-v3 .pp-hero-copy .pp-eyebrow { align-self: flex-start; }
+.pp-hero-v3 .pp-h1 { font-size: clamp(32px, 3.4vw, 50px); line-height: 1.32; }
+.pp-hl { color: var(--hl); }
+.pp-hero-v3 .pp-ask-wrap { align-items: flex-start; }
+.pp-hero-v3 .pp-chips, .pp-hero-v3 .pp-trust, .pp-hero-v3 .pp-hero-alt { justify-content: flex-start; }
+.pp-hero-v3 .pp-chip { background: #FFFFFF; color: #13213C; box-shadow: 0 8px 22px -12px var(--shadow); }
+.pp-hero-v3 .pp-chip[aria-pressed="true"] { background: var(--orange); color: #13213C; border-color: var(--orange); }
+/* light cards inside the dark hero: same tokens, light values, so the ask box, the result card and the chips keep their contrast */
+html.dark .pp-hero-v3 :is(.pp-scan, .pp-ask-box, .pp-chip) { --surface: #FFFFFF; --ink: #13213C; --muted: #3C4A66; --soft: #4A5873; --blue: #DCE7F7; --blue2: #EEF3FA;
+  --peach: #FFE7DA; --peach-ink: #9A3412; --placeholder: #5A6785; --outline: #6B7C99; --line: #DCE4EF; --ring-in: #FFFFFF; --ring-out: #13213C; --accent: #C2410C; }
+.pp-hero-v3 .pp-stage { max-width: none; }
+.pp-hero-v3 .pp-blob { inset: auto; left: 50%; top: 14px; width: min(100%, 500px); aspect-ratio: 1; transform: translateX(-50%); border-radius: 50%; border: 1px solid var(--edge); }
+.pp-hero-v3 .pp-float { inset-inline-start: auto; inset-inline-end: 4%; top: -12px; }   /* the tag takes the other side from the label */
+.pp-hero-v3 .pp-scr-bsod { padding-inline: 22%; }
+@media (min-width: 900px) {
+  .pp-hero.pp-hero-v3 { display: grid; grid-template-columns: 1.12fr .88fr; column-gap: 32px; align-items: center; }
+  .pp-hero-v3 .pp-hero-copy { max-width: none; margin: 0; }
+  .pp-hero-v3 .pp-stage { margin: 0; }
+  .pp-hero-v3 .pp-scr-bsod { padding-inline: 16%; }
+}
+/* From 1280 px the four chips float around the laptop: the copy column dissolves into the hero grid so the chip group can share the stage's grid cell
+   (CSS only, no second set of markup). Narrower than that the chips would leave the viewport, so 900-1279 keeps the wrapping row under the search box. */
+@media (min-width: 1280px) {
+  .pp-hero.pp-hero-v3 { grid-template-rows: 1fr repeat(6, auto) 1fr; row-gap: 20px; --stage-h: 590px; }
+  .pp-hero-v3 .pp-hero-copy { display: contents; }
+  .pp-hero-v3 .pp-hero-copy > * { grid-column: 1; min-width: 0; }
+  .pp-hero-v3 .pp-eyebrow { grid-row: 2; justify-self: start; }
+  .pp-hero-v3 .pp-h1 { grid-row: 3; }
+  .pp-hero-v3 .pp-lead { grid-row: 4; }
+  .pp-hero-v3 .pp-ask-form { grid-row: 5; }
+  .pp-hero-v3 .pp-trust { grid-row: 7; }
+  .pp-hero-v3 .pp-hero-alt { grid-row: 8; }
+  .pp-hero-v3 .pp-stage, .pp-hero-v3 .pp-ask-wrap { grid-column: 2; grid-row: 1 / 10; align-self: center; height: var(--stage-h); }
+  .pp-hero-v3 .pp-ask-wrap { position: relative; pointer-events: none; z-index: 3; display: block; }
+  .pp-hero-v3 .pp-ask { position: absolute; inset-inline-start: 4%; top: -28px; white-space: nowrap; font-size: 14px; color: var(--muted); }   /* sits right above the first chip it names */
+  .pp-hero-v3 .pp-chips { display: contents; }
+  .pp-hero-v3 .pp-chip { position: absolute; pointer-events: auto; white-space: nowrap; }
+  .pp-hero-v3 .pp-chip[data-problem="bsod"] { top: 4px; inset-inline-start: 4%; }
+  .pp-hero-v3 .pp-chip[data-problem="wifi"] { top: 84px; inset-inline-end: -16px; }
+  .pp-hero-v3 .pp-chip[data-problem="fan"] { top: 176px; inset-inline-end: -24px; }
+  .pp-hero-v3 .pp-chip[data-problem="slow"] { top: 268px; inset-inline-start: -10px; }
+  .pp-hero-v3 .pp-laptop-wrap { top: 40px; width: clamp(418px, calc(418px + (100vw - 1280px) * .33), 470px); }
+  .pp-hero-v3 .pp-scan { inset-inline: 28px; }
+  .pp-hero-v3 .pp-scr-bsod { padding-inline: 27%; }   /* the error text stays clear of the chips that overlap the screen edges */
 }
 
 /* ---------- live strip ---------- */
@@ -213,7 +277,7 @@ html.dark .pp-tile-navy .pp-tile-ic { background: #13213C; }
 .pp-tile-navy .pp-tile-sub { color: #FFD7C2; }
 
 /* ---------- ways to get help ---------- */
-.pp-sec { padding-top: 72px; padding-bottom: 40px; display: flex; flex-direction: column; gap: 24px; scroll-margin-top: 72px; }
+.pp-sec { padding-top: 72px; padding-bottom: 40px; display: flex; flex-direction: column; gap: 24px; scroll-margin-top: 8px; }
 .pp-sec-head { display: flex; justify-content: space-between; align-items: end; gap: 12px; flex-wrap: wrap; }
 .pp-h2 { margin: 0; font-size: clamp(28px, 3.4vw, 42px); font-weight: 900; color: var(--ink); line-height: 1.4; }
 .pp-sec-hint { font-size: 15px; color: var(--soft); }
@@ -317,7 +381,7 @@ html.dark .pp-remote-intro { background: #1C2D50; }
 .pp-btn-line:hover { background: rgba(255,255,255,.08); color: #FFFFFF; }
 .pp-remote-art { width: 100%; margin-top: 8px; }
 .pp-remote-art svg { display: block; width: min(100%, 420px); height: auto; max-height: 30vh; margin-inline: auto; }
-#remoteSteps { scroll-margin-top: 128px; }
+#remoteSteps { scroll-margin-top: 61px; }   /* + html scroll-padding-top (fixed header, 67 px) = the 128 px it had before */
 /* focus-scroll keeps the whole row of steps clear of the bottom edge: the next step sits 6 px lower than the lifted current one, plus its 4 px ring */
 #remoteSteps .pp-step:focus-visible { scroll-margin-bottom: 24px; }
 #remote-support .pp-card { border-radius: 24px; box-shadow: none; border: 1px solid var(--edge); }   /* no focusable card here, so no ring is overridden */
@@ -395,27 +459,44 @@ html.dark .pp-ask-card { background: #1C2D50; }
 .pp-faq-a { padding: 0 18px 18px 18px; line-height: 2; color: var(--muted); font-size: 15px; }
 
 /* ---------- footer ---------- */
-.pp-foot { background: var(--frame); color: #FFFFFF; border-radius: 36px 36px 0 0; margin-top: 40px; padding-bottom: 72px; }
+/* V3 footer: --fk-* are the footer's own inks. Dark: navy footer under a lighter navy call band. Light: pale blue footer under a navy band. */
+.pp-foot { --fk-ink: #FFFFFF; --fk-soft: var(--frame-ink); --fk-hi: #FFB38A; --fk-line: var(--frame-line);
+  background: var(--frame); color: var(--fk-ink); border-radius: 36px 36px 0 0; margin-top: 104px; padding-bottom: 72px; display: flow-root; }   /* flow-root: the band's negative top margin must stay inside the footer */
+html.dark .pp-foot { background: #060D1A; border-top: 1px solid var(--frame-line); }
+html:not(.dark) .pp-foot { --fk-ink: var(--ink); --fk-soft: var(--muted); --fk-hi: var(--accent); --fk-line: var(--edge); background: var(--blue2); }
+.pp-foot-band { position: relative; z-index: 1; width: calc(100% - 32px); max-width: 1208px; margin: -64px auto 0; padding: 24px 28px; border-radius: 26px;
+  background: var(--frame2); border: 1px solid var(--frame-line); color: #FFFFFF; display: flex; justify-content: space-between; align-items: center; gap: 18px 24px; flex-wrap: wrap; }
+html:not(.dark) .pp-foot-band { background: var(--frame); }
+.pp-foot-band-text { flex: 1 1 320px; min-width: 0; }
+.pp-foot-band-title { text-wrap: balance; margin: 0; font-size: clamp(20px, 2.4vw, 26px); font-weight: 900; line-height: 1.5; }
+.pp-foot-band-line { margin: 4px 0 0; color: #D5DEEE; font-size: 15px; line-height: 1.8; }
+.pp-foot-band-cta { display: flex; flex-wrap: wrap; gap: 12px; }
+.pp-foot-band-cta .pp-btn { border-radius: 999px; }
 .pp-foot-grid { max-width: 1240px; margin: 0 auto; padding: 44px 16px 20px; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); gap: 30px; }
+@media (max-width: 639px) { .pp-foot-grid { grid-template-columns: 1fr 1fr; gap: 24px 16px; } .pp-foot-brand, .pp-foot-top { grid-column: 1 / -1; } .pp-foot-band { padding: 20px; } .pp-foot-band-cta { width: 100%; } .pp-foot-band-cta > * { flex: 1 1 auto; } }
 .pp-foot-brand, .pp-foot-links, .pp-foot-office { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
 .pp-foot-links { gap: 0; }
 .pp-foot-links b { margin-bottom: 4px; }
 .pp-foot-logo { display: flex; align-items: center; gap: 10px; font-weight: 900; font-size: 20px; }
 .pp-foot-logo svg { width: 28px; height: 28px; flex: none; }
-.pp-foot-tag { color: var(--frame-ink); font-size: 15px; }
+html:not(.dark) .pp-foot-logo svg { stroke: var(--accent); }
+.pp-foot-tag { color: var(--fk-soft); font-size: 15px; }
 .pp-foot-badge { align-self: flex-start; cursor: default; white-space: normal; }
-.pp-foot b { color: #FFB38A; font-size: 14px; }
-.pp-foot-links a, .pp-foot-links button { display: inline-flex; align-items: center; min-height: 44px; align-self: flex-start; color: var(--frame-ink); text-decoration: none; font: inherit; font-size: 15px; background: none; border: 0; padding: 0; cursor: pointer; }
-.pp-foot-links a:hover, .pp-foot-links button:hover { color: #FFB38A; text-decoration: underline; text-underline-offset: 4px; }
-.pp-foot-office { font-size: 15px; color: var(--frame-ink); line-height: 1.8; }
-.pp-foot-office a { color: #FFFFFF; font-weight: 700; display: inline-flex; min-height: 44px; align-items: center; }
+.pp-foot b { color: var(--fk-hi); font-size: 14px; }
+.pp-foot-links a, .pp-foot-links button { display: inline-flex; align-items: center; min-height: 44px; align-self: flex-start; color: var(--fk-soft); text-decoration: none; font: inherit; font-size: 15px; background: none; border: 0; padding: 0; cursor: pointer; }
+.pp-foot-links a:hover, .pp-foot-links button:hover { color: var(--fk-hi); text-decoration: underline; text-underline-offset: 4px; }
+.pp-foot-office { font-size: 15px; color: var(--fk-soft); line-height: 1.8; }
+.pp-foot-office a { color: var(--fk-ink); font-weight: 700; display: inline-flex; min-height: 44px; align-items: center; }
 .pp-foot-top a { width: 52px; height: 52px; border-radius: 999px; background: var(--frame2); display: grid; place-items: center; color: #FFFFFF; }
 .pp-foot-top svg { width: 22px; height: 22px; }
-.pp-foot-bottom { max-width: 1240px; margin: 0 auto; padding: 16px 16px 8px; border-top: 1px solid var(--frame-line); display: flex; justify-content: space-between; gap: 16px; flex-wrap: wrap; font-size: 14px; color: var(--frame-ink); }
+.pp-foot-word::before { content: attr(title); }   /* drawn text, not page text: axe and screen readers see an empty decoration; the brand name comes from footer.brand via the title attribute */
+.pp-foot-word { max-width: 1240px; margin: 8px auto 12px; padding: 0 16px; overflow: hidden; white-space: nowrap; text-align: center; font-weight: 900; line-height: 1.15;
+  font-size: clamp(36px, 8vw, 120px); color: var(--fk-ink); opacity: .07; user-select: none; pointer-events: none; }
+.pp-foot-bottom { max-width: 1240px; margin: 0 auto; padding: 16px 16px 8px; border-top: 1px solid var(--fk-line); display: flex; justify-content: space-between; gap: 16px; flex-wrap: wrap; font-size: 14px; color: var(--fk-soft); }
 @media (min-width: 1024px) { .pp-foot { padding-bottom: 24px; } }
 
 /* ---------- AI troubleshooter head ---------- */
-.pp-ai { padding-top: 72px; padding-bottom: 40px; scroll-margin-top: 72px; }
+.pp-ai { padding-top: 72px; padding-bottom: 40px; scroll-margin-top: 8px; }
 .pp-ai-head { text-align: center; display: flex; flex-direction: column; align-items: center; gap: 10px; margin-bottom: 28px; }
 .pp-ai-head .pp-sec-lead { max-width: 640px; }
 /* W2 task 9 (spec 4, Direction D): pill tabs, 24 px cards on the edge line, no card shadows, 44 px actions, field edges at 3:1 */
@@ -699,8 +780,8 @@ html.dark [aria-invalid="true"] { border-color: #fb7185 !important; }
 #aiSaveBtn:disabled { opacity: .5; cursor: not-allowed; }
 .pp-foot-who { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; }
 .pp-foot-legal { display: flex; flex-wrap: wrap; gap: 4px 16px; }
-.pp-foot-legal a, .pp-foot-legal button { display: inline-flex; align-items: center; min-height: 44px; color: var(--frame-ink); text-decoration: none; font: inherit; font-size: 14px; background: none; border: 0; padding: 0; cursor: pointer; }
-.pp-foot-legal a:hover, .pp-foot-legal button:hover { color: #FFB38A; text-decoration: underline; text-underline-offset: 4px; }
+.pp-foot-legal a, .pp-foot-legal button { display: inline-flex; align-items: center; min-height: 44px; color: var(--fk-soft); text-decoration: none; font: inherit; font-size: 14px; background: none; border: 0; padding: 0; cursor: pointer; }
+.pp-foot-legal a:hover, .pp-foot-legal button:hover { color: var(--fk-hi); text-decoration: underline; text-underline-offset: 4px; }
 .pp-legal-line a { color: var(--accent); font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
 
 .pp-legal-box { position: relative; width: 100%; max-width: 720px; max-height: calc(100vh - 32px); display: flex; flex-direction: column; gap: 14px;
@@ -792,7 +873,6 @@ html.dark .pp-calc output[data-state="error"] { color: #FDA29B; }
   .pp-menu-btn { margin-inline-start: 2px; }   /* ☰ keeps >= 8 px from its neighbour */
 }
 @media (max-width: 359px) {
-  .pp-hdr-bar > #langToggleBtn { display: none; }
   .pp-menu-top { flex-direction: column; }
   .pp-menu-top #mobileLangBtn, .pp-menu-top #mobileThemeBtn { display: block; width: 100%; }
 }
@@ -840,3 +920,70 @@ html[dir="ltr"] [data-arrow] { transform: scaleX(-1); }
 @media (min-width: 640px) { #aiFloatingLauncher { inset-inline-start: 1.5rem; } }
 /* numbers and prices are isolated runs: a sign, a Latin unit or a bracket next to them cannot reorder them */
 .pp-price-table td, .pp-price, .pp-off, .pp-pack b, .pp-plan li, #creditCalcOut, .pp-meter-val { unicode-bidi: isolate; }
+
+/* ---------- V3 phase 1: fixed glass header ----------
+   data-hdr="top" (scrollY <= 40): no background, the hero shows through. data-hdr="glass": see-through with blur (--glass-a is
+   the share of colour kept, .2; text sits on pill backings --pill). Hover, keyboard focus and an
+   open phone menu make the bar solid. Without backdrop-filter, with reduced transparency or on html.no-blur it is solid too. */
+html { scroll-padding-top: var(--hdr-h); }
+@media (max-width: 900px) { :root { --hdr-h: 63px; } }
+.pp-hdr { background: transparent; transition: background-color .2s, box-shadow .2s; }
+.pp-hdr[data-hdr="glass"] { background: var(--glass); -webkit-backdrop-filter: blur(24px) saturate(1.5); backdrop-filter: blur(24px) saturate(1.5); box-shadow: 0 1px 0 var(--line), 0 10px 30px -22px rgba(11,20,36,.5); }
+.pp-hdr[data-hdr="glass"]:hover, .pp-hdr[data-hdr="glass"]:has(:focus-visible), .pp-hdr:has(#mobileMenuBtn[aria-expanded="true"]) { background: var(--glass-solid); }   /* the blur stays: dropping it at once showed the page sharp through the bar while the background faded in (owner bug 2026-11-18) */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) { .pp-hdr[data-hdr="glass"] { background: var(--glass-solid); } }
+@media (prefers-reduced-transparency: reduce) { .pp-hdr[data-hdr="glass"] { background: var(--glass-solid); -webkit-backdrop-filter: none; backdrop-filter: none; } }
+html.no-blur .pp-hdr[data-hdr="glass"] { background: var(--glass-solid); -webkit-backdrop-filter: none; backdrop-filter: none; }
+/* text and controls follow the page theme now that the bar is not navy any more */
+.pp-hdr .pp-logo, .pp-hdr .pp-logo:hover, .pp-hdr .pp-nav a, .pp-hdr .pp-hdr-link, .pp-hdr .pp-iconbtn, .pp-hdr .pp-langbtn { color: var(--ink); }
+.pp-hdr .pp-logo svg { stroke: var(--accent); }
+.pp-hdr .pp-nav a:hover, .pp-hdr .pp-hdr-link:hover, .pp-hdr .pp-iconbtn:hover, .pp-hdr .pp-langbtn:hover:not(:disabled) { color: var(--ink); }
+.pp-hdr .pp-iconbtn:hover, .pp-hdr .pp-langbtn:hover:not(:disabled) { background: var(--blue2); }
+.pp-hdr .pp-langbtn { border-color: var(--outline); }
+.pp-hdr .pp-badge { background: var(--surface); border-color: var(--outline); color: var(--muted); }
+.pp-hdr .pp-badge[data-state="online"] { color: var(--green-ink); }
+.pp-hdr .pp-badge[data-state="offline"] { color: #B42318; }
+html.dark .pp-hdr .pp-badge { background: var(--frame2); border-color: var(--frame-line); color: #C9D4E6; }
+html.dark .pp-hdr .pp-badge[data-state="online"] { color: #7FE7B5; }
+html.dark .pp-hdr .pp-badge[data-state="offline"] { color: #FFB4A8; }
+.pp-hdr .pp-menu-btn { background: var(--blue2); color: var(--ink); }
+html.dark .pp-hdr .pp-menu-btn { background: var(--frame2); }
+.pp-hdr .pp-menu { background: var(--glass-solid); max-height: calc(100vh - var(--hdr-h)); max-height: calc(100dvh - var(--hdr-h)); }
+.pp-hdr .pp-menu-link { color: var(--ink); border-bottom-color: var(--line); }
+.pp-hdr .pp-menu-link:hover { color: var(--accent); }
+.pp-hdr .pp-menu-foot, .pp-hdr .pp-menu-name { color: var(--muted); }
+.pp-hdr .pp-theme-text { color: var(--ink); border-color: var(--outline); }
+/* pill navigation, backings and the grouped control (spec 7.1) */
+.pp-hdr .pp-logo { background: var(--pill); border-radius: 999px; padding: 0 14px; }
+.pp-hdr .pp-nav { background: var(--pill); border-radius: 999px; padding: 2px; gap: 2px; box-shadow: inset 0 0 0 1px var(--line); }
+.pp-hdr .pp-nav a { border: 0; border-radius: 999px; padding: 0 14px; }
+.pp-hdr .pp-nav a:hover { background: var(--blue2); }
+.pp-hdr .pp-nav a[aria-current="true"] { background: var(--blue); }
+html.dark .pp-hdr .pp-nav a:hover { background: var(--frame2); }
+html.dark .pp-hdr .pp-nav a[aria-current="true"] { background: var(--frame-line); }
+.pp-hdr .pp-badge, html.dark .pp-hdr .pp-badge { background: var(--pill); }
+.pp-hdr-group { display: inline-flex; align-items: center; padding: 1px; border-radius: 999px; background: var(--pill); border: 1px solid var(--outline); flex: none; }
+.pp-hdr-group .pp-hdr-link, .pp-hdr-group .pp-iconbtn, .pp-hdr-group .pp-langbtn { min-width: 44px; min-height: 44px; border: 0; border-radius: 999px; padding: 0; justify-content: center; }
+.pp-hdr-group .pp-langbtn { display: inline-flex; align-items: center; }
+.pp-hdr-group .pp-hdr-label { display: none; }
+.pp-hdr-group .pp-hdr-link:hover { background: var(--blue2); }
+html.dark .pp-hdr-group .pp-hdr-link:hover { background: var(--frame2); }
+.pp-hdr #loginBtn, .pp-hdr .pp-hdr-link[data-feature="credits"] { background: var(--pill); border-radius: 999px; padding: 0 14px; box-shadow: inset 0 0 0 1px var(--line); }
+@media (max-width: 900px) {
+  .pp-hdr-group { display: contents; }
+  .pp-hdr #langToggleBtn { background: var(--pill); }
+  .pp-hdr .pp-logo { padding: 0 6px; }
+  .pp-hdr-bar { padding-inline: 8px; gap: 5px; }
+  .pp-hdr .pp-menu-btn { margin-inline-start: 3px; }   /* gap 5 + 3 = the 8 px the burger keeps from its neighbour */
+}
+@media (max-width: 374px) { .pp-hdr .pp-logo { padding: 0 2px; } }
+@media (max-width: 359px) { .pp-hdr #langToggleBtn { display: none; } }
+@media (min-width: 901px) and (max-width: 1180px) { .pp-hdr .pp-nav a { padding: 0 9px; font-size: 13px; } .pp-hdr .pp-logo { padding: 0 8px; } }
+@media (min-width: 901px) and (max-width: 1000px) { .pp-hdr .pp-nav a { padding: 0 5px; } .pp-hdr-bar { gap: 6px; } .pp-hdr .pp-logo { padding: 0; } }
+@media (min-width: 1181px) { .pp-hdr .pp-nav a { padding: 0 10px; } .pp-hdr .pp-logo { padding: 0 10px; } }
+@media (min-width: 1261px) { .pp-hdr .pp-hdr-bar { gap: 12px; } }
+/* English words are longer: tighter pills */
+@media (min-width: 901px) { html[lang="en"] .pp-hdr .pp-nav a { padding: 0 6px; } html[lang="en"] .pp-hdr .pp-logo { padding: 0 6px; } }
+@media (min-width: 901px) and (max-width: 1180px) { html[lang="en"] .pp-hdr .pp-nav a { padding: 0 4px; font-size: 12.5px; } html[lang="en"] .pp-hdr .pp-logo { padding: 0; } html[lang="en"] .pp-hdr-bar { gap: 6px; } }
+@media (min-width: 1181px) { html[lang="en"] .pp-hdr-bar { gap: 8px; } }
+/* the in-flow language notice sits under the fixed bar */
+.pp-i18n-notice { position: relative; z-index: 1; margin-top: var(--hdr-h); margin-bottom: calc(-1 * var(--hdr-h)); }   /* it clears the fixed header itself, so the hero (which clears it too) moves up under it: no doubled gap */
