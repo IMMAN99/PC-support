@@ -3372,6 +3372,9 @@ async def main():
             await pw.focus("#bookingStep1 button[data-onclick='bookingStep1Next()']"); await pw.keyboard.press("Enter")
             await pw.wait_for_timeout(100)
             out["step2"] = await pw.evaluate(FOCUS_H3, "#bookingStep2")
+            # late in a month only a few bookable days remain (2 on 27 Aban): check the grid in the next month then, as a visitor would
+            if await pw.evaluate("document.querySelectorAll('#calDaysGrid button').length") < 4:
+                await pw.click("#calNextMonthBtn"); await pw.wait_for_timeout(100)
             await pw.focus("#calDaysGrid button >> nth=0"); await pw.keyboard.press("Enter")
             await pw.wait_for_timeout(100)
             out["day"] = await pw.evaluate("""() => { const a = document.activeElement, all = [...document.querySelectorAll('#calDaysGrid button')];
