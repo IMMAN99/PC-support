@@ -406,3 +406,15 @@ main.read { max-width: 760px; }   /* long policy text: a readable line length */
 .cr-list li > p { margin: 4px 0 0; }
 .cr-list li > button { margin-top: 8px; }
 [tabindex="-1"]:focus { outline: none; }   /* headings and main that get focus on route change: no ring on a non-interactive element */
+
+/* ---------- V3 phase 3: shell ---------- */
+/* (rules for this part go here) */
+/* ---------- end V3 phase 3: shell ---------- */
+
+/* ---------- V3 phase 3: admin ---------- */
+/* (rules for this part go here) */
+/* ---------- end V3 phase 3: admin ---------- */
+
+/* ---------- V3 phase 3: tech-customer ---------- */
+/* (rules for this part go here) */
+/* ---------- end V3 phase 3: tech-customer ---------- */
