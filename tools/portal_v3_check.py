@@ -227,7 +227,27 @@ def shell_fit_900_1100(portal):
     return result("shell_fit_900_1100", c)
 
 
-P3_SHELL += [shell_admin_1440, shell_tech_1440, tech_pending_shell, shell_customer_1440, shell_phone_390, shell_glass, shell_foot,
+def shell_phone_fit(portal):
+    c = {}
+    saved = dict(ME)
+    long_name = "محمدحسین عبدالرحمانی " * 3
+    for k in ("admin", "technician", "technician_pending", "customer"):
+        ME[k] = {**saved[k], "name": long_name[:60]}
+    try:
+        for role, path in (("admin", "/admin"), ("technician", "/technician"), ("technician_pending", "/apply"), ("customer", "/customer"), (None, "/customer/signin")):
+            for w in (320, 360, 390):
+                ctx, page = portal.page_for(role, width=w, height=700, path=path, fixtures=SHELL_PENDING if role == "technician_pending" else None)
+                r = page.evaluate("""() => ({over: document.documentElement.scrollWidth - innerWidth,
+                  out: [...document.querySelectorAll('header.topbar a, header.topbar button, header.topbar .who')].filter(e => e.getClientRects().length && !e.closest('#adminMenu'))
+                    .map(e => [e.className || e.tagName, e.getBoundingClientRect()]).filter(([, b]) => b.left < -0.5 || b.right > innerWidth + 0.5).map(([n]) => n)})""")
+                c[f"{role}_{w}"] = ("pass", "") if r["over"] <= 1 and not r["out"] else ("fail", f"overflow {r['over']}px, outside: {r['out']}")
+                ctx.close()
+    finally:
+        ME.update(saved)
+    return result("shell_phone_fit", c)
+
+
+P3_SHELL += [shell_phone_fit, shell_admin_1440, shell_tech_1440, tech_pending_shell, shell_customer_1440, shell_phone_390, shell_glass, shell_foot,
              portal_bg_contrast, shell_keyboard, shell_fit_900_1100]
 
 # ---------- end V3 phase 3: shell ----------

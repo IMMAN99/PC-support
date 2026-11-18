@@ -157,6 +157,7 @@ export function TopBar() {
       </div>
       {menu && open && <button type="button" className="menu-backdrop" aria-label="بستن منو" tabIndex={-1} onClick={() => setOpen(false)} />}
       {menu && <nav id="adminMenu" className="topbar-menu" aria-label={admin ? "منوی مدیر" : "منو"} hidden={!open}>
+        {me && <div className="menu-who" data-name={me.name} aria-hidden="true" />}
         {groups ? groups.map(([name, items]) => <div key={name} role="group" aria-label={name}><div className="menu-group" aria-hidden="true">{name}</div>{items.map(link)}</div>) : links}
         <button type="button" className="menu-out" onClick={() => void out()}>خروج</button>
       </nav>}

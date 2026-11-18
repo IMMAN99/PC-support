@@ -81,8 +81,7 @@ a { color: var(--accent); }
 .pill-online[data-n="0"]::before { background: #9AA6BC; }
 .topbar .hdr-cta { min-height: 44px; padding: 0 18px; font-size: 14px; }
 @media (max-width: 1099px) { .pill-online { display: none; } }
-@media (max-width: 1599px) { .topbar.many .brand .muted { display: none; } .topbar .btn-ghost { white-space: nowrap; flex: none; } }
-@media (max-width: 1299px) { .topbar.many .desk { display: none !important; } .topbar.many .menu-btn { display: inline-flex; } }
+@media (max-width: 1599px) { .topbar .btn-ghost { white-space: nowrap; flex: none; } }
 @media (max-width: 560px) { .topbar .hdr-cta { display: none; } }
 .topbar-menu[hidden] { display: none; }
 .topbar-menu a, .topbar-menu button { display: flex; align-items: center; min-height: 48px; width: 100%; padding: 0 4px; color: #fff; text-decoration: none;
@@ -93,7 +92,6 @@ a { color: var(--accent); }
 }
 @media (min-width: 900px) { .topbar-menu, .menu-backdrop { display: none !important; }
 }
-@media (min-width: 900px) and (max-width: 1299px) { .topbar.many .topbar-menu:not([hidden]) { display: flex !important; } .topbar.many .menu-backdrop { display: block !important; } }
 @media (max-width: 420px) { .brand .muted { display: none; } }
 
 /* ---------- page ---------- */
@@ -437,6 +435,12 @@ main.read { max-width: 760px; }   /* long policy text: a readable line length */
 .pill-online { background: var(--card); border-color: var(--line); color: var(--ink); }
 .menu-backdrop { position: absolute; top: 0; inset-inline: 0; bottom: auto; height: 100vh; }   /* the header's backdrop-filter makes it the containing block, so fixed would only cover the bar */
 .pv-side { display: none; }
+.menu-who { display: none; }
+@media (max-width: 559px) {
+  .topbar .who { display: none; }   /* too wide for a phone bar; the name shows at the top of the menu drawer */
+  .menu-who { display: block; margin: 10px 4px 0; font-size: 13px; color: var(--frame-ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .menu-who::before { content: attr(data-name); }
+}
 .pv-foot { padding: 20px 16px 28px; text-align: center; font-size: 13px; color: var(--soft); }
 @media (min-width: 900px) {
   .pv-shell.has-side { grid-template-columns: 248px minmax(0, 1fr); }
