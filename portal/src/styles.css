@@ -9,7 +9,7 @@
   --field: #7A879E; --shadow: rgba(19,33,60,.35);
   --blue-bg: #E2ECFB; --blue-ink: #1D4ED8; --amber-bg: #FEF3C7; --amber-ink: #92400E; --purple-bg: #EDE7FB; --purple-ink: #5B21B6;
   --glow-a: rgba(255,107,44,.12); --glow-b: rgba(37,99,235,.16); --hero-top: #FFFFFF; --hero-bot: #F5F8FC; --glass-hdr: rgba(255,255,255,.72);   /* glows and hero wash: same values as assets/site.css */
-  --solid-bad: #B91C1C; --r-card: 24px; --r-pill: 999px; --sh-card: 0 18px 40px -26px var(--shadow); --on: #1FA463; --off: var(--field);   /* off switch ≥ 3:1 */
+  --ring: var(--ink); --solid-bad: #B91C1C; --r-card: 24px; --r-pill: 999px; --sh-card: 0 18px 40px -26px var(--shadow); --on: #1FA463; --off: var(--field);   /* off switch ≥ 3:1 */
   color-scheme: light;
 }
 :root[data-theme="dark"] {
@@ -48,7 +48,8 @@ a { color: var(--accent); }
 /* PUI-01: ss01 draws 0-9 as Persian shapes. UI numbers rely on it; codes, Latin strings and what people type must keep Latin digits
    (Persian digits typed as Persian characters are unaffected). */
 .mono, [dir=ltr], [lang=en], input, textarea, .user-text { font-feature-settings: normal; }
-:focus-visible { outline: 3px solid var(--orange); outline-offset: 2px; }
+:focus-visible { outline: 3px solid var(--ring); outline-offset: 2px; }   /* ≥ 3:1 on glass and cards in both themes (orange measured 1.6:1 over the dark theme's orange glow) */
+.topbar-menu :focus-visible, .pv-active :focus-visible, .strip :focus-visible { outline-color: var(--orange); }   /* the navy surfaces keep the orange ring */
 
 /* ---------- top bar ---------- */
 .topbar { position: sticky; top: 0; z-index: 20; display: flex; align-items: center; gap: 16px; padding: 8px 16px; min-height: 60px;
@@ -360,7 +361,7 @@ details.step > summary:focus-visible { outline: 2px solid var(--accent); outline
 .req-title a { color: var(--ink); text-decoration: none; }
 .req-title a::after { content: ""; position: absolute; inset: 0; border-radius: var(--r-card); }   /* the whole card is the link */
 .req-title a:focus-visible { outline: none; }
-.req-title a:focus-visible::after { outline: 3px solid var(--orange); outline-offset: 2px; }
+.req-title a:focus-visible::after { outline: 3px solid var(--ring); outline-offset: 2px; }
 .req-card:hover { border-color: var(--orange); }
 .req-next { margin-top: 8px !important; font-size: 14px; }
 .req-card.needs-reply { border: 2px solid var(--amber-ink); background: var(--amber-bg); }
@@ -385,9 +386,9 @@ details.step > summary:focus-visible { outline: 2px solid var(--accent); outline
 
 /* ---------- entry pages (DES-24, DES-25, DES-26) ---------- */
 main.entry { max-width: 1080px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; padding-top: 28px; }
-.entry-side { padding: 22px 24px; border-radius: var(--r-card); background: var(--frame); color: #fff; border: 1px solid var(--frame-line); }
-.entry-side h1 { margin: 0 0 6px; font-size: 22px; color: #fff; }
-.entry-side .lead { color: var(--frame-ink); margin: 0; }
+.entry-side { padding: 22px 24px; border-radius: var(--r-card); background: color-mix(in srgb, var(--bg) 60%, transparent); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); color: var(--ink); border: 1px solid var(--line); }   /* V3 phase 3: glass like the site's panels, not a navy box */
+.entry-side h1 { margin: 0 0 6px; font-size: 22px; color: var(--ink); }
+.entry-side .lead { color: var(--muted); margin: 0; }
 .entry-points, .entry-back { display: none; }
 .entry-main { min-width: 0; }
 .entry-main > .card:first-child { margin-top: 0; }
@@ -403,9 +404,9 @@ main.entry { max-width: 1080px; display: grid; grid-template-columns: minmax(0, 
   .entry-side { padding: 36px 36px; min-height: 380px; }
   .entry-side h1 { font-size: 30px; }
   .entry-points { display: flex; flex-direction: column; gap: 14px; margin: 26px 0 0; padding: 0; list-style: none; }
-  .entry-points li { display: flex; gap: 12px; align-items: flex-start; color: var(--frame-ink); }
-  .entry-points .ic { width: 28px; height: 28px; padding: 5px; border-radius: 10px; background: var(--frame2); color: #FFB38A; }
-  .entry-back { display: inline-block; margin-top: 26px; color: #FFB38A; font-weight: 800; }
+  .entry-points li { display: flex; gap: 12px; align-items: flex-start; color: var(--muted); }
+  .entry-points .ic { width: 28px; height: 28px; padding: 5px; border-radius: 10px; background: var(--peach); color: var(--peach-ink); }
+  .entry-back { display: inline-block; margin-top: 26px; color: var(--accent); font-weight: 800; }
 }
 main.read { max-width: 760px; }   /* long policy text: a readable line length */
 .bad-text { color: var(--bad); }
@@ -439,7 +440,6 @@ main.read { max-width: 760px; }   /* long policy text: a readable line length */
 @media (max-width: 559px) {
   .topbar .who { display: none; }   /* too wide for a phone bar; the name shows at the top of the menu drawer */
   .menu-who { display: block; margin: 10px 4px 0; font-size: 13px; color: var(--frame-ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .menu-who::before { content: attr(data-name); }
 }
 .pv-foot { padding: 20px 16px 28px; text-align: center; font-size: 13px; color: var(--soft); }
 @media (min-width: 900px) {
@@ -518,7 +518,6 @@ main.wide > .filters { padding: 8px 10px; background: var(--card); border: 1px s
 .pv-q td .q-desc { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .pv-q .q-claim { white-space: nowrap; }
 @media (max-width: 899px) {
-  .pv-q td[data-label]::before { content: attr(data-label) ": "; color: var(--soft); font-size: 13px; font-weight: 700; }
   .pv-q td.pv-q-problem { max-width: none; }
   .pv-q .q-claim { width: 100%; margin-top: 6px; }
 }

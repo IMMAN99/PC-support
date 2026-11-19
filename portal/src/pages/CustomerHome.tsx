@@ -53,7 +53,7 @@ export function CustomerHome() {
       {waiting > 0 && <p className="lead pv-summary">{waiting === 1 ? "یک درخواست منتظر جواب توست." : `${faDigits(waiting)} درخواست منتظر جواب توست.`}</p>}
       <ErrorNote error={error} />
       {rows && rows.length > 0 && <div className="pv-chips" role="group" aria-label="وضعیت">
-        {CHIPS.map(([k, label]) => <button key={k} type="button" aria-pressed={chip === k} onClick={() => setChip(k)}>{label} <span className="pv-chip-n">{faDigits(count(k))}</span></button>)}
+        {CHIPS.map(([k, label]) => <button key={k} type="button" aria-pressed={chip === k} disabled={k !== "all" && count(k) === 0} onClick={() => setChip(k)}>{label} <span className="pv-chip-n">{faDigits(count(k))}</span></button>)}
       </div>}
       {rows && rows.length > 0 && box}
       {empty && <Welcome />}

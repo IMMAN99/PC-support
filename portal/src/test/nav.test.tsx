@@ -29,7 +29,7 @@ describe("homeFor", () => {
 describe("TopBar", () => {
   it("shows the name and the full menu for an approved technician", async () => {
     renderBar({});
-    expect(await screen.findByText("سارا محمدی")).toHaveClass("top-name");
+    expect((await screen.findAllByText("سارا محمدی")).some((e) => e.classList.contains("top-name"))).toBe(true);
     expect(document.querySelector(".brand")!.textContent).toMatch(/پشتیبان پی‌سی/);
     expect(document.querySelector(".who")!.textContent).toMatch(/پرتال\s*·\s*سارا محمدی/);
     expect(menuTexts()).toEqual(["صف درخواست‌ها", "مرخصی", "اطلاعات من", "وضعیت همکاری", "خروج"]);
@@ -38,7 +38,7 @@ describe("TopBar", () => {
 
   it("gives a pending technician only the application and the account page", async () => {
     renderBar({ applicationStatus: "submitted" });
-    await screen.findByText("سارا محمدی");
+    await screen.findAllByText("سارا محمدی");
     expect(menuTexts()).toEqual(["درخواست همکاری", "اطلاعات من", "خروج"]);
     expect(screen.queryByText("مرخصی")).toBeNull();
     expect(TECH_LINKS_PENDING).toHaveLength(2);
@@ -46,7 +46,7 @@ describe("TopBar", () => {
 
   it("adds change requests, leave and account to the admin menu", async () => {
     renderBar({ role: "admin", name: "مدیر", twoFactorEnabled: true, applicationStatus: null });
-    expect(await screen.findByText("مدیر")).toBeInTheDocument();
+    expect((await screen.findAllByText("مدیر")).length).toBeGreaterThan(0);
     const nav = within(document.querySelector(".pv-side nav") as HTMLElement);
     for (const t of ["درخواست‌های اصلاح", "مرخصی‌ها", "اطلاعات من"]) expect(nav.getByText(t)).toBeInTheDocument();
     expect(ADMIN_LINKS.map((l) => l[1])).toEqual(expect.arrayContaining(["درخواست‌های اصلاح", "مرخصی‌ها", "اطلاعات من"]));

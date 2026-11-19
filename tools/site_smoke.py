@@ -6439,8 +6439,8 @@ def v3_check_faq_phone(ctx):
         page.evaluate("""() => { const l = document.getElementById('faqList').getBoundingClientRect(); window.scrollTo({top: scrollY + l.top + l.height / 2 - 400, behavior: 'instant'}); }""")
         page.wait_for_timeout(200)
         s = page.evaluate("""() => { const f = document.getElementById('faqFilters'), h = document.getElementById('mainHeader').getBoundingClientRect(),
-          bg = getComputedStyle(f).backgroundColor.match(/[\\d.]+/g).map(Number); return {ft: f.getBoundingClientRect().top, hb: h.bottom, a: bg.length > 3 ? bg[3] : 1}; }""")
-        checks["faq_sticky_under_header"] = ("pass" if s["hb"] - 1 <= s["ft"] <= s["hb"] + 4 and s["a"] == 1 else "fail", f"filters top {s['ft']:.1f}, header bottom {s['hb']:.1f}, alpha {s['a']}")
+          cs = getComputedStyle(f), bg = cs.backgroundColor.match(/[\\d.]+/g).map(Number); return {ft: f.getBoundingClientRect().top, hb: h.bottom, a: bg.length > 3 ? bg[3] : 1, blur: cs.backdropFilter}; }""")
+        checks["faq_sticky_under_header"] = ("pass" if s["hb"] - 1 <= s["ft"] <= s["hb"] + 4 and 0 < s["a"] < 1 and "blur" in s["blur"] else "fail", f"filters top {s['ft']:.1f}, header bottom {s['hb']:.1f}, alpha {s['a']} (glass: semi-transparent + blur), filter {s['blur']}")
         page.click("#faqFilters [data-cat='remote']"); page.wait_for_timeout(200)
         n = page.evaluate("[...document.querySelectorAll('#faqList .pp-faq-item')].filter(e => e.getBoundingClientRect().height > 0).length")
         checks["remote_filter_3"] = ("pass" if n == 3 else "fail", f"{n} visible")

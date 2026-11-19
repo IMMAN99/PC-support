@@ -108,7 +108,7 @@ export function TechnicianHome() {
                   {r.escalationNote && <p className="small q-note">ارجاع: <Highlight text={r.escalationNote} words={words} /></p>}
                   <p className="muted small q-meta"><Highlight text={[r.category, r.os, r.tool && REQUEST_TOOL[r.tool]].filter(Boolean).join(" · ")} words={words} /></p>
                 </td>
-                <td><button type="button" className="btn-primary q-claim" disabled={act.busy || !!q.mine} aria-describedby={q.mine ? "claim-why" : undefined} onClick={() => void claim(r.id)}>برداشتن</button></td>
+                <td data-label=""><button type="button" className="btn-primary q-claim" disabled={act.busy || !!q.mine} aria-describedby={q.mine ? "claim-why" : undefined} onClick={() => void claim(r.id)}>برداشتن</button></td>
               </tr>
             );
           })}</tbody>

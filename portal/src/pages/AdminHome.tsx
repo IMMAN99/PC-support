@@ -39,7 +39,9 @@ export function AdminHome() {
     alive.current = true;
     if (!asked.current) {
       asked.current = true;
-      api<Audit[]>("/api/admin/audit").then((r) => { if (alive.current && Array.isArray(r)) setAudit(r.slice(0, ROWS)); }).catch(() => {});
+      // The search endpoint (as the audit page) carries actorName; its own audit.viewed row is not an activity, so it is left out and a few extra rows are asked for.
+      api<{ items?: Audit[] }>("/api/admin/audit/search", { method: "POST", json: { limit: 20 } })
+        .then((r) => { if (alive.current && Array.isArray(r?.items)) setAudit(r.items.filter((a) => a.action !== "audit.viewed").slice(0, ROWS)); }).catch(() => {});
     }
     return () => { alive.current = false; };
   }, []);
@@ -61,9 +63,9 @@ export function AdminHome() {
         </Link>;
       })}</div>
       <div className="ov-grid">
-        <section className="card ov-block">
+        {items.length > 0 && <section className="card ov-block">
           <div className="ov-head"><h2>منتظر تو</h2><Link to="/admin/requests?status=new">همه ←</Link></div>
-          {items.length > 0 && <table className="cards-on-phone pv-table">
+          <table className="cards-on-phone pv-table">
             <thead><tr><th>نوع</th><th>نام</th><th>زمان</th><th>وضعیت</th><th></th></tr></thead>
             <tbody>{items.map((i) => <tr key={i.key}>
               <td data-label="نوع" className="nw">{i.type}</td>
@@ -72,15 +74,15 @@ export function AdminHome() {
               <td data-label="وضعیت" className="nw"><StatusBadge domain={i.domain} status={i.status} /></td>
               <td data-label=""><Link to={i.to}>{i.action}</Link></td>
             </tr>)}</tbody>
-          </table>}
-        </section>
-        <section className="card ov-block">
+          </table>
+        </section>}
+        {audit.length > 0 && <section className="card ov-block">
           <div className="ov-head"><h2>آخرین فعالیت‌ها</h2><Link to="/admin/audit">همه ←</Link></div>
-          {audit.length > 0 && <ul className="plain ov-feed">{audit.map((a) => <li key={a.id}>
+          <ul className="plain ov-feed">{audit.map((a) => <li key={a.id}>
             <span>{AUDIT_LABEL[a.action] ?? a.action}{a.actorName ? <span className="muted"> · {a.actorName}</span> : null}</span>
             <span className="muted small nw">{faRelative(a.createdAt)}</span>
-          </li>)}</ul>}
-        </section>
+          </li>)}</ul>
+        </section>}
       </div>
     </main>
   );

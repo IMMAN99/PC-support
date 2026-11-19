@@ -1025,7 +1025,7 @@ html.dark .pp-plan-tag { color: var(--on-ink); }   /* white on #FFB48F fails 4.5
   .pp-faq-side { display: contents; }
   .pp-faq-side > .pp-ask-card { order: 2; }
   .pp-faq-list { order: 1; }
-  .pp-faq-side > .pp-filters { position: sticky; top: var(--hdr-h); z-index: 5; background: var(--bg); padding-block: 8px; }
+  .pp-faq-side > .pp-filters { position: sticky; top: var(--hdr-h); z-index: 5; background: color-mix(in srgb, var(--bg) 72%, transparent); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); padding-block: 8px; }   /* glass, not a solid band over the glows */
   html:root .pp-faq-q:focus-visible:focus-visible:focus-visible { scroll-margin-top: 120px; }   /* a focused question lands under the sticky filters (two rows, ~110 px); selector outranks the global focus rule's scroll-margin */
   .pp-faq-q { scroll-margin-top: 120px; }
 }

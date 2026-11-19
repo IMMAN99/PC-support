@@ -147,6 +147,40 @@ def shell_phone_390(portal):
     return result("shell_phone_390", c)
 
 
+def shell_drawer_name(portal):
+    ctx, page = portal.page_for("admin", width=390, height=800, path="/admin")
+    page.click("button.menu-btn"); page.wait_for_timeout(200)
+    r = page.evaluate("""() => { const e = document.querySelector('.menu-who'); return e && {text: e.textContent.trim(), hidden: !!e.closest('[aria-hidden=true]'), before: getComputedStyle(e, '::before').content}; }""")
+    ctx.close()
+    ok = r and r["text"] == ME["admin"]["name"] and not r["hidden"] and r["before"] in ("none", "normal", '""')
+    return result("shell_drawer_name", {"name_is_a_real_text_node": ("pass", "") if ok else ("fail", str(r))})
+
+
+def shell_entry_glass(portal):
+    from PIL import Image
+    import io
+    c = {}
+    for theme in ("light", "dark"):
+        for width, path in ((1440, "/signin"), (390, "/customer/signin")):
+            ctx, page = portal.page_for(None, theme=theme, width=width, path=path)
+            b = page.evaluate("() => { const cs = getComputedStyle(document.querySelector('.entry-side')); return [cs.backgroundColor, cs.backdropFilter || cs.webkitBackdropFilter]; }")
+            els = page.evaluate("""() => [...document.querySelectorAll('.entry-side h1, .entry-side .lead, .entry-side li, .entry-side .entry-back')].filter(e => e.getClientRects().length)
+              .map((e, i) => { e.dataset.pvc = i; const r = e.getBoundingClientRect(); return {i, color: getComputedStyle(e).color, x: r.x, y: r.y + scrollY, w: r.width, h: r.height}; })""")
+            worst = 99.0
+            for e in els:
+                page.evaluate("i => { const e = document.querySelector(`[data-pvc='${i}']`); e.style.color = 'transparent'; e.querySelectorAll('.ic').forEach(x => x.style.visibility = 'hidden'); }", e["i"])
+                png = page.screenshot(full_page=True, clip={"x": max(e["x"], 0), "y": e["y"], "width": max(1, min(e["w"], 1400)), "height": max(1, e["h"])})
+                px = list(Image.open(io.BytesIO(png)).convert("RGB").get_flattened_data())[::5] or [(0, 0, 0)]
+                worst = min(worst, min(_ratio(_rgba(e["color"])[:3], p) for p in px))
+                page.evaluate("i => document.querySelector(`[data-pvc='${i}']`).style.color = ''", e["i"])
+            a = _rgba(b[0])
+            tag = f"{theme}_{width}"
+            c[tag + "_glass"] = ("pass", "") if a[3] < 0.9 and b[1] not in ("", "none") else ("fail", str(b))
+            c[tag + "_contrast"] = ("pass", f"{worst:.2f}") if els and worst >= 4.5 else ("fail", f"{len(els)} texts, worst {worst:.2f}")
+            ctx.close()
+    return result("shell_entry_glass", c)
+
+
 def shell_glass(portal):
     c = {}
     for theme in ("light", "dark"):
@@ -211,6 +245,38 @@ def shell_keyboard(portal):
     return result("shell_keyboard", c)
 
 
+def _ring_ratio(page, sel):
+    """Focus `sel` with the keyboard, then compare the ring colour with the pixels on both sides of it (worst ratio)."""
+    from PIL import Image
+    import io
+    page.keyboard.press("Tab")
+    page.evaluate("s => document.querySelector(s).focus()", sel)
+    page.wait_for_timeout(150)
+    f = page.evaluate("""s => { const e = document.querySelector(s); e.scrollIntoView({block: 'center'}); const cs = getComputedStyle(e), r = e.getBoundingClientRect();
+      return {style: cs.outlineStyle, w: parseFloat(cs.outlineWidth), off: parseFloat(cs.outlineOffset), color: cs.outlineColor, l: r.left, y: r.top + r.height / 2}; }""", sel)
+    if f["style"] == "none" or f["w"] < 2:
+        return 0.0
+    f = page.evaluate("""s => { const e = document.querySelector(s), r = e.getBoundingClientRect(), cs = getComputedStyle(e); return {l: r.left, y: r.top + r.height / 2, off: parseFloat(cs.outlineOffset), w: parseFloat(cs.outlineWidth), color: cs.outlineColor}; }""", sel)
+    img = Image.open(io.BytesIO(page.screenshot())).convert("RGB")
+    ring = _rgba(f["color"])[:3]
+    outer = f["l"] - f["off"] - f["w"] - 2     # just outside the ring (the element is on the left edge of nothing: use its left edge)
+    inner = f["l"] - f["off"] + 2              # just inside it (offset > 0 means the gap, still next to the ring)
+    px = [img.getpixel((int(max(0, min(img.width - 1, x))), int(f["y"]))) for x in (outer, inner)]
+    return min(_ratio(ring, p) for p in px)
+
+
+def shell_ring_contrast(portal):
+    c = {}
+    for theme in ("light", "dark"):
+        ctx, page = portal.page_for("admin", theme=theme, path="/admin")
+        for name, sel in (("header_button", "header.topbar button.btn-ghost"), ("side_link", ".pv-side nav a:not([aria-current])"),
+                          ("side_current", ".pv-side nav a[aria-current=page]"), ("page_card", "a.tile")):
+            r = _ring_ratio(page, sel)
+            c[f"{theme}_{name}"] = ("pass", f"{r:.2f}") if r >= 3 else ("fail", f"ring {r:.2f}:1 against its neighbours")
+        ctx.close()
+    return result("shell_ring_contrast", c)
+
+
 def shell_fit_900_1100(portal):
     c = {}
     old = ME["admin"]
@@ -247,8 +313,8 @@ def shell_phone_fit(portal):
     return result("shell_phone_fit", c)
 
 
-P3_SHELL += [shell_phone_fit, shell_admin_1440, shell_tech_1440, tech_pending_shell, shell_customer_1440, shell_phone_390, shell_glass, shell_foot,
-             portal_bg_contrast, shell_keyboard, shell_fit_900_1100]
+P3_SHELL += [shell_phone_fit, shell_admin_1440, shell_tech_1440, tech_pending_shell, shell_customer_1440, shell_phone_390, shell_drawer_name, shell_entry_glass, shell_glass, shell_foot,
+             portal_bg_contrast, shell_keyboard, shell_ring_contrast, shell_fit_900_1100]
 
 # ---------- end V3 phase 3: shell ----------
 
@@ -268,6 +334,9 @@ _CRS = [{"id": f"cr{i}", "subject": "name", "note": "x", "newName": "نام", "h
 _LV = [{"id": f"lv{i}", "startsAt": _iso(25 + i), "hours": 3, "reason": "سفر", "status": "pending", "decisionReason": None, "createdAt": _iso(8 + 6 * i), "endRequestedAt": None,
         "endRequestReason": None, "endDecision": None, "endDecisionReason": None, "endedAt": None, "technician": {"id": "t", "name": f"تکنسین {i}"}, "overlaps": []} for i in range(2)]
 _AUDIT = [{"id": f"au{i}", "action": "request.created", "actorId": None, "target": f"t{i}", "details": {}, "ip": "1.1.1.1", "createdAt": _iso(18, 20 - i)} for i in range(10)]
+# The real POST rows: actorName set (null for a deleted actor); the first two are the self-written audit.viewed rows, which the feed must hide.
+_FEED = [{**a, "action": "audit.viewed", "actorName": "مدیر نمونه", "actorRole": "admin"} for a in _AUDIT[:2]] + \
+        [{**a, "actorName": "رضا کریمی" if i % 3 == 0 else None, "actorRole": "technician" if i % 3 == 0 else None} for i, a in enumerate(_AUDIT)]
 _SEARCH = lambda items: {"items": items, "nextCursor": None, "total": len(items), "mode": "exact"}
 FX_ADMIN = {
     "/api/admin/applications/search": _SEARCH(_APPS),
@@ -276,7 +345,7 @@ FX_ADMIN = {
     "/api/admin/requests": _REQS,
     "/api/admin/change-requests": _CRS,
     "/api/admin/leave": _LV,
-    "/api/admin/audit/search": _SEARCH([{**a, "actorName": None, "actorRole": None} for a in _AUDIT[:3]]),
+    "/api/admin/audit/search": _SEARCH(_FEED),
     "/api/admin/audit": _AUDIT,
     "/api/admin/admins": [{"id": "a1", "name": "مدیر نمونه", "email": "admin@example.test", "twoFactorEnabled": True, "banned": False, "createdAt": _iso(1)},
                           {"id": "a2", "name": "مدیر دوم", "email": "b@example.test", "twoFactorEnabled": False, "banned": False, "createdAt": _iso(2)}],
@@ -313,13 +382,15 @@ def _overview(portal, width, theme="light"):
         c["«منتظر تو» is a table.pv-table"] = ("pass" if blk.locator("table.pv-table").count() == 1 else "fail", "")
         act = page.locator("section", has=page.get_by_role("heading", name="آخرین فعالیت‌ها"))
         n_act = act.locator("li").count()
-        c["«آخرین فعالیت‌ها» ≤ 8 entries with audit wording"] = ("pass" if 1 <= n_act <= 8 and "درخواست مشتری ثبت شد" in act.inner_text() else "fail", n_act)
+        c["«آخرین فعالیت‌ها» 8 entries with audit wording, actor name shown, no «دیده شد» rows"] = ("pass" if n_act == 8 and "درخواست مشتری ثبت شد" in act.inner_text()
+            and "رضا کریمی" in act.inner_text() and "گزارش فعالیت دیده شد" not in act.inner_text() else "fail", (n_act, act.inner_text()[:80]))
         c["«همه ←» links in both blocks"] = ("pass" if blk.get_by_role("link", name="همه ←").count() == 1 and act.get_by_role("link", name="همه ←").get_attribute("href") == "/admin/audit" else "fail", "")
         calls = [x for x in page.api_calls if x.startswith("GET /api/admin") or x.startswith("POST /api/admin")]
-        audit = [x for x in calls if x.startswith("GET /api/admin/audit")]
+        audit = [x for x in calls if x.startswith("POST /api/admin/audit/search")]
+        old_get = [x for x in calls if x.startswith("GET /api/admin/audit")]
         queues = {q: sum(x.startswith("GET " + q) for x in calls) for q in ("/api/admin/applications?status=needs_action", "/api/admin/requests?status=new", "/api/admin/change-requests", "/api/admin/leave")}
-        extra = [x for x in calls if not x.startswith("GET /api/admin/audit") and not any(x.startswith("GET " + q) for q in queues)]
-        c["API calls: same four queues (App bar + page) plus /api/admin/audit once"] = ("pass" if len(audit) == 1 and all(1 <= v <= 4 for v in queues.values()) and not extra else "fail", (audit, queues, extra))
+        extra = [x for x in calls if not x.startswith("POST /api/admin/audit/search") and not any(x.startswith("GET " + q) for q in queues)]
+        c["API calls: same four queues (App bar + page) plus one POST /api/admin/audit/search, no GET /api/admin/audit"] = ("pass" if len(audit) == 1 and not old_get and all(1 <= v <= 4 for v in queues.values()) and not extra else "fail", (audit, old_get, queues, extra))
         c["no page-level horizontal scroll"] = ("pass" if _no_hscroll(page) else "fail", "")
         if width < 900:
             d = rows.first.evaluate("e => getComputedStyle(e).display")
@@ -335,6 +406,21 @@ def admin_overview_1440(portal):
 
 def admin_overview_390(portal):
     return result("admin_overview_390", _overview(portal, 390))
+
+
+def admin_overview_empty(portal):
+    empty = {"/api/admin/applications": [], "/api/admin/requests": [], "/api/admin/change-requests": [], "/api/admin/leave": [], "/api/admin/audit/search": _SEARCH([])}
+    c = {}
+    for w in (1440, 390):
+        ctx, page = portal.page_for("admin", width=w, path="/admin", fixtures=empty)
+        try:
+            page.wait_for_timeout(400)
+            h = [page.get_by_role("heading", name=n).count() for n in ("منتظر تو", "آخرین فعالیت‌ها")]
+            c[f"@{w} both blocks hidden when empty"] = ("pass" if h == [0, 0] else "fail", h)
+            c[f"@{w} tiles still shown"] = ("pass" if page.locator("a.tile").count() == 4 and _no_hscroll(page) else "fail", "")
+        finally:
+            ctx.close()
+    return result("admin_overview_empty", c)
 
 
 _LISTS = ["/admin/requests", "/admin/applications", "/admin/change-requests", "/admin/leave", "/admin/audit", "/admin/admins", "/admin/outbox"]
@@ -357,7 +443,7 @@ def admin_lists(portal):
     return result("admin_lists", c)
 
 
-P3_ADMIN += [admin_overview_1440, admin_overview_390, admin_lists]
+P3_ADMIN += [admin_overview_1440, admin_overview_390, admin_overview_empty, admin_lists]
 
 # ---------- end V3 phase 3: admin ----------
 
@@ -421,7 +507,13 @@ def tc_tech_queue_390(portal):
     c["no_hscroll"] = ("pass" if page.evaluate(f"(()=>{{{NOHS}}})()") else "fail", "")
     b = page.get_by_role("button", name="برداشتن").first.bounding_box()
     c["tap_44"] = ("pass" if b["height"] >= 44 else "fail", str(b))
-    page.get_by_role("button", name="برداشتن").first.click()
+    row, btn = page.locator("table.pv-table tbody tr").first, page.get_by_role("button", name="برداشتن").first
+    g = row.evaluate("""r => { const b = r.getBoundingClientRect(), t = r.querySelector('button').getBoundingClientRect();
+      const labs = [...r.querySelectorAll('td[data-label]:not([data-label=""])')].map(td => [getComputedStyle(td, '::before').content, td.getBoundingClientRect().left]);
+      return {rowW: b.width, btnW: t.width, labs}; }""")
+    c["claim_spans_card"] = ("pass" if g["btnW"] >= g["rowW"] - 40 else "fail", f"button {g['btnW']:.0f} of card {g['rowW']:.0f}")
+    c["labels_no_colon"] = ("pass" if all(":" not in l[0] for l in g["labs"]) else "fail", str([l[0] for l in g["labs"]]))
+    btn.click()
     page.wait_for_timeout(400)
     c["claim_posts"] = ("pass" if "POST /api/queue/q1/claim" in page.api_calls else "fail", str([x for x in page.api_calls if "claim" in x]))
     ctx.close()
@@ -432,6 +524,22 @@ def _cust_page(portal, rows, width=1440, role="customer", name=None):
     fx = {"/api/customer/requests": rows}
     ctx, page = portal.page_for(role, width=width, height=900 if width > 600 else 844, fixtures=fx, path="/customer")
     return ctx, page
+
+
+def _zero_chip_ok(page):
+    """«همه» stays enabled; any chip with count 0 is disabled/aria-disabled; chips with rows stay enabled."""
+    return page.evaluate("""() => [...document.querySelectorAll('.pv-chips button')].every((b, i) => {
+      const n = +b.querySelector('.pv-chip-n').textContent.replace(/[۰-۹]/g, d => '۰۱۲۳۴۵۶۷۸۹'.indexOf(d)), off = b.disabled || b.getAttribute('aria-disabled') === 'true';
+      return i === 0 ? !off : (n === 0) === off; })""")
+
+
+def tc_cust_zero_chips(portal):
+    ctx, page = _cust_page(portal, _cust(("PC-N00001", "new"), ("PC-I00002", "in_progress")))
+    ok = _zero_chip_ok(page) and page.locator(".pv-chips button[disabled], .pv-chips button[aria-disabled=true]").count() == 2   # «منتظر جواب تو» and «تمام‌شده»
+    page.locator(".pv-chips button", has_text="منتظر جواب تو").click(force=True); page.wait_for_timeout(150)
+    still = page.locator("li.req-card").count() == 2
+    ctx.close()
+    return result("cust_zero_chips", {"zero_chips_disabled": ("pass" if ok else "fail", ""), "click_does_nothing": ("pass" if still else "fail", "")})
 
 
 def _cust_home(portal, w):
@@ -447,6 +555,7 @@ def _cust_home(portal, w):
                           and cards.first.evaluate("e=>getComputedStyle(e).borderTopWidth") == "2px" else "fail", "")
     link = cards.first.get_by_role("link", name="باز کردن ←")
     c["open_link"] = ("pass" if link.count() == 1 and link.get_attribute("href") == "/customer/requests/PC-W00001" else "fail", "")
+    c["chip_zero_not_clickable"] = ("pass" if _zero_chip_ok(page) else "fail", "")
     chips.nth(1).click()
     c["chip_filters"] = ("pass" if page.locator("li.req-card").count() == 1 and chips.nth(1).get_attribute("aria-pressed") == "true" else "fail", "")
     c["no_hscroll"] = ("pass" if page.evaluate(f"(()=>{{{NOHS}}})()") else "fail", "")
@@ -500,7 +609,7 @@ def tc_cust_no_name(portal):
     return result("cust_no_name", {"plain_greeting": ("pass" if t == "سلام" else "fail", t)})
 
 
-P3_TC.extend([tc_tech_queue_1440, tc_tech_queue_390, tc_cust_home_1440, tc_cust_home_390, tc_cust_summary_3, tc_cust_empty, tc_cust_only_cancelled, tc_cust_no_name])
+P3_TC.extend([tc_tech_queue_1440, tc_tech_queue_390, tc_cust_home_1440, tc_cust_home_390, tc_cust_summary_3, tc_cust_empty, tc_cust_only_cancelled, tc_cust_no_name, tc_cust_zero_chips])
 
 # ---------- end V3 phase 3: tech-customer ----------
 
