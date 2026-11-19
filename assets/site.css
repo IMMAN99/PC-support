@@ -1124,11 +1124,11 @@ html.pp-drawer-open #toastBox { bottom: calc(112px + env(safe-area-inset-bottom,
 /* header entry: icon only from 1024 px (aria-label + title; the word does not fit the 1240 px bar without squeezing «ورود»); below 1024 the phone menu has it */
 .pp-hdr-guide { display: none; color: var(--accent); }
 @media (min-width: 1024px) { .pp-hdr-guide { display: inline-flex; } }
-/* the entry's 44 px is paid for by the logo and nav-pill padding (and the bar gap at 1181-1260 px): the bar still fits and «ورود» is not squeezed, in every presence state */
-@media (min-width: 1024px) { html:not([lang="en"]) .pp-hdr .pp-nav a { padding: 0 8px; } }
-@media (min-width: 1181px) { html:not([lang="en"]) .pp-hdr .pp-logo { padding: 0 6px; } html[lang="en"] .pp-hdr .pp-nav a { padding: 0 4px; } html[lang="en"] .pp-hdr .pp-logo { padding: 0; } }
-@media (min-width: 1181px) and (max-width: 1260px) { html .pp-hdr .pp-hdr-bar { gap: 6px; } html[lang="en"] .pp-hdr .pp-nav a { padding: 0 3px; } }
-@media (min-width: 1261px) { html:not([lang="en"]) .pp-hdr .pp-hdr-bar { gap: 10px; } }
+/* the entry's 44 px: the smallest spacing trims that keep the bar inside its width and «ورود» no more clipped than before (see the task 2 report table) */
+@media (min-width: 1024px) and (max-width: 1099.98px) { html:not([lang="en"]) .pp-hdr .pp-nav a { padding: 0 8px; } }
+@media (min-width: 1181px) { html:not([lang="en"]) .pp-hdr .pp-nav a { padding: 0 8px; } html:not([lang="en"]) .pp-hdr .pp-logo { padding: 0 6px; } html[lang="en"] .pp-hdr .pp-nav a { padding: 0 4px; } html[lang="en"] .pp-hdr .pp-logo { padding: 0; } }
+@media (min-width: 1181px) and (max-width: 1260.98px) { html .pp-hdr .pp-hdr-bar { gap: 6px; } html[lang="en"] .pp-hdr .pp-nav a { padding: 0 3px; } }
+@media (min-width: 1261px) { html:not([lang="en"]) .pp-hdr .pp-hdr-bar { gap: 8px; } }
 /* the page footer leaves room for the floating launcher (from 1420 px), so it never covers the copyright line */
 @media (min-width: 1420px) { .pp-foot-bottom { padding-bottom: 96px; } }
 @media (prefers-reduced-motion: reduce) { .pp-ai-scrim:not(.hidden) { animation: none; } .pp-aidr.pp-aidr { transition: none; } }
@@ -1137,4 +1137,5 @@ html.pp-drawer-open #toastBox { bottom: calc(112px + env(safe-area-inset-bottom,
   .pp-ai-opt[aria-checked="true"] { background: Highlight; color: HighlightText; border-color: Highlight; }
   .pp-ai-scrim:not(.hidden) { background: transparent; }
 }
+.pp-ai-skipbtn { border-color: var(--line); }   /* Task 1's skip button keeps its light outline (it was border-brand-blue/40, which the production bundle lacks) */
 /* end AI drawer B */

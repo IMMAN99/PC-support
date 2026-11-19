@@ -953,7 +953,7 @@
         <div role="status" aria-live="polite">
         <p id="aiTryingLine" class="hidden mt-3 flex flex-wrap items-center justify-end gap-3 text-xs text-brand-gray">
           <span id="aiTryingText" data-i18n-skip></span>
-          <button id="aiTryingSkip" type="button" data-onclick="aiSkipLive()" class="pp-tap px-4 rounded-full border border-brand-blue text-brand-blue font-bold hover:bg-brand-blue/10 transition" data-i18n="ai.trying.skip">جواب راهنمای سایت را بده</button>
+          <button id="aiTryingSkip" type="button" data-onclick="aiSkipLive()" class="pp-tap pp-ai-skipbtn px-4 rounded-full border text-brand-blue font-bold hover:bg-brand-blue/10 transition" data-i18n="ai.trying.skip">جواب راهنمای سایت را بده</button>
         </p>
         </div>
       </div>
@@ -1529,7 +1529,7 @@
   </div>
 
   <!-- AI chat drawer, design B: one-line header + options menu, welcome, chips + remote button while the chat is empty (.pp-aidr in assets/site.css) -->
-  <div id="aiDrawerScrim" class="pp-ai-scrim hidden" aria-hidden="true"></div>
+  <div id="aiDrawerScrim" class="pp-ai-scrim hidden" data-onclick="toggleAiDrawer(false)" aria-hidden="true"></div>
   <div id="aiChatDrawer" role="dialog" aria-modal="true" aria-labelledby="aiChatDrawerTitle" class="pp-drawer pp-drawer-closed pp-aidr hidden">
 
     <div class="pp-aid-head">

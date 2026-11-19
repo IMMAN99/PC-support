@@ -3988,6 +3988,13 @@ DRW_INPUT_IN = """() => { const r = document.getElementById('aiChatDrawerInput')
   return { in: r.top >= -0.5 && r.bottom <= vh + 0.5 && r.left >= -0.5 && r.right <= vw + 0.5 && b.bottom <= vh + 0.5 && b.top >= -0.5, r: [r.top, r.bottom, r.left, r.right], vh, vw }; }"""
 
 
+DRW_CONTRAST = """() => { const rgb = s => s.match(/[\\d.]+/g).map(Number), lin = v => { v /= 255; return v <= .03928 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4; },
+  L = c => .2126 * lin(c[0]) + .7152 * lin(c[1]) + .0722 * lin(c[2]);
+  const bg = e => { for (; e; e = e.parentElement) { const c = rgb(getComputedStyle(e).backgroundColor); if (c.length < 4 || c[3] > .99) { if (c.length < 4 || c[3] > .99) { if (getComputedStyle(e).backgroundColor !== 'rgba(0, 0, 0, 0)') return c; } } } return [255, 255, 255]; };
+  return ['#aiDrawerMenu .pp-ai-mi:not(.pp-ai-mi-small)', '#aiDrawerMenu .pp-ai-mi-small', '#aiDrawerMenu .pp-ai-mlabel', '.pp-ai-src'].map(q => { const e = document.querySelector(q), f = rgb(getComputedStyle(e).color), b = bg(e);
+    const a = L(f), c = L(b); return [q.slice(-18), (Math.max(a, c) + .05) / (Math.min(a, c) + .05)]; }); }"""
+
+
 def _drw_case(ctx, tid, w, h, lang, theme, fn, open_drawer=True):
     c = None
     try:
@@ -4010,6 +4017,8 @@ def drw_layout(page):
     out["targets_44"] = _ck(len(vis) >= 8 and not small, f"{len(vis)} controls; small {small[:4]}")
     bad = page.evaluate(DRW_SMALL)
     out["no_small_text"] = _ck(not bad and g["input"] == "16px", f"{bad[:4]}; input {g['input']}")
+    ct = page.evaluate(DRW_CONTRAST)
+    out["contrast_4_5"] = _ck(all(r >= 4.5 for _, r in ct) and len(ct) >= 4, f"{[(n, round(r, 2)) for n, r in ct]}")
     o = page.evaluate(DRW_OVF)
     out["no_overflow"] = _ck(o[0] <= o[1] and o[2] <= o[3], f"{o}")
     return out
@@ -4047,8 +4056,12 @@ def drw_scrim(page):
     if w < 768:
         return {"no_scrim_when_full_width": _ck(r["dw"] >= r["vw"] - 1 and not r["shown"], f"{r}")}
     px = 20 if r["left"] > 100 else w - 20      # a point on the page side of the drawer
+    t = page.evaluate("() => { const e = document.querySelector('#aiChatHistoryContainer .pp-ai-bub p'), b = e.getBoundingClientRect(); return [b.left + 20, b.top + 8]; }")
+    page.mouse.move(t[0], t[1]); page.mouse.down(); page.mouse.move(px, t[1], steps=6); page.mouse.up(); page.wait_for_timeout(500)
+    kept = not page.evaluate(DRW_CLOSED)
     page.mouse.click(px, 300); page.wait_for_timeout(500)
-    return {"scrim_shown": _ck(r["shown"], f"{r}"), "scrim_click_closes": _ck(page.evaluate(DRW_CLOSED), f"clicked x={px}")}
+    return {"scrim_shown": _ck(r["shown"], f"{r}"), "drag_selection_over_scrim_keeps_drawer": _ck(kept, "drawer still open after a drag that ends on the scrim"),
+            "scrim_click_closes": _ck(page.evaluate(DRW_CLOSED), f"clicked x={px}")}
 
 
 def drw_focus(page):
@@ -4083,6 +4096,9 @@ def drw_forced(page):
     return {"forced_colors_borders": _ck(all(b > 0 for _, b in got), f"{got}")}
 
 
+DRW_BASE_CLIP = {"fa|None|1181": 19, "fa|None|1220": 2, "fa|None|1261": 12, "fa|None|1280": 12, "fa|None|1366": 12, "fa|None|1440": 12, "en|None|1181": 10, "en|3|1181": 3, "en|0|1181": 3}
+
+
 def drw_entry(page):
     w = page.viewport_size["width"]
     g = page.evaluate("""() => { const b = document.getElementById('aiHeaderGuideBtn'), r = b.getBoundingClientRect(), h = document.getElementById('mainHeader').getBoundingClientRect(),
@@ -4094,13 +4110,15 @@ def drw_entry(page):
     if w == 1024:       # the bar itself (not only the page) fits at every width the entry is shown
         page.evaluate("toggleAiDrawer(false)"); page.wait_for_timeout(400)
         bad = []
-        for sw, pres in [(sw, pres) for sw in (1024, 1060, 1100, 1140, 1180, 1181, 1220, 1260, 1261, 1280, 1340, 1440) for pres in (None, 3, 0)]:      # presence state changes the badge text
+        lang = page.evaluate("document.documentElement.lang") or "fa"
+        for sw, pres in [(sw, pres) for sw in (1024, 1060, 1100, 1140, 1180, 1181, 1220, 1260, 1261, 1280, 1366, 1440) for pres in (None, 3, 0)]:      # presence state changes the badge text
             page.evaluate("n => setPresenceOnline(n)", pres)
             page.set_viewport_size({"width": sw, "height": 800}); page.wait_for_timeout(150)
             q = page.evaluate("() => { const b = document.querySelector('#mainHeader .pp-hdr-bar'), h = document.getElementById('mainHeader').getBoundingClientRect();"
                               " const l = document.querySelector('#loginBtn .pp-hdr-label'); return { bar: b.scrollWidth - b.clientWidth, doc: document.documentElement.scrollWidth - innerWidth, hh: Math.round(h.height),"
                               " login: l && l.getClientRects().length ? l.scrollWidth - l.clientWidth : 0 }; }")
-            if q["bar"] > 1 or q["doc"] > 0 or q["hh"] > 72 or (q["login"] > 1 and pres is not None): bad.append((sw, pres, q))      # the "unknown" badge text already squeezes «ورود» at some widths (before this change too): only the bar must fit there
+            base = DRW_BASE_CLIP.get(f"{lang}|{pres}|{sw}", 0)      # «ورود» clipping measured on ba48c0c (before the entry): never worse than that
+            if q["bar"] > 1 or q["doc"] > 0 or q["hh"] > 72 or q["login"] > base: bad.append((sw, pres, q, base))
         out["header_bar_fits_1024_to_1440"] = _ck(not bad, f"bad {bad}")
     return out
 

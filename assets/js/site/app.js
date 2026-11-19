@@ -470,10 +470,6 @@
         else if (e.key === 'Tab') toggleAiDrawerMenu(false);
       });
       document.addEventListener('click', e => { if (!wrap.contains(e.target)) toggleAiDrawerMenu(false); });
-      // the scrim is inert with the rest of the page, so a click on it lands on the root element: that closes the drawer
-      document.addEventListener('click', e => {
-        if ((e.target === document.documentElement || e.target === document.body) && layerTop()?.id === 'aiChatDrawer') toggleAiDrawer(false);
-      });
     })();
     function resetAiDrawerConversation() {
       aiDrawerCase = guideReady() ? PoshtibanGuide.createCase() : {};
@@ -2892,7 +2888,7 @@
     function layerTop() { return layers.length ? layers[layers.length - 1].root : null; }
     function layerInert() {
       const top = layerTop();
-      for (const el of document.body.children) el.inert = !!top && el !== top;
+      for (const el of document.body.children) el.inert = !!top && el !== top && el.id !== 'aiDrawerScrim';   // the scrim takes its own click (closes the drawer)
     }
     function layerTryFocus(el) {   // shown, not in a closed or closing layer, and actually focusable
       if (!el || !el.isConnected || !el.getClientRects().length || el.closest('.hidden, .pp-drawer-closed')) return false;
