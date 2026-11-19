@@ -30,7 +30,7 @@ MATRIX_WIDTHS = (320, 375, 768, 1024, 1280, 1440)
 HEADER_WIDTHS = (320, 360, 375)
 GROUP_NAMES = ("matrix", "focus", "visibility", "header", "zoom", "lang", "loader", "probes", "blocked", "partial",
                "recovery", "layers", "hero", "tiles", "tabs", "remote", "ai", "plans", "office", "faq", "consent", "perf", "links", "direction_mirror",
-               "production", "v3shell", "v3sections", "v3bg")
+               "production", "v3shell", "v3sections", "v3bg", "aifail")
 
 # ----------------------------------------------------------------------------------------------- health
 CATEGORIES = ("pageerror", "onerror", "console_error", "console_warning", "requestfailed", "http", "missing_asset", "unhandledrejection")
@@ -3749,6 +3749,185 @@ def run_ai(ctx):
             _hero_case(ctx, "ai_tool_functions_unchanged", ai_tool_functions_unchanged), _hero_case(ctx, "ai_tool_functions_unchanged_375", ai_tool_functions_unchanged, 375)]
 
 
+# ----------------------------------------------------------------------------------------------- faster AI failure (AI drawer B, task 1)
+# Group `aifail` (design 5, 11a): the trying state after 3 s, the skip button, the remembered failure, the 20 s deadline. The provider is
+# answered by page.route (never the real service); the key is a test value. LOCAL_THINK_MS is left unset so "answers at once" is measurable
+# against the guide's normal pause. No health check: the provider failures are console errors by design (as in AI-V1).
+AIFAIL_ANSWER = "ابتدا کابل برق را بررسی کنید و سپس سیستم را دوباره روشن کنید. اگر مشکل ادامه داشت، با پشتیبانی تماس بگیرید."
+AIFAIL_CORS = {"access-control-allow-origin": "*", "access-control-allow-headers": "*", "access-control-allow-methods": "POST, OPTIONS"}
+AIFAIL_SPY = "() => { window.__toasts = []; const f = window.showToast; window.showToast = m => { window.__toasts.push(String(m)); return f(m); }; }"
+AIFAIL_KEY = "() => { aiConfig.provider = 'openai'; aiConfig.model = 'test-model'; aiSessionKey.set('TEST-ONLY-NOT-A-REAL-KEY'); }"
+AIFAIL_BADGE = "() => document.getElementById('aiGeneratedBadge').textContent.trim()"
+AIFAIL_REPORT = "() => document.getElementById('diagReportDesc').textContent.replace(/\\s+/g, ' ').trim()"
+AIFAIL_NOTE = "هوش مصنوعی در دسترس نبود؛ راهنمای سایت جواب داد."
+AIFAIL_RETRY = '#diagReportDesc [data-onclick="aiRetryLive()"]'
+
+
+def _aifail_case(ctx, tid, fn, key=True):
+    c = None
+    st = {"n": 0, "mode": "ok", "held": []}
+    try:
+        c, page, _ = ctx.page(1280, 800, "fa", "light", test_id=tid)
+
+        def handle(r):
+            if r.request.method == "OPTIONS":
+                return r.fulfill(status=204, headers=AIFAIL_CORS)
+            st["n"] += 1
+            m = st["mode"]
+            if m == "hang": st["held"].append(r)
+            elif m == "abort": r.abort()
+            elif m == "401": r.fulfill(status=401, headers=AIFAIL_CORS, json={"error": {"message": "bad key"}})
+            elif m == "503": r.fulfill(status=503, headers=AIFAIL_CORS, json={"error": {"message": "busy"}})
+            else: r.fulfill(status=200, headers=AIFAIL_CORS, json={"choices": [{"message": {"role": "assistant", "content": AIFAIL_ANSWER}, "finish_reason": "stop"}]})
+        page.route("https://api.openai.com/**", handle)
+        ctx.load(page, "fa"); settle(page); lib(page)
+        page.evaluate(AIFAIL_SPY)
+        if key: page.evaluate(AIFAIL_KEY)
+        return result(tid, fn(page, st))
+    except Exception as e:
+        return {"id": tid, "status": "fail", "failed_checks": ["run"], "error": f"{type(e).__name__}: {e}"[:400]}
+    finally:
+        for r in st["held"] if c else []:      # a held request left open would end in a noisy cancelled route at close
+            try: r.abort()
+            except Exception: pass
+        if c: c.close()
+
+
+def _aifail_ask(page, text="لپ‌تاپم روشن نمی‌شود"):
+    page.fill("#aiProblemInput", text)
+    t0 = time.monotonic(); page.click("#aiAnalyzeBtn")
+    return t0
+
+
+def _aifail_done(page, t0, ms=4000):
+    ok = poll(page, "() => !document.getElementById('aiAnalyzeBtn').disabled", ms)
+    return ok, time.monotonic() - t0
+
+
+def _aifail_late(route, body=None):
+    try: route.fulfill(status=200, headers=AIFAIL_CORS, json=body or {"choices": [{"message": {"role": "assistant", "content": AIFAIL_ANSWER}, "finish_reason": "stop"}]})
+    except Exception: pass     # the call was abandoned; the browser may already have dropped the request
+
+
+def aifail_hang_trying_at_3s(page, st):
+    st["mode"] = "hang"; _aifail_ask(page)
+    page.wait_for_timeout(2400)
+    early = page.is_visible("#aiTryingLine")
+    page.wait_for_timeout(800)
+    late = page.is_visible("#aiTryingLine")
+    txt, btn = page.evaluate("() => [document.getElementById('aiTryingLine').textContent, (document.getElementById('aiTryingSkip') || {}).textContent]")
+    return {"hidden_before_3s": _ck(not early, f"visible at 2.4 s: {early}"), "visible_after_3s": _ck(late, f"visible at 3.2 s: {late}"),
+            "text": _ck("در حال تلاش با هوش مصنوعی…" in txt, txt.strip()), "button": _ck((btn or "").strip() == "جواب راهنمای سایت را بده", btn)}
+
+
+def _aifail_skip(page, st):
+    st["mode"] = "hang"; _aifail_ask(page)
+    page.wait_for_selector("#aiTryingSkip", state="visible", timeout=5000)
+    t0 = time.monotonic(); page.click("#aiTryingSkip")
+    return _aifail_done(page, t0, 3000)
+
+
+def aifail_skip_answers_now(page, st):
+    ok, dt = _aifail_skip(page, st)
+    badge = page.evaluate(AIFAIL_BADGE)
+    return {"answered_under_500ms": _ck(ok and dt < 0.5, f"{dt:.2f} s"), "local_label": _ck("راهنمای داخلی سایت" in badge, badge),
+            "line_hidden": _ck(not page.is_visible("#aiTryingLine"), "trying line hidden after the answer")}
+
+
+def aifail_skip_ignores_late_answer(page, st):
+    _aifail_skip(page, st)
+    before = page.evaluate(AIFAIL_REPORT)
+    for r in st["held"]: _aifail_late(r)
+    page.wait_for_timeout(700)
+    s = page.evaluate("() => ({toasts: __toasts, skip: aiTextSkip, badge: document.getElementById('aiGeneratedBadge').textContent.trim(), report: " + AIFAIL_REPORT[6:] + "})")
+    return {"no_live_report": _ck("راهنمای داخلی سایت" in s["badge"] and s["report"] == before and "کابل برق را بررسی" not in s["report"], s["badge"]),
+            "no_toast": _ck(s["toasts"] == [], f"{s['toasts']}"), "memory_empty": _ck(s["skip"] == "", f"aiTextSkip {s['skip']!r}")}
+
+
+def aifail_skip_next_tries_ai(page, st):
+    _aifail_skip(page, st)
+    n0, st["mode"] = st["n"], "ok"
+    _aifail_ask(page); ok, _ = _aifail_done(page, time.monotonic())
+    return {"request_made": _ck(st["n"] == n0 + 1, f"requests {n0} -> {st['n']}"), "live_answer": _ck(ok and "کابل برق را بررسی" in page.evaluate(AIFAIL_REPORT), "live answer shown")}
+
+
+def aifail_abort_note_and_memory(page, st):
+    st["mode"] = "abort"
+    t0 = _aifail_ask(page); ok1, _ = _aifail_done(page, t0)
+    rep = page.evaluate(AIFAIL_REPORT)
+    out = {"note_and_link": _ck(ok1 and AIFAIL_NOTE in rep and page.is_visible(AIFAIL_RETRY) and "دوباره امتحان کن" in page.inner_text(AIFAIL_RETRY), rep[-120:])}
+    n1 = st["n"]; st["mode"] = "ok"
+    t0 = _aifail_ask(page); ok2, dt = _aifail_done(page, t0, 3000)
+    out["next_no_request_fast"] = _ck(ok2 and st["n"] == n1 and dt < 0.5, f"requests {n1} -> {st['n']}, {dt:.2f} s")
+    page.click(AIFAIL_RETRY)
+    out["link_gone_memory_cleared"] = _ck(page.evaluate("() => aiTextSkip") == "" and page.locator(AIFAIL_RETRY).count() == 0, "retry clears the memory and removes the link")
+    n2 = st["n"]; t0 = _aifail_ask(page); _aifail_done(page, t0)
+    out["after_retry_one_request"] = _ck(st["n"] == n2 + 1, f"requests {n2} -> {st['n']}")
+    return out
+
+
+def aifail_rejected_once(page, st):
+    st["mode"] = "401"
+    t0 = _aifail_ask(page); _aifail_done(page, t0)
+    toasts1 = page.evaluate("() => __toasts.length"); n1 = st["n"]
+    t0 = _aifail_ask(page); ok, dt = _aifail_done(page, t0, 3000)
+    rep = page.evaluate(AIFAIL_REPORT)
+    out = {"one_toast": _ck(toasts1 == 1, f"toasts {toasts1}"),
+           "next_silent_fast": _ck(ok and st["n"] == n1 and dt < 0.5 and page.evaluate("() => __toasts.length") == 1, f"requests {n1} -> {st['n']}, {dt:.2f} s, toasts {page.evaluate('() => __toasts.length')}"),
+           "no_note": _ck(AIFAIL_NOTE not in rep and page.locator(AIFAIL_RETRY).count() == 0, "no note, no link")}
+    page.evaluate("""() => { document.getElementById('aiProviderSelect').value = 'openai'; document.getElementById('userCustomApiKeyInput').value = 'TEST-ONLY-NOT-A-REAL-KEY';
+      document.getElementById('aiModelInput').value = 'test-model'; saveCustomApiKey(); }""")
+    st["mode"] = "ok"; n2 = st["n"]
+    t0 = _aifail_ask(page); _aifail_done(page, t0)
+    out["settings_save_clears"] = _ck(st["n"] == n2 + 1, f"requests {n2} -> {st['n']}")
+    return out
+
+
+def aifail_slow_valid_kept(page, st):
+    st["mode"] = "hang"; t0 = _aifail_ask(page)
+    page.wait_for_timeout(15000)
+    for r in st["held"]: _aifail_late(r)
+    ok, dt = _aifail_done(page, t0, 3000)
+    badge, rep = page.evaluate(AIFAIL_BADGE), page.evaluate(AIFAIL_REPORT)
+    return {"live_answer": _ck(ok and "کابل برق را بررسی" in rep and "راهنمای داخلی سایت" not in badge, f"{dt:.1f} s; {badge}")}
+
+
+def aifail_deadline_20s_with_retry(page, st):
+    seen = []
+    def second_hangs(r):
+        if r.request.method == "OPTIONS": return r.fulfill(status=204, headers=AIFAIL_CORS)
+        seen.append(1)
+        if len(seen) == 1: r.fulfill(status=503, headers=AIFAIL_CORS, json={"error": {"message": "busy"}})
+        else: st["held"].append(r)
+    page.unroute("https://api.openai.com/**"); page.route("https://api.openai.com/**", second_hangs)
+    t0 = _aifail_ask(page)
+    ok, dt = _aifail_done(page, t0, 24000)
+    badge = page.evaluate(AIFAIL_BADGE)
+    return {"guide_at_20s": _ck(ok and 19.5 <= dt <= 21.5 and "راهنمای داخلی سایت" in badge, f"{dt:.2f} s; {badge}"), "two_requests": _ck(len(seen) == 2, f"{len(seen)}")}
+
+
+def aifail_vision_ignores_memory(page, st):
+    page.evaluate("() => { aiTextSkip = 'unreachable'; }")
+    st["mode"] = "401"
+    r = page.evaluate("""async () => { let e = ''; try { await callAiApi({ system: 's', messages: [{ role: 'user', text: 'x' }] }, 0); } catch (x) { e = x.message; noteAiFailure(x, true); }
+      return { e, skip: aiTextSkip }; }""")
+    return {"provider_called": _ck(st["n"] == 1 and r["e"] == "AI_KEY_REJECTED", f"requests {st['n']}, error {r['e']}"),
+            "memory_untouched": _ck(r["skip"] == "unreachable", f"aiTextSkip {r['skip']!r}")}
+
+
+def aifail_no_key_unchanged(page, st):
+    t0 = _aifail_ask(page); ok, dt = _aifail_done(page, t0, 4000)
+    return {"normal_pause": _ck(ok and dt >= 1.0, f"{dt:.2f} s"), "no_request": _ck(st["n"] == 0, f"requests {st['n']}"),
+            "no_trying_line": _ck(not page.is_visible("#aiTryingLine"), "hidden")}
+
+
+def run_aifail(ctx):
+    cases = [("hang_trying_at_3s", aifail_hang_trying_at_3s), ("skip_answers_now", aifail_skip_answers_now), ("skip_ignores_late_answer", aifail_skip_ignores_late_answer),
+             ("skip_next_tries_ai", aifail_skip_next_tries_ai), ("abort_note_and_memory", aifail_abort_note_and_memory), ("rejected_once", aifail_rejected_once),
+             ("slow_valid_kept", aifail_slow_valid_kept), ("deadline_20s_with_retry", aifail_deadline_20s_with_retry), ("vision_ignores_memory", aifail_vision_ignores_memory)]
+    return [_aifail_case(ctx, "aifail-" + n, f) for n, f in cases] + [_aifail_case(ctx, "aifail-no_key_unchanged", aifail_no_key_unchanged, key=False)]
+
+
 # ----------------------------------------------------------------------------------------------- language engine (task 15, spec 5.4, 5.7)
 # Task 16: the boot stub, the loader and the retry are real. English comes from the test-only fixture tools/fixtures/i18n_en_fixture.js,
 # served by page.route for the dictionary URL (any query) until assets/i18n/en.js exists (task 17), plus one keyed test element
@@ -6954,7 +7133,7 @@ def run_v3bg(ctx):
 GROUPS = {name: None for name in GROUP_NAMES}      # None = not built yet (later tasks)
 NARROWABLE = {"focus", "visibility", "probes", "blocked", "partial", "recovery"}
 GROUPS.update({"matrix": run_matrix, "focus": run_focus, "visibility": run_visibility, "header": run_header, "zoom": run_zoom, "perf": run_perf,
-               "probes": run_probes, "hero": run_hero, "tiles": run_tiles, "tabs": run_tabs, "remote": run_remote, "ai": run_ai, "plans": run_plans, "office": run_office, "faq": run_faq, "consent": run_consent, "layers": run_layers, "lang": run_lang, "production": run_production, "loader": run_loader, "direction_mirror": run_direction_mirror, "blocked": run_blocked, "partial": run_partial, "recovery": run_recovery, "v3shell": run_v3shell, "v3sections": run_v3sections, "v3bg": run_v3bg})
+               "probes": run_probes, "hero": run_hero, "tiles": run_tiles, "tabs": run_tabs, "remote": run_remote, "ai": run_ai, "plans": run_plans, "office": run_office, "faq": run_faq, "consent": run_consent, "layers": run_layers, "lang": run_lang, "production": run_production, "loader": run_loader, "direction_mirror": run_direction_mirror, "blocked": run_blocked, "partial": run_partial, "recovery": run_recovery, "v3shell": run_v3shell, "v3sections": run_v3sections, "v3bg": run_v3bg, "aifail": run_aifail})
 
 
 def main():

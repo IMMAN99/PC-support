@@ -64,7 +64,7 @@
       gemini:     { name: "Gemini",      format: "openai",    base: "https://generativelanguage.googleapis.com/v1beta/openai", model: "gemini-3.8-flash" },
       custom:     { name: "", key: K('ai.provider.custom'), format: "openai",    base: "",                                                        model: "" }
     };
-    const AI_TIMEOUT_MS = 12000;   // a filtered connection can stall for minutes; after this the built-in guide answers
+    const AI_TIMEOUT_MS = 20000;   // overall deadline per question, the one retry included; a filtered connection can stall for minutes, then the built-in guide answers
     // service, address and model are not secret, but like the key they live only in page memory
     // IRAN-01: no service is preselected (OpenAI is the one most often unreachable from Iran); the visitor picks one
     const aiConfig = { provider: "", base: "", model: "" };
@@ -103,9 +103,29 @@
     // the service refused the key / could not be reached; both cleared when the settings are saved again
     let aiKeyRejected = false;
     let aiUnreachable = false;
+    // Memory for TEXT calls only (the photo call has no guide answer, so it always tries): '' | 'unreachable' | 'rejected'.
+    // Page memory only; cleared by "try again" and when the AI settings are saved.
+    let aiTextSkip = '';
+    // After 3 s without an answer onTrying() runs (the "trying the AI" line). skip() abandons the call: signal aborts, onTrying never runs.
+    function aiTrying(onTrying) {
+      const ctrl = new AbortController();
+      const timer = setTimeout(onTrying, 3000);
+      return { signal: ctrl.signal, skip: () => { clearTimeout(timer); ctrl.abort(); }, done: () => clearTimeout(timer) };
+    }
+    // The line under a guide answer that follows a remembered "unreachable" failure, with the link that clears the memory.
+    function aiNoteHtml() {
+      if (aiTextSkip !== 'unreachable') return '';
+      return `<p class="mt-3 text-xs text-brand-gray" data-ai-note>${mdEscape(T('ai.note.unreachable'))} <button type="button" class="underline font-bold text-brand-blue" data-onclick="aiRetryLive()">${mdEscape(T('ai.note.retry'))}</button></p>`;
+    }
+    function aiRetryLive() {
+      aiTextSkip = '';
+      document.querySelectorAll('[data-ai-note] [data-onclick="aiRetryLive()"]').forEach(b => b.remove());
+      (document.getElementById('aiChatDrawerInput')?.offsetParent ? document.getElementById('aiChatDrawerInput') : document.getElementById('aiProblemInput'))?.focus();
+    }
     // One message for a failed AI call, plus the settings status. Returns true when it showed a message.
     function noteAiFailure(err, isVision = false) {
       const code = String((err && err.message) || "");
+      if (code === "AI_SKIPPED" || code === "AI_REMEMBERED") return true;   // the visitor skipped it, or it is not asked again: nothing to say
       if (code === "AUTH_NO_KEY" || code === "GUIDE_PICK" || !getEffectiveApiKey()) return false;
       if (code === "AI_ANSWER_REFUSED") {   // the service worked; its answer was not usable, so the key status stays as it is
         showToast(T('ai.toast.answer.refused'));
@@ -113,6 +133,7 @@
       }
       if (code === "AI_KEY_REJECTED") {
         aiKeyRejected = true;
+        if (!isVision) aiTextSkip = 'rejected';
         renderAiKeyStatus();
         showToast(T('ai.toast.key.rejected'));
         return true;
@@ -122,6 +143,7 @@
         return true;
       }
       aiUnreachable = true;
+      if (!isVision && code === "AI_UNREACHABLE") aiTextSkip = 'unreachable';
       renderAiKeyStatus();
       showToast(T(err && err.offlineHint ? K('ai.toast.offline') : K('ai.toast.unreachable')));   // navigator.onLine only picks the wording after a real failure (5.8)
       return true;
@@ -140,11 +162,14 @@
     // req = { system, messages: [{ role: "user" | "assistant", text, image?: { mimeType, base64 } }] }; returns the answer text.
     // Errors: AUTH_NO_KEY, AI_KEY_REJECTED, AI_REQUEST_REFUSED (other 4xx from the service), AI_UNREACHABLE (offlineHint: the browser said it was
     // offline), AI_SAFETY_WITHHELD (the provider's documented safety signal: never retried, never answered by the guide).
-    async function callAiApi(req, maxRetries = 1) {
+    // opts.signal: the visitor skipped the wait (AI_SKIPPED, nothing else happens). opts.text: a text question; after a remembered
+    // failure no request is made (AI_REMEMBERED). The 20 s deadline starts at the first attempt and covers the retry.
+    async function callAiApi(req, maxRetries = 1, opts = {}) {
       const currentKey = getEffectiveApiKey();
       if (!currentKey || currentKey.trim() === "") {
         throw new Error("AUTH_NO_KEY");
       }
+      if (opts.text && aiTextSkip) throw new Error("AI_REMEMBERED");
       // W2 6.3: without the classifier a refusal could not be told from a failure, so no request is made
       const PR = window.PoshtibanProviderResponse;
       if (!PR || typeof PR.classify !== 'function') throw new Error("AI_UNREACHABLE");
@@ -164,19 +189,21 @@
         ? { model: aiConfig.model, max_tokens: 1500, system: req.system, messages }
         : { model: aiConfig.model, messages: [{ role: "system", content: req.system }, ...messages] });
 
+      const ctrl = new AbortController();
+      const timer = setTimeout(() => ctrl.abort(), AI_TIMEOUT_MS);
+      if (opts.signal) opts.signal.addEventListener("abort", () => ctrl.abort(), { once: true });
+      try {
       for (let attempt = 0; ; attempt++) {
-        const ctrl = new AbortController();
-        const timer = setTimeout(() => ctrl.abort(), AI_TIMEOUT_MS);
         let response, data = null;
         try {
+          if (opts.signal && opts.signal.aborted) throw new Error("aborted");
           response = await fetch(url, { method: "POST", headers, body, signal: ctrl.signal });
           try { data = await response.json(); } catch (_) {}
         } catch (_) {
+          if (opts.signal && opts.signal.aborted) throw new Error("AI_SKIPPED");
           const e = new Error("AI_UNREACHABLE");   // blocked, offline or stalled: no second try
           e.offlineHint = navigator.onLine === false;
           throw e;
-        } finally {
-          clearTimeout(timer);
         }
 
         // normalise first (W2 6.3), before checkLiveAnswer and before any retry or fallback decision
@@ -197,6 +224,9 @@
           continue;
         }
         throw new Error(status >= 400 && status < 500 && status !== 429 ? "AI_REQUEST_REFUSED" : "AI_UNREACHABLE");
+      }
+      } finally {
+        clearTimeout(timer);
       }
     }
 
@@ -495,6 +525,10 @@
         { hideGeneratedBadge: true, neutralFallback: true, lang: curLang(), actionsNode: aiHelpNode(false) });
     }
 
+    let aiTextTrying = null;   // the running main-tool question's aiTrying handle, for the skip button
+    function aiSkipLive() { if (aiTextTrying) aiTextTrying.skip(); }
+    const aiSilentSkip = err => !!err && (err.message === "AI_SKIPPED" || err.message === "AI_REMEMBERED");   // the guide answers at once, no thinking pause
+
     async function runAiTextDiagnosis() {
       const inputEl = document.getElementById("aiProblemInput");
       const userText = inputEl ? inputEl.value.trim() : "";
@@ -514,6 +548,9 @@
       if (spinner) spinner.classList.remove("hidden");
 
       const thinkStart = performance.now();
+      const tryingLine = document.getElementById("aiTryingLine");
+      const trying = aiTrying(() => tryingLine && tryingLine.classList.remove("hidden"));
+      aiTextTrying = trying;
       try {
         if (!guideReady()) {   // decision 8 (a): the guide scripts failed; the rest of the page works
           renderAiNoGuide(K('ai.guide.unavailable'), K('ai.guide.unavailable.title'));
@@ -522,22 +559,27 @@
         const liveLang = aiReplyLang(aiMainCase, userText);
         const payload = PoshtibanGuide.buildPrompt(aiMainCase, userText, liveLang, 'text');
         if (aiIsGuidePick(aiMainCase, userText)) throw new Error("GUIDE_PICK");
-        const aiResponse = aiCheckedAnswer(await callAiApi(payload), liveLang);
+        const aiResponse = aiCheckedAnswer(await callAiApi(payload, 1, { signal: trying.signal, text: true }), liveLang);
         playHapticSound('success');
         renderAiDiagnosticOutput(liveLang === 'en' ? "Guide for the problem you described" : "گزارش عیب‌یابی بر اساس شرح مشکل شما",
           aiResponse, true, { source: aiSourceLive(), lang: liveLang });
         showToast(T('ai.toast.ready'));
       } catch (err) {
         if (aiIsWithheld(err)) { renderAiNoGuide(K('ai.safety.text'), K('ai.safety.title')); return; }
-        await localThinkPause(thinkStart);
+        if (!aiSilentSkip(err)) await localThinkPause(thinkStart);
+        const handled = noteAiFailure(err);   // before the render: it sets the memory the note line reads
         const fallbackReport = runLocalIntelligentEngine('text', userText);
         const lang = aiLastReply.lang;
         playHapticSound('success');
         renderAiDiagnosticOutput(lang === 'en' ? "Guide for the problem you described" : "گزارش عیب‌یابی بر اساس شرح مشکل شما",
           fallbackReport, false, { service: aiLastLocalIntent, source: AI_SOURCE_LOCAL[lang], lang,
             actionsHtml: aiActionsHtml(aiLastReply, aiMainCase, 'main'), stepsText: aiStepsText(aiLastReply, aiMainCase) });
-        if (!noteAiFailure(err)) showToast(T('ai.toast.ready'));
+        document.getElementById("diagReportDesc")?.insertAdjacentHTML("beforeend", aiNoteHtml());
+        if (!handled) showToast(T('ai.toast.ready'));
       } finally {
+        trying.done();
+        if (aiTextTrying === trying) aiTextTrying = null;
+        if (tryingLine) tryingLine.classList.add("hidden");
         setAiBusy(false);
         if (btnText) btnText.textContent = T('ai.btn.label');
         if (spinner) spinner.classList.add("hidden");
@@ -1867,7 +1909,7 @@
         const liveLang = guideOpts.lang && guideOpts.lang !== 'auto' ? guideOpts.lang : aiReplyLang(aiDrawerCase, userMsg);
         const payload = PoshtibanGuide.buildPrompt(aiDrawerCase, userMsg, liveLang, 'chat');
         if (aiIsGuidePick(aiDrawerCase, userMsg)) throw new Error("GUIDE_PICK");
-        const replyText = aiCheckedAnswer(await callAiApi(payload), liveLang);
+        const replyText = aiCheckedAnswer(await callAiApi(payload, 1, { text: true }), liveLang);
         clearInterval(thinkTimer);
         loadingBubble.remove();
         playHapticSound('success');
@@ -1896,7 +1938,7 @@
         historyContainer.scrollTop = historyContainer.scrollHeight;
       } catch (err) {
         if (aiIsWithheld(err)) { noGuideBubble(K('ai.safety.text')); return; }
-        await localThinkPause(thinkStart);
+        if (!aiSilentSkip(err)) await localThinkPause(thinkStart);
         clearInterval(thinkTimer);
         loadingBubble.remove();
         playHapticSound('success');
@@ -3726,6 +3768,7 @@ other: { name: "کار دیگر", type: "توضیح تو" }
       aiSessionKey.set(val);
       aiKeyRejected = false;
       aiUnreachable = false;
+      aiTextSkip = '';
       updateAiKeySettingsStatus();
       if (val) {
         showToast(T('aikey.toast.saved'));
