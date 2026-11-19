@@ -74,15 +74,18 @@ export function TechnicianHome() {
 
   return (
     <main className="wide">
-      <h1>صف درخواست‌ها</h1>
-      <Availability />
-      <p className="lead">{q.isSenior ? "کارشناس ارشد" : "کارشناس"} · هر بار فقط یک درخواست فعال. فهرست هر ۱۵ ثانیه به‌روز می‌شود.</p>
-      <div className="strip">{q.mine ? (
-        <div>درخواست فعال تو: <Link to={`/technician/requests/${q.mine.id}`} className="mono">{q.mine.code}</Link> · <StatusBadge domain="request" status={q.mine.status} /></div>
-      ) : <div>الان درخواست فعالی نداری؛ می‌توانی یکی را از صف برداری.</div>}
-      {q.appointments.length > 0 && <section><h2>نوبت‌های حضوری من</h2><ul>
-        {q.appointments.map((a) => <li key={a.id}><Link to={`/technician/requests/${a.id}`} className="mono">{a.code}</Link> · {APPOINTMENT[a.appointmentKind]} · {faDate(a.appointmentAt)}</li>)}
-      </ul></section>}</div>
+      <div className="pv-titlerow">
+        <div><h1>صف درخواست‌ها</h1>
+          <p className="lead">{q.isSenior ? "کارشناس ارشد" : "کارشناس"} · هر بار فقط یک درخواست فعال. فهرست هر ۱۵ ثانیه به‌روز می‌شود.</p></div>
+        <Availability />
+      </div>
+      {q.mine ? (
+        <section className="pv-active" aria-label="درخواست فعال تو">
+          <div><span className="small">درخواست فعال تو</span>
+            <p><span className="mono">{q.mine.code}</span> <StatusBadge domain="request" status={q.mine.status} /></p></div>
+          <Link to={`/technician/requests/${q.mine.id}`} className="btn btn-primary">ادامهٔ کار ←</Link>
+        </section>
+      ) : <p className="muted pv-idle">الان درخواست فعالی نداری؛ می‌توانی یکی را از صف برداری.</p>}
       {q.isSenior && <div className="seg" role="tablist">
         <button type="button" role="tab" aria-selected={tab === "waiting"} onClick={() => setTab("waiting")}>صف ({q.waiting.length})</button>
         <button type="button" role="tab" aria-selected={tab === "escalated"} onClick={() => setTab("escalated")}>ارجاع‌شده‌ها ({q.escalated.length})</button>
@@ -90,20 +93,30 @@ export function TechnicianHome() {
       <ErrorNote error={act.error} />
       {list.length > 0 && box}
       {q.mine && list.length > 0 && <p className="muted small" id="claim-why">اول درخواست فعالت را تمام کن.</p>}
-      {list.length === 0 ? <EmptyState icon="inbox" title="درخواستی در صف نیست.">منتظر درخواست جدید؛ صفحه هر ۱۵ ثانیه به‌روز می‌شود.</EmptyState> : filtered.map((r) => {
-        const m = minutes(r.createdAt), tier = ageTier(m);
-        return (
-          <section className="card q-item" key={r.id}>
-            <h3><span className="mono"><Highlight text={r.code} words={words} /></span> · <Highlight text={REQUEST_TYPE[r.type] ?? ""} words={words} /></h3>
-            <span className="row q-age">{r.isSample && <span className="badge warn">{SAMPLE_LABEL}</span>}
-              <span data-testid="age" className={`badge ${tier}`}>{faAge(m)}{tier === "bad" && <span className="sr-only"> (خیلی منتظر مانده)</span>}{tier === "warn" && <span className="sr-only"> (دارد دیر می‌شود)</span>}</span></span>
-            <p className="user-text q-desc">{r.description ? <Highlight text={r.description} words={words} /> : "—"}</p>
-            {r.escalationNote && <p className="small q-note">ارجاع: <Highlight text={r.escalationNote} words={words} /></p>}
-            <p className="muted small q-meta"><Highlight text={[r.category, r.os, r.tool && REQUEST_TOOL[r.tool]].filter(Boolean).join(" · ")} words={words} /></p>
-            <button type="button" className="btn-primary q-claim" disabled={act.busy || !!q.mine} aria-describedby={q.mine ? "claim-why" : undefined} onClick={() => void claim(r.id)}>برداشتن</button>
-          </section>
-        );
-      })}
+      {list.length === 0 ? <EmptyState icon="inbox" title="درخواستی در صف نیست.">منتظر درخواست جدید؛ صفحه هر ۱۵ ثانیه به‌روز می‌شود.</EmptyState> : (
+        <table className="pv-table pv-q">
+          <thead><tr><th>کد</th><th>نوع</th><th>انتظار</th><th>مشکل</th><th><span className="sr-only">اقدام</span></th></tr></thead>
+          <tbody>{filtered.map((r) => {
+            const m = minutes(r.createdAt), tier = ageTier(m);
+            return (
+              <tr key={r.id}>
+                <td data-label="کد" className="mono"><Highlight text={r.code} words={words} /></td>
+                <td data-label="نوع"><Highlight text={REQUEST_TYPE[r.type] ?? ""} words={words} />{r.isSample && <> <span className="badge warn">{SAMPLE_LABEL}</span></>}</td>
+                <td data-label="انتظار"><span className="q-age"><span data-testid="age" className={`badge ${tier}`}>{faAge(m)}{tier === "bad" && <span className="sr-only"> (خیلی منتظر مانده)</span>}{tier === "warn" && <span className="sr-only"> (دارد دیر می‌شود)</span>}</span></span></td>
+                <td data-label="مشکل" className="pv-q-problem">
+                  <p className="user-text q-desc">{r.description ? <Highlight text={r.description} words={words} /> : "—"}</p>
+                  {r.escalationNote && <p className="small q-note">ارجاع: <Highlight text={r.escalationNote} words={words} /></p>}
+                  <p className="muted small q-meta"><Highlight text={[r.category, r.os, r.tool && REQUEST_TOOL[r.tool]].filter(Boolean).join(" · ")} words={words} /></p>
+                </td>
+                <td data-label=""><button type="button" className="btn-primary q-claim" disabled={act.busy || !!q.mine} aria-describedby={q.mine ? "claim-why" : undefined} onClick={() => void claim(r.id)}>برداشتن</button></td>
+              </tr>
+            );
+          })}</tbody>
+        </table>
+      )}
+      {q.appointments.length > 0 && <section className="card pv-appts"><h2>نوبت‌های حضوری من</h2><ul>
+        {q.appointments.map((a) => <li key={a.id}><Link to={`/technician/requests/${a.id}`} className="mono">{a.code}</Link> · {APPOINTMENT[a.appointmentKind]} · {faDate(a.appointmentAt)}</li>)}
+      </ul></section>}
     </main>
   );
 }

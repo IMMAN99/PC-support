@@ -21,7 +21,7 @@ export function AdminAdmins() {
     <main className="wide">
       <h1>مدیرها</h1>
       <ErrorNote error={act.error} />
-      <div className="card table-wrap"><table className="cards-on-phone">
+      <div className="card table-wrap"><table className="cards-on-phone pv-table">
         <thead><tr><th>نام</th><th>ایمیل</th><th>TOTP</th><th>وضعیت</th><th>ساخت</th><th></th></tr></thead>
         <tbody>{rows.map((r) => <tr key={r.id}>
           <td data-label="نام" className="user-text">{r.name}{r.id === me?.id && " (خودت)"}</td><td data-label="ایمیل" className="mono">{r.email}</td>

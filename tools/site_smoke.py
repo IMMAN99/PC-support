@@ -30,7 +30,7 @@ MATRIX_WIDTHS = (320, 375, 768, 1024, 1280, 1440)
 HEADER_WIDTHS = (320, 360, 375)
 GROUP_NAMES = ("matrix", "focus", "visibility", "header", "zoom", "lang", "loader", "probes", "blocked", "partial",
                "recovery", "layers", "hero", "tiles", "tabs", "remote", "ai", "plans", "office", "faq", "consent", "perf", "links", "direction_mirror",
-               "production", "v3shell", "v3sections")
+               "production", "v3shell", "v3sections", "v3bg")
 
 # ----------------------------------------------------------------------------------------------- health
 CATEGORIES = ("pageerror", "onerror", "console_error", "console_warning", "requestfailed", "http", "missing_asset", "unhandledrejection")
@@ -588,7 +588,7 @@ def run_perf(ctx):
 # Test settings from spec 3.1 (never tuned silently: a fixture that disagrees is reported, and 3a stays pending until corrected).
 FIXTURE_PATH = "/tools/fixtures/focus_ring_fixtures.html"
 # Decision 10: in the light theme, controls inside these navy areas carry the dark ring pair.
-NAVY_SCOPE = "html:not(.dark) :is(.pp-login-menu, .pp-cta-navy, .pp-remote-intro, .pp-ask-card, .pp-foot, #aiFloatingLauncherBtn)"   # site.css, same selector
+NAVY_SCOPE = "html:not(.dark) :is(.pp-login-menu, .pp-cta-navy, #aiFloatingLauncherBtn)"   # site.css, same selector
 RING = {"light": ("#FFFFFF", "#13213C"), "dark": ("#0B1424", "#FFB48F")}   # (inner band B1, outer band B2), spec 3 tokens
 CLEAR, MIN_PX, SPREAD_MAX, MIN_SIDE, BAND_MIN = 8, 4, 0.10, 12, 2
 # Hidden in the step 3 reference capture (spec 3.1 step 3): the site's overlays and the fixtures' named occluders.
@@ -5507,6 +5507,13 @@ def v3_page(ctx, theme="light", lang="fa", width=1440, height=900, touch=False, 
     """A loaded page under the spec 19 conditions. Returns (browser context, page); the caller closes the context."""
     c, page, _health = ctx.page(width, height, lang, theme, test_id="v3shell", touch=touch, consent_dismissed=consent_dismissed)
     ctx.load(page, lang)
+    prev, same = -1, 0    # phase 3: the page grows by 24 px about 300 ms after load (tabs); checks that measure first and photograph later need the final layout
+    for _ in range(30):
+        h = page.evaluate("document.documentElement.scrollHeight")
+        same = same + 1 if h == prev else 0
+        if same >= 3:
+            break
+        prev = h; page.wait_for_timeout(100)
     return c, page
 
 
@@ -6078,6 +6085,17 @@ def v3_foot_contrast(page):
     return worst
 
 
+def v3_anchor_top(page, sel="#ai-diagnostic", limit=80):
+    """Top of an anchor target once a long smooth scroll has reached it (phase 3: the first frame of the long scroll from the footer can take 300 ms with the page background, so two equal reads are no sign it stopped)."""
+    for _ in range(limit):
+        page.wait_for_timeout(100)
+        top = page.evaluate("(s) => document.querySelector(s).getBoundingClientRect().top", sel)
+        if 60 <= top < 400:
+            break
+    v3_settle(page)
+    return page.evaluate("(s) => document.querySelector(s).getBoundingClientRect().top", sel)
+
+
 V3_FOOT_BAND = ("هنوز حل نشده؟ یک کارشناس وصل می‌شود.", "اول عیب‌یاب هوشمند، بعد ریموت، و اگر لازم شد حضوری.")
 # every a and button of the footer on origin/dev (676d895), 16 in all: (selector inside footer.pp-foot, data-i18n key or None)
 V3_FOOT_LINKS = [(".pp-foot-links a[href='#ai-diagnostic']", "footer.ai"), (".pp-foot-links a[href='#remote-support']", "footer.remote"), (".pp-foot-links a[href='#office']", "footer.repair"),
@@ -6105,8 +6123,7 @@ def v3_check_foot_band(ctx):
                   "start_to_ai": ("pass" if len(b) == 2 and b[1]["href"] == "#ai-diagnostic" and b[1]["key"] == "hero.ask.button" else "fail", f"{b[1:]}"),
                   "tap_44": ("pass" if b and all(x["h"] >= 44 for x in b) else "fail", f"heights {[round(x['h']) for x in b]}")}
         if len(b) == 2:    # the second button really scrolls there, clear of the fixed header
-            page.click("footer.pp-foot .pp-foot-band a[href='#ai-diagnostic']"); page.wait_for_timeout(200); v3_settle(page)
-            top = page.evaluate("document.getElementById('ai-diagnostic').getBoundingClientRect().top")
+            page.click("footer.pp-foot .pp-foot-band a[href='#ai-diagnostic']"); top = v3_anchor_top(page)
             checks["start_scrolls"] = ("pass" if 60 <= top < 400 else "fail", f"#ai-diagnostic top {top:.0f}")
             page.evaluate(V3_SCROLL, 0); page.wait_for_timeout(200)
             page.click("footer.pp-foot .pp-foot-band button[data-onclick='openRemoteModal()']", timeout=4000); page.wait_for_timeout(500)
@@ -6120,8 +6137,7 @@ def v3_check_foot_band(ctx):
             checks["en_text"] = ("pass" if got == want else "fail", f"shown {got}, en.js {want}")
             lab = pe.evaluate("[...document.querySelectorAll('footer.pp-foot .pp-foot-band a, footer.pp-foot .pp-foot-band button')].map(e => e.textContent.trim())")
             checks["en_buttons_labels"] = ("pass" if lab == ["Request remote help", "Start troubleshooting"] else "fail", f"{lab}")
-            pe.click("footer.pp-foot .pp-foot-band a[href='#ai-diagnostic']"); pe.wait_for_timeout(200); v3_settle(pe)
-            top = pe.evaluate("document.getElementById('ai-diagnostic').getBoundingClientRect().top")
+            pe.click("footer.pp-foot .pp-foot-band a[href='#ai-diagnostic']"); top = v3_anchor_top(pe)
             pe.evaluate(V3_SCROLL, 0); pe.wait_for_timeout(200)
             pe.click("footer.pp-foot .pp-foot-band button[data-onclick='openRemoteModal()']", timeout=4000); pe.wait_for_timeout(500)
             op = pe.evaluate("!document.getElementById('remoteModal').classList.contains('hidden')")
@@ -6423,8 +6439,8 @@ def v3_check_faq_phone(ctx):
         page.evaluate("""() => { const l = document.getElementById('faqList').getBoundingClientRect(); window.scrollTo({top: scrollY + l.top + l.height / 2 - 400, behavior: 'instant'}); }""")
         page.wait_for_timeout(200)
         s = page.evaluate("""() => { const f = document.getElementById('faqFilters'), h = document.getElementById('mainHeader').getBoundingClientRect(),
-          bg = getComputedStyle(f).backgroundColor.match(/[\\d.]+/g).map(Number); return {ft: f.getBoundingClientRect().top, hb: h.bottom, a: bg.length > 3 ? bg[3] : 1}; }""")
-        checks["faq_sticky_under_header"] = ("pass" if s["hb"] - 1 <= s["ft"] <= s["hb"] + 4 and s["a"] == 1 else "fail", f"filters top {s['ft']:.1f}, header bottom {s['hb']:.1f}, alpha {s['a']}")
+          cs = getComputedStyle(f), bg = cs.backgroundColor.match(/[\\d.]+/g).map(Number); return {ft: f.getBoundingClientRect().top, hb: h.bottom, a: bg.length > 3 ? bg[3] : 1, blur: cs.backdropFilter}; }""")
+        checks["faq_sticky_under_header"] = ("pass" if s["hb"] - 1 <= s["ft"] <= s["hb"] + 4 and 0 < s["a"] < 1 and "blur" in s["blur"] else "fail", f"filters top {s['ft']:.1f}, header bottom {s['hb']:.1f}, alpha {s['a']} (glass: semi-transparent + blur), filter {s['blur']}")
         page.click("#faqFilters [data-cat='remote']"); page.wait_for_timeout(200)
         n = page.evaluate("[...document.querySelectorAll('#faqList .pp-faq-item')].filter(e => e.getBoundingClientRect().height > 0).length")
         checks["remote_filter_3"] = ("pass" if n == 3 else "fail", f"{n} visible")
@@ -6563,8 +6579,8 @@ def v3s_check_sect_glow(ctx):
         c, page = v3_page(ctx, theme, "fa", w, 900)
         try:
             r = page.evaluate(V3S_GLOW_JS, V3S_OPENERS)
-            miss = [k for k, v in r["out"].items() if v is not True]
-            checks[f"{theme}_{w}_openers"] = ("pass" if not miss else "fail", f"openers without a radial gradient: {miss}")
+            own = [k for k, v in r["out"].items() if v is not False]    # phase 3: the headings' own glows are gone, the page background (body) carries them
+            checks[f"{theme}_{w}_openers"] = ("pass" if not own else "fail", f"openers with a radial gradient of their own: {own}")
             checks[f"{theme}_{w}_stray"] = ("pass" if not r["stray"] else "fail", f"glow inside a card or on a p: {r['stray'][:4]}")
         finally:
             c.close()
@@ -6716,7 +6732,7 @@ def v3_check_pages(ctx):
                   for (const e of main.querySelectorAll('h1, h2, p, a')) { const t = parse(getComputedStyle(e).color), own = parse(getComputedStyle(e).backgroundColor), b = own.length < 4 || own[3] > 0 ? own : mb;
                     const l1 = lum(t), l2 = lum(b), q = (Math.max(l1, l2) + .05) / (Math.min(l1, l2) + .05); if (q < worst) { worst = q; who = e.textContent.trim().slice(0, 20); } }
                   const a = document.querySelector('a.primary, a.btn'), as = getComputedStyle(a);
-                  return {bg: getComputedStyle(document.body).backgroundImage, radius: parseFloat(as.borderTopLeftRadius), h: a.getBoundingClientRect().height, worst, who}; }""")
+                  return {bg: getComputedStyle(document.body, '::before').backgroundImage, radius: parseFloat(as.borderTopLeftRadius), h: a.getBoundingClientRect().height, worst, who}; }""")
                 checks[f"glow_{name}_{theme}"] = ("pass" if "radial-gradient" in r["bg"] else "fail", r["bg"][:60])
                 checks[f"pill_{name}_{theme}"] = ("pass" if r["radius"] >= r["h"] / 2 - .5 else "fail", f"radius {r['radius']} height {r['h']:.0f}")
                 checks[f"contrast_{name}_{theme}"] = ("pass" if r["worst"] >= 4.5 else "fail", f"worst {r['worst']:.2f} ({r['who']})")
@@ -6738,11 +6754,207 @@ def run_v3sections(ctx):
     return out
 
 
+# ----------------------------------------------------------------------------------------------- V3 phase 3 (group v3bg)
+# ---------- V3 phase 3: background ----------
+V3BG = []
+V3BG_COMBOS = [(t, lang, w) for t in ("light", "dark") for lang in ("fa", "en") for w in (1440, 390)]
+V3BG_ONE_JS = """() => { const g = s => { const e = document.querySelector(s); if (!e) return null; const cs = getComputedStyle(e);
+    return {img: cs.backgroundImage, col: cs.backgroundColor}; };
+  const b = getComputedStyle(document.body), bp = getComputedStyle(document.body, '::before'), flat = ['#overview', '#ai-diagnostic', 'footer.pp-foot', ...[...document.querySelectorAll('.pp-sec')].map(e => '#' + e.id)].map(s => [s, g(s)]);
+  return {bodyImg: b.backgroundImage, pos: bp.position, z: bp.zIndex, radial: (bp.backgroundImage.match(/radial-gradient/g) || []).length, linear: (bp.backgroundImage.match(/linear-gradient/g) || []).length, flat}; }"""
+V3BG_TEXTS = ["#heroLead", ".pp-sec-lead:not(.pp-remote-intro *)", ".pp-h2:not(.pp-remote-intro *)", "#overview .pp-h1", ".pp-foot-links a", ".pp-foot-legal a, .pp-foot-legal button"]
+V3BG_TEXT_JS = r"""(sels) => { const out = [], seen = new Set();
+  for (const s of sels) for (const e of document.querySelectorAll(s)) { if (seen.has(e) || !e.getClientRects().length || e.closest('[hidden], .hidden, [data-feature]')) continue; seen.add(e);
+    const cs = getComputedStyle(e); if (cs.visibility === 'hidden' || cs.opacity === '0') continue;
+    const rg = document.createRange(); rg.selectNodeContents(e); const r = rg.getBoundingClientRect(); if (r.width < 2 || r.height < 2) continue;
+    out.push({t: (e.textContent || '').trim().slice(0, 24), c: cs.color.match(/[\d.]+/g).slice(0, 3).map(Number), x: r.left + scrollX, y: r.top + scrollY, w: r.width, h: r.height}); }
+  return out; }"""
+V3BG_HIDE = "#mainHeader,#aiFloatingLauncherBtn,#consentBanner{visibility:hidden!important}"
+
+
+def v3bg_shot(page, hide_text, clip=None):
+    """Full-page screenshot (or the clip: x, y, width, height of the page) as luminance (0..1); header, launcher and banner hidden, optionally every text transparent so the pixels behind text show."""
+    import numpy as np
+    page.add_style_tag(content=V3BG_HIDE + ("*{color:transparent!important;text-shadow:none!important;-webkit-text-fill-color:transparent!important}svg{opacity:0!important}" if hide_text else ""))
+    page.wait_for_timeout(80)
+    im = np.asarray(Image.open(io.BytesIO(page.screenshot(full_page=True, clip=clip))).convert("RGB"), dtype=float) / 255
+    page.evaluate("() => { const s = [...document.querySelectorAll('style')].pop(); if (s) s.remove(); }")
+    return np.where(im <= 0.03928, im / 12.92, ((im + 0.055) / 1.055) ** 2.4) @ np.array([0.2126, 0.7152, 0.0722])
+
+
+def v3bg_contrast(L, items, ox=0, oy=0):
+    import numpy as np
+    worst = (99.0, "")
+    for it in items:
+        x0, y0 = max(0, int(it["x"] - ox) + 1), max(0, int(it["y"] - oy) + 1)
+        x1, y1 = min(L.shape[1], int(it["x"] - ox + it["w"]) - 1), min(L.shape[0], int(it["y"] - oy + it["h"]) - 1)
+        if x1 <= x0 or y1 <= y0:
+            continue
+        lt = _lum(it["c"]); box = L[y0:y1, x0:x1]
+        m = float((np.maximum(box + .05, lt + .05) / np.minimum(box + .05, lt + .05)).min())
+        if m < worst[0]:
+            worst = (m, it["t"])
+    return worst
+
+
+def v3bg_check_one(ctx):
+    checks = {}
+    for theme, lang, w in V3BG_COMBOS:
+        c, page = v3_page(ctx, theme, lang, w, 900)
+        try:
+            r = page.evaluate(V3BG_ONE_JS)
+            checks[f"{theme}_{lang}_{w}_body"] = ("pass" if r["bodyImg"] == "none" and r["pos"] == "fixed" and r["z"] == "-1" and r["radial"] >= 3 and r["linear"] == 1 else "fail", f"body image {r['bodyImg'][:20]}; body::before {r['pos']} z {r['z']}, {r['radial']} radial, {r['linear']} linear gradients")
+            bad = [f"{s} {v['img'][:30]} {v['col']}" for s, v in r["flat"] if v and (v["img"] != "none" or v["col"] != "rgba(0, 0, 0, 0)")]
+            checks[f"{theme}_{lang}_{w}_flat"] = ("pass" if not bad else "fail", f"{len(r['flat'])} elements; with own background: {bad[:3]}")
+            # the glows must be painted, not only declared: hide the content and count colours on the screen
+            page.evaluate("window.scrollTo(0, 3000)"); page.wait_for_timeout(200)
+            page.add_style_tag(content="body > *{visibility:hidden!important}")
+            from PIL import Image
+            import io
+            im = Image.open(io.BytesIO(page.screenshot())).convert("RGB")
+            n = len({im.getpixel((x, y)) for x in range(5, im.width, max(1, im.width // 8)) for y in range(5, im.height, 150)})
+            checks[f"{theme}_{lang}_{w}_painted"] = ("pass", f"{n} colours") if n >= 8 else ("fail", f"flat screen: {n} colours")
+        finally:
+            c.close()
+    return result("V3-BG-ONE", checks)
+V3BG.append(v3bg_check_one)
+
+
+def v3bg_check_nobox(ctx):
+    checks = {}
+    sels = (".pp-remote-intro", ".pp-ask-card", ".pp-foot-band")
+    for theme, lang, w in V3BG_COMBOS:
+        c, page = v3_page(ctx, theme, lang, w, 900)
+        try:
+            r = page.evaluate("""(sels) => sels.map(s => { const e = document.querySelector(s), cs = getComputedStyle(e), m = cs.backgroundColor.match(/[\\d.]+/g).map(Number);
+              return {s, a: m.length > 3 ? m[3] : 1, bw: cs.borderTopWidth, bs: cs.borderTopStyle, bc: cs.borderTopColor, edge: getComputedStyle(document.documentElement).getPropertyValue('--edge').trim(),
+                      probe: (() => { const p = document.createElement('i'); p.style.color = 'var(--edge)'; document.body.append(p); const c = getComputedStyle(p).color; p.remove(); return c; })()}; })""", list(sels))
+            for x in r:
+                ok = x["a"] <= 0.6 and x["bw"] == "1px" and x["bs"] == "solid" and x["bc"] == x["probe"]
+                checks[f"{theme}_{lang}_{w}_{x['s']}"] = ("pass" if ok else "fail", f"alpha {x['a']}, border {x['bw']} {x['bs']} {x['bc']} (--edge {x['probe']})")
+            f = page.evaluate("(() => { const cs = getComputedStyle(document.querySelector('footer.pp-foot')); return [cs.borderTopLeftRadius, cs.borderTopRightRadius, cs.borderTopWidth]; })()")
+            checks[f"{theme}_{lang}_{w}_foot"] = ("pass" if f[0] == "0px" and f[1] == "0px" and f[2] == "0px" else "fail", f"footer radius {f[:2]}, top border {f[2]}")
+            # text of the glass panels against the rendered pixels behind (and inside) them
+            for s in sels:
+                page.evaluate("(s) => document.querySelector(s).scrollIntoView({block: 'center', behavior: 'instant'})", s)
+                page.wait_for_timeout(700)    # the section reveal (pp-rv) must have finished moving the text
+                items = page.evaluate("""(s) => { const root = document.querySelector(s), out = [], w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+                  for (let n; (n = w.nextNode());) { if (!n.nodeValue.trim()) continue; const e = n.parentElement, cs = getComputedStyle(e);
+                    if (cs.display === 'none' || cs.visibility === 'hidden' || e.closest('[hidden], svg, [aria-hidden="true"]')) continue;
+                    const rg = document.createRange(); rg.selectNodeContents(n); const b = rg.getBoundingClientRect(); if (b.width < 2 || b.height < 2) continue;
+                    out.push({t: n.nodeValue.trim().slice(0, 24), c: cs.color.match(/[\\d.]+/g).slice(0, 3).map(Number), x: b.left + scrollX, y: b.top + scrollY, w: b.width, h: b.height}); }
+                  return out; }""", s)
+                box = page.evaluate("(s) => { const r = document.querySelector(s).getBoundingClientRect(); return {x: Math.max(0, r.left + scrollX), y: r.top + scrollY, width: Math.min(r.width, document.documentElement.clientWidth), height: r.height}; }", s)
+                L = v3bg_shot(page, True, box)
+                m, t = v3bg_contrast(L, items, box["x"], box["y"])
+                checks[f"{theme}_{lang}_{w}_{s}_contrast"] = ("pass" if m >= 4.5 else "fail", f"lowest text contrast {m:.2f} ({t!r})")
+        finally:
+            c.close()
+    return result("V3-BG-NOBOX", checks)
+V3BG.append(v3bg_check_nobox)
+
+
+def v3bg_check_edges(ctx):
+    import numpy as np
+    checks = {}
+    for theme, lang, w in V3BG_COMBOS:
+        c, page = v3_page(ctx, theme, lang, w, 900)
+        try:
+            tops = page.evaluate("""() => [...document.querySelectorAll('main > section[id]:not(#overview), footer.pp-foot')].map(e => [e.id || 'footer', Math.round(e.getBoundingClientRect().top + scrollY)])""")
+            # cards, tiles, panels and buttons (own background, border or shadow) are hidden: the step is judged on what the sections and the footer paint themselves
+            page.evaluate("""() => { for (const e of document.querySelectorAll('main *, footer *')) { const cs = getComputedStyle(e);
+              if (cs.boxShadow !== 'none' || cs.backgroundImage !== 'none' || cs.borderTopWidth !== '0px' || cs.backgroundColor !== 'rgba(0, 0, 0, 0)') e.style.setProperty('visibility', 'hidden', 'important'); } }""")
+            L = v3bg_shot(page, True) ** (1 / 2.2) * 255    # perceptual lightness: a step between two dark navies counts as much as one between two lights
+            W = L.shape[1]; worst = (0.0, "")
+            for name, y in tops:
+                for fx in (.25, .5, .75):
+                    x = int(W * fx)
+                    if y < 8 or y + 8 > L.shape[0]:
+                        continue
+                    step = abs(float(np.median(L[y - 8:y, x])) - float(np.median(L[y:y + 8, x])))
+                    if step > worst[0]:
+                        worst = (step, f"{name} at {int(fx * 100)}%")
+            checks[f"{theme}_{lang}_{w}"] = ("pass" if worst[0] < 6 else "fail", f"{len(tops)} boundaries; largest luminance step {worst[0]:.1f} of 255 ({worst[1]})")
+        finally:
+            c.close()
+    return result("V3-BG-EDGES", checks)
+V3BG.append(v3bg_check_edges)
+
+
+def v3bg_check_text(ctx):
+    checks = {}
+    for theme, lang, w in V3BG_COMBOS:
+        c, page = v3_page(ctx, theme, lang, w, 900)
+        try:
+            items = page.evaluate(V3BG_TEXT_JS, V3BG_TEXTS)
+            L = v3bg_shot(page, True)
+            m, t = v3bg_contrast(L, items)
+            checks[f"{theme}_{lang}_{w}"] = ("pass" if m >= 4.5 and len(items) >= 10 else "fail", f"{len(items)} texts outside cards; lowest contrast {m:.2f} ({t!r})")
+        finally:
+            c.close()
+    return result("bg_text_contrast", checks)
+V3BG.append(v3bg_check_text)
+
+
+def v3bg_check_pages(ctx):
+    checks = {}
+    for name in ("404", "50x"):
+        for scheme in ("light", "dark"):
+            c = ctx.browser.new_context(viewport={"width": 1024, "height": 700}, color_scheme=scheme)
+            page = c.new_page()
+            try:
+                page.goto((ROOT / f"assets/pages/{name}.html").as_uri())
+                img = page.evaluate("getComputedStyle(document.body, '::before').backgroundImage")
+                n = img.count("radial-gradient")
+                L = v3bg_shot(page, True)
+                items = page.evaluate("""() => [...document.querySelectorAll('h1, p, a')].map(e => { const cs = getComputedStyle(e), rg = document.createRange(); rg.selectNodeContents(e); const r = rg.getBoundingClientRect();
+                  return {t: e.textContent.trim().slice(0, 20), c: cs.color.match(/[\\d.]+/g).slice(0, 3).map(Number), x: r.left + scrollX, y: r.top + scrollY, w: r.width, h: r.height}; })""")
+                # text inside the card sits on the card surface: the page background shows only outside main; both are judged on rendered pixels
+                m, t = v3bg_contrast(L, items)
+                scripts = page.evaluate("document.querySelectorAll('script').length")
+                checks[f"{name}_{scheme}"] = ("pass" if n >= 2 and m >= 4.5 and scripts == 0 else "fail", f"{n} radial gradients, lowest contrast {m:.2f} ({t!r}), {scripts} scripts")
+            finally:
+                c.close()
+    return result("V3-BG-PAGES", checks)
+V3BG.append(v3bg_check_pages)
+
+
+def v3bg_check_perf(ctx):
+    """The glows sit on a fixed viewport layer: a double click on a FAQ question (open, close 40 ms later) must have its answer hidden within 450 ms (the 12000 px body gradient took 1000-1600 ms)."""
+    c, page = v3_page(ctx, "light", "fa", 1280, 900)
+    try:
+        page.emulate_media(reduced_motion="no-preference")
+        r = page.evaluate("""async () => { const b = document.querySelectorAll('button[data-onclick^="toggleFaq"]')[0], a = b.nextElementSibling;
+          b.click(); await new Promise(r => setTimeout(r, 40)); b.click(); const t0 = performance.now();
+          while (getComputedStyle(a).display !== 'none' && performance.now() - t0 < 5000) await new Promise(r => requestAnimationFrame(r));
+          return Math.round(performance.now() - t0); }""")
+        bp = page.evaluate("() => { const b = getComputedStyle(document.body), p = getComputedStyle(document.body, '::before'); return [b.backgroundImage, p.position, (p.backgroundImage.match(/radial-gradient/g) || []).length]; }")
+        checks = {"faq_double_click_ms": ("pass" if r < 450 else "fail", f"{r} ms (limit 450)"),
+                  "body_image_none": ("pass" if bp[0] == "none" else "fail", bp[0][:40]),
+                  "layer_fixed": ("pass" if bp[1] == "fixed" and bp[2] >= 3 else "fail", f"{bp[1]}, {bp[2]} radial gradients")}
+    finally:
+        c.close()
+    return result("V3-BG-PERF", checks)
+V3BG.append(v3bg_check_perf)
+
+# ---------- end V3 phase 3: background ----------
+
+
+def run_v3bg(ctx):
+    out = []
+    for f in V3BG:
+        try:
+            out.append(f(ctx))
+        except Exception as e:
+            out.append({"id": f.__name__, "status": "fail", "failed_checks": ["run"], "error": f"{type(e).__name__}: {e}"[:300]})
+    return out
+
+
 # ----------------------------------------------------------------------------------------------- registry and CLI
 GROUPS = {name: None for name in GROUP_NAMES}      # None = not built yet (later tasks)
 NARROWABLE = {"focus", "visibility", "probes", "blocked", "partial", "recovery"}
 GROUPS.update({"matrix": run_matrix, "focus": run_focus, "visibility": run_visibility, "header": run_header, "zoom": run_zoom, "perf": run_perf,
-               "probes": run_probes, "hero": run_hero, "tiles": run_tiles, "tabs": run_tabs, "remote": run_remote, "ai": run_ai, "plans": run_plans, "office": run_office, "faq": run_faq, "consent": run_consent, "layers": run_layers, "lang": run_lang, "production": run_production, "loader": run_loader, "direction_mirror": run_direction_mirror, "blocked": run_blocked, "partial": run_partial, "recovery": run_recovery, "v3shell": run_v3shell, "v3sections": run_v3sections})
+               "probes": run_probes, "hero": run_hero, "tiles": run_tiles, "tabs": run_tabs, "remote": run_remote, "ai": run_ai, "plans": run_plans, "office": run_office, "faq": run_faq, "consent": run_consent, "layers": run_layers, "lang": run_lang, "production": run_production, "loader": run_loader, "direction_mirror": run_direction_mirror, "blocked": run_blocked, "partial": run_partial, "recovery": run_recovery, "v3shell": run_v3shell, "v3sections": run_v3sections, "v3bg": run_v3bg})
 
 
 def main():

@@ -62,7 +62,7 @@ html:root :focus-visible:focus-visible:focus-visible { outline: 2px solid var(--
 a.sr-only[href="#main"]:focus { display: inline-flex; align-items: center; min-height: 44px; }   /* W2 task 13: the skip link is a 44 px target when shown */
 html #bookingModal [id^="serviceCard_"]:focus-visible { outline-width: 2px !important; outline-offset: 2px !important; }
 /* Decision 10 (owner, 2026-11-05; extended the same day to the floating chat launcher, which floats over the navy footer): light theme, controls inside navy areas and the launcher use the dark-theme ring. */
-html:not(.dark) :is(.pp-login-menu, .pp-cta-navy, .pp-remote-intro, .pp-ask-card, .pp-foot-band, #aiFloatingLauncherBtn) { --ring-in: #0B1424; --ring-out: #FFB48F; }
+html:not(.dark) :is(.pp-login-menu, .pp-cta-navy, #aiFloatingLauncherBtn) { --ring-in: #0B1424; --ring-out: #FFB48F; }
 /* adjacent buttons with no gap (disk switch): lift the focused one so a later sibling's background does not cover its ring */
 .pp-diskswitch button:focus-visible { position: relative; z-index: 1; }
 
@@ -200,9 +200,8 @@ html.dark .pp-next { background: #24365D; }
 }
 
 /* ---------- V3 phase 1: hero (spec 7.2) ---------- */
-/* Full-bleed wash with two radial glows (the only radial gradients on the site: audit R1-01 allows #overview). Content keeps the 1240 px column. */
-.pp-hero.pp-hero-v3 { max-width: none; padding-inline: max(16px, calc((100% - 1240px) / 2 + 16px)); padding-bottom: 56px; align-items: stretch; position: relative;
-  background: radial-gradient(ellipse 55% 70% at 16% 66%, var(--glow-a), transparent 70%), radial-gradient(ellipse 50% 60% at 88% 10%, var(--glow-b), transparent 70%), linear-gradient(180deg, var(--hero-top), var(--hero-bot)); }
+/* Full-bleed hero; content keeps the 1240 px column. The glows live on body (V3 phase 3). */
+.pp-hero.pp-hero-v3 { max-width: none; padding-inline: max(16px, calc((100% - 1240px) / 2 + 16px)); padding-bottom: 56px; align-items: stretch; position: relative; }   /* V3 phase 3: no wash of its own, the page background (body) runs through the hero */
 .pp-hero-v3 .pp-hero-copy { align-items: flex-start; text-align: start; max-width: 780px; margin-inline: auto; }
 .pp-hero-v3 .pp-hero-copy .pp-eyebrow { align-self: flex-start; }
 .pp-hero-v3 .pp-h1 { font-size: clamp(32px, 3.4vw, 50px); line-height: 1.32; }
@@ -372,15 +371,14 @@ html.dark .pp-cta-navy { background: #1C2D50; }
 /* Remote support intro (spec C8): navy panel, centred heading, approved sentence, two buttons, laptop drawing rising from the bottom edge.
    The drawing stays under the buttons and is capped at 30% of the screen height (spec 7.2). The October steps follow, restyled with tokens. */
 .pp-remote-intro { display: flex; flex-direction: column; align-items: center; gap: 16px; padding: 48px 24px 0; border-radius: 32px; overflow: hidden;
-  background: #13213C; color: #FFFFFF; text-align: center; }
-html.dark .pp-remote-intro { background: #1C2D50; }
-.pp-remote-intro .pp-h2 { color: #FFFFFF; text-align: center; }
-.pp-remote-intro .pp-sec-lead { color: #D5DEEE; max-width: 640px; }
+  background: var(--panel-bg); backdrop-filter: blur(12px); border: 1px solid var(--edge); color: var(--ink); text-align: center; }   /* V3 phase 3: glass, not navy */
+.pp-remote-intro .pp-h2 { color: var(--ink); text-align: center; }
+.pp-remote-intro .pp-sec-lead { color: var(--muted); max-width: 640px; }
 .pp-remote-cta { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; padding: 8px 4px; }
 .pp-remote-cta .pp-btn { border-radius: 999px; }
 .pp-btn-line { display: inline-flex; align-items: center; justify-content: center; min-height: 48px; padding: 14px 24px; border-radius: 999px;
-  color: #FFFFFF; box-shadow: inset 0 0 0 2px #D5DEEE; font-weight: 700; font-size: 16px; text-decoration: none; }
-.pp-btn-line:hover { background: rgba(255,255,255,.08); color: #FFFFFF; }
+  color: var(--ink); box-shadow: inset 0 0 0 2px var(--outline); font-weight: 700; font-size: 16px; text-decoration: none; }
+.pp-btn-line:hover { background: var(--blue2); color: var(--ink); }
 .pp-remote-art { width: 100%; margin-top: 8px; }
 .pp-remote-art svg { display: block; width: min(100%, 420px); height: auto; max-height: 30vh; margin-inline: auto; }
 #remoteSteps { scroll-margin-top: 61px; }   /* + html scroll-padding-top (fixed header, 67 px) = the 128 px it had before */
@@ -441,13 +439,12 @@ html.dark .pp-map-road { background: #24365D; }
 .pp-filter { min-height: 44px; padding: 9px 16px; border-radius: 999px; border: 2px solid var(--outline); background: var(--surface); color: var(--ink); font: inherit; font-size: 14px; font-weight: 700; cursor: pointer; }
 .pp-filter span:last-child { opacity: .75; }   /* the count; the label is its own keyed span (W2 task 17) */
 .pp-filter[aria-pressed="true"] { background: var(--on-bg); color: var(--on-ink); border-color: var(--on-bg); }
-.pp-ask-card { margin-top: 8px; padding: 24px; border-radius: 24px; background: #13213C; color: #FFFFFF; display: flex; flex-direction: column; gap: 12px; }
-html.dark .pp-ask-card { background: #1C2D50; }
+.pp-ask-card { margin-top: 8px; padding: 24px; border-radius: 24px; background: var(--panel-bg); backdrop-filter: blur(12px); border: 1px solid var(--edge); color: var(--ink); display: flex; flex-direction: column; gap: 12px; }
 .pp-ask-card b { font-size: 18px; }
-.pp-ask-card > span { color: #D5DEEE; line-height: 1.8; font-size: 15px; }
+.pp-ask-card > span { color: var(--muted); line-height: 1.8; font-size: 15px; }
 .pp-ask-row { display: flex; gap: 10px; flex-wrap: wrap; }
-.pp-tel-dark { display: inline-flex; align-items: center; min-height: 48px; padding: 12px 20px; border-radius: 999px; color: #FFFFFF; font-weight: 700; text-decoration: none; box-shadow: inset 0 0 0 2px #2E4370; }
-.pp-tel-dark:hover { color: #FFFFFF; background: #1C2D50; }
+.pp-tel-dark { display: inline-flex; align-items: center; min-height: 48px; padding: 12px 20px; border-radius: 999px; color: var(--ink); font-weight: 700; text-decoration: none; box-shadow: inset 0 0 0 2px var(--outline); }
+.pp-tel-dark:hover { color: var(--ink); background: var(--blue2); }
 .pp-faq-list { display: flex; flex-direction: column; gap: 10px; }
 .pp-faq-item { border-radius: 24px; background: var(--surface); border: 2px solid var(--edge); }   /* W2 task 12: edge border (2 px, same box when open), no shadow */
 .pp-faq-item[hidden] { display: none; }
@@ -462,16 +459,13 @@ html.dark .pp-ask-card { background: #1C2D50; }
 
 /* ---------- footer ---------- */
 /* V3 footer: --fk-* are the footer's own inks. Dark: navy footer under a lighter navy call band. Light: pale blue footer under a navy band. */
-.pp-foot { --fk-ink: #FFFFFF; --fk-soft: var(--frame-ink); --fk-hi: #FFB38A; --fk-line: var(--frame-line);
-  background: var(--frame); color: var(--fk-ink); border-radius: 36px 36px 0 0; margin-top: 104px; padding-bottom: 72px; display: flow-root; }   /* flow-root: the band's negative top margin must stay inside the footer */
-html.dark .pp-foot { background: #060D1A; border-top: 1px solid var(--frame-line); }
-html:not(.dark) .pp-foot { --fk-ink: var(--ink); --fk-soft: var(--muted); --fk-hi: var(--accent); --fk-line: var(--edge); background: var(--blue2); }
+.pp-foot { --fk-ink: var(--ink); --fk-soft: var(--muted); --fk-hi: var(--accent); --fk-line: var(--edge);
+  color: var(--fk-ink); margin-top: 104px; padding-bottom: 72px; display: flow-root; }   /* V3 phase 3: no background, radius or border, the page flows into it; flow-root: the band's negative top margin must stay inside the footer */
 .pp-foot-band { position: relative; z-index: 1; width: calc(100% - 32px); max-width: 1208px; margin: -64px auto 0; padding: 24px 28px; border-radius: 26px;
-  background: var(--frame2); border: 1px solid var(--frame-line); color: #FFFFFF; display: flex; justify-content: space-between; align-items: center; gap: 18px 24px; flex-wrap: wrap; }
-html:not(.dark) .pp-foot-band { background: var(--frame); }
+  background: var(--panel-bg); backdrop-filter: blur(12px); border: 1px solid var(--edge); color: var(--ink); display: flex; justify-content: space-between; align-items: center; gap: 18px 24px; flex-wrap: wrap; }
 .pp-foot-band-text { flex: 1 1 320px; min-width: 0; }
 .pp-foot-band-title { text-wrap: balance; margin: 0; font-size: clamp(20px, 2.4vw, 26px); font-weight: 900; line-height: 1.5; }
-.pp-foot-band-line { margin: 4px 0 0; color: #D5DEEE; font-size: 15px; line-height: 1.8; }
+.pp-foot-band-line { margin: 4px 0 0; color: var(--muted); font-size: 15px; line-height: 1.8; }
 .pp-foot-band-cta { display: flex; flex-wrap: wrap; gap: 12px; }
 .pp-foot-band-cta .pp-btn { border-radius: 999px; }
 .pp-foot-grid { max-width: 1240px; margin: 0 auto; padding: 44px 16px 20px; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); gap: 30px; }
@@ -1031,13 +1025,13 @@ html.dark .pp-plan-tag { color: var(--on-ink); }   /* white on #FFB48F fails 4.5
   .pp-faq-side { display: contents; }
   .pp-faq-side > .pp-ask-card { order: 2; }
   .pp-faq-list { order: 1; }
-  .pp-faq-side > .pp-filters { position: sticky; top: var(--hdr-h); z-index: 5; background: var(--bg); padding-block: 8px; }
+  .pp-faq-side > .pp-filters { position: sticky; top: var(--hdr-h); z-index: 5; background: color-mix(in srgb, var(--bg) 72%, transparent); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); padding-block: 8px; }   /* glass, not a solid band over the glows */
   html:root .pp-faq-q:focus-visible:focus-visible:focus-visible { scroll-margin-top: 120px; }   /* a focused question lands under the sticky filters (two rows, ~110 px); selector outranks the global focus rule's scroll-margin */
   .pp-faq-q { scroll-margin-top: 120px; }
 }
-/* FAQ: from 1360 px the ask card is a navy band row (narrower, its column leaves the text under 200 px) */
+/* FAQ: from 1360 px the ask card is a glass band row (narrower, its column leaves the text under 200 px) */
 @media (min-width: 1360px) {
-  .pp-ask-card { background: var(--band-bg); display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: 20px; row-gap: 4px; }
+  .pp-ask-card { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: 20px; row-gap: 4px; }
   .pp-ask-card > b, .pp-ask-card > span { grid-column: 1; }
   .pp-ask-card > .pp-ask-row { grid-column: 2; grid-row: 1 / span 2; flex-wrap: nowrap; }
 }
@@ -1051,11 +1045,6 @@ html.dark .pp-plan-tag { color: var(--on-ink); }   /* white on #FFB48F fails 4.5
 :where(#get-help, #ai-diagnostic, #remote-support, #slow-pc, #plans, #office, #faq) :is(.pp-card, .pp-panel, .pp-price-card, .pp-office) { border-radius: var(--card-r); }
 #remote-support .pp-card { border-radius: var(--card-r); }   /* radius only: the base id rule (line ~389) sets 24 and an id is the only way to beat it; shadow/border there stay */
 :where(#get-help, #slow-pc, #plans) :is(.pp-panel, .pp-price-card) { box-shadow: var(--card-shadow); }
-/* Glow: one radial gradient behind each opening heading only (padding gives it room; the equal negative margin keeps the layout; 16 px = the page gutter, so no sideways overflow).
-   Fades out before the paragraph under it; never inside a card; not animated. #remote-support opens navy, so it has none. */
-:where(#get-help, #ai-diagnostic, #slow-pc, #plans, #faq) .pp-h2 { padding: 28px 16px; margin: -28px -16px;
-  background: radial-gradient(ellipse 70% 60% at 50% 40%, var(--glow-b), var(--glow-a) 45%, transparent 72%); }
-#office { background: radial-gradient(ellipse 60% 100% at 50% 0, var(--glow-b), var(--glow-a) 45%, transparent 75%) top / 100% 96px no-repeat; }   /* the office heading sits inside the card: the glow is in the section's own top padding */
 /* ---------- end V3 phase 2: sections ---------- */
 
 /* ---------- V3 phase 2: dialogs-pages ---------- */
@@ -1069,3 +1058,24 @@ html.dark .modal-glass-blur span.uppercase.font-bold:is(.text-brand-blue, .dark\
 html.dark #walletModal .dark\:text-emerald-400 { color: #34D399; }
 /* (rules for this part go here) */
 /* ---------- end V3 phase 2: dialogs-pages ---------- */
+
+/* ---------- V3 phase 3: background ---------- */
+/* One background for the whole page (design 8): orange and blue glows alternate down the sides over a slow hero-top / hero-bot wash. Sections, hero and footer have none of their own,
+   so no section edge shows. Sizes are vw/vh of the viewport. Static: nothing animates. */
+:root { --panel-bg: rgba(255,255,255,.55); }   /* glass panels (remote intro, FAQ ask card, footer band): see-through, ink text on top */
+html.dark { --panel-bg: rgba(255,255,255,.05); }
+body.pp-body { background: transparent; }   /* html paints --bg; an opaque body would cover the fixed glow layer below */
+/* The glows live on a fixed viewport-sized layer, not on the 12000 px body: every layout change (FAQ height animation) repainted the tall body background (~200 ms frames).
+   The layer stays put while the page scrolls; z-index -1 sits above the canvas colour and below all content (body makes no stacking context). */
+body.pp-body::before { content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none; will-change: transform;
+  background-image:
+    radial-gradient(70vw 60vh at 94% 10%, var(--glow-b), transparent 70%),
+    radial-gradient(55vw 50vh at 4% 26%, var(--glow-a), transparent 70%),
+    radial-gradient(75vw 65vh at 20% 70%, var(--glow-b), transparent 70%),
+    radial-gradient(50vw 45vh at 96% 52%, var(--glow-a), transparent 70%),
+    radial-gradient(55vw 50vh at 84% 98%, var(--glow-a), transparent 70%),
+    radial-gradient(60vw 55vh at 50% 40%, var(--glow-b), transparent 75%),
+    linear-gradient(170deg, var(--hero-top), var(--hero-bot) 30%, var(--hero-top) 55%, var(--hero-bot) 80%, var(--hero-top)); }
+/* (rules for this part go here) */
+html:not(.dark) .pp-foot { --fk-hi: var(--peach-ink); }   /* footer headings sit over the fixed orange glow: --accent drops to ~4:1 there, the darker orange keeps 4.5:1 */
+/* ---------- end V3 phase 3: background ---------- */
