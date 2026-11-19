@@ -222,6 +222,12 @@ def portal_bg_contrast(portal):
                 page.evaluate("i => { document.querySelector(`[data-pvc='${i}']`).style.color = ''; }", e["i"])
             tag = f"{theme}_{role or 'out'}"
             c[tag + "_gradients"] = ("pass", "") if n >= 4 else ("fail", f"{n} radial gradients")
+            # the glows must be painted, not only declared: the top-right glow area differs from the flat page colour
+            vp = page.viewport_size
+            shot = Image.open(io.BytesIO(page.screenshot(clip={"x": vp["width"] - 120, "y": 70, "width": 100, "height": 40}))).convert("RGB")
+            flat = _rgba(page.evaluate("() => getComputedStyle(document.documentElement).getPropertyValue('--bg').trim() && getComputedStyle(document.documentElement).backgroundColor"))[:3]
+            diff = max(max(abs(p[k] - flat[k]) for k in range(3)) for p in list(shot.get_flattened_data())[::5])
+            c[tag + "_glow_painted"] = ("pass", f"max channel diff {diff}") if diff >= 6 else ("fail", f"flat page colour, max channel diff {diff}")
             c[tag + "_contrast"] = ("pass", f"{worst:.2f}") if els and worst >= 4.5 else ("fail", f"{len(els)} texts, worst {worst:.2f}")
             ctx.close()
     return result("portal_bg_contrast", c)

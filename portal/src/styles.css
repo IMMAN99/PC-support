@@ -34,7 +34,7 @@
 html, body { margin: 0; background: var(--bg); color: var(--ink);
   font-family: Vazirmatn, system-ui, "Segoe UI", sans-serif; font-feature-settings: "ss01"; font-size: 15px; line-height: 1.8;
   -webkit-font-smoothing: antialiased; }
-body { min-height: 100vh; overflow-wrap: anywhere; }
+body { min-height: 100vh; overflow-wrap: anywhere; background: transparent; }   /* html paints --bg; an opaque body would cover the fixed glow layer below */
 /* V3 phase 3: one continuous page background (same as the site) on a fixed viewport layer: a tall body gradient repaints on every layout change */
 body::before { content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none; will-change: transform;
   background-image:
