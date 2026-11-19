@@ -1064,7 +1064,7 @@ html.dark #walletModal .dark\:text-emerald-400 { color: #34D399; }
    so no section edge shows. Sizes are vw/vh of the viewport. Static: nothing animates. */
 :root { --panel-bg: rgba(255,255,255,.55); }   /* glass panels (remote intro, FAQ ask card, footer band): see-through, ink text on top */
 html.dark { --panel-bg: rgba(255,255,255,.05); }
-body.pp-body { background-color: var(--bg); }
+body.pp-body { background: transparent; }   /* html paints --bg; an opaque body would cover the fixed glow layer below */
 /* The glows live on a fixed viewport-sized layer, not on the 12000 px body: every layout change (FAQ height animation) repainted the tall body background (~200 ms frames).
    The layer stays put while the page scrolls; z-index -1 sits above the canvas colour and below all content (body makes no stacking context). */
 body.pp-body::before { content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none; will-change: transform;

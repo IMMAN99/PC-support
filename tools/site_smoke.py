@@ -6806,6 +6806,14 @@ def v3bg_check_one(ctx):
             checks[f"{theme}_{lang}_{w}_body"] = ("pass" if r["bodyImg"] == "none" and r["pos"] == "fixed" and r["z"] == "-1" and r["radial"] >= 3 and r["linear"] == 1 else "fail", f"body image {r['bodyImg'][:20]}; body::before {r['pos']} z {r['z']}, {r['radial']} radial, {r['linear']} linear gradients")
             bad = [f"{s} {v['img'][:30]} {v['col']}" for s, v in r["flat"] if v and (v["img"] != "none" or v["col"] != "rgba(0, 0, 0, 0)")]
             checks[f"{theme}_{lang}_{w}_flat"] = ("pass" if not bad else "fail", f"{len(r['flat'])} elements; with own background: {bad[:3]}")
+            # the glows must be painted, not only declared: hide the content and count colours on the screen
+            page.evaluate("window.scrollTo(0, 3000)"); page.wait_for_timeout(200)
+            page.add_style_tag(content="body > *{visibility:hidden!important}")
+            from PIL import Image
+            import io
+            im = Image.open(io.BytesIO(page.screenshot())).convert("RGB")
+            n = len({im.getpixel((x, y)) for x in range(5, im.width, max(1, im.width // 8)) for y in range(5, im.height, 150)})
+            checks[f"{theme}_{lang}_{w}_painted"] = ("pass", f"{n} colours") if n >= 8 else ("fail", f"flat screen: {n} colours")
         finally:
             c.close()
     return result("V3-BG-ONE", checks)
