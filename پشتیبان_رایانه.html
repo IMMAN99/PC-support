@@ -947,10 +947,12 @@
             <span id="aiBtnText">بررسی هوشمند مشکل ✦</span>
           </button>
         </div>
-        <p id="aiTryingLine" role="status" class="hidden mt-3 flex flex-wrap items-center justify-end gap-3 text-xs text-brand-gray">
-          <span data-i18n="ai.trying">در حال تلاش با هوش مصنوعی…</span>
-          <button id="aiTryingSkip" type="button" data-onclick="aiSkipLive()" class="min-h-[44px] px-4 rounded-full border border-brand-blue/40 text-brand-blue font-bold hover:bg-brand-blue/10 transition" data-i18n="ai.trying.skip">جواب راهنمای سایت را بده</button>
+        <div role="status" aria-live="polite">
+        <p id="aiTryingLine" class="hidden mt-3 flex flex-wrap items-center justify-end gap-3 text-xs text-brand-gray">
+          <span id="aiTryingText" data-i18n-skip></span>
+          <button id="aiTryingSkip" type="button" data-onclick="aiSkipLive()" class="pp-tap px-4 rounded-full border border-brand-blue/40 text-brand-blue font-bold hover:bg-brand-blue/10 transition" data-i18n="ai.trying.skip">جواب راهنمای سایت را بده</button>
         </p>
+        </div>
       </div>
 
       <!-- MODE 2: Vision Multimodal Inspector (Equipped with Canvas-based downsampler) -->

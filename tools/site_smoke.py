@@ -3813,10 +3813,14 @@ def aifail_hang_trying_at_3s(page, st):
     st["mode"] = "hang"; _aifail_ask(page)
     page.wait_for_timeout(2400)
     early = page.is_visible("#aiTryingLine")
+    empty_early = page.evaluate("() => document.getElementById('aiTryingText').textContent === ''")
     page.wait_for_timeout(800)
     late = page.is_visible("#aiTryingLine")
     txt, btn = page.evaluate("() => [document.getElementById('aiTryingLine').textContent, (document.getElementById('aiTryingSkip') || {}).textContent]")
-    return {"hidden_before_3s": _ck(not early, f"visible at 2.4 s: {early}"), "visible_after_3s": _ck(late, f"visible at 3.2 s: {late}"),
+    box = page.evaluate("() => { const r = document.getElementById('aiTryingSkip').getBoundingClientRect(); return [r.width, r.height]; }")
+    live = page.evaluate("() => { const r = document.getElementById('aiTryingLine').closest('[role=status]'); return !!r && getComputedStyle(r).display !== 'none'; }")
+    return {"live_region_always_present": _ck(live and empty_early, f"region shown {live}, text empty before 3 s {empty_early}"), "skip_button_44": _ck(box[0] >= 44 and box[1] >= 44, f"{box}"),
+            "hidden_before_3s": _ck(not early, f"visible at 2.4 s: {early}"), "visible_after_3s": _ck(late, f"visible at 3.2 s: {late}"),
             "text": _ck("در حال تلاش با هوش مصنوعی…" in txt, txt.strip()), "button": _ck((btn or "").strip() == "جواب راهنمای سایت را بده", btn)}
 
 
@@ -3856,6 +3860,11 @@ def aifail_abort_note_and_memory(page, st):
     t0 = _aifail_ask(page); ok1, _ = _aifail_done(page, t0)
     rep = page.evaluate(AIFAIL_REPORT)
     out = {"note_and_link": _ck(ok1 and AIFAIL_NOTE in rep and page.is_visible(AIFAIL_RETRY) and "دوباره امتحان کن" in page.inner_text(AIFAIL_RETRY), rep[-120:])}
+    box = page.evaluate("(s) => { const r = document.querySelector(s).getBoundingClientRect(); return [r.width, r.height]; }", AIFAIL_RETRY)
+    out["retry_link_44"] = _ck(box[0] >= 44 and box[1] >= 44, f"{box}")
+    page.focus(AIFAIL_RETRY); page.keyboard.press("Shift+Tab"); page.keyboard.press("Tab")      # reached by keyboard: :focus-visible
+    ring = page.evaluate("(s) => { const c = getComputedStyle(document.querySelector(s)); return [document.activeElement === document.querySelector(s), c.outlineStyle, c.outlineWidth, c.boxShadow]; }", AIFAIL_RETRY)
+    out["retry_link_focus_ring"] = _ck(ring[0] and ((ring[1] != "none" and ring[2] != "0px") or ring[3] != "none"), f"{ring}")
     n1 = st["n"]; st["mode"] = "ok"
     t0 = _aifail_ask(page); ok2, dt = _aifail_done(page, t0, 3000)
     out["next_no_request_fast"] = _ck(ok2 and st["n"] == n1 and dt < 0.5, f"requests {n1} -> {st['n']}, {dt:.2f} s")
@@ -3915,6 +3924,31 @@ def aifail_vision_ignores_memory(page, st):
             "memory_untouched": _ck(r["skip"] == "unreachable", f"aiTextSkip {r['skip']!r}")}
 
 
+def aifail_vision_blocked_after_reject(page, st):
+    st["mode"] = "401"
+    t0 = _aifail_ask(page); _aifail_done(page, t0)
+    r = page.evaluate("""async () => { const t = __toasts.length; let e = ''; try { await callAiApi({ system: 's', messages: [{ role: 'user', text: 'x' }] }, 0); } catch (x) { e = x.message; noteAiFailure(x, true); }
+      return { e, skip: aiTextSkip, toasts: __toasts.length - t }; }""")
+    return {"no_request_sent": _ck(st["n"] == 1 and r["e"] == "AI_KEY_REJECTED", f"requests {st['n']}, error {r['e']}"),
+            "rejected_toast": _ck(r["toasts"] == 1, f"new toasts {r['toasts']}"), "memory_kept": _ck(r["skip"] == "rejected", f"aiTextSkip {r['skip']!r}")}
+
+
+def aifail_skip_during_retry_sleep(page, st):
+    seen = []
+    def first_503_then_hang(r):
+        if r.request.method == "OPTIONS": return r.fulfill(status=204, headers=AIFAIL_CORS)
+        seen.append(1)
+        if len(seen) == 1: r.fulfill(status=503, headers=AIFAIL_CORS, json={"error": {"message": "busy"}})
+        else: st["held"].append(r)
+    page.unroute("https://api.openai.com/**"); page.route("https://api.openai.com/**", first_503_then_hang)
+    _aifail_ask(page); page.wait_for_timeout(350)      # inside the 1 s wait before the retry
+    t0 = time.monotonic(); page.evaluate("() => aiSkipLive()")
+    ok, dt = _aifail_done(page, t0, 3000)
+    page.wait_for_timeout(1200)
+    return {"answered_at_once": _ck(ok and dt < 0.5, f"{dt:.2f} s"), "no_retry_sent": _ck(len(seen) == 1, f"requests {len(seen)}"),
+            "silent": _ck(page.evaluate("() => __toasts.length === 0 && aiTextSkip === ''"), "no toast, no memory")}
+
+
 def aifail_no_key_unchanged(page, st):
     t0 = _aifail_ask(page); ok, dt = _aifail_done(page, t0, 4000)
     return {"normal_pause": _ck(ok and dt >= 1.0, f"{dt:.2f} s"), "no_request": _ck(st["n"] == 0, f"requests {st['n']}"),
@@ -3924,7 +3958,8 @@ def aifail_no_key_unchanged(page, st):
 def run_aifail(ctx):
     cases = [("hang_trying_at_3s", aifail_hang_trying_at_3s), ("skip_answers_now", aifail_skip_answers_now), ("skip_ignores_late_answer", aifail_skip_ignores_late_answer),
              ("skip_next_tries_ai", aifail_skip_next_tries_ai), ("abort_note_and_memory", aifail_abort_note_and_memory), ("rejected_once", aifail_rejected_once),
-             ("slow_valid_kept", aifail_slow_valid_kept), ("deadline_20s_with_retry", aifail_deadline_20s_with_retry), ("vision_ignores_memory", aifail_vision_ignores_memory)]
+             ("slow_valid_kept", aifail_slow_valid_kept), ("deadline_20s_with_retry", aifail_deadline_20s_with_retry), ("vision_ignores_memory", aifail_vision_ignores_memory),
+             ("vision_blocked_after_reject", aifail_vision_blocked_after_reject), ("skip_during_retry_sleep", aifail_skip_during_retry_sleep)]
     return [_aifail_case(ctx, "aifail-" + n, f) for n, f in cases] + [_aifail_case(ctx, "aifail-no_key_unchanged", aifail_no_key_unchanged, key=False)]
 
 

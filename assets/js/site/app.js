@@ -115,7 +115,7 @@
     // The line under a guide answer that follows a remembered "unreachable" failure, with the link that clears the memory.
     function aiNoteHtml() {
       if (aiTextSkip !== 'unreachable') return '';
-      return `<p class="mt-3 text-xs text-brand-gray" data-ai-note>${mdEscape(T('ai.note.unreachable'))} <button type="button" class="underline font-bold text-brand-blue" data-onclick="aiRetryLive()">${mdEscape(T('ai.note.retry'))}</button></p>`;
+      return `<p class="mt-3 text-xs text-brand-gray" data-ai-note>${mdEscape(T('ai.note.unreachable'))} <button type="button" class="pp-tap px-1 underline font-bold text-brand-blue" data-onclick="aiRetryLive()">${mdEscape(T('ai.note.retry'))}</button></p>`;
     }
     function aiRetryLive() {
       aiTextSkip = '';
@@ -170,6 +170,7 @@
         throw new Error("AUTH_NO_KEY");
       }
       if (opts.text && aiTextSkip) throw new Error("AI_REMEMBERED");
+      if (aiTextSkip === 'rejected') throw new Error("AI_KEY_REJECTED");   // the photo call too: a rejected key is not sent again until the settings are saved
       // W2 6.3: without the classifier a refusal could not be told from a failure, so no request is made
       const PR = window.PoshtibanProviderResponse;
       if (!PR || typeof PR.classify !== 'function') throw new Error("AI_UNREACHABLE");
@@ -193,38 +194,38 @@
       const timer = setTimeout(() => ctrl.abort(), AI_TIMEOUT_MS);
       if (opts.signal) opts.signal.addEventListener("abort", () => ctrl.abort(), { once: true });
       try {
-      for (let attempt = 0; ; attempt++) {
-        let response, data = null;
-        try {
-          if (opts.signal && opts.signal.aborted) throw new Error("aborted");
-          response = await fetch(url, { method: "POST", headers, body, signal: ctrl.signal });
-          try { data = await response.json(); } catch (_) {}
-        } catch (_) {
-          if (opts.signal && opts.signal.aborted) throw new Error("AI_SKIPPED");
-          const e = new Error("AI_UNREACHABLE");   // blocked, offline or stalled: no second try
-          e.offlineHint = navigator.onLine === false;
-          throw e;
-        }
+        for (let attempt = 0; ; attempt++) {
+          let response, data = null;
+          try {
+            if (opts.signal && opts.signal.aborted) throw new Error("aborted");
+            response = await fetch(url, { method: "POST", headers, body, signal: ctrl.signal });
+            try { data = await response.json(); } catch (_) {}
+          } catch (_) {
+            if (opts.signal && opts.signal.aborted) throw new Error("AI_SKIPPED");
+            const e = new Error("AI_UNREACHABLE");   // blocked, offline or stalled: no second try
+            e.offlineHint = navigator.onLine === false;
+            throw e;
+          }
 
-        // normalise first (W2 6.3), before checkLiveAnswer and before any retry or fallback decision
-        const outcome = PR.classify(aiConfig.provider, response.status, data, {});
-        if (outcome.kind === "safety") { const e = new Error("AI_SAFETY_WITHHELD"); e.reason = outcome.reason; throw e; }
-        if (response.ok) {
-          if (outcome.kind !== "answer") throw new Error("AI_UNREACHABLE");
-          aiUnreachable = false;
-          return outcome.text;
+          // normalise first (W2 6.3), before checkLiveAnswer and before any retry or fallback decision
+          const outcome = PR.classify(aiConfig.provider, response.status, data, {});
+          if (outcome.kind === "safety") { const e = new Error("AI_SAFETY_WITHHELD"); e.reason = outcome.reason; throw e; }
+          if (response.ok) {
+            if (outcome.kind !== "answer") throw new Error("AI_UNREACHABLE");
+            aiUnreachable = false;
+            return outcome.text;
+          }
+          const status = response.status;
+          const said = data !== null && typeof data === "object" ? JSON.stringify(data) : "";
+          // a block page (not JSON) or "not available in your country/location" is about reaching the service, not the key
+          if (!said || /country|region|territory|location/i.test(said)) throw new Error("AI_UNREACHABLE");
+          if (status === 401 || status === 403 || (status === 400 && said.includes("API_KEY_INVALID"))) throw new Error("AI_KEY_REJECTED");
+          if ((status === 429 || status >= 500) && attempt < maxRetries) {
+            await new Promise(res => { const t = setTimeout(res, 1000); ctrl.signal.addEventListener("abort", () => { clearTimeout(t); res(); }, { once: true }); });   // a skip or the deadline ends the wait at once
+            continue;
+          }
+          throw new Error(status >= 400 && status < 500 && status !== 429 ? "AI_REQUEST_REFUSED" : "AI_UNREACHABLE");
         }
-        const status = response.status;
-        const said = data !== null && typeof data === "object" ? JSON.stringify(data) : "";
-        // a block page (not JSON) or "not available in your country/location" is about reaching the service, not the key
-        if (!said || /country|region|territory|location/i.test(said)) throw new Error("AI_UNREACHABLE");
-        if (status === 401 || status === 403 || (status === 400 && said.includes("API_KEY_INVALID"))) throw new Error("AI_KEY_REJECTED");
-        if ((status === 429 || status >= 500) && attempt < maxRetries) {
-          await new Promise(res => setTimeout(res, 1000));
-          continue;
-        }
-        throw new Error(status >= 400 && status < 500 && status !== 429 ? "AI_REQUEST_REFUSED" : "AI_UNREACHABLE");
-      }
       } finally {
         clearTimeout(timer);
       }
@@ -549,7 +550,11 @@
 
       const thinkStart = performance.now();
       const tryingLine = document.getElementById("aiTryingLine");
-      const trying = aiTrying(() => tryingLine && tryingLine.classList.remove("hidden"));
+      const trying = aiTrying(() => {   // the live region is always in the page; its text appears now, so it is announced
+        if (!tryingLine) return;
+        document.getElementById("aiTryingText").textContent = T('ai.trying');
+        tryingLine.classList.remove("hidden");
+      });
       aiTextTrying = trying;
       try {
         if (!guideReady()) {   // decision 8 (a): the guide scripts failed; the rest of the page works
@@ -579,7 +584,7 @@
       } finally {
         trying.done();
         if (aiTextTrying === trying) aiTextTrying = null;
-        if (tryingLine) tryingLine.classList.add("hidden");
+        if (tryingLine) { tryingLine.classList.add("hidden"); document.getElementById("aiTryingText").textContent = ''; }
         setAiBusy(false);
         if (btnText) btnText.textContent = T('ai.btn.label');
         if (spinner) spinner.classList.add("hidden");
