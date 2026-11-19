@@ -1061,19 +1061,20 @@ html.dark #walletModal .dark\:text-emerald-400 { color: #34D399; }
 
 /* ---------- V3 phase 3: background ---------- */
 /* One background for the whole page (design 8): orange and blue glows alternate down the sides over a slow hero-top / hero-bot wash. Sections, hero and footer have none of their own,
-   so no section edge shows. Sizes are px (they repeat sensibly on long and short pages); positions are % of the page height. Static: nothing animates. */
+   so no section edge shows. Sizes are vw/vh of the viewport. Static: nothing animates. */
 :root { --panel-bg: rgba(255,255,255,.55); }   /* glass panels (remote intro, FAQ ask card, footer band): see-through, ink text on top */
 html.dark { --panel-bg: rgba(255,255,255,.05); }
-body.pp-body { background-color: var(--bg);
+body.pp-body { background-color: var(--bg); }
+/* The glows live on a fixed viewport-sized layer, not on the 12000 px body: every layout change (FAQ height animation) repainted the tall body background (~200 ms frames).
+   The layer stays put while the page scrolls; z-index -1 sits above the canvas colour and below all content (body makes no stacking context). */
+body.pp-body::before { content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none; will-change: transform;
   background-image:
-    radial-gradient(900px 620px at 92% 13%, var(--glow-b), transparent 70%),
-    radial-gradient(760px 560px at 6% 22%, var(--glow-a), transparent 70%),
-    radial-gradient(1000px 700px at 18% 36%, var(--glow-b), transparent 70%),
-    radial-gradient(700px 520px at 95% 47%, var(--glow-a), transparent 70%),
-    radial-gradient(950px 650px at 80% 61%, var(--glow-b), transparent 70%),
-    radial-gradient(720px 540px at 8% 72%, var(--glow-a), transparent 70%),
-    radial-gradient(1000px 680px at 30% 86%, var(--glow-b), transparent 70%),
-    radial-gradient(640px 480px at 90% 95%, var(--glow-a), transparent 70%),
+    radial-gradient(70vw 60vh at 94% 10%, var(--glow-b), transparent 70%),
+    radial-gradient(55vw 50vh at 4% 26%, var(--glow-a), transparent 70%),
+    radial-gradient(75vw 65vh at 20% 70%, var(--glow-b), transparent 70%),
+    radial-gradient(50vw 45vh at 96% 52%, var(--glow-a), transparent 70%),
+    radial-gradient(55vw 50vh at 84% 98%, var(--glow-a), transparent 70%),
+    radial-gradient(60vw 55vh at 50% 40%, var(--glow-b), transparent 75%),
     linear-gradient(170deg, var(--hero-top), var(--hero-bot) 30%, var(--hero-top) 55%, var(--hero-bot) 80%, var(--hero-top)); }
 /* (rules for this part go here) */
 /* ---------- end V3 phase 3: background ---------- */

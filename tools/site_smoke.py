@@ -6732,7 +6732,7 @@ def v3_check_pages(ctx):
                   for (const e of main.querySelectorAll('h1, h2, p, a')) { const t = parse(getComputedStyle(e).color), own = parse(getComputedStyle(e).backgroundColor), b = own.length < 4 || own[3] > 0 ? own : mb;
                     const l1 = lum(t), l2 = lum(b), q = (Math.max(l1, l2) + .05) / (Math.min(l1, l2) + .05); if (q < worst) { worst = q; who = e.textContent.trim().slice(0, 20); } }
                   const a = document.querySelector('a.primary, a.btn'), as = getComputedStyle(a);
-                  return {bg: getComputedStyle(document.body).backgroundImage, radius: parseFloat(as.borderTopLeftRadius), h: a.getBoundingClientRect().height, worst, who}; }""")
+                  return {bg: getComputedStyle(document.body, '::before').backgroundImage, radius: parseFloat(as.borderTopLeftRadius), h: a.getBoundingClientRect().height, worst, who}; }""")
                 checks[f"glow_{name}_{theme}"] = ("pass" if "radial-gradient" in r["bg"] else "fail", r["bg"][:60])
                 checks[f"pill_{name}_{theme}"] = ("pass" if r["radius"] >= r["h"] / 2 - .5 else "fail", f"radius {r['radius']} height {r['h']:.0f}")
                 checks[f"contrast_{name}_{theme}"] = ("pass" if r["worst"] >= 4.5 else "fail", f"worst {r['worst']:.2f} ({r['who']})")
@@ -6760,8 +6760,8 @@ V3BG = []
 V3BG_COMBOS = [(t, lang, w) for t in ("light", "dark") for lang in ("fa", "en") for w in (1440, 390)]
 V3BG_ONE_JS = """() => { const g = s => { const e = document.querySelector(s); if (!e) return null; const cs = getComputedStyle(e);
     return {img: cs.backgroundImage, col: cs.backgroundColor}; };
-  const b = g('body'), flat = ['#overview', '#ai-diagnostic', 'footer.pp-foot', ...[...document.querySelectorAll('.pp-sec')].map(e => '#' + e.id)].map(s => [s, g(s)]);
-  return {radial: (b.img.match(/radial-gradient/g) || []).length, linear: (b.img.match(/linear-gradient/g) || []).length, flat}; }"""
+  const b = getComputedStyle(document.body), bp = getComputedStyle(document.body, '::before'), flat = ['#overview', '#ai-diagnostic', 'footer.pp-foot', ...[...document.querySelectorAll('.pp-sec')].map(e => '#' + e.id)].map(s => [s, g(s)]);
+  return {bodyImg: b.backgroundImage, pos: bp.position, z: bp.zIndex, radial: (bp.backgroundImage.match(/radial-gradient/g) || []).length, linear: (bp.backgroundImage.match(/linear-gradient/g) || []).length, flat}; }"""
 V3BG_TEXTS = ["#heroLead", ".pp-sec-lead:not(.pp-remote-intro *)", ".pp-h2:not(.pp-remote-intro *)", "#overview .pp-h1", ".pp-foot-links a", ".pp-foot-legal a, .pp-foot-legal button"]
 V3BG_TEXT_JS = r"""(sels) => { const out = [], seen = new Set();
   for (const s of sels) for (const e of document.querySelectorAll(s)) { if (seen.has(e) || !e.getClientRects().length || e.closest('[hidden], .hidden, [data-feature]')) continue; seen.add(e);
@@ -6803,7 +6803,7 @@ def v3bg_check_one(ctx):
         c, page = v3_page(ctx, theme, lang, w, 900)
         try:
             r = page.evaluate(V3BG_ONE_JS)
-            checks[f"{theme}_{lang}_{w}_body"] = ("pass" if r["radial"] >= 6 and r["linear"] == 1 else "fail", f"body: {r['radial']} radial, {r['linear']} linear gradients")
+            checks[f"{theme}_{lang}_{w}_body"] = ("pass" if r["bodyImg"] == "none" and r["pos"] == "fixed" and r["z"] == "-1" and r["radial"] >= 3 and r["linear"] == 1 else "fail", f"body image {r['bodyImg'][:20]}; body::before {r['pos']} z {r['z']}, {r['radial']} radial, {r['linear']} linear gradients")
             bad = [f"{s} {v['img'][:30]} {v['col']}" for s, v in r["flat"] if v and (v["img"] != "none" or v["col"] != "rgba(0, 0, 0, 0)")]
             checks[f"{theme}_{lang}_{w}_flat"] = ("pass" if not bad else "fail", f"{len(r['flat'])} elements; with own background: {bad[:3]}")
         finally:
@@ -6896,7 +6896,7 @@ def v3bg_check_pages(ctx):
             page = c.new_page()
             try:
                 page.goto((ROOT / f"assets/pages/{name}.html").as_uri())
-                img = page.evaluate("getComputedStyle(document.body).backgroundImage")
+                img = page.evaluate("getComputedStyle(document.body, '::before').backgroundImage")
                 n = img.count("radial-gradient")
                 L = v3bg_shot(page, True)
                 items = page.evaluate("""() => [...document.querySelectorAll('h1, p, a')].map(e => { const cs = getComputedStyle(e), rg = document.createRange(); rg.selectNodeContents(e); const r = rg.getBoundingClientRect();
@@ -6909,6 +6909,25 @@ def v3bg_check_pages(ctx):
                 c.close()
     return result("V3-BG-PAGES", checks)
 V3BG.append(v3bg_check_pages)
+
+
+def v3bg_check_perf(ctx):
+    """The glows sit on a fixed viewport layer: a double click on a FAQ question (open, close 40 ms later) must have its answer hidden within 450 ms (the 12000 px body gradient took 1000-1600 ms)."""
+    c, page = v3_page(ctx, "light", "fa", 1280, 900)
+    try:
+        page.emulate_media(reduced_motion="no-preference")
+        r = page.evaluate("""async () => { const b = document.querySelectorAll('button[data-onclick^="toggleFaq"]')[0], a = b.nextElementSibling;
+          b.click(); await new Promise(r => setTimeout(r, 40)); b.click(); const t0 = performance.now();
+          while (getComputedStyle(a).display !== 'none' && performance.now() - t0 < 5000) await new Promise(r => requestAnimationFrame(r));
+          return Math.round(performance.now() - t0); }""")
+        bp = page.evaluate("() => { const b = getComputedStyle(document.body), p = getComputedStyle(document.body, '::before'); return [b.backgroundImage, p.position, (p.backgroundImage.match(/radial-gradient/g) || []).length]; }")
+        checks = {"faq_double_click_ms": ("pass" if r < 450 else "fail", f"{r} ms (limit 450)"),
+                  "body_image_none": ("pass" if bp[0] == "none" else "fail", bp[0][:40]),
+                  "layer_fixed": ("pass" if bp[1] == "fixed" and bp[2] >= 3 else "fail", f"{bp[1]}, {bp[2]} radial gradients")}
+    finally:
+        c.close()
+    return result("V3-BG-PERF", checks)
+V3BG.append(v3bg_check_perf)
 
 # ---------- end V3 phase 3: background ----------
 

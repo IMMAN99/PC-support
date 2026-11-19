@@ -34,16 +34,17 @@
 html, body { margin: 0; background: var(--bg); color: var(--ink);
   font-family: Vazirmatn, system-ui, "Segoe UI", sans-serif; font-feature-settings: "ss01"; font-size: 15px; line-height: 1.8;
   -webkit-font-smoothing: antialiased; }
-body { min-height: 100vh; overflow-wrap: anywhere; background:
-  radial-gradient(900px 620px at 92% 13%, var(--glow-b), transparent 70%),
-  radial-gradient(760px 560px at 6% 22%, var(--glow-a), transparent 70%),
-  radial-gradient(1000px 700px at 18% 36%, var(--glow-b), transparent 70%),
-  radial-gradient(700px 520px at 95% 47%, var(--glow-a), transparent 70%),
-  radial-gradient(950px 650px at 80% 61%, var(--glow-b), transparent 70%),
-  radial-gradient(720px 540px at 8% 72%, var(--glow-a), transparent 70%),
-  radial-gradient(1000px 680px at 30% 86%, var(--glow-b), transparent 70%),
-  radial-gradient(640px 480px at 90% 95%, var(--glow-a), transparent 70%),
-  linear-gradient(170deg, var(--hero-top), var(--hero-bot) 30%, var(--hero-top) 55%, var(--hero-bot) 80%, var(--hero-top)); }   /* V3 phase 3: one continuous page background (same as the site) */
+body { min-height: 100vh; overflow-wrap: anywhere; }
+/* V3 phase 3: one continuous page background (same as the site) on a fixed viewport layer: a tall body gradient repaints on every layout change */
+body::before { content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none; will-change: transform;
+  background-image:
+    radial-gradient(70vw 60vh at 94% 10%, var(--glow-b), transparent 70%),
+    radial-gradient(55vw 50vh at 4% 26%, var(--glow-a), transparent 70%),
+    radial-gradient(75vw 65vh at 20% 70%, var(--glow-b), transparent 70%),
+    radial-gradient(50vw 45vh at 96% 52%, var(--glow-a), transparent 70%),
+    radial-gradient(55vw 50vh at 84% 98%, var(--glow-a), transparent 70%),
+    radial-gradient(60vw 55vh at 50% 40%, var(--glow-b), transparent 75%),
+    linear-gradient(170deg, var(--hero-top), var(--hero-bot) 30%, var(--hero-top) 55%, var(--hero-bot) 80%, var(--hero-top)); }
 a { color: var(--accent); }
 /* PUI-01: ss01 draws 0-9 as Persian shapes. UI numbers rely on it; codes, Latin strings and what people type must keep Latin digits
    (Persian digits typed as Persian characters are unaffected). */

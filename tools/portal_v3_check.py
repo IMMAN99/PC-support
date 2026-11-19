@@ -209,7 +209,7 @@ def portal_bg_contrast(portal):
     for theme in ("light", "dark"):
         for role, path in ((None, "/customer/signin"), ("admin", "/admin"), ("customer", "/customer")):
             ctx, page = portal.page_for(role, theme=theme, path=path)
-            n = page.evaluate("() => getComputedStyle(document.body).backgroundImage.split('radial-gradient').length - 1")
+            n = page.evaluate("() => getComputedStyle(document.body, '::before').backgroundImage.split('radial-gradient').length - 1")
             els = page.evaluate("""() => [...document.querySelectorAll('main h1, main .lead')].filter(e => !e.closest('.card, .tile, .pp-card') && e.getClientRects().length)
               .map((e, i) => { e.dataset.pvc = i; const r = e.getBoundingClientRect(); return {i, color: getComputedStyle(e).color, x: r.x, y: r.y + scrollY, w: r.width, h: r.height}; })""")
             worst = 99.0
