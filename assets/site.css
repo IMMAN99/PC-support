@@ -1077,4 +1077,5 @@ body.pp-body::before { content: ""; position: fixed; inset: 0; z-index: -1; poin
     radial-gradient(60vw 55vh at 50% 40%, var(--glow-b), transparent 75%),
     linear-gradient(170deg, var(--hero-top), var(--hero-bot) 30%, var(--hero-top) 55%, var(--hero-bot) 80%, var(--hero-top)); }
 /* (rules for this part go here) */
+html:not(.dark) .pp-foot { --fk-hi: var(--peach-ink); }   /* footer headings sit over the fixed orange glow: --accent drops to ~4:1 there, the darker orange keeps 4.5:1 */
 /* ---------- end V3 phase 3: background ---------- */
