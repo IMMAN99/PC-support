@@ -30,7 +30,7 @@ MATRIX_WIDTHS = (320, 375, 768, 1024, 1280, 1440)
 HEADER_WIDTHS = (320, 360, 375)
 GROUP_NAMES = ("matrix", "focus", "visibility", "header", "zoom", "lang", "loader", "probes", "blocked", "partial",
                "recovery", "layers", "hero", "tiles", "tabs", "remote", "ai", "plans", "office", "faq", "consent", "perf", "links", "direction_mirror",
-               "production", "v3shell", "v3sections", "v3bg", "aifail")
+               "production", "v3shell", "v3sections", "v3bg", "aifail", "drawer")
 
 # ----------------------------------------------------------------------------------------------- health
 CATEGORIES = ("pageerror", "onerror", "console_error", "console_warning", "requestfailed", "http", "missing_asset", "unhandledrejection")
@@ -3963,6 +3963,188 @@ def run_aifail(ctx):
     return [_aifail_case(ctx, "aifail-" + n, f) for n, f in cases] + [_aifail_case(ctx, "aifail-no_key_unchanged", aifail_no_key_unchanged, key=False)]
 
 
+# ----------------------------------------------------------------------------------------------- AI drawer B shell (task 2)
+# Group `drawer`: one-line header, the options menu, scrim, short screens, the header entry. No provider is called; no health check
+# (these cases measure layout and focus only).
+DRW_OPEN = "() => { const d = document.getElementById('aiChatDrawer'); return !d.classList.contains('hidden') && !d.classList.contains('pp-drawer-closed') && getComputedStyle(d).transform === 'none'; }"
+DRW_CLOSED = "() => document.getElementById('aiChatDrawer').classList.contains('hidden')"
+DRW_CTRLS = """() => { const out = [];
+  document.querySelectorAll('#aiChatDrawer :is(button, a[href], input, select, textarea)').forEach(e => { const r = e.getBoundingClientRect();
+    if (r.width && r.height && getComputedStyle(e).visibility !== 'hidden') out.push([(e.id || e.getAttribute('data-onclick') || e.tagName).slice(0, 40), Math.round(r.width * 10) / 10, Math.round(r.height * 10) / 10]); });
+  return out; }"""
+DRW_SMALL = """() => { const bad = [], w = document.createTreeWalker(document.getElementById('aiChatDrawer'), NodeFilter.SHOW_TEXT);
+  for (let n; (n = w.nextNode());) { if (!n.textContent.trim()) continue; const e = n.parentElement, cs = getComputedStyle(e);
+    if (!e.getClientRects().length || cs.visibility === 'hidden' || e.closest('[hidden], .hidden')) continue;
+    if (parseFloat(cs.fontSize) < 12) bad.push(n.textContent.trim().slice(0, 20) + ' ' + cs.fontSize); }
+  return bad; }"""
+DRW_HEAD = """() => { const h = document.querySelector('#aiChatDrawer .pp-aid-head'), t = document.getElementById('aiChatDrawerTitle'), tile = h && h.querySelector('.pp-ai-tile'),
+  lh = parseFloat(getComputedStyle(t).lineHeight), tl = tile && tile.getBoundingClientRect();
+  return { head: !!h, lines: Math.round(t.getBoundingClientRect().height / lh * 10) / 10, tile: tl ? [tl.width, tl.height] : null,
+    sub: !!document.querySelector('#aiChatDrawer [data-i18n="drawer.sub"]'), settings: !!(h && h.querySelector('[data-onclick^="openAiSettingsModal"]')),
+    input: getComputedStyle(document.getElementById('aiChatDrawerInput')).fontSize }; }"""
+DRW_OVF = "() => { const d = document.getElementById('aiChatDrawer'), e = document.documentElement; return [e.scrollWidth, e.clientWidth, d.scrollWidth, d.clientWidth]; }"
+DRW_INPUT_IN = """() => { const r = document.getElementById('aiChatDrawerInput').getBoundingClientRect(), b = document.getElementById('aiChatDrawerSendBtn').getBoundingClientRect();
+  const vw = document.documentElement.clientWidth, vh = innerHeight;
+  return { in: r.top >= -0.5 && r.bottom <= vh + 0.5 && r.left >= -0.5 && r.right <= vw + 0.5 && b.bottom <= vh + 0.5 && b.top >= -0.5, r: [r.top, r.bottom, r.left, r.right], vh, vw }; }"""
+
+
+def _drw_case(ctx, tid, w, h, lang, theme, fn, open_drawer=True):
+    c = None
+    try:
+        c, page, _ = ctx.page(w, h, lang, theme, test_id=tid)
+        ctx.load(page, lang); settle(page); lib(page)
+        if open_drawer:
+            page.evaluate("toggleAiDrawer(true)"); poll(page, DRW_OPEN, 2500); page.wait_for_timeout(300)
+        return result(tid, fn(page))
+    except Exception as e:
+        return {"id": tid, "status": "fail", "failed_checks": ["run"], "error": f"{type(e).__name__}: {e}"[:400]}
+    finally:
+        if c: c.close()
+
+
+def drw_layout(page):
+    g = page.evaluate(DRW_HEAD)
+    out = {"header_one_line": _ck(g["head"] and g["lines"] <= 1.05 and g["tile"] and abs(g["tile"][0] - g["tile"][1]) < 0.5 and not g["sub"] and not g["settings"], f"{g}")}
+    page.click("#aiDrawerOptionsBtn"); page.wait_for_timeout(100)      # measured with the menu open too
+    vis = page.evaluate(DRW_CTRLS); small = [v for v in vis if v[1] < 44 or v[2] < 44]
+    out["targets_44"] = _ck(len(vis) >= 8 and not small, f"{len(vis)} controls; small {small[:4]}")
+    bad = page.evaluate(DRW_SMALL)
+    out["no_small_text"] = _ck(not bad and g["input"] == "16px", f"{bad[:4]}; input {g['input']}")
+    o = page.evaluate(DRW_OVF)
+    out["no_overflow"] = _ck(o[0] <= o[1] and o[2] <= o[3], f"{o}")
+    return out
+
+
+def drw_menu(page):
+    out = {}
+    page.click("#aiDrawerOptionsBtn"); page.wait_for_timeout(100)
+    got = page.evaluate("""() => { const m = document.getElementById('aiDrawerMenu'); return { role: m.getAttribute('role'), vis: !m.hidden && m.getBoundingClientRect().width > 0,
+      items: [...m.querySelectorAll('[role^="menuitem"]')].map(b => [b.textContent.trim(), b.getAttribute('aria-checked')]), exp: document.getElementById('aiDrawerOptionsBtn').getAttribute('aria-expanded') }; }""")
+    en = page.evaluate("document.documentElement.lang") == "en"
+    want = [["New conversation", None], ["فا", "false"], ["EN", "false"], ["Auto", "true"], ["AI settings (optional)", None]] if en else \
+           [["گفتگوی تازه", None], ["فا", "false"], ["EN", "false"], ["خودکار", "true"], ["تنظیمات هوش مصنوعی (اختیاری)", None]]
+    out["menu_items"] = _ck(got["role"] == "menu" and got["vis"] and got["exp"] == "true" and got["items"] == want, f"{got}")
+    at = lambda: page.evaluate("() => [...document.querySelectorAll('#aiDrawerMenu [role^=\"menuitem\"]')].indexOf(document.activeElement)")
+    seq = [at()]
+    for k in ("ArrowDown", "ArrowDown", "ArrowUp", "End", "Home"):
+        page.keyboard.press(k); seq.append(at())
+    out["menu_keyboard"] = _ck(seq == [0, 1, 2, 1, 4, 0], f"{seq}")
+    page.keyboard.press("Escape"); page.wait_for_timeout(100)
+    s1 = page.evaluate("() => [document.getElementById('aiDrawerMenu').hidden, document.activeElement.id, !document.getElementById('aiChatDrawer').classList.contains('hidden')]")
+    page.keyboard.press("Escape"); page.wait_for_timeout(500)
+    s2 = page.evaluate(DRW_CLOSED)
+    out["menu_esc_order"] = _ck(s1 == [True, "aiDrawerOptionsBtn", True] and s2, f"after 1st Esc {s1}; drawer hidden after 2nd {s2}")
+    page.evaluate("toggleAiDrawer(true)"); poll(page, DRW_OPEN, 2500)
+    page.click("#aiDrawerOptionsBtn"); page.click("#aiDrawerMenu [role=menuitem]:last-child"); page.wait_for_timeout(200)
+    out["menu_settings_opens"] = _ck(page.evaluate("() => !document.getElementById('aiSettingsModal').classList.contains('hidden') && document.getElementById('aiDrawerMenu').hidden"), "settings dialog open, menu closed")
+    return out
+
+
+def drw_scrim(page):
+    w = page.viewport_size["width"]
+    r = page.evaluate("() => { const s = document.getElementById('aiDrawerScrim'), sr = s.getBoundingClientRect(), d = document.getElementById('aiChatDrawer').getBoundingClientRect();"
+                      " return { shown: !s.classList.contains('hidden') && sr.width > 0 && getComputedStyle(s).display !== 'none', dw: d.width, left: d.left, vw: innerWidth }; }")
+    if w < 768:
+        return {"no_scrim_when_full_width": _ck(r["dw"] >= r["vw"] - 1 and not r["shown"], f"{r}")}
+    px = 20 if r["left"] > 100 else w - 20      # a point on the page side of the drawer
+    page.mouse.click(px, 300); page.wait_for_timeout(500)
+    return {"scrim_shown": _ck(r["shown"], f"{r}"), "scrim_click_closes": _ck(page.evaluate(DRW_CLOSED), f"clicked x={px}")}
+
+
+def drw_focus(page):
+    page.evaluate("toggleAiDrawer(false)"); page.wait_for_timeout(500)
+    page.evaluate("() => { window.__f = []; document.addEventListener('focusin', e => window.__f.push(e.target.id || e.target.tagName), true); }")
+    page.focus("#aiHeaderGuideBtn") if page.is_visible("#aiHeaderGuideBtn") else None
+    page.evaluate("toggleAiDrawer(true)"); page.wait_for_timeout(400)
+    f = page.evaluate("() => [window.__f.filter(x => x !== 'aiHeaderGuideBtn'), document.activeElement.id]")
+    out = {"open_focus_once": _ck(f[1] == "aiChatDrawerInput" and f[0] == ["aiChatDrawerInput"], f"{f}")}
+    page.keyboard.press("Escape"); page.wait_for_timeout(500)
+    back = page.evaluate("() => document.activeElement.id")
+    out["close_returns_focus"] = _ck(back == "aiHeaderGuideBtn", f"focus {back!r}")
+    return out
+
+
+def drw_short(page):
+    g0 = page.evaluate(DRW_INPUT_IN)
+    out = {"input_visible_open": _ck(g0["in"], f"{g0}")}
+    n0 = page.evaluate("document.getElementById('aiChatHistoryContainer').children.length")
+    page.fill("#aiChatDrawerInput", "لپ‌تاپم روشن نمی‌شود"); page.keyboard.press("Enter")
+    poll(page, f"() => document.getElementById('aiChatHistoryContainer').children.length >= {n0 + 2}", 6000); page.wait_for_timeout(1500)
+    g = page.evaluate(DRW_INPUT_IN)
+    out["input_visible_after_answer"] = _ck(g["in"], f"{g}")
+    return out
+
+
+def drw_forced(page):
+    page.emulate_media(forced_colors="active"); page.wait_for_timeout(100)
+    page.click("#aiDrawerOptionsBtn")
+    got = page.evaluate("""() => ['#aiDrawerOptionsBtn', '#aiChatDrawer [data-onclick^="toggleAiDrawer(false)"].pp-ai-hbtn', '#aiDrawerStart .pp-chip', '#aiChatDrawerSendBtn', '#aiDrawerMenu .pp-ai-mi']
+      .map(s => { const e = document.querySelector(s); return [s.slice(0, 34), e ? parseFloat(getComputedStyle(e).borderTopWidth) : -1]; })""")
+    return {"forced_colors_borders": _ck(all(b > 0 for _, b in got), f"{got}")}
+
+
+def drw_entry(page):
+    w = page.viewport_size["width"]
+    g = page.evaluate("""() => { const b = document.getElementById('aiHeaderGuideBtn'), r = b.getBoundingClientRect(), h = document.getElementById('mainHeader').getBoundingClientRect(),
+      e = document.documentElement; return { vis: r.width > 0 && getComputedStyle(b).display !== 'none', w: r.width, h: r.height, hh: h.height, ovf: e.scrollWidth - e.clientWidth, label: b.getAttribute('aria-label') }; }""")
+    if w < 1024:
+        return {"entry_hidden_below_1024": _ck(not g["vis"], f"{g}")}
+    out = {"entry_visible_no_wrap": _ck(g["vis"] and g["w"] >= 44 and g["h"] >= 44 and g["hh"] <= 72 and g["ovf"] <= 0 and g["label"], f"{g}")}
+    page.click("#aiHeaderGuideBtn"); out["entry_opens_drawer"] = _ck(poll(page, DRW_OPEN, 2500), "drawer open")
+    if w == 1024:       # the bar itself (not only the page) fits at every width the entry is shown
+        page.evaluate("toggleAiDrawer(false)"); page.wait_for_timeout(400)
+        bad = []
+        for sw, pres in [(sw, pres) for sw in (1024, 1060, 1100, 1140, 1180, 1181, 1220, 1260, 1261, 1280, 1340, 1440) for pres in (None, 3, 0)]:      # presence state changes the badge text
+            page.evaluate("n => setPresenceOnline(n)", pres)
+            page.set_viewport_size({"width": sw, "height": 800}); page.wait_for_timeout(150)
+            q = page.evaluate("() => { const b = document.querySelector('#mainHeader .pp-hdr-bar'), h = document.getElementById('mainHeader').getBoundingClientRect();"
+                              " const l = document.querySelector('#loginBtn .pp-hdr-label'); return { bar: b.scrollWidth - b.clientWidth, doc: document.documentElement.scrollWidth - innerWidth, hh: Math.round(h.height),"
+                              " login: l && l.getClientRects().length ? l.scrollWidth - l.clientWidth : 0 }; }")
+            if q["bar"] > 1 or q["doc"] > 0 or q["hh"] > 72 or (q["login"] > 1 and pres is not None): bad.append((sw, pres, q))      # the "unknown" badge text already squeezes «ورود» at some widths (before this change too): only the bar must fit there
+        out["header_bar_fits_1024_to_1440"] = _ck(not bad, f"bad {bad}")
+    return out
+
+
+def drw_launcher(page):
+    page.evaluate("() => window.scrollTo(0, document.documentElement.scrollHeight)"); page.wait_for_timeout(300)
+    g = page.evaluate("""() => { const a = document.getElementById('aiFloatingLauncher').getBoundingClientRect(), s = document.querySelector('[data-i18n="footer.copyright"]'), c = s.getBoundingClientRect();
+      return { vis: a.width > 0, a: [a.left, a.top, a.right, a.bottom], c: [c.left, c.top, c.right, c.bottom], hit: !(a.right <= c.left || a.left >= c.right || a.bottom <= c.top || a.top >= c.bottom) }; }""")
+    return {"launcher_not_over_copyright": _ck(g["vis"] and not g["hit"], f"{g}")}
+
+
+def drw_welcome(page):
+    en = page.evaluate("document.documentElement.lang") == "en"
+    g = page.evaluate("""() => { const p = document.querySelector('#aiChatHistoryContainer p[lang="en"][dir="ltr"]'); if (!p) return null; const cs = getComputedStyle(p);
+      return { shown: p.getClientRects().length > 0, display: cs.display, text: p.textContent.trim(), prev: p.previousElementSibling && p.previousElementSibling.tagName }; }""")
+    if en:
+        return {"welcome_english_line_hidden": _ck(g is not None and not g["shown"], f"{g}")}
+    return {"welcome_english_line": _ck(g is not None and g["shown"] and g["display"] == "block" and g["text"] == "You can also write in English." and g["prev"] == "P", f"{g}")}
+
+
+def run_drawer(ctx):
+    out = []
+    for lang in ("fa", "en"):
+        for theme in ("light", "dark"):
+            for w in MATRIX_WIDTHS[:1] + (390,) + MATRIX_WIDTHS[2:]:
+                out.append(_drw_case(ctx, f"drawer-layout-{lang}-{theme}-{w}", w, VIEWPORT_H.get(w, 800), lang, theme, drw_layout))
+    for lang in ("fa", "en"):
+        for w in (320, 1280):
+            out.append(_drw_case(ctx, f"drawer-menu-{lang}-{w}", w, VIEWPORT_H.get(w, 800), lang, "light", drw_menu))
+        out.append(_drw_case(ctx, f"drawer-focus-{lang}-1280", 1280, 800, lang, "light", drw_focus))
+        out.append(_drw_case(ctx, f"drawer-welcome-{lang}", 390, 800, lang, "light", drw_welcome))
+        out.append(_drw_case(ctx, f"drawer-forced-{lang}", 390, 800, lang, "light", drw_forced))
+        for w in (390, 768, 1024, 1280, 1440):
+            out.append(_drw_case(ctx, f"drawer-entry-{lang}-{w}", w, VIEWPORT_H.get(w, 800), lang, "light", drw_entry, open_drawer=False))
+    for w in (390, 768, 1440):
+        out.append(_drw_case(ctx, f"drawer-scrim-{w}", w, VIEWPORT_H.get(w, 800), "fa", "light", drw_scrim))
+    for w in (1420, 1440):
+        out.append(_drw_case(ctx, f"drawer-launcher-{w}", w, 900, "fa", "light", drw_launcher, open_drawer=False))
+    for w, h in ((750, 342), (568, 320), (844, 390), (320, 256)):
+        for lang in ("fa", "en"):
+            out.append(_drw_case(ctx, f"drawer-short-{w}x{h}-{lang}", w, h, lang, "light", drw_short))
+    return out
+
+
 # ----------------------------------------------------------------------------------------------- language engine (task 15, spec 5.4, 5.7)
 # Task 16: the boot stub, the loader and the retry are real. English comes from the test-only fixture tools/fixtures/i18n_en_fixture.js,
 # served by page.route for the dictionary URL (any query) until assets/i18n/en.js exists (task 17), plus one keyed test element
@@ -7168,7 +7350,7 @@ def run_v3bg(ctx):
 GROUPS = {name: None for name in GROUP_NAMES}      # None = not built yet (later tasks)
 NARROWABLE = {"focus", "visibility", "probes", "blocked", "partial", "recovery"}
 GROUPS.update({"matrix": run_matrix, "focus": run_focus, "visibility": run_visibility, "header": run_header, "zoom": run_zoom, "perf": run_perf,
-               "probes": run_probes, "hero": run_hero, "tiles": run_tiles, "tabs": run_tabs, "remote": run_remote, "ai": run_ai, "plans": run_plans, "office": run_office, "faq": run_faq, "consent": run_consent, "layers": run_layers, "lang": run_lang, "production": run_production, "loader": run_loader, "direction_mirror": run_direction_mirror, "blocked": run_blocked, "partial": run_partial, "recovery": run_recovery, "v3shell": run_v3shell, "v3sections": run_v3sections, "v3bg": run_v3bg, "aifail": run_aifail})
+               "probes": run_probes, "hero": run_hero, "tiles": run_tiles, "tabs": run_tabs, "remote": run_remote, "ai": run_ai, "plans": run_plans, "office": run_office, "faq": run_faq, "consent": run_consent, "layers": run_layers, "lang": run_lang, "production": run_production, "loader": run_loader, "direction_mirror": run_direction_mirror, "blocked": run_blocked, "partial": run_partial, "recovery": run_recovery, "v3shell": run_v3shell, "v3sections": run_v3sections, "v3bg": run_v3bg, "aifail": run_aifail, "drawer": run_drawer})
 
 
 def main():

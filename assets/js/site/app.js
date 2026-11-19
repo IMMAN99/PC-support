@@ -440,17 +440,46 @@
       if (field) field.value = summary.slice(0, field.maxLength > 0 ? field.maxLength : 1000);
     }
     function setAiLang(lang) {
-      aiLangChoice = aiLangChoice === lang ? 'auto' : lang;
-      ['fa', 'en'].forEach(l => {
-        const b = document.getElementById(l === 'fa' ? 'aiLangFa' : 'aiLangEn');
-        if (b) b.setAttribute('aria-pressed', String(aiLangChoice === l));
+      aiLangChoice = lang;   // 'fa' | 'en' | 'auto' (auto is a visible, default option now)
+      [['fa', 'aiLangFa'], ['en', 'aiLangEn'], ['auto', 'aiLangAuto']].forEach(([l, id]) => {
+        document.getElementById(id)?.setAttribute('aria-checked', String(aiLangChoice === l));
       });
     }
+    /* ---- options menu (⋯): arrows/Home/End move, Esc closes the menu first, Tab or an outside click closes it ---- */
+    const aiMenuItems = () => [...document.querySelectorAll('#aiDrawerMenu [role^="menuitem"]')];
+    function toggleAiDrawerMenu(open) {
+      const m = document.getElementById('aiDrawerMenu'), b = document.getElementById('aiDrawerOptionsBtn');
+      if (!m || !b) return;
+      const want = open === undefined ? m.hidden : !!open;
+      if (want === !m.hidden) return;
+      m.hidden = !want; b.setAttribute('aria-expanded', String(want));
+      if (want) aiMenuItems()[0]?.focus();
+    }
+    function aiDrawerMenuReset() { toggleAiDrawerMenu(false); resetAiDrawerConversation(); }
+    function aiDrawerMenuSettings() { toggleAiDrawerMenu(false); openAiSettingsModal(); }
+    (function initAiDrawerMenu() {
+      const wrap = document.getElementById('aiDrawerMenuWrap');
+      if (!wrap) return;
+      wrap.addEventListener('keydown', e => {
+        const m = document.getElementById('aiDrawerMenu');
+        if (m.hidden) return;
+        const items = aiMenuItems(), i = items.indexOf(document.activeElement), n = items.length;
+        const to = { ArrowDown: items[(i + 1) % n], ArrowUp: items[(i - 1 + n) % n], Home: items[0], End: items[n - 1] }[e.key];
+        if (to) { e.preventDefault(); to.focus(); }
+        else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); toggleAiDrawerMenu(false); document.getElementById('aiDrawerOptionsBtn').focus(); }   // the window Esc handler (drawer) never sees it
+        else if (e.key === 'Tab') toggleAiDrawerMenu(false);
+      });
+      document.addEventListener('click', e => { if (!wrap.contains(e.target)) toggleAiDrawerMenu(false); });
+      // the scrim is inert with the rest of the page, so a click on it lands on the root element: that closes the drawer
+      document.addEventListener('click', e => {
+        if ((e.target === document.documentElement || e.target === document.body) && layerTop()?.id === 'aiChatDrawer') toggleAiDrawer(false);
+      });
+    })();
     function resetAiDrawerConversation() {
       aiDrawerCase = guideReady() ? PoshtibanGuide.createCase() : {};
       aiDrawerNextOpts = null;
       const H = document.getElementById('aiChatHistoryContainer');
-      if (H) while (H.children.length > 1) H.lastElementChild.remove();   // the greeting stays
+      if (H) [...H.children].forEach(c => { if (!c.hasAttribute('data-keep')) c.remove(); });   // the greeting and the start block stay
       const input = document.getElementById('aiChatDrawerInput');
       if (input) input.focus();
     }
@@ -1186,34 +1215,32 @@
      * Floating AI Assistant Chat Drawer with Multi-Turn Conversation
      */
 
-    let drawerTimer = null;   // the pending slide timer: a toggle within 300 ms cancels the other direction's
+    let drawerTimer = null;   // the pending hide: a re-open within 230 ms cancels it
     function toggleAiDrawer(forceOpen) {
       playHapticSound('click');
       const drawer = document.getElementById("aiChatDrawer");
       if (!drawer) return;
-
+      const scrim = document.getElementById("aiDrawerScrim");
       const isClosed = drawer.classList.contains("pp-drawer-closed") || drawer.classList.contains("hidden");
       const shouldOpen = forceOpen !== undefined ? forceOpen : isClosed;
-
+      clearTimeout(drawerTimer);
       if (shouldOpen) {
         drawer.classList.remove("hidden");
+        scrim?.classList.remove("hidden");
         layerOpen(drawer, document.activeElement);
         lockBodyScroll();
-        clearTimeout(drawerTimer);
-        drawerTimer = setTimeout(() => {
-          drawer.classList.remove("pp-drawer-closed");
-          // F-08: فوکوس داخل فیلد پیام تا کاربر کیبورد بتواند فوراً بنویسد
-          const input = document.getElementById("aiChatDrawerInput");
-          if (input) input.focus();
-        }, 320);
+        void drawer.offsetWidth;   // laid out at its closed position first, so it slides in with no delay
+        drawer.classList.remove("pp-drawer-closed");
+        document.documentElement.classList.add('pp-drawer-open');
+        document.getElementById("aiChatDrawerInput")?.focus({ preventScroll: true });   // the one focus move
       } else {
+        toggleAiDrawerMenu(false);
         drawer.classList.add("pp-drawer-closed");
+        scrim?.classList.add("hidden");
+        document.documentElement.classList.remove('pp-drawer-open');
         layerClose(drawer);
-        clearTimeout(drawerTimer);
-        drawerTimer = setTimeout(() => {
-          drawer.classList.add("hidden");
-          unlockBodyScroll();
-        }, 300);
+        const done = () => { drawer.classList.add("hidden"); unlockBodyScroll(); };
+        if (ppReduced()) done(); else drawerTimer = setTimeout(done, 230);
       }
     }
 
