@@ -1957,6 +1957,7 @@
       const THINK_STEPS = [K('chat.think.1'), K('chat.think.2'), K('chat.think.3')].map(T);
       let thinkStep = 0;
       const thinkText = loadingBubble.querySelector("[data-think-text]");
+      { const st = document.getElementById('aiDrawerStatus'); if (st) st.textContent = THINK_STEPS[0]; }   // announce once; the step texts are visual only
       const thinkTimer = setInterval(() => {
         thinkStep = Math.min(thinkStep + 1, THINK_STEPS.length - 1);
         thinkText.textContent = THINK_STEPS[thinkStep];

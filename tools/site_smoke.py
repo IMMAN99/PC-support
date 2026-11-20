@@ -4318,8 +4318,9 @@ def dc_busy_blocks_second_send(page, st):
     page.fill("#aiChatDrawerInput", "دوم"); page.press("#aiChatDrawerInput", "Enter")
     page.evaluate("() => sendQuickAiQuery('سوم')")
     busy = page.evaluate("() => [document.getElementById('aiChatDrawerSendBtn').disabled, document.getElementById('aiChatHistoryContainer').getAttribute('aria-busy')]")
+    said = page.evaluate("() => [document.getElementById('aiDrawerStatus').textContent, T('chat.think.1')]")
     ok = poll(page, DC_IDLE, 6000)
-    return {"busy_state": _ck(busy == [True, "true"], f"{busy}"), "one_user_bubble": _ck(page.evaluate(DC_UB) == 1, f"{page.evaluate(DC_UB)}"),
+    return {"thinking_announced": _ck(bool(said[1]) and said[0] == said[1], f"{said}"), "busy_state": _ck(busy == [True, "true"], f"{busy}"), "one_user_bubble": _ck(page.evaluate(DC_UB) == 1, f"{page.evaluate(DC_UB)}"),
             "one_answer": _ck(ok and page.evaluate(DC_AN) == 1, f"{page.evaluate(DC_AN)}"), "idle_after": _ck(ok, "send enabled, aria-busy false")}
 
 
