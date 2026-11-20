@@ -1559,9 +1559,9 @@
       </div>
       <div id="aiDrawerStart" class="pp-ai-start" data-keep>
         <div id="aiQuickChips" class="pp-ai-chips">
-          <button type="button" class="pp-chip" data-onclick="sendQuickAiQuery('برای بازی سنگین چقدر رم و گرافیک لازمه؟')" data-i18n="drawer.chip.games">سیستم مورد نیاز بازی‌ها</button>
-          <button type="button" class="pp-chip" data-onclick="sendQuickAiQuery('آیا ویندوز ۱۱ روی پردازندهٔ نسل ۷ اینتل نصب می‌شه؟')" data-i18n="drawer.chip.win11">سازگاری ویندوز ۱۱</button>
-          <button type="button" class="pp-chip" data-onclick="sendQuickAiQuery('هر چند وقت یک‌بار باید خمیر حرارتی عوض بشه؟')" data-i18n="drawer.chip.paste">زمان تعویض خمیر حرارتی</button>
+          <button type="button" class="pp-chip" data-onclick="sendQuickAiChip(this)" data-ask-key="drawer.chip.games.ask" data-i18n="drawer.chip.games">سیستم مورد نیاز بازی‌ها</button>
+          <button type="button" class="pp-chip" data-onclick="sendQuickAiChip(this)" data-ask-key="drawer.chip.win11.ask" data-i18n="drawer.chip.win11">سازگاری ویندوز ۱۱</button>
+          <button type="button" class="pp-chip" data-onclick="sendQuickAiChip(this)" data-ask-key="drawer.chip.paste.ask" data-i18n="drawer.chip.paste">زمان تعویض خمیر حرارتی</button>
         </div>
         <button type="button" class="pp-btn pp-ai-remote" data-onclick="toggleAiDrawer(false); openRemoteModal();"><span data-i18n="drawer.remote.link">جوابت را نگرفتی؟ درخواست پشتیبانی ریموت بده</span><svg class="pp-arw" data-arrow="next" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M19 12H5M11 6l-6 6 6 6"></path></svg></button>
       </div>

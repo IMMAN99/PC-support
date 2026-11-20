@@ -1133,9 +1133,20 @@ html.pp-drawer-open #toastBox { bottom: calc(112px + env(safe-area-inset-bottom,
 @media (min-width: 1420px) { .pp-foot-bottom { padding-bottom: 96px; } }
 @media (prefers-reduced-motion: reduce) { .pp-ai-scrim:not(.hidden) { animation: none; } .pp-aidr.pp-aidr { transition: none; } }
 @media (forced-colors: active) {
-  .pp-ai-hbtn, .pp-ai-opt, .pp-ai-mi, .pp-ai-menu, .pp-ai-input, .pp-ai-send, .pp-aidr .pp-ai-remote, .pp-ai-chips .pp-chip, .pp-ai-bub, .pp-ai-tile { border: 1px solid CanvasText; }
+  .pp-ai-hbtn, .pp-ai-opt, .pp-ai-mi, .pp-ai-menu, .pp-ai-input, .pp-ai-send, .pp-aidr .pp-ai-remote, .pp-ai-chips .pp-chip, .pp-ai-bub, .pp-ai-tile, .pp-ai-me, .pp-ai-act { border: 1px solid CanvasText; }
   .pp-ai-opt[aria-checked="true"] { background: Highlight; color: HighlightText; border-color: Highlight; }
   .pp-ai-scrim:not(.hidden) { background: transparent; }
 }
+/* conversation: the visitor's bubble (inline-end at every width), the thinking bubble, the failure note, the one action row */
+.pp-ai-me { align-self: flex-end; max-width: 85%; padding: 10px 16px; border-radius: 22px; border-end-end-radius: 6px; background: var(--orange); color: var(--orange-ink); font-weight: 600; overflow-wrap: anywhere; white-space: pre-wrap; }
+.pp-ai-think { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; color: var(--soft); }
+.pp-ai-thinktext { font-weight: 700; color: var(--accent); }
+.pp-ai-bub [data-ai-note] { margin: 10px 0 0; font-size: 13px; line-height: 1.6; color: var(--soft); }
+.pp-ai-acts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--edge); }
+.pp-ai-act { display: inline-block; min-height: 44px; padding: 8px 16px; border-radius: 22px; border: 1.5px solid var(--outline); background: var(--surface); color: var(--ink); font: inherit; font-size: 14px; line-height: 1.5; font-weight: 700; text-align: start; cursor: pointer; max-width: 100%; }
+.pp-ai-act:hover { border-color: var(--accent); background: var(--peach); }
+.pp-ai-act .pp-arw { display: inline; margin-inline-start: 8px; }   /* the arrow stays on the line of its label */
+.pp-ai-bub[dir="rtl"] [data-arrow] { transform: none; }    /* arrows point forward for the bubble's own direction, not the page's */
+.pp-ai-bub[dir="ltr"] [data-arrow] { transform: scaleX(-1); }
 .pp-ai-skipbtn { border-color: var(--line); }   /* Task 1's skip button keeps its light outline (it was border-brand-blue/40, which the production bundle lacks) */
 /* end AI drawer B */

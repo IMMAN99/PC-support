@@ -4139,6 +4139,227 @@ def drw_welcome(page):
     return {"welcome_english_line": _ck(g is not None and g["shown"] and g["display"] == "block" and g["text"] == "You can also write in English." and g["prev"] == "P", f"{g}")}
 
 
+# ---- task 3: the conversation (bubbles, action row, answer-start scroll, busy, English chips, trying state, bidi)
+DC_LIVE = "برای باز کردن Task Manager کلیدهای Ctrl+Shift+Esc را بزن.\n\n1. ابتدا کابل برق را بررسی کن.\n2. سپس سیستم را دوباره روشن کن."
+DC_LIVE_EN = "Check the power cable first.\n\n1. Unplug it for 30 seconds.\n2. Plug it back in and restart."
+DC_ANS = "() => [...document.querySelectorAll('#aiChatHistoryContainer > .pp-ai-bub:not([data-keep]):not(.pp-ai-think)')]"
+DC_UB = "document.querySelectorAll('#aiChatHistoryContainer > .pp-ai-me').length"
+DC_AN = "document.querySelectorAll('#aiChatHistoryContainer > .pp-ai-bub:not([data-keep]):not(.pp-ai-think)').length"
+DC_IDLE = "() => document.getElementById('aiChatHistoryContainer').getAttribute('aria-busy') === 'false' && !document.getElementById('aiChatDrawerSendBtn').disabled"
+
+
+def _dc_case(ctx, tid, fn, w=390, h=844, lang="fa", key=False):
+    c = None
+    st = {"n": 0, "mode": "ok", "held": [], "body": DC_LIVE}
+    try:
+        c, page, _ = ctx.page(w, h, lang, "light", test_id=tid)
+
+        def handle(r):
+            if r.request.method == "OPTIONS": return r.fulfill(status=204, headers=AIFAIL_CORS)
+            st["n"] += 1
+            m = st["mode"]
+            if m == "hang": st["held"].append(r)
+            elif m == "abort": r.abort()
+            elif m == "401": r.fulfill(status=401, headers=AIFAIL_CORS, json={"error": {"message": "bad key"}})
+            else: r.fulfill(status=200, headers=AIFAIL_CORS, json={"choices": [{"message": {"role": "assistant", "content": st["body"]}, "finish_reason": "stop"}]})
+        page.route("https://api.openai.com/**", handle)
+        ctx.load(page, lang); settle(page); lib(page)
+        page.evaluate(AIFAIL_SPY)
+        if key: page.evaluate(AIFAIL_KEY)
+        page.evaluate("() => { window.LOCAL_THINK_MS = 0; }")
+        page.evaluate("toggleAiDrawer(true)"); poll(page, DRW_OPEN, 2500); page.wait_for_timeout(300)
+        return result(tid, fn(page, st))
+    except Exception as e:
+        return {"id": tid, "status": "fail", "failed_checks": ["run"], "error": f"{type(e).__name__}: {e}"[:400]}
+    finally:
+        for r in st["held"] if c else []:
+            try: r.abort()
+            except Exception: pass
+        if c: c.close()
+
+
+def _dc_ask(page, text="صفحه‌ی کامپیوترم آبی می‌شه", ms=8000):
+    page.fill("#aiChatDrawerInput", text); page.press("#aiChatDrawerInput", "Enter")
+    page.wait_for_timeout(50)
+    return poll(page, DC_IDLE, ms)
+
+
+def dc_start_hides(page, st):
+    vis = "() => { const e = document.getElementById('aiDrawerStart'); return !e.hidden && getComputedStyle(e).display !== 'none' && e.getClientRects().length > 0; }"
+    a = page.evaluate(vis); _dc_ask(page); b = page.evaluate(vis)
+    page.evaluate("aiDrawerMenuReset()"); c = page.evaluate(vis)
+    return {"visible_empty": _ck(a, ""), "hidden_after_answer": _ck(not b, ""), "visible_after_reset": _ck(c, "")}
+
+
+DC_ACTS = """() => { const b = [...document.querySelectorAll('#aiChatHistoryContainer > .pp-ai-bub:not([data-keep])')].pop(), rows = b.querySelectorAll('.pp-ai-acts'),
+  btns = [...b.querySelectorAll('.pp-ai-acts button')].map(x => { const r = x.getBoundingClientRect(), svg = x.querySelector('svg'); let same = true;
+    if (svg) { const s = svg.getBoundingClientRect(), tn = [...x.childNodes].find(n => n.nodeType === 3 && n.textContent.trim()), q = document.createRange(); q.selectNodeContents(tn);
+      const L = [...q.getClientRects()], last = L[L.length - 1]; same = !!last && Math.abs((s.top + s.bottom) / 2 - (last.top + last.bottom) / 2) < last.height; }
+    return { t: x.textContent.trim(), h: Math.round(r.height * 10) / 10, arrow: !!svg, same }; });
+  return { rows: rows.length, btns }; }"""
+
+
+def _dc_acts_checks(page, copy):
+    g = page.evaluate(DC_ACTS); t = [b["t"] for b in g["btns"]]
+    return {"one_row": _ck(g["rows"] == 1, f"{g['rows']}"),
+            "labels": _ck(("کپی مراحل" in t) == copy and "درخواست ریموت با همین خلاصه" in t and "رزرو نوبت حضوری" in t, f"{t}"),
+            "targets_44": _ck(all(b["h"] >= 44 for b in g["btns"]), f"{[b['h'] for b in g['btns']]}"),
+            "arrow_on_label_line": _ck(all(b["same"] for b in g["btns"] if b["arrow"]) and any(b["arrow"] for b in g["btns"]), f"{g['btns']}")}
+
+
+def dc_actions_guide(page, st):
+    _dc_ask(page, "لپ‌تاپم روشن نمی‌شود"); return _dc_acts_checks(page, True)
+
+
+def dc_actions_live(page, st):
+    _dc_ask(page, "لپ‌تاپم روشن نمی‌شود", 12000)
+    out = _dc_acts_checks(page, True)
+    out["live_label"] = _ck(page.evaluate("() => /هوش مصنوعی/.test(document.querySelector('#aiChatHistoryContainer > .pp-ai-bub:not([data-keep]) .pp-ai-src').textContent)"), "live source")
+    out["copy_has_numbered_lines"] = _ck(page.evaluate("() => (document.querySelector('#aiChatHistoryContainer > .pp-ai-bub:not([data-keep])').dataset.aiSteps || '').split('\\n').length === 2"), "2 steps")
+    return out
+
+
+DC_ARROW = "() => { const b = [...document.querySelectorAll('#aiChatHistoryContainer > .pp-ai-bub:not([data-keep])')].pop(), a = b.querySelector('.pp-ai-acts [data-arrow]'); return [b.dir, getComputedStyle(a).transform]; }"
+
+
+def dc_arrow_follows_bubble(page, st):
+    lang = page.evaluate("document.documentElement.lang")
+    page.evaluate("setAiLang('en')" if lang != "en" else "setAiLang('fa')")
+    _dc_ask(page, "My computer shows a blue screen" if lang != "en" else "صفحه‌ی کامپیوترم آبی می‌شه")
+    d, t = page.evaluate(DC_ARROW)
+    want_ltr = lang != "en"
+    return {"dir": _ck(d == ("ltr" if want_ltr else "rtl"), d), "arrow": _ck((t != "none") == want_ltr, f"{d} {t}")}   # LTR answer: flipped to point right; RTL answer: left, as drawn
+
+
+DC_SCROLL = "() => { const h = document.getElementById('aiChatHistoryContainer'), b = [...h.querySelectorAll(':scope > .pp-ai-bub:not([data-keep])')].pop(); return [b.getBoundingClientRect().top - h.getBoundingClientRect().top, h.scrollTop + h.clientHeight >= h.scrollHeight - 1]; }"
+
+
+def dc_scroll_to_answer_start(page, st):
+    _dc_ask(page); page.wait_for_timeout(150)
+    top, atend = page.evaluate(DC_SCROLL)
+    return {"answer_top": _ck(0 <= top <= 24 or (atend and 0 <= top), f"top {top:.1f} (history cannot scroll further: {atend})")}
+
+
+def dc_busy_blocks_second_send(page, st):
+    page.evaluate("() => { window.LOCAL_THINK_MS = 1200; }")
+    page.fill("#aiChatDrawerInput", "اول"); page.press("#aiChatDrawerInput", "Enter")
+    page.fill("#aiChatDrawerInput", "دوم"); page.press("#aiChatDrawerInput", "Enter")
+    page.evaluate("() => sendQuickAiQuery('سوم')")
+    busy = page.evaluate("() => [document.getElementById('aiChatDrawerSendBtn').disabled, document.getElementById('aiChatHistoryContainer').getAttribute('aria-busy')]")
+    ok = poll(page, DC_IDLE, 6000)
+    return {"busy_state": _ck(busy == [True, "true"], f"{busy}"), "one_user_bubble": _ck(page.evaluate(DC_UB) == 1, f"{page.evaluate(DC_UB)}"),
+            "one_answer": _ck(ok and page.evaluate(DC_AN) == 1, f"{page.evaluate(DC_AN)}"), "idle_after": _ck(ok, "send enabled, aria-busy false")}
+
+
+def dc_en_chips_send_english(page, st):
+    ask = page.evaluate("() => T('drawer.chip.games.ask')")
+    page.click("#aiQuickChips .pp-chip >> nth=0"); poll(page, DC_IDLE, 8000)
+    g = page.evaluate("() => [document.querySelector('#aiChatHistoryContainer > .pp-ai-me').textContent, [...document.querySelectorAll('#aiChatHistoryContainer > .pp-ai-bub:not([data-keep])')].pop().dir]")
+    return {"english_bubble": _ck(g[0] == ask and bool(ask) and not re.search(r"[\u0600-\u06FF]", g[0]), f"{g[0]!r}"), "answer_ltr": _ck(g[1] == "ltr", g[1])}
+
+
+def dc_en_switch_mid_conversation(page, st):
+    _dc_ask(page)
+    d0 = page.evaluate(DC_ARROW)[0]
+    page.evaluate("toggleAiDrawer(false)"); poll(page, DRW_CLOSED, 2000)
+    page.focus("#langToggleBtn"); page.keyboard.press("Enter"); poll(page, "() => PoshtibanI18n.shown() === 'en'", 3500)
+    page.evaluate("toggleAiDrawer(true)"); poll(page, DRW_OPEN, 2500); page.evaluate("aiDrawerMenuReset()")
+    page.click("#aiQuickChips .pp-chip >> nth=1"); poll(page, DC_IDLE, 8000)
+    g = page.evaluate("() => [[...document.querySelectorAll('#aiChatHistoryContainer > .pp-ai-me')].pop().textContent, [...document.querySelectorAll('#aiChatHistoryContainer > .pp-ai-bub:not([data-keep])')].pop().dir]")
+    return {"old_answer_kept_rtl": _ck(d0 == "rtl", d0), "english_bubble": _ck(not re.search(r"[\u0600-\u06FF]", g[0]) and len(g[0]) > 10, f"{g[0]!r}"), "answer_ltr": _ck(g[1] == "ltr", g[1])}
+
+
+def dc_user_bubble_same_side(page, st):
+    out = {}
+    for w in (390, 1440):
+        page.set_viewport_size({"width": w, "height": 900 if w > 600 else 844}); page.wait_for_timeout(250)
+        if w == 390: _dc_ask(page, "سلام")
+        g = page.evaluate("() => { const h = document.getElementById('aiChatHistoryContainer').getBoundingClientRect(), b = document.querySelector('#aiChatHistoryContainer > .pp-ai-me').getBoundingClientRect();"
+                          " const rtl = getComputedStyle(document.getElementById('aiChatHistoryContainer')).direction === 'rtl'; return rtl ? b.left - h.left : h.right - b.right; }")      # inline-end: the left edge in Persian, the right edge in English
+        out[f"inline_end_{w}"] = _ck(0 <= g <= 30, f"gap to the inline-end edge {g:.1f}")
+    return out
+
+
+def dc_long_text_wraps(page, st):
+    page.evaluate("() => { const i = document.getElementById('aiChatDrawerInput'); i.value = 'A'.repeat(2000); handleAiChatSubmit(new Event('submit')); }")
+    poll(page, DC_IDLE, 8000)
+    g = page.evaluate("() => { const h = document.getElementById('aiChatHistoryContainer'), b = document.querySelector('#aiChatHistoryContainer > .pp-ai-me').getBoundingClientRect(), r = h.getBoundingClientRect();"
+                      " return [h.scrollWidth, h.clientWidth, b.left >= r.left - 0.5 && b.right <= r.right + 0.5, document.getElementById('aiChatDrawerInput').maxLength, document.getElementById('aiChatDrawerInput').getAttribute('enterkeyhint')]; }")
+    return {"no_horizontal_scroll": _ck(g[0] <= g[1] and g[2], f"{g}"), "maxlength_1000": _ck(g[3] == 1000 and g[4] == "send", f"{g[3:]}")}
+
+
+def dc_answer_lang_attr(page, st):
+    _dc_ask(page); fa = page.evaluate("() => { const b = [...document.querySelectorAll('#aiChatHistoryContainer > .pp-ai-bub:not([data-keep])')].pop(); return [b.lang, b.dir]; }")
+    page.evaluate("setAiLang('en')"); _dc_ask(page, "My computer shows a blue screen")
+    en = page.evaluate("() => { const b = [...document.querySelectorAll('#aiChatHistoryContainer > .pp-ai-bub:not([data-keep])')].pop(); return [b.lang, b.dir, /[۰-۹]/.test(b.innerText), getComputedStyle(b.querySelector('ol') || b).listStyleType]; }")
+    return {"fa_answer": _ck(fa == ["fa", "rtl"], f"{fa}"), "en_answer": _ck(en[:2] == ["en", "ltr"], f"{en}"), "latin_digits": _ck(not en[2] and en[3] in ("decimal", "disc", "none"), f"{en}")}
+
+
+def dc_latin_run_isolated(page, st):
+    page.evaluate("() => { const d = document.createElement('div'); d.id = 'dcFmt'; d.dir = 'rtl'; d.innerHTML = formatMarkdownToHtml('برای باز کردن Task Manager کلیدهای Ctrl+Shift+Esc را بزن.\\n\\nاز `cmd /c dir` استفاده کن.'); document.body.appendChild(d); }")
+    g = page.evaluate("""() => { const d = document.getElementById('dcFmt'), out = [], w = document.createTreeWalker(d, NodeFilter.SHOW_TEXT);
+      for (let n; (n = w.nextNode());) { const m = n.textContent.match(/[A-Za-z][A-Za-z+ ]*[A-Za-z]/); if (m && !n.parentElement.closest('code')) out.push([m[0], !!n.parentElement.closest('bdi, [dir=ltr]') && n.parentElement !== d]); }
+      return { runs: out, code: d.querySelector('code').dir }; }""")
+    return {"latin_runs_isolated": _ck(len(g["runs"]) >= 2 and all(r[1] for r in g["runs"]), f"{g['runs']}"), "code_ltr": _ck(g["code"] == "ltr", g["code"])}
+
+
+DC_THINK = "() => { const t = document.querySelector('#aiChatHistoryContainer > .pp-ai-think'); return t ? t.textContent.replace(/\\s+/g, ' ').trim() : ''; }"
+
+
+def dc_trying_and_skip(page, st):
+    page.evaluate("() => { window.LOCAL_THINK_MS = undefined; }")
+    st["mode"] = "hang"; page.fill("#aiChatDrawerInput", "لپ‌تاپم روشن نمی‌شود"); page.press("#aiChatDrawerInput", "Enter")
+    page.wait_for_timeout(2400); early = page.evaluate(DC_THINK)
+    page.wait_for_timeout(1000); late = page.evaluate(DC_THINK)
+    box = page.evaluate("() => { const b = document.querySelector('#aiChatHistoryContainer > .pp-ai-think .pp-ai-skipbtn'); if (!b) return null; const r = b.getBoundingClientRect(); return [b.textContent.trim(), r.width, r.height]; }")
+    out = {"not_before_3s": _ck("در حال تلاش با هوش مصنوعی…" not in early, early), "trying_text": _ck("در حال تلاش با هوش مصنوعی…" in late, late),
+           "skip_button": _ck(bool(box) and box[0] == "جواب راهنمای سایت را بده" and box[1] >= 44 and box[2] >= 44, f"{box}")}
+    t0 = time.monotonic(); page.click("#aiChatHistoryContainer > .pp-ai-think .pp-ai-skipbtn")
+    ok = poll(page, DC_IDLE, 3000); dt = time.monotonic() - t0
+    for r in st["held"]: _aifail_late(r)
+    page.wait_for_timeout(600)
+    g = page.evaluate("() => [document.querySelectorAll('#aiChatHistoryContainer > .pp-ai-bub:not([data-keep]):not(.pp-ai-think)').length, !!document.querySelector('#aiChatHistoryContainer [data-ai-note]'), __toasts.length, aiTextSkip, document.querySelector('#aiChatHistoryContainer > .pp-ai-bub:not([data-keep]) .pp-ai-src').textContent]")
+    out["skip_answers_now"] = _ck(ok and dt < 0.6 and g[0] == 1, f"{dt:.2f} s, {g[0]} answers")
+    out["skip_silent"] = _ck(not g[1] and g[2] == 0 and g[3] == "" and "راهنمای داخلی" in g[4], f"note {g[1]}, toasts {g[2]}, memory {g[3]!r}")
+    st["mode"] = "abort"; _dc_ask(page, "لپ‌تاپم روشن نمی‌شود", 6000)
+    n = page.evaluate("() => { const b = [...document.querySelectorAll('#aiChatHistoryContainer > .pp-ai-bub:not([data-keep])')].pop(), n = b.querySelector('[data-ai-note]'), l = n && n.querySelector('[data-onclick=\"aiRetryLive()\"]'); return [n ? n.textContent : '', l ? l.getBoundingClientRect().height : 0, l ? l.textContent.trim() : '']; }")
+    out["failure_note_and_retry"] = _ck(AIFAIL_NOTE in n[0] and n[2] == "دوباره امتحان کن" and n[1] >= 44, f"{n}")
+    n1 = st["n"]; t0 = time.monotonic(); _dc_ask(page, "لپ‌تاپم روشن نمی‌شود", 3000)
+    out["remembered_instant"] = _ck(st["n"] == n1 and time.monotonic() - t0 < 0.8, f"requests {n1} -> {st['n']}")
+    return out
+
+
+def dc_rejected_silent(page, st):
+    st["mode"] = "401"; _dc_ask(page, "لپ‌تاپم روشن نمی‌شود", 6000)
+    n1, t1 = st["n"], page.evaluate("() => __toasts.length")
+    t0 = time.monotonic(); _dc_ask(page, "لپ‌تاپم روشن نمی‌شود", 3000)
+    g = page.evaluate("() => [__toasts.length, !!document.querySelector('#aiChatHistoryContainer [data-ai-note]')]")
+    return {"first_toast": _ck(t1 == 1, f"{t1}"), "next_silent_instant": _ck(st["n"] == n1 and g[0] == 1 and not g[1] and time.monotonic() - t0 < 0.8, f"requests {n1} -> {st['n']}, toasts {g[0]}, note {g[1]}")}
+
+
+def dc_no_infinite_animation(page, st):
+    st["mode"] = "hang"; page.fill("#aiChatDrawerInput", "لپ‌تاپم روشن نمی‌شود"); page.press("#aiChatDrawerInput", "Enter"); page.wait_for_timeout(3300)
+    g = page.evaluate("() => [[...document.querySelectorAll('#aiChatDrawer, #aiChatDrawer *')].filter(e => { const c = getComputedStyle(e); return c.animationName !== 'none' && c.animationIterationCount.includes('infinite'); }).map(e => String(e.className)), !!document.querySelector('#aiChatDrawer .animate-pulse')]")
+    return {"none_infinite": _ck(not g[0], f"{g[0]}"), "no_animate_pulse": _ck(not g[1], "")}
+
+
+def run_drawer_conv(ctx):
+    C = _dc_case
+    return [C(ctx, "drawer-start_hides_after_question", dc_start_hides),
+            C(ctx, "drawer-actions_row_guide-390", dc_actions_guide), C(ctx, "drawer-actions_row_guide-320", dc_actions_guide, 320, 640),
+            C(ctx, "drawer-actions_row_live-390", dc_actions_live, key=True), C(ctx, "drawer-actions_row_live-320", dc_actions_live, 320, 640, key=True),
+            C(ctx, "drawer-arrow_follows_bubble-fa", dc_arrow_follows_bubble), C(ctx, "drawer-arrow_follows_bubble-en", dc_arrow_follows_bubble, lang="en"),
+            C(ctx, "drawer-scroll_to_answer_start-320", dc_scroll_to_answer_start, 320, 640), C(ctx, "drawer-scroll_to_answer_start-390", dc_scroll_to_answer_start),
+            C(ctx, "drawer-scroll_to_answer_start-1440", dc_scroll_to_answer_start, 1440, 900),
+            C(ctx, "drawer-busy_blocks_second_send", dc_busy_blocks_second_send),
+            C(ctx, "drawer-en_chips_send_english", dc_en_chips_send_english, lang="en"), C(ctx, "drawer-en_switch_mid_conversation", dc_en_switch_mid_conversation, 1280, 800),
+            C(ctx, "drawer-user_bubble_same_side-fa", dc_user_bubble_same_side), C(ctx, "drawer-user_bubble_same_side-en", dc_user_bubble_same_side, lang="en"),
+            C(ctx, "drawer-long_text_wraps", dc_long_text_wraps), C(ctx, "drawer-answer_lang_attr", dc_answer_lang_attr),
+            C(ctx, "drawer-latin_run_isolated", dc_latin_run_isolated),
+            C(ctx, "drawer-trying_and_skip", dc_trying_and_skip, key=True), C(ctx, "drawer-rejected_silent", dc_rejected_silent, key=True),
+            C(ctx, "drawer-no_infinite_animation", dc_no_infinite_animation, key=True)]
+
+
 def run_drawer(ctx):
     out = []
     for lang in ("fa", "en"):
@@ -4160,7 +4381,7 @@ def run_drawer(ctx):
     for w, h in ((750, 342), (568, 320), (844, 390), (320, 256)):
         for lang in ("fa", "en"):
             out.append(_drw_case(ctx, f"drawer-short-{w}x{h}-{lang}", w, h, lang, "light", drw_short))
-    return out
+    return out + run_drawer_conv(ctx)
 
 
 # ----------------------------------------------------------------------------------------------- language engine (task 15, spec 5.4, 5.7)

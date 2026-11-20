@@ -351,7 +351,17 @@
         }
       }
       flushPara(); flushList();
-      return out.join('');
+      return aiIsolateLatin(out.join(''), markdownText);
+    }
+    // Persian text: every run of Latin text ("Task Manager", "Ctrl+Shift+Esc") sits in <bdi>, so punctuation and order stay right.
+    // Only text between tags is touched (never inside <a>, <code>, <pre>); entities such as &amp; are skipped.
+    function aiIsolateLatin(html, source) {
+      if (!/[\u0600-\u06FF]/.test(source)) return html;
+      let skip = 0;
+      return html.split(/(<[^>]*>)/).map(part => {
+        if (part[0] === '<') { const m = part.match(/^<(\/?)(a|code|pre)[\s>]/i); if (m) skip += m[1] ? -1 : 1; return part; }
+        return skip > 0 ? part : part.replace(/&#?\w+;|[A-Za-z0-9]+(?:[ .+\-_/:'’][A-Za-z0-9]+)*/g, t => t[0] === '&' || !/[A-Za-z]/.test(t) ? t : `<bdi>${t}</bdi>`);
+      }).join('');
     }
 
     /* AI2: the built-in guide (assets/js/ai/local-guide.js) answers in the main tool and in the chat drawer. Each place
@@ -418,7 +428,7 @@
     function aiActionsHtml(reply, kase, where) {
       const en = reply.lang === 'en', out = [];
       if (reply.steps.length) out.push(`<button type="button" data-ai-copy data-onclick="copyAiSteps(this)" class="pp-ai-ctl">${en ? 'Copy steps' : 'کپی مراحل'}</button>`);
-      if (reply.route === 'answer' && kase.cardId) out.push(`<button type="button" data-ai-handoff data-onclick="handoffAiCase('${where}')" class="pp-ai-ctl">${en ? 'Ask a technician with this summary' : 'درخواست ریموت با همین خلاصه'}</button>`);
+      if (reply.route === 'answer' && kase.cardId) out.push(`<button type="button" data-ai-handoff data-onclick="handoffAiCase('${where}')" class="pp-ai-ctl">${en ? 'Request remote support with this summary' : 'درخواست ریموت با همین خلاصه'}</button>`);
       return out.join('');
     }
     async function copyAiSteps(btn) {
@@ -475,7 +485,8 @@
       aiDrawerCase = guideReady() ? PoshtibanGuide.createCase() : {};
       aiDrawerNextOpts = null;
       const H = document.getElementById('aiChatHistoryContainer');
-      if (H) [...H.children].forEach(c => { if (!c.hasAttribute('data-keep')) c.remove(); });   // the greeting and the start block stay
+      if (H) { [...H.children].forEach(c => { if (!c.hasAttribute('data-keep')) c.remove(); }); H.scrollTop = 0; }   // the greeting and the start block stay
+      const start = document.getElementById('aiDrawerStart'); if (start) start.hidden = false;   // chips and the remote button come back
       const input = document.getElementById('aiChatDrawerInput');
       if (input) input.focus();
     }
@@ -1864,16 +1875,48 @@
     }
 
     function sendQuickAiQuery(query) {
+      if (aiBusy) return;
       const input = document.getElementById("aiChatDrawerInput");
       if (input) {
         input.value = query;
         handleAiChatSubmit(new Event('submit'));
       }
     }
+    // a chip sends its question in the language shown now (the chip's label is only the short name)
+    function sendQuickAiChip(btn) { sendQuickAiQuery(T(btn.dataset.askKey)); }
 
     let aiDrawerNextOpts = null;
+    let aiBusy = false;
+    // one message at a time: no second send while one is in progress (send disabled, log aria-busy)
+    function aiDrawerBusy(on) {
+      aiBusy = on;
+      document.getElementById('aiChatHistoryContainer')?.setAttribute('aria-busy', String(on));
+      const b = document.getElementById('aiChatDrawerSendBtn'); if (b) b.disabled = on;
+    }
+    // the one action row under every answer; arrows follow the bubble's own direction (site.css), not the page's
+    function aiDrawerActionsHtml(en, hasSteps) {
+      return `<div class="pp-ai-acts">`
+        + (hasSteps ? `<button type="button" data-ai-copy data-onclick="copyAiSteps(this)" class="pp-ai-act">${en ? 'Copy steps' : 'کپی مراحل'}</button>` : '')
+        + `<button type="button" data-ai-handoff data-onclick="handoffAiCase('drawer')" class="pp-ai-act">${en ? 'Request remote support with this summary' : 'درخواست ریموت با همین خلاصه'}${ARROW_NEXT}</button>`
+        + `<button type="button" data-onclick="openBookingModal(); toggleAiDrawer(false);" class="pp-ai-act">${en ? 'Book an in-person visit' : 'رزرو نوبت حضوری'}${ARROW_NEXT}</button>`
+        + `</div>`;
+    }
+    // the box that scrolls: the history, or the whole drawer on a short screen (CSS makes it one column there)
+    const aiScroller = () => matchMedia('(max-height: 559.98px)').matches ? document.getElementById('aiChatDrawer') : document.getElementById('aiChatHistoryContainer');
+    function aiScrollToStart(el) {   // the start of a new answer goes to the top, so the visitor reads it from its first line
+      const sc = aiScroller();
+      sc.scrollTop += el.getBoundingClientRect().top - sc.getBoundingClientRect().top - 8;
+    }
+    function aiScrollToEnd() {   // the visitor's own message and the waiting bubble stay in view
+      const sc = aiScroller(), last = document.getElementById('aiChatHistoryContainer').lastElementChild;
+      sc.scrollTop += last.getBoundingClientRect().bottom - sc.getBoundingClientRect().bottom + 12;
+    }
+    // numbered lines of a live answer, for «کپی مراحل»
+    const aiLiveSteps = md => String(md).split('\n').filter(l => /^\s*(\d+|[۰-۹]+)[.)]\s+\S/.test(l)).map(l => l.trim()).join('\n');
+
     async function handleAiChatSubmit(e) {
       if (e) e.preventDefault();
+      if (aiBusy) return;
       const input = document.getElementById("aiChatDrawerInput");
       const userMsg = input ? input.value.trim() : "";
       if (!userMsg) return;
@@ -1885,24 +1928,23 @@
 
       const historyContainer = document.getElementById("aiChatHistoryContainer");
       if (!historyContainer) return;
+      aiDrawerBusy(true);
+      document.getElementById('aiDrawerStart')?.setAttribute('hidden', '');
 
-      // Render User bubble
       const userBubble = document.createElement("div");
-      userBubble.className = "p-3 rounded-2xl bg-brand-blue text-white text-xs leading-relaxed max-w-[85%] self-end mr-auto shadow-sm";
+      userBubble.className = "pp-ai-me";
       userBubble.textContent = userMsg;
+      userBubble.setAttribute('dir', 'auto');
       userBubble.setAttribute('data-i18n-skip', '');   // the visitor's own text (5.4)
       historyContainer.appendChild(userBubble);
-      historyContainer.scrollTop = historyContainer.scrollHeight;
 
-
-      // Loading bubble
+      // Thinking bubble. After 3 s without a live answer it says the AI is being tried and offers the guide at once.
       const loadingBubble = document.createElement("div");
-      loadingBubble.className = "p-3 rounded-2xl bg-brand-lightGray dark:bg-[#1a1a1c] text-brand-gray text-xs flex items-center gap-2 border border-black/[0.04] dark:border-white/[0.04]";
+      loadingBubble.className = "pp-ai-bub pp-ai-think";
       loadingBubble.innerHTML = `
-        <span class="pp-think text-purple-500" aria-hidden="true"><i></i><i></i><i></i></span>
-        <span class="ai-gradient-text font-bold" aria-hidden="true" data-think-text>${mdEscape(T('chat.think.1'))}</span>
-        <span class="sr-only">${mdEscape(T('chat.think.1'))}</span>
-      `;
+        <span class="pp-think" aria-hidden="true"><i></i><i></i><i></i></span>
+        <span class="pp-ai-thinktext" aria-hidden="true" data-think-text>${mdEscape(T('chat.think.1'))}</span>
+        <span class="sr-only" data-think-sr>${mdEscape(T('chat.think.1'))}</span>`;
       loadingBubble.setAttribute('data-i18n-skip', '');
       const THINK_STEPS = [K('chat.think.1'), K('chat.think.2'), K('chat.think.3')].map(T);
       let thinkStep = 0;
@@ -1911,15 +1953,25 @@
         thinkStep = Math.min(thinkStep + 1, THINK_STEPS.length - 1);
         thinkText.textContent = THINK_STEPS[thinkStep];
       }, 700);
+      const trying = aiTrying(() => {
+        clearInterval(thinkTimer);
+        thinkText.textContent = T('ai.trying');
+        loadingBubble.querySelector('[data-think-sr]').textContent = T('ai.trying');
+        const skip = document.createElement('button');
+        skip.type = 'button'; skip.className = 'pp-ai-act pp-ai-skipbtn'; skip.textContent = T('ai.trying.skip');
+        skip.addEventListener('click', () => trying.skip());
+        loadingBubble.appendChild(skip);
+        aiScrollToEnd();
+      });
       historyContainer.appendChild(loadingBubble);
-      historyContainer.scrollTop = historyContainer.scrollHeight;
+      aiScrollToEnd();
+      const stopThinking = () => { clearInterval(thinkTimer); trying.done(); loadingBubble.remove(); };
 
       // W2 6.3 / 12: a bubble with only a message and the two ways to get help (a withheld answer, or a missing guide)
       const noGuideBubble = textKey => {
-        clearInterval(thinkTimer);
-        loadingBubble.remove();
+        stopThinking();
         const bubble = document.createElement("div");
-        bubble.className = "p-3.5 rounded-2xl bg-brand-lightGray dark:bg-[#1a1a1c] border border-black/[0.06] dark:border-white/[0.06] text-brand-dark dark:text-white leading-relaxed";
+        bubble.className = "pp-ai-bub";
         bubble.setAttribute('dir', curLang() === 'en' ? 'ltr' : 'rtl');
         bubble.setAttribute('data-i18n-skip', '');
         const msg = document.createElement("p");
@@ -1927,7 +1979,22 @@
         msg.textContent = T(textKey);
         bubble.append(msg, aiHelpNode(true));
         historyContainer.appendChild(bubble);
-        historyContainer.scrollTop = historyContainer.scrollHeight;
+        aiScrollToStart(bubble);
+      };
+      // one answer bubble, guide or live: its own lang and dir, the source line, the answer, the failure note, the action row
+      const showAnswer = ({ lang, source, md, steps, note }) => {
+        stopThinking();
+        const en = lang === 'en', b = document.createElement("div");
+        b.className = "pp-ai-bub";
+        b.setAttribute('dir', en ? 'ltr' : 'rtl');
+        b.setAttribute('lang', en ? 'en' : 'fa');
+        b.setAttribute('data-i18n-skip', '');   // an answer keeps the language it was written in (5.4)
+        b.dataset.aiSteps = steps || '';
+        b.innerHTML = `<div class="pp-ai-src"><span>${mdEscape(source)}</span></div>${formatMarkdownToHtml(md)}`
+          + (note ? `<div lang="${curLang()}" dir="${curLang() === 'en' ? 'ltr' : 'rtl'}">${note}</div>` : '')
+          + aiDrawerActionsHtml(en, !!steps);
+        historyContainer.appendChild(b);
+        aiScrollToStart(b);
       };
       const thinkStart = performance.now();
 
@@ -1937,63 +2004,20 @@
         const liveLang = guideOpts.lang && guideOpts.lang !== 'auto' ? guideOpts.lang : aiReplyLang(aiDrawerCase, userMsg);
         const payload = PoshtibanGuide.buildPrompt(aiDrawerCase, userMsg, liveLang, 'chat');
         if (aiIsGuidePick(aiDrawerCase, userMsg)) throw new Error("GUIDE_PICK");
-        const replyText = aiCheckedAnswer(await callAiApi(payload, 1, { text: true }), liveLang);
-        clearInterval(thinkTimer);
-        loadingBubble.remove();
+        const replyText = aiCheckedAnswer(await callAiApi(payload, 1, { signal: trying.signal, text: true }), liveLang);
         playHapticSound('success');
-
         PoshtibanGuide.noteLive(aiDrawerCase, userMsg, replyText);
-
-        const aiBubble = document.createElement("div");
-        aiBubble.className = "p-3.5 rounded-2xl bg-brand-lightGray dark:bg-[#1a1a1c] border border-black/[0.06] dark:border-white/[0.06] text-brand-dark dark:text-white leading-relaxed";
-        aiBubble.setAttribute('dir', liveLang === 'en' ? 'ltr' : 'rtl');
-        aiBubble.setAttribute('data-i18n-skip', '');   // an answer keeps the language it was written in (5.4)
-        aiBubble.innerHTML = `
-          <div class="flex items-center justify-between mb-1.5">
-            <div class="flex items-center gap-1.5 text-purple-600 dark:text-purple-400 font-bold text-[11px]">
-              <span class="w-2 h-2 rounded-full bg-purple-500 animate-pulse"></span>
-              <span>${mdEscape(aiSourceLive())}</span>
-            </div>
-          </div>
-          ${formatMarkdownToHtml(replyText)}
-          <div class="mt-3 pt-2 border-t border-black/[0.04] dark:border-white/[0.04] flex justify-between items-center">
-            <button data-onclick="openBookingModal(); toggleAiDrawer(false);" class="text-[10px] text-brand-blue font-bold hover:underline">
-              ${liveLang === 'en' ? 'Book an in-person visit' : 'رزرو نوبت حضوری'} ${ARROW_NEXT}
-            </button>
-          </div>
-        `;
-        historyContainer.appendChild(aiBubble);
-        historyContainer.scrollTop = historyContainer.scrollHeight;
+        showAnswer({ lang: liveLang, source: aiSourceLive(), md: replyText, steps: aiLiveSteps(replyText) });
       } catch (err) {
         if (aiIsWithheld(err)) { noGuideBubble(K('ai.safety.text')); return; }
         if (!aiSilentSkip(err)) await localThinkPause(thinkStart);
-        clearInterval(thinkTimer);
-        loadingBubble.remove();
+        noteAiFailure(err);   // before the render: it sets the memory the note line reads
         playHapticSound('success');
-
         const guide = PoshtibanGuide.respond(aiDrawerCase, userMsg, guideOpts);
-        const fallbackReply = guide.markdown, en = guide.lang === 'en';
-        noteAiFailure(err);
-
-        const aiBubble = document.createElement("div");
-        aiBubble.className = "p-3.5 rounded-2xl bg-brand-lightGray dark:bg-[#1a1a1c] border border-black/[0.06] dark:border-white/[0.06] text-brand-dark dark:text-white leading-relaxed";
-        aiBubble.setAttribute('dir', en ? 'ltr' : 'rtl');
-        aiBubble.setAttribute('data-i18n-skip', '');
-        aiBubble.dataset.aiSteps = aiStepsText(guide, aiDrawerCase);
-        aiBubble.innerHTML = `
-          <div class="flex items-center gap-1.5 text-brand-blue font-bold mb-1.5 text-[11px]">
-            <span>${AI_SOURCE_LOCAL[guide.lang]}</span>
-          </div>
-          ${formatMarkdownToHtml(fallbackReply)}
-          <div class="mt-3 pt-2 border-t border-black/[0.04] dark:border-white/[0.04] flex flex-wrap gap-2 justify-between items-center">
-            <button data-onclick="openBookingModal(); toggleAiDrawer(false);" class="text-[10px] text-brand-blue font-bold hover:underline">
-              ${en ? 'Book an in-person visit' : 'رزرو نوبت حضوری'} ${ARROW_NEXT}
-            </button>
-            ${aiActionsHtml(guide, aiDrawerCase, 'drawer')}
-          </div>
-        `;
-        historyContainer.appendChild(aiBubble);
-        historyContainer.scrollTop = historyContainer.scrollHeight;
+        showAnswer({ lang: guide.lang, source: AI_SOURCE_LOCAL[guide.lang], md: guide.markdown, steps: guide.steps.length ? aiStepsText(guide, aiDrawerCase) : '', note: aiNoteHtml() });
+      } finally {
+        trying.done();
+        aiDrawerBusy(false);
       }
     }
 

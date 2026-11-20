@@ -5,6 +5,9 @@
 (function () {
   var I = window.PoshtibanI18n;
   if (I && typeof I.register === 'function') I.register('fa', {
+    "drawer.chip.games.ask": "برای بازی سنگین چقدر رم و گرافیک لازمه؟",
+    "drawer.chip.win11.ask": "آیا ویندوز ۱۱ روی پردازندهٔ نسل ۷ اینتل نصب می‌شه؟",
+    "drawer.chip.paste.ask": "هر چند وقت یک‌بار باید خمیر حرارتی عوض بشه؟",
     "ai.badge.placeholder": "راهنمایی اولیه — برای اطمینان، بررسی کارشناس لازم است",
     "ai.btn.busy": "در حال بررسی…",
     "ai.btn.label": "بررسی هوشمند مشکل ✦",
