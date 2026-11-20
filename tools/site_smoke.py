@@ -3924,7 +3924,7 @@ def aifail_vision_ignores_memory(page, st):
     r = page.evaluate("""async () => { let e = ''; try { await callAiApi({ system: 's', messages: [{ role: 'user', text: 'x' }] }, 0); } catch (x) { e = x.message; noteAiFailure(x, true); }
       return { e, skip: aiTextSkip }; }""")
     return {"provider_called": _ck(st["n"] == 1 and r["e"] == "AI_KEY_REJECTED", f"requests {st['n']}, error {r['e']}"),
-            "memory_untouched": _ck(r["skip"] == "unreachable", f"aiTextSkip {r['skip']!r}")}
+            "memory_now_rejected": _ck(r["skip"] == "rejected", f"aiTextSkip {r['skip']!r}")}   # the photo call ignored 'unreachable'; its 401 stops text calls too
 
 
 def aifail_vision_blocked_after_reject(page, st):
@@ -3934,6 +3934,27 @@ def aifail_vision_blocked_after_reject(page, st):
       return { e, skip: aiTextSkip, toasts: __toasts.length - t }; }""")
     return {"no_request_sent": _ck(st["n"] == 1 and r["e"] == "AI_KEY_REJECTED", f"requests {st['n']}, error {r['e']}"),
             "rejected_toast": _ck(r["toasts"] == 1, f"new toasts {r['toasts']}"), "memory_kept": _ck(r["skip"] == "rejected", f"aiTextSkip {r['skip']!r}")}
+
+
+def aifail_vision_401_then_text_no_call(page, st):
+    st["mode"] = "401"
+    page.evaluate("""async () => { try { await callAiApi({ system: 's', messages: [{ role: 'user', text: 'x' }] }, 0); } catch (x) { noteAiFailure(x, true); } }""")
+    t0 = _aifail_ask(page); ok, dt = _aifail_done(page, t0, 4000)
+    return {"no_text_call": _ck(st["n"] == 1, f"provider calls {st['n']} (the photo call only)"), "answered": _ck(ok and "راهنمای داخلی سایت" in page.evaluate(AIFAIL_BADGE), page.evaluate(AIFAIL_BADGE))}
+
+
+def aifail_stale_retry_after_reject(page, st):
+    st["mode"] = "abort"
+    t0 = _aifail_ask(page); _aifail_done(page, t0, 4000)
+    has_link = page.locator(AIFAIL_RETRY).count() == 1
+    page.evaluate("() => { aiTextSkip = ''; }")      # as the settings save does; the links on screen stay
+    st["mode"] = "401"; n0 = st["n"]
+    t0 = _aifail_ask(page); _aifail_done(page, t0, 4000)
+    n1 = st["n"]
+    page.evaluate("() => aiRetryLive()")             # the old link
+    t0 = _aifail_ask(page); _aifail_done(page, t0, 4000)
+    return {"had_retry_link": _ck(has_link, ""), "new_key_rejected": _ck(n1 > n0 and page.evaluate("() => aiTextSkip") == "rejected", f"{n0} -> {n1}"),
+            "old_link_no_resend": _ck(st["n"] == n1, f"requests {n1} -> {st['n']}")}
 
 
 def aifail_skip_during_retry_sleep(page, st):
@@ -3962,7 +3983,7 @@ def run_aifail(ctx):
     cases = [("hang_trying_at_3s", aifail_hang_trying_at_3s), ("skip_answers_now", aifail_skip_answers_now), ("skip_ignores_late_answer", aifail_skip_ignores_late_answer),
              ("skip_next_tries_ai", aifail_skip_next_tries_ai), ("abort_note_and_memory", aifail_abort_note_and_memory), ("rejected_once", aifail_rejected_once),
              ("slow_valid_kept", aifail_slow_valid_kept), ("deadline_20s_with_retry", aifail_deadline_20s_with_retry), ("vision_ignores_memory", aifail_vision_ignores_memory),
-             ("vision_blocked_after_reject", aifail_vision_blocked_after_reject), ("skip_during_retry_sleep", aifail_skip_during_retry_sleep)]
+             ("vision_blocked_after_reject", aifail_vision_blocked_after_reject), ("vision_401_then_text_no_call", aifail_vision_401_then_text_no_call), ("stale_retry_after_reject", aifail_stale_retry_after_reject), ("skip_during_retry_sleep", aifail_skip_during_retry_sleep)]
     return [_aifail_case(ctx, "aifail-" + n, f) for n, f in cases] + [_aifail_case(ctx, "aifail-no_key_unchanged", aifail_no_key_unchanged, key=False)]
 
 
@@ -4302,6 +4323,12 @@ def dc_busy_blocks_second_send(page, st):
             "one_answer": _ck(ok and page.evaluate(DC_AN) == 1, f"{page.evaluate(DC_AN)}"), "idle_after": _ck(ok, "send enabled, aria-busy false")}
 
 
+def dc_focus_after_chip(page, st):
+    page.click("#aiQuickChips .pp-chip >> nth=0"); poll(page, DC_IDLE, 8000)
+    foc = page.evaluate("() => document.activeElement.id")
+    return {"focus_after_chip": _ck(foc == "aiChatDrawerInput", f"focus {foc!r}")}
+
+
 def dc_en_chips_send_english(page, st):
     ask = page.evaluate("() => T('drawer.chip.games.ask')")
     page.click("#aiQuickChips .pp-chip >> nth=0"); poll(page, DC_IDLE, 8000)
@@ -4311,13 +4338,17 @@ def dc_en_chips_send_english(page, st):
 
 def dc_en_switch_mid_conversation(page, st):
     _dc_ask(page)
-    d0 = page.evaluate(DC_ARROW)[0]
+    d0, d0_arrow = page.evaluate(DC_ARROW)
     page.evaluate("toggleAiDrawer(false)"); poll(page, DRW_CLOSED, 2000)
     page.focus("#langToggleBtn"); page.keyboard.press("Enter"); poll(page, "() => PoshtibanI18n.shown() === 'en'", 3500)
-    page.evaluate("toggleAiDrawer(true)"); poll(page, DRW_OPEN, 2500); page.evaluate("aiDrawerMenuReset()")
+    page.evaluate("toggleAiDrawer(true)"); poll(page, DRW_OPEN, 2500)
+    old = page.evaluate("() => { const b = [...document.querySelectorAll('#aiChatHistoryContainer > .pp-ai-bub:not([data-keep])')].pop(); return [b.dir, b.lang, getComputedStyle(b.querySelector('.pp-ai-acts [data-arrow]')).transform, b.querySelector('.pp-ai-acts').textContent.trim()]; }")
+    page.evaluate("() => { document.getElementById('aiDrawerStart').hidden = false; }")      # the chips come back without a reset, so the Persian answer stays
     page.click("#aiQuickChips .pp-chip >> nth=1"); poll(page, DC_IDLE, 8000)
     g = page.evaluate("() => [[...document.querySelectorAll('#aiChatHistoryContainer > .pp-ai-me')].pop().textContent, [...document.querySelectorAll('#aiChatHistoryContainer > .pp-ai-bub:not([data-keep])')].pop().dir]")
-    return {"old_answer_kept_rtl": _ck(d0 == "rtl", d0), "english_bubble": _ck(not re.search(r"[\u0600-\u06FF]", g[0]) and len(g[0]) > 10, f"{g[0]!r}"), "answer_ltr": _ck(g[1] == "ltr", g[1])}
+    new = page.evaluate(DC_ARROW)
+    return {"old_answer_kept_rtl": _ck(d0 == "rtl" and old[:2] == ["rtl", "fa"] and old[2] == d0_arrow and bool(re.search(r"[\u0600-\u06FF]", old[3])), f"{old}"),
+            "new_arrow_flipped": _ck(new[0] == "ltr" and new[1] != d0_arrow, f"{new} vs {d0_arrow}"), "english_bubble": _ck(not re.search(r"[\u0600-\u06FF]", g[0]) and len(g[0]) > 10, f"{g[0]!r}"), "answer_ltr": _ck(g[1] == "ltr", g[1])}
 
 
 def dc_user_bubble_same_side(page, st):
@@ -4367,9 +4398,11 @@ def dc_trying_and_skip(page, st):
            "skip_button": _ck(bool(box) and box[0] == "جواب راهنمای سایت را بده" and box[1] >= 44 and box[2] >= 44, f"{box}")}
     t0 = time.monotonic(); page.click("#aiChatHistoryContainer > .pp-ai-think .pp-ai-skipbtn")
     ok = poll(page, DC_IDLE, 3000); dt = time.monotonic() - t0
+    foc = page.evaluate("() => document.activeElement.id")
     for r in st["held"]: _aifail_late(r)
     page.wait_for_timeout(600)
     g = page.evaluate("() => [document.querySelectorAll('#aiChatHistoryContainer > .pp-ai-bub:not([data-keep]):not(.pp-ai-think)').length, !!document.querySelector('#aiChatHistoryContainer [data-ai-note]'), __toasts.length, aiTextSkip, document.querySelector('#aiChatHistoryContainer > .pp-ai-bub:not([data-keep]) .pp-ai-src').textContent]")
+    out["focus_after_skip"] = _ck(foc == "aiChatDrawerInput", f"focus {foc!r}")
     out["skip_answers_now"] = _ck(ok and dt < 0.6 and g[0] == 1, f"{dt:.2f} s, {g[0]} answers")
     out["skip_silent"] = _ck(not g[1] and g[2] == 0 and g[3] == "" and "راهنمای داخلی" in g[4], f"note {g[1]}, toasts {g[2]}, memory {g[3]!r}")
     st["mode"] = "abort"; _dc_ask(page, "لپ‌تاپم روشن نمی‌شود", 6000)
@@ -4406,7 +4439,7 @@ def run_drawer_conv(ctx):
             C(ctx, "drawer-reset_mid_answer-guide", dc_reset_mid_guide), C(ctx, "drawer-reset_mid_answer-hung", dc_reset_mid_hung, key=True),
             C(ctx, "drawer-handoff_live_question", dc_handoff_live_question, key=True), C(ctx, "drawer-handoff_guide_summary", dc_handoff_guide_summary),
             C(ctx, "drawer-busy_blocks_second_send", dc_busy_blocks_second_send),
-            C(ctx, "drawer-en_chips_send_english", dc_en_chips_send_english, lang="en"), C(ctx, "drawer-en_switch_mid_conversation", dc_en_switch_mid_conversation, 1280, 800),
+            C(ctx, "drawer-focus_after_chip", dc_focus_after_chip), C(ctx, "drawer-en_chips_send_english", dc_en_chips_send_english, lang="en"), C(ctx, "drawer-en_switch_mid_conversation", dc_en_switch_mid_conversation, 1280, 800),
             C(ctx, "drawer-user_bubble_same_side-fa", dc_user_bubble_same_side), C(ctx, "drawer-user_bubble_same_side-en", dc_user_bubble_same_side, lang="en"),
             C(ctx, "drawer-long_text_wraps", dc_long_text_wraps), C(ctx, "drawer-answer_lang_attr", dc_answer_lang_attr),
             C(ctx, "drawer-latin_run_isolated", dc_latin_run_isolated),

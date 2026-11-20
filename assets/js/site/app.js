@@ -118,6 +118,7 @@
       return `<p class="mt-3 text-xs text-brand-gray" data-ai-note>${mdEscape(T('ai.note.unreachable'))} <button type="button" class="pp-tap px-1 underline font-bold text-brand-blue" data-onclick="aiRetryLive()">${mdEscape(T('ai.note.retry'))}</button></p>`;
     }
     function aiRetryLive() {
+      if (aiTextSkip !== 'unreachable') return;   // an old link must not clear a rejection: the rejected key is not sent again until the settings are saved
       aiTextSkip = '';
       document.querySelectorAll('[data-ai-note] [data-onclick="aiRetryLive()"]').forEach(b => b.remove());
       (document.getElementById('aiChatDrawerInput')?.offsetParent ? document.getElementById('aiChatDrawerInput') : document.getElementById('aiProblemInput'))?.focus();
@@ -133,7 +134,7 @@
       }
       if (code === "AI_KEY_REJECTED") {
         aiKeyRejected = true;
-        if (!isVision) aiTextSkip = 'rejected';
+        aiTextSkip = 'rejected';   // the photo call too: one rejection stops every call
         renderAiKeyStatus();
         showToast(T('ai.toast.key.rejected'));
         return true;
@@ -1951,7 +1952,7 @@
       loadingBubble.innerHTML = `
         <span class="pp-think" aria-hidden="true"><i></i><i></i><i></i></span>
         <span class="pp-ai-thinktext" aria-hidden="true" data-think-text>${mdEscape(T('chat.think.1'))}</span>
-        <span class="sr-only" data-think-sr>${mdEscape(T('chat.think.1'))}</span>`;
+`;
       loadingBubble.setAttribute('data-i18n-skip', '');
       const THINK_STEPS = [K('chat.think.1'), K('chat.think.2'), K('chat.think.3')].map(T);
       let thinkStep = 0;
@@ -1963,7 +1964,7 @@
       const trying = aiTrying(() => {
         clearInterval(thinkTimer);
         thinkText.textContent = T('ai.trying');
-        loadingBubble.querySelector('[data-think-sr]').textContent = T('ai.trying');
+        const st = document.getElementById('aiDrawerStatus'); if (st) st.textContent = T('ai.trying');   // outside the busy log, so it is read at once
         const skip = document.createElement('button');
         skip.type = 'button'; skip.className = 'pp-ai-act pp-ai-skipbtn'; skip.textContent = T('ai.trying.skip');
         skip.addEventListener('click', () => trying.skip());
@@ -1973,7 +1974,7 @@
       aiDrawerAbort = () => trying.skip();
       historyContainer.appendChild(loadingBubble);
       aiScrollToEnd();
-      const stopThinking = () => { clearInterval(thinkTimer); trying.done(); loadingBubble.remove(); };
+      const stopThinking = () => { clearInterval(thinkTimer); trying.done(); loadingBubble.remove(); const st = document.getElementById('aiDrawerStatus'); if (st) st.textContent = ''; };
 
       // W2 6.3 / 12: a bubble with only a message and the two ways to get help (a withheld answer, or a missing guide)
       const noGuideBubble = textKey => {
@@ -2029,7 +2030,12 @@
         showAnswer({ lang: guide.lang, source: AI_SOURCE_LOCAL[guide.lang], md: guide.markdown, steps: guide.steps.length ? aiStepsText(guide, kase) : '', note: aiNoteHtml() });
       } finally {
         stopThinking();
-        if (gen === aiDrawerGen) { aiDrawerAbort = null; aiDrawerBusy(false); }
+        if (gen === aiDrawerGen) {
+          aiDrawerAbort = null; aiDrawerBusy(false);
+          // the chip or the skip button that had focus is gone: keep focus in the drawer, on the input
+          const a = document.activeElement, dr = document.getElementById('aiChatDrawer');
+          if (layerTop() === dr && (!a || a === document.body || !a.isConnected || !a.getClientRects().length)) input.focus({ preventScroll: true });
+        }
       }
     }
 
