@@ -1005,127 +1005,127 @@
     "i18n.notice.text": {
       "from": null,
       "to": "نسخهٔ انگلیسی بار نشد.",
-      "status": "draft",
+      "status": "approved",
       "note": "Task 16: the bilingual dictionary-failure notice (spec 5.7 step 5), built by i18n.js; it must show when English did not load, so both languages live in i18n.js. Draft, for owner approval. English: 'The English version could not be loaded.'"
     },
     "i18n.notice.retry": {
       "from": null,
       "to": "دوباره امتحان کن",
-      "status": "draft",
+      "status": "approved",
       "note": "Task 16: the bilingual dictionary-failure notice (spec 5.7 step 5), built by i18n.js; it must show when English did not load, so both languages live in i18n.js. Draft, for owner approval. English: 'Try English again'."
     },
     "plans.lead.1": {
       "from": "بررسی اولیه تا دقیقه رایگان است. پیش از هر کار پولی قیمت را می‌گوییم و بی‌تأیید تو کاری انجام نمی‌دهیم. هزینه‌ها با «اعتبار» حساب می‌شود؛ هر اعتبار تقریباً یک دقیقه کار کارشناس است.",
       "to": "بررسی اولیه تا",
-      "status": "draft",
+      "status": "approved",
       "note": "Task 17: the words are unchanged. The text runs around a number or link were wrapped in keyed spans so English can replace each run, so the rendered page now shows them as separate text nodes. Re-segmentation only, for owner confirmation."
     },
     "plans.lead.2": {
       "from": "بررسی اولیه تا دقیقه رایگان است. پیش از هر کار پولی قیمت را می‌گوییم و بی‌تأیید تو کاری انجام نمی‌دهیم. هزینه‌ها با «اعتبار» حساب می‌شود؛ هر اعتبار تقریباً یک دقیقه کار کارشناس است.",
       "to": "دقیقه رایگان است. پیش از هر کار پولی قیمت را می‌گوییم و بی‌تأیید تو کاری انجام نمی‌دهیم. هزینه‌ها با «اعتبار» حساب می‌شود؛ هر اعتبار تقریباً یک دقیقه کار کارشناس است.",
-      "status": "draft",
+      "status": "approved",
       "note": "Task 17: the words are unchanged. The text runs around a number or link were wrapped in keyed spans so English can replace each run, so the rendered page now shows them as separate text nodes. Re-segmentation only, for owner confirmation."
     },
     "plans.rate.1": {
       "from": "هر اعتبار = تومان",
       "to": "هر اعتبار =",
-      "status": "draft",
+      "status": "approved",
       "note": "Task 17: the words are unchanged. The text runs around a number or link were wrapped in keyed spans so English can replace each run, so the rendered page now shows them as separate text nodes. Re-segmentation only, for owner confirmation."
     },
     "plans.rate.2": {
       "from": "هر اعتبار = تومان",
       "to": "تومان",
-      "status": "draft",
+      "status": "approved",
       "note": "Task 17: the words are unchanged. The text runs around a number or link were wrapped in keyed spans so English can replace each run, so the rendered page now shows them as separate text nodes. Re-segmentation only, for owner confirmation."
     },
     "plans.buy.custom.1": {
       "from": "یا مقدار دلخواه ( اعتبار):",
       "to": "یا مقدار دلخواه (",
-      "status": "draft",
+      "status": "approved",
       "note": "Task 17: the words are unchanged. The text runs around a number or link were wrapped in keyed spans so English can replace each run, so the rendered page now shows them as separate text nodes. Re-segmentation only, for owner confirmation."
     },
     "plans.buy.custom.2": {
       "from": "یا مقدار دلخواه ( اعتبار):",
       "to": "اعتبار):",
-      "status": "draft",
+      "status": "approved",
       "note": "Task 17: the words are unchanged. The text runs around a number or link were wrapped in keyed spans so English can replace each run, so the rendered page now shows them as separate text nodes. Re-segmentation only, for owner confirmation."
     },
     "faq.a4.1": {
       "from": "بررسی اولیه تا دقیقه رایگان است. بعد از آن کارشناس قیمت کار را به اعتبار می‌گوید (هر اعتبار تقریباً یک دقیقه کار است) و فقط با تأیید تو شروع می‌کند. اگر مشکل حل نشود، چیزی پرداخت نمی‌کنی. قیمت نمونهٔ کارها و طرح‌های ماهانه در بخش «قیمت‌ها و طرح‌ها» آمده است.",
       "to": "بررسی اولیه تا",
-      "status": "draft",
+      "status": "approved",
       "note": "Task 17: the words are unchanged. The text runs around a number or link were wrapped in keyed spans so English can replace each run, so the rendered page now shows them as separate text nodes. Re-segmentation only, for owner confirmation."
     },
     "faq.a4.2": {
       "from": "بررسی اولیه تا دقیقه رایگان است. بعد از آن کارشناس قیمت کار را به اعتبار می‌گوید (هر اعتبار تقریباً یک دقیقه کار است) و فقط با تأیید تو شروع می‌کند. اگر مشکل حل نشود، چیزی پرداخت نمی‌کنی. قیمت نمونهٔ کارها و طرح‌های ماهانه در بخش «قیمت‌ها و طرح‌ها» آمده است.",
       "to": "دقیقه رایگان است. بعد از آن کارشناس قیمت کار را به اعتبار می‌گوید (هر اعتبار تقریباً یک دقیقه کار است) و فقط با تأیید تو شروع می‌کند. اگر مشکل حل نشود، چیزی پرداخت نمی‌کنی. قیمت نمونهٔ کارها و طرح‌های ماهانه در بخش «قیمت‌ها و طرح‌ها» آمده است.",
-      "status": "draft",
+      "status": "approved",
       "note": "Task 17: the words are unchanged. The text runs around a number or link were wrapped in keyed spans so English can replace each run, so the rendered page now shows them as separate text nodes. Re-segmentation only, for owner confirmation."
     },
     "footer.phone.label": {
       "from": "تلفن: · فکس:",
       "to": "تلفن:",
-      "status": "draft",
+      "status": "approved",
       "note": "Task 17: the words are unchanged. The text runs around a number or link were wrapped in keyed spans so English can replace each run, so the rendered page now shows them as separate text nodes. Re-segmentation only, for owner confirmation."
     },
     "footer.fax.label": {
       "from": "تلفن: · فکس:",
       "to": "· فکس:",
-      "status": "draft",
+      "status": "approved",
       "note": "Task 17: the words are unchanged. The text runs around a number or link were wrapped in keyed spans so English can replace each run, so the rendered page now shows them as separate text nodes. Re-segmentation only, for owner confirmation."
     },
     "booking.privacy.1": {
       "from": "اطلاعاتت فقط برای پیگیری همین درخواست استفاده می‌شود و ۱۲ ماه بعد از پایان کار پاک می‌شود. با ثبت درخواست، و را می‌پذیری.",
       "to": "اطلاعاتت فقط برای پیگیری همین درخواست استفاده می‌شود و ۱۲ ماه بعد از پایان کار پاک می‌شود. با ثبت درخواست،",
-      "status": "draft",
+      "status": "approved",
       "note": "Task 17: the words are unchanged. The text runs around a number or link were wrapped in keyed spans so English can replace each run, so the rendered page now shows them as separate text nodes. Re-segmentation only, for owner confirmation."
     },
     "booking.privacy.2": {
       "from": "اطلاعاتت فقط برای پیگیری همین درخواست استفاده می‌شود و ۱۲ ماه بعد از پایان کار پاک می‌شود. با ثبت درخواست، و را می‌پذیری.",
       "to": "و",
-      "status": "draft",
+      "status": "approved",
       "note": "Task 17: the words are unchanged. The text runs around a number or link were wrapped in keyed spans so English can replace each run, so the rendered page now shows them as separate text nodes. Re-segmentation only, for owner confirmation."
     },
     "booking.privacy.3": {
       "from": "اطلاعاتت فقط برای پیگیری همین درخواست استفاده می‌شود و ۱۲ ماه بعد از پایان کار پاک می‌شود. با ثبت درخواست، و را می‌پذیری.",
       "to": "را می‌پذیری.",
-      "status": "draft",
+      "status": "approved",
       "note": "Task 17: the words are unchanged. The text runs around a number or link were wrapped in keyed spans so English can replace each run, so the rendered page now shows them as separate text nodes. Re-segmentation only, for owner confirmation."
     },
     "rform.privacy.1": {
       "from": "اطلاعاتت فقط برای پیگیری همین درخواست استفاده می‌شود و ۱۲ ماه بعد از پایان کار پاک می‌شود. با ثبت درخواست، و را می‌پذیری.",
       "to": "اطلاعاتت فقط برای پیگیری همین درخواست استفاده می‌شود و ۱۲ ماه بعد از پایان کار پاک می‌شود. با ثبت درخواست،",
-      "status": "draft",
+      "status": "approved",
       "note": "Task 17: the words are unchanged. The text runs around a number or link were wrapped in keyed spans so English can replace each run, so the rendered page now shows them as separate text nodes. Re-segmentation only, for owner confirmation."
     },
     "rform.privacy.2": {
       "from": "اطلاعاتت فقط برای پیگیری همین درخواست استفاده می‌شود و ۱۲ ماه بعد از پایان کار پاک می‌شود. با ثبت درخواست، و را می‌پذیری.",
       "to": "و",
-      "status": "draft",
+      "status": "approved",
       "note": "Task 17: the words are unchanged. The text runs around a number or link were wrapped in keyed spans so English can replace each run, so the rendered page now shows them as separate text nodes. Re-segmentation only, for owner confirmation."
     },
     "rform.privacy.3": {
       "from": "اطلاعاتت فقط برای پیگیری همین درخواست استفاده می‌شود و ۱۲ ماه بعد از پایان کار پاک می‌شود. با ثبت درخواست، و را می‌پذیری.",
       "to": "را می‌پذیری.",
-      "status": "draft",
+      "status": "approved",
       "note": "Task 17: the words are unchanged. The text runs around a number or link were wrapped in keyed spans so English can replace each run, so the rendered page now shows them as separate text nodes. Re-segmentation only, for owner confirmation."
     },
     "rform.cost.1": {
       "from": "بررسی اولیه تا دقیقه رایگان است؛ پیش از هر کار پولی قیمت را به تو می‌گوییم و بی‌تأیید تو کاری انجام نمی‌دهیم. هر اعتبار تومان —",
       "to": "بررسی اولیه تا",
-      "status": "draft",
+      "status": "approved",
       "note": "Task 17: the words are unchanged. The text runs around a number or link were wrapped in keyed spans so English can replace each run, so the rendered page now shows them as separate text nodes. Re-segmentation only, for owner confirmation."
     },
     "rform.cost.2": {
       "from": "بررسی اولیه تا دقیقه رایگان است؛ پیش از هر کار پولی قیمت را به تو می‌گوییم و بی‌تأیید تو کاری انجام نمی‌دهیم. هر اعتبار تومان —",
       "to": "دقیقه رایگان است؛ پیش از هر کار پولی قیمت را به تو می‌گوییم و بی‌تأیید تو کاری انجام نمی‌دهیم. هر اعتبار",
-      "status": "draft",
+      "status": "approved",
       "note": "Task 17: the words are unchanged. The text runs around a number or link were wrapped in keyed spans so English can replace each run, so the rendered page now shows them as separate text nodes. Re-segmentation only, for owner confirmation."
     },
     "rform.cost.3": {
       "from": "بررسی اولیه تا دقیقه رایگان است؛ پیش از هر کار پولی قیمت را به تو می‌گوییم و بی‌تأیید تو کاری انجام نمی‌دهیم. هر اعتبار تومان —",
       "to": "تومان —",
-      "status": "draft",
+      "status": "approved",
       "note": "Task 17: the words are unchanged. The text runs around a number or link were wrapped in keyed spans so English can replace each run, so the rendered page now shows them as separate text nodes. Re-segmentation only, for owner confirmation."
     },
     "consent.prefs.text": {
@@ -1143,73 +1143,73 @@
     "api.error.offline": {
       "from": null,
       "to": "به نظر می‌رسد اینترنتت قطع است. اتصالت را بررسی کن و دوباره امتحان کن.",
-      "status": "draft",
+      "status": "approved",
       "note": "Task 18: new Persian draft (spec 5.8 HTTP outcome / spec 9 inline form error)."
     },
     "api.error.auth": {
       "from": null,
       "to": "لطفاً دوباره وارد شو.",
-      "status": "draft",
+      "status": "approved",
       "note": "Task 18: new Persian draft (spec 5.8 HTTP outcome / spec 9 inline form error)."
     },
     "api.error.forbidden": {
       "from": null,
       "to": "به این بخش دسترسی نداری.",
-      "status": "draft",
+      "status": "approved",
       "note": "Task 18: new Persian draft (spec 5.8 HTTP outcome / spec 9 inline form error)."
     },
     "api.error.notfound": {
       "from": null,
       "to": "پیدا نشد.",
-      "status": "draft",
+      "status": "approved",
       "note": "Task 18: new Persian draft (spec 5.8 HTTP outcome / spec 9 inline form error)."
     },
     "api.error.conflict": {
       "from": null,
       "to": "این مورد تغییر کرده است. صفحه را تازه کن و دوباره امتحان کن.",
-      "status": "draft",
+      "status": "approved",
       "note": "Task 18: new Persian draft (spec 5.8 HTTP outcome / spec 9 inline form error)."
     },
     "api.error.toolarge": {
       "from": null,
       "to": "فایل خیلی بزرگ است.",
-      "status": "draft",
+      "status": "approved",
       "note": "Task 18: new Persian draft (spec 5.8 HTTP outcome / spec 9 inline form error)."
     },
     "api.error.generic": {
       "from": null,
       "to": "مشکلی پیش آمد. دوباره امتحان کن یا با ۰۲۱-۸۸۹۷۲۲۱۱ تماس بگیر.",
-      "status": "draft",
+      "status": "approved",
       "note": "Task 18: new Persian draft (spec 5.8 HTTP outcome / spec 9 inline form error)."
     },
     "rform.error.name": {
       "from": null,
       "to": "نام و نام‌خانوادگی‌ات را بنویس (دست‌کم ۲ حرف).",
-      "status": "draft",
+      "status": "approved",
       "note": "Task 18: new Persian draft (spec 5.8 HTTP outcome / spec 9 inline form error)."
     },
     "consent.banner.eu": {
       "from": "این سایت فقط چیزهای ضروری (ورود به حساب و همین انتخاب) را در مرورگرت نگه می‌دارد. اگر اجازه بدهی، حالت نمایش (روشن یا تیره) را هم به‌خاطر می‌سپارد. طبق قانون حفاظت از داده‌های اروپا (GDPR) تا اجازه ندهی، چیز دیگری ذخیره نمی‌شود. ابزار آمار یا تبلیغات نداریم.",
       "to": "این سایت فقط چیزهای ضروری (ورود به حساب و همین انتخاب) را در مرورگرت نگه می‌دارد. اگر اجازه بدهی، حالت روشن، تیره یا خودکار و زبان سایت را هم به‌خاطر می‌سپارد. طبق قانون حفاظت از داده‌های اروپا (GDPR) تا اجازه ندهی، چیز دیگری ذخیره نمی‌شود. ابزار آمار یا تبلیغات نداریم.",
-      "status": "draft",
+      "status": "approved",
       "note": "Task 18: the cookie banner now names theme (light, dark or automatic) and language, matching the owner-approved preferences line consent.prefs.text (2026-11-12)."
     },
     "consent.banner.us": {
       "from": "این سایت چیزهای ضروری (ورود به حساب و همین انتخاب) و حالت نمایش (روشن یا تیره) را در مرورگرت نگه می‌دارد؛ می‌توانی به‌خاطر سپردن حالت نمایش را خاموش کنی. ما اطلاعات شخصی تو را نمی‌فروشیم و برای تبلیغات به اشتراک نمی‌گذاریم.",
       "to": "این سایت چیزهای ضروری (ورود به حساب و همین انتخاب) و حالت روشن، تیره یا خودکار و زبان سایت را در مرورگرت نگه می‌دارد؛ می‌توانی به‌خاطر سپردن آن‌ها را خاموش کنی. ما اطلاعات شخصی تو را نمی‌فروشیم و برای تبلیغات به اشتراک نمی‌گذاریم.",
-      "status": "draft",
+      "status": "approved",
       "note": "Task 18: the cookie banner now names theme (light, dark or automatic) and language, matching the owner-approved preferences line consent.prefs.text (2026-11-12)."
     },
     "consent.banner.other": {
       "from": "این سایت فقط چیزهای ضروری (ورود به حساب و همین انتخاب) را در مرورگرت نگه می‌دارد. اگر اجازه بدهی، حالت نمایش (روشن یا تیره) را هم به‌خاطر می‌سپارد. ابزار آمار یا تبلیغات نداریم.",
       "to": "این سایت فقط چیزهای ضروری (ورود به حساب و همین انتخاب) را در مرورگرت نگه می‌دارد. اگر اجازه بدهی، حالت روشن، تیره یا خودکار و زبان سایت را هم به‌خاطر می‌سپارد. ابزار آمار یا تبلیغات نداریم.",
-      "status": "draft",
+      "status": "approved",
       "note": "Task 18: the cookie banner now names theme (light, dark or automatic) and language, matching the owner-approved preferences line consent.prefs.text (2026-11-12)."
     },
     "consent.banner.gpc": {
       "from": " مرورگرت علامت Global Privacy Control فرستاده است؛ به همین خاطر حالت نمایش ذخیره نمی‌شود مگر خودت بخواهی.",
       "to": " مرورگرت علامت Global Privacy Control فرستاده است؛ به همین خاطر حالت نمایش و زبان ذخیره نمی‌شوند مگر خودت بخواهی.",
-      "status": "draft",
+      "status": "approved",
       "note": "Task 18: the cookie banner now names theme (light, dark or automatic) and language, matching the owner-approved preferences line consent.prefs.text (2026-11-12)."
     },
     "strip.office.link": {
@@ -1257,7 +1257,7 @@
     "aisettings.custom.help": {
       "from": null,
       "to": "برای سرویس دیگر، سایت نمی‌تواند بفهمد که پاسخی به دلیل ایمنی رد شده است. متنی که سرویس بفرستد، حتی اگر شبیه رد درخواست باشد، مثل هر پاسخ دیگری نمایش داده می‌شود.",
-      "status": "draft",
+      "status": "approved",
       "note": "Task 20: new line under the service field, shown for a custom service only (spec 6.3: a custom service's refusal can't be told from an answer). Draft."
     },
     "ai.safety.title": {
