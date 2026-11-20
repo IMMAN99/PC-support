@@ -4240,6 +4240,54 @@ def dc_scroll_to_answer_start(page, st):
     return {"answer_top": _ck(0 <= top <= 24 or (atend and 0 <= top), f"top {top:.1f} (history cannot scroll further: {atend})")}
 
 
+def dc_scroll_long_answer(page, st):
+    """A guide answer taller than the history must start at the top (0-24 px): no 'cannot scroll further' escape."""
+    _dc_ask(page, "لپ‌تاپم روشن نمی‌شود"); page.wait_for_timeout(150)
+    top, _ = page.evaluate(DC_SCROLL)
+    tall = page.evaluate("() => { const h = document.getElementById('aiChatHistoryContainer'), b = [...h.querySelectorAll(':scope > .pp-ai-bub:not([data-keep])')].pop(); return [b.offsetHeight, h.clientHeight]; }")
+    return {"answer_taller_than_history": _ck(tall[0] > tall[1], f"{tall}"), "answer_top": _ck(0 <= top <= 24, f"top {top:.1f}")}
+
+
+DC_FRESH = "() => [document.querySelectorAll('#aiChatHistoryContainer > :not([data-keep])').length, !document.getElementById('aiDrawerStart').hidden, document.getElementById('aiChatHistoryContainer').getAttribute('aria-busy'), JSON.stringify(aiDrawerCase) === JSON.stringify(PoshtibanGuide.createCase())]"
+
+
+def _dc_reset_mid(page, st, hang):
+    if hang:
+        st["mode"] = "hang"; page.fill("#aiChatDrawerInput", "لپ‌تاپم روشن نمی‌شود"); page.press("#aiChatDrawerInput", "Enter"); page.wait_for_timeout(3400)
+    else:
+        page.evaluate("() => { window.LOCAL_THINK_MS = 1500; }")
+        page.fill("#aiChatDrawerInput", "لپ‌تاپم روشن نمی‌شود"); page.press("#aiChatDrawerInput", "Enter"); page.wait_for_timeout(300)
+    page.evaluate("aiDrawerMenuReset()")
+    g0 = page.evaluate(DC_FRESH)
+    for r in st["held"]: _aifail_late(r)
+    page.wait_for_timeout(2000)
+    g1 = page.evaluate(DC_FRESH)
+    st["mode"] = "ok"; page.evaluate("() => { window.LOCAL_THINK_MS = 0; }")
+    ok = _dc_ask(page, "لپ‌تاپم روشن نمی‌شود", 6000)
+    return {"fresh_after_reset": _ck(g0[0] == 0 and g0[1] and g0[2] == "false", f"{g0}"), "no_late_answer_case_untouched": _ck(g1 == g0 and g1[3], f"{g1}"),
+            "next_question_answered": _ck(ok and page.evaluate(DC_UB) == 1 and page.evaluate(DC_AN) == 1, f"{page.evaluate(DC_UB)} {page.evaluate(DC_AN)}")}
+
+
+def dc_reset_mid_guide(page, st): return _dc_reset_mid(page, st, False)
+def dc_reset_mid_hung(page, st): return _dc_reset_mid(page, st, True)
+
+
+def _dc_handoff(page, text):
+    page.evaluate("() => { document.getElementById('remoteProblemInput').value = 'قبلی'; }")
+    page.click("#aiChatHistoryContainer > .pp-ai-bub:not([data-keep]) [data-ai-handoff] >> nth=-1"); page.wait_for_timeout(300)
+    return page.evaluate("() => [document.getElementById('remoteProblemInput').value, PoshtibanGuide.caseSummary(aiDrawerCase, 'fa')]")
+
+
+def dc_handoff_live_question(page, st):
+    q = "لپ‌تاپم روشن نمی‌شود"; _dc_ask(page, q, 12000); v = _dc_handoff(page, q)
+    return {"field_gets_question": _ck(v[0] == q, f"{v[0]!r}")}
+
+
+def dc_handoff_guide_summary(page, st):
+    _dc_ask(page, "لپ‌تاپم روشن نمی‌شود"); v = _dc_handoff(page, "")
+    return {"summary_when_card": _ck(bool(v[1]) and v[0] == v[1].replace('\n', '')[:1000], f"{v[0][:60]!r} / {v[1][:60]!r}")}
+
+
 def dc_busy_blocks_second_send(page, st):
     page.evaluate("() => { window.LOCAL_THINK_MS = 1200; }")
     page.fill("#aiChatDrawerInput", "اول"); page.press("#aiChatDrawerInput", "Enter")
@@ -4351,6 +4399,9 @@ def run_drawer_conv(ctx):
             C(ctx, "drawer-arrow_follows_bubble-fa", dc_arrow_follows_bubble), C(ctx, "drawer-arrow_follows_bubble-en", dc_arrow_follows_bubble, lang="en"),
             C(ctx, "drawer-scroll_to_answer_start-320", dc_scroll_to_answer_start, 320, 640), C(ctx, "drawer-scroll_to_answer_start-390", dc_scroll_to_answer_start),
             C(ctx, "drawer-scroll_to_answer_start-1440", dc_scroll_to_answer_start, 1440, 900),
+            C(ctx, "drawer-scroll_long_answer-390", dc_scroll_long_answer), C(ctx, "drawer-scroll_long_answer-320", dc_scroll_long_answer, 320, 640),
+            C(ctx, "drawer-reset_mid_answer-guide", dc_reset_mid_guide), C(ctx, "drawer-reset_mid_answer-hung", dc_reset_mid_hung, key=True),
+            C(ctx, "drawer-handoff_live_question", dc_handoff_live_question, key=True), C(ctx, "drawer-handoff_guide_summary", dc_handoff_guide_summary),
             C(ctx, "drawer-busy_blocks_second_send", dc_busy_blocks_second_send),
             C(ctx, "drawer-en_chips_send_english", dc_en_chips_send_english, lang="en"), C(ctx, "drawer-en_switch_mid_conversation", dc_en_switch_mid_conversation, 1280, 800),
             C(ctx, "drawer-user_bubble_same_side-fa", dc_user_bubble_same_side), C(ctx, "drawer-user_bubble_same_side-en", dc_user_bubble_same_side, lang="en"),

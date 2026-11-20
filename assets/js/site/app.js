@@ -441,13 +441,15 @@
       }
     }
     // opens the remote form with the conversation's summary (no passwords or keys: caseSummary keeps only facts and codes)
-    function handoffAiCase(where) {
+    // prefill: the case summary, else the visitor's own question for that answer (drawer); never an empty string over existing text
+    function handoffAiCase(where, btn) {
       const kase = where === 'main' ? aiMainCase : aiDrawerCase;
-      const summary = guideReady() ? PoshtibanGuide.caseSummary(kase, 'fa') : '';
+      const q = btn && btn.closest('[data-ai-q]') ? btn.closest('[data-ai-q]').dataset.aiQ : '';
+      const text = (guideReady() ? PoshtibanGuide.caseSummary(kase, 'fa') : '') || q;
       if (where !== 'main') toggleAiDrawer(false);
       openRemoteModal();
       const field = document.getElementById('remoteProblemInput');
-      if (field) field.value = summary.slice(0, field.maxLength > 0 ? field.maxLength : 1000);
+      if (field && text) field.value = text.slice(0, field.maxLength > 0 ? field.maxLength : 1000);
     }
     function setAiLang(lang) {
       aiLangChoice = lang;   // 'fa' | 'en' | 'auto' (auto is a visible, default option now)
@@ -481,7 +483,11 @@
       });
       document.addEventListener('click', e => { if (!wrap.contains(e.target)) toggleAiDrawerMenu(false); });
     })();
+    let aiDrawerGen = 0, aiDrawerAbort = null;   // a reset ends the message in flight: its late result is dropped
     function resetAiDrawerConversation() {
+      aiDrawerGen++;
+      if (aiDrawerAbort) aiDrawerAbort();
+      aiDrawerBusy(false);
       aiDrawerCase = guideReady() ? PoshtibanGuide.createCase() : {};
       aiDrawerNextOpts = null;
       const H = document.getElementById('aiChatHistoryContainer');
@@ -1875,7 +1881,7 @@
     }
 
     function sendQuickAiQuery(query) {
-      if (aiBusy) return;
+      if (aiBusy) { aiDrawerNextOpts = null; return; }
       const input = document.getElementById("aiChatDrawerInput");
       if (input) {
         input.value = query;
@@ -1897,7 +1903,7 @@
     function aiDrawerActionsHtml(en, hasSteps) {
       return `<div class="pp-ai-acts">`
         + (hasSteps ? `<button type="button" data-ai-copy data-onclick="copyAiSteps(this)" class="pp-ai-act">${en ? 'Copy steps' : 'کپی مراحل'}</button>` : '')
-        + `<button type="button" data-ai-handoff data-onclick="handoffAiCase('drawer')" class="pp-ai-act">${en ? 'Request remote support with this summary' : 'درخواست ریموت با همین خلاصه'}${ARROW_NEXT}</button>`
+        + `<button type="button" data-ai-handoff data-onclick="handoffAiCase('drawer', this)" class="pp-ai-act">${en ? 'Request remote support with this summary' : 'درخواست ریموت با همین خلاصه'}${ARROW_NEXT}</button>`
         + `<button type="button" data-onclick="openBookingModal(); toggleAiDrawer(false);" class="pp-ai-act">${en ? 'Book an in-person visit' : 'رزرو نوبت حضوری'}${ARROW_NEXT}</button>`
         + `</div>`;
     }
@@ -1928,6 +1934,7 @@
 
       const historyContainer = document.getElementById("aiChatHistoryContainer");
       if (!historyContainer) return;
+      const gen = aiDrawerGen, kase = aiDrawerCase;
       aiDrawerBusy(true);
       document.getElementById('aiDrawerStart')?.setAttribute('hidden', '');
 
@@ -1963,6 +1970,7 @@
         loadingBubble.appendChild(skip);
         aiScrollToEnd();
       });
+      aiDrawerAbort = () => trying.skip();
       historyContainer.appendChild(loadingBubble);
       aiScrollToEnd();
       const stopThinking = () => { clearInterval(thinkTimer); trying.done(); loadingBubble.remove(); };
@@ -1990,6 +1998,7 @@
         b.setAttribute('lang', en ? 'en' : 'fa');
         b.setAttribute('data-i18n-skip', '');   // an answer keeps the language it was written in (5.4)
         b.dataset.aiSteps = steps || '';
+        b.dataset.aiQ = userMsg;
         b.innerHTML = `<div class="pp-ai-src"><span>${mdEscape(source)}</span></div>${formatMarkdownToHtml(md)}`
           + (note ? `<div lang="${curLang()}" dir="${curLang() === 'en' ? 'ltr' : 'rtl'}">${note}</div>` : '')
           + aiDrawerActionsHtml(en, !!steps);
@@ -2001,23 +2010,26 @@
       try {
         if (!guideReady()) { noGuideBubble(K('ai.guide.unavailable')); return; }   // decision 8 (a)
         // the visitor's questions and earlier live answers only; the guide's own replies are never sent
-        const liveLang = guideOpts.lang && guideOpts.lang !== 'auto' ? guideOpts.lang : aiReplyLang(aiDrawerCase, userMsg);
-        const payload = PoshtibanGuide.buildPrompt(aiDrawerCase, userMsg, liveLang, 'chat');
-        if (aiIsGuidePick(aiDrawerCase, userMsg)) throw new Error("GUIDE_PICK");
+        const liveLang = guideOpts.lang && guideOpts.lang !== 'auto' ? guideOpts.lang : aiReplyLang(kase, userMsg);
+        const payload = PoshtibanGuide.buildPrompt(kase, userMsg, liveLang, 'chat');
+        if (aiIsGuidePick(kase, userMsg)) throw new Error("GUIDE_PICK");
         const replyText = aiCheckedAnswer(await callAiApi(payload, 1, { signal: trying.signal, text: true }), liveLang);
+        if (gen !== aiDrawerGen) return;
         playHapticSound('success');
-        PoshtibanGuide.noteLive(aiDrawerCase, userMsg, replyText);
+        PoshtibanGuide.noteLive(kase, userMsg, replyText);
         showAnswer({ lang: liveLang, source: aiSourceLive(), md: replyText, steps: aiLiveSteps(replyText) });
       } catch (err) {
+        if (gen !== aiDrawerGen) return;
         if (aiIsWithheld(err)) { noGuideBubble(K('ai.safety.text')); return; }
         if (!aiSilentSkip(err)) await localThinkPause(thinkStart);
+        if (gen !== aiDrawerGen) return;
         noteAiFailure(err);   // before the render: it sets the memory the note line reads
         playHapticSound('success');
-        const guide = PoshtibanGuide.respond(aiDrawerCase, userMsg, guideOpts);
-        showAnswer({ lang: guide.lang, source: AI_SOURCE_LOCAL[guide.lang], md: guide.markdown, steps: guide.steps.length ? aiStepsText(guide, aiDrawerCase) : '', note: aiNoteHtml() });
+        const guide = PoshtibanGuide.respond(kase, userMsg, guideOpts);
+        showAnswer({ lang: guide.lang, source: AI_SOURCE_LOCAL[guide.lang], md: guide.markdown, steps: guide.steps.length ? aiStepsText(guide, kase) : '', note: aiNoteHtml() });
       } finally {
-        trying.done();
-        aiDrawerBusy(false);
+        stopThinking();
+        if (gen === aiDrawerGen) { aiDrawerAbort = null; aiDrawerBusy(false); }
       }
     }
 
