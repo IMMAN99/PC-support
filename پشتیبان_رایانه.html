@@ -736,6 +736,9 @@
         <span class="pp-short pp-badge-short" aria-hidden="true"><span id="shopHoursStatusCount">—</span><small data-i18n="header.online.short">آنلاین</small></span>
       </button>
       <div class="pp-hdr-group">
+      <button type="button" id="aiHeaderGuideBtn" title="راهنمای رایانه" class="pp-hdr-link pp-hdr-guide" data-onclick="toggleAiDrawer(true)" aria-label="راهنمای رایانه" data-i18n-attr="aria-label:menu.guide; title:menu.guide">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"></path></svg><span class="pp-hdr-label" data-i18n="menu.guide">راهنمای رایانه</span>
+      </button>
       <button type="button" class="pp-hdr-link pp-desk" data-onclick="openTrackingModal()" aria-label="پیگیری درخواست" data-i18n-attr="aria-label:header.track.aria">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true" focusable="false"><circle cx="11" cy="11" r="6"></circle><path d="M20 20l-4.5-4.5"></path></svg><span class="pp-hdr-label" data-i18n="header.track">پیگیری</span>
       </button>
@@ -946,6 +949,12 @@
             <span id="aiBtnSpinner" class="hidden w-3.5 h-3.5 border-2 border-white border-t-transparent rounded-full animate-spin"></span>
             <span id="aiBtnText">بررسی هوشمند مشکل ✦</span>
           </button>
+        </div>
+        <div role="status" aria-live="polite">
+        <p id="aiTryingLine" class="hidden mt-3 flex flex-wrap items-center justify-end gap-3 text-xs text-brand-gray">
+          <span id="aiTryingText" data-i18n-skip></span>
+          <button id="aiTryingSkip" type="button" data-onclick="aiSkipLive()" class="pp-tap pp-ai-skipbtn px-4 rounded-full border text-brand-blue font-bold hover:bg-brand-blue/10 transition" data-i18n="ai.trying.skip">جواب راهنمای سایت را بده</button>
+        </p>
         </div>
       </div>
 
@@ -1519,80 +1528,50 @@
     </button>
   </div>
 
-  <!-- AI Chat Drawer (slides in from the inline-start side: right in Persian, left in English; .pp-drawer in assets/site.css) -->
-  <div id="aiChatDrawer" role="dialog" aria-modal="true" aria-labelledby="aiChatDrawerTitle" class="fixed inset-y-0 max-w-md w-full z-50 frosted-glass pp-drawer pp-drawer-closed shadow-2xl transition-transform duration-300 flex flex-col justify-between hidden">
-    
-    <!-- Drawer Header -->
-    <div class="p-4 sm:p-5 border-b border-black/[0.08] dark:border-white/[0.08] flex items-center justify-between">
-      <div class="flex items-center gap-2.5">
-        <div class="w-7 h-7 rounded-xl bg-gradient-to-tr from-purple-600 to-blue-500 flex items-center justify-center text-white text-xs font-bold shadow-sm">
-          ✦
+  <!-- AI chat drawer, design B: one-line header + options menu, welcome, chips + remote button while the chat is empty (.pp-aidr in assets/site.css) -->
+  <div id="aiDrawerScrim" class="pp-ai-scrim hidden" data-onclick="toggleAiDrawer(false)" aria-hidden="true"></div>
+  <div id="aiChatDrawer" role="dialog" aria-modal="true" aria-labelledby="aiChatDrawerTitle" class="pp-drawer pp-drawer-closed pp-aidr hidden">
+
+    <div class="pp-aid-head">
+      <span class="pp-ai-tile" aria-hidden="true">✦</span>
+      <h3 id="aiChatDrawerTitle" class="pp-ai-title" data-i18n="drawer.title">راهنمای پشتیبان پی‌سی</h3>
+      <div id="aiDrawerMenuWrap" class="pp-ai-menuwrap">
+        <button type="button" id="aiDrawerOptionsBtn" class="pp-ai-hbtn" aria-haspopup="menu" aria-expanded="false" aria-controls="aiDrawerMenu" aria-label="گزینه‌ها" data-onclick="toggleAiDrawerMenu()" data-i18n-attr="aria-label:drawer.options.aria"><span aria-hidden="true">⋯</span></button>
+        <div id="aiDrawerMenu" class="pp-ai-menu" role="menu" aria-label="گزینه‌ها" data-i18n-attr="aria-label:drawer.options.aria" hidden>
+          <button type="button" role="menuitem" class="pp-ai-mi" data-onclick="aiDrawerMenuReset()" data-i18n="drawer.reset">گفتگوی تازه</button>
+          <div class="pp-ai-mlabel" id="aiDrawerLangLabel" data-i18n="drawer.lang.aria">زبان جواب راهنما</div>
+          <div role="group" aria-labelledby="aiDrawerLangLabel" class="pp-ai-seg">
+            <button type="button" role="menuitemradio" id="aiLangFa" lang="fa" aria-checked="false" data-onclick="setAiLang('fa')" class="pp-ai-opt">فا</button>
+            <button type="button" role="menuitemradio" id="aiLangEn" lang="en" aria-checked="false" data-onclick="setAiLang('en')" class="pp-ai-opt">EN</button>
+            <button type="button" role="menuitemradio" id="aiLangAuto" aria-checked="true" data-onclick="setAiLang('auto')" class="pp-ai-opt" data-i18n="drawer.lang.auto">خودکار</button>
+          </div>
+          <button type="button" role="menuitem" class="pp-ai-mi pp-ai-mi-small" data-onclick="aiDrawerMenuSettings()" data-i18n="drawer.settings.menu">تنظیمات هوش مصنوعی (اختیاری)</button>
         </div>
-        <div>
-          <h3 id="aiChatDrawerTitle" class="text-xs sm:text-sm font-bold text-brand-dark dark:text-white" data-i18n="drawer.title">راهنمای پشتیبان پی‌سی</h3>
-          <span class="text-[10px] text-purple-600 dark:text-purple-400 font-medium" data-i18n="drawer.sub">بدون کلید، راهنمای داخلی سایت جواب می‌دهد</span>
+      </div>
+      <button type="button" class="pp-ai-hbtn" data-onclick="toggleAiDrawer(false)" aria-label="بستن" data-i18n-attr="aria-label:drawer.close.aria"><span aria-hidden="true">✕</span></button>
+    </div>
+
+    <div id="aiDrawerStatus" class="sr-only" role="status" aria-live="polite"></div>
+    <div id="aiChatHistoryContainer" role="log" aria-live="polite" aria-atomic="false" aria-busy="false" aria-label="تاریخچهٔ گفتگو" class="pp-ai-log poshtiban-scrollbar" data-i18n-attr="aria-label:drawer.history.aria">
+      <div class="pp-ai-bub" data-keep>
+        <div class="pp-ai-src"><span data-i18n="drawer.welcome.source">راهنمای داخلی سایت (بدون هوش مصنوعی)</span></div>
+        <p data-i18n="drawer.welcome">سلام! من راهنمای داخلی پشتیبان پی‌سی هستم. مشکل رایانه‌ات را بنویس تا قدم‌به‌قدم کمکت کنم؛ دربارهٔ ارتقا و خطاهای ویندوز هم می‌توانی بپرسی. جواب‌هایم راهنمایی‌اند، نه تشخیص قطعی؛ اگر لازم شد، کارشناس‌های ما کمکت می‌کنند.</p>
+        <p class="pp-welcome-en" lang="en" dir="ltr" data-i18n-skip>You can also write in English.</p>
+      </div>
+      <div id="aiDrawerStart" class="pp-ai-start" data-keep>
+        <div id="aiQuickChips" class="pp-ai-chips">
+          <button type="button" class="pp-chip" data-onclick="sendQuickAiChip(this)" data-ask-key="drawer.chip.games.ask" data-i18n="drawer.chip.games">سیستم مورد نیاز بازی‌ها</button>
+          <button type="button" class="pp-chip" data-onclick="sendQuickAiChip(this)" data-ask-key="drawer.chip.win11.ask" data-i18n="drawer.chip.win11">سازگاری ویندوز ۱۱</button>
+          <button type="button" class="pp-chip" data-onclick="sendQuickAiChip(this)" data-ask-key="drawer.chip.paste.ask" data-i18n="drawer.chip.paste">زمان تعویض خمیر حرارتی</button>
         </div>
-      </div>
-      <div class="flex items-center gap-1.5">
-        <button data-onclick="openAiSettingsModal()" title="تنظیمات کلید هوش مصنوعی" aria-label="تنظیمات کلید هوش مصنوعی" class="w-7 h-7 rounded-full bg-black/5 dark:bg-white/10 flex items-center justify-center hover:opacity-75 transition" data-i18n-attr="aria-label:drawer.settings.aria; title:drawer.settings.title">
-          <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#ic-sliders"/></svg>
-        </button>
-        <button data-onclick="toggleAiDrawer(false)" aria-label="بستن" class="w-7 h-7 rounded-full bg-black/5 dark:bg-white/10 flex items-center justify-center text-xs hover:opacity-75 transition" data-i18n-attr="aria-label:drawer.close.aria">
-          ✕
-        </button>
+        <button type="button" class="pp-btn pp-ai-remote" data-onclick="toggleAiDrawer(false); openRemoteModal();"><span data-i18n="drawer.remote.link">جوابت را نگرفتی؟ درخواست پشتیبانی ریموت بده</span><svg class="pp-arw" data-arrow="next" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M19 12H5M11 6l-6 6 6 6"></path></svg></button>
       </div>
     </div>
 
-    <!-- AI2: start again, and the answer language (automatic by default) -->
-    <div class="px-4 py-2 border-b border-black/[0.08] dark:border-white/[0.08] flex items-center justify-between gap-2">
-      <button type="button" id="aiDrawerResetBtn" data-onclick="resetAiDrawerConversation()" class="pp-ai-ctl" data-i18n="drawer.reset">گفتگوی تازه</button>
-      <div role="group" aria-label="زبان جواب راهنما" class="flex items-center gap-1.5" data-i18n-attr="aria-label:drawer.lang.aria">
-        <button type="button" id="aiLangFa" lang="fa" aria-pressed="false" data-onclick="setAiLang('fa')" class="pp-ai-ctl">فا</button>
-        <button type="button" id="aiLangEn" lang="en" aria-pressed="false" data-onclick="setAiLang('en')" class="pp-ai-ctl">EN</button>
-      </div>
-    </div>
-
-    <!-- Drawer Chat History -->
-    <div id="aiChatHistoryContainer" role="log" aria-live="polite" aria-atomic="false" aria-label="تاریخچهٔ گفتگو" class="flex-1 overflow-y-auto p-4 sm:p-5 space-y-3.5 text-xs poshtiban-scrollbar" data-i18n-attr="aria-label:drawer.history.aria">
-      
-      <!-- Welcome Message -->
-      <div class="p-3.5 rounded-2xl bg-brand-lightGray dark:bg-[#1a1a1c] border border-black/[0.06] dark:border-white/[0.06] text-brand-dark dark:text-white leading-relaxed">
-        <div class="flex items-center gap-1.5 text-purple-600 dark:text-purple-400 font-bold mb-1 text-[11px]">
-          <span data-i18n="drawer.welcome.source">راهنمای داخلی سایت (بدون هوش مصنوعی)</span>
-        </div>
-        <span data-i18n="drawer.welcome">سلام! من راهنمای داخلی پشتیبان پی‌سی هستم. مشکل رایانه‌ات را بنویس تا قدم‌به‌قدم کمکت کنم؛ دربارهٔ ارتقا و خطاهای ویندوز هم می‌توانی بپرسی. جواب‌هایم راهنمایی‌اند، نه تشخیص قطعی؛ اگر لازم شد، کارشناس‌های ما کمکت می‌کنند. You can also write in English.</span>
-      </div>
-
-    </div>
-
-    <!-- Drawer Suggestions Chips -->
-    <div id="aiQuickChips" class="px-4 py-2 flex gap-1.5 overflow-x-auto hide-scrollbar border-t border-black/[0.04] dark:border-white/[0.04]">
-      <button data-onclick="sendQuickAiQuery('برای بازی سنگین چقدر رم و گرافیک لازمه؟')" class="whitespace-nowrap px-2.5 py-1 rounded-full bg-black/5 dark:bg-white/5 hover:bg-brand-blue/10 text-[10px] text-brand-gray hover:text-brand-blue transition" data-i18n="drawer.chip.games">
-        سیستم مورد نیاز بازی‌ها
-      </button>
-      <button data-onclick="sendQuickAiQuery('آیا ویندوز ۱۱ روی پردازندهٔ نسل ۷ اینتل نصب می‌شه؟')" class="whitespace-nowrap px-2.5 py-1 rounded-full bg-black/5 dark:bg-white/5 hover:bg-brand-blue/10 text-[10px] text-brand-gray hover:text-brand-blue transition" data-i18n="drawer.chip.win11">
-        سازگاری ویندوز ۱۱
-      </button>
-      <button data-onclick="sendQuickAiQuery('هر چند وقت یک‌بار باید خمیر حرارتی عوض بشه؟')" class="whitespace-nowrap px-2.5 py-1 rounded-full bg-black/5 dark:bg-white/5 hover:bg-brand-blue/10 text-[10px] text-brand-gray hover:text-brand-blue transition" data-i18n="drawer.chip.paste">
-        زمان تعویض خمیر حرارتی
-      </button>
-    </div>
-
-    <!-- Remote handoff inside the assistant drawer -->
-    <div class="px-4 py-3 border-t border-black/[0.08] dark:border-white/[0.08] bg-emerald-500/5 dark:bg-emerald-500/5">
-      <button data-onclick="toggleAiDrawer(false); openRemoteModal();" class="w-full flex items-center justify-center gap-2 py-2.5 rounded-xl bg-brand-blue hover:bg-brand-blueHover text-white text-[11px] font-bold transition">
-        <span class="w-1.5 h-1.5 rounded-full bg-white/90 animate-pulse"></span>
-        <span data-i18n="drawer.remote.link">جوابت را نگرفتی؟ درخواست پشتیبانی ریموت بده ←</span>
-      </button>
-    </div>
-
-    <!-- Drawer Input Form -->
-    <div class="p-4 border-t border-black/[0.08] dark:border-white/[0.08] bg-white/50 dark:bg-black/50">
-      <form data-onsubmit="handleAiChatSubmit(event)" class="flex gap-2">
-        <input type="text" id="aiChatDrawerInput" aria-label="متن پیام به راهنما" placeholder="سؤالت را بنویس…" class="flex-1 bg-brand-lightGray dark:bg-[#1a1a1c] border border-black/[0.08] dark:border-white/[0.08] rounded-xl px-3.5 py-2 text-xs text-brand-dark dark:text-white focus:outline-none focus:border-brand-blue" data-i18n-attr="placeholder:drawer.input.placeholder; aria-label:drawer.input.aria">
-        <button type="submit" id="aiChatDrawerSendBtn" class="px-3.5 py-2 bg-brand-blue hover:bg-brand-blueHover text-white rounded-xl text-xs font-bold transition flex items-center justify-center">
-          <span data-i18n="drawer.send">ارسال</span>
-        </button>
+    <div class="pp-ai-form">
+      <form data-onsubmit="handleAiChatSubmit(event)" class="pp-ai-formrow">
+        <input type="text" id="aiChatDrawerInput" maxlength="1000" enterkeyhint="send" autocomplete="off" aria-label="متن پیام به راهنما" placeholder="سؤالت را بنویس…" class="pp-ai-input" data-i18n-attr="placeholder:drawer.input.placeholder; aria-label:drawer.input.aria">
+        <button type="submit" id="aiChatDrawerSendBtn" class="pp-btn pp-ai-send"><span data-i18n="drawer.send">ارسال</span></button>
       </form>
     </div>
   </div>

@@ -514,12 +514,7 @@ html:not(.dark) .pp-foot-logo svg { stroke: var(--accent); }
 [dir="rtl"] .pp-drawer-closed { transform: translateX(100%); }
 [dir="ltr"] .pp-drawer-closed { transform: translateX(-100%); }
 @media (prefers-reduced-motion: reduce) { .pp-drawer.pp-drawer { transition: none; } }
-#aiChatDrawer :is(.border-b, .border-t) { border-color: var(--edge); }
-#aiChatDrawer .bg-emerald-500\/5 { background-color: transparent; }   /* green is for "online" only */
 #aiFloatingLauncherBtn { min-width: 44px; min-height: 44px; justify-content: center; }   /* the drawer's opener at 1440 px: a real 44 px target */
-#aiQuickChips { flex-wrap: wrap; overflow-x: visible; }   /* a side-scrolled row clipped the focus ring of a chip at the edge (375 px) */
-#aiChatDrawerInput { min-height: 44px; border-radius: 999px; padding-inline: 16px; }
-#aiChatDrawerSendBtn, #aiChatDrawer [data-onclick^="toggleAiDrawer(false); openRemoteModal"] { min-height: 44px; min-width: 44px; border-radius: 999px; }
 
 /* ---------- legacy Tailwind palette → site tokens ----------
    Parts that keep their original markup (AI tool, speed/bottleneck tools, windows, AI drawer)
@@ -577,7 +572,7 @@ html.dark [role="dialog"] { --field-line: #6B7FA6; }
 [role="dialog"] h3[tabindex="-1"]:focus, [role="dialog"] h3[tabindex="-1"]:focus-visible { outline: none !important; }
 html:root [role="dialog"] h3[tabindex="-1"]:focus-visible { outline: none !important; box-shadow: none; }   /* the title only marks where the window starts */
 html:root #main:focus-visible { outline: none !important; box-shadow: none; }   /* W2 task 13: <main> takes focus only as the last fallback when a layer closes */
-[role="dialog"] button[aria-label="بستن"], #aiChatDrawer button[aria-label="تنظیمات کلید هوش مصنوعی"] { width: 44px; height: 44px; }
+[role="dialog"] button[aria-label="بستن"] { width: 44px; height: 44px; }
 /* W2 task 13: windows in Direction D: surface panel with the decorative edge, raised secondary pills, orange action pills */
 .modal-glass-blur > div { border-color: var(--edge); }
 [role="dialog"] .bg-black\/5, html.dark [role="dialog"] .dark\:bg-white\/10 { background-color: var(--raised); }
@@ -1079,3 +1074,79 @@ body.pp-body::before { content: ""; position: fixed; inset: 0; z-index: -1; poin
 /* (rules for this part go here) */
 html:not(.dark) .pp-foot { --fk-hi: var(--peach-ink); }   /* footer headings sit over the fixed orange glow: --accent drops to ~4:1 there, the darker orange keeps 4.5:1 */
 /* ---------- end V3 phase 3: background ---------- */
+
+/* AI drawer B */
+/* V3 tokens only. Header: tile + one-line title + ⋯ + ✕. Empty chat: welcome, chips, remote button. Short screens: one scrolling column. */
+.pp-aidr { position: fixed; inset-block: 0; z-index: 50; width: 100%; max-width: 448px; height: 100vh; height: 100dvh; flex-direction: column;
+  background: var(--surface); color: var(--ink); font-size: 16px; transition: transform .22s ease-out; box-shadow: 0 0 48px -12px var(--shadow); }
+.pp-aidr:not(.hidden) { display: flex; }
+.pp-ai-scrim:not(.hidden) { position: fixed; inset: 0; z-index: 49; background: rgba(11,20,36,.55); animation: pp-ai-fade .2s both; }
+@keyframes pp-ai-fade { from { opacity: 0; } }
+@media (max-width: 448px) { .pp-ai-scrim { display: none !important; } }   /* the drawer is the whole screen: nothing to dim */
+.pp-aid-head { position: relative; z-index: 3; flex: none; display: flex; align-items: center; gap: 6px; padding: 8px 10px; border-bottom: 1px solid var(--edge); background: var(--surface); }
+.pp-ai-tile { flex: 0 0 32px; width: 32px; height: 32px; border-radius: 10px; background: var(--orange); color: var(--orange-ink); display: grid; place-items: center; font-size: 16px; line-height: 1; margin-inline-end: 2px; }
+.pp-ai-title { flex: 1 1 auto; min-width: 0; margin: 0; font-size: 15px; line-height: 1.5; font-weight: 800; color: var(--ink); }
+.pp-ai-hbtn { flex: none; width: 44px; height: 44px; border-radius: 999px; border: 1px solid var(--edge); background: var(--raised); color: var(--ink); font: inherit; font-size: 18px; line-height: 1; display: grid; place-items: center; cursor: pointer; }
+.pp-ai-hbtn:hover, .pp-ai-hbtn[aria-expanded="true"] { background: var(--hi); }
+.pp-ai-menuwrap { position: relative; flex: none; }
+.pp-ai-menu { position: absolute; top: calc(100% + 6px); inset-inline-end: 0; width: 248px; max-width: calc(100vw - 24px); background: var(--surface); border: 1px solid var(--edge); border-radius: 20px; padding: 6px; box-shadow: 0 18px 40px -16px var(--shadow); }
+.pp-ai-menu[hidden] { display: none; }
+.pp-ai-mi { display: flex; align-items: center; width: 100%; min-height: 44px; padding: 0 14px; border: 0; border-radius: 14px; background: transparent; color: var(--ink); font: inherit; font-size: 15px; font-weight: 700; text-align: start; cursor: pointer; }
+.pp-ai-mi:hover { background: var(--blue2); }
+.pp-ai-mi-small { margin-top: 6px; font-size: 13px; font-weight: 600; color: var(--soft); border-top: 1px solid var(--edge); border-radius: 0 0 14px 14px; }
+.pp-ai-mlabel { padding: 8px 14px 4px; font-size: 13px; font-weight: 600; color: var(--soft); }
+.pp-ai-seg { display: flex; gap: 6px; padding: 0 8px 4px; }
+.pp-ai-opt { flex: 1 1 0; min-width: 44px; min-height: 44px; padding: 0 6px; border-radius: 999px; border: 1px solid var(--outline); background: var(--surface); color: var(--ink); font: inherit; font-size: 14px; font-weight: 700; cursor: pointer; }
+.pp-ai-opt[aria-checked="true"] { background: var(--on-bg); color: var(--on-ink); border-color: var(--on-bg); }
+.pp-ai-log { flex: 1 1 auto; min-height: 0; overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; padding: 14px 14px 8px; display: flex; flex-direction: column; gap: 12px; font-size: 15px; line-height: 1.8; }
+.pp-ai-bub { align-self: stretch; min-width: 0; padding: 14px 16px; border-radius: 22px; background: var(--blue2); border: 1px solid var(--edge); color: var(--ink); overflow-wrap: anywhere; }
+.pp-ai-bub p { margin: 0; }
+.pp-ai-src { margin-bottom: 6px; font-size: 13px; line-height: 1.5; font-weight: 800; color: var(--accent); }
+.pp-welcome-en { display: block; }
+html[lang="en"] .pp-welcome-en { display: none; }   /* the English UI has no need for the English line */
+.pp-ai-start { display: flex; flex-direction: column; gap: 12px; }
+.pp-ai-start[hidden] { display: none; }
+.pp-ai-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.pp-ai-chips .pp-chip { max-width: 100%; white-space: normal; text-align: start; line-height: 24px; border-radius: 20px; }   /* not a full pill: a 2 px border on a semicircle end is anti-aliased along its side, so the focus-ring pixel check cannot judge it */
+.pp-aidr .pp-ai-remote { width: 100%; min-height: 48px; padding: 10px 18px; border-radius: 999px; white-space: normal; text-align: center; font-size: 15px; line-height: 1.5; }
+.pp-ai-form { flex: none; padding: 10px 14px calc(12px + env(safe-area-inset-bottom, 0px)); border-top: 1px solid var(--edge); background: var(--surface); z-index: 2; }
+.pp-ai-formrow { display: flex; gap: 8px; }
+.pp-aidr .pp-ai-input { flex: 1 1 auto; min-width: 0; min-height: 48px; border-radius: 999px; padding: 0 18px; font: inherit; font-size: 16px; }
+.pp-aidr .pp-ai-send { flex: none; min-width: 64px; min-height: 48px; padding: 0 20px; border-radius: 999px; font-size: 16px; }
+.pp-aidr .pp-ai-send:disabled { opacity: .55; cursor: not-allowed; transform: none; box-shadow: none; }
+/* short screens (landscape phones, 200-400 % zoom): the whole drawer scrolls as one column, the input stays stuck to the bottom */
+@media (max-height: 559.98px) {
+  .pp-aidr:not(.hidden) { overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; }
+  .pp-ai-log { flex: none; overflow: visible; }
+  .pp-ai-form { position: sticky; bottom: 0; margin-top: auto; }
+}
+html.pp-drawer-open #toastBox { bottom: calc(112px + env(safe-area-inset-bottom, 0px)); }   /* never on top of the drawer's input */
+/* header entry: icon only from 1024 px (aria-label + title; the word does not fit the 1240 px bar without squeezing «ورود»); below 1024 the phone menu has it */
+.pp-hdr-guide { display: none; color: var(--accent); }
+@media (min-width: 1024px) { .pp-hdr-guide { display: inline-flex; } }
+/* the entry's 44 px: the smallest spacing trims that keep the bar inside its width and «ورود» no more clipped than before (see the task 2 report table) */
+@media (min-width: 1024px) and (max-width: 1099.98px) { html:not([lang="en"]) .pp-hdr .pp-nav a { padding: 0 8px; } }
+@media (min-width: 1181px) { html:not([lang="en"]) .pp-hdr .pp-nav a { padding: 0 8px; } html:not([lang="en"]) .pp-hdr .pp-logo { padding: 0 6px; } html[lang="en"] .pp-hdr .pp-nav a { padding: 0 4px; } html[lang="en"] .pp-hdr .pp-logo { padding: 0; } }
+@media (min-width: 1181px) and (max-width: 1260.98px) { html .pp-hdr .pp-hdr-bar { gap: 6px; } html[lang="en"] .pp-hdr .pp-nav a { padding: 0 3px; } }
+@media (min-width: 1261px) { html:not([lang="en"]) .pp-hdr .pp-hdr-bar { gap: 8px; } }
+/* the page footer leaves room for the floating launcher (from 1420 px), so it never covers the copyright line */
+@media (min-width: 1420px) { .pp-foot-bottom { padding-bottom: 96px; } }
+@media (prefers-reduced-motion: reduce) { .pp-ai-scrim:not(.hidden) { animation: none; } .pp-aidr.pp-aidr { transition: none; } }
+@media (forced-colors: active) {
+  .pp-ai-hbtn, .pp-ai-opt, .pp-ai-mi, .pp-ai-menu, .pp-ai-input, .pp-ai-send, .pp-aidr .pp-ai-remote, .pp-ai-chips .pp-chip, .pp-ai-bub, .pp-ai-tile, .pp-ai-me, .pp-ai-act { border: 1px solid CanvasText; }
+  .pp-ai-opt[aria-checked="true"] { background: Highlight; color: HighlightText; border-color: Highlight; }
+  .pp-ai-scrim:not(.hidden) { background: transparent; }
+}
+/* conversation: the visitor's bubble (inline-end at every width), the thinking bubble, the failure note, the one action row */
+.pp-ai-me { align-self: flex-end; max-width: 85%; padding: 10px 16px; border-radius: 22px; border-end-end-radius: 6px; background: var(--orange); color: var(--orange-ink); font-weight: 600; overflow-wrap: anywhere; white-space: pre-wrap; }
+.pp-ai-think { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; color: var(--soft); }
+.pp-ai-thinktext { font-weight: 700; color: var(--accent); }
+.pp-ai-bub [data-ai-note] { margin: 10px 0 0; font-size: 13px; line-height: 1.6; color: var(--soft); }
+.pp-ai-acts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--edge); }
+.pp-ai-act { display: inline-block; min-height: 44px; padding: 8px 16px; border-radius: 22px; border: 1.5px solid var(--outline); background: var(--surface); color: var(--ink); font: inherit; font-size: 14px; line-height: 1.5; font-weight: 700; text-align: start; cursor: pointer; max-width: 100%; }
+.pp-ai-act:hover { border-color: var(--accent); background: var(--peach); }
+.pp-ai-act .pp-arw { display: inline; margin-inline-start: 8px; }   /* the arrow stays on the line of its label */
+.pp-ai-bub[dir="rtl"] [data-arrow] { transform: none; }    /* arrows point forward for the bubble's own direction, not the page's */
+.pp-ai-bub[dir="ltr"] [data-arrow] { transform: scaleX(-1); }
+.pp-ai-skipbtn { border-color: var(--line); }   /* Task 1's skip button keeps its light outline (it was border-brand-blue/40, which the production bundle lacks) */
+/* end AI drawer B */

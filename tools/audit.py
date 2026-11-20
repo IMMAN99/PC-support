@@ -140,7 +140,7 @@ def w2_used_keys():
     static.update({"meta.title", "meta.description"})   # <title> and the meta description: i18n.js applies these two keys itself (task 15)
     for v in re.findall(r'data-i18n-attr="([^"]+)"', html):
         static.update(p.split(":", 1)[1].strip() for p in re.split(r"[;,]", v) if ":" in p)
-    script = set()
+    script = set(re.findall(r'data-ask-key="([^"]+)"', html))   # drawer chips: the key of the question a chip sends (read with T() in sendQuickAiChip)
     for f in sorted((ROOT / "assets/js/site").glob("*.js")):
         if f.name not in W2_NON_KEY_JS:
             # t('…'), the guarded accessor T('…') and key references K('…') (resolved later with T, task 18)
@@ -798,7 +798,7 @@ async def main():
 
         # ---------- F-06 / F-07: keyboard-reachable interactive elements ----------
         k = await pg.evaluate("""() => ({
-            divOnclick: document.querySelectorAll('div[data-onclick], span[data-onclick]').length,
+            divOnclick: document.querySelectorAll('div[data-onclick]:not(#aiDrawerScrim), span[data-onclick]').length,
             serviceCardsBtn: [...document.querySelectorAll('[id^=serviceCard_]')].filter(e => e.tagName === 'BUTTON').length,
             uploadLabel: !!document.querySelector('label[for="aiImageFileInput"]') ||
                          (() => { const z = document.getElementById('dropZoneArea');
@@ -806,6 +806,7 @@ async def main():
             unlabeled: [...document.querySelectorAll('input:not([type=hidden]), select, textarea')]
                         .filter(e => !e.labels?.length && !e.getAttribute('aria-label') && !e.getAttribute('aria-labelledby')).length
         })""")
+        # drawer B: #aiDrawerScrim (a div[data-onclick]) is an aria-hidden backdrop; its click only duplicates ✕ and Esc, so the count skips it
         check(k["divOnclick"] == 0, "F-06  هیچ div[data-onclick] باقی نمانده", f"remaining={k['divOnclick']}")
         check(k["serviceCardsBtn"] >= 4, "F-06  کارت‌های خدمات دکمهٔ واقعی هستند", f"buttons={k['serviceCardsBtn']}")
         check(k["uploadLabel"], "F-07  ناحیهٔ بارگذاری تصویر با label/button قابل‌دسترس")
@@ -2132,11 +2133,12 @@ async def main():
                 dlg_bad.append(f"{wid}: {dinfo} left={left} back={back}")
         # the AI-key window opens on top of the AI advisor and hands focus back to it
         await pg.focus("#aiFloatingLauncherBtn"); await pg.keyboard.press("Enter"); await pg.wait_for_timeout(500)
-        await pg.focus('#aiChatDrawer button[aria-label="تنظیمات کلید هوش مصنوعی"]'); await pg.keyboard.press("Enter"); await pg.wait_for_timeout(400)
+        await pg.focus('#aiDrawerOptionsBtn'); await pg.keyboard.press("Enter"); await pg.wait_for_timeout(200)   # drawer B: the settings entry lives in the «⋯» menu
+        await pg.focus('#aiDrawerMenu [data-onclick="aiDrawerMenuSettings()"]'); await pg.keyboard.press("Enter"); await pg.wait_for_timeout(400)
         nested = await pg.evaluate("""() => ({ inside: document.getElementById('aiSettingsModal').contains(document.activeElement),
             role: document.getElementById('aiSettingsModal').getAttribute('role') })""")
         await pg.evaluate("closeAiSettingsModal()"); await pg.wait_for_timeout(300)
-        nested["back"] = await pg.evaluate("""document.activeElement && document.activeElement.getAttribute('aria-label') === 'تنظیمات کلید هوش مصنوعی'""")
+        nested["back"] = await pg.evaluate("""document.activeElement && document.activeElement.id === 'aiDrawerOptionsBtn'""")
         await pg.keyboard.press("Escape"); await pg.wait_for_timeout(400)
         if not (nested["inside"] and nested["role"] == "dialog" and nested["back"]):
             dlg_bad.append(f"aiSettingsModal: {nested}")
@@ -2149,7 +2151,7 @@ async def main():
             for (const [id, fn] of Object.entries(open)) { fn(); const b = document.querySelector('#' + id + ' button[aria-label="بستن"]'); const r = b.getBoundingClientRect();
                 if (r.width < 44 || r.height < 44) out.push([id, Math.round(r.width), Math.round(r.height)]); }
             closeRemoteModal(); closeBookingModal(); closeTrackingModal(); closeAiSettingsModal();
-            for (const b of document.querySelectorAll('#aiChatDrawer button[aria-label="بستن"], #aiChatDrawer button[aria-label="تنظیمات کلید هوش مصنوعی"]')) {
+            for (const b of document.querySelectorAll('#aiChatDrawer button[aria-label="بستن"], #aiDrawerOptionsBtn')) {
                 const cs = getComputedStyle(b); if (parseFloat(cs.width) < 44 || parseFloat(cs.height) < 44) out.push(['aiChatDrawer', cs.width, cs.height]); }
             return out; }""")
         check(not small_close, "R1-19  دکمه‌های بستن پنجره‌ها دست‌کم ۴۴×۴۴ پیکسل‌اند", f"{small_close}")
@@ -2700,7 +2702,7 @@ async def main():
                      # V3 phase 2 (owner 2026-11-18): the repeated remote band with «بعد از ثبت، یک کد پیگیری…» was removed.
                      "ثبت درخواست ریموت", "اتصال با اجازهٔ تو", "درخواست بده",
                      "با کد پیگیری و ۴ رقم آخر موبایلت، آخرین وضعیت درخواستت را ببین؛ از ثبت درخواست تا حل مشکل یا تحویل دستگاه.",
-                     "جوابت را نگرفتی؟ درخواست پشتیبانی ریموت بده ←"]
+                     "جوابت را نگرفتی؟ درخواست پشتیبانی ریموت بده"]   # drawer B: the «←» glyph is an SVG arrow now
         gone_copy = ["ذخیرهٔ درخواست راهنمایی در مرورگر", "شناسه‌ای محلی", "ذخیرهٔ محلی درخواست راهنمایی",
                      "این فرم اطلاعات را فقط در همین مرورگر", "پیگیری اطلاعات", "پیگیری وضعیت دستگاه",
                      "زمان پاسخ‌گویی و امکان پیگیری"]
@@ -3355,10 +3357,10 @@ async def main():
                          keyStored: (all(localStorage) + all(sessionStorage)).includes('W1B-'), keyShown: toasts.join('|').includes('W1B-') }; }""", PNG1)
             await c.close()
             ok_ = (r["before"] == KEY_ON and r["t401"] == [KEY_TOAST] and r["box"] == KEY_TOAST and r["s401"] == "کلید پذیرفته نشد"
-                   and r["sOpen"] == "کلید پذیرفته نشد" and r["t403"] == [KEY_TOAST] and r["tVision"] == [KEY_TOAST]
-                   and r["after"] == KEY_ON and r["calls"] == 3 and not r["keyStored"] and not r["keyShown"])
+                   and r["sOpen"] == "کلید پذیرفته نشد" and r["t403"] == [] and r["tVision"] == [KEY_TOAST]   # drawer B: after the first rejection the drawer's text question is silent (remembered, no request); vision still names it, also without a request
+                   and r["after"] == KEY_ON and r["calls"] == 1 and not r["keyStored"] and not r["keyShown"])
             return ok_, f"{r}"
-        await b_check("W1B-13  کلید ردشده (۴۰۱/۴۰۳ ساختگی): هر بار یک پیام دقیق «کلید هوش مصنوعی پذیرفته نشد؛ فعلاً راهنمای داخلی جواب می‌دهد.» (متن، کشو و عکس)؛ وضعیت تنظیمات «کلید پذیرفته نشد» تا ذخیرهٔ کلید تازه؛ کلید در حافظهٔ مرورگر نمی‌ماند", w1b13)
+        await b_check("W1B-13  کلید ردشده (۴۰۱/۴۰۳ ساختگی): یک پیام دقیق «کلید هوش مصنوعی پذیرفته نشد؛ فعلاً راهنمای داخلی جواب می‌دهد.» (متن و عکس)؛ بعد از ردشدن، کشو بی‌صدا با راهنمای داخلی جواب می‌دهد و درخواستی نمی‌فرستد؛ وضعیت تنظیمات «کلید پذیرفته نشد» تا ذخیرهٔ کلید تازه؛ کلید در حافظهٔ مرورگر نمی‌ماند", w1b13)
         API.update(customer={"phone": "09121234567", "name": ""}, mode="ok", otp_mode="ok", verify_mode="ok")
 
         # ==================== W1C — keyboard, screen readers, hardening (Poshtiban_PC_W1_Website_Bugs_And_Golive.md, group 3) ====================
@@ -3557,9 +3559,9 @@ async def main():
                 await pw.evaluate("toggleAiDrawer(true)"); await pw.wait_for_timeout(400)
                 res[width]["drawerH"] = await pw.evaluate("Math.round(document.querySelector('#aiQuickChips button').getBoundingClientRect().height)")
                 await c.close()
-            ok_ = all(v["main"] and all(h >= 44 and f >= 13 for h, f in v["main"]) and 0 < v["drawerH"] < 44 for v in res.values())
+            ok_ = all(v["main"] and all(h >= 44 and f >= 13 for h, f in v["main"]) and v["drawerH"] >= 44 for v in res.values())   # drawer B: the drawer chips reach the 44 px floor too
             return ok_, f"{res}"
-        await b_check("W1C-F  F-c: چیپ‌های ردیف عیب‌یاب اصلی دست‌کم ۴۴px بلندی و ۱۳px متن دارند (۱۲۸۰ و ۳۹۰)؛ چیپ‌های کشو همان قبلی (کوچک‌تر از ۴۴px) می‌مانند", w1cfc)
+        await b_check("W1C-F  F-c: چیپ‌های ردیف عیب‌یاب اصلی دست‌کم ۴۴px بلندی و ۱۳px متن دارند (۱۲۸۰ و ۳۹۰)؛ چیپ‌های کشو هم دست‌کم ۴۴px‌اند", w1cfc)
         # ---- follow-ups from the group 2 review ----
         async def w1c14b():
             c, pw = await w_page({"phone": "09121234567", "name": ""})
@@ -4238,7 +4240,8 @@ async def main():
                 let n = 0; await run('busy', () => ++n === 1 ? R(429, { error: { message: 'rate limit' } }) : __ok('LIVE')('x'));
                 __set('openai', 'K'); __ai.reply = () => Promise.reject(new TypeError('Failed to fetch'));
                 document.getElementById('aiProblemInput').value = 'x'; await runAiTextDiagnosis(); const down = __status();
-                __ai.reply = __ok('BACK'); await runAiTextDiagnosis(); out.recover = [down, __status()];
+                __ai.calls.length = 0; await runAiTextDiagnosis(); out.remembered = __ai.calls.length;   // drawer B: the failure is remembered, no new request
+                aiRetryLive(); __ai.reply = __ok('BACK'); await runAiTextDiagnosis(); out.recover = [down, __status()];
                 return out; }""")
             await c.close()
             ON = ST_ON("OpenAI"); DONE = "نتیجهٔ بررسی آماده شد ✓"
@@ -4246,8 +4249,8 @@ async def main():
                    "region403": {"n": 1, "toasts": [UNREACH], "status": ST_DOWN}, "loc400": {"n": 1, "toasts": [UNREACH], "status": ST_DOWN},
                    "key401": {"n": 1, "toasts": [KEY_TOAST], "status": ST_BAD}, "busy": {"n": 2, "toasts": [DONE], "status": ON}}
             bad = {k: r[k] for k in exp if r[k] != exp[k]}
-            ok_ = not bad and r["recover"] == [ST_DOWN, ON]
-            return ok_, f"bad={bad} recover={r['recover']}"
+            ok_ = not bad and r["recover"] == [ST_DOWN, ON] and r["remembered"] == 0
+            return ok_, f"bad={bad} recover={r['recover']} remembered={r['remembered']}"
         await b_check("AI1-05  خطاها درست نام می‌گیرند: قطع شبکه، ۴۰۳ صفحهٔ فیلتر (غیر JSON)، ۴۰۳ کشور/منطقه و ۴۰۰ موقعیت مکانی = «در دسترس نیست»؛ فقط ۴۰۱ خود سرویس = «کلید پذیرفته نشد»؛ ۴۲۹ یک بار دوباره امتحان می‌شود؛ بعد از پاسخ موفق وضعیت دوباره فعال است", ai05)
 
         async def ai06():
@@ -4261,10 +4264,10 @@ async def main():
                 return { tMain: Math.round(tMain), tDrawer: Math.round(tDrawer), calls: __ai.calls.length, toasts: __toasts,
                          enabled: !document.getElementById('aiAnalyzeBtn').disabled, drawerStuck: last.includes('در حال بررسی و تدوین پاسخ'), status: __status() }; }""")
             await c.close()
-            ok_ = (11500 <= r["tMain"] <= 13500 and 11500 <= r["tDrawer"] <= 13500 and r["calls"] == 2 and r["enabled"] and not r["drawerStuck"]
+            ok_ = (19500 <= r["tMain"] <= 21500 and 19500 <= r["tDrawer"] <= 21500 and r["calls"] == 2 and r["enabled"] and not r["drawerStuck"]
                    and UNREACH in r["toasts"] and r["status"] == ST_DOWN)
             return ok_, f"{r}"
-        await b_check("AI1-06  اتصالی که گیر می‌کند (مثل ایران بدون فیلترشکن) بعد از ۱۲ ثانیه رها می‌شود و دوباره امتحان نمی‌شود؛ ابزار اصلی و کشو با راهنمای داخلی جواب می‌دهند", ai06)
+        await b_check("AI1-06  اتصالی که گیر می‌کند (مثل ایران بدون فیلترشکن) بعد از ۲۰ ثانیه رها می‌شود و دوباره امتحان نمی‌شود؛ ابزار اصلی و کشو با راهنمای داخلی جواب می‌دهند", ai06)
 
         async def ai07():
             c, pw = await ai_page()
@@ -4372,31 +4375,31 @@ async def main():
             c, pw = await w_page({"phone": "09121234567", "name": ""})
             await pw.evaluate(DRAWER_ASK, "دستگاه روشن نمی‌شود و تصویر نمی‌دهد")
             before = await pw.evaluate("aiDrawerCase.pending && aiDrawerCase.pending.candidates.length")
-            await pw.evaluate("toggleAiDrawer(true)"); await pw.click("#aiDrawerResetBtn")
+            await pw.evaluate("toggleAiDrawer(true)"); await pw.click("#aiDrawerOptionsBtn"); await pw.click('#aiDrawerMenu [data-onclick="aiDrawerMenuReset()"]')   # drawer B: reset is a «⋯» menu item
             after = await pw.evaluate("""() => ({ kids: document.getElementById('aiChatHistoryContainer').children.length, history: 0,
-                pending: aiDrawerCase.pending, turns: aiDrawerCase.turns.length, label: document.getElementById('aiDrawerResetBtn').textContent.trim() })""")
+                pending: aiDrawerCase.pending, turns: aiDrawerCase.turns.length, label: document.querySelector('#aiDrawerMenu [data-onclick="aiDrawerMenuReset()"]').textContent.trim() })""")
             two = await pw.evaluate(DRAWER_ASK, "۲")
             title = await pw.evaluate(f"({KB_TITLE})('hw.no_display', 'fa')")
             await c.close()
-            ok_ = (before == 2 and after == {"kids": 1, "history": 0, "pending": None, "turns": 0, "label": "گفتگوی تازه"} and title not in two["text"])
+            ok_ = (before == 2 and after == {"kids": 2, "history": 0, "pending": None, "turns": 0, "label": "گفتگوی تازه"} and title not in two["text"])
             return ok_, f"before={before} after={after} two={two['text'][:60]!r}"
         await b_check("AI2-07  «گفتگوی تازه» گفتگوی کشو را از نو شروع می‌کند (خوش‌آمد می‌ماند)؛ «۲» بعد از آن انتخاب گزینهٔ قبلی نیست", ai2_07)
 
         async def ai2_08():
             c, pw = await w_page({"phone": "09121234567", "name": ""})
-            await pw.evaluate("toggleAiDrawer(true)"); await pw.click("#aiLangEn")
+            await pw.evaluate("toggleAiDrawer(true); toggleAiDrawerMenu(true)"); await pw.click("#aiLangEn")   # drawer B: the language choice lives in the «⋯» menu (it stays open)
             en = await pw.evaluate(DRAWER_ASK, "لپ‌تاپم شارژ نمیشه")
-            pressed = await pw.evaluate("[aiLangChoice, document.getElementById('aiLangEn').getAttribute('aria-pressed'), document.getElementById('aiLangFa').getAttribute('aria-pressed')]")
+            pressed = await pw.evaluate("[aiLangChoice, document.getElementById('aiLangEn').getAttribute('aria-checked'), document.getElementById('aiLangFa').getAttribute('aria-checked')]")
             m = await pw.evaluate(MAIN_ASK, "لپ‌تاپم شارژ نمیشه")
-            await pw.click("#aiLangEn")
+            await pw.click("#aiLangAuto")   # drawer B: «خودکار» is its own option (EN no longer toggles back)
             auto = await pw.evaluate(DRAWER_ASK, "لپ‌تاپم شارژ نمیشه")
-            pressed2 = await pw.evaluate("[aiLangChoice, document.getElementById('aiLangEn').getAttribute('aria-pressed'), document.getElementById('aiLangFa').getAttribute('aria-pressed')]")
+            pressed2 = await pw.evaluate("[aiLangChoice, document.getElementById('aiLangEn').getAttribute('aria-checked'), document.getElementById('aiLangFa').getAttribute('aria-checked'), document.getElementById('aiLangAuto').getAttribute('aria-checked')]")
             await pw.click("#aiLangFa")
             fa = await pw.evaluate(DRAWER_ASK, "my laptop won't charge")
             t_en = await pw.evaluate(f"({KB_TITLE})('hw.charging', 'en')"); t_fa = await pw.evaluate(f"({KB_TITLE})('hw.charging', 'fa')")
             await c.close()
             ok_ = (en["dir"] == "ltr" and t_en in en["text"] and pressed == ["en", "true", "false"] and m["dir"] == "ltr" and t_en in m["text"]
-                   and auto["dir"] == "rtl" and t_fa in auto["text"] and pressed2 == ["auto", "false", "false"] and fa["dir"] == "rtl" and t_fa in fa["text"])
+                   and auto["dir"] == "rtl" and t_fa in auto["text"] and pressed2 == ["auto", "false", "false", "true"] and fa["dir"] == "rtl" and t_fa in fa["text"])
             return ok_, f"en={en['dir']} {pressed} main={m['dir']} auto={auto['dir']} {pressed2} forcedFa={fa['dir']}"
         await b_check("AI2-08  دکمهٔ «EN» جواب پرسش فارسی را انگلیسی می‌کند (کشو و عیب‌یاب اصلی)، زدن دوباره‌اش به خودکار برمی‌گردد و «فا» جواب پرسش انگلیسی را فارسی می‌کند", ai2_08)
 
@@ -4457,7 +4460,8 @@ async def main():
                     await xp.evaluate("toggleAiDrawer(true)"); await xp.wait_for_timeout(400)
                     await xp.evaluate(DRAWER_ASK, "لپ‌تاپم شارژ نمیشه")
                     await xp.evaluate(MAIN_ASK, "لپ‌تاپم شارژ نمیشه")
-                    m = await xp.evaluate("""() => { const sel = ['#aiDrawerResetBtn', '#aiLangFa', '#aiLangEn', '#aiChatHistoryContainer > :last-child [data-ai-copy]',
+                    m = await xp.evaluate("""() => { toggleAiDrawerMenu(true);   // drawer B: reset and the language choice are «⋯» menu items
+                        const sel = ['#aiDrawerOptionsBtn', '#aiDrawerMenu [data-onclick="aiDrawerMenuReset()"]', '#aiLangFa', '#aiLangEn', '#aiLangAuto', '#aiDrawerMenu [data-onclick="aiDrawerMenuSettings()"]', '#aiChatHistoryContainer > :last-child [data-ai-copy]',
                             '#aiChatHistoryContainer > :last-child [data-ai-handoff]', '#aiReportActions [data-ai-copy]', '#aiReportActions [data-ai-handoff]'];
                         const small = sel.filter(s => { const e = document.querySelector(s); if (!e) return true; const r = e.getBoundingClientRect(); return r.height < 43.5 || r.width < 43.5; });   // 44px controls; 0.5px for sub-pixel layout
                         const D = document.getElementById('aiChatDrawer');

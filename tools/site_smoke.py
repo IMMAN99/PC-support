@@ -30,7 +30,7 @@ MATRIX_WIDTHS = (320, 375, 768, 1024, 1280, 1440)
 HEADER_WIDTHS = (320, 360, 375)
 GROUP_NAMES = ("matrix", "focus", "visibility", "header", "zoom", "lang", "loader", "probes", "blocked", "partial",
                "recovery", "layers", "hero", "tiles", "tabs", "remote", "ai", "plans", "office", "faq", "consent", "perf", "links", "direction_mirror",
-               "production", "v3shell", "v3sections", "v3bg")
+               "production", "v3shell", "v3sections", "v3bg", "aifail", "drawer")
 
 # ----------------------------------------------------------------------------------------------- health
 CATEGORIES = ("pageerror", "onerror", "console_error", "console_warning", "requestfailed", "http", "missing_asset", "unhandledrejection")
@@ -3207,7 +3207,7 @@ LAYER_IDS = ["remoteModal", "bookingModal", "trackingModal", "walletModal", "aiS
 LAYER_JS = r"""() => { const IDS = """ + json.dumps(LAYER_IDS) + r""", a = document.activeElement, el = id => document.getElementById(id);
   const open = id => !!el(id) && !el(id).classList.contains('hidden') && !el(id).classList.contains('pp-drawer-closed');
   const top = typeof layerTop === 'function' ? (layerTop() ? layerTop().id : null) : 'no layerTop()';
-  const kids = [...document.body.children].filter(e => e.tagName !== 'SCRIPT');
+  const kids = [...document.body.children].filter(e => e.tagName !== 'SCRIPT' && e.id !== 'aiDrawerScrim');   // drawer B: the scrim is deliberately never inert (it takes its own click to close the drawer); a modal above it (z-50 over z-49) covers it
   const topEl = typeof layerTop === 'function' ? layerTop() : null;
   const desc = e => !e ? null : e === document.body ? 'BODY' : (e.id || e.tagName) + (e.getAttribute('aria-label') ? '[' + e.getAttribute('aria-label') + ']' : '');
   const hidden = !!a && a !== document.body && (!a.getClientRects().length || !!a.closest('.hidden, .pp-drawer-closed, [hidden]'));
@@ -3244,7 +3244,9 @@ def _drawer_open(page, w):
 def _drawer_reply(page, text="صفحه‌ی کامپیوترم آبی می‌شه"):
     n0 = page.evaluate("document.getElementById('aiChatHistoryContainer').children.length")
     page.fill("#aiChatDrawerInput", text); page.press("#aiChatDrawerInput", "Enter")
-    return poll(page, f"() => document.getElementById('aiChatHistoryContainer').children.length >= {n0} + 2", 8000)
+    got = poll(page, f"() => document.getElementById('aiChatHistoryContainer').children.length >= {n0} + 2", 8000)
+    # drawer B: one message at a time; the next send is ignored until the answer has finished (log aria-busy back to false)
+    return got and poll(page, "() => document.getElementById('aiChatHistoryContainer').getAttribute('aria-busy') !== 'true'", 8000)
 
 
 def _back_ok(page, s, op, w):
@@ -3271,7 +3273,8 @@ def _legal_from_remote(page):
 
 
 def _settings_from_drawer(page):
-    page.locator('#aiChatDrawer button[aria-label="تنظیمات کلید هوش مصنوعی"]').focus(); page.keyboard.press("Enter")
+    page.focus("#aiDrawerOptionsBtn"); page.keyboard.press("Enter")   # drawer B: the AI settings entry lives in the «⋯» menu
+    page.focus('#aiDrawerMenu [data-onclick="aiDrawerMenuSettings()"]'); page.keyboard.press("Enter")
     return poll(page, "() => __w2fp.shown('aiSettingsModal')", 1500)
 
 
@@ -3324,7 +3327,7 @@ def layer_focus_return(page):
     _remote_filled(page); _legal_from_remote(page)
     page.keyboard.press("Escape"); _quiet(page)
     c = _ls(page)
-    return {"to_opener_in_drawer": _ck(a["focus"] == "BUTTON[تنظیمات کلید هوش مصنوعی]" and a["focus_in"] == "aiChatDrawer", f"{a}"),
+    return {"to_opener_in_drawer": _ck(a["focus"] == "aiDrawerOptionsBtn[گزینه‌ها]" and a["focus_in"] == "aiChatDrawer", f"{a}"),
             "drawer_to_page_opener_or_main": _ck(ok_b and b["open"] == [], d_b),
             "to_link_in_form": _ck(c["focus_in"] == "remoteModal" and page.evaluate("() => document.activeElement.matches('.pp-legal-line a[href=\"#privacy\"]')"), f"{c}")}
 
@@ -3747,6 +3750,726 @@ def run_ai(ctx):
     return [ai_v1(ctx), ai_ocr_entry(ctx)] + [drawer_focus_ring(ctx, t, w) for t in ("light", "dark") for w in (375, 1440)] + [_hero_case(ctx, "drawer_side_follows_direction_rtl", drawer_side_rtl), _hero_case(ctx, "drawer_side_follows_direction_rtl_375", drawer_side_rtl, 375),
             _hero_case(ctx, "drawer_side_follows_direction_ltr", drawer_side_ltr), _hero_case(ctx, "drawer_side_follows_direction_ltr_375", drawer_side_ltr, 375),
             _hero_case(ctx, "ai_tool_functions_unchanged", ai_tool_functions_unchanged), _hero_case(ctx, "ai_tool_functions_unchanged_375", ai_tool_functions_unchanged, 375)]
+
+
+# ----------------------------------------------------------------------------------------------- faster AI failure (AI drawer B, task 1)
+# Group `aifail` (design 5, 11a): the trying state after 3 s, the skip button, the remembered failure, the 20 s deadline. The provider is
+# answered by page.route (never the real service); the key is a test value. LOCAL_THINK_MS is left unset so "answers at once" is measurable
+# against the guide's normal pause. No health check: the provider failures are console errors by design (as in AI-V1).
+AIFAIL_ANSWER = "ابتدا کابل برق را بررسی کنید و سپس سیستم را دوباره روشن کنید. اگر مشکل ادامه داشت، با پشتیبانی تماس بگیرید."
+AIFAIL_CORS = {"access-control-allow-origin": "*", "access-control-allow-headers": "*", "access-control-allow-methods": "POST, OPTIONS"}
+AIFAIL_SPY = "() => { window.__toasts = []; const f = window.showToast; window.showToast = m => { window.__toasts.push(String(m)); return f(m); }; }"
+AIFAIL_KEY = "() => { aiConfig.provider = 'openai'; aiConfig.model = 'test-model'; aiSessionKey.set('TEST-ONLY-NOT-A-REAL-KEY'); }"
+AIFAIL_BADGE = "() => document.getElementById('aiGeneratedBadge').textContent.trim()"
+AIFAIL_REPORT = "() => document.getElementById('diagReportDesc').textContent.replace(/\\s+/g, ' ').trim()"
+AIFAIL_NOTE = "هوش مصنوعی در دسترس نبود؛ راهنمای سایت جواب داد."
+AIFAIL_RETRY = '#diagReportDesc [data-onclick="aiRetryLive()"]'
+
+
+def _aifail_case(ctx, tid, fn, key=True):
+    c = None
+    st = {"n": 0, "mode": "ok", "held": []}
+    try:
+        c, page, _ = ctx.page(1280, 800, "fa", "light", test_id=tid)
+
+        def handle(r):
+            if r.request.method == "OPTIONS":
+                return r.fulfill(status=204, headers=AIFAIL_CORS)
+            st["n"] += 1
+            m = st["mode"]
+            if m == "hang": st["held"].append(r)
+            elif m == "abort": r.abort()
+            elif m == "401": r.fulfill(status=401, headers=AIFAIL_CORS, json={"error": {"message": "bad key"}})
+            elif m == "503": r.fulfill(status=503, headers=AIFAIL_CORS, json={"error": {"message": "busy"}})
+            else: r.fulfill(status=200, headers=AIFAIL_CORS, json={"choices": [{"message": {"role": "assistant", "content": AIFAIL_ANSWER}, "finish_reason": "stop"}]})
+        page.route("https://api.openai.com/**", handle)
+        ctx.load(page, "fa"); settle(page); lib(page)
+        page.evaluate(AIFAIL_SPY)
+        if key: page.evaluate(AIFAIL_KEY)
+        return result(tid, fn(page, st))
+    except Exception as e:
+        return {"id": tid, "status": "fail", "failed_checks": ["run"], "error": f"{type(e).__name__}: {e}"[:400]}
+    finally:
+        for r in st["held"] if c else []:      # a held request left open would end in a noisy cancelled route at close
+            try: r.abort()
+            except Exception: pass
+        if c: c.close()
+
+
+def _aifail_ask(page, text="لپ‌تاپم روشن نمی‌شود"):
+    page.fill("#aiProblemInput", text)
+    t0 = time.monotonic(); page.click("#aiAnalyzeBtn")
+    return t0
+
+
+def _aifail_done(page, t0, ms=4000):
+    ok = poll(page, "() => !document.getElementById('aiAnalyzeBtn').disabled", ms)
+    return ok, time.monotonic() - t0
+
+
+def _aifail_late(route, body=None):
+    try: route.fulfill(status=200, headers=AIFAIL_CORS, json=body or {"choices": [{"message": {"role": "assistant", "content": AIFAIL_ANSWER}, "finish_reason": "stop"}]})
+    except Exception: pass     # the call was abandoned; the browser may already have dropped the request
+
+
+def aifail_hang_trying_at_3s(page, st):
+    st["mode"] = "hang"; _aifail_ask(page)
+    page.wait_for_timeout(2400)
+    early = page.is_visible("#aiTryingLine")
+    empty_early = page.evaluate("() => document.getElementById('aiTryingText').textContent === ''")
+    page.wait_for_timeout(800)
+    late = page.is_visible("#aiTryingLine")
+    txt, btn = page.evaluate("() => [document.getElementById('aiTryingLine').textContent, (document.getElementById('aiTryingSkip') || {}).textContent]")
+    box = page.evaluate("() => { const r = document.getElementById('aiTryingSkip').getBoundingClientRect(); return [r.width, r.height]; }")
+    live = page.evaluate("() => { const r = document.getElementById('aiTryingLine').closest('[role=status]'); return !!r && getComputedStyle(r).display !== 'none'; }")
+    return {"live_region_always_present": _ck(live and empty_early, f"region shown {live}, text empty before 3 s {empty_early}"), "skip_button_44": _ck(box[0] >= 44 and box[1] >= 44, f"{box}"),
+            "hidden_before_3s": _ck(not early, f"visible at 2.4 s: {early}"), "visible_after_3s": _ck(late, f"visible at 3.2 s: {late}"),
+            "text": _ck("در حال تلاش با هوش مصنوعی…" in txt, txt.strip()), "button": _ck((btn or "").strip() == "جواب راهنمای سایت را بده", btn)}
+
+
+def _aifail_skip(page, st):
+    st["mode"] = "hang"; _aifail_ask(page)
+    page.wait_for_selector("#aiTryingSkip", state="visible", timeout=5000)
+    t0 = time.monotonic(); page.click("#aiTryingSkip")
+    return _aifail_done(page, t0, 3000)
+
+
+def aifail_skip_answers_now(page, st):
+    ok, dt = _aifail_skip(page, st)
+    badge = page.evaluate(AIFAIL_BADGE)
+    return {"answered_under_500ms": _ck(ok and dt < 0.5, f"{dt:.2f} s"), "local_label": _ck("راهنمای داخلی سایت" in badge, badge),
+            "line_hidden": _ck(not page.is_visible("#aiTryingLine"), "trying line hidden after the answer")}
+
+
+def aifail_skip_ignores_late_answer(page, st):
+    _aifail_skip(page, st)
+    before = page.evaluate(AIFAIL_REPORT)
+    for r in st["held"]: _aifail_late(r)
+    page.wait_for_timeout(700)
+    s = page.evaluate("() => ({toasts: __toasts, skip: aiTextSkip, badge: document.getElementById('aiGeneratedBadge').textContent.trim(), report: " + AIFAIL_REPORT[6:] + "})")
+    return {"no_live_report": _ck("راهنمای داخلی سایت" in s["badge"] and s["report"] == before and "کابل برق را بررسی" not in s["report"], s["badge"]),
+            "no_toast": _ck(s["toasts"] == [], f"{s['toasts']}"), "memory_empty": _ck(s["skip"] == "", f"aiTextSkip {s['skip']!r}")}
+
+
+def aifail_skip_next_tries_ai(page, st):
+    _aifail_skip(page, st)
+    n0, st["mode"] = st["n"], "ok"
+    _aifail_ask(page); ok, _ = _aifail_done(page, time.monotonic())
+    return {"request_made": _ck(st["n"] == n0 + 1, f"requests {n0} -> {st['n']}"), "live_answer": _ck(ok and "کابل برق را بررسی" in page.evaluate(AIFAIL_REPORT), "live answer shown")}
+
+
+def aifail_abort_note_and_memory(page, st):
+    st["mode"] = "abort"
+    t0 = _aifail_ask(page); ok1, _ = _aifail_done(page, t0)
+    rep = page.evaluate(AIFAIL_REPORT)
+    out = {"note_and_link": _ck(ok1 and AIFAIL_NOTE in rep and page.is_visible(AIFAIL_RETRY) and "دوباره امتحان کن" in page.inner_text(AIFAIL_RETRY), rep[-120:])}
+    box = page.evaluate("(s) => { const r = document.querySelector(s).getBoundingClientRect(); return [r.width, r.height]; }", AIFAIL_RETRY)
+    out["retry_link_44"] = _ck(box[0] >= 44 and box[1] >= 44, f"{box}")
+    page.focus(AIFAIL_RETRY); page.keyboard.press("Shift+Tab"); page.keyboard.press("Tab")      # reached by keyboard: :focus-visible
+    ring = page.evaluate("(s) => { const c = getComputedStyle(document.querySelector(s)); return [document.activeElement === document.querySelector(s), c.outlineStyle, c.outlineWidth, c.boxShadow]; }", AIFAIL_RETRY)
+    out["retry_link_focus_ring"] = _ck(ring[0] and ((ring[1] != "none" and ring[2] != "0px") or ring[3] != "none"), f"{ring}")
+    n1 = st["n"]; st["mode"] = "ok"
+    t0 = _aifail_ask(page); ok2, dt = _aifail_done(page, t0, 3000)
+    out["next_no_request_fast"] = _ck(ok2 and st["n"] == n1 and dt < 0.5, f"requests {n1} -> {st['n']}, {dt:.2f} s")
+    page.click(AIFAIL_RETRY)
+    out["link_gone_memory_cleared"] = _ck(page.evaluate("() => aiTextSkip") == "" and page.locator(AIFAIL_RETRY).count() == 0, "retry clears the memory and removes the link")
+    n2 = st["n"]; t0 = _aifail_ask(page); _aifail_done(page, t0)
+    out["after_retry_one_request"] = _ck(st["n"] == n2 + 1, f"requests {n2} -> {st['n']}")
+    return out
+
+
+def aifail_rejected_once(page, st):
+    st["mode"] = "401"
+    t0 = _aifail_ask(page); _aifail_done(page, t0)
+    toasts1 = page.evaluate("() => __toasts.length"); n1 = st["n"]
+    t0 = _aifail_ask(page); ok, dt = _aifail_done(page, t0, 3000)
+    rep = page.evaluate(AIFAIL_REPORT)
+    out = {"one_toast": _ck(toasts1 == 1, f"toasts {toasts1}"),
+           "next_silent_fast": _ck(ok and st["n"] == n1 and dt < 0.5 and page.evaluate("() => __toasts.length") == 1, f"requests {n1} -> {st['n']}, {dt:.2f} s, toasts {page.evaluate('() => __toasts.length')}"),
+           "no_note": _ck(AIFAIL_NOTE not in rep and page.locator(AIFAIL_RETRY).count() == 0, "no note, no link")}
+    page.evaluate("""() => { document.getElementById('aiProviderSelect').value = 'openai'; document.getElementById('userCustomApiKeyInput').value = 'TEST-ONLY-NOT-A-REAL-KEY';
+      document.getElementById('aiModelInput').value = 'test-model'; saveCustomApiKey(); }""")
+    st["mode"] = "ok"; n2 = st["n"]
+    t0 = _aifail_ask(page); _aifail_done(page, t0)
+    out["settings_save_clears"] = _ck(st["n"] == n2 + 1, f"requests {n2} -> {st['n']}")
+    return out
+
+
+def aifail_slow_valid_kept(page, st):
+    st["mode"] = "hang"; t0 = _aifail_ask(page)
+    page.wait_for_timeout(15000)
+    for r in st["held"]: _aifail_late(r)
+    ok, dt = _aifail_done(page, t0, 3000)
+    badge, rep = page.evaluate(AIFAIL_BADGE), page.evaluate(AIFAIL_REPORT)
+    return {"live_answer": _ck(ok and "کابل برق را بررسی" in rep and "راهنمای داخلی سایت" not in badge, f"{dt:.1f} s; {badge}")}
+
+
+def aifail_deadline_20s_with_retry(page, st):
+    seen = []
+    def second_hangs(r):
+        if r.request.method == "OPTIONS": return r.fulfill(status=204, headers=AIFAIL_CORS)
+        seen.append(1)
+        if len(seen) == 1: r.fulfill(status=503, headers=AIFAIL_CORS, json={"error": {"message": "busy"}})
+        else: st["held"].append(r)
+    page.unroute("https://api.openai.com/**"); page.route("https://api.openai.com/**", second_hangs)
+    t0 = _aifail_ask(page)
+    ok, dt = _aifail_done(page, t0, 24000)
+    badge = page.evaluate(AIFAIL_BADGE)
+    return {"guide_at_20s": _ck(ok and 19.5 <= dt <= 21.5 and "راهنمای داخلی سایت" in badge, f"{dt:.2f} s; {badge}"), "two_requests": _ck(len(seen) == 2, f"{len(seen)}")}
+
+
+def aifail_vision_ignores_memory(page, st):
+    page.evaluate("() => { aiTextSkip = 'unreachable'; }")
+    st["mode"] = "401"
+    r = page.evaluate("""async () => { let e = ''; try { await callAiApi({ system: 's', messages: [{ role: 'user', text: 'x' }] }, 0); } catch (x) { e = x.message; noteAiFailure(x, true); }
+      return { e, skip: aiTextSkip }; }""")
+    return {"provider_called": _ck(st["n"] == 1 and r["e"] == "AI_KEY_REJECTED", f"requests {st['n']}, error {r['e']}"),
+            "memory_now_rejected": _ck(r["skip"] == "rejected", f"aiTextSkip {r['skip']!r}")}   # the photo call ignored 'unreachable'; its 401 stops text calls too
+
+
+def aifail_vision_blocked_after_reject(page, st):
+    st["mode"] = "401"
+    t0 = _aifail_ask(page); _aifail_done(page, t0)
+    r = page.evaluate("""async () => { const t = __toasts.length; let e = ''; try { await callAiApi({ system: 's', messages: [{ role: 'user', text: 'x' }] }, 0); } catch (x) { e = x.message; noteAiFailure(x, true); }
+      return { e, skip: aiTextSkip, toasts: __toasts.length - t }; }""")
+    return {"no_request_sent": _ck(st["n"] == 1 and r["e"] == "AI_KEY_REJECTED", f"requests {st['n']}, error {r['e']}"),
+            "rejected_toast": _ck(r["toasts"] == 1, f"new toasts {r['toasts']}"), "memory_kept": _ck(r["skip"] == "rejected", f"aiTextSkip {r['skip']!r}")}
+
+
+def aifail_vision_401_then_text_no_call(page, st):
+    st["mode"] = "401"
+    page.evaluate("""async () => { try { await callAiApi({ system: 's', messages: [{ role: 'user', text: 'x' }] }, 0); } catch (x) { noteAiFailure(x, true); } }""")
+    t0 = _aifail_ask(page); ok, dt = _aifail_done(page, t0, 4000)
+    return {"no_text_call": _ck(st["n"] == 1, f"provider calls {st['n']} (the photo call only)"), "answered": _ck(ok and "راهنمای داخلی سایت" in page.evaluate(AIFAIL_BADGE), page.evaluate(AIFAIL_BADGE))}
+
+
+def aifail_stale_retry_after_reject(page, st):
+    st["mode"] = "abort"
+    t0 = _aifail_ask(page); _aifail_done(page, t0, 4000)
+    has_link = page.locator(AIFAIL_RETRY).count() == 1
+    page.evaluate("() => { aiTextSkip = ''; }")      # as the settings save does; the links on screen stay
+    st["mode"] = "401"; n0 = st["n"]
+    t0 = _aifail_ask(page); _aifail_done(page, t0, 4000)
+    n1 = st["n"]
+    page.evaluate("() => aiRetryLive()")             # the old link
+    t0 = _aifail_ask(page); _aifail_done(page, t0, 4000)
+    return {"had_retry_link": _ck(has_link, ""), "new_key_rejected": _ck(n1 > n0 and page.evaluate("() => aiTextSkip") == "rejected", f"{n0} -> {n1}"),
+            "old_link_no_resend": _ck(st["n"] == n1, f"requests {n1} -> {st['n']}")}
+
+
+def aifail_skip_during_retry_sleep(page, st):
+    seen = []
+    def first_503_then_hang(r):
+        if r.request.method == "OPTIONS": return r.fulfill(status=204, headers=AIFAIL_CORS)
+        seen.append(1)
+        if len(seen) == 1: r.fulfill(status=503, headers=AIFAIL_CORS, json={"error": {"message": "busy"}})
+        else: st["held"].append(r)
+    page.unroute("https://api.openai.com/**"); page.route("https://api.openai.com/**", first_503_then_hang)
+    _aifail_ask(page); page.wait_for_timeout(350)      # inside the 1 s wait before the retry
+    t0 = time.monotonic(); page.evaluate("() => aiSkipLive()")
+    ok, dt = _aifail_done(page, t0, 3000)
+    page.wait_for_timeout(1200)
+    return {"answered_at_once": _ck(ok and dt < 0.5, f"{dt:.2f} s"), "no_retry_sent": _ck(len(seen) == 1, f"requests {len(seen)}"),
+            "silent": _ck(page.evaluate("() => __toasts.length === 0 && aiTextSkip === ''"), "no toast, no memory")}
+
+
+def aifail_no_key_unchanged(page, st):
+    t0 = _aifail_ask(page); ok, dt = _aifail_done(page, t0, 4000)
+    return {"normal_pause": _ck(ok and dt >= 1.0, f"{dt:.2f} s"), "no_request": _ck(st["n"] == 0, f"requests {st['n']}"),
+            "no_trying_line": _ck(not page.is_visible("#aiTryingLine"), "hidden")}
+
+
+def run_aifail(ctx):
+    cases = [("hang_trying_at_3s", aifail_hang_trying_at_3s), ("skip_answers_now", aifail_skip_answers_now), ("skip_ignores_late_answer", aifail_skip_ignores_late_answer),
+             ("skip_next_tries_ai", aifail_skip_next_tries_ai), ("abort_note_and_memory", aifail_abort_note_and_memory), ("rejected_once", aifail_rejected_once),
+             ("slow_valid_kept", aifail_slow_valid_kept), ("deadline_20s_with_retry", aifail_deadline_20s_with_retry), ("vision_ignores_memory", aifail_vision_ignores_memory),
+             ("vision_blocked_after_reject", aifail_vision_blocked_after_reject), ("vision_401_then_text_no_call", aifail_vision_401_then_text_no_call), ("stale_retry_after_reject", aifail_stale_retry_after_reject), ("skip_during_retry_sleep", aifail_skip_during_retry_sleep)]
+    return [_aifail_case(ctx, "aifail-" + n, f) for n, f in cases] + [_aifail_case(ctx, "aifail-no_key_unchanged", aifail_no_key_unchanged, key=False)]
+
+
+# ----------------------------------------------------------------------------------------------- AI drawer B shell (task 2)
+# Group `drawer`: one-line header, the options menu, scrim, short screens, the header entry. No provider is called; no health check
+# (these cases measure layout and focus only).
+DRW_OPEN = "() => { const d = document.getElementById('aiChatDrawer'); return !d.classList.contains('hidden') && !d.classList.contains('pp-drawer-closed') && getComputedStyle(d).transform === 'none'; }"
+DRW_CLOSED = "() => document.getElementById('aiChatDrawer').classList.contains('hidden')"
+DRW_CTRLS = """() => { const out = [];
+  document.querySelectorAll('#aiChatDrawer :is(button, a[href], input, select, textarea)').forEach(e => { const r = e.getBoundingClientRect();
+    if (r.width && r.height && getComputedStyle(e).visibility !== 'hidden') out.push([(e.id || e.getAttribute('data-onclick') || e.tagName).slice(0, 40), Math.round(r.width * 10) / 10, Math.round(r.height * 10) / 10]); });
+  return out; }"""
+DRW_SMALL = """() => { const bad = [], w = document.createTreeWalker(document.getElementById('aiChatDrawer'), NodeFilter.SHOW_TEXT);
+  for (let n; (n = w.nextNode());) { if (!n.textContent.trim()) continue; const e = n.parentElement, cs = getComputedStyle(e);
+    if (!e.getClientRects().length || cs.visibility === 'hidden' || e.closest('[hidden], .hidden')) continue;
+    if (parseFloat(cs.fontSize) < 12) bad.push(n.textContent.trim().slice(0, 20) + ' ' + cs.fontSize); }
+  return bad; }"""
+DRW_HEAD = """() => { const h = document.querySelector('#aiChatDrawer .pp-aid-head'), t = document.getElementById('aiChatDrawerTitle'), tile = h && h.querySelector('.pp-ai-tile'),
+  lh = parseFloat(getComputedStyle(t).lineHeight), tl = tile && tile.getBoundingClientRect();
+  return { head: !!h, lines: Math.round(t.getBoundingClientRect().height / lh * 10) / 10, tile: tl ? [tl.width, tl.height] : null,
+    sub: !!document.querySelector('#aiChatDrawer [data-i18n="drawer.sub"]'), settings: !!(h && h.querySelector('[data-onclick^="openAiSettingsModal"]')),
+    input: getComputedStyle(document.getElementById('aiChatDrawerInput')).fontSize }; }"""
+DRW_OVF = "() => { const d = document.getElementById('aiChatDrawer'), e = document.documentElement; return [e.scrollWidth, e.clientWidth, d.scrollWidth, d.clientWidth]; }"
+DRW_INPUT_IN = """() => { const r = document.getElementById('aiChatDrawerInput').getBoundingClientRect(), b = document.getElementById('aiChatDrawerSendBtn').getBoundingClientRect();
+  const vw = document.documentElement.clientWidth, vh = innerHeight;
+  return { in: r.top >= -0.5 && r.bottom <= vh + 0.5 && r.left >= -0.5 && r.right <= vw + 0.5 && b.bottom <= vh + 0.5 && b.top >= -0.5, r: [r.top, r.bottom, r.left, r.right], vh, vw }; }"""
+
+
+DRW_CONTRAST = """() => { const rgb = s => s.match(/[\\d.]+/g).map(Number), lin = v => { v /= 255; return v <= .03928 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4; },
+  L = c => .2126 * lin(c[0]) + .7152 * lin(c[1]) + .0722 * lin(c[2]);
+  const bg = e => { for (; e; e = e.parentElement) { const c = rgb(getComputedStyle(e).backgroundColor); if (c.length < 4 || c[3] > .99) { if (c.length < 4 || c[3] > .99) { if (getComputedStyle(e).backgroundColor !== 'rgba(0, 0, 0, 0)') return c; } } } return [255, 255, 255]; };
+  return ['#aiDrawerMenu .pp-ai-mi:not(.pp-ai-mi-small)', '#aiDrawerMenu .pp-ai-mi-small', '#aiDrawerMenu .pp-ai-mlabel', '.pp-ai-src'].map(q => { const e = document.querySelector(q), f = rgb(getComputedStyle(e).color), b = bg(e);
+    const a = L(f), c = L(b); return [q.slice(-18), (Math.max(a, c) + .05) / (Math.min(a, c) + .05)]; }); }"""
+
+
+def _drw_case(ctx, tid, w, h, lang, theme, fn, open_drawer=True):
+    c = None
+    try:
+        c, page, _ = ctx.page(w, h, lang, theme, test_id=tid)
+        ctx.load(page, lang); settle(page); lib(page)
+        if open_drawer:
+            page.evaluate("toggleAiDrawer(true)"); poll(page, DRW_OPEN, 2500); page.wait_for_timeout(300)
+        return result(tid, fn(page))
+    except Exception as e:
+        return {"id": tid, "status": "fail", "failed_checks": ["run"], "error": f"{type(e).__name__}: {e}"[:400]}
+    finally:
+        if c: c.close()
+
+
+def drw_layout(page):
+    g = page.evaluate(DRW_HEAD)
+    out = {"header_one_line": _ck(g["head"] and g["lines"] <= 1.05 and g["tile"] and abs(g["tile"][0] - g["tile"][1]) < 0.5 and not g["sub"] and not g["settings"], f"{g}")}
+    page.click("#aiDrawerOptionsBtn"); page.wait_for_timeout(100)      # measured with the menu open too
+    vis = page.evaluate(DRW_CTRLS); small = [v for v in vis if v[1] < 44 or v[2] < 44]
+    out["targets_44"] = _ck(len(vis) >= 8 and not small, f"{len(vis)} controls; small {small[:4]}")
+    bad = page.evaluate(DRW_SMALL)
+    out["no_small_text"] = _ck(not bad and g["input"] == "16px", f"{bad[:4]}; input {g['input']}")
+    ct = page.evaluate(DRW_CONTRAST)
+    out["contrast_4_5"] = _ck(all(r >= 4.5 for _, r in ct) and len(ct) >= 4, f"{[(n, round(r, 2)) for n, r in ct]}")
+    o = page.evaluate(DRW_OVF)
+    out["no_overflow"] = _ck(o[0] <= o[1] and o[2] <= o[3], f"{o}")
+    return out
+
+
+def drw_menu(page):
+    out = {}
+    page.click("#aiDrawerOptionsBtn"); page.wait_for_timeout(100)
+    got = page.evaluate("""() => { const m = document.getElementById('aiDrawerMenu'); return { role: m.getAttribute('role'), vis: !m.hidden && m.getBoundingClientRect().width > 0,
+      items: [...m.querySelectorAll('[role^="menuitem"]')].map(b => [b.textContent.trim(), b.getAttribute('aria-checked')]), exp: document.getElementById('aiDrawerOptionsBtn').getAttribute('aria-expanded') }; }""")
+    en = page.evaluate("document.documentElement.lang") == "en"
+    want = [["New conversation", None], ["فا", "false"], ["EN", "false"], ["Auto", "true"], ["AI settings (optional)", None]] if en else \
+           [["گفتگوی تازه", None], ["فا", "false"], ["EN", "false"], ["خودکار", "true"], ["تنظیمات هوش مصنوعی (اختیاری)", None]]
+    out["menu_items"] = _ck(got["role"] == "menu" and got["vis"] and got["exp"] == "true" and got["items"] == want, f"{got}")
+    at = lambda: page.evaluate("() => [...document.querySelectorAll('#aiDrawerMenu [role^=\"menuitem\"]')].indexOf(document.activeElement)")
+    seq = [at()]
+    for k in ("ArrowDown", "ArrowDown", "ArrowUp", "End", "Home"):
+        page.keyboard.press(k); seq.append(at())
+    out["menu_keyboard"] = _ck(seq == [0, 1, 2, 1, 4, 0], f"{seq}")
+    page.keyboard.press("Escape"); page.wait_for_timeout(100)
+    s1 = page.evaluate("() => [document.getElementById('aiDrawerMenu').hidden, document.activeElement.id, !document.getElementById('aiChatDrawer').classList.contains('hidden')]")
+    page.keyboard.press("Escape"); page.wait_for_timeout(500)
+    s2 = page.evaluate(DRW_CLOSED)
+    out["menu_esc_order"] = _ck(s1 == [True, "aiDrawerOptionsBtn", True] and s2, f"after 1st Esc {s1}; drawer hidden after 2nd {s2}")
+    page.evaluate("toggleAiDrawer(true)"); poll(page, DRW_OPEN, 2500)
+    page.click("#aiDrawerOptionsBtn"); page.click("#aiDrawerMenu [role=menuitem]:last-child"); page.wait_for_timeout(200)
+    out["menu_settings_opens"] = _ck(page.evaluate("() => !document.getElementById('aiSettingsModal').classList.contains('hidden') && document.getElementById('aiDrawerMenu').hidden"), "settings dialog open, menu closed")
+    return out
+
+
+def drw_scrim(page):
+    w = page.viewport_size["width"]
+    r = page.evaluate("() => { const s = document.getElementById('aiDrawerScrim'), sr = s.getBoundingClientRect(), d = document.getElementById('aiChatDrawer').getBoundingClientRect();"
+                      " return { shown: !s.classList.contains('hidden') && sr.width > 0 && getComputedStyle(s).display !== 'none', dw: d.width, left: d.left, vw: innerWidth }; }")
+    if w < 768:
+        return {"no_scrim_when_full_width": _ck(r["dw"] >= r["vw"] - 1 and not r["shown"], f"{r}")}
+    px = 20 if r["left"] > 100 else w - 20      # a point on the page side of the drawer
+    t = page.evaluate("() => { const e = document.querySelector('#aiChatHistoryContainer .pp-ai-bub p'), b = e.getBoundingClientRect(); return [b.left + 20, b.top + 8]; }")
+    page.mouse.move(t[0], t[1]); page.mouse.down(); page.mouse.move(px, t[1], steps=6); page.mouse.up(); page.wait_for_timeout(500)
+    kept = not page.evaluate(DRW_CLOSED)
+    page.mouse.click(px, 300); page.wait_for_timeout(500)
+    return {"scrim_shown": _ck(r["shown"], f"{r}"), "drag_selection_over_scrim_keeps_drawer": _ck(kept, "drawer still open after a drag that ends on the scrim"),
+            "scrim_click_closes": _ck(page.evaluate(DRW_CLOSED), f"clicked x={px}")}
+
+
+def drw_focus(page):
+    page.evaluate("toggleAiDrawer(false)"); page.wait_for_timeout(500)
+    page.evaluate("() => { window.__f = []; document.addEventListener('focusin', e => window.__f.push(e.target.id || e.target.tagName), true); }")
+    page.focus("#aiHeaderGuideBtn") if page.is_visible("#aiHeaderGuideBtn") else None
+    page.evaluate("toggleAiDrawer(true)"); page.wait_for_timeout(400)
+    f = page.evaluate("() => [window.__f.filter(x => x !== 'aiHeaderGuideBtn'), document.activeElement.id]")
+    out = {"open_focus_once": _ck(f[1] == "aiChatDrawerInput" and f[0] == ["aiChatDrawerInput"], f"{f}")}
+    page.keyboard.press("Escape"); page.wait_for_timeout(500)
+    back = page.evaluate("() => document.activeElement.id")
+    out["close_returns_focus"] = _ck(back == "aiHeaderGuideBtn", f"focus {back!r}")
+    return out
+
+
+def drw_short(page):
+    g0 = page.evaluate(DRW_INPUT_IN)
+    out = {"input_visible_open": _ck(g0["in"], f"{g0}")}
+    n0 = page.evaluate("document.getElementById('aiChatHistoryContainer').children.length")
+    page.fill("#aiChatDrawerInput", "لپ‌تاپم روشن نمی‌شود"); page.keyboard.press("Enter")
+    poll(page, f"() => document.getElementById('aiChatHistoryContainer').children.length >= {n0 + 2}", 6000); page.wait_for_timeout(1500)
+    g = page.evaluate(DRW_INPUT_IN)
+    out["input_visible_after_answer"] = _ck(g["in"], f"{g}")
+    return out
+
+
+def drw_forced(page):
+    page.emulate_media(forced_colors="active"); page.wait_for_timeout(100)
+    page.click("#aiDrawerOptionsBtn")
+    got = page.evaluate("""() => ['#aiDrawerOptionsBtn', '#aiChatDrawer [data-onclick^="toggleAiDrawer(false)"].pp-ai-hbtn', '#aiDrawerStart .pp-chip', '#aiChatDrawerSendBtn', '#aiDrawerMenu .pp-ai-mi']
+      .map(s => { const e = document.querySelector(s); return [s.slice(0, 34), e ? parseFloat(getComputedStyle(e).borderTopWidth) : -1]; })""")
+    return {"forced_colors_borders": _ck(all(b > 0 for _, b in got), f"{got}")}
+
+
+DRW_BASE_CLIP = {"fa|None|1181": 19, "fa|None|1220": 2, "fa|None|1261": 12, "fa|None|1280": 12, "fa|None|1366": 12, "fa|None|1440": 12, "en|None|1181": 10, "en|3|1181": 3, "en|0|1181": 3}
+
+
+def drw_entry(page):
+    w = page.viewport_size["width"]
+    g = page.evaluate("""() => { const b = document.getElementById('aiHeaderGuideBtn'), r = b.getBoundingClientRect(), h = document.getElementById('mainHeader').getBoundingClientRect(),
+      e = document.documentElement; return { vis: r.width > 0 && getComputedStyle(b).display !== 'none', w: r.width, h: r.height, hh: h.height, ovf: e.scrollWidth - e.clientWidth, label: b.getAttribute('aria-label') }; }""")
+    if w < 1024:
+        return {"entry_hidden_below_1024": _ck(not g["vis"], f"{g}")}
+    out = {"entry_visible_no_wrap": _ck(g["vis"] and g["w"] >= 44 and g["h"] >= 44 and g["hh"] <= 72 and g["ovf"] <= 0 and g["label"], f"{g}")}
+    page.click("#aiHeaderGuideBtn"); out["entry_opens_drawer"] = _ck(poll(page, DRW_OPEN, 2500), "drawer open")
+    if w == 1024:       # the bar itself (not only the page) fits at every width the entry is shown
+        page.evaluate("toggleAiDrawer(false)"); page.wait_for_timeout(400)
+        bad = []
+        lang = page.evaluate("document.documentElement.lang") or "fa"
+        for sw, pres in [(sw, pres) for sw in (1024, 1060, 1100, 1140, 1180, 1181, 1220, 1260, 1261, 1280, 1366, 1440) for pres in (None, 3, 0)]:      # presence state changes the badge text
+            page.evaluate("n => setPresenceOnline(n)", pres)
+            page.set_viewport_size({"width": sw, "height": 800}); page.wait_for_timeout(150)
+            q = page.evaluate("() => { const b = document.querySelector('#mainHeader .pp-hdr-bar'), h = document.getElementById('mainHeader').getBoundingClientRect();"
+                              " const l = document.querySelector('#loginBtn .pp-hdr-label'); return { bar: b.scrollWidth - b.clientWidth, doc: document.documentElement.scrollWidth - innerWidth, hh: Math.round(h.height),"
+                              " login: l && l.getClientRects().length ? l.scrollWidth - l.clientWidth : 0 }; }")
+            base = DRW_BASE_CLIP.get(f"{lang}|{pres}|{sw}", 0)      # «ورود» clipping measured on ba48c0c (before the entry): never worse than that
+            if q["bar"] > 1 or q["doc"] > 0 or q["hh"] > 72 or q["login"] > base: bad.append((sw, pres, q, base))
+        out["header_bar_fits_1024_to_1440"] = _ck(not bad, f"bad {bad}")
+    return out
+
+
+def drw_launcher(page):
+    page.evaluate("() => window.scrollTo(0, document.documentElement.scrollHeight)"); page.wait_for_timeout(300)
+    g = page.evaluate("""() => { const a = document.getElementById('aiFloatingLauncher').getBoundingClientRect(), s = document.querySelector('[data-i18n="footer.copyright"]'), c = s.getBoundingClientRect();
+      return { vis: a.width > 0, a: [a.left, a.top, a.right, a.bottom], c: [c.left, c.top, c.right, c.bottom], hit: !(a.right <= c.left || a.left >= c.right || a.bottom <= c.top || a.top >= c.bottom) }; }""")
+    return {"launcher_not_over_copyright": _ck(g["vis"] and not g["hit"], f"{g}")}
+
+
+def drw_welcome(page):
+    en = page.evaluate("document.documentElement.lang") == "en"
+    g = page.evaluate("""() => { const p = document.querySelector('#aiChatHistoryContainer p[lang="en"][dir="ltr"]'); if (!p) return null; const cs = getComputedStyle(p);
+      return { shown: p.getClientRects().length > 0, display: cs.display, text: p.textContent.trim(), prev: p.previousElementSibling && p.previousElementSibling.tagName }; }""")
+    if en:
+        return {"welcome_english_line_hidden": _ck(g is not None and not g["shown"], f"{g}")}
+    return {"welcome_english_line": _ck(g is not None and g["shown"] and g["display"] == "block" and g["text"] == "You can also write in English." and g["prev"] == "P", f"{g}")}
+
+
+# ---- task 3: the conversation (bubbles, action row, answer-start scroll, busy, English chips, trying state, bidi)
+DC_LIVE = "برای باز کردن Task Manager کلیدهای Ctrl+Shift+Esc را بزن.\n\n1. ابتدا کابل برق را بررسی کن.\n2. سپس سیستم را دوباره روشن کن."
+DC_LIVE_EN = "Check the power cable first.\n\n1. Unplug it for 30 seconds.\n2. Plug it back in and restart."
+DC_ANS = "() => [...document.querySelectorAll('#aiChatHistoryContainer > .pp-ai-bub:not([data-keep]):not(.pp-ai-think)')]"
+DC_UB = "document.querySelectorAll('#aiChatHistoryContainer > .pp-ai-me').length"
+DC_AN = "document.querySelectorAll('#aiChatHistoryContainer > .pp-ai-bub:not([data-keep]):not(.pp-ai-think)').length"
+DC_IDLE = "() => document.getElementById('aiChatHistoryContainer').getAttribute('aria-busy') === 'false' && !document.getElementById('aiChatDrawerSendBtn').disabled"
+
+
+def _dc_case(ctx, tid, fn, w=390, h=844, lang="fa", key=False):
+    c = None
+    st = {"n": 0, "mode": "ok", "held": [], "body": DC_LIVE}
+    try:
+        c, page, _ = ctx.page(w, h, lang, "light", test_id=tid)
+
+        def handle(r):
+            if r.request.method == "OPTIONS": return r.fulfill(status=204, headers=AIFAIL_CORS)
+            st["n"] += 1
+            m = st["mode"]
+            if m == "hang": st["held"].append(r)
+            elif m == "abort": r.abort()
+            elif m == "401": r.fulfill(status=401, headers=AIFAIL_CORS, json={"error": {"message": "bad key"}})
+            else: r.fulfill(status=200, headers=AIFAIL_CORS, json={"choices": [{"message": {"role": "assistant", "content": st["body"]}, "finish_reason": "stop"}]})
+        page.route("https://api.openai.com/**", handle)
+        ctx.load(page, lang); settle(page); lib(page)
+        page.evaluate(AIFAIL_SPY)
+        if key: page.evaluate(AIFAIL_KEY)
+        page.evaluate("() => { window.LOCAL_THINK_MS = 0; }")
+        page.evaluate("toggleAiDrawer(true)"); poll(page, DRW_OPEN, 2500); page.wait_for_timeout(300)
+        return result(tid, fn(page, st))
+    except Exception as e:
+        return {"id": tid, "status": "fail", "failed_checks": ["run"], "error": f"{type(e).__name__}: {e}"[:400]}
+    finally:
+        for r in st["held"] if c else []:
+            try: r.abort()
+            except Exception: pass
+        if c: c.close()
+
+
+def _dc_ask(page, text="صفحه‌ی کامپیوترم آبی می‌شه", ms=8000):
+    page.fill("#aiChatDrawerInput", text); page.press("#aiChatDrawerInput", "Enter")
+    page.wait_for_timeout(50)
+    return poll(page, DC_IDLE, ms)
+
+
+def dc_start_hides(page, st):
+    vis = "() => { const e = document.getElementById('aiDrawerStart'); return !e.hidden && getComputedStyle(e).display !== 'none' && e.getClientRects().length > 0; }"
+    a = page.evaluate(vis); _dc_ask(page); b = page.evaluate(vis)
+    page.evaluate("aiDrawerMenuReset()"); c = page.evaluate(vis)
+    return {"visible_empty": _ck(a, ""), "hidden_after_answer": _ck(not b, ""), "visible_after_reset": _ck(c, "")}
+
+
+DC_ACTS = """() => { const b = [...document.querySelectorAll('#aiChatHistoryContainer > .pp-ai-bub:not([data-keep])')].pop(), rows = b.querySelectorAll('.pp-ai-acts'),
+  btns = [...b.querySelectorAll('.pp-ai-acts button')].map(x => { const r = x.getBoundingClientRect(), svg = x.querySelector('svg'); let same = true;
+    if (svg) { const s = svg.getBoundingClientRect(), tn = [...x.childNodes].find(n => n.nodeType === 3 && n.textContent.trim()), q = document.createRange(); q.selectNodeContents(tn);
+      const L = [...q.getClientRects()], last = L[L.length - 1]; same = !!last && Math.abs((s.top + s.bottom) / 2 - (last.top + last.bottom) / 2) < last.height; }
+    return { t: x.textContent.trim(), h: Math.round(r.height * 10) / 10, arrow: !!svg, same }; });
+  return { rows: rows.length, btns }; }"""
+
+
+def _dc_acts_checks(page, copy):
+    g = page.evaluate(DC_ACTS); t = [b["t"] for b in g["btns"]]
+    return {"one_row": _ck(g["rows"] == 1, f"{g['rows']}"),
+            "labels": _ck(("کپی مراحل" in t) == copy and "درخواست ریموت با همین خلاصه" in t and "رزرو نوبت حضوری" in t, f"{t}"),
+            "targets_44": _ck(all(b["h"] >= 44 for b in g["btns"]), f"{[b['h'] for b in g['btns']]}"),
+            "arrow_on_label_line": _ck(all(b["same"] for b in g["btns"] if b["arrow"]) and any(b["arrow"] for b in g["btns"]), f"{g['btns']}")}
+
+
+def dc_actions_guide(page, st):
+    _dc_ask(page, "لپ‌تاپم روشن نمی‌شود"); return _dc_acts_checks(page, True)
+
+
+def dc_actions_live(page, st):
+    _dc_ask(page, "لپ‌تاپم روشن نمی‌شود", 12000)
+    out = _dc_acts_checks(page, True)
+    out["live_label"] = _ck(page.evaluate("() => /هوش مصنوعی/.test(document.querySelector('#aiChatHistoryContainer > .pp-ai-bub:not([data-keep]) .pp-ai-src').textContent)"), "live source")
+    out["copy_has_numbered_lines"] = _ck(page.evaluate("() => (document.querySelector('#aiChatHistoryContainer > .pp-ai-bub:not([data-keep])').dataset.aiSteps || '').split('\\n').length === 2"), "2 steps")
+    return out
+
+
+DC_ARROW = "() => { const b = [...document.querySelectorAll('#aiChatHistoryContainer > .pp-ai-bub:not([data-keep])')].pop(), a = b.querySelector('.pp-ai-acts [data-arrow]'); return [b.dir, getComputedStyle(a).transform]; }"
+
+
+def dc_arrow_follows_bubble(page, st):
+    lang = page.evaluate("document.documentElement.lang")
+    page.evaluate("setAiLang('en')" if lang != "en" else "setAiLang('fa')")
+    _dc_ask(page, "My computer shows a blue screen" if lang != "en" else "صفحه‌ی کامپیوترم آبی می‌شه")
+    d, t = page.evaluate(DC_ARROW)
+    want_ltr = lang != "en"
+    return {"dir": _ck(d == ("ltr" if want_ltr else "rtl"), d), "arrow": _ck((t != "none") == want_ltr, f"{d} {t}")}   # LTR answer: flipped to point right; RTL answer: left, as drawn
+
+
+DC_SCROLL = "() => { const h = document.getElementById('aiChatHistoryContainer'), b = [...h.querySelectorAll(':scope > .pp-ai-bub:not([data-keep])')].pop(); return [b.getBoundingClientRect().top - h.getBoundingClientRect().top, h.scrollTop + h.clientHeight >= h.scrollHeight - 1]; }"
+
+
+def dc_scroll_to_answer_start(page, st):
+    _dc_ask(page); page.wait_for_timeout(150)
+    top, atend = page.evaluate(DC_SCROLL)
+    return {"answer_top": _ck(0 <= top <= 24 or (atend and 0 <= top), f"top {top:.1f} (history cannot scroll further: {atend})")}
+
+
+def dc_scroll_long_answer(page, st):
+    """A guide answer taller than the history must start at the top (0-24 px): no 'cannot scroll further' escape."""
+    _dc_ask(page, "لپ‌تاپم روشن نمی‌شود"); page.wait_for_timeout(150)
+    top, _ = page.evaluate(DC_SCROLL)
+    tall = page.evaluate("() => { const h = document.getElementById('aiChatHistoryContainer'), b = [...h.querySelectorAll(':scope > .pp-ai-bub:not([data-keep])')].pop(); return [b.offsetHeight, h.clientHeight]; }")
+    return {"answer_taller_than_history": _ck(tall[0] > tall[1], f"{tall}"), "answer_top": _ck(0 <= top <= 24, f"top {top:.1f}")}
+
+
+DC_FRESH = "() => [document.querySelectorAll('#aiChatHistoryContainer > :not([data-keep])').length, !document.getElementById('aiDrawerStart').hidden, document.getElementById('aiChatHistoryContainer').getAttribute('aria-busy'), JSON.stringify(aiDrawerCase) === JSON.stringify(PoshtibanGuide.createCase())]"
+
+
+def _dc_reset_mid(page, st, hang):
+    if hang:
+        st["mode"] = "hang"; page.fill("#aiChatDrawerInput", "لپ‌تاپم روشن نمی‌شود"); page.press("#aiChatDrawerInput", "Enter"); page.wait_for_timeout(3400)
+    else:
+        page.evaluate("() => { window.LOCAL_THINK_MS = 1500; }")
+        page.fill("#aiChatDrawerInput", "لپ‌تاپم روشن نمی‌شود"); page.press("#aiChatDrawerInput", "Enter"); page.wait_for_timeout(300)
+    page.evaluate("aiDrawerMenuReset()")
+    g0 = page.evaluate(DC_FRESH)
+    for r in st["held"]: _aifail_late(r)
+    page.wait_for_timeout(2000)
+    g1 = page.evaluate(DC_FRESH)
+    st["mode"] = "ok"; page.evaluate("() => { window.LOCAL_THINK_MS = 0; }")
+    ok = _dc_ask(page, "لپ‌تاپم روشن نمی‌شود", 6000)
+    return {"fresh_after_reset": _ck(g0[0] == 0 and g0[1] and g0[2] == "false", f"{g0}"), "no_late_answer_case_untouched": _ck(g1 == g0 and g1[3], f"{g1}"),
+            "next_question_answered": _ck(ok and page.evaluate(DC_UB) == 1 and page.evaluate(DC_AN) == 1, f"{page.evaluate(DC_UB)} {page.evaluate(DC_AN)}")}
+
+
+def dc_reset_mid_guide(page, st): return _dc_reset_mid(page, st, False)
+def dc_reset_mid_hung(page, st): return _dc_reset_mid(page, st, True)
+
+
+def _dc_handoff(page, text):
+    page.evaluate("() => { document.getElementById('remoteProblemInput').value = 'قبلی'; }")
+    page.click("#aiChatHistoryContainer > .pp-ai-bub:not([data-keep]) [data-ai-handoff] >> nth=-1"); page.wait_for_timeout(300)
+    return page.evaluate("() => [document.getElementById('remoteProblemInput').value, PoshtibanGuide.caseSummary(aiDrawerCase, 'fa')]")
+
+
+def dc_handoff_live_question(page, st):
+    q = "لپ‌تاپم روشن نمی‌شود"; _dc_ask(page, q, 12000); v = _dc_handoff(page, q)
+    return {"field_gets_question": _ck(v[0] == q, f"{v[0]!r}")}
+
+
+def dc_handoff_guide_summary(page, st):
+    _dc_ask(page, "لپ‌تاپم روشن نمی‌شود"); v = _dc_handoff(page, "")
+    return {"summary_when_card": _ck(bool(v[1]) and v[0] == v[1].replace('\n', '')[:1000], f"{v[0][:60]!r} / {v[1][:60]!r}")}
+
+
+def dc_busy_blocks_second_send(page, st):
+    page.evaluate("() => { window.LOCAL_THINK_MS = 1200; }")
+    page.fill("#aiChatDrawerInput", "اول"); page.press("#aiChatDrawerInput", "Enter")
+    page.fill("#aiChatDrawerInput", "دوم"); page.press("#aiChatDrawerInput", "Enter")
+    page.evaluate("() => sendQuickAiQuery('سوم')")
+    busy = page.evaluate("() => [document.getElementById('aiChatDrawerSendBtn').disabled, document.getElementById('aiChatHistoryContainer').getAttribute('aria-busy')]")
+    said = page.evaluate("() => [document.getElementById('aiDrawerStatus').textContent, T('chat.think.1')]")
+    ok = poll(page, DC_IDLE, 6000)
+    return {"thinking_announced": _ck(bool(said[1]) and said[0] == said[1], f"{said}"), "busy_state": _ck(busy == [True, "true"], f"{busy}"), "one_user_bubble": _ck(page.evaluate(DC_UB) == 1, f"{page.evaluate(DC_UB)}"),
+            "one_answer": _ck(ok and page.evaluate(DC_AN) == 1, f"{page.evaluate(DC_AN)}"), "idle_after": _ck(ok, "send enabled, aria-busy false")}
+
+
+def dc_focus_after_chip(page, st):
+    page.click("#aiQuickChips .pp-chip >> nth=0"); poll(page, DC_IDLE, 8000)
+    foc = page.evaluate("() => document.activeElement.id")
+    return {"focus_after_chip": _ck(foc == "aiChatDrawerInput", f"focus {foc!r}")}
+
+
+def dc_en_chips_send_english(page, st):
+    ask = page.evaluate("() => T('drawer.chip.games.ask')")
+    page.click("#aiQuickChips .pp-chip >> nth=0"); poll(page, DC_IDLE, 8000)
+    g = page.evaluate("() => [document.querySelector('#aiChatHistoryContainer > .pp-ai-me').textContent, [...document.querySelectorAll('#aiChatHistoryContainer > .pp-ai-bub:not([data-keep])')].pop().dir]")
+    return {"english_bubble": _ck(g[0] == ask and bool(ask) and not re.search(r"[\u0600-\u06FF]", g[0]), f"{g[0]!r}"), "answer_ltr": _ck(g[1] == "ltr", g[1])}
+
+
+def dc_en_switch_mid_conversation(page, st):
+    _dc_ask(page)
+    d0, d0_arrow = page.evaluate(DC_ARROW)
+    page.evaluate("toggleAiDrawer(false)"); poll(page, DRW_CLOSED, 2000)
+    page.focus("#langToggleBtn"); page.keyboard.press("Enter"); poll(page, "() => PoshtibanI18n.shown() === 'en'", 3500)
+    page.evaluate("toggleAiDrawer(true)"); poll(page, DRW_OPEN, 2500)
+    old = page.evaluate("() => { const b = [...document.querySelectorAll('#aiChatHistoryContainer > .pp-ai-bub:not([data-keep])')].pop(); return [b.dir, b.lang, getComputedStyle(b.querySelector('.pp-ai-acts [data-arrow]')).transform, b.querySelector('.pp-ai-acts').textContent.trim()]; }")
+    page.evaluate("() => { document.getElementById('aiDrawerStart').hidden = false; }")      # the chips come back without a reset, so the Persian answer stays
+    page.click("#aiQuickChips .pp-chip >> nth=1"); poll(page, DC_IDLE, 8000)
+    g = page.evaluate("() => [[...document.querySelectorAll('#aiChatHistoryContainer > .pp-ai-me')].pop().textContent, [...document.querySelectorAll('#aiChatHistoryContainer > .pp-ai-bub:not([data-keep])')].pop().dir]")
+    new = page.evaluate(DC_ARROW)
+    return {"old_answer_kept_rtl": _ck(d0 == "rtl" and old[:2] == ["rtl", "fa"] and old[2] == d0_arrow and bool(re.search(r"[\u0600-\u06FF]", old[3])), f"{old}"),
+            "new_arrow_flipped": _ck(new[0] == "ltr" and new[1] != d0_arrow, f"{new} vs {d0_arrow}"), "english_bubble": _ck(not re.search(r"[\u0600-\u06FF]", g[0]) and len(g[0]) > 10, f"{g[0]!r}"), "answer_ltr": _ck(g[1] == "ltr", g[1])}
+
+
+def dc_user_bubble_same_side(page, st):
+    out = {}
+    for w in (390, 1440):
+        page.set_viewport_size({"width": w, "height": 900 if w > 600 else 844}); page.wait_for_timeout(250)
+        if w == 390: _dc_ask(page, "سلام")
+        g = page.evaluate("() => { const h = document.getElementById('aiChatHistoryContainer').getBoundingClientRect(), b = document.querySelector('#aiChatHistoryContainer > .pp-ai-me').getBoundingClientRect();"
+                          " const rtl = getComputedStyle(document.getElementById('aiChatHistoryContainer')).direction === 'rtl'; return rtl ? b.left - h.left : h.right - b.right; }")      # inline-end: the left edge in Persian, the right edge in English
+        out[f"inline_end_{w}"] = _ck(0 <= g <= 30, f"gap to the inline-end edge {g:.1f}")
+    return out
+
+
+def dc_long_text_wraps(page, st):
+    page.evaluate("() => { const i = document.getElementById('aiChatDrawerInput'); i.value = 'A'.repeat(2000); handleAiChatSubmit(new Event('submit')); }")
+    poll(page, DC_IDLE, 8000)
+    g = page.evaluate("() => { const h = document.getElementById('aiChatHistoryContainer'), b = document.querySelector('#aiChatHistoryContainer > .pp-ai-me').getBoundingClientRect(), r = h.getBoundingClientRect();"
+                      " return [h.scrollWidth, h.clientWidth, b.left >= r.left - 0.5 && b.right <= r.right + 0.5, document.getElementById('aiChatDrawerInput').maxLength, document.getElementById('aiChatDrawerInput').getAttribute('enterkeyhint')]; }")
+    return {"no_horizontal_scroll": _ck(g[0] <= g[1] and g[2], f"{g}"), "maxlength_1000": _ck(g[3] == 1000 and g[4] == "send", f"{g[3:]}")}
+
+
+def dc_answer_lang_attr(page, st):
+    _dc_ask(page); fa = page.evaluate("() => { const b = [...document.querySelectorAll('#aiChatHistoryContainer > .pp-ai-bub:not([data-keep])')].pop(); return [b.lang, b.dir]; }")
+    page.evaluate("setAiLang('en')"); _dc_ask(page, "My computer shows a blue screen")
+    en = page.evaluate("() => { const b = [...document.querySelectorAll('#aiChatHistoryContainer > .pp-ai-bub:not([data-keep])')].pop(); return [b.lang, b.dir, /[۰-۹]/.test(b.innerText), getComputedStyle(b.querySelector('ol') || b).listStyleType]; }")
+    return {"fa_answer": _ck(fa == ["fa", "rtl"], f"{fa}"), "en_answer": _ck(en[:2] == ["en", "ltr"], f"{en}"), "latin_digits": _ck(not en[2] and en[3] in ("decimal", "disc", "none"), f"{en}")}
+
+
+def dc_latin_run_isolated(page, st):
+    page.evaluate("() => { const d = document.createElement('div'); d.id = 'dcFmt'; d.dir = 'rtl'; d.innerHTML = formatMarkdownToHtml('برای باز کردن Task Manager کلیدهای Ctrl+Shift+Esc را بزن.\\n\\nاز `cmd /c dir` استفاده کن.'); document.body.appendChild(d); }")
+    g = page.evaluate("""() => { const d = document.getElementById('dcFmt'), out = [], w = document.createTreeWalker(d, NodeFilter.SHOW_TEXT);
+      for (let n; (n = w.nextNode());) { const m = n.textContent.match(/[A-Za-z][A-Za-z+ ]*[A-Za-z]/); if (m && !n.parentElement.closest('code')) out.push([m[0], !!n.parentElement.closest('bdi, [dir=ltr]') && n.parentElement !== d]); }
+      return { runs: out, code: d.querySelector('code').dir }; }""")
+    return {"latin_runs_isolated": _ck(len(g["runs"]) >= 2 and all(r[1] for r in g["runs"]), f"{g['runs']}"), "code_ltr": _ck(g["code"] == "ltr", g["code"])}
+
+
+DC_THINK = "() => { const t = document.querySelector('#aiChatHistoryContainer > .pp-ai-think'); return t ? t.textContent.replace(/\\s+/g, ' ').trim() : ''; }"
+
+
+def dc_trying_and_skip(page, st):
+    page.evaluate("() => { window.LOCAL_THINK_MS = undefined; }")
+    st["mode"] = "hang"; page.fill("#aiChatDrawerInput", "لپ‌تاپم روشن نمی‌شود"); page.press("#aiChatDrawerInput", "Enter")
+    page.wait_for_timeout(2400); early = page.evaluate(DC_THINK)
+    page.wait_for_timeout(1000); late = page.evaluate(DC_THINK)
+    box = page.evaluate("() => { const b = document.querySelector('#aiChatHistoryContainer > .pp-ai-think .pp-ai-skipbtn'); if (!b) return null; const r = b.getBoundingClientRect(); return [b.textContent.trim(), r.width, r.height]; }")
+    out = {"not_before_3s": _ck("در حال تلاش با هوش مصنوعی…" not in early, early), "trying_text": _ck("در حال تلاش با هوش مصنوعی…" in late, late),
+           "skip_button": _ck(bool(box) and box[0] == "جواب راهنمای سایت را بده" and box[1] >= 44 and box[2] >= 44, f"{box}")}
+    t0 = time.monotonic(); page.click("#aiChatHistoryContainer > .pp-ai-think .pp-ai-skipbtn")
+    ok = poll(page, DC_IDLE, 3000); dt = time.monotonic() - t0
+    foc = page.evaluate("() => document.activeElement.id")
+    for r in st["held"]: _aifail_late(r)
+    page.wait_for_timeout(600)
+    g = page.evaluate("() => [document.querySelectorAll('#aiChatHistoryContainer > .pp-ai-bub:not([data-keep]):not(.pp-ai-think)').length, !!document.querySelector('#aiChatHistoryContainer [data-ai-note]'), __toasts.length, aiTextSkip, document.querySelector('#aiChatHistoryContainer > .pp-ai-bub:not([data-keep]) .pp-ai-src').textContent]")
+    out["focus_after_skip"] = _ck(foc == "aiChatDrawerInput", f"focus {foc!r}")
+    out["skip_answers_now"] = _ck(ok and dt < 0.6 and g[0] == 1, f"{dt:.2f} s, {g[0]} answers")
+    out["skip_silent"] = _ck(not g[1] and g[2] == 0 and g[3] == "" and "راهنمای داخلی" in g[4], f"note {g[1]}, toasts {g[2]}, memory {g[3]!r}")
+    st["mode"] = "abort"; _dc_ask(page, "لپ‌تاپم روشن نمی‌شود", 6000)
+    n = page.evaluate("() => { const b = [...document.querySelectorAll('#aiChatHistoryContainer > .pp-ai-bub:not([data-keep])')].pop(), n = b.querySelector('[data-ai-note]'), l = n && n.querySelector('[data-onclick=\"aiRetryLive()\"]'); return [n ? n.textContent : '', l ? l.getBoundingClientRect().height : 0, l ? l.textContent.trim() : '']; }")
+    out["failure_note_and_retry"] = _ck(AIFAIL_NOTE in n[0] and n[2] == "دوباره امتحان کن" and n[1] >= 44, f"{n}")
+    n1 = st["n"]; t0 = time.monotonic(); _dc_ask(page, "لپ‌تاپم روشن نمی‌شود", 3000)
+    out["remembered_instant"] = _ck(st["n"] == n1 and time.monotonic() - t0 < 0.8, f"requests {n1} -> {st['n']}")
+    return out
+
+
+def dc_rejected_silent(page, st):
+    st["mode"] = "401"; _dc_ask(page, "لپ‌تاپم روشن نمی‌شود", 6000)
+    n1, t1 = st["n"], page.evaluate("() => __toasts.length")
+    t0 = time.monotonic(); _dc_ask(page, "لپ‌تاپم روشن نمی‌شود", 3000)
+    g = page.evaluate("() => [__toasts.length, !!document.querySelector('#aiChatHistoryContainer [data-ai-note]')]")
+    return {"first_toast": _ck(t1 == 1, f"{t1}"), "next_silent_instant": _ck(st["n"] == n1 and g[0] == 1 and not g[1] and time.monotonic() - t0 < 0.8, f"requests {n1} -> {st['n']}, toasts {g[0]}, note {g[1]}")}
+
+
+def dc_no_infinite_animation(page, st):
+    st["mode"] = "hang"; page.fill("#aiChatDrawerInput", "لپ‌تاپم روشن نمی‌شود"); page.press("#aiChatDrawerInput", "Enter"); page.wait_for_timeout(3300)
+    g = page.evaluate("() => [[...document.querySelectorAll('#aiChatDrawer, #aiChatDrawer *')].filter(e => { const c = getComputedStyle(e); return c.animationName !== 'none' && c.animationIterationCount.includes('infinite'); }).map(e => String(e.className)), !!document.querySelector('#aiChatDrawer .animate-pulse')]")
+    return {"none_infinite": _ck(not g[0], f"{g[0]}"), "no_animate_pulse": _ck(not g[1], "")}
+
+
+def run_drawer_conv(ctx):
+    C = _dc_case
+    return [C(ctx, "drawer-start_hides_after_question", dc_start_hides),
+            C(ctx, "drawer-actions_row_guide-390", dc_actions_guide), C(ctx, "drawer-actions_row_guide-320", dc_actions_guide, 320, 640),
+            C(ctx, "drawer-actions_row_live-390", dc_actions_live, key=True), C(ctx, "drawer-actions_row_live-320", dc_actions_live, 320, 640, key=True),
+            C(ctx, "drawer-arrow_follows_bubble-fa", dc_arrow_follows_bubble), C(ctx, "drawer-arrow_follows_bubble-en", dc_arrow_follows_bubble, lang="en"),
+            C(ctx, "drawer-scroll_to_answer_start-320", dc_scroll_to_answer_start, 320, 640), C(ctx, "drawer-scroll_to_answer_start-390", dc_scroll_to_answer_start),
+            C(ctx, "drawer-scroll_to_answer_start-1440", dc_scroll_to_answer_start, 1440, 900),
+            C(ctx, "drawer-scroll_long_answer-390", dc_scroll_long_answer), C(ctx, "drawer-scroll_long_answer-320", dc_scroll_long_answer, 320, 640),
+            C(ctx, "drawer-reset_mid_answer-guide", dc_reset_mid_guide), C(ctx, "drawer-reset_mid_answer-hung", dc_reset_mid_hung, key=True),
+            C(ctx, "drawer-handoff_live_question", dc_handoff_live_question, key=True), C(ctx, "drawer-handoff_guide_summary", dc_handoff_guide_summary),
+            C(ctx, "drawer-busy_blocks_second_send", dc_busy_blocks_second_send),
+            C(ctx, "drawer-focus_after_chip", dc_focus_after_chip), C(ctx, "drawer-en_chips_send_english", dc_en_chips_send_english, lang="en"), C(ctx, "drawer-en_switch_mid_conversation", dc_en_switch_mid_conversation, 1280, 800),
+            C(ctx, "drawer-user_bubble_same_side-fa", dc_user_bubble_same_side), C(ctx, "drawer-user_bubble_same_side-en", dc_user_bubble_same_side, lang="en"),
+            C(ctx, "drawer-long_text_wraps", dc_long_text_wraps), C(ctx, "drawer-answer_lang_attr", dc_answer_lang_attr),
+            C(ctx, "drawer-latin_run_isolated", dc_latin_run_isolated),
+            C(ctx, "drawer-trying_and_skip", dc_trying_and_skip, key=True), C(ctx, "drawer-rejected_silent", dc_rejected_silent, key=True),
+            C(ctx, "drawer-no_infinite_animation", dc_no_infinite_animation, key=True)]
+
+
+def run_drawer(ctx):
+    out = []
+    for lang in ("fa", "en"):
+        for theme in ("light", "dark"):
+            for w in MATRIX_WIDTHS[:1] + (390,) + MATRIX_WIDTHS[2:]:
+                out.append(_drw_case(ctx, f"drawer-layout-{lang}-{theme}-{w}", w, VIEWPORT_H.get(w, 800), lang, theme, drw_layout))
+    for lang in ("fa", "en"):
+        for w in (320, 1280):
+            out.append(_drw_case(ctx, f"drawer-menu-{lang}-{w}", w, VIEWPORT_H.get(w, 800), lang, "light", drw_menu))
+        out.append(_drw_case(ctx, f"drawer-focus-{lang}-1280", 1280, 800, lang, "light", drw_focus))
+        out.append(_drw_case(ctx, f"drawer-welcome-{lang}", 390, 800, lang, "light", drw_welcome))
+        out.append(_drw_case(ctx, f"drawer-forced-{lang}", 390, 800, lang, "light", drw_forced))
+        for w in (390, 768, 1024, 1280, 1440):
+            out.append(_drw_case(ctx, f"drawer-entry-{lang}-{w}", w, VIEWPORT_H.get(w, 800), lang, "light", drw_entry, open_drawer=False))
+    for w in (390, 768, 1440):
+        out.append(_drw_case(ctx, f"drawer-scrim-{w}", w, VIEWPORT_H.get(w, 800), "fa", "light", drw_scrim))
+    for w in (1420, 1440):
+        out.append(_drw_case(ctx, f"drawer-launcher-{w}", w, 900, "fa", "light", drw_launcher, open_drawer=False))
+    for w, h in ((750, 342), (568, 320), (844, 390), (320, 256)):
+        for lang in ("fa", "en"):
+            out.append(_drw_case(ctx, f"drawer-short-{w}x{h}-{lang}", w, h, lang, "light", drw_short))
+    return out + run_drawer_conv(ctx)
 
 
 # ----------------------------------------------------------------------------------------------- language engine (task 15, spec 5.4, 5.7)
@@ -6954,7 +7677,7 @@ def run_v3bg(ctx):
 GROUPS = {name: None for name in GROUP_NAMES}      # None = not built yet (later tasks)
 NARROWABLE = {"focus", "visibility", "probes", "blocked", "partial", "recovery"}
 GROUPS.update({"matrix": run_matrix, "focus": run_focus, "visibility": run_visibility, "header": run_header, "zoom": run_zoom, "perf": run_perf,
-               "probes": run_probes, "hero": run_hero, "tiles": run_tiles, "tabs": run_tabs, "remote": run_remote, "ai": run_ai, "plans": run_plans, "office": run_office, "faq": run_faq, "consent": run_consent, "layers": run_layers, "lang": run_lang, "production": run_production, "loader": run_loader, "direction_mirror": run_direction_mirror, "blocked": run_blocked, "partial": run_partial, "recovery": run_recovery, "v3shell": run_v3shell, "v3sections": run_v3sections, "v3bg": run_v3bg})
+               "probes": run_probes, "hero": run_hero, "tiles": run_tiles, "tabs": run_tabs, "remote": run_remote, "ai": run_ai, "plans": run_plans, "office": run_office, "faq": run_faq, "consent": run_consent, "layers": run_layers, "lang": run_lang, "production": run_production, "loader": run_loader, "direction_mirror": run_direction_mirror, "blocked": run_blocked, "partial": run_partial, "recovery": run_recovery, "v3shell": run_v3shell, "v3sections": run_v3sections, "v3bg": run_v3bg, "aifail": run_aifail, "drawer": run_drawer})
 
 
 def main():

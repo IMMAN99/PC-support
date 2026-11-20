@@ -77,7 +77,7 @@ async def new_page(browser, scenario):
     return ctx, page, errors
 
 
-CONFIG = "([p]) => { aiSessionKey.set('TEST-ONLY-NOT-A-REAL-KEY'); aiConfig.provider = p; aiConfig.model = 'test-model'; aiConfig.base = p === 'custom' ? 'https://custom.example/v1' : ''; window.__respond = 0; }"
+CONFIG = "([p]) => { aiSessionKey.set('TEST-ONLY-NOT-A-REAL-KEY'); aiConfig.provider = p; aiConfig.model = 'test-model'; aiConfig.base = p === 'custom' ? 'https://custom.example/v1' : ''; window.__respond = 0; aiTextSkip = ''; }"
 MAIN = """async () => { document.getElementById('aiProblemInput').value = 'لپ‌تاپم خیلی داغ می‌شه';
   await runAiTextDiagnosis(); const c = document.getElementById('diagReportCard');
   return { text: c.innerText, shown: !c.classList.contains('hidden'), tel: !!c.querySelector('a[href^="tel:"]'), remote: !!c.querySelector('[data-onclick*="openRemoteModal"]'),
@@ -189,7 +189,7 @@ async def regression(browser, scenario, fx):
         toasts = await page.evaluate("window.__toasts")
         check("onLine false + a real failure: the offline wording", any("اینترنت وصل نیست" in t for t in toasts), toasts)
         await page.evaluate("() => Object.defineProperty(navigator, 'onLine', { configurable: true, get: () => true })")
-        await page.evaluate("() => { window.__toasts = []; return runAiTextDiagnosis(); }")
+        await page.evaluate("() => { aiTextSkip = ''; window.__toasts = []; return runAiTextDiagnosis(); }")   # the offline failure above is remembered; this is a fresh case
         toasts = await page.evaluate("window.__toasts")
         check("onLine true + a real failure: the unreachable wording", any("در دسترس نیست" in t for t in toasts) and not any("اینترنت وصل نیست" in t for t in toasts), toasts)
         check("no page errors in the regression run", not errors, errors)

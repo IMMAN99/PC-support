@@ -64,7 +64,7 @@
       gemini:     { name: "Gemini",      format: "openai",    base: "https://generativelanguage.googleapis.com/v1beta/openai", model: "gemini-3.8-flash" },
       custom:     { name: "", key: K('ai.provider.custom'), format: "openai",    base: "",                                                        model: "" }
     };
-    const AI_TIMEOUT_MS = 12000;   // a filtered connection can stall for minutes; after this the built-in guide answers
+    const AI_TIMEOUT_MS = 20000;   // overall deadline per question, the one retry included; a filtered connection can stall for minutes, then the built-in guide answers
     // service, address and model are not secret, but like the key they live only in page memory
     // IRAN-01: no service is preselected (OpenAI is the one most often unreachable from Iran); the visitor picks one
     const aiConfig = { provider: "", base: "", model: "" };
@@ -103,9 +103,30 @@
     // the service refused the key / could not be reached; both cleared when the settings are saved again
     let aiKeyRejected = false;
     let aiUnreachable = false;
+    // Memory for TEXT calls only (the photo call has no guide answer, so it always tries): '' | 'unreachable' | 'rejected'.
+    // Page memory only; cleared by "try again" and when the AI settings are saved.
+    let aiTextSkip = '';
+    // After 3 s without an answer onTrying() runs (the "trying the AI" line). skip() abandons the call: signal aborts, onTrying never runs.
+    function aiTrying(onTrying) {
+      const ctrl = new AbortController();
+      const timer = setTimeout(onTrying, 3000);
+      return { signal: ctrl.signal, skip: () => { clearTimeout(timer); ctrl.abort(); }, done: () => clearTimeout(timer) };
+    }
+    // The line under a guide answer that follows a remembered "unreachable" failure, with the link that clears the memory.
+    function aiNoteHtml() {
+      if (aiTextSkip !== 'unreachable') return '';
+      return `<p class="mt-3 text-xs text-brand-gray" data-ai-note>${mdEscape(T('ai.note.unreachable'))} <button type="button" class="pp-tap px-1 underline font-bold text-brand-blue" data-onclick="aiRetryLive()">${mdEscape(T('ai.note.retry'))}</button></p>`;
+    }
+    function aiRetryLive() {
+      if (aiTextSkip !== 'unreachable') return;   // an old link must not clear a rejection: the rejected key is not sent again until the settings are saved
+      aiTextSkip = '';
+      document.querySelectorAll('[data-ai-note] [data-onclick="aiRetryLive()"]').forEach(b => b.remove());
+      (document.getElementById('aiChatDrawerInput')?.offsetParent ? document.getElementById('aiChatDrawerInput') : document.getElementById('aiProblemInput'))?.focus();
+    }
     // One message for a failed AI call, plus the settings status. Returns true when it showed a message.
     function noteAiFailure(err, isVision = false) {
       const code = String((err && err.message) || "");
+      if (code === "AI_SKIPPED" || code === "AI_REMEMBERED") return true;   // the visitor skipped it, or it is not asked again: nothing to say
       if (code === "AUTH_NO_KEY" || code === "GUIDE_PICK" || !getEffectiveApiKey()) return false;
       if (code === "AI_ANSWER_REFUSED") {   // the service worked; its answer was not usable, so the key status stays as it is
         showToast(T('ai.toast.answer.refused'));
@@ -113,6 +134,7 @@
       }
       if (code === "AI_KEY_REJECTED") {
         aiKeyRejected = true;
+        aiTextSkip = 'rejected';   // the photo call too: one rejection stops every call
         renderAiKeyStatus();
         showToast(T('ai.toast.key.rejected'));
         return true;
@@ -122,6 +144,7 @@
         return true;
       }
       aiUnreachable = true;
+      if (!isVision && code === "AI_UNREACHABLE") aiTextSkip = 'unreachable';
       renderAiKeyStatus();
       showToast(T(err && err.offlineHint ? K('ai.toast.offline') : K('ai.toast.unreachable')));   // navigator.onLine only picks the wording after a real failure (5.8)
       return true;
@@ -140,11 +163,15 @@
     // req = { system, messages: [{ role: "user" | "assistant", text, image?: { mimeType, base64 } }] }; returns the answer text.
     // Errors: AUTH_NO_KEY, AI_KEY_REJECTED, AI_REQUEST_REFUSED (other 4xx from the service), AI_UNREACHABLE (offlineHint: the browser said it was
     // offline), AI_SAFETY_WITHHELD (the provider's documented safety signal: never retried, never answered by the guide).
-    async function callAiApi(req, maxRetries = 1) {
+    // opts.signal: the visitor skipped the wait (AI_SKIPPED, nothing else happens). opts.text: a text question; after a remembered
+    // failure no request is made (AI_REMEMBERED). The 20 s deadline starts at the first attempt and covers the retry.
+    async function callAiApi(req, maxRetries = 1, opts = {}) {
       const currentKey = getEffectiveApiKey();
       if (!currentKey || currentKey.trim() === "") {
         throw new Error("AUTH_NO_KEY");
       }
+      if (opts.text && aiTextSkip) throw new Error("AI_REMEMBERED");
+      if (aiTextSkip === 'rejected') throw new Error("AI_KEY_REJECTED");   // the photo call too: a rejected key is not sent again until the settings are saved
       // W2 6.3: without the classifier a refusal could not be told from a failure, so no request is made
       const PR = window.PoshtibanProviderResponse;
       if (!PR || typeof PR.classify !== 'function') throw new Error("AI_UNREACHABLE");
@@ -164,39 +191,44 @@
         ? { model: aiConfig.model, max_tokens: 1500, system: req.system, messages }
         : { model: aiConfig.model, messages: [{ role: "system", content: req.system }, ...messages] });
 
-      for (let attempt = 0; ; attempt++) {
-        const ctrl = new AbortController();
-        const timer = setTimeout(() => ctrl.abort(), AI_TIMEOUT_MS);
-        let response, data = null;
-        try {
-          response = await fetch(url, { method: "POST", headers, body, signal: ctrl.signal });
-          try { data = await response.json(); } catch (_) {}
-        } catch (_) {
-          const e = new Error("AI_UNREACHABLE");   // blocked, offline or stalled: no second try
-          e.offlineHint = navigator.onLine === false;
-          throw e;
-        } finally {
-          clearTimeout(timer);
-        }
+      const ctrl = new AbortController();
+      const timer = setTimeout(() => ctrl.abort(), AI_TIMEOUT_MS);
+      if (opts.signal) opts.signal.addEventListener("abort", () => ctrl.abort(), { once: true });
+      try {
+        for (let attempt = 0; ; attempt++) {
+          let response, data = null;
+          try {
+            if (opts.signal && opts.signal.aborted) throw new Error("aborted");
+            response = await fetch(url, { method: "POST", headers, body, signal: ctrl.signal });
+            try { data = await response.json(); } catch (_) {}
+          } catch (_) {
+            if (opts.signal && opts.signal.aborted) throw new Error("AI_SKIPPED");
+            const e = new Error("AI_UNREACHABLE");   // blocked, offline or stalled: no second try
+            e.offlineHint = navigator.onLine === false;
+            throw e;
+          }
 
-        // normalise first (W2 6.3), before checkLiveAnswer and before any retry or fallback decision
-        const outcome = PR.classify(aiConfig.provider, response.status, data, {});
-        if (outcome.kind === "safety") { const e = new Error("AI_SAFETY_WITHHELD"); e.reason = outcome.reason; throw e; }
-        if (response.ok) {
-          if (outcome.kind !== "answer") throw new Error("AI_UNREACHABLE");
-          aiUnreachable = false;
-          return outcome.text;
+          // normalise first (W2 6.3), before checkLiveAnswer and before any retry or fallback decision
+          const outcome = PR.classify(aiConfig.provider, response.status, data, {});
+          if (outcome.kind === "safety") { const e = new Error("AI_SAFETY_WITHHELD"); e.reason = outcome.reason; throw e; }
+          if (response.ok) {
+            if (outcome.kind !== "answer") throw new Error("AI_UNREACHABLE");
+            aiUnreachable = false;
+            return outcome.text;
+          }
+          const status = response.status;
+          const said = data !== null && typeof data === "object" ? JSON.stringify(data) : "";
+          // a block page (not JSON) or "not available in your country/location" is about reaching the service, not the key
+          if (!said || /country|region|territory|location/i.test(said)) throw new Error("AI_UNREACHABLE");
+          if (status === 401 || status === 403 || (status === 400 && said.includes("API_KEY_INVALID"))) throw new Error("AI_KEY_REJECTED");
+          if ((status === 429 || status >= 500) && attempt < maxRetries) {
+            await new Promise(res => { const t = setTimeout(res, 1000); ctrl.signal.addEventListener("abort", () => { clearTimeout(t); res(); }, { once: true }); });   // a skip or the deadline ends the wait at once
+            continue;
+          }
+          throw new Error(status >= 400 && status < 500 && status !== 429 ? "AI_REQUEST_REFUSED" : "AI_UNREACHABLE");
         }
-        const status = response.status;
-        const said = data !== null && typeof data === "object" ? JSON.stringify(data) : "";
-        // a block page (not JSON) or "not available in your country/location" is about reaching the service, not the key
-        if (!said || /country|region|territory|location/i.test(said)) throw new Error("AI_UNREACHABLE");
-        if (status === 401 || status === 403 || (status === 400 && said.includes("API_KEY_INVALID"))) throw new Error("AI_KEY_REJECTED");
-        if ((status === 429 || status >= 500) && attempt < maxRetries) {
-          await new Promise(res => setTimeout(res, 1000));
-          continue;
-        }
-        throw new Error(status >= 400 && status < 500 && status !== 429 ? "AI_REQUEST_REFUSED" : "AI_UNREACHABLE");
+      } finally {
+        clearTimeout(timer);
       }
     }
 
@@ -320,7 +352,17 @@
         }
       }
       flushPara(); flushList();
-      return out.join('');
+      return aiIsolateLatin(out.join(''), markdownText);
+    }
+    // Persian text: every run of Latin text ("Task Manager", "Ctrl+Shift+Esc") sits in <bdi>, so punctuation and order stay right.
+    // Only text between tags is touched (never inside <a>, <code>, <pre>); entities such as &amp; are skipped.
+    function aiIsolateLatin(html, source) {
+      if (!/[\u0600-\u06FF]/.test(source)) return html;
+      let skip = 0;
+      return html.split(/(<[^>]*>)/).map(part => {
+        if (part[0] === '<') { const m = part.match(/^<(\/?)(a|code|pre)[\s>]/i); if (m) skip += m[1] ? -1 : 1; return part; }
+        return skip > 0 ? part : part.replace(/&#?\w+;|[A-Za-z0-9]+(?:[ .+\-_/:'’][A-Za-z0-9]+)*/g, t => t[0] === '&' || !/[A-Za-z]/.test(t) ? t : `<bdi>${t}</bdi>`);
+      }).join('');
     }
 
     /* AI2: the built-in guide (assets/js/ai/local-guide.js) answers in the main tool and in the chat drawer. Each place
@@ -387,7 +429,7 @@
     function aiActionsHtml(reply, kase, where) {
       const en = reply.lang === 'en', out = [];
       if (reply.steps.length) out.push(`<button type="button" data-ai-copy data-onclick="copyAiSteps(this)" class="pp-ai-ctl">${en ? 'Copy steps' : 'کپی مراحل'}</button>`);
-      if (reply.route === 'answer' && kase.cardId) out.push(`<button type="button" data-ai-handoff data-onclick="handoffAiCase('${where}')" class="pp-ai-ctl">${en ? 'Ask a technician with this summary' : 'درخواست ریموت با همین خلاصه'}</button>`);
+      if (reply.route === 'answer' && kase.cardId) out.push(`<button type="button" data-ai-handoff data-onclick="handoffAiCase('${where}')" class="pp-ai-ctl">${en ? 'Request remote support with this summary' : 'درخواست ریموت با همین خلاصه'}</button>`);
       return out.join('');
     }
     async function copyAiSteps(btn) {
@@ -400,26 +442,58 @@
       }
     }
     // opens the remote form with the conversation's summary (no passwords or keys: caseSummary keeps only facts and codes)
-    function handoffAiCase(where) {
+    // prefill: the case summary, else the visitor's own question for that answer (drawer); never an empty string over existing text
+    function handoffAiCase(where, btn) {
       const kase = where === 'main' ? aiMainCase : aiDrawerCase;
-      const summary = guideReady() ? PoshtibanGuide.caseSummary(kase, 'fa') : '';
+      const q = btn && btn.closest('[data-ai-q]') ? btn.closest('[data-ai-q]').dataset.aiQ : '';
+      const text = (guideReady() ? PoshtibanGuide.caseSummary(kase, 'fa') : '') || q;
       if (where !== 'main') toggleAiDrawer(false);
       openRemoteModal();
       const field = document.getElementById('remoteProblemInput');
-      if (field) field.value = summary.slice(0, field.maxLength > 0 ? field.maxLength : 1000);
+      if (field && text) field.value = text.slice(0, field.maxLength > 0 ? field.maxLength : 1000);
     }
     function setAiLang(lang) {
-      aiLangChoice = aiLangChoice === lang ? 'auto' : lang;
-      ['fa', 'en'].forEach(l => {
-        const b = document.getElementById(l === 'fa' ? 'aiLangFa' : 'aiLangEn');
-        if (b) b.setAttribute('aria-pressed', String(aiLangChoice === l));
+      aiLangChoice = lang;   // 'fa' | 'en' | 'auto' (auto is a visible, default option now)
+      [['fa', 'aiLangFa'], ['en', 'aiLangEn'], ['auto', 'aiLangAuto']].forEach(([l, id]) => {
+        document.getElementById(id)?.setAttribute('aria-checked', String(aiLangChoice === l));
       });
     }
+    /* ---- options menu (⋯): arrows/Home/End move, Esc closes the menu first, Tab or an outside click closes it ---- */
+    const aiMenuItems = () => [...document.querySelectorAll('#aiDrawerMenu [role^="menuitem"]')];
+    function toggleAiDrawerMenu(open) {
+      const m = document.getElementById('aiDrawerMenu'), b = document.getElementById('aiDrawerOptionsBtn');
+      if (!m || !b) return;
+      const want = open === undefined ? m.hidden : !!open;
+      if (want === !m.hidden) return;
+      m.hidden = !want; b.setAttribute('aria-expanded', String(want));
+      if (want) aiMenuItems()[0]?.focus();
+    }
+    function aiDrawerMenuReset() { toggleAiDrawerMenu(false); resetAiDrawerConversation(); }
+    function aiDrawerMenuSettings() { toggleAiDrawerMenu(false); document.getElementById('aiDrawerOptionsBtn').focus(); openAiSettingsModal(); }   // focus «⋯» first: the closed menu item cannot be the settings window's return target
+    (function initAiDrawerMenu() {
+      const wrap = document.getElementById('aiDrawerMenuWrap');
+      if (!wrap) return;
+      wrap.addEventListener('keydown', e => {
+        const m = document.getElementById('aiDrawerMenu');
+        if (m.hidden) return;
+        const items = aiMenuItems(), i = items.indexOf(document.activeElement), n = items.length;
+        const to = { ArrowDown: items[(i + 1) % n], ArrowUp: items[(i - 1 + n) % n], Home: items[0], End: items[n - 1] }[e.key];
+        if (to) { e.preventDefault(); to.focus(); }
+        else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); toggleAiDrawerMenu(false); document.getElementById('aiDrawerOptionsBtn').focus(); }   // the window Esc handler (drawer) never sees it
+        else if (e.key === 'Tab') toggleAiDrawerMenu(false);
+      });
+      document.addEventListener('click', e => { if (!wrap.contains(e.target)) toggleAiDrawerMenu(false); });
+    })();
+    let aiDrawerGen = 0, aiDrawerAbort = null;   // a reset ends the message in flight: its late result is dropped
     function resetAiDrawerConversation() {
+      aiDrawerGen++;
+      if (aiDrawerAbort) aiDrawerAbort();
+      aiDrawerBusy(false);
       aiDrawerCase = guideReady() ? PoshtibanGuide.createCase() : {};
       aiDrawerNextOpts = null;
       const H = document.getElementById('aiChatHistoryContainer');
-      if (H) while (H.children.length > 1) H.lastElementChild.remove();   // the greeting stays
+      if (H) { [...H.children].forEach(c => { if (!c.hasAttribute('data-keep')) c.remove(); }); H.scrollTop = 0; }   // the greeting and the start block stay
+      const start = document.getElementById('aiDrawerStart'); if (start) start.hidden = false;   // chips and the remote button come back
       const input = document.getElementById('aiChatDrawerInput');
       if (input) input.focus();
     }
@@ -495,6 +569,10 @@
         { hideGeneratedBadge: true, neutralFallback: true, lang: curLang(), actionsNode: aiHelpNode(false) });
     }
 
+    let aiTextTrying = null;   // the running main-tool question's aiTrying handle, for the skip button
+    function aiSkipLive() { if (aiTextTrying) aiTextTrying.skip(); }
+    const aiSilentSkip = err => !!err && (err.message === "AI_SKIPPED" || err.message === "AI_REMEMBERED");   // the guide answers at once, no thinking pause
+
     async function runAiTextDiagnosis() {
       const inputEl = document.getElementById("aiProblemInput");
       const userText = inputEl ? inputEl.value.trim() : "";
@@ -514,6 +592,13 @@
       if (spinner) spinner.classList.remove("hidden");
 
       const thinkStart = performance.now();
+      const tryingLine = document.getElementById("aiTryingLine");
+      const trying = aiTrying(() => {   // the live region is always in the page; its text appears now, so it is announced
+        if (!tryingLine) return;
+        document.getElementById("aiTryingText").textContent = T('ai.trying');
+        tryingLine.classList.remove("hidden");
+      });
+      aiTextTrying = trying;
       try {
         if (!guideReady()) {   // decision 8 (a): the guide scripts failed; the rest of the page works
           renderAiNoGuide(K('ai.guide.unavailable'), K('ai.guide.unavailable.title'));
@@ -522,22 +607,27 @@
         const liveLang = aiReplyLang(aiMainCase, userText);
         const payload = PoshtibanGuide.buildPrompt(aiMainCase, userText, liveLang, 'text');
         if (aiIsGuidePick(aiMainCase, userText)) throw new Error("GUIDE_PICK");
-        const aiResponse = aiCheckedAnswer(await callAiApi(payload), liveLang);
+        const aiResponse = aiCheckedAnswer(await callAiApi(payload, 1, { signal: trying.signal, text: true }), liveLang);
         playHapticSound('success');
         renderAiDiagnosticOutput(liveLang === 'en' ? "Guide for the problem you described" : "گزارش عیب‌یابی بر اساس شرح مشکل شما",
           aiResponse, true, { source: aiSourceLive(), lang: liveLang });
         showToast(T('ai.toast.ready'));
       } catch (err) {
         if (aiIsWithheld(err)) { renderAiNoGuide(K('ai.safety.text'), K('ai.safety.title')); return; }
-        await localThinkPause(thinkStart);
+        if (!aiSilentSkip(err)) await localThinkPause(thinkStart);
+        const handled = noteAiFailure(err);   // before the render: it sets the memory the note line reads
         const fallbackReport = runLocalIntelligentEngine('text', userText);
         const lang = aiLastReply.lang;
         playHapticSound('success');
         renderAiDiagnosticOutput(lang === 'en' ? "Guide for the problem you described" : "گزارش عیب‌یابی بر اساس شرح مشکل شما",
           fallbackReport, false, { service: aiLastLocalIntent, source: AI_SOURCE_LOCAL[lang], lang,
             actionsHtml: aiActionsHtml(aiLastReply, aiMainCase, 'main'), stepsText: aiStepsText(aiLastReply, aiMainCase) });
-        if (!noteAiFailure(err)) showToast(T('ai.toast.ready'));
+        document.getElementById("diagReportDesc")?.insertAdjacentHTML("beforeend", aiNoteHtml());
+        if (!handled) showToast(T('ai.toast.ready'));
       } finally {
+        trying.done();
+        if (aiTextTrying === trying) aiTextTrying = null;
+        if (tryingLine) { tryingLine.classList.add("hidden"); document.getElementById("aiTryingText").textContent = ''; }
         setAiBusy(false);
         if (btnText) btnText.textContent = T('ai.btn.label');
         if (spinner) spinner.classList.add("hidden");
@@ -1139,34 +1229,32 @@
      * Floating AI Assistant Chat Drawer with Multi-Turn Conversation
      */
 
-    let drawerTimer = null;   // the pending slide timer: a toggle within 300 ms cancels the other direction's
+    let drawerTimer = null;   // the pending hide: a re-open within 230 ms cancels it
     function toggleAiDrawer(forceOpen) {
       playHapticSound('click');
       const drawer = document.getElementById("aiChatDrawer");
       if (!drawer) return;
-
+      const scrim = document.getElementById("aiDrawerScrim");
       const isClosed = drawer.classList.contains("pp-drawer-closed") || drawer.classList.contains("hidden");
       const shouldOpen = forceOpen !== undefined ? forceOpen : isClosed;
-
+      clearTimeout(drawerTimer);
       if (shouldOpen) {
         drawer.classList.remove("hidden");
+        scrim?.classList.remove("hidden");
         layerOpen(drawer, document.activeElement);
         lockBodyScroll();
-        clearTimeout(drawerTimer);
-        drawerTimer = setTimeout(() => {
-          drawer.classList.remove("pp-drawer-closed");
-          // F-08: فوکوس داخل فیلد پیام تا کاربر کیبورد بتواند فوراً بنویسد
-          const input = document.getElementById("aiChatDrawerInput");
-          if (input) input.focus();
-        }, 320);
+        void drawer.offsetWidth;   // laid out at its closed position first, so it slides in with no delay
+        drawer.classList.remove("pp-drawer-closed");
+        document.documentElement.classList.add('pp-drawer-open');
+        document.getElementById("aiChatDrawerInput")?.focus({ preventScroll: true });   // the one focus move
       } else {
+        toggleAiDrawerMenu(false);
         drawer.classList.add("pp-drawer-closed");
+        scrim?.classList.add("hidden");
+        document.documentElement.classList.remove('pp-drawer-open');
         layerClose(drawer);
-        clearTimeout(drawerTimer);
-        drawerTimer = setTimeout(() => {
-          drawer.classList.add("hidden");
-          unlockBodyScroll();
-        }, 300);
+        const done = () => { drawer.classList.add("hidden"); unlockBodyScroll(); };
+        if (ppReduced()) done(); else drawerTimer = setTimeout(done, 230);
       }
     }
 
@@ -1794,16 +1882,48 @@
     }
 
     function sendQuickAiQuery(query) {
+      if (aiBusy) { aiDrawerNextOpts = null; return; }
       const input = document.getElementById("aiChatDrawerInput");
       if (input) {
         input.value = query;
         handleAiChatSubmit(new Event('submit'));
       }
     }
+    // a chip sends its question in the language shown now (the chip's label is only the short name)
+    function sendQuickAiChip(btn) { sendQuickAiQuery(T(btn.dataset.askKey)); }
 
     let aiDrawerNextOpts = null;
+    let aiBusy = false;
+    // one message at a time: no second send while one is in progress (send disabled, log aria-busy)
+    function aiDrawerBusy(on) {
+      aiBusy = on;
+      document.getElementById('aiChatHistoryContainer')?.setAttribute('aria-busy', String(on));
+      const b = document.getElementById('aiChatDrawerSendBtn'); if (b) b.disabled = on;
+    }
+    // the one action row under every answer; arrows follow the bubble's own direction (site.css), not the page's
+    function aiDrawerActionsHtml(en, hasSteps) {
+      return `<div class="pp-ai-acts">`
+        + (hasSteps ? `<button type="button" data-ai-copy data-onclick="copyAiSteps(this)" class="pp-ai-act">${en ? 'Copy steps' : 'کپی مراحل'}</button>` : '')
+        + `<button type="button" data-ai-handoff data-onclick="handoffAiCase('drawer', this)" class="pp-ai-act">${en ? 'Request remote support with this summary' : 'درخواست ریموت با همین خلاصه'}${ARROW_NEXT}</button>`
+        + `<button type="button" data-onclick="openBookingModal(); toggleAiDrawer(false);" class="pp-ai-act">${en ? 'Book an in-person visit' : 'رزرو نوبت حضوری'}${ARROW_NEXT}</button>`
+        + `</div>`;
+    }
+    // the box that scrolls: the history, or the whole drawer on a short screen (CSS makes it one column there)
+    const aiScroller = () => matchMedia('(max-height: 559.98px)').matches ? document.getElementById('aiChatDrawer') : document.getElementById('aiChatHistoryContainer');
+    function aiScrollToStart(el) {   // the start of a new answer goes to the top, so the visitor reads it from its first line
+      const sc = aiScroller();
+      sc.scrollTop += el.getBoundingClientRect().top - sc.getBoundingClientRect().top - 8;
+    }
+    function aiScrollToEnd() {   // the visitor's own message and the waiting bubble stay in view
+      const sc = aiScroller(), last = document.getElementById('aiChatHistoryContainer').lastElementChild;
+      sc.scrollTop += last.getBoundingClientRect().bottom - sc.getBoundingClientRect().bottom + 12;
+    }
+    // numbered lines of a live answer, for «کپی مراحل»
+    const aiLiveSteps = md => String(md).split('\n').filter(l => /^\s*(\d+|[۰-۹]+)[.)]\s+\S/.test(l)).map(l => l.trim()).join('\n');
+
     async function handleAiChatSubmit(e) {
       if (e) e.preventDefault();
+      if (aiBusy) return;
       const input = document.getElementById("aiChatDrawerInput");
       const userMsg = input ? input.value.trim() : "";
       if (!userMsg) return;
@@ -1815,41 +1935,53 @@
 
       const historyContainer = document.getElementById("aiChatHistoryContainer");
       if (!historyContainer) return;
+      const gen = aiDrawerGen, kase = aiDrawerCase;
+      aiDrawerBusy(true);
+      document.getElementById('aiDrawerStart')?.setAttribute('hidden', '');
 
-      // Render User bubble
       const userBubble = document.createElement("div");
-      userBubble.className = "p-3 rounded-2xl bg-brand-blue text-white text-xs leading-relaxed max-w-[85%] self-end mr-auto shadow-sm";
+      userBubble.className = "pp-ai-me";
       userBubble.textContent = userMsg;
+      userBubble.setAttribute('dir', 'auto');
       userBubble.setAttribute('data-i18n-skip', '');   // the visitor's own text (5.4)
       historyContainer.appendChild(userBubble);
-      historyContainer.scrollTop = historyContainer.scrollHeight;
 
-
-      // Loading bubble
+      // Thinking bubble. After 3 s without a live answer it says the AI is being tried and offers the guide at once.
       const loadingBubble = document.createElement("div");
-      loadingBubble.className = "p-3 rounded-2xl bg-brand-lightGray dark:bg-[#1a1a1c] text-brand-gray text-xs flex items-center gap-2 border border-black/[0.04] dark:border-white/[0.04]";
+      loadingBubble.className = "pp-ai-bub pp-ai-think";
       loadingBubble.innerHTML = `
-        <span class="pp-think text-purple-500" aria-hidden="true"><i></i><i></i><i></i></span>
-        <span class="ai-gradient-text font-bold" aria-hidden="true" data-think-text>${mdEscape(T('chat.think.1'))}</span>
-        <span class="sr-only">${mdEscape(T('chat.think.1'))}</span>
-      `;
+        <span class="pp-think" aria-hidden="true"><i></i><i></i><i></i></span>
+        <span class="pp-ai-thinktext" aria-hidden="true" data-think-text>${mdEscape(T('chat.think.1'))}</span>
+`;
       loadingBubble.setAttribute('data-i18n-skip', '');
       const THINK_STEPS = [K('chat.think.1'), K('chat.think.2'), K('chat.think.3')].map(T);
       let thinkStep = 0;
       const thinkText = loadingBubble.querySelector("[data-think-text]");
+      { const st = document.getElementById('aiDrawerStatus'); if (st) st.textContent = THINK_STEPS[0]; }   // announce once; the step texts are visual only
       const thinkTimer = setInterval(() => {
         thinkStep = Math.min(thinkStep + 1, THINK_STEPS.length - 1);
         thinkText.textContent = THINK_STEPS[thinkStep];
       }, 700);
+      const trying = aiTrying(() => {
+        clearInterval(thinkTimer);
+        thinkText.textContent = T('ai.trying');
+        const st = document.getElementById('aiDrawerStatus'); if (st) st.textContent = T('ai.trying');   // outside the busy log, so it is read at once
+        const skip = document.createElement('button');
+        skip.type = 'button'; skip.className = 'pp-ai-act pp-ai-skipbtn'; skip.textContent = T('ai.trying.skip');
+        skip.addEventListener('click', () => trying.skip());
+        loadingBubble.appendChild(skip);
+        aiScrollToEnd();
+      });
+      aiDrawerAbort = () => trying.skip();
       historyContainer.appendChild(loadingBubble);
-      historyContainer.scrollTop = historyContainer.scrollHeight;
+      aiScrollToEnd();
+      const stopThinking = () => { clearInterval(thinkTimer); trying.done(); loadingBubble.remove(); const st = document.getElementById('aiDrawerStatus'); if (st) st.textContent = ''; };
 
       // W2 6.3 / 12: a bubble with only a message and the two ways to get help (a withheld answer, or a missing guide)
       const noGuideBubble = textKey => {
-        clearInterval(thinkTimer);
-        loadingBubble.remove();
+        stopThinking();
         const bubble = document.createElement("div");
-        bubble.className = "p-3.5 rounded-2xl bg-brand-lightGray dark:bg-[#1a1a1c] border border-black/[0.06] dark:border-white/[0.06] text-brand-dark dark:text-white leading-relaxed";
+        bubble.className = "pp-ai-bub";
         bubble.setAttribute('dir', curLang() === 'en' ? 'ltr' : 'rtl');
         bubble.setAttribute('data-i18n-skip', '');
         const msg = document.createElement("p");
@@ -1857,73 +1989,54 @@
         msg.textContent = T(textKey);
         bubble.append(msg, aiHelpNode(true));
         historyContainer.appendChild(bubble);
-        historyContainer.scrollTop = historyContainer.scrollHeight;
+        aiScrollToStart(bubble);
+      };
+      // one answer bubble, guide or live: its own lang and dir, the source line, the answer, the failure note, the action row
+      const showAnswer = ({ lang, source, md, steps, note }) => {
+        stopThinking();
+        const en = lang === 'en', b = document.createElement("div");
+        b.className = "pp-ai-bub";
+        b.setAttribute('dir', en ? 'ltr' : 'rtl');
+        b.setAttribute('lang', en ? 'en' : 'fa');
+        b.setAttribute('data-i18n-skip', '');   // an answer keeps the language it was written in (5.4)
+        b.dataset.aiSteps = steps || '';
+        b.dataset.aiQ = userMsg;
+        b.innerHTML = `<div class="pp-ai-src"><span>${mdEscape(source)}</span></div>${formatMarkdownToHtml(md)}`
+          + (note ? `<div lang="${curLang()}" dir="${curLang() === 'en' ? 'ltr' : 'rtl'}">${note}</div>` : '')
+          + aiDrawerActionsHtml(en, !!steps);
+        historyContainer.appendChild(b);
+        aiScrollToStart(b);
       };
       const thinkStart = performance.now();
 
       try {
         if (!guideReady()) { noGuideBubble(K('ai.guide.unavailable')); return; }   // decision 8 (a)
         // the visitor's questions and earlier live answers only; the guide's own replies are never sent
-        const liveLang = guideOpts.lang && guideOpts.lang !== 'auto' ? guideOpts.lang : aiReplyLang(aiDrawerCase, userMsg);
-        const payload = PoshtibanGuide.buildPrompt(aiDrawerCase, userMsg, liveLang, 'chat');
-        if (aiIsGuidePick(aiDrawerCase, userMsg)) throw new Error("GUIDE_PICK");
-        const replyText = aiCheckedAnswer(await callAiApi(payload), liveLang);
-        clearInterval(thinkTimer);
-        loadingBubble.remove();
+        const liveLang = guideOpts.lang && guideOpts.lang !== 'auto' ? guideOpts.lang : aiReplyLang(kase, userMsg);
+        const payload = PoshtibanGuide.buildPrompt(kase, userMsg, liveLang, 'chat');
+        if (aiIsGuidePick(kase, userMsg)) throw new Error("GUIDE_PICK");
+        const replyText = aiCheckedAnswer(await callAiApi(payload, 1, { signal: trying.signal, text: true }), liveLang);
+        if (gen !== aiDrawerGen) return;
         playHapticSound('success');
-
-        PoshtibanGuide.noteLive(aiDrawerCase, userMsg, replyText);
-
-        const aiBubble = document.createElement("div");
-        aiBubble.className = "p-3.5 rounded-2xl bg-brand-lightGray dark:bg-[#1a1a1c] border border-black/[0.06] dark:border-white/[0.06] text-brand-dark dark:text-white leading-relaxed";
-        aiBubble.setAttribute('dir', liveLang === 'en' ? 'ltr' : 'rtl');
-        aiBubble.setAttribute('data-i18n-skip', '');   // an answer keeps the language it was written in (5.4)
-        aiBubble.innerHTML = `
-          <div class="flex items-center justify-between mb-1.5">
-            <div class="flex items-center gap-1.5 text-purple-600 dark:text-purple-400 font-bold text-[11px]">
-              <span class="w-2 h-2 rounded-full bg-purple-500 animate-pulse"></span>
-              <span>${mdEscape(aiSourceLive())}</span>
-            </div>
-          </div>
-          ${formatMarkdownToHtml(replyText)}
-          <div class="mt-3 pt-2 border-t border-black/[0.04] dark:border-white/[0.04] flex justify-between items-center">
-            <button data-onclick="openBookingModal(); toggleAiDrawer(false);" class="text-[10px] text-brand-blue font-bold hover:underline">
-              ${liveLang === 'en' ? 'Book an in-person visit' : 'رزرو نوبت حضوری'} ${ARROW_NEXT}
-            </button>
-          </div>
-        `;
-        historyContainer.appendChild(aiBubble);
-        historyContainer.scrollTop = historyContainer.scrollHeight;
+        PoshtibanGuide.noteLive(kase, userMsg, replyText);
+        showAnswer({ lang: liveLang, source: aiSourceLive(), md: replyText, steps: aiLiveSteps(replyText) });
       } catch (err) {
+        if (gen !== aiDrawerGen) return;
         if (aiIsWithheld(err)) { noGuideBubble(K('ai.safety.text')); return; }
-        await localThinkPause(thinkStart);
-        clearInterval(thinkTimer);
-        loadingBubble.remove();
+        if (!aiSilentSkip(err)) await localThinkPause(thinkStart);
+        if (gen !== aiDrawerGen) return;
+        noteAiFailure(err);   // before the render: it sets the memory the note line reads
         playHapticSound('success');
-
-        const guide = PoshtibanGuide.respond(aiDrawerCase, userMsg, guideOpts);
-        const fallbackReply = guide.markdown, en = guide.lang === 'en';
-        noteAiFailure(err);
-
-        const aiBubble = document.createElement("div");
-        aiBubble.className = "p-3.5 rounded-2xl bg-brand-lightGray dark:bg-[#1a1a1c] border border-black/[0.06] dark:border-white/[0.06] text-brand-dark dark:text-white leading-relaxed";
-        aiBubble.setAttribute('dir', en ? 'ltr' : 'rtl');
-        aiBubble.setAttribute('data-i18n-skip', '');
-        aiBubble.dataset.aiSteps = aiStepsText(guide, aiDrawerCase);
-        aiBubble.innerHTML = `
-          <div class="flex items-center gap-1.5 text-brand-blue font-bold mb-1.5 text-[11px]">
-            <span>${AI_SOURCE_LOCAL[guide.lang]}</span>
-          </div>
-          ${formatMarkdownToHtml(fallbackReply)}
-          <div class="mt-3 pt-2 border-t border-black/[0.04] dark:border-white/[0.04] flex flex-wrap gap-2 justify-between items-center">
-            <button data-onclick="openBookingModal(); toggleAiDrawer(false);" class="text-[10px] text-brand-blue font-bold hover:underline">
-              ${en ? 'Book an in-person visit' : 'رزرو نوبت حضوری'} ${ARROW_NEXT}
-            </button>
-            ${aiActionsHtml(guide, aiDrawerCase, 'drawer')}
-          </div>
-        `;
-        historyContainer.appendChild(aiBubble);
-        historyContainer.scrollTop = historyContainer.scrollHeight;
+        const guide = PoshtibanGuide.respond(kase, userMsg, guideOpts);
+        showAnswer({ lang: guide.lang, source: AI_SOURCE_LOCAL[guide.lang], md: guide.markdown, steps: guide.steps.length ? aiStepsText(guide, kase) : '', note: aiNoteHtml() });
+      } finally {
+        stopThinking();
+        if (gen === aiDrawerGen) {
+          aiDrawerAbort = null; aiDrawerBusy(false);
+          // the chip or the skip button that had focus is gone: keep focus in the drawer, on the input
+          const a = document.activeElement, dr = document.getElementById('aiChatDrawer');
+          if (layerTop() === dr && (!a || a === document.body || !a.isConnected || !a.getClientRects().length)) input.focus({ preventScroll: true });
+        }
       }
     }
 
@@ -2818,7 +2931,7 @@
     function layerTop() { return layers.length ? layers[layers.length - 1].root : null; }
     function layerInert() {
       const top = layerTop();
-      for (const el of document.body.children) el.inert = !!top && el !== top;
+      for (const el of document.body.children) el.inert = !!top && el !== top && el.id !== 'aiDrawerScrim';   // the scrim takes its own click (closes the drawer)
     }
     function layerTryFocus(el) {   // shown, not in a closed or closing layer, and actually focusable
       if (!el || !el.isConnected || !el.getClientRects().length || el.closest('.hidden, .pp-drawer-closed')) return false;
@@ -3726,6 +3839,7 @@ other: { name: "کار دیگر", type: "توضیح تو" }
       aiSessionKey.set(val);
       aiKeyRejected = false;
       aiUnreachable = false;
+      aiTextSkip = '';
       updateAiKeySettingsStatus();
       if (val) {
         showToast(T('aikey.toast.saved'));
