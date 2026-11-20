@@ -3207,7 +3207,7 @@ LAYER_IDS = ["remoteModal", "bookingModal", "trackingModal", "walletModal", "aiS
 LAYER_JS = r"""() => { const IDS = """ + json.dumps(LAYER_IDS) + r""", a = document.activeElement, el = id => document.getElementById(id);
   const open = id => !!el(id) && !el(id).classList.contains('hidden') && !el(id).classList.contains('pp-drawer-closed');
   const top = typeof layerTop === 'function' ? (layerTop() ? layerTop().id : null) : 'no layerTop()';
-  const kids = [...document.body.children].filter(e => e.tagName !== 'SCRIPT');
+  const kids = [...document.body.children].filter(e => e.tagName !== 'SCRIPT' && e.id !== 'aiDrawerScrim');   // drawer B: the scrim is deliberately never inert (it takes its own click to close the drawer); a modal above it (z-50 over z-49) covers it
   const topEl = typeof layerTop === 'function' ? layerTop() : null;
   const desc = e => !e ? null : e === document.body ? 'BODY' : (e.id || e.tagName) + (e.getAttribute('aria-label') ? '[' + e.getAttribute('aria-label') + ']' : '');
   const hidden = !!a && a !== document.body && (!a.getClientRects().length || !!a.closest('.hidden, .pp-drawer-closed, [hidden]'));
@@ -3244,7 +3244,9 @@ def _drawer_open(page, w):
 def _drawer_reply(page, text="صفحه‌ی کامپیوترم آبی می‌شه"):
     n0 = page.evaluate("document.getElementById('aiChatHistoryContainer').children.length")
     page.fill("#aiChatDrawerInput", text); page.press("#aiChatDrawerInput", "Enter")
-    return poll(page, f"() => document.getElementById('aiChatHistoryContainer').children.length >= {n0} + 2", 8000)
+    got = poll(page, f"() => document.getElementById('aiChatHistoryContainer').children.length >= {n0} + 2", 8000)
+    # drawer B: one message at a time; the next send is ignored until the answer has finished (log aria-busy back to false)
+    return got and poll(page, "() => document.getElementById('aiChatHistoryContainer').getAttribute('aria-busy') !== 'true'", 8000)
 
 
 def _back_ok(page, s, op, w):
@@ -3271,7 +3273,8 @@ def _legal_from_remote(page):
 
 
 def _settings_from_drawer(page):
-    page.locator('#aiChatDrawer button[aria-label="تنظیمات کلید هوش مصنوعی"]').focus(); page.keyboard.press("Enter")
+    page.focus("#aiDrawerOptionsBtn"); page.keyboard.press("Enter")   # drawer B: the AI settings entry lives in the «⋯» menu
+    page.focus('#aiDrawerMenu [data-onclick="aiDrawerMenuSettings()"]'); page.keyboard.press("Enter")
     return poll(page, "() => __w2fp.shown('aiSettingsModal')", 1500)
 
 
@@ -3324,7 +3327,7 @@ def layer_focus_return(page):
     _remote_filled(page); _legal_from_remote(page)
     page.keyboard.press("Escape"); _quiet(page)
     c = _ls(page)
-    return {"to_opener_in_drawer": _ck(a["focus"] == "BUTTON[تنظیمات کلید هوش مصنوعی]" and a["focus_in"] == "aiChatDrawer", f"{a}"),
+    return {"to_opener_in_drawer": _ck(a["focus"] == "aiDrawerOptionsBtn[گزینه‌ها]" and a["focus_in"] == "aiChatDrawer", f"{a}"),
             "drawer_to_page_opener_or_main": _ck(ok_b and b["open"] == [], d_b),
             "to_link_in_form": _ck(c["focus_in"] == "remoteModal" and page.evaluate("() => document.activeElement.matches('.pp-legal-line a[href=\"#privacy\"]')"), f"{c}")}
 

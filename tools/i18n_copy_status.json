@@ -923,7 +923,17 @@
     "aisettings.custom.help": "draft",
     "noscript.en": "draft",
     "error.404.en": "draft",
-    "error.50x.en": "draft"
+    "error.50x.en": "draft",
+    "drawer.options.aria": "draft",
+    "drawer.lang.auto": "draft",
+    "drawer.settings.menu": "draft",
+    "drawer.chip.games.ask": "draft",
+    "drawer.chip.win11.ask": "draft",
+    "drawer.chip.paste.ask": "draft",
+    "ai.note.retry": "draft",
+    "ai.note.unreachable": "draft",
+    "ai.trying": "draft",
+    "ai.trying.skip": "draft"
   },
   "fa_changes": {
     "hero.title.line1": {
@@ -1351,6 +1361,78 @@
       "to": "پرطرفدار",
       "status": "approved",
       "note": "V3 phase 2: label on the featured monthly plan, approved by the owner 2026-11-18 15:02."
+    },
+    "drawer.sub": {
+      "from": "بدون کلید، راهنمای داخلی سایت جواب می‌دهد",
+      "to": null,
+      "status": "approved",
+      "note": "AI drawer B (owner's yes 2026-11-20; plan Global Constraints). The drawer subtitle is removed."
+    },
+    "drawer.settings.aria": {
+      "from": "تنظیمات کلید هوش مصنوعی",
+      "to": null,
+      "status": "approved",
+      "note": "AI drawer B (owner's yes 2026-11-20; plan Global Constraints). The header settings button (and its aria-label) is gone; settings open from the «⋯» menu."
+    },
+    "drawer.welcome": {
+      "from": "سلام! من راهنمای داخلی پشتیبان پی‌سی هستم. مشکل رایانه‌ات را بنویس تا قدم‌به‌قدم کمکت کنم؛ دربارهٔ ارتقا و خطاهای ویندوز هم می‌توانی بپرسی. جواب‌هایم راهنمایی‌اند، نه تشخیص قطعی؛ اگر لازم شد، کارشناس‌های ما کمکت می‌کنند. You can also write in English.",
+      "to": "سلام! من راهنمای داخلی پشتیبان پی‌سی هستم. مشکل رایانه‌ات را بنویس تا قدم‌به‌قدم کمکت کنم؛ دربارهٔ ارتقا و خطاهای ویندوز هم می‌توانی بپرسی. جواب‌هایم راهنمایی‌اند، نه تشخیص قطعی؛ اگر لازم شد، کارشناس‌های ما کمکت می‌کنند.",
+      "status": "approved",
+      "note": "AI drawer B (owner's yes 2026-11-20; plan Global Constraints). Persian welcome unchanged; its English sentence moved to its own <p lang=en> line, hidden when the UI is English."
+    },
+    "drawer.remote.link": {
+      "from": "جوابت را نگرفتی؟ درخواست پشتیبانی ریموت بده ←",
+      "to": "جوابت را نگرفتی؟ درخواست پشتیبانی ریموت بده",
+      "status": "approved",
+      "note": "AI drawer B (owner's yes 2026-11-20; plan Global Constraints). The «←» glyph is replaced by an SVG arrow."
+    },
+    "drawer.options.aria": {
+      "from": null,
+      "to": "گزینه‌ها",
+      "status": "approved",
+      "note": "AI drawer B (owner's yes 2026-11-20; plan Global Constraints). New Persian string approved by the owner 2026-11-20."
+    },
+    "drawer.lang.auto": {
+      "from": null,
+      "to": "خودکار",
+      "status": "approved",
+      "note": "AI drawer B (owner's yes 2026-11-20; plan Global Constraints). New Persian string approved by the owner 2026-11-20."
+    },
+    "drawer.settings.menu": {
+      "from": null,
+      "to": "تنظیمات هوش مصنوعی (اختیاری)",
+      "status": "approved",
+      "note": "AI drawer B (owner's yes 2026-11-20; plan Global Constraints). New Persian string approved by the owner 2026-11-20."
+    },
+    "ai.trying": {
+      "from": null,
+      "to": "در حال تلاش با هوش مصنوعی…",
+      "status": "approved",
+      "note": "AI drawer B (owner's yes 2026-11-20; plan Global Constraints). New Persian string approved by the owner 2026-11-20."
+    },
+    "ai.trying.skip": {
+      "from": null,
+      "to": "جواب راهنمای سایت را بده",
+      "status": "approved",
+      "note": "AI drawer B (owner's yes 2026-11-20; plan Global Constraints). New Persian string approved by the owner 2026-11-20."
+    },
+    "ai.note.unreachable": {
+      "from": null,
+      "to": "هوش مصنوعی در دسترس نبود؛ راهنمای سایت جواب داد.",
+      "status": "approved",
+      "note": "AI drawer B (owner's yes 2026-11-20; plan Global Constraints). New Persian string approved by the owner 2026-11-20."
+    },
+    "ai.note.retry": {
+      "from": null,
+      "to": "دوباره امتحان کن",
+      "status": "approved",
+      "note": "AI drawer B (owner's yes 2026-11-20; plan Global Constraints). New Persian string approved by the owner 2026-11-20."
+    },
+    "menu.guide.header": {
+      "from": null,
+      "to": "راهنمای رایانه",
+      "status": "approved",
+      "note": "AI drawer B (owner's yes 2026-11-20; plan Global Constraints). Header entry button for the drawer reuses the existing label «راهنمای رایانه» (design: 'Reused, unchanged: «راهنمای رایانه» (header entry)'); its aria-label, title and visible text add one more occurrence."
     }
   }
 }

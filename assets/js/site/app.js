@@ -468,7 +468,7 @@
       if (want) aiMenuItems()[0]?.focus();
     }
     function aiDrawerMenuReset() { toggleAiDrawerMenu(false); resetAiDrawerConversation(); }
-    function aiDrawerMenuSettings() { toggleAiDrawerMenu(false); openAiSettingsModal(); }
+    function aiDrawerMenuSettings() { toggleAiDrawerMenu(false); document.getElementById('aiDrawerOptionsBtn').focus(); openAiSettingsModal(); }   // focus «⋯» first: the closed menu item cannot be the settings window's return target
     (function initAiDrawerMenu() {
       const wrap = document.getElementById('aiDrawerMenuWrap');
       if (!wrap) return;
