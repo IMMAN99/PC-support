@@ -1,6 +1,6 @@
 # Third-party notices
 
-These notices cover the identified third-party stylesheet and embedded font only. They are **not** a license for the project's own HTML, JavaScript, documentation, or image assets.
+These notices cover the identified third-party stylesheet, embedded font and Tesseract photo-text reader (code and English data) only. They are **not** a license for the project's own HTML, JavaScript, documentation, or image assets.
 
 ## Tailwind CSS
 

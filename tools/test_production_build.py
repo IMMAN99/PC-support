@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """LA: the production website build (tools/ops/assemble_offline.py with POSHTIBAN_BUILD_MODE=production).
 Checks: real title, same-origin API, the portal address, no script/stylesheet from another site (W1-18), photo text
-reading switched off with production wording (no CDN script), and no page errors. Usage: python3 tools/test_production_build.py"""
+reading (Tesseract) loaded from the site's own assets/vendor/ folder only on use (page load requests nothing there), and no page errors. Usage: python3 tools/test_production_build.py"""
 import asyncio, base64, functools, hashlib, http.server, json, os, re, subprocess, sys, tempfile, threading
 from pathlib import Path
 from playwright.async_api import async_playwright
@@ -75,32 +75,38 @@ async def main():
         if shipped or any(m in t for t in texts for m in marks): bad.append(f"test fixture shipped: {shipped} / text marker")
         if off.count("<script data-i18n-inline>") != 1 or "assets/i18n/en.js" not in off or re.search(r"<script[^>]*\ssrc=", off): bad.append("offline file: expected one inline dictionary and no script src")
         if '<meta property="og:locale" content="fa_IR">' not in off: bad.append("offline og:locale is not fa_IR")
+        vendor_hits = []
         class Quiet(http.server.SimpleHTTPRequestHandler):
-            def log_message(self, *a): pass
+            def log_message(self, *a): vendor_hits.append(a[1]) if "/assets/vendor/" in str(a[1]) else None
         srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(Quiet, directory=str(site)))
         threading.Thread(target=srv.serve_forever, daemon=True).start()
         origin = f"http://127.0.0.1:{srv.server_port}"
-        async with async_playwright() as p:
-            b = await p.chromium.launch(); pg = await b.new_page(); errs = []
-            pg.on("pageerror", lambda e: errs.append(str(e)))
-            await pg.goto(origin + "/index.html"); await pg.wait_for_timeout(600)
-            missing = await pg.evaluate("""() => { const out = [];
-                document.querySelectorAll('*').forEach(el => [...el.attributes].filter(a => a.name.startsWith('data-on')).forEach(a =>
-                  (a.value.match(/[A-Za-z_$][\\w$]*(?=\\()/g) || []).forEach(n => { if (!['event', 'preventDefault', 'stopPropagation'].includes(n) && typeof window[n] !== 'function') out.push(n); })));
-                return out; }""")
-            v = await pg.evaluate("""(u) => { const f = window.__poshtibanI18nBoot.validateDictUrl; return [f(u, 'https://poshtiban.example/'), f('//x.example/a.js', 'https://poshtiban.example/')]; }""", en_url)
-            if not v[0].get("ok") or v[0].get("url") != "https://poshtiban.example" + str(en_url) or v[1].get("reason") != "protocol-relative": bad.append(f"validateDictUrl: {v}")
-            if missing: bad.append(f"data-on* handlers name missing functions: {sorted(set(missing))}")
-            foreign = []
-            pg.on("request", lambda r: foreign.append(r.url) if r.url.startswith("http") and not r.url.startswith(origin) else None)
-            ocr = await pg.evaluate("""async () => { let e = '', ok = false; try { ok = typeof (await loadTesseractOcr()).recognize === 'function'; } catch (x) { e = x.message; }
-                return { e, ok, srcs: [...document.querySelectorAll('script[src*="tesseract"]')].map(s => s.src) }; }""")
-            report = await pg.evaluate("""async () => { window.LOCAL_THINK_MS = 0; selectedVisionBase64 = 'c2FtcGxl'; selectedVisionMimeType = 'image/jpeg';
-                await runAiVisionDiagnosis(); return document.getElementById('diagReportDesc').innerText; }""")
-            await b.close(); srv.shutdown()
+        try:
+            async with async_playwright() as p:
+                b = await p.chromium.launch(); pg = await b.new_page(); errs = []
+                pg.on("pageerror", lambda e: errs.append(str(e)))
+                await pg.goto(origin + "/index.html"); await pg.wait_for_timeout(600)
+                missing = await pg.evaluate("""() => { const out = [];
+                    document.querySelectorAll('*').forEach(el => [...el.attributes].filter(a => a.name.startsWith('data-on')).forEach(a =>
+                      (a.value.match(/[A-Za-z_$][\\w$]*(?=\\()/g) || []).forEach(n => { if (!['event', 'preventDefault', 'stopPropagation'].includes(n) && typeof window[n] !== 'function') out.push(n); })));
+                    return out; }""")
+                v = await pg.evaluate("""(u) => { const f = window.__poshtibanI18nBoot.validateDictUrl; return [f(u, 'https://poshtiban.example/'), f('//x.example/a.js', 'https://poshtiban.example/')]; }""", en_url)
+                if not v[0].get("ok") or v[0].get("url") != "https://poshtiban.example" + str(en_url) or v[1].get("reason") != "protocol-relative": bad.append(f"validateDictUrl: {v}")
+                if missing: bad.append(f"data-on* handlers name missing functions: {sorted(set(missing))}")
+                foreign = []
+                pg.on("request", lambda r: foreign.append(r.url) if r.url.startswith("http") and not r.url.startswith(origin) else None)
+                await pg.wait_for_timeout(300); loaded_hits = len(vendor_hits)
+                ocr = await pg.evaluate("""async () => { let e = '', ok = false; try { ok = typeof (await loadTesseractOcr()).recognize === 'function'; } catch (x) { e = x.message; }
+                    return { e, ok, srcs: [...document.querySelectorAll('script[src*="tesseract"]')].map(s => s.src) }; }""")
+                report = await pg.evaluate("""async (b64) => { window.LOCAL_THINK_MS = 0; selectedVisionBase64 = b64; selectedVisionMimeType = 'image/png';
+                    await runAiVisionDiagnosis(); return document.getElementById('diagReportDesc').innerText; }""", base64.b64encode((ROOT / "tools/ai_eval/fixtures/bsod-memory-management.png").read_bytes()).decode())
+        finally:
+            srv.shutdown()
         if ocr["e"] or not ocr["ok"] or len(ocr["srcs"]) != 1 or not ocr["srcs"][0].startswith(origin + "/"): bad.append(f"ocr {ocr}")
+        if loaded_hits: bad.append(f"page load requested assets/vendor/: {vendor_hits[:loaded_hits]}")
         if foreign: bad.append(f"request left the origin: {foreign}")
         if "پیش‌نمایش آفلاین" in report: bad.append(f"photo report wording: {report[-160:]!r}")
+        if "MEMORY_MANAGEMENT" not in report: bad.append(f"photo not read on the production build: {report[:160]!r}")
         vend = "assets/vendor/tesseract-7.0.0"
         want = sorted(x.name for x in (ROOT / vend).iterdir())
         got = sorted(x.name for x in (site / vend).iterdir()) if (site / vend).is_dir() else []
