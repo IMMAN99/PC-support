@@ -134,12 +134,17 @@ POSHTIBAN_OFFSITE=backup@other-host:/srv/poshtiban/ /opt/poshtiban/app/deploy/ba
   touches nothing else there, so copies older than 14 days disappear there too: the privacy texts promise backups are
   kept at most 14 days. Don't copy backups anywhere else by hand.
 - Check the log line ends with `off-site: mirrored to …`; if the copy fails the script exits with an error.
+- Server logs (Caddy and the API write to the system journal) also hold visitors' IP addresses, and the privacy texts
+  promise IPs are kept at most 6 months. Cap the journal: in `/etc/systemd/journald.conf` set `MaxRetentionSec=6month`,
+  then `systemctl restart systemd-journald`.
 - Test one restore with `deploy/restore.sh` into a new database (it never touches the live one).
 - Add a free external uptime check for `https://your-domain` and `https://your-domain/api/health`.
 
 ## 7. Before opening to the public (checklist)
 
 - [ ] Backups reach the other machine and old copies disappear there after 14 days (`POSHTIBAN_OFFSITE` set).
+- [ ] The journal keeps at most 6 months (`journalctl --header | grep -i retention` or check `journald.conf`).
+- [ ] The production database starts empty (no copy of the development or demo database): audit rows written before the masking migration keep full emails and mobile numbers and can't be changed afterwards.
 - [ ] The lawyer checked the retention sentences of `policies/customer-privacy.fa.md` (IP 6 months, masking, backups 14 days, deleted accounts' open requests).
 - [ ] `systemctl status poshtiban-api` is running and the log shows no "Refusing to start".
 - [ ] A real SMS code reaches your own phone; a request from the website shows in the portal queue.

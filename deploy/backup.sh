@@ -14,15 +14,19 @@ KEEP_DAYS=$((10#$KEEP_DAYS))   # "015" means 15 to find, so normalise before use
 stamp="$(date -u +%Y%m%dT%H%M%SZ)"
 umask 077
 mkdir -p "$DEST"
+# -mmin, not -mtime: -mtime +14 keeps files until they are 15 full days old.
+prune() { find "$DEST" \( -name 'db-*.dump' -o -name 'docs-*.tar.gz' \) -mmin +$((KEEP_DAYS * 1440)) -delete; }
+mirror() {   # into a fixed subfolder, so --delete can never touch anything else at the destination (e.g. a home folder)
+  [ -n "${POSHTIBAN_OFFSITE:-}" ] || return 0
+  rsync -a --delete "$DEST/" "${POSHTIBAN_OFFSITE%/}/poshtiban-backups/"   # the other machine keeps exactly the same set
+}
+# A failed dump must not keep old copies longer: drop this run's partial files, still prune the off-site copy, fail.
+failed() { rm -f "$DEST/db-$stamp.dump" "$DEST/docs-$stamp.tar.gz"; mirror || true; echo "$stamp backup FAILED (old copies were still pruned)" >&2; }
+prune
+trap failed ERR
 sudo -u postgres pg_dump --format=custom "$DB" > "$DEST/db-$stamp.dump"   # root writes the file: the folder is root-only
 tar -czf "$DEST/docs-$stamp.tar.gz" -C "$(dirname "$DOCS")" "$(basename "$DOCS")"
-find "$DEST" -name 'db-*.dump' -mtime +"$KEEP_DAYS" -delete
-find "$DEST" -name 'docs-*.tar.gz' -mtime +"$KEEP_DAYS" -delete
-offsite="not set"
-if [ -n "${POSHTIBAN_OFFSITE:-}" ]; then
-  # Mirror into a fixed subfolder so --delete can never touch anything else at the destination (e.g. a home folder).
-  target="${POSHTIBAN_OFFSITE%/}/poshtiban-backups/"
-  rsync -a --delete "$DEST/" "$target"   # the other machine keeps exactly the same <=14-day set
-  offsite="mirrored to $target"
-fi
+trap - ERR
+mirror
+offsite="not set"; [ -z "${POSHTIBAN_OFFSITE:-}" ] || offsite="mirrored to ${POSHTIBAN_OFFSITE%/}/poshtiban-backups/"
 echo "$stamp backup ok: $(du -sh "$DEST/db-$stamp.dump" | cut -f1) database, $(du -sh "$DEST/docs-$stamp.tar.gz" | cut -f1) documents; off-site: $offsite"
