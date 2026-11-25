@@ -807,7 +807,10 @@
 
     let tesseractLoaderPromise = null;
 
-    // AI-01: the real site's CSP allows no script from another site, so photo text reading (OCR) can never work there
+    // AI-01: Tesseract is served from our own site (the real site's CSP allows no script from another site)
+    const TESSERACT_DIR = 'assets/vendor/tesseract-7.0.0/';
+    const tesseractUrl = (name) => new URL(TESSERACT_DIR + name, document.baseURI).href;
+
     function isProductionBuild() {
       return document.querySelector('meta[name="poshtiban-build-mode"]')?.content === "production";
     }
@@ -820,10 +823,6 @@
       if (isOfflinePreviewBuild()) {
         return Promise.reject(new Error("OCR_OFFLINE_UNAVAILABLE"));
       }
-      // LA (W1-18): the real site loads no script from another site; photo text reading stays off there
-      if (isProductionBuild()) {
-        return Promise.reject(new Error("OCR_DISABLED"));
-      }
       if (window.Tesseract && typeof window.Tesseract.recognize === "function") {
         return Promise.resolve(window.Tesseract);
       }
@@ -834,8 +833,7 @@
 
       const loadPromise = new Promise((resolve, reject) => {
         const script = document.createElement('script');
-        script.src =
-          'https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js';
+        script.src = tesseractUrl('tesseract.min.js');
         script.async = true;
 
         const cleanup = () => {
@@ -895,6 +893,10 @@
         imageDataUrl,
         'eng',
         {
+          workerPath: tesseractUrl('worker.min.js'),
+          corePath: tesseractUrl(''),
+          langPath: tesseractUrl(''),
+          workerBlobURL: false,
           logger: (info) => {
             if (info.status === 'recognizing text') {
               const btnText =

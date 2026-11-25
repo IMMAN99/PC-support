@@ -2,7 +2,7 @@
 """LA: the production website build (tools/ops/assemble_offline.py with POSHTIBAN_BUILD_MODE=production).
 Checks: real title, same-origin API, the portal address, no script/stylesheet from another site (W1-18), photo text
 reading switched off with production wording (no CDN script), and no page errors. Usage: python3 tools/test_production_build.py"""
-import asyncio, base64, hashlib, json, os, re, subprocess, sys, tempfile
+import asyncio, base64, functools, hashlib, http.server, json, os, re, subprocess, sys, tempfile, threading
 from pathlib import Path
 from playwright.async_api import async_playwright
 
@@ -75,10 +75,15 @@ async def main():
         if shipped or any(m in t for t in texts for m in marks): bad.append(f"test fixture shipped: {shipped} / text marker")
         if off.count("<script data-i18n-inline>") != 1 or "assets/i18n/en.js" not in off or re.search(r"<script[^>]*\ssrc=", off): bad.append("offline file: expected one inline dictionary and no script src")
         if '<meta property="og:locale" content="fa_IR">' not in off: bad.append("offline og:locale is not fa_IR")
+        class Quiet(http.server.SimpleHTTPRequestHandler):
+            def log_message(self, *a): pass
+        srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(Quiet, directory=str(site)))
+        threading.Thread(target=srv.serve_forever, daemon=True).start()
+        origin = f"http://127.0.0.1:{srv.server_port}"
         async with async_playwright() as p:
             b = await p.chromium.launch(); pg = await b.new_page(); errs = []
             pg.on("pageerror", lambda e: errs.append(str(e)))
-            await pg.goto(out.as_uri()); await pg.wait_for_timeout(600)
+            await pg.goto(origin + "/index.html"); await pg.wait_for_timeout(600)
             missing = await pg.evaluate("""() => { const out = [];
                 document.querySelectorAll('*').forEach(el => [...el.attributes].filter(a => a.name.startsWith('data-on')).forEach(a =>
                   (a.value.match(/[A-Za-z_$][\\w$]*(?=\\()/g) || []).forEach(n => { if (!['event', 'preventDefault', 'stopPropagation'].includes(n) && typeof window[n] !== 'function') out.push(n); })));
@@ -86,13 +91,21 @@ async def main():
             v = await pg.evaluate("""(u) => { const f = window.__poshtibanI18nBoot.validateDictUrl; return [f(u, 'https://poshtiban.example/'), f('//x.example/a.js', 'https://poshtiban.example/')]; }""", en_url)
             if not v[0].get("ok") or v[0].get("url") != "https://poshtiban.example" + str(en_url) or v[1].get("reason") != "protocol-relative": bad.append(f"validateDictUrl: {v}")
             if missing: bad.append(f"data-on* handlers name missing functions: {sorted(set(missing))}")
-            ocr = await pg.evaluate("""async () => { let e = ''; try { await loadTesseractOcr(); } catch (x) { e = x.message; }
-                return { e, scripts: document.querySelectorAll('script[src*="tesseract"]').length }; }""")
+            foreign = []
+            pg.on("request", lambda r: foreign.append(r.url) if r.url.startswith("http") and not r.url.startswith(origin) else None)
+            ocr = await pg.evaluate("""async () => { let e = '', ok = false; try { ok = typeof (await loadTesseractOcr()).recognize === 'function'; } catch (x) { e = x.message; }
+                return { e, ok, srcs: [...document.querySelectorAll('script[src*="tesseract"]')].map(s => s.src) }; }""")
             report = await pg.evaluate("""async () => { window.LOCAL_THINK_MS = 0; selectedVisionBase64 = 'c2FtcGxl'; selectedVisionMimeType = 'image/jpeg';
                 await runAiVisionDiagnosis(); return document.getElementById('diagReportDesc').innerText; }""")
-            await b.close()
-        if ocr != {"e": "OCR_DISABLED", "scripts": 0}: bad.append(f"ocr {ocr}")
-        if "پیش‌نمایش آفلاین" in report or "OCR" in report or "سایت نمی\u200cتواند عکس را بخواند" not in report: bad.append(f"photo report wording: {report[-160:]!r}")
+            await b.close(); srv.shutdown()
+        if ocr["e"] or not ocr["ok"] or len(ocr["srcs"]) != 1 or not ocr["srcs"][0].startswith(origin + "/"): bad.append(f"ocr {ocr}")
+        if foreign: bad.append(f"request left the origin: {foreign}")
+        if "پیش‌نمایش آفلاین" in report: bad.append(f"photo report wording: {report[-160:]!r}")
+        vend = "assets/vendor/tesseract-7.0.0"
+        want = sorted(x.name for x in (ROOT / vend).iterdir())
+        got = sorted(x.name for x in (site / vend).iterdir()) if (site / vend).is_dir() else []
+        if len(want) != 6 or got != want or any((site / vend / n).read_bytes() != (ROOT / vend / n).read_bytes() for n in want): bad.append(f"vendor copy {got}")
+        if "'wasm-unsafe-eval'" not in site_csp.split("script-src", 1)[1].split(";", 1)[0]: bad.append("Caddyfile script-src lacks 'wasm-unsafe-eval'")
         if errs: bad.append(f"page errors {errs}")
         r2 = build(Path(d) / "x.html", POSHTIBAN_PORTAL_BASE="http://portal.poshtiban.example")
         if r2.returncode == 0: bad.append("an http:// portal address was accepted for production")

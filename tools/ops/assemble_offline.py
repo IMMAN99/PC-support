@@ -11,7 +11,7 @@ Output :  پیش‌نمایش_آفلاین.html          (generated — never ed
 
 Production (LA): POSHTIBAN_BUILD_MODE=production POSHTIBAN_PORTAL_BASE=https://portal.<domain> [POSHTIBAN_OUT=dist/site/index.html]
           The real site: the site's own title, the API on the same origin, the portal address, no script or stylesheet
-          from another site, photo text reading (CDN OCR) switched off. QA-1 (P-01, S-01): scripts and the six font
+          from another site, photo text reading (Tesseract) served from assets/vendor/. QA-1 (P-01, S-01): scripts and the six font
           weights are separate files next to index.html (assets/js/*.<hash>.js, assets/fonts/*.<hash>.woff2) so the
           first view needs only the HTML and later visits use the browser cache; the page has no inline script except
           the theme boot, which deploy/Caddyfile allows by its sha256 hash.
@@ -65,8 +65,10 @@ def emit(rel_dir, name, data: bytes) -> str:
 
 if PRODUCTION:
     import shutil
-    for stale in ("assets/js", "assets/fonts", "assets/img"):  # earlier builds' hashed files
+    for stale in ("assets/js", "assets/fonts", "assets/img", "assets/vendor"):  # earlier builds' files
         shutil.rmtree(os.path.join(OUT_DIR, stale), ignore_errors=True)
+    # AI-01: Tesseract (photo text reading) is served from our own site; copied unchanged, the version is in the folder name
+    shutil.copytree(os.path.join(ROOT, "assets/vendor"), os.path.join(OUT_DIR, "assets/vendor"))
     # P-01: one woff2 file per weight; the browser downloads only the weights the page shows. 400/700 are preloaded.
     faces, preload = [], []
     for block in re.findall(r"@font-face\{[^}]*\}", fonts_css):
