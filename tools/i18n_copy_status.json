@@ -936,6 +936,24 @@
     "ai.trying.skip": "approved"
   },
   "fa_changes": {
+    "ai.ocr.trying": {
+      "from": "مدل در دسترس نیست؛ تلاش برای خواندن متن تصویر...",
+      "to": "در حال خواندن متن عکس…",
+      "status": "approved",
+      "note": "Self-hosted OCR (owner's yes 2026-11-25 13:58). The old line said the model was unavailable, which is wrong when there is simply no key."
+    },
+    "ai.photo.nokey": {
+      "from": "بدون کلید هوش مصنوعی، سایت نمی‌تواند عکس را بخواند. متن دقیق خطا را بنویس تا راهنمای داخلی کمکت کند.",
+      "to": "بدون کلید هوش مصنوعی، سایت فقط متن انگلیسی عکس را می‌خواند و این بار نتوانست. متن دقیق خطا را بنویس تا راهنمای داخلی کمکت کند.",
+      "status": "approved",
+      "note": "Self-hosted OCR (owner's yes 2026-11-25 13:58). The site now reads English photo text itself; this shows only when that failed."
+    },
+    "ai.photo.noservice": {
+      "from": "سرویس هوش مصنوعی جواب قابل استفاده‌ای نداد و سایت خودش نمی‌تواند عکس را بخواند. متن دقیق خطا را بنویس تا راهنمای داخلی کمکت کند.",
+      "to": "سرویس هوش مصنوعی جواب قابل استفاده‌ای نداد و سایت هم نتوانست متن عکس را بخواند. متن دقیق خطا را بنویس تا راهنمای داخلی کمکت کند.",
+      "status": "approved",
+      "note": "Self-hosted OCR (owner's yes 2026-11-25 13:58)."
+    },
     "hero.title.line1": {
       "from": "عیب‌یاب هوشمند",
       "to": "عیب‌یاب هوشمند هر ساعت شبانه‌روز",

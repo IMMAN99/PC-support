@@ -13,7 +13,7 @@ Spec: docs/superpowers/specs/2026-11-01-w2-website-redesign-design.md (13 matrix
 3.1 focus ring and visibility with the F and V fixtures in tools/fixtures/focus_ring_fixtures.html, 12 failure injection, P points,
 evidence rules, Q sequences and coverage accounting, 13 functional probes).
 """
-import argparse, datetime, functools, http.server, io, json, math, os, re, subprocess, sys, tempfile, threading, time, urllib.parse
+import argparse, base64, datetime, functools, http.server, io, json, math, os, re, subprocess, sys, tempfile, threading, time, urllib.parse
 from pathlib import Path
 from PIL import Image, ImageChops
 from playwright.sync_api import sync_playwright
@@ -3650,12 +3650,9 @@ def drawer_side_ltr(page):
 def ai_tool_functions_unchanged(page):
     # tabs still switch their panels; FP-AI (guide answer) and FP-DRAWER (reply, Esc, focus) still pass
     tabs = {}
-    if page.evaluate("() => document.getElementById('aiTabVisionBtn').offsetParent === null"):   # AI-01: production hides the photo tab until a key is set
-        page.evaluate("() => { aiSessionKey.set('TEST-ONLY-NOT-A-REAL-KEY'); updateAiKeySettingsStatus(); }")
     for tab, panel in (("aiTabVisionBtn", "aiVisionDiagnosticCard"), ("aiTabStandardBtn", "standardSymptomsCard"), ("aiTabPromptBtn", "aiTextDiagnosticCard")):
         page.click(f"#{tab}")
         tabs[tab] = page.evaluate(f"() => document.getElementById('{tab}').getAttribute('aria-selected') === 'true' && __w2fp.shown('{panel}')")
-    page.evaluate("() => { aiSessionKey.set(''); updateAiKeySettingsStatus(); }")   # no real provider call below
     w = page.viewport_size["width"]
     ran_ai, ok_ai, d_ai = fp_ai(page, w)
     page.evaluate("scrollTo(0, 0)")
@@ -3688,28 +3685,41 @@ def drawer_focus_ring(ctx, theme, w):
         c.close()
 
 
+OCR_FIXTURE = ROOT / "tools/ai_eval/fixtures/bsod-memory-management.png"
+OCR_RUN = """async (b64) => { window.LOCAL_THINK_MS = 0; selectedVisionBase64 = b64; selectedVisionMimeType = 'image/png'; await runAiVisionDiagnosis();
+  const btn = document.getElementById('aiVisionSubmitBtn');
+  return { scripts: [...document.querySelectorAll('script[src*="tesseract"]')].map(s => s.src), report: document.getElementById('diagReportDesc').innerText,
+           title: document.getElementById('diagReportTitle').textContent, enabled: !btn.disabled,
+           spinnerHidden: document.getElementById('aiVisionSpinner').classList.contains('hidden') }; }"""
+
+
+def _ocr_b64():
+    return base64.b64encode(OCR_FIXTURE.read_bytes()).decode()
+
+
+def _outside(ctx, page, bucket, allow=()):
+    if ctx.target == "dev": allow += ("https://cdn.tailwindcss.com/", "https://fonts.googleapis.com/")   # the dev page's own links, answered by the test's stubs
+    page.on("request", lambda r: bucket.append(r.url) if not r.url.startswith((ctx.site.origin, "data:", "blob:") + tuple(allow)) else None)
+
+
 def ai_v1(ctx):
-    """AI-V1 (spec 14, task 20, --target prod): the vision OCR fallback can't load Tesseract in production (the site's CSP and the
-    production build's OCR switch-off). After an ordinary provider failure (HTTP 400, no safety signal) the failure is `technical`: the
-    existing OCR message shows, the safety message never does, and no request goes to cdn.jsdelivr.net."""
+    """AI-V1 (spec 14, task 20, --target prod): with a key and a provider failure (HTTP 400, no safety signal) the vision fallback runs OCR
+    from our own origin (assets/vendor/tesseract-7.0.0/), reads the test photo, shows the OCR result and never the safety message, and no
+    request goes to any other site (the provider call, answered by the test, aside)."""
     tid = "AI-V1"
     if ctx.target != "prod":
         return {"id": tid, "status": "n/a", "outcome": "not applicable", "failed_checks": [], "detail": "production target only (--target prod)"}
     c, page, health = ctx.page(1280, 800, "fa", "light", test_id=tid)
     try:
-        cdn = []
-        page.on("request", lambda r: cdn.append(r.url) if "jsdelivr" in r.url else None)
+        out = []
+        _outside(ctx, page, out, ("https://api.openai.com/",))
         page.route("https://api.openai.com/**", lambda r: r.fulfill(status=400, json={"error": {"message": "x", "type": "invalid_request_error"}}))
         ctx.load(page, "fa"); settle(page); lib(page)
-        page.evaluate("() => aiSessionKey.set('TEST-ONLY-NOT-A-REAL-KEY')")
-        r = page.evaluate("""async () => { window.LOCAL_THINK_MS = 0; let e = '';
-          try { await loadTesseractOcr(); } catch (x) { e = x.message; }
-          selectedVisionBase64 = 'c2FtcGxl'; selectedVisionMimeType = 'image/jpeg'; await runAiVisionDiagnosis();
-          return { ocr: e, scripts: document.querySelectorAll('script[src*="tesseract"], script[src*="jsdelivr"]').length,
-                   report: document.getElementById('diagReportDesc').innerText, title: document.getElementById('diagReportTitle').textContent }; }""")
-        checks = {"ocr_load_fails": _ck(r["ocr"] in ("OCR_DISABLED", "OCR_LIBRARY_LOAD_FAILED") and r["scripts"] == 0, f"{r['ocr']}; script tags {r['scripts']}"),
-                  "no_request_to_cdn": _ck(not cdn, f"{cdn}"),
-                  "plain_message_no_ocr": _ck("سایت خودش نمی‌تواند عکس را بخواند" in r["report"] and "OCR" not in r["report"] and "OCR" not in r["title"], r["report"][-160:]),   # AI-01: production says nothing about OCR
+        page.evaluate("() => { aiConfig.provider = 'openai'; aiSessionKey.set('TEST-ONLY-NOT-A-REAL-KEY'); }")
+        r = page.evaluate(OCR_RUN, _ocr_b64())
+        checks = {"ocr_loads_from_origin": _ck(len(r["scripts"]) == 1 and r["scripts"][0].startswith(ctx.site.origin + "/assets/vendor/tesseract-7.0.0/"), f"{r['scripts']}"),
+                  "ocr_result_shown": _ck("MEMORY_MANAGEMENT" in r["report"] and "نتیجهٔ جایگزین مبتنی بر OCR" in r["title"], r["title"] + " | " + r["report"][:160]),
+                  "no_request_outside_origin": _ck(not out, f"{out}"),
                   "never_safety": _ck("به دلایل ایمنی" not in r["report"] and "به دلایل ایمنی" not in r["title"], r["title"])}   # no health check: the test's own HTTP 400 is a console error by design
         return result(tid, checks)
     except Exception as e:
@@ -3719,26 +3729,18 @@ def ai_v1(ctx):
 
 
 def ai_ocr_entry(ctx):
-    """AI-01 (site-public-1): photo-text reading (CDN OCR) cannot work behind the production CSP, so production never offers it: the photo
-    tab is hidden until the visitor's own AI key is set (the image then goes to their provider), fa and en, and no request goes to
-    cdn.jsdelivr.net. The development page keeps the tab as it is."""
+    """AI-01 (site-public-1): the photo tab shows without an AI key on the development and the production page, fa and en, and no request
+    goes to another site (the photo text is read by Tesseract from our own folder)."""
     tid = "AI-OCR-ENTRY"
     c, page, health = ctx.page(1280, 800, "fa", "light", test_id=tid)
     try:
-        cdn, checks = [], {}
-        page.on("request", lambda r: cdn.append(r.url) if "jsdelivr" in r.url else None)
+        out, checks = [], {}
+        _outside(ctx, page, out)
         vis = "() => { const b = document.getElementById('aiTabVisionBtn'); return !!b && b.offsetParent !== null; }"
         for lang in ("fa", "en"):
             ctx.load(page, lang); settle(page); lib(page)
-            checks[f"tab_{lang}_no_key"] = _ck(page.evaluate(vis) == (ctx.target != "prod"), f"{ctx.target}: tab visible {page.evaluate(vis)}")
-        if ctx.target == "prod":
-            page.evaluate("() => { aiSessionKey.set('TEST-ONLY-NOT-A-REAL-KEY'); updateAiKeySettingsStatus(); }")
-            checks["tab_with_key"] = _ck(page.evaluate(vis), "visible once a key is set")
-            page.click("#aiTabVisionBtn")
-            page.evaluate("() => { aiSessionKey.set(''); updateAiKeySettingsStatus(); }")
-            checks["tab_hidden_again_and_text_tab_active"] = _ck(not page.evaluate(vis) and page.evaluate("() => document.getElementById('aiTabPromptBtn').getAttribute('aria-selected') === 'true'"), "key cleared on the photo tab")
-            checks["no_ocr_wording_in_page"] = _ck(page.evaluate("() => !/OCR/i.test(document.getElementById('aiVisionDiagnosticCard').innerText + document.getElementById('aiTabs').innerText)"), "no OCR text in the photo panel or tabs")
-        checks["no_request_to_cdn"] = _ck(not cdn, f"{cdn}")
+            checks[f"tab_{lang}_no_key"] = _ck(page.evaluate(vis), f"{ctx.target}: tab visible {page.evaluate(vis)}")
+        checks["no_request_outside_origin"] = _ck(not out, f"{out}")
         return result(tid, checks)
     except Exception as e:
         return {"id": tid, "status": "fail", "failed_checks": ["run"], "error": f"{type(e).__name__}: {e}"[:400]}
@@ -3746,8 +3748,42 @@ def ai_ocr_entry(ctx):
         c.close()
 
 
+def ai_ocr_read(ctx):
+    """AI-OCR-READ (both targets, 1280 px, fa, no key): the test photo is read on the page: the report holds MEMORY_MANAGEMENT under the OCR
+    title, the button is enabled again and the spinner hidden. A second check in the same page still has one tesseract script tag.
+    The folder blocked (404/abort): the visitor gets the new no-key wording, the button is enabled and the spinner hidden (Review Focus 3)."""
+    tid = "AI-OCR-READ"
+    c, page, health = ctx.page(1280, 800, "fa", "light", test_id=tid)
+    c2 = None
+    try:
+        out = []
+        _outside(ctx, page, out)
+        ctx.load(page, "fa"); settle(page); lib(page)
+        page.evaluate("() => { aiSessionKey.set(''); }")
+        b64 = _ocr_b64()
+        r1 = page.evaluate(OCR_RUN, b64)
+        r2 = page.evaluate(OCR_RUN, b64)
+        ok = lambda r: "MEMORY_MANAGEMENT" in r["report"] and "نتیجهٔ جایگزین مبتنی بر OCR" in r["title"] and r["enabled"] and r["spinnerHidden"]
+        checks = {"first_read": _ck(ok(r1), r1["title"] + " | " + r1["report"][:160]),
+                  "second_read_one_script": _ck(ok(r2) and len(r2["scripts"]) == 1, f"{r2['scripts']}"),
+                  "no_request_outside_origin": _ck(not out, f"{out}"),
+                  "health": health_check(health.finish())[0]}
+        c2, page2, _ = ctx.page(1280, 800, "fa", "light", test_id=tid + "-blocked")
+        page2.route("**/assets/vendor/**", lambda r: r.abort())
+        ctx.load(page2, "fa"); settle(page2); lib(page2)
+        r3 = page2.evaluate(OCR_RUN, b64)
+        checks["blocked_folder_nokey_text"] = _ck("بدون کلید هوش مصنوعی، سایت فقط متن انگلیسی عکس را می‌خواند" in r3["report"] and r3["enabled"] and r3["spinnerHidden"],
+                                                  r3["title"] + " | " + r3["report"][:200])
+        return result(tid, checks)
+    except Exception as e:
+        return {"id": tid, "status": "fail", "failed_checks": ["run"], "error": f"{type(e).__name__}: {e}"[:400]}
+    finally:
+        c.close()
+        if c2: c2.close()
+
+
 def run_ai(ctx):
-    return [ai_v1(ctx), ai_ocr_entry(ctx)] + [drawer_focus_ring(ctx, t, w) for t in ("light", "dark") for w in (375, 1440)] + [_hero_case(ctx, "drawer_side_follows_direction_rtl", drawer_side_rtl), _hero_case(ctx, "drawer_side_follows_direction_rtl_375", drawer_side_rtl, 375),
+    return [ai_v1(ctx), ai_ocr_entry(ctx), ai_ocr_read(ctx)] + [drawer_focus_ring(ctx, t, w) for t in ("light", "dark") for w in (375, 1440)] + [_hero_case(ctx, "drawer_side_follows_direction_rtl", drawer_side_rtl), _hero_case(ctx, "drawer_side_follows_direction_rtl_375", drawer_side_rtl, 375),
             _hero_case(ctx, "drawer_side_follows_direction_ltr", drawer_side_ltr), _hero_case(ctx, "drawer_side_follows_direction_ltr_375", drawer_side_ltr, 375),
             _hero_case(ctx, "ai_tool_functions_unchanged", ai_tool_functions_unchanged), _hero_case(ctx, "ai_tool_functions_unchanged_375", ai_tool_functions_unchanged, 375)]
 

@@ -169,6 +169,15 @@ async def check_page(browser, url):
           return { loaded: typeof tesseract.recognize === 'function', text };
         }""")
         assert online_ocr == {"loaded": True, "text": "MOCK_OCR"}, online_ocr
+        local_ocr = await page.evaluate("""async () => {
+          window.Tesseract = undefined;
+          let error = '';
+          try { await loadTesseractOcr(); } catch (e) { error = e.message; }
+          const src = (document.querySelector('script[src*="tesseract"]') || {}).src || '';
+          return { error, src, loaded: typeof (window.Tesseract || {}).recognize === 'function' };
+        }""")
+        assert local_ocr["src"].endswith("assets/vendor/tesseract-7.0.0/tesseract.min.js"), local_ocr
+        assert "jsdelivr" not in local_ocr["src"] and local_ocr["error"] == "" and local_ocr["loaded"], local_ocr
 
     assert not errors, errors
     await context.close()
