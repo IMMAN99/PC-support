@@ -48,7 +48,7 @@ describe("account: email, mobile, password", () => {
     assert.equal(notice.subject, "ایمیل حسابت عوض شد");
     assert.doesNotMatch(notice.body, /\d{6}/);
     const audit = await prisma.auditLog.findFirstOrThrow({ where: { action: "account.email_changed", actorId: t.user.id } });
-    assert.deepEqual(audit.details, { from: t.email, to: NEW_EMAIL });
+    assert.deepEqual(audit.details, { from: "t***@example.test", to: "n***@test.example" }); // masked by the audit_log trigger
     assert.doesNotMatch(JSON.stringify(audit.details), new RegExp(code));
   });
 
@@ -170,8 +170,9 @@ describe("account: email, mobile, password", () => {
     const ok = await post(t.agent, "/phone-number/verify", { phoneNumber: next, code, updatePhoneNumber: true });
     assert.equal(ok.status, 200, JSON.stringify(ok.body));
     assert.equal((await t.agent.get("/api/me")).body.phoneNumber, next);
-    const audit = await prisma.auditLog.findFirstOrThrow({ where: { action: "account.mobile_changed", actorId: t.user.id, details: { path: ["to"], equals: next } } });
-    assert.deepEqual(audit.details, { from: t.mobile, to: next });
+    const mask = (m: string) => `${m.slice(0, 4)}***${m.slice(-4)}`; // the audit_log trigger stores mobiles masked
+    const audit = await prisma.auditLog.findFirstOrThrow({ where: { action: "account.mobile_changed", actorId: t.user.id, details: { path: ["to"], equals: mask(next) } } });
+    assert.deepEqual(audit.details, { from: mask(t.mobile), to: mask(next) });
 
     // The customer gets a real code for their own number (send-otp is their sign-in); it must still not move the number.
     const c = await customerAgent(app);
@@ -187,8 +188,8 @@ describe("account: email, mobile, password", () => {
     assert.equal((await t.agent.get("/api/me")).body.phoneNumber, next);
     assert.equal((await prisma.user.findUniqueOrThrow({ where: { id: c.userId } })).phoneNumber, c.phone);
     const conflict = await prisma.auditLog.findFirstOrThrow({ where: { action: "account.mobile_conflict", actorId: t.user.id } });
-    assert.deepEqual(conflict.details, { phoneNumber: c.phone, ownerId: c.userId });
-    assert.equal(await prisma.auditLog.count({ where: { action: "account.mobile_changed", details: { path: ["to"], equals: c.phone } } }), 0);
+    assert.deepEqual(conflict.details, { phoneNumber: mask(c.phone), ownerId: c.userId });
+    assert.equal(await prisma.auditLog.count({ where: { action: "account.mobile_changed", actorId: t.user.id, details: { path: ["to"], equals: mask(c.phone) } } }), 0);
 
     // A wrong code for a taken number is still the plain wrong-code answer.
     assert.equal((await post(t.agent, "/phone-number/send-otp", { phoneNumber: c.phone })).status, 200);
