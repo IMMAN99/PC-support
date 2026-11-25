@@ -5,6 +5,7 @@ import { MemoryRouter, Route, Routes, useLocation } from "react-router";
 import { AdminRequests } from "../pages/AdminRequests";
 import { AdminApplications } from "../pages/AdminApplications";
 import { AdminAudit } from "../pages/AdminAudit";
+import { ONSITE_TOPICS, REMOTE_TOPICS } from "../fa";
 import { RequestDetail } from "../components/RequestDetail";
 import { SessionProvider } from "../session";
 
@@ -48,6 +49,17 @@ describe("S-1 admin requests", () => {
     await waitFor(() => expect(posts(REQ).at(-1)).toEqual({ status: "new", type: "remote", q: "09121234567", limit: 20 }));
     expect(screen.getByTestId("loc")).toHaveTextContent(/^\/admin\/requests\?status=new&type=remote$/);
     expect(sessionStorage.getItem("pp-search:requests")).toBe("09121234567");
+  });
+
+  it("the «نوع مشکل» filter lists all topics, sets ?topic= and is sent with the search", async () => {
+    mockFetch(() => json({ items: [req()], nextCursor: null, total: 1, mode: "all" }));
+    at(<AdminRequests />, "/admin/requests");
+    await screen.findByText("PC-ABC123");
+    const sel = screen.getByLabelText("نوع مشکل");
+    expect(within(sel).getAllByRole("option").map((o) => o.textContent)).toEqual(["همه", ...REMOTE_TOPICS, ...ONSITE_TOPICS]);
+    fireEvent.change(sel, { target: { value: ONSITE_TOPICS[0] } });
+    await waitFor(() => expect(posts(REQ).at(-1)).toEqual({ topic: ONSITE_TOPICS[0], limit: 20 }));
+    expect(screen.getByTestId("loc").textContent).toBe(`/admin/requests?${new URLSearchParams({ topic: ONSITE_TOPICS[0] })}`);
   });
 
   it("a shared filter link in a fresh session applies the filters and leaves the box empty", async () => {

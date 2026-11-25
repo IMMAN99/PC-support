@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router";
 import { api, faDate } from "../api";
-import { REQUEST_STATUS, REQUEST_TYPE, SAMPLE_LABEL } from "../fa";
+import { ONSITE_TOPICS, REMOTE_TOPICS, REQUEST_STATUS, REQUEST_TYPE, SAMPLE_LABEL } from "../fa";
 import { EmptyState, StatusBadge } from "../components/ui";
 import { Highlight } from "../search/Highlight";
 import { SearchBox } from "../search/SearchBox";
@@ -17,7 +17,8 @@ export function AdminRequests() {
   const url = useUrlFilters();
   const status = url.get("status");
   const type = url.get("type");
-  const s = useServerSearch<Row>("/api/admin/requests/search", { status, type }, "requests", 20);
+  const topic = url.get("topic");
+  const s = useServerSearch<Row>("/api/admin/requests/search", { status, type, topic }, "requests", 20);
   useExpiredSession(s.errorStatus);
   const hl = s.mode === "exact" ? s.words : []; // typo matches have no exact span to mark
   // The banner is the queue's, not the search's: counted from the plain list of new requests (up to 200), whatever q and the filters say.
@@ -38,6 +39,8 @@ export function AdminRequests() {
           <option value="">همه</option>{Object.entries(REQUEST_STATUS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
         <label className="field"><span>نوع</span><select value={type} onChange={(e) => url.set("type", e.target.value)}>
           <option value="">همه</option>{Object.entries(REQUEST_TYPE).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
+        <label className="field"><span>نوع مشکل</span><select value={topic} onChange={(e) => url.set("topic", e.target.value)}>
+          <option value="">همه</option>{[...REMOTE_TOPICS, ...ONSITE_TOPICS].map((t) => <option key={t}>{t}</option>)}</select></label>
       </div>
       <SearchBox value={s.query} onChange={s.setQuery} onClear={s.clear} state={s.state} limitError={s.limitError} total={s.total} mode={s.mode} onRetry={s.retry} errorMessage={s.errorMessage} />
       {s.state === "idle" && s.items.length === 0 && <EmptyState icon="inbox" title="موردی نیست." />}

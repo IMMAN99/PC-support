@@ -5,11 +5,13 @@ import type { INestApplication } from "@nestjs/common";
 import { eraseInactiveCustomers, eraseOldRequests } from "../src/retention/retention.js";
 import { searchKey } from "../src/search/normalize.js";
 import { adminWithTotp, approvedTechnician, createAdmin, createRequest, customerAgent, lastOutbox, makeApp, nextMobile, ORIGIN, PASSWORD,
-  prisma, resetAll, resetRequests, signUpTechnician, verifyContact, type Agent } from "./helpers.js";
+  prisma, REMOTE_REQUEST, resetAll, resetRequests, signUpTechnician, verifyContact, type Agent } from "./helpers.js";
 
 // Part S, spec §4: searchText is written only by database triggers. Each test drives one real write path and then checks
 // the column AND a raw LIKE (the way the search routes will read it).
 const DAY = 86_400_000;
+/** What the default test request adds after the customer fields: its category and description (searchText now holds both). */
+const BODY = searchKey(`${REMOTE_REQUEST.category} ${REMOTE_REQUEST.description}`);
 type Table = "user" | "service_request";
 
 /** Rows of `table` whose searchText contains the normalised `needle` (optionally only the row `id`). Literal LIKE, `!` as escape. */
@@ -33,10 +35,11 @@ async function expectUser(id: string) {
   return u;
 }
 async function expectRequest(id: string) {
-  const r = await prisma.serviceRequest.findUniqueOrThrow({ where: { id }, select: { code: true, customerName: true, customerPhone: true, customerId: true, personalDataErasedAt: true, searchText: true } });
+  const r = await prisma.serviceRequest.findUniqueOrThrow({ where: { id }, select: { code: true, category: true, description: true, assigneeId: true, customerName: true, customerPhone: true, customerId: true, personalDataErasedAt: true, searchText: true } });
   const username = r.customerId ? (await prisma.user.findUnique({ where: { id: r.customerId }, select: { username: true } }))?.username : null;
-  const want = r.personalDataErasedAt ? searchKey(r.code)
-    : searchKey(joinFields(r.code, r.customerName, r.customerPhone, digitsOf(r.customerPhone), username));
+  const tech = r.assigneeId ? (await prisma.user.findUnique({ where: { id: r.assigneeId }, select: { name: true } }))?.name : null;
+  const want = r.personalDataErasedAt ? searchKey(joinFields(r.code, r.category, tech))
+    : searchKey(joinFields(r.code, r.customerName, r.customerPhone, digitsOf(r.customerPhone), username, r.category, r.description, tech));
   assert.equal(r.searchText, want);
   return r;
 }
@@ -164,7 +167,7 @@ describe("searchText follows every write path (spec §4)", () => {
       const c = await customerAgent(app);
       await setUsername(c, "Cust_Name");
       const r = await createRequest(app, { name: "سارا احمدی" }, c);
-      assert.equal(await reqText(r.id), `${r.code.toLowerCase()} سارا احمدی ${c.phone} ${c.phone} cust_name`);
+      assert.equal(await reqText(r.id), `${r.code.toLowerCase()} سارا احمدی ${c.phone} ${c.phone} cust_name ${BODY}`);
       await expectRequest(r.id);
       for (const needle of [r.code, "سارا", "احمدی", c.phone, c.phone.slice(2, 9), "CUST_name"]) assert.equal(await found("service_request", needle, r.id), 1, needle);
     });
@@ -176,7 +179,7 @@ describe("searchText follows every write path (spec §4)", () => {
       assert.equal(await found("service_request", "سارا", r.id), 0);
       await prisma.serviceRequest.update({ where: { id: r.id }, data: { customerName: null } });
       const row = await expectRequest(r.id);
-      assert.equal(row.searchText, `${r.code.toLowerCase()} ${r.customerPhone} ${r.customerPhone}`);
+      assert.equal(row.searchText, `${r.code.toLowerCase()} ${r.customerPhone} ${r.customerPhone} ${BODY}`);
       assert.ok(!row.searchText.includes("  "));
     });
   });
@@ -207,7 +210,7 @@ describe("searchText follows every write path (spec §4)", () => {
       await setUsername(c, "karimi");
       const r = await createRequest(app, { name: "علی رضا", phone: "09121234567" }, c);
       const text = await reqText(r.id);
-      assert.equal(text, `${r.code.toLowerCase()} علی رضا ${c.phone} ${c.phone} karimi`);
+      assert.equal(text, `${r.code.toLowerCase()} علی رضا ${c.phone} ${c.phone} karimi ${BODY}`);
       for (const glued of ["رضا" + c.phone.slice(0, 4), c.phone + c.phone, c.phone + "karimi", r.code.toLowerCase() + "علی"]) assert.equal(await found("service_request", glued, r.id), 0, glued);
       assert.equal(await found("service_request", "رضا", r.id), 1);
       assert.equal(await found("service_request", c.phone.slice(0, 4), r.id), 1);
@@ -233,7 +236,7 @@ describe("searchText follows every write path (spec §4)", () => {
         assert.equal(await found("service_request", "new_name", r.id), 1);
         await expectRequest(r.id);
       }
-      assert.equal(await reqText(erased.id), erased.code.toLowerCase());
+      assert.equal(await reqText(erased.id), searchKey(`${erased.code} ${erased.category}`));
       assert.equal(await reqText(stranger.id), strangerBefore);
       await expectRequest(erased.id);
     });
@@ -311,7 +314,7 @@ describe("searchText follows every write path (spec §4)", () => {
       await close(r.id);
       assert.equal(await eraseOldRequests(), 1);
 
-      assert.equal(await reqText(r.id), r.code.toLowerCase());
+      assert.equal(await reqText(r.id), `${r.code.toLowerCase()} ${searchKey(r.category)}`);
       for (const v of [...Object.values(values), "سارا احمدی"]) assert.equal(await found("service_request", v), 0, `erased ${v}`);
       assert.equal(await found("service_request", r.code, r.id), 1);
       assert.equal(await found("service_request", r.code.slice(2, 6).toLowerCase(), r.id), 1);
@@ -319,7 +322,7 @@ describe("searchText follows every write path (spec §4)", () => {
       for (const v of Object.values(values)) assert.equal(await found("user", v, c.userId), 1, `user still ${v}`);
 
       await setUsername(c, "Changed_Name");
-      assert.equal(await reqText(r.id), r.code.toLowerCase());
+      assert.equal(await reqText(r.id), `${r.code.toLowerCase()} ${searchKey(r.category)}`);
       assert.equal(await found("service_request", "changed_name"), 0);
       await expectRequest(r.id);
     });
@@ -341,7 +344,7 @@ describe("searchText follows every write path (spec §4)", () => {
         assert.equal((await prisma.serviceRequest.findUniqueOrThrow({ where: { id: r.id } })).customerId, null);
         // request keeps its own stored name and mobile; nothing that belonged only to the account
         const kept = await reqText(r.id);
-        assert.equal(kept, `${r.code.toLowerCase()} سارا احمدی ${c.phone} ${c.phone}`);
+        assert.equal(kept, `${r.code.toLowerCase()} سارا احمدی ${c.phone} ${c.phone} ${BODY}`);
         await absent(r.id, kept, [values.name, values.email, values.username, values.displayUsername]);
         assert.equal(await found("service_request", "sara_k"), 0);
         assert.equal(await found("service_request", "سارا احمدی", r.id), 1);
@@ -351,7 +354,7 @@ describe("searchText follows every write path (spec §4)", () => {
         await close(r.id);
         assert.equal(await eraseOldRequests(), 1);
         const final = await reqText(r.id);
-        assert.equal(final, r.code.toLowerCase());
+        assert.equal(final, `${r.code.toLowerCase()} ${searchKey(r.category)}`);
         await absent(r.id, final, [...Object.values(values), "سارا احمدی"]);
         for (const v of [...Object.values(values), "سارا احمدی"]) assert.equal(await found("service_request", v), 0, `final ${v}`);
         assert.equal(await found("service_request", r.code, r.id), 1);
