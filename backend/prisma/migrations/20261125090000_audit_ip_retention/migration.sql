@@ -10,15 +10,33 @@ BEGIN
 END;
 $$ LANGUAGE plpgsql;
 
--- Emails and mobile numbers in details are stored masked: 0912***6789, +989***6789, a***@example.com.
--- Latin or Persian digits. Letters/digits next to a number block the match (ids are not numbers).
-CREATE FUNCTION audit_log_mask_contacts() RETURNS trigger AS $$
-DECLARE t text := NEW.details::text;
+-- Emails and mobile numbers in details are stored masked: first 4 characters + *** + last 4 for mobiles
+-- (0912***6789, +989***6789, 9891***6789; Latin or Persian digits), first character + ***@domain for emails.
+-- Only JSON string values are rewritten (never keys, numbers, booleans). Letters/digits next to a number block the match
+-- (ids are not numbers). Known gap: emails with non-ASCII domains are not masked.
+CREATE FUNCTION audit_mask_text(t text) RETURNS text AS $$
 BEGIN
   t := regexp_replace(t, '(?<![0-9a-zA-Z۰-۹])([0۰][9۹][0-9۰-۹]{2})[0-9۰-۹]{3}([0-9۰-۹]{4})(?![0-9a-zA-Z۰-۹])', '\1***\2', 'g');
-  t := regexp_replace(t, '(?<![0-9a-zA-Z۰-۹])(\+?[9۹][8۸][9۹])[0-9۰-۹]{5}([0-9۰-۹]{4})(?![0-9a-zA-Z۰-۹])', '\1***\2', 'g');
-  t := regexp_replace(t, '([A-Za-z0-9._%+-])[A-Za-z0-9._%+-]*@([A-Za-z0-9.-]+\.[A-Za-z]{2,})', '\1***@\2', 'g');
-  NEW.details := t::jsonb;
+  t := regexp_replace(t, '(?<![0-9a-zA-Z۰-۹])(\+[9۹][8۸][9۹])[0-9۰-۹]{5}([0-9۰-۹]{4})(?![0-9a-zA-Z۰-۹])', '\1***\2', 'g');
+  t := regexp_replace(t, '(?<![0-9a-zA-Z۰-۹])([9۹][8۸][9۹][0-9۰-۹])[0-9۰-۹]{4}([0-9۰-۹]{4})(?![0-9a-zA-Z۰-۹])', '\1***\2', 'g');
+  RETURN regexp_replace(t, '([A-Za-z0-9._%+-])[A-Za-z0-9._%+-]*@([A-Za-z0-9.-]+\.[A-Za-z]{2,})', '\1***@\2', 'g');
+END;
+$$ LANGUAGE plpgsql IMMUTABLE;
+
+CREATE FUNCTION audit_mask_json(j jsonb) RETURNS jsonb AS $$
+BEGIN
+  RETURN CASE jsonb_typeof(j)
+    WHEN 'string' THEN to_jsonb(audit_mask_text(j #>> '{}'))
+    WHEN 'object' THEN COALESCE((SELECT jsonb_object_agg(k, audit_mask_json(v)) FROM jsonb_each(j) AS e(k, v)), '{}'::jsonb)
+    WHEN 'array' THEN COALESCE((SELECT jsonb_agg(audit_mask_json(v) ORDER BY ord) FROM jsonb_array_elements(j) WITH ORDINALITY AS a(v, ord)), '[]'::jsonb)
+    ELSE j
+  END;
+END;
+$$ LANGUAGE plpgsql IMMUTABLE;
+
+CREATE FUNCTION audit_log_mask_contacts() RETURNS trigger AS $$
+BEGIN
+  NEW.details := audit_mask_json(NEW.details);
   RETURN NEW;
 END;
 $$ LANGUAGE plpgsql;

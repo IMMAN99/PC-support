@@ -28,7 +28,7 @@ describe("audit log retention: IP removal and contact masking", () => {
     assert.equal(d.from, "a***@example.com");
     assert.equal(d.to, "0912***6789");
     assert.equal(d.plus, "+989***6789");
-    assert.equal(d.bare, "989***6789");
+    assert.equal(d.bare, "9891***6789");
     assert.equal(d.fa, "۰۹۱۲***۶۷۸۹");
     assert.equal(d.nested.e, "x***@y.co");
     assert.deepEqual(d.list, ["0912***2222"]);
@@ -37,6 +37,22 @@ describe("audit log retention: IP removal and contact masking", () => {
     assert.equal(d.n, 3);
     assert.equal(row.action, "test.mask");
     assert.equal(row.target, "t-mask");
+  });
+
+  it("mask_json_number_untouched", async () => {
+    const row = await prisma.auditLog.create({ data: { action: "test.num", details: { n: 989123456789, m: 9123456789, ok: true, nil: null } } });
+    assert.deepEqual((await prisma.auditLog.findUniqueOrThrow({ where: { id: row.id } })).details, { n: 989123456789, m: 9123456789, ok: true, nil: null });
+  });
+
+  it("mask_after_escape", async () => {
+    const row = await prisma.auditLog.create({ data: { action: "test.esc", details: { a: "call\n09123456789", b: "a\t09123456789", c: "x\r+989123456789" } } });
+    assert.deepEqual((await prisma.auditLog.findUniqueOrThrow({ where: { id: row.id } })).details, { a: "call\n0912***6789", b: "a\t0912***6789", c: "x\r+989***6789" });
+  });
+
+  it("mask_in_array_and_keys_untouched", async () => {
+    const row = await prisma.auditLog.create({ data: { action: "test.arr", details: { list: ["x@y.co", { deep: ["09121112222"] }], "k@y.co": "v", empty: {}, none: [] } } });
+    assert.deepEqual((await prisma.auditLog.findUniqueOrThrow({ where: { id: row.id } })).details,
+      { list: ["x***@y.co", { deep: ["0912***2222"] }], "k@y.co": "v", empty: {}, none: [] });
   });
 
   it("mask_trigger_raw_sql", async () => {
