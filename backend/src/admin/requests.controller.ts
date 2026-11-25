@@ -5,6 +5,7 @@ import { normalizeUsername } from "../auth/username.js";
 import { AdminOnly } from "../auth/admin-only.decorator.js";
 import { config } from "../config.js";
 import { prisma } from "../prisma.js";
+import { TOPICS } from "../requests/topics.js";
 import { adminAssign, adminUnassign, move } from "../requests/moves.js";
 import { Prisma } from "../generated/prisma/client.js";
 import { searchPage } from "../search/engine.js";
@@ -28,11 +29,13 @@ async function withAssignees<R extends { assigneeId: string | null; status: stri
 @AdminOnly()
 export class AdminRequestsController {
   @Get("requests")
-  async list(@Query("status") status?: string, @Query("type") type?: string, @Query("customerUsername") customerUsername?: string) {
+  async list(@Query("status") status?: string, @Query("type") type?: string, @Query("customerUsername") customerUsername?: string, @Query("topic") topic?: string) {
     if (status && !STATUSES.includes(status as RequestStatus)) throw new BadRequestException("UNKNOWN_STATUS");
     if (type && type !== "remote" && type !== "onsite") throw new BadRequestException("UNKNOWN_TYPE");
+    if (topic && !TOPICS.includes(topic)) throw new BadRequestException("UNKNOWN_TOPIC");
     const rows = await prisma.serviceRequest.findMany({
       where: { ...(status ? { status: status as RequestStatus } : {}), ...(type ? { type: type as RequestType } : {}),
+        ...(topic ? { category: { contains: topic } } : {}), // in-person bookings join several services into one category
         // Usernames are stored normalized; an unknown one matches nothing.
         ...(customerUsername ? { customer: { is: { username: normalizeUsername(String(customerUsername)) } } } : {}) },
       orderBy: { createdAt: "desc" }, take: 200,
@@ -46,16 +49,18 @@ export class AdminRequestsController {
   @HttpCode(200)
   search(@Body() body: unknown) {
     return runSearch("requests", body, async ({ b, words, cursor }) => {
-      const { status, type } = b;
-      const where = [status ? Prisma.sql`r.status = ${status}::"RequestStatus"` : null, type ? Prisma.sql`r.type = ${type}::"RequestType"` : null]
+      const { status, type, topic } = b;
+      const where = [status ? Prisma.sql`r.status = ${status}::"RequestStatus"` : null, type ? Prisma.sql`r.type = ${type}::"RequestType"` : null,
+        topic ? Prisma.sql`position(${topic}::text in r.category) > 0` : null]
         .filter((x): x is Prisma.Sql => x !== null);
       const page = await searchPage(
         { from: Prisma.sql`service_request r`, text: Prisma.sql`r."searchText"`, createdAt: Prisma.sql`r."createdAt"`, id: Prisma.sql`r.id`, where },
-        words, cursor, (b.limit ?? 50) as number, { status: status ? String(status) : undefined, type: type ? String(type) : undefined });
+        words, cursor, (b.limit ?? 50) as number, { status: status ? String(status) : undefined, type: type ? String(type) : undefined, topic: topic ? String(topic) : undefined });
       const rows = await prisma.serviceRequest.findMany({ where: { id: { in: page.ids } }, select: ROW_SELECT });
       const items = await withAssignees(orderedByIds(page.ids, rows));
       return { mode: page.mode, results: items.length, response: { items, nextCursor: page.nextCursor, total: page.total, mode: page.mode } };
-    }, { validate: ({ status, type }) => {
+    }, { validate: ({ status, type, topic }) => {
+      if (topic != null && topic !== "" && (typeof topic !== "string" || !TOPICS.includes(topic))) throw new BadRequestException("UNKNOWN_TOPIC");
       if (status && !STATUSES.includes(status as RequestStatus)) throw new BadRequestException("UNKNOWN_STATUS");
       if (type && type !== "remote" && type !== "onsite") throw new BadRequestException("UNKNOWN_TYPE");
     } });
