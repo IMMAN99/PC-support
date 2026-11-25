@@ -50,6 +50,9 @@ jobs:
       - name: Preview server forwarding tests
         run: python -m unittest tools/ops/test_preview_server.py
 
+      - name: Backup script tests (14-day limit, off-site mirror)
+        run: python -m unittest tools/ops/test_backup.py
+
       - name: AI troubleshooter suites
         run: |
           python tools/test_ai_provider_contract.py

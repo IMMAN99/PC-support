@@ -124,18 +124,22 @@ the server (it can take a few minutes).
 ## 6. Backups and monitoring
 
 ```bash
-crontab -e     # add:  15 3 * * * /opt/poshtiban/app/deploy/backup.sh >> /var/log/poshtiban-backup.log 2>&1
-/opt/poshtiban/app/deploy/backup.sh            # run once now
+apt install -y rsync
+crontab -e     # add:  15 3 * * * POSHTIBAN_OFFSITE=backup@other-host:/srv/poshtiban/ /opt/poshtiban/app/deploy/backup.sh >> /var/log/poshtiban-backup.log 2>&1
+POSHTIBAN_OFFSITE=backup@other-host:/srv/poshtiban/ /opt/poshtiban/app/deploy/backup.sh   # run once now
 ```
 
-- Copy `/var/backups/poshtiban` to **another** machine or storage regularly.
-- On that other machine, delete copies older than 14 days too (the same rule as `deploy/backup.sh`). Old copies would
-  keep customers' names, phone numbers and addresses longer than the 12 months the website promises.
+- `POSHTIBAN_OFFSITE` sends the backups to **another** machine (a user `backup` there with an SSH key from root on this
+  server). The script mirrors the folder, so copies older than 14 days disappear there too: the privacy texts promise
+  backups are kept at most 14 days. Don't copy backups anywhere else by hand.
+- Check the log line ends with `off-site: mirrored to …`; if the copy fails the script exits with an error.
 - Test one restore with `deploy/restore.sh` into a new database (it never touches the live one).
 - Add a free external uptime check for `https://your-domain` and `https://your-domain/api/health`.
 
 ## 7. Before opening to the public (checklist)
 
+- [ ] Backups reach the other machine and old copies disappear there after 14 days (`POSHTIBAN_OFFSITE` set).
+- [ ] The lawyer checked the retention sentences of `policies/customer-privacy.fa.md` (IP 6 months, masking, backups 14 days, deleted accounts' open requests).
 - [ ] `systemctl status poshtiban-api` is running and the log shows no "Refusing to start".
 - [ ] A real SMS code reaches your own phone; a request from the website shows in the portal queue.
 - [ ] Signed in on the website, `https://portal.your-domain/customer` shows your requests (one sign-in).
