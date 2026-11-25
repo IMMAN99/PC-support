@@ -3,6 +3,7 @@ import { Session, type UserSession } from "@thallesp/nestjs-better-auth";
 import type { Request } from "express";
 import { writeAudit } from "../audit/audit.js";
 import { prisma } from "../prisma.js";
+import { cancelOpenRequestsOf } from "../retention/retention.js";
 import { CONTACT_METHODS, latinDigits, OPEN, TOOLS } from "../requests/rules.js";
 import { CustomerGuard } from "./customer.guard.js";
 
@@ -75,11 +76,12 @@ export class CustomerController {
   @Delete("me")
   @HttpCode(204)
   async remove(@Session() s: UserSession, @Req() req: Request) {
-    // profile, devices, sessions cascade; requests keep their data with customerId null
-    await prisma.$transaction([
-      prisma.user.delete({ where: { id: s.user.id } }),
-      prisma.auditLog.create({ data: { action: "customer.deleted", actorId: s.user.id, target: s.user.id, details: { by: "customer" }, ip: req.ip ?? null } }),
-    ]);
+    // profile, devices, sessions cascade; open requests are cancelled first; requests keep their data with customerId null
+    await prisma.$transaction(async (tx) => {
+      await cancelOpenRequestsOf(tx, s.user.id, "customer", new Date());
+      await tx.user.delete({ where: { id: s.user.id } });
+      await tx.auditLog.create({ data: { action: "customer.deleted", actorId: s.user.id, target: s.user.id, details: { by: "customer" }, ip: req.ip ?? null } });
+    });
   }
 
   @Post("devices")
