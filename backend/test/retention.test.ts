@@ -295,6 +295,33 @@ describe("retention: abandoned applications, deleted customers' open requests, e
     assert.equal((audit.details as any).by, "retention");
   });
 
+  it("inactive_customer_active_since_lookup_kept", async () => {
+    const c = await customerAgent(app);
+    const r = await mkRequest(c.userId, "new");
+    await prisma.customerProfile.upsert({ where: { userId: c.userId }, create: { userId: c.userId, lastActiveAt: ago(400) }, update: { lastActiveAt: ago(400) } });
+    const n = await eraseInactiveCustomers(new Date(), () => prisma.customerProfile.update({ where: { userId: c.userId }, data: { lastActiveAt: new Date() } }).then(() => undefined));
+    assert.equal(n, 0);
+    assert.ok(await prisma.user.findUnique({ where: { id: c.userId } }));
+    assert.equal((await prisma.serviceRequest.findUniqueOrThrow({ where: { id: r.id } })).status, "new");
+  });
+
+  it("inactive_customer_failure_skipped_rest_continue", async () => {
+    const bad = await customerAgent(app);
+    const good = await customerAgent(app);
+    await mkRequest(bad.userId, "new");
+    for (const u of [bad.userId, good.userId]) await prisma.customerProfile.upsert({ where: { userId: u }, create: { userId: u, lastActiveAt: ago(400) }, update: { lastActiveAt: ago(400) } });
+    await prisma.$executeRawUnsafe(`CREATE FUNCTION test_fail_cancel() RETURNS trigger AS $$ BEGIN IF NEW.action = 'request.cancelled' THEN RAISE EXCEPTION 'test failure'; END IF; RETURN NEW; END $$ LANGUAGE plpgsql`);
+    await prisma.$executeRawUnsafe(`CREATE TRIGGER test_fail_cancel BEFORE INSERT ON audit_log FOR EACH ROW EXECUTE FUNCTION test_fail_cancel()`);
+    try {
+      assert.equal(await eraseInactiveCustomers(), 1);
+      assert.ok(await prisma.user.findUnique({ where: { id: bad.userId } }));
+      assert.equal(await prisma.user.findUnique({ where: { id: good.userId } }), null);
+    } finally {
+      await prisma.$executeRawUnsafe(`DROP TRIGGER IF EXISTS test_fail_cancel ON audit_log`);
+      await prisma.$executeRawUnsafe(`DROP FUNCTION IF EXISTS test_fail_cancel()`);
+    }
+  });
+
   it("cancelled_then_erased_after_12_months", async () => {
     const c = await customerAgent(app);
     const r = await mkRequest(c.userId, "new");

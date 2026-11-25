@@ -114,19 +114,24 @@ export async function eraseOldRequests(now = new Date()): Promise<number> {
  * Part B: a customer account with no activity (sign-in or request) for 12 months is deleted.
  * Profile, devices and sessions cascade; requests keep their own retention (eraseOldRequests) with customerId set to null.
  */
-export async function eraseInactiveCustomers(now = new Date()): Promise<number> {
+export async function eraseInactiveCustomers(now = new Date(), afterLookup?: () => Promise<void>): Promise<number> {
   const before = new Date(now.getTime() - config.customerRetentionDays * 86_400_000);
   const due = await prisma.user.findMany({ where: { role: "customer", customerProfile: { lastActiveAt: { lte: before } } }, select: { id: true } });
+  await afterLookup?.(); // test hook: simulates activity between lookup and delete
   let erased = 0;
   for (const { id } of due) {
     try {
-      await prisma.$transaction(async (tx) => {
+      const gone = await prisma.$transaction(async (tx) => {
+        // lock the profile row and re-check: a customer active since the lookup is kept
+        const still = await tx.$queryRaw<{ userId: string }[]>`SELECT "userId" FROM "customer_profile" WHERE "userId" = ${id} AND "lastActiveAt" <= ${before} FOR UPDATE`;
+        if (still.length === 0) return false;
         await cancelOpenRequestsOf(tx, id, "retention", now);
         await tx.user.delete({ where: { id } });
         await tx.auditLog.create({ data: { action: "customer.deleted", target: id, details: { by: "retention" } } });
+        return true;
       });
-      erased++;
-    } catch { /* e.g. the customer deleted themselves meanwhile; the rest still go */ }
+      if (gone) erased++;
+    } catch (e) { console.error(`Retention: customer ${id} not deleted:`, e instanceof Error ? e.message : "error"); } // the rest still go
   }
   return erased;
 }
