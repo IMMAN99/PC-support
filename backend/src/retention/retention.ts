@@ -79,3 +79,12 @@ export async function eraseInactiveCustomers(now = new Date()): Promise<number> 
   }
   return erased;
 }
+
+/**
+ * The IP of an audit row is cleared 6 months after the row was written; the row stays.
+ * The audit_log trigger accepts exactly this update (ip: value -> NULL, nothing else).
+ */
+export async function eraseOldAuditIps(now = new Date()): Promise<number> {
+  const before = new Date(now.getTime() - config.auditIpRetentionDays * 86_400_000);
+  return prisma.$executeRaw`UPDATE "audit_log" SET ip = NULL WHERE ip IS NOT NULL AND "createdAt" <= ${before}`;
+}

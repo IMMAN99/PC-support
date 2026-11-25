@@ -49,7 +49,7 @@ describe("technician onboarding", () => {
     assert.equal((await agent.get("/api/applications/me")).body.contact.phoneNumberVerified, false);
     const user = await prisma.user.findUniqueOrThrow({ where: { email: "t2b@example.test" } });
     const audit = await prisma.auditLog.findFirstOrThrow({ where: { action: "account.mobile_conflict", actorId: user.id } });
-    assert.deepEqual(audit.details, { phoneNumber: c.phone, ownerId: c.userId });
+    assert.deepEqual(audit.details, { phoneNumber: `${c.phone.slice(0, 4)}***${c.phone.slice(-4)}`, ownerId: c.userId }); // masked by the audit_log trigger
   });
 
   it("phone OTP: wrong code refused; phone password login and reset are disabled; signed-in verify needs updatePhoneNumber", async () => {
