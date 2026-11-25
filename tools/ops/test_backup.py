@@ -40,13 +40,20 @@ class BackupScript(unittest.TestCase):
         self.assertEqual([n.split("-")[0] for n in names], ["db", "docs"])
 
     def test_offsite_mirror_prunes(self):
-        off = self.tmp / "offsite"; off.mkdir()
+        base = self.tmp / "offsite"; base.mkdir(); off = base / "poshtiban-backups"; off.mkdir()
+        keep = base / "authorized_keys"; keep.write_text("k")          # anything beside the subfolder is never touched
         self.old_file(self.dest); self.old_file(off)
-        r = self.run_script(POSHTIBAN_OFFSITE=f"{off}/")
+        r = self.run_script(POSHTIBAN_OFFSITE=str(base))
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertEqual(sorted(p.name for p in off.iterdir()), sorted(p.name for p in self.dest.iterdir()))
         self.assertNotIn("db-old.dump", [p.name for p in off.iterdir()])
         self.assertEqual(len(list(off.iterdir())), 2)
+        self.assertTrue(keep.exists())
+
+    def test_keep_days_octal_looking(self):
+        r = self.run_script(POSHTIBAN_KEEP_DAYS="015")
+        self.assertNotEqual(r.returncode, 0)
+        self.assertEqual(self.run_script(POSHTIBAN_KEEP_DAYS="09").returncode, 0)
 
     def test_offsite_failure_exits_nonzero(self):
         r = self.run_script(POSHTIBAN_OFFSITE="/nonexistent/dir/deeper/")

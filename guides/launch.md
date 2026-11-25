@@ -130,8 +130,9 @@ POSHTIBAN_OFFSITE=backup@other-host:/srv/poshtiban/ /opt/poshtiban/app/deploy/ba
 ```
 
 - `POSHTIBAN_OFFSITE` sends the backups to **another** machine (a user `backup` there with an SSH key from root on this
-  server). The script mirrors the folder, so copies older than 14 days disappear there too: the privacy texts promise
-  backups are kept at most 14 days. Don't copy backups anywhere else by hand.
+  server, and `rsync` installed there too). The script mirrors the folder into `<destination>/poshtiban-backups/` and
+  touches nothing else there, so copies older than 14 days disappear there too: the privacy texts promise backups are
+  kept at most 14 days. Don't copy backups anywhere else by hand.
 - Check the log line ends with `off-site: mirrored to …`; if the copy fails the script exits with an error.
 - Test one restore with `deploy/restore.sh` into a new database (it never touches the live one).
 - Add a free external uptime check for `https://your-domain` and `https://your-domain/api/health`.
