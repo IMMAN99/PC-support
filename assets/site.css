@@ -765,6 +765,7 @@ html.dark [aria-invalid="true"] { border-color: #fb7185 !important; }
 /* R-01 (QA 2026-10-28): on narrow headers the status pill shows the count and a small «آنلاین» on one line, not only a dot */
 .pp-badge-short { flex-direction: row; align-items: baseline; gap: 2px; line-height: 1.2; }
 .pp-badge-short small { font-size: 11px; font-weight: 600; opacity: .85; }
+.pp-hdr .pp-badge-short small { opacity: 1; }   /* header phase 1: no badge box now, so the faded word fell under 4.5:1 on the page */
 @media (max-width: 900px) { .pp-badge-short { display: inline-flex; } }
 
 /* ---------- QA-3 (G-01): legal dialog, consent banner, footer legal links ---------- */
@@ -872,7 +873,7 @@ html.dark .pp-calc output[data-state="error"] { color: #FDA29B; }
 @media (max-width: 374px) { html[lang="en"] .pp-hdr-bar { gap: 4px; } html[lang="en"] .pp-menu-btn { margin-inline-start: 4px; } }
 /* the EN button costs ~52 px; keep the signed-in bar unclipped from 901 to 1180 px (audit:L-01, audit:N-04) */
 @media (min-width: 901px) and (max-width: 1260px) { .pp-logo { font-size: 17px; } .pp-hdr-cta { padding: 10px 12px; } }
-@media (min-width: 1101px) and (max-width: 1260px) { .pp-hdr-bar { gap: 10px; } #loginBtn .pp-hdr-label { max-width: 8em; } }
+@media (min-width: 1101px) and (max-width: 1260px) { .pp-hdr-bar { gap: 10px; } #loginBtn .pp-hdr-label { max-width: 7em; } }
 @media (min-width: 901px) and (max-width: 1100px) { .pp-logo { font-size: 16px; } .pp-logo svg { display: none; } .pp-hdr-cta { padding: 10px; } }
 
 /* T23: the page font's ss01 feature draws 0-9 as Persian shapes; the English page keeps its Latin digits (fa is untouched) */
