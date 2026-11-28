@@ -170,6 +170,9 @@
     }
     root.setAttribute('lang', lang);
     root.setAttribute('dir', lang === 'en' ? 'ltr' : 'rtl');
+    // the button names the language it switches to (owner 2026-11-28): EN on the Persian page, FA on the English page
+    var to = lang === 'en' ? 'fa' : 'en';
+    buttons().forEach(function (b) { b.textContent = to.toUpperCase(); b.setAttribute('lang', to); b.setAttribute('aria-label', to === 'fa' ? 'فارسی' : 'English'); });
     var og = d.querySelector('meta[property="og:locale"]');
     if (og) og.setAttribute('content', OG[lang]);
     try { keepAnchor(anchor); } catch (_) { /* scrolling is cosmetic */ }

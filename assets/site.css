@@ -17,7 +17,7 @@
   --online: #1FA463; --online-tile: #E3F4EA; --online-tile-dot: #15804C;
   --glow-a: rgba(255,107,44,.12); --glow-b: rgba(37,99,235,.16); --hero-top: #FFFFFF; --hero-bot: #F5F8FC; --hl: #C2410C;   /* V3 hero: orange and blue glow, top/bottom of the hero wash; --hl = accent word (the brand orange is 2.84:1 on white, so light uses the darker --accent value) */
   --card-r: 28px; --card-shadow: 0 10px 30px -22px var(--shadow); --band-bg: #13213C;   /* V3 phase 2: one card radius and shadow (today's .pp-card), navy band (today's .pp-cta-navy) */
-  --hdr-h: 67px; --glass-a: .2; --pill-a: .8; --glass: rgba(255,255,255,var(--glass-a)); --pill: rgba(255,255,255,var(--pill-a)); --glass-solid: #FFFFFF;   /* V3 header: height incl. the 3 px progress line; see-through level of the bar (.2 = owner target); --pill-a = level of the backing behind every text item, raised in .05 steps until header text keeps 4.5:1 over the whole page */
+  --hdr-h: 67px; --glass-a: .85; --pill-a: .8; --glass: rgba(255,255,255,var(--glass-a)); --pill: rgba(255,255,255,var(--pill-a)); --glass-solid: #FFFFFF;   /* V3 header: height incl. the 3 px progress line; see-through level of the bar (.85 light, .75 dark since header phase 1, owner 2026-11-28; raised in .05 steps until the status text kept 4.5:1: the text lost its pill backings, so the bar itself is the backing; it keeps 4.5:1 over the whole page, like the pills did); --pill-a = level of the backing behind every text item, raised in .05 steps until header text keeps 4.5:1 over the whole page */
 }
 html.dark {
   color-scheme: dark;
@@ -31,7 +31,7 @@ html.dark {
   --online: #3DDC97; --online-tile: #10342A; --online-tile-dot: #3DDC97;
   --glow-a: rgba(255,107,44,.26); --glow-b: rgba(59,130,246,.34); --hero-top: #15284D; --hero-bot: #0F1B31; --hl: #FF6B2C;
   --band-bg: #1C2D50;
-  --glass-a: .2; --pill-a: .7; --glass: rgba(15,27,49,var(--glass-a)); --pill: rgba(15,27,49,var(--pill-a)); --glass-solid: #0F1B31;
+  --glass-a: .75; --pill-a: .7; --glass: rgba(15,27,49,var(--glass-a)); --pill: rgba(15,27,49,var(--pill-a)); --glass-solid: #0F1B31;
 }
 
 body.pp-body { background: var(--bg); color: var(--ink); }
@@ -116,7 +116,7 @@ html[dir="ltr"] .pp-progress { transform-origin: left; }
   .pp-badge { padding: 0 6px; gap: 4px; }   /* R-01: room for «۱ آنلاین» on one line at 901px */
   .pp-hdr-link { min-width: 44px; justify-content: center; }
 }
-@media (min-width: 1101px) and (max-width: 1180px) {   /* V3 pills are wider: the long «وضعیت در دسترس نیست» plus a long signed-in name overflowed the bar by 35 px at 1101 */
+@media (min-width: 1101px) and (max-width: 1220px) {   /* header phase 1: up to 1220 px (the full status text did not fit at 1181-1212 once «ورود» stopped shrinking). V3 pills are wider: the long «وضعیت در دسترس نیست» plus a long signed-in name overflowed the bar by 35 px at 1101 */
   #shopHoursStatusText { display: none !important; }
   .pp-badge-short { display: inline-flex !important; }
   .pp-badge { padding: 0 6px; gap: 4px; }
@@ -693,7 +693,7 @@ a.pp-hdr-link { text-decoration: none; }
 .pp-login-menu a.pp-login-sub { margin-top: 4px; border-top: 1px solid var(--frame-line); border-radius: 0 0 10px 10px; font-size: 13px; font-weight: 600; color: var(--frame-ink); }
 .pp-login-menu a.pp-login-sub:hover { color: #FFFFFF; }
 /* a signed-in customer's name in the header button: it takes the room the bar has left and is cut with an ellipsis, so a long name never widens the bar */
-.pp-login { flex: 0 1 auto; min-width: 44px; }
+.pp-login { flex: none; min-width: 44px; }   /* header phase 1: never squeezed (the status text gives way instead; a long name has its own ellipsis) */
 #loginBtn .pp-hdr-label { max-width: 11em; overflow: hidden; text-overflow: ellipsis; }
 @media (min-width: 1101px) { #loginBtn { min-width: 0; max-width: 100%; justify-content: center; } }
 .pp-menu-name { padding: 12px 4px 4px; color: var(--frame-ink); font-size: 14px; font-weight: 600; overflow-wrap: anywhere; }
@@ -765,6 +765,7 @@ html.dark [aria-invalid="true"] { border-color: #fb7185 !important; }
 /* R-01 (QA 2026-10-28): on narrow headers the status pill shows the count and a small «آنلاین» on one line, not only a dot */
 .pp-badge-short { flex-direction: row; align-items: baseline; gap: 2px; line-height: 1.2; }
 .pp-badge-short small { font-size: 11px; font-weight: 600; opacity: .85; }
+.pp-hdr .pp-badge-short small { opacity: 1; }   /* header phase 1: no badge box now, so the faded word fell under 4.5:1 on the page */
 @media (max-width: 900px) { .pp-badge-short { display: inline-flex; } }
 
 /* ---------- QA-3 (G-01): legal dialog, consent banner, footer legal links ---------- */
@@ -872,15 +873,16 @@ html.dark .pp-calc output[data-state="error"] { color: #FDA29B; }
 @media (max-width: 374px) { html[lang="en"] .pp-hdr-bar { gap: 4px; } html[lang="en"] .pp-menu-btn { margin-inline-start: 4px; } }
 /* the EN button costs ~52 px; keep the signed-in bar unclipped from 901 to 1180 px (audit:L-01, audit:N-04) */
 @media (min-width: 901px) and (max-width: 1260px) { .pp-logo { font-size: 17px; } .pp-hdr-cta { padding: 10px 12px; } }
-@media (min-width: 1101px) and (max-width: 1260px) { .pp-hdr-bar { gap: 10px; } #loginBtn .pp-hdr-label { max-width: 8em; } }
+@media (min-width: 1101px) and (max-width: 1260px) { .pp-hdr-bar { gap: 10px; } #loginBtn .pp-hdr-label { max-width: 7em; } }
 @media (min-width: 901px) and (max-width: 1100px) { .pp-logo { font-size: 16px; } .pp-logo svg { display: none; } .pp-hdr-cta { padding: 10px; } }
 
 /* T23: the page font's ss01 feature draws 0-9 as Persian shapes; the English page keeps its Latin digits (fa is untouched) */
 html[lang="en"], html[lang="en"] body { font-feature-settings: normal; }
 /* T23: English «Sign in» (icon + 43 px text + padding = 79 px) was squeezed to 52 px and cut to «Si…» by the full bar; it keeps its width from 1181 px (a long signed-in name still gets the ellipsis) */
 @media (min-width: 1181px) { html[lang="en"] .pp-login { min-width: 80px; } }
+/* header phase 1: with «Sign in» never squeezed, the English bar was 29 px short of a full «No status»; these pay for it */
+@media (min-width: 1181px) { html[lang="en"] .pp-hdr-cta { padding: 10px 12px; } html[lang="en"] .pp-hdr #loginBtn { padding: 0 10px; } html[lang="en"] .pp-logo { font-size: 17px; } }
 @media (min-width: 1101px) and (max-width: 1180px) { html[lang="en"] #loginBtn .pp-hdr-label { display: none; } }   /* no room for the word here: icon only, like 901-1100 px (it has an aria-label) */
-@media (min-width: 1261px) { html[lang="en"] .pp-hdr-bar { gap: 14px; } }   /* pays for those 28 px: the bar was 12 px over without it */
 
 /* W2 5.7: English first paint. While the dictionary loads the content is hidden; the page and header colours stay. */
 html.i18n-pending body > * { visibility: hidden; }
@@ -914,7 +916,7 @@ html[dir="ltr"] [data-arrow] { transform: scaleX(-1); }
 
 /* ---------- V3 phase 1: fixed glass header ----------
    data-hdr="top" (scrollY <= 40): no background, the hero shows through. data-hdr="glass": see-through with blur (--glass-a is
-   the share of colour kept, .2; text sits on pill backings --pill). Hover, keyboard focus and an
+   the share of colour kept: .85 light, .75 dark since header phase 1; only real buttons keep a --pill backing). Hover, keyboard focus and an
    open phone menu make the bar solid. Without backdrop-filter, with reduced transparency or on html.no-blur it is solid too. */
 html { scroll-padding-top: var(--hdr-h); }
 @media (max-width: 900px) { :root { --hdr-h: 63px; } }
@@ -944,15 +946,17 @@ html.dark .pp-hdr .pp-menu-btn { background: var(--frame2); }
 .pp-hdr .pp-menu-foot, .pp-hdr .pp-menu-name { color: var(--muted); }
 .pp-hdr .pp-theme-text { color: var(--ink); border-color: var(--outline); }
 /* pill navigation, backings and the grouped control (spec 7.1) */
-.pp-hdr .pp-logo { background: var(--pill); border-radius: 999px; padding: 0 14px; }
-.pp-hdr .pp-nav { background: var(--pill); border-radius: 999px; padding: 2px; gap: 2px; box-shadow: inset 0 0 0 1px var(--line); }
+/* header phase 1 (owner 2026-11-28): only real buttons keep a box; the logo, the link group, the status and the icon group are bare */
+.pp-hdr .pp-nav { gap: 2px; }
 .pp-hdr .pp-nav a { border: 0; border-radius: 999px; padding: 0 14px; }
 .pp-hdr .pp-nav a:hover { background: var(--blue2); }
 .pp-hdr .pp-nav a[aria-current="true"] { background: var(--blue); }
 html.dark .pp-hdr .pp-nav a:hover { background: var(--frame2); }
 html.dark .pp-hdr .pp-nav a[aria-current="true"] { background: var(--frame-line); }
-.pp-hdr .pp-badge, html.dark .pp-hdr .pp-badge { background: var(--pill); }
-.pp-hdr-group { display: inline-flex; align-items: center; padding: 1px; border-radius: 999px; background: var(--pill); border: 1px solid var(--outline); flex: none; }
+.pp-hdr .pp-badge, html.dark .pp-hdr .pp-badge { background: transparent; border-color: transparent; padding: 0 4px; flex: 0 1 auto; min-width: 0; }
+/* a short bar gives up status text («…», full text in the tooltip) before it squeezes «ورود» */
+#shopHoursStatusText { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.pp-hdr-group { display: inline-flex; align-items: center; flex: none; }
 .pp-hdr-group .pp-hdr-link, .pp-hdr-group .pp-iconbtn, .pp-hdr-group .pp-langbtn { min-width: 44px; min-height: 44px; border: 0; border-radius: 999px; padding: 0; justify-content: center; }
 .pp-hdr-group .pp-langbtn { display: inline-flex; align-items: center; }
 .pp-hdr-group .pp-hdr-label { display: none; }
@@ -962,19 +966,17 @@ html.dark .pp-hdr-group .pp-hdr-link:hover { background: var(--frame2); }
 @media (max-width: 900px) {
   .pp-hdr-group { display: contents; }
   .pp-hdr #langToggleBtn { background: var(--pill); }
-  .pp-hdr .pp-logo { padding: 0 6px; }
   .pp-hdr-bar { padding-inline: 8px; gap: 5px; }
   .pp-hdr .pp-menu-btn { margin-inline-start: 3px; }   /* gap 5 + 3 = the 8 px the burger keeps from its neighbour */
 }
-@media (max-width: 374px) { .pp-hdr .pp-logo { padding: 0 2px; } }
 @media (max-width: 359px) { .pp-hdr #langToggleBtn { display: none; } }
-@media (min-width: 901px) and (max-width: 1180px) { .pp-hdr .pp-nav a { padding: 0 9px; font-size: 13px; } .pp-hdr .pp-logo { padding: 0 8px; } }
-@media (min-width: 901px) and (max-width: 1000px) { .pp-hdr .pp-nav a { padding: 0 5px; } .pp-hdr-bar { gap: 6px; } .pp-hdr .pp-logo { padding: 0; } }
-@media (min-width: 1181px) { .pp-hdr .pp-nav a { padding: 0 10px; } .pp-hdr .pp-logo { padding: 0 10px; } }
+@media (min-width: 901px) and (max-width: 1180px) { .pp-hdr .pp-nav a { padding: 0 9px; font-size: 13px; } }
+@media (min-width: 901px) and (max-width: 1000px) { .pp-hdr .pp-nav a { padding: 0 5px; } .pp-hdr-bar { gap: 6px; } }
+@media (min-width: 1181px) { .pp-hdr .pp-nav a { padding: 0 10px; } }
 @media (min-width: 1261px) { .pp-hdr .pp-hdr-bar { gap: 12px; } }
 /* English words are longer: tighter pills */
-@media (min-width: 901px) { html[lang="en"] .pp-hdr .pp-nav a { padding: 0 6px; } html[lang="en"] .pp-hdr .pp-logo { padding: 0 6px; } }
-@media (min-width: 901px) and (max-width: 1180px) { html[lang="en"] .pp-hdr .pp-nav a { padding: 0 4px; font-size: 12.5px; } html[lang="en"] .pp-hdr .pp-logo { padding: 0; } html[lang="en"] .pp-hdr-bar { gap: 6px; } }
+@media (min-width: 901px) { html[lang="en"] .pp-hdr .pp-nav a { padding: 0 6px; } }
+@media (min-width: 901px) and (max-width: 1180px) { html[lang="en"] .pp-hdr .pp-nav a { padding: 0 4px; font-size: 12.5px; } html[lang="en"] .pp-hdr-bar { gap: 6px; } }
 @media (min-width: 1181px) { html[lang="en"] .pp-hdr-bar { gap: 8px; } }
 /* the in-flow language notice sits under the fixed bar */
 .pp-i18n-notice { position: relative; z-index: 1; margin-top: var(--hdr-h); margin-bottom: calc(-1 * var(--hdr-h)); }   /* it clears the fixed header itself, so the hero (which clears it too) moves up under it: no doubled gap */
@@ -1126,7 +1128,7 @@ html.pp-drawer-open #toastBox { bottom: calc(112px + env(safe-area-inset-bottom,
 @media (min-width: 1024px) { .pp-hdr-guide { display: inline-flex; } }
 /* the entry's 44 px: the smallest spacing trims that keep the bar inside its width and «ورود» no more clipped than before (see the task 2 report table) */
 @media (min-width: 1024px) and (max-width: 1099.98px) { html:not([lang="en"]) .pp-hdr .pp-nav a { padding: 0 8px; } }
-@media (min-width: 1181px) { html:not([lang="en"]) .pp-hdr .pp-nav a { padding: 0 8px; } html:not([lang="en"]) .pp-hdr .pp-logo { padding: 0 6px; } html[lang="en"] .pp-hdr .pp-nav a { padding: 0 4px; } html[lang="en"] .pp-hdr .pp-logo { padding: 0; } }
+@media (min-width: 1181px) { html:not([lang="en"]) .pp-hdr .pp-nav a { padding: 0 8px; } html[lang="en"] .pp-hdr .pp-nav a { padding: 0 4px; } }
 @media (min-width: 1181px) and (max-width: 1260.98px) { html .pp-hdr .pp-hdr-bar { gap: 6px; } html[lang="en"] .pp-hdr .pp-nav a { padding: 0 3px; } }
 @media (min-width: 1261px) { html:not([lang="en"]) .pp-hdr .pp-hdr-bar { gap: 8px; } }
 /* the page footer leaves room for the floating launcher (from 1420 px), so it never covers the copyright line */
