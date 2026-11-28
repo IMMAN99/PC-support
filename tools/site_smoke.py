@@ -6968,14 +6968,15 @@ def v3_check_foot_404(ctx):
     return result("V3-FOOT-404", checks)
 
 
-HDR_P1_JS = r"""(st) => { const t = document.getElementById('shopHoursStatusText');
+HDR_P1_JS = r"""(st) => { const lw = document.getElementById('loginWrap'); if (lw) lw.hidden = false;   // the portal link is off in the test build; re-shown on every call (renderPortalLinks may hide it again)
+  const t = document.getElementById('shopHoursStatusText');
   t.textContent = { online: T('presence.short.online', { n: fmtNum(12) }), offline: T('presence.short.offline'), unknown: T('presence.short.unknown') }[st];
   const bar = document.querySelector('.pp-hdr-bar'), lab = document.querySelector('#loginBtn .pp-hdr-label');
   const labShown = !!lab && getComputedStyle(lab).display !== 'none' && lab.offsetParent !== null;
   const boxed = sel => { const e = document.querySelector(sel); if (!e) return null; const c = getComputedStyle(e);
     return !/rgba\(0, 0, 0, 0\)|transparent/.test(c.backgroundColor) || (parseFloat(c.borderTopWidth) > 0 && !/rgba\(0, 0, 0, 0\)|transparent/.test(c.borderTopColor)) || c.boxShadow !== 'none'; };
   const L = document.getElementById('langToggleBtn'), M = document.getElementById('mobileLangBtn');
-  return { over: bar.scrollWidth - bar.clientWidth, label: labShown ? lab.scrollWidth - lab.clientWidth : null, status: t.offsetParent ? t.scrollWidth - t.clientWidth : null,
+  return { over: bar.scrollWidth - bar.clientWidth, label: labShown ? lab.scrollWidth - lab.clientWidth : null, word: labShown ? lab.textContent.trim() : null, status: t.offsetParent ? t.scrollWidth - t.clientWidth : null,
            bare: [boxed('#mainHeader .pp-logo'), boxed('#mainHeader .pp-nav'), boxed('#liveWorkStatusBadge'), boxed('#mainHeader .pp-hdr-group')],
            kept: [boxed('#loginBtn'), boxed('#remoteRequestHeaderCta')], lang: [L.textContent, L.lang, L.getAttribute('aria-label'), M.textContent, M.lang, M.getAttribute('aria-label')] }; }"""
 
@@ -6989,13 +6990,14 @@ def v3_check_header_p1(ctx):
         for lang in ("fa", "en"):
             c, page = v3_page(ctx, theme, lang, 1440, 600)
             try:
-                page.evaluate("() => { const l = document.getElementById('loginWrap'); if (l) l.hidden = false; }")   # the portal link is off in the test build
                 want = ["FA", "fa", "فارسی"] * 2 if lang == "en" else ["EN", "en", "English"] * 2
                 for w in (901, 1024, 1101, 1180, 1181, 1220, 1221, 1280, 1440, 1920):
                     page.set_viewport_size({"width": w, "height": 600}); page.wait_for_timeout(60)
                     for st in ("unknown", "online", "offline"):
                         r = page.evaluate(HDR_P1_JS, st)
-                        ok = (r["over"] <= 0 and (r["label"] is None or r["label"] <= 0) and (r["status"] is None or r["status"] <= 0)
+                        word_shown = w >= (1181 if lang == "en" else 1101)   # below these widths «ورود» is icon only by design
+                        label_ok = (r["word"] == ("Sign in" if lang == "en" else "ورود") and r["label"] <= 0) if word_shown else r["label"] is None
+                        ok = (r["over"] <= 0 and label_ok and (r["status"] is None or r["status"] <= 0)
                               and not any(r["bare"]) and all(r["kept"]) and r["lang"] == want)
                         if not ok:
                             checks[f"{theme}-{lang}-{w}-{st}"] = ("fail", f"{r}")
