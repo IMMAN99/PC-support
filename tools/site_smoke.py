@@ -6562,7 +6562,8 @@ def v3_check_group(ctx):
           return {sameParent: tr.parentElement === g && lg.parentElement === g && th.parentElement === g, border: parseFloat(cs.borderTopWidth) + (cs.boxShadow !== 'none' ? 1 : 0), borderStyle: cs.borderTopStyle,
                   radius: parseFloat(cs.borderTopLeftRadius), boxes: [box(tr), box(lg), box(th)], order: before(tr, lg) && before(lg, th), around: before(badge, g) && before(g, login) && before(login, cta),
                   label: tr.getAttribute('aria-label')}; }""")
-        ok = not r.get("missing") and r["sameParent"] and r["border"] > 0 and r["radius"] >= 20 and all(w >= 44 and h >= 44 for w, h in r["boxes"]) and r["order"] and r["around"] and r["label"]
+        ok = not r.get("missing") and r["sameParent"] and r["border"] == 0 and all(   # header phase 1 (owner 2026-11-28): the group has no box
+                 w >= 44 and h >= 44 for w, h in r["boxes"]) and r["order"] and r["around"] and r["label"]
         checks["structure"] = ("pass" if ok else "fail", f"{r}")
         page.click("#mainHeader .pp-hdr-group [data-onclick='openTrackingModal()']"); page.wait_for_timeout(300)
         shown = page.evaluate("!document.getElementById('trackingModal').classList.contains('hidden')")
@@ -6967,9 +6968,46 @@ def v3_check_foot_404(ctx):
     return result("V3-FOOT-404", checks)
 
 
+HDR_P1_JS = r"""(st) => { const t = document.getElementById('shopHoursStatusText');
+  t.textContent = { online: T('presence.short.online', { n: fmtNum(12) }), offline: T('presence.short.offline'), unknown: T('presence.short.unknown') }[st];
+  const bar = document.querySelector('.pp-hdr-bar'), lab = document.querySelector('#loginBtn .pp-hdr-label');
+  const labShown = !!lab && getComputedStyle(lab).display !== 'none' && lab.offsetParent !== null;
+  const boxed = sel => { const e = document.querySelector(sel); if (!e) return null; const c = getComputedStyle(e);
+    return !/rgba\(0, 0, 0, 0\)|transparent/.test(c.backgroundColor) || (parseFloat(c.borderTopWidth) > 0 && !/rgba\(0, 0, 0, 0\)|transparent/.test(c.borderTopColor)) || c.boxShadow !== 'none'; };
+  const L = document.getElementById('langToggleBtn'), M = document.getElementById('mobileLangBtn');
+  return { over: bar.scrollWidth - bar.clientWidth, label: labShown ? lab.scrollWidth - lab.clientWidth : null, status: t.offsetParent ? t.scrollWidth - t.clientWidth : null,
+           bare: [boxed('#mainHeader .pp-logo'), boxed('#mainHeader .pp-nav'), boxed('#liveWorkStatusBadge'), boxed('#mainHeader .pp-hdr-group')],
+           kept: [boxed('#loginBtn'), boxed('#remoteRequestHeaderCta')], lang: [L.textContent, L.lang, L.getAttribute('aria-label'), M.textContent, M.lang, M.getAttribute('aria-label')] }; }"""
+
+
+def v3_check_header_p1(ctx):
+    """Header phase 1 (owner 2026-11-28): the language button names the language it switches to (EN on fa, FA on en); «ورود» is never
+    clipped where its word is shown and the full status text fits (no state, online, offline); the logo, link group, status and icon group
+    have no box, sign-in and the remote button keep theirs. fa and en, light and dark, 901-1920 px."""
+    checks = {}
+    for theme in ("light", "dark"):
+        for lang in ("fa", "en"):
+            c, page = v3_page(ctx, theme, lang, 1440, 600)
+            try:
+                page.evaluate("() => { const l = document.getElementById('loginWrap'); if (l) l.hidden = false; }")   # the portal link is off in the test build
+                want = ["FA", "fa", "فارسی"] * 2 if lang == "en" else ["EN", "en", "English"] * 2
+                for w in (901, 1024, 1101, 1180, 1181, 1220, 1221, 1280, 1440, 1920):
+                    page.set_viewport_size({"width": w, "height": 600}); page.wait_for_timeout(60)
+                    for st in ("unknown", "online", "offline"):
+                        r = page.evaluate(HDR_P1_JS, st)
+                        ok = (r["over"] <= 0 and (r["label"] is None or r["label"] <= 0) and (r["status"] is None or r["status"] <= 0)
+                              and not any(r["bare"]) and all(r["kept"]) and r["lang"] == want)
+                        if not ok:
+                            checks[f"{theme}-{lang}-{w}-{st}"] = ("fail", f"{r}")
+            finally:
+                c.close()
+    checks["all"] = ("pass" if not checks else "fail", f"{len(checks)} failing combinations" if checks else "120 combinations")
+    return result("HDR-P1", checks)
+
+
 def run_v3shell(ctx):
     out = []
-    for f in (v3_check_plans, v3_check_nav, v3_check_group, v3_check_height, v3_check_fixed, v3_check_states, v3_check_noblur, v3_check_menu, v3_check_notice_gap, v3_check_anchor, v3_check_contrast,
+    for f in (v3_check_header_p1, v3_check_plans, v3_check_nav, v3_check_group, v3_check_height, v3_check_fixed, v3_check_states, v3_check_noblur, v3_check_menu, v3_check_notice_gap, v3_check_anchor, v3_check_contrast,
               v3_check_hero_fold, v3_check_hero_cols, v3_check_hero_wrap, v3_check_hero_chips, v3_check_hero_en, v3_check_hero_theme, v3_check_hero_motion, v3_check_hero_text,
               v3_check_foot_band, v3_check_foot_blocks, v3_check_foot_word, v3_check_foot_theme, v3_check_foot_404):
         try:
