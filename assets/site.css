@@ -394,7 +394,7 @@ html.dark .pp-cta-navy { background: #1C2D50; }
 .pp-remote-art svg { display: block; width: min(100%, 420px); height: auto; max-height: 30vh; margin-inline: auto; }
 #remoteSteps { scroll-margin-top: 61px; }   /* + html scroll-padding-top (fixed header, 67 px) = the 128 px it had before */
 /* focus-scroll keeps the focused step and its 4 px ring clear of the bottom edge */
-#remoteSteps .pp-step:focus-visible { scroll-margin-bottom: 24px; }
+#remoteSteps .pp-step:focus-visible { scroll-margin-bottom: 24px; outline-offset: 4px; }   /* ring sits clear of the current step's orange frame */
 #remote-support .pp-card { border-radius: 24px; box-shadow: none; border: 1px solid var(--edge); }   /* no focusable card here, so no ring is overridden */
 @media (max-width: 700px) { .pp-remote-intro { padding: 32px 18px 0; } }
 @media (max-width: 900px) {
