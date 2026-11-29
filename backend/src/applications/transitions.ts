@@ -35,14 +35,14 @@ export interface MoveExtra {
 }
 
 /** Not approved any more: their open work returns to the queue (same move + event + audit as an admin unassign) and their sessions end. */
-async function releaseHeldWork(tx: Prisma.TransactionClient, userId: string, adminId: string | null, to: string) {
+export async function releaseHeldWork(tx: Prisma.TransactionClient, userId: string, adminId: string | null, to: string, who = "technician") {
   const held = await tx.serviceRequest.findMany({ where: { assigneeId: userId, status: { in: ["assigned", "in_progress", "waiting_customer"] } } });
   for (const r of held) {
     const res = await tx.serviceRequest.updateMany({ where: { id: r.id, status: r.status, assigneeId: userId },
       data: { status: "new", assigneeId: null, claimedAt: null, waitingSince: null } });
     if (res.count !== 1) continue; // moved by someone else meanwhile
-    await tx.requestEvent.create({ data: { requestId: r.id, actorId: adminId, fromStatus: r.status, toStatus: "new", note: `technician ${to}; returned to queue` } });
-    await tx.auditLog.create({ data: { action: "request.unassigned", actorId: adminId, target: r.id, details: { from: r.status, to: "new", reason: `technician_${to}` } } });
+    await tx.requestEvent.create({ data: { requestId: r.id, actorId: adminId, fromStatus: r.status, toStatus: "new", note: `${who} ${to}; returned to queue` } });
+    await tx.auditLog.create({ data: { action: "request.unassigned", actorId: adminId, target: r.id, details: { from: r.status, to: "new", reason: `${who}_${to}` } } });
   }
   await tx.session.deleteMany({ where: { userId } });
 }

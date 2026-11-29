@@ -93,3 +93,14 @@ describe("admin request page", () => {
     expect(screen.getByRole("link", { name: /بازگشت/ })).toHaveAttribute("href", "/admin/requests");
   });
 });
+
+describe("admin work queue 403", () => {
+  it("shows an error, not the technician apply flow", async () => {
+    serve(ME);
+    const base = globalThis.fetch as unknown as (u: string, i?: RequestInit) => Promise<Response>;
+    globalThis.fetch = vi.fn(async (u: string, i?: RequestInit) => String(u).endsWith("/api/queue") ? new Response(JSON.stringify({ error: "x" }), { status: 403 }) : base(u, i)) as unknown as typeof fetch;
+    show("/admin/work");
+    expect(await screen.findByRole("alert")).toBeInTheDocument();
+    expect(screen.queryByText(/apply/i)).toBeNull();
+  });
+});

@@ -76,7 +76,8 @@ export function QueueBoard({ base }: { base: "/technician" | "/admin/work" }) {
     const t = setInterval(() => { if (!document.hidden) void load(); }, 15_000);
     return () => clearInterval(t);
   }, [load]);
-  if (blocked) return <Navigate to="/apply" replace />;
+  if (blocked) return base === "/technician" ? <Navigate to="/apply" replace />
+    : <main><h1>{title}</h1><ErrorNote error={new ApiError(403, "FORBIDDEN", null)} /></main>;
   if (!q) return loadError
     ? <main><h1>{title}</h1><ErrorCard error={loadError} onRetry={() => { setLoadError(null); void load(); }} /></main>
     : <main><h1>{title}</h1><Skeleton /></main>;

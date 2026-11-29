@@ -192,4 +192,27 @@ describe("admins do technician work (phase 2)", () => {
     assert.equal(bad.status, 409);
     assert.match(JSON.stringify(bad.body), /NOT_AN_APPROVED_TECHNICIAN/);
   });
+  it("removing an admin who holds a request returns it to the queue", async () => {
+    const { agent: h } = await adminWithTotp(app, "holder@example.test");
+    const hid = (await prisma.user.findUniqueOrThrow({ where: { email: "holder@example.test" } })).id;
+    const r = await createRequest(app);
+    assert.equal((await post(h, `/api/queue/${r.id}/claim`)).body.status, "assigned");
+    assert.equal((await admin.delete(`/api/admin/admins/${hid}`).set("Origin", ORIGIN)).status, 204);
+    const row = await prisma.serviceRequest.findUniqueOrThrow({ where: { id: r.id } });
+    assert.equal(row.status, "new");
+    assert.equal(row.assigneeId, null);
+    assert.ok(await prisma.requestEvent.findFirst({ where: { requestId: r.id, toStatus: "new", actorId: adminId } }));
+    assert.ok(await prisma.auditLog.findFirst({ where: { target: r.id, action: "request.unassigned", actorId: adminId } }));
+    assert.equal(await prisma.session.count({ where: { userId: hid } }), 0);
+    await prisma.serviceRequest.deleteMany();
+  });
+
+  it("admin with two-step and NULL banned is listed as assignable", async () => {
+    const { agent: n } = await adminWithTotp(app, "nullban@example.test");
+    void n;
+    await prisma.$executeRaw`UPDATE "user" SET banned = NULL WHERE email = 'nullban@example.test'`;
+    const nid = (await prisma.user.findUniqueOrThrow({ where: { email: "nullban@example.test" } })).id;
+    const list = (await admin.get("/api/admin/technicians")).body as { id: string }[];
+    assert.ok(list.some((x) => x.id === nid));
+  });
 });

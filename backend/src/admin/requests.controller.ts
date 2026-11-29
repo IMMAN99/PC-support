@@ -71,7 +71,7 @@ export class AdminRequestsController {
   async technicians() {
     const approved = await prisma.technicianApplication.findMany({ where: { status: "approved" }, select: { userId: true } });
     const users = await prisma.user.findMany({ select: { id: true, name: true, isSenior: true, role: true },
-      where: { OR: [{ id: { in: approved.map((a) => a.userId) } }, { role: "admin", twoFactorEnabled: true, banned: { not: true } }] } });
+      where: { OR: [{ id: { in: approved.map((a) => a.userId) } }, { role: "admin", twoFactorEnabled: true, OR: [{ banned: false }, { banned: null }] }] } });
     const busy = await prisma.serviceRequest.findMany({ where: { status: { in: ["assigned", "in_progress", "waiting_customer"] } }, select: { assigneeId: true } });
     return users.map(({ role, ...u }) => ({ ...u, isSenior: role === "admin" ? true : u.isSenior, busy: busy.some((b) => b.assigneeId === u.id) }));
   }
