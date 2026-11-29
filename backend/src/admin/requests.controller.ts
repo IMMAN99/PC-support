@@ -66,13 +66,14 @@ export class AdminRequestsController {
     } });
   }
 
-  /** Approved technicians for the assign menu, with whether they are free (one active request each). */
+  /** Approved technicians and admins with two-step (always senior) for the assign menu, with whether they are free (one active request each). */
   @Get("technicians")
   async technicians() {
     const approved = await prisma.technicianApplication.findMany({ where: { status: "approved" }, select: { userId: true } });
-    const users = await prisma.user.findMany({ where: { id: { in: approved.map((a) => a.userId) } }, select: { id: true, name: true, isSenior: true } });
+    const users = await prisma.user.findMany({ select: { id: true, name: true, isSenior: true, role: true },
+      where: { OR: [{ id: { in: approved.map((a) => a.userId) } }, { role: "admin", twoFactorEnabled: true, OR: [{ banned: false }, { banned: null }] }] } });
     const busy = await prisma.serviceRequest.findMany({ where: { status: { in: ["assigned", "in_progress", "waiting_customer"] } }, select: { assigneeId: true } });
-    return users.map((u) => ({ ...u, busy: busy.some((b) => b.assigneeId === u.id) }));
+    return users.map(({ role, ...u }) => ({ ...u, isSenior: role === "admin" ? true : u.isSenior, busy: busy.some((b) => b.assigneeId === u.id) }));
   }
 
   @Post("requests/:id/assign")

@@ -3,6 +3,7 @@ import type { Request } from "express";
 import { AdminOnly } from "../auth/admin-only.decorator.js";
 import { writeAudit } from "../audit/audit.js";
 import { prisma } from "../prisma.js";
+import { releaseHeldWork } from "../applications/transitions.js";
 import { createAdmin } from "../cli/create-admin.js";
 import { Prisma } from "../generated/prisma/client.js";
 import { searchPage } from "../search/engine.js";
@@ -72,10 +73,10 @@ export class AdminPeopleController {
     if (!target || target.role !== "admin" || target.banned) throw new NotFoundException();
     const active = await prisma.user.count({ where: { role: "admin", OR: [{ banned: false }, { banned: null }] } });
     if (active <= 1) throw new ConflictException("LAST_ADMIN");
-    await prisma.$transaction([
-      prisma.user.update({ where: { id: userId }, data: { banned: true, banReason: "Admin rights removed" } }),
-      prisma.session.deleteMany({ where: { userId } }),
-    ]);
+    await prisma.$transaction(async (tx) => {
+      await tx.user.update({ where: { id: userId }, data: { banned: true, banReason: "Admin rights removed" } });
+      await releaseHeldWork(tx, userId, req.session.user.id, "removed", "admin"); // returns held requests to the queue, ends sessions
+    });
     await writeAudit({ action: "admin.removed", actorId: req.session.user.id, target: userId });
   }
 }

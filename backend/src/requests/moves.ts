@@ -62,8 +62,9 @@ export async function adminAssign(id: string, technicianId: string, adminId: str
   if (r.status !== "new" && r.status !== "escalated") throw new ConflictException("NOT_ASSIGNABLE");
   const tech = await prisma.user.findUnique({ where: { id: technicianId } });
   const app = await prisma.technicianApplication.findUnique({ where: { userId: technicianId } });
-  if (!tech || tech.role !== "technician" || app?.status !== "approved") throw new ConflictException("NOT_AN_APPROVED_TECHNICIAN");
-  if (r.status === "escalated" && !tech.isSenior) throw new ConflictException("SENIORS_ONLY");
+  const okTarget = tech?.role === "admin" ? !!tech.twoFactorEnabled && !tech.banned : tech?.role === "technician" && app?.status === "approved";
+  if (!tech || !okTarget) throw new ConflictException("NOT_AN_APPROVED_TECHNICIAN");
+  if (r.status === "escalated" && !tech.isSenior && tech.role !== "admin") throw new ConflictException("SENIORS_ONLY");
   return apply(id, r.status, { assigneeId: null }, { assigneeId: technicianId, claimedAt: new Date(), waitingSince: null },
     adminId, "assigned", `assigned by admin`, "request.assigned");
 }
@@ -93,6 +94,8 @@ const text = (v: unknown, max: number) => (typeof v === "string" && v.trim() ? v
 export async function move(id: string, to: RequestStatus, actor: RequestActor, input: MoveInput) {
   const r = await load(id);
   if (actor.kind === "technician" && r.assigneeId !== actor.id) throw new ForbiddenException("NOT_YOUR_REQUEST");
+  // Technician-only moves on a request that is not the admin's own: same refusal a technician gets.
+  if (actor.kind === "admin" && !REQUEST_MOVES.some((m) => m.to === to && m.by.includes("admin"))) throw new ForbiddenException("NOT_YOUR_REQUEST");
   const rule = REQUEST_MOVES.find((m) => m.to === to && m.from.includes(r.status) && m.by.includes(actor.kind));
   if (!rule) throw new ConflictException(`MOVE_NOT_ALLOWED:${r.status}->${to}`);
 

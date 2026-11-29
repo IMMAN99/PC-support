@@ -9,7 +9,8 @@ import { Forgot, Reset } from "./pages/Password";
 import { Verify } from "./pages/Verify";
 import { Apply } from "./pages/Apply";
 import { PolicyPage } from "./pages/Policy";
-import { TechnicianHome } from "./pages/TechnicianHome";
+import { Availability, TechnicianHome } from "./pages/TechnicianHome";
+import { AdminWork } from "./pages/AdminWork";
 import { AdminTotp } from "./pages/AdminTotp";
 import { AdminApplications } from "./pages/AdminApplications";
 import { AdminHome } from "./pages/AdminHome";
@@ -40,13 +41,13 @@ function Require({ role, children, totp = true }: { role: "admin" | "technician"
 }
 
 export const ADMIN_LINKS: [string, string, boolean?][] = [
-  ["/admin", "نمای کلی", true], ["/admin/requests", "درخواست‌های مشتری"], ["/admin/applications", "درخواست‌های همکاری"], ["/admin/admins", "مدیرها"],
+  ["/admin", "نمای کلی", true], ["/admin/requests", "درخواست‌های مشتری"], ["/admin/work", "کار فنی"], ["/admin/applications", "درخواست‌های همکاری"], ["/admin/admins", "مدیرها"],
   ["/admin/audit", "گزارش فعالیت"], ["/admin/outbox", "پیام‌های آزمایشی"],
   ["/admin/change-requests", "درخواست‌های اصلاح"], ["/admin/leave", "مرخصی‌ها"], ["/admin/account", "اطلاعات من"],
 ];
 /** Phone menu groups for admins (DES-33): paths from ADMIN_LINKS, grouped as work / people / system. */
 const ADMIN_GROUPS: [string, string[]][] = [
-  ["کار", ["/admin", "/admin/requests", "/admin/applications", "/admin/change-requests", "/admin/leave"]],
+  ["کار", ["/admin", "/admin/requests", "/admin/work", "/admin/applications", "/admin/change-requests", "/admin/leave"]],
   ["افراد", ["/admin/admins", "/admin/account"]],
   ["سیستم", ["/admin/audit", "/admin/outbox"]],
 ];
@@ -62,7 +63,7 @@ const ROUTE_TITLES: [string, string][] = [
   ["/verify", "تأیید ایمیل و موبایل"], ["/apply", "درخواست همکاری"], ["/technician", "صف درخواست‌ها"], ["/technician/requests/:id", "درخواست"],
   ["/technician/leave", "مرخصی"], ["/technician/account", "اطلاعات من"], ["/admin/totp", "ورود دومرحله‌ای"], ["/admin", "نمای کلی"], ["/admin/applications", "درخواست‌های همکاری"],
   ["/admin/applications/:id", "بررسی درخواست همکاری"], ["/admin/admins", "مدیرها"], ["/admin/audit", "گزارش فعالیت"], ["/admin/outbox", "پیام‌های آزمایشی"],
-  ["/admin/requests", "درخواست‌های مشتری"], ["/admin/requests/:id", "درخواست مشتری"], ["/admin/change-requests", "درخواست‌های اصلاح"],
+  ["/admin/requests", "درخواست‌های مشتری"], ["/admin/requests/:id", "درخواست مشتری"], ["/admin/work", "کار فنی"], ["/admin/change-requests", "درخواست‌های اصلاح"],
   ["/admin/change-requests/:id", "بررسی درخواست اصلاح"], ["/admin/leave", "مرخصی‌ها"], ["/admin/account", "اطلاعات من"], ["/customer/signin", "ورود مشتری"],
   ["/customer", "درخواست‌ها"], ["/customer/new", "درخواست جدید"], ["/customer/requests/:code", "پیگیری درخواست"], ["/customer/info", "اطلاعات من"],
 ];
@@ -149,6 +150,7 @@ export function TopBar() {
       <div className="right">
         {me && <OnlinePill />}
         {customer && <Link to="/customer/new" className="btn btn-primary hdr-cta">درخواست جدید</Link>}
+        {admin && <Availability compact />}
         <ThemeToggle />
         {me && <button type="button" className={`btn-ghost${menu ? " desk" : ""}`} onClick={() => void out()}>خروج</button>}
         {menu && <button type="button" ref={menuBtn} className="menu-btn" aria-label="منو" aria-expanded={open} aria-controls="adminMenu" onClick={() => setOpen((o) => !o)}>
@@ -213,6 +215,7 @@ export function App() {
         <Route path="/admin/outbox" element={<Require role="admin"><AdminOutbox /></Require>} />
         <Route path="/admin/requests" element={<Require role="admin"><AdminRequests /></Require>} />
         <Route path="/admin/requests/:id" element={<Require role="admin"><RequestDetail role="admin" /></Require>} />
+        <Route path="/admin/work" element={<Require role="admin"><AdminWork /></Require>} />
         <Route path="/admin/change-requests" element={<Require role="admin"><AdminChangeRequests /></Require>} />
         <Route path="/admin/change-requests/:id" element={<Require role="admin"><AdminChangeRequest /></Require>} />
         <Route path="/admin/leave" element={<Require role="admin"><AdminLeave /></Require>} />

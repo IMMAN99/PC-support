@@ -12,7 +12,7 @@ interface Queue { isSenior: boolean; waiting: Summary[]; escalated: Summary[]; m
   appointments: { id: string; code: string; appointmentKind: string; appointmentAt: string }[] }
 
 /** A-06/A-22: available/away switch; while available, a heartbeat every 30 s keeps the site badge counting this technician. */
-function Availability() {
+export function Availability({ compact = false }: { compact?: boolean }) {
   const [available, setAvailable] = useState<boolean | null>(null);
   const [leaveUntil, setLeaveUntil] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);
@@ -34,6 +34,12 @@ function Availability() {
     return () => clearTimeout(t);
   }, [leaveUntil, loadMe]);
   if (available === null && !failed) return null;
+  if (compact) return (
+    <span aria-live="polite">
+      <button type="button" role="switch" className="switch" aria-checked={!!available} disabled={!!leaveUntil} onClick={() => void send(!available)}><span className="sw-label">در دسترس هستم</span></button>
+      <span className="sr-only">{leaveUntil ? "در مرخصی هستی." : failed ? "ارتباط با سرور برقرار نشد." : available ? "روی سایت آنلاین شمرده می‌شوی." : "روی سایت شمرده نمی‌شوی."}</span>
+    </span>
+  );
   return (
     <section className="switch-card" data-on={!!available} aria-live="polite">
       <div>
@@ -49,7 +55,12 @@ function Availability() {
 
 const minutes = (iso: string) => Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 60000));
 
-export function TechnicianHome() {
+export const TechnicianHome = () => <QueueBoard base="/technician" />;
+
+/** The queue body, shared by the technician home and the admin «کار فنی» page; `base` picks where request links go. */
+export function QueueBoard({ base }: { base: "/technician" | "/admin/work" }) {
+  const reqBase = base === "/technician" ? "/technician/requests" : "/admin/requests";
+  const title = base === "/technician" ? "صف درخواست‌ها" : "کار فنی";
   const navigate = useNavigate();
   const [q, setQ] = useState<Queue | null>(null);
   const [blocked, setBlocked] = useState(false);
@@ -60,30 +71,32 @@ export function TechnicianHome() {
   const { box, filtered, words } = useLocalSearch(shown, (r) => [r.code, REQUEST_TYPE[r.type], r.category, r.description, r.escalationNote, r.os, r.tool && REQUEST_TOOL[r.tool],
     r.isSample && SAMPLE_LABEL].filter(Boolean).join(" "));
   const load = useCallback(() => api<Queue>("/api/queue").then((x) => { setQ(x); setLoadError(null); }).catch((e) => { if (e instanceof ApiError && e.status === 403) setBlocked(true); else setLoadError(e); }), []);
+  useEffect(() => { void load(); }, [load]);
   useEffect(() => {
-    void load();
+    if (blocked) return; // refused: stop asking every 15 s
     const t = setInterval(() => { if (!document.hidden) void load(); }, 15_000);
     return () => clearInterval(t);
-  }, [load]);
-  if (blocked) return <Navigate to="/apply" replace />;
+  }, [load, blocked]);
+  if (blocked) return base === "/technician" ? <Navigate to="/apply" replace />
+    : <main><h1>{title}</h1><ErrorNote error={new ApiError(403, "FORBIDDEN", null)} /></main>;
   if (!q) return loadError
-    ? <main><h1>صف درخواست‌ها</h1><ErrorCard error={loadError} onRetry={() => { setLoadError(null); void load(); }} /></main>
-    : <main><h1>صف درخواست‌ها</h1><Skeleton /></main>;
+    ? <main><h1>{title}</h1><ErrorCard error={loadError} onRetry={() => { setLoadError(null); void load(); }} /></main>
+    : <main><h1>{title}</h1><Skeleton /></main>;
   const list = shown!;
-  const claim = (id: string) => act.run(async () => { await api(`/api/queue/${id}/claim`, { method: "POST", json: {} }); navigate(`/technician/requests/${id}`); });
+  const claim = (id: string) => act.run(async () => { await api(`/api/queue/${id}/claim`, { method: "POST", json: {} }); navigate(`${reqBase}/${id}`); });
 
   return (
     <main className="wide">
       <div className="pv-titlerow">
-        <div><h1>صف درخواست‌ها</h1>
+        <div><h1>{title}</h1>
           <p className="lead">{q.isSenior ? "کارشناس ارشد" : "کارشناس"} · هر بار فقط یک درخواست فعال. فهرست هر ۱۵ ثانیه به‌روز می‌شود.</p></div>
-        <Availability />
+        {base === "/technician" && <Availability />}
       </div>
       {q.mine ? (
         <section className="pv-active" aria-label="درخواست فعال تو">
           <div><span className="small">درخواست فعال تو</span>
             <p><span className="mono">{q.mine.code}</span> <StatusBadge domain="request" status={q.mine.status} /></p></div>
-          <Link to={`/technician/requests/${q.mine.id}`} className="btn btn-primary">ادامهٔ کار ←</Link>
+          <Link to={`${reqBase}/${q.mine.id}`} className="btn btn-primary">ادامهٔ کار ←</Link>
         </section>
       ) : <p className="muted pv-idle">الان درخواست فعالی نداری؛ می‌توانی یکی را از صف برداری.</p>}
       {q.isSenior && <div className="seg" role="tablist">
@@ -115,7 +128,7 @@ export function TechnicianHome() {
         </table>
       )}
       {q.appointments.length > 0 && <section className="card pv-appts"><h2>نوبت‌های حضوری من</h2><ul>
-        {q.appointments.map((a) => <li key={a.id}><Link to={`/technician/requests/${a.id}`} className="mono">{a.code}</Link> · {APPOINTMENT[a.appointmentKind]} · {faDate(a.appointmentAt)}</li>)}
+        {q.appointments.map((a) => <li key={a.id}><Link to={`${reqBase}/${a.id}`} className="mono">{a.code}</Link> · {APPOINTMENT[a.appointmentKind]} · {faDate(a.appointmentAt)}</li>)}
       </ul></section>}
     </main>
   );
