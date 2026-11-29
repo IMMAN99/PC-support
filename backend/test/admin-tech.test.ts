@@ -2,6 +2,7 @@ import "./env.js";
 import { after, before, describe, it } from "node:test";
 import assert from "node:assert/strict";
 import type { INestApplication } from "@nestjs/common";
+import { RequestDetailController } from "../src/requests/queue.controller.js";
 import { adminWithTotp, approvedTechnician, createAdmin, createRequest, type Agent, makeApp, ORIGIN, prisma, request, resetAll,
   resetRequests, signIn } from "./helpers.js";
 
@@ -123,8 +124,30 @@ describe("admins do technician work (phase 2)", () => {
     }
     const mv = await post(s, `/api/requests/${r.id}/move`, { to: "in_progress" });
     assert.equal(mv.status, 403);
-    assert.equal((await s.get(`/api/requests/${r.id}`)).status, 403);
+    assert.equal(mv.body.message, "TOTP_REQUIRED");
+    const dt = await s.get(`/api/requests/${r.id}`);
+    assert.equal(dt.status, 403);
+    assert.equal(dt.body.message, "TOTP_REQUIRED");
     await prisma.user.update({ where: { id }, data: { twoFactorEnabled: true } });
+    await prisma.serviceRequest.deleteMany();
+  });
+
+  it("own-request detail and move re-check the database when the session copy disagrees", async () => {
+    await adminWithTotp(app, "disagree@example.test");
+    const id = (await prisma.user.findUniqueOrThrow({ where: { email: "disagree@example.test" } })).id;
+    const r = await createRequest(app);
+    await prisma.serviceRequest.update({ where: { id: r.id }, data: { status: "assigned", assigneeId: id } });
+    const ctl = new RequestDetailController();
+    const session = { user: { id, role: "admin", twoFactorEnabled: true, banned: false } } as never;
+    const req = { ip: "127.0.0.1" } as never;
+    const code = async (p: Promise<unknown>) => p.then(() => "ok", (e: Error) => e.message);
+    for (const [data, expected] of [[{ twoFactorEnabled: false }, "TOTP_REQUIRED"], [{ twoFactorEnabled: true, banned: true }, "TECHNICIANS_ONLY"]] as const) {
+      await prisma.user.update({ where: { id }, data });
+      assert.equal(await code(ctl.detail(r.id, session, req)), expected);
+      assert.equal(await code(ctl.move(r.id, { to: "in_progress" }, session)), expected);
+    }
+    await prisma.user.update({ where: { id }, data: { twoFactorEnabled: true, banned: false } });
+    assert.equal(await code(ctl.move(r.id, { to: "in_progress" }, session)), "ok");
     await prisma.serviceRequest.deleteMany();
   });
 
