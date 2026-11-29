@@ -71,11 +71,12 @@ export function QueueBoard({ base }: { base: "/technician" | "/admin/work" }) {
   const { box, filtered, words } = useLocalSearch(shown, (r) => [r.code, REQUEST_TYPE[r.type], r.category, r.description, r.escalationNote, r.os, r.tool && REQUEST_TOOL[r.tool],
     r.isSample && SAMPLE_LABEL].filter(Boolean).join(" "));
   const load = useCallback(() => api<Queue>("/api/queue").then((x) => { setQ(x); setLoadError(null); }).catch((e) => { if (e instanceof ApiError && e.status === 403) setBlocked(true); else setLoadError(e); }), []);
+  useEffect(() => { void load(); }, [load]);
   useEffect(() => {
-    void load();
+    if (blocked) return; // refused: stop asking every 15 s
     const t = setInterval(() => { if (!document.hidden) void load(); }, 15_000);
     return () => clearInterval(t);
-  }, [load]);
+  }, [load, blocked]);
   if (blocked) return base === "/technician" ? <Navigate to="/apply" replace />
     : <main><h1>{title}</h1><ErrorNote error={new ApiError(403, "FORBIDDEN", null)} /></main>;
   if (!q) return loadError

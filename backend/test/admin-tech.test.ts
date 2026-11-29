@@ -202,7 +202,7 @@ describe("admins do technician work (phase 2)", () => {
     assert.equal(row.status, "new");
     assert.equal(row.assigneeId, null);
     assert.ok(await prisma.requestEvent.findFirst({ where: { requestId: r.id, toStatus: "new", actorId: adminId } }));
-    assert.ok(await prisma.auditLog.findFirst({ where: { target: r.id, action: "request.unassigned", actorId: adminId } }));
+    assert.ok(await prisma.auditLog.findFirst({ where: { target: r.id, action: "request.unassigned", actorId: adminId, details: { path: ["reason"], equals: "admin_removed" } } }));
     assert.equal(await prisma.session.count({ where: { userId: hid } }), 0);
     await prisma.serviceRequest.deleteMany();
   });

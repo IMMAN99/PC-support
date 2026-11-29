@@ -99,8 +99,16 @@ describe("admin work queue 403", () => {
     serve(ME);
     const base = globalThis.fetch as unknown as (u: string, i?: RequestInit) => Promise<Response>;
     globalThis.fetch = vi.fn(async (u: string, i?: RequestInit) => String(u).endsWith("/api/queue") ? new Response(JSON.stringify({ error: "x" }), { status: 403 }) : base(u, i)) as unknown as typeof fetch;
-    show("/admin/work");
-    expect(await screen.findByRole("alert")).toBeInTheDocument();
-    expect(screen.queryByText(/apply/i)).toBeNull();
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const { unmount } = show("/admin/work");
+    try {
+      expect(await screen.findByRole("alert")).toBeInTheDocument();
+      expect(screen.getByRole("heading", { level: 1, name: "کار فنی" })).toBeInTheDocument();
+      expect(screen.queryByRole("heading", { name: "درخواست همکاری" })).toBeNull();
+      const queueCalls = () => (globalThis.fetch as unknown as { mock: { calls: [string][] } }).mock.calls.filter(([u]) => String(u).endsWith("/api/queue")).length;
+      const before = queueCalls();
+      await act(() => vi.advanceTimersByTimeAsync(31_000));
+      expect(queueCalls()).toBe(before);
+    } finally { unmount(); vi.useRealTimers(); }
   });
 });
