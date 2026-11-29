@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
+import { useSession } from "../session";
 import { api, faDate, jalaliDateTimeToIso } from "../api";
 import { APPOINTMENT, CONTACT, REQUEST_STATUS, REQUEST_TOOL, REQUEST_TYPE, SAMPLE_LABEL } from "../fa";
 import { Card, ErrorNote, Icon, JalaliDateTime, StatusBadge, useAction } from "./ui";
@@ -28,6 +29,7 @@ const PANELS: Record<Panel, { title: string; label: string; confirm: string; req
 /** Request detail for the assignee (role "technician") or an admin. The server checks both cases. */
 export function RequestDetail({ role }: { role: "technician" | "admin" }) {
   const { id } = useParams();
+  const { me } = useSession();
   const navigate = useNavigate();
   const [d, setD] = useState<Detail | null>(null);
   const [loadError, setLoadError] = useState<unknown>(null);
@@ -69,8 +71,10 @@ export function RequestDetail({ role }: { role: "technician" | "admin" }) {
   };
   const apptIso = jalaliDateTimeToIso(appt.date, appt.time);
   const s = d.status;
-  const isTech = role === "technician";
-  const back = isTech ? "/technician" : "/admin/requests";
+  // An admin on a request assigned to them works it like a technician; on anyone else's they keep the admin view.
+  const mineAsAdmin = role === "admin" && !!me && d.assignee?.id === me.id;
+  const isTech = role === "technician" || mineAsAdmin;
+  const back = role === "technician" ? "/technician" : mineAsAdmin ? "/admin/work" : "/admin/requests";
 
   const working = !["resolved", "cancelled"].includes(s);
   return (
@@ -150,7 +154,7 @@ export function RequestDetail({ role }: { role: "technician" | "admin" }) {
               {isTech && ["in_progress", "waiting_customer"].includes(s) &&
                 <button type="button" className="btn-ghost" disabled={act.busy} onClick={() => openPanel("appointment_scheduled")}>نوبت حضوری</button>}
               {isTech && (s === "assigned" || s === "waiting_customer") &&
-                <button type="button" className="btn-ghost" disabled={act.busy} onClick={() => void post(`/api/requests/${d.id}/release`, {}, () => navigate("/technician"))}>آزاد کردن (برگشت به صف)</button>}
+                <button type="button" className="btn-ghost" disabled={act.busy} onClick={() => void post(`/api/requests/${d.id}/release`, {}, () => navigate(back))}>آزاد کردن (برگشت به صف)</button>}
               {(isTech ? ["assigned", "in_progress", "waiting_customer", "appointment_scheduled"] : ["new", "escalated", "assigned", "in_progress", "waiting_customer", "appointment_scheduled"]).includes(s) &&
                 <button type="button" className="btn-danger-link" disabled={act.busy} onClick={() => openPanel("cancelled")}>لغو</button>}
             </div>
