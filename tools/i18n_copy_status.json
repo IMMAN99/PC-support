@@ -1451,6 +1451,36 @@
       "to": "راهنمای رایانه",
       "status": "approved",
       "note": "AI drawer B (owner's yes 2026-11-20; plan Global Constraints). Header entry button for the drawer reuses the existing label «راهنمای رایانه» (design: 'Reused, unchanged: «راهنمای رایانه» (header entry)'); its aria-label, title and visible text add one more occurrence."
+    },
+    "help.panel.ai.title": {
+      "from": null,
+      "to": "عیب‌یاب هوشمند",
+      "status": "draft",
+      "note": "Phase 3 «از کجا شروع کنم؟»: existing text, repeated as the panel heading of the selected card (photo-cards design the owner picked 2026-11-29). No new words."
+    },
+    "help.panel.ai.sub": {
+      "from": null,
+      "to": "اول خودت امتحان کن",
+      "status": "draft",
+      "note": "Phase 3 «از کجا شروع کنم؟»: existing text, repeated as the panel heading of the selected card (photo-cards design the owner picked 2026-11-29). No new words."
+    },
+    "help.panel.soft.sub": {
+      "from": null,
+      "to": "مشکل نرم‌افزاری",
+      "status": "draft",
+      "note": "Phase 3 «از کجا شروع کنم؟»: existing text, repeated as the panel heading of the selected card (photo-cards design the owner picked 2026-11-29). No new words."
+    },
+    "help.panel.hard.sub": {
+      "from": null,
+      "to": "مشکل سخت‌افزاری",
+      "status": "draft",
+      "note": "Phase 3 «از کجا شروع کنم؟»: existing text, repeated as the panel heading of the selected card (photo-cards design the owner picked 2026-11-29). No new words."
+    },
+    "help.panel.track.sub": {
+      "from": null,
+      "to": "درخواست داده‌ام",
+      "status": "draft",
+      "note": "Phase 3 «از کجا شروع کنم؟»: existing text, repeated as the panel heading of the selected card (photo-cards design the owner picked 2026-11-29). No new words."
     }
   }
 }

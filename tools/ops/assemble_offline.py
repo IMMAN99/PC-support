@@ -208,6 +208,15 @@ for name in ("customer-privacy", "customer-terms", "cookies"):
     with open(os.path.join(ROOT, "policies", f"{name}.fa.md"), encoding="utf-8") as f:
         offline_html = offline_html.replace(marker, render_policy(f.read()), 1)
 
+# Phase 3: photos the page names as url(assets/img/<name>.webp) (the «از کجا شروع کنم؟» cards) — inlined in the one-file preview,
+# content-hashed files next to the page in production (the CSP allows img-src 'self' data:)
+def _page_image(m):
+    name = m.group(1)
+    with open(os.path.join(ROOT, "assets/img", name), "rb") as f:
+        data = f.read()
+    return f"url({emit('assets/img', name, data)})" if PRODUCTION else "url(data:image/webp;base64," + base64.b64encode(data).decode() + ")"
+offline_html = re.sub(r"url\(assets/img/([\w-]+\.webp)\)", _page_image, offline_html)
+
 # QA-1 L-02: home-screen icon — inlined in the one-file preview; production serves it at the root, where iOS also looks
 ICON_TAG = '<link rel="apple-touch-icon" href="assets/img/apple-touch-icon.png">'
 if offline_html.count(ICON_TAG) != 1:
