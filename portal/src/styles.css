@@ -255,7 +255,34 @@ td a { display: inline-flex; align-items: center; min-height: 44px; }   /* row l
 /* ---------- misc ---------- */
 .policy { white-space: pre-wrap; font-size: 14px; max-height: 60vh; overflow: auto; background: var(--blue2); border-radius: 14px; padding: 14px; }
 .mono { font-family: ui-monospace, Consolas, monospace; direction: ltr; unicode-bidi: isolate; }
-.qr { background: #fff; padding: 8px; border-radius: 12px; width: 200px; height: 200px; }
+/* admin two-step setup (step by step) */
+.qr { background: #fff; padding: 12px; border-radius: 16px; width: 240px; max-width: 100%; aspect-ratio: 1; box-sizing: border-box; }
+.totp h2 { justify-content: center; text-align: center; font-size: 17px; margin: 0 0 14px; text-wrap: balance; }
+.totp h2:focus { outline: none; }
+.tc { text-align: center; margin-inline: 0; }
+.tsteps { display: flex; justify-content: center; gap: 6px 14px; flex-wrap: wrap; margin: 0 0 20px; padding: 0; list-style: none; }
+.tsteps li { display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--soft); }
+.tsteps li b { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; border: 1.5px solid var(--field); font-size: 13px; }
+.tsteps li[aria-current="step"] { color: var(--ink); font-weight: 700; }
+.tsteps li[aria-current="step"] b { background: var(--orange); border-color: var(--orange); color: var(--orange-ink); }
+.tsteps li.done b { background: var(--green); border-color: var(--green-ink); color: var(--green-ink); }
+.qrbox { display: flex; flex-direction: column; align-items: center; gap: 10px; }
+.keyrow { display: flex; align-items: center; justify-content: center; gap: 8px; flex-wrap: wrap; margin: 4px 0 18px; }
+.keyrow .key { background: var(--blue2); border: 1px solid var(--line); border-radius: 10px; padding: 6px 10px; font-size: 13px; letter-spacing: .04em; overflow-wrap: anywhere; }
+.warn { font-size: 13px; color: var(--amber-ink); background: var(--amber-bg); border-radius: 12px; padding: 8px 12px; margin: 0 0 12px; }
+.codes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 10px; margin: 0 0 12px; padding: 12px; background: var(--blue2); border: 1px solid var(--line); border-radius: 14px; list-style: none; }
+.codes li { font-size: 13px; text-align: center; }
+.totp .check { justify-content: center; align-items: center; }
+.totp .check input { margin-top: 0; }
+.totp .nav { display: flex; gap: 10px; }
+.totp .nav .btn-primary { flex: 1; }
+.otp { display: flex; gap: 8px; justify-content: center; direction: ltr; margin-bottom: 16px; }
+.otp input { width: 46px; min-width: 0; height: 54px; padding: 0; text-align: center; font-family: ui-monospace, Consolas, monospace; font-size: 22px; font-weight: 700; border: 1.5px solid var(--field); border-radius: 12px; background: var(--card); color: var(--ink); }
+.qr-full { position: fixed; inset: 0; z-index: 50; background: #fff; color: #13213C; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; padding: 16px; }
+.qr-full .qr-big { width: min(86vw, 74vh); aspect-ratio: 1; }
+.qr-full p { margin: 0; font-size: 16px; font-weight: 600; text-align: center; }
+.qr-full-x { position: absolute; top: 12px; inset-inline-end: 12px; background: #fff; color: #13213C; box-shadow: inset 0 0 0 1px #DCE4EF; }
+.qr-full :focus-visible { outline-color: #13213C; }   /* the overlay is white in both themes */
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 /* opacity only and no fill: a transform animation would make the card the containing block of the fixed action bar */
 @keyframes p-fade { from { opacity: 0; } to { opacity: 1; } }
