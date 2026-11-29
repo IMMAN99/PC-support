@@ -1038,6 +1038,8 @@ html.dark .pp-hdr-group .pp-hdr-link:hover { background: var(--frame2); }
 #remote-support .pp-rs-card .pp-ticks li { flex: 1; align-items: center; gap: 12px; padding: 14px 16px; border-radius: 18px; background: var(--blue2); font-size: 17px; line-height: 1.8; overflow-wrap: anywhere; min-width: 0; }
 #remote-support .pp-rs-card .pp-ticks li > span:last-child { min-width: 0; }
 #remote-support .pp-rs-card .pp-tags { margin-top: auto; }
+/* empty lists (break-ui): a group without cases and an empty safety list take no room */
+.pp-np-group:has(.pp-dots:empty), .pp-np-groups:not(:has(li)), #remote-support .pp-rs-card .pp-ticks:empty { display: none; }
 /* ---------- end V3 phase 2: remote ---------- */
 
 /* ---------- V3 phase 2: prices-faq ---------- */
