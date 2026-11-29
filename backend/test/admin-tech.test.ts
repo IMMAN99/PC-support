@@ -81,11 +81,79 @@ describe("admins do technician work (phase 2)", () => {
     await prisma.serviceRequest.deleteMany();
   });
 
-  it("one active request for admins too", async () => {
-    const a = await createRequest(app), b = await createRequest(app);
-    assert.equal((await post(admin, `/api/queue/${a.id}/claim`)).status, 200);
-    const second = await post(admin, `/api/queue/${b.id}/claim`);
-    assert.ok(second.status >= 400 && second.status < 500, `got ${second.status}`);
+  it("one active request for admins too, same refusal as a technician", async () => {
+    const t = await approvedTechnician(app, admin, "at2@example.test");
+    const a = await createRequest(app), b = await createRequest(app), c = await createRequest(app), d = await createRequest(app);
+    assert.equal((await post(t.agent, `/api/queue/${a.id}/claim`)).status, 200);
+    const tech = await post(t.agent, `/api/queue/${b.id}/claim`);
+    assert.equal((await post(admin, `/api/queue/${c.id}/claim`)).status, 200);
+    const second = await post(admin, `/api/queue/${d.id}/claim`);
+    assert.equal(tech.status, 409);
+    assert.equal(second.status, tech.status);
+    assert.equal(second.body.message, tech.body.message);
+    assert.equal(second.body.message, "ONE_ACTIVE_ONLY");
+    await prisma.serviceRequest.deleteMany();
+  });
+
+  const guarded = (a: Agent, id: string) => [() => a.get("/api/queue"), () => post(a, "/api/presence/heartbeat", { available: true }),
+    () => post(a, `/api/queue/${id}/claim`)];
+  const UNKNOWN = "00000000-0000-4000-8000-000000000000";
+
+  it("banned admin is refused on presence, queue, claim and not counted", async () => {
+    const b = (await adminWithTotp(app, "ban@example.test")).agent;
+    const id = (await prisma.user.findUniqueOrThrow({ where: { email: "ban@example.test" } })).id;
+    await post(b, "/api/presence/heartbeat", { available: true });
+    await prisma.user.update({ where: { id }, data: { banned: true } });
+    assert.equal(await online(), 0);
+    for (const call of guarded(b, UNKNOWN)) assert.ok([401, 403].includes((await call()).status));
+    await prisma.user.update({ where: { id }, data: { banned: false } });
+    await prisma.technicianPresence.deleteMany({ where: { userId: id } });
+  });
+
+  it("two-step turned off after sign-in is refused at once, also on own request detail and move", async () => {
+    const s = (await adminWithTotp(app, "stale@example.test")).agent;
+    const id = (await prisma.user.findUniqueOrThrow({ where: { email: "stale@example.test" } })).id;
+    const r = await createRequest(app);
+    assert.equal((await post(s, `/api/queue/${r.id}/claim`)).status, 200);
+    await prisma.user.update({ where: { id }, data: { twoFactorEnabled: false } });
+    for (const call of guarded(s, UNKNOWN)) {
+      const res = await call();
+      assert.equal(res.status, 403);
+      assert.equal(res.body.message, "TOTP_REQUIRED");
+    }
+    const mv = await post(s, `/api/requests/${r.id}/move`, { to: "in_progress" });
+    assert.equal(mv.status, 403);
+    assert.equal((await s.get(`/api/requests/${r.id}`)).status, 403);
+    await prisma.user.update({ where: { id }, data: { twoFactorEnabled: true } });
+    await prisma.serviceRequest.deleteMany();
+  });
+
+  it("admin release of another's request is 403; unknown id is 404", async () => {
+    const t = await approvedTechnician(app, admin, "at3@example.test");
+    const r = await createRequest(app);
+    await post(t.agent, `/api/queue/${r.id}/claim`);
+    const rel = await post(admin, `/api/requests/${r.id}/release`);
+    assert.equal(rel.status, 403);
+    assert.equal(rel.body.message, "NOT_YOUR_REQUEST");
+    assert.equal((await post(admin, `/api/requests/${UNKNOWN}/move`, { to: "cancelled", note: "x" })).status, 404);
+    assert.equal((await admin.get(`/api/requests/${UNKNOWN}`)).status, 404);
+    await prisma.serviceRequest.deleteMany();
+  });
+
+  it("admin cancels own request", async () => {
+    const r = await createRequest(app);
+    await post(admin2, `/api/queue/${r.id}/claim`);
+    assert.equal((await post(admin2, `/api/requests/${r.id}/move`, { to: "cancelled", note: "لغو" })).status, 200);
+    assert.equal((await prisma.serviceRequest.findUniqueOrThrow({ where: { id: r.id } })).status, "cancelled");
+    await prisma.serviceRequest.deleteMany();
+  });
+
+  it("admin assigns an escalated request to an admin", async () => {
+    const r = await createRequest(app);
+    await prisma.serviceRequest.update({ where: { id: r.id }, data: { status: "escalated" } });
+    const res = await post(admin, `/api/admin/requests/${r.id}/assign`, { technicianId: admin2Id });
+    assert.equal(res.status, 200);
+    assert.equal(res.body.status, "assigned");
     await prisma.serviceRequest.deleteMany();
   });
 

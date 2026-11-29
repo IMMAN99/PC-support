@@ -55,7 +55,8 @@ export class RequestDetailController {
     if (user.role === "admin") {
       if (!user.twoFactorEnabled) throw new ForbiddenException("TOTP_REQUIRED");
       const r = await prisma.serviceRequest.findUnique({ where: { id: requestId }, select: { assigneeId: true } });
-      return r?.assigneeId === user.id ? techActor(user.id, "admin") : { kind: "admin", id: user.id };
+      // Own request: re-check two-step and ban in the database, not in the session copy.
+      return r?.assigneeId === user.id ? techActor(user.id, await canDoTechWork(user)) : { kind: "admin", id: user.id };
     }
     return techActor(user.id, await canDoTechWork(user));
   }
