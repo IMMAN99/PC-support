@@ -1816,7 +1816,7 @@ async def main():
         await pg.emulate_media(reduced_motion="no-preference")
         await pg.reload(wait_until="load"); await pg.wait_for_timeout(300)
         s0 = await pg.evaluate("[...document.querySelectorAll('#remoteSteps [aria-current=\"step\"]')].map(b => b.dataset.step)")
-        await pg.wait_for_timeout(2900)
+        await pg.wait_for_timeout(5400)   # phase 4: one step every 5 s
         s1_ = await pg.evaluate("""() => ({ cur: [...document.querySelectorAll('#remoteSteps [aria-current="step"]')].map(b => b.dataset.step),
                                             fill: parseFloat(document.getElementById('stepsFill').style.height) || 0,
                                             hint: document.getElementById('stepsHint').textContent })""")
@@ -1831,7 +1831,7 @@ async def main():
         check(s0 == ["0"] and s1_["cur"] == ["1"] and s1_["fill"] > 0 and s1_["hint"].startswith("قدم‌ها خودشان جلو می‌روند")
               and s2["cur"] == ["2"] and s2["hint"] == "قدم ۳ از ۳" and s2["done"] == 2 and s3 == ["0", "قدم ۱ از ۳"],
               "R1-06  قدم‌های ریموت خودشان جلو می‌روند، با انتخاب کاربر می‌ایستند؛ با «کاهش حرکت» حرکت نمی‌کنند",
-              f"start={s0} · after 2.9s={s1_} · picked={s2} · reduced={s3}")
+              f"start={s0} · after 5.4s={s1_} · picked={s2} · reduced={s3}")
 
         # R1-07 — «سیستمت کند است؟»: two tabs; both tools still work.
         slow = await pg.evaluate("""() => {

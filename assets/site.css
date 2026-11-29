@@ -349,15 +349,15 @@ html[dir="ltr"] .pp-tabs-nav[data-step="-1"] svg { transform: scaleX(-1); }
 /* ---------- remote steps ---------- */
 /* remote steps (phase 4 «Stepper»): vertical rail; the orange fill grows to the current step, done steps turn peach, the current one gets an orange frame
    and a bar that counts down to the next automatic step. #stepsFill height is set by stepsShow() in app.js. */
-.pp-steps { position: relative; display: flex; flex-direction: column; gap: 6px; }
+.pp-steps { --pp-step-t: .26s cubic-bezier(.23,1,.32,1); position: relative; display: flex; flex-direction: column; gap: 6px; }   /* one timing for fill, number and frame: they move as one */
 .pp-steps::before, .pp-steps-fill { content: ""; position: absolute; inset-inline-start: 23px; top: 30px; width: 3px; border-radius: 3px; }
 .pp-steps::before { bottom: 30px; background: var(--line); }
-.pp-steps-fill { height: 0; background: var(--orange); transition: height .3s cubic-bezier(.23,1,.32,1); }
+.pp-steps-fill { height: 0; background: var(--orange); transition: height var(--pp-step-t); }
 .pp-step { position: relative; display: flex; gap: 16px; align-items: flex-start; padding: 6px 0; border: 0; border-radius: 20px; background: none; font: inherit; text-align: start; color: var(--ink); cursor: pointer; min-width: 0; }
-.pp-step-num { position: relative; z-index: 1; width: 48px; height: 48px; flex: none; border-radius: 16px; display: grid; place-items: center; font-size: 22px; font-weight: 900; background: var(--blue); color: var(--ink); transition: background-color .2s ease-out, color .2s ease-out; }
+.pp-step-num { position: relative; z-index: 1; width: 48px; height: 48px; flex: none; border-radius: 16px; display: grid; place-items: center; font-size: 22px; font-weight: 900; background: var(--blue); color: var(--ink); transition: background-color var(--pp-step-t), color var(--pp-step-t); }
 .pp-step[data-done] .pp-step-num { background: var(--peach); color: var(--peach-ink); }
 .pp-step[aria-current="step"] .pp-step-num { background: var(--orange); color: var(--orange-ink); }
-.pp-step-body { display: flex; flex-direction: column; gap: 4px; flex: 1; min-width: 0; padding: 10px 14px 12px; border-radius: 18px; transition: background-color .2s ease-out; }
+.pp-step-body { display: flex; flex-direction: column; gap: 4px; flex: 1; min-width: 0; padding: 10px 14px 12px; border-radius: 18px; box-shadow: inset 0 0 0 2px transparent; transition: background-color var(--pp-step-t), box-shadow var(--pp-step-t); }
 .pp-step[aria-current="step"] .pp-step-body { background: var(--surface); box-shadow: inset 0 0 0 2px var(--orange); }
 .pp-step b { display: block; font-size: 21px; font-weight: 800; line-height: 1.5; overflow-wrap: anywhere; }
 .pp-step-body > span:not(.pp-step-bar) { font-size: 17px; line-height: 1.95; color: var(--muted); overflow-wrap: anywhere; }
@@ -367,7 +367,9 @@ html[dir="ltr"] .pp-tabs-nav[data-step="-1"] svg { transform: scaleX(-1); }
 html[dir="ltr"] .pp-step-bar > i { transform-origin: left; }
 #remoteSteps[data-auto] .pp-step[aria-current="step"] .pp-step-bar > i { animation: pp-step-count var(--pp-step-ms, 2600ms) linear forwards; }
 #remoteSteps:not([data-auto]) .pp-step-bar { display: none; }
+#remoteSteps[data-auto][data-paused] .pp-step[aria-current="step"] .pp-step-bar > i { animation-play-state: paused; }   /* hover/focus holds the countdown where it is */
 @keyframes pp-step-count { to { transform: scaleX(1); } }
+@media (prefers-reduced-motion: reduce) { .pp-steps-fill, .pp-step-num, .pp-step-body { transition: none; } }
 /* two glass cards side by side from 900 px (same glass as the remote intro above) */
 .pp-rs-grid { display: grid; grid-template-columns: 1.25fr 1fr; gap: 18px; align-items: stretch; }
 .pp-rs-card { min-width: 0; padding: 28px; border-radius: var(--card-r); background: var(--panel-bg); backdrop-filter: blur(12px); border: 1px solid var(--edge); color: var(--ink); }
