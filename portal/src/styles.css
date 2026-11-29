@@ -438,7 +438,11 @@ main.read { max-width: 760px; }   /* long policy text: a readable line length */
 .menu-backdrop { position: absolute; top: 0; inset-inline: 0; bottom: auto; height: 100vh; }   /* the header's backdrop-filter makes it the containing block, so fixed would only cover the bar */
 .pv-side { display: none; }
 .menu-who { display: none; }
+.topbar .switch { color: var(--frame-ink); }
 @media (max-width: 559px) {
+  .topbar .switch { padding: 0 2px; gap: 0; min-width: 40px; }
+  .topbar .switch::after { width: 40px; }
+  .topbar .sw-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }   /* phone bar: toggle only, the name stays for screen readers */
   .topbar .who { display: none; }   /* too wide for a phone bar; the name shows at the top of the menu drawer */
   .menu-who { display: block; margin: 10px 4px 0; font-size: 13px; color: var(--frame-ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 }

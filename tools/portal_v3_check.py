@@ -42,7 +42,7 @@ FX_SHELL = {
     "/api/presence": {"online": 3},
 }
 SHELL_PENDING = {"/api/queue": lambda route, req: route.fulfill(status=403, json={"message": "FORBIDDEN"})}
-ADMIN_GROUPS = {"کار": ["/admin", "/admin/requests", "/admin/applications", "/admin/change-requests", "/admin/leave"],
+ADMIN_GROUPS = {"کار": ["/admin", "/admin/requests", "/admin/work", "/admin/applications", "/admin/change-requests", "/admin/leave"],
                 "افراد": ["/admin/admins", "/admin/account"], "سیستم": ["/admin/audit", "/admin/outbox"]}
 ADMIN_BADGES = {"/admin/applications": 2, "/admin/requests": 3, "/admin/change-requests": 1, "/admin/leave": 1}
 TECH_LINKS = ["/technician", "/technician/leave", "/technician/account", "/apply"]
@@ -136,7 +136,7 @@ def shell_customer_1440(portal):
 
 def shell_phone_390(portal):
     c = {}
-    for role, path, want in (("admin", "/admin", 9), ("technician", "/technician", 4), ("technician_pending", "/apply", 2), ("customer", "/customer", 2)):
+    for role, path, want in (("admin", "/admin", 10), ("technician", "/technician", 4), ("technician_pending", "/apply", 2), ("customer", "/customer", 2)):
         ctx, page = portal.page_for(role, width=390, height=800, path=path, fixtures=SHELL_PENDING if role == "technician_pending" else None)
         side = page.evaluate("() => { const s = document.querySelector('.pv-side'); return !!s && getComputedStyle(s).display !== 'none'; }")
         page.click("button.menu-btn"); page.wait_for_timeout(200)
