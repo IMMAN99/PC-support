@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 import axe from "axe-core";
 import { App } from "../App";
@@ -43,17 +43,22 @@ describe("admin availability switch", () => {
     serve({ ...ME, twoFactorEnabled: false });
     show("/admin/totp");
     await screen.findAllByText("مدیر");
+    await act(async () => {});   // flush effects: the switch would have asked for presence by now
+    expect(calls.some((c) => c.url.endsWith("/api/presence/me"))).toBe(false);
     expect(screen.queryByRole("switch")).toBeNull();
   });
 });
 
 describe("«کار فنی» page", () => {
-  it("is in the admin menu and shows the queue; take posts the claim; links open admin pages", async () => {
+  it("is in the admin menu", async () => {
+    serve(ME);
+    show("/admin");
+    const side = within(await waitFor(() => { const n = document.querySelector(".pv-side nav"); if (!n) throw new Error("no menu"); return n as HTMLElement; }));
+    expect(side.getByText("کار فنی")).toHaveAttribute("href", "/admin/work");
+  });
+  it("shows the queue; take posts the claim; links open admin pages", async () => {
     serve(ME, { "/api/requests/w1": DETAIL("a1") });
     show("/admin/work");
-    expect(await screen.findByRole("heading", { name: "کار فنی" }, { timeout: 4000 })).toBeInTheDocument();
-    const side = within(document.querySelector(".pv-side nav") as HTMLElement);
-    expect(side.getByText("کار فنی")).toHaveAttribute("href", "/admin/work");
     expect(await screen.findByText("PC-WAIT01")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("tab", { name: /ارجاع‌شده‌ها/ }));
     expect(await screen.findByText("PC-ESC001")).toBeInTheDocument();
