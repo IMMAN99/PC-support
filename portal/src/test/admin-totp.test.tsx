@@ -118,4 +118,36 @@ describe("admin two-step setup", () => {
     expect(boxes().map((x) => x.value).join("")).toBe("481239");
     expect(screen.getByRole("group", { name: "کد ۶ رقمی" })).toBeInTheDocument();
   });
+
+  it("full screen: everything behind the dialog is inert while open, not after close", async () => {
+    await toStep1();
+    const behind = () => [...document.body.children].filter((el) => !el.querySelector('[role="dialog"]') && el.getAttribute("role") !== "dialog");
+    expect(behind().some((el) => el.hasAttribute("inert"))).toBe(false);
+    click("تمام‌صفحه");
+    const dlg = await screen.findByRole("dialog");
+    expect(dlg.closest("[inert]")).toBeNull();
+    expect(behind().length).toBeGreaterThan(0);
+    expect(behind().every((el) => el.hasAttribute("inert"))).toBe(true);
+    click("بستن");
+    expect(behind().some((el) => el.hasAttribute("inert"))).toBe(false);
+  });
+
+  it("typing over a filled box replaces only that box", async () => {
+    await toStep3();
+    paste(boxes()[0], "481");
+    fireEvent.change(boxes()[0], { target: { value: "45" } });
+    expect(boxes().map((x) => x.value).join("|")).toBe("5|8|1|||");
+  });
+
+  it("a failed code's error does not come back after قبلی then ادامه", async () => {
+    await toStep3();
+    paste(boxes()[0], "481239");
+    verifyStatus = 400;
+    click("فعال کردن");
+    await screen.findByRole("alert");
+    click("قبلی"); await screen.findByText(CODES[0]);
+    click("ادامه");
+    await screen.findByRole("group", { name: "کد ۶ رقمی" });
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
 });

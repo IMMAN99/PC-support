@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ClipboardEvent, type FormEvent, type KeyboardEvent } from "react";
 import { useNavigate } from "react-router";
+import { createPortal } from "react-dom";
 import QRCode from "qrcode";
 import { api, faDigits, latinDigits } from "../api";
 import { homeFor, useSession } from "../session";
@@ -39,17 +40,25 @@ export function AdminTotp() {
     Promise.all([QRCode.toDataURL(setup.totpURI, { margin: 1, width: 240 }), QRCode.toDataURL(setup.totpURI, { margin: 2, width: 1024 })])
       .then(([a, b]) => { setQr(a); setQrBig(b); }).catch(() => { setQr(""); setQrBig(""); });
   }, [setup]);
-  useEffect(() => { if (full) closeBtn.current?.focus(); }, [full]);
+  useEffect(() => {
+    if (!full) return;
+    closeBtn.current?.focus();
+    // everything else on the page (header, nav, main) is inert while the full-screen view is open
+    const dlg = closeBtn.current?.closest('[role="dialog"]');
+    const hidden = [...document.body.children].filter((el) => !el.contains(dlg ?? null) && !el.hasAttribute("inert"));
+    hidden.forEach((el) => el.setAttribute("inert", ""));
+    return () => { hidden.forEach((el) => el.removeAttribute("inert")); fsBtn.current?.focus(); };
+  }, [full]);
   useEffect(() => {
     if (!full) return;
     const onKey = (e: globalThis.KeyboardEvent) => { if (e.key === "Escape") closeFull(); };
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
   }, [full]);
-  useEffect(() => { if (step > 1) heading.current?.focus(); }, [step]);
+  useEffect(() => { act.setError(null); if (step > 1) heading.current?.focus(); }, [step]);   // an old error must not come back on another step
   const secret = setup ? new URL(setup.totpURI).searchParams.get("secret") ?? "" : "";
 
-  function closeFull() { setFull(false); fsBtn.current?.focus(); }
+  function closeFull() { setFull(false); }   // focus returns in the effect cleanup, once the page is no longer inert
   function fill(from: number, raw: string) {
     const d = latinDigits(raw).replace(/\D/g, "");
     if (!d) return;
@@ -76,7 +85,7 @@ export function AdminTotp() {
 
   return (
     <>
-      <main className="narrow" inert={full}>
+      <main className="narrow">
         <h1>ورود دومرحله‌ای مدیر</h1>
         <p className="lead">صفحه‌های مدیر فقط بعد از فعال کردن ورود دومرحله‌ای (TOTP) باز می‌شوند. یک برنامهٔ Authenticator مثل Google Authenticator، Microsoft Authenticator یا Aegis لازم داری.</p>
         {!setup ? (
@@ -123,8 +132,8 @@ export function AdminTotp() {
                 {digits.map((d, i) => (
                   <input key={i} ref={(el) => { box.current[i] = el; }} type="text" dir="ltr" inputMode="numeric" autoComplete={i === 0 ? "one-time-code" : "off"}
                     aria-label={`رقم ${faDigits(i + 1)} از ۶`} value={d}
-                    onChange={(e) => { if (e.target.value === "") setDigits(digits.map((x, k) => (k === i ? "" : x))); else fill(i, e.target.value.slice(-6)); }}
-                    onKeyDown={(e) => onKey(i, e)}
+                    onChange={(e) => { if (e.target.value === "") setDigits(digits.map((x, k) => (k === i ? "" : x))); else fill(i, e.target.value.length >= 6 ? e.target.value : e.target.value.slice(-1)); }}   // one typed character replaces this box only; a longer value is an autofill
+                    onKeyDown={(e) => onKey(i, e)} onFocus={(e) => e.target.select()}
                     onPaste={(e: ClipboardEvent<HTMLInputElement>) => { e.preventDefault(); fill(i, e.clipboardData.getData("text")); }} />
                 ))}
               </div>
@@ -138,13 +147,13 @@ export function AdminTotp() {
           </div>
         )}
       </main>
-      {full && (
+      {full && createPortal(
         <div className="qr-full" role="dialog" aria-modal="true" aria-label="کد QR تمام‌صفحه">
           <button type="button" className="qr-full-x" ref={closeBtn} onClick={closeFull}>بستن</button>
           <img className="qr-big" src={qrBig || qr} alt={QR_ALT} />
           <p>با دوربین برنامهٔ Authenticator این کد را اسکن کن</p>
-        </div>
-      )}
+        </div>,
+        document.body)}
     </>
   );
 }
