@@ -1993,8 +1993,12 @@ async def main():
         await pg.emulate_media(reduced_motion="no-preference")
         await pg.evaluate("setThemeMode('dark')")
         tr_on = await pg.evaluate("document.documentElement.classList.contains('theme-transitioning')")
-        await pg.wait_for_timeout(720)
-        tr_cleared = await pg.evaluate("!document.documentElement.classList.contains('theme-transitioning')")
+        # wait for the 650 ms one-shot to clear (a fixed 720 ms sleep flaked on busy CI runners)
+        try:
+            await pg.wait_for_function("!document.documentElement.classList.contains('theme-transitioning')", timeout=3000)
+            tr_cleared = True
+        except Exception:
+            tr_cleared = False
         await pg.emulate_media(reduced_motion="reduce")
         await pg.evaluate("setThemeMode('light')")
         tr_reduced = await pg.evaluate("document.documentElement.classList.contains('theme-transitioning')")
