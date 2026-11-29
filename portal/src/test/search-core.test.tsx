@@ -5,7 +5,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { act, fireEvent, render, renderHook, screen, waitFor } from "@testing-library/react";
 import { checkQuery, searchKey, searchWords } from "../search/normalize";
-import { highlightRanges } from "../search/highlight";
+import { highlightRanges } from "../search/highlightRanges";
 import { Highlight } from "../search/Highlight";
 import { SearchBox } from "../search/SearchBox";
 import { useServerSearch } from "../search/useServerSearch";

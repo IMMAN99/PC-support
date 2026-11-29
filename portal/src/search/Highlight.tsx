@@ -1,5 +1,5 @@
 import { Fragment, type ReactNode } from "react";
-import { highlightRanges } from "./highlight";
+import { highlightRanges } from "./highlightRanges";
 
 /** `text` with the query words in <mark>; text nodes only, never HTML from data (spec §12). */
 export function Highlight({ text, words }: { text: string; words: string[] }) {
