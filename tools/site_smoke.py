@@ -3043,9 +3043,9 @@ REMOTE_JS = r"""() => { const S = document.getElementById('remote-support'), V =
   const has = t => [...S.querySelectorAll('*')].some(e => V(e) && [...e.childNodes].some(n => n.nodeType === 3 && n.textContent.includes(t)));
   const link = h => [...S.querySelectorAll(`a[href="${h}"]`)].map(a => { const r = a.getBoundingClientRect();
     return {vis: V(a), blank: a.target === '_blank', noopener: /\bnoopener\b/.test(a.rel), w: Math.round(r.width), h: Math.round(r.height)}; });
-  const list = h => { const c = [...S.querySelectorAll('h3')].find(e => e.textContent.trim().endsWith(h)), d = c && c.closest('details'); if (d) d.open = true; const ul = c && c.closest('.pp-card').querySelector('ul');
-    return {head: !!c && V(c), items: ul ? [...ul.children].filter(V).length : 0}; };
-  return {steps: [...S.querySelectorAll('#remoteSteps .pp-step')].map(b => [V(b), b.querySelector('b').textContent.trim(), b.querySelector('span:last-child').textContent.trim()]),
+  const list = h => { const c = [...S.querySelectorAll('h3')].find(e => e.textContent.trim().endsWith(h)), d = c && c.closest('details'); if (d) d.open = true; const li = c ? [...c.closest('.pp-card').querySelectorAll('li')] : [];   // the 7 cases sit in 3 grouped lists
+    return {head: !!c && V(c), items: li.filter(V).length}; };
+  return {steps: [...S.querySelectorAll('#remoteSteps .pp-step')].map(b => [V(b), b.querySelector('b').textContent.trim(), b.querySelector('.pp-step-body > span:not(.pp-step-bar)').textContent.trim()]),
           permission: has('اتصال فقط با اجازهٔ تو'), code: has('کد یک‌بارمصرف'),
           anydesk: link('https://anydesk.com/en/all-platforms'), dorsandesk: link('https://dorsandesk.ir/'),
           notPossible: list('کی اتصال از راه دور ممکن نیست؟'), safety: list('برای امنیت خودت:')}; }"""
@@ -5940,7 +5940,7 @@ MIRROR_ITEMS = [
     ("ai-diagnostic", "#aiProblemInput", "s", True),
     ("remote-support", "#remoteSteps > .pp-step", "s", True), ("remote-support", ".pp-facts > .pp-fact", "s", True),
     ("remote-support", ".pp-two > .pp-card", "s", True),
-    ("remote-support", ".pp-steps-dot", "s", True), ("remote-support", ".pp-steps-track", "s", False),
+    ("remote-support", ".pp-rs-grid > .pp-rs-card", "s", True),
     ("slow-pc", ".pp-meters > .pp-meter", "s", True),
     ("plans", ".pp-price-grid > .pp-price-card", "s", True), ("plans", "#pricePacks > .pp-pack", "s", True), ("plans", "#pricePlans > .pp-plan", "s", True),
     ("plans", "#plansTitle", "s", False),
@@ -7045,7 +7045,7 @@ def v3s_remote_phone(ctx):
                 checks[f"{k}_no_navy_band"] = ("pass" if r["navy"] == 0 else "fail", f"{r['navy']} .pp-cta-navy")
                 checks[f"{k}_one_facts_card"] = ("pass" if r["one"] == 1 and r["facts"] == 3 else "fail", f"{r['one']} card, {r['facts']} facts")
                 checks[f"{k}_two_closed"] = ("pass" if r["n"] == 2 and not any(r["open"]) and r["np"] else "fail", f"{r['n']} panels, open {r['open']}, notPossible is panel {r['np']}")
-                checks[f"{k}_height"] = ("pass" if r["h"] <= 2300 else "fail", f"section height {r['h']:.0f}")
+                checks[f"{k}_height"] = ("pass" if r["h"] <= 2600 else "fail", f"section height {r['h']:.0f}")   # was 2300; phase 4 raised step and fact text to 16–18 px (owner's brief 2026-11-29), English measures 2494
                 if r["n"] == 2:
                     sums = page.locator(V3S_RP + " > summary")
                     got = []

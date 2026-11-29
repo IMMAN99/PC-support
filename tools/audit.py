@@ -1812,23 +1812,24 @@ async def main():
               f"{tabs}")
 
         # R1-06 — remote steps walk by themselves (motion allowed), stop when the visitor picks one; none with reduced motion.
+        # Phase 4 «Stepper» (owner's yes 2026-11-29 23:36): the rail fill grows in height; earlier steps carry data-done.
         await pg.emulate_media(reduced_motion="no-preference")
         await pg.reload(wait_until="load"); await pg.wait_for_timeout(300)
         s0 = await pg.evaluate("[...document.querySelectorAll('#remoteSteps [aria-current=\"step\"]')].map(b => b.dataset.step)")
         await pg.wait_for_timeout(2900)
         s1_ = await pg.evaluate("""() => ({ cur: [...document.querySelectorAll('#remoteSteps [aria-current="step"]')].map(b => b.dataset.step),
-                                            fill: document.getElementById('stepsFill').style.width,
+                                            fill: parseFloat(document.getElementById('stepsFill').style.height) || 0,
                                             hint: document.getElementById('stepsHint').textContent })""")
         await pg.evaluate("document.querySelector('#remoteSteps [data-step=\"2\"]').click()")
         await pg.wait_for_timeout(2800)
         s2 = await pg.evaluate("""() => ({ cur: [...document.querySelectorAll('#remoteSteps [aria-current="step"]')].map(b => b.dataset.step),
                                            hint: document.getElementById('stepsHint').textContent,
-                                           dots: [...document.querySelectorAll('.pp-steps-dot.is-on')].length })""")
+                                           done: [...document.querySelectorAll('#remoteSteps .pp-step[data-done]')].length })""")
         await pg.emulate_media(reduced_motion="reduce")
         await pg.reload(wait_until="load"); await pg.wait_for_timeout(2900)
         s3 = await pg.evaluate("[document.querySelector('#remoteSteps [aria-current=\"step\"]').dataset.step, document.getElementById('stepsHint').textContent]")
-        check(s0 == ["0"] and s1_["cur"] == ["1"] and s1_["fill"] == "50%" and s1_["hint"].startswith("قدم‌ها خودشان جلو می‌روند")
-              and s2["cur"] == ["2"] and s2["hint"] == "قدم ۳ از ۳" and s2["dots"] == 3 and s3 == ["0", "قدم ۱ از ۳"],
+        check(s0 == ["0"] and s1_["cur"] == ["1"] and s1_["fill"] > 0 and s1_["hint"].startswith("قدم‌ها خودشان جلو می‌روند")
+              and s2["cur"] == ["2"] and s2["hint"] == "قدم ۳ از ۳" and s2["done"] == 2 and s3 == ["0", "قدم ۱ از ۳"],
               "R1-06  قدم‌های ریموت خودشان جلو می‌روند، با انتخاب کاربر می‌ایستند؛ با «کاهش حرکت» حرکت نمی‌کنند",
               f"start={s0} · after 2.9s={s1_} · picked={s2} · reduced={s3}")
 

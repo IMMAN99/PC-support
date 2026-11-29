@@ -2872,10 +2872,11 @@
     let stepsIndex = 0;
     function stepsShow(i) {
       stepsIndex = i;
-      document.querySelectorAll('#remoteSteps .pp-step').forEach((b, k) => b.setAttribute('aria-current', k === i ? 'step' : 'false'));
-      document.querySelectorAll('.pp-steps-dot').forEach((d, k) => d.classList.toggle('is-on', k <= i));
-      const fill = document.getElementById('stepsFill');
-      if (fill) fill.style.width = (i * 50) + '%';
+      const btns = [...document.querySelectorAll('#remoteSteps .pp-step')];
+      btns.forEach((b, k) => { b.setAttribute('aria-current', k === i ? 'step' : 'false'); b.toggleAttribute('data-done', k < i); });
+      document.getElementById('remoteSteps')?.toggleAttribute('data-auto', stepsAuto);
+      const fill = document.getElementById('stepsFill');   // rail fill reaches the current step's number
+      if (fill && btns[i]) fill.style.height = (btns[i].offsetTop - btns[0].offsetTop) + 'px';
       const hint = document.getElementById('stepsHint');
       if (hint) hint.textContent = stepsAuto ? T('steps.hint.auto') : T('steps.hint.manual', { n: fmtNum(i + 1) });
     }
@@ -2887,6 +2888,7 @@
       box.addEventListener('focusin', e => { const b = e.target.closest('.pp-step'); if (b && stepsAuto) stop(b); });
       if (ppReduced()) stepsAuto = false;
       stepsShow(0);
+      window.addEventListener('resize', () => stepsShow(stepsIndex));   // step text rewraps, so the rail fill is measured again
       setInterval(() => { if (stepsAuto && !document.hidden) stepsShow((stepsIndex + 1) % 3); }, 2600);
     }
 
