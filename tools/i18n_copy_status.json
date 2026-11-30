@@ -946,33 +946,33 @@
     "slow.bottleneck.badge": "approved",
     "slow.bottleneck.less": "approved",
     "slow.bottleneck.more": "approved",
-    "ram.amt.4.text": "draft",
-    "ram.amt.8.text": "draft",
-    "ram.amt.16.text": "draft",
-    "ram.amt.32.text": "draft",
-    "ram.amt.64.text": "draft",
-    "ram.ddr3.speed": "draft",
-    "ram.ddr4.speed": "draft",
-    "ram.ddr5.speed": "draft",
-    "ram.ddr4.diff": "draft",
-    "ram.ddr5.diff": "draft",
-    "slow.tab.ram": "draft",
-    "slow.ram.title": "draft",
-    "slow.ram.lead": "draft",
-    "slow.ram.amt.head": "draft",
-    "slow.ram.type.head": "draft",
-    "slow.ram.ref": "draft",
-    "slow.ram.note": "draft",
-    "ram.amt.4": "draft",
-    "ram.amt.8": "draft",
-    "ram.amt.16": "draft",
-    "ram.amt.32": "draft",
-    "ram.amt.64": "draft",
-    "ram.amt.4.sub": "draft",
-    "ram.amt.8.sub": "draft",
-    "ram.amt.16.sub": "draft",
-    "ram.amt.32.sub": "draft",
-    "ram.amt.64.sub": "draft",
+    "ram.amt.4.text": "approved",
+    "ram.amt.8.text": "approved",
+    "ram.amt.16.text": "approved",
+    "ram.amt.32.text": "approved",
+    "ram.amt.64.text": "approved",
+    "ram.ddr3.speed": "approved",
+    "ram.ddr4.speed": "approved",
+    "ram.ddr5.speed": "approved",
+    "ram.ddr4.diff": "approved",
+    "ram.ddr5.diff": "approved",
+    "slow.tab.ram": "approved",
+    "slow.ram.title": "approved",
+    "slow.ram.lead": "approved",
+    "slow.ram.amt.head": "approved",
+    "slow.ram.type.head": "approved",
+    "slow.ram.ref": "approved",
+    "slow.ram.note": "approved",
+    "ram.amt.4": "approved",
+    "ram.amt.8": "approved",
+    "ram.amt.16": "approved",
+    "ram.amt.32": "approved",
+    "ram.amt.64": "approved",
+    "ram.amt.4.sub": "approved",
+    "ram.amt.8.sub": "approved",
+    "ram.amt.16.sub": "approved",
+    "ram.amt.32.sub": "approved",
+    "ram.amt.64.sub": "approved",
     "help.panel.ai.p": "approved",
     "help.panel.ai.li.4": "approved",
     "help.panel.ai.li.5": "approved"
@@ -2055,115 +2055,115 @@
     "ownerfix.1130.new.4": {
       "from": null,
       "to": "مقایسهٔ رم",
-      "status": "draft",
+      "status": "approved",
       "note": "Owner fixes 2026-11-30: new «مقایسهٔ رم» tab (data and approach A approved 15:45). Draft until the owner approves the wording."
     },
     "ownerfix.1130.new.5": {
       "from": null,
       "to": "رم چقدر باشد و از چه نوعی؟",
-      "status": "draft",
+      "status": "approved",
       "note": "Owner fixes 2026-11-30: new «مقایسهٔ رم» tab (data and approach A approved 15:45). Draft until the owner approves the wording."
     },
     "ownerfix.1130.new.6": {
       "from": null,
       "to": "اول ببین مقدار رم سیستمت برای کارت کافی است، بعد نوع‌های رم را با هم مقایسه کن.",
-      "status": "draft",
+      "status": "approved",
       "note": "Owner fixes 2026-11-30: new «مقایسهٔ رم» tab (data and approach A approved 15:45). Draft until the owner approves the wording."
     },
     "ownerfix.1130.new.7": {
       "from": null,
       "to": "مقدار رم",
-      "status": "draft",
+      "status": "approved",
       "note": "Owner fixes 2026-11-30: new «مقایسهٔ رم» tab (data and approach A approved 15:45). Draft until the owner approves the wording."
     },
     "ownerfix.1130.new.8": {
       "from": null,
       "to": "حداقل ویندوز",
-      "status": "draft",
+      "status": "approved",
       "note": "Owner fixes 2026-11-30: new «مقایسهٔ رم» tab (data and approach A approved 15:45). Draft until the owner approves the wording."
     },
     "ownerfix.1130.new.9": {
       "from": null,
       "to": "کارهای سبک",
-      "status": "draft",
+      "status": "approved",
       "note": "Owner fixes 2026-11-30: new «مقایسهٔ رم» tab (data and approach A approved 15:45). Draft until the owner approves the wording."
     },
     "ownerfix.1130.new.10": {
       "from": null,
       "to": "۱۶ گیگابایت",
-      "status": "draft",
+      "status": "approved",
       "note": "Owner fixes 2026-11-30: new «مقایسهٔ رم» tab (data and approach A approved 15:45). Draft until the owner approves the wording."
     },
     "ownerfix.1130.new.11": {
       "from": null,
       "to": "۳۲ گیگابایت",
-      "status": "draft",
+      "status": "approved",
       "note": "Owner fixes 2026-11-30: new «مقایسهٔ رم» tab (data and approach A approved 15:45). Draft until the owner approves the wording."
     },
     "ownerfix.1130.new.12": {
       "from": null,
       "to": "بازی و گرافیک",
-      "status": "draft",
+      "status": "approved",
       "note": "Owner fixes 2026-11-30: new «مقایسهٔ رم» tab (data and approach A approved 15:45). Draft until the owner approves the wording."
     },
     "ownerfix.1130.new.13": {
       "from": null,
       "to": "۶۴ گیگابایت",
-      "status": "draft",
+      "status": "approved",
       "note": "Owner fixes 2026-11-30: new «مقایسهٔ رم» tab (data and approach A approved 15:45). Draft until the owner approves the wording."
     },
     "ownerfix.1130.new.14": {
       "from": null,
       "to": "کار حرفه‌ای",
-      "status": "draft",
+      "status": "approved",
       "note": "Owner fixes 2026-11-30: new «مقایسهٔ رم» tab (data and approach A approved 15:45). Draft until the owner approves the wording."
     },
     "ownerfix.1130.new.15": {
       "from": null,
       "to": "برای وب‌گردی و کارهای سبک کافی است؛ کمترین مقدار مناسب برای ویندوز.",
-      "status": "draft",
+      "status": "approved",
       "note": "Owner fixes 2026-11-30: new «مقایسهٔ رم» tab (data and approach A approved 15:45). Draft until the owner approves the wording."
     },
     "ownerfix.1130.new.16": {
       "from": null,
       "to": "نوع رم",
-      "status": "draft",
+      "status": "approved",
       "note": "Owner fixes 2026-11-30: new «مقایسهٔ رم» tab (data and approach A approved 15:45). Draft until the owner approves the wording."
     },
     "ownerfix.1130.new.17": {
       "from": null,
       "to": "تا ۱۲٫۸ GB/s",
-      "status": "draft",
+      "status": "approved",
       "note": "Owner fixes 2026-11-30: new «مقایسهٔ رم» tab (data and approach A approved 15:45). Draft until the owner approves the wording."
     },
     "ownerfix.1130.new.18": {
       "from": null,
       "to": "تا ۲۵٫۶ GB/s",
-      "status": "draft",
+      "status": "approved",
       "note": "Owner fixes 2026-11-30: new «مقایسهٔ رم» tab (data and approach A approved 15:45). Draft until the owner approves the wording."
     },
     "ownerfix.1130.new.19": {
       "from": null,
       "to": "۳۸٫۴ تا ۵۱٫۲ GB/s",
-      "status": "draft",
+      "status": "approved",
       "note": "Owner fixes 2026-11-30: new «مقایسهٔ رم» tab (data and approach A approved 15:45). Draft until the owner approves the wording."
     },
     "ownerfix.1130.new.20": {
       "from": null,
       "to": "حدود ۲ برابر DDR3",
-      "status": "draft",
+      "status": "approved",
       "note": "Owner fixes 2026-11-30: new «مقایسهٔ رم» tab (data and approach A approved 15:45). Draft until the owner approves the wording."
     },
     "ownerfix.1130.new.21": {
       "from": null,
       "to": "DDR3 (مبنا)",
-      "status": "draft",
+      "status": "approved",
       "note": "Owner fixes 2026-11-30: new «مقایسهٔ رم» tab (data and approach A approved 15:45). Draft until the owner approves the wording."
     },
     "ownerfix.1130.new.22": {
       "from": null,
       "to": "برای حس سرعت، مقدار رم از نوع آن مهم‌تر است؛ سیستمی با ۸ گیگابایت DDR4 با رفتن به ۱۶ گیگابایت بیشتر سریع‌تر می‌شود تا با رفتن به DDR5. نوع رم را مادربرد تعیین می‌کند و این نوع‌ها جای هم نصب نمی‌شوند.",
-      "status": "draft",
+      "status": "approved",
       "note": "Owner fixes 2026-11-30: new «مقایسهٔ رم» tab (data and approach A approved 15:45). Draft until the owner approves the wording."
     }
   }

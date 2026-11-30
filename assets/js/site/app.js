@@ -4077,6 +4077,23 @@ other: { name: "کار دیگر", type: "توضیح تو" }
       set('ramTypeName', ramType.toUpperCase()); set('ramBarLabel', ramType.toUpperCase());
       set('ramTypeSpeed', T(RAM_TYPE[ramType][1]) || '—');
       set('ramTypeDiff', T(RAM_TYPE[ramType][2]));
+      ramCards();
+    }
+    // phone: one card per group with ‹ › like the bottleneck part cards; the chips are hidden below 768 px
+    const ramOpts = kind => [...document.querySelectorAll(`#ram-compare [aria-labelledby="${kind === 'amt' ? 'ramAmtHead' : 'ramTypeHead'}"] [role="radio"]`)];
+    function ramCards() {
+      document.querySelectorAll('#ram-compare [data-ram]').forEach(box => {
+        const opts = ramOpts(box.dataset.ram), i = opts.findIndex(o => o.getAttribute('aria-checked') === 'true');
+        if (i < 0) return;
+        box.querySelector('[data-main]').textContent = opts[i].querySelector('b').textContent.trim();
+        box.querySelector('[data-sub]').textContent = opts[i].querySelector('span')?.textContent.trim() || '';
+        box.querySelectorAll('.pp-bn-dots i').forEach((d, k) => d.toggleAttribute('data-on', k <= i));
+        box.querySelectorAll('.pp-bn-step').forEach(b => { const n = i + Number(b.dataset.step); b.disabled = n < 0 || n >= opts.length; });
+      });
+    }
+    function stepRam(kind, d) {
+      const opts = ramOpts(kind), n = opts.findIndex(o => o.getAttribute('aria-checked') === 'true') + d;
+      if (opts[n]) (kind === 'amt' ? setRamAmount : setRamType)(opts[n].dataset.value);
     }
     function setRamAmount(v, focus) {
       playHapticSound('click');

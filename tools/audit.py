@@ -1805,7 +1805,7 @@ async def main():
         check(tabs["afterKeys"] == ["helpTab-hard", ["helpPanel-hard"]] and tabs["click"] == ["helpPanel-track"]
               and tabs["selected"] == ["helpTab-track"] and tabs["tabindex"] == [-1, -1, -1, 0]
               and tabs["actions"] == ["#ai-diagnostic", "openRemoteModal()", "openBookingModal()", "openTrackingModal()"]
-              and tabs["lists"] == [3, 6, 5, 4],
+              and tabs["lists"] == [5, 6, 5, 4],
               "R1-05  «از کجا شروع کنم؟»: چهار کارت با کلیک و کلیدهای جهت، هر پنل با دکمهٔ کار خودش و فهرست کامل",
               f"{tabs}")
 
@@ -2213,7 +2213,7 @@ async def main():
             return { repeat: p.textContent.includes('عیب‌یاب هوشمند رایانه') || p.textContent.includes('مشکل سیستمت را بنویس'),
                      aiHead: document.getElementById('ai-diagnostic').textContent.includes('عیب‌یاب هوشمند رایانه'),
                      items: p.querySelectorAll('.pp-ticks li').length, cta: (p.querySelector('a.pp-btn') || {}).getAttribute?.('href') }; }""")
-        check(not tab1["repeat"] and tab1["aiHead"] and tab1["items"] == 3 and tab1["cta"] == "#ai-diagnostic",
+        check(not tab1["repeat"] and tab1["aiHead"] and tab1["items"] == 5 and tab1["cta"] == "#ai-diagnostic",
               "R1-22  کارت ۰۱ «از کجا شروع کنم؟» عنوان و متن بخش عیب‌یاب را تکرار نمی‌کند؛ فهرست و دکمه می‌مانند", f"{tab1}")
 
         # D-02 — the old soft reveal (.rise) still hides and then shows the tool cards when motion is allowed.

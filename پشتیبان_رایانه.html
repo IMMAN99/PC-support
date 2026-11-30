@@ -1236,6 +1236,14 @@
           <button type="button" role="radio" id="ramAmt32" class="pp-sp-opt" data-value="32" aria-checked="false" tabindex="-1" data-onclick="setRamAmount('32')"><b data-i18n="ram.amt.32">۳۲ گیگابایت</b><span class="pp-sp-v" data-i18n="ram.amt.32.sub">بازی و گرافیک</span></button>
           <button type="button" role="radio" id="ramAmt64" class="pp-sp-opt" data-value="64" aria-checked="false" tabindex="-1" data-onclick="setRamAmount('64')"><b data-i18n="ram.amt.64">۶۴ گیگابایت</b><span class="pp-sp-v" data-i18n="ram.amt.64.sub">کار حرفه‌ای</span></button>
         </div>
+        <div class="pp-bn-part pp-ram-card" data-ram="amt" role="group" aria-labelledby="ramAmtHead">
+          <div class="pp-bn-part-mid">
+            <button type="button" class="pp-bn-step" data-step="-1" data-onclick="stepRam('amt', -1)" aria-label="گزینهٔ ضعیف‌تر" data-i18n-attr="aria-label:slow.bottleneck.less">›</button>
+            <div class="pp-bn-part-val" aria-live="polite"><b data-main></b><span data-sub></span></div>
+            <button type="button" class="pp-bn-step" data-step="1" data-onclick="stepRam('amt', 1)" aria-label="گزینهٔ قوی‌تر" data-i18n-attr="aria-label:slow.bottleneck.more">‹</button>
+          </div>
+          <div class="pp-bn-dots" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
+        </div>
         <div class="pp-sp-show">
           <span class="pp-sp-tag" id="ramAmtName">۸ گیگابایت</span>
           <p class="pp-ram-verdict" id="ramVerdict">برای وب‌گردی و کارهای سبک کافی است؛ کمترین مقدار مناسب برای ویندوز.</p>
@@ -1247,6 +1255,14 @@
           <button type="button" role="radio" id="ramType3" class="pp-sp-opt" data-value="ddr3" aria-checked="false" tabindex="-1" data-onclick="setRamType('ddr3')"><b dir="ltr">DDR3</b><span class="pp-sp-v" data-i18n="ram.ddr3.speed">تا ۱۲٫۸ GB/s</span></button>
           <button type="button" role="radio" id="ramType4" class="pp-sp-opt" data-value="ddr4" aria-checked="true" tabindex="0" data-onclick="setRamType('ddr4')"><b dir="ltr">DDR4</b><span class="pp-sp-v" data-i18n="ram.ddr4.speed">تا ۲۵٫۶ GB/s</span></button>
           <button type="button" role="radio" id="ramType5" class="pp-sp-opt" data-value="ddr5" aria-checked="false" tabindex="-1" data-onclick="setRamType('ddr5')"><b dir="ltr">DDR5</b><span class="pp-sp-v" data-i18n="ram.ddr5.speed">۳۸٫۴ تا ۵۱٫۲ GB/s</span></button>
+        </div>
+        <div class="pp-bn-part pp-ram-card" data-ram="type" role="group" aria-labelledby="ramTypeHead">
+          <div class="pp-bn-part-mid">
+            <button type="button" class="pp-bn-step" data-step="-1" data-onclick="stepRam('type', -1)" aria-label="گزینهٔ ضعیف‌تر" data-i18n-attr="aria-label:slow.bottleneck.less">›</button>
+            <div class="pp-bn-part-val" aria-live="polite"><b data-main></b><span data-sub></span></div>
+            <button type="button" class="pp-bn-step" data-step="1" data-onclick="stepRam('type', 1)" aria-label="گزینهٔ قوی‌تر" data-i18n-attr="aria-label:slow.bottleneck.more">‹</button>
+          </div>
+          <div class="pp-bn-dots" aria-hidden="true"><i></i><i></i><i></i></div>
         </div>
         <div class="pp-sp-show">
           <span class="pp-sp-tag" id="ramTypeName" dir="ltr">DDR4</span>
