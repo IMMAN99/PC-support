@@ -48,7 +48,7 @@
         if (p < 1) requestAnimationFrame(step);
       })(t0);
     }
-    const AL_NUMS = ['benchBootTime', 'benchAppTime', 'benchReadSpeed'];
+    const AL_NUMS = ['benchReadSpeed'];
     const alCountAll = () => AL_NUMS.forEach(id => alCount(document.getElementById(id)));
 
     /* DESIGN-STEP3B: عدد گلوگاه با هر تغییرِ انتخاب‌ها از صفر شمرده می‌شود.

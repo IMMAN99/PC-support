@@ -2085,7 +2085,7 @@
       const sp = o && o.querySelector('span');
       return sp ? sp.textContent.trim() : '';
     }
-    const DROP_KEYS = ['simCpu', 'simRam', 'simStorage', 'remoteOsSelect', 'remoteCategorySelect', 'remoteToolSelect', 'remoteChannelSelect', 'aiProviderSelect'];
+    const DROP_KEYS = ['remoteOsSelect', 'remoteCategorySelect', 'remoteToolSelect', 'remoteChannelSelect', 'aiProviderSelect'];
     function syncDropLabels() {
       DROP_KEYS.forEach(key => {
         const input = document.getElementById(key), labelEl = document.getElementById(key + '-label');
@@ -2112,68 +2112,54 @@
       closeModalDropdown(key);
     }
 
-    function toggleCustomDropdown(type) {
+    /* Bottleneck parts (phase 5): option chips from 768 px, part cards with ‹ › below; both show the hidden simCpu/simRam/simStorage
+       value, which runBottleneckSimulation() and askAiAboutBottleneck() read. Option order = weak, middle, strong. */
+    const BN_PARTS = { cpu: 'simCpu', ram: 'simRam', storage: 'simStorage' };
+    const BN_LEVEL = [['weak', K('slow.level.weak')], ['ok', K('slow.level.ok')], ['good', K('slow.level.good')]];
+    const bnOpts = type => [...document.querySelectorAll(`.pp-bn-field[data-part="${type}"] .pp-bn-chip`)];
+    function selectCustomDropdownOption(type, value, focus) {
       playHapticSound('click');
-      const allMenus = ['cpu', 'ram', 'storage'];
-      allMenus.forEach(t => {
-        if (t !== type) {
-          closeCustomDropdown(t);
-        }
-      });
-
-      const cap = capitalize(type);
-      const menu = document.getElementById(`sim${cap}-menu`);
-      const arrow = document.getElementById(`sim${cap}-arrow`);
-      const trigger = document.getElementById(`sim${cap}-trigger`);
-      if (!menu) return;
-
-      const isHidden = menu.classList.contains("hidden");
-      if (isHidden) {
-        menu.classList.remove("hidden");
-        if (arrow) arrow.classList.add("rotate-180");
-        if (trigger) trigger.setAttribute("aria-expanded", "true");
-      } else {
-        closeCustomDropdown(type);
-      }
-    }
-
-    function closeCustomDropdown(type) {
-      const cap = capitalize(type);
-      const menu = document.getElementById(`sim${cap}-menu`);
-      const arrow = document.getElementById(`sim${cap}-arrow`);
-      const trigger = document.getElementById(`sim${cap}-trigger`);
-      if (menu) menu.classList.add("hidden");
-      if (arrow) arrow.classList.remove("rotate-180");
-      if (trigger) trigger.setAttribute("aria-expanded", "false");
-    }
-
-    function selectCustomDropdownOption(type, value, label) {
-      playHapticSound('click');
-      const cap = capitalize(type);
-      const input = document.getElementById(`sim${cap}`);
-      const labelEl = document.getElementById(`sim${cap}-label`);
-      if (input) input.value = value;
-      if (labelEl) labelEl.textContent = dropOptionText(`sim${cap}`, value) || label;
-
-      // Update active option styling and checkmarks
-      const options = document.querySelectorAll(`.sim${cap}-opt`);
-      options.forEach(opt => {
-        const check = opt.querySelector(".check-icon");
-        if (opt.getAttribute("data-value") === value) {
-          opt.className = `sim${cap}-opt w-full text-right px-3 py-2 rounded-xl text-xs text-brand-dark dark:text-white bg-brand-blue/10 text-brand-blue font-bold transition flex items-center justify-between`;
-          if (check) check.classList.remove("hidden");
-        } else {
-          opt.className = `sim${cap}-opt w-full text-right px-3 py-2 rounded-xl text-xs text-brand-dark dark:text-white hover:bg-brand-blue/10 hover:text-brand-blue transition flex items-center justify-between`;
-          if (check) check.classList.add("hidden");
-        }
-      });
-
-      closeCustomDropdown(type);
+      const input = document.getElementById(BN_PARTS[type]);
+      if (!input || !bnOpts(type).some(o => o.dataset.value === value)) return;
+      input.value = value;
+      bnOpts(type).forEach(o => { const on = o.dataset.value === value; o.setAttribute('aria-checked', on); o.tabIndex = on ? 0 : -1; if (on && focus) o.focus(); });
       runBottleneckSimulation();
     }
-
-    function capitalize(s) {
-      return s.charAt(0).toUpperCase() + s.slice(1);
+    function stepBottleneckPart(type, d) {
+      const opts = bnOpts(type), i = opts.findIndex(o => o.dataset.value === document.getElementById(BN_PARTS[type])?.value);
+      const n = Math.max(0, Math.min(opts.length - 1, i + d));
+      if (n !== i) selectCustomDropdownOption(type, opts[n].dataset.value);
+    }
+    // the chosen option of each part: chips, card text, level badge and the «گلوگاه» badge on the part the formula names
+    function bottleneckPartsShow(neck) {
+      Object.keys(BN_PARTS).forEach(type => {
+        const opts = bnOpts(type), i = opts.findIndex(o => o.dataset.value === document.getElementById(BN_PARTS[type])?.value);
+        if (i < 0) return;
+        const main = opts[i].querySelector('b').textContent.trim(), sub = opts[i].querySelector('span').textContent.trim();
+        const label = document.getElementById(BN_PARTS[type] + '-label'); if (label) label.textContent = `${main} (${sub})`;
+        opts.forEach((o, k) => { o.setAttribute('aria-checked', k === i); o.tabIndex = k === i ? 0 : -1; });
+        document.querySelectorAll(`#bottleneck [data-part="${type}"]`).forEach(box => {
+          box.toggleAttribute('data-neck', neck === type);
+          box.querySelectorAll('[data-lv]').forEach(lv => { lv.dataset.lv = BN_LEVEL[i][0]; lv.textContent = T(BN_LEVEL[i][1]); });
+          const m = box.querySelector('[data-main]'); if (m) m.textContent = main;
+          const sb = box.querySelector('[data-sub]'); if (sb) sb.textContent = sub;
+          box.querySelectorAll('.pp-bn-dots i').forEach((d, k) => d.toggleAttribute('data-on', k <= i));
+          box.querySelectorAll('.pp-bn-step').forEach(b => { b.disabled = (i + Number(b.dataset.step)) < 0 || (i + Number(b.dataset.step)) >= opts.length; });
+        });
+      });
+    }
+    // arrow keys inside one radio group move and choose (RTL: left = next); the drive list and the part chips
+    function initRadioArrows(root) {
+      root?.addEventListener('keydown', e => {
+        const g = e.target.closest('[role="radiogroup"]'); if (!g) return;
+        const opts = [...g.querySelectorAll('[role="radio"]')], i = opts.indexOf(e.target);
+        const d = { ArrowLeft: 1, ArrowDown: 1, ArrowRight: -1, ArrowUp: -1 }[e.key];
+        if (i < 0 || d === undefined) return;
+        e.preventDefault();
+        const o = opts[(i + d + opts.length) % opts.length];
+        if (o.id.startsWith('benchBtn')) setStorageBenchmark(o.id.slice(8).toLowerCase(), true);
+        else selectCustomDropdownOption(g.closest('[data-part]').dataset.part, o.dataset.value, true);
+      });
     }
 
     function switchDiagMode(mode) {
@@ -4039,29 +4025,32 @@ other: { name: "کار دیگر", type: "توضیح تو" }
       showToast(T('track.toast.status', { code: val }));
     }
 
-    /* SSD Speed Booster Benchmark Logic */
-    // [boot, app, read, boot diff, app diff, read diff, bar widths]
-    const BENCH = {
-      hdd: [K('bench.hdd.boot'), K('bench.hdd.app'), K('bench.hdd.read'), K('bench.base'), K('bench.base'), K('bench.base'), ["18%", "15%", "8%"]],
-      sata: [K('bench.sata.boot'), K('bench.sata.app'), K('bench.sata.read'), K('bench.sata.boot.diff'), K('bench.sata.app.diff'), K('bench.sata.read.diff'), ["75%", "72%", "40%"]],
-      nvme: [K('bench.nvme.boot'), K('bench.nvme.app'), K('bench.nvme.read'), K('bench.nvme.boot.diff'), K('bench.nvme.app.diff'), K('bench.nvme.read.diff'), ["95%", "90%", "95%"]]
+    /* Drive speed comparison (phase 5): rated maximum sequential read in MB/s (owner approved 2026-11-30); the bar is its share
+       of 15,000 MB/s, one linear scale; the HDD bar stays under it as the base. Names and values are the option's own (keyed) text. */
+    const BENCH = {   // [MB/s, tag, value key, difference key]
+      hdd: [190, 'HDD', K('bench.hdd.read'), K('bench.base')],
+      sata: [560, 'SATA SSD', K('bench.sata.read'), K('bench.sata.read.diff')],
+      nvme: [7450, 'PCIe 4.0', K('bench.nvme.read'), K('bench.nvme.read.diff')],
+      gen5: [14900, 'PCIe 5.0', K('bench.gen5.read'), K('bench.gen5.read.diff')]
     };
-    let benchType = 'hdd';
+    const BENCH_MAX = 15000;
+    let benchType = 'nvme';
+    const benchBtn = t => document.getElementById('benchBtn' + t[0].toUpperCase() + t.slice(1));
     function benchTexts(type) {
-      const row = BENCH[type] || BENCH.nvme;
-      ['benchBootTime', 'benchAppTime', 'benchReadSpeed', 'benchBootDiff', 'benchAppDiff', 'benchReadDiff'].forEach((id, i) => {
-        const el = document.getElementById(id); if (el) el.textContent = T(row[i]);   // .pp-meter-val is unicode-bidi: isolate, so a Latin unit (MB/s) stays one run
-      });
+      const name = benchBtn(type)?.querySelector('b')?.textContent.trim() || '';
+      const set = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
+      set('benchName', `\u2067${name}\u2069 · \u2066${BENCH[type][1]}\u2069`);   // isolates: a Persian name and a Latin tag keep their order in RTL
+      set('benchReadSpeed', T(BENCH[type][2]));   // .pp-meter-val is unicode-bidi: isolate, so a Latin unit (MB/s) stays one run
+      set('benchReadDiff', T(BENCH[type][3]));
+      set('benchBarLabel', name);
     }
-    function setStorageBenchmark(type) {
+    function setStorageBenchmark(type, focus) {
       playHapticSound('click');
-      const btns = { hdd: document.getElementById("benchBtnHdd"), sata: document.getElementById("benchBtnSata"), nvme: document.getElementById("benchBtnNvme") };
-      const activeClass = "px-4 py-1.5 rounded-full text-xs font-bold transition bg-white dark:bg-brand-dark text-brand-blue shadow-sm";
-      const inactiveClass = "px-4 py-1.5 rounded-full text-xs font-bold transition text-brand-gray hover:text-brand-dark dark:hover:text-white";
-      benchType = type === 'hdd' || type === 'sata' ? type : 'nvme';
-      Object.keys(btns).forEach(t => { if (btns[t]) btns[t].className = t === benchType ? activeClass : inactiveClass; });
-      const bars = ["benchBootBar", "benchAppBar", "benchReadBar"].map(id => document.getElementById(id));
-      bars.forEach((bar, i) => { if (bar) bar.style.width = BENCH[benchType][6][i]; });
+      benchType = BENCH[type] ? type : 'nvme';
+      Object.keys(BENCH).forEach(t => { const b = benchBtn(t); if (b) { b.setAttribute('aria-checked', t === benchType); b.tabIndex = t === benchType ? 0 : -1; } });
+      if (focus) benchBtn(benchType)?.focus();
+      document.getElementById('benchReadBar')?.style.setProperty('--s', (BENCH[benchType][0] / BENCH_MAX).toFixed(4));
+      const ref = document.getElementById('benchRefRow'); if (ref) ref.hidden = benchType === 'hdd';
       benchTexts(benchType);
     }
 
@@ -4081,17 +4070,17 @@ other: { name: "کار دیگر", type: "توضیح تو" }
       if (scoreEl) scoreEl.textContent = T('unit.percent', { n: fmtNum(score) });
 
       const TEXT = {
-        storage: [T('sim.storage.title'), T('sim.storage.desc'), "bg-amber-500/10 text-amber-500"],
-        ram: [T('sim.ram.title'), T('sim.ram.desc'), "bg-amber-500/10 text-amber-500"],
-        cpu: [T('sim.cpu.title'), T('sim.cpu.desc'), "bg-blue-500/10 text-blue-500"],
-        balanced: [T('sim.balanced.title'), T('sim.balanced.desc'), "bg-emerald-500/10 text-emerald-500"]
+        storage: [T('sim.storage.title'), T('sim.storage.desc')],
+        ram: [T('sim.ram.title'), T('sim.ram.desc')],
+        cpu: [T('sim.cpu.title'), T('sim.cpu.desc')],
+        balanced: [T('sim.balanced.title'), T('sim.balanced.desc')]
       }[bottleneckType];
       if (titleEl) titleEl.textContent = TEXT[0];
       if (descEl) descEl.textContent = TEXT[1];
-      if (pillEl) {
-        pillEl.textContent = T('sim.pill');
-        pillEl.className = `text-[10px] font-bold px-2.5 py-0.5 rounded-full ${TEXT[2]} mb-1 inline-block`;
-      }
+      if (pillEl) pillEl.textContent = T('sim.pill');
+      const bar = document.getElementById("simScoreBar");
+      if (bar) { bar.style.setProperty('--s', (score / 100).toFixed(2)); bar.dataset.lv = bottleneckType === 'balanced' ? 'good' : 'weak'; }
+      bottleneckPartsShow(bottleneckType);
       const projected = bottleneckProjectedScore(cpu, ram, storage);
       if (projLabelEl) projLabelEl.textContent = projected === null ? T('sim.upgrade.none') : T('sim.upgrade.label');
       if (projEl) {
@@ -4360,6 +4349,8 @@ other: { name: "کار دیگر", type: "توضیح تو" }
       // W1-8: the old local credits code (browser storage) no longer runs on load; Part D replaces it
       setInterval(renderPresence, 60000);   // S5: refreshed from the presence API
       runBottleneckSimulation();
+      initRadioArrows(document.getElementById('slow-pc'));
+      benchTexts(benchType);
       updateDiagnosticReport();
       updateBookingServiceCardsUI();
 
@@ -4391,20 +4382,12 @@ other: { name: "کار دیگر", type: "توضیح تو" }
           // W2 task 13: only the top layer closes (W1-2 and QA-3: the code popup and the legal window over a form are top layers)
           const top = layerTop();
           if (top) return LAYER_CLOSE[top.id]();
-          ['cpu', 'ram', 'storage'].forEach(closeCustomDropdown);
           closeMobileMenu();
         }
       });
 
-      // Click outside to close custom dropdowns (bottleneck + remote modal)
+      // Click outside to close the remote form's custom dropdowns
       document.addEventListener("click", (e) => {
-        ['cpu', 'ram', 'storage'].forEach(t => {
-          const cap = capitalize(t);
-          const container = document.getElementById(`customDrop${cap}Container`);
-          if (container && !container.contains(e.target)) {
-            closeCustomDropdown(t);
-          }
-        });
         (typeof MODAL_DROPDOWNS !== 'undefined' ? MODAL_DROPDOWNS : []).forEach(key => {
           const container = document.getElementById(key + 'Container');
           if (container && !container.contains(e.target)) closeModalDropdown(key);

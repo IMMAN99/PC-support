@@ -63,8 +63,6 @@ a.sr-only[href="#main"]:focus { display: inline-flex; align-items: center; min-h
 html #bookingModal [id^="serviceCard_"]:focus-visible { outline-width: 2px !important; outline-offset: 2px !important; }
 /* Decision 10 (owner, 2026-11-05; extended the same day to the floating chat launcher, which floats over the navy footer): light theme, controls inside navy areas and the launcher use the dark-theme ring. */
 html:not(.dark) :is(.pp-login-menu, .pp-cta-navy, #aiFloatingLauncherBtn) { --ring-in: #0B1424; --ring-out: #FFB48F; }
-/* adjacent buttons with no gap (disk switch): lift the focused one so a later sibling's background does not cover its ring */
-.pp-diskswitch button:focus-visible { position: relative; z-index: 1; }
 
 /* ---------- header ---------- */
 .pp-hdr { position: fixed; inset-inline: 0; top: 0; z-index: 40; color: var(--ink); }   /* V3: the bar floats over the page; its look is in the V3 phase 1 block at the end */
@@ -582,11 +580,8 @@ html.dark .dark\:bg-\[\#111112\], html.dark .dark\:bg-brand-darkCanvas { backgro
 
 /* ---------- R2: quality fixes (Poshtiban_PC_R2_Fixes_Preview.md) ---------- */
 /* A-2 + D-3: tool colours on the palette, every text ≥ 4.5:1; green stays for "online" only */
-#benchBootBar, #benchAppBar { background-color: var(--orange); }
-#benchReadBar { background-color: var(--accent); }
-#benchBootDiff, #benchAppDiff, #benchReadDiff { color: var(--peach-ink); }   /* on the raised tile: --accent is 4.44:1 there, --peach-ink is above 4.5:1 */
+#benchReadDiff { color: var(--peach-ink); }   /* on the raised tile: --accent is 4.44:1 there, --peach-ink is above 4.5:1 */
 #simScoreVal { color: var(--ink); }
-#simStatusPill { background-color: var(--peach) !important; color: var(--peach-ink) !important; }
 #remoteModalPresence.text-emerald-600 { color: var(--green-ink); }
 #intakeCheckCountText, #bookingModal .text-amber-600 { color: var(--peach-ink); }
 html:not(.dark) #bookingModal .text-rose-500\/70 { color: #B91C1C; }
@@ -611,51 +606,90 @@ html:root #main:focus-visible { outline: none !important; box-shadow: none; }   
 [role="dialog"] button.bg-brand-blue:not(.cal-day-cell) { border-radius: 999px; }
 #bookingModal .poshtiban-scrollbar:has(> [id^="serviceCard_"]) { padding-block: 6px; }   /* the scrolled list clipped the first and last card's ring (4 px) */
 
-/* ---------- W2 task 10: slow PC tools (Direction D: cards 24 px, pills, no shadow except the open menus).
-   The JS rewrites className on the disk buttons and the menu options, so those are styled by id, not by class. ---------- */
+/* ---------- W2 task 10: slow PC tools (Direction D: cards 24 px, pills, no shadow); phase 5 redesign below ---------- */
 .pp-tool { padding: 24px; border-radius: 24px; background: var(--surface); color: var(--ink); border: 1px solid var(--edge); }
 @media (min-width: 640px) { .pp-tool { padding: 32px; } }
-.pp-tool-top { display: flex; justify-content: center; margin-bottom: 28px; }
-.pp-diskswitch { display: inline-flex; padding: 8px; gap: 12px; border-radius: 999px; background: var(--raised); border: 1px solid var(--edge); }
-.pp-diskswitch button { min-height: 44px; padding: 8px 18px; border-radius: 999px; border: 0; background: transparent; color: var(--ink); font: inherit; font-size: 14px; font-weight: 700; box-shadow: none; cursor: pointer; }
-.pp-diskswitch button:hover { background: var(--blue2); color: var(--ink); }
-.pp-diskswitch button.text-brand-blue { background: var(--on-bg); color: var(--on-ink); box-shadow: none; }
-.pp-meters { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); gap: 16px; text-align: center; }
-.pp-meter { padding: 20px; border-radius: 24px; background: var(--raised); display: flex; flex-direction: column; gap: 6px; }
-.pp-meter-label { font-size: 14px; color: var(--muted); font-weight: 600; }
-.pp-meter-val { font-size: 30px; font-weight: 800; line-height: 1.3; color: var(--ink); }
 .pp-bar { height: 8px; border-radius: 999px; background: var(--edge); overflow: hidden; margin-top: 4px; }
-.pp-bar .bench-bar { height: 100%; border-radius: 999px; transition: width .5s ease-out; }
-.pp-meter-diff { font-size: 14px; font-weight: 700; display: block; margin-top: 4px; }
-.pp-sim-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); gap: 16px; margin-bottom: 28px; }
-.pp-field-label { display: block; font-size: 14px; font-weight: 700; color: var(--ink); margin-bottom: 8px; }
-.pp-drop { position: relative; }
-.pp-drop-btn { width: 100%; min-height: 48px; display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 16px; border-radius: 12px;   /* = the remote form menu (rounded-xl); audit:R2-08 compares the two */  border: 2px solid var(--outline); background: var(--surface); color: var(--ink); font: inherit; font-size: 15px; font-weight: 600; text-align: start; cursor: pointer; box-shadow: none; }
-.pp-drop-btn:hover { background: var(--blue2); }
-.pp-drop-arrow { width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor; color: var(--muted); }
-.pp-drop-menu { position: absolute; inset-inline: 0; top: 100%; margin-top: 6px; z-index: 40; padding: 6px; border-radius: 20px; background: var(--surface); border: 1px solid var(--edge); box-shadow: 0 18px 40px -20px var(--shadow); display: flex; flex-direction: column; gap: 2px; }
-.pp-drop-menu.hidden { display: none; }
-#slow-pc :is(#simCpu-menu, #simRam-menu, #simStorage-menu) button { min-height: 44px; padding: 8px 14px; border-radius: 14px; border: 0; background: transparent; color: var(--ink); font: inherit; font-size: 15px; font-weight: 500; text-align: start; cursor: pointer; }
-#slow-pc :is(#simCpu-menu, #simRam-menu, #simStorage-menu) button:hover { background: var(--blue2); color: var(--ink); }
-#slow-pc :is(#simCpu-menu, #simRam-menu, #simStorage-menu) button.font-bold { background: var(--raised); color: var(--ink); font-weight: 800; }
-#slow-pc :is(#simCpu-menu, #simRam-menu, #simStorage-menu) .check-icon { color: var(--peach-ink); font-weight: 800; }
-.pp-gauge { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 20px; padding: 24px; border-radius: 24px; background: var(--raised); }
-.pp-gauge-main { display: flex; align-items: center; gap: 16px; min-width: 0; flex: 1 1 320px; }
-.pp-gauge-score { font-size: 40px; font-weight: 800; line-height: 1.2; flex: none; }
-#simStatusPill { border-radius: 999px; font-size: 13px; padding: 2px 12px; }
-.pp-gauge-title { margin: 0; font-size: 17px; font-weight: 800; color: var(--ink); }
-.pp-gauge-desc { margin: 4px 0 0; font-size: 15px; line-height: 1.8; color: var(--muted); }
-.pp-gauge-up { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; padding-inline-start: 24px; border-inline-start: 1px solid var(--edge); flex: none; }
-.pp-gauge-uplabel { display: block; font-size: 14px; color: var(--muted); }
-.pp-gauge-upval { font-size: 24px; font-weight: 800; color: var(--peach-ink); }
-.pp-gauge-ask.pp-gauge-ask { min-height: 44px; padding: 8px 18px; border-radius: 999px; font-size: 14px; }
-@media (max-width: 640px) {
-  .pp-gauge-up { width: 100%; align-items: center; padding-inline-start: 0; border-inline-start: 0; padding-top: 16px; border-top: 1px solid var(--edge); }
-  .pp-gauge-main { flex-basis: 100%; }
+/* phase 5: a bar is its share of the track (--s, 0..1), drawn with a transform from the start side; 6 px floor so the HDD base never vanishes */
+.pp-bar .bench-bar { height: 100%; width: 100%; min-width: 6px; border-radius: 999px; background: var(--orange); transform-origin: right center; transform: scaleX(var(--s, 1)); transition: transform 300ms cubic-bezier(.23, 1, .32, 1); }
+html[dir="ltr"] .pp-bar .bench-bar { transform-origin: left center; }
+.pp-bar .bench-bar[data-base] { background: var(--outline); }
+.pp-bar .bench-bar[data-lv="good"] { background: var(--online); }
+.pp-meter-val { font-size: 30px; font-weight: 800; line-height: 1.3; color: var(--ink); }
+
+/* phase 5 «مقایسهٔ سرعت هارد»: drive list beside one result; linear scale with the HDD base under the chosen bar */
+.pp-sp { display: grid; grid-template-columns: minmax(0, 18rem) minmax(0, 1fr); gap: 28px; align-items: start; }
+.pp-sp-opts { display: flex; flex-direction: column; gap: 8px; }
+.pp-sp-opt { display: flex; justify-content: space-between; align-items: center; gap: 10px; min-height: 52px; padding: 10px 14px; border-radius: 16px; border: 1px solid var(--edge); background: var(--raised); color: var(--ink); font: inherit; text-align: start; cursor: pointer; }
+.pp-sp-opt b { font-size: 15px; }
+.pp-sp-v { font-size: 13px; font-weight: 700; color: var(--muted); unicode-bidi: isolate; white-space: nowrap; }
+.pp-sp-opt[aria-checked="true"] { background: var(--on-bg); border-color: var(--on-bg); color: var(--on-ink); }
+.pp-sp-opt[aria-checked="true"] .pp-sp-v { color: var(--on-ink); }
+.pp-sp-show { display: flex; flex-direction: column; gap: 8px; padding: 24px; border-radius: 24px; background: var(--raised); min-width: 0; }
+.pp-sp-tag { font-size: 13px; font-weight: 700; color: var(--muted); font-feature-settings: normal; }
+.pp-sp-big { font-size: clamp(28px, 5vw, 40px); }
+.pp-sp-diff { font-size: 14px; font-weight: 700; color: var(--accent); }
+.pp-sp-bars { display: flex; flex-direction: column; gap: 10px; margin-top: 10px; }
+.pp-sp-row { display: grid; grid-template-columns: minmax(0, 9rem) minmax(0, 1fr); align-items: center; gap: 12px; font-size: 13px; font-weight: 700; color: var(--muted); }
+.pp-sp-row .pp-bar { height: 12px; margin: 0; }
+.pp-sp-ticks { display: flex; justify-content: space-between; margin-inline-start: calc(9rem + 12px); font-size: 12px; color: var(--soft); }
+.pp-sp-note { margin: 22px 0 0; padding: 14px 16px; border-radius: 16px; background: var(--blue2); color: var(--muted); font-size: 14px; line-height: 1.9; }
+@media (max-width: 720px) {
+  .pp-sp { grid-template-columns: minmax(0, 1fr); gap: 16px; }
+  .pp-sp-opts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .pp-sp-opt { flex-direction: column; align-items: flex-start; }
+  .pp-sp-row { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+  .pp-sp-ticks { margin-inline-start: 0; }
 }
-@media (max-width: 520px) {
-  .pp-diskswitch { display: flex; flex-direction: column; width: 100%; border-radius: 24px; }
-  .pp-diskswitch button { width: 100%; }
+
+/* phase 5 «تحلیل گلوگاه»: option chips from 768 px, part cards with ‹ › below; one result card */
+.pp-bn { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 28px; align-items: start; }
+.pp-bn-fields { display: flex; flex-direction: column; gap: 18px; min-width: 0; }
+.pp-bn-field { border: 0; margin: 0; padding: 0; min-width: 0; }
+.pp-bn-field legend { display: flex; align-items: center; gap: 8px; padding: 0; margin-bottom: 10px; font-size: 15px; font-weight: 800; }
+.pp-bn-chips { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.pp-bn-chip { display: flex; flex-direction: column; gap: 2px; align-items: flex-start; min-height: 56px; padding: 10px 12px; border-radius: 14px; border: 1px solid var(--edge); background: var(--raised); color: var(--ink); font: inherit; text-align: start; cursor: pointer; }
+.pp-bn-chip b { font-size: 14px; }
+.pp-bn-chip span { font-size: 12px; color: var(--muted); font-feature-settings: normal; }
+.pp-bn-chip[aria-checked="true"] { background: var(--on-bg); border-color: var(--on-bg); color: var(--on-ink); }
+.pp-bn-chip[aria-checked="true"] span { color: var(--on-ink); }
+.pp-bn-lv { font-size: 12px; font-weight: 700; padding: 2px 10px; border-radius: 999px; background: var(--blue2); color: var(--muted); }
+.pp-bn-lv[data-lv="weak"] { background: var(--peach); color: var(--peach-ink); }
+.pp-bn-lv[data-lv="good"] { background: var(--green); color: var(--green-ink); }
+.pp-bn-neck { display: none; font-size: 12px; font-weight: 800; padding: 2px 10px; border-radius: 999px; background: var(--orange); color: var(--orange-ink); }
+[data-neck] .pp-bn-neck { display: inline-block; }
+.pp-bn-parts { display: none; }
+.pp-bn-part { display: flex; flex-direction: column; gap: 12px; padding: 18px; border-radius: 22px; background: var(--raised); border: 2px solid transparent; min-width: 0; }
+.pp-bn-part[data-neck] { border-color: var(--orange); }
+.pp-bn-part-top { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.pp-bn-part-top b { font-size: 16px; margin-inline-end: auto; }
+.pp-bn-part-mid { display: grid; grid-template-columns: 44px minmax(0, 1fr) 44px; align-items: center; gap: 8px; }
+.pp-bn-part-val { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 2px; min-width: 0; }
+.pp-bn-part-val b { font-size: 17px; }
+.pp-bn-part-val span { font-size: 12.5px; color: var(--muted); font-feature-settings: normal; }
+.pp-bn-step { width: 44px; height: 44px; border-radius: 999px; border: 1px solid var(--edge); background: var(--surface); color: var(--ink); font: inherit; font-size: 22px; line-height: 1; cursor: pointer; }
+.pp-bn-step:disabled { opacity: .35; cursor: default; }
+.pp-bn-dots { display: flex; justify-content: center; gap: 6px; }
+.pp-bn-dots i { width: 22px; height: 6px; border-radius: 999px; background: var(--edge); }
+.pp-bn-dots i[data-on] { background: var(--on-bg); }
+.pp-bn-part[data-neck] .pp-bn-dots i[data-on] { background: var(--orange); }
+.pp-bn-res { display: flex; flex-direction: column; gap: 10px; padding: 24px; border-radius: 24px; background: var(--raised); min-width: 0; }
+.pp-bn-pill { font-size: 12px; font-weight: 700; color: var(--muted); }
+.pp-bn-scoreline { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 14px; }
+.pp-bn-bar { height: 14px; margin: 0; }
+.pp-gauge-score { font-size: 40px; font-weight: 800; line-height: 1.2; flex: none; }
+.pp-gauge-title { margin: 4px 0 0; font-size: 18px; font-weight: 800; line-height: 1.6; color: var(--ink); }
+.pp-gauge-desc { margin: 0; font-size: 15px; line-height: 1.8; color: var(--muted); }
+.pp-bn-up { padding-top: 12px; border-top: 1px solid var(--edge); }
+.pp-gauge-uplabel { font-size: 14px; color: var(--muted); }
+.pp-gauge-upval { font-size: 20px; font-weight: 800; color: var(--peach-ink); white-space: nowrap; }
+.pp-gauge-ask.pp-gauge-ask { align-self: flex-start; min-height: 44px; padding: 8px 18px; border-radius: 999px; font-size: 14px; }
+.pp-bn-small { margin: 0; font-size: 13px; line-height: 1.8; color: var(--soft); }
+:is(.pp-sp-opt, .pp-bn-chip, .pp-bn-step):focus-visible { position: relative; z-index: 1; }
+@media (max-width: 900px) { .pp-bn { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 767.98px) {
+  .pp-bn-fields { display: none; }
+  .pp-bn-parts { display: flex; flex-direction: column; gap: 14px; }
 }
 
 /* ---------- motion (all of it stops with reduced-motion) ---------- */
