@@ -67,6 +67,15 @@
         if (document.getElementById('benchReadSpeed')?.textContent !== before) ['benchReadSpeed', 'benchReadDiff'].forEach(id => arrive(document.getElementById(id)));
       };
     }
+    [['setRamAmount', ['ramVerdict']], ['setRamType', ['ramTypeSpeed', 'ramTypeDiff']]].forEach(([name, ids]) => {
+      if (typeof window[name] !== 'function') return;
+      const orig = window[name];
+      window[name] = function (v, focus) {
+        const before = document.getElementById(ids[0])?.textContent;
+        orig(v, focus);
+        if (document.getElementById(ids[0])?.textContent !== before) ids.forEach(id => arrive(document.getElementById(id)));
+      };
+    });
     if (typeof runBottleneckSimulation === 'function') {
       const orig = runBottleneckSimulation;
       window.runBottleneckSimulation = function () {

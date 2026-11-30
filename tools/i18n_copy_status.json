@@ -179,7 +179,6 @@
     "remote.safety.3": "approved",
     "remote.safety.4": "approved",
     "remote.safety.5": "approved",
-    "remote.dorsan.name": "approved",
     "slow.title": "approved",
     "slow.tabs.aria": "approved",
     "slow.tab.speed": "approved",
@@ -946,7 +945,37 @@
     "slow.bench.note": "approved",
     "slow.bottleneck.badge": "approved",
     "slow.bottleneck.less": "approved",
-    "slow.bottleneck.more": "approved"
+    "slow.bottleneck.more": "approved",
+    "ram.amt.4.text": "draft",
+    "ram.amt.8.text": "draft",
+    "ram.amt.16.text": "draft",
+    "ram.amt.32.text": "draft",
+    "ram.amt.64.text": "draft",
+    "ram.ddr3.speed": "draft",
+    "ram.ddr4.speed": "draft",
+    "ram.ddr5.speed": "draft",
+    "ram.ddr4.diff": "draft",
+    "ram.ddr5.diff": "draft",
+    "slow.tab.ram": "draft",
+    "slow.ram.title": "draft",
+    "slow.ram.lead": "draft",
+    "slow.ram.amt.head": "draft",
+    "slow.ram.type.head": "draft",
+    "slow.ram.ref": "draft",
+    "slow.ram.note": "draft",
+    "ram.amt.4": "draft",
+    "ram.amt.8": "draft",
+    "ram.amt.16": "draft",
+    "ram.amt.32": "draft",
+    "ram.amt.64": "draft",
+    "ram.amt.4.sub": "draft",
+    "ram.amt.8.sub": "draft",
+    "ram.amt.16.sub": "draft",
+    "ram.amt.32.sub": "draft",
+    "ram.amt.64.sub": "draft",
+    "help.panel.ai.p": "approved",
+    "help.panel.ai.li.4": "approved",
+    "help.panel.ai.li.5": "approved"
   },
   "fa_changes": {
     "ai.ocr.trying": {
@@ -1998,6 +2027,144 @@
       "to": "در کارهای روزمره و بازی، NVMe نسل ۵ محسوس سریع‌تر از نسل ۴ نیست؛ اما SATA در بعضی بازی‌ها ۲ تا ۴ برابر دیرتر از NVMe بارگذاری می‌کند.",
       "status": "approved",
       "note": "Phase 5 «سیستمت کند است؟» redesign: Focus speed comparison and chips/part-cards bottleneck (owner picks 2026-11-30 11:49 and 11:59); read-speed data approved 11:22; brand names and sources removed at the owner's request. Owner approved the wording and the CPU year ranges 2026-11-30 15:09."
+    },
+    "ownerfix.1130.removed.1": {
+      "from": "درسان‌دسک",
+      "to": null,
+      "status": "approved",
+      "note": "Owner fixes 2026-11-30: AnyDesk / درسان‌دسک tags under «برای امنیت خودت:» deleted (owner 15:41)."
+    },
+    "ownerfix.1130.new.1": {
+      "from": null,
+      "to": "مشکلت را بنویس یا از پیغام خطا عکس بگیر؛ عیب‌یاب قدم‌به‌قدم راه‌حل پیشنهاد می‌دهد و اگر حل نشد، به کارشناس وصلت می‌کند.",
+      "status": "approved",
+      "note": "Owner fixes 2026-11-30: «عیب‌یاب هوشمند» help panel gets a sentence and two ticks like the other panels (owner approved the wording 15:45)."
+    },
+    "ownerfix.1130.new.2": {
+      "from": null,
+      "to": "پیشنهاد راه‌حل قدم‌به‌قدم",
+      "status": "approved",
+      "note": "Owner fixes 2026-11-30: «عیب‌یاب هوشمند» help panel gets a sentence and two ticks like the other panels (owner approved the wording 15:45)."
+    },
+    "ownerfix.1130.new.3": {
+      "from": null,
+      "to": "اگر حل نشد، وصل شدن به کارشناس",
+      "status": "approved",
+      "note": "Owner fixes 2026-11-30: «عیب‌یاب هوشمند» help panel gets a sentence and two ticks like the other panels (owner approved the wording 15:45)."
+    },
+    "ownerfix.1130.new.4": {
+      "from": null,
+      "to": "مقایسهٔ رم",
+      "status": "draft",
+      "note": "Owner fixes 2026-11-30: new «مقایسهٔ رم» tab (data and approach A approved 15:45). Draft until the owner approves the wording."
+    },
+    "ownerfix.1130.new.5": {
+      "from": null,
+      "to": "رم چقدر باشد و از چه نوعی؟",
+      "status": "draft",
+      "note": "Owner fixes 2026-11-30: new «مقایسهٔ رم» tab (data and approach A approved 15:45). Draft until the owner approves the wording."
+    },
+    "ownerfix.1130.new.6": {
+      "from": null,
+      "to": "اول ببین مقدار رم سیستمت برای کارت کافی است، بعد نوع‌های رم را با هم مقایسه کن.",
+      "status": "draft",
+      "note": "Owner fixes 2026-11-30: new «مقایسهٔ رم» tab (data and approach A approved 15:45). Draft until the owner approves the wording."
+    },
+    "ownerfix.1130.new.7": {
+      "from": null,
+      "to": "مقدار رم",
+      "status": "draft",
+      "note": "Owner fixes 2026-11-30: new «مقایسهٔ رم» tab (data and approach A approved 15:45). Draft until the owner approves the wording."
+    },
+    "ownerfix.1130.new.8": {
+      "from": null,
+      "to": "حداقل ویندوز",
+      "status": "draft",
+      "note": "Owner fixes 2026-11-30: new «مقایسهٔ رم» tab (data and approach A approved 15:45). Draft until the owner approves the wording."
+    },
+    "ownerfix.1130.new.9": {
+      "from": null,
+      "to": "کارهای سبک",
+      "status": "draft",
+      "note": "Owner fixes 2026-11-30: new «مقایسهٔ رم» tab (data and approach A approved 15:45). Draft until the owner approves the wording."
+    },
+    "ownerfix.1130.new.10": {
+      "from": null,
+      "to": "۱۶ گیگابایت",
+      "status": "draft",
+      "note": "Owner fixes 2026-11-30: new «مقایسهٔ رم» tab (data and approach A approved 15:45). Draft until the owner approves the wording."
+    },
+    "ownerfix.1130.new.11": {
+      "from": null,
+      "to": "۳۲ گیگابایت",
+      "status": "draft",
+      "note": "Owner fixes 2026-11-30: new «مقایسهٔ رم» tab (data and approach A approved 15:45). Draft until the owner approves the wording."
+    },
+    "ownerfix.1130.new.12": {
+      "from": null,
+      "to": "بازی و گرافیک",
+      "status": "draft",
+      "note": "Owner fixes 2026-11-30: new «مقایسهٔ رم» tab (data and approach A approved 15:45). Draft until the owner approves the wording."
+    },
+    "ownerfix.1130.new.13": {
+      "from": null,
+      "to": "۶۴ گیگابایت",
+      "status": "draft",
+      "note": "Owner fixes 2026-11-30: new «مقایسهٔ رم» tab (data and approach A approved 15:45). Draft until the owner approves the wording."
+    },
+    "ownerfix.1130.new.14": {
+      "from": null,
+      "to": "کار حرفه‌ای",
+      "status": "draft",
+      "note": "Owner fixes 2026-11-30: new «مقایسهٔ رم» tab (data and approach A approved 15:45). Draft until the owner approves the wording."
+    },
+    "ownerfix.1130.new.15": {
+      "from": null,
+      "to": "برای وب‌گردی و کارهای سبک کافی است؛ کمترین مقدار مناسب برای ویندوز.",
+      "status": "draft",
+      "note": "Owner fixes 2026-11-30: new «مقایسهٔ رم» tab (data and approach A approved 15:45). Draft until the owner approves the wording."
+    },
+    "ownerfix.1130.new.16": {
+      "from": null,
+      "to": "نوع رم",
+      "status": "draft",
+      "note": "Owner fixes 2026-11-30: new «مقایسهٔ رم» tab (data and approach A approved 15:45). Draft until the owner approves the wording."
+    },
+    "ownerfix.1130.new.17": {
+      "from": null,
+      "to": "تا ۱۲٫۸ GB/s",
+      "status": "draft",
+      "note": "Owner fixes 2026-11-30: new «مقایسهٔ رم» tab (data and approach A approved 15:45). Draft until the owner approves the wording."
+    },
+    "ownerfix.1130.new.18": {
+      "from": null,
+      "to": "تا ۲۵٫۶ GB/s",
+      "status": "draft",
+      "note": "Owner fixes 2026-11-30: new «مقایسهٔ رم» tab (data and approach A approved 15:45). Draft until the owner approves the wording."
+    },
+    "ownerfix.1130.new.19": {
+      "from": null,
+      "to": "۳۸٫۴ تا ۵۱٫۲ GB/s",
+      "status": "draft",
+      "note": "Owner fixes 2026-11-30: new «مقایسهٔ رم» tab (data and approach A approved 15:45). Draft until the owner approves the wording."
+    },
+    "ownerfix.1130.new.20": {
+      "from": null,
+      "to": "حدود ۲ برابر DDR3",
+      "status": "draft",
+      "note": "Owner fixes 2026-11-30: new «مقایسهٔ رم» tab (data and approach A approved 15:45). Draft until the owner approves the wording."
+    },
+    "ownerfix.1130.new.21": {
+      "from": null,
+      "to": "DDR3 (مبنا)",
+      "status": "draft",
+      "note": "Owner fixes 2026-11-30: new «مقایسهٔ رم» tab (data and approach A approved 15:45). Draft until the owner approves the wording."
+    },
+    "ownerfix.1130.new.22": {
+      "from": null,
+      "to": "برای حس سرعت، مقدار رم از نوع آن مهم‌تر است؛ سیستمی با ۸ گیگابایت DDR4 با رفتن به ۱۶ گیگابایت بیشتر سریع‌تر می‌شود تا با رفتن به DDR5. نوع رم را مادربرد تعیین می‌کند و این نوع‌ها جای هم نصب نمی‌شوند.",
+      "status": "draft",
+      "note": "Owner fixes 2026-11-30: new «مقایسهٔ رم» tab (data and approach A approved 15:45). Draft until the owner approves the wording."
     }
   }
 }

@@ -370,7 +370,7 @@ html[dir="ltr"] .pp-help-card::before { background-image: linear-gradient(to rig
    and a bar that counts down to the next automatic step. #stepsFill height is set by stepsShow() in app.js. */
 .pp-steps { --pp-step-t: .26s cubic-bezier(.23,1,.32,1); position: relative; display: flex; flex-direction: column; gap: 6px; }   /* one timing for fill, number and frame: they move as one */
 .pp-steps::before, .pp-steps-fill { content: ""; position: absolute; inset-inline-start: 23px; top: 30px; width: 3px; border-radius: 3px; }
-.pp-steps::before { bottom: 30px; background: var(--line); }
+.pp-steps::before { height: var(--pp-rail, auto); bottom: 30px; background: var(--line); }   /* --pp-rail (app.js stepsShow) ends the rail at the last number */
 .pp-steps-fill { height: 0; background: var(--orange); transition: height var(--pp-step-t); }
 .pp-step { position: relative; display: flex; gap: 16px; align-items: flex-start; padding: 6px 0; border: 0; border-radius: 20px; background: none; font: inherit; text-align: start; color: var(--ink); cursor: pointer; min-width: 0; }
 .pp-step-num { position: relative; z-index: 1; width: 48px; height: 48px; flex: none; border-radius: 16px; display: grid; place-items: center; font-size: 22px; font-weight: 900; background: var(--blue); color: var(--ink); transition: background-color var(--pp-step-t), color var(--pp-step-t); }
@@ -637,6 +637,9 @@ html[dir="ltr"] .pp-bar .bench-bar { transform-origin: left center; }
 .pp-sp-row .pp-bar { height: 12px; margin: 0; }
 .pp-sp-row[hidden] { display: none; }   /* the HDD base row hides when HDD itself is chosen */
 .pp-sp-ticks { display: flex; justify-content: space-between; font-size: 12px; color: var(--soft); }
+.pp-ram-h { margin: 0 0 12px; font-size: 16px; font-weight: 800; }
+.pp-sp + .pp-ram-h { margin-top: 28px; }
+.pp-ram-verdict { margin: 0; font-size: 17px; font-weight: 700; line-height: 1.9; }
 .pp-sp-note { margin: 22px 0 0; padding: 14px 16px; border-radius: 16px; background: var(--blue2); color: var(--muted); font-size: 14px; line-height: 1.9; }
 @media (max-width: 720px) {
   .pp-sp-opts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }

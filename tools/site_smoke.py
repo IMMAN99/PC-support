@@ -7066,7 +7066,7 @@ def v3s_remote_phone(ctx):
     try:
         page.evaluate("document.querySelectorAll('#remote-support details.pp-acc').forEach(d => d.open = true)"); page.wait_for_timeout(150)
         for i, g in enumerate(page.evaluate(V3S_GAPS)):
-            checks[f"panel{i}_gaps"] = ("pass" if g and min(g) >= 12 else "fail", f"p to list, list to button: {g}")
+            checks[f"panel{i}_gaps"] = ("pass" if (g and min(g) >= 12) or (g == [] and i == 1) else "fail", f"p to list, list to button: {g}")   # panel 1 (safety) is one list since the AnyDesk tags were removed (owner 2026-11-30)
     finally:
         c.close()
     return result("V3-S-REMOTE-PHONE", checks)
@@ -7104,7 +7104,7 @@ def v3s_remote_desk(ctx):
     c, page = v3_page(ctx, "light", "fa", 1440, 900)
     try:
         for i, g in enumerate(page.evaluate(V3S_GAPS)):
-            checks[f"panel{i}_gaps"] = ("pass" if g and min(g) >= 12 else "fail", f"p to list, list to button: {g}")
+            checks[f"panel{i}_gaps"] = ("pass" if (g and min(g) >= 12) or (g == [] and i == 1) else "fail", f"p to list, list to button: {g}")   # panel 1 (safety) is one list since the AnyDesk tags were removed (owner 2026-11-30)
     finally:
         c.close()
     return result("V3-S-REMOTE-DESK", checks)
