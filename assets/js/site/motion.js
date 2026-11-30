@@ -27,60 +27,54 @@
                       : Math.round(n).toLocaleString('en-US').replace(/,/g, '٬');
       return alFa(str);
     }
+    // counts from the value it last showed (0 the first time) to the number at the start of el's text; a new call stops the old one
     function alCount(el, dur) {
       if (!el) return;
-      const m = (el.dataset.alTarget || el.textContent).trim().match(/^([\d\u06F0-\u06F9,٬٫.]+)\s*(.*)$/);
-      delete el.dataset.alTarget;
+      const m = el.textContent.trim().match(/^([\d\u06F0-\u06F9,٬٫.]+)(\s*.*)$/);
       if (!m) return;
       const target = parseFloat(m[1]
         .replace(/[\u06F0-\u06F9]/g, d => String(d.charCodeAt(0) - 0x06F0))
         .replace(/[٬,]/g, '').replace('٫', '.'));
-      if (!isFinite(target) || target <= 0) return;
-      const unit = m[2] ? ' ' + m[2].trim() : '';
+      if (!isFinite(target) || target < 0) return;
+      const from = el._alTo ?? 0, run = el._alRun = (el._alRun || 0) + 1;
+      el._alTo = target;
+      const unit = m[2];   // as written: «۳۰٪» has no space, «۵ ثانیه» has one
       const dec = /[٫.]/.test(m[1]) ? 1 : 0;
-      if (reduced()) { el.textContent = alFmt(target, dec) + unit; return; }
+      if (reduced() || from === target) { el.textContent = alFmt(target, dec) + unit; return; }
       const t0 = performance.now();
-      const total = dur || 900;
       (function step(now) {
-        const p = Math.min(1, (now - t0) / total);
+        if (el._alRun !== run) return;
+        const p = Math.min(1, (now - t0) / dur);
         const e = 1 - Math.pow(1 - p, 3);
-        el.textContent = alFmt(target * e, dec) + unit;
+        el.textContent = alFmt(from + (target - from) * e, dec) + unit;
         if (p < 1) requestAnimationFrame(step);
       })(t0);
     }
-    const AL_NUMS = ['benchBootTime', 'benchAppTime', 'benchReadSpeed'];
-    const alCountAll = () => AL_NUMS.forEach(id => alCount(document.getElementById(id)));
 
-    /* DESIGN-STEP3B: عدد گلوگاه با هر تغییرِ انتخاب‌ها از صفر شمرده می‌شود.
-       با شنوندهٔ سطح سکشن کار می‌کند، پس منطق خودِ شبیه‌ساز دست‌نخورده می‌ماند. */
-    const bottSec = document.getElementById('bottleneck');
-    if (bottSec) {
-      const alSim = () => alCount(document.getElementById('simScoreVal'), 650);
-      bottSec.addEventListener('input', alSim);
-      bottSec.addEventListener('click', e => { if (e.target.closest('button')) alSim(); });
-    }
-
-    /* با هر کلیک SSD/SATA/HDD اعداد از صفر شمرده می‌شوند (تعامل قبلی دست‌نخورده می‌ماند) */
+    /* Phase 5 choreography: one 300 ms ease-out beat per pick. The bar (CSS transform, 300 ms) leads; the number and its label
+       arrive with it, never after it. Badges and names switch at once. Reduced motion: values switch, nothing moves. */
+    const BEAT = 300, EASE = 'cubic-bezier(.23, 1, .32, 1)';
+    const arrive = el => {   // text that changed: a short fade and 3 px settle, restarted (not stacked) on a fast second pick
+      if (!el || reduced()) return;
+      el.getAnimations().forEach(a => a.cancel());
+      el.animate([{ opacity: .35, transform: 'translateY(3px)' }, { opacity: 1, transform: 'none' }], { duration: BEAT, easing: EASE });
+    };
     if (typeof setStorageBenchmark === 'function') {
-      const alOrigBench = setStorageBenchmark;
-      window.setStorageBenchmark = function (t) {
-        alOrigBench(t);
-        AL_NUMS.forEach(id => { const n = document.getElementById(id); if (n) delete n.dataset.alTarget; });
-        alCountAll();
+      const orig = setStorageBenchmark;
+      window.setStorageBenchmark = function (t, focus) {
+        const before = document.getElementById('benchReadSpeed')?.textContent;
+        orig(t, focus);
+        if (document.getElementById('benchReadSpeed')?.textContent !== before) ['benchReadSpeed', 'benchReadDiff'].forEach(id => arrive(document.getElementById(id)));
       };
     }
-    /* اولین باری که سکشن مقایسهٔ حافظه دیده می‌شود */
-    const benchSec = document.getElementById('speed-booster');
-    if (benchSec && 'IntersectionObserver' in window) {
-      if (!reduced()) AL_NUMS.forEach(id => {
-        const n = document.getElementById(id); if (!n) return;
-        const t = n.textContent.trim(); n.dataset.alTarget = t;
-        n.textContent = t.replace(/^[\d\u06F0-\u06F9,٬٫.]+/, v => /[٫.]/.test(v) ? (alEn() ? '0.0' : '۰٫۰') : (alEn() ? '0' : '۰'));
-      });
-      const io = new IntersectionObserver(es => {
-        es.forEach(e => { if (e.isIntersecting) { alCountAll(); io.disconnect(); } });
-      }, { threshold: .25 });
-      io.observe(benchSec);
+    if (typeof runBottleneckSimulation === 'function') {
+      const orig = runBottleneckSimulation;
+      window.runBottleneckSimulation = function () {
+        const title = document.getElementById('simBottleneckTitle')?.textContent;
+        orig();
+        alCount(document.getElementById('simScoreVal'), BEAT);
+        if (document.getElementById('simBottleneckTitle')?.textContent !== title) ['simBottleneckTitle', 'simBottleneckDesc'].forEach(id => arrive(document.getElementById(id)));
+      };
     }
 
   })();

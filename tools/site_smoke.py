@@ -1527,8 +1527,9 @@ MOTION_B = {"FP-AI": "#aiAnalyzeBtn", "FP-CALC": "#benchBtnHdd"}
 # FP-CALC expected outputs, recorded in task 2 on the clean site (section 13 "expected values recorded in task 2").
 CALC_INPUTS = ("0", "abc", "120", "۱۲۰")
 CALC_BASELINE = {"credit 0": "عددی بین ۳۰ و ۳٬۰۰۰ بنویس", "credit abc": "عددی بین ۳۰ و ۳٬۰۰۰ بنویس", "credit 120": "۸۴۰٬۰۰۰ تومان",
-                 "credit ۱۲۰": "۸۴۰٬۰۰۰ تومان", "bench Hdd": "۵۵ ثانیه | ۱۸٫۵ ثانیه | ۱۱۰ MB/s", "bench Sata": "۱۴ ثانیه | ۴٫۲ ثانیه | ۵۵۰ MB/s",
-                 "bench Nvme": "۷ ثانیه | ۲٫۴ ثانیه | ۵٬۰۰۰ MB/s", "bottleneck score": "۳۰٪"}   # recorded 2026-11-04, 375 and 1280 identical
+                 "credit ۱۲۰": "۸۴۰٬۰۰۰ تومان", "bench Hdd": "۱۵۰ تا ۱۹۰ MB/s | مبنای مقایسه", "bench Sata": "تا ۵۶۰ MB/s | حدود ۳ تا ۴ برابر هارد",
+                 "bench Nvme": "تا ۷,۴۵۰ MB/s | حدود ۴۰ تا ۵۰ برابر هارد", "bench Gen5": "۱۴,۷۰۰ تا ۱۴,۹۰۰ MB/s | حدود ۸۰ تا ۱۰۰ برابر هارد",
+                 "bottleneck score": "۳۰٪"}   # recorded 2026-11-04, 375 and 1280 identical; bench rows replaced by the phase 5 data (owner approved 2026-11-30)
 
 # Owner decision 8, answered (a) on 2026-11-05 (section 12 "(a) Isolate in W2"): task 20 guards the guide's start-up in app.js. With
 # either guide file blocked or throwing, everything except the guide answer works; FP-HERO, FP-AI and FP-DRAWER show the phone and
@@ -2093,9 +2094,10 @@ def calc_values(page):
     for v in CALC_INPUTS:
         page.fill("#creditCalcInput", v)
         out[f"credit {v}"] = page.evaluate(stable % "document.getElementById('creditCalcOut').innerText.trim()")
-    for b in ("Hdd", "Sata", "Nvme"):
+    page.click("#slowTab-speed")   # phase 5: «تحلیل گلوگاه» is the first tab, so the speed comparison is opened first
+    for b in ("Hdd", "Sata", "Nvme", "Gen5"):
         page.click(f"#benchBtn{b}")
-        out[f"bench {b}"] = page.evaluate(stable % "['benchBootTime','benchAppTime','benchReadSpeed'].map(i => document.getElementById(i).textContent.trim()).join(' | ')")
+        out[f"bench {b}"] = page.evaluate(stable % "['benchReadSpeed','benchReadDiff'].map(i => document.getElementById(i).textContent.trim()).join(' | ')")
     page.click("#slowTab-bottleneck")
     out["bottleneck score"] = page.evaluate(stable % "document.getElementById('simScoreVal').textContent.trim()")
     return out
@@ -2109,7 +2111,7 @@ def fp_calc(page, w, skip_bench=False):
         return worked, False, f"baseline not recorded; values {vals}"
     base = CALC_BASELINE
     if _no_fa(page):   # S-06: the outputs are script messages, so '' (numbers inside messages too): assert that, never force `worked`
-        base = {k: (" |  | " if k.startswith("bench ") else "") for k in CALC_BASELINE}
+        base = {k: ("— | " if k.startswith("bench ") else "") for k in CALC_BASELINE}   # phase 5 break-ui: a missing read value shows «—»
         worked = all(vals[k] == base[k] for k in vals if k in base and not (skip_bench and k.startswith("bench ")))
     diff = {k: (v, base.get(k)) for k, v in vals.items() if v != base.get(k)}
     rec = {k: d for k, d in diff.items() if skip_bench and k.startswith("bench ")}    # S-10: recorded, not compared (CALC_SKIP_BENCH)
@@ -3458,19 +3460,24 @@ def focus_ring_scroll_into_view(page):
         return {id: document.activeElement.id, top: Math.round(r.top * 10) / 10, bottom: Math.round(r.bottom * 10) / 10, hdr: h, vh: document.documentElement.clientHeight,
                 ok: r.top - 4 >= h && r.bottom + 4 <= document.documentElement.clientHeight}; }"""
     lib(page)
-    page.focus("#benchBtnHdd")
-    page.evaluate("""() => { const r = document.getElementById('benchBtnSata').getBoundingClientRect();
+    # phase 5: the drive list is a radio group (one Tab stop), so the pair is the checked CPU chip and the checked RAM chip, one Tab apart
+    # below 768 px the chips are hidden and the part cards show: there the pair is the CPU card's "stronger" step and the RAM card's "weaker" step
+    page.evaluate("""() => { const chips = document.querySelector('.pp-bn-fields').offsetParent !== null;
+        document.querySelector(chips ? '[data-part="cpu"] .pp-bn-chip[aria-checked="true"]' : '.pp-bn-part[data-part="cpu"] [data-step="1"]').id = 'ringA';
+        document.querySelector(chips ? '[data-part="ram"] .pp-bn-chip[aria-checked="true"]' : '.pp-bn-part[data-part="ram"] [data-step="-1"]').id = 'ringB'; }""")
+    page.focus("#ringA")
+    page.evaluate("""() => { const r = document.getElementById('ringB').getBoundingClientRect();
         scrollTo({top: scrollY + r.bottom - document.documentElement.clientHeight + 1.5, behavior: 'instant'}); }""")
-    before = page.evaluate("() => document.getElementById('benchBtnSata').getBoundingClientRect().bottom")
+    before = page.evaluate("() => document.getElementById('ringB').getBoundingClientRect().bottom")
     page.keyboard.press("Tab"); _scroll_settle(page)
-    a = page.evaluate(RING, "benchBtnSata")
-    page.evaluate("""() => { const r = document.getElementById('benchBtnHdd').getBoundingClientRect(), h = document.getElementById('mainHeader').getBoundingClientRect().bottom;
+    a = page.evaluate(RING, "ringB")
+    page.evaluate("""() => { const r = document.getElementById('ringA').getBoundingClientRect(), h = document.getElementById('mainHeader').getBoundingClientRect().bottom;
         scrollTo({top: scrollY + r.top - h - 1, behavior: 'instant'}); }""")
-    before_top = page.evaluate("() => document.getElementById('benchBtnHdd').getBoundingClientRect().top - document.getElementById('mainHeader').getBoundingClientRect().bottom")
+    before_top = page.evaluate("() => document.getElementById('ringA').getBoundingClientRect().top - document.getElementById('mainHeader').getBoundingClientRect().bottom")
     page.keyboard.press("Shift+Tab"); _scroll_settle(page)
-    b = page.evaluate(RING, "benchBtnHdd")
-    return {"bottom_edge": _ck(a["id"] == "benchBtnSata" and a["ok"], f"box bottom before Tab {before:.1f}; after {a}"),
-            "under_header": _ck(b["id"] == "benchBtnHdd" and b["ok"], f"box top {before_top:.1f} px below the header before Shift+Tab; after {b}")}
+    b = page.evaluate(RING, "ringA")
+    return {"bottom_edge": _ck(a["id"] == "ringB" and a["ok"], f"box bottom before Tab {before:.1f}; after {a}"),
+            "under_header": _ck(b["id"] == "ringA" and b["ok"], f"box top {before_top:.1f} px below the header before Shift+Tab; after {b}")}
 
 
 def layer_main_click_then_tab(page):
@@ -5935,7 +5942,7 @@ MIRROR_ITEMS = [
     ("remote-support", "#remoteSteps > .pp-step", "s", True), ("remote-support", ".pp-facts > .pp-fact", "s", True),
     ("remote-support", ".pp-two > .pp-card", "s", True),
     ("remote-support", ".pp-rs-grid > .pp-rs-card", "s", True),
-    ("slow-pc", ".pp-meters > .pp-meter", "s", True),
+    ("slow-pc", ".pp-bn-chips > .pp-bn-chip", "s", True),
     ("plans", ".pp-price-grid > .pp-price-card", "s", True), ("plans", "#pricePacks > .pp-pack", "s", True), ("plans", "#pricePlans > .pp-plan", "s", True),
     ("plans", "#plansTitle", "s", False),
     ("office", "#officeCard", "s", True), ("office", "#officeMap", "e", True), ("office", "#warrantyCard", "s", True),
@@ -6490,7 +6497,7 @@ def v3_check_plans(ctx):
     c, page = v3_page(ctx, "light", "fa", 1440, 900)
     try:
         r = page.evaluate("""() => { const a = [...document.querySelectorAll('#mainHeader .pp-nav a')], i = a.findIndex(e => e.dataset.i18n === 'nav.plans');
-          const repair = a.findIndex(e => e.dataset.i18n === 'nav.repair'), e = a[i];
+          const repair = a.findIndex(e => e.dataset.i18n === 'nav.slow'), e = a[i];
           return {i, repair, text: e && e.textContent.trim(), href: e && e.getAttribute('href')}; }""")
         ok = r["i"] > r["repair"] >= 0 and r["text"] == "قیمت‌ها" and r["href"] == "#plans"
         checks["nav_link"] = ("pass" if ok else "fail", f"{r}")

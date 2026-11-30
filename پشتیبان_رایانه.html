@@ -649,16 +649,7 @@
     }
 
     /* ===== DESIGN-STEP2 — گام ۲ جلای نهایی =====
-       D-04 هالهٔ گوشهٔ کارت · D-08 پر شدن نوارهای سنجش · D-10 زبان واحد دکمه‌ها · DESIGN-STEP2 */
-
-    /* D-08 — نوارهای سنجش: پر شدن از سمت شروع (راست) در اولین ورود کارت.
-       پهنای نوار و تعامل بعدی (تغییر HDD/SATA/NVMe) دست‌نخورده می‌ماند. */
-    @media (prefers-reduced-motion: no-preference) {
-      html.js .bench-card .bench-bar { transform: scaleX(0); transform-origin: 100% 50%;
-        transition: transform .7s cubic-bezier(.16,1,.3,1) .12s, width .5s ease-out; }
-      html[dir="ltr"].js .bench-card .bench-bar { transform-origin: 0 50%; }
-      html.js .bench-card.in .bench-bar { transform: scaleX(1); }
-    }
+       D-04 هالهٔ گوشهٔ کارت · D-10 زبان واحد دکمه‌ها · DESIGN-STEP2 */
 
     /* D-10 — زبان واحد دکمه‌های اصلی: هاور ۱٫۰۲ · فشردن ۰٫۹۸.   [DESIGN-STEP2B]
        سلکتور «مرکب» است: همهٔ شرط‌ها روی خودِ دکمه بررسی می‌شوند (نه فرزندش)، پس
@@ -725,7 +716,7 @@
       <nav class="pp-nav" aria-label="اصلی" data-i18n-attr="aria-label:nav.aria">
         <a href="#ai-diagnostic" data-i18n="nav.ai">عیب‌یاب هوشمند</a>
         <a href="#remote-support" data-i18n="nav.remote">پشتیبانی ریموت</a>
-        <a href="#office" data-i18n="nav.repair">تعمیر حضوری</a>
+        <a href="#slow-pc" data-i18n="nav.slow">کندی سیستم</a>
         <a href="#plans" data-i18n="nav.plans">قیمت‌ها</a>
         <a href="#office" data-i18n="nav.office">دفتر ما</a>
       </nav>
@@ -775,6 +766,7 @@
       </div>
       <a class="pp-menu-link" href="#ai-diagnostic" data-onclick="closeMobileMenu()"><span data-i18n="menu.ai">عیب‌یاب هوشمند</span><svg class="pp-arw" data-arrow="next" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M19 12H5M11 6l-6 6 6 6"></path></svg></a>
       <a class="pp-menu-link" href="#remote-support" data-onclick="closeMobileMenu()"><span data-i18n="menu.remote">پشتیبانی ریموت</span><svg class="pp-arw" data-arrow="next" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M19 12H5M11 6l-6 6 6 6"></path></svg></a>
+      <a class="pp-menu-link" href="#slow-pc" data-onclick="closeMobileMenu()"><span data-i18n="menu.slow">کندی سیستم</span><svg class="pp-arw" data-arrow="next" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M19 12H5M11 6l-6 6 6 6"></path></svg></a>
       <a class="pp-menu-link" href="#office" data-onclick="closeMobileMenu()"><span data-i18n="menu.office">تعمیر حضوری و دفتر ما</span><svg class="pp-arw" data-arrow="next" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M19 12H5M11 6l-6 6 6 6"></path></svg></a>
       <a class="pp-menu-link" href="#plans" data-onclick="closeMobileMenu()"><span data-i18n="menu.plans">قیمت‌ها</span><svg class="pp-arw" data-arrow="next" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M19 12H5M11 6l-6 6 6 6"></path></svg></a>
       <button type="button" class="pp-menu-link" data-onclick="closeMobileMenu(); openTrackingModal();"><span data-i18n="menu.track">پیگیری درخواست</span><svg class="pp-arw" data-arrow="next" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M19 12H5M11 6l-6 6 6 6"></path></svg></button>
@@ -1122,191 +1114,113 @@
     </div>
   </section>
 
-  <!-- R1 «سیستمت کند است؟»: disk speed comparison and bottleneck estimate, one section with two tabs -->
+  <!-- R1 «سیستمت کند است؟»: bottleneck estimate and drive speed comparison, one section with two tabs (phase 5: bottleneck first) -->
   <section id="slow-pc" class="pp-wrap pp-sec pp-rv" aria-labelledby="slowTitle">
     <div class="pp-sec-head"><h2 id="slowTitle" class="pp-h2" data-i18n="slow.title">سیستمت کند است؟</h2></div>
     <div class="pp-seg" role="tablist" aria-label="سیستمت کند است؟" id="slowTabs" data-i18n-attr="aria-label:slow.tabs.aria">
-      <button type="button" role="tab" id="slowTab-speed" aria-controls="speed-booster" aria-selected="true" tabindex="0" data-i18n="slow.tab.speed">مقایسهٔ سرعت هارد</button>
-      <button type="button" role="tab" id="slowTab-bottleneck" aria-controls="bottleneck" aria-selected="false" tabindex="-1" data-i18n="slow.tab.bottleneck">تحلیل گلوگاه</button>
+      <button type="button" role="tab" id="slowTab-bottleneck" aria-controls="bottleneck" aria-selected="true" tabindex="0" data-i18n="slow.tab.bottleneck">تحلیل گلوگاه</button>
+      <button type="button" role="tab" id="slowTab-speed" aria-controls="speed-booster" aria-selected="false" tabindex="-1" data-i18n="slow.tab.speed">مقایسهٔ سرعت هارد</button>
     </div>
-  <div id="speed-booster" class="pp-tabpanel" role="tabpanel" aria-labelledby="slowTab-speed">
-    <div class="pp-tabpanel-head"><b data-i18n="slow.speed.title">هارد معمولی، SSD یا NVMe؛ چقدر فرق دارند؟</b><p data-i18n="slow.speed.lead">ببین اگر هارد قدیمی را با SSD عوض کنی، سیستمت چقدر سریع‌تر می‌شود. عددها نمونه‌اند و سرعت واقعی به مدل قطعه و سیستمت بستگی دارد.</p></div>
 
-    <!-- SSD Comparison Controls -->
-    <div class="pp-tool rise bench-card">
-      <div class="pp-tool-top">
-        <div class="pp-diskswitch">
-          <button data-onclick="setStorageBenchmark('hdd')" id="benchBtnHdd" class="px-4 py-1.5 rounded-full text-xs font-bold transition text-brand-gray hover:text-brand-dark dark:hover:text-white" data-i18n="slow.bench.btn.hdd">
-            هارد مکانیکی (HDD)
-          </button>
-          <button data-onclick="setStorageBenchmark('sata')" id="benchBtnSata" class="px-4 py-1.5 rounded-full text-xs font-bold transition text-brand-gray hover:text-brand-dark dark:hover:text-white" data-i18n="slow.bench.btn.sata">
-            اس‌اس‌دی ساتا (SATA SSD)
-          </button>
-          <button data-onclick="setStorageBenchmark('nvme')" id="benchBtnNvme" class="px-4 py-1.5 rounded-full text-xs font-bold transition bg-white dark:bg-brand-dark text-brand-blue shadow-sm" data-i18n="slow.bench.btn.nvme">
-            فوق‌سریع (NVMe Gen4)
-          </button>
+  <!-- Bottleneck estimate (tab 1): option chips from 768 px, part cards below 768 px; same formula (bottleneckScore) -->
+  <div id="bottleneck" class="pp-tabpanel" role="tabpanel" aria-labelledby="slowTab-bottleneck">
+    <div class="pp-tabpanel-head"><b data-i18n="slow.bottleneck.title">کدام قطعه سیستمت را کند کرده؟</b><p data-i18n="slow.bottleneck.lead">مشخصات سیستمت را انتخاب کن تا ببینی کدام قطعه احتمالاً جلوی سرعتش را گرفته. این یک تخمین ساده است، نه تست واقعی سیستم.</p></div>
+    <div class="pp-tool rise">
+      <input type="hidden" id="simCpu" value="mid"><span id="simCpu-label" hidden></span>
+      <input type="hidden" id="simRam" value="8"><span id="simRam-label" hidden></span>
+      <input type="hidden" id="simStorage" value="hdd"><span id="simStorage-label" hidden></span>
+      <div class="pp-bn">
+        <div class="pp-bn-fields">
+          <fieldset class="pp-bn-field" data-part="cpu">
+            <legend><span id="bnName-cpu" data-i18n="slow.cpu.label">پردازنده</span><span class="pp-bn-lv" data-lv></span><span class="pp-bn-neck" data-i18n="slow.bottleneck.badge">گلوگاه</span></legend>
+            <div class="pp-bn-chips" role="radiogroup" aria-labelledby="bnName-cpu">
+            <button type="button" role="radio" class="pp-bn-chip" data-value="old" aria-checked="false" tabindex="-1" data-onclick="selectCustomDropdownOption('cpu', 'old')"><b data-i18n="slow.cpu.low">قدیمی</b><span data-i18n="slow.cpu.low.sub">حدود ۲۰۱۷ و قبل‌تر</span></button>
+            <button type="button" role="radio" class="pp-bn-chip" data-value="mid" aria-checked="false" tabindex="-1" data-onclick="selectCustomDropdownOption('cpu', 'mid')"><b data-i18n="slow.cpu.mid">میان‌رده</b><span data-i18n="slow.cpu.mid.sub">۲۰۱۸ تا ۲۰۲۱</span></button>
+            <button type="button" role="radio" class="pp-bn-chip" data-value="new" aria-checked="false" tabindex="-1" data-onclick="selectCustomDropdownOption('cpu', 'new')"><b data-i18n="slow.cpu.high">جدید</b><span data-i18n="slow.cpu.high.sub">۲۰۲۲ به بعد</span></button>
+            </div>
+          </fieldset>
+          <fieldset class="pp-bn-field" data-part="ram">
+            <legend><span id="bnName-ram" data-i18n="slow.ram.label">رم</span><span class="pp-bn-lv" data-lv></span><span class="pp-bn-neck" data-i18n="slow.bottleneck.badge">گلوگاه</span></legend>
+            <div class="pp-bn-chips" role="radiogroup" aria-labelledby="bnName-ram">
+            <button type="button" role="radio" class="pp-bn-chip" data-value="4" aria-checked="false" tabindex="-1" data-onclick="selectCustomDropdownOption('ram', '4')"><b data-i18n="slow.ram.low">۴ گیگابایت</b><span data-i18n="slow.ram.low.sub">محدود</span></button>
+            <button type="button" role="radio" class="pp-bn-chip" data-value="8" aria-checked="false" tabindex="-1" data-onclick="selectCustomDropdownOption('ram', '8')"><b data-i18n="slow.ram.mid">۸ گیگابایت</b><span data-i18n="slow.ram.mid.sub">معمولی</span></button>
+            <button type="button" role="radio" class="pp-bn-chip" data-value="16" aria-checked="false" tabindex="-1" data-onclick="selectCustomDropdownOption('ram', '16')"><b data-i18n="slow.ram.high">۱۶ گیگابایت یا بیشتر</b><span data-i18n="slow.ram.high.sub">ایده‌آل</span></button>
+            </div>
+          </fieldset>
+          <fieldset class="pp-bn-field" data-part="storage">
+            <legend><span id="bnName-storage" data-i18n="slow.storage.label">هارد</span><span class="pp-bn-lv" data-lv></span><span class="pp-bn-neck" data-i18n="slow.bottleneck.badge">گلوگاه</span></legend>
+            <div class="pp-bn-chips" role="radiogroup" aria-labelledby="bnName-storage">
+            <button type="button" role="radio" class="pp-bn-chip" data-value="hdd" aria-checked="false" tabindex="-1" data-onclick="selectCustomDropdownOption('storage', 'hdd')"><b data-i18n="slow.storage.hdd">هارد مکانیکی</b><span data-i18n="slow.storage.hdd.sub">HDD</span></button>
+            <button type="button" role="radio" class="pp-bn-chip" data-value="sata" aria-checked="false" tabindex="-1" data-onclick="selectCustomDropdownOption('storage', 'sata')"><b data-i18n="slow.storage.sata">اس‌اس‌دی ساتا</b><span data-i18n="slow.storage.sata.sub">SATA SSD</span></button>
+            <button type="button" role="radio" class="pp-bn-chip" data-value="nvme" aria-checked="false" tabindex="-1" data-onclick="selectCustomDropdownOption('storage', 'nvme')"><b data-i18n="slow.storage.nvme">اس‌اس‌دی NVMe</b><span data-i18n="slow.storage.nvme.sub">M.2</span></button>
+            </div>
+          </fieldset>
         </div>
-      </div>
-
-      <!-- Speed Meters Grid -->
-      <div class="pp-meters">
-        
-        <div class="pp-meter">
-          <span class="pp-meter-label" data-i18n="slow.speed.boot.label">زمان بوت ویندوز ۱۱</span>
-          <div class="pp-meter-val" id="benchBootTime">
-            ۷ ثانیه
+        <div class="pp-bn-parts">
+          <div class="pp-bn-part" data-part="cpu" role="group" aria-labelledby="bnCard-cpu">
+            <div class="pp-bn-part-top"><b id="bnCard-cpu" data-i18n="slow.cpu.label">پردازنده</b><span class="pp-bn-lv" data-lv></span><span class="pp-bn-neck" data-i18n="slow.bottleneck.badge">گلوگاه</span></div>
+            <div class="pp-bn-part-mid">
+              <button type="button" class="pp-bn-step" data-step="-1" data-onclick="stepBottleneckPart('cpu', -1)" aria-label="گزینهٔ ضعیف‌تر" data-i18n-attr="aria-label:slow.bottleneck.less">›</button>
+              <div class="pp-bn-part-val" aria-live="polite"><b data-main></b><span data-sub></span></div>
+              <button type="button" class="pp-bn-step" data-step="1" data-onclick="stepBottleneckPart('cpu', 1)" aria-label="گزینهٔ قوی‌تر" data-i18n-attr="aria-label:slow.bottleneck.more">‹</button>
+            </div>
+            <div class="pp-bn-dots" aria-hidden="true"><i></i><i></i><i></i></div>
           </div>
-          <div class="pp-bar">
-            <div id="benchBootBar" class="bench-bar" style="width: 92%"></div>
+          <div class="pp-bn-part" data-part="ram" role="group" aria-labelledby="bnCard-ram">
+            <div class="pp-bn-part-top"><b id="bnCard-ram" data-i18n="slow.ram.label">رم</b><span class="pp-bn-lv" data-lv></span><span class="pp-bn-neck" data-i18n="slow.bottleneck.badge">گلوگاه</span></div>
+            <div class="pp-bn-part-mid">
+              <button type="button" class="pp-bn-step" data-step="-1" data-onclick="stepBottleneckPart('ram', -1)" aria-label="گزینهٔ ضعیف‌تر" data-i18n-attr="aria-label:slow.bottleneck.less">›</button>
+              <div class="pp-bn-part-val" aria-live="polite"><b data-main></b><span data-sub></span></div>
+              <button type="button" class="pp-bn-step" data-step="1" data-onclick="stepBottleneckPart('ram', 1)" aria-label="گزینهٔ قوی‌تر" data-i18n-attr="aria-label:slow.bottleneck.more">‹</button>
+            </div>
+            <div class="pp-bn-dots" aria-hidden="true"><i></i><i></i><i></i></div>
           </div>
-          <span id="benchBootDiff" class="pp-meter-diff">حدود ۸ برابر سریع‌تر از هارد معمولی</span>
+          <div class="pp-bn-part" data-part="storage" role="group" aria-labelledby="bnCard-storage">
+            <div class="pp-bn-part-top"><b id="bnCard-storage" data-i18n="slow.storage.label">هارد</b><span class="pp-bn-lv" data-lv></span><span class="pp-bn-neck" data-i18n="slow.bottleneck.badge">گلوگاه</span></div>
+            <div class="pp-bn-part-mid">
+              <button type="button" class="pp-bn-step" data-step="-1" data-onclick="stepBottleneckPart('storage', -1)" aria-label="گزینهٔ ضعیف‌تر" data-i18n-attr="aria-label:slow.bottleneck.less">›</button>
+              <div class="pp-bn-part-val" aria-live="polite"><b data-main></b><span data-sub></span></div>
+              <button type="button" class="pp-bn-step" data-step="1" data-onclick="stepBottleneckPart('storage', 1)" aria-label="گزینهٔ قوی‌تر" data-i18n-attr="aria-label:slow.bottleneck.more">‹</button>
+            </div>
+            <div class="pp-bn-dots" aria-hidden="true"><i></i><i></i><i></i></div>
+          </div>
         </div>
-
-        <div class="pp-meter">
-          <span class="pp-meter-label" data-i18n="slow.speed.app.label">اجرای فتوشاپ و پریمیر</span>
-          <div class="pp-meter-val" id="benchAppTime">
-            ۲.۴ ثانیه
-          </div>
-          <div class="pp-bar">
-            <div id="benchAppBar" class="bench-bar" style="width: 90%"></div>
-          </div>
-          <span id="benchAppDiff" class="pp-meter-diff">حدود ۸ برابر سریع‌تر</span>
+        <div class="pp-bn-res">
+          <span id="simStatusPill" class="pp-bn-pill" data-i18n="sim.pill">امتیاز تقریبی سیستم</span>
+          <div class="pp-bn-scoreline"><div class="pp-gauge-score" id="simScoreVal">۳۰٪</div><div class="pp-bar pp-bn-bar" aria-hidden="true"><div id="simScoreBar" class="bench-bar"></div></div></div>
+          <h3 id="simBottleneckTitle" class="pp-gauge-title">هارد مکانیکی احتمالاً سیستمت را کند کرده</h3>
+          <p id="simBottleneckDesc" class="pp-gauge-desc">با عوض کردن هارد مکانیکی با SSD، معمولاً بالا آمدن ویندوز و باز شدن برنامه‌ها خیلی سریع‌تر می‌شود.</p>
+          <div class="pp-bn-up"><span id="simUpgradeLabel" class="pp-gauge-uplabel">اگر این قطعه را ارتقا بدهی، تقریباً:</span> <b id="simUpgradeProjectedScore" class="pp-gauge-upval">۷۵٪</b></div>
+          <button data-onclick="askAiAboutBottleneck()" class="pp-btn-ghost pp-gauge-ask"><span data-i18n="slow.bottleneck.ask">✦ دربارهٔ ارتقا از راهنما بپرس</span></button>
+          <p class="pp-bn-small"><b data-i18n="slow.bottleneck.note1.title">تخمین بر اساس انتخاب تو</b> <span data-i18n="slow.bottleneck.note1.text">برای نتیجهٔ دقیق، سیستم باید تست شود.</span></p>
         </div>
-
-        <div class="pp-meter">
-          <span class="pp-meter-label" data-i18n="slow.speed.read.label">سرعت خواندن متوالی</span>
-          <div class="pp-meter-val" id="benchReadSpeed">
-            <bdi>۵,۰۰۰ MB/s</bdi>
-          </div>
-          <div class="pp-bar">
-            <div id="benchReadBar" class="bench-bar" style="width: 95%"></div>
-          </div>
-          <span id="benchReadDiff" class="pp-meter-diff">حدود ۴۵ برابر سریع‌تر</span>
-        </div>
-
       </div>
     </div>
   </div>
 
-  <!-- Bottleneck Simulator (tab 2) -->
-  <div id="bottleneck" class="pp-tabpanel" role="tabpanel" aria-labelledby="slowTab-bottleneck" hidden>
-    <div>
-      <div class="pp-tabpanel-head"><b data-i18n="slow.bottleneck.title">کدام قطعه سیستمت را کند کرده؟</b><p data-i18n="slow.bottleneck.lead">مشخصات سیستمت را انتخاب کن تا ببینی کدام قطعه احتمالاً جلوی سرعتش را گرفته. این یک تخمین ساده است، نه تست واقعی سیستم.</p></div>
-
-      <div class="pp-facts">
-        <div class="pp-fact"><span class="pp-fact-ic" aria-hidden="true"><svg viewBox="0 0 24 24"><use href="#ic-sliders"/></svg></span><div><b data-i18n="slow.bottleneck.note1.title">تخمین بر اساس انتخاب تو</b><span data-i18n="slow.bottleneck.note1.text">برای نتیجهٔ دقیق، سیستم باید تست شود.</span></div></div>
-        <div class="pp-fact"><span class="pp-fact-ic" aria-hidden="true"><svg viewBox="0 0 24 24"><use href="#ic-alert"/></svg></span><div><b data-i18n="slow.bottleneck.note2.title">یک قطعهٔ ضعیف کل سیستم را کند می‌کند</b><span data-i18n="slow.bottleneck.note2.text">سازگاری قطعه با سیستمت را کارشناس بعد از بررسی می‌گوید.</span></div></div>
-      </div>
-
-      <div class="pp-tool rise">
-        
-        <!-- Selectors: Modern Frosted Glass Custom Dropdowns -->
-        <div class="pp-sim-fields">
-          
-          <!-- CPU Dropdown -->
-          <div class="pp-drop" id="customDropCpuContainer">
-            <label class="pp-field-label" data-i18n="slow.cpu.label">نوع پردازنده (CPU):</label>
-            <input type="hidden" id="simCpu" value="mid">
-            <button type="button" data-onclick="toggleCustomDropdown('cpu')" id="simCpu-trigger" aria-haspopup="listbox" aria-expanded="false" class="pp-drop-btn">
-              <span id="simCpu-label">نسل ۸ تا ۱۱ اینتل / AMD Ryzen 3000</span>
-              <svg id="simCpu-arrow" class="pp-drop-arrow transition-transform duration-200" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path>
-              </svg>
-            </button>
-            <div id="simCpu-menu" class="hidden pp-drop-menu">
-              <button type="button" data-onclick="selectCustomDropdownOption('cpu', 'old', 'نسل ۴ تا ۷ اینتل / قدیمی')" class="simCpu-opt w-full text-right px-3 py-2 rounded-xl text-xs text-brand-dark dark:text-white hover:bg-brand-blue/10 hover:text-brand-blue transition flex items-center justify-between" data-value="old">
-                <span data-i18n="slow.cpu.low">نسل ۴ تا ۷ اینتل / قدیمی</span>
-                <span class="check-icon hidden">✓</span>
-              </button>
-              <button type="button" data-onclick="selectCustomDropdownOption('cpu', 'mid', 'نسل ۸ تا ۱۱ اینتل / AMD Ryzen 3000')" class="simCpu-opt w-full text-right px-3 py-2 rounded-xl text-xs text-brand-dark dark:text-white bg-brand-blue/10 text-brand-blue font-bold transition flex items-center justify-between" data-value="mid">
-                <span data-i18n="slow.cpu.mid">نسل ۸ تا ۱۱ اینتل / AMD Ryzen 3000</span>
-                <span class="check-icon">✓</span>
-              </button>
-              <button type="button" data-onclick="selectCustomDropdownOption('cpu', 'new', 'نسل ۱۲ به بعد / Ryzen 5000+')" class="simCpu-opt w-full text-right px-3 py-2 rounded-xl text-xs text-brand-dark dark:text-white hover:bg-brand-blue/10 hover:text-brand-blue transition flex items-center justify-between" data-value="new">
-                <span data-i18n="slow.cpu.high">نسل ۱۲ به بعد / Ryzen 5000+</span>
-                <span class="check-icon hidden">✓</span>
-              </button>
-            </div>
-          </div>
-
-          <!-- RAM Dropdown -->
-          <div class="pp-drop" id="customDropRamContainer">
-            <label class="pp-field-label" data-i18n="slow.ram.label">حافظه رم (RAM):</label>
-            <input type="hidden" id="simRam" value="8">
-            <button type="button" data-onclick="toggleCustomDropdown('ram')" id="simRam-trigger" aria-haspopup="listbox" aria-expanded="false" class="pp-drop-btn">
-              <span id="simRam-label">۸ گیگابایت (معمولی)</span>
-              <svg id="simRam-arrow" class="pp-drop-arrow transition-transform duration-200" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path>
-              </svg>
-            </button>
-            <div id="simRam-menu" class="hidden pp-drop-menu">
-              <button type="button" data-onclick="selectCustomDropdownOption('ram', '4', '۴ گیگابایت (محدود)')" class="simRam-opt w-full text-right px-3 py-2 rounded-xl text-xs text-brand-dark dark:text-white hover:bg-brand-blue/10 hover:text-brand-blue transition flex items-center justify-between" data-value="4">
-                <span data-i18n="slow.ram.low">۴ گیگابایت (محدود)</span>
-                <span class="check-icon hidden">✓</span>
-              </button>
-              <button type="button" data-onclick="selectCustomDropdownOption('ram', '8', '۸ گیگابایت (معمولی)')" class="simRam-opt w-full text-right px-3 py-2 rounded-xl text-xs text-brand-dark dark:text-white bg-brand-blue/10 text-brand-blue font-bold transition flex items-center justify-between" data-value="8">
-                <span data-i18n="slow.ram.mid">۸ گیگابایت (معمولی)</span>
-                <span class="check-icon">✓</span>
-              </button>
-              <button type="button" data-onclick="selectCustomDropdownOption('ram', '16', '۱۶ گیگابایت یا بیشتر (ایده‌آل)')" class="simRam-opt w-full text-right px-3 py-2 rounded-xl text-xs text-brand-dark dark:text-white hover:bg-brand-blue/10 hover:text-brand-blue transition flex items-center justify-between" data-value="16">
-                <span data-i18n="slow.ram.high">۱۶ گیگابایت یا بیشتر (ایده‌آل)</span>
-                <span class="check-icon hidden">✓</span>
-              </button>
-            </div>
-          </div>
-
-          <!-- Storage Dropdown -->
-          <div class="pp-drop" id="customDropStorageContainer">
-            <label class="pp-field-label" data-i18n="slow.storage.label">نوع هارد:</label>
-            <input type="hidden" id="simStorage" value="hdd">
-            <button type="button" data-onclick="toggleCustomDropdown('storage')" id="simStorage-trigger" aria-haspopup="listbox" aria-expanded="false" class="pp-drop-btn">
-              <span id="simStorage-label">هارد دیسک مکانیکی معمولی (HDD)</span>
-              <svg id="simStorage-arrow" class="pp-drop-arrow transition-transform duration-200" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path>
-              </svg>
-            </button>
-            <div id="simStorage-menu" class="hidden pp-drop-menu">
-              <button type="button" data-onclick="selectCustomDropdownOption('storage', 'hdd', 'هارد دیسک مکانیکی معمولی (HDD)')" class="simStorage-opt w-full text-right px-3 py-2 rounded-xl text-xs text-brand-dark dark:text-white bg-brand-blue/10 text-brand-blue font-bold transition flex items-center justify-between" data-value="hdd">
-                <span data-i18n="slow.storage.hdd">هارد دیسک مکانیکی معمولی (HDD)</span>
-                <span class="check-icon">✓</span>
-              </button>
-              <button type="button" data-onclick="selectCustomDropdownOption('storage', 'sata', 'حافظه اس‌اس‌دی ساتا (SATA SSD)')" class="simStorage-opt w-full text-right px-3 py-2 rounded-xl text-xs text-brand-dark dark:text-white hover:bg-brand-blue/10 hover:text-brand-blue transition flex items-center justify-between" data-value="sata">
-                <span data-i18n="slow.storage.sata">حافظه اس‌اس‌دی ساتا (SATA SSD)</span>
-                <span class="check-icon hidden">✓</span>
-              </button>
-              <button type="button" data-onclick="selectCustomDropdownOption('storage', 'nvme', 'اس‌اس‌دی فوق‌سریع NVMe M.2')" class="simStorage-opt w-full text-right px-3 py-2 rounded-xl text-xs text-brand-dark dark:text-white hover:bg-brand-blue/10 hover:text-brand-blue transition flex items-center justify-between" data-value="nvme">
-                <span data-i18n="slow.storage.nvme">اس‌اس‌دی فوق‌سریع NVMe M.2</span>
-                <span class="check-icon hidden">✓</span>
-              </button>
-            </div>
-          </div>
-
+  <!-- Drive speed comparison (tab 2): rated maximum sequential read (owner approved 2026-11-30); one linear scale, HDD always shown as the base -->
+  <div id="speed-booster" class="pp-tabpanel" role="tabpanel" aria-labelledby="slowTab-speed" hidden>
+    <div class="pp-tabpanel-head"><b data-i18n="slow.speed.title">هارد معمولی، SSD یا NVMe؛ چقدر فرق دارند؟</b><p data-i18n="slow.speed.lead">حداکثر سرعت خواندن هر نوع حافظه، طبق مشخصات سازنده. سرعت واقعی به مدل قطعه و سیستمت بستگی دارد.</p></div>
+    <div class="pp-tool rise">
+      <div class="pp-sp">
+        <div class="pp-sp-opts" role="radiogroup" aria-label="نوع حافظه" data-i18n-attr="aria-label:slow.bench.aria">
+          <button type="button" role="radio" id="benchBtnHdd" class="pp-sp-opt" aria-checked="false" tabindex="-1" data-onclick="setStorageBenchmark('hdd')"><b data-i18n="slow.bench.btn.hdd">هارد مکانیکی</b><span class="pp-sp-v" data-i18n="bench.hdd.read">۱۵۰ تا ۱۹۰ MB/s</span></button>
+          <button type="button" role="radio" id="benchBtnSata" class="pp-sp-opt" aria-checked="false" tabindex="-1" data-onclick="setStorageBenchmark('sata')"><b data-i18n="slow.bench.btn.sata">اس‌اس‌دی ساتا</b><span class="pp-sp-v" data-i18n="bench.sata.read">تا ۵۶۰ MB/s</span></button>
+          <button type="button" role="radio" id="benchBtnNvme" class="pp-sp-opt" aria-checked="true" tabindex="0" data-onclick="setStorageBenchmark('nvme')"><b data-i18n="slow.bench.btn.nvme">NVMe نسل ۴</b><span class="pp-sp-v" data-i18n="bench.nvme.read">تا ۷,۴۵۰ MB/s</span></button>
+          <button type="button" role="radio" id="benchBtnGen5" class="pp-sp-opt" aria-checked="false" tabindex="-1" data-onclick="setStorageBenchmark('gen5')"><b data-i18n="slow.bench.btn.gen5">NVMe نسل ۵</b><span class="pp-sp-v" data-i18n="bench.gen5.read">۱۴,۷۰۰ تا ۱۴,۹۰۰ MB/s</span></button>
         </div>
-
-        <!-- Simulator Gauge Display -->
-        <div class="pp-gauge">
-          <div class="pp-gauge-main">
-            <div class="pp-gauge-score" id="simScoreVal">
-              ۳۰٪
-            </div>
-            <div>
-              <span id="simStatusPill" class="text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-amber-500/10 text-amber-500 mb-1 inline-block">امتیاز تقریبی سیستم</span>
-              <h3 id="simBottleneckTitle" class="pp-gauge-title">هارد مکانیکی احتمالاً سیستمت را کند کرده</h3>
-              <p id="simBottleneckDesc" class="pp-gauge-desc">با عوض کردن هارد مکانیکی با SSD، معمولاً بالا آمدن ویندوز و باز شدن برنامه‌ها خیلی سریع‌تر می‌شود.</p>
-            </div>
-          </div>
-          <div class="pp-gauge-up">
-            <div>
-              <span id="simUpgradeLabel" class="pp-gauge-uplabel">اگر این قطعه را ارتقا بدهی، تقریباً:</span>
-              <b id="simUpgradeProjectedScore" class="pp-gauge-upval">۷۵٪</b>
-            </div>
-            <button data-onclick="askAiAboutBottleneck()" class="pp-btn-ghost pp-gauge-ask">
-              <span data-i18n="slow.bottleneck.ask">✦ دربارهٔ ارتقا از راهنما بپرس</span>
-            </button>
+        <div class="pp-sp-show">
+          <span class="pp-sp-tag"><span id="benchName">NVMe نسل ۴</span> · <span id="benchTag" dir="ltr">PCIe 4.0</span></span>
+          <div class="pp-meter-val pp-sp-big" id="benchReadSpeed">تا ۷,۴۵۰ MB/s</div>
+          <span class="pp-sp-diff" id="benchReadDiff">حدود ۴۰ تا ۵۰ برابر هارد</span>
+          <div class="pp-sp-bars" aria-hidden="true">
+            <div class="pp-sp-row"><span id="benchBarLabel">NVMe نسل ۴</span><div class="pp-bar"><div id="benchReadBar" class="bench-bar" style="--s: .4967"></div></div></div>
+            <div class="pp-sp-row" id="benchRefRow"><span data-i18n="slow.bench.ref">هارد مکانیکی (مبنا)</span><div class="pp-bar"><div class="bench-bar" data-base style="--s: .0127"></div></div></div>
+            <div class="pp-sp-ticks"><span>0</span><span>5,000</span><span>10,000</span><span>15,000 MB/s</span></div>
           </div>
         </div>
-
       </div>
+      <p class="pp-sp-note" data-i18n="slow.bench.note">در کارهای روزمره و بازی، NVMe نسل ۵ محسوس سریع‌تر از نسل ۴ نیست؛ اما SATA در بعضی بازی‌ها ۲ تا ۴ برابر دیرتر از NVMe بارگذاری می‌کند.</p>
     </div>
   </div>
   </section>

@@ -189,15 +189,10 @@
     "slow.bench.btn.hdd": "approved",
     "slow.bench.btn.sata": "approved",
     "slow.bench.btn.nvme": "approved",
-    "slow.speed.boot.label": "approved",
-    "slow.speed.app.label": "approved",
-    "slow.speed.read.label": "approved",
     "slow.bottleneck.title": "approved",
     "slow.bottleneck.lead": "approved",
     "slow.bottleneck.note1.title": "approved",
     "slow.bottleneck.note1.text": "approved",
-    "slow.bottleneck.note2.title": "approved",
-    "slow.bottleneck.note2.text": "approved",
     "slow.cpu.label": "approved",
     "slow.cpu.low": "approved",
     "slow.cpu.mid": "approved",
@@ -786,21 +781,11 @@
     "track.notfound.badge": "approved",
     "track.notfound.text": "approved",
     "track.toast.status": "approved",
-    "bench.hdd.boot": "approved",
-    "bench.hdd.app": "approved",
     "bench.hdd.read": "approved",
     "bench.base": "approved",
-    "bench.sata.boot": "approved",
-    "bench.sata.app": "approved",
     "bench.sata.read": "approved",
-    "bench.sata.boot.diff": "approved",
-    "bench.sata.app.diff": "approved",
     "bench.sata.read.diff": "approved",
-    "bench.nvme.boot": "approved",
-    "bench.nvme.app": "approved",
     "bench.nvme.read": "approved",
-    "bench.nvme.boot.diff": "approved",
-    "bench.nvme.app.diff": "approved",
     "bench.nvme.read.diff": "approved",
     "unit.percent": "approved",
     "sim.storage.title": "approved",
@@ -938,7 +923,30 @@
     "remote.facts.title": "approved",
     "remote.notpossible.group.boot": "approved",
     "remote.notpossible.group.access": "approved",
-    "remote.notpossible.group.hard": "approved"
+    "remote.notpossible.group.hard": "approved",
+    "nav.slow": "approved",
+    "menu.slow": "approved",
+    "bench.gen5.read": "approved",
+    "bench.gen5.read.diff": "approved",
+    "slow.level.weak": "approved",
+    "slow.level.ok": "approved",
+    "slow.level.good": "approved",
+    "slow.cpu.low.sub": "approved",
+    "slow.cpu.mid.sub": "approved",
+    "slow.cpu.high.sub": "approved",
+    "slow.ram.low.sub": "approved",
+    "slow.ram.mid.sub": "approved",
+    "slow.ram.high.sub": "approved",
+    "slow.storage.hdd.sub": "approved",
+    "slow.storage.sata.sub": "approved",
+    "slow.storage.nvme.sub": "approved",
+    "slow.bench.btn.gen5": "approved",
+    "slow.bench.aria": "approved",
+    "slow.bench.ref": "approved",
+    "slow.bench.note": "approved",
+    "slow.bottleneck.badge": "approved",
+    "slow.bottleneck.less": "approved",
+    "slow.bottleneck.more": "approved"
   },
   "fa_changes": {
     "ai.ocr.trying": {
@@ -1516,6 +1524,480 @@
       "to": "درخواست داده‌ام",
       "status": "approved",
       "note": "Phase 3 «از کجا شروع کنم؟»: existing text, repeated as the panel heading of the selected card (photo-cards design the owner picked 2026-11-29). No new words. Approved by the owner 2026-11-29 19:41."
+    },
+    "nav.slow": {
+      "from": "تعمیر حضوری",
+      "to": "کندی سیستم",
+      "status": "approved",
+      "note": "Phase 5 «سیستمت کند است؟»: header link to #slow-pc replaces «تعمیر حضوری» (decision A). Name «کندی سیستم» chosen by the owner 2026-11-30 11:24."
+    },
+    "menu.slow": {
+      "from": null,
+      "to": "کندی سیستم",
+      "status": "approved",
+      "note": "Phase 5: the same link in the phone menu. Same approved name."
+    },
+    "phase5.slow.removed.1": {
+      "from": "ببین اگر هارد قدیمی را با SSD عوض کنی، سیستمت چقدر سریع‌تر می‌شود. عددها نمونه‌اند و سرعت واقعی به مدل قطعه و سیستمت بستگی دارد.",
+      "to": null,
+      "status": "approved",
+      "note": "Phase 5 «سیستمت کند است؟» redesign: Focus speed comparison and chips/part-cards bottleneck (owner picks 2026-11-30 11:49 and 11:59); read-speed data approved 11:22; brand names and sources removed at the owner's request. Owner approved the wording and the CPU year ranges 2026-11-30 15:09."
+    },
+    "phase5.slow.removed.2": {
+      "from": "اس‌اس‌دی ساتا (SATA SSD)",
+      "to": null,
+      "status": "approved",
+      "note": "Phase 5 «سیستمت کند است؟» redesign: Focus speed comparison and chips/part-cards bottleneck (owner picks 2026-11-30 11:49 and 11:59); read-speed data approved 11:22; brand names and sources removed at the owner's request. Owner approved the wording and the CPU year ranges 2026-11-30 15:09."
+    },
+    "phase5.slow.removed.3": {
+      "from": "فوق‌سریع (NVMe Gen4)",
+      "to": null,
+      "status": "approved",
+      "note": "Phase 5 «سیستمت کند است؟» redesign: Focus speed comparison and chips/part-cards bottleneck (owner picks 2026-11-30 11:49 and 11:59); read-speed data approved 11:22; brand names and sources removed at the owner's request. Owner approved the wording and the CPU year ranges 2026-11-30 15:09."
+    },
+    "phase5.slow.removed.4": {
+      "from": "زمان بوت ویندوز ۱۱",
+      "to": null,
+      "status": "approved",
+      "note": "Phase 5 «سیستمت کند است؟» redesign: Focus speed comparison and chips/part-cards bottleneck (owner picks 2026-11-30 11:49 and 11:59); read-speed data approved 11:22; brand names and sources removed at the owner's request. Owner approved the wording and the CPU year ranges 2026-11-30 15:09."
+    },
+    "phase5.slow.removed.5": {
+      "from": "۰ ثانیه",
+      "to": null,
+      "status": "approved",
+      "note": "Phase 5 «سیستمت کند است؟» redesign: Focus speed comparison and chips/part-cards bottleneck (owner picks 2026-11-30 11:49 and 11:59); read-speed data approved 11:22; brand names and sources removed at the owner's request. Owner approved the wording and the CPU year ranges 2026-11-30 15:09."
+    },
+    "phase5.slow.removed.6": {
+      "from": "حدود ۸ برابر سریع‌تر از هارد معمولی",
+      "to": null,
+      "status": "approved",
+      "note": "Phase 5 «سیستمت کند است؟» redesign: Focus speed comparison and chips/part-cards bottleneck (owner picks 2026-11-30 11:49 and 11:59); read-speed data approved 11:22; brand names and sources removed at the owner's request. Owner approved the wording and the CPU year ranges 2026-11-30 15:09."
+    },
+    "phase5.slow.removed.7": {
+      "from": "اجرای فتوشاپ و پریمیر",
+      "to": null,
+      "status": "approved",
+      "note": "Phase 5 «سیستمت کند است؟» redesign: Focus speed comparison and chips/part-cards bottleneck (owner picks 2026-11-30 11:49 and 11:59); read-speed data approved 11:22; brand names and sources removed at the owner's request. Owner approved the wording and the CPU year ranges 2026-11-30 15:09."
+    },
+    "phase5.slow.removed.8": {
+      "from": "۰٫۰ ثانیه",
+      "to": null,
+      "status": "approved",
+      "note": "Phase 5 «سیستمت کند است؟» redesign: Focus speed comparison and chips/part-cards bottleneck (owner picks 2026-11-30 11:49 and 11:59); read-speed data approved 11:22; brand names and sources removed at the owner's request. Owner approved the wording and the CPU year ranges 2026-11-30 15:09."
+    },
+    "phase5.slow.removed.9": {
+      "from": "حدود ۸ برابر سریع‌تر",
+      "to": null,
+      "status": "approved",
+      "note": "Phase 5 «سیستمت کند است؟» redesign: Focus speed comparison and chips/part-cards bottleneck (owner picks 2026-11-30 11:49 and 11:59); read-speed data approved 11:22; brand names and sources removed at the owner's request. Owner approved the wording and the CPU year ranges 2026-11-30 15:09."
+    },
+    "phase5.slow.removed.10": {
+      "from": "سرعت خواندن متوالی",
+      "to": null,
+      "status": "approved",
+      "note": "Phase 5 «سیستمت کند است؟» redesign: Focus speed comparison and chips/part-cards bottleneck (owner picks 2026-11-30 11:49 and 11:59); read-speed data approved 11:22; brand names and sources removed at the owner's request. Owner approved the wording and the CPU year ranges 2026-11-30 15:09."
+    },
+    "phase5.slow.removed.11": {
+      "from": "۰ MB/s",
+      "to": null,
+      "status": "approved",
+      "note": "Phase 5 «سیستمت کند است؟» redesign: Focus speed comparison and chips/part-cards bottleneck (owner picks 2026-11-30 11:49 and 11:59); read-speed data approved 11:22; brand names and sources removed at the owner's request. Owner approved the wording and the CPU year ranges 2026-11-30 15:09."
+    },
+    "phase5.slow.removed.12": {
+      "from": "حدود ۴۵ برابر سریع‌تر",
+      "to": null,
+      "status": "approved",
+      "note": "Phase 5 «سیستمت کند است؟» redesign: Focus speed comparison and chips/part-cards bottleneck (owner picks 2026-11-30 11:49 and 11:59); read-speed data approved 11:22; brand names and sources removed at the owner's request. Owner approved the wording and the CPU year ranges 2026-11-30 15:09."
+    },
+    "phase5.slow.removed.13": {
+      "from": "یک قطعهٔ ضعیف کل سیستم را کند می‌کند",
+      "to": null,
+      "status": "approved",
+      "note": "Phase 5 «سیستمت کند است؟» redesign: Focus speed comparison and chips/part-cards bottleneck (owner picks 2026-11-30 11:49 and 11:59); read-speed data approved 11:22; brand names and sources removed at the owner's request. Owner approved the wording and the CPU year ranges 2026-11-30 15:09."
+    },
+    "phase5.slow.removed.14": {
+      "from": "سازگاری قطعه با سیستمت را کارشناس بعد از بررسی می‌گوید.",
+      "to": null,
+      "status": "approved",
+      "note": "Phase 5 «سیستمت کند است؟» redesign: Focus speed comparison and chips/part-cards bottleneck (owner picks 2026-11-30 11:49 and 11:59); read-speed data approved 11:22; brand names and sources removed at the owner's request. Owner approved the wording and the CPU year ranges 2026-11-30 15:09."
+    },
+    "phase5.slow.removed.15": {
+      "from": "نوع پردازنده (CPU):",
+      "to": null,
+      "status": "approved",
+      "note": "Phase 5 «سیستمت کند است؟» redesign: Focus speed comparison and chips/part-cards bottleneck (owner picks 2026-11-30 11:49 and 11:59); read-speed data approved 11:22; brand names and sources removed at the owner's request. Owner approved the wording and the CPU year ranges 2026-11-30 15:09."
+    },
+    "phase5.slow.removed.16": {
+      "from": "نسل ۸ تا ۱۱ اینتل / AMD Ryzen 3000",
+      "to": null,
+      "status": "approved",
+      "note": "Phase 5 «سیستمت کند است؟» redesign: Focus speed comparison and chips/part-cards bottleneck (owner picks 2026-11-30 11:49 and 11:59); read-speed data approved 11:22; brand names and sources removed at the owner's request. Owner approved the wording and the CPU year ranges 2026-11-30 15:09."
+    },
+    "phase5.slow.removed.17": {
+      "from": "نسل ۴ تا ۷ اینتل / قدیمی",
+      "to": null,
+      "status": "approved",
+      "note": "Phase 5 «سیستمت کند است؟» redesign: Focus speed comparison and chips/part-cards bottleneck (owner picks 2026-11-30 11:49 and 11:59); read-speed data approved 11:22; brand names and sources removed at the owner's request. Owner approved the wording and the CPU year ranges 2026-11-30 15:09."
+    },
+    "phase5.slow.removed.18": {
+      "from": "نسل ۱۲ به بعد / Ryzen 5000+",
+      "to": null,
+      "status": "approved",
+      "note": "Phase 5 «سیستمت کند است؟» redesign: Focus speed comparison and chips/part-cards bottleneck (owner picks 2026-11-30 11:49 and 11:59); read-speed data approved 11:22; brand names and sources removed at the owner's request. Owner approved the wording and the CPU year ranges 2026-11-30 15:09."
+    },
+    "phase5.slow.removed.19": {
+      "from": "حافظه رم (RAM):",
+      "to": null,
+      "status": "approved",
+      "note": "Phase 5 «سیستمت کند است؟» redesign: Focus speed comparison and chips/part-cards bottleneck (owner picks 2026-11-30 11:49 and 11:59); read-speed data approved 11:22; brand names and sources removed at the owner's request. Owner approved the wording and the CPU year ranges 2026-11-30 15:09."
+    },
+    "phase5.slow.removed.20": {
+      "from": "۸ گیگابایت (معمولی)",
+      "to": null,
+      "status": "approved",
+      "note": "Phase 5 «سیستمت کند است؟» redesign: Focus speed comparison and chips/part-cards bottleneck (owner picks 2026-11-30 11:49 and 11:59); read-speed data approved 11:22; brand names and sources removed at the owner's request. Owner approved the wording and the CPU year ranges 2026-11-30 15:09."
+    },
+    "phase5.slow.removed.21": {
+      "from": "۴ گیگابایت (محدود)",
+      "to": null,
+      "status": "approved",
+      "note": "Phase 5 «سیستمت کند است؟» redesign: Focus speed comparison and chips/part-cards bottleneck (owner picks 2026-11-30 11:49 and 11:59); read-speed data approved 11:22; brand names and sources removed at the owner's request. Owner approved the wording and the CPU year ranges 2026-11-30 15:09."
+    },
+    "phase5.slow.removed.22": {
+      "from": "۱۶ گیگابایت یا بیشتر (ایده‌آل)",
+      "to": null,
+      "status": "approved",
+      "note": "Phase 5 «سیستمت کند است؟» redesign: Focus speed comparison and chips/part-cards bottleneck (owner picks 2026-11-30 11:49 and 11:59); read-speed data approved 11:22; brand names and sources removed at the owner's request. Owner approved the wording and the CPU year ranges 2026-11-30 15:09."
+    },
+    "phase5.slow.removed.23": {
+      "from": "نوع هارد:",
+      "to": null,
+      "status": "approved",
+      "note": "Phase 5 «سیستمت کند است؟» redesign: Focus speed comparison and chips/part-cards bottleneck (owner picks 2026-11-30 11:49 and 11:59); read-speed data approved 11:22; brand names and sources removed at the owner's request. Owner approved the wording and the CPU year ranges 2026-11-30 15:09."
+    },
+    "phase5.slow.removed.24": {
+      "from": "هارد دیسک مکانیکی معمولی (HDD)",
+      "to": null,
+      "status": "approved",
+      "note": "Phase 5 «سیستمت کند است؟» redesign: Focus speed comparison and chips/part-cards bottleneck (owner picks 2026-11-30 11:49 and 11:59); read-speed data approved 11:22; brand names and sources removed at the owner's request. Owner approved the wording and the CPU year ranges 2026-11-30 15:09."
+    },
+    "phase5.slow.removed.25": {
+      "from": "حافظه اس‌اس‌دی ساتا (SATA SSD)",
+      "to": null,
+      "status": "approved",
+      "note": "Phase 5 «سیستمت کند است؟» redesign: Focus speed comparison and chips/part-cards bottleneck (owner picks 2026-11-30 11:49 and 11:59); read-speed data approved 11:22; brand names and sources removed at the owner's request. Owner approved the wording and the CPU year ranges 2026-11-30 15:09."
+    },
+    "phase5.slow.removed.26": {
+      "from": "اس‌اس‌دی فوق‌سریع NVMe M.2",
+      "to": null,
+      "status": "approved",
+      "note": "Phase 5 «سیستمت کند است؟» redesign: Focus speed comparison and chips/part-cards bottleneck (owner picks 2026-11-30 11:49 and 11:59); read-speed data approved 11:22; brand names and sources removed at the owner's request. Owner approved the wording and the CPU year ranges 2026-11-30 15:09."
+    },
+    "phase5.slow.removed.27": {
+      "from": "حدود ۴ برابر سریع‌تر",
+      "to": null,
+      "status": "approved",
+      "note": "Phase 5 «سیستمت کند است؟» redesign: Focus speed comparison and chips/part-cards bottleneck (owner picks 2026-11-30 11:49 and 11:59); read-speed data approved 11:22; brand names and sources removed at the owner's request. Owner approved the wording and the CPU year ranges 2026-11-30 15:09."
+    },
+    "phase5.slow.removed.28": {
+      "from": "۵ برابر سریع‌تر",
+      "to": null,
+      "status": "approved",
+      "note": "Phase 5 «سیستمت کند است؟» redesign: Focus speed comparison and chips/part-cards bottleneck (owner picks 2026-11-30 11:49 and 11:59); read-speed data approved 11:22; brand names and sources removed at the owner's request. Owner approved the wording and the CPU year ranges 2026-11-30 15:09."
+    },
+    "phase5.slow.removed.29": {
+      "from": "حدود ۸ برابر سریع‌تر از هارد معمولی",
+      "to": null,
+      "status": "approved",
+      "note": "Phase 5 «سیستمت کند است؟» redesign: Focus speed comparison and chips/part-cards bottleneck (owner picks 2026-11-30 11:49 and 11:59); read-speed data approved 11:22; brand names and sources removed at the owner's request. Owner approved the wording and the CPU year ranges 2026-11-30 15:09."
+    },
+    "phase5.slow.removed.30": {
+      "from": "۵۵۰ MB/s",
+      "to": null,
+      "status": "approved",
+      "note": "Phase 5 «سیستمت کند است؟» redesign: Focus speed comparison and chips/part-cards bottleneck (owner picks 2026-11-30 11:49 and 11:59); read-speed data approved 11:22; brand names and sources removed at the owner's request. Owner approved the wording and the CPU year ranges 2026-11-30 15:09."
+    },
+    "phase5.slow.removed.31": {
+      "from": "۷ ثانیه",
+      "to": null,
+      "status": "approved",
+      "note": "Phase 5 «سیستمت کند است؟» redesign: Focus speed comparison and chips/part-cards bottleneck (owner picks 2026-11-30 11:49 and 11:59); read-speed data approved 11:22; brand names and sources removed at the owner's request. Owner approved the wording and the CPU year ranges 2026-11-30 15:09."
+    },
+    "phase5.slow.removed.32": {
+      "from": "حدود ۸ برابر سریع‌تر",
+      "to": null,
+      "status": "approved",
+      "note": "Phase 5 «سیستمت کند است؟» redesign: Focus speed comparison and chips/part-cards bottleneck (owner picks 2026-11-30 11:49 and 11:59); read-speed data approved 11:22; brand names and sources removed at the owner's request. Owner approved the wording and the CPU year ranges 2026-11-30 15:09."
+    },
+    "phase5.slow.removed.33": {
+      "from": "حدود ۴ برابر سریع‌تر از هارد معمولی",
+      "to": null,
+      "status": "approved",
+      "note": "Phase 5 «سیستمت کند است؟» redesign: Focus speed comparison and chips/part-cards bottleneck (owner picks 2026-11-30 11:49 and 11:59); read-speed data approved 11:22; brand names and sources removed at the owner's request. Owner approved the wording and the CPU year ranges 2026-11-30 15:09."
+    },
+    "phase5.slow.removed.34": {
+      "from": "۵,۰۰۰ MB/s",
+      "to": null,
+      "status": "approved",
+      "note": "Phase 5 «سیستمت کند است؟» redesign: Focus speed comparison and chips/part-cards bottleneck (owner picks 2026-11-30 11:49 and 11:59); read-speed data approved 11:22; brand names and sources removed at the owner's request. Owner approved the wording and the CPU year ranges 2026-11-30 15:09."
+    },
+    "phase5.slow.removed.35": {
+      "from": "۴.۲ ثانیه",
+      "to": null,
+      "status": "approved",
+      "note": "Phase 5 «سیستمت کند است؟» redesign: Focus speed comparison and chips/part-cards bottleneck (owner picks 2026-11-30 11:49 and 11:59); read-speed data approved 11:22; brand names and sources removed at the owner's request. Owner approved the wording and the CPU year ranges 2026-11-30 15:09."
+    },
+    "phase5.slow.removed.36": {
+      "from": "۵۵ ثانیه",
+      "to": null,
+      "status": "approved",
+      "note": "Phase 5 «سیستمت کند است؟» redesign: Focus speed comparison and chips/part-cards bottleneck (owner picks 2026-11-30 11:49 and 11:59); read-speed data approved 11:22; brand names and sources removed at the owner's request. Owner approved the wording and the CPU year ranges 2026-11-30 15:09."
+    },
+    "phase5.slow.removed.37": {
+      "from": "۱۸.۵ ثانیه",
+      "to": null,
+      "status": "approved",
+      "note": "Phase 5 «سیستمت کند است؟» redesign: Focus speed comparison and chips/part-cards bottleneck (owner picks 2026-11-30 11:49 and 11:59); read-speed data approved 11:22; brand names and sources removed at the owner's request. Owner approved the wording and the CPU year ranges 2026-11-30 15:09."
+    },
+    "phase5.slow.removed.38": {
+      "from": "حدود ۴۵ برابر سریع‌تر",
+      "to": null,
+      "status": "approved",
+      "note": "Phase 5 «سیستمت کند است؟» redesign: Focus speed comparison and chips/part-cards bottleneck (owner picks 2026-11-30 11:49 and 11:59); read-speed data approved 11:22; brand names and sources removed at the owner's request. Owner approved the wording and the CPU year ranges 2026-11-30 15:09."
+    },
+    "phase5.slow.removed.39": {
+      "from": "۱۱۰ MB/s",
+      "to": null,
+      "status": "approved",
+      "note": "Phase 5 «سیستمت کند است؟» redesign: Focus speed comparison and chips/part-cards bottleneck (owner picks 2026-11-30 11:49 and 11:59); read-speed data approved 11:22; brand names and sources removed at the owner's request. Owner approved the wording and the CPU year ranges 2026-11-30 15:09."
+    },
+    "phase5.slow.removed.40": {
+      "from": "۱۴ ثانیه",
+      "to": null,
+      "status": "approved",
+      "note": "Phase 5 «سیستمت کند است؟» redesign: Focus speed comparison and chips/part-cards bottleneck (owner picks 2026-11-30 11:49 and 11:59); read-speed data approved 11:22; brand names and sources removed at the owner's request. Owner approved the wording and the CPU year ranges 2026-11-30 15:09."
+    },
+    "phase5.slow.removed.41": {
+      "from": "۲.۴ ثانیه",
+      "to": null,
+      "status": "approved",
+      "note": "Phase 5 «سیستمت کند است؟» redesign: Focus speed comparison and chips/part-cards bottleneck (owner picks 2026-11-30 11:49 and 11:59); read-speed data approved 11:22; brand names and sources removed at the owner's request. Owner approved the wording and the CPU year ranges 2026-11-30 15:09."
+    },
+    "phase5.slow.new.1": {
+      "from": null,
+      "to": "میان‌رده (۲۰۱۸ تا ۲۰۲۱)",
+      "status": "approved",
+      "note": "Phase 5 «سیستمت کند است؟» redesign: Focus speed comparison and chips/part-cards bottleneck (owner picks 2026-11-30 11:49 and 11:59); read-speed data approved 11:22; brand names and sources removed at the owner's request. Owner approved the wording and the CPU year ranges 2026-11-30 15:09."
+    },
+    "phase5.slow.new.2": {
+      "from": null,
+      "to": "پردازنده",
+      "status": "approved",
+      "note": "Phase 5 «سیستمت کند است؟» redesign: Focus speed comparison and chips/part-cards bottleneck (owner picks 2026-11-30 11:49 and 11:59); read-speed data approved 11:22; brand names and sources removed at the owner's request. Owner approved the wording and the CPU year ranges 2026-11-30 15:09."
+    },
+    "phase5.slow.new.3": {
+      "from": null,
+      "to": "متوسط",
+      "status": "approved",
+      "note": "Phase 5 «سیستمت کند است؟» redesign: Focus speed comparison and chips/part-cards bottleneck (owner picks 2026-11-30 11:49 and 11:59); read-speed data approved 11:22; brand names and sources removed at the owner's request. Owner approved the wording and the CPU year ranges 2026-11-30 15:09."
+    },
+    "phase5.slow.new.4": {
+      "from": null,
+      "to": "گلوگاه",
+      "status": "approved",
+      "note": "Phase 5 «سیستمت کند است؟» redesign: Focus speed comparison and chips/part-cards bottleneck (owner picks 2026-11-30 11:49 and 11:59); read-speed data approved 11:22; brand names and sources removed at the owner's request. Owner approved the wording and the CPU year ranges 2026-11-30 15:09."
+    },
+    "phase5.slow.new.5": {
+      "from": null,
+      "to": "قدیمی",
+      "status": "approved",
+      "note": "Phase 5 «سیستمت کند است؟» redesign: Focus speed comparison and chips/part-cards bottleneck (owner picks 2026-11-30 11:49 and 11:59); read-speed data approved 11:22; brand names and sources removed at the owner's request. Owner approved the wording and the CPU year ranges 2026-11-30 15:09."
+    },
+    "phase5.slow.new.6": {
+      "from": null,
+      "to": "حدود ۲۰۱۷ و قبل‌تر",
+      "status": "approved",
+      "note": "Phase 5 «سیستمت کند است؟» redesign: Focus speed comparison and chips/part-cards bottleneck (owner picks 2026-11-30 11:49 and 11:59); read-speed data approved 11:22; brand names and sources removed at the owner's request. Owner approved the wording and the CPU year ranges 2026-11-30 15:09."
+    },
+    "phase5.slow.new.7": {
+      "from": null,
+      "to": "میان‌رده",
+      "status": "approved",
+      "note": "Phase 5 «سیستمت کند است؟» redesign: Focus speed comparison and chips/part-cards bottleneck (owner picks 2026-11-30 11:49 and 11:59); read-speed data approved 11:22; brand names and sources removed at the owner's request. Owner approved the wording and the CPU year ranges 2026-11-30 15:09."
+    },
+    "phase5.slow.new.8": {
+      "from": null,
+      "to": "۲۰۱۸ تا ۲۰۲۱",
+      "status": "approved",
+      "note": "Phase 5 «سیستمت کند است؟» redesign: Focus speed comparison and chips/part-cards bottleneck (owner picks 2026-11-30 11:49 and 11:59); read-speed data approved 11:22; brand names and sources removed at the owner's request. Owner approved the wording and the CPU year ranges 2026-11-30 15:09."
+    },
+    "phase5.slow.new.9": {
+      "from": null,
+      "to": "جدید",
+      "status": "approved",
+      "note": "Phase 5 «سیستمت کند است؟» redesign: Focus speed comparison and chips/part-cards bottleneck (owner picks 2026-11-30 11:49 and 11:59); read-speed data approved 11:22; brand names and sources removed at the owner's request. Owner approved the wording and the CPU year ranges 2026-11-30 15:09."
+    },
+    "phase5.slow.new.10": {
+      "from": null,
+      "to": "۲۰۲۲ به بعد",
+      "status": "approved",
+      "note": "Phase 5 «سیستمت کند است؟» redesign: Focus speed comparison and chips/part-cards bottleneck (owner picks 2026-11-30 11:49 and 11:59); read-speed data approved 11:22; brand names and sources removed at the owner's request. Owner approved the wording and the CPU year ranges 2026-11-30 15:09."
+    },
+    "phase5.slow.new.11": {
+      "from": null,
+      "to": "رم",
+      "status": "approved",
+      "note": "Phase 5 «سیستمت کند است؟» redesign: Focus speed comparison and chips/part-cards bottleneck (owner picks 2026-11-30 11:49 and 11:59); read-speed data approved 11:22; brand names and sources removed at the owner's request. Owner approved the wording and the CPU year ranges 2026-11-30 15:09."
+    },
+    "phase5.slow.new.12": {
+      "from": null,
+      "to": "۴ گیگابایت",
+      "status": "approved",
+      "note": "Phase 5 «سیستمت کند است؟» redesign: Focus speed comparison and chips/part-cards bottleneck (owner picks 2026-11-30 11:49 and 11:59); read-speed data approved 11:22; brand names and sources removed at the owner's request. Owner approved the wording and the CPU year ranges 2026-11-30 15:09."
+    },
+    "phase5.slow.new.13": {
+      "from": null,
+      "to": "محدود",
+      "status": "approved",
+      "note": "Phase 5 «سیستمت کند است؟» redesign: Focus speed comparison and chips/part-cards bottleneck (owner picks 2026-11-30 11:49 and 11:59); read-speed data approved 11:22; brand names and sources removed at the owner's request. Owner approved the wording and the CPU year ranges 2026-11-30 15:09."
+    },
+    "phase5.slow.new.14": {
+      "from": null,
+      "to": "۸ گیگابایت",
+      "status": "approved",
+      "note": "Phase 5 «سیستمت کند است؟» redesign: Focus speed comparison and chips/part-cards bottleneck (owner picks 2026-11-30 11:49 and 11:59); read-speed data approved 11:22; brand names and sources removed at the owner's request. Owner approved the wording and the CPU year ranges 2026-11-30 15:09."
+    },
+    "phase5.slow.new.15": {
+      "from": null,
+      "to": "معمولی",
+      "status": "approved",
+      "note": "Phase 5 «سیستمت کند است؟» redesign: Focus speed comparison and chips/part-cards bottleneck (owner picks 2026-11-30 11:49 and 11:59); read-speed data approved 11:22; brand names and sources removed at the owner's request. Owner approved the wording and the CPU year ranges 2026-11-30 15:09."
+    },
+    "phase5.slow.new.16": {
+      "from": null,
+      "to": "۱۶ گیگابایت یا بیشتر",
+      "status": "approved",
+      "note": "Phase 5 «سیستمت کند است؟» redesign: Focus speed comparison and chips/part-cards bottleneck (owner picks 2026-11-30 11:49 and 11:59); read-speed data approved 11:22; brand names and sources removed at the owner's request. Owner approved the wording and the CPU year ranges 2026-11-30 15:09."
+    },
+    "phase5.slow.new.17": {
+      "from": null,
+      "to": "ایده‌آل",
+      "status": "approved",
+      "note": "Phase 5 «سیستمت کند است؟» redesign: Focus speed comparison and chips/part-cards bottleneck (owner picks 2026-11-30 11:49 and 11:59); read-speed data approved 11:22; brand names and sources removed at the owner's request. Owner approved the wording and the CPU year ranges 2026-11-30 15:09."
+    },
+    "phase5.slow.new.18": {
+      "from": null,
+      "to": "هارد",
+      "status": "approved",
+      "note": "Phase 5 «سیستمت کند است؟» redesign: Focus speed comparison and chips/part-cards bottleneck (owner picks 2026-11-30 11:49 and 11:59); read-speed data approved 11:22; brand names and sources removed at the owner's request. Owner approved the wording and the CPU year ranges 2026-11-30 15:09."
+    },
+    "phase5.slow.new.19": {
+      "from": null,
+      "to": "ضعیف",
+      "status": "approved",
+      "note": "Phase 5 «سیستمت کند است؟» redesign: Focus speed comparison and chips/part-cards bottleneck (owner picks 2026-11-30 11:49 and 11:59); read-speed data approved 11:22; brand names and sources removed at the owner's request. Owner approved the wording and the CPU year ranges 2026-11-30 15:09."
+    },
+    "phase5.slow.new.20": {
+      "from": null,
+      "to": "هارد مکانیکی",
+      "status": "approved",
+      "note": "Phase 5 «سیستمت کند است؟» redesign: Focus speed comparison and chips/part-cards bottleneck (owner picks 2026-11-30 11:49 and 11:59); read-speed data approved 11:22; brand names and sources removed at the owner's request. Owner approved the wording and the CPU year ranges 2026-11-30 15:09."
+    },
+    "phase5.slow.new.21": {
+      "from": null,
+      "to": "اس‌اس‌دی ساتا",
+      "status": "approved",
+      "note": "Phase 5 «سیستمت کند است؟» redesign: Focus speed comparison and chips/part-cards bottleneck (owner picks 2026-11-30 11:49 and 11:59); read-speed data approved 11:22; brand names and sources removed at the owner's request. Owner approved the wording and the CPU year ranges 2026-11-30 15:09."
+    },
+    "phase5.slow.new.22": {
+      "from": null,
+      "to": "اس‌اس‌دی NVMe",
+      "status": "approved",
+      "note": "Phase 5 «سیستمت کند است؟» redesign: Focus speed comparison and chips/part-cards bottleneck (owner picks 2026-11-30 11:49 and 11:59); read-speed data approved 11:22; brand names and sources removed at the owner's request. Owner approved the wording and the CPU year ranges 2026-11-30 15:09."
+    },
+    "phase5.slow.new.23": {
+      "from": null,
+      "to": "گزینهٔ ضعیف‌تر",
+      "status": "approved",
+      "note": "Phase 5 «سیستمت کند است؟» redesign: Focus speed comparison and chips/part-cards bottleneck (owner picks 2026-11-30 11:49 and 11:59); read-speed data approved 11:22; brand names and sources removed at the owner's request. Owner approved the wording and the CPU year ranges 2026-11-30 15:09."
+    },
+    "phase5.slow.new.24": {
+      "from": null,
+      "to": "گزینهٔ قوی‌تر",
+      "status": "approved",
+      "note": "Phase 5 «سیستمت کند است؟» redesign: Focus speed comparison and chips/part-cards bottleneck (owner picks 2026-11-30 11:49 and 11:59); read-speed data approved 11:22; brand names and sources removed at the owner's request. Owner approved the wording and the CPU year ranges 2026-11-30 15:09."
+    },
+    "phase5.slow.new.26": {
+      "from": null,
+      "to": "حداکثر سرعت خواندن هر نوع حافظه، طبق مشخصات سازنده. سرعت واقعی به مدل قطعه و سیستمت بستگی دارد.",
+      "status": "approved",
+      "note": "Phase 5 «سیستمت کند است؟» redesign: Focus speed comparison and chips/part-cards bottleneck (owner picks 2026-11-30 11:49 and 11:59); read-speed data approved 11:22; brand names and sources removed at the owner's request. Owner approved the wording and the CPU year ranges 2026-11-30 15:09."
+    },
+    "phase5.slow.new.27": {
+      "from": null,
+      "to": "نوع حافظه",
+      "status": "approved",
+      "note": "Phase 5 «سیستمت کند است؟» redesign: Focus speed comparison and chips/part-cards bottleneck (owner picks 2026-11-30 11:49 and 11:59); read-speed data approved 11:22; brand names and sources removed at the owner's request. Owner approved the wording and the CPU year ranges 2026-11-30 15:09."
+    },
+    "phase5.slow.new.28": {
+      "from": null,
+      "to": "۱۵۰ تا ۱۹۰ MB/s",
+      "status": "approved",
+      "note": "Phase 5 «سیستمت کند است؟» redesign: Focus speed comparison and chips/part-cards bottleneck (owner picks 2026-11-30 11:49 and 11:59); read-speed data approved 11:22; brand names and sources removed at the owner's request. Owner approved the wording and the CPU year ranges 2026-11-30 15:09."
+    },
+    "phase5.slow.new.29": {
+      "from": null,
+      "to": "تا ۵۶۰ MB/s",
+      "status": "approved",
+      "note": "Phase 5 «سیستمت کند است؟» redesign: Focus speed comparison and chips/part-cards bottleneck (owner picks 2026-11-30 11:49 and 11:59); read-speed data approved 11:22; brand names and sources removed at the owner's request. Owner approved the wording and the CPU year ranges 2026-11-30 15:09."
+    },
+    "phase5.slow.new.30": {
+      "from": null,
+      "to": "NVMe نسل ۴",
+      "status": "approved",
+      "note": "Phase 5 «سیستمت کند است؟» redesign: Focus speed comparison and chips/part-cards bottleneck (owner picks 2026-11-30 11:49 and 11:59); read-speed data approved 11:22; brand names and sources removed at the owner's request. Owner approved the wording and the CPU year ranges 2026-11-30 15:09."
+    },
+    "phase5.slow.new.31": {
+      "from": null,
+      "to": "تا ۷,۴۵۰ MB/s",
+      "status": "approved",
+      "note": "Phase 5 «سیستمت کند است؟» redesign: Focus speed comparison and chips/part-cards bottleneck (owner picks 2026-11-30 11:49 and 11:59); read-speed data approved 11:22; brand names and sources removed at the owner's request. Owner approved the wording and the CPU year ranges 2026-11-30 15:09."
+    },
+    "phase5.slow.new.32": {
+      "from": null,
+      "to": "NVMe نسل ۵",
+      "status": "approved",
+      "note": "Phase 5 «سیستمت کند است؟» redesign: Focus speed comparison and chips/part-cards bottleneck (owner picks 2026-11-30 11:49 and 11:59); read-speed data approved 11:22; brand names and sources removed at the owner's request. Owner approved the wording and the CPU year ranges 2026-11-30 15:09."
+    },
+    "phase5.slow.new.33": {
+      "from": null,
+      "to": "۱۴,۷۰۰ تا ۱۴,۹۰۰ MB/s",
+      "status": "approved",
+      "note": "Phase 5 «سیستمت کند است؟» redesign: Focus speed comparison and chips/part-cards bottleneck (owner picks 2026-11-30 11:49 and 11:59); read-speed data approved 11:22; brand names and sources removed at the owner's request. Owner approved the wording and the CPU year ranges 2026-11-30 15:09."
+    },
+    "phase5.slow.new.34": {
+      "from": null,
+      "to": "NVMe نسل ۴ · PCIe 4.0",
+      "status": "approved",
+      "note": "Phase 5 «سیستمت کند است؟» redesign: Focus speed comparison and chips/part-cards bottleneck (owner picks 2026-11-30 11:49 and 11:59); read-speed data approved 11:22; brand names and sources removed at the owner's request. Owner approved the wording and the CPU year ranges 2026-11-30 15:09."
+    },
+    "phase5.slow.new.35": {
+      "from": null,
+      "to": "حدود ۴۰ تا ۵۰ برابر هارد",
+      "status": "approved",
+      "note": "Phase 5 «سیستمت کند است؟» redesign: Focus speed comparison and chips/part-cards bottleneck (owner picks 2026-11-30 11:49 and 11:59); read-speed data approved 11:22; brand names and sources removed at the owner's request. Owner approved the wording and the CPU year ranges 2026-11-30 15:09."
+    },
+    "phase5.slow.new.36": {
+      "from": null,
+      "to": "هارد مکانیکی (مبنا)",
+      "status": "approved",
+      "note": "Phase 5 «سیستمت کند است؟» redesign: Focus speed comparison and chips/part-cards bottleneck (owner picks 2026-11-30 11:49 and 11:59); read-speed data approved 11:22; brand names and sources removed at the owner's request. Owner approved the wording and the CPU year ranges 2026-11-30 15:09."
+    },
+    "phase5.slow.new.37": {
+      "from": null,
+      "to": "در کارهای روزمره و بازی، NVMe نسل ۵ محسوس سریع‌تر از نسل ۴ نیست؛ اما SATA در بعضی بازی‌ها ۲ تا ۴ برابر دیرتر از NVMe بارگذاری می‌کند.",
+      "status": "approved",
+      "note": "Phase 5 «سیستمت کند است؟» redesign: Focus speed comparison and chips/part-cards bottleneck (owner picks 2026-11-30 11:49 and 11:59); read-speed data approved 11:22; brand names and sources removed at the owner's request. Owner approved the wording and the CPU year ranges 2026-11-30 15:09."
     }
   }
 }
