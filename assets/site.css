@@ -687,6 +687,7 @@ html[dir="ltr"] .pp-bar .bench-bar { transform-origin: left center; }
 .pp-bn-small { margin: 0; font-size: 13px; line-height: 1.8; color: var(--soft); }
 :is(.pp-sp-opt, .pp-bn-chip, .pp-bn-step):focus-visible { position: relative; z-index: 1; }
 @media (max-width: 900px) { .pp-bn { grid-template-columns: minmax(0, 1fr); } }
+@media (prefers-reduced-motion: reduce) { .pp-bar .bench-bar { transition: none; } }
 @media (max-width: 767.98px) {
   .pp-bn-fields { display: none; }
   .pp-bn-parts { display: flex; flex-direction: column; gap: 14px; }
