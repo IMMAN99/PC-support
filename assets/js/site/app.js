@@ -2834,7 +2834,6 @@
         const panel = document.getElementById(t.getAttribute('aria-controls'));
         if (panel) panel.hidden = !on;
       });
-      list.parentElement.querySelectorAll('.pp-tab-dot').forEach((d, k) => d.classList.toggle('is-on', all[k] === tab));
       if (focus) tab.focus({ preventScroll: true });
       // the phone swipe row: bring the tab into the row's view (no scrollLeft maths: RTL scroll origins differ, spec 5.5)
       if (list.scrollWidth > list.clientWidth + 1) tab.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: ppReduced() ? 'auto' : 'smooth' });
@@ -2869,27 +2868,62 @@
     }
     function helpSelect(id, focus) { const t = document.getElementById('helpTab-' + id); if (t) tabSelect(t, focus); }
 
-    /* Remote steps: walk 1 → 2 → 3 every 2.6 s until the visitor clicks or focuses a step; no auto-walk with reduced motion. */
+    /* Remote steps: walk 1 → 2 → 3 every 5 s. Hover or focus on the steps pauses the walk (and the countdown bar) where it is;
+       a click, Enter or an arrow key picks a step and stops it. No auto-walk with reduced motion. The rail fill, number, frame
+       and bar all change in stepsShow(), so one CSS timing (--pp-step-t) moves them together and a new pick retargets mid-change. */
+    const STEPS_MS = 5000;
     let stepsAuto = true;
     let stepsIndex = 0;
+    let stepsTimer = 0, stepsLeft = STEPS_MS, stepsStarted = 0, stepsHold = false;
     function stepsShow(i) {
       stepsIndex = i;
-      document.querySelectorAll('#remoteSteps .pp-step').forEach((b, k) => b.setAttribute('aria-current', k === i ? 'step' : 'false'));
-      document.querySelectorAll('.pp-steps-dot').forEach((d, k) => d.classList.toggle('is-on', k <= i));
-      const fill = document.getElementById('stepsFill');
-      if (fill) fill.style.width = (i * 50) + '%';
+      const btns = [...document.querySelectorAll('#remoteSteps .pp-step')];
+      btns.forEach((b, k) => { b.setAttribute('aria-current', k === i ? 'step' : 'false'); b.toggleAttribute('data-done', k < i); });
+      document.getElementById('remoteSteps')?.toggleAttribute('data-auto', stepsAuto);
+      const fill = document.getElementById('stepsFill');   // rail fill reaches the current step's number
+      if (fill && btns[i]) fill.style.height = (btns[i].offsetTop - btns[0].offsetTop) + 'px';
       const hint = document.getElementById('stepsHint');
       if (hint) hint.textContent = stepsAuto ? T('steps.hint.auto') : T('steps.hint.manual', { n: fmtNum(i + 1) });
+    }
+    function stepsRun() {   // (re)start the wait for the next step from whatever time is left
+      clearTimeout(stepsTimer);
+      if (!stepsAuto || stepsHold || document.hidden) return;
+      stepsStarted = Date.now();
+      stepsTimer = setTimeout(() => { stepsLeft = STEPS_MS; stepsShow((stepsIndex + 1) % 3); stepsRun(); }, stepsLeft);
+    }
+    function stepsPause(on) {
+      const box = document.getElementById('remoteSteps');
+      if (!stepsAuto || stepsHold === on) return;
+      stepsHold = on;
+      box.toggleAttribute('data-paused', on);
+      if (on) { clearTimeout(stepsTimer); stepsLeft = Math.max(0, stepsLeft - (Date.now() - stepsStarted)); } else stepsRun();
     }
     function initSteps() {
       const box = document.getElementById('remoteSteps');
       if (!box) return;
-      const stop = b => { stepsAuto = false; stepsShow(Number(b.dataset.step)); };
-      box.addEventListener('click', e => { const b = e.target.closest('.pp-step'); if (b) stop(b); });
-      box.addEventListener('focusin', e => { const b = e.target.closest('.pp-step'); if (b && stepsAuto) stop(b); });
+      const btns = [...box.querySelectorAll('.pp-step')];
+      const pick = (i, focus) => { stepsAuto = false; clearTimeout(stepsTimer); box.removeAttribute('data-paused'); stepsShow(i); if (focus) btns[i].focus(); };
+      box.addEventListener('click', e => { const b = e.target.closest('.pp-step'); if (b) pick(Number(b.dataset.step)); });
+      box.addEventListener('keydown', e => {   // RTL: left = next; up/down follow the vertical rail
+        const step = { ArrowLeft: 1, ArrowDown: 1, ArrowRight: -1, ArrowUp: -1 }[e.key];
+        const ltr = document.documentElement.dir === 'ltr' && (e.key === 'ArrowLeft' || e.key === 'ArrowRight') ? -1 : 1;
+        const i = step ? (stepsIndex + step * ltr + 3) % 3 : e.key === 'Home' ? 0 : e.key === 'End' ? 2 : -1;
+        if (i < 0 || !e.target.closest('.pp-step')) return;
+        e.preventDefault(); pick(i, true);
+      });
+      const over = () => stepsPause(box.matches(':hover') || box.contains(document.activeElement));
+      box.addEventListener('pointerenter', over); box.addEventListener('pointerleave', over);
+      box.addEventListener('focusin', over); box.addEventListener('focusout', () => setTimeout(over));
+      document.addEventListener('visibilitychange', () => {   // back on the tab: restart the wait and the countdown bar together
+        if (document.hidden) { clearTimeout(stepsTimer); stepsLeft = STEPS_MS; return; }
+        if (stepsAuto) { box.removeAttribute('data-auto'); void box.offsetWidth; stepsShow(stepsIndex); }
+        stepsRun();
+      });
       if (ppReduced()) stepsAuto = false;
+      box.style.setProperty('--pp-step-ms', STEPS_MS + 'ms');
       stepsShow(0);
-      setInterval(() => { if (stepsAuto && !document.hidden) stepsShow((stepsIndex + 1) % 3); }, 2600);
+      window.addEventListener('resize', () => stepsShow(stepsIndex));   // step text rewraps, so the rail fill is measured again
+      stepsRun();
     }
 
     /* FAQ category filter; visible questions are renumbered. */

@@ -368,23 +368,34 @@ html[dir="ltr"] .pp-help-card::before { background-image: linear-gradient(to rig
 .pp-fact-ic svg { width: 20px; height: 20px; fill: none; stroke: currentColor; }
 
 /* ---------- remote steps ---------- */
-.pp-steps-line { position: relative; height: 22px; margin: 0 16.6%; }
-.pp-steps-track, .pp-steps-fill { position: absolute; top: 10px; inset-inline-start: 0; height: 3px; border-radius: 3px; }
-.pp-steps-track { inset-inline-end: 0; background: var(--line); }
-.pp-steps-fill { width: 0; background: var(--orange); transition: width .6s ease; }
-.pp-steps-dot { position: absolute; top: 3px; width: 16px; height: 16px; border-radius: 50%; border: 3px solid var(--line); background: var(--surface); transform: translateX(50%); transition: background .3s, border-color .3s; }
-.pp-steps-dot[data-i="0"] { inset-inline-start: 0; } .pp-steps-dot[data-i="1"] { inset-inline-start: 50%; } .pp-steps-dot[data-i="2"] { inset-inline-start: 100%; }
-html[dir="ltr"] .pp-steps-dot { transform: translateX(-50%); }
-.pp-steps-dot.is-on { background: var(--orange); border-color: var(--orange); }
-.pp-steps { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); gap: 18px; }
-.pp-step { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; padding: 24px; border-radius: 24px; font: inherit; text-align: start; color: var(--ink); background: var(--surface); cursor: pointer; border: 2px solid var(--edge); transition: transform .3s, border-color .3s; }
-.pp-step b { font-size: 20px; }
-.pp-step > span:last-child { color: var(--muted); line-height: 1.9; font-size: 15px; }
-.pp-step[aria-current="step"] { border-color: var(--ink); transform: translateY(-6px); }
-.pp-step-num { width: 50px; height: 50px; border-radius: 16px; display: grid; place-items: center; font-size: 22px; font-weight: 900; background: var(--blue); color: var(--ink); }
-.pp-step-num.pp-num-peach { background: var(--peach); color: var(--peach-ink); }
-.pp-num-green { background: var(--green); color: var(--green-ink); }
+/* remote steps (phase 4 «Stepper»): vertical rail; the orange fill grows to the current step, done steps turn peach, the current one gets an orange frame
+   and a bar that counts down to the next automatic step. #stepsFill height is set by stepsShow() in app.js. */
+.pp-steps { --pp-step-t: .26s cubic-bezier(.23,1,.32,1); position: relative; display: flex; flex-direction: column; gap: 6px; }   /* one timing for fill, number and frame: they move as one */
+.pp-steps::before, .pp-steps-fill { content: ""; position: absolute; inset-inline-start: 23px; top: 30px; width: 3px; border-radius: 3px; }
+.pp-steps::before { bottom: 30px; background: var(--line); }
+.pp-steps-fill { height: 0; background: var(--orange); transition: height var(--pp-step-t); }
+.pp-step { position: relative; display: flex; gap: 16px; align-items: flex-start; padding: 6px 0; border: 0; border-radius: 20px; background: none; font: inherit; text-align: start; color: var(--ink); cursor: pointer; min-width: 0; }
+.pp-step-num { position: relative; z-index: 1; width: 48px; height: 48px; flex: none; border-radius: 16px; display: grid; place-items: center; font-size: 22px; font-weight: 900; background: var(--blue); color: var(--ink); transition: background-color var(--pp-step-t), color var(--pp-step-t); }
+.pp-step[data-done] .pp-step-num { background: var(--peach); color: var(--peach-ink); }
 .pp-step[aria-current="step"] .pp-step-num { background: var(--orange); color: var(--orange-ink); }
+.pp-step-body { display: flex; flex-direction: column; gap: 4px; flex: 1; min-width: 0; padding: 10px 14px 12px; border-radius: 18px; box-shadow: inset 0 0 0 2px transparent; transition: background-color var(--pp-step-t), box-shadow var(--pp-step-t); }
+.pp-step[aria-current="step"] .pp-step-body { background: var(--surface); box-shadow: inset 0 0 0 2px var(--orange); }
+.pp-step b { display: block; font-size: 21px; font-weight: 800; line-height: 1.5; overflow-wrap: anywhere; }
+.pp-step-body > span:not(.pp-step-bar) { font-size: 17px; line-height: 1.95; color: var(--muted); overflow-wrap: anywhere; }
+.pp-step-bar { display: none; height: 4px; margin-top: 8px; border-radius: 4px; background: var(--line); overflow: hidden; }
+.pp-step[aria-current="step"] .pp-step-bar { display: block; }
+.pp-step-bar > i { display: block; height: 100%; background: var(--orange); transform: scaleX(0); transform-origin: right; }
+html[dir="ltr"] .pp-step-bar > i { transform-origin: left; }
+#remoteSteps[data-auto] .pp-step[aria-current="step"] .pp-step-bar > i { animation: pp-step-count var(--pp-step-ms, 2600ms) linear forwards; }
+#remoteSteps:not([data-auto]) .pp-step-bar { display: none; }
+#remoteSteps[data-auto][data-paused] .pp-step[aria-current="step"] .pp-step-bar > i { animation-play-state: paused; }   /* hover/focus holds the countdown where it is */
+@keyframes pp-step-count { to { transform: scaleX(1); } }
+@media (prefers-reduced-motion: reduce) { .pp-steps-fill, .pp-step-num, .pp-step-body { transition: none; } }
+/* two glass cards side by side from 900 px (same glass as the remote intro above) */
+.pp-rs-grid { display: grid; grid-template-columns: 1.25fr 1fr; gap: 18px; align-items: stretch; }
+.pp-rs-card { min-width: 0; padding: 28px; border-radius: var(--card-r); background: var(--panel-bg); backdrop-filter: blur(12px); border: 1px solid var(--edge); color: var(--ink); }
+.pp-rs-h { margin: 0 0 12px; font-size: 22px; font-weight: 900; line-height: 1.5; }
+.pp-rs-card .pp-sec-hint { margin: 0 0 14px; font-size: 16px; }
 .pp-cta-navy { display: flex; justify-content: space-between; align-items: center; gap: 18px; flex-wrap: wrap; padding: 24px 28px; border-radius: 26px; background: #13213C; color: #FFFFFF; }
 html.dark .pp-cta-navy { background: #1C2D50; }
 .pp-cta-navy b { display: block; font-size: 22px; }
@@ -403,15 +414,15 @@ html.dark .pp-cta-navy { background: #1C2D50; }
 .pp-remote-art { width: 100%; margin-top: 8px; }
 .pp-remote-art svg { display: block; width: min(100%, 420px); height: auto; max-height: 30vh; margin-inline: auto; }
 #remoteSteps { scroll-margin-top: 61px; }   /* + html scroll-padding-top (fixed header, 67 px) = the 128 px it had before */
-/* focus-scroll keeps the whole row of steps clear of the bottom edge: the next step sits 6 px lower than the lifted current one, plus its 4 px ring */
-#remoteSteps .pp-step:focus-visible { scroll-margin-bottom: 24px; }
+/* focus-scroll keeps the focused step and its 4 px ring clear of the bottom edge */
+#remoteSteps .pp-step:focus-visible { scroll-margin-bottom: 24px; outline-offset: 4px; }   /* ring sits clear of the current step's orange frame */
 #remote-support .pp-card { border-radius: 24px; box-shadow: none; border: 1px solid var(--edge); }   /* no focusable card here, so no ring is overridden */
 @media (max-width: 700px) { .pp-remote-intro { padding: 32px 18px 0; } }
-@media (max-width: 700px) {
-  .pp-steps-line { display: none; }
-  .pp-steps { position: relative; padding-inline-start: 22px; }
-  .pp-steps::before { content: ""; position: absolute; top: 24px; bottom: 24px; inset-inline-start: 6px; width: 3px; border-radius: 3px; background: var(--line); }
-  .pp-step[aria-current="step"] { transform: none; }
+@media (max-width: 900px) {
+  .pp-rs-grid { grid-template-columns: 1fr; }
+  .pp-rs-card { padding: 22px 14px; }
+  .pp-step { gap: 10px; }
+  .pp-step-body { padding: 8px 10px 10px; }
 }
 
 /* ---------- "is your PC slow?" (speed + bottleneck tabs) ---------- */
@@ -1002,14 +1013,17 @@ html.dark .pp-hdr-group .pp-hdr-link:hover { background: var(--frame2); }
 
 
 /* ---------- V3 phase 2: remote ---------- */
-/* one facts card: shared background, thin dividers; 1 column on phones, 3 from 900 px */
-.pp-facts.pp-facts-one { grid-template-columns: 1fr; gap: 0; background: var(--blue2); border-radius: var(--card-r); box-shadow: var(--card-shadow); overflow: hidden; }
-.pp-facts-one .pp-fact { background: transparent; border-radius: 0; padding: 12px 20px; }
+/* facts card «قبل از اتصال بدان»: glass card (.pp-rs-card), facts stacked with thin dividers at every width */
+.pp-facts.pp-facts-one { display: flex; flex-direction: column; gap: 0; }
+.pp-facts-one .pp-fact { background: transparent; border-radius: 0; padding: 16px 0; gap: 14px; min-width: 0; }
 .pp-facts-one .pp-fact + .pp-fact { border-top: 1px solid var(--edge); }
-@media (min-width: 900px) {
-  .pp-facts.pp-facts-one { grid-template-columns: repeat(3, 1fr); }
-  .pp-facts-one .pp-fact + .pp-fact { border-top: 0; border-inline-start: 1px solid var(--edge); }
-}
+.pp-facts-one .pp-fact-ic { width: 46px; height: 46px; border-radius: 14px; background: var(--blue2); }
+.pp-facts-one .pp-fact-ic svg { width: 24px; height: 24px; }
+.pp-facts-one .pp-fact > div { min-width: 0; }
+.pp-facts-one .pp-fact b { font-size: 18px; font-weight: 800; line-height: 1.6; overflow-wrap: anywhere; }
+.pp-facts-one .pp-fact span:not(.pp-fact-ic) { font-size: 16px; line-height: 1.9; overflow-wrap: anywhere; }
+.pp-facts-one .pp-fact .pp-dl > span:first-child { font-size: inherit; line-height: inherit; }
+.pp-facts-one .pp-dl { font-size: 15px; border-radius: 999px; }
 /* open/close panels: whole heading row is the tap target; +/- sign on phones only */
 #remote-support details.pp-acc > summary { list-style: none; cursor: pointer; display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; min-height: 44px; }
 #remote-support details.pp-acc > summary::-webkit-details-marker { display: none; }
@@ -1022,6 +1036,29 @@ html.dark .pp-hdr-group .pp-hdr-link:hover { background: var(--frame2); }
   #remote-support details.pp-acc > summary { cursor: default; }
   #remote-support details.pp-acc > summary::after, #remote-support details.pp-acc[open] > summary::after { content: none; }
 }
+/* bottom cards (phase 4 «Grouped»): glass like the cards above; from 900 px side by side and ending together.
+   The 7 "not possible" cases sit in 3 groups; the safety items are tiles that grow so the shorter card fills its height. */
+#remote-support .pp-rs-two { gap: 18px; }
+@media (min-width: 900px) { #remote-support .pp-rs-two { grid-template-columns: 1.5fr 1fr; align-items: stretch; } }
+#remote-support .pp-rs-card { gap: 16px; align-items: stretch; }   /* .pp-card starts items at flex-start; the lists and the details box need the full width */
+#remote-support details.pp-rs-card::details-content { flex: 1; align-items: stretch; gap: 16px; }
+#remote-support .pp-rs-card .pp-h3 { font-size: 22px; font-weight: 900; line-height: 1.5; overflow-wrap: anywhere; }
+#remote-support .pp-rs-card > p { margin: 0; font-size: 17px; line-height: 1.95; color: var(--muted); overflow-wrap: anywhere; }
+#remote-support .pp-rs-card .pp-btn-ghost { align-self: flex-start; margin-top: auto; }
+.pp-np-groups { display: flex; flex-direction: column; gap: 14px; align-self: stretch; }
+.pp-np-group { display: flex; gap: 14px; align-items: flex-start; padding: 14px 16px; border-radius: 20px; background: var(--blue2); min-width: 0; }
+.pp-np-group > div { min-width: 0; }
+.pp-np-group h4 { margin: 0; font-size: 17px; font-weight: 800; line-height: 1.6; color: var(--ink); overflow-wrap: anywhere; }
+.pp-np-group .pp-dots { margin-top: 4px; padding-inline-start: 18px; padding-inline-end: 0; gap: 4px; font-size: 16px; line-height: 1.85; }
+.pp-np-group .pp-dots li { overflow-wrap: anywhere; }
+.pp-np-ic { width: 40px; height: 40px; flex: none; border-radius: 12px; display: grid; place-items: center; background: var(--surface); color: var(--accent); }
+.pp-np-ic svg { width: 22px; height: 22px; }
+#remote-support .pp-rs-card .pp-ticks { flex: 1; gap: 12px; align-self: stretch; }
+#remote-support .pp-rs-card .pp-ticks li { flex: 1; align-items: center; gap: 12px; padding: 14px 16px; border-radius: 18px; background: var(--blue2); font-size: 17px; line-height: 1.8; overflow-wrap: anywhere; min-width: 0; }
+#remote-support .pp-rs-card .pp-ticks li > span:last-child { min-width: 0; }
+#remote-support .pp-rs-card .pp-tags { margin-top: auto; }
+/* empty lists (break-ui): a group without cases and an empty safety list take no room */
+.pp-np-group:has(.pp-dots:empty), .pp-np-groups:not(:has(li)), #remote-support .pp-rs-card .pp-ticks:empty { display: none; }
 /* ---------- end V3 phase 2: remote ---------- */
 
 /* ---------- V3 phase 2: prices-faq ---------- */
