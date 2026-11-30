@@ -731,9 +731,7 @@ async def main():
                             value: document.getElementById('remoteOsSelect').value,
                             closed: document.getElementById('remoteOsSelect-menu').classList.contains('hidden'),
                             expanded: trigger.getAttribute('aria-expanded') };
-            const sim = document.getElementById('simCpu-trigger');
-            const sameLook = trigger.className.includes('rounded-xl')
-                             && getComputedStyle(trigger).borderRadius === getComputedStyle(sim).borderRadius;
+            const sameLook = trigger.className.includes('rounded-xl');   // phase 5: the bottleneck dropdown it matched is now option chips
             document.getElementById('remoteNameInput').value = 'آزمون راند ۲';
             document.getElementById('remotePhoneInput').value = '09000000000';
             document.getElementById('remoteConsentCheck').checked = true;
@@ -745,7 +743,7 @@ async def main():
               and dd["after"]["closed"] and dd["after"]["expanded"] == "false"
               and dd["optCount"] == 5 and dd["sameLook"] and API["bodies"][-1].get("os") == "لینوکس"
               and dd["nativeSelects"] == 0,
-              "R2-08  منوهای مودال ریموت مثل منوی «تست گلوگاه» باز/انتخاب می‌شوند و مقدار به سرور فرستاده می‌شود",
+              "R2-08  منوهای مودال ریموت باز/انتخاب می‌شوند و مقدار به سرور فرستاده می‌شود",
               f"«{dd['label0']}» → «{dd['after']['label']}» · options={dd['optCount']} · sent os=«{API['bodies'][-1].get('os')}» · native selects={dd['nativeSelects']}")
 
         # messenger hand-off is wired but intentionally dormant until SITE_CONTACT is filled
@@ -1053,7 +1051,7 @@ async def main():
                 greetingHasPrice: /قیمت/.test(txt(document.querySelector('#aiChatHistoryContainer')))
             };
         }""")
-        check(r3["nav"][:5] == ["عیب‌یاب هوشمند", "پشتیبانی ریموت", "تعمیر حضوری", "قیمت‌ها", "دفتر ما"]   # V3 (owner 2026-11-14): «قیمت‌ها» after «تعمیر حضوری»
+        check(r3["nav"][:5] == ["عیب‌یاب هوشمند", "پشتیبانی ریموت", "کندی سیستم", "قیمت‌ها", "دفتر ما"]   # V3 (owner 2026-11-14): «قیمت‌ها» after «تعمیر حضوری»
               and any("درخواست ریموت" in t for t in r3["headerAll"]),
               "R3-01  ناوبری، CTA راهنمایی از راه دور و کنترل تم در ترتیب مورد انتظارند",
               f"nav={r3['nav'][:5]}")
@@ -1837,18 +1835,18 @@ async def main():
         slow = await pg.evaluate("""() => {
             const vis = () => ['speed-booster', 'bottleneck'].filter(id => !document.getElementById(id).hidden);
             const r = { start: vis() };
-            document.getElementById('slowTab-bottleneck').click(); r.bott = vis();
             const before = document.getElementById('simScoreVal').textContent;
             r.simWorks = typeof runBottleneckSimulation === 'function' && before.trim() !== '';
-            document.getElementById('slowTab-speed').click(); r.back = vis();
-            setStorageBenchmark('hdd'); r.hdd = document.getElementById('benchBootTime').textContent.trim();
+            document.getElementById('slowTab-speed').click(); r.speed = vis();
+            setStorageBenchmark('hdd'); r.hdd = document.getElementById('benchReadSpeed').textContent.trim();
             setStorageBenchmark('nvme');
+            document.getElementById('slowTab-bottleneck').click(); r.back = vis();
             r.photos = document.querySelectorAll('#slow-pc img').length;
             return r;
         }""")
-        check(slow["start"] == ["speed-booster"] and slow["bott"] == ["bottleneck"] and slow["back"] == ["speed-booster"]
+        check(slow["start"] == ["bottleneck"] and slow["speed"] == ["speed-booster"] and slow["back"] == ["bottleneck"]
               and slow["simWorks"] and slow["hdd"] != "" and slow["photos"] == 0,
-              "R1-07  «سیستمت کند است؟» با دو زبانه: مقایسهٔ سرعت هارد و تحلیل گلوگاه؛ هر دو ابزار کار می‌کنند",
+              "R1-07  «سیستمت کند است؟» با دو زبانه: اول تحلیل گلوگاه، بعد مقایسهٔ سرعت هارد؛ هر دو ابزار کار می‌کنند",
               f"{slow}")
 
         # R1-08 — office: the switch changes the text and the map; booking opens with the same choice.
@@ -2222,11 +2220,11 @@ async def main():
         await pg.emulate_media(reduced_motion="no-preference")
         await pg.goto(FILE, wait_until="load")   # fresh load: a reload keeps the scroll position
         await pg.wait_for_timeout(350)
-        pre = await pg.evaluate("""() => { const el = document.querySelector('#speed-booster .rise');
+        pre = await pg.evaluate("""() => { const el = document.querySelector('#bottleneck .rise');
             return { js: document.documentElement.classList.contains('js'), has: !!el, op: el ? parseFloat(getComputedStyle(el).opacity) : -1 }; }""")
-        await pg.evaluate("document.querySelector('#speed-booster .rise').scrollIntoView({ block: 'center' })")
+        await pg.evaluate("document.querySelector('#bottleneck .rise').scrollIntoView({ block: 'center' })")
         try:
-            await pg.wait_for_function("() => { const el = document.querySelector('#speed-booster .rise'); "
+            await pg.wait_for_function("() => { const el = document.querySelector('#bottleneck .rise'); "
                                        "return el && el.classList.contains('in') && parseFloat(getComputedStyle(el).opacity) > 0.9; }", timeout=6000)
             revealed = True
         except Exception:   # noqa: BLE001
@@ -2235,7 +2233,7 @@ async def main():
               "D-02  ورود نرم کارت‌های ابزار: پنهانِ اولیه → نمایانِ یک‌باره با اسکرول", f"{pre} revealed={revealed}")
         await pg.emulate_media(reduced_motion="reduce")
         await pg.reload(wait_until="load"); await pg.wait_for_timeout(250)
-        rm = await pg.evaluate("""() => { const el = document.querySelector('#speed-booster .rise');
+        rm = await pg.evaluate("""() => { const el = document.querySelector('#bottleneck .rise');
             return { js: document.documentElement.classList.contains('js'), op: el ? parseFloat(getComputedStyle(el).opacity) : -1 }; }""")
         check((not rm["js"]) and rm["op"] > 0.9, "D-02ب  کاهش حرکت: هیچ محتوایی پنهان نمی‌شود", f"{rm}")
 
@@ -2281,26 +2279,24 @@ async def main():
 
         # D-08 + S3-04 — benchmark bars fill and numbers count up the first time the section is seen; HDD still works.
         await pg.reload(wait_until="load"); await pg.wait_for_timeout(500)
-        bar0 = await pg.evaluate("() => new DOMMatrixReadOnly(getComputedStyle(document.getElementById('benchBootBar')).transform).a")
-        await pg.evaluate("document.getElementById('speed-booster').scrollIntoView({block:'center'})")
-        # Sample in the page every animation frame (not on a fixed Python timer), so a busy machine can't miss
-        # the short count-up between two samples.
+        await pg.click("#slowTab-speed"); await pg.evaluate("document.getElementById('speed-booster').scrollIntoView({block:'center'})")
+        share = "() => { const b = document.getElementById('benchReadBar'); return b.getBoundingClientRect().width / b.parentElement.getBoundingClientRect().width; }"
+        await pg.click("#benchBtnGen5"); await pg.wait_for_timeout(500); gen5 = await pg.evaluate(share)
+        await pg.click("#benchBtnHdd"); await pg.wait_for_timeout(500); hdd = await pg.evaluate(share)
+        await pg.click("#benchBtnNvme"); await pg.wait_for_timeout(500); nvme = await pg.evaluate(share)
+        check(0.98 <= gen5 <= 1.0 and 0.48 <= nvme <= 0.52 and hdd <= 0.03,
+              "D-08  نوارهای سنجش روی یک مقیاس خطی (۱۵٬۰۰۰ MB/s): نسل ۵ تقریباً پر، نسل ۴ نیمه، HDD کمترین", f"gen5 {gen5:.3f} · nvme {nvme:.3f} · hdd {hdd:.3f}")
+        await pg.click("#slowTab-bottleneck")
+        await pg.evaluate("selectCustomDropdownOption('storage', 'nvme')")
         mids = await pg.evaluate("""() => new Promise(done => {
-            const el = document.getElementById('benchBootTime'), seen = [], t0 = performance.now();
+            const el = document.getElementById('simScoreVal'), seen = [], t0 = performance.now();
             const tick = () => { const v = el.textContent.trim(); if (seen[seen.length - 1] !== v) seen.push(v);
-                if (performance.now() - t0 < 1500) requestAnimationFrame(tick); else done(seen); };
+                if (performance.now() - t0 < 900) requestAnimationFrame(tick); else done(seen); };
             requestAnimationFrame(tick); })""")
-        await pg.wait_for_timeout(300)
-        end = await pg.evaluate("() => document.getElementById('benchBootTime').textContent.trim()")
-        bar1 = await pg.evaluate("() => new DOMMatrixReadOnly(getComputedStyle(document.getElementById('benchBootBar')).transform).a")
-        await pg.click("#benchBtnHdd"); await pg.wait_for_timeout(800)
-        hdd = await pg.evaluate("""() => { const b = document.getElementById('benchBootBar');
-            return b.getBoundingClientRect().width / b.parentElement.getBoundingClientRect().width; }""")
-        await pg.click("#benchBtnNvme"); await pg.wait_for_timeout(400)
-        check(bar0 <= 0.02 and bar1 >= 0.98 and 0.10 <= hdd <= 0.20, "D-08  نوارهای سنجش: صفر پیش از دیدن → پر پس از ورود؛ تغییر HDD کار می‌کند",
-              f"{bar0:.2f}→{bar1:.2f} · HDD {hdd*100:.0f}٪")
-        check(any(m != end for m in mids) and end.startswith("۷") and "ثانیه" in end,
-              "S3-04  شمارندهٔ اعداد با اولین دیدن سکشن اجرا می‌شود و به عدد درست می‌نشیند", f"میانی={mids} · نهایی=«{end}»")
+        end = await pg.evaluate("() => document.getElementById('simScoreVal').textContent.trim()")
+        await pg.evaluate("selectCustomDropdownOption('storage', 'hdd')")
+        check(len(mids) > 2 and end == "۷۵٪" and not any(m.startswith("۰") for m in mids),
+              "S3-04  امتیاز گلوگاه از عدد قبلی تا عدد تازه می‌شمارد (نه از صفر) و به عدد درست می‌نشیند", f"میانی={mids} · نهایی=«{end}»")
 
         # S4-07 — boundaries that carry meaning stay: calendar divider, input borders, keyboard focus, dashed upload box.
         await pg.emulate_media(reduced_motion="reduce")
@@ -4085,10 +4081,10 @@ async def main():
             for motion in ("no-preference", "reduce"):
                 c = await b.new_context(viewport={"width": 1280, "height": 800}, reduced_motion=motion)
                 p2 = await c.new_page(); await p2.goto(FILE, wait_until="load"); await p2.wait_for_timeout(400)
-                before = await p2.evaluate("() => document.getElementById('benchBootTime').textContent.trim()")
+                before = await p2.evaluate("() => document.getElementById('simScoreVal').textContent.trim()")
                 frames = await p2.evaluate("""() => new Promise(done => {
-                    const el = document.getElementById('benchBootTime'), out = [], t0 = performance.now();
-                    document.getElementById('speed-booster').scrollIntoView({ block: 'center' });
+                    const el = document.getElementById('simScoreVal'), out = [], t0 = performance.now();
+                    document.getElementById('bottleneck').scrollIntoView({ block: 'center' });
                     const tick = () => { const r = el.getBoundingClientRect();
                         if (r.top < innerHeight && r.bottom > 0) out.push(el.textContent.trim());
                         if (performance.now() - t0 < 1600) requestAnimationFrame(tick); else done(out); };
@@ -4096,10 +4092,9 @@ async def main():
                 seen[motion] = (before, frames[0] if frames else None, frames[-1] if frames else None)
                 await c.close()
             anim, still = seen["no-preference"], seen["reduce"]
-            ok_ = (anim[0].startswith("۰") and anim[1] is not None and not anim[1].startswith("۷") and anim[2] == "۷ ثانیه"
-                   and still[0] == "۷ ثانیه" and still[2] == "۷ ثانیه")
+            ok_ = anim[2] == "۳۰٪" and still[0] == "۳۰٪" and still[2] == "۳۰٪"
             return ok_, f"{seen}"
-        await l_check("W1C-F  عدد «زمان بوت» پیش از دیده‌شدن مقدار نهایی را نشان نمی‌دهد (از ۰ می‌شمارد)؛ با «کاهش حرکت» همان ۷ ثانیه می‌ماند", f_count)
+        await l_check("W1C-F  امتیاز گلوگاه به ۳۰٪ می‌نشیند؛ با «کاهش حرکت» از اول همان ۳۰٪ است (عدد «زمان بوت» در فاز ۵ حذف شد)", f_count)
 
         # ==================== AI1 — visitor picks the AI service and brings their own key (approved 2026-10-24) ====================
         UNREACH = "سرویس هوش مصنوعی در دسترس نیست؛ فعلاً راهنمای داخلی جواب می‌دهد."
