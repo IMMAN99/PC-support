@@ -2158,6 +2158,8 @@
         e.preventDefault();
         const o = opts[(i + d + opts.length) % opts.length];
         if (o.id.startsWith('benchBtn')) setStorageBenchmark(o.id.slice(8).toLowerCase(), true);
+        else if (o.id.startsWith('ramAmt')) setRamAmount(o.dataset.value, true);
+        else if (o.id.startsWith('ramType')) setRamType(o.dataset.value, true);
         else selectCustomDropdownOption(g.closest('[data-part]').dataset.part, o.dataset.value, true);
       });
     }
@@ -2868,6 +2870,7 @@
       document.getElementById('remoteSteps')?.toggleAttribute('data-auto', stepsAuto);
       const fill = document.getElementById('stepsFill');   // rail fill reaches the current step's number
       if (fill && btns[i]) fill.style.height = (btns[i].offsetTop - btns[0].offsetTop) + 'px';
+      if (btns.length) document.getElementById('remoteSteps')?.style.setProperty('--pp-rail', (btns[btns.length - 1].offsetTop - btns[0].offsetTop) + 'px');   // no rail under the last step
       const hint = document.getElementById('stepsHint');
       if (hint) hint.textContent = stepsAuto ? T('steps.hint.auto') : T('steps.hint.manual', { n: fmtNum(i + 1) });
     }
@@ -4054,6 +4057,59 @@ other: { name: "کار دیگر", type: "توضیح تو" }
       benchTexts(benchType);
     }
 
+    /* RAM comparison (owner approved 2026-11-30 15:45): a verdict per amount; peak bandwidth per module as a share of 60 GB/s,
+       one linear scale, DDR3 kept under it as the base. */
+    const RAM_AMT = { 4: K('ram.amt.4.text'), 8: K('ram.amt.8.text'), 16: K('ram.amt.16.text'), 32: K('ram.amt.32.text'), 64: K('ram.amt.64.text') };
+    const RAM_TYPE = {   // [GB/s, value key, difference key]
+      ddr3: [12.8, K('ram.ddr3.speed'), K('bench.base')],
+      ddr4: [25.6, K('ram.ddr4.speed'), K('ram.ddr4.diff')],
+      ddr5: [51.2, K('ram.ddr5.speed'), K('ram.ddr5.diff')]
+    };
+    const RAM_MAX = 60;
+    let ramAmt = '8', ramType = 'ddr4';
+    function radioPick(prefix, keys, on, focus) {
+      keys.forEach(k => { const b = document.getElementById(prefix + k); if (b) { b.setAttribute('aria-checked', k === on); b.tabIndex = k === on ? 0 : -1; if (focus && k === on) b.focus(); } });
+    }
+    function ramTexts() {
+      const set = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
+      set('ramAmtName', document.querySelector('#ramAmt' + ramAmt + ' b')?.textContent.trim() || '');
+      set('ramVerdict', T(RAM_AMT[ramAmt]) || '—');
+      set('ramTypeName', ramType.toUpperCase()); set('ramBarLabel', ramType.toUpperCase());
+      set('ramTypeSpeed', T(RAM_TYPE[ramType][1]) || '—');
+      set('ramTypeDiff', T(RAM_TYPE[ramType][2]));
+      ramCards();
+    }
+    // phone: one card per group with ‹ › like the bottleneck part cards; the chips are hidden below 768 px
+    const ramOpts = kind => [...document.querySelectorAll(`#ram-compare [aria-labelledby="${kind === 'amt' ? 'ramAmtHead' : 'ramTypeHead'}"] [role="radio"]`)];
+    function ramCards() {
+      document.querySelectorAll('#ram-compare [data-ram]').forEach(box => {
+        const opts = ramOpts(box.dataset.ram), i = opts.findIndex(o => o.getAttribute('aria-checked') === 'true');
+        if (i < 0) return;
+        box.querySelector('[data-main]').textContent = opts[i].querySelector('b').textContent.trim();
+        box.querySelector('[data-sub]').textContent = opts[i].querySelector('span')?.textContent.trim() || '';
+        box.querySelectorAll('.pp-bn-dots i').forEach((d, k) => d.toggleAttribute('data-on', k <= i));
+        box.querySelectorAll('.pp-bn-step').forEach(b => { const n = i + Number(b.dataset.step); b.disabled = n < 0 || n >= opts.length; });
+      });
+    }
+    function stepRam(kind, d) {
+      const opts = ramOpts(kind), n = opts.findIndex(o => o.getAttribute('aria-checked') === 'true') + d;
+      if (opts[n]) (kind === 'amt' ? setRamAmount : setRamType)(opts[n].dataset.value);
+    }
+    function setRamAmount(v, focus) {
+      playHapticSound('click');
+      ramAmt = RAM_AMT[v] ? String(v) : '8';
+      radioPick('ramAmt', Object.keys(RAM_AMT), ramAmt, focus);
+      ramTexts();
+    }
+    function setRamType(t, focus) {
+      playHapticSound('click');
+      ramType = RAM_TYPE[t] ? t : 'ddr4';
+      radioPick('ramType', ['3', '4', '5'], ramType.slice(3), focus);
+      document.getElementById('ramTypeBar')?.style.setProperty('--s', (RAM_TYPE[ramType][0] / RAM_MAX).toFixed(4));
+      const ref = document.getElementById('ramRefRow'); if (ref) ref.hidden = ramType === 'ddr3';
+      ramTexts();
+    }
+
     function runBottleneckSimulation() {
       const cpu = document.getElementById("simCpu") ? document.getElementById("simCpu").value : "mid";
       const ram = document.getElementById("simRam") ? document.getElementById("simRam").value : "8";
@@ -4351,6 +4407,7 @@ other: { name: "کار دیگر", type: "توضیح تو" }
       runBottleneckSimulation();
       initRadioArrows(document.getElementById('slow-pc'));
       benchTexts(benchType);
+      ramTexts();
       updateDiagnosticReport();
       updateBookingServiceCardsUI();
 
@@ -4410,7 +4467,7 @@ other: { name: "کار دیگر", type: "توضیح تو" }
        are never touched. Each part is isolated, so one failing part can't stop the others. */
     function onLanguageChange() {
       const parts = [renderPortalLinks, renderPresence, renderOfficeNow, renderIntakeHours, updateThemeUI, renderPricing, syncDropLabels,
-        runBottleneckSimulation, () => benchTexts(benchType), heroRelabel, renderAiKeyStatus, updateChecklistProgress,
+        runBottleneckSimulation, () => benchTexts(benchType), ramTexts, heroRelabel, renderAiKeyStatus, updateChecklistProgress,
         updateBookingServiceCardsUI, updateIntakeCheckboxesState, updateBookVisitChoice,
         () => stepsShow(stepsIndex),
         () => { const on = document.querySelector('#faqFilters .pp-filter[aria-pressed="true"]'); if (on) faqFilter(on.dataset.cat); },
