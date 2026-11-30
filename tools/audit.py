@@ -2009,7 +2009,7 @@ async def main():
         # R1-13 — motion: scroll reveal, progress line and section motions run only when motion is allowed.
         await pg.emulate_media(reduced_motion="no-preference")
         await pg.reload(wait_until="load"); await pg.wait_for_timeout(300)
-        SEL = "['.pp-rv', '.pp-progress', '.pp-dashline', '.pp-bob', '.pp-scan-bar', '.pp-dot[data-state]']"
+        SEL = "['.pp-rv', '.pp-progress', '.pp-bob', '.pp-scan-bar', '.pp-dot[data-state]']"   # phase 3 (owner yes 2026-11-29): the get-help dashed line is gone
         moving = await pg.evaluate("""() => { setPresenceOnline(2);
             const names = s => [...document.querySelectorAll(s)].map(e => getComputedStyle(e).animationName);
             return Object.fromEntries(%s.map(s => [s, names(s)])); }""" % SEL)
@@ -2020,7 +2020,7 @@ async def main():
             return { running: all.filter(e => getComputedStyle(e).animationName !== 'none').map(e => e.className.toString().slice(0, 30)),
                      hidden: [...document.querySelectorAll('.pp-rv')].filter(e => parseFloat(getComputedStyle(e).opacity) < 1).length }; }""")
         check(all(n not in ("none", "") for n in moving[".pp-rv"]) and moving[".pp-progress"] == ["pp-grow"]
-              and "pp-pulse" in moving[".pp-dot[data-state]"] and moving[".pp-dashline"] == ["pp-dashbg"]
+              and "pp-pulse" in moving[".pp-dot[data-state]"]
               and not still["running"] and still["hidden"] == 0,
               "R1-13  حرکت‌ها (ورود با اسکرول، خط پیشرفت، ضربان آنلاین، …) فقط وقتی حرکت مجاز است؛ با «کاهش حرکت» همه خاموش و همه‌چیز دیده می‌شود",
               f"reveal={set(moving['.pp-rv'])} progress={moving['.pp-progress']} · reduced running={still['running'][:4]} hidden={still['hidden']}")
@@ -2200,11 +2200,11 @@ async def main():
         check(not low, "R1-20  تضاد رنگ همهٔ متن‌های صفحه و پنجره‌ها (با نتیجه‌های رنگی ابزارها) در هر دو تم کافی است",
               "; ".join(low)[:600] or f"{len(STATES)} حالت × ۲ تم")
 
-        # R1-21 — loops run 3 rounds then stop (laptop, chip, dashed line, map pin/route, screen spinner); the online dot keeps pulsing.
+        # R1-21 — loops run 3 rounds then stop (laptop, chip, map pin/route, screen spinner; the get-help dashed line left in phase 3); the online dot keeps pulsing.
         await pg.goto(FILE, wait_until="load"); await pg.wait_for_timeout(400)
         loops = await pg.evaluate("""() => { setPresenceOnline(2); heroPick('slow', true);
             const it = s => [...document.querySelectorAll(s)].map(e => getComputedStyle(e).animationIterationCount);
-            return { bob: it('.pp-bob, .pp-bob-slow'), line: it('.pp-dashline'), pin: it('.pp-map-pin'), spin: it('.pp-scr:not([hidden]) .pp-spin'),
+            return { bob: it('.pp-bob, .pp-bob-slow'), pin: it('.pp-map-pin'), spin: it('.pp-scr:not([hidden]) .pp-spin'),
                      dot: it('.pp-dot[data-state="online"]') }; }""")
         finite = all(v and all(x == "3" for x in v) for k, v in loops.items() if k != "dot")
         check(finite and loops["dot"] and all(x == "infinite" for x in loops["dot"]),

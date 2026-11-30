@@ -1486,6 +1486,36 @@
       "to": "ویروس یا خرابی سخت‌افزار",
       "status": "approved",
       "note": "Remote page phase 4, bottom cards «Grouped» picked by the owner 2026-11-29 23:46; new group heading approved by the owner 2026-11-30 08:01."
+    },
+    "help.panel.ai.title": {
+      "from": null,
+      "to": "عیب‌یاب هوشمند",
+      "status": "approved",
+      "note": "Phase 3 «از کجا شروع کنم؟»: existing text, repeated as the panel heading of the selected card (photo-cards design the owner picked 2026-11-29). No new words. Approved by the owner 2026-11-29 19:41."
+    },
+    "help.panel.ai.sub": {
+      "from": null,
+      "to": "اول خودت امتحان کن",
+      "status": "approved",
+      "note": "Phase 3 «از کجا شروع کنم؟»: existing text, repeated as the panel heading of the selected card (photo-cards design the owner picked 2026-11-29). No new words. Approved by the owner 2026-11-29 19:41."
+    },
+    "help.panel.soft.sub": {
+      "from": null,
+      "to": "مشکل نرم‌افزاری",
+      "status": "approved",
+      "note": "Phase 3 «از کجا شروع کنم؟»: existing text, repeated as the panel heading of the selected card (photo-cards design the owner picked 2026-11-29). No new words. Approved by the owner 2026-11-29 19:41."
+    },
+    "help.panel.hard.sub": {
+      "from": null,
+      "to": "مشکل سخت‌افزاری",
+      "status": "approved",
+      "note": "Phase 3 «از کجا شروع کنم؟»: existing text, repeated as the panel heading of the selected card (photo-cards design the owner picked 2026-11-29). No new words. Approved by the owner 2026-11-29 19:41."
+    },
+    "help.panel.track.sub": {
+      "from": null,
+      "to": "درخواست داده‌ام",
+      "status": "approved",
+      "note": "Phase 3 «از کجا شروع کنم؟»: existing text, repeated as the panel heading of the selected card (photo-cards design the owner picked 2026-11-29). No new words. Approved by the owner 2026-11-29 19:41."
     }
   }
 }

@@ -2956,7 +2956,7 @@ def tabs_state_sync(page):
     out = {}
     page.click("#helpTab-soft"); out["click"] = _tabs_sync(page.evaluate(TABS_STATE_JS), "helpTab-soft")
     for key, want in (("ArrowLeft", "helpTab-hard"), ("ArrowRight", "helpTab-soft"), ("End", "helpTab-track"), ("Home", "helpTab-ai"),
-                      ("ArrowRight", "helpTab-track"), ("ArrowLeft", "helpTab-ai")):
+                      ("ArrowRight", "helpTab-track"), ("ArrowLeft", "helpTab-ai"), ("ArrowDown", "helpTab-soft"), ("ArrowUp", "helpTab-ai")):
         page.keyboard.press(key); out[f"{key}_{want}"] = _tabs_sync(page.evaluate(TABS_STATE_JS), want)
     page.focus("#helpTab-hard"); page.keyboard.press("Enter"); out["enter"] = _tabs_sync(page.evaluate(TABS_STATE_JS), "helpTab-hard")
     page.focus("#helpTab-track"); page.keyboard.press(" "); out["space"] = _tabs_sync(page.evaluate(TABS_STATE_JS), "helpTab-track")
@@ -2975,63 +2975,57 @@ def tabs_arrows_follow_direction(page):
             "ltr_left_is_previous": _tabs_sync(ltr_back, "helpTab-ai")}
 
 
-ROW_JS = r"""() => { const l = document.getElementById('helpTabs'), r = l.getBoundingClientRect(), cs = getComputedStyle(l);
-  const sel = l.querySelector('[aria-selected="true"]').getBoundingClientRect(), de = document.documentElement;
-  const nav = [...document.querySelectorAll('#get-help .pp-tabs-nav')];
-  return {ox: cs.overflowX, snap: cs.scrollSnapType, sw: l.scrollWidth, cw: l.clientWidth, page: [de.scrollWidth, de.clientWidth],
-          guard: [getComputedStyle(de).overflowX, getComputedStyle(document.body).overflowX],
-          inView: sel.left >= r.left - 1 && sel.right <= r.right + 1, startEdge: [Math.round(l.querySelector('[role="tab"]').getBoundingClientRect().right), Math.round(r.right)],
-          nav: nav.map(b => __w2fp.vis(b)), navTargets: nav.map(b => { const q = b.getBoundingClientRect(); return [Math.round(q.width), Math.round(q.height)]; }),
-          tops: [...l.querySelectorAll('[role="tab"]')].map(t => Math.round(t.getBoundingClientRect().top)),
-          dotsHidden: [...document.querySelectorAll('#get-help .pp-tabs-dots')].map(d => d.getAttribute('aria-hidden')),
-          dotsShown: [...document.querySelectorAll('#get-help .pp-tabs-dots')].map(d => d.getClientRects().length > 0)}; }"""
+HELP_LAYOUT_JS = r"""() => { const l = document.getElementById('helpTabs'), de = document.documentElement;
+  const cards = [...l.querySelectorAll('[role="tab"]')].map(t => t.getBoundingClientRect());
+  const panel = [...document.querySelectorAll('#get-help [role="tabpanel"]')].find(p => !p.hidden).getBoundingClientRect(), r = l.getBoundingClientRect();
+  return {sw: l.scrollWidth, cw: l.clientWidth, page: [de.scrollWidth, de.clientWidth], guard: [getComputedStyle(de).overflowX, getComputedStyle(document.body).overflowX],
+          tops: cards.map(c => Math.round(c.top)), rights: cards.map(c => Math.round(c.right)), list: [Math.round(r.left), Math.round(r.right), Math.round(r.bottom)],
+          panel: [Math.round(panel.left), Math.round(panel.right), Math.round(panel.top)],
+          nav: document.querySelectorAll('#get-help .pp-tabs-nav, #get-help .pp-tabs-dots').length}; }"""
 
 
-def tabs_phone_swipe(page):
-    r0 = page.evaluate(ROW_JS)
+def tabs_phone_layout(page):
+    """phase 3 split: on a phone the four cards stand 2 × 2 and the panel sits under them; no row scrolls, the page never scrolls sideways."""
+    r0 = page.evaluate(HELP_LAYOUT_JS)
     page.focus("#helpTab-ai"); page.keyboard.press("End")
-    page.wait_for_timeout(600)
-    r1 = page.evaluate(ROW_JS)
-    return {"row_scrolls": _ck(r0["ox"] in ("auto", "scroll") and "x" in r0["snap"] and r0["sw"] > r0["cw"], f"overflow-x {r0['ox']}, snap {r0['snap']}, {r0['sw']} > {r0['cw']}"),
-            "starts_inline_start": _ck(r0["startEdge"][0] >= r0["startEdge"][1] - 24, f"first tab right {r0['startEdge'][0]} vs row right {r0['startEdge'][1]} (RTL)"),
+    r1 = page.evaluate(HELP_LAYOUT_JS)
+    return {"two_by_two": _ck(len(set(r0["tops"])) == 2 and r0["sw"] <= r0["cw"] + 1, f"card tops {r0['tops']}, list {r0['sw']} <= {r0['cw']}"),
+            "starts_inline_start": _ck(r0["rights"][0] >= r0["list"][1] - 24, f"first card right {r0['rights'][0]} vs list right {r0['list'][1]} (RTL)"),
+            "panel_below": _ck(r0["panel"][2] >= r0["list"][2], f"panel top {r0['panel'][2]} >= list bottom {r0['list'][2]}"),
             "page_no_hscroll": _ck(r1["page"][0] <= r1["page"][1] and "clip" in r1["guard"], f"scrollWidth/clientWidth {r1['page']}, overflow-x html/body {r1['guard']}"),
-            "selected_in_view": _ck(r1["inView"] and page.evaluate(TABS_STATE_JS)["on"] == ["helpTab-track"], f"after End: in view {r1['inView']}"),
-            "dots_hidden": _ck(r0["dotsHidden"] == ["true"], f"dots aria-hidden {r0['dotsHidden']}")}
+            "end_selects_last": _ck(page.evaluate(TABS_STATE_JS)["on"] == ["helpTab-track"], "after End: helpTab-track")}
 
 
-def tabs_prevnext_only_when_overflow(page):
+def tabs_layout_by_width(page):
+    """phase 3 split: ≤ 860 px 2 × 2 cards with the panel below; wider, one column of cards on the inline start with the panel beside it.
+    The old prev/next buttons and dots are gone at every width."""
     out = {}
     for w in (375, 768, 1024, 1280):
         page.set_viewport_size({"width": w, "height": VIEWPORT_H[w]}); page.wait_for_timeout(250)
-        r = page.evaluate(ROW_JS)
-        over = r["sw"] > r["cw"] + 1
-        want = w <= 768 and over
-        out[f"nav_{w}"] = _ck(r["nav"] == [want, want] and (not want or all(a >= 44 and b >= 44 for a, b in r["navTargets"])),
-                              f"overflow {over}, nav shown {r['nav']}, sizes {r['navTargets']}")
-        if w >= 1024:
-            out[f"grid_{w}"] = _ck(not over and len(set(r["tops"])) == 1 and r["dotsShown"] == [False], f"one row of four, tops {r['tops']}, dots shown {r['dotsShown']}")
-    page.set_viewport_size({"width": 375, "height": VIEWPORT_H[375]}); page.wait_for_timeout(250)
-    page.click("#get-help .pp-tabs-nav[data-step='1']")
-    st = page.evaluate(TABS_STATE_JS)
-    out["next_selects"] = _ck(st["on"] == ["helpTab-soft"] and st["shown"] == ["helpTab-soft"], f"next -> {st['on']}")
-    page.click("#get-help .pp-tabs-nav[data-step='-1']")
-    out["prev_selects"] = _ck(page.evaluate(TABS_STATE_JS)["on"] == ["helpTab-ai"], "previous -> helpTab-ai")
+        r = page.evaluate(HELP_LAYOUT_JS)
+        if w <= 768:
+            out[f"stacked_{w}"] = _ck(len(set(r["tops"])) == 2 and r["panel"][2] >= r["list"][2], f"tops {r['tops']}, panel top {r['panel'][2]}, list bottom {r['list'][2]}")
+        else:
+            out[f"split_{w}"] = _ck(len(set(r["tops"])) == 4 and len(set(r["rights"])) == 1 and r["panel"][1] <= r["list"][0],
+                                   f"tops {r['tops']}, rights {r['rights']}, panel right {r['panel'][1]} <= list left {r['list'][0]} (RTL)")
+        out[f"no_old_nav_{w}"] = _ck(r["nav"] == 0, f"{r['nav']} prev/next or dots elements")
+        out[f"page_no_hscroll_{w}"] = _ck(r["page"][0] <= r["page"][1], f"scrollWidth/clientWidth {r['page']}")
     return out
 
 
 def tabs_drawings(page):
-    d = page.evaluate("""() => [...document.querySelectorAll('#helpTabs [role="tab"]')].map(t => { const s = t.querySelector('.pp-tab-art svg'), b = t.querySelector('.pp-tab-art');
+    d = page.evaluate("""() => [...document.querySelectorAll('#helpTabs [role="tab"]')].map(t => { const s = t.querySelector('.pp-help-ic svg'), b = t.querySelector('.pp-help-ic');
       return s ? {bytes: new Blob([s.outerHTML]).size, hidden: b.getAttribute('aria-hidden'), text: s.querySelectorAll('text').length + (s.textContent.trim() ? 1 : 0),
-                  box: [b.getBoundingClientRect().width, b.getBoundingClientRect().height], num: !!t.querySelector('.pp-tab-num')} : null; })""")
-    ok = all(x and x["bytes"] <= 6144 and x["hidden"] == "true" and x["text"] == 0 and not x["num"] for x in d)
+                  box: [b.getBoundingClientRect().width, b.getBoundingClientRect().height]} : null; })""")
+    ok = all(x and x["bytes"] <= 6144 and x["hidden"] == "true" and x["text"] == 0 for x in d)
     return {"svg_le_6kb_decorative": _ck(ok, f"{d}"), "fixed_boxes": _ck(all(x and x["box"] == d[0]["box"] for x in d), f"boxes {[x and x['box'] for x in d]}")}
 
 
 def run_tabs(ctx):
     return [_hero_case(ctx, "tabs_state_sync", tabs_state_sync), _hero_case(ctx, "tabs_state_sync_375", tabs_state_sync, 375),
             _hero_case(ctx, "tabs_arrows_follow_direction", tabs_arrows_follow_direction),
-            _hero_case(ctx, "tabs_phone_swipe", tabs_phone_swipe, 375),
-            _hero_case(ctx, "tabs_prevnext_only_when_overflow", tabs_prevnext_only_when_overflow, 375),
+            _hero_case(ctx, "tabs_phone_layout", tabs_phone_layout, 375),
+            _hero_case(ctx, "tabs_layout_by_width", tabs_layout_by_width, 375),
             _hero_case(ctx, "tabs_drawings", tabs_drawings)]
 
 
@@ -5936,7 +5930,7 @@ MIRROR_ITEMS = [
     ("hero", "#heroAskForm", "s", True), ("hero", ".pp-ask-box", "s", True), ("hero", "#heroAskBtn", "e", False),
     ("hero", ".pp-float", "s", False), ("hero", "#heroScan", "s", True),
     ("strip", ".pp-strip .pp-tile", "s", True),
-    ("get-help", ".pp-tabs > .pp-tab", "s", True), ("get-help", "#helpTitle", "s", False),
+    ("get-help", ".pp-help-list > .pp-help-card", "s", True), ("get-help", "#helpTitle", "s", False),
     ("ai-diagnostic", "#aiProblemInput", "s", True),
     ("remote-support", "#remoteSteps > .pp-step", "s", True), ("remote-support", ".pp-facts > .pp-fact", "s", True),
     ("remote-support", ".pp-two > .pp-card", "s", True),

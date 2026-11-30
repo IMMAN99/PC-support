@@ -2822,7 +2822,7 @@
     function heroNextStep() { const P = HERO_PROBLEMS[heroCurrent]; if (P) P.go(); }
 
     /* Tabs (help cards, "is your PC slow?", office switch, legal): click, arrow keys in the reading direction
-       (RTL: ArrowLeft = next), Home / End; Enter / Space are the buttons' own click.
+       (RTL: ArrowLeft = next; a vertical list also takes ArrowDown / ArrowUp), Home / End; Enter / Space are the buttons' own click.
        selectTab is the only place that sets aria-selected, the roving tabindex and the panels' hidden (spec 7.1).
        Each tab names its panel with aria-controls; a 'pp-tab' event tells the section which tab is on. */
     function selectTab(list, tab, { focus = false } = {}) {
@@ -2850,7 +2850,9 @@
         if (i < 0) return;
         const fwd = getComputedStyle(list).direction === 'rtl' ? 'ArrowLeft' : 'ArrowRight';
         const back = fwd === 'ArrowLeft' ? 'ArrowRight' : 'ArrowLeft';
-        const to = { [fwd]: i + 1, [back]: i - 1, Home: 0, End: all.length - 1 }[e.key];
+        const keys = { [fwd]: i + 1, [back]: i - 1, Home: 0, End: all.length - 1 };
+        if (list.getAttribute('aria-orientation') === 'vertical') Object.assign(keys, { ArrowDown: i + 1, ArrowUp: i - 1 });   // «از کجا شروع کنم؟» cards stand in a column
+        const to = keys[e.key];
         if (to === undefined) return;
         e.preventDefault();
         tabSelect(all[(to + all.length) % all.length], true);
