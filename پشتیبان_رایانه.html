@@ -1201,7 +1201,7 @@
   <!-- Drive speed comparison (tab 2): rated maximum sequential read (owner approved 2026-11-30); one linear scale, HDD always shown as the base -->
   <div id="speed-booster" class="pp-tabpanel" role="tabpanel" aria-labelledby="slowTab-speed" hidden>
     <div class="pp-tabpanel-head"><b data-i18n="slow.speed.title">هارد معمولی، SSD یا NVMe؛ چقدر فرق دارند؟</b><p data-i18n="slow.speed.lead">حداکثر سرعت خواندن هر نوع حافظه، طبق مشخصات سازنده. سرعت واقعی به مدل قطعه و سیستمت بستگی دارد.</p></div>
-    <div class="pp-tool rise bench-card">
+    <div class="pp-tool rise">
       <div class="pp-sp">
         <div class="pp-sp-opts" role="radiogroup" aria-label="نوع حافظه" data-i18n-attr="aria-label:slow.bench.aria">
           <button type="button" role="radio" id="benchBtnHdd" class="pp-sp-opt" aria-checked="false" tabindex="-1" data-onclick="setStorageBenchmark('hdd')"><b data-i18n="slow.bench.btn.hdd">هارد مکانیکی</b><span class="pp-sp-v" data-i18n="bench.hdd.read">۱۵۰ تا ۱۹۰ MB/s</span></button>
@@ -1210,7 +1210,7 @@
           <button type="button" role="radio" id="benchBtnGen5" class="pp-sp-opt" aria-checked="false" tabindex="-1" data-onclick="setStorageBenchmark('gen5')"><b data-i18n="slow.bench.btn.gen5">NVMe نسل ۵</b><span class="pp-sp-v" data-i18n="bench.gen5.read">۱۴,۷۰۰ تا ۱۴,۹۰۰ MB/s</span></button>
         </div>
         <div class="pp-sp-show">
-          <span class="pp-sp-tag" id="benchName">NVMe نسل ۴ · PCIe 4.0</span>
+          <span class="pp-sp-tag"><span id="benchName">NVMe نسل ۴</span> · <span id="benchTag" dir="ltr">PCIe 4.0</span></span>
           <div class="pp-meter-val pp-sp-big" id="benchReadSpeed">تا ۷,۴۵۰ MB/s</div>
           <span class="pp-sp-diff" id="benchReadDiff">حدود ۴۰ تا ۵۰ برابر هارد</span>
           <div class="pp-sp-bars" aria-hidden="true">

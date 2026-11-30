@@ -627,12 +627,15 @@ html[dir="ltr"] .pp-bar .bench-bar { transform-origin: left center; }
 .pp-sp-opt[aria-checked="true"] { background: var(--on-bg); border-color: var(--on-bg); color: var(--on-ink); }
 .pp-sp-opt[aria-checked="true"] .pp-sp-v { color: var(--on-ink); }
 .pp-sp-show { display: flex; flex-direction: column; gap: 8px; padding: 24px; border-radius: 24px; background: var(--raised); min-width: 0; }
-.pp-sp-tag { font-size: 13px; font-weight: 700; color: var(--muted); font-feature-settings: normal; }
+.pp-sp-tag { font-size: 13px; font-weight: 700; color: var(--muted); }
+.pp-sp-tag > span { unicode-bidi: isolate; }   /* a Persian name and a Latin tag keep their order in RTL */
+#benchTag { font-feature-settings: normal; }
 .pp-sp-big { font-size: clamp(28px, 5vw, 40px); }
 .pp-sp-diff { font-size: 14px; font-weight: 700; color: var(--accent); }
 .pp-sp-bars { display: flex; flex-direction: column; gap: 10px; margin-top: 10px; }
 .pp-sp-row { display: flex; flex-direction: column; gap: 4px; font-size: 13px; font-weight: 700; color: var(--muted); }   /* label above the bar at every width: a long name never squeezes the track */
 .pp-sp-row .pp-bar { height: 12px; margin: 0; }
+.pp-sp-row[hidden] { display: none; }   /* the HDD base row hides when HDD itself is chosen */
 .pp-sp-ticks { display: flex; justify-content: space-between; font-size: 12px; color: var(--soft); }
 .pp-sp-note { margin: 22px 0 0; padding: 14px 16px; border-radius: 16px; background: var(--blue2); color: var(--muted); font-size: 14px; line-height: 1.9; }
 @media (max-width: 720px) {

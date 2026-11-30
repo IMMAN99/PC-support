@@ -4039,7 +4039,7 @@ other: { name: "کار دیگر", type: "توضیح تو" }
     function benchTexts(type) {
       const name = benchBtn(type)?.querySelector('b')?.textContent.trim() || '';
       const set = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
-      set('benchName', `\u2067${name}\u2069 · \u2066${BENCH[type][1]}\u2069`);   // isolates: a Persian name and a Latin tag keep their order in RTL
+      set('benchName', name); set('benchTag', BENCH[type][1]);
       set('benchReadSpeed', T(BENCH[type][2]) || '—');   // break-ui: a missing value keeps its line instead of collapsing the card   // .pp-meter-val is unicode-bidi: isolate, so a Latin unit (MB/s) stays one run
       set('benchReadDiff', T(BENCH[type][3]));
       set('benchBarLabel', name);
