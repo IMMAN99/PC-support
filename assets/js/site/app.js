@@ -2834,7 +2834,6 @@
         const panel = document.getElementById(t.getAttribute('aria-controls'));
         if (panel) panel.hidden = !on;
       });
-      list.parentElement.querySelectorAll('.pp-tab-dot').forEach((d, k) => d.classList.toggle('is-on', all[k] === tab));
       if (focus) tab.focus({ preventScroll: true });
       // the phone swipe row: bring the tab into the row's view (no scrollLeft maths: RTL scroll origins differ, spec 5.5)
       if (list.scrollWidth > list.clientWidth + 1) tab.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: ppReduced() ? 'auto' : 'smooth' });

@@ -6307,7 +6307,7 @@ def v3_header_contrast(page):
     is photographed, and every pixel of each text box is compared with the text colour (the worst pixel counts, not the mean)."""
     import numpy as np
     items = page.evaluate(V3_TEXT_JS)
-    page.add_style_tag(content="#mainHeader *{color:transparent!important;text-shadow:none!important}#mainHeader svg{opacity:0!important}")
+    page.add_style_tag(content="#mainHeader *{color:transparent!important;text-shadow:none!important;transition:none!important}#mainHeader svg{opacity:0!important}")
     page.wait_for_timeout(60)
     hb = page.evaluate("() => { const r = document.getElementById('mainHeader').getBoundingClientRect(); return [r.left, r.top, r.width, r.height]; }")
     png = page.screenshot(clip={"x": hb[0], "y": hb[1], "width": hb[2], "height": hb[3]})
