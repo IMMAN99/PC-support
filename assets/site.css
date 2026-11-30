@@ -619,6 +619,7 @@ html[dir="ltr"] .pp-bar .bench-bar { transform-origin: left center; }
 
 /* phase 5 «مقایسهٔ سرعت هارد»: drive list beside one result; linear scale with the HDD base under the chosen bar */
 .pp-sp { display: grid; grid-template-columns: minmax(0, 18rem) minmax(0, 1fr); gap: 28px; align-items: start; }
+@media (max-width: 900px) { .pp-sp { grid-template-columns: minmax(0, 1fr); gap: 16px; } }   /* break-ui: at 721-900 px the result column left the bars 150 px wide */
 .pp-sp-opts { display: flex; flex-direction: column; gap: 8px; }
 .pp-sp-opt { display: flex; justify-content: space-between; align-items: center; gap: 10px; min-height: 52px; padding: 10px 14px; border-radius: 16px; border: 1px solid var(--edge); background: var(--raised); color: var(--ink); font: inherit; text-align: start; cursor: pointer; }
 .pp-sp-opt b { font-size: 15px; }
@@ -630,16 +631,13 @@ html[dir="ltr"] .pp-bar .bench-bar { transform-origin: left center; }
 .pp-sp-big { font-size: clamp(28px, 5vw, 40px); }
 .pp-sp-diff { font-size: 14px; font-weight: 700; color: var(--accent); }
 .pp-sp-bars { display: flex; flex-direction: column; gap: 10px; margin-top: 10px; }
-.pp-sp-row { display: grid; grid-template-columns: minmax(0, 9rem) minmax(0, 1fr); align-items: center; gap: 12px; font-size: 13px; font-weight: 700; color: var(--muted); }
+.pp-sp-row { display: flex; flex-direction: column; gap: 4px; font-size: 13px; font-weight: 700; color: var(--muted); }   /* label above the bar at every width: a long name never squeezes the track */
 .pp-sp-row .pp-bar { height: 12px; margin: 0; }
-.pp-sp-ticks { display: flex; justify-content: space-between; margin-inline-start: calc(9rem + 12px); font-size: 12px; color: var(--soft); }
+.pp-sp-ticks { display: flex; justify-content: space-between; font-size: 12px; color: var(--soft); }
 .pp-sp-note { margin: 22px 0 0; padding: 14px 16px; border-radius: 16px; background: var(--blue2); color: var(--muted); font-size: 14px; line-height: 1.9; }
 @media (max-width: 720px) {
-  .pp-sp { grid-template-columns: minmax(0, 1fr); gap: 16px; }
   .pp-sp-opts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .pp-sp-opt { flex-direction: column; align-items: flex-start; }
-  .pp-sp-row { grid-template-columns: minmax(0, 1fr); gap: 4px; }
-  .pp-sp-ticks { margin-inline-start: 0; }
 }
 
 /* phase 5 «تحلیل گلوگاه»: option chips from 768 px, part cards with ‹ › below; one result card */
