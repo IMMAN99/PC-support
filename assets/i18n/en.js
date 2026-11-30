@@ -78,8 +78,6 @@
     "help.tab.hard.sub": "Hardware problem",
     "help.tab.track.title": "Track",
     "help.tab.track.sub": "I've sent a request",
-    "help.tabs.prev": "Previous card",
-    "help.tabs.next": "Next card",
     "help.panel.ai.li.1": "Describe the problem",
     "help.panel.ai.li.2": "Error photo / blue screen",
     "help.panel.ai.li.3": "Common symptoms",
