@@ -686,6 +686,7 @@ html[dir="ltr"] .pp-bar .bench-bar { transform-origin: left center; }
 .pp-gauge-upval { font-size: 20px; font-weight: 800; color: var(--peach-ink); white-space: nowrap; }
 .pp-gauge-ask.pp-gauge-ask { align-self: flex-start; min-height: 44px; padding: 8px 18px; border-radius: 999px; font-size: 14px; }
 .pp-bn-small { margin: 0; font-size: 13px; line-height: 1.8; color: var(--soft); }
+.pp-bn-small b { display: block; }   /* title on its own line, so no separator text is needed in either language */
 :is(.pp-sp-opt, .pp-bn-chip, .pp-bn-step):focus-visible { position: relative; z-index: 1; }
 @media (max-width: 900px) { .pp-bn { grid-template-columns: minmax(0, 1fr); } }
 @media (prefers-reduced-motion: reduce) { .pp-bar .bench-bar { transition: none; } }

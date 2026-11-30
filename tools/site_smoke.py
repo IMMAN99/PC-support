@@ -2111,7 +2111,7 @@ def fp_calc(page, w, skip_bench=False):
         return worked, False, f"baseline not recorded; values {vals}"
     base = CALC_BASELINE
     if _no_fa(page):   # S-06: the outputs are script messages, so '' (numbers inside messages too): assert that, never force `worked`
-        base = {k: (" | " if k.startswith("bench ") else "") for k in CALC_BASELINE}
+        base = {k: ("— | " if k.startswith("bench ") else "") for k in CALC_BASELINE}   # phase 5 break-ui: a missing read value shows «—»
         worked = all(vals[k] == base[k] for k in vals if k in base and not (skip_bench and k.startswith("bench ")))
     diff = {k: (v, base.get(k)) for k, v in vals.items() if v != base.get(k)}
     rec = {k: d for k, d in diff.items() if skip_bench and k.startswith("bench ")}    # S-10: recorded, not compared (CALC_SKIP_BENCH)
@@ -3461,8 +3461,10 @@ def focus_ring_scroll_into_view(page):
                 ok: r.top - 4 >= h && r.bottom + 4 <= document.documentElement.clientHeight}; }"""
     lib(page)
     # phase 5: the drive list is a radio group (one Tab stop), so the pair is the checked CPU chip and the checked RAM chip, one Tab apart
-    page.evaluate("""() => { document.querySelector('[data-part="cpu"] .pp-bn-chip[aria-checked="true"]').id = 'ringA';
-        document.querySelector('[data-part="ram"] .pp-bn-chip[aria-checked="true"]').id = 'ringB'; }""")
+    # below 768 px the chips are hidden and the part cards show: there the pair is the CPU card's "stronger" step and the RAM card's "weaker" step
+    page.evaluate("""() => { const chips = document.querySelector('.pp-bn-fields').offsetParent !== null;
+        document.querySelector(chips ? '[data-part="cpu"] .pp-bn-chip[aria-checked="true"]' : '.pp-bn-part[data-part="cpu"] [data-step="1"]').id = 'ringA';
+        document.querySelector(chips ? '[data-part="ram"] .pp-bn-chip[aria-checked="true"]' : '.pp-bn-part[data-part="ram"] [data-step="-1"]').id = 'ringB'; }""")
     page.focus("#ringA")
     page.evaluate("""() => { const r = document.getElementById('ringB').getBoundingClientRect();
         scrollTo({top: scrollY + r.bottom - document.documentElement.clientHeight + 1.5, behavior: 'instant'}); }""")
