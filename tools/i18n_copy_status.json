@@ -938,7 +938,9 @@
     "remote.facts.title": "approved",
     "remote.notpossible.group.boot": "approved",
     "remote.notpossible.group.access": "approved",
-    "remote.notpossible.group.hard": "approved"
+    "remote.notpossible.group.hard": "approved",
+    "nav.slow": "draft",
+    "menu.slow": "draft"
   },
   "fa_changes": {
     "ai.ocr.trying": {
@@ -1516,6 +1518,18 @@
       "to": "درخواست داده‌ام",
       "status": "approved",
       "note": "Phase 3 «از کجا شروع کنم؟»: existing text, repeated as the panel heading of the selected card (photo-cards design the owner picked 2026-11-29). No new words. Approved by the owner 2026-11-29 19:41."
+    },
+    "nav.slow": {
+      "from": "تعمیر حضوری",
+      "to": "کندی سیستم",
+      "status": "approved",
+      "note": "Phase 5 «سیستمت کند است؟»: header link to #slow-pc replaces «تعمیر حضوری» (decision A). Name «کندی سیستم» chosen by the owner 2026-11-30 11:24."
+    },
+    "menu.slow": {
+      "from": null,
+      "to": "کندی سیستم",
+      "status": "approved",
+      "note": "Phase 5: the same link in the phone menu. Same approved name."
     }
   }
 }

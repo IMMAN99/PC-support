@@ -6490,7 +6490,7 @@ def v3_check_plans(ctx):
     c, page = v3_page(ctx, "light", "fa", 1440, 900)
     try:
         r = page.evaluate("""() => { const a = [...document.querySelectorAll('#mainHeader .pp-nav a')], i = a.findIndex(e => e.dataset.i18n === 'nav.plans');
-          const repair = a.findIndex(e => e.dataset.i18n === 'nav.repair'), e = a[i];
+          const repair = a.findIndex(e => e.dataset.i18n === 'nav.slow'), e = a[i];
           return {i, repair, text: e && e.textContent.trim(), href: e && e.getAttribute('href')}; }""")
         ok = r["i"] > r["repair"] >= 0 and r["text"] == "قیمت‌ها" and r["href"] == "#plans"
         checks["nav_link"] = ("pass" if ok else "fail", f"{r}")
