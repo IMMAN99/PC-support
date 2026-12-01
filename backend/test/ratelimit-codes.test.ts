@@ -52,9 +52,17 @@ describe("customer code limits (SEC-02)", () => {
     } finally { config.sms = saved; sms.close(); }
   });
 
+  // The address the server records for this test client, learned from one real send.
+  const myIp = async () => {
+    const probe = `0919${String(randomInt(10_000_000)).padStart(7, "0")}`;
+    assert.equal((await sendCode(probe)).status, 200);
+    return (await prisma.auditLog.findFirstOrThrow({ where: { action: "customer.code_sent", target: phoneKey(probe) } })).ip;
+  };
+
   it("customer codes: 10 per number per rolling 24 hours", async () => {
     config.customerCodeGapSeconds = 60;
-    const old = (h: number) => ({ action: "customer.code_sent", target: "", createdAt: new Date(Date.now() - h * 3600_000) });
+    const ip = await myIp();
+    const old = (h: number) => ({ action: "customer.code_sent", target: "", ip, createdAt: new Date(Date.now() - h * 3600_000) });
     const full = `0919${String(randomInt(10_000_000)).padStart(7, "0")}`, almost = `0919${String(randomInt(10_000_000)).padStart(7, "0")}`;
     // Earlier than the hour and the gap, inside 24 h: only the daily limit can refuse.
     await prisma.auditLog.createMany({ data: Array.from({ length: 10 }, () => ({ ...old(5), target: phoneKey(full) })) });
@@ -67,5 +75,34 @@ describe("customer code limits (SEC-02)", () => {
     const aged = `0919${String(randomInt(10_000_000)).padStart(7, "0")}`;
     await prisma.auditLog.createMany({ data: Array.from({ length: 10 }, () => ({ ...old(25), target: phoneKey(aged) })) });
     assert.equal((await sendCode(aged)).status, 200);
+  });
+  it("customer codes: the daily limit counts per number and requesting address, so a stranger cannot lock the customer out (audit F-01)", async () => {
+    config.customerCodeGapSeconds = 60;
+    const mine = await myIp();
+    assert.ok(mine, "the send row records the requester address");
+    const rows = (ip: string) => Array.from({ length: 10 }, () => ({ action: "customer.code_sent", target: "", ip, createdAt: new Date(Date.now() - 5 * 3600_000) }));
+    const victim = `0919${String(randomInt(10_000_000)).padStart(7, "0")}`, abuser = `0919${String(randomInt(10_000_000)).padStart(7, "0")}`;
+    await prisma.auditLog.createMany({ data: rows("198.51.100.7").map((r) => ({ ...r, target: phoneKey(victim) })) }); // a stranger's 10 sends
+    await prisma.auditLog.createMany({ data: rows(mine!).map((r) => ({ ...r, target: phoneKey(abuser) })) }); // my own 10 sends
+    assert.equal((await sendCode(victim)).status, 200);
+    assert.equal((await sendCode(abuser)).status, 429);
+  });
+
+  it("customer codes: a global daily cap refuses with TOO_MANY_CODES, logs one audit row per day and console.error (audit F-01)", async () => {
+    const used = await prisma.auditLog.count({ where: { action: "customer.code_sent", createdAt: { gte: new Date(Date.now() - 86_400_000) } } });
+    const saved = config.customerCodesPerDayGlobal, errors: unknown[][] = [], realError = console.error;
+    // The log is append-only, so a row from an earlier run today may exist: the alert then already fired.
+    const alreadyAlerted = await prisma.auditLog.count({ where: { action: "sms.daily_cap_reached", createdAt: { gte: new Date(Date.now() - 86_400_000) } } });
+    config.customerCodesPerDayGlobal = used + 1;
+    console.error = (...a: unknown[]) => { errors.push(a); };
+    try {
+      const phones = [1, 2, 3].map(() => `0919${String(randomInt(10_000_000)).padStart(7, "0")}`);
+      assert.equal((await sendCode(phones[0])).status, 200); // the last one under the cap
+      const over = [await sendCode(phones[1]), await sendCode(phones[2])];
+      assert.deepEqual(over.map((r) => r.status), [429, 429]);
+      assert.equal(over[0].body.message, "TOO_MANY_CODES");
+      assert.equal(await prisma.auditLog.count({ where: { action: "sms.daily_cap_reached", createdAt: { gte: new Date(Date.now() - 86_400_000) } } }), 1); // two refusals, one row
+      if (!alreadyAlerted) assert.equal(errors.length, 1);
+    } finally { config.customerCodesPerDayGlobal = saved; console.error = realError; }
   });
 });

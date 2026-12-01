@@ -44,12 +44,12 @@ const phonePlugin = phoneNumber({
   phoneNumberValidator: (n) => MOBILE_RE.test(n),
   // A new number that verifies becomes a customer account (role set in databaseHooks.user.create.before).
   signUpOnVerification: { getTempEmail: customerEmail },
-  sendOTP: async ({ phoneNumber: to, code }) => {
+  sendOTP: async ({ phoneNumber: to, code }, ctx) => {
     // Staff sign in with password (+ TOTP), never by code: no SMS goes to a staff number. The reply is the same.
     if (!(await assertCustomerNumber(to))) { endSend(to); return; }
     try {
       await sendSmsCode(to, code);
-      await recordCodeSent(to); // only a delivered send counts against the number (audit C-13)
+      await recordCodeSent(to, ipOf(ctx?.headers)); // only a delivered send counts against the number (audit C-13)
     } finally { endSend(to); }
   },
 });
@@ -158,7 +158,7 @@ export const auth = betterAuth({
         // Per-number limit for everyone, signed in or not (customer accounts are free). Staff numbers pass here too
         // (same reply); sendOTP skips them.
         const n = String(ctx.body?.phoneNumber ?? "");
-        if (MOBILE_RE.test(n)) { await checkCodeLimit(n); beginSend(n); }
+        if (MOBILE_RE.test(n)) { await checkCodeLimit(n, ipOf(ctx.headers)); beginSend(n); }
       }
       if (ctx.path === "/phone-number/verify") {
         const session = await getSessionFromHeaders(ctx.headers);
@@ -247,6 +247,11 @@ export const auth = betterAuth({
     },
   },
 });
+
+/** The requester address that setup-app.ts puts in x-forwarded-for (from the socket, never from the client). */
+function ipOf(headers: Headers | undefined): string | null {
+  return headers?.get("x-forwarded-for")?.split(",")[0].trim() || null;
+}
 
 async function getSessionFromHeaders(headers: Headers | undefined) {
   if (!headers) return null;

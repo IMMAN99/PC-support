@@ -24,6 +24,7 @@ export const config = {
   customerCodesPerIpPerHour: 30, // per IP; carriers share addresses, the per-number limits protect each number (audit C-15)
   customerCodeGapSeconds: 60, // owner decision 2026-11-14 (SEC-02): minimum wait between codes to one number
   customerCodesPerNumberPerDay: 10, // owner decision 2026-11-14 (SEC-02), rolling 24 hours
+  customerCodesPerDayGlobal: Number(process.env.CUSTOMER_CODES_PER_DAY_GLOBAL ?? 500), // audit F-01: all customer SMS sends per rolling 24 hours (cost cap)
   // Customer requests (SEC-04, owner decision 2026-11-14): open at once, and new ones per rolling 24 hours.
   customerOpenRequestsMax: 3,
   customerRequestsPerDay: 10,
