@@ -136,8 +136,9 @@ export async function deleteDocument(userId: string, documentId: string) {
   const doc = await prisma.technicianDocument.findFirst({ where: { id: documentId, userId, deletedAt: null } });
   if (!doc) throw new NotFoundException("DOCUMENT_NOT_FOUND"); // also when it belongs to someone else
   await assertEditable(userId, `doc:${doc.type}`);
-  await removeStoredFile(doc.storedName);
+  // Row first: a failed unlink leaves an orphan file, not a live row without its file (audit C-08).
   await prisma.technicianDocument.update({ where: { id: doc.id }, data: { deletedAt: new Date() } });
+  await removeStoredFile(doc.storedName);
   await writeAudit({ action: "document.deleted", actorId: userId, target: doc.id, details: { type: doc.type, by: "applicant" } });
 }
 
@@ -152,7 +153,7 @@ export async function acceptDeclarations(userId: string, keys: unknown) {
   if (!["contact_unverified", "draft", "info_requested"].includes(app.status)) throw new ForbiddenException("NOT_EDITABLE_NOW");
   const wanted = list(keys, POLICY_KEYS) as PolicyKey[];
   if (wanted.length === 0) throw new BadRequestException("NOTHING_TO_ACCEPT");
-  await prisma.declarationAcceptance.createMany({ data: wanted.map((k) => ({ userId, key: k, version: POLICIES[k].version })) });
+  await prisma.declarationAcceptance.createMany({ data: wanted.map((k) => ({ userId, key: k, version: POLICIES[k].version })), skipDuplicates: true });
   await writeAudit({ action: "declarations.accepted", actorId: userId, target: userId,
     details: Object.fromEntries(wanted.map((k) => [k, POLICIES[k].version])) });
 }
