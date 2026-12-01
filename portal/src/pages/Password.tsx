@@ -20,7 +20,7 @@ export function Forgot() {
       <h2>فراموشی رمز عبور</h2>
       {sent ? (
         <div className="note ok">اگر این ایمیل حساب داشته باشد، پیوند تغییر رمز برایش فرستاده می‌شود.
-          <br />در نسخهٔ آزمایشی چیزی فرستاده نمی‌شود؛ مدیر پیوند را در «پیام‌های آزمایشی» می‌بیند.</div>
+          {import.meta.env.DEV && <><br />در نسخهٔ آزمایشی چیزی فرستاده نمی‌شود؛ مدیر پیوند را در «پیام‌های آزمایشی» می‌بیند.</>}</div>
       ) : (
         <form onSubmit={onSubmit} className="card">
           <label className="field"><span>ایمیل حسابت</span>
