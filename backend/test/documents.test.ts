@@ -77,13 +77,16 @@ describe("document upload and access", () => {
   it("refuses PDFs with scripts, launch actions or embedded files, also with escaped names (audit F-04)", async () => {
     const agent = await draftAgent("d-pdf@example.test");
     const pdf = (body: string) => Buffer.concat([fixture("agreement-sample.pdf"), Buffer.from(`\n${body}\n`, "latin1")]);
-    for (const body of ["<< /S /JavaScript /JS (app.alert(1)) >>", "<< /S /Launch /F (cmd.exe) >>", "<< /Type /EmbeddedFile >>", "<< /S /J#61vaScript >>", "<< /JS(x) >>"]) {
+    for (const body of ["<< /S /JavaScript /JS (app.alert(1)) >>", "<< /S /Launch /F (cmd.exe) >>", "<< /Type /EmbeddedFile >>", "<< /S /J#61vaScript >>", "<< /JS(x) >>",
+      "<< /AA << /O 5 0 R >> >>", "<< /Type /RichMedia >>", "<< /XFA 7 0 R >>", "<< /S /SubmitForm /F (http://x) >>", "<< /Encrypt 9 0 R >>"]) {
       const res = await upload(agent, "certificate", pdf(body), "x.pdf");
       assert.equal(res.status, 400, body);
       assert.equal(res.body.message, "FILE_TYPE_NOT_ALLOWED");
     }
     assert.equal((await upload(agent, "certificate", pdf("<< /Title (JSON JavaScripting) >>"), "ok.pdf")).status, 201);
-    assert.equal(await prisma.technicianDocument.count({ where: { mimeType: "application/pdf", userId: (await prisma.user.findFirstOrThrow({ where: { email: "d-pdf@example.test" } })).id } }), 1);
+    // Object streams are normal in modern PDFs; names that only start like a blocked one are fine.
+    assert.equal((await upload(agent, "certificate", pdf("<< /Type /ObjStm /N 1 /First 4 /Author (A) /AAPL 1 >>"), "objstm.pdf")).status, 201);
+    assert.equal(await prisma.technicianDocument.count({ where: { mimeType: "application/pdf", userId: (await prisma.user.findFirstOrThrow({ where: { email: "d-pdf@example.test" } })).id } }), 2);
   });
 
   it("stores metadata-free files outside served folders; admin view is audited with nosniff", async () => {
