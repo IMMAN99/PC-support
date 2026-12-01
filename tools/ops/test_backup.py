@@ -86,6 +86,21 @@ class BackupScript(unittest.TestCase):
         self.assertEqual(list(self.dest.iterdir()), [self.dest / "offsite"])   # old copy pruned, no partial dump left
         self.assertEqual(list(off.iterdir()), [])                # and the off-site copy followed
 
+    def test_failing_age_sends_nothing_and_leaves_no_partial_file(self):
+        base = self.tmp / "offsite"; base.mkdir()
+        (self.tmp / "bin" / "age").write_text('#!/bin/sh\necho partial > "$4"\nexit 1\n')   # writes a half file, then fails
+        r = self.run_script(POSHTIBAN_OFFSITE=str(base), **self.recipient)
+        self.assertNotEqual(r.returncode, 0)
+        self.assertEqual(list(base.iterdir()), [])
+        self.assertEqual([p.name for p in (self.dest / "offsite").iterdir()], [], "no partial .age counts as done")
+        self.assertEqual(sorted(p.name.split("-")[0] for p in self.dest.iterdir() if p.is_file()), ["db", "docs"])
+        (self.tmp / "bin" / "age").write_text('#!/bin/sh\nprintf "AGE-ENCRYPTED for %s\\n" "$2" > "$4"\n')
+        r = self.run_script(POSHTIBAN_OFFSITE=str(base), **self.recipient)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        mirrored = list((base / "poshtiban-backups").iterdir())
+        self.assertIn(len(mirrored), (2, 4))   # 4 when the two runs fall in different seconds
+        for p in mirrored: self.assertIn("AGE-ENCRYPTED", p.read_text())
+
     def test_offsite_failure_exits_nonzero(self):
         r = self.run_script(POSHTIBAN_OFFSITE="/nonexistent/dir/deeper/", **self.recipient)
         self.assertNotEqual(r.returncode, 0)

@@ -26,11 +26,17 @@ mirror() {   # encrypted copies only, from a fixed subfolder, so --delete can ne
   fi
   mkdir -p "$DEST/offsite"
   local f out
+  rm -f "$DEST"/offsite/*.tmp   # leftovers of an interrupted run
   for f in "$DEST"/db-*.dump "$DEST"/docs-*.tar.gz; do
     [ -e "$f" ] || continue
     out="$DEST/offsite/$(basename "$f").age"
     # the copy keeps the original's date, so the 14-day limit counts from the backup, not from the encryption
-    [ -e "$out" ] || { age -r "$POSHTIBAN_BACKUP_AGE_RECIPIENT" -o "$out" "$f" && touch -r "$f" "$out"; }
+    # written under a temporary name and renamed only when age succeeded, so a failed or killed run never leaves a half file that counts as done
+    if [ ! -e "$out" ]; then
+      if ! { age -r "$POSHTIBAN_BACKUP_AGE_RECIPIENT" -o "$out.tmp" "$f" && touch -r "$f" "$out.tmp" && mv "$out.tmp" "$out"; }; then
+        rm -f "$out.tmp"; echo "off-site copy SKIPPED: encrypting $f failed" >&2; return 1
+      fi
+    fi
   done
   prune
   rsync -a --delete "$DEST/offsite/" "${POSHTIBAN_OFFSITE%/}/poshtiban-backups/"   # the other machine keeps exactly the same set
