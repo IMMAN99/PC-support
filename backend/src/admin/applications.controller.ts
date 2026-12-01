@@ -5,6 +5,7 @@ import { AdminOnly } from "../auth/admin-only.decorator.js";
 import { writeAudit } from "../audit/audit.js";
 import { streamStoredFile } from "../documents/serve.js";
 import { prisma } from "../prisma.js";
+import { requireReason } from "../change-requests/change-requests.service.js";
 import { moveApplication } from "../applications/transitions.js";
 import { REQUESTABLE_ITEMS } from "../applications/rules.js";
 import { missingForSubmit } from "../applications/applicant.service.js";
@@ -19,12 +20,6 @@ const STATUSES: ApplicationStatus[] = ["contact_unverified", "draft", "submitted
 const NEEDS_ACTION = "needs_action";
 const NEEDS_ACTION_STATUSES = ["submitted", "under_review"] as const;
 const knownStatus = (s: unknown) => s === NEEDS_ACTION || STATUSES.includes(s as ApplicationStatus);
-
-function reasonOf(body: { reason?: unknown }) {
-  const r = typeof body.reason === "string" ? body.reason.trim() : "";
-  if (r.length < 3 || r.length > 1000) throw new BadRequestException("REASON_REQUIRED");
-  return r;
-}
 
 /** The list row shared by GET and the search: the applicant's name, email and senior flag are added to the application. */
 async function withApplicants<A extends { id: string; userId: string; status: string; submittedAt: Date | null; createdAt: Date }>(apps: A[]) {
@@ -110,7 +105,7 @@ export class AdminApplicationsController {
   @Post("applications/:id/reject")
   @HttpCode(200)
   reject(@Param("id", ParseUUIDPipe) id: string, @Body() body: { reason?: unknown }, @Req() req: AdminReq) {
-    return moveApplication(id, "rejected", { kind: "admin", id: req.session.user.id }, { reason: reasonOf(body) });
+    return moveApplication(id, "rejected", { kind: "admin", id: req.session.user.id }, { reason: requireReason(body?.reason) });
   }
 
   @Post("applications/:id/request-info")
@@ -127,7 +122,7 @@ export class AdminApplicationsController {
   @Post("applications/:id/suspend")
   @HttpCode(200)
   suspend(@Param("id", ParseUUIDPipe) id: string, @Body() body: { reason?: unknown }, @Req() req: AdminReq) {
-    return moveApplication(id, "suspended", { kind: "admin", id: req.session.user.id }, { reason: reasonOf(body) });
+    return moveApplication(id, "suspended", { kind: "admin", id: req.session.user.id }, { reason: requireReason(body?.reason) });
   }
 
   @Post("applications/:id/reinstate")
@@ -139,7 +134,7 @@ export class AdminApplicationsController {
   @Post("applications/:id/revoke")
   @HttpCode(200)
   revoke(@Param("id", ParseUUIDPipe) id: string, @Body() body: { reason?: unknown }, @Req() req: AdminReq) {
-    return moveApplication(id, "revoked", { kind: "admin", id: req.session.user.id }, { reason: reasonOf(body) });
+    return moveApplication(id, "revoked", { kind: "admin", id: req.session.user.id }, { reason: requireReason(body?.reason) });
   }
 
   /** Interview record (L1+): what the admin observed; it does not verify identity against official records. */
