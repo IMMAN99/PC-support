@@ -8,3 +8,4 @@ process.env.DATABASE_URL = testUrl;
 process.env.NODE_ENV = process.env.TEST_NODE_ENV ?? "development";
 process.env.STORAGE_DIR = process.env.TEST_STORAGE_DIR ?? "storage/test-private";
 process.env.AUTH_RATE_LIMIT = process.env.TEST_AUTH_RATE_LIMIT ?? "off";
+process.env.PRESENCE_CACHE_MS = "0"; // the online count is cached in production (C-16); tests need it live

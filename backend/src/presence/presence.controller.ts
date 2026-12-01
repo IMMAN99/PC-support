@@ -20,6 +20,16 @@ export async function onlineCount(now = new Date()): Promise<number> {
   return row.n;
 }
 
+let cached: { n: number; at: number } | null = null;
+/** C-16: the public count is computed at most once per presenceCacheMs, however many tabs ask. `count` is injectable for tests. */
+export async function cachedOnlineCount(nowMs = Date.now(), count: () => Promise<number> = () => onlineCount(new Date(nowMs))): Promise<number> {
+  if (cached && nowMs - cached.at < config.presenceCacheMs) return cached.n;
+  const n = await count();
+  cached = { n, at: nowMs };
+  return n;
+}
+export function resetOnlineCache() { cached = null; }
+
 @Controller("presence")
 export class PresenceController {
   /** Public: a number only, never names (A-22). */
@@ -28,7 +38,7 @@ export class PresenceController {
   @UseGuards(ThrottlerGuard)
   @Throttle({ default: { limit: 60, ttl: 60_000 } })
   async online() {
-    return { online: await onlineCount() };
+    return { online: await cachedOnlineCount() };
   }
 
   @Get("me")

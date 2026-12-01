@@ -58,6 +58,7 @@ export const config = {
   releaseAfterWaitingMinutes: 15, // A-28
   unclaimedAlertMinutes: 15,
   presenceFreshSeconds: 120, // Q-S5-1: no heartbeat for 2 minutes = not online
+  presenceCacheMs: Number(process.env.PRESENCE_CACHE_MS ?? 10_000), // C-16: the public online count is kept in memory this long
 };
 
 /** What must be set before the API may run online (main.ts refuses to start in production otherwise). */
