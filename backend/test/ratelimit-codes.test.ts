@@ -88,6 +88,18 @@ describe("customer code limits (SEC-02)", () => {
     assert.equal((await sendCode(abuser)).status, 429);
   });
 
+  it("customer codes: a number gets at most 25 codes per rolling 24 hours from any addresses together", async () => {
+    config.customerCodeGapSeconds = 60;
+    const rows = (n: number, phone: string) => Array.from({ length: n }, (_, i) => ({ action: "customer.code_sent", target: phoneKey(phone), ip: `198.51.100.${i + 1}`, createdAt: new Date(Date.now() - 5 * 3600_000) }));
+    const edge = `0919${String(randomInt(10_000_000)).padStart(7, "0")}`, full = `0919${String(randomInt(10_000_000)).padStart(7, "0")}`;
+    await prisma.auditLog.createMany({ data: rows(24, edge) }); // 24 rotating addresses, none above the per-address limit
+    await prisma.auditLog.createMany({ data: rows(25, full) });
+    assert.equal((await sendCode(edge)).status, 200); // the 25th
+    const over = await sendCode(full); // the 26th
+    assert.equal(over.status, 429);
+    assert.equal(over.body.message, "TOO_MANY_CODES");
+  });
+
   it("customer codes: a global daily cap refuses with TOO_MANY_CODES, logs one audit row per day and console.error (audit F-01)", async () => {
     const used = await prisma.auditLog.count({ where: { action: "customer.code_sent", createdAt: { gte: new Date(Date.now() - 86_400_000) } } });
     const saved = config.customerCodesPerDayGlobal, errors: unknown[][] = [], realError = console.error;

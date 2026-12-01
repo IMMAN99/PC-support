@@ -37,8 +37,8 @@ async function checkGlobalCap(): Promise<void> {
   throw new APIError("TOO_MANY_REQUESTS", { message: "TOO_MANY_CODES" });
 }
 
-/** The hourly limit and the gap count the number's sends from any address; the daily limit only the sends from `ip`,
- *  so a stranger's requests cannot use up the customer's day (audit F-01). */
+/** The hourly limit, the gap and the any-address daily ceiling count the number's sends from any address; the daily limit
+ *  only the sends from `ip`, so a stranger's requests cannot use up the customer's day (audit F-01). */
 export async function checkCodeLimit(phone: string, ip: string | null): Promise<void> {
   if (!config.authRateLimit) return;
   await checkGlobalCap();
@@ -48,7 +48,7 @@ export async function checkCodeLimit(phone: string, ip: string | null): Promise<
   const sent = rows.map((r) => now - r.createdAt.getTime());
   const sentFromIp = rows.filter((r) => r.ip === ip).length;
   // shortcut: count-then-insert can exceed the limit slightly under parallel sends; bounded by the per-IP limit, move to a DB-side counter when real SMS exists.
-  if (sentFromIp >= config.customerCodesPerNumberPerDay
+  if (sentFromIp >= config.customerCodesPerNumberPerDay || rows.length >= config.customerCodesPerNumberPerDayAnyIp
     || sent.filter((age) => age < 3600_000).length >= config.customerCodesPerNumberPerHour
     || sent.some((age) => age < config.customerCodeGapSeconds * 1000)) throw new APIError("TOO_MANY_REQUESTS", { message: "TOO_MANY_CODES" });
 }
