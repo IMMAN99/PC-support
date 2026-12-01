@@ -179,7 +179,7 @@ html[dir="ltr"] .pp-float { --r: 6deg; }
 .pp-scan-body { padding: 16px 20px 18px; display: flex; flex-direction: column; gap: 10px; min-height: 200px; font-size: 15px; line-height: 1.85; }
 .pp-scan-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
 .pp-scan-head b { font-size: 16px; }
-.pp-scan-head span { font-size: 12px; color: var(--soft); white-space: nowrap; }
+.pp-scan-head span { font-size: 13px; color: var(--soft); white-space: nowrap; }
 .pp-scan-line { display: flex; gap: 10px; }
 .pp-scan-line[hidden], .pp-next[hidden] { display: none; }
 .pp-num { flex: none; width: 26px; height: 26px; border-radius: 8px; background: var(--blue); color: var(--ink); display: grid; place-items: center; font-size: 13px; font-weight: 800; }
@@ -578,8 +578,8 @@ html.dark .dark\:bg-\[\#111112\], html.dark .dark\:bg-brand-darkCanvas { backgro
 .pp-menu:not([hidden]):not(.hidden) { animation: pp-in .2s var(--ease-out) both; }
 .frosted-glass, html.dark .frosted-glass { background: var(--surface); color: var(--ink); }
 /* readable minimum size for the small print the old markup used */
-.text-\[9px\] { font-size: 11px; }
-.text-\[10px\] { font-size: 12px; }
+.text-\[9px\] { font-size: 13px; }
+.text-\[10px\] { font-size: 13px; }
 .text-\[11px\] { font-size: 13px; }
 
 /* ---------- R2: quality fixes (Poshtiban_PC_R2_Fixes_Preview.md) ---------- */
@@ -839,20 +839,20 @@ html.dark #apiKeyStatusText.text-rose-500 { color: #FDA4AF; }
 .pp-md-pre { margin: .4rem 0; padding: .6rem .75rem; border-radius: 8px; overflow-x: auto; white-space: pre; text-align: left; }
 .pp-md-a { color: var(--accent); text-decoration: underline; overflow-wrap: anywhere; }
 .pp-ai-ctl { min-height: 44px; min-width: 44px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--line);
-  background: var(--surface); color: var(--ink); font-size: 12px; font-weight: 700; display: inline-flex; align-items: center; justify-content: center; }
+  background: var(--surface); color: var(--ink); font-size: 13px; font-weight: 700; display: inline-flex; align-items: center; justify-content: center; }
 .pp-ai-ctl:hover { border-color: var(--accent); }
 .pp-ai-ctl[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--on-ink); }
 
 /* A-01 (QA 2026-10-28): consent, legal and notice text is at least 13px (10–11px stays for badges only) */
 .pp-fine { font-size: 13px; line-height: 1.75; }
 /* W2 9: inline form errors (remote form), tied to their field with aria-describedby; the danger colour is the existing rose-600/400 pair */
-.pp-field-error { margin-top: 6px; font-size: 12px; line-height: 1.6; font-weight: 600; color: #be123c; }
+.pp-field-error { margin-top: 6px; font-size: 13px; line-height: 1.6; font-weight: 600; color: #be123c; }
 html.dark .pp-field-error { color: #fb7185; }
 [aria-invalid="true"] { border-color: #be123c !important; }
 html.dark [aria-invalid="true"] { border-color: #fb7185 !important; }
 /* R-01 (QA 2026-10-28): on narrow headers the status pill shows the count and a small «آنلاین» on one line, not only a dot */
 .pp-badge-short { flex-direction: row; align-items: baseline; gap: 2px; line-height: 1.2; }
-.pp-badge-short small { font-size: 11px; font-weight: 600; opacity: .85; }
+.pp-badge-short small { font-size: 13px; font-weight: 600; opacity: .85; }
 .pp-hdr .pp-badge-short small { opacity: 1; }   /* header phase 1: no badge box now, so the faded word fell under 4.5:1 on the page */
 @media (max-width: 900px) { .pp-badge-short { display: inline-flex; } }
 
@@ -916,7 +916,7 @@ html.dark [aria-invalid="true"] { border-color: #fb7185 !important; }
 .pp-pack b { font-size: 15px; color: var(--ink); }
 .pp-price { font-size: 20px; font-weight: 900; color: var(--ink); line-height: 1.5; overflow-wrap: anywhere; }
 .pp-price small { font-size: 13px; font-weight: 600; color: var(--soft); }
-.pp-off { align-self: flex-start; font-size: 12px; font-weight: 700; padding: 2px 10px; border-radius: 999px; background: var(--green); color: var(--green-ink); }
+.pp-off { align-self: flex-start; font-size: 13px; font-weight: 700; padding: 2px 10px; border-radius: 999px; background: var(--green); color: var(--green-ink); }
 .pp-off-none { background: transparent; color: var(--soft); padding-inline: 0; }
 .pp-calc-label { font-size: 15px; font-weight: 700; color: var(--ink); }
 .pp-calc { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
