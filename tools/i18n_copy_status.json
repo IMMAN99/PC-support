@@ -45,6 +45,7 @@
     "hero.title.end": "approved",
     "hero.lead": "approved",
     "hero.ask.label": "approved",
+    "hero.ask.placeholder": "draft",
     "hero.ask.button": "approved",
     "hero.chips.label": "approved",
     "hero.chip.bsod": "approved",
@@ -2165,6 +2166,12 @@
       "to": "برای حس سرعت، مقدار رم از نوع آن مهم‌تر است؛ سیستمی با ۸ گیگابایت DDR4 با رفتن به ۱۶ گیگابایت بیشتر سریع‌تر می‌شود تا با رفتن به DDR5. نوع رم را مادربرد تعیین می‌کند و این نوع‌ها جای هم نصب نمی‌شوند.",
       "status": "approved",
       "note": "Owner fixes 2026-11-30: new «مقایسهٔ رم» tab (data and approach A approved 15:45). Draft until the owner approves the wording."
+    },
+    "audit1201.new.1": {
+      "from": null,
+      "to": "مثلاً: لپ‌تاپم کند شده و صدای فن زیاد است",
+      "status": "draft",
+      "note": "Audit 2026-12-01 V-01: hint text (placeholder) in the hero problem box. Draft until the owner approves the wording."
     }
   }
 }
