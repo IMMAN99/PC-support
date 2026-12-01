@@ -59,6 +59,14 @@ class RestoreScript(unittest.TestCase):
         self.assertTrue((w / "documents" / "private" / "a.jpg").exists())
         self.assertEqual(sorted(p.name for p in w.iterdir()), ["documents"], "no decrypted copy is left behind")
 
+    def test_failed_restore_removes_decrypted_copies(self):
+        d = self.tmp / "db-1.dump.age"; d.write_text("DUMP"); t = self.tmp / "docs-1.tar.gz.age"; t.write_bytes(self.docs.read_bytes())
+        (self.tmp / "bin" / "pg_restore").write_text("#!/bin/sh\nexit 1\n")
+        r = self.run_script(d, t, POSHTIBAN_BACKUP_AGE_KEY="/keys/backup.key")
+        self.assertNotEqual(r.returncode, 0)
+        left = [p.name for w in self.work_root.iterdir() for p in w.rglob("*") if p.is_file()]
+        self.assertEqual([n for n in left if n.endswith((".dump", ".tar.gz"))], [], "no plaintext left behind")
+
     def test_age_file_without_key_fails_before_touching_the_database(self):
         d = self.tmp / "db-1.dump.age"; d.write_text("DUMP")
         r = self.run_script(d, self.docs)
