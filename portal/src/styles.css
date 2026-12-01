@@ -7,7 +7,7 @@
   --peach: #FFE7DA; --peach-ink: #9A3412; --blue2: #EEF3FA; --green: #E3F4EA; --green-ink: #146C43;
   --accent: #C2410C; --orange: #FF6B2C; --orange-ink: #1A0A02; --bad: #B91C1C; --bad-bg: #FDECEC;
   --field: #7A879E; --shadow: rgba(19,33,60,.35);
-  --blue-bg: #E2ECFB; --blue-ink: #1D4ED8; --amber-bg: #FEF3C7; --amber-ink: #92400E; --purple-bg: #EDE7FB; --purple-ink: #5B21B6;
+  --blue-bg: #E2ECFB; --blue-ink: #1D4ED8; --amber-bg: #FEF3C7; --amber-ink: #92400E;
   --glow-a: rgba(255,107,44,.12); --glow-b: rgba(37,99,235,.16); --hero-top: #FFFFFF; --hero-bot: #F5F8FC; --glass-hdr: rgba(255,255,255,.72);   /* glows and hero wash: same values as assets/site.css */
   --ring: var(--ink); --solid-bad: #B91C1C; --r-card: 24px; --r-pill: 999px; --sh-card: 0 18px 40px -26px var(--shadow); --on: #1FA463; --off: var(--field);   /* off switch ≥ 3:1 */
   color-scheme: light;
@@ -16,7 +16,7 @@
   --bg: #0B1424; --card: #172846; --ink: #E8EEF8; --muted: #C2CDDF; --soft: #AEBBD0; --line: #24365D;
   --frame: #0F1B31; --peach: #3A2418; --peach-ink: #FFB38A; --blue2: #16294A; --green: #123A2A; --green-ink: #7FE7B5;
   --accent: #FF8A55; --bad: #FCA5A5; --bad-bg: #3A1518; --field: #6B7FA6; --shadow: rgba(0,0,0,.6);
-  --blue-bg: #1B3160; --blue-ink: #A9C8FF; --amber-bg: #3B2D0E; --amber-ink: #FCD34D; --purple-bg: #2D2152; --purple-ink: #CDBFFF; --solid-bad: #DC2626;
+  --blue-bg: #1B3160; --blue-ink: #A9C8FF; --amber-bg: #3B2D0E; --amber-ink: #FCD34D; --solid-bad: #DC2626;
   --glow-a: rgba(255,107,44,.26); --glow-b: rgba(59,130,246,.34); --hero-top: #15284D; --hero-bot: #0F1B31; --glass-hdr: rgba(15,27,49,.72);
   color-scheme: dark;
 }
@@ -25,7 +25,7 @@
     --bg: #0B1424; --card: #172846; --ink: #E8EEF8; --muted: #C2CDDF; --soft: #AEBBD0; --line: #24365D;
     --frame: #0F1B31; --peach: #3A2418; --peach-ink: #FFB38A; --blue2: #16294A; --green: #123A2A; --green-ink: #7FE7B5;
     --accent: #FF8A55; --bad: #FCA5A5; --bad-bg: #3A1518; --field: #6B7FA6; --shadow: rgba(0,0,0,.6);
-    --blue-bg: #1B3160; --blue-ink: #A9C8FF; --amber-bg: #3B2D0E; --amber-ink: #FCD34D; --purple-bg: #2D2152; --purple-ink: #CDBFFF; --solid-bad: #DC2626;
+    --blue-bg: #1B3160; --blue-ink: #A9C8FF; --amber-bg: #3B2D0E; --amber-ink: #FCD34D; --solid-bad: #DC2626;
     --glow-a: rgba(255,107,44,.26); --glow-b: rgba(59,130,246,.34); --hero-top: #15284D; --hero-bot: #0F1B31; --glass-hdr: rgba(15,27,49,.72);
     color-scheme: dark;
   }
@@ -168,7 +168,7 @@ button.btn-primary:disabled, button.btn-danger:disabled { opacity: 1; background
 .badge.tone-new { background: var(--blue-bg); color: var(--blue-ink); }
 .badge.tone-work { background: var(--peach); color: var(--peach-ink); }
 .badge.tone-wait { background: var(--amber-bg); color: var(--amber-ink); }
-.badge.tone-appt { background: var(--purple-bg); color: var(--purple-ink); }
+.badge.tone-appt { background: var(--blue-bg); color: var(--blue-ink); }
 .badge.tone-ok { background: var(--green); color: var(--green-ink); }
 .badge.tone-cancel { background: var(--blue2); color: var(--soft); box-shadow: inset 0 0 0 1px var(--line); }
 .badge.tone-bad { background: var(--bad-bg); color: var(--bad); }
