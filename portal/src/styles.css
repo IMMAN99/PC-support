@@ -137,6 +137,8 @@ fieldset.chips legend { width: 100%; padding: 0; margin-bottom: 6px; font-size: 
 /* ---------- buttons ---------- */
 button, .btn { font: inherit; font-weight: 800; font-size: 15px; min-height: 44px; border-radius: var(--r-pill); padding: 0 18px; border: 0;
   cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+.btn-primary, .btn-ghost { transition: transform .15s, background .15s, box-shadow .15s; }
+.btn-primary:active:not(:disabled), .btn-ghost:active:not(:disabled) { transform: scale(0.97); transition-duration: 100ms; }
 .btn-primary { background: var(--orange); color: var(--orange-ink); }
 .btn-primary:hover { box-shadow: 0 10px 24px -12px rgba(255,107,44,.85); }
 .btn-ghost, button:not([class]) { background: transparent; color: var(--ink); box-shadow: inset 0 0 0 1px var(--field); }   /* a button with no class is a ghost (never the browser grey) */
