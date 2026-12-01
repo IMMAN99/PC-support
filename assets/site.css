@@ -744,8 +744,10 @@ html[dir="ltr"] .pp-bar .bench-bar { transform-origin: left center; }
   #toastBox { transition-duration: 120ms; }
   .pp-lift:hover, .pp-btn:hover, .pp-chip:hover, .pp-btn:active, .pp-btn-ghost:active, .pp-chip:active { transform: none; }
 }
+#trackProgressBar { transition: width 300ms; }   /* a plain width fade: the Tailwind arbitrary class has no rule in the frozen stylesheet */
 @media (prefers-reduced-motion: reduce) {
   html.scroll-smooth { scroll-behavior: auto !important; }
+  #trackProgressBar { transition: none; }
   .animate-pulse { animation: none !important; }
 }
 
