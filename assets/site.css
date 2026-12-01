@@ -92,7 +92,7 @@ html:not(.dark) :is(.pp-login-menu, .pp-cta-navy, #aiFloatingLauncherBtn) { --ri
 .pp-menu-btn svg { width: 20px; height: 20px; }
 .pp-progress { height: 3px; background: var(--orange); transform-origin: right; transform: scaleX(0); }
 html[dir="ltr"] .pp-progress { transform-origin: left; }
-.pp-menu { background: var(--frame); padding: 8px 18px 20px; display: flex; flex-direction: column; max-height: calc(100vh - 64px); overflow-y: auto; }
+.pp-menu { background: var(--frame); padding: 8px 18px 20px; display: flex; flex-direction: column; max-height: calc(100vh - 64px); max-height: calc(100dvh - 64px); overflow-y: auto; }
 .pp-menu[hidden], .pp-menu.hidden { display: none; }
 .pp-menu-link { display: flex; justify-content: space-between; align-items: center; width: 100%; min-height: 48px; padding: 0 4px; color: #FFFFFF; text-decoration: none; font: inherit; font-weight: 700; font-size: 16px; border: 0; border-bottom: 1px solid var(--frame-line); background: transparent; cursor: pointer; text-align: start; }
 .pp-menu-link:hover { color: #FFB38A; }
@@ -864,7 +864,7 @@ html.dark [aria-invalid="true"] { border-color: #fb7185 !important; }
 .pp-foot-legal a:hover, .pp-foot-legal button:hover { color: var(--fk-hi); text-decoration: underline; text-underline-offset: 4px; }
 .pp-legal-line a { color: var(--accent); font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
 
-.pp-legal-box { position: relative; width: 100%; max-width: 720px; max-height: calc(100vh - 32px); display: flex; flex-direction: column; gap: 14px;
+.pp-legal-box { position: relative; width: 100%; max-width: 720px; max-height: calc(100vh - 32px); max-height: calc(100dvh - 32px); display: flex; flex-direction: column; gap: 14px;
   margin: auto; padding: 24px 20px; border-radius: 28px; background: var(--surface); color: var(--ink); border: 1px solid var(--edge); box-shadow: 0 30px 60px -20px var(--shadow); }
 .pp-legal-box h3 { font-size: 20px; font-weight: 800; margin: 0; padding-inline-end: 48px; }
 .pp-legal-close { position: absolute; inset-inline-end: 18px; top: 18px; width: 44px; height: 44px; border-radius: 50%; border: 0; background: var(--blue2); color: var(--ink); font: inherit; cursor: pointer; }

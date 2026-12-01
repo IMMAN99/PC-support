@@ -34,7 +34,7 @@
 html, body { margin: 0; background: var(--bg); color: var(--ink);
   font-family: Vazirmatn, system-ui, "Segoe UI", sans-serif; font-feature-settings: "ss01"; font-size: 15px; line-height: 1.8;
   -webkit-font-smoothing: antialiased; }
-body { min-height: 100vh; overflow-wrap: anywhere; background: transparent; }   /* html paints --bg; an opaque body would cover the fixed glow layer below */
+body { min-height: 100vh; min-height: 100dvh; overflow-wrap: anywhere; background: transparent; }   /* html paints --bg; an opaque body would cover the fixed glow layer below */
 /* V3 phase 3: one continuous page background (same as the site) on a fixed viewport layer: a tall body gradient repaints on every layout change */
 body::before { content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none; will-change: transform;
   background-image:
@@ -69,7 +69,7 @@ a { color: var(--accent); }
 .icon-btn svg { width: 20px; height: 20px; }
 .menu-btn { display: none; width: 44px; height: 44px; padding: 0; border-radius: 12px; background: var(--frame2); color: #fff; }
 .menu-btn svg { width: 20px; height: 20px; }
-.topbar-menu { position: absolute; top: 100%; inset-inline: 0; z-index: 2; background: var(--frame); padding: 6px 18px 16px; display: flex; flex-direction: column; max-height: calc(100vh - 60px); overflow-y: auto; }
+.topbar-menu { position: absolute; top: 100%; inset-inline: 0; z-index: 2; background: var(--frame); padding: 6px 18px 16px; display: flex; flex-direction: column; max-height: calc(100vh - 60px); max-height: calc(100dvh - 60px); overflow-y: auto; }
 .menu-backdrop { position: fixed; inset: 0; z-index: 1; background: rgba(5,10,20,.6); border: 0; border-radius: 0; padding: 0; }
 .menu-group { margin: 10px 4px 0; font-size: 12px; font-weight: 800; letter-spacing: 0; color: var(--frame-ink); opacity: .85; }
 .topbar-menu a.active { color: var(--orange); box-shadow: inset 3px 0 0 var(--orange); padding-inline-start: 12px; }
@@ -451,7 +451,7 @@ main.read { max-width: 760px; }   /* long policy text: a readable line length */
 
 /* ---------- V3 phase 3: shell ---------- */
 /* V3 phase 3 shell: glass header, side menu, bottom bar. The header keeps the .topbar class; colors follow the theme. */
-.pv-shell { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 1fr auto; min-height: 100vh; }
+.pv-shell { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 1fr auto; min-height: 100vh; min-height: 100dvh; }
 .pv-main { min-width: 0; }
 .topbar { background: var(--glass-hdr); color: var(--ink); -webkit-backdrop-filter: blur(14px) saturate(1.2); backdrop-filter: blur(14px) saturate(1.2);
   border-bottom: 1px solid var(--line); box-shadow: none; }
@@ -465,7 +465,7 @@ main.read { max-width: 760px; }   /* long policy text: a readable line length */
 .icon-btn { color: var(--ink); }
 .menu-btn { background: var(--card); color: var(--ink); box-shadow: inset 0 0 0 1px var(--field); }
 .pill-online { background: var(--card); border-color: var(--line); color: var(--ink); }
-.menu-backdrop { position: absolute; top: 0; inset-inline: 0; bottom: auto; height: 100vh; }   /* the header's backdrop-filter makes it the containing block, so fixed would only cover the bar */
+.menu-backdrop { position: absolute; top: 0; inset-inline: 0; bottom: auto; height: 100vh; height: 100dvh; }   /* the header's backdrop-filter makes it the containing block, so fixed would only cover the bar */
 .pv-side { display: none; }
 .menu-who { display: none; }
 .topbar .switch { color: var(--frame-ink); }
@@ -481,7 +481,7 @@ main.read { max-width: 760px; }   /* long policy text: a readable line length */
   .pv-shell.has-side { grid-template-columns: 248px minmax(0, 1fr); }
   .has-side > .topbar, .has-side > .pv-main, .has-side > .pv-foot { grid-column: 2; }
   .has-side > .topbar .brand { display: none; }
-  .pv-side { display: flex; flex-direction: column; gap: 6px; grid-column: 1; grid-row: 1 / span 3; position: sticky; top: 0; height: 100vh; overflow-y: auto;
+  .pv-side { display: flex; flex-direction: column; gap: 6px; grid-column: 1; grid-row: 1 / span 3; position: sticky; top: 0; height: 100vh; height: 100dvh; overflow-y: auto;
     padding: 14px 12px 20px; background: var(--glass-hdr); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); border-inline-end: 1px solid var(--line); }
   .pv-side .brand { padding: 0 8px; margin-bottom: 14px; }
   .pv-side nav { display: flex; flex-direction: column; gap: 2px; }
