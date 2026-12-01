@@ -215,4 +215,16 @@ describe("admins do technician work (phase 2)", () => {
     const list = (await admin.get("/api/admin/technicians")).body as { id: string }[];
     assert.ok(list.some((x) => x.id === nid));
   });
+
+  it("a banned approved technician is not assignable and not in the assign menu (audit C-12)", async () => {
+    const t = await approvedTechnician(app, admin, "banned-tech@example.test");
+    await prisma.user.update({ where: { id: t.userId }, data: { banned: true } });
+    const r = await createRequest(app);
+    const res = await post(admin, `/api/admin/requests/${r.id}/assign`, { technicianId: t.userId });
+    assert.equal(res.status, 409);
+    assert.match(JSON.stringify(res.body), /NOT_AN_APPROVED_TECHNICIAN/);
+    const list = (await admin.get("/api/admin/technicians")).body as { id: string }[];
+    assert.ok(!list.some((x) => x.id === t.userId));
+    await prisma.serviceRequest.deleteMany();
+  });
 });

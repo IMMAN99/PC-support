@@ -25,6 +25,18 @@ describe("customer code limits (SEC-02)", () => {
     assert.equal(await prisma.devOutbox.count({ where: { recipient: phone, channel: "sms" } }), 1);
   });
 
+  it("a failed SMS send writes no quota row (audit C-13)", async () => {
+    const phone = `0919${String(randomInt(10_000_000)).padStart(7, "0")}`;
+    const saved = config.sms;
+    config.sms = { provider: "smsir", apiKey: "k", template: "1", param: "Code", base: "http://127.0.0.1:1" }; // nothing listens: send fails
+    try {
+      assert.notEqual((await sendCode(phone)).status, 200);
+    } finally { config.sms = saved; }
+    assert.equal(await prisma.auditLog.count({ where: { action: "customer.code_sent", target: phoneKey(phone) } }), 0);
+    assert.equal((await sendCode(phone)).status, 200); // no gap penalty either
+    assert.equal(await prisma.auditLog.count({ where: { action: "customer.code_sent", target: phoneKey(phone) } }), 1);
+  });
+
   it("customer codes: 10 per number per rolling 24 hours", async () => {
     config.customerCodeGapSeconds = 60;
     const old = (h: number) => ({ action: "customer.code_sent", target: "", createdAt: new Date(Date.now() - h * 3600_000) });

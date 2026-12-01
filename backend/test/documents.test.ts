@@ -89,6 +89,19 @@ describe("document upload and access", () => {
     assert.ok(await prisma.auditLog.findFirst({ where: { action: "document.viewed", target: row.id } }));
   });
 
+  it("deleting a document marks the row first: if the update fails the file is still on disk (audit C-08)", async () => {
+    const agent = await draftAgent("d8@example.test");
+    const up = await upload(agent, "national_id", fixture("national-id-sample.png"), "id.png");
+    const row = await prisma.technicianDocument.findUniqueOrThrow({ where: { id: up.body.id } });
+    const delegate = prisma.technicianDocument as any, real = delegate.update;
+    delegate.update = () => { throw new Error("db down"); };
+    try {
+      assert.equal((await agent.delete(`/api/applications/me/documents/${row.id}`).set("Origin", ORIGIN)).status, 500);
+    } finally { delegate.update = real; }
+    assert.ok(existsSync(join(config.storageDir, row.storedName)));
+    assert.equal((await prisma.technicianDocument.findUniqueOrThrow({ where: { id: row.id } })).deletedAt, null);
+  });
+
   it("applicants can't reach other applicants' documents or admin routes", async () => {
     const a = await draftAgent("d3@example.test");
     const b = await draftAgent("d4@example.test");
