@@ -159,9 +159,9 @@ export function RequestDetail({ role }: { role: "technician" | "admin" }) {
                 <button type="button" className="btn-danger-link" disabled={act.busy} onClick={() => openPanel("cancelled")}>لغو</button>}
             </div>
           </div>
-          {!isTech && <div style={{ marginTop: 16 }}>
+          {!isTech && <div className="mt-16">
             {(s === "new" || s === "escalated") && <div className="row">
-              <select value={techId} onChange={(e) => setTechId(e.target.value)} aria-label="انتخاب کارشناس" style={{ maxWidth: 320 }}>
+              <select value={techId} onChange={(e) => setTechId(e.target.value)} aria-label="انتخاب کارشناس" className="mw-320">
                 <option value="">انتخاب کارشناس…</option>
                 {techs.filter((t) => s !== "escalated" || t.isSenior).map((t) =>
                   <option key={t.id} value={t.id} disabled={t.busy}>{t.name}{t.isSenior ? " (ارشد)" : ""}{t.busy ? " — مشغول" : ""}</option>)}

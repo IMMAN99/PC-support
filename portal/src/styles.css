@@ -568,3 +568,10 @@ main.wide > .filters { padding: 8px 10px; background: var(--card); border: 1px s
 .pv-chip-n { font-weight: 900; }
 .req-card .pv-open { margin-top: 10px; position: relative; z-index: 1; }   /* above the whole-card link of the title */
 /* ---------- end V3 phase 3: tech-customer ---------- */
+
+/* V-11: spacing and layout helpers that used to be inline style props */
+.mt-10 { margin-top: 10px; } .mt-12 { margin-top: 12px; } .mt-14 { margin-top: 14px; } .mt-16 { margin-top: 16px; }
+.between { justify-content: space-between; }
+.bare-fieldset { border: 0; padding: 0; margin: 0; }
+.mw-320 { max-width: 320px; }
+.lbl-block { display: block; margin-bottom: 6px; font-weight: 700; font-size: 14px; }
