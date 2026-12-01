@@ -1,5 +1,5 @@
 import { BadRequestException, Body, ConflictException, Controller, Get, HttpCode, Post, UseGuards } from "@nestjs/common";
-import { SkipThrottle, Throttle, ThrottlerGuard } from "@nestjs/throttler";
+import { SkipThrottle, Throttle } from "@nestjs/throttler";
 import { AllowAnonymous, Session, type UserSession } from "@thallesp/nestjs-better-auth";
 import { config } from "../config.js";
 import { prisma } from "../prisma.js";
@@ -25,7 +25,6 @@ export class PresenceController {
   /** Public: a number only, never names (A-22). */
   @Get()
   @AllowAnonymous()
-  @UseGuards(ThrottlerGuard)
   @Throttle({ default: { limit: 60, ttl: 60_000 } })
   async online() {
     return { online: await onlineCount() };

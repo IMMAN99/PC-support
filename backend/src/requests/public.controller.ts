@@ -1,5 +1,5 @@
-import { BadRequestException, Body, Controller, ForbiddenException, HttpCode, HttpException, HttpStatus, NotFoundException, Post, Req, UnauthorizedException, UseGuards } from "@nestjs/common";
-import { Throttle, ThrottlerGuard } from "@nestjs/throttler";
+import { BadRequestException, Body, Controller, ForbiddenException, HttpCode, HttpException, HttpStatus, NotFoundException, Post, Req, UnauthorizedException } from "@nestjs/common";
+import { Throttle } from "@nestjs/throttler";
 import { AllowAnonymous, OptionalAuth, Session, type UserSession } from "@thallesp/nestjs-better-auth";
 import type { Request } from "express";
 import { Prisma } from "../generated/prisma/client.js";
@@ -17,7 +17,6 @@ const str = (b: Body, k: string, min: number, max: number, required = true): str
 };
 
 @Controller("requests")
-@UseGuards(ThrottlerGuard)
 export class PublicRequestsController {
   /** Customer request from the public site (wired in S5). Queued even when nobody is online (A-10). Needs a customer signed in by SMS code. */
   @Post()
