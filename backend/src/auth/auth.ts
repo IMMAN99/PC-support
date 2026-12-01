@@ -8,7 +8,7 @@ import { writeAudit } from "../audit/audit.js";
 import { sendEmail, sendSmsCode } from "../messaging/messaging.js";
 import { promoteWhenContactVerified } from "../applications/transitions.js";
 import { beginSend, checkCodeLimit, endSend, recordCodeSent } from "../customers/code-limit.js";
-import { createHash } from "node:crypto";
+import { type LockKind, LOGIN, lockedNow, lockKey, recordFailure, recordSuccess, SECOND_STEP } from "./lockout.js";
 import { isValidUsername, normalizeUsername } from "./username.js";
 
 /** Iranian mobile numbers, Latin digits (the portal converts Persian digits before sending). */
@@ -142,7 +142,8 @@ export const auth = betterAuth({
       if (ctx.path === "/sign-in/email" || ctx.path === "/sign-in/username" || TWO_FACTOR_PATHS.includes(ctx.path)) {
         const second = TWO_FACTOR_PATHS.includes(ctx.path);
         const key = second ? await secondStepKey(ctx) : await loginKey(ctx.path, ctx.body);
-        if (key && await lockedNow(second ? SECOND_STEP : LOGIN, key)) throw new APIError("TOO_MANY_REQUESTS", { code: "ACCOUNT_LOCKED", message: "ACCOUNT_LOCKED" });
+        if (key && ctx.body) tried.set(ctx.body, { kind: second ? SECOND_STEP : LOGIN, key });
+        if (key && await lockedNow(second ? SECOND_STEP : LOGIN, key, ipOf(ctx.headers))) throw new APIError("TOO_MANY_REQUESTS", { code: "ACCOUNT_LOCKED", message: "ACCOUNT_LOCKED" });
       }
       if (ctx.path === "/update-user" && overHttp) {
         // Name (and image) change only through a change request (T-2); this route is for the username alone.
@@ -209,11 +210,9 @@ export const auth = betterAuth({
       }
       const was = ctx.body ? changing.get(ctx.body) : undefined;
       if (ctx.path === "/sign-in/email" || ctx.path === "/sign-in/username" || TWO_FACTOR_PATHS.includes(ctx.path)) {
-        if ((returned as APIError | undefined)?.statusCode === 401) {
-          const second = TWO_FACTOR_PATHS.includes(ctx.path);
-          const key = second ? await secondStepKey(ctx) : await loginKey(ctx.path, ctx.body);
-          if (key) await recordFailure(second ? SECOND_STEP : LOGIN, key, ipOf(ctx.headers));
-        }
+        const attempt = ctx.body ? tried.get(ctx.body) : undefined; // the account was found before the try (a second-step cookie is spent after it)
+        if (attempt && (returned as APIError | undefined)?.statusCode === 401) await recordFailure(attempt.kind, attempt.key, ipOf(ctx.headers));
+        else if (attempt && !(returned instanceof Error)) await recordSuccess(attempt.kind, attempt.key, ipOf(ctx.headers));
       }
       if (returned instanceof Error) {
         // A number another account owns. Only reached with the right code (the plugin's own checks come first), which
@@ -281,15 +280,9 @@ export const auth = betterAuth({
   },
 });
 
-/** Lockouts (audit F-02, F-26), kept in audit rows (no schema change). Per kind: `<kind>_failed` per wrong try and
- *  `<kind>_locked` when the limit is hit; the lock lasts `accountLockMinutes`. The key is the account id, or for an
- *  unknown name a hash of it, so a lock never shows whether the account exists. */
-type LockKind = { failed: string; locked: string; max: () => number };
-const LOGIN: LockKind = { failed: "auth.sign_in_failed", locked: "auth.account_locked", max: () => config.accountLockFailures };
-const SECOND_STEP: LockKind = { failed: "auth.second_step_failed", locked: "auth.second_step_locked", max: () => config.secondStepLockFailures };
+/** The account and kind of a sign-in or second-step try, read in hooks.before and used in hooks.after (keyed by the request body). */
+const tried = new WeakMap<object, { kind: LockKind; key: string }>();
 const TWO_FACTOR_PATHS = ["/two-factor/verify-totp", "/two-factor/verify-backup-code"];
-
-const lockKey = (kind: string, id: string) => createHash("sha256").update(`${config.authSecret}${kind}:${id}`).digest("hex");
 
 async function loginKey(path: string, body: Record<string, unknown> | undefined): Promise<string | null> {
   const email = path === "/sign-in/email" ? String(body?.email ?? "").trim().toLowerCase() : null;
@@ -307,19 +300,6 @@ async function secondStepKey(ctx: { headers?: Headers; context: { createAuthCook
   const id = await ctx.getSignedCookie(ctx.context.createAuthCookie("two_factor").name, ctx.context.secret);
   const row = id ? await ctx.context.internalAdapter.findVerificationValue(id) : null;
   return row ? lockKey("second", row.value) : null;
-}
-
-const lockedNow = async (kind: LockKind, key: string) => !!(await prisma.auditLog.findFirst({
-  where: { action: kind.locked, target: key, createdAt: { gte: new Date(Date.now() - config.accountLockMinutes * 60_000) } }, select: { id: true },
-}));
-
-async function recordFailure(kind: LockKind, key: string, ip: string | null) {
-  await writeAudit({ action: kind.failed, target: key, ip });
-  const since = new Date(Date.now() - config.accountLockMinutes * 60_000);
-  const lastLock = await prisma.auditLog.findFirst({ where: { action: kind.locked, target: key, createdAt: { gte: since } }, orderBy: { createdAt: "desc" }, select: { createdAt: true } });
-  // Failures before the last lock are spent: after a lock ends, the same number of new wrong tries lock again.
-  const failures = await prisma.auditLog.count({ where: { action: kind.failed, target: key, createdAt: { gt: lastLock?.createdAt ?? since } } });
-  if (failures >= kind.max()) await writeAudit({ action: kind.locked, target: key, ip });
 }
 
 /** The requester address that setup-app.ts puts in x-forwarded-for (from the socket, never from the client). */

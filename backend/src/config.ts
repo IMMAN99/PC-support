@@ -23,7 +23,8 @@ export const config = {
   customerCodesPerNumberPerHour: 3,
   customerCodesPerIpPerHour: 30, // per IP; carriers share addresses, the per-number limits protect each number (audit C-15)
   customerCodeGapSeconds: 60, // owner decision 2026-11-14 (SEC-02): minimum wait between codes to one number
-  accountLockFailures: 10, accountLockMinutes: 15, secondStepLockFailures: 5, // audit F-02: this many wrong passwords within the time lock the account for the time
+  accountLockFailures: 10, accountLockMinutes: 15, secondStepLockFailures: 5, // audit F-02: this many wrong passwords within the time from one address lock the account for the time
+  accountLockFailuresAnyIp: 50, secondStepLockFailuresAnyIp: 25, // the same from all addresses together (one address cannot lock out everyone else until this)
   customerCodesPerNumberPerDay: 10, // owner decision 2026-11-14 (SEC-02), rolling 24 hours
   customerCodesPerNumberPerDayAnyIp: Number(process.env.CUSTOMER_CODES_PER_NUMBER_PER_DAY_ANY_IP ?? 25), // all addresses together, rolling 24 hours (rotating addresses cannot drain the SMS budget on one number)
   customerCodesPerDayGlobal: Number(process.env.CUSTOMER_CODES_PER_DAY_GLOBAL ?? 500), // audit F-01: all customer SMS sends per rolling 24 hours (cost cap)
