@@ -196,6 +196,14 @@ export const auth = betterAuth({
     }),
     after: createAuthMiddleware(async (ctx) => {
       const returned = ctx.context.returned;
+      if (ctx.path === "/get-session") {
+        // Better Auth refuses a banned user at sign-in only; a session that was already open must stop working at once.
+        const u = (returned as { user?: { id?: string; banned?: boolean | null; banExpires?: Date | string | null } } | null)?.user;
+        if (u?.banned && (!u.banExpires || new Date(u.banExpires).getTime() > Date.now())) {
+          await prisma.session.deleteMany({ where: { userId: u.id } });
+          return ctx.json(null);
+        }
+      }
       const was = ctx.body ? changing.get(ctx.body) : undefined;
       if ((ctx.path === "/sign-in/email" || ctx.path === "/sign-in/username") && (returned as APIError | undefined)?.statusCode === 401) {
         const key = await loginKey(ctx.path, ctx.body);
