@@ -8,7 +8,7 @@ import { join } from "node:path";
 import { config } from "../src/config.js";
 import { claim } from "../src/requests/moves.js";
 import { OPEN } from "../src/requests/rules.js";
-import { eraseAbandonedApplications, eraseInactiveCustomers, eraseOldAuditIps, eraseOldRequests, pruneExpiredAuth, runRetention, sweepOrphanFiles } from "../src/retention/retention.js";
+import { eraseAbandonedApplications, eraseInactiveCustomers, eraseOldAuditDetails, eraseOldAuditIps, eraseOldRequests, pruneExpiredAuth, runRetention, sweepOrphanFiles } from "../src/retention/retention.js";
 
 const DAY = 86_400_000;
 const NO_CONTACT = (details: unknown) => {
@@ -112,6 +112,18 @@ describe("audit log retention: IP removal and contact masking", () => {
     assert.equal(await eraseOldAuditIps(), 0); // second run: nothing left to clear
   });
 
+  it("details_cleared_after_12_months_row_stays (audit F-05)", async () => {
+    const old = await prisma.auditLog.create({ data: { action: "test.old", target: "t-old", details: { from: "a", to: "b" }, ip: "198.51.100.7", createdAt: new Date(Date.now() - 366 * DAY) } });
+    const recent = await prisma.auditLog.create({ data: { action: "test.recent", details: { x: 1 } } });
+    assert.ok(await eraseOldAuditDetails() >= 1);
+    const now = await prisma.auditLog.findUniqueOrThrow({ where: { id: old.id } });
+    assert.deepEqual(now.details, {});
+    assert.equal(now.action, "test.old");
+    assert.equal(now.ip, "198.51.100.7", "the IP has its own 6-month rule");
+    assert.deepEqual((await prisma.auditLog.findUniqueOrThrow({ where: { id: recent.id } })).details, { x: 1 });
+    assert.equal(await eraseOldAuditDetails(), 0);
+  });
+
   describe("trigger", () => {
     let ipRow: string;
     let nullRow: string;
@@ -135,6 +147,13 @@ describe("audit log retention: IP removal and contact masking", () => {
     it("trigger_refuses_ip_to_value", async () => {
       await assert.rejects(prisma.$executeRaw`UPDATE "audit_log" SET ip = '1.2.3.4' WHERE id = ${nullRow}`, /append-only/);
       await assert.rejects(prisma.$executeRaw`UPDATE "audit_log" SET ip = '1.2.3.4' WHERE id = ${ipRow}`, /append-only/);
+    });
+    it("trigger_allows_clearing_details_only_to_empty (audit F-05)", async () => {
+      const id = (await prisma.auditLog.create({ data: { action: "test.trg", details: { a: 1 } } })).id;
+      await assert.rejects(prisma.$executeRaw`UPDATE "audit_log" SET details = '{"b":2}'::jsonb WHERE id = ${id}`, /append-only/);
+      await assert.rejects(prisma.$executeRaw`UPDATE "audit_log" SET details = '{}'::jsonb, action = 'x' WHERE id = ${id}`, /append-only/);
+      assert.equal(await prisma.$executeRaw`UPDATE "audit_log" SET details = '{}'::jsonb WHERE id = ${id}`, 1);
+      await assert.rejects(prisma.$executeRaw`UPDATE "audit_log" SET details = '{}'::jsonb WHERE id = ${id}`, /append-only/); // no-op still refused
     });
     it("trigger_allows_clearing_ip", async () => {
       assert.equal(await prisma.$executeRaw`UPDATE "audit_log" SET ip = NULL WHERE id = ${ipRow}`, 1);

@@ -162,6 +162,7 @@ describe("admin activity-log search (S-3)", () => {
     const base = Date.parse("2002-05-05T10:00:00Z");
     for (let i = 0; i < 5; i++) await log(`p.${i}`, who, null, new Date(base + i * 1000));
     await log("p.same-time-a", who, null, new Date(base)); // same createdAt as p.0: tie broken by id
+    const sinceP1 = new Date();
     const p1 = await search({ person: who, limit: 4 });
     assert.equal(p1.status, 200);
     assert.equal(p1.body.mode, "all");
@@ -172,6 +173,7 @@ describe("admin activity-log search (S-3)", () => {
     assert.equal(p2.body.items.length, 2);
     assert.equal(p2.body.total, null);
     assert.equal(p2.body.nextCursor, null);
+    assert.equal(await prisma.auditLog.count({ where: { action: "audit.viewed", createdAt: { gte: sinceP1 } } }), 1, "page 2 writes no viewed row (audit F-05)");
     const all = [...p1.body.items, ...p2.body.items] as Item[];
     assert.equal(new Set(all.map((i) => i.id)).size, 6);
     assert.deepEqual(all.map((i) => i.action).slice(0, 4), ["p.4", "p.3", "p.2", "p.1"]);

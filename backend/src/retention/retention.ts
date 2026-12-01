@@ -174,3 +174,9 @@ export async function sweepOrphanFiles(now = new Date()): Promise<number> {
   if (removed) console.log(`Retention: ${removed} stored file(s) without a row removed.`);
   return removed;
 }
+
+/** `details` of an audit row is emptied 12 months after it was written (names, old/new values); the row stays. The audit_log trigger accepts exactly this update. */
+export async function eraseOldAuditDetails(now = new Date()): Promise<number> {
+  const before = new Date(now.getTime() - config.auditDetailsRetentionDays * 86_400_000);
+  return prisma.$executeRaw`UPDATE "audit_log" SET details = '{}'::jsonb WHERE details <> '{}'::jsonb AND "createdAt" <= ${before}`;
+}

@@ -5,7 +5,7 @@ import { config, productionProblems } from "./config.js";
 import { prisma } from "./prisma.js";
 import { setupApp } from "./setup-app.js";
 import { trigramLocaleProblem } from "./search/locale.js";
-import { eraseAbandonedApplications, eraseInactiveCustomers, eraseOldAuditIps, eraseOldRequests, pruneExpiredAuth, runRetention, sweepOrphanFiles } from "./retention/retention.js";
+import { eraseAbandonedApplications, eraseInactiveCustomers, eraseOldAuditDetails, eraseOldAuditIps, eraseOldRequests, pruneExpiredAuth, runRetention, sweepOrphanFiles } from "./retention/retention.js";
 
 async function bootstrap() {
   // Anything but development is treated as online, so a missing NODE_ENV can't skip the launch checks.
@@ -33,7 +33,7 @@ async function bootstrap() {
   await app.listen(config.port, "127.0.0.1"); // local only
   console.log(`API on http://127.0.0.1:${config.port}`);
   // A-18 retention: once at start, then daily while the API runs (also: npm run retention:run).
-  const retention = () => Promise.all([runRetention(), eraseOldRequests(), eraseInactiveCustomers(), eraseOldAuditIps(), eraseAbandonedApplications(), pruneExpiredAuth(), sweepOrphanFiles()]).catch((e) => console.error("Retention failed:", e));
+  const retention = () => Promise.all([runRetention(), eraseOldRequests(), eraseInactiveCustomers(), eraseOldAuditIps(), eraseAbandonedApplications(), pruneExpiredAuth(), sweepOrphanFiles(), eraseOldAuditDetails()]).catch((e) => console.error("Retention failed:", e));
   void retention();
   setInterval(retention, 86_400_000).unref();
 }
