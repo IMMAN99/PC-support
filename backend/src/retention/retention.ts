@@ -186,13 +186,14 @@ export async function eraseOldAuditDetails(now = new Date()): Promise<number> {
 
 /**
  * Technician applicants in rejected, withdrawn or contact_unverified, 90 days after their last change: account, application,
- * profile, notes, declarations, documents (rows and files) and sessions are removed; the audit row keeps only the id and status (audit F-13).
+ * profile, notes, declarations, documents (rows and files) and sessions are removed (never someone who was once approved); the audit row keeps only the id and status (audit F-13).
  */
 export async function eraseStaleApplicants(now = new Date()): Promise<number> {
   const before = new Date(now.getTime() - config.retentionDaysAbandoned * 86_400_000);
   const due = await prisma.$queryRaw<{ userId: string; status: string }[]>`
     SELECT a."userId", a.status::text AS status FROM technician_application a JOIN "user" u ON u.id = a."userId"
-    WHERE a.status::text IN ('rejected', 'withdrawn', 'contact_unverified') AND a."updatedAt" <= ${before} AND u.role IS DISTINCT FROM 'admin' AND u.role IS DISTINCT FROM 'customer'`;
+    WHERE a.status::text IN ('rejected', 'withdrawn', 'contact_unverified') AND a."updatedAt" <= ${before} AND u.role IS DISTINCT FROM 'admin' AND u.role IS DISTINCT FROM 'customer'
+      AND NOT EXISTS (SELECT 1 FROM audit_log l WHERE l.action = 'application.approved' AND l.target = a."userId")`; // never approved: the application has no approval date, the audit row is the record
   let erased = 0;
   for (const { userId, status } of due) {
     try {

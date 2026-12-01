@@ -451,6 +451,24 @@ describe("retention: abandoned applications, deleted customers' open requests, e
       }
       assert.equal(await eraseStaleApplicants(), 0);
     });
+    it("keeps anyone who was ever approved, admin and customer accounts, and the 89-day-old; removes the 91-day-old", async () => {
+      const reject = (id: string, days: number) => prisma.technicianApplication.update({ where: { userId: id }, data: { status: "rejected", updatedAt: ago(days) } });
+      const wasApproved = await applicant("draft", 200);
+      await reject(wasApproved.user.id, 200);
+      await prisma.auditLog.create({ data: { action: "application.approved", actorId: null, target: wasApproved.user.id, details: { from: "under_review", to: "approved" } } });
+      const admin = await applicant("draft", 200);
+      await reject(admin.user.id, 200);
+      await prisma.user.update({ where: { id: admin.user.id }, data: { role: "admin" } });
+      const c = await customerAgent(app);
+      await prisma.technicianApplication.create({ data: { userId: c.userId, status: "rejected", updatedAt: ago(200) } });
+      const young = await applicant("draft", 89);
+      await reject(young.user.id, 89);
+      const old = await applicant("draft", 91);
+      await reject(old.user.id, 91);
+      assert.equal(await eraseStaleApplicants(), 1);
+      assert.equal(await prisma.user.count({ where: { id: { in: [wasApproved.user.id, admin.user.id, c.userId, young.user.id] } } }), 4);
+      assert.equal(await prisma.user.count({ where: { id: old.user.id } }), 0);
+    });
     it("keeps the young, the other statuses, and customers", async () => {
       const young = await applicant("draft", 10);
       await prisma.technicianApplication.update({ where: { userId: young.user.id }, data: { status: "rejected", updatedAt: ago(10) } });
