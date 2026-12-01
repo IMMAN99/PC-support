@@ -93,6 +93,15 @@ export async function pruneExpiredAuth(now = new Date()): Promise<{ sessions: nu
   return { sessions: s.count, verifications: v.count };
 }
 
+/** One request's personal fields (name, mobile, address, free text, event notes) are erased; code, type, status and dates stay. */
+export async function erasePersonalData(tx: Prisma.TransactionClient, id: string, now: Date, by: "retention" | "customer") {
+  await tx.serviceRequest.update({ where: { id }, data: {
+    customerName: null, customerPhone: null, address: null, description: "", publicNote: null, closingNote: null,
+    escalationNote: null, appointmentNote: null, personalDataErasedAt: now } });
+  await tx.requestEvent.updateMany({ where: { requestId: id }, data: { note: null } });
+  await tx.auditLog.create({ data: { action: "request.personal_data_erased", target: id, details: { by } } });
+}
+
 /**
  * Owner decision 2026-10-20: a customer's name, mobile, address and free text are erased 12 months after the
  * request is resolved or cancelled. The code, type, status and dates stay for the records.
@@ -102,15 +111,7 @@ export async function eraseOldRequests(now = new Date()): Promise<number> {
   const due = await prisma.serviceRequest.findMany({
     where: { status: { in: ["resolved", "cancelled"] }, closedAt: { lte: before }, personalDataErasedAt: null }, select: { id: true },
   });
-  for (const { id } of due) {
-    await prisma.$transaction([
-      prisma.serviceRequest.update({ where: { id }, data: {
-        customerName: null, customerPhone: null, address: null, description: "", publicNote: null, closingNote: null,
-        escalationNote: null, appointmentNote: null, personalDataErasedAt: now } }),
-      prisma.requestEvent.updateMany({ where: { requestId: id }, data: { note: null } }),
-      prisma.auditLog.create({ data: { action: "request.personal_data_erased", target: id, details: { by: "retention" } } }),
-    ]);
-  }
+  for (const { id } of due) await prisma.$transaction((tx) => erasePersonalData(tx, id, now, "retention"));
   return due.length;
 }
 
@@ -179,4 +180,36 @@ export async function sweepOrphanFiles(now = new Date()): Promise<number> {
 export async function eraseOldAuditDetails(now = new Date()): Promise<number> {
   const before = new Date(now.getTime() - config.auditDetailsRetentionDays * 86_400_000);
   return prisma.$executeRaw`UPDATE "audit_log" SET details = '{}'::jsonb WHERE details <> '{}'::jsonb AND "createdAt" <= ${before}`;
+}
+
+/**
+ * Technician applicants in rejected, withdrawn or contact_unverified, 90 days after their last change: account, application,
+ * profile, notes, declarations, documents (rows and files) and sessions are removed; the audit row keeps only the id and status (audit F-13).
+ */
+export async function eraseStaleApplicants(now = new Date()): Promise<number> {
+  const before = new Date(now.getTime() - config.retentionDaysAbandoned * 86_400_000);
+  const due = await prisma.$queryRaw<{ userId: string; status: string }[]>`
+    SELECT a."userId", a.status::text AS status FROM technician_application a JOIN "user" u ON u.id = a."userId"
+    WHERE a.status::text IN ('rejected', 'withdrawn', 'contact_unverified') AND a."updatedAt" <= ${before} AND u.role IS DISTINCT FROM 'admin' AND u.role IS DISTINCT FROM 'customer'`;
+  let erased = 0;
+  for (const { userId, status } of due) {
+    try {
+      const files = [
+        ...(await prisma.technicianDocument.findMany({ where: { userId }, select: { storedName: true } })).map((d) => d.storedName),
+        ...(await prisma.changeRequest.findMany({ where: { userId, storedName: { not: null } }, select: { storedName: true } })).map((c) => c.storedName as string),
+      ];
+      await prisma.$transaction([
+        prisma.technicianDocument.deleteMany({ where: { userId } }),
+        prisma.declarationAcceptance.deleteMany({ where: { userId } }),
+        prisma.technicianProfile.deleteMany({ where: { userId } }),
+        prisma.technicianPresence.deleteMany({ where: { userId } }),
+        prisma.technicianApplication.deleteMany({ where: { userId } }), // notes cascade
+        prisma.user.delete({ where: { id: userId } }), // sessions, accounts, change and leave requests cascade
+        prisma.auditLog.create({ data: { action: "applicant.erased", target: userId, details: { by: "retention", status } } }),
+      ]);
+      for (const f of files) await removeStoredFile(f).catch(() => undefined); // a leftover is swept by sweepOrphanFiles
+      erased++;
+    } catch (e) { console.error(`Retention: applicant ${userId} not erased:`, e instanceof Error ? e.message : "error"); }
+  }
+  return erased;
 }

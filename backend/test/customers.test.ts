@@ -241,7 +241,7 @@ describe("customer panel API", () => {
     assert.equal(await prisma.customerDevice.count({ where: { userId: c.userId } }), 0);
     const kept = await prisma.serviceRequest.findUniqueOrThrow({ where: { id: r.id } });
     assert.equal(kept.customerId, null);
-    assert.equal(kept.customerPhone, c.phone);
+    assert.equal(kept.customerPhone, null); // erased at deletion (audit F-13)
     assert.ok(await prisma.auditLog.findFirst({ where: { action: "customer.deleted", target: c.userId } }));
   });
 
