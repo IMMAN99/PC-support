@@ -931,6 +931,7 @@ html.dark .pp-calc output[data-state="error"] { color: #FDA29B; }
 .pp-fine a[href^="tel:"] { display: inline-block; min-height: 44px; line-height: 44px; }   /* the call link under the plans: 44 px target */
 .pp-plan.is-featured { border: 2px solid var(--accent); padding: 23px; background: var(--peach); }   /* 2 px border: keep the box the same size */
 .pp-plan-name { font-size: 17px; font-weight: 800; color: var(--accent); }
+.pp-plan.is-featured .pp-plan-name { color: var(--peach-ink); }   /* accent on peach is 4.36:1 */
 .pp-plan ul { margin: 6px 0 0; padding-inline-start: 18px; list-style: disc; display: flex; flex-direction: column; gap: 6px; font-size: 14px; line-height: 1.8; color: var(--muted); }
 @media (hover: hover) and (pointer: fine) { .pp-plan:hover, .pp-pack:hover { translate: 0 -4px; } }
 @media (prefers-reduced-motion: reduce) { .pp-plan, .pp-pack { transition: none; } }
