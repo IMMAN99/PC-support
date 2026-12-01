@@ -469,7 +469,7 @@ main.read { max-width: 760px; }   /* long policy text: a readable line length */
 .menu-backdrop { position: absolute; top: 0; inset-inline: 0; bottom: auto; height: 100vh; height: 100dvh; }   /* the header's backdrop-filter makes it the containing block, so fixed would only cover the bar */
 .pv-side { display: none; }
 .menu-who { display: none; }
-.topbar .switch { color: var(--frame-ink); }
+.topbar .switch { color: var(--ink); }   /* F-28: the bar is a light/dark glass, not the navy frame */
 @media (max-width: 559px) {
   .topbar .switch { padding: 0 2px; gap: 0; min-width: 40px; }
   .topbar .switch::after { width: 40px; }
