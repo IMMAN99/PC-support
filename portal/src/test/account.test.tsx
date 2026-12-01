@@ -102,6 +102,20 @@ describe("account page", () => {
     expect(sent("POST", "/api/auth/phone-number/verify")[0].body).toEqual({ phoneNumber: "09120000002", code: "654321", updatePhoneNumber: true });
   });
 
+  it("a stale session (FRESH_SIGN_IN_REQUIRED) sends the user to sign in again; lock text exists (audit F-02)", async () => {
+    expect(errorText("FRESH_SIGN_IN_REQUIRED", 403)).toBe("برای این تغییر دوباره وارد شو.");
+    expect(errorText("ACCOUNT_LOCKED", 429)).toBe("به‌خاطر چند تلاش ناموفق، این حساب ۱۵ دقیقه قفل شد.");
+    routes["POST /api/auth/update-user"] = () => [403, { code: "FRESH_SIGN_IN_REQUIRED", message: "FRESH_SIGN_IN_REQUIRED" }];
+    routes["POST /api/auth/sign-out"] = () => [200, {}];
+    show("/technician/account");
+    await openEdit("نام کاربری");
+    fireEvent.change(screen.getByLabelText("نام کاربری"), { target: { value: "New_Name" } });
+    fireEvent.click(screen.getByRole("button", { name: "ذخیرهٔ نام کاربری" }));
+    await waitFor(() => expect(sent("POST", "/api/auth/sign-out")).toHaveLength(1));
+    me = null as unknown as Me; // the server no longer knows this session
+    expect(await screen.findByRole("button", { name: /ورود/ })).toBeInTheDocument();
+  });
+
   const HINT = "کد نرسید؟ اگر این شماره قبلاً در سایت ثبت شده، با پشتیبانی تماس بگیر.";
   const CONTACT = { name: "سارا", email: "tech@test.example", emailVerified: true, phoneNumber: null, phoneNumberVerified: false };
   // the empty act first flushes the hint's mount effect, which starts its timer

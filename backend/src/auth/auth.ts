@@ -8,6 +8,7 @@ import { writeAudit } from "../audit/audit.js";
 import { sendEmail, sendSmsCode } from "../messaging/messaging.js";
 import { promoteWhenContactVerified } from "../applications/transitions.js";
 import { beginSend, checkCodeLimit, endSend, recordCodeSent } from "../customers/code-limit.js";
+import { createHash } from "node:crypto";
 import { isValidUsername, normalizeUsername } from "./username.js";
 
 /** Iranian mobile numbers, Latin digits (the portal converts Persian digits before sending). */
@@ -20,6 +21,10 @@ const BLOCKED_PATHS = ["/sign-in/phone-number", "/phone-number/request-password-
   "/email-otp/send-verification-otp", "/email-otp/verify-email", "/email-otp/check-verification-otp",
   "/email-otp/request-password-reset", "/email-otp/reset-password", "/sign-in/email-otp", "/forget-password/email-otp",
   "/admin/update-user"];
+
+/** Changing username, email or mobile takes over an account, so staff need a sign-in from the last 10 minutes (audit F-02). */
+const FRESH_PATHS = ["/update-user", "/email-otp/request-email-change", "/email-otp/change-email", "/phone-number/verify"];
+const FRESH_MS = 10 * 60_000;
 
 /** Customers have no email; Better Auth needs one, so they get a placeholder that can never receive mail. */
 export const customerEmail = (phone: string) => `${phone}@customer.invalid`;
@@ -114,6 +119,12 @@ export const auth = betterAuth({
       if (BLOCKED_PATHS.some((p) => ctx.path.startsWith(p))) {
         throw new APIError("FORBIDDEN", { message: "Not available" });
       }
+      if (overHttp && FRESH_PATHS.includes(ctx.path)) {
+        const current = await getSessionFromHeaders(ctx.headers);
+        if (current && current.user.role !== "customer" && Date.now() - new Date(current.session.createdAt).getTime() > FRESH_MS) {
+          throw new APIError("FORBIDDEN", { code: "FRESH_SIGN_IN_REQUIRED", message: "FRESH_SIGN_IN_REQUIRED" });
+        }
+      }
       if (ctx.path === "/sign-up/email" && overHttp) {
         throw new APIError("FORBIDDEN", { message: "USE_TECHNICIAN_SIGN_UP" });
       }
@@ -125,6 +136,10 @@ export const auth = betterAuth({
           throw APIError.from("UNAUTHORIZED", USERNAME_ERROR_CODES.INVALID_USERNAME_OR_PASSWORD);
         }
         if (ctx.body) ctx.body.username = name;
+      }
+      if (ctx.path === "/sign-in/email" || ctx.path === "/sign-in/username") {
+        const key = await loginKey(ctx.path, ctx.body);
+        if (key && await lockedSince(key)) throw new APIError("TOO_MANY_REQUESTS", { code: "ACCOUNT_LOCKED", message: "ACCOUNT_LOCKED" });
       }
       if (ctx.path === "/update-user" && overHttp) {
         // Name (and image) change only through a change request (T-2); this route is for the username alone.
@@ -182,6 +197,18 @@ export const auth = betterAuth({
     after: createAuthMiddleware(async (ctx) => {
       const returned = ctx.context.returned;
       const was = ctx.body ? changing.get(ctx.body) : undefined;
+      if ((ctx.path === "/sign-in/email" || ctx.path === "/sign-in/username") && (returned as APIError | undefined)?.statusCode === 401) {
+        const key = await loginKey(ctx.path, ctx.body);
+        if (key) {
+          const ip = ipOf(ctx.headers);
+          await writeAudit({ action: "auth.sign_in_failed", target: key, ip });
+          const since = new Date(Date.now() - config.accountLockMinutes * 60_000);
+          const lastLock = await prisma.auditLog.findFirst({ where: { action: "auth.account_locked", target: key, createdAt: { gte: since } }, orderBy: { createdAt: "desc" }, select: { createdAt: true } });
+          // Failures before the last lock are spent: after a lock ends, 10 new wrong tries lock again.
+          const failures = await prisma.auditLog.count({ where: { action: "auth.sign_in_failed", target: key, createdAt: { gt: lastLock?.createdAt ?? since } } });
+          if (failures >= config.accountLockFailures) await writeAudit({ action: "auth.account_locked", target: key, ip });
+        }
+      }
       if (returned instanceof Error) {
         // A number another account owns. Only reached with the right code (the plugin's own checks come first), which
         // only the phone's holder receives, so saying so reveals nothing; missing codes and spent tries still answer
@@ -247,6 +274,23 @@ export const auth = betterAuth({
     },
   },
 });
+
+/** Account lockout (audit F-02), kept in audit rows (no schema change): `auth.sign_in_failed` per wrong password and
+ *  `auth.account_locked` when the limit is hit. The key is the account id, or for an unknown name a hash of it, so a
+ *  lock never shows whether the account exists. */
+async function loginKey(path: string, body: Record<string, unknown> | undefined): Promise<string | null> {
+  const email = path === "/sign-in/email" ? String(body?.email ?? "").trim().toLowerCase() : null;
+  const name = path === "/sign-in/username" ? String(body?.username ?? "") : null;
+  if (!email && !name) return null;
+  const user = email ? await prisma.user.findUnique({ where: { email }, select: { id: true } })
+    : await prisma.user.findFirst({ where: { username: name! }, select: { id: true } });
+  return createHash("sha256").update(`${config.authSecret}login:${user?.id ?? email ?? name}`).digest("hex");
+}
+
+const lockedSince = async (key: string) => (await prisma.auditLog.findFirst({
+  where: { action: "auth.account_locked", target: key, createdAt: { gte: new Date(Date.now() - config.accountLockMinutes * 60_000) } },
+  orderBy: { createdAt: "desc" }, select: { createdAt: true },
+}))?.createdAt;
 
 /** The requester address that setup-app.ts puts in x-forwarded-for (from the socket, never from the client). */
 function ipOf(headers: Headers | undefined): string | null {
