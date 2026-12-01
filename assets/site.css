@@ -571,6 +571,9 @@ html.dark .dark\:bg-\[\#161617\], html.dark .dark\:bg-\[\#1a1a1c\], html.dark .d
 html.dark .dark\:bg-\[\#252528\], html.dark .dark\:bg-brand-dark, html.dark .dark\:bg-neutral-800 { background-color: var(--frame2); }
 html.dark .dark\:bg-\[\#111112\], html.dark .dark\:bg-brand-darkCanvas { background-color: var(--bg); }
 .modal-glass-blur { background: rgba(11,20,36,.62); }
+@keyframes pp-modal-in { from { opacity: 0; transform: scale(0.97); } }
+.modal-glass-blur:not(.hidden) > div { animation: pp-modal-in 200ms cubic-bezier(0.23, 1, 0.32, 1) both; }   /* the panel, not the blurred root */
+.pp-menu:not([hidden]):not(.hidden) { animation: pp-in .2s cubic-bezier(0.23, 1, 0.32, 1) both; }
 .frosted-glass, html.dark .frosted-glass { background: var(--surface); color: var(--ink); }
 /* readable minimum size for the small print the old markup used */
 .text-\[9px\] { font-size: 11px; }
@@ -1261,3 +1264,6 @@ html.pp-drawer-open #toastBox { bottom: calc(112px + env(safe-area-inset-bottom,
 .pp-ai-bub[dir="ltr"] [data-arrow] { transform: scaleX(-1); }
 .pp-ai-skipbtn { border-color: var(--line); }   /* Task 1's skip button keeps its light outline (it was border-brand-blue/40, which the production bundle lacks) */
 /* end AI drawer B */
+@media (prefers-reduced-motion: reduce) {
+  .modal-glass-blur:not(.hidden) > div, .pp-menu:not([hidden]):not(.hidden) { animation-name: pp-ai-fade; animation-duration: 120ms; }
+}
