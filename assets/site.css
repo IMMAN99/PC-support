@@ -735,6 +735,10 @@ html[dir="ltr"] .pp-bar .bench-bar { transform-origin: left center; }
   .pp-lift, .pp-btn, .pp-chip, .pp-step, .pp-steps-fill, .pp-faq-q .faq-icon, .pp-screen, #toastBox { transition: none; }
   .pp-lift:hover, .pp-btn:hover, .pp-chip:hover { transform: none; }
 }
+@media (prefers-reduced-motion: reduce) {
+  html.scroll-smooth { scroll-behavior: auto !important; }
+  .animate-pulse { animation: none !important; }
+}
 
 /* ---------- B: phone-code popup and the signed-in line (Part B, Task 5) ---------- */
 .pp-tap { min-height: 44px; min-width: 44px; }

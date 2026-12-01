@@ -1172,7 +1172,7 @@
       const reportCard = document.getElementById("diagReportCard");
       if (reportCard) {
         reportCard.classList.remove("hidden");
-        reportCard.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        reportCard.scrollIntoView({ behavior: ppReduced() ? 'auto' : 'smooth', block: 'nearest' });
       }
       // W2 4.1 point 3: an always-rendered live region outside the (until now hidden) card; cleared, then set a frame later,
       // so the first answer and repeats are announced once
