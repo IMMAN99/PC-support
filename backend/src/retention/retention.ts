@@ -2,12 +2,12 @@ import { config } from "../config.js";
 import { prisma } from "../prisma.js";
 import { writeAudit } from "../audit/audit.js";
 import { removeStoredFile } from "../applications/applicant.service.js";
-import type { Prisma } from "../generated/prisma/client.js";
+import { Prisma } from "../generated/prisma/client.js";
 import { OPEN } from "../requests/rules.js";
 
-/** C-19: users who still have a live document; the daily jobs skip everyone else instead of re-reading them forever. */
-const usersWithLiveDocuments = async () =>
-  (await prisma.technicianDocument.findMany({ where: { deletedAt: null }, select: { userId: true }, distinct: ["userId"] })).map((d) => d.userId);
+/** C-19: applications that still have something to clean up (a live document, or an open change request / one with a stored file); the daily jobs skip the rest. */
+const hasWork = Prisma.sql`(EXISTS (SELECT 1 FROM technician_document d WHERE d."userId" = a."userId" AND d."deletedAt" IS NULL)
+  OR EXISTS (SELECT 1 FROM change_request c WHERE c."userId" = a."userId" AND (c.status = 'open' OR c."storedName" IS NOT NULL)))`;
 
 /**
  * A-18: documents of rejected/withdrawn applications are deleted 90 days after the decision;
@@ -15,16 +15,13 @@ const usersWithLiveDocuments = async () =>
  */
 export async function runRetention(now = new Date()): Promise<number> {
   const day = 86_400_000;
-  const due = await prisma.technicianApplication.findMany({
-    where: {
-      userId: { in: await usersWithLiveDocuments() },
-      OR: [
-        { status: { in: ["rejected", "withdrawn"] }, decidedAt: { lte: new Date(now.getTime() - config.retentionDaysRejected * day) } },
-        { status: "revoked", decidedAt: { lte: new Date(now.getTime() - config.retentionDaysAfterLeaving * day) } },
-      ],
-    },
-    select: { userId: true, status: true },
-  });
+  const rejectedBefore = new Date(now.getTime() - config.retentionDaysRejected * day);
+  const leftBefore = new Date(now.getTime() - config.retentionDaysAfterLeaving * day);
+  const due = await prisma.$queryRaw<{ userId: string; status: string }[]>`
+    SELECT a."userId", a.status::text AS status FROM technician_application a
+    WHERE ((a.status::text IN ('rejected', 'withdrawn') AND a."decidedAt" <= ${rejectedBefore})
+        OR (a.status::text = 'revoked' AND a."decidedAt" <= ${leftBefore}))
+      AND ${hasWork}`;
   let deleted = 0;
   for (const app of due) deleted += await deleteApplicantFiles(app.userId, app.status, now);
   return deleted;
@@ -57,10 +54,9 @@ async function deleteApplicantFiles(userId: string, status: string, now: Date): 
  */
 export async function eraseAbandonedApplications(now = new Date()): Promise<number> {
   const before = new Date(now.getTime() - config.retentionDaysAbandoned * 86_400_000);
-  const due = await prisma.technicianApplication.findMany({
-    where: { status: { in: ["draft", "contact_unverified", "info_requested"] }, updatedAt: { lte: before }, userId: { in: await usersWithLiveDocuments() } },
-    select: { userId: true, status: true },
-  });
+  const due = await prisma.$queryRaw<{ userId: string; status: string }[]>`
+    SELECT a."userId", a.status::text AS status FROM technician_application a
+    WHERE a.status::text IN ('draft', 'contact_unverified', 'info_requested') AND a."updatedAt" <= ${before} AND ${hasWork}`;
   let deleted = 0;
   for (const app of due) {
     if (await prisma.technicianDocument.findFirst({ where: { userId: app.userId, createdAt: { gt: before } }, select: { id: true } })) continue;

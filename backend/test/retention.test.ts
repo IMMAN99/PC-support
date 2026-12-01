@@ -195,6 +195,18 @@ describe("retention: abandoned applications, deleted customers' open requests, e
     assert.equal(await runRetention(), 0, "documents already deleted: nothing left to do");
   });
 
+  it("rejected_applicant_without_live_documents_still_gets_open_change_request_closed (C-19)", async () => {
+    const a = await applicant("draft", 91);
+    await prisma.technicianApplication.update({ where: { userId: a.user.id }, data: { status: "rejected", decidedAt: ago(100) } });
+    await prisma.technicianDocument.update({ where: { id: a.doc.id }, data: { deletedAt: new Date() } });
+    const storedName = `cr2-${a.user.id}.bin`;
+    writeFileSync(join(config.storageDir, storedName), "x");
+    const cr = await prisma.changeRequest.create({ data: { userId: a.user.id, subject: "id_selfie", note: "x", storedName } });
+    await runRetention();
+    assert.equal((await prisma.changeRequest.findUniqueOrThrow({ where: { id: cr.id } })).status, "withdrawn");
+    assert.equal(existsSync(join(config.storageDir, storedName)), false);
+  });
+
   it("abandoned_only_in_three_statuses", async () => {
     for (const st of ["submitted", "under_review", "approved"] as const) {
       const a = await applicant(st, 100);
