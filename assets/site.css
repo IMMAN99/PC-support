@@ -1187,10 +1187,12 @@ html:not(.dark) .pp-foot { --fk-hi: var(--peach-ink); }   /* footer headings sit
 /* AI drawer B */
 /* V3 tokens only. Header: tile + one-line title + ⋯ + ✕. Empty chat: welcome, chips, remote button. Short screens: one scrolling column. */
 .pp-aidr { position: fixed; inset-block: 0; z-index: 50; width: 100%; max-width: 448px; height: 100vh; height: 100dvh; flex-direction: column;
-  background: var(--surface); color: var(--ink); font-size: 16px; transition: transform .22s ease-out; box-shadow: 0 0 48px -12px var(--shadow); }
+  background: var(--surface); color: var(--ink); font-size: 16px; transition: transform 300ms cubic-bezier(0.32, 0.72, 0, 1); box-shadow: 0 0 48px -12px var(--shadow); }
 .pp-aidr:not(.hidden) { display: flex; }
 .pp-ai-scrim:not(.hidden) { position: fixed; inset: 0; z-index: 49; background: rgba(11,20,36,.55); animation: pp-ai-fade .2s both; }
 @keyframes pp-ai-fade { from { opacity: 0; } }
+.pp-ai-scrim.pp-ai-scrim-out { animation: pp-ai-fade-out .2s ease-out both; }
+@keyframes pp-ai-fade-out { to { opacity: 0; } }
 @media (max-width: 448px) { .pp-ai-scrim { display: none !important; } }   /* the drawer is the whole screen: nothing to dim */
 .pp-aid-head { position: relative; z-index: 3; flex: none; display: flex; align-items: center; gap: 6px; padding: 8px 10px; border-bottom: 1px solid var(--edge); background: var(--surface); }
 .pp-ai-tile { flex: 0 0 32px; width: 32px; height: 32px; border-radius: 10px; background: var(--orange); color: var(--orange-ink); display: grid; place-items: center; font-size: 16px; line-height: 1; margin-inline-end: 2px; }
@@ -1240,7 +1242,7 @@ html.pp-drawer-open #toastBox { bottom: calc(112px + env(safe-area-inset-bottom,
 @media (min-width: 1261px) { html:not([lang="en"]) .pp-hdr .pp-hdr-bar { gap: 8px; } }
 /* the page footer leaves room for the floating launcher (from 1420 px), so it never covers the copyright line */
 @media (min-width: 1420px) { .pp-foot-bottom { padding-bottom: 96px; } }
-@media (prefers-reduced-motion: reduce) { .pp-ai-scrim:not(.hidden) { animation: none; } .pp-aidr.pp-aidr { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .pp-ai-scrim:not(.hidden), .pp-ai-scrim.pp-ai-scrim-out { animation: none; } .pp-aidr.pp-aidr { transition: none; } }
 @media (forced-colors: active) {
   .pp-ai-hbtn, .pp-ai-opt, .pp-ai-mi, .pp-ai-menu, .pp-ai-input, .pp-ai-send, .pp-aidr .pp-ai-remote, .pp-ai-chips .pp-chip, .pp-ai-bub, .pp-ai-tile, .pp-ai-me, .pp-ai-act { border: 1px solid CanvasText; }
   .pp-ai-opt[aria-checked="true"] { background: Highlight; color: HighlightText; border-color: Highlight; }

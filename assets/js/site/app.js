@@ -1222,7 +1222,7 @@
      * Floating AI Assistant Chat Drawer with Multi-Turn Conversation
      */
 
-    let drawerTimer = null;   // the pending hide: a re-open within 230 ms cancels it
+    let drawerTimer = null;   // the pending hide: a re-open within 310 ms cancels it
     function toggleAiDrawer(forceOpen) {
       playHapticSound('click');
       const drawer = document.getElementById("aiChatDrawer");
@@ -1233,7 +1233,7 @@
       clearTimeout(drawerTimer);
       if (shouldOpen) {
         drawer.classList.remove("hidden");
-        scrim?.classList.remove("hidden");
+        scrim?.classList.remove("pp-ai-scrim-out", "hidden");
         layerOpen(drawer, document.activeElement);
         lockBodyScroll();
         void drawer.offsetWidth;   // laid out at its closed position first, so it slides in with no delay
@@ -1243,11 +1243,11 @@
       } else {
         toggleAiDrawerMenu(false);
         drawer.classList.add("pp-drawer-closed");
-        scrim?.classList.add("hidden");
+        scrim?.classList.add("pp-ai-scrim-out");   // fades with the slide; hidden in done()
         document.documentElement.classList.remove('pp-drawer-open');
         layerClose(drawer);
-        const done = () => { drawer.classList.add("hidden"); unlockBodyScroll(); };
-        if (ppReduced()) done(); else drawerTimer = setTimeout(done, 230);
+        const done = () => { drawer.classList.add("hidden"); scrim?.classList.add("hidden"); scrim?.classList.remove("pp-ai-scrim-out"); unlockBodyScroll(); };
+        if (ppReduced()) done(); else drawerTimer = setTimeout(done, 310);
       }
     }
 
