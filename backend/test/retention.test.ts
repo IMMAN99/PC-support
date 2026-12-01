@@ -399,15 +399,18 @@ describe("retention: abandoned applications, deleted customers' open requests, e
     }
   });
 
-  it("cancelled_then_erased_after_12_months", async () => {
+  it("customer_delete_erases_request_personal_data_at_once_and_the_12_month_job_leaves_it", async () => {
     const c = await customerAgent(app);
     const r = await mkRequest(c.userId, "new");
     assert.equal((await del(c)).status, 204);
-    assert.equal(await eraseOldRequests(new Date(Date.now() + 366 * DAY)), 0, "already erased at deletion (audit F-13)");
-    const now = await prisma.serviceRequest.findUniqueOrThrow({ where: { id: r.id } });
-    assert.equal(now.customerName, null);
-    assert.equal(now.customerPhone, null);
-    assert.ok(now.personalDataErasedAt);
+    const erased = await prisma.serviceRequest.findUniqueOrThrow({ where: { id: r.id } });
+    assert.equal(erased.customerName, null);
+    assert.equal(erased.customerPhone, null);
+    assert.ok(erased.personalDataErasedAt);
+    await eraseOldRequests(new Date(Date.now() + 366 * DAY)); // other rows may be due; this one was erased at deletion (audit F-13)
+    const after = await prisma.serviceRequest.findUniqueOrThrow({ where: { id: r.id } });
+    assert.equal(after.personalDataErasedAt?.getTime(), erased.personalDataErasedAt.getTime());
+    assert.equal(await prisma.auditLog.count({ where: { action: "request.personal_data_erased", target: r.id } }), 1);
   });
 
   it("prune_expired_auth", async () => {

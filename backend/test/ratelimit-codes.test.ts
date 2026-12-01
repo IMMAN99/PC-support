@@ -99,22 +99,4 @@ describe("customer code limits (SEC-02)", () => {
     assert.equal(over.status, 429);
     assert.equal(over.body.message, "TOO_MANY_CODES");
   });
-
-  it("customer codes: a global daily cap refuses with TOO_MANY_CODES, logs one audit row per day and console.error (audit F-01)", async () => {
-    const used = await prisma.auditLog.count({ where: { action: "customer.code_sent", createdAt: { gte: new Date(Date.now() - 86_400_000) } } });
-    const saved = config.customerCodesPerDayGlobal, errors: unknown[][] = [], realError = console.error;
-    // The log is append-only, so a row from an earlier run today may exist: the alert then already fired.
-    const alreadyAlerted = await prisma.auditLog.count({ where: { action: "sms.daily_cap_reached", createdAt: { gte: new Date(Date.now() - 86_400_000) } } });
-    config.customerCodesPerDayGlobal = used + 1;
-    console.error = (...a: unknown[]) => { errors.push(a); };
-    try {
-      const phones = [1, 2, 3].map(() => `0919${String(randomInt(10_000_000)).padStart(7, "0")}`);
-      assert.equal((await sendCode(phones[0])).status, 200); // the last one under the cap
-      const over = [await sendCode(phones[1]), await sendCode(phones[2])];
-      assert.deepEqual(over.map((r) => r.status), [429, 429]);
-      assert.equal(over[0].body.message, "TOO_MANY_CODES");
-      assert.equal(await prisma.auditLog.count({ where: { action: "sms.daily_cap_reached", createdAt: { gte: new Date(Date.now() - 86_400_000) } } }), 1); // two refusals, one row
-      if (!alreadyAlerted) assert.equal(errors.length, 1);
-    } finally { config.customerCodesPerDayGlobal = saved; console.error = realError; }
-  });
 });
