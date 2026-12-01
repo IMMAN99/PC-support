@@ -732,7 +732,8 @@ html[dir="ltr"] .pp-bar .bench-bar { transform-origin: left center; }
   .pp-map-route path, .pp-map-pin, .pp-faq-a, .pp-office-text, .pp-steps-fill, .pp-step, .pp-steps-dot,
   .pp-rv, .pp-progress, .pp-dot[data-state="online"] { animation: none !important; }
   .pp-progress { transform: scaleX(0); }
-  .pp-lift, .pp-btn, .pp-chip, .pp-step, .pp-steps-fill, .pp-faq-q .faq-icon, .pp-screen, #toastBox { transition: none; }
+  .pp-lift, .pp-btn, .pp-chip, .pp-step, .pp-steps-fill, .pp-faq-q .faq-icon, .pp-screen { transition: none; }
+  #toastBox { transition-duration: 120ms; }
   .pp-lift:hover, .pp-btn:hover, .pp-chip:hover { transform: none; }
 }
 @media (prefers-reduced-motion: reduce) {

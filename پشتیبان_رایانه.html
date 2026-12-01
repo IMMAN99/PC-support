@@ -1408,7 +1408,7 @@
   </section>
 
   <!-- Notification Toast: a status region inside the page landmark (fixed, so it still floats; site.css keeps it above the windows) -->
-  <div id="toastBox" role="status" class="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 px-5 py-2.5 rounded-full frosted-glass border border-black/10 dark:border-white/10 text-xs font-semibold text-brand-dark dark:text-white shadow-xl opacity-0 pointer-events-none transition-all duration-300">
+  <div id="toastBox" role="status" class="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 px-5 py-2.5 rounded-full frosted-glass border border-black/10 dark:border-white/10 text-xs font-semibold text-brand-dark dark:text-white shadow-xl opacity-0 pointer-events-none transition-opacity duration-200">
     پیام سایت
   </div>
 
@@ -1921,7 +1921,7 @@
             <span id="stepLabel4" class="text-brand-gray" data-i18n="track.step.label4">تمام</span>
           </div>
           <div class="w-full bg-black/10 dark:bg-white/10 h-2 rounded-full overflow-hidden">
-            <div id="trackProgressBar" class="h-full bg-brand-blue rounded-full transition-all duration-500" style="width: 0%"></div>
+            <div id="trackProgressBar" class="h-full bg-brand-blue rounded-full transition-[width] duration-300" style="width: 0%"></div>
           </div>
         </div>
 

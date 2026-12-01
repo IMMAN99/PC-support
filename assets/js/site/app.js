@@ -254,6 +254,7 @@
       } catch (e) {}
     }
 
+    let toastTimer = 0;
     function showToast(msg) {
       playHapticSound('click');
       const toast = document.getElementById("toastBox");
@@ -263,7 +264,8 @@
       // #toastBox is in <main>, which is inert under an open window or the drawer: the top layer's own status line says it too
       const said = layerTop()?.querySelector('[data-layer-status]');
       if (said) said.textContent = msg;
-      setTimeout(() => {
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
         toast.classList.add("opacity-0", "pointer-events-none");
         if (said && said.textContent === msg) said.textContent = '';
       }, 3200);
