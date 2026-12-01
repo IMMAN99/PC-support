@@ -101,10 +101,11 @@ main { max-width: 980px; margin: 0 auto; padding: 24px 16px 64px; }
 main.narrow { max-width: 480px; }
 main.wide { max-width: 1280px; }   /* table pages */
 main.form, .form-card { max-width: 640px; }   /* forms: fields never stretch across the page */
+h1, h2, h3 { text-wrap: balance; }
 h1 { font-size: 26px; font-weight: 900; line-height: 1.4; margin: 8px 0 6px; }
 h2 { font-size: 18px; font-weight: 800; margin: 0 0 8px; }
 h3 { font-size: 16px; font-weight: 800; margin: 0 0 6px; }
-.lead { color: var(--soft); margin: 0 0 18px; font-size: 14px; }
+.lead { text-wrap: pretty; color: var(--soft); margin: 0 0 18px; font-size: 14px; }
 .muted { color: var(--soft); font-size: 14px; }
 .small { font-size: 13px; }
 

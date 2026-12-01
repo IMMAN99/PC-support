@@ -133,9 +133,9 @@ html[dir="ltr"] .pp-progress { transform-origin: left; }
 .pp-hero-copy { display: flex; flex-direction: column; align-items: center; gap: 20px; min-width: 0; width: 100%; max-width: 780px; text-align: center; }
 .pp-eyebrow { align-self: flex-start; padding: 8px 14px; border-radius: 999px; background: var(--peach); color: var(--peach-ink); font-weight: 700; font-size: 14px; }
 .pp-hero-copy .pp-eyebrow { align-self: center; }
-.pp-h1 { margin: 0; font-size: clamp(32px, 4.6vw, 60px); line-height: 1.3; font-weight: 900; color: var(--ink); }
+.pp-h1 { text-wrap: balance; margin: 0; font-size: clamp(32px, 4.6vw, 60px); line-height: 1.3; font-weight: 900; color: var(--ink); }
 .pp-nw { white-space: nowrap; }
-.pp-lead { margin: 0; font-size: 18px; line-height: 2; color: var(--muted); }
+.pp-lead { text-wrap: pretty; margin: 0; font-size: 18px; line-height: 2; color: var(--muted); }
 .pp-ask-form { width: 100%; display: flex; flex-direction: column; gap: 8px; }
 .pp-ask-box { display: flex; align-items: center; gap: 8px; flex-wrap: nowrap; padding: 8px; border-radius: 999px; background: var(--surface);
   border: 1px solid var(--outline); border-bottom: 3px solid var(--orange); box-shadow: 0 18px 40px -20px var(--shadow); }
@@ -279,7 +279,7 @@ html.dark .pp-tile-navy .pp-tile-ic { background: #13213C; }
 /* ---------- ways to get help ---------- */
 .pp-sec { padding-top: 72px; padding-bottom: 40px; display: flex; flex-direction: column; gap: 24px; scroll-margin-top: 8px; }
 .pp-sec-head { display: flex; justify-content: space-between; align-items: end; gap: 12px; flex-wrap: wrap; }
-.pp-h2 { margin: 0; font-size: clamp(28px, 3.4vw, 42px); font-weight: 900; color: var(--ink); line-height: 1.4; }
+.pp-h2 { text-wrap: balance; margin: 0; font-size: clamp(28px, 3.4vw, 42px); font-weight: 900; color: var(--ink); line-height: 1.4; }
 .pp-sec-hint { font-size: 15px; color: var(--soft); }
 /* W2 C6 / spec 7.1: below 1024 px one scroll-snap row (overflow-x on the row only), from 1024 px one grid row of four */
 /* «از کجا شروع کنم؟» (phase 3, split + photo cards): cards are vertical tabs on the right, the panel sits on the left and is joined to
@@ -346,8 +346,8 @@ html[dir="ltr"] .pp-help-card::before { background-image: linear-gradient(to rig
 
 /* ---------- shared section parts (R1b) ---------- */
 .pp-sec-title { display: flex; flex-direction: column; gap: 8px; max-width: 760px; }
-.pp-sec-lead { margin: 0; font-size: 16px; line-height: 1.9; color: var(--muted); }
-.pp-h3 { margin: 0; display: flex; align-items: center; gap: 10px; font-size: 19px; font-weight: 800; color: var(--ink); }
+.pp-sec-lead { text-wrap: pretty; margin: 0; font-size: 16px; line-height: 1.9; color: var(--muted); }
+.pp-h3 { text-wrap: balance; margin: 0; display: flex; align-items: center; gap: 10px; font-size: 19px; font-weight: 800; color: var(--ink); }
 .pp-card { padding: 24px 26px; border-radius: 28px; background: var(--surface); color: var(--ink); box-shadow: 0 10px 30px -22px var(--shadow); display: flex; flex-direction: column; gap: 14px; align-items: flex-start; min-width: 0; }
 .pp-card p { margin: 0; font-size: 15px; line-height: 1.9; color: var(--muted); }
 .pp-two { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr)); gap: 18px; align-items: start; }
