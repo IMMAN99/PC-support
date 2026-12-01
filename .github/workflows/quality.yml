@@ -114,6 +114,17 @@ jobs:
           npm ci
           npm test
 
+      # Real restore (audit F-07): pg_dump the migrated test database, restore it with deploy/restore.sh into a new one, compare row counts.
+      - name: Restore script tests and a real restore
+        env:
+          PGHOST: 127.0.0.1
+          PGUSER: ci
+          PGPASSWORD: ci-only
+        run: |
+          sudo apt-get install -y --no-install-recommends postgresql-client-16
+          python3 tools/ops/test_restore.py
+          bash tools/ops/ci_restore_check.sh poshtiban_test
+
       - name: Portal tests and build
         working-directory: portal
         run: |

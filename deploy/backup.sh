@@ -41,13 +41,16 @@ mirror() {   # encrypted copies only, from a fixed subfolder, so --delete can ne
   prune
   rsync -a --delete "$DEST/offsite/" "${POSHTIBAN_OFFSITE%/}/poshtiban-backups/"   # the other machine keeps exactly the same set
 }
-# A failed dump must not keep old copies longer: drop this run's partial files, still prune the off-site copy, fail.
-failed() { rm -f "$DEST/db-$stamp.dump" "$DEST/docs-$stamp.tar.gz"; mirror || true; echo "$stamp backup FAILED (old copies were still pruned)" >&2; }
-prune
+# Old copies are pruned only after this run's dump and archive both exist and read back (audit F-07): a failing run must never
+# leave fewer backups than it found. On any failure: drop this run's partial files, say so, exit non-zero (a failed cron/timer run is the alert).
+failed() { rm -f "$DEST/db-$stamp.dump" "$DEST/docs-$stamp.tar.gz"; echo "$stamp backup FAILED: no new backup was made, old copies were kept" >&2; exit 1; }
 trap failed ERR
 sudo -u postgres pg_dump --format=custom "$DB" > "$DEST/db-$stamp.dump"   # root writes the file: the folder is root-only
+[ -s "$DEST/db-$stamp.dump" ]
 tar -czf "$DEST/docs-$stamp.tar.gz" -C "$(dirname "$DOCS")" "$(basename "$DOCS")"
+tar -tzf "$DEST/docs-$stamp.tar.gz" > /dev/null   # the archive reads back
 trap - ERR
+prune
 mirror_status=0
 mirror || mirror_status=$?   # the local backup is complete either way; a failed mirror only changes the exit status
 offsite="not set"; [ -z "${POSHTIBAN_OFFSITE:-}" ] || offsite="mirrored (encrypted) to ${POSHTIBAN_OFFSITE%/}/poshtiban-backups/"
