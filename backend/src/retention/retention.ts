@@ -131,6 +131,8 @@ export async function eraseInactiveCustomers(now = new Date(), afterLookup?: () 
         const still = await tx.$queryRaw<{ userId: string }[]>`SELECT "userId" FROM "customer_profile" WHERE "userId" = ${id} AND "lastActiveAt" <= ${before} FOR UPDATE`;
         if (still.length === 0) return false;
         await cancelOpenRequestsOf(tx, id, "retention", now);
+        // The account is gone, so its requests' personal data goes with it (as when a customer deletes themselves).
+        for (const r of await tx.serviceRequest.findMany({ where: { customerId: id, personalDataErasedAt: null }, select: { id: true } })) await erasePersonalData(tx, r.id, now, "retention");
         await tx.user.delete({ where: { id } });
         await tx.auditLog.create({ data: { action: "customer.deleted", target: id, details: { by: "retention" } } });
         return true;

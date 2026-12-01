@@ -353,6 +353,23 @@ describe("retention: abandoned applications, deleted customers' open requests, e
     assert.equal((audit.details as any).by, "retention");
   });
 
+  it("inactive_customer_delete_erases_personal_fields_of_all_their_requests", async () => {
+    const c = await customerAgent(app);
+    const rResolved = await mkRequest(c.userId, "resolved");
+    const rNew = await mkRequest(c.userId, "new");
+    await prisma.requestEvent.create({ data: { requestId: rResolved.id, fromStatus: "assigned", toStatus: "resolved", note: "secret note" } });
+    await prisma.customerProfile.upsert({ where: { userId: c.userId }, create: { userId: c.userId, lastActiveAt: ago(400) }, update: { lastActiveAt: ago(400) } });
+    assert.equal(await eraseInactiveCustomers(), 1);
+    for (const r of [rResolved, rNew]) {
+      const row = await prisma.serviceRequest.findUniqueOrThrow({ where: { id: r.id } });
+      assert.equal(row.customerName, null);
+      assert.equal(row.customerPhone, null);
+      assert.ok(row.personalDataErasedAt);
+      assert.equal(row.description, "");
+    }
+    assert.equal((await prisma.requestEvent.findMany({ where: { requestId: rResolved.id } })).every((e) => e.note === null), true);
+  });
+
   it("inactive_customer_active_since_lookup_kept", async () => {
     const c = await customerAgent(app);
     const r = await mkRequest(c.userId, "new");
