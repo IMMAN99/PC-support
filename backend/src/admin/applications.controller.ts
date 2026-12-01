@@ -4,6 +4,7 @@ import type { ApplicationStatus } from "../generated/prisma/enums.js";
 import { AdminOnly } from "../auth/admin-only.decorator.js";
 import { writeAudit } from "../audit/audit.js";
 import { streamStoredFile } from "../documents/serve.js";
+import { config } from "../config.js";
 import { prisma } from "../prisma.js";
 import { requireReason } from "../change-requests/change-requests.service.js";
 import { moveApplication } from "../applications/transitions.js";
@@ -19,6 +20,7 @@ const STATUSES: ApplicationStatus[] = ["contact_unverified", "draft", "submitted
 /** DES-01: «needs action» is a filter value of its own: submitted plus under review. */
 const NEEDS_ACTION = "needs_action";
 const NEEDS_ACTION_STATUSES = ["submitted", "under_review"] as const;
+const HISTORY_STATUSES: ApplicationStatus[] = ["approved", "rejected", "suspended", "revoked", "withdrawn"];
 const knownStatus = (s: unknown) => s === NEEDS_ACTION || STATUSES.includes(s as ApplicationStatus);
 
 /** The list row shared by GET and the search: the applicant's name, email and senior flag are added to the application. */
@@ -35,12 +37,15 @@ export class AdminApplicationsController {
   @Get("applications")
   async list(@Query("status") status?: string) {
     if (status && !knownStatus(status)) throw new BadRequestException("UNKNOWN_STATUS");
+    const where = status === NEEDS_ACTION ? { status: { in: [...NEEDS_ACTION_STATUSES] } } : status ? { status: status as ApplicationStatus } : {};
+    // C-18: the work queue (and the unfiltered list) keeps the OLDEST rows over the cap so nothing waits unseen; decided history keeps the newest.
+    const history = !!status && (HISTORY_STATUSES as string[]).includes(status);
     const apps = await prisma.technicianApplication.findMany({
-      where: status === NEEDS_ACTION ? { status: { in: [...NEEDS_ACTION_STATUSES] } } : status ? { status: status as ApplicationStatus } : {},
-      orderBy: [{ submittedAt: { sort: "desc", nulls: "first" } }, { createdAt: "desc" }],
-      take: 200, // C-18: the newest 200; shown oldest first as before. Older rows are reachable through the search.
+      where,
+      orderBy: history ? [{ submittedAt: { sort: "desc", nulls: "first" } }, { createdAt: "desc" }] : [{ submittedAt: "asc" }, { createdAt: "asc" }],
+      take: config.adminListLimit, // older history is reachable through the search
     });
-    return withApplicants(apps.reverse());
+    return withApplicants(history ? apps.reverse() : apps);
   }
 
   /** S-2 (spec Part S): same rows as `list` (every application, joined to its user); the query travels in the body and is never logged. */

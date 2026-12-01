@@ -36,6 +36,19 @@ describe("hourly leave (T-6)", () => {
     assert.ok(ids.includes(oldPending.id) && ids.includes(recent.id));
   });
 
+  it("admin list: pending rows are never cut by the cap on history (C-18)", async () => {
+    const { config } = await import("../src/config.js");
+    const saved = config.adminListLimit; config.adminListLimit = 3;
+    try {
+      const t = await tech();
+      const oldPending = await seed(t.userId, new Date(Date.now() - 60 * 24 * H), 2, "pending");
+      for (let i = 1; i <= 4; i++) await seed(t.userId, new Date(Date.now() - i * H * 3), 2, "approved");
+      const body = (await admin.get("/api/admin/leave")).body as { id: string; status: string }[];
+      assert.ok(body.some((r) => r.id === oldPending.id), "pending row shown");
+      assert.equal(body.filter((r) => r.status === "approved").length, 3, "history capped");
+    } finally { config.adminListLimit = saved; }
+  });
+
   it("create: whole hours 1–10, reason ≤ 300, valid date, not in the past", async () => {
     const t = await tech();
     const startsAt = iso(2 * H);
