@@ -911,6 +911,7 @@ html.dark [aria-invalid="true"] { border-color: #fb7185 !important; }
 .pp-price-table tbody th { font-weight: 600; color: var(--ink); }
 .pp-price-table td { white-space: nowrap; font-weight: 700; color: var(--ink); }
 .pp-price-table td:last-child { text-align: end; }
+@media (min-width: 700px) { .pp-price-table { table-layout: fixed; } .pp-price-table :is(thead th, tbody td):nth-child(n+2) { width: 24%; } }   /* wide card: the number columns keep a fixed width and sit near the job names */
 .pp-packs { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; }
 .pp-pack { display: flex; flex-direction: column; gap: 4px; padding: 14px; border-radius: 20px; border: 0; background: var(--raised); transition: translate .15s; }
 .pp-pack b { font-size: 15px; color: var(--ink); }
