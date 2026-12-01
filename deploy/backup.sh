@@ -17,7 +17,8 @@ stamp="$(date -u +%Y%m%dT%H%M%SZ)"
 umask 077
 mkdir -p "$DEST"
 # -mmin, not -mtime: -mtime +14 keeps files until they are 15 full days old.
-prune() { find "$DEST" \( -name 'db-*.dump' -o -name 'docs-*.tar.gz' -o -name 'db-*.dump.age' -o -name 'docs-*.tar.gz.age' \) -mmin +$((KEEP_DAYS * 1440)) -delete; }
+prune() { find "$DEST" \( -name 'db-*.dump' -o -name 'docs-*.tar.gz' -o -name 'db-*.dump.age' -o -name 'docs-*.tar.gz.age' \) -mmin +$((KEEP_DAYS * 1440)) -delete \
+  || { echo "$stamp pruning old backups FAILED: copies older than $KEEP_DAYS days may remain; fix the cause (the privacy texts promise at most 14 days)" >&2; return 1; }; }
 mirror() {   # encrypted copies only, from a fixed subfolder, so --delete can never touch anything else at the destination (e.g. a home folder)
   [ -n "${POSHTIBAN_OFFSITE:-}" ] || return 0
   if [ -z "${POSHTIBAN_BACKUP_AGE_RECIPIENT:-}" ] || ! command -v age >/dev/null 2>&1; then
@@ -38,7 +39,7 @@ mirror() {   # encrypted copies only, from a fixed subfolder, so --delete can ne
       fi
     fi
   done
-  prune
+  prune || return 1
   rsync -a --delete "$DEST/offsite/" "${POSHTIBAN_OFFSITE%/}/poshtiban-backups/"   # the other machine keeps exactly the same set
 }
 # Old copies are pruned only after this run's dump and archive both exist and read back (audit F-07): a failing run must never
@@ -50,10 +51,12 @@ sudo -u postgres pg_dump --format=custom "$DB" > "$DEST/db-$stamp.dump"   # root
 tar -czf "$DEST/docs-$stamp.tar.gz" -C "$(dirname "$DOCS")" "$(basename "$DOCS")"
 tar -tzf "$DEST/docs-$stamp.tar.gz" > /dev/null   # the archive reads back
 trap - ERR
-prune
+prune_status=0
+prune || prune_status=1   # the new backup is complete; say so, and still try the mirror
 mirror_status=0
 mirror || mirror_status=$?   # the local backup is complete either way; a failed mirror only changes the exit status
 offsite="not set"; [ -z "${POSHTIBAN_OFFSITE:-}" ] || offsite="mirrored (encrypted) to ${POSHTIBAN_OFFSITE%/}/poshtiban-backups/"
 [ "$mirror_status" -eq 0 ] || offsite="FAILED or skipped (see above)"
 echo "$stamp backup ok: $(du -sh "$DEST/db-$stamp.dump" | cut -f1) database, $(du -sh "$DEST/docs-$stamp.tar.gz" | cut -f1) documents; off-site: $offsite"
+[ "$prune_status" -eq 0 ] || exit 1
 exit "$mirror_status"
