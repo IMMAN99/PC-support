@@ -137,9 +137,10 @@ export const auth = betterAuth({
         }
         if (ctx.body) ctx.body.username = name;
       }
-      if (ctx.path === "/sign-in/email" || ctx.path === "/sign-in/username") {
-        const key = await loginKey(ctx.path, ctx.body);
-        if (key && await lockedSince(key)) throw new APIError("TOO_MANY_REQUESTS", { code: "ACCOUNT_LOCKED", message: "ACCOUNT_LOCKED" });
+      if (ctx.path === "/sign-in/email" || ctx.path === "/sign-in/username" || TWO_FACTOR_PATHS.includes(ctx.path)) {
+        const second = TWO_FACTOR_PATHS.includes(ctx.path);
+        const key = second ? await secondStepKey(ctx) : await loginKey(ctx.path, ctx.body);
+        if (key && await lockedNow(second ? SECOND_STEP : LOGIN, key)) throw new APIError("TOO_MANY_REQUESTS", { code: "ACCOUNT_LOCKED", message: "ACCOUNT_LOCKED" });
       }
       if (ctx.path === "/update-user" && overHttp) {
         // Name (and image) change only through a change request (T-2); this route is for the username alone.
@@ -205,16 +206,11 @@ export const auth = betterAuth({
         }
       }
       const was = ctx.body ? changing.get(ctx.body) : undefined;
-      if ((ctx.path === "/sign-in/email" || ctx.path === "/sign-in/username") && (returned as APIError | undefined)?.statusCode === 401) {
-        const key = await loginKey(ctx.path, ctx.body);
-        if (key) {
-          const ip = ipOf(ctx.headers);
-          await writeAudit({ action: "auth.sign_in_failed", target: key, ip });
-          const since = new Date(Date.now() - config.accountLockMinutes * 60_000);
-          const lastLock = await prisma.auditLog.findFirst({ where: { action: "auth.account_locked", target: key, createdAt: { gte: since } }, orderBy: { createdAt: "desc" }, select: { createdAt: true } });
-          // Failures before the last lock are spent: after a lock ends, 10 new wrong tries lock again.
-          const failures = await prisma.auditLog.count({ where: { action: "auth.sign_in_failed", target: key, createdAt: { gt: lastLock?.createdAt ?? since } } });
-          if (failures >= config.accountLockFailures) await writeAudit({ action: "auth.account_locked", target: key, ip });
+      if (ctx.path === "/sign-in/email" || ctx.path === "/sign-in/username" || TWO_FACTOR_PATHS.includes(ctx.path)) {
+        if ((returned as APIError | undefined)?.statusCode === 401) {
+          const second = TWO_FACTOR_PATHS.includes(ctx.path);
+          const key = second ? await secondStepKey(ctx) : await loginKey(ctx.path, ctx.body);
+          if (key) await recordFailure(second ? SECOND_STEP : LOGIN, key, ipOf(ctx.headers));
         }
       }
       if (returned instanceof Error) {
@@ -283,22 +279,46 @@ export const auth = betterAuth({
   },
 });
 
-/** Account lockout (audit F-02), kept in audit rows (no schema change): `auth.sign_in_failed` per wrong password and
- *  `auth.account_locked` when the limit is hit. The key is the account id, or for an unknown name a hash of it, so a
- *  lock never shows whether the account exists. */
+/** Lockouts (audit F-02, F-26), kept in audit rows (no schema change). Per kind: `<kind>_failed` per wrong try and
+ *  `<kind>_locked` when the limit is hit; the lock lasts `accountLockMinutes`. The key is the account id, or for an
+ *  unknown name a hash of it, so a lock never shows whether the account exists. */
+type LockKind = { failed: string; locked: string; max: () => number };
+const LOGIN: LockKind = { failed: "auth.sign_in_failed", locked: "auth.account_locked", max: () => config.accountLockFailures };
+const SECOND_STEP: LockKind = { failed: "auth.second_step_failed", locked: "auth.second_step_locked", max: () => config.secondStepLockFailures };
+const TWO_FACTOR_PATHS = ["/two-factor/verify-totp", "/two-factor/verify-backup-code"];
+
+const lockKey = (kind: string, id: string) => createHash("sha256").update(`${config.authSecret}${kind}:${id}`).digest("hex");
+
 async function loginKey(path: string, body: Record<string, unknown> | undefined): Promise<string | null> {
   const email = path === "/sign-in/email" ? String(body?.email ?? "").trim().toLowerCase() : null;
   const name = path === "/sign-in/username" ? String(body?.username ?? "") : null;
   if (!email && !name) return null;
   const user = email ? await prisma.user.findUnique({ where: { email }, select: { id: true } })
     : await prisma.user.findFirst({ where: { username: name! }, select: { id: true } });
-  return createHash("sha256").update(`${config.authSecret}login:${user?.id ?? email ?? name}`).digest("hex");
+  return lockKey("login", user?.id ?? email ?? name!);
 }
 
-const lockedSince = async (key: string) => (await prisma.auditLog.findFirst({
-  where: { action: "auth.account_locked", target: key, createdAt: { gte: new Date(Date.now() - config.accountLockMinutes * 60_000) } },
-  orderBy: { createdAt: "desc" }, select: { createdAt: true },
-}))?.createdAt;
+/** The account a second-step try is for: the signed-in user, else the one the password step set in its signed cookie. */
+async function secondStepKey(ctx: { headers?: Headers; context: { createAuthCookie: (n: string) => { name: string }; secret: string; internalAdapter: { findVerificationValue: (id: string) => Promise<{ value: string } | null> } }; getSignedCookie: (n: string, s: string) => Promise<string | false | null | undefined> }): Promise<string | null> {
+  const session = await getSessionFromHeaders(ctx.headers);
+  if (session) return lockKey("second", session.user.id);
+  const id = await ctx.getSignedCookie(ctx.context.createAuthCookie("two_factor").name, ctx.context.secret);
+  const row = id ? await ctx.context.internalAdapter.findVerificationValue(id) : null;
+  return row ? lockKey("second", row.value) : null;
+}
+
+const lockedNow = async (kind: LockKind, key: string) => !!(await prisma.auditLog.findFirst({
+  where: { action: kind.locked, target: key, createdAt: { gte: new Date(Date.now() - config.accountLockMinutes * 60_000) } }, select: { id: true },
+}));
+
+async function recordFailure(kind: LockKind, key: string, ip: string | null) {
+  await writeAudit({ action: kind.failed, target: key, ip });
+  const since = new Date(Date.now() - config.accountLockMinutes * 60_000);
+  const lastLock = await prisma.auditLog.findFirst({ where: { action: kind.locked, target: key, createdAt: { gte: since } }, orderBy: { createdAt: "desc" }, select: { createdAt: true } });
+  // Failures before the last lock are spent: after a lock ends, the same number of new wrong tries lock again.
+  const failures = await prisma.auditLog.count({ where: { action: kind.failed, target: key, createdAt: { gt: lastLock?.createdAt ?? since } } });
+  if (failures >= kind.max()) await writeAudit({ action: kind.locked, target: key, ip });
+}
 
 /** The requester address that setup-app.ts puts in x-forwarded-for (from the socket, never from the client). */
 function ipOf(headers: Headers | undefined): string | null {

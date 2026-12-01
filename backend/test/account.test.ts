@@ -157,6 +157,17 @@ describe("account: email, mobile, password", () => {
     assert.equal((await signIn(app, t.email, NEW_PASSWORD)).status, 200);
   });
 
+  it("password reset request: an unknown email gets the same status and body as a known one, and no message (audit F-26)", async () => {
+    const t = await technician();
+    const ask = (email: string) => post(request.agent(app.getHttpServer()), "/request-password-reset", { email, redirectTo: `${ORIGIN}/reset` });
+    const known = await ask(t.email);
+    const unknown = await ask("nobody-here@example.test");
+    assert.equal(known.status, 200, JSON.stringify(known.body));
+    assert.deepEqual({ status: unknown.status, body: unknown.body }, { status: known.status, body: known.body });
+    assert.equal(await prisma.devOutbox.count({ where: { recipient: "nobody-here@example.test" } }), 0);
+    assert.equal(await prisma.devOutbox.count({ where: { recipient: t.email, subject: "Reset your password" } }), 1);
+  });
+
   it("email-otp sign-in, verification and password endpoints are blocked", async () => {
     const anon = request.agent(app.getHttpServer());
     for (const path of ["/email-otp/send-verification-otp", "/email-otp/verify-email", "/email-otp/check-verification-otp",
