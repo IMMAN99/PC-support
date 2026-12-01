@@ -40,6 +40,12 @@ describe("document checks (unit)", () => {
     assert.equal(detectType(jpg)?.mime, "image/jpeg");
     assert.throws(() => stripPngMetadata(Buffer.concat([PNG_1x1.subarray(0, 20)])));
   });
+  it("accepts JPEG fill bytes (0xFF padding before a marker) and still strips EXIF (audit C-14)", () => {
+    const padded = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xff]), jpegWithExif().subarray(2)]);
+    const jpg = stripJpegMetadata(padded);
+    assert.ok(!jpg.includes(Buffer.from("GPSDATA")));
+    assert.equal(detectType(jpg)?.mime, "image/jpeg");
+  });
 });
 
 describe("document upload and access", () => {
