@@ -45,7 +45,7 @@
     "hero.title.end": "approved",
     "hero.lead": "approved",
     "hero.ask.label": "approved",
-    "hero.ask.placeholder": "draft",
+    "hero.ask.placeholder": "approved",
     "hero.ask.button": "approved",
     "hero.chips.label": "approved",
     "hero.chip.bsod": "approved",
@@ -2170,7 +2170,7 @@
     "audit1201.new.1": {
       "from": null,
       "to": "مثلاً: لپ‌تاپم کند شده و صدای فن زیاد است",
-      "status": "draft",
+      "status": "approved",
       "note": "Audit 2026-12-01 V-01: hint text (placeholder) in the hero problem box. Draft until the owner approves the wording."
     }
   }
