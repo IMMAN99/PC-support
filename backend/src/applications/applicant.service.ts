@@ -99,6 +99,9 @@ export async function saveProfile(userId: string, body: Partial<ProfileInput>) {
   await writeAudit({ action: "application.profile_saved", actorId: userId, target: userId });
 }
 
+/** What storeUploadedFile names a file (randomUUID + the type's extension); the orphan sweep deletes only names like this. */
+export const STORED_NAME_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.(jpg|png|pdf)$/;
+
 /** Size, content type (JPG/PNG/PDF by content only), metadata removal and storage outside the served folders. */
 export async function storeUploadedFile(file: { buffer: Buffer; originalname: string; size: number }) {
   if (file.size > config.maxDocumentBytes) throw new PayloadTooLargeException("FILE_TOO_LARGE");

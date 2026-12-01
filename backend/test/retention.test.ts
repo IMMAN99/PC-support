@@ -1,9 +1,11 @@
 import "./env.js";
-import { after, before, beforeEach, describe, it } from "node:test";
+import { after, afterEach, before, beforeEach, describe, it } from "node:test";
 import assert from "node:assert/strict";
 import type { INestApplication } from "@nestjs/common";
 import { adminWithTotp, createAdmin, customerAgent, lastOutbox, makeApp, nextMobile, ORIGIN, PASSWORD, prisma, resetAll, signUpTechnician, verifyContact, type Agent } from "./helpers.js";
-import { existsSync, mkdirSync, rmSync, symlinkSync, utimesSync, writeFileSync } from "node:fs";
+import { randomUUID } from "node:crypto";
+import { existsSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, utimesSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { config } from "../src/config.js";
 import { claim } from "../src/requests/moves.js";
@@ -461,6 +463,11 @@ describe("retention: abandoned applications, deleted customers' open requests, e
   });
 
   describe("stored files without a live row (audit F-06)", () => {
+    // A private folder per test: the count of removed files is exact, and nothing else in the shared test folder is touched.
+    let saved: string, dir: string;
+    beforeEach(() => { saved = config.storageDir; dir = mkdtempSync(join(tmpdir(), "sweep-")); config.storageDir = dir; });
+    afterEach(() => { config.storageDir = saved; rmSync(dir, { recursive: true, force: true }); });
+    const stored = (ext = "png") => `${randomUUID()}.${ext}`; // the names storeUploadedFile makes
     const put = (name: string, hoursOld: number) => {
       const f = join(config.storageDir, name);
       writeFileSync(f, "x");
@@ -468,37 +475,42 @@ describe("retention: abandoned applications, deleted customers' open requests, e
       utimesSync(f, t, t);
       return f;
     };
-    it("sweep_removes_old_orphans_keeps_live_and_young_files", async () => {
+    it("sweep_removes_old_orphans_keeps_live_young_and_foreign_files", async () => {
       const live = await applicant("approved", 1);
-      utimesSync(join(config.storageDir, live.storedName), new Date(Date.now() - 48 * 3_600_000), new Date(Date.now() - 48 * 3_600_000));
-      const crName = `sw-cr-${live.user.id}.bin`;
+      const liveName = stored();
+      put(liveName, 48);
+      await prisma.technicianDocument.update({ where: { id: live.doc.id }, data: { storedName: liveName } });
+      const crName = stored("pdf");
       put(crName, 48);
       await prisma.changeRequest.create({ data: { userId: live.user.id, subject: "id_selfie", note: "x", storedName: crName } });
-      const orphan = put(`sw-orphan-${Date.now()}-${seq}.bin`, 48);
-      const young = put(`sw-young-${Date.now()}-${seq}.bin`, 1);
-      const deletedRow = await applicant("draft", 1);
-      await prisma.technicianDocument.update({ where: { id: deletedRow.doc.id }, data: { deletedAt: new Date() } });
-      utimesSync(join(config.storageDir, deletedRow.storedName), new Date(Date.now() - 48 * 3_600_000), new Date(Date.now() - 48 * 3_600_000));
-      assert.ok(await sweepOrphanFiles() >= 2); // other leftovers in the shared test folder may be swept too
+      const orphan = put(stored("jpg"), 48);
+      const young = put(stored(), 1);
+      const deletedName = stored();
+      put(deletedName, 48);
+      await prisma.technicianDocument.create({ data: { userId: live.user.id, type: "certificate", storedName: deletedName, originalName: "d.png", mimeType: "image/png", size: 1, deletedAt: new Date() } });
+      // Old files that are not ours (not a generated name) are never touched.
+      const foreign = [".gitkeep", "notes.txt", "backup.bin", `${randomUUID()}.exe`, `${randomUUID().toUpperCase()}.png`].map((n) => put(n, 48));
+      assert.equal(await sweepOrphanFiles(), 2); // the orphan and the deleted row's file
       assert.equal(existsSync(orphan), false);
-      assert.equal(existsSync(join(config.storageDir, deletedRow.storedName)), false);
+      assert.equal(existsSync(join(config.storageDir, deletedName)), false);
       assert.ok(existsSync(young));
-      rmSync(young);
-      assert.ok(existsSync(join(config.storageDir, live.storedName)));
+      assert.ok(existsSync(join(config.storageDir, liveName)));
       assert.ok(existsSync(join(config.storageDir, crName)));
+      for (const f of foreign) assert.ok(existsSync(f), f);
     });
     it("sweep_never_follows_symlinks_or_enters_folders", async () => {
-      const outside = join(config.storageDir, "..", `outside-${Date.now()}-${seq}.txt`);
+      const outside = join(dir, "..", `outside-${randomUUID()}.txt`);
       writeFileSync(outside, "keep");
-      const link = join(config.storageDir, `sw-link-${Date.now()}-${seq}.bin`);
-      symlinkSync(outside, link);
-      const dir = join(config.storageDir, `sw-dir-${Date.now()}-${seq}`);
-      mkdirSync(dir);
-      writeFileSync(join(dir, "inner.bin"), "x");
-      utimesSync(join(dir, "inner.bin"), new Date(0), new Date(0));
-      await sweepOrphanFiles();
-      assert.ok(existsSync(outside));
-      assert.ok(existsSync(join(dir, "inner.bin")));
+      try {
+        symlinkSync(outside, join(config.storageDir, stored()));
+        const folder = join(config.storageDir, stored());
+        mkdirSync(folder);
+        writeFileSync(join(folder, "inner.bin"), "x");
+        utimesSync(join(folder, "inner.bin"), new Date(0), new Date(0));
+        assert.equal(await sweepOrphanFiles(), 0);
+        assert.ok(existsSync(outside));
+        assert.ok(existsSync(join(folder, "inner.bin")));
+      } finally { rmSync(outside, { force: true }); }
     });
     it("retention_keeps_going_when_one_file_cannot_be_removed", async () => {
       const a = await applicant("draft", 1);

@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { config } from "../config.js";
 import { prisma } from "../prisma.js";
 import { writeAudit } from "../audit/audit.js";
-import { removeStoredFile } from "../applications/applicant.service.js";
+import { removeStoredFile, STORED_NAME_RE } from "../applications/applicant.service.js";
 import { Prisma } from "../generated/prisma/client.js";
 import { OPEN } from "../requests/rules.js";
 
@@ -154,7 +154,7 @@ export async function eraseOldAuditIps(now = new Date()): Promise<number> {
 
 /**
  * Stored files that no live row points to (insert failed, or a removal failed earlier) are deleted when older than 24 h.
- * Only plain files directly inside the storage folder; symlinks and folders are left alone (audit F-06).
+ * Only plain files directly inside the storage folder whose name is one we generate; anything else (.gitkeep, notes), symlinks and folders are left alone (audit F-06).
  */
 export async function sweepOrphanFiles(now = new Date()): Promise<number> {
   const live = new Set([
@@ -168,7 +168,7 @@ export async function sweepOrphanFiles(now = new Date()): Promise<number> {
   }
   let removed = 0;
   for (const e of entries) {
-    if (!e.isFile() || live.has(e.name)) continue; // isFile() is false for symlinks
+    if (!e.isFile() || !STORED_NAME_RE.test(e.name) || live.has(e.name)) continue; // isFile() is false for symlinks
     const path = join(config.storageDir, e.name);
     const st = await lstat(path).catch(() => null);
     if (!st?.isFile() || now.getTime() - st.mtimeMs < 86_400_000) continue;
