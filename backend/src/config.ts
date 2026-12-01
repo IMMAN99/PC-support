@@ -55,6 +55,7 @@ export const config = {
   retentionDaysAfterLeaving: 365, // A-18
   retentionDaysAbandoned: 90, // draft / contact_unverified / info_requested application with no change: documents deleted
   requestRetentionDays: 365, // owner decision 2026-10-20: customer personal data kept 12 months after closing
+  auditDetailsRetentionDays: 365, // audit_log.details is emptied 12 months after the row was written
   auditIpRetentionDays: 183, // audit_log.ip is set to NULL 6 months after the row was written
   customerRetentionDays: 365, // Part B: a customer account with no activity for 12 months is deleted
   releaseAfterWaitingMinutes: 15, // A-28

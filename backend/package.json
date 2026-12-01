@@ -44,5 +44,8 @@
     "supertest": "7.3.1",
     "typescript": "6.0.3"
   },
-  "type": "module"
+  "type": "module",
+  "overrides": {
+    "effect": "3.22.5"
+  }
 }

@@ -77,14 +77,29 @@ class BackupScript(unittest.TestCase):
         self.assertNotIn("db-old.dump", names)
         self.assertIn("docs-young.tar.gz", names)
 
-    def test_failed_dump_still_prunes_everywhere(self):
+    def test_failed_dump_keeps_old_copies_and_says_so(self):
         base = self.tmp / "offsite"; off = base / "poshtiban-backups"; off.mkdir(parents=True)
-        self.old_file(self.dest); self.old_file(off)
+        old = self.old_file(self.dest); oldoff = self.old_file(off)
         (self.tmp / "bin" / "pg_dump").write_text("#!/bin/sh\nexit 1\n")
         r = self.run_script(POSHTIBAN_OFFSITE=str(base), **self.recipient)
         self.assertNotEqual(r.returncode, 0)
-        self.assertEqual(list(self.dest.iterdir()), [self.dest / "offsite"])   # old copy pruned, no partial dump left
-        self.assertEqual(list(off.iterdir()), [])                # and the off-site copy followed
+        self.assertIn("backup FAILED", r.stderr)
+        self.assertEqual(list(self.dest.iterdir()), [old])      # old copy kept (F-07), no partial dump left
+        self.assertEqual(list(off.iterdir()), [oldoff])          # and the off-site copy was not touched
+
+    def test_failed_archive_keeps_old_copies_and_removes_the_new_dump(self):
+        old = self.old_file(self.dest)
+        r = self.run_script(POSHTIBAN_DOCS=str(self.tmp / "missing" / "private"))
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn("backup FAILED", r.stderr)
+        self.assertEqual(list(self.dest.iterdir()), [old])
+
+    def test_empty_dump_counts_as_failure(self):
+        old = self.old_file(self.dest)
+        (self.tmp / "bin" / "pg_dump").write_text("#!/bin/sh\nexit 0\n")
+        r = self.run_script()
+        self.assertNotEqual(r.returncode, 0)
+        self.assertEqual(list(self.dest.iterdir()), [old])
 
     def test_failing_age_sends_nothing_and_leaves_no_partial_file(self):
         base = self.tmp / "offsite"; base.mkdir()

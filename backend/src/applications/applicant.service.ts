@@ -6,7 +6,7 @@ import type { DocumentType } from "../generated/prisma/enums.js";
 import { config } from "../config.js";
 import { prisma } from "../prisma.js";
 import { writeAudit } from "../audit/audit.js";
-import { detectType, stripJpegMetadata, stripPngMetadata } from "../documents/file-checks.js";
+import { detectType, pdfHasActiveContent, stripJpegMetadata, stripPngMetadata } from "../documents/file-checks.js";
 import { POLICIES, POLICY_KEYS, type PolicyKey } from "../declarations/policies.js";
 import { DOCUMENT_TYPES, requiredDocuments, SKILLS, TOOLS } from "./rules.js";
 import { moveApplication } from "./transitions.js";
@@ -104,6 +104,7 @@ export async function storeUploadedFile(file: { buffer: Buffer; originalname: st
   if (file.size > config.maxDocumentBytes) throw new PayloadTooLargeException("FILE_TOO_LARGE");
   const kind = detectType(file.buffer);
   if (!kind) throw new BadRequestException("FILE_TYPE_NOT_ALLOWED"); // JPG, PNG or PDF by content only
+  if (kind.mime === "application/pdf" && pdfHasActiveContent(file.buffer)) throw new BadRequestException("FILE_TYPE_NOT_ALLOWED");
   let bytes = file.buffer;
   try {
     if (kind.mime === "image/jpeg") bytes = stripJpegMetadata(bytes);
@@ -125,9 +126,15 @@ export async function addDocument(userId: string, type: string, file: { buffer: 
   const count = await prisma.technicianDocument.count({ where: { userId, deletedAt: null } });
   if (count >= config.maxDocumentsPerApplicant) throw new ConflictException("TOO_MANY_FILES");
   const stored = await storeUploadedFile(file);
-  const doc = await prisma.technicianDocument.create({
-    data: { userId, type: type as DocumentType, storedName: stored.storedName, originalName: stored.originalName, mimeType: stored.mimeType, size: stored.size },
-  });
+  let doc;
+  try {
+    doc = await prisma.technicianDocument.create({
+      data: { userId, type: type as DocumentType, storedName: stored.storedName, originalName: stored.originalName, mimeType: stored.mimeType, size: stored.size },
+    });
+  } catch (e) {
+    await removeStoredFile(stored.storedName); // no row, no file (audit F-06)
+    throw e;
+  }
   await writeAudit({ action: "document.uploaded", actorId: userId, target: doc.id, details: { type } });
   return { id: doc.id, type: doc.type, originalName: stored.originalName, mimeType: stored.mimeType, size: doc.size, createdAt: doc.createdAt };
 }

@@ -335,13 +335,20 @@ describe("searchText follows every write path (spec §4)", () => {
       ["DELETE /api/customer/me", async (c) => { assert.equal((await c.agent.delete("/api/customer/me").set("Origin", ORIGIN)).status, 204); }],
     ];
     for (const [label, remove] of deletions) {
-      it(`customer deleted by ${label}: user gone, username leaves the request at once, request's own name/mobile stay until eraseOldRequests`, async () => {
+      it(`customer deleted by ${label}: user gone, username leaves the request at once, request's own name/mobile stay until eraseOldRequests (own deletion erases them at once)`, async () => {
         const { c, r, values } = await customerWithRequest();
         await remove(c);
 
         assert.equal(await prisma.user.count({ where: { id: c.userId } }), 0);
         for (const v of Object.values(values)) assert.equal(await found("user", v), 0, `user ${v}`);
         assert.equal((await prisma.serviceRequest.findUniqueOrThrow({ where: { id: r.id } })).customerId, null);
+        if (label.startsWith("DELETE")) { // the customer's own deletion erases the request's personal fields at once (audit F-13)
+          const erased = await reqText(r.id);
+          assert.equal(erased, `${r.code.toLowerCase()} ${searchKey(r.category)}`);
+          for (const v of [...Object.values(values), "سارا احمدی", c.phone]) assert.equal(await found("service_request", v), 0, `erased ${v}`);
+          await expectRequest(r.id);
+          return;
+        }
         // request keeps its own stored name and mobile; nothing that belonged only to the account
         const kept = await reqText(r.id);
         assert.equal(kept, `${r.code.toLowerCase()} سارا احمدی ${c.phone} ${c.phone} ${BODY}`);
