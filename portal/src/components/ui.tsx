@@ -221,6 +221,7 @@ export function NoCodeHint() {
 export function DevMessages({ phone, refreshKey }: { phone?: string; refreshKey?: number }) {
   const [items, setItems] = useState<{ channel: string; subject: string; body: string; createdAt: string }[] | null>(null);
   useEffect(() => {
+    if (!import.meta.env.DEV) return; // C-23: the route exists only in development; production never asks
     const q = phone ? `?phone=${encodeURIComponent(phone)}` : "";
     fetch(`/api/dev/outbox/mine${q}`, { credentials: "include" })
       .then((r) => (r.ok ? r.json() : null)).then(setItems).catch(() => setItems(null));
