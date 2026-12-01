@@ -7,7 +7,7 @@ import { prisma } from "../prisma.js";
 import { writeAudit } from "../audit/audit.js";
 import { sendEmail, sendSmsCode } from "../messaging/messaging.js";
 import { promoteWhenContactVerified } from "../applications/transitions.js";
-import { checkCodeLimit, recordCodeSent } from "../customers/code-limit.js";
+import { beginSend, checkCodeLimit, endSend, recordCodeSent } from "../customers/code-limit.js";
 import { isValidUsername, normalizeUsername } from "./username.js";
 
 /** Iranian mobile numbers, Latin digits (the portal converts Persian digits before sending). */
@@ -46,8 +46,11 @@ const phonePlugin = phoneNumber({
   signUpOnVerification: { getTempEmail: customerEmail },
   sendOTP: async ({ phoneNumber: to, code }) => {
     // Staff sign in with password (+ TOTP), never by code: no SMS goes to a staff number. The reply is the same.
-    if (!(await assertCustomerNumber(to))) return;
-    await sendSmsCode(to, code);
+    if (!(await assertCustomerNumber(to))) { endSend(to); return; }
+    try {
+      await sendSmsCode(to, code);
+      await recordCodeSent(to); // only a delivered send counts against the number (audit C-13)
+    } finally { endSend(to); }
   },
 });
 
@@ -155,7 +158,7 @@ export const auth = betterAuth({
         // Per-number limit for everyone, signed in or not (customer accounts are free). Staff numbers pass here too
         // (same reply); sendOTP skips them.
         const n = String(ctx.body?.phoneNumber ?? "");
-        if (MOBILE_RE.test(n)) await checkCodeLimit(n);
+        if (MOBILE_RE.test(n)) { await checkCodeLimit(n); beginSend(n); }
       }
       if (ctx.path === "/phone-number/verify") {
         const session = await getSessionFromHeaders(ctx.headers);
@@ -190,10 +193,6 @@ export const auth = betterAuth({
           throw new APIError("BAD_REQUEST", { code: "MOBILE_TAKEN", message: "MOBILE_TAKEN" });
         }
         return;
-      }
-      if (ctx.path === "/phone-number/send-otp" && ctx.request) {
-        const n = String(ctx.body?.phoneNumber ?? "");
-        if (MOBILE_RE.test(n)) await recordCodeSent(n);
       }
       if (ctx.path === "/change-password") {
         const id = (returned as { user?: { id?: string } } | undefined)?.user?.id;
