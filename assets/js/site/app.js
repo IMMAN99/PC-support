@@ -4333,7 +4333,9 @@ other: { name: "کار دیگر", type: "توضیح تو" }
       const icon = btn.querySelector(".faq-icon");
       if (!answer) return;
       // W1-16: a toggle during the previous animation would let that animation's finish handler hide the answer again
-      if (answer._faqAnim) { answer._faqAnim.cancel(); answer._faqAnim = null; answer.style.overflow = ""; answer.style.height = ""; }
+      // measure first: cancel() snaps the box back to its resting height, so a re-toggle mid-motion continues from here
+      let from = null;
+      if (answer._faqAnim) { from = answer.getBoundingClientRect().height; answer._faqAnim.cancel(); answer._faqAnim = null; answer.style.overflow = ""; answer.style.height = ""; }
 
       const isOpen = btn.getAttribute("aria-expanded") === "true";
       const reduceMotion = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -4349,8 +4351,8 @@ other: { name: "کار دیگر", type: "توضیح تو" }
         answer.style.overflow = "hidden";
         const target = answer.scrollHeight;
         const anim = answer.animate(
-          [{ height: "0px" }, { height: target + "px" }],
-          { duration: 220, easing: "ease-out" }
+          [{ height: (from || 0) + "px" }, { height: target + "px" }],
+          { duration: 220, easing: "cubic-bezier(0.23, 1, 0.32, 1)" }
         );
         answer._faqAnim = anim;
         anim.onfinish = () => { answer._faqAnim = null; answer.style.overflow = ""; answer.style.height = ""; };
@@ -4360,10 +4362,10 @@ other: { name: "کار دیگر", type: "توضیح تو" }
           answer.classList.add("hidden"); setState(false); return;
         }
         answer.style.overflow = "hidden";
-        const current = answer.getBoundingClientRect().height;
+        const current = from === null ? answer.getBoundingClientRect().height : from;
         const anim = answer.animate(
           [{ height: current + "px" }, { height: "0px" }],
-          { duration: 180, easing: "ease-in" }
+          { duration: 180, easing: "cubic-bezier(0.23, 1, 0.32, 1)" }
         );
         answer._faqAnim = anim;
         anim.onfinish = () => {
