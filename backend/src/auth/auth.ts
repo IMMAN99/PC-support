@@ -121,7 +121,9 @@ export const auth = betterAuth({
       }
       if (overHttp && FRESH_PATHS.includes(ctx.path)) {
         const current = await getSessionFromHeaders(ctx.headers);
-        if (current && current.user.role !== "customer" && Date.now() - new Date(current.session.createdAt).getTime() > FRESH_MS) {
+        // The first mobile check (nothing verified yet) is part of onboarding; only changing a verified number needs a fresh sign-in.
+        const firstMobileCheck = ctx.path === "/phone-number/verify" && !(current?.user as { phoneNumberVerified?: boolean | null } | undefined)?.phoneNumberVerified;
+        if (current && current.user.role !== "customer" && !firstMobileCheck && Date.now() - new Date(current.session.createdAt).getTime() > FRESH_MS) {
           throw new APIError("FORBIDDEN", { code: "FRESH_SIGN_IN_REQUIRED", message: "FRESH_SIGN_IN_REQUIRED" });
         }
       }

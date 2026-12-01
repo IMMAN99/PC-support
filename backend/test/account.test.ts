@@ -143,6 +143,23 @@ describe("account: email, mobile, password", () => {
     assert.equal((await post(t.agent, "/email-otp/request-email-change", { newEmail: NEW_EMAIL })).status, 200);
   });
 
+  it("staff: the first mobile check needs no fresh sign-in; changing a verified number does", async () => {
+    const email = "first@example.test";
+    const agent = await signUpTechnician(app, email);
+    const user = await prisma.user.findUniqueOrThrow({ where: { email } });
+    const link = new URL((await lastOutbox(email, "email")).body);
+    assert.ok((await agent.get(link.pathname + link.search)).status < 400);
+    await prisma.session.updateMany({ where: { userId: user.id }, data: { createdAt: new Date(Date.now() - 11 * 60_000) } });
+    const mobile = nextMobile();
+    assert.equal((await post(agent, "/phone-number/send-otp", { phoneNumber: mobile })).status, 200);
+    const code = (await lastOutbox(mobile, "sms")).body;
+    const first = await post(agent, "/phone-number/verify", { phoneNumber: mobile, code, updatePhoneNumber: true });
+    assert.equal(first.status, 200, JSON.stringify(first.body));
+    const change = await post(agent, "/phone-number/verify", { phoneNumber: nextMobile(), code: "123456", updatePhoneNumber: true });
+    assert.equal(change.status, 403);
+    assert.equal(change.body.message, "FRESH_SIGN_IN_REQUIRED");
+  });
+
   it("password reset ends every existing session (a stolen cookie stops working)", async () => {
     const t = await technician();
     const thief = (await signIn(app, t.email)).agent;
