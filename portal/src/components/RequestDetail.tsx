@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 import { useSession } from "../session";
-import { api, faDate, jalaliDateTimeToIso } from "../api";
+import { api, faDate, faDigits, jalaliDateTimeToIso } from "../api";
 import { APPOINTMENT, CONTACT, REQUEST_STATUS, REQUEST_TOOL, REQUEST_TYPE, SAMPLE_LABEL } from "../fa";
 import { Card, ErrorNote, Icon, JalaliDateTime, StatusBadge, useAction } from "./ui";
 
@@ -87,9 +87,9 @@ export function RequestDetail({ role }: { role: "technician" | "admin" }) {
       <ErrorNote error={act.error} />
       <div className="grid2">
         <Card title="مشتری" icon="user">
-          <p className="user-text">{d.customerName ?? "—"}</p>
+          <p className="user-text">{d.customerName ? faDigits(d.customerName) : "—"}</p>
           {role === "admin" && d.customerUsername && <p className="small">نام کاربری: <span dir="ltr">{d.customerUsername}</span></p>}
-          {d.customerPhone && <p><a href={`tel:${d.customerPhone}`} className="mono">{d.customerPhone}</a></p>}
+          {d.customerPhone && <p><a href={`tel:${d.customerPhone}`} className="mono">{faDigits(d.customerPhone)}</a></p>}
           {d.contactMethod && <p className="small">روش تماس دلخواه: {CONTACT[d.contactMethod]}</p>}
           {d.address && <p className="small">نشانی: {d.address}</p>}
           {!!d.customerDevices?.length && <>

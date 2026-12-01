@@ -51,7 +51,7 @@ export function AdminReview() {
       <div className="grid2">
         <Card title="تماس" icon="user">
           <p className="mono">{d.user.email} {d.user.emailVerified ? "✓" : "✗"}</p>
-          <p className="mono">{d.user.phoneNumber ?? "—"} {d.user.phoneNumberVerified ? "✓" : "✗"}</p>
+          <p className="mono">{d.user.phoneNumber ? faDigits(d.user.phoneNumber) : "—"} {d.user.phoneNumberVerified ? "✓" : "✗"}</p>
           <p className="muted small">ارسال: {faDate(a.submittedAt)}</p>
         </Card>
         <Card title="پروفایل" icon="wrench">

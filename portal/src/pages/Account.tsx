@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { api, ApiError, latinDigits } from "../api";
+import { api, ApiError, faDigits, latinDigits } from "../api";
 import { CR_STATUS, CR_SUBJECT, SKILLS, TOOLS } from "../fa";
 import { useSession } from "../session";
 import { Card, DevMessages, ErrorNote, NoCodeHint, useAction, StatusBadge } from "../components/ui";
@@ -14,7 +14,7 @@ export function Account() {
     <main className="form">
       <h1>اطلاعات من</h1>
       <Card title="نام" icon="user">
-        <p>{me.name}</p>
+        <p>{faDigits(me.name)}</p>
         {me.role === "technician" && <p className="muted small">برای اصلاح نام درخواست اصلاح بفرست.</p>}
       </Card>
       <UsernameSection {...edit("username")} />
@@ -141,7 +141,7 @@ function MobileSection({ open, onOpen, onClose }: Edit) {
   }
   return (
     <Card title="موبایل" icon="phone">
-      <div className="spread"><p className="mono">{me?.phoneNumber ?? "ثبت نشده"}</p>{!open && <EditButton what="موبایل" onOpen={() => { setDone(false); onOpen(); }} />}</div>
+      <div className="spread"><p className="mono">{me?.phoneNumber ? faDigits(me.phoneNumber) : "ثبت نشده"}</p>{!open && <EditButton what="موبایل" onOpen={() => { setDone(false); onOpen(); }} />}</div>
       {done && !open && <div className="note ok" role="status">شمارهٔ موبایل عوض شد.</div>}
       {!open ? null : !sentTo ? (
         <form onSubmit={send}>
