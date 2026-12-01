@@ -26,6 +26,16 @@ describe("hourly leave (T-6)", () => {
   const seed = (technicianId: string, startsAt: Date, hours: number, status: "pending" | "approved" = "approved") =>
     prisma.leaveRequest.create({ data: { technicianId, startsAt, hours, status } });
 
+  it("admin list: last 90 days plus waiting rows; older decided rows are left out (C-18)", async () => {
+    const t = await tech();
+    const old = await seed(t.userId, new Date(Date.now() - 100 * 24 * H), 2, "approved");
+    const oldPending = await seed(t.userId, new Date(Date.now() - 100 * 24 * H), 2, "pending");
+    const recent = await seed(t.userId, new Date(Date.now() - 10 * 24 * H), 2, "approved");
+    const ids = ((await admin.get("/api/admin/leave")).body as { id: string }[]).map((r) => r.id);
+    assert.ok(!ids.includes(old.id));
+    assert.ok(ids.includes(oldPending.id) && ids.includes(recent.id));
+  });
+
   it("create: whole hours 1–10, reason ≤ 300, valid date, not in the past", async () => {
     const t = await tech();
     const startsAt = iso(2 * H);

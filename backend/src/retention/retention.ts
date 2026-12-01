@@ -5,6 +5,10 @@ import { removeStoredFile } from "../applications/applicant.service.js";
 import type { Prisma } from "../generated/prisma/client.js";
 import { OPEN } from "../requests/rules.js";
 
+/** C-19: users who still have a live document; the daily jobs skip everyone else instead of re-reading them forever. */
+const usersWithLiveDocuments = async () =>
+  (await prisma.technicianDocument.findMany({ where: { deletedAt: null }, select: { userId: true }, distinct: ["userId"] })).map((d) => d.userId);
+
 /**
  * A-18: documents of rejected/withdrawn applications are deleted 90 days after the decision;
  * documents of revoked technicians 12 months after they left. Rows stay (deletedAt set) for the audit trail.
@@ -13,6 +17,7 @@ export async function runRetention(now = new Date()): Promise<number> {
   const day = 86_400_000;
   const due = await prisma.technicianApplication.findMany({
     where: {
+      userId: { in: await usersWithLiveDocuments() },
       OR: [
         { status: { in: ["rejected", "withdrawn"] }, decidedAt: { lte: new Date(now.getTime() - config.retentionDaysRejected * day) } },
         { status: "revoked", decidedAt: { lte: new Date(now.getTime() - config.retentionDaysAfterLeaving * day) } },
@@ -53,7 +58,7 @@ async function deleteApplicantFiles(userId: string, status: string, now: Date): 
 export async function eraseAbandonedApplications(now = new Date()): Promise<number> {
   const before = new Date(now.getTime() - config.retentionDaysAbandoned * 86_400_000);
   const due = await prisma.technicianApplication.findMany({
-    where: { status: { in: ["draft", "contact_unverified", "info_requested"] }, updatedAt: { lte: before } },
+    where: { status: { in: ["draft", "contact_unverified", "info_requested"] }, updatedAt: { lte: before }, userId: { in: await usersWithLiveDocuments() } },
     select: { userId: true, status: true },
   });
   let deleted = 0;

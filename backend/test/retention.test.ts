@@ -8,7 +8,7 @@ import { join } from "node:path";
 import { config } from "../src/config.js";
 import { claim } from "../src/requests/moves.js";
 import { OPEN } from "../src/requests/rules.js";
-import { eraseAbandonedApplications, eraseInactiveCustomers, eraseOldAuditIps, eraseOldRequests, pruneExpiredAuth } from "../src/retention/retention.js";
+import { eraseAbandonedApplications, eraseInactiveCustomers, eraseOldAuditIps, eraseOldRequests, pruneExpiredAuth, runRetention } from "../src/retention/retention.js";
 
 const DAY = 86_400_000;
 const NO_CONTACT = (details: unknown) => {
@@ -186,6 +186,13 @@ describe("retention: abandoned applications, deleted customers' open requests, e
     assert.equal((audit.details as any).by, "retention");
     assert.equal((audit.details as any).status, "draft");
     assert.ok(await prisma.user.findUnique({ where: { id: a.user.id } }));
+  });
+
+  it("retention_skips_applications_without_live_documents (C-19)", async () => {
+    const a = await applicant("draft", 91);
+    await prisma.technicianApplication.update({ where: { userId: a.user.id }, data: { status: "rejected", decidedAt: ago(100) } });
+    assert.equal(await runRetention(), 1);
+    assert.equal(await runRetention(), 0, "documents already deleted: nothing left to do");
   });
 
   it("abandoned_only_in_three_statuses", async () => {

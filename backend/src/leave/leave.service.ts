@@ -123,8 +123,12 @@ export async function reject(adminId: string, id: string, reasonInput: unknown) 
 
 /** Waiting requests (and approved leave with an open end request) first, then by start; each row names the other approved leave that intersects its window. */
 export async function adminList() {
-  const rows = await prisma.leaveRequest.findMany({ include: { technician: { select: { id: true, name: true } } }, orderBy: { startsAt: "asc" } });
   const now = new Date();
+  // C-18: the last 90 days plus every row still waiting for a decision; the newest 200, shown by start time as before.
+  const rows = (await prisma.leaveRequest.findMany({
+    where: { OR: [{ startsAt: { gte: new Date(now.getTime() - 90 * 24 * HOUR) } }, { status: "pending" }, { status: "approved", endRequestedAt: { not: null }, endDecision: null }] },
+    include: { technician: { select: { id: true, name: true } } }, orderBy: { startsAt: "desc" }, take: 200,
+  })).reverse();
   const approved = rows.filter((r) => r.status === "approved");
   const waiting = (r: LeaveRequest) => (r.status === "pending" || endRequestPending(r, now) ? 0 : 1);
   return rows.sort((a, b) => waiting(a) - waiting(b)).map(({ technician, ...r }) => ({

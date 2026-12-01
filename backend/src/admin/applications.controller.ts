@@ -30,8 +30,8 @@ function reasonOf(body: { reason?: unknown }) {
 async function withApplicants<A extends { id: string; userId: string; status: string; submittedAt: Date | null; createdAt: Date }>(apps: A[]) {
   const users = await prisma.user.findMany({ where: { id: { in: apps.map((a) => a.userId) } },
     select: { id: true, name: true, email: true, isSenior: true } });
-  return apps.map((a) => ({ id: a.id, status: a.status, submittedAt: a.submittedAt, createdAt: a.createdAt,
-    user: users.find((u) => u.id === a.userId) }));
+  const byId = new Map(users.map((u) => [u.id, u]));
+  return apps.map((a) => ({ id: a.id, status: a.status, submittedAt: a.submittedAt, createdAt: a.createdAt, user: byId.get(a.userId) }));
 }
 
 @Controller("admin")
@@ -42,9 +42,10 @@ export class AdminApplicationsController {
     if (status && !knownStatus(status)) throw new BadRequestException("UNKNOWN_STATUS");
     const apps = await prisma.technicianApplication.findMany({
       where: status === NEEDS_ACTION ? { status: { in: [...NEEDS_ACTION_STATUSES] } } : status ? { status: status as ApplicationStatus } : {},
-      orderBy: [{ submittedAt: "asc" }, { createdAt: "asc" }],
+      orderBy: [{ submittedAt: { sort: "desc", nulls: "first" } }, { createdAt: "desc" }],
+      take: 200, // C-18: the newest 200; shown oldest first as before. Older rows are reachable through the search.
     });
-    return withApplicants(apps);
+    return withApplicants(apps.reverse());
   }
 
   /** S-2 (spec Part S): same rows as `list` (every application, joined to its user); the query travels in the body and is never logged. */
