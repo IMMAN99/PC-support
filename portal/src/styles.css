@@ -514,6 +514,8 @@ table.pv-table td.pv-actions .field { margin: 0; flex: 1 1 160px; }
   table.pv-table td { display: grid; grid-template-columns: minmax(80px, 30%) minmax(0, 1fr); gap: 10px; border: 0; padding: 4px 0; }
   table.pv-table tbody tr:hover td { background: transparent; }
   table.pv-table td > * { grid-column: 2; justify-self: start; }
+  table.pv-table td::before { grid-column: 1; grid-row: 1; }   /* F-20: label stays in column 1; the value (one child) in column 2, whatever .q-age order says */
+  table.pv-table td > .q-age { order: 0; }
   table.pv-table td::before { content: attr(data-label); color: var(--soft); font-weight: 700; }
   table.pv-table td[data-label=""] { display: block; }
   table.pv-table td[data-label=""]::before { content: none; }
