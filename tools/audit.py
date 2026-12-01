@@ -456,7 +456,28 @@ if "--w2" in sys.argv[1:]:
     sys.exit(w2_main())
 
 
+def design_font_check():
+    # DESIGN-01 (DESIGN.md › Typography, owner 2026-12-01): text uses Vazirmatn; no Latin-only font.
+    # Allowed without Vazirmatn: `inherit`, monospace stacks (Latin-only key/code fields) and the fake
+    # Windows error screen `.pp-scr-bsod`, which imitates an English system screen.
+    import re
+    files = [ROOT / "assets/site.css", ROOT / "portal/src/styles.css", ROOT / "پشتیبان_رایانه.html"]
+    wrong, base = [], {}
+    for f in files:
+        for i, line in enumerate(f.read_text(encoding="utf-8").splitlines(), 1):
+            for m in re.finditer(r"font-family\s*:\s*([^;}<]+)", line):
+                v = m.group(1).strip()
+                if "Vazirmatn" in v:
+                    base[f.name] = True
+                elif not (v.startswith("inherit") or "monospace" in v or ".pp-scr-bsod" in line):
+                    wrong.append(f"{f.name}:{i} {v[:40]}")
+    check(not wrong and {"styles.css", "پشتیبان_رایانه.html"} <= set(base),   # base fonts: site page and portal
+          "DESIGN-01  فونت همه‌جا وزیرمتن است؛ فونت فقط‌لاتین ممنوع",
+          f"wrong={wrong} vazirmatn_in={sorted(base)}")
+
+
 async def main():
+    design_font_check()
     from playwright.async_api import async_playwright
     async with async_playwright() as p:
         b = await p.chromium.launch()
