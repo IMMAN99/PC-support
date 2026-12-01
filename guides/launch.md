@@ -124,15 +124,16 @@ the server (it can take a few minutes).
 ## 6. Backups and monitoring
 
 ```bash
-apt install -y rsync
-crontab -e     # add:  15 3 * * * POSHTIBAN_OFFSITE=backup@other-host:/srv/poshtiban/ /opt/poshtiban/app/deploy/backup.sh >> /var/log/poshtiban-backup.log 2>&1
-POSHTIBAN_OFFSITE=backup@other-host:/srv/poshtiban/ /opt/poshtiban/app/deploy/backup.sh   # run once now
+apt install -y rsync age
+crontab -e     # add:  15 3 * * * POSHTIBAN_BACKUP_AGE_RECIPIENT=age1... POSHTIBAN_OFFSITE=backup@other-host:/srv/poshtiban/ /opt/poshtiban/app/deploy/backup.sh >> /var/log/poshtiban-backup.log 2>&1
+POSHTIBAN_BACKUP_AGE_RECIPIENT=age1... POSHTIBAN_OFFSITE=backup@other-host:/srv/poshtiban/ /opt/poshtiban/app/deploy/backup.sh   # run once now
 ```
 
 - `POSHTIBAN_OFFSITE` sends the backups to **another** machine (a user `backup` there with an SSH key from root on this
   server, and `rsync` installed there too). The script mirrors the folder into `<destination>/poshtiban-backups/` and
   touches nothing else there, so copies older than 14 days disappear there too: the privacy texts promise backups are
   kept at most 14 days. Don't copy backups anywhere else by hand.
+- Off-site copies are encrypted with `age`: `POSHTIBAN_BACKUP_AGE_RECIPIENT` is the **public** key (`age1...`, from `age-keygen` run on your own computer). Keep the private key off the server. Without the recipient (or `age`) nothing is sent and the script exits with an error. To restore an off-site `.age` file, `restore.sh` decrypts it with `POSHTIBAN_BACKUP_AGE_KEY` (path to the private key file).
 - Check the log line ends with `off-site: mirrored to …`; if the copy fails the script exits with an error.
 - Server logs (Caddy and the API write to the system journal) also hold visitors' IP addresses, and the privacy texts
   promise IPs are kept at most 6 months. Cap the journal: in `/etc/systemd/journald.conf` set `MaxRetentionSec=6month`,

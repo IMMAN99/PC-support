@@ -19,7 +19,7 @@ export class TechnicianChangeRequestsController {
   list(@Session() s: UserSession) { return svc.listFor(s.user.id); }
 
   @Post()
-  @UseInterceptors(FileInterceptor("file", { limits: { fileSize: config.maxDocumentBytes, files: 1 } }))
+  @UseInterceptors(FileInterceptor("file", { limits: { fileSize: config.maxDocumentBytes, files: 1, fields: 5, parts: 6 } }))
   create(@Session() s: UserSession, @Body() body: Record<string, unknown> = {}, @UploadedFile() file?: Express.Multer.File) {
     return svc.create(s.user.id, body, file);
   }

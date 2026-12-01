@@ -6,6 +6,7 @@
 
 :root {
   color-scheme: light;
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);   /* the one strong ease-out; motion.js EASE repeats the literal (WAAPI) */
   --bg: #F5F8FC; --surface: #FFFFFF; --ink: #13213C; --muted: #3C4A66; --soft: #4A5873;
   --line: #DCE4EF; --frame: #13213C; --frame2: #1C2D50; --frame-line: #2E4370; --frame-ink: #D5DEEE;
   --peach: #FFE7DA; --peach-ink: #9A3412; --hi: #FFD7C2; --blue: #DCE7F7; --blue2: #EEF3FA;
@@ -46,12 +47,12 @@ body.pp-body { background: var(--bg); color: var(--ink); }
   text-decoration: none; cursor: pointer; white-space: nowrap;
   transition: transform .15s, box-shadow .15s;
 }
-.pp-btn:hover { transform: translateY(-2px); box-shadow: 0 12px 28px -12px rgba(255,107,44,.85); color: var(--orange-ink); }
 .pp-btn-ghost {
   display: inline-flex; align-items: center; justify-content: center; gap: 8px;
   min-height: 48px; padding: 14px 24px; border-radius: 16px; border: 0;
   background: var(--surface); color: var(--ink); box-shadow: inset 0 0 0 2px var(--ink);
   font: inherit; font-weight: 700; font-size: 16px; text-decoration: none; cursor: pointer;
+  transition: background .15s, transform .15s;
 }
 .pp-btn-ghost:hover { background: var(--blue2); }
 /* W2 two-tone focus ring: inner band = box-shadow (ring-in), outer band = outline (ring-out). Sits outside the control. */
@@ -81,7 +82,7 @@ html:not(.dark) :is(.pp-login-menu, .pp-cta-navy, #aiFloatingLauncherBtn) { --ri
 .pp-badge[data-state="online"] { color: #7FE7B5; }
 .pp-badge[data-state="offline"] { color: #FFB4A8; }
 .pp-dot { width: 8px; height: 8px; border-radius: 50%; flex: none; background: #9AA6BC; }
-.pp-dot[data-state="online"] { background: #3DDC97; animation: pp-pulse 1.8s infinite; }
+.pp-dot[data-state="online"] { background: #3DDC97; animation: pp-pulse 1.8s infinite; }   /* owner decision: the online dot keeps pulsing (audit R1-21); off under reduced motion */
 .pp-dot[data-state="offline"] { background: #E5484D; }
 .pp-iconbtn { width: 44px; height: 44px; border-radius: 12px; border: 0; background: transparent; color: var(--frame-ink); display: grid; place-items: center; cursor: pointer; transition: background .15s; flex: none; }
 .pp-iconbtn:hover { background: var(--frame2); color: #FFFFFF; }
@@ -91,7 +92,7 @@ html:not(.dark) :is(.pp-login-menu, .pp-cta-navy, #aiFloatingLauncherBtn) { --ri
 .pp-menu-btn svg { width: 20px; height: 20px; }
 .pp-progress { height: 3px; background: var(--orange); transform-origin: right; transform: scaleX(0); }
 html[dir="ltr"] .pp-progress { transform-origin: left; }
-.pp-menu { background: var(--frame); padding: 8px 18px 20px; display: flex; flex-direction: column; max-height: calc(100vh - 64px); overflow-y: auto; }
+.pp-menu { background: var(--frame); padding: 8px 18px 20px; display: flex; flex-direction: column; max-height: calc(100vh - 64px); max-height: calc(100dvh - 64px); overflow-y: auto; }
 .pp-menu[hidden], .pp-menu.hidden { display: none; }
 .pp-menu-link { display: flex; justify-content: space-between; align-items: center; width: 100%; min-height: 48px; padding: 0 4px; color: #FFFFFF; text-decoration: none; font: inherit; font-weight: 700; font-size: 16px; border: 0; border-bottom: 1px solid var(--frame-line); background: transparent; cursor: pointer; text-align: start; }
 .pp-menu-link:hover { color: #FFB38A; }
@@ -132,14 +133,15 @@ html[dir="ltr"] .pp-progress { transform-origin: left; }
 .pp-hero-copy { display: flex; flex-direction: column; align-items: center; gap: 20px; min-width: 0; width: 100%; max-width: 780px; text-align: center; }
 .pp-eyebrow { align-self: flex-start; padding: 8px 14px; border-radius: 999px; background: var(--peach); color: var(--peach-ink); font-weight: 700; font-size: 14px; }
 .pp-hero-copy .pp-eyebrow { align-self: center; }
-.pp-h1 { margin: 0; font-size: clamp(32px, 4.6vw, 60px); line-height: 1.3; font-weight: 900; color: var(--ink); }
+.pp-h1 { text-wrap: balance; margin: 0; font-size: clamp(32px, 4.6vw, 60px); line-height: 1.3; font-weight: 900; color: var(--ink); }
 .pp-nw { white-space: nowrap; }
-.pp-lead { margin: 0; font-size: 18px; line-height: 2; color: var(--muted); }
+.pp-lead { text-wrap: pretty; margin: 0; font-size: 18px; line-height: 2; color: var(--muted); }
 .pp-ask-form { width: 100%; display: flex; flex-direction: column; gap: 8px; }
 .pp-ask-box { display: flex; align-items: center; gap: 8px; flex-wrap: nowrap; padding: 8px; border-radius: 999px; background: var(--surface);
   border: 1px solid var(--outline); border-bottom: 3px solid var(--orange); box-shadow: 0 18px 40px -20px var(--shadow); }
 .pp-ask-input { flex: 1; min-width: 0; min-height: 44px; padding: 10px 14px; border: 0; border-radius: 999px; background: transparent; color: var(--ink);
   font: inherit; font-size: 16px; line-height: 24px; resize: none; text-align: start; }
+.pp-ask-input::placeholder { color: var(--placeholder); opacity: 1; }
 .pp-ask-box .pp-btn { border-radius: 999px; flex: none; }
 .pp-actions { display: flex; }   /* hero action row: audit:R2-04 reads its first control (now the ask button) */
 .pp-hero-alt { display: flex; justify-content: center; }
@@ -149,7 +151,6 @@ html[dir="ltr"] .pp-progress { transform-origin: left; }
 .pp-ask { font-weight: 700; font-size: 16px; }
 .pp-chips { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
 .pp-chip { min-height: 44px; padding: 10px 16px; border-radius: 999px; border: 2px solid var(--ink); background: var(--surface); color: var(--ink); font: inherit; font-size: 15px; font-weight: 700; cursor: pointer; transition: transform .15s; }
-.pp-chip:hover { transform: translateY(-3px); }
 .pp-chip[aria-pressed="true"] { background: var(--on-bg); color: var(--on-ink); border-color: var(--on-bg); }
 .pp-trust { display: flex; gap: 10px 22px; flex-wrap: wrap; justify-content: center; font-size: 14px; color: var(--soft); }
 .pp-trust > span { display: flex; align-items: center; gap: 6px; }
@@ -178,7 +179,7 @@ html[dir="ltr"] .pp-float { --r: 6deg; }
 .pp-scan-body { padding: 16px 20px 18px; display: flex; flex-direction: column; gap: 10px; min-height: 200px; font-size: 15px; line-height: 1.85; }
 .pp-scan-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
 .pp-scan-head b { font-size: 16px; }
-.pp-scan-head span { font-size: 12px; color: var(--soft); white-space: nowrap; }
+.pp-scan-head span { font-size: 13px; color: var(--soft); white-space: nowrap; }
 .pp-scan-line { display: flex; gap: 10px; }
 .pp-scan-line[hidden], .pp-next[hidden] { display: none; }
 .pp-num { flex: none; width: 26px; height: 26px; border-radius: 8px; background: var(--blue); color: var(--ink); display: grid; place-items: center; font-size: 13px; font-weight: 800; }
@@ -278,7 +279,7 @@ html.dark .pp-tile-navy .pp-tile-ic { background: #13213C; }
 /* ---------- ways to get help ---------- */
 .pp-sec { padding-top: 72px; padding-bottom: 40px; display: flex; flex-direction: column; gap: 24px; scroll-margin-top: 8px; }
 .pp-sec-head { display: flex; justify-content: space-between; align-items: end; gap: 12px; flex-wrap: wrap; }
-.pp-h2 { margin: 0; font-size: clamp(28px, 3.4vw, 42px); font-weight: 900; color: var(--ink); line-height: 1.4; }
+.pp-h2 { text-wrap: balance; margin: 0; font-size: clamp(28px, 3.4vw, 42px); font-weight: 900; color: var(--ink); line-height: 1.4; }
 .pp-sec-hint { font-size: 15px; color: var(--soft); }
 /* W2 C6 / spec 7.1: below 1024 px one scroll-snap row (overflow-x on the row only), from 1024 px one grid row of four */
 /* «از کجا شروع کنم؟» (phase 3, split + photo cards): cards are vertical tabs on the right, the panel sits on the left and is joined to
@@ -345,8 +346,8 @@ html[dir="ltr"] .pp-help-card::before { background-image: linear-gradient(to rig
 
 /* ---------- shared section parts (R1b) ---------- */
 .pp-sec-title { display: flex; flex-direction: column; gap: 8px; max-width: 760px; }
-.pp-sec-lead { margin: 0; font-size: 16px; line-height: 1.9; color: var(--muted); }
-.pp-h3 { margin: 0; display: flex; align-items: center; gap: 10px; font-size: 19px; font-weight: 800; color: var(--ink); }
+.pp-sec-lead { text-wrap: pretty; margin: 0; font-size: 16px; line-height: 1.9; color: var(--muted); }
+.pp-h3 { text-wrap: balance; margin: 0; display: flex; align-items: center; gap: 10px; font-size: 19px; font-weight: 800; color: var(--ink); }
 .pp-card { padding: 24px 26px; border-radius: 28px; background: var(--surface); color: var(--ink); box-shadow: 0 10px 30px -22px var(--shadow); display: flex; flex-direction: column; gap: 14px; align-items: flex-start; min-width: 0; }
 .pp-card p { margin: 0; font-size: 15px; line-height: 1.9; color: var(--muted); }
 .pp-two { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr)); gap: 18px; align-items: start; }
@@ -476,11 +477,11 @@ html.dark .pp-map-road { background: #24365D; }
 .pp-tel-dark { display: inline-flex; align-items: center; min-height: 48px; padding: 12px 20px; border-radius: 999px; color: var(--ink); font-weight: 700; text-decoration: none; box-shadow: inset 0 0 0 2px var(--outline); }
 .pp-tel-dark:hover { color: var(--ink); background: var(--blue2); }
 .pp-faq-list { display: flex; flex-direction: column; gap: 10px; }
-.pp-faq-item { border-radius: 24px; background: var(--surface); border: 2px solid var(--edge); }   /* W2 task 12: edge border (2 px, same box when open), no shadow */
+.pp-faq-item { border-radius: 24px; background: var(--surface); border: 1px solid var(--edge); }   /* W2 task 12: edge border, no shadow; 1 px (audit V-13) */
 .pp-faq-item[hidden] { display: none; }
 .pp-faq-item:has(> [aria-expanded="true"]) { border-color: var(--ink); }
 .pp-faq-q { width: 100%; display: flex; align-items: center; gap: 14px; padding: 16px 18px; border: 0; background: transparent; font: inherit; font-size: 16px; font-weight: 700; color: var(--ink); text-align: start; min-height: 56px; cursor: pointer; }
-.pp-faq-q > span:nth-child(2) { flex: 1; }
+.pp-faq-q > span:nth-child(2) { flex: 0 1 auto; }   /* the «+» sits next to the question */
 .pp-faq-num { width: 32px; height: 32px; flex: none; border-radius: 50%; display: grid; place-items: center; font-size: 14px; font-weight: 800; background: var(--peach); color: var(--peach-ink); }
 .pp-faq-q[aria-expanded="true"] .pp-faq-num { background: var(--orange); color: var(--orange-ink); }
 .pp-faq-q .faq-icon { font-size: 24px; line-height: 1; color: var(--accent); transition: transform .25s; }
@@ -572,10 +573,13 @@ html.dark .dark\:bg-\[\#161617\], html.dark .dark\:bg-\[\#1a1a1c\], html.dark .d
 html.dark .dark\:bg-\[\#252528\], html.dark .dark\:bg-brand-dark, html.dark .dark\:bg-neutral-800 { background-color: var(--frame2); }
 html.dark .dark\:bg-\[\#111112\], html.dark .dark\:bg-brand-darkCanvas { background-color: var(--bg); }
 .modal-glass-blur { background: rgba(11,20,36,.62); }
+@keyframes pp-modal-in { from { opacity: 0; transform: scale(0.97); } }
+.modal-glass-blur:not(.hidden) > div { animation: pp-modal-in 200ms var(--ease-out) both; }   /* the panel, not the blurred root */
+.pp-menu:not([hidden]):not(.hidden) { animation: pp-in .2s var(--ease-out) both; }
 .frosted-glass, html.dark .frosted-glass { background: var(--surface); color: var(--ink); }
 /* readable minimum size for the small print the old markup used */
-.text-\[9px\] { font-size: 11px; }
-.text-\[10px\] { font-size: 12px; }
+.text-\[9px\] { font-size: 13px; }
+.text-\[10px\] { font-size: 13px; }
 .text-\[11px\] { font-size: 13px; }
 
 /* ---------- R2: quality fixes (Poshtiban_PC_R2_Fixes_Preview.md) ---------- */
@@ -714,15 +718,20 @@ html[dir="ltr"] .pp-bar .bench-bar { transform-origin: left center; }
 .pp-bob { animation: pp-bob 4s ease-in-out infinite; }
 .pp-bob-slow { animation: pp-bob 6s ease-in-out infinite; }
 .pp-spin { animation: pp-spin 1.1s linear infinite; }
-.pp-scr:not([hidden]) { animation: pp-fade .35s ease-out both; }
-.pp-scan-line:not([hidden]), .pp-next:not([hidden]) { animation: pp-in .45s ease-out both; }
+.pp-scr:not([hidden]) { animation: pp-fade .35s var(--ease-out) both; }
+.pp-scan-line:not([hidden]), .pp-next:not([hidden]) { animation: pp-in .45s var(--ease-out) both; }
 .pp-scan-bar { animation: pp-scanmove 1.2s linear infinite; }
 .pp-map-route path { animation: pp-dash 1.6s linear infinite; }
 .pp-map-pin { animation: pp-pin 3s ease-in-out infinite; }
 .pp-bob, .pp-bob-slow, .pp-map-pin, .pp-map-route path, .pp-scr .pp-spin { animation-iteration-count: 3; }
-.pp-office-text:not([hidden]) { animation: pp-in .45s ease-out both; }
+.pp-office-text:not([hidden]) { animation: pp-in .45s var(--ease-out) both; }
 .pp-lift { transition: transform .2s, box-shadow .2s; }
-.pp-lift:hover { transform: translateY(-5px); box-shadow: 0 22px 44px -24px var(--shadow); }
+@media (hover: hover) and (pointer: fine) {
+  .pp-btn:hover { transform: translateY(-2px); box-shadow: 0 12px 28px -12px rgba(255,107,44,.85); color: var(--orange-ink); }
+  .pp-chip:hover { transform: translateY(-3px); }
+  .pp-lift:hover { transform: translateY(-5px); box-shadow: 0 22px 44px -24px var(--shadow); }
+}
+.pp-btn:active, .pp-btn-ghost:active, .pp-chip:active { transform: scale(0.97); transition-duration: 100ms; }
 @supports (animation-timeline: view()) {
   .pp-rv { animation: pp-reveal linear both; animation-timeline: view(); animation-range: entry 0% cover 22%; }
   .pp-progress { animation: pp-grow linear both; animation-timeline: scroll(root); }
@@ -732,8 +741,15 @@ html[dir="ltr"] .pp-bar .bench-bar { transform-origin: left center; }
   .pp-map-route path, .pp-map-pin, .pp-faq-a, .pp-office-text, .pp-steps-fill, .pp-step, .pp-steps-dot,
   .pp-rv, .pp-progress, .pp-dot[data-state="online"] { animation: none !important; }
   .pp-progress { transform: scaleX(0); }
-  .pp-lift, .pp-btn, .pp-chip, .pp-step, .pp-steps-fill, .pp-faq-q .faq-icon, .pp-screen, #toastBox { transition: none; }
-  .pp-lift:hover, .pp-btn:hover, .pp-chip:hover { transform: none; }
+  .pp-lift, .pp-btn, .pp-btn-ghost, .pp-chip, .pp-step, .pp-steps-fill, .pp-faq-q .faq-icon, .pp-screen { transition: none; }
+  #toastBox { transition-duration: 120ms; }
+  .pp-lift:hover, .pp-btn:hover, .pp-chip:hover, .pp-btn:active, .pp-btn-ghost:active, .pp-chip:active { transform: none; }
+}
+#trackProgressBar { transition: width 300ms; }   /* a plain width fade: the Tailwind arbitrary class has no rule in the frozen stylesheet */
+@media (prefers-reduced-motion: reduce) {
+  html.scroll-smooth { scroll-behavior: auto !important; }
+  #trackProgressBar { transition: none; }
+  .animate-pulse { animation: none !important; }
 }
 
 /* ---------- B: phone-code popup and the signed-in line (Part B, Task 5) ---------- */
@@ -823,20 +839,20 @@ html.dark #apiKeyStatusText.text-rose-500 { color: #FDA4AF; }
 .pp-md-pre { margin: .4rem 0; padding: .6rem .75rem; border-radius: 8px; overflow-x: auto; white-space: pre; text-align: left; }
 .pp-md-a { color: var(--accent); text-decoration: underline; overflow-wrap: anywhere; }
 .pp-ai-ctl { min-height: 44px; min-width: 44px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--line);
-  background: var(--surface); color: var(--ink); font-size: 12px; font-weight: 700; display: inline-flex; align-items: center; justify-content: center; }
+  background: var(--surface); color: var(--ink); font-size: 13px; font-weight: 700; display: inline-flex; align-items: center; justify-content: center; }
 .pp-ai-ctl:hover { border-color: var(--accent); }
 .pp-ai-ctl[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--on-ink); }
 
 /* A-01 (QA 2026-10-28): consent, legal and notice text is at least 13px (10–11px stays for badges only) */
 .pp-fine { font-size: 13px; line-height: 1.75; }
 /* W2 9: inline form errors (remote form), tied to their field with aria-describedby; the danger colour is the existing rose-600/400 pair */
-.pp-field-error { margin-top: 6px; font-size: 12px; line-height: 1.6; font-weight: 600; color: #be123c; }
+.pp-field-error { margin-top: 6px; font-size: 13px; line-height: 1.6; font-weight: 600; color: #be123c; }
 html.dark .pp-field-error { color: #fb7185; }
 [aria-invalid="true"] { border-color: #be123c !important; }
 html.dark [aria-invalid="true"] { border-color: #fb7185 !important; }
 /* R-01 (QA 2026-10-28): on narrow headers the status pill shows the count and a small «آنلاین» on one line, not only a dot */
 .pp-badge-short { flex-direction: row; align-items: baseline; gap: 2px; line-height: 1.2; }
-.pp-badge-short small { font-size: 11px; font-weight: 600; opacity: .85; }
+.pp-badge-short small { font-size: 13px; font-weight: 600; opacity: .85; }
 .pp-hdr .pp-badge-short small { opacity: 1; }   /* header phase 1: no badge box now, so the faded word fell under 4.5:1 on the page */
 @media (max-width: 900px) { .pp-badge-short { display: inline-flex; } }
 
@@ -848,7 +864,7 @@ html.dark [aria-invalid="true"] { border-color: #fb7185 !important; }
 .pp-foot-legal a:hover, .pp-foot-legal button:hover { color: var(--fk-hi); text-decoration: underline; text-underline-offset: 4px; }
 .pp-legal-line a { color: var(--accent); font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
 
-.pp-legal-box { position: relative; width: 100%; max-width: 720px; max-height: calc(100vh - 32px); display: flex; flex-direction: column; gap: 14px;
+.pp-legal-box { position: relative; width: 100%; max-width: 720px; max-height: calc(100vh - 32px); max-height: calc(100dvh - 32px); display: flex; flex-direction: column; gap: 14px;
   margin: auto; padding: 24px 20px; border-radius: 28px; background: var(--surface); color: var(--ink); border: 1px solid var(--edge); box-shadow: 0 30px 60px -20px var(--shadow); }
 .pp-legal-box h3 { font-size: 20px; font-weight: 800; margin: 0; padding-inline-end: 48px; }
 .pp-legal-close { position: absolute; inset-inline-end: 18px; top: 18px; width: 44px; height: 44px; border-radius: 50%; border: 0; background: var(--blue2); color: var(--ink); font: inherit; cursor: pointer; }
@@ -895,12 +911,13 @@ html.dark [aria-invalid="true"] { border-color: #fb7185 !important; }
 .pp-price-table tbody th { font-weight: 600; color: var(--ink); }
 .pp-price-table td { white-space: nowrap; font-weight: 700; color: var(--ink); }
 .pp-price-table td:last-child { text-align: end; }
+@media (min-width: 700px) { .pp-price-table { table-layout: fixed; } .pp-price-table :is(thead th, tbody td):nth-child(n+2) { width: 24%; } }   /* wide card: the number columns keep a fixed width and sit near the job names */
 .pp-packs { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; }
 .pp-pack { display: flex; flex-direction: column; gap: 4px; padding: 14px; border-radius: 20px; border: 0; background: var(--raised); transition: translate .15s; }
 .pp-pack b { font-size: 15px; color: var(--ink); }
 .pp-price { font-size: 20px; font-weight: 900; color: var(--ink); line-height: 1.5; overflow-wrap: anywhere; }
 .pp-price small { font-size: 13px; font-weight: 600; color: var(--soft); }
-.pp-off { align-self: flex-start; font-size: 12px; font-weight: 700; padding: 2px 10px; border-radius: 999px; background: var(--green); color: var(--green-ink); }
+.pp-off { align-self: flex-start; font-size: 13px; font-weight: 700; padding: 2px 10px; border-radius: 999px; background: var(--green); color: var(--green-ink); }
 .pp-off-none { background: transparent; color: var(--soft); padding-inline: 0; }
 .pp-calc-label { font-size: 15px; font-weight: 700; color: var(--ink); }
 .pp-calc { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
@@ -912,8 +929,9 @@ html.dark .pp-calc output[data-state="error"] { color: #FDA29B; }
 @media (min-width: 768px) { .pp-plans { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 .pp-plan { display: flex; flex-direction: column; gap: 8px; padding: 24px; border-radius: 24px; border: 1px solid var(--edge); background: var(--surface); min-width: 0; transition: translate .15s; }
 .pp-fine a[href^="tel:"] { display: inline-block; min-height: 44px; line-height: 44px; }   /* the call link under the plans: 44 px target */
-.pp-plan.is-featured { border: 2px solid var(--accent); padding: 23px; }   /* 2 px border: keep the box the same size */
+.pp-plan.is-featured { border: 2px solid var(--accent); padding: 23px; background: var(--peach); }   /* 2 px border: keep the box the same size */
 .pp-plan-name { font-size: 17px; font-weight: 800; color: var(--accent); }
+.pp-plan.is-featured .pp-plan-name { color: var(--peach-ink); }   /* accent on peach is 4.36:1 */
 .pp-plan ul { margin: 6px 0 0; padding-inline-start: 18px; list-style: disc; display: flex; flex-direction: column; gap: 6px; font-size: 14px; line-height: 1.8; color: var(--muted); }
 @media (hover: hover) and (pointer: fine) { .pp-plan:hover, .pp-pack:hover { translate: 0 -4px; } }
 @media (prefers-reduced-motion: reduce) { .pp-plan, .pp-pack { transition: none; } }
@@ -1178,10 +1196,12 @@ html:not(.dark) .pp-foot { --fk-hi: var(--peach-ink); }   /* footer headings sit
 /* AI drawer B */
 /* V3 tokens only. Header: tile + one-line title + ⋯ + ✕. Empty chat: welcome, chips, remote button. Short screens: one scrolling column. */
 .pp-aidr { position: fixed; inset-block: 0; z-index: 50; width: 100%; max-width: 448px; height: 100vh; height: 100dvh; flex-direction: column;
-  background: var(--surface); color: var(--ink); font-size: 16px; transition: transform .22s ease-out; box-shadow: 0 0 48px -12px var(--shadow); }
+  background: var(--surface); color: var(--ink); font-size: 16px; transition: transform 300ms cubic-bezier(0.32, 0.72, 0, 1); box-shadow: 0 0 48px -12px var(--shadow); }
 .pp-aidr:not(.hidden) { display: flex; }
 .pp-ai-scrim:not(.hidden) { position: fixed; inset: 0; z-index: 49; background: rgba(11,20,36,.55); animation: pp-ai-fade .2s both; }
 @keyframes pp-ai-fade { from { opacity: 0; } }
+.pp-ai-scrim.pp-ai-scrim-out { animation: pp-ai-fade-out .2s var(--ease-out) both; }
+@keyframes pp-ai-fade-out { to { opacity: 0; } }
 @media (max-width: 448px) { .pp-ai-scrim { display: none !important; } }   /* the drawer is the whole screen: nothing to dim */
 .pp-aid-head { position: relative; z-index: 3; flex: none; display: flex; align-items: center; gap: 6px; padding: 8px 10px; border-bottom: 1px solid var(--edge); background: var(--surface); }
 .pp-ai-tile { flex: 0 0 32px; width: 32px; height: 32px; border-radius: 10px; background: var(--orange); color: var(--orange-ink); display: grid; place-items: center; font-size: 16px; line-height: 1; margin-inline-end: 2px; }
@@ -1231,7 +1251,7 @@ html.pp-drawer-open #toastBox { bottom: calc(112px + env(safe-area-inset-bottom,
 @media (min-width: 1261px) { html:not([lang="en"]) .pp-hdr .pp-hdr-bar { gap: 8px; } }
 /* the page footer leaves room for the floating launcher (from 1420 px), so it never covers the copyright line */
 @media (min-width: 1420px) { .pp-foot-bottom { padding-bottom: 96px; } }
-@media (prefers-reduced-motion: reduce) { .pp-ai-scrim:not(.hidden) { animation: none; } .pp-aidr.pp-aidr { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .pp-ai-scrim:not(.hidden), .pp-ai-scrim.pp-ai-scrim-out { animation: none; } .pp-aidr.pp-aidr { transition: none; } }
 @media (forced-colors: active) {
   .pp-ai-hbtn, .pp-ai-opt, .pp-ai-mi, .pp-ai-menu, .pp-ai-input, .pp-ai-send, .pp-aidr .pp-ai-remote, .pp-ai-chips .pp-chip, .pp-ai-bub, .pp-ai-tile, .pp-ai-me, .pp-ai-act { border: 1px solid CanvasText; }
   .pp-ai-opt[aria-checked="true"] { background: Highlight; color: HighlightText; border-color: Highlight; }
@@ -1250,3 +1270,6 @@ html.pp-drawer-open #toastBox { bottom: calc(112px + env(safe-area-inset-bottom,
 .pp-ai-bub[dir="ltr"] [data-arrow] { transform: scaleX(-1); }
 .pp-ai-skipbtn { border-color: var(--line); }   /* Task 1's skip button keeps its light outline (it was border-brand-blue/40, which the production bundle lacks) */
 /* end AI drawer B */
+@media (prefers-reduced-motion: reduce) {
+  .modal-glass-blur:not(.hidden) > div, .pp-menu:not([hidden]):not(.hidden) { animation-name: pp-ai-fade; animation-duration: 120ms; }
+}

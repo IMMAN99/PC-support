@@ -254,6 +254,7 @@
       } catch (e) {}
     }
 
+    let toastTimer = 0;
     function showToast(msg) {
       playHapticSound('click');
       const toast = document.getElementById("toastBox");
@@ -263,7 +264,8 @@
       // #toastBox is in <main>, which is inert under an open window or the drawer: the top layer's own status line says it too
       const said = layerTop()?.querySelector('[data-layer-status]');
       if (said) said.textContent = msg;
-      setTimeout(() => {
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
         toast.classList.add("opacity-0", "pointer-events-none");
         if (said && said.textContent === msg) said.textContent = '';
       }, 3200);
@@ -300,7 +302,7 @@
       if (parts.length % 2 === 0) { const last = parts.pop(); parts.push(parts.pop() + '`' + last); }   // an unpaired ` stays text
       return parts.map((p, i) => i % 2 ? `<code dir="ltr" class="pp-md-code">${mdEscape(p)}</code>` : mdEscape(p)
         .replace(/\*\*(.+?)\*\*/g, '<strong class="font-bold text-brand-dark dark:text-white">$1</strong>')
-        .replace(/https:\/\/(?:(?!&lt;|&gt;|&quot;|&#39;)[^\s«»()\[\]])+/g, u => {
+        .replace(/https:\/\/(?:(?!&lt;|&gt;|&quot;|&#39;)[^\s«»()\[\]<>])+/g, u => {
           const [, url, tail] = u.match(/^(.*?)([.,،؛:!?؟]*)$/);
           return `<a href="${url}" target="_blank" rel="noopener noreferrer" dir="ltr" class="pp-md-a">${url}</a>${tail}`;
         })).join('');
@@ -1172,7 +1174,7 @@
       const reportCard = document.getElementById("diagReportCard");
       if (reportCard) {
         reportCard.classList.remove("hidden");
-        reportCard.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        reportCard.scrollIntoView({ behavior: ppReduced() ? 'auto' : 'smooth', block: 'nearest' });
       }
       // W2 4.1 point 3: an always-rendered live region outside the (until now hidden) card; cleared, then set a frame later,
       // so the first answer and repeats are announced once
@@ -1220,7 +1222,7 @@
      * Floating AI Assistant Chat Drawer with Multi-Turn Conversation
      */
 
-    let drawerTimer = null;   // the pending hide: a re-open within 230 ms cancels it
+    let drawerTimer = null;   // the pending hide: a re-open within 310 ms cancels it
     function toggleAiDrawer(forceOpen) {
       playHapticSound('click');
       const drawer = document.getElementById("aiChatDrawer");
@@ -1231,7 +1233,7 @@
       clearTimeout(drawerTimer);
       if (shouldOpen) {
         drawer.classList.remove("hidden");
-        scrim?.classList.remove("hidden");
+        scrim?.classList.remove("pp-ai-scrim-out", "hidden");
         layerOpen(drawer, document.activeElement);
         lockBodyScroll();
         void drawer.offsetWidth;   // laid out at its closed position first, so it slides in with no delay
@@ -1241,11 +1243,11 @@
       } else {
         toggleAiDrawerMenu(false);
         drawer.classList.add("pp-drawer-closed");
-        scrim?.classList.add("hidden");
+        scrim?.classList.add("pp-ai-scrim-out");   // fades with the slide; hidden in done()
         document.documentElement.classList.remove('pp-drawer-open');
         layerClose(drawer);
-        const done = () => { drawer.classList.add("hidden"); unlockBodyScroll(); };
-        if (ppReduced()) done(); else drawerTimer = setTimeout(done, 230);
+        const done = () => { drawer.classList.add("hidden"); scrim?.classList.add("hidden"); scrim?.classList.remove("pp-ai-scrim-out"); unlockBodyScroll(); };
+        if (ppReduced()) done(); else drawerTimer = setTimeout(done, 310);
       }
     }
 
@@ -4331,7 +4333,9 @@ other: { name: "کار دیگر", type: "توضیح تو" }
       const icon = btn.querySelector(".faq-icon");
       if (!answer) return;
       // W1-16: a toggle during the previous animation would let that animation's finish handler hide the answer again
-      if (answer._faqAnim) { answer._faqAnim.cancel(); answer._faqAnim = null; answer.style.overflow = ""; answer.style.height = ""; }
+      // measure first: cancel() snaps the box back to its resting height, so a re-toggle mid-motion continues from here
+      let from = null;
+      if (answer._faqAnim) { from = answer.getBoundingClientRect().height; answer._faqAnim.cancel(); answer._faqAnim = null; answer.style.overflow = ""; answer.style.height = ""; }
 
       const isOpen = btn.getAttribute("aria-expanded") === "true";
       const reduceMotion = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -4347,8 +4351,8 @@ other: { name: "کار دیگر", type: "توضیح تو" }
         answer.style.overflow = "hidden";
         const target = answer.scrollHeight;
         const anim = answer.animate(
-          [{ height: "0px" }, { height: target + "px" }],
-          { duration: 220, easing: "ease-out" }
+          [{ height: (from || 0) + "px" }, { height: target + "px" }],
+          { duration: 220, easing: "cubic-bezier(0.23, 1, 0.32, 1)" }
         );
         answer._faqAnim = anim;
         anim.onfinish = () => { answer._faqAnim = null; answer.style.overflow = ""; answer.style.height = ""; };
@@ -4358,10 +4362,10 @@ other: { name: "کار دیگر", type: "توضیح تو" }
           answer.classList.add("hidden"); setState(false); return;
         }
         answer.style.overflow = "hidden";
-        const current = answer.getBoundingClientRect().height;
+        const current = from === null ? answer.getBoundingClientRect().height : from;
         const anim = answer.animate(
           [{ height: current + "px" }, { height: "0px" }],
-          { duration: 180, easing: "ease-in" }
+          { duration: 180, easing: "cubic-bezier(0.23, 1, 0.32, 1)" }
         );
         answer._faqAnim = anim;
         anim.onfinish = () => {

@@ -40,6 +40,12 @@ describe("document checks (unit)", () => {
     assert.equal(detectType(jpg)?.mime, "image/jpeg");
     assert.throws(() => stripPngMetadata(Buffer.concat([PNG_1x1.subarray(0, 20)])));
   });
+  it("accepts JPEG fill bytes (0xFF padding before a marker) and still strips EXIF (audit C-14)", () => {
+    const padded = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xff]), jpegWithExif().subarray(2)]);
+    const jpg = stripJpegMetadata(padded);
+    assert.ok(!jpg.includes(Buffer.from("GPSDATA")));
+    assert.equal(detectType(jpg)?.mime, "image/jpeg");
+  });
 });
 
 describe("document upload and access", () => {
@@ -81,6 +87,19 @@ describe("document upload and access", () => {
     assert.equal(res.headers["x-content-type-options"], "nosniff");
     assert.ok(!(res.body as Buffer).includes(Buffer.from("GPSDATA")));
     assert.ok(await prisma.auditLog.findFirst({ where: { action: "document.viewed", target: row.id } }));
+  });
+
+  it("deleting a document marks the row first: if the update fails the file is still on disk (audit C-08)", async () => {
+    const agent = await draftAgent("d8@example.test");
+    const up = await upload(agent, "national_id", fixture("national-id-sample.png"), "id.png");
+    const row = await prisma.technicianDocument.findUniqueOrThrow({ where: { id: up.body.id } });
+    const delegate = prisma.technicianDocument as any, real = delegate.update;
+    delegate.update = () => { throw new Error("db down"); };
+    try {
+      assert.equal((await agent.delete(`/api/applications/me/documents/${row.id}`).set("Origin", ORIGIN)).status, 500);
+    } finally { delegate.update = real; }
+    assert.ok(existsSync(join(config.storageDir, row.storedName)));
+    assert.equal((await prisma.technicianDocument.findUniqueOrThrow({ where: { id: row.id } })).deletedAt, null);
   });
 
   it("applicants can't reach other applicants' documents or admin routes", async () => {

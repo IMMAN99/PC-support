@@ -12,6 +12,7 @@ export function stripJpegMetadata(buf: Buffer): Buffer {
   let i = 2;
   while (i < buf.length) {
     if (buf[i] !== 0xff) throw new Error("BAD_JPEG");
+    while (i + 2 < buf.length && buf[i + 1] === 0xff) i++; // fill bytes: any number of 0xFF may pad a marker
     const marker = buf[i + 1];
     if (marker === 0xda) { out.push(buf.subarray(i)); return Buffer.concat(out); } // start of scan: rest is image data
     if (marker === 0xd9) { out.push(buf.subarray(i, i + 2)); return Buffer.concat(out); }

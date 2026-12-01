@@ -71,9 +71,11 @@ export class AdminPeopleController {
   async removeAdmin(@Param("userId") userId: string, @Req() req: AdminReq) {
     const target = await prisma.user.findUnique({ where: { id: userId } });
     if (!target || target.role !== "admin" || target.banned) throw new NotFoundException();
-    const active = await prisma.user.count({ where: { role: "admin", OR: [{ banned: false }, { banned: null }] } });
-    if (active <= 1) throw new ConflictException("LAST_ADMIN");
     await prisma.$transaction(async (tx) => {
+      // One removal at a time, so two admins removing each other cannot both pass the count (audit C-09).
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext('admin_removal'))`;
+      const active = await tx.user.count({ where: { role: "admin", OR: [{ banned: false }, { banned: null }] } });
+      if (active <= 1) throw new ConflictException("LAST_ADMIN");
       await tx.user.update({ where: { id: userId }, data: { banned: true, banReason: "Admin rights removed" } });
       await releaseHeldWork(tx, userId, req.session.user.id, "removed", "admin"); // returns held requests to the queue, ends sessions
     });

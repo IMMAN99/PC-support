@@ -60,7 +60,7 @@ export function SignIn({ tab = "staff" }: { tab?: "customer" | "staff" }) {
             <input type="password" dir="ltr" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} /></label>
           <ErrorNote error={error} />
           <button className="btn-primary block" disabled={busy}>{busy ? "در حال ورود…" : "ورود"}</button>
-          <p className="small row" style={{ justifyContent: "space-between" }}>
+          <p className="small row between">
             <Link to="/forgot">رمزم را فراموش کرده‌ام</Link>
             <Link to="/signup">ثبت‌نام کارشناس</Link>
           </p>

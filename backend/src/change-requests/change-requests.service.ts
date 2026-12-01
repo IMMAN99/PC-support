@@ -121,7 +121,13 @@ export async function reject(adminId: string, id: string, reasonInput: unknown) 
 }
 
 export async function adminList() {
-  const rows = await prisma.changeRequest.findMany({ orderBy: { createdAt: "desc" }, include: { user: { select: { id: true, name: true, email: true } } } });
+  // C-18: every open request (the admin's work) plus the newest 200 decided ones.
+  const include = { user: { select: { id: true, name: true, email: true } } };
+  const [openRows, doneRows] = await Promise.all([
+    prisma.changeRequest.findMany({ where: { status: "open" }, orderBy: { createdAt: "desc" }, include }),
+    prisma.changeRequest.findMany({ where: { status: { not: "open" } }, orderBy: { createdAt: "desc" }, take: 200, include }),
+  ]);
+  const rows = [...openRows, ...doneRows];
   const open = (r: { status: string }) => (r.status === "open" ? 0 : 1);
   return rows.sort((a, b) => open(a) - open(b)).map(({ user, ...r }) => ({ ...toView(r), user }));
 }

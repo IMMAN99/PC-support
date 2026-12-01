@@ -239,7 +239,7 @@ function WorkProfileSection() {
           <p className="field"><strong>در چه کارهایی مهارت داری؟</strong></p>
           <div className="chips">{Object.entries(SKILLS).map(([k, v]) =>
             <label key={k} className="chip"><input type="checkbox" checked={f.skills.includes(k)} onChange={() => toggle("skills", k)} />{v}</label>)}</div>
-          <p className="field" style={{ marginTop: 14 }}><strong>با کدام برنامهٔ اتصال کار می‌کنی؟</strong></p>
+          <p className="field mt-14"><strong>با کدام برنامهٔ اتصال کار می‌کنی؟</strong></p>
           <div className="chips">{Object.entries(TOOLS).map(([k, v]) =>
             <label key={k} className="chip"><input type="checkbox" checked={f.tools.includes(k)} onChange={() => toggle("tools", k)} />{v}</label>)}</div>
           <label className="check"><input type="checkbox" checked={f.onSite} onChange={(e) => setF({ ...f, onSite: e.target.checked })} />

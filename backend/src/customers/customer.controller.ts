@@ -42,6 +42,9 @@ async function myRequest(userId: string, code: string) {
   return r;
 }
 
+/** Customer notes allowed on one request (audit C-02). */
+const MAX_NOTES = 50;
+
 async function profile(userId: string) {
   const [u, p, devices] = await Promise.all([
     prisma.user.findUniqueOrThrow({ where: { id: userId }, select: { name: true, phoneNumber: true } }),
@@ -140,6 +143,7 @@ export class CustomerController {
     const note = str(b, "body", 1, 1000, true)!;
     const r = await myRequest(s.user.id, code);
     if (!OPEN.includes(r.status)) throw new ConflictException("REQUEST_CLOSED");
+    if (await prisma.requestEvent.count({ where: { requestId: r.id, byCustomer: true } }) >= MAX_NOTES) throw new ConflictException("TOO_MANY_NOTES");
     await prisma.requestEvent.create({ data: { requestId: r.id, fromStatus: r.status, toStatus: r.status, byCustomer: true, actorId: s.user.id, note } });
     await writeAudit({ action: "customer.note_added", actorId: s.user.id, target: r.id, ip: req.ip ?? null });
     return {};

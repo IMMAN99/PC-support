@@ -84,6 +84,21 @@ describe("admin application search (S-2) and people picker", () => {
     assert.deepEqual((get.body as Item[]).map((i) => i.user.id).sort(), [a.id, b.id].sort());
   });
 
+  it("GET list: the work queue keeps the OLDEST rows over the cap, decided history keeps the newest (C-18)", async () => {
+    const { config } = await import("../src/config.js");
+    const saved = config.adminListLimit; config.adminListLimit = 2;
+    try {
+      const rows: { id: string }[] = [];
+      for (let i = 0; i < 4; i++) rows.push(await tech(`cap${i}@example.test`, `ظرفیت${i}`, `0912555003${i}`));
+      for (let i = 0; i < 4; i++) await prisma.technicianApplication.update({ where: { userId: rows[i].id }, data: { status: "submitted", submittedAt: new Date(Date.now() - (10 - i) * 60_000) } });
+      const queue = (await admin.get("/api/admin/applications?status=needs_action")).body as Item[];
+      assert.deepEqual(queue.map((i) => i.user.id), [rows[0].id, rows[1].id], "oldest two, oldest first");
+      for (let i = 0; i < 4; i++) await prisma.technicianApplication.update({ where: { userId: rows[i].id }, data: { status: "rejected", decidedAt: new Date() } });
+      const done = (await admin.get("/api/admin/applications?status=rejected")).body as Item[];
+      assert.deepEqual(done.map((i) => i.user.id), [rows[2].id, rows[3].id], "newest two");
+    } finally { config.adminListLimit = saved; }
+  });
+
   it("combines status with q, and returns newest first with total and mode", async () => {
     const a = await tech("old@example.test", "علی قدیمی", "09125550021");
     await prisma.technicianApplication.update({ where: { userId: a.id }, data: { createdAt: new Date(Date.now() - 3_600_000) } });

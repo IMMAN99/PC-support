@@ -13,6 +13,12 @@ describe("rate limiting", () => {
     await prisma.user.update({ where: { email: "rl@example.test" }, data: { username: "rl_user" } }); });
   after(async () => { await app.close(); });
 
+  it("/api/health is never throttled (monitoring polls it)", async () => {
+    const codes = new Set<number>();
+    for (let i = 0; i < 130; i++) codes.add((await request(app.getHttpServer()).get("/api/health")).status);
+    assert.deepEqual([...codes], [200]);
+  });
+
   it("repeated sign-in attempts are slowed down (429)", async () => {
     const codes: number[] = [];
     for (let i = 0; i < 6; i++) {

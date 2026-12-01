@@ -16,7 +16,7 @@ export class ApplicantController {
   async profile(@Session() s: UserSession, @Body() body: Partial<svc.ProfileInput>) { await svc.saveProfile(s.user.id, body); }
 
   @Post("documents")
-  @UseInterceptors(FileInterceptor("file", { limits: { fileSize: config.maxDocumentBytes, files: 1 } }))
+  @UseInterceptors(FileInterceptor("file", { limits: { fileSize: config.maxDocumentBytes, files: 1, fields: 5, parts: 6 } }))
   upload(@Session() s: UserSession, @Body("type") type: string, @UploadedFile() file?: Express.Multer.File) {
     return svc.addDocument(s.user.id, type, file);
   }

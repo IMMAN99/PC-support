@@ -1,5 +1,6 @@
 import { Module } from "@nestjs/common";
-import { ThrottlerModule } from "@nestjs/throttler";
+import { APP_GUARD } from "@nestjs/core";
+import { ThrottlerGuard, ThrottlerModule } from "@nestjs/throttler";
 import { AuthModule } from "@thallesp/nestjs-better-auth";
 import { auth } from "./auth/auth.js";
 import { config } from "./config.js";
@@ -27,9 +28,10 @@ import { SearchStatsController } from "./search/stats.controller.js";
   imports: [
     // AuthModule registers a global guard: every route needs a session unless marked @AllowAnonymous().
     AuthModule.forRoot({ auth }),
-    // Used per route (ThrottlerGuard on public endpoints such as technician sign-up).
-    ThrottlerModule.forRoot({ throttlers: [{ ttl: 60_000, limit: 60 }], skipIf: () => !config.authRateLimit }),
+    // Global default of 120 a minute per IP; @Throttle on a route overrides it (public endpoints), @SkipThrottle opts out.
+    ThrottlerModule.forRoot({ throttlers: [{ ttl: 60_000, limit: 120 }], skipIf: () => !config.authRateLimit }),
   ],
+  providers: [{ provide: APP_GUARD, useClass: ThrottlerGuard }],
   controllers: [
     HealthController, MeController, PoliciesController, SignUpController, ApplicantController, TechnicianDashboardController, TechnicianAccountController, TechnicianChangeRequestsController,
     PublicRequestsController, QueueController, RequestDetailController, PresenceController, CustomerController,

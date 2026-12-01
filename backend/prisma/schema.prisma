@@ -23,6 +23,8 @@ model AuditLog {
 
   @@index([createdAt])
   @@index([actorId])
+  @@index([action, target, createdAt])
+  @@index([target])
   @@map("audit_log")
 }
 
@@ -122,6 +124,7 @@ model DeclarationAcceptance {
   version    String
   acceptedAt DateTime @default(now())
 
+  @@unique([userId, key, version])
   @@index([userId])
   @@map("declaration_acceptance")
 }

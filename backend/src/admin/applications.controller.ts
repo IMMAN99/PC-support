@@ -4,7 +4,9 @@ import type { ApplicationStatus } from "../generated/prisma/enums.js";
 import { AdminOnly } from "../auth/admin-only.decorator.js";
 import { writeAudit } from "../audit/audit.js";
 import { streamStoredFile } from "../documents/serve.js";
+import { config } from "../config.js";
 import { prisma } from "../prisma.js";
+import { requireReason } from "../change-requests/change-requests.service.js";
 import { moveApplication } from "../applications/transitions.js";
 import { REQUESTABLE_ITEMS } from "../applications/rules.js";
 import { missingForSubmit } from "../applications/applicant.service.js";
@@ -18,20 +20,15 @@ const STATUSES: ApplicationStatus[] = ["contact_unverified", "draft", "submitted
 /** DES-01: «needs action» is a filter value of its own: submitted plus under review. */
 const NEEDS_ACTION = "needs_action";
 const NEEDS_ACTION_STATUSES = ["submitted", "under_review"] as const;
+const HISTORY_STATUSES: ApplicationStatus[] = ["approved", "rejected", "suspended", "revoked", "withdrawn"];
 const knownStatus = (s: unknown) => s === NEEDS_ACTION || STATUSES.includes(s as ApplicationStatus);
-
-function reasonOf(body: { reason?: unknown }) {
-  const r = typeof body.reason === "string" ? body.reason.trim() : "";
-  if (r.length < 3 || r.length > 1000) throw new BadRequestException("REASON_REQUIRED");
-  return r;
-}
 
 /** The list row shared by GET and the search: the applicant's name, email and senior flag are added to the application. */
 async function withApplicants<A extends { id: string; userId: string; status: string; submittedAt: Date | null; createdAt: Date }>(apps: A[]) {
   const users = await prisma.user.findMany({ where: { id: { in: apps.map((a) => a.userId) } },
     select: { id: true, name: true, email: true, isSenior: true } });
-  return apps.map((a) => ({ id: a.id, status: a.status, submittedAt: a.submittedAt, createdAt: a.createdAt,
-    user: users.find((u) => u.id === a.userId) }));
+  const byId = new Map(users.map((u) => [u.id, u]));
+  return apps.map((a) => ({ id: a.id, status: a.status, submittedAt: a.submittedAt, createdAt: a.createdAt, user: byId.get(a.userId) }));
 }
 
 @Controller("admin")
@@ -40,11 +37,15 @@ export class AdminApplicationsController {
   @Get("applications")
   async list(@Query("status") status?: string) {
     if (status && !knownStatus(status)) throw new BadRequestException("UNKNOWN_STATUS");
+    const where = status === NEEDS_ACTION ? { status: { in: [...NEEDS_ACTION_STATUSES] } } : status ? { status: status as ApplicationStatus } : {};
+    // C-18: the work queue (and the unfiltered list) keeps the OLDEST rows over the cap so nothing waits unseen; decided history keeps the newest.
+    const history = !!status && (HISTORY_STATUSES as string[]).includes(status);
     const apps = await prisma.technicianApplication.findMany({
-      where: status === NEEDS_ACTION ? { status: { in: [...NEEDS_ACTION_STATUSES] } } : status ? { status: status as ApplicationStatus } : {},
-      orderBy: [{ submittedAt: "asc" }, { createdAt: "asc" }],
+      where,
+      orderBy: history ? [{ submittedAt: { sort: "desc", nulls: "first" } }, { createdAt: "desc" }] : [{ submittedAt: "asc" }, { createdAt: "asc" }],
+      take: config.adminListLimit, // older history is reachable through the search
     });
-    return withApplicants(apps);
+    return withApplicants(history ? apps.reverse() : apps);
   }
 
   /** S-2 (spec Part S): same rows as `list` (every application, joined to its user); the query travels in the body and is never logged. */
@@ -109,7 +110,7 @@ export class AdminApplicationsController {
   @Post("applications/:id/reject")
   @HttpCode(200)
   reject(@Param("id", ParseUUIDPipe) id: string, @Body() body: { reason?: unknown }, @Req() req: AdminReq) {
-    return moveApplication(id, "rejected", { kind: "admin", id: req.session.user.id }, { reason: reasonOf(body) });
+    return moveApplication(id, "rejected", { kind: "admin", id: req.session.user.id }, { reason: requireReason(body?.reason) });
   }
 
   @Post("applications/:id/request-info")
@@ -126,7 +127,7 @@ export class AdminApplicationsController {
   @Post("applications/:id/suspend")
   @HttpCode(200)
   suspend(@Param("id", ParseUUIDPipe) id: string, @Body() body: { reason?: unknown }, @Req() req: AdminReq) {
-    return moveApplication(id, "suspended", { kind: "admin", id: req.session.user.id }, { reason: reasonOf(body) });
+    return moveApplication(id, "suspended", { kind: "admin", id: req.session.user.id }, { reason: requireReason(body?.reason) });
   }
 
   @Post("applications/:id/reinstate")
@@ -138,7 +139,7 @@ export class AdminApplicationsController {
   @Post("applications/:id/revoke")
   @HttpCode(200)
   revoke(@Param("id", ParseUUIDPipe) id: string, @Body() body: { reason?: unknown }, @Req() req: AdminReq) {
-    return moveApplication(id, "revoked", { kind: "admin", id: req.session.user.id }, { reason: reasonOf(body) });
+    return moveApplication(id, "revoked", { kind: "admin", id: req.session.user.id }, { reason: requireReason(body?.reason) });
   }
 
   /** Interview record (L1+): what the admin observed; it does not verify identity against official records. */

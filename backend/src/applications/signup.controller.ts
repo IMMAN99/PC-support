@@ -1,5 +1,5 @@
-import { BadRequestException, Body, ConflictException, Controller, HttpCode, Post, Req, UseGuards } from "@nestjs/common";
-import { Throttle, ThrottlerGuard } from "@nestjs/throttler";
+import { BadRequestException, Body, ConflictException, Controller, HttpCode, Post, Req } from "@nestjs/common";
+import { Throttle } from "@nestjs/throttler";
 import { AllowAnonymous } from "@thallesp/nestjs-better-auth";
 import type { Request } from "express";
 import { auth } from "../auth/auth.js";
@@ -17,7 +17,6 @@ export class SignUpController {
   @Post("sign-up")
   @HttpCode(201)
   @AllowAnonymous()
-  @UseGuards(ThrottlerGuard)
   @Throttle({ default: { limit: 5, ttl: 60_000 } })
   async signUp(@Body() body: SignUpBody, @Req() req: Request) {
     const name = typeof body.name === "string" ? body.name.trim() : "";
@@ -42,13 +41,19 @@ export class SignUpController {
       if (/EXIST/i.test(code)) throw new ConflictException("EMAIL_IN_USE");
       throw e;
     }
-    await prisma.$transaction([
-      prisma.technicianApplication.create({ data: { userId } }),
-      prisma.declarationAcceptance.createMany({ data: [
-        { userId, key: "terms", version: POLICIES.terms.version },
-        { userId, key: "privacy", version: POLICIES.privacy.version },
-      ] }),
-    ]);
+    try {
+      await prisma.$transaction([
+        prisma.technicianApplication.create({ data: { userId } }),
+        prisma.declarationAcceptance.createMany({ data: [
+          { userId, key: "terms", version: POLICIES.terms.version },
+          { userId, key: "privacy", version: POLICIES.privacy.version },
+        ], skipDuplicates: true }),
+      ]);
+    } catch (e) {
+      // No half-made account: otherwise the email stays taken with no application behind it (audit C-07).
+      await prisma.user.delete({ where: { id: userId } }).catch(() => undefined);
+      throw e;
+    }
     await writeAudit({ action: "technician.signed_up", actorId: userId, target: userId, ip: req.ip ?? null });
     return { ok: true };
   }
