@@ -115,6 +115,17 @@ describe("document upload and access", () => {
     assert.equal((await prisma.technicianDocument.findUniqueOrThrow({ where: { id: row.id } })).deletedAt, null);
   });
 
+  it("a failed row insert removes the file that was just written (audit F-06)", async () => {
+    const agent = await draftAgent("d-ins@example.test");
+    const before = readdirSync(config.storageDir).sort();
+    const delegate = prisma.technicianDocument as any, real = delegate.create;
+    delegate.create = () => { throw new Error("db down"); };
+    try {
+      assert.equal((await upload(agent, "national_id", fixture("national-id-sample.png"), "id.png")).status, 500);
+    } finally { delegate.create = real; }
+    assert.deepEqual(readdirSync(config.storageDir).sort(), before);
+  });
+
   it("applicants can't reach other applicants' documents or admin routes", async () => {
     const a = await draftAgent("d3@example.test");
     const b = await draftAgent("d4@example.test");

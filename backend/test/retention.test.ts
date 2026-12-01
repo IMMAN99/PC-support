@@ -3,12 +3,12 @@ import { after, before, beforeEach, describe, it } from "node:test";
 import assert from "node:assert/strict";
 import type { INestApplication } from "@nestjs/common";
 import { adminWithTotp, createAdmin, customerAgent, lastOutbox, makeApp, nextMobile, ORIGIN, PASSWORD, prisma, resetAll, signUpTechnician, verifyContact, type Agent } from "./helpers.js";
-import { existsSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, symlinkSync, utimesSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { config } from "../src/config.js";
 import { claim } from "../src/requests/moves.js";
 import { OPEN } from "../src/requests/rules.js";
-import { eraseAbandonedApplications, eraseInactiveCustomers, eraseOldAuditIps, eraseOldRequests, pruneExpiredAuth, runRetention } from "../src/retention/retention.js";
+import { eraseAbandonedApplications, eraseInactiveCustomers, eraseOldAuditIps, eraseOldRequests, pruneExpiredAuth, runRetention, sweepOrphanFiles } from "../src/retention/retention.js";
 
 const DAY = 86_400_000;
 const NO_CONTACT = (details: unknown) => {
@@ -366,5 +366,56 @@ describe("retention: abandoned applications, deleted customers' open requests, e
     assert.equal(await prisma.session.count({ where: { userId: c.userId } }), 0);
     assert.equal(await prisma.session.count({ where: { userId: live.userId } }), liveBefore);
     assert.deepEqual((await prisma.verification.findMany({ where: { id: { in: ["v-old", "v-new"] } } })).map((v) => v.id), ["v-new"]);
+  });
+
+  describe("stored files without a live row (audit F-06)", () => {
+    const put = (name: string, hoursOld: number) => {
+      const f = join(config.storageDir, name);
+      writeFileSync(f, "x");
+      const t = new Date(Date.now() - hoursOld * 3_600_000);
+      utimesSync(f, t, t);
+      return f;
+    };
+    it("sweep_removes_old_orphans_keeps_live_and_young_files", async () => {
+      const live = await applicant("approved", 1);
+      utimesSync(join(config.storageDir, live.storedName), new Date(Date.now() - 48 * 3_600_000), new Date(Date.now() - 48 * 3_600_000));
+      const crName = `sw-cr-${live.user.id}.bin`;
+      put(crName, 48);
+      await prisma.changeRequest.create({ data: { userId: live.user.id, subject: "id_selfie", note: "x", storedName: crName } });
+      const orphan = put(`sw-orphan-${seq}.bin`, 48);
+      const young = put(`sw-young-${seq}.bin`, 1);
+      const deletedRow = await applicant("draft", 1);
+      await prisma.technicianDocument.update({ where: { id: deletedRow.doc.id }, data: { deletedAt: new Date() } });
+      utimesSync(join(config.storageDir, deletedRow.storedName), new Date(Date.now() - 48 * 3_600_000), new Date(Date.now() - 48 * 3_600_000));
+      assert.equal(await sweepOrphanFiles(), 2);
+      assert.equal(existsSync(orphan), false);
+      assert.equal(existsSync(join(config.storageDir, deletedRow.storedName)), false);
+      assert.ok(existsSync(young));
+      assert.ok(existsSync(join(config.storageDir, live.storedName)));
+      assert.ok(existsSync(join(config.storageDir, crName)));
+    });
+    it("sweep_never_follows_symlinks_or_enters_folders", async () => {
+      const outside = join(config.storageDir, "..", `outside-${seq}.txt`);
+      writeFileSync(outside, "keep");
+      const link = join(config.storageDir, `sw-link-${seq}.bin`);
+      symlinkSync(outside, link);
+      const dir = join(config.storageDir, `sw-dir-${seq}`);
+      mkdirSync(dir);
+      writeFileSync(join(dir, "inner.bin"), "x");
+      utimesSync(join(dir, "inner.bin"), new Date(0), new Date(0));
+      await sweepOrphanFiles();
+      assert.ok(existsSync(outside));
+      assert.ok(existsSync(join(dir, "inner.bin")));
+    });
+    it("retention_keeps_going_when_one_file_cannot_be_removed", async () => {
+      const a = await applicant("draft", 1);
+      await prisma.technicianApplication.update({ where: { userId: a.user.id }, data: { status: "rejected", decidedAt: ago(100) } });
+      const stuck = `sw-stuck-${seq}`;
+      mkdirSync(join(config.storageDir, stuck)); // unlink on a folder fails
+      await prisma.technicianDocument.create({ data: { userId: a.user.id, type: "certificate", storedName: stuck, originalName: "b.png", mimeType: "image/png", size: 1, createdAt: ago(100) } });
+      await runRetention(); // must not throw
+      assert.equal(existsSync(join(config.storageDir, a.storedName)), false, "the other document is still removed");
+      assert.equal(await prisma.technicianDocument.count({ where: { userId: a.user.id, deletedAt: null } }), 0);
+    });
   });
 });

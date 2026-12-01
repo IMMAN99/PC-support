@@ -1,3 +1,5 @@
+import { lstat, readdir, unlink } from "node:fs/promises";
+import { join } from "node:path";
 import { config } from "../config.js";
 import { prisma } from "../prisma.js";
 import { writeAudit } from "../audit/audit.js";
@@ -33,7 +35,8 @@ async function deleteApplicantFiles(userId: string, status: string, now: Date): 
   const docs = await prisma.technicianDocument.findMany({ where: { userId, deletedAt: null } });
   for (const doc of docs) {
     await prisma.technicianDocument.update({ where: { id: doc.id }, data: { deletedAt: now } });
-    await removeStoredFile(doc.storedName);
+    // The row is already marked; a file that cannot be removed now is picked up by sweepOrphanFiles (audit F-06).
+    await removeStoredFile(doc.storedName).catch((e) => console.error(`Retention: file of document ${doc.id} not removed:`, e instanceof Error ? e.message : "error"));
     await writeAudit({ action: "document.deleted", actorId: null, target: doc.id, details: { type: doc.type, by: "retention", status } });
     deleted++;
   }
@@ -42,7 +45,7 @@ async function deleteApplicantFiles(userId: string, status: string, now: Date): 
     const { count } = await prisma.changeRequest.updateMany({ where: { id: cr.id, status: "open" },
       data: { status: "withdrawn", reason: "retention", decidedAt: now, storedName: null } });
     if (count !== 1) continue;
-    if (cr.storedName) await removeStoredFile(cr.storedName);
+    if (cr.storedName) await removeStoredFile(cr.storedName).catch((e) => console.error(`Retention: file of change request ${cr.id} not removed:`, e instanceof Error ? e.message : "error"));
     await writeAudit({ action: "change_request.withdrawn", actorId: null, target: cr.id, details: { subject: cr.subject, by: "retention" } });
   }
   return deleted;
@@ -144,4 +147,30 @@ export async function eraseInactiveCustomers(now = new Date(), afterLookup?: () 
 export async function eraseOldAuditIps(now = new Date()): Promise<number> {
   const before = new Date(now.getTime() - config.auditIpRetentionDays * 86_400_000);
   return prisma.$executeRaw`UPDATE "audit_log" SET ip = NULL WHERE ip IS NOT NULL AND "createdAt" <= ${before}`;
+}
+
+/**
+ * Stored files that no live row points to (insert failed, or a removal failed earlier) are deleted when older than 24 h.
+ * Only plain files directly inside the storage folder; symlinks and folders are left alone (audit F-06).
+ */
+export async function sweepOrphanFiles(now = new Date()): Promise<number> {
+  const live = new Set([
+    ...(await prisma.technicianDocument.findMany({ where: { deletedAt: null }, select: { storedName: true } })).map((d) => d.storedName),
+    ...(await prisma.changeRequest.findMany({ where: { storedName: { not: null } }, select: { storedName: true } })).map((c) => c.storedName as string),
+  ]);
+  let entries;
+  try { entries = await readdir(config.storageDir, { withFileTypes: true }); } catch (e) {
+    if ((e as NodeJS.ErrnoException).code === "ENOENT") return 0;
+    throw e;
+  }
+  let removed = 0;
+  for (const e of entries) {
+    if (!e.isFile() || live.has(e.name)) continue; // isFile() is false for symlinks
+    const path = join(config.storageDir, e.name);
+    const st = await lstat(path).catch(() => null);
+    if (!st?.isFile() || now.getTime() - st.mtimeMs < 86_400_000) continue;
+    await unlink(path).then(() => removed++, () => undefined);
+  }
+  if (removed) console.log(`Retention: ${removed} stored file(s) without a row removed.`);
+  return removed;
 }

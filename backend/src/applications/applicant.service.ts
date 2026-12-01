@@ -126,9 +126,15 @@ export async function addDocument(userId: string, type: string, file: { buffer: 
   const count = await prisma.technicianDocument.count({ where: { userId, deletedAt: null } });
   if (count >= config.maxDocumentsPerApplicant) throw new ConflictException("TOO_MANY_FILES");
   const stored = await storeUploadedFile(file);
-  const doc = await prisma.technicianDocument.create({
-    data: { userId, type: type as DocumentType, storedName: stored.storedName, originalName: stored.originalName, mimeType: stored.mimeType, size: stored.size },
-  });
+  let doc;
+  try {
+    doc = await prisma.technicianDocument.create({
+      data: { userId, type: type as DocumentType, storedName: stored.storedName, originalName: stored.originalName, mimeType: stored.mimeType, size: stored.size },
+    });
+  } catch (e) {
+    await removeStoredFile(stored.storedName); // no row, no file (audit F-06)
+    throw e;
+  }
   await writeAudit({ action: "document.uploaded", actorId: userId, target: doc.id, details: { type } });
   return { id: doc.id, type: doc.type, originalName: stored.originalName, mimeType: stored.mimeType, size: doc.size, createdAt: doc.createdAt };
 }
