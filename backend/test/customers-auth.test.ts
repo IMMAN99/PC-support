@@ -141,4 +141,51 @@ describe("customer sign-in by SMS code", () => {
       .send({ phoneNumber: nextMobile(), password: "correct-horse-battery-staple" });
     assert.equal(res.status, 403);
   });
+  describe("the code itself (audit F-24)", () => {
+    const wrongOf = (code: string) => (code === "000000" ? "111111" : "000000");
+    const codeFor = async (phone: string) => { assert.equal((await sendOtp(request(app.getHttpServer()), phone)).status, 200); return (await lastOutbox(phone, "sms")).body; };
+
+    it("5 wrong tries spend the code: the right code then fails too", async () => {
+      const phone = nextMobile(), code = await codeFor(phone), http = request(app.getHttpServer());
+      for (let i = 0; i < 5; i++) assert.equal((await verify(http, { phoneNumber: phone, code: wrongOf(code) })).status, 400, `try ${i + 1}`);
+      const late = await verify(http, { phoneNumber: phone, code });
+      assert.equal(late.status, 403, JSON.stringify(late.body));
+      assert.equal(late.body.code, "TOO_MANY_ATTEMPTS");
+      assert.equal(late.headers["set-cookie"], undefined);
+      assert.equal(await prisma.user.count({ where: { phoneNumber: phone } }), 0);
+    });
+
+    it("4 wrong tries do not lock; the right code still works", async () => {
+      const phone = nextMobile(), code = await codeFor(phone), http = request(app.getHttpServer());
+      for (let i = 0; i < 4; i++) await verify(http, { phoneNumber: phone, code: wrongOf(code) });
+      assert.equal((await verify(http, { phoneNumber: phone, code })).status, 200);
+    });
+
+    it("the code expires after 300 seconds", async () => {
+      const phone = nextMobile(), code = await codeFor(phone), http = request(app.getHttpServer());
+      const row = await prisma.verification.findFirstOrThrow({ where: { identifier: phone }, orderBy: { createdAt: "desc" } });
+      assert.ok(Math.abs(row.expiresAt.getTime() - row.createdAt.getTime() - 300_000) < 5_000, "stored expiry is 300 s");
+      await prisma.verification.update({ where: { id: row.id }, data: { expiresAt: new Date(Date.now() - 1000) } }); // the clock passes 300 s
+      const res = await verify(http, { phoneNumber: phone, code });
+      assert.equal(res.status, 400, JSON.stringify(res.body));
+      assert.equal(res.body.code, "OTP_EXPIRED");
+      assert.equal(res.headers["set-cookie"], undefined);
+    });
+
+    it("a code works once", async () => {
+      const phone = nextMobile(), code = await codeFor(phone);
+      assert.equal((await verify(request(app.getHttpServer()), { phoneNumber: phone, code })).status, 200);
+      const again = await verify(request(app.getHttpServer()), { phoneNumber: phone, code });
+      assert.equal(again.status, 400, JSON.stringify(again.body));
+      assert.equal(again.headers["set-cookie"], undefined);
+    });
+
+    it("a new code replaces the old one", async () => {
+      const phone = nextMobile(), http = request(app.getHttpServer());
+      let first = await codeFor(phone), second = await codeFor(phone);
+      while (first === second) { second = await codeFor(phone); } // 1 in a million: ask again for a different one
+      assert.equal((await verify(http, { phoneNumber: phone, code: first })).status, 400);
+      assert.equal((await verify(http, { phoneNumber: phone, code: second })).status, 200);
+    });
+  });
 });
