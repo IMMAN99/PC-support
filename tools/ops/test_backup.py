@@ -12,12 +12,15 @@ class BackupScript(unittest.TestCase):
         bin_ = self.tmp / "bin"; bin_.mkdir()
         (bin_ / "sudo").write_text('#!/bin/sh\nshift 2\nexec "$@"\n')        # drops "-u postgres"
         (bin_ / "pg_dump").write_text("#!/bin/sh\necho dump\n")
+        # age stub: `age -r RECIPIENT -o OUT IN` writes a marker plus the recipient instead of the content
+        (bin_ / "age").write_text('#!/bin/sh\nr=$2; out=$4\nprintf "AGE-ENCRYPTED for %s\\n" "$r" > "$out"\n')
         for f in bin_.iterdir(): f.chmod(0o755)
         self.dest = self.tmp / "backups"; self.dest.mkdir()
         docs = self.tmp / "storage" / "private"; docs.mkdir(parents=True); (docs / "a.jpg").write_text("x")
         self.env = {**os.environ, "PATH": f"{bin_}:{os.environ['PATH']}", "POSHTIBAN_BACKUP_DIR": str(self.dest),
                     "POSHTIBAN_DOCS": str(docs)}
-        self.env.pop("POSHTIBAN_OFFSITE", None); self.env.pop("POSHTIBAN_KEEP_DAYS", None)
+        for k in ("POSHTIBAN_OFFSITE", "POSHTIBAN_KEEP_DAYS", "POSHTIBAN_BACKUP_AGE_RECIPIENT"): self.env.pop(k, None)
+        self.recipient = {"POSHTIBAN_BACKUP_AGE_RECIPIENT": "age1testrecipient"}
 
     def run_script(self, **extra):
         return subprocess.run(["bash", str(SCRIPT)], env={**self.env, **extra}, capture_output=True, text=True)
@@ -43,12 +46,23 @@ class BackupScript(unittest.TestCase):
         base = self.tmp / "offsite"; base.mkdir(); off = base / "poshtiban-backups"; off.mkdir()
         keep = base / "authorized_keys"; keep.write_text("k")          # anything beside the subfolder is never touched
         self.old_file(self.dest); self.old_file(off)
-        r = self.run_script(POSHTIBAN_OFFSITE=str(base))
+        r = self.run_script(POSHTIBAN_OFFSITE=str(base), **self.recipient)
         self.assertEqual(r.returncode, 0, r.stderr)
-        self.assertEqual(sorted(p.name for p in off.iterdir()), sorted(p.name for p in self.dest.iterdir()))
-        self.assertNotIn("db-old.dump", [p.name for p in off.iterdir()])
-        self.assertEqual(len(list(off.iterdir())), 2)
+        names = sorted(p.name for p in off.iterdir())
+        self.assertEqual(len(names), 2)
+        self.assertTrue(all(n.endswith(".age") for n in names), names)   # only encrypted copies leave the server
+        self.assertNotIn("db-old.dump", names)
+        self.assertNotIn("db-old.dump.age", names)
+        for p in off.iterdir(): self.assertIn("AGE-ENCRYPTED for age1testrecipient", p.read_text())
         self.assertTrue(keep.exists())
+
+    def test_offsite_without_recipient_sends_nothing(self):
+        base = self.tmp / "offsite"; base.mkdir()
+        r = self.run_script(POSHTIBAN_OFFSITE=str(base))
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn("POSHTIBAN_BACKUP_AGE_RECIPIENT", r.stderr)
+        self.assertEqual(list(base.iterdir()), [])                       # nothing mirrored, no plaintext
+        self.assertEqual(sorted(p.name.split("-")[0] for p in self.dest.iterdir()), ["db", "docs"])   # local backup completed
 
     def test_keep_days_octal_looking(self):
         r = self.run_script(POSHTIBAN_KEEP_DAYS="015")
@@ -67,15 +81,15 @@ class BackupScript(unittest.TestCase):
         base = self.tmp / "offsite"; off = base / "poshtiban-backups"; off.mkdir(parents=True)
         self.old_file(self.dest); self.old_file(off)
         (self.tmp / "bin" / "pg_dump").write_text("#!/bin/sh\nexit 1\n")
-        r = self.run_script(POSHTIBAN_OFFSITE=str(base))
+        r = self.run_script(POSHTIBAN_OFFSITE=str(base), **self.recipient)
         self.assertNotEqual(r.returncode, 0)
-        self.assertEqual(list(self.dest.iterdir()), [])          # old copy pruned, no partial dump left
+        self.assertEqual(list(self.dest.iterdir()), [self.dest / "offsite"])   # old copy pruned, no partial dump left
         self.assertEqual(list(off.iterdir()), [])                # and the off-site copy followed
 
     def test_offsite_failure_exits_nonzero(self):
-        r = self.run_script(POSHTIBAN_OFFSITE="/nonexistent/dir/deeper/")
+        r = self.run_script(POSHTIBAN_OFFSITE="/nonexistent/dir/deeper/", **self.recipient)
         self.assertNotEqual(r.returncode, 0)
-        self.assertEqual(len(list(self.dest.iterdir())), 2)   # the local backup is still written
+        self.assertEqual(len([p for p in self.dest.iterdir() if p.is_file()]), 2)   # the local backup is still written
 
 
 if __name__ == "__main__":
