@@ -52,7 +52,7 @@ function PersonPicker({ person, onPick }: { person: { id: string; name: string }
   }, [q, again]);
   return (
     <div className="field">
-      <label htmlFor="audit-person" style={{ display: "block", marginBottom: 6, fontWeight: 700, fontSize: 14 }}>شخص</label>
+      <label htmlFor="audit-person" className="lbl-block">شخص</label>
       {person.id && (
         <div className="row">
           <span className="badge">{person.name || `شناسه ${person.id.slice(0, 8)}`}</span>

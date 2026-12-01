@@ -53,7 +53,7 @@
 
     /* Phase 5 choreography: one 300 ms ease-out beat per pick. The bar (CSS transform, 300 ms) leads; the number and its label
        arrive with it, never after it. Badges and names switch at once. Reduced motion: values switch, nothing moves. */
-    const BEAT = 300, EASE = 'cubic-bezier(.23, 1, .32, 1)';
+    const BEAT = 300, EASE = 'cubic-bezier(.23, 1, .32, 1)';   // same curve as --ease-out in assets/site.css (WAAPI keyframe strings cannot read the var)
     const arrive = el => {   // text that changed: a short fade and 3 px settle, restarted (not stacked) on a fast second pick
       if (!el || reduced()) return;
       el.getAnimations().forEach(a => a.cancel());

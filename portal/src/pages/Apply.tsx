@@ -117,15 +117,15 @@ function ProfileStep({ data, reload }: { data: Overview; reload: () => Promise<v
   return (
     <Step n={1} title="پروفایل کاری" done={stepDone(data)[0]}>
       <form onSubmit={onSubmit}>
-        <fieldset disabled={!editable} style={{ border: 0, padding: 0, margin: 0 }}>
+        <fieldset disabled={!editable} className="bare-fieldset">
           <p className="muted small">ستاره‌دار یعنی لازم است.</p>
           <p className="field"><strong>در چه کارهایی مهارت داری؟ (حداقل یکی)</strong><Req /></p>
           <div className="chips">{Object.entries(SKILLS).map(([k, v]) =>
             <label key={k} className="chip"><input type="checkbox" checked={f.skills.includes(k)} onChange={() => toggle("skills", k)} />{v}</label>)}</div>
-          <p className="field" style={{ marginTop: 14 }}><strong>با کدام برنامهٔ اتصال کار می‌کنی؟ (حداقل یکی)</strong><Req /></p>
+          <p className="field mt-14"><strong>با کدام برنامهٔ اتصال کار می‌کنی؟ (حداقل یکی)</strong><Req /></p>
           <div className="chips">{Object.entries(TOOLS).map(([k, v]) =>
             <label key={k} className="chip"><input type="checkbox" checked={f.tools.includes(k)} onChange={() => toggle("tools", k)} />{v}</label>)}</div>
-          <div className="grid2" style={{ marginTop: 14 }}>
+          <div className="grid2 mt-14">
             <label className="field"><span>چند سال سابقهٔ کار داری؟<Req /></span>
               <input type="number" min={0} max={60} required value={f.yearsExperience} onChange={(e) => setF({ ...f, yearsExperience: e.target.value })} /></label>
             <label className="field"><span>زبان‌ها (اختیاری، با ویرگول جدا کن)</span>
@@ -183,7 +183,7 @@ function DocumentsStep({ data, reload }: { data: Overview; reload: () => Promise
           <td data-label="نوع">{DOCS[d.type]}</td><td data-label="فایل" className="mono">{d.originalName}</td><td data-label="حجم">{faDigits(Math.ceil(d.size / 1024))} KB</td>
           <td data-label="">{canEdit(data, `doc:${d.type}`) && <button type="button" className="btn-danger-link" disabled={act.busy} onClick={() => void remove(d.id)}>حذف</button>}</td>
         </tr>)}</tbody></table></div>}
-      {editableTypes.length > 0 && <form onSubmit={onUpload} className="grid2" style={{ marginTop: 12 }}>
+      {editableTypes.length > 0 && <form onSubmit={onUpload} className="grid2 mt-12">
         <label className="field"><span>نوع مدرک</span>
           <select value={type} onChange={(e) => setType(e.target.value)}>{editableTypes.map((t) => <option key={t} value={t}>{DOCS[t]}</option>)}</select></label>
         <label className="field"><span>فایل<Req /></span>

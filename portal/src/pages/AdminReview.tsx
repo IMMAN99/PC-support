@@ -111,7 +111,7 @@ export function AdminReview() {
             <h3>درخواست اطلاعات بیشتر</h3>
             <div className="chips">{d.requestableItems.map((i) => <label key={i} className="chip">
               <input type="checkbox" checked={items.includes(i)} onChange={() => setItems(items.includes(i) ? items.filter((x) => x !== i) : [...items, i])} />{itemLabel(i)}</label>)}</div>
-            <label className="field" style={{ marginTop: 10 }}><span>پیام برای کارشناس</span>
+            <label className="field mt-10"><span>پیام برای کارشناس</span>
               <textarea value={message} onChange={(e) => setMessage(e.target.value)} /></label>
             <button type="button" className="btn-ghost" disabled={act.busy || items.length === 0} onClick={async () => {
               if (await confirm({ title: "درخواست اطلاعات بیشتر فرستاده شود؟", message: "کارشناس باید مدارک را کامل کند و دوباره بفرستد.", confirmLabel: "فرستادن" })) void post("request-info", { items, message });
@@ -126,7 +126,7 @@ export function AdminReview() {
           </div>
         </>}
         {["approved", "suspended"].includes(a.status) && <>
-          <label className="field" style={{ marginTop: 16 }}><span>دلیل (برای رد، تعلیق یا لغو لازم است؛ به کارشناس نشان داده می‌شود)</span>
+          <label className="field mt-16"><span>دلیل (برای رد، تعلیق یا لغو لازم است؛ به کارشناس نشان داده می‌شود)</span>
             <textarea value={reason} onChange={(e) => setReason(e.target.value)} /></label>
           <div className="row">
             {a.status === "approved" && <button type="button" className="btn-danger-link" disabled={act.busy} onClick={() => void post("suspend", { reason })}>تعلیق</button>}
@@ -135,7 +135,7 @@ export function AdminReview() {
               onClick={async () => { if (await confirm({ title: "همکاری برای همیشه لغو شود؟", confirmLabel: "لغو همکاری", destructive: true })) void post("revoke", { reason }); }}>لغو همکاری</button>}
           </div>
         </>}
-        {a.status === "approved" && <div className="row" style={{ marginTop: 16 }}>
+        {a.status === "approved" && <div className="row mt-16">
           <span>سطح: {d.user.isSenior ? "کارشناس ارشد" : "کارشناس"}</span>
           <button type="button" className="btn-ghost" disabled={act.busy} onClick={() => act.run(async () => {
             await api(`/api/admin/technicians/${a.userId}/senior`, { method: "POST", json: { isSenior: !d.user.isSenior } }); await load();

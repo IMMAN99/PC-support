@@ -50,6 +50,7 @@
     "hero.title.end": "at any hour",
     "hero.lead": "Problem with Windows, your network, email or software? Start with the smart troubleshooter. If that doesn't fix it, request remote support: whenever a technician is online, they pick up your request and, with your permission, connect through AnyDesk or DorsanDesk.",
     "hero.ask.label": "Describe your problem in plain words:",
+    "hero.ask.placeholder": "e.g. My laptop is slow and the fan is loud",
     "hero.ask.button": "Start troubleshooting",
     "hero.chips.label": "What's the problem? Pick one:",
     "hero.chip.bsod": "Blue screen",

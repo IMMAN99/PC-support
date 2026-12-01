@@ -97,7 +97,7 @@ export function AdminChangeRequest() {
               if (await confirm({ title: isName ? `نام به «${newName.trim()}» تغییر کند؟` : "مدرک جدید جایگزین مدرک فعلی شود؟", confirmLabel: "تأیید" })) void post("approve", isName ? { newName: newName.trim() } : {});
             }}>تأیید</button>
           </div>
-          <label className="field" style={{ marginTop: 16 }}><span>دلیل رد (به کارشناس نشان داده می‌شود)</span>
+          <label className="field mt-16"><span>دلیل رد (به کارشناس نشان داده می‌شود)</span>
             <textarea value={reason} onChange={(e) => setReason(e.target.value)} /></label>
           <button type="button" className="btn-danger-link" disabled={act.busy || reason.trim().length < 3} onClick={() => void post("reject", { reason: reason.trim() })}>رد</button>
         </Card>
