@@ -10,6 +10,7 @@ export function streamStoredFile(res: Response, file: { storedName: string; mime
     "Content-Type": file.mimeType,
     "X-Content-Type-Options": "nosniff",
     "Cache-Control": "no-store",
+    "Content-Security-Policy": "sandbox; default-src 'none'",
     "Content-Disposition": `${file.mimeType === "application/pdf" ? "attachment" : "inline"}; filename="document.${file.storedName.split(".").pop()}"`,
   });
   return new StreamableFile(createReadStream(join(config.storageDir, file.storedName)));
