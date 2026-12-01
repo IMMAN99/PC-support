@@ -82,7 +82,7 @@ html:not(.dark) :is(.pp-login-menu, .pp-cta-navy, #aiFloatingLauncherBtn) { --ri
 .pp-badge[data-state="online"] { color: #7FE7B5; }
 .pp-badge[data-state="offline"] { color: #FFB4A8; }
 .pp-dot { width: 8px; height: 8px; border-radius: 50%; flex: none; background: #9AA6BC; }
-.pp-dot[data-state="online"] { background: #3DDC97; animation: pp-pulse 1.8s 3; }
+.pp-dot[data-state="online"] { background: #3DDC97; animation: pp-pulse 1.8s infinite; }   /* owner decision: the online dot keeps pulsing (audit R1-21); off under reduced motion */
 .pp-dot[data-state="offline"] { background: #E5484D; }
 .pp-iconbtn { width: 44px; height: 44px; border-radius: 12px; border: 0; background: transparent; color: var(--frame-ink); display: grid; place-items: center; cursor: pointer; transition: background .15s; flex: none; }
 .pp-iconbtn:hover { background: var(--frame2); color: #FFFFFF; }
