@@ -8,6 +8,7 @@ import { writeAudit } from "../audit/audit.js";
 import { sendEmail, sendSmsCode } from "../messaging/messaging.js";
 import { promoteWhenContactVerified } from "../applications/transitions.js";
 import { beginSend, checkCodeLimit, endSend, recordCodeSent } from "../customers/code-limit.js";
+import { createHash } from "node:crypto";
 import { isValidUsername, normalizeUsername } from "./username.js";
 
 /** Iranian mobile numbers, Latin digits (the portal converts Persian digits before sending). */
@@ -20,6 +21,10 @@ const BLOCKED_PATHS = ["/sign-in/phone-number", "/phone-number/request-password-
   "/email-otp/send-verification-otp", "/email-otp/verify-email", "/email-otp/check-verification-otp",
   "/email-otp/request-password-reset", "/email-otp/reset-password", "/sign-in/email-otp", "/forget-password/email-otp",
   "/admin/update-user"];
+
+/** Changing username, email or mobile takes over an account, so staff need a sign-in from the last 10 minutes (audit F-02). */
+const FRESH_PATHS = ["/update-user", "/email-otp/request-email-change", "/email-otp/change-email", "/phone-number/verify"];
+const FRESH_MS = 10 * 60_000;
 
 /** Customers have no email; Better Auth needs one, so they get a placeholder that can never receive mail. */
 export const customerEmail = (phone: string) => `${phone}@customer.invalid`;
@@ -44,12 +49,12 @@ const phonePlugin = phoneNumber({
   phoneNumberValidator: (n) => MOBILE_RE.test(n),
   // A new number that verifies becomes a customer account (role set in databaseHooks.user.create.before).
   signUpOnVerification: { getTempEmail: customerEmail },
-  sendOTP: async ({ phoneNumber: to, code }) => {
+  sendOTP: async ({ phoneNumber: to, code }, ctx) => {
     // Staff sign in with password (+ TOTP), never by code: no SMS goes to a staff number. The reply is the same.
     if (!(await assertCustomerNumber(to))) { endSend(to); return; }
     try {
       await sendSmsCode(to, code);
-      await recordCodeSent(to); // only a delivered send counts against the number (audit C-13)
+      await recordCodeSent(to, ipOf(ctx?.headers)); // only a delivered send counts against the number (audit C-13)
     } finally { endSend(to); }
   },
 });
@@ -114,6 +119,12 @@ export const auth = betterAuth({
       if (BLOCKED_PATHS.some((p) => ctx.path.startsWith(p))) {
         throw new APIError("FORBIDDEN", { message: "Not available" });
       }
+      if (overHttp && FRESH_PATHS.includes(ctx.path)) {
+        const current = await getSessionFromHeaders(ctx.headers);
+        if (current && current.user.role !== "customer" && Date.now() - new Date(current.session.createdAt).getTime() > FRESH_MS) {
+          throw new APIError("FORBIDDEN", { code: "FRESH_SIGN_IN_REQUIRED", message: "FRESH_SIGN_IN_REQUIRED" });
+        }
+      }
       if (ctx.path === "/sign-up/email" && overHttp) {
         throw new APIError("FORBIDDEN", { message: "USE_TECHNICIAN_SIGN_UP" });
       }
@@ -125,6 +136,11 @@ export const auth = betterAuth({
           throw APIError.from("UNAUTHORIZED", USERNAME_ERROR_CODES.INVALID_USERNAME_OR_PASSWORD);
         }
         if (ctx.body) ctx.body.username = name;
+      }
+      if (ctx.path === "/sign-in/email" || ctx.path === "/sign-in/username" || TWO_FACTOR_PATHS.includes(ctx.path)) {
+        const second = TWO_FACTOR_PATHS.includes(ctx.path);
+        const key = second ? await secondStepKey(ctx) : await loginKey(ctx.path, ctx.body);
+        if (key && await lockedNow(second ? SECOND_STEP : LOGIN, key)) throw new APIError("TOO_MANY_REQUESTS", { code: "ACCOUNT_LOCKED", message: "ACCOUNT_LOCKED" });
       }
       if (ctx.path === "/update-user" && overHttp) {
         // Name (and image) change only through a change request (T-2); this route is for the username alone.
@@ -158,7 +174,7 @@ export const auth = betterAuth({
         // Per-number limit for everyone, signed in or not (customer accounts are free). Staff numbers pass here too
         // (same reply); sendOTP skips them.
         const n = String(ctx.body?.phoneNumber ?? "");
-        if (MOBILE_RE.test(n)) { await checkCodeLimit(n); beginSend(n); }
+        if (MOBILE_RE.test(n)) { await checkCodeLimit(n, ipOf(ctx.headers)); beginSend(n); }
       }
       if (ctx.path === "/phone-number/verify") {
         const session = await getSessionFromHeaders(ctx.headers);
@@ -181,7 +197,22 @@ export const auth = betterAuth({
     }),
     after: createAuthMiddleware(async (ctx) => {
       const returned = ctx.context.returned;
+      if (ctx.path === "/get-session") {
+        // Better Auth refuses a banned user at sign-in only; a session that was already open must stop working at once.
+        const u = (returned as { user?: { id?: string; banned?: boolean | null; banExpires?: Date | string | null } } | null)?.user;
+        if (u?.banned && (!u.banExpires || new Date(u.banExpires).getTime() > Date.now())) {
+          await prisma.session.deleteMany({ where: { userId: u.id } });
+          return ctx.json(null);
+        }
+      }
       const was = ctx.body ? changing.get(ctx.body) : undefined;
+      if (ctx.path === "/sign-in/email" || ctx.path === "/sign-in/username" || TWO_FACTOR_PATHS.includes(ctx.path)) {
+        if ((returned as APIError | undefined)?.statusCode === 401) {
+          const second = TWO_FACTOR_PATHS.includes(ctx.path);
+          const key = second ? await secondStepKey(ctx) : await loginKey(ctx.path, ctx.body);
+          if (key) await recordFailure(second ? SECOND_STEP : LOGIN, key, ipOf(ctx.headers));
+        }
+      }
       if (returned instanceof Error) {
         // A number another account owns. Only reached with the right code (the plugin's own checks come first), which
         // only the phone's holder receives, so saying so reveals nothing; missing codes and spent tries still answer
@@ -247,6 +278,52 @@ export const auth = betterAuth({
     },
   },
 });
+
+/** Lockouts (audit F-02, F-26), kept in audit rows (no schema change). Per kind: `<kind>_failed` per wrong try and
+ *  `<kind>_locked` when the limit is hit; the lock lasts `accountLockMinutes`. The key is the account id, or for an
+ *  unknown name a hash of it, so a lock never shows whether the account exists. */
+type LockKind = { failed: string; locked: string; max: () => number };
+const LOGIN: LockKind = { failed: "auth.sign_in_failed", locked: "auth.account_locked", max: () => config.accountLockFailures };
+const SECOND_STEP: LockKind = { failed: "auth.second_step_failed", locked: "auth.second_step_locked", max: () => config.secondStepLockFailures };
+const TWO_FACTOR_PATHS = ["/two-factor/verify-totp", "/two-factor/verify-backup-code"];
+
+const lockKey = (kind: string, id: string) => createHash("sha256").update(`${config.authSecret}${kind}:${id}`).digest("hex");
+
+async function loginKey(path: string, body: Record<string, unknown> | undefined): Promise<string | null> {
+  const email = path === "/sign-in/email" ? String(body?.email ?? "").trim().toLowerCase() : null;
+  const name = path === "/sign-in/username" ? String(body?.username ?? "") : null;
+  if (!email && !name) return null;
+  const user = email ? await prisma.user.findUnique({ where: { email }, select: { id: true } })
+    : await prisma.user.findFirst({ where: { username: name! }, select: { id: true } });
+  return lockKey("login", user?.id ?? email ?? name!);
+}
+
+/** The account a second-step try is for: the signed-in user, else the one the password step set in its signed cookie. */
+async function secondStepKey(ctx: { headers?: Headers; context: { createAuthCookie: (n: string) => { name: string }; secret: string; internalAdapter: { findVerificationValue: (id: string) => Promise<{ value: string } | null> } }; getSignedCookie: (n: string, s: string) => Promise<string | false | null | undefined> }): Promise<string | null> {
+  const session = await getSessionFromHeaders(ctx.headers);
+  if (session) return lockKey("second", session.user.id);
+  const id = await ctx.getSignedCookie(ctx.context.createAuthCookie("two_factor").name, ctx.context.secret);
+  const row = id ? await ctx.context.internalAdapter.findVerificationValue(id) : null;
+  return row ? lockKey("second", row.value) : null;
+}
+
+const lockedNow = async (kind: LockKind, key: string) => !!(await prisma.auditLog.findFirst({
+  where: { action: kind.locked, target: key, createdAt: { gte: new Date(Date.now() - config.accountLockMinutes * 60_000) } }, select: { id: true },
+}));
+
+async function recordFailure(kind: LockKind, key: string, ip: string | null) {
+  await writeAudit({ action: kind.failed, target: key, ip });
+  const since = new Date(Date.now() - config.accountLockMinutes * 60_000);
+  const lastLock = await prisma.auditLog.findFirst({ where: { action: kind.locked, target: key, createdAt: { gte: since } }, orderBy: { createdAt: "desc" }, select: { createdAt: true } });
+  // Failures before the last lock are spent: after a lock ends, the same number of new wrong tries lock again.
+  const failures = await prisma.auditLog.count({ where: { action: kind.failed, target: key, createdAt: { gt: lastLock?.createdAt ?? since } } });
+  if (failures >= kind.max()) await writeAudit({ action: kind.locked, target: key, ip });
+}
+
+/** The requester address that setup-app.ts puts in x-forwarded-for (from the socket, never from the client). */
+function ipOf(headers: Headers | undefined): string | null {
+  return headers?.get("x-forwarded-for")?.split(",")[0].trim() || null;
+}
 
 async function getSessionFromHeaders(headers: Headers | undefined) {
   if (!headers) return null;

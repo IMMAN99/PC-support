@@ -1,8 +1,18 @@
 import { useEffect, useState, type FormEvent } from "react";
+import { useNavigate } from "react-router";
 import { api, ApiError, latinDigits } from "../api";
 import { CR_STATUS, CR_SUBJECT, SKILLS, TOOLS } from "../fa";
 import { useSession } from "../session";
 import { Card, DevMessages, ErrorNote, NoCodeHint, useAction, StatusBadge } from "../components/ui";
+
+/** ErrorNote that also sends the user to sign in again when the server wants a fresh sign-in (audit F-02). */
+function AccountError({ error }: { error: unknown }) {
+  const { signOut } = useSession();
+  const navigate = useNavigate();
+  const stale = error instanceof ApiError && error.code === "FRESH_SIGN_IN_REQUIRED";
+  useEffect(() => { if (stale) void signOut().then(() => navigate("/signin")); }, [stale, signOut, navigate]);
+  return <ErrorNote error={error} />;
+}
 
 /** «اطلاعات من» for technicians and admins (spec §4): name read-only; username, email, mobile and password by the owner. */
 export function Account() {
@@ -51,7 +61,7 @@ function UsernameSection({ open, onOpen, onClose }: Edit) {
       {!open ? <div className="spread"><p className="mono">{me?.displayUsername}</p><EditButton what="نام کاربری" onOpen={() => { setSaved(false); onOpen(); }} /></div> : <form onSubmit={save}>
         <label className="field"><span>نام کاربری</span>
           <input type="text" dir="ltr" required minLength={3} maxLength={30} value={username} onChange={(e) => setUsername(e.target.value)} /></label>
-        <ErrorNote error={act.error} />
+        <AccountError error={act.error} />
         <div className="row"><button className="btn-ghost" disabled={act.busy}>ذخیرهٔ نام کاربری</button>
           <button type="button" className="btn-ghost" onClick={onClose}>انصراف</button></div>
       </form>}
@@ -92,7 +102,7 @@ function EmailSection({ open, onOpen, onClose }: Edit) {
         <form onSubmit={send}>
           <label className="field"><span>ایمیل جدید</span>
             <input type="email" dir="ltr" required maxLength={254} value={newEmail} onChange={(e) => setNewEmail(e.target.value)} /></label>
-          <ErrorNote error={act.error} />
+          <AccountError error={act.error} />
           <div className="row"><button className="btn-ghost" disabled={act.busy}>ارسال کد</button>
             <button type="button" className="btn-ghost" onClick={onClose}>انصراف</button></div>
         </form>
@@ -102,7 +112,7 @@ function EmailSection({ open, onOpen, onClose }: Edit) {
           <p className="muted small">اگر <span className="mono">{sentTo}</span> برای حساب دیگری ثبت نشده باشد، کد ۶ رقمی به آن فرستاده شد. کد ۵ دقیقه اعتبار دارد. بعد از تغییر، به ایمیل فعلی‌ات خبر می‌دهیم.</p>
           <label className="field"><span>کد ایمیل</span>
             <input type="text" dir="ltr" inputMode="numeric" autoComplete="one-time-code" required value={code} onChange={(e) => setCode(e.target.value)} /></label>
-          <ErrorNote error={act.error} />
+          <AccountError error={act.error} />
           <div className="row">
             <button className="btn-ghost" disabled={act.busy}>تأیید ایمیل</button>
             <button type="button" className="btn-ghost" onClick={() => { setSentTo(null); setCode(""); act.setError(null); }}>ایمیل دیگر</button>
@@ -149,7 +159,7 @@ function MobileSection({ open, onOpen, onClose }: Edit) {
             <input type="tel" dir="ltr" inputMode="tel" placeholder="09xxxxxxxxx" required value={mobile} onChange={(e) => setMobile(e.target.value)} /></label>
           {act.error instanceof Error && act.error.message === "bad"
             ? <div className="note bad" role="alert">شمارهٔ موبایل را درست وارد کن؛ ۱۱ رقم و با ۰۹ شروع شود.</div>
-            : <ErrorNote error={act.error} />}
+            : <AccountError error={act.error} />}
           <div className="row"><button className="btn-ghost" disabled={act.busy}>ارسال کد</button>
             <button type="button" className="btn-ghost" onClick={onClose}>انصراف</button></div>
         </form>
@@ -159,7 +169,7 @@ function MobileSection({ open, onOpen, onClose }: Edit) {
           <NoCodeHint />
           <label className="field"><span>کد پیامک</span>
             <input type="text" dir="ltr" inputMode="numeric" autoComplete="one-time-code" required value={code} onChange={(e) => setCode(e.target.value)} /></label>
-          <ErrorNote error={act.error} />
+          <AccountError error={act.error} />
           <div className="row">
             <button className="btn-ghost" disabled={act.busy}>تأیید شماره</button>
             <button type="button" className="btn-ghost" onClick={() => { setSentTo(null); setCode(""); act.setError(null); }}>شمارهٔ دیگر</button>
@@ -199,7 +209,7 @@ function PasswordSection({ open, onOpen, onClose }: Edit) {
           <input type="password" autoComplete="new-password" required minLength={12} maxLength={128} value={f.repeat} onChange={(e) => setF({ ...f, repeat: e.target.value })} /></label>
         <p className="muted small">حداقل ۱۲ حرف. بعد از تغییر رمز، از همهٔ دستگاه‌های دیگر خارج می‌شوی.</p>
         {mismatch && <div className="note bad" role="alert">رمز جدید و تکرارش یکی نیستند.</div>}
-        <ErrorNote error={act.error} />
+        <AccountError error={act.error} />
         <div className="row"><button className="btn-ghost" disabled={act.busy}>تغییر رمز</button>
           <button type="button" className="btn-ghost" onClick={onClose}>انصراف</button></div>
       </form>}
@@ -248,12 +258,12 @@ function WorkProfileSection() {
             <input type="text" required maxLength={200} value={f.serviceArea} onChange={(e) => setF({ ...f, serviceArea: e.target.value })} /></label>}
           <label className="field"><span>ساعت‌هایی که معمولاً در دسترسی (اختیاری؛ فقط برای برنامه‌ریزی)</span>
             <input type="text" maxLength={200} value={f.preferredHours} onChange={(e) => setF({ ...f, preferredHours: e.target.value })} /></label>
-          <ErrorNote error={act.error} />
+          <AccountError error={act.error} />
           {saved && <div className="note ok" role="status">ذخیره شد.</div>}
           <button className="btn-primary" disabled={act.busy}>ذخیرهٔ پروفایل کاری</button>
         </form>
       )}
-      {!f && <ErrorNote error={act.error} />}
+      {!f && <AccountError error={act.error} />}
     </Card>
   );
 }
@@ -313,7 +323,7 @@ function ChangeRequestsSection({ approved }: { approved: boolean }) {
         <label className="field"><span>فایل</span>
           <input key={fileKey} type="file" accept=".jpg,.jpeg,.png,.pdf" required={subject !== "name"} onChange={(e) => setFile(e.target.files?.[0] ?? null)} /></label>
         <p className="muted small">{subject === "name" ? "فایل برای تغییر نام اختیاری است. " : ""}فقط JPG، PNG یا PDF تا ۱۰ مگابایت.</p>
-        <ErrorNote error={act.error} />
+        <AccountError error={act.error} />
         {sent && <div className="note ok" role="status">درخواستت ثبت شد.</div>}
         <button className="btn-ghost" disabled={act.busy}>ارسال درخواست</button>
       </form>
