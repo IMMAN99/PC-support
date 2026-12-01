@@ -7,7 +7,7 @@ import { prisma } from "../prisma.js";
 import { writeAudit } from "../audit/audit.js";
 import { sendEmail, sendSmsCode } from "../messaging/messaging.js";
 import { promoteWhenContactVerified } from "../applications/transitions.js";
-import { checkCodeLimit } from "../customers/code-limit.js";
+import { checkCodeLimit, recordCodeSent } from "../customers/code-limit.js";
 import { isValidUsername, normalizeUsername } from "./username.js";
 
 /** Iranian mobile numbers, Latin digits (the portal converts Persian digits before sending). */
@@ -172,14 +172,9 @@ export const auth = betterAuth({
         }
       }
       if (!ctx.path.startsWith("/admin/")) return;
-      // Better Auth's own /admin/* endpoints bypass Nest guards, so the TOTP rule is enforced here too.
-      if (ctx.path.startsWith("/admin/impersonate")) {
-        throw new APIError("FORBIDDEN", { message: "Impersonation is disabled" });
-      }
-      const session = ctx.context.session ?? (await getSessionFromHeaders(ctx.headers));
-      if (session && session.user.role === "admin" && !session.user.twoFactorEnabled) {
-        throw new APIError("FORBIDDEN", { message: "TOTP_REQUIRED" });
-      }
+      // Better Auth's own /admin/* endpoints bypass Nest guards and the portal uses none of them: refuse over HTTP.
+      // Internal auth.api.* calls (CLI, seed) have no request and keep working.
+      if (overHttp) throw new APIError("FORBIDDEN", { message: "Not available" });
     }),
     after: createAuthMiddleware(async (ctx) => {
       const returned = ctx.context.returned;
@@ -195,6 +190,10 @@ export const auth = betterAuth({
           throw new APIError("BAD_REQUEST", { code: "MOBILE_TAKEN", message: "MOBILE_TAKEN" });
         }
         return;
+      }
+      if (ctx.path === "/phone-number/send-otp" && ctx.request) {
+        const n = String(ctx.body?.phoneNumber ?? "");
+        if (MOBILE_RE.test(n)) await recordCodeSent(n);
       }
       if (ctx.path === "/change-password") {
         const id = (returned as { user?: { id?: string } } | undefined)?.user?.id;
