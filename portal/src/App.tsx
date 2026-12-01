@@ -42,14 +42,14 @@ function Require({ role, children, totp = true }: { role: "admin" | "technician"
 
 export const ADMIN_LINKS: [string, string, boolean?][] = [
   ["/admin", "نمای کلی", true], ["/admin/requests", "درخواست‌های مشتری"], ["/admin/work", "کار فنی"], ["/admin/applications", "درخواست‌های همکاری"], ["/admin/admins", "مدیرها"],
-  ["/admin/audit", "گزارش فعالیت"], ["/admin/outbox", "پیام‌های آزمایشی"],
+  ["/admin/audit", "گزارش فعالیت"], ...(import.meta.env.DEV ? [["/admin/outbox", "پیام‌های آزمایشی"] as [string, string]] : []), // C-23: development builds only
   ["/admin/change-requests", "درخواست‌های اصلاح"], ["/admin/leave", "مرخصی‌ها"], ["/admin/account", "اطلاعات من"],
 ];
 /** Phone menu groups for admins (DES-33): paths from ADMIN_LINKS, grouped as work / people / system. */
 const ADMIN_GROUPS: [string, string[]][] = [
   ["کار", ["/admin", "/admin/requests", "/admin/work", "/admin/applications", "/admin/change-requests", "/admin/leave"]],
   ["افراد", ["/admin/admins", "/admin/account"]],
-  ["سیستم", ["/admin/audit", "/admin/outbox"]],
+  ["سیستم", import.meta.env.DEV ? ["/admin/audit", "/admin/outbox"] : ["/admin/audit"]],
 ];
 const CUSTOMER_LINKS: [string, string, boolean?][] = [["/customer", "درخواست‌ها", true], ["/customer/info", "اطلاعات من"]];
 export const TECH_LINKS_APPROVED: [string, string, boolean?][] = [
@@ -212,7 +212,7 @@ export function App() {
         <Route path="/admin/applications/:id" element={<Require role="admin"><AdminReview /></Require>} />
         <Route path="/admin/admins" element={<Require role="admin"><AdminAdmins /></Require>} />
         <Route path="/admin/audit" element={<Require role="admin"><AdminAudit /></Require>} />
-        <Route path="/admin/outbox" element={<Require role="admin"><AdminOutbox /></Require>} />
+        {import.meta.env.DEV && <Route path="/admin/outbox" element={<Require role="admin"><AdminOutbox /></Require>} />}
         <Route path="/admin/requests" element={<Require role="admin"><AdminRequests /></Require>} />
         <Route path="/admin/requests/:id" element={<Require role="admin"><RequestDetail role="admin" /></Require>} />
         <Route path="/admin/work" element={<Require role="admin"><AdminWork /></Require>} />

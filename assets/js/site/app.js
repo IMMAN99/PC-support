@@ -300,7 +300,7 @@
       if (parts.length % 2 === 0) { const last = parts.pop(); parts.push(parts.pop() + '`' + last); }   // an unpaired ` stays text
       return parts.map((p, i) => i % 2 ? `<code dir="ltr" class="pp-md-code">${mdEscape(p)}</code>` : mdEscape(p)
         .replace(/\*\*(.+?)\*\*/g, '<strong class="font-bold text-brand-dark dark:text-white">$1</strong>')
-        .replace(/https:\/\/(?:(?!&lt;|&gt;|&quot;|&#39;)[^\s«»()\[\]])+/g, u => {
+        .replace(/https:\/\/(?:(?!&lt;|&gt;|&quot;|&#39;)[^\s«»()\[\]<>])+/g, u => {
           const [, url, tail] = u.match(/^(.*?)([.,،؛:!?؟]*)$/);
           return `<a href="${url}" target="_blank" rel="noopener noreferrer" dir="ltr" class="pp-md-a">${url}</a>${tail}`;
         })).join('');

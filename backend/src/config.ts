@@ -58,6 +58,8 @@ export const config = {
   releaseAfterWaitingMinutes: 15, // A-28
   unclaimedAlertMinutes: 15,
   presenceFreshSeconds: 120, // Q-S5-1: no heartbeat for 2 minutes = not online
+  adminListLimit: 200, // C-18: most rows an admin or technician list returns in one answer
+  presenceCacheMs: Number(process.env.PRESENCE_CACHE_MS ?? 10_000), // C-16: the public online count is kept in memory this long
 };
 
 /** What must be set before the API may run online (main.ts refuses to start in production otherwise). */

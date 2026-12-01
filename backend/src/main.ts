@@ -2,6 +2,7 @@ import "reflect-metadata";
 import { NestFactory } from "@nestjs/core";
 import { AppModule } from "./app.module.js";
 import { config, productionProblems } from "./config.js";
+import { prisma } from "./prisma.js";
 import { setupApp } from "./setup-app.js";
 import { trigramLocaleProblem } from "./search/locale.js";
 import { eraseAbandonedApplications, eraseInactiveCustomers, eraseOldAuditIps, eraseOldRequests, pruneExpiredAuth, runRetention } from "./retention/retention.js";
@@ -26,6 +27,9 @@ async function bootstrap() {
   // bodyParser off: Better Auth reads the raw body; the auth module re-adds parsers for other routes.
   const app = await NestFactory.create(AppModule, { bodyParser: false });
   setupApp(app);
+  // C-20: on SIGTERM Nest stops accepting requests and lets running ones finish; the database closes after the server has.
+  app.enableShutdownHooks();
+  app.getHttpServer().on("close", () => void prisma.$disconnect());
   await app.listen(config.port, "127.0.0.1"); // local only
   console.log(`API on http://127.0.0.1:${config.port}`);
   // A-18 retention: once at start, then daily while the API runs (also: npm run retention:run).

@@ -1,5 +1,6 @@
 import { BadRequestException, ConflictException, NotFoundException } from "@nestjs/common";
 import type { LeaveRequest } from "../generated/prisma/client.js";
+import { config } from "../config.js";
 import { prisma } from "../prisma.js";
 import { writeAudit } from "../audit/audit.js";
 import { requireReason } from "../change-requests/change-requests.service.js";
@@ -123,8 +124,15 @@ export async function reject(adminId: string, id: string, reasonInput: unknown) 
 
 /** Waiting requests (and approved leave with an open end request) first, then by start; each row names the other approved leave that intersects its window. */
 export async function adminList() {
-  const rows = await prisma.leaveRequest.findMany({ include: { technician: { select: { id: true, name: true } } }, orderBy: { startsAt: "asc" } });
   const now = new Date();
+  // C-18: every row still waiting for a decision (never cut), plus the newest history of the last 90 days up to the cap; shown by start time.
+  const waitingWhere = { OR: [{ status: "pending" as const }, { status: "approved" as const, endRequestedAt: { not: null }, endDecision: null }] };
+  const include = { technician: { select: { id: true, name: true } } };
+  const [open, history] = await Promise.all([
+    prisma.leaveRequest.findMany({ where: waitingWhere, include }),
+    prisma.leaveRequest.findMany({ where: { startsAt: { gte: new Date(now.getTime() - 90 * 24 * HOUR) }, NOT: waitingWhere }, include, orderBy: { startsAt: "desc" }, take: config.adminListLimit }),
+  ]);
+  const rows = [...open, ...history].sort((a, b) => a.startsAt.getTime() - b.startsAt.getTime());
   const approved = rows.filter((r) => r.status === "approved");
   const waiting = (r: LeaveRequest) => (r.status === "pending" || endRequestPending(r, now) ? 0 : 1);
   return rows.sort((a, b) => waiting(a) - waiting(b)).map(({ technician, ...r }) => ({

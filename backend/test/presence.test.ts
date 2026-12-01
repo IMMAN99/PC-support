@@ -121,3 +121,21 @@ describe("technician presence (S5)", () => {
     assert.equal((await beat(t.agent, true)).status, 409);
   });
 });
+
+describe("online count cache (C-16)", () => {
+  it("two calls within 10 s run one query; a later call runs another", async () => {
+    const { cachedOnlineCount, resetOnlineCache } = await import("../src/presence/presence.controller.js");
+    const { config } = await import("../src/config.js");
+    const saved = config.presenceCacheMs;
+    config.presenceCacheMs = 10_000;
+    resetOnlineCache();
+    let queries = 0;
+    const count = async () => ++queries;
+    try {
+      assert.equal(await cachedOnlineCount(1_000, count), 1);
+      assert.equal(await cachedOnlineCount(10_999, count), 1, "served from memory");
+      assert.equal(queries, 1);
+      assert.equal(await cachedOnlineCount(11_000, count), 2, "expired after 10 s");
+    } finally { config.presenceCacheMs = saved; resetOnlineCache(); }
+  });
+});

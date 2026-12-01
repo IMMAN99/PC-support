@@ -23,8 +23,8 @@ export class QueueController {
   async queue(@Session() s: UserSession) {
     const me = await techActor(s.user.id, await canDoTechWork(s.user as never));
     const [waiting, escalated, mine, appointments] = await Promise.all([
-      prisma.serviceRequest.findMany({ where: { status: "new" }, orderBy: { createdAt: "asc" }, select: SUMMARY }),
-      me.isSenior ? prisma.serviceRequest.findMany({ where: { status: "escalated" }, orderBy: { updatedAt: "asc" }, select: SUMMARY }) : [],
+      prisma.serviceRequest.findMany({ where: { status: "new" }, orderBy: { createdAt: "asc" }, take: 200, select: SUMMARY }), // C-18: the 200 oldest, so nothing waits behind the cap
+      me.isSenior ? prisma.serviceRequest.findMany({ where: { status: "escalated" }, orderBy: { updatedAt: "asc" }, take: 200, select: SUMMARY }) : [],
       prisma.serviceRequest.findFirst({ where: { assigneeId: me.id, status: { in: ACTIVE } }, select: { id: true, code: true, status: true } }),
       prisma.serviceRequest.findMany({ where: { assigneeId: me.id, status: "appointment_scheduled" }, orderBy: { appointmentAt: "asc" },
         select: { id: true, code: true, appointmentKind: true, appointmentAt: true } }),
