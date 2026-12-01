@@ -106,7 +106,12 @@ const MATRIX: Record<string, Record<Persona, number>> = {
 
 /** Better Auth's own endpoints (outside Nest guards) follow the same rules. */
 const AUTH_ADMIN: Record<string, Record<Persona, number>> = {
-  "GET /api/auth/admin/list-users":        row(401, 403, 403, 403, 200),
+  // The plugin's admin routes are refused over HTTP for everyone, even an admin with TOTP (audit C-01).
+  "GET /api/auth/admin/list-users":        row(403, 403, 403, 403, 403),
+  "POST /api/auth/admin/set-role":         row(403, 403, 403, 403, 403),
+  "POST /api/auth/admin/remove-user":      row(403, 403, 403, 403, 403),
+  "POST /api/auth/admin/set-user-password": row(403, 403, 403, 403, 403),
+  "POST /api/auth/admin/create-user":      row(403, 403, 403, 403, 403),
   "POST /api/auth/admin/impersonate-user": row(403, 403, 403, 403, 403),
   // Only username/displayUsername pass; any other field is refused (T-2: name only by change request).
   "POST /api/auth/update-user":            row(403, 403, 403, 403, 403),

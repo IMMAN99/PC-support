@@ -23,6 +23,10 @@
 
 (api) {
 	handle /api/* {
+		# Largest upload is 10 MiB (maxDocumentBytes) plus form overhead.
+		request_body {
+			max_size 11MB
+		}
 		reverse_proxy 127.0.0.1:3000
 	}
 }

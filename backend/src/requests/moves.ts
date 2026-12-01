@@ -62,7 +62,7 @@ export async function adminAssign(id: string, technicianId: string, adminId: str
   if (r.status !== "new" && r.status !== "escalated") throw new ConflictException("NOT_ASSIGNABLE");
   const tech = await prisma.user.findUnique({ where: { id: technicianId } });
   const app = await prisma.technicianApplication.findUnique({ where: { userId: technicianId } });
-  const okTarget = tech?.role === "admin" ? !!tech.twoFactorEnabled && !tech.banned : tech?.role === "technician" && app?.status === "approved";
+  const okTarget = tech?.role === "admin" ? !!tech.twoFactorEnabled && !tech.banned : tech?.role === "technician" && app?.status === "approved" && !tech.banned;
   if (!tech || !okTarget) throw new ConflictException("NOT_AN_APPROVED_TECHNICIAN");
   if (r.status === "escalated" && !tech.isSenior && tech.role !== "admin") throw new ConflictException("SENIORS_ONLY");
   return apply(id, r.status, { assigneeId: null }, { assigneeId: technicianId, claimedAt: new Date(), waitingSince: null },

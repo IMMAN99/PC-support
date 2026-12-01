@@ -145,6 +145,12 @@ describe("customer panel API", () => {
     assert.equal((await post(c, `/api/customer/requests/${r.code}/notes`, { body: "x".repeat(1001) })).status, 400);
     const ok = await post(c, `/api/customer/requests/${r.code}/notes`, { body: "الان در دسترسم" });
     assert.equal(ok.status, 201, JSON.stringify(ok.body));
+    // At most 50 customer notes per request (audit C-02).
+    await prisma.requestEvent.createMany({ data: Array.from({ length: 49 }, () => ({ requestId: r.id, fromStatus: "assigned" as const, toStatus: "assigned" as const, byCustomer: true, actorId: c.userId, note: "n" })) });
+    const full = await post(c, `/api/customer/requests/${r.code}/notes`, { body: "یکی دیگر" });
+    assert.equal(full.status, 409);
+    assert.equal(full.body.message, "TOO_MANY_NOTES");
+    await prisma.requestEvent.deleteMany({ where: { requestId: r.id, note: "n" } });
 
     const det = await tech.get(`/api/requests/${r.id}`);
     assert.equal(det.status, 200);

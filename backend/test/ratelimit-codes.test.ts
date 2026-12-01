@@ -5,6 +5,7 @@ import { after, before, describe, it } from "node:test";
 import assert from "node:assert/strict";
 import type { INestApplication } from "@nestjs/common";
 import { config } from "../src/config.js";
+import { createServer } from "node:http";
 import { makeApp, ORIGIN, prisma, request } from "./helpers.js";
 
 // Own file: Better Auth's per-IP limit (10 codes per hour) is kept in memory per process.
@@ -23,6 +24,32 @@ describe("customer code limits (SEC-02)", () => {
     assert.deepEqual(res.map((r) => r.status), [200, 429]);
     assert.equal(res[1].body.message, "TOO_MANY_CODES");
     assert.equal(await prisma.devOutbox.count({ where: { recipient: phone, channel: "sms" } }), 1);
+  });
+
+  it("a failed SMS send writes no quota row (audit C-13)", async () => {
+    const phone = `0919${String(randomInt(10_000_000)).padStart(7, "0")}`;
+    const saved = config.sms;
+    config.sms = { provider: "smsir", apiKey: "k", template: "1", param: "Code", base: "http://127.0.0.1:1" }; // nothing listens: send fails
+    try {
+      assert.notEqual((await sendCode(phone)).status, 200);
+    } finally { config.sms = saved; }
+    assert.equal(await prisma.auditLog.count({ where: { action: "customer.code_sent", target: phoneKey(phone) } }), 0);
+    assert.equal((await sendCode(phone)).status, 200); // no gap penalty either
+    assert.equal(await prisma.auditLog.count({ where: { action: "customer.code_sent", target: phoneKey(phone) } }), 1);
+  });
+
+  it("two parallel code requests for one number send only one SMS (audit C-13)", async () => {
+    const phone = `0919${String(randomInt(10_000_000)).padStart(7, "0")}`;
+    let hits = 0;
+    const sms = createServer((_req, res) => { hits++; setTimeout(() => { res.setHeader("content-type", "application/json"); res.end('{"status":1}'); }, 400); });
+    await new Promise<void>((r) => sms.listen(0, "127.0.0.1", r));
+    const saved = config.sms;
+    config.sms = { provider: "smsir", apiKey: "k", template: "1", param: "Code", base: `http://127.0.0.1:${(sms.address() as { port: number }).port}` };
+    try {
+      const res = await Promise.all([sendCode(phone), sendCode(phone)]);
+      assert.deepEqual(res.map((r) => r.status).sort(), [200, 429]);
+      assert.equal(hits, 1);
+    } finally { config.sms = saved; sms.close(); }
   });
 
   it("customer codes: 10 per number per rolling 24 hours", async () => {

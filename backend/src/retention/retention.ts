@@ -30,8 +30,8 @@ async function deleteApplicantFiles(userId: string, status: string, now: Date): 
   let deleted = 0;
   const docs = await prisma.technicianDocument.findMany({ where: { userId, deletedAt: null } });
   for (const doc of docs) {
-    await removeStoredFile(doc.storedName);
     await prisma.technicianDocument.update({ where: { id: doc.id }, data: { deletedAt: now } });
+    await removeStoredFile(doc.storedName);
     await writeAudit({ action: "document.deleted", actorId: null, target: doc.id, details: { type: doc.type, by: "retention", status } });
     deleted++;
   }

@@ -21,7 +21,7 @@ export const config = {
   authRateLimit: process.env.AUTH_RATE_LIMIT !== "off",
   // Customer sign-in codes (Part B); both follow authRateLimit.
   customerCodesPerNumberPerHour: 3,
-  customerCodesPerIpPerHour: 10,
+  customerCodesPerIpPerHour: 30, // per IP; carriers share addresses, the per-number limits protect each number (audit C-15)
   customerCodeGapSeconds: 60, // owner decision 2026-11-14 (SEC-02): minimum wait between codes to one number
   customerCodesPerNumberPerDay: 10, // owner decision 2026-11-14 (SEC-02), rolling 24 hours
   // Customer requests (SEC-04, owner decision 2026-11-14): open at once, and new ones per rolling 24 hours.

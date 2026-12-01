@@ -24,6 +24,18 @@ describe("technician onboarding", () => {
     assert.equal(await prisma.user.count({ where: { role: "technician" } }), 0);
   });
 
+  it("sign-up whose second step fails leaves no account behind and the email stays usable (audit C-07)", async () => {
+    const email = "half@example.test";
+    const body = { name: "کارشناس آزمایشی", email, username: "u_half", password: "correct-horse-battery-staple", acceptTerms: true, acceptPrivacy: true };
+    const delegate = prisma.technicianApplication as any, real = delegate.create;
+    delegate.create = () => { throw new Error("db down"); };
+    try {
+      assert.equal((await request(app.getHttpServer()).post("/api/technicians/sign-up").set("Origin", ORIGIN).send(body)).status, 500);
+    } finally { delegate.create = real; }
+    assert.equal(await prisma.user.count({ where: { email } }), 0);
+    assert.equal((await request(app.getHttpServer()).post("/api/technicians/sign-up").set("Origin", ORIGIN).send(body)).status, 201);
+  });
+
   it("sign-up → contact_unverified; both email and mobile must be verified to reach draft", async () => {
     const agent = await signUpTechnician(app, "t2@example.test");
     let me = await agent.get("/api/applications/me");
