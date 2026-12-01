@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router";
-import { api, faDate, faDigits } from "../api";
+import { api, faDate, faDigits, latinDigits } from "../api";
 import { CUSTOMER_NEXT, CUSTOMER_STATUS, REQUEST_TYPE } from "../fa";
 import { ErrorNote, Icon, StatusBadge } from "../components/ui";
 import { useSession } from "../session";
@@ -33,6 +33,7 @@ function Welcome() {
 export function CustomerHome() {
   const { me } = useSession();
   const first = me?.name.trim().split(/\s+/)[0];
+  const greetName = first && !/^\+?\d{6,}$/.test(latinDigits(first)) ? first : null;   // F-19: a customer without a name is stored under the mobile number; greet without it
   const [rows, setRows] = useState<Row[] | null>(null);
   const [error, setError] = useState<unknown>(null);
   const [chip, setChip] = useState<Chip>("all");
@@ -46,7 +47,7 @@ export function CustomerHome() {
   return (
     <main>
       <div className="spread">
-        <h1>{first ? `سلام ${first}` : "سلام"}</h1>
+        <h1>{greetName ? `سلام ${greetName}` : "سلام"}</h1>
         {/* the header already has this button from 561 px up (one primary action per view); the phone header hides it */}
         {!empty && <Link to="/customer/new" className="btn btn-primary cta-phone">درخواست جدید</Link>}
       </div>

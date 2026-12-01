@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Link, matchPath, Navigate, NavLink, Route, Routes, useLocation, useNavigate } from "react-router";
 import { homeFor, useSession } from "./session";
-import { api } from "./api";
+import { api, faDigits } from "./api";
 import { OnlinePill, ThemeToggle } from "./components/ui";
 import { SignIn } from "./pages/SignIn";
 import { SignUp } from "./pages/SignUp";
@@ -145,7 +145,7 @@ export function TopBar() {
         </svg>
         پشتیبان پی‌سی
       </Link>
-      <span className="who muted small">{customer ? "پنل مشتری" : me ? <>پرتال · <span className="top-name" title={me.name}>{me.name}</span></> : "پرتال کارشناس‌ها"}</span>
+      <span className="who muted small">{customer ? "پنل مشتری" : me ? <>پرتال · <span className="top-name" title={faDigits(me.name)}>{faDigits(me.name)}</span></> : "پرتال کارشناس‌ها"}</span>
       {customer && menu && <nav className="desk" aria-label="منو">{links}</nav>}
       <div className="right">
         {me && <OnlinePill />}
@@ -159,7 +159,7 @@ export function TopBar() {
       </div>
       {menu && open && <button type="button" className="menu-backdrop" aria-label="بستن منو" tabIndex={-1} onClick={() => setOpen(false)} />}
       {menu && <nav id="adminMenu" className="topbar-menu" aria-label={admin ? "منوی مدیر" : "منو"} hidden={!open}>
-        {me && <div className="menu-who">{me.name}</div>}
+        {me && <div className="menu-who">{faDigits(me.name)}</div>}
         {groups ? groups.map(([name, items]) => <div key={name} role="group" aria-label={name}><div className="menu-group" aria-hidden="true">{name}</div>{items.map(link)}</div>) : links}
         <button type="button" className="menu-out" onClick={() => void out()}>خروج</button>
       </nav>}

@@ -40,7 +40,7 @@ describe("account page", () => {
     expect(headings()).toEqual(["اطلاعات من", "نام", "نام کاربری", "ایمیل", "موبایل", "رمز عبور", "پروفایل کاری", "درخواست اصلاح"]);
     expect(screen.getByText("Sara_M")).toBeInTheDocument();
     expect(screen.getByText("tech@test.example")).toBeInTheDocument();
-    expect(screen.getByText("09120000001")).toBeInTheDocument();
+    expect(screen.getByText("۰۹۱۲۰۰۰۰۰۰۱")).toBeInTheDocument();
   });
 
   it("admin: same sections, no change-request hint, no work profile", async () => {
@@ -298,5 +298,13 @@ describe("account page", () => {
     expect(errorText("CUSTOMER_EMAIL_FIXED")).toBe("ایمیل حساب مشتری عوض نمی‌شود.");
     expect(errorText("USERNAME_TOO_SHORT")).toBe(errorText("INVALID_USERNAME"));
     expect(errorText("USERNAME_TOO_LONG")).toBe(errorText("INVALID_USERNAME"));
+  });
+});
+
+describe("F-19 mobile in Persian digits", () => {
+  it("shows the saved mobile with Persian digits, left-to-right", async () => {
+    show("/technician/account");
+    const el = await screen.findByText("۰۹۱۲۰۰۰۰۰۰۱");
+    expect(el).toHaveClass("mono");
   });
 });

@@ -469,7 +469,7 @@ main.read { max-width: 760px; }   /* long policy text: a readable line length */
 .menu-backdrop { position: absolute; top: 0; inset-inline: 0; bottom: auto; height: 100vh; height: 100dvh; }   /* the header's backdrop-filter makes it the containing block, so fixed would only cover the bar */
 .pv-side { display: none; }
 .menu-who { display: none; }
-.topbar .switch { color: var(--frame-ink); }
+.topbar .switch { color: var(--ink); }   /* F-28: the bar is a light/dark glass, not the navy frame */
 @media (max-width: 559px) {
   .topbar .switch { padding: 0 2px; gap: 0; min-width: 40px; }
   .topbar .switch::after { width: 40px; }
@@ -514,6 +514,8 @@ table.pv-table td.pv-actions .field { margin: 0; flex: 1 1 160px; }
   table.pv-table td { display: grid; grid-template-columns: minmax(80px, 30%) minmax(0, 1fr); gap: 10px; border: 0; padding: 4px 0; }
   table.pv-table tbody tr:hover td { background: transparent; }
   table.pv-table td > * { grid-column: 2; justify-self: start; }
+  table.pv-table td::before { grid-column: 1; grid-row: 1; }   /* F-20: label stays in column 1; the value (one child) in column 2, whatever .q-age order says */
+  table.pv-table td > .q-age { order: 0; }
   table.pv-table td::before { content: attr(data-label); color: var(--soft); font-weight: 700; }
   table.pv-table td[data-label=""] { display: block; }
   table.pv-table td[data-label=""]::before { content: none; }
