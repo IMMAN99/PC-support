@@ -91,6 +91,7 @@ export const auth = betterAuth({
     enabled: config.authRateLimit, window: 60, max: 30,
     customRules: { "/phone-number/send-otp": { window: 3600, max: config.customerCodesPerIpPerHour } },
   },
+  // session.cookieCache must stay off (default): the banned-user check in /get-session reads the database on every call and relies on it.
   advanced: {
     ipAddress: { ipAddressHeaders: ["x-forwarded-for"] }, // set from the socket in setup-app.ts
     ...(config.cookieDomain ? { crossSubDomainCookies: { enabled: true, domain: config.cookieDomain } } : {}),
