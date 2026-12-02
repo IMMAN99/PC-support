@@ -1,4 +1,10 @@
 import { useSyncExternalStore } from "react";
+import { send } from "./api";
+import { HUMAN_CHECK_STATUS } from "./fa";
+import { solvePuzzle } from "./humanCheckSolve";
+
+export { solvePuzzle };
+const FETCH_TIMEOUT_MS = 15_000, WORKER_TIMEOUT_MS = 30_000;
 
 type Puzzle = { algorithm: string; challenge: string; salt: string; maxNumber: number; signature: string };
 
@@ -8,19 +14,14 @@ const bump = (d: number) => { solving += d; listeners.forEach((l) => l()); };
 /** True while a puzzle is being solved; drives the «در حال بررسی…» status line. */
 export const useHumanChecking = () => useSyncExternalStore((l) => { listeners.add(l); return () => { listeners.delete(l); }; }, () => solving > 0);
 
-const hex = async (s: string) => Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s)))).map((b) => b.toString(16).padStart(2, "0")).join("");
-
-/** Find n in [0, maxNumber] with sha256hex(salt + n) === challenge. Shared by the worker and the main-thread fallback. */
-export async function solvePuzzle(p: Pick<Puzzle, "salt" | "challenge" | "maxNumber">): Promise<number> {
-  for (let n = 0; n <= p.maxNumber; n++) if (await hex(p.salt + n) === p.challenge) return n;
-  throw new Error("HUMAN_CHECK_UNSOLVED");
-}
-
 function solveInWorker(p: Puzzle): Promise<number> {
   return new Promise((resolve, reject) => {
     const w = new Worker(new URL("./humanCheckWorker.ts", import.meta.url), { type: "module" });
-    w.onmessage = (e: MessageEvent<number>) => { w.terminate(); resolve(e.data); };
-    w.onerror = () => { w.terminate(); reject(new Error("HUMAN_CHECK_WORKER")); };
+    const done = (f: () => void) => { clearTimeout(t); w.terminate(); f(); };
+    const t = setTimeout(() => done(() => reject(new Error("HUMAN_CHECK_WORKER_TIMEOUT"))), WORKER_TIMEOUT_MS);
+    w.onmessage = (e: MessageEvent<number | { error: string }>) =>
+      done(() => typeof e.data === "number" ? resolve(e.data) : reject(new Error("HUMAN_CHECK_WORKER")));
+    w.onerror = () => done(() => reject(new Error("HUMAN_CHECK_WORKER")));
     w.postMessage(p);
   });
 }
@@ -29,9 +30,9 @@ function solveInWorker(p: Puzzle): Promise<number> {
 export async function solveHumanCheck(): Promise<string> {
   bump(1);
   try {
-    const res = await fetch("/api/human-check", { credentials: "include" });
-    if (!res.ok) throw new Error("HUMAN_CHECK_FETCH");
-    const puzzle = await res.json() as Puzzle;
+    // Same path as every api() call, so offline, 4xx/5xx and codes are classified alike; a hung request is cut after 15 s.
+    const ac = new AbortController(), timer = setTimeout(() => ac.abort(), FETCH_TIMEOUT_MS);
+    const puzzle = await send<Puzzle>("/api/human-check", { signal: ac.signal }, null).finally(() => clearTimeout(timer));
     let number: number;
     try { number = typeof Worker === "function" ? await solveInWorker(puzzle) : await solvePuzzle(puzzle); }
     catch { number = await solvePuzzle(puzzle); }   // worker blocked or failed: same work on the main thread
@@ -41,5 +42,5 @@ export async function solveHumanCheck(): Promise<string> {
 }
 
 export function HumanCheckStatus() {
-  return <div className="hc-status" role="status" aria-live="polite">{useHumanChecking() && "در حال بررسی…"}</div>;
+  return <div className="hc-status" role="status" aria-live="polite">{useHumanChecking() && HUMAN_CHECK_STATUS}</div>;
 }

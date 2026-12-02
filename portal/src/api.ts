@@ -11,7 +11,7 @@ export async function api<T = unknown>(path: string, init: RequestInit & { json?
   for (let retried = false; ; retried = true) {
     try { return await send<T>(path, rest, token); }
     catch (e) {
-      // One retry with a fresh puzzle: a bad/used/expired one, or the staff sign-in step-up.
+      // One retry with a fresh puzzle (also when the call had no humanCheck option: the server asked for one): a bad/used/expired one, or the staff sign-in step-up.
       const code = e instanceof ApiError ? e.code : "";
       if (retried || (code !== "HUMAN_CHECK_FAILED" && !(code === "HUMAN_CHECK_REQUIRED" && !token))) throw e;
       token = await solveHumanCheck();
@@ -19,7 +19,7 @@ export async function api<T = unknown>(path: string, init: RequestInit & { json?
   }
 }
 
-async function send<T>(path: string, init: RequestInit & { json?: unknown }, token: string | null): Promise<T> {
+export async function send<T>(path: string, init: RequestInit & { json?: unknown }, token: string | null): Promise<T> {
   const { json, headers, ...rest } = init;
   const res = await fetch(path, {
     credentials: "include",

@@ -1,9 +1,10 @@
+import { HUMAN_CHECK_STATUS } from "../fa";
 import { createHash } from "node:crypto";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 import { App } from "../App";
-import { api } from "../api";
-import { solveHumanCheck, solvePuzzle } from "../humanCheck";
+import { api, ApiError } from "../api";
+import { HumanCheckStatus, solveHumanCheck, solvePuzzle } from "../humanCheck";
 import { SessionProvider } from "../session";
 
 const sha = (s: string) => createHash("sha256").update(s).digest("hex");
@@ -88,8 +89,70 @@ describe("status text", () => {
     render(<SessionProvider><MemoryRouter initialEntries={["/forgot"]}><App /></MemoryRouter></SessionProvider>);
     fireEvent.change(await screen.findByLabelText(/ایمیل/), { target: { value: "a@b.c" } });
     fireEvent.submit(document.querySelector("form")!);
-    expect(await screen.findByText("در حال بررسی…")).toBeInTheDocument();
+    expect(await screen.findByText(HUMAN_CHECK_STATUS)).toBeInTheDocument();
     await act(async () => { release(); });
-    await waitFor(() => expect(screen.queryByText("در حال بررسی…")).toBeNull());
+    await waitFor(() => expect(screen.queryByText(HUMAN_CHECK_STATUS)).toBeNull());
+  });
+});
+
+describe("puzzle fetch failures", () => {
+  const base = () => globalThis.fetch;
+  it("a hung puzzle fetch times out: the call rejects and the status clears", async () => {
+    vi.useFakeTimers();
+    try {
+      const inner = base();
+      globalThis.fetch = vi.fn((u: string, i?: RequestInit) => String(u) === "/api/human-check"
+        ? new Promise<Response>((_, rej) => i?.signal?.addEventListener("abort", () => rej(new DOMException("aborted", "AbortError"))))
+        : inner(u, i)) as unknown as typeof fetch;
+      const r = expect(api("/api/x", { method: "POST", humanCheck: true })).rejects.toBeTruthy();
+      await vi.advanceTimersByTimeAsync(15_001);
+      await r;
+      function Probe() { return <HumanCheckStatus />; }
+      render(<Probe />);
+      expect(screen.queryByText(HUMAN_CHECK_STATUS)).toBeNull();
+    } finally { vi.useRealTimers(); }
+  });
+  it("offline puzzle fetch gives the same error as an offline api() call", async () => {
+    const inner = base();
+    globalThis.fetch = vi.fn(async (u: string, i?: RequestInit) => { if (String(u) === "/api/human-check" || String(u) === "/api/off") throw new TypeError("Failed to fetch"); return inner(u, i); }) as unknown as typeof fetch;
+    const plain: unknown = await api("/api/off").catch((e) => e);
+    const guarded: unknown = await api("/api/x", { method: "POST", humanCheck: true }).catch((e) => e);
+    expect(guarded).toBeInstanceOf(TypeError);
+    expect((guarded as object).constructor).toBe((plain as object).constructor);
+  });
+  it("a puzzle 500 or 429 keeps status and code as an ApiError", async () => {
+    const inner = base();
+    globalThis.fetch = vi.fn(async (u: string, i?: RequestInit) => String(u) === "/api/human-check" ? new Response(JSON.stringify({ message: "TOO_MANY" }), { status: 429 }) : inner(u, i)) as unknown as typeof fetch;
+    const e = await api("/api/x", { method: "POST", humanCheck: true }).catch((x) => x);
+    expect(e).toBeInstanceOf(ApiError);
+    expect(e).toMatchObject({ status: 429, code: "TOO_MANY" });
+  });
+});
+
+describe("worker failures", () => {
+  it("a worker that reports an error message falls back to the main thread", async () => {
+    vi.stubGlobal("Worker", class { onmessage: ((e: { data: unknown }) => void) | null = null; onerror = null; terminate() {} postMessage() { queueMicrotask(() => this.onmessage?.({ data: { error: "boom" } })); } });
+    const h = decode(await solveHumanCheck());
+    expect(sha(h.salt + h.number)).toBe(h.challenge);
+  });
+  it("a silent worker times out and falls back", async () => {
+    vi.useFakeTimers();
+    try {
+      vi.stubGlobal("Worker", class { onmessage = null; onerror = null; terminate() {} postMessage() {} });
+      const r = solveHumanCheck();
+      await vi.advanceTimersByTimeAsync(30_001);
+      const h = decode(await r);
+      expect(sha(h.salt + h.number)).toBe(h.challenge);
+    } finally { vi.useRealTimers(); }
+  });
+});
+
+describe("page level", () => {
+  it("CustomerSignIn's send-otp call carries the header", async () => {
+    render(<SessionProvider><MemoryRouter initialEntries={["/customer/signin"]}><App /></MemoryRouter></SessionProvider>);
+    fireEvent.change(await screen.findByLabelText("شمارهٔ موبایل"), { target: { value: "09120000000" } });
+    fireEvent.click(screen.getByRole("button", { name: "فرستادن کد" }));
+    await waitFor(() => expect(calls.some((c) => c.url === "/api/auth/phone-number/send-otp")).toBe(true));
+    expect(calls.find((c) => c.url === "/api/auth/phone-number/send-otp")!.hc).toBeTruthy();
   });
 });

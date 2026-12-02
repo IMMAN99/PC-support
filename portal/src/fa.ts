@@ -47,6 +47,7 @@ export function itemLabel(item: string): string {
 }
 
 /** Server error codes → short Persian messages. Unknown codes fall back to a generic line. */
+export const HUMAN_CHECK_STATUS = "در حال بررسی…";
 const ERRORS: Record<string, string> = {
   HUMAN_CHECK_FAILED: "بررسی امنیتی انجام نشد؛ دوباره امتحان کن.",
   HUMAN_CHECK_REQUIRED: "بررسی امنیتی انجام نشد؛ دوباره امتحان کن.",
