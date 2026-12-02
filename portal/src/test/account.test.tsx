@@ -1,3 +1,4 @@
+import { puzzleResponse } from "./hcPuzzle";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 import { App } from "../App";
@@ -17,6 +18,7 @@ let calls: { method: string; url: string; body: Record<string, unknown> | undefi
 beforeEach(() => {
   me = TECH; routes = {}; calls = [];
   globalThis.fetch = vi.fn(async (url: string, init?: RequestInit) => {
+    if (String(url) === "/api/human-check") return puzzleResponse();
     const method = init?.method ?? "GET";
     const body = init?.body ? JSON.parse(String(init.body)) : undefined;
     calls.push({ method, url: String(url), body });

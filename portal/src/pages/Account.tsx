@@ -137,7 +137,7 @@ function MobileSection({ open, onOpen, onClose }: Edit) {
     const n = latinDigits(mobile.trim());
     if (!/^09\d{9}$/.test(n)) { act.setError(new Error("bad")); return; }
     await act.run(async () => {
-      await api("/api/auth/phone-number/send-otp", { method: "POST", json: { phoneNumber: n } });
+      await api("/api/auth/phone-number/send-otp", { humanCheck: true, method: "POST", json: { phoneNumber: n } });
       setSentTo(n); setTick((t) => t + 1);
     });
   }

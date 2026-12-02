@@ -11,7 +11,7 @@ export function Forgot() {
   async function onSubmit(e: FormEvent) {
     e.preventDefault();
     await run(async () => {
-      await api("/api/auth/request-password-reset", { method: "POST", json: { email: email.trim(), redirectTo: `${location.origin}/reset` } });
+      await api("/api/auth/request-password-reset", { humanCheck: true, method: "POST", json: { email: email.trim(), redirectTo: `${location.origin}/reset` } });
       setSent(true);
     });
   }

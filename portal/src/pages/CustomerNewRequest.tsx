@@ -39,7 +39,7 @@ export function CustomerNewRequest() {
       : { ...common, preferredDate: f.preferredDate.trim() || undefined, preferredSlot: f.preferredSlot, visitChoice: f.visitChoice,
           address: f.visitChoice === "visit" ? f.address.trim() : undefined };
     await act.run(async () => {
-      const r = await api<{ code: string }>("/api/requests", { method: "POST", json: body });
+      const r = await api<{ code: string }>("/api/requests", { humanCheck: true, method: "POST", json: body });
       navigate(`/customer/requests/${r.code}`);
     });
   }

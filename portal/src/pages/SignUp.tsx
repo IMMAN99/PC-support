@@ -29,7 +29,7 @@ export function SignUp() {
   async function onSubmit(e: FormEvent) {
     e.preventDefault();
     await run(async () => {
-      await api("/api/technicians/sign-up", { method: "POST", json: { ...f, email: f.email.trim(), username: f.username.trim() } });
+      await api("/api/technicians/sign-up", { humanCheck: true, method: "POST", json: { ...f, email: f.email.trim(), username: f.username.trim() } });
       await api("/api/auth/sign-in/email", { method: "POST", json: { email: f.email.trim(), password: f.password } });
       await refresh();
       navigate("/verify", { replace: true });
