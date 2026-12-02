@@ -132,6 +132,8 @@ export const auth = betterAuth({
         throw new APIError("FORBIDDEN", { message: "Not available" });
       }
       if (overHttp && CHECKED_PATHS.includes(ctx.path)) humanCheck(ctx.headers);
+      // Anyone can ask for a verification mail to a registered address; the signed-in technician's resend (portal Verify page) needs no puzzle.
+      if (overHttp && ctx.path === "/send-verification-email" && !(await getSessionFromHeaders(ctx.headers))) humanCheck(ctx.headers);
       if (overHttp && FRESH_PATHS.includes(ctx.path)) {
         const current = await getSessionFromHeaders(ctx.headers);
         // The first mobile check (nothing verified yet) is part of onboarding; only changing a verified number needs a fresh sign-in.

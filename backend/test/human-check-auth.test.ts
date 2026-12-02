@@ -4,7 +4,7 @@ import { after, before, beforeEach, describe, it } from "node:test";
 import assert from "node:assert/strict";
 import type { INestApplication } from "@nestjs/common";
 import { config } from "../src/config.js";
-import { createAdmin, makeApp, ORIGIN, PASSWORD, prisma, request, resetUsers, withHumanCheck } from "./helpers.js";
+import { createAdmin, makeApp, signUpTechnician, ORIGIN, PASSWORD, prisma, request, resetUsers, withHumanCheck } from "./helpers.js";
 
 describe("human check on better-auth routes (send-otp, password reset, staff step-up, SMS reserve)", () => {
   let app: INestApplication;
@@ -35,6 +35,21 @@ describe("human check on better-auth routes (send-otp, password reset, staff ste
       assert.equal((await post(path).send({ email: "t@example.test", type: "forget-password" })).status, 403, path);
       assert.equal((await withHumanCheck(post(path)).send({ email: "t@example.test", type: "forget-password" })).status, 403, path);
     }
+  });
+
+  it("send_verification_email_needs_check_only_when_signed_out", async () => {
+    const email = "verify-mail@example.test";
+    const agent = await signUpTechnician(app, email);   // unverified email: a link is mailed on sign-up
+    const body = { email, callbackURL: `${ORIGIN}/verify` };
+    const mails = () => prisma.devOutbox.count({ where: { recipient: email, channel: "email" } });
+    const before = await mails();
+    const bare = await post("/send-verification-email").send(body);
+    assert.equal(bare.status, 400);
+    assert.equal(bare.body.code, "HUMAN_CHECK_FAILED");
+    assert.equal(await mails(), before, "no mail without the check");
+    assert.equal((await withHumanCheck(post("/send-verification-email")).send(body)).status, 200);
+    assert.equal((await agent.post("/api/auth/send-verification-email").set("Origin", ORIGIN).send(body)).status, 200, "the signed-in technician needs no header");
+    assert.equal(await mails(), before + 2);
   });
 
   it("staff_signin_no_check_before_3_failures", async () => {
