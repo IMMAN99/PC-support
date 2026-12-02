@@ -1,4 +1,4 @@
-import { BadRequestException, Body, ConflictException, Controller, HttpCode, Post, Req } from "@nestjs/common";
+import { BadRequestException, Body, ConflictException, Controller, HttpCode, Post, Req, UseGuards } from "@nestjs/common";
 import { Throttle } from "@nestjs/throttler";
 import { AllowAnonymous } from "@thallesp/nestjs-better-auth";
 import type { Request } from "express";
@@ -8,6 +8,7 @@ import { config } from "../config.js";
 import { writeAudit } from "../audit/audit.js";
 import { POLICIES } from "../declarations/policies.js";
 import { prisma } from "../prisma.js";
+import { RequireHumanCheckGuard } from "../human-check/require-human-check.guard.js";
 
 interface SignUpBody { name?: unknown; email?: unknown; username?: unknown; password?: unknown; acceptTerms?: unknown; acceptPrivacy?: unknown }
 
@@ -15,6 +16,7 @@ interface SignUpBody { name?: unknown; email?: unknown; username?: unknown; pass
 export class SignUpController {
   /** Technician self sign-up (A-08). Creates an applicant account only; it grants no access to customers. */
   @Post("sign-up")
+  @UseGuards(RequireHumanCheckGuard)
   @HttpCode(201)
   @AllowAnonymous()
   @Throttle({ default: { limit: 5, ttl: 60_000 } })

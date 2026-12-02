@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import type { INestApplication } from "@nestjs/common";
 import { adminWithTotp, createRequest, type Agent, createAdmin, customerAgent, makeApp, ORIGIN, PASSWORD, prisma, request, resetAll, signIn, signUpTechnician,
-  submittedTechnician } from "./helpers.js";
+  submittedTechnician, withHumanCheck } from "./helpers.js";
 
 type Persona = "anonymous" | "applicant" | "approved" | "adminNoTotp" | "admin" | "customer" | "suspended" | "revoked" | "banned";
 const PERSONAS: Persona[] = ["anonymous", "applicant", "approved", "adminNoTotp", "admin", "customer", "suspended", "revoked", "banned"];
@@ -227,6 +227,8 @@ const AUTH_ADMIN: Record<string, Cells> = {
   "POST /api/auth/change-password":                row(400, 400, 400, 400, 400),
 };
 
+const HUMAN_CHECKED = new Set(["POST /api/technicians/sign-up", "POST /api/requests", "POST /api/requests/track"]);
+
 const expectedStatus = (route: string, persona: Persona, cells: Cells): number => {
   if (persona === "banned") return cells.anonymous;
   if (persona === "customer") return EXTRA[route][0];
@@ -285,6 +287,7 @@ describe("permission matrix", () => {
         const req = method === "GET" ? agent.get(path) : method === "PUT" ? agent.put(path).send({ userId: "x" })
           : method === "PATCH" ? agent.patch(path).send({ userId: "x" })
           : method === "DELETE" ? agent.delete(path) : agent.post(path).send({ userId: "x" });
+        if (HUMAN_CHECKED.has(route)) withHumanCheck(req); // without the header these answer 400 before any other check
         const res = await req.set("Origin", ORIGIN);
         assert.equal(res.status, want, JSON.stringify(res.body));
       });

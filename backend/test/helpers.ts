@@ -8,6 +8,7 @@ import { AppModule } from "../src/app.module.js";
 import { setupApp } from "../src/setup-app.js";
 import { prisma } from "../src/prisma.js";
 import { createAdmin } from "../src/cli/create-admin.js";
+import { createHumanCheck, solveForTest } from "../src/human-check/human-check.js";
 
 export const ORIGIN = "http://127.0.0.1:5173";
 export const PASSWORD = "correct-horse-battery-staple";
@@ -38,6 +39,9 @@ export function totp(base32Secret: string, offsetSteps = 0): string {
   const o = h[h.length - 1] & 0xf;
   return String((h.readUInt32BE(o) & 0x7fffffff) % 1_000_000).padStart(6, "0");
 }
+
+/** Adds a freshly solved human-check header to a supertest request (each puzzle works once). */
+export const withHumanCheck = <T extends { set(k: string, v: string): T }>(req: T): T => req.set("x-human-check", solveForTest(createHumanCheck()));
 
 export type Agent = ReturnType<typeof request.agent>;
 
@@ -77,7 +81,7 @@ export const usernameFor = (email: string) => `u_${email.split("@")[0].toLowerCa
 
 /** Signs up a technician through the public endpoint and signs in. Status: contact_unverified. */
 export async function signUpTechnician(app: INestApplication, email: string) {
-  const res = await request(app.getHttpServer()).post("/api/technicians/sign-up").set("Origin", ORIGIN)
+  const res = await withHumanCheck(request(app.getHttpServer()).post("/api/technicians/sign-up")).set("Origin", ORIGIN)
     .send({ name: "کارشناس آزمایشی", email, username: usernameFor(email), password: PASSWORD, acceptTerms: true, acceptPrivacy: true });
   if (res.status !== 201) throw new Error(`sign-up failed ${res.status} ${JSON.stringify(res.body)}`);
   return (await signIn(app, email)).agent;
@@ -157,7 +161,7 @@ export const REMOTE_REQUEST = { type: "remote", name: "مشتری آزمایشی
 /** Creates a request through a signed-in customer (a fresh one unless `customer` is given). */
 export async function createRequest(app: INestApplication, overrides: Record<string, unknown> = {}, customer?: Awaited<ReturnType<typeof customerAgent>>) {
   const c = customer ?? await customerAgent(app);
-  const res = await c.agent.post("/api/requests").set("Origin", ORIGIN).send({ ...REMOTE_REQUEST, ...overrides });
+  const res = await withHumanCheck(c.agent.post("/api/requests")).set("Origin", ORIGIN).send({ ...REMOTE_REQUEST, ...overrides });
   if (res.status !== 201) throw new Error(`create request ${res.status} ${JSON.stringify(res.body)}`);
   return prisma.serviceRequest.findUniqueOrThrow({ where: { code: res.body.code } });
 }

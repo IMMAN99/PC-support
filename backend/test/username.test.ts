@@ -3,7 +3,7 @@ import { after, before, beforeEach, describe, it } from "node:test";
 import assert from "node:assert/strict";
 import type { INestApplication } from "@nestjs/common";
 import { isValidUsername, normalizeUsername } from "../src/auth/username.js";
-import { adminWithTotp, customerAgent, makeApp, ORIGIN, PASSWORD, prisma, request, resetAll, signUpTechnician } from "./helpers.js";
+import { adminWithTotp, customerAgent, makeApp, ORIGIN, PASSWORD, prisma, request, resetAll, signUpTechnician, withHumanCheck } from "./helpers.js";
 
 describe("username rules", () => {
   it("normalizes Arabic letters, Persian/Arabic digits, ZWNJ, case and spaces", () => {
@@ -34,7 +34,7 @@ describe("usernames", () => {
   after(async () => { await app.close(); });
   beforeEach(async () => { await resetAll(); });
 
-  const signUp = (email: string, username?: string) => request(app.getHttpServer()).post("/api/technicians/sign-up").set("Origin", ORIGIN)
+  const signUp = (email: string, username?: string) => withHumanCheck(request(app.getHttpServer()).post("/api/technicians/sign-up")).set("Origin", ORIGIN)
     .send({ name: "کارشناس آزمایشی", email, password: PASSWORD, acceptTerms: true, acceptPrivacy: true, ...(username === undefined ? {} : { username }) });
   const byUsername = (username: string, password = PASSWORD) => request(app.getHttpServer()).post("/api/auth/sign-in/username")
     .set("Origin", ORIGIN).send({ username, password });

@@ -3,7 +3,7 @@ import { after, before, describe, it } from "node:test";
 import assert from "node:assert/strict";
 import type { INestApplication } from "@nestjs/common";
 import { adminWithTotp, type Agent, approvedTechnician, customerAgent, lastOutbox, makeApp, nextMobile, ORIGIN, prisma, request, resetAll,
-  signUpTechnician } from "./helpers.js";
+  signUpTechnician, withHumanCheck } from "./helpers.js";
 
 describe("customer sign-in by SMS code", () => {
   let app: INestApplication;
@@ -130,7 +130,7 @@ describe("customer sign-in by SMS code", () => {
 
   it("technician sign-up cannot take a customer placeholder email", async () => {
     const email = `${nextMobile()}@customer.invalid`;
-    const res = await request(app.getHttpServer()).post("/api/technicians/sign-up").set("Origin", ORIGIN)
+    const res = await withHumanCheck(request(app.getHttpServer()).post("/api/technicians/sign-up")).set("Origin", ORIGIN)
       .send({ name: "کارشناس آزمایشی", email, username: "cust_placeholder", password: "correct-horse-battery-staple", acceptTerms: true, acceptPrivacy: true });
     assert.equal(res.status, 400, JSON.stringify(res.body));
     assert.equal(await prisma.user.count({ where: { email } }), 0);

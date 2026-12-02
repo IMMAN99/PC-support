@@ -3,7 +3,7 @@ import { after, before, describe, it } from "node:test";
 import assert from "node:assert/strict";
 import type { INestApplication } from "@nestjs/common";
 import { adminWithTotp, approvedTechnician, type Agent, makeApp, ORIGIN, prisma, request, resetAll, signIn,
-  submittedTechnician } from "./helpers.js";
+  submittedTechnician, withHumanCheck } from "./helpers.js";
 
 describe("technician presence (S5)", () => {
   let app: INestApplication;
@@ -52,7 +52,7 @@ describe("technician presence (S5)", () => {
     assert.equal(evil.body.message, "ORIGIN_NOT_ALLOWED");
     assert.equal((await t.agent.post("/api/presence/heartbeat").set("Origin", "http://127.0.0.1:8899").send({ available: false })).status, 200);
     assert.equal((await t.agent.post("/api/presence/heartbeat").send({ available: false })).status, 200, "no Origin (not a browser) is allowed");
-    const anon = await request(app.getHttpServer()).post("/api/requests").set("Origin", "null").send({});
+    const anon = await withHumanCheck(request(app.getHttpServer()).post("/api/requests")).set("Origin", "null").send({});
     assert.equal(anon.status, 403);
     const get = await request(app.getHttpServer()).get("/api/presence").set("Origin", "https://evil.example");
     assert.equal(get.status, 200, "reads are not affected");

@@ -3,14 +3,14 @@ import "./env.js";
 import { after, before, describe, it } from "node:test";
 import assert from "node:assert/strict";
 import type { INestApplication } from "@nestjs/common";
-import { makeApp, request } from "./helpers.js";
+import { makeApp, request, withHumanCheck } from "./helpers.js";
 
 describe("behind the reverse proxy (TRUST_PROXY, TRUSTED_ORIGINS)", () => {
   let app: INestApplication;
   before(async () => { app = await makeApp(); });
   after(async () => { await app.close(); });
 
-  const track = (ip: string, origin = "https://poshtiban.example") => request(app.getHttpServer()).post("/api/requests/track")
+  const track = (ip: string, origin = "https://poshtiban.example") => withHumanCheck(request(app.getHttpServer()).post("/api/requests/track"))
     .set("Origin", origin).set("X-Forwarded-For", ip).send({ code: "PC-ZZZZZZ", last4: "1234" });
 
   it("rate limits count each visitor, not the proxy", async () => {
