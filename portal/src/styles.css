@@ -578,3 +578,7 @@ main.wide > .filters { padding: 8px 10px; background: var(--card); border: 1px s
 .bare-fieldset { border: 0; padding: 0; margin: 0; }
 .mw-320 { max-width: 320px; }
 .lbl-block { display: block; margin-bottom: 6px; font-weight: 700; font-size: 14px; }
+
+/* human check status: out of the shell grid so it never takes a row; empty when idle */
+.hc-status { position: fixed; inset-block-end: 12px; inset-inline-start: 12px; z-index: 50; font-size: .85rem; color: var(--muted, inherit); }
+.hc-status:empty { display: none; }

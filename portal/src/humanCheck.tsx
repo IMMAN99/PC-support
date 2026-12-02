@@ -41,5 +41,5 @@ export async function solveHumanCheck(): Promise<string> {
 }
 
 export function HumanCheckStatus() {
-  return <div role="status" aria-live="polite">{useHumanChecking() && <p className="muted small">در حال بررسی…</p>}</div>;
+  return <div className="hc-status" role="status" aria-live="polite">{useHumanChecking() && "در حال بررسی…"}</div>;
 }
