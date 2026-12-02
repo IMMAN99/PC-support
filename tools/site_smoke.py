@@ -7823,7 +7823,7 @@ def hc_flows(ctx):
                   "header_solves_puzzle": _ck(not bad and len(posts) == 5, f"bad {bad}"),
                   "verify_has_no_header": _ck(all(h is None for p_, h in posts if p_ == "/api/auth/phone-number/verify"), "verify carries none"),
                   "request_filed_and_tracked": _ck(done and shown, f"filed {done}, tracked {shown}"),
-                  "status_line_shown": _ck(len(seen) == 3 and set(seen) == {"در حال بررسی…"}, f"{len(seen)} lines: {sorted(set(seen))}"),
+                  "status_line_shown": _ck(len(seen) == 4 and set(seen) == {"در حال بررسی…"}, f"{len(seen)} lines: {sorted(set(seen))}"),
                   "status_line_enter_submit": _ck(len(seen) > before_track, f"{before_track} before track, {len(seen)} after"),
                   "status_line_removed": _ck(page.evaluate("() => !document.querySelector('span[aria-live=polite].text-brand-gray')"), "none left")}
         checks["health"] = health_check(health.finish())[0]

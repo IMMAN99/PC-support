@@ -2415,6 +2415,8 @@
       let btn = ae && ae.closest ? ae.closest('button') : null;
       const form = !btn && ae && ae.form ? ae.form : null;
       if (form) btn = form.querySelector('button[type=submit], button:not([type])');
+      // no pressed button and no form (focus left on a window title after the code window closed): the open window's own button
+      if (!btn && !form && ae && ae.closest) { const dlg = ae.closest('[role=dialog]'); btn = dlg && dlg.querySelector('button[type=submit], button:not([type])'); }
       let line = null;
       const host = btn ? btn.parentNode : form;
       if (host) {
