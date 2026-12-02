@@ -8,6 +8,8 @@ function required(name: string): string {
 }
 
 const secret = required("BETTER_AUTH_SECRET");
+/** Non-negative integer from the environment; a typo (not a number, negative, fractional) gives the default. */
+const intEnv = (v: string | undefined, d: number) => (v !== undefined && /^\d+$/.test(v.trim()) ? Number(v) : d);
 const list = (v: string | undefined) => (v ?? "").split(",").map((x) => x.trim()).filter(Boolean);
 if (secret.length < 32) throw new Error("BETTER_AUTH_SECRET must be at least 32 characters");
 
@@ -27,7 +29,7 @@ export const config = {
   accountLockFailuresAnyIp: 50, secondStepLockFailuresAnyIp: 25, // the same from all addresses together (one address cannot lock out everyone else until this)
   customerCodesPerNumberPerDay: 10, // owner decision 2026-11-14 (SEC-02), rolling 24 hours
   customerCodesPerNumberPerDayAnyIp: Number(process.env.CUSTOMER_CODES_PER_NUMBER_PER_DAY_ANY_IP ?? 25), // all addresses together, rolling 24 hours (rotating addresses cannot drain the SMS budget on one number)
-  customerCodesReservedForCustomers: Number(process.env.CUSTOMER_CODES_RESERVED_FOR_CUSTOMERS ?? 150), // of the global cap: only numbers of existing customers may use it, so a flood of new numbers cannot lock customers out
+  customerCodesReservedForCustomers: intEnv(process.env.CUSTOMER_CODES_RESERVED_FOR_CUSTOMERS, 150), // of the global cap: only numbers of existing customers may use it, so a flood of new numbers cannot lock customers out
   customerCodesPerDayGlobal: Number(process.env.CUSTOMER_CODES_PER_DAY_GLOBAL ?? 500), // audit F-01: all customer SMS sends per rolling 24 hours (cost cap)
   // Customer requests (SEC-04, owner decision 2026-11-14): open at once, and new ones per rolling 24 hours.
   customerOpenRequestsMax: 3,
@@ -65,7 +67,7 @@ export const config = {
   unclaimedAlertMinutes: 15,
   presenceFreshSeconds: 120, // Q-S5-1: no heartbeat for 2 minutes = not online
   adminListLimit: 200, // C-18: most rows an admin or technician list returns in one answer
-  humanCheckMaxNumber: Number(process.env.HUMAN_CHECK_MAX_NUMBER ?? 100_000), // proof-of-work puzzle difficulty (largest hidden number)
+  humanCheckMaxNumber: intEnv(process.env.HUMAN_CHECK_MAX_NUMBER, 100_000), // proof-of-work puzzle difficulty (largest hidden number)
   presenceCacheMs: Number(process.env.PRESENCE_CACHE_MS ?? 10_000), // C-16: the public online count is kept in memory this long
 };
 
