@@ -64,6 +64,7 @@ export const config = {
   unclaimedAlertMinutes: 15,
   presenceFreshSeconds: 120, // Q-S5-1: no heartbeat for 2 minutes = not online
   adminListLimit: 200, // C-18: most rows an admin or technician list returns in one answer
+  humanCheckMaxNumber: Number(process.env.HUMAN_CHECK_MAX_NUMBER ?? 100_000), // proof-of-work puzzle difficulty (largest hidden number)
   presenceCacheMs: Number(process.env.PRESENCE_CACHE_MS ?? 10_000), // C-16: the public online count is kept in memory this long
 };
 
