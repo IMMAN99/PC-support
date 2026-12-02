@@ -1,14 +1,30 @@
+import { solveHumanCheck } from "./humanCheck";
+
 /** Thin fetch wrapper. Same origin (Vite proxies /api), cookies included; errors carry the server's code. */
 export class ApiError extends Error {
   constructor(public status: number, public code: string, public body: unknown) { super(code); }
 }
 
-export async function api<T = unknown>(path: string, init: RequestInit & { json?: unknown } = {}): Promise<T> {
+export async function api<T = unknown>(path: string, init: RequestInit & { json?: unknown; humanCheck?: boolean } = {}): Promise<T> {
+  const { humanCheck, ...rest } = init;
+  let token = humanCheck ? await solveHumanCheck() : null;
+  for (let retried = false; ; retried = true) {
+    try { return await send<T>(path, rest, token); }
+    catch (e) {
+      // One retry with a fresh puzzle: a bad/used/expired one, or the staff sign-in step-up.
+      const code = e instanceof ApiError ? e.code : "";
+      if (retried || (code !== "HUMAN_CHECK_FAILED" && !(code === "HUMAN_CHECK_REQUIRED" && !token))) throw e;
+      token = await solveHumanCheck();
+    }
+  }
+}
+
+async function send<T>(path: string, init: RequestInit & { json?: unknown }, token: string | null): Promise<T> {
   const { json, headers, ...rest } = init;
   const res = await fetch(path, {
     credentials: "include",
     ...rest,
-    headers: json !== undefined ? { "Content-Type": "application/json", ...headers } : headers,
+    headers: { ...(json !== undefined ? { "Content-Type": "application/json" } : {}), ...(token ? { "x-human-check": token } : {}), ...headers },
     body: json !== undefined ? JSON.stringify(json) : rest.body,
   });
   const text = await res.text();

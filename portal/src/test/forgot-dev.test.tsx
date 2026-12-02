@@ -1,9 +1,10 @@
+import { puzzleResponse } from "./hcPuzzle";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 import { Forgot } from "../pages/Password";
 
 async function submitForgot() {
-  globalThis.fetch = vi.fn(async () => new Response("{}", { status: 200 })) as unknown as typeof fetch;
+  globalThis.fetch = vi.fn(async (url: string) => String(url) === "/api/human-check" ? puzzleResponse() : new Response("{}", { status: 200 })) as unknown as typeof fetch;
   const { container } = render(<MemoryRouter><Forgot /></MemoryRouter>);
   fireEvent.change(container.querySelector("input")!, { target: { value: "a@b.test" } });
   fireEvent.submit(container.querySelector("form")!);

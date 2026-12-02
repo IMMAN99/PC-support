@@ -29,7 +29,7 @@ export function Verify() {
     const n = latinDigits(mobile.trim());
     if (!/^09\d{9}$/.test(n)) { phoneAct.setError(new Error("bad")); return; }
     await phoneAct.run(async () => {
-      await api("/api/auth/phone-number/send-otp", { method: "POST", json: { phoneNumber: n } });
+      await api("/api/auth/phone-number/send-otp", { humanCheck: true, method: "POST", json: { phoneNumber: n } });
       setSentTo(n); setTick((t) => t + 1);
     });
   }

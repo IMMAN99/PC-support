@@ -30,13 +30,13 @@ export function CustomerSignIn() {
     const n = latinDigits(mobile.trim());
     if (!/^09\d{9}$/.test(n)) { setError(new Error("bad")); return; }
     await run(async () => {
-      await api("/api/auth/phone-number/send-otp", { method: "POST", json: { phoneNumber: n } });
+      await api("/api/auth/phone-number/send-otp", { humanCheck: true, method: "POST", json: { phoneNumber: n } });
       setSentTo(n); setWait(RESEND_SECONDS); setCode("");
     });
   }
   async function resend() {
     await run(async () => {
-      await api("/api/auth/phone-number/send-otp", { method: "POST", json: { phoneNumber: sentTo } });
+      await api("/api/auth/phone-number/send-otp", { humanCheck: true, method: "POST", json: { phoneNumber: sentTo } });
       setWait(RESEND_SECONDS); setCode("");
     });
   }

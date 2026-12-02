@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Link, matchPath, Navigate, NavLink, Route, Routes, useLocation, useNavigate } from "react-router";
 import { homeFor, useSession } from "./session";
 import { api, faDigits } from "./api";
+import { HumanCheckStatus } from "./humanCheck";
 import { OnlinePill, ThemeToggle } from "./components/ui";
 import { SignIn } from "./pages/SignIn";
 import { SignUp } from "./pages/SignUp";
@@ -190,6 +191,7 @@ export function App() {
   return (
     <div className={`pv-shell${hasSide(me) ? " has-side" : ""}`}>
       <SkipLink />
+      <HumanCheckStatus />
       <RouteEffects />
       <TopBar />
       <div className="pv-main">
