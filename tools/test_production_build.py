@@ -29,7 +29,9 @@ async def main():
         # Task 21: the config block carries the hashed English dictionary (same origin path; the boot script validates it)
         en_files = sorted((out.parent / "assets/js").glob("en.*.js"))
         en_url = "/assets/js/" + en_files[0].name if len(en_files) == 1 else None
-        if not cfg or json.loads(cfg.group(1)) != {"apiBase": "", "portalBase": "https://portal.poshtiban.example", "i18n": {"en": en_url}}: bad.append(f"config {cfg and cfg.group(1)} dictionary {en_files}")
+        worker_files = sorted((out.parent / "assets/js").glob("human-check-worker.*.js"))
+        worker_url = "/assets/js/" + worker_files[0].name if len(worker_files) == 1 else None   # the config must point at the emitted, hashed worker
+        if not cfg or json.loads(cfg.group(1)) != {"apiBase": "", "portalBase": "https://portal.poshtiban.example", "i18n": {"en": en_url}, "humanCheckWorker": worker_url}: bad.append(f"config {cfg and cfg.group(1)} dictionary {en_files}")
         if len(en_files) == 1:
             src = (ROOT / "assets/i18n/en.js").read_bytes()
             if en_files[0].read_bytes() != src or not re.fullmatch(r"en\.%s\.js" % hashlib.sha256(src).hexdigest()[:10], en_files[0].name): bad.append("dictionary file is not assets/i18n/en.js under its content hash")
@@ -42,8 +44,8 @@ async def main():
         # QA-1 (S-01/P-01): scripts and fonts are separate files; the only inline script is allowed by the Caddyfile hash
         js = sorted(p.name for p in (out.parent / "assets/js").glob("*.js"))
         fonts = sorted(p.name for p in (out.parent / "assets/fonts").glob("*.woff2"))
-        js = [n for n in js if not n.startswith("en.")]     # the dictionary is checked above; 11 page scripts
-        if len(js) != 11 or len(fonts) != 6: bad.append(f"emitted files js={js} fonts={fonts}")
+        js = [n for n in js if not n.startswith("en.")]     # the dictionary is checked above; 13 page scripts, two of them the human check and its worker
+        if len(js) != 13 or len(fonts) != 6 or sum(bool(re.fullmatch(r"human-check(-worker)?\.[0-9a-f]{10}\.js", n)) for n in js) != 2: bad.append(f"emitted files js={js} fonts={fonts}")
         if "base64," in html and "font/woff2;base64" in html: bad.append("fonts still inline")
         inline = [m.group(1) for m in re.finditer(r'<script(?![^>]*\bsrc=)(?![^>]*type="application/(?:ld\+)?json")[^>]*>(.*?)</script>', html, re.S)]
         site_csp = re.findall(r'header Content-Security-Policy "([^"]*)"', (ROOT / "deploy/Caddyfile").read_text())[0]
