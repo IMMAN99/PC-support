@@ -101,6 +101,7 @@ LOCAL_JS_MODULES = (
     "assets/i18n/fa.js",
     "assets/js/site/consent.js",
     "assets/js/ai/provider-response.js",
+    "assets/js/site/human-check.js",
     "assets/js/site/app.js",
     "assets/js/site/motion.js",
     "assets/js/ai/provider-contract.js",
@@ -115,6 +116,8 @@ with open(os.path.join(ROOT, EN_DICT_PATH), "r", encoding="utf-8") as f:
 if "w2.fixture" in en_dict_source:
     raise ValueError("The test fixture dictionary must never be bundled.")
 en_dict_url = "/" + emit("assets/js", "en.js", en_dict_source.encode("utf-8")) if PRODUCTION else None
+# Human check: the solver worker is its own hashed file (a Worker needs an address; the offline file has none and solves in the page).
+worker_url = "/" + emit("assets/js", "human-check-worker.js", open(os.path.join(ROOT, "assets/js/site/human-check-worker.js"), "rb").read()) if PRODUCTION else None
 js_sources = {}
 for relative_path in LOCAL_JS_MODULES:
     source_tag = f'<script src="{relative_path}"></script>'
@@ -148,7 +151,7 @@ if API_BASE is not None:
     if not re.fullmatch(r"(https?://[A-Za-z0-9.\-:\[\]]+)?(/[A-Za-z0-9._~/\-]*)?", API_BASE):
         raise ValueError("POSHTIBAN_API_BASE must be empty, a path, or an http(s) origin with an optional path.")
     page_config = {"apiBase": API_BASE.rstrip("/"), **({"portalBase": PORTAL_BASE.rstrip("/")} if PORTAL_BASE else {}),
-                   **({"i18n": {"en": en_dict_url}} if PRODUCTION else {})}
+                   **({"i18n": {"en": en_dict_url}, "humanCheckWorker": worker_url} if PRODUCTION else {})}
     # QA-1: data, not a script (the CSP allows no inline script but the theme boot); the theme boot reads it.
     offline_html = offline_html.replace(
         "<head>", '<head>\n<script type="application/json" id="poshtiban-config">'

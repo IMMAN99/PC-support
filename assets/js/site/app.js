@@ -20,7 +20,8 @@
     function fmtHours() { return T('office.hours.text'); }
     // W2 5.8: codes the site already handles. Only these may pick a message or flow; any other code counts as none.
     // CUSTOMERS_ONLY (403, a signed-in staff browser) has its own key; its Persian text equals the old «invalid» text (audit:W1A-01).
-    const API_CODE_KEYS = { PHONE_CODE_REQUIRED: K('api.error.auth'), NOT_FOUND: K('api.error.notfound'), CUSTOMERS_ONLY: K('api.error.customersOnly') };
+    const API_CODE_KEYS = { PHONE_CODE_REQUIRED: K('api.error.auth'), NOT_FOUND: K('api.error.notfound'), CUSTOMERS_ONLY: K('api.error.customersOnly'),
+      HUMAN_CHECK_FAILED: K('humancheck.failed') };
     // W2 5.8 outcome table: result = {status, code, timedOut, aborted, networkError, offlineHint}; null = silent (our own cancellation).
     // navigator.onLine is only a hint here: it picks the wording after a request has really failed, never stops one.
     function apiErrorMessageKey(result) {
@@ -2405,7 +2406,30 @@
       }
       return /^https?:$/.test(location.protocol) && /^(127\.0\.0\.1|localhost)$/.test(location.hostname) ? 'http://127.0.0.1:5173' : null;
     })();
-    async function apiCall(path, body) {
+    /* Human check: apiCall(path, body, { humanCheck: true }) solves the puzzle first, sends it as x-human-check, and retries once
+       with a fresh puzzle on HUMAN_CHECK_FAILED. The status line sits after the pressed button (aria-live polite). A puzzle that
+       cannot be fetched or solved ends as HUMAN_CHECK_FAILED, which shows the «security check failed» text. */
+    async function apiCall(path, body, opts) {
+      if (!opts || !opts.humanCheck || API_BASE === null || typeof window.humanCheckedCall !== 'function') return apiCallOnce(path, body);
+      const btn = document.activeElement && document.activeElement.closest ? document.activeElement.closest('button') : null;
+      let line = null;
+      if (btn && btn.parentNode) {
+        line = document.createElement('span');
+        line.setAttribute('aria-live', 'polite');
+        line.className = 'text-xs text-brand-gray'; line.style.marginInlineStart = '8px';
+        btn.parentNode.insertBefore(line, btn.nextSibling);
+        Promise.resolve().then(() => { line.textContent = T('humancheck.status'); });
+      }
+      try {
+        return await window.humanCheckedCall(API_BASE, async header => {
+          return apiCallOnce(path, body, { 'x-human-check': header });
+        });
+      } catch (e) {
+        if (e && e.message && e.message.indexOf('HUMAN_CHECK_') === 0) return { status: 400, data: { message: 'HUMAN_CHECK_FAILED' } };
+        throw Object.assign(new Error('NETWORK'), { networkError: e instanceof TypeError, offlineHint: navigator.onLine === false });
+      } finally { if (line && line.parentNode) line.parentNode.removeChild(line); }
+    }
+    async function apiCallOnce(path, body, extraHeaders) {
       if (API_BASE === null) throw Object.assign(new Error('NO_API'), { networkError: true });   // no server configured: a connection failure
       const ctrl = new AbortController();
       let timedOut = false;
@@ -2413,7 +2437,7 @@
       try {
         const res = await fetch(API_BASE + path, {
           method: body === undefined ? 'GET' : 'POST',
-          headers: body === undefined ? { Accept: 'application/json' } : { Accept: 'application/json', 'Content-Type': 'application/json' },
+          headers: Object.assign(body === undefined ? { Accept: 'application/json' } : { Accept: 'application/json', 'Content-Type': 'application/json' }, extraHeaders),
           body: body === undefined ? undefined : JSON.stringify(body),
           credentials: 'same-origin', cache: 'no-store', signal: ctrl.signal
         });
@@ -2593,7 +2617,7 @@
       st.timer = setInterval(tick, 1000);
       showFormError('phoneCodeError', '');
       let r = null, err = null;
-      try { r = await apiCall('/api/auth/phone-number/send-otp', { phoneNumber: st.phone }); } catch (e) { err = e; }
+      try { r = await apiCall('/api/auth/phone-number/send-otp', { phoneNumber: st.phone }, { humanCheck: true }); } catch (e) { err = e; }
       if (phoneCodeState !== st || (r && r.status === 200)) return;
       showFormError('phoneCodeError', r && r.status === 429 ? T(PHONE_CODE_COPY.tooMany) : apiErrorText(r, err));
     }
@@ -2664,14 +2688,14 @@
       try {
         // W1-1: post first; the server asks for a code (401) only when this browser is not signed in. The page's own
         // idea of the session can be stale (signed in on another tab, or the first session check failed).
-        let r = await apiCall('/api/requests', body);
+        let r = await apiCall('/api/requests', body, { humanCheck: true });
         if (r.status === 401 && r.data && r.data.message === 'PHONE_CODE_REQUIRED') {   // not signed in (or the session ended)
           customerSession = null;
           renderCustomerSession();
           const signedIn = await requirePhoneCode(body.phone);
           if (!signedIn) return { ok: false, message: '' };
           newPanel = signedIn === 'new';   // only a verify 200 in this submit made the account; a 403 meant a session already existed
-          r = await apiCall('/api/requests', body);
+          r = await apiCall('/api/requests', body, { humanCheck: true });
         }
         if (r.status === 201 && r.data && /^PC-[A-Z0-9]{6}$/.test(r.data.code)) {
           pendingRequestKey = null;
@@ -3992,7 +4016,7 @@ other: { name: "کار دیگر", type: "توضیح تو" }
 
       let r = null, err = null;
       trackingBusy = true;
-      try { r = await apiCall('/api/requests/track', { code: val, last4 }); } catch (e) { err = e; } finally { trackingBusy = false; }
+      try { r = await apiCall('/api/requests/track', { code: val, last4 }, { humanCheck: true }); } catch (e) { err = e; } finally { trackingBusy = false; }
 
       if (!r || (r.status !== 200 && r.status !== 404)) {
         if (card) card.classList.add("hidden");
