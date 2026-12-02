@@ -12,7 +12,7 @@ describe("customer sign-in by SMS code", () => {
 
   type Http = Agent | ReturnType<typeof request>;
   const sendOtp = (agent: Http, phoneNumber: string) =>
-    agent.post("/api/auth/phone-number/send-otp").set("Origin", ORIGIN).send({ phoneNumber });
+    withHumanCheck(agent.post("/api/auth/phone-number/send-otp")).set("Origin", ORIGIN).send({ phoneNumber });
   const verify = (agent: Http, body: Record<string, unknown>) =>
     agent.post("/api/auth/phone-number/verify").set("Origin", ORIGIN).send(body);
   const smsCount = (recipient: string) => prisma.devOutbox.count({ where: { recipient, channel: "sms" } });

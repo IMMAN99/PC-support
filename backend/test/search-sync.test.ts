@@ -5,7 +5,7 @@ import type { INestApplication } from "@nestjs/common";
 import { eraseInactiveCustomers, eraseOldRequests } from "../src/retention/retention.js";
 import { searchKey } from "../src/search/normalize.js";
 import { adminWithTotp, approvedTechnician, createAdmin, createRequest, customerAgent, lastOutbox, makeApp, nextMobile, ORIGIN, PASSWORD,
-  prisma, REMOTE_REQUEST, resetAll, resetRequests, signUpTechnician, verifyContact, type Agent } from "./helpers.js";
+  prisma, REMOTE_REQUEST, resetAll, resetRequests, signUpTechnician, verifyContact, type Agent, withHumanCheck } from "./helpers.js";
 
 // Part S, spec §4: searchText is written only by database triggers. Each test drives one real write path and then checks
 // the column AND a raw LIKE (the way the search routes will read it).
@@ -50,7 +50,7 @@ describe("searchText follows every write path (spec §4)", () => {
   after(async () => { await app.close(); await prisma.$disconnect(); });
   beforeEach(async () => { await resetAll(); await resetRequests(); await prisma.changeRequest.deleteMany(); });
 
-  const post = (agent: Agent, path: string, body: object = {}) => agent.post(path).set("Origin", ORIGIN).send(body);
+  const post = (agent: Agent, path: string, body: object = {}) => withHumanCheck(agent.post(path)).set("Origin", ORIGIN).send(body);
   const patch = (agent: Agent, path: string, body: object) => agent.patch(path).set("Origin", ORIGIN).send(body);
   const technician = async (email: string) => {
     const agent = await signUpTechnician(app, email);

@@ -8,7 +8,8 @@ import { writeAudit } from "../audit/audit.js";
 import { sendEmail, sendSmsCode } from "../messaging/messaging.js";
 import { promoteWhenContactVerified } from "../applications/transitions.js";
 import { beginSend, checkCodeLimit, endSend, recordCodeSent } from "../customers/code-limit.js";
-import { type LockKind, LOGIN, lockedNow, lockKey, recordFailure, recordSuccess, SECOND_STEP } from "./lockout.js";
+import { verifyHumanCheck } from "../human-check/human-check.js";
+import { type LockKind, LOGIN, failureCount, lockedNow, lockKey, recordFailure, recordSuccess, SECOND_STEP } from "./lockout.js";
 import { isValidUsername, normalizeUsername } from "./username.js";
 
 /** Iranian mobile numbers, Latin digits (the portal converts Persian digits before sending). */
@@ -21,6 +22,16 @@ const BLOCKED_PATHS = ["/sign-in/phone-number", "/phone-number/request-password-
   "/email-otp/send-verification-otp", "/email-otp/verify-email", "/email-otp/check-verification-otp",
   "/email-otp/request-password-reset", "/email-otp/reset-password", "/sign-in/email-otp", "/forget-password/email-otp",
   "/admin/update-user"];
+
+/** Anyone can call these and each one sends an SMS or email: they need a solved human check (sign-in needs it only after 3 failures). */
+const CHECKED_PATHS = ["/phone-number/send-otp", "/request-password-reset"];
+
+function humanCheck(headers: Headers | undefined, signIn = false): void {
+  const header = headers?.get("x-human-check") ?? undefined;
+  const code = signIn && !header ? "HUMAN_CHECK_REQUIRED" : "HUMAN_CHECK_FAILED";
+  try { if (code === "HUMAN_CHECK_FAILED") return verifyHumanCheck(header); } catch { /* fall through to the error below */ }
+  throw new APIError("BAD_REQUEST", { code, message: code });
+}
 
 /** Changing username, email or mobile takes over an account, so staff need a sign-in from the last 10 minutes (audit F-02). */
 const FRESH_PATHS = ["/update-user", "/email-otp/request-email-change", "/email-otp/change-email", "/phone-number/verify"];
@@ -120,6 +131,7 @@ export const auth = betterAuth({
       if (BLOCKED_PATHS.some((p) => ctx.path.startsWith(p))) {
         throw new APIError("FORBIDDEN", { message: "Not available" });
       }
+      if (overHttp && CHECKED_PATHS.includes(ctx.path)) humanCheck(ctx.headers);
       if (overHttp && FRESH_PATHS.includes(ctx.path)) {
         const current = await getSessionFromHeaders(ctx.headers);
         // The first mobile check (nothing verified yet) is part of onboarding; only changing a verified number needs a fresh sign-in.
@@ -145,6 +157,8 @@ export const auth = betterAuth({
         const key = second ? await secondStepKey(ctx) : await loginKey(ctx.path, ctx.body);
         if (key && ctx.body) tried.set(ctx.body, { kind: second ? SECOND_STEP : LOGIN, key });
         if (key && await lockedNow(second ? SECOND_STEP : LOGIN, key, ipOf(ctx.headers))) throw new APIError("TOO_MANY_REQUESTS", { code: "ACCOUNT_LOCKED", message: "ACCOUNT_LOCKED" });
+        // After 3 wrong passwords from one address, the next password try needs a solved check (the header is spent only then).
+        if (key && !second && overHttp && await failureCount(key, ipOf(ctx.headers) ?? "") >= 3) humanCheck(ctx.headers, true);
       }
       if (ctx.path === "/update-user" && overHttp) {
         // Name (and image) change only through a change request (T-2); this route is for the username alone.

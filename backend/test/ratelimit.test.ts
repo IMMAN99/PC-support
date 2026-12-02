@@ -56,7 +56,7 @@ describe("rate limiting", () => {
     // Random number: the per-number count lives in the append-only audit log, which tests never clear.
     const phone = `0919${String(randomInt(10_000_000)).padStart(7, "0")}`;
     const res = [];
-    for (let i = 0; i < 4; i++) res.push(await request(app.getHttpServer()).post("/api/auth/phone-number/send-otp").set("Origin", ORIGIN).send({ phoneNumber: phone }));
+    for (let i = 0; i < 4; i++) res.push(await withHumanCheck(request(app.getHttpServer()).post("/api/auth/phone-number/send-otp")).set("Origin", ORIGIN).send({ phoneNumber: phone }));
     assert.deepEqual(res.map((r) => r.status), [200, 200, 200, 429]);
     assert.equal(res[3].body.message, "TOO_MANY_CODES");
     assert.equal(await prisma.devOutbox.count({ where: { recipient: phone, channel: "sms" } }), 3);
@@ -67,7 +67,7 @@ describe("rate limiting", () => {
     const { agent } = await customerAgent(app);
     const phone = `0919${String(randomInt(10_000_000)).padStart(7, "0")}`;
     const res = [];
-    for (let i = 0; i < 4; i++) res.push(await agent.post("/api/auth/phone-number/send-otp").set("Origin", ORIGIN).send({ phoneNumber: phone }));
+    for (let i = 0; i < 4; i++) res.push(await withHumanCheck(agent.post("/api/auth/phone-number/send-otp")).set("Origin", ORIGIN).send({ phoneNumber: phone }));
     assert.deepEqual(res.map((r) => r.status), [200, 200, 200, 429]);
     assert.equal(res[3].body.message, "TOO_MANY_CODES");
     assert.equal(await prisma.devOutbox.count({ where: { recipient: phone, channel: "sms" } }), 3);

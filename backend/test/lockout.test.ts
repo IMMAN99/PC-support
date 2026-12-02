@@ -7,7 +7,7 @@ import { fileURLToPath } from "node:url";
 import type { INestApplication } from "@nestjs/common";
 import { config } from "../src/config.js";
 import { lockKey } from "../src/auth/lockout.js";
-import { adminWithTotp, createAdmin, makeApp, ORIGIN, PASSWORD, prisma, request, resetUsers, signIn, totp } from "./helpers.js";
+import { adminWithTotp, createAdmin, makeApp, ORIGIN, PASSWORD, prisma, request, resetUsers, signIn, totp, withHumanCheck } from "./helpers.js";
 
 const cli = join(dirname(fileURLToPath(import.meta.url)), "..", "src", "cli", "unlock-account.js");
 const MIN = 60_000;
@@ -18,7 +18,7 @@ describe("account lockout: per address, account-wide, reset, unlock (review)", (
   after(async () => { await app.close(); });
   beforeEach(resetUsers);
 
-  const login = (email: string, password: string) => request(app.getHttpServer()).post("/api/auth/sign-in/email").set("Origin", ORIGIN).send({ email, password });
+  const login = (email: string, password: string) => withHumanCheck(request(app.getHttpServer()).post("/api/auth/sign-in/email")).set("Origin", ORIGIN).send({ email, password });
   const wrong = (email: string, n: number) => Promise.all(Array.from({ length: n }, () => login(email, "wrong-password-123")));
   const rows = (action: string, target: string, count: number, ago: number, ip: string | ((i: number) => string)) => prisma.auditLog.createMany({
     data: Array.from({ length: count }, (_, i) => ({ action, target, ip: typeof ip === "string" ? ip : ip(i), createdAt: new Date(Date.now() - ago * MIN) })) });

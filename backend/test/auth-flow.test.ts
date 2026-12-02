@@ -3,7 +3,7 @@ import { after, before, beforeEach, describe, it } from "node:test";
 import assert from "node:assert/strict";
 import type { INestApplication } from "@nestjs/common";
 import { config } from "../src/config.js";
-import { adminWithTotp, createAdmin, makeApp, ORIGIN, PASSWORD, prisma, request, resetUsers, signIn, totp } from "./helpers.js";
+import { adminWithTotp, createAdmin, makeApp, ORIGIN, PASSWORD, prisma, request, resetUsers, signIn, totp, withHumanCheck } from "./helpers.js";
 
 describe("admin sign-in with TOTP", () => {
   let app: INestApplication;
@@ -54,7 +54,7 @@ describe("admin sign-in with TOTP", () => {
   it("10 wrong passwords lock the account for 15 minutes, right password included; others are not affected (audit F-02)", async () => {
     await createAdmin("lock1@example.test", "Lock One", PASSWORD);
     await createAdmin("lock2@example.test", "Lock Two", PASSWORD);
-    const body = (email: string, password: string) => request(app.getHttpServer()).post("/api/auth/sign-in/email").set("Origin", ORIGIN).send({ email, password });
+    const body = (email: string, password: string) => withHumanCheck(request(app.getHttpServer()).post("/api/auth/sign-in/email")).set("Origin", ORIGIN).send({ email, password });
     for (let i = 0; i < 10; i++) assert.equal((await body("lock1@example.test", "wrong-password-123")).status, 401, `try ${i + 1}`);
     const locked = await body("lock1@example.test", PASSWORD);
     assert.equal(locked.status, 429);

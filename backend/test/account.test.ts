@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import type { INestApplication } from "@nestjs/common";
 import { config } from "../src/config.js";
 import { adminWithTotp, approvedTechnician, type Agent, customerAgent, lastOutbox, makeApp, nextMobile, ORIGIN, PASSWORD, prisma, request, resetAll,
-  signIn, signUpTechnician, submittedTechnician, verifyContact } from "./helpers.js";
+  signIn, signUpTechnician, submittedTechnician, verifyContact, withHumanCheck } from "./helpers.js";
 
 const NEW_EMAIL = "new@test.example";
 const NEW_PASSWORD = "another-long-password-42";
@@ -15,7 +15,7 @@ describe("account: email, mobile, password", () => {
   after(async () => { await app.close(); });
   beforeEach(async () => { await resetAll(); });
 
-  const post = (agent: Agent, path: string, body: object) => agent.post(`/api/auth${path}`).set("Origin", ORIGIN).send(body);
+  const post = (agent: Agent, path: string, body: object) => withHumanCheck(agent.post(`/api/auth${path}`)).set("Origin", ORIGIN).send(body);
   /** Technician with verified email and mobile. */
   async function technician(email = "t1@example.test") {
     const agent = await signUpTechnician(app, email);

@@ -2,7 +2,7 @@ import "./env.js";
 import { after, afterEach, before, beforeEach, describe, it } from "node:test";
 import assert from "node:assert/strict";
 import type { INestApplication } from "@nestjs/common";
-import { adminWithTotp, createAdmin, customerAgent, lastOutbox, makeApp, nextMobile, ORIGIN, PASSWORD, prisma, resetAll, signUpTechnician, verifyContact, type Agent } from "./helpers.js";
+import { adminWithTotp, createAdmin, customerAgent, lastOutbox, makeApp, nextMobile, ORIGIN, PASSWORD, prisma, resetAll, signUpTechnician, verifyContact, type Agent, withHumanCheck } from "./helpers.js";
 import { randomUUID } from "node:crypto";
 import { existsSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -25,7 +25,7 @@ describe("audit log retention: IP removal and contact masking", () => {
   after(async () => { await app.close(); });
   beforeEach(resetAll);
 
-  const post = (agent: Agent, path: string, body: object) => agent.post(`/api/auth${path}`).set("Origin", ORIGIN).send(body);
+  const post = (agent: Agent, path: string, body: object) => withHumanCheck(agent.post(`/api/auth${path}`)).set("Origin", ORIGIN).send(body);
 
   it("mask_trigger_formats", async () => {
     const row = await prisma.auditLog.create({ data: { action: "test.mask", target: "t-mask", details: {

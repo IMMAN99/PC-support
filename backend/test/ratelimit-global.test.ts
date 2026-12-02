@@ -5,7 +5,7 @@ import { after, before, describe, it } from "node:test";
 import assert from "node:assert/strict";
 import type { INestApplication } from "@nestjs/common";
 import { config } from "../src/config.js";
-import { makeApp, ORIGIN, prisma, request } from "./helpers.js";
+import { makeApp, ORIGIN, prisma, request, withHumanCheck } from "./helpers.js";
 
 // Own file: the cap counts every customer send of the last 24 hours, so no other test may send meanwhile (the runner runs one file at a time).
 describe("customer SMS global daily cap (audit F-01)", () => {
@@ -13,7 +13,7 @@ describe("customer SMS global daily cap (audit F-01)", () => {
   before(async () => { app = await makeApp(); });
   after(async () => { await app.close(); });
 
-  const sendCode = (phone: string) => request(app.getHttpServer()).post("/api/auth/phone-number/send-otp").set("Origin", ORIGIN).send({ phoneNumber: phone });
+  const sendCode = (phone: string) => withHumanCheck(request(app.getHttpServer()).post("/api/auth/phone-number/send-otp")).set("Origin", ORIGIN).send({ phoneNumber: phone });
 
   it("a global daily cap refuses with TOO_MANY_CODES, logs one audit row per day and console.error (audit F-01)", async () => {
     const used = await prisma.auditLog.count({ where: { action: "customer.code_sent", createdAt: { gte: new Date(Date.now() - 86_400_000) } } });

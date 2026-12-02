@@ -27,6 +27,7 @@ export const config = {
   accountLockFailuresAnyIp: 50, secondStepLockFailuresAnyIp: 25, // the same from all addresses together (one address cannot lock out everyone else until this)
   customerCodesPerNumberPerDay: 10, // owner decision 2026-11-14 (SEC-02), rolling 24 hours
   customerCodesPerNumberPerDayAnyIp: Number(process.env.CUSTOMER_CODES_PER_NUMBER_PER_DAY_ANY_IP ?? 25), // all addresses together, rolling 24 hours (rotating addresses cannot drain the SMS budget on one number)
+  customerCodesReservedForCustomers: Number(process.env.CUSTOMER_CODES_RESERVED_FOR_CUSTOMERS ?? 150), // of the global cap: only numbers of existing customers may use it, so a flood of new numbers cannot lock customers out
   customerCodesPerDayGlobal: Number(process.env.CUSTOMER_CODES_PER_DAY_GLOBAL ?? 500), // audit F-01: all customer SMS sends per rolling 24 hours (cost cap)
   // Customer requests (SEC-04, owner decision 2026-11-14): open at once, and new ones per rolling 24 hours.
   customerOpenRequestsMax: 3,

@@ -30,6 +30,11 @@ export async function lockedNow(kind: LockKind, key: string, ip: string | null):
   }));
 }
 
+/** Wrong sign-in tries of one account from one address since its last success, unlock or the window start (drives the human-check step-up). */
+export async function failureCount(accountKey: string, ip: string): Promise<number> {
+  return prisma.auditLog.count({ where: { action: LOGIN.failed, target: accountKey, ip, createdAt: { gt: await countFrom(prisma, LOGIN, accountKey) } } });
+}
+
 export async function recordSuccess(kind: LockKind, key: string, ip: string | null): Promise<void> {
   await prisma.auditLog.create({ data: { action: kind.ok, target: key, ip } });
 }

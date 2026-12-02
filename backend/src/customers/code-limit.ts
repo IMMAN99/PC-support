@@ -27,9 +27,13 @@ export async function recordCodeSent(phone: string, ip: string | null): Promise<
 
 /** Refuses every send once all customers together used `customerCodesPerDayGlobal` codes in 24 hours (SMS cost cap, audit F-01).
  *  One audit row per day and a console.error mark the first refusal so it can alert. */
-async function checkGlobalCap(): Promise<void> {
+async function checkGlobalCap(phone: string): Promise<void> {
   const since = new Date(Date.now() - 86_400_000);
-  if (await prisma.auditLog.count({ where: { action: "customer.code_sent", createdAt: { gte: since } } }) < config.customerCodesPerDayGlobal) return;
+  const used = await prisma.auditLog.count({ where: { action: "customer.code_sent", createdAt: { gte: since } } });
+  if (used < config.customerCodesPerDayGlobal - config.customerCodesReservedForCustomers) return;
+  // The last `customerCodesReservedForCustomers` codes are for numbers that already belong to a customer.
+  if (used < config.customerCodesPerDayGlobal && (await prisma.user.findUnique({ where: { phoneNumber: phone }, select: { role: true } }))?.role === "customer") return;
+  if (used < config.customerCodesPerDayGlobal) throw new APIError("TOO_MANY_REQUESTS", { message: "TOO_MANY_CODES" }); // inside the reserve: no alert, the cap itself is not reached
   if (!(await prisma.auditLog.count({ where: { action: "sms.daily_cap_reached", createdAt: { gte: since } } }))) {
     await writeAudit({ action: "sms.daily_cap_reached", details: { cap: config.customerCodesPerDayGlobal } });
     console.error(`ALERT: customer SMS daily cap (${config.customerCodesPerDayGlobal}) reached; sends are refused`);
@@ -41,7 +45,7 @@ async function checkGlobalCap(): Promise<void> {
  *  only the sends from `ip`, so a stranger's requests cannot use up the customer's day (audit F-01). */
 export async function checkCodeLimit(phone: string, ip: string | null): Promise<void> {
   if (!config.authRateLimit) return;
-  await checkGlobalCap();
+  await checkGlobalCap(phone);
   const target = hashed(phone);
   const now = Date.now();
   const rows = await prisma.auditLog.findMany({ where: { action: "customer.code_sent", target, createdAt: { gte: new Date(now - 86_400_000) } }, select: { createdAt: true, ip: true } });

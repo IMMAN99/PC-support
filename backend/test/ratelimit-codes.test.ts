@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 import type { INestApplication } from "@nestjs/common";
 import { config } from "../src/config.js";
 import { createServer } from "node:http";
-import { makeApp, ORIGIN, prisma, request } from "./helpers.js";
+import { makeApp, ORIGIN, prisma, request, withHumanCheck } from "./helpers.js";
 
 // Own file: Better Auth's per-IP limit (10 codes per hour) is kept in memory per process.
 describe("customer code limits (SEC-02)", () => {
@@ -14,7 +14,7 @@ describe("customer code limits (SEC-02)", () => {
   before(async () => { app = await makeApp(); });
   after(async () => { await app.close(); });
 
-  const sendCode = (phone: string) => request(app.getHttpServer()).post("/api/auth/phone-number/send-otp").set("Origin", ORIGIN).send({ phoneNumber: phone });
+  const sendCode = (phone: string) => withHumanCheck(request(app.getHttpServer()).post("/api/auth/phone-number/send-otp")).set("Origin", ORIGIN).send({ phoneNumber: phone });
   const phoneKey = (phone: string) => createHash("sha256").update(config.authSecret + phone).digest("hex");
 
   it("customer codes: 60 seconds between codes for the same number, enforced by the server", async () => {

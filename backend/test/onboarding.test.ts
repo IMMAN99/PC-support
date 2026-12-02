@@ -53,7 +53,7 @@ describe("technician onboarding", () => {
   it("onboarding: verifying a mobile another account owns answers MOBILE_TAKEN (with the right code) and stays unverified", async () => {
     const c = await customerAgent(app);
     const agent = await signUpTechnician(app, "t2b@example.test");
-    assert.equal((await agent.post("/api/auth/phone-number/send-otp").set("Origin", ORIGIN).send({ phoneNumber: c.phone })).status, 200);
+    assert.equal((await withHumanCheck(agent.post("/api/auth/phone-number/send-otp")).set("Origin", ORIGIN).send({ phoneNumber: c.phone })).status, 200);
     const code = (await lastOutbox(c.phone, "sms")).body;
     const res = await agent.post("/api/auth/phone-number/verify").set("Origin", ORIGIN).send({ phoneNumber: c.phone, code, updatePhoneNumber: true });
     assert.equal(res.status, 400);
@@ -67,7 +67,7 @@ describe("technician onboarding", () => {
   it("phone OTP: wrong code refused; phone password login and reset are disabled; signed-in verify needs updatePhoneNumber", async () => {
     const agent = await signUpTechnician(app, "t3@example.test");
     const http = request(app.getHttpServer());
-    await agent.post("/api/auth/phone-number/send-otp").set("Origin", ORIGIN).send({ phoneNumber: "09120000002" });
+    await withHumanCheck(agent.post("/api/auth/phone-number/send-otp")).set("Origin", ORIGIN).send({ phoneNumber: "09120000002" });
     const bad = await agent.post("/api/auth/phone-number/verify").set("Origin", ORIGIN).send({ phoneNumber: "09120000002", code: "000000", updatePhoneNumber: true });
     assert.notEqual(bad.status, 200);
     for (const path of ["/api/auth/sign-in/phone-number", "/api/auth/phone-number/request-password-reset"]) {

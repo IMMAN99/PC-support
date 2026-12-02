@@ -2,7 +2,7 @@ import "./env.js";
 import { after, before, describe, it } from "node:test";
 import assert from "node:assert/strict";
 import type { INestApplication } from "@nestjs/common";
-import { adminWithTotp, makeApp, ORIGIN, request, resetAll as resetUsers } from "./helpers.js";
+import { adminWithTotp, makeApp, ORIGIN, request, resetAll as resetUsers, withHumanCheck } from "./helpers.js";
 
 describe("dev outbox in development", () => {
   let app: INestApplication;
@@ -11,7 +11,7 @@ describe("dev outbox in development", () => {
 
   it("captures a password-reset email instead of sending it", async () => {
     const { agent } = await adminWithTotp(app, "dev-admin@example.test");
-    const res = await request(app.getHttpServer()).post("/api/auth/request-password-reset").set("Origin", ORIGIN)
+    const res = await withHumanCheck(request(app.getHttpServer()).post("/api/auth/request-password-reset")).set("Origin", ORIGIN)
       .send({ email: "dev-admin@example.test", redirectTo: "http://127.0.0.1:5173/reset" });
     assert.equal(res.status, 200, JSON.stringify(res.body));
     const box = await agent.get("/api/dev/outbox");
