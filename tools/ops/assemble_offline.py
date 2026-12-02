@@ -117,7 +117,9 @@ if "w2.fixture" in en_dict_source:
     raise ValueError("The test fixture dictionary must never be bundled.")
 en_dict_url = "/" + emit("assets/js", "en.js", en_dict_source.encode("utf-8")) if PRODUCTION else None
 # Human check: the solver worker is its own hashed file (a Worker needs an address; the offline file has none and solves in the page).
-worker_url = "/" + emit("assets/js", "human-check-worker.js", open(os.path.join(ROOT, "assets/js/site/human-check-worker.js"), "rb").read()) if PRODUCTION else None
+with open(os.path.join(ROOT, "assets/js/site/human-check-worker.js"), "rb") as f:
+    worker_source = f.read()
+worker_url = "/" + emit("assets/js", "human-check-worker.js", worker_source) if PRODUCTION else None
 js_sources = {}
 for relative_path in LOCAL_JS_MODULES:
     source_tag = f'<script src="{relative_path}"></script>'

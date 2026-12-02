@@ -21,7 +21,11 @@
     });
   }
   window.solveHumanCheck = async function (base) {
-    const res = await window.fetch((base || '') + '/api/human-check', { headers: { Accept: 'application/json' }, credentials: 'same-origin', cache: 'no-store' });
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), 15000);   // a hung endpoint must not leave the status line up
+    let res;
+    try { res = await window.fetch((base || '') + '/api/human-check', { headers: { Accept: 'application/json' }, credentials: 'same-origin', cache: 'no-store', signal: ctrl.signal }); }
+    finally { clearTimeout(timer); }
     if (!res.ok) throw new Error('HUMAN_CHECK_PUZZLE');
     const p = await res.json();
     const cfg = window.POSHTIBAN_CONFIG;
@@ -31,10 +35,29 @@
     else number = await solveHere(p);
     return btoa(JSON.stringify(Object.assign({}, p, { number })));
   };
-  // send(header) -> {status, data}; one retry with a fresh puzzle when the server says HUMAN_CHECK_FAILED
+  // send(header) -> {status, data}; one retry with a fresh puzzle on HUMAN_CHECK_FAILED. A puzzle that cannot be fetched or solved
+  // answers HUMAN_CHECK_FAILED, except a connection failure (TypeError), which keeps the network classification. Errors thrown by
+  // send (time-out, abort, network) pass through untouched.
+  const FAILED = { status: 400, data: { message: 'HUMAN_CHECK_FAILED' } };
+  async function header(base) {
+    try { return await window.solveHumanCheck(base); }
+    catch (e) {
+      if (e && e.name === 'TypeError') {
+        const nav = window.navigator;
+        throw Object.assign(new Error('NETWORK'), { networkError: true, offlineHint: !!nav && nav.onLine === false });
+      }
+      return null;
+    }
+  }
   window.humanCheckedCall = async function (base, send) {
-    let r = await send(await window.solveHumanCheck(base));
-    if (r && r.status === 400 && r.data && r.data.message === 'HUMAN_CHECK_FAILED') r = await send(await window.solveHumanCheck(base));
+    let h = await header(base);
+    if (h === null) return FAILED;
+    let r = await send(h);
+    if (r && r.status === 400 && r.data && r.data.message === 'HUMAN_CHECK_FAILED') {
+      h = await header(base);
+      if (h === null) return FAILED;
+      r = await send(h);
+    }
     return r;
   };
 })();

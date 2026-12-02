@@ -15,9 +15,9 @@ function puzzle(n, maxNumber = 50) {
   const salt = 'expires=9999999999&abc';
   return { algorithm: 'SHA-256', challenge: sha(salt + n), salt, maxNumber, signature: 'sig' + n };
 }
-function load(fetchImpl) {
-  const win = { crypto: globalThis.crypto, fetch: fetchImpl, btoa };
-  vm.runInNewContext(src, { window: win, TextEncoder, JSON, Promise, Uint8Array, Error, Number, String, setTimeout, btoa, fetch: fetchImpl, crypto: globalThis.crypto });
+function load(fetchImpl, extra = {}) {
+  const win = { crypto: globalThis.crypto, fetch: fetchImpl, btoa, navigator: { onLine: true }, ...extra };
+  vm.runInNewContext(src, { window: win, AbortController, clearTimeout, clearTimeout, TextEncoder, JSON, Promise, Uint8Array, Error, Number, String, setTimeout, btoa, fetch: fetchImpl, crypto: globalThis.crypto });
   return win;
 }
 const decode = h => JSON.parse(Buffer.from(h, 'base64').toString('utf8'));
@@ -72,4 +72,34 @@ test('humanCheckedCall retries once on HUMAN_CHECK_FAILED with a fresh puzzle, n
   const ok = await w.humanCheckedCall('', async h => { sent.push(1); return { status: 201, data: {} }; });
   assert.equal(sent.length, 1);
   assert.equal(ok.status, 201);
+});
+
+const ok = n => async () => ({ ok: true, json: async () => puzzle(n) });
+const FAILED = { status: 400, data: { message: 'HUMAN_CHECK_FAILED' } };
+
+test('send errors (timeout, abort, network) pass through with their flags', async () => {
+  for (const flags of [{ timedOut: true }, { aborted: true }, { networkError: true }]) {
+    const w = load(ok(1));
+    const err = Object.assign(new Error('X'), flags);
+    await assert.rejects(w.humanCheckedCall('', async () => { throw err; }), e => e === err);
+  }
+});
+
+test('puzzle fetch connection failure keeps the network (and offline) classification', async () => {
+  const w = load(async () => { throw new TypeError('fetch failed'); }, { navigator: { onLine: false } });
+  await assert.rejects(w.humanCheckedCall('', async () => assert.fail('not sent')), e => e.networkError === true && e.offlineHint === true);
+});
+
+test('puzzle 500 and unsolvable puzzle answer HUMAN_CHECK_FAILED without sending', async () => {
+  let sent = 0;
+  const send = async () => { sent++; return { status: 200, data: {} }; };
+  assert.deepEqual(JSON.parse(JSON.stringify(await load(async () => ({ ok: false, status: 500, json: async () => ({}) })).humanCheckedCall('', send))), FAILED);
+  assert.deepEqual(JSON.parse(JSON.stringify(await load(async () => ({ ok: true, json: async () => ({ ...puzzle(5), challenge: 'f'.repeat(64) }) })).humanCheckedCall('', send))), FAILED);
+  assert.equal(sent, 0);
+});
+
+test('a worker that errors falls back to solving in the page', async () => {
+  class BadWorker { constructor() { setTimeout(() => this.onerror && this.onerror(), 0); } postMessage() {} terminate() {} }
+  const w = load(ok(9), { Worker: BadWorker, POSHTIBAN_CONFIG: { humanCheckWorker: '/w.js' } });
+  assert.equal(decode(await w.solveHumanCheck('')).number, 9);
 });
