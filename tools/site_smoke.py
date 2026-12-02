@@ -13,6 +13,7 @@ Spec: docs/superpowers/specs/2026-11-01-w2-website-redesign-design.md (13 matrix
 3.1 focus ring and visibility with the F and V fixtures in tools/fixtures/focus_ring_fixtures.html, 12 failure injection, P points,
 evidence rules, Q sequences and coverage accounting, 13 functional probes).
 """
+import hashlib
 import argparse, base64, datetime, functools, http.server, io, json, math, os, re, subprocess, sys, tempfile, threading, time, urllib.parse
 from pathlib import Path
 from PIL import Image, ImageChops
@@ -225,6 +226,10 @@ class Site:
                     return self._json({"online": 3})
                 if path == "/api/auth/get-session":
                     return self._json(None)
+                if path == "/api/human-check":   # a real SHA-256 puzzle (answer 7, maxNumber 50); the mocked POST routes never verify it
+                    salt = "expires=9999999999&smoke"
+                    return self._json({"algorithm": "SHA-256", "challenge": hashlib.sha256((salt + "7").encode()).hexdigest(),
+                                       "salt": salt, "maxNumber": 50, "signature": "smoke"})
                 if path.startswith("/api/"):
                     return self.send_error(404)
                 return super().do_GET()

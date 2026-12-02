@@ -295,6 +295,8 @@
     "office.status.open": "دفتر الان باز است",
     "office.status.today": "امروز ساعت ۱۰:۰۰ باز می‌شود",
     "office.status.until": "تا ساعت ۱۷:۰۰ · شنبه تا چهارشنبه",
+    "humancheck.failed": "بررسی امنیتی انجام نشد؛ دوباره امتحان کن.",
+    "humancheck.status": "در حال بررسی…",
     "phonecode.resend": "ارسال دوباره",
     "phonecode.resend.wait": "ارسال دوباره ({n})",
     "phonecode.text": "کد ۶ رقمی را که به {phone} پیامک شد بنویس تا درخواستت برای کارشناس‌ها فرستاده شود.",
