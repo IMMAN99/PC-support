@@ -89,7 +89,7 @@ describe("human check on better-auth routes (send-otp, password reset, staff ste
   });
 
   it("sms_new_numbers_per_address_per_day", async () => {
-    const fromIp = await prisma.auditLog.count({ where: { action: "customer.code_sent", ip: TEST_IP, createdAt: { gte: new Date(Date.now() - 86_400_000) } } });
+    const fromIp = await prisma.auditLog.count({ where: { action: "customer.code_sent", ip: TEST_IP, createdAt: { gte: new Date(Date.now() - 86_400_000) }, details: { path: ["newNumber"], equals: true } } });
     const known = mobile();
     await prisma.user.create({ data: { id: known, name: "c", email: `${known}@customer.invalid`, phoneNumber: known, role: "customer" } });
     const { customerCodesNewPerIpPerDay: perIp, authRateLimit: limited } = config;

@@ -51,6 +51,17 @@ describe("admin sign-in with TOTP", () => {
     assert.equal(me.body.role, "admin");
     assert.equal(me.body.twoFactorEnabled, true);
   });
+  it("'trust this device' is ignored: the next sign-in still asks for the code", async () => {
+    const { secret } = await adminWithTotp(app, "trust@example.test");
+    const first = await signIn(app, "trust@example.test");
+    const good = await first.agent.post("/api/auth/two-factor/verify-totp").set("Origin", ORIGIN).send({ code: totp(secret, 1), trustDevice: true });
+    assert.equal(good.status, 200, JSON.stringify(good.body));
+    const cookies = ([] as string[]).concat(good.headers["set-cookie"] ?? []);
+    assert.ok(!cookies.some((c) => /trust_device/i.test(c)), `trust cookie set: ${cookies.join(" | ")}`);
+    await first.agent.post("/api/auth/sign-out").set("Origin", ORIGIN).send({});
+    const again = await first.agent.post("/api/auth/sign-in/email").set("Origin", ORIGIN).send({ email: "trust@example.test", password: PASSWORD });
+    assert.equal(again.body.twoFactorRedirect, true, "the device is not trusted");
+  });
   it("10 wrong passwords lock the account for 15 minutes, right password included; others are not affected (audit F-02)", async () => {
     await createAdmin("lock1@example.test", "Lock One", PASSWORD);
     await createAdmin("lock2@example.test", "Lock Two", PASSWORD);

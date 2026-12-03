@@ -118,6 +118,7 @@ const ERRORS: Record<string, string> = {
   UNKNOWN_SUBJECT: "موضوع درخواست را از فهرست انتخاب کن.",
   LEAVE_HOURS: "مرخصی باید بین ۱ تا ۱۰ ساعت کامل باشد.",
   LEAVE_IN_PAST: "زمان شروع گذشته است.",
+  INVALID_YEARS: "سابقهٔ کار باید بین ۰ تا ۶۰ سال باشد.",
   TOO_MANY_PENDING_LEAVES: "حداکثر ۵ درخواست مرخصیِ بررسی‌نشده می‌توانی داشته باشی.",
   INVALID_DATE: "تاریخ یا ساعت درست نیست.",
   REASON_TOO_LONG: "دلیل حداکثر ۳۰۰ حرف باشد.",

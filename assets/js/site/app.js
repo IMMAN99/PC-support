@@ -3092,7 +3092,8 @@
         if (top === drawer) items.unshift(document.getElementById('mobileMenuBtn'));
         if (!items.length) return;
         const first = items[0], last = items[items.length - 1], at = document.activeElement;
-        if (!top.contains(at)) { e.preventDefault(); first.focus(); }
+        const inside = top.contains(at) || (top === drawer && at === first);   // the menu button is part of the open menu
+        if (!inside) { e.preventDefault(); first.focus(); }
         else if (e.shiftKey && at === first) { e.preventDefault(); last.focus(); }
         else if (!e.shiftKey && at === last) { e.preventDefault(); first.focus(); }
       });
@@ -3151,7 +3152,7 @@
       const input = document.getElementById('creditCalcInput');
       const out = document.getElementById('creditCalcOut');
       if (!input || !out) return;
-      if (latinDigits(input.value) === '120') input.value = fmtNum(120, curLang());   // the default follows the language
+      if (document.activeElement !== input && latinDigits(input.value) === '120') input.value = fmtNum(120, curLang());   // the default follows the language (never while typing)
       const n = parseInt(latinDigits(input.value).replace(/[^0-9]/g, ''), 10);
       const { min, max } = PRICING.custom;
       if (!n || n < min || n > max) {

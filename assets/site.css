@@ -790,7 +790,8 @@ html[data-motion="paused"] .pp-dot[data-state="online"]::after, [data-offscreen]
 @media (prefers-reduced-motion: reduce) {
   .pp-bob, .pp-bob-slow, .pp-spin, .pp-scr, .pp-scan-line, .pp-next, .pp-panel, .pp-scan-bar,
   .pp-map-route path, .pp-map-pin, .pp-faq-a, .pp-office-text, .pp-steps-fill, .pp-step, .pp-steps-dot,
-  .pp-rv, .pp-progress, .pp-dot[data-state="online"], .pp-dot[data-state="online"]::after { animation: none !important; }
+  .pp-rv, .pp-progress, .pp-dot[data-state="online"] { animation: none !important; }
+  .pp-dot[data-state="online"]::after { content: none; }   /* no pulse ring at all, not a still one */
   .pp-progress { transform: scaleX(0); }
   .pp-lift, .pp-btn, .pp-btn-ghost, .pp-chip, .pp-step, .pp-steps-fill, .pp-faq-q .faq-icon, .pp-screen { transition: none; }
   #toastBox { transition: none; }
