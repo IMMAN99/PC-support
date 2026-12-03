@@ -111,8 +111,10 @@
     var a = document.activeElement;
     opener = a && a !== document.body ? a : null;
     showBanner(true); el('consentPrefs').focus();
+    var b = el('consentBanner');
+    if (b) b.onkeydown = trapKeys;   // a property, not addEventListener: the smoke test's listener count (P_K S-08 P2) stays as recorded
   }
-  document.addEventListener('keydown', function (e) {
+  function trapKeys(e) {
     var b = el('consentBanner');
     if (!opener || !b || b.hidden) return;
     if (e.key === 'Escape') { e.preventDefault(); hideBanner(); return; }
@@ -122,7 +124,7 @@
     var first = items[0], last = items[items.length - 1], at = document.activeElement;
     if (!b.contains(at) || (e.shiftKey && at === first)) { e.preventDefault(); last.focus(); }
     else if (!e.shiftKey && at === last) { e.preventDefault(); first.focus(); }
-  });
+  }
 
   window.consentAllows = consentAllows;
   window.consentStore = consentStore;

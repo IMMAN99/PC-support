@@ -82,8 +82,7 @@ html:not(.dark) :is(.pp-login-menu, .pp-cta-navy, #aiFloatingLauncherBtn) { --ri
 .pp-badge[data-state="online"] { color: #7FE7B5; }
 .pp-badge[data-state="offline"] { color: #FFB4A8; }
 .pp-dot { width: 8px; height: 8px; border-radius: 50%; flex: none; background: #9AA6BC; }
-.pp-dot[data-state="online"] { background: #3DDC97; position: relative; }
-.pp-dot[data-state="online"]::after { content: ""; position: absolute; inset: 0; border-radius: 50%; background: rgba(61,220,151,.55); pointer-events: none; animation: pp-pulse 1.8s infinite; }   /* the ring grows by transform + opacity (a box-shadow animation repaints every frame) */   /* owner decision: the online dot keeps pulsing (audit R1-21); off under reduced motion */
+.pp-dot[data-state="online"] { background: #3DDC97; animation: pp-pulse 1.8s infinite; }   /* owner decision: the online dot keeps pulsing (audit R1-21); off under reduced motion */
 .pp-dot[data-state="offline"] { background: #E5484D; }
 .pp-iconbtn { width: 44px; height: 44px; border-radius: 12px; border: 0; background: transparent; color: var(--frame-ink); display: grid; place-items: center; cursor: pointer; transition: background .15s; flex: none; }
 .pp-iconbtn:hover { background: var(--frame2); color: #FFFFFF; }
@@ -749,7 +748,7 @@ html[dir="ltr"] .pp-bar .bench-bar { transform-origin: left center; }
 }
 
 /* ---------- motion (all of it stops with reduced-motion) ---------- */
-@keyframes pp-pulse { 0% { transform: scale(1); opacity: 1 } 70%, 100% { transform: scale(3.5); opacity: 0 } }
+@keyframes pp-pulse { 0% { box-shadow: 0 0 0 0 rgba(61,220,151,.55) } 70% { box-shadow: 0 0 0 10px rgba(61,220,151,0) } 100% { box-shadow: 0 0 0 0 rgba(61,220,151,0) } }
 @keyframes pp-bob { 0%, 100% { transform: translateY(0) rotate(var(--r, 0deg)) } 50% { transform: translateY(-10px) rotate(var(--r, 0deg)) } }
 @keyframes pp-spin { to { transform: rotate(360deg) } }
 @keyframes pp-fade { from { opacity: 0; transform: scale(.96) } to { opacity: 1; transform: none } }
@@ -773,8 +772,6 @@ html[dir="ltr"] .pp-bar .bench-bar { transform-origin: left center; }
 html[data-motion="paused"] :is(.pp-bob, .pp-bob-slow, .pp-spin, .pp-scan-bar, .pp-map-pin, .pp-map-route path, .pp-dot[data-state="online"], .animate-pulse),
 [data-offscreen]:is(.pp-bob, .pp-bob-slow, .pp-spin, .pp-scan-bar, .pp-map-pin, .pp-dot[data-state="online"], .animate-pulse),
 [data-offscreen] :is(.pp-bob, .pp-bob-slow, .pp-spin, .pp-scan-bar, .pp-map-pin, .pp-map-route path, .pp-dot[data-state="online"], .animate-pulse) { animation-play-state: paused; }
-/* the pulse ring is a pseudo-element, which :is() cannot hold */
-html[data-motion="paused"] .pp-dot[data-state="online"]::after, [data-offscreen].pp-dot[data-state="online"]::after, [data-offscreen] .pp-dot[data-state="online"]::after { animation-play-state: paused; }
 .pp-office-text:not([hidden]) { animation: pp-in .45s var(--ease-out) both; }
 .pp-lift { transition: transform .2s, box-shadow .2s; }
 @media (hover: hover) and (pointer: fine) {
@@ -791,7 +788,6 @@ html[data-motion="paused"] .pp-dot[data-state="online"]::after, [data-offscreen]
   .pp-bob, .pp-bob-slow, .pp-spin, .pp-scr, .pp-scan-line, .pp-next, .pp-panel, .pp-scan-bar,
   .pp-map-route path, .pp-map-pin, .pp-faq-a, .pp-office-text, .pp-steps-fill, .pp-step, .pp-steps-dot,
   .pp-rv, .pp-progress, .pp-dot[data-state="online"] { animation: none !important; }
-  .pp-dot[data-state="online"]::after { content: none; }   /* no pulse ring at all, not a still one */
   .pp-progress { transform: scaleX(0); }
   .pp-lift, .pp-btn, .pp-btn-ghost, .pp-chip, .pp-step, .pp-steps-fill, .pp-faq-q .faq-icon, .pp-screen { transition: none; }
   #toastBox { transition: none; }
