@@ -278,6 +278,7 @@
     "hero.p.wifi.self": "مودم و سیستم را یک بار خاموش و روشن کن.",
     "hero.scan.checking": "در حال بررسی: {label}…",
     "hero.scan.result": "نتیجه: {label}",
+    "hero.step.symptoms": "بررسی نشانه‌ها",
     "link.newtab": "(در صفحهٔ تازه باز می‌شود)",
     "login.label": "ورود",
     "login.panel": "پنل من",

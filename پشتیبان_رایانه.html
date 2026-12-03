@@ -834,14 +834,17 @@
           <div class="pp-laptop-base"></div>
         </div>
       </div>
-      <div class="pp-scan" id="heroScan">
+      <div class="pp-scan" id="heroScan" data-step="0" data-state="idle">
         <div class="pp-scan-track" aria-hidden="true"><div class="pp-scan-bar" id="heroScanBar" hidden></div></div>
         <div class="pp-scan-body">
           <div class="pp-scan-head"><b id="heroScanHead">یک مشکل را انتخاب کن</b><span data-i18n="hero.scan.sample">نمونهٔ پاسخ عیب‌یاب</span></div>
-          <div class="pp-scan-line" id="heroCauses" hidden><span class="pp-num" aria-hidden="true" data-i18n="hero.causes.num">۱</span><span><b data-i18n="hero.causes.title">علت‌های احتمالی:</b> <span data-fill="causes"></span></span></div>
-          <div class="pp-scan-line" id="heroSelf" hidden><span class="pp-num pp-num-peach" aria-hidden="true" data-i18n="hero.self.num">۲</span><span><b data-i18n="hero.self.title">خودت امتحان کن:</b> <span data-fill="self"></span></span></div>
-          <button type="button" class="pp-next" id="heroNext" hidden data-onclick="heroNextStep()"><span data-fill="next"></span><svg class="pp-arw" data-arrow="next" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M19 12H5M11 6l-6 6 6 6"></path></svg></button>
+          <ol class="pp-ck">
+            <li class="pp-ck-item" data-n="1"><span class="pp-ck-tick"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg></span><span class="pp-ck-lbl" data-i18n="hero.step.symptoms">بررسی نشانه‌ها</span></li>
+            <li class="pp-ck-item" data-n="2"><span class="pp-ck-tick"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg></span><span class="pp-ck-lbl" data-i18n="hero.causes.title">علت‌های احتمالی:</span><div class="pp-scan-line" id="heroCauses" hidden><span data-fill="causes"></span></div></li>
+            <li class="pp-ck-item" data-n="3"><span class="pp-ck-tick"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg></span><span class="pp-ck-lbl" data-i18n="hero.self.title">خودت امتحان کن:</span><div class="pp-scan-line" id="heroSelf" hidden><span data-fill="self"></span></div></li>
+          </ol>
         </div>
+        <button type="button" class="pp-next" id="heroNext" hidden data-onclick="heroNextStep()"><span data-fill="next"></span><svg class="pp-arw" data-arrow="next" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M19 12H5M11 6l-6 6 6 6"></path></svg></button>
       </div>
     </div>
   </section>

@@ -245,6 +245,42 @@ html.dark .pp-hero-v3 :is(.pp-scan, .pp-ask-box, .pp-chip) { --surface: #FFFFFF;
   .pp-hero-v3 .pp-scr-bsod { padding-inline: 27%; }   /* the error text stays clear of the chips that overlap the screen edges */
 }
 
+/* Hero result card (owner's pick, 2026-12-03): a checklist that ticks as the steps advance, one fixed height for all four answers,
+   and a full-bleed dark action bar as the card's bottom edge. app.js (heroLayout) sets --hero-h (longest step-4 answer), --hero-bottom
+   (card bottom = bottom of the remote-support button), --hero-laptop-top, --hero-slow-top (>=1280) and --hero-stage-h (<1280) on #overview. */
+.pp-hero-v3 .pp-scan { height: var(--hero-h, auto); display: flex; flex-direction: column; }
+.pp-hero-v3 .pp-scan-body { flex: 1 1 auto; min-height: 0; padding: 16px 20px 20px; gap: 12px; }
+.pp-hero-v3 .pp-scan-head { flex-wrap: wrap; }
+.pp-hero-v3 .pp-scan-bar[hidden] { display: block; }   /* the track keeps sweeping while the hero is active (gated by the motion pause list) */
+.pp-ck { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.pp-ck-item { display: grid; grid-template-columns: 24px 1fr; column-gap: 10px; align-items: start; }
+.pp-ck-tick { width: 22px; height: 22px; margin-top: 4px; border-radius: 50%; border: 2px solid var(--line); display: grid; place-items: center; transition: background-color .2s ease-out, border-color .2s ease-out; }
+.pp-ck-tick svg { width: 12px; height: 12px; opacity: 0; transform: scale(.6); transition: opacity .2s ease-out, transform .25s cubic-bezier(.23, 1, .32, 1); }
+.pp-ck-lbl { font-weight: 700; color: var(--soft); transition: color .2s ease-out; }
+.pp-ck-item .pp-scan-line { grid-column: 2; }
+#heroScan[data-step="1"] .pp-ck-item[data-n="1"] .pp-ck-tick, #heroScan[data-step="2"] .pp-ck-item[data-n="2"] .pp-ck-tick, #heroScan[data-step="3"] .pp-ck-item[data-n="3"] .pp-ck-tick { border-color: var(--orange); animation: pp-ck-pulse 1s ease-in-out infinite; }
+#heroScan[data-step="1"] .pp-ck-item[data-n="1"] .pp-ck-lbl, #heroScan[data-step="2"] .pp-ck-item[data-n="2"] .pp-ck-lbl, #heroScan[data-step="3"] .pp-ck-item[data-n="3"] .pp-ck-lbl { color: var(--ink); }
+#heroScan[data-step="2"] .pp-ck-item[data-n="1"] .pp-ck-tick, #heroScan[data-step="3"] .pp-ck-item:is([data-n="1"], [data-n="2"]) .pp-ck-tick, #heroScan[data-step="4"] .pp-ck-tick { background: #1E9E63; border-color: #1E9E63; }
+#heroScan[data-step="2"] .pp-ck-item[data-n="1"] .pp-ck-tick svg, #heroScan[data-step="3"] .pp-ck-item:is([data-n="1"], [data-n="2"]) .pp-ck-tick svg, #heroScan[data-step="4"] .pp-ck-tick svg { opacity: 1; transform: none; }
+#heroScan[data-step="2"] .pp-ck-item[data-n="1"] .pp-ck-lbl, #heroScan[data-step="3"] .pp-ck-item:is([data-n="1"], [data-n="2"]) .pp-ck-lbl, #heroScan[data-step="4"] .pp-ck-lbl { color: var(--ink); }
+@keyframes pp-ck-pulse { 50% { opacity: .35; } }
+/* the action bar: the card's bottom edge (the card's overflow:hidden rounds its corners), subtle divider on top, arrow at the end */
+.pp-hero-v3 .pp-next { flex: none; margin: auto 0 0; min-height: 58px; padding: 12px 20px; border-radius: 0; border-top: 1px solid rgba(255, 255, 255, .16); }
+html:root .pp-hero-v3 .pp-next:focus-visible:focus-visible:focus-visible { outline: 3px solid #FFFFFF !important; outline-offset: -6px !important; box-shadow: none; }   /* inside the clipped card: a white ring on the dark bar */
+.pp-hero-v3 .pp-scan.pp-measure { position: absolute; top: 0; bottom: auto; height: auto; visibility: hidden; pointer-events: none; inset-inline: auto; }
+.pp-measure, .pp-measure * { animation: none !important; transition: none !important; }
+@media (min-width: 1280px) {
+  .pp-hero-v3 .pp-scan { bottom: var(--hero-bottom, 0px); }
+  .pp-hero-v3 .pp-laptop-wrap { top: var(--hero-laptop-top, 40px); }
+  .pp-hero-v3 .pp-chip[data-problem="slow"] { top: var(--hero-slow-top, 268px); }
+}
+@media (max-width: 1279px) { .pp-hero-v3 .pp-stage { height: var(--hero-stage-h, 560px); } }
+@media (prefers-reduced-motion: reduce) {
+  .pp-ck-tick { animation: none !important; }
+  .pp-ck-tick, .pp-ck-tick svg, .pp-ck-lbl { transition: none; }
+  .pp-hero-v3 .pp-scan-bar { transform: none; width: 100%; opacity: .4; }
+}
+
 /* ---------- live strip ---------- */
 .pp-strip { padding-bottom: 24px; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: 16px; }
 .pp-tile { padding: 20px 22px; border-radius: 24px; background: var(--blue); color: var(--ink); border: 1px solid var(--edge); display: flex; align-items: center; gap: 16px; text-decoration: none; min-width: 0; }
