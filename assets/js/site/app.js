@@ -2874,14 +2874,16 @@
     function heroLayout() {
       const hero = document.getElementById('overview'), stage = hero && hero.querySelector('.pp-stage'), wrap = hero && hero.querySelector('.pp-laptop-wrap');
       if (!stage || !wrap || !document.getElementById('heroScan')) return;
-      const vars = ['--hero-h', '--hero-bottom', '--hero-laptop-top', '--hero-stage-h', '--hero-slow-top'], set = (k, v) => hero.style.setProperty(k, v);
+      const vars = ['--hero-h', '--hero-bottom', '--hero-laptop-top', '--hero-lift', '--hero-stage-h', '--hero-slow-top'], set = (k, v) => hero.style.setProperty(k, v);
       vars.forEach(v => hero.style.removeProperty(v));
       const H = heroMeasure(), wh = wrap.getBoundingClientRect().height, btn = hero.querySelector('.pp-hero-alt button');
       set('--hero-h', H + 'px');
       if (matchMedia('(min-width: 1280px)').matches && btn) {
         const sr = stage.getBoundingClientRect(), off = sr.bottom - btn.getBoundingClientRect().bottom, boxTop = sr.height - off - H;
         set('--hero-bottom', off + 'px');
-        set('--hero-laptop-top', Math.round(boxTop - HERO_GAP - wh) + 'px');
+        const lapTop = Math.round(boxTop - HERO_GAP - wh);
+        set('--hero-laptop-top', lapTop + 'px');
+        set('--hero-lift', Math.max(0, 40 - lapTop) + 'px');   // 40 px = the laptop's resting top (site.css)
         const slow = hero.querySelector('.pp-chip[data-problem="slow"]'), ch = slow.offsetHeight, st = parseFloat(getComputedStyle(slow).top);
         if (st + ch > boxTop - 10) set('--hero-slow-top', Math.round(boxTop - 10 - ch) + 'px');
       } else {

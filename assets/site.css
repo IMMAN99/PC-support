@@ -280,6 +280,9 @@ html.dark .pp-hero-v3 :is(.pp-scan, .pp-ask-box, .pp-chip) { --surface: #FFFFFF;
   .pp-hero-v3 .pp-scan { bottom: var(--hero-bottom, 0px); }
   .pp-hero-v3 .pp-laptop-wrap { top: var(--hero-laptop-top, 40px); }
   .pp-hero-v3 .pp-chip[data-problem="slow"] { top: var(--hero-slow-top, 268px); }
+  /* the laptop rises by --hero-lift to keep the box gap; the first chip and its label rise with it, so the chip stays above the frame */
+  .pp-hero-v3 .pp-chip[data-problem="bsod"] { top: calc(4px - var(--hero-lift, 0px)); }
+  .pp-hero-v3 .pp-ask { top: calc(-28px - var(--hero-lift, 0px)); }
 }
 @media (max-width: 1279px) { .pp-hero-v3 .pp-stage { height: var(--hero-stage-h, 560px); } }
 @media (prefers-reduced-motion: reduce) {
