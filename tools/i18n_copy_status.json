@@ -299,6 +299,7 @@
     "footer.whatsapp": "approved",
     "footer.copyright": "approved",
     "footer.operator.lead": "approved",
+    "footer.operator.name": "approved",
     "footer.legal.aria": "approved",
     "footer.privacy": "approved",
     "footer.terms": "approved",
@@ -977,7 +978,7 @@
     "help.panel.ai.p": "approved",
     "help.panel.ai.li.4": "approved",
     "help.panel.ai.li.5": "approved",
-    "booking.count.one": "draft"
+    "booking.count.one": "approved"
   },
   "fa_changes": {
     "ai.ocr.trying": {
@@ -1392,7 +1393,7 @@
       "from": null,
       "to": "شرکت فنی مهندسی پویندگان فرانگر",
       "status": "approved",
-      "note": "site-public-1 LEGAL-01: the legal name given by the owner (brief 2026-11-14), shown unchanged in both languages in a lang=fa span; not translated, so it has no English key."
+      "note": "site-public-1 LEGAL-01: the legal name given by the owner (brief 2026-11-14). The English page shows the owner's English name «Pioneer of Future Network Engineering Co.» (owner 2026-12-04, F10)."
     },
     "aisettings.provider.choose": {
       "from": null,

@@ -6927,12 +6927,12 @@ def v3_check_foot_blocks(ctx):
         txt = re.sub(r"\s+", " ", page.evaluate("document.querySelector('footer.pp-foot').textContent"))
         need = ["اداره‌شده توسط", "شرکت فنی مهندسی پویندگان فرانگر", "راه‌های کمک", "دفتر", "© ۱۴۰۵ پشتیبان پی‌سی", "قیمت‌ها و طرح‌ها"]
         lack = [t for t in need if t not in txt]
-        lang = page.evaluate("(() => { const e = [...document.querySelectorAll('footer.pp-foot [lang=fa]')].map(x => x.textContent.trim()); return e; })()")
+        lang = page.evaluate("(() => { const e = document.querySelector('footer.pp-foot [data-i18n=\"footer.operator.name\"]'); return e ? [e.textContent.trim()] : []; })()")
         return result("V3-FOOT-BLOCKS", {"links_present": ("pass" if not miss else "fail", f"{len(V3_FOOT_LINKS)} links of origin/dev (href or handler, and key); missing {miss}"),
                                          "count_not_lower": ("pass" if n >= len(V3_FOOT_LINKS) else "fail", f"{n} links and buttons in the footer, origin/dev had {len(V3_FOOT_LINKS)}"),
                                          "messengers_hidden": ("pass" if hidden == "none" else "fail", f"display {hidden!r}"),
                                          "texts_kept": ("pass" if not lack else "fail", f"missing {lack}"),
-                                         "company_in_lang_fa": ("pass" if "شرکت فنی مهندسی پویندگان فرانگر" in lang else "fail", f"{lang}")})
+                                         "company_named": ("pass" if "شرکت فنی مهندسی پویندگان فرانگر" in lang else "fail", f"{lang} (English page: footer.operator.name, F10)")})
     finally:
         c.close()
 

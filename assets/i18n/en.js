@@ -358,6 +358,7 @@
     "footer.whatsapp": "WhatsApp",
     "footer.copyright": "© 1405 (2026) Poshtiban PC",
     "footer.operator.lead": "Operated by",
+    "footer.operator.name": "Pioneer of Future Network Engineering Co.",
     "footer.legal.aria": "Legal texts",
     "footer.privacy": "Privacy (in Persian)",
     "footer.terms": "Terms of use (in Persian)",
