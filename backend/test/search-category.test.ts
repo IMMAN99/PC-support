@@ -51,6 +51,7 @@ describe("admin request search by problem type", () => {
     await remote(NET, "اینترنت قطع است");
     assert.deepEqual(await codes({ q: "صفحه آبی" }), [a.code]);
     assert.deepEqual(await codes({ q: "صفحهٔ آبی" }), [a.code]);
+    assert.deepEqual(await codes({ q: "صفحه ابی" }), [a.code]); // آ and ا are one letter in search (troubleshoot portal #9)
     assert.deepEqual(await codes({ q: "ویندوس" }), [a.code]);
     assert.deepEqual(await codes({ q: "خاموش" }), [a.code]);
   });

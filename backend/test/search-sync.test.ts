@@ -63,7 +63,7 @@ describe("searchText follows every write path (spec §4)", () => {
     it("technician sign-up", async () => {
       await signUpTechnician(app, "S1@Example.test");
       const u = await prisma.user.findUniqueOrThrow({ where: { email: "s1@example.test" } });
-      assert.ok((await userText(u.id)).startsWith("کارشناس آزمایشی s1@example.test u_s1"));
+      assert.ok((await userText(u.id)).startsWith("کارشناس ازمایشی s1@example.test u_s1"));
       await expectUser(u.id);
       assert.equal(await found("user", "کارشناس آزمایشی", u.id), 1);
       assert.equal(await found("user", "u_s1", u.id), 1);

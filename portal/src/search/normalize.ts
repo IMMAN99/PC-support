@@ -8,7 +8,8 @@ export const SEARCH_WHITESPACE = "[\\u0009-\\u000D\\u0020\\u0085\\u00A0\\u1680\\
 const WS_RUN = new RegExp(SEARCH_WHITESPACE + "+", "g");
 // One character at a time: a regex like ^WS+|WS+$ backtracks quadratically on long inner whitespace runs.
 const IS_WS = new RegExp(`^${SEARCH_WHITESPACE}$`);
-const LETTERS: Record<string, string> = { "\u064A": "\u06CC", "\u0643": "\u06A9", "\u0629": "\u0647" }; // ي→ی ك→ک ة→ه
+const LETTERS: Record<string, string> = { "\u064A": "\u06CC", "\u0643": "\u06A9", "\u0629": "\u0647",
+  "\u0622": "\u0627", "\u0623": "\u0627", "\u0625": "\u0627" }; // ي→ی ك→ک ة→ه, آ أ إ→ا («ابی» finds «آبی»)
 
 export const codePointLength = (s: string) => [...s].length;
 
@@ -23,7 +24,7 @@ export function trimSearchWhitespace(s: string): string {
 export function searchKey(s: string): string {
   return s
     .replace(/[\u200B\u200C\uFEFF]/g, "")
-    .replace(/[\u064A\u0643\u0629]/g, (c) => LETTERS[c])
+    .replace(/[\u064A\u0643\u0629\u0622\u0623\u0625]/g, (c) => LETTERS[c])
     .replace(/[\u06F0-\u06F9]/g, (c) => String(c.charCodeAt(0) - 0x06f0))
     .replace(/[\u0660-\u0669]/g, (c) => String(c.charCodeAt(0) - 0x0660))
     .replace(/[\u064B-\u065F\u0640]/g, "")
