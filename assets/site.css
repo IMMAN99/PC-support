@@ -720,7 +720,12 @@ html[dir="ltr"] .pp-bar .bench-bar { transform-origin: left center; }
 .pp-scan-bar { animation: pp-scanmove 1.2s linear infinite; }
 .pp-map-route path { animation: pp-dash 1.6s linear infinite; }
 .pp-map-pin { animation: pp-pin 3s ease-in-out infinite; }
-.pp-bob, .pp-bob-slow, .pp-map-pin, .pp-map-route path, .pp-scr .pp-spin { animation-iteration-count: 3; }
+/* Owner motion rule 2026-12-03: decorative loops run forever, but motion.js pauses them when offscreen ([data-offscreen] on their section),
+   idle 15 s, tab hidden, a dialog/menu/drawer is open, typing in the hero box, or data saver is on (html[data-motion="paused"]).
+   Loading spinners (.animate-spin, .pp-think) are functional and stay out of this list. */
+html[data-motion="paused"] :is(.pp-bob, .pp-bob-slow, .pp-spin, .pp-scan-bar, .pp-map-pin, .pp-map-route path, .pp-dot[data-state="online"], .animate-pulse),
+[data-offscreen]:is(.pp-bob, .pp-bob-slow, .pp-spin, .pp-scan-bar, .pp-map-pin, .pp-dot[data-state="online"], .animate-pulse),
+[data-offscreen] :is(.pp-bob, .pp-bob-slow, .pp-spin, .pp-scan-bar, .pp-map-pin, .pp-map-route path, .pp-dot[data-state="online"], .animate-pulse) { animation-play-state: paused; }
 .pp-office-text:not([hidden]) { animation: pp-in .45s var(--ease-out) both; }
 .pp-lift { transition: transform .2s, box-shadow .2s; }
 @media (hover: hover) and (pointer: fine) {
