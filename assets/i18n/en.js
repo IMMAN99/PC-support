@@ -711,6 +711,7 @@
     "bench.sata.read": "Up to 560 MB/s",
     "bench.sata.read.diff": "About 3 to 4 times a hard drive",
     "booking.count": "{n} items",
+    "booking.count.one": "{n} item",
     "booking.count.none": "No topic",
     "booking.intake.charger.office": "I'll bring the device's charger too.",
     "booking.intake.charger.visit": "I'll have the device's charger ready.",

@@ -126,6 +126,7 @@
     "bench.sata.read": "تا ۵۶۰ MB/s",
     "bench.sata.read.diff": "حدود ۳ تا ۴ برابر هارد",
     "booking.count": "{n} مورد",
+    "booking.count.one": "{n} مورد",
     "booking.count.none": "بدون موضوع",
     "booking.intake.charger.office": "شارژر دستگاه را هم همراهم می‌آورم.",
     "booking.intake.charger.visit": "شارژر دستگاه را آماده می‌گذارم.",

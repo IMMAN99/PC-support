@@ -79,7 +79,13 @@
     el('consentAccept').textContent = T(c.accept);
     el('consentReject').textContent = T(c.reject);
   }
-  function hideBanner() { var b = el('consentBanner'); if (b) b.hidden = true; }
+  var opener = null;   // set only when the footer link re-opens the panel: Esc and a Tab trap apply then, not to the first-visit banner
+  function hideBanner() {
+    var b = el('consentBanner'), o = opener;
+    if (b) b.hidden = true;
+    opener = null;
+    if (o && o.isConnected) { try { o.focus(); } catch (_) {} }
+  }
   function setDetails(open) {
     el('consentDetails').hidden = !open;
     el('consentSave').hidden = !open;
@@ -101,7 +107,22 @@
   }
   function consentToggleDetails() { setDetails(true); el('consentPrefs').focus(); }
   function consentSaveDetails() { consentChoose(el('consentPrefs').checked); }
-  function openConsentSettings() { showBanner(true); el('consentPrefs').focus(); }
+  function openConsentSettings() {
+    var a = document.activeElement;
+    opener = a && a !== document.body ? a : null;
+    showBanner(true); el('consentPrefs').focus();
+  }
+  document.addEventListener('keydown', function (e) {
+    var b = el('consentBanner');
+    if (!opener || !b || b.hidden) return;
+    if (e.key === 'Escape') { e.preventDefault(); hideBanner(); return; }
+    if (e.key !== 'Tab') return;
+    var items = Array.prototype.filter.call(b.querySelectorAll('a[href], button, input:not([disabled])'), function (n) { return n.offsetParent !== null; });
+    if (!items.length) return;
+    var first = items[0], last = items[items.length - 1], at = document.activeElement;
+    if (!b.contains(at) || (e.shiftKey && at === first)) { e.preventDefault(); last.focus(); }
+    else if (!e.shiftKey && at === last) { e.preventDefault(); first.focus(); }
+  });
 
   window.consentAllows = consentAllows;
   window.consentStore = consentStore;
