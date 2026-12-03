@@ -2224,15 +2224,31 @@ async def main():
         check(not low, "R1-20  تضاد رنگ همهٔ متن‌های صفحه و پنجره‌ها (با نتیجه‌های رنگی ابزارها) در هر دو تم کافی است",
               "; ".join(low)[:600] or f"{len(STATES)} حالت × ۲ تم")
 
-        # R1-21 — loops run 3 rounds then stop (laptop, chip, map pin/route, screen spinner; the get-help dashed line left in phase 3); the online dot keeps pulsing.
+        # R1-21 — decorative loops run forever; paused when idle (15 s rule, shortened here), offscreen, or a dialog is open; running when active and in view.
+        await pg.add_init_script("window.__ppIdleMs = 1500")   # test-only shortcut for the 15 s idle wait
         await pg.goto(FILE, wait_until="load"); await pg.wait_for_timeout(400)
-        loops = await pg.evaluate("""() => { setPresenceOnline(2); heroPick('slow', true);
+        st = "() => [...document.querySelectorAll('.pp-bob-slow, .pp-bob, .pp-map-pin, .pp-dot[data-state=\"online\"]')].map(e => getComputedStyle(e).animationPlayState)"
+        loops = await pg.evaluate("""() => { setPresenceOnline(2); window.scrollTo(0, 0);
             const it = s => [...document.querySelectorAll(s)].map(e => getComputedStyle(e).animationIterationCount);
-            return { bob: it('.pp-bob, .pp-bob-slow'), pin: it('.pp-map-pin'), spin: it('.pp-scr:not([hidden]) .pp-spin'),
-                     dot: it('.pp-dot[data-state="online"]') }; }""")
-        finite = all(v and all(x == "3" for x in v) for k, v in loops.items() if k != "dot")
-        check(finite and loops["dot"] and all(x == "infinite" for x in loops["dot"]),
-              "R1-21  حرکت‌های تکراری بعد از ۳ دور می‌ایستند؛ نقطهٔ آنلاین (تصمیم مالک) همچنان می‌تپد", f"{loops}")
+            return { bob: it('.pp-bob, .pp-bob-slow'), pin: it('.pp-map-pin'), dot: it('.pp-dot[data-state="online"]') }; }""")
+        infinite = all(v and all(x == "infinite" for x in v) for v in loops.values())
+        lap = "() => getComputedStyle(document.querySelector('.pp-bob-slow')).animationPlayState"
+        await pg.mouse.move(100, 100); await pg.wait_for_timeout(300)
+        active = await pg.evaluate(lap)
+        await pg.wait_for_timeout(2400)   # > 1.5 s idle
+        idle_p = await pg.evaluate(lap)
+        await pg.mouse.move(120, 120); await pg.wait_for_timeout(300)
+        woke = await pg.evaluate(lap)
+        await pg.evaluate("document.querySelector('.pp-foot').scrollIntoView()"); await pg.mouse.move(130, 130); await pg.wait_for_timeout(400)
+        off = await pg.evaluate(lap)
+        await pg.evaluate("window.scrollTo(0, 0)"); await pg.mouse.move(140, 140); await pg.wait_for_timeout(400)
+        back = await pg.evaluate(lap)
+        await pg.evaluate("document.getElementById('bookingModal').classList.remove('hidden')"); await pg.mouse.move(150, 150); await pg.wait_for_timeout(300)
+        dlg = await pg.evaluate(lap)
+        await pg.evaluate("document.getElementById('bookingModal').classList.add('hidden')")
+        check(infinite and active == "running" and idle_p == "paused" and woke == "running" and off == "paused" and back == "running" and dlg == "paused",
+              "R1-21  حرکت‌های تکراری بی‌پایان‌اند؛ هنگام بیکاری، خارج از دید و باز بودن پنجره متوقف و در حالت فعال و در دید در حال اجرا هستند",
+              f"{loops} active={active} idle={idle_p} woke={woke} offscreen={off} back={back} dialog={dlg}")
 
         # R1-22 — help tab 01 no longer repeats the AI section's title and text; its button still leads to the AI tool.
         tab1 = await pg.evaluate("""() => { const p = document.getElementById('helpPanel-ai');
