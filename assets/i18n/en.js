@@ -60,7 +60,6 @@
     "hero.trust.permission": "Connects only with your permission",
     "hero.trust.office": "Office: Sat–Wed, 10:00–17:00",
     "hero.remote.button": "Request remote support",
-    "hero.os": "Windows, macOS and Linux",
     "hero.screen.pick": "Pick a problem",
     "hero.scan.sample": "Sample troubleshooter answer",
     "hero.causes.num": "1",
