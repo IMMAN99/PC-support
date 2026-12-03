@@ -976,7 +976,8 @@
     "ram.amt.64.sub": "approved",
     "help.panel.ai.p": "approved",
     "help.panel.ai.li.4": "approved",
-    "help.panel.ai.li.5": "approved"
+    "help.panel.ai.li.5": "approved",
+    "booking.count.one": "draft"
   },
   "fa_changes": {
     "ai.ocr.trying": {
