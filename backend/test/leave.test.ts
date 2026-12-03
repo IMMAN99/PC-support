@@ -49,6 +49,14 @@ describe("hourly leave (T-6)", () => {
     } finally { config.adminListLimit = saved; }
   });
 
+  it("create: at most 5 pending requests per technician", async () => {
+    const t = await tech();
+    for (let i = 1; i <= 5; i++) assert.equal((await ask(t.agent, { startsAt: iso(i * 24 * H), hours: 1 })).status, 201);
+    const res = await ask(t.agent, { startsAt: iso(6 * 24 * H), hours: 1 });
+    assert.equal(res.status, 409);
+    assert.equal(res.body.message, "TOO_MANY_PENDING_LEAVES");
+  });
+
   it("create: whole hours 1–10, reason ≤ 300, valid date, not in the past", async () => {
     const t = await tech();
     const startsAt = iso(2 * H);

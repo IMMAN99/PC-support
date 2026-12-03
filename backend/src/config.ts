@@ -30,6 +30,7 @@ export const config = {
   customerCodesPerNumberPerDay: 10, // owner decision 2026-11-14 (SEC-02), rolling 24 hours
   customerCodesPerNumberPerDayAnyIp: Number(process.env.CUSTOMER_CODES_PER_NUMBER_PER_DAY_ANY_IP ?? 25), // all addresses together, rolling 24 hours (rotating addresses cannot drain the SMS budget on one number)
   customerCodesReservedForCustomers: intEnv(process.env.CUSTOMER_CODES_RESERVED_FOR_CUSTOMERS, 150), // of the global cap: only numbers of existing customers may use it, so a flood of new numbers cannot lock customers out
+  customerCodesNewPerIpPerDay: intEnv(process.env.CUSTOMER_CODES_NEW_PER_IP_PER_DAY, 100), // codes per address per 24 h to numbers that are not customers yet, so one address cannot use up the new-customer share of the global cap
   customerCodesPerDayGlobal: Number(process.env.CUSTOMER_CODES_PER_DAY_GLOBAL ?? 500), // audit F-01: all customer SMS sends per rolling 24 hours (cost cap)
   // Customer requests (SEC-04, owner decision 2026-11-14): open at once, and new ones per rolling 24 hours.
   customerOpenRequestsMax: 3,
@@ -81,6 +82,7 @@ export function productionProblems(c: typeof config): string[] {
   if (!https(c.portalUrl)) p.push("PORTAL_URL must be the portal's https:// address");
   if (!c.authRateLimit) p.push("AUTH_RATE_LIMIT=off is for tests only; remove it online (it switches off every sign-in and SMS limit)");
   if (!c.trustProxy) p.push("TRUST_PROXY must be set when the API runs behind the reverse proxy (e.g. loopback)");
+  else if (/^(true|\*|0\.0\.0\.0\/0|::\/0)$/i.test(c.trustProxy.trim())) p.push("TRUST_PROXY must name the proxy (e.g. loopback), not trust every hop: clients could choose their own address");
   if (!["smsir", "kavenegar"].includes(c.sms.provider)) p.push("SMS_PROVIDER must be smsir or kavenegar (codes would never reach customers)");
   else {
     if (!c.sms.apiKey) p.push("SMS_API_KEY must be the SMS provider's key");

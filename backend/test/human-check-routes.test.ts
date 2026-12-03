@@ -3,7 +3,7 @@ import { after, before, describe, it } from "node:test";
 import assert from "node:assert/strict";
 import type { INestApplication } from "@nestjs/common";
 import { createHumanCheck, solveForTest } from "../src/human-check/human-check.js";
-import { makeApp, ORIGIN, request, resetAll, usernameFor, PASSWORD, withHumanCheck } from "./helpers.js";
+import { makeApp, ORIGIN, request, resetAll, usernameFor, PASSWORD, TEST_IP, withHumanCheck } from "./helpers.js";
 
 describe("human check guards the public routes", () => {
   let app: INestApplication;
@@ -24,7 +24,7 @@ describe("human check guards the public routes", () => {
       assert.match(JSON.stringify(res.body), /HUMAN_CHECK_FAILED/);
     });
     it(`${path}: a solved header passes the check, and it works only once`, async () => {
-      const h = solveForTest(createHumanCheck());
+      const h = solveForTest(createHumanCheck(TEST_IP));
       assert.equal((await post(path).set("x-human-check", h).send(body)).status, ok);
       const again = await post(path).set("x-human-check", h).send(body);
       assert.equal(again.status, 400);

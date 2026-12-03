@@ -29,13 +29,15 @@ const CHECKED_PATHS = ["/phone-number/send-otp", "/request-password-reset"];
 function humanCheck(headers: Headers | undefined, signIn = false): void {
   const header = headers?.get("x-human-check") ?? undefined;
   const code = signIn && !header ? "HUMAN_CHECK_REQUIRED" : "HUMAN_CHECK_FAILED";
-  try { if (code === "HUMAN_CHECK_FAILED") return verifyHumanCheck(header); } catch { /* fall through to the error below */ }
+  try { if (code === "HUMAN_CHECK_FAILED") return verifyHumanCheck(header, ipOf(headers) ?? ""); } catch { /* fall through to the error below */ }
   throw new APIError("BAD_REQUEST", { code, message: code });
 }
 
 /** Changing username, email or mobile takes over an account, so staff need a sign-in from the last 10 minutes (audit F-02). */
 const FRESH_PATHS = ["/update-user", "/email-otp/request-email-change", "/email-otp/change-email", "/phone-number/verify"];
 const FRESH_MS = 10 * 60_000;
+/** Admin and technician sessions: an absolute maximum after sign-in, so a stolen staff cookie stops working within a day. */
+const STAFF_SESSION_MAX_MS = 24 * 3600_000;
 
 /** Customers have no email; Better Auth needs one, so they get a placeholder that can never receive mail. */
 export const customerEmail = (phone: string) => `${phone}@customer.invalid`;
@@ -132,6 +134,8 @@ export const auth = betterAuth({
         throw new APIError("FORBIDDEN", { message: "Not available" });
       }
       if (overHttp && CHECKED_PATHS.includes(ctx.path)) humanCheck(ctx.headers);
+      // "Trust this device" would skip the second step for 30 days; staff always enter the code.
+      if (TWO_FACTOR_PATHS.includes(ctx.path) && ctx.body && typeof ctx.body === "object") (ctx.body as { trustDevice?: boolean }).trustDevice = false;
       // Anyone can ask for a verification mail to a registered address; the signed-in technician's resend (portal Verify page) needs no puzzle.
       if (overHttp && ctx.path === "/send-verification-email" && !(await getSessionFromHeaders(ctx.headers))) humanCheck(ctx.headers);
       if (overHttp && FRESH_PATHS.includes(ctx.path)) {
@@ -222,6 +226,12 @@ export const auth = betterAuth({
         const u = (returned as { user?: { id?: string; banned?: boolean | null; banExpires?: Date | string | null } } | null)?.user;
         if (u?.banned && (!u.banExpires || new Date(u.banExpires).getTime() > Date.now())) {
           await prisma.session.deleteMany({ where: { userId: u.id } });
+          return ctx.json(null);
+        }
+        // Staff sessions end STAFF_SESSION_MAX_MS after sign-in even when used every day (customers keep the 7-day rolling session).
+        const s = (returned as { session?: { id?: string; createdAt?: Date | string } } | null)?.session;
+        if (u && s?.id && (u as { role?: string | null }).role !== "customer" && s.createdAt && Date.now() - new Date(s.createdAt).getTime() > STAFF_SESSION_MAX_MS) {
+          await prisma.session.deleteMany({ where: { id: s.id } });
           return ctx.json(null);
         }
       }

@@ -4,7 +4,7 @@ import { after, before, beforeEach, describe, it } from "node:test";
 import assert from "node:assert/strict";
 import type { INestApplication } from "@nestjs/common";
 import { config } from "../src/config.js";
-import { createAdmin, makeApp, signUpTechnician, ORIGIN, PASSWORD, prisma, request, resetUsers, withHumanCheck } from "./helpers.js";
+import { createAdmin, makeApp, signUpTechnician, ORIGIN, PASSWORD, prisma, request, resetUsers, TEST_IP, withHumanCheck } from "./helpers.js";
 
 describe("human check on better-auth routes (send-otp, password reset, staff step-up, SMS reserve)", () => {
   let app: INestApplication;
@@ -86,5 +86,18 @@ describe("human check on better-auth routes (send-otp, password reset, staff ste
       assert.deepEqual(statuses, [200, 200, 200, 200, 200, 200, 429, 429]); // 10 - 4 = 6 codes for new numbers
       assert.equal(await send(known), 200); // a customer still gets a code from the reserve
     } finally { config.customerCodesPerDayGlobal = cap; config.customerCodesReservedForCustomers = reserve; config.authRateLimit = limited; console.error = realError; }
+  });
+
+  it("sms_new_numbers_per_address_per_day", async () => {
+    const fromIp = await prisma.auditLog.count({ where: { action: "customer.code_sent", ip: TEST_IP, createdAt: { gte: new Date(Date.now() - 86_400_000) } } });
+    const known = mobile();
+    await prisma.user.create({ data: { id: known, name: "c", email: `${known}@customer.invalid`, phoneNumber: known, role: "customer" } });
+    const { customerCodesNewPerIpPerDay: perIp, authRateLimit: limited } = config;
+    config.customerCodesNewPerIpPerDay = fromIp + 2; config.authRateLimit = true;
+    try {
+      const send = async (p: string) => (await withHumanCheck(post("/phone-number/send-otp")).send({ phoneNumber: p })).status;
+      assert.deepEqual([await send(mobile()), await send(mobile()), await send(mobile())], [200, 200, 429]);
+      assert.equal(await send(known), 200); // an existing customer is not held by the per-address limit
+    } finally { config.customerCodesNewPerIpPerDay = perIp; config.authRateLimit = limited; }
   });
 });

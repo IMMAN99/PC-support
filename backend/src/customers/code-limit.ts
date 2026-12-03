@@ -41,11 +41,21 @@ async function checkGlobalCap(phone: string): Promise<void> {
   throw new APIError("TOO_MANY_REQUESTS", { message: "TOO_MANY_CODES" });
 }
 
+/** Codes from one address to numbers that are not customers yet, per 24 hours: one address cannot use up the new-customer
+ *  share of the global cap. High enough for a shared carrier address (CGNAT); existing customers are never counted against it. */
+async function checkNewNumbersPerIp(phone: string, ip: string | null): Promise<void> {
+  if (!ip) return;
+  if ((await prisma.user.findUnique({ where: { phoneNumber: phone }, select: { role: true } }))?.role === "customer") return;
+  const fromIp = await prisma.auditLog.count({ where: { action: "customer.code_sent", ip, createdAt: { gte: new Date(Date.now() - 86_400_000) } } });
+  if (fromIp >= config.customerCodesNewPerIpPerDay) throw new APIError("TOO_MANY_REQUESTS", { message: "TOO_MANY_CODES" });
+}
+
 /** The hourly limit, the gap and the any-address daily ceiling count the number's sends from any address; the daily limit
  *  only the sends from `ip`, so a stranger's requests cannot use up the customer's day (audit F-01). */
 export async function checkCodeLimit(phone: string, ip: string | null): Promise<void> {
   if (!config.authRateLimit) return;
   await checkGlobalCap(phone);
+  await checkNewNumbersPerIp(phone, ip);
   const target = hashed(phone);
   const now = Date.now();
   const rows = await prisma.auditLog.findMany({ where: { action: "customer.code_sent", target, createdAt: { gte: new Date(now - 86_400_000) } }, select: { createdAt: true, ip: true } });

@@ -23,8 +23,8 @@ export class QueueController {
   async queue(@Session() s: UserSession) {
     const me = await techActor(s.user.id, await canDoTechWork(s.user as never));
     const [waiting, escalated, mine, appointments] = await Promise.all([
-      prisma.serviceRequest.findMany({ where: { status: "new" }, orderBy: { createdAt: "asc" }, take: 200, select: SUMMARY }), // C-18: the 200 oldest, so nothing waits behind the cap
-      me.isSenior ? prisma.serviceRequest.findMany({ where: { status: "escalated" }, orderBy: { updatedAt: "asc" }, take: 200, select: SUMMARY }) : [],
+      prisma.serviceRequest.findMany({ where: { status: "new", ...(me.onSite === false ? { type: "remote" as const } : {}) }, orderBy: { createdAt: "asc" }, take: 200, select: SUMMARY }), // C-18: the 200 oldest, so nothing waits behind the cap
+      me.isSenior ? prisma.serviceRequest.findMany({ where: { status: "escalated", ...(me.onSite === false ? { type: "remote" as const } : {}) }, orderBy: { updatedAt: "asc" }, take: 200, select: SUMMARY }) : [],
       prisma.serviceRequest.findFirst({ where: { assigneeId: me.id, status: { in: ACTIVE } }, select: { id: true, code: true, status: true } }),
       prisma.serviceRequest.findMany({ where: { assigneeId: me.id, status: "appointment_scheduled" }, orderBy: { appointmentAt: "asc" },
         select: { id: true, code: true, appointmentKind: true, appointmentAt: true } }),
@@ -72,7 +72,8 @@ export class RequestDetailController {
     const customerDevices = r.customerId ? await prisma.customerDevice.findMany({ where: { userId: r.customerId }, orderBy: { createdAt: "asc" } }) : undefined;
     const customerUsername = actor.kind === "admin" && r.customerId
       ? (await prisma.user.findUnique({ where: { id: r.customerId }, select: { displayUsername: true } }))?.displayUsername ?? null : undefined;
-    return { ...r, assignee, ...(customerDevices ? { customerDevices } : {}), ...(customerUsername !== undefined ? { customerUsername } : {}) };
+    const { clientKey: _k, ...shown } = r; // the customer's retry key is internal (searchText is omitted by the client, src/prisma.ts)
+    return { ...shown, assignee, ...(customerDevices ? { customerDevices } : {}), ...(customerUsername !== undefined ? { customerUsername } : {}) };
   }
 
   @Post(":id/move")

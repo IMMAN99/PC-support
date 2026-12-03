@@ -26,6 +26,11 @@ describe("human check (proof of work)", () => {
     assert.match(p.signature, /^[0-9a-f]{64}$/);
   });
   it("accepts_solved", () => { verifyHumanCheck(solveForTest(createHumanCheck())); });
+  it("rejects_other_address", () => {
+    const h = solveForTest(createHumanCheck("203.0.113.5"));
+    assert.throws(() => verifyHumanCheck(h, "198.51.100.7"), /HUMAN_CHECK_FAILED/);
+    verifyHumanCheck(h, "203.0.113.5");
+  });
   it("rejects_bad_signature", () => {
     const p = createHumanCheck();
     fails(solveForTest({ ...p, signature: "0".repeat(64) }));

@@ -6,8 +6,9 @@ import { verifyHumanCheck } from "./human-check.js";
 @Injectable()
 export class RequireHumanCheckGuard implements CanActivate {
   canActivate(ctx: ExecutionContext): boolean {
-    const h = ctx.switchToHttp().getRequest<Request>().headers["x-human-check"];
-    verifyHumanCheck(typeof h === "string" ? h : undefined);
+    const req = ctx.switchToHttp().getRequest<Request>();
+    const h = req.headers["x-human-check"];
+    verifyHumanCheck(typeof h === "string" ? h : undefined, String(req.headers["x-forwarded-for"] ?? ""));
     return true;
   }
 }

@@ -24,6 +24,8 @@ model AuditLog {
   @@index([createdAt])
   @@index([actorId])
   @@index([action, target, createdAt])
+  @@index([action, createdAt]) // the SMS daily cap counts one action over 24 hours
+  @@index([action, ip, createdAt]) // codes from one address to new numbers per day
   @@index([target])
   @@map("audit_log")
 }

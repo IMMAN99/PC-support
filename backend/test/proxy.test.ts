@@ -3,15 +3,17 @@ import "./env.js";
 import { after, before, describe, it } from "node:test";
 import assert from "node:assert/strict";
 import type { INestApplication } from "@nestjs/common";
-import { makeApp, request, withHumanCheck } from "./helpers.js";
+import { createHumanCheck, solveForTest } from "../src/human-check/human-check.js";
+import { makeApp, request } from "./helpers.js";
 
 describe("behind the reverse proxy (TRUST_PROXY, TRUSTED_ORIGINS)", () => {
   let app: INestApplication;
   before(async () => { app = await makeApp(); });
   after(async () => { await app.close(); });
 
-  const track = (ip: string, origin = "https://poshtiban.example") => withHumanCheck(request(app.getHttpServer()).post("/api/requests/track"))
-    .set("Origin", origin).set("X-Forwarded-For", ip).send({ code: "PC-ZZZZZZ", last4: "1234" });
+  // Behind the proxy the visitor's address is the forwarded one, and the puzzle is bound to it.
+  const track = (ip: string, origin = "https://poshtiban.example") => request(app.getHttpServer()).post("/api/requests/track")
+    .set("x-human-check", solveForTest(createHumanCheck(ip))).set("Origin", origin).set("X-Forwarded-For", ip).send({ code: "PC-ZZZZZZ", last4: "1234" });
 
   it("rate limits count each visitor, not the proxy", async () => {
     const codes: number[] = [];

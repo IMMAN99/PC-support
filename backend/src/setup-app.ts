@@ -23,8 +23,10 @@ export function setupApp(app: INestApplication) {
   // cannot choose its own value: the socket address, or behind a trusted proxy (TRUST_PROXY) the address the proxy
   // passed on, as Express resolves it into req.ip. Nest's throttler and the audit log use req.ip too.
   if (config.trustProxy) app.getHttpAdapter().getInstance().set("trust proxy", config.trustProxy);
-  app.use((req: Request, _res: Response, next: NextFunction) => {
+  app.use((req: Request, res: Response, next: NextFunction) => {
     req.headers["x-forwarded-for"] = (config.trustProxy ? req.ip : req.socket.remoteAddress) ?? "";
+    // Answers hold personal data: never cached by the browser or a proxy (routes that are safe to cache set their own header).
+    res.setHeader("Cache-Control", "no-store");
     next();
   });
 }

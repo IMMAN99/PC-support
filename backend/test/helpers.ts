@@ -41,7 +41,9 @@ export function totp(base32Secret: string, offsetSteps = 0): string {
 }
 
 /** Adds a freshly solved human-check header to a supertest request (each puzzle works once). */
-export const withHumanCheck = <T extends { set(k: string, v: string): T }>(req: T): T => req.set("x-human-check", solveForTest(createHumanCheck()));
+/** The address supertest connects from; human-check puzzles are bound to it. */
+export const TEST_IP = "127.0.0.1";
+export const withHumanCheck = <T extends { set(k: string, v: string): T }>(req: T): T => req.set("x-human-check", solveForTest(createHumanCheck(TEST_IP)));
 
 export type Agent = ReturnType<typeof request.agent>;
 

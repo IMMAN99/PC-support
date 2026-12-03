@@ -7,6 +7,7 @@ import { requireReason } from "../change-requests/change-requests.service.js";
 
 const HOUR = 3_600_000;
 const MAX_HOURS = 10;
+const MAX_PENDING = 5;
 /** An ISO instant with an explicit offset (the portal sends Tehran's +03:30); a bare local time would depend on the server's zone. */
 const ISO_WITH_ZONE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d{1,3})?)?(Z|[+-]\d{2}:\d{2})$/;
 
@@ -41,7 +42,7 @@ export async function activeLeave(technicianId: string, now = new Date()): Promi
 }
 
 export const listFor = async (technicianId: string) =>
-  (await prisma.leaveRequest.findMany({ where: { technicianId }, orderBy: { createdAt: "desc" } })).map(toView);
+  (await prisma.leaveRequest.findMany({ where: { technicianId }, orderBy: { createdAt: "desc" }, take: config.adminListLimit })).map(toView);
 
 export async function create(technicianId: string, body: Record<string, unknown>) {
   const { hours, reason: rawReason, startsAt: rawStart } = body ?? {};
@@ -51,6 +52,8 @@ export async function create(technicianId: string, body: Record<string, unknown>
   if (!startsAt || isNaN(startsAt.getTime())) throw new BadRequestException("INVALID_DATE");
   if (startsAt.getTime() < Date.now()) throw new BadRequestException("LEAVE_IN_PAST");
 
+  // One technician cannot fill the admin's waiting list: at most MAX_PENDING undecided requests at a time.
+  if (await prisma.leaveRequest.count({ where: { technicianId, status: "pending" } }) >= MAX_PENDING) throw new ConflictException("TOO_MANY_PENDING_LEAVES");
   const row = await prisma.leaveRequest.create({ data: { technicianId, startsAt, hours, reason } });
   await writeAudit({ action: "leave.requested", actorId: technicianId, target: row.id, details: { startsAt: startsAt.toISOString(), hours } });
   return toView(row);
@@ -129,7 +132,7 @@ export async function adminList() {
   const waitingWhere = { OR: [{ status: "pending" as const }, { status: "approved" as const, endRequestedAt: { not: null }, endDecision: null }] };
   const include = { technician: { select: { id: true, name: true } } };
   const [open, history] = await Promise.all([
-    prisma.leaveRequest.findMany({ where: waitingWhere, include }),
+    prisma.leaveRequest.findMany({ where: waitingWhere, include }), // bounded by MAX_PENDING per technician
     prisma.leaveRequest.findMany({ where: { startsAt: { gte: new Date(now.getTime() - 90 * 24 * HOUR) }, NOT: waitingWhere }, include, orderBy: { startsAt: "desc" }, take: config.adminListLimit }),
   ]);
   const rows = [...open, ...history].sort((a, b) => a.startsAt.getTime() - b.startsAt.getTime());

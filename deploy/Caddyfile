@@ -17,6 +17,8 @@
 		X-Frame-Options "DENY"
 		Referrer-Policy "strict-origin-when-cross-origin"
 		Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=()"
+		Cross-Origin-Opener-Policy "same-origin"
+		Cross-Origin-Resource-Policy "same-site"
 		-Server
 	}
 }
@@ -43,6 +45,10 @@
 	# P-01: scripts, fonts and the share image carry a content hash in their name (assets/vendor/* has its version in the folder name), so browsers may keep them for a year
 	@hashed path /assets/js/* /assets/fonts/* /assets/img/* /assets/vendor/*
 	header @hashed Cache-Control "public, max-age=31536000, immutable"
+	# Each build deletes the previous hashed files, so the pages that name them must be checked again on every visit (else an
+	# old cached page asks for scripts that are gone).
+	@page path / /*.html
+	header @page Cache-Control "no-cache"
 	# SEO-03 / L-01: only real files are served; any other path is a 404 page (no copy of the home page)
 	handle {
 		root * /opt/poshtiban/site
