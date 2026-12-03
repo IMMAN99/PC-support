@@ -3,7 +3,7 @@ import "./env.js";
 import { after, before, describe, it } from "node:test";
 import assert from "node:assert/strict";
 import type { INestApplication } from "@nestjs/common";
-import { lastOutbox, makeApp, ORIGIN, request } from "./helpers.js";
+import { lastOutbox, makeApp, ORIGIN, request, withHumanCheck } from "./helpers.js";
 
 describe("one sign-in for the website and the portal sub-domain (COOKIE_DOMAIN)", () => {
   let app: INestApplication;
@@ -12,7 +12,7 @@ describe("one sign-in for the website and the portal sub-domain (COOKIE_DOMAIN)"
 
   it("the session cookie is set for the parent domain", async () => {
     const phone = `0935${String(Date.now()).slice(-7)}`;
-    await request(app.getHttpServer()).post("/api/auth/phone-number/send-otp").set("Origin", ORIGIN).send({ phoneNumber: phone });
+    await withHumanCheck(request(app.getHttpServer()).post("/api/auth/phone-number/send-otp")).set("Origin", ORIGIN).send({ phoneNumber: phone });
     const code = (await lastOutbox(phone, "sms")).body;
     const res = await request(app.getHttpServer()).post("/api/auth/phone-number/verify").set("Origin", ORIGIN).send({ phoneNumber: phone, code });
     assert.equal(res.status, 200);

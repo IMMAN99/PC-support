@@ -9,3 +9,6 @@ process.env.NODE_ENV = process.env.TEST_NODE_ENV ?? "development";
 process.env.STORAGE_DIR = process.env.TEST_STORAGE_DIR ?? "storage/test-private";
 process.env.AUTH_RATE_LIMIT = process.env.TEST_AUTH_RATE_LIMIT ?? "off";
 process.env.PRESENCE_CACHE_MS = "0"; // the online count is cached in production (C-16); tests need it live
+process.env.CUSTOMER_CODES_PER_DAY_GLOBAL = "1000000"; // the audit log is append-only, so repeated runs fill the real cap; only ratelimit-global and the reserve test set their own
+process.env.CUSTOMER_CODES_RESERVED_FOR_CUSTOMERS = "0";
+process.env.HUMAN_CHECK_MAX_NUMBER = "50"; // small puzzles so tests solve instantly

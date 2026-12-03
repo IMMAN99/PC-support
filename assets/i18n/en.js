@@ -883,6 +883,8 @@
     "office.status.open": "The office is open now",
     "office.status.today": "Opens today at 10:00",
     "office.status.until": "Until 17:00 · Sat–Wed",
+    "humancheck.failed": "Security check failed; please try again.",
+    "humancheck.status": "Checking…",
     "phonecode.resend": "Send again",
     "phonecode.resend.wait": "Send again ({n})",
     "phonecode.text": "Type the 6-digit code we texted to {phone} so your request is sent to the technicians.",

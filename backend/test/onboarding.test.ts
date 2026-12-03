@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import type { INestApplication } from "@nestjs/common";
 import { MOVES } from "../src/applications/transitions.js";
 import { adminWithTotp, approvedTechnician, completeDraft, createRequest, customerAgent, fixture, lastOutbox, makeApp, ORIGIN, prisma, request, resetAll, signUpTechnician,
-  signIn, submittedTechnician, verifyContact, type Agent } from "./helpers.js";
+  signIn, submittedTechnician, verifyContact, type Agent, withHumanCheck } from "./helpers.js";
 
 describe("technician onboarding", () => {
   let app: INestApplication;
@@ -15,7 +15,7 @@ describe("technician onboarding", () => {
 
   it("sign-up needs both policies accepted; public Better Auth sign-up is refused", async () => {
     const http = request(app.getHttpServer());
-    const noConsent = await http.post("/api/technicians/sign-up").set("Origin", ORIGIN)
+    const noConsent = await withHumanCheck(http.post("/api/technicians/sign-up")).set("Origin", ORIGIN)
       .send({ name: "آزمایش", email: "t0@example.test", username: "t0_user", password: "correct-horse-battery-staple", acceptTerms: true });
     assert.equal(noConsent.status, 400);
     const direct = await http.post("/api/auth/sign-up/email").set("Origin", ORIGIN)
@@ -30,10 +30,10 @@ describe("technician onboarding", () => {
     const delegate = prisma.technicianApplication as any, real = delegate.create;
     delegate.create = () => { throw new Error("db down"); };
     try {
-      assert.equal((await request(app.getHttpServer()).post("/api/technicians/sign-up").set("Origin", ORIGIN).send(body)).status, 500);
+      assert.equal((await withHumanCheck(request(app.getHttpServer()).post("/api/technicians/sign-up")).set("Origin", ORIGIN).send(body)).status, 500);
     } finally { delegate.create = real; }
     assert.equal(await prisma.user.count({ where: { email } }), 0);
-    assert.equal((await request(app.getHttpServer()).post("/api/technicians/sign-up").set("Origin", ORIGIN).send(body)).status, 201);
+    assert.equal((await withHumanCheck(request(app.getHttpServer()).post("/api/technicians/sign-up")).set("Origin", ORIGIN).send(body)).status, 201);
   });
 
   it("sign-up → contact_unverified; both email and mobile must be verified to reach draft", async () => {
@@ -53,7 +53,7 @@ describe("technician onboarding", () => {
   it("onboarding: verifying a mobile another account owns answers MOBILE_TAKEN (with the right code) and stays unverified", async () => {
     const c = await customerAgent(app);
     const agent = await signUpTechnician(app, "t2b@example.test");
-    assert.equal((await agent.post("/api/auth/phone-number/send-otp").set("Origin", ORIGIN).send({ phoneNumber: c.phone })).status, 200);
+    assert.equal((await withHumanCheck(agent.post("/api/auth/phone-number/send-otp")).set("Origin", ORIGIN).send({ phoneNumber: c.phone })).status, 200);
     const code = (await lastOutbox(c.phone, "sms")).body;
     const res = await agent.post("/api/auth/phone-number/verify").set("Origin", ORIGIN).send({ phoneNumber: c.phone, code, updatePhoneNumber: true });
     assert.equal(res.status, 400);
@@ -67,7 +67,7 @@ describe("technician onboarding", () => {
   it("phone OTP: wrong code refused; phone password login and reset are disabled; signed-in verify needs updatePhoneNumber", async () => {
     const agent = await signUpTechnician(app, "t3@example.test");
     const http = request(app.getHttpServer());
-    await agent.post("/api/auth/phone-number/send-otp").set("Origin", ORIGIN).send({ phoneNumber: "09120000002" });
+    await withHumanCheck(agent.post("/api/auth/phone-number/send-otp")).set("Origin", ORIGIN).send({ phoneNumber: "09120000002" });
     const bad = await agent.post("/api/auth/phone-number/verify").set("Origin", ORIGIN).send({ phoneNumber: "09120000002", code: "000000", updatePhoneNumber: true });
     assert.notEqual(bad.status, 200);
     for (const path of ["/api/auth/sign-in/phone-number", "/api/auth/phone-number/request-password-reset"]) {

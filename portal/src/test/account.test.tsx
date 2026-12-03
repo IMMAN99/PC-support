@@ -1,3 +1,4 @@
+import { puzzleResponse } from "./hcPuzzle";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 import { App } from "../App";
@@ -17,6 +18,7 @@ let calls: { method: string; url: string; body: Record<string, unknown> | undefi
 beforeEach(() => {
   me = TECH; routes = {}; calls = [];
   globalThis.fetch = vi.fn(async (url: string, init?: RequestInit) => {
+    if (String(url) === "/api/human-check") return puzzleResponse();
     const method = init?.method ?? "GET";
     const body = init?.body ? JSON.parse(String(init.body)) : undefined;
     calls.push({ method, url: String(url), body });
@@ -40,7 +42,7 @@ describe("account page", () => {
     expect(headings()).toEqual(["اطلاعات من", "نام", "نام کاربری", "ایمیل", "موبایل", "رمز عبور", "پروفایل کاری", "درخواست اصلاح"]);
     expect(screen.getByText("Sara_M")).toBeInTheDocument();
     expect(screen.getByText("tech@test.example")).toBeInTheDocument();
-    expect(screen.getByText("09120000001")).toBeInTheDocument();
+    expect(screen.getByText("۰۹۱۲۰۰۰۰۰۰۱")).toBeInTheDocument();
   });
 
   it("admin: same sections, no change-request hint, no work profile", async () => {
@@ -100,6 +102,20 @@ describe("account page", () => {
     expect(await screen.findByText("شمارهٔ موبایل عوض شد.")).toBeInTheDocument();
     expect(sent("POST", "/api/auth/phone-number/send-otp")[0].body).toEqual({ phoneNumber: "09120000002" });
     expect(sent("POST", "/api/auth/phone-number/verify")[0].body).toEqual({ phoneNumber: "09120000002", code: "654321", updatePhoneNumber: true });
+  });
+
+  it("a stale session (FRESH_SIGN_IN_REQUIRED) sends the user to sign in again; lock text exists (audit F-02)", async () => {
+    expect(errorText("FRESH_SIGN_IN_REQUIRED", 403)).toBe("برای این تغییر دوباره وارد شو.");
+    expect(errorText("ACCOUNT_LOCKED", 429)).toBe("به‌خاطر چند تلاش ناموفق، این حساب ۱۵ دقیقه قفل شد.");
+    routes["POST /api/auth/update-user"] = () => [403, { code: "FRESH_SIGN_IN_REQUIRED", message: "FRESH_SIGN_IN_REQUIRED" }];
+    routes["POST /api/auth/sign-out"] = () => [200, {}];
+    show("/technician/account");
+    await openEdit("نام کاربری");
+    fireEvent.change(screen.getByLabelText("نام کاربری"), { target: { value: "New_Name" } });
+    fireEvent.click(screen.getByRole("button", { name: "ذخیرهٔ نام کاربری" }));
+    await waitFor(() => expect(sent("POST", "/api/auth/sign-out")).toHaveLength(1));
+    me = null as unknown as Me; // the server no longer knows this session
+    expect(await screen.findByRole("button", { name: /ورود/ })).toBeInTheDocument();
   });
 
   const HINT = "کد نرسید؟ اگر این شماره قبلاً در سایت ثبت شده، با پشتیبانی تماس بگیر.";
@@ -284,5 +300,13 @@ describe("account page", () => {
     expect(errorText("CUSTOMER_EMAIL_FIXED")).toBe("ایمیل حساب مشتری عوض نمی‌شود.");
     expect(errorText("USERNAME_TOO_SHORT")).toBe(errorText("INVALID_USERNAME"));
     expect(errorText("USERNAME_TOO_LONG")).toBe(errorText("INVALID_USERNAME"));
+  });
+});
+
+describe("F-19 mobile in Persian digits", () => {
+  it("shows the saved mobile with Persian digits, left-to-right", async () => {
+    show("/technician/account");
+    const el = await screen.findByText("۰۹۱۲۰۰۰۰۰۰۱");
+    expect(el).toHaveClass("mono");
   });
 });

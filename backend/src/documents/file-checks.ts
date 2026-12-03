@@ -42,3 +42,11 @@ export function stripPngMetadata(buf: Buffer): Buffer {
   }
   throw new Error("BAD_PNG");
 }
+
+/** PDFs that can run code, send data, carry files or cannot be checked: /JavaScript, /JS, /Launch, /EmbeddedFile, /AA, /RichMedia, /XFA,
+ *  /SubmitForm, /Encrypt (names with #xx escapes are decoded first). Raw bytes only. */
+// shortcut: compressed object streams are not scanned; files are served sandboxed as attachments; upgrade to qpdf scanning if PDFs are opened inline
+export function pdfHasActiveContent(buf: Buffer): boolean {
+  const raw = buf.toString("latin1").replace(/#([0-9a-fA-F]{2})/g, (_, h: string) => String.fromCharCode(parseInt(h, 16)));
+  return /\/(JavaScript|JS|Launch|EmbeddedFile|AA|RichMedia|XFA|SubmitForm|Encrypt)(?![A-Za-z0-9])/.test(raw);
+}

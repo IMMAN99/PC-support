@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from "react";
 import { Navigate } from "react-router";
-import { api, latinDigits } from "../api";
+import { api, faDigits, latinDigits } from "../api";
 import { useApplication } from "../useApplication";
 import { DevMessages, ErrorNote, NoCodeHint, useAction } from "../components/ui";
 
@@ -29,7 +29,7 @@ export function Verify() {
     const n = latinDigits(mobile.trim());
     if (!/^09\d{9}$/.test(n)) { phoneAct.setError(new Error("bad")); return; }
     await phoneAct.run(async () => {
-      await api("/api/auth/phone-number/send-otp", { method: "POST", json: { phoneNumber: n } });
+      await api("/api/auth/phone-number/send-otp", { humanCheck: true, method: "POST", json: { phoneNumber: n } });
       setSentTo(n); setTick((t) => t + 1);
     });
   }
@@ -57,7 +57,7 @@ export function Verify() {
         </section>
         <section className="card">
           <div className="spread"><h2>موبایل</h2>{c.phoneNumberVerified ? <span className="badge ok">تأیید شد</span> : <span className="badge warn">تأیید نشده</span>}</div>
-          {c.phoneNumberVerified ? <p className="mono">{c.phoneNumber}</p> : !sentTo ? (
+          {c.phoneNumberVerified ? <p className="mono">{faDigits(c.phoneNumber ?? "")}</p> : !sentTo ? (
             <form onSubmit={sendCode}>
               <label className="field"><span>شمارهٔ موبایل</span>
                 <input type="tel" dir="ltr" inputMode="tel" placeholder="09xxxxxxxxx" required value={mobile} onChange={(e) => setMobile(e.target.value)} /></label>

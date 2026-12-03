@@ -1,4 +1,4 @@
-import { BadRequestException, Body, Controller, ForbiddenException, HttpCode, HttpException, HttpStatus, NotFoundException, Post, Req, UnauthorizedException } from "@nestjs/common";
+import { BadRequestException, Body, Controller, ForbiddenException, HttpCode, HttpException, HttpStatus, NotFoundException, Post, Req, UnauthorizedException, UseGuards } from "@nestjs/common";
 import { Throttle } from "@nestjs/throttler";
 import { AllowAnonymous, OptionalAuth, Session, type UserSession } from "@thallesp/nestjs-better-auth";
 import type { Request } from "express";
@@ -6,6 +6,7 @@ import { Prisma } from "../generated/prisma/client.js";
 import { writeAudit } from "../audit/audit.js";
 import { config } from "../config.js";
 import { prisma } from "../prisma.js";
+import { RequireHumanCheckGuard } from "../human-check/require-human-check.guard.js";
 import { CONTACT_METHODS, latinDigits, newCode, OPEN, TOOLS } from "./rules.js";
 
 type Body = Record<string, unknown>;
@@ -20,6 +21,7 @@ const str = (b: Body, k: string, min: number, max: number, required = true): str
 export class PublicRequestsController {
   /** Customer request from the public site (wired in S5). Queued even when nobody is online (A-10). Needs a customer signed in by SMS code. */
   @Post()
+  @UseGuards(RequireHumanCheckGuard)
   @OptionalAuth()
   @HttpCode(201)
   @Throttle({ default: { limit: 5, ttl: 60_000 } })
@@ -85,6 +87,7 @@ export class PublicRequestsController {
 
   /** A-24: code + last 4 mobile digits. Wrong code and wrong digits give the same answer. */
   @Post("track")
+  @UseGuards(RequireHumanCheckGuard)
   @AllowAnonymous()
   @HttpCode(200)
   @Throttle({ default: { limit: 10, ttl: 60_000 } })

@@ -43,7 +43,7 @@ export class AuditController {
       if (set(action)) where.push(Prisma.sql`l.action LIKE ${likePrefix(action!)} ESCAPE '\\'`);
       if (set(from)) where.push(Prisma.sql`l."createdAt" >= ${tehranDayStart(from)}::timestamp`);
       if (set(to)) where.push(Prisma.sql`l."createdAt" < ${tehranDayStart(to, 1)}::timestamp`);
-      await writeAudit({ action: "audit.viewed", actorId: req.session?.user.id, ip: req.ip ?? null }); // same row as GET; no filter values
+      if (!cursor) await writeAudit({ action: "audit.viewed", actorId: req.session?.user.id, ip: req.ip ?? null }); // once per search (first page); no filter values
       // `text` is unused in list mode (words === null) but the spec type needs it. A `q` in the body is ignored.
       const page = await searchPage(
         { from: Prisma.sql`audit_log l`, text: Prisma.sql`''`, createdAt: Prisma.sql`l."createdAt"`, id: Prisma.sql`l.id`, where },

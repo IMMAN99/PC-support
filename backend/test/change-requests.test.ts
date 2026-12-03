@@ -175,7 +175,8 @@ describe("change requests", () => {
     assert.equal((await post(admin, `/api/admin/change-requests/${rb}/approve`)).status, 204);
     assert.equal((await prisma.user.findUniqueOrThrow({ where: { id: b.userId } })).name, "نام درخواستی دو");
     assert.equal((await a.agent.get("/api/me")).body.name, "نام تازه");
-    assert.ok(await prisma.auditLog.findFirst({ where: { action: "change_request.approved", target: ra } }));
+    const audit = await prisma.auditLog.findFirstOrThrow({ where: { action: "change_request.approved", target: ra } });
+    assert.doesNotMatch(JSON.stringify(audit.details), /نام تازه|نام درخواستی/, "no full names in the audit row (audit F-05)");
   });
 
   it("approve name with a bad typed name is refused and nothing changes", async () => {

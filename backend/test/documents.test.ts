@@ -74,6 +74,21 @@ describe("document upload and access", () => {
     assert.equal((await upload(agent, "certificate", fixture("agreement-sample.pdf"), "c11.pdf")).status, 409);
   });
 
+  it("refuses PDFs with scripts, launch actions or embedded files, also with escaped names (audit F-04)", async () => {
+    const agent = await draftAgent("d-pdf@example.test");
+    const pdf = (body: string) => Buffer.concat([fixture("agreement-sample.pdf"), Buffer.from(`\n${body}\n`, "latin1")]);
+    for (const body of ["<< /S /JavaScript /JS (app.alert(1)) >>", "<< /S /Launch /F (cmd.exe) >>", "<< /Type /EmbeddedFile >>", "<< /S /J#61vaScript >>", "<< /JS(x) >>",
+      "<< /AA << /O 5 0 R >> >>", "<< /Type /RichMedia >>", "<< /XFA 7 0 R >>", "<< /S /SubmitForm /F (http://x) >>", "<< /Encrypt 9 0 R >>"]) {
+      const res = await upload(agent, "certificate", pdf(body), "x.pdf");
+      assert.equal(res.status, 400, body);
+      assert.equal(res.body.message, "FILE_TYPE_NOT_ALLOWED");
+    }
+    assert.equal((await upload(agent, "certificate", pdf("<< /Title (JSON JavaScripting) >>"), "ok.pdf")).status, 201);
+    // Object streams are normal in modern PDFs; names that only start like a blocked one are fine.
+    assert.equal((await upload(agent, "certificate", pdf("<< /Type /ObjStm /N 1 /First 4 /Author (A) /AAPL 1 >>"), "objstm.pdf")).status, 201);
+    assert.equal(await prisma.technicianDocument.count({ where: { mimeType: "application/pdf", userId: (await prisma.user.findFirstOrThrow({ where: { email: "d-pdf@example.test" } })).id } }), 2);
+  });
+
   it("stores metadata-free files outside served folders; admin view is audited with nosniff", async () => {
     const agent = await draftAgent("d2@example.test");
     const up = await upload(agent, "national_id", jpegWithExif(), "photo.jpg");
@@ -85,6 +100,7 @@ describe("document upload and access", () => {
     });
     assert.equal(res.status, 200);
     assert.equal(res.headers["x-content-type-options"], "nosniff");
+    assert.equal(res.headers["content-security-policy"], "sandbox; default-src 'none'"); // audit F-04
     assert.ok(!(res.body as Buffer).includes(Buffer.from("GPSDATA")));
     assert.ok(await prisma.auditLog.findFirst({ where: { action: "document.viewed", target: row.id } }));
   });
@@ -100,6 +116,17 @@ describe("document upload and access", () => {
     } finally { delegate.update = real; }
     assert.ok(existsSync(join(config.storageDir, row.storedName)));
     assert.equal((await prisma.technicianDocument.findUniqueOrThrow({ where: { id: row.id } })).deletedAt, null);
+  });
+
+  it("a failed row insert removes the file that was just written (audit F-06)", async () => {
+    const agent = await draftAgent("d-ins@example.test");
+    const before = readdirSync(config.storageDir).sort();
+    const delegate = prisma.technicianDocument as any, real = delegate.create;
+    delegate.create = () => { throw new Error("db down"); };
+    try {
+      assert.equal((await upload(agent, "national_id", fixture("national-id-sample.png"), "id.png")).status, 500);
+    } finally { delegate.create = real; }
+    assert.deepEqual(readdirSync(config.storageDir).sort(), before);
   });
 
   it("applicants can't reach other applicants' documents or admin routes", async () => {

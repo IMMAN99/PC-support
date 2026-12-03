@@ -5,7 +5,7 @@ import type { INestApplication } from "@nestjs/common";
 import { eraseInactiveCustomers, eraseOldRequests } from "../src/retention/retention.js";
 import { searchKey } from "../src/search/normalize.js";
 import { adminWithTotp, approvedTechnician, createAdmin, createRequest, customerAgent, lastOutbox, makeApp, nextMobile, ORIGIN, PASSWORD,
-  prisma, REMOTE_REQUEST, resetAll, resetRequests, signUpTechnician, verifyContact, type Agent } from "./helpers.js";
+  prisma, REMOTE_REQUEST, resetAll, resetRequests, signUpTechnician, verifyContact, type Agent, withHumanCheck } from "./helpers.js";
 
 // Part S, spec §4: searchText is written only by database triggers. Each test drives one real write path and then checks
 // the column AND a raw LIKE (the way the search routes will read it).
@@ -50,7 +50,7 @@ describe("searchText follows every write path (spec §4)", () => {
   after(async () => { await app.close(); await prisma.$disconnect(); });
   beforeEach(async () => { await resetAll(); await resetRequests(); await prisma.changeRequest.deleteMany(); });
 
-  const post = (agent: Agent, path: string, body: object = {}) => agent.post(path).set("Origin", ORIGIN).send(body);
+  const post = (agent: Agent, path: string, body: object = {}) => withHumanCheck(agent.post(path)).set("Origin", ORIGIN).send(body);
   const patch = (agent: Agent, path: string, body: object) => agent.patch(path).set("Origin", ORIGIN).send(body);
   const technician = async (email: string) => {
     const agent = await signUpTechnician(app, email);
@@ -335,29 +335,18 @@ describe("searchText follows every write path (spec §4)", () => {
       ["DELETE /api/customer/me", async (c) => { assert.equal((await c.agent.delete("/api/customer/me").set("Origin", ORIGIN)).status, 204); }],
     ];
     for (const [label, remove] of deletions) {
-      it(`customer deleted by ${label}: user gone, username leaves the request at once, request's own name/mobile stay until eraseOldRequests`, async () => {
+      it(`customer deleted by ${label}: user gone, the request's username and personal fields leave it at once`, async () => {
         const { c, r, values } = await customerWithRequest();
         await remove(c);
 
         assert.equal(await prisma.user.count({ where: { id: c.userId } }), 0);
         for (const v of Object.values(values)) assert.equal(await found("user", v), 0, `user ${v}`);
         assert.equal((await prisma.serviceRequest.findUniqueOrThrow({ where: { id: r.id } })).customerId, null);
-        // request keeps its own stored name and mobile; nothing that belonged only to the account
-        const kept = await reqText(r.id);
-        assert.equal(kept, `${r.code.toLowerCase()} سارا احمدی ${c.phone} ${c.phone} ${BODY}`);
-        await absent(r.id, kept, [values.name, values.email, values.username, values.displayUsername]);
-        assert.equal(await found("service_request", "sara_k"), 0);
-        assert.equal(await found("service_request", "سارا احمدی", r.id), 1);
-        assert.equal(await found("service_request", c.phone, r.id), 1);
+        // both deletions erase the request's personal fields at once (audit F-13)
+        const erased = await reqText(r.id);
+        assert.equal(erased, `${r.code.toLowerCase()} ${searchKey(r.category)}`);
+        for (const v of [...Object.values(values), "سارا احمدی", c.phone]) assert.equal(await found("service_request", v), 0, `erased ${v}`);
         await expectRequest(r.id);
-
-        await close(r.id);
-        assert.equal(await eraseOldRequests(), 1);
-        const final = await reqText(r.id);
-        assert.equal(final, `${r.code.toLowerCase()} ${searchKey(r.category)}`);
-        await absent(r.id, final, [...Object.values(values), "سارا احمدی"]);
-        for (const v of [...Object.values(values), "سارا احمدی"]) assert.equal(await found("service_request", v), 0, `final ${v}`);
-        assert.equal(await found("service_request", r.code, r.id), 1);
       });
     }
   });

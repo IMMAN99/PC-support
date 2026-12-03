@@ -21,18 +21,38 @@ export function beginSend(phone: string): void {
 export function endSend(phone: string): void { sending.delete(phone); }
 
 /** Counts one code as sent. Called after a successful send, so a provider failure costs the customer no try (audit C-13). */
-export async function recordCodeSent(phone: string): Promise<void> {
-  if (config.authRateLimit) await writeAudit({ action: "customer.code_sent", target: hashed(phone) });
+export async function recordCodeSent(phone: string, ip: string | null): Promise<void> {
+  if (config.authRateLimit) await writeAudit({ action: "customer.code_sent", target: hashed(phone), ip });
 }
 
-export async function checkCodeLimit(phone: string): Promise<void> {
+/** Refuses every send once all customers together used `customerCodesPerDayGlobal` codes in 24 hours (SMS cost cap, audit F-01).
+ *  One audit row per day and a console.error mark the first refusal so it can alert. */
+async function checkGlobalCap(phone: string): Promise<void> {
+  const since = new Date(Date.now() - 86_400_000);
+  const used = await prisma.auditLog.count({ where: { action: "customer.code_sent", createdAt: { gte: since } } });
+  if (used < config.customerCodesPerDayGlobal - config.customerCodesReservedForCustomers) return;
+  // The last `customerCodesReservedForCustomers` codes are for numbers that already belong to a customer.
+  if (used < config.customerCodesPerDayGlobal && (await prisma.user.findUnique({ where: { phoneNumber: phone }, select: { role: true } }))?.role === "customer") return;
+  if (used < config.customerCodesPerDayGlobal) throw new APIError("TOO_MANY_REQUESTS", { message: "TOO_MANY_CODES" }); // inside the reserve: no alert, the cap itself is not reached
+  if (!(await prisma.auditLog.count({ where: { action: "sms.daily_cap_reached", createdAt: { gte: since } } }))) {
+    await writeAudit({ action: "sms.daily_cap_reached", details: { cap: config.customerCodesPerDayGlobal } });
+    console.error(`ALERT: customer SMS daily cap (${config.customerCodesPerDayGlobal}) reached; sends are refused`);
+  }
+  throw new APIError("TOO_MANY_REQUESTS", { message: "TOO_MANY_CODES" });
+}
+
+/** The hourly limit, the gap and the any-address daily ceiling count the number's sends from any address; the daily limit
+ *  only the sends from `ip`, so a stranger's requests cannot use up the customer's day (audit F-01). */
+export async function checkCodeLimit(phone: string, ip: string | null): Promise<void> {
   if (!config.authRateLimit) return;
+  await checkGlobalCap(phone);
   const target = hashed(phone);
   const now = Date.now();
-  const sent = (await prisma.auditLog.findMany({ where: { action: "customer.code_sent", target, createdAt: { gte: new Date(now - 86_400_000) } }, select: { createdAt: true } }))
-    .map((r) => now - r.createdAt.getTime());
+  const rows = await prisma.auditLog.findMany({ where: { action: "customer.code_sent", target, createdAt: { gte: new Date(now - 86_400_000) } }, select: { createdAt: true, ip: true } });
+  const sent = rows.map((r) => now - r.createdAt.getTime());
+  const sentFromIp = rows.filter((r) => r.ip === ip).length;
   // shortcut: count-then-insert can exceed the limit slightly under parallel sends; bounded by the per-IP limit, move to a DB-side counter when real SMS exists.
-  if (sent.length >= config.customerCodesPerNumberPerDay
+  if (sentFromIp >= config.customerCodesPerNumberPerDay || rows.length >= config.customerCodesPerNumberPerDayAnyIp
     || sent.filter((age) => age < 3600_000).length >= config.customerCodesPerNumberPerHour
     || sent.some((age) => age < config.customerCodeGapSeconds * 1000)) throw new APIError("TOO_MANY_REQUESTS", { message: "TOO_MANY_CODES" });
 }

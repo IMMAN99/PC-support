@@ -47,7 +47,10 @@ export function itemLabel(item: string): string {
 }
 
 /** Server error codes → short Persian messages. Unknown codes fall back to a generic line. */
+export const HUMAN_CHECK_STATUS = "در حال بررسی…";
 const ERRORS: Record<string, string> = {
+  HUMAN_CHECK_FAILED: "بررسی امنیتی انجام نشد؛ دوباره امتحان کن.",
+  HUMAN_CHECK_REQUIRED: "بررسی امنیتی انجام نشد؛ دوباره امتحان کن.",
   SERVICE_AREA_REQUIRED: "برای کار حضوری، محدودهٔ کار را بنویس.",
   INVALID_LIST: "دست‌کم یک مهارت و یک برنامهٔ اتصال انتخاب کن.",
   UNKNOWN_SKILL: "یکی از مهارت‌ها شناخته نشد؛ صفحه را تازه کن.",
@@ -79,6 +82,8 @@ const ERRORS: Record<string, string> = {
   INVALID_OTP: "کد درست نیست.",
   OTP_EXPIRED: "کد منقضی شده؛ دوباره کد بگیر.",
   TOO_MANY_ATTEMPTS: "تعداد تلاش‌ها زیاد بود؛ کمی بعد دوباره امتحان کن.",
+  FRESH_SIGN_IN_REQUIRED: "برای این تغییر دوباره وارد شو.",
+  ACCOUNT_LOCKED: "به‌خاطر چند تلاش ناموفق، این حساب ۱۵ دقیقه قفل شد.",
   MOBILE_TAKEN: "این شماره به حساب دیگری وصل است. اگر مال توست، با پشتیبانی تماس بگیر.",
   PHONE_NUMBER_EXIST: "این شماره قبلاً برای حساب دیگری ثبت شده است.",
   REASON_REQUIRED: "دلیل را بنویس (حداقل ۳ حرف).",

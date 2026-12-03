@@ -92,7 +92,7 @@ export async function approve(adminId: string, id: string, typedName: unknown) {
       await tx.user.update({ where: { id: row.userId }, data: { name: newName } }); // Better Auth's update-user refuses name changes
     });
     if (row.storedName) await removeStoredFile(row.storedName); // evidence is not kept past the decision
-    await writeAudit({ action: "change_request.approved", actorId: adminId, target: id, details: { subject: "name", from: user.name, to: newName } });
+    await writeAudit({ action: "change_request.approved", actorId: adminId, target: id, details: { subject: "name", from: user.name.slice(0, 1) + "***", to: newName.slice(0, 1) + "***" } }); // initials only: names are personal data (audit F-05)
     return;
   }
   if (!row.storedName || !row.mimeType || row.size == null) throw new ConflictException("NOT_OPEN");

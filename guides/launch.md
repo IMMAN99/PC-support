@@ -133,6 +133,7 @@ POSHTIBAN_BACKUP_AGE_RECIPIENT=age1... POSHTIBAN_OFFSITE=backup@other-host:/srv/
   server, and `rsync` installed there too). The script mirrors the folder into `<destination>/poshtiban-backups/` and
   touches nothing else there, so copies older than 14 days disappear there too: the privacy texts promise backups are
   kept at most 14 days. Don't copy backups anywhere else by hand.
+- `backup.sh` prunes old copies only after a new dump and archive succeeded, and on any failure it prints `backup FAILED` and exits non-zero: watch the cron/timer for a failed run (mail or a systemd `OnFailure=` alert), because every failed day leaves the newest backup one day older.
 - Off-site copies are encrypted with `age`: `POSHTIBAN_BACKUP_AGE_RECIPIENT` is the **public** key (`age1...`, from `age-keygen` run on your own computer). Keep the private key off the server. Without the recipient (or `age`) nothing is sent and the script exits with an error. To restore an off-site `.age` file, `restore.sh` decrypts it with `POSHTIBAN_BACKUP_AGE_KEY` (path to the private key file).
 - Check the log line ends with `off-site: mirrored to …`; if the copy fails the script exits with an error.
 - Server logs (Caddy and the API write to the system journal) also hold visitors' IP addresses, and the privacy texts

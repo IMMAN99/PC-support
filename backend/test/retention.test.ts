@@ -1,14 +1,16 @@
 import "./env.js";
-import { after, before, beforeEach, describe, it } from "node:test";
+import { after, afterEach, before, beforeEach, describe, it } from "node:test";
 import assert from "node:assert/strict";
 import type { INestApplication } from "@nestjs/common";
-import { adminWithTotp, createAdmin, customerAgent, lastOutbox, makeApp, nextMobile, ORIGIN, PASSWORD, prisma, resetAll, signUpTechnician, verifyContact, type Agent } from "./helpers.js";
-import { existsSync, writeFileSync } from "node:fs";
+import { adminWithTotp, createAdmin, customerAgent, lastOutbox, makeApp, nextMobile, ORIGIN, PASSWORD, prisma, resetAll, signUpTechnician, verifyContact, type Agent, withHumanCheck } from "./helpers.js";
+import { randomUUID } from "node:crypto";
+import { existsSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, utimesSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { config } from "../src/config.js";
 import { claim } from "../src/requests/moves.js";
 import { OPEN } from "../src/requests/rules.js";
-import { eraseAbandonedApplications, eraseInactiveCustomers, eraseOldAuditIps, eraseOldRequests, pruneExpiredAuth, runRetention } from "../src/retention/retention.js";
+import { eraseAbandonedApplications, eraseInactiveCustomers, eraseOldAuditDetails, eraseOldAuditIps, eraseOldRequests, eraseStaleApplicants, pruneExpiredAuth, runRetention, sweepOrphanFiles } from "../src/retention/retention.js";
 
 const DAY = 86_400_000;
 const NO_CONTACT = (details: unknown) => {
@@ -23,7 +25,7 @@ describe("audit log retention: IP removal and contact masking", () => {
   after(async () => { await app.close(); });
   beforeEach(resetAll);
 
-  const post = (agent: Agent, path: string, body: object) => agent.post(`/api/auth${path}`).set("Origin", ORIGIN).send(body);
+  const post = (agent: Agent, path: string, body: object) => withHumanCheck(agent.post(`/api/auth${path}`)).set("Origin", ORIGIN).send(body);
 
   it("mask_trigger_formats", async () => {
     const row = await prisma.auditLog.create({ data: { action: "test.mask", target: "t-mask", details: {
@@ -112,6 +114,18 @@ describe("audit log retention: IP removal and contact masking", () => {
     assert.equal(await eraseOldAuditIps(), 0); // second run: nothing left to clear
   });
 
+  it("details_cleared_after_12_months_row_stays (audit F-05)", async () => {
+    const old = await prisma.auditLog.create({ data: { action: "test.old", target: "t-old", details: { from: "a", to: "b" }, ip: "198.51.100.7", createdAt: new Date(Date.now() - 366 * DAY) } });
+    const recent = await prisma.auditLog.create({ data: { action: "test.recent", details: { x: 1 } } });
+    assert.ok(await eraseOldAuditDetails() >= 1);
+    const now = await prisma.auditLog.findUniqueOrThrow({ where: { id: old.id } });
+    assert.deepEqual(now.details, {});
+    assert.equal(now.action, "test.old");
+    assert.equal(now.ip, "198.51.100.7", "the IP has its own 6-month rule");
+    assert.deepEqual((await prisma.auditLog.findUniqueOrThrow({ where: { id: recent.id } })).details, { x: 1 });
+    assert.equal(await eraseOldAuditDetails(), 0);
+  });
+
   describe("trigger", () => {
     let ipRow: string;
     let nullRow: string;
@@ -135,6 +149,13 @@ describe("audit log retention: IP removal and contact masking", () => {
     it("trigger_refuses_ip_to_value", async () => {
       await assert.rejects(prisma.$executeRaw`UPDATE "audit_log" SET ip = '1.2.3.4' WHERE id = ${nullRow}`, /append-only/);
       await assert.rejects(prisma.$executeRaw`UPDATE "audit_log" SET ip = '1.2.3.4' WHERE id = ${ipRow}`, /append-only/);
+    });
+    it("trigger_allows_clearing_details_only_to_empty (audit F-05)", async () => {
+      const id = (await prisma.auditLog.create({ data: { action: "test.trg", details: { a: 1 } } })).id;
+      await assert.rejects(prisma.$executeRaw`UPDATE "audit_log" SET details = '{"b":2}'::jsonb WHERE id = ${id}`, /append-only/);
+      await assert.rejects(prisma.$executeRaw`UPDATE "audit_log" SET details = '{}'::jsonb, action = 'x' WHERE id = ${id}`, /append-only/);
+      assert.equal(await prisma.$executeRaw`UPDATE "audit_log" SET details = '{}'::jsonb WHERE id = ${id}`, 1);
+      await assert.rejects(prisma.$executeRaw`UPDATE "audit_log" SET details = '{}'::jsonb WHERE id = ${id}`, /append-only/); // no-op still refused
     });
     it("trigger_allows_clearing_ip", async () => {
       assert.equal(await prisma.$executeRaw`UPDATE "audit_log" SET ip = NULL WHERE id = ${ipRow}`, 1);
@@ -243,6 +264,26 @@ describe("retention: abandoned applications, deleted customers' open requests, e
       status, customerId, assigneeId, closedAt: status === "resolved" ? new Date() : null } });
   const del = (c: { agent: Agent }) => c.agent.delete("/api/customer/me").set("Origin", ORIGIN);
 
+  it("self_delete_erases_personal_fields_of_all_their_requests_at_once (audit F-13)", async () => {
+    const c = await customerAgent(app);
+    const rResolved = await mkRequest(c.userId, "resolved");
+    const rNew = await mkRequest(c.userId, "new");
+    await prisma.requestEvent.create({ data: { requestId: rResolved.id, fromStatus: "assigned", toStatus: "resolved", note: "secret note" } });
+    await prisma.serviceRequest.update({ where: { id: rResolved.id }, data: { address: "خیابان x", closingNote: "n" } });
+    assert.equal((await del(c)).status, 204);
+    for (const r of [rResolved, rNew]) {
+      const now = await prisma.serviceRequest.findUniqueOrThrow({ where: { id: r.id } });
+      assert.equal(now.customerName, null);
+      assert.equal(now.customerPhone, null);
+      assert.equal(now.address, null);
+      assert.equal(now.description, "");
+      assert.equal(now.closingNote, null);
+      assert.ok(now.personalDataErasedAt);
+      assert.equal(await prisma.requestEvent.count({ where: { requestId: r.id, note: { not: null } } }), 0);
+      assert.equal(await prisma.auditLog.count({ where: { action: "request.personal_data_erased", target: r.id } }), 1);
+    }
+  });
+
   it("self_delete_cancels_open_requests", async () => {
     const c = await customerAgent(app);
     const rNew = await mkRequest(c.userId, "new");
@@ -278,7 +319,7 @@ describe("retention: abandoned applications, deleted customers' open requests, e
     for (const r of rows) {
       assert.equal((await prisma.serviceRequest.findUniqueOrThrow({ where: { id: r.id } })).status, "cancelled", r.status);
       const ev = await prisma.requestEvent.findFirstOrThrow({ where: { requestId: r.id } });
-      assert.equal(ev.note, "customer_deleted");
+      assert.equal(ev.note, null); // erased with the rest at deletion (audit F-13)
       assert.equal(ev.fromStatus, r.status);
       const audit = await prisma.auditLog.findFirstOrThrow({ where: { action: "request.cancelled", target: r.id } });
       assert.equal((audit.details as any).by, "customer");
@@ -314,6 +355,23 @@ describe("retention: abandoned applications, deleted customers' open requests, e
     assert.equal((audit.details as any).by, "retention");
   });
 
+  it("inactive_customer_delete_erases_personal_fields_of_all_their_requests", async () => {
+    const c = await customerAgent(app);
+    const rResolved = await mkRequest(c.userId, "resolved");
+    const rNew = await mkRequest(c.userId, "new");
+    await prisma.requestEvent.create({ data: { requestId: rResolved.id, fromStatus: "assigned", toStatus: "resolved", note: "secret note" } });
+    await prisma.customerProfile.upsert({ where: { userId: c.userId }, create: { userId: c.userId, lastActiveAt: ago(400) }, update: { lastActiveAt: ago(400) } });
+    assert.equal(await eraseInactiveCustomers(), 1);
+    for (const r of [rResolved, rNew]) {
+      const row = await prisma.serviceRequest.findUniqueOrThrow({ where: { id: r.id } });
+      assert.equal(row.customerName, null);
+      assert.equal(row.customerPhone, null);
+      assert.ok(row.personalDataErasedAt);
+      assert.equal(row.description, "");
+    }
+    assert.equal((await prisma.requestEvent.findMany({ where: { requestId: rResolved.id } })).every((e) => e.note === null), true);
+  });
+
   it("inactive_customer_active_since_lookup_kept", async () => {
     const c = await customerAgent(app);
     const r = await mkRequest(c.userId, "new");
@@ -341,15 +399,18 @@ describe("retention: abandoned applications, deleted customers' open requests, e
     }
   });
 
-  it("cancelled_then_erased_after_12_months", async () => {
+  it("customer_delete_erases_request_personal_data_at_once_and_the_12_month_job_leaves_it", async () => {
     const c = await customerAgent(app);
     const r = await mkRequest(c.userId, "new");
     assert.equal((await del(c)).status, 204);
-    assert.equal(await eraseOldRequests(new Date(Date.now() + 366 * DAY)), 1);
-    const now = await prisma.serviceRequest.findUniqueOrThrow({ where: { id: r.id } });
-    assert.equal(now.customerName, null);
-    assert.equal(now.customerPhone, null);
-    assert.ok(now.personalDataErasedAt);
+    const erased = await prisma.serviceRequest.findUniqueOrThrow({ where: { id: r.id } });
+    assert.equal(erased.customerName, null);
+    assert.equal(erased.customerPhone, null);
+    assert.ok(erased.personalDataErasedAt);
+    await eraseOldRequests(new Date(Date.now() + 366 * DAY)); // other rows may be due; this one was erased at deletion (audit F-13)
+    const after = await prisma.serviceRequest.findUniqueOrThrow({ where: { id: r.id } });
+    assert.equal(after.personalDataErasedAt?.getTime(), erased.personalDataErasedAt.getTime());
+    assert.equal(await prisma.auditLog.count({ where: { action: "request.personal_data_erased", target: r.id } }), 1);
   });
 
   it("prune_expired_auth", async () => {
@@ -366,5 +427,121 @@ describe("retention: abandoned applications, deleted customers' open requests, e
     assert.equal(await prisma.session.count({ where: { userId: c.userId } }), 0);
     assert.equal(await prisma.session.count({ where: { userId: live.userId } }), liveBefore);
     assert.deepEqual((await prisma.verification.findMany({ where: { id: { in: ["v-old", "v-new"] } } })).map((v) => v.id), ["v-new"]);
+  });
+
+  describe("rejected, withdrawn and unverified applicants are removed after 90 days (audit F-13)", () => {
+    const gone = async (userId: string) => (await Promise.all([
+      prisma.user.count({ where: { id: userId } }), prisma.technicianApplication.count({ where: { userId } }), prisma.technicianProfile.count({ where: { userId } }),
+      prisma.technicianDocument.count({ where: { userId } }), prisma.declarationAcceptance.count({ where: { userId } }), prisma.session.count({ where: { userId } }),
+    ])).every((n) => n === 0);
+    it("removes the account with all its rows and files, writes an audit row", async () => {
+      const out: { user: { id: string }; storedName: string }[] = [];
+      for (const st of ["rejected", "withdrawn", "contact_unverified"] as const) {
+        const a = await applicant("draft", 91);
+        await prisma.technicianApplication.update({ where: { userId: a.user.id }, data: { status: st, updatedAt: ago(91) } });
+        await prisma.technicianProfile.upsert({ where: { userId: a.user.id }, create: { userId: a.user.id }, update: {} });
+        await prisma.declarationAcceptance.create({ data: { userId: a.user.id, key: "k", version: "v" } });
+        await prisma.session.create({ data: { id: `s-${a.user.id}`, token: `t-${a.user.id}`, userId: a.user.id, expiresAt: new Date(Date.now() + DAY) } });
+        out.push(a);
+      }
+      assert.equal(await eraseStaleApplicants(), 3);
+      for (const a of out) {
+        assert.ok(await gone(a.user.id));
+        assert.equal(existsSync(join(config.storageDir, a.storedName)), false);
+        const audit = await prisma.auditLog.findFirstOrThrow({ where: { action: "applicant.erased", target: a.user.id } });
+        assert.deepEqual(audit.details, { by: "retention", status: (audit.details as any).status });
+        NO_CONTACT(audit.details);
+      }
+      assert.equal(await eraseStaleApplicants(), 0);
+    });
+    it("keeps anyone who was ever approved, admin and customer accounts, and the 89-day-old; removes the 91-day-old", async () => {
+      const reject = (id: string, days: number) => prisma.technicianApplication.update({ where: { userId: id }, data: { status: "rejected", updatedAt: ago(days) } });
+      const wasApproved = await applicant("draft", 200);
+      await reject(wasApproved.user.id, 200);
+      await prisma.auditLog.create({ data: { action: "application.approved", actorId: null, target: wasApproved.user.id, details: { from: "under_review", to: "approved" } } });
+      const admin = await applicant("draft", 200);
+      await reject(admin.user.id, 200);
+      await prisma.user.update({ where: { id: admin.user.id }, data: { role: "admin" } });
+      const c = await customerAgent(app);
+      await prisma.technicianApplication.create({ data: { userId: c.userId, status: "rejected", updatedAt: ago(200) } });
+      const young = await applicant("draft", 89);
+      await reject(young.user.id, 89);
+      const old = await applicant("draft", 91);
+      await reject(old.user.id, 91);
+      assert.equal(await eraseStaleApplicants(), 1);
+      assert.equal(await prisma.user.count({ where: { id: { in: [wasApproved.user.id, admin.user.id, c.userId, young.user.id] } } }), 4);
+      assert.equal(await prisma.user.count({ where: { id: old.user.id } }), 0);
+    });
+    it("keeps the young, the other statuses, and customers", async () => {
+      const young = await applicant("draft", 10);
+      await prisma.technicianApplication.update({ where: { userId: young.user.id }, data: { status: "rejected", updatedAt: ago(10) } });
+      const old = await applicant("draft", 200);
+      await prisma.technicianApplication.update({ where: { userId: old.user.id }, data: { status: "approved", updatedAt: ago(200) } });
+      const c = await customerAgent(app);
+      assert.equal(await eraseStaleApplicants(), 0);
+      assert.equal(await prisma.user.count({ where: { id: { in: [young.user.id, old.user.id, c.userId] } } }), 3);
+    });
+  });
+
+  describe("stored files without a live row (audit F-06)", () => {
+    // A private folder per test: the count of removed files is exact, and nothing else in the shared test folder is touched.
+    let saved: string, dir: string;
+    beforeEach(() => { saved = config.storageDir; dir = mkdtempSync(join(tmpdir(), "sweep-")); config.storageDir = dir; });
+    afterEach(() => { config.storageDir = saved; rmSync(dir, { recursive: true, force: true }); });
+    const stored = (ext = "png") => `${randomUUID()}.${ext}`; // the names storeUploadedFile makes
+    const put = (name: string, hoursOld: number) => {
+      const f = join(config.storageDir, name);
+      writeFileSync(f, "x");
+      const t = new Date(Date.now() - hoursOld * 3_600_000);
+      utimesSync(f, t, t);
+      return f;
+    };
+    it("sweep_removes_old_orphans_keeps_live_young_and_foreign_files", async () => {
+      const live = await applicant("approved", 1);
+      const liveName = stored();
+      put(liveName, 48);
+      await prisma.technicianDocument.update({ where: { id: live.doc.id }, data: { storedName: liveName } });
+      const crName = stored("pdf");
+      put(crName, 48);
+      await prisma.changeRequest.create({ data: { userId: live.user.id, subject: "id_selfie", note: "x", storedName: crName } });
+      const orphan = put(stored("jpg"), 48);
+      const young = put(stored(), 1);
+      const deletedName = stored();
+      put(deletedName, 48);
+      await prisma.technicianDocument.create({ data: { userId: live.user.id, type: "certificate", storedName: deletedName, originalName: "d.png", mimeType: "image/png", size: 1, deletedAt: new Date() } });
+      // Old files that are not ours (not a generated name) are never touched.
+      const foreign = [".gitkeep", "notes.txt", "backup.bin", `${randomUUID()}.exe`, `${randomUUID().toUpperCase()}.png`].map((n) => put(n, 48));
+      assert.equal(await sweepOrphanFiles(), 2); // the orphan and the deleted row's file
+      assert.equal(existsSync(orphan), false);
+      assert.equal(existsSync(join(config.storageDir, deletedName)), false);
+      assert.ok(existsSync(young));
+      assert.ok(existsSync(join(config.storageDir, liveName)));
+      assert.ok(existsSync(join(config.storageDir, crName)));
+      for (const f of foreign) assert.ok(existsSync(f), f);
+    });
+    it("sweep_never_follows_symlinks_or_enters_folders", async () => {
+      const outside = join(dir, "..", `outside-${randomUUID()}.txt`);
+      writeFileSync(outside, "keep");
+      try {
+        symlinkSync(outside, join(config.storageDir, stored()));
+        const folder = join(config.storageDir, stored());
+        mkdirSync(folder);
+        writeFileSync(join(folder, "inner.bin"), "x");
+        utimesSync(join(folder, "inner.bin"), new Date(0), new Date(0));
+        assert.equal(await sweepOrphanFiles(), 0);
+        assert.ok(existsSync(outside));
+        assert.ok(existsSync(join(folder, "inner.bin")));
+      } finally { rmSync(outside, { force: true }); }
+    });
+    it("retention_keeps_going_when_one_file_cannot_be_removed", async () => {
+      const a = await applicant("draft", 1);
+      await prisma.technicianApplication.update({ where: { userId: a.user.id }, data: { status: "rejected", decidedAt: ago(100) } });
+      const stuck = `sw-stuck-${Date.now()}-${seq}`;
+      mkdirSync(join(config.storageDir, stuck)); // unlink on a folder fails
+      await prisma.technicianDocument.create({ data: { userId: a.user.id, type: "certificate", storedName: stuck, originalName: "b.png", mimeType: "image/png", size: 1, createdAt: ago(100) } });
+      await runRetention(); // must not throw
+      assert.equal(existsSync(join(config.storageDir, a.storedName)), false, "the other document is still removed");
+      assert.equal(await prisma.technicianDocument.count({ where: { userId: a.user.id, deletedAt: null } }), 0);
+    });
   });
 });

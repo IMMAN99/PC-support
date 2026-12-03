@@ -8,6 +8,8 @@ function required(name: string): string {
 }
 
 const secret = required("BETTER_AUTH_SECRET");
+/** Non-negative integer from the environment; a typo (not a number, negative, fractional) gives the default. */
+const intEnv = (v: string | undefined, d: number) => (v !== undefined && /^\d+$/.test(v.trim()) ? Number(v) : d);
 const list = (v: string | undefined) => (v ?? "").split(",").map((x) => x.trim()).filter(Boolean);
 if (secret.length < 32) throw new Error("BETTER_AUTH_SECRET must be at least 32 characters");
 
@@ -23,7 +25,12 @@ export const config = {
   customerCodesPerNumberPerHour: 3,
   customerCodesPerIpPerHour: 30, // per IP; carriers share addresses, the per-number limits protect each number (audit C-15)
   customerCodeGapSeconds: 60, // owner decision 2026-11-14 (SEC-02): minimum wait between codes to one number
+  accountLockFailures: 10, accountLockMinutes: 15, secondStepLockFailures: 5, // audit F-02: this many wrong passwords within the time from one address lock the account for the time
+  accountLockFailuresAnyIp: 50, secondStepLockFailuresAnyIp: 25, // the same from all addresses together (one address cannot lock out everyone else until this)
   customerCodesPerNumberPerDay: 10, // owner decision 2026-11-14 (SEC-02), rolling 24 hours
+  customerCodesPerNumberPerDayAnyIp: Number(process.env.CUSTOMER_CODES_PER_NUMBER_PER_DAY_ANY_IP ?? 25), // all addresses together, rolling 24 hours (rotating addresses cannot drain the SMS budget on one number)
+  customerCodesReservedForCustomers: intEnv(process.env.CUSTOMER_CODES_RESERVED_FOR_CUSTOMERS, 150), // of the global cap: only numbers of existing customers may use it, so a flood of new numbers cannot lock customers out
+  customerCodesPerDayGlobal: Number(process.env.CUSTOMER_CODES_PER_DAY_GLOBAL ?? 500), // audit F-01: all customer SMS sends per rolling 24 hours (cost cap)
   // Customer requests (SEC-04, owner decision 2026-11-14): open at once, and new ones per rolling 24 hours.
   customerOpenRequestsMax: 3,
   customerRequestsPerDay: 10,
@@ -53,12 +60,14 @@ export const config = {
   retentionDaysAfterLeaving: 365, // A-18
   retentionDaysAbandoned: 90, // draft / contact_unverified / info_requested application with no change: documents deleted
   requestRetentionDays: 365, // owner decision 2026-10-20: customer personal data kept 12 months after closing
+  auditDetailsRetentionDays: 365, // audit_log.details is emptied 12 months after the row was written
   auditIpRetentionDays: 183, // audit_log.ip is set to NULL 6 months after the row was written
   customerRetentionDays: 365, // Part B: a customer account with no activity for 12 months is deleted
   releaseAfterWaitingMinutes: 15, // A-28
   unclaimedAlertMinutes: 15,
   presenceFreshSeconds: 120, // Q-S5-1: no heartbeat for 2 minutes = not online
   adminListLimit: 200, // C-18: most rows an admin or technician list returns in one answer
+  humanCheckMaxNumber: intEnv(process.env.HUMAN_CHECK_MAX_NUMBER, 100_000), // proof-of-work puzzle difficulty (largest hidden number)
   presenceCacheMs: Number(process.env.PRESENCE_CACHE_MS ?? 10_000), // C-16: the public online count is kept in memory this long
 };
 

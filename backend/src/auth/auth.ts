@@ -8,6 +8,8 @@ import { writeAudit } from "../audit/audit.js";
 import { sendEmail, sendSmsCode } from "../messaging/messaging.js";
 import { promoteWhenContactVerified } from "../applications/transitions.js";
 import { beginSend, checkCodeLimit, endSend, recordCodeSent } from "../customers/code-limit.js";
+import { verifyHumanCheck } from "../human-check/human-check.js";
+import { type LockKind, LOGIN, failureCount, lockedNow, lockKey, recordFailure, recordSuccess, SECOND_STEP } from "./lockout.js";
 import { isValidUsername, normalizeUsername } from "./username.js";
 
 /** Iranian mobile numbers, Latin digits (the portal converts Persian digits before sending). */
@@ -20,6 +22,20 @@ const BLOCKED_PATHS = ["/sign-in/phone-number", "/phone-number/request-password-
   "/email-otp/send-verification-otp", "/email-otp/verify-email", "/email-otp/check-verification-otp",
   "/email-otp/request-password-reset", "/email-otp/reset-password", "/sign-in/email-otp", "/forget-password/email-otp",
   "/admin/update-user"];
+
+/** Anyone can call these and each one sends an SMS or email: they need a solved human check (sign-in needs it only after 3 failures). */
+const CHECKED_PATHS = ["/phone-number/send-otp", "/request-password-reset"];
+
+function humanCheck(headers: Headers | undefined, signIn = false): void {
+  const header = headers?.get("x-human-check") ?? undefined;
+  const code = signIn && !header ? "HUMAN_CHECK_REQUIRED" : "HUMAN_CHECK_FAILED";
+  try { if (code === "HUMAN_CHECK_FAILED") return verifyHumanCheck(header); } catch { /* fall through to the error below */ }
+  throw new APIError("BAD_REQUEST", { code, message: code });
+}
+
+/** Changing username, email or mobile takes over an account, so staff need a sign-in from the last 10 minutes (audit F-02). */
+const FRESH_PATHS = ["/update-user", "/email-otp/request-email-change", "/email-otp/change-email", "/phone-number/verify"];
+const FRESH_MS = 10 * 60_000;
 
 /** Customers have no email; Better Auth needs one, so they get a placeholder that can never receive mail. */
 export const customerEmail = (phone: string) => `${phone}@customer.invalid`;
@@ -44,12 +60,12 @@ const phonePlugin = phoneNumber({
   phoneNumberValidator: (n) => MOBILE_RE.test(n),
   // A new number that verifies becomes a customer account (role set in databaseHooks.user.create.before).
   signUpOnVerification: { getTempEmail: customerEmail },
-  sendOTP: async ({ phoneNumber: to, code }) => {
+  sendOTP: async ({ phoneNumber: to, code }, ctx) => {
     // Staff sign in with password (+ TOTP), never by code: no SMS goes to a staff number. The reply is the same.
     if (!(await assertCustomerNumber(to))) { endSend(to); return; }
     try {
       await sendSmsCode(to, code);
-      await recordCodeSent(to); // only a delivered send counts against the number (audit C-13)
+      await recordCodeSent(to, ipOf(ctx?.headers)); // only a delivered send counts against the number (audit C-13)
     } finally { endSend(to); }
   },
 });
@@ -86,6 +102,7 @@ export const auth = betterAuth({
     enabled: config.authRateLimit, window: 60, max: 30,
     customRules: { "/phone-number/send-otp": { window: 3600, max: config.customerCodesPerIpPerHour } },
   },
+  // session.cookieCache must stay off (default): the banned-user check in /get-session reads the database on every call and relies on it.
   advanced: {
     ipAddress: { ipAddressHeaders: ["x-forwarded-for"] }, // set from the socket in setup-app.ts
     ...(config.cookieDomain ? { crossSubDomainCookies: { enabled: true, domain: config.cookieDomain } } : {}),
@@ -114,6 +131,17 @@ export const auth = betterAuth({
       if (BLOCKED_PATHS.some((p) => ctx.path.startsWith(p))) {
         throw new APIError("FORBIDDEN", { message: "Not available" });
       }
+      if (overHttp && CHECKED_PATHS.includes(ctx.path)) humanCheck(ctx.headers);
+      // Anyone can ask for a verification mail to a registered address; the signed-in technician's resend (portal Verify page) needs no puzzle.
+      if (overHttp && ctx.path === "/send-verification-email" && !(await getSessionFromHeaders(ctx.headers))) humanCheck(ctx.headers);
+      if (overHttp && FRESH_PATHS.includes(ctx.path)) {
+        const current = await getSessionFromHeaders(ctx.headers);
+        // The first mobile check (nothing verified yet) is part of onboarding; only changing a verified number needs a fresh sign-in.
+        const firstMobileCheck = ctx.path === "/phone-number/verify" && !(current?.user as { phoneNumberVerified?: boolean | null } | undefined)?.phoneNumberVerified;
+        if (current && current.user.role !== "customer" && !firstMobileCheck && Date.now() - new Date(current.session.createdAt).getTime() > FRESH_MS) {
+          throw new APIError("FORBIDDEN", { code: "FRESH_SIGN_IN_REQUIRED", message: "FRESH_SIGN_IN_REQUIRED" });
+        }
+      }
       if (ctx.path === "/sign-up/email" && overHttp) {
         throw new APIError("FORBIDDEN", { message: "USE_TECHNICIAN_SIGN_UP" });
       }
@@ -125,6 +153,14 @@ export const auth = betterAuth({
           throw APIError.from("UNAUTHORIZED", USERNAME_ERROR_CODES.INVALID_USERNAME_OR_PASSWORD);
         }
         if (ctx.body) ctx.body.username = name;
+      }
+      if (ctx.path === "/sign-in/email" || ctx.path === "/sign-in/username" || TWO_FACTOR_PATHS.includes(ctx.path)) {
+        const second = TWO_FACTOR_PATHS.includes(ctx.path);
+        const key = second ? await secondStepKey(ctx) : await loginKey(ctx.path, ctx.body);
+        if (key && ctx.body) tried.set(ctx.body, { kind: second ? SECOND_STEP : LOGIN, key });
+        if (key && await lockedNow(second ? SECOND_STEP : LOGIN, key, ipOf(ctx.headers))) throw new APIError("TOO_MANY_REQUESTS", { code: "ACCOUNT_LOCKED", message: "ACCOUNT_LOCKED" });
+        // After 3 wrong passwords from one address, the next password try needs a solved check (the header is spent only then).
+        if (key && !second && overHttp && await failureCount(key, ipOf(ctx.headers) ?? "") >= 3) humanCheck(ctx.headers, true);
       }
       if (ctx.path === "/update-user" && overHttp) {
         // Name (and image) change only through a change request (T-2); this route is for the username alone.
@@ -158,7 +194,7 @@ export const auth = betterAuth({
         // Per-number limit for everyone, signed in or not (customer accounts are free). Staff numbers pass here too
         // (same reply); sendOTP skips them.
         const n = String(ctx.body?.phoneNumber ?? "");
-        if (MOBILE_RE.test(n)) { await checkCodeLimit(n); beginSend(n); }
+        if (MOBILE_RE.test(n)) { await checkCodeLimit(n, ipOf(ctx.headers)); beginSend(n); }
       }
       if (ctx.path === "/phone-number/verify") {
         const session = await getSessionFromHeaders(ctx.headers);
@@ -181,7 +217,20 @@ export const auth = betterAuth({
     }),
     after: createAuthMiddleware(async (ctx) => {
       const returned = ctx.context.returned;
+      if (ctx.path === "/get-session") {
+        // Better Auth refuses a banned user at sign-in only; a session that was already open must stop working at once.
+        const u = (returned as { user?: { id?: string; banned?: boolean | null; banExpires?: Date | string | null } } | null)?.user;
+        if (u?.banned && (!u.banExpires || new Date(u.banExpires).getTime() > Date.now())) {
+          await prisma.session.deleteMany({ where: { userId: u.id } });
+          return ctx.json(null);
+        }
+      }
       const was = ctx.body ? changing.get(ctx.body) : undefined;
+      if (ctx.path === "/sign-in/email" || ctx.path === "/sign-in/username" || TWO_FACTOR_PATHS.includes(ctx.path)) {
+        const attempt = ctx.body ? tried.get(ctx.body) : undefined; // the account was found before the try (a second-step cookie is spent after it)
+        if (attempt && (returned as APIError | undefined)?.statusCode === 401) await recordFailure(attempt.kind, attempt.key, ipOf(ctx.headers));
+        else if (attempt && !(returned instanceof Error)) await recordSuccess(attempt.kind, attempt.key, ipOf(ctx.headers));
+      }
       if (returned instanceof Error) {
         // A number another account owns. Only reached with the right code (the plugin's own checks come first), which
         // only the phone's holder receives, so saying so reveals nothing; missing codes and spent tries still answer
@@ -247,6 +296,33 @@ export const auth = betterAuth({
     },
   },
 });
+
+/** The account and kind of a sign-in or second-step try, read in hooks.before and used in hooks.after (keyed by the request body). */
+const tried = new WeakMap<object, { kind: LockKind; key: string }>();
+const TWO_FACTOR_PATHS = ["/two-factor/verify-totp", "/two-factor/verify-backup-code"];
+
+async function loginKey(path: string, body: Record<string, unknown> | undefined): Promise<string | null> {
+  const email = path === "/sign-in/email" ? String(body?.email ?? "").trim().toLowerCase() : null;
+  const name = path === "/sign-in/username" ? String(body?.username ?? "") : null;
+  if (!email && !name) return null;
+  const user = email ? await prisma.user.findUnique({ where: { email }, select: { id: true } })
+    : await prisma.user.findFirst({ where: { username: name! }, select: { id: true } });
+  return lockKey("login", user?.id ?? email ?? name!);
+}
+
+/** The account a second-step try is for: the signed-in user, else the one the password step set in its signed cookie. */
+async function secondStepKey(ctx: { headers?: Headers; context: { createAuthCookie: (n: string) => { name: string }; secret: string; internalAdapter: { findVerificationValue: (id: string) => Promise<{ value: string } | null> } }; getSignedCookie: (n: string, s: string) => Promise<string | false | null | undefined> }): Promise<string | null> {
+  const session = await getSessionFromHeaders(ctx.headers);
+  if (session) return lockKey("second", session.user.id);
+  const id = await ctx.getSignedCookie(ctx.context.createAuthCookie("two_factor").name, ctx.context.secret);
+  const row = id ? await ctx.context.internalAdapter.findVerificationValue(id) : null;
+  return row ? lockKey("second", row.value) : null;
+}
+
+/** The requester address that setup-app.ts puts in x-forwarded-for (from the socket, never from the client). */
+function ipOf(headers: Headers | undefined): string | null {
+  return headers?.get("x-forwarded-for")?.split(",")[0].trim() || null;
+}
 
 async function getSessionFromHeaders(headers: Headers | undefined) {
   if (!headers) return null;

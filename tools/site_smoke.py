@@ -13,6 +13,7 @@ Spec: docs/superpowers/specs/2026-11-01-w2-website-redesign-design.md (13 matrix
 3.1 focus ring and visibility with the F and V fixtures in tools/fixtures/focus_ring_fixtures.html, 12 failure injection, P points,
 evidence rules, Q sequences and coverage accounting, 13 functional probes).
 """
+import hashlib
 import argparse, base64, datetime, functools, http.server, io, json, math, os, re, subprocess, sys, tempfile, threading, time, urllib.parse
 from pathlib import Path
 from PIL import Image, ImageChops
@@ -30,7 +31,7 @@ MATRIX_WIDTHS = (320, 375, 768, 1024, 1280, 1440)
 HEADER_WIDTHS = (320, 360, 375)
 GROUP_NAMES = ("matrix", "focus", "visibility", "header", "zoom", "lang", "loader", "probes", "blocked", "partial",
                "recovery", "layers", "hero", "tiles", "tabs", "remote", "ai", "plans", "office", "faq", "consent", "perf", "links", "direction_mirror",
-               "production", "v3shell", "v3sections", "v3bg", "aifail", "drawer")
+               "production", "v3shell", "v3sections", "v3bg", "aifail", "drawer", "humancheck")
 
 # ----------------------------------------------------------------------------------------------- health
 CATEGORIES = ("pageerror", "onerror", "console_error", "console_warning", "requestfailed", "http", "missing_asset", "unhandledrejection")
@@ -225,6 +226,10 @@ class Site:
                     return self._json({"online": 3})
                 if path == "/api/auth/get-session":
                     return self._json(None)
+                if path == "/api/human-check":   # a real SHA-256 puzzle (answer 7, maxNumber 50); the mocked POST routes never verify it
+                    salt = "expires=9999999999&smoke"
+                    return self._json({"algorithm": "SHA-256", "challenge": hashlib.sha256((salt + "7").encode()).hexdigest(),
+                                       "salt": salt, "maxNumber": 50, "signature": "smoke"})
                 if path.startswith("/api/"):
                     return self.send_error(404)
                 return super().do_GET()
@@ -7750,11 +7755,118 @@ def run_v3bg(ctx):
     return out
 
 
+# ----------------------------------------------------------------------------------------------- human check (task 6)
+# The static server answers GET /api/human-check with a real SHA-256 puzzle (answer 7, maxNumber 50); the POST routes are mocked, so the
+# check here is the client side: each guarded call carries a well-formed x-human-check header whose number solves its puzzle, and the
+# status line shows while a solve runs (3 lines: both request posts and the Enter-submitted track; the code window's own first send has
+# no pressed button or form, so it shows none). Solve time: a real puzzle at the default difficulty (100000) with the real worker file,
+# CPU throttled 4x (CDP), under 3000 ms.
+HC_SEEN_JS = """(() => { window.__hcSeen = [];
+  new MutationObserver(ms => ms.forEach(m => m.addedNodes.forEach(n => { if (n.nodeType === 1 && n.tagName === 'SPAN' && n.getAttribute('aria-live') === 'polite')
+    queueMicrotask(() => { if (n.textContent) window.__hcSeen.push(n.textContent); }); }))).observe(document, {childList: true, subtree: true}); })();"""
+HC_SECRET = 98000
+HC_BUDGET_MS = 3000
+HC_SOLVE_JS = r"""async ([secret, maxNumber, workerUrl]) => {
+  const enc = new TextEncoder(), hex = b => [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join('');
+  const salt = 'expires=9999999999&' + Math.random().toString(36).slice(2);
+  const p = {algorithm: 'SHA-256', salt, maxNumber, signature: 'smoke', challenge: hex(await crypto.subtle.digest('SHA-256', enc.encode(salt + secret)))};
+  const t0 = performance.now();
+  const n = await new Promise((res, rej) => { const w = new Worker(workerUrl); w.onmessage = e => { w.terminate(); res(e.data.number); }; w.onerror = () => rej(new Error('worker')); w.postMessage(p); });
+  return {number: n, ms: performance.now() - t0}; }"""
+
+
+def hc_flows(ctx):
+    tid = "HC-flows"
+    c = None
+    for a in _allow(ctx, _http_allow(tid, 401, "api/requests", "Unauthorized")):   # the mocked PHONE_CODE_REQUIRED
+        Health.expect(tid, *a)
+    try:
+        c, page, health = ctx.page(1280, 900, test_id=tid)
+        page.__tid = tid
+        page.set_default_timeout(4000)
+        page.add_init_script(HC_SEEN_JS)
+        posts, state = [], {"req": 0}
+        def post(path, fn):
+            def h(r):
+                if r.request.method != "POST": return r.fallback()
+                posts.append((path, r.request.headers.get("x-human-check"))); fn(r)
+            c.route(f"{ctx.site.origin}{path}", h)
+        def req(r):
+            state["req"] += 1
+            r.fulfill(status=401, json={"message": "PHONE_CODE_REQUIRED"}) if state["req"] == 1 else r.fulfill(status=201, json={"code": "PC-ABC123"})
+        post("/api/requests", req)
+        post("/api/auth/phone-number/send-otp", lambda r: r.fulfill(status=200, json={}))
+        post("/api/auth/phone-number/verify", lambda r: r.fulfill(status=200, json={"user": {"name": "Sara"}}))
+        post("/api/requests/track", lambda r: r.fulfill(status=200, json={"status": "in_progress", "publicNote": "ok"}))
+        c.route(f"{ctx.site.origin}/api/human-check", lambda r: (time.sleep(0.4), r.fallback())[1])   # long enough to see the status line
+        page.goto(ctx.site.url(), wait_until="load"); settle(page); page.evaluate(FP_JS)
+        _fill_remote(page)
+        page.click("#remoteSubmitBtn")
+        poll(page, "() => __w2fp.shown('phoneCodeModal')", 4000)
+        page.fill("#phoneCodeInput", "123456"); page.click("#phoneCodeSubmit")
+        done = poll(page, "() => /PC-ABC123/.test(document.body.innerText)", 6000)
+        before_track = page.evaluate("() => window.__hcSeen.length")
+        page.evaluate("() => openTrackingModal()"); poll(page, "() => __w2fp.shown('trackingModal')", 1500)
+        page.fill("#trackingSearchInput", "PC-ABC123"); page.fill("#trackingLast4Input", "4567")
+        page.press("#trackingLast4Input", "Enter")                       # Enter-submit: focus is in a field, the line sits at the form's submit button
+        shown = poll(page, "() => !document.getElementById('trackingResultCard').classList.contains('hidden')", 6000)
+        seen = page.evaluate("() => window.__hcSeen")
+        paths = [p for p, _ in posts]
+        bad = []
+        for pth, h in posts:
+            if pth == "/api/auth/phone-number/verify": continue
+            try:
+                d = json.loads(base64.b64decode(h)); ok = d["number"] == 7 and hashlib.sha256((d["salt"] + "7").encode()).hexdigest() == d["challenge"]
+            except Exception: ok = False
+            if not ok: bad.append((pth, h))
+        checks = {"guarded_calls_sent": _ck(paths.count("/api/auth/phone-number/send-otp") == 1 and paths.count("/api/requests") == 2 and paths.count("/api/requests/track") == 1, str(paths)),
+                  "header_solves_puzzle": _ck(not bad and len(posts) == 5, f"bad {bad}"),
+                  "verify_has_no_header": _ck(all(h is None for p_, h in posts if p_ == "/api/auth/phone-number/verify"), "verify carries none"),
+                  "request_filed_and_tracked": _ck(done and shown, f"filed {done}, tracked {shown}"),
+                  "status_line_shown": _ck(len(seen) == 4 and set(seen) == {"در حال بررسی…"}, f"{len(seen)} lines: {sorted(set(seen))}"),
+                  "status_line_enter_submit": _ck(len(seen) > before_track, f"{before_track} before track, {len(seen)} after"),
+                  "status_line_removed": _ck(page.evaluate("() => !document.querySelector('span[aria-live=polite].text-brand-gray')"), "none left")}
+        checks["health"] = health_check(health.finish())[0]
+        return result(tid, checks)
+    except Exception as e:
+        return {"id": tid, "status": "fail", "failed_checks": ["run"], "error": f"{type(e).__name__}: {e}"[:400]}
+    finally:
+        if c: c.close()
+
+
+def hc_solve_time(ctx):
+    tid = "HC-solve-time"
+    c = None
+    try:
+        c = ctx.browser.new_context(viewport={"width": 375, "height": 800})
+        page = c.new_page()
+        page.goto(ctx.site.origin + "/assets/js/site/human-check-worker.js")      # same origin as the worker file; no page scripts
+        arg = [HC_SECRET, 100000, "/assets/js/site/human-check-worker.js"]
+        cold = page.evaluate(HC_SOLVE_JS, arg)                                       # unthrottled
+        cdp = c.new_cdp_session(page)
+        cdp.send("Emulation.setCPUThrottlingRate", {"rate": 4})
+        r = page.evaluate(HC_SOLVE_JS, arg)
+        cdp.send("Emulation.setCPUThrottlingRate", {"rate": 1})
+        print(f"  human check solve at maxNumber 100000, secret {HC_SECRET}, CPU x4: {r['ms']:.0f} ms (unthrottled {cold['ms']:.0f} ms)")
+        return result(tid, {"solved_right_number": _ck(r["number"] == HC_SECRET, str(r["number"])),
+                            # CDP throttling does not slow a Worker thread (measured: ~1.1x), so the unthrottled worker time x4 stands in for a 4x slower phone
+                            "under_budget_scaled_x4": _ck(cold["ms"] * 4 < HC_BUDGET_MS, f"{cold['ms']:.0f} ms unthrottled x 4 = {cold['ms'] * 4:.0f} ms, budget {HC_BUDGET_MS}"),
+                            "under_budget": _ck(r["ms"] < HC_BUDGET_MS, f"{r['ms']:.0f} ms throttled x4, budget {HC_BUDGET_MS}; {cold['ms']:.0f} ms unthrottled")})
+    except Exception as e:
+        return {"id": tid, "status": "fail", "failed_checks": ["run"], "error": f"{type(e).__name__}: {e}"[:400]}
+    finally:
+        if c: c.close()
+
+
+def run_humancheck(ctx):
+    return [hc_flows(ctx), hc_solve_time(ctx)]
+
+
 # ----------------------------------------------------------------------------------------------- registry and CLI
 GROUPS = {name: None for name in GROUP_NAMES}      # None = not built yet (later tasks)
 NARROWABLE = {"focus", "visibility", "probes", "blocked", "partial", "recovery"}
 GROUPS.update({"matrix": run_matrix, "focus": run_focus, "visibility": run_visibility, "header": run_header, "zoom": run_zoom, "perf": run_perf,
-               "probes": run_probes, "hero": run_hero, "tiles": run_tiles, "tabs": run_tabs, "remote": run_remote, "ai": run_ai, "plans": run_plans, "office": run_office, "faq": run_faq, "consent": run_consent, "layers": run_layers, "lang": run_lang, "production": run_production, "loader": run_loader, "direction_mirror": run_direction_mirror, "blocked": run_blocked, "partial": run_partial, "recovery": run_recovery, "v3shell": run_v3shell, "v3sections": run_v3sections, "v3bg": run_v3bg, "aifail": run_aifail, "drawer": run_drawer})
+               "probes": run_probes, "hero": run_hero, "tiles": run_tiles, "tabs": run_tabs, "remote": run_remote, "ai": run_ai, "plans": run_plans, "office": run_office, "faq": run_faq, "consent": run_consent, "layers": run_layers, "lang": run_lang, "production": run_production, "loader": run_loader, "direction_mirror": run_direction_mirror, "blocked": run_blocked, "partial": run_partial, "recovery": run_recovery, "v3shell": run_v3shell, "v3sections": run_v3sections, "v3bg": run_v3bg, "aifail": run_aifail, "drawer": run_drawer, "humancheck": run_humancheck})
 
 
 def main():

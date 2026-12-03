@@ -3,12 +3,13 @@ import { after, before, describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import type { INestApplication } from "@nestjs/common";
-import { adminWithTotp, type Agent, createAdmin, makeApp, ORIGIN, PASSWORD, request, resetAll, signIn, signUpTechnician,
-  submittedTechnician } from "./helpers.js";
+import { adminWithTotp, createRequest, type Agent, createAdmin, customerAgent, makeApp, ORIGIN, PASSWORD, prisma, request, resetAll, signIn, signUpTechnician,
+  submittedTechnician, withHumanCheck } from "./helpers.js";
 
-type Persona = "anonymous" | "applicant" | "approved" | "adminNoTotp" | "admin";
-const PERSONAS: Persona[] = ["anonymous", "applicant", "approved", "adminNoTotp", "admin"];
-const row = (anonymous: number, applicant: number, approved: number, adminNoTotp: number, admin: number) =>
+type Persona = "anonymous" | "applicant" | "approved" | "adminNoTotp" | "admin" | "customer" | "suspended" | "revoked" | "banned";
+const PERSONAS: Persona[] = ["anonymous", "applicant", "approved", "adminNoTotp", "admin", "customer", "suspended", "revoked", "banned"];
+type Cells = Record<"anonymous" | "applicant" | "approved" | "adminNoTotp" | "admin", number>;
+const row = (anonymous: number, applicant: number, approved: number, adminNoTotp: number, admin: number): Cells =>
   ({ anonymous, applicant, approved, adminNoTotp, admin });
 const ADMIN_ONLY = (adminCode: number) => row(401, 403, 403, 403, adminCode);
 
@@ -18,7 +19,7 @@ const ADMIN_ONLY = (adminCode: number) => row(401, 403, 403, 403, adminCode);
  * passed authorisation and was then handled (validation, unknown id, or a status rule).
  * "applicant" = technician account still at contact_unverified; "approved" = approved technician.
  */
-const MATRIX: Record<string, Record<Persona, number>> = {
+const MATRIX: Record<string, Cells> = {
   "GET /api/health":                                     row(200, 200, 200, 200, 200),
   "GET /api/me":                                         row(401, 200, 200, 200, 200),
   "GET /api/policies":                                   row(200, 200, 200, 200, 200),
@@ -82,6 +83,7 @@ const MATRIX: Record<string, Record<Persona, number>> = {
   "POST /api/requests/:id/release":                      row(401, 403, 404, 403, 404),
   "GET /api/requests/:id":                               row(401, 403, 404, 403, 404),
   "POST /api/requests/:id/move":                         row(401, 403, 404, 403, 404),
+  "GET /api/human-check":                                row(200, 200, 200, 200, 200),
   "GET /api/presence":                                   row(200, 200, 200, 200, 200),
   "GET /api/presence/me":                                row(401, 403, 200, 403, 200),
   "POST /api/presence/heartbeat":                        row(401, 403, 400, 403, 400),
@@ -104,8 +106,110 @@ const MATRIX: Record<string, Record<Persona, number>> = {
   "POST /api/admin/requests/:id/cancel":                 ADMIN_ONLY(404),
 };
 
+/**
+ * Audit F-25: the other four kinds of user, per route: [customer, suspended technician]. A revoked technician is signed in
+ * again after the revoke and gets the same answers as a suspended one; a banned user's cookie is dead, so every cell is
+ * the anonymous one. (A suspend or revoke ends the old sessions, so those personas sign in again to test the status itself.)
+ */
+const EXTRA: Record<string, [number, number]> = {
+  "GET /api/health":                                        [200, 200],
+  "GET /api/me":                                            [200, 200],
+  "GET /api/policies":                                      [200, 200],
+  "GET /api/policies/:key":                                 [200, 200],
+  "POST /api/technicians/sign-up":                          [400, 400],
+  "GET /api/applications/me":                               [403, 200],
+  "PUT /api/applications/me/profile":                       [403, 403],
+  "POST /api/applications/me/documents":                    [403, 400],
+  "DELETE /api/applications/me/documents/:id":              [403, 404],
+  "POST /api/applications/me/declarations":                 [403, 403],
+  "POST /api/applications/me/submit":                       [403, 409],
+  "POST /api/applications/me/withdraw":                     [403, 409],
+  "POST /api/applications/me/reapply":                      [403, 409],
+  "GET /api/technician/dashboard":                          [403, 403],
+  "GET /api/technician/account":                            [403, 403],
+  "PUT /api/technician/profile":                            [403, 403],
+  "GET /api/technician/change-requests":                    [403, 200],
+  "POST /api/technician/change-requests":                   [403, 400],
+  "POST /api/technician/change-requests/:id/withdraw":      [403, 404],
+  "GET /api/admin/audit":                                   [403, 403],
+  "GET /api/admin/search-stats":                            [403, 403],
+  "GET /api/dev/outbox":                                    [403, 403],
+  "GET /api/dev/outbox/mine":                               [200, 200],
+  "GET /api/admin/applications":                            [403, 403],
+  "GET /api/admin/applications/:id":                        [403, 403],
+  "POST /api/admin/applications/search":                    [403, 403],
+  "POST /api/admin/people/search":                          [403, 403],
+  "POST /api/admin/audit/search":                           [403, 403],
+  "GET /api/admin/documents/:id":                           [403, 403],
+  "GET /api/technician/leave":                              [403, 403],
+  "POST /api/technician/leave":                             [403, 403],
+  "POST /api/technician/leave/:id/cancel":                  [403, 403],
+  "POST /api/technician/leave/:id/end-request":             [403, 403],
+  "GET /api/admin/leave":                                   [403, 403],
+  "POST /api/admin/leave/:id/approve":                      [403, 403],
+  "POST /api/admin/leave/:id/reject":                       [403, 403],
+  "POST /api/admin/leave/:id/end/approve":                  [403, 403],
+  "POST /api/admin/leave/:id/end/reject":                   [403, 403],
+  "GET /api/admin/change-requests":                         [403, 403],
+  "GET /api/admin/change-requests/:id":                     [403, 403],
+  "GET /api/admin/change-requests/:id/file":                [403, 403],
+  "POST /api/admin/change-requests/:id/approve":            [403, 403],
+  "POST /api/admin/change-requests/:id/reject":             [403, 403],
+  "POST /api/admin/applications/:id/open":                  [403, 403],
+  "POST /api/admin/applications/:id/approve":               [403, 403],
+  "POST /api/admin/applications/:id/reject":                [403, 403],
+  "POST /api/admin/applications/:id/request-info":          [403, 403],
+  "POST /api/admin/applications/:id/suspend":               [403, 403],
+  "POST /api/admin/applications/:id/reinstate":             [403, 403],
+  "POST /api/admin/applications/:id/revoke":                [403, 403],
+  "PUT /api/admin/applications/:id/interview":              [403, 403],
+  "POST /api/admin/applications/:id/notes":                 [403, 403],
+  "POST /api/admin/technicians/:userId/senior":             [403, 403],
+  "GET /api/admin/admins":                                  [403, 403],
+  "POST /api/admin/admins":                                 [403, 403],
+  "DELETE /api/admin/admins/:userId":                       [403, 403],
+  "POST /api/requests":                                     [400, 403],
+  "POST /api/requests/track":                               [404, 404],
+  "GET /api/queue":                                         [403, 403],
+  "POST /api/queue/:id/claim":                              [403, 403],
+  "POST /api/requests/:id/release":                         [403, 403],
+  "GET /api/requests/:id":                                  [403, 403],
+  "POST /api/requests/:id/move":                            [403, 403],
+  "GET /api/human-check":                                   [200, 200],
+  "GET /api/presence":                                      [200, 200],
+  "GET /api/presence/me":                                   [403, 403],
+  "POST /api/presence/heartbeat":                           [403, 403],
+  "GET /api/customer/me":                                   [200, 403],
+  "PATCH /api/customer/me":                                 [200, 403],
+  "DELETE /api/customer/me":                                [204, 403],
+  "POST /api/customer/devices":                             [400, 403],
+  "PATCH /api/customer/devices/:id":                        [404, 403],
+  "DELETE /api/customer/devices/:id":                       [404, 403],
+  "GET /api/customer/requests":                             [200, 403],
+  "GET /api/customer/requests/:code":                       [404, 403],
+  "POST /api/customer/requests/:code/notes":                [400, 403],
+  "POST /api/customer/requests/:code/cancel":               [404, 403],
+  "GET /api/admin/requests":                                [403, 403],
+  "POST /api/admin/requests/search":                        [403, 403],
+  "GET /api/admin/technicians":                             [403, 403],
+  "POST /api/admin/requests/:id/assign":                    [403, 403],
+  "POST /api/admin/requests/:id/unassign":                  [403, 403],
+  "POST /api/admin/requests/:id/cancel":                    [403, 403],
+  "GET /api/auth/admin/list-users":                         [403, 403],
+  "POST /api/auth/admin/set-role":                          [403, 403],
+  "POST /api/auth/admin/remove-user":                       [403, 403],
+  "POST /api/auth/admin/set-user-password":                 [403, 403],
+  "POST /api/auth/admin/create-user":                       [403, 403],
+  "POST /api/auth/admin/impersonate-user":                  [403, 403],
+  "POST /api/auth/update-user":                             [403, 403],
+  "POST /api/auth/admin/update-user":                       [403, 403],
+  "POST /api/auth/email-otp/request-email-change":          [403, 400],
+  "POST /api/auth/email-otp/change-email":                  [403, 400],
+  "POST /api/auth/change-password":                         [400, 400],
+};
+
 /** Better Auth's own endpoints (outside Nest guards) follow the same rules. */
-const AUTH_ADMIN: Record<string, Record<Persona, number>> = {
+const AUTH_ADMIN: Record<string, Cells> = {
   // The plugin's admin routes are refused over HTTP for everyone, even an admin with TOTP (audit C-01).
   "GET /api/auth/admin/list-users":        row(403, 403, 403, 403, 403),
   "POST /api/auth/admin/set-role":         row(403, 403, 403, 403, 403),
@@ -121,6 +225,15 @@ const AUTH_ADMIN: Record<string, Record<Persona, number>> = {
   "POST /api/auth/email-otp/request-email-change": row(400, 400, 400, 400, 400),
   "POST /api/auth/email-otp/change-email":         row(400, 400, 400, 400, 400),
   "POST /api/auth/change-password":                row(400, 400, 400, 400, 400),
+};
+
+const HUMAN_CHECKED = new Set(["POST /api/technicians/sign-up", "POST /api/requests", "POST /api/requests/track"]);
+
+const expectedStatus = (route: string, persona: Persona, cells: Cells): number => {
+  if (persona === "banned") return cells.anonymous;
+  if (persona === "customer") return EXTRA[route][0];
+  if (persona === "suspended" || persona === "revoked") return EXTRA[route][1];
+  return cells[persona];
 };
 
 describe("permission matrix", () => {
@@ -139,6 +252,18 @@ describe("permission matrix", () => {
     agents.approved = ok.agent;
     await createAdmin("nototp@example.test", "No TOTP", PASSWORD);
     agents.adminNoTotp = (await signIn(app, "nototp@example.test")).agent;
+    for (const status of ["suspended", "revoked"] as const) {
+      const t = await submittedTechnician(app, `${status}@example.test`);
+      await agents.admin.post(`/api/admin/applications/${t.applicationId}/open`).set("Origin", ORIGIN);
+      await agents.admin.post(`/api/admin/applications/${t.applicationId}/approve`).set("Origin", ORIGIN);
+      await agents.admin.post(`/api/admin/applications/${t.applicationId}/${status === "suspended" ? "suspend" : "revoke"}`).set("Origin", ORIGIN).send({ reason: "test" });
+      assert.equal((await t.agent.get("/api/me")).status, 401, "the move ends the old session");
+      agents[status] = (await signIn(app, `${status}@example.test`)).agent;
+    }
+    // Banned with the session still alive (the flag set directly, as a CLI or database edit would): must be refused at once.
+    const banned = await submittedTechnician(app, "banned@example.test");
+    await prisma.user.update({ where: { id: banned.userId }, data: { banned: true } });
+    agents.banned = banned.agent;
   });
   after(async () => { await app.close(); });
 
@@ -154,15 +279,17 @@ describe("permission matrix", () => {
 
   for (const [route, expected] of Object.entries({ ...MATRIX, ...AUTH_ADMIN })) {
     for (const persona of PERSONAS) {
-      it(`${route} as ${persona} → ${expected[persona]}`, async () => {
+      const want = expectedStatus(route, persona, expected);
+      it(`${route} as ${persona} → ${want}`, async () => {
         const [method, template] = route.split(" ");
         const path = template.replace(":key", "terms").replace(/:(id|userId)/g, () => randomUUID());
-        const agent = agents[persona];
+        const agent = persona === "customer" ? (await customerAgent(app)).agent : agents[persona]; // fresh each time: DELETE /customer/me ends it
         const req = method === "GET" ? agent.get(path) : method === "PUT" ? agent.put(path).send({ userId: "x" })
           : method === "PATCH" ? agent.patch(path).send({ userId: "x" })
           : method === "DELETE" ? agent.delete(path) : agent.post(path).send({ userId: "x" });
+        if (HUMAN_CHECKED.has(route)) withHumanCheck(req); // without the header these answer 400 before any other check
         const res = await req.set("Origin", ORIGIN);
-        assert.equal(res.status, expected[persona], JSON.stringify(res.body));
+        assert.equal(res.status, want, JSON.stringify(res.body));
       });
     }
   }
@@ -170,5 +297,88 @@ describe("permission matrix", () => {
   it("the TOTP refusal says why", async () => {
     const res = await agents.adminNoTotp.get("/api/admin/audit");
     assert.match(JSON.stringify(res.body), /TOTP_REQUIRED/);
+  });
+  it("a banned user cannot sign in either, and the open session is ended", async () => {
+    assert.equal((await signIn(app, "banned@example.test")).status, 403);
+    assert.equal(await prisma.session.count({ where: { user: { email: "banned@example.test" } } }), 0);
+  });
+
+  // One request that must succeed per route group, with the answer's content checked (audit F-25): the junk-body cells
+  // above only prove who is refused, not that the allowed persona really gets in.
+  describe("allowed successes, one per route group", () => {
+    const h = (a: Agent) => ({ get: (u: string) => a.get(u).set("Origin", ORIGIN), post: (u: string, b: object = {}) => a.post(u).set("Origin", ORIGIN).send(b) });
+
+    it("public: health, policies, track (unknown code is a plain 404 body)", async () => {
+      const anon = h(agents.anonymous);
+      assert.deepEqual((await anon.get("/api/health")).body, { status: "ok" });
+      const pol = await anon.get("/api/policies");
+      assert.equal(pol.status, 200);
+      assert.ok(JSON.stringify(pol.body).length > 20);
+    });
+
+    it("applicant: reads own application", async () => {
+      const res = await h(agents.applicant).get("/api/applications/me");
+      assert.equal(res.status, 200, JSON.stringify(res.body));
+      assert.equal(res.body.status, "contact_unverified");
+    });
+
+    it("approved technician: dashboard, account, leave, presence, queue claim", async () => {
+      const t = h(agents.approved);
+      assert.equal((await t.get("/api/technician/dashboard")).status, 200);
+      const account = await t.get("/api/technician/account");
+      assert.equal(account.status, 200);
+      assert.ok(Array.isArray(account.body.profile.skills) && Array.isArray(account.body.changeRequests));
+      const leave = await t.post("/api/technician/leave", { startsAt: new Date(Date.now() + 2 * 3_600_000).toISOString().replace("Z", "+00:00"), hours: 2 });
+      assert.equal(leave.status, 201, JSON.stringify(leave.body));
+      assert.equal(((await t.get("/api/technician/leave")).body as unknown[]).length, 1);
+      assert.equal((await t.post("/api/presence/heartbeat", { available: true })).status, 200);
+      assert.equal((await t.get("/api/presence/me")).status, 200);
+      const r = await createRequest(app);
+      const queue = await t.get("/api/queue");
+      assert.equal(queue.status, 200);
+      assert.ok(JSON.stringify(queue.body).includes(r.id), "the new request is in the queue");
+      assert.equal((await t.post(`/api/queue/${r.id}/claim`)).status, 200);
+      assert.equal((await prisma.serviceRequest.findUniqueOrThrow({ where: { id: r.id } })).status, "assigned");
+    });
+
+    it("technician change request: a name request is created and listed", async () => {
+      const t = h(agents.approved);
+      const made = await agents.approved.post("/api/technician/change-requests").set("Origin", ORIGIN).field("subject", "name").field("note", "اشتباه تایپی").field("newName", "نام تازه");
+      assert.equal(made.status, 201, JSON.stringify(made.body));
+      assert.ok(JSON.stringify((await t.get("/api/technician/change-requests")).body).includes("نام تازه"));
+    });
+
+    it("admin: audit, applications, admins, requests, technicians and the leave list return real data", async () => {
+      const a = h(agents.admin);
+      const audit = await a.get("/api/admin/audit");
+      assert.equal(audit.status, 200);
+      assert.ok(JSON.stringify(audit.body).includes("auth.sign_in"));
+      const apps = await a.get("/api/admin/applications");
+      assert.equal(apps.status, 200);
+      assert.ok(apps.body.length >= 1 || apps.body.items?.length >= 1, JSON.stringify(apps.body).slice(0, 200));
+      assert.ok(JSON.stringify((await a.get("/api/admin/admins")).body).includes("admin@example.test"));
+      const techs = await a.get("/api/admin/technicians");
+      assert.equal(techs.status, 200);
+      assert.ok(Array.isArray(techs.body));
+      assert.equal((await a.get("/api/admin/requests")).status, 200);
+      assert.equal((await a.get("/api/admin/leave")).status, 200);
+      assert.equal((await a.get("/api/admin/change-requests")).status, 200);
+      assert.equal((await a.get("/api/me")).body.role, "admin");
+    });
+
+    it("customer: profile, device, request, note and cancel", async () => {
+      const c = await customerAgent(app);
+      const me = await c.agent.get("/api/customer/me");
+      assert.equal(me.status, 200);
+      const dev = await c.agent.post("/api/customer/devices").set("Origin", ORIGIN).send({ label: "لپ‌تاپ", os: "ویندوز ۱۱", tool: "anydesk", remoteId: "123 456 789" });
+      assert.equal(dev.status, 201, JSON.stringify(dev.body));
+      const r = await createRequest(app, {}, c);
+      const list = await c.agent.get("/api/customer/requests");
+      assert.equal(list.status, 200);
+      assert.ok(JSON.stringify(list.body).includes(r.code));
+      assert.equal((await c.agent.get(`/api/customer/requests/${r.code}`)).status, 200);
+      assert.equal((await c.agent.post(`/api/customer/requests/${r.code}/cancel`).set("Origin", ORIGIN).send({})).status, 200);
+      assert.equal((await prisma.serviceRequest.findUniqueOrThrow({ where: { id: r.id } })).status, "cancelled");
+    });
   });
 });

@@ -58,6 +58,11 @@ async def api_route(route):
     if path == "/api/presence" and req.method == "GET":
         return await (reply(503, {"message": "API_UNREACHABLE"}) if API["presence"] is None
                       else reply(200, {"online": API["presence"]}))
+    if path == "/api/human-check" and req.method == "GET":   # a real SHA-256 puzzle (answer 7, maxNumber 50); the mocked POST routes never verify it
+        import hashlib
+        salt = "expires=9999999999&audit"
+        return await reply(200, {"algorithm": "SHA-256", "challenge": hashlib.sha256((salt + "7").encode()).hexdigest(),
+                                 "salt": salt, "maxNumber": 50, "signature": "audit"})
     body = json.loads(req.post_data or "{}")
     if path == "/api/auth/get-session" and req.method == "GET":
         c = API["customer"]

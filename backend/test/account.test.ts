@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import type { INestApplication } from "@nestjs/common";
 import { config } from "../src/config.js";
 import { adminWithTotp, approvedTechnician, type Agent, customerAgent, lastOutbox, makeApp, nextMobile, ORIGIN, PASSWORD, prisma, request, resetAll,
-  signIn, signUpTechnician, submittedTechnician, verifyContact } from "./helpers.js";
+  signIn, signUpTechnician, submittedTechnician, verifyContact, withHumanCheck } from "./helpers.js";
 
 const NEW_EMAIL = "new@test.example";
 const NEW_PASSWORD = "another-long-password-42";
@@ -15,7 +15,7 @@ describe("account: email, mobile, password", () => {
   after(async () => { await app.close(); });
   beforeEach(async () => { await resetAll(); });
 
-  const post = (agent: Agent, path: string, body: object) => agent.post(`/api/auth${path}`).set("Origin", ORIGIN).send(body);
+  const post = (agent: Agent, path: string, body: object) => withHumanCheck(agent.post(`/api/auth${path}`)).set("Origin", ORIGIN).send(body);
   /** Technician with verified email and mobile. */
   async function technician(email = "t1@example.test") {
     const agent = await signUpTechnician(app, email);
@@ -122,6 +122,44 @@ describe("account: email, mobile, password", () => {
     assert.equal(await prisma.devOutbox.count({ where: { recipient: NEW_EMAIL } }), 0);
   });
 
+  it("staff: changing username, email or mobile needs a sign-in from the last 10 minutes (audit F-02)", async () => {
+    const t = await technician();
+    const age = (minutes: number) => prisma.session.updateMany({ where: { userId: t.user.id }, data: { createdAt: new Date(Date.now() - minutes * 60_000) } });
+    const next = nextMobile();
+    const attempts = async () => [
+      await post(t.agent, "/update-user", { username: "fresh_name_1" }),
+      await post(t.agent, "/email-otp/request-email-change", { newEmail: NEW_EMAIL }),
+      await post(t.agent, "/email-otp/change-email", { newEmail: NEW_EMAIL, otp: "123456" }),
+      await post(t.agent, "/phone-number/verify", { phoneNumber: next, code: "123456", updatePhoneNumber: true }),
+    ];
+    await age(11);
+    for (const res of await attempts()) {
+      assert.equal(res.status, 403, JSON.stringify(res.body));
+      assert.equal(res.body.message, "FRESH_SIGN_IN_REQUIRED");
+    }
+    assert.equal(await prisma.devOutbox.count({ where: { recipient: NEW_EMAIL } }), 0);
+    await age(9);
+    assert.equal((await post(t.agent, "/update-user", { username: "fresh_name_1" })).status, 200);
+    assert.equal((await post(t.agent, "/email-otp/request-email-change", { newEmail: NEW_EMAIL })).status, 200);
+  });
+
+  it("staff: the first mobile check needs no fresh sign-in; changing a verified number does", async () => {
+    const email = "first@example.test";
+    const agent = await signUpTechnician(app, email);
+    const user = await prisma.user.findUniqueOrThrow({ where: { email } });
+    const link = new URL((await lastOutbox(email, "email")).body);
+    assert.ok((await agent.get(link.pathname + link.search)).status < 400);
+    await prisma.session.updateMany({ where: { userId: user.id }, data: { createdAt: new Date(Date.now() - 11 * 60_000) } });
+    const mobile = nextMobile();
+    assert.equal((await post(agent, "/phone-number/send-otp", { phoneNumber: mobile })).status, 200);
+    const code = (await lastOutbox(mobile, "sms")).body;
+    const first = await post(agent, "/phone-number/verify", { phoneNumber: mobile, code, updatePhoneNumber: true });
+    assert.equal(first.status, 200, JSON.stringify(first.body));
+    const change = await post(agent, "/phone-number/verify", { phoneNumber: nextMobile(), code: "123456", updatePhoneNumber: true });
+    assert.equal(change.status, 403);
+    assert.equal(change.body.message, "FRESH_SIGN_IN_REQUIRED");
+  });
+
   it("password reset ends every existing session (a stolen cookie stops working)", async () => {
     const t = await technician();
     const thief = (await signIn(app, t.email)).agent;
@@ -134,6 +172,17 @@ describe("account: email, mobile, password", () => {
     assert.equal((await thief.get("/api/me")).status, 401);
     assert.equal((await t.agent.get("/api/me")).status, 401);
     assert.equal((await signIn(app, t.email, NEW_PASSWORD)).status, 200);
+  });
+
+  it("password reset request: an unknown email gets the same status and body as a known one, and no message (audit F-26)", async () => {
+    const t = await technician();
+    const ask = (email: string) => post(request.agent(app.getHttpServer()), "/request-password-reset", { email, redirectTo: `${ORIGIN}/reset` });
+    const known = await ask(t.email);
+    const unknown = await ask("nobody-here@example.test");
+    assert.equal(known.status, 200, JSON.stringify(known.body));
+    assert.deepEqual({ status: unknown.status, body: unknown.body }, { status: known.status, body: known.body });
+    assert.equal(await prisma.devOutbox.count({ where: { recipient: "nobody-here@example.test" } }), 0);
+    assert.equal(await prisma.devOutbox.count({ where: { recipient: t.email, subject: "Reset your password" } }), 1);
   });
 
   it("email-otp sign-in, verification and password endpoints are blocked", async () => {

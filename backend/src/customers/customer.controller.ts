@@ -3,7 +3,7 @@ import { Session, type UserSession } from "@thallesp/nestjs-better-auth";
 import type { Request } from "express";
 import { writeAudit } from "../audit/audit.js";
 import { prisma } from "../prisma.js";
-import { cancelOpenRequestsOf } from "../retention/retention.js";
+import { cancelOpenRequestsOf, erasePersonalData } from "../retention/retention.js";
 import { CONTACT_METHODS, latinDigits, OPEN, TOOLS } from "../requests/rules.js";
 import { CustomerGuard } from "./customer.guard.js";
 
@@ -79,9 +79,12 @@ export class CustomerController {
   @Delete("me")
   @HttpCode(204)
   async remove(@Session() s: UserSession, @Req() req: Request) {
-    // profile, devices, sessions cascade; open requests are cancelled first; requests keep their data with customerId null
+    // profile, devices, sessions cascade; open requests are cancelled first; requests keep code/type/status/dates with customerId null
     await prisma.$transaction(async (tx) => {
-      await cancelOpenRequestsOf(tx, s.user.id, "customer", new Date());
+      const now = new Date();
+      await cancelOpenRequestsOf(tx, s.user.id, "customer", now);
+      // their name, phone and address leave every request at once, not after 12 months (audit F-13)
+      for (const { id } of await tx.serviceRequest.findMany({ where: { customerId: s.user.id, personalDataErasedAt: null }, select: { id: true } })) await erasePersonalData(tx, id, now, "customer");
       await tx.user.delete({ where: { id: s.user.id } });
       await tx.auditLog.create({ data: { action: "customer.deleted", actorId: s.user.id, target: s.user.id, details: { by: "customer" }, ip: req.ip ?? null } });
     });

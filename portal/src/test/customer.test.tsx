@@ -1,3 +1,4 @@
+import { puzzleResponse } from "./hcPuzzle";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter, useLocation } from "react-router";
 import { App } from "../App";
@@ -15,6 +16,7 @@ let calls: { method: string; url: string; body: Record<string, unknown> | undefi
 beforeEach(() => {
   me = CUSTOMER; routes = {}; calls = [];
   globalThis.fetch = vi.fn(async (url: string, init?: RequestInit) => {
+    if (String(url) === "/api/human-check") return puzzleResponse();
     const method = init?.method ?? "GET";
     const body = init?.body ? JSON.parse(String(init.body)) : undefined;
     calls.push({ method, url: String(url), body });
@@ -236,5 +238,16 @@ describe("technician request detail", () => {
     expect(await screen.findByText(/مشتری: رمز را عوض کردم/)).toBeInTheDocument();
     expect(screen.getByText(/لپ‌تاپ کار/)).toBeInTheDocument();
     expect(screen.getByText("123 456 789")).toBeInTheDocument();
+    expect(screen.getByText("۰۹۱۲۰۰۰۰۰۰۰")).toHaveAttribute("href", "tel:09120000000");   // F-19: Persian digits shown, dialable link stays Latin
+  });
+});
+
+describe("F-19 customer greeting", () => {
+  it("never shows a mobile number; a customer without a name gets plain «سلام»", async () => {
+    me = { ...CUSTOMER, name: "09120000000" };
+    routes["GET /api/customer/requests"] = () => [200, []];
+    show("/customer");
+    expect(await screen.findByRole("heading", { level: 1, name: "سلام" })).toBeInTheDocument();
+    expect(document.body.textContent).not.toMatch(/0912/);
   });
 });
