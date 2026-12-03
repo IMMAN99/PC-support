@@ -147,7 +147,7 @@ describe("account: email, mobile, password", () => {
     const email = "first@example.test";
     const agent = await signUpTechnician(app, email);
     const user = await prisma.user.findUniqueOrThrow({ where: { email } });
-    const link = new URL((await lastOutbox(email, "email")).body);
+    const link = new URL((await lastOutbox(email, "email")).body.match(/https?:\/\/\S+/)![0]);
     assert.ok((await agent.get(link.pathname + link.search)).status < 400);
     await prisma.session.updateMany({ where: { userId: user.id }, data: { createdAt: new Date(Date.now() - 11 * 60_000) } });
     const mobile = nextMobile();
@@ -182,7 +182,7 @@ describe("account: email, mobile, password", () => {
     assert.equal(known.status, 200, JSON.stringify(known.body));
     assert.deepEqual({ status: unknown.status, body: unknown.body }, { status: known.status, body: known.body });
     assert.equal(await prisma.devOutbox.count({ where: { recipient: "nobody-here@example.test" } }), 0);
-    assert.equal(await prisma.devOutbox.count({ where: { recipient: t.email, subject: "Reset your password" } }), 1);
+    assert.equal(await prisma.devOutbox.count({ where: { recipient: t.email, subject: "بازیابی رمز عبور پشتیبان پی‌سی" } }), 1);
   });
 
   it("email-otp sign-in, verification and password endpoints are blocked", async () => {

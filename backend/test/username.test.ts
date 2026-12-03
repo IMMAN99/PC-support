@@ -129,10 +129,12 @@ describe("usernames", () => {
     assert.equal(signIn.body.code, "INVALID_USERNAME_OR_PASSWORD");
   });
 
-  it("is-username-available folds case and Arabic letters", async () => {
+  it("is-username-available is refused (S-06); sign-up still folds case and Arabic letters when it says taken", async () => {
     assert.equal((await signUp("u1@example.test", "علی_k")).status, 201);
-    const check = (username: string) => request(app.getHttpServer()).post("/api/auth/is-username-available").set("Origin", ORIGIN).send({ username });
-    assert.equal((await check("علي_K")).body.available, false);
-    assert.equal((await check("free_one")).body.available, true);
+    const check = await request(app.getHttpServer()).post("/api/auth/is-username-available").set("Origin", ORIGIN).send({ username: "free_one" });
+    assert.equal(check.status, 403);
+    const again = await signUp("u2@example.test", "علي_K");
+    assert.equal(again.status, 400);
+    assert.equal(again.body.message, "USERNAME_IS_ALREADY_TAKEN");
   });
 });

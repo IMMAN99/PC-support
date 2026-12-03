@@ -28,7 +28,8 @@ describe("production start checks", () => {
   });
 
   it("TRUST_PROXY must name the proxy, not trust every hop", () => {
-    for (const v of ["true", "TRUE", "*", "0.0.0.0/0"]) assert.ok(productionProblems({ ...launch, trustProxy: v }).some((x) => x.startsWith("TRUST_PROXY")), v);
+    for (const v of ["true", "TRUE", "*", "0.0.0.0/0", "::/0", "loopback,0.0.0.0/0", "loopback, ::/0"]) assert.ok(productionProblems({ ...launch, trustProxy: v }).some((x) => x.startsWith("TRUST_PROXY")), v);
     assert.deepEqual(productionProblems({ ...launch, trustProxy: "127.0.0.1" }), []);
+    assert.deepEqual(productionProblems({ ...launch, trustProxy: "loopback, 10.0.0.0/8" }), []);
   });
 });

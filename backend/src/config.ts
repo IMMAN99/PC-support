@@ -82,7 +82,7 @@ export function productionProblems(c: typeof config): string[] {
   if (!https(c.portalUrl)) p.push("PORTAL_URL must be the portal's https:// address");
   if (!c.authRateLimit) p.push("AUTH_RATE_LIMIT=off is for tests only; remove it online (it switches off every sign-in and SMS limit)");
   if (!c.trustProxy) p.push("TRUST_PROXY must be set when the API runs behind the reverse proxy (e.g. loopback)");
-  else if (/^(true|\*|0\.0\.0\.0\/0|::\/0)$/i.test(c.trustProxy.trim())) p.push("TRUST_PROXY must name the proxy (e.g. loopback), not trust every hop: clients could choose their own address");
+  else if (c.trustProxy.split(",").some((e) => /^(true|\*)$|\/0$/i.test(e.trim()))) p.push("TRUST_PROXY must name the proxy (e.g. loopback), not trust every hop: clients could choose their own address");
   if (!["smsir", "kavenegar"].includes(c.sms.provider)) p.push("SMS_PROVIDER must be smsir or kavenegar (codes would never reach customers)");
   else {
     if (!c.sms.apiKey) p.push("SMS_API_KEY must be the SMS provider's key");

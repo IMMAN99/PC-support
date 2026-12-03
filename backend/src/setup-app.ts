@@ -1,12 +1,27 @@
-import type { INestApplication } from "@nestjs/common";
+import { type ArgumentsHost, HttpException, type INestApplication } from "@nestjs/common";
+import { BaseExceptionFilter } from "@nestjs/core";
 import type { NextFunction, Request, Response } from "express";
 import { config } from "./config.js";
 
 const SAFE_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);
 
+/** An unexpected error's message can hold query arguments (names, mobiles), so only its type, code and stack frames are
+ *  logged; the answer is Nest's usual 500 (audit S-13). HTTP errors keep Nest's handling. */
+export class QuietErrors extends BaseExceptionFilter {
+  catch(e: unknown, host: ArgumentsHost) {
+    if (e instanceof HttpException) return super.catch(e, host);
+    const err = (e ?? {}) as { name?: string; code?: unknown; stack?: string };
+    const frames = String(err.stack ?? "").split("\n").filter((l) => l.trimStart().startsWith("at ")).join("\n");
+    console.error(`unhandled ${err.name ?? typeof e}${typeof err.code === "string" ? ` ${err.code}` : ""}\n${frames}`);
+    const res = host.switchToHttp().getResponse<Response>();
+    if (!res.headersSent) res.status(500).json({ statusCode: 500, message: "Internal server error" });
+  }
+}
+
 /** Shared by main.ts and the tests. */
 export function setupApp(app: INestApplication) {
   app.setGlobalPrefix("api"); // Nest routes under /api, like Better Auth (/api/auth)
+  app.useGlobalFilters(new QuietErrors(app.getHttpAdapter()));
   app.getHttpAdapter().getInstance().disable("x-powered-by");
   app.use((req: Request, res: Response, next: NextFunction) => {
     res.setHeader("X-Content-Type-Options", "nosniff");

@@ -218,6 +218,9 @@ export function NoCodeHint() {
   return late ? <p className="muted small">کد نرسید؟ اگر این شماره قبلاً در سایت ثبت شده، با پشتیبانی تماس بگیر.</p> : null;
 }
 
+/** The link inside a development email (the body is Persian text around it). */
+export const linkIn = (body: string) => body.match(/https?:\/\/\S+/)?.[0];
+
 export function DevMessages({ phone, refreshKey }: { phone?: string; refreshKey?: number }) {
   const [items, setItems] = useState<{ channel: string; subject: string; body: string; createdAt: string }[] | null>(null);
   useEffect(() => {
@@ -232,8 +235,8 @@ export function DevMessages({ phone, refreshKey }: { phone?: string; refreshKey?
       <strong>پیام‌های آزمایشی</strong> — در نسخهٔ واقعی این‌ها با پیامک یا ایمیل می‌رسند. چیزی فرستاده نشده است.
       <ul className="small">
         {items.map((m, i) => (
-          <li key={i}>{m.channel === "sms" ? "پیامک" : "ایمیل"}: {m.subject} — {m.body.startsWith("http")
-            ? <a href={m.body}>باز کردن پیوند</a> : <span className="mono">{m.body}</span>}</li>
+          <li key={i}>{m.channel === "sms" ? "پیامک" : "ایمیل"}: {m.subject} — {linkIn(m.body)
+            ? <a href={linkIn(m.body)}>باز کردن پیوند</a> : <span className="mono">{m.body}</span>}</li>
         ))}
       </ul>
     </div>
