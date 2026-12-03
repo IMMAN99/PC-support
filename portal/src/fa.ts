@@ -98,6 +98,8 @@ const ERRORS: Record<string, string> = {
   ALREADY_TAKEN: "این درخواست را کارشناس دیگری برداشت.",
   ONE_ACTIVE_ONLY: "هم‌زمان فقط یک درخواست فعال می‌توانی داشته باشی؛ اول کار فعلی را تمام، ارجاع یا آزاد کن.",
   SENIORS_ONLY: "این درخواست فقط برای کارشناس‌های ارشد است.",
+  ONSITE_NOT_ALLOWED: "این درخواست مراجعهٔ حضوری است و فقط کارشناس‌های کار حضوری آن را برمی‌دارند.",
+  NOT_ONSITE_TECHNICIAN: "این درخواست حضوری است؛ فقط به کارشناسی که کار حضوری انجام می‌دهد سپرده می‌شود.",
   NOTE_REQUIRED: "یک توضیح کوتاه بنویس.",
   APPOINTMENT_DETAILS_REQUIRED: "نوع و زمان نوبت را مشخص کن.",
   NOT_RELEASABLE: "فقط قبل از شروع کار یا بعد از ۱۵ دقیقه انتظار برای مشتری می‌توانی درخواست را آزاد کنی.",
@@ -116,6 +118,7 @@ const ERRORS: Record<string, string> = {
   UNKNOWN_SUBJECT: "موضوع درخواست را از فهرست انتخاب کن.",
   LEAVE_HOURS: "مرخصی باید بین ۱ تا ۱۰ ساعت کامل باشد.",
   LEAVE_IN_PAST: "زمان شروع گذشته است.",
+  TOO_MANY_PENDING_LEAVES: "حداکثر ۵ درخواست مرخصیِ بررسی‌نشده می‌توانی داشته باشی.",
   INVALID_DATE: "تاریخ یا ساعت درست نیست.",
   REASON_TOO_LONG: "دلیل حداکثر ۳۰۰ حرف باشد.",
   LEAVE_NOT_FOUND: "این مرخصی پیدا نشد؛ صفحه را تازه کن.",
@@ -243,3 +246,6 @@ export const AUDIT_GROUP_LABEL: Record<string, string> = {
   "customer.": "مشتری", "document.": "مدارک", "leave.": "مرخصی", "request.": "درخواست مشتری", "technician.": "کارشناس",
 };
 export const ROLE_NAME: Record<string, string> = { admin: "مدیر", technician: "کارشناس", customer: "مشتری" };
+
+/** Notes the server writes in English on request history lines (backend/src/requests/moves.ts). */
+export const EVENT_NOTES: Record<string, string> = { "assigned by admin": "سپرده‌شده توسط مدیر", "unassigned by admin": "پس‌گرفته‌شده توسط مدیر" };
