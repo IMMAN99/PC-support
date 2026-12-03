@@ -1449,7 +1449,7 @@
         <b data-i18n="footer.office.title">دفتر</b>
         <span data-i18n="footer.address">تهران، میدان فاطمی، خیابان پیروزه، کوچه رادافزون (۴.۱)، پلاک ۷۵، واحد اول</span>
         <span data-i18n="footer.hours">شنبه تا چهارشنبه، ۱۰:۰۰ تا ۱۷:۰۰</span>
-        <span><span data-i18n="footer.phone.label">تلفن:</span> <a href="tel:+982188972211" dir="ltr" data-i18n="footer.phone">۰۲۱-۸۸۹۷۲۲۱۱</a> <span data-i18n="footer.fax.label">· فکس:</span> <span dir="ltr" data-i18n="footer.fax">۰۲۱-۸۸۹۸۵۹۵۰</span></span>
+        <span><span data-i18n="footer.phone.label">تلفن:</span> <a href="tel:+982188972211" dir="ltr" data-i18n="footer.phone">۰۲۱-۸۸۹۷۲۲۱۱</a> <span class="pp-foot-fax"><span data-i18n="footer.fax.label">· فکس:</span> <span dir="ltr" data-i18n="footer.fax">۰۲۱-۸۸۹۸۵۹۵۰</span></span></span>
       </div>
       <div class="pp-foot-top"><a href="#overview" aria-label="بازگشت به بالای صفحه" data-i18n-attr="aria-label:footer.top.aria"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 19V5M6 11l6-6 6 6"></path></svg></a></div>
     </div>
@@ -1679,12 +1679,12 @@
             <!-- In Persian RTL: Next Month (ماه بعد) is forward to the LEFT ‹, Previous Month (ماه قبل) is backward to the RIGHT › -->
             <div class="flex items-center gap-1.5">
               <button type="button" id="calPrevMonthBtn" data-onclick="changeCalMonth(-1)" class="cal-nav-btn w-8 h-8 rounded-full flex items-center justify-center transition" aria-label="ماه قبل" title="ماه قبل" data-i18n-attr="aria-label:booking.cal.prev.aria; title:booking.cal.prev.title">
-                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <svg data-arrow="next" class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M9 5l7 7-7 7"></path>
                 </svg>
               </button>
               <button type="button" id="calNextMonthBtn" data-onclick="changeCalMonth(1)" class="cal-nav-btn w-8 h-8 rounded-full flex items-center justify-center transition" aria-label="ماه بعد" title="ماه بعد" data-i18n-attr="aria-label:booking.cal.next.aria; title:booking.cal.next.title">
-                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <svg data-arrow="next" class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M15 19l-7-7 7-7"></path>
                 </svg>
               </button>
@@ -1743,11 +1743,13 @@
         <form data-onsubmit="confirmBooking(event)" class="mt-6 space-y-4">
           <div>
             <label for="bookNameInput" class="block text-xs font-medium text-brand-gray mb-1" data-i18n="booking.name.label">نام و نام‌خانوادگی:</label>
-            <input type="text" id="bookNameInput" required minlength="2" maxlength="100" pattern="\s*\S.*\S\s*" placeholder="مثال: علیرضا شمس" class="w-full bg-brand-lightGray dark:bg-[#161617] border border-black/[0.08] dark:border-white/[0.08] rounded-xl px-3 py-2.5 text-xs text-brand-dark dark:text-white focus:outline-none focus:border-brand-blue" data-i18n-attr="placeholder:booking.name.placeholder">
+            <input type="text" id="bookNameInput" required minlength="2" maxlength="100" pattern="\s*\S.*\S\s*" placeholder="مثال: علیرضا شمس" class="w-full bg-brand-lightGray dark:bg-[#161617] border border-black/[0.08] dark:border-white/[0.08] rounded-xl px-3 py-2.5 text-xs text-brand-dark dark:text-white focus:outline-none focus:border-brand-blue" data-i18n-attr="placeholder:booking.name.placeholder" data-oninput="updateIntakeCheckboxesState(true)" data-onchange="updateIntakeCheckboxesState()">
+            <p id="bookNameError" class="pp-field-error" hidden></p>
           </div>
           <div>
             <label for="bookPhoneInput" class="block text-xs font-medium text-brand-gray mb-1" data-i18n="booking.phone.label">شماره موبایل:</label>
-            <input type="tel" id="bookPhoneInput" required placeholder="۰۹۱۲XXXXXXX" dir="ltr" class="w-full bg-brand-lightGray dark:bg-[#161617] border border-black/[0.08] dark:border-white/[0.08] rounded-xl px-3 py-2.5 text-xs text-brand-dark dark:text-white text-right focus:outline-none focus:border-brand-blue" data-i18n-attr="placeholder:booking.phone.placeholder">
+            <input type="tel" id="bookPhoneInput" required placeholder="۰۹۱۲XXXXXXX" dir="ltr" class="w-full bg-brand-lightGray dark:bg-[#161617] border border-black/[0.08] dark:border-white/[0.08] rounded-xl px-3 py-2.5 text-xs text-brand-dark dark:text-white focus:outline-none focus:border-brand-blue" data-i18n-attr="placeholder:booking.phone.placeholder" data-oninput="updateIntakeCheckboxesState(true)" data-onchange="updateIntakeCheckboxesState()">
+            <p id="bookPhoneError" class="pp-field-error" hidden></p>
             <p id="bookCustomerLine" class="hidden mt-1 flex flex-wrap items-center gap-1 text-[11px] text-brand-gray"><span></span>
               <button type="button" data-onclick="signOutCustomer()" class="pp-tap px-1 font-bold text-brand-blue underline" data-i18n="booking.customer.signout">خروج</button></p>
           </div>

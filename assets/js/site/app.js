@@ -3085,9 +3085,11 @@
         root.appendChild(st);
       });
       document.addEventListener('keydown', e => {
-        const top = layerTop();
+        const drawer = document.getElementById('mobileDrawer');   // the phone menu is not a layer: it trails its own button inside the header
+        const top = layerTop() || (drawer && !drawer.classList.contains('hidden') ? drawer : null);
         if (e.key !== 'Tab' || !top) return;
         const items = dialogFocusables(top);
+        if (top === drawer) items.unshift(document.getElementById('mobileMenuBtn'));
         if (!items.length) return;
         const first = items[0], last = items[items.length - 1], at = document.activeElement;
         if (!top.contains(at)) { e.preventDefault(); first.focus(); }
@@ -3149,6 +3151,7 @@
       const input = document.getElementById('creditCalcInput');
       const out = document.getElementById('creditCalcOut');
       if (!input || !out) return;
+      if (latinDigits(input.value) === '120') input.value = fmtNum(120, curLang());   // the default follows the language
       const n = parseInt(latinDigits(input.value).replace(/[^0-9]/g, ''), 10);
       const { min, max } = PRICING.custom;
       if (!n || n < min || n > max) {
@@ -3388,7 +3391,7 @@ other: { name: "کار دیگر", type: "توضیح تو" }
       
       if (countText) countText.textContent = selectedBookingServiceIds.size === 0
         ? T('booking.count.none')
-        : T('booking.count', { n: fmtNum(selectedBookingServiceIds.size) });
+        : bookCountText();
       
     }
 
@@ -3717,7 +3720,7 @@ other: { name: "کار دیگر", type: "توضیح تو" }
         });
 
         if (timeSummary) timeSummary.textContent = T('booking.summary.time', { date: bookingDateLabel(selectedBookingDateObj) });
-        if (countSummary) countSummary.textContent = T('booking.count', { n: fmtNum(selectedBookingServiceIds.size) });
+        if (countSummary) countSummary.textContent = bookCountText();
         if (priceSummary) priceSummary.textContent = T('booking.summary.price');
       }
 
@@ -3728,6 +3731,10 @@ other: { name: "کار دیگر", type: "توضیح تو" }
     function getBookVisitChoice() {
       const el = document.querySelector('input[name="bookVisitChoice"]:checked');
       return el ? el.value : 'office';
+    }
+    function bookCountText() {
+      const n = selectedBookingServiceIds.size;
+      return T(n === 1 && curLang() === 'en' ? K('booking.count.one') : K('booking.count'), { n: fmtNum(n) });   // English only: Persian has no plural
     }
     function updateBookVisitChoice() {
       const wrap = document.getElementById('bookAddressWrap');
@@ -3740,7 +3747,21 @@ other: { name: "کار دیگر", type: "توضیح تو" }
       if (charger) charger.textContent = visit ? T('booking.intake.charger.visit') : T('booking.intake.charger.office');
     }
 
-    function updateIntakeCheckboxesState() {
+    // same rules as confirmBooking and the remote form; the errors show once a field is left (quiet = while typing: only clears them)
+    const BOOK_CHECKS = [
+      ['bookNameInput', 'bookNameError', K('rform.error.name'), el => el.validity.valid && el.value.trim().length >= 2],
+      ['bookPhoneInput', 'bookPhoneError', K('form.phone.invalid'), el => /^09[0-9]{9}$/.test(normalizeFaDigits(el.value.trim()))]
+    ];
+    function updateBookFieldErrors(quiet, anyTick) {
+      return BOOK_CHECKS.map(([id, errId, key, ok]) => {
+        const el = document.getElementById(id);
+        if (!el) return true;
+        const good = ok(el);
+        if (good || !quiet) setFieldError(el, errId, !good && (el.value.trim() || anyTick) ? key : null);
+        return good;
+      }).every(Boolean);
+    }
+    function updateIntakeCheckboxesState(quiet) {
       const c1 = document.getElementById("checkIntakeCharger");
       const c2 = document.getElementById("checkIntakeBackup");
       const c3 = document.getElementById("checkIntakePassword");
@@ -3753,7 +3774,8 @@ other: { name: "کار دیگر", type: "توضیح تو" }
         countText.textContent = T('booking.intake.count', { n: fmtNum(count) });
       }
 
-      const allChecked = count === 3;
+      const fieldsOk = updateBookFieldErrors(quiet === true, count > 0);
+      const allChecked = count === 3 && fieldsOk;
       btn.disabled = !allChecked;
       if (allChecked) {
         btn.className = "w-2/3 py-3 rounded-full text-xs font-bold transition-all book-submit-btn-active";
@@ -3836,7 +3858,7 @@ other: { name: "کار دیگر", type: "توضیح تو" }
       if (successCode) successCode.textContent = result.code;
       document.getElementById('bookSuccessPanel').classList.toggle('hidden', !result.newPanel);
       if (successName) successName.textContent = clientName;
-      if (successCount) successCount.textContent = T('booking.count', { n: fmtNum(selectedBookingServiceIds.size) });
+      if (successCount) successCount.textContent = bookCountText();
       if (successTime) successTime.textContent = T('booking.success.time', { date: bookingDateLabel(selectedBookingDateObj) });
       if (successLine) successLine.textContent = visitChoice === 'visit'
         ? T('booking.success.visit')
@@ -4580,7 +4602,7 @@ other: { name: "کار دیگر", type: "توضیح تو" }
         },
         renderCreditUI, () => { if (creditSession) tickChargeSession(); else creditBarIdle(); },
         () => { const r = document.getElementById('phoneCodeResend'); if (r && !phoneCodeState) r.textContent = T('phonecode.resend'); },
-        () => { const t = document.getElementById('toastBox'); if (t && t.classList.contains('opacity-0')) t.textContent = T('toast.placeholder'); },
+        () => { const t = document.getElementById('toastBox'); if (t) { clearTimeout(toastTimer); t.classList.add('opacity-0', 'pointer-events-none'); t.textContent = T('toast.placeholder'); } },   // a shown toast is in the old language: drop it
         () => { const b = document.getElementById('aiGeneratedBadge'); const sp = b && b.classList.contains('hidden') && b.querySelector('span:last-child'); if (sp) sp.textContent = T('ai.badge.placeholder'); },
         bookingSummaryTexts];
       parts.forEach(f => { try { f(); } catch (e) { console.error('pp:languagechange part failed', e); } });
@@ -4600,7 +4622,7 @@ other: { name: "کار دیگر", type: "توضیح تو" }
     // the booking window's summary (step 3) and success (step 4) texts in the shown language
     function bookingSummaryTexts() {
       const set = (id, text) => { const el = document.getElementById(id); if (el) el.textContent = text; };
-      const n = T('booking.count', { n: fmtNum(selectedBookingServiceIds.size) });
+      const n = bookCountText();
       const when = bookingDateLabel(selectedBookingDateObj);
       set('bookSummaryTime', when ? T('booking.summary.time', { date: when }) : '');
       set('bookSummaryServiceCount', n);
