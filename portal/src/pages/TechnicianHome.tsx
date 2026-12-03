@@ -5,6 +5,7 @@ import { APPOINTMENT, REQUEST_TOOL, REQUEST_TYPE, SAMPLE_LABEL } from "../fa";
 import { EmptyState, ErrorCard, ErrorNote, Skeleton, StatusBadge, useAction } from "../components/ui";
 import { Highlight } from "../search/Highlight";
 import { useLocalSearch } from "../search/useLocalSearch";
+import { useExpiredSession } from "../search/useExpiredSession";
 
 interface Summary { id: string; code: string; type: string; category: string; os: string | null; tool: string | null; description: string;
   createdAt: string; isSample: boolean; escalationNote: string | null }
@@ -67,6 +68,7 @@ export function QueueBoard({ base }: { base: "/technician" | "/admin/work" }) {
   const [loadError, setLoadError] = useState<unknown>(null);
   const [tab, setTab] = useState<"waiting" | "escalated">("waiting");
   const act = useAction();
+  useExpiredSession(loadError instanceof ApiError ? loadError.status : null);
   const shown = q && (tab === "waiting" ? q.waiting : q.escalated);
   const { box, filtered, words } = useLocalSearch(shown, (r) => [r.code, REQUEST_TYPE[r.type], r.category, r.description, r.escalationNote, r.os, r.tool && REQUEST_TOOL[r.tool],
     r.isSample && SAMPLE_LABEL].filter(Boolean).join(" "));
@@ -104,6 +106,7 @@ export function QueueBoard({ base }: { base: "/technician" | "/admin/work" }) {
         <button type="button" role="tab" aria-selected={tab === "escalated"} onClick={() => setTab("escalated")}>ارجاع‌شده‌ها ({q.escalated.length})</button>
       </div>}
       <ErrorNote error={act.error} />
+      {loadError ? <ErrorNote error={loadError} /> : null}
       {list.length > 0 && box}
       {q.mine && list.length > 0 && <p className="muted small" id="claim-why">اول درخواست فعالت را تمام کن.</p>}
       {list.length === 0 ? <EmptyState icon="inbox" title="درخواستی در صف نیست.">منتظر درخواست جدید؛ صفحه هر ۱۵ ثانیه به‌روز می‌شود.</EmptyState> : (

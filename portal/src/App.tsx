@@ -41,6 +41,13 @@ function Require({ role, children, totp = true }: { role: "admin" | "technician"
   return <>{children}</>;
 }
 
+/** Sign-in and sign-up are for people without a session: a signed-in visitor goes to their home page. */
+function Guest({ children }: { children: ReactNode }) {
+  const { me, loading } = useSession();
+  if (loading) return null;
+  return me ? <Navigate to={homeFor(me)} replace /> : <>{children}</>;
+}
+
 export const ADMIN_LINKS: [string, string, boolean?][] = [
   ["/admin", "نمای کلی", true], ["/admin/requests", "درخواست‌های مشتری"], ["/admin/work", "کار فنی"], ["/admin/applications", "درخواست‌های همکاری"], ["/admin/admins", "مدیرها"],
   ["/admin/audit", "گزارش فعالیت"], ...(import.meta.env.DEV ? [["/admin/outbox", "پیام‌های آزمایشی"] as [string, string]] : []), // C-23: development builds only
@@ -197,8 +204,8 @@ export function App() {
       <div className="pv-main">
       <Routes>
         <Route path="/" element={<Home />} />
-        <Route path="/signin" element={<SignIn />} />
-        <Route path="/signup" element={<SignUp />} />
+        <Route path="/signin" element={<Guest><SignIn /></Guest>} />
+        <Route path="/signup" element={<Guest><SignUp /></Guest>} />
         <Route path="/forgot" element={<Forgot />} />
         <Route path="/reset" element={<Reset />} />
         <Route path="/policy/:key" element={<PolicyPage />} />

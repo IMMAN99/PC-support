@@ -26,7 +26,7 @@ beforeEach(() => {
     let out: unknown = {}; let status = 200;
     if (url === "/api/me") out = ADMIN;
     else if (url === "/api/auth/two-factor/enable") out = { totpURI: `otpauth://totp/Poshtiban:a?secret=${SECRET}&issuer=Poshtiban`, backupCodes: CODES };
-    else if (url === "/api/auth/two-factor/verify-totp") { status = verifyStatus; out = status === 200 ? { status: true } : { code: "INVALID_TWO_FACTOR_CODE" }; }
+    else if (url === "/api/auth/two-factor/verify-totp") { status = verifyStatus; out = status === 200 ? { status: true } : { code: "INVALID_CODE" }; }
     else status = 404;
     return new Response(JSON.stringify(out), { status });
   }) as unknown as typeof fetch;
