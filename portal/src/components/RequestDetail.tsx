@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 import { useSession } from "../session";
-import { api, faDate, faDigits, jalaliDateTimeToIso } from "../api";
+import { api, exampleDate, faDate, faDigits, jalaliDateTimeToIso } from "../api";
 import { APPOINTMENT, CONTACT, REQUEST_STATUS, REQUEST_TOOL, REQUEST_TYPE, SAMPLE_LABEL } from "../fa";
 import { Card, ErrorNote, Icon, JalaliDateTime, StatusBadge, useAction } from "./ui";
 
@@ -127,7 +127,7 @@ export function RequestDetail({ role }: { role: "technician" | "admin" }) {
                       {Object.entries(APPOINTMENT).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
                 </div>}
                 {panel === "appointment_scheduled" && <JalaliDateTime what="نوبت" required date={appt.date} time={appt.time} onChange={(v) => setAppt({ ...appt, ...v })}
-                  hint="زمان را با مشتری هماهنگ کن. تاریخ شمسی و ساعت ۲۴ ساعته، به وقت تهران؛ مثل ۱۴۰۵/۰۸/۲۳ و ۰۹:۳۰." />}
+                  hint={`زمان را با مشتری هماهنگ کن. تاریخ شمسی و ساعت ۲۴ ساعته، به وقت تهران؛ مثل ${exampleDate()} و ۰۹:۳۰.`} />}
                 <label className="field"><span>{P.label}{P.required && <em className="req" aria-hidden="true"> *</em>}</span>
                   <textarea autoFocus required={P.required} maxLength={1000} value={note} onChange={(e) => setNote(e.target.value)} /></label>
                 <div className="row">

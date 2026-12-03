@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { Link, Navigate } from "react-router";
-import { api, faDate, faDigits } from "../api";
+import { api, faDate, faDigits, latinDigits } from "../api";
 import { DOCS, itemLabel, SKILLS, STATUS, TOOLS } from "../fa";
 import { useApplication, type Overview } from "../useApplication";
 import { ErrorNote, StatusBadge, useAction, useConfirm } from "../components/ui";
@@ -127,7 +127,7 @@ function ProfileStep({ data, reload }: { data: Overview; reload: () => Promise<v
             <label key={k} className="chip"><input type="checkbox" checked={f.tools.includes(k)} onChange={() => toggle("tools", k)} />{v}</label>)}</div>
           <div className="grid2 mt-14">
             <label className="field"><span>چند سال سابقهٔ کار داری؟<Req /></span>
-              <input type="number" min={0} max={60} required value={f.yearsExperience} onChange={(e) => setF({ ...f, yearsExperience: e.target.value })} /></label>
+              <input type="text" inputMode="numeric" maxLength={2} required value={faDigits(f.yearsExperience)} onChange={(e) => setF({ ...f, yearsExperience: latinDigits(e.target.value).replace(/\D/g, "") })} /></label>
             <label className="field"><span>زبان‌ها (اختیاری، با ویرگول جدا کن)</span>
               <input type="text" value={f.languages} onChange={(e) => setF({ ...f, languages: e.target.value })} /></label>
           </div>
