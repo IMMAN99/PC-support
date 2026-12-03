@@ -264,6 +264,9 @@ html.dark .pp-hero-v3 :is(.pp-scan, .pp-ask-box, .pp-chip) { --surface: #FFFFFF;
 #heroScan[data-step="2"] .pp-ck-item[data-n="1"] .pp-ck-tick svg, #heroScan[data-step="3"] .pp-ck-item:is([data-n="1"], [data-n="2"]) .pp-ck-tick svg, #heroScan[data-step="4"] .pp-ck-tick svg { opacity: 1; transform: none; }
 #heroScan[data-step="2"] .pp-ck-item[data-n="1"] .pp-ck-lbl, #heroScan[data-step="3"] .pp-ck-item:is([data-n="1"], [data-n="2"]) .pp-ck-lbl, #heroScan[data-step="4"] .pp-ck-lbl { color: var(--ink); }
 @keyframes pp-ck-pulse { 50% { opacity: .35; } }
+/* each checklist answer and the action bar fade in where they stand when their step arrives (fade only: the box keeps its height) */
+.pp-hero-v3 #heroScan :is(.pp-scan-line, .pp-next):not([hidden]) { animation: pp-ck-in .2s cubic-bezier(.23, 1, .32, 1) both; }
+@keyframes pp-ck-in { from { opacity: 0; } }
 /* the action bar: the card's bottom edge (the card's overflow:hidden rounds its corners), subtle divider on top, arrow at the end */
 .pp-hero-v3 .pp-next { flex: none; margin: auto 0 0; min-height: 58px; padding: 12px 20px; border-radius: 0; border-top: 1px solid rgba(255, 255, 255, .16); }
 html:root .pp-hero-v3 .pp-next:focus-visible:focus-visible:focus-visible { outline: 3px solid #FFFFFF !important; outline-offset: -6px !important; box-shadow: none; }   /* inside the clipped card: a white ring on the dark bar */
@@ -276,7 +279,7 @@ html:root .pp-hero-v3 .pp-next:focus-visible:focus-visible:focus-visible { outli
 }
 @media (max-width: 1279px) { .pp-hero-v3 .pp-stage { height: var(--hero-stage-h, 560px); } }
 @media (prefers-reduced-motion: reduce) {
-  .pp-ck-tick { animation: none !important; }
+  .pp-ck-tick, .pp-hero-v3 #heroScan :is(.pp-scan-line, .pp-next) { animation: none !important; }
   .pp-ck-tick, .pp-ck-tick svg, .pp-ck-lbl { transition: none; }
   .pp-hero-v3 .pp-scan-bar { transform: none; width: 100%; opacity: .4; }
 }

@@ -2814,6 +2814,7 @@
       screen.dataset.problem = id;
       screen.querySelectorAll('[data-scr]').forEach(s => { s.hidden = s.dataset.scr !== id; });
       ['causes', 'self', 'next'].forEach(k => { card.querySelector('[data-fill="' + k + '"]').textContent = T(P[k]); });
+      heroSwap([screen.querySelector('[data-scr="' + id + '"]'), card.querySelector('.pp-scan-body')]);
       const show = step => {
         heroStep = step;
         card.dataset.step = step; card.dataset.state = step < 4 ? 'checking' : 'done';   // drives the checklist ticks (CSS)
@@ -2826,6 +2827,20 @@
       if (ppReduced()) { show(4); return; }
       show(1);
       [2, 3, 4].forEach((s, i) => heroTimers.push(setTimeout(() => show(s), 650 * (i + 1))));
+    }
+    /* Chip switch choreography: the laptop screen and the card body arrive together (one 200 ms ease-out beat, same start),
+       so the picture and its answer read as one swap. The box height is fixed (heroLayout), so nothing below moves.
+       A fast second tap retargets from the current opacity instead of restarting; reduced motion swaps with no movement. */
+    function heroSwap(els) {
+      if (ppReduced()) return;
+      els.forEach((el, i) => {
+        if (!el) return;
+        const live = el._ppSwap && el._ppSwap.playState === 'running';
+        const from = live ? Math.min(1, Number(getComputedStyle(el).opacity)) : 0;
+        if (live) el._ppSwap.cancel();
+        el._ppSwap = el.animate([{ opacity: from, transform: i ? 'translateY(' + ((1 - from) * 6).toFixed(1) + 'px)' : 'none' }, { opacity: 1, transform: 'none' }],
+          { duration: 200, easing: 'cubic-bezier(.23, 1, .32, 1)' });
+      });
     }
     let heroUserPicked = false;
     let heroStep = 4;
