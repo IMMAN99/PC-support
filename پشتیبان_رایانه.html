@@ -339,7 +339,7 @@
   <!-- Brand Styling, iOS Auto-Zoom Fix, Scroll Prevention & Print Media Styles -->
   <style>
     /* S1: features without real terms yet (A-36, A-38). Markup and code kept; remove a selector to show it again. */
-    [data-feature="credits"], [data-feature="messengers"] { display: none !important; }
+    [data-feature="messengers"] { display: none !important; }
     html, body {
       font-family: 'Vazirmatn', system-ui, BlinkMacSystemFont, sans-serif;
       font-feature-settings: "ss01";
@@ -750,7 +750,6 @@
           <button type="button" id="menuSignOut" data-portal hidden data-onclick="signOutCustomer()" data-i18n="header.menu.sign.out">خروج</button>
         </div>
       </div>
-      <button type="button" class="pp-hdr-link pp-desk" data-feature="credits" data-onclick="openWalletModal()" data-i18n="header.wallet">اعتبار و کیف پول</button>
       <button type="button" data-onclick="openRemoteModal()" id="remoteRequestHeaderCta" class="pp-btn pp-hdr-cta" aria-label="درخواست پشتیبانی ریموت" data-i18n-attr="aria-label:header.remote.aria">
         <span class="pp-desk" data-i18n="header.remote.long">درخواست ریموت</span><span class="pp-short" aria-hidden="true" data-i18n="header.remote.short">ریموت</span>
       </button>
@@ -771,7 +770,6 @@
       <a class="pp-menu-link" href="#plans" data-onclick="closeMobileMenu()"><span data-i18n="menu.plans">قیمت‌ها</span><svg class="pp-arw" data-arrow="next" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M19 12H5M11 6l-6 6 6 6"></path></svg></a>
       <button type="button" class="pp-menu-link" data-onclick="closeMobileMenu(); openTrackingModal();"><span data-i18n="menu.track">پیگیری درخواست</span><svg class="pp-arw" data-arrow="next" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M19 12H5M11 6l-6 6 6 6"></path></svg></button>
       <button type="button" class="pp-menu-link" data-onclick="closeMobileMenu(); toggleAiDrawer(true);"><span data-i18n="menu.guide">راهنمای رایانه</span><svg class="pp-arw" data-arrow="next" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M19 12H5M11 6l-6 6 6 6"></path></svg></button>
-      <button type="button" class="pp-menu-link" data-feature="credits" data-onclick="closeMobileMenu(); openWalletModal();"><span data-i18n="menu.wallet">اعتبار و کیف پول</span><svg class="pp-arw" data-arrow="next" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M19 12H5M11 6l-6 6 6 6"></path></svg></button>
       <div id="drawerName" data-i18n-skip class="pp-menu-name" data-portal hidden></div>
       <a id="drawerLoginCustomer" class="pp-menu-link" data-portal hidden data-onclick="closeMobileMenu()"><span data-i18n="menu.login.customer">ورود مشتری</span><svg class="pp-arw" data-arrow="next" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M19 12H5M11 6l-6 6 6 6"></path></svg></a>
       <a id="drawerLoginTech" class="pp-menu-link" data-portal hidden data-onclick="closeMobileMenu()"><span data-i18n="menu.login.tech">ورود کارشناس</span><svg class="pp-arw" data-arrow="next" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M19 12H5M11 6l-6 6 6 6"></path></svg></a>
@@ -1893,21 +1891,6 @@
 
       <!-- Ticket Details Card -->
       <div id="trackingResultCard" aria-live="polite" class="hidden mt-6 p-5 rounded-2xl bg-brand-lightGray dark:bg-[#161617] border border-black/[0.06] dark:border-white/[0.06] text-xs space-y-3.5">
-          <div id="trackCreditsRow" data-feature="credits" class="hidden flex items-center justify-between gap-3 pb-3 border-b border-black/[0.06] dark:border-white/[0.06]">
-            <span class="text-brand-gray" data-i18n="track.credits.label">محاسبهٔ اعتبار محلی:</span>
-            <b id="trackCreditsText" class="text-brand-dark dark:text-white">—</b>
-          </div>
-          <div id="trackDisputeRow" data-feature="credits" class="hidden flex items-start justify-between gap-3 pb-3 border-b border-black/[0.06] dark:border-white/[0.06]">
-            <span class="text-brand-gray" data-i18n="track.dispute.label">اعتراض به مصرف این جلسه:</span>
-            <div class="text-left grow">
-              <b id="trackDisputeStatus" class="text-amber-600 dark:text-amber-400 block text-[11px] font-bold"></b>
-              <button id="trackDisputeBtn" data-onclick="toggleDisputeForm()" class="hidden mt-1.5 px-2.5 py-1 rounded-full border border-black/[0.08] dark:border-white/[0.08] hover:bg-black/5 dark:hover:bg-white/10 text-[10px] font-bold transition"></button>
-              <div id="trackDisputeForm" class="hidden mt-2">
-                <textarea id="trackDisputeReason" rows="2" aria-label="شرح اعتراض به مصرف جلسه" placeholder="در یک جمله بنویسید چه چیزی حل نشد…" class="w-full text-[11px] p-2 rounded-xl bg-white dark:bg-black/20 border border-black/[0.08] dark:border-white/[0.08] outline-none focus:border-brand-blue" data-i18n-attr="placeholder:track.dispute.reason.placeholder; aria-label:track.dispute.reason.aria"></textarea>
-                <button data-onclick="submitCreditDispute()" class="mt-1.5 px-3 py-1 rounded-full bg-brand-blue hover:bg-brand-blueHover text-white text-[10px] font-bold transition" data-i18n="track.dispute.submit">ثبت اعتراض</button>
-              </div>
-            </div>
-          </div>
         <div class="flex items-center justify-between pb-3 border-b border-black/[0.06] dark:border-white/[0.06]">
           <div>
             <span class="text-[10px] text-brand-gray block" data-i18n="track.result.request.label">درخواست:</span>
@@ -1958,10 +1941,6 @@
         </p>
 
         <!-- ROUND-3: وضعیت اعتبار پیش از ثبت درخواست -->
-        <button type="button" data-feature="credits" data-onclick="openWalletModal()" id="remoteCreditChip" class="mt-4 w-full flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-2xl bg-brand-blue/5 dark:bg-brand-blue/10 border border-brand-blue/20 hover:border-brand-blue/40 transition text-right">
-          <span class="text-[11px] font-bold text-brand-blue"><span data-i18n="rform.credit.label">اعتبار محلی:</span> <b id="remoteCreditBalance">۰</b></span>
-          <span id="remoteCreditNote" class="text-[10px] text-brand-gray">هزینه و شرایط استفاده اعلام نشده است</span>
-        </button>
 
         <form id="remoteForm" data-onsubmit="handleRemoteSubmit(event)" class="mt-4 space-y-4" novalidate>
           <div>
@@ -2153,15 +2132,6 @@
         <p id="remoteSuccessTool" class="text-[11px] text-brand-gray mt-3 leading-relaxed"></p>
         <div id="remoteSuccessDownloads" class="pp-dl-row justify-center"></div>
         <div id="remoteSuccessHandoff" class="mt-4 flex flex-wrap gap-2 justify-center"></div>
-<div data-feature="credits" class="mt-4 p-3 rounded-2xl bg-brand-lightGray dark:bg-[#161617] border border-black/[0.06] dark:border-white/[0.06] text-[11px] text-brand-gray leading-relaxed">
-<span data-i18n="rform.done.credit.label">اعتبار محلی:</span> <b id="remoteSuccessCredit" class="text-brand-dark dark:text-white">هزینه و شرایط استفاده اعلام نشده است</b>
-<div class="mt-3">
-  <span class="block font-bold text-brand-dark dark:text-white mb-1.5" data-i18n="rform.done.cap.label">سقف محلی این شمارنده:</span>
-  <div id="sessionCapChoices" class="flex flex-wrap gap-1.5"></div>
-  <p class="text-[10px] text-brand-gray mt-1.5" data-i18n="rform.done.counter.note">این شمارنده در همین مرورگر اجرا می‌شود؛ اتصال واقعی یا پرداخت از آن انجام نمی‌شود.</p>
-  <button type="button" id="sessionStartBtn" data-onclick="startSessionFromSuccess()" class="mt-2 w-full py-2 rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/25 text-[11px] font-bold hover:bg-emerald-500/20 transition" data-i18n="rform.done.start">شروع شمارندهٔ محلی</button>
-</div>
-</div>
         <div class="mt-6 flex flex-col sm:flex-row gap-2">
           <button data-onclick="closeRemoteModal()" class="flex-1 py-2.5 rounded-full bg-black/5 dark:bg-white/10 hover:bg-black/10 text-xs font-bold text-brand-dark dark:text-white transition" data-i18n="rform.done.close">بستن</button>
           <button data-onclick="trackFromRemoteSuccess()" class="flex-1 py-2.5 rounded-full bg-brand-blue hover:bg-brand-blueHover text-white text-xs font-bold transition" data-i18n="rform.done.track">پیگیری این درخواست</button>
@@ -2189,81 +2159,8 @@
   </div>
 
   <!-- ROUND-3: نوار جلسهٔ فعال ریموت (فقط وقتی جلسه‌ای در جریان است دیده می‌شود) -->
-  <div id="creditSessionBar" data-feature="credits" class="hidden fixed top-14 left-1/2 -translate-x-1/2 z-40 w-[min(94vw,640px)]">
-    <div class="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2 rounded-2xl bg-brand-dark/95 dark:bg-white/95 text-white dark:text-brand-dark shadow-2xl border border-white/15 backdrop-blur">
-      <div class="flex items-center gap-2 min-w-0">
-        <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse shrink-0"></span>
-        <b id="creditSessionTitle" class="text-[11px] font-bold whitespace-nowrap" data-i18n="session.title">شمارندهٔ محلی</b>
-        <span id="creditSessionClock" class="text-[11px] font-mono tabular-nums whitespace-nowrap">۰۰:۰۰</span>
-      </div>
-      <div class="flex flex-wrap items-center justify-end gap-2 text-[10px] font-semibold">
-        <span class="hidden sm:inline px-2 py-0.5 rounded-full bg-white/15 dark:bg-black/10 text-white/80 dark:text-brand-dark/80 text-[9px] font-bold whitespace-nowrap" data-i18n="session.status.label">نمایش وضعیت محلی</span>
-        <span id="creditSessionPhase" class="text-white/80 dark:text-brand-dark/80 whitespace-nowrap">مهلت شمارندهٔ محلی آماده است</span>
-        <span id="creditSessionFree" class="text-emerald-300 dark:text-emerald-600 whitespace-nowrap">اعتبار محلی: — دقیقه</span>
-        <span id="creditSessionBurn" class="text-amber-300 dark:text-amber-600 whitespace-nowrap">۰ / سقف ۱۲۰ اعتبار</span>
-        <span id="creditSessionAlert" class="hidden items-center gap-1.5 px-2 py-0.5 rounded-full bg-rose-500/30 font-bold whitespace-nowrap">
-          <span id="creditSessionAlertText">اعتبار محلی رو به پایان است</span>
-          <button data-onclick="openWalletModal()" class="underline hover:no-underline" data-i18n="session.alert.change">تغییر اعتبار</button>
-        </span>
-        <button data-onclick="toggleWorkshopDrop()" id="creditSessionDropBtn" aria-pressed="false" class="px-2.5 py-1 rounded-full bg-amber-400/25 hover:bg-amber-400/40 transition text-[10px] font-bold">وقفهٔ محلی</button>
-        <button data-onclick="pauseChargeSession()" id="creditSessionPauseBtn" class="px-2.5 py-1 rounded-full bg-white/15 dark:bg-black/10 hover:bg-white/25 transition text-[10px] font-bold">توقف موقت</button>
-        <button data-onclick="stopChargeSession('user')" class="px-2.5 py-1 rounded-full bg-white/15 dark:bg-black/10 hover:bg-white/25 transition text-[10px] font-bold" data-i18n="session.end">پایان جلسه</button>
-      </div>
-    </div>
-  </div>
 
   <!-- ROUND-3: کیف پول اعتبار -->
-  <div id="walletModal" role="dialog" aria-modal="true" aria-labelledby="walletModalTitle" class="fixed inset-0 modal-glass-blur hidden z-50 place-items-center p-4 overflow-y-auto">
-    <div class="bg-white dark:bg-[#1c1c1e] text-brand-dark dark:text-white rounded-[28px] max-w-lg w-full p-6 sm:p-8 shadow-2xl relative my-auto border border-black/[0.08] dark:border-white/[0.08]">
-      <button data-onclick="closeWalletModal()" aria-label="بستن" class="absolute pp-x-end top-6 w-8 h-8 rounded-full bg-black/5 dark:bg-white/10 flex items-center justify-center hover:opacity-75 transition" data-i18n-attr="aria-label:wallet.close.aria">✕</button>
-      <span class="text-xs font-bold text-brand-blue uppercase" data-i18n="wallet.eyebrow">میز کاربری</span>
-      <h3 id="walletModalTitle" class="text-xl font-bold mt-1 text-brand-dark dark:text-white" data-i18n="wallet.title">اعتبار محلی</h3>
-      <p class="text-xs text-brand-gray mt-1 leading-relaxed"><b data-i18n="wallet.lead.title">هزینه و شرایط استفاده اعلام نشده است</b> <span data-i18n="wallet.lead.text">— طبق منطق محلی همین صفحه، برای هر شماره یک سهمیهٔ آغازین در نظر گرفته شده و پس از آن واحدهای محلی محاسبه می‌شوند. این صفحه پرداخت یا خدمت بیرونی انجام نمی‌دهد.</span></p>
-
-      <div class="mt-5 p-4 rounded-2xl bg-brand-lightGray dark:bg-[#161617] border border-black/[0.06] dark:border-white/[0.06] flex items-end justify-between">
-        <div>
-          <span class="text-[11px] text-brand-gray block" data-i18n="wallet.balance.label">اعتبار فعلی</span>
-          <b id="walletBalance" class="text-2xl font-black text-brand-blue">۰</b>
-          <span class="text-[11px] text-brand-gray" data-i18n="wallet.balance.unit">اعتبار</span>
-        </div>
-        <div class="text-left">
-          <span class="text-[11px] text-brand-gray block" data-i18n="wallet.free.label">مدت استفادهٔ این شماره</span>
-          <b id="walletFreeMinutes" class="text-lg font-bold text-emerald-600 dark:text-emerald-400">اعلام نشده</b>
-        </div>
-      </div>
-
-      <div class="mt-3 flex items-start gap-2 p-3 rounded-2xl bg-emerald-500/[0.07] border border-emerald-500/20">
-<span class="inline-flex text-emerald-600 dark:text-emerald-400"><svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#ic-clock"/></svg></span>
-        <p class="text-[10px] text-brand-gray leading-relaxed mb-0">
-          <b class="text-brand-dark dark:text-white" data-i18n="wallet.expiry.label">مهلت اعتبار:</b>
-          <span id="walletExpiryNote"></span>
-          <span id="walletCareNote" class="block mt-1"></span>
-        </p>
-      </div>
-
-      <div class="mt-4">
-        <span class="text-[11px] font-bold text-brand-dark dark:text-white block mb-1.5" data-i18n="wallet.saved.label">شماره‌های ذخیره‌شدهٔ محلی</span>
-        <div id="walletFreeList" class="space-y-1.5 text-[11px] mb-1"></div>
-        <p class="text-[10px] text-brand-gray leading-relaxed" data-i18n="wallet.note">اطلاعات اعتبار در همین مرورگر ذخیره می‌شود. هزینه، شرایط استفاده و هرگونه تأیید شماره از طریق پیامک اعلام یا انجام نمی‌شود.</p>
-      </div>
-
-      <div class="mt-4">
-        <span class="text-[11px] font-bold text-brand-dark dark:text-white block mb-2" data-i18n="wallet.topup.label">شارژ اعتبار</span>
-        <div id="walletPacks" class="grid grid-cols-1 sm:grid-cols-3 gap-2"></div>
-        <p id="walletDemoNote" class="text-[10px] text-brand-gray mt-2 leading-relaxed"></p>
-      </div>
-
-      <div class="mt-4">
-        <span class="text-[11px] font-bold text-brand-dark dark:text-white block mb-1.5" data-i18n="wallet.history.label">گردش اعتبار</span>
-        <div id="walletHistory" class="max-h-40 overflow-y-auto poshtiban-scrollbar space-y-1.5 text-[11px]"></div>
-      </div>
-
-      <div class="mt-5 flex flex-col sm:flex-row gap-2">
-        <button data-onclick="closeWalletModal()" class="flex-1 py-2.5 rounded-full bg-black/5 dark:bg-white/10 hover:bg-black/10 text-xs font-bold transition" data-i18n="wallet.close">بستن</button>
-        <button data-onclick="resetCreditDemo()" class="flex-1 py-2.5 rounded-full border border-black/[0.08] dark:border-white/[0.08] hover:bg-black/5 dark:hover:bg-white/10 text-xs font-bold transition" data-i18n="wallet.reset">بازنشانی (نمایشی)</button>
-      </div>
-    </div>
-  </div>
 
   <!-- QA-3 (G-01): customer privacy notice, terms and cookie policy. Texts come from policies/*.fa.md at build time
        (tools/ops/assemble_offline.py fills the LEGAL markers); #privacy, #terms and #cookies open this dialog. -->
@@ -2402,16 +2299,6 @@
   <script src="assets/js/site/human-check.js"></script>
   <script src="assets/js/site/app.js"></script>
 <!-- PACKAGE-3 (mobile: launcher overlap, booking/access information, Persian letter-spacing) -->
-<!-- ROUND-3-CREDITS-RULES: business rules frozen for v1 — 2-minute setup grace from the operator's
-     «شروع جلسه» click, operator-controlled start/pause/end, customer-confirmed session spend cap,
-     NO inactivity auto-stop (only cap / zero balance / manual end), packages labelled as time,
-     explicit «هزینه و شرایط استفاده اعلام نشده است» wording. -->
-<!-- ROUND-3-CREDITS-PHONE: local demo rule grants an initial 60-minute allowance once per phone value.
-     This is client-side only; production identity verification or service delivery is not implemented. -->
-<!-- ROUND-3-CREDITS (wallet + per-minute metering),
-     session bar, wallet modal, balance chip in the remote modal, credit line on the tracking ticket.
-     Payment gateway is NOT connected yet — CREDITS.demoMode keeps top-ups labelled as demo.
-     Design + open questions: docs/credits-design.md -->
 <!-- ROUND-3 (round-2-header follow-up): header/navigation, booking, tracking and AI actions retained; CTA uses neutral guidance wording.
      Prices and plan amounts are undisclosed. In-person services are generic; «سایر خدمات» accepts free text. intakeHoursDot removed. -->
 <!-- ROUND-2-HEADER: bar re-cut to a 1104px budget — flexible nav + shrink-proof actions,

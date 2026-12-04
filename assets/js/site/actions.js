@@ -1,7 +1,7 @@
 /* QA-1 (S-01): the page's on*="…" attributes became data-on*="…", so the website runs under a Content-Security-Policy
    without 'unsafe-inline' for scripts. One delegated listener per event type reads the attribute and calls the named
    global functions; nothing is evaluated. A handler is a list of calls separated by ';', e.g.
-   data-onclick="closeMobileMenu(); openWalletModal()". Arguments may be 'text' or "text", numbers, true, false, null,
+   data-onclick="closeMobileMenu(); openRemoteModal()". Arguments may be 'text' or "text", numbers, true, false, null,
    this (the element that carries the attribute) or event. event.preventDefault() and event.stopPropagation() are
    also allowed.
    Loaded before app.js so these document listeners run before the page's own document listeners, like inline
