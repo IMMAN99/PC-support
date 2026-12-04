@@ -2048,7 +2048,7 @@ def fp_form(page, w):
 
 
 WINDOWS = (("bookingModal", '[data-onclick*="openBookingModal"]', "closeBookingModal()"), ("trackingModal", '[data-onclick*="openTrackingModal"]', "closeTrackingModal()"),
-           ("walletModal", "#remoteCreditChip", "closeWalletModal()"), ("legalModal", 'a[href="#terms"]', "closeLegalModal()"))
+           ("legalModal", 'a[href="#terms"]', "closeLegalModal()"))
 
 
 def fp_win(page, w):
@@ -2060,7 +2060,7 @@ def fp_win(page, w):
             loc = page.locator(f"{opener}:visible")
             if loc.count():
                 loc.first.click(); how = "click"
-            else:    # W-06: every wallet opener is display:none (data-feature="credits"); a scripted click still reaches actions.js
+            else:    # a hidden opener (data-feature) is clicked by script; the click still reaches actions.js
                 _ev(page, f"() => document.querySelector({json.dumps(opener)}).click()"); how = "scripted click (opener hidden)"
             return poll(page, f"() => __w2fp.shown({json.dumps(mid)})", 1500), how
         o1, how = open_()
@@ -3204,7 +3204,7 @@ def run_faq(ctx):
 # ----------------------------------------------------------------------------------------------- layers: windows, drawer, focus stack (task 13, spec 9)
 # One test per spec 9 row, N-01...N-09 in order, at 1280 and 375. A layer is open when its root has neither `hidden` nor `pp-drawer-closed`.
 # The stack itself is read through layerTop() (app.js); every other assertion is on the DOM: inert, focus, visibility.
-LAYER_IDS = ["remoteModal", "bookingModal", "trackingModal", "walletModal", "aiSettingsModal", "aiChatDrawer", "phoneCodeModal", "legalModal"]
+LAYER_IDS = ["remoteModal", "bookingModal", "trackingModal", "aiSettingsModal", "aiChatDrawer", "phoneCodeModal", "legalModal"]
 LAYER_JS = r"""() => { const IDS = """ + json.dumps(LAYER_IDS) + r""", a = document.activeElement, el = id => document.getElementById(id);
   const open = id => !!el(id) && !el(id).classList.contains('hidden') && !el(id).classList.contains('pp-drawer-closed');
   const top = typeof layerTop === 'function' ? (layerTop() ? layerTop().id : null) : 'no layerTop()';
@@ -7447,7 +7447,7 @@ V3S_SECTIONS.append(v3s_check_eyebrow_glow)
 V3S_DIALOGS = []
 
 V3D_IDS = (("remoteModal", "openRemoteModal()"), ("bookingModal", "openBookingModal()"), ("trackingModal", "openTrackingModal()"),
-           ("walletModal", "openWalletModal()"), ("legalModal", "openLegalModal('privacy')"), ("aiSettingsModal", "openAiSettingsModal(true)"))
+           ("legalModal", "openLegalModal('privacy')"), ("aiSettingsModal", "openAiSettingsModal(true)"))
 # worst text contrast inside a box (title / body / button text) against the first fully opaque ancestor colour; alpha layers are composited
 V3D_JS = r"""(id) => {
   const root = document.getElementById(id), shown = e => { const r = e.getBoundingClientRect(), s = getComputedStyle(e); return r.width > 1 && r.height > 1 && s.visibility !== 'hidden' && !e.closest('.hidden, [hidden]'); };

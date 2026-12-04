@@ -493,18 +493,6 @@ async def main():
         pg = await ctx.new_page()
         await pg.goto(FILE, wait_until="load")
         await pg.wait_for_timeout(800)
-        # Hidden credits simulator (A-36/A-38): since S5 the remote form no longer feeds it, so its checks
-        # stand in for a successful request directly.
-        await pg.evaluate("""() => { window.__simRemoteSuccess = (phone) => {
-            openRemoteModal();
-            document.getElementById('remotePhoneInput').value = phone;
-            const code = 'PC-' + Math.random().toString(36).slice(2, 8).toUpperCase().padEnd(6, 'X');
-            document.getElementById('remoteSuccessCode').textContent = code;
-            creditGrantFreeHour(phone);
-            try { localStorage.setItem('poshtiban_last_phone', phone); } catch (e) {}
-            return code;
-        }; }""")
-
         # ---------- F-01: diagnostic engine routing ----------
         # AI2: the built-in guide (one fresh conversation per question)
         r = await pg.evaluate("""() => ['صفحه آبی می‌ده','لپ‌تاپم آب ریخت روش'].map(t => {
@@ -1182,7 +1170,7 @@ async def main():
               "R3-06  نقطهٔ زمان‌بندیِ محلی حذف است و برچسب خنثیِ پذیرش حضوری باقی می‌ماند",
               f"dot={r3['intakeDot']} text={r3['dotMention']}")
 
-        # ---------- R3-07…R3-10: credits — rules frozen for v1 (grace, pause, cap, phone) ----------
+        # ---------- R3-09 ث: version 1 guard — no inactivity auto-stop in the visible page text or script ----------
         guard_inactivity = await pg.evaluate(r"""() => {
             const body = document.body.innerText;
             // کامنت‌های توضیحی (که خودشان این قاعده را شرح می‌دهند) کنار گذاشته می‌شوند؛
@@ -1192,382 +1180,19 @@ async def main():
                 .replace(/\/\*[\s\S]*?\*\//g, '');  // کامنت چندخطی JS
             const words = ['بی‌فعالیتی', 'بی‌فعال', 'عدم فعالیت', 'بی‌حرکتی'];
             return { text: words.filter(w => body.includes(w)),
-                     script: words.filter(w => js.includes(w)),
-                     ruleKeys: Object.keys(CREDITS).filter(k => /inactiv|idle/i.test(k)) };
+                     script: words.filter(w => js.includes(w)) };
         }""")
-        check(not guard_inactivity["text"] and not guard_inactivity["script"] and not guard_inactivity["ruleKeys"],
+        check(not guard_inactivity["text"] and not guard_inactivity["script"],
               "R3-09 ث  نگهبان نسخهٔ ۱: هیچ توقف خودکار بر پایهٔ بی‌فعالیتی نه در کد و نه در متن سایت نیست",
-              f"متن={guard_inactivity['text']} · کد={guard_inactivity['script']} · کلیدهای تنظیمات={guard_inactivity['ruleKeys']}")
+              f"متن={guard_inactivity['text']} · کد={guard_inactivity['script']}")
 
-        cr = await pg.evaluate(r"""() => {
-            const out = {};
-            localStorage.removeItem('poshtiban_credits');
-            localStorage.removeItem('poshtiban_last_phone');
-            localStorage.removeItem('poshtiban_tickets');
-            resetCreditDemo();
-            topUpCredits('p2');                       // ۳۰۰ اعتبار
-            out.rules = { grace: CREDITS.setupGraceSeconds, capDefault: CREDITS.sessionCapDefault,
-                          inactivity: typeof CREDITS.inactivityStopMinutes };
-            const A = '09000000000', B = '09000000001';
-
-            // Simulated request with synthetic phone A → local allowance record.
-            openRemoteModal();
-            document.getElementById('remoteNameInput').value = 'آزمون A';
-            document.getElementById('remotePhoneInput').value = A;
-            document.getElementById('remoteConsentCheck').checked = true;
-            __simRemoteSuccess(document.getElementById('remotePhoneInput').value);
-            const codeA = document.getElementById('remoteSuccessCode').textContent.trim();
-            closeRemoteModal();
-            out.grantA = { known: creditFreeRemaining(A).known, left: creditFreeRemaining(A).left,
-                           regrant: creditGrantFreeHour(A), lastPhone: localStorage.getItem('poshtiban_last_phone') };
-
-            const jump = (mins) => { window.__creditNowOverride = creditSession.startedAt + mins * 60000; };
-
-            // Session 1: 45 simulated minutes; 43 minutes recorded against the local allowance.
-            startChargeSession(codeA, A);
-            jump(45);
-            out.free = stopChargeSession('user');
-
-            // Session 2: 90 simulated minutes → 17 allowance minutes + 71 local units.
-            startChargeSession(codeA, A);
-            jump(90); tickChargeSession();
-            out.second = stopChargeSession('user');
-
-            // Session 3: this test number has no local allowance remaining.
-            startChargeSession(codeA, A);
-            jump(5);
-            out.third = stopChargeSession('user');
-
-            // Synthetic number B receives its separate local allowance record.
-            openRemoteModal();
-            document.getElementById('remoteNameInput').value = 'آزمون B';
-            document.getElementById('remotePhoneInput').value = B;
-            document.getElementById('remoteConsentCheck').checked = true;
-            __simRemoteSuccess(document.getElementById('remotePhoneInput').value);
-            const codeB = document.getElementById('remoteSuccessCode').textContent.trim();
-            closeRemoteModal();
-            startChargeSession(codeB, B);
-            jump(20);
-            out.otherPhone = stopChargeSession('user');
-            out.balanceAfter = creditState().balance;
-            out.grants = Object.keys(creditState().grants).length;
-
-            // مهلت راه‌اندازی: در دقیقهٔ اول هیچ محاسبه‌ای انجام نمی‌شود
-            startChargeSession(codeB, B);
-            jump(1); tickChargeSession();
-            out.grace = { phase: creditPhase(creditSession), burned: computeCharge(creditBillableMs(creditSession) / 60000, creditSession.freeLeft, creditSession.phone).cost };
-            jump(3); tickChargeSession();
-            out.afterGrace = { phase: creditPhase(creditSession), minutes: computeCharge(creditBillableMs(creditSession) / 60000, creditSession.freeLeft, creditSession.phone).minutes };
-            stopChargeSession('user');
-
-            // توقف موقت کارشناس: زمان توقف محاسبه نمی‌شود
-            startChargeSession(codeA, A);
-            jump(10); pauseChargeSession();                 // توقف
-            out.pausedPhase = creditPhase(creditSession);
-            jump(40); pauseChargeSession();                 // ادامه پس از ۳۰ دقیقه
-            jump(45);
-            out.paused = stopChargeSession('user');
-
-            // سقف مصرف جلسه: با سقف ۶۰ اعتبار، جلسه در همان سقف بسته می‌شود
-            const stCap = creditState(); stCap.balance = 300; creditSave(stCap);
-            startChargeSession(codeA, A, 60);
-            jump(120); tickChargeSession();
-            const stoppedAtCap = !creditSession;
-            const afterCap = creditState();
-            const capSession = afterCap.sessions[0];
-            out.cap = { stopped: stoppedAtCap, reason: capSession.reason, cost: capSession.cost,
-                        cap: capSession.cap, balance: afterCap.balance };
-
-            // اعتبار صفر → جلسه خودکار بسته می‌شود، بدون بدهی
-            const stZero = creditState(); stZero.balance = 0; stZero.freeByPhone[A] = 0; creditSave(stZero);
-            startChargeSession(codeA, A, 120);
-            jump(5); tickChargeSession();
-            out.autoStop = { stopped: !creditSession, balance: creditState().balance };
-
-            delete window.__creditNowOverride;
-            return out;
-        }""")
-        check(cr["rules"]["grace"] == 120 and cr["rules"]["capDefault"] == 120 and cr["rules"]["inactivity"] == "undefined",
-              "R3-09 الف  قواعد داخلی شبیه‌ساز: مهلت محلی ۲ دقیقه، سقف پیش‌فرض ۱۲۰ واحد، بدون توقف خودکار بر پایهٔ بی‌فعالیتی",
-              f"grace={cr['rules']['grace']}s · cap={cr['rules']['capDefault']} · inactivity-rule={cr['rules']['inactivity']}")
-        check(cr["grace"]["phase"] == "grace" and cr["grace"]["burned"] == 0 and cr["afterGrace"]["phase"] == "billing"
-              and cr["afterGrace"]["minutes"] == 1,
-              "R3-09 ب  شمارندهٔ محلی: دقیقهٔ اول در سهمیه/واحدها محاسبه نمی‌شود و از دقیقهٔ سوم شروع می‌شود",
-              f"دقیقهٔ ۱: {cr['grace']['phase']} (هزینه {cr['grace']['burned']}) · دقیقهٔ ۳: {cr['afterGrace']['phase']} ({cr['afterGrace']['minutes']} دقیقه)")
-        check(cr["pausedPhase"] == "paused" and cr["paused"]["minutes"] == 13 and cr["paused"]["pausedMinutes"] == 30
-              and cr["paused"]["cost"] == 13,
-              "R3-09 پ  توقف موقتِ شبیه‌ساز: ۳۰ دقیقه از شمارندهٔ محلی کسر نمی‌شود (۴۵ دقیقهٔ آزمون → ۱۳ دقیقه محاسبه)",
-              f"فاز={cr['pausedPhase']} محاسبه={cr['paused']['minutes']}د توقف={cr['paused']['pausedMinutes']}د هزینه={cr['paused']['cost']}")
-        check(cr["cap"]["stopped"] and cr["cap"]["reason"] == "cap" and cr["cap"]["cost"] == 60
-              and cr["cap"]["cap"] == 60 and cr["cap"]["balance"] == 240,
-              "R3-09 ت  سقف محلی جلسه رعایت می‌شود: با سقف ۶۰ واحد، شبیه‌سازی در همان‌جا متوقف می‌شود",
-              f"reason={cr['cap']['reason']} مصرف={cr['cap']['cost']} از سقف {cr['cap']['cap']} · مانده={cr['cap']['balance']}")
-        check(cr["grantA"]["known"] and cr["grantA"]["left"] == 60 and cr["grantA"]["regrant"] is False
-              and cr["grantA"]["lastPhone"] == "09" + "0" * 9,
-              "R3-07 الف  سهمیهٔ آغازین محلی به شمارهٔ آزمایشی نخست متصل می‌شود و دوباره ثبت نمی‌شود",
-              f"known={cr['grantA']['known']} left={cr['grantA']['left']} regrant={cr['grantA']['regrant']}")
-        check(cr["free"]["totalMinutes"] == 45 and cr["free"]["minutes"] == 43 and cr["free"]["freeMinutes"] == 43
-              and cr["free"]["cost"] == 0 and cr["free"]["freeMinutesLeft"] == 17,
-              "R3-07 ب  آزمون ۴۵ دقیقه‌ای پس از راه‌اندازی، زمان را از سهمیهٔ محلی کم می‌کند و پرداختی بیرونی ندارد",
-              f"کل={cr['free']['totalMinutes']}د محاسبه={cr['free']['minutes']}د سهمیهٔ محلی={cr['free']['freeMinutes']}د مانده={cr['free']['freeMinutesLeft']}د")
-        check(cr["second"]["freeMinutes"] == 17 and cr["second"]["chargedMinutes"] == 71
-              and cr["second"]["cost"] == 71 and cr["second"]["balanceAfter"] == 229,
-              "R3-07 پ  آزمون بعدی همان شماره: ۱۷ دقیقه سهمیهٔ محلی باقی می‌ماند و سپس واحدهای محلی کم می‌شوند",
-              f"۹۰د: سهمیهٔ محلی={cr['second']['freeMinutes']}د واحدهای محلی={cr['second']['chargedMinutes']} مانده={cr['second']['balanceAfter']}")
-        check(cr["third"]["freeMinutes"] == 0 and cr["third"]["chargedMinutes"] == 3 and cr["third"]["cost"] == 3,
-              "R3-08 الف  سهمیهٔ آغازین فقط یک بار برای هر شمارهٔ آزمایشی ثبت می‌شود؛ آزمون سوم از واحدهای محلی استفاده می‌کند",
-              f"۵د: سهمیهٔ محلی={cr['third']['freeMinutes']}د واحدهای محلی={cr['third']['chargedMinutes']}")
-        check(cr["otherPhone"]["freeMinutes"] == 18 and cr["otherPhone"]["cost"] == 0
-              and cr["otherPhone"]["freeMinutesLeft"] == 42 and cr["grants"] == 2 and cr["balanceAfter"] == 226,
-              "R3-08 ب  شمارهٔ آزمایشیِ دیگر سهمیهٔ محلیِ مستقلی دارد",
-              f"شمارهٔ B ۲۰د: سهمیهٔ محلی={cr['otherPhone']['freeMinutes']}د مانده={cr['otherPhone']['freeMinutesLeft']}د · شماره‌ها={cr['grants']} · کیف={cr['balanceAfter']}")
-        check(cr["autoStop"]["stopped"] and cr["autoStop"]["balance"] == 0,
-              "R3-07 ت  با صفرشدن واحدهای محلی، شبیه‌ساز خودکار متوقف می‌شود و مانده منفی نمی‌شود",
-              f"auto-stopped={cr['autoStop']['stopped']} balance={cr['autoStop']['balance']}")
-
-        cr_ui = await pg.evaluate(r"""() => {
-            localStorage.removeItem('poshtiban_credits');
-            localStorage.removeItem('poshtiban_last_phone');
-            resetCreditDemo();
-            topUpCredits('p2');
-            creditGrantFreeHour('09000000000');
-            creditGrantFreeHour('09000000000');
-            const seed = creditState(); seed.freeByPhone['09000000000'] = 12; creditSave(seed);
-            openWalletModal();
-            const open = !document.getElementById('walletModal').classList.contains('hidden');
-            const packs = document.querySelectorAll('#walletPacks button').length;
-            const packButtons = [...document.querySelectorAll('#walletPacks button')];
-            const packsText = document.getElementById('walletPacks').textContent;
-            const packLabels = packButtons.map(b => b.innerText.replace(/\s+/g, ' ').trim());
-            const demoNote = document.getElementById('walletDemoNote').textContent;
-            const intro = document.getElementById('walletModal').textContent;
-            const freeRows = document.querySelectorAll('#walletFreeList > div').length;
-            const mask = document.getElementById('walletFreeList').textContent;
-            const panelText = document.getElementById('walletModal').textContent;
-            closeWalletModal();
-            // چیپ اعتبار با شمارهٔ تایپ‌شده
-            openRemoteModal();
-            document.getElementById('remotePhoneInput').value = '09000000000'; updateRemoteCreditChip();
-            const chipUsed = document.getElementById('remoteCreditNote').textContent.trim();
-            document.getElementById('remotePhoneInput').value = '09000000001'; updateRemoteCreditChip();
-            const chipFresh = document.getElementById('remoteCreditNote').textContent.trim();
-            document.getElementById('remotePhoneInput').value = ''; updateRemoteCreditChip();
-            const chipEmpty = document.getElementById('remoteCreditNote').textContent.trim();
-            // انتخاب سقف مصرف و شروع جلسه از نمای موفقیت
-            const caps = document.querySelectorAll('#sessionCapChoices button').length;
-            chooseSessionCap(300);
-            const capChosen = document.querySelector('#sessionCapChoices button[aria-pressed="true"]').textContent.trim();
-            document.getElementById('remoteNameInput').value = 'آزمون UI';
-            document.getElementById('remotePhoneInput').value = '09000000000';
-            document.getElementById('remoteConsentCheck').checked = true;
-            __simRemoteSuccess(document.getElementById('remotePhoneInput').value);
-            startSessionFromSuccess();
-            const barVisible = !document.getElementById('creditSessionBar').classList.contains('hidden');
-            const barPhase = document.getElementById('creditSessionPhase').textContent.trim();
-            const barBurn = document.getElementById('creditSessionBurn').textContent.trim();
-            window.__creditNowOverride = creditSession.startedAt + 5 * 60000;
-            tickChargeSession();
-            const summary = stopChargeSession('user');
-            delete window.__creditNowOverride;
-            const st = creditState();
-            closeRemoteModal();
-            openTrackingModalWithCode(summary.code);
-            renderTrackDispute(summary.code);
-            const row = document.getElementById('trackCreditsRow');
-            const rowShown = row && !row.classList.contains('hidden');
-            const rowText = (document.getElementById('trackCreditsText') || {}).textContent || '';
-            closeTrackingModal();
-            return { open, packs, packsText, packLabels, demoNote, intro, freeRows, mask: mask.slice(0, 60), barVisible, barPhase, barBurn,
-                     caps, capChosen, chipUsed, chipFresh, chipEmpty, rowShown, rowText,
-                     money: /تومان|ریال/.test(panelText), capOnSession: summary.cap,
-                     maskedStored: (st.sessions[0] || {}).phoneMasked || '', afterFreeLeft: st.freeByPhone['09000000000'] };
-        }""")
-        check(cr_ui["open"] and cr_ui["packs"] == 3 and len(cr_ui["packLabels"]) == 3
-              and all("واحد محلی" in t and "اعلام نشده" in t
-                      and "قیمت یا پرداختی از این صفحه انجام نمی‌شود" in t for t in cr_ui["packLabels"])
-              and "فقط در همین مرورگر" in cr_ui["demoNote"]
-              and "درگاه پرداخت یا خدمت پشتیبانی متصل نیست" in cr_ui["demoNote"]
-              and not any(term in cr_ui["packsText"] for term in ("تا ۱ ساعت", "تا ۵ ساعت", "تا ۱۵ ساعت"))
-              and not cr_ui["money"],
-              "R3-10 الف  هر بسته فقط واحد محلی/قیمت نامشخص نشان می‌دهد؛ نبود پرداخت یا خدمت بیرونی روشن است",
-              f"packs={cr_ui['packs']} · money={cr_ui['money']} · note=«{cr_ui['demoNote']}»")
-        check("هزینه و شرایط استفاده اعلام نشده است" in cr_ui["intro"]
-              and "منطق محلی همین صفحه" in cr_ui["intro"]
-              and "این صفحه پرداخت یا خدمت بیرونی انجام نمی‌دهد" in cr_ui["intro"],
-              "R3-10 ب  متن کیف پول، سهمیه را منطق محلی معرفی می‌کند و خدمت/پرداخت بیرونی را وعده نمی‌دهد",
-              f"«{cr_ui['intro'][:90]}…»")
-        check(cr_ui["caps"] == 3 and "۳۰۰" in cr_ui["capChosen"] and cr_ui["capOnSession"] == 300,
-              "R3-10 پ  سقفِ واحدهای محلی انتخاب‌شده روی همان شبیه‌سازی اعمال می‌شود",
-              f"گزینه‌ها={cr_ui['caps']} انتخاب=«{cr_ui['capChosen']}» سقف محلی={cr_ui['capOnSession']}")
-        check(cr_ui["barVisible"] and "محلی" in cr_ui["barPhase"] and "سقف" in cr_ui["barBurn"]
-              and "***" in cr_ui["maskedStored"],
-              "R3-10 ت  نوار شمارنده و سقف محلی را نشان می‌دهد و خلاصهٔ شبیه‌سازی با شمارهٔ پوشیده ثبت می‌شود",
-              f"bar=«{cr_ui['barPhase']}» · «{cr_ui['barBurn'][:26]}» · masked=«{cr_ui['maskedStored']}»")
-        check("۱۲ دقیقه" in cr_ui["chipUsed"] and "اعتبار محلی" in cr_ui["chipUsed"]
-              and "اعلام نشده" in cr_ui["chipUsed"]
-              and "اعتبار محلی برای این شماره ثبت نشده است" in cr_ui["chipFresh"]
-              and "هزینه و شرایط استفاده اعلام نشده" in cr_ui["chipEmpty"],
-              "R3-10 ث  چیپ اعتبار، سهمیهٔ محلی ثبت‌شده/ثبت‌نشده و متن خنثیِ شرایط را نشان می‌دهد",
-              f"شمارهٔ ثبت‌شده: «{cr_ui['chipUsed'][:44]}» · شمارهٔ تازه: «{cr_ui['chipFresh'][:44]}» · خالی: «{cr_ui['chipEmpty'][:34]}»")
-
-        # ---------- R3-11…R3-15: local credit-simulator behavior; public terms remain undisclosed ----------
+        # R3-13: the monthly plan cards come from PRICING and never claim "unlimited".
         cx = await pg.evaluate(r"""() => {
-            const out = {};
-            out.cfg = { expiry: CREDITS.expiryMonths, dispute: CREDITS.disputeWindowHours,
-                        low: CREDITS.lowBalanceMinutes, drop: CREDITS.workshopDropGraceSeconds,
-                        care: CREDITS.careMonthlyCredits };
-            // ۱) انقضای ۱۲ ماهه + برچسب شمسی
-            out.expiryLabel = creditJalaliLabel(creditExpiryAt(new Date('2026-10-06T10:00:00Z').getTime()));
-            out.expiryExpected = `${creditFa(14)} مهر ${creditFa(1406)}`;
-            out.nowLabel = creditJalaliLabel(new Date('2026-10-06T10:00:00Z').getTime());
-
-            localStorage.removeItem('poshtiban_credits');
-            localStorage.removeItem('poshtiban_last_phone');
-            localStorage.removeItem('poshtiban_tickets');
-            resetCreditDemo();
-            topUpCredits('p1');
-            out.walletExpiry = {
-              note: (document.getElementById('walletExpiryNote') || {}).textContent || '',
-              label: creditExpiryInfo().label, lots: creditState().lots.length,
-              // انتظارِ «امروز-مستقل»: همان برچسبی که از زمان واقعیِ آخرین شارژ درمی‌آید
-              expected: creditJalaliLabel(creditExpiryAt(new Date(creditState().lots[0].at).getTime()))
-            };
-            const stExp = creditState();
-            stExp.lots = [{ at: new Date(Date.now() - 400 * 24 * 3600 * 1000).toISOString(), credits: 60, left: 60, pack: 'qadimi' }];
-            stExp.balance = 60; creditSave(stExp);
-            out.swept = creditSweepExpired();
-            out.afterSweep = { balance: creditState().balance, note: (creditState().history[0] || {}).note || '' };
-
-            // Test number whose local allowance has been partly used.
-            const spend = (phone) => {
-              const st = creditState();
-              st.grants[phone] = st.grants[phone] || new Date().toISOString();
-              st.freeByPhone[phone] = 0; creditSave(st);
-            };
-            const jump = (mins) => { window.__creditNowOverride = creditSession.startedAt + mins * 60000; };
-            const remoteCode = (phone) => {
-              openRemoteModal();
-              document.getElementById('remoteNameInput').value = 'آزمون';
-              document.getElementById('remotePhoneInput').value = phone;
-              document.getElementById('remoteConsentCheck').checked = true;
-              __simRemoteSuccess(document.getElementById('remotePhoneInput').value);
-              const code = document.getElementById('remoteSuccessCode').textContent.trim();
-              return code;
-            };
-
-            // ۵) local pause simulation in the browser-only session counter
-            const A = '09000000000';
-            spend(A); chooseSessionCap(120);
-            const balSeed = creditState(); balSeed.balance = 300; creditSave(balSeed);
-            const codeA = remoteCode(A);
-            startSessionFromSuccess();
-            jump(10); tickChargeSession();
-            const beforeDrop = computeCharge(creditBillableMs(creditSession) / 60000, creditSession.freeLeft, creditSession.phone).minutes;
-            toggleWorkshopDrop();
-            jump(12); tickChargeSession();
-            const duringDrop = computeCharge(creditBillableMs(creditSession) / 60000, creditSession.freeLeft, creditSession.phone).minutes;
-            out.drop = { before: beforeDrop, during: duringDrop,
-                         phaseShort: document.getElementById('creditSessionPhase').textContent.trim(),
-                         btn: document.getElementById('creditSessionDropBtn').textContent.trim() };
-            jump(16); tickChargeSession();
-            out.drop.phaseLong = document.getElementById('creditSessionPhase').textContent.trim();
-            toggleWorkshopDrop();
-            out.drop.phaseBack = document.getElementById('creditSessionPhase').textContent.trim();
-            jump(21); tickChargeSession();
-            const sumDrop = stopChargeSession('user');
-
-            // ۴) اعلان کم‌موجودی
-            const stLow = creditState(); stLow.balance = 20; creditSave(stLow);
-            const codeB = remoteCode(A);
-            startSessionFromSuccess();
-            jump(4); tickChargeSession();
-            const alertEl = document.getElementById('creditSessionAlert');
-            out.low = { early: !alertEl.classList.contains('hidden'), earlyRemaining: document.getElementById('creditSessionAlertText').textContent.trim() };
-            jump(22); tickChargeSession();
-            out.low.late = !alertEl.classList.contains('hidden');
-            out.low.text = document.getElementById('creditSessionAlertText').textContent.trim();
-            const walletAction = alertEl.querySelector('button');
-            out.low.actionLabel = walletAction ? walletAction.textContent.trim() : '';
-            if (walletAction) walletAction.click();
-            out.low.walletOpened = !document.getElementById('walletModal').classList.contains('hidden');
-            if (out.low.walletOpened) closeWalletModal();
-            const sumLow = stopChargeSession('user');
-
-            // ۲) local simulator note-window behavior; not a published review term
-            openTrackingModalWithCode(sumDrop.code);
-            renderTrackDispute(sumDrop.code);
-            const dRow = document.getElementById('trackDisputeRow');
-            out.dispute = {
-              rowVisible: !dRow.classList.contains('hidden'),
-              status: document.getElementById('trackDisputeStatus').textContent.trim(),
-              btnVisible: !document.getElementById('trackDisputeBtn').classList.contains('hidden')
-            };
-            toggleDisputeForm();
-            document.getElementById('trackDisputeReason').value = 'مشکل حل نشد و دستگاه هنوز همان خطا را می‌دهد.';
-            const rec = submitCreditDispute();
-            out.dispute.record = rec && { code: rec.code, status: rec.status, reason: rec.reason };
-            out.dispute.statusAfter = document.getElementById('trackDisputeStatus').textContent.trim();
-            out.dispute.btnHiddenAfter = document.getElementById('trackDisputeBtn').classList.contains('hidden');
-            out.dispute.shortReasonRejected = (() => {
-              const st = creditState(); const before = st.disputes.length;
-              document.getElementById('trackDisputeReason').value = 'ا';
-              const r = submitCreditDispute();
-              return r === null && creditState().disputes.length === before;
-            })();
-            closeTrackingModal();
-            // پنجرهٔ گذشته
-            const stStale = creditState();
-            const idx = stStale.sessions.findIndex(x => x.code === sumDrop.code);
-            stStale.sessions[idx].endedAt = new Date(Date.now() - 50 * 3600 * 1000).toISOString();
-            stStale.disputes = []; creditSave(stStale);
-            out.dispute.staleWithinWindow = creditDisputeState(sumDrop.code).withinWindow;
-            renderTrackDispute(sumDrop.code);
-            out.dispute.staleStatus = document.getElementById('trackDisputeStatus').textContent.trim();
-            out.dispute.staleBtnHidden = document.getElementById('trackDisputeBtn').classList.contains('hidden');
-
-            // ۳) اعتبار ماهانهٔ طرح‌های Care
             const plans = document.getElementById('plans').innerText;
-            out.care = { undisclosed: [...document.querySelectorAll('#pricePlans .pp-plan .pp-price')].filter((el, i) =>
-                             el.textContent.includes(faNum(Math.round(PRICING.plans[i].credits * PRICING.creditToman * (100 - PRICING.planDiscount) / 100 / 1000) * 1000))).length,
-                         unlimited: /نامحدود/.test(plans),
-                         wallet: (document.getElementById('walletCareNote') || {}).textContent || '' };
-
-            delete window.__creditNowOverride;
-            return out;
+            return { undisclosed: [...document.querySelectorAll('#pricePlans .pp-plan .pp-price')].filter((el, i) =>
+                         el.textContent.includes(faNum(Math.round(PRICING.plans[i].credits * PRICING.creditToman * (100 - PRICING.planDiscount) / 100 / 1000) * 1000))).length,
+                     unlimited: /نامحدود/.test(plans) };
         }""")
-        check(cx["cfg"]["expiry"] == 12 and cx["cfg"]["dispute"] == 48 and cx["cfg"]["low"] == 5
-              and cx["cfg"]["drop"] == 180 and cx["cfg"]["care"] == [300, 900, 3000],
-              "R3-11 الف  قواعد شبیه‌ساز محلی حفظ‌اند؛ این آستانه‌ها به‌عنوان شرایط خدمتِ واقعی ارائه نمی‌شوند",
-              f"local expiry={cx['cfg']['expiry']} · note window={cx['cfg']['dispute']} · alert={cx['cfg']['low']} · pause={cx['cfg']['drop']} · units={cx['cfg']['care']}")
-        check(cx["expiryLabel"] == cx["expiryExpected"] and cx["nowLabel"] != cx["expiryLabel"]
-              and "اعلام نشده" in cx["walletExpiry"]["note"] and "۱۲ ماه" not in cx["walletExpiry"]["note"]
-              and cx["walletExpiry"]["label"] == cx["walletExpiry"]["expected"]
-              and cx["walletExpiry"]["lots"] == 1,
-              "R3-11 ب  محاسبهٔ تاریخ در دادهٔ محلی درست است و متن کیف پول شرایط مدت را اعلام‌نشده می‌گذارد",
-              f"تابع → «{cx['expiryLabel']}» · متن کیف=«{cx['walletExpiry']['note']}» · مقدار=«{cx['walletExpiry']['label']}»")
-        check(cx["swept"] == 60 and cx["afterSweep"]["balance"] == 0 and "انقضای اعتبار" in cx["afterSweep"]["note"],
-              "R3-11 پ  ماندهٔ منقضیِ شبیه‌ساز محلی پاک و در گردش مرورگر ثبت می‌شود",
-              f"سوخته={cx['swept']} اعتبار · مانده={cx['afterSweep']['balance']} · «{cx['afterSweep']['note'][:44]}…»")
-        check(cx["drop"]["before"] == 8 and cx["drop"]["during"] == 8
-              and "وقفهٔ محلی ثبت شده است" in cx["drop"]["phaseShort"]
-              and cx["drop"]["btn"] == "اتصال برگشت"
-              and "وقفهٔ محلی ثبت شده است" in cx["drop"]["phaseLong"]
-              and cx["drop"]["phaseBack"] == "محاسبهٔ محلی در حال اجراست",
-              "R3-15  وقفهٔ شبیه‌ساز محلی از شمارنده کنار گذاشته می‌شود؛ رابط ادعای اتصال/پاسخ کارشناس نمی‌کند",
-              f"قبل/داخل={cx['drop']['before']}/{cx['drop']['during']} · «{cx['drop']['phaseShort']}» · «{cx['drop']['phaseBack']}»")
-        check(cx["low"]["early"] is False and cx["low"]["late"] is True
-              and "اعتبار محلی رو به پایان است" in cx["low"]["text"]
-              and cx["low"]["actionLabel"] == "تغییر اعتبار" and cx["low"]["walletOpened"],
-              "R3-14  هشدار محلی فقط در آستانه ظاهر می‌شود و دکمهٔ آن کیف محلی را باز می‌کند",
-              f"زودتر: {cx['low']['early']} · در آستانه: {cx['low']['late']} · دکمه=«{cx['low']['actionLabel']}» · کیف={cx['low']['walletOpened']}")
-        check(cx["dispute"]["rowVisible"] and cx["dispute"]["btnVisible"]
-              and "اعلام نشده" in cx["dispute"]["status"]
-              and cx["dispute"]["record"] and cx["dispute"]["record"]["status"] == "open"
-              and "یادداشت محلی ذخیره شده است" in cx["dispute"]["statusAfter"]
-              and "بررسی بیرونی متصل نیست" in cx["dispute"]["statusAfter"]
-              and cx["dispute"]["btnHiddenAfter"] and cx["dispute"]["shortReasonRejected"],
-              "R3-12 الف  فرم یادداشت محلی، شرایط بررسی نامشخص، اعتبارسنجی شرح و ذخیرهٔ مرورگری را پوشش می‌دهد",
-              f"وضعیت=«{cx['dispute']['statusAfter'][:52]}» · شرح کوتاه رد شد={cx['dispute']['shortReasonRejected']}")
         # QA-4 (U-01): one constant drives every Toman figure; the calculator takes Persian digits and applies volume tiers.
         qa4 = await pg.evaluate("""() => {
             const out = {}, inp = document.getElementById('creditCalcInput'), res = document.getElementById('creditCalcOut');
@@ -1587,14 +1212,9 @@ async def main():
               and qa4["changed"] == ["۱۰٬۰۰۰", "۶۰۰٬۰۰۰ تومان", "۳۰۰٬۰۰۰"],
               "QA4-01  قیمت‌ها: هر اعتبار ۷٬۰۰۰ تومان در یک ثابت؛ ماشین‌حساب رقم فارسی را می‌خواند، تخفیف ۵٪/۱۰٪ و بازهٔ ۳۰ تا ۳۰۰۰ را اجرا می‌کند؛ عوض کردن ثابت همهٔ مبلغ‌ها را عوض می‌کند؛ خط هزینه در فرم ریموت",
               f"{qa4}")
-        check(cx["dispute"]["staleWithinWindow"] is False and "اعلام نشده" in cx["dispute"]["staleStatus"]
-              and cx["dispute"]["staleBtnHidden"],
-              "R3-12 ب  پنجرهٔ داخلیِ شبیه‌ساز پس از مهلت بسته می‌شود؛ رابط شرایط زمانی را اعلام‌نشده می‌گذارد",
-              f"پنجرهٔ داخلی باز={cx['dispute']['staleWithinWindow']} · «{cx['dispute']['staleStatus']}»")
-        check(cx["care"]["undisclosed"] == 3 and cx["care"]["unlimited"] is False
-              and "اعلام نشده" in cx["care"]["wallet"],
-              "R3-13  هر سه کارت طرح قیمت ماهانهٔ حساب‌شده از PRICING را دارند و ادعای «نامحدود» ندارند؛ کیف شبیه‌ساز اعلام‌نشده می‌ماند",
-              f"کارت‌های خنثی={cx['care']['undisclosed']} · «نامحدود»={cx['care']['unlimited']} · کیف=«{cx['care']['wallet'][:64]}»")
+        check(cx["undisclosed"] == 3 and cx["unlimited"] is False,
+              "R3-13  هر سه کارت طرح قیمت ماهانهٔ حساب‌شده از PRICING را دارند و ادعای «نامحدود» ندارند",
+              f"کارت‌های خنثی={cx['undisclosed']} · «نامحدود»={cx['unlimited']}")
 
         # ---------- R2-09 (R1): the header bar fits at every width ----------
         # > 900px: links, tracking, badge, theme switch, «درخواست ریموت». ≤ 900px: one row — logo, count, «ریموت», ☰.
@@ -2393,7 +2013,7 @@ async def main():
         }""")
         check(s1["plansShown"] and s1["plansLinksShown"] >= 1 and s1["walletShown"] == 0 and not s1["creditChip"]
               and s1["messengersShown"] == 0 and not s1["eitaa"],
-              "S1-01  قیمت‌ها و طرح‌ها دیده می‌شوند (QA-4)؛ کیف پول شبیه‌ساز و ردیف پیام‌رسان تا داشتن حساب‌های واقعی پنهان‌اند",
+              "S1-01  قیمت‌ها و طرح‌ها دیده می‌شوند (QA-4)؛ کیف پول شبیه‌ساز حذف شده است و ردیف پیام‌رسان تا داشتن حساب‌های واقعی پنهان است",
               f"plans={s1['plansShown']} links={s1['plansLinksShown']} wallet={s1['walletShown']} chip={s1['creditChip']} msg={s1['messengersShown']} eitaa={s1['eitaa']}")
         check(s1["tools"] == ["AnyDesk", "درسان‌دسک (DorsanDesk)", "نمی‌دانم؛ کارشناس راهنمایی‌ام کند"] and s1["remoteChips"] == 0,
               "S1-01  ابزار ریموت فقط AnyDesk و درسان‌دسک است (A-03)", f"tools={s1['tools']} chips={s1['remoteChips']}")
@@ -4777,8 +4397,8 @@ async def main():
     PKG = {"P1": {"F-01", "F-03", "F-04", "F-14", "LANG-01"},
            "POS": {"REMOTE-01", "REMOTE-04"},
            "R2": {"R2-01", "R2-02", "R2-03", "R2-04", "R2-06", "R2-07", "R2-08", "R2-09"},
-           "R3": {"R3-01", "R3-02", "R3-03", "R3-04", "R3-05", "R3-06", "R3-07", "R3-08", "R3-09", "R3-10",
-                  "R3-11", "R3-12", "R3-13", "R3-14", "R3-15"},
+           "R3": {"R3-01", "R3-02", "R3-03", "R3-04", "R3-05", "R3-06", "R3-09",
+                  "R3-13"},
            "P3": {"F-11", "F-12", "F-15", "F-16", "F-17"},
            "GUARD": {"F-02", "D-01", "D-02", "D-03", "D-04", "D-05", "D-08", "D-09", "D-10",
                    "S3-02", "S3-03", "S3-05", "S3-08", "S4-01", "S4-02", "S4-03", "S4-04", "S4-05", "S4-06", "S4-07"},

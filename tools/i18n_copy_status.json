@@ -20,7 +20,6 @@
     "header.login.join": "approved",
     "header.menu.panel": "approved",
     "header.menu.sign.out": "approved",
-    "header.wallet": "approved",
     "header.online.short": "approved",
     "header.remote.aria": "approved",
     "header.remote.long": "approved",
@@ -33,7 +32,6 @@
     "menu.plans": "approved",
     "menu.track": "approved",
     "menu.guide": "approved",
-    "menu.wallet": "approved",
     "menu.login.customer": "approved",
     "menu.login.tech": "approved",
     "menu.panel": "approved",
@@ -422,11 +420,6 @@
     "track.last4.aria": "approved",
     "track.last4.title": "approved",
     "track.submit": "approved",
-    "track.credits.label": "approved",
-    "track.dispute.label": "approved",
-    "track.dispute.reason.placeholder": "approved",
-    "track.dispute.reason.aria": "approved",
-    "track.dispute.submit": "approved",
     "track.result.request.label": "approved",
     "track.step.label1": "approved",
     "track.step.label2": "approved",
@@ -438,7 +431,6 @@
     "rform.eyebrow": "approved",
     "rform.title": "approved",
     "rform.lead": "approved",
-    "rform.credit.label": "approved",
     "rform.name.label": "approved",
     "rform.name.placeholder": "approved",
     "rform.phone.label": "approved",
@@ -482,34 +474,11 @@
     "rform.done.title": "approved",
     "rform.done.code.label": "approved",
     "rform.done.panel": "approved",
-    "rform.done.credit.label": "approved",
-    "rform.done.cap.label": "approved",
-    "rform.done.counter.note": "approved",
-    "rform.done.start": "approved",
     "rform.done.close": "approved",
     "rform.done.track": "approved",
     "phonecode.title": "approved",
     "phonecode.submit": "approved",
     "phonecode.edit": "approved",
-    "session.title": "approved",
-    "session.status.label": "approved",
-    "session.alert.change": "approved",
-    "session.end": "approved",
-    "wallet.close.aria": "approved",
-    "wallet.eyebrow": "approved",
-    "wallet.title": "approved",
-    "wallet.lead.text": "approved",
-    "wallet.lead.title": "approved",
-    "wallet.balance.label": "approved",
-    "wallet.balance.unit": "approved",
-    "wallet.free.label": "approved",
-    "wallet.expiry.label": "approved",
-    "wallet.saved.label": "approved",
-    "wallet.note": "approved",
-    "wallet.topup.label": "approved",
-    "wallet.history.label": "approved",
-    "wallet.close": "approved",
-    "wallet.reset": "approved",
     "legal.close.aria": "approved",
     "legal.title": "approved",
     "legal.tabs.aria": "approved",
@@ -587,62 +556,6 @@
     "ai.urgency.ram": "approved",
     "ai.urgency.thermal": "approved",
     "checklist.progress": "approved",
-    "credit.pack.1": "approved",
-    "credit.pack.hint": "approved",
-    "credit.pack.span": "approved",
-    "credit.pack.2": "approved",
-    "credit.pack.3": "approved",
-    "credit.nophone": "approved",
-    "credit.log.expiry": "approved",
-    "credit.lot.previous": "approved",
-    "credit.log.welcome": "approved",
-    "credit.nocode": "approved",
-    "credit.toast.started": "approved",
-    "credit.phase.grace": "approved",
-    "credit.phase.paused": "approved",
-    "credit.phase.drop": "approved",
-    "credit.phase.running": "approved",
-    "credit.btn.resume": "approved",
-    "credit.btn.pause": "approved",
-    "credit.btn.reconnected": "approved",
-    "credit.btn.drop": "approved",
-    "credit.session.free": "approved",
-    "credit.session.burn": "approved",
-    "credit.alert.low": "approved",
-    "credit.toast.low": "approved",
-    "credit.toast.cap": "approved",
-    "credit.toast.out": "approved",
-    "credit.log.cap": "approved",
-    "credit.log.drop": "approved",
-    "credit.ticket.text": "approved",
-    "credit.toast.resumed": "approved",
-    "credit.toast.paused": "approved",
-    "credit.toast.dropended": "approved",
-    "credit.toast.dropstarted": "approved",
-    "credit.dispute.short": "approved",
-    "credit.dispute.nosession": "approved",
-    "credit.dispute.exists": "approved",
-    "credit.dispute.window": "approved",
-    "credit.log.dispute": "approved",
-    "credit.toast.dispute": "approved",
-    "credit.dispute.saved": "approved",
-    "credit.dispute.terms": "approved",
-    "credit.dispute.btn": "approved",
-    "credit.log.topup": "approved",
-    "credit.toast.topup": "approved",
-    "credit.toast.reset": "approved",
-    "credit.terms.none": "approved",
-    "credit.phone.unknown": "approved",
-    "credit.phone.left": "approved",
-    "credit.phone.none": "approved",
-    "credit.expiry.none": "approved",
-    "credit.care.none": "approved",
-    "credit.minutes.local": "approved",
-    "credit.minutes.none": "approved",
-    "credit.demo.note": "approved",
-    "credit.gateway.none": "approved",
-    "credit.session.active": "approved",
-    "credit.phone.summary": "approved",
     "chat.think.1": "approved",
     "chat.think.2": "approved",
     "chat.think.3": "approved",
@@ -823,11 +736,6 @@
     "ai.ocr.r.text.none": "approved",
     "ai.ocr.r.notes": "approved",
     "ai.ocr.r.limit": "approved",
-    "credit.expiry.date": "approved",
-    "credit.log.session": "approved",
-    "credit.wallet.empty": "approved",
-    "credit.pack.nopay": "approved",
-    "credit.history.empty": "approved",
     "credit.cap.chip": "approved",
     "theme.label": "approved",
     "phonecode.wrong": "approved",
@@ -2198,6 +2106,588 @@
       "to": null,
       "status": "approved",
       "note": "Hero P8 2026-12-03: numbered badge «۲» (hero.self.num) removed with the result-box redesign the owner picked (variant «چک‌لیست», 2026-12-03); removal approved 12:57."
+    },
+    "s15.removed.1": {
+      "from": "اعتبار و کیف پول",
+      "to": null,
+      "status": "approved",
+      "note": "S-15 2026-12-04: hidden credit-wallet / local session-meter prototype deleted from the public site (owner-approved); text removed with its element or script."
+    },
+    "s15.removed.2": {
+      "from": "اعتبار",
+      "to": null,
+      "status": "approved",
+      "note": "S-15 2026-12-04: hidden credit-wallet / local session-meter prototype deleted from the public site (owner-approved); text removed with its element or script."
+    },
+    "s15.removed.3": {
+      "from": "بستن",
+      "to": null,
+      "status": "approved",
+      "note": "S-15 2026-12-04: hidden credit-wallet / local session-meter prototype deleted from the public site (owner-approved); text removed with its element or script."
+    },
+    "s15.removed.4": {
+      "from": "محاسبهٔ اعتبار محلی:",
+      "to": null,
+      "status": "approved",
+      "note": "S-15 2026-12-04: hidden credit-wallet / local session-meter prototype deleted from the public site (owner-approved); text removed with its element or script."
+    },
+    "s15.removed.5": {
+      "from": "اعتراض به مصرف این جلسه:",
+      "to": null,
+      "status": "approved",
+      "note": "S-15 2026-12-04: hidden credit-wallet / local session-meter prototype deleted from the public site (owner-approved); text removed with its element or script."
+    },
+    "s15.removed.6": {
+      "from": "در یک جمله بنویسید چه چیزی حل نشد…",
+      "to": null,
+      "status": "approved",
+      "note": "S-15 2026-12-04: hidden credit-wallet / local session-meter prototype deleted from the public site (owner-approved); text removed with its element or script."
+    },
+    "s15.removed.7": {
+      "from": "شرح اعتراض به مصرف جلسه",
+      "to": null,
+      "status": "approved",
+      "note": "S-15 2026-12-04: hidden credit-wallet / local session-meter prototype deleted from the public site (owner-approved); text removed with its element or script."
+    },
+    "s15.removed.8": {
+      "from": "ثبت اعتراض",
+      "to": null,
+      "status": "approved",
+      "note": "S-15 2026-12-04: hidden credit-wallet / local session-meter prototype deleted from the public site (owner-approved); text removed with its element or script."
+    },
+    "s15.removed.9": {
+      "from": "اعتبار محلی:",
+      "to": null,
+      "status": "approved",
+      "note": "S-15 2026-12-04: hidden credit-wallet / local session-meter prototype deleted from the public site (owner-approved); text removed with its element or script."
+    },
+    "s15.removed.10": {
+      "from": "۰",
+      "to": null,
+      "status": "approved",
+      "note": "S-15 2026-12-04: hidden credit-wallet / local session-meter prototype deleted from the public site (owner-approved); text removed with its element or script."
+    },
+    "s15.removed.11": {
+      "from": "هزینه و شرایط استفاده اعلام نشده است",
+      "to": null,
+      "status": "approved",
+      "note": "S-15 2026-12-04: hidden credit-wallet / local session-meter prototype deleted from the public site (owner-approved); text removed with its element or script."
+    },
+    "s15.removed.12": {
+      "from": "سقف محلی این شمارنده:",
+      "to": null,
+      "status": "approved",
+      "note": "S-15 2026-12-04: hidden credit-wallet / local session-meter prototype deleted from the public site (owner-approved); text removed with its element or script."
+    },
+    "s15.removed.13": {
+      "from": "این شمارنده در همین مرورگر اجرا می‌شود؛ اتصال واقعی یا پرداخت از آن انجام نمی‌شود.",
+      "to": null,
+      "status": "approved",
+      "note": "S-15 2026-12-04: hidden credit-wallet / local session-meter prototype deleted from the public site (owner-approved); text removed with its element or script."
+    },
+    "s15.removed.14": {
+      "from": "شروع شمارندهٔ محلی",
+      "to": null,
+      "status": "approved",
+      "note": "S-15 2026-12-04: hidden credit-wallet / local session-meter prototype deleted from the public site (owner-approved); text removed with its element or script."
+    },
+    "s15.removed.15": {
+      "from": "شمارندهٔ محلی",
+      "to": null,
+      "status": "approved",
+      "note": "S-15 2026-12-04: hidden credit-wallet / local session-meter prototype deleted from the public site (owner-approved); text removed with its element or script."
+    },
+    "s15.removed.16": {
+      "from": "۰۰:۰۰",
+      "to": null,
+      "status": "approved",
+      "note": "S-15 2026-12-04: hidden credit-wallet / local session-meter prototype deleted from the public site (owner-approved); text removed with its element or script."
+    },
+    "s15.removed.17": {
+      "from": "نمایش وضعیت محلی",
+      "to": null,
+      "status": "approved",
+      "note": "S-15 2026-12-04: hidden credit-wallet / local session-meter prototype deleted from the public site (owner-approved); text removed with its element or script."
+    },
+    "s15.removed.18": {
+      "from": "مهلت شمارندهٔ محلی آماده است",
+      "to": null,
+      "status": "approved",
+      "note": "S-15 2026-12-04: hidden credit-wallet / local session-meter prototype deleted from the public site (owner-approved); text removed with its element or script."
+    },
+    "s15.removed.19": {
+      "from": "اعتبار محلی: — دقیقه",
+      "to": null,
+      "status": "approved",
+      "note": "S-15 2026-12-04: hidden credit-wallet / local session-meter prototype deleted from the public site (owner-approved); text removed with its element or script."
+    },
+    "s15.removed.20": {
+      "from": "۰ / سقف ۱۲۰ اعتبار",
+      "to": null,
+      "status": "approved",
+      "note": "S-15 2026-12-04: hidden credit-wallet / local session-meter prototype deleted from the public site (owner-approved); text removed with its element or script."
+    },
+    "s15.removed.21": {
+      "from": "اعتبار محلی رو به پایان است",
+      "to": null,
+      "status": "approved",
+      "note": "S-15 2026-12-04: hidden credit-wallet / local session-meter prototype deleted from the public site (owner-approved); text removed with its element or script."
+    },
+    "s15.removed.22": {
+      "from": "تغییر اعتبار",
+      "to": null,
+      "status": "approved",
+      "note": "S-15 2026-12-04: hidden credit-wallet / local session-meter prototype deleted from the public site (owner-approved); text removed with its element or script."
+    },
+    "s15.removed.23": {
+      "from": "وقفهٔ محلی",
+      "to": null,
+      "status": "approved",
+      "note": "S-15 2026-12-04: hidden credit-wallet / local session-meter prototype deleted from the public site (owner-approved); text removed with its element or script."
+    },
+    "s15.removed.24": {
+      "from": "توقف موقت",
+      "to": null,
+      "status": "approved",
+      "note": "S-15 2026-12-04: hidden credit-wallet / local session-meter prototype deleted from the public site (owner-approved); text removed with its element or script."
+    },
+    "s15.removed.25": {
+      "from": "پایان جلسه",
+      "to": null,
+      "status": "approved",
+      "note": "S-15 2026-12-04: hidden credit-wallet / local session-meter prototype deleted from the public site (owner-approved); text removed with its element or script."
+    },
+    "s15.removed.26": {
+      "from": "میز کاربری",
+      "to": null,
+      "status": "approved",
+      "note": "S-15 2026-12-04: hidden credit-wallet / local session-meter prototype deleted from the public site (owner-approved); text removed with its element or script."
+    },
+    "s15.removed.27": {
+      "from": "اعتبار محلی",
+      "to": null,
+      "status": "approved",
+      "note": "S-15 2026-12-04: hidden credit-wallet / local session-meter prototype deleted from the public site (owner-approved); text removed with its element or script."
+    },
+    "s15.removed.28": {
+      "from": "— طبق منطق محلی همین صفحه، برای هر شماره یک سهمیهٔ آغازین در نظر گرفته شده و پس از آن واحدهای محلی محاسبه می‌شوند. این صفحه پرداخت یا خدمت بیرونی انجام نمی‌دهد.",
+      "to": null,
+      "status": "approved",
+      "note": "S-15 2026-12-04: hidden credit-wallet / local session-meter prototype deleted from the public site (owner-approved); text removed with its element or script."
+    },
+    "s15.removed.29": {
+      "from": "اعتبار فعلی",
+      "to": null,
+      "status": "approved",
+      "note": "S-15 2026-12-04: hidden credit-wallet / local session-meter prototype deleted from the public site (owner-approved); text removed with its element or script."
+    },
+    "s15.removed.30": {
+      "from": "مدت استفادهٔ این شماره",
+      "to": null,
+      "status": "approved",
+      "note": "S-15 2026-12-04: hidden credit-wallet / local session-meter prototype deleted from the public site (owner-approved); text removed with its element or script."
+    },
+    "s15.removed.31": {
+      "from": "اعلام نشده",
+      "to": null,
+      "status": "approved",
+      "note": "S-15 2026-12-04: hidden credit-wallet / local session-meter prototype deleted from the public site (owner-approved); text removed with its element or script."
+    },
+    "s15.removed.32": {
+      "from": "مهلت اعتبار:",
+      "to": null,
+      "status": "approved",
+      "note": "S-15 2026-12-04: hidden credit-wallet / local session-meter prototype deleted from the public site (owner-approved); text removed with its element or script."
+    },
+    "s15.removed.33": {
+      "from": "شماره‌های ذخیره‌شدهٔ محلی",
+      "to": null,
+      "status": "approved",
+      "note": "S-15 2026-12-04: hidden credit-wallet / local session-meter prototype deleted from the public site (owner-approved); text removed with its element or script."
+    },
+    "s15.removed.34": {
+      "from": "اطلاعات اعتبار در همین مرورگر ذخیره می‌شود. هزینه، شرایط استفاده و هرگونه تأیید شماره از طریق پیامک اعلام یا انجام نمی‌شود.",
+      "to": null,
+      "status": "approved",
+      "note": "S-15 2026-12-04: hidden credit-wallet / local session-meter prototype deleted from the public site (owner-approved); text removed with its element or script."
+    },
+    "s15.removed.35": {
+      "from": "شارژ اعتبار",
+      "to": null,
+      "status": "approved",
+      "note": "S-15 2026-12-04: hidden credit-wallet / local session-meter prototype deleted from the public site (owner-approved); text removed with its element or script."
+    },
+    "s15.removed.36": {
+      "from": "گردش اعتبار",
+      "to": null,
+      "status": "approved",
+      "note": "S-15 2026-12-04: hidden credit-wallet / local session-meter prototype deleted from the public site (owner-approved); text removed with its element or script."
+    },
+    "s15.removed.37": {
+      "from": "بازنشانی (نمایشی)",
+      "to": null,
+      "status": "approved",
+      "note": "S-15 2026-12-04: hidden credit-wallet / local session-meter prototype deleted from the public site (owner-approved); text removed with its element or script."
+    },
+    "s15.removed.38": {
+      "from": "واحد محلی",
+      "to": null,
+      "status": "approved",
+      "note": "S-15 2026-12-04: hidden credit-wallet / local session-meter prototype deleted from the public site (owner-approved); text removed with its element or script."
+    },
+    "s15.removed.39": {
+      "from": "اعتبار محلی: ${…} دقیقه؛ شرایط استفاده اعلام نشده.",
+      "to": null,
+      "status": "approved",
+      "note": "S-15 2026-12-04: hidden credit-wallet / local session-meter prototype deleted from the public site (owner-approved); text removed with its element or script."
+    },
+    "s15.removed.40": {
+      "from": "اعتبار محلی کافی نیست؛ شمارنده متوقف شد.",
+      "to": null,
+      "status": "approved",
+      "note": "S-15 2026-12-04: hidden credit-wallet / local session-meter prototype deleted from the public site (owner-approved); text removed with its element or script."
+    },
+    "s15.removed.41": {
+      "from": "شمارندهٔ محلی ادامه یافت.",
+      "to": null,
+      "status": "approved",
+      "note": "S-15 2026-12-04: hidden credit-wallet / local session-meter prototype deleted from the public site (owner-approved); text removed with its element or script."
+    },
+    "s15.removed.42": {
+      "from": "${…} دقیقهٔ محلی",
+      "to": null,
+      "status": "approved",
+      "note": "S-15 2026-12-04: hidden credit-wallet / local session-meter prototype deleted from the public site (owner-approved); text removed with its element or script."
+    },
+    "s15.removed.43": {
+      "from": "وقفهٔ محلی ثبت شد؛ اتصال راه دور برقرار نیست.",
+      "to": null,
+      "status": "approved",
+      "note": "S-15 2026-12-04: hidden credit-wallet / local session-meter prototype deleted from the public site (owner-approved); text removed with its element or script."
+    },
+    "s15.removed.44": {
+      "from": " · قطعی ${…} دقیقه (بدون محاسبه)",
+      "to": null,
+      "status": "approved",
+      "note": "S-15 2026-12-04: hidden credit-wallet / local session-meter prototype deleted from the public site (owner-approved); text removed with its element or script."
+    },
+    "s15.removed.45": {
+      "from": "توقف موقت",
+      "to": null,
+      "status": "approved",
+      "note": "S-15 2026-12-04: hidden credit-wallet / local session-meter prototype deleted from the public site (owner-approved); text removed with its element or script."
+    },
+    "s15.removed.46": {
+      "from": "مقدار محلی ۲",
+      "to": null,
+      "status": "approved",
+      "note": "S-15 2026-12-04: hidden credit-wallet / local session-meter prototype deleted from the public site (owner-approved); text removed with its element or script."
+    },
+    "s15.removed.47": {
+      "from": "اعتبار محلی این شماره باقی نمانده است.",
+      "to": null,
+      "status": "approved",
+      "note": "S-15 2026-12-04: hidden credit-wallet / local session-meter prototype deleted from the public site (owner-approved); text removed with its element or script."
+    },
+    "s15.removed.48": {
+      "from": "هزینه و شرایط استفاده اعلام نشده است",
+      "to": null,
+      "status": "approved",
+      "note": "S-15 2026-12-04: hidden credit-wallet / local session-meter prototype deleted from the public site (owner-approved); text removed with its element or script."
+    },
+    "s15.removed.49": {
+      "from": "وقفهٔ محلی ثبت شده است",
+      "to": null,
+      "status": "approved",
+      "note": "S-15 2026-12-04: hidden credit-wallet / local session-meter prototype deleted from the public site (owner-approved); text removed with its element or script."
+    },
+    "s15.removed.50": {
+      "from": "وقفهٔ محلی پایان یافت؛ شمارنده ادامه دارد.",
+      "to": null,
+      "status": "approved",
+      "note": "S-15 2026-12-04: hidden credit-wallet / local session-meter prototype deleted from the public site (owner-approved); text removed with its element or script."
+    },
+    "s15.removed.51": {
+      "from": "اعتبار محلی برای این شماره ثبت نشده است؛ هزینه و شرایط اعلام نشده.",
+      "to": null,
+      "status": "approved",
+      "note": "S-15 2026-12-04: hidden credit-wallet / local session-meter prototype deleted from the public site (owner-approved); text removed with its element or script."
+    },
+    "s15.removed.52": {
+      "from": "اعتبار محلی: ${…} دقیقه",
+      "to": null,
+      "status": "approved",
+      "note": "S-15 2026-12-04: hidden credit-wallet / local session-meter prototype deleted from the public site (owner-approved); text removed with its element or script."
+    },
+    "s15.removed.53": {
+      "from": "اعتراض این جلسه قبلاً ثبت شده است.",
+      "to": null,
+      "status": "approved",
+      "note": "S-15 2026-12-04: hidden credit-wallet / local session-meter prototype deleted from the public site (owner-approved); text removed with its element or script."
+    },
+    "s15.removed.54": {
+      "from": "<span class=\"text-brand-gray\">هنوز گردشی ثبت نشده است.</span>",
+      "to": null,
+      "status": "approved",
+      "note": "S-15 2026-12-04: hidden credit-wallet / local session-meter prototype deleted from the public site (owner-approved); text removed with its element or script."
+    },
+    "s15.removed.55": {
+      "from": "شرایط زمانی ثبت اعتراض اعلام نشده است.",
+      "to": null,
+      "status": "approved",
+      "note": "S-15 2026-12-04: hidden credit-wallet / local session-meter prototype deleted from the public site (owner-approved); text removed with its element or script."
+    },
+    "s15.removed.56": {
+      "from": "مقدار محلی اعتبار به‌روز شد: ${…}",
+      "to": null,
+      "status": "approved",
+      "note": "S-15 2026-12-04: hidden credit-wallet / local session-meter prototype deleted from the public site (owner-approved); text removed with its element or script."
+    },
+    "s15.removed.57": {
+      "from": "اعتبار محلی برای ${…}: ${…} دقیقه",
+      "to": null,
+      "status": "approved",
+      "note": "S-15 2026-12-04: hidden credit-wallet / local session-meter prototype deleted from the public site (owner-approved); text removed with its element or script."
+    },
+    "s15.removed.58": {
+      "from": " · سقف ${…}",
+      "to": null,
+      "status": "approved",
+      "note": "S-15 2026-12-04: hidden credit-wallet / local session-meter prototype deleted from the public site (owner-approved); text removed with its element or script."
+    },
+    "s15.removed.59": {
+      "from": "کیف پول نمایشی بازنشانی شد.",
+      "to": null,
+      "status": "approved",
+      "note": "S-15 2026-12-04: hidden credit-wallet / local session-meter prototype deleted from the public site (owner-approved); text removed with its element or script."
+    },
+    "s15.removed.60": {
+      "from": "مدت اعتبار و شرایط استفاده اعلام نشده است.",
+      "to": null,
+      "status": "approved",
+      "note": "S-15 2026-12-04: hidden credit-wallet / local session-meter prototype deleted from the public site (owner-approved); text removed with its element or script."
+    },
+    "s15.removed.61": {
+      "from": "انقضای اعتبار: ${…} اعتبار پس از ${…} ماه سوخت شد",
+      "to": null,
+      "status": "approved",
+      "note": "S-15 2026-12-04: hidden credit-wallet / local session-meter prototype deleted from the public site (owner-approved); text removed with its element or script."
+    },
+    "s15.removed.62": {
+      "from": "یادداشت محلی ذخیره شد؛ بررسی یا تغییر اعتبار بیرونی انجام نمی‌شود.",
+      "to": null,
+      "status": "approved",
+      "note": "S-15 2026-12-04: hidden credit-wallet / local session-meter prototype deleted from the public site (owner-approved); text removed with its element or script."
+    },
+    "s15.removed.63": {
+      "from": "درگاه پرداخت به این صفحه متصل نیست.",
+      "to": null,
+      "status": "approved",
+      "note": "S-15 2026-12-04: hidden credit-wallet / local session-meter prototype deleted from the public site (owner-approved); text removed with its element or script."
+    },
+    "s15.removed.64": {
+      "from": "محاسبهٔ محلی در حال اجراست",
+      "to": null,
+      "status": "approved",
+      "note": "S-15 2026-12-04: hidden credit-wallet / local session-meter prototype deleted from the public site (owner-approved); text removed with its element or script."
+    },
+    "s15.removed.65": {
+      "from": "شارژ پیشین",
+      "to": null,
+      "status": "approved",
+      "note": "S-15 2026-12-04: hidden credit-wallet / local session-meter prototype deleted from the public site (owner-approved); text removed with its element or script."
+    },
+    "s15.removed.66": {
+      "from": "اعتبار محلی رو به پایان است؛ هزینه و شرایط استفاده اعلام نشده است.",
+      "to": null,
+      "status": "approved",
+      "note": "S-15 2026-12-04: hidden credit-wallet / local session-meter prototype deleted from the public site (owner-approved); text removed with its element or script."
+    },
+    "s15.removed.67": {
+      "from": "\n          <button type=\"button\" data-onclick=\"topUpCredits('${…}')\" class=\"text-right p-3 rounded-2xl border border-black/[0.08] dark:border-white/[0.08] hover:border-brand-blue transition\">\n            <b class=\"block text-sm font-black text-brand-blue\">${…}</b>\n            <span class=\"block text-[10px] text-brand-gray\">${…} — ${…}</span>\n            <span class=\"block text-[10px] font-bold text-brand-dark dark:text-white mt-1\">${…}</span>\n            <span class=\"block text-[10px] text-brand-gray\">قیمت یا پرداختی از این صفحه انجام نمی‌شود</span>\n          </button>",
+      "to": null,
+      "status": "approved",
+      "note": "S-15 2026-12-04: hidden credit-wallet / local session-meter prototype deleted from the public site (owner-approved); text removed with its element or script."
+    },
+    "s15.removed.68": {
+      "from": "مقدار محلی ۱",
+      "to": null,
+      "status": "approved",
+      "note": "S-15 2026-12-04: hidden credit-wallet / local session-meter prototype deleted from the public site (owner-approved); text removed with its element or script."
+    },
+    "s15.removed.69": {
+      "from": "اعلام نشده",
+      "to": null,
+      "status": "approved",
+      "note": "S-15 2026-12-04: hidden credit-wallet / local session-meter prototype deleted from the public site (owner-approved); text removed with its element or script."
+    },
+    "s15.removed.70": {
+      "from": "ثبت یادداشت محلی",
+      "to": null,
+      "status": "approved",
+      "note": "S-15 2026-12-04: hidden credit-wallet / local session-meter prototype deleted from the public site (owner-approved); text removed with its element or script."
+    },
+    "s15.removed.71": {
+      "from": "${…} · شمارندهٔ محلی: ${…} دقیقه · ${…} واحد محلی",
+      "to": null,
+      "status": "approved",
+      "note": "S-15 2026-12-04: hidden credit-wallet / local session-meter prototype deleted from the public site (owner-approved); text removed with its element or script."
+    },
+    "s15.removed.72": {
+      "from": "بدون کد",
+      "to": null,
+      "status": "approved",
+      "note": "S-15 2026-12-04: hidden credit-wallet / local session-meter prototype deleted from the public site (owner-approved); text removed with its element or script."
+    },
+    "s15.removed.73": {
+      "from": "اعتبار محلی رو به پایان است",
+      "to": null,
+      "status": "approved",
+      "note": "S-15 2026-12-04: hidden credit-wallet / local session-meter prototype deleted from the public site (owner-approved); text removed with its element or script."
+    },
+    "s15.removed.74": {
+      "from": "مقادیر این بخش فقط در همین مرورگر ذخیره می‌شوند؛ درگاه پرداخت یا خدمت پشتیبانی متصل نیست.",
+      "to": null,
+      "status": "approved",
+      "note": "S-15 2026-12-04: hidden credit-wallet / local session-meter prototype deleted from the public site (owner-approved); text removed with its element or script."
+    },
+    "s15.removed.75": {
+      "from": "لطفاً در یک جمله بنویسید چه چیزی حل نشد.",
+      "to": null,
+      "status": "approved",
+      "note": "S-15 2026-12-04: hidden credit-wallet / local session-meter prototype deleted from the public site (owner-approved); text removed with its element or script."
+    },
+    "s15.removed.76": {
+      "from": "شمارندهٔ محلی آغاز شد؛ اتصال واقعی یا پرداخت انجام نمی‌شود.",
+      "to": null,
+      "status": "approved",
+      "note": "S-15 2026-12-04: hidden credit-wallet / local session-meter prototype deleted from the public site (owner-approved); text removed with its element or script."
+    },
+    "s15.removed.77": {
+      "from": "شمارندهٔ محلی آماده است",
+      "to": null,
+      "status": "approved",
+      "note": "S-15 2026-12-04: hidden credit-wallet / local session-meter prototype deleted from the public site (owner-approved); text removed with its element or script."
+    },
+    "s15.removed.78": {
+      "from": "مقدار محلی باقی نمانده است",
+      "to": null,
+      "status": "approved",
+      "note": "S-15 2026-12-04: hidden credit-wallet / local session-meter prototype deleted from the public site (owner-approved); text removed with its element or script."
+    },
+    "s15.removed.79": {
+      "from": "سقف شمارندهٔ محلی تکمیل شد.",
+      "to": null,
+      "status": "approved",
+      "note": "S-15 2026-12-04: hidden credit-wallet / local session-meter prototype deleted from the public site (owner-approved); text removed with its element or script."
+    },
+    "s15.removed.80": {
+      "from": "شمارنده متوقف است",
+      "to": null,
+      "status": "approved",
+      "note": "S-15 2026-12-04: hidden credit-wallet / local session-meter prototype deleted from the public site (owner-approved); text removed with its element or script."
+    },
+    "s15.removed.81": {
+      "from": "وقفهٔ محلی",
+      "to": null,
+      "status": "approved",
+      "note": "S-15 2026-12-04: hidden credit-wallet / local session-meter prototype deleted from the public site (owner-approved); text removed with its element or script."
+    },
+    "s15.removed.82": {
+      "from": "مقدار محلی ۳",
+      "to": null,
+      "status": "approved",
+      "note": "S-15 2026-12-04: hidden credit-wallet / local session-meter prototype deleted from the public site (owner-approved); text removed with its element or script."
+    },
+    "s15.removed.83": {
+      "from": "بدون شماره",
+      "to": null,
+      "status": "approved",
+      "note": "S-15 2026-12-04: hidden credit-wallet / local session-meter prototype deleted from the public site (owner-approved); text removed with its element or script."
+    },
+    "s15.removed.84": {
+      "from": "شرایط و روش بررسی اعتراض اعلام نشده است.",
+      "to": null,
+      "status": "approved",
+      "note": "S-15 2026-12-04: hidden credit-wallet / local session-meter prototype deleted from the public site (owner-approved); text removed with its element or script."
+    },
+    "s15.removed.85": {
+      "from": "یادداشت محلی ذخیره شده است؛ بررسی بیرونی متصل نیست.",
+      "to": null,
+      "status": "approved",
+      "note": "S-15 2026-12-04: hidden credit-wallet / local session-meter prototype deleted from the public site (owner-approved); text removed with its element or script."
+    },
+    "s15.removed.86": {
+      "from": "<span class=\"text-brand-gray\">اعتبار فقط در همین مرورگر ذخیره می‌شود؛ هزینه و شرایط استفاده اعلام نشده است.</span>",
+      "to": null,
+      "status": "approved",
+      "note": "S-15 2026-12-04: hidden credit-wallet / local session-meter prototype deleted from the public site (owner-approved); text removed with its element or script."
+    },
+    "s15.removed.87": {
+      "from": "ادامهٔ جلسه",
+      "to": null,
+      "status": "approved",
+      "note": "S-15 2026-12-04: hidden credit-wallet / local session-meter prototype deleted from the public site (owner-approved); text removed with its element or script."
+    },
+    "s15.removed.88": {
+      "from": "جلسهٔ ${…} (${…}): ${…} دقیقه محاسبه — ${…} دقیقه از سهمیهٔ محلی${…}${…}",
+      "to": null,
+      "status": "approved",
+      "note": "S-15 2026-12-04: hidden credit-wallet / local session-meter prototype deleted from the public site (owner-approved); text removed with its element or script."
+    },
+    "s15.removed.89": {
+      "from": "شمارندهٔ محلی متوقف شد.",
+      "to": null,
+      "status": "approved",
+      "note": "S-15 2026-12-04: hidden credit-wallet / local session-meter prototype deleted from the public site (owner-approved); text removed with its element or script."
+    },
+    "s15.removed.90": {
+      "from": "سهمیهٔ محلی اولیه برای شمارهٔ ${…} ثبت شد",
+      "to": null,
+      "status": "approved",
+      "note": "S-15 2026-12-04: hidden credit-wallet / local session-meter prototype deleted from the public site (owner-approved); text removed with its element or script."
+    },
+    "s15.removed.91": {
+      "from": "میزان اعتبار و شرایط خدمات دوره‌ای اعلام نشده است.",
+      "to": null,
+      "status": "approved",
+      "note": "S-15 2026-12-04: hidden credit-wallet / local session-meter prototype deleted from the public site (owner-approved); text removed with its element or script."
+    },
+    "s15.removed.92": {
+      "from": "${…} / سقف ${…} واحد محلی",
+      "to": null,
+      "status": "approved",
+      "note": "S-15 2026-12-04: hidden credit-wallet / local session-meter prototype deleted from the public site (owner-approved); text removed with its element or script."
+    },
+    "s15.removed.93": {
+      "from": "تغییر محلی اعتبار · ${…}",
+      "to": null,
+      "status": "approved",
+      "note": "S-15 2026-12-04: hidden credit-wallet / local session-meter prototype deleted from the public site (owner-approved); text removed with its element or script."
+    },
+    "s15.removed.94": {
+      "from": "یادداشت محلی برای جلسهٔ ${…}؛ شرایط بررسی اعلام نشده است.",
+      "to": null,
+      "status": "approved",
+      "note": "S-15 2026-12-04: hidden credit-wallet / local session-meter prototype deleted from the public site (owner-approved); text removed with its element or script."
+    },
+    "s15.removed.95": {
+      "from": "برای این کد جلسهٔ محاسبه‌شده‌ای ثبت نشده است.",
+      "to": null,
+      "status": "approved",
+      "note": "S-15 2026-12-04: hidden credit-wallet / local session-meter prototype deleted from the public site (owner-approved); text removed with its element or script."
+    },
+    "s15.removed.96": {
+      "from": "شمارندهٔ محلی فعال است — ${…} دقیقه اعتبار محلی",
+      "to": null,
+      "status": "approved",
+      "note": "S-15 2026-12-04: hidden credit-wallet / local session-meter prototype deleted from the public site (owner-approved); text removed with its element or script."
+    },
+    "s15.removed.97": {
+      "from": "اتصال برگشت",
+      "to": null,
+      "status": "approved",
+      "note": "S-15 2026-12-04: hidden credit-wallet / local session-meter prototype deleted from the public site (owner-approved); text removed with its element or script."
     }
   }
 }

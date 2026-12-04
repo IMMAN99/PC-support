@@ -135,4 +135,4 @@ Each run uses **3 of the 10 codes per address per hour** (technician, website po
 - For one customer sign-in to cover the website **and** the portal, both must be served from one site (one domain) with the API. Locally this works because browsers share cookies between ports on `127.0.0.1`; online it needs the same domain (or a parent domain) for the website, the portal and `/api` ([`future-hosting.md`](future-hosting.md) §3).
 - A technician who opens `/customer` is sent to their usual home: `/technician` once approved, `/apply` before that.
 - Part T: a national ID **number** is never stored (only the document image); the name and documents change only through a change request; leave times are Tehran time (fixed +03:30).
-- The wallet/credits simulator stays hidden and is no longer connected to the remote form.
+- The wallet/credits simulator was deleted from the public site (S-15).
