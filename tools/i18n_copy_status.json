@@ -55,12 +55,9 @@
     "hero.trust.permission": "approved",
     "hero.trust.office": "approved",
     "hero.remote.button": "approved",
-    "hero.os": "approved",
     "hero.screen.pick": "approved",
     "hero.scan.sample": "approved",
-    "hero.causes.num": "approved",
     "hero.causes.title": "approved",
-    "hero.self.num": "approved",
     "hero.self.title": "approved",
     "strip.aria": "approved",
     "strip.office.title": "approved",
@@ -837,6 +834,7 @@
     "office.status.day": "approved",
     "hero.scan.checking": "approved",
     "hero.scan.result": "approved",
+    "hero.step.symptoms": "approved",
     "steps.hint.manual": "approved",
     "unit.toman.word": "approved",
     "price.off": "approved",
@@ -2031,6 +2029,12 @@
       "status": "approved",
       "note": "Phase 5 «سیستمت کند است؟» redesign: Focus speed comparison and chips/part-cards bottleneck (owner picks 2026-11-30 11:49 and 11:59); read-speed data approved 11:22; brand names and sources removed at the owner's request. Owner approved the wording and the CPU year ranges 2026-11-30 15:09."
     },
+    "hero.p8.removed.1": {
+      "from": "ویندوز، مک و لینوکس",
+      "to": null,
+      "status": "approved",
+      "note": "Hero P8 2026-12-03: floating «ویندوز، مک و لینوکس» tag over the hero screen removed (owner asked 2026-12-03)."
+    },
     "ownerfix.1130.removed.1": {
       "from": "درسان‌دسک",
       "to": null,
@@ -2174,6 +2178,24 @@
       "to": "مثلاً: لپ‌تاپم کند شده و صدای فن زیاد است",
       "status": "approved",
       "note": "Audit 2026-12-01 V-01: hint text (placeholder) in the hero problem box. Draft until the owner approves the wording."
+    },
+    "hero.step.symptoms": {
+      "from": null,
+      "to": "بررسی نشانه‌ها",
+      "status": "approved",
+      "note": "Hero result card checklist (owner's pick, variant «چک‌لیست»): first step label. Owner approved the wording 2026-12-03 11:22."
+    },
+    "hero.p8.removed.2": {
+      "from": "۱",
+      "to": null,
+      "status": "approved",
+      "note": "Hero P8 2026-12-03: numbered badge «۱» (hero.causes.num) removed with the result-box redesign the owner picked (variant «چک‌لیست», 2026-12-03); removal approved 12:57."
+    },
+    "hero.p8.removed.3": {
+      "from": "۲",
+      "to": null,
+      "status": "approved",
+      "note": "Hero P8 2026-12-03: numbered badge «۲» (hero.self.num) removed with the result-box redesign the owner picked (variant «چک‌لیست», 2026-12-03); removal approved 12:57."
     }
   }
 }

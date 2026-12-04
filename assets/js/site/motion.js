@@ -87,3 +87,31 @@
     }
 
   })();
+
+  /* Owner motion rule (2026-12-03): looping animations run forever but pause when offscreen (per section), idle 15 s, tab hidden,
+     a dialog/menu/AI drawer is open, the hero box has focus, or data saver is on. CSS reads html[data-motion="paused"] and [data-offscreen]. */
+  (function () { try {
+    const root = document.documentElement;
+    if (navigator.connection?.saveData === true) { root.dataset.motion = 'paused'; return; }   // off for the whole visit
+    const idleMs = window.__ppIdleMs || 15000;   // the global only exists so the audit can shorten the wait
+    let idle = false, last = Date.now(), timer = 0, queued = false;
+    const open = () => !!document.querySelector('.modal-glass-blur:not(.hidden), .pp-menu:not([hidden]):not(.hidden), #aiChatDrawer:not(.hidden):not(.pp-drawer-closed)');
+    const typing = () => document.activeElement?.id === 'heroAskInput';
+    const apply = () => { queued = false; root.dataset.motion = (idle || document.hidden || open() || typing()) ? 'paused' : 'running'; };
+    const update = () => { if (!queued) { queued = true; requestAnimationFrame(apply); } };
+    const arm = () => { clearTimeout(timer); timer = setTimeout(check, Math.max(50, last + idleMs - Date.now())); };
+    const check = () => { if (Date.now() - last >= idleMs) { idle = true; apply(); } else arm(); };
+    const wake = () => { last = Date.now(); if (idle) { idle = false; apply(); arm(); } };   // one timestamp write per event; the timer re-arms only when it fires
+    ['pointermove', 'pointerdown', 'keydown', 'scroll', 'touchstart', 'wheel'].forEach(t => addEventListener(t, wake, { passive: true, capture: true }));
+    document.addEventListener('visibilitychange', update);
+    document.addEventListener('focusin', update); document.addEventListener('focusout', update);
+    new MutationObserver(update).observe(document.body, { subtree: true, attributes: true, attributeFilter: ['class', 'hidden'] });
+    arm(); apply();
+    if ('IntersectionObserver' in window) {   // without it only the global conditions apply
+      const io = new IntersectionObserver(es => es.forEach(e => e.target.toggleAttribute('data-offscreen', !e.isIntersecting)));
+      const box = new Set();
+      document.querySelectorAll('.pp-bob, .pp-bob-slow, .pp-spin, .pp-scan-bar, .pp-map-pin, .pp-map-route, .pp-dot, .animate-pulse')
+        .forEach(el => box.add(el.closest('section, footer, header, [role="dialog"]') || el));
+      box.forEach(el => io.observe(el));
+    }
+  } catch (e) { /* motion keeps running: pausing is an optimisation */ } })();

@@ -2814,8 +2814,10 @@
       screen.dataset.problem = id;
       screen.querySelectorAll('[data-scr]').forEach(s => { s.hidden = s.dataset.scr !== id; });
       ['causes', 'self', 'next'].forEach(k => { card.querySelector('[data-fill="' + k + '"]').textContent = T(P[k]); });
+      heroSwap([screen.querySelector('[data-scr="' + id + '"]'), card.querySelector('.pp-scan-body')]);
       const show = step => {
         heroStep = step;
+        card.dataset.step = step; card.dataset.state = step < 4 ? 'checking' : 'done';   // drives the checklist ticks (CSS)
         document.getElementById('heroScanHead').textContent = (step < 4 ? T('hero.scan.checking', { label: T(P.label) }) : T('hero.scan.result', { label: T(P.label) }));
         document.getElementById('heroScanBar').hidden = step >= 4;
         document.getElementById('heroCauses').hidden = step < 2;
@@ -2826,15 +2828,76 @@
       show(1);
       [2, 3, 4].forEach((s, i) => heroTimers.push(setTimeout(() => show(s), 650 * (i + 1))));
     }
+    /* Chip switch choreography: the laptop screen and the card body arrive together (one 200 ms ease-out beat, same start),
+       so the picture and its answer read as one swap. The box height is fixed (heroLayout), so nothing below moves.
+       A fast second tap retargets from the current opacity instead of restarting; reduced motion swaps with no movement. */
+    function heroSwap(els) {
+      if (ppReduced()) return;
+      els.forEach((el, i) => {
+        if (!el) return;
+        const live = el._ppSwap && el._ppSwap.playState === 'running';
+        const from = live ? Math.min(1, Number(getComputedStyle(el).opacity)) : 0;
+        if (live) el._ppSwap.cancel();
+        el._ppSwap = el.animate([{ opacity: from, transform: i ? 'translateY(' + ((1 - from) * 6).toFixed(1) + 'px)' : 'none' }, { opacity: 1, transform: 'none' }],
+          { duration: 200, easing: 'cubic-bezier(.23, 1, .32, 1)' });
+      });
+    }
     let heroUserPicked = false;
     let heroStep = 4;
     // pp:languagechange: the scan card's texts in the shown language, at the step it is on (no new animation)
     function heroRelabel() {
       const P = HERO_PROBLEMS[heroCurrent], card = document.getElementById('heroScan');
-      if (!P || !card) return;
+      if (!P || !card) { heroLayout(); return; }
       ['causes', 'self', 'next'].forEach(k => { const el = card.querySelector('[data-fill="' + k + '"]'); if (el) el.textContent = T(P[k]); });
       const head = document.getElementById('heroScanHead');
       if (head) head.textContent = (heroStep < 4 ? T('hero.scan.checking', { label: T(P.label) }) : T('hero.scan.result', { label: T(P.label) }));
+      heroLayout();
+    }
+    /* Hero result card geometry (owner's pick): one box height for all four answers (the longest step-4 copy, measured offscreen),
+       the box bottom on the bottom edge of the remote-support button, a fixed laptop-to-box gap, the «slow» chip lifted clear of the box.
+       Below 1280 the hero stacks and only the stage height follows the box. */
+    const HERO_GAP = 16;
+    function heroMeasure() {
+      const real = document.getElementById('heroScan'), host = real.parentNode, w = real.getBoundingClientRect().width;
+      let max = 0;
+      Object.keys(HERO_PROBLEMS).forEach(id => {
+        const P = HERO_PROBLEMS[id], c = real.cloneNode(true);
+        c.removeAttribute('id'); c.querySelectorAll('[id]').forEach(e => e.removeAttribute('id'));
+        c.classList.add('pp-measure'); c.style.width = w + 'px'; c.dataset.step = 4;
+        c.querySelectorAll('[hidden]').forEach(e => e.removeAttribute('hidden'));
+        ['causes', 'self', 'next'].forEach(k => { c.querySelector('[data-fill="' + k + '"]').textContent = T(P[k]); });
+        c.querySelector('.pp-scan-head b').textContent = T('hero.scan.result', { label: T(P.label) });
+        host.appendChild(c); max = Math.max(max, c.getBoundingClientRect().height); c.remove();
+      });
+      return Math.ceil(max);
+    }
+    function heroLayout() {
+      const hero = document.getElementById('overview'), stage = hero && hero.querySelector('.pp-stage'), wrap = hero && hero.querySelector('.pp-laptop-wrap');
+      if (!stage || !wrap || !document.getElementById('heroScan')) return;
+      const vars = ['--hero-h', '--hero-bottom', '--hero-laptop-top', '--hero-lift', '--hero-stage-h', '--hero-slow-top'], set = (k, v) => hero.style.setProperty(k, v);
+      vars.forEach(v => hero.style.removeProperty(v));
+      const H = heroMeasure(), wh = wrap.getBoundingClientRect().height, btn = hero.querySelector('.pp-hero-alt button');
+      set('--hero-h', H + 'px');
+      if (matchMedia('(min-width: 1280px)').matches && btn) {
+        const sr = stage.getBoundingClientRect(), off = sr.bottom - btn.getBoundingClientRect().bottom, boxTop = sr.height - off - H;
+        set('--hero-bottom', off + 'px');
+        const lapTop = Math.round(boxTop - HERO_GAP - wh);
+        set('--hero-laptop-top', lapTop + 'px');
+        set('--hero-lift', Math.max(0, 40 - lapTop) + 'px');   // 40 px = the laptop's resting top (site.css)
+        const slow = hero.querySelector('.pp-chip[data-problem="slow"]'), ch = slow.offsetHeight, st = parseFloat(getComputedStyle(slow).top);
+        if (st + ch > boxTop - 10) set('--hero-slow-top', Math.round(boxTop - 10 - ch) + 'px');
+      } else {
+        set('--hero-stage-h', Math.ceil((parseFloat(getComputedStyle(wrap).top) || 40) + wh + 20 + H) + 'px');
+      }
+    }
+    {
+      let raf = 0;
+      const relayout = () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(heroLayout); };
+      window.addEventListener('resize', relayout);
+      new MutationObserver(relayout).observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });   // theme (html.dark)
+      if (document.fonts && document.fonts.ready) document.fonts.ready.then(relayout);
+      window.addEventListener('load', relayout);
+      relayout();
     }
     function heroNextStep() { const P = HERO_PROBLEMS[heroCurrent]; if (P) P.go(); }
 

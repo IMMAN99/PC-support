@@ -6709,7 +6709,7 @@ def v3_check_hero_wrap(ctx, lang="fa", tid="V3-HERO-WRAP"):
     return result(tid, checks)
 
 
-V3_HERO_STATE_JS = r"""(pid) => { const R = e => { const b = e.getBoundingClientRect(); return {l: b.left, r: b.right, t: b.top, b: b.bottom}; };
+V3_HERO_STATE_JS = r"""(pid) => { const R = e => { if (!e) return null; const b = e.getBoundingClientRect(); return {l: b.left, r: b.right, t: b.top, b: b.bottom}; };   // the OS tag was removed (owner, phase 8): tag is null
   const chips = [...document.querySelectorAll('#overview .pp-chip')].map(e => ({...R(e), id: e.dataset.problem, tag: e.tagName, pressed: e.getAttribute('aria-pressed'), text: e.textContent.trim()}));
   const vis = [];   // what is visible on the screen of this problem: text nodes, and drawings (svg) where there is no text
   for (const e of document.querySelectorAll('#heroScreen .pp-scr:not([hidden])')) {
@@ -6747,15 +6747,15 @@ def v3_check_hero_chips(ctx, langs=("fa", "en"), themes=("light", "dark"), sizes
                         edge = [(x["id"], round(x["l"]), round(d["vw"] - x["r"])) for x in ch if x["l"] < 8 or d["vw"] - x["r"] < 8]
                         if edge: bad.append(f"{pid}: less than 8 px to the viewport edge {edge}")
                         if pid == "bsod":     # label and tag do not move with the chosen problem; check once per page
-                            pairs = {"label/tag": _hit(d["label"], d["tag"]), "label/screen": _hit(d["label"], d["screen"]), "tag/screen": _hit(d["tag"], d["screen"]),
-                                     "label/chip": any(_hit(d["label"], x) for x in ch), "tag/chip": any(_hit(d["tag"], x) for x in ch)}
+                            pairs = {"label/screen": _hit(d["label"], d["screen"]), "label/chip": any(_hit(d["label"], x) for x in ch)}
+                            if d["tag"]: pairs.update({"label/tag": _hit(d["label"], d["tag"]), "tag/screen": _hit(d["tag"], d["screen"]), "tag/chip": any(_hit(d["tag"], x) for x in ch)})
                             hits = [k for k, v in pairs.items() if v]
                             first = next(x for x in ch if x["id"] == "bsod")     # the label belongs to the chips: right above the first chip, same start edge
                             gap = first["t"] - d["label"]["b"]
                             edge = abs(d["label"]["r"] - first["r"]) if d["dir"] == "rtl" else abs(d["label"]["l"] - first["l"])
                             if not (0 <= gap <= 24 and edge <= 24): hits.append(f"label not right above the first chip (gap {gap:.0f} px, start edges {edge:.0f} px apart)")
-                            if hits: bad.append(f"label {[round(v) for v in d['label'].values()]} / tag {[round(v) for v in d['tag'].values()]}: {hits}")
-                            notes.append(f"label x {round(d['label']['l'])}-{round(d['label']['r'])} y {round(d['label']['t'])}-{round(d['label']['b'])}, tag x {round(d['tag']['l'])}-{round(d['tag']['r'])} y {round(d['tag']['t'])}-{round(d['tag']['b'])}")
+                            if hits: bad.append(f"label {[round(v) for v in d['label'].values()]} / tag {[round(v) for v in (d['tag'] or {}).values()]}: {hits}")
+                            notes.append(f"label x {round(d['label']['l'])}-{round(d['label']['r'])} y {round(d['label']['t'])}-{round(d['label']['b'])}" + (f", tag x {round(d['tag']['l'])}-{round(d['tag']['r'])} y {round(d['tag']['t'])}-{round(d['tag']['b'])}" if d['tag'] else ", no tag"))
                     checks[key] = ("pass" if not bad else "fail", "; ".join(bad) if bad else "4 chips x 4 states clear; " + "; ".join(notes))
                 finally:
                     c.close()
@@ -6807,7 +6807,9 @@ def v3_check_hero_motion(ctx):
 
 def v3_check_hero_text(ctx):
     base = json.loads((ROOT / "tools/fixtures/w2_fa_baseline.json").read_text(encoding="utf-8"))
-    want = [e["text"] for e in base["html"] if e["selector"].startswith("#overview")] + ["عیب‌یاب هوشمند", "هر ساعت شبانه‌روز", "کنار توست"]
+    gone = {v["from"] for v in json.loads((ROOT / "tools/i18n_copy_status.json").read_text(encoding="utf-8"))["fa_changes"].values()
+            if v.get("to") is None and v.get("status") == "approved"}   # owner-approved removals (e.g. the OS tag, phase 8)
+    want = [e["text"] for e in base["html"] if e["selector"].startswith("#overview") and e["text"] not in gone] + ["عیب‌یاب هوشمند", "هر ساعت شبانه‌روز", "کنار توست"]
     c, page = v3_page(ctx, "light", "fa", 1440, 900)
     try:
         txt = re.sub(r"\s+", " ", page.evaluate("document.getElementById('overview').textContent"))
