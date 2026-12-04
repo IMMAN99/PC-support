@@ -70,6 +70,10 @@ export function isoToJalali(iso: string): string {
   const [m, d, y] = JALALI_FMT.format(Date.parse(`${iso}T12:00:00Z`)).replace(/\D+$/, "").split("/");
   return `${y}/${m.padStart(2, "0")}/${d.padStart(2, "0")}`;
 }
+/** Tomorrow's Jalali date (Persian digits, 1405/09/13 style) so hint examples are never in the past. */
+export function exampleDate(now = Date.now()): string {
+  return faDigits(isoToJalali(new Date(now + 86_400_000).toISOString().slice(0, 10)));
+}
 /** A typed Jalali date plus a 24-hour time (Tehran, +03:30 all year) as an ISO timestamp, or null when either is not valid. */
 export function jalaliDateTimeToIso(date: string, time: string): string | null {
   const iso = jalaliToIso(date), clock = /^([01]?\d|2[0-3]):([0-5]\d)$/.exec(latinDigits(time.trim()));

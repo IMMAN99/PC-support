@@ -2048,7 +2048,7 @@ def fp_form(page, w):
 
 
 WINDOWS = (("bookingModal", '[data-onclick*="openBookingModal"]', "closeBookingModal()"), ("trackingModal", '[data-onclick*="openTrackingModal"]', "closeTrackingModal()"),
-           ("walletModal", "#remoteCreditChip", "closeWalletModal()"), ("legalModal", 'a[href="#terms"]', "closeLegalModal()"))
+           ("legalModal", 'a[href="#terms"]', "closeLegalModal()"))
 
 
 def fp_win(page, w):
@@ -2060,7 +2060,7 @@ def fp_win(page, w):
             loc = page.locator(f"{opener}:visible")
             if loc.count():
                 loc.first.click(); how = "click"
-            else:    # W-06: every wallet opener is display:none (data-feature="credits"); a scripted click still reaches actions.js
+            else:    # a hidden opener (data-feature) is clicked by script; the click still reaches actions.js
                 _ev(page, f"() => document.querySelector({json.dumps(opener)}).click()"); how = "scripted click (opener hidden)"
             return poll(page, f"() => __w2fp.shown({json.dumps(mid)})", 1500), how
         o1, how = open_()
@@ -3204,7 +3204,7 @@ def run_faq(ctx):
 # ----------------------------------------------------------------------------------------------- layers: windows, drawer, focus stack (task 13, spec 9)
 # One test per spec 9 row, N-01...N-09 in order, at 1280 and 375. A layer is open when its root has neither `hidden` nor `pp-drawer-closed`.
 # The stack itself is read through layerTop() (app.js); every other assertion is on the DOM: inert, focus, visibility.
-LAYER_IDS = ["remoteModal", "bookingModal", "trackingModal", "walletModal", "aiSettingsModal", "aiChatDrawer", "phoneCodeModal", "legalModal"]
+LAYER_IDS = ["remoteModal", "bookingModal", "trackingModal", "aiSettingsModal", "aiChatDrawer", "phoneCodeModal", "legalModal"]
 LAYER_JS = r"""() => { const IDS = """ + json.dumps(LAYER_IDS) + r""", a = document.activeElement, el = id => document.getElementById(id);
   const open = id => !!el(id) && !el(id).classList.contains('hidden') && !el(id).classList.contains('pp-drawer-closed');
   const top = typeof layerTop === 'function' ? (layerTop() ? layerTop().id : null) : 'no layerTop()';
@@ -6927,12 +6927,12 @@ def v3_check_foot_blocks(ctx):
         txt = re.sub(r"\s+", " ", page.evaluate("document.querySelector('footer.pp-foot').textContent"))
         need = ["اداره‌شده توسط", "شرکت فنی مهندسی پویندگان فرانگر", "راه‌های کمک", "دفتر", "© ۱۴۰۵ پشتیبان پی‌سی", "قیمت‌ها و طرح‌ها"]
         lack = [t for t in need if t not in txt]
-        lang = page.evaluate("(() => { const e = [...document.querySelectorAll('footer.pp-foot [lang=fa]')].map(x => x.textContent.trim()); return e; })()")
+        lang = page.evaluate("(() => { const e = document.querySelector('footer.pp-foot [data-i18n=\"footer.operator.name\"]'); return e ? [e.textContent.trim()] : []; })()")
         return result("V3-FOOT-BLOCKS", {"links_present": ("pass" if not miss else "fail", f"{len(V3_FOOT_LINKS)} links of origin/dev (href or handler, and key); missing {miss}"),
                                          "count_not_lower": ("pass" if n >= len(V3_FOOT_LINKS) else "fail", f"{n} links and buttons in the footer, origin/dev had {len(V3_FOOT_LINKS)}"),
                                          "messengers_hidden": ("pass" if hidden == "none" else "fail", f"display {hidden!r}"),
                                          "texts_kept": ("pass" if not lack else "fail", f"missing {lack}"),
-                                         "company_in_lang_fa": ("pass" if "شرکت فنی مهندسی پویندگان فرانگر" in lang else "fail", f"{lang}")})
+                                         "company_named": ("pass" if "شرکت فنی مهندسی پویندگان فرانگر" in lang else "fail", f"{lang} (English page: footer.operator.name, F10)")})
     finally:
         c.close()
 
@@ -7447,7 +7447,7 @@ V3S_SECTIONS.append(v3s_check_eyebrow_glow)
 V3S_DIALOGS = []
 
 V3D_IDS = (("remoteModal", "openRemoteModal()"), ("bookingModal", "openBookingModal()"), ("trackingModal", "openTrackingModal()"),
-           ("walletModal", "openWalletModal()"), ("legalModal", "openLegalModal('privacy')"), ("aiSettingsModal", "openAiSettingsModal(true)"))
+           ("legalModal", "openLegalModal('privacy')"), ("aiSettingsModal", "openAiSettingsModal(true)"))
 # worst text contrast inside a box (title / body / button text) against the first fully opaque ancestor colour; alpha layers are composited
 V3D_JS = r"""(id) => {
   const root = document.getElementById(id), shown = e => { const r = e.getBoundingClientRect(), s = getComputedStyle(e); return r.width > 1 && r.height > 1 && s.visibility !== 'hidden' && !e.closest('.hidden, [hidden]'); };

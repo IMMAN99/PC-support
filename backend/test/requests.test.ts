@@ -142,6 +142,22 @@ describe("customer requests and queue", () => {
     assert.ok(raw.includes("•••"));
   });
 
+  it("in-person requests go only to technicians who work on site", async () => {
+    const onsite = await createRequest(app, { type: "onsite", category: "ارتقای SSD", description: "", visitChoice: "visit", address: "تهران، خیابان آزمایشی ۱" });
+    await prisma.technicianProfile.update({ where: { userId: t1Id }, data: { onSite: false } });
+    const waiting = (await t1.get("/api/queue")).body.waiting as { id: string }[];
+    assert.ok(!waiting.some((r) => r.id === onsite.id), "hidden from a remote-only technician");
+    const refused = await claimReq(t1, onsite.id);
+    assert.equal(refused.status, 403);
+    assert.equal(refused.body.message, "ONSITE_NOT_ALLOWED");
+    const assign = await admin.post(`/api/admin/requests/${onsite.id}/assign`).set("Origin", ORIGIN).send({ technicianId: t1Id });
+    assert.equal(assign.status, 409);
+    assert.equal(assign.body.message, "NOT_ONSITE_TECHNICIAN");
+    await prisma.technicianProfile.update({ where: { userId: t1Id }, data: { onSite: true, serviceArea: "تهران" } });
+    assert.equal((await claimReq(t1, onsite.id)).status, 200);
+    await prisma.technicianProfile.update({ where: { userId: t1Id }, data: { onSite: false, serviceArea: null } });
+  });
+
   it("parallel claims on one request: exactly one wins", async () => {
     const r = await createRequest(app);
     const results = await Promise.all([t1, t2, senior, t1, t2, senior, t1, t2].map((a) => claimReq(a, r.id)));

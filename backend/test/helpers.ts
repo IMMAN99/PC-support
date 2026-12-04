@@ -41,7 +41,9 @@ export function totp(base32Secret: string, offsetSteps = 0): string {
 }
 
 /** Adds a freshly solved human-check header to a supertest request (each puzzle works once). */
-export const withHumanCheck = <T extends { set(k: string, v: string): T }>(req: T): T => req.set("x-human-check", solveForTest(createHumanCheck()));
+/** The address supertest connects from; human-check puzzles are bound to it. */
+export const TEST_IP = "127.0.0.1";
+export const withHumanCheck = <T extends { set(k: string, v: string): T }>(req: T): T => req.set("x-human-check", solveForTest(createHumanCheck(TEST_IP)));
 
 export type Agent = ReturnType<typeof request.agent>;
 
@@ -89,7 +91,7 @@ export async function signUpTechnician(app: INestApplication, email: string) {
 
 /** Verifies email (link from the outbox) and mobile (code from the outbox). Status becomes draft. */
 export async function verifyContact(agent: Agent, email: string, mobile = nextMobile()) {
-  const link = new URL((await lastOutbox(email, "email")).body);
+  const link = new URL((await lastOutbox(email, "email")).body.match(/https?:\/\/\S+/)![0]);
   const v = await agent.get(link.pathname + link.search);
   if (v.status >= 400) throw new Error(`email verify failed ${v.status}`);
   const send = await withHumanCheck(agent.post("/api/auth/phone-number/send-otp")).set("Origin", ORIGIN).send({ phoneNumber: mobile });

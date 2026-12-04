@@ -77,7 +77,8 @@ ln -sfn /opt/poshtiban/app/portal/dist /opt/poshtiban/portal
 
 Create `/etc/poshtiban/api.env` (`mkdir -p /etc/poshtiban && chmod 700 /etc/poshtiban`), then `chmod 600` the file.
 Generate the secret on the server with `node -e "console.log(require('crypto').randomBytes(32).toString('base64url'))"`;
-never copy it from your computer.
+never copy it from your computer. Changing it later signs everyone out and resets the sign-in failure counters and SMS limits
+(they are keyed by it).
 
 ```ini
 NODE_ENV=production

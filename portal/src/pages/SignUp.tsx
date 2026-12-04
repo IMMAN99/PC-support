@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useState, type FormEvent } from "react";
 import { Link, useNavigate } from "react-router";
 import { api } from "../api";
 import { useSession } from "../session";
@@ -10,21 +10,8 @@ export function SignUp() {
   const { refresh } = useSession();
   const { busy, error, run } = useAction();
   const [f, setF] = useState({ name: "", email: "", username: "", password: "", acceptTerms: false, acceptPrivacy: false });
-  const [taken, setTaken] = useState(false);
   const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement>) =>
     setF({ ...f, [k]: e.target.type === "checkbox" ? e.target.checked : e.target.value });
-
-  // Live check, 400 ms after typing stops. Format errors are left to the sign-up answer.
-  useEffect(() => {
-    setTaken(false);
-    const username = f.username.trim();
-    if (username.length < 3) return;
-    const t = setTimeout(() => {
-      api<{ available: boolean }>("/api/auth/is-username-available", { method: "POST", json: { username } })
-        .then((r) => setTaken(r.available === false)).catch(() => {});
-    }, 400);
-    return () => clearTimeout(t);
-  }, [f.username]);
 
   async function onSubmit(e: FormEvent) {
     e.preventDefault();
@@ -47,7 +34,6 @@ export function SignUp() {
           <input type="email" dir="ltr" autoComplete="email" required value={f.email} onChange={set("email")} /></label>
         <label className="field"><span>نام کاربری</span>
           <input type="text" dir="ltr" autoComplete="username" required minLength={3} maxLength={30} value={f.username} onChange={set("username")} /></label>
-        {taken && <p className="note bad small" role="status">این نام کاربری گرفته شده</p>}
         <label className="field"><span>رمز عبور (حداقل ۱۲ حرف)</span>
           <input type="password" dir="ltr" autoComplete="new-password" required minLength={12} value={f.password} onChange={set("password")} /></label>
         <label className="check"><input type="checkbox" checked={f.acceptTerms} onChange={set("acceptTerms")} required />

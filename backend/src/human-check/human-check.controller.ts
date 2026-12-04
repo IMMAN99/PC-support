@@ -1,7 +1,7 @@
-import { Controller, Get, Res } from "@nestjs/common";
+import { Controller, Get, Req, Res } from "@nestjs/common";
 import { Throttle } from "@nestjs/throttler";
 import { AllowAnonymous } from "@thallesp/nestjs-better-auth";
-import type { Response } from "express";
+import type { Request, Response } from "express";
 import { createHumanCheck } from "./human-check.js";
 
 @Controller("human-check")
@@ -10,8 +10,8 @@ export class HumanCheckController {
   @Get()
   @AllowAnonymous()
   @Throttle({ default: { limit: 30, ttl: 60_000 } })
-  puzzle(@Res({ passthrough: true }) res: Response) {
+  puzzle(@Req() req: Request, @Res({ passthrough: true }) res: Response) {
     res.setHeader("Cache-Control", "no-store");
-    return createHumanCheck();
+    return createHumanCheck(String(req.headers["x-forwarded-for"] ?? ""));
   }
 }

@@ -26,4 +26,10 @@ describe("production start checks", () => {
   it("online, the rate limits must be on (AUTH_RATE_LIMIT=off is refused)", () => {
     assert.ok(productionProblems({ ...launch, authRateLimit: false }).some((x) => x.startsWith("AUTH_RATE_LIMIT")));
   });
+
+  it("TRUST_PROXY must name the proxy, not trust every hop", () => {
+    for (const v of ["true", "TRUE", "*", "0.0.0.0/0", "::/0", "loopback,0.0.0.0/0", "loopback, ::/0"]) assert.ok(productionProblems({ ...launch, trustProxy: v }).some((x) => x.startsWith("TRUST_PROXY")), v);
+    assert.deepEqual(productionProblems({ ...launch, trustProxy: "127.0.0.1" }), []);
+    assert.deepEqual(productionProblems({ ...launch, trustProxy: "loopback, 10.0.0.0/8" }), []);
+  });
 });

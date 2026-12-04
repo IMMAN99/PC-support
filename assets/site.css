@@ -790,7 +790,7 @@ html[data-motion="paused"] :is(.pp-bob, .pp-bob-slow, .pp-spin, .pp-scan-bar, .p
   .pp-rv, .pp-progress, .pp-dot[data-state="online"] { animation: none !important; }
   .pp-progress { transform: scaleX(0); }
   .pp-lift, .pp-btn, .pp-btn-ghost, .pp-chip, .pp-step, .pp-steps-fill, .pp-faq-q .faq-icon, .pp-screen { transition: none; }
-  #toastBox { transition-duration: 120ms; }
+  #toastBox { transition: none; }
   .pp-lift:hover, .pp-btn:hover, .pp-chip:hover, .pp-btn:active, .pp-btn-ghost:active, .pp-chip:active { transform: none; }
 }
 #trackProgressBar { transition: width 300ms; }   /* a plain width fade: the Tailwind arbitrary class has no rule in the frozen stylesheet */
@@ -1041,7 +1041,7 @@ html.i18n-pending body > * { visibility: hidden; }
 /* Arrows are inline SVG (the font has no arrow glyphs). They are drawn pointing at the reading end of RTL text ("next" points left,
    "back" points right); in the English interface they flip. */
 .pp-arw { width: 1em; height: 1em; flex: none; vertical-align: -.15em; }
-html[dir="ltr"] [data-arrow] { transform: scaleX(-1); }
+html[dir="ltr"] :is([data-arrow], .pp-bn-step) { transform: scaleX(-1); }
 /* Spacing the frozen Tailwind build only has in physical form (ml-2, mr-1, pl-2, pr-1, left-6): logical copies. */
 .pp-me-2 { margin-inline-end: .5rem; } .pp-ms-1 { margin-inline-start: .25rem; }
 .pp-pe-2 { padding-inline-end: .5rem; } .pp-ps-1 { padding-inline-start: .25rem; }
@@ -1100,7 +1100,7 @@ html.dark .pp-hdr .pp-nav a[aria-current="true"] { background: var(--frame-line)
 .pp-hdr-group .pp-hdr-label { display: none; }
 .pp-hdr-group .pp-hdr-link:hover { background: var(--blue2); }
 html.dark .pp-hdr-group .pp-hdr-link:hover { background: var(--frame2); }
-.pp-hdr #loginBtn, .pp-hdr .pp-hdr-link[data-feature="credits"] { background: var(--pill); border-radius: 999px; padding: 0 14px; box-shadow: inset 0 0 0 1px var(--line); }
+.pp-hdr #loginBtn { background: var(--pill); border-radius: 999px; padding: 0 14px; box-shadow: inset 0 0 0 1px var(--line); }
 @media (max-width: 900px) {
   .pp-hdr-group { display: contents; }
   .pp-hdr #langToggleBtn { background: var(--pill); }
@@ -1186,7 +1186,7 @@ html.dark .pp-plan-tag { color: var(--on-ink); }   /* white on #FFB48F fails 4.5
   .pp-faq-side { display: contents; }
   .pp-faq-side > .pp-ask-card { order: 2; }
   .pp-faq-list { order: 1; }
-  .pp-faq-side > .pp-filters { position: sticky; top: var(--hdr-h); z-index: 5; background: color-mix(in srgb, var(--bg) 72%, transparent); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); padding-block: 8px; }   /* glass, not a solid band over the glows */
+  .pp-faq-side > .pp-filters { position: sticky; top: var(--hdr-h); z-index: 5; background: color-mix(in srgb, var(--bg) 10%, transparent); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); padding-block: 8px; }   /* glass, not a tinted band: a tint showed as a dark box over the glows (walk F11) */
   html:root .pp-faq-q:focus-visible:focus-visible:focus-visible { scroll-margin-top: 120px; }   /* a focused question lands under the sticky filters (two rows, ~110 px); selector outranks the global focus rule's scroll-margin */
   .pp-faq-q { scroll-margin-top: 120px; }
 }
@@ -1215,8 +1215,6 @@ html.dark .pp-plan-tag { color: var(--on-ink); }   /* white on #FFB48F fails 4.5
 .modal-glass-blur h3 { font-weight: 900; }
 .modal-glass-blur span.uppercase.font-bold:is(.text-brand-blue, .text-purple-600) { display: inline-block; padding: 4px 12px; border-radius: 999px; background: var(--peach); color: var(--peach-ink); text-transform: none; }
 html.dark .modal-glass-blur span.uppercase.font-bold:is(.text-brand-blue, .dark\:text-purple-400) { color: var(--peach-ink); }
-#walletModal .text-emerald-600 { color: #047857; }   /* 3.38:1 on white; this green is 5.5:1 */
-html.dark #walletModal .dark\:text-emerald-400 { color: #34D399; }
 /* (rules for this part go here) */
 /* ---------- end V3 phase 2: dialogs-pages ---------- */
 
@@ -1319,5 +1317,11 @@ html.pp-drawer-open #toastBox { bottom: calc(112px + env(safe-area-inset-bottom,
 .pp-ai-skipbtn { border-color: var(--line); }   /* Task 1's skip button keeps its light outline (it was border-brand-blue/40, which the production bundle lacks) */
 /* end AI drawer B */
 @media (prefers-reduced-motion: reduce) {
-  .modal-glass-blur:not(.hidden) > div, .pp-menu:not([hidden]):not(.hidden) { animation-name: pp-ai-fade; animation-duration: 120ms; }
+  .modal-glass-blur:not(.hidden) > div, .pp-menu:not([hidden]):not(.hidden) { animation: none; }
 }
+
+/* ---------- public-site walk fixes (2026-12-03) ---------- */
+#bookPhoneInput { text-align: right; }                          /* digits stay LTR (dir="ltr"); the field follows the page's start edge */
+html[dir="ltr"] #bookPhoneInput { text-align: left; }
+.pp-foot-fax { display: inline-block; }                         /* label and number wrap together: the "·" in the label never ends a line */
+@media (max-width: 480px) { #aiProblemInput { min-height: 12.5rem; } }   /* the long placeholder wraps to 6 lines at phone width (walk F9) */

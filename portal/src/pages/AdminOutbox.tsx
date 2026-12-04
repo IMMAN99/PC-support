@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { api, ApiError, faDate } from "../api";
-import { ErrorNote } from "../components/ui";
+import { ErrorNote, linkIn } from "../components/ui";
 
 interface Msg { id: string; channel: string; recipient: string; subject: string; body: string; createdAt: string }
 
@@ -18,7 +18,7 @@ export function AdminOutbox() {
         <thead><tr><th>زمان</th><th>نوع</th><th>گیرنده</th><th>موضوع</th><th>متن</th></tr></thead>
         <tbody>{rows.map((m) => <tr key={m.id}>
           <td data-label="زمان">{faDate(m.createdAt)}</td><td data-label="نوع">{m.channel === "sms" ? "پیامک" : "ایمیل"}</td><td data-label="گیرنده" className="mono">{m.recipient}</td><td data-label="موضوع">{m.subject}</td>
-          <td data-label="متن">{m.body.startsWith("http") ? <a href={m.body} className="mono small">{m.body.slice(0, 60)}…</a> : <span className="mono">{m.body}</span>}</td>
+          <td data-label="متن">{linkIn(m.body) ? <a href={linkIn(m.body)} className="mono small">{linkIn(m.body)!.slice(0, 60)}…</a> : <span className="mono">{m.body}</span>}</td>
         </tr>)}</tbody>
       </table></div>}
     </main>

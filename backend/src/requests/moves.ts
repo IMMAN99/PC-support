@@ -4,7 +4,7 @@ import { Prisma } from "../generated/prisma/client.js";
 import { config } from "../config.js";
 import { prisma } from "../prisma.js";
 
-export type RequestActor = { kind: "technician" | "admin"; id: string; isSenior?: boolean };
+export type RequestActor = { kind: "technician" | "admin"; id: string; isSenior?: boolean; onSite?: boolean };
 
 /** Allowed moves (S4 preview §2). "by" says who may make the move; claim/assign/release/unassign have their own functions. */
 export const REQUEST_MOVES: ReadonlyArray<{ from: RequestStatus[]; to: RequestStatus; by: Array<RequestActor["kind"]> }> = [
@@ -49,6 +49,7 @@ async function load(id: string) {
 export async function claim(id: string, actor: RequestActor) {
   const r = await load(id);
   if (r.status === "escalated" && !actor.isSenior) throw new ForbiddenException("SENIORS_ONLY");
+  if (r.type === "onsite" && actor.onSite === false) throw new ForbiddenException("ONSITE_NOT_ALLOWED");
   if (r.status !== "new" && r.status !== "escalated") throw new ConflictException("ALREADY_TAKEN");
   return apply(id, r.status, { assigneeId: null }, { assigneeId: actor.id, claimedAt: new Date(), waitingSince: null },
     actor.id, "assigned", null, "request.claimed").catch((e) => {
@@ -65,6 +66,9 @@ export async function adminAssign(id: string, technicianId: string, adminId: str
   const okTarget = tech?.role === "admin" ? !!tech.twoFactorEnabled && !tech.banned : tech?.role === "technician" && app?.status === "approved" && !tech.banned;
   if (!tech || !okTarget) throw new ConflictException("NOT_AN_APPROVED_TECHNICIAN");
   if (r.status === "escalated" && !tech.isSenior && tech.role !== "admin") throw new ConflictException("SENIORS_ONLY");
+  if (r.type === "onsite" && tech.role !== "admin" && !(await prisma.technicianProfile.findUnique({ where: { userId: technicianId }, select: { onSite: true } }))?.onSite) {
+    throw new ConflictException("NOT_ONSITE_TECHNICIAN");
+  }
   return apply(id, r.status, { assigneeId: null }, { assigneeId: technicianId, claimedAt: new Date(), waitingSince: null },
     adminId, "assigned", `assigned by admin`, "request.assigned");
 }

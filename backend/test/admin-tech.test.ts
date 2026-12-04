@@ -100,6 +100,16 @@ describe("admins do technician work (phase 2)", () => {
     () => post(a, `/api/queue/${id}/claim`)];
   const UNKNOWN = "00000000-0000-4000-8000-000000000000";
 
+  it("a staff session ends 24 hours after sign-in, even when used every day", async () => {
+    const o = (await adminWithTotp(app, "old@example.test")).agent;
+    const id = (await prisma.user.findUniqueOrThrow({ where: { email: "old@example.test" } })).id;
+    assert.ok((await o.get("/api/auth/get-session")).body?.user);
+    await prisma.session.updateMany({ where: { userId: id }, data: { createdAt: new Date(Date.now() - 25 * 3600_000) } });
+    assert.equal((await o.get("/api/auth/get-session")).body, null);
+    assert.equal(await prisma.session.count({ where: { userId: id } }), 0);
+    assert.equal((await o.get("/api/queue")).status, 401);
+  });
+
   it("banned admin is refused on presence, queue, claim and not counted", async () => {
     const b = (await adminWithTotp(app, "ban@example.test")).agent;
     const id = (await prisma.user.findUniqueOrThrow({ where: { email: "ban@example.test" } })).id;

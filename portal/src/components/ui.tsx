@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { CR_STATUS, CUSTOMER_STATUS, errorText, LEAVE_STATUS, REQUEST_STATUS, STATUS } from "../fa";
-import { ApiError, faDigits, isoToJalali, jalaliDateTimeToIso, jalaliToIso, latinDigits } from "../api";
+import { ApiError, exampleDate, faDigits, isoToJalali, jalaliDateTimeToIso, jalaliToIso, latinDigits } from "../api";
 
 export function ErrorNote({ error, texts }: { error: unknown; texts?: Record<string, string> }) {
   if (!error) return null;
@@ -75,11 +75,11 @@ export function JalaliDateTime({ what, date, time, onChange, required, hint }: {
   return <>
     <div className="grid2">
       <label className="field"><span>تاریخ {what}{star}</span>
-        <input type="text" dir="ltr" inputMode="numeric" required={required} placeholder="1405/08/23" value={date} onChange={(e) => onChange({ date: e.target.value, time })} /></label>
+        <input type="text" dir="ltr" inputMode="numeric" required={required} placeholder={latinDigits(exampleDate())} value={date} onChange={(e) => onChange({ date: e.target.value, time })} /></label>
       <label className="field"><span>ساعت {what}{star}</span>
         <input type="text" dir="ltr" inputMode="numeric" required={required} placeholder="09:30" value={time} onChange={(e) => onChange({ date, time: e.target.value })} /></label>
     </div>
-    <p className={bad ? "why bad-text" : "why"}>{bad ? "تاریخ یا ساعت را درست وارد کن؛ مثل ۱۴۰۵/۰۸/۲۳ و ۰۹:۳۰." : hint ?? "تاریخ شمسی و ساعت ۲۴ ساعته، به وقت تهران؛ مثل ۱۴۰۵/۰۸/۲۳ و ۰۹:۳۰."}</p>
+    <p className={bad ? "why bad-text" : "why"}>{bad ? `تاریخ یا ساعت را درست وارد کن؛ مثل ${exampleDate()} و ۰۹:۳۰.` : hint ?? `تاریخ شمسی و ساعت ۲۴ ساعته، به وقت تهران؛ مثل ${exampleDate()} و ۰۹:۳۰.`}</p>
   </>;
 }
 
@@ -89,9 +89,9 @@ export function JalaliDateFilter({ label, value, onChange }: { label: string; va
   useEffect(() => { if (value !== (jalaliToIso(text) ?? "") && (value || text.trim() === "")) setText(value ? isoToJalali(value) : ""); }, [value]); // eslint-disable-line react-hooks/exhaustive-deps
   const bad = text.trim() !== "" && jalaliToIso(text) === null;
   return <label className="field"><span>{label}</span>
-    <input type="text" dir="ltr" inputMode="numeric" placeholder="1405/08/23" value={text} aria-invalid={bad || undefined}
+    <input type="text" dir="ltr" inputMode="numeric" placeholder={latinDigits(exampleDate())} value={text} aria-invalid={bad || undefined}
       onChange={(e) => { setText(e.target.value); const t = e.target.value.trim(); if (!t) onChange(""); else { const iso = jalaliToIso(t); if (iso) onChange(iso); } }} />
-    {bad && <span className="why bad-text">تاریخ را درست وارد کن؛ مثل ۱۴۰۵/۰۸/۲۳.</span>}</label>;
+    {bad && <span className="why bad-text">تاریخ را درست وارد کن؛ مثل {exampleDate()}.</span>}</label>;
 }
 
 /** DES-17: grey placeholder cards while a list loads (static: the portal has no looping animation). */
@@ -218,6 +218,9 @@ export function NoCodeHint() {
   return late ? <p className="muted small">کد نرسید؟ اگر این شماره قبلاً در سایت ثبت شده، با پشتیبانی تماس بگیر.</p> : null;
 }
 
+/** The link inside a development email (the body is Persian text around it). */
+export const linkIn = (body: string) => body.match(/https?:\/\/\S+/)?.[0];
+
 export function DevMessages({ phone, refreshKey }: { phone?: string; refreshKey?: number }) {
   const [items, setItems] = useState<{ channel: string; subject: string; body: string; createdAt: string }[] | null>(null);
   useEffect(() => {
@@ -232,8 +235,8 @@ export function DevMessages({ phone, refreshKey }: { phone?: string; refreshKey?
       <strong>پیام‌های آزمایشی</strong> — در نسخهٔ واقعی این‌ها با پیامک یا ایمیل می‌رسند. چیزی فرستاده نشده است.
       <ul className="small">
         {items.map((m, i) => (
-          <li key={i}>{m.channel === "sms" ? "پیامک" : "ایمیل"}: {m.subject} — {m.body.startsWith("http")
-            ? <a href={m.body}>باز کردن پیوند</a> : <span className="mono">{m.body}</span>}</li>
+          <li key={i}>{m.channel === "sms" ? "پیامک" : "ایمیل"}: {m.subject} — {linkIn(m.body)
+            ? <a href={linkIn(m.body)}>باز کردن پیوند</a> : <span className="mono">{m.body}</span>}</li>
         ))}
       </ul>
     </div>

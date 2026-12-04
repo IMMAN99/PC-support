@@ -210,11 +210,12 @@ describe("leave form layout (DES-16)", () => {
     expect([...(hours as HTMLSelectElement).options][0]).toHaveTextContent("۱ ساعت");
     expect(container.querySelector(".grid3")).toContainElement(screen.getByLabelText("تاریخ"));
     expect(container.querySelector(".grid3")).toContainElement(hours);
-    expect(screen.getByLabelText("تاریخ")).toHaveAccessibleDescription(/مثلاً ۱۴۰۵\/۰۸\/۲۳/);
+    expect(screen.getByLabelText("تاریخ")).toHaveAccessibleDescription(new RegExp(`مثلاً ${exampleDate()}`));
   });
 });
 
 import { App } from "../App";
+import { exampleDate } from "../api";
 import { SessionProvider, type Me } from "../session";
 describe("account page: one section at a time, one primary (DES-15)", () => {
   const TECH: Me = { id: "t1", email: "tech@test.example", name: "سارا محمدی", role: "technician", isSenior: false, twoFactorEnabled: false,

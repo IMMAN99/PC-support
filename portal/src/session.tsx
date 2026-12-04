@@ -40,11 +40,11 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   }, []);
   const signOut = useCallback(async () => {
     clearSearchKeys();
-    // Leave the online count at once instead of waiting for the 2-minute timeout (fails harmlessly for non-technicians).
-    await api("/api/presence/heartbeat", { method: "POST", json: { available: false } }).catch(() => {});
+    // Leave the online count at once instead of waiting for the 2-minute timeout (customers have no presence: 403, so they skip it).
+    if (me?.role !== "customer") await api("/api/presence/heartbeat", { method: "POST", json: { available: false } }).catch(() => {});
     await api("/api/auth/sign-out", { method: "POST", json: {} }).catch(() => {});
     setMe(null);
-  }, []);
+  }, [me?.role]);
   useEffect(() => { void refresh(); }, [refresh]);
   return <Ctx.Provider value={{ me, loading, refresh, signOut }}>{children}</Ctx.Provider>;
 }

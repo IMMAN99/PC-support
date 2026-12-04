@@ -31,7 +31,9 @@ export class TechWorkGuard implements CanActivate {
 
 /** Admins always count as senior. */
 export async function techActor(userId: string, role: "technician" | "admin"): Promise<RequestActor> {
-  if (role === "admin") return { kind: "technician", id: userId, isSenior: true };
+  if (role === "admin") return { kind: "technician", id: userId, isSenior: true, onSite: true };
   const u = await prisma.user.findUniqueOrThrow({ where: { id: userId }, select: { isSenior: true } });
-  return { kind: "technician", id: userId, isSenior: !!u.isSenior };
+  // In-person visits need the on-site documents (criminal record, address): only technicians who work on site take them.
+  const p = await prisma.technicianProfile.findUnique({ where: { userId }, select: { onSite: true } });
+  return { kind: "technician", id: userId, isSenior: !!u.isSenior, onSite: !!p?.onSite };
 }

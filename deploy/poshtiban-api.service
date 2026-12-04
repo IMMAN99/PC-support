@@ -25,6 +25,13 @@ ProtectKernelModules=true
 ProtectControlGroups=true
 RestrictSUIDSGID=true
 LockPersonality=true
+# Review S-11: no special powers, no devices, no clock or namespace changes, other processes hidden.
+CapabilityBoundingSet=
+PrivateDevices=true
+ProtectClock=true
+ProtectProc=invisible
+RestrictNamespaces=true
+RestrictRealtime=true
 
 [Install]
 WantedBy=multi-user.target

@@ -68,15 +68,15 @@ describe("SignUp page", () => {
     expect(screen.getByRole("link", { name: "شرایط همکاری کارشناس‌ها" })).toHaveAttribute("href", "/policy/terms");
     expect(screen.getByRole("link", { name: "اطلاعیهٔ حریم خصوصی" })).toHaveAttribute("href", "/policy/privacy");
   });
-  it("asks for a username and says when it is taken", async () => {
-    const f = vi.fn(async () => new Response(JSON.stringify({ available: false }), { status: 200 }));
+  it("asks for a username and never checks it while typing (S-06)", async () => {
+    const f = vi.fn(async () => new Response(JSON.stringify({ message: "USERNAME_IS_ALREADY_TAKEN", statusCode: 400 }), { status: 400 }));
     globalThis.fetch = f as unknown as typeof fetch;
     render(<MemoryRouter><SignUp /></MemoryRouter>);
     const field = screen.getByLabelText("نام کاربری");
     expect(field).toBeRequired();
     fireEvent.change(field, { target: { value: "sara_k" } });
-    expect(await screen.findByText("این نام کاربری گرفته شده", {}, { timeout: 2000 })).toBeInTheDocument();
-    expect(f).toHaveBeenCalledWith("/api/auth/is-username-available", expect.objectContaining({ body: '{"username":"sara_k"}' }));
+    await new Promise((r) => setTimeout(r, 600));
+    expect(f).not.toHaveBeenCalled();
   });
 });
 

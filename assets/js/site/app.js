@@ -1252,627 +1252,9 @@
       }
     }
 
-    /* ================= ROUND-3: browser-only local credit simulator =================
-       The per-phone allowance and session counters are local interface state only. There is no
-       identity verification, payment processing, remote session, or published service policy here. */
-    /* ROUND-3-CREDITS-FINAL — retained local simulator rules (expiry, note-window, balance alert, pause state). */
-    const CREDITS = {
-      ratePerMinute: 1,             // local units per simulated minute after setup
-      firstSessionFreeMinutes: 60,  // internal one-time allowance value; not a free-service offer
-      freeScope: 'phone',           // browser-local allowance is keyed by the supplied phone value
-      setupGraceSeconds: 120,       // local counter setup interval
-      sessionCapDefault: 120,       // default local-unit cap for the simulated session
-      sessionCaps: [60, 120, 300],  // selectable local-unit caps
-      expiryMonths: 12,             // local simulator data-retention/expiry rule; not a published term
-      disputeWindowHours: 48,       // local note eligibility rule; review terms remain unannounced
-      careMonthlyCredits: [300, 900, 3000], // retained local values; plan amounts/terms are undisclosed
-      lowBalanceMinutes: 5,         // local interface alert threshold
-      workshopDropGraceSeconds: 180,// retained local pause-state setting; not an outage policy
-      // Local simulator ends only at its cap, zero local balance, or a manual end.
-      demoMode: true,               // browser-only balances; no payment gateway is configured
-      packs: [
-        { id: 'p1', credits: 60,  title: K('credit.pack.1'), hint: K('credit.pack.hint'), span: K('credit.pack.span') },
-        { id: 'p2', credits: 300, title: K('credit.pack.2'), hint: K('credit.pack.hint'), span: K('credit.pack.span') },
-        { id: 'p3', credits: 900, title: K('credit.pack.3'), hint: K('credit.pack.hint'), span: K('credit.pack.span') }
-      ]
-    };
-
     /* ROUND-3-F16: آیکون خطی به‌صورت رشتهٔ HTML — برای متن‌هایی که جاوااسکریپت می‌سازد */
     function poshIcon(name, cls) {
       return `<svg class="${cls || 'w-4 h-4'} shrink-0" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#ic-${name}"/></svg>`;
-    }
-
-    function creditFa(n) { return fmtNum(n || 0); }
-
-    /* شمارهٔ موبایل: ارقام فارسی/عربی → انگلیسی، فقط رقم‌ها (۰۹۱… → 091…) */
-    function creditNormalizePhone(raw) {
-      return String(raw || '')
-        .replace(/[۰-۹]/g, d => '۰۱۲۳۴۵۶۷۸۹'.indexOf(d))
-        .replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d))
-        .replace(/[^0-9]/g, '');
-    }
-    function creditMaskPhone(phone) {
-      const p = creditNormalizePhone(phone);
-      return p ? `${p.slice(0, 4)}***${p.slice(-4)}` : T('credit.nophone');
-    }
-
-    /* ---------- تاریخ شمسی (بدون وابستگی به ICU) — برای نمایش انقضای اعتبار ---------- */
-    function creditJalali(ms) {
-      const d = new Date(ms);
-      let gy = d.getFullYear(), gm = d.getMonth() + 1, gd = d.getDate();
-      const gDays = [0,31,59,90,120,151,181,212,243,273,304,334];
-      let jy = gy <= 1600 ? 0 : 979;
-      gy -= gy <= 1600 ? 621 : 1600;
-      const gy2 = gm > 2 ? gy + 1 : gy;
-      let days = (365 * gy) + Math.floor((gy2 + 3) / 4) - Math.floor((gy2 + 99) / 100)
-               + Math.floor((gy2 + 399) / 400) - 80 + gd + gDays[gm - 1];
-      jy += 33 * Math.floor(days / 12053); days %= 12053;
-      jy += 4 * Math.floor(days / 1461);   days %= 1461;
-      if (days > 365) { jy += Math.floor((days - 1) / 365); days = (days - 1) % 365; }
-      const jm = days < 186 ? 1 + Math.floor(days / 31) : 7 + Math.floor((days - 186) / 30);
-      const jd = 1 + (days < 186 ? days % 31 : (days - 186) % 30);
-      return { jy, jm, jd };
-    }
-    function creditJalaliLabel(ms) {
-      const j = creditJalali(ms);
-      return T('credit.expiry.date', { d: creditFa(j.jd), month: T(CAL_MONTH_KEYS[j.jm - 1]), y: creditFa(j.jy) });   // as before: the year keeps its group separator here (audit.py expects it)
-    }
-    /* انقضای هر بسته: همان روز، ۱۲ «ماه» بعد */
-    function creditExpiryAt(atMs) {
-      const d = new Date(atMs);
-      const day = d.getDate();
-      d.setMonth(d.getMonth() + (CREDITS.expiryMonths || 12));
-      if (d.getDate() !== day) d.setDate(0);          // ۳۱ ماه‌های کوتاه → آخرین روز همان ماه
-      return d.getTime();
-    }
-    function creditExpiryInfo() {
-      const st = creditState();
-      const lots = (st.lots || []).filter(l => (l.left || 0) > 0);
-      if (!lots.length) return { hasLot: false, label: '', left: 0, at: null };
-      lots.sort((a, b) => new Date(a.at) - new Date(b.at));
-      const lot = lots[0];
-      const at = new Date(lot.at).getTime();
-      return { hasLot: true, left: lot.left, at, label: creditJalaliLabel(creditExpiryAt(at)), lot };
-    }
-    /* سوخت اعتبارِ منقضی‌شده — موجودی هیچ‌وقت منفی نمی‌شود */
-    let creditSweeping = false;
-    function creditSweepExpired(nowMs) {
-      const now = typeof nowMs === 'number' ? nowMs : creditNow();
-      const st = creditState();
-      if (!Array.isArray(st.lots) || !st.lots.length) return 0;
-      let expired = 0;
-      st.lots.forEach(lot => {
-        if ((lot.left || 0) > 0 && creditExpiryAt(new Date(lot.at).getTime()) <= now) {
-          expired += lot.left;
-          lot.left = 0;
-        }
-      });
-      if (expired > 0 && !creditSweeping) {
-        creditSweeping = true;
-        st.balance = Math.max(0, st.balance - expired);
-        creditLog(st, 'expiry', -expired,
-          T('credit.log.expiry', { n: creditFa(expired), months: creditFa(CREDITS.expiryMonths) }));
-        creditSave(st);
-        creditSweeping = false;
-      }
-      return expired;
-    }
-    /* مصرف بسته‌ها به‌ترتیب قدیمی‌ترین (FIFO) — برای درست‌ماندن تاریخ انقضا */
-    function creditConsumeLots(st, amount) {
-      let left = Math.max(0, Number(amount) || 0);
-      if (!Array.isArray(st.lots) || !left) return left;
-      [...st.lots].sort((a, b) => new Date(a.at) - new Date(b.at)).forEach(lot => {
-        if (left <= 0) return;
-        const take = Math.min(lot.left || 0, left);
-        lot.left = (lot.left || 0) - take;
-        left -= take;
-      });
-      return left;
-    }
-
-    function creditState() {
-      let st = null;
-      try { st = JSON.parse(localStorage.getItem('poshtiban_credits') || 'null'); } catch (e) {}
-      if (!st || typeof st !== 'object') st = {};
-      if (typeof st.balance !== 'number') st.balance = 0;
-      if (!st.freeByPhone || typeof st.freeByPhone !== 'object') st.freeByPhone = {};
-      if (!st.grants || typeof st.grants !== 'object') st.grants = {};
-      // مهاجرت از نسخهٔ قبلی (دورهٔ بدون کسر اعتبارِ سراسری) → به آخرین شمارهٔ شناخته‌شده نسبت داده می‌شود
-      if (typeof st.freeMinutesLeft === 'number') {
-        const last = creditNormalizePhone(st.lastPhone || '');
-        if (last && !(last in st.freeByPhone)) {
-          st.freeByPhone[last] = st.freeMinutesLeft;
-          if (!st.grants[last]) st.grants[last] = new Date().toISOString();
-        }
-        delete st.freeMinutesLeft;
-      }
-      if (!Array.isArray(st.history)) st.history = [];
-      if (typeof st.spentTotal !== 'number') st.spentTotal = 0;
-      if (!st.sessions) st.sessions = [];
-      if (!Array.isArray(st.lots)) st.lots = [];
-      if (!Array.isArray(st.disputes)) st.disputes = [];
-      // مهاجرت: موجودیِ قدیمی که بستهٔ متناظر ندارد، یک بستهٔ فرضی می‌گیرد تا تاریخ انقضا نمایش داده شود
-      if (!st.lots.length && st.balance > 0) {
-        const lastTop = (st.history || []).find(h => (h.amount || 0) > 0);
-        st.lots.push({ at: (lastTop && lastTop.t) || new Date().toISOString(),
-                       credits: st.balance, left: st.balance, pack: T('credit.lot.previous') });
-      }
-      return st;
-    }
-    function creditSave(st) {
-      try { localStorage.setItem('poshtiban_credits', JSON.stringify(st)); } catch (e) {}
-      renderCreditUI();
-    }
-    function creditLog(st, kind, amount, note) {
-      st.history.unshift({ t: new Date().toISOString(), kind, amount, note });
-      st.history = st.history.slice(0, 40);
-    }
-
-    /* موجودی ساعت خوش‌آمد برای یک شماره: ثبت‌نشده ⇒ ۶۰ دقیقه در انتظار، ثبت‌شده ⇒ ماندهٔ همان شماره */
-    function creditFreeRemaining(phone) {
-      const st = creditState();
-      const p = creditNormalizePhone(phone);
-      if (!p) return { phone: '', known: false, left: CREDITS.firstSessionFreeMinutes };
-      const known = Object.prototype.hasOwnProperty.call(st.grants, p);
-      return { phone: p, known, left: known ? Number(st.freeByPhone[p] || 0) : CREDITS.firstSessionFreeMinutes };
-    }
-
-    /* ثبت ساعت خوش‌آمد برای یک شماره — فقط یک بار در عمر آن شماره */
-    function creditGrantFreeHour(phone) {
-      const p = creditNormalizePhone(phone);
-      if (!p) return false;
-      const st = creditState();
-      if (Object.prototype.hasOwnProperty.call(st.grants, p)) {
-        st.lastPhone = p;
-        creditSave(st);
-        return false;
-      }
-      st.grants[p] = new Date().toISOString();
-      st.freeByPhone[p] = CREDITS.firstSessionFreeMinutes;
-      st.lastPhone = p;
-      creditLog(st, 'welcome-hour', CREDITS.firstSessionFreeMinutes,
-        T('credit.log.welcome', { phone: creditMaskPhone(p) }));
-      creditSave(st);
-      return true;
-    }
-
-    /* محاسبهٔ خالص: چند دقیقه از دورهٔ بدون کسر اعتبارِ این شماره، چند دقیقه پرداختی، چند اعتبار */
-    function computeCharge(minutesElapsed, freeLeft, phone) {
-      const mins = Math.max(0, Math.floor(minutesElapsed));
-      const freeUsed = Math.min(mins, Math.max(0, Number(freeLeft) || 0));
-      const chargeable = mins - freeUsed;
-      return { minutes: mins, freeUsed, chargeable, freeLeftAfter: Math.max(0, (Number(freeLeft) || 0) - freeUsed),
-               cost: chargeable * CREDITS.ratePerMinute, phone: creditNormalizePhone(phone) };
-    }
-
-    /* ساعت جلسه — در آزمون‌ها می‌توان با window.__creditNowOverride جابه‌جا کرد */
-    function creditNow() { return typeof window.__creditNowOverride === 'number' ? window.__creditNowOverride : Date.now(); }
-    let creditSession = null;     // { code, phone, startedAt, timer }
-
-    function creditLastPhone() {
-      let p = '';
-      try { p = localStorage.getItem('poshtiban_last_phone') || ''; } catch (e) {}
-      if (!p) p = (document.getElementById('remotePhoneInput') || {}).value || '';
-      return creditNormalizePhone(p);
-    }
-
-    function startChargeSession(ticketCode, phone, sessionCap) {
-      creditSweepExpired();                     // تصمیم ۱: اعتبار منقضی پیش از جلسه سوخته می‌شود
-      const p = creditNormalizePhone(phone) || creditLastPhone();
-      // اگر شماره هنوز ساعت خوش‌آمد نگرفته، همین‌جا برایش ثبت می‌شود (بار اول)
-      if (p) creditGrantFreeHour(p);
-      const free = creditFreeRemaining(p);
-      const cap = Number(sessionCap) || Number(CREDITS.sessionCapDefault) || 0;
-      creditSession = {
-        code: ticketCode || T('credit.nocode'),
-        phone: p,
-        freeLeft: free.left,
-        cap: cap,
-        startedAt: creditNow(),
-        pausedTotalMs: 0,
-        pauseStart: null,
-        dropTotalMs: 0,          // accumulated local pause time excluded from the simulator counter
-        dropStart: null,
-        warnedLow: false,        // تصمیم ۴: تا یک بار اعلان کم‌موجودی
-        timer: null
-      };
-      const bar = document.getElementById('creditSessionBar');
-      if (bar) bar.classList.remove('hidden');
-      if (creditSession.timer) clearInterval(creditSession.timer);
-      creditSession.timer = setInterval(tickChargeSession, 1000);
-      tickChargeSession();
-      const graceMinutes = Math.round((CREDITS.setupGraceSeconds || 0) / 60);
-      showToast(T('credit.toast.started'));
-      return creditSession;
-    }
-    /* زمان قابل محاسبه = کل زمان − مهلت راه‌اندازی − توقف‌های موقت */
-    function creditBillableMs(sess) {
-      const now = creditNow();
-      const graceMs = (CREDITS.setupGraceSeconds || 0) * 1000;
-      const pausedNow = sess.pauseStart ? (now - sess.pauseStart) : 0;
-      const dropNow = sess.dropStart ? (now - sess.dropStart) : 0;      // تصمیم ۵
-      return Math.max(0, (now - sess.startedAt) - graceMs - sess.pausedTotalMs - pausedNow
-                          - (sess.dropTotalMs || 0) - dropNow);
-    }
-    function creditPhase(sess) {
-      if (sess.dropStart) return 'drop';                               // تصمیم ۵: وقفهٔ محلی
-      if (sess.pauseStart) return 'paused';
-      if ((creditNow() - sess.startedAt) < (CREDITS.setupGraceSeconds || 0) * 1000) return 'grace';
-      return 'billing';
-    }
-
-    function tickChargeSession() {
-      if (!creditSession) return;
-      const st = creditState();
-      const phase = creditPhase(creditSession);
-      const charge = computeCharge(creditBillableMs(creditSession) / 60000, creditSession.freeLeft, creditSession.phone);
-
-      const dropMs = (creditSession.dropTotalMs || 0)
-        + (creditSession.dropStart ? (creditNow() - creditSession.dropStart) : 0);   // تصمیم ۵
-      const totalMinutes = Math.floor((creditNow() - creditSession.startedAt) / 60000);
-      const clock = document.getElementById('creditSessionClock');
-      if (clock) clock.textContent = fmtDigits(`${String(Math.floor(totalMinutes / 60)).padStart(2, '0')}:${String(totalMinutes % 60).padStart(2, '0')}`);
-
-      const phaseEl = document.getElementById('creditSessionPhase');
-      if (phaseEl) {
-        phaseEl.textContent = phase === 'grace' ? T('credit.phase.grace')
-          : phase === 'paused' ? T('credit.phase.paused')
-          : phase === 'drop' ? T('credit.phase.drop')
-          : T('credit.phase.running');
-      }
-      const pauseBtn = document.getElementById('creditSessionPauseBtn');
-      if (pauseBtn) pauseBtn.textContent = phase === 'paused' ? T('credit.btn.resume') : T('credit.btn.pause');
-      const dropBtn = document.getElementById('creditSessionDropBtn');
-      if (dropBtn) {
-        dropBtn.textContent = phase === 'drop' ? T('credit.btn.reconnected') : T('credit.btn.drop');
-        dropBtn.setAttribute('aria-pressed', phase === 'drop' ? 'true' : 'false');
-      }
-
-      const freeEl = document.getElementById('creditSessionFree');
-      if (freeEl) freeEl.textContent = T('credit.session.free', { n: creditFa(charge.freeLeftAfter) });
-      const burnEl = document.getElementById('creditSessionBurn');
-      if (burnEl) burnEl.textContent = T('credit.session.burn', { cost: creditFa(charge.cost), cap: creditFa(creditSession.cap) });
-
-      // تصمیم ۴: اعلان کم‌موجودی — «N دقیقه تا اتمام اعتبار» + تغییر اعتبار
-      const remainingMinutes = Math.max(0, charge.freeLeftAfter) + Math.max(0, st.balance - charge.cost);
-      const low = (CREDITS.lowBalanceMinutes || 0) > 0 && remainingMinutes <= CREDITS.lowBalanceMinutes;
-      const alertEl = document.getElementById('creditSessionAlert');
-      const alertTextEl = document.getElementById('creditSessionAlertText');
-      if (alertTextEl) alertTextEl.textContent = T('credit.alert.low');
-      if (alertEl) { alertEl.classList.toggle('hidden', !low); alertEl.classList.toggle('flex', low); }
-      if (low && !creditSession.warnedLow) {
-        creditSession.warnedLow = true;
-        showToast(T('credit.toast.low'));
-      }
-      if (!low) creditSession.warnedLow = false;
-
-      // سقف مصرف این جلسه (تصمیم نسخهٔ ۱: فقط سقف، اعتبار صفر، یا پایان دستی)
-      if (creditSession.cap > 0 && charge.cost >= creditSession.cap) {
-        stopChargeSession('cap');
-        showToast(T('credit.toast.cap'));
-        return;
-      }
-      if (charge.cost > st.balance) {
-        stopChargeSession('out-of-credit');
-        showToast(T('credit.toast.out'));
-      }
-    }
-    function stopChargeSession(reason) {
-      if (!creditSession) return null;
-      const st = creditState();
-      const totalMs = creditNow() - creditSession.startedAt;
-      const charge = computeCharge(creditBillableMs(creditSession) / 60000, creditSession.freeLeft, creditSession.phone);
-      const affordable = Math.min(charge.cost, st.balance);
-      const charged = (reason === 'cap') ? Math.min(charge.cost, creditSession.cap) : affordable;
-      if (charge.phone) {
-        st.freeByPhone[charge.phone] = charge.freeLeftAfter;   // ماندهٔ همین شماره به‌روز می‌شود
-        st.lastPhone = charge.phone;
-      }
-      const deducted = Math.max(0, Math.min(charged, st.balance));
-      st.balance = st.balance - deducted;
-      st.spentTotal += deducted;
-      creditConsumeLots(st, deducted);          // تصمیم ۱: مصرف FIFO برای درست‌ماندن تاریخ انقضا
-      const summary = {
-        code: creditSession.code,
-        phone: charge.phone,
-        phoneMasked: creditMaskPhone(charge.phone),
-        minutes: charge.minutes,                       // دقیقهٔ محاسبه‌شده (پس از راه‌اندازی و توقف‌ها)
-        totalMinutes: Math.floor(totalMs / 60000),     // کل زمان جلسه
-        graceMinutes: Math.round((CREDITS.setupGraceSeconds || 0) / 60),
-        pausedMinutes: Math.floor(creditSession.pausedTotalMs / 60000),
-        dropMinutes: Math.floor(((creditSession.dropTotalMs || 0)
-          + (creditSession.dropStart ? (creditNow() - creditSession.dropStart) : 0)) / 60000),
-        freeMinutes: charge.freeUsed,
-        chargedMinutes: charge.chargeable,
-        cost: deducted,
-        wanted: charge.cost,
-        cap: creditSession.cap,
-        balanceAfter: st.balance,
-        freeMinutesLeft: charge.freeLeftAfter,
-        reason: reason || 'user',
-        endedAt: new Date().toISOString()
-      };
-      st.sessions.unshift(summary);
-      st.sessions = st.sessions.slice(0, 20);
-      creditLog(st, 'session', -summary.cost,
-        T('credit.log.session', { code: creditSession.code, phone: summary.phoneMasked, minutes: creditFa(summary.minutes), free: creditFa(charge.freeUsed) })
-          + (summary.cap ? T('credit.log.cap', { cap: creditFa(summary.cap) }) : '') + (summary.dropMinutes ? T('credit.log.drop', { n: creditFa(summary.dropMinutes) }) : ''));
-      if (creditSession.timer) clearInterval(creditSession.timer);
-      creditSession = null;
-      creditSave(st);
-      const bar = document.getElementById('creditSessionBar');
-      if (bar) bar.classList.add('hidden');
-      // The local session record is also stored in the browser ticket for the tracking UI.
-      try {
-        const tickets = JSON.parse(localStorage.getItem('poshtiban_tickets') || '{}');
-        const t = tickets[summary.code];
-        if (t) {
-          t.credits = { minutes: summary.minutes, totalMinutes: summary.totalMinutes, freeMinutes: summary.freeMinutes,
-                        cost: summary.cost, cap: summary.cap, phone: summary.phone, freeMinutesLeft: summary.freeMinutesLeft };
-          t.creditsText = T('credit.ticket.text', { phone: summary.phoneMasked, minutes: creditFa(summary.totalMinutes), cost: creditFa(summary.cost) });
-          localStorage.setItem('poshtiban_tickets', JSON.stringify(tickets));
-        }
-      } catch (e) {}
-      return summary;
-    }
-
-    /* Local simulator controls: pause/resume; paused time is excluded from its counter. */
-    function pauseChargeSession() {
-      if (!creditSession) return null;
-      if (creditSession.pauseStart) {                      // ادامه
-        creditSession.pausedTotalMs += creditNow() - creditSession.pauseStart;
-        creditSession.pauseStart = null;
-        showToast(T('credit.toast.resumed'));
-      } else {                                             // توقف موقت
-        creditSession.pauseStart = creditNow();
-        showToast(T('credit.toast.paused'));
-      }
-      tickChargeSession();
-      return creditSession;
-    }
-
-    /* Local pause simulation: time in this state is excluded from the local counter; no remote connection or staff response is implied. */
-    function toggleWorkshopDrop() {
-      if (!creditSession) return null;
-      if (creditSession.dropStart) {
-        creditSession.dropTotalMs = (creditSession.dropTotalMs || 0) + (creditNow() - creditSession.dropStart);
-        creditSession.dropStart = null;
-        showToast(T('credit.toast.dropended'));
-      } else {
-        if (creditSession.pauseStart) pauseChargeSession();          // توقف موقت و قطعی هم‌زمان معنا ندارد
-        creditSession.dropStart = creditNow();
-        showToast(T('credit.toast.dropstarted'));
-      }
-      tickChargeSession();
-      return creditSession;
-    }
-
-    /* تصمیم ۲: پنجرهٔ ۴۸ ساعتهٔ اعتراض به مصرف جلسه */
-    function creditDisputeState(code) {
-      const st = creditState();
-      const c = String(code || '').trim().toUpperCase();
-      const session = (st.sessions || []).find(x => String(x.code).toUpperCase() === c) || null;
-      const dispute = (st.disputes || []).find(d => String(d.code).toUpperCase() === c) || null;
-      const endedAt = session && session.endedAt ? new Date(session.endedAt).getTime() : null;
-      const now = creditNow();
-      const withinWindow = !!(endedAt && !dispute && now <= endedAt + (CREDITS.disputeWindowHours || 48) * 3600000);
-      return { code: c, session, dispute, endedAt, withinWindow, windowHours: CREDITS.disputeWindowHours || 48 };
-    }
-    function toggleDisputeForm() {
-      const form = document.getElementById('trackDisputeForm');
-      if (!form) return;
-      form.classList.toggle('hidden');
-      if (!form.classList.contains('hidden')) {
-        const ta = document.getElementById('trackDisputeReason');
-        if (ta) ta.focus();
-      }
-    }
-    function submitCreditDispute() {
-      const ta = document.getElementById('trackDisputeReason');
-      const reason = (ta && ta.value || '').trim();
-      const code = ((document.getElementById('trackingSearchInput') || {}).value || '').trim().toUpperCase();
-      if (reason.length < 3) { showToast(T('credit.dispute.short')); return null; }
-      const st = creditState();
-      const d = creditDisputeState(code);
-      if (!d.session) { showToast(T('credit.dispute.nosession')); return null; }
-      if (d.dispute) { showToast(T('credit.dispute.exists')); return d.dispute; }
-      if (!d.withinWindow) { showToast(T('credit.dispute.window')); return null; }
-      const rec = { code: d.code, at: new Date().toISOString(), reason, status: 'open',
-                    phoneMasked: d.session.phoneMasked, cost: d.session.cost };
-      st.disputes.unshift(rec);
-      st.disputes = st.disputes.slice(0, 20);
-      creditLog(st, 'dispute', 0, T('credit.log.dispute', { code: d.code }));
-      creditSave(st);
-      if (ta) ta.value = '';
-      renderTrackDispute(d.code);
-      showToast(T('credit.toast.dispute'));
-      return rec;
-    }
-    function renderTrackDispute(code) {
-      const row = document.getElementById('trackDisputeRow');
-      const btn = document.getElementById('trackDisputeBtn');
-      const form = document.getElementById('trackDisputeForm');
-      const statusEl = document.getElementById('trackDisputeStatus');
-      if (!row) return;
-      const d = creditDisputeState(code);
-      if (!d.session) { row.classList.add('hidden'); row.classList.remove('flex'); return; }
-      row.classList.remove('hidden');
-      row.classList.add('flex');
-      if (form) { form.classList.add('hidden'); }
-      if (d.dispute) {
-        if (statusEl) statusEl.textContent = T('credit.dispute.saved');
-        if (btn) { btn.classList.add('hidden'); btn.classList.remove('inline-block'); }
-        return;
-      }
-      if (d.withinWindow) {
-        if (statusEl) statusEl.textContent = T('credit.dispute.terms');
-        if (btn) { btn.classList.remove('hidden'); btn.classList.add('inline-block'); btn.textContent = T('credit.dispute.btn'); }
-        return;
-      }
-      if (statusEl) statusEl.textContent = T('credit.dispute.window');
-      if (btn) { btn.classList.add('hidden'); btn.classList.remove('inline-block'); }
-    }
-    function sessionCapChip(cap) { return creditFa(cap); }
-    function topUpCredits(packId) {
-      const pack = CREDITS.packs.find(p => p.id === packId);
-      if (!pack) return null;
-      const st = creditState();
-      st.balance += pack.credits;
-      if (!Array.isArray(st.lots)) st.lots = [];
-      st.lots.push({ at: new Date().toISOString(), credits: pack.credits, left: pack.credits, pack: pack.title });
-      creditLog(st, CREDITS.demoMode ? 'demo-topup' : 'topup', pack.credits,
-        T('credit.log.topup', { pack: T(pack.title) }));
-      creditSave(st);
-      showToast(T('credit.toast.topup', { pack: T(pack.title) }));
-      return st.balance;
-    }
-
-    function resetCreditDemo() {
-      const st = creditState();
-      st.balance = 0; st.freeByPhone = {}; st.grants = {}; st.lastPhone = '';
-      st.history = []; st.spentTotal = 0; st.sessions = []; st.lots = []; st.disputes = [];
-      try { localStorage.removeItem('poshtiban_last_phone'); } catch (e) {}
-      creditSave(st);
-      showToast(T('credit.toast.reset'));
-    }
-
-    /* چیپ اعتبار داخل مودال ریموت — با هر کاراکتری که در فیلد شماره تایپ می‌شود به‌روز می‌شود */
-    function updateRemoteCreditChip() {
-      const st = creditState();
-      const balanceEl = document.getElementById('remoteCreditBalance');
-      if (balanceEl) balanceEl.textContent = creditFa(st.balance);
-      const noteEl = document.getElementById('remoteCreditNote');
-      if (!noteEl) return;
-      const typed = creditNormalizePhone((document.getElementById('remotePhoneInput') || {}).value || '');
-      if (typed.length !== 11) {
-        noteEl.textContent = T('credit.terms.none');
-        return;
-      }
-      const free = creditFreeRemaining(typed);
-      noteEl.textContent = !free.known
-        ? T('credit.phone.unknown')
-        : free.left > 0
-          ? T('credit.phone.left', { n: creditFa(free.left) })
-          : T('credit.phone.none');
-    }
-
-    function renderCreditUI() {
-      const st = creditState();
-      const bal = document.getElementById('walletBalance');
-      if (bal) bal.textContent = creditFa(st.balance);
-
-      // تصمیم ۱: تاریخ انقضای اعتبار + تصمیم ۳: اعتبار ماهانهٔ اطلاعات خدمات دوره‌ای
-      const expEl = document.getElementById('walletExpiryNote');
-      if (expEl) {
-        const info = creditExpiryInfo();
-        expEl.textContent = info.hasLot
-          ? T('credit.expiry.none')
-          : T('credit.expiry.none');
-      }
-      const careEl = document.getElementById('walletCareNote');
-      if (careEl) {
-        careEl.textContent = T('credit.care.none');
-      }
-
-      const freeList = Object.keys(st.grants).sort((a, b) => (st.freeByPhone[b] || 0) - (st.freeByPhone[a] || 0));
-      const lastFree = creditFreeRemaining(st.lastPhone || '');
-      const free = document.getElementById('walletFreeMinutes');
-      if (free) free.textContent = lastFree.phone && lastFree.known
-        ? T('credit.minutes.local', { n: creditFa(lastFree.left) })
-        : T('credit.pack.span');
-      const listEl = document.getElementById('walletFreeList');
-      if (listEl) {
-        listEl.innerHTML = freeList.length
-          ? freeList.map(p => `<div class="flex items-center justify-between gap-2 py-1 border-b border-black/[0.04] dark:border-white/[0.04]">
-              <span class="text-brand-gray font-mono" dir="ltr">${creditMaskPhone(p)}</span>
-              <b class="${(st.freeByPhone[p] || 0) > 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-brand-gray'} whitespace-nowrap">
-                ${mdEscape((st.freeByPhone[p] || 0) > 0 ? T('credit.minutes.local', { n: creditFa(st.freeByPhone[p]) }) : T('credit.minutes.none'))}
-              </b>
-            </div>`).join('')
-          : `<span class="text-brand-gray">${mdEscape(T('credit.wallet.empty'))}</span>`;
-      }
-
-      updateRemoteCreditChip();
-
-      const packsEl = document.getElementById('walletPacks');
-      if (packsEl && (!packsEl.children.length || packsEl.dataset.lang !== curLang())) {
-        packsEl.dataset.lang = curLang();
-        packsEl.innerHTML = CREDITS.packs.map(p => `
-          <button type="button" data-onclick="topUpCredits('${p.id}')" class="text-right p-3 rounded-2xl border border-black/[0.08] dark:border-white/[0.08] hover:border-brand-blue transition">
-            <b class="block text-sm font-black text-brand-blue">${creditFa(p.credits)}</b>
-            <span class="block text-[10px] text-brand-gray">${mdEscape(T(p.hint))} — ${mdEscape(T(p.span))}</span>
-            <span class="block text-[10px] font-bold text-brand-dark dark:text-white mt-1">${mdEscape(T(p.title))}</span>
-            <span class="block text-[10px] text-brand-gray">${mdEscape(T('credit.pack.nopay'))}</span>
-          </button>`).join('');
-      }
-      const noteEl = document.getElementById('walletDemoNote');
-      if (noteEl) noteEl.textContent = CREDITS.demoMode
-        ? T('credit.demo.note')
-        : T('credit.gateway.none');
-      const histEl = document.getElementById('walletHistory');
-      if (histEl) {
-        histEl.innerHTML = st.history.length
-          ? st.history.map(h => `<div class="flex items-center justify-between gap-2 py-1 border-b border-black/[0.04] dark:border-white/[0.04]">
-              <span class="text-brand-gray truncate">${mdEscape(h.note || h.kind)}</span>
-              <b class="${h.amount < 0 ? 'text-amber-600 dark:text-amber-400' : 'text-emerald-600 dark:text-emerald-400'} whitespace-nowrap">${h.amount > 0 ? '+' : ''}${creditFa(h.amount)}</b>
-            </div>`).join('')
-          : `<span class="text-brand-gray">${mdEscape(T('credit.history.empty'))}</span>`;
-      }
-      renderSessionCapChoices();
-      const sumEl = document.getElementById('remoteSuccessCredit');
-      if (sumEl) {
-        if (creditSession) {
-          sumEl.textContent = T('credit.session.active', { n: creditFa(creditSession.freeLeft) });
-        } else {
-          const last = creditFreeRemaining(creditLastPhone());
-          sumEl.textContent = !last.phone
-            ? T('credit.terms.none')
-            : last.known && last.left > 0
-              ? T('credit.phone.summary', { phone: creditMaskPhone(last.phone), n: creditFa(last.left) })
-              : T('credit.phone.summary', { phone: creditMaskPhone(last.phone), n: creditFa(last.left) });
-        }
-      }
-    }
-
-    /* انتخاب سقف مصرف جلسه — پیش از شروع، با تأیید کاربر (قاعدهٔ قفل‌شدهٔ نسخهٔ ۱) */
-    let chosenSessionCap = null;
-    function renderSessionCapChoices() {
-      const wrap = document.getElementById('sessionCapChoices');
-      if (!wrap) return;
-      if (chosenSessionCap === null) chosenSessionCap = CREDITS.sessionCapDefault;
-      wrap.innerHTML = CREDITS.sessionCaps.map(c => `
-        <button type="button" data-onclick="chooseSessionCap(${c})" aria-pressed="${c === chosenSessionCap}"
-                class="px-2.5 py-1 rounded-full text-[10px] font-bold border transition ${c === chosenSessionCap
-                  ? 'bg-brand-blue text-white border-brand-blue'
-                  : 'bg-white/60 dark:bg-white/5 text-brand-dark dark:text-white border-black/[0.08] dark:border-white/[0.08] hover:border-brand-blue'}">
-          ${mdEscape(T('credit.cap.chip', { n: creditFa(c) }))}
-        </button>`).join('');
-    }
-    function chooseSessionCap(cap) {
-      chosenSessionCap = Number(cap) || CREDITS.sessionCapDefault;
-      renderSessionCapChoices();
-    }
-    function startSessionFromSuccess() {
-      const code = (document.getElementById('remoteSuccessCode') || {}).textContent || '';
-      const phone = (document.getElementById('remotePhoneInput') || {}).value || '';
-      startChargeSession(code.trim(), phone, chosenSessionCap || CREDITS.sessionCapDefault);
-      closeRemoteModal();
-    }
-
-    function openWalletModal() {
-      playHapticSound('click');
-      const modal = document.getElementById('walletModal');
-      if (!modal) return;
-      renderCreditUI();
-      modal.classList.remove('hidden');
-      modal.classList.add('grid');
-      layerOpen(modal, document.activeElement);
-      lockBodyScroll();
-    }
-    function closeWalletModal() {
-      const modal = document.getElementById('walletModal');
-      if (modal) { modal.classList.add('hidden'); modal.classList.remove('grid'); layerClose(modal); }
-      unlockBodyScroll();
     }
 
     function sendQuickAiQuery(query) {
@@ -3029,9 +2411,9 @@
     /* W2 task 13 (spec 9): the focus stack. Every window and the drawer is a layer root, a direct child of <body>.
        Opening pushes {root, opener}; only the top layer is interactive (every other child of <body> is inert);
        closing focuses the opener, else an ancestor's opener that is still shown, else <main>. Esc closes only the top. */
-    const DIALOG_IDS = ['remoteModal', 'bookingModal', 'trackingModal', 'walletModal', 'aiSettingsModal', 'aiChatDrawer', 'phoneCodeModal', 'legalModal'];
+    const DIALOG_IDS = ['remoteModal', 'bookingModal', 'trackingModal', 'aiSettingsModal', 'aiChatDrawer', 'phoneCodeModal', 'legalModal'];
     const LAYER_CLOSE = { remoteModal: () => closeRemoteModal(), bookingModal: () => closeBookingModal(), trackingModal: () => closeTrackingModal(),
-      walletModal: () => closeWalletModal(), aiSettingsModal: () => closeAiSettingsModal(), aiChatDrawer: () => toggleAiDrawer(false),
+      aiSettingsModal: () => closeAiSettingsModal(), aiChatDrawer: () => toggleAiDrawer(false),
       phoneCodeModal: () => closePhoneCode(false), legalModal: () => closeLegalModal() };
     const layers = [];   // {root, openers}: openers[0] is the layer's own; a parent closed under it adds its own after it
     const dialogFocusables = el => [...el.querySelectorAll('a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex="0"]')]
@@ -3085,12 +2467,15 @@
         root.appendChild(st);
       });
       document.addEventListener('keydown', e => {
-        const top = layerTop();
+        const drawer = document.getElementById('mobileDrawer');   // the phone menu is not a layer: it trails its own button inside the header
+        const top = layerTop() || (drawer && !drawer.classList.contains('hidden') ? drawer : null);
         if (e.key !== 'Tab' || !top) return;
         const items = dialogFocusables(top);
+        if (top === drawer) items.unshift(document.getElementById('mobileMenuBtn'));
         if (!items.length) return;
         const first = items[0], last = items[items.length - 1], at = document.activeElement;
-        if (!top.contains(at)) { e.preventDefault(); first.focus(); }
+        const inside = top.contains(at) || (top === drawer && at === first);   // the menu button is part of the open menu
+        if (!inside) { e.preventDefault(); first.focus(); }
         else if (e.shiftKey && at === first) { e.preventDefault(); last.focus(); }
         else if (!e.shiftKey && at === last) { e.preventDefault(); first.focus(); }
       });
@@ -3149,6 +2534,7 @@
       const input = document.getElementById('creditCalcInput');
       const out = document.getElementById('creditCalcOut');
       if (!input || !out) return;
+      if (document.activeElement !== input && latinDigits(input.value) === '120') input.value = fmtNum(120, curLang());   // the default follows the language (never while typing)
       const n = parseInt(latinDigits(input.value).replace(/[^0-9]/g, ''), 10);
       const { min, max } = PRICING.custom;
       if (!n || n < min || n > max) {
@@ -3388,7 +2774,7 @@ other: { name: "کار دیگر", type: "توضیح تو" }
       
       if (countText) countText.textContent = selectedBookingServiceIds.size === 0
         ? T('booking.count.none')
-        : T('booking.count', { n: fmtNum(selectedBookingServiceIds.size) });
+        : bookCountText();
       
     }
 
@@ -3717,7 +3103,7 @@ other: { name: "کار دیگر", type: "توضیح تو" }
         });
 
         if (timeSummary) timeSummary.textContent = T('booking.summary.time', { date: bookingDateLabel(selectedBookingDateObj) });
-        if (countSummary) countSummary.textContent = T('booking.count', { n: fmtNum(selectedBookingServiceIds.size) });
+        if (countSummary) countSummary.textContent = bookCountText();
         if (priceSummary) priceSummary.textContent = T('booking.summary.price');
       }
 
@@ -3728,6 +3114,10 @@ other: { name: "کار دیگر", type: "توضیح تو" }
     function getBookVisitChoice() {
       const el = document.querySelector('input[name="bookVisitChoice"]:checked');
       return el ? el.value : 'office';
+    }
+    function bookCountText() {
+      const n = selectedBookingServiceIds.size;
+      return T(n === 1 && curLang() === 'en' ? K('booking.count.one') : K('booking.count'), { n: fmtNum(n) });   // English only: Persian has no plural
     }
     function updateBookVisitChoice() {
       const wrap = document.getElementById('bookAddressWrap');
@@ -3740,7 +3130,21 @@ other: { name: "کار دیگر", type: "توضیح تو" }
       if (charger) charger.textContent = visit ? T('booking.intake.charger.visit') : T('booking.intake.charger.office');
     }
 
-    function updateIntakeCheckboxesState() {
+    // same rules as confirmBooking and the remote form; the errors show once a field is left (quiet = while typing: only clears them)
+    const BOOK_CHECKS = [
+      ['bookNameInput', 'bookNameError', K('rform.error.name'), el => el.validity.valid && el.value.trim().length >= 2],
+      ['bookPhoneInput', 'bookPhoneError', K('form.phone.invalid'), el => /^09[0-9]{9}$/.test(normalizeFaDigits(el.value.trim()))]
+    ];
+    function updateBookFieldErrors(quiet, anyTick) {
+      return BOOK_CHECKS.map(([id, errId, key, ok]) => {
+        const el = document.getElementById(id);
+        if (!el) return true;
+        const good = ok(el);
+        if (good || !quiet) setFieldError(el, errId, !good && (el.value.trim() || anyTick) ? key : null);
+        return good;
+      }).every(Boolean);
+    }
+    function updateIntakeCheckboxesState(quiet) {
       const c1 = document.getElementById("checkIntakeCharger");
       const c2 = document.getElementById("checkIntakeBackup");
       const c3 = document.getElementById("checkIntakePassword");
@@ -3753,7 +3157,8 @@ other: { name: "کار دیگر", type: "توضیح تو" }
         countText.textContent = T('booking.intake.count', { n: fmtNum(count) });
       }
 
-      const allChecked = count === 3;
+      const fieldsOk = updateBookFieldErrors(quiet === true, count > 0);
+      const allChecked = count === 3 && fieldsOk;
       btn.disabled = !allChecked;
       if (allChecked) {
         btn.className = "w-2/3 py-3 rounded-full text-xs font-bold transition-all book-submit-btn-active";
@@ -3836,7 +3241,7 @@ other: { name: "کار دیگر", type: "توضیح تو" }
       if (successCode) successCode.textContent = result.code;
       document.getElementById('bookSuccessPanel').classList.toggle('hidden', !result.newPanel);
       if (successName) successName.textContent = clientName;
-      if (successCount) successCount.textContent = T('booking.count', { n: fmtNum(selectedBookingServiceIds.size) });
+      if (successCount) successCount.textContent = bookCountText();
       if (successTime) successTime.textContent = T('booking.success.time', { date: bookingDateLabel(selectedBookingDateObj) });
       if (successLine) successLine.textContent = visitChoice === 'visit'
         ? T('booking.success.visit')
@@ -4578,29 +3983,17 @@ other: { name: "کار دیگر", type: "توضیح تو" }
           const grid = document.getElementById('calDaysGrid');
           if (grid && grid.children.length) renderCalendarDays();
         },
-        renderCreditUI, () => { if (creditSession) tickChargeSession(); else creditBarIdle(); },
         () => { const r = document.getElementById('phoneCodeResend'); if (r && !phoneCodeState) r.textContent = T('phonecode.resend'); },
-        () => { const t = document.getElementById('toastBox'); if (t && t.classList.contains('opacity-0')) t.textContent = T('toast.placeholder'); },
+        () => { const t = document.getElementById('toastBox'); if (t) { clearTimeout(toastTimer); t.classList.add('opacity-0', 'pointer-events-none'); t.textContent = T('toast.placeholder'); } },   // a shown toast is in the old language: drop it
         () => { const b = document.getElementById('aiGeneratedBadge'); const sp = b && b.classList.contains('hidden') && b.querySelector('span:last-child'); if (sp) sp.textContent = T('ai.badge.placeholder'); },
         bookingSummaryTexts];
       parts.forEach(f => { try { f(); } catch (e) { console.error('pp:languagechange part failed', e); } });
     }
 
-    // the session bar's texts while no local session runs (the bar is hidden then; a running session re-renders every second)
-    function creditBarIdle() {
-      const set = (id, text) => { const el = document.getElementById(id); if (el) el.textContent = text; };
-      set('creditSessionClock', fmtDigits('00:00'));
-      set('creditSessionPhase', T('credit.phase.grace'));
-      set('creditSessionFree', T('credit.session.free', { n: '—' }));
-      set('creditSessionBurn', T('credit.session.burn', { cost: fmtNum(0), cap: fmtNum(CREDITS.sessionCapDefault || 0) }));
-      set('creditSessionAlertText', T('credit.alert.low'));
-      set('creditSessionDropBtn', T('credit.btn.drop'));
-      set('creditSessionPauseBtn', T('credit.btn.pause'));
-    }
     // the booking window's summary (step 3) and success (step 4) texts in the shown language
     function bookingSummaryTexts() {
       const set = (id, text) => { const el = document.getElementById(id); if (el) el.textContent = text; };
-      const n = T('booking.count', { n: fmtNum(selectedBookingServiceIds.size) });
+      const n = bookCountText();
       const when = bookingDateLabel(selectedBookingDateObj);
       set('bookSummaryTime', when ? T('booking.summary.time', { date: when }) : '');
       set('bookSummaryServiceCount', n);

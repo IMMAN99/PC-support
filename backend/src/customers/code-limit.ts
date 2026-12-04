@@ -22,7 +22,9 @@ export function endSend(phone: string): void { sending.delete(phone); }
 
 /** Counts one code as sent. Called after a successful send, so a provider failure costs the customer no try (audit C-13). */
 export async function recordCodeSent(phone: string, ip: string | null): Promise<void> {
-  if (config.authRateLimit) await writeAudit({ action: "customer.code_sent", target: hashed(phone), ip });
+  if (!config.authRateLimit) return;
+  const known = (await prisma.user.findUnique({ where: { phoneNumber: phone }, select: { role: true } }))?.role === "customer";
+  await writeAudit({ action: "customer.code_sent", target: hashed(phone), ip, ...(known ? {} : { details: { newNumber: true } }) });
 }
 
 /** Refuses every send once all customers together used `customerCodesPerDayGlobal` codes in 24 hours (SMS cost cap, audit F-01).
@@ -41,11 +43,22 @@ async function checkGlobalCap(phone: string): Promise<void> {
   throw new APIError("TOO_MANY_REQUESTS", { message: "TOO_MANY_CODES" });
 }
 
+/** Codes from one address to numbers that are not customers yet, per 24 hours: one address cannot use up the new-customer
+ *  share of the global cap. High enough for a shared carrier address (CGNAT); existing customers are never counted against it. */
+async function checkNewNumbersPerIp(phone: string, ip: string | null): Promise<void> {
+  if (!ip) return;
+  if ((await prisma.user.findUnique({ where: { phoneNumber: phone }, select: { role: true } }))?.role === "customer") return;
+  const fromIp = await prisma.auditLog.count({ where: { action: "customer.code_sent", ip, createdAt: { gte: new Date(Date.now() - 86_400_000) },
+    details: { path: ["newNumber"], equals: true } } }); // only sends to new numbers: a shared address busy with customers' sign-ins is not held
+  if (fromIp >= config.customerCodesNewPerIpPerDay) throw new APIError("TOO_MANY_REQUESTS", { message: "TOO_MANY_CODES" });
+}
+
 /** The hourly limit, the gap and the any-address daily ceiling count the number's sends from any address; the daily limit
  *  only the sends from `ip`, so a stranger's requests cannot use up the customer's day (audit F-01). */
 export async function checkCodeLimit(phone: string, ip: string | null): Promise<void> {
   if (!config.authRateLimit) return;
   await checkGlobalCap(phone);
+  await checkNewNumbersPerIp(phone, ip);
   const target = hashed(phone);
   const now = Date.now();
   const rows = await prisma.auditLog.findMany({ where: { action: "customer.code_sent", target, createdAt: { gte: new Date(now - 86_400_000) } }, select: { createdAt: true, ip: true } });

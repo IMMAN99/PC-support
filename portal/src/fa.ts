@@ -92,10 +92,14 @@ const ERRORS: Record<string, string> = {
   LAST_ADMIN: "آخرین مدیر فعال را نمی‌شود حذف کرد.",
   TOTP_REQUIRED: "اول ورود دومرحله‌ای (TOTP) را فعال کن.",
   INVALID_TWO_FACTOR_CODE: "کد ورود دومرحله‌ای درست نیست.",
+  INVALID_CODE: "کد ورود دومرحله‌ای درست نیست.",
+  INVALID_BACKUP_CODE: "کد پشتیبان درست نیست.",
   NOT_APPROVED: "این بخش فقط برای کارشناس‌های تأییدشده است.",
   ALREADY_TAKEN: "این درخواست را کارشناس دیگری برداشت.",
   ONE_ACTIVE_ONLY: "هم‌زمان فقط یک درخواست فعال می‌توانی داشته باشی؛ اول کار فعلی را تمام، ارجاع یا آزاد کن.",
   SENIORS_ONLY: "این درخواست فقط برای کارشناس‌های ارشد است.",
+  ONSITE_NOT_ALLOWED: "این درخواست مراجعهٔ حضوری است و فقط کارشناس‌های کار حضوری آن را برمی‌دارند.",
+  NOT_ONSITE_TECHNICIAN: "این درخواست حضوری است؛ فقط به کارشناسی که کار حضوری انجام می‌دهد سپرده می‌شود.",
   NOTE_REQUIRED: "یک توضیح کوتاه بنویس.",
   APPOINTMENT_DETAILS_REQUIRED: "نوع و زمان نوبت را مشخص کن.",
   NOT_RELEASABLE: "فقط قبل از شروع کار یا بعد از ۱۵ دقیقه انتظار برای مشتری می‌توانی درخواست را آزاد کنی.",
@@ -114,6 +118,8 @@ const ERRORS: Record<string, string> = {
   UNKNOWN_SUBJECT: "موضوع درخواست را از فهرست انتخاب کن.",
   LEAVE_HOURS: "مرخصی باید بین ۱ تا ۱۰ ساعت کامل باشد.",
   LEAVE_IN_PAST: "زمان شروع گذشته است.",
+  INVALID_YEARS: "سابقهٔ کار باید بین ۰ تا ۶۰ سال باشد.",
+  TOO_MANY_PENDING_LEAVES: "حداکثر ۵ درخواست مرخصیِ بررسی‌نشده می‌توانی داشته باشی.",
   INVALID_DATE: "تاریخ یا ساعت درست نیست.",
   REASON_TOO_LONG: "دلیل حداکثر ۳۰۰ حرف باشد.",
   LEAVE_NOT_FOUND: "این مرخصی پیدا نشد؛ صفحه را تازه کن.",
@@ -201,13 +207,13 @@ export const AUDIT_ACTIONS = [
   "account.email_changed", "account.mobile_changed", "account.mobile_conflict", "account.password_changed", "account.username_changed",
   "admin.created", "admin.removed",
   "application.interview_recorded", "application.note_added", "application.profile_saved", "application.viewed",
-  "audit.viewed", "auth.sign_in",
+  "audit.viewed", "auth.account_locked", "auth.account_locked_any_ip", "auth.account_unlocked", "auth.second_step_failed", "auth.second_step_locked", "auth.second_step_locked_any_ip", "auth.second_step_ok", "auth.sign_in", "auth.sign_in_failed", "auth.sign_in_ok",
   "change_request.approved", "change_request.created", "change_request.rejected", "change_request.withdrawn",
-  "customer.code_sent", "customer.device_added", "customer.device_removed", "customer.device_updated", "customer.note_added",
+  "applicant.erased", "customer.code_sent", "customer.deleted", "customer.device_added", "customer.device_removed", "customer.device_updated", "customer.note_added",
   "customer.profile_updated", "customer.request_cancelled", "customer.signed_in",
   "declarations.accepted", "document.deleted", "document.uploaded", "document.viewed",
   "leave.approved", "leave.cancelled", "leave.end_approved", "leave.end_rejected", "leave.end_requested", "leave.rejected", "leave.requested",
-  "request.created", "request.viewed", "seed.demo",
+  "request.cancelled", "request.created", "request.personal_data_erased", "request.unassigned", "request.viewed", "seed.demo", "sms.daily_cap_reached",
   "technician.profile_updated", "technician.senior_removed", "technician.senior_set", "technician.signed_up",
 ];
 /** DES-03 (draft wording): readable names for the log. An action not listed here is shown as its key. */
@@ -218,6 +224,12 @@ export const AUDIT_LABEL: Record<string, string> = {
   "application.interview_recorded": "مصاحبه ثبت شد", "application.note_added": "یادداشت به درخواست همکاری اضافه شد",
   "application.profile_saved": "پروفایل کارشناس ذخیره شد", "application.viewed": "درخواست همکاری دیده شد",
   "audit.viewed": "گزارش فعالیت دیده شد", "auth.sign_in": "ورود",
+  "auth.sign_in_ok": "ورود موفق", "auth.sign_in_failed": "ورود ناموفق", "auth.account_locked": "حساب قفل شد", "auth.account_locked_any_ip": "حساب از چند آی‌پی قفل شد",
+  "auth.account_unlocked": "قفل حساب باز شد", "auth.second_step_ok": "مرحلهٔ دوم ورود موفق", "auth.second_step_failed": "مرحلهٔ دوم ورود ناموفق",
+  "auth.second_step_locked": "مرحلهٔ دوم ورود قفل شد", "auth.second_step_locked_any_ip": "مرحلهٔ دوم ورود از چند آی‌پی قفل شد",
+  "applicant.erased": "اطلاعات متقاضی پاک شد", "customer.deleted": "حساب مشتری حذف شد", "request.cancelled": "درخواست لغو شد",
+  "request.personal_data_erased": "اطلاعات شخصی درخواست پاک شد", "request.unassigned": "درخواست از کارشناس گرفته شد",
+  "sms.daily_cap_reached": "سقف پیامک روزانه پر شد",
   "change_request.approved": "درخواست اصلاح تأیید شد", "change_request.created": "درخواست اصلاح ثبت شد",
   "change_request.rejected": "درخواست اصلاح رد شد", "change_request.withdrawn": "درخواست اصلاح پس گرفته شد",
   "customer.code_sent": "کد ورود برای مشتری فرستاده شد", "customer.device_added": "دستگاه مشتری اضافه شد", "customer.device_removed": "دستگاه مشتری حذف شد",
@@ -235,3 +247,6 @@ export const AUDIT_GROUP_LABEL: Record<string, string> = {
   "customer.": "مشتری", "document.": "مدارک", "leave.": "مرخصی", "request.": "درخواست مشتری", "technician.": "کارشناس",
 };
 export const ROLE_NAME: Record<string, string> = { admin: "مدیر", technician: "کارشناس", customer: "مشتری" };
+
+/** Notes the server writes in English on request history lines (backend/src/requests/moves.ts). */
+export const EVENT_NOTES: Record<string, string> = { "assigned by admin": "سپرده‌شده توسط مدیر", "unassigned by admin": "پس‌گرفته‌شده توسط مدیر" };

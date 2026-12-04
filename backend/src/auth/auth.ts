@@ -21,7 +21,9 @@ export const MOBILE_RE = /^09\d{9}$/;
 const BLOCKED_PATHS = ["/sign-in/phone-number", "/phone-number/request-password-reset", "/phone-number/reset-password",
   "/email-otp/send-verification-otp", "/email-otp/verify-email", "/email-otp/check-verification-otp",
   "/email-otp/request-password-reset", "/email-otp/reset-password", "/sign-in/email-otp", "/forget-password/email-otp",
-  "/admin/update-user"];
+  "/admin/update-user",
+  // Answered anyone, unlimited by the human check: a list of staff usernames (S-06). Sign-up says "taken" after its puzzle.
+  "/is-username-available"];
 
 /** Anyone can call these and each one sends an SMS or email: they need a solved human check (sign-in needs it only after 3 failures). */
 const CHECKED_PATHS = ["/phone-number/send-otp", "/request-password-reset"];
@@ -29,13 +31,15 @@ const CHECKED_PATHS = ["/phone-number/send-otp", "/request-password-reset"];
 function humanCheck(headers: Headers | undefined, signIn = false): void {
   const header = headers?.get("x-human-check") ?? undefined;
   const code = signIn && !header ? "HUMAN_CHECK_REQUIRED" : "HUMAN_CHECK_FAILED";
-  try { if (code === "HUMAN_CHECK_FAILED") return verifyHumanCheck(header); } catch { /* fall through to the error below */ }
+  try { if (code === "HUMAN_CHECK_FAILED") return verifyHumanCheck(header, ipOf(headers) ?? ""); } catch { /* fall through to the error below */ }
   throw new APIError("BAD_REQUEST", { code, message: code });
 }
 
 /** Changing username, email or mobile takes over an account, so staff need a sign-in from the last 10 minutes (audit F-02). */
 const FRESH_PATHS = ["/update-user", "/email-otp/request-email-change", "/email-otp/change-email", "/phone-number/verify"];
 const FRESH_MS = 10 * 60_000;
+/** Admin and technician sessions: an absolute maximum after sign-in, so a stolen staff cookie stops working within a day. */
+const STAFF_SESSION_MAX_MS = 24 * 3600_000;
 
 /** Customers have no email; Better Auth needs one, so they get a placeholder that can never receive mail. */
 export const customerEmail = (phone: string) => `${phone}@customer.invalid`;
@@ -53,6 +57,7 @@ const CHANGE_AUDIT: Record<string, string> = {
   "/update-user": "account.username_changed", "/email-otp/change-email": "account.email_changed", "/phone-number/verify": "account.mobile_changed",
 };
 
+let sendMs = 50; // running average of real SMS send times; skipped sends wait about as long (S-07)
 const phonePlugin = phoneNumber({
   otpLength: 6,
   expiresIn: 300,
@@ -61,11 +66,23 @@ const phonePlugin = phoneNumber({
   // A new number that verifies becomes a customer account (role set in databaseHooks.user.create.before).
   signUpOnVerification: { getTempEmail: customerEmail },
   sendOTP: async ({ phoneNumber: to, code }, ctx) => {
-    // Staff sign in with password (+ TOTP), never by code: no SMS goes to a staff number. The reply is the same.
-    if (!(await assertCustomerNumber(to))) { endSend(to); return; }
+    const ip = ipOf(ctx?.headers);
+    const owner = await prisma.user.findUnique({ where: { phoneNumber: to }, select: { role: true } });
+    // Staff sign in with password (+ TOTP), never by code: no SMS goes to a staff number. A customer's number still gets its
+    // code when a technician enters it: a person who is both learns from verify that the number is on their customer account.
+    if (owner && owner.role !== "customer") {
+      // Same wait and same quota row as a real send, so neither the reply time nor the per-number limits tell the number's owner (S-07).
+      try {
+        await new Promise((r) => setTimeout(r, sendMs * (0.75 + Math.random() * 0.5)));
+        await recordCodeSent(to, ip);
+      } finally { endSend(to); }
+      return;
+    }
+    const started = Date.now();
     try {
       await sendSmsCode(to, code);
-      await recordCodeSent(to, ipOf(ctx?.headers)); // only a delivered send counts against the number (audit C-13)
+      sendMs = sendMs * 0.8 + (Date.now() - started) * 0.2;
+      await recordCodeSent(to, ip); // only a delivered send counts against the number (audit C-13)
     } finally { endSend(to); }
   },
 });
@@ -84,13 +101,13 @@ export const auth = betterAuth({
     minPasswordLength: 12,
     revokeSessionsOnPasswordReset: true,
     sendResetPassword: async ({ user, url }) => {
-      await sendEmail(user.email, "Reset your password", url);
+      await sendEmail(user.email, "بازیابی رمز عبور پشتیبان پی‌سی", `برای گذاشتن رمز تازه، این پیوند را باز کن: ${url}\nاگر این درخواست از طرف تو نبود، این پیام را نادیده بگیر.`);
     },
   },
   emailVerification: {
     sendOnSignUp: true,
     sendVerificationEmail: async ({ user, url }) => {
-      await sendEmail(user.email, "Verify your email", url);
+      await sendEmail(user.email, "تأیید ایمیل پشتیبان پی‌سی", `برای تأیید ایمیلت، این پیوند را باز کن: ${url}`);
     },
   },
   user: {
@@ -132,6 +149,8 @@ export const auth = betterAuth({
         throw new APIError("FORBIDDEN", { message: "Not available" });
       }
       if (overHttp && CHECKED_PATHS.includes(ctx.path)) humanCheck(ctx.headers);
+      // "Trust this device" would skip the second step for 30 days; staff always enter the code.
+      if (TWO_FACTOR_PATHS.includes(ctx.path) && ctx.body && typeof ctx.body === "object") (ctx.body as { trustDevice?: boolean }).trustDevice = false;
       // Anyone can ask for a verification mail to a registered address; the signed-in technician's resend (portal Verify page) needs no puzzle.
       if (overHttp && ctx.path === "/send-verification-email" && !(await getSessionFromHeaders(ctx.headers))) humanCheck(ctx.headers);
       if (overHttp && FRESH_PATHS.includes(ctx.path)) {
@@ -145,8 +164,8 @@ export const auth = betterAuth({
       if (ctx.path === "/sign-up/email" && overHttp) {
         throw new APIError("FORBIDDEN", { message: "USE_TECHNICIAN_SIGN_UP" });
       }
-      if (ctx.path === "/sign-in/username" || ctx.path === "/is-username-available") {
-        // The plugin checks these two un-normalized; normalize first so «SARA_K» and «علي» find «sara_k» and «علی».
+      if (ctx.path === "/sign-in/username") {
+        // The plugin checks this un-normalized; normalize first so «SARA_K» and «علي» find «sara_k» and «علی».
         const name = normalizeUsername(String(ctx.body?.username ?? ""));
         // Bad format gets the same answer as a wrong password (the plugin would answer 422 and hint at the rules).
         if (ctx.path === "/sign-in/username" && !isValidUsername(name)) {
@@ -222,6 +241,12 @@ export const auth = betterAuth({
         const u = (returned as { user?: { id?: string; banned?: boolean | null; banExpires?: Date | string | null } } | null)?.user;
         if (u?.banned && (!u.banExpires || new Date(u.banExpires).getTime() > Date.now())) {
           await prisma.session.deleteMany({ where: { userId: u.id } });
+          return ctx.json(null);
+        }
+        // Staff sessions end STAFF_SESSION_MAX_MS after sign-in even when used every day (customers keep the 7-day rolling session).
+        const s = (returned as { session?: { id?: string; createdAt?: Date | string } } | null)?.session;
+        if (u && s?.id && (u as { role?: string | null }).role !== "customer" && s.createdAt && Date.now() - new Date(s.createdAt).getTime() > STAFF_SESSION_MAX_MS) {
+          await prisma.session.deleteMany({ where: { id: s.id } });
           return ctx.json(null);
         }
       }
