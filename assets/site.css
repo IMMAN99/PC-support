@@ -283,6 +283,9 @@ html.dark .pp-hero-v3 :is(.pp-scan, .pp-ask-box, .pp-chip) { --surface: #FFFFFF;
 .pp-hero-v3 .pp-scan-bar { bottom: auto; height: 4px; }
 /* while the action bar shows, the white card stops above it: the two share one rounded edge (no white anti-alias fringe round the bar's corners, visible on the dark page) */
 .pp-hero-v3 .pp-scan:has(> .pp-next:not([hidden])) { background: linear-gradient(var(--surface), var(--surface)) top / 100% calc(100% - 58px) no-repeat; }
+/* the body also carries the card colour (rounded inside the card's corners), so its text always sits on a solid background */
+.pp-hero-v3 .pp-scan-body { background: var(--surface); border-radius: 22px; }
+.pp-hero-v3 .pp-scan:has(> .pp-next:not([hidden])) > .pp-scan-body { border-radius: 22px 22px 0 0; }
 /* the action bar: the card's bottom edge (rounded like the card), subtle divider on top, arrow at the end */
 .pp-hero-v3 .pp-next { flex: none; margin: auto 0 0; min-height: 58px; padding: 12px 20px; border-radius: 0 0 22px 22px; border-top: 1px solid rgba(255, 255, 255, .16); }
 .pp-hero-v3 .pp-scan.pp-measure { position: absolute; top: 0; bottom: auto; height: auto; visibility: hidden; pointer-events: none; inset-inline: auto; }
