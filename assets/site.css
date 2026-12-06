@@ -1061,7 +1061,7 @@ html.i18n-pending body > * { visibility: hidden; }
 /* Arrows are inline SVG (the font has no arrow glyphs). They are drawn pointing at the reading end of RTL text ("next" points left,
    "back" points right); in the English interface they flip. */
 .pp-arw { width: 1em; height: 1em; flex: none; vertical-align: -.15em; }
-html[dir="ltr"] :is([data-arrow], .pp-bn-step) { transform: scaleX(-1); }
+html[dir="ltr"] [data-arrow] { transform: scaleX(-1); }
 /* Spacing the frozen Tailwind build only has in physical form (ml-2, mr-1, pl-2, pr-1, left-6): logical copies. */
 .pp-me-2 { margin-inline-end: .5rem; } .pp-ms-1 { margin-inline-start: .25rem; }
 .pp-pe-2 { padding-inline-end: .5rem; } .pp-ps-1 { padding-inline-start: .25rem; }
