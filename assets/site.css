@@ -165,9 +165,16 @@ html[dir="ltr"] .pp-progress { transform-origin: left; }
 .pp-scr { position: absolute; inset: 0; display: grid; place-items: center; color: #13213C; font-weight: 700; }
 .pp-scr[hidden] { display: none; }
 .pp-scr svg { width: 70px; height: 70px; }
-.pp-scr-bsod { place-items: start; padding: 16px 18px; color: #FFFFFF; direction: ltr; text-align: left; font-family: system-ui, sans-serif; font-weight: 400; }
-.pp-scr-bsod b { display: block; font-size: 40px; line-height: 1; font-weight: 400; }
-.pp-scr-bsod small { display: block; font-size: 11px; margin-top: 8px; }
+.pp-scr-bsod { display: block; padding: 7% 18px; color: #FFFFFF; direction: ltr; text-align: left; font-family: system-ui, sans-serif; font-weight: 400; }
+/* a miniature of the real Windows stop screen (owner 2026-12-06); sizes follow the screen box (container units), so it scales with the laptop */
+.pp-bsod { container-type: size; width: 100%; height: 100%; display: flex; flex-direction: column; justify-content: center; font-weight: 300; }
+.pp-bsod > * + * { margin-top: 4cqh; }   /* not gap: on the container itself cqh would read the next container up */
+.pp-bsod b { font-size: min(25cqw, 29cqh); line-height: .9; font-weight: 300; }
+.pp-bsod p { margin: 0; font-size: min(5.4cqw, 6.2cqh); line-height: 1.35; }
+.pp-bsod-foot { display: flex; align-items: center; gap: 4cqw; }
+.pp-bsod-foot svg { flex-shrink: 0; width: min(15cqw, 18cqh); height: auto; }
+.pp-bsod-foot div { display: flex; flex-direction: column; gap: 1.2cqh; min-width: 0; }
+.pp-bsod small { font-size: min(3.1cqw, 3.8cqh); line-height: 1.3; overflow-wrap: anywhere; }
 .pp-laptop-base { height: 16px; border-radius: 0 0 18px 18px; background: var(--laptop2); }
 .pp-scan { position: absolute; bottom: 0; right: 16px; left: 16px; z-index: 2; border-radius: 22px; background: var(--surface); color: var(--ink); box-shadow: 0 24px 50px -24px var(--shadow); overflow: hidden; }
 .pp-scan-track { position: relative; height: 4px; background: var(--blue2); overflow: hidden; }
@@ -214,12 +221,12 @@ html.dark .pp-hero-v3 :is(.pp-scan, .pp-ask-box, .pp-chip) { --surface: #FFFFFF;
   --peach: #FFE7DA; --peach-ink: #9A3412; --placeholder: #5A6785; --outline: #6B7C99; --line: #DCE4EF; --ring-in: #FFFFFF; --ring-out: #13213C; --accent: #C2410C; }
 .pp-hero-v3 .pp-stage { max-width: none; }
 .pp-hero-v3 .pp-blob { inset: auto; left: 50%; top: 14px; width: min(100%, 500px); aspect-ratio: 1; transform: translateX(-50%); border-radius: 50%; border: 1px solid var(--edge); }
-.pp-hero-v3 .pp-scr-bsod { padding-inline: 22%; }
+.pp-hero-v3 .pp-scr-bsod { padding-inline: 8%; }   /* phones: no chips over the screen, so the stop screen gets the width */
 @media (min-width: 900px) {
   .pp-hero.pp-hero-v3 { display: grid; grid-template-columns: 1.12fr .88fr; column-gap: 32px; align-items: center; }
   .pp-hero-v3 .pp-hero-copy { max-width: none; margin: 0; }
   .pp-hero-v3 .pp-stage { margin: 0; }
-  .pp-hero-v3 .pp-scr-bsod { padding-inline: 16%; }
+  .pp-hero-v3 .pp-scr-bsod { padding-inline: 10%; }
 }
 /* From 1280 px the four chips float around the laptop: the copy column dissolves into the hero grid so the chip group can share the stage's grid cell
    (CSS only, no second set of markup). Narrower than that the chips would leave the viewport, so 900-1279 keeps the wrapping row under the search box. */
