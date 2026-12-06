@@ -488,8 +488,9 @@ html.dark .pp-cta-navy { background: #1C2D50; }
 }
 
 /* ---------- "is your PC slow?" (speed + bottleneck tabs) ---------- */
-.pp-seg { display: inline-flex; flex-wrap: wrap; gap: 6px; padding: 5px; border-radius: 16px; background: var(--blue2); align-self: flex-start; }
-.pp-seg [role="tab"] { min-height: 44px; padding: 10px 16px; border-radius: 12px; border: 0; font: inherit; font-size: 15px; font-weight: 700; cursor: pointer; background: transparent; color: var(--ink); }
+.pp-seg { flex-shrink: 0; scroll-padding-inline: 6px; display: inline-flex; flex-wrap: nowrap; max-width: 100%; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; gap: 6px; padding: 5px; border-radius: 16px; background: var(--blue2); align-self: flex-start; }
+.pp-seg::-webkit-scrollbar { display: none; }
+.pp-seg [role="tab"] { flex: none; white-space: nowrap; min-height: 44px; padding: 10px 16px; border-radius: 12px; border: 0; font: inherit; font-size: 15px; font-weight: 700; cursor: pointer; background: transparent; color: var(--ink); }
 .pp-seg [role="tab"][aria-selected="true"] { background: var(--on-bg); color: var(--on-ink); }
 .pp-tabpanel[hidden] { display: none; }
 .pp-tabpanel-head { display: flex; flex-direction: column; gap: 6px; margin-bottom: 18px; }
@@ -591,7 +592,6 @@ html:not(.dark) .pp-foot-logo svg { stroke: var(--accent); }
 .pp-ai-head .pp-sec-lead { max-width: 640px; }
 /* W2 task 9 (spec 4, Direction D): pill tabs, 24 px cards on the edge line, no card shadows, 44 px actions, field edges at 3:1 */
 #aiTabs, #aiTabs [role="tab"] { border-radius: 999px; }
-@media (max-width: 559.9px) { #aiTabs { border-radius: 28px; } }
 #ai-diagnostic :is(#aiTextDiagnosticCard, #aiVisionDiagnosticCard, #diagReportCard) { border-radius: 24px; border-color: var(--edge); }
 #standardSymptomsCard label { border-radius: 24px; }
 #standardSymptomsCard label:not(:hover) { border-color: var(--edge); }
@@ -831,11 +831,7 @@ html.dark [role="dialog"] p[role="alert"] { color: #FDA4AF; }
    not shown (the phone menu and the hero already lead to the AI advisor). Sample prompts are real tap targets. */
 @media (max-width: 1419.9px) { #aiFloatingLauncher { display: none; } }
 #aiTextDiagnosticCard button[data-onclick^="setAiPromptSnippet"] { min-height: 44px; }
-/* the three AI tool tabs do not fit one row on a phone: stack them as equal full-width rows instead of one tab alone on a second row */
-@media (max-width: 559.9px) {
-  #aiTabs { display: flex; flex-direction: column; width: 100%; }
-  #aiTabs [role="tab"] { display: flex; justify-content: center; align-items: center; }
-}
+/* tab bars never wrap or stack: when the tabs do not fit, the row scrolls sideways (.pp-seg) */
 
 /* ---------- LOGIN: «ورود» menu in the header, phone-menu rows, footer link (approved 2026-10-24) ----------
    The header and menu sit on the navy frame in both themes, so the frame tokens carry the contrast. */
@@ -937,6 +933,7 @@ html.dark [aria-invalid="true"] { border-color: #fb7185 !important; }
 .pp-legal-box h3 { font-size: 20px; font-weight: 800; margin: 0; padding-inline-end: 48px; }
 .pp-legal-close { position: absolute; inset-inline-end: 18px; top: 18px; width: 44px; height: 44px; border-radius: 50%; border: 0; background: var(--blue2); color: var(--ink); font: inherit; cursor: pointer; }
 .pp-legal-tabs { align-self: stretch; }
+#legalModal { grid-template-columns: minmax(0, 1fr); }   /* the scrolling tab row must not widen the window */
 .pp-legal { overflow-y: auto; min-height: 0; padding-inline-end: 6px; font-size: 15px; line-height: 1.9; color: var(--ink); }
 .pp-legal:focus-visible { border-radius: 8px; }
 .pp-legal h4 { font-size: 18px; font-weight: 800; margin: 12px 0 6px; }
