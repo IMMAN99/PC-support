@@ -198,8 +198,9 @@ button.btn-primary:disabled, button.btn-danger:disabled { opacity: 1; background
 .strip a { color: #FFB38A; font-weight: 800; }
 .strip h2 { font-size: 15px; margin: 6px 0 0; color: #fff; }
 .strip ul { margin: 6px 0 0; padding-inline-start: 18px; }
-.seg { display: inline-flex; flex-wrap: wrap; gap: 6px; padding: 5px; border-radius: 14px; background: var(--blue2); margin: 4px 0 10px; }
-.seg [role="tab"] { background: transparent; color: var(--ink); border-radius: 10px; }
+.seg { display: flex; flex-wrap: nowrap; width: fit-content; max-width: 100%; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; gap: 6px; padding: 5px; border-radius: 14px; background: var(--blue2); margin: 4px 0 10px; }
+.seg::-webkit-scrollbar { display: none; }
+.seg [role="tab"] { flex: none; white-space: nowrap; background: transparent; color: var(--ink); border-radius: 10px; }
 .seg [role="tab"][aria-selected="true"] { background: var(--ink); color: var(--card); }
 
 /* ---------- request page ---------- */
@@ -426,8 +427,9 @@ main.entry { max-width: 1080px; display: grid; grid-template-columns: minmax(0, 
 .entry-main > .card:first-child { margin-top: 0; }
 .entry-main h2 { font-size: 20px; margin: 0 0 12px; }
 .entry-main > h2, .entry-main #entry-panel > h2 { margin-top: 4px; }
-.entry-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; padding: 5px; border-radius: 16px; background: var(--blue2); margin: 0 0 14px; }
-.entry-tab { background: transparent; color: var(--ink); border-radius: 12px; }
+.entry-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; padding: 5px; border-radius: 16px; background: var(--blue2); margin: 0 0 14px; }
+.entry-tabs::-webkit-scrollbar { display: none; }
+.entry-tab { white-space: nowrap; background: transparent; color: var(--ink); border-radius: 12px; }
 .entry-tab[aria-selected="true"] { background: var(--ink); color: var(--card); }
 .code-boxes { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; margin: 0 0 14px; max-width: 340px; }
 .code-boxes input { min-height: 52px; padding: 0; text-align: center; font-size: 22px; font-weight: 800; border-radius: 12px; }

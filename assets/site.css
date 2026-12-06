@@ -148,7 +148,6 @@ html[dir="ltr"] .pp-progress { transform-origin: left; }
 .pp-ask-hint:empty { display: none; }
 .pp-ask-hint { margin: 0; font-size: 15px; font-weight: 700; color: var(--accent); }
 .pp-ask-wrap { display: flex; flex-direction: column; align-items: center; gap: 10px; }
-.pp-ask { font-weight: 700; font-size: 16px; }
 .pp-chips { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
 .pp-chip { min-height: 44px; padding: 10px 16px; border-radius: 999px; border: 2px solid var(--ink); background: var(--surface); color: var(--ink); font: inherit; font-size: 15px; font-weight: 700; cursor: pointer; transition: transform .15s; }
 .pp-chip[aria-pressed="true"] { background: var(--on-bg); color: var(--on-ink); border-color: var(--on-bg); }
@@ -166,13 +165,22 @@ html[dir="ltr"] .pp-progress { transform-origin: left; }
 .pp-scr { position: absolute; inset: 0; display: grid; place-items: center; color: #13213C; font-weight: 700; }
 .pp-scr[hidden] { display: none; }
 .pp-scr svg { width: 70px; height: 70px; }
-.pp-scr-bsod { place-items: start; padding: 16px 18px; color: #FFFFFF; direction: ltr; text-align: left; font-family: system-ui, sans-serif; font-weight: 400; }
-.pp-scr-bsod b { display: block; font-size: 40px; line-height: 1; font-weight: 400; }
-.pp-scr-bsod small { display: block; font-size: 11px; margin-top: 8px; }
+.pp-scr-bsod { display: block; padding: 7% 18px; color: #FFFFFF; direction: ltr; text-align: left; font-family: system-ui, sans-serif; font-weight: 400; }
+/* a miniature of the real Windows stop screen (owner 2026-12-06); sizes follow the screen box (container units), so it scales with the laptop */
+.pp-bsod { container-type: size; width: 100%; height: 100%; display: flex; flex-direction: column; justify-content: center; font-weight: 300; }
+.pp-bsod > * + * { margin-top: 4cqh; }   /* not gap: on the container itself cqh would read the next container up */
+.pp-bsod b { font-size: min(17cqw, 20cqh); line-height: 1.1; font-weight: 300; }
+.pp-bsod b + p { margin-top: 6cqh; }   /* clear room between the face and the message */
+.pp-bsod p { margin: 0; font-size: min(5.4cqw, 6.2cqh); line-height: 1.35; }
+.pp-bsod-foot { display: flex; align-items: center; gap: 4cqw; }
+.pp-bsod-foot svg { flex-shrink: 0; width: min(15cqw, 18cqh); height: auto; }
+.pp-bsod-foot div { display: flex; flex-direction: column; gap: 1.2cqh; min-width: 0; }
+.pp-bsod small { font-size: min(3.1cqw, 3.8cqh); line-height: 1.3; overflow-wrap: anywhere; }
 .pp-laptop-base { height: 16px; border-radius: 0 0 18px 18px; background: var(--laptop2); }
 .pp-scan { position: absolute; bottom: 0; right: 16px; left: 16px; z-index: 2; border-radius: 22px; background: var(--surface); color: var(--ink); box-shadow: 0 24px 50px -24px var(--shadow); overflow: hidden; }
 .pp-scan-track { position: relative; height: 4px; background: var(--blue2); overflow: hidden; }
-.pp-scan-bar { position: absolute; inset: 0; width: 40%; background: var(--orange); }
+.pp-scan-bar { position: absolute; inset: 0; background: var(--orange); transform: scaleX(0); transform-origin: right; }   /* filled by heroPick (WAAPI), once per pick */
+html[dir="ltr"] .pp-scan-bar { transform-origin: left; }
 .pp-scan-bar[hidden] { display: none; }
 .pp-scan-body { padding: 16px 20px 18px; display: flex; flex-direction: column; gap: 10px; min-height: 200px; font-size: 15px; line-height: 1.85; }
 .pp-scan-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
@@ -207,17 +215,20 @@ html.dark .pp-next { background: #24365D; }
 .pp-hero-v3 .pp-chips, .pp-hero-v3 .pp-trust, .pp-hero-v3 .pp-hero-alt { justify-content: flex-start; }
 .pp-hero-v3 .pp-chip { background: #FFFFFF; color: #13213C; box-shadow: 0 8px 22px -12px var(--shadow); }
 .pp-hero-v3 .pp-chip[aria-pressed="true"] { background: var(--orange); color: #13213C; border-color: var(--orange); }
+/* phones: no double-tap wait, no text selection on long press, feedback on press (scale, so the chip's transform stays free) */
+.pp-hero-v3 :is(.pp-chip, .pp-ask-form button) { touch-action: manipulation; -webkit-user-select: none; user-select: none; }
+.pp-hero-v3 .pp-chip:active { scale: .97; }
 /* light cards inside the dark hero: same tokens, light values, so the ask box, the result card and the chips keep their contrast */
 html.dark .pp-hero-v3 :is(.pp-scan, .pp-ask-box, .pp-chip) { --surface: #FFFFFF; --ink: #13213C; --muted: #3C4A66; --soft: #4A5873; --blue: #DCE7F7; --blue2: #EEF3FA;
   --peach: #FFE7DA; --peach-ink: #9A3412; --placeholder: #5A6785; --outline: #6B7C99; --line: #DCE4EF; --ring-in: #FFFFFF; --ring-out: #13213C; --accent: #C2410C; }
 .pp-hero-v3 .pp-stage { max-width: none; }
 .pp-hero-v3 .pp-blob { inset: auto; left: 50%; top: 14px; width: min(100%, 500px); aspect-ratio: 1; transform: translateX(-50%); border-radius: 50%; border: 1px solid var(--edge); }
-.pp-hero-v3 .pp-scr-bsod { padding-inline: 22%; }
+.pp-hero-v3 .pp-scr-bsod { padding-inline: 8%; }   /* phones: no chips over the screen, so the stop screen gets the width */
 @media (min-width: 900px) {
   .pp-hero.pp-hero-v3 { display: grid; grid-template-columns: 1.12fr .88fr; column-gap: 32px; align-items: center; }
   .pp-hero-v3 .pp-hero-copy { max-width: none; margin: 0; }
   .pp-hero-v3 .pp-stage { margin: 0; }
-  .pp-hero-v3 .pp-scr-bsod { padding-inline: 16%; }
+  .pp-hero-v3 .pp-scr-bsod { padding-inline: 10%; }
 }
 /* From 1280 px the four chips float around the laptop: the copy column dissolves into the hero grid so the chip group can share the stage's grid cell
    (CSS only, no second set of markup). Narrower than that the chips would leave the viewport, so 900-1279 keeps the wrapping row under the search box. */
@@ -233,7 +244,6 @@ html.dark .pp-hero-v3 :is(.pp-scan, .pp-ask-box, .pp-chip) { --surface: #FFFFFF;
   .pp-hero-v3 .pp-hero-alt { grid-row: 8; }
   .pp-hero-v3 .pp-stage, .pp-hero-v3 .pp-ask-wrap { grid-column: 2; grid-row: 1 / 10; align-self: center; height: var(--stage-h); }
   .pp-hero-v3 .pp-ask-wrap { position: relative; pointer-events: none; z-index: 3; display: block; }
-  .pp-hero-v3 .pp-ask { position: absolute; inset-inline-start: 4%; top: -28px; white-space: nowrap; font-size: 14px; color: var(--muted); }   /* sits right above the first chip it names */
   .pp-hero-v3 .pp-chips { display: contents; }
   .pp-hero-v3 .pp-chip { position: absolute; pointer-events: auto; white-space: nowrap; }
   .pp-hero-v3 .pp-chip[data-problem="bsod"] { top: 4px; inset-inline-start: 4%; }
@@ -251,7 +261,6 @@ html.dark .pp-hero-v3 :is(.pp-scan, .pp-ask-box, .pp-chip) { --surface: #FFFFFF;
 .pp-hero-v3 .pp-scan { height: var(--hero-h, auto); display: flex; flex-direction: column; }
 .pp-hero-v3 .pp-scan-body { flex: 1 1 auto; min-height: 0; padding: 16px 20px 20px; gap: 12px; }
 .pp-hero-v3 .pp-scan-head { flex-wrap: wrap; }
-.pp-hero-v3 .pp-scan-bar[hidden] { display: block; }   /* the track keeps sweeping while the hero is active (gated by the motion pause list) */
 .pp-ck { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
 .pp-ck-item { display: grid; grid-template-columns: 24px 1fr; column-gap: 10px; align-items: start; }
 .pp-ck-tick { width: 22px; height: 22px; margin-top: 4px; border-radius: 50%; border: 2px solid var(--line); display: grid; place-items: center; transition: background-color .2s ease-out, border-color .2s ease-out; }
@@ -272,6 +281,11 @@ html.dark .pp-hero-v3 :is(.pp-scan, .pp-ask-box, .pp-chip) { --surface: #FFFFFF;
 .pp-hero-v3 .pp-scan { overflow: visible; }
 .pp-hero-v3 .pp-scan-track { height: 22px; margin-bottom: -18px; border-radius: 22px 22px 0 0; background: linear-gradient(var(--blue2), var(--blue2)) top / 100% 4px no-repeat; pointer-events: none; }
 .pp-hero-v3 .pp-scan-bar { bottom: auto; height: 4px; }
+/* while the action bar shows, the white card stops above it: the two share one rounded edge (no white anti-alias fringe round the bar's corners, visible on the dark page) */
+.pp-hero-v3 .pp-scan:has(> .pp-next:not([hidden])) { background: linear-gradient(var(--surface), var(--surface)) top / 100% calc(100% - 58px) no-repeat; }
+/* the body also carries the card colour (rounded inside the card's corners), so its text always sits on a solid background */
+.pp-hero-v3 .pp-scan-body { background: var(--surface); border-radius: 22px; }
+.pp-hero-v3 .pp-scan:has(> .pp-next:not([hidden])) > .pp-scan-body { border-radius: 22px 22px 0 0; }
 /* the action bar: the card's bottom edge (rounded like the card), subtle divider on top, arrow at the end */
 .pp-hero-v3 .pp-next { flex: none; margin: auto 0 0; min-height: 58px; padding: 12px 20px; border-radius: 0 0 22px 22px; border-top: 1px solid rgba(255, 255, 255, .16); }
 .pp-hero-v3 .pp-scan.pp-measure { position: absolute; top: 0; bottom: auto; height: auto; visibility: hidden; pointer-events: none; inset-inline: auto; }
@@ -280,15 +294,33 @@ html.dark .pp-hero-v3 :is(.pp-scan, .pp-ask-box, .pp-chip) { --surface: #FFFFFF;
   .pp-hero-v3 .pp-scan { bottom: var(--hero-bottom, 0px); }
   .pp-hero-v3 .pp-laptop-wrap { top: var(--hero-laptop-top, 40px); }
   .pp-hero-v3 .pp-chip[data-problem="slow"] { top: var(--hero-slow-top, 268px); }
-  /* the laptop rises by --hero-lift to keep the box gap; the first chip and its label rise with it, so the chip stays above the frame */
+  /* the laptop rises by --hero-lift to keep the box gap; the first chip rises with it, so the chip stays above the frame */
   .pp-hero-v3 .pp-chip[data-problem="bsod"] { top: calc(4px - var(--hero-lift, 0px)); }
-  .pp-hero-v3 .pp-ask { top: calc(-28px - var(--hero-lift, 0px)); }
 }
 @media (max-width: 1279px) { .pp-hero-v3 .pp-stage { height: var(--hero-stage-h, 560px); } }
+/* the chip group sits before the ask form in the markup (focus order for the phone stack); 900-1279 keeps the form first */
+.pp-stage-art { display: contents; }
+@media (min-width: 900px) and (max-width: 1279px) {
+  .pp-hero-v3 .pp-ask-form { order: 1; } .pp-hero-v3 .pp-ask-wrap { order: 2; } .pp-hero-v3 .pp-trust { order: 3; } .pp-hero-v3 .pp-hero-alt { order: 4; }
+}
+/* single column (below 900): title + lead, laptop in its circle, the four chips, the ask box, then trust line, remote button and the result box.
+   The copy and the stage dissolve into the hero's flex column; markup order (chips, form, trust, button, result box) is also the tab order. */
+@media (max-width: 899px) {
+  .pp-hero.pp-hero-v3 { gap: 20px; }
+  .pp-hero-v3 .pp-hero-copy, .pp-hero-v3 .pp-stage { display: contents; }
+  .pp-hero-v3 .pp-eyebrow { order: 1; } .pp-hero-v3 .pp-h1 { order: 2; } .pp-hero-v3 .pp-lead { order: 3; }
+  .pp-hero-v3 .pp-stage-art { display: block; order: 4; position: relative; width: 100%; max-width: 440px; aspect-ratio: 1; margin-inline: auto; }
+  .pp-hero-v3 .pp-ask-wrap { order: 5; } .pp-hero-v3 .pp-ask-form { order: 6; } .pp-hero-v3 .pp-trust { order: 7; } .pp-hero-v3 .pp-hero-alt { order: 8; }
+  .pp-hero-v3 .pp-stage-art .pp-blob { top: 0; width: 100%; }
+  .pp-hero-v3 .pp-stage-art .pp-laptop-wrap { top: 50%; transform: translate(50%, -50%); }
+  .pp-hero-v3 .pp-scan { order: 9; position: relative; inset: auto; width: 100%; }
+}
+@media (max-width: 520px) { .pp-hero.pp-hero-v3 { gap: 16px; } }
 @media (prefers-reduced-motion: reduce) {
   .pp-ck-tick, .pp-hero-v3 #heroScan :is(.pp-scan-line, .pp-next) { animation: none !important; }
   .pp-ck-tick, .pp-ck-tick svg, .pp-ck-lbl { transition: none; }
-  .pp-hero-v3 .pp-scan-bar { transform: none; width: 100%; opacity: .4; }
+  .pp-scan-bar { display: none; }   /* reduced motion: no bar, the checklist shows at once */
+  .pp-scan-track { opacity: 0; }
 }
 
 /* ---------- live strip ---------- */
@@ -468,8 +500,9 @@ html.dark .pp-cta-navy { background: #1C2D50; }
 }
 
 /* ---------- "is your PC slow?" (speed + bottleneck tabs) ---------- */
-.pp-seg { display: inline-flex; flex-wrap: wrap; gap: 6px; padding: 5px; border-radius: 16px; background: var(--blue2); align-self: flex-start; }
-.pp-seg [role="tab"] { min-height: 44px; padding: 10px 16px; border-radius: 12px; border: 0; font: inherit; font-size: 15px; font-weight: 700; cursor: pointer; background: transparent; color: var(--ink); }
+.pp-seg { flex-shrink: 0; scroll-padding-inline: 6px; display: inline-flex; flex-wrap: nowrap; max-width: 100%; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; gap: 6px; padding: 5px; border-radius: 16px; background: var(--blue2); align-self: flex-start; }
+.pp-seg::-webkit-scrollbar { display: none; }
+.pp-seg [role="tab"] { flex: none; white-space: nowrap; min-height: 44px; padding: 10px 16px; border-radius: 12px; border: 0; font: inherit; font-size: 15px; font-weight: 700; cursor: pointer; background: transparent; color: var(--ink); }
 .pp-seg [role="tab"][aria-selected="true"] { background: var(--on-bg); color: var(--on-ink); }
 .pp-tabpanel[hidden] { display: none; }
 .pp-tabpanel-head { display: flex; flex-direction: column; gap: 6px; margin-bottom: 18px; }
@@ -571,7 +604,6 @@ html:not(.dark) .pp-foot-logo svg { stroke: var(--accent); }
 .pp-ai-head .pp-sec-lead { max-width: 640px; }
 /* W2 task 9 (spec 4, Direction D): pill tabs, 24 px cards on the edge line, no card shadows, 44 px actions, field edges at 3:1 */
 #aiTabs, #aiTabs [role="tab"] { border-radius: 999px; }
-@media (max-width: 559.9px) { #aiTabs { border-radius: 28px; } }
 #ai-diagnostic :is(#aiTextDiagnosticCard, #aiVisionDiagnosticCard, #diagReportCard) { border-radius: 24px; border-color: var(--edge); }
 #standardSymptomsCard label { border-radius: 24px; }
 #standardSymptomsCard label:not(:hover) { border-color: var(--edge); }
@@ -746,6 +778,13 @@ html[dir="ltr"] .pp-bar .bench-bar { transform-origin: left center; }
   #ram-compare .pp-sp-opts { display: none; }
   #ram-compare .pp-ram-card { display: flex; }
 }
+/* «مقایسهٔ رم» from 768 px: each group's options in one row, its description panel directly under it */
+@media (min-width: 768px) {
+  #ram-compare .pp-sp { grid-template-columns: minmax(0, 1fr); gap: 14px; }
+  #ram-compare .pp-sp-opts { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }
+  #ram-compare .pp-sp-opt { flex-direction: column; align-items: flex-start; justify-content: flex-start; }   /* top-aligned: titles line up when one option wraps */
+  #ram-compare .pp-sp-v { white-space: normal; }   /* a narrow option wraps its note instead of clipping it */
+}
 
 /* ---------- motion (all of it stops with reduced-motion) ---------- */
 @keyframes pp-pulse { 0% { box-shadow: 0 0 0 0 rgba(61,220,151,.55) } 70% { box-shadow: 0 0 0 10px rgba(61,220,151,0) } 100% { box-shadow: 0 0 0 0 rgba(61,220,151,0) } }
@@ -753,7 +792,6 @@ html[dir="ltr"] .pp-bar .bench-bar { transform-origin: left center; }
 @keyframes pp-spin { to { transform: rotate(360deg) } }
 @keyframes pp-fade { from { opacity: 0; transform: scale(.96) } to { opacity: 1; transform: none } }
 @keyframes pp-in { from { opacity: 0; transform: translateY(8px) } to { opacity: 1; transform: none } }
-@keyframes pp-scanmove { from { transform: translateX(100%) } to { transform: translateX(-250%) } }
 @keyframes pp-dash { to { stroke-dashoffset: -40 } }
 @keyframes pp-pin { 0%, 100% { transform: translateY(0) rotate(-45deg) } 50% { transform: translateY(-8px) rotate(-45deg) } }
 @keyframes pp-reveal { from { opacity: 0; transform: translateY(48px) scale(.98) } to { opacity: 1; transform: none } }
@@ -763,15 +801,14 @@ html[dir="ltr"] .pp-bar .bench-bar { transform-origin: left center; }
 .pp-spin { animation: pp-spin 1.1s linear infinite; }
 .pp-scr:not([hidden]) { animation: pp-fade .35s var(--ease-out) both; }
 .pp-scan-line:not([hidden]), .pp-next:not([hidden]) { animation: pp-in .45s var(--ease-out) both; }
-.pp-scan-bar { animation: pp-scanmove 1.2s linear infinite; }
 .pp-map-route path { animation: pp-dash 1.6s linear infinite; }
 .pp-map-pin { animation: pp-pin 3s ease-in-out infinite; }
 /* Owner motion rule 2026-12-03: decorative loops run forever, but motion.js pauses them when offscreen ([data-offscreen] on their section),
    idle 15 s, tab hidden, a dialog/menu/drawer is open, typing in the hero box, or data saver is on (html[data-motion="paused"]).
    Loading spinners (.animate-spin, .pp-think) are functional and stay out of this list. */
-html[data-motion="paused"] :is(.pp-bob, .pp-bob-slow, .pp-spin, .pp-scan-bar, .pp-map-pin, .pp-map-route path, .pp-dot[data-state="online"], .animate-pulse),
-[data-offscreen]:is(.pp-bob, .pp-bob-slow, .pp-spin, .pp-scan-bar, .pp-map-pin, .pp-dot[data-state="online"], .animate-pulse),
-[data-offscreen] :is(.pp-bob, .pp-bob-slow, .pp-spin, .pp-scan-bar, .pp-map-pin, .pp-map-route path, .pp-dot[data-state="online"], .animate-pulse) { animation-play-state: paused; }
+html[data-motion="paused"] :is(.pp-bob, .pp-bob-slow, .pp-spin, .pp-map-pin, .pp-map-route path, .pp-dot[data-state="online"], .animate-pulse),
+[data-offscreen]:is(.pp-bob, .pp-bob-slow, .pp-spin, .pp-map-pin, .pp-dot[data-state="online"], .animate-pulse),
+[data-offscreen] :is(.pp-bob, .pp-bob-slow, .pp-spin, .pp-map-pin, .pp-map-route path, .pp-dot[data-state="online"], .animate-pulse) { animation-play-state: paused; }
 .pp-office-text:not([hidden]) { animation: pp-in .45s var(--ease-out) both; }
 .pp-lift { transition: transform .2s, box-shadow .2s; }
 @media (hover: hover) and (pointer: fine) {
@@ -811,11 +848,7 @@ html.dark [role="dialog"] p[role="alert"] { color: #FDA4AF; }
    not shown (the phone menu and the hero already lead to the AI advisor). Sample prompts are real tap targets. */
 @media (max-width: 1419.9px) { #aiFloatingLauncher { display: none; } }
 #aiTextDiagnosticCard button[data-onclick^="setAiPromptSnippet"] { min-height: 44px; }
-/* the three AI tool tabs do not fit one row on a phone: stack them as equal full-width rows instead of one tab alone on a second row */
-@media (max-width: 559.9px) {
-  #aiTabs { display: flex; flex-direction: column; width: 100%; }
-  #aiTabs [role="tab"] { display: flex; justify-content: center; align-items: center; }
-}
+/* tab bars never wrap or stack: when the tabs do not fit, the row scrolls sideways (.pp-seg) */
 
 /* ---------- LOGIN: «ورود» menu in the header, phone-menu rows, footer link (approved 2026-10-24) ----------
    The header and menu sit on the navy frame in both themes, so the frame tokens carry the contrast. */
@@ -917,6 +950,7 @@ html.dark [aria-invalid="true"] { border-color: #fb7185 !important; }
 .pp-legal-box h3 { font-size: 20px; font-weight: 800; margin: 0; padding-inline-end: 48px; }
 .pp-legal-close { position: absolute; inset-inline-end: 18px; top: 18px; width: 44px; height: 44px; border-radius: 50%; border: 0; background: var(--blue2); color: var(--ink); font: inherit; cursor: pointer; }
 .pp-legal-tabs { align-self: stretch; }
+#legalModal { grid-template-columns: minmax(0, 1fr); }   /* the scrolling tab row must not widen the window */
 .pp-legal { overflow-y: auto; min-height: 0; padding-inline-end: 6px; font-size: 15px; line-height: 1.9; color: var(--ink); }
 .pp-legal:focus-visible { border-radius: 8px; }
 .pp-legal h4 { font-size: 18px; font-weight: 800; margin: 12px 0 6px; }
@@ -1041,7 +1075,7 @@ html.i18n-pending body > * { visibility: hidden; }
 /* Arrows are inline SVG (the font has no arrow glyphs). They are drawn pointing at the reading end of RTL text ("next" points left,
    "back" points right); in the English interface they flip. */
 .pp-arw { width: 1em; height: 1em; flex: none; vertical-align: -.15em; }
-html[dir="ltr"] :is([data-arrow], .pp-bn-step) { transform: scaleX(-1); }
+html[dir="ltr"] [data-arrow] { transform: scaleX(-1); }
 /* Spacing the frozen Tailwind build only has in physical form (ml-2, mr-1, pl-2, pr-1, left-6): logical copies. */
 .pp-me-2 { margin-inline-end: .5rem; } .pp-ms-1 { margin-inline-start: .25rem; }
 .pp-pe-2 { padding-inline-end: .5rem; } .pp-ps-1 { padding-inline-start: .25rem; }
