@@ -1538,7 +1538,8 @@
       root?.addEventListener('keydown', e => {
         const g = e.target.closest('[role="radiogroup"]'); if (!g) return;
         const opts = [...g.querySelectorAll('[role="radio"]')], i = opts.indexOf(e.target);
-        const d = { ArrowLeft: 1, ArrowDown: 1, ArrowRight: -1, ArrowUp: -1 }[e.key];
+        const ltr = getComputedStyle(g).direction === 'ltr';   // English: the row runs left to right, so ArrowRight = next
+        const d = { ArrowLeft: ltr ? -1 : 1, ArrowDown: 1, ArrowRight: ltr ? 1 : -1, ArrowUp: -1 }[e.key];
         if (i < 0 || d === undefined) return;
         e.preventDefault();
         const o = opts[(i + d + opts.length) % opts.length];
