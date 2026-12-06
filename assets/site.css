@@ -206,6 +206,9 @@ html.dark .pp-next { background: #24365D; }
 .pp-hero-v3 .pp-chips, .pp-hero-v3 .pp-trust, .pp-hero-v3 .pp-hero-alt { justify-content: flex-start; }
 .pp-hero-v3 .pp-chip { background: #FFFFFF; color: #13213C; box-shadow: 0 8px 22px -12px var(--shadow); }
 .pp-hero-v3 .pp-chip[aria-pressed="true"] { background: var(--orange); color: #13213C; border-color: var(--orange); }
+/* phones: no double-tap wait, no text selection on long press, feedback on press (scale, so the chip's transform stays free) */
+.pp-hero-v3 :is(.pp-chip, .pp-ask-form button) { touch-action: manipulation; -webkit-user-select: none; user-select: none; }
+.pp-hero-v3 .pp-chip:active { scale: .97; }
 /* light cards inside the dark hero: same tokens, light values, so the ask box, the result card and the chips keep their contrast */
 html.dark .pp-hero-v3 :is(.pp-scan, .pp-ask-box, .pp-chip) { --surface: #FFFFFF; --ink: #13213C; --muted: #3C4A66; --soft: #4A5873; --blue: #DCE7F7; --blue2: #EEF3FA;
   --peach: #FFE7DA; --peach-ink: #9A3412; --placeholder: #5A6785; --outline: #6B7C99; --line: #DCE4EF; --ring-in: #FFFFFF; --ring-out: #13213C; --accent: #C2410C; }
