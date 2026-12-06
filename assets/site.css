@@ -179,7 +179,8 @@ html[dir="ltr"] .pp-progress { transform-origin: left; }
 .pp-laptop-base { height: 16px; border-radius: 0 0 18px 18px; background: var(--laptop2); }
 .pp-scan { position: absolute; bottom: 0; right: 16px; left: 16px; z-index: 2; border-radius: 22px; background: var(--surface); color: var(--ink); box-shadow: 0 24px 50px -24px var(--shadow); overflow: hidden; }
 .pp-scan-track { position: relative; height: 4px; background: var(--blue2); overflow: hidden; }
-.pp-scan-bar { position: absolute; inset: 0; width: 40%; background: var(--orange); }
+.pp-scan-bar { position: absolute; inset: 0; background: var(--orange); transform: scaleX(0); transform-origin: right; }   /* filled by heroPick (WAAPI), once per pick */
+html[dir="ltr"] .pp-scan-bar { transform-origin: left; }
 .pp-scan-bar[hidden] { display: none; }
 .pp-scan-body { padding: 16px 20px 18px; display: flex; flex-direction: column; gap: 10px; min-height: 200px; font-size: 15px; line-height: 1.85; }
 .pp-scan-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
@@ -260,7 +261,6 @@ html.dark .pp-hero-v3 :is(.pp-scan, .pp-ask-box, .pp-chip) { --surface: #FFFFFF;
 .pp-hero-v3 .pp-scan { height: var(--hero-h, auto); display: flex; flex-direction: column; }
 .pp-hero-v3 .pp-scan-body { flex: 1 1 auto; min-height: 0; padding: 16px 20px 20px; gap: 12px; }
 .pp-hero-v3 .pp-scan-head { flex-wrap: wrap; }
-.pp-hero-v3 .pp-scan-bar[hidden] { display: block; }   /* the track keeps sweeping while the hero is active (gated by the motion pause list) */
 .pp-ck { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
 .pp-ck-item { display: grid; grid-template-columns: 24px 1fr; column-gap: 10px; align-items: start; }
 .pp-ck-tick { width: 22px; height: 22px; margin-top: 4px; border-radius: 50%; border: 2px solid var(--line); display: grid; place-items: center; transition: background-color .2s ease-out, border-color .2s ease-out; }
@@ -316,7 +316,7 @@ html.dark .pp-hero-v3 :is(.pp-scan, .pp-ask-box, .pp-chip) { --surface: #FFFFFF;
 @media (prefers-reduced-motion: reduce) {
   .pp-ck-tick, .pp-hero-v3 #heroScan :is(.pp-scan-line, .pp-next) { animation: none !important; }
   .pp-ck-tick, .pp-ck-tick svg, .pp-ck-lbl { transition: none; }
-  .pp-hero-v3 .pp-scan-bar { transform: none; width: 100%; opacity: .4; }
+  .pp-scan-bar { display: none; }   /* reduced motion: no bar, the checklist shows at once */
 }
 
 /* ---------- live strip ---------- */
@@ -788,7 +788,6 @@ html[dir="ltr"] .pp-bar .bench-bar { transform-origin: left center; }
 @keyframes pp-spin { to { transform: rotate(360deg) } }
 @keyframes pp-fade { from { opacity: 0; transform: scale(.96) } to { opacity: 1; transform: none } }
 @keyframes pp-in { from { opacity: 0; transform: translateY(8px) } to { opacity: 1; transform: none } }
-@keyframes pp-scanmove { from { transform: translateX(100%) } to { transform: translateX(-250%) } }
 @keyframes pp-dash { to { stroke-dashoffset: -40 } }
 @keyframes pp-pin { 0%, 100% { transform: translateY(0) rotate(-45deg) } 50% { transform: translateY(-8px) rotate(-45deg) } }
 @keyframes pp-reveal { from { opacity: 0; transform: translateY(48px) scale(.98) } to { opacity: 1; transform: none } }
@@ -798,15 +797,14 @@ html[dir="ltr"] .pp-bar .bench-bar { transform-origin: left center; }
 .pp-spin { animation: pp-spin 1.1s linear infinite; }
 .pp-scr:not([hidden]) { animation: pp-fade .35s var(--ease-out) both; }
 .pp-scan-line:not([hidden]), .pp-next:not([hidden]) { animation: pp-in .45s var(--ease-out) both; }
-.pp-scan-bar { animation: pp-scanmove 1.2s linear infinite; }
 .pp-map-route path { animation: pp-dash 1.6s linear infinite; }
 .pp-map-pin { animation: pp-pin 3s ease-in-out infinite; }
 /* Owner motion rule 2026-12-03: decorative loops run forever, but motion.js pauses them when offscreen ([data-offscreen] on their section),
    idle 15 s, tab hidden, a dialog/menu/drawer is open, typing in the hero box, or data saver is on (html[data-motion="paused"]).
    Loading spinners (.animate-spin, .pp-think) are functional and stay out of this list. */
-html[data-motion="paused"] :is(.pp-bob, .pp-bob-slow, .pp-spin, .pp-scan-bar, .pp-map-pin, .pp-map-route path, .pp-dot[data-state="online"], .animate-pulse),
-[data-offscreen]:is(.pp-bob, .pp-bob-slow, .pp-spin, .pp-scan-bar, .pp-map-pin, .pp-dot[data-state="online"], .animate-pulse),
-[data-offscreen] :is(.pp-bob, .pp-bob-slow, .pp-spin, .pp-scan-bar, .pp-map-pin, .pp-map-route path, .pp-dot[data-state="online"], .animate-pulse) { animation-play-state: paused; }
+html[data-motion="paused"] :is(.pp-bob, .pp-bob-slow, .pp-spin, .pp-map-pin, .pp-map-route path, .pp-dot[data-state="online"], .animate-pulse),
+[data-offscreen]:is(.pp-bob, .pp-bob-slow, .pp-spin, .pp-map-pin, .pp-dot[data-state="online"], .animate-pulse),
+[data-offscreen] :is(.pp-bob, .pp-bob-slow, .pp-spin, .pp-map-pin, .pp-map-route path, .pp-dot[data-state="online"], .animate-pulse) { animation-play-state: paused; }
 .pp-office-text:not([hidden]) { animation: pp-in .45s var(--ease-out) both; }
 .pp-lift { transition: transform .2s, box-shadow .2s; }
 @media (hover: hover) and (pointer: fine) {
