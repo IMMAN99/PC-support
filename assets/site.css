@@ -169,7 +169,8 @@ html[dir="ltr"] .pp-progress { transform-origin: left; }
 /* a miniature of the real Windows stop screen (owner 2026-12-06); sizes follow the screen box (container units), so it scales with the laptop */
 .pp-bsod { container-type: size; width: 100%; height: 100%; display: flex; flex-direction: column; justify-content: center; font-weight: 300; }
 .pp-bsod > * + * { margin-top: 4cqh; }   /* not gap: on the container itself cqh would read the next container up */
-.pp-bsod b { font-size: min(25cqw, 29cqh); line-height: .9; font-weight: 300; }
+.pp-bsod b { font-size: min(17cqw, 20cqh); line-height: 1.1; font-weight: 300; }
+.pp-bsod b + p { margin-top: 6cqh; }   /* clear room between the face and the message */
 .pp-bsod p { margin: 0; font-size: min(5.4cqw, 6.2cqh); line-height: 1.35; }
 .pp-bsod-foot { display: flex; align-items: center; gap: 4cqw; }
 .pp-bsod-foot svg { flex-shrink: 0; width: min(15cqw, 18cqh); height: auto; }
