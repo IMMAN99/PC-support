@@ -317,6 +317,7 @@ html.dark .pp-hero-v3 :is(.pp-scan, .pp-ask-box, .pp-chip) { --surface: #FFFFFF;
   .pp-ck-tick, .pp-hero-v3 #heroScan :is(.pp-scan-line, .pp-next) { animation: none !important; }
   .pp-ck-tick, .pp-ck-tick svg, .pp-ck-lbl { transition: none; }
   .pp-scan-bar { display: none; }   /* reduced motion: no bar, the checklist shows at once */
+  .pp-scan-track { opacity: 0; }
 }
 
 /* ---------- live strip ---------- */

@@ -2206,15 +2206,15 @@
         document.getElementById('heroSelf').hidden = step < 3;
         document.getElementById('heroNext').hidden = step < 4;
       };
-      // the orange bar fills once with the checklist: a third per item, full as the result lands, then fades; a new pick restarts it from empty
+      // the orange bar fills once with the checklist: a third per item, full as the result lands, then bar and track fade; a new pick restarts it from empty
       const bar = document.getElementById('heroScanBar'), STEP = 650, E = 'cubic-bezier(.23, 1, .32, 1)';
-      bar.getAnimations().forEach(a => a.cancel());
+      [bar, bar.parentNode].forEach(el => el.getAnimations().forEach(a => a.cancel()));
       if (ppReduced()) { show(4); return; }   // reduced motion: every item at once, no bar (CSS hides it)
       show(1);
       [2, 3, 4].forEach((s, i) => heroTimers.push(setTimeout(() => show(s), STEP * (i + 1))));
       bar.animate([{ transform: 'scaleX(0)', easing: E }, { transform: 'scaleX(.34)', easing: E, offset: 1 / 3 }, { transform: 'scaleX(.67)', easing: E, offset: 2 / 3 }, { transform: 'scaleX(1)' }],
         { duration: STEP * 3, fill: 'forwards' });
-      bar.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 250, delay: STEP * 3 + 250, easing: 'ease-out', fill: 'forwards' });
+      bar.parentNode.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 250, delay: STEP * 3 + 250, easing: 'ease-out', fill: 'forwards' });   // bar and its pale track fade together
     }
     /* Chip switch choreography: the laptop screen and the card body arrive together (one 200 ms ease-out beat, same start),
        so the picture and its answer read as one swap. The box height is fixed (heroLayout), so nothing below moves.
