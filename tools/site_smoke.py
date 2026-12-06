@@ -2880,10 +2880,10 @@ def hero_reduced_motion_jump(page):
 
 
 def hero_phone_ask_in_first_screen(page):
-    m = page.evaluate("() => ({bottom: document.getElementById('heroAskForm').getBoundingClientRect().bottom, ih: innerHeight, sy: scrollY})")
-    order = page.evaluate("""() => ['heroTitle', 'heroLead', 'heroAskForm', 'heroChips', 'heroTrust', 'heroScan'].map(id => document.getElementById(id).getBoundingClientRect().top)""")
-    return {"ask_in_first_screen": _ck(m["sy"] == 0 and m["bottom"] <= m["ih"], f"form bottom {m['bottom']:.0f} <= innerHeight {m['ih']} (375 x {VIEWPORT_H[375]})"),
-            "phone_order": _ck(order == sorted(order), f"tops h1, paragraph, ask box, chips, trust line, scan card {[round(x) for x in order]}")}
+    # owner 2026-12-06: phone order is title, description, laptop, chips, ask box, then the rest; the ask box no longer has to fit the first screen
+    order = page.evaluate("""() => [document.getElementById('heroTitle'), document.getElementById('heroLead'), document.querySelector('#overview .pp-stage-art'),
+        ...['heroChips', 'heroAskForm', 'heroTrust', 'heroScan'].map(id => document.getElementById(id))].map(e => e.getBoundingClientRect().top)""")
+    return {"phone_order": _ck(order == sorted(order), f"tops h1, paragraph, laptop, chips, ask box, trust line, scan card {[round(x) for x in order]}")}
 
 
 HERO_TESTS = {"hero_enter_submits_once": hero_enter_submits_once, "hero_empty_blocked": hero_empty_blocked,
@@ -6676,8 +6676,8 @@ def v3_check_hero_fold(ctx):
 def v3_hero_cols(r, wide):
     if wide:
         ok = r["stage"]["r"] <= r["copy"]["l"] + 1 if r["dir"] == "rtl" else r["stage"]["l"] >= r["copy"]["r"] - 1
-    else:
-        ok = r["stage"]["t"] >= r["copy"]["b"] - 1
+    else:     # phones: the copy column is display:contents (owner 2026-12-06 order), so the headline sits above the laptop
+        ok = r["lid"]["t"] >= r["title"]["b"] - 1
     return ok and r["sw"] <= r["vw"], (f"dir {r['dir']}; copy x {round(r['copy']['l'])}-{round(r['copy']['r'])}, y {round(r['copy']['t'])}-{round(r['copy']['b'])}; "
                                        f"stage x {round(r['stage']['l'])}-{round(r['stage']['r'])}, y {round(r['stage']['t'])}; scrollWidth {r['sw']} vs {r['vw']}")
 
@@ -6716,8 +6716,7 @@ V3_HERO_STATE_JS = r"""(pid) => { const R = e => { if (!e) return null; const b 
     const w = document.createTreeWalker(e, NodeFilter.SHOW_TEXT);
     for (let n; (n = w.nextNode());) { if (!n.nodeValue.trim()) continue; const g = document.createRange(); g.selectNodeContents(n); const b = g.getBoundingClientRect(); if (b.width > 1) vis.push({l: b.left, r: b.right, t: b.top, b: b.bottom}); }
     for (const v of e.querySelectorAll('svg')) vis.push(R(v)); }
-  const lab = document.createRange(); lab.selectNodeContents(document.getElementById('heroAskLabel')); const lb = lab.getBoundingClientRect();
-  return {chips, vis, label: {l: lb.left, r: lb.right, t: lb.top, b: lb.bottom}, tag: R(document.querySelector('#overview .pp-float')), screen: R(document.getElementById('heroScreen')),
+  return {chips, vis, groupLabel: document.querySelector('#heroChips [role="group"]')?.getAttribute('aria-label'), tag: R(document.querySelector('#overview .pp-float')), screen: R(document.getElementById('heroScreen')),
     dir: document.documentElement.dir, head: document.getElementById('heroScanHead').textContent, input: document.getElementById('heroAskInput').value, vw: document.documentElement.clientWidth}; }"""
 
 
@@ -6746,16 +6745,11 @@ def v3_check_hero_chips(ctx, langs=("fa", "en"), themes=("light", "dark"), sizes
                         if over: bad.append(f"{pid}: chips overlap {over}")
                         edge = [(x["id"], round(x["l"]), round(d["vw"] - x["r"])) for x in ch if x["l"] < 8 or d["vw"] - x["r"] < 8]
                         if edge: bad.append(f"{pid}: less than 8 px to the viewport edge {edge}")
-                        if pid == "bsod":     # label and tag do not move with the chosen problem; check once per page
-                            pairs = {"label/screen": _hit(d["label"], d["screen"]), "label/chip": any(_hit(d["label"], x) for x in ch)}
-                            if d["tag"]: pairs.update({"label/tag": _hit(d["label"], d["tag"]), "tag/screen": _hit(d["tag"], d["screen"]), "tag/chip": any(_hit(d["tag"], x) for x in ch)})
-                            hits = [k for k, v in pairs.items() if v]
-                            first = next(x for x in ch if x["id"] == "bsod")     # the label belongs to the chips: right above the first chip, same start edge
-                            gap = first["t"] - d["label"]["b"]
-                            edge = abs(d["label"]["r"] - first["r"]) if d["dir"] == "rtl" else abs(d["label"]["l"] - first["l"])
-                            if not (0 <= gap <= 24 and edge <= 24): hits.append(f"label not right above the first chip (gap {gap:.0f} px, start edges {edge:.0f} px apart)")
-                            if hits: bad.append(f"label {[round(v) for v in d['label'].values()]} / tag {[round(v) for v in (d['tag'] or {}).values()]}: {hits}")
-                            notes.append(f"label x {round(d['label']['l'])}-{round(d['label']['r'])} y {round(d['label']['t'])}-{round(d['label']['b'])}" + (f", tag x {round(d['tag']['l'])}-{round(d['tag']['r'])} y {round(d['tag']['t'])}-{round(d['tag']['b'])}" if d['tag'] else ", no tag"))
+                        if pid == "bsod":     # the visible label was removed (owner 2026-12-06): the chip group is named by aria-label; the tag stays clear of chips and screen
+                            hits = [] if d["groupLabel"] else ["chip group has no aria-label"]
+                            if d["tag"]: hits += [k for k, v in {"tag/screen": _hit(d["tag"], d["screen"]), "tag/chip": any(_hit(d["tag"], x) for x in ch)}.items() if v]
+                            if hits: bad.append(f"tag {[round(v) for v in (d['tag'] or {}).values()]}: {hits}")
+                            notes.append(f"group label {d['groupLabel']!r}" + (f", tag x {round(d['tag']['l'])}-{round(d['tag']['r'])} y {round(d['tag']['t'])}-{round(d['tag']['b'])}" if d['tag'] else ", no tag"))
                     checks[key] = ("pass" if not bad else "fail", "; ".join(bad) if bad else "4 chips x 4 states clear; " + "; ".join(notes))
                 finally:
                     c.close()
