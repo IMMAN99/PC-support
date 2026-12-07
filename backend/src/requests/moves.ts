@@ -115,7 +115,9 @@ export async function move(id: string, to: RequestStatus, actor: RequestActor, i
   if (to === "appointment_scheduled") {
     const kind = input.appointmentKind;
     const at = input.appointmentAt ? new Date(input.appointmentAt) : null;
-    if ((kind !== "office" && kind !== "onsite") || !at || isNaN(at.getTime())) throw new ConflictException("APPOINTMENT_DETAILS_REQUIRED");
+    // from yesterday (a late entry) to two years ahead: anything else is a typo or garbage that PostgreSQL may not even hold (audit B-5)
+    const inWindow = at !== null && at.getTime() >= Date.now() - 86_400_000 && at.getTime() <= Date.now() + 730 * 86_400_000;
+    if ((kind !== "office" && kind !== "onsite") || !inWindow) throw new ConflictException("APPOINTMENT_DETAILS_REQUIRED");
     Object.assign(data, { appointmentKind: kind, appointmentAt: at, appointmentNote: note, waitingSince: null });
   }
   if (to === "resolved" || to === "cancelled") {
