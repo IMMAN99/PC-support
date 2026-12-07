@@ -42,8 +42,9 @@ export async function create(userId: string, body: Record<string, unknown>, file
   if (subject !== "name" && !file) throw new BadRequestException("FILE_REQUIRED");
 
   const stored = file ? await storeUploadedFile(file) : null;
+  let row: ChangeRequest;
   try {
-    const row = await prisma.$transaction(async (tx) => {
+    row = await prisma.$transaction(async (tx) => {
       // Serialises concurrent requests of one technician for one subject, so "one open per subject" holds.
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`change-request:${userId}:${subject}`}))`;
       if (await tx.changeRequest.count({ where: { userId, subject, status: "open" } })) throw new ConflictException("CHANGE_REQUEST_OPEN");
@@ -51,12 +52,13 @@ export async function create(userId: string, body: Record<string, unknown>, file
         data: { userId, subject, note, newName, storedName: stored?.storedName, mimeType: stored?.mimeType, size: stored?.size },
       });
     });
-    await writeAudit({ action: "change_request.created", actorId: userId, target: row.id, details: { subject } });
-    return toView(row);
   } catch (e) {
-    if (stored) await removeStoredFile(stored.storedName);
+    if (stored) await removeStoredFile(stored.storedName); // no row, no file
     throw e;
   }
+  // after the try: the row is saved, so a failed audit write must not remove its file (audit B-9)
+  await writeAudit({ action: "change_request.created", actorId: userId, target: row.id, details: { subject } });
+  return toView(row);
 }
 
 /** Moves an open request to its final status in one guarded update; false when someone else decided it first. */

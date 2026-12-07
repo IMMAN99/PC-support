@@ -61,6 +61,16 @@ describe("change requests", () => {
     assert.equal((await send(t.agent, { subject: "criminal_record", note: "ا".repeat(1000), file: jpg() })).status, 201);
   });
 
+  it("a failed audit write after the row is saved keeps the row's file (audit B-9)", async () => {
+    const t = await tech();
+    const audit = prisma.auditLog as any, real = audit.create;
+    audit.create = () => { throw new Error("audit down"); };
+    try { await send(t.agent, { subject: "national_id", note: "کارت تازه", file: jpg() }); } finally { audit.create = real; }
+    const row = await prisma.changeRequest.findFirst({ where: { userId: t.userId } });
+    assert.ok(row?.storedName, "the request was saved");
+    assert.ok(onDisk(row.storedName), "the saved request still has its file");
+  });
+
   it("name subject: newName 3–100 required, file optional", async () => {
     const t = await tech();
     for (const newName of [undefined, "ab", "x".repeat(101)]) {
