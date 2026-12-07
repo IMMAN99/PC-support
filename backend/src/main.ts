@@ -1,15 +1,15 @@
 import "reflect-metadata";
 import { NestFactory } from "@nestjs/core";
 import { AppModule } from "./app.module.js";
-import { config, productionProblems } from "./config.js";
+import { config, mustPassLaunchChecks, productionProblems } from "./config.js";
 import { prisma } from "./prisma.js";
 import { setupApp } from "./setup-app.js";
 import { trigramLocaleProblem } from "./search/locale.js";
 import { eraseAbandonedApplications, eraseInactiveCustomers, eraseOldAuditDetails, eraseOldAuditIps, eraseStaleApplicants, eraseOldRequests, pruneExpiredAuth, runRetention, sweepOrphanFiles } from "./retention/retention.js";
 
 async function bootstrap() {
-  // Anything but development is treated as online, so a missing NODE_ENV can't skip the launch checks.
-  if (!config.isDev) {
+  // Anything but local development is treated as online, so a missing NODE_ENV can't skip the launch checks.
+  if (mustPassLaunchChecks(config)) {
     const problems = productionProblems(config);
     if (problems.length) {
       console.error("Refusing to start in production:\n- " + problems.join("\n- "));

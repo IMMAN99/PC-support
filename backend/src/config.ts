@@ -75,6 +75,10 @@ export const config = {
 };
 
 /** What must be set before the API may run online (main.ts refuses to start in production otherwise). */
+/** Anything but development is online; development on an https address is online too (a wrong env file), so it is checked
+ *  and refused rather than serving the dev outbox to the world (audit A-12). */
+export const mustPassLaunchChecks = (c: typeof config) => !c.isDev || c.baseUrl.startsWith("https://");
+
 export function productionProblems(c: typeof config): string[] {
   const p: string[] = [];
   const https = (u: string) => u.startsWith("https://");
