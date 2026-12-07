@@ -127,7 +127,8 @@ export function OnlinePill() {
     const load = () => fetch("/api/presence").then((r) => (r.ok ? r.json() : null)).then((j) => { if (live && typeof j?.online === "number") setN(j.online); }).catch(() => {});
     load();
     const t = setInterval(load, 60_000);
-    return () => { live = false; clearInterval(t); };
+    window.addEventListener("presence-change", load);   // the availability switch just changed: count again now, not at the next minute
+    return () => { live = false; clearInterval(t); window.removeEventListener("presence-change", load); };
   }, []);
   return n === null ? null : <span className="pill-online" data-n={n} title="کارشناس‌های آنلاین">{n.toLocaleString("fa-IR")} آنلاین</span>;
 }

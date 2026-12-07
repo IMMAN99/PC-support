@@ -20,7 +20,7 @@ export function Availability({ compact = false }: { compact?: boolean }) {
   const loadMe = useCallback(() => api<{ available: boolean; onLeaveUntil?: string | null }>("/api/presence/me")
     .then((r) => { setAvailable(r.available); setLeaveUntil(r.onLeaveUntil ?? null); }).catch(() => setFailed(true)), []);
   const send = useCallback((value: boolean) => api<{ available: boolean }>("/api/presence/heartbeat", { method: "POST", json: { available: value } })
-    .then((r) => { setAvailable(r.available); setFailed(false); })
+    .then((r) => { setAvailable(r.available); setFailed(false); window.dispatchEvent(new Event("presence-change")); })
     .catch((e) => { if (e instanceof ApiError && e.code === "ON_LEAVE") { setFailed(false); void loadMe(); } else setFailed(true); }), [loadMe]);
   useEffect(() => { void loadMe(); }, [loadMe]);
   useEffect(() => {
