@@ -31,6 +31,8 @@ export const config = {
   customerCodesPerNumberPerDayAnyIp: Number(process.env.CUSTOMER_CODES_PER_NUMBER_PER_DAY_ANY_IP ?? 25), // all addresses together, rolling 24 hours (rotating addresses cannot drain the SMS budget on one number)
   customerCodesReservedForCustomers: intEnv(process.env.CUSTOMER_CODES_RESERVED_FOR_CUSTOMERS, 150), // of the global cap: only numbers of existing customers may use it, so a flood of new numbers cannot lock customers out
   customerCodesNewPerIpPerDay: intEnv(process.env.CUSTOMER_CODES_NEW_PER_IP_PER_DAY, 100), // codes per address per 24 h to numbers that are not customers yet, so one address cannot use up the new-customer share of the global cap
+  technicianSignUpsPerIpPerDay: intEnv(process.env.TECHNICIAN_SIGNUPS_PER_IP_PER_DAY, 20), // each sign-up makes an account and mails the typed address (audit SA-11)
+  technicianSignUpsPerDayGlobal: intEnv(process.env.TECHNICIAN_SIGNUPS_PER_DAY_GLOBAL, 300),
   customerCodesPerDayGlobal: Number(process.env.CUSTOMER_CODES_PER_DAY_GLOBAL ?? 500), // audit F-01: all customer SMS sends per rolling 24 hours (cost cap)
   // Customer requests (SEC-04, owner decision 2026-11-14): open at once, and new ones per rolling 24 hours.
   customerOpenRequestsMax: 3,
