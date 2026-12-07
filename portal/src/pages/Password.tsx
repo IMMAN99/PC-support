@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react";
+import { useState, type FormEvent, useEffect } from "react";
 import { Link, useSearchParams } from "react-router";
 import { api } from "../api";
 import { ErrorNote, useAction } from "../components/ui";
@@ -36,7 +36,9 @@ export function Forgot() {
 
 export function Reset() {
   const [params] = useSearchParams();
-  const token = params.get("token") ?? "";
+  const [token] = useState(() => params.get("token") ?? ""); // read once: the address bar loses it below
+  // The token works like a password for an hour: keep it out of the address bar, history and later Referer headers (audit C-6).
+  useEffect(() => { if (window.location.search.includes("token=")) window.history.replaceState(window.history.state, "", window.location.pathname); }, []);
   const { busy, error, run } = useAction();
   const [password, setPassword] = useState("");
   const [done, setDone] = useState(false);
