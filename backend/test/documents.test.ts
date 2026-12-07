@@ -121,11 +121,11 @@ describe("document upload and access", () => {
   it("a failed row insert removes the file that was just written (audit F-06)", async () => {
     const agent = await draftAgent("d-ins@example.test");
     const before = readdirSync(config.storageDir).sort();
-    const delegate = prisma.technicianDocument as any, real = delegate.create;
-    delegate.create = () => { throw new Error("db down"); };
+    const client = prisma as any, real = client.$transaction; // the row is inserted inside a transaction (count + insert under a lock)
+    client.$transaction = () => { throw new Error("db down"); };
     try {
       assert.equal((await upload(agent, "national_id", fixture("national-id-sample.png"), "id.png")).status, 500);
-    } finally { delegate.create = real; }
+    } finally { client.$transaction = real; }
     assert.deepEqual(readdirSync(config.storageDir).sort(), before);
   });
 

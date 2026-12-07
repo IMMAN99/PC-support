@@ -131,8 +131,13 @@ export async function addDocument(userId: string, type: string, file: { buffer: 
   const stored = await storeUploadedFile(file);
   let doc;
   try {
-    doc = await prisma.technicianDocument.create({
-      data: { userId, type: type as DocumentType, storedName: stored.storedName, originalName: stored.originalName, mimeType: stored.mimeType, size: stored.size },
+    // Count and insert under a per-applicant lock: parallel uploads each saw room under the cap and all got in (audit B-8).
+    doc = await prisma.$transaction(async (tx) => {
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${userId}))`;
+      if (await tx.technicianDocument.count({ where: { userId, deletedAt: null } }) >= config.maxDocumentsPerApplicant) throw new ConflictException("TOO_MANY_FILES");
+      return tx.technicianDocument.create({
+        data: { userId, type: type as DocumentType, storedName: stored.storedName, originalName: stored.originalName, mimeType: stored.mimeType, size: stored.size },
+      });
     });
   } catch (e) {
     await removeStoredFile(stored.storedName); // no row, no file (audit F-06)
