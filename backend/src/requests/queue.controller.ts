@@ -72,7 +72,8 @@ export class RequestDetailController {
     const customerDevices = r.customerId ? await prisma.customerDevice.findMany({ where: { userId: r.customerId }, orderBy: { createdAt: "asc" } }) : undefined;
     const customerUsername = actor.kind === "admin" && r.customerId
       ? (await prisma.user.findUnique({ where: { id: r.customerId }, select: { displayUsername: true } }))?.displayUsername ?? null : undefined;
-    const { clientKey: _k, ...shown } = r; // the customer's retry key is internal (searchText is omitted by the client, src/prisma.ts)
+    // internal ids and the customer's retry key are not for the screen (audit SA-15); searchText is omitted by the client (src/prisma.ts)
+    const { clientKey: _k, customerId: _c, assigneeId: _a, ...shown } = r;
     return { ...shown, assignee, ...(customerDevices ? { customerDevices } : {}), ...(customerUsername !== undefined ? { customerUsername } : {}) };
   }
 

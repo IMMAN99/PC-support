@@ -245,6 +245,7 @@ describe("customer requests and queue", () => {
     const mine = await t1.get(`/api/requests/${r.id}`);
     assert.equal(mine.status, 200);
     assert.equal(mine.body.customerPhone, r.customerPhone);
+    for (const internal of ["customerId", "assigneeId", "clientKey", "searchText"]) assert.ok(!(internal in mine.body), `${internal} is internal (audit SA-15)`);
     assert.equal((await t2.get(`/api/requests/${r.id}`)).status, 403);
     assert.equal((await admin.get(`/api/requests/${r.id}`)).status, 200);
     assert.equal(await prisma.auditLog.count({ where: { action: "request.viewed", target: r.id } }), 2);
