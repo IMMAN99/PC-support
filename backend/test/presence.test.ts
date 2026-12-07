@@ -50,6 +50,7 @@ describe("technician presence (S5)", () => {
     const evil = await t.agent.post("/api/presence/heartbeat").set("Origin", "https://evil.example").send({ available: true });
     assert.equal(evil.status, 403);
     assert.equal(evil.body.message, "ORIGIN_NOT_ALLOWED");
+    assert.equal(evil.headers["cache-control"], "no-store", "the refusal is not cached either");
     assert.equal((await t.agent.post("/api/presence/heartbeat").set("Origin", "http://127.0.0.1:8899").send({ available: false })).status, 200);
     assert.equal((await t.agent.post("/api/presence/heartbeat").send({ available: false })).status, 200, "no Origin (not a browser) is allowed");
     const anon = await withHumanCheck(request(app.getHttpServer()).post("/api/requests")).set("Origin", "null").send({});

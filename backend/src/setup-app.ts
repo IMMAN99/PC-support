@@ -27,6 +27,9 @@ export function setupApp(app: INestApplication) {
   app.getHttpAdapter().getInstance().disable("x-powered-by");
   app.use((req: Request, res: Response, next: NextFunction) => {
     res.setHeader("X-Content-Type-Options", "nosniff");
+    // Answers hold personal data: never cached by the browser or a proxy (routes that are safe to cache set their own header).
+    // Set first, so the 403 below carries it too.
+    res.setHeader("Cache-Control", "no-store");
     // CSRF defence in depth (besides SameSite=Lax cookies): a browser sends Origin on cross-site writes;
     // refuse writes from any origin we don't serve. Better Auth checks its own /api/auth routes itself.
     const origin = req.headers.origin;
@@ -42,8 +45,6 @@ export function setupApp(app: INestApplication) {
   if (config.trustProxy) app.getHttpAdapter().getInstance().set("trust proxy", config.trustProxy);
   app.use((req: Request, res: Response, next: NextFunction) => {
     req.headers["x-forwarded-for"] = (config.trustProxy ? req.ip : req.socket.remoteAddress) ?? "";
-    // Answers hold personal data: never cached by the browser or a proxy (routes that are safe to cache set their own header).
-    res.setHeader("Cache-Control", "no-store");
     next();
   });
 }
