@@ -57,7 +57,9 @@ export class PresenceController {
     if (typeof b?.available !== "boolean") throw new BadRequestException("FIELD_REQUIRED:available");
     const onLeave = b.available && !!(await activeLeave(s.user.id));
     const data = { available: b.available && !onLeave, lastSeenAt: new Date() };
+    const before = await prisma.technicianPresence.findUnique({ where: { userId: s.user.id }, select: { available: true } });
     await prisma.technicianPresence.upsert({ where: { userId: s.user.id }, create: { userId: s.user.id, ...data }, update: data });
+    if (before?.available !== data.available) resetOnlineCache();   // a switch on or off shows in the public count at once; plain heartbeats keep the cache
     if (onLeave) throw new ConflictException("ON_LEAVE");
     return { available: b.available };
   }

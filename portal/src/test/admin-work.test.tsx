@@ -39,6 +39,20 @@ describe("admin availability switch", () => {
     const hb = calls.find((c) => c.url.endsWith("/api/presence/heartbeat"))!;
     expect(hb.init!.body).toBe('{"available":true}');
   });
+  it("the top-bar online count updates as soon as the switch turns on, without a reload", async () => {
+    serve(ME);
+    let online = 0;
+    const base = globalThis.fetch;
+    globalThis.fetch = vi.fn(async (url: string, init?: RequestInit) => {
+      if (String(url).endsWith("/api/presence")) return new Response(JSON.stringify({ online }), { status: 200 });
+      if (String(url).endsWith("/api/presence/heartbeat")) online = 1;
+      return base(url, init);
+    }) as unknown as typeof fetch;
+    show("/admin");
+    await screen.findByText("۰ آنلاین");
+    fireEvent.click(await screen.findByRole("switch", { name: "در دسترس هستم" }));
+    expect(await screen.findByText("۱ آنلاین")).toBeInTheDocument();
+  });
   it("is not shown without two-step sign-in", async () => {
     serve({ ...ME, twoFactorEnabled: false });
     show("/admin/totp");

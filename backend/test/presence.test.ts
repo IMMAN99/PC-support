@@ -138,4 +138,26 @@ describe("online count cache (C-16)", () => {
       assert.equal(await cachedOnlineCount(11_000, count), 2, "expired after 10 s");
     } finally { config.presenceCacheMs = saved; resetOnlineCache(); }
   });
+
+  it("a technician switching on or off shows in the count at once, cache or not", async () => {
+    const { config } = await import("../src/config.js");
+    const { resetOnlineCache } = await import("../src/presence/presence.controller.js");
+    const app = await makeApp();
+    const saved = config.presenceCacheMs;
+    try {
+      await resetAll();
+      const admin = (await adminWithTotp(app)).agent;
+      config.presenceCacheMs = 60_000;
+      resetOnlineCache();
+      const online = async () => (await request(app.getHttpServer()).get("/api/presence")).body.online as number;
+      assert.equal(await online(), 0);
+      const beat = (available: boolean) => admin.post("/api/presence/heartbeat").set("Origin", ORIGIN).send({ available });
+      assert.equal((await beat(true)).status, 200);
+      assert.equal(await online(), 1, "switched on: counted without waiting for the cache");
+      assert.equal((await beat(true)).status, 200);
+      assert.equal(await online(), 1);
+      assert.equal((await beat(false)).status, 200);
+      assert.equal(await online(), 0, "switched off: gone at once");
+    } finally { config.presenceCacheMs = saved; resetOnlineCache(); await app.close(); }
+  });
 });
