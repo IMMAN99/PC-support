@@ -1,4 +1,4 @@
-import { type ArgumentsHost, HttpException, type INestApplication } from "@nestjs/common";
+import { type ArgumentsHost, type ArgumentMetadata, HttpException, type INestApplication } from "@nestjs/common";
 import { BaseExceptionFilter } from "@nestjs/core";
 import type { NextFunction, Request, Response } from "express";
 import { config } from "./config.js";
@@ -22,6 +22,8 @@ export class QuietErrors extends BaseExceptionFilter {
 export function setupApp(app: INestApplication) {
   app.setGlobalPrefix("api"); // Nest routes under /api, like Better Auth (/api/auth)
   app.useGlobalFilters(new QuietErrors(app.getHttpAdapter()));
+  // A missing, `null` or array body reaches the handlers as an empty object, so `body.x` reads fail validation (400) instead of crashing (audit F-15).
+  app.useGlobalPipes({ transform: (v: unknown, m: ArgumentMetadata) => (m.type === "body" && m.data === undefined && (v === null || typeof v !== "object" || Array.isArray(v)) ? {} : v) });
   app.getHttpAdapter().getInstance().disable("x-powered-by");
   app.use((req: Request, res: Response, next: NextFunction) => {
     res.setHeader("X-Content-Type-Options", "nosniff");
