@@ -1,4 +1,5 @@
 import { Body, Controller, Delete, Get, HttpCode, Param, ParseUUIDPipe, Post, Put, UploadedFile, UseInterceptors } from "@nestjs/common";
+import { Throttle } from "@nestjs/throttler";
 import { FileInterceptor } from "@nestjs/platform-express";
 import { Roles, Session, type UserSession } from "@thallesp/nestjs-better-auth";
 import { config } from "../config.js";
@@ -16,6 +17,7 @@ export class ApplicantController {
   async profile(@Session() s: UserSession, @Body() body: Partial<svc.ProfileInput>) { await svc.saveProfile(s.user.id, body); }
 
   @Post("documents")
+  @Throttle({ default: { limit: 10, ttl: 60_000 } }) // files are held in memory: a tighter limit than the general one (audit A-13)
   @UseInterceptors(FileInterceptor("file", { limits: { fileSize: config.maxDocumentBytes, files: 1, fields: 5, parts: 6 } }))
   upload(@Session() s: UserSession, @Body("type") type: string, @UploadedFile() file?: Express.Multer.File) {
     return svc.addDocument(s.user.id, type, file);
