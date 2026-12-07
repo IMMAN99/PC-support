@@ -151,7 +151,7 @@ describe("customer panel", () => {
     fireEvent.click(screen.getByRole("button", { name: "ثبت درخواست" }));
     await waitFor(() => expect(where()).toBe("/customer/requests/PC-CCC333"));
     expect(sent("POST", "/api/requests")[0].body).toEqual({ type: "remote", name: "سارا", category: "خطاهای ویندوز و صفحهٔ آبی",
-      description: "صدا ندارد", os: "مک (macOS)", tool: "dorsandesk", contactMethod: "whatsapp", consent: true });
+      description: "صدا ندارد", os: "مک (macOS)", tool: "dorsandesk", contactMethod: "whatsapp", consent: true, clientKey: expect.stringMatching(/^[A-Za-z0-9-]{8,64}$/) });
   });
 
   it("in-person request posts date, slot, visit choice and the address only for a visit", async () => {
@@ -166,7 +166,24 @@ describe("customer panel", () => {
     fireEvent.click(screen.getByRole("button", { name: "ثبت درخواست" }));
     await waitFor(() => expect(where()).toBe("/customer/requests/PC-DDD444"));
     expect(sent("POST", "/api/requests")[0].body).toEqual({ type: "onsite", name: "سارا", category: "ارتقای SSD", description: "",
-      preferredDate: "شنبه ۱۰ آبان", preferredSlot: "۱۰:۰۰ الی ۱۳:۰۰", visitChoice: "visit", address: "تهران، خیابان آزادی" });
+      preferredDate: "شنبه ۱۰ آبان", preferredSlot: "۱۰:۰۰ الی ۱۳:۰۰", visitChoice: "visit", address: "تهران، خیابان آزادی", clientKey: expect.any(String) });
+  });
+
+  it("a retry after a lost answer sends the same clientKey, so the server makes one request (audit F-22)", async () => {
+    routes["GET /api/customer/me"] = () => [200, { name: "سارا", phone: "09120000000", contactMethod: null, address: null, devices: [] }];
+    let n = 0;
+    routes["POST /api/requests"] = () => (++n === 1 ? [500, { message: "Internal server error" }] : [201, { code: "PC-EEE555" }]);
+    routes["GET /api/customer/requests/PC-EEE555"] = () => [200, { ...detail("new"), code: "PC-EEE555" }];
+    show("/customer/new");
+    fireEvent.change(await screen.findByLabelText("مشکلت را کوتاه بنویس"), { target: { value: "صدا ندارد" } });
+    fireEvent.click(screen.getByRole("checkbox"));
+    fireEvent.click(screen.getByRole("button", { name: "ثبت درخواست" }));
+    await waitFor(() => expect(sent("POST", "/api/requests")).toHaveLength(1));
+    fireEvent.click(await screen.findByRole("button", { name: "ثبت درخواست" }));
+    await waitFor(() => expect(where()).toBe("/customer/requests/PC-EEE555"));
+    const [first, second] = sent("POST", "/api/requests").map((c) => (c.body as { clientKey?: string }).clientKey);
+    expect(first).toMatch(/^[A-Za-z0-9-]{8,64}$/);
+    expect(second).toBe(first);
   });
 
   it("info page saves the profile and adds and removes a device", async () => {

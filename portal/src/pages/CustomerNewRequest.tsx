@@ -13,6 +13,8 @@ export function CustomerNewRequest() {
   const [p, setP] = useState<Profile | null>(null);
   const [loadError, setLoadError] = useState<unknown>(null);
   const first = params.get("type") === "onsite" ? "onsite" : "remote";   // DES-18: the welcome choices link here
+  // One key per filled form: a retry after a lost answer finds the request already made instead of making a second (audit F-22).
+  const [clientKey] = useState(() => crypto.randomUUID());
   const [f, setF] = useState({ type: first, name: "", category: (first === "remote" ? REMOTE_TOPICS : ONSITE_TOPICS)[0], description: "", os: OS_CHOICES[0], tool: "anydesk",
     contactMethod: "phone", consent: false, preferredDate: "", preferredSlot: SLOTS[0], visitChoice: "office", address: "" });
   const set = (k: keyof typeof f, v: string | boolean) => setF((x) => ({ ...x, [k]: v }));
@@ -33,7 +35,7 @@ export function CustomerNewRequest() {
   const setType = (type: string) => setF((o) => ({ ...o, type, category: (type === "remote" ? REMOTE_TOPICS : ONSITE_TOPICS)[0] }));
   async function send(e: FormEvent) {
     e.preventDefault();
-    const common = { type: f.type, name: f.name.trim(), category: f.category, description: f.description.trim() };
+    const common = { type: f.type, name: f.name.trim(), category: f.category, description: f.description.trim(), clientKey };
     const body = f.type === "remote"
       ? { ...common, os: f.os.trim(), tool: f.tool, contactMethod: f.contactMethod, consent: f.consent }
       : { ...common, preferredDate: f.preferredDate.trim() || undefined, preferredSlot: f.preferredSlot, visitChoice: f.visitChoice,
