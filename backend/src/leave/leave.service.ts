@@ -1,4 +1,4 @@
-import { BadRequestException, ConflictException, NotFoundException } from "@nestjs/common";
+import { BadRequestException, ConflictException, HttpException, HttpStatus, NotFoundException } from "@nestjs/common";
 import type { LeaveRequest } from "../generated/prisma/client.js";
 import { config } from "../config.js";
 import { prisma } from "../prisma.js";
@@ -8,6 +8,7 @@ import { requireReason } from "../change-requests/change-requests.service.js";
 const HOUR = 3_600_000;
 const MAX_HOURS = 10;
 const MAX_PENDING = 5;
+const MAX_PER_DAY = 20; // created per 24 h: cancel-and-ask-again cannot grow the table and the audit log without end (audit SA-21)
 /** An ISO instant with an explicit offset (the portal sends Tehran's +03:30); a bare local time would depend on the server's zone. */
 const ISO_WITH_ZONE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d{1,3})?)?(Z|[+-]\d{2}:\d{2})$/;
 
@@ -54,6 +55,7 @@ export async function create(technicianId: string, body: Record<string, unknown>
 
   // One technician cannot fill the admin's waiting list: at most MAX_PENDING undecided requests at a time.
   if (await prisma.leaveRequest.count({ where: { technicianId, status: "pending" } }) >= MAX_PENDING) throw new ConflictException("TOO_MANY_PENDING_LEAVES");
+  if (await prisma.leaveRequest.count({ where: { technicianId, createdAt: { gte: new Date(Date.now() - 24 * HOUR) } } }) >= MAX_PER_DAY) throw new HttpException("TOO_MANY_ATTEMPTS", HttpStatus.TOO_MANY_REQUESTS);
   const row = await prisma.leaveRequest.create({ data: { technicianId, startsAt, hours, reason } });
   await writeAudit({ action: "leave.requested", actorId: technicianId, target: row.id, details: { startsAt: startsAt.toISOString(), hours } });
   return toView(row);
