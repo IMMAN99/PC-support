@@ -91,7 +91,9 @@ export function productionProblems(c: typeof config): string[] {
     if (!c.sms.template) p.push("SMS_TEMPLATE must be the provider's approved code template");
   }
   if (c.sms.base) p.push("SMS_API_BASE is for tests only; leave it empty online");
-  if (!/^smtps?:\/\//.test(c.smtpUrl)) p.push("SMTP_URL must be set (technician email verification and password reset)");
+  // reset and verification links travel in the mail: smtps://, or smtp:// that refuses to go on without STARTTLS (audit A-11)
+  if (!/^smtps:\/\//.test(c.smtpUrl) && !(/^smtp:\/\//.test(c.smtpUrl) && /[?&]requireTLS=true(&|$)/.test(c.smtpUrl)))
+    p.push("SMTP_URL must be set, encrypted: smtps://…:465, or smtp://…:587?requireTLS=true (technician email verification and password reset)");
   if (!c.smtpFrom) p.push("SMTP_FROM must be the sender address, e.g. Poshtiban PC <no-reply@your-domain>");
   return p;
 }

@@ -11,6 +11,14 @@ describe("production start checks", () => {
     assert.deepEqual(productionProblems(launch), []);
   });
 
+  it("mail must travel encrypted: smtps://, or smtp:// with requireTLS=true (audit A-11)", () => {
+    const smtp = (smtpUrl: string) => productionProblems({ ...launch, smtpUrl }).some((p) => p.startsWith("SMTP_URL"));
+    assert.equal(smtp("smtp://u:p@mail.example:25"), true, "plain smtp could be downgraded to clear text");
+    assert.equal(smtp("smtp://u:p@mail.example:587?requireTLS=false"), true);
+    assert.equal(smtp("smtp://u:p@mail.example:587?requireTLS=true"), false);
+    assert.equal(smtp("smtps://u:p@mail.example:465"), false);
+  });
+
   it("names every missing launch setting", () => {
     const p = productionProblems({ ...launch, baseUrl: "http://127.0.0.1:3000", trustedOrigins: ["http://127.0.0.1:8899"],
       portalUrl: "http://127.0.0.1:5173", sms: { ...launch.sms, provider: "outbox" }, smtpUrl: "" });
