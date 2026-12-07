@@ -23,6 +23,17 @@
 	}
 }
 
+# Access log without secrets: password-reset and email-verification links carry a single-use token in the path or the
+# query, and the portal's /reset page sends it on in the Referer (audit F-10). The token is replaced by REDACTED.
+(access_log) {
+	log {
+		format filter {
+			request>uri regexp (reset-password/|[?&]token=)[^?&/#]+ ${1}REDACTED
+			request>headers>Referer regexp (reset-password/|[?&]token=)[^?&/#]+ ${1}REDACTED
+		}
+	}
+}
+
 (api) {
 	handle /api/* {
 		# Largest upload is 10 MiB (maxDocumentBytes) plus form overhead.
@@ -70,7 +81,7 @@
 			file_server
 		}
 	}
-	log
+	import access_log
 }
 
 portal.{$SITE_DOMAIN} {
@@ -91,5 +102,5 @@ portal.{$SITE_DOMAIN} {
 		try_files {path} /index.html
 		file_server
 	}
-	log
+	import access_log
 }
