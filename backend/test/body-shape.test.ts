@@ -3,7 +3,7 @@ import "./env.js";
 import assert from "node:assert/strict";
 import { after, before, describe, it } from "node:test";
 import type { INestApplication } from "@nestjs/common";
-import { adminWithTotp, customerAgent, makeApp, ORIGIN, request, resetAll, withHumanCheck } from "./helpers.js";
+import { adminWithTotp, customerAgent, makeApp, ORIGIN, REMOTE_REQUEST, request, resetAll, withHumanCheck } from "./helpers.js";
 
 describe("request body shape", () => {
   let app: INestApplication;
@@ -25,5 +25,13 @@ describe("request body shape", () => {
         assert.ok(r.status < 500, `${method} ${path} body ${body ?? "none"} answered ${r.status}`);
       }
     }
+  });
+
+  it("text holding a NUL character is a bad request, not a database crash", async () => {
+    const c = await customerAgent(app);
+    const r = await withHumanCheck(c.agent.post("/api/requests")).set("Origin", ORIGIN).send({ ...REMOTE_REQUEST, name: "\u0000nul" });
+    assert.equal(r.status, 400); assert.equal(r.body.message, "NUL_CHARACTER");
+    const nested = await c.agent.patch("/api/customer/me").set("Origin", ORIGIN).send({ address: { line: "a\u0000b" } });
+    assert.equal(nested.status, 400);
   });
 });
