@@ -88,7 +88,7 @@ export const list = (v: unknown, allowed?: string[]) => {
 
 export async function saveProfile(userId: string, body: Partial<ProfileInput>) {
   await assertEditable(userId, "profile");
-  const years = Number(body.yearsExperience);
+  const years = typeof body.yearsExperience === "number" ? body.yearsExperience : NaN; // not Number(): null, "", true and "0x10" are not a count of years
   if (!Number.isInteger(years) || years < 0 || years > 60) throw new BadRequestException("INVALID_YEARS");
   const data = {
     skills: list(body.skills, SKILLS), tools: list(body.tools, TOOLS), yearsExperience: years,
