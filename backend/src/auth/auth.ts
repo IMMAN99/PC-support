@@ -12,6 +12,11 @@ import { verifyHumanCheck } from "../human-check/human-check.js";
 import { type LockKind, LOGIN, failureCount, lockedNow, lockKey, recordFailure, recordSuccess, SECOND_STEP } from "./lockout.js";
 import { isValidUsername, normalizeUsername } from "./username.js";
 
+/** A mail sent after the reply: a failure is logged without the address, never shown to the requester. */
+function sendInBackground(p: Promise<void>): void {
+  p.catch((e: unknown) => console.error("email send failed:", e instanceof Error ? e.name : "error"));
+}
+
 /** Iranian mobile numbers, Latin digits (the portal converts Persian digits before sending). */
 export const MOBILE_RE = /^09\d{9}$/;
 
@@ -100,14 +105,15 @@ export const auth = betterAuth({
     // public Better Auth route is refused in the hook below.
     minPasswordLength: 12,
     revokeSessionsOnPasswordReset: true,
+    // Not awaited: waiting for the mail server would make a known email answer slower than an unknown one.
     sendResetPassword: async ({ user, url }) => {
-      await sendEmail(user.email, "بازیابی رمز عبور پشتیبان پی‌سی", `برای گذاشتن رمز تازه، این پیوند را باز کن: ${url}\nاگر این درخواست از طرف تو نبود، این پیام را نادیده بگیر.`);
+      sendInBackground(sendEmail(user.email, "بازیابی رمز عبور پشتیبان پی‌سی", `برای گذاشتن رمز تازه، این پیوند را باز کن: ${url}\nاگر این درخواست از طرف تو نبود، این پیام را نادیده بگیر.`));
     },
   },
   emailVerification: {
     sendOnSignUp: true,
     sendVerificationEmail: async ({ user, url }) => {
-      await sendEmail(user.email, "تأیید ایمیل پشتیبان پی‌سی", `برای تأیید ایمیلت، این پیوند را باز کن: ${url}`);
+      sendInBackground(sendEmail(user.email, "تأیید ایمیل پشتیبان پی‌سی", `برای تأیید ایمیلت، این پیوند را باز کن: ${url}`)); // not awaited, as above
     },
   },
   user: {
