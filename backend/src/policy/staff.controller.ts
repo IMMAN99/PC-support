@@ -58,7 +58,8 @@ export class StaffController {
     });
     for (const role of added) await writeAudit({ action: "staff.role_granted", actorId, target: userId, details: { role, reason } });
     for (const role of removed) await writeAudit({ action: "staff.role_removed", actorId, target: userId, details: { role, reason } });
-    if (added.length && !env.strict && hasForbiddenPair(wanted))
+    // An exception is the change that creates a forbidden pair, not every later edit of someone who already holds one.
+    if (!env.strict && hasForbiddenPair(wanted) && !hasForbiddenPair(current))
       await writeAudit({ action: "control_exception", actorId, target: userId, details: { roles: wanted, reason } });
   }
 

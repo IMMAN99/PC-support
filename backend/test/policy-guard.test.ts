@@ -6,6 +6,7 @@ import { Test } from "@nestjs/testing";
 import { AppModule } from "../src/app.module.js";
 import { setupApp } from "../src/setup-app.js";
 import { AdminOnly } from "../src/auth/admin-only.decorator.js";
+import { Roles } from "@thallesp/nestjs-better-auth";
 import { adminWithTotp, approvedTechnician, createAdmin, createRequest, type Agent, makeApp, ORIGIN, PASSWORD, prisma, resetAll,
   resetRequests, signIn } from "./helpers.js";
 
@@ -55,6 +56,20 @@ describe("policy guard on staff routes", () => {
     assert.equal(res.body.status, "assigned");
   });
 
+  it("staff without requests.view_all are refused a request's details; without requests.cancel, cancelling it", async () => {
+    const r = await createRequest(app);
+    const { agent: support } = await adminWithTotp(app, "support@example.test");
+    const supportId = (await prisma.user.findUniqueOrThrow({ where: { email: "support@example.test" } })).id;
+    await prisma.staffRoleGrant.deleteMany({ where: { userId: supportId } });
+    await prisma.staffRoleGrant.create({ data: { userId: supportId, role: "support", grantedBy: "test", reason: "test" } });
+    assert.equal((await support.get(`/api/requests/${r.id}`)).status, 200);
+    const cancel = await support.post(`/api/requests/${r.id}/move`).set("Origin", ORIGIN).send({ to: "cancelled", reason: "تست لغو" });
+    assert.deepEqual([cancel.status, cancel.body.message], [403, "POLICY_DENIED:no-rule"]);
+    await prisma.staffRoleGrant.deleteMany({ where: { userId: supportId } });
+    const view = await support.get(`/api/requests/${r.id}`);
+    assert.deepEqual([view.status, view.body.message], [403, "POLICY_DENIED:no-rule"]);
+  });
+
   it("removing the md grant refuses the next request from the same session", async () => {
     const { agent } = await adminWithTotp(app, "stale@example.test");
     const id = (await prisma.user.findUniqueOrThrow({ where: { email: "stale@example.test" } })).id;
@@ -73,7 +88,30 @@ class UnguardedProbeController {
   probe() { return {}; }
 }
 
+@Controller("/admin/slash-probe")
+@AdminOnly()
+class SlashProbeController {
+  @Get()
+  probe() { return {}; }
+}
+
+@Controller()
+class MethodPathProbeController {
+  @Get("admin/method-probe")
+  @Roles(["admin"])
+  probe() { return {}; }
+}
+
 describe("policy coverage check", () => {
+  for (const [name, ctrl] of [["SlashProbeController", SlashProbeController], ["MethodPathProbeController", MethodPathProbeController]] as const) {
+    it(`also catches ${name}`, async () => {
+      const mod = await Test.createTestingModule({ imports: [AppModule], controllers: [ctrl] }).compile();
+      const probe = mod.createNestApplication({ bodyParser: false });
+      assert.throws(() => setupApp(probe), new RegExp(`${name}\\.probe`));
+      await probe.close();
+    });
+  }
+
   it("the app refuses to start when an /api/admin route has no @Can", async () => {
     const mod = await Test.createTestingModule({ imports: [AppModule], controllers: [UnguardedProbeController] }).compile();
     const probe = mod.createNestApplication({ bodyParser: false });

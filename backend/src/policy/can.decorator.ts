@@ -17,15 +17,24 @@ export class CanGuard implements CanActivate {
   async canActivate(context: ExecutionContext): Promise<boolean> {
     new TotpRequiredGuard().canActivate(context);
     const action = this.reflector.get<Action>(ACTION_KEY, context.getHandler());
-    const userId: string = context.switchToHttp().getRequest().session.user.id;
-    const d = decide(RULES, { person: await loadPerson(userId), action, env: await loadEnv() });
-    if (!d.allowed) throw new ForbiddenException(`POLICY_DENIED:${d.rule ?? d.reason}`);
+    await assertCan(context.switchToHttp().getRequest().session.user.id, action);
     return true;
   }
 }
 
+/** Throws 403 POLICY_DENIED:<rule> unless the policy engine allows this person the action. For staff paths outside @Can routes. */
+export async function assertCan(userId: string, action: Action): Promise<void> {
+  const d = decide(RULES, { person: await loadPerson(userId), action, env: await loadEnv() });
+  if (!d.allowed) throw new ForbiddenException(`POLICY_DENIED:${d.rule ?? d.reason}`);
+}
+
 /** Gates one staff route by a policy action (rules.ts). */
 export const Can = (action: Action) => applyDecorators(SetMetadata(ACTION_KEY, action), UseGuards(CanGuard));
+
+/** Staff-only by guard or by role: AdminOnly's TOTP guard, or Better Auth's @Roles(["admin"]). */
+const isStaffMarked = (target: object): boolean =>
+  (Reflect.getMetadata(GUARDS_METADATA, target) ?? []).includes(TotpRequiredGuard) ||
+  ((Reflect.getMetadata("ROLES", target) as string[] | undefined) ?? []).includes("admin");
 
 /** Every staff route needs @Can (design §6): a route under /admin, or one guarded by AdminOnly, without it stops startup. */
 export function assertPolicyCoverage(app: INestApplication): void {
@@ -35,11 +44,12 @@ export function assertPolicyCoverage(app: INestApplication): void {
     for (const { metatype } of mod.controllers.values()) {
       if (!metatype) continue;
       const base = String(Reflect.getMetadata(PATH_METADATA, metatype) ?? "");
-      const classStaff = base.startsWith("admin") || (Reflect.getMetadata(GUARDS_METADATA, metatype) ?? []).includes(TotpRequiredGuard);
+      const classStaff = isStaffMarked(metatype);
       for (const name of scanner.getAllMethodNames(metatype.prototype)) {
         const handler = metatype.prototype[name];
         if (Reflect.getMetadata(PATH_METADATA, handler) === undefined) continue; // not a route
-        const staff = classStaff || (Reflect.getMetadata(GUARDS_METADATA, handler) ?? []).includes(TotpRequiredGuard);
+        const path = `${base}/${String(Reflect.getMetadata(PATH_METADATA, handler))}`.replace(/^\/+/, "");
+        const staff = classStaff || path.startsWith("admin") || isStaffMarked(handler);
         if (staff && !Reflect.getMetadata(ACTION_KEY, handler)) missing.push(`${metatype.name}.${name}`);
       }
     }

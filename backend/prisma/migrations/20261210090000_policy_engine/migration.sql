@@ -10,8 +10,9 @@ CREATE TABLE "staff_role_grant" (
     CONSTRAINT "staff_role_grant_pkey" PRIMARY KEY ("id")
 );
 
--- NULLS NOT DISTINCT (PostgreSQL 15+): a role with no city can be granted only once per user.
-CREATE UNIQUE INDEX "staff_role_grant_userId_role_cityId_key" ON "staff_role_grant"("userId", "role", "cityId") NULLS NOT DISTINCT;
+-- One grant per user, role and city; two partial indexes so a role with no city is also unique (works on any PostgreSQL).
+CREATE UNIQUE INDEX "staff_role_grant_user_role_city_key" ON "staff_role_grant"("userId", "role", "cityId") WHERE "cityId" IS NOT NULL;
+CREATE UNIQUE INDEX "staff_role_grant_user_role_nocity_key" ON "staff_role_grant"("userId", "role") WHERE "cityId" IS NULL;
 
 ALTER TABLE "staff_role_grant" ADD CONSTRAINT "staff_role_grant_userId_fkey" FOREIGN KEY ("userId") REFERENCES "user"("id") ON DELETE CASCADE ON UPDATE CASCADE;
 

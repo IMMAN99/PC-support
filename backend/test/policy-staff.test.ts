@@ -98,6 +98,13 @@ describe("staff roles and settings endpoints", () => {
     assert.equal((await audits("control_exception", partnerId)).length, 1);
   });
 
+  it("adding an unrelated role to someone who already holds a forbidden pair logs no new control_exception", async () => {
+    await put(md, `/api/admin/staff/${partnerId}/roles`, { roles: ["md", "quality_trust", "head_of_ops"], reason: "one person for now" });
+    const before = (await audits("control_exception", partnerId)).length;
+    assert.equal((await put(md, `/api/admin/staff/${partnerId}/roles`, { roles: ["md", "quality_trust", "head_of_ops", "support"], reason: "covers support" })).status, 204);
+    assert.equal((await audits("control_exception", partnerId)).length, before);
+  });
+
   it("strict on + same → 403 POLICY_DENIED:strict-pairing", async () => {
     assert.equal((await put(md, "/api/admin/settings/separation.strict", { value: true })).status, 204);
     const res = await put(md, `/api/admin/staff/${partnerId}/roles`, { roles: ["md", "quality_trust", "head_of_ops"], reason: "one person" });

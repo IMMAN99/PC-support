@@ -434,7 +434,7 @@ model LeaveRequest {
 }
 
 /// Staff role grants for the policy engine (backend/src/policy). cityId null = every city.
-/// The unique index is NULLS NOT DISTINCT in the migration, so one null-city grant per role.
+/// Uniqueness (user, role, city; null city counted once) is two partial indexes in the migration SQL, which Prisma can't express.
 model StaffRoleGrant {
   id        String   @id @default(uuid())
   userId    String
@@ -445,7 +445,6 @@ model StaffRoleGrant {
   reason    String
   user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 
-  @@unique([userId, role, cityId])
   @@map("staff_role_grant")
 }
 
