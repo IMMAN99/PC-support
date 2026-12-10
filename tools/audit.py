@@ -1190,7 +1190,7 @@ async def main():
         cx = await pg.evaluate(r"""() => {
             const plans = document.getElementById('plans').innerText;
             return { undisclosed: [...document.querySelectorAll('#pricePlans .pp-plan .pp-price')].filter((el, i) =>
-                         el.textContent.includes(faNum(Math.round(PRICING.plans[i].credits * PRICING.creditToman * (100 - PRICING.planDiscount) / 100 / 1000) * 1000))).length,
+                         el.textContent.includes(faNum(Math.round(PRICING.plans[i].credits * PRICING.creditToman * (100 - PRICING.plans[i].off) / 100 / 1000) * 1000))).length, count: PRICING.plans.length,
                      unlimited: /نامحدود/.test(plans) };
         }""")
         # QA-4 (U-01): one constant drives every Toman figure; the calculator takes Persian digits and applies volume tiers.
@@ -1212,8 +1212,8 @@ async def main():
               and qa4["changed"] == ["۱۰٬۰۰۰", "۶۰۰٬۰۰۰ تومان", "۳۰۰٬۰۰۰"],
               "QA4-01  قیمت‌ها: هر اعتبار ۷٬۰۰۰ تومان در یک ثابت؛ ماشین‌حساب رقم فارسی را می‌خواند، تخفیف ۵٪/۱۰٪ و بازهٔ ۳۰ تا ۳۰۰۰ را اجرا می‌کند؛ عوض کردن ثابت همهٔ مبلغ‌ها را عوض می‌کند؛ خط هزینه در فرم ریموت",
               f"{qa4}")
-        check(cx["undisclosed"] == 3 and cx["unlimited"] is False,
-              "R3-13  هر سه کارت طرح قیمت ماهانهٔ حساب‌شده از PRICING را دارند و ادعای «نامحدود» ندارند",
+        check(cx["undisclosed"] == cx["count"] and cx["unlimited"] is False,
+              "R3-13  همهٔ کارت‌های طرح قیمت ماهانهٔ حساب‌شده از PRICING را دارند و ادعای «نامحدود» ندارند",
               f"کارت‌های خنثی={cx['undisclosed']} · «نامحدود»={cx['unlimited']}")
 
         # ---------- R2-09 (R1): the header bar fits at every width ----------
