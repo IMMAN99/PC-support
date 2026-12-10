@@ -1304,6 +1304,7 @@ async def main():
                     const blocks = [...document.querySelectorAll('#plans .pp-price')];
                     return { pageOverflow: document.documentElement.scrollWidth - innerWidth,
                              sectionOverflow: section.scrollWidth - section.clientWidth,
+                             expected: PRICING.packs.length + PRICING.plans.length,
                              blocks: blocks.map(blk => {
                                const b = blk.getBoundingClientRect();
                                const card = blk.closest('.pp-plan, .pp-pack');
@@ -1317,7 +1318,7 @@ async def main():
                                         insideCard: b.left >= c.left - 1 && b.right <= c.right + 1 && spans.every(Boolean) };
                              }) };
                 }""")
-                if (plan["pageOverflow"] > 1 or plan["sectionOverflow"] > 1 or len(plan["blocks"]) != 6   # QA-4: 3 packs + 3 plans
+                if (plan["pageOverflow"] > 1 or plan["sectionOverflow"] > 1 or len(plan["blocks"]) != plan["expected"]   # QA-4: every pack and every plan
                     or any(b["ws"] != "normal" or b["overflow"] > 1 or not b["insideCard"] for b in plan["blocks"])):
                     plan_bad.append(f"{theme}/{w}px page={plan['pageOverflow']} section={plan['sectionOverflow']} blocks={plan['blocks']}")
         await pg.set_viewport_size({"width": 1440, "height": 900})
@@ -1325,7 +1326,7 @@ async def main():
         await pg.wait_for_timeout(200)
         check(not plan_bad,
               "R2-10  قیمت هر بستهٔ اعتبار و هر طرح داخل کارتش می‌ماند و در ۱۹ عرض و هر دو تم نمی‌بُرد",
-              "; ".join(plan_bad[:4]) if plan_bad else "سه کارت در ۳۸ حالت (۱۹ عرض × روشن/تیره)، بدون سرریز")
+              "; ".join(plan_bad[:4]) if plan_bad else "همهٔ کارت‌ها در ۳۸ حالت (۱۹ عرض × روشن/تیره)، بدون سرریز")
 
         # F-17: Persian text must not be rendered with a mono stack (it has no Persian glyphs
         # and the per-glyph fallback breaks letter joining)
