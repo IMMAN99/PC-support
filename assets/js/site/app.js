@@ -2512,11 +2512,10 @@
       custom: { min: 30, max: 3000 },
       volumeDiscount: [{ from: 900, off: 10 }, { from: 300, off: 5 }],   // percent off bought credits, largest first
       packs: [60, 300, 900],
-      planDiscount: 15,                                                   // monthly plans: percent off their credits
+      // monthly plans, percent off their credits (business plan approved 2026-12-10: Home 5%, Office 10%)
       plans: [
-        { name: K('plans.home.name'), credits: 300, who: K('plans.home.who') },
-        { name: K('plans.office.name'), credits: 900, who: K('plans.office.who'), featured: true },
-        { name: K('plans.pro.name'), credits: 3000, who: K('plans.pro.who') }
+        { name: K('plans.home.name'), credits: 300, off: 5, who: K('plans.home.who') },
+        { name: K('plans.office.name'), credits: 900, off: 10, who: K('plans.office.who'), featured: true }
       ],
       planPerks: [K('plans.perk.free'), K('plans.perk.queue')],
       jobs: [
@@ -2533,7 +2532,7 @@
       const off = tier ? tier.off : 0;
       return { toman: roundToman(credits * PRICING.creditToman * (100 - off) / 100), off };
     }
-    const planPrice = credits => roundToman(credits * PRICING.creditToman * (100 - PRICING.planDiscount) / 100);
+    const planPrice = pl => roundToman(pl.credits * PRICING.creditToman * (100 - pl.off) / 100);
     const latinDigits = s => String(s).replace(/[۰-۹]/g, d => '۰۱۲۳۴۵۶۷۸۹'.indexOf(d)).replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d));
 
     function updateCreditCalc() {
@@ -2570,7 +2569,7 @@
       const plans = document.getElementById('pricePlans');
       if (plans) plans.innerHTML = P.plans.map(pl =>
         `<div class="pp-plan${pl.featured ? ' is-featured' : ''}">${pl.featured ? `<span class="pp-plan-tag">${mdEscape(T('plans.popular'))}</span>` : ''}<span class="pp-plan-name">${mdEscape(T('plans.name', { name: T(pl.name) }))}</span>`
-        + `<span class="pp-price">${fmtNum(planPrice(pl.credits))} <small>${mdEscape(T('plans.permonth'))}</small></span>`
+        + `<span class="pp-price">${fmtNum(planPrice(pl))} <small>${mdEscape(T('plans.permonth'))}</small></span>`
         + `<ul><li>${mdEscape(T('plans.credits', { n: fmtNum(pl.credits), hours: fmtNum(Math.round(pl.credits / 60)) }))}</li><li>${mdEscape(T(pl.who))}</li>`
         + P.planPerks.map(x => `<li>${mdEscape(T(x))}</li>`).join('') + '</ul></div>').join('');
       updateCreditCalc();

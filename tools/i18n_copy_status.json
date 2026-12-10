@@ -621,8 +621,6 @@
     "plans.home.who": "approved",
     "plans.office.name": "approved",
     "plans.office.who": "approved",
-    "plans.pro.name": "approved",
-    "plans.pro.who": "approved",
     "plans.perk.free": "approved",
     "plans.perk.queue": "approved",
     "plans.job.software": "approved",
@@ -886,7 +884,8 @@
     "help.panel.ai.p": "approved",
     "help.panel.ai.li.4": "approved",
     "help.panel.ai.li.5": "approved",
-    "booking.count.one": "approved"
+    "booking.count.one": "approved",
+    "plans.offer": "approved"
   },
   "fa_changes": {
     "ai.ocr.trying": {
@@ -2688,6 +2687,66 @@
       "to": null,
       "status": "approved",
       "note": "S-15 2026-12-04: hidden credit-wallet / local session-meter prototype deleted from the public site (owner-approved); text removed with its element or script."
+    },
+    "plans.price.home": {
+      "from": "۱٬۷۸۵٬۰۰۰",
+      "to": "۱٬۹۹۵٬۰۰۰",
+      "status": "approved",
+      "note": "Business plan approved by the owner 2026-12-10: Home 5% off, Office 10% off, the Office Plus plan removed, 50% off the first paid job."
+    },
+    "plans.price.office": {
+      "from": "۵٬۳۵۵٬۰۰۰",
+      "to": "۵٬۶۷۰٬۰۰۰",
+      "status": "approved",
+      "note": "Business plan approved by the owner 2026-12-10: Home 5% off, Office 10% off, the Office Plus plan removed, 50% off the first paid job."
+    },
+    "plans.pro.removed.name": {
+      "from": "طرح دفتر پیشرفته",
+      "to": null,
+      "status": "approved",
+      "note": "Business plan approved by the owner 2026-12-10: Home 5% off, Office 10% off, the Office Plus plan removed, 50% off the first paid job."
+    },
+    "plans.pro.removed.price": {
+      "from": "۱۷٬۸۵۰٬۰۰۰",
+      "to": null,
+      "status": "approved",
+      "note": "Business plan approved by the owner 2026-12-10: Home 5% off, Office 10% off, the Office Plus plan removed, 50% off the first paid job."
+    },
+    "plans.pro.removed.credits": {
+      "from": "۳٬۰۰۰ اعتبار در ماه (حدود ۵۰ ساعت کار)",
+      "to": null,
+      "status": "approved",
+      "note": "Business plan approved by the owner 2026-12-10: Home 5% off, Office 10% off, the Office Plus plan removed, 50% off the first paid job."
+    },
+    "plans.pro.removed.who": {
+      "from": "تا ۱۰ رایانه، کار بیشتر هر ماه",
+      "to": null,
+      "status": "approved",
+      "note": "Business plan approved by the owner 2026-12-10: Home 5% off, Office 10% off, the Office Plus plan removed, 50% off the first paid job."
+    },
+    "plans.pro.removed.permonth": {
+      "from": "تومان در ماه",
+      "to": "تومان در ماه",
+      "status": "approved",
+      "note": "Business plan approved by the owner 2026-12-10: Home 5% off, Office 10% off, the Office Plus plan removed, 50% off the first paid job."
+    },
+    "plans.pro.removed.perk.free": {
+      "from": "بررسی اولیهٔ رایگان در هر درخواست برای رایانه‌های ثبت‌شده",
+      "to": "بررسی اولیهٔ رایگان در هر درخواست برای رایانه‌های ثبت‌شده",
+      "status": "approved",
+      "note": "Business plan approved by the owner 2026-12-10: Home 5% off, Office 10% off, the Office Plus plan removed, 50% off the first paid job."
+    },
+    "plans.pro.removed.perk.queue": {
+      "from": "نوبت جلوتر در صف درخواست‌ها",
+      "to": "نوبت جلوتر در صف درخواست‌ها",
+      "status": "approved",
+      "note": "Business plan approved by the owner 2026-12-10: Home 5% off, Office 10% off, the Office Plus plan removed, 50% off the first paid job."
+    },
+    "plans.offer": {
+      "from": null,
+      "to": "اولین کار پولی‌ات را با ۵۰٪ تخفیف انجام می‌دهیم.",
+      "status": "approved",
+      "note": "Business plan approved by the owner 2026-12-10: Home 5% off, Office 10% off, the Office Plus plan removed, 50% off the first paid job."
     }
   }
 }
