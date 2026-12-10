@@ -21,11 +21,14 @@ const allow = (name: string, role: StaffRole, actions: readonly Action[] | "*", 
 
 /** Role pairs one person should not hold (design §5, rule 8): the checker and the checked. */
 const FORBIDDEN_PAIRS: readonly [StaffRole, StaffRole][] = [["quality_trust", "head_of_ops"], ["billing", "finance_manager"]];
+export const hasForbiddenPair = (roles: Iterable<string>): boolean => {
+  const set = new Set(roles);
+  return FORBIDDEN_PAIRS.some(([a, b]) => set.has(a) && set.has(b));
+};
 const pairingForbidden = (c: Ctx): boolean => {
   const r = c.record;
   if (!r || !Array.isArray(r.targetRoles) || typeof r.role !== "string") return false;
-  const after = new Set<string>([...(r.targetRoles as string[]), r.role]);
-  return FORBIDDEN_PAIRS.some(([a, b]) => after.has(a) && after.has(b));
+  return hasForbiddenPair([...(r.targetRoles as string[]), r.role]);
 };
 
 export const RULES: readonly Rule[] = [

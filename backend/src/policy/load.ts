@@ -36,7 +36,7 @@ export async function loadPerson(userId: string): Promise<Person> {
   };
 }
 
-async function readSettings(): Promise<Record<SettingKey, unknown>> {
+export async function readSettings(): Promise<Record<SettingKey, unknown>> {
   const rows = await prisma.setting.findMany();
   const out = {} as Record<SettingKey, unknown>;
   for (const key of Object.keys(SETTING_KEYS) as SettingKey[]) {

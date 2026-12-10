@@ -82,6 +82,10 @@ export class AdminPeopleController {
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext('admin_removal'))`;
       const active = await tx.user.count({ where: { role: "admin", OR: [{ banned: false }, { banned: null }] } });
       if (active <= 1) throw new ConflictException("LAST_ADMIN");
+      // Nor the last MD: nobody else could grant roles or change settings (policy engine). Same lock as role changes.
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext('staff_roles'))`;
+      const otherMds = await tx.staffRoleGrant.count({ where: { role: "md", userId: { not: userId }, user: { role: "admin", OR: [{ banned: false }, { banned: null }] } } });
+      if (otherMds === 0 && await tx.staffRoleGrant.count({ where: { role: "md", userId } })) throw new ConflictException("LAST_MD");
       await tx.user.update({ where: { id: userId }, data: { banned: true, banReason: "Admin rights removed" } });
       await releaseHeldWork(tx, userId, req.session.user.id, "removed", "admin"); // returns held requests to the queue, ends sessions
     });

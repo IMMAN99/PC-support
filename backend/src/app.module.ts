@@ -24,6 +24,7 @@ import { AdminChangeRequestsController, TechnicianChangeRequestsController } fro
 import { PresenceController } from "./presence/presence.controller.js";
 import { HumanCheckController } from "./human-check/human-check.controller.js";
 import { SearchStatsController } from "./search/stats.controller.js";
+import { MePermissionsController, StaffController } from "./policy/staff.controller.js";
 
 @Module({
   imports: [
@@ -37,7 +38,7 @@ import { SearchStatsController } from "./search/stats.controller.js";
     HealthController, MeController, PoliciesController, SignUpController, ApplicantController, TechnicianDashboardController, TechnicianAccountController, TechnicianChangeRequestsController,
     PublicRequestsController, QueueController, RequestDetailController, PresenceController, CustomerController,
     AuditController, AdminApplicationsController, AdminPeopleController, AdminRequestsController, AdminChangeRequestsController, TechnicianLeaveController, AdminLeaveController,
-    SearchStatsController, HumanCheckController,
+    SearchStatsController, HumanCheckController, StaffController, MePermissionsController,
     ...(config.isDev ? [DevOutboxController] : []),
   ],
 })
