@@ -1008,7 +1008,7 @@ html.dark [aria-invalid="true"] { border-color: #fb7185 !important; }
 .pp-calc output[data-state="error"] { font-size: 14px; font-weight: 700; color: #B42318; }
 html.dark .pp-calc output[data-state="error"] { color: #FDA29B; }
 .pp-plans { grid-template-columns: 1fr; gap: 16px; }
-@media (min-width: 768px) { .pp-plans { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (min-width: 768px) { .pp-plans { grid-template-columns: repeat(2, minmax(0, 1fr)); } }   /* Home and Office, under the two price cards */
 .pp-plan { display: flex; flex-direction: column; gap: 8px; padding: 24px; border-radius: 24px; border: 1px solid var(--edge); background: var(--surface); min-width: 0; transition: translate .15s; }
 .pp-fine a[href^="tel:"] { display: inline-block; min-height: 44px; line-height: 44px; }   /* the call link under the plans: 44 px target */
 .pp-plan.is-featured { border: 2px solid var(--accent); padding: 23px; background: var(--peach); }   /* 2 px border: keep the box the same size */
