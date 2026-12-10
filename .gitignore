@@ -47,14 +47,9 @@ npm-debug.log*
 /audit-evidence/
 /Final_Implementation_Audit.md
 /گزارش_ممیزی_نهایی.md
-# Reports: only the handover reports are published
+# Reports: only the security audit report is published
 /reports/*
-!/reports/S6_final_report.md
-!/reports/S6_final_report.fa.md
-!/reports/Frontend_UI_Recovery_Report.md
-!/reports/AI2_baseline.md
-!/reports/AI2_holdout.md
-!/reports/AI2_holdout2.md
+!/reports/security-audit-2026-12.md
 # Site patch scripts: only the replayable records from the R1 redesign onward are published
 # (see tools/patches/README.md); older one-off patches stay local and in Git history.
 /tools/patches/*
@@ -88,8 +83,6 @@ npm-debug.log*
 !/tools/patches/patch_qa1_csp.py
 # Screenshot helpers: only the R1 ones are published
 /tools/shots/*
-!/tools/shots/shots_r1a.py
-!/tools/shots/shots_r1b.py
 
 # Optional Tailwind build artifacts
 /tools/ops/tailwind/tokens.txt

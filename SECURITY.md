@@ -20,4 +20,10 @@ This repository contains a browser-side website, a local API (`backend/`, NestJS
 
 ## Reporting a vulnerability
 
-Do not post credentials, personal data, or an exploitable vulnerability in a public issue. After the repository is created, the owner should enable GitHub private vulnerability reporting or provide another private contact route. If a credential is ever exposed, revoke/rotate it immediately; deleting the current file does not remove it from Git history.
+Do not post credentials, personal data or an exploitable vulnerability in a public issue. Report it privately through GitHub: on the repository's **Security** tab choose **Report a vulnerability**. You can also call the office on ۰۲۱-۸۸۹۷۲۲۱۱ (Sat–Wed, 10:00–17:00) and ask for the person responsible for the website.
+
+Please include what you found, how to reproduce it, and what it could affect. We aim to reply within 5 working days.
+
+If a credential is ever exposed, revoke and rotate it immediately; deleting the current file does not remove it from Git history.
+
+The December 2026 security audit and its open items are in [`reports/security-audit-2026-12.md`](reports/security-audit-2026-12.md).
