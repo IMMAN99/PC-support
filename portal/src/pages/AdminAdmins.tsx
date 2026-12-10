@@ -1,12 +1,58 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { api, faDate } from "../api";
-import { useSession } from "../session";
+import { usePermissions, useSession } from "../session";
 import { ErrorNote, Icon, useAction, useConfirm } from "../components/ui";
+import { STAFF_ROLE } from "../fa";
+
+interface StaffRow { userId: string; name: string; roles: string[] }
+
+/** Staff roles (policy engine): only the MD sees this. The server refuses what the rules forbid and says why. */
+function RolesCard({ meId }: { meId?: string }) {
+  const [staff, setStaff] = useState<StaffRow[]>([]);
+  const [who, setWho] = useState("");
+  const [roles, setRoles] = useState<string[]>([]);
+  const [reason, setReason] = useState("");
+  const [saved, setSaved] = useState(false);
+  const act = useAction();
+  const load = useCallback(() => api<StaffRow[]>("/api/admin/staff").then(setStaff).catch(act.setError), []);
+  useEffect(() => { void load(); }, [load]);
+  const pick = (id: string) => { setWho(id); setRoles(staff.find((s) => s.userId === id)?.roles ?? []); setSaved(false); };
+  const toggle = (r: string) => setRoles((rs) => (rs.includes(r) ? rs.filter((x) => x !== r) : [...rs, r].sort()));
+  async function save(e: FormEvent) {
+    e.preventDefault();
+    setSaved(false);
+    await act.run(async () => {
+      await api(`/api/admin/staff/${who}/roles`, { method: "PUT", json: { roles, reason } });
+      setReason(""); setSaved(true); await load();
+    });
+  }
+  return (
+    <form onSubmit={save} className="card form-card">
+      <h2><Icon name="shield" />نقش‌ها</h2>
+      <ErrorNote error={act.error} />
+      {saved && <div className="note ok" role="status">نقش‌ها ذخیره شد.</div>}
+      <label className="field"><span>نفر</span>
+        <select required value={who} onChange={(e) => pick(e.target.value)}>
+          <option value="">انتخاب کن</option>
+          {staff.map((s) => <option key={s.userId} value={s.userId} disabled={s.userId === meId}>{s.name}{s.userId === meId ? " (خودت)" : ""}</option>)}
+        </select></label>
+      <fieldset className="chips" disabled={!who}>
+        <legend>نقش‌ها</legend>
+        {Object.entries(STAFF_ROLE).map(([id, label]) => <label key={id} className="chip">
+          <input type="checkbox" checked={roles.includes(id)} onChange={() => toggle(id)} />{label}</label>)}
+      </fieldset>
+      <label className="field"><span>دلیل</span>
+        <input type="text" required value={reason} onChange={(e) => setReason(e.target.value)} /></label>
+      <button className="btn-primary" disabled={act.busy || !who}>ذخیره</button>
+    </form>
+  );
+}
 
 interface AdminRow { id: string; name: string; email: string; twoFactorEnabled: boolean; banned: boolean | null; createdAt: string }
 
 export function AdminAdmins() {
   const { me } = useSession();
+  const { can } = usePermissions();
   const [rows, setRows] = useState<AdminRow[]>([]);
   const act = useAction();
   const { confirm, dialog } = useConfirm();
@@ -42,6 +88,7 @@ export function AdminAdmins() {
           <input type="password" dir="ltr" autoComplete="new-password" required minLength={12} value={f.password} onChange={(e) => setF({ ...f, password: e.target.value })} /></label>
         <button className="btn-primary" disabled={act.busy}>افزودن</button>
       </form>
+      {can("staff.grant_role") && <RolesCard meId={me?.id} />}
     {dialog}
     </main>
   );

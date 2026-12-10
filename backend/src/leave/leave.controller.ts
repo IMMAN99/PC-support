@@ -1,4 +1,5 @@
 import { Body, Controller, Get, HttpCode, Param, ParseUUIDPipe, Post, Req, UseGuards } from "@nestjs/common";
+import { Can } from "../policy/can.decorator.js";
 import { Session, type UserSession } from "@thallesp/nestjs-better-auth";
 import type { Request } from "express";
 import { AdminOnly } from "../auth/admin-only.decorator.js";
@@ -31,23 +32,28 @@ export class TechnicianLeaveController {
 @AdminOnly()
 export class AdminLeaveController {
   @Get()
+  @Can("leave.view")
   list() { return svc.adminList(); }
 
   @Post(":id/approve")
+  @Can("leave.decide")
   @HttpCode(204)
   async approve(@Param("id", ParseUUIDPipe) id: string, @Req() req: AdminReq) { await svc.approve(req.session.user.id, id); }
 
   @Post(":id/reject")
+  @Can("leave.decide")
   @HttpCode(204)
   async reject(@Param("id", ParseUUIDPipe) id: string, @Body() body: { reason?: unknown } = {}, @Req() req: AdminReq) {
     await svc.reject(req.session.user.id, id, body?.reason);
   }
 
   @Post(":id/end/approve")
+  @Can("leave.decide")
   @HttpCode(204)
   async approveEnd(@Param("id", ParseUUIDPipe) id: string, @Req() req: AdminReq) { await svc.approveEnd(req.session.user.id, id); }
 
   @Post(":id/end/reject")
+  @Can("leave.decide")
   @HttpCode(204)
   async rejectEnd(@Param("id", ParseUUIDPipe) id: string, @Body() body: { reason?: unknown } = {}, @Req() req: AdminReq) {
     await svc.rejectEnd(req.session.user.id, id, body?.reason);

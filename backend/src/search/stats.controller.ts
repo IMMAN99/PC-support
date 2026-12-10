@@ -1,4 +1,5 @@
 import { Controller, Get } from "@nestjs/common";
+import { Can } from "../policy/can.decorator.js";
 import { AdminOnly } from "../auth/admin-only.decorator.js";
 import { searchStats } from "./metrics.js";
 
@@ -6,6 +7,7 @@ import { searchStats } from "./metrics.js";
 @Controller("admin/search-stats")
 export class SearchStatsController {
   @Get()
+  @Can("search.stats")
   @AdminOnly()
   stats() {
     return searchStats();

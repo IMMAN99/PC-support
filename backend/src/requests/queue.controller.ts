@@ -7,6 +7,7 @@ import { prisma } from "../prisma.js";
 import { canDoTechWork, TechWorkGuard, techActor } from "../technicians/tech-work.js";
 import { claim, move, release, type MoveInput, type RequestActor } from "./moves.js";
 import { ACTIVE, summarize } from "./rules.js";
+import { assertCan } from "../policy/can.decorator.js";
 
 const SUMMARY = { id: true, code: true, type: true, category: true, os: true, tool: true, description: true, createdAt: true, isSample: true,
   escalationNote: true } as const;
@@ -51,19 +52,22 @@ export class QueueController {
 @Controller("requests")
 export class RequestDetailController {
   /** An admin acts as a (senior) technician only on a request assigned to them; otherwise as admin. */
-  private async actor(user: { id: string; role?: string | null; twoFactorEnabled?: boolean | null }, requestId: string): Promise<RequestActor> {
+  private async actor(user: { id: string; role?: string | null; twoFactorEnabled?: boolean | null }, requestId: string,
+    action: "requests.view_all" | "requests.cancel"): Promise<RequestActor> {
     if (user.role === "admin") {
       if (!user.twoFactorEnabled) throw new ForbiddenException("TOTP_REQUIRED");
       const r = await prisma.serviceRequest.findUnique({ where: { id: requestId }, select: { assigneeId: true } });
       // Own request: re-check two-step and ban in the database, not in the session copy.
-      return r?.assigneeId === user.id ? techActor(user.id, await canDoTechWork(user)) : { kind: "admin", id: user.id };
+      if (r?.assigneeId === user.id) return techActor(user.id, await canDoTechWork(user));
+      await assertCan(user.id, action); // acting as staff on someone else's request: the policy engine decides
+      return { kind: "admin", id: user.id };
     }
     return techActor(user.id, await canDoTechWork(user));
   }
 
   @Get(":id")
   async detail(@Param("id", ParseUUIDPipe) id: string, @Session() s: UserSession, @Req() req: Request) {
-    const actor = await this.actor(s.user as never, id);
+    const actor = await this.actor(s.user as never, id, "requests.view_all");
     const r = await prisma.serviceRequest.findUnique({ where: { id }, include: { events: { orderBy: { createdAt: "asc" } } } });
     if (!r) throw new NotFoundException();
     if (actor.kind === "technician" && r.assigneeId !== actor.id) throw new ForbiddenException("NOT_YOUR_REQUEST");
@@ -80,7 +84,8 @@ export class RequestDetailController {
   @Post(":id/move")
   @HttpCode(200)
   async move(@Param("id", ParseUUIDPipe) id: string, @Body() body: MoveInput & { to?: string }, @Session() s: UserSession) {
-    const actor = await this.actor(s.user as never, id);
+    // An admin moves someone else's request only to close it (resolve/cancel): the same power as cancelling.
+    const actor = await this.actor(s.user as never, id, "requests.cancel");
     const r = await move(id, body.to as RequestStatus, actor, body);
     return { id: r.id, status: r.status };
   }

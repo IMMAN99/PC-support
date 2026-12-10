@@ -1,4 +1,5 @@
 import { BadRequestException, Body, ConflictException, Controller, Delete, Get, HttpCode, NotFoundException, Param, Post, Req } from "@nestjs/common";
+import { Can } from "../policy/can.decorator.js";
 import type { Request } from "express";
 import { AdminOnly } from "../auth/admin-only.decorator.js";
 import { writeAudit } from "../audit/audit.js";
@@ -16,6 +17,7 @@ type AdminReq = Request & { session: { user: { id: string } } };
 export class AdminPeopleController {
   /** Senior level (A-26): only for approved technicians; every change is audited. */
   @Post("technicians/:userId/senior")
+  @Can("technicians.senior_set")
   @HttpCode(204)
   async senior(@Param("userId") userId: string, @Body() body: { isSenior?: unknown; reason?: unknown }, @Req() req: AdminReq) {
     if (typeof body.isSenior !== "boolean") throw new BadRequestException("INVALID_VALUE");
@@ -32,6 +34,7 @@ export class AdminPeopleController {
    * username leave; never email or mobile. One page of 20, no cursor. No `q` is an empty list, not everybody.
    */
   @Post("people/search")
+  @Can("people.search")
   @HttpCode(200)
   search(@Body() body: unknown) {
     // Only q is read: the picker has no cursor, so a stray one in the body is ignored, not validated.
@@ -46,6 +49,7 @@ export class AdminPeopleController {
   }
 
   @Get("admins")
+  @Can("staff.manage_admins")
   admins() {
     return prisma.user.findMany({ where: { role: "admin" }, orderBy: { createdAt: "asc" },
       select: { id: true, name: true, email: true, twoFactorEnabled: true, banned: true, createdAt: true } });
@@ -53,6 +57,7 @@ export class AdminPeopleController {
 
   /** A-15: an admin adds another admin; the new admin must switch on TOTP before admin pages open. */
   @Post("admins")
+  @Can("staff.manage_admins")
   @HttpCode(201)
   async addAdmin(@Body() body: { email?: unknown; name?: unknown; password?: unknown }, @Req() req: AdminReq) {
     const email = typeof body.email === "string" ? body.email.trim().toLowerCase() : "";
@@ -67,6 +72,7 @@ export class AdminPeopleController {
 
   /** Removing admin rights deactivates that account and ends its sessions. The last active admin can't be removed. */
   @Delete("admins/:userId")
+  @Can("staff.manage_admins")
   @HttpCode(204)
   async removeAdmin(@Param("userId") userId: string, @Req() req: AdminReq) {
     const target = await prisma.user.findUnique({ where: { id: userId } });
@@ -76,6 +82,10 @@ export class AdminPeopleController {
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext('admin_removal'))`;
       const active = await tx.user.count({ where: { role: "admin", OR: [{ banned: false }, { banned: null }] } });
       if (active <= 1) throw new ConflictException("LAST_ADMIN");
+      // Nor the last MD: nobody else could grant roles or change settings (policy engine). Same lock as role changes.
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext('staff_roles'))`;
+      const otherMds = await tx.staffRoleGrant.count({ where: { role: "md", userId: { not: userId }, user: { role: "admin", OR: [{ banned: false }, { banned: null }] } } });
+      if (otherMds === 0 && await tx.staffRoleGrant.count({ where: { role: "md", userId } })) throw new ConflictException("LAST_MD");
       await tx.user.update({ where: { id: userId }, data: { banned: true, banReason: "Admin rights removed" } });
       await releaseHeldWork(tx, userId, req.session.user.id, "removed", "admin"); // returns held requests to the queue, ends sessions
     });

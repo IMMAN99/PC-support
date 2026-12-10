@@ -1,4 +1,5 @@
 import { Body, Controller, Get, HttpCode, NotFoundException, Param, ParseUUIDPipe, Post, Req, Res, UploadedFile, UseGuards, UseInterceptors } from "@nestjs/common";
+import { Can } from "../policy/can.decorator.js";
 import { Throttle } from "@nestjs/throttler";
 import { FileInterceptor } from "@nestjs/platform-express";
 import { Session, type UserSession } from "@thallesp/nestjs-better-auth";
@@ -35,13 +36,16 @@ export class TechnicianChangeRequestsController {
 @AdminOnly()
 export class AdminChangeRequestsController {
   @Get()
+  @Can("change_requests.view")
   list() { return svc.adminList(); }
 
   @Get(":id")
+  @Can("change_requests.view")
   detail(@Param("id", ParseUUIDPipe) id: string) { return svc.adminDetail(id); }
 
   /** Streams the technician's upload through this route only; every view is audited (no file name or content). */
   @Get(":id/file")
+  @Can("change_requests.view")
   async file(@Param("id", ParseUUIDPipe) id: string, @Req() req: AdminReq, @Res({ passthrough: true }) res: Response) {
     const row = await prisma.changeRequest.findUnique({ where: { id } });
     if (!row?.storedName || !row.mimeType) throw new NotFoundException("CHANGE_REQUEST_NOT_FOUND");
@@ -51,12 +55,14 @@ export class AdminChangeRequestsController {
   }
 
   @Post(":id/approve")
+  @Can("change_requests.decide")
   @HttpCode(204)
   async approve(@Param("id", ParseUUIDPipe) id: string, @Body() body: { newName?: unknown } = {}, @Req() req: AdminReq) {
     await svc.approve(req.session.user.id, id, body?.newName);
   }
 
   @Post(":id/reject")
+  @Can("change_requests.decide")
   @HttpCode(204)
   async reject(@Param("id", ParseUUIDPipe) id: string, @Body() body: { reason?: unknown } = {}, @Req() req: AdminReq) {
     await svc.reject(req.session.user.id, id, body?.reason);

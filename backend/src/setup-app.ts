@@ -2,6 +2,7 @@ import { type ArgumentsHost, type ArgumentMetadata, BadRequestException, HttpExc
 import { BaseExceptionFilter } from "@nestjs/core";
 import type { NextFunction, Request, Response } from "express";
 import { config } from "./config.js";
+import { assertPolicyCoverage } from "./policy/can.decorator.js";
 
 const SAFE_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);
 
@@ -23,6 +24,7 @@ const hasNul = (v: unknown, depth = 0): boolean =>
 
 /** Shared by main.ts and the tests. */
 export function setupApp(app: INestApplication) {
+  assertPolicyCoverage(app); // a staff route without @Can stops startup (policy design §6)
   app.setGlobalPrefix("api"); // Nest routes under /api, like Better Auth (/api/auth)
   app.useGlobalFilters(new QuietErrors(app.getHttpAdapter()));
   // A missing, `null` or array body reaches the handlers as an empty object, so `body.x` reads fail validation (400) instead of crashing (audit F-15).

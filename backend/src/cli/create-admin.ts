@@ -9,6 +9,8 @@ export async function createAdmin(email: string, name: string, password: string,
   if (password.length < 12) throw new Error("Password must be at least 12 characters");
   const { user } = await auth.api.createUser({ body: { email, name, password, role: "admin" } });
   await prisma.user.update({ where: { id: user.id }, data: { emailVerified: true } });
+  // Same md grant the policy_engine migration gave existing admins.
+  await prisma.staffRoleGrant.create({ data: { userId: user.id, role: "md", grantedBy: createdBy ?? "cli", reason: "new admin" } });
   await writeAudit({ action: "admin.created", actorId: createdBy, target: user.id, details: { via: createdBy ? "admin" : "cli", email: user.email } });
   return user.id;
 }
