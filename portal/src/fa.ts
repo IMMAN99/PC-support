@@ -150,13 +150,13 @@ export const LEAVE_STATUS: Record<string, string> = { pending: "در انتظا�
 /** NOT_CANCELLABLE is shared with the customer's cancel; on the leave page it means this. */
 export const LEAVE_ERRORS: Record<string, string> = { NOT_CANCELLABLE: "این مرخصی دیگر لغو نمی‌شود." };
 
-/** Staff role names (policy engine). Draft wording, owner to approve. */
+/** Staff role names (policy engine). Wording approved by the owner, 2026-12-10. */
 export const STAFF_ROLE: Record<string, string> = {
   md: "مدیرعامل", head_of_ops: "مدیر عملیات", dispatcher: "توزیع‌کننده", support: "پشتیبانی", quality_trust: "کیفیت و اعتماد",
   recruiter_training: "جذب و آموزش", finance_manager: "مدیر مالی", billing: "حسابداری و پرداخت", product_tech: "محصول و فنی",
   growth: "رشد و بازاریابی", city_lead: "مسئول دفتر شهر",
 };
-/** Policy refusals by rule (POLICY_DENIED:<rule>); other rules get the general 403 text. Draft wording. */
+/** Policy refusals by rule (POLICY_DENIED:<rule>); other rules get the general 403 text. Approved 2026-12-10. */
 const POLICY_DENIED: Record<string, string> = {
   "no-self-grant": "نمی‌توانی به خودت نقش بدهی.",
   "strict-pairing": "این دو نقش نباید با یک نفر باشد.",
