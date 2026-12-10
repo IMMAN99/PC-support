@@ -6,7 +6,7 @@ import type { DocumentType } from "../generated/prisma/enums.js";
 import { config } from "../config.js";
 import { prisma } from "../prisma.js";
 import { writeAudit } from "../audit/audit.js";
-import { detectType, stripJpegMetadata, stripPngMetadata } from "../documents/file-checks.js";
+import { detectType, pdfHasActiveContent, stripJpegMetadata, stripPngMetadata } from "../documents/file-checks.js";
 import { POLICIES, POLICY_KEYS, type PolicyKey } from "../declarations/policies.js";
 import { DOCUMENT_TYPES, requiredDocuments, SKILLS, TOOLS } from "./rules.js";
 import { moveApplication } from "./transitions.js";
@@ -75,12 +75,12 @@ export interface ProfileInput {
   serviceArea?: string; preferredHours?: string; languages?: string[]; bio?: string;
 }
 
-const text = (v: unknown, max: number) => {
+export const text = (v: unknown, max: number) => {
   if (v == null || v === "") return null;
   if (typeof v !== "string" || v.length > max) throw new BadRequestException("INVALID_TEXT");
   return v.trim();
 };
-const list = (v: unknown, allowed?: string[]) => {
+export const list = (v: unknown, allowed?: string[]) => {
   if (!Array.isArray(v) || v.some((x) => typeof x !== "string" || x.length > 60)) throw new BadRequestException("INVALID_LIST");
   if (allowed && v.some((x) => !allowed.includes(x))) throw new BadRequestException("UNKNOWN_VALUE");
   return [...new Set(v as string[])];
@@ -88,7 +88,7 @@ const list = (v: unknown, allowed?: string[]) => {
 
 export async function saveProfile(userId: string, body: Partial<ProfileInput>) {
   await assertEditable(userId, "profile");
-  const years = Number(body.yearsExperience);
+  const years = typeof body.yearsExperience === "number" ? body.yearsExperience : NaN; // not Number(): null, "", true and "0x10" are not a count of years
   if (!Number.isInteger(years) || years < 0 || years > 60) throw new BadRequestException("INVALID_YEARS");
   const data = {
     skills: list(body.skills, SKILLS), tools: list(body.tools, TOOLS), yearsExperience: years,
@@ -99,15 +99,15 @@ export async function saveProfile(userId: string, body: Partial<ProfileInput>) {
   await writeAudit({ action: "application.profile_saved", actorId: userId, target: userId });
 }
 
-export async function addDocument(userId: string, type: string, file: { buffer: Buffer; originalname: string; size: number } | undefined) {
-  if (!DOCUMENT_TYPES.includes(type as DocumentType)) throw new BadRequestException("UNKNOWN_DOCUMENT_TYPE");
-  await assertEditable(userId, `doc:${type}`);
-  if (!file) throw new BadRequestException("FILE_REQUIRED");
+/** What storeUploadedFile names a file (randomUUID + the type's extension); the orphan sweep deletes only names like this. */
+export const STORED_NAME_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.(jpg|png|pdf)$/;
+
+/** Size, content type (JPG/PNG/PDF by content only), metadata removal and storage outside the served folders. */
+export async function storeUploadedFile(file: { buffer: Buffer; originalname: string; size: number }) {
   if (file.size > config.maxDocumentBytes) throw new PayloadTooLargeException("FILE_TOO_LARGE");
-  const count = await prisma.technicianDocument.count({ where: { userId, deletedAt: null } });
-  if (count >= config.maxDocumentsPerApplicant) throw new ConflictException("TOO_MANY_FILES");
   const kind = detectType(file.buffer);
   if (!kind) throw new BadRequestException("FILE_TYPE_NOT_ALLOWED"); // JPG, PNG or PDF by content only
+  if (kind.mime === "application/pdf" && pdfHasActiveContent(file.buffer)) throw new BadRequestException("FILE_TYPE_NOT_ALLOWED");
   let bytes = file.buffer;
   try {
     if (kind.mime === "image/jpeg") bytes = stripJpegMetadata(bytes);
@@ -119,19 +119,41 @@ export async function addDocument(userId: string, type: string, file: { buffer: 
   await mkdir(config.storageDir, { recursive: true });
   await writeFile(join(config.storageDir, storedName), bytes, { flag: "wx" });
   const originalName = file.originalname.replace(/[^\p{L}\p{N}._ -]/gu, "_").slice(0, 120);
-  const doc = await prisma.technicianDocument.create({
-    data: { userId, type: type as DocumentType, storedName, originalName, mimeType: kind.mime, size: bytes.length },
-  });
+  return { storedName, originalName, mimeType: kind.mime, size: bytes.length };
+}
+
+export async function addDocument(userId: string, type: string, file: { buffer: Buffer; originalname: string; size: number } | undefined) {
+  if (!DOCUMENT_TYPES.includes(type as DocumentType)) throw new BadRequestException("UNKNOWN_DOCUMENT_TYPE");
+  await assertEditable(userId, `doc:${type}`);
+  if (!file) throw new BadRequestException("FILE_REQUIRED");
+  const count = await prisma.technicianDocument.count({ where: { userId, deletedAt: null } });
+  if (count >= config.maxDocumentsPerApplicant) throw new ConflictException("TOO_MANY_FILES");
+  const stored = await storeUploadedFile(file);
+  let doc;
+  try {
+    // Count and insert under a per-applicant lock: parallel uploads each saw room under the cap and all got in (audit B-8).
+    doc = await prisma.$transaction(async (tx) => {
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${userId}))`;
+      if (await tx.technicianDocument.count({ where: { userId, deletedAt: null } }) >= config.maxDocumentsPerApplicant) throw new ConflictException("TOO_MANY_FILES");
+      return tx.technicianDocument.create({
+        data: { userId, type: type as DocumentType, storedName: stored.storedName, originalName: stored.originalName, mimeType: stored.mimeType, size: stored.size },
+      });
+    });
+  } catch (e) {
+    await removeStoredFile(stored.storedName); // no row, no file (audit F-06)
+    throw e;
+  }
   await writeAudit({ action: "document.uploaded", actorId: userId, target: doc.id, details: { type } });
-  return { id: doc.id, type: doc.type, originalName, mimeType: kind.mime, size: doc.size, createdAt: doc.createdAt };
+  return { id: doc.id, type: doc.type, originalName: stored.originalName, mimeType: stored.mimeType, size: doc.size, createdAt: doc.createdAt };
 }
 
 export async function deleteDocument(userId: string, documentId: string) {
   const doc = await prisma.technicianDocument.findFirst({ where: { id: documentId, userId, deletedAt: null } });
   if (!doc) throw new NotFoundException("DOCUMENT_NOT_FOUND"); // also when it belongs to someone else
   await assertEditable(userId, `doc:${doc.type}`);
-  await removeStoredFile(doc.storedName);
+  // Row first: a failed unlink leaves an orphan file, not a live row without its file (audit C-08).
   await prisma.technicianDocument.update({ where: { id: doc.id }, data: { deletedAt: new Date() } });
+  await removeStoredFile(doc.storedName);
   await writeAudit({ action: "document.deleted", actorId: userId, target: doc.id, details: { type: doc.type, by: "applicant" } });
 }
 
@@ -146,7 +168,7 @@ export async function acceptDeclarations(userId: string, keys: unknown) {
   if (!["contact_unverified", "draft", "info_requested"].includes(app.status)) throw new ForbiddenException("NOT_EDITABLE_NOW");
   const wanted = list(keys, POLICY_KEYS) as PolicyKey[];
   if (wanted.length === 0) throw new BadRequestException("NOTHING_TO_ACCEPT");
-  await prisma.declarationAcceptance.createMany({ data: wanted.map((k) => ({ userId, key: k, version: POLICIES[k].version })) });
+  await prisma.declarationAcceptance.createMany({ data: wanted.map((k) => ({ userId, key: k, version: POLICIES[k].version })), skipDuplicates: true });
   await writeAudit({ action: "declarations.accepted", actorId: userId, target: userId,
     details: Object.fromEntries(wanted.map((k) => [k, POLICIES[k].version])) });
 }

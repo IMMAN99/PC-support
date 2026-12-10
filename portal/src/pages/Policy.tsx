@@ -11,7 +11,7 @@ export function PolicyPage() {
   if (failed) return <main><div className="note bad">این متن پیدا نشد.</div></main>;
   if (!p) return <main><p className="muted">در حال بارگذاری…</p></main>;
   return (
-    <main>
+    <main className="read">
       <h1>{p.title}</h1>
       <p className="muted small">نسخه: <span className="mono">{p.version}</span></p>
       <div className="card"><Markdown text={p.text} /></div>

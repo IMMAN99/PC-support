@@ -2,6 +2,7 @@ import { ConflictException, NotFoundException } from "@nestjs/common";
 import type { ApplicationStatus } from "../generated/prisma/enums.js";
 import { prisma } from "../prisma.js";
 import { config } from "../config.js";
+import type { Prisma } from "../generated/prisma/client.js";
 
 export type ActorKind = "applicant" | "admin" | "system";
 export interface Actor { kind: ActorKind; id: string | null }
@@ -33,6 +34,19 @@ export interface MoveExtra {
   onlyFrom?: ApplicationStatus;
 }
 
+/** Not approved any more: their open work returns to the queue (same move + event + audit as an admin unassign) and their sessions end. */
+export async function releaseHeldWork(tx: Prisma.TransactionClient, userId: string, adminId: string | null, to: string, who = "technician") {
+  const held = await tx.serviceRequest.findMany({ where: { assigneeId: userId, status: { in: ["assigned", "in_progress", "waiting_customer"] } } });
+  for (const r of held) {
+    const res = await tx.serviceRequest.updateMany({ where: { id: r.id, status: r.status, assigneeId: userId },
+      data: { status: "new", assigneeId: null, claimedAt: null, waitingSince: null } });
+    if (res.count !== 1) continue; // moved by someone else meanwhile
+    await tx.requestEvent.create({ data: { requestId: r.id, actorId: adminId, fromStatus: r.status, toStatus: "new", note: `${who} ${to}; returned to queue` } });
+    await tx.auditLog.create({ data: { action: "request.unassigned", actorId: adminId, target: r.id, details: { from: r.status, to: "new", reason: `${who}_${to}` } } });
+  }
+  await tx.session.deleteMany({ where: { userId } });
+}
+
 /** Moves one application. Atomic: the update only matches the status we checked, so a concurrent move gets 409. */
 export async function moveApplication(applicationId: string, to: ApplicationStatus, actor: Actor, extra: MoveExtra = {}) {
   const app = await prisma.technicianApplication.findUnique({ where: { id: applicationId } });
@@ -59,6 +73,7 @@ export async function moveApplication(applicationId: string, to: ApplicationStat
   return prisma.$transaction(async (tx) => {
     const res = await tx.technicianApplication.updateMany({ where: { id: app.id, status: app.status }, data });
     if (res.count !== 1) throw new ConflictException("STATUS_CHANGED");
+    if (to === "suspended" || to === "revoked") await releaseHeldWork(tx, app.userId, actor.id, to);
     await tx.auditLog.create({
       data: {
         action: `application.${to}`,

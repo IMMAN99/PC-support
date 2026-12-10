@@ -1,0 +1,24 @@
+{
+  "provider": "openrouter",
+  "status": 200,
+  "body": {
+    "id": "chatcmpl-fixture",
+    "object": "chat.completion",
+    "choices": [
+      {
+        "index": 0,
+        "message": {
+          "role": "assistant",
+          "content": null,
+          "refusal": "I can't help with that."
+        },
+        "finish_reason": "content_filter"
+      }
+    ]
+  },
+  "expect": {
+    "kind": "safety",
+    "reason": "content_filter"
+  },
+  "basis": "message.refusal with finish_reason content_filter (the finish_reason is read first)"
+}

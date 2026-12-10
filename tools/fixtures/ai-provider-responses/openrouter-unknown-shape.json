@@ -1,0 +1,12 @@
+{
+  "provider": "openrouter",
+  "status": 200,
+  "body": {
+    "data": []
+  },
+  "expect": {
+    "kind": "technical",
+    "reason": "unknown_shape"
+  },
+  "basis": "unknown fields"
+}

@@ -29,12 +29,11 @@ The audit opens the generated offline page in Chromium. It is a regression check
 
 ## Asset and CSS maintenance
 
-- `tools/ops/make_images.py` converts the PNG sources in `assets/img/src/` to WebP files. It requires Pillow. Updating the embedded images in the HTML remains a separate, reviewed step.
 - `tools/ops/tailwind/` contains the optional Tailwind 3.4.17 generator. Its README explains how to build to a reviewable `out.css` without overwriting the committed frozen stylesheet automatically.
 
 ## Site patch scripts and screenshot helpers
 
-`tools/patches/` keeps the replayable site patches from the R1 redesign onward (listed in [`patches/README.md`](patches/README.md)); `tools/shots/` keeps the R1 screenshot helpers. Older one-off patches and screenshot scripts stay local and in Git history only; `.gitignore` lists exactly which files are published.
+`tools/patches/` keeps the replayable site patches from the R1 redesign onward (listed in [`patches/README.md`](patches/README.md)). Older one-off patches and screenshot scripts stay local and in Git history only; `.gitignore` lists exactly which files are published.
 
 ## Other tests
 

@@ -3,8 +3,8 @@ import { after, before, beforeEach, describe, it } from "node:test";
 import assert from "node:assert/strict";
 import type { INestApplication } from "@nestjs/common";
 import { MOVES } from "../src/applications/transitions.js";
-import { adminWithTotp, completeDraft, fixture, makeApp, ORIGIN, prisma, request, resetAll, signUpTechnician,
-  submittedTechnician, verifyContact, type Agent } from "./helpers.js";
+import { adminWithTotp, approvedTechnician, completeDraft, createRequest, customerAgent, fixture, lastOutbox, makeApp, ORIGIN, prisma, request, resetAll, signUpTechnician,
+  signIn, submittedTechnician, verifyContact, type Agent, withHumanCheck } from "./helpers.js";
 
 describe("technician onboarding", () => {
   let app: INestApplication;
@@ -15,13 +15,25 @@ describe("technician onboarding", () => {
 
   it("sign-up needs both policies accepted; public Better Auth sign-up is refused", async () => {
     const http = request(app.getHttpServer());
-    const noConsent = await http.post("/api/technicians/sign-up").set("Origin", ORIGIN)
-      .send({ name: "آزمایش", email: "t0@example.test", password: "correct-horse-battery-staple", acceptTerms: true });
+    const noConsent = await withHumanCheck(http.post("/api/technicians/sign-up")).set("Origin", ORIGIN)
+      .send({ name: "آزمایش", email: "t0@example.test", username: "t0_user", password: "correct-horse-battery-staple", acceptTerms: true });
     assert.equal(noConsent.status, 400);
     const direct = await http.post("/api/auth/sign-up/email").set("Origin", ORIGIN)
       .send({ name: "x", email: "t1@example.test", password: "correct-horse-battery-staple" });
     assert.equal(direct.status, 403);
     assert.equal(await prisma.user.count({ where: { role: "technician" } }), 0);
+  });
+
+  it("sign-up whose second step fails leaves no account behind and the email stays usable (audit C-07)", async () => {
+    const email = "half@example.test";
+    const body = { name: "کارشناس آزمایشی", email, username: "u_half", password: "correct-horse-battery-staple", acceptTerms: true, acceptPrivacy: true };
+    const delegate = prisma.technicianApplication as any, real = delegate.create;
+    delegate.create = () => { throw new Error("db down"); };
+    try {
+      assert.equal((await withHumanCheck(request(app.getHttpServer()).post("/api/technicians/sign-up")).set("Origin", ORIGIN).send(body)).status, 500);
+    } finally { delegate.create = real; }
+    assert.equal(await prisma.user.count({ where: { email } }), 0);
+    assert.equal((await withHumanCheck(request(app.getHttpServer()).post("/api/technicians/sign-up")).set("Origin", ORIGIN).send(body)).status, 201);
   });
 
   it("sign-up → contact_unverified; both email and mobile must be verified to reach draft", async () => {
@@ -38,10 +50,24 @@ describe("technician onboarding", () => {
     assert.equal(me.body.contact.emailVerified, true);
   });
 
+  it("onboarding: verifying a mobile another account owns answers MOBILE_TAKEN (with the right code) and stays unverified", async () => {
+    const c = await customerAgent(app);
+    const agent = await signUpTechnician(app, "t2b@example.test");
+    assert.equal((await withHumanCheck(agent.post("/api/auth/phone-number/send-otp")).set("Origin", ORIGIN).send({ phoneNumber: c.phone })).status, 200);
+    const code = (await lastOutbox(c.phone, "sms")).body;
+    const res = await agent.post("/api/auth/phone-number/verify").set("Origin", ORIGIN).send({ phoneNumber: c.phone, code, updatePhoneNumber: true });
+    assert.equal(res.status, 400);
+    assert.equal(res.body.code, "MOBILE_TAKEN");
+    assert.equal((await agent.get("/api/applications/me")).body.contact.phoneNumberVerified, false);
+    const user = await prisma.user.findUniqueOrThrow({ where: { email: "t2b@example.test" } });
+    const audit = await prisma.auditLog.findFirstOrThrow({ where: { action: "account.mobile_conflict", actorId: user.id } });
+    assert.deepEqual(audit.details, { phoneNumber: `${c.phone.slice(0, 4)}***${c.phone.slice(-4)}`, ownerId: c.userId }); // masked by the audit_log trigger
+  });
+
   it("phone OTP: wrong code refused; phone password login and reset are disabled; signed-in verify needs updatePhoneNumber", async () => {
     const agent = await signUpTechnician(app, "t3@example.test");
     const http = request(app.getHttpServer());
-    await agent.post("/api/auth/phone-number/send-otp").set("Origin", ORIGIN).send({ phoneNumber: "09120000002" });
+    await withHumanCheck(agent.post("/api/auth/phone-number/send-otp")).set("Origin", ORIGIN).send({ phoneNumber: "09120000002" });
     const bad = await agent.post("/api/auth/phone-number/verify").set("Origin", ORIGIN).send({ phoneNumber: "09120000002", code: "000000", updatePhoneNumber: true });
     assert.notEqual(bad.status, 200);
     for (const path of ["/api/auth/sign-in/phone-number", "/api/auth/phone-number/request-password-reset"]) {
@@ -114,13 +140,34 @@ describe("technician onboarding", () => {
     await admin.post(`/api/admin/applications/${applicationId}/open`).set("Origin", ORIGIN);
     await admin.post(`/api/admin/applications/${applicationId}/approve`).set("Origin", ORIGIN);
     assert.equal((await admin.post(`/api/admin/applications/${applicationId}/suspend`).set("Origin", ORIGIN).send({ reason: "بررسی شکایت" })).status, 200);
-    assert.equal((await agent.get("/api/technician/dashboard")).status, 403);
+    assert.equal((await agent.get("/api/technician/dashboard")).status, 401); // sessions end with the suspension
     assert.equal((await admin.post(`/api/admin/applications/${applicationId}/reinstate`).set("Origin", ORIGIN)).status, 200);
-    assert.equal((await agent.get("/api/technician/dashboard")).status, 200);
+    const again = (await signIn(app, "t7@example.test")).agent;
+    assert.equal((await again.get("/api/technician/dashboard")).status, 200);
     assert.equal((await admin.post(`/api/admin/applications/${applicationId}/revoke`).set("Origin", ORIGIN).send({ reason: "پایان همکاری" })).status, 200);
-    assert.equal((await agent.get("/api/technician/dashboard")).status, 403);
+    assert.equal((await again.get("/api/technician/dashboard")).status, 401);
     assert.equal((await admin.post(`/api/admin/applications/${applicationId}/reinstate`).set("Origin", ORIGIN)).status, 409);
   });
+
+  for (const move of ["suspend", "revoke"] as const) {
+    it(`${move}: the technician's held request goes back to the queue and their sessions end`, async () => {
+      const t = await approvedTechnician(app, admin, `t-${move}@example.test`);
+      const r = await createRequest(app);
+      assert.equal((await t.agent.post(`/api/queue/${r.id}/claim`).set("Origin", ORIGIN)).status, 200);
+      assert.equal((await t.agent.post(`/api/requests/${r.id}/move`).set("Origin", ORIGIN).send({ to: "in_progress" })).status, 200);
+      const adminId = (await prisma.user.findUniqueOrThrow({ where: { email: "admin@example.test" } })).id;
+      assert.equal((await admin.post(`/api/admin/applications/${t.applicationId}/${move}`).set("Origin", ORIGIN).send({ reason: "بررسی" })).status, 200);
+      const after = await prisma.serviceRequest.findUniqueOrThrow({ where: { id: r.id } });
+      assert.equal(after.status, "new");
+      assert.equal(after.assigneeId, null);
+      const ev = await prisma.requestEvent.findFirstOrThrow({ where: { requestId: r.id, toStatus: "new", fromStatus: "in_progress" } });
+      assert.equal(ev.actorId, adminId);
+      assert.match(ev.note ?? "", /technician/);
+      assert.ok(await prisma.auditLog.findFirst({ where: { action: "request.unassigned", target: r.id, actorId: adminId } }));
+      assert.equal(await prisma.session.count({ where: { userId: t.userId } }), 0);
+      assert.equal((await t.agent.get("/api/technician/dashboard")).status, 401);
+    });
+  }
 
   it("every move outside the allowed table returns 409 (exhaustive over statuses × admin actions)", async () => {
     const { applicationId } = await submittedTechnician(app, "t8@example.test");

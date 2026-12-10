@@ -26,7 +26,7 @@ PORT = int(os.environ.get("PORT", "8899"))
 ALLOWED_PATHS = {"", "/", "/index.html", "/پیش‌نمایش_آفلاین.html"}
 API_UPSTREAM = os.environ.get("API_UPSTREAM", "http://127.0.0.1:3000").rstrip("/")
 API_ROUTES = {
-    ("GET", "/api/presence"), ("POST", "/api/requests"), ("POST", "/api/requests/track"),
+    ("GET", "/api/presence"), ("GET", "/api/human-check"), ("POST", "/api/requests"), ("POST", "/api/requests/track"),
     ("POST", "/api/auth/phone-number/send-otp"), ("POST", "/api/auth/phone-number/verify"),
     ("GET", "/api/auth/get-session"), ("POST", "/api/auth/sign-out"),
 }
@@ -68,7 +68,7 @@ class PreviewHandler(BaseHTTPRequestHandler):
             return
         body = self.rfile.read(length) if length else None
         headers = {"Content-Type": "application/json", "Accept": "application/json"}
-        for name in ("Cookie", "Origin"):
+        for name in ("Cookie", "Origin", "X-Human-Check"):
             if self.headers.get(name):
                 headers[name] = self.headers[name]
         req = urllib.request.Request(API_UPSTREAM + path, data=body, method=method, headers=headers)

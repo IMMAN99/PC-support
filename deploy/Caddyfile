@@ -17,12 +17,29 @@
 		X-Frame-Options "DENY"
 		Referrer-Policy "strict-origin-when-cross-origin"
 		Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=()"
+		Cross-Origin-Opener-Policy "same-origin"
+		Cross-Origin-Resource-Policy "same-site"
 		-Server
+	}
+}
+
+# Access log without secrets: password-reset and email-verification links carry a single-use token in the path or the
+# query, and the portal's /reset page sends it on in the Referer (audit F-10). The token is replaced by REDACTED.
+(access_log) {
+	log {
+		format filter {
+			request>uri regexp (reset-password/|[?&]token=)[^?&/#]+ ${1}REDACTED
+			request>headers>Referer regexp (reset-password/|[?&]token=)[^?&/#]+ ${1}REDACTED
+		}
 	}
 }
 
 (api) {
 	handle /api/* {
+		# Largest upload is 10 MiB (maxDocumentBytes) plus form overhead.
+		request_body {
+			max_size 11MB
+		}
 		reverse_proxy 127.0.0.1:3000
 	}
 }
@@ -31,13 +48,18 @@
 	import security
 	# Scripts are files (QA-1); the one inline script, the theme boot in <head>, is allowed by its hash
 	# (tools/test_production_build.py fails if the page and this hash differ). Styles stay inline. A visitor's own AI
-	# service may be any https address (AI1), so connect-src keeps https:.
-	header Content-Security-Policy "default-src 'self'; script-src 'self' 'sha256-I0h6swZnHBCihfKTJOCLh3yOK02wB1KXPNlqOOvLFXk='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' https:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
+	# service may be any https address (AI1), so connect-src keeps https:. 'wasm-unsafe-eval' lets the
+	# self-hosted Tesseract (photo text reading) run WebAssembly; it does not allow JavaScript eval.
+	header Content-Security-Policy "default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'sha256-TZGe06GlgzbAJzvSKxfkvbz5VtURMXcjinsqTiDuJqc='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' https:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
 	encode zstd gzip
 	import api
-	# P-01: scripts, fonts and the share image carry a content hash in their name, so browsers may keep them for a year
-	@hashed path /assets/js/* /assets/fonts/* /assets/img/*
+	# P-01: scripts, fonts and the share image carry a content hash in their name (assets/vendor/* has its version in the folder name), so browsers may keep them for a year
+	@hashed path /assets/js/* /assets/fonts/* /assets/img/* /assets/vendor/*
 	header @hashed Cache-Control "public, max-age=31536000, immutable"
+	# Each build deletes the previous hashed files, so the pages that name them must be checked again on every visit (else an
+	# old cached page asks for scripts that are gone).
+	@page path / /*.html
+	header @page Cache-Control "no-cache"
 	# SEO-03 / L-01: only real files are served; any other path is a 404 page (no copy of the home page)
 	handle {
 		root * /opt/poshtiban/site
@@ -59,18 +81,26 @@
 			file_server
 		}
 	}
-	log
+	import access_log
 }
 
 portal.{$SITE_DOMAIN} {
 	import security
 	header Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
 	encode zstd gzip
+	# Vite names these files by content hash, so they never change; index.html stays revalidated. Only files that exist get
+	# the year-long header: a missing asset must not be answered (and cached for a year) with the index.html fallback.
+	handle /assets/* {
+		root * /opt/poshtiban/portal
+		@exists file
+		header @exists Cache-Control "public, max-age=31536000, immutable"
+		file_server
+	}
 	import api
 	handle {
 		root * /opt/poshtiban/portal
 		try_files {path} /index.html
 		file_server
 	}
-	log
+	import access_log
 }

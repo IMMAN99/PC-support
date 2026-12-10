@@ -34,6 +34,10 @@ export const DOCS: Record<string, string> = {
   agreement: "قرارداد همکاری امضاشده",
 };
 
+/** What a change request is about: the name or one of the document types. */
+export const CR_SUBJECT: Record<string, string> = { name: "نام", ...DOCS };
+export const CR_STATUS: Record<string, string> = { open: "در انتظار بررسی", approved: "تأیید شد", rejected: "رد شد", withdrawn: "پس گرفته شد" };
+
 export function itemLabel(item: string): string {
   if (item === "profile") return "اطلاعات پروفایل";
   if (item === "profile:serviceArea") return "محدودهٔ کار حضوری";
@@ -43,13 +47,33 @@ export function itemLabel(item: string): string {
 }
 
 /** Server error codes → short Persian messages. Unknown codes fall back to a generic line. */
+export const HUMAN_CHECK_STATUS = "در حال بررسی…";
 const ERRORS: Record<string, string> = {
+  HUMAN_CHECK_FAILED: "بررسی امنیتی انجام نشد؛ دوباره امتحان کن.",
+  HUMAN_CHECK_REQUIRED: "بررسی امنیتی انجام نشد؛ دوباره امتحان کن.",
+  SERVICE_AREA_REQUIRED: "برای کار حضوری، محدودهٔ کار را بنویس.",
+  INVALID_LIST: "دست‌کم یک مهارت و یک برنامهٔ اتصال انتخاب کن.",
+  UNKNOWN_SKILL: "یکی از مهارت‌ها شناخته نشد؛ صفحه را تازه کن.",
+  UNKNOWN_TOOL: "یکی از برنامه‌های اتصال شناخته نشد؛ صفحه را تازه کن.",
+  PROFILE_NOT_FOUND: "پروفایل کاری‌ات پیدا نشد؛ با مدیر تماس بگیر.",
+  FIELD_NOT_EDITABLE: "این بخش‌ها را فقط مدیر می‌تواند عوض کند؛ اگر لازم است به مدیر بگو.",
+  INVALID_ON_SITE: "مشخص کن برای کار حضوری آماده‌ای یا نه.",
+  INVALID_TEXT: "متن بلندتر از حد مجاز است.",
   INVALID_EMAIL_OR_PASSWORD: "ایمیل یا رمز عبور درست نیست.",
+  // Same text: the sign-in never hints whether the username or the email exists.
+  INVALID_USERNAME_OR_PASSWORD: "ایمیل یا رمز عبور درست نیست.",
+  INVALID_USERNAME: "نام کاربری باید ۳ تا ۳۰ نویسه باشد: حرف فارسی یا انگلیسی، عدد، _ یا . — و فقط عدد نباشد.",
+  USERNAME_TOO_SHORT: "نام کاربری باید ۳ تا ۳۰ نویسه باشد: حرف فارسی یا انگلیسی، عدد، _ یا . — و فقط عدد نباشد.",
+  USERNAME_TOO_LONG: "نام کاربری باید ۳ تا ۳۰ نویسه باشد: حرف فارسی یا انگلیسی، عدد، _ یا . — و فقط عدد نباشد.",
+  USERNAME_IS_ALREADY_TAKEN: "این نام کاربری گرفته شده.",
+  NAME_BY_CHANGE_REQUEST: "نام فقط با درخواست اصلاح عوض می‌شود.",
   EMAIL_IN_USE: "با این ایمیل قبلاً حساب ساخته شده است.",
   PASSWORD_LENGTH: "رمز عبور باید حداقل ۱۲ حرف باشد.",
   POLICIES_NOT_ACCEPTED: "برای ثبت‌نام، شرایط همکاری و اطلاعیهٔ حریم خصوصی را بپذیر.",
   INVALID_NAME: "نام و نام خانوادگی را کامل بنویس.",
   INVALID_EMAIL: "ایمیل درست نیست.",
+  INVALID_PASSWORD: "رمز فعلی درست نیست.",
+  CUSTOMER_EMAIL_FIXED: "ایمیل حساب مشتری عوض نمی‌شود.",
   FILE_TYPE_NOT_ALLOWED: "فقط فایل JPG، PNG یا PDF قابل بارگذاری است.",
   FILE_TOO_LARGE: "حجم فایل بیشتر از ۱۰ مگابایت است.",
   TOO_MANY_FILES: "حداکثر ۱۰ فایل می‌توانی بارگذاری کنی.",
@@ -58,6 +82,9 @@ const ERRORS: Record<string, string> = {
   INVALID_OTP: "کد درست نیست.",
   OTP_EXPIRED: "کد منقضی شده؛ دوباره کد بگیر.",
   TOO_MANY_ATTEMPTS: "تعداد تلاش‌ها زیاد بود؛ کمی بعد دوباره امتحان کن.",
+  FRESH_SIGN_IN_REQUIRED: "برای این تغییر دوباره وارد شو.",
+  ACCOUNT_LOCKED: "به‌خاطر چند تلاش ناموفق، این حساب ۱۵ دقیقه قفل شد.",
+  MOBILE_TAKEN: "این شماره به حساب دیگری وصل است. اگر مال توست، با پشتیبانی تماس بگیر.",
   PHONE_NUMBER_EXIST: "این شماره قبلاً برای حساب دیگری ثبت شده است.",
   REASON_REQUIRED: "دلیل را بنویس (حداقل ۳ حرف).",
   MESSAGE_REQUIRED: "پیام برای کارشناس را بنویس.",
@@ -65,26 +92,68 @@ const ERRORS: Record<string, string> = {
   LAST_ADMIN: "آخرین مدیر فعال را نمی‌شود حذف کرد.",
   TOTP_REQUIRED: "اول ورود دومرحله‌ای (TOTP) را فعال کن.",
   INVALID_TWO_FACTOR_CODE: "کد ورود دومرحله‌ای درست نیست.",
+  INVALID_CODE: "کد ورود دومرحله‌ای درست نیست.",
+  INVALID_BACKUP_CODE: "کد پشتیبان درست نیست.",
   NOT_APPROVED: "این بخش فقط برای کارشناس‌های تأییدشده است.",
   ALREADY_TAKEN: "این درخواست را کارشناس دیگری برداشت.",
   ONE_ACTIVE_ONLY: "هم‌زمان فقط یک درخواست فعال می‌توانی داشته باشی؛ اول کار فعلی را تمام، ارجاع یا آزاد کن.",
   SENIORS_ONLY: "این درخواست فقط برای کارشناس‌های ارشد است.",
+  ONSITE_NOT_ALLOWED: "این درخواست مراجعهٔ حضوری است و فقط کارشناس‌های کار حضوری آن را برمی‌دارند.",
+  NOT_ONSITE_TECHNICIAN: "این درخواست حضوری است؛ فقط به کارشناسی که کار حضوری انجام می‌دهد سپرده می‌شود.",
   NOTE_REQUIRED: "یک توضیح کوتاه بنویس.",
   APPOINTMENT_DETAILS_REQUIRED: "نوع و زمان نوبت را مشخص کن.",
   NOT_RELEASABLE: "فقط قبل از شروع کار یا بعد از ۱۵ دقیقه انتظار برای مشتری می‌توانی درخواست را آزاد کنی.",
   NOT_YOUR_REQUEST: "این درخواست به تو سپرده نشده است.",
   NOT_AN_APPROVED_TECHNICIAN: "فقط به کارشناس تأییدشده می‌شود سپرد.",
   TECHNICIAN_REQUIRED: "یک کارشناس انتخاب کن.",
+  OPEN_REQUEST_LIMIT: "هم‌زمان حداکثر ۳ درخواست باز می‌توانی داشته باشی؛ بعد از پایان یکی از آن‌ها دوباره امتحان کن.",
+  DAILY_REQUEST_LIMIT: "در ۲۴ ساعت گذشته به حداکثر تعداد درخواست رسیده‌ای؛ فردا دوباره امتحان کن.",
   REQUEST_CLOSED: "این درخواست بسته شده است.",
   NOT_CANCELLABLE: "کارشناس این درخواست را برداشته؛ برای لغو با دفتر تماس بگیر.",
+  CHANGE_REQUEST_OPEN: "برای همین مورد یک درخواست باز داری؛ اول نتیجه‌اش را صبر کن یا پسش بگیر.",
+  CHANGE_REQUEST_NOT_FOUND: "این درخواست پیدا نشد؛ صفحه را تازه کن.",
+  NOT_OPEN: "این درخواست دیگر باز نیست؛ صفحه را تازه کن.",
+  FILE_REQUIRED: "برای این مورد باید فایل بفرستی.",
+  NOTE_TOO_LONG: "توضیح حداکثر ۱۰۰۰ حرف باشد.",
+  UNKNOWN_SUBJECT: "موضوع درخواست را از فهرست انتخاب کن.",
+  LEAVE_HOURS: "مرخصی باید بین ۱ تا ۱۰ ساعت کامل باشد.",
+  LEAVE_IN_PAST: "زمان شروع گذشته است.",
+  INVALID_YEARS: "سابقهٔ کار باید بین ۰ تا ۶۰ سال باشد.",
+  TOO_MANY_PENDING_LEAVES: "حداکثر ۵ درخواست مرخصیِ بررسی‌نشده می‌توانی داشته باشی.",
+  INVALID_DATE: "تاریخ یا ساعت درست نیست.",
+  REASON_TOO_LONG: "دلیل حداکثر ۳۰۰ حرف باشد.",
+  LEAVE_NOT_FOUND: "این مرخصی پیدا نشد؛ صفحه را تازه کن.",
+  NOT_PENDING: "این درخواست دیگر در انتظار تأیید نیست؛ صفحه را تازه کن.",
+  LEAVE_ENDED: "زمان این مرخصی تمام شده؛ فقط می‌توانی ردش کنی.",
+  ON_LEAVE: "الان در مرخصی هستی؛ بعد از پایانش می‌توانی در دسترس شوی.",
+  NOT_ENDABLE: "این مرخصی الان قابل پایان‌دادن نیست؛ یا هنوز شروع نشده یا تمام شده. صفحه را تازه کن.",
+  END_REQUEST_OPEN: "برای این مرخصی یک درخواست پایان باز داری؛ منتظر نتیجه‌اش باش.",
+  NO_END_REQUEST: "درخواست پایانی در انتظار نیست؛ صفحه را تازه کن.",
   TOO_MANY_DEVICES: "حداکثر ۲۰ دستگاه می‌توانی ثبت کنی.",
+  // Part S search. The two limit texts are also the search box messages.
+  QUERY_TOO_LONG: "حداکثر ۱۰۰ نویسه",
+  TOO_MANY_WORDS: "حداکثر ۵ کلمه",
+  EMPTY_QUERY: "حداقل ۲ حرف بنویس",
+  TOO_SHORT: "حداقل ۲ حرف بنویس؛ برای شماره دست‌کم ۴ رقم.",
+  BAD_QUERY: "متن جستجو درست نیست؛ دوباره بنویس.",
+  BAD_CURSOR: "فهرست عوض شده؛ دوباره جستجو کن.",
+  CURSOR_MISMATCH: "فهرست عوض شده؛ دوباره جستجو کن.",
+  BAD_LIMIT: "تعداد نتیجه‌ها درست نیست؛ صفحه را تازه کن.",
+  BAD_PERSON: "این شخص پیدا نشد؛ از فهرست انتخاب کن.",
+  BAD_DATE: "تاریخ درست نیست.",
+  BAD_ACTION: "نوع کار را از فهرست انتخاب کن.",
 };
+
+export const LEAVE_STATUS: Record<string, string> = { pending: "در انتظار تأیید", approved: "تأیید شد", rejected: "رد شد", cancelled: "لغو شد" };
+/** NOT_CANCELLABLE is shared with the customer's cancel; on the leave page it means this. */
+export const LEAVE_ERRORS: Record<string, string> = { NOT_CANCELLABLE: "این مرخصی دیگر لغو نمی‌شود." };
 
 export function errorText(code: string, status?: number): string {
   if (ERRORS[code]) return ERRORS[code];
   if (code.startsWith("REAPPLY_AFTER:")) return "هنوز نمی‌توانی دوباره درخواست بدهی؛ ۳۰ روز بعد از رد درخواست امکانش هست.";
   if (code.startsWith("MOVE_NOT_ALLOWED") || code === "STATUS_CHANGED") return "وضعیت این درخواست اجازهٔ این کار را نمی‌دهد. صفحه را تازه کن.";
   if (code.startsWith("RELEASE_AFTER:")) return `هنوز ۱۵ دقیقه از انتظار برای مشتری نگذشته؛ از ${new Date(code.slice(14)).toLocaleTimeString("fa-IR", { timeZone: "Asia/Tehran", hour: "2-digit", minute: "2-digit" })} می‌توانی آزادش کنی.`;
+  if (status === 404) return "این مورد دیگر وجود ندارد"; // spec §8a: a listed row deleted meanwhile
   if (status === 429) return "تعداد درخواست‌ها زیاد بود؛ یک دقیقه بعد دوباره امتحان کن.";
   if (status === 401) return "اول وارد حسابت شو.";
   if (status === 403) return "اجازهٔ این کار را نداری.";
@@ -113,6 +182,17 @@ export const CUSTOMER_STATUS: Record<string, string> = {
   new: "ثبت شد؛ منتظر کارشناس", assigned: "کارشناس درخواستت را برداشت", in_progress: "در حال انجام", waiting_customer: "منتظر تو هستیم",
   escalated: "به کارشناس ارشد سپرده شد", appointment_scheduled: "نوبت حضوری هماهنگ شد", resolved: "تمام شد", cancelled: "لغو شد",
 };
+/** DES-19: what the customer should do next, per request status (draft wording). */
+export const CUSTOMER_NEXT: Record<string, string> = {
+  new: "منتظر برداشتن توسط کارشناس؛ هدف ما پاسخ تا ۱۵ دقیقه است.",
+  assigned: "کارشناس درخواستت را برداشته و به‌زودی با تو تماس می‌گیرد.",
+  in_progress: "کارشناس روی مشکلت کار می‌کند؛ کاری از تو لازم نیست.",
+  waiting_customer: "کارشناس منتظر جواب توست؛ درخواست را باز کن و یادداشت بگذار.",
+  escalated: "به کارشناس ارشد سپرده شد؛ کاری از تو لازم نیست.",
+  appointment_scheduled: "نوبت حضوری هماهنگ شد؛ زمان و جزئیات را در درخواست ببین.",
+  resolved: "کار تمام شد. اگر مشکل برگشت، درخواست تازه بفرست.",
+  cancelled: "این درخواست لغو شده است.",
+};
 export const VISIT: Record<string, string> = { office: "دستگاه را به دفتر می‌آورم", visit: "کارشناس پیش من بیاید" };
 export const OS_CHOICES = ["ویندوز ۱۰ / ۱۱", "ویندوز ۷ / ۸", "مک (macOS)", "لینوکس", "سایر / نمی‌دانم"];
 export const REMOTE_TOPICS = ["خطاهای ویندوز و صفحهٔ آبی", "شبکه، اینترنت و وای‌فای", "ویروس، بدافزار و امنیت", "نرم‌افزار، آفیس و ایمیل",
@@ -120,3 +200,53 @@ export const REMOTE_TOPICS = ["خطاهای ویندوز و صفحهٔ آبی", 
 export const ONSITE_TOPICS = ["ارتقای SSD", "تعویض خمیر حرارتی و سرویس فن", "ارتقای رم", "تعمیر مادربرد و مدار تغذیه", "کار دیگر"];
 export const SLOTS = ["۱۰:۰۰ الی ۱۳:۰۰", "۱۴:۰۰ الی ۱۷:۰۰"];
 export const OPEN_STATUSES = ["new", "assigned", "in_progress", "waiting_customer", "escalated", "appointment_scheduled"];
+
+/** Activity-log actions (every `writeAudit` action in the backend) plus the prefix groups «leave.» etc. — the filter is a prefix match (spec §10). */
+export const AUDIT_ACTION_GROUPS = ["account.", "admin.", "application.", "audit.", "auth.", "change_request.", "customer.", "document.", "leave.", "request.", "technician."];
+export const AUDIT_ACTIONS = [
+  "account.email_changed", "account.mobile_changed", "account.mobile_conflict", "account.password_changed", "account.username_changed",
+  "admin.created", "admin.removed",
+  "application.interview_recorded", "application.note_added", "application.profile_saved", "application.viewed",
+  "audit.viewed", "auth.account_locked", "auth.account_locked_any_ip", "auth.account_unlocked", "auth.second_step_failed", "auth.second_step_locked", "auth.second_step_locked_any_ip", "auth.second_step_ok", "auth.sign_in", "auth.sign_in_failed", "auth.sign_in_ok",
+  "change_request.approved", "change_request.created", "change_request.rejected", "change_request.withdrawn",
+  "applicant.erased", "customer.code_sent", "customer.deleted", "customer.device_added", "customer.device_removed", "customer.device_updated", "customer.note_added",
+  "customer.profile_updated", "customer.request_cancelled", "customer.signed_in",
+  "declarations.accepted", "document.deleted", "document.uploaded", "document.viewed",
+  "leave.approved", "leave.cancelled", "leave.end_approved", "leave.end_rejected", "leave.end_requested", "leave.rejected", "leave.requested",
+  "request.cancelled", "request.created", "request.personal_data_erased", "request.unassigned", "request.viewed", "seed.demo", "sms.daily_cap_reached",
+  "technician.profile_updated", "technician.senior_removed", "technician.senior_set", "technician.signed_up",
+];
+/** DES-03 (draft wording): readable names for the log. An action not listed here is shown as its key. */
+export const AUDIT_LABEL: Record<string, string> = {
+  "account.email_changed": "ایمیل عوض شد", "account.mobile_changed": "موبایل عوض شد", "account.mobile_conflict": "شمارهٔ موبایل تکراری بود",
+  "account.password_changed": "رمز عوض شد", "account.username_changed": "نام کاربری عوض شد",
+  "admin.created": "مدیر ساخته شد", "admin.removed": "دسترسی مدیر برداشته شد",
+  "application.interview_recorded": "مصاحبه ثبت شد", "application.note_added": "یادداشت به درخواست همکاری اضافه شد",
+  "application.profile_saved": "پروفایل کارشناس ذخیره شد", "application.viewed": "درخواست همکاری دیده شد",
+  "audit.viewed": "گزارش فعالیت دیده شد", "auth.sign_in": "ورود",
+  "auth.sign_in_ok": "ورود موفق", "auth.sign_in_failed": "ورود ناموفق", "auth.account_locked": "حساب قفل شد", "auth.account_locked_any_ip": "حساب از چند آی‌پی قفل شد",
+  "auth.account_unlocked": "قفل حساب باز شد", "auth.second_step_ok": "مرحلهٔ دوم ورود موفق", "auth.second_step_failed": "مرحلهٔ دوم ورود ناموفق",
+  "auth.second_step_locked": "مرحلهٔ دوم ورود قفل شد", "auth.second_step_locked_any_ip": "مرحلهٔ دوم ورود از چند آی‌پی قفل شد",
+  "applicant.erased": "اطلاعات متقاضی پاک شد", "customer.deleted": "حساب مشتری حذف شد", "request.cancelled": "درخواست لغو شد",
+  "request.personal_data_erased": "اطلاعات شخصی درخواست پاک شد", "request.unassigned": "درخواست از کارشناس گرفته شد",
+  "sms.daily_cap_reached": "سقف پیامک روزانه پر شد",
+  "change_request.approved": "درخواست اصلاح تأیید شد", "change_request.created": "درخواست اصلاح ثبت شد",
+  "change_request.rejected": "درخواست اصلاح رد شد", "change_request.withdrawn": "درخواست اصلاح پس گرفته شد",
+  "customer.code_sent": "کد ورود برای مشتری فرستاده شد", "customer.device_added": "دستگاه مشتری اضافه شد", "customer.device_removed": "دستگاه مشتری حذف شد",
+  "customer.device_updated": "دستگاه مشتری ویرایش شد", "customer.note_added": "مشتری یادداشت افزود", "customer.profile_updated": "اطلاعات مشتری عوض شد",
+  "customer.request_cancelled": "مشتری درخواست را لغو کرد", "customer.signed_in": "ورود مشتری",
+  "declarations.accepted": "متن‌ها پذیرفته شد", "document.deleted": "مدرک پاک شد", "document.uploaded": "مدرک بارگذاری شد", "document.viewed": "مدرک دیده شد",
+  "leave.approved": "مرخصی تأیید شد", "leave.cancelled": "مرخصی لغو شد", "leave.end_approved": "پایان زودتر مرخصی تأیید شد",
+  "leave.end_rejected": "پایان زودتر مرخصی رد شد", "leave.end_requested": "پایان زودتر مرخصی خواسته شد", "leave.rejected": "مرخصی رد شد", "leave.requested": "مرخصی خواسته شد",
+  "request.created": "درخواست مشتری ثبت شد", "request.viewed": "درخواست مشتری دیده شد", "seed.demo": "داده‌های نمونه ساخته شد",
+  "technician.profile_updated": "پروفایل کارشناس عوض شد", "technician.senior_removed": "سطح ارشد برداشته شد", "technician.senior_set": "کارشناس ارشد شد",
+  "technician.signed_up": "کارشناس ثبت‌نام کرد",
+};
+export const AUDIT_GROUP_LABEL: Record<string, string> = {
+  "account.": "حساب", "admin.": "مدیرها", "application.": "درخواست همکاری", "audit.": "گزارش فعالیت", "auth.": "ورود", "change_request.": "درخواست اصلاح",
+  "customer.": "مشتری", "document.": "مدارک", "leave.": "مرخصی", "request.": "درخواست مشتری", "technician.": "کارشناس",
+};
+export const ROLE_NAME: Record<string, string> = { admin: "مدیر", technician: "کارشناس", customer: "مشتری" };
+
+/** Notes the server writes in English on request history lines (backend/src/requests/moves.ts). */
+export const EVENT_NOTES: Record<string, string> = { "assigned by admin": "سپرده‌شده توسط مدیر", "unassigned by admin": "پس‌گرفته‌شده توسط مدیر" };

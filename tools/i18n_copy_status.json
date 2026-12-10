@@ -1,0 +1,2693 @@
+{
+  "en": {
+    "i18n.notice.text": "approved",
+    "i18n.notice.retry": "approved",
+    "meta.title": "approved",
+    "meta.description": "approved",
+    "skip.link": "approved",
+    "header.logo.aria": "approved",
+    "header.logo": "approved",
+    "nav.aria": "approved",
+    "nav.ai": "approved",
+    "nav.remote": "approved",
+    "nav.repair": "approved",
+    "nav.office": "approved",
+    "nav.plans": "approved",
+    "header.track.aria": "approved",
+    "header.track": "approved",
+    "header.login.customer": "approved",
+    "header.login.tech": "approved",
+    "header.login.join": "approved",
+    "header.menu.panel": "approved",
+    "header.menu.sign.out": "approved",
+    "header.online.short": "approved",
+    "header.remote.aria": "approved",
+    "header.remote.long": "approved",
+    "header.remote.short": "approved",
+    "header.menu.aria": "approved",
+    "menu.aria": "approved",
+    "menu.ai": "approved",
+    "menu.remote": "approved",
+    "menu.office": "approved",
+    "menu.plans": "approved",
+    "menu.track": "approved",
+    "menu.guide": "approved",
+    "menu.login.customer": "approved",
+    "menu.login.tech": "approved",
+    "menu.panel": "approved",
+    "menu.sign.out": "approved",
+    "menu.join": "approved",
+    "hero.eyebrow": "approved",
+    "hero.title.line1": "approved",
+    "hero.title.line2": "approved",
+    "hero.title.end": "approved",
+    "hero.lead": "approved",
+    "hero.ask.label": "approved",
+    "hero.ask.placeholder": "approved",
+    "hero.ask.button": "approved",
+    "hero.chips.label": "approved",
+    "hero.chip.bsod": "approved",
+    "hero.chip.slow": "approved",
+    "hero.chip.wifi": "approved",
+    "hero.chip.fan": "approved",
+    "hero.trust.permission": "approved",
+    "hero.trust.office": "approved",
+    "hero.remote.button": "approved",
+    "hero.screen.pick": "approved",
+    "hero.scan.sample": "approved",
+    "hero.causes.title": "approved",
+    "hero.self.title": "approved",
+    "strip.aria": "approved",
+    "strip.office.title": "approved",
+    "strip.office.link": "approved",
+    "help.title": "approved",
+    "help.sub": "approved",
+    "help.tabs.aria": "approved",
+    "help.tab.ai.title": "approved",
+    "help.tab.ai.sub": "approved",
+    "help.tab.soft.title": "approved",
+    "help.tab.soft.sub": "approved",
+    "help.tab.hard.title": "approved",
+    "help.tab.hard.sub": "approved",
+    "help.tab.track.title": "approved",
+    "help.tab.track.sub": "approved",
+    "help.tabs.prev": "approved",
+    "help.tabs.next": "approved",
+    "help.panel.ai.li.1": "approved",
+    "help.panel.ai.li.2": "approved",
+    "help.panel.ai.li.3": "approved",
+    "help.panel.ai.button": "approved",
+    "help.panel.soft.title": "approved",
+    "help.panel.soft.p": "approved",
+    "help.panel.soft.button": "approved",
+    "help.panel.soft.li.1": "approved",
+    "help.panel.soft.li.2": "approved",
+    "help.panel.soft.li.3": "approved",
+    "help.panel.soft.li.4": "approved",
+    "help.panel.soft.li.5": "approved",
+    "help.panel.soft.li.6": "approved",
+    "help.panel.hard.title": "approved",
+    "help.panel.hard.p": "approved",
+    "help.panel.hard.button": "approved",
+    "help.panel.hard.li.1": "approved",
+    "help.panel.hard.li.2": "approved",
+    "help.panel.hard.li.3": "approved",
+    "help.panel.hard.li.4": "approved",
+    "help.panel.hard.li.5": "approved",
+    "help.panel.track.title": "approved",
+    "help.panel.track.p": "approved",
+    "help.panel.track.button": "approved",
+    "help.panel.track.li.1": "approved",
+    "help.panel.track.li.2": "approved",
+    "help.panel.track.li.3": "approved",
+    "help.panel.track.li.4": "approved",
+    "ai.eyebrow": "approved",
+    "ai.title": "approved",
+    "ai.lead": "approved",
+    "ai.tab.prompt": "approved",
+    "ai.tab.vision": "approved",
+    "ai.tab.standard": "approved",
+    "ai.problem.heading": "approved",
+    "ai.problem.input.placeholder": "approved",
+    "ai.examples.label": "approved",
+    "ai.example.1": "approved",
+    "ai.example.2": "approved",
+    "ai.example.3": "approved",
+    "ai.text.hint": "approved",
+    "ai.vision.eyebrow": "approved",
+    "ai.vision.title": "approved",
+    "ai.vision.lead": "approved",
+    "ai.drop.zone.area.aria": "approved",
+    "ai.drop.zone.hint": "approved",
+    "ai.drop.zone.formats": "approved",
+    "ai.image.preview.alt": "approved",
+    "ai.drop.zone.remove": "approved",
+    "ai.vision.notes.label": "approved",
+    "ai.vision.notes.placeholder": "approved",
+    "ai.symptom.heat.title": "approved",
+    "ai.symptom.heat.text": "approved",
+    "ai.symptom.display.title": "approved",
+    "ai.symptom.display.text": "approved",
+    "ai.symptom.slow.title": "approved",
+    "ai.symptom.slow.text": "approved",
+    "ai.symptom.bsod.title": "approved",
+    "ai.symptom.bsod.text": "approved",
+    "ai.report.book": "approved",
+    "remote.title": "approved",
+    "remote.lead": "approved",
+    "remote.intro.request": "approved",
+    "remote.intro.see.steps": "approved",
+    "remote.step1.num": "approved",
+    "remote.step1.title": "approved",
+    "remote.step1.text": "approved",
+    "remote.step2.num": "approved",
+    "remote.step2.title": "approved",
+    "remote.step2.text": "approved",
+    "remote.step3.num": "approved",
+    "remote.step3.title": "approved",
+    "remote.step3.text": "approved",
+    "remote.cta.title": "approved",
+    "remote.cta.text": "approved",
+    "remote.cta.button": "approved",
+    "remote.fact.permission.title": "approved",
+    "remote.fact.permission.text": "approved",
+    "remote.fact.apps.title": "approved",
+    "remote.fact.apps.text": "approved",
+    "remote.fact.apps.anydesk": "approved",
+    "remote.fact.apps.anydesk.newtab": "approved",
+    "remote.fact.apps.dorsan": "approved",
+    "remote.fact.apps.dorsan.newtab": "approved",
+    "remote.fact.os.title": "approved",
+    "remote.fact.os.text": "approved",
+    "remote.notpossible.title": "approved",
+    "remote.notpossible.lead": "approved",
+    "remote.notpossible.1": "approved",
+    "remote.notpossible.2": "approved",
+    "remote.notpossible.3": "approved",
+    "remote.notpossible.4": "approved",
+    "remote.notpossible.5": "approved",
+    "remote.notpossible.6": "approved",
+    "remote.notpossible.7": "approved",
+    "remote.notpossible.button": "approved",
+    "remote.safety.title": "approved",
+    "remote.safety.1": "approved",
+    "remote.safety.2": "approved",
+    "remote.safety.3": "approved",
+    "remote.safety.4": "approved",
+    "remote.safety.5": "approved",
+    "slow.title": "approved",
+    "slow.tabs.aria": "approved",
+    "slow.tab.speed": "approved",
+    "slow.tab.bottleneck": "approved",
+    "slow.speed.title": "approved",
+    "slow.speed.lead": "approved",
+    "slow.bench.btn.hdd": "approved",
+    "slow.bench.btn.sata": "approved",
+    "slow.bench.btn.nvme": "approved",
+    "slow.bottleneck.title": "approved",
+    "slow.bottleneck.lead": "approved",
+    "slow.bottleneck.note1.title": "approved",
+    "slow.bottleneck.note1.text": "approved",
+    "slow.cpu.label": "approved",
+    "slow.cpu.low": "approved",
+    "slow.cpu.mid": "approved",
+    "slow.cpu.high": "approved",
+    "slow.ram.label": "approved",
+    "slow.ram.low": "approved",
+    "slow.ram.mid": "approved",
+    "slow.ram.high": "approved",
+    "slow.storage.label": "approved",
+    "slow.storage.hdd": "approved",
+    "slow.storage.sata": "approved",
+    "slow.storage.nvme": "approved",
+    "slow.bottleneck.ask": "approved",
+    "plans.title": "approved",
+    "plans.lead.1": "approved",
+    "plans.lead.2": "approved",
+    "plans.rate.1": "approved",
+    "plans.rate.2": "approved",
+    "plans.jobs.title": "approved",
+    "plans.jobs.caption": "approved",
+    "plans.jobs.col.job": "approved",
+    "plans.jobs.col.credits": "approved",
+    "plans.jobs.col.toman": "approved",
+    "plans.jobs.note": "approved",
+    "plans.buy.title": "approved",
+    "plans.buy.custom.1": "approved",
+    "plans.buy.custom.2": "approved",
+    "plans.buy.note": "approved",
+    "plans.monthly.title": "approved",
+    "plans.monthly.note": "approved",
+    "plans.monthly.phone": "approved",
+    "office.title": "approved",
+    "office.tabs.aria": "approved",
+    "office.tab.office": "approved",
+    "office.tab.visit": "approved",
+    "office.panel.office.title": "approved",
+    "office.panel.office.address": "approved",
+    "office.panel.office.hours": "approved",
+    "office.panel.visit.title": "approved",
+    "office.panel.visit.text": "approved",
+    "office.panel.visit.area": "approved",
+    "office.book": "approved",
+    "office.call.label": "approved",
+    "office.call.number": "approved",
+    "office.fax.label": "approved",
+    "office.fax.number": "approved",
+    "office.warranty.text": "approved",
+    "office.warranty.title": "approved",
+    "faq.title": "approved",
+    "faq.lead": "approved",
+    "faq.filters.aria": "approved",
+    "faq.filter.all": "approved",
+    "faq.filter.all.count": "approved",
+    "faq.filter.remote": "approved",
+    "faq.filter.remote.count": "approved",
+    "faq.filter.ai": "approved",
+    "faq.filter.ai.count": "approved",
+    "faq.filter.repair": "approved",
+    "faq.filter.repair.count": "approved",
+    "faq.more.title": "approved",
+    "faq.more.text": "approved",
+    "faq.more.button": "approved",
+    "faq.more.phone": "approved",
+    "faq.q1": "approved",
+    "faq.a1": "approved",
+    "faq.q2": "approved",
+    "faq.a2": "approved",
+    "faq.q3": "approved",
+    "faq.a3": "approved",
+    "faq.a3.anydesk": "approved",
+    "faq.a3.anydesk.newtab": "approved",
+    "faq.a3.dorsan": "approved",
+    "faq.a3.dorsan.newtab": "approved",
+    "faq.q4": "approved",
+    "faq.a4.1": "approved",
+    "faq.a4.2": "approved",
+    "faq.q5": "approved",
+    "faq.a5": "approved",
+    "faq.q6": "approved",
+    "faq.a6": "approved",
+    "faq.q7": "approved",
+    "faq.a7": "approved",
+    "footer.brand": "approved",
+    "footer.band.title": "approved",
+    "footer.band.line": "approved",
+    "footer.tagline": "approved",
+    "footer.links.aria": "approved",
+    "footer.help.title": "approved",
+    "footer.ai": "approved",
+    "footer.remote": "approved",
+    "footer.repair": "approved",
+    "footer.track": "approved",
+    "footer.faq": "approved",
+    "footer.plans": "approved",
+    "footer.join": "approved",
+    "footer.office.title": "approved",
+    "footer.address": "approved",
+    "footer.hours": "approved",
+    "footer.phone.label": "approved",
+    "footer.fax.label": "approved",
+    "footer.phone": "approved",
+    "footer.fax": "approved",
+    "footer.top.aria": "approved",
+    "footer.messengers": "approved",
+    "footer.bale": "approved",
+    "footer.telegram": "approved",
+    "footer.whatsapp": "approved",
+    "footer.copyright": "approved",
+    "footer.operator.lead": "approved",
+    "footer.operator.name": "approved",
+    "footer.legal.aria": "approved",
+    "footer.privacy": "approved",
+    "footer.terms": "approved",
+    "footer.cookies": "approved",
+    "footer.cookie.settings": "approved",
+    "drawer.launcher.aria": "approved",
+    "drawer.launcher.title": "approved",
+    "drawer.launcher": "approved",
+    "drawer.title": "approved",
+    "drawer.sub": "approved",
+    "drawer.settings.aria": "approved",
+    "drawer.settings.title": "approved",
+    "drawer.close.aria": "approved",
+    "drawer.reset": "approved",
+    "drawer.lang.aria": "approved",
+    "drawer.history.aria": "approved",
+    "drawer.welcome": "approved",
+    "drawer.welcome.source": "approved",
+    "drawer.chip.games": "approved",
+    "drawer.chip.win11": "approved",
+    "drawer.chip.paste": "approved",
+    "drawer.remote.link": "approved",
+    "drawer.input.placeholder": "approved",
+    "drawer.input.aria": "approved",
+    "drawer.send": "approved",
+    "booking.aria": "approved",
+    "booking.close.aria": "approved",
+    "booking.step1.count": "approved",
+    "booking.step1.title": "approved",
+    "booking.step1.lead": "approved",
+    "booking.service.ssd.title": "approved",
+    "booking.service.ssd.text": "approved",
+    "booking.service.thermal.title": "approved",
+    "booking.service.thermal.text": "approved",
+    "booking.service.ram.title": "approved",
+    "booking.service.ram.text": "approved",
+    "booking.service.mobo.title": "approved",
+    "booking.service.mobo.text": "approved",
+    "booking.service.other.title": "approved",
+    "booking.service.other.text": "approved",
+    "booking.service.other.tag": "approved",
+    "booking.other.label": "approved",
+    "booking.other.placeholder": "approved",
+    "booking.other.hint": "approved",
+    "booking.where.legend": "approved",
+    "booking.where.office": "approved",
+    "booking.where.visit": "approved",
+    "booking.where.visit.area": "approved",
+    "booking.address.label": "approved",
+    "booking.address.placeholder": "approved",
+    "booking.step1.selected": "approved",
+    "booking.step1.next": "approved",
+    "booking.step2.count": "approved",
+    "booking.step2.title": "approved",
+    "booking.step2.lead": "approved",
+    "booking.step2.range": "approved",
+    "booking.cal.prev.aria": "approved",
+    "booking.cal.prev.title": "approved",
+    "booking.cal.next.aria": "approved",
+    "booking.cal.next.title": "approved",
+    "booking.cal.day.sat": "approved",
+    "booking.cal.day.sun": "approved",
+    "booking.cal.day.mon": "approved",
+    "booking.cal.day.tue": "approved",
+    "booking.cal.day.wed": "approved",
+    "booking.cal.day.thu": "approved",
+    "booking.cal.day.thu.title": "approved",
+    "booking.cal.day.fri": "approved",
+    "booking.cal.day.fri.title": "approved",
+    "booking.cal.selected.label": "approved",
+    "booking.cal.today": "approved",
+    "booking.slot.morning": "approved",
+    "booking.slot.afternoon": "approved",
+    "booking.step2.back": "approved",
+    "booking.step2.next": "approved",
+    "booking.step3.count": "approved",
+    "booking.step3.title": "approved",
+    "booking.name.label": "approved",
+    "booking.name.placeholder": "approved",
+    "booking.phone.label": "approved",
+    "booking.phone.placeholder": "approved",
+    "booking.customer.signout": "approved",
+    "booking.model.label": "approved",
+    "booking.model.placeholder": "approved",
+    "booking.summary.time.label": "approved",
+    "booking.summary.count.label": "approved",
+    "booking.summary.price.label": "approved",
+    "booking.summary.other.label": "approved",
+    "booking.intake.charger.title": "approved",
+    "booking.intake.backup.text": "approved",
+    "booking.intake.backup.title": "approved",
+    "booking.intake.passwords.text": "approved",
+    "booking.intake.passwords.title": "approved",
+    "booking.step3.back": "approved",
+    "booking.submit": "approved",
+    "booking.privacy.1": "approved",
+    "booking.privacy.2": "approved",
+    "booking.privacy.3": "approved",
+    "booking.privacy.terms": "approved",
+    "booking.privacy.privacy": "approved",
+    "booking.done.title": "approved",
+    "booking.done.code.label": "approved",
+    "booking.done.panel": "approved",
+    "booking.done.name.label": "approved",
+    "booking.done.services.label": "approved",
+    "booking.done.time.label": "approved",
+    "booking.done.office.label": "approved",
+    "booking.done.office.address": "approved",
+    "booking.done.tip.charger": "approved",
+    "booking.done.tip.passwords": "approved",
+    "booking.done.track": "approved",
+    "booking.done.close": "approved",
+    "track.close.aria": "approved",
+    "track.eyebrow": "approved",
+    "track.title": "approved",
+    "track.lead": "approved",
+    "track.code.placeholder": "approved",
+    "track.code.aria": "approved",
+    "track.last4.placeholder": "approved",
+    "track.last4.aria": "approved",
+    "track.last4.title": "approved",
+    "track.submit": "approved",
+    "track.result.request.label": "approved",
+    "track.step.label1": "approved",
+    "track.step.label2": "approved",
+    "track.step.label3": "approved",
+    "track.step.label4": "approved",
+    "track.result.notes.label": "approved",
+    "track.result.appointment.label": "approved",
+    "rform.close.aria": "approved",
+    "rform.eyebrow": "approved",
+    "rform.title": "approved",
+    "rform.lead": "approved",
+    "rform.name.label": "approved",
+    "rform.name.placeholder": "approved",
+    "rform.phone.label": "approved",
+    "rform.phone.placeholder": "approved",
+    "rform.customer.signout": "approved",
+    "rform.os.label": "approved",
+    "rform.os.win10": "approved",
+    "rform.os.win7": "approved",
+    "rform.os.mac": "approved",
+    "rform.os.linux": "approved",
+    "rform.os.other": "approved",
+    "rform.category.label": "approved",
+    "rform.category.windows": "approved",
+    "rform.category.network": "approved",
+    "rform.category.software": "approved",
+    "rform.category.security": "approved",
+    "rform.category.drivers": "approved",
+    "rform.category.backup": "approved",
+    "rform.category.other": "approved",
+    "rform.tool.label": "approved",
+    "rform.tool.dorsan": "approved",
+    "rform.tool.unknown": "approved",
+    "rform.problem.label": "approved",
+    "rform.problem.placeholder": "approved",
+    "rform.channel.label": "approved",
+    "rform.channel.phone": "approved",
+    "rform.channel.whatsapp": "approved",
+    "rform.channel.telegram": "approved",
+    "rform.channel.bale": "approved",
+    "rform.cost.1": "approved",
+    "rform.cost.2": "approved",
+    "rform.cost.3": "approved",
+    "rform.cost.link": "approved",
+    "rform.consent": "approved",
+    "rform.submit": "approved",
+    "rform.privacy.1": "approved",
+    "rform.privacy.2": "approved",
+    "rform.privacy.3": "approved",
+    "rform.privacy.terms": "approved",
+    "rform.privacy.privacy": "approved",
+    "rform.done.title": "approved",
+    "rform.done.code.label": "approved",
+    "rform.done.panel": "approved",
+    "rform.done.close": "approved",
+    "rform.done.track": "approved",
+    "phonecode.title": "approved",
+    "phonecode.submit": "approved",
+    "phonecode.edit": "approved",
+    "legal.close.aria": "approved",
+    "legal.title": "approved",
+    "legal.tabs.aria": "approved",
+    "legal.tab.privacy": "approved",
+    "legal.tab.terms": "approved",
+    "legal.tab.cookies": "approved",
+    "consent.title": "approved",
+    "consent.link.cookies": "approved",
+    "consent.link.privacy": "approved",
+    "consent.essential.text": "approved",
+    "consent.essential.title": "approved",
+    "consent.prefs.text": "approved",
+    "consent.prefs.title": "approved",
+    "consent.none": "approved",
+    "consent.more": "approved",
+    "consent.save": "approved",
+    "aisettings.close.aria": "approved",
+    "aisettings.eyebrow": "approved",
+    "aisettings.title": "approved",
+    "aisettings.lead": "approved",
+    "aisettings.provider.label": "approved",
+    "aisettings.provider.gemini": "approved",
+    "aisettings.provider.custom": "approved",
+    "aisettings.baseurl.label": "approved",
+    "aisettings.model.label": "approved",
+    "aisettings.key.label": "approved",
+    "aisettings.provider.choose": "approved",
+    "aisettings.provider.needed": "approved",
+    "aisettings.vpn.note": "approved",
+    "aisettings.status.label": "approved",
+    "aisettings.legacy.text": "approved",
+    "aisettings.legacy.remove": "approved",
+    "aisettings.legacy.later": "approved",
+    "aisettings.clear": "approved",
+    "aisettings.save": "approved",
+    "i18n.notice.close": "approved",
+    "diag.device.laptop": "approved",
+    "ai.provider.custom": "approved",
+    "ai.toast.answer.refused": "approved",
+    "ai.toast.key.rejected": "approved",
+    "ai.toast.vision.refused": "approved",
+    "ai.toast.unreachable": "approved",
+    "ai.toast.steps.copied": "approved",
+    "ai.toast.copy.failed": "approved",
+    "ai.hint.empty": "approved",
+    "ai.btn.busy": "approved",
+    "ai.toast.ready": "approved",
+    "ai.btn.label": "approved",
+    "ai.photo.nokey": "approved",
+    "ai.photo.noservice": "approved",
+    "ai.photo.type": "approved",
+    "ai.photo.preparing": "approved",
+    "ai.photo.file": "approved",
+    "ai.photo.ready": "approved",
+    "ai.photo.failed": "approved",
+    "ai.ocr.progress": "approved",
+    "ai.photo.first": "approved",
+    "ai.photo.busy": "approved",
+    "ai.photo.title": "approved",
+    "ai.photo.toast.ready": "approved",
+    "ai.ocr.trying": "approved",
+    "ai.ocr.offline": "approved",
+    "ai.ocr.disabled": "approved",
+    "ai.ocr.loadfailed": "approved",
+    "ai.ocr.failed": "approved",
+    "ai.ocr.title.fallback": "approved",
+    "ai.ocr.status": "approved",
+    "ai.ocr.toast.none": "approved",
+    "ai.ocr.title.ocr": "approved",
+    "ai.ocr.toast.extracted": "approved",
+    "ai.ocr.toast.notext": "approved",
+    "ai.urgency.default": "approved",
+    "ai.urgency.mobo": "approved",
+    "ai.urgency.ssd": "approved",
+    "ai.urgency.ram": "approved",
+    "ai.urgency.thermal": "approved",
+    "checklist.progress": "approved",
+    "chat.think.1": "approved",
+    "chat.think.2": "approved",
+    "chat.think.3": "approved",
+    "chat.bottleneck.question": "approved",
+    "theme.auto": "approved",
+    "theme.light": "approved",
+    "theme.dark": "approved",
+    "theme.toast.auto": "approved",
+    "theme.toast.dark": "approved",
+    "theme.toast.light": "approved",
+    "presence.short.online": "approved",
+    "presence.short.offline": "approved",
+    "presence.short.unknown": "approved",
+    "presence.long.online": "approved",
+    "presence.long.offline": "approved",
+    "presence.long.unknown": "approved",
+    "presence.tile.online": "approved",
+    "presence.tile.offline": "approved",
+    "presence.sub.online": "approved",
+    "presence.sub.offline": "approved",
+    "presence.sub.unknown": "approved",
+    "presence.modal.online": "approved",
+    "presence.modal.offline": "approved",
+    "session.signedin": "approved",
+    "login.panel": "approved",
+    "login.label": "approved",
+    "phonecode.text": "approved",
+    "phonecode.resend.wait": "approved",
+    "humancheck.failed": "approved",
+    "humancheck.status": "approved",
+    "phonecode.resend": "approved",
+    "office.day.sat": "approved",
+    "office.day.sun": "approved",
+    "office.day.mon": "approved",
+    "office.day.tue": "approved",
+    "office.day.wed": "approved",
+    "office.day.thu": "approved",
+    "office.day.fri": "approved",
+    "office.status.hours": "approved",
+    "office.hours.text": "approved",
+    "office.status.open": "approved",
+    "office.status.until": "approved",
+    "office.status.closed": "approved",
+    "office.status.today": "approved",
+    "hero.p.bsod.label": "approved",
+    "hero.p.bsod.causes": "approved",
+    "hero.p.bsod.self": "approved",
+    "hero.p.bsod.next": "approved",
+    "hero.p.slow.label": "approved",
+    "hero.p.slow.causes": "approved",
+    "hero.p.slow.self": "approved",
+    "hero.p.slow.next": "approved",
+    "hero.p.wifi.label": "approved",
+    "hero.p.wifi.causes": "approved",
+    "hero.p.wifi.self": "approved",
+    "hero.p.wifi.next": "approved",
+    "hero.p.fan.label": "approved",
+    "hero.p.fan.causes": "approved",
+    "hero.p.fan.self": "approved",
+    "hero.p.fan.next": "approved",
+    "steps.hint.auto": "approved",
+    "plans.home.name": "approved",
+    "plans.home.who": "approved",
+    "plans.office.name": "approved",
+    "plans.office.who": "approved",
+    "plans.pro.name": "approved",
+    "plans.pro.who": "approved",
+    "plans.perk.free": "approved",
+    "plans.perk.queue": "approved",
+    "plans.job.software": "approved",
+    "plans.job.driver": "approved",
+    "plans.job.virus": "approved",
+    "plans.job.windows": "approved",
+    "plans.job.visit": "approved",
+    "calc.range": "approved",
+    "unit.toman": "approved",
+    "calc.off": "approved",
+    "calc.range.short": "approved",
+    "diag.thermal.desc": "approved",
+    "diag.badge.initial": "approved",
+    "diag.display.title": "approved",
+    "diag.display.desc": "approved",
+    "diag.badge.inperson": "approved",
+    "diag.slow.title": "approved",
+    "diag.slow.desc": "approved",
+    "diag.badge.remote": "approved",
+    "diag.bsod.title": "approved",
+    "diag.bsod.desc": "approved",
+    "booking.toast.pickone": "approved",
+    "booking.count.none": "approved",
+    "booking.count": "approved",
+    "cal.day.off.title": "approved",
+    "cal.day.past": "approved",
+    "cal.day.beyond": "approved",
+    "booking.summary.noother": "approved",
+    "booking.summary.time": "approved",
+    "booking.summary.price": "approved",
+    "booking.intake.title.visit": "approved",
+    "booking.intake.title.office": "approved",
+    "booking.intake.charger.visit": "approved",
+    "booking.intake.charger.office": "approved",
+    "booking.intake.count": "approved",
+    "booking.toast.tickall": "approved",
+    "booking.toast.other": "approved",
+    "booking.toast.address": "approved",
+    "form.phone.invalid": "approved",
+    "booking.success.time": "approved",
+    "booking.success.visit": "approved",
+    "booking.success.office": "approved",
+    "form.toast.sent": "approved",
+    "aikey.status.rejected": "approved",
+    "aikey.status.unreachable": "approved",
+    "aikey.status.active": "approved",
+    "aikey.status.legacy": "approved",
+    "aikey.status.guide": "approved",
+    "aikey.toast.https": "approved",
+    "aikey.toast.model": "approved",
+    "aikey.toast.saved": "approved",
+    "aikey.toast.cleared": "approved",
+    "aikey.toast.legacy.cleared": "approved",
+    "aikey.toast.legacy.kept": "approved",
+    "aikey.toast.all.cleared": "approved",
+    "aikey.toast.legacy.left": "approved",
+    "track.status.new": "approved",
+    "track.status.assigned": "approved",
+    "track.status.inprogress": "approved",
+    "track.status.waiting": "approved",
+    "track.status.escalated": "approved",
+    "track.status.appointment": "approved",
+    "track.status.resolved": "approved",
+    "track.status.cancelled": "approved",
+    "track.kind.office": "approved",
+    "track.kind.onsite": "approved",
+    "track.toast.code": "approved",
+    "track.toast.last4": "approved",
+    "track.notfound.badge": "approved",
+    "track.notfound.text": "approved",
+    "track.toast.status": "approved",
+    "bench.hdd.read": "approved",
+    "bench.base": "approved",
+    "bench.sata.read": "approved",
+    "bench.sata.read.diff": "approved",
+    "bench.nvme.read": "approved",
+    "bench.nvme.read.diff": "approved",
+    "unit.percent": "approved",
+    "sim.storage.title": "approved",
+    "sim.storage.desc": "approved",
+    "sim.ram.title": "approved",
+    "sim.ram.desc": "approved",
+    "sim.cpu.title": "approved",
+    "sim.cpu.desc": "approved",
+    "sim.balanced.title": "approved",
+    "sim.balanced.desc": "approved",
+    "sim.pill": "approved",
+    "sim.upgrade.none": "approved",
+    "sim.upgrade.label": "approved",
+    "rsuccess.next": "approved",
+    "rsuccess.tool.anydesk": "approved",
+    "rsuccess.tool.dorsandesk.name": "approved",
+    "rsuccess.tool.dorsandesk": "approved",
+    "rsuccess.tool.other": "approved",
+    "ai.source.live": "approved",
+    "ai.photo.btn": "approved",
+    "ai.ocr.r.title": "approved",
+    "ai.ocr.r.image.code": "approved",
+    "ai.ocr.r.image.note": "approved",
+    "ai.ocr.r.image.next": "approved",
+    "ai.ocr.r.notes.code": "approved",
+    "ai.ocr.r.notes.note.noocr": "approved",
+    "ai.ocr.r.notes.note": "approved",
+    "ai.ocr.r.notes.next": "approved",
+    "ai.ocr.r.noocr.code": "approved",
+    "ai.ocr.r.noocr.next": "approved",
+    "ai.ocr.r.none.code": "approved",
+    "ai.ocr.r.none.next": "approved",
+    "ai.ocr.r.text": "approved",
+    "ai.ocr.r.text.noocr": "approved",
+    "ai.ocr.r.text.none": "approved",
+    "ai.ocr.r.notes": "approved",
+    "ai.ocr.r.limit": "approved",
+    "credit.cap.chip": "approved",
+    "theme.label": "approved",
+    "phonecode.wrong": "approved",
+    "phonecode.toomany": "approved",
+    "office.status.day": "approved",
+    "hero.scan.checking": "approved",
+    "hero.scan.result": "approved",
+    "hero.step.symptoms": "approved",
+    "steps.hint.manual": "approved",
+    "unit.toman.word": "approved",
+    "price.off": "approved",
+    "price.off.none": "approved",
+    "plans.name": "approved",
+    "plans.popular": "approved",
+    "plans.permonth": "approved",
+    "plans.credits": "approved",
+    "diag.thermal.title": "approved",
+    "cal.month.1": "approved",
+    "cal.month.2": "approved",
+    "cal.month.3": "approved",
+    "cal.month.4": "approved",
+    "cal.month.5": "approved",
+    "cal.month.6": "approved",
+    "cal.month.7": "approved",
+    "cal.month.8": "approved",
+    "cal.month.9": "approved",
+    "cal.month.10": "approved",
+    "cal.month.11": "approved",
+    "cal.month.12": "approved",
+    "cal.weekday.0": "approved",
+    "cal.weekday.1": "approved",
+    "cal.weekday.2": "approved",
+    "cal.weekday.3": "approved",
+    "cal.weekday.4": "approved",
+    "cal.weekday.5": "approved",
+    "cal.weekday.6": "approved",
+    "cal.month.year": "approved",
+    "cal.date": "approved",
+    "track.error.unreachable": "approved",
+    "rform.error.consent": "approved",
+    "rform.error.name": "approved",
+    "rsuccess.download": "approved",
+    "link.newtab": "approved",
+    "rsuccess.whatsapp": "approved",
+    "rsuccess.telegram": "approved",
+    "api.error.timeout": "approved",
+    "api.error.offline": "approved",
+    "api.error.connection": "approved",
+    "api.error.invalid": "approved",
+    "api.error.customersOnly": "approved",
+    "api.error.auth": "approved",
+    "api.error.forbidden": "approved",
+    "api.error.notfound": "approved",
+    "api.error.conflict": "approved",
+    "api.error.toolarge": "approved",
+    "api.error.busy": "approved",
+    "api.error.unavailable": "approved",
+    "api.error.generic": "approved",
+    "consent.banner.eu": "approved",
+    "consent.banner.us": "approved",
+    "consent.banner.other": "approved",
+    "consent.banner.gpc": "approved",
+    "consent.btn.acceptall": "approved",
+    "consent.btn.essential": "approved",
+    "consent.btn.ok": "approved",
+    "consent.btn.off": "approved",
+    "consent.toast.saved": "approved",
+    "consent.toast.essential": "approved",
+    "track.result.title": "approved",
+    "toast.placeholder": "approved",
+    "ai.badge.placeholder": "approved",
+    "ai.guide.unavailable": "approved",
+    "ai.guide.unavailable.title": "approved",
+    "ai.help.call": "approved",
+    "ai.help.remote": "approved",
+    "ai.safety.text": "approved",
+    "ai.safety.title": "approved",
+    "ai.toast.offline": "approved",
+    "aisettings.custom.help": "approved",
+    "noscript.en": "approved",
+    "error.404.en": "approved",
+    "error.50x.en": "approved",
+    "drawer.options.aria": "approved",
+    "drawer.lang.auto": "approved",
+    "drawer.settings.menu": "approved",
+    "drawer.chip.games.ask": "approved",
+    "drawer.chip.win11.ask": "approved",
+    "drawer.chip.paste.ask": "approved",
+    "ai.note.retry": "approved",
+    "ai.note.unreachable": "approved",
+    "ai.trying": "approved",
+    "ai.trying.skip": "approved",
+    "remote.steps.title": "approved",
+    "remote.facts.title": "approved",
+    "remote.notpossible.group.boot": "approved",
+    "remote.notpossible.group.access": "approved",
+    "remote.notpossible.group.hard": "approved",
+    "nav.slow": "approved",
+    "menu.slow": "approved",
+    "bench.gen5.read": "approved",
+    "bench.gen5.read.diff": "approved",
+    "slow.level.weak": "approved",
+    "slow.level.ok": "approved",
+    "slow.level.good": "approved",
+    "slow.cpu.low.sub": "approved",
+    "slow.cpu.mid.sub": "approved",
+    "slow.cpu.high.sub": "approved",
+    "slow.ram.low.sub": "approved",
+    "slow.ram.mid.sub": "approved",
+    "slow.ram.high.sub": "approved",
+    "slow.storage.hdd.sub": "approved",
+    "slow.storage.sata.sub": "approved",
+    "slow.storage.nvme.sub": "approved",
+    "slow.bench.btn.gen5": "approved",
+    "slow.bench.aria": "approved",
+    "slow.bench.ref": "approved",
+    "slow.bench.note": "approved",
+    "slow.bottleneck.badge": "approved",
+    "slow.bottleneck.less": "approved",
+    "slow.bottleneck.more": "approved",
+    "ram.amt.4.text": "approved",
+    "ram.amt.8.text": "approved",
+    "ram.amt.16.text": "approved",
+    "ram.amt.32.text": "approved",
+    "ram.amt.64.text": "approved",
+    "ram.ddr3.speed": "approved",
+    "ram.ddr4.speed": "approved",
+    "ram.ddr5.speed": "approved",
+    "ram.ddr4.diff": "approved",
+    "ram.ddr5.diff": "approved",
+    "slow.tab.ram": "approved",
+    "slow.ram.title": "approved",
+    "slow.ram.lead": "approved",
+    "slow.ram.amt.head": "approved",
+    "slow.ram.type.head": "approved",
+    "slow.ram.ref": "approved",
+    "slow.ram.note": "approved",
+    "ram.amt.4": "approved",
+    "ram.amt.8": "approved",
+    "ram.amt.16": "approved",
+    "ram.amt.32": "approved",
+    "ram.amt.64": "approved",
+    "ram.amt.4.sub": "approved",
+    "ram.amt.8.sub": "approved",
+    "ram.amt.16.sub": "approved",
+    "ram.amt.32.sub": "approved",
+    "ram.amt.64.sub": "approved",
+    "help.panel.ai.p": "approved",
+    "help.panel.ai.li.4": "approved",
+    "help.panel.ai.li.5": "approved",
+    "booking.count.one": "approved"
+  },
+  "fa_changes": {
+    "ai.ocr.trying": {
+      "from": "مدل در دسترس نیست؛ تلاش برای خواندن متن تصویر...",
+      "to": "در حال خواندن متن عکس…",
+      "status": "approved",
+      "note": "Self-hosted OCR (owner's yes 2026-11-25 13:58). The old line said the model was unavailable, which is wrong when there is simply no key."
+    },
+    "ai.photo.nokey": {
+      "from": "بدون کلید هوش مصنوعی، سایت نمی‌تواند عکس را بخواند. متن دقیق خطا را بنویس تا راهنمای داخلی کمکت کند.",
+      "to": "بدون کلید هوش مصنوعی، سایت فقط متن انگلیسی عکس را می‌خواند و این بار نتوانست. متن دقیق خطا را بنویس تا راهنمای داخلی کمکت کند.",
+      "status": "approved",
+      "note": "Self-hosted OCR (owner's yes 2026-11-25 13:58). The site now reads English photo text itself; this shows only when that failed."
+    },
+    "ai.photo.noservice": {
+      "from": "سرویس هوش مصنوعی جواب قابل استفاده‌ای نداد و سایت خودش نمی‌تواند عکس را بخواند. متن دقیق خطا را بنویس تا راهنمای داخلی کمکت کند.",
+      "to": "سرویس هوش مصنوعی جواب قابل استفاده‌ای نداد و سایت هم نتوانست متن عکس را بخواند. متن دقیق خطا را بنویس تا راهنمای داخلی کمکت کند.",
+      "status": "approved",
+      "note": "Self-hosted OCR (owner's yes 2026-11-25 13:58)."
+    },
+    "hero.title.line1": {
+      "from": "عیب‌یاب هوشمند",
+      "to": "عیب‌یاب هوشمند هر ساعت شبانه‌روز",
+      "status": "approved",
+      "note": "Task 5: owner decision C2 (2026-11-02) removed the highlight span, so the h1's two text runs became one. The words are unchanged."
+    },
+    "hero.title.line2": {
+      "from": "هر ساعت شبانه‌روز",
+      "to": "عیب‌یاب هوشمند هر ساعت شبانه‌روز",
+      "status": "approved",
+      "note": "Task 5: same re-segmentation as hero.title.line1 (decision C2)."
+    },
+    "hero.ask.label": {
+      "from": null,
+      "to": "مشکلت را ساده بنویس:",
+      "status": "approved",
+      "note": "Task 5: the approved #aiProblemHeading text, reused unchanged as the hidden label of #heroAskInput (spec 4.1 point 1)."
+    },
+    "help.tab.ai.num": {
+      "from": "۰۱",
+      "to": null,
+      "status": "approved",
+      "note": "Task 7: spec C6 / 7.1 replace the numbered cards with drawings, so the number is removed; titles and subtitles are unchanged. Approved by the owner 2026-11-06."
+    },
+    "help.tab.soft.num": {
+      "from": "۰۲",
+      "to": null,
+      "status": "approved",
+      "note": "Task 7: spec C6 / 7.1 replace the numbered cards with drawings, so the number is removed; titles and subtitles are unchanged. Approved by the owner 2026-11-06."
+    },
+    "help.tab.hard.num": {
+      "from": "۰۳",
+      "to": null,
+      "status": "approved",
+      "note": "Task 7: spec C6 / 7.1 replace the numbered cards with drawings, so the number is removed; titles and subtitles are unchanged. Approved by the owner 2026-11-06."
+    },
+    "help.tab.track.num": {
+      "from": "۰۴",
+      "to": null,
+      "status": "approved",
+      "note": "Task 7: spec C6 / 7.1 replace the numbered cards with drawings, so the number is removed; titles and subtitles are unchanged. Approved by the owner 2026-11-06."
+    },
+    "help.tabs.prev": {
+      "from": null,
+      "to": "کارت قبلی",
+      "status": "approved",
+      "note": "Task 7: new aria-label of the phone previous/next button (spec 7.1). A new Persian string: draft until the owner approves it (spec 17). Approved by the owner 2026-11-06."
+    },
+    "help.tabs.next": {
+      "from": null,
+      "to": "کارت بعدی",
+      "status": "approved",
+      "note": "Task 7: new aria-label of the phone previous/next button (spec 7.1). A new Persian string: draft until the owner approves it (spec 17). Approved by the owner 2026-11-06."
+    },
+    "remote.intro.request": {
+      "from": null,
+      "to": "ثبت درخواست ریموت",
+      "status": "approved",
+      "note": "Task 8: the approved #remote-support button label, reused unchanged on the orange button of the new navy intro panel (spec C8). The October button under the steps stays, so the text now appears once more."
+    },
+    "remote.intro.see.steps": {
+      "from": null,
+      "to": "قدم‌ها را ببین",
+      "status": "approved",
+      "note": "Task 8: new outline button in the navy intro panel that scrolls to the steps (spec C8, listed in spec 17). A new Persian string: draft until the owner approves it. Approved by the owner 2026-11-11."
+    },
+    "i18n.notice.text": {
+      "from": null,
+      "to": "نسخهٔ انگلیسی بار نشد.",
+      "status": "approved",
+      "note": "Task 16: the bilingual dictionary-failure notice (spec 5.7 step 5), built by i18n.js; it must show when English did not load, so both languages live in i18n.js. Draft, for owner approval. English: 'The English version could not be loaded.'"
+    },
+    "i18n.notice.retry": {
+      "from": null,
+      "to": "دوباره امتحان کن",
+      "status": "approved",
+      "note": "Task 16: the bilingual dictionary-failure notice (spec 5.7 step 5), built by i18n.js; it must show when English did not load, so both languages live in i18n.js. Draft, for owner approval. English: 'Try English again'."
+    },
+    "plans.lead.1": {
+      "from": "بررسی اولیه تا دقیقه رایگان است. پیش از هر کار پولی قیمت را می‌گوییم و بی‌تأیید تو کاری انجام نمی‌دهیم. هزینه‌ها با «اعتبار» حساب می‌شود؛ هر اعتبار تقریباً یک دقیقه کار کارشناس است.",
+      "to": "بررسی اولیه تا",
+      "status": "approved",
+      "note": "Task 17: the words are unchanged. The text runs around a number or link were wrapped in keyed spans so English can replace each run, so the rendered page now shows them as separate text nodes. Re-segmentation only, for owner confirmation."
+    },
+    "plans.lead.2": {
+      "from": "بررسی اولیه تا دقیقه رایگان است. پیش از هر کار پولی قیمت را می‌گوییم و بی‌تأیید تو کاری انجام نمی‌دهیم. هزینه‌ها با «اعتبار» حساب می‌شود؛ هر اعتبار تقریباً یک دقیقه کار کارشناس است.",
+      "to": "دقیقه رایگان است. پیش از هر کار پولی قیمت را می‌گوییم و بی‌تأیید تو کاری انجام نمی‌دهیم. هزینه‌ها با «اعتبار» حساب می‌شود؛ هر اعتبار تقریباً یک دقیقه کار کارشناس است.",
+      "status": "approved",
+      "note": "Task 17: the words are unchanged. The text runs around a number or link were wrapped in keyed spans so English can replace each run, so the rendered page now shows them as separate text nodes. Re-segmentation only, for owner confirmation."
+    },
+    "plans.rate.1": {
+      "from": "هر اعتبار = تومان",
+      "to": "هر اعتبار =",
+      "status": "approved",
+      "note": "Task 17: the words are unchanged. The text runs around a number or link were wrapped in keyed spans so English can replace each run, so the rendered page now shows them as separate text nodes. Re-segmentation only, for owner confirmation."
+    },
+    "plans.rate.2": {
+      "from": "هر اعتبار = تومان",
+      "to": "تومان",
+      "status": "approved",
+      "note": "Task 17: the words are unchanged. The text runs around a number or link were wrapped in keyed spans so English can replace each run, so the rendered page now shows them as separate text nodes. Re-segmentation only, for owner confirmation."
+    },
+    "plans.buy.custom.1": {
+      "from": "یا مقدار دلخواه ( اعتبار):",
+      "to": "یا مقدار دلخواه (",
+      "status": "approved",
+      "note": "Task 17: the words are unchanged. The text runs around a number or link were wrapped in keyed spans so English can replace each run, so the rendered page now shows them as separate text nodes. Re-segmentation only, for owner confirmation."
+    },
+    "plans.buy.custom.2": {
+      "from": "یا مقدار دلخواه ( اعتبار):",
+      "to": "اعتبار):",
+      "status": "approved",
+      "note": "Task 17: the words are unchanged. The text runs around a number or link were wrapped in keyed spans so English can replace each run, so the rendered page now shows them as separate text nodes. Re-segmentation only, for owner confirmation."
+    },
+    "faq.a4.1": {
+      "from": "بررسی اولیه تا دقیقه رایگان است. بعد از آن کارشناس قیمت کار را به اعتبار می‌گوید (هر اعتبار تقریباً یک دقیقه کار است) و فقط با تأیید تو شروع می‌کند. اگر مشکل حل نشود، چیزی پرداخت نمی‌کنی. قیمت نمونهٔ کارها و طرح‌های ماهانه در بخش «قیمت‌ها و طرح‌ها» آمده است.",
+      "to": "بررسی اولیه تا",
+      "status": "approved",
+      "note": "Task 17: the words are unchanged. The text runs around a number or link were wrapped in keyed spans so English can replace each run, so the rendered page now shows them as separate text nodes. Re-segmentation only, for owner confirmation."
+    },
+    "faq.a4.2": {
+      "from": "بررسی اولیه تا دقیقه رایگان است. بعد از آن کارشناس قیمت کار را به اعتبار می‌گوید (هر اعتبار تقریباً یک دقیقه کار است) و فقط با تأیید تو شروع می‌کند. اگر مشکل حل نشود، چیزی پرداخت نمی‌کنی. قیمت نمونهٔ کارها و طرح‌های ماهانه در بخش «قیمت‌ها و طرح‌ها» آمده است.",
+      "to": "دقیقه رایگان است. بعد از آن کارشناس قیمت کار را به اعتبار می‌گوید (هر اعتبار تقریباً یک دقیقه کار است) و فقط با تأیید تو شروع می‌کند. اگر مشکل حل نشود، چیزی پرداخت نمی‌کنی. قیمت نمونهٔ کارها و طرح‌های ماهانه در بخش «قیمت‌ها و طرح‌ها» آمده است.",
+      "status": "approved",
+      "note": "Task 17: the words are unchanged. The text runs around a number or link were wrapped in keyed spans so English can replace each run, so the rendered page now shows them as separate text nodes. Re-segmentation only, for owner confirmation."
+    },
+    "footer.phone.label": {
+      "from": "تلفن: · فکس:",
+      "to": "تلفن:",
+      "status": "approved",
+      "note": "Task 17: the words are unchanged. The text runs around a number or link were wrapped in keyed spans so English can replace each run, so the rendered page now shows them as separate text nodes. Re-segmentation only, for owner confirmation."
+    },
+    "footer.fax.label": {
+      "from": "تلفن: · فکس:",
+      "to": "· فکس:",
+      "status": "approved",
+      "note": "Task 17: the words are unchanged. The text runs around a number or link were wrapped in keyed spans so English can replace each run, so the rendered page now shows them as separate text nodes. Re-segmentation only, for owner confirmation."
+    },
+    "booking.privacy.1": {
+      "from": "اطلاعاتت فقط برای پیگیری همین درخواست استفاده می‌شود و ۱۲ ماه بعد از پایان کار پاک می‌شود. با ثبت درخواست، و را می‌پذیری.",
+      "to": "اطلاعاتت فقط برای پیگیری همین درخواست استفاده می‌شود و ۱۲ ماه بعد از پایان کار پاک می‌شود. با ثبت درخواست،",
+      "status": "approved",
+      "note": "Task 17: the words are unchanged. The text runs around a number or link were wrapped in keyed spans so English can replace each run, so the rendered page now shows them as separate text nodes. Re-segmentation only, for owner confirmation."
+    },
+    "booking.privacy.2": {
+      "from": "اطلاعاتت فقط برای پیگیری همین درخواست استفاده می‌شود و ۱۲ ماه بعد از پایان کار پاک می‌شود. با ثبت درخواست، و را می‌پذیری.",
+      "to": "و",
+      "status": "approved",
+      "note": "Task 17: the words are unchanged. The text runs around a number or link were wrapped in keyed spans so English can replace each run, so the rendered page now shows them as separate text nodes. Re-segmentation only, for owner confirmation."
+    },
+    "booking.privacy.3": {
+      "from": "اطلاعاتت فقط برای پیگیری همین درخواست استفاده می‌شود و ۱۲ ماه بعد از پایان کار پاک می‌شود. با ثبت درخواست، و را می‌پذیری.",
+      "to": "را می‌پذیری.",
+      "status": "approved",
+      "note": "Task 17: the words are unchanged. The text runs around a number or link were wrapped in keyed spans so English can replace each run, so the rendered page now shows them as separate text nodes. Re-segmentation only, for owner confirmation."
+    },
+    "rform.privacy.1": {
+      "from": "اطلاعاتت فقط برای پیگیری همین درخواست استفاده می‌شود و ۱۲ ماه بعد از پایان کار پاک می‌شود. با ثبت درخواست، و را می‌پذیری.",
+      "to": "اطلاعاتت فقط برای پیگیری همین درخواست استفاده می‌شود و ۱۲ ماه بعد از پایان کار پاک می‌شود. با ثبت درخواست،",
+      "status": "approved",
+      "note": "Task 17: the words are unchanged. The text runs around a number or link were wrapped in keyed spans so English can replace each run, so the rendered page now shows them as separate text nodes. Re-segmentation only, for owner confirmation."
+    },
+    "rform.privacy.2": {
+      "from": "اطلاعاتت فقط برای پیگیری همین درخواست استفاده می‌شود و ۱۲ ماه بعد از پایان کار پاک می‌شود. با ثبت درخواست، و را می‌پذیری.",
+      "to": "و",
+      "status": "approved",
+      "note": "Task 17: the words are unchanged. The text runs around a number or link were wrapped in keyed spans so English can replace each run, so the rendered page now shows them as separate text nodes. Re-segmentation only, for owner confirmation."
+    },
+    "rform.privacy.3": {
+      "from": "اطلاعاتت فقط برای پیگیری همین درخواست استفاده می‌شود و ۱۲ ماه بعد از پایان کار پاک می‌شود. با ثبت درخواست، و را می‌پذیری.",
+      "to": "را می‌پذیری.",
+      "status": "approved",
+      "note": "Task 17: the words are unchanged. The text runs around a number or link were wrapped in keyed spans so English can replace each run, so the rendered page now shows them as separate text nodes. Re-segmentation only, for owner confirmation."
+    },
+    "rform.cost.1": {
+      "from": "بررسی اولیه تا دقیقه رایگان است؛ پیش از هر کار پولی قیمت را به تو می‌گوییم و بی‌تأیید تو کاری انجام نمی‌دهیم. هر اعتبار تومان —",
+      "to": "بررسی اولیه تا",
+      "status": "approved",
+      "note": "Task 17: the words are unchanged. The text runs around a number or link were wrapped in keyed spans so English can replace each run, so the rendered page now shows them as separate text nodes. Re-segmentation only, for owner confirmation."
+    },
+    "rform.cost.2": {
+      "from": "بررسی اولیه تا دقیقه رایگان است؛ پیش از هر کار پولی قیمت را به تو می‌گوییم و بی‌تأیید تو کاری انجام نمی‌دهیم. هر اعتبار تومان —",
+      "to": "دقیقه رایگان است؛ پیش از هر کار پولی قیمت را به تو می‌گوییم و بی‌تأیید تو کاری انجام نمی‌دهیم. هر اعتبار",
+      "status": "approved",
+      "note": "Task 17: the words are unchanged. The text runs around a number or link were wrapped in keyed spans so English can replace each run, so the rendered page now shows them as separate text nodes. Re-segmentation only, for owner confirmation."
+    },
+    "rform.cost.3": {
+      "from": "بررسی اولیه تا دقیقه رایگان است؛ پیش از هر کار پولی قیمت را به تو می‌گوییم و بی‌تأیید تو کاری انجام نمی‌دهیم. هر اعتبار تومان —",
+      "to": "تومان —",
+      "status": "approved",
+      "note": "Task 17: the words are unchanged. The text runs around a number or link were wrapped in keyed spans so English can replace each run, so the rendered page now shows them as separate text nodes. Re-segmentation only, for owner confirmation."
+    },
+    "consent.prefs.text": {
+      "from": "— به‌خاطر سپردن حالت روشن، تیره یا خودکار",
+      "to": "— به‌خاطر سپردن حالت روشن، تیره یا خودکار و زبان سایت",
+      "status": "approved",
+      "note": "owner 2026-11-12: the display-settings category also stores the site language (poshtiban_lang, task 16), so the disclosure names it (task 17 review I-3). The consent.js region texts (script strings) still name only the theme; task 18 aligns them."
+    },
+    "i18n.notice.close": {
+      "from": null,
+      "to": "بستن پیام",
+      "status": "approved",
+      "note": "Task 17 fix round 2 (owner decision 2026-11-12: the English-retry notice is an in-flow bar with a close button). The close button's accessible name, built by i18n.js in both languages: «بستن پیام / Close message». Draft, for owner approval. English: 'Close message'. Approved by the owner 2026-11-12."
+    },
+    "api.error.offline": {
+      "from": null,
+      "to": "به نظر می‌رسد اینترنتت قطع است. اتصالت را بررسی کن و دوباره امتحان کن.",
+      "status": "approved",
+      "note": "Task 18: new Persian draft (spec 5.8 HTTP outcome / spec 9 inline form error)."
+    },
+    "api.error.auth": {
+      "from": null,
+      "to": "لطفاً دوباره وارد شو.",
+      "status": "approved",
+      "note": "Task 18: new Persian draft (spec 5.8 HTTP outcome / spec 9 inline form error)."
+    },
+    "api.error.forbidden": {
+      "from": null,
+      "to": "به این بخش دسترسی نداری.",
+      "status": "approved",
+      "note": "Task 18: new Persian draft (spec 5.8 HTTP outcome / spec 9 inline form error)."
+    },
+    "api.error.notfound": {
+      "from": null,
+      "to": "پیدا نشد.",
+      "status": "approved",
+      "note": "Task 18: new Persian draft (spec 5.8 HTTP outcome / spec 9 inline form error)."
+    },
+    "api.error.conflict": {
+      "from": null,
+      "to": "این مورد تغییر کرده است. صفحه را تازه کن و دوباره امتحان کن.",
+      "status": "approved",
+      "note": "Task 18: new Persian draft (spec 5.8 HTTP outcome / spec 9 inline form error)."
+    },
+    "api.error.toolarge": {
+      "from": null,
+      "to": "فایل خیلی بزرگ است.",
+      "status": "approved",
+      "note": "Task 18: new Persian draft (spec 5.8 HTTP outcome / spec 9 inline form error)."
+    },
+    "api.error.generic": {
+      "from": null,
+      "to": "مشکلی پیش آمد. دوباره امتحان کن یا با ۰۲۱-۸۸۹۷۲۲۱۱ تماس بگیر.",
+      "status": "approved",
+      "note": "Task 18: new Persian draft (spec 5.8 HTTP outcome / spec 9 inline form error)."
+    },
+    "rform.error.name": {
+      "from": null,
+      "to": "نام و نام‌خانوادگی‌ات را بنویس (دست‌کم ۲ حرف).",
+      "status": "approved",
+      "note": "Task 18: new Persian draft (spec 5.8 HTTP outcome / spec 9 inline form error)."
+    },
+    "consent.banner.eu": {
+      "from": "این سایت فقط چیزهای ضروری (ورود به حساب و همین انتخاب) را در مرورگرت نگه می‌دارد. اگر اجازه بدهی، حالت نمایش (روشن یا تیره) را هم به‌خاطر می‌سپارد. طبق قانون حفاظت از داده‌های اروپا (GDPR) تا اجازه ندهی، چیز دیگری ذخیره نمی‌شود. ابزار آمار یا تبلیغات نداریم.",
+      "to": "این سایت فقط چیزهای ضروری (ورود به حساب و همین انتخاب) را در مرورگرت نگه می‌دارد. اگر اجازه بدهی، حالت روشن، تیره یا خودکار و زبان سایت را هم به‌خاطر می‌سپارد. طبق قانون حفاظت از داده‌های اروپا (GDPR) تا اجازه ندهی، چیز دیگری ذخیره نمی‌شود. ابزار آمار یا تبلیغات نداریم.",
+      "status": "approved",
+      "note": "Task 18: the cookie banner now names theme (light, dark or automatic) and language, matching the owner-approved preferences line consent.prefs.text (2026-11-12)."
+    },
+    "consent.banner.us": {
+      "from": "این سایت چیزهای ضروری (ورود به حساب و همین انتخاب) و حالت نمایش (روشن یا تیره) را در مرورگرت نگه می‌دارد؛ می‌توانی به‌خاطر سپردن حالت نمایش را خاموش کنی. ما اطلاعات شخصی تو را نمی‌فروشیم و برای تبلیغات به اشتراک نمی‌گذاریم.",
+      "to": "این سایت چیزهای ضروری (ورود به حساب و همین انتخاب) و حالت روشن، تیره یا خودکار و زبان سایت را در مرورگرت نگه می‌دارد؛ می‌توانی به‌خاطر سپردن آن‌ها را خاموش کنی. ما اطلاعات شخصی تو را نمی‌فروشیم و برای تبلیغات به اشتراک نمی‌گذاریم.",
+      "status": "approved",
+      "note": "Task 18: the cookie banner now names theme (light, dark or automatic) and language, matching the owner-approved preferences line consent.prefs.text (2026-11-12)."
+    },
+    "consent.banner.other": {
+      "from": "این سایت فقط چیزهای ضروری (ورود به حساب و همین انتخاب) را در مرورگرت نگه می‌دارد. اگر اجازه بدهی، حالت نمایش (روشن یا تیره) را هم به‌خاطر می‌سپارد. ابزار آمار یا تبلیغات نداریم.",
+      "to": "این سایت فقط چیزهای ضروری (ورود به حساب و همین انتخاب) را در مرورگرت نگه می‌دارد. اگر اجازه بدهی، حالت روشن، تیره یا خودکار و زبان سایت را هم به‌خاطر می‌سپارد. ابزار آمار یا تبلیغات نداریم.",
+      "status": "approved",
+      "note": "Task 18: the cookie banner now names theme (light, dark or automatic) and language, matching the owner-approved preferences line consent.prefs.text (2026-11-12)."
+    },
+    "consent.banner.gpc": {
+      "from": " مرورگرت علامت Global Privacy Control فرستاده است؛ به همین خاطر حالت نمایش ذخیره نمی‌شود مگر خودت بخواهی.",
+      "to": " مرورگرت علامت Global Privacy Control فرستاده است؛ به همین خاطر حالت نمایش و زبان ذخیره نمی‌شوند مگر خودت بخواهی.",
+      "status": "approved",
+      "note": "Task 18: the cookie banner now names theme (light, dark or automatic) and language, matching the owner-approved preferences line consent.prefs.text (2026-11-12)."
+    },
+    "strip.office.link": {
+      "from": "نشانی کامل و رزرو نوبت ←",
+      "to": "نشانی کامل و رزرو نوبت",
+      "status": "approved",
+      "note": "Task 19: the arrow character left the text (the font has no arrow glyph); an inline SVG [data-arrow] beside the text replaces it and flips in English. The words are unchanged."
+    },
+    "booking.step1.next": {
+      "from": "ادامه: انتخاب زمان ←",
+      "to": "ادامه: انتخاب زمان",
+      "status": "approved",
+      "note": "Task 19: the arrow character left the text (the font has no arrow glyph); an inline SVG [data-arrow] beside the text replaces it and flips in English. The words are unchanged."
+    },
+    "booking.step2.next": {
+      "from": "ادامه: اطلاعات تماس ←",
+      "to": "ادامه: اطلاعات تماس",
+      "status": "approved",
+      "note": "Task 19: the arrow character left the text (the font has no arrow glyph); an inline SVG [data-arrow] beside the text replaces it and flips in English. The words are unchanged."
+    },
+    "booking.step2.back": {
+      "from": "→ بازگشت",
+      "to": "بازگشت",
+      "status": "approved",
+      "note": "Task 19: the arrow character left the text (the font has no arrow glyph); an inline SVG [data-arrow] beside the text replaces it and flips in English. The words are unchanged."
+    },
+    "booking.step3.back": {
+      "from": "→ بازگشت",
+      "to": "بازگشت",
+      "status": "approved",
+      "note": "Task 19: the arrow character left the text (the font has no arrow glyph); an inline SVG [data-arrow] beside the text replaces it and flips in English. The words are unchanged."
+    },
+    "ai.bubble.book": {
+      "from": "رزرو نوبت حضوری ←",
+      "to": "رزرو نوبت حضوری",
+      "status": "approved",
+      "note": "Task 19: the arrow character left the text (the font has no arrow glyph); an inline SVG [data-arrow] beside the text replaces it and flips in English. The words are unchanged."
+    },
+    "ai.bubble.template": {
+      "from": "\n          <div class=\"flex items-center justify-between mb-1.5\">\n            <div class=\"flex items-center gap-1.5 text-purple-600 dark:text-purple-400 font-bold text-[11px]\">\n              <span class=\"w-2 h-2 rounded-full bg-purple-500 animate-pulse\"></span>\n              <span>${…}</span>\n            </div>\n          </div>\n          ${…}\n          <div class=\"mt-3 pt-2 border-t border-black/[0.04] dark:border-white/[0.04] flex justify-between items-center\">\n            <button data-onclick=\"openBookingModal(); toggleAiDrawer(false);\" class=\"text-[10px] text-brand-blue font-bold hover:underline\">\n              رزرو نوبت حضوری ←\n            </button>\n          </div>\n        ",
+      "to": null,
+      "status": "approved",
+      "note": "Task 19: the drawer answer's template (booking button) no longer ends in the arrow character; the SVG arrow is added by the script (ARROW_NEXT). The words are unchanged."
+    },
+    "aisettings.custom.help": {
+      "from": null,
+      "to": "برای سرویس دیگر، سایت نمی‌تواند بفهمد که پاسخی به دلیل ایمنی رد شده است. متنی که سرویس بفرستد، حتی اگر شبیه رد درخواست باشد، مثل هر پاسخ دیگری نمایش داده می‌شود.",
+      "status": "approved",
+      "note": "Task 20: new line under the service field, shown for a custom service only (spec 6.3: a custom service's refusal can't be told from an answer). Draft."
+    },
+    "ai.safety.title": {
+      "from": null,
+      "to": "پاسخ نمایش داده نشد",
+      "status": "approved",
+      "note": "Task 20: safety message; Persian approved by owner 2026-11-13."
+    },
+    "ai.safety.text": {
+      "from": null,
+      "to": "این پاسخ به دلایل ایمنی نمایش داده نشد. برای کمک می‌توانی تماس بگیری یا پشتیبانی از راه دور بخواهی.",
+      "status": "approved",
+      "note": "Task 20: safety message; Persian approved by owner 2026-11-13."
+    },
+    "noscript.fa": {
+      "from": null,
+      "to": "جاوااسکریپت مرورگرت خاموش است و بخش‌هایی از سایت، مثل فرم‌ها و راهنمای رایانه، کار نمی‌کنند. برای کمک مستقیم، شنبه تا چهارشنبه ساعت ۱۰ تا ۱۷ با",
+      "status": "approved",
+      "note": "Task 21: <noscript> notice (Persian and English are new draft copy; the English lines of the 404 and 50x pages are listed as error.404.en and error.50x.en; the Persian error pages are unchanged)."
+    },
+    "nav.plans": {
+      "from": null,
+      "to": "قیمت‌ها",
+      "status": "approved",
+      "note": "V3 phase 1 task 1: new header link to the prices section (#plans). New Persian text, approved by the owner 2026-11-14."
+    },
+    "menu.plans": {
+      "from": null,
+      "to": "قیمت‌ها",
+      "status": "approved",
+      "note": "V3 phase 1 task 1: the same link in the phone menu. Same approved word."
+    },
+    "footer.band.title": {
+      "from": null,
+      "to": "هنوز حل نشده؟ یک کارشناس وصل می‌شود.",
+      "status": "approved",
+      "note": "V3 phase 1 task 3: headline of the new call band above the footer. New Persian text, approved by the owner 2026-11-14."
+    },
+    "footer.band.line": {
+      "from": null,
+      "to": "اول عیب‌یاب هوشمند، بعد ریموت، و اگر لازم شد حضوری.",
+      "status": "approved",
+      "note": "V3 phase 1 task 3: line under the call band headline. New Persian text, approved by the owner 2026-11-14."
+    },
+    "footer.band.remote.reuse": {
+      "from": null,
+      "to": "درخواست ریموت",
+      "status": "reuse",
+      "note": "Second on-page use of existing approved text (key header.remote.long). No new Persian. Listed only so the occurrence-count check passes."
+    },
+    "footer.band.start.reuse": {
+      "from": null,
+      "to": "شروع عیب‌یابی سیستم",
+      "status": "reuse",
+      "note": "Second on-page use of existing approved text (key hero.ask.button). No new Persian. Listed only so the occurrence-count check passes."
+    },
+    "footer.word.reuse": {
+      "from": null,
+      "to": "پشتیبان پی‌سی",
+      "status": "reuse",
+      "note": "Second on-page use of existing approved text (key footer.brand). No new Persian. Listed only so the occurrence-count check passes."
+    },
+    "footer.operator.lead": {
+      "from": null,
+      "to": "اداره‌شده توسط",
+      "status": "approved",
+      "note": "site-public-1 LEGAL-01: lead-in of the new footer line naming the responsible company (the Persian legal name follows it in its own lang=fa span, unchanged in both languages). New Persian draft, for owner approval. Persian approved by the owner 2026-11-14."
+    },
+    "footer.operator.name": {
+      "from": null,
+      "to": "شرکت فنی مهندسی پویندگان فرانگر",
+      "status": "approved",
+      "note": "site-public-1 LEGAL-01: the legal name given by the owner (brief 2026-11-14). The English page shows the owner's English name «Pioneer of Future Network Engineering Co.» (owner 2026-12-04, F10)."
+    },
+    "aisettings.provider.choose": {
+      "from": null,
+      "to": "انتخاب سرویس",
+      "status": "approved",
+      "note": "site-public-1 IRAN-01: no AI service is preselected. New Persian draft, for owner approval. Persian approved by the owner 2026-11-14."
+    },
+    "aisettings.provider.needed": {
+      "from": null,
+      "to": "برای ذخیره، اول یک سرویس انتخاب کن.",
+      "status": "approved",
+      "note": "site-public-1 IRAN-01: no AI service is preselected. New Persian draft, for owner approval. Persian approved by the owner 2026-11-14."
+    },
+    "remote.cta.title": {
+      "from": "جوابت را نگرفتی؟",
+      "to": null,
+      "status": "approved",
+      "note": "V3 phase 2: owner approved removing the repeated remote-support band (2026-11-18 14:56, prototype 15:02)."
+    },
+    "remote.cta.text": {
+      "from": "بعد از ثبت، یک کد پیگیری می‌گیری و هر وقت خواستی وضعیت درخواستت را می‌بینی.",
+      "to": null,
+      "status": "approved",
+      "note": "V3 phase 2: owner approved removing the repeated remote-support band (2026-11-18 14:56, prototype 15:02)."
+    },
+    "plans.popular": {
+      "from": null,
+      "to": "پرطرفدار",
+      "status": "approved",
+      "note": "V3 phase 2: label on the featured monthly plan, approved by the owner 2026-11-18 15:02."
+    },
+    "drawer.sub": {
+      "from": "بدون کلید، راهنمای داخلی سایت جواب می‌دهد",
+      "to": null,
+      "status": "approved",
+      "note": "AI drawer B (owner's yes 2026-11-20; plan Global Constraints). The drawer subtitle is removed."
+    },
+    "drawer.settings.aria": {
+      "from": "تنظیمات کلید هوش مصنوعی",
+      "to": null,
+      "status": "approved",
+      "note": "AI drawer B (owner's yes 2026-11-20; plan Global Constraints). The header settings button (and its aria-label) is gone; settings open from the «⋯» menu."
+    },
+    "drawer.welcome": {
+      "from": "سلام! من راهنمای داخلی پشتیبان پی‌سی هستم. مشکل رایانه‌ات را بنویس تا قدم‌به‌قدم کمکت کنم؛ دربارهٔ ارتقا و خطاهای ویندوز هم می‌توانی بپرسی. جواب‌هایم راهنمایی‌اند، نه تشخیص قطعی؛ اگر لازم شد، کارشناس‌های ما کمکت می‌کنند. You can also write in English.",
+      "to": "سلام! من راهنمای داخلی پشتیبان پی‌سی هستم. مشکل رایانه‌ات را بنویس تا قدم‌به‌قدم کمکت کنم؛ دربارهٔ ارتقا و خطاهای ویندوز هم می‌توانی بپرسی. جواب‌هایم راهنمایی‌اند، نه تشخیص قطعی؛ اگر لازم شد، کارشناس‌های ما کمکت می‌کنند.",
+      "status": "approved",
+      "note": "AI drawer B (owner's yes 2026-11-20; plan Global Constraints). Persian welcome unchanged; its English sentence moved to its own <p lang=en> line, hidden when the UI is English."
+    },
+    "drawer.remote.link": {
+      "from": "جوابت را نگرفتی؟ درخواست پشتیبانی ریموت بده ←",
+      "to": "جوابت را نگرفتی؟ درخواست پشتیبانی ریموت بده",
+      "status": "approved",
+      "note": "AI drawer B (owner's yes 2026-11-20; plan Global Constraints). The «←» glyph is replaced by an SVG arrow."
+    },
+    "drawer.options.aria": {
+      "from": null,
+      "to": "گزینه‌ها",
+      "status": "approved",
+      "note": "AI drawer B (owner's yes 2026-11-20; plan Global Constraints). New Persian string approved by the owner 2026-11-20."
+    },
+    "drawer.lang.auto": {
+      "from": null,
+      "to": "خودکار",
+      "status": "approved",
+      "note": "AI drawer B (owner's yes 2026-11-20; plan Global Constraints). New Persian string approved by the owner 2026-11-20."
+    },
+    "drawer.settings.menu": {
+      "from": null,
+      "to": "تنظیمات هوش مصنوعی (اختیاری)",
+      "status": "approved",
+      "note": "AI drawer B (owner's yes 2026-11-20; plan Global Constraints). New Persian string approved by the owner 2026-11-20."
+    },
+    "ai.trying": {
+      "from": null,
+      "to": "در حال تلاش با هوش مصنوعی…",
+      "status": "approved",
+      "note": "AI drawer B (owner's yes 2026-11-20; plan Global Constraints). New Persian string approved by the owner 2026-11-20."
+    },
+    "ai.trying.skip": {
+      "from": null,
+      "to": "جواب راهنمای سایت را بده",
+      "status": "approved",
+      "note": "AI drawer B (owner's yes 2026-11-20; plan Global Constraints). New Persian string approved by the owner 2026-11-20."
+    },
+    "ai.note.unreachable": {
+      "from": null,
+      "to": "هوش مصنوعی در دسترس نبود؛ راهنمای سایت جواب داد.",
+      "status": "approved",
+      "note": "AI drawer B (owner's yes 2026-11-20; plan Global Constraints). New Persian string approved by the owner 2026-11-20."
+    },
+    "ai.note.retry": {
+      "from": null,
+      "to": "دوباره امتحان کن",
+      "status": "approved",
+      "note": "AI drawer B (owner's yes 2026-11-20; plan Global Constraints). New Persian string approved by the owner 2026-11-20."
+    },
+    "menu.guide.header": {
+      "from": null,
+      "to": "راهنمای رایانه",
+      "status": "approved",
+      "note": "AI drawer B (owner's yes 2026-11-20; plan Global Constraints). Header entry button for the drawer reuses the existing label «راهنمای رایانه» (design: 'Reused, unchanged: «راهنمای رایانه» (header entry)'); its aria-label, title and visible text add one more occurrence."
+    },
+    "remote.steps.title": {
+      "from": null,
+      "to": "سه قدم تا حل مشکل",
+      "status": "approved",
+      "note": "Remote page phase 4, layout «Stepper»; new card heading approved by the owner 2026-11-29 23:36."
+    },
+    "remote.facts.title": {
+      "from": null,
+      "to": "قبل از اتصال بدان",
+      "status": "approved",
+      "note": "Remote page phase 4, layout «Stepper»; new card heading approved by the owner 2026-11-29 23:36."
+    },
+    "remote.notpossible.group.boot": {
+      "from": null,
+      "to": "سیستم روشن نمی‌شود یا بالا نمی‌آید",
+      "status": "approved",
+      "note": "Remote page phase 4, bottom cards «Grouped» picked by the owner 2026-11-29 23:46; new group heading approved by the owner 2026-11-30 08:01."
+    },
+    "remote.notpossible.group.access": {
+      "from": null,
+      "to": "اتصال یا تأیید ممکن نیست",
+      "status": "approved",
+      "note": "Remote page phase 4, bottom cards «Grouped» picked by the owner 2026-11-29 23:46; new group heading approved by the owner 2026-11-30 08:01."
+    },
+    "remote.notpossible.group.hard": {
+      "from": null,
+      "to": "ویروس یا خرابی سخت‌افزار",
+      "status": "approved",
+      "note": "Remote page phase 4, bottom cards «Grouped» picked by the owner 2026-11-29 23:46; new group heading approved by the owner 2026-11-30 08:01."
+    },
+    "help.panel.ai.title": {
+      "from": null,
+      "to": "عیب‌یاب هوشمند",
+      "status": "approved",
+      "note": "Phase 3 «از کجا شروع کنم؟»: existing text, repeated as the panel heading of the selected card (photo-cards design the owner picked 2026-11-29). No new words. Approved by the owner 2026-11-29 19:41."
+    },
+    "help.panel.ai.sub": {
+      "from": null,
+      "to": "اول خودت امتحان کن",
+      "status": "approved",
+      "note": "Phase 3 «از کجا شروع کنم؟»: existing text, repeated as the panel heading of the selected card (photo-cards design the owner picked 2026-11-29). No new words. Approved by the owner 2026-11-29 19:41."
+    },
+    "help.panel.soft.sub": {
+      "from": null,
+      "to": "مشکل نرم‌افزاری",
+      "status": "approved",
+      "note": "Phase 3 «از کجا شروع کنم؟»: existing text, repeated as the panel heading of the selected card (photo-cards design the owner picked 2026-11-29). No new words. Approved by the owner 2026-11-29 19:41."
+    },
+    "help.panel.hard.sub": {
+      "from": null,
+      "to": "مشکل سخت‌افزاری",
+      "status": "approved",
+      "note": "Phase 3 «از کجا شروع کنم؟»: existing text, repeated as the panel heading of the selected card (photo-cards design the owner picked 2026-11-29). No new words. Approved by the owner 2026-11-29 19:41."
+    },
+    "help.panel.track.sub": {
+      "from": null,
+      "to": "درخواست داده‌ام",
+      "status": "approved",
+      "note": "Phase 3 «از کجا شروع کنم؟»: existing text, repeated as the panel heading of the selected card (photo-cards design the owner picked 2026-11-29). No new words. Approved by the owner 2026-11-29 19:41."
+    },
+    "nav.slow": {
+      "from": "تعمیر حضوری",
+      "to": "کندی سیستم",
+      "status": "approved",
+      "note": "Phase 5 «سیستمت کند است؟»: header link to #slow-pc replaces «تعمیر حضوری» (decision A). Name «کندی سیستم» chosen by the owner 2026-11-30 11:24."
+    },
+    "menu.slow": {
+      "from": null,
+      "to": "کندی سیستم",
+      "status": "approved",
+      "note": "Phase 5: the same link in the phone menu. Same approved name."
+    },
+    "phase5.slow.removed.1": {
+      "from": "ببین اگر هارد قدیمی را با SSD عوض کنی، سیستمت چقدر سریع‌تر می‌شود. عددها نمونه‌اند و سرعت واقعی به مدل قطعه و سیستمت بستگی دارد.",
+      "to": null,
+      "status": "approved",
+      "note": "Phase 5 «سیستمت کند است؟» redesign: Focus speed comparison and chips/part-cards bottleneck (owner picks 2026-11-30 11:49 and 11:59); read-speed data approved 11:22; brand names and sources removed at the owner's request. Owner approved the wording and the CPU year ranges 2026-11-30 15:09."
+    },
+    "phase5.slow.removed.2": {
+      "from": "اس‌اس‌دی ساتا (SATA SSD)",
+      "to": null,
+      "status": "approved",
+      "note": "Phase 5 «سیستمت کند است؟» redesign: Focus speed comparison and chips/part-cards bottleneck (owner picks 2026-11-30 11:49 and 11:59); read-speed data approved 11:22; brand names and sources removed at the owner's request. Owner approved the wording and the CPU year ranges 2026-11-30 15:09."
+    },
+    "phase5.slow.removed.3": {
+      "from": "فوق‌سریع (NVMe Gen4)",
+      "to": null,
+      "status": "approved",
+      "note": "Phase 5 «سیستمت کند است؟» redesign: Focus speed comparison and chips/part-cards bottleneck (owner picks 2026-11-30 11:49 and 11:59); read-speed data approved 11:22; brand names and sources removed at the owner's request. Owner approved the wording and the CPU year ranges 2026-11-30 15:09."
+    },
+    "phase5.slow.removed.4": {
+      "from": "زمان بوت ویندوز ۱۱",
+      "to": null,
+      "status": "approved",
+      "note": "Phase 5 «سیستمت کند است؟» redesign: Focus speed comparison and chips/part-cards bottleneck (owner picks 2026-11-30 11:49 and 11:59); read-speed data approved 11:22; brand names and sources removed at the owner's request. Owner approved the wording and the CPU year ranges 2026-11-30 15:09."
+    },
+    "phase5.slow.removed.5": {
+      "from": "۰ ثانیه",
+      "to": null,
+      "status": "approved",
+      "note": "Phase 5 «سیستمت کند است؟» redesign: Focus speed comparison and chips/part-cards bottleneck (owner picks 2026-11-30 11:49 and 11:59); read-speed data approved 11:22; brand names and sources removed at the owner's request. Owner approved the wording and the CPU year ranges 2026-11-30 15:09."
+    },
+    "phase5.slow.removed.6": {
+      "from": "حدود ۸ برابر سریع‌تر از هارد معمولی",
+      "to": null,
+      "status": "approved",
+      "note": "Phase 5 «سیستمت کند است؟» redesign: Focus speed comparison and chips/part-cards bottleneck (owner picks 2026-11-30 11:49 and 11:59); read-speed data approved 11:22; brand names and sources removed at the owner's request. Owner approved the wording and the CPU year ranges 2026-11-30 15:09."
+    },
+    "phase5.slow.removed.7": {
+      "from": "اجرای فتوشاپ و پریمیر",
+      "to": null,
+      "status": "approved",
+      "note": "Phase 5 «سیستمت کند است؟» redesign: Focus speed comparison and chips/part-cards bottleneck (owner picks 2026-11-30 11:49 and 11:59); read-speed data approved 11:22; brand names and sources removed at the owner's request. Owner approved the wording and the CPU year ranges 2026-11-30 15:09."
+    },
+    "phase5.slow.removed.8": {
+      "from": "۰٫۰ ثانیه",
+      "to": null,
+      "status": "approved",
+      "note": "Phase 5 «سیستمت کند است؟» redesign: Focus speed comparison and chips/part-cards bottleneck (owner picks 2026-11-30 11:49 and 11:59); read-speed data approved 11:22; brand names and sources removed at the owner's request. Owner approved the wording and the CPU year ranges 2026-11-30 15:09."
+    },
+    "phase5.slow.removed.9": {
+      "from": "حدود ۸ برابر سریع‌تر",
+      "to": null,
+      "status": "approved",
+      "note": "Phase 5 «سیستمت کند است؟» redesign: Focus speed comparison and chips/part-cards bottleneck (owner picks 2026-11-30 11:49 and 11:59); read-speed data approved 11:22; brand names and sources removed at the owner's request. Owner approved the wording and the CPU year ranges 2026-11-30 15:09."
+    },
+    "phase5.slow.removed.10": {
+      "from": "سرعت خواندن متوالی",
+      "to": null,
+      "status": "approved",
+      "note": "Phase 5 «سیستمت کند است؟» redesign: Focus speed comparison and chips/part-cards bottleneck (owner picks 2026-11-30 11:49 and 11:59); read-speed data approved 11:22; brand names and sources removed at the owner's request. Owner approved the wording and the CPU year ranges 2026-11-30 15:09."
+    },
+    "phase5.slow.removed.11": {
+      "from": "۰ MB/s",
+      "to": null,
+      "status": "approved",
+      "note": "Phase 5 «سیستمت کند است؟» redesign: Focus speed comparison and chips/part-cards bottleneck (owner picks 2026-11-30 11:49 and 11:59); read-speed data approved 11:22; brand names and sources removed at the owner's request. Owner approved the wording and the CPU year ranges 2026-11-30 15:09."
+    },
+    "phase5.slow.removed.12": {
+      "from": "حدود ۴۵ برابر سریع‌تر",
+      "to": null,
+      "status": "approved",
+      "note": "Phase 5 «سیستمت کند است؟» redesign: Focus speed comparison and chips/part-cards bottleneck (owner picks 2026-11-30 11:49 and 11:59); read-speed data approved 11:22; brand names and sources removed at the owner's request. Owner approved the wording and the CPU year ranges 2026-11-30 15:09."
+    },
+    "phase5.slow.removed.13": {
+      "from": "یک قطعهٔ ضعیف کل سیستم را کند می‌کند",
+      "to": null,
+      "status": "approved",
+      "note": "Phase 5 «سیستمت کند است؟» redesign: Focus speed comparison and chips/part-cards bottleneck (owner picks 2026-11-30 11:49 and 11:59); read-speed data approved 11:22; brand names and sources removed at the owner's request. Owner approved the wording and the CPU year ranges 2026-11-30 15:09."
+    },
+    "phase5.slow.removed.14": {
+      "from": "سازگاری قطعه با سیستمت را کارشناس بعد از بررسی می‌گوید.",
+      "to": null,
+      "status": "approved",
+      "note": "Phase 5 «سیستمت کند است؟» redesign: Focus speed comparison and chips/part-cards bottleneck (owner picks 2026-11-30 11:49 and 11:59); read-speed data approved 11:22; brand names and sources removed at the owner's request. Owner approved the wording and the CPU year ranges 2026-11-30 15:09."
+    },
+    "phase5.slow.removed.15": {
+      "from": "نوع پردازنده (CPU):",
+      "to": null,
+      "status": "approved",
+      "note": "Phase 5 «سیستمت کند است؟» redesign: Focus speed comparison and chips/part-cards bottleneck (owner picks 2026-11-30 11:49 and 11:59); read-speed data approved 11:22; brand names and sources removed at the owner's request. Owner approved the wording and the CPU year ranges 2026-11-30 15:09."
+    },
+    "phase5.slow.removed.16": {
+      "from": "نسل ۸ تا ۱۱ اینتل / AMD Ryzen 3000",
+      "to": null,
+      "status": "approved",
+      "note": "Phase 5 «سیستمت کند است؟» redesign: Focus speed comparison and chips/part-cards bottleneck (owner picks 2026-11-30 11:49 and 11:59); read-speed data approved 11:22; brand names and sources removed at the owner's request. Owner approved the wording and the CPU year ranges 2026-11-30 15:09."
+    },
+    "phase5.slow.removed.17": {
+      "from": "نسل ۴ تا ۷ اینتل / قدیمی",
+      "to": null,
+      "status": "approved",
+      "note": "Phase 5 «سیستمت کند است؟» redesign: Focus speed comparison and chips/part-cards bottleneck (owner picks 2026-11-30 11:49 and 11:59); read-speed data approved 11:22; brand names and sources removed at the owner's request. Owner approved the wording and the CPU year ranges 2026-11-30 15:09."
+    },
+    "phase5.slow.removed.18": {
+      "from": "نسل ۱۲ به بعد / Ryzen 5000+",
+      "to": null,
+      "status": "approved",
+      "note": "Phase 5 «سیستمت کند است؟» redesign: Focus speed comparison and chips/part-cards bottleneck (owner picks 2026-11-30 11:49 and 11:59); read-speed data approved 11:22; brand names and sources removed at the owner's request. Owner approved the wording and the CPU year ranges 2026-11-30 15:09."
+    },
+    "phase5.slow.removed.19": {
+      "from": "حافظه رم (RAM):",
+      "to": null,
+      "status": "approved",
+      "note": "Phase 5 «سیستمت کند است؟» redesign: Focus speed comparison and chips/part-cards bottleneck (owner picks 2026-11-30 11:49 and 11:59); read-speed data approved 11:22; brand names and sources removed at the owner's request. Owner approved the wording and the CPU year ranges 2026-11-30 15:09."
+    },
+    "phase5.slow.removed.20": {
+      "from": "۸ گیگابایت (معمولی)",
+      "to": null,
+      "status": "approved",
+      "note": "Phase 5 «سیستمت کند است؟» redesign: Focus speed comparison and chips/part-cards bottleneck (owner picks 2026-11-30 11:49 and 11:59); read-speed data approved 11:22; brand names and sources removed at the owner's request. Owner approved the wording and the CPU year ranges 2026-11-30 15:09."
+    },
+    "phase5.slow.removed.21": {
+      "from": "۴ گیگابایت (محدود)",
+      "to": null,
+      "status": "approved",
+      "note": "Phase 5 «سیستمت کند است؟» redesign: Focus speed comparison and chips/part-cards bottleneck (owner picks 2026-11-30 11:49 and 11:59); read-speed data approved 11:22; brand names and sources removed at the owner's request. Owner approved the wording and the CPU year ranges 2026-11-30 15:09."
+    },
+    "phase5.slow.removed.22": {
+      "from": "۱۶ گیگابایت یا بیشتر (ایده‌آل)",
+      "to": null,
+      "status": "approved",
+      "note": "Phase 5 «سیستمت کند است؟» redesign: Focus speed comparison and chips/part-cards bottleneck (owner picks 2026-11-30 11:49 and 11:59); read-speed data approved 11:22; brand names and sources removed at the owner's request. Owner approved the wording and the CPU year ranges 2026-11-30 15:09."
+    },
+    "phase5.slow.removed.23": {
+      "from": "نوع هارد:",
+      "to": null,
+      "status": "approved",
+      "note": "Phase 5 «سیستمت کند است؟» redesign: Focus speed comparison and chips/part-cards bottleneck (owner picks 2026-11-30 11:49 and 11:59); read-speed data approved 11:22; brand names and sources removed at the owner's request. Owner approved the wording and the CPU year ranges 2026-11-30 15:09."
+    },
+    "phase5.slow.removed.24": {
+      "from": "هارد دیسک مکانیکی معمولی (HDD)",
+      "to": null,
+      "status": "approved",
+      "note": "Phase 5 «سیستمت کند است؟» redesign: Focus speed comparison and chips/part-cards bottleneck (owner picks 2026-11-30 11:49 and 11:59); read-speed data approved 11:22; brand names and sources removed at the owner's request. Owner approved the wording and the CPU year ranges 2026-11-30 15:09."
+    },
+    "phase5.slow.removed.25": {
+      "from": "حافظه اس‌اس‌دی ساتا (SATA SSD)",
+      "to": null,
+      "status": "approved",
+      "note": "Phase 5 «سیستمت کند است؟» redesign: Focus speed comparison and chips/part-cards bottleneck (owner picks 2026-11-30 11:49 and 11:59); read-speed data approved 11:22; brand names and sources removed at the owner's request. Owner approved the wording and the CPU year ranges 2026-11-30 15:09."
+    },
+    "phase5.slow.removed.26": {
+      "from": "اس‌اس‌دی فوق‌سریع NVMe M.2",
+      "to": null,
+      "status": "approved",
+      "note": "Phase 5 «سیستمت کند است؟» redesign: Focus speed comparison and chips/part-cards bottleneck (owner picks 2026-11-30 11:49 and 11:59); read-speed data approved 11:22; brand names and sources removed at the owner's request. Owner approved the wording and the CPU year ranges 2026-11-30 15:09."
+    },
+    "phase5.slow.removed.27": {
+      "from": "حدود ۴ برابر سریع‌تر",
+      "to": null,
+      "status": "approved",
+      "note": "Phase 5 «سیستمت کند است؟» redesign: Focus speed comparison and chips/part-cards bottleneck (owner picks 2026-11-30 11:49 and 11:59); read-speed data approved 11:22; brand names and sources removed at the owner's request. Owner approved the wording and the CPU year ranges 2026-11-30 15:09."
+    },
+    "phase5.slow.removed.28": {
+      "from": "۵ برابر سریع‌تر",
+      "to": null,
+      "status": "approved",
+      "note": "Phase 5 «سیستمت کند است؟» redesign: Focus speed comparison and chips/part-cards bottleneck (owner picks 2026-11-30 11:49 and 11:59); read-speed data approved 11:22; brand names and sources removed at the owner's request. Owner approved the wording and the CPU year ranges 2026-11-30 15:09."
+    },
+    "phase5.slow.removed.29": {
+      "from": "حدود ۸ برابر سریع‌تر از هارد معمولی",
+      "to": null,
+      "status": "approved",
+      "note": "Phase 5 «سیستمت کند است؟» redesign: Focus speed comparison and chips/part-cards bottleneck (owner picks 2026-11-30 11:49 and 11:59); read-speed data approved 11:22; brand names and sources removed at the owner's request. Owner approved the wording and the CPU year ranges 2026-11-30 15:09."
+    },
+    "phase5.slow.removed.30": {
+      "from": "۵۵۰ MB/s",
+      "to": null,
+      "status": "approved",
+      "note": "Phase 5 «سیستمت کند است؟» redesign: Focus speed comparison and chips/part-cards bottleneck (owner picks 2026-11-30 11:49 and 11:59); read-speed data approved 11:22; brand names and sources removed at the owner's request. Owner approved the wording and the CPU year ranges 2026-11-30 15:09."
+    },
+    "phase5.slow.removed.31": {
+      "from": "۷ ثانیه",
+      "to": null,
+      "status": "approved",
+      "note": "Phase 5 «سیستمت کند است؟» redesign: Focus speed comparison and chips/part-cards bottleneck (owner picks 2026-11-30 11:49 and 11:59); read-speed data approved 11:22; brand names and sources removed at the owner's request. Owner approved the wording and the CPU year ranges 2026-11-30 15:09."
+    },
+    "phase5.slow.removed.32": {
+      "from": "حدود ۸ برابر سریع‌تر",
+      "to": null,
+      "status": "approved",
+      "note": "Phase 5 «سیستمت کند است؟» redesign: Focus speed comparison and chips/part-cards bottleneck (owner picks 2026-11-30 11:49 and 11:59); read-speed data approved 11:22; brand names and sources removed at the owner's request. Owner approved the wording and the CPU year ranges 2026-11-30 15:09."
+    },
+    "phase5.slow.removed.33": {
+      "from": "حدود ۴ برابر سریع‌تر از هارد معمولی",
+      "to": null,
+      "status": "approved",
+      "note": "Phase 5 «سیستمت کند است؟» redesign: Focus speed comparison and chips/part-cards bottleneck (owner picks 2026-11-30 11:49 and 11:59); read-speed data approved 11:22; brand names and sources removed at the owner's request. Owner approved the wording and the CPU year ranges 2026-11-30 15:09."
+    },
+    "phase5.slow.removed.34": {
+      "from": "۵,۰۰۰ MB/s",
+      "to": null,
+      "status": "approved",
+      "note": "Phase 5 «سیستمت کند است؟» redesign: Focus speed comparison and chips/part-cards bottleneck (owner picks 2026-11-30 11:49 and 11:59); read-speed data approved 11:22; brand names and sources removed at the owner's request. Owner approved the wording and the CPU year ranges 2026-11-30 15:09."
+    },
+    "phase5.slow.removed.35": {
+      "from": "۴.۲ ثانیه",
+      "to": null,
+      "status": "approved",
+      "note": "Phase 5 «سیستمت کند است؟» redesign: Focus speed comparison and chips/part-cards bottleneck (owner picks 2026-11-30 11:49 and 11:59); read-speed data approved 11:22; brand names and sources removed at the owner's request. Owner approved the wording and the CPU year ranges 2026-11-30 15:09."
+    },
+    "phase5.slow.removed.36": {
+      "from": "۵۵ ثانیه",
+      "to": null,
+      "status": "approved",
+      "note": "Phase 5 «سیستمت کند است؟» redesign: Focus speed comparison and chips/part-cards bottleneck (owner picks 2026-11-30 11:49 and 11:59); read-speed data approved 11:22; brand names and sources removed at the owner's request. Owner approved the wording and the CPU year ranges 2026-11-30 15:09."
+    },
+    "phase5.slow.removed.37": {
+      "from": "۱۸.۵ ثانیه",
+      "to": null,
+      "status": "approved",
+      "note": "Phase 5 «سیستمت کند است؟» redesign: Focus speed comparison and chips/part-cards bottleneck (owner picks 2026-11-30 11:49 and 11:59); read-speed data approved 11:22; brand names and sources removed at the owner's request. Owner approved the wording and the CPU year ranges 2026-11-30 15:09."
+    },
+    "phase5.slow.removed.38": {
+      "from": "حدود ۴۵ برابر سریع‌تر",
+      "to": null,
+      "status": "approved",
+      "note": "Phase 5 «سیستمت کند است؟» redesign: Focus speed comparison and chips/part-cards bottleneck (owner picks 2026-11-30 11:49 and 11:59); read-speed data approved 11:22; brand names and sources removed at the owner's request. Owner approved the wording and the CPU year ranges 2026-11-30 15:09."
+    },
+    "phase5.slow.removed.39": {
+      "from": "۱۱۰ MB/s",
+      "to": null,
+      "status": "approved",
+      "note": "Phase 5 «سیستمت کند است؟» redesign: Focus speed comparison and chips/part-cards bottleneck (owner picks 2026-11-30 11:49 and 11:59); read-speed data approved 11:22; brand names and sources removed at the owner's request. Owner approved the wording and the CPU year ranges 2026-11-30 15:09."
+    },
+    "phase5.slow.removed.40": {
+      "from": "۱۴ ثانیه",
+      "to": null,
+      "status": "approved",
+      "note": "Phase 5 «سیستمت کند است؟» redesign: Focus speed comparison and chips/part-cards bottleneck (owner picks 2026-11-30 11:49 and 11:59); read-speed data approved 11:22; brand names and sources removed at the owner's request. Owner approved the wording and the CPU year ranges 2026-11-30 15:09."
+    },
+    "phase5.slow.removed.41": {
+      "from": "۲.۴ ثانیه",
+      "to": null,
+      "status": "approved",
+      "note": "Phase 5 «سیستمت کند است؟» redesign: Focus speed comparison and chips/part-cards bottleneck (owner picks 2026-11-30 11:49 and 11:59); read-speed data approved 11:22; brand names and sources removed at the owner's request. Owner approved the wording and the CPU year ranges 2026-11-30 15:09."
+    },
+    "phase5.slow.new.1": {
+      "from": null,
+      "to": "میان‌رده (۲۰۱۸ تا ۲۰۲۱)",
+      "status": "approved",
+      "note": "Phase 5 «سیستمت کند است؟» redesign: Focus speed comparison and chips/part-cards bottleneck (owner picks 2026-11-30 11:49 and 11:59); read-speed data approved 11:22; brand names and sources removed at the owner's request. Owner approved the wording and the CPU year ranges 2026-11-30 15:09."
+    },
+    "phase5.slow.new.2": {
+      "from": null,
+      "to": "پردازنده",
+      "status": "approved",
+      "note": "Phase 5 «سیستمت کند است؟» redesign: Focus speed comparison and chips/part-cards bottleneck (owner picks 2026-11-30 11:49 and 11:59); read-speed data approved 11:22; brand names and sources removed at the owner's request. Owner approved the wording and the CPU year ranges 2026-11-30 15:09."
+    },
+    "phase5.slow.new.3": {
+      "from": null,
+      "to": "متوسط",
+      "status": "approved",
+      "note": "Phase 5 «سیستمت کند است؟» redesign: Focus speed comparison and chips/part-cards bottleneck (owner picks 2026-11-30 11:49 and 11:59); read-speed data approved 11:22; brand names and sources removed at the owner's request. Owner approved the wording and the CPU year ranges 2026-11-30 15:09."
+    },
+    "phase5.slow.new.4": {
+      "from": null,
+      "to": "گلوگاه",
+      "status": "approved",
+      "note": "Phase 5 «سیستمت کند است؟» redesign: Focus speed comparison and chips/part-cards bottleneck (owner picks 2026-11-30 11:49 and 11:59); read-speed data approved 11:22; brand names and sources removed at the owner's request. Owner approved the wording and the CPU year ranges 2026-11-30 15:09."
+    },
+    "phase5.slow.new.5": {
+      "from": null,
+      "to": "قدیمی",
+      "status": "approved",
+      "note": "Phase 5 «سیستمت کند است؟» redesign: Focus speed comparison and chips/part-cards bottleneck (owner picks 2026-11-30 11:49 and 11:59); read-speed data approved 11:22; brand names and sources removed at the owner's request. Owner approved the wording and the CPU year ranges 2026-11-30 15:09."
+    },
+    "phase5.slow.new.6": {
+      "from": null,
+      "to": "حدود ۲۰۱۷ و قبل‌تر",
+      "status": "approved",
+      "note": "Phase 5 «سیستمت کند است؟» redesign: Focus speed comparison and chips/part-cards bottleneck (owner picks 2026-11-30 11:49 and 11:59); read-speed data approved 11:22; brand names and sources removed at the owner's request. Owner approved the wording and the CPU year ranges 2026-11-30 15:09."
+    },
+    "phase5.slow.new.7": {
+      "from": null,
+      "to": "میان‌رده",
+      "status": "approved",
+      "note": "Phase 5 «سیستمت کند است؟» redesign: Focus speed comparison and chips/part-cards bottleneck (owner picks 2026-11-30 11:49 and 11:59); read-speed data approved 11:22; brand names and sources removed at the owner's request. Owner approved the wording and the CPU year ranges 2026-11-30 15:09."
+    },
+    "phase5.slow.new.8": {
+      "from": null,
+      "to": "۲۰۱۸ تا ۲۰۲۱",
+      "status": "approved",
+      "note": "Phase 5 «سیستمت کند است؟» redesign: Focus speed comparison and chips/part-cards bottleneck (owner picks 2026-11-30 11:49 and 11:59); read-speed data approved 11:22; brand names and sources removed at the owner's request. Owner approved the wording and the CPU year ranges 2026-11-30 15:09."
+    },
+    "phase5.slow.new.9": {
+      "from": null,
+      "to": "جدید",
+      "status": "approved",
+      "note": "Phase 5 «سیستمت کند است؟» redesign: Focus speed comparison and chips/part-cards bottleneck (owner picks 2026-11-30 11:49 and 11:59); read-speed data approved 11:22; brand names and sources removed at the owner's request. Owner approved the wording and the CPU year ranges 2026-11-30 15:09."
+    },
+    "phase5.slow.new.10": {
+      "from": null,
+      "to": "۲۰۲۲ به بعد",
+      "status": "approved",
+      "note": "Phase 5 «سیستمت کند است؟» redesign: Focus speed comparison and chips/part-cards bottleneck (owner picks 2026-11-30 11:49 and 11:59); read-speed data approved 11:22; brand names and sources removed at the owner's request. Owner approved the wording and the CPU year ranges 2026-11-30 15:09."
+    },
+    "phase5.slow.new.11": {
+      "from": null,
+      "to": "رم",
+      "status": "approved",
+      "note": "Phase 5 «سیستمت کند است؟» redesign: Focus speed comparison and chips/part-cards bottleneck (owner picks 2026-11-30 11:49 and 11:59); read-speed data approved 11:22; brand names and sources removed at the owner's request. Owner approved the wording and the CPU year ranges 2026-11-30 15:09."
+    },
+    "phase5.slow.new.12": {
+      "from": null,
+      "to": "۴ گیگابایت",
+      "status": "approved",
+      "note": "Phase 5 «سیستمت کند است؟» redesign: Focus speed comparison and chips/part-cards bottleneck (owner picks 2026-11-30 11:49 and 11:59); read-speed data approved 11:22; brand names and sources removed at the owner's request. Owner approved the wording and the CPU year ranges 2026-11-30 15:09."
+    },
+    "phase5.slow.new.13": {
+      "from": null,
+      "to": "محدود",
+      "status": "approved",
+      "note": "Phase 5 «سیستمت کند است؟» redesign: Focus speed comparison and chips/part-cards bottleneck (owner picks 2026-11-30 11:49 and 11:59); read-speed data approved 11:22; brand names and sources removed at the owner's request. Owner approved the wording and the CPU year ranges 2026-11-30 15:09."
+    },
+    "phase5.slow.new.14": {
+      "from": null,
+      "to": "۸ گیگابایت",
+      "status": "approved",
+      "note": "Phase 5 «سیستمت کند است؟» redesign: Focus speed comparison and chips/part-cards bottleneck (owner picks 2026-11-30 11:49 and 11:59); read-speed data approved 11:22; brand names and sources removed at the owner's request. Owner approved the wording and the CPU year ranges 2026-11-30 15:09."
+    },
+    "phase5.slow.new.15": {
+      "from": null,
+      "to": "معمولی",
+      "status": "approved",
+      "note": "Phase 5 «سیستمت کند است؟» redesign: Focus speed comparison and chips/part-cards bottleneck (owner picks 2026-11-30 11:49 and 11:59); read-speed data approved 11:22; brand names and sources removed at the owner's request. Owner approved the wording and the CPU year ranges 2026-11-30 15:09."
+    },
+    "phase5.slow.new.16": {
+      "from": null,
+      "to": "۱۶ گیگابایت یا بیشتر",
+      "status": "approved",
+      "note": "Phase 5 «سیستمت کند است؟» redesign: Focus speed comparison and chips/part-cards bottleneck (owner picks 2026-11-30 11:49 and 11:59); read-speed data approved 11:22; brand names and sources removed at the owner's request. Owner approved the wording and the CPU year ranges 2026-11-30 15:09."
+    },
+    "phase5.slow.new.17": {
+      "from": null,
+      "to": "ایده‌آل",
+      "status": "approved",
+      "note": "Phase 5 «سیستمت کند است؟» redesign: Focus speed comparison and chips/part-cards bottleneck (owner picks 2026-11-30 11:49 and 11:59); read-speed data approved 11:22; brand names and sources removed at the owner's request. Owner approved the wording and the CPU year ranges 2026-11-30 15:09."
+    },
+    "phase5.slow.new.18": {
+      "from": null,
+      "to": "هارد",
+      "status": "approved",
+      "note": "Phase 5 «سیستمت کند است؟» redesign: Focus speed comparison and chips/part-cards bottleneck (owner picks 2026-11-30 11:49 and 11:59); read-speed data approved 11:22; brand names and sources removed at the owner's request. Owner approved the wording and the CPU year ranges 2026-11-30 15:09."
+    },
+    "phase5.slow.new.19": {
+      "from": null,
+      "to": "ضعیف",
+      "status": "approved",
+      "note": "Phase 5 «سیستمت کند است؟» redesign: Focus speed comparison and chips/part-cards bottleneck (owner picks 2026-11-30 11:49 and 11:59); read-speed data approved 11:22; brand names and sources removed at the owner's request. Owner approved the wording and the CPU year ranges 2026-11-30 15:09."
+    },
+    "phase5.slow.new.20": {
+      "from": null,
+      "to": "هارد مکانیکی",
+      "status": "approved",
+      "note": "Phase 5 «سیستمت کند است؟» redesign: Focus speed comparison and chips/part-cards bottleneck (owner picks 2026-11-30 11:49 and 11:59); read-speed data approved 11:22; brand names and sources removed at the owner's request. Owner approved the wording and the CPU year ranges 2026-11-30 15:09."
+    },
+    "phase5.slow.new.21": {
+      "from": null,
+      "to": "اس‌اس‌دی ساتا",
+      "status": "approved",
+      "note": "Phase 5 «سیستمت کند است؟» redesign: Focus speed comparison and chips/part-cards bottleneck (owner picks 2026-11-30 11:49 and 11:59); read-speed data approved 11:22; brand names and sources removed at the owner's request. Owner approved the wording and the CPU year ranges 2026-11-30 15:09."
+    },
+    "phase5.slow.new.22": {
+      "from": null,
+      "to": "اس‌اس‌دی NVMe",
+      "status": "approved",
+      "note": "Phase 5 «سیستمت کند است؟» redesign: Focus speed comparison and chips/part-cards bottleneck (owner picks 2026-11-30 11:49 and 11:59); read-speed data approved 11:22; brand names and sources removed at the owner's request. Owner approved the wording and the CPU year ranges 2026-11-30 15:09."
+    },
+    "phase5.slow.new.23": {
+      "from": null,
+      "to": "گزینهٔ ضعیف‌تر",
+      "status": "approved",
+      "note": "Phase 5 «سیستمت کند است؟» redesign: Focus speed comparison and chips/part-cards bottleneck (owner picks 2026-11-30 11:49 and 11:59); read-speed data approved 11:22; brand names and sources removed at the owner's request. Owner approved the wording and the CPU year ranges 2026-11-30 15:09."
+    },
+    "phase5.slow.new.24": {
+      "from": null,
+      "to": "گزینهٔ قوی‌تر",
+      "status": "approved",
+      "note": "Phase 5 «سیستمت کند است؟» redesign: Focus speed comparison and chips/part-cards bottleneck (owner picks 2026-11-30 11:49 and 11:59); read-speed data approved 11:22; brand names and sources removed at the owner's request. Owner approved the wording and the CPU year ranges 2026-11-30 15:09."
+    },
+    "phase5.slow.new.26": {
+      "from": null,
+      "to": "حداکثر سرعت خواندن هر نوع حافظه، طبق مشخصات سازنده. سرعت واقعی به مدل قطعه و سیستمت بستگی دارد.",
+      "status": "approved",
+      "note": "Phase 5 «سیستمت کند است؟» redesign: Focus speed comparison and chips/part-cards bottleneck (owner picks 2026-11-30 11:49 and 11:59); read-speed data approved 11:22; brand names and sources removed at the owner's request. Owner approved the wording and the CPU year ranges 2026-11-30 15:09."
+    },
+    "phase5.slow.new.27": {
+      "from": null,
+      "to": "نوع حافظه",
+      "status": "approved",
+      "note": "Phase 5 «سیستمت کند است؟» redesign: Focus speed comparison and chips/part-cards bottleneck (owner picks 2026-11-30 11:49 and 11:59); read-speed data approved 11:22; brand names and sources removed at the owner's request. Owner approved the wording and the CPU year ranges 2026-11-30 15:09."
+    },
+    "phase5.slow.new.28": {
+      "from": null,
+      "to": "۱۵۰ تا ۱۹۰ MB/s",
+      "status": "approved",
+      "note": "Phase 5 «سیستمت کند است؟» redesign: Focus speed comparison and chips/part-cards bottleneck (owner picks 2026-11-30 11:49 and 11:59); read-speed data approved 11:22; brand names and sources removed at the owner's request. Owner approved the wording and the CPU year ranges 2026-11-30 15:09."
+    },
+    "phase5.slow.new.29": {
+      "from": null,
+      "to": "تا ۵۶۰ MB/s",
+      "status": "approved",
+      "note": "Phase 5 «سیستمت کند است؟» redesign: Focus speed comparison and chips/part-cards bottleneck (owner picks 2026-11-30 11:49 and 11:59); read-speed data approved 11:22; brand names and sources removed at the owner's request. Owner approved the wording and the CPU year ranges 2026-11-30 15:09."
+    },
+    "phase5.slow.new.30": {
+      "from": null,
+      "to": "NVMe نسل ۴",
+      "status": "approved",
+      "note": "Phase 5 «سیستمت کند است؟» redesign: Focus speed comparison and chips/part-cards bottleneck (owner picks 2026-11-30 11:49 and 11:59); read-speed data approved 11:22; brand names and sources removed at the owner's request. Owner approved the wording and the CPU year ranges 2026-11-30 15:09."
+    },
+    "phase5.slow.new.31": {
+      "from": null,
+      "to": "تا ۷,۴۵۰ MB/s",
+      "status": "approved",
+      "note": "Phase 5 «سیستمت کند است؟» redesign: Focus speed comparison and chips/part-cards bottleneck (owner picks 2026-11-30 11:49 and 11:59); read-speed data approved 11:22; brand names and sources removed at the owner's request. Owner approved the wording and the CPU year ranges 2026-11-30 15:09."
+    },
+    "phase5.slow.new.32": {
+      "from": null,
+      "to": "NVMe نسل ۵",
+      "status": "approved",
+      "note": "Phase 5 «سیستمت کند است؟» redesign: Focus speed comparison and chips/part-cards bottleneck (owner picks 2026-11-30 11:49 and 11:59); read-speed data approved 11:22; brand names and sources removed at the owner's request. Owner approved the wording and the CPU year ranges 2026-11-30 15:09."
+    },
+    "phase5.slow.new.33": {
+      "from": null,
+      "to": "۱۴,۷۰۰ تا ۱۴,۹۰۰ MB/s",
+      "status": "approved",
+      "note": "Phase 5 «سیستمت کند است؟» redesign: Focus speed comparison and chips/part-cards bottleneck (owner picks 2026-11-30 11:49 and 11:59); read-speed data approved 11:22; brand names and sources removed at the owner's request. Owner approved the wording and the CPU year ranges 2026-11-30 15:09."
+    },
+    "phase5.slow.new.34": {
+      "from": null,
+      "to": "NVMe نسل ۴ · PCIe 4.0",
+      "status": "approved",
+      "note": "Phase 5 «سیستمت کند است؟» redesign: Focus speed comparison and chips/part-cards bottleneck (owner picks 2026-11-30 11:49 and 11:59); read-speed data approved 11:22; brand names and sources removed at the owner's request. Owner approved the wording and the CPU year ranges 2026-11-30 15:09."
+    },
+    "phase5.slow.new.35": {
+      "from": null,
+      "to": "حدود ۴۰ تا ۵۰ برابر هارد",
+      "status": "approved",
+      "note": "Phase 5 «سیستمت کند است؟» redesign: Focus speed comparison and chips/part-cards bottleneck (owner picks 2026-11-30 11:49 and 11:59); read-speed data approved 11:22; brand names and sources removed at the owner's request. Owner approved the wording and the CPU year ranges 2026-11-30 15:09."
+    },
+    "phase5.slow.new.36": {
+      "from": null,
+      "to": "هارد مکانیکی (مبنا)",
+      "status": "approved",
+      "note": "Phase 5 «سیستمت کند است؟» redesign: Focus speed comparison and chips/part-cards bottleneck (owner picks 2026-11-30 11:49 and 11:59); read-speed data approved 11:22; brand names and sources removed at the owner's request. Owner approved the wording and the CPU year ranges 2026-11-30 15:09."
+    },
+    "phase5.slow.new.37": {
+      "from": null,
+      "to": "در کارهای روزمره و بازی، NVMe نسل ۵ محسوس سریع‌تر از نسل ۴ نیست؛ اما SATA در بعضی بازی‌ها ۲ تا ۴ برابر دیرتر از NVMe بارگذاری می‌کند.",
+      "status": "approved",
+      "note": "Phase 5 «سیستمت کند است؟» redesign: Focus speed comparison and chips/part-cards bottleneck (owner picks 2026-11-30 11:49 and 11:59); read-speed data approved 11:22; brand names and sources removed at the owner's request. Owner approved the wording and the CPU year ranges 2026-11-30 15:09."
+    },
+    "hero.p8.removed.1": {
+      "from": "ویندوز، مک و لینوکس",
+      "to": null,
+      "status": "approved",
+      "note": "Hero P8 2026-12-03: floating «ویندوز، مک و لینوکس» tag over the hero screen removed (owner asked 2026-12-03)."
+    },
+    "ownerfix.1130.removed.1": {
+      "from": "درسان‌دسک",
+      "to": null,
+      "status": "approved",
+      "note": "Owner fixes 2026-11-30: AnyDesk / درسان‌دسک tags under «برای امنیت خودت:» deleted (owner 15:41)."
+    },
+    "ownerfix.1130.new.1": {
+      "from": null,
+      "to": "مشکلت را بنویس یا از پیغام خطا عکس بگیر؛ عیب‌یاب قدم‌به‌قدم راه‌حل پیشنهاد می‌دهد و اگر حل نشد، به کارشناس وصلت می‌کند.",
+      "status": "approved",
+      "note": "Owner fixes 2026-11-30: «عیب‌یاب هوشمند» help panel gets a sentence and two ticks like the other panels (owner approved the wording 15:45)."
+    },
+    "ownerfix.1130.new.2": {
+      "from": null,
+      "to": "پیشنهاد راه‌حل قدم‌به‌قدم",
+      "status": "approved",
+      "note": "Owner fixes 2026-11-30: «عیب‌یاب هوشمند» help panel gets a sentence and two ticks like the other panels (owner approved the wording 15:45)."
+    },
+    "ownerfix.1130.new.3": {
+      "from": null,
+      "to": "اگر حل نشد، وصل شدن به کارشناس",
+      "status": "approved",
+      "note": "Owner fixes 2026-11-30: «عیب‌یاب هوشمند» help panel gets a sentence and two ticks like the other panels (owner approved the wording 15:45)."
+    },
+    "ownerfix.1130.new.4": {
+      "from": null,
+      "to": "مقایسهٔ رم",
+      "status": "approved",
+      "note": "Owner fixes 2026-11-30: new «مقایسهٔ رم» tab (data and approach A approved 15:45). Draft until the owner approves the wording."
+    },
+    "ownerfix.1130.new.5": {
+      "from": null,
+      "to": "رم چقدر باشد و از چه نوعی؟",
+      "status": "approved",
+      "note": "Owner fixes 2026-11-30: new «مقایسهٔ رم» tab (data and approach A approved 15:45). Draft until the owner approves the wording."
+    },
+    "ownerfix.1130.new.6": {
+      "from": null,
+      "to": "اول ببین مقدار رم سیستمت برای کارت کافی است، بعد نوع‌های رم را با هم مقایسه کن.",
+      "status": "approved",
+      "note": "Owner fixes 2026-11-30: new «مقایسهٔ رم» tab (data and approach A approved 15:45). Draft until the owner approves the wording."
+    },
+    "ownerfix.1130.new.7": {
+      "from": null,
+      "to": "مقدار رم",
+      "status": "approved",
+      "note": "Owner fixes 2026-11-30: new «مقایسهٔ رم» tab (data and approach A approved 15:45). Draft until the owner approves the wording."
+    },
+    "ownerfix.1130.new.8": {
+      "from": null,
+      "to": "حداقل ویندوز",
+      "status": "approved",
+      "note": "Owner fixes 2026-11-30: new «مقایسهٔ رم» tab (data and approach A approved 15:45). Draft until the owner approves the wording."
+    },
+    "ownerfix.1130.new.9": {
+      "from": null,
+      "to": "کارهای سبک",
+      "status": "approved",
+      "note": "Owner fixes 2026-11-30: new «مقایسهٔ رم» tab (data and approach A approved 15:45). Draft until the owner approves the wording."
+    },
+    "ownerfix.1130.new.10": {
+      "from": null,
+      "to": "۱۶ گیگابایت",
+      "status": "approved",
+      "note": "Owner fixes 2026-11-30: new «مقایسهٔ رم» tab (data and approach A approved 15:45). Draft until the owner approves the wording."
+    },
+    "ownerfix.1130.new.11": {
+      "from": null,
+      "to": "۳۲ گیگابایت",
+      "status": "approved",
+      "note": "Owner fixes 2026-11-30: new «مقایسهٔ رم» tab (data and approach A approved 15:45). Draft until the owner approves the wording."
+    },
+    "ownerfix.1130.new.12": {
+      "from": null,
+      "to": "بازی و گرافیک",
+      "status": "approved",
+      "note": "Owner fixes 2026-11-30: new «مقایسهٔ رم» tab (data and approach A approved 15:45). Draft until the owner approves the wording."
+    },
+    "ownerfix.1130.new.13": {
+      "from": null,
+      "to": "۶۴ گیگابایت",
+      "status": "approved",
+      "note": "Owner fixes 2026-11-30: new «مقایسهٔ رم» tab (data and approach A approved 15:45). Draft until the owner approves the wording."
+    },
+    "ownerfix.1130.new.14": {
+      "from": null,
+      "to": "کار حرفه‌ای",
+      "status": "approved",
+      "note": "Owner fixes 2026-11-30: new «مقایسهٔ رم» tab (data and approach A approved 15:45). Draft until the owner approves the wording."
+    },
+    "ownerfix.1130.new.15": {
+      "from": null,
+      "to": "برای وب‌گردی و کارهای سبک کافی است؛ کمترین مقدار مناسب برای ویندوز.",
+      "status": "approved",
+      "note": "Owner fixes 2026-11-30: new «مقایسهٔ رم» tab (data and approach A approved 15:45). Draft until the owner approves the wording."
+    },
+    "ownerfix.1130.new.16": {
+      "from": null,
+      "to": "نوع رم",
+      "status": "approved",
+      "note": "Owner fixes 2026-11-30: new «مقایسهٔ رم» tab (data and approach A approved 15:45). Draft until the owner approves the wording."
+    },
+    "ownerfix.1130.new.17": {
+      "from": null,
+      "to": "تا ۱۲٫۸ GB/s",
+      "status": "approved",
+      "note": "Owner fixes 2026-11-30: new «مقایسهٔ رم» tab (data and approach A approved 15:45). Draft until the owner approves the wording."
+    },
+    "ownerfix.1130.new.18": {
+      "from": null,
+      "to": "تا ۲۵٫۶ GB/s",
+      "status": "approved",
+      "note": "Owner fixes 2026-11-30: new «مقایسهٔ رم» tab (data and approach A approved 15:45). Draft until the owner approves the wording."
+    },
+    "ownerfix.1130.new.19": {
+      "from": null,
+      "to": "۳۸٫۴ تا ۵۱٫۲ GB/s",
+      "status": "approved",
+      "note": "Owner fixes 2026-11-30: new «مقایسهٔ رم» tab (data and approach A approved 15:45). Draft until the owner approves the wording."
+    },
+    "ownerfix.1130.new.20": {
+      "from": null,
+      "to": "حدود ۲ برابر DDR3",
+      "status": "approved",
+      "note": "Owner fixes 2026-11-30: new «مقایسهٔ رم» tab (data and approach A approved 15:45). Draft until the owner approves the wording."
+    },
+    "ownerfix.1130.new.21": {
+      "from": null,
+      "to": "DDR3 (مبنا)",
+      "status": "approved",
+      "note": "Owner fixes 2026-11-30: new «مقایسهٔ رم» tab (data and approach A approved 15:45). Draft until the owner approves the wording."
+    },
+    "ownerfix.1130.new.22": {
+      "from": null,
+      "to": "برای حس سرعت، مقدار رم از نوع آن مهم‌تر است؛ سیستمی با ۸ گیگابایت DDR4 با رفتن به ۱۶ گیگابایت بیشتر سریع‌تر می‌شود تا با رفتن به DDR5. نوع رم را مادربرد تعیین می‌کند و این نوع‌ها جای هم نصب نمی‌شوند.",
+      "status": "approved",
+      "note": "Owner fixes 2026-11-30: new «مقایسهٔ رم» tab (data and approach A approved 15:45). Draft until the owner approves the wording."
+    },
+    "audit1201.new.1": {
+      "from": null,
+      "to": "مثلاً: لپ‌تاپم کند شده و صدای فن زیاد است",
+      "status": "approved",
+      "note": "Audit 2026-12-01 V-01: hint text (placeholder) in the hero problem box. Draft until the owner approves the wording."
+    },
+    "hero.step.symptoms": {
+      "from": null,
+      "to": "بررسی نشانه‌ها",
+      "status": "approved",
+      "note": "Hero result card checklist (owner's pick, variant «چک‌لیست»): first step label. Owner approved the wording 2026-12-03 11:22."
+    },
+    "hero.p8.removed.2": {
+      "from": "۱",
+      "to": null,
+      "status": "approved",
+      "note": "Hero P8 2026-12-03: numbered badge «۱» (hero.causes.num) removed with the result-box redesign the owner picked (variant «چک‌لیست», 2026-12-03); removal approved 12:57."
+    },
+    "hero.p8.removed.3": {
+      "from": "۲",
+      "to": null,
+      "status": "approved",
+      "note": "Hero P8 2026-12-03: numbered badge «۲» (hero.self.num) removed with the result-box redesign the owner picked (variant «چک‌لیست», 2026-12-03); removal approved 12:57."
+    },
+    "s15.removed.1": {
+      "from": "اعتبار و کیف پول",
+      "to": null,
+      "status": "approved",
+      "note": "S-15 2026-12-04: hidden credit-wallet / local session-meter prototype deleted from the public site (owner-approved); text removed with its element or script."
+    },
+    "s15.removed.2": {
+      "from": "اعتبار",
+      "to": null,
+      "status": "approved",
+      "note": "S-15 2026-12-04: hidden credit-wallet / local session-meter prototype deleted from the public site (owner-approved); text removed with its element or script."
+    },
+    "s15.removed.3": {
+      "from": "بستن",
+      "to": null,
+      "status": "approved",
+      "note": "S-15 2026-12-04: hidden credit-wallet / local session-meter prototype deleted from the public site (owner-approved); text removed with its element or script."
+    },
+    "s15.removed.4": {
+      "from": "محاسبهٔ اعتبار محلی:",
+      "to": null,
+      "status": "approved",
+      "note": "S-15 2026-12-04: hidden credit-wallet / local session-meter prototype deleted from the public site (owner-approved); text removed with its element or script."
+    },
+    "s15.removed.5": {
+      "from": "اعتراض به مصرف این جلسه:",
+      "to": null,
+      "status": "approved",
+      "note": "S-15 2026-12-04: hidden credit-wallet / local session-meter prototype deleted from the public site (owner-approved); text removed with its element or script."
+    },
+    "s15.removed.6": {
+      "from": "در یک جمله بنویسید چه چیزی حل نشد…",
+      "to": null,
+      "status": "approved",
+      "note": "S-15 2026-12-04: hidden credit-wallet / local session-meter prototype deleted from the public site (owner-approved); text removed with its element or script."
+    },
+    "s15.removed.7": {
+      "from": "شرح اعتراض به مصرف جلسه",
+      "to": null,
+      "status": "approved",
+      "note": "S-15 2026-12-04: hidden credit-wallet / local session-meter prototype deleted from the public site (owner-approved); text removed with its element or script."
+    },
+    "s15.removed.8": {
+      "from": "ثبت اعتراض",
+      "to": null,
+      "status": "approved",
+      "note": "S-15 2026-12-04: hidden credit-wallet / local session-meter prototype deleted from the public site (owner-approved); text removed with its element or script."
+    },
+    "s15.removed.9": {
+      "from": "اعتبار محلی:",
+      "to": null,
+      "status": "approved",
+      "note": "S-15 2026-12-04: hidden credit-wallet / local session-meter prototype deleted from the public site (owner-approved); text removed with its element or script."
+    },
+    "s15.removed.10": {
+      "from": "۰",
+      "to": null,
+      "status": "approved",
+      "note": "S-15 2026-12-04: hidden credit-wallet / local session-meter prototype deleted from the public site (owner-approved); text removed with its element or script."
+    },
+    "s15.removed.11": {
+      "from": "هزینه و شرایط استفاده اعلام نشده است",
+      "to": null,
+      "status": "approved",
+      "note": "S-15 2026-12-04: hidden credit-wallet / local session-meter prototype deleted from the public site (owner-approved); text removed with its element or script."
+    },
+    "s15.removed.12": {
+      "from": "سقف محلی این شمارنده:",
+      "to": null,
+      "status": "approved",
+      "note": "S-15 2026-12-04: hidden credit-wallet / local session-meter prototype deleted from the public site (owner-approved); text removed with its element or script."
+    },
+    "s15.removed.13": {
+      "from": "این شمارنده در همین مرورگر اجرا می‌شود؛ اتصال واقعی یا پرداخت از آن انجام نمی‌شود.",
+      "to": null,
+      "status": "approved",
+      "note": "S-15 2026-12-04: hidden credit-wallet / local session-meter prototype deleted from the public site (owner-approved); text removed with its element or script."
+    },
+    "s15.removed.14": {
+      "from": "شروع شمارندهٔ محلی",
+      "to": null,
+      "status": "approved",
+      "note": "S-15 2026-12-04: hidden credit-wallet / local session-meter prototype deleted from the public site (owner-approved); text removed with its element or script."
+    },
+    "s15.removed.15": {
+      "from": "شمارندهٔ محلی",
+      "to": null,
+      "status": "approved",
+      "note": "S-15 2026-12-04: hidden credit-wallet / local session-meter prototype deleted from the public site (owner-approved); text removed with its element or script."
+    },
+    "s15.removed.16": {
+      "from": "۰۰:۰۰",
+      "to": null,
+      "status": "approved",
+      "note": "S-15 2026-12-04: hidden credit-wallet / local session-meter prototype deleted from the public site (owner-approved); text removed with its element or script."
+    },
+    "s15.removed.17": {
+      "from": "نمایش وضعیت محلی",
+      "to": null,
+      "status": "approved",
+      "note": "S-15 2026-12-04: hidden credit-wallet / local session-meter prototype deleted from the public site (owner-approved); text removed with its element or script."
+    },
+    "s15.removed.18": {
+      "from": "مهلت شمارندهٔ محلی آماده است",
+      "to": null,
+      "status": "approved",
+      "note": "S-15 2026-12-04: hidden credit-wallet / local session-meter prototype deleted from the public site (owner-approved); text removed with its element or script."
+    },
+    "s15.removed.19": {
+      "from": "اعتبار محلی: — دقیقه",
+      "to": null,
+      "status": "approved",
+      "note": "S-15 2026-12-04: hidden credit-wallet / local session-meter prototype deleted from the public site (owner-approved); text removed with its element or script."
+    },
+    "s15.removed.20": {
+      "from": "۰ / سقف ۱۲۰ اعتبار",
+      "to": null,
+      "status": "approved",
+      "note": "S-15 2026-12-04: hidden credit-wallet / local session-meter prototype deleted from the public site (owner-approved); text removed with its element or script."
+    },
+    "s15.removed.21": {
+      "from": "اعتبار محلی رو به پایان است",
+      "to": null,
+      "status": "approved",
+      "note": "S-15 2026-12-04: hidden credit-wallet / local session-meter prototype deleted from the public site (owner-approved); text removed with its element or script."
+    },
+    "s15.removed.22": {
+      "from": "تغییر اعتبار",
+      "to": null,
+      "status": "approved",
+      "note": "S-15 2026-12-04: hidden credit-wallet / local session-meter prototype deleted from the public site (owner-approved); text removed with its element or script."
+    },
+    "s15.removed.23": {
+      "from": "وقفهٔ محلی",
+      "to": null,
+      "status": "approved",
+      "note": "S-15 2026-12-04: hidden credit-wallet / local session-meter prototype deleted from the public site (owner-approved); text removed with its element or script."
+    },
+    "s15.removed.24": {
+      "from": "توقف موقت",
+      "to": null,
+      "status": "approved",
+      "note": "S-15 2026-12-04: hidden credit-wallet / local session-meter prototype deleted from the public site (owner-approved); text removed with its element or script."
+    },
+    "s15.removed.25": {
+      "from": "پایان جلسه",
+      "to": null,
+      "status": "approved",
+      "note": "S-15 2026-12-04: hidden credit-wallet / local session-meter prototype deleted from the public site (owner-approved); text removed with its element or script."
+    },
+    "s15.removed.26": {
+      "from": "میز کاربری",
+      "to": null,
+      "status": "approved",
+      "note": "S-15 2026-12-04: hidden credit-wallet / local session-meter prototype deleted from the public site (owner-approved); text removed with its element or script."
+    },
+    "s15.removed.27": {
+      "from": "اعتبار محلی",
+      "to": null,
+      "status": "approved",
+      "note": "S-15 2026-12-04: hidden credit-wallet / local session-meter prototype deleted from the public site (owner-approved); text removed with its element or script."
+    },
+    "s15.removed.28": {
+      "from": "— طبق منطق محلی همین صفحه، برای هر شماره یک سهمیهٔ آغازین در نظر گرفته شده و پس از آن واحدهای محلی محاسبه می‌شوند. این صفحه پرداخت یا خدمت بیرونی انجام نمی‌دهد.",
+      "to": null,
+      "status": "approved",
+      "note": "S-15 2026-12-04: hidden credit-wallet / local session-meter prototype deleted from the public site (owner-approved); text removed with its element or script."
+    },
+    "s15.removed.29": {
+      "from": "اعتبار فعلی",
+      "to": null,
+      "status": "approved",
+      "note": "S-15 2026-12-04: hidden credit-wallet / local session-meter prototype deleted from the public site (owner-approved); text removed with its element or script."
+    },
+    "s15.removed.30": {
+      "from": "مدت استفادهٔ این شماره",
+      "to": null,
+      "status": "approved",
+      "note": "S-15 2026-12-04: hidden credit-wallet / local session-meter prototype deleted from the public site (owner-approved); text removed with its element or script."
+    },
+    "s15.removed.31": {
+      "from": "اعلام نشده",
+      "to": null,
+      "status": "approved",
+      "note": "S-15 2026-12-04: hidden credit-wallet / local session-meter prototype deleted from the public site (owner-approved); text removed with its element or script."
+    },
+    "s15.removed.32": {
+      "from": "مهلت اعتبار:",
+      "to": null,
+      "status": "approved",
+      "note": "S-15 2026-12-04: hidden credit-wallet / local session-meter prototype deleted from the public site (owner-approved); text removed with its element or script."
+    },
+    "s15.removed.33": {
+      "from": "شماره‌های ذخیره‌شدهٔ محلی",
+      "to": null,
+      "status": "approved",
+      "note": "S-15 2026-12-04: hidden credit-wallet / local session-meter prototype deleted from the public site (owner-approved); text removed with its element or script."
+    },
+    "s15.removed.34": {
+      "from": "اطلاعات اعتبار در همین مرورگر ذخیره می‌شود. هزینه، شرایط استفاده و هرگونه تأیید شماره از طریق پیامک اعلام یا انجام نمی‌شود.",
+      "to": null,
+      "status": "approved",
+      "note": "S-15 2026-12-04: hidden credit-wallet / local session-meter prototype deleted from the public site (owner-approved); text removed with its element or script."
+    },
+    "s15.removed.35": {
+      "from": "شارژ اعتبار",
+      "to": null,
+      "status": "approved",
+      "note": "S-15 2026-12-04: hidden credit-wallet / local session-meter prototype deleted from the public site (owner-approved); text removed with its element or script."
+    },
+    "s15.removed.36": {
+      "from": "گردش اعتبار",
+      "to": null,
+      "status": "approved",
+      "note": "S-15 2026-12-04: hidden credit-wallet / local session-meter prototype deleted from the public site (owner-approved); text removed with its element or script."
+    },
+    "s15.removed.37": {
+      "from": "بازنشانی (نمایشی)",
+      "to": null,
+      "status": "approved",
+      "note": "S-15 2026-12-04: hidden credit-wallet / local session-meter prototype deleted from the public site (owner-approved); text removed with its element or script."
+    },
+    "s15.removed.38": {
+      "from": "واحد محلی",
+      "to": null,
+      "status": "approved",
+      "note": "S-15 2026-12-04: hidden credit-wallet / local session-meter prototype deleted from the public site (owner-approved); text removed with its element or script."
+    },
+    "s15.removed.39": {
+      "from": "اعتبار محلی: ${…} دقیقه؛ شرایط استفاده اعلام نشده.",
+      "to": null,
+      "status": "approved",
+      "note": "S-15 2026-12-04: hidden credit-wallet / local session-meter prototype deleted from the public site (owner-approved); text removed with its element or script."
+    },
+    "s15.removed.40": {
+      "from": "اعتبار محلی کافی نیست؛ شمارنده متوقف شد.",
+      "to": null,
+      "status": "approved",
+      "note": "S-15 2026-12-04: hidden credit-wallet / local session-meter prototype deleted from the public site (owner-approved); text removed with its element or script."
+    },
+    "s15.removed.41": {
+      "from": "شمارندهٔ محلی ادامه یافت.",
+      "to": null,
+      "status": "approved",
+      "note": "S-15 2026-12-04: hidden credit-wallet / local session-meter prototype deleted from the public site (owner-approved); text removed with its element or script."
+    },
+    "s15.removed.42": {
+      "from": "${…} دقیقهٔ محلی",
+      "to": null,
+      "status": "approved",
+      "note": "S-15 2026-12-04: hidden credit-wallet / local session-meter prototype deleted from the public site (owner-approved); text removed with its element or script."
+    },
+    "s15.removed.43": {
+      "from": "وقفهٔ محلی ثبت شد؛ اتصال راه دور برقرار نیست.",
+      "to": null,
+      "status": "approved",
+      "note": "S-15 2026-12-04: hidden credit-wallet / local session-meter prototype deleted from the public site (owner-approved); text removed with its element or script."
+    },
+    "s15.removed.44": {
+      "from": " · قطعی ${…} دقیقه (بدون محاسبه)",
+      "to": null,
+      "status": "approved",
+      "note": "S-15 2026-12-04: hidden credit-wallet / local session-meter prototype deleted from the public site (owner-approved); text removed with its element or script."
+    },
+    "s15.removed.45": {
+      "from": "توقف موقت",
+      "to": null,
+      "status": "approved",
+      "note": "S-15 2026-12-04: hidden credit-wallet / local session-meter prototype deleted from the public site (owner-approved); text removed with its element or script."
+    },
+    "s15.removed.46": {
+      "from": "مقدار محلی ۲",
+      "to": null,
+      "status": "approved",
+      "note": "S-15 2026-12-04: hidden credit-wallet / local session-meter prototype deleted from the public site (owner-approved); text removed with its element or script."
+    },
+    "s15.removed.47": {
+      "from": "اعتبار محلی این شماره باقی نمانده است.",
+      "to": null,
+      "status": "approved",
+      "note": "S-15 2026-12-04: hidden credit-wallet / local session-meter prototype deleted from the public site (owner-approved); text removed with its element or script."
+    },
+    "s15.removed.48": {
+      "from": "هزینه و شرایط استفاده اعلام نشده است",
+      "to": null,
+      "status": "approved",
+      "note": "S-15 2026-12-04: hidden credit-wallet / local session-meter prototype deleted from the public site (owner-approved); text removed with its element or script."
+    },
+    "s15.removed.49": {
+      "from": "وقفهٔ محلی ثبت شده است",
+      "to": null,
+      "status": "approved",
+      "note": "S-15 2026-12-04: hidden credit-wallet / local session-meter prototype deleted from the public site (owner-approved); text removed with its element or script."
+    },
+    "s15.removed.50": {
+      "from": "وقفهٔ محلی پایان یافت؛ شمارنده ادامه دارد.",
+      "to": null,
+      "status": "approved",
+      "note": "S-15 2026-12-04: hidden credit-wallet / local session-meter prototype deleted from the public site (owner-approved); text removed with its element or script."
+    },
+    "s15.removed.51": {
+      "from": "اعتبار محلی برای این شماره ثبت نشده است؛ هزینه و شرایط اعلام نشده.",
+      "to": null,
+      "status": "approved",
+      "note": "S-15 2026-12-04: hidden credit-wallet / local session-meter prototype deleted from the public site (owner-approved); text removed with its element or script."
+    },
+    "s15.removed.52": {
+      "from": "اعتبار محلی: ${…} دقیقه",
+      "to": null,
+      "status": "approved",
+      "note": "S-15 2026-12-04: hidden credit-wallet / local session-meter prototype deleted from the public site (owner-approved); text removed with its element or script."
+    },
+    "s15.removed.53": {
+      "from": "اعتراض این جلسه قبلاً ثبت شده است.",
+      "to": null,
+      "status": "approved",
+      "note": "S-15 2026-12-04: hidden credit-wallet / local session-meter prototype deleted from the public site (owner-approved); text removed with its element or script."
+    },
+    "s15.removed.54": {
+      "from": "<span class=\"text-brand-gray\">هنوز گردشی ثبت نشده است.</span>",
+      "to": null,
+      "status": "approved",
+      "note": "S-15 2026-12-04: hidden credit-wallet / local session-meter prototype deleted from the public site (owner-approved); text removed with its element or script."
+    },
+    "s15.removed.55": {
+      "from": "شرایط زمانی ثبت اعتراض اعلام نشده است.",
+      "to": null,
+      "status": "approved",
+      "note": "S-15 2026-12-04: hidden credit-wallet / local session-meter prototype deleted from the public site (owner-approved); text removed with its element or script."
+    },
+    "s15.removed.56": {
+      "from": "مقدار محلی اعتبار به‌روز شد: ${…}",
+      "to": null,
+      "status": "approved",
+      "note": "S-15 2026-12-04: hidden credit-wallet / local session-meter prototype deleted from the public site (owner-approved); text removed with its element or script."
+    },
+    "s15.removed.57": {
+      "from": "اعتبار محلی برای ${…}: ${…} دقیقه",
+      "to": null,
+      "status": "approved",
+      "note": "S-15 2026-12-04: hidden credit-wallet / local session-meter prototype deleted from the public site (owner-approved); text removed with its element or script."
+    },
+    "s15.removed.58": {
+      "from": " · سقف ${…}",
+      "to": null,
+      "status": "approved",
+      "note": "S-15 2026-12-04: hidden credit-wallet / local session-meter prototype deleted from the public site (owner-approved); text removed with its element or script."
+    },
+    "s15.removed.59": {
+      "from": "کیف پول نمایشی بازنشانی شد.",
+      "to": null,
+      "status": "approved",
+      "note": "S-15 2026-12-04: hidden credit-wallet / local session-meter prototype deleted from the public site (owner-approved); text removed with its element or script."
+    },
+    "s15.removed.60": {
+      "from": "مدت اعتبار و شرایط استفاده اعلام نشده است.",
+      "to": null,
+      "status": "approved",
+      "note": "S-15 2026-12-04: hidden credit-wallet / local session-meter prototype deleted from the public site (owner-approved); text removed with its element or script."
+    },
+    "s15.removed.61": {
+      "from": "انقضای اعتبار: ${…} اعتبار پس از ${…} ماه سوخت شد",
+      "to": null,
+      "status": "approved",
+      "note": "S-15 2026-12-04: hidden credit-wallet / local session-meter prototype deleted from the public site (owner-approved); text removed with its element or script."
+    },
+    "s15.removed.62": {
+      "from": "یادداشت محلی ذخیره شد؛ بررسی یا تغییر اعتبار بیرونی انجام نمی‌شود.",
+      "to": null,
+      "status": "approved",
+      "note": "S-15 2026-12-04: hidden credit-wallet / local session-meter prototype deleted from the public site (owner-approved); text removed with its element or script."
+    },
+    "s15.removed.63": {
+      "from": "درگاه پرداخت به این صفحه متصل نیست.",
+      "to": null,
+      "status": "approved",
+      "note": "S-15 2026-12-04: hidden credit-wallet / local session-meter prototype deleted from the public site (owner-approved); text removed with its element or script."
+    },
+    "s15.removed.64": {
+      "from": "محاسبهٔ محلی در حال اجراست",
+      "to": null,
+      "status": "approved",
+      "note": "S-15 2026-12-04: hidden credit-wallet / local session-meter prototype deleted from the public site (owner-approved); text removed with its element or script."
+    },
+    "s15.removed.65": {
+      "from": "شارژ پیشین",
+      "to": null,
+      "status": "approved",
+      "note": "S-15 2026-12-04: hidden credit-wallet / local session-meter prototype deleted from the public site (owner-approved); text removed with its element or script."
+    },
+    "s15.removed.66": {
+      "from": "اعتبار محلی رو به پایان است؛ هزینه و شرایط استفاده اعلام نشده است.",
+      "to": null,
+      "status": "approved",
+      "note": "S-15 2026-12-04: hidden credit-wallet / local session-meter prototype deleted from the public site (owner-approved); text removed with its element or script."
+    },
+    "s15.removed.67": {
+      "from": "\n          <button type=\"button\" data-onclick=\"topUpCredits('${…}')\" class=\"text-right p-3 rounded-2xl border border-black/[0.08] dark:border-white/[0.08] hover:border-brand-blue transition\">\n            <b class=\"block text-sm font-black text-brand-blue\">${…}</b>\n            <span class=\"block text-[10px] text-brand-gray\">${…} — ${…}</span>\n            <span class=\"block text-[10px] font-bold text-brand-dark dark:text-white mt-1\">${…}</span>\n            <span class=\"block text-[10px] text-brand-gray\">قیمت یا پرداختی از این صفحه انجام نمی‌شود</span>\n          </button>",
+      "to": null,
+      "status": "approved",
+      "note": "S-15 2026-12-04: hidden credit-wallet / local session-meter prototype deleted from the public site (owner-approved); text removed with its element or script."
+    },
+    "s15.removed.68": {
+      "from": "مقدار محلی ۱",
+      "to": null,
+      "status": "approved",
+      "note": "S-15 2026-12-04: hidden credit-wallet / local session-meter prototype deleted from the public site (owner-approved); text removed with its element or script."
+    },
+    "s15.removed.69": {
+      "from": "اعلام نشده",
+      "to": null,
+      "status": "approved",
+      "note": "S-15 2026-12-04: hidden credit-wallet / local session-meter prototype deleted from the public site (owner-approved); text removed with its element or script."
+    },
+    "s15.removed.70": {
+      "from": "ثبت یادداشت محلی",
+      "to": null,
+      "status": "approved",
+      "note": "S-15 2026-12-04: hidden credit-wallet / local session-meter prototype deleted from the public site (owner-approved); text removed with its element or script."
+    },
+    "s15.removed.71": {
+      "from": "${…} · شمارندهٔ محلی: ${…} دقیقه · ${…} واحد محلی",
+      "to": null,
+      "status": "approved",
+      "note": "S-15 2026-12-04: hidden credit-wallet / local session-meter prototype deleted from the public site (owner-approved); text removed with its element or script."
+    },
+    "s15.removed.72": {
+      "from": "بدون کد",
+      "to": null,
+      "status": "approved",
+      "note": "S-15 2026-12-04: hidden credit-wallet / local session-meter prototype deleted from the public site (owner-approved); text removed with its element or script."
+    },
+    "s15.removed.73": {
+      "from": "اعتبار محلی رو به پایان است",
+      "to": null,
+      "status": "approved",
+      "note": "S-15 2026-12-04: hidden credit-wallet / local session-meter prototype deleted from the public site (owner-approved); text removed with its element or script."
+    },
+    "s15.removed.74": {
+      "from": "مقادیر این بخش فقط در همین مرورگر ذخیره می‌شوند؛ درگاه پرداخت یا خدمت پشتیبانی متصل نیست.",
+      "to": null,
+      "status": "approved",
+      "note": "S-15 2026-12-04: hidden credit-wallet / local session-meter prototype deleted from the public site (owner-approved); text removed with its element or script."
+    },
+    "s15.removed.75": {
+      "from": "لطفاً در یک جمله بنویسید چه چیزی حل نشد.",
+      "to": null,
+      "status": "approved",
+      "note": "S-15 2026-12-04: hidden credit-wallet / local session-meter prototype deleted from the public site (owner-approved); text removed with its element or script."
+    },
+    "s15.removed.76": {
+      "from": "شمارندهٔ محلی آغاز شد؛ اتصال واقعی یا پرداخت انجام نمی‌شود.",
+      "to": null,
+      "status": "approved",
+      "note": "S-15 2026-12-04: hidden credit-wallet / local session-meter prototype deleted from the public site (owner-approved); text removed with its element or script."
+    },
+    "s15.removed.77": {
+      "from": "شمارندهٔ محلی آماده است",
+      "to": null,
+      "status": "approved",
+      "note": "S-15 2026-12-04: hidden credit-wallet / local session-meter prototype deleted from the public site (owner-approved); text removed with its element or script."
+    },
+    "s15.removed.78": {
+      "from": "مقدار محلی باقی نمانده است",
+      "to": null,
+      "status": "approved",
+      "note": "S-15 2026-12-04: hidden credit-wallet / local session-meter prototype deleted from the public site (owner-approved); text removed with its element or script."
+    },
+    "s15.removed.79": {
+      "from": "سقف شمارندهٔ محلی تکمیل شد.",
+      "to": null,
+      "status": "approved",
+      "note": "S-15 2026-12-04: hidden credit-wallet / local session-meter prototype deleted from the public site (owner-approved); text removed with its element or script."
+    },
+    "s15.removed.80": {
+      "from": "شمارنده متوقف است",
+      "to": null,
+      "status": "approved",
+      "note": "S-15 2026-12-04: hidden credit-wallet / local session-meter prototype deleted from the public site (owner-approved); text removed with its element or script."
+    },
+    "s15.removed.81": {
+      "from": "وقفهٔ محلی",
+      "to": null,
+      "status": "approved",
+      "note": "S-15 2026-12-04: hidden credit-wallet / local session-meter prototype deleted from the public site (owner-approved); text removed with its element or script."
+    },
+    "s15.removed.82": {
+      "from": "مقدار محلی ۳",
+      "to": null,
+      "status": "approved",
+      "note": "S-15 2026-12-04: hidden credit-wallet / local session-meter prototype deleted from the public site (owner-approved); text removed with its element or script."
+    },
+    "s15.removed.83": {
+      "from": "بدون شماره",
+      "to": null,
+      "status": "approved",
+      "note": "S-15 2026-12-04: hidden credit-wallet / local session-meter prototype deleted from the public site (owner-approved); text removed with its element or script."
+    },
+    "s15.removed.84": {
+      "from": "شرایط و روش بررسی اعتراض اعلام نشده است.",
+      "to": null,
+      "status": "approved",
+      "note": "S-15 2026-12-04: hidden credit-wallet / local session-meter prototype deleted from the public site (owner-approved); text removed with its element or script."
+    },
+    "s15.removed.85": {
+      "from": "یادداشت محلی ذخیره شده است؛ بررسی بیرونی متصل نیست.",
+      "to": null,
+      "status": "approved",
+      "note": "S-15 2026-12-04: hidden credit-wallet / local session-meter prototype deleted from the public site (owner-approved); text removed with its element or script."
+    },
+    "s15.removed.86": {
+      "from": "<span class=\"text-brand-gray\">اعتبار فقط در همین مرورگر ذخیره می‌شود؛ هزینه و شرایط استفاده اعلام نشده است.</span>",
+      "to": null,
+      "status": "approved",
+      "note": "S-15 2026-12-04: hidden credit-wallet / local session-meter prototype deleted from the public site (owner-approved); text removed with its element or script."
+    },
+    "s15.removed.87": {
+      "from": "ادامهٔ جلسه",
+      "to": null,
+      "status": "approved",
+      "note": "S-15 2026-12-04: hidden credit-wallet / local session-meter prototype deleted from the public site (owner-approved); text removed with its element or script."
+    },
+    "s15.removed.88": {
+      "from": "جلسهٔ ${…} (${…}): ${…} دقیقه محاسبه — ${…} دقیقه از سهمیهٔ محلی${…}${…}",
+      "to": null,
+      "status": "approved",
+      "note": "S-15 2026-12-04: hidden credit-wallet / local session-meter prototype deleted from the public site (owner-approved); text removed with its element or script."
+    },
+    "s15.removed.89": {
+      "from": "شمارندهٔ محلی متوقف شد.",
+      "to": null,
+      "status": "approved",
+      "note": "S-15 2026-12-04: hidden credit-wallet / local session-meter prototype deleted from the public site (owner-approved); text removed with its element or script."
+    },
+    "s15.removed.90": {
+      "from": "سهمیهٔ محلی اولیه برای شمارهٔ ${…} ثبت شد",
+      "to": null,
+      "status": "approved",
+      "note": "S-15 2026-12-04: hidden credit-wallet / local session-meter prototype deleted from the public site (owner-approved); text removed with its element or script."
+    },
+    "s15.removed.91": {
+      "from": "میزان اعتبار و شرایط خدمات دوره‌ای اعلام نشده است.",
+      "to": null,
+      "status": "approved",
+      "note": "S-15 2026-12-04: hidden credit-wallet / local session-meter prototype deleted from the public site (owner-approved); text removed with its element or script."
+    },
+    "s15.removed.92": {
+      "from": "${…} / سقف ${…} واحد محلی",
+      "to": null,
+      "status": "approved",
+      "note": "S-15 2026-12-04: hidden credit-wallet / local session-meter prototype deleted from the public site (owner-approved); text removed with its element or script."
+    },
+    "s15.removed.93": {
+      "from": "تغییر محلی اعتبار · ${…}",
+      "to": null,
+      "status": "approved",
+      "note": "S-15 2026-12-04: hidden credit-wallet / local session-meter prototype deleted from the public site (owner-approved); text removed with its element or script."
+    },
+    "s15.removed.94": {
+      "from": "یادداشت محلی برای جلسهٔ ${…}؛ شرایط بررسی اعلام نشده است.",
+      "to": null,
+      "status": "approved",
+      "note": "S-15 2026-12-04: hidden credit-wallet / local session-meter prototype deleted from the public site (owner-approved); text removed with its element or script."
+    },
+    "s15.removed.95": {
+      "from": "برای این کد جلسهٔ محاسبه‌شده‌ای ثبت نشده است.",
+      "to": null,
+      "status": "approved",
+      "note": "S-15 2026-12-04: hidden credit-wallet / local session-meter prototype deleted from the public site (owner-approved); text removed with its element or script."
+    },
+    "s15.removed.96": {
+      "from": "شمارندهٔ محلی فعال است — ${…} دقیقه اعتبار محلی",
+      "to": null,
+      "status": "approved",
+      "note": "S-15 2026-12-04: hidden credit-wallet / local session-meter prototype deleted from the public site (owner-approved); text removed with its element or script."
+    },
+    "s15.removed.97": {
+      "from": "اتصال برگشت",
+      "to": null,
+      "status": "approved",
+      "note": "S-15 2026-12-04: hidden credit-wallet / local session-meter prototype deleted from the public site (owner-approved); text removed with its element or script."
+    }
+  }
+}

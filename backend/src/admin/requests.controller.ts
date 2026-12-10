@@ -1,40 +1,80 @@
 import { BadRequestException, Body, Controller, Get, HttpCode, Param, ParseUUIDPipe, Post, Query, Req } from "@nestjs/common";
 import type { Request } from "express";
 import type { RequestStatus, RequestType } from "../generated/prisma/enums.js";
+import { normalizeUsername } from "../auth/username.js";
 import { AdminOnly } from "../auth/admin-only.decorator.js";
 import { config } from "../config.js";
 import { prisma } from "../prisma.js";
+import { TOPICS } from "../requests/topics.js";
 import { adminAssign, adminUnassign, move } from "../requests/moves.js";
+import { Prisma } from "../generated/prisma/client.js";
+import { searchPage } from "../search/engine.js";
+import { orderedByIds, runSearch } from "../search/run.js";
 
 type AdminReq = Request & { session: { user: { id: string } } };
 const STATUSES: RequestStatus[] = ["new", "assigned", "in_progress", "waiting_customer", "escalated", "appointment_scheduled", "resolved", "cancelled"];
+
+const ROW_SELECT = { id: true, code: true, type: true, status: true, category: true, customerName: true, assigneeId: true,
+  createdAt: true, updatedAt: true, isSample: true } as const;
+
+/** The list row shared by GET and the search: assignee name and the unclaimed alert are added to the selected columns. */
+async function withAssignees<R extends { assigneeId: string | null; status: string; createdAt: Date }>(rows: R[]) {
+  const people = await prisma.user.findMany({ where: { id: { in: rows.flatMap((r) => (r.assigneeId ? [r.assigneeId] : [])) } }, select: { id: true, name: true } });
+  const alertBefore = Date.now() - config.unclaimedAlertMinutes * 60_000;
+  return rows.map((r) => ({ ...r, assignee: people.find((p) => p.id === r.assigneeId) ?? null,
+    unclaimedAlert: r.status === "new" && r.createdAt.getTime() < alertBefore }));
+}
 
 @Controller("admin")
 @AdminOnly()
 export class AdminRequestsController {
   @Get("requests")
-  async list(@Query("status") status?: string, @Query("type") type?: string) {
+  async list(@Query("status") status?: string, @Query("type") type?: string, @Query("customerUsername") customerUsername?: string, @Query("topic") topic?: string) {
     if (status && !STATUSES.includes(status as RequestStatus)) throw new BadRequestException("UNKNOWN_STATUS");
     if (type && type !== "remote" && type !== "onsite") throw new BadRequestException("UNKNOWN_TYPE");
+    if (topic && !TOPICS.includes(topic)) throw new BadRequestException("UNKNOWN_TOPIC");
     const rows = await prisma.serviceRequest.findMany({
-      where: { ...(status ? { status: status as RequestStatus } : {}), ...(type ? { type: type as RequestType } : {}) },
+      where: { ...(status ? { status: status as RequestStatus } : {}), ...(type ? { type: type as RequestType } : {}),
+        ...(topic ? { category: { contains: topic } } : {}), // in-person bookings join several services into one category
+        // Usernames are stored normalized; an unknown one matches nothing.
+        ...(customerUsername ? { customer: { is: { username: normalizeUsername(String(customerUsername)) } } } : {}) },
       orderBy: { createdAt: "desc" }, take: 200,
-      select: { id: true, code: true, type: true, status: true, category: true, customerName: true, assigneeId: true,
-        createdAt: true, updatedAt: true, isSample: true },
+      select: ROW_SELECT,
     });
-    const people = await prisma.user.findMany({ where: { id: { in: rows.flatMap((r) => (r.assigneeId ? [r.assigneeId] : [])) } }, select: { id: true, name: true } });
-    const alertBefore = Date.now() - config.unclaimedAlertMinutes * 60_000;
-    return rows.map((r) => ({ ...r, assignee: people.find((p) => p.id === r.assigneeId) ?? null,
-      unclaimedAlert: r.status === "new" && r.createdAt.getTime() < alertBefore }));
+    return withAssignees(rows);
   }
 
-  /** Approved technicians for the assign menu, with whether they are free (one active request each). */
+  /** S-1 (spec Part S): the query travels in the body, never in the URL, and is never logged, audited or recorded. */
+  @Post("requests/search")
+  @HttpCode(200)
+  search(@Body() body: unknown) {
+    return runSearch("requests", body, async ({ b, words, cursor }) => {
+      const { status, type, topic } = b;
+      const where = [status ? Prisma.sql`r.status = ${status}::"RequestStatus"` : null, type ? Prisma.sql`r.type = ${type}::"RequestType"` : null,
+        topic ? Prisma.sql`position(${topic}::text in r.category) > 0` : null]
+        .filter((x): x is Prisma.Sql => x !== null);
+      const page = await searchPage(
+        { from: Prisma.sql`service_request r`, text: Prisma.sql`r."searchText"`, createdAt: Prisma.sql`r."createdAt"`, id: Prisma.sql`r.id`, where },
+        words, cursor, (b.limit ?? 50) as number, { status: status ? String(status) : undefined, type: type ? String(type) : undefined, topic: topic ? String(topic) : undefined });
+      const rows = await prisma.serviceRequest.findMany({ where: { id: { in: page.ids } }, select: ROW_SELECT });
+      const items = await withAssignees(orderedByIds(page.ids, rows));
+      return { mode: page.mode, results: items.length, response: { items, nextCursor: page.nextCursor, total: page.total, mode: page.mode } };
+    }, { validate: ({ status, type, topic }) => {
+      if (topic != null && topic !== "" && (typeof topic !== "string" || !TOPICS.includes(topic))) throw new BadRequestException("UNKNOWN_TOPIC");
+      if (status && !STATUSES.includes(status as RequestStatus)) throw new BadRequestException("UNKNOWN_STATUS");
+      if (type && type !== "remote" && type !== "onsite") throw new BadRequestException("UNKNOWN_TYPE");
+    } });
+  }
+
+  /** Approved technicians and admins with two-step (always senior) for the assign menu, with whether they are free (one active request each). */
   @Get("technicians")
   async technicians() {
     const approved = await prisma.technicianApplication.findMany({ where: { status: "approved" }, select: { userId: true } });
-    const users = await prisma.user.findMany({ where: { id: { in: approved.map((a) => a.userId) } }, select: { id: true, name: true, isSenior: true } });
+    const users = await prisma.user.findMany({ select: { id: true, name: true, isSenior: true, role: true },
+      where: { AND: [{ OR: [{ banned: false }, { banned: null }] },
+        { OR: [{ id: { in: approved.map((a) => a.userId) } }, { role: "admin", twoFactorEnabled: true }] }] } });
     const busy = await prisma.serviceRequest.findMany({ where: { status: { in: ["assigned", "in_progress", "waiting_customer"] } }, select: { assigneeId: true } });
-    return users.map((u) => ({ ...u, busy: busy.some((b) => b.assigneeId === u.id) }));
+    return users.map(({ role, ...u }) => ({ ...u, isSenior: role === "admin" ? true : u.isSenior, busy: busy.some((b) => b.assigneeId === u.id) }));
   }
 
   @Post("requests/:id/assign")

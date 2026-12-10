@@ -23,7 +23,8 @@ class _Stub(BaseHTTPRequestHandler):
         self.rfile.read(n)
         _Stub.calls.append((self.command, self.path))
         body = json.dumps({"cookie": self.headers.get("Cookie"),
-                           "origin": self.headers.get("Origin")}).encode()
+                           "origin": self.headers.get("Origin"),
+                           "hc": self.headers.get("x-human-check")}).encode()
         self.send_response(200)
         self.send_header("Content-Type", "application/json")
         self.send_header("Content-Length", str(len(body)))
@@ -67,9 +68,15 @@ class PreviewServerAuthTest(unittest.TestCase):
                 with self._call(method, path, {"Cookie": "sid=xyz", "Origin": "http://127.0.0.1:8899"},
                                 b"{}" if method == "POST" else None) as res:
                     seen = json.loads(res.read())
-                    self.assertEqual(seen, {"cookie": "sid=xyz", "origin": "http://127.0.0.1:8899"})
+                    self.assertEqual(seen, {"cookie": "sid=xyz", "origin": "http://127.0.0.1:8899", "hc": None})
                     self.assertEqual(res.headers.get_all("Set-Cookie"),
                                      ["a=1; Path=/; HttpOnly", "b=2; Path=/; HttpOnly"])
+
+    def test_human_check_route_and_header_forwarded(self):
+        with self._call("GET", "/api/human-check") as res:
+            self.assertEqual(res.status, 200)
+        with self._call("POST", "/api/auth/phone-number/send-otp", {"x-human-check": "tok.123"}, b"{}") as res:
+            self.assertEqual(json.loads(res.read())["hc"], "tok.123")
 
     def test_unknown_route_404(self):
         with self.assertRaises(urllib.error.HTTPError) as cm:

@@ -3,6 +3,7 @@ import { Session, type UserSession } from "@thallesp/nestjs-better-auth";
 import type { Request } from "express";
 import { writeAudit } from "../audit/audit.js";
 import { prisma } from "../prisma.js";
+import { cancelOpenRequestsOf, erasePersonalData } from "../retention/retention.js";
 import { CONTACT_METHODS, latinDigits, OPEN, TOOLS } from "../requests/rules.js";
 import { CustomerGuard } from "./customer.guard.js";
 
@@ -41,6 +42,9 @@ async function myRequest(userId: string, code: string) {
   return r;
 }
 
+/** Customer notes allowed on one request (audit C-02). */
+const MAX_NOTES = 50;
+
 async function profile(userId: string) {
   const [u, p, devices] = await Promise.all([
     prisma.user.findUniqueOrThrow({ where: { id: userId }, select: { name: true, phoneNumber: true } }),
@@ -75,11 +79,15 @@ export class CustomerController {
   @Delete("me")
   @HttpCode(204)
   async remove(@Session() s: UserSession, @Req() req: Request) {
-    // profile, devices, sessions cascade; requests keep their data with customerId null
-    await prisma.$transaction([
-      prisma.user.delete({ where: { id: s.user.id } }),
-      prisma.auditLog.create({ data: { action: "customer.deleted", actorId: s.user.id, target: s.user.id, details: { by: "customer" }, ip: req.ip ?? null } }),
-    ]);
+    // profile, devices, sessions cascade; open requests are cancelled first; requests keep code/type/status/dates with customerId null
+    await prisma.$transaction(async (tx) => {
+      const now = new Date();
+      await cancelOpenRequestsOf(tx, s.user.id, "customer", now);
+      // their name, phone and address leave every request at once, not after 12 months (audit F-13)
+      for (const { id } of await tx.serviceRequest.findMany({ where: { customerId: s.user.id, personalDataErasedAt: null }, select: { id: true } })) await erasePersonalData(tx, id, now, "customer");
+      await tx.user.delete({ where: { id: s.user.id } });
+      await tx.auditLog.create({ data: { action: "customer.deleted", actorId: s.user.id, target: s.user.id, details: { by: "customer" }, ip: req.ip ?? null } });
+    });
   }
 
   @Post("devices")
@@ -138,6 +146,7 @@ export class CustomerController {
     const note = str(b, "body", 1, 1000, true)!;
     const r = await myRequest(s.user.id, code);
     if (!OPEN.includes(r.status)) throw new ConflictException("REQUEST_CLOSED");
+    if (await prisma.requestEvent.count({ where: { requestId: r.id, byCustomer: true } }) >= MAX_NOTES) throw new ConflictException("TOO_MANY_NOTES");
     await prisma.requestEvent.create({ data: { requestId: r.id, fromStatus: r.status, toStatus: r.status, byCustomer: true, actorId: s.user.id, note } });
     await writeAudit({ action: "customer.note_added", actorId: s.user.id, target: r.id, ip: req.ip ?? null });
     return {};

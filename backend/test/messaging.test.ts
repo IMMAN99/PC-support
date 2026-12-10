@@ -70,7 +70,7 @@ describe("email", () => {
 });
 
 describe("launch checks for messaging", () => {
-  const launch = { ...config, isDev: false, baseUrl: "https://p.example", trustProxy: "loopback", trustedOrigins: ["https://p.example"],
+  const launch = { ...config, isDev: false, authRateLimit: true, baseUrl: "https://p.example", trustProxy: "loopback", trustedOrigins: ["https://p.example"],
     portalUrl: "https://p.example/portal", smtpUrl: "smtps://u:p@mail.example:465", smtpFrom: "no-reply@p.example" };
   it("a real provider needs its key and template; email needs a sender", () => {
     const p = productionProblems({ ...launch, sms: { provider: "smsir", apiKey: "", template: "", param: "Code", base: "" }, smtpFrom: "" });

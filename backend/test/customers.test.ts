@@ -145,6 +145,12 @@ describe("customer panel API", () => {
     assert.equal((await post(c, `/api/customer/requests/${r.code}/notes`, { body: "x".repeat(1001) })).status, 400);
     const ok = await post(c, `/api/customer/requests/${r.code}/notes`, { body: "الان در دسترسم" });
     assert.equal(ok.status, 201, JSON.stringify(ok.body));
+    // At most 50 customer notes per request (audit C-02).
+    await prisma.requestEvent.createMany({ data: Array.from({ length: 49 }, () => ({ requestId: r.id, fromStatus: "assigned" as const, toStatus: "assigned" as const, byCustomer: true, actorId: c.userId, note: "n" })) });
+    const full = await post(c, `/api/customer/requests/${r.code}/notes`, { body: "یکی دیگر" });
+    assert.equal(full.status, 409);
+    assert.equal(full.body.message, "TOO_MANY_NOTES");
+    await prisma.requestEvent.deleteMany({ where: { requestId: r.id, note: "n" } });
 
     const det = await tech.get(`/api/requests/${r.id}`);
     assert.equal(det.status, 200);
@@ -213,6 +219,15 @@ describe("customer panel API", () => {
     assert.equal(det.body.customerDevices[0].remoteId, "123 456 789");
   });
 
+  it("admin detail shows the customer's username; the technician's does not", async () => {
+    const c = await customerAgent(app);
+    assert.equal((await post(c, "/api/auth/update-user", { username: "Cust_Name" })).status, 200);
+    const r = await createRequest(app, {}, c);
+    assert.equal((await admin.get(`/api/requests/${r.id}`)).body.customerUsername, "Cust_Name");
+    await assign(r.id);
+    assert.equal((await tech.get(`/api/requests/${r.id}`)).body.customerUsername, undefined);
+  });
+
   it("delete account: sessions, profile and devices go; requests stay unlinked", async () => {
     const c = await customerAgent(app);
     await post(c, "/api/customer/devices", device);
@@ -226,7 +241,7 @@ describe("customer panel API", () => {
     assert.equal(await prisma.customerDevice.count({ where: { userId: c.userId } }), 0);
     const kept = await prisma.serviceRequest.findUniqueOrThrow({ where: { id: r.id } });
     assert.equal(kept.customerId, null);
-    assert.equal(kept.customerPhone, c.phone);
+    assert.equal(kept.customerPhone, null); // erased at deletion (audit F-13)
     assert.ok(await prisma.auditLog.findFirst({ where: { action: "customer.deleted", target: c.userId } }));
   });
 

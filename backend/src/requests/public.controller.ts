@@ -1,11 +1,13 @@
-import { BadRequestException, Body, Controller, ForbiddenException, HttpCode, NotFoundException, Post, Req, UnauthorizedException, UseGuards } from "@nestjs/common";
-import { Throttle, ThrottlerGuard } from "@nestjs/throttler";
+import { BadRequestException, Body, Controller, ForbiddenException, HttpCode, HttpException, HttpStatus, NotFoundException, Post, Req, UnauthorizedException, UseGuards } from "@nestjs/common";
+import { Throttle } from "@nestjs/throttler";
 import { AllowAnonymous, OptionalAuth, Session, type UserSession } from "@thallesp/nestjs-better-auth";
 import type { Request } from "express";
 import { Prisma } from "../generated/prisma/client.js";
 import { writeAudit } from "../audit/audit.js";
+import { config } from "../config.js";
 import { prisma } from "../prisma.js";
-import { CONTACT_METHODS, latinDigits, newCode, TOOLS } from "./rules.js";
+import { RequireHumanCheckGuard } from "../human-check/require-human-check.guard.js";
+import { CONTACT_METHODS, latinDigits, newCode, OPEN, TOOLS } from "./rules.js";
 
 type Body = Record<string, unknown>;
 const str = (b: Body, k: string, min: number, max: number, required = true): string | null => {
@@ -16,10 +18,10 @@ const str = (b: Body, k: string, min: number, max: number, required = true): str
 };
 
 @Controller("requests")
-@UseGuards(ThrottlerGuard)
 export class PublicRequestsController {
   /** Customer request from the public site (wired in S5). Queued even when nobody is online (A-10). Needs a customer signed in by SMS code. */
   @Post()
+  @UseGuards(RequireHumanCheckGuard)
   @OptionalAuth()
   @HttpCode(201)
   @Throttle({ default: { limit: 5, ttl: 60_000 } })
@@ -32,6 +34,9 @@ export class PublicRequestsController {
     const again = () => clientKey ? prisma.serviceRequest.findUnique({ where: { customerId_clientKey: { customerId: u.id, clientKey } } }) : null;
     const earlier = await again();
     if (earlier) return { code: earlier.code };   // the same form fill sent again (slow answer, retry): same request
+    // SEC-04. shortcut: count-then-create can exceed a cap by a little under parallel submits (bounded by the 5/min throttle); use a DB-side guard if abused.
+    if (await prisma.serviceRequest.count({ where: { customerId: u.id, status: { in: OPEN } } }) >= config.customerOpenRequestsMax) throw new HttpException("OPEN_REQUEST_LIMIT", HttpStatus.TOO_MANY_REQUESTS);
+    if (await prisma.serviceRequest.count({ where: { customerId: u.id, createdAt: { gte: new Date(Date.now() - 86_400_000) } } }) >= config.customerRequestsPerDay) throw new HttpException("DAILY_REQUEST_LIMIT", HttpStatus.TOO_MANY_REQUESTS);
     const type = b.type;
     if (type !== "remote" && type !== "onsite") throw new BadRequestException("INVALID_TYPE");
     const name = str(b, "name", 2, 100)!;
@@ -82,6 +87,7 @@ export class PublicRequestsController {
 
   /** A-24: code + last 4 mobile digits. Wrong code and wrong digits give the same answer. */
   @Post("track")
+  @UseGuards(RequireHumanCheckGuard)
   @AllowAnonymous()
   @HttpCode(200)
   @Throttle({ default: { limit: 10, ttl: 60_000 } })

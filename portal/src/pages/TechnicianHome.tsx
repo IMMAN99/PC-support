@@ -1,8 +1,11 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link, Navigate, useNavigate } from "react-router";
-import { api, ApiError, faDate } from "../api";
-import { APPOINTMENT, REQUEST_STATUS, REQUEST_TOOL, REQUEST_TYPE, SAMPLE_LABEL } from "../fa";
-import { ErrorNote, useAction } from "../components/ui";
+import { ageTier, api, ApiError, faAge, faDate, faTime } from "../api";
+import { APPOINTMENT, REQUEST_TOOL, REQUEST_TYPE, SAMPLE_LABEL } from "../fa";
+import { EmptyState, ErrorCard, ErrorNote, Skeleton, StatusBadge, useAction } from "../components/ui";
+import { Highlight } from "../search/Highlight";
+import { useLocalSearch } from "../search/useLocalSearch";
+import { useExpiredSession } from "../search/useExpiredSession";
 
 interface Summary { id: string; code: string; type: string; category: string; os: string | null; tool: string | null; description: string;
   createdAt: string; isSample: boolean; escalationNote: string | null }
@@ -10,77 +13,126 @@ interface Queue { isSenior: boolean; waiting: Summary[]; escalated: Summary[]; m
   appointments: { id: string; code: string; appointmentKind: string; appointmentAt: string }[] }
 
 /** A-06/A-22: available/away switch; while available, a heartbeat every 30 s keeps the site badge counting this technician. */
-function Availability() {
+export function Availability({ compact = false }: { compact?: boolean }) {
   const [available, setAvailable] = useState<boolean | null>(null);
+  const [leaveUntil, setLeaveUntil] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);
+  const loadMe = useCallback(() => api<{ available: boolean; onLeaveUntil?: string | null }>("/api/presence/me")
+    .then((r) => { setAvailable(r.available); setLeaveUntil(r.onLeaveUntil ?? null); }).catch(() => setFailed(true)), []);
   const send = useCallback((value: boolean) => api<{ available: boolean }>("/api/presence/heartbeat", { method: "POST", json: { available: value } })
-    .then((r) => { setAvailable(r.available); setFailed(false); }).catch(() => setFailed(true)), []);
-  useEffect(() => { void api<{ available: boolean }>("/api/presence/me").then((r) => setAvailable(r.available)).catch(() => setFailed(true)); }, []);
+    .then((r) => { setAvailable(r.available); setFailed(false); window.dispatchEvent(new Event("presence-change")); })
+    .catch((e) => { if (e instanceof ApiError && e.code === "ON_LEAVE") { setFailed(false); void loadMe(); } else setFailed(true); }), [loadMe]);
+  useEffect(() => { void loadMe(); }, [loadMe]);
   useEffect(() => {
     if (!available) return;
     const t = setInterval(() => void send(true), 30_000);
     return () => clearInterval(t);
   }, [available, send]);
+  // The leave ends on its own: re-read presence a second after it does, so the switch comes back without a reload.
+  useEffect(() => {
+    if (!leaveUntil) return;
+    const t = setTimeout(() => void loadMe(), Math.max(0, new Date(leaveUntil).getTime() - Date.now()) + 1000);
+    return () => clearTimeout(t);
+  }, [leaveUntil, loadMe]);
   if (available === null && !failed) return null;
+  if (compact) return (
+    <span aria-live="polite">
+      <button type="button" role="switch" className="switch" aria-checked={!!available} disabled={!!leaveUntil} onClick={() => void send(!available)}><span className="sw-label">در دسترس هستم</span></button>
+      <span className="sr-only">{leaveUntil ? "در مرخصی هستی." : failed ? "ارتباط با سرور برقرار نشد." : available ? "روی سایت آنلاین شمرده می‌شوی." : "روی سایت شمرده نمی‌شوی."}</span>
+    </span>
+  );
   return (
     <section className="switch-card" data-on={!!available} aria-live="polite">
       <div>
-        <p>{available ? "در دسترس هستی؛ روی سایت جزو کارشناس‌های آنلاین شمرده می‌شوی." : "در دسترس نیستی؛ روی سایت شمرده نمی‌شوی."}</p>
+        <p>{leaveUntil ? `تا ${faTime(leaveUntil)} در مرخصی هستی؛ روی سایت شمرده نمی‌شوی.`
+          : available ? "در دسترس هستی؛ روی سایت جزو کارشناس‌های آنلاین شمرده می‌شوی." : "در دسترس نیستی؛ روی سایت شمرده نمی‌شوی."}</p>
         {failed && <p className="small">ارتباط با سرور برقرار نشد؛ وضعیتت ممکن است به‌روز نباشد.</p>}
         {available && <p className="small">تا وقتی این صفحه باز است وضعیتت هر ۳۰ ثانیه تأیید می‌شود. اگر صفحه بسته شود، بعد از ۲ دقیقه دیگر آنلاین شمرده نمی‌شوی.</p>}
       </div>
-      <button type="button" role="switch" className="switch" aria-checked={!!available} onClick={() => void send(!available)}>در دسترس هستم</button>
+      <button type="button" role="switch" className="switch" aria-checked={!!available} disabled={!!leaveUntil} onClick={() => void send(!available)}>در دسترس هستم</button>
     </section>
   );
 }
 
 const minutes = (iso: string) => Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 60000));
 
-export function TechnicianHome() {
+export const TechnicianHome = () => <QueueBoard base="/technician" />;
+
+/** The queue body, shared by the technician home and the admin «کار فنی» page; `base` picks where request links go. */
+export function QueueBoard({ base }: { base: "/technician" | "/admin/work" }) {
+  const reqBase = base === "/technician" ? "/technician/requests" : "/admin/requests";
+  const title = base === "/technician" ? "صف درخواست‌ها" : "کار فنی";
   const navigate = useNavigate();
   const [q, setQ] = useState<Queue | null>(null);
   const [blocked, setBlocked] = useState(false);
+  const [loadError, setLoadError] = useState<unknown>(null);
   const [tab, setTab] = useState<"waiting" | "escalated">("waiting");
   const act = useAction();
-  const load = useCallback(() => api<Queue>("/api/queue").then(setQ).catch((e) => { if (e instanceof ApiError && e.status === 403) setBlocked(true); }), []);
+  useExpiredSession(loadError instanceof ApiError ? loadError.status : null);
+  const shown = q && (tab === "waiting" ? q.waiting : q.escalated);
+  const { box, filtered, words } = useLocalSearch(shown, (r) => [r.code, REQUEST_TYPE[r.type], r.category, r.description, r.escalationNote, r.os, r.tool && REQUEST_TOOL[r.tool],
+    r.isSample && SAMPLE_LABEL].filter(Boolean).join(" "));
+  const load = useCallback(() => api<Queue>("/api/queue").then((x) => { setQ(x); setLoadError(null); }).catch((e) => { if (e instanceof ApiError && e.status === 403) setBlocked(true); else setLoadError(e); }), []);
+  useEffect(() => { void load(); }, [load]);
   useEffect(() => {
-    void load();
+    if (blocked) return; // refused: stop asking every 15 s
     const t = setInterval(() => { if (!document.hidden) void load(); }, 15_000);
     return () => clearInterval(t);
-  }, [load]);
-  if (blocked) return <Navigate to="/apply" replace />;
-  if (!q) return <main><p className="muted">در حال بارگذاری…</p></main>;
-  const list = tab === "waiting" ? q.waiting : q.escalated;
-  const claim = (id: string) => act.run(async () => { await api(`/api/queue/${id}/claim`, { method: "POST", json: {} }); navigate(`/technician/requests/${id}`); });
+  }, [load, blocked]);
+  if (blocked) return base === "/technician" ? <Navigate to="/apply" replace />
+    : <main><h1>{title}</h1><ErrorNote error={new ApiError(403, "FORBIDDEN", null)} /></main>;
+  if (!q) return loadError
+    ? <main><h1>{title}</h1><ErrorCard error={loadError} onRetry={() => { setLoadError(null); void load(); }} /></main>
+    : <main><h1>{title}</h1><Skeleton /></main>;
+  const list = shown!;
+  const claim = (id: string) => act.run(async () => { await api(`/api/queue/${id}/claim`, { method: "POST", json: {} }); navigate(`${reqBase}/${id}`); });
 
   return (
-    <main>
-      <h1>صف درخواست‌ها</h1>
-      <Availability />
-      <p className="lead">{q.isSenior ? "کارشناس ارشد" : "کارشناس"} · هر بار فقط یک درخواست فعال. فهرست هر ۱۵ ثانیه به‌روز می‌شود.</p>
-      <div className="strip">{q.mine ? (
-        <div>درخواست فعال تو: <Link to={`/technician/requests/${q.mine.id}`} className="mono">{q.mine.code}</Link> · {REQUEST_STATUS[q.mine.status]}</div>
-      ) : <div>الان درخواست فعالی نداری؛ می‌توانی یکی را از صف برداری.</div>}
-      {q.appointments.length > 0 && <section><h2>نوبت‌های حضوری من</h2><ul>
-        {q.appointments.map((a) => <li key={a.id}><Link to={`/technician/requests/${a.id}`} className="mono">{a.code}</Link> · {APPOINTMENT[a.appointmentKind]} · {faDate(a.appointmentAt)}</li>)}
-      </ul></section>}</div>
+    <main className="wide">
+      <div className="pv-titlerow">
+        <div><h1>{title}</h1>
+          <p className="lead">{q.isSenior ? "کارشناس ارشد" : "کارشناس"} · هر بار فقط یک درخواست فعال. فهرست هر ۱۵ ثانیه به‌روز می‌شود.</p></div>
+        {base === "/technician" && <Availability />}
+      </div>
+      {q.mine ? (
+        <section className="pv-active" aria-label="درخواست فعال تو">
+          <div><span className="small">درخواست فعال تو</span>
+            <p><span className="mono">{q.mine.code}</span> <StatusBadge domain="request" status={q.mine.status} /></p></div>
+          <Link to={`${reqBase}/${q.mine.id}`} className="btn btn-primary">ادامهٔ کار ←</Link>
+        </section>
+      ) : <p className="muted pv-idle">الان درخواست فعالی نداری؛ می‌توانی یکی را از صف برداری.</p>}
       {q.isSenior && <div className="seg" role="tablist">
         <button type="button" role="tab" aria-selected={tab === "waiting"} onClick={() => setTab("waiting")}>صف ({q.waiting.length})</button>
         <button type="button" role="tab" aria-selected={tab === "escalated"} onClick={() => setTab("escalated")}>ارجاع‌شده‌ها ({q.escalated.length})</button>
       </div>}
       <ErrorNote error={act.error} />
-      {list.length === 0 ? <p className="muted">درخواستی در صف نیست.</p> : list.map((r) => (
-        <section className="card" key={r.id}>
-          <div className="spread">
-            <h3><span className="mono">{r.code}</span> · {REQUEST_TYPE[r.type]} · {r.category}</h3>
-            <span className="row">{r.isSample && <span className="badge warn">{SAMPLE_LABEL}</span>}<span className={`badge ${minutes(r.createdAt) >= 15 ? "bad" : ""}`}>{minutes(r.createdAt)} دقیقه</span></span>
-          </div>
-          <p>{r.description || "—"}</p>
-          {r.escalationNote && <p className="small">ارجاع: {r.escalationNote}</p>}
-          <p className="muted small">{[r.os, r.tool && REQUEST_TOOL[r.tool]].filter(Boolean).join(" · ")}</p>
-          <button type="button" className="btn-primary" disabled={act.busy || !!q.mine} onClick={() => void claim(r.id)}>برداشتن</button>
-        </section>
-      ))}
+      {loadError ? <ErrorNote error={loadError} /> : null}
+      {list.length > 0 && box}
+      {q.mine && list.length > 0 && <p className="muted small" id="claim-why">اول درخواست فعالت را تمام کن.</p>}
+      {list.length === 0 ? <EmptyState icon="inbox" title="درخواستی در صف نیست.">منتظر درخواست جدید؛ صفحه هر ۱۵ ثانیه به‌روز می‌شود.</EmptyState> : (
+        <table className="pv-table pv-q">
+          <thead><tr><th>کد</th><th>نوع</th><th>انتظار</th><th>مشکل</th><th><span className="sr-only">اقدام</span></th></tr></thead>
+          <tbody>{filtered.map((r) => {
+            const m = minutes(r.createdAt), tier = ageTier(m);
+            return (
+              <tr key={r.id}>
+                <td data-label="کد" className="mono"><Highlight text={r.code} words={words} /></td>
+                <td data-label="نوع"><span><Highlight text={REQUEST_TYPE[r.type] ?? ""} words={words} />{r.isSample && <> <span className="badge warn">{SAMPLE_LABEL}</span></>}</span></td>
+                <td data-label="انتظار"><span className="q-age"><span data-testid="age" className={`badge ${tier}`}>{faAge(m)}{tier === "bad" && <span className="sr-only"> (خیلی منتظر مانده)</span>}{tier === "warn" && <span className="sr-only"> (دارد دیر می‌شود)</span>}</span></span></td>
+                <td data-label="مشکل" className="pv-q-problem">
+                  <p className="user-text q-desc">{r.description ? <Highlight text={r.description} words={words} /> : "—"}</p>
+                  {r.escalationNote && <p className="small q-note">ارجاع: <Highlight text={r.escalationNote} words={words} /></p>}
+                  <p className="muted small q-meta"><Highlight text={[r.category, r.os, r.tool && REQUEST_TOOL[r.tool]].filter(Boolean).join(" · ")} words={words} /></p>
+                </td>
+                <td data-label=""><button type="button" className="btn-primary q-claim" disabled={act.busy || !!q.mine} aria-describedby={q.mine ? "claim-why" : undefined} onClick={() => void claim(r.id)}>برداشتن</button></td>
+              </tr>
+            );
+          })}</tbody>
+        </table>
+      )}
+      {q.appointments.length > 0 && <section className="card pv-appts"><h2>نوبت‌های حضوری من</h2><ul>
+        {q.appointments.map((a) => <li key={a.id}><Link to={`${reqBase}/${a.id}`} className="mono">{a.code}</Link> · {APPOINTMENT[a.appointmentKind]} · {faDate(a.appointmentAt)}</li>)}
+      </ul></section>}
     </main>
   );
 }

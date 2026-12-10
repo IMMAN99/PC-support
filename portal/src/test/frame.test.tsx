@@ -31,6 +31,7 @@ describe("admin phone menu", () => {
     globalThis.fetch = vi.fn(async (url: string) => {
       if (String(url).endsWith("/api/me")) return new Response(JSON.stringify(
         { id: "a1", email: "admin@example.test", name: "مدیر", role: "admin", isSenior: false, twoFactorEnabled: true }), { status: 200 });
+      if (String(url).endsWith("/search")) return new Response(JSON.stringify({ items: [], nextCursor: null, total: 0, mode: "all" }), { status: 200 });
       return new Response("[]", { status: 200 });
     }) as unknown as typeof fetch;
   });

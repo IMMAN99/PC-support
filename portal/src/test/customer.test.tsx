@@ -1,3 +1,4 @@
+import { puzzleResponse } from "./hcPuzzle";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter, useLocation } from "react-router";
 import { App } from "../App";
@@ -15,6 +16,7 @@ let calls: { method: string; url: string; body: Record<string, unknown> | undefi
 beforeEach(() => {
   me = CUSTOMER; routes = {}; calls = [];
   globalThis.fetch = vi.fn(async (url: string, init?: RequestInit) => {
+    if (String(url) === "/api/human-check") return puzzleResponse();
     const method = init?.method ?? "GET";
     const body = init?.body ? JSON.parse(String(init.body)) : undefined;
     calls.push({ method, url: String(url), body });
@@ -44,11 +46,11 @@ describe("customer sign-in by SMS code", () => {
     routes["POST /api/auth/phone-number/verify"] = () => { me = CUSTOMER; return [200, { status: true, token: "t", user: {} }]; };
     routes["GET /api/customer/requests"] = () => [200, []];
     show("/customer/signin");
-    expect(await screen.findByRole("heading", { name: "ورود مشتری با شمارهٔ موبایل" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "ورود با شمارهٔ موبایل" })).toBeInTheDocument();
     fireEvent.change(screen.getByLabelText("شمارهٔ موبایل"), { target: { value: "۰۹۱۲۰۰۰۰۰۰۰" } });
     fireEvent.click(screen.getByRole("button", { name: "فرستادن کد" }));
     expect(await screen.findByText("کد ۶ رقمی را که به شماره‌ات پیامک شد بنویس.")).toBeInTheDocument();
-    fireEvent.change(screen.getByLabelText("کد"), { target: { value: "۱۲۳۴۵۶" } });
+    fireEvent.change(screen.getAllByLabelText(/^رقم [۱-۶] از ۶$/)[0], { target: { value: "۱۲۳۴۵۶" } });
     fireEvent.click(screen.getByRole("button", { name: "ورود" }));
     await waitFor(() => expect(where()).toBe("/customer"));
     expect(sent("POST", "/api/auth/phone-number/send-otp")[0].body).toEqual({ phoneNumber: "09120000000" });
@@ -64,7 +66,7 @@ describe("customer sign-in by SMS code", () => {
     show("/customer/signin");
     fireEvent.change(await screen.findByLabelText("شمارهٔ موبایل"), { target: { value: "09120000000" } });
     fireEvent.click(screen.getByRole("button", { name: "فرستادن کد" }));
-    fireEvent.change(await screen.findByLabelText("کد"), { target: { value: "000000" } });
+    fireEvent.change((await screen.findAllByLabelText(/^رقم [۱-۶] از ۶$/))[0], { target: { value: "000000" } });
     fireEvent.click(screen.getByRole("button", { name: "ورود" }));
     expect(await screen.findByText("کد درست نیست یا وقتش تمام شده؛ دوباره امتحان کن.")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "شمارهٔ دیگر" }));
@@ -75,25 +77,22 @@ describe("customer sign-in by SMS code", () => {
   it("the staff sign-in page offers the customer choice", async () => {
     me = null;
     show("/signin");
-    expect(await screen.findByRole("link", { name: "ورود مشتری با شمارهٔ موبایل" })).toHaveAttribute("href", "/customer/signin");
+    fireEvent.click(await screen.findByRole("tab", { name: "مشتری" }));
+    await waitFor(() => expect(where()).toBe("/customer/signin"));
   });
 });
 
 describe("customer panel", () => {
-  it("home lists the requests with Persian status names, in phone cards", async () => {
+  it("home lists the requests with Persian status names", async () => {
     routes["GET /api/customer/requests"] = () => [200, [
       { code: "PC-AAA111", type: "remote", status: "waiting_customer", category: "شبکه", createdAt: AT, updatedAt: AT },
       { code: "PC-BBB222", type: "onsite", status: "new", category: "ارتقای رم", createdAt: AT, updatedAt: AT },
     ]];
-    const { container } = show("/customer");
+    show("/customer");
     expect(await screen.findByText("منتظر تو هستیم")).toBeInTheDocument();
     expect(screen.getByText("ثبت شد؛ منتظر کارشناس")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "PC-AAA111" })).toHaveAttribute("href", "/customer/requests/PC-AAA111");
-    expect(screen.getByRole("link", { name: "درخواست جدید" })).toHaveAttribute("href", "/customer/new");
-    const table = container.querySelector("table")!;
-    expect(table).toHaveClass("cards-on-phone");
-    const heads = [...table.querySelectorAll("thead th")].map((th) => th.textContent);
-    table.querySelectorAll("tbody tr").forEach((tr) => tr.querySelectorAll("td").forEach((td, i) => expect(td.getAttribute("data-label")).toBe(heads[i])));
+    expect(screen.getByRole("link", { name: "شبکه" })).toHaveAttribute("href", "/customer/requests/PC-AAA111");
+    for (const l of screen.getAllByRole("link", { name: "درخواست جدید" })) expect(l).toHaveAttribute("href", "/customer/new");   // header CTA and page button
     // the customer's own links in the bar
     expect(screen.getAllByRole("link", { name: "اطلاعات من" })[0]).toHaveAttribute("href", "/customer/info");
   });
@@ -108,11 +107,11 @@ describe("customer panel", () => {
     first.unmount();
 
     status = "new";
-    const ask = vi.fn(() => true);
-    window.confirm = ask;
     show("/customer/requests/PC-AAA111");
     fireEvent.click(await screen.findByRole("button", { name: "لغو" }));
-    expect(ask).toHaveBeenCalledWith("این درخواست لغو شود؟");
+    const dlg = await screen.findByRole("alertdialog");
+    expect(within(dlg).getByText("این درخواست لغو شود؟")).toBeInTheDocument();
+    fireEvent.click(within(dlg).getByRole("button", { name: "لغو درخواست" }));
     expect(await screen.findAllByText("لغو شد")).not.toHaveLength(0);
     expect(sent("POST", "/api/customer/requests/PC-AAA111/cancel")).toHaveLength(1);
     expect(screen.queryByRole("button", { name: "لغو" })).toBeNull();
@@ -152,7 +151,7 @@ describe("customer panel", () => {
     fireEvent.click(screen.getByRole("button", { name: "ثبت درخواست" }));
     await waitFor(() => expect(where()).toBe("/customer/requests/PC-CCC333"));
     expect(sent("POST", "/api/requests")[0].body).toEqual({ type: "remote", name: "سارا", category: "خطاهای ویندوز و صفحهٔ آبی",
-      description: "صدا ندارد", os: "مک (macOS)", tool: "dorsandesk", contactMethod: "whatsapp", consent: true });
+      description: "صدا ندارد", os: "مک (macOS)", tool: "dorsandesk", contactMethod: "whatsapp", consent: true, clientKey: expect.stringMatching(/^[A-Za-z0-9-]{8,64}$/) });
   });
 
   it("in-person request posts date, slot, visit choice and the address only for a visit", async () => {
@@ -167,7 +166,24 @@ describe("customer panel", () => {
     fireEvent.click(screen.getByRole("button", { name: "ثبت درخواست" }));
     await waitFor(() => expect(where()).toBe("/customer/requests/PC-DDD444"));
     expect(sent("POST", "/api/requests")[0].body).toEqual({ type: "onsite", name: "سارا", category: "ارتقای SSD", description: "",
-      preferredDate: "شنبه ۱۰ آبان", preferredSlot: "۱۰:۰۰ الی ۱۳:۰۰", visitChoice: "visit", address: "تهران، خیابان آزادی" });
+      preferredDate: "شنبه ۱۰ آبان", preferredSlot: "۱۰:۰۰ الی ۱۳:۰۰", visitChoice: "visit", address: "تهران، خیابان آزادی", clientKey: expect.any(String) });
+  });
+
+  it("a retry after a lost answer sends the same clientKey, so the server makes one request (audit F-22)", async () => {
+    routes["GET /api/customer/me"] = () => [200, { name: "سارا", phone: "09120000000", contactMethod: null, address: null, devices: [] }];
+    let n = 0;
+    routes["POST /api/requests"] = () => (++n === 1 ? [500, { message: "Internal server error" }] : [201, { code: "PC-EEE555" }]);
+    routes["GET /api/customer/requests/PC-EEE555"] = () => [200, { ...detail("new"), code: "PC-EEE555" }];
+    show("/customer/new");
+    fireEvent.change(await screen.findByLabelText("مشکلت را کوتاه بنویس"), { target: { value: "صدا ندارد" } });
+    fireEvent.click(screen.getByRole("checkbox"));
+    fireEvent.click(screen.getByRole("button", { name: "ثبت درخواست" }));
+    await waitFor(() => expect(sent("POST", "/api/requests")).toHaveLength(1));
+    fireEvent.click(await screen.findByRole("button", { name: "ثبت درخواست" }));
+    await waitFor(() => expect(where()).toBe("/customer/requests/PC-EEE555"));
+    const [first, second] = sent("POST", "/api/requests").map((c) => (c.body as { clientKey?: string }).clientKey);
+    expect(first).toMatch(/^[A-Za-z0-9-]{8,64}$/);
+    expect(second).toBe(first);
   });
 
   it("info page saves the profile and adds and removes a device", async () => {
@@ -191,6 +207,7 @@ describe("customer panel", () => {
 
     const row = screen.getByText("لپ‌تاپ کار").closest("tr")!;
     fireEvent.click(within(row).getByRole("button", { name: "حذف" }));
+    fireEvent.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "حذف دستگاه" }));
     await waitFor(() => expect(screen.queryByText("لپ‌تاپ کار")).toBeNull());
     expect(sent("DELETE", "/api/customer/devices/d1")).toHaveLength(1);
   });
@@ -198,14 +215,15 @@ describe("customer panel", () => {
   it("delete account asks twice with the exact text, then returns to the customer sign-in", async () => {
     routes["GET /api/customer/me"] = () => [200, { name: "سارا", phone: "09120000000", contactMethod: null, address: null, devices: [] }];
     routes["DELETE /api/customer/me"] = () => { me = null; return [204]; };
-    const ask = vi.fn(() => false);
-    window.confirm = ask;
     show("/customer/info");
     fireEvent.click(await screen.findByRole("button", { name: "حذف حساب" }));
-    expect(ask).toHaveBeenCalledWith("حسابت و دستگاه‌هایت پاک می‌شوند. درخواست‌ها طبق قانون نگهداری ۱۲ ماهه پاک می‌شوند.");
+    const dlg = await screen.findByRole("alertdialog");
+    expect(within(dlg).getByText("حسابت و دستگاه‌هایت پاک می‌شوند. درخواست‌ها طبق قانون نگهداری ۱۲ ماهه پاک می‌شوند.")).toBeInTheDocument();
+    fireEvent.click(within(dlg).getByRole("button", { name: "انصراف" }));
+    expect(screen.queryByRole("alertdialog")).toBeNull();
     expect(sent("DELETE", "/api/customer/me")).toHaveLength(0);
-    ask.mockReturnValue(true);
     fireEvent.click(screen.getByRole("button", { name: "حذف حساب" }));
+    fireEvent.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "پاک کردن حساب" }));
     await waitFor(() => expect(where()).toBe("/customer/signin"));
     expect(sent("DELETE", "/api/customer/me")).toHaveLength(1);
   });
@@ -237,5 +255,16 @@ describe("technician request detail", () => {
     expect(await screen.findByText(/مشتری: رمز را عوض کردم/)).toBeInTheDocument();
     expect(screen.getByText(/لپ‌تاپ کار/)).toBeInTheDocument();
     expect(screen.getByText("123 456 789")).toBeInTheDocument();
+    expect(screen.getByText("۰۹۱۲۰۰۰۰۰۰۰")).toHaveAttribute("href", "tel:09120000000");   // F-19: Persian digits shown, dialable link stays Latin
+  });
+});
+
+describe("F-19 customer greeting", () => {
+  it("never shows a mobile number; a customer without a name gets plain «سلام»", async () => {
+    me = { ...CUSTOMER, name: "09120000000" };
+    routes["GET /api/customer/requests"] = () => [200, []];
+    show("/customer");
+    expect(await screen.findByRole("heading", { level: 1, name: "سلام" })).toBeInTheDocument();
+    expect(document.body.textContent).not.toMatch(/0912/);
   });
 });

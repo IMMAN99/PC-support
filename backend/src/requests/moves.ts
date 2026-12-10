@@ -4,7 +4,7 @@ import { Prisma } from "../generated/prisma/client.js";
 import { config } from "../config.js";
 import { prisma } from "../prisma.js";
 
-export type RequestActor = { kind: "technician" | "admin"; id: string; isSenior?: boolean };
+export type RequestActor = { kind: "technician" | "admin"; id: string; isSenior?: boolean; onSite?: boolean };
 
 /** Allowed moves (S4 preview §2). "by" says who may make the move; claim/assign/release/unassign have their own functions. */
 export const REQUEST_MOVES: ReadonlyArray<{ from: RequestStatus[]; to: RequestStatus; by: Array<RequestActor["kind"]> }> = [
@@ -49,6 +49,7 @@ async function load(id: string) {
 export async function claim(id: string, actor: RequestActor) {
   const r = await load(id);
   if (r.status === "escalated" && !actor.isSenior) throw new ForbiddenException("SENIORS_ONLY");
+  if (r.type === "onsite" && actor.onSite === false) throw new ForbiddenException("ONSITE_NOT_ALLOWED");
   if (r.status !== "new" && r.status !== "escalated") throw new ConflictException("ALREADY_TAKEN");
   return apply(id, r.status, { assigneeId: null }, { assigneeId: actor.id, claimedAt: new Date(), waitingSince: null },
     actor.id, "assigned", null, "request.claimed").catch((e) => {
@@ -62,8 +63,12 @@ export async function adminAssign(id: string, technicianId: string, adminId: str
   if (r.status !== "new" && r.status !== "escalated") throw new ConflictException("NOT_ASSIGNABLE");
   const tech = await prisma.user.findUnique({ where: { id: technicianId } });
   const app = await prisma.technicianApplication.findUnique({ where: { userId: technicianId } });
-  if (!tech || tech.role !== "technician" || app?.status !== "approved") throw new ConflictException("NOT_AN_APPROVED_TECHNICIAN");
-  if (r.status === "escalated" && !tech.isSenior) throw new ConflictException("SENIORS_ONLY");
+  const okTarget = tech?.role === "admin" ? !!tech.twoFactorEnabled && !tech.banned : tech?.role === "technician" && app?.status === "approved" && !tech.banned;
+  if (!tech || !okTarget) throw new ConflictException("NOT_AN_APPROVED_TECHNICIAN");
+  if (r.status === "escalated" && !tech.isSenior && tech.role !== "admin") throw new ConflictException("SENIORS_ONLY");
+  if (r.type === "onsite" && tech.role !== "admin" && !(await prisma.technicianProfile.findUnique({ where: { userId: technicianId }, select: { onSite: true } }))?.onSite) {
+    throw new ConflictException("NOT_ONSITE_TECHNICIAN");
+  }
   return apply(id, r.status, { assigneeId: null }, { assigneeId: technicianId, claimedAt: new Date(), waitingSince: null },
     adminId, "assigned", `assigned by admin`, "request.assigned");
 }
@@ -93,6 +98,8 @@ const text = (v: unknown, max: number) => (typeof v === "string" && v.trim() ? v
 export async function move(id: string, to: RequestStatus, actor: RequestActor, input: MoveInput) {
   const r = await load(id);
   if (actor.kind === "technician" && r.assigneeId !== actor.id) throw new ForbiddenException("NOT_YOUR_REQUEST");
+  // Technician-only moves on a request that is not the admin's own: same refusal a technician gets.
+  if (actor.kind === "admin" && !REQUEST_MOVES.some((m) => m.to === to && m.by.includes("admin"))) throw new ForbiddenException("NOT_YOUR_REQUEST");
   const rule = REQUEST_MOVES.find((m) => m.to === to && m.from.includes(r.status) && m.by.includes(actor.kind));
   if (!rule) throw new ConflictException(`MOVE_NOT_ALLOWED:${r.status}->${to}`);
 
@@ -108,7 +115,9 @@ export async function move(id: string, to: RequestStatus, actor: RequestActor, i
   if (to === "appointment_scheduled") {
     const kind = input.appointmentKind;
     const at = input.appointmentAt ? new Date(input.appointmentAt) : null;
-    if ((kind !== "office" && kind !== "onsite") || !at || isNaN(at.getTime())) throw new ConflictException("APPOINTMENT_DETAILS_REQUIRED");
+    // from yesterday (a late entry) to two years ahead: anything else is a typo or garbage that PostgreSQL may not even hold (audit B-5)
+    const inWindow = at !== null && at.getTime() >= Date.now() - 86_400_000 && at.getTime() <= Date.now() + 730 * 86_400_000;
+    if ((kind !== "office" && kind !== "onsite") || !inWindow) throw new ConflictException("APPOINTMENT_DETAILS_REQUIRED");
     Object.assign(data, { appointmentKind: kind, appointmentAt: at, appointmentNote: note, waitingSince: null });
   }
   if (to === "resolved" || to === "cancelled") {

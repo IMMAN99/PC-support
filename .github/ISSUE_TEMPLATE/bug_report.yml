@@ -1,0 +1,31 @@
+name: Bug report
+description: Something on the website, portal or API does not work as expected.
+labels: [bug]
+body:
+  - type: dropdown
+    id: area
+    attributes:
+      label: Where
+      options: [Website, Portal (customer), Portal (technician), Portal (admin), API, Build or tools]
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: "1. Open …\n2. Click …"
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What should happen, and what happened instead
+    validations:
+      required: true
+  - type: input
+    id: env
+    attributes:
+      label: Browser, device and screen width
+  - type: markdown
+    attributes:
+      value: "Do not paste passwords, sign-in codes, API keys or customer data. Security problems: use the Security tab instead."

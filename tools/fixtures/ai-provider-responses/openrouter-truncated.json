@@ -1,0 +1,23 @@
+{
+  "provider": "openrouter",
+  "status": 200,
+  "body": {
+    "id": "chatcmpl-fixture",
+    "object": "chat.completion",
+    "choices": [
+      {
+        "index": 0,
+        "message": {
+          "role": "assistant",
+          "content": "Restart the rou"
+        },
+        "finish_reason": "length"
+      }
+    ]
+  },
+  "expect": {
+    "kind": "technical",
+    "reason": "truncated"
+  },
+  "basis": "finish_reason length"
+}

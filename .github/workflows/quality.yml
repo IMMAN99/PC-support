@@ -14,17 +14,17 @@ jobs:
     timeout-minutes: 20
     steps:
       - name: Check out source
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Set up Python
-        uses: actions/setup-python@v7
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.13"
           cache: pip
           cache-dependency-path: requirements-dev.txt
 
       - name: Set up Node.js
-        uses: actions/setup-node@v7
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: "22"
           cache: npm
@@ -49,6 +49,9 @@ jobs:
 
       - name: Preview server forwarding tests
         run: python -m unittest tools/ops/test_preview_server.py
+
+      - name: Backup script tests (14-day limit, off-site mirror)
+        run: python -m unittest tools/ops/test_backup.py
 
       - name: AI troubleshooter suites
         run: |
@@ -90,10 +93,10 @@ jobs:
       DATABASE_URL: postgresql://ci:ci-only@127.0.0.1:5432/poshtiban_test
     steps:
       - name: Check out source
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Set up Node.js
-        uses: actions/setup-node@v7
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: "22"
           cache: npm
@@ -111,9 +114,27 @@ jobs:
           npm ci
           npm test
 
+      # Audit F-09: no High or Critical in what runs in production.
+      - name: Package check (backend)
+        working-directory: backend
+        run: npm audit --omit=dev --audit-level=high
+
+      # Real restore (audit F-07): pg_dump the migrated test database, restore it with deploy/restore.sh into a new one, compare row counts.
+      - name: Restore script tests and a real restore
+        env:
+          PGHOST: 127.0.0.1
+          PGUSER: ci
+          PGPASSWORD: ci-only
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends postgresql-client-16
+          python3 tools/ops/test_restore.py
+          bash tools/ops/ci_restore_check.sh poshtiban_test
+
       - name: Portal tests and build
         working-directory: portal
         run: |
           npm ci
           npm test
           npm run build
+          npm audit --omit=dev --audit-level=high

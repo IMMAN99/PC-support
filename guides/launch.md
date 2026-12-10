@@ -49,8 +49,10 @@ apt update && apt install -y caddy
 
 ```bash
 sudo -u postgres psql -c "CREATE ROLE poshtiban LOGIN PASSWORD 'CHANGE_TO_A_LONG_RANDOM_PASSWORD';"
-sudo -u postgres createdb --owner=poshtiban poshtiban
+sudo -u postgres createdb --owner=poshtiban --template=template0 --encoding=UTF8 --locale=C.UTF-8 poshtiban
 ```
+
+`--locale=C.UTF-8` lets search index Persian text; never `C` or `POSIX` (the API refuses to start on such a database).
 
 ## 3. Install the code
 
@@ -75,7 +77,8 @@ ln -sfn /opt/poshtiban/app/portal/dist /opt/poshtiban/portal
 
 Create `/etc/poshtiban/api.env` (`mkdir -p /etc/poshtiban && chmod 700 /etc/poshtiban`), then `chmod 600` the file.
 Generate the secret on the server with `node -e "console.log(require('crypto').randomBytes(32).toString('base64url'))"`;
-never copy it from your computer.
+never copy it from your computer. Changing it later signs everyone out and resets the sign-in failure counters and SMS limits
+(they are keyed by it).
 
 ```ini
 NODE_ENV=production
@@ -101,6 +104,7 @@ Then:
 cd /opt/poshtiban/app/backend
 set -a; . /etc/poshtiban/api.env; set +a
 npx prisma migrate deploy
+sudo -u postgres psql -d poshtiban -c "SELECT array_length(show_trgm(U&'\0633\0627\0631\0627'), 1);"   # expected: 5, not empty
 npm run admin:create          # the first admin; sign in on the portal and turn on TOTP at once
 cp /opt/poshtiban/app/deploy/poshtiban-api.service /etc/systemd/system/
 systemctl daemon-reload && systemctl enable --now poshtiban-api
@@ -121,18 +125,30 @@ the server (it can take a few minutes).
 ## 6. Backups and monitoring
 
 ```bash
-crontab -e     # add:  15 3 * * * /opt/poshtiban/app/deploy/backup.sh >> /var/log/poshtiban-backup.log 2>&1
-/opt/poshtiban/app/deploy/backup.sh            # run once now
+apt install -y rsync age
+crontab -e     # add:  15 3 * * * POSHTIBAN_BACKUP_AGE_RECIPIENT=age1... POSHTIBAN_OFFSITE=backup@other-host:/srv/poshtiban/ /opt/poshtiban/app/deploy/backup.sh >> /var/log/poshtiban-backup.log 2>&1
+POSHTIBAN_BACKUP_AGE_RECIPIENT=age1... POSHTIBAN_OFFSITE=backup@other-host:/srv/poshtiban/ /opt/poshtiban/app/deploy/backup.sh   # run once now
 ```
 
-- Copy `/var/backups/poshtiban` to **another** machine or storage regularly.
-- On that other machine, delete copies older than 14 days too (the same rule as `deploy/backup.sh`). Old copies would
-  keep customers' names, phone numbers and addresses longer than the 12 months the website promises.
+- `POSHTIBAN_OFFSITE` sends the backups to **another** machine (a user `backup` there with an SSH key from root on this
+  server, and `rsync` installed there too). The script mirrors the folder into `<destination>/poshtiban-backups/` and
+  touches nothing else there, so copies older than 14 days disappear there too: the privacy texts promise backups are
+  kept at most 14 days. Don't copy backups anywhere else by hand.
+- `backup.sh` prunes old copies only after a new dump and archive succeeded, and on any failure it prints `backup FAILED` and exits non-zero: watch the cron/timer for a failed run (mail or a systemd `OnFailure=` alert), because every failed day leaves the newest backup one day older.
+- Off-site copies are encrypted with `age`: `POSHTIBAN_BACKUP_AGE_RECIPIENT` is the **public** key (`age1...`, from `age-keygen` run on your own computer). Keep the private key off the server. Without the recipient (or `age`) nothing is sent and the script exits with an error. To restore an off-site `.age` file, `restore.sh` decrypts it with `POSHTIBAN_BACKUP_AGE_KEY` (path to the private key file).
+- Check the log line ends with `off-site: mirrored to …`; if the copy fails the script exits with an error.
+- Server logs (Caddy and the API write to the system journal) also hold visitors' IP addresses, and the privacy texts
+  promise IPs are kept at most 6 months. Cap the journal: in `/etc/systemd/journald.conf` set `MaxRetentionSec=6month`,
+  then `systemctl restart systemd-journald`.
 - Test one restore with `deploy/restore.sh` into a new database (it never touches the live one).
 - Add a free external uptime check for `https://your-domain` and `https://your-domain/api/health`.
 
 ## 7. Before opening to the public (checklist)
 
+- [ ] Backups reach the other machine and old copies disappear there after 14 days (`POSHTIBAN_OFFSITE` set).
+- [ ] The journal keeps at most 6 months (`journalctl --header | grep -i retention` or check `journald.conf`).
+- [ ] The production database starts empty (no copy of the development or demo database): audit rows written before the masking migration keep full emails and mobile numbers and can't be changed afterwards.
+- [ ] The lawyer checked the retention sentences of `policies/customer-privacy.fa.md` (IP 6 months, masking, backups 14 days, deleted accounts' open requests).
 - [ ] `systemctl status poshtiban-api` is running and the log shows no "Refusing to start".
 - [ ] A real SMS code reaches your own phone; a request from the website shows in the portal queue.
 - [ ] Signed in on the website, `https://portal.your-domain/customer` shows your requests (one sign-in).

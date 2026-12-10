@@ -12,6 +12,7 @@ export function stripJpegMetadata(buf: Buffer): Buffer {
   let i = 2;
   while (i < buf.length) {
     if (buf[i] !== 0xff) throw new Error("BAD_JPEG");
+    while (i + 2 < buf.length && buf[i + 1] === 0xff) i++; // fill bytes: any number of 0xFF may pad a marker
     const marker = buf[i + 1];
     if (marker === 0xda) { out.push(buf.subarray(i)); return Buffer.concat(out); } // start of scan: rest is image data
     if (marker === 0xd9) { out.push(buf.subarray(i, i + 2)); return Buffer.concat(out); }
@@ -40,4 +41,12 @@ export function stripPngMetadata(buf: Buffer): Buffer {
     if (type === "IEND") return Buffer.concat(out);
   }
   throw new Error("BAD_PNG");
+}
+
+/** PDFs that can run code, send data, carry files or cannot be checked: /JavaScript, /JS, /Launch, /EmbeddedFile, /AA, /RichMedia, /XFA,
+ *  /SubmitForm, /Encrypt (names with #xx escapes are decoded first). Raw bytes only. */
+// shortcut: compressed object streams are not scanned; files are served sandboxed as attachments; upgrade to qpdf scanning if PDFs are opened inline
+export function pdfHasActiveContent(buf: Buffer): boolean {
+  const raw = buf.toString("latin1").replace(/#([0-9a-fA-F]{2})/g, (_, h: string) => String.fromCharCode(parseInt(h, 16)));
+  return /\/(JavaScript|JS|Launch|EmbeddedFile|AA|RichMedia|XFA|SubmitForm|Encrypt)(?![A-Za-z0-9])/.test(raw);
 }

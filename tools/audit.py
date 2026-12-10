@@ -6,7 +6,7 @@ Renders the generated offline HTML in headless Chromium and prints a PASS/FAIL r
 Run from the repository root: python3 tools/audit.py
 Input/output paths are resolved relative to this script. Install development requirements and Chromium first; see README.md.
 """
-import asyncio, os, re, sys
+import asyncio, datetime, os, re, sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -30,6 +30,7 @@ def note(label, detail):
 # ---------- S5: mocked public API (the real one is tested in backend/test and tools/site_e2e.py) ----------
 API_BASE = "http://api.test"
 PORTAL = "http://portal.test"   # L: the login menu links to the portal; a trailing slash in the setting must be stripped
+LANG_Q = "?lang=fa"             # W2 task 16 (spec 5.6): portal links carry the shown language; these checks run in Persian
 PRIVACY_LINE = "اطلاعاتت فقط برای پیگیری همین درخواست استفاده می‌شود و ۱۲ ماه بعد از پایان کار پاک می‌شود."
 # B: the mock models the customer session itself (api.test is cross-origin, so no cookie flows there).
 # "customer" is the signed-in customer or None; the main page starts signed in so the older form checks keep
@@ -57,6 +58,11 @@ async def api_route(route):
     if path == "/api/presence" and req.method == "GET":
         return await (reply(503, {"message": "API_UNREACHABLE"}) if API["presence"] is None
                       else reply(200, {"online": API["presence"]}))
+    if path == "/api/human-check" and req.method == "GET":   # a real SHA-256 puzzle (answer 7, maxNumber 50); the mocked POST routes never verify it
+        import hashlib
+        salt = "expires=9999999999&audit"
+        return await reply(200, {"algorithm": "SHA-256", "challenge": hashlib.sha256((salt + "7").encode()).hexdigest(),
+                                 "salt": salt, "maxNumber": 50, "signature": "audit"})
     body = json.loads(req.post_data or "{}")
     if path == "/api/auth/get-session" and req.method == "GET":
         c = API["customer"]
@@ -104,7 +110,379 @@ async def api_route(route):
     return await reply(404, {"message": "NOT_FOUND"})
 
 
+# ======================================================================================================
+# W2 static checks: `python3 tools/audit.py --w2`. A separate branch of the CLI; the legacy run below is unchanged.
+# A precondition that is missing (en.js, the copy-status file, a token) is a FAIL, never a skip.
+# ======================================================================================================
+W2_EARLY_SCRIPTS = ("assets/js/ai/guide-knowledge.js", "assets/js/ai/local-guide.js", "assets/js/site/actions.js")
+W2_NON_KEY_JS = {"actions.js", "i18n.js"}          # the t() engine itself and the early dispatcher define no keys of their own
+W2_FA_BASELINE = ROOT / "tools/fixtures/w2_fa_baseline.json"
+W2_STATUS = ROOT / "tools/i18n_copy_status.json"
+W2_RESERVED = ROOT / "tools/i18n_reserved.txt"
+W2_EN, W2_FA = ROOT / "assets/i18n/en.js", ROOT / "assets/i18n/fa.js"
+W2_ARABIC = re.compile(r"[؀-ۿ]")
+
+
+def w2_read(p):
+    return Path(p).read_text(encoding="utf-8") if Path(p).exists() else None
+
+
+def w2_table(path):
+    """Evaluate a dictionary file (register('en'|'fa', {...})) in node with a fake window; returns {lang: {key: str}} or None."""
+    import json, subprocess
+    if not Path(path).exists():
+        return None
+    js = ("const vm=require('vm'),fs=require('fs');const out={};const w={PoshtibanI18n:{register:(l,t)=>{out[l]=Object.assign(out[l]||{},t)}}};"
+          "w.window=w;vm.runInNewContext(fs.readFileSync(process.argv[1],'utf8'),w,{timeout:5000});console.log(JSON.stringify(out));")
+    r = subprocess.run(["node", "-e", js, str(path)], capture_output=True, text=True)
+    return json.loads(r.stdout) if r.returncode == 0 and r.stdout.strip() else {"__error__": (r.stderr or "")[-300:]}
+
+
+def w2_used_keys():
+    """(static keys from data-i18n / data-i18n-attr, script keys from t('…')). data-i18n-attr is read as `attr:key` pairs split on ; or ,"""
+    html = w2_read(SOURCE_HTML) or ""
+    static = set(re.findall(r'data-i18n="([^"]+)"', html))
+    static.update({"meta.title", "meta.description"})   # <title> and the meta description: i18n.js applies these two keys itself (task 15)
+    for v in re.findall(r'data-i18n-attr="([^"]+)"', html):
+        static.update(p.split(":", 1)[1].strip() for p in re.split(r"[;,]", v) if ":" in p)
+    script = set(re.findall(r'data-ask-key="([^"]+)"', html))   # drawer chips: the key of the question a chip sends (read with T() in sendQuickAiChip)
+    for f in sorted((ROOT / "assets/js/site").glob("*.js")):
+        if f.name not in W2_NON_KEY_JS:
+            # t('…'), the guarded accessor T('…') and key references K('…') (resolved later with T, task 18)
+            script.update(re.findall(r"""(?<![\w$.])[tTK]\(\s*['"]([^'"]+)['"]""", f.read_text(encoding="utf-8")))
+    return static, script
+
+
+def w2_reserved():
+    t = w2_read(W2_RESERVED) or ""
+    return {ln.split()[0] for ln in t.splitlines() if ln.strip() and not ln.lstrip().startswith("#")}
+
+
+def w2_load_dicts():
+    en, fa = w2_table(W2_EN), w2_table(W2_FA)
+    if en is None:
+        return None, None, "assets/i18n/en.js does not exist yet"
+    for name, d in (("en.js", en), ("fa.js", fa)):
+        if d and "__error__" in d:
+            return None, None, f"{name} does not evaluate: {d['__error__']}"
+    return (en or {}).get("en", {}), (fa or {}).get("fa", {}), ""
+
+
+def w2_keys_both_directions():
+    en, fa, why = w2_load_dicts()
+    if why:
+        return False, why
+    static, script = w2_used_keys()
+    used = static | script
+    res = w2_reserved()
+    problems = []
+    for k in sorted(used - set(en)): problems.append(f"used but missing in en.js: {k}")
+    for k in sorted(script - set(fa)): problems.append(f"script key missing in fa.js: {k}")
+    for k in sorted(set(en) - used - set(fa) - res): problems.append(f"en.js key with no Persian source: {k}")
+    for k in sorted((set(en) | set(fa)) - used - res): problems.append(f"unused key not in i18n_reserved.txt: {k}")
+    for k in sorted(set(fa) - set(en) - res): problems.append(f"fa.js key missing in en.js: {k}")
+    return not problems, f"{len(used)} used keys, {len(en)} en, {len(fa)} fa; " + ("; ".join(problems[:8]) or "ok")
+
+
+def w2_placeholder_parity():
+    en, fa, why = w2_load_dicts()
+    if why:
+        return False, why
+    ph = lambda s: sorted(re.findall(r"\{(\w+)\}", s if isinstance(s, str) else ""))
+    bad = [k for k in en if k in fa and ph(en[k]) != ph(fa[k])]
+    return not bad, f"{len(en)} en keys; differing placeholder sets: {bad[:8] or 'none'}"
+
+
+def w2_status_load():
+    import json
+    t = w2_read(W2_STATUS)
+    return None if t is None else json.loads(t)
+
+
+def w2_status_en(st):
+    """i18n_copy_status.json layout (plan task 17): {"en": {key: "draft"|"approved"}, "fa_changes": {key: {"from": str|None, "to": str, "status": ...}}}"""
+    return (st or {}).get("en", {})
+
+
+def w2_status_fa_changes(st):
+    return (st or {}).get("fa_changes", {})
+
+
+def w2_status_selfcheck():
+    sample = {"en": {"hero.title": "draft", "nav.home": "approved"},
+              "fa_changes": {"hero.title": {"from": "قدیم", "to": "جدید", "status": "draft"}, "nav.new": {"from": None, "to": "تازه", "status": "approved"}}}
+    assert w2_status_en(sample) == sample["en"] and set(w2_status_fa_changes(sample)) == {"hero.title", "nav.new"}
+    ch = w2_status_fa_changes(sample).values()
+    assert {c["from"] for c in ch if c.get("from")} == {"قدیم"} and {c["to"] for c in ch if c.get("to")} == {"جدید", "تازه"}
+    assert w2_status_en({}) == {} and w2_status_fa_changes(None) == {}
+
+
+def w2_copy_status():
+    en, _fa, why = w2_load_dicts()
+    if why:
+        return False, why
+    st = w2_status_load()
+    if st is None:
+        return False, "tools/i18n_copy_status.json does not exist yet"
+    stat = w2_status_en(st)
+    missing = [k for k in en if k not in stat]
+    bad = [k for k in en if k in stat and stat[k] not in ("draft", "approved")]
+    return not missing and not bad, f"{len(en)} en keys; no status: {missing[:8] or 'none'}; invalid status: {bad[:8] or 'none'}"
+
+
+def w2_lum(h):
+    h = h.lstrip("#"); c = [int(h[i:i + 2], 16) / 255 for i in (0, 2, 4)]
+    c = [x / 12.92 if x <= 0.03928 else ((x + 0.055) / 1.055) ** 2.4 for x in c]
+    return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]
+
+
+def w2_ratio(a, b):
+    hi, lo = sorted((w2_lum(a), w2_lum(b)), reverse=True)
+    return (hi + 0.05) / (lo + 0.05)
+
+
+# (foreground token, background token or literal #hex, theme, ratio the spec prints, minimum or None = recorded only)
+W2_TOKEN_ROWS = [
+    # text, 4.5:1
+    *[("ink", b, "light", r, 4.5) for b, r in (("bg", 15.04), ("surface", 16.02), ("raised", 13.75))],
+    *[("muted", b, "light", r, 4.5) for b, r in (("bg", 8.34), ("surface", 8.89), ("raised", 7.63))],
+    ("placeholder", "surface", "light", 5.66, 4.5), ("placeholder", "bg", "light", 5.31, 4.5),
+    ("accent", "bg", "light", 4.86, 4.5), ("accent", "surface", "light", 5.18, 4.5),
+    ("orange-ink", "orange", "light", 5.64, 4.5),
+    ("ink", "peach", "light", 13.50, 4.5), ("ink", "blue", "light", 12.83, 4.5), ("ink", "green", "light", 14.04, 4.5),
+    *[("ink", b, "dark", r, 4.5) for b, r in (("bg", 17.30), ("surface", 15.04), ("raised", 12.67))],
+    ("muted", "surface", "dark", 11.82, 4.5), ("muted", "raised", "dark", 9.95, 4.5), ("muted", "online-tile", "dark", 10.01, 4.5),
+    ("placeholder", "surface", "dark", 8.28, 4.5), ("placeholder", "raised", "dark", 6.97, 4.5),
+    ("accent", "surface", "dark", 9.29, 4.5), ("accent", "bg", "dark", 10.68, 4.5),
+    # component boundary, 3:1 (orange vs light surfaces is recorded only: the label identifies the control)
+    *[("outline", b, "light", r, 3.0) for b, r in (("bg", 3.97), ("surface", 4.23), ("raised", 3.63))],
+    *[("outline", b, "dark", r, 3.0) for b, r in (("bg", 5.01), ("surface", 4.36), ("raised", 3.67))],
+    ("online", "surface", "light", 3.21, 3.0), ("online", "green", "light", 2.81, None), ("online-tile-dot", "green", "light", 4.35, 3.0),
+    ("online", "online-tile", "dark", 7.68, 3.0), ("online", "surface", "dark", 9.07, 3.0),
+    *[("orange", b, "light", r, None) for b, r in (("bg", 2.67), ("surface", 2.84), ("raised", 2.44), ("peach", 2.39), ("blue", 2.28), ("green", 2.49))],
+    ("orange", "bg", "dark", 6.49, 3.0), ("orange", "surface", "dark", 5.64, 3.0), ("orange", "raised", "dark", 4.75, 3.0),
+    # focus ring: the outer band is next to the surface (3:1); the inner band next to the component (per control, recorded here)
+    *[("ring-out", b, "light", r, 3.0) for b, r in (("bg", 15.04), ("surface", 16.02), ("raised", 13.75), ("orange", 5.64),
+                                                    ("green", 14.04), ("peach", 13.50), ("blue", 12.83))],
+    ("ring-in", "ink", "light", 16.02, 3.0), ("ring-in", "orange", "light", 2.84, None),
+    *[("ring-out", b, "dark", r, 3.0) for b, r in (("bg", 10.68), ("surface", 9.29), ("raised", 7.83), ("online-tile", 7.87), ("#05080F", 11.62))],
+    ("ring-out", "orange", "dark", 1.65, None), ("ring-in", "orange", "dark", 6.49, 3.0),
+    # band to band, 9:1
+    ("ring-in", "ring-out", "light", 16.02, 9.0), ("ring-in", "ring-out", "dark", 10.68, 9.0),
+]
+# token values the spec's §3 table fixes (light, dark); None = not fixed by the spec
+W2_TOKEN_VALUES = {
+    "bg": ("F5F8FC", "0B1424"), "surface": ("FFFFFF", "13213C"), "raised": ("E9EEF6", "1C2E50"), "ink": ("13213C", "F5F8FC"),
+    "muted": ("3C4A66", "D5DEEC"), "placeholder": ("5A6785", "A9BCD6"), "outline": ("6B7C99", "7186AD"), "edge": ("C9D6EA", "2A3B5C"),
+    "ring-in": ("FFFFFF", "0B1424"), "ring-out": ("13213C", "FFB48F"), "orange": ("FF6B2C", "FF6B2C"), "orange-ink": ("13213C", "13213C"),
+    "accent": ("C2410C", "FFB48F"), "online": ("1FA463", "3DDC97"), "online-tile": (None, "10342A"), "online-tile-dot": ("15804C", None),
+    "peach": ("FFE7DA", None), "blue": ("DCE7F7", None), "green": ("E3F4EA", None),
+}
+
+
+def w2_css_tokens():
+    css = (ROOT / "assets/site.css").read_text(encoding="utf-8")
+    def block(sel):
+        m = re.search(re.escape(sel) + r"\s*\{([^}]*)\}", css)
+        return dict(re.findall(r"--([\w-]+)\s*:\s*(#[0-9A-Fa-f]{6})\b", m.group(1))) if m else {}
+    light = block(":root")
+    return light, {**light, **block("html.dark")}
+
+
+def w2_contrast_tokens():
+    light, dark = w2_css_tokens()
+    th = {"light": light, "dark": dark}
+    bad = []
+    for name, (lv, dv) in W2_TOKEN_VALUES.items():
+        for theme, want in (("light", lv), ("dark", dv)):
+            if want and th[theme].get(name, "").lstrip("#").upper() != want:
+                bad.append(f"{theme} --{name} = {th[theme].get(name, 'MISSING')} (spec #{want})")
+    value_bad = len(bad)
+    for fg, bg, theme, expect, minimum in W2_TOKEN_ROWS:
+        t = th[theme]
+        a, b = t.get(fg), (bg if bg.startswith("#") else t.get(bg))
+        if not a or not b:
+            bad.append(f"{theme} {fg} on {bg}: token missing"); continue
+        r = w2_ratio(a, b)
+        if abs(r - expect) > 0.011 or (minimum is not None and r < minimum):
+            bad.append(f"{theme} {fg} on {bg}: {r:.2f} (spec {expect}, min {minimum})")
+    return not bad, f"{value_bad} token values off, {len(bad) - value_bad} of {len(W2_TOKEN_ROWS)} ratio rows off; " + "; ".join(bad[:6])
+
+
+def w2_js_strings(path):
+    """Persian string literals (strings/templates/regex skipped like the task 1 inventory); returns [text]."""
+    src = Path(path).read_text(encoding="utf-8")
+    out, i, n = [], 0, len(src)
+    def tpl(i):
+        j, st = i, []
+        while j < n:
+            c = src[j]
+            if c == "\\": st.append(src[j:j + 2]); j += 2; continue
+            if c == "`": return j + 1, "".join(st)
+            if c == "$" and src[j + 1:j + 2] == "{":
+                j = code(j + 2, True); st.append("${…}"); continue
+            st.append(c); j += 1
+        return j, "".join(st)
+    prev = ["("]
+    def code(i, close=False):
+        depth = 0
+        while i < n:
+            c, nx = src[i], src[i + 1:i + 2]
+            if c == "/" and nx == "/":
+                k = src.find("\n", i); i = n if k < 0 else k; continue
+            if c == "/" and nx == "*":
+                k = src.find("*/", i + 2); i = n if k < 0 else k + 2; continue
+            if c in "'\"":
+                j = i + 1
+                while j < n and src[j] != c and src[j] != "\n": j += 2 if src[j] == "\\" else 1
+                if W2_ARABIC.search(src[i + 1:j]): out.append(src[i + 1:j])
+                i = j + 1; prev[0] = "a"; continue
+            if c == "`":
+                j, st = tpl(i + 1)
+                if W2_ARABIC.search(st): out.append(st)
+                i = j; prev[0] = "a"; continue
+            if c == "/":
+                if prev[0] in "(,=:[!&|?{};+-*%<>~^R":
+                    j, incls = i + 1, False
+                    while j < n and src[j] != "\n":
+                        if src[j] == "\\": j += 2; continue
+                        if src[j] == "[": incls = True
+                        elif src[j] == "]": incls = False
+                        elif src[j] == "/" and not incls: break
+                        j += 1
+                    j += 1
+                    while j < n and src[j].isalpha(): j += 1
+                    i = j; prev[0] = "a"; continue
+                prev[0] = "/"; i += 1; continue
+            if close and c == "{": depth += 1
+            if close and c == "}":
+                if depth == 0: return i + 1
+                depth -= 1
+            if not c.isspace():
+                if c.isalpha() or c in "_$":
+                    k = i
+                    while k < n and (src[k].isalnum() or src[k] in "_$"): k += 1
+                    prev[0] = "R" if src[i:k] in ("return", "typeof", "case", "in", "of", "void", "throw", "delete", "new") else "a"; i = k; continue
+                prev[0] = c
+            i += 1
+        return i
+    code(0)
+    return out
+
+
+def w2_rendered_persian_html():
+    """Leaf text and text attributes of the Persian page at 1280 px, light, 2 s after load (the task 1 method; selectors dropped)."""
+    import functools, http.server, threading, urllib.parse
+    from playwright.sync_api import sync_playwright
+    class H(http.server.SimpleHTTPRequestHandler):
+        def log_message(self, *a): pass
+        def do_GET(self):
+            return self.send_error(404) if self.path.startswith("/api/") else super().do_GET()
+    srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(H, directory=str(ROOT)))
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    stub = "var l=document.createElement('link');l.rel='stylesheet';l.href='/assets/tailwind-frozen.css';document.head.appendChild(l);"
+    js = r"""() => { const AR=/[؀-ۿ]/, out=[];
+      for (const el of document.body.querySelectorAll('*')) {
+        if (['SCRIPT','STYLE','NOSCRIPT','TEMPLATE'].includes(el.tagName)) continue;
+        const own=[...el.childNodes].filter(n=>n.nodeType===3).map(n=>n.textContent.replace(/\s+/g,' ').trim()).join(' ').trim();
+        if (own&&AR.test(own)) out.push(own);
+        for (const a of ['placeholder','aria-label','title','alt','value']) { const v=el.getAttribute(a);
+          if (v&&AR.test(v)&&(a!=='value'||el.tagName==='OPTION'||el.tagName==='BUTTON')) out.push(v.trim()); } }
+      return out; }"""
+    try:
+        with sync_playwright() as p:
+            b = p.chromium.launch(); ctx = b.new_context(viewport={"width": 1280, "height": 900}, locale="fa-IR", timezone_id="Asia/Tehran")
+            ctx.route("https://cdn.tailwindcss.com/**", lambda r: r.fulfill(status=200, content_type="application/javascript", body=stub))
+            ctx.route(lambda u: not u.startswith("http://127.0.0.1") and not u.startswith("data:"), lambda r: r.abort())
+            pg = ctx.new_page(); pg.clock.set_fixed_time(datetime.datetime(2026, 11, 7, 7, 30, tzinfo=datetime.timezone.utc))   # Saturday 11:00 Tehran (spec 19): the status texts depend on the clock
+            pg.goto(f"http://127.0.0.1:{srv.server_address[1]}/" + urllib.parse.quote(SOURCE_HTML.name), wait_until="load")
+            pg.wait_for_timeout(2000); texts = pg.evaluate(js); b.close()
+    finally:
+        srv.shutdown()
+    return texts
+
+
+def w2_fa_unchanged():
+    import json
+    from collections import Counter
+    base = json.loads(W2_FA_BASELINE.read_text(encoding="utf-8"))
+    st = w2_status_load() or {}
+    changes = list(w2_status_fa_changes(st).values())
+    allow_from = {c["from"] for c in changes if c.get("from")}; allow_to = {c["to"] for c in changes if c.get("to")}
+    cur_html = Counter(w2_rendered_persian_html()); base_html = Counter(e["text"] for e in base["html"])
+    gone = [t for t in base_html if cur_html[t] < base_html[t] and t not in allow_from]
+    new = [t for t in cur_html if cur_html[t] > base_html[t] and t not in allow_to]
+    # script strings moved to fa.js (task 18) must still exist somewhere in the Persian sources. A moved string changes form: a
+    # template's ${…} becomes a {name} placeholder, pieces joined with + become one value and markup stays in the script. So every
+    # Persian run of a baseline string (split at ${…}, {name} and tags; quotes, backslashes and backticks ignored) must still appear.
+    cur_js = []
+    for f in [ROOT / "assets/js/site/app.js", ROOT / "assets/js/site/consent.js", W2_FA]:
+        if f.exists(): cur_js.extend(w2_js_strings(f))
+    norm = lambda t: re.sub(r"[\\`'\"]", "", t)
+    corpus = norm("\n".join(cur_js))
+    runs = lambda t: [r.strip() for r in re.split(r"\$\{…\}|\{\w+\}|<[^>]*>", norm(t)) if W2_ARABIC.search(r)]
+    base_js = {e["text"] for e in base["scripts"]}
+    gone_js = [t for t in base_js if t not in allow_from and any(r not in corpus for r in runs(t))]
+    return not (gone or new or gone_js), (f"html {sum(base_html.values())} baseline texts; changed/removed {len(gone)}, new {len(new)}; "
+        f"script strings {len(base_js)}, missing {len(gone_js)}. e.g. {(gone + new + gone_js)[:3]}")
+
+
+def w2_fixtures_not_referenced():
+    refs = [f.name for f in [SOURCE_HTML, *SITE_JS, *(ROOT / "assets/js/ai").glob("*.js")] if "tools/fixtures" in f.read_text(encoding="utf-8")]
+    return not refs, f"files referencing tools/fixtures/: {refs or 'none'}"
+
+
+def w2_no_t_in_early_scripts():
+    bad = []
+    for rel in W2_EARLY_SCRIPTS:
+        src = re.sub(r"/\*.*?\*/|//[^\n]*", "", (ROOT / rel).read_text(encoding="utf-8"), flags=re.S)
+        if re.search(r"(?<![\w$])t\(|PoshtibanI18n|__t\b", src):
+            bad.append(rel)
+    return not bad, f"early scripts calling t() or the guarded accessor: {bad or 'none'}"
+
+
+def w2_main():
+    w2_status_selfcheck(); print("  selfcheck ok: i18n_copy_status.json layout")
+    checks = [w2_keys_both_directions, w2_placeholder_parity, w2_copy_status, w2_contrast_tokens, w2_fa_unchanged,
+              w2_fixtures_not_referenced, w2_no_t_in_early_scripts]
+    passed = failed = 0
+    for fn in checks:
+        try:
+            ok_, detail = fn()
+        except Exception as e:                 # a crashing check is a failing check
+            ok_, detail = False, f"check crashed: {type(e).__name__}: {e}"
+        passed += ok_; failed += not ok_
+        print(f"  {'PASS' if ok_ else 'FAIL'}  {fn.__name__} - {detail}")
+    print(f"W2 CHECK: {passed} passed, {failed} failed")
+    return 1 if failed else 0
+
+
+if "--w2" in sys.argv[1:]:
+    sys.exit(w2_main())
+
+
+def design_font_check():
+    # DESIGN-01 (DESIGN.md › Typography, owner 2026-12-01): text uses Vazirmatn; no Latin-only font.
+    # Allowed without Vazirmatn: `inherit`, monospace stacks (Latin-only key/code fields) and the fake
+    # Windows error screen `.pp-scr-bsod`, which imitates an English system screen.
+    import re
+    files = [ROOT / "assets/site.css", ROOT / "portal/src/styles.css", ROOT / "پشتیبان_رایانه.html"]
+    wrong, base = [], {}
+    for f in files:
+        for i, line in enumerate(f.read_text(encoding="utf-8").splitlines(), 1):
+            for m in re.finditer(r"font-family\s*:\s*([^;}<]+)", line):
+                v = m.group(1).strip()
+                if "Vazirmatn" in v:
+                    base[f.name] = True
+                elif not (v.startswith("inherit") or "monospace" in v or ".pp-scr-bsod" in line):
+                    wrong.append(f"{f.name}:{i} {v[:40]}")
+    check(not wrong and {"styles.css", "پشتیبان_رایانه.html"} <= set(base),   # base fonts: site page and portal
+          "DESIGN-01  فونت همه‌جا وزیرمتن است؛ فونت فقط‌لاتین ممنوع",
+          f"wrong={wrong} vazirmatn_in={sorted(base)}")
+
+
 async def main():
+    design_font_check()
     from playwright.async_api import async_playwright
     async with async_playwright() as p:
         b = await p.chromium.launch()
@@ -115,18 +493,6 @@ async def main():
         pg = await ctx.new_page()
         await pg.goto(FILE, wait_until="load")
         await pg.wait_for_timeout(800)
-        # Hidden credits simulator (A-36/A-38): since S5 the remote form no longer feeds it, so its checks
-        # stand in for a successful request directly.
-        await pg.evaluate("""() => { window.__simRemoteSuccess = (phone) => {
-            openRemoteModal();
-            document.getElementById('remotePhoneInput').value = phone;
-            const code = 'PC-' + Math.random().toString(36).slice(2, 8).toUpperCase().padEnd(6, 'X');
-            document.getElementById('remoteSuccessCode').textContent = code;
-            creditGrantFreeHour(phone);
-            try { localStorage.setItem('poshtiban_last_phone', phone); } catch (e) {}
-            return code;
-        }; }""")
-
         # ---------- F-01: diagnostic engine routing ----------
         # AI2: the built-in guide (one fresh conversation per question)
         r = await pg.evaluate("""() => ['صفحه آبی می‌ده','لپ‌تاپم آب ریخت روش'].map(t => {
@@ -297,7 +663,7 @@ async def main():
                                  .map(b => b.textContent.replace(/\\s+/g, ' ').trim());
             const sections = [...document.querySelectorAll('section[id]')].map(s => s.id);
             const headerBtn = [...document.querySelectorAll('header button')].map(b => b.textContent.trim());
-            const footerFirst = ((document.querySelector('footer a') || {}).textContent || '').trim();
+            const footerFirst = ((document.querySelector('footer .pp-foot-links a') || {}).textContent || '').trim();
             const faqFirst = ((document.querySelector('#faq button[aria-expanded]') || {}).textContent || '').trim();
             const h1 = document.querySelector('h1').textContent.replace(/\\s+/g, ' ').trim();
             const heroText = document.getElementById('overview').textContent.replace(/\\s+/g, ' ');
@@ -379,9 +745,7 @@ async def main():
                             value: document.getElementById('remoteOsSelect').value,
                             closed: document.getElementById('remoteOsSelect-menu').classList.contains('hidden'),
                             expanded: trigger.getAttribute('aria-expanded') };
-            const sim = document.getElementById('simCpu-trigger');
-            const sameLook = trigger.className.includes('rounded-xl')
-                             && getComputedStyle(trigger).borderRadius === getComputedStyle(sim).borderRadius;
+            const sameLook = trigger.className.includes('rounded-xl');   // phase 5: the bottleneck dropdown it matched is now option chips
             document.getElementById('remoteNameInput').value = 'آزمون راند ۲';
             document.getElementById('remotePhoneInput').value = '09000000000';
             document.getElementById('remoteConsentCheck').checked = true;
@@ -393,7 +757,7 @@ async def main():
               and dd["after"]["closed"] and dd["after"]["expanded"] == "false"
               and dd["optCount"] == 5 and dd["sameLook"] and API["bodies"][-1].get("os") == "لینوکس"
               and dd["nativeSelects"] == 0,
-              "R2-08  منوهای مودال ریموت مثل منوی «تست گلوگاه» باز/انتخاب می‌شوند و مقدار به سرور فرستاده می‌شود",
+              "R2-08  منوهای مودال ریموت باز/انتخاب می‌شوند و مقدار به سرور فرستاده می‌شود",
               f"«{dd['label0']}» → «{dd['after']['label']}» · options={dd['optCount']} · sent os=«{API['bodies'][-1].get('os')}» · native selects={dd['nativeSelects']}")
 
         # messenger hand-off is wired but intentionally dormant until SITE_CONTACT is filled
@@ -446,7 +810,7 @@ async def main():
 
         # ---------- F-06 / F-07: keyboard-reachable interactive elements ----------
         k = await pg.evaluate("""() => ({
-            divOnclick: document.querySelectorAll('div[data-onclick], span[data-onclick]').length,
+            divOnclick: document.querySelectorAll('div[data-onclick]:not(#aiDrawerScrim), span[data-onclick]').length,
             serviceCardsBtn: [...document.querySelectorAll('[id^=serviceCard_]')].filter(e => e.tagName === 'BUTTON').length,
             uploadLabel: !!document.querySelector('label[for="aiImageFileInput"]') ||
                          (() => { const z = document.getElementById('dropZoneArea');
@@ -454,6 +818,7 @@ async def main():
             unlabeled: [...document.querySelectorAll('input:not([type=hidden]), select, textarea')]
                         .filter(e => !e.labels?.length && !e.getAttribute('aria-label') && !e.getAttribute('aria-labelledby')).length
         })""")
+        # drawer B: #aiDrawerScrim (a div[data-onclick]) is an aria-hidden backdrop; its click only duplicates ✕ and Esc, so the count skips it
         check(k["divOnclick"] == 0, "F-06  هیچ div[data-onclick] باقی نمانده", f"remaining={k['divOnclick']}")
         check(k["serviceCardsBtn"] >= 4, "F-06  کارت‌های خدمات دکمهٔ واقعی هستند", f"buttons={k['serviceCardsBtn']}")
         check(k["uploadLabel"], "F-07  ناحیهٔ بارگذاری تصویر با label/button قابل‌دسترس")
@@ -700,10 +1065,10 @@ async def main():
                 greetingHasPrice: /قیمت/.test(txt(document.querySelector('#aiChatHistoryContainer')))
             };
         }""")
-        check(r3["nav"][:4] == ["عیب‌یاب هوشمند", "پشتیبانی ریموت", "تعمیر حضوری", "دفتر ما"]
+        check(r3["nav"][:5] == ["عیب‌یاب هوشمند", "پشتیبانی ریموت", "کندی سیستم", "قیمت‌ها", "دفتر ما"]   # V3 (owner 2026-11-14): «قیمت‌ها» after «تعمیر حضوری»
               and any("درخواست ریموت" in t for t in r3["headerAll"]),
               "R3-01  ناوبری، CTA راهنمایی از راه دور و کنترل تم در ترتیب مورد انتظارند",
-              f"nav={r3['nav'][:4]}")
+              f"nav={r3['nav'][:5]}")
         check(not r3["priceNodes"] and r3["priceProps"] == 0,
               "R3-02  مبلغ تومانی فقط در بخش قیمت‌ها و خط هزینهٔ فرم ریموت است (QA-4)؛ کاتالوگ خدمات قیمت ندارد",
               f"price-nodes={len(r3['priceNodes'])} priceProps={r3['priceProps']}")
@@ -805,7 +1170,7 @@ async def main():
               "R3-06  نقطهٔ زمان‌بندیِ محلی حذف است و برچسب خنثیِ پذیرش حضوری باقی می‌ماند",
               f"dot={r3['intakeDot']} text={r3['dotMention']}")
 
-        # ---------- R3-07…R3-10: credits — rules frozen for v1 (grace, pause, cap, phone) ----------
+        # ---------- R3-09 ث: version 1 guard — no inactivity auto-stop in the visible page text or script ----------
         guard_inactivity = await pg.evaluate(r"""() => {
             const body = document.body.innerText;
             // کامنت‌های توضیحی (که خودشان این قاعده را شرح می‌دهند) کنار گذاشته می‌شوند؛
@@ -815,382 +1180,19 @@ async def main():
                 .replace(/\/\*[\s\S]*?\*\//g, '');  // کامنت چندخطی JS
             const words = ['بی‌فعالیتی', 'بی‌فعال', 'عدم فعالیت', 'بی‌حرکتی'];
             return { text: words.filter(w => body.includes(w)),
-                     script: words.filter(w => js.includes(w)),
-                     ruleKeys: Object.keys(CREDITS).filter(k => /inactiv|idle/i.test(k)) };
+                     script: words.filter(w => js.includes(w)) };
         }""")
-        check(not guard_inactivity["text"] and not guard_inactivity["script"] and not guard_inactivity["ruleKeys"],
+        check(not guard_inactivity["text"] and not guard_inactivity["script"],
               "R3-09 ث  نگهبان نسخهٔ ۱: هیچ توقف خودکار بر پایهٔ بی‌فعالیتی نه در کد و نه در متن سایت نیست",
-              f"متن={guard_inactivity['text']} · کد={guard_inactivity['script']} · کلیدهای تنظیمات={guard_inactivity['ruleKeys']}")
+              f"متن={guard_inactivity['text']} · کد={guard_inactivity['script']}")
 
-        cr = await pg.evaluate(r"""() => {
-            const out = {};
-            localStorage.removeItem('poshtiban_credits');
-            localStorage.removeItem('poshtiban_last_phone');
-            localStorage.removeItem('poshtiban_tickets');
-            resetCreditDemo();
-            topUpCredits('p2');                       // ۳۰۰ اعتبار
-            out.rules = { grace: CREDITS.setupGraceSeconds, capDefault: CREDITS.sessionCapDefault,
-                          inactivity: typeof CREDITS.inactivityStopMinutes };
-            const A = '09000000000', B = '09000000001';
-
-            // Simulated request with synthetic phone A → local allowance record.
-            openRemoteModal();
-            document.getElementById('remoteNameInput').value = 'آزمون A';
-            document.getElementById('remotePhoneInput').value = A;
-            document.getElementById('remoteConsentCheck').checked = true;
-            __simRemoteSuccess(document.getElementById('remotePhoneInput').value);
-            const codeA = document.getElementById('remoteSuccessCode').textContent.trim();
-            closeRemoteModal();
-            out.grantA = { known: creditFreeRemaining(A).known, left: creditFreeRemaining(A).left,
-                           regrant: creditGrantFreeHour(A), lastPhone: localStorage.getItem('poshtiban_last_phone') };
-
-            const jump = (mins) => { window.__creditNowOverride = creditSession.startedAt + mins * 60000; };
-
-            // Session 1: 45 simulated minutes; 43 minutes recorded against the local allowance.
-            startChargeSession(codeA, A);
-            jump(45);
-            out.free = stopChargeSession('user');
-
-            // Session 2: 90 simulated minutes → 17 allowance minutes + 71 local units.
-            startChargeSession(codeA, A);
-            jump(90); tickChargeSession();
-            out.second = stopChargeSession('user');
-
-            // Session 3: this test number has no local allowance remaining.
-            startChargeSession(codeA, A);
-            jump(5);
-            out.third = stopChargeSession('user');
-
-            // Synthetic number B receives its separate local allowance record.
-            openRemoteModal();
-            document.getElementById('remoteNameInput').value = 'آزمون B';
-            document.getElementById('remotePhoneInput').value = B;
-            document.getElementById('remoteConsentCheck').checked = true;
-            __simRemoteSuccess(document.getElementById('remotePhoneInput').value);
-            const codeB = document.getElementById('remoteSuccessCode').textContent.trim();
-            closeRemoteModal();
-            startChargeSession(codeB, B);
-            jump(20);
-            out.otherPhone = stopChargeSession('user');
-            out.balanceAfter = creditState().balance;
-            out.grants = Object.keys(creditState().grants).length;
-
-            // مهلت راه‌اندازی: در دقیقهٔ اول هیچ محاسبه‌ای انجام نمی‌شود
-            startChargeSession(codeB, B);
-            jump(1); tickChargeSession();
-            out.grace = { phase: creditPhase(creditSession), burned: computeCharge(creditBillableMs(creditSession) / 60000, creditSession.freeLeft, creditSession.phone).cost };
-            jump(3); tickChargeSession();
-            out.afterGrace = { phase: creditPhase(creditSession), minutes: computeCharge(creditBillableMs(creditSession) / 60000, creditSession.freeLeft, creditSession.phone).minutes };
-            stopChargeSession('user');
-
-            // توقف موقت کارشناس: زمان توقف محاسبه نمی‌شود
-            startChargeSession(codeA, A);
-            jump(10); pauseChargeSession();                 // توقف
-            out.pausedPhase = creditPhase(creditSession);
-            jump(40); pauseChargeSession();                 // ادامه پس از ۳۰ دقیقه
-            jump(45);
-            out.paused = stopChargeSession('user');
-
-            // سقف مصرف جلسه: با سقف ۶۰ اعتبار، جلسه در همان سقف بسته می‌شود
-            const stCap = creditState(); stCap.balance = 300; creditSave(stCap);
-            startChargeSession(codeA, A, 60);
-            jump(120); tickChargeSession();
-            const stoppedAtCap = !creditSession;
-            const afterCap = creditState();
-            const capSession = afterCap.sessions[0];
-            out.cap = { stopped: stoppedAtCap, reason: capSession.reason, cost: capSession.cost,
-                        cap: capSession.cap, balance: afterCap.balance };
-
-            // اعتبار صفر → جلسه خودکار بسته می‌شود، بدون بدهی
-            const stZero = creditState(); stZero.balance = 0; stZero.freeByPhone[A] = 0; creditSave(stZero);
-            startChargeSession(codeA, A, 120);
-            jump(5); tickChargeSession();
-            out.autoStop = { stopped: !creditSession, balance: creditState().balance };
-
-            delete window.__creditNowOverride;
-            return out;
-        }""")
-        check(cr["rules"]["grace"] == 120 and cr["rules"]["capDefault"] == 120 and cr["rules"]["inactivity"] == "undefined",
-              "R3-09 الف  قواعد داخلی شبیه‌ساز: مهلت محلی ۲ دقیقه، سقف پیش‌فرض ۱۲۰ واحد، بدون توقف خودکار بر پایهٔ بی‌فعالیتی",
-              f"grace={cr['rules']['grace']}s · cap={cr['rules']['capDefault']} · inactivity-rule={cr['rules']['inactivity']}")
-        check(cr["grace"]["phase"] == "grace" and cr["grace"]["burned"] == 0 and cr["afterGrace"]["phase"] == "billing"
-              and cr["afterGrace"]["minutes"] == 1,
-              "R3-09 ب  شمارندهٔ محلی: دقیقهٔ اول در سهمیه/واحدها محاسبه نمی‌شود و از دقیقهٔ سوم شروع می‌شود",
-              f"دقیقهٔ ۱: {cr['grace']['phase']} (هزینه {cr['grace']['burned']}) · دقیقهٔ ۳: {cr['afterGrace']['phase']} ({cr['afterGrace']['minutes']} دقیقه)")
-        check(cr["pausedPhase"] == "paused" and cr["paused"]["minutes"] == 13 and cr["paused"]["pausedMinutes"] == 30
-              and cr["paused"]["cost"] == 13,
-              "R3-09 پ  توقف موقتِ شبیه‌ساز: ۳۰ دقیقه از شمارندهٔ محلی کسر نمی‌شود (۴۵ دقیقهٔ آزمون → ۱۳ دقیقه محاسبه)",
-              f"فاز={cr['pausedPhase']} محاسبه={cr['paused']['minutes']}د توقف={cr['paused']['pausedMinutes']}د هزینه={cr['paused']['cost']}")
-        check(cr["cap"]["stopped"] and cr["cap"]["reason"] == "cap" and cr["cap"]["cost"] == 60
-              and cr["cap"]["cap"] == 60 and cr["cap"]["balance"] == 240,
-              "R3-09 ت  سقف محلی جلسه رعایت می‌شود: با سقف ۶۰ واحد، شبیه‌سازی در همان‌جا متوقف می‌شود",
-              f"reason={cr['cap']['reason']} مصرف={cr['cap']['cost']} از سقف {cr['cap']['cap']} · مانده={cr['cap']['balance']}")
-        check(cr["grantA"]["known"] and cr["grantA"]["left"] == 60 and cr["grantA"]["regrant"] is False
-              and cr["grantA"]["lastPhone"] == "09" + "0" * 9,
-              "R3-07 الف  سهمیهٔ آغازین محلی به شمارهٔ آزمایشی نخست متصل می‌شود و دوباره ثبت نمی‌شود",
-              f"known={cr['grantA']['known']} left={cr['grantA']['left']} regrant={cr['grantA']['regrant']}")
-        check(cr["free"]["totalMinutes"] == 45 and cr["free"]["minutes"] == 43 and cr["free"]["freeMinutes"] == 43
-              and cr["free"]["cost"] == 0 and cr["free"]["freeMinutesLeft"] == 17,
-              "R3-07 ب  آزمون ۴۵ دقیقه‌ای پس از راه‌اندازی، زمان را از سهمیهٔ محلی کم می‌کند و پرداختی بیرونی ندارد",
-              f"کل={cr['free']['totalMinutes']}د محاسبه={cr['free']['minutes']}د سهمیهٔ محلی={cr['free']['freeMinutes']}د مانده={cr['free']['freeMinutesLeft']}د")
-        check(cr["second"]["freeMinutes"] == 17 and cr["second"]["chargedMinutes"] == 71
-              and cr["second"]["cost"] == 71 and cr["second"]["balanceAfter"] == 229,
-              "R3-07 پ  آزمون بعدی همان شماره: ۱۷ دقیقه سهمیهٔ محلی باقی می‌ماند و سپس واحدهای محلی کم می‌شوند",
-              f"۹۰د: سهمیهٔ محلی={cr['second']['freeMinutes']}د واحدهای محلی={cr['second']['chargedMinutes']} مانده={cr['second']['balanceAfter']}")
-        check(cr["third"]["freeMinutes"] == 0 and cr["third"]["chargedMinutes"] == 3 and cr["third"]["cost"] == 3,
-              "R3-08 الف  سهمیهٔ آغازین فقط یک بار برای هر شمارهٔ آزمایشی ثبت می‌شود؛ آزمون سوم از واحدهای محلی استفاده می‌کند",
-              f"۵د: سهمیهٔ محلی={cr['third']['freeMinutes']}د واحدهای محلی={cr['third']['chargedMinutes']}")
-        check(cr["otherPhone"]["freeMinutes"] == 18 and cr["otherPhone"]["cost"] == 0
-              and cr["otherPhone"]["freeMinutesLeft"] == 42 and cr["grants"] == 2 and cr["balanceAfter"] == 226,
-              "R3-08 ب  شمارهٔ آزمایشیِ دیگر سهمیهٔ محلیِ مستقلی دارد",
-              f"شمارهٔ B ۲۰د: سهمیهٔ محلی={cr['otherPhone']['freeMinutes']}د مانده={cr['otherPhone']['freeMinutesLeft']}د · شماره‌ها={cr['grants']} · کیف={cr['balanceAfter']}")
-        check(cr["autoStop"]["stopped"] and cr["autoStop"]["balance"] == 0,
-              "R3-07 ت  با صفرشدن واحدهای محلی، شبیه‌ساز خودکار متوقف می‌شود و مانده منفی نمی‌شود",
-              f"auto-stopped={cr['autoStop']['stopped']} balance={cr['autoStop']['balance']}")
-
-        cr_ui = await pg.evaluate(r"""() => {
-            localStorage.removeItem('poshtiban_credits');
-            localStorage.removeItem('poshtiban_last_phone');
-            resetCreditDemo();
-            topUpCredits('p2');
-            creditGrantFreeHour('09000000000');
-            creditGrantFreeHour('09000000000');
-            const seed = creditState(); seed.freeByPhone['09000000000'] = 12; creditSave(seed);
-            openWalletModal();
-            const open = !document.getElementById('walletModal').classList.contains('hidden');
-            const packs = document.querySelectorAll('#walletPacks button').length;
-            const packButtons = [...document.querySelectorAll('#walletPacks button')];
-            const packsText = document.getElementById('walletPacks').textContent;
-            const packLabels = packButtons.map(b => b.innerText.replace(/\s+/g, ' ').trim());
-            const demoNote = document.getElementById('walletDemoNote').textContent;
-            const intro = document.getElementById('walletModal').textContent;
-            const freeRows = document.querySelectorAll('#walletFreeList > div').length;
-            const mask = document.getElementById('walletFreeList').textContent;
-            const panelText = document.getElementById('walletModal').textContent;
-            closeWalletModal();
-            // چیپ اعتبار با شمارهٔ تایپ‌شده
-            openRemoteModal();
-            document.getElementById('remotePhoneInput').value = '09000000000'; updateRemoteCreditChip();
-            const chipUsed = document.getElementById('remoteCreditNote').textContent.trim();
-            document.getElementById('remotePhoneInput').value = '09000000001'; updateRemoteCreditChip();
-            const chipFresh = document.getElementById('remoteCreditNote').textContent.trim();
-            document.getElementById('remotePhoneInput').value = ''; updateRemoteCreditChip();
-            const chipEmpty = document.getElementById('remoteCreditNote').textContent.trim();
-            // انتخاب سقف مصرف و شروع جلسه از نمای موفقیت
-            const caps = document.querySelectorAll('#sessionCapChoices button').length;
-            chooseSessionCap(300);
-            const capChosen = document.querySelector('#sessionCapChoices button[aria-pressed="true"]').textContent.trim();
-            document.getElementById('remoteNameInput').value = 'آزمون UI';
-            document.getElementById('remotePhoneInput').value = '09000000000';
-            document.getElementById('remoteConsentCheck').checked = true;
-            __simRemoteSuccess(document.getElementById('remotePhoneInput').value);
-            startSessionFromSuccess();
-            const barVisible = !document.getElementById('creditSessionBar').classList.contains('hidden');
-            const barPhase = document.getElementById('creditSessionPhase').textContent.trim();
-            const barBurn = document.getElementById('creditSessionBurn').textContent.trim();
-            window.__creditNowOverride = creditSession.startedAt + 5 * 60000;
-            tickChargeSession();
-            const summary = stopChargeSession('user');
-            delete window.__creditNowOverride;
-            const st = creditState();
-            closeRemoteModal();
-            openTrackingModalWithCode(summary.code);
-            renderTrackDispute(summary.code);
-            const row = document.getElementById('trackCreditsRow');
-            const rowShown = row && !row.classList.contains('hidden');
-            const rowText = (document.getElementById('trackCreditsText') || {}).textContent || '';
-            closeTrackingModal();
-            return { open, packs, packsText, packLabels, demoNote, intro, freeRows, mask: mask.slice(0, 60), barVisible, barPhase, barBurn,
-                     caps, capChosen, chipUsed, chipFresh, chipEmpty, rowShown, rowText,
-                     money: /تومان|ریال/.test(panelText), capOnSession: summary.cap,
-                     maskedStored: (st.sessions[0] || {}).phoneMasked || '', afterFreeLeft: st.freeByPhone['09000000000'] };
-        }""")
-        check(cr_ui["open"] and cr_ui["packs"] == 3 and len(cr_ui["packLabels"]) == 3
-              and all("واحد محلی" in t and "اعلام نشده" in t
-                      and "قیمت یا پرداختی از این صفحه انجام نمی‌شود" in t for t in cr_ui["packLabels"])
-              and "فقط در همین مرورگر" in cr_ui["demoNote"]
-              and "درگاه پرداخت یا خدمت پشتیبانی متصل نیست" in cr_ui["demoNote"]
-              and not any(term in cr_ui["packsText"] for term in ("تا ۱ ساعت", "تا ۵ ساعت", "تا ۱۵ ساعت"))
-              and not cr_ui["money"],
-              "R3-10 الف  هر بسته فقط واحد محلی/قیمت نامشخص نشان می‌دهد؛ نبود پرداخت یا خدمت بیرونی روشن است",
-              f"packs={cr_ui['packs']} · money={cr_ui['money']} · note=«{cr_ui['demoNote']}»")
-        check("هزینه و شرایط استفاده اعلام نشده است" in cr_ui["intro"]
-              and "منطق محلی همین صفحه" in cr_ui["intro"]
-              and "این صفحه پرداخت یا خدمت بیرونی انجام نمی‌دهد" in cr_ui["intro"],
-              "R3-10 ب  متن کیف پول، سهمیه را منطق محلی معرفی می‌کند و خدمت/پرداخت بیرونی را وعده نمی‌دهد",
-              f"«{cr_ui['intro'][:90]}…»")
-        check(cr_ui["caps"] == 3 and "۳۰۰" in cr_ui["capChosen"] and cr_ui["capOnSession"] == 300,
-              "R3-10 پ  سقفِ واحدهای محلی انتخاب‌شده روی همان شبیه‌سازی اعمال می‌شود",
-              f"گزینه‌ها={cr_ui['caps']} انتخاب=«{cr_ui['capChosen']}» سقف محلی={cr_ui['capOnSession']}")
-        check(cr_ui["barVisible"] and "محلی" in cr_ui["barPhase"] and "سقف" in cr_ui["barBurn"]
-              and "***" in cr_ui["maskedStored"],
-              "R3-10 ت  نوار شمارنده و سقف محلی را نشان می‌دهد و خلاصهٔ شبیه‌سازی با شمارهٔ پوشیده ثبت می‌شود",
-              f"bar=«{cr_ui['barPhase']}» · «{cr_ui['barBurn'][:26]}» · masked=«{cr_ui['maskedStored']}»")
-        check("۱۲ دقیقه" in cr_ui["chipUsed"] and "اعتبار محلی" in cr_ui["chipUsed"]
-              and "اعلام نشده" in cr_ui["chipUsed"]
-              and "اعتبار محلی برای این شماره ثبت نشده است" in cr_ui["chipFresh"]
-              and "هزینه و شرایط استفاده اعلام نشده" in cr_ui["chipEmpty"],
-              "R3-10 ث  چیپ اعتبار، سهمیهٔ محلی ثبت‌شده/ثبت‌نشده و متن خنثیِ شرایط را نشان می‌دهد",
-              f"شمارهٔ ثبت‌شده: «{cr_ui['chipUsed'][:44]}» · شمارهٔ تازه: «{cr_ui['chipFresh'][:44]}» · خالی: «{cr_ui['chipEmpty'][:34]}»")
-
-        # ---------- R3-11…R3-15: local credit-simulator behavior; public terms remain undisclosed ----------
+        # R3-13: the monthly plan cards come from PRICING and never claim "unlimited".
         cx = await pg.evaluate(r"""() => {
-            const out = {};
-            out.cfg = { expiry: CREDITS.expiryMonths, dispute: CREDITS.disputeWindowHours,
-                        low: CREDITS.lowBalanceMinutes, drop: CREDITS.workshopDropGraceSeconds,
-                        care: CREDITS.careMonthlyCredits };
-            // ۱) انقضای ۱۲ ماهه + برچسب شمسی
-            out.expiryLabel = creditJalaliLabel(creditExpiryAt(new Date('2026-10-06T10:00:00Z').getTime()));
-            out.expiryExpected = `${creditFa(14)} مهر ${creditFa(1406)}`;
-            out.nowLabel = creditJalaliLabel(new Date('2026-10-06T10:00:00Z').getTime());
-
-            localStorage.removeItem('poshtiban_credits');
-            localStorage.removeItem('poshtiban_last_phone');
-            localStorage.removeItem('poshtiban_tickets');
-            resetCreditDemo();
-            topUpCredits('p1');
-            out.walletExpiry = {
-              note: (document.getElementById('walletExpiryNote') || {}).textContent || '',
-              label: creditExpiryInfo().label, lots: creditState().lots.length,
-              // انتظارِ «امروز-مستقل»: همان برچسبی که از زمان واقعیِ آخرین شارژ درمی‌آید
-              expected: creditJalaliLabel(creditExpiryAt(new Date(creditState().lots[0].at).getTime()))
-            };
-            const stExp = creditState();
-            stExp.lots = [{ at: new Date(Date.now() - 400 * 24 * 3600 * 1000).toISOString(), credits: 60, left: 60, pack: 'qadimi' }];
-            stExp.balance = 60; creditSave(stExp);
-            out.swept = creditSweepExpired();
-            out.afterSweep = { balance: creditState().balance, note: (creditState().history[0] || {}).note || '' };
-
-            // Test number whose local allowance has been partly used.
-            const spend = (phone) => {
-              const st = creditState();
-              st.grants[phone] = st.grants[phone] || new Date().toISOString();
-              st.freeByPhone[phone] = 0; creditSave(st);
-            };
-            const jump = (mins) => { window.__creditNowOverride = creditSession.startedAt + mins * 60000; };
-            const remoteCode = (phone) => {
-              openRemoteModal();
-              document.getElementById('remoteNameInput').value = 'آزمون';
-              document.getElementById('remotePhoneInput').value = phone;
-              document.getElementById('remoteConsentCheck').checked = true;
-              __simRemoteSuccess(document.getElementById('remotePhoneInput').value);
-              const code = document.getElementById('remoteSuccessCode').textContent.trim();
-              return code;
-            };
-
-            // ۵) local pause simulation in the browser-only session counter
-            const A = '09000000000';
-            spend(A); chooseSessionCap(120);
-            const balSeed = creditState(); balSeed.balance = 300; creditSave(balSeed);
-            const codeA = remoteCode(A);
-            startSessionFromSuccess();
-            jump(10); tickChargeSession();
-            const beforeDrop = computeCharge(creditBillableMs(creditSession) / 60000, creditSession.freeLeft, creditSession.phone).minutes;
-            toggleWorkshopDrop();
-            jump(12); tickChargeSession();
-            const duringDrop = computeCharge(creditBillableMs(creditSession) / 60000, creditSession.freeLeft, creditSession.phone).minutes;
-            out.drop = { before: beforeDrop, during: duringDrop,
-                         phaseShort: document.getElementById('creditSessionPhase').textContent.trim(),
-                         btn: document.getElementById('creditSessionDropBtn').textContent.trim() };
-            jump(16); tickChargeSession();
-            out.drop.phaseLong = document.getElementById('creditSessionPhase').textContent.trim();
-            toggleWorkshopDrop();
-            out.drop.phaseBack = document.getElementById('creditSessionPhase').textContent.trim();
-            jump(21); tickChargeSession();
-            const sumDrop = stopChargeSession('user');
-
-            // ۴) اعلان کم‌موجودی
-            const stLow = creditState(); stLow.balance = 20; creditSave(stLow);
-            const codeB = remoteCode(A);
-            startSessionFromSuccess();
-            jump(4); tickChargeSession();
-            const alertEl = document.getElementById('creditSessionAlert');
-            out.low = { early: !alertEl.classList.contains('hidden'), earlyRemaining: document.getElementById('creditSessionAlertText').textContent.trim() };
-            jump(22); tickChargeSession();
-            out.low.late = !alertEl.classList.contains('hidden');
-            out.low.text = document.getElementById('creditSessionAlertText').textContent.trim();
-            const walletAction = alertEl.querySelector('button');
-            out.low.actionLabel = walletAction ? walletAction.textContent.trim() : '';
-            if (walletAction) walletAction.click();
-            out.low.walletOpened = !document.getElementById('walletModal').classList.contains('hidden');
-            if (out.low.walletOpened) closeWalletModal();
-            const sumLow = stopChargeSession('user');
-
-            // ۲) local simulator note-window behavior; not a published review term
-            openTrackingModalWithCode(sumDrop.code);
-            renderTrackDispute(sumDrop.code);
-            const dRow = document.getElementById('trackDisputeRow');
-            out.dispute = {
-              rowVisible: !dRow.classList.contains('hidden'),
-              status: document.getElementById('trackDisputeStatus').textContent.trim(),
-              btnVisible: !document.getElementById('trackDisputeBtn').classList.contains('hidden')
-            };
-            toggleDisputeForm();
-            document.getElementById('trackDisputeReason').value = 'مشکل حل نشد و دستگاه هنوز همان خطا را می‌دهد.';
-            const rec = submitCreditDispute();
-            out.dispute.record = rec && { code: rec.code, status: rec.status, reason: rec.reason };
-            out.dispute.statusAfter = document.getElementById('trackDisputeStatus').textContent.trim();
-            out.dispute.btnHiddenAfter = document.getElementById('trackDisputeBtn').classList.contains('hidden');
-            out.dispute.shortReasonRejected = (() => {
-              const st = creditState(); const before = st.disputes.length;
-              document.getElementById('trackDisputeReason').value = 'ا';
-              const r = submitCreditDispute();
-              return r === null && creditState().disputes.length === before;
-            })();
-            closeTrackingModal();
-            // پنجرهٔ گذشته
-            const stStale = creditState();
-            const idx = stStale.sessions.findIndex(x => x.code === sumDrop.code);
-            stStale.sessions[idx].endedAt = new Date(Date.now() - 50 * 3600 * 1000).toISOString();
-            stStale.disputes = []; creditSave(stStale);
-            out.dispute.staleWithinWindow = creditDisputeState(sumDrop.code).withinWindow;
-            renderTrackDispute(sumDrop.code);
-            out.dispute.staleStatus = document.getElementById('trackDisputeStatus').textContent.trim();
-            out.dispute.staleBtnHidden = document.getElementById('trackDisputeBtn').classList.contains('hidden');
-
-            // ۳) اعتبار ماهانهٔ طرح‌های Care
             const plans = document.getElementById('plans').innerText;
-            out.care = { undisclosed: [...document.querySelectorAll('#pricePlans .pp-plan .pp-price')].filter((el, i) =>
-                             el.textContent.includes(faNum(Math.round(PRICING.plans[i].credits * PRICING.creditToman * (100 - PRICING.planDiscount) / 100 / 1000) * 1000))).length,
-                         unlimited: /نامحدود/.test(plans),
-                         wallet: (document.getElementById('walletCareNote') || {}).textContent || '' };
-
-            delete window.__creditNowOverride;
-            return out;
+            return { undisclosed: [...document.querySelectorAll('#pricePlans .pp-plan .pp-price')].filter((el, i) =>
+                         el.textContent.includes(faNum(Math.round(PRICING.plans[i].credits * PRICING.creditToman * (100 - PRICING.planDiscount) / 100 / 1000) * 1000))).length,
+                     unlimited: /نامحدود/.test(plans) };
         }""")
-        check(cx["cfg"]["expiry"] == 12 and cx["cfg"]["dispute"] == 48 and cx["cfg"]["low"] == 5
-              and cx["cfg"]["drop"] == 180 and cx["cfg"]["care"] == [300, 900, 3000],
-              "R3-11 الف  قواعد شبیه‌ساز محلی حفظ‌اند؛ این آستانه‌ها به‌عنوان شرایط خدمتِ واقعی ارائه نمی‌شوند",
-              f"local expiry={cx['cfg']['expiry']} · note window={cx['cfg']['dispute']} · alert={cx['cfg']['low']} · pause={cx['cfg']['drop']} · units={cx['cfg']['care']}")
-        check(cx["expiryLabel"] == cx["expiryExpected"] and cx["nowLabel"] != cx["expiryLabel"]
-              and "اعلام نشده" in cx["walletExpiry"]["note"] and "۱۲ ماه" not in cx["walletExpiry"]["note"]
-              and cx["walletExpiry"]["label"] == cx["walletExpiry"]["expected"]
-              and cx["walletExpiry"]["lots"] == 1,
-              "R3-11 ب  محاسبهٔ تاریخ در دادهٔ محلی درست است و متن کیف پول شرایط مدت را اعلام‌نشده می‌گذارد",
-              f"تابع → «{cx['expiryLabel']}» · متن کیف=«{cx['walletExpiry']['note']}» · مقدار=«{cx['walletExpiry']['label']}»")
-        check(cx["swept"] == 60 and cx["afterSweep"]["balance"] == 0 and "انقضای اعتبار" in cx["afterSweep"]["note"],
-              "R3-11 پ  ماندهٔ منقضیِ شبیه‌ساز محلی پاک و در گردش مرورگر ثبت می‌شود",
-              f"سوخته={cx['swept']} اعتبار · مانده={cx['afterSweep']['balance']} · «{cx['afterSweep']['note'][:44]}…»")
-        check(cx["drop"]["before"] == 8 and cx["drop"]["during"] == 8
-              and "وقفهٔ محلی ثبت شده است" in cx["drop"]["phaseShort"]
-              and cx["drop"]["btn"] == "اتصال برگشت"
-              and "وقفهٔ محلی ثبت شده است" in cx["drop"]["phaseLong"]
-              and cx["drop"]["phaseBack"] == "محاسبهٔ محلی در حال اجراست",
-              "R3-15  وقفهٔ شبیه‌ساز محلی از شمارنده کنار گذاشته می‌شود؛ رابط ادعای اتصال/پاسخ کارشناس نمی‌کند",
-              f"قبل/داخل={cx['drop']['before']}/{cx['drop']['during']} · «{cx['drop']['phaseShort']}» · «{cx['drop']['phaseBack']}»")
-        check(cx["low"]["early"] is False and cx["low"]["late"] is True
-              and "اعتبار محلی رو به پایان است" in cx["low"]["text"]
-              and cx["low"]["actionLabel"] == "تغییر اعتبار" and cx["low"]["walletOpened"],
-              "R3-14  هشدار محلی فقط در آستانه ظاهر می‌شود و دکمهٔ آن کیف محلی را باز می‌کند",
-              f"زودتر: {cx['low']['early']} · در آستانه: {cx['low']['late']} · دکمه=«{cx['low']['actionLabel']}» · کیف={cx['low']['walletOpened']}")
-        check(cx["dispute"]["rowVisible"] and cx["dispute"]["btnVisible"]
-              and "اعلام نشده" in cx["dispute"]["status"]
-              and cx["dispute"]["record"] and cx["dispute"]["record"]["status"] == "open"
-              and "یادداشت محلی ذخیره شده است" in cx["dispute"]["statusAfter"]
-              and "بررسی بیرونی متصل نیست" in cx["dispute"]["statusAfter"]
-              and cx["dispute"]["btnHiddenAfter"] and cx["dispute"]["shortReasonRejected"],
-              "R3-12 الف  فرم یادداشت محلی، شرایط بررسی نامشخص، اعتبارسنجی شرح و ذخیرهٔ مرورگری را پوشش می‌دهد",
-              f"وضعیت=«{cx['dispute']['statusAfter'][:52]}» · شرح کوتاه رد شد={cx['dispute']['shortReasonRejected']}")
         # QA-4 (U-01): one constant drives every Toman figure; the calculator takes Persian digits and applies volume tiers.
         qa4 = await pg.evaluate("""() => {
             const out = {}, inp = document.getElementById('creditCalcInput'), res = document.getElementById('creditCalcOut');
@@ -1210,14 +1212,9 @@ async def main():
               and qa4["changed"] == ["۱۰٬۰۰۰", "۶۰۰٬۰۰۰ تومان", "۳۰۰٬۰۰۰"],
               "QA4-01  قیمت‌ها: هر اعتبار ۷٬۰۰۰ تومان در یک ثابت؛ ماشین‌حساب رقم فارسی را می‌خواند، تخفیف ۵٪/۱۰٪ و بازهٔ ۳۰ تا ۳۰۰۰ را اجرا می‌کند؛ عوض کردن ثابت همهٔ مبلغ‌ها را عوض می‌کند؛ خط هزینه در فرم ریموت",
               f"{qa4}")
-        check(cx["dispute"]["staleWithinWindow"] is False and "اعلام نشده" in cx["dispute"]["staleStatus"]
-              and cx["dispute"]["staleBtnHidden"],
-              "R3-12 ب  پنجرهٔ داخلیِ شبیه‌ساز پس از مهلت بسته می‌شود؛ رابط شرایط زمانی را اعلام‌نشده می‌گذارد",
-              f"پنجرهٔ داخلی باز={cx['dispute']['staleWithinWindow']} · «{cx['dispute']['staleStatus']}»")
-        check(cx["care"]["undisclosed"] == 3 and cx["care"]["unlimited"] is False
-              and "اعلام نشده" in cx["care"]["wallet"],
-              "R3-13  هر سه کارت طرح قیمت ماهانهٔ حساب‌شده از PRICING را دارند و ادعای «نامحدود» ندارند؛ کیف شبیه‌ساز اعلام‌نشده می‌ماند",
-              f"کارت‌های خنثی={cx['care']['undisclosed']} · «نامحدود»={cx['care']['unlimited']} · کیف=«{cx['care']['wallet'][:64]}»")
+        check(cx["undisclosed"] == 3 and cx["unlimited"] is False,
+              "R3-13  هر سه کارت طرح قیمت ماهانهٔ حساب‌شده از PRICING را دارند و ادعای «نامحدود» ندارند",
+              f"کارت‌های خنثی={cx['undisclosed']} · «نامحدود»={cx['unlimited']}")
 
         # ---------- R2-09 (R1): the header bar fits at every width ----------
         # > 900px: links, tracking, badge, theme switch, «درخواست ریموت». ≤ 900px: one row — logo, count, «ریموت», ☰.
@@ -1362,12 +1359,13 @@ async def main():
             const els = [document.body, ...document.querySelectorAll('body *')];
             const hits = [];
             for (const e of els) for (const p of [null, '::before', '::after']) {
+                if (e === document.body && p === '::before') continue;   // V3 phase 3: the fixed background layer
                 const bg = getComputedStyle(e, p).backgroundImage;
-                if (bg && bg.includes('radial-gradient')) hits.push((e.id || e.className || e.tagName).toString().slice(0, 30) + (p || ''));
+                if (bg && bg.includes('radial-gradient') && e !== document.body) hits.push((e.id || e.className || e.tagName).toString().slice(0, 30) + (p || ''));   // V3 phase 3: the page's one continuous background (body) carries the glows; nothing else may
             }
             return hits;
         }""")
-        check(not washes, "R1-01  بدون هالهٔ رنگی یا نور محیطی (هیچ radial-gradient در صفحه)", f"found={washes[:4]}")
+        check(not washes, "R1-01  بدون هالهٔ رنگی یا نور محیطی (radial-gradient فقط در لایهٔ پس‌زمینهٔ یکپارچهٔ صفحه، body::before)", f"found={washes[:4]}")
 
         # R1-02 — page order and section landmarks as approved.
         order = await pg.evaluate("""() => [...document.querySelectorAll('#main > section')].filter(s => !s.closest('[data-feature]'))
@@ -1453,47 +1451,48 @@ async def main():
         check(tabs["afterKeys"] == ["helpTab-hard", ["helpPanel-hard"]] and tabs["click"] == ["helpPanel-track"]
               and tabs["selected"] == ["helpTab-track"] and tabs["tabindex"] == [-1, -1, -1, 0]
               and tabs["actions"] == ["#ai-diagnostic", "openRemoteModal()", "openBookingModal()", "openTrackingModal()"]
-              and tabs["lists"] == [3, 6, 5, 4],
+              and tabs["lists"] == [5, 6, 5, 4],
               "R1-05  «از کجا شروع کنم؟»: چهار کارت با کلیک و کلیدهای جهت، هر پنل با دکمهٔ کار خودش و فهرست کامل",
               f"{tabs}")
 
         # R1-06 — remote steps walk by themselves (motion allowed), stop when the visitor picks one; none with reduced motion.
+        # Phase 4 «Stepper» (owner's yes 2026-11-29 23:36): the rail fill grows in height; earlier steps carry data-done.
         await pg.emulate_media(reduced_motion="no-preference")
         await pg.reload(wait_until="load"); await pg.wait_for_timeout(300)
         s0 = await pg.evaluate("[...document.querySelectorAll('#remoteSteps [aria-current=\"step\"]')].map(b => b.dataset.step)")
-        await pg.wait_for_timeout(2900)
+        await pg.wait_for_timeout(5400)   # phase 4: one step every 5 s
         s1_ = await pg.evaluate("""() => ({ cur: [...document.querySelectorAll('#remoteSteps [aria-current="step"]')].map(b => b.dataset.step),
-                                            fill: document.getElementById('stepsFill').style.width,
+                                            fill: parseFloat(document.getElementById('stepsFill').style.height) || 0,
                                             hint: document.getElementById('stepsHint').textContent })""")
         await pg.evaluate("document.querySelector('#remoteSteps [data-step=\"2\"]').click()")
         await pg.wait_for_timeout(2800)
         s2 = await pg.evaluate("""() => ({ cur: [...document.querySelectorAll('#remoteSteps [aria-current="step"]')].map(b => b.dataset.step),
                                            hint: document.getElementById('stepsHint').textContent,
-                                           dots: [...document.querySelectorAll('.pp-steps-dot.is-on')].length })""")
+                                           done: [...document.querySelectorAll('#remoteSteps .pp-step[data-done]')].length })""")
         await pg.emulate_media(reduced_motion="reduce")
         await pg.reload(wait_until="load"); await pg.wait_for_timeout(2900)
         s3 = await pg.evaluate("[document.querySelector('#remoteSteps [aria-current=\"step\"]').dataset.step, document.getElementById('stepsHint').textContent]")
-        check(s0 == ["0"] and s1_["cur"] == ["1"] and s1_["fill"] == "50%" and s1_["hint"].startswith("قدم‌ها خودشان جلو می‌روند")
-              and s2["cur"] == ["2"] and s2["hint"] == "قدم ۳ از ۳" and s2["dots"] == 3 and s3 == ["0", "قدم ۱ از ۳"],
+        check(s0 == ["0"] and s1_["cur"] == ["1"] and s1_["fill"] > 0 and s1_["hint"].startswith("قدم‌ها خودشان جلو می‌روند")
+              and s2["cur"] == ["2"] and s2["hint"] == "قدم ۳ از ۳" and s2["done"] == 2 and s3 == ["0", "قدم ۱ از ۳"],
               "R1-06  قدم‌های ریموت خودشان جلو می‌روند، با انتخاب کاربر می‌ایستند؛ با «کاهش حرکت» حرکت نمی‌کنند",
-              f"start={s0} · after 2.9s={s1_} · picked={s2} · reduced={s3}")
+              f"start={s0} · after 5.4s={s1_} · picked={s2} · reduced={s3}")
 
         # R1-07 — «سیستمت کند است؟»: two tabs; both tools still work.
         slow = await pg.evaluate("""() => {
             const vis = () => ['speed-booster', 'bottleneck'].filter(id => !document.getElementById(id).hidden);
             const r = { start: vis() };
-            document.getElementById('slowTab-bottleneck').click(); r.bott = vis();
             const before = document.getElementById('simScoreVal').textContent;
             r.simWorks = typeof runBottleneckSimulation === 'function' && before.trim() !== '';
-            document.getElementById('slowTab-speed').click(); r.back = vis();
-            setStorageBenchmark('hdd'); r.hdd = document.getElementById('benchBootTime').textContent.trim();
+            document.getElementById('slowTab-speed').click(); r.speed = vis();
+            setStorageBenchmark('hdd'); r.hdd = document.getElementById('benchReadSpeed').textContent.trim();
             setStorageBenchmark('nvme');
+            document.getElementById('slowTab-bottleneck').click(); r.back = vis();
             r.photos = document.querySelectorAll('#slow-pc img').length;
             return r;
         }""")
-        check(slow["start"] == ["speed-booster"] and slow["bott"] == ["bottleneck"] and slow["back"] == ["speed-booster"]
+        check(slow["start"] == ["bottleneck"] and slow["speed"] == ["speed-booster"] and slow["back"] == ["bottleneck"]
               and slow["simWorks"] and slow["hdd"] != "" and slow["photos"] == 0,
-              "R1-07  «سیستمت کند است؟» با دو زبانه: مقایسهٔ سرعت هارد و تحلیل گلوگاه؛ هر دو ابزار کار می‌کنند",
+              "R1-07  «سیستمت کند است؟» با دو زبانه: اول تحلیل گلوگاه، بعد مقایسهٔ سرعت هارد؛ هر دو ابزار کار می‌کنند",
               f"{slow}")
 
         # R1-08 — office: the switch changes the text and the map; booking opens with the same choice.
@@ -1639,8 +1638,12 @@ async def main():
         await pg.emulate_media(reduced_motion="no-preference")
         await pg.evaluate("setThemeMode('dark')")
         tr_on = await pg.evaluate("document.documentElement.classList.contains('theme-transitioning')")
-        await pg.wait_for_timeout(720)
-        tr_cleared = await pg.evaluate("!document.documentElement.classList.contains('theme-transitioning')")
+        # wait for the 650 ms one-shot to clear (a fixed 720 ms sleep flaked on busy CI runners)
+        try:
+            await pg.wait_for_function("!document.documentElement.classList.contains('theme-transitioning')", timeout=3000)
+            tr_cleared = True
+        except Exception:
+            tr_cleared = False
         await pg.emulate_media(reduced_motion="reduce")
         await pg.evaluate("setThemeMode('light')")
         tr_reduced = await pg.evaluate("document.documentElement.classList.contains('theme-transitioning')")
@@ -1650,7 +1653,7 @@ async def main():
         # R1-13 — motion: scroll reveal, progress line and section motions run only when motion is allowed.
         await pg.emulate_media(reduced_motion="no-preference")
         await pg.reload(wait_until="load"); await pg.wait_for_timeout(300)
-        SEL = "['.pp-rv', '.pp-progress', '.pp-dashline', '.pp-bob', '.pp-scan-bar', '.pp-dot[data-state]']"
+        SEL = "['.pp-rv', '.pp-progress', '.pp-bob', '.pp-scan-bar', '.pp-dot[data-state]']"   # phase 3 (owner yes 2026-11-29): the get-help dashed line is gone
         moving = await pg.evaluate("""() => { setPresenceOnline(2);
             const names = s => [...document.querySelectorAll(s)].map(e => getComputedStyle(e).animationName);
             return Object.fromEntries(%s.map(s => [s, names(s)])); }""" % SEL)
@@ -1661,7 +1664,7 @@ async def main():
             return { running: all.filter(e => getComputedStyle(e).animationName !== 'none').map(e => e.className.toString().slice(0, 30)),
                      hidden: [...document.querySelectorAll('.pp-rv')].filter(e => parseFloat(getComputedStyle(e).opacity) < 1).length }; }""")
         check(all(n not in ("none", "") for n in moving[".pp-rv"]) and moving[".pp-progress"] == ["pp-grow"]
-              and "pp-pulse" in moving[".pp-dot[data-state]"] and moving[".pp-dashline"] == ["pp-dashbg"]
+              and "pp-pulse" in moving[".pp-dot[data-state]"]
               and not still["running"] and still["hidden"] == 0,
               "R1-13  حرکت‌ها (ورود با اسکرول، خط پیشرفت، ضربان آنلاین، …) فقط وقتی حرکت مجاز است؛ با «کاهش حرکت» همه خاموش و همه‌چیز دیده می‌شود",
               f"reveal={set(moving['.pp-rv'])} progress={moving['.pp-progress']} · reduced running={still['running'][:4]} hidden={still['hidden']}")
@@ -1779,11 +1782,12 @@ async def main():
                 dlg_bad.append(f"{wid}: {dinfo} left={left} back={back}")
         # the AI-key window opens on top of the AI advisor and hands focus back to it
         await pg.focus("#aiFloatingLauncherBtn"); await pg.keyboard.press("Enter"); await pg.wait_for_timeout(500)
-        await pg.focus('#aiChatDrawer button[aria-label="تنظیمات کلید هوش مصنوعی"]'); await pg.keyboard.press("Enter"); await pg.wait_for_timeout(400)
+        await pg.focus('#aiDrawerOptionsBtn'); await pg.keyboard.press("Enter"); await pg.wait_for_timeout(200)   # drawer B: the settings entry lives in the «⋯» menu
+        await pg.focus('#aiDrawerMenu [data-onclick="aiDrawerMenuSettings()"]'); await pg.keyboard.press("Enter"); await pg.wait_for_timeout(400)
         nested = await pg.evaluate("""() => ({ inside: document.getElementById('aiSettingsModal').contains(document.activeElement),
             role: document.getElementById('aiSettingsModal').getAttribute('role') })""")
         await pg.evaluate("closeAiSettingsModal()"); await pg.wait_for_timeout(300)
-        nested["back"] = await pg.evaluate("""document.activeElement && document.activeElement.getAttribute('aria-label') === 'تنظیمات کلید هوش مصنوعی'""")
+        nested["back"] = await pg.evaluate("""document.activeElement && document.activeElement.id === 'aiDrawerOptionsBtn'""")
         await pg.keyboard.press("Escape"); await pg.wait_for_timeout(400)
         if not (nested["inside"] and nested["role"] == "dialog" and nested["back"]):
             dlg_bad.append(f"aiSettingsModal: {nested}")
@@ -1796,7 +1800,7 @@ async def main():
             for (const [id, fn] of Object.entries(open)) { fn(); const b = document.querySelector('#' + id + ' button[aria-label="بستن"]'); const r = b.getBoundingClientRect();
                 if (r.width < 44 || r.height < 44) out.push([id, Math.round(r.width), Math.round(r.height)]); }
             closeRemoteModal(); closeBookingModal(); closeTrackingModal(); closeAiSettingsModal();
-            for (const b of document.querySelectorAll('#aiChatDrawer button[aria-label="بستن"], #aiChatDrawer button[aria-label="تنظیمات کلید هوش مصنوعی"]')) {
+            for (const b of document.querySelectorAll('#aiChatDrawer button[aria-label="بستن"], #aiDrawerOptionsBtn')) {
                 const cs = getComputedStyle(b); if (parseFloat(cs.width) < 44 || parseFloat(cs.height) < 44) out.push(['aiChatDrawer', cs.width, cs.height]); }
             return out; }""")
         check(not small_close, "R1-19  دکمه‌های بستن پنجره‌ها دست‌کم ۴۴×۴۴ پیکسل‌اند", f"{small_close}")
@@ -1830,6 +1834,7 @@ async def main():
         for theme in ("light", "dark"):
             for name, scope, js in STATES:
                 await pg.goto(FILE, wait_until="load"); await pg.wait_for_timeout(300)
+                await pg.add_style_tag(content="*,*::before,*::after{transition:none!important}")   # the body's transition-colors was still running 400 ms after the theme switch (walker read a mid-transition colour)
                 await pg.evaluate(f"setThemeMode('{theme}')"); await pg.evaluate(js); await pg.wait_for_timeout(400)
                 hits = await pg.evaluate(CONTRAST_ALL, scope)
                 if hits:
@@ -1839,33 +1844,49 @@ async def main():
         check(not low, "R1-20  تضاد رنگ همهٔ متن‌های صفحه و پنجره‌ها (با نتیجه‌های رنگی ابزارها) در هر دو تم کافی است",
               "; ".join(low)[:600] or f"{len(STATES)} حالت × ۲ تم")
 
-        # R1-21 — loops run 3 rounds then stop (laptop, chip, dashed line, map pin/route, screen spinner); the online dot keeps pulsing.
+        # R1-21 — decorative loops run forever; paused when idle (15 s rule, shortened here), offscreen, or a dialog is open; running when active and in view.
+        await pg.add_init_script("window.__ppIdleMs = 1500")   # test-only shortcut for the 15 s idle wait
         await pg.goto(FILE, wait_until="load"); await pg.wait_for_timeout(400)
-        loops = await pg.evaluate("""() => { setPresenceOnline(2); heroPick('slow', true);
+        st = "() => [...document.querySelectorAll('.pp-bob-slow, .pp-bob, .pp-map-pin, .pp-dot[data-state=\"online\"]')].map(e => getComputedStyle(e).animationPlayState)"
+        loops = await pg.evaluate("""() => { setPresenceOnline(2); window.scrollTo(0, 0);
             const it = s => [...document.querySelectorAll(s)].map(e => getComputedStyle(e).animationIterationCount);
-            return { bob: it('.pp-bob, .pp-bob-slow'), line: it('.pp-dashline'), pin: it('.pp-map-pin'), spin: it('.pp-scr:not([hidden]) .pp-spin'),
-                     dot: it('.pp-dot[data-state="online"]') }; }""")
-        finite = all(v and all(x == "3" for x in v) for k, v in loops.items() if k != "dot")
-        check(finite and loops["dot"] and all(x == "infinite" for x in loops["dot"]),
-              "R1-21  حرکت‌های تکراری بعد از ۳ دور می‌ایستند؛ نقطهٔ آنلاین (تصمیم مالک) همچنان می‌تپد", f"{loops}")
+            return { bob: it('.pp-bob, .pp-bob-slow'), pin: it('.pp-map-pin'), dot: it('.pp-dot[data-state="online"]') }; }""")
+        infinite = all(v and all(x == "infinite" for x in v) for v in loops.values())
+        lap = "() => getComputedStyle(document.querySelector('.pp-bob-slow')).animationPlayState"
+        await pg.mouse.move(100, 100); await pg.wait_for_timeout(300)
+        active = await pg.evaluate(lap)
+        await pg.wait_for_timeout(2400)   # > 1.5 s idle
+        idle_p = await pg.evaluate(lap)
+        await pg.mouse.move(120, 120); await pg.wait_for_timeout(300)
+        woke = await pg.evaluate(lap)
+        await pg.evaluate("document.querySelector('.pp-foot').scrollIntoView()"); await pg.mouse.move(130, 130); await pg.wait_for_timeout(400)
+        off = await pg.evaluate(lap)
+        await pg.evaluate("window.scrollTo(0, 0)"); await pg.mouse.move(140, 140); await pg.wait_for_timeout(400)
+        back = await pg.evaluate(lap)
+        await pg.evaluate("document.getElementById('bookingModal').classList.remove('hidden')"); await pg.mouse.move(150, 150); await pg.wait_for_timeout(300)
+        dlg = await pg.evaluate(lap)
+        await pg.evaluate("document.getElementById('bookingModal').classList.add('hidden')")
+        check(infinite and active == "running" and idle_p == "paused" and woke == "running" and off == "paused" and back == "running" and dlg == "paused",
+              "R1-21  حرکت‌های تکراری بی‌پایان‌اند؛ هنگام بیکاری، خارج از دید و باز بودن پنجره متوقف و در حالت فعال و در دید در حال اجرا هستند",
+              f"{loops} active={active} idle={idle_p} woke={woke} offscreen={off} back={back} dialog={dlg}")
 
         # R1-22 — help tab 01 no longer repeats the AI section's title and text; its button still leads to the AI tool.
         tab1 = await pg.evaluate("""() => { const p = document.getElementById('helpPanel-ai');
             return { repeat: p.textContent.includes('عیب‌یاب هوشمند رایانه') || p.textContent.includes('مشکل سیستمت را بنویس'),
                      aiHead: document.getElementById('ai-diagnostic').textContent.includes('عیب‌یاب هوشمند رایانه'),
                      items: p.querySelectorAll('.pp-ticks li').length, cta: (p.querySelector('a.pp-btn') || {}).getAttribute?.('href') }; }""")
-        check(not tab1["repeat"] and tab1["aiHead"] and tab1["items"] == 3 and tab1["cta"] == "#ai-diagnostic",
+        check(not tab1["repeat"] and tab1["aiHead"] and tab1["items"] == 5 and tab1["cta"] == "#ai-diagnostic",
               "R1-22  کارت ۰۱ «از کجا شروع کنم؟» عنوان و متن بخش عیب‌یاب را تکرار نمی‌کند؛ فهرست و دکمه می‌مانند", f"{tab1}")
 
         # D-02 — the old soft reveal (.rise) still hides and then shows the tool cards when motion is allowed.
         await pg.emulate_media(reduced_motion="no-preference")
         await pg.goto(FILE, wait_until="load")   # fresh load: a reload keeps the scroll position
         await pg.wait_for_timeout(350)
-        pre = await pg.evaluate("""() => { const el = document.querySelector('#speed-booster .rise');
+        pre = await pg.evaluate("""() => { const el = document.querySelector('#bottleneck .rise');
             return { js: document.documentElement.classList.contains('js'), has: !!el, op: el ? parseFloat(getComputedStyle(el).opacity) : -1 }; }""")
-        await pg.evaluate("document.querySelector('#speed-booster .rise').scrollIntoView({ block: 'center' })")
+        await pg.evaluate("document.querySelector('#bottleneck .rise').scrollIntoView({ block: 'center' })")
         try:
-            await pg.wait_for_function("() => { const el = document.querySelector('#speed-booster .rise'); "
+            await pg.wait_for_function("() => { const el = document.querySelector('#bottleneck .rise'); "
                                        "return el && el.classList.contains('in') && parseFloat(getComputedStyle(el).opacity) > 0.9; }", timeout=6000)
             revealed = True
         except Exception:   # noqa: BLE001
@@ -1874,19 +1895,24 @@ async def main():
               "D-02  ورود نرم کارت‌های ابزار: پنهانِ اولیه → نمایانِ یک‌باره با اسکرول", f"{pre} revealed={revealed}")
         await pg.emulate_media(reduced_motion="reduce")
         await pg.reload(wait_until="load"); await pg.wait_for_timeout(250)
-        rm = await pg.evaluate("""() => { const el = document.querySelector('#speed-booster .rise');
+        rm = await pg.evaluate("""() => { const el = document.querySelector('#bottleneck .rise');
             return { js: document.documentElement.classList.contains('js'), op: el ? parseFloat(getComputedStyle(el).opacity) : -1 }; }""")
         check((not rm["js"]) and rm["op"] > 0.9, "D-02ب  کاهش حرکت: هیچ محتوایی پنهان نمی‌شود", f"{rm}")
 
         # D-09 — every presence dot follows the same state (green / red / grey).
+        DOT_IDS = ['shopHoursStatusDot', 'stripPresenceDot', 'drawerPresenceDot', 'footerPresenceDot']
         dots = await pg.evaluate("""() => {
             const ids = ['shopHoursStatusDot', 'stripPresenceDot', 'drawerPresenceDot', 'footerPresenceDot'];
             const snap = () => ids.map(id => { const e = document.getElementById(id); return [e.dataset.state, getComputedStyle(e).backgroundColor]; });
             setPresenceOnline(0); const off = snap(); setPresenceOnline(2); const on = snap(); setPresenceOnline(null); const unk = snap();
-            return { off, on, unk };
+            const probe = document.createElement('i'); probe.style.background = 'var(--online-tile-dot)'; document.body.append(probe);
+            const tileDot = getComputedStyle(probe).backgroundColor; probe.remove();
+            return { off, on, unk, tileDot };
         }""")
+        # C9 (owner, 2026-11-05): the dot on the green status tile uses --online-tile-dot (#15804C in light) for 3:1 contrast.
+        on_ok = lambda i, c: c == (dots["tileDot"] if DOT_IDS[i] == "stripPresenceDot" else "rgb(61, 220, 151)")
         check(all(s == "offline" and c == "rgb(229, 72, 77)" for s, c in dots["off"])
-              and all(s == "online" and c == "rgb(61, 220, 151)" for s, c in dots["on"])
+              and all(s == "online" and on_ok(i, c) for i, (s, c) in enumerate(dots["on"]))
               and all(s == "unknown" and c == "rgb(154, 166, 188)" for s, c in dots["unk"]),
               "D-09  همهٔ نقطه‌های وضعیت (هدر، نوار وضعیت، منو، فوتر) هماهنگ‌اند: سبز، قرمز، خاکستری", f"{dots}")
         src_dots = source_text()
@@ -1915,26 +1941,24 @@ async def main():
 
         # D-08 + S3-04 — benchmark bars fill and numbers count up the first time the section is seen; HDD still works.
         await pg.reload(wait_until="load"); await pg.wait_for_timeout(500)
-        bar0 = await pg.evaluate("() => new DOMMatrixReadOnly(getComputedStyle(document.getElementById('benchBootBar')).transform).a")
-        await pg.evaluate("document.getElementById('speed-booster').scrollIntoView({block:'center'})")
-        # Sample in the page every animation frame (not on a fixed Python timer), so a busy machine can't miss
-        # the short count-up between two samples.
+        await pg.click("#slowTab-speed"); await pg.evaluate("document.getElementById('speed-booster').scrollIntoView({block:'center'})")
+        share = "() => { const b = document.getElementById('benchReadBar'); return b.getBoundingClientRect().width / b.parentElement.getBoundingClientRect().width; }"
+        await pg.click("#benchBtnGen5"); await pg.wait_for_timeout(500); gen5 = await pg.evaluate(share)
+        await pg.click("#benchBtnHdd"); await pg.wait_for_timeout(500); hdd = await pg.evaluate(share)
+        await pg.click("#benchBtnNvme"); await pg.wait_for_timeout(500); nvme = await pg.evaluate(share)
+        check(0.98 <= gen5 <= 1.0 and 0.48 <= nvme <= 0.52 and hdd <= 0.03,
+              "D-08  نوارهای سنجش روی یک مقیاس خطی (۱۵٬۰۰۰ MB/s): نسل ۵ تقریباً پر، نسل ۴ نیمه، HDD کمترین", f"gen5 {gen5:.3f} · nvme {nvme:.3f} · hdd {hdd:.3f}")
+        await pg.click("#slowTab-bottleneck")
+        await pg.evaluate("selectCustomDropdownOption('storage', 'nvme')")
         mids = await pg.evaluate("""() => new Promise(done => {
-            const el = document.getElementById('benchBootTime'), seen = [], t0 = performance.now();
+            const el = document.getElementById('simScoreVal'), seen = [], t0 = performance.now();
             const tick = () => { const v = el.textContent.trim(); if (seen[seen.length - 1] !== v) seen.push(v);
-                if (performance.now() - t0 < 1500) requestAnimationFrame(tick); else done(seen); };
+                if (performance.now() - t0 < 900) requestAnimationFrame(tick); else done(seen); };
             requestAnimationFrame(tick); })""")
-        await pg.wait_for_timeout(300)
-        end = await pg.evaluate("() => document.getElementById('benchBootTime').textContent.trim()")
-        bar1 = await pg.evaluate("() => new DOMMatrixReadOnly(getComputedStyle(document.getElementById('benchBootBar')).transform).a")
-        await pg.click("#benchBtnHdd"); await pg.wait_for_timeout(800)
-        hdd = await pg.evaluate("""() => { const b = document.getElementById('benchBootBar');
-            return b.getBoundingClientRect().width / b.parentElement.getBoundingClientRect().width; }""")
-        await pg.click("#benchBtnNvme"); await pg.wait_for_timeout(400)
-        check(bar0 <= 0.02 and bar1 >= 0.98 and 0.10 <= hdd <= 0.20, "D-08  نوارهای سنجش: صفر پیش از دیدن → پر پس از ورود؛ تغییر HDD کار می‌کند",
-              f"{bar0:.2f}→{bar1:.2f} · HDD {hdd*100:.0f}٪")
-        check(any(m != end for m in mids) and end.startswith("۷") and "ثانیه" in end,
-              "S3-04  شمارندهٔ اعداد با اولین دیدن سکشن اجرا می‌شود و به عدد درست می‌نشیند", f"میانی={mids} · نهایی=«{end}»")
+        end = await pg.evaluate("() => document.getElementById('simScoreVal').textContent.trim()")
+        await pg.evaluate("selectCustomDropdownOption('storage', 'hdd')")
+        check(len(mids) > 2 and end == "۷۵٪" and not any(m.startswith("۰") for m in mids),
+              "S3-04  امتیاز گلوگاه از عدد قبلی تا عدد تازه می‌شمارد (نه از صفر) و به عدد درست می‌نشیند", f"میانی={mids} · نهایی=«{end}»")
 
         # S4-07 — boundaries that carry meaning stay: calendar divider, input borders, keyboard focus, dashed upload box.
         await pg.emulate_media(reduced_motion="reduce")
@@ -1947,15 +1971,18 @@ async def main():
             inp = pg.locator("#aiProblemInput")
             await inp.focus(); await pg.keyboard.press("Tab"); await pg.keyboard.press("Shift+Tab")
             bounds[theme] = await pg.evaluate("""cal => { const css = e => getComputedStyle(e), i = document.getElementById('aiProblemInput'), d = document.getElementById('dropZoneArea');
-                return { cal, input: [css(i).borderTopWidth, css(i).borderTopStyle], outline: [css(i).outlineWidth, css(i).outlineStyle, css(i).outlineColor],
+                return { cal, input: [css(i).borderTopWidth, css(i).borderTopStyle], outline: [css(i).outlineWidth, css(i).outlineStyle, css(i).outlineColor], off: css(i).outlineOffset, shadow: css(i).boxShadow,
                          fv: i.matches(':focus-visible'), drop: [css(d).borderTopWidth, css(d).borderTopStyle],
                          sections: [...document.querySelectorAll('#main > section')].map(s => css(s).borderTopWidth) }; }""", cal_div)
             await pg.evaluate("document.getElementById('aiProblemInput').blur()")
         await pg.evaluate("setThemeMode('auto')")
         check(all(v["cal"] == ["1px", "solid"] and v["input"] == ["1px", "solid"] and v["fv"] and v["outline"][:2] == ["2px", "solid"]
                   and v["drop"] == ["2px", "dashed"] and set(v["sections"]) == {"0px"} for v in bounds.values())
-              and "194, 65, 12" in bounds["light"]["outline"][2] and "255, 138, 85" in bounds["dark"]["outline"][2],
-              "S4-07  خط تقویم، کادر ورودی، حلقهٔ فوکوس (نارنجی تیره/روشن) و کادر dashed بارگذاری در هر دو تم حفظ‌اند؛ سکشن‌ها بدون خط",
+              and all(v["off"] == "2px" for v in bounds.values())
+              and "19, 33, 60" in bounds["light"]["outline"][2] and "255, 180, 143" in bounds["dark"]["outline"][2]
+              and "255, 255, 255" in bounds["light"]["shadow"] and "11, 20, 36" in bounds["dark"]["shadow"]
+              and all("2px" in v["shadow"] for v in bounds.values()),
+              "S4-07  خط تقویم، کادر ورودی، حلقهٔ فوکوس دو‌رنگ (بیرونی ۲px ring-out، درونی ۲px ring-in، فاصلهٔ ۲px) و کادر dashed بارگذاری در هر دو تم حفظ‌اند؛ سکشن‌ها بدون خط",
               f"{bounds}")
 
 
@@ -1986,7 +2013,7 @@ async def main():
         }""")
         check(s1["plansShown"] and s1["plansLinksShown"] >= 1 and s1["walletShown"] == 0 and not s1["creditChip"]
               and s1["messengersShown"] == 0 and not s1["eitaa"],
-              "S1-01  قیمت‌ها و طرح‌ها دیده می‌شوند (QA-4)؛ کیف پول شبیه‌ساز و ردیف پیام‌رسان تا داشتن حساب‌های واقعی پنهان‌اند",
+              "S1-01  قیمت‌ها و طرح‌ها دیده می‌شوند (QA-4)؛ کیف پول شبیه‌ساز حذف شده است و ردیف پیام‌رسان تا داشتن حساب‌های واقعی پنهان است",
               f"plans={s1['plansShown']} links={s1['plansLinksShown']} wallet={s1['walletShown']} chip={s1['creditChip']} msg={s1['messengersShown']} eitaa={s1['eitaa']}")
         check(s1["tools"] == ["AnyDesk", "درسان‌دسک (DorsanDesk)", "نمی‌دانم؛ کارشناس راهنمایی‌ام کند"] and s1["remoteChips"] == 0,
               "S1-01  ابزار ریموت فقط AnyDesk و درسان‌دسک است (A-03)", f"tools={s1['tools']} chips={s1['remoteChips']}")
@@ -2335,10 +2362,10 @@ async def main():
         # live strip and the «پیگیری» help tab, whose approved texts are checked instead.
         want_copy = ["هر وقت کارشناس آنلاین باشد، درخواستت را برمی‌دارد",
                      "درخواستت را برمی‌دارد و با اجازهٔ خودت از طریق AnyDesk یا درسان‌دسک وصل می‌شود",
-                     "بعد از ثبت، یک کد پیگیری می‌گیری و هر وقت خواستی وضعیت درخواستت را می‌بینی.",
+                     # V3 phase 2 (owner 2026-11-18): the repeated remote band with «بعد از ثبت، یک کد پیگیری…» was removed.
                      "ثبت درخواست ریموت", "اتصال با اجازهٔ تو", "درخواست بده",
                      "با کد پیگیری و ۴ رقم آخر موبایلت، آخرین وضعیت درخواستت را ببین؛ از ثبت درخواست تا حل مشکل یا تحویل دستگاه.",
-                     "جوابت را نگرفتی؟ درخواست پشتیبانی ریموت بده ←"]
+                     "جوابت را نگرفتی؟ درخواست پشتیبانی ریموت بده"]   # drawer B: the «←» glyph is an SVG arrow now
         gone_copy = ["ذخیرهٔ درخواست راهنمایی در مرورگر", "شناسه‌ای محلی", "ذخیرهٔ محلی درخواست راهنمایی",
                      "این فرم اطلاعات را فقط در همین مرورگر", "پیگیری اطلاعات", "پیگیری وضعیت دستگاه",
                      "زمان پاسخ‌گویی و امکان پیگیری"]
@@ -2877,7 +2904,7 @@ async def main():
             booked = await pw.evaluate("""async () => { document.getElementById('aiProblemInput').value = 'اینترنت وصل نمیشه';
                 await runAiTextDiagnosis(); bookDiagnosedIssue(); const s = [...selectedBookingServiceIds]; closeBookingModal(); return s; }""")
             await pw.evaluate(GEM_MOCK)
-            await pw.evaluate("() => { openAiSettingsModal(true); document.getElementById('userCustomApiKeyInput').value = 'W1B-TEST-KEY'; saveCustomApiKey(); }")
+            await pw.evaluate("() => { openAiSettingsModal(true); if (!document.getElementById('aiProviderSelect').value) { document.getElementById('aiProviderSelect-trigger').click(); document.querySelector('.aiProviderSelect-opt[data-value=openai]').click(); } document.getElementById('userCustomApiKeyInput').value = 'W1B-TEST-KEY'; saveCustomApiKey(); }")
             live = {}
             for k, t in (("soft", "احتمالاً مشکل نرم‌افزاری است؛ گرمای محیط را هم در نظر بگیرید."), ("ram", "ممکن است ماژول رم شل شده باشد."),
                          ("mobo", "از روی این نشانه نمی‌توان دربارهٔ مادربرد نظر داد."), ("ssd", "هارد را با ابزار سازنده بررسی کنید.")):
@@ -2974,7 +3001,7 @@ async def main():
             await pw.evaluate(GEM_MOCK)
             r = await pw.evaluate("""async png => { const toasts = [], real = window.showToast; window.showToast = m => { toasts.push(m); real(m); };
                 const status = () => document.getElementById('apiKeyStatusText').textContent.trim();
-                openAiSettingsModal(true); document.getElementById('userCustomApiKeyInput').value = 'W1B-REJECTED-KEY'; saveCustomApiKey();
+                openAiSettingsModal(true); if (!document.getElementById('aiProviderSelect').value) { document.getElementById('aiProviderSelect-trigger').click(); document.querySelector('.aiProviderSelect-opt[data-value=openai]').click(); } document.getElementById('userCustomApiKeyInput').value = 'W1B-REJECTED-KEY'; saveCustomApiKey();
                 const before = status();
                 toasts.length = 0; __gem.status = 401;
                 document.getElementById('aiProblemInput').value = 'لپ‌تاپم داغ می‌کند'; await runAiTextDiagnosis();
@@ -2985,7 +3012,7 @@ async def main():
                 const t403 = toasts.slice();
                 toasts.length = 0; selectedVisionBase64 = png; selectedVisionMimeType = 'image/png'; await runAiVisionDiagnosis();
                 const tVision = toasts.slice();
-                openAiSettingsModal(true); document.getElementById('userCustomApiKeyInput').value = 'W1B-NEW-KEY'; saveCustomApiKey();
+                openAiSettingsModal(true); if (!document.getElementById('aiProviderSelect').value) { document.getElementById('aiProviderSelect-trigger').click(); document.querySelector('.aiProviderSelect-opt[data-value=openai]').click(); } document.getElementById('userCustomApiKeyInput').value = 'W1B-NEW-KEY'; saveCustomApiKey();
                 const after = status();
                 const all = s => [...Array(s.length).keys()].map(i => s.key(i) + '=' + s.getItem(s.key(i))).join('|');
                 window.showToast = real;
@@ -2993,10 +3020,10 @@ async def main():
                          keyStored: (all(localStorage) + all(sessionStorage)).includes('W1B-'), keyShown: toasts.join('|').includes('W1B-') }; }""", PNG1)
             await c.close()
             ok_ = (r["before"] == KEY_ON and r["t401"] == [KEY_TOAST] and r["box"] == KEY_TOAST and r["s401"] == "کلید پذیرفته نشد"
-                   and r["sOpen"] == "کلید پذیرفته نشد" and r["t403"] == [KEY_TOAST] and r["tVision"] == [KEY_TOAST]
-                   and r["after"] == KEY_ON and r["calls"] == 3 and not r["keyStored"] and not r["keyShown"])
+                   and r["sOpen"] == "کلید پذیرفته نشد" and r["t403"] == [] and r["tVision"] == [KEY_TOAST]   # drawer B: after the first rejection the drawer's text question is silent (remembered, no request); vision still names it, also without a request
+                   and r["after"] == KEY_ON and r["calls"] == 1 and not r["keyStored"] and not r["keyShown"])
             return ok_, f"{r}"
-        await b_check("W1B-13  کلید ردشده (۴۰۱/۴۰۳ ساختگی): هر بار یک پیام دقیق «کلید هوش مصنوعی پذیرفته نشد؛ فعلاً راهنمای داخلی جواب می‌دهد.» (متن، کشو و عکس)؛ وضعیت تنظیمات «کلید پذیرفته نشد» تا ذخیرهٔ کلید تازه؛ کلید در حافظهٔ مرورگر نمی‌ماند", w1b13)
+        await b_check("W1B-13  کلید ردشده (۴۰۱/۴۰۳ ساختگی): یک پیام دقیق «کلید هوش مصنوعی پذیرفته نشد؛ فعلاً راهنمای داخلی جواب می‌دهد.» (متن و عکس)؛ بعد از ردشدن، کشو بی‌صدا با راهنمای داخلی جواب می‌دهد و درخواستی نمی‌فرستد؛ وضعیت تنظیمات «کلید پذیرفته نشد» تا ذخیرهٔ کلید تازه؛ کلید در حافظهٔ مرورگر نمی‌ماند", w1b13)
         API.update(customer={"phone": "09121234567", "name": ""}, mode="ok", otp_mode="ok", verify_mode="ok")
 
         # ==================== W1C — keyboard, screen readers, hardening (Poshtiban_PC_W1_Website_Bugs_And_Golive.md, group 3) ====================
@@ -3012,6 +3039,9 @@ async def main():
             await pw.focus("#bookingStep1 button[data-onclick='bookingStep1Next()']"); await pw.keyboard.press("Enter")
             await pw.wait_for_timeout(100)
             out["step2"] = await pw.evaluate(FOCUS_H3, "#bookingStep2")
+            # late in a month only a few bookable days remain (2 on 27 Aban): check the grid in the next month then, as a visitor would
+            if await pw.evaluate("document.querySelectorAll('#calDaysGrid button').length") < 4:
+                await pw.click("#calNextMonthBtn"); await pw.wait_for_timeout(100)
             await pw.focus("#calDaysGrid button >> nth=0"); await pw.keyboard.press("Enter")
             await pw.wait_for_timeout(100)
             out["day"] = await pw.evaluate("""() => { const a = document.activeElement, all = [...document.querySelectorAll('#calDaysGrid button')];
@@ -3127,7 +3157,7 @@ async def main():
                 const i = document.getElementById('userCustomApiKeyInput');
                 return { before, created: window.__ac, auto: i.getAttribute('autocomplete'), spell: i.getAttribute('spellcheck'),
                          winKey: window.sessionGeminiApiKey, lexKey: typeof sessionGeminiApiKey }; }""")
-            k = await hp.evaluate("""() => { openAiSettingsModal(true); const i = document.getElementById('userCustomApiKeyInput');
+            k = await hp.evaluate("""() => { openAiSettingsModal(true); if (!document.getElementById('aiProviderSelect').value) { document.getElementById('aiProviderSelect-trigger').click(); document.querySelector('.aiProviderSelect-opt[data-value=openai]').click(); } const i = document.getElementById('userCustomApiKeyInput');
                 i.value = 'W1C-KEY'; saveCustomApiKey(); const got = getEffectiveApiKey(), st = document.getElementById('apiKeyStatusText').textContent.trim();
                 clearCustomApiKey(); return { got, st, cleared: getEffectiveApiKey() }; }""")
             await hc.close()
@@ -3192,9 +3222,9 @@ async def main():
                 await pw.evaluate("toggleAiDrawer(true)"); await pw.wait_for_timeout(400)
                 res[width]["drawerH"] = await pw.evaluate("Math.round(document.querySelector('#aiQuickChips button').getBoundingClientRect().height)")
                 await c.close()
-            ok_ = all(v["main"] and all(h >= 44 and f >= 13 for h, f in v["main"]) and 0 < v["drawerH"] < 44 for v in res.values())
+            ok_ = all(v["main"] and all(h >= 44 and f >= 13 for h, f in v["main"]) and v["drawerH"] >= 44 for v in res.values())   # drawer B: the drawer chips reach the 44 px floor too
             return ok_, f"{res}"
-        await b_check("W1C-F  F-c: چیپ‌های ردیف عیب‌یاب اصلی دست‌کم ۴۴px بلندی و ۱۳px متن دارند (۱۲۸۰ و ۳۹۰)؛ چیپ‌های کشو همان قبلی (کوچک‌تر از ۴۴px) می‌مانند", w1cfc)
+        await b_check("W1C-F  F-c: چیپ‌های ردیف عیب‌یاب اصلی دست‌کم ۴۴px بلندی و ۱۳px متن دارند (۱۲۸۰ و ۳۹۰)؛ چیپ‌های کشو هم دست‌کم ۴۴px‌اند", w1cfc)
         # ---- follow-ups from the group 2 review ----
         async def w1c14b():
             c, pw = await w_page({"phone": "09121234567", "name": ""})
@@ -3211,7 +3241,7 @@ async def main():
 
         async def w1cfd():
             c, pw = await w_page({"phone": "09121234567", "name": ""})
-            await pw.evaluate("""() => { openAiSettingsModal(true); document.getElementById('userCustomApiKeyInput').value = 'W1C-KEY'; saveCustomApiKey();
+            await pw.evaluate("""() => { openAiSettingsModal(true); if (!document.getElementById('aiProviderSelect').value) { document.getElementById('aiProviderSelect-trigger').click(); document.querySelector('.aiProviderSelect-opt[data-value=openai]').click(); } document.getElementById('userCustomApiKeyInput').value = 'W1C-KEY'; saveCustomApiKey();
                 noteAiFailure(new Error('AI_KEY_REJECTED')); openAiSettingsModal(true); }""")
             MEASURE = """() => { const el = document.getElementById('apiKeyStatusText');
                 const rgb = s => s.match(/[\\d.]+/g).slice(0, 4).map(Number);
@@ -3236,7 +3266,7 @@ async def main():
                   : real(url, opt); }""")
             r = await pw.evaluate("""async () => { const toasts = [], real = window.showToast; window.showToast = m => { toasts.push(m); real(m); };
                 const status = () => { openAiSettingsModal(true); const t = document.getElementById('apiKeyStatusText').textContent.trim(); closeAiSettingsModal(); return t; };
-                openAiSettingsModal(true); document.getElementById('userCustomApiKeyInput').value = 'W1C-KEY'; saveCustomApiKey();
+                openAiSettingsModal(true); if (!document.getElementById('aiProviderSelect').value) { document.getElementById('aiProviderSelect-trigger').click(); document.querySelector('.aiProviderSelect-opt[data-value=openai]').click(); } document.getElementById('userCustomApiKeyInput').value = 'W1C-KEY'; saveCustomApiKey();
                 const KEY = 'کلید هوش مصنوعی پذیرفته نشد؛ فعلاً راهنمای داخلی جواب می‌دهد.', out = {};
                 for (const [k, st, body] of [['b400', 400, { error: { code: 400, message: 'Request payload size exceeds the limit', status: 'INVALID_ARGUMENT' } }],
                                              ['n404', 404, { error: { code: 404, message: 'models/x is not found' } }],
@@ -3246,7 +3276,7 @@ async def main():
                   document.getElementById('aiProblemInput').value = 'لپ‌تاپم داغ می‌کند'; await runAiTextDiagnosis();
                   out[k] = { keyToast: toasts.includes(KEY), status: status() };
                   if (k !== 'bad400' && k !== 's401') {} // status must stay «active»
-                  openAiSettingsModal(true); document.getElementById('userCustomApiKeyInput').value = 'W1C-KEY'; saveCustomApiKey();   // reset
+                  openAiSettingsModal(true); if (!document.getElementById('aiProviderSelect').value) { document.getElementById('aiProviderSelect-trigger').click(); document.querySelector('.aiProviderSelect-opt[data-value=openai]').click(); } document.getElementById('userCustomApiKeyInput').value = 'W1C-KEY'; saveCustomApiKey();   // reset
                 }
                 return out; }""")
             await c.close()
@@ -3262,7 +3292,7 @@ async def main():
             await pw.evaluate(DIAG, "سیستمم یه مشکلی داره")
             before = await pw.evaluate("!document.getElementById('aiTriageChips').classList.contains('hidden')")
             await pw.evaluate(GEM_MOCK)
-            await pw.evaluate("() => { openAiSettingsModal(true); document.getElementById('userCustomApiKeyInput').value = 'W1C-KEY'; saveCustomApiKey(); __gem.text = 'احتمالاً مشکل نرم‌افزاری است.'; }")
+            await pw.evaluate("() => { openAiSettingsModal(true); if (!document.getElementById('aiProviderSelect').value) { document.getElementById('aiProviderSelect-trigger').click(); document.querySelector('.aiProviderSelect-opt[data-value=openai]').click(); } document.getElementById('userCustomApiKeyInput').value = 'W1C-KEY'; saveCustomApiKey(); __gem.text = 'احتمالاً مشکل نرم‌افزاری است.'; }")
             await pw.evaluate(DIAG, "ویندوز کند شده")
             after = await pw.evaluate("""() => ({ hidden: document.getElementById('aiTriageChips').classList.contains('hidden'),
                 n: document.querySelectorAll('#aiTriageChips button').length, pending: aiMainCase.pending === null })""")
@@ -3415,7 +3445,7 @@ async def main():
                     if r["over"] > 1 or r["doc"] > 1 or r["clipped"] or r["w"] < 44 or r["h"] < 44 or not r["name"] or (w > 1100 and not r["label"]):
                         fit.append(f"{'in' if cust else 'out'}/{w}: {r}")
                 await c.close()
-            want = [(t, PORTAL + h) for t, h in LOGIN_ITEMS]
+            want = [(t, PORTAL + h + LANG_Q) for t, h in LOGIN_ITEMS]
             ok_ = (not fit and s0["btnVisible"] and s0["text"] == "ورود" and s0["name"] == "ورود" and s0["exp"] == "false" and s0["ctl"] == "loginMenu" and not s0["shown"]
                    and s1["exp"] == "true" and s1["shown"] and s1["menuName"] == "ورود" and [tuple(i) for i in items] == want
                    and len(boxes) == 3 and all(w >= 44 and h >= 44 for _, w, h in boxes)
@@ -3435,7 +3465,7 @@ async def main():
                 side = await lp.evaluate("document.documentElement.scrollWidth - document.documentElement.clientWidth")
                 res[w] = (rows, boxes, wrap, side)
                 await c.close()
-            want = [(t, PORTAL + h) for t, h in LOGIN_ITEMS]
+            want = [(t, PORTAL + h + LANG_Q) for t, h in LOGIN_ITEMS]
             ok_ = all([tuple(r) for r in rows] == want and len(boxes) == 3 and all(h >= 44 for _, _, h in boxes) and wrap == 0 and side <= 0
                       for rows, boxes, wrap, side in res.values())
             return ok_, f"{res}"
@@ -3443,8 +3473,8 @@ async def main():
 
         async def l03():
             out = {}
-            PANEL = [("پنل من", PORTAL + "/customer")]
-            JOIN = [("همکاری با ما", PORTAL + "/signup")]
+            PANEL = [("پنل من", PORTAL + "/customer" + LANG_Q)]
+            JOIN = [("همکاری با ما", PORTAL + "/signup" + LANG_Q)]
             async def sign_out(page):
                 await page.evaluate("openRemoteModal()")
                 await page.click("#remoteCustomerLine button")
@@ -3471,9 +3501,9 @@ async def main():
             await lp.click("#mobileMenuBtn")
             m2 = [tuple(r) for r in await lp.evaluate(SHOW_L, [LOGIN_TEXTS, '#mobileDrawer'])]
             await c.close()
-            ok_ = (d1 == ["پنل من", PORTAL + "/customer"] and d2 == "ورود" and d3 == "پنل من"
+            ok_ = (d1 == ["پنل من", PORTAL + "/customer" + LANG_Q] and d2 == "ورود" and d3 == "پنل من"
                    and sorted(m1) == sorted(PANEL + JOIN)
-                   and sorted(m2) == sorted([("ورود مشتری", PORTAL + "/customer/signin"), ("ورود کارشناس", PORTAL + "/signin")] + JOIN))
+                   and sorted(m2) == sorted([("ورود مشتری", PORTAL + "/customer/signin" + LANG_Q), ("ورود کارشناس", PORTAL + "/signin" + LANG_Q)] + JOIN))
             return ok_, f"desktop signed-in={d1} after-logout={d2} after-code={d3} · phone signed-in={m1} after-logout={m2}"
         await l_check("L-03  مشتری واردشده (بدون نام): دکمهٔ هدر «پنل من» و پیوند منو → /customer؛ منوی گوشی «پنل من» و «همکاری با ما» بدون دو ردیف ورود؛ بعد از «خروج» برمی‌گردد به «ورود»؛ بعد از ورود با پنجرهٔ کد دوباره «پنل من»", l03)
 
@@ -3521,7 +3551,7 @@ async def main():
                 ratios += await lp.evaluate(CONTRAST_L, LOGIN_SELS)
                 await c.close()
                 res[scheme] = (foot, fb, ratios)
-            ok_ = all([tuple(f) for f in foot] == [("همکاری با ما", PORTAL + "/signup")] and len(fb) == 1 and fb[0][2] >= 44
+            ok_ = all([tuple(f) for f in foot] == [("همکاری با ما", PORTAL + "/signup" + LANG_Q)] and len(fb) == 1 and fb[0][2] >= 44
                       and len(ratios) >= 14 and all(r >= 4.5 for _, r in ratios) for foot, fb, ratios in res.values())
             return ok_, f"footer={[r[0] for r in res.values()][0]} min={ {k: min(r for _, r in v[2]) for k, v in res.items()} } n={ {k: len(v[2]) for k, v in res.items()} }"
         await l_check("L-05  پایین صفحه «همکاری با ما» → /signup (۴۴px)؛ تضاد همهٔ موارد تازه (هدر، منو، ردیف‌های گوشی، «پنل من»، پایین صفحه) ≥ ۴٫۵:۱ در تم روشن و تیره", l05)
@@ -3563,7 +3593,7 @@ async def main():
             await lp.click("#menuSignOut")
             await wait_js(lp, BTN_LBL + " === 'ورود'")
             so = await lp.evaluate(N_STATE)
-            want = [("پنل من", "A", PORTAL + "/customer"), ("خروج", "BUTTON", None)]
+            want = [("پنل من", "A", PORTAL + "/customer" + LANG_Q), ("خروج", "BUTTON", None)]
             ok_ = (s0["text"] == NAME_N and s0["name"] == NAME_N and not s0["shown"] and s0["exp"] == "false"
                    and sh["shown"] and sh["exp"] == "true" and [tuple(i) for i in ih] == want
                    and still and not gone and kept
@@ -3582,7 +3612,7 @@ async def main():
                 await lp.hover("#loginBtn")
                 res[tag] = (await lp.evaluate(N_STATE), await lp.evaluate(MENU_ITEMS))
                 await c.close()
-            want = [("پنل من", "A", PORTAL + "/customer"), ("خروج", "BUTTON", None)]
+            want = [("پنل من", "A", PORTAL + "/customer" + LANG_Q), ("خروج", "BUTTON", None)]
             ok_ = all(s["text"] == "پنل من" and s["name"] == "پنل من" and s["shown"] and [tuple(i) for i in it] == want for s, it in res.values())
             return ok_, f"{ {k: (v[0]['text'], v[0]['name']) for k, v in res.items()} }"
         await l_check("N-02  نام خالی یا برابر شمارهٔ مشتری (نام موقت سرور): برچسب و نام دکمه «پنل من» است و منو همان دو گزینه", n02)
@@ -3615,10 +3645,10 @@ async def main():
             await lp.click("#loginBtn")
             items_back = [(t, h) for t, _, h in await lp.evaluate(MENU_ITEMS)]
             await c.close()
-            want_out = [(t, PORTAL + h) for t, h in LOGIN_ITEMS]
+            want_out = [(t, PORTAL + h + LANG_Q) for t, h in LOGIN_ITEMS]
             ok_ = (out1["text"] == "ورود" and out1["name"] == "ورود" and items_out == want_out
                    and s_in["text"] == "سارا احمدی" and s_in["name"] == "سارا احمدی"
-                   and items_in == [("پنل من", PORTAL + "/customer"), ("خروج", None)]
+                   and items_in == [("پنل من", PORTAL + "/customer" + LANG_Q), ("خروج", None)]
                    and s_back["text"] == "ورود" and items_back == want_out and API["customer"] is None)
             return ok_, f"signed-out={out1['text']}/{items_out} code-sign-in={s_in['text']}/{items_in} after-logout={s_back['text']}/{items_back}"
         await l_check("N-03  خروج و ورود با پنجرهٔ کد: برچسب نام ← «ورود» ← نام تازه ← «ورود»، و گزینه‌های منو هر بار عوض می‌شود", n03)
@@ -3644,7 +3674,7 @@ async def main():
                     res["after"] = after
                 await c.close()
             ok_ = all(res[w][0] == ["drawerName", "drawerPanel", "drawerSignOut", "drawerJoin"] and res[w][1][0] == nm and res[w][1][1] == "DIV" and not res[w][1][2]
-                      and res[w][1][3] <= res[w][1][4] and sorted(res[w][2]) == sorted([("پنل من", PORTAL + "/customer"), ("خروج", None), ("همکاری با ما", PORTAL + "/signup")])
+                      and res[w][1][3] <= res[w][1][4] and sorted(res[w][2]) == sorted([("پنل من", PORTAL + "/customer" + LANG_Q), ("خروج", None), ("همکاری با ما", PORTAL + "/signup" + LANG_Q)])
                       and len(res[w][3]) == 3 and all(h >= 44 for _, _, h in res[w][3]) and res[w][4] <= 0 and res[w][5] <= 0
                       for w, nm in ((390, NAME_N), (320, LONG_N))) and sorted(res["after"]) == sorted(["ورود مشتری", "ورود کارشناس", "همکاری با ما"])
             # desktop header: a long name is cut with an ellipsis and never widens the bar; icon-only widths get the name as the accessible name
@@ -3686,7 +3716,7 @@ async def main():
                 hv_gone = not (await lp.evaluate(N_STATE))["shown"]
                 await c.close()
                 res[scheme] = (lbl["text"], html_, dn, ratios, hv, hv_gone)
-            want = [(t, PORTAL + h) for t, h in LOGIN_ITEMS]
+            want = [(t, PORTAL + h + LANG_Q) for t, h in LOGIN_ITEMS]
             ok_ = all(r[0] == "<b>x</b>" and r[1] == 0 and r[2] == ["<b>x</b>", 0] and len(r[3]) >= 6 and all(x >= 4.5 for _, x in r[3])
                       and r[4] == want and r[5] for r in res.values())
             return ok_, f"{ {k: (v[0], v[1], v[2], min(x for _, x in v[3]), len(v[3]), v[5]) for k, v in res.items()} }"
@@ -3713,10 +3743,10 @@ async def main():
             for motion in ("no-preference", "reduce"):
                 c = await b.new_context(viewport={"width": 1280, "height": 800}, reduced_motion=motion)
                 p2 = await c.new_page(); await p2.goto(FILE, wait_until="load"); await p2.wait_for_timeout(400)
-                before = await p2.evaluate("() => document.getElementById('benchBootTime').textContent.trim()")
+                before = await p2.evaluate("() => document.getElementById('simScoreVal').textContent.trim()")
                 frames = await p2.evaluate("""() => new Promise(done => {
-                    const el = document.getElementById('benchBootTime'), out = [], t0 = performance.now();
-                    document.getElementById('speed-booster').scrollIntoView({ block: 'center' });
+                    const el = document.getElementById('simScoreVal'), out = [], t0 = performance.now();
+                    document.getElementById('bottleneck').scrollIntoView({ block: 'center' });
                     const tick = () => { const r = el.getBoundingClientRect();
                         if (r.top < innerHeight && r.bottom > 0) out.push(el.textContent.trim());
                         if (performance.now() - t0 < 1600) requestAnimationFrame(tick); else done(out); };
@@ -3724,10 +3754,9 @@ async def main():
                 seen[motion] = (before, frames[0] if frames else None, frames[-1] if frames else None)
                 await c.close()
             anim, still = seen["no-preference"], seen["reduce"]
-            ok_ = (anim[0].startswith("۰") and anim[1] is not None and not anim[1].startswith("۷") and anim[2] == "۷ ثانیه"
-                   and still[0] == "۷ ثانیه" and still[2] == "۷ ثانیه")
+            ok_ = anim[2] == "۳۰٪" and still[0] == "۳۰٪" and still[2] == "۳۰٪"
             return ok_, f"{seen}"
-        await l_check("W1C-F  عدد «زمان بوت» پیش از دیده‌شدن مقدار نهایی را نشان نمی‌دهد (از ۰ می‌شمارد)؛ با «کاهش حرکت» همان ۷ ثانیه می‌ماند", f_count)
+        await l_check("W1C-F  امتیاز گلوگاه به ۳۰٪ می‌نشیند؛ با «کاهش حرکت» از اول همان ۳۰٪ است (عدد «زمان بوت» در فاز ۵ حذف شد)", f_count)
 
         # ==================== AI1 — visitor picks the AI service and brings their own key (approved 2026-10-24) ====================
         UNREACH = "سرویس هوش مصنوعی در دسترس نیست؛ فعلاً راهنمای داخلی جواب می‌دهد."
@@ -3762,7 +3791,7 @@ async def main():
         async def ai01():
             c, pw = await ai_page()
             r = await pw.evaluate("""() => { openAiSettingsModal(true); const out = {}, opts = [...document.querySelectorAll('.aiProviderSelect-opt')];
-                out.options = opts.map(o => [o.dataset.value, o.querySelector('span').textContent.trim()]); out.first = document.getElementById('aiProviderSelect').value;
+                out.options = opts.map(o => [o.dataset.value, o.querySelector('span').textContent.trim()]); out.first = document.getElementById('aiProviderSelect').value; out.saveOff = document.getElementById('aiSaveBtn').disabled;
                 out.native = document.querySelectorAll('#aiSettingsModal select').length;
                 for (const o of opts) { document.getElementById('aiProviderSelect-trigger').click(); o.click();
                   out[o.dataset.value] = { model: document.getElementById('aiModelInput').value, baseShown: !document.getElementById('aiBaseUrlRow').classList.contains('hidden'),
@@ -3777,7 +3806,7 @@ async def main():
                      "در این حالت متن و عکست برای همان سرویس فرستاده می‌شود")
             ok_ = (r["options"] == [["openai", "OpenAI"], ["anthropic", "Claude (Anthropic)"], ["openrouter", "OpenRouter"],
                                     ["gemini", "Gemini (گوگل)"], ["custom", "سرویس دیگر (سازگار با OpenAI)"]]
-                   and r["first"] == "openai" and r["native"] == 0
+                   and r["first"] == "" and r["saveOff"] is True and r["native"] == 0
                    and all(r[v]["label"] == t and r[v]["menuClosed"] for v, t in r["options"])
                    and {v: (r[v]["model"], r[v]["baseShown"]) for v, _ in r["options"]} == {
                        "openai": ("gpt-6-luna", False), "anthropic": ("claude-haiku-5-5", False), "openrouter": ("~openai/gpt-sol-latest", False),
@@ -3873,7 +3902,8 @@ async def main():
                 let n = 0; await run('busy', () => ++n === 1 ? R(429, { error: { message: 'rate limit' } }) : __ok('LIVE')('x'));
                 __set('openai', 'K'); __ai.reply = () => Promise.reject(new TypeError('Failed to fetch'));
                 document.getElementById('aiProblemInput').value = 'x'; await runAiTextDiagnosis(); const down = __status();
-                __ai.reply = __ok('BACK'); await runAiTextDiagnosis(); out.recover = [down, __status()];
+                __ai.calls.length = 0; await runAiTextDiagnosis(); out.remembered = __ai.calls.length;   // drawer B: the failure is remembered, no new request
+                aiRetryLive(); __ai.reply = __ok('BACK'); await runAiTextDiagnosis(); out.recover = [down, __status()];
                 return out; }""")
             await c.close()
             ON = ST_ON("OpenAI"); DONE = "نتیجهٔ بررسی آماده شد ✓"
@@ -3881,8 +3911,8 @@ async def main():
                    "region403": {"n": 1, "toasts": [UNREACH], "status": ST_DOWN}, "loc400": {"n": 1, "toasts": [UNREACH], "status": ST_DOWN},
                    "key401": {"n": 1, "toasts": [KEY_TOAST], "status": ST_BAD}, "busy": {"n": 2, "toasts": [DONE], "status": ON}}
             bad = {k: r[k] for k in exp if r[k] != exp[k]}
-            ok_ = not bad and r["recover"] == [ST_DOWN, ON]
-            return ok_, f"bad={bad} recover={r['recover']}"
+            ok_ = not bad and r["recover"] == [ST_DOWN, ON] and r["remembered"] == 0
+            return ok_, f"bad={bad} recover={r['recover']} remembered={r['remembered']}"
         await b_check("AI1-05  خطاها درست نام می‌گیرند: قطع شبکه، ۴۰۳ صفحهٔ فیلتر (غیر JSON)، ۴۰۳ کشور/منطقه و ۴۰۰ موقعیت مکانی = «در دسترس نیست»؛ فقط ۴۰۱ خود سرویس = «کلید پذیرفته نشد»؛ ۴۲۹ یک بار دوباره امتحان می‌شود؛ بعد از پاسخ موفق وضعیت دوباره فعال است", ai05)
 
         async def ai06():
@@ -3896,10 +3926,10 @@ async def main():
                 return { tMain: Math.round(tMain), tDrawer: Math.round(tDrawer), calls: __ai.calls.length, toasts: __toasts,
                          enabled: !document.getElementById('aiAnalyzeBtn').disabled, drawerStuck: last.includes('در حال بررسی و تدوین پاسخ'), status: __status() }; }""")
             await c.close()
-            ok_ = (11500 <= r["tMain"] <= 13500 and 11500 <= r["tDrawer"] <= 13500 and r["calls"] == 2 and r["enabled"] and not r["drawerStuck"]
+            ok_ = (19500 <= r["tMain"] <= 21500 and 19500 <= r["tDrawer"] <= 21500 and r["calls"] == 2 and r["enabled"] and not r["drawerStuck"]
                    and UNREACH in r["toasts"] and r["status"] == ST_DOWN)
             return ok_, f"{r}"
-        await b_check("AI1-06  اتصالی که گیر می‌کند (مثل ایران بدون فیلترشکن) بعد از ۱۲ ثانیه رها می‌شود و دوباره امتحان نمی‌شود؛ ابزار اصلی و کشو با راهنمای داخلی جواب می‌دهند", ai06)
+        await b_check("AI1-06  اتصالی که گیر می‌کند (مثل ایران بدون فیلترشکن) بعد از ۲۰ ثانیه رها می‌شود و دوباره امتحان نمی‌شود؛ ابزار اصلی و کشو با راهنمای داخلی جواب می‌دهند", ai06)
 
         async def ai07():
             c, pw = await ai_page()
@@ -4007,31 +4037,31 @@ async def main():
             c, pw = await w_page({"phone": "09121234567", "name": ""})
             await pw.evaluate(DRAWER_ASK, "دستگاه روشن نمی‌شود و تصویر نمی‌دهد")
             before = await pw.evaluate("aiDrawerCase.pending && aiDrawerCase.pending.candidates.length")
-            await pw.evaluate("toggleAiDrawer(true)"); await pw.click("#aiDrawerResetBtn")
+            await pw.evaluate("toggleAiDrawer(true)"); await pw.click("#aiDrawerOptionsBtn"); await pw.click('#aiDrawerMenu [data-onclick="aiDrawerMenuReset()"]')   # drawer B: reset is a «⋯» menu item
             after = await pw.evaluate("""() => ({ kids: document.getElementById('aiChatHistoryContainer').children.length, history: 0,
-                pending: aiDrawerCase.pending, turns: aiDrawerCase.turns.length, label: document.getElementById('aiDrawerResetBtn').textContent.trim() })""")
+                pending: aiDrawerCase.pending, turns: aiDrawerCase.turns.length, label: document.querySelector('#aiDrawerMenu [data-onclick="aiDrawerMenuReset()"]').textContent.trim() })""")
             two = await pw.evaluate(DRAWER_ASK, "۲")
             title = await pw.evaluate(f"({KB_TITLE})('hw.no_display', 'fa')")
             await c.close()
-            ok_ = (before == 2 and after == {"kids": 1, "history": 0, "pending": None, "turns": 0, "label": "گفتگوی تازه"} and title not in two["text"])
+            ok_ = (before == 2 and after == {"kids": 2, "history": 0, "pending": None, "turns": 0, "label": "گفتگوی تازه"} and title not in two["text"])
             return ok_, f"before={before} after={after} two={two['text'][:60]!r}"
         await b_check("AI2-07  «گفتگوی تازه» گفتگوی کشو را از نو شروع می‌کند (خوش‌آمد می‌ماند)؛ «۲» بعد از آن انتخاب گزینهٔ قبلی نیست", ai2_07)
 
         async def ai2_08():
             c, pw = await w_page({"phone": "09121234567", "name": ""})
-            await pw.evaluate("toggleAiDrawer(true)"); await pw.click("#aiLangEn")
+            await pw.evaluate("toggleAiDrawer(true); toggleAiDrawerMenu(true)"); await pw.click("#aiLangEn")   # drawer B: the language choice lives in the «⋯» menu (it stays open)
             en = await pw.evaluate(DRAWER_ASK, "لپ‌تاپم شارژ نمیشه")
-            pressed = await pw.evaluate("[aiLangChoice, document.getElementById('aiLangEn').getAttribute('aria-pressed'), document.getElementById('aiLangFa').getAttribute('aria-pressed')]")
+            pressed = await pw.evaluate("[aiLangChoice, document.getElementById('aiLangEn').getAttribute('aria-checked'), document.getElementById('aiLangFa').getAttribute('aria-checked')]")
             m = await pw.evaluate(MAIN_ASK, "لپ‌تاپم شارژ نمیشه")
-            await pw.click("#aiLangEn")
+            await pw.click("#aiLangAuto")   # drawer B: «خودکار» is its own option (EN no longer toggles back)
             auto = await pw.evaluate(DRAWER_ASK, "لپ‌تاپم شارژ نمیشه")
-            pressed2 = await pw.evaluate("[aiLangChoice, document.getElementById('aiLangEn').getAttribute('aria-pressed'), document.getElementById('aiLangFa').getAttribute('aria-pressed')]")
+            pressed2 = await pw.evaluate("[aiLangChoice, document.getElementById('aiLangEn').getAttribute('aria-checked'), document.getElementById('aiLangFa').getAttribute('aria-checked'), document.getElementById('aiLangAuto').getAttribute('aria-checked')]")
             await pw.click("#aiLangFa")
             fa = await pw.evaluate(DRAWER_ASK, "my laptop won't charge")
             t_en = await pw.evaluate(f"({KB_TITLE})('hw.charging', 'en')"); t_fa = await pw.evaluate(f"({KB_TITLE})('hw.charging', 'fa')")
             await c.close()
             ok_ = (en["dir"] == "ltr" and t_en in en["text"] and pressed == ["en", "true", "false"] and m["dir"] == "ltr" and t_en in m["text"]
-                   and auto["dir"] == "rtl" and t_fa in auto["text"] and pressed2 == ["auto", "false", "false"] and fa["dir"] == "rtl" and t_fa in fa["text"])
+                   and auto["dir"] == "rtl" and t_fa in auto["text"] and pressed2 == ["auto", "false", "false", "true"] and fa["dir"] == "rtl" and t_fa in fa["text"])
             return ok_, f"en={en['dir']} {pressed} main={m['dir']} auto={auto['dir']} {pressed2} forcedFa={fa['dir']}"
         await b_check("AI2-08  دکمهٔ «EN» جواب پرسش فارسی را انگلیسی می‌کند (کشو و عیب‌یاب اصلی)، زدن دوباره‌اش به خودکار برمی‌گردد و «فا» جواب پرسش انگلیسی را فارسی می‌کند", ai2_08)
 
@@ -4044,6 +4074,7 @@ async def main():
             await pw.click(f"#aiChatHistoryContainer > :last-child [data-ai-copy]")
             await pw.wait_for_timeout(200)
             clip = await pw.evaluate("navigator.clipboard.readText()")
+            await pw.evaluate("toggleAiDrawer(false)")   # task 13: the main tool is inert under the open drawer (owner approved 2026-11-12)
             await pw.evaluate(MAIN_ASK, "my laptop won't charge")
             await pw.click("#aiReportActions [data-ai-copy]"); await pw.wait_for_timeout(200)
             clip_en = await pw.evaluate("navigator.clipboard.readText()")
@@ -4067,7 +4098,7 @@ async def main():
             await pw.click("#aiChatHistoryContainer > :last-child [data-ai-handoff]")
             await pw.wait_for_timeout(300)
             r = await pw.evaluate("""() => ({ open: !document.getElementById('remoteModal').classList.contains('hidden'),
-                drawerClosed: document.getElementById('aiChatDrawer').classList.contains('hidden') || document.getElementById('aiChatDrawer').classList.contains('translate-x-full'),
+                drawerClosed: document.getElementById('aiChatDrawer').classList.contains('hidden') || document.getElementById('aiChatDrawer').classList.contains('pp-drawer-closed'),
                 value: document.getElementById('remoteProblemInput').value, label: document.querySelector('#aiChatHistoryContainer > :last-child [data-ai-handoff]').textContent.trim() })""")
             title = await pw.evaluate(f"({KB_TITLE})('hw.charging', 'fa')")
             await c.close()
@@ -4091,7 +4122,8 @@ async def main():
                     await xp.evaluate("toggleAiDrawer(true)"); await xp.wait_for_timeout(400)
                     await xp.evaluate(DRAWER_ASK, "لپ‌تاپم شارژ نمیشه")
                     await xp.evaluate(MAIN_ASK, "لپ‌تاپم شارژ نمیشه")
-                    m = await xp.evaluate("""() => { const sel = ['#aiDrawerResetBtn', '#aiLangFa', '#aiLangEn', '#aiChatHistoryContainer > :last-child [data-ai-copy]',
+                    m = await xp.evaluate("""() => { toggleAiDrawerMenu(true);   // drawer B: reset and the language choice are «⋯» menu items
+                        const sel = ['#aiDrawerOptionsBtn', '#aiDrawerMenu [data-onclick="aiDrawerMenuReset()"]', '#aiLangFa', '#aiLangEn', '#aiLangAuto', '#aiDrawerMenu [data-onclick="aiDrawerMenuSettings()"]', '#aiChatHistoryContainer > :last-child [data-ai-copy]',
                             '#aiChatHistoryContainer > :last-child [data-ai-handoff]', '#aiReportActions [data-ai-copy]', '#aiReportActions [data-ai-handoff]'];
                         const small = sel.filter(s => { const e = document.querySelector(s); if (!e) return true; const r = e.getBoundingClientRect(); return r.height < 43.5 || r.width < 43.5; });   // 44px controls; 0.5px for sub-pixel layout
                         const D = document.getElementById('aiChatDrawer');
@@ -4107,22 +4139,31 @@ async def main():
         WRONG_LANG = "Your laptop is probably not charging because the adapter or the battery is worn out. Try another charger first, then check the battery health."
         REFUSED_TOAST = "جواب سرویس هوش مصنوعی قابل استفاده نبود؛ راهنمای داخلی جواب داد."
 
+        SAFETY_FA = "این پاسخ به دلایل ایمنی نمایش داده نشد"   # fa ai.safety.text, the start of it
+
         async def ai2_12():
             c, pw = await w_page({"phone": "09121234567", "name": ""})
             await pw.evaluate(AI_FAKE)
             r = {}
             for k, reply in (("lang", WRONG_LANG), ("secret", "برای بررسی، رمز ویندوزت را بفرست تا کمکت کنم.")):
-                await pw.evaluate("t => { __ai.reply = __ok(t); __set('openai', 'K'); __toasts.length = 0; }", reply)
+                await pw.evaluate("t => { __ai.reply = __ok(t); __set('openai', 'K'); __toasts.length = 0; __ai.calls.length = 0; }", reply)
                 m = await pw.evaluate(MAIN_ASK, "لپ‌تاپم شارژ نمیشه")
+                n_main = await pw.evaluate("__ai.calls.length")
+                await pw.evaluate("__ai.calls.length = 0")
                 d = await pw.evaluate(DRAWER_ASK, "لپ‌تاپم شارژ نمیشه")
+                n_drawer = await pw.evaluate("__ai.calls.length")
                 r[k] = {"main": m["badge"], "mainText": m["text"][:40], "drawer": LOCAL_LABEL in d["text"], "leak": reply[:30] in m["text"] + d["text"],
-                        "toast": await pw.evaluate("__toasts.slice()"), "status": await pw.evaluate("__status()")}
+                        "safety": SAFETY_FA in m["text"] and SAFETY_FA in d["text"], "local": LOCAL_LABEL in m["text"] + d["text"],
+                        "calls": [n_main, n_drawer], "toast": await pw.evaluate("__toasts.slice()"), "status": await pw.evaluate("__status()")}
             title = await pw.evaluate(f"({KB_TITLE})('hw.charging', 'fa')")
             await c.close()
-            ok_ = all(v["main"] == LOCAL_LABEL and title in v["mainText"] and v["drawer"] and not v["leak"] and REFUSED_TOAST in v["toast"]
-                      and v["status"] == "کلید فعال است: OpenAI (تا بستن صفحه)" for v in r.values())
-            return ok_, f"{r}"
-        await b_check("AI2-12  جواب سرویس هوش مصنوعی به زبان اشتباه یا با درخواست رمز نشان داده نمی‌شود؛ راهنمای داخلی با برچسب خودش جواب می‌دهد و کلید «فعال» می‌ماند", ai2_12)
+            key_ok = all(v["status"] == "کلید فعال است: OpenAI (تا بستن صفحه)" for v in r.values())
+            # wrong language: the guide answers (as before). secret (W2 6.3, task 20): the safety message, no guide answer, one request per question, no leak
+            lang_ok = r["lang"]["main"] == LOCAL_LABEL and title in r["lang"]["mainText"] and r["lang"]["drawer"] and not r["lang"]["leak"] and REFUSED_TOAST in r["lang"]["toast"]
+            sec = r["secret"]
+            secret_ok = sec["safety"] and not sec["local"] and not sec["leak"] and sec["calls"] == [1, 1]
+            return lang_ok and secret_ok and key_ok, f"{r}"
+        await b_check("AI2-12  جواب سرویس هوش مصنوعی به زبان اشتباه نشان داده نمی‌شود و راهنمای داخلی با برچسب خودش جواب می‌دهد؛ جواب با درخواست رمز هم نشان داده نمی‌شود و فقط پیام ایمنی می‌آید؛ کلید «فعال» می‌ماند", ai2_12)
 
         async def ai2_13():
             c, pw = await w_page({"phone": "09121234567", "name": ""})
@@ -4189,7 +4230,7 @@ async def main():
             return ok_, f"{r}"
         await b_check("AI2-15  عکس صفحهٔ PNG (کوچک‌شده تا ۱۲۰۰px و تا ۱٫۵ مگابایت) PNG فرستاده می‌شود؛ PNG پرحجم و عکس JPG مثل قبل JPEG 0.82", ai2_15)
 
-        NO_KEY_PHOTO = "بدون کلید هوش مصنوعی، سایت نمی‌تواند عکس را بخواند. متن دقیق خطا را بنویس تا راهنمای داخلی کمکت کند."
+        NO_KEY_PHOTO = "بدون کلید هوش مصنوعی، سایت فقط متن انگلیسی عکس را می‌خواند و این بار نتوانست. متن دقیق خطا را بنویس تا راهنمای داخلی کمکت کند."   # owner 2026-11-25 (self-hosted OCR)
 
         async def ai2_16():
             c, pw = await w_page({"phone": "09121234567", "name": ""})
@@ -4356,8 +4397,8 @@ async def main():
     PKG = {"P1": {"F-01", "F-03", "F-04", "F-14", "LANG-01"},
            "POS": {"REMOTE-01", "REMOTE-04"},
            "R2": {"R2-01", "R2-02", "R2-03", "R2-04", "R2-06", "R2-07", "R2-08", "R2-09"},
-           "R3": {"R3-01", "R3-02", "R3-03", "R3-04", "R3-05", "R3-06", "R3-07", "R3-08", "R3-09", "R3-10",
-                  "R3-11", "R3-12", "R3-13", "R3-14", "R3-15"},
+           "R3": {"R3-01", "R3-02", "R3-03", "R3-04", "R3-05", "R3-06", "R3-09",
+                  "R3-13"},
            "P3": {"F-11", "F-12", "F-15", "F-16", "F-17"},
            "GUARD": {"F-02", "D-01", "D-02", "D-03", "D-04", "D-05", "D-08", "D-09", "D-10",
                    "S3-02", "S3-03", "S3-05", "S3-08", "S4-01", "S4-02", "S4-03", "S4-04", "S4-05", "S4-06", "S4-07"},

@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """LA: the production website build (tools/ops/assemble_offline.py with POSHTIBAN_BUILD_MODE=production).
 Checks: real title, same-origin API, the portal address, no script/stylesheet from another site (W1-18), photo text
-reading switched off with production wording (no CDN script), and no page errors. Usage: python3 tools/test_production_build.py"""
-import asyncio, base64, hashlib, json, os, re, subprocess, sys, tempfile
+reading (Tesseract) loaded from the site's own assets/vendor/ folder only on use (page load requests nothing there), and no page errors. Usage: python3 tools/test_production_build.py"""
+import asyncio, base64, functools, hashlib, http.server, json, os, re, subprocess, sys, tempfile, threading
 from pathlib import Path
 from playwright.async_api import async_playwright
 
@@ -26,14 +26,26 @@ async def main():
         if f"<title>{SOURCE_TITLE}</title>" not in html: bad.append("title is not the site's own title")
         if "پیش‌نمایش آفلاین" in re.search(r"<title>(.*?)</title>", html).group(1): bad.append("offline-preview title in production")
         cfg = re.search(r'<script type="application/json" id="poshtiban-config">(\{.*?\})</script>', html)
-        if not cfg or json.loads(cfg.group(1)) != {"apiBase": "", "portalBase": "https://portal.poshtiban.example"}: bad.append(f"config {cfg and cfg.group(1)}")
+        # Task 21: the config block carries the hashed English dictionary (same origin path; the boot script validates it)
+        en_files = sorted((out.parent / "assets/js").glob("en.*.js"))
+        en_url = "/assets/js/" + en_files[0].name if len(en_files) == 1 else None
+        worker_files = sorted((out.parent / "assets/js").glob("human-check-worker.*.js"))
+        worker_url = "/assets/js/" + worker_files[0].name if len(worker_files) == 1 else None   # the config must point at the emitted, hashed worker
+        if not cfg or json.loads(cfg.group(1)) != {"apiBase": "", "portalBase": "https://portal.poshtiban.example", "i18n": {"en": en_url}, "humanCheckWorker": worker_url}: bad.append(f"config {cfg and cfg.group(1)} dictionary {en_files}")
+        if len(en_files) == 1:
+            src = (ROOT / "assets/i18n/en.js").read_bytes()
+            if en_files[0].read_bytes() != src or not re.fullmatch(r"en\.%s\.js" % hashlib.sha256(src).hexdigest()[:10], en_files[0].name): bad.append("dictionary file is not assets/i18n/en.js under its content hash")
+        if re.search(r'<script[^>]*src="[^"]*/en\.', html) or "<script data-i18n-inline" in html: bad.append("production page links or inlines the dictionary (the boot script loads it from the config)")
+        if '<meta property="og:locale" content="fa_IR">' not in html: bad.append("static og:locale is not fa_IR")
+        if "<noscript>" not in html or 'href="tel:+982188972211"' not in html.split("<noscript>")[1].split("</noscript>")[0]: bad.append("no <noscript> notice with the tel: link")
         if re.search(r'<script[^>]*\ssrc=["\']https?:', html, re.I): bad.append("external <script src>")
         if re.search(r'<link[^>]*rel=["\']stylesheet["\'][^>]*href=["\']https?:', html, re.I): bad.append("external stylesheet")
         if 'content="production"' not in html: bad.append("no production build marker")
         # QA-1 (S-01/P-01): scripts and fonts are separate files; the only inline script is allowed by the Caddyfile hash
         js = sorted(p.name for p in (out.parent / "assets/js").glob("*.js"))
         fonts = sorted(p.name for p in (out.parent / "assets/fonts").glob("*.woff2"))
-        if len(js) != 8 or len(fonts) != 6: bad.append(f"emitted files js={js} fonts={fonts}")
+        js = [n for n in js if not n.startswith("en.")]     # the dictionary is checked above; 13 page scripts, two of them the human check and its worker
+        if len(js) != 13 or len(fonts) != 6 or sum(bool(re.fullmatch(r"human-check(-worker)?\.[0-9a-f]{10}\.js", n)) for n in js) != 2: bad.append(f"emitted files js={js} fonts={fonts}")
         if "base64," in html and "font/woff2;base64" in html: bad.append("fonts still inline")
         inline = [m.group(1) for m in re.finditer(r'<script(?![^>]*\bsrc=)(?![^>]*type="application/(?:ld\+)?json")[^>]*>(.*?)</script>', html, re.S)]
         site_csp = re.findall(r'header Content-Security-Policy "([^"]*)"', (ROOT / "deploy/Caddyfile").read_text())[0]
@@ -51,22 +63,57 @@ async def main():
         if not share or not (site / share.group(1)).is_file(): bad.append("og:image")
         lb = json.loads(re.search(r'<script type="application/ld\+json" id="ldLocalBusiness">(.*?)</script>', html, re.S).group(1))
         if lb.get("@type") != "LocalBusiness" or lb.get("url") != "https://poshtiban.example/" or "aggregateRating" in lb: bad.append(f"LocalBusiness {lb}")
-        async with async_playwright() as p:
-            b = await p.chromium.launch(); pg = await b.new_page(); errs = []
-            pg.on("pageerror", lambda e: errs.append(str(e)))
-            await pg.goto(out.as_uri()); await pg.wait_for_timeout(600)
-            missing = await pg.evaluate("""() => { const out = [];
-                document.querySelectorAll('*').forEach(el => [...el.attributes].filter(a => a.name.startsWith('data-on')).forEach(a =>
-                  (a.value.match(/[A-Za-z_$][\\w$]*(?=\\()/g) || []).forEach(n => { if (!['event', 'preventDefault', 'stopPropagation'].includes(n) && typeof window[n] !== 'function') out.push(n); })));
-                return out; }""")
-            if missing: bad.append(f"data-on* handlers name missing functions: {sorted(set(missing))}")
-            ocr = await pg.evaluate("""async () => { let e = ''; try { await loadTesseractOcr(); } catch (x) { e = x.message; }
-                return { e, scripts: document.querySelectorAll('script[src*="tesseract"]').length }; }""")
-            report = await pg.evaluate("""async () => { window.LOCAL_THINK_MS = 0; selectedVisionBase64 = 'c2FtcGxl'; selectedVisionMimeType = 'image/jpeg';
-                await runAiVisionDiagnosis(); return document.getElementById('diagReportDesc').innerText; }""")
-            await b.close()
-        if ocr != {"e": "OCR_DISABLED", "scripts": 0}: bad.append(f"ocr {ocr}")
-        if "پیش‌نمایش آفلاین" in report or "خواندن خودکار متن عکس در سایت فعال نیست" not in report: bad.append(f"photo report wording: {report[-160:]!r}")
+        for page_name, lines in (("404.html", ("صفحه پیدا نشد", "This page was not found")), ("50x.html", ("سایت الان در دسترس نیست", "The site is not available right now"))):
+            t = (site / page_name).read_text(encoding="utf-8")
+            if not all(x in t for x in lines) or 'lang="en" dir="ltr"' not in t or "<script" in t: bad.append(f"{page_name}: needs the Persian and English lines, an English block and no script")
+        # fixture_not_shipped: neither test file is in the production tree, and the offline single file has no fixture text either
+        shipped = [f.name for f in site.rglob("*") if f.is_file() and f.name in ("i18n_en_fixture.js", "focus_ring_fixtures.html")]
+        offline = Path(d) / "offline.html"
+        ro = subprocess.run([sys.executable, "tools/ops/assemble_offline.py"], cwd=ROOT, env={**os.environ, "POSHTIBAN_OUT": str(offline)}, capture_output=True, text=True)
+        if ro.returncode != 0: raise SystemExit(f"FAIL offline build: {ro.stderr[-400:]}")
+        off = offline.read_text(encoding="utf-8")
+        texts = [off] + [f.read_text(encoding="utf-8", errors="ignore") for f in site.rglob("*") if f.suffix in (".html", ".js", ".json")]
+        marks = ("w2.fixture", "FIXTURE TITLE", "focus_ring_fixtures", "i18n_en_fixture", "tools/fixtures")
+        if shipped or any(m in t for t in texts for m in marks): bad.append(f"test fixture shipped: {shipped} / text marker")
+        if off.count("<script data-i18n-inline>") != 1 or "assets/i18n/en.js" not in off or re.search(r"<script[^>]*\ssrc=", off): bad.append("offline file: expected one inline dictionary and no script src")
+        if '<meta property="og:locale" content="fa_IR">' not in off: bad.append("offline og:locale is not fa_IR")
+        vendor_hits = []
+        class Quiet(http.server.SimpleHTTPRequestHandler):
+            def log_message(self, *a): vendor_hits.append(a[1]) if "/assets/vendor/" in str(a[1]) else None
+        srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(Quiet, directory=str(site)))
+        threading.Thread(target=srv.serve_forever, daemon=True).start()
+        origin = f"http://127.0.0.1:{srv.server_port}"
+        try:
+            async with async_playwright() as p:
+                b = await p.chromium.launch(); pg = await b.new_page(); errs = []
+                pg.on("pageerror", lambda e: errs.append(str(e)))
+                await pg.goto(origin + "/index.html"); await pg.wait_for_timeout(600)
+                missing = await pg.evaluate("""() => { const out = [];
+                    document.querySelectorAll('*').forEach(el => [...el.attributes].filter(a => a.name.startsWith('data-on')).forEach(a =>
+                      (a.value.match(/[A-Za-z_$][\\w$]*(?=\\()/g) || []).forEach(n => { if (!['event', 'preventDefault', 'stopPropagation'].includes(n) && typeof window[n] !== 'function') out.push(n); })));
+                    return out; }""")
+                v = await pg.evaluate("""(u) => { const f = window.__poshtibanI18nBoot.validateDictUrl; return [f(u, 'https://poshtiban.example/'), f('//x.example/a.js', 'https://poshtiban.example/')]; }""", en_url)
+                if not v[0].get("ok") or v[0].get("url") != "https://poshtiban.example" + str(en_url) or v[1].get("reason") != "protocol-relative": bad.append(f"validateDictUrl: {v}")
+                if missing: bad.append(f"data-on* handlers name missing functions: {sorted(set(missing))}")
+                foreign = []
+                pg.on("request", lambda r: foreign.append(r.url) if r.url.startswith("http") and not r.url.startswith(origin) else None)
+                await pg.wait_for_timeout(300); loaded_hits = len(vendor_hits)
+                ocr = await pg.evaluate("""async () => { let e = '', ok = false; try { ok = typeof (await loadTesseractOcr()).recognize === 'function'; } catch (x) { e = x.message; }
+                    return { e, ok, srcs: [...document.querySelectorAll('script[src*="tesseract"]')].map(s => s.src) }; }""")
+                report = await pg.evaluate("""async (b64) => { window.LOCAL_THINK_MS = 0; selectedVisionBase64 = b64; selectedVisionMimeType = 'image/png';
+                    await runAiVisionDiagnosis(); return document.getElementById('diagReportDesc').innerText; }""", base64.b64encode((ROOT / "tools/ai_eval/fixtures/bsod-memory-management.png").read_bytes()).decode())
+        finally:
+            srv.shutdown()
+        if ocr["e"] or not ocr["ok"] or len(ocr["srcs"]) != 1 or not ocr["srcs"][0].startswith(origin + "/"): bad.append(f"ocr {ocr}")
+        if loaded_hits: bad.append(f"page load requested assets/vendor/: {vendor_hits[:loaded_hits]}")
+        if foreign: bad.append(f"request left the origin: {foreign}")
+        if "پیش‌نمایش آفلاین" in report: bad.append(f"photo report wording: {report[-160:]!r}")
+        if "MEMORY_MANAGEMENT" not in report: bad.append(f"photo not read on the production build: {report[:160]!r}")
+        vend = "assets/vendor/tesseract-7.0.0"
+        want = sorted(x.name for x in (ROOT / vend).iterdir())
+        got = sorted(x.name for x in (site / vend).iterdir()) if (site / vend).is_dir() else []
+        if len(want) != 6 or got != want or any((site / vend / n).read_bytes() != (ROOT / vend / n).read_bytes() for n in want): bad.append(f"vendor copy {got}")
+        if "'wasm-unsafe-eval'" not in site_csp.split("script-src", 1)[1].split(";", 1)[0]: bad.append("Caddyfile script-src lacks 'wasm-unsafe-eval'")
         if errs: bad.append(f"page errors {errs}")
         r2 = build(Path(d) / "x.html", POSHTIBAN_PORTAL_BASE="http://portal.poshtiban.example")
         if r2.returncode == 0: bad.append("an http:// portal address was accepted for production")

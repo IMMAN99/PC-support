@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { Link, useNavigate } from "react-router";
+import { Link, useNavigate, useSearchParams } from "react-router";
 import { api } from "../api";
 import { CONTACT, OS_CHOICES, ONSITE_TOPICS, REMOTE_TOPICS, REQUEST_TOOL, REQUEST_TYPE, SLOTS, VISIT } from "../fa";
 import { ErrorNote, useAction } from "../components/ui";
@@ -9,15 +9,19 @@ import type { Profile } from "./CustomerInfo";
 export function CustomerNewRequest() {
   const navigate = useNavigate();
   const act = useAction();
+  const [params] = useSearchParams();
   const [p, setP] = useState<Profile | null>(null);
   const [loadError, setLoadError] = useState<unknown>(null);
-  const [f, setF] = useState({ type: "remote", name: "", category: REMOTE_TOPICS[0], description: "", os: OS_CHOICES[0], tool: "anydesk",
+  const first = params.get("type") === "onsite" ? "onsite" : "remote";   // DES-18: the welcome choices link here
+  // One key per filled form: a retry after a lost answer finds the request already made instead of making a second (audit F-22).
+  const [clientKey] = useState(() => crypto.randomUUID());
+  const [f, setF] = useState({ type: first, name: "", category: (first === "remote" ? REMOTE_TOPICS : ONSITE_TOPICS)[0], description: "", os: OS_CHOICES[0], tool: "anydesk",
     contactMethod: "phone", consent: false, preferredDate: "", preferredSlot: SLOTS[0], visitChoice: "office", address: "" });
   const set = (k: keyof typeof f, v: string | boolean) => setF((x) => ({ ...x, [k]: v }));
   useEffect(() => {
     api<Profile>("/api/customer/me").then((x) => {
       setP(x);
-      setF((o) => ({ ...o, name: x.name, contactMethod: x.contactMethod ?? o.contactMethod, address: x.address ?? "" }));
+      setF((o) => ({ ...o, name: x.name === x.phone ? "" : x.name, contactMethod: x.contactMethod ?? o.contactMethod, address: x.address ?? "" }));
     }).catch(setLoadError);
   }, []);
 
@@ -31,20 +35,20 @@ export function CustomerNewRequest() {
   const setType = (type: string) => setF((o) => ({ ...o, type, category: (type === "remote" ? REMOTE_TOPICS : ONSITE_TOPICS)[0] }));
   async function send(e: FormEvent) {
     e.preventDefault();
-    const common = { type: f.type, name: f.name.trim(), category: f.category, description: f.description.trim() };
+    const common = { type: f.type, name: f.name.trim(), category: f.category, description: f.description.trim(), clientKey };
     const body = f.type === "remote"
       ? { ...common, os: f.os.trim(), tool: f.tool, contactMethod: f.contactMethod, consent: f.consent }
       : { ...common, preferredDate: f.preferredDate.trim() || undefined, preferredSlot: f.preferredSlot, visitChoice: f.visitChoice,
           address: f.visitChoice === "visit" ? f.address.trim() : undefined };
     await act.run(async () => {
-      const r = await api<{ code: string }>("/api/requests", { method: "POST", json: body });
+      const r = await api<{ code: string }>("/api/requests", { humanCheck: true, method: "POST", json: body });
       navigate(`/customer/requests/${r.code}`);
     });
   }
 
   const remote = f.type === "remote";
   return (
-    <main>
+    <main className="form">
       <p className="small"><Link to="/customer">→ بازگشت</Link></p>
       <h1>درخواست جدید</h1>
       <form className="card" onSubmit={send}>

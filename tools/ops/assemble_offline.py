@@ -11,7 +11,7 @@ Output :  پیش‌نمایش_آفلاین.html          (generated — never ed
 
 Production (LA): POSHTIBAN_BUILD_MODE=production POSHTIBAN_PORTAL_BASE=https://portal.<domain> [POSHTIBAN_OUT=dist/site/index.html]
           The real site: the site's own title, the API on the same origin, the portal address, no script or stylesheet
-          from another site, photo text reading (CDN OCR) switched off. QA-1 (P-01, S-01): scripts and the six font
+          from another site, photo text reading (Tesseract) served from assets/vendor/. QA-1 (P-01, S-01): scripts and the six font
           weights are separate files next to index.html (assets/js/*.<hash>.js, assets/fonts/*.<hash>.woff2) so the
           first view needs only the HTML and later visits use the browser cache; the page has no inline script except
           the theme boot, which deploy/Caddyfile allows by its sha256 hash.
@@ -65,8 +65,10 @@ def emit(rel_dir, name, data: bytes) -> str:
 
 if PRODUCTION:
     import shutil
-    for stale in ("assets/js", "assets/fonts", "assets/img"):  # earlier builds' hashed files
+    for stale in ("assets/js", "assets/fonts", "assets/img", "assets/vendor"):  # earlier builds' files
         shutil.rmtree(os.path.join(OUT_DIR, stale), ignore_errors=True)
+    # AI-01: Tesseract (photo text reading) is served from our own site; copied unchanged, the version is in the folder name
+    shutil.copytree(os.path.join(ROOT, "assets/vendor"), os.path.join(OUT_DIR, "assets/vendor"))
     # P-01: one woff2 file per weight; the browser downloads only the weights the page shows. 400/700 are preloaded.
     faces, preload = [], []
     for block in re.findall(r"@font-face\{[^}]*\}", fonts_css):
@@ -95,12 +97,29 @@ LOCAL_JS_MODULES = (
     "assets/js/ai/guide-knowledge.js",
     "assets/js/ai/local-guide.js",
     "assets/js/site/actions.js",
+    "assets/js/site/i18n.js",
+    "assets/i18n/fa.js",
     "assets/js/site/consent.js",
+    "assets/js/ai/provider-response.js",
+    "assets/js/site/human-check.js",
     "assets/js/site/app.js",
     "assets/js/site/motion.js",
     "assets/js/ai/provider-contract.js",
     "assets/js/ai/mock-provider.js",
 )
+# W2 5.7: the English dictionary is not a page script. The offline file inlines it right after fa.js, marked data-i18n-inline
+# (the inline path: no request, nothing to validate). Production emits it hashed and the boot script loads it from the
+# config block's i18n.en; it is served under /assets/js/, which deploy/Caddyfile already caches as immutable.
+EN_DICT_PATH = "assets/i18n/en.js"
+with open(os.path.join(ROOT, EN_DICT_PATH), "r", encoding="utf-8") as f:
+    en_dict_source = f.read()
+if "w2.fixture" in en_dict_source:
+    raise ValueError("The test fixture dictionary must never be bundled.")
+en_dict_url = "/" + emit("assets/js", "en.js", en_dict_source.encode("utf-8")) if PRODUCTION else None
+# Human check: the solver worker is its own hashed file (a Worker needs an address; the offline file has none and solves in the page).
+with open(os.path.join(ROOT, "assets/js/site/human-check-worker.js"), "rb") as f:
+    worker_source = f.read()
+worker_url = "/" + emit("assets/js", "human-check-worker.js", worker_source) if PRODUCTION else None
 js_sources = {}
 for relative_path in LOCAL_JS_MODULES:
     source_tag = f'<script src="{relative_path}"></script>'
@@ -120,6 +139,8 @@ for relative_path in LOCAL_JS_MODULES:
         f"{module_source}\n"
         "</script>"
     )
+    if relative_path == "assets/i18n/fa.js":
+        inline_tag += f"\n<script data-i18n-inline>\n/* Bundled local module: {EN_DICT_PATH} */\n{en_dict_source}\n</script>"
     offline_html = offline_html.replace(source_tag, inline_tag, 1)
 
 # S5: optional API address for hosting elsewhere. Unset = the page uses its own origin over http(s)
@@ -131,7 +152,8 @@ if PRODUCTION and not (PORTAL_BASE and re.fullmatch(r"https://[A-Za-z0-9.\-]+(:\
 if API_BASE is not None:
     if not re.fullmatch(r"(https?://[A-Za-z0-9.\-:\[\]]+)?(/[A-Za-z0-9._~/\-]*)?", API_BASE):
         raise ValueError("POSHTIBAN_API_BASE must be empty, a path, or an http(s) origin with an optional path.")
-    page_config = {"apiBase": API_BASE.rstrip("/"), **({"portalBase": PORTAL_BASE.rstrip("/")} if PORTAL_BASE else {})}
+    page_config = {"apiBase": API_BASE.rstrip("/"), **({"portalBase": PORTAL_BASE.rstrip("/")} if PORTAL_BASE else {}),
+                   **({"i18n": {"en": en_dict_url}, "humanCheckWorker": worker_url} if PRODUCTION else {})}
     # QA-1: data, not a script (the CSP allows no inline script but the theme boot); the theme boot reads it.
     offline_html = offline_html.replace(
         "<head>", '<head>\n<script type="application/json" id="poshtiban-config">'
@@ -190,6 +212,15 @@ for name in ("customer-privacy", "customer-terms", "cookies"):
         raise ValueError(f"Expected exactly one {marker} in the main HTML.")
     with open(os.path.join(ROOT, "policies", f"{name}.fa.md"), encoding="utf-8") as f:
         offline_html = offline_html.replace(marker, render_policy(f.read()), 1)
+
+# Phase 3: photos the page names as url(assets/img/<name>.webp) (the «از کجا شروع کنم؟» cards) — inlined in the one-file preview,
+# content-hashed files next to the page in production (the CSP allows img-src 'self' data:)
+def _page_image(m):
+    name = m.group(1)
+    with open(os.path.join(ROOT, "assets/img", name), "rb") as f:
+        data = f.read()
+    return f"url({emit('assets/img', name, data)})" if PRODUCTION else "url(data:image/webp;base64," + base64.b64encode(data).decode() + ")"
+offline_html = re.sub(r"url\(assets/img/([\w-]+\.webp)\)", _page_image, offline_html)
 
 # QA-1 L-02: home-screen icon — inlined in the one-file preview; production serves it at the root, where iOS also looks
 ICON_TAG = '<link rel="apple-touch-icon" href="assets/img/apple-touch-icon.png">'

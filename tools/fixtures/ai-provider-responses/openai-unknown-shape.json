@@ -1,0 +1,16 @@
+{
+  "provider": "openai",
+  "status": 200,
+  "body": {
+    "output": [
+      {
+        "text": "hi"
+      }
+    ]
+  },
+  "expect": {
+    "kind": "technical",
+    "reason": "unknown_shape"
+  },
+  "basis": "fields outside the verified schema"
+}

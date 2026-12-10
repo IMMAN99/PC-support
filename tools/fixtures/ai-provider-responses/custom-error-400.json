@@ -1,0 +1,17 @@
+{
+  "provider": "custom",
+  "status": 400,
+  "body": {
+    "error": {
+      "message": "fixture error",
+      "type": "invalid_request_error",
+      "param": null,
+      "code": null
+    }
+  },
+  "expect": {
+    "kind": "technical",
+    "reason": "http_400"
+  },
+  "basis": "ordinary 400"
+}
