@@ -1,0 +1,33 @@
+/** Pure policy evaluator: named allow/deny rules over person, action, record and settings. Deny wins; no match is a refusal. */
+
+export const STAFF_ROLES = [
+  "md", "head_of_ops", "dispatcher", "support", "quality_trust", "recruiter_training",
+  "finance_manager", "billing", "product_tech", "growth", "city_lead",
+] as const;
+export type StaffRole = (typeof STAFF_ROLES)[number];
+
+export type Person = {
+  id: string;
+  accountType: "customer" | "technician" | "staff";
+  roles: StaffRole[];
+  totp: boolean;
+  banned: boolean;
+  senior: boolean;
+  technicianStatus: string | null;
+  cityId: string | null;
+};
+
+export type Env = { stage: number; strict: boolean; refundLimitCredits: number; goodwillLimitCredits: number };
+
+export type Ctx<A extends string = string> = { person: Person; action: A; record?: Record<string, unknown>; env: Env; reason?: string };
+
+export type Rule = { name: string; effect: "allow" | "deny"; actions: readonly string[] | "*"; reason: string; when: (c: Ctx) => boolean };
+
+export type Decision = { allowed: boolean; rule: string | null; reason: string };
+
+export function decide(rules: readonly Rule[], c: Ctx): Decision {
+  const matching = rules.filter((r) => (r.actions === "*" || r.actions.includes(c.action)) && r.when(c));
+  const hit = matching.find((r) => r.effect === "deny") ?? matching.find((r) => r.effect === "allow");
+  if (!hit) return { allowed: false, rule: null, reason: "no-rule" };
+  return { allowed: hit.effect === "allow", rule: hit.name, reason: hit.reason };
+}
