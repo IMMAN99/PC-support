@@ -251,6 +251,7 @@ model User {
   serviceRequests  ServiceRequest[]
   changeRequests   ChangeRequest[]
   leaveRequests    LeaveRequest[]
+  staffRoles       StaffRoleGrant[]
 
   phoneNumber         String?
   phoneNumberVerified Boolean?
@@ -430,4 +431,30 @@ model LeaveRequest {
 
   @@index([technicianId, startsAt])
   @@map("leave_request")
+}
+
+/// Staff role grants for the policy engine (backend/src/policy). cityId null = every city.
+/// The unique index is NULLS NOT DISTINCT in the migration, so one null-city grant per role.
+model StaffRoleGrant {
+  id        String   @id @default(uuid())
+  userId    String
+  role      String
+  cityId    String?
+  grantedBy String
+  grantedAt DateTime @default(now())
+  reason    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, role, cityId])
+  @@map("staff_role_grant")
+}
+
+/// Company settings read by the policy engine; only md may change them (audited).
+model Setting {
+  key       String   @id
+  value     Json
+  updatedBy String
+  updatedAt DateTime @updatedAt
+
+  @@map("setting")
 }
