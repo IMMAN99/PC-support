@@ -77,9 +77,11 @@ describe("staff roles and settings endpoints", () => {
     assert.equal((await prisma.user.findUniqueOrThrow({ where: { id: mdId } })).banned, false);
   });
 
-  it("an empty reason → 400 REASON_REQUIRED", async () => {
+  it("an empty or under-3-letter reason → 400 REASON_REQUIRED", async () => {
     const res = await put(md, `/api/admin/staff/${partnerId}/roles`, { roles: ["md", "support"], reason: "  " });
     assert.deepEqual([res.status, res.body.message], [400, "REASON_REQUIRED"]);
+    const short = await put(md, `/api/admin/staff/${partnerId}/roles`, { roles: ["md", "support"], reason: " ab " });
+    assert.deepEqual([short.status, short.body.message], [400, "REASON_REQUIRED"], "fewer than 3 letters, as the portal message says");
   });
 
   it("an unknown role → 400 INVALID_ROLE", async () => {

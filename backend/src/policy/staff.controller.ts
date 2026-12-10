@@ -31,7 +31,7 @@ export class StaffController {
   async setRoles(@Param("userId") userId: string, @Body() body: { roles?: unknown; reason?: unknown }, @Req() req: AdminReq) {
     if (!Array.isArray(body.roles) || !body.roles.every(isRole)) throw new BadRequestException("INVALID_ROLE");
     const reason = typeof body.reason === "string" ? body.reason.trim().slice(0, 500) : "";
-    if (!reason) throw new BadRequestException("REASON_REQUIRED");
+    if (reason.length < 3) throw new BadRequestException("REASON_REQUIRED"); // the portal says «حداقل ۳ حرف»
     const wanted = [...new Set(body.roles as StaffRole[])];
     const target = await prisma.user.findUnique({ where: { id: userId }, select: { role: true, banned: true } });
     if (!target || target.role !== "admin" || target.banned) throw new NotFoundException();
