@@ -1,4 +1,4 @@
-import { type ArgumentsHost, HttpException, type INestApplication } from "@nestjs/common";
+import { type ArgumentsHost, type ArgumentMetadata, BadRequestException, HttpException, type INestApplication } from "@nestjs/common";
 import { BaseExceptionFilter } from "@nestjs/core";
 import type { NextFunction, Request, Response } from "express";
 import { config } from "./config.js";
@@ -18,13 +18,24 @@ export class QuietErrors extends BaseExceptionFilter {
   }
 }
 
+const hasNul = (v: unknown, depth = 0): boolean =>
+  typeof v === "string" ? v.includes("\u0000") : depth < 8 && v !== null && typeof v === "object" && Object.values(v).some((x) => hasNul(x, depth + 1));
+
 /** Shared by main.ts and the tests. */
 export function setupApp(app: INestApplication) {
   app.setGlobalPrefix("api"); // Nest routes under /api, like Better Auth (/api/auth)
   app.useGlobalFilters(new QuietErrors(app.getHttpAdapter()));
+  // A missing, `null` or array body reaches the handlers as an empty object, so `body.x` reads fail validation (400) instead of crashing (audit F-15).
+  app.useGlobalPipes({ transform: (v: unknown, m: ArgumentMetadata) => {
+    if (m.type === "body" && hasNul(v)) throw new BadRequestException("NUL_CHARACTER"); // PostgreSQL text cannot hold it: it would be a 500
+    return m.type === "body" && m.data === undefined && (v === null || typeof v !== "object" || Array.isArray(v)) ? {} : v;
+  } });
   app.getHttpAdapter().getInstance().disable("x-powered-by");
   app.use((req: Request, res: Response, next: NextFunction) => {
     res.setHeader("X-Content-Type-Options", "nosniff");
+    // Answers hold personal data: never cached by the browser or a proxy (routes that are safe to cache set their own header).
+    // Set first, so the 403 below carries it too.
+    res.setHeader("Cache-Control", "no-store");
     // CSRF defence in depth (besides SameSite=Lax cookies): a browser sends Origin on cross-site writes;
     // refuse writes from any origin we don't serve. Better Auth checks its own /api/auth routes itself.
     const origin = req.headers.origin;
@@ -40,8 +51,6 @@ export function setupApp(app: INestApplication) {
   if (config.trustProxy) app.getHttpAdapter().getInstance().set("trust proxy", config.trustProxy);
   app.use((req: Request, res: Response, next: NextFunction) => {
     req.headers["x-forwarded-for"] = (config.trustProxy ? req.ip : req.socket.remoteAddress) ?? "";
-    // Answers hold personal data: never cached by the browser or a proxy (routes that are safe to cache set their own header).
-    res.setHeader("Cache-Control", "no-store");
     next();
   });
 }

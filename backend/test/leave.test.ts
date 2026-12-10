@@ -49,6 +49,18 @@ describe("hourly leave (T-6)", () => {
     } finally { config.adminListLimit = saved; }
   });
 
+  it("create: at most 20 requests per technician per 24 hours, even when each is cancelled (audit SA-21)", async () => {
+    const t = await tech();
+    for (let i = 1; i <= 20; i++) {
+      const r = await ask(t.agent, { startsAt: iso(i * 24 * H), hours: 1 });
+      assert.equal(r.status, 201, `request ${i}`);
+      assert.equal((await post(t.agent, `/api/technician/leave/${r.body.id}/cancel`)).status, 204);
+    }
+    const res = await ask(t.agent, { startsAt: iso(30 * 24 * H), hours: 1 });
+    assert.equal(res.status, 429);
+    assert.equal(res.body.message, "TOO_MANY_ATTEMPTS");
+  });
+
   it("create: at most 5 pending requests per technician", async () => {
     const t = await tech();
     for (let i = 1; i <= 5; i++) assert.equal((await ask(t.agent, { startsAt: iso(i * 24 * H), hours: 1 })).status, 201);

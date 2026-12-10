@@ -1,7 +1,7 @@
 import "./env.js";
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { config, productionProblems } from "../src/config.js";
+import { config, mustPassLaunchChecks, productionProblems } from "../src/config.js";
 
 const launch = { ...config, isDev: false, authRateLimit: true, baseUrl: "https://poshtiban.example", trustProxy: "loopback",
   trustedOrigins: ["https://poshtiban.example"], portalUrl: "https://poshtiban.example/portal", sms: { provider: "kavenegar", apiKey: "K", template: "t", param: "", base: "" }, smtpUrl: "smtps://u:p@mail.example:465", smtpFrom: "no-reply@poshtiban.example" };
@@ -9,6 +9,22 @@ const launch = { ...config, isDev: false, authRateLimit: true, baseUrl: "https:/
 describe("production start checks", () => {
   it("a fully configured launch has no problems", () => {
     assert.deepEqual(productionProblems(launch), []);
+  });
+
+  it("mail must travel encrypted: smtps://, or smtp:// with requireTLS=true (audit A-11)", () => {
+    const smtp = (smtpUrl: string) => productionProblems({ ...launch, smtpUrl }).some((p) => p.startsWith("SMTP_URL"));
+    assert.equal(smtp("smtp://u:p@mail.example:25"), true, "plain smtp could be downgraded to clear text");
+    assert.equal(smtp("smtp://u:p@mail.example:587?requireTLS=false"), true);
+    assert.equal(smtp("smtp://u:p@mail.example:587?requireTLS=true"), false);
+    assert.equal(smtp("smtps://u:p@mail.example:465"), false);
+  });
+
+  it("development mode with an https address is checked like production, so it refuses to start (audit A-12)", () => {
+    // NODE_ENV=development serves the outbox (anyone signed in could read any number's code); online that must never start.
+    assert.equal(mustPassLaunchChecks({ ...config, isDev: true, baseUrl: "https://poshtiban.example" }), true);
+    assert.ok(productionProblems({ ...launch, isDev: true }).some((p) => p.startsWith("NODE_ENV")));
+    assert.equal(mustPassLaunchChecks({ ...config, isDev: true, baseUrl: "http://127.0.0.1:3000" }), false, "local development still starts");
+    assert.equal(mustPassLaunchChecks({ ...config, isDev: false }), true);
   });
 
   it("names every missing launch setting", () => {

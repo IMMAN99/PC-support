@@ -1,4 +1,5 @@
 import { Body, Controller, Get, HttpCode, NotFoundException, Param, ParseUUIDPipe, Post, Req, Res, UploadedFile, UseGuards, UseInterceptors } from "@nestjs/common";
+import { Throttle } from "@nestjs/throttler";
 import { FileInterceptor } from "@nestjs/platform-express";
 import { Session, type UserSession } from "@thallesp/nestjs-better-auth";
 import type { Request, Response } from "express";
@@ -19,6 +20,7 @@ export class TechnicianChangeRequestsController {
   list(@Session() s: UserSession) { return svc.listFor(s.user.id); }
 
   @Post()
+  @Throttle({ default: { limit: 10, ttl: 60_000 } }) // files are held in memory: a tighter limit than the general one (audit A-13)
   @UseInterceptors(FileInterceptor("file", { limits: { fileSize: config.maxDocumentBytes, files: 1, fields: 5, parts: 6 } }))
   create(@Session() s: UserSession, @Body() body: Record<string, unknown> = {}, @UploadedFile() file?: Express.Multer.File) {
     return svc.create(s.user.id, body, file);

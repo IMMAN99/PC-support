@@ -1,4 +1,4 @@
-import { BadRequestException, Body, ConflictException, Controller, HttpCode, Post, Req, UseGuards } from "@nestjs/common";
+import { BadRequestException, Body, ConflictException, Controller, HttpCode, HttpException, HttpStatus, Post, Req, UseGuards } from "@nestjs/common";
 import { Throttle } from "@nestjs/throttler";
 import { AllowAnonymous } from "@thallesp/nestjs-better-auth";
 import type { Request } from "express";
@@ -31,6 +31,15 @@ export class SignUpController {
     if (!isValidUsername(normalizeUsername(username))) throw new BadRequestException("INVALID_USERNAME");
     if (password.length < 12 || password.length > 128) throw new BadRequestException("PASSWORD_LENGTH");
     if (body.acceptTerms !== true || body.acceptPrivacy !== true) throw new BadRequestException("POLICIES_NOT_ACCEPTED");
+
+    if (config.authRateLimit) {
+      const since = new Date(Date.now() - 86_400_000);
+      const [fromIp, all] = await Promise.all([
+        req.ip ? prisma.auditLog.count({ where: { action: "technician.signed_up", ip: req.ip, createdAt: { gte: since } } }) : 0,
+        prisma.auditLog.count({ where: { action: "technician.signed_up", createdAt: { gte: since } } }),
+      ]);
+      if (fromIp >= config.technicianSignUpsPerIpPerDay || all >= config.technicianSignUpsPerDayGlobal) throw new HttpException("TOO_MANY_ATTEMPTS", HttpStatus.TOO_MANY_REQUESTS);
+    }
 
     let userId: string;
     try {

@@ -31,6 +31,8 @@ export const config = {
   customerCodesPerNumberPerDayAnyIp: Number(process.env.CUSTOMER_CODES_PER_NUMBER_PER_DAY_ANY_IP ?? 25), // all addresses together, rolling 24 hours (rotating addresses cannot drain the SMS budget on one number)
   customerCodesReservedForCustomers: intEnv(process.env.CUSTOMER_CODES_RESERVED_FOR_CUSTOMERS, 150), // of the global cap: only numbers of existing customers may use it, so a flood of new numbers cannot lock customers out
   customerCodesNewPerIpPerDay: intEnv(process.env.CUSTOMER_CODES_NEW_PER_IP_PER_DAY, 100), // codes per address per 24 h to numbers that are not customers yet, so one address cannot use up the new-customer share of the global cap
+  technicianSignUpsPerIpPerDay: intEnv(process.env.TECHNICIAN_SIGNUPS_PER_IP_PER_DAY, 20), // each sign-up makes an account and mails the typed address (audit SA-11)
+  technicianSignUpsPerDayGlobal: intEnv(process.env.TECHNICIAN_SIGNUPS_PER_DAY_GLOBAL, 300),
   customerCodesPerDayGlobal: Number(process.env.CUSTOMER_CODES_PER_DAY_GLOBAL ?? 500), // audit F-01: all customer SMS sends per rolling 24 hours (cost cap)
   // Customer requests (SEC-04, owner decision 2026-11-14): open at once, and new ones per rolling 24 hours.
   customerOpenRequestsMax: 3,
@@ -73,6 +75,10 @@ export const config = {
 };
 
 /** What must be set before the API may run online (main.ts refuses to start in production otherwise). */
+/** Anything but development is online; development on an https address is online too (a wrong env file), so it is checked
+ *  and refused rather than serving the dev outbox to the world (audit A-12). */
+export const mustPassLaunchChecks = (c: typeof config) => !c.isDev || c.baseUrl.startsWith("https://");
+
 export function productionProblems(c: typeof config): string[] {
   const p: string[] = [];
   const https = (u: string) => u.startsWith("https://");
@@ -89,7 +95,9 @@ export function productionProblems(c: typeof config): string[] {
     if (!c.sms.template) p.push("SMS_TEMPLATE must be the provider's approved code template");
   }
   if (c.sms.base) p.push("SMS_API_BASE is for tests only; leave it empty online");
-  if (!/^smtps?:\/\//.test(c.smtpUrl)) p.push("SMTP_URL must be set (technician email verification and password reset)");
+  // reset and verification links travel in the mail: smtps://, or smtp:// that refuses to go on without STARTTLS (audit A-11)
+  if (!/^smtps:\/\//.test(c.smtpUrl) && !(/^smtp:\/\//.test(c.smtpUrl) && /[?&]requireTLS=true(&|$)/.test(c.smtpUrl)))
+    p.push("SMTP_URL must be set, encrypted: smtps://…:465, or smtp://…:587?requireTLS=true (technician email verification and password reset)");
   if (!c.smtpFrom) p.push("SMTP_FROM must be the sender address, e.g. Poshtiban PC <no-reply@your-domain>");
   return p;
 }

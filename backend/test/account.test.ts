@@ -166,7 +166,7 @@ describe("account: email, mobile, password", () => {
     assert.equal((await thief.get("/api/me")).status, 200);
     const req = await post(request.agent(app.getHttpServer()), "/request-password-reset", { email: t.email, redirectTo: `${ORIGIN}/reset` });
     assert.equal(req.status, 200, JSON.stringify(req.body));
-    const token = (await lastOutbox(t.email, "email")).body.match(/reset-password\/([^?\s/]+)/)![1];
+    const token = (await lastOutbox(t.email, "email", /reset-password\//)).body.match(/reset-password\/([^?\s/]+)/)![1];
     const done = await post(request.agent(app.getHttpServer()), "/reset-password", { newPassword: NEW_PASSWORD, token });
     assert.equal(done.status, 200, JSON.stringify(done.body));
     assert.equal((await thief.get("/api/me")).status, 401);

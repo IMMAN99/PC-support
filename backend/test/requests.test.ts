@@ -227,6 +227,9 @@ describe("customer requests and queue", () => {
     await claimReq(t1, r.id);
     await moveReq(t1, r.id, { to: "in_progress" });
     assert.equal((await moveReq(t1, r.id, { to: "appointment_scheduled", appointmentKind: "office" })).status, 409);
+    // a date outside a sensible window is refused, not stored or crashed on (audit B-5)
+    for (const bad of ["-000001-01-01T00:00:00Z", "+275760-09-13T00:00:00.000Z", new Date(Date.now() - 2 * 86_400_000).toISOString(), new Date(Date.now() + 800 * 86_400_000).toISOString()])
+      assert.equal((await moveReq(t1, r.id, { to: "appointment_scheduled", appointmentKind: "office", appointmentAt: bad })).status, 409, bad);
     const at = new Date(Date.now() + 86_400_000).toISOString();
     assert.equal((await moveReq(t1, r.id, { to: "appointment_scheduled", appointmentKind: "office", appointmentAt: at, note: "آوردن دستگاه به دفتر" })).status, 200);
     const track = await withHumanCheck(http().post("/api/requests/track")).set("Origin", ORIGIN).send({ code: r.code, last4: last4(r) });
@@ -242,6 +245,7 @@ describe("customer requests and queue", () => {
     const mine = await t1.get(`/api/requests/${r.id}`);
     assert.equal(mine.status, 200);
     assert.equal(mine.body.customerPhone, r.customerPhone);
+    for (const internal of ["customerId", "assigneeId", "clientKey", "searchText"]) assert.ok(!(internal in mine.body), `${internal} is internal (audit SA-15)`);
     assert.equal((await t2.get(`/api/requests/${r.id}`)).status, 403);
     assert.equal((await admin.get(`/api/requests/${r.id}`)).status, 200);
     assert.equal(await prisma.auditLog.count({ where: { action: "request.viewed", target: r.id } }), 2);
