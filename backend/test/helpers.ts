@@ -70,9 +70,17 @@ export { prisma, createAdmin, request };
 export const FIXTURES = new URL("../../fixtures/synthetic/", import.meta.url);
 export const fixture = (name: string) => readFileSync(new URL(name, FIXTURES));
 
-/** Latest dev-outbox message for a recipient (what would have been emailed or texted). */
-export async function lastOutbox(recipient: string, channel: "email" | "sms") {
-  return prisma.devOutbox.findFirstOrThrow({ where: { recipient, channel }, orderBy: { createdAt: "desc" } });
+/**
+ * Latest dev-outbox message for a recipient (what would have been emailed or texted). Reset and verification emails
+ * are sent in the background (audit A-1), so this waits up to 3 s for a message, and for one whose body matches `match`.
+ */
+export async function lastOutbox(recipient: string, channel: "email" | "sms", match?: RegExp) {
+  for (let i = 0; ; i++) {
+    const m = await prisma.devOutbox.findFirst({ where: { recipient, channel }, orderBy: { createdAt: "desc" } });
+    if (m && (!match || match.test(m.body))) return m;
+    if (i >= 60) throw new Error(`no ${channel} for ${recipient}${match ? ` matching ${match}` : ""}`);
+    await new Promise((r) => setTimeout(r, 50));
+  }
 }
 
 let phoneSeq = 0;
