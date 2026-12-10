@@ -20,7 +20,7 @@ This repository contains a browser-side website, a local API (`backend/`, NestJS
 
 ## Reporting a vulnerability
 
-Do not post credentials, personal data or an exploitable vulnerability in a public issue. Report it privately through GitHub: on the repository's **Security** tab choose **Report a vulnerability** (private vulnerability reporting is switched on). You can also call the office on ۰۲۱-۸۸۹۷۲۲۱۱ (Sat–Wed, 10:00–17:00) and ask for the person responsible for the website.
+Do not post credentials, personal data or an exploitable vulnerability in a public issue. Report it privately through GitHub: on the repository's **Security** tab choose **Report a vulnerability**. You can also call the office on ۰۲۱-۸۸۹۷۲۲۱۱ (Sat–Wed, 10:00–17:00) and ask for the person responsible for the website.
 
 Please include what you found, how to reproduce it, and what it could affect. We aim to reply within 5 working days.
 
