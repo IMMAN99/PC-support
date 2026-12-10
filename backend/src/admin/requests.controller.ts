@@ -1,4 +1,5 @@
 import { BadRequestException, Body, Controller, Get, HttpCode, Param, ParseUUIDPipe, Post, Query, Req } from "@nestjs/common";
+import { Can } from "../policy/can.decorator.js";
 import type { Request } from "express";
 import type { RequestStatus, RequestType } from "../generated/prisma/enums.js";
 import { normalizeUsername } from "../auth/username.js";
@@ -29,6 +30,7 @@ async function withAssignees<R extends { assigneeId: string | null; status: stri
 @AdminOnly()
 export class AdminRequestsController {
   @Get("requests")
+  @Can("requests.view_all")
   async list(@Query("status") status?: string, @Query("type") type?: string, @Query("customerUsername") customerUsername?: string, @Query("topic") topic?: string) {
     if (status && !STATUSES.includes(status as RequestStatus)) throw new BadRequestException("UNKNOWN_STATUS");
     if (type && type !== "remote" && type !== "onsite") throw new BadRequestException("UNKNOWN_TYPE");
@@ -46,6 +48,7 @@ export class AdminRequestsController {
 
   /** S-1 (spec Part S): the query travels in the body, never in the URL, and is never logged, audited or recorded. */
   @Post("requests/search")
+  @Can("requests.view_all")
   @HttpCode(200)
   search(@Body() body: unknown) {
     return runSearch("requests", body, async ({ b, words, cursor }) => {
@@ -68,6 +71,7 @@ export class AdminRequestsController {
 
   /** Approved technicians and admins with two-step (always senior) for the assign menu, with whether they are free (one active request each). */
   @Get("technicians")
+  @Can("requests.assign")
   async technicians() {
     const approved = await prisma.technicianApplication.findMany({ where: { status: "approved" }, select: { userId: true } });
     const users = await prisma.user.findMany({ select: { id: true, name: true, isSenior: true, role: true },
@@ -78,6 +82,7 @@ export class AdminRequestsController {
   }
 
   @Post("requests/:id/assign")
+  @Can("requests.assign")
   @HttpCode(200)
   async assign(@Param("id", ParseUUIDPipe) id: string, @Body() body: { technicianId?: unknown }, @Req() req: AdminReq) {
     if (typeof body.technicianId !== "string") throw new BadRequestException("TECHNICIAN_REQUIRED");
@@ -86,6 +91,7 @@ export class AdminRequestsController {
   }
 
   @Post("requests/:id/unassign")
+  @Can("requests.assign")
   @HttpCode(200)
   async unassign(@Param("id", ParseUUIDPipe) id: string, @Req() req: AdminReq) {
     const r = await adminUnassign(id, req.session.user.id);
@@ -93,6 +99,7 @@ export class AdminRequestsController {
   }
 
   @Post("requests/:id/cancel")
+  @Can("requests.cancel")
   @HttpCode(200)
   async cancel(@Param("id", ParseUUIDPipe) id: string, @Body() body: { note?: string }, @Req() req: AdminReq) {
     const r = await move(id, "cancelled", { kind: "admin", id: req.session.user.id }, { note: body.note });

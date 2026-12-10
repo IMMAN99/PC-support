@@ -1,4 +1,5 @@
 import { BadRequestException, Body, Controller, Get, HttpCode, NotFoundException, Param, ParseUUIDPipe, Post, Put, Query, Req, Res } from "@nestjs/common";
+import { Can } from "../policy/can.decorator.js";
 import type { Request, Response } from "express";
 import type { ApplicationStatus } from "../generated/prisma/enums.js";
 import { AdminOnly } from "../auth/admin-only.decorator.js";
@@ -35,6 +36,7 @@ async function withApplicants<A extends { id: string; userId: string; status: st
 @AdminOnly()
 export class AdminApplicationsController {
   @Get("applications")
+  @Can("applications.view")
   async list(@Query("status") status?: string) {
     if (status && !knownStatus(status)) throw new BadRequestException("UNKNOWN_STATUS");
     const where = status === NEEDS_ACTION ? { status: { in: [...NEEDS_ACTION_STATUSES] } } : status ? { status: status as ApplicationStatus } : {};
@@ -50,6 +52,7 @@ export class AdminApplicationsController {
 
   /** S-2 (spec Part S): same rows as `list` (every application, joined to its user); the query travels in the body and is never logged. */
   @Post("applications/search")
+  @Can("applications.view")
   @HttpCode(200)
   search(@Body() body: unknown) {
     return runSearch("applications", body, async ({ b, words, cursor }) => {
@@ -69,6 +72,7 @@ export class AdminApplicationsController {
   }
 
   @Get("applications/:id")
+  @Can("applications.view")
   async detail(@Param("id", ParseUUIDPipe) id: string, @Req() req: AdminReq) {
     const app = await prisma.technicianApplication.findUnique({ where: { id }, include: { notes: { orderBy: { createdAt: "asc" } } } });
     if (!app) throw new NotFoundException();
@@ -87,6 +91,7 @@ export class AdminApplicationsController {
 
   /** Streams a document through this authorised route only; every view is audited. */
   @Get("documents/:id")
+  @Can("documents.view")
   async document(@Param("id", ParseUUIDPipe) id: string, @Req() req: AdminReq, @Res({ passthrough: true }) res: Response) {
     const doc = await prisma.technicianDocument.findUnique({ where: { id } });
     if (!doc || doc.deletedAt) throw new NotFoundException();
@@ -96,24 +101,28 @@ export class AdminApplicationsController {
   }
 
   @Post("applications/:id/open")
+  @Can("applications.decide")
   @HttpCode(200)
   open(@Param("id", ParseUUIDPipe) id: string, @Req() req: AdminReq) {
     return moveApplication(id, "under_review", { kind: "admin", id: req.session.user.id });
   }
 
   @Post("applications/:id/approve")
+  @Can("applications.decide")
   @HttpCode(200)
   approve(@Param("id", ParseUUIDPipe) id: string, @Req() req: AdminReq) {
     return moveApplication(id, "approved", { kind: "admin", id: req.session.user.id }, { onlyFrom: "under_review" });
   }
 
   @Post("applications/:id/reject")
+  @Can("applications.decide")
   @HttpCode(200)
   reject(@Param("id", ParseUUIDPipe) id: string, @Body() body: { reason?: unknown }, @Req() req: AdminReq) {
     return moveApplication(id, "rejected", { kind: "admin", id: req.session.user.id }, { reason: requireReason(body?.reason) });
   }
 
   @Post("applications/:id/request-info")
+  @Can("applications.decide")
   @HttpCode(200)
   requestInfo(@Param("id", ParseUUIDPipe) id: string, @Body() body: { items?: unknown; message?: unknown }, @Req() req: AdminReq) {
     const items = Array.isArray(body.items) ? [...new Set(body.items)] : [];
@@ -125,18 +134,21 @@ export class AdminApplicationsController {
   }
 
   @Post("applications/:id/suspend")
+  @Can("applications.decide")
   @HttpCode(200)
   suspend(@Param("id", ParseUUIDPipe) id: string, @Body() body: { reason?: unknown }, @Req() req: AdminReq) {
     return moveApplication(id, "suspended", { kind: "admin", id: req.session.user.id }, { reason: requireReason(body?.reason) });
   }
 
   @Post("applications/:id/reinstate")
+  @Can("applications.decide")
   @HttpCode(200)
   reinstate(@Param("id", ParseUUIDPipe) id: string, @Req() req: AdminReq) {
     return moveApplication(id, "approved", { kind: "admin", id: req.session.user.id }, { onlyFrom: "suspended" });
   }
 
   @Post("applications/:id/revoke")
+  @Can("applications.decide")
   @HttpCode(200)
   revoke(@Param("id", ParseUUIDPipe) id: string, @Body() body: { reason?: unknown }, @Req() req: AdminReq) {
     return moveApplication(id, "revoked", { kind: "admin", id: req.session.user.id }, { reason: requireReason(body?.reason) });
@@ -144,6 +156,7 @@ export class AdminApplicationsController {
 
   /** Interview record (L1+): what the admin observed; it does not verify identity against official records. */
   @Put("applications/:id/interview")
+  @Can("applications.decide")
   @HttpCode(204)
   async interview(@Param("id", ParseUUIDPipe) id: string, @Body() body: { heldAt?: unknown; outcome?: unknown; notes?: unknown }, @Req() req: AdminReq) {
     const outcome = body.outcome;
@@ -158,6 +171,7 @@ export class AdminApplicationsController {
   }
 
   @Post("applications/:id/notes")
+  @Can("applications.decide")
   @HttpCode(201)
   async note(@Param("id", ParseUUIDPipe) id: string, @Body() body: { body?: unknown }, @Req() req: AdminReq) {
     const text = typeof body.body === "string" ? body.body.trim() : "";

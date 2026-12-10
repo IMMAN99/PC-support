@@ -1,4 +1,5 @@
 import { Controller, Get, Query } from "@nestjs/common";
+import { Can } from "../policy/can.decorator.js";
 import { Session, type UserSession } from "@thallesp/nestjs-better-auth";
 import { AdminOnly } from "../auth/admin-only.decorator.js";
 import { prisma } from "../prisma.js";
@@ -7,6 +8,7 @@ import { prisma } from "../prisma.js";
 @Controller("dev/outbox")
 export class DevOutboxController {
   @Get()
+  @Can("outbox.read")
   @AdminOnly()
   list() {
     return prisma.devOutbox.findMany({ orderBy: { createdAt: "desc" }, take: 50 });
