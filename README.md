@@ -2,16 +2,39 @@
 
 Persian-language, right-to-left single-page front end for general PC guidance, with a local API (`backend/`) and a technician/admin portal (`portal/`). Everything runs on `127.0.0.1` only: **nothing is deployed, and there is no payment processor or remote-support connection** (technicians connect with AnyDesk or DorsanDesk themselves).
 
+Poshtiban PC is planned as an "Uber for computer help": a customer tries the free AI troubleshooter first, then gets a fixed-price remote fix from a vetted technician (mostly freelancers paid per job), then in-person help in Tehran if needed. The service runs inside شرکت فنی مهندسی پویندگان فرانگر (Pioneer of Future Network Engineering Co.). Status: **prototype, not launched**.
+
+## Repository map
+
+| Path | What it holds |
+| --- | --- |
+| `پشتیبان_رایانه.html`, `assets/` | The public website (Persian RTL, English toggle): page source, styles, scripts, fonts, images |
+| `backend/` | API: NestJS + Prisma 7 + PostgreSQL + Better Auth |
+| `portal/` | Customer, technician and admin portal: React 19 + Vite |
+| `policies/` | Legal texts (customer texts lawyer-reviewed; technician texts are drafts) |
+| `guides/` | Setup (Windows, macOS, Linux), portal walk-through, operations, manual tests, hosting and launch runbooks (English and Persian) |
+| `deploy/` | Caddy config, systemd unit, backup and restore scripts |
+| `tools/` | Build script for the site, browser audit, AI guide tests, smoke tests |
+| `plans/` | Open motion-polish plans for the website |
+| `reports/` | The December 2026 security audit |
+| `DESIGN.md` | Locked design rules; read before any UI change |
+
+## Documentation
+
+- Contributing: [`CONTRIBUTING.md`](CONTRIBUTING.md) · Security and reporting a problem: [`SECURITY.md`](SECURITY.md) · Code of conduct: [`CODE_OF_CONDUCT.md`](CODE_OF_CONDUCT.md)
+- Setup: [`guides/setup-windows.md`](guides/setup-windows.md), [`guides/setup-macos.md`](guides/setup-macos.md), [`guides/setup-linux.md`](guides/setup-linux.md)
+- Launch: [`guides/launch.md`](guides/launch.md) / [`launch.fa.md`](guides/launch.fa.md)
+
 ## Source and generated files
 
 - **`پشتیبان_رایانه.html`** — editable page markup and source of truth. Since QA-1 its script lives in **`assets/js/site/`** (`app.js` the page, `actions.js` runs the `data-on…="…"` event attributes without eval, `consent.js` the cookie choice, `motion.js` reveal and counters); there are no inline event handlers.
 - **`پیش‌نمایش_آفلاین.html`** — generated single-file offline-oriented build (everything inlined). It is intentionally ignored by Git and can be rebuilt at any time. The production build (`POSHTIBAN_BUILD_MODE=production`) instead writes `dist/site/`: `index.html`, content-hashed scripts, fonts and share image under `assets/`, `robots.txt`, `sitemap.xml`, `404.html`, `50x.html` and `apple-touch-icon.png`.
 - **`policies/customer-*.fa.md`, `policies/cookies.fa.md`** — customer privacy notice, terms and cookie policy (lawyer-reviewed 2026-10-30; publish only after the blockers in `guides/legal-pre-publication-checklist.fa.md` are closed); the build renders them into the page's legal dialog (`#privacy`, `#terms`, `#cookies`).
 - **`assets/site.css`** — the site's own styles since the R1 redesign: light/navy-dark colour tokens, sections, windows and motion (all motion stops with the system "reduce motion" setting). The build inlines it after the frozen Tailwind CSS.
-- **`assets/`** — frozen Tailwind CSS, embedded Vazirmatn font CSS, and image assets plus their PNG source files (since R1 the page uses no photos; the files are kept).
+- **`assets/`** — frozen Tailwind CSS, embedded Vazirmatn font CSS, and the WebP/PNG images (since R1 the page uses no photos; the files are kept). The original PNG sources were removed in December 2026 and remain in Git history.
 - **`tools/ops/assemble_offline.py`** — packages the source into the generated preview and checks Tailwind class coverage.
 - **`tools/audit.py`** — optional Playwright/Chromium regression audit for the generated preview.
-- **`tools/site_smoke.py`, `tools/w2_perf_lab.py`, `tools/w2_section_shots.py`** — W2 website-redesign checks (browser smoke groups, lab performance, section screenshots); what only a person can check is the new section I of [`guides/manual-test.md`](guides/manual-test.md) / [`manual-test.fa.md`](guides/manual-test.fa.md).
+- **`tools/site_smoke.py`** — W2 website-redesign browser smoke checks; what only a person can check is the new section I of [`guides/manual-test.md`](guides/manual-test.md) / [`manual-test.fa.md`](guides/manual-test.fa.md).
 
 Do not edit the generated preview by hand. Update the source, rebuild, and run the checks instead.
 
@@ -55,10 +78,6 @@ python tools/audit.py
 
 Only needed when adding or changing Tailwind utility classes. It uses Node.js 18+ and the nested, pinned Tailwind kit; see [`tools/ops/tailwind/README.md`](tools/ops/tailwind/README.md). It generates a reviewable `out.css` and does not replace the frozen stylesheet automatically.
 
-### Optional image rebuild
-
-`python tools/ops/make_images.py` converts `assets/img/src/*.png` to WebP using Pillow. This does **not** update the image data embedded in the HTML; review and update the source separately if replacing a site image.
-
 ## Backend and portal (S2–S5, local only)
 
 `backend/` is the NestJS + Prisma 7 + PostgreSQL API (Better Auth sign-in, TOTP for admins); `portal/` is the Persian RTL portal (React + Vite) for technicians (onboarding, the request queue, the available/away switch behind the website's online badge), admins, and customers (Part B: SMS-code sign-in, their requests, notes, cancelling new requests, profile and devices, deleting the account). Both run only on `127.0.0.1` and send nothing: emails and SMS codes are stored as test messages. End-to-end check of website + portal + API: `python tools/portal_smoke.py`; add `--check` to also scan every portal screen (axe-core accessibility in light and dark, no sideways scroll at 390/320 px, 44 px controls, the phone action bar covering nothing — needs `npm ci` in `portal/` for the test-only `axe-core`) and `--shots DIR` for screenshots. Since Part T technicians and admins have usernames (sign-in by email or username), an «اطلاعات من» page (username, email and mobile by code, password, work profile), change requests for name and documents decided by an admin, and hourly leave (1–10 hours, Tehran time) approved by an admin; the top bar reads «پشتیبان پی‌سی · پرتال · {name}». Since Part S the admin lists (requests, applications, activity log) have server-side search (Persian/Arabic letters and digits, part of a word, several words, near-match for typos; query text only in the browser tab, never in the address or the logs; `search.metrics` log lines and process-local `GET /api/admin/search-stats`, see [`guides/operations.md`](guides/operations.md) §7b), and the customer, technician, change-request and leave lists have in-page filters. Since P1 the portal uses the website's look (navy bar, orange actions, navy dark mode) with a phone menu for admins, an availability switch on top of the technician queue, a fixed action bar on phone request pages, and admin tables shown as cards on phones. The technician texts in `policies/` (`privacy`, `terms`, `code-of-conduct`) are still drafts; the customer texts are lawyer-reviewed (see above). Setup on Windows: [`guides/setup-windows.md`](guides/setup-windows.md); on macOS: [`guides/setup-macos.md`](guides/setup-macos.md); on Linux: [`guides/setup-linux.md`](guides/setup-linux.md); portal walk-through: [`guides/portal.md`](guides/portal.md). Handover (S6), each in English and Persian: day-to-day operations and backups [`guides/operations.md`](guides/operations.md) / [`operations.fa.md`](guides/operations.fa.md), manual test checklist [`guides/manual-test.md`](guides/manual-test.md) / [`manual-test.fa.md`](guides/manual-test.fa.md), hosting plan [`guides/future-hosting.md`](guides/future-hosting.md) / [`future-hosting.fa.md`](guides/future-hosting.fa.md), **launch runbook** [`guides/launch.md`](guides/launch.md) / [`launch.fa.md`](guides/launch.fa.md) (deploy files in `deploy/`; local production rehearsal: `python3 tools/ops/rehearse_production.py`; production website build: `POSHTIBAN_BUILD_MODE=production POSHTIBAN_PORTAL_BASE=https://portal.<domain> python3 tools/ops/assemble_offline.py`).
@@ -81,10 +100,10 @@ See [`SECURITY.md`](SECURITY.md) for key-handling limitations and vulnerability-
 - The production build adds the canonical link, `og:url`, `og:image` (1200×630, `assets/img/share.png`, rendered by `tools/ops/make_brand_images.py` with the apple-touch-icon) and `twitter:image` from the portal address: `https://portal.<domain>` means the website is `https://<domain>/`.
 - The messaging-platform links are hidden until verified business accounts exist (A-36). The optional `SITE_CONTACT` WhatsApp/Telegram values are empty; configure only approved account destinations.
 - The site has no AI of its own yet: only a visitor's own key for a service they choose (AI1). Without a key, answers come from the built-in rule-based guide (AI2: `assets/js/ai/guide-knowledge.js` and `local-guide.js`), labelled «راهنمای داخلی سایت (بدون هوش مصنوعی)». Its 38 knowledge cards are drafts the owner reviews before go-live; measured accuracy, including the known limitations, is in `reports/AI2_baseline.md`. A built-in AI is still to be decided; the provider-neutral evaluation plan is in `docs/AI_model_evaluation_plan.md` (a local workspace document; `docs/` is not published). Confirm model availability and benchmark results before relying on any provider.
-- `.gitignore` keeps workspace-only material out of the proposed repository: internal documents under `docs/`, screenshots and audit evidence, reports, older one-off patch scripts (the replayable ones from R1 onward are published; see `tools/patches/README.md`), and the generated offline HTML. Local-only folders such as `uploads/` and `docs/` are not part of the repository and are not required to build the application.
+- `.gitignore` keeps workspace-only material out of the proposed repository: internal documents under `docs/`, screenshots and audit evidence, reports (except the security audit), older one-off patch and screenshot scripts (the replayable ones from R1 onward are published; see `tools/patches/README.md`), and the generated offline HTML. Local-only folders such as `uploads/` and `docs/` are not part of the repository and are not required to build the application.
 - The owner confirms that all bundled PNG/WebP images may be redistributed. Since the R1 redesign the page uses none of the six photos in `assets/img/`; they are kept by the owner's decision (only `share.png` and `apple-touch-icon.png` are used, by the production build). Preserve any attribution requirements that apply.
 - The six embedded Vazirmatn WOFF2 faces report version 33.003, matching the upstream [v33.003 release](https://github.com/rastikerdar/vazirmatn/releases/tag/v33.003). Its OFL 1.1 notice and Tailwind CSS 3.4.17's MIT notice are recorded in [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md). The font files have not been byte-compared against the upstream archive.
-- There is deliberately **no project-level `LICENSE`**. The owner must choose whether and under what terms to license the project's own code and content. Third-party notices do not license the application itself. This source is not configured for GitHub Pages deployment (`index.html` and a deployment workflow are not included).
+- **License: all rights reserved** (see [`LICENSE`](LICENSE)). The repository is public for viewing only; no permission to copy, change or reuse the code or content is given. Third-party parts keep their own licenses ([`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md)). This source is not configured for GitHub Pages deployment (`index.html` and a deployment workflow are not included).
 
 ## فارسی
 
@@ -94,4 +113,4 @@ See [`SECURITY.md`](SECURITY.md) for key-handling limitations and vulnerability-
 
 نشانی، تلفن، ساعات کاری و قیمت‌های عمومی را مالک تأیید کرده است؛ اطلاعات هنوز تأییدنشده (ضمانت، مجوزها، نتیجه و زمان خدمات) در متن صفحه به‌عنوان اعلام‌نشده مشخص شده‌اند. متن‌های حقوقی مشتری (حریم خصوصی، شرایط استفاده، کوکی‌ها) را وکیل بررسی کرده و ارائه‌دهندهٔ خدمات «شرکت فنی مهندسی پویندگان فرانگر» است؛ پیش از انتشار عمومی، موارد مسدودکنندهٔ `guides/legal-pre-publication-checklist.fa.md` باید بسته شوند. رکوردهای ساختگی `DEMO_TICKETS` در S5 حذف شدند؛ دادهٔ نمونه فقط با `npm run seed:demo` در بک‌اند و با برچسب «نمونهٔ آزمایشی» ساخته می‌شود. هیچ اعلان سراسریِ نمایشی افزوده نشده است.
 
-مالک تأیید کرده است که تصاویر PNG و WebP بسته‌شده قابل بازتوزیع‌اند؛ الزام انتساب احتمالی را حفظ کنید. `.gitignore` یادداشت‌های داخلی، شواهد آزمون، گزارش‌ها، اسکریپت‌های موقت و پیش‌نمایش تولیدی را از مخزن پیشنهادی کنار می‌گذارد. پوشه‌های محلی مثل `uploads/` و `docs/` جزو مخزن نیستند و برای ساخت لازم نیستند؛ از پچ‌های سایت فقط نسخه‌های قابل بازپخش از R1 به بعد در مخزن‌اند. برای کد خود پروژه هیچ مجوزی انتخاب یا اضافه نشده؛ پیش از انتشار، مالک باید دربارهٔ مجوز تصمیم بگیرد.
+مالک تأیید کرده است که تصاویر PNG و WebP بسته‌شده قابل بازتوزیع‌اند؛ الزام انتساب احتمالی را حفظ کنید. `.gitignore` یادداشت‌های داخلی، شواهد آزمون، گزارش‌ها، اسکریپت‌های موقت و پیش‌نمایش تولیدی را از مخزن پیشنهادی کنار می‌گذارد. پوشه‌های محلی مثل `uploads/` و `docs/` جزو مخزن نیستند و برای ساخت لازم نیستند؛ از پچ‌های سایت فقط نسخه‌های قابل بازپخش از R1 به بعد در مخزن‌اند. همهٔ حقوق کد و محتوای پروژه محفوظ است (فایل `LICENSE`): مخزن فقط برای دیدن عمومی است و اجازهٔ کپی، تغییر یا استفادهٔ دوباره داده نمی‌شود.
