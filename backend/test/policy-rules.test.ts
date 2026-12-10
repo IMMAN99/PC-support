@@ -1,0 +1,69 @@
+import { describe, it } from "node:test";
+import assert from "node:assert/strict";
+import { decide, type Ctx, type StaffRole } from "../src/policy/engine.js";
+import { ACTIONS, RULES, type Action } from "../src/policy/rules.js";
+
+const ctx = (roles: StaffRole[], action: Action, extra: Partial<Ctx> = {}, strict = false): Ctx => ({
+  person: { id: "me", accountType: "staff", roles, totp: true, banned: false, senior: false, technicianStatus: null, cityId: null },
+  action,
+  env: { stage: 0, strict, refundLimitCredits: 45, goodwillLimitCredits: 45 },
+  ...extra,
+});
+const grant = (targetRoles: StaffRole[], role: StaffRole, targetUserId = "other") => ({ record: { targetUserId, role, targetRoles } });
+
+describe("policy rules", () => {
+  it("md may do every Action", () => {
+    for (const a of ACTIONS) assert.equal(decide(RULES, ctx(["md"], a)).allowed, true, a);
+  });
+
+  it("dispatcher may assign but not decide applications", () => {
+    assert.equal(decide(RULES, ctx(["dispatcher"], "requests.assign")).allowed, true);
+    const d = decide(RULES, ctx(["dispatcher"], "applications.decide"));
+    assert.deepEqual([d.allowed, d.rule], [false, null]);
+  });
+
+  it("quality_trust may decide applications but not leave", () => {
+    assert.equal(decide(RULES, ctx(["quality_trust"], "applications.decide")).allowed, true);
+    assert.equal(decide(RULES, ctx(["quality_trust"], "leave.decide")).allowed, false);
+  });
+
+  it("head_of_ops gets every requests.* and leave.* action plus senior_set", () => {
+    for (const a of ["requests.view_all", "requests.assign", "requests.cancel", "leave.view", "leave.decide", "technicians.senior_set"] as Action[])
+      assert.equal(decide(RULES, ctx(["head_of_ops"], a)).allowed, true, a);
+    assert.equal(decide(RULES, ctx(["head_of_ops"], "audit.read")).allowed, false);
+  });
+
+  it("no one may grant a role to themselves, md included", () => {
+    const d = decide(RULES, ctx(["md"], "staff.grant_role", grant([], "support", "me")));
+    assert.deepEqual([d.allowed, d.rule], [false, "no-self-grant"]);
+  });
+
+  it("strict on: granting head_of_ops to a quality_trust holder is refused by strict-pairing", () => {
+    const d = decide(RULES, ctx(["md"], "staff.grant_role", { ...grant(["quality_trust"], "head_of_ops"), reason: "cover" }, true));
+    assert.deepEqual([d.allowed, d.rule], [false, "strict-pairing"]);
+    const b = decide(RULES, ctx(["md"], "staff.grant_role", { ...grant(["finance_manager"], "billing"), reason: "cover" }, true));
+    assert.equal(b.rule, "strict-pairing");
+  });
+
+  it("strict off: the same grant without a reason is refused by needs-reason-when-loose; with a reason it is allowed", () => {
+    const no = decide(RULES, ctx(["md"], "staff.grant_role", grant(["quality_trust"], "head_of_ops")));
+    assert.deepEqual([no.allowed, no.rule], [false, "needs-reason-when-loose"]);
+    const blank = decide(RULES, ctx(["md"], "staff.grant_role", { ...grant(["quality_trust"], "head_of_ops"), reason: "  " }));
+    assert.equal(blank.rule, "needs-reason-when-loose");
+    assert.equal(decide(RULES, ctx(["md"], "staff.grant_role", { ...grant(["quality_trust"], "head_of_ops"), reason: "one person for now" })).allowed, true);
+  });
+
+  it("a harmless pairing needs no reason", () => {
+    assert.equal(decide(RULES, ctx(["md"], "staff.grant_role", grant(["support"], "dispatcher"))).allowed, true);
+  });
+
+  it("a person with no roles is refused every Action", () => {
+    for (const a of ACTIONS) assert.equal(decide(RULES, ctx([], a)).allowed, false, a);
+  });
+
+  it("only md may grant roles, edit settings or manage admins", () => {
+    const others: StaffRole[] = ["head_of_ops", "dispatcher", "support", "quality_trust", "recruiter_training", "finance_manager", "billing", "product_tech", "growth", "city_lead"];
+    for (const a of ["staff.grant_role", "settings.edit", "staff.manage_admins"] as Action[])
+      assert.equal(decide(RULES, ctx(others, a, grant([], "support"))).allowed, false, a);
+  });
+});

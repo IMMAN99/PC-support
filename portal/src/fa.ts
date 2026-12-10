@@ -90,6 +90,8 @@ const ERRORS: Record<string, string> = {
   MESSAGE_REQUIRED: "پیام برای کارشناس را بنویس.",
   INVALID_ITEMS: "حداقل یک مورد را انتخاب کن.",
   LAST_ADMIN: "آخرین مدیر فعال را نمی‌شود حذف کرد.",
+  LAST_MD: "آخرین مدیرعامل را نمی‌شود برداشت.",
+  INVALID_ROLE: "فهرست نقش‌ها تغییر کرده است. صفحه را دوباره بارگذاری کن و دوباره ذخیره کن.",
   TOTP_REQUIRED: "اول ورود دومرحله‌ای (TOTP) را فعال کن.",
   INVALID_TWO_FACTOR_CODE: "کد ورود دومرحله‌ای درست نیست.",
   INVALID_CODE: "کد ورود دومرحله‌ای درست نیست.",
@@ -148,8 +150,22 @@ export const LEAVE_STATUS: Record<string, string> = { pending: "در انتظا�
 /** NOT_CANCELLABLE is shared with the customer's cancel; on the leave page it means this. */
 export const LEAVE_ERRORS: Record<string, string> = { NOT_CANCELLABLE: "این مرخصی دیگر لغو نمی‌شود." };
 
+/** Staff role names (policy engine). Wording approved by the owner, 2026-12-10. */
+export const STAFF_ROLE: Record<string, string> = {
+  md: "مدیرعامل", head_of_ops: "مدیر عملیات", dispatcher: "توزیع‌کننده", support: "پشتیبانی", quality_trust: "کیفیت و اعتماد",
+  recruiter_training: "جذب و آموزش", finance_manager: "مدیر مالی", billing: "حسابداری و پرداخت", product_tech: "محصول و فنی",
+  growth: "رشد و بازاریابی", city_lead: "مسئول دفتر شهر",
+};
+/** Policy refusals by rule (POLICY_DENIED:<rule>); other rules get the general 403 text. Approved 2026-12-10. */
+const POLICY_DENIED: Record<string, string> = {
+  "no-self-grant": "نمی‌توانی به خودت نقش بدهی.",
+  "strict-pairing": "این دو نقش نباید با یک نفر باشد.",
+  "needs-reason-when-loose": "برای این ترکیب نقش، دلیل لازم است.",
+};
+
 export function errorText(code: string, status?: number): string {
   if (ERRORS[code]) return ERRORS[code];
+  if (code.startsWith("POLICY_DENIED:")) return POLICY_DENIED[code.slice(14)] ?? "اجازهٔ این کار را نداری.";
   if (code.startsWith("REAPPLY_AFTER:")) return "هنوز نمی‌توانی دوباره درخواست بدهی؛ ۳۰ روز بعد از رد درخواست امکانش هست.";
   if (code.startsWith("MOVE_NOT_ALLOWED") || code === "STATUS_CHANGED") return "وضعیت این درخواست اجازهٔ این کار را نمی‌دهد. صفحه را تازه کن.";
   if (code.startsWith("RELEASE_AFTER:")) return `هنوز ۱۵ دقیقه از انتظار برای مشتری نگذشته؛ از ${new Date(code.slice(14)).toLocaleTimeString("fa-IR", { timeZone: "Asia/Tehran", hour: "2-digit", minute: "2-digit" })} می‌توانی آزادش کنی.`;

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Link, matchPath, Navigate, NavLink, Route, Routes, useLocation, useNavigate } from "react-router";
-import { homeFor, useSession } from "./session";
+import { homeFor, usePermissions, useSession } from "./session";
 import { api, faDigits } from "./api";
 import { HumanCheckStatus } from "./humanCheck";
 import { OnlinePill, ThemeToggle } from "./components/ui";
@@ -53,6 +53,11 @@ export const ADMIN_LINKS: [string, string, boolean?][] = [
   ["/admin/audit", "گزارش فعالیت"], ...(import.meta.env.DEV ? [["/admin/outbox", "پیام‌های آزمایشی"] as [string, string]] : []), // C-23: development builds only
   ["/admin/change-requests", "درخواست‌های اصلاح"], ["/admin/leave", "مرخصی‌ها"], ["/admin/account", "اطلاعات من"],
 ];
+/** The policy action each admin link needs (policy engine); links not listed always show. */
+const LINK_ACTION: Record<string, string> = {
+  "/admin/requests": "requests.view_all", "/admin/applications": "applications.view", "/admin/admins": "staff.manage_admins", "/admin/audit": "audit.read",
+  "/admin/outbox": "outbox.read", "/admin/change-requests": "change_requests.view", "/admin/leave": "leave.view",
+};
 /** Phone menu groups for admins (DES-33): paths from ADMIN_LINKS, grouped as work / people / system. */
 const ADMIN_GROUPS: [string, string[]][] = [
   ["کار", ["/admin", "/admin/requests", "/admin/work", "/admin/applications", "/admin/change-requests", "/admin/leave"]],
@@ -119,7 +124,9 @@ export function TopBar() {
   const admin = me?.role === "admin" && me.twoFactorEnabled;
   const customer = me?.role === "customer";
   const technician = me?.role === "technician";
-  const menu = admin ? ADMIN_LINKS : customer ? CUSTOMER_LINKS
+  const { can } = usePermissions();
+  const adminLinks = ADMIN_LINKS.filter(([to]) => !LINK_ACTION[to] || can(LINK_ACTION[to]));
+  const menu = admin ? adminLinks : customer ? CUSTOMER_LINKS
     : technician ? (me.applicationStatus === "approved" ? TECH_LINKS_APPROVED : TECH_LINKS_PENDING) : null;
   useEffect(() => { setOpen(false); }, [location.pathname]);
   useEffect(() => {
@@ -143,7 +150,8 @@ export function TopBar() {
     {!!counts[to] && <><span className="menu-count" aria-hidden="true">{counts[to].toLocaleString("fa-IR")}</span><span className="sr-only"> ({counts[to].toLocaleString("fa-IR")} مورد تازه)</span></>}</NavLink>;
   const links = menu?.map(link);
   const home = me ? homeFor(me) : "/customer/signin";
-  const groups = admin ? ADMIN_GROUPS.map(([name, paths]) => [name, paths.map((p) => ADMIN_LINKS.find((l) => l[0] === p)!)] as const) : null;
+  const groups = admin ? ADMIN_GROUPS.map(([name, paths]) => [name, paths.flatMap((p) => adminLinks.filter((l) => l[0] === p))] as const)
+    .filter(([, items]) => items.length) : null;
   return (
     <>
     <header className="topbar">

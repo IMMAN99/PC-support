@@ -1,4 +1,5 @@
 import { BadRequestException, Body, Controller, Get, HttpCode, Post, Req } from "@nestjs/common";
+import { Can } from "../policy/can.decorator.js";
 import type { Request } from "express";
 import { AdminOnly } from "../auth/admin-only.decorator.js";
 import { writeAudit } from "../audit/audit.js";
@@ -24,6 +25,7 @@ function tehranDayStart(v: unknown, plusDays = 0): string {
 @AdminOnly()
 export class AuditController {
   @Get()
+  @Can("audit.read")
   async list(@Req() req: AdminReq) {
     await writeAudit({ action: "audit.viewed", actorId: req.session?.user.id, ip: req.ip ?? null });
     return prisma.auditLog.findMany({ orderBy: { createdAt: "desc" }, take: 100 });
@@ -31,6 +33,7 @@ export class AuditController {
 
   /** S-3 (spec Part S §10): filters travel in the body; their values reach no log, metric or audit row. */
   @Post("search")
+  @Can("audit.read")
   @HttpCode(200)
   search(@Body() body: unknown, @Req() req: AdminReq) {
     return runSearch("audit", body, async ({ b, cursor }) => {

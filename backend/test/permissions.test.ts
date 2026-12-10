@@ -104,6 +104,11 @@ const MATRIX: Record<string, Cells> = {
   "POST /api/admin/requests/:id/assign":                 ADMIN_ONLY(400),
   "POST /api/admin/requests/:id/unassign":               ADMIN_ONLY(404),
   "POST /api/admin/requests/:id/cancel":                 ADMIN_ONLY(404),
+  "GET /api/admin/staff":                                ADMIN_ONLY(200),
+  "PUT /api/admin/staff/:userId/roles":                  ADMIN_ONLY(400), // the probe body has no roles
+  "GET /api/admin/settings":                             ADMIN_ONLY(200),
+  "PUT /api/admin/settings/:key":                        ADMIN_ONLY(404), // the probe key "terms" is not a setting
+  "GET /api/me/permissions":                             row(401, 200, 200, 200, 200),
 };
 
 /**
@@ -114,6 +119,11 @@ const MATRIX: Record<string, Cells> = {
 const EXTRA: Record<string, [number, number]> = {
   "GET /api/health":                                        [200, 200],
   "GET /api/me":                                            [200, 200],
+  "GET /api/me/permissions":                                [200, 200],
+  "GET /api/admin/staff":                                   [403, 403],
+  "PUT /api/admin/staff/:userId/roles":                     [403, 403],
+  "GET /api/admin/settings":                                [403, 403],
+  "PUT /api/admin/settings/:key":                           [403, 403],
   "GET /api/policies":                                      [200, 200],
   "GET /api/policies/:key":                                 [200, 200],
   "POST /api/technicians/sign-up":                          [400, 400],
