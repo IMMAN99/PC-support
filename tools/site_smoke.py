@@ -7218,10 +7218,10 @@ def v3_check_plans_desk(ctx):
     try:
         r = page.evaluate("""() => { const ps = [...document.querySelectorAll('#pricePlans .pp-plan')], t = document.querySelector('.pp-plan-tag');
           const sec = document.getElementById('plans'); const tb = t && t.getBoundingClientRect();
-          return {tops: ps.map(p => p.getBoundingClientRect().top), n: ps.length, tagTop: tb && tb.top, secTop: sec.getBoundingClientRect().top,
+          return {tops: ps.map(p => p.getBoundingClientRect().top), n: ps.length, want: PRICING.plans.length, tagTop: tb && tb.top, secTop: sec.getBoundingClientRect().top,
             vis: !!tb && tb.width > 0 && getComputedStyle(t).visibility !== 'hidden'}; }""")
-        row = r["n"] == 3 and max(r["tops"]) - min(r["tops"]) <= 2
-        return result("V3-S-PLANS-DESK", {"three_in_row": ("pass" if row else "fail", f"{r['n']} cards, tops {[round(x) for x in r['tops']]}"),
+        row = r["n"] == r["want"] > 0 and max(r["tops"]) - min(r["tops"]) <= 2   # every plan in one row (2 since 2026-12-10)
+        return result("V3-S-PLANS-DESK", {"all_in_row": ("pass" if row else "fail", f"{r['n']} cards, tops {[round(x) for x in r['tops']]}"),
                                           "tag_visible_unclipped": ("pass" if r["vis"] and r["tagTop"] >= r["secTop"] else "fail", f"tag top {r['tagTop']}, section top {r['secTop']}")})
     finally:
         c.close()

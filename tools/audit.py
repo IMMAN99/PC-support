@@ -1190,7 +1190,7 @@ async def main():
         cx = await pg.evaluate(r"""() => {
             const plans = document.getElementById('plans').innerText;
             return { undisclosed: [...document.querySelectorAll('#pricePlans .pp-plan .pp-price')].filter((el, i) =>
-                         el.textContent.includes(faNum(Math.round(PRICING.plans[i].credits * PRICING.creditToman * (100 - PRICING.planDiscount) / 100 / 1000) * 1000))).length,
+                         el.textContent.includes(faNum(Math.round(PRICING.plans[i].credits * PRICING.creditToman * (100 - PRICING.plans[i].off) / 100 / 1000) * 1000))).length, count: PRICING.plans.length,
                      unlimited: /نامحدود/.test(plans) };
         }""")
         # QA-4 (U-01): one constant drives every Toman figure; the calculator takes Persian digits and applies volume tiers.
@@ -1212,8 +1212,8 @@ async def main():
               and qa4["changed"] == ["۱۰٬۰۰۰", "۶۰۰٬۰۰۰ تومان", "۳۰۰٬۰۰۰"],
               "QA4-01  قیمت‌ها: هر اعتبار ۷٬۰۰۰ تومان در یک ثابت؛ ماشین‌حساب رقم فارسی را می‌خواند، تخفیف ۵٪/۱۰٪ و بازهٔ ۳۰ تا ۳۰۰۰ را اجرا می‌کند؛ عوض کردن ثابت همهٔ مبلغ‌ها را عوض می‌کند؛ خط هزینه در فرم ریموت",
               f"{qa4}")
-        check(cx["undisclosed"] == 3 and cx["unlimited"] is False,
-              "R3-13  هر سه کارت طرح قیمت ماهانهٔ حساب‌شده از PRICING را دارند و ادعای «نامحدود» ندارند",
+        check(cx["undisclosed"] == cx["count"] and cx["unlimited"] is False,
+              "R3-13  همهٔ کارت‌های طرح قیمت ماهانهٔ حساب‌شده از PRICING را دارند و ادعای «نامحدود» ندارند",
               f"کارت‌های خنثی={cx['undisclosed']} · «نامحدود»={cx['unlimited']}")
 
         # ---------- R2-09 (R1): the header bar fits at every width ----------
@@ -1304,6 +1304,7 @@ async def main():
                     const blocks = [...document.querySelectorAll('#plans .pp-price')];
                     return { pageOverflow: document.documentElement.scrollWidth - innerWidth,
                              sectionOverflow: section.scrollWidth - section.clientWidth,
+                             expected: PRICING.packs.length + PRICING.plans.length,
                              blocks: blocks.map(blk => {
                                const b = blk.getBoundingClientRect();
                                const card = blk.closest('.pp-plan, .pp-pack');
@@ -1317,7 +1318,7 @@ async def main():
                                         insideCard: b.left >= c.left - 1 && b.right <= c.right + 1 && spans.every(Boolean) };
                              }) };
                 }""")
-                if (plan["pageOverflow"] > 1 or plan["sectionOverflow"] > 1 or len(plan["blocks"]) != 6   # QA-4: 3 packs + 3 plans
+                if (plan["pageOverflow"] > 1 or plan["sectionOverflow"] > 1 or len(plan["blocks"]) != plan["expected"]   # QA-4: every pack and every plan
                     or any(b["ws"] != "normal" or b["overflow"] > 1 or not b["insideCard"] for b in plan["blocks"])):
                     plan_bad.append(f"{theme}/{w}px page={plan['pageOverflow']} section={plan['sectionOverflow']} blocks={plan['blocks']}")
         await pg.set_viewport_size({"width": 1440, "height": 900})
@@ -1325,7 +1326,7 @@ async def main():
         await pg.wait_for_timeout(200)
         check(not plan_bad,
               "R2-10  قیمت هر بستهٔ اعتبار و هر طرح داخل کارتش می‌ماند و در ۱۹ عرض و هر دو تم نمی‌بُرد",
-              "; ".join(plan_bad[:4]) if plan_bad else "سه کارت در ۳۸ حالت (۱۹ عرض × روشن/تیره)، بدون سرریز")
+              "; ".join(plan_bad[:4]) if plan_bad else "همهٔ کارت‌ها در ۳۸ حالت (۱۹ عرض × روشن/تیره)، بدون سرریز")
 
         # F-17: Persian text must not be rendered with a mono stack (it has no Persian glyphs
         # and the per-glyph fallback breaks letter joining)
