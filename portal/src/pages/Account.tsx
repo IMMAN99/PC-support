@@ -1,8 +1,8 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { useNavigate } from "react-router";
 import { api, ApiError, faDigits, latinDigits } from "../api";
-import { CR_STATUS, CR_SUBJECT, SKILLS, TOOLS } from "../fa";
-import { useSession } from "../session";
+import { CR_STATUS, CR_SUBJECT, SKILLS, STAFF_ROLE, STAFF_ROLE_JOB, TOOLS } from "../fa";
+import { usePermissions, useSession } from "../session";
 import { Card, DevMessages, ErrorNote, NoCodeHint, useAction, StatusBadge } from "../components/ui";
 
 /** ErrorNote that also sends the user to sign in again when the server wants a fresh sign-in (audit F-02). */
@@ -17,6 +17,7 @@ function AccountError({ error }: { error: unknown }) {
 /** «اطلاعات من» for technicians and admins (spec §4): name read-only; username, email, mobile and password by the owner. */
 export function Account() {
   const { me } = useSession();
+  const { roles } = usePermissions();
   const [editing, setEditing] = useState<Section | null>(null);   // DES-15: one section is editable at a time
   if (!me) return null; // Require only renders this page for a signed-in technician or admin
   const edit = (k: Section): Edit => ({ open: editing === k, onOpen: () => setEditing(k), onClose: () => setEditing((c) => (c === k ? null : c)) });
@@ -27,6 +28,10 @@ export function Account() {
         <p>{faDigits(me.name)}</p>
         {me.role === "technician" && <p className="muted small">برای اصلاح نام درخواست اصلاح بفرست.</p>}
       </Card>
+      {me.role === "admin" && roles.length > 0 && <Card title="نقش‌های من" icon="user">
+        <ul className="plain">{roles.map((r) => <li key={r}><strong>{STAFF_ROLE[r] ?? r}</strong><span className="muted small"> · {STAFF_ROLE_JOB[r] ?? ""}</span></li>)}</ul>
+        <p className="muted small">اگر بخشی در منو نیست، نقش‌هایت به آن دسترسی ندارند؛ از مدیرعامل بخواه نقشت را عوض کند.</p>
+      </Card>}
       <UsernameSection {...edit("username")} />
       <EmailSection {...edit("email")} />
       <MobileSection {...edit("mobile")} />

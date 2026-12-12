@@ -48,35 +48,38 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   useEffect(() => { void refresh(); }, [refresh]);
   const staff = me?.role === "admin" && me.twoFactorEnabled ? me.id : null;
   const [perms, setPerms] = useState<{ roles: string[]; actions: string[] } | null>(null);
+  const [failed, setFailed] = useState(false);
   useEffect(() => {
     setPerms(null);
+    setFailed(false);
     if (!staff) return;
     let live = true;
     api<{ roles?: unknown; actions?: unknown }>("/api/me/permissions").then((p) => {
       if (live && Array.isArray(p?.roles) && Array.isArray(p?.actions)) setPerms({ roles: p.roles as string[], actions: p.actions as string[] });
-    }).catch(() => {});
+      else if (live) setFailed(true);
+    }).catch(() => { if (live) setFailed(true); });
     return () => { live = false; };
   }, [staff]);
   return <Ctx.Provider value={{ me, loading, refresh, signOut }}>
-    <PermCtx.Provider value={perms}>{children}</PermCtx.Provider>
+    <PermCtx.Provider value={{ perms, failed }}>{children}</PermCtx.Provider>
   </Ctx.Provider>;
 }
 
 export const useSession = () => useContext(Ctx);
 
-const PermCtx = createContext<{ roles: string[]; actions: string[] } | null>(null);
+const PermCtx = createContext<{ perms: { roles: string[]; actions: string[] } | null; failed: boolean }>({ perms: null, failed: true }); // no provider: nothing is known, so nothing is hidden
 /**
  * What the policy engine lets this staff member do (GET /api/me/permissions), for hiding menu links and sections.
  * Until the answer arrives, or if it fails, everything shows: the server still refuses what is not allowed.
  */
-export function usePermissions(): { roles: string[]; can: (action: string) => boolean; loading: boolean } {
-  const p = useContext(PermCtx);
-  return { roles: p?.roles ?? [], can: (a) => !p || p.actions.includes(a), loading: !p };
+export function usePermissions(): { roles: string[]; can: (action: string) => boolean; loading: boolean; failed: boolean } {
+  const { perms: p, failed } = useContext(PermCtx);
+  return { roles: p?.roles ?? [], can: (a) => !p || p.actions.includes(a), loading: !p, failed };
 }
 
-/** Where a signed-in person lands. Admins without TOTP go to its setup first. */
+/** Where a signed-in person lands. Admins without TOTP go to its setup first; the rest pass /admin/start, which sends each role to its own job's page. */
 export function homeFor(me: Me): string {
-  if (me.role === "admin") return me.twoFactorEnabled ? "/admin" : "/admin/totp";
+  if (me.role === "admin") return me.twoFactorEnabled ? "/admin/start" : "/admin/totp";
   if (me.role === "customer") return "/customer";
   return me.applicationStatus === "approved" ? "/technician" : "/apply";
 }
