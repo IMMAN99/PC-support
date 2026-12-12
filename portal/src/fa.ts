@@ -156,6 +156,20 @@ export const STAFF_ROLE: Record<string, string> = {
   recruiter_training: "جذب و آموزش", finance_manager: "مدیر مالی", billing: "حسابداری و پرداخت", product_tech: "محصول و فنی",
   growth: "رشد و بازاریابی", city_lead: "مسئول دفتر شهر",
 };
+/** One line per staff role for «نقش‌های من»: what the role does. Draft wording, owner to approve. */
+export const STAFF_ROLE_JOB: Record<string, string> = {
+  md: "همهٔ بخش‌ها، نقش‌ها و تنظیمات.",
+  head_of_ops: "عملیات روزانه: درخواست‌ها، واگذاری و مرخصی‌ها.",
+  dispatcher: "درخواست‌ها را به کارشناس‌ها می‌سپارد.",
+  support: "دربارهٔ درخواست‌ها به مشتری‌ها جواب می‌دهد.",
+  quality_trust: "کارشناس‌های تازه را بررسی و تأیید می‌کند.",
+  recruiter_training: "کارشناس جذب و آموزش می‌دهد.",
+  product_tech: "پلتفرم و گزارش‌هایش را اداره می‌کند.",
+  finance_manager: "بخش‌های این نقش در حال آماده‌سازی است.",
+  billing: "بخش‌های این نقش در حال آماده‌سازی است.",
+  growth: "بخش‌های این نقش در حال آماده‌سازی است.",
+  city_lead: "بخش‌های این نقش در حال آماده‌سازی است.",
+};
 /** Policy refusals by rule (POLICY_DENIED:<rule>); other rules get the general 403 text. Approved 2026-12-10. */
 const POLICY_DENIED: Record<string, string> = {
   "no-self-grant": "نمی‌توانی به خودت نقش بدهی.",

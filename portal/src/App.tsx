@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Link, matchPath, Navigate, NavLink, Route, Routes, useLocation, useNavigate } from "react-router";
 import { homeFor, usePermissions, useSession } from "./session";
+import { landingFor } from "./roleHome";
 import { api, faDigits } from "./api";
 import { HumanCheckStatus } from "./humanCheck";
 import { OnlinePill, ThemeToggle } from "./components/ui";
@@ -74,7 +75,7 @@ export const TECH_LINKS_PENDING: [string, string, boolean?][] = [["/apply", "د�
 const ROUTE_TITLES: [string, string][] = [
   ["/signin", "ورود کارشناس‌ها"], ["/signup", "ثبت‌نام کارشناس"], ["/forgot", "فراموشی رمز"], ["/reset", "تنظیم رمز تازه"], ["/policy/:key", "قوانین و سیاست‌ها"],
   ["/verify", "تأیید ایمیل و موبایل"], ["/apply", "درخواست همکاری"], ["/technician", "صف درخواست‌ها"], ["/technician/requests/:id", "درخواست"],
-  ["/technician/leave", "مرخصی"], ["/technician/account", "اطلاعات من"], ["/admin/totp", "ورود دومرحله‌ای"], ["/admin", "نمای کلی"], ["/admin/applications", "درخواست‌های همکاری"],
+  ["/technician/leave", "مرخصی"], ["/technician/account", "اطلاعات من"], ["/admin/totp", "ورود دومرحله‌ای"], ["/admin/start", "در حال بارگذاری"], ["/admin", "نمای کلی"], ["/admin/applications", "درخواست‌های همکاری"],
   ["/admin/applications/:id", "بررسی درخواست همکاری"], ["/admin/admins", "مدیرها"], ["/admin/audit", "گزارش فعالیت"], ["/admin/outbox", "پیام‌های آزمایشی"],
   ["/admin/requests", "درخواست‌های مشتری"], ["/admin/requests/:id", "درخواست مشتری"], ["/admin/work", "کار فنی"], ["/admin/change-requests", "درخواست‌های اصلاح"],
   ["/admin/change-requests/:id", "بررسی درخواست اصلاح"], ["/admin/leave", "مرخصی‌ها"], ["/admin/account", "اطلاعات من"], ["/customer/signin", "ورود مشتری"],
@@ -124,7 +125,7 @@ export function TopBar() {
   const admin = me?.role === "admin" && me.twoFactorEnabled;
   const customer = me?.role === "customer";
   const technician = me?.role === "technician";
-  const { can } = usePermissions();
+  const { can, loading: permsLoading, failed: permsFailed } = usePermissions();
   const adminLinks = ADMIN_LINKS.filter(([to]) => !LINK_ACTION[to] || can(LINK_ACTION[to]));
   const menu = admin ? adminLinks : customer ? CUSTOMER_LINKS
     : technician ? (me.applicationStatus === "approved" ? TECH_LINKS_APPROVED : TECH_LINKS_PENDING) : null;
@@ -136,7 +137,7 @@ export function TopBar() {
     return () => document.removeEventListener("keydown", onKey);
   }, [open]);
   const out = async () => { setOpen(false); await signOut(); navigate(customer ? "/customer/signin" : "/signin"); };
-  const adminCounts = useAdminCounts(!!admin, location.pathname);
+  const adminCounts = useAdminCounts(!!admin && (!permsLoading || permsFailed), location.pathname, can); // wait for the permissions so a role asks only its own queues
   const [waiting, setWaiting] = useState<number | null>(null);
   const approved = technician && me.applicationStatus === "approved";
   useEffect(() => {
@@ -201,6 +202,13 @@ function Home() {
   return <Navigate to={me ? homeFor(me) : "/customer/signin"} replace />;
 }
 
+/** After sign-in: wait for the permissions, then open the first page of the person's own job (the overview if the call fails). */
+function AdminStart() {
+  const { roles, can, loading, failed } = usePermissions();
+  if (loading && !failed) return <main><p className="muted">در حال بارگذاری…</p></main>;
+  return <Navigate to={failed ? "/admin" : landingFor(roles, can)} replace />;
+}
+
 export function App() {
   const { me } = useSession();
   return (
@@ -224,6 +232,7 @@ export function App() {
         <Route path="/technician/leave" element={<Require role="technician"><Leave /></Require>} />
         <Route path="/technician/account" element={<Require role="technician"><Account /></Require>} />
         <Route path="/admin/totp" element={<Require role="admin" totp={false}><AdminTotp /></Require>} />
+        <Route path="/admin/start" element={<Require role="admin"><AdminStart /></Require>} />
         <Route path="/admin" element={<Require role="admin"><AdminHome /></Require>} />
         <Route path="/admin/applications" element={<Require role="admin"><AdminApplications /></Require>} />
         <Route path="/admin/applications/:id" element={<Require role="admin"><AdminReview /></Require>} />

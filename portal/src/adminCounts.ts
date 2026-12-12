@@ -3,33 +3,35 @@ import { api } from "./api";
 
 type Raw = Record<string, unknown>;
 /** DES-01: how much work waits, keyed by the admin page that holds it. Best effort: a call that fails leaves its key out. */
-const SOURCES: [path: string, url: string, keep?: (r: Raw) => boolean][] = [
-  ["/admin/applications", "/api/admin/applications?status=needs_action"],
-  ["/admin/requests", "/api/admin/requests?status=new"],
-  ["/admin/change-requests", "/api/admin/change-requests", (r) => r.status === "open"],
-  ["/admin/leave", "/api/admin/leave", (r) => r.status === "pending" || (!!r.endRequestedAt && !r.endDecision && !r.endedAt)],
+export const SOURCES: [path: string, url: string, action: string, keep?: (r: Raw) => boolean][] = [
+  ["/admin/applications", "/api/admin/applications?status=needs_action", "applications.view"],
+  ["/admin/requests", "/api/admin/requests?status=new", "requests.view_all"],
+  ["/admin/change-requests", "/api/admin/change-requests", "change_requests.view", (r) => r.status === "open"],
+  ["/admin/leave", "/api/admin/leave", "leave.view", (r) => r.status === "pending" || (!!r.endRequestedAt && !r.endDecision && !r.endedAt)],
 ];
 
 /** The counts and the waiting rows themselves, from the same four calls (V3 phase 3: the overview table reads the rows). */
-export function useAdminQueues(enabled: boolean, refreshKey?: string): { counts: Record<string, number>; rows: Record<string, Raw[]> } {
+export function useAdminQueues(enabled: boolean, refreshKey?: string, can: (action: string) => boolean = () => true): { counts: Record<string, number>; rows: Record<string, Raw[]> } {
   const [rows, setRows] = useState<Record<string, Raw[]>>({});
   const [counts, setCounts] = useState<Record<string, number>>({});
+  const allowed = SOURCES.map(([, , a]) => (can(a) ? 1 : 0)).join(""); // a role only asks the queues it may open
   useEffect(() => {
     if (!enabled) return;
     let live = true;
-    for (const [path, url, keep] of SOURCES) {
+    SOURCES.forEach(([path, url, , keep], i) => {
+      if (allowed[i] !== "1") return;
       api<Raw[]>(url).then((r) => {
         if (!live || !Array.isArray(r)) return;
         const kept = keep ? r.filter(keep) : r;
         setRows((o) => ({ ...o, [path]: kept }));
         setCounts((o) => ({ ...o, [path]: kept.length }));
       }).catch(() => {});
-    }
+    });
     return () => { live = false; };
-  }, [enabled, refreshKey]);
+  }, [enabled, refreshKey, allowed]);
   return { counts, rows };
 }
 
-export function useAdminCounts(enabled: boolean, refreshKey?: string): Record<string, number> {
-  return useAdminQueues(enabled, refreshKey).counts;
+export function useAdminCounts(enabled: boolean, refreshKey?: string, can?: (action: string) => boolean): Record<string, number> {
+  return useAdminQueues(enabled, refreshKey, can).counts;
 }
