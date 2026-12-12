@@ -156,7 +156,7 @@ export const STAFF_ROLE: Record<string, string> = {
   recruiter_training: "جذب و آموزش", finance_manager: "مدیر مالی", billing: "حسابداری و پرداخت", product_tech: "محصول و فنی",
   growth: "رشد و بازاریابی", city_lead: "مسئول دفتر شهر",
 };
-/** One line per staff role for «نقش‌های من»: what the role does. Draft wording, owner to approve. */
+/** One line per staff role for «نقش‌های من»: what the role does. Wording approved by the owner, 2026-12-12. */
 export const STAFF_ROLE_JOB: Record<string, string> = {
   md: "همهٔ بخش‌ها، نقش‌ها و تنظیمات.",
   head_of_ops: "عملیات روزانه: درخواست‌ها، واگذاری و مرخصی‌ها.",
