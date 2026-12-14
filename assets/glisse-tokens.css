@@ -1,0 +1,23 @@
+/* Glisse (Liquid Glass) tokens for Poshtiban PC — shared by the portal and the public site (site/).
+   Only documented --lg-* properties are set here; Glisse's own CSS is never overridden.
+   Brand: navy glass surfaces, orange accent. White text on --lg-fill must stay >= 4.5:1, so the filled-button
+   colour is the portal's accent orange-brown #C2410C (white on it: 5.2:1) instead of the brighter #FF6B2C. */
+:root {
+  --lg-fill: #C2410C;
+  --lg-on: #1FA463;
+  --lg-off: #7A879E;
+  --lg-destructive: #B91C1C;
+  --lg-foreground: #13213C;
+  --lg-glass: rgb(255 255 255 / 0.62);
+  --lg-corner-shape: round;
+  --lg-sidebar-selection: rgb(194 65 12 / 0.16);
+}
+:root[data-theme="dark"] {
+  --lg-fill: #C2410C;
+  --lg-on: #30d158;
+  --lg-off: #6B7FA6;
+  --lg-destructive: #DC2626;
+  --lg-foreground: #E8EEF8;
+  --lg-glass: rgb(15 27 61 / 0.55);
+  --lg-sidebar-selection: rgb(255 138 85 / 0.2);
+}

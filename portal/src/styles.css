@@ -20,16 +20,6 @@
   --glow-a: rgba(255,107,44,.26); --glow-b: rgba(59,130,246,.34); --hero-top: #15284D; --hero-bot: #0F1B31; --glass-hdr: rgba(15,27,49,.72);
   color-scheme: dark;
 }
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) {
-    --bg: #0B1424; --card: #172846; --ink: #E8EEF8; --muted: #C2CDDF; --soft: #AEBBD0; --line: #24365D;
-    --frame: #0F1B31; --peach: #3A2418; --peach-ink: #FFB38A; --blue2: #16294A; --green: #123A2A; --green-ink: #7FE7B5;
-    --accent: #FF8A55; --bad: #FCA5A5; --bad-bg: #3A1518; --field: #6B7FA6; --shadow: rgba(0,0,0,.6);
-    --blue-bg: #1B3160; --blue-ink: #A9C8FF; --amber-bg: #3B2D0E; --amber-ink: #FCD34D; --solid-bad: #DC2626;
-    --glow-a: rgba(255,107,44,.26); --glow-b: rgba(59,130,246,.34); --hero-top: #15284D; --hero-bot: #0F1B31; --glass-hdr: rgba(15,27,49,.72);
-    color-scheme: dark;
-  }
-}
 * { box-sizing: border-box; }
 html, body { margin: 0; background: var(--bg); color: var(--ink);
   font-family: Vazirmatn, system-ui, "Segoe UI", sans-serif; font-feature-settings: "ss01"; font-size: 15px; line-height: 1.8;

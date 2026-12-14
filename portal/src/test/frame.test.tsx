@@ -16,13 +16,13 @@ describe("theme switch", () => {
     expect(document.documentElement).toHaveAttribute("data-theme", "dark");
     fireEvent.click(btn);
     expect(screen.getByRole("button", { name: "حالت نمایش: خودکار" })).toBeInTheDocument();
-    expect(document.documentElement).not.toHaveAttribute("data-theme");
+    expect(document.documentElement).toHaveAttribute("data-theme", "light");   // auto is resolved from the device setting (jsdom has none → light); never left off
     unmount();
 
     localStorage.setItem("portal-theme", "blue");
     render(<ThemeToggle />);
     expect(screen.getByRole("button", { name: "حالت نمایش: خودکار" })).toBeInTheDocument();
-    expect(document.documentElement).not.toHaveAttribute("data-theme");
+    expect(document.documentElement).toHaveAttribute("data-theme", "light");
   });
 });
 

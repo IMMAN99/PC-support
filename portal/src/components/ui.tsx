@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { CR_STATUS, CUSTOMER_STATUS, errorText, LEAVE_STATUS, REQUEST_STATUS, STATUS } from "../fa";
 import { ApiError, exampleDate, faDigits, isoToJalali, jalaliDateTimeToIso, jalaliToIso, latinDigits } from "../api";
+import { applyTheme, readPref, storePref, THEMES, type ThemePref } from "../theme";
 
 export function ErrorNote({ error, texts }: { error: unknown; texts?: Record<string, string> }) {
   if (!error) return null;
@@ -183,8 +184,7 @@ export function useAction() {
   return { busy, error, run, setError };
 }
 
-const THEMES = ["auto", "light", "dark"] as const;
-type Theme = (typeof THEMES)[number];
+type Theme = ThemePref;
 const THEME_NAME: Record<Theme, string> = { auto: "خودکار", light: "روشن", dark: "تیره" };
 const THEME_ICON: Record<Theme, ReactNode> = {
   auto: <><circle cx="12" cy="12" r="8.5" /><path d="M12 3.5a8.5 8.5 0 0 1 0 17z" fill="currentColor" /></>,
@@ -194,14 +194,8 @@ const THEME_ICON: Record<Theme, ReactNode> = {
 
 /** Theme switch: auto (device) → light → dark, remembered in this browser; unknown stored values count as auto. */
 export function ThemeToggle() {
-  const [theme, setTheme] = useState<Theme>(() => {
-    try { const t = localStorage.getItem("portal-theme"); return THEMES.includes(t as Theme) ? (t as Theme) : "auto"; } catch { return "auto"; }
-  });
-  useEffect(() => {
-    if (theme === "auto") document.documentElement.removeAttribute("data-theme");
-    else document.documentElement.setAttribute("data-theme", theme);
-    try { localStorage.setItem("portal-theme", theme); } catch { /* storage unavailable */ }
-  }, [theme]);
+  const [theme, setTheme] = useState<Theme>(readPref);
+  useEffect(() => { applyTheme(theme); storePref(theme); }, [theme]);
   const label = `حالت نمایش: ${THEME_NAME[theme]}`;
   return (
     <button type="button" className="icon-btn" aria-label={label} title={label}
