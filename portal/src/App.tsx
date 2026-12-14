@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import { Button } from "glisse";
 import { Link, matchPath, Navigate, NavLink, Route, Routes, useLocation, useNavigate } from "react-router";
 import { homeFor, usePermissions, useSession } from "./session";
 import { landingFor } from "./roleHome";
@@ -169,16 +170,15 @@ export function TopBar() {
         {customer && <Link to="/customer/new" className="btn btn-primary hdr-cta">درخواست جدید</Link>}
         {admin && <Availability compact />}
         <ThemeToggle />
-        {me && <button type="button" className={`btn-ghost${menu ? " desk" : ""}`} onClick={() => void out()}>خروج</button>}
-        {menu && <button type="button" ref={menuBtn} className="menu-btn" aria-label="منو" aria-expanded={open} aria-controls="adminMenu" onClick={() => setOpen((o) => !o)}>
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16" /></svg>
-        </button>}
+        {me && <Button className={menu ? "desk" : undefined} onClick={() => void out()}>خروج</Button>}
+        {menu && <Button ref={menuBtn} className="menu-btn" aria-label="منو" aria-expanded={open} aria-controls="adminMenu" onClick={() => setOpen((o) => !o)}
+          icon={<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16" /></svg>} />}
       </div>
       {menu && open && <button type="button" className="menu-backdrop" aria-label="بستن منو" tabIndex={-1} onClick={() => setOpen(false)} />}
       {menu && <nav id="adminMenu" className="topbar-menu" aria-label={admin ? "منوی مدیر" : "منو"} hidden={!open}>
         {me && <div className="menu-who">{faDigits(me.name)}</div>}
         {groups ? groups.map(([name, items]) => <div key={name} role="group" aria-label={name}><div className="menu-group" aria-hidden="true">{name}</div>{items.map(link)}</div>) : links}
-        <button type="button" className="menu-out" onClick={() => void out()}>خروج</button>
+        <Button className="menu-out" onClick={() => void out()}>خروج</Button>
       </nav>}
     </header>
     {hasSide(me) && menu && <aside className="pv-side">

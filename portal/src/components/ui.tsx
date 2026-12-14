@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { CR_STATUS, CUSTOMER_STATUS, errorText, LEAVE_STATUS, REQUEST_STATUS, STATUS } from "../fa";
 import { ApiError, exampleDate, faDigits, isoToJalali, jalaliDateTimeToIso, jalaliToIso, latinDigits } from "../api";
+import { Button, Dialog } from "glisse";
 import { applyTheme, readPref, storePref, THEMES, type ThemePref } from "../theme";
 
 export function ErrorNote({ error, texts }: { error: unknown; texts?: Record<string, string> }) {
@@ -144,32 +145,14 @@ export function useConfirm() {
 }
 
 function ConfirmDialog({ title, message, confirmLabel, destructive, onClose }: AskOptions & { onClose: (v: boolean) => void }) {
-  const cancelRef = useRef<HTMLButtonElement>(null);
-  const confirmRef = useRef<HTMLButtonElement>(null);
-  useEffect(() => {
-    const before = document.activeElement as HTMLElement | null;
-    cancelRef.current?.focus();   // the safe choice has focus first
-    return () => before?.focus?.();
-  }, []);
-  const onKey = (e: React.KeyboardEvent) => {
-    if (e.key === "Escape") { e.stopPropagation(); onClose(false); }
-    if (e.key === "Tab") {   // two buttons: keep Tab inside the dialog
-      const [first, last] = [confirmRef.current, cancelRef.current];
-      if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last?.focus(); }
-      else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first?.focus(); }
-    }
-  };
+  // Glisse Dialog (a native modal <dialog>): focus starts on the first button, the safe «انصراف»; Escape or a press outside answers no.
+  // It is unmounted the moment it is answered, so the page is never held by a closing animation.
   return (
-    <div className="dialog-back" onClick={(e) => { if (e.target === e.currentTarget) onClose(false); }} onKeyDown={onKey}>
-      <div className="dialog" role="alertdialog" aria-modal="true" aria-labelledby="dlgT" aria-describedby={message ? "dlgM" : undefined}>
-        <h2 id="dlgT">{title}</h2>
-        {message && <p id="dlgM">{message}</p>}
-        <div className="row">
-          <button type="button" ref={confirmRef} className={destructive ? "btn-danger" : "btn-primary"} onClick={() => onClose(true)}>{confirmLabel}</button>
-          <button type="button" ref={cancelRef} className="btn-ghost" onClick={() => onClose(false)}>انصراف</button>
-        </div>
-      </div>
-    </div>
+    <Dialog open role="alertdialog" onOpenChange={(o) => { if (!o) onClose(false); }} title={title} description={message}
+      actions={<>
+        <Button onClick={() => onClose(false)}>انصراف</Button>
+        <Button variant="filled" destructive={destructive} onClick={() => onClose(true)}>{confirmLabel}</Button>
+      </>} />
   );
 }
 
@@ -198,10 +181,9 @@ export function ThemeToggle() {
   useEffect(() => { applyTheme(theme); storePref(theme); }, [theme]);
   const label = `حالت نمایش: ${THEME_NAME[theme]}`;
   return (
-    <button type="button" className="icon-btn" aria-label={label} title={label}
-      onClick={() => setTheme(THEMES[(THEMES.indexOf(theme) + 1) % THEMES.length])}>
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true">{THEME_ICON[theme]}</svg>
-    </button>
+    <Button className="icon-btn" aria-label={label} title={label}
+      icon={<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true">{THEME_ICON[theme]}</svg>}
+      onClick={() => setTheme(THEMES[(THEMES.indexOf(theme) + 1) % THEMES.length])} />
   );
 }
 

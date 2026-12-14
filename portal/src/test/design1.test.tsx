@@ -46,8 +46,8 @@ describe("useConfirm / dialog (DES-31)", () => {
     fireEvent.click(trigger);
     const dlg = await screen.findByRole("alertdialog", { name: "حذف شود؟" });
     expect(within(dlg).getByRole("button", { name: "انصراف" })).toHaveFocus();
-    expect(within(dlg).getByRole("button", { name: "حذف" })).toHaveClass("btn-danger");
-    fireEvent.keyDown(dlg, { key: "Escape" });
+    expect(within(dlg).getByRole("button", { name: "حذف" })).toHaveAttribute("data-destructive");   // Glisse's destructive prop (was class btn-danger)
+    fireEvent(dlg, new Event("cancel", { cancelable: true }));   // what a browser fires on Escape for a modal <dialog>
     await waitFor(() => expect(done).toHaveBeenLastCalledWith(false));
     expect(screen.queryByRole("alertdialog")).toBeNull();
     expect(trigger).toHaveFocus();
@@ -55,7 +55,7 @@ describe("useConfirm / dialog (DES-31)", () => {
     fireEvent.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "حذف" }));
     await waitFor(() => expect(done).toHaveBeenLastCalledWith(true));
     fireEvent.click(trigger);
-    fireEvent.click((await screen.findByRole("alertdialog")).parentElement!);
+    fireEvent.click((await screen.findByRole("alertdialog")).querySelector(".lg-dialog-scrim")!);   // a press outside = Glisse's scrim
     await waitFor(() => expect(done).toHaveBeenLastCalledWith(false));
   });
 });
