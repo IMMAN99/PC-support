@@ -49,6 +49,11 @@ export function itemLabel(item: string): string {
 /** Server error codes → short Persian messages. Unknown codes fall back to a generic line. */
 export const HUMAN_CHECK_STATUS = "در حال بررسی…";
 const ERRORS: Record<string, string> = {
+  // in-person visits (city lead), draft wording 2026-12-16
+  NOT_SCHEDULABLE: "اول یک کارشناس به این درخواست بسپار.",
+  NOT_SWAPPABLE: "تعویض کارشناس فقط وقتی وقت ویزیت تعیین شده ممکن است.",
+  SAME_TECHNICIAN: "این کارشناس همین حالا روی این ویزیت است.",
+  VISIT_CLASH: "این کارشناس در این ساعت ویزیت دیگری دارد؛ ساعت دیگری انتخاب کن.",
   HUMAN_CHECK_FAILED: "بررسی امنیتی انجام نشد؛ دوباره امتحان کن.",
   HUMAN_CHECK_REQUIRED: "بررسی امنیتی انجام نشد؛ دوباره امتحان کن.",
   SERVICE_AREA_REQUIRED: "برای کار حضوری، محدودهٔ کار را بنویس.",

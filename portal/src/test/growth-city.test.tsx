@@ -71,3 +71,67 @@ describe("growth: statistics page", () => {
     expect(screen.queryByText("بخش‌های نقش تو در حال آماده‌سازی است.")).toBeNull();
   });
 });
+
+const LEAD = { roles: ["city_lead"], actions: ["onsite.view", "onsite.assign", "onsite.schedule"] };
+const ROWS = [
+  { id: "r1", code: "PC-1", status: "new", category: "ارتقای رم", description: "لپ‌تاپ کند است", customerName: "علی", address: "تهران، ونک",
+    preferredDate: "۱۴۰۵/۱۰/۰۱", preferredSlot: "صبح", visitChoice: "visit", appointmentAt: null, appointmentKind: null, appointmentNote: null,
+    isSample: false, assignee: null, createdAt: "2026-12-14T08:00:00Z" },
+  { id: "r2", code: "PC-2", status: "appointment_scheduled", category: "ارتقای SSD", description: "هارد عوض شود", customerName: "سارا", address: null,
+    preferredDate: null, preferredSlot: null, visitChoice: "office", appointmentAt: "2026-12-20T07:00:00Z", appointmentKind: "office", appointmentNote: null,
+    isSample: true, assignee: { id: "t1", name: "رضا" }, createdAt: "2026-12-13T08:00:00Z" },
+];
+const TECHS = [{ id: "t1", name: "رضا", isSenior: false, busy: false, serviceArea: "شمال" }, { id: "t2", name: "مینا", isSenior: true, busy: false, serviceArea: "غرب" }];
+const onsiteRoutes = (write: (method: string, body: unknown) => [number, unknown] = () => [200, { id: "x", status: "assigned" }]) => ({
+  "/api/admin/onsite/technicians": () => [200, TECHS] as [number, unknown],
+  "/api/admin/onsite/": write,
+  "/api/admin/onsite": () => [200, ROWS] as [number, unknown],
+});
+
+describe("city lead: in-person visits page", () => {
+  it("city lead lands on visits", async () => {
+    serve(LEAD, onsiteRoutes());
+    show("/admin/start");
+    expect(await screen.findByRole("heading", { name: "ویزیت‌های حضوری" })).toBeTruthy();
+  });
+  it("splits rows, shows office and sample badges and the request text, never a phone", async () => {
+    serve(LEAD, onsiteRoutes());
+    show("/admin/onsite");
+    const unassigned = (await screen.findByRole("heading", { name: "بدون کارشناس" })).closest("section")!;
+    const planned = screen.getByRole("heading", { name: "برنامهٔ ویزیت‌ها" }).closest("section")!;
+    expect(await within(unassigned).findByText("PC-1")).toBeTruthy();
+    expect(within(planned).getByText("PC-2")).toBeTruthy();
+    expect(within(planned).getByText("مراجعه به دفتر")).toBeTruthy();
+    expect(within(planned).getByText("نمونهٔ آزمایشی")).toBeTruthy();
+    expect(screen.getByText("لپ‌تاپ کند است")).toBeTruthy();
+    expect(document.body.textContent).not.toMatch(/09\d{9}|تلفن|موبایل/);
+  });
+  it("assign, schedule and swap post to their endpoints", async () => {
+    serve(LEAD, onsiteRoutes());
+    show("/admin/onsite");
+    fireEvent.click(await screen.findByRole("button", { name: "سپردن به کارشناس" }));
+    fireEvent.change(await screen.findByLabelText("کارشناس"), { target: { value: "t2" } });
+    fireEvent.click(screen.getByRole("button", { name: "ثبت" }));
+    await waitFor(() => expect(calls.find((c) => c.method === "POST")).toMatchObject({ url: "/api/admin/onsite/r1/assign", body: { technicianId: "t2" } }));
+    calls = calls.filter((c) => c.method !== "POST");
+    fireEvent.click(await screen.findByRole("button", { name: "تغییر وقت" }));
+    fireEvent.change(screen.getByLabelText(/تاریخ ویزیت/), { target: { value: "1405/10/01" } });
+    fireEvent.change(screen.getByLabelText(/ساعت ویزیت/), { target: { value: "10:30" } });
+    fireEvent.click(screen.getByRole("button", { name: "ثبت" }));
+    await waitFor(() => expect(calls.find((c) => c.method === "POST")?.url).toBe("/api/admin/onsite/r2/schedule"));
+    expect((calls.find((c) => c.method === "POST")!.body as { at: string }).at).toMatch(/Z$/);
+    calls = calls.filter((c) => c.method !== "POST");
+    fireEvent.click(await screen.findByRole("button", { name: "تعویض کارشناس" }));
+    fireEvent.change(await screen.findByLabelText("کارشناس"), { target: { value: "t2" } });
+    fireEvent.click(screen.getByRole("button", { name: "ثبت" }));
+    await waitFor(() => expect(calls.find((c) => c.method === "POST")).toMatchObject({ url: "/api/admin/onsite/r2/swap", body: { technicianId: "t2" } }));
+  });
+  it("VISIT_CLASH shows its Persian text", async () => {
+    serve(LEAD, onsiteRoutes(() => [409, { message: "VISIT_CLASH", statusCode: 409 }]));
+    show("/admin/onsite");
+    fireEvent.click(await screen.findByRole("button", { name: "تعویض کارشناس" }));
+    fireEvent.change(await screen.findByLabelText("کارشناس"), { target: { value: "t2" } });
+    fireEvent.click(screen.getByRole("button", { name: "ثبت" }));
+    expect(await screen.findByText("این کارشناس در این ساعت ویزیت دیگری دارد؛ ساعت دیگری انتخاب کن.")).toBeTruthy();
+  });
+});
