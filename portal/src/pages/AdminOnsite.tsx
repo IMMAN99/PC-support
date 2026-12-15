@@ -25,7 +25,7 @@ export function AdminOnsite() {
   const act = useAction();
   const load = useCallback(() => {
     api<Row[]>("/api/admin/onsite").then(setRows).catch(setLoadError);
-    api<Tech[]>("/api/admin/onsite/technicians").then(setTechs).catch(() => {});
+    api<Tech[]>("/api/admin/onsite/technicians").then(setTechs).catch(setLoadError); // an empty picker with no reason would leave the city lead stuck
   }, []);
   useEffect(load, [load]);
   const open = (id: string, kind: NonNullable<Panel>["kind"]) => { setPanel({ id, kind }); setTech(""); setWhen({ date: "", time: "" }); setNote(""); act.setError(null); };
@@ -80,9 +80,11 @@ export function AdminOnsite() {
       <h1>ویزیت‌های حضوری</h1>
       <ErrorNote error={loadError} />
       {panel === null && <ErrorNote error={act.error} />}
+      {rows === null ? !loadError && <p className="muted">در حال بارگذاری…</p> : <>
       <section><h2>بدون کارشناس</h2>{waiting.length ? <ul className="plain">{waiting.map(item)}</ul> : <p className="muted">همهٔ درخواست‌های حضوری کارشناس دارند.</p>}</section>
       <section><h2>برنامهٔ ویزیت‌ها</h2>{planned.length ? <ul className="plain">{planned.map(item)}</ul> : <p className="muted">ویزیتی در برنامه نیست.</p>}</section>
       {done.length > 0 && <details><summary>انجام‌شده در ۷ روز اخیر</summary><ul className="plain">{done.map(item)}</ul></details>}
+      </>}
     </main>
   );
 }

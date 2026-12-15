@@ -95,6 +95,19 @@ describe("in-person visits: schedule, swap, no double booking", () => {
     assert.deepEqual(log!.details, { from: t1, to: t2 });
   });
 
+  it("a visit moved while a swap runs never double-books the new technician", async () => {
+    for (let i = 0; i < 15; i++) {
+      await resetRequests();
+      const base = Date.now() + 24 * H;
+      await onsite({ assigneeId: t2, status: "appointment_scheduled", appointmentKind: "onsite", appointmentAt: new Date(base + 10 * H) });
+      const r = await onsite({ status: "appointment_scheduled", appointmentKind: "onsite", appointmentAt: new Date(base) });
+      await Promise.allSettled([swapTechnician(r.id, t2, adminId), scheduleVisit(r.id, new Date(base + 10.5 * H).toISOString(), undefined, adminId)]);
+      const t2Visits = (await prisma.serviceRequest.findMany({ where: { assigneeId: t2, status: "appointment_scheduled" }, orderBy: { appointmentAt: "asc" } }))
+        .map((v) => v.appointmentAt!.getTime());
+      for (let k = 1; k < t2Visits.length; k++) assert.ok(t2Visits[k] - t2Visits[k - 1] >= VISIT_GAP_MINUTES * 60_000, `round ${i}: clash`);
+    }
+  });
+
   it("swap refusals", async () => {
     const scheduled = { status: "appointment_scheduled", appointmentKind: "onsite", appointmentAt: new Date(inHours(24)) };
     assert.equal(await code(swapTechnician((await onsite()).id, t2, adminId)), "NOT_SWAPPABLE");

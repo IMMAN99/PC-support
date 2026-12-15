@@ -134,4 +134,19 @@ describe("city lead: in-person visits page", () => {
     fireEvent.click(screen.getByRole("button", { name: "ثبت" }));
     expect(await screen.findByText("این کارشناس در این ساعت ویزیت دیگری دارد؛ ساعت دیگری انتخاب کن.")).toBeTruthy();
   });
+  it("shows no empty-list message while the list is still loading", async () => {
+    serve(LEAD, { "/api/admin/onsite/technicians": () => [200, TECHS] });
+    const pending = globalThis.fetch;
+    globalThis.fetch = vi.fn((url: string, init?: RequestInit) => String(url).endsWith("/api/admin/onsite") ? new Promise<Response>(() => {}) : (pending as typeof fetch)(url, init)) as unknown as typeof fetch;
+    show("/admin/onsite");
+    expect(await screen.findByText("در حال بارگذاری…")).toBeTruthy();
+    expect(screen.queryByText("ویزیتی در برنامه نیست.")).toBeNull();
+    expect(screen.queryByText("همهٔ درخواست‌های حضوری کارشناس دارند.")).toBeNull();
+  });
+  it("a failed technician list is reported, not hidden", async () => {
+    serve(LEAD, { "/api/admin/onsite/technicians": () => [500, { message: "BOOM" }], "/api/admin/onsite": () => [200, ROWS] });
+    show("/admin/onsite");
+    await screen.findByText("PC-1");
+    expect(await screen.findByRole("alert")).toBeTruthy();
+  });
 });

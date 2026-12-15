@@ -150,7 +150,8 @@ export async function swapTechnician(id: string, technicianId: string, actorId: 
   if (technicianId === r.assigneeId) throw new ConflictException("SAME_TECHNICIAN");
   await assertAssignableTarget(r, technicianId);
   const at = r.appointmentAt;
-  return apply(id, r.status, { assigneeId: r.assigneeId }, { assigneeId: technicianId, claimedAt: new Date() }, actorId,
+  // guard on the time too: a visit moved meanwhile was checked against the old technician's diary only
+  return apply(id, r.status, { assigneeId: r.assigneeId, appointmentAt: at }, { assigneeId: technicianId, claimedAt: new Date() }, actorId,
     "appointment_scheduled", "technician changed", "request.technician_swapped",
     { before: (tx) => assertNoClash(tx, technicianId, at, id), details: { from: r.assigneeId, to: technicianId } });
 }
