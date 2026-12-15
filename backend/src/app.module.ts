@@ -26,6 +26,7 @@ import { HumanCheckController } from "./human-check/human-check.controller.js";
 import { SearchStatsController } from "./search/stats.controller.js";
 import { MePermissionsController, StaffController } from "./policy/staff.controller.js";
 
+import { RequestStatsController } from "./stats/request-stats.controller.js";
 @Module({
   imports: [
     // AuthModule registers a global guard: every route needs a session unless marked @AllowAnonymous().
@@ -38,7 +39,7 @@ import { MePermissionsController, StaffController } from "./policy/staff.control
     HealthController, MeController, PoliciesController, SignUpController, ApplicantController, TechnicianDashboardController, TechnicianAccountController, TechnicianChangeRequestsController,
     PublicRequestsController, QueueController, RequestDetailController, PresenceController, CustomerController,
     AuditController, AdminApplicationsController, AdminPeopleController, AdminRequestsController, AdminChangeRequestsController, TechnicianLeaveController, AdminLeaveController,
-    SearchStatsController, HumanCheckController, StaffController, MePermissionsController,
+    SearchStatsController, HumanCheckController, StaffController, MePermissionsController, RequestStatsController,
     ...(config.isDev ? [DevOutboxController] : []),
   ],
 })
