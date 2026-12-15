@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { Button } from "glisse";
+import { Button, Input } from "glisse";
 import { useNavigate } from "react-router";
 import { api, ApiError, faDigits, latinDigits } from "../api";
 import { CR_STATUS, CR_SUBJECT, SKILLS, STAFF_ROLE, STAFF_ROLE_JOB, TOOLS } from "../fa";
@@ -66,7 +66,7 @@ function UsernameSection({ open, onOpen, onClose }: Edit) {
     <Card title="نام کاربری" icon="user">
       {!open ? <div className="spread"><p className="mono">{me?.displayUsername}</p><EditButton what="نام کاربری" onOpen={() => { setSaved(false); onOpen(); }} /></div> : <form onSubmit={save}>
         <label className="field"><span>نام کاربری</span>
-          <input type="text" dir="ltr" required minLength={3} maxLength={30} value={username} onChange={(e) => setUsername(e.target.value)} /></label>
+          <Input type="text" dir="ltr" required minLength={3} maxLength={30} value={username} onValueChange={(v) => setUsername(v)} /></label>
         <AccountError error={act.error} />
         <div className="row"><Button type="submit" disabled={act.busy}>ذخیرهٔ نام کاربری</Button>
           <Button onClick={onClose}>انصراف</Button></div>
@@ -107,7 +107,7 @@ function EmailSection({ open, onOpen, onClose }: Edit) {
       {!open ? null : !sentTo ? (
         <form onSubmit={send}>
           <label className="field"><span>ایمیل جدید</span>
-            <input type="email" dir="ltr" required maxLength={254} value={newEmail} onChange={(e) => setNewEmail(e.target.value)} /></label>
+            <Input type="email" dir="ltr" required maxLength={254} value={newEmail} onValueChange={(v) => setNewEmail(v)} /></label>
           <AccountError error={act.error} />
           <div className="row"><Button type="submit" disabled={act.busy}>ارسال کد</Button>
             <Button onClick={onClose}>انصراف</Button></div>
@@ -117,7 +117,7 @@ function EmailSection({ open, onOpen, onClose }: Edit) {
           {/* The server answers the same for a taken address (no enumeration), so the wording cannot promise delivery. */}
           <p className="muted small">اگر <span className="mono">{sentTo}</span> برای حساب دیگری ثبت نشده باشد، کد ۶ رقمی به آن فرستاده شد. کد ۵ دقیقه اعتبار دارد. بعد از تغییر، به ایمیل فعلی‌ات خبر می‌دهیم.</p>
           <label className="field"><span>کد ایمیل</span>
-            <input type="text" dir="ltr" inputMode="numeric" autoComplete="one-time-code" required value={code} onChange={(e) => setCode(e.target.value)} /></label>
+            <Input type="text" dir="ltr" inputMode="numeric" autoComplete="one-time-code" required value={code} onValueChange={(v) => setCode(v)} /></label>
           <AccountError error={act.error} />
           <div className="row">
             <Button type="submit" disabled={act.busy}>تأیید ایمیل</Button>
@@ -162,7 +162,7 @@ function MobileSection({ open, onOpen, onClose }: Edit) {
       {!open ? null : !sentTo ? (
         <form onSubmit={send}>
           <label className="field"><span>شمارهٔ موبایل جدید</span>
-            <input type="tel" dir="ltr" inputMode="tel" placeholder="09xxxxxxxxx" required value={mobile} onChange={(e) => setMobile(e.target.value)} /></label>
+            <Input type="tel" dir="ltr" inputMode="tel" placeholder="09xxxxxxxxx" required value={mobile} onValueChange={(v) => setMobile(v)} /></label>
           {act.error instanceof Error && act.error.message === "bad"
             ? <div className="note bad" role="alert">شمارهٔ موبایل را درست وارد کن؛ ۱۱ رقم و با ۰۹ شروع شود.</div>
             : <AccountError error={act.error} />}
@@ -174,7 +174,7 @@ function MobileSection({ open, onOpen, onClose }: Edit) {
           <p className="muted small">کد ۶ رقمی به <span className="mono">{sentTo}</span> فرستاده شد. کد ۵ دقیقه اعتبار دارد.</p>
           <NoCodeHint />
           <label className="field"><span>کد پیامک</span>
-            <input type="text" dir="ltr" inputMode="numeric" autoComplete="one-time-code" required value={code} onChange={(e) => setCode(e.target.value)} /></label>
+            <Input type="text" dir="ltr" inputMode="numeric" autoComplete="one-time-code" required value={code} onValueChange={(v) => setCode(v)} /></label>
           <AccountError error={act.error} />
           <div className="row">
             <Button type="submit" disabled={act.busy}>تأیید شماره</Button>
@@ -208,11 +208,11 @@ function PasswordSection({ open, onOpen, onClose }: Edit) {
     <Card title="رمز عبور" icon="shield">
       {!open ? <div className="spread"><p className="muted">رمز عبور تنظیم شده است.</p><EditButton what="رمز عبور" onOpen={() => { setDone(false); onOpen(); }} /></div> : <form onSubmit={save}>
         <label className="field"><span>رمز فعلی</span>
-          <input type="password" autoComplete="current-password" required maxLength={128} value={f.current} onChange={(e) => setF({ ...f, current: e.target.value })} /></label>
+          <Input type="password" autoComplete="current-password" required maxLength={128} value={f.current} onValueChange={(v) => setF({ ...f, current: v })} /></label>
         <label className="field"><span>رمز جدید</span>
-          <input type="password" autoComplete="new-password" required minLength={12} maxLength={128} value={f.next} onChange={(e) => setF({ ...f, next: e.target.value })} /></label>
+          <Input type="password" autoComplete="new-password" required minLength={12} maxLength={128} value={f.next} onValueChange={(v) => setF({ ...f, next: v })} /></label>
         <label className="field"><span>تکرار رمز جدید</span>
-          <input type="password" autoComplete="new-password" required minLength={12} maxLength={128} value={f.repeat} onChange={(e) => setF({ ...f, repeat: e.target.value })} /></label>
+          <Input type="password" autoComplete="new-password" required minLength={12} maxLength={128} value={f.repeat} onValueChange={(v) => setF({ ...f, repeat: v })} /></label>
         <p className="muted small">حداقل ۱۲ حرف. بعد از تغییر رمز، از همهٔ دستگاه‌های دیگر خارج می‌شوی.</p>
         {mismatch && <div className="note bad" role="alert">رمز جدید و تکرارش یکی نیستند.</div>}
         <AccountError error={act.error} />
@@ -261,9 +261,9 @@ function WorkProfileSection() {
           <label className="check"><input type="checkbox" checked={f.onSite} onChange={(e) => setF({ ...f, onSite: e.target.checked })} />
             <span>برای کار حضوری (مراجعه به محل مشتری) هم آماده‌ام.</span></label>
           {f.onSite && <label className="field"><span>محدودهٔ کار حضوری (شهر و محله‌ها)</span>
-            <input type="text" required maxLength={200} value={f.serviceArea} onChange={(e) => setF({ ...f, serviceArea: e.target.value })} /></label>}
+            <Input type="text" required maxLength={200} value={f.serviceArea} onValueChange={(v) => setF({ ...f, serviceArea: v })} /></label>}
           <label className="field"><span>ساعت‌هایی که معمولاً در دسترسی (اختیاری؛ فقط برای برنامه‌ریزی)</span>
-            <input type="text" maxLength={200} value={f.preferredHours} onChange={(e) => setF({ ...f, preferredHours: e.target.value })} /></label>
+            <Input type="text" maxLength={200} value={f.preferredHours} onValueChange={(v) => setF({ ...f, preferredHours: v })} /></label>
           <AccountError error={act.error} />
           {saved && <div className="note ok" role="status">ذخیره شد.</div>}
           <Button type="submit" variant="filled" disabled={act.busy}>ذخیرهٔ پروفایل کاری</Button>
@@ -323,7 +323,7 @@ function ChangeRequestsSection({ approved }: { approved: boolean }) {
           <select value={subject} onChange={(e) => setSubject(e.target.value)}>
             {Object.entries(CR_SUBJECT).filter(([k]) => approved || k === "name").map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
         {subject === "name" && <label className="field"><span>نام جدید</span>
-          <input type="text" required minLength={3} maxLength={100} value={newName} onChange={(e) => setNewName(e.target.value)} /></label>}
+          <Input type="text" required minLength={3} maxLength={100} value={newName} onValueChange={(v) => setNewName(v)} /></label>}
         <label className="field"><span>توضیح</span>
           <textarea required maxLength={1000} value={note} onChange={(e) => setNote(e.target.value)} /></label>
         <label className="field"><span>فایل</span>

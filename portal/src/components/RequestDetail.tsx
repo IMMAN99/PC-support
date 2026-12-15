@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { Button } from "glisse";
+import { Button, Input } from "glisse";
 import { Link, useNavigate, useParams } from "react-router";
 import { useSession } from "../session";
 import { api, exampleDate, faDate, faDigits, jalaliDateTimeToIso } from "../api";
@@ -116,7 +116,7 @@ export function RequestDetail({ role }: { role: "technician" | "admin" }) {
         <Card title="کار روی درخواست" icon="list">
           {d.type === "remote" && isTech && s !== "new" && <div className="note warn small">قبل از اتصال اجازهٔ مشتری را بگیر. شناسه و کد یک‌بارمصرف را فقط از خود مشتری بگیر و هیچ رمزی از او نخواه.</div>}
           <label className="field"><span>یادداشت برای مشتری (اختیاری؛ در صفحهٔ پیگیری دیده می‌شود)</span>
-            <input type="text" maxLength={500} value={publicNote} onChange={(e) => setPublicNote(e.target.value)} /></label>
+            <Input type="text" maxLength={500} value={publicNote} onValueChange={(v) => setPublicNote(v)} /></label>
           {panel && (() => {
             const P = PANELS[panel], blocked = P.required && !note.trim();
             return (

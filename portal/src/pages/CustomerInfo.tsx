@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { Button } from "glisse";
+import { Button, Input } from "glisse";
 import { useNavigate } from "react-router";
 import { api } from "../api";
 import { useSession } from "../session";
@@ -89,7 +89,7 @@ export function CustomerInfo() {
         <h2><Icon name="user" />مشخصات من</h2>
         <p className="small">شمارهٔ موبایل: <span className="mono">{p.phone}</span></p>
         <label className="field"><span>نام و نام خانوادگی</span>
-          <input type="text" required minLength={2} maxLength={100} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} /></label>
+          <Input type="text" required minLength={2} maxLength={100} value={form.name} onValueChange={(v) => setForm({ ...form, name: v })} /></label>
         <label className="field"><span>روش تماس دلخواه</span>
           <select value={form.contactMethod} onChange={(e) => setForm({ ...form, contactMethod: e.target.value })}>
             {!p.contactMethod && <option value="">—</option>}
@@ -104,7 +104,7 @@ export function CustomerInfo() {
       <form className="card" onSubmit={saveUsername}>
         <h2><Icon name="shield" />ورود به حساب</h2>
         <label className="field"><span>نام کاربری</span>
-          <input type="text" dir="ltr" required minLength={3} maxLength={30} value={username} onChange={(e) => setUsername(e.target.value)} /></label>
+          <Input type="text" dir="ltr" required minLength={3} maxLength={30} value={username} onValueChange={(v) => setUsername(v)} /></label>
         <ErrorNote error={usernameAct.error} />
         {usernameSaved && <div className="note ok" role="status">ذخیره شد.</div>}
         <Button type="submit" variant="filled" disabled={usernameAct.busy}>ذخیرهٔ نام کاربری</Button>
@@ -126,14 +126,14 @@ export function CustomerInfo() {
         <form onSubmit={saveDevice}>
           <div className="grid2">
             <label className="field"><span>نام دستگاه</span>
-              <input type="text" required maxLength={60} placeholder="مثلاً لپ‌تاپ کار" value={dev.label} onChange={(e) => setDev({ ...dev, label: e.target.value })} /></label>
+              <Input type="text" required maxLength={60} placeholder="مثلاً لپ‌تاپ کار" value={dev.label} onValueChange={(v) => setDev({ ...dev, label: v })} /></label>
             <label className="field"><span>سیستم‌عامل</span>
-              <input type="text" list="device-os" maxLength={60} value={dev.os} onChange={(e) => setDev({ ...dev, os: e.target.value })} /></label>
+              <Input type="text" list="device-os" maxLength={60} value={dev.os} onValueChange={(v) => setDev({ ...dev, os: v })} /></label>
             <label className="field"><span>برنامهٔ اتصال</span>
               <select value={dev.tool} onChange={(e) => setDev({ ...dev, tool: e.target.value })}>
                 {Object.entries(REQUEST_TOOL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
             <label className="field"><span>شناسهٔ اتصال</span>
-              <input type="text" dir="ltr" maxLength={40} value={dev.remoteId} onChange={(e) => setDev({ ...dev, remoteId: e.target.value })} /></label>
+              <Input type="text" dir="ltr" maxLength={40} value={dev.remoteId} onValueChange={(v) => setDev({ ...dev, remoteId: v })} /></label>
           </div>
           <datalist id="device-os">{OS_CHOICES.map((o) => <option key={o} value={o} />)}</datalist>
           <ErrorNote error={deviceAct.error} />

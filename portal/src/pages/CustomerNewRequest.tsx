@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { Button } from "glisse";
+import { Button, Input } from "glisse";
 import { Link, useNavigate, useSearchParams } from "react-router";
 import { api } from "../api";
 import { CONTACT, OS_CHOICES, ONSITE_TOPICS, REMOTE_TOPICS, REQUEST_TOOL, REQUEST_TYPE, SLOTS, VISIT } from "../fa";
@@ -59,7 +59,7 @@ export function CustomerNewRequest() {
             <input type="radio" name="type" value={k} checked={f.type === k} onChange={() => setType(k)} />{v}</label>)}
         </fieldset>
         <label className="field"><span>نام و نام خانوادگی</span>
-          <input type="text" required minLength={2} maxLength={100} value={f.name} onChange={(e) => set("name", e.target.value)} /></label>
+          <Input type="text" required minLength={2} maxLength={100} value={f.name} onValueChange={(v) => set("name", v)} /></label>
         <label className="field"><span>موضوع</span>
           <select value={f.category} onChange={(e) => set("category", e.target.value)}>
             {(remote ? REMOTE_TOPICS : ONSITE_TOPICS).map((t) => <option key={t}>{t}</option>)}</select></label>
@@ -69,7 +69,7 @@ export function CustomerNewRequest() {
               <option value="">—</option>{p.devices.map((x) => <option key={x.id} value={x.id}>{x.label}</option>)}</select></label>}
           <div className="grid2">
             <label className="field"><span>سیستم‌عامل</span>
-              <input type="text" list="os-choices" required minLength={2} maxLength={60} value={f.os} onChange={(e) => set("os", e.target.value)} /></label>
+              <Input type="text" list="os-choices" required minLength={2} maxLength={60} value={f.os} onValueChange={(v) => set("os", v)} /></label>
             <label className="field"><span>برنامهٔ اتصال</span>
               <select value={f.tool} onChange={(e) => set("tool", e.target.value)}>
                 {Object.entries(REQUEST_TOOL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
@@ -87,7 +87,7 @@ export function CustomerNewRequest() {
             <textarea maxLength={1000} value={f.description} onChange={(e) => set("description", e.target.value)} /></label>
           <div className="grid2">
             <label className="field"><span>روز پیشنهادی</span>
-              <input type="text" maxLength={40} value={f.preferredDate} onChange={(e) => set("preferredDate", e.target.value)} /></label>
+              <Input type="text" maxLength={40} value={f.preferredDate} onValueChange={(v) => set("preferredDate", v)} /></label>
             <label className="field"><span>ساعت پیشنهادی</span>
               <select value={f.preferredSlot} onChange={(e) => set("preferredSlot", e.target.value)}>
                 {SLOTS.map((s) => <option key={s}>{s}</option>)}</select></label>

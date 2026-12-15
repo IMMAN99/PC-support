@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { Button } from "glisse";
+import { Button, Input } from "glisse";
 import { useNavigate } from "react-router";
 import { api, ApiError, faDigits, latinDigits } from "../api";
 import { homeFor, useSession } from "../session";
@@ -61,7 +61,7 @@ export function CustomerSignIn() {
       {!sentTo ? (
         <form onSubmit={sendCode} className="card">
           <label className="field"><span>شمارهٔ موبایل</span>
-            <input type="tel" dir="ltr" inputMode="tel" autoComplete="tel" placeholder="09xxxxxxxxx" required value={mobile} onChange={(e) => setMobile(e.target.value)} /></label>
+            <Input type="tel" dir="ltr" inputMode="tel" autoComplete="tel" placeholder="09xxxxxxxxx" required value={mobile} onValueChange={(v) => setMobile(v)} /></label>
           {message ? <div className="note bad" role="alert">{message}</div> : <ErrorNote error={error} />}
           <Button type="submit" className="block" variant="filled" disabled={busy}>فرستادن کد</Button>
         </form>

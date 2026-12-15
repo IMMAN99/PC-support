@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from "react";
-import { Button } from "glisse";
+import { Button, Input } from "glisse";
 import { Navigate } from "react-router";
 import { api, faDigits, latinDigits } from "../api";
 import { useApplication } from "../useApplication";
@@ -61,7 +61,7 @@ export function Verify() {
           {c.phoneNumberVerified ? <p className="mono">{faDigits(c.phoneNumber ?? "")}</p> : !sentTo ? (
             <form onSubmit={sendCode}>
               <label className="field"><span>شمارهٔ موبایل</span>
-                <input type="tel" dir="ltr" inputMode="tel" placeholder="09xxxxxxxxx" required value={mobile} onChange={(e) => setMobile(e.target.value)} /></label>
+                <Input type="tel" dir="ltr" inputMode="tel" placeholder="09xxxxxxxxx" required value={mobile} onValueChange={(v) => setMobile(v)} /></label>
               {phoneAct.error instanceof Error && phoneAct.error.message === "bad"
                 ? <div className="note bad" role="alert">شمارهٔ موبایل را درست وارد کن؛ ۱۱ رقم و با ۰۹ شروع شود.</div>
                 : <ErrorNote error={phoneAct.error} />}
@@ -72,7 +72,7 @@ export function Verify() {
               <p className="muted small">کد ۶ رقمی به <span className="mono">{sentTo}</span> فرستاده شد. کد ۵ دقیقه اعتبار دارد.</p>
               <NoCodeHint />
               <label className="field"><span>کد</span>
-                <input type="text" dir="ltr" inputMode="numeric" autoComplete="one-time-code" required value={code} onChange={(e) => setCode(e.target.value)} /></label>
+                <Input type="text" dir="ltr" inputMode="numeric" autoComplete="one-time-code" required value={code} onValueChange={(v) => setCode(v)} /></label>
               <ErrorNote error={phoneAct.error} />
               <div className="row">
                 <Button type="submit" variant="filled" disabled={phoneAct.busy}>تأیید شماره</Button>

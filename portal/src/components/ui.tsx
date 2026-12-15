@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { CR_STATUS, CUSTOMER_STATUS, errorText, LEAVE_STATUS, REQUEST_STATUS, STATUS } from "../fa";
 import { ApiError, exampleDate, faDigits, isoToJalali, jalaliDateTimeToIso, jalaliToIso, latinDigits } from "../api";
-import { Button, Dialog } from "glisse";
+import { Button, Dialog, Input } from "glisse";
 import { applyTheme, readPref, storePref, THEMES, type ThemePref } from "../theme";
 
 export function ErrorNote({ error, texts }: { error: unknown; texts?: Record<string, string> }) {
@@ -77,9 +77,9 @@ export function JalaliDateTime({ what, date, time, onChange, required, hint }: {
   return <>
     <div className="grid2">
       <label className="field"><span>تاریخ {what}{star}</span>
-        <input type="text" dir="ltr" inputMode="numeric" required={required} placeholder={latinDigits(exampleDate())} value={date} onChange={(e) => onChange({ date: e.target.value, time })} /></label>
+        <Input type="text" dir="ltr" inputMode="numeric" required={required} placeholder={latinDigits(exampleDate())} value={date} onValueChange={(v) => onChange({ date: v, time })} /></label>
       <label className="field"><span>ساعت {what}{star}</span>
-        <input type="text" dir="ltr" inputMode="numeric" required={required} placeholder="09:30" value={time} onChange={(e) => onChange({ date, time: e.target.value })} /></label>
+        <Input type="text" dir="ltr" inputMode="numeric" required={required} placeholder="09:30" value={time} onValueChange={(v) => onChange({ date, time: v })} /></label>
     </div>
     <p className={bad ? "why bad-text" : "why"}>{bad ? `تاریخ یا ساعت را درست وارد کن؛ مثل ${exampleDate()} و ۰۹:۳۰.` : hint ?? `تاریخ شمسی و ساعت ۲۴ ساعته، به وقت تهران؛ مثل ${exampleDate()} و ۰۹:۳۰.`}</p>
   </>;

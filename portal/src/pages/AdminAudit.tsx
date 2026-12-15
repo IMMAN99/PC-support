@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Button } from "glisse";
+import { Button, Input } from "glisse";
 import { Link } from "react-router";
 import { api, ApiError, faDate, faDigits } from "../api";
 import { AUDIT_ACTIONS, AUDIT_ACTION_GROUPS, AUDIT_GROUP_LABEL, AUDIT_LABEL, ROLE_NAME, errorText } from "../fa";
@@ -60,7 +60,7 @@ function PersonPicker({ person, onPick }: { person: { id: string; name: string }
           <Button onClick={() => onPick({ id: "", name: "" })}>پاک کردن</Button>
         </div>
       )}
-      <input id="audit-person" type="search" placeholder="نام، نام کاربری، ایمیل یا شناسه" value={text} onChange={(e) => setText(e.target.value)} />
+      <Input id="audit-person" type="search" placeholder="نام، نام کاربری، ایمیل یا شناسه" value={text} onValueChange={(v) => setText(v)} />
       <div className="muted small" aria-live="polite">
         {text !== "" && "error" in check && <p>{errorText(check.error === "EMPTY" ? "TOO_SHORT" : check.error)}</p>}
         {found && found.length === 0 && <p>چیزی پیدا نشد</p>}

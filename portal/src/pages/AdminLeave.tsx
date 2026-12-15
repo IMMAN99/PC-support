@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { Button } from "glisse";
+import { Button, Input } from "glisse";
 import { api, faDate, faDigits, faTime, leaveEndMs } from "../api";
 import { LEAVE_STATUS } from "../fa";
 import { EmptyState, ErrorNote, useAction, StatusBadge } from "../components/ui";
@@ -52,7 +52,7 @@ export function AdminLeave() {
                     <div>
                       <Button variant="filled" disabled={act.busy} onClick={() => void post(r.id, "end/approve", {})}>تأیید پایان</Button>
                       <label className="field"><span>دلیل رد</span>
-                        <input type="text" maxLength={1000} value={reasons[r.id] ?? ""} onChange={(e) => setReasons({ ...reasons, [r.id]: e.target.value })} /></label>
+                        <Input type="text" maxLength={1000} value={reasons[r.id] ?? ""} onValueChange={(v) => setReasons({ ...reasons, [r.id]: v })} /></label>
                       <Button destructive disabled={act.busy || reason.length < 3} onClick={() => void post(r.id, "end/reject", { reason })}>رد</Button>
                     </div>
                   )}
@@ -60,7 +60,7 @@ export function AdminLeave() {
                     <div>
                       {!over && <Button variant="filled" disabled={act.busy} onClick={() => void post(r.id, "approve", {})}>تأیید</Button>}
                       <label className="field"><span>دلیل رد</span>
-                        <input type="text" maxLength={1000} value={reasons[r.id] ?? ""} onChange={(e) => setReasons({ ...reasons, [r.id]: e.target.value })} /></label>
+                        <Input type="text" maxLength={1000} value={reasons[r.id] ?? ""} onValueChange={(v) => setReasons({ ...reasons, [r.id]: v })} /></label>
                       <Button destructive disabled={act.busy || reason.length < 3} onClick={() => void post(r.id, "reject", { reason })}>رد</Button>
                     </div>
                   )}

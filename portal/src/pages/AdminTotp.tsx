@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ClipboardEvent, type FormEvent, type KeyboardEvent } from "react";
-import { Button } from "glisse";
+import { Button, Input } from "glisse";
 import { useNavigate } from "react-router";
 import { createPortal } from "react-dom";
 import QRCode from "qrcode";
@@ -92,7 +92,7 @@ export function AdminTotp() {
         {!setup ? (
           <form onSubmit={start} className="card">
             <label className="field"><span>برای شروع، رمز عبورت را دوباره وارد کن</span>
-              <input type="password" dir="ltr" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} /></label>
+              <Input type="password" dir="ltr" autoComplete="current-password" required value={password} onValueChange={(v) => setPassword(v)} /></label>
             <ErrorNote error={act.error} />
             <Button type="submit" className="block" variant="filled" disabled={act.busy}>ادامه</Button>
           </form>

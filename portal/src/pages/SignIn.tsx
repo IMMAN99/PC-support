@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from "react";
-import { Button } from "glisse";
+import { Button, Input } from "glisse";
 import { Link, useNavigate } from "react-router";
 import { api, latinDigits } from "../api";
 import { homeFor, useSession } from "../session";
@@ -56,9 +56,9 @@ export function SignIn({ tab = "staff" }: { tab?: "customer" | "staff" }) {
       {!needCode ? (
         <form onSubmit={onPassword} className="card">
           <label className="field"><span>ایمیل یا نام کاربری</span>
-            <input type="text" dir="ltr" autoComplete="username" required value={login} onChange={(e) => setLogin(e.target.value)} /></label>
+            <Input type="text" dir="ltr" autoComplete="username" required value={login} onValueChange={(v) => setLogin(v)} /></label>
           <label className="field"><span>رمز عبور</span>
-            <input type="password" dir="ltr" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} /></label>
+            <Input type="password" dir="ltr" autoComplete="current-password" required value={password} onValueChange={(v) => setPassword(v)} /></label>
           <ErrorNote error={error} />
           <Button type="submit" className="block" variant="filled" disabled={busy}>{busy ? "در حال ورود…" : "ورود"}</Button>
           <p className="small row between">
@@ -70,8 +70,8 @@ export function SignIn({ tab = "staff" }: { tab?: "customer" | "staff" }) {
         <form onSubmit={onCode} className="card">
           <p className="lead">{backup ? "یکی از کدهای پشتیبان را وارد کن." : "کد ۶ رقمی برنامهٔ احراز دومرحله‌ای (Authenticator) را وارد کن."}</p>
           <label className="field"><span>{backup ? "کد پشتیبان" : "کد ۶ رقمی"}</span>
-            <input type="text" inputMode={backup ? "text" : "numeric"} dir="ltr" autoComplete="one-time-code" required autoFocus
-              value={code} onChange={(e) => setCode(e.target.value)} /></label>
+            <Input type="text" inputMode={backup ? "text" : "numeric"} dir="ltr" autoComplete="one-time-code" required autoFocus
+              value={code} onValueChange={(v) => setCode(v)} /></label>
           <ErrorNote error={error} />
           <Button type="submit" className="block" variant="filled" disabled={busy}>تأیید</Button>
           <p className="small"><Button onClick={() => { setBackup(!backup); setCode(""); }}>

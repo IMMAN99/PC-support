@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
-import { Button } from "glisse";
+import { Button, Input } from "glisse";
 import { Link, Navigate } from "react-router";
 import { api, faDate, faDigits, latinDigits } from "../api";
 import { DOCS, itemLabel, SKILLS, STATUS, TOOLS } from "../fa";
@@ -128,18 +128,18 @@ function ProfileStep({ data, reload }: { data: Overview; reload: () => Promise<v
             <label key={k} className="chip"><input type="checkbox" checked={f.tools.includes(k)} onChange={() => toggle("tools", k)} />{v}</label>)}</div>
           <div className="grid2 mt-14">
             <label className="field"><span>چند سال سابقهٔ کار داری؟<Req /></span>
-              <input type="text" inputMode="numeric" maxLength={2} required value={faDigits(f.yearsExperience)} onChange={(e) => setF({ ...f, yearsExperience: latinDigits(e.target.value).replace(/\D/g, "") })} /></label>
+              <Input type="text" inputMode="numeric" maxLength={2} required value={faDigits(f.yearsExperience)} onValueChange={(v) => setF({ ...f, yearsExperience: latinDigits(v).replace(/\D/g, "") })} /></label>
             <label className="field"><span>زبان‌ها (اختیاری، با ویرگول جدا کن)</span>
-              <input type="text" value={f.languages} onChange={(e) => setF({ ...f, languages: e.target.value })} /></label>
+              <Input type="text" value={f.languages} onValueChange={(v) => setF({ ...f, languages: v })} /></label>
           </div>
           <label className="check"><input type="checkbox" checked={f.onSite} onChange={(e) => setF({ ...f, onSite: e.target.checked })} />
             <span>برای کار حضوری (مراجعه به محل مشتری) هم آماده‌ام. برای این کار گواهی عدم سوءپیشینه، مدرک محل سکونت و قرارداد امضاشده لازم است.</span></label>
           {f.onSite && <label className="field"><span>محدودهٔ کار حضوری (شهر و محله‌ها)<Req /></span>
-            <input type="text" required value={f.serviceArea} onChange={(e) => setF({ ...f, serviceArea: e.target.value })} /></label>}
+            <Input type="text" required value={f.serviceArea} onValueChange={(v) => setF({ ...f, serviceArea: v })} /></label>}
           <label className="field"><span>سابقهٔ کار (اختیاری)</span>
             <textarea value={f.workHistory} onChange={(e) => setF({ ...f, workHistory: e.target.value })} /></label>
           <label className="field"><span>ساعت‌هایی که معمولاً در دسترسی (اختیاری؛ فقط برای برنامه‌ریزی)</span>
-            <input type="text" value={f.preferredHours} onChange={(e) => setF({ ...f, preferredHours: e.target.value })} /></label>
+            <Input type="text" value={f.preferredHours} onValueChange={(v) => setF({ ...f, preferredHours: v })} /></label>
           <label className="field"><span>توضیح کوتاه دربارهٔ خودت (اختیاری؛ فقط مدیر می‌بیند)</span>
             <textarea value={f.bio} onChange={(e) => setF({ ...f, bio: e.target.value })} /></label>
           <ErrorNote error={act.error} />

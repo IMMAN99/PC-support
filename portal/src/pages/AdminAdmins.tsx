@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
-import { Button } from "glisse";
+import { Button, Input } from "glisse";
 import { api, faDate } from "../api";
 import { usePermissions, useSession } from "../session";
 import { ErrorNote, Icon, useAction, useConfirm } from "../components/ui";
@@ -43,7 +43,7 @@ function RolesCard({ meId }: { meId?: string }) {
           <input type="checkbox" checked={roles.includes(id)} onChange={() => toggle(id)} />{label}</label>)}
       </fieldset>
       <label className="field"><span>دلیل</span>
-        <input type="text" required value={reason} onChange={(e) => setReason(e.target.value)} /></label>
+        <Input type="text" required value={reason} onValueChange={(v) => setReason(v)} /></label>
       <Button type="submit" variant="filled" disabled={act.busy || !who}>ذخیره</Button>
     </form>
   );
@@ -82,11 +82,11 @@ export function AdminAdmins() {
         <h2><Icon name="user" />افزودن مدیر</h2>
         <p className="muted small">مدیر جدید با این رمز وارد می‌شود و باید اول ورود دومرحله‌ای را فعال کند. رمز را از راه امن به او بده.</p>
         <div className="grid2">
-          <label className="field"><span>نام</span><input type="text" required value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} /></label>
-          <label className="field"><span>ایمیل</span><input type="email" dir="ltr" required value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} /></label>
+          <label className="field"><span>نام</span><Input type="text" required value={f.name} onValueChange={(v) => setF({ ...f, name: v })} /></label>
+          <label className="field"><span>ایمیل</span><Input type="email" dir="ltr" required value={f.email} onValueChange={(v) => setF({ ...f, email: v })} /></label>
         </div>
         <label className="field"><span>رمز اولیه (حداقل ۱۲ حرف)</span>
-          <input type="password" dir="ltr" autoComplete="new-password" required minLength={12} value={f.password} onChange={(e) => setF({ ...f, password: e.target.value })} /></label>
+          <Input type="password" dir="ltr" autoComplete="new-password" required minLength={12} value={f.password} onValueChange={(v) => setF({ ...f, password: v })} /></label>
         <Button type="submit" variant="filled" disabled={act.busy}>افزودن</Button>
       </form>
       {can("staff.grant_role") && <RolesCard meId={me?.id} />}
