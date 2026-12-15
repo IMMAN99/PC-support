@@ -156,7 +156,7 @@ export const STAFF_ROLE: Record<string, string> = {
   recruiter_training: "جذب و آموزش", finance_manager: "مدیر مالی", billing: "حسابداری و پرداخت", product_tech: "محصول و فنی",
   growth: "رشد و بازاریابی", city_lead: "مسئول دفتر شهر",
 };
-/** One line per staff role for «نقش‌های من»: what the role does. Wording approved by the owner, 2026-12-12. */
+/** One line per staff role for «نقش‌های من»: what the role does. Approved by the owner 2026-12-12; growth and city_lead lines are draft (2026-12-16). */
 export const STAFF_ROLE_JOB: Record<string, string> = {
   md: "همهٔ بخش‌ها، نقش‌ها و تنظیمات.",
   head_of_ops: "عملیات روزانه: درخواست‌ها، واگذاری و مرخصی‌ها.",
@@ -167,8 +167,8 @@ export const STAFF_ROLE_JOB: Record<string, string> = {
   product_tech: "پلتفرم و گزارش‌هایش را اداره می‌کند.",
   finance_manager: "بخش‌های این نقش در حال آماده‌سازی است.",
   billing: "بخش‌های این نقش در حال آماده‌سازی است.",
-  growth: "بخش‌های این نقش در حال آماده‌سازی است.",
-  city_lead: "بخش‌های این نقش در حال آماده‌سازی است.",
+  growth: "آمار درخواست‌ها را می‌خواند.",
+  city_lead: "ویزیت‌های حضوری شهر را اداره می‌کند.",
 };
 /** Policy refusals by rule (POLICY_DENIED:<rule>); other rules get the general 403 text. Approved 2026-12-10. */
 const POLICY_DENIED: Record<string, string> = {

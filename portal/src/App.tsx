@@ -16,6 +16,7 @@ import { AdminWork } from "./pages/AdminWork";
 import { AdminTotp } from "./pages/AdminTotp";
 import { AdminApplications } from "./pages/AdminApplications";
 import { AdminHome } from "./pages/AdminHome";
+import { AdminStats } from "./pages/AdminStats";
 import { useAdminCounts } from "./adminCounts";
 import { AdminReview } from "./pages/AdminReview";
 import { AdminChangeRequest, AdminChangeRequests } from "./pages/AdminChangeRequests";
@@ -52,16 +53,17 @@ function Guest({ children }: { children: ReactNode }) {
 export const ADMIN_LINKS: [string, string, boolean?][] = [
   ["/admin", "نمای کلی", true], ["/admin/requests", "درخواست‌های مشتری"], ["/admin/work", "کار فنی"], ["/admin/applications", "درخواست‌های همکاری"], ["/admin/admins", "مدیرها"],
   ["/admin/audit", "گزارش فعالیت"], ...(import.meta.env.DEV ? [["/admin/outbox", "پیام‌های آزمایشی"] as [string, string]] : []), // C-23: development builds only
-  ["/admin/change-requests", "درخواست‌های اصلاح"], ["/admin/leave", "مرخصی‌ها"], ["/admin/account", "اطلاعات من"],
+  ["/admin/change-requests", "درخواست‌های اصلاح"], ["/admin/leave", "مرخصی‌ها"], ["/admin/stats", "آمار درخواست‌ها"], ["/admin/account", "اطلاعات من"],
 ];
 /** The policy action each admin link needs (policy engine); links not listed always show. */
 const LINK_ACTION: Record<string, string> = {
   "/admin/requests": "requests.view_all", "/admin/applications": "applications.view", "/admin/admins": "staff.manage_admins", "/admin/audit": "audit.read",
   "/admin/outbox": "outbox.read", "/admin/change-requests": "change_requests.view", "/admin/leave": "leave.view",
+  "/admin/stats": "stats.view",
 };
 /** Phone menu groups for admins (DES-33): paths from ADMIN_LINKS, grouped as work / people / system. */
 const ADMIN_GROUPS: [string, string[]][] = [
-  ["کار", ["/admin", "/admin/requests", "/admin/work", "/admin/applications", "/admin/change-requests", "/admin/leave"]],
+  ["کار", ["/admin", "/admin/requests", "/admin/work", "/admin/applications", "/admin/change-requests", "/admin/leave", "/admin/stats"]],
   ["افراد", ["/admin/admins", "/admin/account"]],
   ["سیستم", import.meta.env.DEV ? ["/admin/audit", "/admin/outbox"] : ["/admin/audit"]],
 ];
@@ -78,7 +80,7 @@ const ROUTE_TITLES: [string, string][] = [
   ["/technician/leave", "مرخصی"], ["/technician/account", "اطلاعات من"], ["/admin/totp", "ورود دومرحله‌ای"], ["/admin/start", "در حال بارگذاری"], ["/admin", "نمای کلی"], ["/admin/applications", "درخواست‌های همکاری"],
   ["/admin/applications/:id", "بررسی درخواست همکاری"], ["/admin/admins", "مدیرها"], ["/admin/audit", "گزارش فعالیت"], ["/admin/outbox", "پیام‌های آزمایشی"],
   ["/admin/requests", "درخواست‌های مشتری"], ["/admin/requests/:id", "درخواست مشتری"], ["/admin/work", "کار فنی"], ["/admin/change-requests", "درخواست‌های اصلاح"],
-  ["/admin/change-requests/:id", "بررسی درخواست اصلاح"], ["/admin/leave", "مرخصی‌ها"], ["/admin/account", "اطلاعات من"], ["/customer/signin", "ورود مشتری"],
+  ["/admin/change-requests/:id", "بررسی درخواست اصلاح"], ["/admin/leave", "مرخصی‌ها"], ["/admin/stats", "آمار درخواست‌ها"], ["/admin/account", "اطلاعات من"], ["/customer/signin", "ورود مشتری"],
   ["/customer", "درخواست‌ها"], ["/customer/new", "درخواست جدید"], ["/customer/requests/:code", "پیگیری درخواست"], ["/customer/info", "اطلاعات من"],
 ];
 export const SITE_NAME = "پشتیبان پی‌سی";
@@ -245,6 +247,7 @@ export function App() {
         <Route path="/admin/change-requests" element={<Require role="admin"><AdminChangeRequests /></Require>} />
         <Route path="/admin/change-requests/:id" element={<Require role="admin"><AdminChangeRequest /></Require>} />
         <Route path="/admin/leave" element={<Require role="admin"><AdminLeave /></Require>} />
+        <Route path="/admin/stats" element={<Require role="admin"><AdminStats /></Require>} />
         <Route path="/admin/account" element={<Require role="admin"><Account /></Require>} />
         <Route path="/customer/signin" element={<SignIn tab="customer" />} />
         <Route path="/customer" element={<Require role="customer"><CustomerHome /></Require>} />
