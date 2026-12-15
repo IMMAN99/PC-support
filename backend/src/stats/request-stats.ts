@@ -21,7 +21,10 @@ export function bucketOf(d: Date, unit: Unit): string {
 export function periodRange(period: Period, now: Date): { from: Date; unit: Unit } {
   const w = wall(now);
   const back = (ms: number) => new Date(now.getTime() - ms);
-  const monthsBack = (n: number) => { const t = new Date(now); t.setUTCMonth(t.getUTCMonth() - n); return t; };
+  const monthsBack = (n: number) => { // same Tehran day n months back, clamped to that month's last day (31 Dec − 6 m = 30 Jun)
+    const y = w.getUTCFullYear(), m = w.getUTCMonth() - n, last = new Date(Date.UTC(y, m + 1, 0)).getUTCDate();
+    return new Date(Date.UTC(y, m, Math.min(w.getUTCDate(), last), w.getUTCHours(), w.getUTCMinutes(), w.getUTCSeconds()) - OFF);
+  };
   switch (period) {
     case "1d": return { from: new Date(midnight(w) - OFF), unit: "hour" };
     case "1w": return { from: new Date(midnight(w) - sinceSaturday(w) * DAY - OFF), unit: "day" };

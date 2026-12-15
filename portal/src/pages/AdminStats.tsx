@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type KeyboardEvent } from "react";
 import { api } from "../api";
 import { ErrorNote } from "../components/ui";
 
@@ -29,12 +29,24 @@ export function AdminStats() {
     api<Stats>(`/api/admin/stats?period=${period}`).then((r) => { if (live) setS(r); }).catch((e) => { if (live) setError(e); });
     return () => { live = false; };
   }, [period]);
+  /** Tabs keyboard pattern: arrows move along the row (in RTL the left arrow goes to the next tab), Home/End jump to the ends. */
+  const onTabKey = (e: KeyboardEvent<HTMLButtonElement>) => {
+    const rtl = e.currentTarget.closest("[dir]")?.getAttribute("dir") !== "ltr";
+    const i = PERIODS.findIndex(([v]) => v === period);
+    const step = { ArrowLeft: rtl ? 1 : -1, ArrowRight: rtl ? -1 : 1 }[e.key];
+    const to = e.key === "Home" ? 0 : e.key === "End" ? PERIODS.length - 1 : step !== undefined ? (i + step + PERIODS.length) % PERIODS.length : -1;
+    if (to < 0) return;
+    e.preventDefault();
+    setPeriod(PERIODS[to][0]);
+    e.currentTarget.parentElement?.querySelectorAll<HTMLButtonElement>("[role=tab]")[to]?.focus();
+  };
   const max = Math.max(1, ...(s?.series ?? []).map((b) => b.count));
   return (
     <main className="wide">
       <h1>آمار درخواست‌ها</h1>
       <div className="seg" role="tablist" aria-label="بازهٔ زمانی">
-        {PERIODS.map(([v, l]) => <button key={v} type="button" role="tab" aria-selected={period === v} onClick={() => setPeriod(v)}>{l}</button>)}
+        {PERIODS.map(([v, l]) => <button key={v} type="button" role="tab" aria-selected={period === v} tabIndex={period === v ? 0 : -1}
+          onClick={() => setPeriod(v)} onKeyDown={onTabKey}>{l}</button>)}
       </div>
       <ErrorNote error={error} />
       {s && (s.total === 0 ? <p className="muted">در این بازه درخواستی ثبت نشده.</p> : <>

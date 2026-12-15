@@ -33,6 +33,11 @@ describe("request statistics: periods and buckets", () => {
     assert.equal(b[b.length - 1], "2026-12-15");
     assert.equal(new Set(b).size, b.length);
   });
+  it("6m on the 31st does not overflow into the next month", () => {
+    // 2026-12-31 Tehran − 6 months = 2026-06-30 (June has 30 days), not 2026-07-01
+    assert.equal(bucketOf(periodRange("6m", tehran("2026-12-31T10:00:00")).from, "day"), "2026-06-30");
+    assert.equal(bucketOf(periodRange("12m", tehran("2026-12-31T10:00:00")).from, "day"), "2025-12-31");
+  });
   it("12m buckets are month starts", () => {
     const now = tehran("2026-12-15T10:00:00");
     const r = periodRange("12m", now);

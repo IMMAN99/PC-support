@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { api, faDate, faDigits, jalaliDateTimeToIso } from "../api";
 import { SAMPLE_LABEL } from "../fa";
 import { ErrorNote, JalaliDateTime, LongText, StatusBadge, useAction } from "../components/ui";
@@ -8,7 +8,7 @@ interface Row {
   preferredDate: string | null; preferredSlot: string | null; visitChoice: string | null; appointmentAt: string | null; appointmentNote: string | null;
   isSample: boolean; assignee: { id: string; name: string } | null;
 }
-interface Tech { id: string; name: string; isSenior: boolean; busy: boolean; serviceArea: string | null }
+interface Tech { id: string; name: string; isSenior: boolean; busy: boolean; scheduled: number; serviceArea: string | null }
 type Panel = { id: string; kind: "assign" | "swap" | "schedule" } | null;
 const UNASSIGNED = ["new", "escalated"];
 const CLOSED = ["resolved", "cancelled"];
@@ -23,6 +23,9 @@ export function AdminOnsite() {
   const [when, setWhen] = useState({ date: "", time: "" });
   const [note, setNote] = useState("");
   const act = useAction();
+  const panelRef = useRef<HTMLDivElement>(null);
+  // the form opens inline: move focus into it so keyboard and screen-reader users land on it
+  useEffect(() => { if (panel) panelRef.current?.querySelector<HTMLElement>("select, input")?.focus(); }, [panel]);
   const load = useCallback(() => {
     api<Row[]>("/api/admin/onsite").then(setRows).catch(setLoadError);
     api<Tech[]>("/api/admin/onsite/technicians").then(setTechs).catch(setLoadError); // an empty picker with no reason would leave the city lead stuck
@@ -41,28 +44,28 @@ export function AdminOnsite() {
   const item = (r: Row) => {
     const closed = CLOSED.includes(r.status);
     return <li key={r.id} className="card onsite-row">
-      <p><span className="mono">{r.code}</span> <StatusBadge domain="request" status={r.status} />{r.isSample && <span className="badge"> {SAMPLE_LABEL}</span>}</p>
+      <p><span className="mono" id={`oc-${r.id}`}>{r.code}</span> <StatusBadge domain="request" status={r.status} />{r.isSample && <span className="badge"> {SAMPLE_LABEL}</span>}</p>
       <p><strong>{r.category}</strong></p>
       <LongText text={r.description} limit={200} />
       <p className="muted small">
         <span className="user-text">{r.customerName ? faDigits(r.customerName) : "—"}</span> · {r.visitChoice === "visit" ? <span className="user-text">{r.address ?? "—"}</span> : <span className="badge">مراجعه به دفتر</span>}
-        {r.preferredDate && <> · زمان دلخواه: {faDigits(r.preferredDate)} {r.preferredSlot ?? ""}</>}
+        {r.preferredDate && <> · زمان دلخواه: <span className="user-text">{faDigits(r.preferredDate)}</span> {r.preferredSlot ?? ""}</>}
       </p>
-      <p>وقت ویزیت: {r.appointmentAt ? faDate(r.appointmentAt) : "هنوز تعیین نشده"}{r.appointmentNote && ` · ${r.appointmentNote}`} · کارشناس: {r.assignee?.name ?? "—"}</p>
+      <p>وقت ویزیت: {r.appointmentAt ? faDate(r.appointmentAt) : "هنوز تعیین نشده"}{r.appointmentNote && <> · <span className="user-text">{faDigits(r.appointmentNote)}</span></>} · کارشناس: {r.assignee?.name ?? "—"}</p>
       {!closed && <div className="row-actions">
-        {!r.assignee && <button type="button" className="btn-ghost" onClick={() => open(r.id, "assign")}>سپردن به کارشناس</button>}
-        {r.assignee && <button type="button" className="btn-ghost" onClick={() => open(r.id, "schedule")}>{r.appointmentAt ? "تغییر وقت" : "تعیین وقت"}</button>}
-        {r.assignee && r.status === "appointment_scheduled" && <button type="button" className="btn-ghost" onClick={() => open(r.id, "swap")}>تعویض کارشناس</button>}
-        {r.assignee && r.status !== "appointment_scheduled" && <button type="button" className="btn-ghost" onClick={() => void unassign(r.id)}>برداشتن کارشناس</button>}
+        {!r.assignee && <button type="button" className="btn-ghost" aria-describedby={`oc-${r.id}`} onClick={() => open(r.id, "assign")}>سپردن به کارشناس</button>}
+        {r.assignee && <button type="button" className="btn-ghost" aria-describedby={`oc-${r.id}`} onClick={() => open(r.id, "schedule")}>{r.appointmentAt ? "تغییر وقت" : "تعیین وقت"}</button>}
+        {r.assignee && r.status === "appointment_scheduled" && <button type="button" className="btn-ghost" aria-describedby={`oc-${r.id}`} onClick={() => open(r.id, "swap")}>تعویض کارشناس</button>}
+        {r.assignee && r.status !== "appointment_scheduled" && <button type="button" className="btn-ghost" aria-describedby={`oc-${r.id}`} onClick={() => void unassign(r.id)}>برداشتن کارشناس</button>}
       </div>}
-      {panel?.id === r.id && <div className="onsite-panel">
+      {panel?.id === r.id && <div className="onsite-panel" ref={panelRef}>
         {panel.kind === "schedule"
           ? <><JalaliDateTime what="ویزیت" required date={when.date} time={when.time} onChange={setWhen} />
               <label className="field"><span>یادداشت</span><input value={note} onChange={(e) => setNote(e.target.value)} maxLength={1000} /></label></>
           : <label className="field"><span>کارشناس</span>
               <select value={tech} onChange={(e) => setTech(e.target.value)}>
                 <option value="">انتخاب کن</option>
-                {techs.filter((t) => t.id !== r.assignee?.id).map((t) => <option key={t.id} value={t.id}>{faDigits(t.name)}{t.serviceArea ? ` · ${t.serviceArea}` : ""}{t.busy ? " · مشغول" : ""}</option>)}
+                {techs.filter((t) => t.id !== r.assignee?.id).map((t) => <option key={t.id} value={t.id}>{faDigits(t.name)}{t.serviceArea ? ` · ${t.serviceArea}` : ""}{t.busy ? " · مشغول" : ""}{t.scheduled ? ` · ${faDigits(t.scheduled)} ویزیت` : ""}</option>)}
               </select></label>}
         <ErrorNote error={act.error} />
         <button type="button" className="btn-primary" disabled={act.busy || (panel.kind === "schedule" ? !iso : !tech)} onClick={() => void submit()}>ثبت</button>

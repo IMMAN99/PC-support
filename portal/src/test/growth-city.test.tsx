@@ -75,13 +75,13 @@ describe("growth: statistics page", () => {
 const LEAD = { roles: ["city_lead"], actions: ["onsite.view", "onsite.assign", "onsite.schedule"] };
 const ROWS = [
   { id: "r1", code: "PC-1", status: "new", category: "ارتقای رم", description: "لپ‌تاپ کند است", customerName: "علی", address: "تهران، ونک",
-    preferredDate: "۱۴۰۵/۱۰/۰۱", preferredSlot: "صبح", visitChoice: "visit", appointmentAt: null, appointmentKind: null, appointmentNote: null,
+    preferredDate: "1405/10/01", preferredSlot: "صبح", visitChoice: "visit", appointmentAt: null, appointmentKind: null, appointmentNote: null,
     isSample: false, assignee: null, createdAt: "2026-12-14T08:00:00Z" },
   { id: "r2", code: "PC-2", status: "appointment_scheduled", category: "ارتقای SSD", description: "هارد عوض شود", customerName: "سارا", address: null,
-    preferredDate: null, preferredSlot: null, visitChoice: "office", appointmentAt: "2026-12-20T07:00:00Z", appointmentKind: "office", appointmentNote: null,
+    preferredDate: null, preferredSlot: null, visitChoice: "office", appointmentAt: "2026-12-20T07:00:00Z", appointmentKind: "office", appointmentNote: "ساعت 10 در دفتر",
     isSample: true, assignee: { id: "t1", name: "رضا" }, createdAt: "2026-12-13T08:00:00Z" },
 ];
-const TECHS = [{ id: "t1", name: "رضا", isSenior: false, busy: false, serviceArea: "شمال" }, { id: "t2", name: "مینا", isSenior: true, busy: false, serviceArea: "غرب" }];
+const TECHS = [{ id: "t1", name: "رضا", isSenior: false, busy: false, scheduled: 0, serviceArea: "شمال" }, { id: "t2", name: "مینا", isSenior: true, busy: false, scheduled: 2, serviceArea: "غرب" }];
 const onsiteRoutes = (write: (method: string, body: unknown) => [number, unknown] = () => [200, { id: "x", status: "assigned" }]) => ({
   "/api/admin/onsite/technicians": () => [200, TECHS] as [number, unknown],
   "/api/admin/onsite/": write,
@@ -148,5 +148,40 @@ describe("city lead: in-person visits page", () => {
     show("/admin/onsite");
     await screen.findByText("PC-1");
     expect(await screen.findByRole("alert")).toBeTruthy();
+  });
+  it("row buttons name their request, the panel takes focus, the picker shows each diary", async () => {
+    serve(LEAD, onsiteRoutes());
+    show("/admin/onsite");
+    const assign = await screen.findByRole("button", { name: "سپردن به کارشناس" });
+    expect(assign).toHaveAccessibleDescription(/PC-1/);
+    fireEvent.click(assign);
+    const picker = await screen.findByLabelText("کارشناس");
+    await waitFor(() => expect(document.activeElement).toBe(picker));
+    expect(within(picker).getByRole("option", { name: /مینا/ }).textContent).toContain("۲ ویزیت");
+  });
+  it("customer and staff free text is isolated and shows Persian digits", async () => {
+    serve(LEAD, onsiteRoutes());
+    show("/admin/onsite");
+    const date = await screen.findByText(/۱۴۰۵\/۱۰\/۰۱/);
+    expect(date.closest(".user-text")).toBeTruthy();
+    const note = screen.getByText("ساعت ۱۰ در دفتر");
+    expect(note.closest(".user-text")).toBeTruthy();
+  });
+});
+
+describe("statistics tabs: keyboard", () => {
+  it("arrow keys move between periods (RTL: left is next) and only the selected tab is in the tab order", async () => {
+    serve(GROWTH, { "/api/admin/stats": () => [200, STATS] });
+    show("/admin/stats");
+    const first = await screen.findByRole("tab", { name: "۳۰ روز" });
+    expect(screen.getAllByRole("tab").filter((t) => t.tabIndex === 0)).toEqual([first]);
+    fireEvent.keyDown(first, { key: "ArrowLeft" });
+    const next = screen.getByRole("tab", { name: "۹۰ روز" });
+    await waitFor(() => expect(next).toHaveAttribute("aria-selected", "true"));
+    expect(document.activeElement).toBe(next);
+    fireEvent.keyDown(next, { key: "ArrowRight" });
+    await waitFor(() => expect(first).toHaveAttribute("aria-selected", "true"));
+    fireEvent.keyDown(first, { key: "End" });
+    await waitFor(() => expect(screen.getByRole("tab", { name: "۱۲ ماه" })).toHaveAttribute("aria-selected", "true"));
   });
 });

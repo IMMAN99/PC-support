@@ -41,8 +41,10 @@ export class OnsiteController {
       where: { AND: [{ OR: [{ banned: false }, { banned: null }] },
         { OR: [{ id: { in: onsite.map((o) => o.userId) }, role: "technician" }, { role: "admin", twoFactorEnabled: true }] }] } });
     const busy = await prisma.serviceRequest.findMany({ where: { status: { in: ["assigned", "in_progress", "waiting_customer"] } }, select: { assigneeId: true } });
+    // "busy" is the one active job; upcoming visits are counted apart so the city lead sees a full diary too
+    const visits = await prisma.serviceRequest.findMany({ where: { status: "appointment_scheduled", appointmentAt: { gte: new Date() } }, select: { assigneeId: true } });
     return users.map(({ role, ...u }) => ({ ...u, isSenior: role === "admin" ? true : u.isSenior, busy: busy.some((b) => b.assigneeId === u.id),
-      serviceArea: onsite.find((o) => o.userId === u.id)?.serviceArea ?? null }));
+      scheduled: visits.filter((v) => v.assigneeId === u.id).length, serviceArea: onsite.find((o) => o.userId === u.id)?.serviceArea ?? null }));
   }
 
   @Post(":id/assign")

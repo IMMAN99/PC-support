@@ -93,6 +93,27 @@ describe("in-person visits endpoints", () => {
     }
   });
 
+  it("a city lead who is also a dispatcher still gets 404 for remote ids, and keeps the dispatcher pages", async () => {
+    const id = (await prisma.user.findUniqueOrThrow({ where: { email: "on-lead@example.test" } })).id;
+    await prisma.staffRoleGrant.create({ data: { userId: id, role: "dispatcher", grantedBy: "test", reason: "test" } });
+    try {
+      const remote = await req({ type: "remote" });
+      const res = await lead.post(`/api/admin/onsite/${remote.id}/assign`).set("Origin", ORIGIN).send({ technicianId: tech });
+      assert.deepEqual([res.status, res.body.message], [404, "REQUEST_NOT_FOUND"]);
+      assert.equal((await lead.get("/api/admin/requests")).status, 200);
+    } finally {
+      await prisma.staffRoleGrant.deleteMany({ where: { userId: id, role: "dispatcher" } });
+    }
+  });
+
+  it("technicians list counts each one's upcoming scheduled visits", async () => {
+    await resetRequests();
+    await req({ status: "appointment_scheduled", assigneeId: tech, appointmentKind: "onsite", appointmentAt: new Date(Date.now() + DAY) });
+    await req({ status: "appointment_scheduled", assigneeId: tech, appointmentKind: "onsite", appointmentAt: new Date(Date.now() + 2 * DAY) });
+    const t = (await lead.get("/api/admin/onsite/technicians")).body.find((x: { id: string }) => x.id === tech);
+    assert.equal(t.scheduled, 2);
+  });
+
   it("dispatcher is refused", async () => {
     const res = await dispatcher.get("/api/admin/onsite");
     assert.equal(res.status, 403);
