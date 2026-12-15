@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { Button } from "glisse";
+import { Button, Sidebar, SidebarContent, SidebarGroup, SidebarGroupContent, SidebarGroupLabel, SidebarHeader, SidebarMenu, SidebarMenuButton, SidebarMenuItem, SidebarProvider } from "glisse";
 import { Link, matchPath, Navigate, NavLink, Route, Routes, useLocation, useNavigate } from "react-router";
 import { homeFor, usePermissions, useSession } from "./session";
 import { landingFor } from "./roleHome";
@@ -182,15 +182,39 @@ export function TopBar() {
       </nav>}
     </header>
     {hasSide(me) && menu && <aside className="pv-side">
-      <Link to={home} className="brand">
-        <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-          <rect x="3" y="4" width="18" height="12" rx="2" /><path d="M8 20h8M12 16v4" /><path d="M7 10h2l1.5-2.5L13 12l1.5-2H17" />
-        </svg>
-        پشتیبان پی‌سی
-      </Link>
-      <nav aria-label={admin ? "منوی مدیر" : "منو"}>
-        {groups ? groups.map(([name, items]) => <div key={name} role="group" aria-label={name}><div className="menu-group" aria-hidden="true">{name}</div>{items.map(link)}</div>) : links}
-      </nav>
+      <SidebarProvider>
+        <Sidebar collapsible="none">
+          <SidebarHeader>
+            <Link to={home} className="brand">
+              <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <rect x="3" y="4" width="18" height="12" rx="2" /><path d="M8 20h8M12 16v4" /><path d="M7 10h2l1.5-2.5L13 12l1.5-2H17" />
+              </svg>
+              پشتیبان پی‌سی
+            </Link>
+          </SidebarHeader>
+          <SidebarContent>
+            <nav aria-label={admin ? "منوی مدیر" : "منو"}>
+              {(groups ?? [[null, menu] as const]).map(([name, items]) => (
+                <SidebarGroup key={name ?? "all"} role={name ? "group" : undefined} aria-label={name ?? undefined}>
+                  {name && <SidebarGroupLabel aria-hidden="true">{name}</SidebarGroupLabel>}
+                  <SidebarGroupContent>
+                    <SidebarMenu>
+                      {items.map(([to, text, end]) => (
+                        <SidebarMenuItem key={to}>
+                          <SidebarMenuButton isActive={!!matchPath({ path: to, end: !!end }, location.pathname)} render={<NavLink to={to} end={end} onClick={() => setOpen(false)} />}>
+                            {text}
+                            {!!counts[to] && <><span className="menu-count" aria-hidden="true">{counts[to].toLocaleString("fa-IR")}</span><span className="sr-only"> ({counts[to].toLocaleString("fa-IR")} مورد تازه)</span></>}
+                          </SidebarMenuButton>
+                        </SidebarMenuItem>
+                      ))}
+                    </SidebarMenu>
+                  </SidebarGroupContent>
+                </SidebarGroup>
+              ))}
+            </nav>
+          </SidebarContent>
+        </Sidebar>
+      </SidebarProvider>
     </aside>}
     </>
   );

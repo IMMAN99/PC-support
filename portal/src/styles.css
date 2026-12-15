@@ -475,14 +475,7 @@ main.read { max-width: 760px; }   /* long policy text: a readable line length */
   .has-side > .topbar, .has-side > .pv-main, .has-side > .pv-foot { grid-column: 2; }
   .has-side > .topbar .brand { display: none; }
   .pv-side { display: flex; flex-direction: column; gap: 6px; grid-column: 1; grid-row: 1 / span 3; position: sticky; top: 0; height: 100vh; height: 100dvh; overflow-y: auto;
-    padding: 14px 12px 20px; background: var(--glass-hdr); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); border-inline-end: 1px solid var(--line); }
-  .pv-side .brand { padding: 0 8px; margin-bottom: 14px; }
-  .pv-side nav { display: flex; flex-direction: column; gap: 2px; }
-  .pv-side .menu-group { margin: 14px 8px 4px; font-size: 12px; font-weight: 800; color: var(--soft); opacity: 1; }
-  .pv-side a { display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 12px; border-radius: 14px; color: var(--ink); text-decoration: none; font-weight: 700; font-size: 14px; }
-  .pv-side a:hover { background: var(--blue2); }
-  .pv-side a.active { background: var(--peach); color: var(--peach-ink); }
-  .pv-side a:focus-visible { outline-offset: -3px; }
+    padding: 12px; --lg-sidebar-width: 100%; }   /* the glass, rows and hover/selected states are Glisse's Sidebar; this only places the column */
   .pv-side .menu-count { margin-inline-start: auto; min-width: 24px; padding: 0 7px; border-radius: 999px; background: var(--orange); color: var(--orange-ink); font-size: 12px; line-height: 22px; text-align: center; }
 }
 /* ---------- end V3 phase 3: shell ---------- */

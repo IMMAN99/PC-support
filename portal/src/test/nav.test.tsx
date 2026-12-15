@@ -13,7 +13,7 @@ function renderBar(me: Partial<Me> | null) {
   return render(<SessionProvider><MemoryRouter><TopBar /></MemoryRouter></SessionProvider>);
 }
 // Desktop links (customer: header, admin/technician: side menu), then the sign-out button that sits in the header.
-const menuTexts = () => [...document.querySelectorAll("nav.desk a, .pv-side nav a, .right button.desk")].sort((a, b) => Number(!!a.closest(".right")) - Number(!!b.closest(".right"))).map((e) => e.textContent);
+const menuTexts = () => [...document.querySelectorAll("nav.desk a, .pv-side nav a:not(.brand), .right button.desk")].sort((a, b) => Number(!!a.closest(".right")) - Number(!!b.closest(".right"))).map((e) => e.textContent);
 
 describe("homeFor", () => {
   it("sends each role to its landing page", () => {

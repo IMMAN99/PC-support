@@ -33,6 +33,13 @@ beforeEach(() => {
 const show = (path: string) => render(<SessionProvider><MemoryRouter initialEntries={[path]}><App /></MemoryRouter></SessionProvider>);
 const sent = (method: string, url: string) => calls.filter((c) => c.method === method && c.url === url);
 
+/** The list items of the page itself: the Glisse side menu is a list too, and it is there before the data is. */
+const pageItems = () => waitFor(() => {
+  const items = screen.getAllByRole("listitem").filter((li) => !li.closest(".pv-side"));
+  if (!items.length) throw new Error("no page list items yet");
+  return items;
+});
+
 describe("technician: leave", () => {
   it("sends the Tehran start time and whole hours 1–10", async () => {
     routes["GET /api/technician/leave"] = () => [200, []];
@@ -71,7 +78,7 @@ describe("technician: leave", () => {
     ]];
     routes["POST /api/technician/leave/l1/cancel"] = () => [204];
     show("/technician/leave");
-    const items = await screen.findAllByRole("listitem");
+    const items = await pageItems();
     expect(items).toHaveLength(5);
     expect(items[0]).toHaveTextContent("در انتظار تأیید");
     expect(items[1]).toHaveTextContent("تأیید شد");
@@ -119,7 +126,7 @@ describe("technician: request to end a leave early", () => {
       { ...RUNNING, id: "f", endRequestedAt: PAST },
     ]];
     show("/technician/leave");
-    const items = await screen.findAllByRole("listitem");
+    const items = await pageItems();
     expect(screen.getAllByRole("button", { name: END })).toHaveLength(1);
     expect(within(items[0]).getByRole("button", { name: END })).toBeInTheDocument();
     expect(items[4]).toHaveTextContent("پایان زودتر تأیید شد");
@@ -155,7 +162,7 @@ describe("technician: request to end a leave early", () => {
       { ...RUNNING, id: "b", endDecision: "rejected", endRequestedAt: PAST, endDecisionReason: "کسی جایگزین نیست" },
     ]];
     show("/technician/leave");
-    const items = await screen.findAllByRole("listitem");
+    const items = await pageItems();
     expect(items[0]).toHaveTextContent("پایان زودتر تأیید شد");
     expect(items[0]).toHaveTextContent(faTime(endedAt));
     expect(within(items[0]).queryByRole("button", { name: END })).toBeNull();
@@ -167,7 +174,7 @@ describe("technician: request to end a leave early", () => {
   it("an unanswered end request of a leave that is over shows nothing about the request", async () => {
     routes["GET /api/technician/leave"] = () => [200, [{ ...RUNNING, startsAt: new Date(Date.now() - 9 * 3_600_000).toISOString(), hours: 2, endRequestedAt: PAST }]];
     show("/technician/leave");
-    const [item] = await screen.findAllByRole("listitem");
+    const [item] = await pageItems();
     expect(item).toHaveTextContent("تأیید شد");
     expect(item).not.toHaveTextContent("در انتظار تأیید مدیر");
     expect(item).not.toHaveTextContent("درخواست پایان");
