@@ -12,6 +12,7 @@ export const ACTIONS = [
   "leave.view", "leave.decide",
   "change_requests.view", "change_requests.decide",
   "audit.read", "search.stats", "outbox.read",
+  "stats.view", "onsite.view", "onsite.assign", "onsite.schedule",
 ] as const;
 export type Action = (typeof ACTIONS)[number];
 
@@ -41,6 +42,8 @@ export const RULES: readonly Rule[] = [
   allow("quality-trust", "quality_trust", ["applications.view", "applications.decide", "documents.view", "audit.read", "people.search"], "vets technicians"),
   allow("recruiter-training", "recruiter_training", ["applications.view", "documents.view", "change_requests.view"], "recruits and trains technicians"),
   allow("product-tech", "product_tech", ["search.stats", "outbox.read", "audit.read"], "runs the platform"),
+  allow("growth", "growth", ["stats.view"], "reads request statistics"),
+  allow("city-lead", "city_lead", ["onsite.view", "onsite.assign", "onsite.schedule"], "runs the city's in-person visits"),
 
   { name: "no-self-grant", effect: "deny", actions: ["staff.grant_role"], reason: "nobody grants a role to themselves",
     when: (c) => c.record?.targetUserId === c.person.id },

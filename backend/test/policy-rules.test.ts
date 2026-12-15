@@ -33,6 +33,22 @@ describe("policy rules", () => {
     assert.equal(decide(RULES, ctx(["head_of_ops"], "audit.read")).allowed, false);
   });
 
+  it("growth may view statistics and nothing else", () => {
+    assert.ok((ACTIONS as readonly string[]).includes("stats.view"));
+    for (const a of ACTIONS) assert.equal(decide(RULES, ctx(["growth"], a)).allowed, a === "stats.view", a);
+  });
+
+  it("city lead runs in-person visits only", () => {
+    const own = ["onsite.view", "onsite.assign", "onsite.schedule"];
+    for (const a of own) assert.ok((ACTIONS as readonly string[]).includes(a), a);
+    for (const a of ACTIONS) assert.equal(decide(RULES, ctx(["city_lead"], a)).allowed, own.includes(a), a);
+  });
+
+  it("dispatcher gets none of the new actions", () => {
+    for (const a of ["stats.view", "onsite.view", "onsite.assign", "onsite.schedule"] as Action[])
+      assert.equal(decide(RULES, ctx(["dispatcher"], a)).allowed, false, a);
+  });
+
   it("no one may grant a role to themselves, md included", () => {
     const d = decide(RULES, ctx(["md"], "staff.grant_role", grant([], "support", "me")));
     assert.deepEqual([d.allowed, d.rule], [false, "no-self-grant"]);

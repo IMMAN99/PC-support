@@ -23,14 +23,18 @@ export interface MoveInput { note?: string; publicNote?: string; appointmentKind
 const isUniqueViolation = (e: unknown) => e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002";
 
 /** One atomic update guarded by the expected status (and assignee); history + audit in the same transaction. */
+type Tx = Prisma.TransactionClient;
+interface ApplyOpts { before?: (tx: Tx) => Promise<void>; details?: Prisma.InputJsonObject }
+
 async function apply(id: string, from: RequestStatus, where: Prisma.ServiceRequestWhereInput, data: Prisma.ServiceRequestUpdateManyMutationInput,
-                     actorId: string | null, to: RequestStatus, note: string | null, action: string) {
+                     actorId: string | null, to: RequestStatus, note: string | null, action: string, opts: ApplyOpts = {}) {
   try {
     return await prisma.$transaction(async (tx) => {
+      await opts.before?.(tx);
       const res = await tx.serviceRequest.updateMany({ where: { id, status: from, ...where }, data: { ...data, status: to } });
       if (res.count !== 1) throw new ConflictException("STATUS_CHANGED");
       await tx.requestEvent.create({ data: { requestId: id, actorId, fromStatus: from, toStatus: to, note } });
-      await tx.auditLog.create({ data: { action, actorId, target: id, details: { from, to } } });
+      await tx.auditLog.create({ data: { action, actorId, target: id, details: opts.details ?? { from, to } } });
       return tx.serviceRequest.findUniqueOrThrow({ where: { id } });
     });
   } catch (e) {
@@ -61,14 +65,7 @@ export async function claim(id: string, actor: RequestActor) {
 export async function adminAssign(id: string, technicianId: string, adminId: string) {
   const r = await load(id);
   if (r.status !== "new" && r.status !== "escalated") throw new ConflictException("NOT_ASSIGNABLE");
-  const tech = await prisma.user.findUnique({ where: { id: technicianId } });
-  const app = await prisma.technicianApplication.findUnique({ where: { userId: technicianId } });
-  const okTarget = tech?.role === "admin" ? !!tech.twoFactorEnabled && !tech.banned : tech?.role === "technician" && app?.status === "approved" && !tech.banned;
-  if (!tech || !okTarget) throw new ConflictException("NOT_AN_APPROVED_TECHNICIAN");
-  if (r.status === "escalated" && !tech.isSenior && tech.role !== "admin") throw new ConflictException("SENIORS_ONLY");
-  if (r.type === "onsite" && tech.role !== "admin" && !(await prisma.technicianProfile.findUnique({ where: { userId: technicianId }, select: { onSite: true } }))?.onSite) {
-    throw new ConflictException("NOT_ONSITE_TECHNICIAN");
-  }
+  await assertAssignableTarget(r, technicianId);
   return apply(id, r.status, { assigneeId: null }, { assigneeId: technicianId, claimedAt: new Date(), waitingSince: null },
     adminId, "assigned", `assigned by admin`, "request.assigned");
 }
@@ -85,6 +82,78 @@ export async function release(id: string, actor: RequestActor) {
   }
   return apply(id, r.status, { assigneeId: actor.id }, { assigneeId: null, claimedAt: null, waitingSince: null },
     actor.id, "new", "released to queue", "request.released");
+}
+
+/** Who may be given a request: an approved, unbanned technician (on-site work for in-person) or an admin with two-step; seniors for escalated. */
+async function assertAssignableTarget(r: { status: RequestStatus; type: string }, technicianId: string) {
+  const tech = await prisma.user.findUnique({ where: { id: technicianId } });
+  const app = await prisma.technicianApplication.findUnique({ where: { userId: technicianId } });
+  const okTarget = tech?.role === "admin" ? !!tech.twoFactorEnabled && !tech.banned : tech?.role === "technician" && app?.status === "approved" && !tech.banned;
+  if (!tech || !okTarget) throw new ConflictException("NOT_AN_APPROVED_TECHNICIAN");
+  if (r.status === "escalated" && !tech.isSenior && tech.role !== "admin") throw new ConflictException("SENIORS_ONLY");
+  if (r.type === "onsite" && tech.role !== "admin" && !(await prisma.technicianProfile.findUnique({ where: { userId: technicianId }, select: { onSite: true } }))?.onSite) {
+    throw new ConflictException("NOT_ONSITE_TECHNICIAN");
+  }
+}
+
+/** Minimum time between the starts of two scheduled visits of one technician (owner, 2026-12-16). */
+export const VISIT_GAP_MINUTES = 120;
+
+/** Inside a transaction: lock this technician's diary, then refuse a visit that starts within the gap of another of theirs. */
+async function assertNoClash(tx: Tx, assigneeId: string, at: Date, exceptId: string) {
+  await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`visit:${assigneeId}`}))`;
+  const gap = VISIT_GAP_MINUTES * 60_000;
+  const other = await tx.serviceRequest.findFirst({ select: { id: true }, where: { assigneeId, status: "appointment_scheduled", id: { not: exceptId },
+    appointmentAt: { gt: new Date(at.getTime() - gap), lt: new Date(at.getTime() + gap) } } });
+  if (other) throw new ConflictException("VISIT_CLASH");
+}
+
+/** From yesterday (a late entry) to two years ahead: anything else is a typo or garbage that PostgreSQL may not even hold (audit B-5). */
+function appointmentTime(v: unknown): Date {
+  const at = typeof v === "string" && v ? new Date(v) : null;
+  if (!at || Number.isNaN(at.getTime()) || at.getTime() < Date.now() - 86_400_000 || at.getTime() > Date.now() + 730 * 86_400_000) {
+    throw new ConflictException("APPOINTMENT_DETAILS_REQUIRED");
+  }
+  return at;
+}
+
+/** An in-person request, or REQUEST_NOT_FOUND: a remote id answers as if it did not exist, so these paths can't probe remote requests. */
+export async function loadOnsite(id: string) {
+  const r = await prisma.serviceRequest.findUnique({ where: { id } });
+  if (!r || r.type !== "onsite") throw new NotFoundException("REQUEST_NOT_FOUND");
+  return r;
+}
+
+const SCHEDULABLE: RequestStatus[] = ["assigned", "in_progress", "waiting_customer", "appointment_scheduled"];
+
+/** City lead sets or moves the visit time of an in-person request that has a technician. */
+export async function scheduleVisit(id: string, at: string, note: string | undefined, actorId: string) {
+  const r = await loadOnsite(id);
+  if (!SCHEDULABLE.includes(r.status) || !r.assigneeId) throw new ConflictException("NOT_SCHEDULABLE");
+  const when = appointmentTime(at);
+  const clean = text(note, 1000);
+  const assigneeId = r.assigneeId;
+  const before = (tx: Tx) => assertNoClash(tx, assigneeId, when, id);
+  if (r.status === "appointment_scheduled") {
+    return apply(id, r.status, { assigneeId }, { appointmentAt: when, ...(clean ? { appointmentNote: clean } : {}) }, actorId,
+      "appointment_scheduled", clean ?? "visit time changed", "request.visit_rescheduled",
+      { before, details: { from: r.appointmentAt?.toISOString() ?? null, to: when.toISOString() } });
+  }
+  return apply(id, r.status, { assigneeId }, { appointmentKind: r.visitChoice === "visit" ? "onsite" : "office", appointmentAt: when, appointmentNote: clean, waitingSince: null },
+    actorId, "appointment_scheduled", clean, "request.appointment_scheduled", { before });
+}
+
+/** City lead gives a scheduled visit to another technician; the time stays. */
+export async function swapTechnician(id: string, technicianId: string, actorId: string) {
+  const r = await loadOnsite(id);
+  if (r.status !== "appointment_scheduled" || !r.assigneeId || !r.appointmentAt) throw new ConflictException("NOT_SWAPPABLE");
+  if (technicianId === r.assigneeId) throw new ConflictException("SAME_TECHNICIAN");
+  await assertAssignableTarget(r, technicianId);
+  const at = r.appointmentAt;
+  // guard on the time too: a visit moved meanwhile was checked against the old technician's diary only
+  return apply(id, r.status, { assigneeId: r.assigneeId, appointmentAt: at }, { assigneeId: technicianId, claimedAt: new Date() }, actorId,
+    "appointment_scheduled", "technician changed", "request.technician_swapped",
+    { before: (tx) => assertNoClash(tx, technicianId, at, id), details: { from: r.assigneeId, to: technicianId } });
 }
 
 export async function adminUnassign(id: string, adminId: string) {
@@ -112,18 +181,19 @@ export async function move(id: string, to: RequestStatus, actor: RequestActor, i
     if (!note) throw new ConflictException("NOTE_REQUIRED");
     Object.assign(data, { escalationNote: note, assigneeId: null, claimedAt: null, waitingSince: null });
   }
+  let opts: ApplyOpts = {};
   if (to === "appointment_scheduled") {
     const kind = input.appointmentKind;
-    const at = input.appointmentAt ? new Date(input.appointmentAt) : null;
-    // from yesterday (a late entry) to two years ahead: anything else is a typo or garbage that PostgreSQL may not even hold (audit B-5)
-    const inWindow = at !== null && at.getTime() >= Date.now() - 86_400_000 && at.getTime() <= Date.now() + 730 * 86_400_000;
-    if ((kind !== "office" && kind !== "onsite") || !inWindow) throw new ConflictException("APPOINTMENT_DETAILS_REQUIRED");
+    if (kind !== "office" && kind !== "onsite") throw new ConflictException("APPOINTMENT_DETAILS_REQUIRED");
+    const at = appointmentTime(input.appointmentAt);
     Object.assign(data, { appointmentKind: kind, appointmentAt: at, appointmentNote: note, waitingSince: null });
+    const assigneeId = r.assigneeId;
+    if (assigneeId) opts = { before: (tx) => assertNoClash(tx, assigneeId, at, id) }; // no double booking, whoever sets the time
   }
   if (to === "resolved" || to === "cancelled") {
     if (!note) throw new ConflictException("NOTE_REQUIRED");
     Object.assign(data, { closingNote: note, closedAt: new Date(), waitingSince: null });
   }
   const where: Prisma.ServiceRequestWhereInput = actor.kind === "technician" ? { assigneeId: actor.id } : {};
-  return apply(id, r.status, where, data, actor.id, to, note, `request.${to}`);
+  return apply(id, r.status, where, data, actor.id, to, note, `request.${to}`, opts);
 }
