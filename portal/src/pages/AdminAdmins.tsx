@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { Button, Input } from "glisse";
 import { api, faDate } from "../api";
 import { usePermissions, useSession } from "../session";
-import { ErrorNote, Icon, useAction, useConfirm } from "../components/ui";
+import { ErrorNote, Icon, useAction, useConfirm, PSelect } from "../components/ui";
 import { STAFF_ROLE } from "../fa";
 
 interface StaffRow { userId: string; name: string; roles: string[] }
@@ -33,10 +33,10 @@ function RolesCard({ meId }: { meId?: string }) {
       <ErrorNote error={act.error} />
       {saved && <div className="note ok" role="status">نقش‌ها ذخیره شد.</div>}
       <label className="field"><span>نفر</span>
-        <select required value={who} onChange={(e) => pick(e.target.value)}>
+        <PSelect required value={who} onValueChange={(v) => pick(v)}>
           <option value="">انتخاب کن</option>
           {staff.map((s) => <option key={s.userId} value={s.userId} disabled={s.userId === meId}>{s.name}{s.userId === meId ? " (خودت)" : ""}</option>)}
-        </select></label>
+        </PSelect></label>
       <fieldset className="chips" disabled={!who}>
         <legend>نقش‌ها</legend>
         {Object.entries(STAFF_ROLE).map(([id, label]) => <label key={id} className="chip">

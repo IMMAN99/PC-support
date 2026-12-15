@@ -4,7 +4,7 @@ import { Link, Navigate } from "react-router";
 import { api, faDate, faDigits, latinDigits } from "../api";
 import { DOCS, itemLabel, SKILLS, STATUS, TOOLS } from "../fa";
 import { useApplication, type Overview } from "../useApplication";
-import { ErrorNote, StatusBadge, useAction, useConfirm } from "../components/ui";
+import { ErrorNote, StatusBadge, useAction, useConfirm, PSelect } from "../components/ui";
 import { Markdown } from "../components/Markdown";
 
 const MAX_BYTES = 10 * 1024 * 1024;
@@ -186,7 +186,7 @@ function DocumentsStep({ data, reload }: { data: Overview; reload: () => Promise
         </tr>)}</tbody></table></div>}
       {editableTypes.length > 0 && <form onSubmit={onUpload} className="grid2 mt-12">
         <label className="field"><span>نوع مدرک</span>
-          <select value={type} onChange={(e) => setType(e.target.value)}>{editableTypes.map((t) => <option key={t} value={t}>{DOCS[t]}</option>)}</select></label>
+          <PSelect value={type} onValueChange={(v) => setType(v)}>{editableTypes.map((t) => <option key={t} value={t}>{DOCS[t]}</option>)}</PSelect></label>
         <label className="field"><span>فایل<Req /></span>
           <input type="file" accept=".jpg,.jpeg,.png,.pdf,image/jpeg,image/png,application/pdf" required onChange={(e) => setFile(e.target.files?.[0] ?? null)} /></label>
         <div>

@@ -4,7 +4,7 @@ import { useNavigate } from "react-router";
 import { api, ApiError, faDigits, latinDigits } from "../api";
 import { CR_STATUS, CR_SUBJECT, SKILLS, STAFF_ROLE, STAFF_ROLE_JOB, TOOLS } from "../fa";
 import { usePermissions, useSession } from "../session";
-import { Card, DevMessages, ErrorNote, NoCodeHint, useAction, StatusBadge } from "../components/ui";
+import { Card, DevMessages, ErrorNote, NoCodeHint, useAction, StatusBadge, PSelect } from "../components/ui";
 
 /** ErrorNote that also sends the user to sign in again when the server wants a fresh sign-in (audit F-02). */
 function AccountError({ error }: { error: unknown }) {
@@ -320,8 +320,8 @@ function ChangeRequestsSection({ approved }: { approved: boolean }) {
         </li>))}</ul>}
       <form onSubmit={submit}>
         <label className="field"><span>چه چیزی اصلاح شود؟</span>
-          <select value={subject} onChange={(e) => setSubject(e.target.value)}>
-            {Object.entries(CR_SUBJECT).filter(([k]) => approved || k === "name").map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
+          <PSelect value={subject} onValueChange={(v) => setSubject(v)}>
+            {Object.entries(CR_SUBJECT).filter(([k]) => approved || k === "name").map(([k, v]) => <option key={k} value={k}>{v}</option>)}</PSelect></label>
         {subject === "name" && <label className="field"><span>نام جدید</span>
           <Input type="text" required minLength={3} maxLength={100} value={newName} onValueChange={(v) => setNewName(v)} /></label>}
         <label className="field"><span>توضیح</span>

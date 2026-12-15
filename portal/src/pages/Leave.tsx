@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { Button, Input } from "glisse";
 import { api, exampleDate, faDate, faDigits, faTime, jalaliToIso, latinDigits, leaveEndMs } from "../api";
 import { LEAVE_ERRORS, LEAVE_STATUS } from "../fa";
-import { Card, ErrorNote, useAction, StatusBadge } from "../components/ui";
+import { Card, ErrorNote, useAction, StatusBadge, PSelect } from "../components/ui";
 
 interface LeaveItem { id: string; startsAt: string; hours: number; reason: string | null; status: string; decisionReason: string | null; createdAt: string;
   endRequestedAt: string | null; endRequestReason: string | null; endDecision: "approved" | "rejected" | null; endDecisionReason: string | null; endedAt: string | null }
@@ -54,7 +54,7 @@ export function Leave() {
             <label className="field"><span>تاریخ</span><Input type="text" dir="ltr" inputMode="numeric" required placeholder={latinDigits(exampleDate())} aria-describedby="leaveDateHint" value={date} onValueChange={(v) => setDate(v)} /></label>
             <label className="field"><span>ساعت شروع</span><Input type="text" dir="ltr" inputMode="numeric" required placeholder="09:30" value={time} onValueChange={(v) => setTime(v)} /></label>
             <label className="field"><span>مدت</span>
-              <select value={hours} onChange={(e) => setHours(e.target.value)}>{HOURS.map((h) => <option key={h} value={h}>{faDigits(h)} ساعت</option>)}</select></label>
+              <PSelect value={hours} onValueChange={(v) => setHours(v)}>{HOURS.map((h) => <option key={h} value={h}>{faDigits(h)} ساعت</option>)}</PSelect></label>
           </div>
           <p className="muted small" id="leaveDateHint">تاریخ شمسی بنویس، مثلاً {exampleDate()}. ساعت را ۲۴ ساعته بنویس، مثلاً ۰۹:۳۰.</p>
           {bad && <div className="note bad" role="alert">تاریخ یا ساعت را درست وارد کن؛ مثل {exampleDate()} و ۰۹:۳۰.</div>}

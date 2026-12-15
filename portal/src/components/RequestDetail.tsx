@@ -4,7 +4,7 @@ import { Link, useNavigate, useParams } from "react-router";
 import { useSession } from "../session";
 import { api, exampleDate, faDate, faDigits, jalaliDateTimeToIso } from "../api";
 import { APPOINTMENT, CONTACT, EVENT_NOTES, REQUEST_STATUS, REQUEST_TOOL, REQUEST_TYPE, SAMPLE_LABEL } from "../fa";
-import { Card, ErrorNote, Icon, JalaliDateTime, StatusBadge, useAction } from "./ui";
+import { Card, ErrorNote, Icon, JalaliDateTime, StatusBadge, useAction, PSelect } from "./ui";
 
 interface Detail {
   id: string; code: string; type: string; status: string; category: string; os: string | null; tool: string | null; description: string;
@@ -124,8 +124,8 @@ export function RequestDetail({ role }: { role: "technician" | "admin" }) {
                 <h3 id="apT">{P.title}</h3>
                 {panel === "appointment_scheduled" && <div className="grid2">
                   <label className="field"><span>نوع</span>
-                    <select value={appt.kind} onChange={(e) => setAppt({ ...appt, kind: e.target.value })}>
-                      {Object.entries(APPOINTMENT).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
+                    <PSelect value={appt.kind} onValueChange={(v) => setAppt({ ...appt, kind: v })}>
+                      {Object.entries(APPOINTMENT).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</PSelect></label>
                 </div>}
                 {panel === "appointment_scheduled" && <JalaliDateTime what="نوبت" required date={appt.date} time={appt.time} onChange={(v) => setAppt({ ...appt, ...v })}
                   hint={`زمان را با مشتری هماهنگ کن. تاریخ شمسی و ساعت ۲۴ ساعته، به وقت تهران؛ مثل ${exampleDate()} و ۰۹:۳۰.`} />}
@@ -162,11 +162,11 @@ export function RequestDetail({ role }: { role: "technician" | "admin" }) {
           </div>
           {!isTech && <div className="mt-16">
             {(s === "new" || s === "escalated") && <div className="row">
-              <select value={techId} onChange={(e) => setTechId(e.target.value)} aria-label="انتخاب کارشناس" className="mw-320">
+              <PSelect value={techId} onValueChange={(v) => setTechId(v)} aria-label="انتخاب کارشناس" className="mw-320">
                 <option value="">انتخاب کارشناس…</option>
                 {techs.filter((t) => s !== "escalated" || t.isSenior).map((t) =>
                   <option key={t.id} value={t.id} disabled={t.busy}>{t.name}{t.isSenior ? " (ارشد)" : ""}{t.busy ? " — مشغول" : ""}</option>)}
-              </select>
+              </PSelect>
               <Button variant="filled" disabled={act.busy || !techId} onClick={() => void post(`/api/admin/requests/${d.id}/assign`, { technicianId: techId })}>سپردن</Button>
             </div>}
             {["assigned", "in_progress", "waiting_customer"].includes(s) &&

@@ -4,7 +4,7 @@ import { Link } from "react-router";
 import { api, ApiError, faDate, faDigits } from "../api";
 import { AUDIT_ACTIONS, AUDIT_ACTION_GROUPS, AUDIT_GROUP_LABEL, AUDIT_LABEL, ROLE_NAME, errorText } from "../fa";
 import { checkQuery } from "../search/normalize";
-import { EmptyState, JalaliDateFilter } from "../components/ui";
+import { EmptyState, JalaliDateFilter, PSelect } from "../components/ui";
 import { SearchResults } from "../search/SearchResults";
 import { useExpiredSession } from "../search/useExpiredSession";
 import { useServerSearch } from "../search/useServerSearch";
@@ -97,10 +97,10 @@ export function AdminAudit() {
       <p className="muted">این گزارش قابل ویرایش یا حذف نیست.</p>
       <div className="filters">
         <PersonPicker person={person} onPick={setPerson} />
-        <label className="field"><span>رویداد</span><select value={action} onChange={(e) => url.set("action", e.target.value)}>
+        <label className="field"><span>رویداد</span><PSelect value={action} onValueChange={(v) => url.set("action", v)}>
           <option value="">همه</option>
           {AUDIT_ACTION_GROUPS.map((g) => <option key={g} value={g}>{AUDIT_GROUP_LABEL[g] ?? g} (همه)</option>)}
-          {AUDIT_ACTIONS.map((a) => <option key={a} value={a}>{AUDIT_LABEL[a] ?? a}</option>)}</select></label>
+          {AUDIT_ACTIONS.map((a) => <option key={a} value={a}>{AUDIT_LABEL[a] ?? a}</option>)}</PSelect></label>
         <JalaliDateFilter label="از تاریخ" value={from} onChange={(v) => url.set("from", v)} />
         <JalaliDateFilter label="تا تاریخ" value={to} onChange={(v) => url.set("to", v)} />
       </div>

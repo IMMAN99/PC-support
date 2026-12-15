@@ -1,7 +1,8 @@
-import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { Children, isValidElement, useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { CR_STATUS, CUSTOMER_STATUS, errorText, LEAVE_STATUS, REQUEST_STATUS, STATUS } from "../fa";
 import { ApiError, exampleDate, faDigits, isoToJalali, jalaliDateTimeToIso, jalaliToIso, latinDigits } from "../api";
-import { Button, Dialog, Input } from "glisse";
+import { Button, Dialog, Input, Select } from "glisse";
+import type { SelectProps } from "glisse";
 import { applyTheme, readPref, storePref, THEMES, type ThemePref } from "../theme";
 
 export function ErrorNote({ error, texts }: { error: unknown; texts?: Record<string, string> }) {
@@ -218,4 +219,19 @@ export function DevMessages({ phone, refreshKey }: { phone?: string; refreshKey?
       </ul>
     </div>
   );
+}
+
+
+/** Glisse Select that keeps the <option> children call sites already use (Glisse itself takes an `items` array). */
+export function PSelect({ children, ...rest }: Omit<SelectProps, "items"> & { children?: ReactNode }) {
+  const text = (n: ReactNode): string => Children.toArray(n).map((c) => (typeof c === "string" || typeof c === "number" ? String(c) : isValidElement(c) ? text((c.props as { children?: ReactNode }).children) : "")).join("");
+  const items: { value: string; label: string }[] = [];
+  const walk = (nodes: ReactNode) => Children.forEach(nodes, (c) => {
+    if (!isValidElement(c)) return;
+    const pr = c.props as { value?: string | number; children?: ReactNode };
+    if (c.type === "option") { const label = text(pr.children); items.push({ value: pr.value != null ? String(pr.value) : label, label }); }
+    else walk(pr.children);
+  });
+  walk(children);
+  return <Select items={items} {...rest} />;
 }

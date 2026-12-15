@@ -3,7 +3,7 @@ import { Button } from "glisse";
 import { Link, useParams } from "react-router";
 import { api, faDate, faDigits, jalaliDateTimeToIso } from "../api";
 import { DOCS, itemLabel, SKILLS, STATUS, TOOLS } from "../fa";
-import { Card, ErrorNote, JalaliDateTime, StatusBadge, useAction, useConfirm } from "../components/ui";
+import { Card, ErrorNote, JalaliDateTime, StatusBadge, useAction, useConfirm, PSelect } from "../components/ui";
 
 interface Detail {
   application: { id: string; userId: string; status: string; submittedAt: string | null; decidedAt: string | null; decisionReason: string | null;
@@ -85,9 +85,9 @@ export function AdminReview() {
         {a.interviewOutcome && <p>نتیجهٔ ثبت‌شده: {OUTCOME[a.interviewOutcome]} {a.interviewAt && `· ${faDate(a.interviewAt)}`} {a.interviewNotes && `· ${a.interviewNotes}`}</p>}
         <div className="grid2">
           <label className="field"><span>نتیجه</span>
-            <select value={interview.outcome} onChange={(e) => setInterview({ ...interview, outcome: e.target.value })}>
+            <PSelect value={interview.outcome} onValueChange={(v) => setInterview({ ...interview, outcome: v })}>
               <option value="">انتخاب کن</option>
-              {Object.entries(OUTCOME).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
+              {Object.entries(OUTCOME).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</PSelect></label>
         </div>
         <JalaliDateTime what="مصاحبه" date={interview.date} time={interview.time} onChange={(v) => setInterview({ ...interview, ...v })} />
         <label className="field"><span>یادداشت مصاحبه</span>

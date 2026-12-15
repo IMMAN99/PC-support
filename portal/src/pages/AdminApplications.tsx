@@ -1,7 +1,7 @@
 import { Link } from "react-router";
 import { faDate } from "../api";
 import { STATUS } from "../fa";
-import { EmptyState, StatusBadge } from "../components/ui";
+import { EmptyState, StatusBadge, PSelect } from "../components/ui";
 import { Highlight } from "../search/Highlight";
 import { SearchBox } from "../search/SearchBox";
 import { SearchResults } from "../search/SearchResults";
@@ -21,11 +21,11 @@ export function AdminApplications() {
     <main className="wide">
       <h1>درخواست‌های همکاری</h1>
       <div className="filters"><label className="field"><span>وضعیت</span>
-        <select value={status} onChange={(e) => url.set("status", e.target.value, true)}>
+        <PSelect value={status} onValueChange={(v) => url.set("status", v, true)}>
           <option value="needs_action">نیازمند بررسی</option>
           <option value="">همه</option>
           {Object.entries(STATUS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
-        </select></label></div>
+        </PSelect></label></div>
       <SearchBox value={s.query} onChange={s.setQuery} onClear={s.clear} state={s.state} limitError={s.limitError} total={s.total} mode={s.mode} onRetry={s.retry} errorMessage={s.errorMessage} />
       {s.state === "idle" && s.items.length === 0 && <EmptyState icon="user" title="موردی نیست." />}
       {s.items.length > 0 && (

@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router";
 import { api, faDate } from "../api";
 import { ONSITE_TOPICS, REMOTE_TOPICS, REQUEST_STATUS, REQUEST_TYPE, SAMPLE_LABEL } from "../fa";
-import { EmptyState, StatusBadge } from "../components/ui";
+import { EmptyState, StatusBadge, PSelect } from "../components/ui";
 import { Highlight } from "../search/Highlight";
 import { SearchBox } from "../search/SearchBox";
 import { SearchResults } from "../search/SearchResults";
@@ -35,12 +35,12 @@ export function AdminRequests() {
       <h1>درخواست‌های مشتری</h1>
       {alerts > 0 && <div className="note bad" role="status">{alerts} درخواست بیش از ۱۵ دقیقه در صف مانده است. <Link to="/admin/requests?status=new">دیدن صف</Link></div>}
       <div className="filters">
-        <label className="field"><span>وضعیت</span><select value={status} onChange={(e) => url.set("status", e.target.value)}>
-          <option value="">همه</option>{Object.entries(REQUEST_STATUS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
-        <label className="field"><span>نوع</span><select value={type} onChange={(e) => url.set("type", e.target.value)}>
-          <option value="">همه</option>{Object.entries(REQUEST_TYPE).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
-        <label className="field"><span>نوع مشکل</span><select value={topic} onChange={(e) => url.set("topic", e.target.value)}>
-          <option value="">همه</option>{[...REMOTE_TOPICS, ...ONSITE_TOPICS].map((t) => <option key={t}>{t}</option>)}</select></label>
+        <label className="field"><span>وضعیت</span><PSelect value={status} onValueChange={(v) => url.set("status", v)}>
+          <option value="">همه</option>{Object.entries(REQUEST_STATUS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</PSelect></label>
+        <label className="field"><span>نوع</span><PSelect value={type} onValueChange={(v) => url.set("type", v)}>
+          <option value="">همه</option>{Object.entries(REQUEST_TYPE).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</PSelect></label>
+        <label className="field"><span>نوع مشکل</span><PSelect value={topic} onValueChange={(v) => url.set("topic", v)}>
+          <option value="">همه</option>{[...REMOTE_TOPICS, ...ONSITE_TOPICS].map((t) => <option key={t}>{t}</option>)}</PSelect></label>
       </div>
       <SearchBox value={s.query} onChange={s.setQuery} onClear={s.clear} state={s.state} limitError={s.limitError} total={s.total} mode={s.mode} onRetry={s.retry} errorMessage={s.errorMessage} />
       {s.state === "idle" && s.items.length === 0 && <EmptyState icon="inbox" title="موردی نیست." />}

@@ -3,7 +3,7 @@ import { Button, Input } from "glisse";
 import { Link, useNavigate, useSearchParams } from "react-router";
 import { api } from "../api";
 import { CONTACT, OS_CHOICES, ONSITE_TOPICS, REMOTE_TOPICS, REQUEST_TOOL, REQUEST_TYPE, SLOTS, VISIT } from "../fa";
-import { ErrorNote, useAction } from "../components/ui";
+import { ErrorNote, useAction, PSelect } from "../components/ui";
 import type { Profile } from "./CustomerInfo";
 
 /** The website's remote and in-person forms, pre-filled from the profile. Signed in, so no code; the server takes the phone from the session. */
@@ -61,25 +61,25 @@ export function CustomerNewRequest() {
         <label className="field"><span>نام و نام خانوادگی</span>
           <Input type="text" required minLength={2} maxLength={100} value={f.name} onValueChange={(v) => set("name", v)} /></label>
         <label className="field"><span>موضوع</span>
-          <select value={f.category} onChange={(e) => set("category", e.target.value)}>
-            {(remote ? REMOTE_TOPICS : ONSITE_TOPICS).map((t) => <option key={t}>{t}</option>)}</select></label>
+          <PSelect value={f.category} onValueChange={(v) => set("category", v)}>
+            {(remote ? REMOTE_TOPICS : ONSITE_TOPICS).map((t) => <option key={t}>{t}</option>)}</PSelect></label>
         {remote ? <>
           {p.devices.length > 0 && <label className="field"><span>دستگاه</span>
-            <select defaultValue="" onChange={(e) => pickDevice(e.target.value)}>
-              <option value="">—</option>{p.devices.map((x) => <option key={x.id} value={x.id}>{x.label}</option>)}</select></label>}
+            <PSelect defaultValue="" onValueChange={(v) => pickDevice(v)}>
+              <option value="">—</option>{p.devices.map((x) => <option key={x.id} value={x.id}>{x.label}</option>)}</PSelect></label>}
           <div className="grid2">
             <label className="field"><span>سیستم‌عامل</span>
               <Input type="text" list="os-choices" required minLength={2} maxLength={60} value={f.os} onValueChange={(v) => set("os", v)} /></label>
             <label className="field"><span>برنامهٔ اتصال</span>
-              <select value={f.tool} onChange={(e) => set("tool", e.target.value)}>
-                {Object.entries(REQUEST_TOOL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
+              <PSelect value={f.tool} onValueChange={(v) => set("tool", v)}>
+                {Object.entries(REQUEST_TOOL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</PSelect></label>
           </div>
           <datalist id="os-choices">{OS_CHOICES.map((o) => <option key={o} value={o} />)}</datalist>
           <label className="field"><span>مشکلت را کوتاه بنویس</span>
             <textarea maxLength={1000} value={f.description} onChange={(e) => set("description", e.target.value)} /></label>
           <label className="field"><span>روش تماس دلخواه</span>
-            <select value={f.contactMethod} onChange={(e) => set("contactMethod", e.target.value)}>
-              {Object.entries(CONTACT).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
+            <PSelect value={f.contactMethod} onValueChange={(v) => set("contactMethod", v)}>
+              {Object.entries(CONTACT).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</PSelect></label>
           <label className="check"><input type="checkbox" required checked={f.consent} onChange={(e) => set("consent", e.target.checked)} />
             <span>اجازه می‌دهم کارشناس پشتیبان پی‌سی برای حل این مشکل، با تأیید خودم از راه دور به سیستمم وصل شود. هر وقت بخواهم می‌توانم اتصال را قطع کنم.</span></label>
         </> : <>
@@ -89,8 +89,8 @@ export function CustomerNewRequest() {
             <label className="field"><span>روز پیشنهادی</span>
               <Input type="text" maxLength={40} value={f.preferredDate} onValueChange={(v) => set("preferredDate", v)} /></label>
             <label className="field"><span>ساعت پیشنهادی</span>
-              <select value={f.preferredSlot} onChange={(e) => set("preferredSlot", e.target.value)}>
-                {SLOTS.map((s) => <option key={s}>{s}</option>)}</select></label>
+              <PSelect value={f.preferredSlot} onValueChange={(v) => set("preferredSlot", v)}>
+                {SLOTS.map((s) => <option key={s}>{s}</option>)}</PSelect></label>
           </div>
           <fieldset className="chips">
             <legend>کجا بررسی شود؟</legend>

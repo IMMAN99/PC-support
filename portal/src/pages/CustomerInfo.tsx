@@ -4,7 +4,7 @@ import { useNavigate } from "react-router";
 import { api } from "../api";
 import { useSession } from "../session";
 import { CONTACT, OS_CHOICES, REQUEST_TOOL } from "../fa";
-import { Card, ErrorNote, Icon, useAction, useConfirm } from "../components/ui";
+import { Card, ErrorNote, Icon, useAction, useConfirm, PSelect } from "../components/ui";
 
 export interface Device { id: string; label: string; os: string | null; tool: string; remoteId: string | null }
 export interface Profile { name: string; phone: string; contactMethod: string | null; address: string | null; devices: Device[] }
@@ -91,9 +91,9 @@ export function CustomerInfo() {
         <label className="field"><span>نام و نام خانوادگی</span>
           <Input type="text" required minLength={2} maxLength={100} value={form.name} onValueChange={(v) => setForm({ ...form, name: v })} /></label>
         <label className="field"><span>روش تماس دلخواه</span>
-          <select value={form.contactMethod} onChange={(e) => setForm({ ...form, contactMethod: e.target.value })}>
+          <PSelect value={form.contactMethod} onValueChange={(v) => setForm({ ...form, contactMethod: v })}>
             {!p.contactMethod && <option value="">—</option>}
-            {Object.entries(CONTACT).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
+            {Object.entries(CONTACT).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</PSelect></label>
         <label className="field"><span>نشانی</span>
           <textarea maxLength={300} value={form.address} onChange={(e) => setForm({ ...form, address: e.target.value })} /></label>
         <ErrorNote error={profileAct.error} />
@@ -130,8 +130,8 @@ export function CustomerInfo() {
             <label className="field"><span>سیستم‌عامل</span>
               <Input type="text" list="device-os" maxLength={60} value={dev.os} onValueChange={(v) => setDev({ ...dev, os: v })} /></label>
             <label className="field"><span>برنامهٔ اتصال</span>
-              <select value={dev.tool} onChange={(e) => setDev({ ...dev, tool: e.target.value })}>
-                {Object.entries(REQUEST_TOOL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
+              <PSelect value={dev.tool} onValueChange={(v) => setDev({ ...dev, tool: v })}>
+                {Object.entries(REQUEST_TOOL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</PSelect></label>
             <label className="field"><span>شناسهٔ اتصال</span>
               <Input type="text" dir="ltr" maxLength={40} value={dev.remoteId} onValueChange={(v) => setDev({ ...dev, remoteId: v })} /></label>
           </div>
