@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from "react";
+import { Button } from "glisse";
 import { Link, useNavigate } from "react-router";
 import { api } from "../api";
 import { useSession } from "../session";
@@ -42,7 +43,7 @@ export function SignUp() {
           <span><Link to="/policy/privacy" target="_blank">اطلاعیهٔ حریم خصوصی</Link> را خواندم و می‌پذیرم.</span></label>
         <p className="muted small">این متن‌ها هنوز پیش‌نویس‌اند و ممکن است تغییر کنند؛ در آن صورت دوباره از تو تأیید گرفته می‌شود.</p>
         <ErrorNote error={error} />
-        <button className="btn-primary block" disabled={busy}>{busy ? "در حال ثبت…" : "ساخت حساب"}</button>
+        <Button type="submit" className="block" variant="filled" disabled={busy}>{busy ? "در حال ثبت…" : "ساخت حساب"}</Button>
         <p className="small">حساب داری؟ <Link to="/signin">وارد شو</Link></p>
       </form>
     </EntryLayout>

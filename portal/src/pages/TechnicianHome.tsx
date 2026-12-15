@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { Button, Switch } from "glisse";
 import { Link, Navigate, useNavigate } from "react-router";
 import { ageTier, api, ApiError, faAge, faDate, faTime } from "../api";
 import { APPOINTMENT, REQUEST_TOOL, REQUEST_TYPE, SAMPLE_LABEL } from "../fa";
@@ -37,7 +38,7 @@ export function Availability({ compact = false }: { compact?: boolean }) {
   if (available === null && !failed) return null;
   if (compact) return (
     <span aria-live="polite">
-      <button type="button" role="switch" className="switch" aria-checked={!!available} disabled={!!leaveUntil} onClick={() => void send(!available)}><span className="sw-label">در دسترس هستم</span></button>
+      <label className="sw-row"><span className="sw-label">در دسترس هستم</span> <Switch checked={!!available} disabled={!!leaveUntil} onCheckedChange={() => void send(!available)} /></label>
       <span className="sr-only">{leaveUntil ? "در مرخصی هستی." : failed ? "ارتباط با سرور برقرار نشد." : available ? "روی سایت آنلاین شمرده می‌شوی." : "روی سایت شمرده نمی‌شوی."}</span>
     </span>
   );
@@ -49,7 +50,7 @@ export function Availability({ compact = false }: { compact?: boolean }) {
         {failed && <p className="small">ارتباط با سرور برقرار نشد؛ وضعیتت ممکن است به‌روز نباشد.</p>}
         {available && <p className="small">تا وقتی این صفحه باز است وضعیتت هر ۳۰ ثانیه تأیید می‌شود. اگر صفحه بسته شود، بعد از ۲ دقیقه دیگر آنلاین شمرده نمی‌شوی.</p>}
       </div>
-      <button type="button" role="switch" className="switch" aria-checked={!!available} disabled={!!leaveUntil} onClick={() => void send(!available)}>در دسترس هستم</button>
+      <label className="sw-row"><span>در دسترس هستم</span> <Switch checked={!!available} disabled={!!leaveUntil} onCheckedChange={() => void send(!available)} /></label>
     </section>
   );
 }
@@ -102,8 +103,8 @@ export function QueueBoard({ base }: { base: "/technician" | "/admin/work" }) {
         </section>
       ) : <p className="muted pv-idle">الان درخواست فعالی نداری؛ می‌توانی یکی را از صف برداری.</p>}
       {q.isSenior && <div className="seg" role="tablist">
-        <button type="button" role="tab" aria-selected={tab === "waiting"} onClick={() => setTab("waiting")}>صف ({q.waiting.length})</button>
-        <button type="button" role="tab" aria-selected={tab === "escalated"} onClick={() => setTab("escalated")}>ارجاع‌شده‌ها ({q.escalated.length})</button>
+        <Button role="tab" aria-selected={tab === "waiting"} onClick={() => setTab("waiting")}>صف ({q.waiting.length})</Button>
+        <Button role="tab" aria-selected={tab === "escalated"} onClick={() => setTab("escalated")}>ارجاع‌شده‌ها ({q.escalated.length})</Button>
       </div>}
       <ErrorNote error={act.error} />
       {loadError ? <ErrorNote error={loadError} /> : null}
@@ -124,7 +125,7 @@ export function QueueBoard({ base }: { base: "/technician" | "/admin/work" }) {
                   {r.escalationNote && <p className="small q-note">ارجاع: <Highlight text={r.escalationNote} words={words} /></p>}
                   <p className="muted small q-meta"><Highlight text={[r.category, r.os, r.tool && REQUEST_TOOL[r.tool]].filter(Boolean).join(" · ")} words={words} /></p>
                 </td>
-                <td data-label=""><button type="button" className="btn-primary q-claim" disabled={act.busy || !!q.mine} aria-describedby={q.mine ? "claim-why" : undefined} onClick={() => void claim(r.id)}>برداشتن</button></td>
+                <td data-label=""><Button className="q-claim" variant="filled" disabled={act.busy || !!q.mine} aria-describedby={q.mine ? "claim-why" : undefined} onClick={() => void claim(r.id)}>برداشتن</Button></td>
               </tr>
             );
           })}</tbody>

@@ -1,4 +1,5 @@
 import { useEffect, useState, type FormEvent } from "react";
+import { Button } from "glisse";
 import { Link, useNavigate, useSearchParams } from "react-router";
 import { api } from "../api";
 import { CONTACT, OS_CHOICES, ONSITE_TOPICS, REMOTE_TOPICS, REQUEST_TOOL, REQUEST_TYPE, SLOTS, VISIT } from "../fa";
@@ -101,7 +102,7 @@ export function CustomerNewRequest() {
             <textarea required minLength={5} maxLength={300} value={f.address} onChange={(e) => set("address", e.target.value)} /></label>}
         </>}
         <ErrorNote error={act.error} />
-        <button className="btn-primary block" disabled={act.busy}>ثبت درخواست</button>
+        <Button type="submit" className="block" variant="filled" disabled={act.busy}>ثبت درخواست</Button>
       </form>
     </main>
   );

@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from "react";
+import { Button } from "glisse";
 import { Navigate } from "react-router";
 import { api, faDigits, latinDigits } from "../api";
 import { useApplication } from "../useApplication";
@@ -52,7 +53,7 @@ export function Verify() {
           {!c.emailVerified && <>
             <p className="muted small">روی پیوندی که به ایمیلت فرستاده شده بزن. اگر پیوند را نداری، دوباره بفرست.</p>
             <ErrorNote error={emailAct.error} />
-            <button type="button" className="btn-ghost" disabled={emailAct.busy} onClick={resendEmail}>فرستادن دوبارهٔ پیوند</button>
+            <Button disabled={emailAct.busy} onClick={resendEmail}>فرستادن دوبارهٔ پیوند</Button>
           </>}
         </section>
         <section className="card">
@@ -64,7 +65,7 @@ export function Verify() {
               {phoneAct.error instanceof Error && phoneAct.error.message === "bad"
                 ? <div className="note bad" role="alert">شمارهٔ موبایل را درست وارد کن؛ ۱۱ رقم و با ۰۹ شروع شود.</div>
                 : <ErrorNote error={phoneAct.error} />}
-              <button className="btn-primary" disabled={phoneAct.busy}>فرستادن کد</button>
+              <Button type="submit" variant="filled" disabled={phoneAct.busy}>فرستادن کد</Button>
             </form>
           ) : (
             <form onSubmit={confirmCode}>
@@ -74,15 +75,15 @@ export function Verify() {
                 <input type="text" dir="ltr" inputMode="numeric" autoComplete="one-time-code" required value={code} onChange={(e) => setCode(e.target.value)} /></label>
               <ErrorNote error={phoneAct.error} />
               <div className="row">
-                <button className="btn-primary" disabled={phoneAct.busy}>تأیید شماره</button>
-                <button type="button" className="btn-ghost" onClick={() => { setSentTo(null); setCode(""); }}>شمارهٔ دیگر</button>
+                <Button type="submit" variant="filled" disabled={phoneAct.busy}>تأیید شماره</Button>
+                <Button onClick={() => { setSentTo(null); setCode(""); }}>شمارهٔ دیگر</Button>
               </div>
             </form>
           )}
         </section>
       </div>
       <DevMessages phone={sentTo ?? undefined} refreshKey={tick} />
-      <button type="button" className="btn-ghost" onClick={() => { void reload(); setTick((t) => t + 1); }}>به‌روزرسانی وضعیت</button>
+      <Button onClick={() => { void reload(); setTick((t) => t + 1); }}>به‌روزرسانی وضعیت</Button>
     </main>
   );
 }

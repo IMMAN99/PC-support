@@ -1,4 +1,5 @@
 import { useEffect, useState, type FormEvent } from "react";
+import { Button } from "glisse";
 import { useNavigate } from "react-router";
 import { api, ApiError, faDigits, latinDigits } from "../api";
 import { CR_STATUS, CR_SUBJECT, SKILLS, STAFF_ROLE, STAFF_ROLE_JOB, TOOLS } from "../fa";
@@ -44,7 +45,7 @@ export function Account() {
 type Section = "username" | "email" | "mobile" | "password";
 interface Edit { open: boolean; onOpen: () => void; onClose: () => void }
 const EditButton = ({ what, onOpen }: { what: string; onOpen: () => void }) =>
-  <button type="button" className="btn-ghost" aria-label={`ویرایش ${what}`} onClick={onOpen}>ویرایش</button>;
+  <Button aria-label={`ویرایش ${what}`} onClick={onOpen}>ویرایش</Button>;
 
 function UsernameSection({ open, onOpen, onClose }: Edit) {
   const { me, refresh } = useSession();
@@ -67,8 +68,8 @@ function UsernameSection({ open, onOpen, onClose }: Edit) {
         <label className="field"><span>نام کاربری</span>
           <input type="text" dir="ltr" required minLength={3} maxLength={30} value={username} onChange={(e) => setUsername(e.target.value)} /></label>
         <AccountError error={act.error} />
-        <div className="row"><button className="btn-ghost" disabled={act.busy}>ذخیرهٔ نام کاربری</button>
-          <button type="button" className="btn-ghost" onClick={onClose}>انصراف</button></div>
+        <div className="row"><Button type="submit" disabled={act.busy}>ذخیرهٔ نام کاربری</Button>
+          <Button onClick={onClose}>انصراف</Button></div>
       </form>}
       {saved && !open && <div className="note ok" role="status">ذخیره شد.</div>}
     </Card>
@@ -108,8 +109,8 @@ function EmailSection({ open, onOpen, onClose }: Edit) {
           <label className="field"><span>ایمیل جدید</span>
             <input type="email" dir="ltr" required maxLength={254} value={newEmail} onChange={(e) => setNewEmail(e.target.value)} /></label>
           <AccountError error={act.error} />
-          <div className="row"><button className="btn-ghost" disabled={act.busy}>ارسال کد</button>
-            <button type="button" className="btn-ghost" onClick={onClose}>انصراف</button></div>
+          <div className="row"><Button type="submit" disabled={act.busy}>ارسال کد</Button>
+            <Button onClick={onClose}>انصراف</Button></div>
         </form>
       ) : (
         <form onSubmit={confirm}>
@@ -119,8 +120,8 @@ function EmailSection({ open, onOpen, onClose }: Edit) {
             <input type="text" dir="ltr" inputMode="numeric" autoComplete="one-time-code" required value={code} onChange={(e) => setCode(e.target.value)} /></label>
           <AccountError error={act.error} />
           <div className="row">
-            <button className="btn-ghost" disabled={act.busy}>تأیید ایمیل</button>
-            <button type="button" className="btn-ghost" onClick={() => { setSentTo(null); setCode(""); act.setError(null); }}>ایمیل دیگر</button>
+            <Button type="submit" disabled={act.busy}>تأیید ایمیل</Button>
+            <Button onClick={() => { setSentTo(null); setCode(""); act.setError(null); }}>ایمیل دیگر</Button>
           </div>
         </form>
       )}
@@ -165,8 +166,8 @@ function MobileSection({ open, onOpen, onClose }: Edit) {
           {act.error instanceof Error && act.error.message === "bad"
             ? <div className="note bad" role="alert">شمارهٔ موبایل را درست وارد کن؛ ۱۱ رقم و با ۰۹ شروع شود.</div>
             : <AccountError error={act.error} />}
-          <div className="row"><button className="btn-ghost" disabled={act.busy}>ارسال کد</button>
-            <button type="button" className="btn-ghost" onClick={onClose}>انصراف</button></div>
+          <div className="row"><Button type="submit" disabled={act.busy}>ارسال کد</Button>
+            <Button onClick={onClose}>انصراف</Button></div>
         </form>
       ) : (
         <form onSubmit={confirm}>
@@ -176,8 +177,8 @@ function MobileSection({ open, onOpen, onClose }: Edit) {
             <input type="text" dir="ltr" inputMode="numeric" autoComplete="one-time-code" required value={code} onChange={(e) => setCode(e.target.value)} /></label>
           <AccountError error={act.error} />
           <div className="row">
-            <button className="btn-ghost" disabled={act.busy}>تأیید شماره</button>
-            <button type="button" className="btn-ghost" onClick={() => { setSentTo(null); setCode(""); act.setError(null); }}>شمارهٔ دیگر</button>
+            <Button type="submit" disabled={act.busy}>تأیید شماره</Button>
+            <Button onClick={() => { setSentTo(null); setCode(""); act.setError(null); }}>شمارهٔ دیگر</Button>
           </div>
         </form>
       )}
@@ -215,8 +216,8 @@ function PasswordSection({ open, onOpen, onClose }: Edit) {
         <p className="muted small">حداقل ۱۲ حرف. بعد از تغییر رمز، از همهٔ دستگاه‌های دیگر خارج می‌شوی.</p>
         {mismatch && <div className="note bad" role="alert">رمز جدید و تکرارش یکی نیستند.</div>}
         <AccountError error={act.error} />
-        <div className="row"><button className="btn-ghost" disabled={act.busy}>تغییر رمز</button>
-          <button type="button" className="btn-ghost" onClick={onClose}>انصراف</button></div>
+        <div className="row"><Button type="submit" disabled={act.busy}>تغییر رمز</Button>
+          <Button onClick={onClose}>انصراف</Button></div>
       </form>}
       {done && !open && <div className="note ok" role="status">رمز عوض شد. از بقیهٔ دستگاه‌ها خارج شدی.</div>}
     </Card>
@@ -265,7 +266,7 @@ function WorkProfileSection() {
             <input type="text" maxLength={200} value={f.preferredHours} onChange={(e) => setF({ ...f, preferredHours: e.target.value })} /></label>
           <AccountError error={act.error} />
           {saved && <div className="note ok" role="status">ذخیره شد.</div>}
-          <button className="btn-primary" disabled={act.busy}>ذخیرهٔ پروفایل کاری</button>
+          <Button type="submit" variant="filled" disabled={act.busy}>ذخیرهٔ پروفایل کاری</Button>
         </form>
       )}
       {!f && <AccountError error={act.error} />}
@@ -315,7 +316,7 @@ function ChangeRequestsSection({ approved }: { approved: boolean }) {
           {r.newName && <p className="small">نام جدید: {r.newName}</p>}
           <p className="small muted">{r.note}</p>
           {r.status === "rejected" && r.reason && <p className="note bad small">دلیل رد: {r.reason}</p>}
-          {r.status === "open" && <button type="button" className="btn-ghost" disabled={act.busy} onClick={() => void withdraw(r.id)}>پس گرفتن</button>}
+          {r.status === "open" && <Button disabled={act.busy} onClick={() => void withdraw(r.id)}>پس گرفتن</Button>}
         </li>))}</ul>}
       <form onSubmit={submit}>
         <label className="field"><span>چه چیزی اصلاح شود؟</span>
@@ -330,7 +331,7 @@ function ChangeRequestsSection({ approved }: { approved: boolean }) {
         <p className="muted small">{subject === "name" ? "فایل برای تغییر نام اختیاری است. " : ""}فقط JPG، PNG یا PDF تا ۱۰ مگابایت.</p>
         <AccountError error={act.error} />
         {sent && <div className="note ok" role="status">درخواستت ثبت شد.</div>}
-        <button className="btn-ghost" disabled={act.busy}>ارسال درخواست</button>
+        <Button type="submit" disabled={act.busy}>ارسال درخواست</Button>
       </form>
     </Card>
   );

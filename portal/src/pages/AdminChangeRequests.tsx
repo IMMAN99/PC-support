@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { Button } from "glisse";
 import { Link, useParams } from "react-router";
 import { api, faDate } from "../api";
 import { CR_STATUS, CR_SUBJECT } from "../fa";
@@ -93,13 +94,13 @@ export function AdminChangeRequest() {
           {isName && <label className="field"><span>نام جدید</span>
             <input type="text" required minLength={3} maxLength={100} value={newName} onChange={(e) => setNewName(e.target.value)} /></label>}
           <div className="row">
-            <button type="button" className="btn-primary" disabled={act.busy || (isName && newName.trim().length < 3)} onClick={async () => {
-              if (await confirm({ title: isName ? `نام به «${newName.trim()}» تغییر کند؟` : "مدرک جدید جایگزین مدرک فعلی شود؟", confirmLabel: "تأیید" })) void post("approve", isName ? { newName: newName.trim() } : {});
-            }}>تأیید</button>
+            <Button variant="filled" disabled={act.busy || (isName && newName.trim().length < 3)} onClick={async () => {
+ if (await confirm({ title: isName ? `نام به «${newName.trim()}» تغییر کند؟` : "مدرک جدید جایگزین مدرک فعلی شود؟", confirmLabel: "تأیید" })) void post("approve", isName ? { newName: newName.trim() } : {});
+ }}>تأیید</Button>
           </div>
           <label className="field mt-16"><span>دلیل رد (به کارشناس نشان داده می‌شود)</span>
             <textarea value={reason} onChange={(e) => setReason(e.target.value)} /></label>
-          <button type="button" className="btn-danger-link" disabled={act.busy || reason.trim().length < 3} onClick={() => void post("reject", { reason: reason.trim() })}>رد</button>
+          <Button destructive disabled={act.busy || reason.trim().length < 3} onClick={() => void post("reject", { reason: reason.trim() })}>رد</Button>
         </Card>
       ) : d.reason && <Card title="دلیل" icon="alert"><p className="user-text">{d.reason}</p></Card>}
     {dialog}

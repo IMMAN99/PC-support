@@ -1,4 +1,5 @@
 import { useEffect, useState, type FormEvent } from "react";
+import { Button } from "glisse";
 import { useNavigate } from "react-router";
 import { api, ApiError, faDigits, latinDigits } from "../api";
 import { homeFor, useSession } from "../session";
@@ -62,7 +63,7 @@ export function CustomerSignIn() {
           <label className="field"><span>شمارهٔ موبایل</span>
             <input type="tel" dir="ltr" inputMode="tel" autoComplete="tel" placeholder="09xxxxxxxxx" required value={mobile} onChange={(e) => setMobile(e.target.value)} /></label>
           {message ? <div className="note bad" role="alert">{message}</div> : <ErrorNote error={error} />}
-          <button className="btn-primary block" disabled={busy}>فرستادن کد</button>
+          <Button type="submit" className="block" variant="filled" disabled={busy}>فرستادن کد</Button>
         </form>
       ) : (
         <form onSubmit={signIn} className="card">
@@ -71,10 +72,10 @@ export function CustomerSignIn() {
           <CodeInput value={code} onChange={setCode} autoFocus />
           {message ? <div className="note bad" role="alert">{message}</div> : <ErrorNote error={error} />}
           <div className="row">
-            <button className="btn-primary" disabled={busy || code.length < 6}>ورود</button>
-            <button type="button" className="btn-ghost" disabled={busy || wait > 0} onClick={() => void resend()}>
-              {wait > 0 ? `ارسال دوباره (${faDigits(wait)} ثانیه)` : "ارسال دوباره"}</button>
-            <button type="button" className="btn-ghost" onClick={() => { setSentTo(null); setCode(""); setError(null); setWait(0); }}>شمارهٔ دیگر</button>
+            <Button type="submit" variant="filled" disabled={busy || code.length < 6}>ورود</Button>
+            <Button disabled={busy || wait > 0} onClick={() => void resend()}>
+              {wait > 0 ? `ارسال دوباره (${faDigits(wait)} ثانیه)` : "ارسال دوباره"}</Button>
+            <Button onClick={() => { setSentTo(null); setCode(""); setError(null); setWait(0); }}>شمارهٔ دیگر</Button>
           </div>
         </form>
       )}

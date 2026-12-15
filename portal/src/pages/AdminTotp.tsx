@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type ClipboardEvent, type FormEvent, type KeyboardEvent } from "react";
+import { Button } from "glisse";
 import { useNavigate } from "react-router";
 import { createPortal } from "react-dom";
 import QRCode from "qrcode";
@@ -16,7 +17,7 @@ function CopyButton({ text, label, selectRef }: { text: string; label: string; s
     try { await navigator.clipboard.writeText(text); setDone(true); setTimeout(() => setDone(false), 1400); }
     catch { const el = selectRef?.current; if (el) window.getSelection()?.selectAllChildren(el); }
   }
-  return <button type="button" className="btn-ghost" onClick={copy}>{done ? "کپی شد" : label}</button>;
+  return <Button onClick={copy}>{done ? "کپی شد" : label}</Button>;
 }
 
 /** First admin sign-in: switch on TOTP before any admin page opens (the server enforces the same rule). */
@@ -93,7 +94,7 @@ export function AdminTotp() {
             <label className="field"><span>برای شروع، رمز عبورت را دوباره وارد کن</span>
               <input type="password" dir="ltr" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} /></label>
             <ErrorNote error={act.error} />
-            <button className="btn-primary block" disabled={act.busy}>ادامه</button>
+            <Button type="submit" className="block" variant="filled" disabled={act.busy}>ادامه</Button>
           </form>
         ) : (
           <div className="card totp">
@@ -106,14 +107,14 @@ export function AdminTotp() {
               <h2 ref={heading} tabIndex={-1}>این کد را با برنامهٔ Authenticator اسکن کن</h2>
               <div className="qrbox">
                 {qr && <img className="qr" src={qr} alt={QR_ALT} />}
-                <button type="button" className="btn-ghost" ref={fsBtn} onClick={() => setFull(true)}>تمام‌صفحه</button>
+                <Button ref={fsBtn} onClick={() => setFull(true)}>تمام‌صفحه</Button>
               </div>
               <p className="small muted tc">اسکن نشد؟ کلید را دستی وارد کن (زمان‌محور)</p>
               <div className="keyrow">
                 <code className="mono key" ref={keyEl}>{secret.replace(/(.{4})(?=.)/g, "$1 ")}</code>
                 <CopyButton text={secret} label="کپی" selectRef={keyEl} />
               </div>
-              <button type="button" className="btn-primary block" onClick={() => setStep(2)}>ادامه</button>
+              <Button className="block" variant="filled" onClick={() => setStep(2)}>ادامه</Button>
             </>}
             {step === 2 && <>
               <h2 ref={heading} tabIndex={-1}>کدهای پشتیبان را جای امن نگه دار</h2>
@@ -122,8 +123,8 @@ export function AdminTotp() {
               <div className="tc"><CopyButton text={setup.backupCodes.join("\n")} label="کپی همهٔ کدها" selectRef={codesEl} /></div>
               <label className="check"><input type="checkbox" checked={saved} onChange={(e) => setSaved(e.target.checked)} /><span>کدها را جای امن ذخیره کردم</span></label>
               <div className="nav">
-                <button type="button" className="btn-ghost" onClick={() => setStep(1)}>قبلی</button>
-                <button type="button" className="btn-primary" disabled={!saved} onClick={() => setStep(3)}>ادامه</button>
+                <Button onClick={() => setStep(1)}>قبلی</Button>
+                <Button variant="filled" disabled={!saved} onClick={() => setStep(3)}>ادامه</Button>
               </div>
             </>}
             {step === 3 && <form onSubmit={confirm}>
@@ -139,8 +140,8 @@ export function AdminTotp() {
               </div>
               <ErrorNote error={act.error} />
               <div className="nav">
-                <button type="button" className="btn-ghost" onClick={() => setStep(2)}>قبلی</button>
-                <button className="btn-primary" disabled={act.busy || digits.join("").length < 6}>فعال کردن</button>
+                <Button onClick={() => setStep(2)}>قبلی</Button>
+                <Button type="submit" variant="filled" disabled={act.busy || digits.join("").length < 6}>فعال کردن</Button>
               </div>
               <p className="muted small tc">کد هر ۳۰ ثانیه عوض می‌شود.</p>
             </form>}
@@ -149,7 +150,7 @@ export function AdminTotp() {
       </main>
       {full && createPortal(
         <div className="qr-full" role="dialog" aria-modal="true" aria-label="کد QR تمام‌صفحه">
-          <button type="button" className="qr-full-x" ref={closeBtn} onClick={closeFull}>بستن</button>
+          <Button className="qr-full-x" ref={closeBtn} onClick={closeFull}>بستن</Button>
           <img className="qr-big" src={qrBig || qr} alt={QR_ALT} />
           <p>با دوربین برنامهٔ Authenticator این کد را اسکن کن</p>
         </div>,

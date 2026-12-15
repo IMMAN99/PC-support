@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { Button } from "glisse";
 import { api, exampleDate, faDate, faDigits, faTime, jalaliToIso, latinDigits, leaveEndMs } from "../api";
 import { LEAVE_ERRORS, LEAVE_STATUS } from "../fa";
 import { Card, ErrorNote, useAction, StatusBadge } from "../components/ui";
@@ -58,7 +59,7 @@ export function Leave() {
           <p className="muted small" id="leaveDateHint">تاریخ شمسی بنویس، مثلاً {exampleDate()}. ساعت را ۲۴ ساعته بنویس، مثلاً ۰۹:۳۰.</p>
           {bad && <div className="note bad" role="alert">تاریخ یا ساعت را درست وارد کن؛ مثل {exampleDate()} و ۰۹:۳۰.</div>}
           <label className="field"><span>دلیل (اختیاری)</span><textarea maxLength={300} value={reason} onChange={(e) => setReason(e.target.value)} /></label>
-          <button type="submit" className="btn-primary" disabled={act.busy}>ثبت درخواست مرخصی</button>
+          <Button type="submit" variant="filled" disabled={act.busy}>ثبت درخواست مرخصی</Button>
           {done && <p className="note ok" role="status">درخواستت ثبت شد؛ منتظر تأیید مدیر باش.</p>}
         </form>
       </Card>
@@ -70,17 +71,17 @@ export function Leave() {
               {faDate(l.startsAt)} · {faDigits(l.hours)} ساعت
               {l.reason && <span className="muted small user-text"> · {l.reason}</span>}
               {l.decisionReason && <p className="small">دلیل: {l.decisionReason}</p>}
-              {cancellable(l) && <> <button type="button" className="btn-danger-link" disabled={act.busy} onClick={() => void cancel(l.id)}>لغو</button></>}
+              {cancellable(l) && <> <Button destructive disabled={act.busy} onClick={() => void cancel(l.id)}>لغو</Button></>}
               {l.endedAt && <p className="small">پایان زودتر تأیید شد · تا {faTime(l.endedAt)}</p>}
               {l.endRequestedAt && !l.endDecision && leaveEndMs(l) > Date.now() && <p className="small">درخواست پایان مرخصی: در انتظار تأیید</p>}
               {l.endDecision === "rejected" && <p className="small">درخواست پایان رد شد{l.endDecisionReason && <> · دلیل: {l.endDecisionReason}</>}</p>}
               {endable(l) && (ending === l.id ? (
                 <div>
                   <label className="field"><span>دلیل پایان (اختیاری)</span><textarea maxLength={300} value={endReason} onChange={(e) => setEndReason(e.target.value)} /></label>
-                  <button type="button" className="btn-primary" disabled={act.busy} onClick={() => void sendEnd(l.id)}>ارسال</button>{" "}
-                  <button type="button" className="btn-ghost" onClick={() => setEnding(null)}>بستن</button>
+                  <Button variant="filled" disabled={act.busy} onClick={() => void sendEnd(l.id)}>ارسال</Button>{" "}
+                  <Button onClick={() => setEnding(null)}>بستن</Button>
                 </div>
-              ) : <> <button type="button" className="btn-ghost" disabled={act.busy} onClick={() => { setEnding(l.id); setEndReason(""); }}>درخواست پایان مرخصی</button></>)}
+              ) : <> <Button disabled={act.busy} onClick={() => { setEnding(l.id); setEndReason(""); }}>درخواست پایان مرخصی</Button></>)}
             </li>
           ))}</ul>
         ))}

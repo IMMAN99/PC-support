@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from "react";
+import { Button } from "glisse";
 import { Link, useNavigate } from "react-router";
 import { api, latinDigits } from "../api";
 import { homeFor, useSession } from "../session";
@@ -45,8 +46,8 @@ export function SignIn({ tab = "staff" }: { tab?: "customer" | "staff" }) {
 
   const go = (t: "customer" | "staff") => { if (t !== tab) navigate(t === "customer" ? "/customer/signin" : "/signin", { replace: true }); };
   const tabs = (["customer", "staff"] as const).map((t) =>
-    <button key={t} type="button" role="tab" id={`tab-${t}`} aria-selected={tab === t} aria-controls="entry-panel" className="entry-tab" onClick={() => go(t)}>
-      {t === "customer" ? "مشتری" : "کارشناس و مدیر"}</button>);
+    <Button key={t} role="tab" id={`tab-${t}`} aria-selected={tab === t} aria-controls="entry-panel" className="entry-tab" onClick={() => go(t)}>
+      {t === "customer" ? "مشتری" : "کارشناس و مدیر"}</Button>);
   return (
     <EntryLayout>
       <div className="entry-tabs" role="tablist" aria-label="نوع ورود">{tabs}</div>
@@ -59,7 +60,7 @@ export function SignIn({ tab = "staff" }: { tab?: "customer" | "staff" }) {
           <label className="field"><span>رمز عبور</span>
             <input type="password" dir="ltr" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} /></label>
           <ErrorNote error={error} />
-          <button className="btn-primary block" disabled={busy}>{busy ? "در حال ورود…" : "ورود"}</button>
+          <Button type="submit" className="block" variant="filled" disabled={busy}>{busy ? "در حال ورود…" : "ورود"}</Button>
           <p className="small row between">
             <Link to="/forgot">رمزم را فراموش کرده‌ام</Link>
             <Link to="/signup">ثبت‌نام کارشناس</Link>
@@ -72,9 +73,9 @@ export function SignIn({ tab = "staff" }: { tab?: "customer" | "staff" }) {
             <input type="text" inputMode={backup ? "text" : "numeric"} dir="ltr" autoComplete="one-time-code" required autoFocus
               value={code} onChange={(e) => setCode(e.target.value)} /></label>
           <ErrorNote error={error} />
-          <button className="btn-primary block" disabled={busy}>تأیید</button>
-          <p className="small"><button type="button" className="btn-ghost" onClick={() => { setBackup(!backup); setCode(""); }}>
-            {backup ? "استفاده از کد برنامه" : "به برنامه دسترسی ندارم؛ کد پشتیبان دارم"}</button></p>
+          <Button type="submit" className="block" variant="filled" disabled={busy}>تأیید</Button>
+          <p className="small"><Button onClick={() => { setBackup(!backup); setCode(""); }}>
+            {backup ? "استفاده از کد برنامه" : "به برنامه دسترسی ندارم؛ کد پشتیبان دارم"}</Button></p>
         </form>
       )}</>}
       </div>

@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { Button } from "glisse";
 import { Link } from "react-router";
 import { api, ApiError, faDate, faDigits } from "../api";
 import { AUDIT_ACTIONS, AUDIT_ACTION_GROUPS, AUDIT_GROUP_LABEL, AUDIT_LABEL, ROLE_NAME, errorText } from "../fa";
@@ -56,7 +57,7 @@ function PersonPicker({ person, onPick }: { person: { id: string; name: string }
       {person.id && (
         <div className="row">
           <span className="badge">{person.name || `شناسه ${person.id.slice(0, 8)}`}</span>
-          <button type="button" onClick={() => onPick({ id: "", name: "" })}>پاک کردن</button>
+          <Button onClick={() => onPick({ id: "", name: "" })}>پاک کردن</Button>
         </div>
       )}
       <input id="audit-person" type="search" placeholder="نام، نام کاربری، ایمیل یا شناسه" value={text} onChange={(e) => setText(e.target.value)} />
@@ -65,13 +66,13 @@ function PersonPicker({ person, onPick }: { person: { id: string; name: string }
         {found && found.length === 0 && <p>چیزی پیدا نشد</p>}
       </div>
       {found && found.length === 0 && ID_SHAPE.test(text.trim()) && (
-        <button type="button" onClick={() => { onPick({ id: text.trim(), name: "" }); setText(""); }}>فیلتر با شناسه</button>
+        <Button onClick={() => { onPick({ id: text.trim(), name: "" }); setText(""); }}>فیلتر با شناسه</Button>
       )}
       {error != null && <div className="note bad row" role="alert"><span>{badRequest ? errorText(badRequest) : "جستجو انجام نشد؛ دوباره امتحان کن."}</span>
-        {!badRequest && <button type="button" onClick={() => setAgain((n) => n + 1)}>دوباره</button>}</div>}
+        {!badRequest && <Button onClick={() => setAgain((n) => n + 1)}>دوباره</Button>}</div>}
       {found && found.length > 0 && <ul className="plain">{found.map((p) => (
-        <li key={p.id}><button type="button" onClick={() => { onPick({ id: p.id, name: p.name }); setText(""); }}>
-          {p.name} <span className="muted small">{ROLE_NAME[p.role] ?? p.role}{p.username ? ` · ${p.username}` : ""}</span></button></li>
+        <li key={p.id}><Button onClick={() => { onPick({ id: p.id, name: p.name }); setText(""); }}>
+          {p.name} <span className="muted small">{ROLE_NAME[p.role] ?? p.role}{p.username ? ` · ${p.username}` : ""}</span></Button></li>
       ))}</ul>}
     </div>
   );
@@ -109,7 +110,7 @@ export function AdminAudit() {
         {s.state === "ready" && s.total !== null && <p>{faDigits(s.total)} نتیجه</p>}
       </div>
       {s.state === "error" && <div className="note bad row" role="alert"><span>{s.errorMessage ?? "جستجو انجام نشد؛ دوباره امتحان کن."}</span>
-        {!s.errorMessage && <button type="button" className="btn-ghost" onClick={s.retry}>دوباره</button>}</div>}
+        {!s.errorMessage && <Button onClick={s.retry}>دوباره</Button>}</div>}
       {s.state === "idle" && s.items.length === 0 && <EmptyState icon="history" title="موردی نیست." />}
       {s.items.length > 0 && <SearchResults busy={s.state === "loading"} hasMore={s.hasMore} onMore={s.loadMore}><div className="card table-wrap"><table className="cards-on-phone pv-table">
         <thead><tr><th>زمان</th><th>رویداد</th><th>انجام‌دهنده</th><th>هدف</th><th>جزئیات</th><th>IP</th></tr></thead>

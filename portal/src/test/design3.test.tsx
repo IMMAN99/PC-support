@@ -157,11 +157,12 @@ describe("request actions (DES-14)", () => {
   it("cancel is a link that opens a panel whose red button is the confirmation", async () => {
     detail();
     const link = await screen.findByRole("button", { name: "لغو" });
-    expect(link).toHaveClass("btn-danger-link");
+    expect(link).toHaveAttribute("data-destructive");   // Glisse destructive Button (was class btn-danger-link)
     fireEvent.click(link);
     expect(screen.queryByRole("alertdialog")).toBeNull();
     const confirmBtn = screen.getByRole("button", { name: "لغو درخواست" });
-    expect(confirmBtn).toHaveClass("btn-danger");
+    expect(confirmBtn).toHaveAttribute("data-destructive");
+    expect(confirmBtn).toHaveAttribute("data-variant", "filled");   // was class btn-danger
     expect(confirmBtn).toBeDisabled();
     fireEvent.change(screen.getByLabelText(/دلیل لغو/), { target: { value: "مشتری جواب نداد" } });
     fireEvent.click(confirmBtn);
@@ -170,7 +171,7 @@ describe("request actions (DES-14)", () => {
   it("keeps one primary action in the bar, also while waiting for the customer", async () => {
     const { container } = detail("waiting_customer");
     await screen.findByRole("button", { name: "ادامهٔ کار" });
-    expect(container.querySelectorAll(".actions-main .btn-primary")).toHaveLength(1);
+    expect(container.querySelectorAll(".actions-main [data-variant=\"filled\"]")).toHaveLength(1);
   });
   it("puts the appointment form in a panel too, not under the bar", async () => {
     detail();
@@ -240,7 +241,7 @@ describe("account page: one section at a time, one primary (DES-15)", () => {
     const { container } = account();
     await screen.findByRole("button", { name: "ذخیرهٔ پروفایل کاری" });
     fireEvent.click(screen.getByRole("button", { name: "ویرایش رمز عبور" }));
-    expect(screen.getByRole("button", { name: "تغییر رمز" })).toHaveClass("btn-ghost");
-    expect([...container.querySelectorAll(".btn-primary")].map((b) => b.textContent)).toEqual(["ذخیرهٔ پروفایل کاری"]);
+    expect(screen.getByRole("button", { name: "تغییر رمز" })).not.toHaveAttribute("data-variant", "filled");   // a plain glass Button (was class btn-ghost)
+    expect([...container.querySelectorAll("[data-variant=\"filled\"]")].map((b) => b.textContent)).toEqual(["ذخیرهٔ پروفایل کاری"]);
   });
 });

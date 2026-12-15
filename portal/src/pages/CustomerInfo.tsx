@@ -1,4 +1,5 @@
 import { useEffect, useState, type FormEvent } from "react";
+import { Button } from "glisse";
 import { useNavigate } from "react-router";
 import { api } from "../api";
 import { useSession } from "../session";
@@ -97,7 +98,7 @@ export function CustomerInfo() {
           <textarea maxLength={300} value={form.address} onChange={(e) => setForm({ ...form, address: e.target.value })} /></label>
         <ErrorNote error={profileAct.error} />
         {saved && <div className="note ok" role="status">ذخیره شد.</div>}
-        <button className="btn-primary" disabled={profileAct.busy}>ذخیره</button>
+        <Button type="submit" variant="filled" disabled={profileAct.busy}>ذخیره</Button>
       </form>
 
       <form className="card" onSubmit={saveUsername}>
@@ -106,7 +107,7 @@ export function CustomerInfo() {
           <input type="text" dir="ltr" required minLength={3} maxLength={30} value={username} onChange={(e) => setUsername(e.target.value)} /></label>
         <ErrorNote error={usernameAct.error} />
         {usernameSaved && <div className="note ok" role="status">ذخیره شد.</div>}
-        <button className="btn-primary" disabled={usernameAct.busy}>ذخیرهٔ نام کاربری</button>
+        <Button type="submit" variant="filled" disabled={usernameAct.busy}>ذخیرهٔ نام کاربری</Button>
       </form>
 
       <Card title="دستگاه‌ها" icon="phone">
@@ -116,9 +117,9 @@ export function CustomerInfo() {
             <td data-label="نام دستگاه">{x.label}</td><td data-label="سیستم‌عامل">{x.os ?? "—"}</td>
             <td data-label="برنامهٔ اتصال">{REQUEST_TOOL[x.tool] ?? x.tool}</td><td data-label="شناسهٔ اتصال"><span className="mono">{x.remoteId ?? "—"}</span></td>
             <td data-label=""><div className="row">
-              <button type="button" className="btn-ghost" disabled={deviceAct.busy}
-                onClick={() => { setEditing(x.id); setDev({ label: x.label, os: x.os ?? "", tool: x.tool, remoteId: x.remoteId ?? "" }); }}>ویرایش</button>
-              <button type="button" className="btn-danger-link" disabled={deviceAct.busy} onClick={() => void removeDevice(x)}>حذف</button>
+              <Button disabled={deviceAct.busy}
+ onClick={() => { setEditing(x.id); setDev({ label: x.label, os: x.os ?? "", tool: x.tool, remoteId: x.remoteId ?? "" }); }}>ویرایش</Button>
+              <Button destructive disabled={deviceAct.busy} onClick={() => void removeDevice(x)}>حذف</Button>
             </div></td>
           </tr>)}</tbody>
         </table></div>}
@@ -137,8 +138,8 @@ export function CustomerInfo() {
           <datalist id="device-os">{OS_CHOICES.map((o) => <option key={o} value={o} />)}</datalist>
           <ErrorNote error={deviceAct.error} />
           <div className="row">
-            <button className="btn-primary" disabled={deviceAct.busy}>{editing ? "ذخیره" : "افزودن دستگاه"}</button>
-            {editing && <button type="button" className="btn-ghost" onClick={() => { setDev(EMPTY_DEVICE); setEditing(null); }}>انصراف</button>}
+            <Button type="submit" variant="filled" disabled={deviceAct.busy}>{editing ? "ذخیره" : "افزودن دستگاه"}</Button>
+            {editing && <Button onClick={() => { setDev(EMPTY_DEVICE); setEditing(null); }}>انصراف</Button>}
           </div>
         </form>
       </Card>
@@ -147,7 +148,7 @@ export function CustomerInfo() {
         <h2><Icon name="alert" />حذف حساب</h2>
         <p className="small">حسابت و دستگاه‌هایت پاک می‌شوند و این کار برگشت ندارد.</p>
         <ErrorNote error={deleteAct.error} />
-        <button type="button" className="btn-danger-link" disabled={deleteAct.busy} onClick={() => void deleteAccount()}>حذف حساب</button>
+        <Button destructive disabled={deleteAct.busy} onClick={() => void deleteAccount()}>حذف حساب</Button>
       </section>
     {dialog}
     </main>

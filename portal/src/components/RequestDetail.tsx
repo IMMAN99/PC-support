@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { Button } from "glisse";
 import { Link, useNavigate, useParams } from "react-router";
 import { useSession } from "../session";
 import { api, exampleDate, faDate, faDigits, jalaliDateTimeToIso } from "../api";
@@ -131,9 +132,9 @@ export function RequestDetail({ role }: { role: "technician" | "admin" }) {
                 <label className="field"><span>{P.label}{P.required && <em className="req" aria-hidden="true"> *</em>}</span>
                   <textarea autoFocus required={P.required} maxLength={1000} value={note} onChange={(e) => setNote(e.target.value)} /></label>
                 <div className="row">
-                  <button type="button" className={P.danger ? "btn-danger" : "btn-primary"} disabled={act.busy || blocked || (panel === "appointment_scheduled" && !apptIso)}
-                    aria-describedby={blocked ? "apWhy" : undefined} onClick={() => void sendPanel()}>{P.confirm}</button>
-                  <button type="button" className="btn-ghost" onClick={() => setPanel(null)}>انصراف</button>
+                  <Button variant="filled" destructive={!!P.danger} disabled={act.busy || blocked || (panel === "appointment_scheduled" && !apptIso)}
+                    aria-describedby={blocked ? "apWhy" : undefined} onClick={() => void sendPanel()}>{P.confirm}</Button>
+                  <Button onClick={() => setPanel(null)}>انصراف</Button>
                 </div>
                 {blocked && <p className="why" id="apWhy">اول یادداشت را بنویس.</p>}
               </div>
@@ -141,22 +142,22 @@ export function RequestDetail({ role }: { role: "technician" | "admin" }) {
           })()}
           <div className="row actions" ref={actionsRef}>
             <div className="actions-main">
-              {isTech && s === "assigned" && <button type="button" className="btn-primary" disabled={act.busy} onClick={() => void doMove("in_progress")}>شروع کار</button>}
-              {isTech && s === "waiting_customer" && <button type="button" className="btn-primary" disabled={act.busy} onClick={() => void doMove("in_progress")}>ادامهٔ کار</button>}
+              {isTech && s === "assigned" && <Button variant="filled" disabled={act.busy} onClick={() => void doMove("in_progress")}>شروع کار</Button>}
+              {isTech && s === "waiting_customer" && <Button variant="filled" disabled={act.busy} onClick={() => void doMove("in_progress")}>ادامهٔ کار</Button>}
               {["in_progress", "waiting_customer", "appointment_scheduled"].includes(s) &&
-                <button type="button" className={isTech && s === "waiting_customer" ? "btn-ghost" : "btn-primary"} disabled={act.busy} onClick={() => openPanel("resolved")}>تمام شد</button>}
-              <button type="button" className="btn-ghost more-btn" aria-expanded={more} aria-controls="actionsMore" onClick={() => setMore((o) => !o)}><Icon name="more" />بیشتر</button>
+                <Button variant={isTech && s === "waiting_customer" ? "glass" : "filled"} disabled={act.busy} onClick={() => openPanel("resolved")}>تمام شد</Button>}
+              <Button className="more-btn" aria-expanded={more} aria-controls="actionsMore" onClick={() => setMore((o) => !o)}><Icon name="more" />بیشتر</Button>
             </div>
             <div id="actionsMore" className="actions-more" data-open={more}>
-              {isTech && s === "in_progress" && <button type="button" className="btn-ghost" disabled={act.busy} onClick={() => void doMove("waiting_customer")}>منتظر مشتری</button>}
+              {isTech && s === "in_progress" && <Button disabled={act.busy} onClick={() => void doMove("waiting_customer")}>منتظر مشتری</Button>}
               {isTech && ["assigned", "in_progress", "waiting_customer"].includes(s) &&
-                <button type="button" className="btn-ghost" disabled={act.busy} onClick={() => openPanel("escalated")}>ارجاع به کارشناس ارشد</button>}
+                <Button disabled={act.busy} onClick={() => openPanel("escalated")}>ارجاع به کارشناس ارشد</Button>}
               {isTech && ["in_progress", "waiting_customer"].includes(s) &&
-                <button type="button" className="btn-ghost" disabled={act.busy} onClick={() => openPanel("appointment_scheduled")}>نوبت حضوری</button>}
+                <Button disabled={act.busy} onClick={() => openPanel("appointment_scheduled")}>نوبت حضوری</Button>}
               {isTech && (s === "assigned" || s === "waiting_customer") &&
-                <button type="button" className="btn-ghost" disabled={act.busy} onClick={() => void post(`/api/requests/${d.id}/release`, {}, () => navigate(back))}>آزاد کردن (برگشت به صف)</button>}
+                <Button disabled={act.busy} onClick={() => void post(`/api/requests/${d.id}/release`, {}, () => navigate(back))}>آزاد کردن (برگشت به صف)</Button>}
               {(isTech ? ["assigned", "in_progress", "waiting_customer", "appointment_scheduled"] : ["new", "escalated", "assigned", "in_progress", "waiting_customer", "appointment_scheduled"]).includes(s) &&
-                <button type="button" className="btn-danger-link" disabled={act.busy} onClick={() => openPanel("cancelled")}>لغو</button>}
+                <Button destructive disabled={act.busy} onClick={() => openPanel("cancelled")}>لغو</Button>}
             </div>
           </div>
           {!isTech && <div className="mt-16">
@@ -166,10 +167,10 @@ export function RequestDetail({ role }: { role: "technician" | "admin" }) {
                 {techs.filter((t) => s !== "escalated" || t.isSenior).map((t) =>
                   <option key={t.id} value={t.id} disabled={t.busy}>{t.name}{t.isSenior ? " (ارشد)" : ""}{t.busy ? " — مشغول" : ""}</option>)}
               </select>
-              <button type="button" className="btn-primary" disabled={act.busy || !techId} onClick={() => void post(`/api/admin/requests/${d.id}/assign`, { technicianId: techId })}>سپردن</button>
+              <Button variant="filled" disabled={act.busy || !techId} onClick={() => void post(`/api/admin/requests/${d.id}/assign`, { technicianId: techId })}>سپردن</Button>
             </div>}
             {["assigned", "in_progress", "waiting_customer"].includes(s) &&
-              <button type="button" className="btn-ghost" disabled={act.busy} onClick={() => void post(`/api/admin/requests/${d.id}/unassign`)}>برگرداندن به صف</button>}
+              <Button disabled={act.busy} onClick={() => void post(`/api/admin/requests/${d.id}/unassign`)}>برگرداندن به صف</Button>}
           </div>}
         </Card>
       )}

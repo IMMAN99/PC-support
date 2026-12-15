@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { Button } from "glisse";
 import { Link, useParams } from "react-router";
 import { api, faDate, faDigits, jalaliDateTimeToIso } from "../api";
 import { DOCS, itemLabel, SKILLS, STATUS, TOOLS } from "../fa";
@@ -91,21 +92,21 @@ export function AdminReview() {
         <JalaliDateTime what="مصاحبه" date={interview.date} time={interview.time} onChange={(v) => setInterview({ ...interview, ...v })} />
         <label className="field"><span>یادداشت مصاحبه</span>
           <textarea value={interview.notes} onChange={(e) => setInterview({ ...interview, notes: e.target.value })} /></label>
-        <button type="button" className="btn-ghost" disabled={act.busy || !interview.outcome || (!!(interview.date.trim() || interview.time.trim()) && !heldIso)} onClick={() => act.run(async () => {
-          await api(`/api/admin/applications/${a.id}/interview`, { method: "PUT", json: {
-            outcome: interview.outcome, notes: interview.notes, heldAt: heldIso ? new Date(heldIso).toISOString() : null } });
-          await load();
-        })}>ثبت مصاحبه</button>
+        <Button disabled={act.busy || !interview.outcome || (!!(interview.date.trim() || interview.time.trim()) && !heldIso)} onClick={() => act.run(async () => {
+ await api(`/api/admin/applications/${a.id}/interview`, { method: "PUT", json: {
+ outcome: interview.outcome, notes: interview.notes, heldAt: heldIso ? new Date(heldIso).toISOString() : null } });
+ await load();
+ })}>ثبت مصاحبه</Button>
       </Card>
 
       <Card title="تصمیم" icon="shield">
         {a.decisionReason && <p className="muted small">آخرین دلیل ثبت‌شده: {a.decisionReason}</p>}
-        {a.status === "submitted" && <button type="button" className="btn-primary" disabled={act.busy} onClick={() => void post("open")}>شروع بررسی</button>}
+        {a.status === "submitted" && <Button variant="filled" disabled={act.busy} onClick={() => void post("open")}>شروع بررسی</Button>}
         {a.status === "under_review" && <>
           <div className="decision">
             <h3>تأیید</h3>
             <p className="muted small">کارشناس می‌تواند درخواست مشتری بگیرد.</p>
-            <button type="button" className="btn-primary" disabled={act.busy} onClick={async () => { if (await confirm({ title: "این کارشناس تأیید شود؟", confirmLabel: "تأیید" })) void post("approve"); }}>تأیید</button>
+            <Button variant="filled" disabled={act.busy} onClick={async () => { if (await confirm({ title: "این کارشناس تأیید شود؟", confirmLabel: "تأیید" })) void post("approve"); }}>تأیید</Button>
           </div>
           <div className="decision">
             <h3>درخواست اطلاعات بیشتر</h3>
@@ -113,33 +114,33 @@ export function AdminReview() {
               <input type="checkbox" checked={items.includes(i)} onChange={() => setItems(items.includes(i) ? items.filter((x) => x !== i) : [...items, i])} />{itemLabel(i)}</label>)}</div>
             <label className="field mt-10"><span>پیام برای کارشناس</span>
               <textarea value={message} onChange={(e) => setMessage(e.target.value)} /></label>
-            <button type="button" className="btn-ghost" disabled={act.busy || items.length === 0} onClick={async () => {
-              if (await confirm({ title: "درخواست اطلاعات بیشتر فرستاده شود؟", message: "کارشناس باید مدارک را کامل کند و دوباره بفرستد.", confirmLabel: "فرستادن" })) void post("request-info", { items, message });
-            }}>فرستادن درخواست</button>
+            <Button disabled={act.busy || items.length === 0} onClick={async () => {
+ if (await confirm({ title: "درخواست اطلاعات بیشتر فرستاده شود؟", message: "کارشناس باید مدارک را کامل کند و دوباره بفرستد.", confirmLabel: "فرستادن" })) void post("request-info", { items, message });
+ }}>فرستادن درخواست</Button>
           </div>
           <div className="decision">
             <h3>رد درخواست</h3>
             <label className="field"><span>دلیل رد (به کارشناس نشان داده می‌شود)</span>
               <textarea value={reason} onChange={(e) => setReason(e.target.value)} /></label>
-            <button type="button" className="btn-danger-link" disabled={act.busy || reason.trim().length < 3}
-              onClick={async () => { if (await confirm({ title: "این درخواست رد شود؟", message: "دلیل رد برای کارشناس نمایش داده می‌شود.", confirmLabel: "رد درخواست", destructive: true })) void post("reject", { reason: reason.trim() }); }}>رد</button>
+            <Button destructive disabled={act.busy || reason.trim().length < 3}
+ onClick={async () => { if (await confirm({ title: "این درخواست رد شود؟", message: "دلیل رد برای کارشناس نمایش داده می‌شود.", confirmLabel: "رد درخواست", destructive: true })) void post("reject", { reason: reason.trim() }); }}>رد</Button>
           </div>
         </>}
         {["approved", "suspended"].includes(a.status) && <>
           <label className="field mt-16"><span>دلیل (برای رد، تعلیق یا لغو لازم است؛ به کارشناس نشان داده می‌شود)</span>
             <textarea value={reason} onChange={(e) => setReason(e.target.value)} /></label>
           <div className="row">
-            {a.status === "approved" && <button type="button" className="btn-danger-link" disabled={act.busy} onClick={() => void post("suspend", { reason })}>تعلیق</button>}
-            {a.status === "suspended" && <button type="button" className="btn-primary" disabled={act.busy} onClick={() => void post("reinstate")}>بازگرداندن</button>}
-            {["approved", "suspended"].includes(a.status) && <button type="button" className="btn-danger-link" disabled={act.busy}
-              onClick={async () => { if (await confirm({ title: "همکاری برای همیشه لغو شود؟", confirmLabel: "لغو همکاری", destructive: true })) void post("revoke", { reason }); }}>لغو همکاری</button>}
+            {a.status === "approved" && <Button destructive disabled={act.busy} onClick={() => void post("suspend", { reason })}>تعلیق</Button>}
+            {a.status === "suspended" && <Button variant="filled" disabled={act.busy} onClick={() => void post("reinstate")}>بازگرداندن</Button>}
+            {["approved", "suspended"].includes(a.status) && <Button destructive disabled={act.busy}
+ onClick={async () => { if (await confirm({ title: "همکاری برای همیشه لغو شود؟", confirmLabel: "لغو همکاری", destructive: true })) void post("revoke", { reason }); }}>لغو همکاری</Button>}
           </div>
         </>}
         {a.status === "approved" && <div className="row mt-16">
           <span>سطح: {d.user.isSenior ? "کارشناس ارشد" : "کارشناس"}</span>
-          <button type="button" className="btn-ghost" disabled={act.busy} onClick={() => act.run(async () => {
-            await api(`/api/admin/technicians/${a.userId}/senior`, { method: "POST", json: { isSenior: !d.user.isSenior } }); await load();
-          })}>{d.user.isSenior ? "برداشتن سطح ارشد" : "ارشد کردن"}</button>
+          <Button disabled={act.busy} onClick={() => act.run(async () => {
+ await api(`/api/admin/technicians/${a.userId}/senior`, { method: "POST", json: { isSenior: !d.user.isSenior } }); await load();
+ })}>{d.user.isSenior ? "برداشتن سطح ارشد" : "ارشد کردن"}</Button>
         </div>}
       </Card>
 
@@ -148,9 +149,9 @@ export function AdminReview() {
         <ul>{a.notes.map((n) => <li key={n.id} className="user-text">{n.body} <span className="muted small">· {faDate(n.createdAt)}</span></li>)}</ul>
         <label className="field"><span className="sr-only">یادداشت جدید</span>
           <textarea value={note} onChange={(e) => setNote(e.target.value)} placeholder="یادداشت جدید…" /></label>
-        <button type="button" className="btn-ghost" disabled={act.busy || !note.trim()} onClick={() => act.run(async () => {
-          await api(`/api/admin/applications/${a.id}/notes`, { method: "POST", json: { body: note } }); setNote(""); await load();
-        })}>افزودن یادداشت</button>
+        <Button disabled={act.busy || !note.trim()} onClick={() => act.run(async () => {
+ await api(`/api/admin/applications/${a.id}/notes`, { method: "POST", json: { body: note } }); setNote(""); await load();
+ })}>افزودن یادداشت</Button>
       </Card>
 
       <Card title="پذیرش متن‌ها" icon="history">

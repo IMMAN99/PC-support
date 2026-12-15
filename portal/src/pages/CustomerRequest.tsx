@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { Button } from "glisse";
 import { Link, useParams } from "react-router";
 import { api, faDate, faRelative } from "../api";
 import { APPOINTMENT, CONTACT, CUSTOMER_STATUS, OPEN_STATUSES, REQUEST_TOOL, REQUEST_TYPE, VISIT } from "../fa";
@@ -64,13 +65,13 @@ export function CustomerRequest() {
         {d.type === "onsite" && <p className="small">{[d.preferredDate, d.preferredSlot, d.visitChoice && VISIT[d.visitChoice]].filter(Boolean).join(" · ")}</p>}
         {address && <p className="small">نشانی: {address}</p>}
         <p className="muted small">ثبت: {faDate(d.createdAt)}</p>
-        {d.status === "new" && <button type="button" className="btn-danger-link" disabled={act.busy} onClick={() => void cancel()}>لغو</button>}
+        {d.status === "new" && <Button destructive disabled={act.busy} onClick={() => void cancel()}>لغو</Button>}
       </section>
       {OPEN_STATUSES.includes(d.status) && (
         <form className="card" onSubmit={addNote}>
           <label className="field"><span>یادداشت برای کارشناس</span>
             <textarea className="user-text" required maxLength={1000} value={note} onChange={(e) => setNote(e.target.value)} /></label>
-          <button className="btn-primary" disabled={act.busy || !note.trim()}>افزودن یادداشت</button>
+          <Button type="submit" variant="filled" disabled={act.busy || !note.trim()}>افزودن یادداشت</Button>
           {!note.trim() && <p className="why">اول یادداشت را بنویس.</p>}
         </form>
       )}

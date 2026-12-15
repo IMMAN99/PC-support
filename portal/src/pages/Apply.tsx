@@ -1,4 +1,5 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
+import { Button } from "glisse";
 import { Link, Navigate } from "react-router";
 import { api, faDate, faDigits, latinDigits } from "../api";
 import { DOCS, itemLabel, SKILLS, STATUS, TOOLS } from "../fa";
@@ -84,10 +85,10 @@ function StatusNotes({ data, reload }: { data: Overview; reload: () => Promise<v
     {s === "withdrawn" && <div className="note warn">درخواستت را پس گرفته‌ای.</div>}
     <ErrorNote error={act.error} />
     <div className="row">
-      {(s === "submitted" || s === "info_requested") && <button type="button" className="btn-ghost" disabled={act.busy}
-        onClick={async () => { if (await confirm({ title: "درخواستت را پس می‌گیری؟", confirmLabel: "پس گرفتن", destructive: true })) void move("withdraw"); }}>پس گرفتن درخواست</button>}
-      {(s === "rejected" || s === "withdrawn") && <button type="button" className="btn-primary" disabled={act.busy ||
-        (s === "rejected" && !!data.reapplyAfter && new Date(data.reapplyAfter) > new Date())} onClick={() => void move("reapply")}>شروع دوباره</button>}
+      {(s === "submitted" || s === "info_requested") && <Button disabled={act.busy}
+ onClick={async () => { if (await confirm({ title: "درخواستت را پس می‌گیری؟", confirmLabel: "پس گرفتن", destructive: true })) void move("withdraw"); }}>پس گرفتن درخواست</Button>}
+      {(s === "rejected" || s === "withdrawn") && <Button variant="filled" disabled={act.busy ||
+ (s === "rejected" && !!data.reapplyAfter && new Date(data.reapplyAfter) > new Date())} onClick={() => void move("reapply")}>شروع دوباره</Button>}
     </div>
     {dialog}
   </>;
@@ -143,7 +144,7 @@ function ProfileStep({ data, reload }: { data: Overview; reload: () => Promise<v
             <textarea value={f.bio} onChange={(e) => setF({ ...f, bio: e.target.value })} /></label>
           <ErrorNote error={act.error} />
           {saved && <div className="note ok" role="status">ذخیره شد.</div>}
-          {editable && <button className="btn-primary" disabled={act.busy}>ذخیرهٔ پروفایل</button>}
+          {editable && <Button type="submit" variant="filled" disabled={act.busy}>ذخیرهٔ پروفایل</Button>}
         </fieldset>
       </form>
     </Step>
@@ -181,7 +182,7 @@ function DocumentsStep({ data, reload }: { data: Overview; reload: () => Promise
         <thead><tr><th>نوع</th><th>فایل</th><th>حجم</th><th></th></tr></thead>
         <tbody>{data.documents.map((d) => <tr key={d.id}>
           <td data-label="نوع">{DOCS[d.type]}</td><td data-label="فایل" className="mono">{d.originalName}</td><td data-label="حجم">{faDigits(Math.ceil(d.size / 1024))} KB</td>
-          <td data-label="">{canEdit(data, `doc:${d.type}`) && <button type="button" className="btn-danger-link" disabled={act.busy} onClick={() => void remove(d.id)}>حذف</button>}</td>
+          <td data-label="">{canEdit(data, `doc:${d.type}`) && <Button destructive disabled={act.busy} onClick={() => void remove(d.id)}>حذف</Button>}</td>
         </tr>)}</tbody></table></div>}
       {editableTypes.length > 0 && <form onSubmit={onUpload} className="grid2 mt-12">
         <label className="field"><span>نوع مدرک</span>
@@ -191,7 +192,7 @@ function DocumentsStep({ data, reload }: { data: Overview; reload: () => Promise
         <div>
           {localError && <div className="note bad" role="alert">{localError}</div>}
           <ErrorNote error={act.error} />
-          <button className="btn-primary" disabled={act.busy || !file} aria-describedby={!file ? "up-why" : undefined}>{act.busy ? "در حال بارگذاری…" : "بارگذاری"}</button>
+          <Button type="submit" variant="filled" disabled={act.busy || !file} aria-describedby={!file ? "up-why" : undefined}>{act.busy ? "در حال بارگذاری…" : "بارگذاری"}</Button>
           {!file && <p className="why" id="up-why">اول فایل را انتخاب کن.</p>}
         </div>
       </form>}
@@ -223,8 +224,8 @@ function DeclarationsStep({ data, reload }: { data: Overview; reload: () => Prom
             <span>«{d.title}» را خواندم و رعایت می‌کنم.</span></label>
         </div>)}
         <ErrorNote error={act.error} />
-        <button type="button" className="btn-primary" disabled={act.busy || pending.some((d) => !checked[d.key])}
-          aria-describedby={pending.some((d) => !checked[d.key]) ? "dec-why" : undefined} onClick={() => void accept()}>ثبت پذیرش</button>
+        <Button variant="filled" disabled={act.busy || pending.some((d) => !checked[d.key])}
+ aria-describedby={pending.some((d) => !checked[d.key]) ? "dec-why" : undefined} onClick={() => void accept()}>ثبت پذیرش</Button>
         {pending.some((d) => !checked[d.key]) && <p className="why" id="dec-why">اول همهٔ کادرها را تیک بزن.</p>}
       </>}
     </Step>
@@ -238,8 +239,8 @@ function SubmitStep({ data, reload }: { data: Overview; reload: () => Promise<vo
     <Step n={4} title="ارسال برای بررسی" done={false}>
       {data.missing.length === 0 && <p>همه چیز آماده است. بعد از ارسال، تا پایان بررسی نمی‌توانی چیزی را تغییر بدهی.</p>}
       <ErrorNote error={act.error} />
-      <button type="button" className="btn-primary" disabled={act.busy || data.missing.length > 0} aria-describedby={data.missing.length > 0 ? "sub-why" : undefined} onClick={() => void submit()}>
-        {data.status === "info_requested" ? "ارسال دوباره" : "ارسال درخواست"}</button>
+      <Button variant="filled" disabled={act.busy || data.missing.length > 0} aria-describedby={data.missing.length > 0 ? "sub-why" : undefined} onClick={() => void submit()}>
+        {data.status === "info_requested" ? "ارسال دوباره" : "ارسال درخواست"}</Button>
       {data.missing.length > 0 && <p className="why" id="sub-why">اول موارد ناقص بالای صفحه را کامل کن.</p>}
     </Step>
   );

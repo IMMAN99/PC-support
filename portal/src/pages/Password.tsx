@@ -1,4 +1,5 @@
 import { useState, type FormEvent, useEffect } from "react";
+import { Button } from "glisse";
 import { Link, useSearchParams } from "react-router";
 import { api } from "../api";
 import { ErrorNote, useAction } from "../components/ui";
@@ -26,7 +27,7 @@ export function Forgot() {
           <label className="field"><span>ایمیل حسابت</span>
             <input type="email" dir="ltr" required value={email} onChange={(e) => setEmail(e.target.value)} /></label>
           <ErrorNote error={error} />
-          <button className="btn-primary block" disabled={busy}>فرستادن پیوند</button>
+          <Button type="submit" className="block" variant="filled" disabled={busy}>فرستادن پیوند</Button>
         </form>
       )}
       <p className="small"><Link to="/signin">بازگشت به ورود</Link></p>
@@ -58,7 +59,7 @@ export function Reset() {
           <label className="field"><span>رمز جدید (حداقل ۱۲ حرف)</span>
             <input type="password" dir="ltr" autoComplete="new-password" required minLength={12} value={password} onChange={(e) => setPassword(e.target.value)} /></label>
           <ErrorNote error={error} />
-          <button className="btn-primary block" disabled={busy}>ذخیره</button>
+          <Button type="submit" className="block" variant="filled" disabled={busy}>ذخیره</Button>
         </form>
       )}
     </EntryLayout>

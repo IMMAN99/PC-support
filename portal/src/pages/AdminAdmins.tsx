@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { Button } from "glisse";
 import { api, faDate } from "../api";
 import { usePermissions, useSession } from "../session";
 import { ErrorNote, Icon, useAction, useConfirm } from "../components/ui";
@@ -43,7 +44,7 @@ function RolesCard({ meId }: { meId?: string }) {
       </fieldset>
       <label className="field"><span>دلیل</span>
         <input type="text" required value={reason} onChange={(e) => setReason(e.target.value)} /></label>
-      <button className="btn-primary" disabled={act.busy || !who}>ذخیره</button>
+      <Button type="submit" variant="filled" disabled={act.busy || !who}>ذخیره</Button>
     </form>
   );
 }
@@ -72,9 +73,9 @@ export function AdminAdmins() {
         <tbody>{rows.map((r) => <tr key={r.id}>
           <td data-label="نام" className="user-text">{r.name}{r.id === me?.id && " (خودت)"}</td><td data-label="ایمیل" className="mono">{r.email}</td>
           <td data-label="TOTP">{r.twoFactorEnabled ? "فعال" : "فعال نشده"}</td><td data-label="وضعیت">{r.banned ? "غیرفعال" : "فعال"}</td><td data-label="ساخت">{faDate(r.createdAt)}</td>
-          <td data-label="">{!r.banned && <button type="button" className="btn-danger-link" disabled={act.busy} onClick={async () => {
-            if (await confirm({ title: `دسترسی مدیر «${r.name}» برداشته و حسابش غیرفعال شود؟`, confirmLabel: "برداشتن دسترسی", destructive: true })) void act.run(async () => { await api(`/api/admin/admins/${r.id}`, { method: "DELETE" }); await load(); });
-          }}>برداشتن دسترسی</button>}</td>
+          <td data-label="">{!r.banned && <Button destructive disabled={act.busy} onClick={async () => {
+ if (await confirm({ title: `دسترسی مدیر «${r.name}» برداشته و حسابش غیرفعال شود؟`, confirmLabel: "برداشتن دسترسی", destructive: true })) void act.run(async () => { await api(`/api/admin/admins/${r.id}`, { method: "DELETE" }); await load(); });
+ }}>برداشتن دسترسی</Button>}</td>
         </tr>)}</tbody>
       </table></div>
       <form onSubmit={add} className="card form-card">
@@ -86,7 +87,7 @@ export function AdminAdmins() {
         </div>
         <label className="field"><span>رمز اولیه (حداقل ۱۲ حرف)</span>
           <input type="password" dir="ltr" autoComplete="new-password" required minLength={12} value={f.password} onChange={(e) => setF({ ...f, password: e.target.value })} /></label>
-        <button className="btn-primary" disabled={act.busy}>افزودن</button>
+        <Button type="submit" variant="filled" disabled={act.busy}>افزودن</Button>
       </form>
       {can("staff.grant_role") && <RolesCard meId={me?.id} />}
     {dialog}

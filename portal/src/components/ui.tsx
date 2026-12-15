@@ -44,7 +44,7 @@ export function LongText({ text, limit = 300 }: { text: string; limit?: number }
   const long = text.length > limit;
   return <>
     <p className={`user-text long-text${long && !open ? " clamped" : ""}`}>{text}</p>
-    {long && <button type="button" className="btn-ghost more-text" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? "نمایش کمتر" : "نمایش بیشتر"}</button>}
+    {long && <Button className="more-text" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? "نمایش کمتر" : "نمایش بیشتر"}</Button>}
   </>;
 }
 
@@ -104,7 +104,7 @@ export function Skeleton({ rows = 3 }: { rows?: number }) {
 
 /** DES-17: a failed load as a card with the one next step. */
 export function ErrorCard({ error, onRetry }: { error: unknown; onRetry: () => void }) {
-  return <section className="card"><ErrorNote error={error} /><button type="button" className="btn-ghost" onClick={onRetry}>تلاش دوباره</button></section>;
+  return <section className="card"><ErrorNote error={error} /><Button onClick={onRetry}>تلاش دوباره</Button></section>;
 }
 
 /** DES-27: the one status badge. Domain picks the wording and the tone map; colour is never the only signal (the word is always shown). */
