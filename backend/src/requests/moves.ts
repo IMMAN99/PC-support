@@ -118,7 +118,7 @@ function appointmentTime(v: unknown): Date {
 }
 
 /** An in-person request, or REQUEST_NOT_FOUND: a remote id answers as if it did not exist, so these paths can't probe remote requests. */
-async function loadOnsite(id: string) {
+export async function loadOnsite(id: string) {
   const r = await prisma.serviceRequest.findUnique({ where: { id } });
   if (!r || r.type !== "onsite") throw new NotFoundException("REQUEST_NOT_FOUND");
   return r;

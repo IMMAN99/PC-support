@@ -27,6 +27,7 @@ import { SearchStatsController } from "./search/stats.controller.js";
 import { MePermissionsController, StaffController } from "./policy/staff.controller.js";
 
 import { RequestStatsController } from "./stats/request-stats.controller.js";
+import { OnsiteController } from "./onsite/onsite.controller.js";
 @Module({
   imports: [
     // AuthModule registers a global guard: every route needs a session unless marked @AllowAnonymous().
@@ -39,7 +40,7 @@ import { RequestStatsController } from "./stats/request-stats.controller.js";
     HealthController, MeController, PoliciesController, SignUpController, ApplicantController, TechnicianDashboardController, TechnicianAccountController, TechnicianChangeRequestsController,
     PublicRequestsController, QueueController, RequestDetailController, PresenceController, CustomerController,
     AuditController, AdminApplicationsController, AdminPeopleController, AdminRequestsController, AdminChangeRequestsController, TechnicianLeaveController, AdminLeaveController,
-    SearchStatsController, HumanCheckController, StaffController, MePermissionsController, RequestStatsController,
+    SearchStatsController, HumanCheckController, StaffController, MePermissionsController, RequestStatsController, OnsiteController,
     ...(config.isDev ? [DevOutboxController] : []),
   ],
 })
