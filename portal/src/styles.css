@@ -110,7 +110,7 @@ h3 { font-size: 16px; font-weight: 800; margin: 0 0 6px; }
 /* ---------- fields ---------- */
 label.field { display: block; margin: 0 0 14px; font-size: 14px; font-weight: 700; }
 label.field > span { display: block; margin-bottom: 6px; }
-input[type=text], input[type=email], input[type=password], input[type=tel], input[type=number], input[type=datetime-local], input[type=date], input[type=time], input[type=search], textarea, select {
+input[type=text]:not(.lg-input *), input[type=email]:not(.lg-input *), input[type=password]:not(.lg-input *), input[type=tel]:not(.lg-input *), input[type=number]:not(.lg-input *), input[type=datetime-local]:not(.lg-input *), input[type=date]:not(.lg-input *), input[type=time]:not(.lg-input *), input[type=search]:not(.lg-input *), textarea, select {
   width: 100%; min-height: 44px; font: inherit; font-weight: 400; color: var(--ink); background: var(--card); border: 1px solid var(--field);
   border-radius: 12px; padding: 9px 12px; }
 input[type=file] { width: 100%; min-height: 44px; font: inherit; font-size: 14px; color: var(--ink); padding: 8px 10px; border: 2px dashed var(--field); border-radius: 12px; background: var(--card); }
@@ -288,7 +288,8 @@ td a { display: inline-flex; align-items: center; min-height: 44px; }   /* row l
 .dim { opacity: .55; transition: opacity .15s; }
 mark { background: var(--peach); color: var(--peach-ink); border-radius: 3px; padding: 0 2px; }
 .search { margin: 0 0 14px; }
-.search input[type="search"] { flex: 1 1 220px; }
+.search .lg-input { flex: 1 1 220px; }
+.search input[type="search"]:not(.lg-input *) { flex: 1 1 220px; }
 ul.plain { list-style: none; padding: 0; margin: 6px 0 0; }
 
 /* ---------- admin overview (DES-01) ---------- */
@@ -361,7 +362,7 @@ details.step > summary:focus-visible { outline: 2px solid var(--accent); outline
 /* ---------- request action panel (DES-14) ---------- */
 .action-panel { margin: 14px 0; padding: 14px 16px; border: 1px solid var(--field); border-radius: 18px; background: var(--blue2); }
 .action-panel h3 { margin: 0 0 10px; }
-.action-panel textarea, .action-panel input, .action-panel select { background: var(--card); }
+.action-panel textarea, .action-panel input:not(.lg-input *), .action-panel select { background: var(--card); }
 
 /* ---------- customer home: welcome (DES-18) and request cards (DES-19) ---------- */
 .welcome p { margin: 0 0 14px; color: var(--soft); }
