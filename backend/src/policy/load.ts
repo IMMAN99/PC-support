@@ -5,6 +5,9 @@ import { STAFF_ROLES, type Env, type Person, type StaffRole } from "./engine.js"
 
 const nonNegInt = (v: unknown): v is number => typeof v === "number" && Number.isInteger(v) && v >= 0;
 const bool = (v: unknown): v is boolean => typeof v === "boolean";
+const CASHOUT_SOURCES = ["refund", "purchase"] as const;
+const cashoutSources = (v: unknown): v is string[] =>
+  Array.isArray(v) && v.length > 0 && v.every((s) => (CASHOUT_SOURCES as readonly unknown[]).includes(s)) && new Set(v).size === v.length;
 
 /** Setting keys, their defaults and validators. Only md may change them (rules.ts: settings.edit). */
 export const SETTING_KEYS = {
@@ -12,6 +15,11 @@ export const SETTING_KEYS = {
   "separation.strict": { default: false, valid: bool },
   "limits.refund_credits": { default: 45, valid: nonNegInt },
   "limits.goodwill_credits": { default: 45, valid: nonNegInt },
+  // money project 1: which credit sources a customer may cash out (owner: refunds only for now, purchase later)
+  "cashout.sources": { default: ["refund"] as string[], valid: cashoutSources },
+  "limits.cashout_toman": { default: 2_000_000, valid: nonNegInt },
+  "credits.min_purchase": { default: 30, valid: nonNegInt },
+  "credits.max_purchase": { default: 3000, valid: nonNegInt },
 } as const;
 export type SettingKey = keyof typeof SETTING_KEYS;
 
@@ -55,6 +63,7 @@ export async function loadEnv(): Promise<Env> {
     strict: s["separation.strict"] as boolean,
     refundLimitCredits: s["limits.refund_credits"] as number,
     goodwillLimitCredits: s["limits.goodwill_credits"] as number,
+    cashoutLimitToman: s["limits.cashout_toman"] as number,
   };
 }
 

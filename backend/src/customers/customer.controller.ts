@@ -1,9 +1,11 @@
 import { BadRequestException, Body, ConflictException, Controller, Delete, Get, HttpCode, NotFoundException, Param, Patch, Post, Req, UseGuards } from "@nestjs/common";
+import { RECHECK_MS } from "../payments/settle.js";
 import { Session, type UserSession } from "@thallesp/nestjs-better-auth";
 import type { Request } from "express";
 import { writeAudit } from "../audit/audit.js";
 import { prisma } from "../prisma.js";
-import { cancelOpenRequestsOf, erasePersonalData } from "../retention/retention.js";
+import { blankCashoutDetails, cancelOpenRequestsOf, erasePersonalData } from "../retention/retention.js";
+import { balanceOf, writeOffAll } from "../credits/ledger.js";
 import { CONTACT_METHODS, latinDigits, OPEN, TOOLS } from "../requests/rules.js";
 import { CustomerGuard } from "./customer.guard.js";
 
@@ -78,10 +80,20 @@ export class CustomerController {
 
   @Delete("me")
   @HttpCode(204)
-  async remove(@Session() s: UserSession, @Req() req: Request) {
+  async remove(@Session() s: UserSession, @Req() req: Request, @Body() b?: { forfeit?: unknown }) {
+    // money design (owner option a): no deletion while a cash-out is open; credit left is lost only once the customer confirms
+    if (await prisma.cashout.count({ where: { userId: s.user.id, status: { in: ["requested", "prepared", "approved"] } } })) throw new ConflictException("OPEN_CASHOUT");
+    // money may already be taken for a payment still being checked; deleting now would lose the credit it buys
+    if (await prisma.payment.count({ where: { userId: s.user.id, OR: [{ status: "pending" },
+      { status: "failed", createdAt: { gt: new Date(Date.now() - RECHECK_MS) } }] } })) throw new ConflictException("PAYMENT_PENDING");
+    const bal = await balanceOf(s.user.id);
+    if (b?.forfeit !== true && bal.cashable > 0) throw new ConflictException("CASHABLE_CREDIT");
+    if (b?.forfeit !== true && bal.available > 0) throw new ConflictException("CREDIT_LEFT");
     // profile, devices, sessions cascade; open requests are cancelled first; requests keep code/type/status/dates with customerId null
     await prisma.$transaction(async (tx) => {
       const now = new Date();
+      await writeOffAll(tx, s.user.id, "حذف حساب");
+      await blankCashoutDetails(tx, s.user.id);
       await cancelOpenRequestsOf(tx, s.user.id, "customer", now);
       // their name, phone and address leave every request at once, not after 12 months (audit F-13)
       for (const { id } of await tx.serviceRequest.findMany({ where: { customerId: s.user.id, personalDataErasedAt: null }, select: { id: true } })) await erasePersonalData(tx, id, now, "customer");

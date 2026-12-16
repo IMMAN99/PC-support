@@ -4,7 +4,8 @@ import assert from "node:assert/strict";
 import { config, mustPassLaunchChecks, productionProblems } from "../src/config.js";
 
 const launch = { ...config, isDev: false, authRateLimit: true, baseUrl: "https://poshtiban.example", trustProxy: "loopback",
-  trustedOrigins: ["https://poshtiban.example"], portalUrl: "https://poshtiban.example/portal", sms: { provider: "kavenegar", apiKey: "K", template: "t", param: "", base: "" }, smtpUrl: "smtps://u:p@mail.example:465", smtpFrom: "no-reply@poshtiban.example" };
+  trustedOrigins: ["https://poshtiban.example"], portalUrl: "https://poshtiban.example/portal", sms: { provider: "kavenegar", apiKey: "K", template: "t", param: "", base: "" }, smtpUrl: "smtps://u:p@mail.example:465", smtpFrom: "no-reply@poshtiban.example",
+  paymentGateway: "zarinpal" as const, zarinpalMerchantId: "merchant" };
 
 describe("production start checks", () => {
   it("a fully configured launch has no problems", () => {

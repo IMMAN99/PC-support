@@ -595,3 +595,7 @@ main.wide > .filters { padding: 8px 10px; background: var(--card); border: 1px s
 .onsite-row p { margin: 4px 0; }
 .row-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
 .onsite-panel { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--line); }
+
+/* customer credits: pack cards */
+.credit-packs { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin: 12px 0; }
+.credit-packs li { display: flex; flex-direction: column; gap: 6px; align-items: flex-start; }

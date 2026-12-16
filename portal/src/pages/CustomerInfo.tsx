@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { useNavigate } from "react-router";
-import { api } from "../api";
+import { ApiError, api } from "../api";
 import { useSession } from "../session";
 import { CONTACT, OS_CHOICES, REQUEST_TOOL } from "../fa";
 import { Card, ErrorNote, Icon, useAction, useConfirm } from "../components/ui";
@@ -75,7 +75,17 @@ export function CustomerInfo() {
   const deleteAccount = async () => {
     if (!await confirm({ title: "حسابت پاک شود؟", message: "حسابت و دستگاه‌هایت پاک می‌شوند. درخواست‌ها طبق قانون نگهداری ۱۲ ماهه پاک می‌شوند.", confirmLabel: "پاک کردن حساب", destructive: true })) return;
     void deleteAct.run(async () => {
-      await api("/api/customer/me", { method: "DELETE" });
+      try {
+        await api("/api/customer/me", { method: "DELETE" });
+      } catch (e) {
+        // money design (owner option a): credit left is lost only after the customer says so
+        if (!(e instanceof ApiError) || (e.code !== "CASHABLE_CREDIT" && e.code !== "CREDIT_LEFT")) throw e;
+        const message = e.code === "CASHABLE_CREDIT"
+          ? "هنوز اعتبار قابل برداشت داری. اگر حساب را پاک کنی، آن اعتبار و بقیهٔ اعتبارت از بین می‌رود. بهتر است اول از «اعتبار من» برداشت کنی."
+          : "هنوز اعتبار داری. اگر حساب را پاک کنی، این اعتبار از بین می‌رود و برنمی‌گردد.";
+        if (!await confirm({ title: "اعتبارت از بین می‌رود", message, confirmLabel: "پاک کن و اعتبار را از دست بده", destructive: true })) return;
+        await api("/api/customer/me", { method: "DELETE", json: { forfeit: true } });
+      }
       await refresh();   // the server removed the session with the account
       navigate("/customer/signin", { replace: true });
     });

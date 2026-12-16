@@ -1,6 +1,6 @@
 /**
  * The only place staff permissions are written (design: claude/Poshtiban_PC_Portal_Roles_Permissions_Design.md).
- * Deny by default; a deny rule beats every allow rule. Money, dispute and city rules arrive with those features.
+ * Deny by default; a deny rule beats every allow rule. Dispute and city rules arrive with those features.
  */
 import type { Ctx, Rule, StaffRole } from "./engine.js";
 
@@ -13,6 +13,8 @@ export const ACTIONS = [
   "change_requests.view", "change_requests.decide",
   "audit.read", "search.stats", "outbox.read",
   "stats.view", "onsite.view", "onsite.assign", "onsite.schedule",
+  "payments.view", "balances.view", "adjustments.prepare", "adjustments.approve",
+  "cashouts.view", "cashouts.prepare", "cashouts.approve", "cashouts.mark_paid",
 ] as const;
 export type Action = (typeof ACTIONS)[number];
 
@@ -25,6 +27,13 @@ const FORBIDDEN_PAIRS: readonly [StaffRole, StaffRole][] = [["quality_trust", "h
 export const hasForbiddenPair = (roles: Iterable<string>): boolean => {
   const set = new Set(roles);
   return FORBIDDEN_PAIRS.some(([a, b]) => set.has(a) && set.has(b));
+};
+/** Adjustments count per item and per customer over 30 days (recentCredits), so one big item can't be split into small ones. */
+const overLimit = (c: Ctx): boolean => {
+  const r = c.record ?? {};
+  if (c.action === "cashouts.approve") return Number(r.amountToman ?? 0) > c.env.cashoutLimitToman;
+  const limit = r.kind === "refund" ? c.env.refundLimitCredits : c.env.goodwillLimitCredits;
+  return Number(r.credits ?? 0) > limit || Number(r.recentCredits ?? 0) + Number(r.credits ?? 0) > limit;
 };
 const pairingForbidden = (c: Ctx): boolean => {
   const r = c.record;
@@ -44,7 +53,18 @@ export const RULES: readonly Rule[] = [
   allow("product-tech", "product_tech", ["search.stats", "outbox.read", "audit.read"], "runs the platform"),
   allow("growth", "growth", ["stats.view"], "reads request statistics"),
   allow("city-lead", "city_lead", ["onsite.view", "onsite.assign", "onsite.schedule"], "runs the city's in-person visits"),
+  // money (claude/Poshtiban_PC_Credits_Payments_Design.md §12): billing prepares and records, finance approves
+  allow("billing", "billing", ["payments.view", "balances.view", "adjustments.prepare", "cashouts.view", "cashouts.prepare", "cashouts.mark_paid"], "prepares money movements"),
+  allow("finance-manager", "finance_manager", ["payments.view", "balances.view", "adjustments.approve", "cashouts.view", "cashouts.approve"], "approves money movements"),
+  allow("support-balances", "support", ["balances.view"], "answers customers about their credit"),
 
+  { name: "money-prepare-approve", effect: "deny", actions: ["adjustments.approve", "cashouts.approve", "cashouts.mark_paid"],
+    reason: "the person who prepared or approved this can't take its next step",
+    when: (c) => (c.action === "cashouts.mark_paid" ? c.record?.approvedBy : c.record?.preparedBy) === c.person.id },
+  { name: "over-limit-needs-md", effect: "deny", actions: ["adjustments.approve", "cashouts.approve"], reason: "above the limit only the MD approves",
+    when: (c) => !c.person.roles.includes("md") && overLimit(c) },
+  { name: "approved-reject-needs-approver", effect: "deny", actions: ["cashouts.prepare"],
+    reason: "once approved, only an approver can pull a cash-out back", when: (c) => c.record?.status === "approved" },
   { name: "no-self-grant", effect: "deny", actions: ["staff.grant_role"], reason: "nobody grants a role to themselves",
     when: (c) => c.record?.targetUserId === c.person.id },
   { name: "strict-pairing", effect: "deny", actions: ["staff.grant_role"], reason: "these two roles must not be held by one person",

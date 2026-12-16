@@ -128,6 +128,7 @@ describe("staff roles and settings endpoints", () => {
     assert.equal((await put(md, "/api/admin/settings/nope", { value: 1 })).status, 404);
     assert.equal((await put(md, "/api/admin/settings/limits.refund_credits", { value: 50 })).status, 204);
     const all = (await md.get("/api/admin/settings")).body;
-    assert.deepEqual(all, { stage: 0, "separation.strict": false, "limits.refund_credits": 50, "limits.goodwill_credits": 45 });
+    assert.deepEqual(all, { stage: 0, "separation.strict": false, "limits.refund_credits": 50, "limits.goodwill_credits": 45,
+      "cashout.sources": ["refund"], "limits.cashout_toman": 2_000_000, "credits.min_purchase": 30, "credits.max_purchase": 3000 });
   });
 });

@@ -71,7 +71,8 @@ describe("email", () => {
 
 describe("launch checks for messaging", () => {
   const launch = { ...config, isDev: false, authRateLimit: true, baseUrl: "https://p.example", trustProxy: "loopback", trustedOrigins: ["https://p.example"],
-    portalUrl: "https://p.example/portal", smtpUrl: "smtps://u:p@mail.example:465", smtpFrom: "no-reply@p.example" };
+    portalUrl: "https://p.example/portal", smtpUrl: "smtps://u:p@mail.example:465", smtpFrom: "no-reply@p.example",
+    paymentGateway: "zarinpal" as const, zarinpalMerchantId: "merchant" };
   it("a real provider needs its key and template; email needs a sender", () => {
     const p = productionProblems({ ...launch, sms: { provider: "smsir", apiKey: "", template: "", param: "Code", base: "" }, smtpFrom: "" });
     for (const n of ["SMS_API_KEY", "SMS_TEMPLATE", "SMTP_FROM"]) assert.ok(p.some((x: string) => x.startsWith(n)), `${n}: ${JSON.stringify(p)}`);

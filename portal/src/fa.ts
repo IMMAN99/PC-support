@@ -49,6 +49,25 @@ export function itemLabel(item: string): string {
 /** Server error codes → short Persian messages. Unknown codes fall back to a generic line. */
 export const HUMAN_CHECK_STATUS = "در حال بررسی…";
 const ERRORS: Record<string, string> = {
+  // credits and payments (money project 1), draft wording 2026-12-16
+  CREDITS_OUT_OF_RANGE: "مقدار اعتبار باید بین ۳۰ تا ۳٬۰۰۰ باشد.",
+  TOO_MANY_PENDING: "چند پرداخت نیمه‌کاره داری؛ کمی بعد دوباره امتحان کن.",
+  TOO_MANY_PAYMENTS: "امروز درخواست پرداخت زیادی ثبت کرده‌ای؛ فردا دوباره امتحان کن.",
+  GATEWAY_UNAVAILABLE: "درگاه پرداخت الان در دسترس نیست؛ چند دقیقهٔ دیگر امتحان کن.",
+  INVALID_SHEBA: "شمارهٔ شبا درست نیست؛ ۲۴ رقم بعد از IR را دوباره بررسی کن.",
+  HOLDER_NAME_REQUIRED: "نام صاحب حساب را بنویس.",
+  NOT_ENOUGH_CASHABLE: "این مقدار از اعتبار قابل برداشتت بیشتر است.",
+  LOT_ALREADY_SPENT: "این مقدار از خرید قبلاً خرج شده؛ مقدار کمتری را برگردان.",
+  OPEN_CASHOUT_EXISTS: "یک درخواست برداشت باز داری؛ صبر کن تا تمام شود.",
+  TOO_MANY_CASHOUTS: "امروز درخواست برداشت زیادی ثبت کرده‌ای؛ فردا دوباره امتحان کن.",
+  PAYMENT_PENDING: "یک پرداختت هنوز بررسی نشده؛ کمی بعد دوباره امتحان کن تا اعتبارش گم نشود.",
+  OPEN_CASHOUT: "تا درخواست برداشتت تمام نشده، نمی‌توانی حسابت را پاک کنی.",
+  SOURCE_LOT_REQUIRED: "برای بازگشت اعتبار، خرید مبدأ را انتخاب کن.",
+  SOURCE_LOT_NOT_FOUND: "این خرید برای این مشتری پیدا نشد.",
+  REFUND_EXCEEDS_LOT: "بازگشت از این خرید بیشتر از مقدار خریداری‌شده می‌شود.",
+  INVALID_CREDITS: "تعداد اعتبار درست نیست.",
+  CUSTOMER_NOT_FOUND: "مشتری پیدا نشد.",
+  BANK_REF_REQUIRED: "شمارهٔ پیگیری بانک را بنویس.",
   // in-person visits (city lead), wording approved by the owner 2026-12-16
   NOT_SCHEDULABLE: "اول یک کارشناس به این درخواست بسپار.",
   NOT_SWAPPABLE: "تعویض کارشناس فقط وقتی وقت ویزیت تعیین شده ممکن است.",
@@ -170,13 +189,16 @@ export const STAFF_ROLE_JOB: Record<string, string> = {
   quality_trust: "کارشناس‌های تازه را بررسی و تأیید می‌کند.",
   recruiter_training: "کارشناس جذب و آموزش می‌دهد.",
   product_tech: "پلتفرم و گزارش‌هایش را اداره می‌کند.",
-  finance_manager: "بخش‌های این نقش در حال آماده‌سازی است.",
-  billing: "بخش‌های این نقش در حال آماده‌سازی است.",
+  finance_manager: "اصلاح‌های اعتبار و برداشت‌ها را تأیید می‌کند.",
+  billing: "پرداخت‌ها را می‌بیند و اصلاح اعتبار و برداشت‌ها را آماده می‌کند.",
   growth: "آمار درخواست‌ها را می‌خواند.",
   city_lead: "ویزیت‌های حضوری شهر را اداره می‌کند.",
 };
 /** Policy refusals by rule (POLICY_DENIED:<rule>); other rules get the general 403 text. Approved 2026-12-10. */
 const POLICY_DENIED: Record<string, string> = {
+  "money-prepare-approve": "کسی که این مورد را آماده یا تأیید کرده نمی‌تواند قدم بعدی را هم بردارد.",
+  "over-limit-needs-md": "بالاتر از سقف فقط مدیرعامل می‌تواند تأیید کند.",
+  "approved-reject-needs-approver": "برداشتِ تأییدشده را فقط کسی که اجازهٔ تأیید دارد می‌تواند رد کند.",
   "no-self-grant": "نمی‌توانی به خودت نقش بدهی.",
   "strict-pairing": "این دو نقش نباید با یک نفر باشد.",
   "needs-reason-when-loose": "برای این ترکیب نقش، دلیل لازم است.",

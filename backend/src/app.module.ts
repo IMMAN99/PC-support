@@ -28,6 +28,10 @@ import { MePermissionsController, StaffController } from "./policy/staff.control
 
 import { RequestStatsController } from "./stats/request-stats.controller.js";
 import { OnsiteController } from "./onsite/onsite.controller.js";
+import { CustomerPaymentsController, PaymentsCallbackController } from "./payments/payments.controller.js";
+import { AdjustmentsController } from "./credits/adjustments.controller.js";
+import { AdminCashoutsController, CustomerCashoutsController } from "./credits/cashouts.controller.js";
+import { MoneyAdminController } from "./credits/money-admin.controller.js";
 @Module({
   imports: [
     // AuthModule registers a global guard: every route needs a session unless marked @AllowAnonymous().
@@ -40,7 +44,7 @@ import { OnsiteController } from "./onsite/onsite.controller.js";
     HealthController, MeController, PoliciesController, SignUpController, ApplicantController, TechnicianDashboardController, TechnicianAccountController, TechnicianChangeRequestsController,
     PublicRequestsController, QueueController, RequestDetailController, PresenceController, CustomerController,
     AuditController, AdminApplicationsController, AdminPeopleController, AdminRequestsController, AdminChangeRequestsController, TechnicianLeaveController, AdminLeaveController,
-    SearchStatsController, HumanCheckController, StaffController, MePermissionsController, RequestStatsController, OnsiteController,
+    SearchStatsController, HumanCheckController, StaffController, MePermissionsController, RequestStatsController, OnsiteController, CustomerPaymentsController, PaymentsCallbackController, AdjustmentsController, CustomerCashoutsController, AdminCashoutsController, MoneyAdminController,
     ...(config.isDev ? [DevOutboxController] : []),
   ],
 })

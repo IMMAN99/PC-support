@@ -6,9 +6,10 @@ import { ACTIONS, RULES, type Action } from "../src/policy/rules.js";
 const ctx = (roles: StaffRole[], action: Action, extra: Partial<Ctx> = {}, strict = false): Ctx => ({
   person: { id: "me", accountType: "staff", roles, totp: true, banned: false, senior: false, technicianStatus: null, cityId: null },
   action,
-  env: { stage: 0, strict, refundLimitCredits: 45, goodwillLimitCredits: 45 },
+  env: { stage: 0, strict, refundLimitCredits: 45, goodwillLimitCredits: 45, cashoutLimitToman: 2_000_000 },
   ...extra,
 });
+const person = (roles: StaffRole[]) => ({ id: "me", accountType: "staff" as const, roles, totp: true, banned: false, senior: false, technicianStatus: null, cityId: null });
 const grant = (targetRoles: StaffRole[], role: StaffRole, targetUserId = "other") => ({ record: { targetUserId, role, targetRoles } });
 
 describe("policy rules", () => {
@@ -47,6 +48,43 @@ describe("policy rules", () => {
   it("dispatcher gets none of the new actions", () => {
     for (const a of ["stats.view", "onsite.view", "onsite.assign", "onsite.schedule"] as Action[])
       assert.equal(decide(RULES, ctx(["dispatcher"], a)).allowed, false, a);
+  });
+
+  it("money roles: billing prepares, finance approves, support reads balances", () => {
+    const own: Record<string, string[]> = {
+      billing: ["payments.view", "balances.view", "adjustments.prepare", "cashouts.view", "cashouts.prepare", "cashouts.mark_paid"],
+      finance_manager: ["payments.view", "balances.view", "adjustments.approve", "cashouts.view", "cashouts.approve"],
+    };
+    for (const [role, actions] of Object.entries(own))
+      for (const a of actions) assert.equal(decide(RULES, ctx([role as StaffRole], a as Action, { record: { preparedBy: "someone", credits: 1, amountToman: 1, recentCredits: 0, kind: "goodwill" } })).allowed, true, `${role} ${a}`);
+    assert.equal(decide(RULES, ctx(["billing"], "adjustments.approve")).allowed, false);
+    assert.equal(decide(RULES, ctx(["finance_manager"], "adjustments.prepare")).allowed, false);
+    assert.equal(decide(RULES, ctx(["support"], "balances.view")).allowed, true);
+    assert.equal(decide(RULES, ctx(["support"], "cashouts.view")).allowed, false);
+  });
+
+  it("approving what you prepared is refused, md included", () => {
+    for (const roles of [["finance_manager"], ["md"]] as StaffRole[][]) {
+      const d = decide(RULES, ctx(roles, "adjustments.approve", { person: { ...person(roles), id: "u1" }, record: { preparedBy: "u1", credits: 1, recentCredits: 0, kind: "goodwill" } }));
+      assert.deepEqual([d.allowed, d.rule], [false, "money-prepare-approve"]);
+      const c = decide(RULES, ctx(roles, "cashouts.approve", { person: { ...person(roles), id: "u1" }, record: { preparedBy: "u1", amountToman: 1 } }));
+      assert.deepEqual([c.allowed, c.rule], [false, "money-prepare-approve"]);
+    }
+  });
+
+  it("recording a cash-out paid by the person who approved it is refused", () => {
+    const d = decide(RULES, ctx(["billing"], "cashouts.mark_paid", { person: { ...person(["billing"]), id: "u1" }, record: { approvedBy: "u1" } }));
+    assert.deepEqual([d.allowed, d.rule], [false, "money-prepare-approve"]);
+  });
+
+  it("over the limits only md approves", () => {
+    const fin = (record: Record<string, unknown>, action: Action = "adjustments.approve") => decide(RULES, ctx(["finance_manager"], action, { record: { preparedBy: "x", ...record } }));
+    assert.deepEqual([fin({ kind: "goodwill", credits: 46, recentCredits: 0 }).allowed, fin({ kind: "goodwill", credits: 46, recentCredits: 0 }).rule], [false, "over-limit-needs-md"]);
+    assert.equal(fin({ kind: "goodwill", credits: 30, recentCredits: 20 }).rule, "over-limit-needs-md");
+    assert.equal(fin({ kind: "refund", credits: 45, recentCredits: 0 }).allowed, true);
+    assert.equal(fin({ amountToman: 2_000_001 }, "cashouts.approve").rule, "over-limit-needs-md");
+    assert.equal(fin({ amountToman: 2_000_000 }, "cashouts.approve").allowed, true);
+    assert.equal(decide(RULES, ctx(["md"], "adjustments.approve", { record: { preparedBy: "x", kind: "goodwill", credits: 500, recentCredits: 0 } })).allowed, true);
   });
 
   it("no one may grant a role to themselves, md included", () => {

@@ -2,6 +2,7 @@
 const LANDING: [action: string, path: string][] = [
   ["requests.view_all", "/admin/requests"], ["applications.view", "/admin/applications"], ["audit.read", "/admin/audit"],
   ["change_requests.view", "/admin/change-requests"], ["leave.view", "/admin/leave"], ["onsite.view", "/admin/onsite"], ["stats.view", "/admin/stats"],
+  ["adjustments.approve", "/admin/adjustments"], ["cashouts.view", "/admin/cashouts"], ["payments.view", "/admin/payments"],
 ];
 export function landingFor(roles: readonly string[], can: (action: string) => boolean): string {
   if (roles.includes("md")) return "/admin";
