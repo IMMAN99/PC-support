@@ -1,0 +1,40 @@
+import { prisma } from "../prisma.js";
+import { addLot } from "../credits/ledger.js";
+import { gateway } from "./gateway.js";
+
+const PENDING_MS = 30 * 60_000;
+
+/** Checks one payment with the gateway at the amount stored when it was created, and credits it at most once.
+ *  A "failed" payment younger than 30 minutes is checked again too: a forged Status=NOK can mark it failed before the
+ *  customer finishes paying on Zarinpal, and their real return must still credit them. */
+export async function settlePayment(paymentId: string, onNotPaid: "failed" | "expired" = "failed"): Promise<"paid" | "failed" | "pending"> {
+  const p = await prisma.payment.findUnique({ where: { id: paymentId } });
+  if (!p || !p.authority) return "failed";
+  if (p.status === "paid") return "paid";
+  const recentFailed = p.status === "failed" && p.createdAt.getTime() > Date.now() - PENDING_MS;
+  if (p.status !== "pending" && !recentFailed) return "failed";
+  let v;
+  try { v = await gateway().verify({ authority: p.authority, amountToman: p.amountToman }); }
+  catch { return "pending"; } // no answer is not a "no": check again later
+  if (!v.ok) {
+    await prisma.payment.updateMany({ where: { id: p.id, status: "pending" }, data: { status: onNotPaid } });
+    return "failed";
+  }
+  return prisma.$transaction(async (tx) => {
+    const won = await tx.payment.updateMany({ where: { id: p.id, status: { in: ["pending", "failed"] } },
+      data: { status: "paid", refId: v.refId, cardPanMasked: v.cardPanMasked ?? null, verifiedAt: new Date() } });
+    if (won.count === 1 && p.userId) {
+      await addLot(tx, { userId: p.userId, source: "purchase", credits: p.credits, tomanPerCredit: Math.floor(p.amountToman / p.credits),
+        paymentId: p.id, reason: "purchase" });
+    }
+    return "paid" as const;
+  });
+}
+
+/** Daily (and safe to run any time): payments left pending over 30 minutes, e.g. the customer paid and closed the tab. */
+export async function sweepPending(now: Date): Promise<number> {
+  const due = await prisma.payment.findMany({ where: { status: "pending", createdAt: { lt: new Date(now.getTime() - PENDING_MS) } }, select: { id: true } });
+  let paid = 0;
+  for (const { id } of due) if ((await settlePayment(id, "expired")) === "paid") paid++;
+  return paid;
+}

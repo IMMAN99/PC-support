@@ -9,23 +9,28 @@ export interface PaymentGateway {
   verify(p: { authority: string; amountToman: number }): Promise<VerifyResult>;
 }
 
-/** Dev and tests only (production refuses PAYMENT_GATEWAY=fake): the customer "pays" on a local page. */
-export function fakeGateway(base: string): PaymentGateway {
-  const orders = new Map<string, { amount: number; verified: boolean }>();
+/** Dev and tests only (production refuses PAYMENT_GATEWAY=fake): the customer "pays" or cancels on a local page, like on Zarinpal. */
+export type FakeGateway = PaymentGateway & { pay(authority: string): boolean; cancel(authority: string): boolean };
+export function fakeGateway(base: string): FakeGateway {
+  const orders = new Map<string, { amount: number; state: "new" | "paid" | "cancelled"; verified: boolean }>();
+  const set = (authority: string, state: "paid" | "cancelled") => { const o = orders.get(authority); if (!o || o.state !== "new") return false; o.state = state; return true; };
   return {
     async request({ amountToman }) {
       const authority = `F${randomUUID().replace(/-/g, "")}`;
-      orders.set(authority, { amount: amountToman, verified: false });
+      orders.set(authority, { amount: amountToman, state: "new", verified: false });
       return { authority, redirectUrl: `${base}/api/payments/fake/${authority}` };
     },
     async verify({ authority, amountToman }) {
       const o = orders.get(authority);
       if (!o) return { ok: false, code: "UNKNOWN_AUTHORITY" };
       if (o.amount !== amountToman) return { ok: false, code: "AMOUNT_MISMATCH" };
+      if (o.state !== "paid") return { ok: false, code: o.state === "cancelled" ? "CANCELLED" : "NOT_PAID" };
       const already = o.verified;
       o.verified = true;
       return already ? { ok: true, refId: `FAKE-${authority}`, already: true } : { ok: true, refId: `FAKE-${authority}` };
     },
+    pay: (a) => set(a, "paid"),
+    cancel: (a) => set(a, "cancelled"),
   };
 }
 
@@ -70,3 +75,5 @@ export function gateway(): PaymentGateway {
   current ??= config.paymentGateway === "zarinpal" ? zarinpalGateway(config.zarinpalMerchantId) : fakeGateway(config.baseUrl);
   return current;
 }
+/** Tests swap in a gateway that times out or refuses. */
+export function useGateway(g: PaymentGateway | null) { current = g; }

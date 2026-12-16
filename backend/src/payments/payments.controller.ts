@@ -1,0 +1,86 @@
+import { BadRequestException, Body, Controller, Get, HttpCode, HttpException, NotFoundException, Param, Post, Query, Res, ServiceUnavailableException, UseGuards } from "@nestjs/common";
+import { AllowAnonymous, Session, type UserSession } from "@thallesp/nestjs-better-auth";
+import type { Response } from "express";
+import { config } from "../config.js";
+import { prisma } from "../prisma.js";
+import { balanceOf } from "../credits/ledger.js";
+import { priceFor } from "../credits/pricing.js";
+import { CustomerGuard } from "../customers/customer.guard.js";
+import { gateway, type FakeGateway } from "./gateway.js";
+import { settlePayment } from "./settle.js";
+
+const DAY_MS = 86_400_000;
+
+/** Buying credits (design: claude/Poshtiban_PC_Credits_Payments_Design.md §10 rules 1–5). */
+@Controller("customer")
+@UseGuards(CustomerGuard)
+export class CustomerPaymentsController {
+  @Post("payments")
+  @HttpCode(201)
+  async start(@Session() s: UserSession, @Body() b: { credits?: unknown }) {
+    if (typeof b?.credits !== "number") throw new BadRequestException("CREDITS_OUT_OF_RANGE");
+    const { amountToman, offPercent } = priceFor(b.credits);
+    const userId = s.user.id;
+    if (await prisma.payment.count({ where: { userId, status: "pending" } }) >= config.paymentsPendingPerCustomer) throw new HttpException("TOO_MANY_PENDING", 429);
+    if (await prisma.payment.count({ where: { userId, createdAt: { gte: new Date(Date.now() - DAY_MS) } } }) >= config.paymentsPerCustomerPerDay) throw new HttpException("TOO_MANY_PAYMENTS", 429);
+    const p = await prisma.payment.create({ data: { userId, credits: b.credits, amountToman, offPercent, gateway: config.paymentGateway } });
+    const phone = (await prisma.user.findUnique({ where: { id: userId }, select: { phoneNumber: true } }))?.phoneNumber ?? undefined;
+    try {
+      const { authority, redirectUrl } = await gateway().request({ amountToman, description: `خرید ${b.credits} اعتبار پشتیبان پی‌سی`,
+        callbackUrl: `${config.baseUrl}/api/payments/callback`, mobile: phone });
+      await prisma.payment.update({ where: { id: p.id }, data: { authority, status: "pending" } });
+      return { paymentId: p.id, redirectUrl };
+    } catch {
+      await prisma.payment.update({ where: { id: p.id }, data: { status: "failed" } });
+      throw new ServiceUnavailableException("GATEWAY_UNAVAILABLE");
+    }
+  }
+
+  @Get("credits")
+  async credits(@Session() s: UserSession) {
+    const userId = s.user.id;
+    const [balance, history, payments] = await Promise.all([
+      balanceOf(userId),
+      prisma.ledgerEntry.findMany({ where: { userId }, orderBy: { createdAt: "desc" }, take: 100, select: { createdAt: true, change: true, reason: true, note: true } }),
+      prisma.payment.findMany({ where: { userId }, orderBy: { createdAt: "desc" }, take: 50, select: { id: true, credits: true, amountToman: true, status: true, createdAt: true } }),
+    ]);
+    return { ...balance, history: history.map((h) => ({ at: h.createdAt, change: h.change, reason: h.reason, note: h.note })), payments };
+  }
+}
+
+/** Where Zarinpal sends the customer back. Public: it trusts nothing in the address and always verifies on the server. */
+@Controller("payments")
+export class PaymentsCallbackController {
+  @Get("callback")
+  @AllowAnonymous()
+  async callback(@Query("Authority") authority: string | undefined, @Res() res: Response) {
+    const p = typeof authority === "string" && authority ? await prisma.payment.findUnique({ where: { authority }, select: { id: true } }) : null;
+    if (p) await settlePayment(p.id);
+    res.redirect(302, `${config.portalUrl}/customer/credits${p ? `?payment=${p.id}` : ""}`);
+  }
+
+  // ---- fake gateway pages: development and tests only (production refuses PAYMENT_GATEWAY=fake) ----
+  private fake(): FakeGateway {
+    const g = gateway() as Partial<FakeGateway>;
+    if (config.paymentGateway !== "fake" || typeof g.pay !== "function") throw new NotFoundException();
+    return g as FakeGateway;
+  }
+
+  @Get("fake/:authority")
+  @AllowAnonymous()
+  fakePage(@Param("authority") a: string, @Res() res: Response) {
+    this.fake();
+    const safe = encodeURIComponent(a);
+    res.type("html").send(`<!doctype html><html lang="fa" dir="rtl"><meta charset="utf-8"><title>درگاه آزمایشی</title>
+<body style="font-family:sans-serif;padding:2rem"><h1>درگاه پرداخت آزمایشی</h1><p>پولی جابه‌جا نمی‌شود.</p>
+<p><a href="/api/payments/fake/${safe}/pay">پرداخت موفق</a> · <a href="/api/payments/fake/${safe}/cancel">لغو</a></p></body></html>`);
+  }
+
+  @Get("fake/:authority/:act")
+  @AllowAnonymous()
+  fakeAct(@Param("authority") a: string, @Param("act") act: string, @Res() res: Response) {
+    const g = this.fake();
+    if (act === "pay") g.pay(a); else if (act === "cancel") g.cancel(a); else throw new NotFoundException();
+    res.redirect(302, `/api/payments/callback?Authority=${encodeURIComponent(a)}&Status=${act === "pay" ? "OK" : "NOK"}`);
+  }
+}

@@ -19,9 +19,17 @@ describe("gateways", () => {
   it("fake verify succeeds once per authority, then reports already verified", async () => {
     const g = fakeGateway("http://portal");
     const { authority } = await g.request({ amountToman: 420_000, description: "x", callbackUrl: "http://cb" });
+    assert.deepEqual(await g.verify({ authority, amountToman: 420_000 }), { ok: false, code: "NOT_PAID" });
+    assert.equal(g.pay(authority), true);
     assert.deepEqual(await g.verify({ authority, amountToman: 420_000 }), { ok: true, refId: `FAKE-${authority}` });
     assert.deepEqual(await g.verify({ authority, amountToman: 420_000 }), { ok: true, refId: `FAKE-${authority}`, already: true });
     assert.deepEqual(await g.verify({ authority, amountToman: 1 }), { ok: false, code: "AMOUNT_MISMATCH" });
+  });
+  it("fake cancel makes verify fail", async () => {
+    const g = fakeGateway("http://portal");
+    const { authority } = await g.request({ amountToman: 1, description: "x", callbackUrl: "c" });
+    g.cancel(authority);
+    assert.deepEqual(await g.verify({ authority, amountToman: 1 }), { ok: false, code: "CANCELLED" });
   });
   it("zarinpal request posts merchant_id, amount and callback, returns the StartPay url", async () => {
     const { f, calls } = stub([{ data: { code: 100, authority: "A0000001" }, errors: [] }]);
