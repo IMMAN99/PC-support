@@ -89,3 +89,9 @@ export async function releaseLiveQuotes(tx: Tx, requestId: string, kinds: QuoteK
 export async function companyShare(tomanValue: number): Promise<number> {
   return Math.round(tomanValue * ((await readSettings())["jobs.company_share_percent"] as number) / 100);
 }
+
+/** Job money still moving for a customer: a held, done-not-charged or disputed job (design §6.2.1). */
+export async function jobMoneyOpen(db: Tx | typeof prisma, userId: string): Promise<boolean> {
+  if (await db.quote.count({ where: { customerId: userId, status: { in: ["accepted", "done"] } } })) return true;
+  return (await db.dispute.count({ where: { customerId: userId, status: "open" } })) > 0;
+}

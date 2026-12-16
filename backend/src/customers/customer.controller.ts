@@ -1,6 +1,6 @@
 import { BadRequestException, Body, ConflictException, Controller, Delete, Get, HttpCode, NotFoundException, Param, Patch, Post, Req, UseGuards } from "@nestjs/common";
 import { RECHECK_MS } from "../payments/settle.js";
-import { quotesOf, releaseLiveQuotes } from "../jobs/jobs.js";
+import { jobMoneyOpen, quotesOf, releaseLiveQuotes } from "../jobs/jobs.js";
 import { readSettings } from "../policy/load.js";
 import { Session, type UserSession } from "@thallesp/nestjs-better-auth";
 import type { Request } from "express";
@@ -85,6 +85,7 @@ export class CustomerController {
   async remove(@Session() s: UserSession, @Req() req: Request, @Body() b?: { forfeit?: unknown }) {
     // money design (owner option a): no deletion while a cash-out is open; credit left is lost only once the customer confirms
     if (await prisma.cashout.count({ where: { userId: s.user.id, status: { in: ["requested", "prepared", "approved"] } } })) throw new ConflictException("OPEN_CASHOUT");
+    if (await jobMoneyOpen(prisma, s.user.id)) throw new ConflictException("JOB_MONEY_OPEN");
     // money may already be taken for a payment still being checked; deleting now would lose the credit it buys
     if (await prisma.payment.count({ where: { userId: s.user.id, OR: [{ status: "pending" },
       { status: "failed", createdAt: { gt: new Date(Date.now() - RECHECK_MS) } }] } })) throw new ConflictException("PAYMENT_PENDING");
