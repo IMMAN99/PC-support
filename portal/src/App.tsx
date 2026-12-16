@@ -29,6 +29,7 @@ import { AdminOutbox } from "./pages/AdminOutbox";
 import { AdminRequests } from "./pages/AdminRequests";
 import { RequestDetail } from "./components/RequestDetail";
 import { CustomerHome } from "./pages/CustomerHome";
+import { CustomerCredits } from "./pages/CustomerCredits";
 import { CustomerNewRequest } from "./pages/CustomerNewRequest";
 import { CustomerRequest } from "./pages/CustomerRequest";
 import { CustomerInfo } from "./pages/CustomerInfo";
@@ -68,7 +69,7 @@ const ADMIN_GROUPS: [string, string[]][] = [
   ["افراد", ["/admin/admins", "/admin/account"]],
   ["سیستم", import.meta.env.DEV ? ["/admin/audit", "/admin/outbox"] : ["/admin/audit"]],
 ];
-const CUSTOMER_LINKS: [string, string, boolean?][] = [["/customer", "درخواست‌ها", true], ["/customer/info", "اطلاعات من"]];
+const CUSTOMER_LINKS: [string, string, boolean?][] = [["/customer", "درخواست‌ها", true], ["/customer/credits", "اعتبار من"], ["/customer/info", "اطلاعات من"]];
 export const TECH_LINKS_APPROVED: [string, string, boolean?][] = [
   ["/technician", "صف درخواست‌ها", true], ["/technician/leave", "مرخصی"], ["/technician/account", "اطلاعات من"], ["/apply", "وضعیت همکاری"],
 ];
@@ -82,7 +83,7 @@ const ROUTE_TITLES: [string, string][] = [
   ["/admin/applications/:id", "بررسی درخواست همکاری"], ["/admin/admins", "مدیرها"], ["/admin/audit", "گزارش فعالیت"], ["/admin/outbox", "پیام‌های آزمایشی"],
   ["/admin/requests", "درخواست‌های مشتری"], ["/admin/requests/:id", "درخواست مشتری"], ["/admin/work", "کار فنی"], ["/admin/change-requests", "درخواست‌های اصلاح"],
   ["/admin/change-requests/:id", "بررسی درخواست اصلاح"], ["/admin/leave", "مرخصی‌ها"], ["/admin/onsite", "ویزیت‌های حضوری"], ["/admin/stats", "آمار درخواست‌ها"], ["/admin/account", "اطلاعات من"], ["/customer/signin", "ورود مشتری"],
-  ["/customer", "درخواست‌ها"], ["/customer/new", "درخواست جدید"], ["/customer/requests/:code", "پیگیری درخواست"], ["/customer/info", "اطلاعات من"],
+  ["/customer", "درخواست‌ها"], ["/customer/new", "درخواست جدید"], ["/customer/requests/:code", "پیگیری درخواست"], ["/customer/credits", "اعتبار من"], ["/customer/info", "اطلاعات من"],
 ];
 export const SITE_NAME = "پشتیبان پی‌سی";
 export function titleFor(pathname: string): string {
@@ -255,6 +256,7 @@ export function App() {
         <Route path="/customer" element={<Require role="customer"><CustomerHome /></Require>} />
         <Route path="/customer/new" element={<Require role="customer"><CustomerNewRequest /></Require>} />
         <Route path="/customer/requests/:code" element={<Require role="customer"><CustomerRequest /></Require>} />
+        <Route path="/customer/credits" element={<Require role="customer"><CustomerCredits /></Require>} />
         <Route path="/customer/info" element={<Require role="customer"><CustomerInfo /></Require>} />
         <Route path="*" element={<main><h1>صفحه پیدا نشد</h1><Link to="/">بازگشت</Link></main>} />
       </Routes>

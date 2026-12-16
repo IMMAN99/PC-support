@@ -1,0 +1,101 @@
+import { useCallback, useEffect, useState } from "react";
+import { useSearchParams } from "react-router";
+import { api, faDate, faDigits, latinDigits } from "../api";
+import { ErrorNote, Icon, useAction } from "../components/ui";
+
+interface Credits {
+  available: number; cashable: number; held: number;
+  history: { at: string; change: number; reason: string; note: string | null }[];
+  payments: { id: string; credits: number; amountToman: number; status: string; createdAt: string }[];
+  cashouts: { id: string; credits: number; amountToman: number; status: string; createdAt: string; shebaLast4: string }[];
+}
+// shortcut: copy of the site's PRICING for showing prices; the server prices the order itself (backend/src/credits/pricing.ts)
+const PACKS = [60, 300, 900];
+const price = (c: number) => Math.round((c * 7000 * (100 - (c >= 900 ? 10 : c >= 300 ? 5 : 0))) / 100 / 1000) * 1000;
+const n = (v: number) => v.toLocaleString("fa-IR");
+const REASON: Record<string, string> = { purchase: "خرید اعتبار", adjustment: "اصلاح اعتبار", cashout_hold: "درخواست برداشت", cashout_release: "بازگشت از برداشت", expire: "پایان اعتبار" };
+const CASHOUT_STATUS: Record<string, string> = { requested: "ثبت شد", prepared: "در حال بررسی", approved: "تأیید شد، در صف واریز", paid: "واریز شد", rejected: "رد شد", cancelled: "لغو شد" };
+const OPEN = ["requested", "prepared", "approved"];
+
+/** «اعتبار من»: balance, buying credit through Zarinpal, cashing out refunded credit (design: claude/Poshtiban_PC_Credits_Payments_Design.md §13). */
+export function CustomerCredits() {
+  const [params] = useSearchParams();
+  const [c, setC] = useState<Credits | null>(null);
+  const [error, setError] = useState<unknown>(null);
+  const [custom, setCustom] = useState("");
+  const [co, setCo] = useState({ credits: "", sheba: "", holderName: "" });
+  const buy = useAction(), cash = useAction();
+  const load = useCallback(() => { api<Credits>("/api/customer/credits").then(setC).catch(setError); }, []);
+  useEffect(load, [load]);
+
+  const pay = (credits: number) => void buy.run(async () => {
+    const r = await api<{ redirectUrl: string }>("/api/customer/payments", { method: "POST", json: { credits } });
+    window.location.assign(r.redirectUrl);
+  });
+  const requestCashout = () => void cash.run(async () => {
+    await api("/api/customer/cashouts", { method: "POST", json: { credits: Number(latinDigits(co.credits)), sheba: co.sheba.trim(), holderName: co.holderName } });
+    setCo({ credits: "", sheba: "", holderName: "" });
+    load();
+  });
+  const cancel = (id: string) => void cash.run(async () => { await api(`/api/customer/cashouts/${id}/cancel`, { method: "POST", json: {} }); load(); });
+
+  const back = params.get("payment") ? c?.payments.find((p) => p.id === params.get("payment")) : undefined;
+  const customN = Number(custom);
+  const customOk = Number.isInteger(customN) && customN >= 30 && customN <= 3000;
+  const open = c?.cashouts.find((x) => OPEN.includes(x.status));
+
+  return (
+    <main className="read">
+      <h1>اعتبار من</h1>
+      <ErrorNote error={error} />
+      {back && <p className={`note ${back.status === "paid" ? "ok" : back.status === "pending" ? "" : "bad"}`} role="status">
+        {back.status === "paid" ? `پرداخت انجام شد و ${n(back.credits)} اعتبار به حسابت اضافه شد.`
+          : back.status === "pending" ? "در حال بررسی پرداخت… چند دقیقهٔ دیگر دوباره سر بزن." : "پرداخت انجام نشد و پولی از حسابت کم نشد."}
+      </p>}
+      {c && <>
+        <div className="tiles">
+          <div className="card tile"><strong className="tile-n">{n(c.available)}</strong><span>اعتبار قابل استفاده</span></div>
+          <div className="card tile"><strong className="tile-n">{n(c.cashable)}</strong><span>قابل برداشت</span></div>
+          {c.held > 0 && <div className="card tile"><strong className="tile-n">{n(c.held)}</strong><span>در انتظار برداشت</span></div>}
+        </div>
+
+        <section className="card">
+          <h2><Icon name="inbox" />خرید اعتبار</h2>
+          <p className="muted small">هر اعتبار {n(7000)} تومان؛ از ۳۰۰ اعتبار ۵٪ و از ۹۰۰ اعتبار ۱۰٪ تخفیف. اعتبار خریداری‌شده تا ۱۲ ماه قابل استفاده است.</p>
+          <ul className="plain credit-packs">{PACKS.map((p) => <li key={p} className="card">
+            <strong>{n(p)} اعتبار</strong><span>{n(price(p))} تومان</span>
+            <button type="button" className="btn btn-primary" disabled={buy.busy} onClick={() => pay(p)}>پرداخت با زرین‌پال</button>
+          </li>)}</ul>
+          <label className="field"><span>مقدار دلخواه (۳۰ تا ۳٬۰۰۰ اعتبار)</span>
+            <input inputMode="numeric" value={custom} onChange={(e) => setCustom(e.target.value.replace(/[^\d]/g, ""))} /></label>
+          {customOk && <p>{n(price(customN))} تومان</p>}
+          <button type="button" className="btn btn-primary" disabled={buy.busy || !customOk} onClick={() => pay(customN)}>پرداخت با زرین‌پال</button>
+          <ErrorNote error={buy.error} />
+          <p className="muted small">هیچ‌وقت مستقیم به کارشناس پول نده؛ همهٔ پرداخت‌ها از طریق سایت است.</p>
+        </section>
+
+        {(c.cashable > 0 || open) && <section className="card">
+          <h2><Icon name="list" />برداشت اعتبار بازگشتی</h2>
+          {open ? <p>درخواست برداشت {n(open.credits)} اعتبار ({n(open.amountToman)} تومان، شبای …{faDigits(open.shebaLast4)}): {CASHOUT_STATUS[open.status]}
+            {open.status === "requested" && <> <button type="button" className="btn-ghost" disabled={cash.busy} onClick={() => cancel(open.id)}>لغو درخواست</button></>}</p>
+          : <>
+            <p className="muted small">اعتباری که به تو برگشت داده شده را می‌توانی به حساب بانکی به نام خودت برداشت کنی.</p>
+            <label className="field"><span>تعداد اعتبار</span><input inputMode="numeric" value={co.credits} onChange={(e) => setCo({ ...co, credits: e.target.value })} /></label>
+            <label className="field"><span>شماره شبا</span><input dir="ltr" placeholder="IR…" value={co.sheba} onChange={(e) => setCo({ ...co, sheba: e.target.value })} /></label>
+            <label className="field"><span>نام صاحب حساب</span><input value={co.holderName} onChange={(e) => setCo({ ...co, holderName: e.target.value })} /></label>
+            <button type="button" className="btn btn-primary" disabled={cash.busy} onClick={requestCashout}>درخواست برداشت</button>
+          </>}
+          <ErrorNote error={cash.error} />
+        </section>}
+
+        <section className="card">
+          <h2>سابقه</h2>
+          {c.history.length ? <ul className="plain ov-feed">{c.history.map((h, i) => <li key={i}>
+            <span>{REASON[h.reason] ?? h.reason}{h.note ? ` · ${h.note}` : ""}</span>
+            <span className="nw">{h.change > 0 ? "+" : "−"}{n(Math.abs(h.change))} · <span className="muted small">{faDate(h.at)}</span></span>
+          </li>)}</ul> : <p className="muted">هنوز اعتباری نداری.</p>}
+        </section>
+      </>}
+    </main>
+  );
+}

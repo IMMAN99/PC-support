@@ -49,6 +49,17 @@ export function itemLabel(item: string): string {
 /** Server error codes → short Persian messages. Unknown codes fall back to a generic line. */
 export const HUMAN_CHECK_STATUS = "در حال بررسی…";
 const ERRORS: Record<string, string> = {
+  // credits and payments (money project 1), draft wording 2026-12-16
+  CREDITS_OUT_OF_RANGE: "مقدار اعتبار باید بین ۳۰ تا ۳٬۰۰۰ باشد.",
+  TOO_MANY_PENDING: "چند پرداخت نیمه‌کاره داری؛ کمی بعد دوباره امتحان کن.",
+  TOO_MANY_PAYMENTS: "امروز درخواست پرداخت زیادی ثبت کرده‌ای؛ فردا دوباره امتحان کن.",
+  GATEWAY_UNAVAILABLE: "درگاه پرداخت الان در دسترس نیست؛ چند دقیقهٔ دیگر امتحان کن.",
+  INVALID_SHEBA: "شمارهٔ شبا درست نیست؛ ۲۴ رقم بعد از IR را دوباره بررسی کن.",
+  HOLDER_NAME_REQUIRED: "نام صاحب حساب را بنویس.",
+  NOT_ENOUGH_CASHABLE: "این مقدار از اعتبار قابل برداشتت بیشتر است.",
+  OPEN_CASHOUT_EXISTS: "یک درخواست برداشت باز داری؛ صبر کن تا تمام شود.",
+  TOO_MANY_CASHOUTS: "امروز درخواست برداشت زیادی ثبت کرده‌ای؛ فردا دوباره امتحان کن.",
+  OPEN_CASHOUT: "تا درخواست برداشتت تمام نشده، نمی‌توانی حسابت را پاک کنی.",
   // in-person visits (city lead), wording approved by the owner 2026-12-16
   NOT_SCHEDULABLE: "اول یک کارشناس به این درخواست بسپار.",
   NOT_SWAPPABLE: "تعویض کارشناس فقط وقتی وقت ویزیت تعیین شده ممکن است.",
