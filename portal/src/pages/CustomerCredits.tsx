@@ -33,7 +33,7 @@ export function CustomerCredits() {
     window.location.assign(r.redirectUrl);
   });
   const requestCashout = () => void cash.run(async () => {
-    await api("/api/customer/cashouts", { method: "POST", json: { credits: Number(latinDigits(co.credits)), sheba: co.sheba.trim(), holderName: co.holderName } });
+    await api("/api/customer/cashouts", { method: "POST", json: { credits: Number(latinDigits(co.credits)), sheba: latinDigits(co.sheba).replace(/\s/g, "").toUpperCase(), holderName: co.holderName } });
     setCo({ credits: "", sheba: "", holderName: "" });
     load();
   });
@@ -50,7 +50,7 @@ export function CustomerCredits() {
       <ErrorNote error={error} />
       {back && <p className={`note ${back.status === "paid" ? "ok" : back.status === "pending" ? "" : "bad"}`} role="status">
         {back.status === "paid" ? `پرداخت انجام شد و ${n(back.credits)} اعتبار به حسابت اضافه شد.`
-          : back.status === "pending" ? "در حال بررسی پرداخت… چند دقیقهٔ دیگر دوباره سر بزن." : "پرداخت انجام نشد و پولی از حسابت کم نشد."}
+          : back.status === "pending" ? "در حال بررسی پرداخت… چند دقیقهٔ دیگر دوباره سر بزن." : "پرداخت تأیید نشد. اگر پولی از حسابت کم شده، دوباره بررسی می‌شود و اعتبارش اضافه می‌شود؛ اگر تا فردا اضافه نشد، با پشتیبانی تماس بگیر."}
       </p>}
       {c && <>
         <div className="tiles">

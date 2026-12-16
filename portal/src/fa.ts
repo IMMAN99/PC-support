@@ -57,8 +57,10 @@ const ERRORS: Record<string, string> = {
   INVALID_SHEBA: "شمارهٔ شبا درست نیست؛ ۲۴ رقم بعد از IR را دوباره بررسی کن.",
   HOLDER_NAME_REQUIRED: "نام صاحب حساب را بنویس.",
   NOT_ENOUGH_CASHABLE: "این مقدار از اعتبار قابل برداشتت بیشتر است.",
+  LOT_ALREADY_SPENT: "این مقدار از خرید قبلاً خرج شده؛ مقدار کمتری را برگردان.",
   OPEN_CASHOUT_EXISTS: "یک درخواست برداشت باز داری؛ صبر کن تا تمام شود.",
   TOO_MANY_CASHOUTS: "امروز درخواست برداشت زیادی ثبت کرده‌ای؛ فردا دوباره امتحان کن.",
+  PAYMENT_PENDING: "یک پرداختت هنوز بررسی نشده؛ کمی بعد دوباره امتحان کن تا اعتبارش گم نشود.",
   OPEN_CASHOUT: "تا درخواست برداشتت تمام نشده، نمی‌توانی حسابت را پاک کنی.",
   SOURCE_LOT_REQUIRED: "برای بازگشت اعتبار، خرید مبدأ را انتخاب کن.",
   SOURCE_LOT_NOT_FOUND: "این خرید برای این مشتری پیدا نشد.",
@@ -196,6 +198,7 @@ export const STAFF_ROLE_JOB: Record<string, string> = {
 const POLICY_DENIED: Record<string, string> = {
   "money-prepare-approve": "کسی که این مورد را آماده یا تأیید کرده نمی‌تواند قدم بعدی را هم بردارد.",
   "over-limit-needs-md": "بالاتر از سقف فقط مدیرعامل می‌تواند تأیید کند.",
+  "approved-reject-needs-approver": "برداشتِ تأییدشده را فقط کسی که اجازهٔ تأیید دارد می‌تواند رد کند.",
   "no-self-grant": "نمی‌توانی به خودت نقش بدهی.",
   "strict-pairing": "این دو نقش نباید با یک نفر باشد.",
   "needs-reason-when-loose": "برای این ترکیب نقش، دلیل لازم است.",

@@ -3,20 +3,25 @@ import { addLot } from "../credits/ledger.js";
 import { gateway } from "./gateway.js";
 
 const PENDING_MS = 30 * 60_000;
+/** How long a failed or unclear payment keeps being checked again before we stop asking the gateway. */
+export const RECHECK_MS = 48 * 3_600_000;
 
 /** Checks one payment with the gateway at the amount stored when it was created, and credits it at most once.
  *  A "failed" payment younger than 30 minutes is checked again too: a forged Status=NOK can mark it failed before the
  *  customer finishes paying on Zarinpal, and their real return must still credit them. */
-export async function settlePayment(paymentId: string, onNotPaid: "failed" | "expired" = "failed"): Promise<"paid" | "failed" | "pending"> {
+export async function settlePayment(paymentId: string, onNotPaid: "failed" | "expired" = "failed", recheckFailed = false): Promise<"paid" | "failed" | "pending"> {
   const p = await prisma.payment.findUnique({ where: { id: paymentId } });
   if (!p || !p.authority) return "failed";
   if (p.status === "paid") return "paid";
-  const recentFailed = p.status === "failed" && p.createdAt.getTime() > Date.now() - PENDING_MS;
+  const age = Date.now() - p.createdAt.getTime();
+  const recentFailed = p.status === "failed" && age < (recheckFailed ? RECHECK_MS : PENDING_MS);
   if (p.status !== "pending" && !recentFailed) return "failed";
   let v;
   try { v = await gateway().verify({ authority: p.authority, amountToman: p.amountToman }); }
   catch { return "pending"; } // no answer is not a "no": check again later
   if (!v.ok) {
+    // an unclear answer (gateway trouble, not a clear "not paid") leaves it pending, until the recheck window ends
+    if (v.final === false && age < RECHECK_MS) return "pending";
     await prisma.payment.updateMany({ where: { id: p.id, status: "pending" }, data: { status: onNotPaid } });
     return "failed";
   }
@@ -31,10 +36,14 @@ export async function settlePayment(paymentId: string, onNotPaid: "failed" | "ex
   });
 }
 
-/** Daily (and safe to run any time): payments left pending over 30 minutes, e.g. the customer paid and closed the tab. */
+/** Daily (and safe to run any time): payments left pending over 30 minutes, e.g. the customer paid and closed the tab,
+ *  and failed ones from the last 48 hours, in case the gateway took the money after all. */
 export async function sweepPending(now: Date): Promise<number> {
-  const due = await prisma.payment.findMany({ where: { status: "pending", createdAt: { lt: new Date(now.getTime() - PENDING_MS) } }, select: { id: true } });
+  const due = await prisma.payment.findMany({ where: { OR: [
+    { status: "pending", createdAt: { lt: new Date(now.getTime() - PENDING_MS) } },
+    { status: "failed", authority: { not: null }, createdAt: { gt: new Date(now.getTime() - RECHECK_MS) } },
+  ] }, select: { id: true, status: true } });
   let paid = 0;
-  for (const { id } of due) if ((await settlePayment(id, "expired")) === "paid") paid++;
+  for (const { id, status } of due) if ((await settlePayment(id, "expired", status === "failed")) === "paid") paid++;
   return paid;
 }

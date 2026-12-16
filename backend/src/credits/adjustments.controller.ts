@@ -4,7 +4,7 @@ import { AdminOnly } from "../auth/admin-only.decorator.js";
 import { writeAudit } from "../audit/audit.js";
 import { assertCan, Can } from "../policy/can.decorator.js";
 import { prisma } from "../prisma.js";
-import { addLot } from "./ledger.js";
+import { addLot, takeBack } from "./ledger.js";
 
 type AdminReq = Request & { session: { user: { id: string } } };
 const MONTH_MS = 30 * 86_400_000;
@@ -57,6 +57,9 @@ export class AdjustmentsController {
     await prisma.$transaction(async (tx) => {
       const won = await tx.creditAdjustment.updateMany({ where: { id, status: "prepared" }, data: { status: "approved", approvedBy: me, decidedAt: new Date() } });
       if (won.count !== 1) throw new ConflictException("STATUS_CHANGED");
+      if (a.userId && a.kind === "refund" && a.sourceLotId) {
+        await takeBack(tx, { userId: a.userId, lotId: a.sourceLotId, credits: a.credits, actorId: me, note: "بازپرداخت به اعتبار" });
+      }
       if (a.userId) await addLot(tx, { userId: a.userId, source: a.kind, credits: a.credits, tomanPerCredit: a.tomanPerCredit, adjustmentId: id, actorId: me, reason: "adjustment" });
     });
     await writeAudit({ action: "credits.adjustment_approved", actorId: me, target: id, details: { kind: a.kind, credits: a.credits } });

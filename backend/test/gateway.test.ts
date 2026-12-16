@@ -40,11 +40,13 @@ describe("gateways", () => {
     assert.deepEqual(calls[0].body, { merchant_id: MERCHANT, amount: 1_995_000, currency: "IRT", callback_url: "https://api/cb", description: "خرید ۳۰۰ اعتبار", metadata: { mobile: "09120000000" } });
   });
   it("zarinpal verify maps 100 and 101 to ok, anything else to failed", async () => {
-    const { f } = stub([{ data: { code: 100, ref_id: 77, card_pan: "6037****1234" } }, { data: { code: 101, ref_id: 77 } }, { data: [], errors: { code: -51 } }]);
+    const { f } = stub([{ data: { code: 100, ref_id: 77, card_pan: "6037****1234" } }, { data: { code: 101, ref_id: 77 } }, { data: [], errors: { code: -51 } }, { data: [], errors: { code: -9 } }]);
     const g = zarinpalGateway(MERCHANT, f);
     assert.deepEqual(await g.verify({ authority: "A1", amountToman: 10_000 }), { ok: true, refId: "77", cardPanMasked: "6037****1234" });
     assert.deepEqual(await g.verify({ authority: "A1", amountToman: 10_000 }), { ok: true, refId: "77", already: true });
-    assert.deepEqual(await g.verify({ authority: "A1", amountToman: 10_000 }), { ok: false, code: "-51" });
+    assert.deepEqual(await g.verify({ authority: "A1", amountToman: 10_000 }), { ok: false, code: "-51", final: true });
+    // any other refusal (bad input, server trouble) is not proof the customer didn't pay: check again later
+    assert.deepEqual(await g.verify({ authority: "A1", amountToman: 10_000 }), { ok: false, code: "-9", final: false });
   });
   it("zarinpal verify timeout throws GATEWAY_TIMEOUT, not a failure", async () => {
     const { f } = stub(["timeout"]);

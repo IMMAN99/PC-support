@@ -63,6 +63,8 @@ export const RULES: readonly Rule[] = [
     when: (c) => (c.action === "cashouts.mark_paid" ? c.record?.approvedBy : c.record?.preparedBy) === c.person.id },
   { name: "over-limit-needs-md", effect: "deny", actions: ["adjustments.approve", "cashouts.approve"], reason: "above the limit only the MD approves",
     when: (c) => !c.person.roles.includes("md") && overLimit(c) },
+  { name: "approved-reject-needs-approver", effect: "deny", actions: ["cashouts.prepare"],
+    reason: "once approved, only an approver can pull a cash-out back", when: (c) => c.record?.status === "approved" },
   { name: "no-self-grant", effect: "deny", actions: ["staff.grant_role"], reason: "nobody grants a role to themselves",
     when: (c) => c.record?.targetUserId === c.person.id },
   { name: "strict-pairing", effect: "deny", actions: ["staff.grant_role"], reason: "these two roles must not be held by one person",

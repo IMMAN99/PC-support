@@ -71,6 +71,12 @@ describe("credits: retention, expiry, account deletion", () => {
     assert.equal((await c.agent.delete("/api/customer/me").set("Origin", ORIGIN).send({ forfeit: true })).status, 204);
   });
 
+  it("self-delete with a payment in flight is refused", async () => {
+    const c = await customerAgent(app);
+    await prisma.payment.create({ data: { userId: c.userId, credits: 60, amountToman: 420000, offPercent: 0, gateway: "fake", authority: `F-del-${c.userId}`, status: "pending" } });
+    assert.equal((await c.agent.delete("/api/customer/me").set("Origin", ORIGIN).send({ forfeit: true })).body.message, "PAYMENT_PENDING");
+  });
+
   it("self-delete with no credit works as before", async () => {
     const c = await customerAgent(app);
     assert.equal((await c.agent.delete("/api/customer/me").set("Origin", ORIGIN)).status, 204);

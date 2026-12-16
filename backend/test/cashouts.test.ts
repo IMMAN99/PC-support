@@ -73,6 +73,15 @@ describe("cash-outs", () => {
     assert.equal((await c.agent.post(`/api/customer/cashouts/${r2.body.id}/cancel`).set("Origin", ORIGIN).send({})).status, 409);
   });
 
+  it("billing alone can't reject a cash-out finance already approved", async () => {
+    const c = await newCustomer(10);
+    const r = await request(c, { credits: 10 });
+    await act(billing, r.body.id, "prepare");
+    await act(finance, r.body.id, "approve");
+    assert.equal((await act(billing, r.body.id, "reject", { reason: "پس گرفتن" })).body.message, "POLICY_DENIED:approved-reject-needs-approver");
+    assert.equal((await act(finance, r.body.id, "reject", { reason: "اشتباه بود" })).status, 200);
+  });
+
   it("one open cash-out at a time", async () => {
     const c = await newCustomer(20);
     await request(c, { credits: 5 });

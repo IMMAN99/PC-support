@@ -46,6 +46,25 @@ describe("credit adjustments", () => {
     assert.ok(await prisma.auditLog.findFirst({ where: { action: "credits.adjustment_approved", target: p.body.id, actorId: finance.id } }));
   });
 
+  it("an approved refund takes the credits back out of the purchase, so the value is never doubled", async () => {
+    cust = (await customerAgent(app)).userId;
+    const lot = await giveLot(cust, "purchase", 30, 7000);
+    const p = await prepare({ kind: "refund", credits: 30, sourceLotId: lot.id });
+    assert.equal((await approve(finance, p.body.id)).status, 200);
+    assert.deepEqual(await balanceOf(cust), { available: 30, cashable: 30, held: 0 });
+    const sum = await prisma.ledgerEntry.aggregate({ where: { lotId: lot.id }, _sum: { change: true } });
+    assert.equal(sum._sum.change, 0);
+  });
+
+  it("a refund of credits already spent from the purchase is refused at approval", async () => {
+    cust = (await customerAgent(app)).userId;
+    const lot = await giveLot(cust, "purchase", 60, 7000);
+    await prisma.ledgerEntry.create({ data: { userId: cust, lotId: lot.id, change: -50, reason: "expire", note: "spent (test)" } });
+    const p = await prepare({ kind: "refund", credits: 20, sourceLotId: lot.id });
+    const a = await approve(finance, p.body.id);
+    assert.deepEqual([a.status, a.body.message], [409, "LOT_ALREADY_SPENT"]);
+  });
+
   it("goodwill is never cashable", async () => {
     const before = (await balanceOf(cust)).cashable;
     const p = await prepare({ kind: "goodwill", credits: 10 });

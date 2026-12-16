@@ -3,7 +3,7 @@ import { ServiceUnavailableException } from "@nestjs/common";
 import { config } from "../config.js";
 
 /** One switch for the payment gateway (design §11): "fake" until the owner's Zarinpal merchant account exists. */
-export type VerifyResult = { ok: true; refId: string; cardPanMasked?: string; already?: true } | { ok: false; code: string };
+export type VerifyResult = { ok: true; refId: string; cardPanMasked?: string; already?: true } | { ok: false; code: string; final?: boolean };
 export interface PaymentGateway {
   request(p: { amountToman: number; description: string; callbackUrl: string; mobile?: string }): Promise<{ authority: string; redirectUrl: string }>;
   verify(p: { authority: string; amountToman: number }): Promise<VerifyResult>;
@@ -65,7 +65,9 @@ export function zarinpalGateway(merchantId: string, f: typeof fetch = fetch): Pa
       const d = r.data as { code?: number; ref_id?: number | string; card_pan?: string } | undefined;
       if (d?.code === 100) return { ok: true, refId: String(d.ref_id), ...(d.card_pan ? { cardPanMasked: d.card_pan } : {}) };
       if (d?.code === 101) return { ok: true, refId: String(d.ref_id), already: true };
-      return { ok: false, code: codeOf(r) };
+      // shortcut: only -51 ("payment failed") is taken as a real "not paid" [unverified against Zarinpal docs]; recheck the list after the first real payment
+      const code = codeOf(r);
+      return { ok: false, code, final: code === "-51" };
     },
   };
 }

@@ -43,6 +43,14 @@ export async function addLot(tx: Tx, l: { userId: string; source: LotSource; cre
   return lot;
 }
 
+/** Takes `credits` back out of one lot (a refund replaces bought credit; it never adds to it). 409 if they were already spent. */
+export async function takeBack(tx: Tx, l: { userId: string; lotId: string; credits: number; actorId: string; note: string }): Promise<void> {
+  await lockUser(tx, l.userId);
+  const [left] = await remaining(tx, { id: l.lotId, userId: l.userId });
+  if (!left || left.left < l.credits) throw new ConflictException("LOT_ALREADY_SPENT");
+  await tx.ledgerEntry.create({ data: { userId: l.userId, lotId: l.lotId, change: -l.credits, reason: "adjustment", actorId: l.actorId, note: l.note } });
+}
+
 /** Holds `credits` of cashable credit for a cash-out, oldest expiry first; the cash-out pays what was paid for those lots. */
 export async function holdCashable(tx: Tx, userId: string, credits: number, cashoutId: string): Promise<{ amountToman: number }> {
   await lockUser(tx, userId);

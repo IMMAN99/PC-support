@@ -120,10 +120,13 @@ export class AdminCashoutsController {
   async reject(@Param("id", ParseUUIDPipe) id: string, @Body() b: { reason?: unknown }, @Req() req: AdminReq) {
     const reason = text(b?.reason, "REASON_REQUIRED", 3, 500);
     const me = req.session.user.id;
-    try { await assertCan(me, "cashouts.prepare"); } catch { await assertCan(me, "cashouts.approve"); }
     const c = await prisma.cashout.findUnique({ where: { id } });
     if (!c) throw new NotFoundException("CASHOUT_NOT_FOUND");
-    await endWithRelease(id, ["requested", "prepared", "approved"], { status: "rejected", rejectReason: reason });
+    // the preparer may pull back only what is not yet approved; an approved one needs an approver
+    let asApprover = false;
+    try { await assertCan(me, "cashouts.prepare", { status: c.status }); }
+    catch (e) { try { await assertCan(me, "cashouts.approve"); asApprover = true; } catch { throw e; } }
+    await endWithRelease(id, asApprover ? ["requested", "prepared", "approved"] : ["requested", "prepared"], { status: "rejected", rejectReason: reason });
     await writeAudit({ action: "cashout.rejected", actorId: me, target: id, details: { reason, shebaLast4: shebaLast4(c.sheba) } });
     return { id, status: "rejected" };
   }

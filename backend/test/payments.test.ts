@@ -99,6 +99,24 @@ describe("buying credits", () => {
     assert.equal(await lots(res.body.paymentId), 1);
   });
 
+  it("an unclear gateway answer keeps the payment pending", async () => {
+    const res = await buy(60);
+    useGateway({ request: g.request, verify: async () => ({ ok: false, code: "-9", final: false }) });
+    await callback(authorityOf(res.body.redirectUrl), "OK");
+    assert.equal((await prisma.payment.findUniqueOrThrow({ where: { id: res.body.paymentId } })).status, "pending");
+  });
+
+  it("the sweep re-checks a failed payment that was in fact paid", async () => {
+    const res = await buy(60);
+    const a = authorityOf(res.body.redirectUrl);
+    await callback(a, "NOK"); // not paid yet → failed
+    g.pay(a);
+    await prisma.payment.update({ where: { id: res.body.paymentId }, data: { createdAt: new Date(Date.now() - 2 * 3_600_000) } });
+    await sweepPending(new Date());
+    assert.equal((await prisma.payment.findUniqueOrThrow({ where: { id: res.body.paymentId } })).status, "paid");
+    assert.equal(await lots(res.body.paymentId), 1);
+  });
+
   it("4th pending payment is refused", async () => {
     for (let i = 0; i < 3; i++) assert.equal((await buy(60)).status, 201);
     const res = await buy(60);

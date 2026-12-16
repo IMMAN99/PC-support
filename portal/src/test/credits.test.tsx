@@ -59,7 +59,7 @@ describe("customer credits page", () => {
   it("failed payment message", async () => {
     routes["GET /api/customer/credits"] = () => [200, CREDITS({ payments: [{ id: "p2", credits: 60, amountToman: 420000, status: "failed", createdAt: "2026-12-16T08:00:00Z" }] })];
     show("/customer/credits?payment=p2");
-    expect(await screen.findByText("پرداخت انجام نشد و پولی از حسابت کم نشد.")).toBeTruthy();
+    expect(await screen.findByText("پرداخت تأیید نشد. اگر پولی از حسابت کم شده، دوباره بررسی می‌شود و اعتبارش اضافه می‌شود؛ اگر تا فردا اضافه نشد، با پشتیبانی تماس بگیر.")).toBeTruthy();
   });
   it("pending payment message", async () => {
     routes["GET /api/customer/credits"] = () => [200, CREDITS({ payments: [{ id: "p3", credits: 60, amountToman: 420000, status: "pending", createdAt: "2026-12-16T08:00:00Z" }] })];
@@ -71,6 +71,15 @@ describe("customer credits page", () => {
     show("/customer/credits");
     await screen.findByText("۷۰");
     expect(screen.queryByRole("heading", { name: "برداشت اعتبار بازگشتی" })).toBeNull();
+  });
+  it("a Sheba typed with Persian digits is sent with Latin digits", async () => {
+    routes["POST /api/customer/cashouts"] = () => [201, { id: "co1" }];
+    show("/customer/credits");
+    fireEvent.change(await screen.findByLabelText("تعداد اعتبار"), { target: { value: "۵" } });
+    fireEvent.change(screen.getByLabelText("شماره شبا"), { target: { value: "IR۸۲۰۵۴۰۱۰۲۶۸۰۰۲۰۸۱۷۹۰۹۰۰۲" } });
+    fireEvent.change(screen.getByLabelText("نام صاحب حساب"), { target: { value: "سارا محمدی" } });
+    fireEvent.click(screen.getByRole("button", { name: "درخواست برداشت" }));
+    await waitFor(() => expect(calls.find((c) => c.method === "POST")?.body).toEqual({ credits: 5, sheba: "IR820540102680020817909002", holderName: "سارا محمدی" }));
   });
   it("an invalid Sheba shows its message", async () => {
     routes["POST /api/customer/cashouts"] = () => [400, { message: "INVALID_SHEBA", statusCode: 400 }];
