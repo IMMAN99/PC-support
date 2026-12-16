@@ -205,6 +205,8 @@ model ServiceRequest {
   // Part S: set only by database triggers (migration 20261102090000_part_s_search); the application never writes it.
   searchText           String         @default("")
   events               RequestEvent[]
+  quotes               Quote[]
+  freeCheck            FreeCheck?
 
   @@index([status, createdAt])
   @@index([assigneeId])
@@ -257,6 +259,8 @@ model User {
   payments         Payment[]
   creditAdjustments CreditAdjustment[]
   cashouts         Cashout[]
+  quotes           Quote[]
+  disputes         Dispute[]
 
   phoneNumber         String?
   phoneNumberVerified Boolean?
@@ -479,6 +483,8 @@ enum LedgerReason {
   cashout_hold
   cashout_release
   expire
+  job_hold
+  job_release
 }
 
 enum PaymentStatus {
@@ -536,6 +542,7 @@ model LedgerEntry {
   change    Int
   reason    LedgerReason
   cashoutId String?
+  quoteId   String?
   actorId   String?
   note      String?
   createdAt DateTime     @default(now())
@@ -545,6 +552,7 @@ model LedgerEntry {
   @@index([userId])
   @@index([lotId])
   @@index([cashoutId])
+  @@index([quoteId])
   @@map("ledger_entry")
 }
 
@@ -609,4 +617,133 @@ model Cashout {
 
   @@index([status])
   @@map("cashout")
+}
+
+// Job money (claude/Poshtiban_PC_Job_Money_Design.md)
+enum JobKind {
+  remote
+  onsite
+}
+
+enum QuoteKind {
+  job
+  visit_fee
+}
+
+enum QuoteStatus {
+  sent
+  accepted
+  declined
+  cancelled
+  not_fixed
+  done
+  charged
+}
+
+enum DisputeStatus {
+  open
+  approved
+  rejected
+}
+
+enum PayMethod {
+  credits
+  direct
+}
+
+enum DebtReason {
+  direct_job
+  dispute_refund
+  repayment
+}
+
+model PriceItem {
+  id        String   @id @default(uuid())
+  name      String
+  kind      JobKind
+  credits   Int
+  active    Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@map("price_item")
+}
+
+/// One free check per customer phone and per remote-tool device ID.
+model FreeCheck {
+  id           String         @id @default(uuid())
+  requestId    String         @unique
+  request      ServiceRequest @relation(fields: [requestId], references: [id], onDelete: Cascade)
+  technicianId String
+  phone        String         @unique
+  deviceId     String         @unique
+  startedAt    DateTime       @default(now())
+
+  @@map("free_check")
+}
+
+/// One price offer for a request; a charged quote is the job record.
+model Quote {
+  id           String         @id @default(uuid())
+  requestId    String
+  request      ServiceRequest @relation(fields: [requestId], references: [id], onDelete: Cascade)
+  kind         QuoteKind
+  technicianId String?
+  customerId   String?
+  customer     User?          @relation(fields: [customerId], references: [id], onDelete: SetNull)
+  phone        String?
+  deviceId     String?
+  priceItemId  String?
+  reason       String?
+  listCredits  Int
+  offPercent   Int            @default(0)
+  credits      Int
+  status       QuoteStatus
+  payMethod    PayMethod?
+  tomanValue   Int?
+  acceptedAt   DateTime?
+  doneAt       DateTime?
+  chargedAt    DateTime?
+  chargedBy    String?
+  refundedAt   DateTime?
+  createdAt    DateTime       @default(now())
+  updatedAt    DateTime       @updatedAt
+  dispute      Dispute?
+
+  @@index([requestId])
+  @@index([customerId])
+  @@index([status, doneAt])
+  @@map("quote")
+}
+
+model Dispute {
+  id         String        @id @default(uuid())
+  quoteId    String        @unique
+  quote      Quote         @relation(fields: [quoteId], references: [id], onDelete: Cascade)
+  customerId String?
+  customer   User?         @relation(fields: [customerId], references: [id], onDelete: SetNull)
+  reason     String
+  status     DisputeStatus @default(open)
+  decidedBy  String?
+  note       String?
+  createdAt  DateTime      @default(now())
+  decidedAt  DateTime?
+
+  @@map("dispute")
+}
+
+/// What a technician owes the company, in Toman: + owed, - repaid. Append-only (database trigger).
+model TechDebt {
+  id           String     @id @default(uuid())
+  technicianId String
+  quoteId      String?
+  change       Int
+  reason       DebtReason
+  bankRef      String?
+  actorId      String?
+  note         String?
+  createdAt    DateTime   @default(now())
+
+  @@index([technicianId])
+  @@map("tech_debt")
 }
