@@ -4,7 +4,7 @@ import { api, faDate, faDigits, latinDigits } from "../api";
 import { ErrorNote, Icon, useAction } from "../components/ui";
 
 interface Credits {
-  available: number; cashable: number; held: number;
+  available: number; cashable: number; held: number; heldForJobs?: number;
   history: { at: string; change: number; reason: string; note: string | null }[];
   payments: { id: string; credits: number; amountToman: number; status: string; createdAt: string }[];
   cashouts: { id: string; credits: number; amountToman: number; status: string; createdAt: string; shebaLast4: string }[];
@@ -13,7 +13,8 @@ interface Credits {
 const PACKS = [60, 300, 900];
 const price = (c: number) => Math.round((c * 7000 * (100 - (c >= 900 ? 10 : c >= 300 ? 5 : 0))) / 100 / 1000) * 1000;
 const n = (v: number) => v.toLocaleString("fa-IR");
-const REASON: Record<string, string> = { purchase: "خرید اعتبار", adjustment: "اصلاح اعتبار", cashout_hold: "درخواست برداشت", cashout_release: "بازگشت از برداشت", expire: "پایان اعتبار" };
+const REASON: Record<string, string> = { purchase: "خرید اعتبار", adjustment: "اصلاح اعتبار", cashout_hold: "درخواست برداشت", cashout_release: "بازگشت از برداشت", expire: "پایان اعتبار",
+  job_hold: "نگه‌داشته برای کار", job_release: "برگشت از کار" };
 const CASHOUT_STATUS: Record<string, string> = { requested: "ثبت شد", prepared: "در حال بررسی", approved: "تأیید شد، در صف واریز", paid: "واریز شد", rejected: "رد شد", cancelled: "لغو شد" };
 const OPEN = ["requested", "prepared", "approved"];
 
@@ -57,6 +58,7 @@ export function CustomerCredits() {
           <div className="card tile"><strong className="tile-n">{n(c.available)}</strong><span>اعتبار قابل استفاده</span></div>
           <div className="card tile"><strong className="tile-n">{n(c.cashable)}</strong><span>قابل برداشت</span></div>
           {c.held > 0 && <div className="card tile"><strong className="tile-n">{n(c.held)}</strong><span>در انتظار برداشت</span></div>}
+          {(c.heldForJobs ?? 0) > 0 && <div className="card tile"><strong className="tile-n">{n(c.heldForJobs ?? 0)}</strong><span>نگه‌داشته برای کارها</span></div>}
         </div>
 
         <section className="card">

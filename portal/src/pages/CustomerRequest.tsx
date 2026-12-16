@@ -3,12 +3,14 @@ import { Link, useParams } from "react-router";
 import { api, faDate, faRelative } from "../api";
 import { APPOINTMENT, CONTACT, CUSTOMER_STATUS, OPEN_STATUSES, REQUEST_TOOL, REQUEST_TYPE, VISIT } from "../fa";
 import { ErrorNote, LongText, StatusBadge, useAction, useConfirm } from "../components/ui";
+import { JobMoney, type CustomerMoney } from "../components/JobMoney";
 
 interface Detail {
   code: string; type: string; status: string; category: string; description: string; os: string | null; tool: string | null;
   contactMethod: string | null; preferredDate: string | null; preferredSlot: string | null; visitChoice: string | null; address: string | null;
   publicNote: string | null; appointment: { kind: string; at: string } | null; createdAt: string; erased?: boolean;
   events: { toStatus: string; createdAt: string; byCustomer: boolean; note: string | null }[];
+  money?: CustomerMoney;
 }
 
 /** DES-21: the four steps a customer sees; the in-between statuses (waiting, escalated, appointment) all sit in «در حال انجام». */
@@ -54,6 +56,7 @@ export function CustomerRequest() {
       <ErrorNote error={act.error} />
       {d.publicNote && <div className="note ok">یادداشت کارشناس: {d.publicNote}</div>}
       {d.appointment && <div className="note ok">{APPOINTMENT[d.appointment.kind] ?? ""} · {faDate(d.appointment.at)}</div>}
+      {d.money && <JobMoney code={d.code} onsite={d.type === "onsite"} money={d.money} reload={load} />}
       <section className="card">
         <h2>مشکل</h2>
         <p><strong>{d.category}</strong></p>
