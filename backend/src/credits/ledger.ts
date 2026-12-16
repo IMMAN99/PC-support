@@ -1,0 +1,96 @@
+import { ConflictException } from "@nestjs/common";
+import type { CreditLot, LedgerReason, LotSource, Prisma } from "../generated/prisma/client.js";
+import { prisma } from "../prisma.js";
+import { readSettings } from "../policy/load.js";
+
+/** The credit ledger (claude/Poshtiban_PC_Credits_Payments_Design.md §8): lots arrive, signed entries change them, nothing is edited.
+ *  A lot's remaining credits = the sum of its entries; a customer's balance = the sum over their non-expired lots. */
+type Tx = Prisma.TransactionClient;
+const YEAR_MS = 365 * 86_400_000;
+const OPEN_CASHOUT = ["requested", "prepared", "approved"] as const;
+
+/** Serialises every balance change of one customer, so two holds can't both spend the same credits. */
+const lockUser = (tx: Tx, userId: string) => tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`credits:${userId}`}))`;
+
+async function remaining(db: Tx | typeof prisma, where: Prisma.CreditLotWhereInput) {
+  const lots = await db.creditLot.findMany({ where, orderBy: [{ expiresAt: "asc" }, { createdAt: "asc" }] });
+  const sums = await db.ledgerEntry.groupBy({ by: ["lotId"], where: { lotId: { in: lots.map((l) => l.id) } }, _sum: { change: true } });
+  const left = new Map(sums.map((s) => [s.lotId, s._sum.change ?? 0]));
+  return lots.map((lot) => ({ lot, left: left.get(lot.id) ?? 0 })).filter((x) => x.left > 0);
+}
+
+export async function cashoutSources(): Promise<string[]> {
+  return (await readSettings())["cashout.sources"] as string[];
+}
+
+export async function balanceOf(userId: string, db: Tx | typeof prisma = prisma): Promise<{ available: number; cashable: number; held: number }> {
+  const now = new Date();
+  const live = await remaining(db, { userId, expiresAt: { gt: now } });
+  const sources = await cashoutSources();
+  const held = await db.cashout.aggregate({ where: { userId, status: { in: [...OPEN_CASHOUT] } }, _sum: { credits: true } });
+  return {
+    available: live.reduce((n, x) => n + x.left, 0),
+    cashable: live.filter((x) => sources.includes(x.lot.source)).reduce((n, x) => n + x.left, 0),
+    held: held._sum.credits ?? 0,
+  };
+}
+
+export async function addLot(tx: Tx, l: { userId: string; source: LotSource; credits: number; tomanPerCredit: number; paymentId?: string;
+  adjustmentId?: string; actorId?: string; reason: LedgerReason }): Promise<CreditLot> {
+  const lot = await tx.creditLot.create({ data: { userId: l.userId, source: l.source, credits: l.credits, tomanPerCredit: l.tomanPerCredit,
+    expiresAt: new Date(Date.now() + YEAR_MS), paymentId: l.paymentId, adjustmentId: l.adjustmentId } });
+  await tx.ledgerEntry.create({ data: { userId: l.userId, lotId: lot.id, change: l.credits, reason: l.reason, actorId: l.actorId } });
+  return lot;
+}
+
+/** Holds `credits` of cashable credit for a cash-out, oldest expiry first; the cash-out pays what was paid for those lots. */
+export async function holdCashable(tx: Tx, userId: string, credits: number, cashoutId: string): Promise<{ amountToman: number }> {
+  await lockUser(tx, userId);
+  const sources = await cashoutSources();
+  const lots = (await remaining(tx, { userId, expiresAt: { gt: new Date() } })).filter((x) => sources.includes(x.lot.source));
+  if (lots.reduce((n, x) => n + x.left, 0) < credits) throw new ConflictException("NOT_ENOUGH_CASHABLE");
+  let need = credits, amountToman = 0;
+  for (const { lot, left } of lots) {
+    if (need === 0) break;
+    const take = Math.min(left, need);
+    await tx.ledgerEntry.create({ data: { userId, lotId: lot.id, change: -take, reason: "cashout_hold", cashoutId } });
+    amountToman += take * lot.tomanPerCredit;
+    need -= take;
+  }
+  return { amountToman };
+}
+
+/** Gives a cash-out's held credits back; credits whose lot has expired meanwhile expire at once. */
+export async function releaseHold(tx: Tx, cashoutId: string): Promise<void> {
+  const holds = await tx.ledgerEntry.findMany({ where: { cashoutId, reason: "cashout_hold" }, include: { lot: true } });
+  if (holds[0]?.userId) await lockUser(tx, holds[0].userId);
+  const now = new Date();
+  for (const h of holds) {
+    await tx.ledgerEntry.create({ data: { userId: h.userId, lotId: h.lotId, change: -h.change, reason: "cashout_release", cashoutId } });
+    if (h.lot.expiresAt <= now) await tx.ledgerEntry.create({ data: { userId: h.userId, lotId: h.lotId, change: h.change, reason: "expire", cashoutId } });
+  }
+}
+
+/** Daily: writes off what is left of every expired lot. Credits held by an open cash-out are not in the remainder, so they wait. */
+export async function expireDue(now: Date): Promise<number> {
+  const due = await remaining(prisma, { expiresAt: { lte: now } });
+  let n = 0;
+  for (const { lot } of due) {
+    await prisma.$transaction(async (tx) => {
+      if (lot.userId) await lockUser(tx, lot.userId);
+      const [again] = await remaining(tx, { id: lot.id });
+      if (!again) return;
+      await tx.ledgerEntry.create({ data: { userId: lot.userId, lotId: lot.id, change: -again.left, reason: "expire" } });
+      n++;
+    });
+  }
+  return n;
+}
+
+/** Account deletion: everything the customer still holds is written off before their data goes. */
+export async function writeOffAll(tx: Tx, userId: string, note: string): Promise<void> {
+  await lockUser(tx, userId);
+  for (const { lot, left } of await remaining(tx, { userId })) {
+    await tx.ledgerEntry.create({ data: { userId, lotId: lot.id, change: -left, reason: "expire", note } });
+  }
+}
