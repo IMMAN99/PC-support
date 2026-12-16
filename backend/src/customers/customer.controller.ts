@@ -1,6 +1,6 @@
 import { BadRequestException, Body, ConflictException, Controller, Delete, Get, HttpCode, NotFoundException, Param, Patch, Post, Req, UseGuards } from "@nestjs/common";
 import { RECHECK_MS } from "../payments/settle.js";
-import { quotesOf } from "../jobs/jobs.js";
+import { quotesOf, releaseLiveQuotes } from "../jobs/jobs.js";
 import { readSettings } from "../policy/load.js";
 import { Session, type UserSession } from "@thallesp/nestjs-better-auth";
 import type { Request } from "express";
@@ -176,6 +176,7 @@ export class CustomerController {
       // status check inside the update: a technician claiming at the same moment wins, the cancel then fails
       const { count } = await tx.serviceRequest.updateMany({ where: { id: r.id, status: "new" }, data: { status: "cancelled", closedAt: new Date() } });
       if (!count) throw new ConflictException("NOT_CANCELLABLE");
+      await releaseLiveQuotes(tx, r.id, ["job", "visit_fee"]);
       await tx.requestEvent.create({ data: { requestId: r.id, fromStatus: "new", toStatus: "cancelled", byCustomer: true, actorId: s.user.id } });
     });
     await writeAudit({ action: "customer.request_cancelled", actorId: s.user.id, target: r.id, ip: req.ip ?? null });

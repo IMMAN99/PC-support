@@ -1,7 +1,7 @@
 import { BadRequestException, ConflictException, ForbiddenException, NotFoundException } from "@nestjs/common";
 import type { Prisma, Quote, QuoteKind } from "../generated/prisma/client.js";
 import { readSettings } from "../policy/load.js";
-import { releaseQuote } from "../credits/ledger.js";
+import { holdForQuote, releaseQuote } from "../credits/ledger.js";
 import { prisma } from "../prisma.js";
 import { ACTIVE, latinDigits } from "../requests/rules.js";
 import type { RequestActor } from "../requests/moves.js";
@@ -33,8 +33,20 @@ export async function assigneeRequest(id: string, actor: RequestActor) {
   return r;
 }
 
-/** Visit-fee hook: filled by the visit-fee code (Task 7). */
-export async function chargeVisit(_tx: Tx, _requestId: string, _by: "visit"): Promise<boolean> { return false; }
+/** Booking a technician visit holds the visit fee from credits (design §6.4); too little credit refuses the booking. */
+export async function holdVisitFee(tx: Tx, requestId: string, customerId: string, phone: string): Promise<void> {
+  const fee = (await readSettings())["jobs.visit_fee_credits"] as number;
+  if (fee <= 0) return;
+  const q = await tx.quote.create({ data: { requestId, kind: "visit_fee", customerId, phone, listCredits: fee, credits: fee, status: "accepted", payMethod: "credits", acceptedAt: new Date() } });
+  const { tomanValue } = await holdForQuote(tx, customerId, fee, q.id);
+  await tx.quote.update({ where: { id: q.id }, data: { tomanValue } });
+}
+
+/** The visit happened (or the customer was absent): the held visit fee is charged, once. */
+export async function chargeVisit(tx: Tx, requestId: string, by: "visit"): Promise<boolean> {
+  const q = await tx.quote.findFirst({ where: { requestId, kind: "visit_fee", status: "accepted" } });
+  return q ? chargeQuote(tx, q.id, by) : false;
+}
 
 export function quoteView(q: Quote & { dispute?: { status: string } | null }, priceItemName: string | null) {
   return { id: q.id, kind: q.kind, status: q.status, listCredits: q.listCredits, offPercent: q.offPercent, credits: q.credits,

@@ -70,6 +70,27 @@ export class TechnicianJobsController {
     return quoteView(q, null);
   }
 
+  @Post(":id/visit/happened")
+  @HttpCode(200)
+  async visitHappened(@Param("id", ParseUUIDPipe) id: string, @Session() s: UserSession) {
+    await this.mine(id, s);
+    if (!await prisma.$transaction((tx) => chargeVisit(tx, id, "visit"))) throw conflict("NO_VISIT_FEE");
+    await writeAudit({ action: "job.visit_happened", actorId: s.user.id, target: id });
+    return { status: "charged" };
+  }
+
+  /** The customer was not there: the visit fee is kept (design §6.4). */
+  @Post(":id/visit/no-show")
+  @HttpCode(200)
+  async noShow(@Param("id", ParseUUIDPipe) id: string, @Body() b: { reason?: unknown }, @Session() s: UserSession) {
+    await this.mine(id, s);
+    const reason = typeof b?.reason === "string" ? b.reason.trim() : "";
+    if (reason.length < 3 || reason.length > 500) throw badRequest("REASON_REQUIRED");
+    if (!await prisma.$transaction((tx) => chargeVisit(tx, id, "visit"))) throw conflict("NO_VISIT_FEE");
+    await writeAudit({ action: "job.no_show", actorId: s.user.id, target: id, details: { reason } });
+    return { status: "charged" };
+  }
+
   private async accepted(id: string) {
     const q = await prisma.quote.findFirst({ where: { requestId: id, kind: "job", status: "accepted" } });
     if (!q) throw conflict("NO_ACCEPTED_QUOTE");

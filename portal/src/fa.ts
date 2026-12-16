@@ -56,6 +56,7 @@ const ERRORS: Record<string, string> = {
   GATEWAY_UNAVAILABLE: "درگاه پرداخت الان در دسترس نیست؛ چند دقیقهٔ دیگر امتحان کن.",
   INVALID_SHEBA: "شمارهٔ شبا درست نیست؛ ۲۴ رقم بعد از IR را دوباره بررسی کن.",
   HOLDER_NAME_REQUIRED: "نام صاحب حساب را بنویس.",
+  NOT_ENOUGH_CREDITS: "اعتبارت کافی نیست. اول از «اعتبار من» اعتبار بخر.",
   NOT_ENOUGH_CASHABLE: "این مقدار از اعتبار قابل برداشتت بیشتر است.",
   LOT_ALREADY_SPENT: "این مقدار از خرید قبلاً خرج شده؛ مقدار کمتری را برگردان.",
   OPEN_CASHOUT_EXISTS: "یک درخواست برداشت باز داری؛ صبر کن تا تمام شود.",
