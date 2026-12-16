@@ -252,6 +252,11 @@ model User {
   changeRequests   ChangeRequest[]
   leaveRequests    LeaveRequest[]
   staffRoles       StaffRoleGrant[]
+  creditLots       CreditLot[]
+  ledgerEntries    LedgerEntry[]
+  payments         Payment[]
+  creditAdjustments CreditAdjustment[]
+  cashouts         Cashout[]
 
   phoneNumber         String?
   phoneNumberVerified Boolean?
@@ -456,4 +461,152 @@ model Setting {
   updatedAt DateTime @updatedAt
 
   @@map("setting")
+}
+
+// ---------------- Money project 1 (claude/Poshtiban_PC_Credits_Payments_Design.md) ----------------
+// userId is kept nullable with SET NULL: money records outlive an erased customer, without personal data.
+
+enum LotSource {
+  purchase
+  refund
+  goodwill
+  welcome
+}
+
+enum LedgerReason {
+  purchase
+  adjustment
+  cashout_hold
+  cashout_release
+  expire
+}
+
+enum PaymentStatus {
+  created
+  pending
+  paid
+  failed
+  cancelled
+  expired
+}
+
+enum AdjustmentKind {
+  goodwill
+  refund
+}
+
+enum AdjustmentStatus {
+  prepared
+  approved
+  rejected
+}
+
+enum CashoutStatus {
+  requested
+  prepared
+  approved
+  paid
+  rejected
+  cancelled
+}
+
+/// Credits that arrived together; remaining credits = sum of its ledger entries.
+model CreditLot {
+  id             String        @id @default(uuid())
+  userId         String?
+  source         LotSource
+  credits        Int
+  tomanPerCredit Int
+  expiresAt      DateTime
+  paymentId      String?       @unique
+  adjustmentId   String?       @unique
+  createdAt      DateTime      @default(now())
+  user           User?         @relation(fields: [userId], references: [id], onDelete: SetNull)
+  entries        LedgerEntry[]
+
+  @@index([userId, expiresAt])
+  @@map("credit_lot")
+}
+
+/// Append-only (database trigger): every credit change is a row, never edited.
+model LedgerEntry {
+  id        String       @id @default(uuid())
+  userId    String?
+  lotId     String
+  change    Int
+  reason    LedgerReason
+  cashoutId String?
+  actorId   String?
+  note      String?
+  createdAt DateTime     @default(now())
+  user      User?        @relation(fields: [userId], references: [id], onDelete: SetNull)
+  lot       CreditLot    @relation(fields: [lotId], references: [id], onDelete: Restrict)
+
+  @@index([userId])
+  @@index([lotId])
+  @@index([cashoutId])
+  @@map("ledger_entry")
+}
+
+model Payment {
+  id            String        @id @default(uuid())
+  userId        String?
+  credits       Int
+  amountToman   Int
+  offPercent    Int
+  status        PaymentStatus @default(created)
+  gateway       String
+  authority     String?       @unique
+  refId         String?
+  cardPanMasked String?
+  createdAt     DateTime      @default(now())
+  verifiedAt    DateTime?
+  user          User?         @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([userId, status])
+  @@index([status, createdAt])
+  @@map("payment")
+}
+
+model CreditAdjustment {
+  id             String           @id @default(uuid())
+  userId         String?
+  kind           AdjustmentKind
+  credits        Int
+  sourceLotId    String?
+  tomanPerCredit Int              @default(0)
+  reason         String
+  status         AdjustmentStatus @default(prepared)
+  preparedBy     String
+  approvedBy     String?
+  decidedAt      DateTime?
+  rejectReason   String?
+  createdAt      DateTime         @default(now())
+  user           User?            @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([status])
+  @@index([userId, kind, status])
+  @@map("credit_adjustment")
+}
+
+model Cashout {
+  id           String        @id @default(uuid())
+  userId       String?
+  credits      Int
+  amountToman  Int
+  sheba        String
+  holderName   String
+  status       CashoutStatus @default(requested)
+  preparedBy   String?
+  approvedBy   String?
+  paidBy       String?
+  bankRef      String?
+  payoutMethod String        @default("manual")
+  rejectReason String?
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+  user         User?         @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([status])
+  @@map("cashout")
 }

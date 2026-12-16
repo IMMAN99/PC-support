@@ -53,6 +53,12 @@ export const config = {
   // Email (technician verification, password reset): smtp:// or smtps:// URL; empty = development outbox.
   smtpUrl: process.env.SMTP_URL ?? "",
   smtpFrom: process.env.SMTP_FROM ?? "",
+  // money project 1: "fake" until the owner's Zarinpal merchant account exists; never log or return the merchant id
+  paymentGateway: (process.env.PAYMENT_GATEWAY ?? "fake") as "fake" | "zarinpal",
+  zarinpalMerchantId: process.env.ZARINPAL_MERCHANT_ID ?? "",
+  paymentsPendingPerCustomer: 3,
+  paymentsPerCustomerPerDay: 20,
+  cashoutsPerCustomerPerDay: 5,
   // Private documents: outside any served folder (git-ignored).
   storageDir: process.env.STORAGE_DIR ?? "storage/private",
   policiesDir: process.env.POLICIES_DIR ?? "../policies",
@@ -99,5 +105,7 @@ export function productionProblems(c: typeof config): string[] {
   if (!/^smtps:\/\//.test(c.smtpUrl) && !(/^smtp:\/\//.test(c.smtpUrl) && /[?&]requireTLS=true(&|$)/.test(c.smtpUrl)))
     p.push("SMTP_URL must be set, encrypted: smtps://…:465, or smtp://…:587?requireTLS=true (technician email verification and password reset)");
   if (!c.smtpFrom) p.push("SMTP_FROM must be the sender address, e.g. Poshtiban PC <no-reply@your-domain>");
+  if (c.paymentGateway !== "zarinpal") p.push("PAYMENT_GATEWAY must be zarinpal online (fake credits customers without real payment)");
+  else if (!c.zarinpalMerchantId) p.push("ZARINPAL_MERCHANT_ID must be the Zarinpal merchant code");
   return p;
 }
