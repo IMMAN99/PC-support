@@ -199,6 +199,7 @@ export const STAFF_ROLE_JOB: Record<string, string> = {
 /** Policy refusals by rule (POLICY_DENIED:<rule>); other rules get the general 403 text. Approved 2026-12-10. */
 const POLICY_DENIED: Record<string, string> = {
   "money-prepare-approve": "کسی که این مورد را آماده یا تأیید کرده نمی‌تواند قدم بعدی را هم بردارد.",
+  "dispute-not-own-job": "دربارهٔ کار خودت نمی‌توانی تصمیم بگیری.",
   "over-limit-needs-md": "بالاتر از سقف فقط مدیرعامل می‌تواند تأیید کند.",
   "approved-reject-needs-approver": "برداشتِ تأییدشده را فقط کسی که اجازهٔ تأیید دارد می‌تواند رد کند.",
   "no-self-grant": "نمی‌توانی به خودت نقش بدهی.",
