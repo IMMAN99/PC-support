@@ -274,7 +274,7 @@
     "plans.buy.title": "Buy credit",
     "plans.buy.custom.1": "Or a custom amount (",
     "plans.buy.custom.2": "credits):",
-    "plans.buy.note": "Buying credit online opens when the payment gateway is switched on. Credit you buy can be used for up to 12 months. Never pay a technician directly.",
+    "plans.buy.note": "Buying credit online opens when the payment gateway is switched on. Credit you buy can be used for up to 12 months. For remote work, never pay a technician directly.",
     "plans.monthly.title": "Monthly plans for home and office",
     "plans.monthly.note": "A plan's monthly credit is used before credit you bought, and it ends at the end of that month. Renewal is manual. To sign up for a plan, call the office:",
     "plans.monthly.phone": "021-88972211",

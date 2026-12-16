@@ -71,7 +71,7 @@ export function CustomerCredits() {
           {customOk && <p>{n(price(customN))} تومان</p>}
           <button type="button" className="btn btn-primary" disabled={buy.busy || !customOk} onClick={() => pay(customN)}>پرداخت با زرین‌پال</button>
           <ErrorNote error={buy.error} />
-          <p className="muted small">هیچ‌وقت مستقیم به کارشناس پول نده؛ همهٔ پرداخت‌ها از طریق سایت است.</p>
+          <p className="muted small">برای کار از راه دور هیچ‌وقت مستقیم به کارشناس پول نده؛ همهٔ پرداخت‌ها از طریق سایت است.</p>
         </section>
 
         {(c.cashable > 0 || open) && <section className="card">

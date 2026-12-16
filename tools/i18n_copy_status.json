@@ -215,7 +215,7 @@
     "plans.buy.title": "approved",
     "plans.buy.custom.1": "approved",
     "plans.buy.custom.2": "approved",
-    "plans.buy.note": "approved",
+    "plans.buy.note": "draft",
     "plans.monthly.title": "approved",
     "plans.monthly.note": "approved",
     "plans.monthly.phone": "approved",
@@ -2761,6 +2761,12 @@
       "to": "اعتبارت برای هزینهٔ آمدن کارشناس کافی نیست. اول از «اعتبار من» اعتبار بخر.",
       "status": "draft",
       "note": "Money project 2 (2026-12-17): booking a technician visit holds the visit fee from credits."
+    },
+    "plans.buy.note": {
+      "from": "خرید آنلاین اعتبار با فعال شدن درگاه پرداخت باز می‌شود. اعتبار خریداری‌شده تا ۱۲ ماه قابل استفاده است. هیچ‌وقت مستقیم به کارشناس پول نده.",
+      "to": "خرید آنلاین اعتبار با فعال شدن درگاه پرداخت باز می‌شود. اعتبار خریداری‌شده تا ۱۲ ماه قابل استفاده است. برای کار از راه دور هیچ‌وقت مستقیم به کارشناس پول نده.",
+      "status": "draft",
+      "note": "Money project 2 (2026-12-17): in-person jobs may be paid directly to the technician (Snapp cash-ride rule); the never-pay rule is for remote work."
     }
   }
 }
