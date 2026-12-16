@@ -1,5 +1,7 @@
 import { BadRequestException, Body, ConflictException, Controller, Delete, Get, HttpCode, NotFoundException, Param, Patch, Post, Req, UseGuards } from "@nestjs/common";
 import { RECHECK_MS } from "../payments/settle.js";
+import { quotesOf } from "../jobs/jobs.js";
+import { readSettings } from "../policy/load.js";
 import { Session, type UserSession } from "@thallesp/nestjs-better-auth";
 import type { Request } from "express";
 import { writeAudit } from "../audit/audit.js";
@@ -142,11 +144,13 @@ export class CustomerController {
   async detail(@Param("code") code: string, @Session() s: UserSession) {
     const r = await myRequest(s.user.id, code);
     const events = await prisma.requestEvent.findMany({ where: { requestId: r.id }, orderBy: { createdAt: "asc" } });
+    const settings = await readSettings();
     return {
       code: r.code, type: r.type, status: r.status, category: r.category, description: r.description, os: r.os, tool: r.tool,
       contactMethod: r.contactMethod, preferredDate: r.preferredDate, preferredSlot: r.preferredSlot, visitChoice: r.visitChoice, address: r.address,
       publicNote: r.publicNote, appointment: r.status === "appointment_scheduled" ? { kind: r.appointmentKind, at: r.appointmentAt } : null,
-      createdAt: r.createdAt, erased: r.personalDataErasedAt !== null,   // A-46: lets the panel say «پاک شده» instead of showing blanks
+      createdAt: r.createdAt, erased: r.personalDataErasedAt !== null,
+      money: { quotes: await quotesOf(r.id), confirmHours: settings["jobs.confirm_hours"], disputeHours: settings["jobs.dispute_hours"] },   // A-46: lets the panel say «پاک شده» instead of showing blanks
       // Staff notes stay internal: only the customer's own notes come back.
       events: events.map((e) => ({ toStatus: e.toStatus, createdAt: e.createdAt, byCustomer: e.byCustomer, note: e.byCustomer ? e.note : null })),
     };

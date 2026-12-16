@@ -1,0 +1,60 @@
+import { Body, Controller, HttpCode, NotFoundException, Param, ParseUUIDPipe, Post, Req, UseGuards } from "@nestjs/common";
+import { Session, type UserSession } from "@thallesp/nestjs-better-auth";
+import type { Request } from "express";
+import { writeAudit } from "../audit/audit.js";
+import { holdForQuote } from "../credits/ledger.js";
+import { CREDIT_TOMAN } from "../credits/pricing.js";
+import { CustomerGuard } from "../customers/customer.guard.js";
+import { prisma } from "../prisma.js";
+import { badRequest, chargeQuote, conflict } from "./jobs.js";
+
+/** The customer's side of a job price (design §6.2 steps 3 and 5, §6.4 direct pay). */
+@Controller("customer/requests/:code/quotes/:id")
+@UseGuards(CustomerGuard)
+export class CustomerJobsController {
+  private async mine(code: string, id: string, userId: string) {
+    const q = await prisma.quote.findFirst({ where: { id, request: { code, customerId: userId } }, include: { request: { select: { type: true } } } });
+    if (!q) throw new NotFoundException();
+    return q;
+  }
+
+  @Post("accept")
+  @HttpCode(200)
+  async accept(@Param("code") code: string, @Param("id", ParseUUIDPipe) id: string, @Body() b: { pay?: unknown }, @Session() s: UserSession, @Req() req: Request) {
+    const pay = b?.pay === undefined ? "credits" : b.pay;
+    if (pay !== "credits" && pay !== "direct") throw badRequest("INVALID_PAY");
+    const q = await this.mine(code, id, s.user.id);
+    if (pay === "direct" && (q.kind !== "job" || q.request.type !== "onsite")) throw badRequest("DIRECT_ONSITE_ONLY");
+    await prisma.$transaction(async (tx) => {
+      const won = await tx.quote.updateMany({ where: { id, status: "sent" }, data: { status: "accepted", payMethod: pay, acceptedAt: new Date() } });
+      if (won.count !== 1) throw conflict("QUOTE_CHANGED");
+      const tomanValue = pay === "credits" ? (await holdForQuote(tx, s.user.id, q.credits, id)).tomanValue : q.credits * CREDIT_TOMAN;
+      await tx.quote.update({ where: { id }, data: { tomanValue } });
+    });
+    await writeAudit({ action: "job.accepted", actorId: s.user.id, target: q.requestId, ip: req.ip ?? null, details: { quoteId: id, credits: q.credits, pay } });
+    return { id, status: "accepted" };
+  }
+
+  @Post("decline")
+  @HttpCode(200)
+  async decline(@Param("code") code: string, @Param("id", ParseUUIDPipe) id: string, @Session() s: UserSession, @Req() req: Request) {
+    const q = await this.mine(code, id, s.user.id);
+    const won = await prisma.quote.updateMany({ where: { id, status: "sent" }, data: { status: "declined" } });
+    if (won.count !== 1) throw conflict("QUOTE_CHANGED");
+    await writeAudit({ action: "job.declined", actorId: s.user.id, target: q.requestId, ip: req.ip ?? null, details: { quoteId: id } });
+    return { id, status: "declined" };
+  }
+
+  @Post("confirm")
+  @HttpCode(200)
+  async confirm(@Param("code") code: string, @Param("id", ParseUUIDPipe) id: string, @Session() s: UserSession, @Req() req: Request) {
+    const q = await this.mine(code, id, s.user.id);
+    const won = await prisma.$transaction(async (tx) => {
+      if (await tx.dispute.count({ where: { quoteId: id, status: "open" } })) return false;
+      return chargeQuote(tx, id, "customer");
+    });
+    if (!won) throw conflict("QUOTE_CHANGED");
+    await writeAudit({ action: "job.confirmed", actorId: s.user.id, target: q.requestId, ip: req.ip ?? null, details: { quoteId: id } });
+    return { id, status: "charged" };
+  }
+}

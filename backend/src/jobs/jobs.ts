@@ -1,6 +1,7 @@
 import { BadRequestException, ConflictException, ForbiddenException, NotFoundException } from "@nestjs/common";
 import type { Prisma, Quote, QuoteKind } from "../generated/prisma/client.js";
 import { readSettings } from "../policy/load.js";
+import { releaseQuote } from "../credits/ledger.js";
 import { prisma } from "../prisma.js";
 import { ACTIVE, latinDigits } from "../requests/rules.js";
 import type { RequestActor } from "../requests/moves.js";
@@ -55,3 +56,24 @@ export async function staffMoneyView(requestId: string) {
 
 export const conflict = (code: string) => new ConflictException(code);
 export const badRequest = (code: string) => new BadRequestException(code);
+
+/** Charges a quote at most once (guarded status change). The hold is the debit; nothing is written to the ledger. */
+export async function chargeQuote(tx: Tx, quoteId: string, by: "customer" | "auto" | "dispute" | "visit"): Promise<boolean> {
+  const from = by === "visit" ? ["accepted" as const] : ["done" as const];
+  const won = await tx.quote.updateMany({ where: { id: quoteId, status: { in: from } }, data: { status: "charged", chargedAt: new Date(), chargedBy: by } });
+  return won.count === 1;
+}
+
+/** Ends the live quotes of a request that changes hands or closes: accepted ones give their hold back. */
+export async function releaseLiveQuotes(tx: Tx, requestId: string, kinds: QuoteKind[]): Promise<void> {
+  const live = await tx.quote.findMany({ where: { requestId, kind: { in: kinds }, status: { in: ["sent", "accepted"] } } });
+  for (const q of live) {
+    const won = await tx.quote.updateMany({ where: { id: q.id, status: q.status }, data: { status: "cancelled" } });
+    if (won.count === 1 && q.status === "accepted" && q.payMethod === "credits") await releaseQuote(tx, q.id);
+  }
+}
+
+/** The company's share of a job paid directly to the technician, in Toman (design §6.4.1). */
+export async function companyShare(tomanValue: number): Promise<number> {
+  return Math.round(tomanValue * ((await readSettings())["jobs.company_share_percent"] as number) / 100);
+}

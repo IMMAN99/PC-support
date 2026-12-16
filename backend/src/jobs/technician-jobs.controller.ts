@@ -6,7 +6,9 @@ import { readSettings } from "../policy/load.js";
 import { prisma } from "../prisma.js";
 import { requestActor } from "../requests/queue.controller.js";
 import { ACTIVE } from "../requests/rules.js";
-import { assigneeRequest, badRequest, chargeVisit, conflict, normDevice, QUOTE_OPEN_STATUSES, quoteView, welcomeOff } from "./jobs.js";
+import { move } from "../requests/moves.js";
+import { releaseQuote } from "../credits/ledger.js";
+import { assigneeRequest, badRequest, chargeVisit, companyShare, conflict, normDevice, QUOTE_OPEN_STATUSES, quoteView, welcomeOff } from "./jobs.js";
 
 const isUnique = (e: unknown) => e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002";
 
@@ -66,5 +68,48 @@ export class TechnicianJobsController {
     }).catch((e) => { if (isUnique(e)) throw conflict("QUOTE_CHANGED"); throw e; });
     await writeAudit({ action: "job.quoted", actorId: s.user.id, target: id, details: { quoteId: q.id, listCredits, credits: q.credits, offPercent: q.offPercent } });
     return quoteView(q, null);
+  }
+
+  private async accepted(id: string) {
+    const q = await prisma.quote.findFirst({ where: { requestId: id, kind: "job", status: "accepted" } });
+    if (!q) throw conflict("NO_ACCEPTED_QUOTE");
+    return q;
+  }
+
+  /** Done: the request is resolved in the same transaction. Paid with credits → waits for confirm; paid directly → charged now. */
+  @Post(":id/quote/done")
+  @HttpCode(200)
+  async done(@Param("id", ParseUUIDPipe) id: string, @Body() b: { note?: unknown }, @Session() s: UserSession) {
+    const actor = await requestActor(s.user as never, id, "requests.view_all");
+    const r = await assigneeRequest(id, actor);
+    const q = await this.accepted(id);
+    if (r.status === "assigned") await move(id, "in_progress", actor, {}); // resolve is allowed only from work in progress
+    const now = new Date();
+    await move(id, "resolved", actor, { note: typeof b?.note === "string" ? b.note : undefined }, async (tx) => {
+      const direct = q.payMethod === "direct";
+      const won = await tx.quote.updateMany({ where: { id: q.id, status: "accepted" },
+        data: direct ? { status: "charged", doneAt: now, chargedAt: now, chargedBy: "direct" } : { status: "done", doneAt: now } });
+      if (won.count !== 1) throw conflict("QUOTE_CHANGED");
+      if (direct && q.technicianId && q.tomanValue) {
+        await tx.techDebt.create({ data: { technicianId: q.technicianId, quoteId: q.id, change: await companyShare(q.tomanValue), reason: "direct_job" } });
+      }
+    });
+    await writeAudit({ action: "job.done", actorId: s.user.id, target: id, details: { quoteId: q.id } });
+    return { id: q.id, status: q.payMethod === "direct" ? "charged" : "done" };
+  }
+
+  /** Not fixed: nothing is taken; the request stays open for the technician to close or book a visit. */
+  @Post(":id/quote/not-fixed")
+  @HttpCode(200)
+  async notFixed(@Param("id", ParseUUIDPipe) id: string, @Body() b: { note?: unknown }, @Session() s: UserSession) {
+    await this.mine(id, s);
+    const q = await this.accepted(id);
+    await prisma.$transaction(async (tx) => {
+      const won = await tx.quote.updateMany({ where: { id: q.id, status: "accepted" }, data: { status: "not_fixed" } });
+      if (won.count !== 1) throw conflict("QUOTE_CHANGED");
+      if (q.payMethod === "credits") await releaseQuote(tx, q.id);
+    });
+    await writeAudit({ action: "job.not_fixed", actorId: s.user.id, target: id, details: { quoteId: q.id, note: typeof b?.note === "string" ? b.note.slice(0, 500) : null } });
+    return { id: q.id, status: "not_fixed" };
   }
 }
