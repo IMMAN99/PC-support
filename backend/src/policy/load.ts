@@ -63,6 +63,7 @@ export async function loadEnv(): Promise<Env> {
     strict: s["separation.strict"] as boolean,
     refundLimitCredits: s["limits.refund_credits"] as number,
     goodwillLimitCredits: s["limits.goodwill_credits"] as number,
+    cashoutLimitToman: s["limits.cashout_toman"] as number,
   };
 }
 
