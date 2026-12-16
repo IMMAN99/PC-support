@@ -5,6 +5,7 @@ import { config } from "../config.js";
 import { prisma } from "../prisma.js";
 import { balanceOf } from "../credits/ledger.js";
 import { priceFor } from "../credits/pricing.js";
+import { shebaLast4 } from "../credits/sheba.js";
 import { CustomerGuard } from "../customers/customer.guard.js";
 import { gateway, type FakeGateway } from "./gateway.js";
 import { settlePayment } from "./settle.js";
@@ -39,12 +40,14 @@ export class CustomerPaymentsController {
   @Get("credits")
   async credits(@Session() s: UserSession) {
     const userId = s.user.id;
-    const [balance, history, payments] = await Promise.all([
+    const [balance, history, payments, cashouts] = await Promise.all([
       balanceOf(userId),
       prisma.ledgerEntry.findMany({ where: { userId }, orderBy: { createdAt: "desc" }, take: 100, select: { createdAt: true, change: true, reason: true, note: true } }),
       prisma.payment.findMany({ where: { userId }, orderBy: { createdAt: "desc" }, take: 50, select: { id: true, credits: true, amountToman: true, status: true, createdAt: true } }),
+      prisma.cashout.findMany({ where: { userId }, orderBy: { createdAt: "desc" }, take: 20, select: { id: true, credits: true, amountToman: true, status: true, createdAt: true, sheba: true } }),
     ]);
-    return { ...balance, history: history.map((h) => ({ at: h.createdAt, change: h.change, reason: h.reason, note: h.note })), payments };
+    return { ...balance, history: history.map((h) => ({ at: h.createdAt, change: h.change, reason: h.reason, note: h.note })), payments,
+      cashouts: cashouts.map(({ sheba, ...c }) => ({ ...c, shebaLast4: shebaLast4(sheba) })) };
   }
 }
 

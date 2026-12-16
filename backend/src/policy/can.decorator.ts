@@ -23,8 +23,8 @@ export class CanGuard implements CanActivate {
 }
 
 /** Throws 403 POLICY_DENIED:<rule> unless the policy engine allows this person the action. For staff paths outside @Can routes. */
-export async function assertCan(userId: string, action: Action): Promise<void> {
-  const d = decide(RULES, { person: await loadPerson(userId), action, env: await loadEnv() });
+export async function assertCan(userId: string, action: Action, record?: Record<string, unknown>): Promise<void> {
+  const d = decide(RULES, { person: await loadPerson(userId), action, env: await loadEnv(), record });
   if (!d.allowed) throw new ForbiddenException(`POLICY_DENIED:${d.rule ?? d.reason}`);
 }
 
