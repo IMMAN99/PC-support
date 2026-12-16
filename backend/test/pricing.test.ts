@@ -1,0 +1,28 @@
+import "./env.js";
+import { describe, it } from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
+import { priceFor } from "../src/credits/pricing.js";
+
+// The site shows prices; the server charges them. Read the site's PRICING so the two can't drift.
+const site = readFileSync(resolve(process.cwd(), "../assets/js/site/app.js"), "utf8"); // tests run from backend/
+const num = (re: RegExp) => Number(site.match(re)![1]);
+const creditToman = num(/creditToman:\s*(\d+)/);
+const min = num(/custom:\s*\{\s*min:\s*(\d+)/), max = num(/custom:\s*\{\s*min:\s*\d+,\s*max:\s*(\d+)/);
+const tiers = [...site.match(/volumeDiscount:\s*\[([^\]]*)\]/)![1].matchAll(/from:\s*(\d+),\s*off:\s*(\d+)/g)].map((m) => ({ from: +m[1], off: +m[2] }));
+const sitePrice = (c: number) => { const off = tiers.find((t) => c >= t.from)?.off ?? 0; return Math.round(c * creditToman * (100 - off) / 100 / 1000) * 1000; };
+
+describe("pricing", () => {
+  it("prices match the site", () => {
+    assert.equal(creditToman, 7000);
+    for (const c of [min, 60, 299, 300, 899, 900, max]) assert.equal(priceFor(c).amountToman, sitePrice(c), String(c));
+    assert.deepEqual(priceFor(300), { amountToman: 1_995_000, offPercent: 5 });
+    assert.deepEqual(priceFor(900), { amountToman: 5_670_000, offPercent: 10 });
+  });
+  it("29 and 3001 are out of range", () => {
+    assert.throws(() => priceFor(29), /CREDITS_OUT_OF_RANGE/);
+    assert.throws(() => priceFor(3001), /CREDITS_OUT_OF_RANGE/);
+    assert.throws(() => priceFor(30.5), /CREDITS_OUT_OF_RANGE/);
+  });
+});
