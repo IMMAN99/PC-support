@@ -51,7 +51,7 @@ describe("credit adjustments", () => {
     const lot = await giveLot(cust, "purchase", 30, 7000);
     const p = await prepare({ kind: "refund", credits: 30, sourceLotId: lot.id });
     assert.equal((await approve(finance, p.body.id)).status, 200);
-    assert.deepEqual(await balanceOf(cust), { available: 30, cashable: 30, held: 0 });
+    assert.deepEqual(await balanceOf(cust), { available: 30, cashable: 30, held: 0, heldForJobs: 0 });
     const sum = await prisma.ledgerEntry.aggregate({ where: { lotId: lot.id }, _sum: { change: true } });
     assert.equal(sum._sum.change, 0);
   });
