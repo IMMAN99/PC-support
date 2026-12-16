@@ -15,6 +15,7 @@ export const ACTIONS = [
   "stats.view", "onsite.view", "onsite.assign", "onsite.schedule",
   "payments.view", "balances.view", "adjustments.prepare", "adjustments.approve",
   "cashouts.view", "cashouts.prepare", "cashouts.approve", "cashouts.mark_paid",
+  "prices.edit", "disputes.view", "disputes.decide", "jobs.view", "debts.view", "debts.record",
 ] as const;
 export type Action = (typeof ACTIONS)[number];
 
@@ -54,15 +55,19 @@ export const RULES: readonly Rule[] = [
   allow("growth", "growth", ["stats.view"], "reads request statistics"),
   allow("city-lead", "city_lead", ["onsite.view", "onsite.assign", "onsite.schedule"], "runs the city's in-person visits"),
   // money (claude/Poshtiban_PC_Credits_Payments_Design.md §12): billing prepares and records, finance approves
-  allow("billing", "billing", ["payments.view", "balances.view", "adjustments.prepare", "cashouts.view", "cashouts.prepare", "cashouts.mark_paid"], "prepares money movements"),
-  allow("finance-manager", "finance_manager", ["payments.view", "balances.view", "adjustments.approve", "cashouts.view", "cashouts.approve"], "approves money movements"),
-  allow("support-balances", "support", ["balances.view"], "answers customers about their credit"),
+  allow("billing", "billing", ["payments.view", "balances.view", "adjustments.prepare", "cashouts.view", "cashouts.prepare", "cashouts.mark_paid",
+    "disputes.view", "jobs.view", "debts.view"], "prepares money movements"),
+  allow("finance-manager", "finance_manager", ["payments.view", "balances.view", "adjustments.approve", "cashouts.view", "cashouts.approve",
+    "prices.edit", "disputes.view", "disputes.decide", "jobs.view", "debts.view", "debts.record"], "approves money movements"),
+  allow("support-balances", "support", ["balances.view", "disputes.view"], "answers customers about their credit"),
 
   { name: "money-prepare-approve", effect: "deny", actions: ["adjustments.approve", "cashouts.approve", "cashouts.mark_paid"],
     reason: "the person who prepared or approved this can't take its next step",
     when: (c) => (c.action === "cashouts.mark_paid" ? c.record?.approvedBy : c.record?.preparedBy) === c.person.id },
   { name: "over-limit-needs-md", effect: "deny", actions: ["adjustments.approve", "cashouts.approve"], reason: "above the limit only the MD approves",
     when: (c) => !c.person.roles.includes("md") && overLimit(c) },
+  { name: "dispute-not-own-job", effect: "deny", actions: ["disputes.decide"], reason: "nobody decides a dispute about their own job",
+    when: (c) => c.record?.technicianId === c.person.id },
   { name: "approved-reject-needs-approver", effect: "deny", actions: ["cashouts.prepare"],
     reason: "once approved, only an approver can pull a cash-out back", when: (c) => c.record?.status === "approved" },
   { name: "no-self-grant", effect: "deny", actions: ["staff.grant_role"], reason: "nobody grants a role to themselves",
