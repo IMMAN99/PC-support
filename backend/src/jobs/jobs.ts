@@ -78,6 +78,8 @@ export async function chargeQuote(tx: Tx, quoteId: string, by: "customer" | "aut
 
 /** Ends the live quotes of a request that changes hands or closes: accepted ones give their hold back. */
 export async function releaseLiveQuotes(tx: Tx, requestId: string, kinds: QuoteKind[]): Promise<void> {
+  // lock first: an accept committing between the read and the update must not leave a hold behind
+  await tx.$queryRaw`SELECT id FROM quote WHERE "requestId" = ${requestId} AND status IN ('sent', 'accepted') FOR UPDATE`;
   const live = await tx.quote.findMany({ where: { requestId, kind: { in: kinds }, status: { in: ["sent", "accepted"] } } });
   for (const q of live) {
     const won = await tx.quote.updateMany({ where: { id: q.id, status: q.status }, data: { status: "cancelled" } });
@@ -87,7 +89,7 @@ export async function releaseLiveQuotes(tx: Tx, requestId: string, kinds: QuoteK
 
 /** The company's share of a job paid directly to the technician, in Toman (design §6.4.1). */
 export async function companyShare(tomanValue: number): Promise<number> {
-  return Math.round(tomanValue * ((await readSettings())["jobs.company_share_percent"] as number) / 100);
+  return Math.round(tomanValue * ((await readSettings())["jobs.company_share_percent"] as number) / 100 / 1000) * 1000; // rounded to 1,000 Toman
 }
 
 /** Job money still moving for a customer: a held, done-not-charged or disputed job (design §6.2.1). */

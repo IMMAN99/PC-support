@@ -200,7 +200,11 @@ export async function move(id: string, to: RequestStatus, actor: RequestActor, i
   // job money (design §6.2.1): a held price must end through done / not fixed; a hand-over or close gives holds back
   const own = opts.before;
   const money = async (tx: Tx) => {
-    if (to === "resolved" && await tx.quote.count({ where: { requestId: id, kind: "job", status: "accepted" } })) throw new ConflictException("QUOTE_OPEN");
+    if (to === "resolved") {
+      if (await tx.quote.count({ where: { requestId: id, kind: "job", status: "accepted" } })) throw new ConflictException("QUOTE_OPEN");
+      if (await tx.quote.count({ where: { requestId: id, kind: "visit_fee", status: "accepted" } })) throw new ConflictException("VISIT_FEE_OPEN");
+      await tx.quote.updateMany({ where: { requestId: id, kind: "job", status: "sent" }, data: { status: "cancelled" } }); // an unanswered price is withdrawn
+    }
     if (to === "cancelled") await releaseLiveQuotes(tx, id, ["job", "visit_fee"]);
     if (to === "escalated") await releaseLiveQuotes(tx, id, ["job"]);
   };

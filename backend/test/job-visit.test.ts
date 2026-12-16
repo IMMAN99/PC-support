@@ -82,6 +82,17 @@ describe("in-person visit fee", () => {
     assert.equal((await post(t1.agent, `/api/requests/${r.id}/move`, { to: "cancelled", note: "مشتری تماس گرفت" })).status, 200);
     assert.equal((await balanceOf(c.userId)).available, 100);
   });
+  it("resolve is refused while the visit fee is still held", async () => {
+    const { r } = await bookedAndClaimed();
+    await post(t1.agent, `/api/requests/${r.id}/move`, { to: "in_progress" });
+    const res = await post(t1.agent, `/api/requests/${r.id}/move`, { to: "resolved", note: "تمام" });
+    assert.deepEqual([res.status, res.body.message], [409, "VISIT_FEE_OPEN"]);
+  });
+  it("visit marks work only on an open request", async () => {
+    const { r } = await bookedAndClaimed();
+    await prisma.serviceRequest.update({ where: { id: r.id }, data: { status: "resolved" } });
+    assert.equal((await post(t1.agent, `/api/requests/${r.id}/visit/happened`)).body.message, "REQUEST_NOT_ACTIVE");
+  });
   it("visit fee can be disputed after charge", async () => {
     const { c, r, fee } = await bookedAndClaimed();
     await post(t1.agent, `/api/requests/${r.id}/visit/happened`);

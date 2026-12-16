@@ -8,12 +8,12 @@ import { balanceOf } from "../src/credits/ledger.js";
 
 describe("job money flow", () => {
   let app: INestApplication;
-  let t1: Tech, md: { agent: import("./helpers.js").Agent };
+  let t1: Tech, md2: Tech, md: { agent: import("./helpers.js").Agent };
   before(async () => {
     app = await makeApp();
     await resetAll();
     await resetRequests();
-    ({ t1, md } = await jobCast(app, "jf"));
+    ({ t1, t2: md2, md } = await jobCast(app, "jf"));
   });
   after(async () => { await app.close(); });
 
@@ -120,7 +120,7 @@ describe("job money flow", () => {
     const q = await prisma.quote.findUniqueOrThrow({ where: { id: quoteId } });
     assert.deepEqual([q.status, q.chargedBy, q.payMethod, q.tomanValue], ["charged", "direct", "direct", 630000]);
     const debt = await prisma.techDebt.findFirstOrThrow({ where: { quoteId } });
-    assert.deepEqual([debt.technicianId, debt.reason, debt.change], [t1.userId, "direct_job", 94500]);
+    assert.deepEqual([debt.technicianId, debt.reason, debt.change], [t1.userId, "direct_job", 95000]);   // 15% of 630,000, rounded to 1,000
   });
   it("direct pay on a remote quote is refused", async () => {
     const { request, customer, quoteId } = await quoted();
@@ -134,6 +134,29 @@ describe("job money flow", () => {
     await post(t1.agent, `/api/requests/${request.id}/quote/not-fixed`, { note: "قطعه لازم است" });
     assert.equal(await prisma.techDebt.count({ where: { quoteId } }), 0);
     assert.equal((await prisma.quote.findUniqueOrThrow({ where: { id: quoteId } })).status, "not_fixed");
+  });
+  it("a quote left unanswered is withdrawn when the request is resolved", async () => {
+    const { request, customer, quoteId } = await quoted();
+    await post(t1.agent, `/api/requests/${request.id}/move`, { to: "in_progress" });
+    assert.equal((await post(t1.agent, `/api/requests/${request.id}/move`, { to: "resolved", note: "تلفنی حل شد" })).status, 200);
+    assert.equal((await cust(customer, request.code, quoteId, "accept")).body.message, "QUOTE_CHANGED");
+    assert.equal((await balanceOf(customer.userId)).heldForJobs, 0);
+  });
+  it("a quote can't be accepted once the request is no longer with its technician", async () => {
+    const { request, customer, quoteId } = await quoted();
+    await prisma.serviceRequest.update({ where: { id: request.id }, data: { assigneeId: null, status: "new" } });   // the state a release racing the accept leaves
+    assert.equal((await cust(customer, request.code, quoteId, "accept")).body.message, "REQUEST_CHANGED");
+    assert.equal((await balanceOf(customer.userId)).heldForJobs, 0);
+  });
+  it("the welcome discount is used once even when two discounted quotes are open", async () => {
+    const a = await quoted();
+    const b = await claimedRequest(app, md2, { customer: a.customer });
+    const qb = await post(md2.agent, `/api/requests/${b.request.id}/quote`, { priceItemId: await priceId(SOFTWARE) });
+    assert.equal(qb.body.offPercent, 50);
+    assert.equal((await cust(a.customer, a.request.code, a.quoteId, "accept")).status, 200);
+    const second = await cust(a.customer, b.request.code, qb.body.id, "accept");
+    assert.deepEqual([second.status, second.body.message], [409, "WELCOME_USED"]);
+    assert.equal((await prisma.quote.findUniqueOrThrow({ where: { id: qb.body.id } })).status, "cancelled");
   });
   it("customer request page shows money", async () => {
     const { request, customer } = await quoted();

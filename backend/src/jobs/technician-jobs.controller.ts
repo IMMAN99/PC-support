@@ -73,7 +73,7 @@ export class TechnicianJobsController {
   @Post(":id/visit/happened")
   @HttpCode(200)
   async visitHappened(@Param("id", ParseUUIDPipe) id: string, @Session() s: UserSession) {
-    await this.mine(id, s);
+    this.open(await this.mine(id, s));
     if (!await prisma.$transaction((tx) => chargeVisit(tx, id, "visit"))) throw conflict("NO_VISIT_FEE");
     await writeAudit({ action: "job.visit_happened", actorId: s.user.id, target: id });
     return { status: "charged" };
@@ -83,12 +83,16 @@ export class TechnicianJobsController {
   @Post(":id/visit/no-show")
   @HttpCode(200)
   async noShow(@Param("id", ParseUUIDPipe) id: string, @Body() b: { reason?: unknown }, @Session() s: UserSession) {
-    await this.mine(id, s);
+    this.open(await this.mine(id, s));
     const reason = typeof b?.reason === "string" ? b.reason.trim() : "";
     if (reason.length < 3 || reason.length > 500) throw badRequest("REASON_REQUIRED");
     if (!await prisma.$transaction((tx) => chargeVisit(tx, id, "visit"))) throw conflict("NO_VISIT_FEE");
     await writeAudit({ action: "job.no_show", actorId: s.user.id, target: id, details: { reason } });
     return { status: "charged" };
+  }
+
+  private open(r: { status: string }) {
+    if (!(QUOTE_OPEN_STATUSES as readonly string[]).includes(r.status)) throw conflict("REQUEST_NOT_ACTIVE");
   }
 
   private async accepted(id: string) {

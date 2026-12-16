@@ -1,4 +1,4 @@
-import { Body, Controller, HttpCode, NotFoundException, Param, ParseUUIDPipe, Post, Req, UseGuards } from "@nestjs/common";
+import { Body, ConflictException, Controller, HttpCode, NotFoundException, Param, ParseUUIDPipe, Post, Req, UseGuards } from "@nestjs/common";
 import { Session, type UserSession } from "@thallesp/nestjs-better-auth";
 import type { Request } from "express";
 import { writeAudit } from "../audit/audit.js";
@@ -6,7 +6,7 @@ import { holdForQuote } from "../credits/ledger.js";
 import { CREDIT_TOMAN } from "../credits/pricing.js";
 import { CustomerGuard } from "../customers/customer.guard.js";
 import { prisma } from "../prisma.js";
-import { badRequest, chargeQuote, conflict } from "./jobs.js";
+import { badRequest, chargeQuote, conflict, QUOTE_OPEN_STATUSES } from "./jobs.js";
 import { readSettings } from "../policy/load.js";
 import { Prisma } from "../generated/prisma/client.js";
 
@@ -30,8 +30,21 @@ export class CustomerJobsController {
     await prisma.$transaction(async (tx) => {
       const won = await tx.quote.updateMany({ where: { id, status: "sent" }, data: { status: "accepted", payMethod: pay, acceptedAt: new Date() } });
       if (won.count !== 1) throw conflict("QUOTE_CHANGED");
+      // same lock order as a hand-over (quote row, then request row): the request must still be open and with the quoting technician
+      const [r] = await tx.$queryRaw<{ status: string; assigneeId: string | null }[]>`SELECT status, "assigneeId" FROM service_request WHERE id = ${q.requestId} FOR UPDATE`;
+      if (!r || !(QUOTE_OPEN_STATUSES as readonly string[]).includes(r.status) || r.assigneeId !== q.technicianId) throw conflict("REQUEST_CHANGED");
+      if (q.offPercent > 0 && q.phone) {   // the welcome discount goes to the first quote accepted (design §6.5)
+        await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`welcome:${q.phone}`}))`;
+        const used = await tx.quote.count({ where: { id: { not: id }, offPercent: { gt: 0 }, status: { in: ["accepted", "done", "charged"] },
+          OR: [{ phone: q.phone }, ...(q.deviceId ? [{ deviceId: q.deviceId }] : [])] } });
+        if (used) throw conflict("WELCOME_USED");
+      }
       const tomanValue = pay === "credits" ? (await holdForQuote(tx, s.user.id, q.credits, id)).tomanValue : q.credits * CREDIT_TOMAN;
       await tx.quote.update({ where: { id }, data: { tomanValue } });
+    }).catch(async (e) => {
+      // a price with a discount already used elsewhere is withdrawn, so the technician sends a new one
+      if (e instanceof ConflictException && e.message === "WELCOME_USED") await prisma.quote.updateMany({ where: { id, status: "sent" }, data: { status: "cancelled" } });
+      throw e;
     });
     await writeAudit({ action: "job.accepted", actorId: s.user.id, target: q.requestId, ip: req.ip ?? null, details: { quoteId: id, credits: q.credits, pay } });
     return { id, status: "accepted" };
