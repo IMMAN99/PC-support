@@ -33,6 +33,7 @@ import { AdjustmentsController } from "./credits/adjustments.controller.js";
 import { AdminCashoutsController, CustomerCashoutsController } from "./credits/cashouts.controller.js";
 import { MoneyAdminController } from "./credits/money-admin.controller.js";
 import { AdminPricesController, PriceItemsController } from "./jobs/prices.controller.js";
+import { TechnicianJobsController } from "./jobs/technician-jobs.controller.js";
 @Module({
   imports: [
     // AuthModule registers a global guard: every route needs a session unless marked @AllowAnonymous().
@@ -45,7 +46,7 @@ import { AdminPricesController, PriceItemsController } from "./jobs/prices.contr
     HealthController, MeController, PoliciesController, SignUpController, ApplicantController, TechnicianDashboardController, TechnicianAccountController, TechnicianChangeRequestsController,
     PublicRequestsController, QueueController, RequestDetailController, PresenceController, CustomerController,
     AuditController, AdminApplicationsController, AdminPeopleController, AdminRequestsController, AdminChangeRequestsController, TechnicianLeaveController, AdminLeaveController,
-    SearchStatsController, HumanCheckController, StaffController, MePermissionsController, RequestStatsController, OnsiteController, CustomerPaymentsController, PaymentsCallbackController, AdjustmentsController, CustomerCashoutsController, AdminCashoutsController, MoneyAdminController, PriceItemsController, AdminPricesController,
+    SearchStatsController, HumanCheckController, StaffController, MePermissionsController, RequestStatsController, OnsiteController, CustomerPaymentsController, PaymentsCallbackController, AdjustmentsController, CustomerCashoutsController, AdminCashoutsController, MoneyAdminController, PriceItemsController, AdminPricesController, TechnicianJobsController,
     ...(config.isDev ? [DevOutboxController] : []),
   ],
 })

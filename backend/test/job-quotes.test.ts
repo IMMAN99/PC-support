@@ -1,0 +1,87 @@
+import "./env.js";
+import { after, before, describe, it } from "node:test";
+import assert from "node:assert/strict";
+import type { INestApplication } from "@nestjs/common";
+import { makeApp, prisma, resetAll, resetRequests } from "./helpers.js";
+import { claimedRequest, jobCast, post, priceId, SOFTWARE, WINDOWS, type Tech } from "./job-helpers.js";
+
+describe("free check and quotes", () => {
+  let app: INestApplication;
+  let t1: Tech, t2: Tech;
+  before(async () => {
+    app = await makeApp();
+    await resetAll();
+    await resetRequests();
+    ({ t1, t2 } = await jobCast(app, "jq"));
+  });
+  after(async () => { await app.close(); });
+
+  it("free check once per phone and once per device", async () => {
+    const a = await claimedRequest(app, t1);
+    const ok = await post(t1.agent, `/api/requests/${a.request.id}/free-check`, { deviceId: " AB-12 " });
+    assert.equal(ok.status, 201);
+    assert.equal(ok.body.minutes, 15);
+    const sameCustomer = await claimedRequest(app, t1, { customer: a.customer });
+    assert.deepEqual((await post(t1.agent, `/api/requests/${sameCustomer.request.id}/free-check`, { deviceId: "zz-99" })).body.message, "FREE_CHECK_USED");
+    const sameDevice = await claimedRequest(app, t1);
+    assert.deepEqual((await post(t1.agent, `/api/requests/${sameDevice.request.id}/free-check`, { deviceId: "ab-12" })).body.message, "FREE_CHECK_USED");
+    assert.equal((await post(t1.agent, `/api/requests/${sameDevice.request.id}/free-check`, { deviceId: "x" })).status, 400);
+  });
+  it("free check is for remote requests only", async () => {
+    const r = await claimedRequest(app, t1, { type: "onsite" });
+    assert.deepEqual((await post(t1.agent, `/api/requests/${r.request.id}/free-check`, { deviceId: "on-1" })).body.message, "NOT_REMOTE");
+  });
+  it("only the assignee quotes", async () => {
+    const r = await claimedRequest(app, t1);
+    const res = await post(t2.agent, `/api/requests/${r.request.id}/quote`, { priceItemId: await priceId(SOFTWARE) });
+    assert.deepEqual([res.status, res.body.message], [403, "NOT_YOUR_REQUEST"]);
+  });
+  it("quote from the price list stores list price and 50% welcome discount", async () => {
+    const r = await claimedRequest(app, t1);
+    const res = await post(t1.agent, `/api/requests/${r.request.id}/quote`, { priceItemId: await priceId(SOFTWARE) });
+    assert.equal(res.status, 201);
+    const q = await prisma.quote.findUniqueOrThrow({ where: { id: res.body.id } });
+    assert.deepEqual([q.listCredits, q.offPercent, q.credits, q.status, q.kind], [30, 50, 15, "sent", "job"]);
+  });
+  it("second customer job after a charged welcome job pays full price", async () => {
+    const first = await claimedRequest(app, t1);
+    const q1 = await post(t1.agent, `/api/requests/${first.request.id}/quote`, { priceItemId: await priceId(SOFTWARE) });
+    await prisma.quote.update({ where: { id: q1.body.id }, data: { status: "charged" } });
+    const second = await claimedRequest(app, t1, { customer: first.customer });
+    const q2 = await post(t1.agent, `/api/requests/${second.request.id}/quote`, { priceItemId: await priceId(SOFTWARE) });
+    assert.deepEqual([q2.body.offPercent, q2.body.credits], [0, 30]);
+  });
+  it("custom quote needs a reason", async () => {
+    const r = await claimedRequest(app, t1);
+    assert.deepEqual((await post(t1.agent, `/api/requests/${r.request.id}/quote`, { credits: 40 })).body.message, "INVALID_QUOTE");
+    assert.deepEqual((await post(t1.agent, `/api/requests/${r.request.id}/quote`, { credits: 0, reason: "کار سخت" })).body.message, "INVALID_QUOTE");
+    const ok = await post(t1.agent, `/api/requests/${r.request.id}/quote`, { credits: 40, reason: "دو نرم‌افزار و تنظیم شبکه" });
+    assert.deepEqual([ok.status, ok.body.listCredits, ok.body.credits], [201, 40, 20]);
+  });
+  it("remote request can't use an onsite price item", async () => {
+    const r = await claimedRequest(app, t1);
+    const res = await post(t1.agent, `/api/requests/${r.request.id}/quote`, { priceItemId: await priceId(WINDOWS) });
+    assert.deepEqual([res.status, res.body.message], [400, "PRICE_KIND"]);
+  });
+  it("a new quote replaces a sent one", async () => {
+    const r = await claimedRequest(app, t1);
+    const a = await post(t1.agent, `/api/requests/${r.request.id}/quote`, { priceItemId: await priceId(SOFTWARE) });
+    const b = await post(t1.agent, `/api/requests/${r.request.id}/quote`, { credits: 50, reason: "کار بیشتر از انتظار" });
+    assert.equal(b.status, 201);
+    assert.equal((await prisma.quote.findUniqueOrThrow({ where: { id: a.body.id } })).status, "cancelled");
+  });
+  it("quote refused once accepted", async () => {
+    const r = await claimedRequest(app, t1);
+    const a = await post(t1.agent, `/api/requests/${r.request.id}/quote`, { priceItemId: await priceId(SOFTWARE) });
+    await prisma.quote.update({ where: { id: a.body.id }, data: { status: "accepted" } });
+    assert.deepEqual((await post(t1.agent, `/api/requests/${r.request.id}/quote`, { credits: 50, reason: "دوباره" })).body.message, "QUOTE_ACCEPTED");
+  });
+  it("request detail shows money", async () => {
+    const r = await claimedRequest(app, t1);
+    await post(t1.agent, `/api/requests/${r.request.id}/free-check`, { deviceId: "det-1" });
+    await post(t1.agent, `/api/requests/${r.request.id}/quote`, { priceItemId: await priceId(SOFTWARE) });
+    const d = (await t1.agent.get(`/api/requests/${r.request.id}`)).body;
+    assert.equal(d.money.freeCheck.minutes, 15);
+    assert.deepEqual(d.money.quotes.map((q: { status: string; priceItemName: string }) => [q.status, q.priceItemName]), [["sent", SOFTWARE]]);
+  });
+});
