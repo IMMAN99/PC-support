@@ -1882,7 +1882,7 @@
        instead of the login entries; in the phone menu «همکاری با ما» stays. The menu is a light disclosure (not a dialog):
        Esc, an outside click or choosing an item closes it; with a mouse it also opens on hover and closes shortly after the pointer leaves. */
     const PORTAL_LINKS = { loginCustomer: '/customer/signin', drawerLoginCustomer: '/customer/signin', loginTech: '/signin',
-      drawerLoginTech: '/signin', loginJoin: '/signup', drawerJoin: '/signup', footJoin: '/signup', menuPanel: '/customer', drawerPanel: '/customer' };
+      drawerLoginTech: '/signin', loginJoin: '/signup', drawerJoin: '/signup', footJoin: '/signup', menuPanel: '/customer', drawerPanel: '/customer', buyCredits: '/customer/credits' };
     let loginHoverOpen = false, loginHoverTimer = 0;   // opened by hover (so a click keeps it open) / pending hover close
     function renderPortalLinks() {
       const on = PORTAL_BASE !== null, user = on && !!customerSession;
@@ -1896,7 +1896,7 @@
       const dn = document.getElementById('drawerName');
       if (dn) dn.textContent = name;
       const show = { loginWrap: on, loginBtn: on, loginCustomer: !user, loginTech: !user, loginJoin: !user, menuPanel: user, menuSignOut: user,
-        drawerName: !!name, drawerLoginCustomer: !user, drawerLoginTech: !user, drawerPanel: user, drawerSignOut: user, drawerJoin: on, footJoin: on };
+        drawerName: !!name, drawerLoginCustomer: !user, drawerLoginTech: !user, drawerPanel: user, drawerSignOut: user, drawerJoin: on, footJoin: on, buyCredits: on };
       for (const id in show) { const el = document.getElementById(id); if (el) el.hidden = !(on && show[id]); }
       // W2 5.6: portal links carry the shown language (?lang=fa|en); the portal validates it on its own (P2)
       const I = window.PoshtibanI18n, lang = I && typeof I.shown === 'function' && I.shown() === 'en' ? 'en' : 'fa';
