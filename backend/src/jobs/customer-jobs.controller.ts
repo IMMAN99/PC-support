@@ -7,6 +7,8 @@ import { CREDIT_TOMAN } from "../credits/pricing.js";
 import { CustomerGuard } from "../customers/customer.guard.js";
 import { prisma } from "../prisma.js";
 import { badRequest, chargeQuote, conflict } from "./jobs.js";
+import { readSettings } from "../policy/load.js";
+import { Prisma } from "../generated/prisma/client.js";
 
 /** The customer's side of a job price (design §6.2 steps 3 and 5, §6.4 direct pay). */
 @Controller("customer/requests/:code/quotes/:id")
@@ -56,5 +58,26 @@ export class CustomerJobsController {
     if (!won) throw conflict("QUOTE_CHANGED");
     await writeAudit({ action: "job.confirmed", actorId: s.user.id, target: q.requestId, ip: req.ip ?? null, details: { quoteId: id } });
     return { id, status: "charged" };
+  }
+
+  /** Within jobs.dispute_hours of done (or of the charge, for a visit fee); one per quote (design §6.3). */
+  @Post("dispute")
+  @HttpCode(201)
+  async dispute(@Param("code") code: string, @Param("id", ParseUUIDPipe) id: string, @Body() b: { reason?: unknown }, @Session() s: UserSession, @Req() req: Request) {
+    const reason = typeof b?.reason === "string" ? b.reason.trim() : "";
+    if (reason.length < 3 || reason.length > 1000) throw badRequest("REASON_REQUIRED");
+    const q = await this.mine(code, id, s.user.id);
+    const since = q.doneAt ?? q.chargedAt;
+    if (!(q.status === "done" || q.status === "charged") || q.refundedAt || !since) throw conflict("NOT_DISPUTABLE");
+    const hours = (await readSettings())["jobs.dispute_hours"] as number;
+    if (Date.now() - since.getTime() > hours * 3_600_000) throw conflict("DISPUTE_CLOSED");
+    try {
+      const d = await prisma.dispute.create({ data: { quoteId: id, customerId: s.user.id, reason } });
+      await writeAudit({ action: "job.disputed", actorId: s.user.id, target: q.requestId, ip: req.ip ?? null, details: { quoteId: id, disputeId: d.id } });
+      return { id: d.id, status: d.status };
+    } catch (e) {
+      if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002") throw conflict("DISPUTE_EXISTS");
+      throw e;
+    }
   }
 }
