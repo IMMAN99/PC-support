@@ -47,7 +47,8 @@ describe("technician job money", () => {
     routes["GET /api/requests/r1"] = () => [200, DETAIL({ freeCheck: null, quotes: [] })];
     routes["POST /api/requests/r1/quote"] = () => [201, {}];
     show("/technician/requests/r1");
-    fireEvent.change(await screen.findByLabelText("کار"), { target: { value: "p1" } });
+    await screen.findByRole("option", { name: /نصب یا راه‌اندازی یک نرم‌افزار/ });   // the price list loads after the page
+    fireEvent.change(screen.getByLabelText("کار"), { target: { value: "p1" } });
     fireEvent.click(screen.getByRole("button", { name: "فرستادن قیمت" }));
     await waitFor(() => expect(body("/api/requests/r1/quote")).toEqual({ priceItemId: "p1" }));
     expect(screen.queryByRole("option", { name: /نصب ویندوز/ })).toBeNull();   // only remote items on a remote request
