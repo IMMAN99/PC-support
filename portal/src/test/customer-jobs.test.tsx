@@ -79,6 +79,11 @@ describe("customer job money", () => {
     show("/customer/requests/PC-1");
     expect((await screen.findByRole("link", { name: "رزرو نوبت حضوری" })).getAttribute("href")).toBe("/customer/requests/new?type=onsite");
   });
+  it("a direct-paid job marked not fixed can still be disputed", async () => {
+    routes["GET /api/customer/requests/PC-1"] = () => [200, DETAIL([QUOTE({ status: "not_fixed", payMethod: "direct", listCredits: 90, offPercent: 0, credits: 90 })], { type: "onsite" })];
+    show("/customer/requests/PC-1");
+    expect(await screen.findByRole("button", { name: "اعتراض" })).toBeTruthy();
+  });
   it("credits page shows credits held for jobs", async () => {
     routes["GET /api/customer/credits"] = () => [200, { available: 70, cashable: 0, held: 0, heldForJobs: 25, history: [{ at: "2026-12-17T08:00:00Z", change: -25, reason: "job_hold", note: null }], payments: [], cashouts: [] }];
     show("/customer/credits");

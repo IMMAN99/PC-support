@@ -27,7 +27,9 @@ export function JobMoney({ code, onsite, money, reload }: { code: string; onsite
   });
   const sendDispute = (e: FormEvent, id: string) => { e.preventDefault(); void call(id, "dispute", { reason: reason.trim() }); };
   const fee = money.quotes.filter((q) => q.kind === "visit_fee").at(-1);
-  const job = money.quotes.filter((q) => q.kind === "job" && q.status !== "cancelled").at(-1);
+  const job = money.quotes.filter((q) => q.kind === "job" && (q.status !== "cancelled" || q.payMethod === "direct")).at(-1);
+  // paid to the technician but ended not fixed / cancelled: the customer can still object (the server checks the time limit)
+  const directEnded = job?.payMethod === "direct" && (job.status === "not_fixed" || job.status === "cancelled");
   const short = act.error instanceof ApiError && act.error.code === "NOT_ENOUGH_CREDITS";
   const disputeForm = (q: QuoteView) => disputing === q.id && (
     <form onSubmit={(e) => sendDispute(e, q.id)}>
@@ -60,7 +62,9 @@ export function JobMoney({ code, onsite, money, reload }: { code: string; onsite
           <button type="button" className="btn-danger-link" disabled={act.busy} onClick={() => void call(job.id, "decline")}>رد</button>
         </div>}
         {job.status === "accepted" && <p className="note ok">{job.payMethod === "direct" ? "پرداخت مستقیم به کارشناس پس از پایان کار." : "اعتبار نگه داشته شد؛ پس از پایان کار برداشته می‌شود."}</p>}
-        {job.status === "not_fixed" && <p>مشکل از راه دور حل نشد و اعتباری برداشته نشد. <Link to="/customer/requests/new?type=onsite">رزرو نوبت حضوری</Link></p>}
+        {job.status === "not_fixed" && !directEnded && <p>مشکل از راه دور حل نشد و اعتباری برداشته نشد. <Link to="/customer/requests/new?type=onsite">رزرو نوبت حضوری</Link></p>}
+        {directEnded && <p>کارشناس نوشت کار انجام نشد. اگر به او پول داده‌ای، اعتراض بزن تا پشتیبانی بررسی کند.</p>}
+        {directEnded && !job.dispute && !job.refundedAt && <button type="button" className="btn-ghost" onClick={() => setDisputing(job.id)}>اعتراض</button>}
         {job.status === "declined" && <p className="muted small">این قیمت را رد کردی.</p>}
         {job.status === "done" && !job.dispute && <div>
           <p>کار تمام شد. اگر راضی هستی تأیید کن؛ وگرنه تا {n(hoursLeft(job.doneAt, money.confirmHours))} ساعت دیگر خودکار تأیید می‌شود.</p>

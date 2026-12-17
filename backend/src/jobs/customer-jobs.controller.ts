@@ -80,8 +80,10 @@ export class CustomerJobsController {
     const reason = typeof b?.reason === "string" ? b.reason.trim() : "";
     if (reason.length < 3 || reason.length > 1000) throw badRequest("REASON_REQUIRED");
     const q = await this.mine(code, id, s.user.id);
-    const since = q.doneAt ?? q.chargedAt;
-    if (!(q.status === "done" || q.status === "charged") || q.refundedAt || !since) throw conflict("NOT_DISPUTABLE");
+    // a price paid directly to the technician stays disputable when it ended "not fixed" or cancelled (owner, 2026-12-17)
+    const directEnded = q.payMethod === "direct" && (q.status === "not_fixed" || q.status === "cancelled");
+    const since = directEnded ? q.updatedAt : q.doneAt ?? q.chargedAt;
+    if (!(q.status === "done" || q.status === "charged" || directEnded) || q.refundedAt || !since) throw conflict("NOT_DISPUTABLE");
     const hours = (await readSettings())["jobs.dispute_hours"] as number;
     if (Date.now() - since.getTime() > hours * 3_600_000) throw conflict("DISPUTE_CLOSED");
     try {
