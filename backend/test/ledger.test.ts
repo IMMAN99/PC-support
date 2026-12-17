@@ -68,7 +68,7 @@ describe("credit ledger", () => {
     const u = await newUser();
     await tx((t) => addLot(t, { userId: u, source: "purchase", credits: 900, tomanPerCredit: 6300, reason: "purchase" }));
     await tx((t) => addLot(t, { userId: u, source: "goodwill", credits: 20, tomanPerCredit: 0, reason: "adjustment" }));
-    assert.deepEqual(await balanceOf(u), { available: 920, cashable: 0, held: 0 });
+    assert.deepEqual(await balanceOf(u), { available: 920, cashable: 0, held: 0, heldForJobs: 0 });
     await setSetting("cashout.sources", ["refund", "purchase"], "test");
     assert.equal((await balanceOf(u)).cashable, 900);
     const co = await cashout(u);

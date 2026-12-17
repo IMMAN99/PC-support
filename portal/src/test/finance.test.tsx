@@ -95,4 +95,52 @@ describe("finance and billing pages", () => {
     await new Promise((r) => setTimeout(r, 30));
     expect(screen.queryByText("بخش‌های نقش تو در حال آماده‌سازی است.")).toBeNull();
   });
+
+  const FIN2 = { roles: ["finance_manager"], actions: [...FINANCE.actions, "prices.edit", "disputes.view", "disputes.decide", "jobs.view", "debts.view", "debts.record"] };
+  const BILL2 = { roles: ["billing"], actions: [...BILLING.actions, "disputes.view", "jobs.view", "debts.view"] };
+  const PRICES = [{ id: "p1", name: "نصب یا راه‌اندازی یک نرم‌افزار", kind: "remote", credits: 30, active: true }];
+  const DISPUTES = [{ id: "d1", status: "open", reason: "مشکل هنوز هست", note: null, createdAt: "2026-12-17T08:00:00Z", decidedAt: null, quoteId: "q1", kind: "job",
+    credits: 30, payMethod: "credits", tomanValue: 210000, quoteStatus: "done", requestCode: "PC-1", technicianName: "سارا" }];
+  it("finance edits a price", async () => {
+    serve(FIN2, { "/api/admin/prices": () => [200, PRICES] });
+    show("/admin/prices");
+    fireEvent.click(await screen.findByRole("button", { name: "ویرایش نصب یا راه‌اندازی یک نرم‌افزار" }));
+    fireEvent.change(screen.getByLabelText("اعتبار"), { target: { value: "۳۵" } });
+    fireEvent.click(screen.getByRole("button", { name: "ذخیره" }));
+    await waitFor(() => expect(calls.find((c) => c.method === "PATCH")?.body).toEqual({ name: "نصب یا راه‌اندازی یک نرم‌افزار", credits: 35 }));
+  });
+  it("billing sees prices read-only", async () => {
+    serve(BILL2, { "/api/admin/prices": () => [200, PRICES] });
+    show("/admin/prices");
+    expect(await screen.findByText("نصب یا راه‌اندازی یک نرم‌افزار")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /ویرایش/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: "افزودن کار" })).toBeNull();
+  });
+  it("finance lands on disputes and approves one with a note", async () => {
+    serve(FIN2, { "/api/admin/disputes": (m) => m === "GET" ? [200, DISPUTES] : [200, { id: "d1", status: "approved" }] });
+    show("/admin/start");
+    expect(await screen.findByRole("heading", { name: "اعتراض‌ها" })).toBeTruthy();
+    fireEvent.click(await screen.findByRole("button", { name: "پذیرفتن" }));
+    fireEvent.change(screen.getByLabelText("یادداشت تصمیم"), { target: { value: "کار ناقص بود" } });
+    fireEvent.click(screen.getByRole("button", { name: "ثبت تصمیم" }));
+    await waitFor(() => expect(calls.find((c) => c.url === "/api/admin/disputes/d1/approve")?.body).toEqual({ note: "کار ناقص بود" }));
+  });
+  it("job records filter by technician", async () => {
+    serve(FIN2, { "/api/admin/jobs": () => [200, [{ id: "q1", requestCode: "PC-1", kind: "job", technicianName: "سارا", credits: 30, tomanValue: 210000, offPercent: 0,
+      payMethod: "credits", chargedAt: "2026-12-17T08:00:00Z", chargedBy: "customer", refundedAt: null, technicianId: "t1" }]] });
+    show("/admin/jobs");
+    expect(await screen.findByText(/۲۱۰٬۰۰۰ تومان/)).toBeTruthy();
+    fireEvent.change(await screen.findByLabelText("کارشناس"), { target: { value: "t1" } });
+    await waitFor(() => expect(calls.some((c) => c.url === "/api/admin/jobs?technicianId=t1")).toBe(true));
+  });
+  it("finance records a repayment", async () => {
+    serve(FIN2, { "/api/admin/debts": (m) => m === "GET" ? [200, [{ technicianId: "t1", name: "سارا", balanceToman: 94500 }]] : [201, {}] });
+    show("/admin/debts");
+    expect(await screen.findByText(/۹۴٬۵۰۰ تومان/)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "ثبت بازپرداخت سارا" }));
+    fireEvent.change(screen.getByLabelText("مبلغ (تومان)"), { target: { value: "۴۰۰۰۰" } });
+    fireEvent.change(screen.getByLabelText("کد پیگیری بانک"), { target: { value: "REF-7788" } });
+    fireEvent.click(screen.getByRole("button", { name: "ثبت" }));
+    await waitFor(() => expect(calls.find((c) => c.url === "/api/admin/debts/t1/repayment")?.body).toEqual({ amountToman: 40000, bankRef: "REF-7788" }));
+  });
 });

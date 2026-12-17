@@ -18,7 +18,7 @@ import { AdminApplications } from "./pages/AdminApplications";
 import { AdminHome } from "./pages/AdminHome";
 import { AdminStats } from "./pages/AdminStats";
 import { AdminOnsite } from "./pages/AdminOnsite";
-import { AdminAdjustments, AdminCashouts, AdminCredits, AdminPayments } from "./pages/AdminMoney";
+import { AdminAdjustments, AdminCashouts, AdminCredits, AdminDebts, AdminDisputes, AdminJobs, AdminPayments, AdminPrices } from "./pages/AdminMoney";
 import { useAdminCounts } from "./adminCounts";
 import { AdminReview } from "./pages/AdminReview";
 import { AdminChangeRequest, AdminChangeRequests } from "./pages/AdminChangeRequests";
@@ -56,7 +56,7 @@ function Guest({ children }: { children: ReactNode }) {
 export const ADMIN_LINKS: [string, string, boolean?][] = [
   ["/admin", "نمای کلی", true], ["/admin/requests", "درخواست‌های مشتری"], ["/admin/work", "کار فنی"], ["/admin/applications", "درخواست‌های همکاری"], ["/admin/admins", "مدیرها"],
   ["/admin/audit", "گزارش فعالیت"], ...(import.meta.env.DEV ? [["/admin/outbox", "پیام‌های آزمایشی"] as [string, string]] : []), // C-23: development builds only
-  ["/admin/change-requests", "درخواست‌های اصلاح"], ["/admin/leave", "مرخصی‌ها"], ["/admin/onsite", "ویزیت‌های حضوری"], ["/admin/stats", "آمار درخواست‌ها"], ["/admin/payments", "پرداخت‌ها"], ["/admin/credits", "اعتبار مشتری‌ها"], ["/admin/adjustments", "اصلاح‌های اعتبار"], ["/admin/cashouts", "برداشت‌ها"], ["/admin/account", "اطلاعات من"],
+  ["/admin/change-requests", "درخواست‌های اصلاح"], ["/admin/leave", "مرخصی‌ها"], ["/admin/onsite", "ویزیت‌های حضوری"], ["/admin/stats", "آمار درخواست‌ها"], ["/admin/payments", "پرداخت‌ها"], ["/admin/credits", "اعتبار مشتری‌ها"], ["/admin/adjustments", "اصلاح‌های اعتبار"], ["/admin/cashouts", "برداشت‌ها"], ["/admin/prices", "فهرست قیمت"], ["/admin/disputes", "اعتراض‌ها"], ["/admin/jobs", "کارهای پرداخت‌شده"], ["/admin/debts", "بدهی کارشناس‌ها"], ["/admin/account", "اطلاعات من"],
 ];
 /** The policy action each admin link needs (policy engine); links not listed always show. */
 const LINK_ACTION: Record<string, string> = {
@@ -64,11 +64,12 @@ const LINK_ACTION: Record<string, string> = {
   "/admin/outbox": "outbox.read", "/admin/change-requests": "change_requests.view", "/admin/leave": "leave.view",
   "/admin/onsite": "onsite.view", "/admin/stats": "stats.view",
   "/admin/payments": "payments.view", "/admin/credits": "balances.view", "/admin/adjustments": "balances.view", "/admin/cashouts": "cashouts.view",
+  "/admin/prices": "jobs.view", "/admin/disputes": "disputes.view", "/admin/jobs": "jobs.view", "/admin/debts": "debts.view",
 };
 /** Phone menu groups for admins (DES-33): paths from ADMIN_LINKS, grouped as work / people / system. */
 const ADMIN_GROUPS: [string, string[]][] = [
   ["کار", ["/admin", "/admin/requests", "/admin/work", "/admin/applications", "/admin/change-requests", "/admin/leave", "/admin/onsite", "/admin/stats"]],
-  ["مالی", ["/admin/payments", "/admin/credits", "/admin/adjustments", "/admin/cashouts"]],
+  ["مالی", ["/admin/payments", "/admin/credits", "/admin/adjustments", "/admin/cashouts", "/admin/prices", "/admin/disputes", "/admin/jobs", "/admin/debts"]],
   ["افراد", ["/admin/admins", "/admin/account"]],
   ["سیستم", import.meta.env.DEV ? ["/admin/audit", "/admin/outbox"] : ["/admin/audit"]],
 ];
@@ -85,7 +86,7 @@ const ROUTE_TITLES: [string, string][] = [
   ["/technician/leave", "مرخصی"], ["/technician/account", "اطلاعات من"], ["/admin/totp", "ورود دومرحله‌ای"], ["/admin/start", "در حال بارگذاری"], ["/admin", "نمای کلی"], ["/admin/applications", "درخواست‌های همکاری"],
   ["/admin/applications/:id", "بررسی درخواست همکاری"], ["/admin/admins", "مدیرها"], ["/admin/audit", "گزارش فعالیت"], ["/admin/outbox", "پیام‌های آزمایشی"],
   ["/admin/requests", "درخواست‌های مشتری"], ["/admin/requests/:id", "درخواست مشتری"], ["/admin/work", "کار فنی"], ["/admin/change-requests", "درخواست‌های اصلاح"],
-  ["/admin/change-requests/:id", "بررسی درخواست اصلاح"], ["/admin/leave", "مرخصی‌ها"], ["/admin/onsite", "ویزیت‌های حضوری"], ["/admin/stats", "آمار درخواست‌ها"], ["/admin/payments", "پرداخت‌ها"], ["/admin/credits", "اعتبار مشتری‌ها"], ["/admin/adjustments", "اصلاح‌های اعتبار"], ["/admin/cashouts", "برداشت‌ها"], ["/admin/account", "اطلاعات من"], ["/customer/signin", "ورود مشتری"],
+  ["/admin/change-requests/:id", "بررسی درخواست اصلاح"], ["/admin/leave", "مرخصی‌ها"], ["/admin/onsite", "ویزیت‌های حضوری"], ["/admin/stats", "آمار درخواست‌ها"], ["/admin/payments", "پرداخت‌ها"], ["/admin/credits", "اعتبار مشتری‌ها"], ["/admin/adjustments", "اصلاح‌های اعتبار"], ["/admin/cashouts", "برداشت‌ها"], ["/admin/prices", "فهرست قیمت"], ["/admin/disputes", "اعتراض‌ها"], ["/admin/jobs", "کارهای پرداخت‌شده"], ["/admin/debts", "بدهی کارشناس‌ها"], ["/admin/account", "اطلاعات من"], ["/customer/signin", "ورود مشتری"],
   ["/customer", "درخواست‌ها"], ["/customer/new", "درخواست جدید"], ["/customer/requests/:code", "پیگیری درخواست"], ["/customer/credits", "اعتبار من"], ["/customer/info", "اطلاعات من"],
 ];
 export const SITE_NAME = "پشتیبان پی‌سی";
@@ -258,6 +259,10 @@ export function App() {
         <Route path="/admin/credits" element={<Require role="admin"><AdminCredits /></Require>} />
         <Route path="/admin/adjustments" element={<Require role="admin"><AdminAdjustments /></Require>} />
         <Route path="/admin/cashouts" element={<Require role="admin"><AdminCashouts /></Require>} />
+        <Route path="/admin/prices" element={<Require role="admin"><AdminPrices /></Require>} />
+        <Route path="/admin/disputes" element={<Require role="admin"><AdminDisputes /></Require>} />
+        <Route path="/admin/jobs" element={<Require role="admin"><AdminJobs /></Require>} />
+        <Route path="/admin/debts" element={<Require role="admin"><AdminDebts /></Require>} />
         <Route path="/admin/account" element={<Require role="admin"><Account /></Require>} />
         <Route path="/customer/signin" element={<SignIn tab="customer" />} />
         <Route path="/customer" element={<Require role="customer"><CustomerHome /></Require>} />

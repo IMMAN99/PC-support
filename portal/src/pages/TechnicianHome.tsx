@@ -67,6 +67,7 @@ export function QueueBoard({ base }: { base: "/technician" | "/admin/work" }) {
   const [blocked, setBlocked] = useState(false);
   const [loadError, setLoadError] = useState<unknown>(null);
   const [tab, setTab] = useState<"waiting" | "escalated">("waiting");
+  const [debt, setDebt] = useState(0);
   const act = useAction();
   useExpiredSession(loadError instanceof ApiError ? loadError.status : null);
   const shown = q && (tab === "waiting" ? q.waiting : q.escalated);
@@ -74,6 +75,8 @@ export function QueueBoard({ base }: { base: "/technician" | "/admin/work" }) {
     r.isSample && SAMPLE_LABEL].filter(Boolean).join(" "));
   const load = useCallback(() => api<Queue>("/api/queue").then((x) => { setQ(x); setLoadError(null); }).catch((e) => { if (e instanceof ApiError && e.status === 403) setBlocked(true); else setLoadError(e); }), []);
   useEffect(() => { void load(); }, [load]);
+  // job money §6.4.1: what this technician owes the company from jobs paid directly to them
+  useEffect(() => { if (base === "/technician") api<{ balanceToman: number }>("/api/technician/debt").then((x) => setDebt(x.balanceToman)).catch(() => {}); }, [base]);
   useEffect(() => {
     if (blocked) return; // refused: stop asking every 15 s
     const t = setInterval(() => { if (!document.hidden) void load(); }, 15_000);
@@ -94,6 +97,7 @@ export function QueueBoard({ base }: { base: "/technician" | "/admin/work" }) {
           <p className="lead">{q.isSenior ? "کارشناس ارشد" : "کارشناس"} · هر بار فقط یک درخواست فعال. فهرست هر ۱۵ ثانیه به‌روز می‌شود.</p></div>
         {base === "/technician" && <Availability />}
       </div>
+      {debt > 0 && <div className="note warn">بدهی به شرکت: {debt.toLocaleString("fa-IR")} تومان (سهم شرکت از کارهایی که مشتری مستقیم به تو پرداخت کرد)</div>}
       {q.mine ? (
         <section className="pv-active" aria-label="درخواست فعال تو">
           <div><span className="small">درخواست فعال تو</span>

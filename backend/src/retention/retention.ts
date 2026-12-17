@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { config } from "../config.js";
 import { prisma } from "../prisma.js";
 import { balanceOf } from "../credits/ledger.js";
+import { jobMoneyOpen } from "../jobs/jobs.js";
 import { writeAudit } from "../audit/audit.js";
 import { removeStoredFile, STORED_NAME_RE } from "../applications/applicant.service.js";
 import { Prisma } from "../generated/prisma/client.js";
@@ -123,6 +124,7 @@ export async function eraseOldRequests(now = new Date()): Promise<number> {
 /** A customer who still has credit or an open cash-out is not erased for inactivity. */
 async function holdsMoney(tx: Prisma.TransactionClient, userId: string): Promise<boolean> {
   if (await tx.cashout.count({ where: { userId, status: { in: ["requested", "prepared", "approved"] } } })) return true;
+  if (await jobMoneyOpen(tx, userId)) return true;
   return (await balanceOf(userId, tx)).available > 0;
 }
 /** Money rows outlive the account (userId → NULL); the bank account and holder name go with it. */

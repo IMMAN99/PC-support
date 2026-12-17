@@ -77,6 +77,23 @@ describe("credits: retention, expiry, account deletion", () => {
     assert.equal((await c.agent.delete("/api/customer/me").set("Origin", ORIGIN).send({ forfeit: true })).body.message, "PAYMENT_PENDING");
   });
 
+  async function doneJob(userId: string) {
+    const r = await prisma.serviceRequest.create({ data: { code: `JR-${userId.slice(0, 8)}`, type: "remote", category: "x", description: "y", customerId: userId, status: "resolved" } });
+    return prisma.quote.create({ data: { requestId: r.id, kind: "job", customerId: userId, listCredits: 20, credits: 20, status: "done", payMethod: "credits", doneAt: new Date() } });
+  }
+  it("self-delete waits for a job's money to settle", async () => {
+    const c = await customerAgent(app);
+    await doneJob(c.userId);
+    assert.equal((await c.agent.delete("/api/customer/me").set("Origin", ORIGIN).send({ forfeit: true })).body.message, "JOB_MONEY_OPEN");
+  });
+  it("inactive-customer erasure skips a customer with a done job", async () => {
+    const c = await customerAgent(app);
+    await doneJob(c.userId);
+    await makeInactive(c.userId);
+    await eraseInactiveCustomers();
+    assert.ok(await prisma.user.findUnique({ where: { id: c.userId } }));
+  });
+
   it("self-delete with no credit works as before", async () => {
     const c = await customerAgent(app);
     assert.equal((await c.agent.delete("/api/customer/me").set("Origin", ORIGIN)).status, 204);

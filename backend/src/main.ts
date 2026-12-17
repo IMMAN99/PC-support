@@ -6,6 +6,7 @@ import { prisma } from "./prisma.js";
 import { setupApp } from "./setup-app.js";
 import { trigramLocaleProblem } from "./search/locale.js";
 import { expireDue } from "./credits/ledger.js";
+import { sweepJobs } from "./jobs/sweep.js";
 import { sweepPending } from "./payments/settle.js";
 import { eraseAbandonedApplications, eraseInactiveCustomers, eraseOldAuditDetails, eraseOldAuditIps, eraseStaleApplicants, eraseOldRequests, pruneExpiredAuth, runRetention, sweepOrphanFiles } from "./retention/retention.js";
 
@@ -39,5 +40,9 @@ async function bootstrap() {
   const retention = () => expireDue(new Date()).then(() => sweepPending(new Date())).then(() => Promise.all([runRetention(), eraseOldRequests(), eraseInactiveCustomers(), eraseOldAuditIps(), eraseAbandonedApplications(), pruneExpiredAuth(), sweepOrphanFiles(), eraseOldAuditDetails(), eraseStaleApplicants()])).catch((e) => console.error("Retention failed:", e));
   void retention();
   setInterval(retention, 86_400_000).unref();
+  // Job money (design §9): hourly, so a 48-hour confirm wait never becomes 72.
+  const jobs = () => sweepJobs(new Date()).catch((e) => console.error("Job sweep failed:", e));
+  void jobs();
+  setInterval(jobs, 3_600_000).unref();
 }
 bootstrap();

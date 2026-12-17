@@ -20,6 +20,12 @@ export const SETTING_KEYS = {
   "limits.cashout_toman": { default: 2_000_000, valid: nonNegInt },
   "credits.min_purchase": { default: 30, valid: nonNegInt },
   "credits.max_purchase": { default: 3000, valid: nonNegInt },
+  "jobs.free_check_minutes": { default: 15, valid: nonNegInt },
+  "jobs.confirm_hours": { default: 48, valid: nonNegInt },
+  "jobs.dispute_hours": { default: 48, valid: nonNegInt },
+  "jobs.visit_fee_credits": { default: 50, valid: nonNegInt },
+  "jobs.welcome_off_percent": { default: 50, valid: nonNegInt },
+  "jobs.company_share_percent": { default: 15, valid: nonNegInt },
 } as const;
 export type SettingKey = keyof typeof SETTING_KEYS;
 

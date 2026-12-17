@@ -23,15 +23,17 @@ export async function cashoutSources(): Promise<string[]> {
   return (await readSettings())["cashout.sources"] as string[];
 }
 
-export async function balanceOf(userId: string, db: Tx | typeof prisma = prisma): Promise<{ available: number; cashable: number; held: number }> {
+export async function balanceOf(userId: string, db: Tx | typeof prisma = prisma): Promise<{ available: number; cashable: number; held: number; heldForJobs: number }> {
   const now = new Date();
   const live = await remaining(db, { userId, expiresAt: { gt: now } });
   const sources = await cashoutSources();
   const held = await db.cashout.aggregate({ where: { userId, status: { in: [...OPEN_CASHOUT] } }, _sum: { credits: true } });
+  const jobs = await db.quote.aggregate({ where: { customerId: userId, status: { in: ["accepted", "done"] }, payMethod: "credits" }, _sum: { credits: true } });
   return {
     available: live.reduce((n, x) => n + x.left, 0),
     cashable: live.filter((x) => sources.includes(x.lot.source)).reduce((n, x) => n + x.left, 0),
     held: held._sum.credits ?? 0,
+    heldForJobs: jobs._sum.credits ?? 0,
   };
 }
 
@@ -100,5 +102,43 @@ export async function writeOffAll(tx: Tx, userId: string, note: string): Promise
   await lockUser(tx, userId);
   for (const { lot, left } of await remaining(tx, { userId })) {
     await tx.ledgerEntry.create({ data: { userId, lotId: lot.id, change: -left, reason: "expire", note } });
+  }
+}
+
+/** Holds `credits` of any unexpired credit for a job quote, oldest expiry first (design §6.2). The hold is the final debit if charged. */
+export async function holdForQuote(tx: Tx, userId: string, credits: number, quoteId: string): Promise<{ tomanValue: number }> {
+  if (credits === 0) return { tomanValue: 0 };
+  await lockUser(tx, userId);
+  const lots = await remaining(tx, { userId, expiresAt: { gt: new Date() } });
+  if (lots.reduce((n, x) => n + x.left, 0) < credits) throw new ConflictException("NOT_ENOUGH_CREDITS");
+  let need = credits, tomanValue = 0;
+  for (const { lot, left } of lots) {
+    if (need === 0) break;
+    const take = Math.min(left, need);
+    await tx.ledgerEntry.create({ data: { userId, lotId: lot.id, change: -take, reason: "job_hold", quoteId } });
+    tomanValue += take * lot.tomanPerCredit;
+    need -= take;
+  }
+  return { tomanValue };
+}
+
+/** Gives a quote's held credits back; credits whose lot has expired meanwhile expire at once. */
+export async function releaseQuote(tx: Tx, quoteId: string): Promise<void> {
+  const holds = await tx.ledgerEntry.findMany({ where: { quoteId, reason: "job_hold" }, include: { lot: true } });
+  if (holds[0]?.userId) await lockUser(tx, holds[0].userId);
+  const now = new Date();
+  for (const h of holds) {
+    await tx.ledgerEntry.create({ data: { userId: h.userId, lotId: h.lotId, change: -h.change, reason: "job_release", quoteId } });
+    if (h.lot.expiresAt <= now) await tx.ledgerEntry.create({ data: { userId: h.userId, lotId: h.lotId, change: h.change, reason: "expire", quoteId } });
+  }
+}
+
+/** Refunds a charged quote as new lots: bought or refunded credit comes back cashable at its price; free credit stays free. */
+export async function refundQuote(tx: Tx, quoteId: string, actorId: string): Promise<void> {
+  const holds = await tx.ledgerEntry.findMany({ where: { quoteId, reason: "job_hold" }, include: { lot: true } });
+  for (const h of holds) {
+    if (!h.userId) continue; // the customer is gone; nobody to refund
+    const paid = h.lot.source === "purchase" || h.lot.source === "refund";
+    await addLot(tx, { userId: h.userId, source: paid ? "refund" : "goodwill", credits: -h.change, tomanPerCredit: paid ? h.lot.tomanPerCredit : 0, actorId, reason: "adjustment" });
   }
 }

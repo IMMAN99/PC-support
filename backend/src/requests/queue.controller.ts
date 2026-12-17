@@ -8,6 +8,7 @@ import { canDoTechWork, TechWorkGuard, techActor } from "../technicians/tech-wor
 import { claim, move, release, type MoveInput, type RequestActor } from "./moves.js";
 import { ACTIVE, summarize } from "./rules.js";
 import { assertCan } from "../policy/can.decorator.js";
+import { staffMoneyView } from "../jobs/jobs.js";
 
 const SUMMARY = { id: true, code: true, type: true, category: true, os: true, tool: true, description: true, createdAt: true, isSample: true,
   escalationNote: true } as const;
@@ -48,11 +49,8 @@ export class QueueController {
   }
 }
 
-/** Assignee (approved technician) or admin with TOTP. Contact details are returned here only, and each view is audited. */
-@Controller("requests")
-export class RequestDetailController {
-  /** An admin acts as a (senior) technician only on a request assigned to them; otherwise as admin. */
-  private async actor(user: { id: string; role?: string | null; twoFactorEnabled?: boolean | null }, requestId: string,
+/** An admin acts as a (senior) technician only on a request assigned to them; otherwise as admin. */
+export async function requestActor(user: { id: string; role?: string | null; twoFactorEnabled?: boolean | null }, requestId: string,
     action: "requests.view_all" | "requests.cancel"): Promise<RequestActor> {
     if (user.role === "admin") {
       if (!user.twoFactorEnabled) throw new ForbiddenException("TOTP_REQUIRED");
@@ -63,11 +61,14 @@ export class RequestDetailController {
       return { kind: "admin", id: user.id };
     }
     return techActor(user.id, await canDoTechWork(user));
-  }
+}
 
+/** Assignee (approved technician) or admin with TOTP. Contact details are returned here only, and each view is audited. */
+@Controller("requests")
+export class RequestDetailController {
   @Get(":id")
   async detail(@Param("id", ParseUUIDPipe) id: string, @Session() s: UserSession, @Req() req: Request) {
-    const actor = await this.actor(s.user as never, id, "requests.view_all");
+    const actor = await requestActor(s.user as never, id, "requests.view_all");
     const r = await prisma.serviceRequest.findUnique({ where: { id }, include: { events: { orderBy: { createdAt: "asc" } } } });
     if (!r) throw new NotFoundException();
     if (actor.kind === "technician" && r.assigneeId !== actor.id) throw new ForbiddenException("NOT_YOUR_REQUEST");
@@ -78,14 +79,14 @@ export class RequestDetailController {
       ? (await prisma.user.findUnique({ where: { id: r.customerId }, select: { displayUsername: true } }))?.displayUsername ?? null : undefined;
     // internal ids and the customer's retry key are not for the screen (audit SA-15); searchText is omitted by the client (src/prisma.ts)
     const { clientKey: _k, customerId: _c, assigneeId: _a, ...shown } = r;
-    return { ...shown, assignee, ...(customerDevices ? { customerDevices } : {}), ...(customerUsername !== undefined ? { customerUsername } : {}) };
+    return { ...shown, assignee, money: await staffMoneyView(r.id), ...(customerDevices ? { customerDevices } : {}), ...(customerUsername !== undefined ? { customerUsername } : {}) };
   }
 
   @Post(":id/move")
   @HttpCode(200)
   async move(@Param("id", ParseUUIDPipe) id: string, @Body() body: MoveInput & { to?: string }, @Session() s: UserSession) {
     // An admin moves someone else's request only to close it (resolve/cancel): the same power as cancelling.
-    const actor = await this.actor(s.user as never, id, "requests.cancel");
+    const actor = await requestActor(s.user as never, id, "requests.cancel");
     const r = await move(id, body.to as RequestStatus, actor, body);
     return { id: r.id, status: r.status };
   }

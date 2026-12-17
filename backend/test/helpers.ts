@@ -1,4 +1,5 @@
 import "./env.js";
+import { addLot } from "../src/credits/ledger.js";
 import { createHmac } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { Test } from "@nestjs/testing";
@@ -171,6 +172,9 @@ export const REMOTE_REQUEST = { type: "remote", name: "مشتری آزمایشی
 /** Creates a request through a signed-in customer (a fresh one unless `customer` is given). */
 export async function createRequest(app: INestApplication, overrides: Record<string, unknown> = {}, customer?: Awaited<ReturnType<typeof customerAgent>>) {
   const c = customer ?? await customerAgent(app);
+  if (overrides.visitChoice === "visit") {   // a technician visit holds the visit fee (job money §6.4)
+    await prisma.$transaction((tx) => addLot(tx, { userId: c.userId, source: "purchase", credits: 50, tomanPerCredit: 7000, reason: "purchase" }));
+  }
   const res = await withHumanCheck(c.agent.post("/api/requests")).set("Origin", ORIGIN).send({ ...REMOTE_REQUEST, ...overrides });
   if (res.status !== 201) throw new Error(`create request ${res.status} ${JSON.stringify(res.body)}`);
   return prisma.serviceRequest.findUniqueOrThrow({ where: { code: res.body.code } });

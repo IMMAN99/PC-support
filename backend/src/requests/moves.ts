@@ -3,6 +3,7 @@ import type { RequestStatus } from "../generated/prisma/enums.js";
 import { Prisma } from "../generated/prisma/client.js";
 import { config } from "../config.js";
 import { prisma } from "../prisma.js";
+import { releaseLiveQuotes } from "../jobs/jobs.js";
 
 export type RequestActor = { kind: "technician" | "admin"; id: string; isSenior?: boolean; onSite?: boolean };
 
@@ -81,7 +82,7 @@ export async function release(id: string, actor: RequestActor) {
     throw new ConflictException("NOT_RELEASABLE");
   }
   return apply(id, r.status, { assigneeId: actor.id }, { assigneeId: null, claimedAt: null, waitingSince: null },
-    actor.id, "new", "released to queue", "request.released");
+    actor.id, "new", "released to queue", "request.released", { before: (tx) => releaseLiveQuotes(tx, id, ["job"]) });
 }
 
 /** Who may be given a request: an approved, unbanned technician (on-site work for in-person) or an admin with two-step; seniors for escalated. */
@@ -153,18 +154,20 @@ export async function swapTechnician(id: string, technicianId: string, actorId: 
   // guard on the time too: a visit moved meanwhile was checked against the old technician's diary only
   return apply(id, r.status, { assigneeId: r.assigneeId, appointmentAt: at }, { assigneeId: technicianId, claimedAt: new Date() }, actorId,
     "appointment_scheduled", "technician changed", "request.technician_swapped",
-    { before: (tx) => assertNoClash(tx, technicianId, at, id), details: { from: r.assigneeId, to: technicianId } });
+    { before: async (tx) => { await assertNoClash(tx, technicianId, at, id); await releaseLiveQuotes(tx, id, ["job"]); }, details: { from: r.assigneeId, to: technicianId } });
 }
 
 export async function adminUnassign(id: string, adminId: string) {
   const r = await load(id);
   if (!["assigned", "in_progress", "waiting_customer"].includes(r.status)) throw new ConflictException("NOT_ASSIGNED");
-  return apply(id, r.status, {}, { assigneeId: null, claimedAt: null, waitingSince: null }, adminId, "new", "unassigned by admin", "request.unassigned");
+  return apply(id, r.status, {}, { assigneeId: null, claimedAt: null, waitingSince: null }, adminId, "new", "unassigned by admin", "request.unassigned",
+    { before: (tx) => releaseLiveQuotes(tx, id, ["job"]) });
 }
 
 const text = (v: unknown, max: number) => (typeof v === "string" && v.trim() ? v.trim().slice(0, max) : null);
 
-export async function move(id: string, to: RequestStatus, actor: RequestActor, input: MoveInput) {
+/** `first` runs inside the move's transaction before its own checks (the job "done" step uses it). */
+export async function move(id: string, to: RequestStatus, actor: RequestActor, input: MoveInput, first?: (tx: Tx) => Promise<void>) {
   const r = await load(id);
   if (actor.kind === "technician" && r.assigneeId !== actor.id) throw new ForbiddenException("NOT_YOUR_REQUEST");
   // Technician-only moves on a request that is not the admin's own: same refusal a technician gets.
@@ -194,6 +197,18 @@ export async function move(id: string, to: RequestStatus, actor: RequestActor, i
     if (!note) throw new ConflictException("NOTE_REQUIRED");
     Object.assign(data, { closingNote: note, closedAt: new Date(), waitingSince: null });
   }
+  // job money (design §6.2.1): a held price must end through done / not fixed; a hand-over or close gives holds back
+  const own = opts.before;
+  const money = async (tx: Tx) => {
+    if (to === "resolved") {
+      if (await tx.quote.count({ where: { requestId: id, kind: "job", status: "accepted" } })) throw new ConflictException("QUOTE_OPEN");
+      if (await tx.quote.count({ where: { requestId: id, kind: "visit_fee", status: "accepted" } })) throw new ConflictException("VISIT_FEE_OPEN");
+      await tx.quote.updateMany({ where: { requestId: id, kind: "job", status: "sent" }, data: { status: "cancelled" } }); // an unanswered price is withdrawn
+    }
+    if (to === "cancelled") await releaseLiveQuotes(tx, id, ["job", "visit_fee"]);
+    if (to === "escalated") await releaseLiveQuotes(tx, id, ["job"]);
+  };
+  opts = { ...opts, before: async (tx) => { await first?.(tx); await own?.(tx); await money(tx); } };
   const where: Prisma.ServiceRequestWhereInput = actor.kind === "technician" ? { assigneeId: actor.id } : {};
   return apply(id, r.status, where, data, actor.id, to, note, `request.${to}`, opts);
 }

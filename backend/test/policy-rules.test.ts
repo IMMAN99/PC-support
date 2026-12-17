@@ -63,6 +63,18 @@ describe("policy rules", () => {
     assert.equal(decide(RULES, ctx(["support"], "cashouts.view")).allowed, false);
   });
 
+  it("finance can't decide a dispute on a job they did", () => {
+    const me = { ...person(["finance_manager"]), id: "t1" };
+    const own = decide(RULES, ctx(["finance_manager"], "disputes.decide", { person: me, record: { technicianId: "t1" } }));
+    assert.deepEqual([own.allowed, own.rule], [false, "dispute-not-own-job"]);
+    assert.equal(decide(RULES, ctx(["finance_manager"], "disputes.decide", { person: me, record: { technicianId: "t2" } })).allowed, true);
+    assert.equal(decide(RULES, ctx(["billing"], "disputes.decide", { record: { technicianId: "t2" } })).allowed, false);
+    for (const [role, a] of [["billing", "disputes.view"], ["billing", "jobs.view"], ["billing", "debts.view"], ["support", "disputes.view"], ["finance_manager", "prices.edit"], ["finance_manager", "debts.record"]] as const)
+      assert.equal(decide(RULES, ctx([role], a as Action)).allowed, true, `${role} ${a}`);
+    assert.equal(decide(RULES, ctx(["billing"], "prices.edit" as Action)).allowed, false);
+    assert.equal(decide(RULES, ctx(["billing"], "debts.record" as Action)).allowed, false);
+  });
+
   it("approving what you prepared is refused, md included", () => {
     for (const roles of [["finance_manager"], ["md"]] as StaffRole[][]) {
       const d = decide(RULES, ctx(roles, "adjustments.approve", { person: { ...person(roles), id: "u1" }, record: { preparedBy: "u1", credits: 1, recentCredits: 0, kind: "goodwill" } }));

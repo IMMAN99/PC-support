@@ -1,4 +1,5 @@
 import { BadRequestException, Body, Controller, ForbiddenException, HttpCode, HttpException, HttpStatus, NotFoundException, Post, Req, UnauthorizedException, UseGuards } from "@nestjs/common";
+import { holdVisitFee } from "../jobs/jobs.js";
 import { Throttle } from "@nestjs/throttler";
 import { AllowAnonymous, OptionalAuth, Session, type UserSession } from "@thallesp/nestjs-better-auth";
 import type { Request } from "express";
@@ -62,6 +63,7 @@ export class PublicRequestsController {
         const r = await prisma.$transaction(async (tx) => {
           const created = await tx.serviceRequest.create({ data });
           await tx.requestEvent.create({ data: { requestId: created.id, toStatus: "new" } });
+          if (created.visitChoice === "visit") await holdVisitFee(tx, created.id, u.id, u.phoneNumber!); // job money §6.4: no fee, no booking
           // First request: the form name replaces the temporary name (the number); the profile learns how to reach / where to visit.
           await tx.user.updateMany({ where: { id: u.id, name: u.phoneNumber! }, data: { name } });
           // The first request pre-fills; later ones never overwrite what the customer saved in the panel (only empty fields are filled).

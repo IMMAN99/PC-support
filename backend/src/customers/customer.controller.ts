@@ -1,5 +1,7 @@
 import { BadRequestException, Body, ConflictException, Controller, Delete, Get, HttpCode, NotFoundException, Param, Patch, Post, Req, UseGuards } from "@nestjs/common";
 import { RECHECK_MS } from "../payments/settle.js";
+import { jobMoneyOpen, quotesOf, releaseLiveQuotes } from "../jobs/jobs.js";
+import { readSettings } from "../policy/load.js";
 import { Session, type UserSession } from "@thallesp/nestjs-better-auth";
 import type { Request } from "express";
 import { writeAudit } from "../audit/audit.js";
@@ -83,6 +85,7 @@ export class CustomerController {
   async remove(@Session() s: UserSession, @Req() req: Request, @Body() b?: { forfeit?: unknown }) {
     // money design (owner option a): no deletion while a cash-out is open; credit left is lost only once the customer confirms
     if (await prisma.cashout.count({ where: { userId: s.user.id, status: { in: ["requested", "prepared", "approved"] } } })) throw new ConflictException("OPEN_CASHOUT");
+    if (await jobMoneyOpen(prisma, s.user.id)) throw new ConflictException("JOB_MONEY_OPEN");
     // money may already be taken for a payment still being checked; deleting now would lose the credit it buys
     if (await prisma.payment.count({ where: { userId: s.user.id, OR: [{ status: "pending" },
       { status: "failed", createdAt: { gt: new Date(Date.now() - RECHECK_MS) } }] } })) throw new ConflictException("PAYMENT_PENDING");
@@ -142,11 +145,13 @@ export class CustomerController {
   async detail(@Param("code") code: string, @Session() s: UserSession) {
     const r = await myRequest(s.user.id, code);
     const events = await prisma.requestEvent.findMany({ where: { requestId: r.id }, orderBy: { createdAt: "asc" } });
+    const settings = await readSettings();
     return {
       code: r.code, type: r.type, status: r.status, category: r.category, description: r.description, os: r.os, tool: r.tool,
       contactMethod: r.contactMethod, preferredDate: r.preferredDate, preferredSlot: r.preferredSlot, visitChoice: r.visitChoice, address: r.address,
       publicNote: r.publicNote, appointment: r.status === "appointment_scheduled" ? { kind: r.appointmentKind, at: r.appointmentAt } : null,
-      createdAt: r.createdAt, erased: r.personalDataErasedAt !== null,   // A-46: lets the panel say «پاک شده» instead of showing blanks
+      createdAt: r.createdAt, erased: r.personalDataErasedAt !== null,
+      money: { quotes: await quotesOf(r.id), confirmHours: settings["jobs.confirm_hours"], disputeHours: settings["jobs.dispute_hours"] },   // A-46: lets the panel say «پاک شده» instead of showing blanks
       // Staff notes stay internal: only the customer's own notes come back.
       events: events.map((e) => ({ toStatus: e.toStatus, createdAt: e.createdAt, byCustomer: e.byCustomer, note: e.byCustomer ? e.note : null })),
     };
@@ -172,6 +177,7 @@ export class CustomerController {
       // status check inside the update: a technician claiming at the same moment wins, the cancel then fails
       const { count } = await tx.serviceRequest.updateMany({ where: { id: r.id, status: "new" }, data: { status: "cancelled", closedAt: new Date() } });
       if (!count) throw new ConflictException("NOT_CANCELLABLE");
+      await releaseLiveQuotes(tx, r.id, ["job", "visit_fee"]);
       await tx.requestEvent.create({ data: { requestId: r.id, fromStatus: "new", toStatus: "cancelled", byCustomer: true, actorId: s.user.id } });
     });
     await writeAudit({ action: "customer.request_cancelled", actorId: s.user.id, target: r.id, ip: req.ip ?? null });

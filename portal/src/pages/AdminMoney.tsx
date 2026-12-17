@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { api, faDate, faDigits } from "../api";
+import { api, faDate, faDigits, latinDigits } from "../api";
 import { ErrorNote, useAction } from "../components/ui";
 import { usePermissions, useSession } from "../session";
 
@@ -151,5 +151,125 @@ export function AdminCashouts() {
       {openOnes.length ? <ul className="plain">{openOnes.map(item)}</ul> : <p className="muted">برداشت بازی نیست.</p>}
       {closed.length > 0 && <details><summary>بسته‌شده‌ها</summary><ul className="plain">{closed.map(item)}</ul></details>}
     </>}
+  </main>;
+}
+
+/* Job money pages (claude/Poshtiban_PC_Job_Money_Design.md §7). Draft wording. */
+const KIND: Record<string, string> = { remote: "از راه دور", onsite: "حضوری" };
+const QUOTE_KIND: Record<string, string> = { job: "کار", visit_fee: "هزینهٔ آمدن" };
+const CHARGED_BY: Record<string, string> = { customer: "تأیید مشتری", auto: "تأیید خودکار", dispute: "رد اعتراض", visit: "ویزیت", direct: "پرداخت مستقیم" };
+const DISPUTE_STATUS: Record<string, string> = { open: "باز", approved: "پذیرفته شد", rejected: "رد شد" };
+const num = (v: string) => Number(latinDigits(v.trim()));
+
+interface Price { id: string; name: string; kind: string; credits: number; active: boolean }
+export function AdminPrices() {
+  const { can } = usePermissions();
+  const { rows, error, load } = useList<Price>("/api/admin/prices");
+  const act = useAction();
+  const [edit, setEdit] = useState<{ id: string | null; name: string; kind: string; credits: string } | null>(null);
+  const save = () => void act.run(async () => {
+    if (!edit) return;
+    const body = { name: edit.name.trim(), credits: num(edit.credits) };
+    if (edit.id) await api(`/api/admin/prices/${edit.id}`, { method: "PATCH", json: body });
+    else await api("/api/admin/prices", { method: "POST", json: { ...body, kind: edit.kind } });
+    setEdit(null); load();
+  });
+  const toggle = (p: Price) => void act.run(async () => { await api(`/api/admin/prices/${p.id}`, { method: "PATCH", json: { active: !p.active } }); load(); });
+  const form = edit && <div className="onsite-panel">
+    <label className="field"><span>نام کار</span><input maxLength={80} value={edit.name} onChange={(e) => setEdit({ ...edit, name: e.target.value })} /></label>
+    {!edit.id && <label className="field"><span>نوع</span><select value={edit.kind} onChange={(e) => setEdit({ ...edit, kind: e.target.value })}>
+      {Object.entries(KIND).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>}
+    <label className="field"><span>اعتبار</span><input inputMode="numeric" value={edit.credits} onChange={(e) => setEdit({ ...edit, credits: e.target.value })} /></label>
+    <button type="button" className="btn btn-primary" disabled={act.busy || edit.name.trim().length < 2 || !(num(edit.credits) >= 1 && num(edit.credits) <= 3000)} onClick={save}>ذخیره</button>
+  </div>;
+  return <main className="wide">
+    <h1>فهرست قیمت</h1>
+    <ErrorNote error={error ?? act.error} />
+    {can("prices.edit") && !edit && <button type="button" className="btn btn-primary" onClick={() => setEdit({ id: null, name: "", kind: "remote", credits: "" })}>افزودن کار</button>}
+    {edit && !edit.id && form}
+    {rows && <ul className="plain">{rows.map((p) => <li key={p.id} className="card onsite-row">
+      <p><strong>{p.name}</strong> · {KIND[p.kind] ?? p.kind} · {n(p.credits)} اعتبار{!p.active && " · پنهان"}</p>
+      {can("prices.edit") && <div className="row-actions">
+        <button type="button" className="btn-ghost" aria-label={`ویرایش ${p.name}`} onClick={() => setEdit({ id: p.id, name: p.name, kind: p.kind, credits: String(p.credits) })}>ویرایش</button>
+        <button type="button" className="btn-ghost" disabled={act.busy} onClick={() => toggle(p)}>{p.active ? "پنهان کن" : "نمایش بده"}</button>
+      </div>}
+      {edit?.id === p.id && form}
+    </li>)}</ul>}
+  </main>;
+}
+
+interface DisputeRow { id: string; status: string; reason: string; note: string | null; createdAt: string; quoteId: string; kind: string; credits: number;
+  payMethod: string | null; tomanValue: number | null; quoteStatus: string; requestCode: string; technicianName: string | null }
+export function AdminDisputes() {
+  const { can } = usePermissions();
+  const [status, setStatus] = useState("open");
+  const { rows, error, load } = useList<DisputeRow>(`/api/admin/disputes${status ? `?status=${status}` : ""}`);
+  const act = useAction();
+  const [decide, setDecide] = useState<{ id: string; to: "approve" | "reject"; note: string } | null>(null);
+  const send = () => void act.run(async () => { if (!decide) return; await api(`/api/admin/disputes/${decide.id}/${decide.to}`, { method: "POST", json: { note: decide.note.trim() } }); setDecide(null); load(); });
+  return <main className="wide">
+    <h1>اعتراض‌ها</h1>
+    <label className="field"><span>وضعیت</span><select value={status} onChange={(e) => setStatus(e.target.value)}>
+      <option value="">همه</option>{Object.entries(DISPUTE_STATUS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
+    <ErrorNote error={error ?? act.error} />
+    {rows && (rows.length ? <ul className="plain">{rows.map((d) => <li key={d.id} className="card onsite-row">
+      <p><strong className="mono">{d.requestCode}</strong> · {QUOTE_KIND[d.kind] ?? d.kind} · {n(d.credits)} اعتبار{d.tomanValue ? ` · ${n(d.tomanValue)} تومان` : ""}{d.payMethod === "direct" ? " · پرداخت مستقیم" : ""} · {DISPUTE_STATUS[d.status]}</p>
+      <p className="muted small">کارشناس: <span className="user-text">{d.technicianName ?? "—"}</span> · {faDate(d.createdAt)}</p>
+      <p className="user-text">{d.reason}</p>
+      {d.note && <p className="small">تصمیم: <span className="user-text">{d.note}</span></p>}
+      {d.status === "open" && can("disputes.decide") && <div className="row-actions">
+        <button type="button" className="btn-ghost" onClick={() => setDecide({ id: d.id, to: "approve", note: "" })}>پذیرفتن</button>
+        <button type="button" className="btn-ghost" onClick={() => setDecide({ id: d.id, to: "reject", note: "" })}>رد</button>
+      </div>}
+      {decide?.id === d.id && <div className="onsite-panel">
+        <p className="small">{decide.to === "approve" ? "اعتبار به مشتری برمی‌گردد." : "کار پرداخت‌شده حساب می‌شود."}</p>
+        <label className="field"><span>یادداشت تصمیم</span><input maxLength={500} value={decide.note} onChange={(e) => setDecide({ ...decide, note: e.target.value })} /></label>
+        <button type="button" className="btn btn-primary" disabled={act.busy || decide.note.trim().length < 3} onClick={send}>ثبت تصمیم</button>
+      </div>}
+    </li>)}</ul> : <p className="muted">اعتراضی نیست.</p>)}
+  </main>;
+}
+
+interface JobRow { id: string; requestCode: string; kind: string; technicianId: string | null; technicianName: string | null; credits: number; tomanValue: number | null;
+  offPercent: number; payMethod: string | null; chargedAt: string; chargedBy: string | null; refundedAt: string | null }
+export function AdminJobs() {
+  const [tech, setTech] = useState("");
+  const [techs, setTechs] = useState<Map<string, string>>(new Map());
+  const { rows, error } = useList<JobRow>(`/api/admin/jobs${tech ? `?technicianId=${tech}` : ""}`);
+  useEffect(() => { if (rows && !tech) setTechs(new Map(rows.filter((r) => r.technicianId).map((r) => [r.technicianId!, r.technicianName ?? "—"]))); }, [rows, tech]);
+  return <main className="wide">
+    <h1>کارهای پرداخت‌شده</h1>
+    <label className="field"><span>کارشناس</span><select value={tech} onChange={(e) => setTech(e.target.value)}>
+      <option value="">همه</option>{[...techs].map(([id, name]) => <option key={id} value={id}>{name}</option>)}</select></label>
+    <ErrorNote error={error} />
+    {rows && (rows.length ? <ul className="plain">{rows.map((j) => <li key={j.id} className="card onsite-row">
+      <p><strong className="mono">{j.requestCode}</strong> · {QUOTE_KIND[j.kind] ?? j.kind} · {n(j.credits)} اعتبار{j.tomanValue ? ` · ${n(j.tomanValue)} تومان` : ""}{j.offPercent ? ` · ${n(j.offPercent)}٪ تخفیف` : ""}{j.refundedAt ? " · برگشت داده شد" : ""}</p>
+      <p className="muted small"><span className="user-text">{j.technicianName ?? "—"}</span> · {CHARGED_BY[j.chargedBy ?? ""] ?? j.chargedBy} · {faDate(j.chargedAt)}</p>
+    </li>)}</ul> : <p className="muted">کاری نیست.</p>)}
+  </main>;
+}
+
+export function AdminDebts() {
+  const { can } = usePermissions();
+  const { rows, error, load } = useList<{ technicianId: string; name: string | null; balanceToman: number }>("/api/admin/debts");
+  const act = useAction();
+  const [pay, setPay] = useState<{ id: string; amount: string; bankRef: string } | null>(null);
+  const send = () => void act.run(async () => {
+    if (!pay) return;
+    await api(`/api/admin/debts/${pay.id}/repayment`, { method: "POST", json: { amountToman: num(pay.amount), bankRef: pay.bankRef.trim() } }); setPay(null); load();
+  });
+  return <main className="wide">
+    <h1>بدهی کارشناس‌ها</h1>
+    <p className="muted small">سهم شرکت از کارهای حضوری که مشتری مستقیم به کارشناس پرداخت کرده است.</p>
+    <ErrorNote error={error ?? act.error} />
+    {rows && (rows.length ? <ul className="plain">{rows.map((d) => <li key={d.technicianId} className="card onsite-row">
+      <p><strong className="user-text">{d.name ?? "—"}</strong> · {n(d.balanceToman)} تومان</p>
+      {can("debts.record") && d.balanceToman > 0 && <button type="button" className="btn-ghost" aria-label={`ثبت بازپرداخت ${d.name ?? ""}`} onClick={() => setPay({ id: d.technicianId, amount: "", bankRef: "" })}>ثبت بازپرداخت</button>}
+      {pay?.id === d.technicianId && <div className="onsite-panel">
+        <label className="field"><span>مبلغ (تومان)</span><input inputMode="numeric" value={pay.amount} onChange={(e) => setPay({ ...pay, amount: e.target.value })} /></label>
+        <label className="field"><span>کد پیگیری بانک</span><input dir="ltr" maxLength={40} value={pay.bankRef} onChange={(e) => setPay({ ...pay, bankRef: e.target.value })} /></label>
+        <button type="button" className="btn btn-primary" disabled={act.busy || !(num(pay.amount) >= 1000) || pay.bankRef.trim().length < 4} onClick={send}>ثبت</button>
+      </div>}
+    </li>)}</ul> : <p className="muted">بدهی ثبت نشده.</p>)}
   </main>;
 }

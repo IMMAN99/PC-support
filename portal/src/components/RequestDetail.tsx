@@ -4,6 +4,7 @@ import { useSession } from "../session";
 import { api, exampleDate, faDate, faDigits, jalaliDateTimeToIso } from "../api";
 import { APPOINTMENT, CONTACT, EVENT_NOTES, REQUEST_STATUS, REQUEST_TOOL, REQUEST_TYPE, SAMPLE_LABEL } from "../fa";
 import { Card, ErrorNote, Icon, JalaliDateTime, StatusBadge, useAction } from "./ui";
+import { StaffMoney, type StaffMoneyView } from "./StaffMoney";
 
 interface Detail {
   id: string; code: string; type: string; status: string; category: string; os: string | null; tool: string | null; description: string;
@@ -15,6 +16,7 @@ interface Detail {
   customerDevices?: { id: string; label: string; os: string | null; tool: string; remoteId: string | null }[];
   /** Admins only: the customer's username as typed. */
   customerUsername?: string | null;
+  money?: StaffMoneyView;
 }
 
 type Panel = "resolved" | "escalated" | "cancelled" | "appointment_scheduled";
@@ -173,6 +175,8 @@ export function RequestDetail({ role }: { role: "technician" | "admin" }) {
           </div>}
         </Card>
       )}
+      {d.money && (d.money.quotes.length > 0 || d.money.freeCheck || isTech) &&
+        <StaffMoney requestId={d.id} type={d.type} status={d.status} money={d.money} editable={isTech && d.assignee?.id === me?.id} reload={load} />}
       {d.closingNote && <div className="note ok">یادداشت پایان: {d.closingNote}</div>}
 
       <Card title="تاریخچه" icon="history">
