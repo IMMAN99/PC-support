@@ -19,7 +19,8 @@ texts. Nothing has been bought, registered or deployed.
 | 2 | **Domain** | For example `poshtibanpc.ir`. You need two DNS **A records**, both to the server's IP: `@` (the domain itself) and `portal`. |
 | 3 | **SMS** | An account at **sms.ir** or **Kavenegar**. In its panel, create an **OTP/verify template** with one parameter for the code, for example «کد ورود شما به پشتیبان پی‌سی: #Code#», and wait for its approval. Note the API key and the template's number (sms.ir) or name (Kavenegar). |
 | 4 | **Email** | Any SMTP service (your host's mail or a mail provider): host, port, user, password and a sender address such as `no-reply@your-domain`. Used for technician email verification and password reset. |
-| 5 | **Legal** | Approve the texts in `policies/` with a legal adviser before opening to the public (H-7). |
+| 5 | **Payment** | A **Zarinpal** merchant account (درگاه پرداخت). Register your domain in its panel and note the **merchant code** (مرچنت). The API refuses to start online without it. |
+| 6 | **Legal** | Approve the texts in `policies/` with a legal adviser before opening to the public (H-7). |
 
 ## 2. Prepare the server (once)
 
@@ -96,6 +97,8 @@ SMS_TEMPLATE=YOUR_TEMPLATE_ID      # sms.ir: the number; Kavenegar: the name
 SMS_TEMPLATE_PARAM=Code            # sms.ir only: the parameter name in the template, without #
 SMTP_URL=smtps://USER:PASSWORD@SMTP_HOST:465
 SMTP_FROM=Poshtiban PC <no-reply@your-domain>
+PAYMENT_GATEWAY=zarinpal
+ZARINPAL_MERCHANT_ID=YOUR_MERCHANT_CODE
 ```
 
 Then:
@@ -151,6 +154,8 @@ POSHTIBAN_BACKUP_AGE_RECIPIENT=age1... POSHTIBAN_OFFSITE=backup@other-host:/srv/
 - [ ] The lawyer checked the retention sentences of `policies/customer-privacy.fa.md` (IP 6 months, masking, backups 14 days, deleted accounts' open requests).
 - [ ] `systemctl status poshtiban-api` is running and the log shows no "Refusing to start".
 - [ ] A real SMS code reaches your own phone; a request from the website shows in the portal queue.
+- [ ] One small real credit purchase with your own card: the amount on the Zarinpal page is right, you come back to «اعتبار من», the credits arrive and «پرداخت‌ها» shows the reference number. Then refund it as a credit adjustment.
+- [ ] Money settings checked on the settings page: cash-out limit (`limits.cashout_toman`), visit fee, 48-hour windows, welcome discount, company share (15%); the price list on «فهرست قیمت».
 - [ ] Signed in on the website, `https://portal.your-domain/customer` shows your requests (one sign-in).
 - [ ] The admin has TOTP on; no sample data (`npm run seed:demo` refuses to run online anyway).
 - [ ] Backup ran and one restore was tested; the uptime check alerts you.

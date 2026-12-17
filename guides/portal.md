@@ -106,6 +106,19 @@ Search boxes (placeholder «جستجو…») are on the admin lists «درخوا
 - **Privacy:** what you type is sent in the request body, never in the address, and is kept only in this browser tab (cleared on sign-out). The address holds only filters such as the status. Nothing you search for is written to server logs or statistics. «پاک کردن» or Esc empties the box.
 - **Check by hand:** sign in as admin → `/admin/requests` → type part of a customer's name → the row appears with the match marked → type the last digits of the mobile (try Persian digits too) → the same row → refresh the page: the text is still there; open the same page in a new tab: the box is empty.
 
+## 3f. Money: credits, jobs, disputes (money projects 1–2)
+
+Locally purchases go through a fake gateway page (`PAYMENT_GATEWAY=fake`, the default): it has «پرداخت» and «لغو» buttons instead of a bank.
+
+1. **Buy credits (customer):** `/customer/credits` («اعتبار من») → pick a pack or type an amount → «پرداخت با زرین‌پال» → «پرداخت» on the fake page → back on «اعتبار من» the balance has grown.
+2. **A remote job:** a technician claims the request → on the request page, «شروع بررسی رایگان» with the remote-tool device ID (once per phone and per device) → «فرستادن قیمت» from the price list or a custom amount with a reason → the customer sees the price on their request page (first accepted job 50% off) → «قبول و نگه‌داشتن اعتبار» → the technician presses «انجام شد» (or «حل نشد», which gives everything back) → the customer presses «تأیید», or the hourly check charges it after 48 hours.
+3. **A technician visit:** booking a visit from the website holds 50 credits (not enough credit refuses the booking). The technician presses «کارشناس رسید» or «مشتری نبود» (the fee is kept). On site the customer can pay with credits or «پرداخت مستقیم به کارشناس»; paid directly, the technician owes 15% («بدهی به شرکت» on their home page).
+4. **Disputes:** the customer has 48 hours after done to press «اعتراض» (and for a job paid directly that ended «حل نشد» or cancelled). A finance manager decides on «اعتراض‌ها»; approval gives the credits back, or a refund the customer can cash out.
+5. **Cash-out:** refunded credit can be cashed out to a Sheba number on «اعتبار من»; billing prepares, finance approves, billing records the bank transfer.
+6. **Finance pages:** «مالی» in the admin menu (only for the roles that may see them): پرداخت‌ها، اعتبار مشتری‌ها، اصلاح اعتبار، برداشت‌ها، فهرست قیمت، اعتراض‌ها، کارهای پرداخت‌شده، بدهی کارشناس‌ها.
+
+The numbers (visit fee, 48 hours, 50%, 15%, cash-out limit) are settings in the policy settings table.
+
 ## 4. Useful commands
 
 | Command (inside `backend`) | What it does |
@@ -136,3 +149,4 @@ Each run uses **3 of the 10 codes per address per hour** (technician, website po
 - A technician who opens `/customer` is sent to their usual home: `/technician` once approved, `/apply` before that.
 - Part T: a national ID **number** is never stored (only the document image); the name and documents change only through a change request; leave times are Tehran time (fixed +03:30).
 - The wallet/credits simulator was deleted from the public site (S-15).
+- **Payments:** locally a fake gateway page stands in for Zarinpal; no real money moves. Cash-outs to a bank account are paid by hand and only recorded here. Online the API refuses to start until `PAYMENT_GATEWAY=zarinpal` and a merchant code are set ([`launch.md`](launch.md)).
