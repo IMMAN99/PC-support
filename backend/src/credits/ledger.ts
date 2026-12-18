@@ -10,7 +10,7 @@ const YEAR_MS = 365 * 86_400_000;
 const OPEN_CASHOUT = ["requested", "prepared", "approved"] as const;
 
 /** Serialises every balance change of one customer, so two holds can't both spend the same credits. */
-const lockUser = (tx: Tx, userId: string) => tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`credits:${userId}`}))`;
+export const lockUser = (tx: Tx, userId: string) => tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`credits:${userId}`}))`;
 
 async function remaining(db: Tx | typeof prisma, where: Prisma.CreditLotWhereInput) {
   const lots = await db.creditLot.findMany({ where, orderBy: [{ expiresAt: "asc" }, { createdAt: "asc" }] });

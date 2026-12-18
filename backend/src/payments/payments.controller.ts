@@ -1,10 +1,11 @@
-import { BadRequestException, Body, Controller, Get, HttpCode, HttpException, NotFoundException, Param, Post, Query, Res, ServiceUnavailableException, UseGuards } from "@nestjs/common";
+import { BadRequestException, Body, ConflictException, Controller, Get, HttpCode, HttpException, NotFoundException, Param, Post, Query, Res, ServiceUnavailableException, UseGuards } from "@nestjs/common";
 import { AllowAnonymous, Session, type UserSession } from "@thallesp/nestjs-better-auth";
 import type { Response } from "express";
 import { config } from "../config.js";
 import { prisma } from "../prisma.js";
 import { balanceOf } from "../credits/ledger.js";
-import { priceFor } from "../credits/pricing.js";
+import { planPrice, PLANS, priceFor, type PlanKey } from "../credits/pricing.js";
+import { upgradeQueued } from "../plans/plans.js";
 import { shebaLast4 } from "../credits/sheba.js";
 import { CustomerGuard } from "../customers/customer.guard.js";
 import { gateway, type FakeGateway } from "./gateway.js";
@@ -18,16 +19,25 @@ const DAY_MS = 86_400_000;
 export class CustomerPaymentsController {
   @Post("payments")
   @HttpCode(201)
-  async start(@Session() s: UserSession, @Body() b: { credits?: unknown }) {
-    if (typeof b?.credits !== "number") throw new BadRequestException("CREDITS_OUT_OF_RANGE");
-    const { amountToman, offPercent } = priceFor(b.credits);
+  async start(@Session() s: UserSession, @Body() b: { credits?: unknown; plan?: unknown }) {
     const userId = s.user.id;
+    const isPlan = b?.plan !== undefined;
+    if (isPlan === (b?.credits !== undefined)) throw new BadRequestException("CREDITS_OUT_OF_RANGE"); // exactly one of the two
+    if (isPlan && !(typeof b.plan === "string" && Object.hasOwn(PLANS, b.plan))) throw new BadRequestException("UNKNOWN_PLAN");
+    if (!isPlan && typeof b.credits !== "number") throw new BadRequestException("CREDITS_OUT_OF_RANGE");
+    const plan = isPlan ? b.plan as PlanKey : null;
+    const credits = plan ? PLANS[plan].credits : b.credits as number;
+    const { amountToman, offPercent } = plan ? { amountToman: planPrice(plan), offPercent: PLANS[plan].off } : priceFor(credits);
+    if (plan) {
+      if (await prisma.payment.count({ where: { userId, status: "pending", plan: { not: null } } })) throw new ConflictException("PLAN_PAYMENT_PENDING");
+      if (plan === "office" && await upgradeQueued(userId)) throw new ConflictException("PLAN_QUEUED");
+    }
     if (await prisma.payment.count({ where: { userId, status: "pending" } }) >= config.paymentsPendingPerCustomer) throw new HttpException("TOO_MANY_PENDING", 429);
     if (await prisma.payment.count({ where: { userId, createdAt: { gte: new Date(Date.now() - DAY_MS) } } }) >= config.paymentsPerCustomerPerDay) throw new HttpException("TOO_MANY_PAYMENTS", 429);
-    const p = await prisma.payment.create({ data: { userId, credits: b.credits, amountToman, offPercent, gateway: config.paymentGateway } });
+    const p = await prisma.payment.create({ data: { userId, credits, amountToman, offPercent, plan, gateway: config.paymentGateway } });
     const phone = (await prisma.user.findUnique({ where: { id: userId }, select: { phoneNumber: true } }))?.phoneNumber ?? undefined;
     try {
-      const { authority, redirectUrl } = await gateway().request({ amountToman, description: `خرید ${b.credits} اعتبار پشتیبان پی‌سی`,
+      const { authority, redirectUrl } = await gateway().request({ amountToman, description: plan ? `خرید طرح ${plan === "home" ? "خانگی" : "اداری"} پشتیبان پی‌سی` : `خرید ${credits} اعتبار پشتیبان پی‌سی`,
         callbackUrl: `${config.baseUrl}/api/payments/callback`, mobile: phone });
       await prisma.payment.update({ where: { id: p.id }, data: { authority, status: "pending" } });
       return { paymentId: p.id, redirectUrl };

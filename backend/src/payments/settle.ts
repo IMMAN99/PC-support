@@ -1,5 +1,6 @@
 import { prisma } from "../prisma.js";
 import { addLot } from "../credits/ledger.js";
+import { startPlanMonth } from "../plans/plans.js";
 import { gateway } from "./gateway.js";
 
 const PENDING_MS = 30 * 60_000;
@@ -28,7 +29,10 @@ export async function settlePayment(paymentId: string, onNotPaid: "failed" | "ex
   return prisma.$transaction(async (tx) => {
     const won = await tx.payment.updateMany({ where: { id: p.id, status: { in: ["pending", "failed"] } },
       data: { status: "paid", refId: v.refId, cardPanMasked: v.cardPanMasked ?? null, verifiedAt: new Date() } });
-    if (won.count === 1 && p.userId) {
+    if (won.count === 1 && p.userId && p.plan) {
+      const m = await startPlanMonth(tx, { userId: p.userId, plan: p.plan, paymentId: p.id, amountToman: p.amountToman });
+      await tx.auditLog.create({ data: { action: "plan.month_started", actorId: p.userId, target: m.id, details: { plan: m.plan, startsAt: m.startsAt.toISOString(), paymentId: p.id } } });
+    } else if (won.count === 1 && p.userId) {
       await addLot(tx, { userId: p.userId, source: "purchase", credits: p.credits, tomanPerCredit: Math.floor(p.amountToman / p.credits),
         paymentId: p.id, reason: "purchase" });
     }
