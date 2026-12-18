@@ -6,7 +6,7 @@ import { ErrorNote, LongText, StatusBadge, useAction, useConfirm } from "../comp
 import { JobMoney, type CustomerMoney } from "../components/JobMoney";
 
 interface Detail {
-  code: string; type: string; status: string; category: string; description: string; os: string | null; tool: string | null;
+  code: string; type: string; status: string; priority?: boolean; category: string; description: string; os: string | null; tool: string | null;
   contactMethod: string | null; preferredDate: string | null; preferredSlot: string | null; visitChoice: string | null; address: string | null;
   publicNote: string | null; appointment: { kind: string; at: string } | null; createdAt: string; erased?: boolean;
   events: { toStatus: string; createdAt: string; byCustomer: boolean; note: string | null }[];
@@ -48,6 +48,7 @@ export function CustomerRequest() {
       <div className="title-row">
         <h1><span className="mono">{d.code}</span> · {REQUEST_TYPE[d.type]}</h1>
         <StatusBadge domain="customer" status={d.status} />
+        {d.priority && <span className="badge warn">اولویت</span>}
       </div>
       {d.status in STEP_OF && <ol className="stepper" aria-label="مراحل درخواست">{STEPS.map((t, i) => {
         const at = STEP_OF[d.status];

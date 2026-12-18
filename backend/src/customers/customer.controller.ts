@@ -147,7 +147,7 @@ export class CustomerController {
     const events = await prisma.requestEvent.findMany({ where: { requestId: r.id }, orderBy: { createdAt: "asc" } });
     const settings = await readSettings();
     return {
-      code: r.code, type: r.type, status: r.status, category: r.category, description: r.description, os: r.os, tool: r.tool,
+      code: r.code, type: r.type, status: r.status, priority: r.priority, category: r.category, description: r.description, os: r.os, tool: r.tool,
       contactMethod: r.contactMethod, preferredDate: r.preferredDate, preferredSlot: r.preferredSlot, visitChoice: r.visitChoice, address: r.address,
       publicNote: r.publicNote, appointment: r.status === "appointment_scheduled" ? { kind: r.appointmentKind, at: r.appointmentAt } : null,
       createdAt: r.createdAt, erased: r.personalDataErasedAt !== null,

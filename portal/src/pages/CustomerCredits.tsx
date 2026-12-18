@@ -2,11 +2,12 @@ import { useCallback, useEffect, useState } from "react";
 import { useSearchParams } from "react-router";
 import { api, faDate, faDigits, latinDigits } from "../api";
 import { ErrorNote, Icon, useAction } from "../components/ui";
+import { PlanCard } from "../components/PlanCard";
 
 interface Credits {
   available: number; cashable: number; held: number; heldForJobs?: number;
-  history: { at: string; change: number; reason: string; note: string | null }[];
-  payments: { id: string; credits: number; amountToman: number; status: string; createdAt: string }[];
+  history: { at: string; change: number; reason: string; note: string | null; source?: string | null }[];
+  payments: { id: string; credits: number; amountToman: number; status: string; createdAt: string; plan?: "home" | "office" | null }[];
   cashouts: { id: string; credits: number; amountToman: number; status: string; createdAt: string; shebaLast4: string }[];
 }
 // shortcut: copy of the site's PRICING for showing prices; the server prices the order itself (backend/src/credits/pricing.ts)
@@ -50,7 +51,7 @@ export function CustomerCredits() {
       <h1>اعتبار من</h1>
       <ErrorNote error={error} />
       {back && <p className={`note ${back.status === "paid" ? "ok" : back.status === "pending" ? "" : "bad"}`} role="status">
-        {back.status === "paid" ? `پرداخت انجام شد و ${n(back.credits)} اعتبار به حسابت اضافه شد.`
+        {back.status === "paid" ? (back.plan ? `پرداخت انجام شد و طرح ${back.plan === "home" ? "خانگی" : "اداری"} فعال شد؛ ${n(back.credits)} اعتبار طرح به حسابت اضافه شد.` : `پرداخت انجام شد و ${n(back.credits)} اعتبار به حسابت اضافه شد.`)
           : back.status === "pending" ? "در حال بررسی پرداخت… چند دقیقهٔ دیگر دوباره سر بزن." : "پرداخت تأیید نشد. اگر پولی از حسابت کم شده، دوباره بررسی می‌شود و اعتبارش اضافه می‌شود؛ اگر تا فردا اضافه نشد، با پشتیبانی تماس بگیر."}
       </p>}
       {c && <>
@@ -60,6 +61,8 @@ export function CustomerCredits() {
           {c.held > 0 && <div className="card tile"><strong className="tile-n">{n(c.held)}</strong><span>در انتظار برداشت</span></div>}
           {(c.heldForJobs ?? 0) > 0 && <div className="card tile"><strong className="tile-n">{n(c.heldForJobs ?? 0)}</strong><span>نگه‌داشته برای کارها</span></div>}
         </div>
+
+        <PlanCard preselect={params.get("plan")} />
 
         <section className="card">
           <h2><Icon name="inbox" />خرید اعتبار</h2>
@@ -93,7 +96,7 @@ export function CustomerCredits() {
         <section className="card">
           <h2>سابقه</h2>
           {c.history.length ? <ul className="plain ov-feed">{c.history.map((h, i) => <li key={i}>
-            <span>{REASON[h.reason] ?? h.reason}{h.note ? ` · ${h.note}` : ""}</span>
+            <span>{h.source === "plan" && h.reason === "purchase" ? "اعتبار طرح ماهانه" : REASON[h.reason] ?? h.reason}{h.note ? ` · ${h.note}` : ""}</span>
             <span className="nw">{h.change > 0 ? "+" : "−"}{n(Math.abs(h.change))} · <span className="muted small">{faDate(h.at)}</span></span>
           </li>)}</ul> : <p className="muted">هنوز اعتباری نداری.</p>}
         </section>

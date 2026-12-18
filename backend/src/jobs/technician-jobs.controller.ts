@@ -1,3 +1,4 @@
+import { activeMonth } from "../plans/plans.js";
 import { Body, Controller, HttpCode, Param, ParseUUIDPipe, Post } from "@nestjs/common";
 import { Session, type UserSession } from "@thallesp/nestjs-better-auth";
 import { Prisma } from "../generated/prisma/client.js";
@@ -30,9 +31,11 @@ export class TechnicianJobsController {
     const phone = r.customer?.phoneNumber ?? r.customerPhone;
     if (!phone) throw conflict("FREE_CHECK_USED");
     try {
-      const fc = await prisma.freeCheck.create({ data: { requestId: id, technicianId: s.user.id, phone, deviceId } });
-      await writeAudit({ action: "job.free_check", actorId: s.user.id, target: id, details: { deviceId } });
-      return { startedAt: fc.startedAt, minutes: (await readSettings())["jobs.free_check_minutes"] };
+      const m = r.customerId ? await activeMonth(prisma, r.customerId) : null;
+      const byPlan = !!m?.devices.includes(deviceId); // a registered computer of this customer's plan: no once-per-phone/device limit
+      const fc = await prisma.freeCheck.create({ data: { requestId: id, technicianId: s.user.id, phone, deviceId, byPlan } });
+      await writeAudit({ action: "job.free_check", actorId: s.user.id, target: id, details: { deviceId, byPlan } });
+      return { startedAt: fc.startedAt, minutes: (await readSettings())["jobs.free_check_minutes"], byPlan };
     } catch (e) {
       if (isUnique(e)) throw conflict("FREE_CHECK_USED");
       throw e;
@@ -60,7 +63,7 @@ export class TechnicianJobsController {
     const q = await prisma.$transaction(async (tx) => {
       if (await tx.quote.count({ where: { requestId: id, kind: "job", status: { in: ["accepted", "done"] } } })) throw conflict("QUOTE_ACCEPTED");
       await tx.quote.updateMany({ where: { requestId: id, kind: "job", status: "sent" }, data: { status: "cancelled" } });
-      const offPercent = await welcomeOff(tx, phone, deviceId);
+      const offPercent = await welcomeOff(tx, phone, deviceId, r.customerId);
       const created = await tx.quote.create({ data: { requestId: id, kind: "job", technicianId: s.user.id, customerId: r.customerId, phone, deviceId,
         priceItemId, reason, listCredits, offPercent, credits: Math.ceil(listCredits * (100 - offPercent) / 100), status: "sent" } });
       if (r.type === "onsite") await chargeVisit(tx, id, "visit"); // sending an on-site price means the technician came

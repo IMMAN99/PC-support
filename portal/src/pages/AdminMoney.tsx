@@ -20,14 +20,14 @@ function useList<T>(url: string) {
 
 export function AdminPayments() {
   const [status, setStatus] = useState("");
-  const { rows, error } = useList<{ id: string; credits: number; amountToman: number; status: string; createdAt: string; refId: string | null; customerName: string | null; customerPhone: string | null }>(`/api/admin/payments${status ? `?status=${status}` : ""}`);
+  const { rows, error } = useList<{ id: string; credits: number; amountToman: number; status: string; createdAt: string; refId: string | null; customerName: string | null; customerPhone: string | null; plan?: string | null }>(`/api/admin/payments${status ? `?status=${status}` : ""}`);
   return <main className="wide">
     <h1>پرداخت‌ها</h1>
     <label className="field"><span>وضعیت</span><select value={status} onChange={(e) => setStatus(e.target.value)}>
       <option value="">همه</option>{Object.entries(PAY_STATUS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
     <ErrorNote error={error} />
     {rows && (rows.length ? <ul className="plain">{rows.map((p) => <li key={p.id} className="card onsite-row">
-      <p><strong>{n(p.credits)} اعتبار</strong> · {n(p.amountToman)} تومان · {PAY_STATUS[p.status] ?? p.status}</p>
+      <p><strong>{p.plan ? `طرح ${PLAN_NAME[p.plan] ?? p.plan} · ` : ""}{n(p.credits)} اعتبار</strong> · {n(p.amountToman)} تومان · {PAY_STATUS[p.status] ?? p.status}</p>
       <p className="muted small"><span className="user-text">{p.customerName ? faDigits(p.customerName) : "—"}</span> · {p.customerPhone ? faDigits(p.customerPhone) : "—"} · {faDate(p.createdAt)}{p.refId && <> · کد پیگیری <span className="mono">{p.refId}</span></>}</p>
     </li>)}</ul> : <p className="muted">پرداختی نیست.</p>)}
   </main>;
@@ -271,5 +271,24 @@ export function AdminDebts() {
         <button type="button" className="btn btn-primary" disabled={act.busy || !(num(pay.amount) >= 1000) || pay.bankRef.trim().length < 4} onClick={send}>ثبت</button>
       </div>}
     </li>)}</ul> : <p className="muted">بدهی ثبت نشده.</p>)}
+  </main>;
+}
+
+const PLAN_NAME: Record<string, string> = { home: "خانگی", office: "اداری" };
+/** «اشتراک‌ها»: who is subscribed and until when (plans design §11). Read-only. */
+export function AdminSubscriptions() {
+  const [state, setState] = useState("active");
+  const { rows, error } = useList<{ userId: string; name: string | null; phone: string | null; plan: string; endsAt: string; paidAheadMonths: number;
+    priorityUsed: number; priorityLimit: number; deviceCount: number }>(`/api/admin/subscriptions?state=${state}`);
+  return <main className="wide">
+    <h1>اشتراک‌ها</h1>
+    <label className="field"><span>وضعیت</span><select value={state} onChange={(e) => setState(e.target.value)}>
+      <option value="active">فعال</option><option value="ending">رو به پایان</option><option value="ended">تمام‌شده</option>
+    </select></label>
+    <ErrorNote error={error} />
+    {rows && (rows.length ? <ul className="plain">{rows.map((r) => <li key={r.userId} className="card onsite-row">
+      <p><strong className="user-text">{r.name ?? "—"}</strong> · <span dir="ltr">{faDigits(r.phone ?? "")}</span> · طرح {PLAN_NAME[r.plan] ?? r.plan}</p>
+      <p className="muted small">تا {faDate(r.endsAt)}{r.paidAheadMonths ? ` · ${n(r.paidAheadMonths)} ماه پیش‌پرداخت` : ""} · اولویت {n(r.priorityUsed)} از {n(r.priorityLimit)} · {n(r.deviceCount)} رایانه</p>
+    </li>)}</ul> : <p className="muted">اشتراکی نیست.</p>)}
   </main>;
 }

@@ -63,6 +63,11 @@ describe("policy rules", () => {
     assert.equal(decide(RULES, ctx(["support"], "cashouts.view")).allowed, false);
   });
 
+  it("subscriptions list: billing, finance and support read it; dispatcher can't", () => {
+    for (const r of ["billing", "finance_manager", "support"] as StaffRole[]) assert.equal(decide(RULES, ctx([r], "subscriptions.view" as Action)).allowed, true, r);
+    assert.equal(decide(RULES, ctx(["dispatcher"], "subscriptions.view" as Action)).allowed, false);
+  });
+
   it("finance can't decide a dispute on a job they did", () => {
     const me = { ...person(["finance_manager"]), id: "t1" };
     const own = decide(RULES, ctx(["finance_manager"], "disputes.decide", { person: me, record: { technicianId: "t1" } }));

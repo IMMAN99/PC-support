@@ -10,7 +10,7 @@ const YEAR_MS = 365 * 86_400_000;
 const OPEN_CASHOUT = ["requested", "prepared", "approved"] as const;
 
 /** Serialises every balance change of one customer, so two holds can't both spend the same credits. */
-const lockUser = (tx: Tx, userId: string) => tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`credits:${userId}`}))`;
+export const lockUser = (tx: Tx, userId: string) => tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`credits:${userId}`}))`;
 
 async function remaining(db: Tx | typeof prisma, where: Prisma.CreditLotWhereInput) {
   const lots = await db.creditLot.findMany({ where, orderBy: [{ expiresAt: "asc" }, { createdAt: "asc" }] });
@@ -38,9 +38,9 @@ export async function balanceOf(userId: string, db: Tx | typeof prisma = prisma)
 }
 
 export async function addLot(tx: Tx, l: { userId: string; source: LotSource; credits: number; tomanPerCredit: number; paymentId?: string;
-  adjustmentId?: string; actorId?: string; reason: LedgerReason }): Promise<CreditLot> {
+  adjustmentId?: string; actorId?: string; reason: LedgerReason; expiresAt?: Date }): Promise<CreditLot> {
   const lot = await tx.creditLot.create({ data: { userId: l.userId, source: l.source, credits: l.credits, tomanPerCredit: l.tomanPerCredit,
-    expiresAt: new Date(Date.now() + YEAR_MS), paymentId: l.paymentId, adjustmentId: l.adjustmentId } });
+    expiresAt: l.expiresAt ?? new Date(Date.now() + YEAR_MS), paymentId: l.paymentId, adjustmentId: l.adjustmentId } });
   await tx.ledgerEntry.create({ data: { userId: l.userId, lotId: lot.id, change: l.credits, reason: l.reason, actorId: l.actorId } });
   return lot;
 }
@@ -138,7 +138,7 @@ export async function refundQuote(tx: Tx, quoteId: string, actorId: string): Pro
   const holds = await tx.ledgerEntry.findMany({ where: { quoteId, reason: "job_hold" }, include: { lot: true } });
   for (const h of holds) {
     if (!h.userId) continue; // the customer is gone; nobody to refund
-    const paid = h.lot.source === "purchase" || h.lot.source === "refund";
+    const paid = h.lot.source === "purchase" || h.lot.source === "refund" || h.lot.source === "plan"; // money was paid for these
     await addLot(tx, { userId: h.userId, source: paid ? "refund" : "goodwill", credits: -h.change, tomanPerCredit: paid ? h.lot.tomanPerCredit : 0, actorId, reason: "adjustment" });
   }
 }

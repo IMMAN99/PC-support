@@ -7,6 +7,7 @@ import { setupApp } from "./setup-app.js";
 import { trigramLocaleProblem } from "./search/locale.js";
 import { expireDue } from "./credits/ledger.js";
 import { sweepJobs } from "./jobs/sweep.js";
+import { sendPlanReminders } from "./plans/reminders.js";
 import { sweepPending } from "./payments/settle.js";
 import { eraseAbandonedApplications, eraseInactiveCustomers, eraseOldAuditDetails, eraseOldAuditIps, eraseStaleApplicants, eraseOldRequests, pruneExpiredAuth, runRetention, sweepOrphanFiles } from "./retention/retention.js";
 
@@ -37,7 +38,7 @@ async function bootstrap() {
   console.log(`API on http://127.0.0.1:${config.port}`);
   // A-18 retention: once at start, then daily while the API runs (also: npm run retention:run).
   // money first: expired credit and stale payments are settled before retention decides who still holds money
-  const retention = () => expireDue(new Date()).then(() => sweepPending(new Date())).then(() => Promise.all([runRetention(), eraseOldRequests(), eraseInactiveCustomers(), eraseOldAuditIps(), eraseAbandonedApplications(), pruneExpiredAuth(), sweepOrphanFiles(), eraseOldAuditDetails(), eraseStaleApplicants()])).catch((e) => console.error("Retention failed:", e));
+  const retention = () => expireDue(new Date()).then(() => sweepPending(new Date())).then(() => sendPlanReminders(new Date())).then(() => Promise.all([runRetention(), eraseOldRequests(), eraseInactiveCustomers(), eraseOldAuditIps(), eraseAbandonedApplications(), pruneExpiredAuth(), sweepOrphanFiles(), eraseOldAuditDetails(), eraseStaleApplicants()])).catch((e) => console.error("Retention failed:", e));
   void retention();
   setInterval(retention, 86_400_000).unref();
   // Job money (design §9): hourly, so a 48-hour confirm wait never becomes 72.

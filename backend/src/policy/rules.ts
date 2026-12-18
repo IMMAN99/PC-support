@@ -15,7 +15,7 @@ export const ACTIONS = [
   "stats.view", "onsite.view", "onsite.assign", "onsite.schedule",
   "payments.view", "balances.view", "adjustments.prepare", "adjustments.approve",
   "cashouts.view", "cashouts.prepare", "cashouts.approve", "cashouts.mark_paid",
-  "prices.edit", "disputes.view", "disputes.decide", "jobs.view", "debts.view", "debts.record",
+  "prices.edit", "disputes.view", "disputes.decide", "jobs.view", "debts.view", "debts.record", "subscriptions.view",
 ] as const;
 export type Action = (typeof ACTIONS)[number];
 
@@ -56,10 +56,10 @@ export const RULES: readonly Rule[] = [
   allow("city-lead", "city_lead", ["onsite.view", "onsite.assign", "onsite.schedule"], "runs the city's in-person visits"),
   // money (claude/Poshtiban_PC_Credits_Payments_Design.md §12): billing prepares and records, finance approves
   allow("billing", "billing", ["payments.view", "balances.view", "adjustments.prepare", "cashouts.view", "cashouts.prepare", "cashouts.mark_paid",
-    "disputes.view", "jobs.view", "debts.view"], "prepares money movements"),
+    "disputes.view", "jobs.view", "debts.view", "subscriptions.view"], "prepares money movements"),
   allow("finance-manager", "finance_manager", ["payments.view", "balances.view", "adjustments.approve", "cashouts.view", "cashouts.approve",
-    "prices.edit", "disputes.view", "disputes.decide", "jobs.view", "debts.view", "debts.record"], "approves money movements"),
-  allow("support-balances", "support", ["balances.view", "disputes.view"], "answers customers about their credit"),
+    "prices.edit", "disputes.view", "disputes.decide", "jobs.view", "debts.view", "debts.record", "subscriptions.view"], "approves money movements"),
+  allow("support-balances", "support", ["balances.view", "disputes.view", "subscriptions.view"], "answers customers about their credit"),
 
   { name: "money-prepare-approve", effect: "deny", actions: ["adjustments.approve", "cashouts.approve", "cashouts.mark_paid"],
     reason: "the person who prepared or approved this can't take its next step",

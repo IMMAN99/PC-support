@@ -130,6 +130,7 @@ async function holdsMoney(tx: Prisma.TransactionClient, userId: string): Promise
 /** Money rows outlive the account (userId → NULL); the bank account and holder name go with it. */
 export async function blankCashoutDetails(tx: Prisma.TransactionClient, userId: string) {
   await tx.cashout.updateMany({ where: { userId }, data: { sheba: "", holderName: "" } });
+  await tx.subscription.updateMany({ where: { userId }, data: { devices: [] } }); // plan months keep their money facts, not the computer IDs
 }
 
 export async function eraseInactiveCustomers(now = new Date(), afterLookup?: () => Promise<void>): Promise<number> {
