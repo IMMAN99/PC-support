@@ -20,14 +20,14 @@ function useList<T>(url: string) {
 
 export function AdminPayments() {
   const [status, setStatus] = useState("");
-  const { rows, error } = useList<{ id: string; credits: number; amountToman: number; status: string; createdAt: string; refId: string | null; customerName: string | null; customerPhone: string | null }>(`/api/admin/payments${status ? `?status=${status}` : ""}`);
+  const { rows, error } = useList<{ id: string; credits: number; amountToman: number; status: string; createdAt: string; refId: string | null; customerName: string | null; customerPhone: string | null; plan?: string | null }>(`/api/admin/payments${status ? `?status=${status}` : ""}`);
   return <main className="wide">
     <h1>پرداخت‌ها</h1>
     <label className="field"><span>وضعیت</span><select value={status} onChange={(e) => setStatus(e.target.value)}>
       <option value="">همه</option>{Object.entries(PAY_STATUS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
     <ErrorNote error={error} />
     {rows && (rows.length ? <ul className="plain">{rows.map((p) => <li key={p.id} className="card onsite-row">
-      <p><strong>{n(p.credits)} اعتبار</strong> · {n(p.amountToman)} تومان · {PAY_STATUS[p.status] ?? p.status}</p>
+      <p><strong>{p.plan ? `طرح ${PLAN_NAME[p.plan] ?? p.plan} · ` : ""}{n(p.credits)} اعتبار</strong> · {n(p.amountToman)} تومان · {PAY_STATUS[p.status] ?? p.status}</p>
       <p className="muted small"><span className="user-text">{p.customerName ? faDigits(p.customerName) : "—"}</span> · {p.customerPhone ? faDigits(p.customerPhone) : "—"} · {faDate(p.createdAt)}{p.refId && <> · کد پیگیری <span className="mono">{p.refId}</span></>}</p>
     </li>)}</ul> : <p className="muted">پرداختی نیست.</p>)}
   </main>;

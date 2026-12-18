@@ -7,7 +7,7 @@ import { PlanCard } from "../components/PlanCard";
 interface Credits {
   available: number; cashable: number; held: number; heldForJobs?: number;
   history: { at: string; change: number; reason: string; note: string | null; source?: string | null }[];
-  payments: { id: string; credits: number; amountToman: number; status: string; createdAt: string }[];
+  payments: { id: string; credits: number; amountToman: number; status: string; createdAt: string; plan?: "home" | "office" | null }[];
   cashouts: { id: string; credits: number; amountToman: number; status: string; createdAt: string; shebaLast4: string }[];
 }
 // shortcut: copy of the site's PRICING for showing prices; the server prices the order itself (backend/src/credits/pricing.ts)
@@ -51,7 +51,7 @@ export function CustomerCredits() {
       <h1>اعتبار من</h1>
       <ErrorNote error={error} />
       {back && <p className={`note ${back.status === "paid" ? "ok" : back.status === "pending" ? "" : "bad"}`} role="status">
-        {back.status === "paid" ? `پرداخت انجام شد و ${n(back.credits)} اعتبار به حسابت اضافه شد.`
+        {back.status === "paid" ? (back.plan ? `پرداخت انجام شد و طرح ${back.plan === "home" ? "خانگی" : "اداری"} فعال شد؛ ${n(back.credits)} اعتبار طرح به حسابت اضافه شد.` : `پرداخت انجام شد و ${n(back.credits)} اعتبار به حسابت اضافه شد.`)
           : back.status === "pending" ? "در حال بررسی پرداخت… چند دقیقهٔ دیگر دوباره سر بزن." : "پرداخت تأیید نشد. اگر پولی از حسابت کم شده، دوباره بررسی می‌شود و اعتبارش اضافه می‌شود؛ اگر تا فردا اضافه نشد، با پشتیبانی تماس بگیر."}
       </p>}
       {c && <>

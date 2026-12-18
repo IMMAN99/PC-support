@@ -5,6 +5,7 @@ import type { INestApplication } from "@nestjs/common";
 import { randomUUID } from "node:crypto";
 import { createRequest, customerAgent, makeApp, ORIGIN, prisma } from "./helpers.js";
 import { startPlanMonth } from "../src/plans/plans.js";
+import { lockUser } from "../src/credits/ledger.js";
 import { jobCast, type Customer } from "./job-helpers.js";
 
 const subscribe = (userId: string) => prisma.$transaction((tx) => startPlanMonth(tx, { userId, plan: "home", paymentId: randomUUID(), amountToman: 1_995_000 }));
@@ -34,6 +35,17 @@ describe("priority requests", () => {
     await prisma.subscription.update({ where: { id: m.id }, data: { priorityUsed: 3 } });
     const rs = await Promise.all([createRequest(app, { clientKey: randomUUID() }, c), createRequest(app, { clientKey: randomUUID() }, c)]);
     assert.equal(rs.filter((r) => r.priority).length, 1);
+  });
+  it("a visit booking while an upgrade is settling does not deadlock", async () => {
+    const c = await customerAgent(app);
+    const m = await subscribe(c.userId);
+    const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+    // settle side: takes the customer lock first, then touches the Home row (as an upgrade does)
+    const settle = prisma.$transaction(async (tx) => { await lockUser(tx, c.userId); await sleep(600); await tx.subscription.update({ where: { id: m.id }, data: { reminderSentAt: new Date() } }); }, { timeout: 15_000 });
+    await sleep(150);
+    const visit = createRequest(app, { type: "onsite", name: "مشتری حضوری", category: "نصب ویندوز", description: "نصب ویندوز", visitChoice: "visit", address: "تهران، خیابان آزمایشی ۱" }, c);
+    const [a, b] = await Promise.allSettled([settle, visit]);
+    assert.deepEqual([a.status, b.status], ["fulfilled", "fulfilled"], String((a as PromiseRejectedResult).reason ?? (b as PromiseRejectedResult).reason ?? ""));
   });
   it("a non-subscriber's request has priority false", async () => {
     const r = await createRequest(app);

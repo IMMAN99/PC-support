@@ -39,8 +39,10 @@ import { Account } from "./pages/Account";
 /** UI-only routing. The server decides every permission; these redirects only avoid showing dead ends. */
 function Require({ role, children, totp = true }: { role: "admin" | "technician" | "customer"; children: ReactNode; totp?: boolean }) {
   const { me, loading } = useSession();
+  const at = useLocation();
   if (loading) return <main><p className="muted">در حال بارگذاری…</p></main>;
-  if (!me) return <Navigate to={role === "customer" ? "/customer/signin" : "/signin"} replace />;
+  // a customer comes back here after signing in (e.g. the site's plan button → /customer/credits?plan=home)
+  if (!me) return <Navigate to={role === "customer" ? `/customer/signin?next=${encodeURIComponent(at.pathname + at.search)}` : "/signin"} replace />;
   if (me.role !== role) return <Navigate to={homeFor(me)} replace />;
   if (role === "admin" && totp && !me.twoFactorEnabled) return <Navigate to="/admin/totp" replace />;
   return <>{children}</>;

@@ -1,5 +1,6 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { MemoryRouter } from "react-router";
+import { MemoryRouter, useLocation } from "react-router";
+function Where() { const l = useLocation(); return <span data-testid="where">{l.pathname + l.search}</span>; }
 import { App } from "../App";
 import { SessionProvider, type Me } from "../session";
 
@@ -51,6 +52,17 @@ describe("plans for staff", () => {
     fireEvent.change(screen.getByLabelText("وضعیت"), { target: { value: "ending" } });
     await waitFor(() => expect(calls).toContain("/api/admin/subscriptions?state=ending"));
   });
+  it("admin payments name a plan payment", async () => {
+    me = ADMIN; perms = { roles: ["finance_manager"], actions: ["payments.view"] };
+    routes["/api/admin/payments"] = () => [200, [{ id: "p1", credits: 900, amountToman: 5_670_000, status: "paid", createdAt: "2026-12-18T08:00:00Z", refId: "1", customerName: "سارا", customerPhone: "0912***4567", plan: "office" }]];
+    show("/admin/payments");
+    expect(await screen.findByText(/طرح اداری/)).toBeTruthy();
+  });
+  it("a signed-out visitor sent to sign-in keeps the address to come back to", async () => {
+    globalThis.fetch = vi.fn(async (url: string) => new Response(String(url) === "/api/me" ? "null" : "[]", { status: String(url) === "/api/me" ? 401 : 200 })) as unknown as typeof fetch;
+    render(<SessionProvider><MemoryRouter initialEntries={["/customer/credits?plan=home"]}><App /><Where /></MemoryRouter></SessionProvider>);
+    await waitFor(() => expect(screen.getByTestId("where").textContent).toBe("/customer/signin?next=%2Fcustomer%2Fcredits%3Fplan%3Dhome"));
+  });
   it("the menu shows «اشتراک‌ها» to support, not to a dispatcher", async () => {
     me = ADMIN; perms = { roles: ["support"], actions: ["subscriptions.view", "requests.view_all"] };
     const a = show("/admin");
@@ -62,5 +74,15 @@ describe("plans for staff", () => {
     fireEvent.click(await screen.findByRole("button", { name: "منو" }));
     await screen.findAllByRole("link");
     expect(screen.queryByRole("link", { name: "اشتراک‌ها" })).toBeNull();
+  });
+});
+
+describe("afterSignIn", () => {
+  const c = { id: "c1", email: "x@customer.invalid", name: "س", role: "customer", isSenior: false, twoFactorEnabled: false } as Me;
+  it("goes back to a customer page, never elsewhere", async () => {
+    const { afterSignIn } = await import("../pages/CustomerSignIn");
+    expect(afterSignIn(c, "/customer/credits?plan=home")).toBe("/customer/credits?plan=home");
+    for (const bad of ["//evil.example/x", "/admin", "https://evil.example", "/customer//x", "/customer/\\evil"]) expect(afterSignIn(c, bad)).toBe("/customer");
+    expect(afterSignIn(c, null)).toBe("/customer");
   });
 });

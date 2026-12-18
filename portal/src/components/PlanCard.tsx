@@ -26,7 +26,8 @@ export function PlanCard({ preselect }: { preselect?: string | null }) {
   const ref = useRef<HTMLElement>(null);
   const load = useCallback(() => {
     api<Plan>("/api/customer/plan").then((r) => { setP(r); setChosen(r?.active?.devices ?? []); }).catch(setError);
-    api<{ devices?: Device[] }>("/api/customer/me").then((m) => setDevices((m?.devices ?? []).filter((d) => d.remoteId))).catch(() => undefined);
+    // only IDs the server accepts (normDevice: 4–40 of a-z, 0-9, -), so a listed computer can always be saved
+    api<{ devices?: Device[] }>("/api/customer/me").then((m) => setDevices((m?.devices ?? []).filter((d) => d.remoteId && /^[a-z0-9-]{4,40}$/.test(norm(d.remoteId))))).catch(() => undefined);
   }, []);
   useEffect(load, [load]);
   useEffect(() => { if (p?.plans && preselect) ref.current?.scrollIntoView?.({ block: "start" }); }, [p, preselect]);
@@ -54,7 +55,7 @@ export function PlanCard({ preselect }: { preselect?: string | null }) {
         <p className="muted small">اعتبار باقی‌ماندهٔ هر ماه فقط یک ماه دیگر می‌ماند.</p>
         <div className="row-actions">
           <button type="button" className="btn btn-primary" disabled={buy.busy} onClick={() => pay(a.plan)}>تمدید</button>
-          {a.plan === "home" && <button type="button" className="btn-ghost" disabled={buy.busy} onClick={() => pay("office")}>ارتقا به اداری</button>}
+          {a.plan === "home" && !p.paidAhead.length && <button type="button" className="btn-ghost" disabled={buy.busy} onClick={() => pay("office")}>ارتقا به اداری</button>}
         </div>
         <h3>رایانه‌های طرح</h3>
         <p className="muted small">تا {n(limit)} رایانه از «دستگاه‌های من». {a.devices.length && !a.devicesChangeLeft ? "این ماه دیگر نمی‌توانی آن‌ها را عوض کنی." : "یک بار در ماه می‌توانی آن‌ها را عوض کنی."}</p>

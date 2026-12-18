@@ -1,4 +1,5 @@
 import { activeMonth } from "../plans/plans.js";
+import { lockUser } from "../credits/ledger.js";
 import { readSettings } from "../policy/load.js";
 import { BadRequestException, Body, Controller, ForbiddenException, HttpCode, HttpException, HttpStatus, NotFoundException, Post, Req, UnauthorizedException, UseGuards } from "@nestjs/common";
 import { holdVisitFee } from "../jobs/jobs.js";
@@ -63,6 +64,7 @@ export class PublicRequestsController {
     for (let attempt = 0; ; attempt++) {
       try {
         const r = await prisma.$transaction(async (tx) => {
+          await lockUser(tx, u.id); // customer lock first, same order as settling a plan payment (no deadlock with holdVisitFee)
           // plans design §10 rule 10: a subscriber's request jumps the queue while the month's priority uses last
           const m = await activeMonth(tx, u.id);
           const limit = m ? (await readSettings())["plans.priority_per_month"] as number : 0;

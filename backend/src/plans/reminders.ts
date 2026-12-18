@@ -3,6 +3,8 @@ import { readSettings } from "../policy/load.js";
 import { sendPlanReminder } from "../messaging/messaging.js";
 
 const DAY_MS = 86_400_000;
+/** Jalali date as Iranians read it, on the Tehran calendar day (not UTC). */
+const JALALI = new Intl.DateTimeFormat("fa-IR-u-ca-persian", { timeZone: "Asia/Tehran", year: "numeric", month: "2-digit", day: "2-digit" });
 
 /** Daily: one SMS per plan month, `plans.reminder_days` before it ends, unless the next month is already paid (design §10 rule 11). */
 export async function sendPlanReminders(now: Date): Promise<number> {
@@ -15,7 +17,7 @@ export async function sendPlanReminders(now: Date): Promise<number> {
   for (const m of due) {
     if (await prisma.subscription.count({ where: { userId: m.userId, startsAt: { gte: m.endsAt } } })) continue; // renewed already
     const phone = m.user?.phoneNumber;
-    if (phone && await sendPlanReminder(phone, m.endsAt.toISOString().slice(0, 10)).catch(() => false)) sent++;
+    if (phone && await sendPlanReminder(phone, JALALI.format(m.endsAt)).catch(() => false)) sent++;
     await prisma.subscription.update({ where: { id: m.id }, data: { reminderSentAt: new Date() } });
   }
   return sent;

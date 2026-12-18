@@ -106,6 +106,15 @@ describe("buying a plan", () => {
     await prisma.payment.update({ where: { id: old }, data: { createdAt: new Date(Date.now() - 31 * 60_000) } });
     assert.equal((await buy({ plan: "home" })).status, 201);
   });
+  it("two plan purchases at once (double click): one 409 PLAN_PAYMENT_PENDING", async () => {
+    const rs = await Promise.all([buy({ plan: "home" }), buy({ plan: "home" })]);
+    assert.deepEqual(rs.map((r) => r.status).sort(), [201, 409]);
+  });
+  it("payment lists name the plan", async () => {
+    const id = await buyPlan("office");
+    const mine = (await c.agent.get("/api/customer/credits")).body.payments.find((p: { id: string }) => p.id === id);
+    assert.equal(mine.plan, "office");
+  });
   it("bad body is refused", async () => {
     assert.deepEqual([(await buy({ plan: "gold" })).body.message], ["UNKNOWN_PLAN"]);
     assert.deepEqual([(await buy({ plan: "home", credits: 300 })).body.message], ["CREDITS_OUT_OF_RANGE"]);

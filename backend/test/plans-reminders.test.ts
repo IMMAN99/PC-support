@@ -31,6 +31,15 @@ describe("plan reminders, retention and the subscriptions list", () => {
     await sendPlanReminders(new Date());
     assert.equal(await outbox(c.phone), 1);
   });
+  it("the reminder date is the Jalali day in Tehran", async () => {
+    const c = await customerAgent(app);
+    const m = await subscribe(c.userId);
+    const endsAt = new Date("2026-12-21T21:00:00Z"); // 00:30 on 22 Dec in Tehran = 1 Dey 1405
+    await prisma.subscription.update({ where: { id: m.id }, data: { startsAt: new Date(endsAt.getTime() - 30 * DAY), endsAt } });
+    await sendPlanReminders(new Date(endsAt.getTime() - DAY));
+    const msg = await prisma.devOutbox.findFirstOrThrow({ where: { recipient: c.phone, subject: "Plan renewal reminder" } });
+    assert.equal(msg.body, "۱۴۰۵/۱۰/۰۱");
+  });
   it("no reminder when the next month is paid", async () => {
     const c = await customerAgent(app);
     const m = await subscribe(c.userId);
