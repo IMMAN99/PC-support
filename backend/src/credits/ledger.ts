@@ -138,7 +138,7 @@ export async function refundQuote(tx: Tx, quoteId: string, actorId: string): Pro
   const holds = await tx.ledgerEntry.findMany({ where: { quoteId, reason: "job_hold" }, include: { lot: true } });
   for (const h of holds) {
     if (!h.userId) continue; // the customer is gone; nobody to refund
-    const paid = h.lot.source === "purchase" || h.lot.source === "refund";
+    const paid = h.lot.source === "purchase" || h.lot.source === "refund" || h.lot.source === "plan"; // money was paid for these
     await addLot(tx, { userId: h.userId, source: paid ? "refund" : "goodwill", credits: -h.change, tomanPerCredit: paid ? h.lot.tomanPerCredit : 0, actorId, reason: "adjustment" });
   }
 }
