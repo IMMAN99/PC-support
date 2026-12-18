@@ -11,7 +11,7 @@ import { assertCan } from "../policy/can.decorator.js";
 import { staffMoneyView } from "../jobs/jobs.js";
 
 const SUMMARY = { id: true, code: true, type: true, category: true, os: true, tool: true, description: true, createdAt: true, isSample: true,
-  escalationNote: true } as const;
+  escalationNote: true, priority: true } as const;
 
 /** Customer contact is never part of these summaries; it is shown only to the assignee (GET /api/requests/:id). */
 function toSummary(r: { description: string; escalationNote: string | null } & Record<string, unknown>) {
@@ -25,7 +25,7 @@ export class QueueController {
   async queue(@Session() s: UserSession) {
     const me = await techActor(s.user.id, await canDoTechWork(s.user as never));
     const [waiting, escalated, mine, appointments] = await Promise.all([
-      prisma.serviceRequest.findMany({ where: { status: "new", ...(me.onSite === false ? { type: "remote" as const } : {}) }, orderBy: { createdAt: "asc" }, take: 200, select: SUMMARY }), // C-18: the 200 oldest, so nothing waits behind the cap
+      prisma.serviceRequest.findMany({ where: { status: "new", ...(me.onSite === false ? { type: "remote" as const } : {}) }, orderBy: [{ priority: "desc" }, { createdAt: "asc" }], take: 200, select: SUMMARY }), // C-18: the 200 oldest, so nothing waits behind the cap
       me.isSenior ? prisma.serviceRequest.findMany({ where: { status: "escalated", ...(me.onSite === false ? { type: "remote" as const } : {}) }, orderBy: { updatedAt: "asc" }, take: 200, select: SUMMARY }) : [],
       prisma.serviceRequest.findFirst({ where: { assigneeId: me.id, status: { in: ACTIVE } }, select: { id: true, code: true, status: true } }),
       prisma.serviceRequest.findMany({ where: { assigneeId: me.id, status: "appointment_scheduled" }, orderBy: { appointmentAt: "asc" },
