@@ -65,7 +65,7 @@ export async function quotesOf(requestId: string, kinds?: QuoteKind[]) {
 export async function staffMoneyView(requestId: string) {
   const fc = await prisma.freeCheck.findUnique({ where: { requestId } });
   const minutes = (await readSettings())["jobs.free_check_minutes"] as number;
-  return { freeCheck: fc ? { startedAt: fc.startedAt, minutes } : null, quotes: await quotesOf(requestId) };
+  return { freeCheck: fc ? { startedAt: fc.startedAt, minutes, byPlan: fc.byPlan } : null, quotes: await quotesOf(requestId) };
 }
 
 export const conflict = (code: string) => new ConflictException(code);
