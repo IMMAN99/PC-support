@@ -38,9 +38,9 @@ export async function balanceOf(userId: string, db: Tx | typeof prisma = prisma)
 }
 
 export async function addLot(tx: Tx, l: { userId: string; source: LotSource; credits: number; tomanPerCredit: number; paymentId?: string;
-  adjustmentId?: string; actorId?: string; reason: LedgerReason }): Promise<CreditLot> {
+  adjustmentId?: string; actorId?: string; reason: LedgerReason; expiresAt?: Date }): Promise<CreditLot> {
   const lot = await tx.creditLot.create({ data: { userId: l.userId, source: l.source, credits: l.credits, tomanPerCredit: l.tomanPerCredit,
-    expiresAt: new Date(Date.now() + YEAR_MS), paymentId: l.paymentId, adjustmentId: l.adjustmentId } });
+    expiresAt: l.expiresAt ?? new Date(Date.now() + YEAR_MS), paymentId: l.paymentId, adjustmentId: l.adjustmentId } });
   await tx.ledgerEntry.create({ data: { userId: l.userId, lotId: lot.id, change: l.credits, reason: l.reason, actorId: l.actorId } });
   return lot;
 }

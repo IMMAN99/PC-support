@@ -3,7 +3,7 @@ import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { priceFor } from "../src/credits/pricing.js";
+import { planPrice, PLANS, priceFor } from "../src/credits/pricing.js";
 
 // The site shows prices; the server charges them. Read the site's PRICING so the two can't drift.
 const site = readFileSync(resolve(process.cwd(), "../assets/js/site/app.js"), "utf8"); // tests run from backend/
@@ -19,6 +19,15 @@ describe("pricing", () => {
     for (const c of [min, 60, 299, 300, 899, 900, max]) assert.equal(priceFor(c).amountToman, sitePrice(c), String(c));
     assert.deepEqual(priceFor(300), { amountToman: 1_995_000, offPercent: 5 });
     assert.deepEqual(priceFor(900), { amountToman: 5_670_000, offPercent: 10 });
+  });
+  it("plan prices match the site", () => {
+    const plans = [...site.match(/plans:\s*\[([\s\S]*?)\]/)![1].matchAll(/credits:\s*(\d+),\s*off:\s*(\d+)/g)].map((m) => ({ credits: +m[1], off: +m[2] }));
+    assert.deepEqual(plans, [{ credits: PLANS.home.credits, off: PLANS.home.off }, { credits: PLANS.office.credits, off: PLANS.office.off }]);
+    for (const [k, p] of [["home", plans[0]], ["office", plans[1]]] as const)
+      assert.equal(planPrice(k), Math.round(p.credits * creditToman * (100 - p.off) / 100 / 1000) * 1000);
+    assert.equal(planPrice("home"), 1_995_000);
+    assert.equal(planPrice("office"), 5_670_000);
+    assert.deepEqual([PLANS.home.devices, PLANS.office.devices], [2, 10]);
   });
   it("29 and 3001 are out of range", () => {
     assert.throws(() => priceFor(29), /CREDITS_OUT_OF_RANGE/);

@@ -195,6 +195,7 @@ model ServiceRequest {
   closedAt             DateTime?
   personalDataErasedAt DateTime?
   isSample             Boolean        @default(false)
+  priority             Boolean        @default(false)
   // A random key the website sends with one form fill and reuses on retry: a slow request that the visitor
   // sends again returns the same request instead of a second one.
   clientKey            String?
@@ -208,10 +209,10 @@ model ServiceRequest {
   quotes               Quote[]
   freeCheck            FreeCheck?
 
+  @@unique([customerId, clientKey])
   @@index([status, createdAt])
   @@index([assigneeId])
   @@index([customerId])
-  @@unique([customerId, clientKey])
   @@index([searchText(ops: raw("gin_trgm_ops"))], type: Gin, map: "service_request_searchText_trgm")
   @@map("service_request")
 }
@@ -232,42 +233,43 @@ model RequestEvent {
 }
 
 model User {
-  id               String           @id
-  name             String
-  email            String
-  emailVerified    Boolean          @default(false)
-  image            String?
-  createdAt        DateTime         @default(now())
-  updatedAt        DateTime         @updatedAt
-  role             String?
-  banned           Boolean?         @default(false)
-  banReason        String?
-  banExpires       DateTime?
-  twoFactorEnabled Boolean?         @default(false)
-  isSenior         Boolean?         @default(false)
-  sessions         Session[]
-  accounts         Account[]
-  twofactors       TwoFactor[]
-  customerProfile  CustomerProfile?
-  customerDevices  CustomerDevice[]
-  serviceRequests  ServiceRequest[]
-  changeRequests   ChangeRequest[]
-  leaveRequests    LeaveRequest[]
-  staffRoles       StaffRoleGrant[]
-  creditLots       CreditLot[]
-  ledgerEntries    LedgerEntry[]
-  payments         Payment[]
+  id                String             @id
+  name              String
+  email             String
+  emailVerified     Boolean            @default(false)
+  image             String?
+  createdAt         DateTime           @default(now())
+  updatedAt         DateTime           @updatedAt
+  role              String?
+  banned            Boolean?           @default(false)
+  banReason         String?
+  banExpires        DateTime?
+  twoFactorEnabled  Boolean?           @default(false)
+  isSenior          Boolean?           @default(false)
+  sessions          Session[]
+  accounts          Account[]
+  twofactors        TwoFactor[]
+  customerProfile   CustomerProfile?
+  customerDevices   CustomerDevice[]
+  serviceRequests   ServiceRequest[]
+  changeRequests    ChangeRequest[]
+  leaveRequests     LeaveRequest[]
+  staffRoles        StaffRoleGrant[]
+  creditLots        CreditLot[]
+  ledgerEntries     LedgerEntry[]
+  payments          Payment[]
   creditAdjustments CreditAdjustment[]
-  cashouts         Cashout[]
-  quotes           Quote[]
-  disputes         Dispute[]
+  cashouts          Cashout[]
+  subscriptions     Subscription[]
+  quotes            Quote[]
+  disputes          Dispute[]
 
   phoneNumber         String?
   phoneNumberVerified Boolean?
   username            String?
   displayUsername     String?
   // Part S: set only by database triggers (migration 20261102090000_part_s_search); the application never writes it.
-  searchText          String              @default("")
+  searchText          String   @default("")
 
   @@unique([email])
   @@unique([phoneNumber])
@@ -475,6 +477,12 @@ enum LotSource {
   refund
   goodwill
   welcome
+  plan
+}
+
+enum PlanKind {
+  home
+  office
 }
 
 enum LedgerReason {
@@ -569,6 +577,7 @@ model Payment {
   cardPanMasked String?
   createdAt     DateTime      @default(now())
   verifiedAt    DateTime?
+  plan          PlanKind?
   user          User?         @relation(fields: [userId], references: [id], onDelete: SetNull)
 
   @@index([userId, status])
@@ -675,11 +684,35 @@ model FreeCheck {
   requestId    String         @unique
   request      ServiceRequest @relation(fields: [requestId], references: [id], onDelete: Cascade)
   technicianId String
-  phone        String         @unique
-  deviceId     String         @unique
+  phone        String
+  deviceId     String
+  byPlan       Boolean        @default(false)
   startedAt    DateTime       @default(now())
 
+  // unique per phone and per device only when byPlan is false: partial indexes in the plans migration
+  @@index([phone])
+  @@index([deviceId])
   @@map("free_check")
+}
+
+/// One paid plan month (money project 3): claude/Poshtiban_PC_Plans_Subscriptions_Design.md
+model Subscription {
+  id               String    @id @default(uuid())
+  userId           String?
+  user             User?     @relation(fields: [userId], references: [id], onDelete: SetNull)
+  plan             PlanKind
+  startsAt         DateTime
+  endsAt           DateTime
+  paymentId        String    @unique
+  lotId            String    @unique
+  devices          String[]  @default([])
+  devicesChangedAt DateTime?
+  priorityUsed     Int       @default(0)
+  reminderSentAt   DateTime?
+  createdAt        DateTime  @default(now())
+
+  @@index([userId, endsAt])
+  @@map("subscription")
 }
 
 /// One price offer for a request; a charged quote is the job record.

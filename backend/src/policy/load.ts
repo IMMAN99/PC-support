@@ -5,7 +5,7 @@ import { STAFF_ROLES, type Env, type Person, type StaffRole } from "./engine.js"
 
 const nonNegInt = (v: unknown): v is number => typeof v === "number" && Number.isInteger(v) && v >= 0;
 const bool = (v: unknown): v is boolean => typeof v === "boolean";
-const CASHOUT_SOURCES = ["refund", "purchase"] as const;
+const CASHOUT_SOURCES = ["refund", "purchase", "plan"] as const;
 const cashoutSources = (v: unknown): v is string[] =>
   Array.isArray(v) && v.length > 0 && v.every((s) => (CASHOUT_SOURCES as readonly unknown[]).includes(s)) && new Set(v).size === v.length;
 
@@ -26,6 +26,10 @@ export const SETTING_KEYS = {
   "jobs.visit_fee_credits": { default: 50, valid: nonNegInt },
   "jobs.welcome_off_percent": { default: 50, valid: nonNegInt },
   "jobs.company_share_percent": { default: 15, valid: nonNegInt },
+  // money project 3: monthly plans (claude/Poshtiban_PC_Plans_Subscriptions_Design.md)
+  "plans.priority_per_month": { default: 4, valid: nonNegInt },
+  "plans.reminder_days": { default: 3, valid: nonNegInt },
+  "plans.device_changes_per_month": { default: 1, valid: nonNegInt },
 } as const;
 export type SettingKey = keyof typeof SETTING_KEYS;
 
