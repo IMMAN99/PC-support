@@ -121,5 +121,7 @@ describe("buying a plan", () => {
     const r = (await c.agent.get("/api/customer/plan")).body;
     assert.deepEqual([r.active.plan, r.active.planCreditsLeft, r.active.priorityUsed, r.active.priorityLimit, r.active.devices], ["home", 300, 0, 4, []]);
     assert.deepEqual(r.paidAhead, []);
+    const credits = (await c.agent.get("/api/customer/credits")).body;
+    assert.deepEqual([credits.history[0].reason, credits.history[0].source], ["purchase", "plan"]);
   });
 });

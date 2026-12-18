@@ -52,11 +52,11 @@ export class CustomerPaymentsController {
     const userId = s.user.id;
     const [balance, history, payments, cashouts] = await Promise.all([
       balanceOf(userId),
-      prisma.ledgerEntry.findMany({ where: { userId }, orderBy: { createdAt: "desc" }, take: 100, select: { createdAt: true, change: true, reason: true, note: true } }),
+      prisma.ledgerEntry.findMany({ where: { userId }, orderBy: { createdAt: "desc" }, take: 100, select: { createdAt: true, change: true, reason: true, note: true, lot: { select: { source: true } } } }),
       prisma.payment.findMany({ where: { userId }, orderBy: { createdAt: "desc" }, take: 50, select: { id: true, credits: true, amountToman: true, status: true, createdAt: true } }),
       prisma.cashout.findMany({ where: { userId }, orderBy: { createdAt: "desc" }, take: 20, select: { id: true, credits: true, amountToman: true, status: true, createdAt: true, sheba: true } }),
     ]);
-    return { ...balance, history: history.map((h) => ({ at: h.createdAt, change: h.change, reason: h.reason, note: h.note })), payments,
+    return { ...balance, history: history.map((h) => ({ at: h.createdAt, change: h.change, reason: h.reason, note: h.note, source: h.lot.source })), payments,
       cashouts: cashouts.map(({ sheba, ...c }) => ({ ...c, shebaLast4: shebaLast4(sheba) })) };
   }
 }

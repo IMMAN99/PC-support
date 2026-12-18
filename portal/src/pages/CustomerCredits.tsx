@@ -2,10 +2,11 @@ import { useCallback, useEffect, useState } from "react";
 import { useSearchParams } from "react-router";
 import { api, faDate, faDigits, latinDigits } from "../api";
 import { ErrorNote, Icon, useAction } from "../components/ui";
+import { PlanCard } from "../components/PlanCard";
 
 interface Credits {
   available: number; cashable: number; held: number; heldForJobs?: number;
-  history: { at: string; change: number; reason: string; note: string | null }[];
+  history: { at: string; change: number; reason: string; note: string | null; source?: string | null }[];
   payments: { id: string; credits: number; amountToman: number; status: string; createdAt: string }[];
   cashouts: { id: string; credits: number; amountToman: number; status: string; createdAt: string; shebaLast4: string }[];
 }
@@ -61,6 +62,8 @@ export function CustomerCredits() {
           {(c.heldForJobs ?? 0) > 0 && <div className="card tile"><strong className="tile-n">{n(c.heldForJobs ?? 0)}</strong><span>نگه‌داشته برای کارها</span></div>}
         </div>
 
+        <PlanCard preselect={params.get("plan")} />
+
         <section className="card">
           <h2><Icon name="inbox" />خرید اعتبار</h2>
           <p className="muted small">هر اعتبار {n(7000)} تومان؛ از ۳۰۰ اعتبار ۵٪ و از ۹۰۰ اعتبار ۱۰٪ تخفیف. اعتبار خریداری‌شده تا ۱۲ ماه قابل استفاده است.</p>
@@ -93,7 +96,7 @@ export function CustomerCredits() {
         <section className="card">
           <h2>سابقه</h2>
           {c.history.length ? <ul className="plain ov-feed">{c.history.map((h, i) => <li key={i}>
-            <span>{REASON[h.reason] ?? h.reason}{h.note ? ` · ${h.note}` : ""}</span>
+            <span>{h.source === "plan" && h.reason === "purchase" ? "اعتبار طرح ماهانه" : REASON[h.reason] ?? h.reason}{h.note ? ` · ${h.note}` : ""}</span>
             <span className="nw">{h.change > 0 ? "+" : "−"}{n(Math.abs(h.change))} · <span className="muted small">{faDate(h.at)}</span></span>
           </li>)}</ul> : <p className="muted">هنوز اعتباری نداری.</p>}
         </section>
