@@ -887,7 +887,8 @@
     "booking.count.one": "approved",
     "plans.offer": "approved",
     "plans.buy.link": "draft",
-    "api.error.notEnoughCredits": "draft"
+    "api.error.notEnoughCredits": "draft",
+    "plans.buy.plan": "draft"
   },
   "fa_changes": {
     "ai.ocr.trying": {
@@ -2761,6 +2762,12 @@
       "to": "اعتبارت برای هزینهٔ آمدن کارشناس کافی نیست. اول از «اعتبار من» اعتبار بخر.",
       "status": "draft",
       "note": "Money project 2 (2026-12-17): booking a technician visit holds the visit fee from credits."
+    },
+    "plans.buy.plan": {
+      "from": null,
+      "to": "خرید طرح",
+      "status": "draft",
+      "note": "Money project 3 (2026-12-18): button on each monthly plan card; opens «اعتبار من» with that plan picked."
     },
     "plans.buy.note": {
       "from": "خرید آنلاین اعتبار با فعال شدن درگاه پرداخت باز می‌شود. اعتبار خریداری‌شده تا ۱۲ ماه قابل استفاده است. هیچ‌وقت مستقیم به کارشناس پول نده.",

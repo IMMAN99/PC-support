@@ -1901,6 +1901,7 @@
       // W2 5.6: portal links carry the shown language (?lang=fa|en); the portal validates it on its own (P2)
       const I = window.PoshtibanI18n, lang = I && typeof I.shown === 'function' && I.shown() === 'en' ? 'en' : 'fa';
       if (on) for (const id in PORTAL_LINKS) { const a = document.getElementById(id); if (a) a.href = PORTAL_BASE + PORTAL_LINKS[id] + '?lang=' + lang; }
+      for (const a of document.querySelectorAll("a[data-plan]")) a.href = planBuyHref(a.dataset.plan);
       closeLoginMenu();
     }
     function closeLoginMenu(focusBack) {
@@ -2514,8 +2515,8 @@
       packs: [60, 300, 900],
       // monthly plans, percent off their credits (business plan approved 2026-12-10: Home 5%, Office 10%)
       plans: [
-        { name: K('plans.home.name'), credits: 300, off: 5, who: K('plans.home.who') },
-        { name: K('plans.office.name'), credits: 900, off: 10, who: K('plans.office.who'), featured: true }
+        { key: 'home', name: K('plans.home.name'), credits: 300, off: 5, who: K('plans.home.who') },
+        { key: 'office', name: K('plans.office.name'), credits: 900, off: 10, who: K('plans.office.who'), featured: true }
       ],
       planPerks: [K('plans.perk.free'), K('plans.perk.queue')],
       jobs: [
@@ -2552,6 +2553,12 @@
       out.dataset.state = 'ok';
     }
 
+    /** money project 3: a monthly plan's button opens «اعتبار من» with that plan picked, in the shown language. */
+    function planBuyHref(key) {
+      const I = window.PoshtibanI18n, lang = I && typeof I.shown === 'function' && I.shown() === 'en' ? 'en' : 'fa';
+      return PORTAL_BASE + '/customer/credits?plan=' + key + '&lang=' + lang;
+    }
+
     function renderPricing() {
       const P = PRICING;
       document.querySelectorAll('[data-price="creditToman"]').forEach(el => { el.textContent = fmtNum(P.creditToman); });
@@ -2571,7 +2578,8 @@
         `<div class="pp-plan${pl.featured ? ' is-featured' : ''}">${pl.featured ? `<span class="pp-plan-tag">${mdEscape(T('plans.popular'))}</span>` : ''}<span class="pp-plan-name">${mdEscape(T('plans.name', { name: T(pl.name) }))}</span>`
         + `<span class="pp-price">${fmtNum(planPrice(pl))} <small>${mdEscape(T('plans.permonth'))}</small></span>`
         + `<ul><li>${mdEscape(T('plans.credits', { n: fmtNum(pl.credits), hours: fmtNum(Math.round(pl.credits / 60)) }))}</li><li>${mdEscape(T(pl.who))}</li>`
-        + P.planPerks.map(x => `<li>${mdEscape(T(x))}</li>`).join('') + '</ul></div>').join('');
+        + P.planPerks.map(x => `<li>${mdEscape(T(x))}</li>`).join('') + '</ul>'
+        + (PORTAL_BASE === null ? '' : `<a class="pp-btn" data-plan="${pl.key}" data-portal href="${mdEscape(planBuyHref(pl.key))}">${mdEscape(T('plans.buy.plan'))}</a>`) + '</div>').join('');
       updateCreditCalc();
     }
 

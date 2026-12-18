@@ -809,6 +809,7 @@
     "plans.job.windows": "Installing Windows and drivers (at the office)",
     "plans.name": "{name} plan",
     "plans.offer": "Your first paid job is 50% off.",
+    "plans.buy.plan": "Buy plan",
     "plans.buy.link": "Buy credit in my panel",
     "plans.popular": "Popular",
     "plans.office.name": "Office",

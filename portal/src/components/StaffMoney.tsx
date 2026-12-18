@@ -3,7 +3,7 @@ import { api, latinDigits } from "../api";
 import type { QuoteView } from "./JobMoney";
 import { Card, ErrorNote, useAction } from "./ui";
 
-export interface StaffMoneyView { freeCheck: { startedAt: string; minutes: number } | null; quotes: QuoteView[] }
+export interface StaffMoneyView { freeCheck: { startedAt: string; minutes: number; byPlan?: boolean } | null; quotes: QuoteView[] }
 interface PriceItem { id: string; name: string; kind: string; credits: number }
 
 const n = (v: number) => v.toLocaleString("fa-IR");
@@ -48,7 +48,7 @@ export function StaffMoney({ requestId, type, status, money, editable, reload }:
         <label className="field"><span>چه شد؟</span><textarea maxLength={500} value={why} onChange={(e) => setWhy(e.target.value)} /></label>
         <button type="button" className="btn-danger" disabled={act.busy || why.trim().length < 3} onClick={() => void post("visit/no-show", { reason: why.trim() })}>ثبت نبودن مشتری</button>
       </div>}
-      {type === "remote" && money.freeCheck && <p className="small">بررسی رایگان: {n(money.freeCheck.minutes)} دقیقه · {n(minutesLeft)} دقیقه مانده</p>}
+      {type === "remote" && money.freeCheck && <p className="small">بررسی رایگان{money.freeCheck.byPlan ? " (طرح)" : ""}: {n(money.freeCheck.minutes)} دقیقه · {n(minutesLeft)} دقیقه مانده</p>}
       {type === "remote" && !money.freeCheck && editable && open && !job && <div className="row">
         <label className="field"><span>شناسهٔ دستگاه در برنامهٔ اتصال</span><input dir="ltr" maxLength={60} value={deviceId} onChange={(e) => setDeviceId(e.target.value)} /></label>
         <button type="button" className="btn-ghost" disabled={act.busy || deviceId.trim().length < 4} onClick={() => void post("free-check", { deviceId })}>شروع بررسی رایگان</button>

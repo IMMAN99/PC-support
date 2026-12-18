@@ -273,3 +273,22 @@ export function AdminDebts() {
     </li>)}</ul> : <p className="muted">بدهی ثبت نشده.</p>)}
   </main>;
 }
+
+const PLAN_NAME: Record<string, string> = { home: "خانگی", office: "اداری" };
+/** «اشتراک‌ها»: who is subscribed and until when (plans design §11). Read-only. */
+export function AdminSubscriptions() {
+  const [state, setState] = useState("active");
+  const { rows, error } = useList<{ userId: string; name: string | null; phone: string | null; plan: string; endsAt: string; paidAheadMonths: number;
+    priorityUsed: number; priorityLimit: number; deviceCount: number }>(`/api/admin/subscriptions?state=${state}`);
+  return <main className="wide">
+    <h1>اشتراک‌ها</h1>
+    <label className="field"><span>وضعیت</span><select value={state} onChange={(e) => setState(e.target.value)}>
+      <option value="active">فعال</option><option value="ending">رو به پایان</option><option value="ended">تمام‌شده</option>
+    </select></label>
+    <ErrorNote error={error} />
+    {rows && (rows.length ? <ul className="plain">{rows.map((r) => <li key={r.userId} className="card onsite-row">
+      <p><strong className="user-text">{r.name ?? "—"}</strong> · <span dir="ltr">{faDigits(r.phone ?? "")}</span> · طرح {PLAN_NAME[r.plan] ?? r.plan}</p>
+      <p className="muted small">تا {faDate(r.endsAt)}{r.paidAheadMonths ? ` · ${n(r.paidAheadMonths)} ماه پیش‌پرداخت` : ""} · اولویت {n(r.priorityUsed)} از {n(r.priorityLimit)} · {n(r.deviceCount)} رایانه</p>
+    </li>)}</ul> : <p className="muted">اشتراکی نیست.</p>)}
+  </main>;
+}

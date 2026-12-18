@@ -8,7 +8,7 @@ import { useLocalSearch } from "../search/useLocalSearch";
 import { useExpiredSession } from "../search/useExpiredSession";
 
 interface Summary { id: string; code: string; type: string; category: string; os: string | null; tool: string | null; description: string;
-  createdAt: string; isSample: boolean; escalationNote: string | null }
+  createdAt: string; isSample: boolean; escalationNote: string | null; priority?: boolean }
 interface Queue { isSenior: boolean; waiting: Summary[]; escalated: Summary[]; mine: { id: string; code: string; status: string } | null;
   appointments: { id: string; code: string; appointmentKind: string; appointmentAt: string }[] }
 
@@ -121,7 +121,7 @@ export function QueueBoard({ base }: { base: "/technician" | "/admin/work" }) {
             return (
               <tr key={r.id}>
                 <td data-label="کد" className="mono"><Highlight text={r.code} words={words} /></td>
-                <td data-label="نوع"><span><Highlight text={REQUEST_TYPE[r.type] ?? ""} words={words} />{r.isSample && <> <span className="badge warn">{SAMPLE_LABEL}</span></>}</span></td>
+                <td data-label="نوع"><span><Highlight text={REQUEST_TYPE[r.type] ?? ""} words={words} />{r.isSample && <> <span className="badge warn">{SAMPLE_LABEL}</span></>}{r.priority && <> <span className="badge warn">اولویت</span></>}</span></td>
                 <td data-label="انتظار"><span className="q-age"><span data-testid="age" className={`badge ${tier}`}>{faAge(m)}{tier === "bad" && <span className="sr-only"> (خیلی منتظر مانده)</span>}{tier === "warn" && <span className="sr-only"> (دارد دیر می‌شود)</span>}</span></span></td>
                 <td data-label="مشکل" className="pv-q-problem">
                   <p className="user-text q-desc">{r.description ? <Highlight text={r.description} words={words} /> : "—"}</p>
