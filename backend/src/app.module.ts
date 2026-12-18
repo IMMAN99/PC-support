@@ -1,3 +1,4 @@
+import { AdminSubscriptionsController } from "./plans/admin-subscriptions.controller.js";
 import { CustomerPlanController } from "./plans/customer-plan.controller.js";
 import { Module } from "@nestjs/common";
 import { APP_GUARD } from "@nestjs/core";
@@ -50,7 +51,7 @@ import { AdminDebtsController, TechnicianDebtController } from "./jobs/debts.con
     HealthController, MeController, PoliciesController, SignUpController, ApplicantController, TechnicianDashboardController, TechnicianAccountController, TechnicianChangeRequestsController,
     PublicRequestsController, QueueController, RequestDetailController, PresenceController, CustomerController,
     AuditController, AdminApplicationsController, AdminPeopleController, AdminRequestsController, AdminChangeRequestsController, TechnicianLeaveController, AdminLeaveController,
-    SearchStatsController, HumanCheckController, StaffController, MePermissionsController, RequestStatsController, OnsiteController, CustomerPaymentsController, CustomerPlanController, PaymentsCallbackController, AdjustmentsController, CustomerCashoutsController, AdminCashoutsController, MoneyAdminController, PriceItemsController, AdminPricesController, TechnicianJobsController, CustomerJobsController, AdminJobsController, TechnicianDebtController, AdminDebtsController,
+    SearchStatsController, HumanCheckController, StaffController, MePermissionsController, RequestStatsController, OnsiteController, CustomerPaymentsController, CustomerPlanController, AdminSubscriptionsController, PaymentsCallbackController, AdjustmentsController, CustomerCashoutsController, AdminCashoutsController, MoneyAdminController, PriceItemsController, AdminPricesController, TechnicianJobsController, CustomerJobsController, AdminJobsController, TechnicianDebtController, AdminDebtsController,
     ...(config.isDev ? [DevOutboxController] : []),
   ],
 })

@@ -50,6 +50,8 @@ export const config = {
   // SMS_TEMPLATE is the provider's approved OTP template (sms.ir: its number; Kavenegar: its name).
   sms: { provider: process.env.SMS_PROVIDER ?? "outbox", apiKey: process.env.SMS_API_KEY ?? "", template: process.env.SMS_TEMPLATE ?? "",
     param: process.env.SMS_TEMPLATE_PARAM ?? "Code", base: process.env.SMS_API_BASE ?? "" },
+  // plan renewal reminder template (money project 3); empty = reminders skipped online
+  smsPlanTemplate: process.env.SMS_PLAN_TEMPLATE ?? "",
   // Email (technician verification, password reset): smtp:// or smtps:// URL; empty = development outbox.
   smtpUrl: process.env.SMTP_URL ?? "",
   smtpFrom: process.env.SMTP_FROM ?? "",

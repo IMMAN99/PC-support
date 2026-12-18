@@ -44,6 +44,14 @@ export async function sendSmsCode(to: string, code: string): Promise<void> {
   await sendSms(config.sms, to, code);
 }
 
+/** Plan renewal reminder (plans design §10 rule 11). Online it needs its own approved template (SMS_PLAN_TEMPLATE); without one it is skipped. */
+export async function sendPlanReminder(to: string, endDate: string): Promise<boolean> {
+  if (config.sms.provider === "outbox") { await sendToOutbox("sms", to, "Plan renewal reminder", endDate); return true; }
+  if (!config.smsPlanTemplate) { console.error("plan reminder skipped: SMS_PLAN_TEMPLATE not set"); return false; }
+  await sendSms({ ...config.sms, template: config.smsPlanTemplate }, to, endDate);
+  return true;
+}
+
 export function sendEmailVia(t: Transporter, from: string, to: string, subject: string, text: string) {
   return t.sendMail({ from, to, subject, text });
 }
