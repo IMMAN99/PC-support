@@ -101,6 +101,11 @@ describe("buying a plan", () => {
     const r = await buy({ plan: "home" });
     assert.deepEqual([r.status, r.body.message], [409, "PLAN_PAYMENT_PENDING"]);
   });
+  it("a plan payment left pending over 30 minutes does not block a new one", async () => {
+    const old = await buyPlan("home");
+    await prisma.payment.update({ where: { id: old }, data: { createdAt: new Date(Date.now() - 31 * 60_000) } });
+    assert.equal((await buy({ plan: "home" })).status, 201);
+  });
   it("bad body is refused", async () => {
     assert.deepEqual([(await buy({ plan: "gold" })).body.message], ["UNKNOWN_PLAN"]);
     assert.deepEqual([(await buy({ plan: "home", credits: 300 })).body.message], ["CREDITS_OUT_OF_RANGE"]);

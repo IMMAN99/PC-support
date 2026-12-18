@@ -29,7 +29,8 @@ export class CustomerPaymentsController {
     const credits = plan ? PLANS[plan].credits : b.credits as number;
     const { amountToman, offPercent } = plan ? { amountToman: planPrice(plan), offPercent: PLANS[plan].off } : priceFor(credits);
     if (plan) {
-      if (await prisma.payment.count({ where: { userId, status: "pending", plan: { not: null } } })) throw new ConflictException("PLAN_PAYMENT_PENDING");
+      // only a fresh one blocks: an abandoned payment must not lock renewal until the daily sweep; a late settle still queues correctly
+      if (await prisma.payment.count({ where: { userId, status: "pending", plan: { not: null }, createdAt: { gt: new Date(Date.now() - 30 * 60_000) } } })) throw new ConflictException("PLAN_PAYMENT_PENDING");
       if (plan === "office" && await upgradeQueued(userId)) throw new ConflictException("PLAN_QUEUED");
     }
     if (await prisma.payment.count({ where: { userId, status: "pending" } }) >= config.paymentsPendingPerCustomer) throw new HttpException("TOO_MANY_PENDING", 429);
