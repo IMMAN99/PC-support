@@ -44,6 +44,21 @@ describe("registered computers and plan free diagnosis", () => {
     const r = await setDevices(c, [d]);
     assert.deepEqual([r.status, r.body.message], [409, "DEVICE_CHANGE_LIMIT"]);
   });
+  it("after an Office → Home downgrade cuts the list, the customer picks which computers to keep, free", async () => {
+    const c = await customerAgent(app);
+    const office = await subscribe(c.userId, "office");
+    const ids = [uid(), uid(), uid()];
+    for (const id of ids) await addDevice(c, id);
+    assert.equal((await setDevices(c, ids)).status, 200);
+    await prisma.subscription.update({ where: { id: office.id }, data: { devicesChangedAt: new Date() } }); // a change was just used
+    const home = await subscribe(c.userId, "home"); // queued after Office
+    await prisma.subscription.update({ where: { id: office.id }, data: { startsAt: new Date(Date.now() - 31 * DAY), endsAt: new Date(Date.now() - DAY) } });
+    await prisma.subscription.update({ where: { id: home.id }, data: { startsAt: new Date(Date.now() - DAY), endsAt: new Date(Date.now() + 29 * DAY) } });
+    assert.equal((await c.agent.get("/api/customer/plan")).body.active.devicesChangeLeft, 1);
+    const r = await setDevices(c, [ids[1], ids[2]]);
+    assert.equal(r.status, 200, JSON.stringify(r.body));
+    assert.deepEqual(r.body.devices, [ids[1], ids[2]]);
+  });
   it("no plan → NO_PLAN", async () => {
     const c = await customerAgent(app);
     const a = uid(); await addDevice(c, a);

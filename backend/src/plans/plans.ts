@@ -37,6 +37,8 @@ export async function startPlanMonth(tx: Tx, p: { userId: string; plan: PlanKind
   const lot = await addLot(tx, { userId: p.userId, source: "plan", credits, tomanPerCredit: Math.floor(p.amountToman / credits),
     paymentId: p.paymentId, reason: "purchase", expiresAt: new Date(startsAt.getTime() + 2 * MONTH_MS) });
   return tx.subscription.create({ data: { userId: p.userId, plan: p.plan, startsAt, endsAt: new Date(startsAt.getTime() + MONTH_MS),
-    paymentId: p.paymentId, lotId: lot.id, devices: (latest?.devices ?? []).slice(0, devices), devicesChangedAt: latest?.devicesChangedAt ?? null,
+    paymentId: p.paymentId, lotId: lot.id, devices: (latest?.devices ?? []).slice(0, devices),
+    // a smaller plan cut the list: the customer's next pick (which computers to keep) is free
+    devicesChangedAt: (latest?.devices.length ?? 0) > devices ? null : latest?.devicesChangedAt ?? null,
     priorityUsed: upgrade ? active!.priorityUsed : 0 } });
 }
