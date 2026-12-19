@@ -77,7 +77,7 @@ export function QueueBoard({ base }: { base: "/technician" | "/admin/work" }) {
   const load = useCallback(() => api<Queue>("/api/queue").then((x) => { setQ(x); setLoadError(null); }).catch((e) => { if (e instanceof ApiError && e.status === 403) setBlocked(true); else setLoadError(e); }), []);
   useEffect(() => { void load(); }, [load]);
   // pay design §11: the wallet summary (earnings, and what is owed from jobs paid directly to the technician)
-  useEffect(() => { if (base === "/technician") api<Wallet>("/api/technician/wallet").then((x) => setWallet(typeof x?.available === "number" ? x : null)).catch(() => {}); }, [base]);
+  useEffect(() => { api<Wallet>("/api/technician/wallet").then((x) => setWallet(typeof x?.available === "number" ? x : null)).catch(() => {}); }, [base]);
   useEffect(() => {
     if (blocked) return; // refused: stop asking every 15 s
     const t = setInterval(() => { if (!document.hidden) void load(); }, 15_000);
@@ -100,7 +100,7 @@ export function QueueBoard({ base }: { base: "/technician" | "/admin/work" }) {
       </div>
       {wallet && <div className={`note${wallet.owed > 0 ? " warn" : ""}`}>
         {wallet.owed > 0 ? `بدهی به شرکت: ${n(wallet.owed)} تومان` : `قابل برداشت: ${n(wallet.available)} تومان · در انتظار: ${n(wallet.waiting)} تومان`}
-        {" "}<Link to="/technician/wallet">کیف پول</Link></div>}
+        {" "}<Link to={`${base}/wallet`}>کیف پول</Link></div>}
       {q.debtLimitReached && <div className="note warn">{debtLimitNote(wallet?.debtLimitToman ?? 2_000_000)}</div>}
       {q.mine ? (
         <section className="pv-active" aria-label="درخواست فعال تو">

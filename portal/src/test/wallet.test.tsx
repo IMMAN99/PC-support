@@ -7,6 +7,8 @@ const TECH: Me = { id: "t1", email: "tech@test.example", name: "سارا محم�
   username: "sara_m", displayUsername: "Sara_M", phoneNumber: "09120000001", applicationStatus: "approved" };
 type Handler = (body: Record<string, unknown> | undefined) => [number, unknown?];
 let routes: Record<string, Handler>;
+let me: Me;
+const ADMIN: Me = { ...TECH, id: "a1", name: "مدیر", role: "admin", twoFactorEnabled: true, applicationStatus: null };
 let calls: { method: string; url: string; body: Record<string, unknown> | undefined }[];
 const LINES = [
   { id: "l2", at: "2026-12-19T08:00:00Z", change: 441000, reason: "job_earning", requestCode: "R-1002", availableAt: "2026-12-21T08:00:00Z", waiting: true },
@@ -16,7 +18,7 @@ const WALLET = { available: 705000, waiting: 441000, owed: 0, debtLimitToman: 20
 const QUEUE = { isSenior: false, waiting: [], escalated: [], mine: null, appointments: [], debtLimitReached: false };
 
 beforeEach(() => {
-  calls = [];
+  calls = []; me = TECH;
   routes = {
     "GET /api/technician/wallet": () => [200, WALLET],
     "GET /api/queue": () => [200, QUEUE],
@@ -26,7 +28,7 @@ beforeEach(() => {
     const method = init?.method ?? "GET";
     const body = init?.body ? JSON.parse(String(init.body)) : undefined;
     calls.push({ method, url: String(url), body });
-    const [status, out] = String(url) === "/api/me" ? [200, TECH] : routes[`${method} ${url}`]?.(body) ?? [200, {}];
+    const [status, out] = String(url) === "/api/me" ? [200, me] : routes[`${method} ${url}`]?.(body) ?? [200, {}];
     return new Response(out === undefined ? null : JSON.stringify(out), { status });
   }) as unknown as typeof fetch;
 });
@@ -99,5 +101,13 @@ describe("technician wallet", () => {
     routes["GET /api/technician/wallet"] = () => [200, { ...WALLET, available: -2500000, owed: 2500000 }];
     show("/technician");
     expect(await screen.findByText("تا بدهی‌ات کمتر از ۲٬۰۰۰٬۰۰۰ تومان نشود کار جدید نمی‌گیری.")).toBeTruthy();
+  });
+  it("an admin doing technician work reaches their wallet from «کار فنی»", async () => {
+    me = ADMIN;
+    routes["GET /api/me/permissions"] = () => [200, { roles: ["md"], actions: [] }];
+    show("/admin/work");
+    fireEvent.click(await screen.findByRole("link", { name: "کیف پول" }));
+    expect(await screen.findByRole("heading", { name: "کیف پول من" })).toBeTruthy();
+    expect(await screen.findByText("۷۰۵٬۰۰۰")).toBeTruthy();
   });
 });
