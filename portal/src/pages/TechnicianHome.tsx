@@ -5,12 +5,13 @@ import { APPOINTMENT, REQUEST_TOOL, REQUEST_TYPE, SAMPLE_LABEL } from "../fa";
 import { EmptyState, ErrorCard, ErrorNote, Skeleton, StatusBadge, useAction } from "../components/ui";
 import { Highlight } from "../search/Highlight";
 import { useLocalSearch } from "../search/useLocalSearch";
+import { debtLimitNote, n, type Wallet } from "./TechnicianWallet";
 import { useExpiredSession } from "../search/useExpiredSession";
 
 interface Summary { id: string; code: string; type: string; category: string; os: string | null; tool: string | null; description: string;
   createdAt: string; isSample: boolean; escalationNote: string | null; priority?: boolean }
 interface Queue { isSenior: boolean; waiting: Summary[]; escalated: Summary[]; mine: { id: string; code: string; status: string } | null;
-  appointments: { id: string; code: string; appointmentKind: string; appointmentAt: string }[] }
+  appointments: { id: string; code: string; appointmentKind: string; appointmentAt: string }[]; debtLimitReached?: boolean }
 
 /** A-06/A-22: available/away switch; while available, a heartbeat every 30 s keeps the site badge counting this technician. */
 export function Availability({ compact = false }: { compact?: boolean }) {
@@ -67,7 +68,7 @@ export function QueueBoard({ base }: { base: "/technician" | "/admin/work" }) {
   const [blocked, setBlocked] = useState(false);
   const [loadError, setLoadError] = useState<unknown>(null);
   const [tab, setTab] = useState<"waiting" | "escalated">("waiting");
-  const [debt, setDebt] = useState(0);
+  const [wallet, setWallet] = useState<Wallet | null>(null);
   const act = useAction();
   useExpiredSession(loadError instanceof ApiError ? loadError.status : null);
   const shown = q && (tab === "waiting" ? q.waiting : q.escalated);
@@ -75,8 +76,8 @@ export function QueueBoard({ base }: { base: "/technician" | "/admin/work" }) {
     r.isSample && SAMPLE_LABEL].filter(Boolean).join(" "));
   const load = useCallback(() => api<Queue>("/api/queue").then((x) => { setQ(x); setLoadError(null); }).catch((e) => { if (e instanceof ApiError && e.status === 403) setBlocked(true); else setLoadError(e); }), []);
   useEffect(() => { void load(); }, [load]);
-  // job money §6.4.1: what this technician owes the company from jobs paid directly to them
-  useEffect(() => { if (base === "/technician") api<{ balanceToman: number }>("/api/technician/debt").then((x) => setDebt(x.balanceToman)).catch(() => {}); }, [base]);
+  // pay design §11: the wallet summary (earnings, and what is owed from jobs paid directly to the technician)
+  useEffect(() => { if (base === "/technician") api<Wallet>("/api/technician/wallet").then((x) => setWallet(typeof x?.available === "number" ? x : null)).catch(() => {}); }, [base]);
   useEffect(() => {
     if (blocked) return; // refused: stop asking every 15 s
     const t = setInterval(() => { if (!document.hidden) void load(); }, 15_000);
@@ -97,7 +98,10 @@ export function QueueBoard({ base }: { base: "/technician" | "/admin/work" }) {
           <p className="lead">{q.isSenior ? "کارشناس ارشد" : "کارشناس"} · هر بار فقط یک درخواست فعال. فهرست هر ۱۵ ثانیه به‌روز می‌شود.</p></div>
         {base === "/technician" && <Availability />}
       </div>
-      {debt > 0 && <div className="note warn">بدهی به شرکت: {debt.toLocaleString("fa-IR")} تومان (سهم شرکت از کارهایی که مشتری مستقیم به تو پرداخت کرد)</div>}
+      {wallet && <div className={`note${wallet.owed > 0 ? " warn" : ""}`}>
+        {wallet.owed > 0 ? `بدهی به شرکت: ${n(wallet.owed)} تومان` : `قابل برداشت: ${n(wallet.available)} تومان · در انتظار: ${n(wallet.waiting)} تومان`}
+        {" "}<Link to="/technician/wallet">کیف پول</Link></div>}
+      {q.debtLimitReached && <div className="note warn">{debtLimitNote(wallet?.debtLimitToman ?? 2_000_000)}</div>}
       {q.mine ? (
         <section className="pv-active" aria-label="درخواست فعال تو">
           <div><span className="small">درخواست فعال تو</span>

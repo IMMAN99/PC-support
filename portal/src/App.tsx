@@ -18,6 +18,7 @@ import { AdminApplications } from "./pages/AdminApplications";
 import { AdminHome } from "./pages/AdminHome";
 import { AdminStats } from "./pages/AdminStats";
 import { AdminOnsite } from "./pages/AdminOnsite";
+import { TechnicianWallet } from "./pages/TechnicianWallet";
 import { AdminAdjustments, AdminCashouts, AdminCredits, AdminDebts, AdminDisputes, AdminJobs, AdminPayments, AdminPrices, AdminSubscriptions } from "./pages/AdminMoney";
 import { useAdminCounts } from "./adminCounts";
 import { AdminReview } from "./pages/AdminReview";
@@ -77,7 +78,7 @@ const ADMIN_GROUPS: [string, string[]][] = [
 ];
 const CUSTOMER_LINKS: [string, string, boolean?][] = [["/customer", "درخواست‌ها", true], ["/customer/credits", "اعتبار من"], ["/customer/info", "اطلاعات من"]];
 export const TECH_LINKS_APPROVED: [string, string, boolean?][] = [
-  ["/technician", "صف درخواست‌ها", true], ["/technician/leave", "مرخصی"], ["/technician/account", "اطلاعات من"], ["/apply", "وضعیت همکاری"],
+  ["/technician", "صف درخواست‌ها", true], ["/technician/wallet", "کیف پول من"], ["/technician/leave", "مرخصی"], ["/technician/account", "اطلاعات من"], ["/apply", "وضعیت همکاری"],
 ];
 export const TECH_LINKS_PENDING: [string, string, boolean?][] = [["/apply", "درخواست همکاری", true], ["/technician/account", "اطلاعات من"]];
 
@@ -85,7 +86,7 @@ export const TECH_LINKS_PENDING: [string, string, boolean?][] = [["/apply", "د�
 const ROUTE_TITLES: [string, string][] = [
   ["/signin", "ورود کارشناس‌ها"], ["/signup", "ثبت‌نام کارشناس"], ["/forgot", "فراموشی رمز"], ["/reset", "تنظیم رمز تازه"], ["/policy/:key", "قوانین و سیاست‌ها"],
   ["/verify", "تأیید ایمیل و موبایل"], ["/apply", "درخواست همکاری"], ["/technician", "صف درخواست‌ها"], ["/technician/requests/:id", "درخواست"],
-  ["/technician/leave", "مرخصی"], ["/technician/account", "اطلاعات من"], ["/admin/totp", "ورود دومرحله‌ای"], ["/admin/start", "در حال بارگذاری"], ["/admin", "نمای کلی"], ["/admin/applications", "درخواست‌های همکاری"],
+  ["/technician/wallet", "کیف پول من"], ["/technician/leave", "مرخصی"], ["/technician/account", "اطلاعات من"], ["/admin/totp", "ورود دومرحله‌ای"], ["/admin/start", "در حال بارگذاری"], ["/admin", "نمای کلی"], ["/admin/applications", "درخواست‌های همکاری"],
   ["/admin/applications/:id", "بررسی درخواست همکاری"], ["/admin/admins", "مدیرها"], ["/admin/audit", "گزارش فعالیت"], ["/admin/outbox", "پیام‌های آزمایشی"],
   ["/admin/requests", "درخواست‌های مشتری"], ["/admin/requests/:id", "درخواست مشتری"], ["/admin/work", "کار فنی"], ["/admin/change-requests", "درخواست‌های اصلاح"],
   ["/admin/change-requests/:id", "بررسی درخواست اصلاح"], ["/admin/leave", "مرخصی‌ها"], ["/admin/onsite", "ویزیت‌های حضوری"], ["/admin/stats", "آمار درخواست‌ها"], ["/admin/payments", "پرداخت‌ها"], ["/admin/credits", "اعتبار مشتری‌ها"], ["/admin/adjustments", "اصلاح‌های اعتبار"], ["/admin/cashouts", "برداشت‌ها"], ["/admin/prices", "فهرست قیمت"], ["/admin/disputes", "اعتراض‌ها"], ["/admin/jobs", "کارهای پرداخت‌شده"], ["/admin/debts", "بدهی کارشناس‌ها"], ["/admin/subscriptions", "اشتراک‌ها"], ["/admin/account", "اطلاعات من"], ["/customer/signin", "ورود مشتری"],
@@ -239,6 +240,7 @@ export function App() {
         <Route path="/apply" element={<Require role="technician"><Apply /></Require>} />
         <Route path="/technician" element={<Require role="technician"><TechnicianHome /></Require>} />
         <Route path="/technician/requests/:id" element={<Require role="technician"><RequestDetail role="technician" /></Require>} />
+        <Route path="/technician/wallet" element={<Require role="technician"><TechnicianWallet /></Require>} />
         <Route path="/technician/leave" element={<Require role="technician"><Leave /></Require>} />
         <Route path="/technician/account" element={<Require role="technician"><Account /></Require>} />
         <Route path="/admin/totp" element={<Require role="admin" totp={false}><AdminTotp /></Require>} />
