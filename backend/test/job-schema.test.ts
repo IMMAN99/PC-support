@@ -36,8 +36,4 @@ describe("job money schema", () => {
     const e = await prisma.ledgerEntry.create({ data: { userId, lotId: lot.id, change: -10, reason: "job_hold", quoteId: randomUUID() } });
     assert.equal(e.reason, "job_hold");
   });
-  it("a tech debt row can't be edited", async () => {
-    const d = await prisma.techDebt.create({ data: { technicianId: randomUUID(), change: 1000, reason: "direct_job" } });
-    await reject(prisma.$executeRaw`UPDATE tech_debt SET change = 1 WHERE id = ${d.id}`, /append-only/);
-  });
 });

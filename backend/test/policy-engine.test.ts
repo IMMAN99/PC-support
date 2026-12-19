@@ -5,7 +5,7 @@ import { decide, type Ctx, type Rule } from "../src/policy/engine.js";
 const ctx = (action: string): Ctx => ({
   person: { id: "u1", accountType: "staff", roles: ["md"], totp: true, banned: false, senior: false, technicianStatus: null, cityId: null },
   action,
-  env: { stage: 0, strict: false, refundLimitCredits: 45, goodwillLimitCredits: 45, cashoutLimitToman: 2_000_000 },
+  env: { stage: 0, strict: false, refundLimitCredits: 45, goodwillLimitCredits: 45, cashoutLimitToman: 2_000_000, payoutLimitToman: 20_000_000 },
 });
 const allow = (name: string, actions: Rule["actions"], when: Rule["when"] = () => true): Rule =>
   ({ name, effect: "allow", actions, reason: name, when });

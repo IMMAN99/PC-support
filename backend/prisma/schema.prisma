@@ -246,6 +246,9 @@ model User {
   banExpires        DateTime?
   twoFactorEnabled  Boolean?           @default(false)
   isSenior          Boolean?           @default(false)
+  payoutSheba          String?
+  payoutShebaHolder    String?
+  payoutShebaChangedAt DateTime?
   sessions          Session[]
   accounts          Account[]
   twofactors        TwoFactor[]
@@ -660,10 +663,23 @@ enum PayMethod {
   direct
 }
 
-enum DebtReason {
-  direct_job
+enum WalletReason {
+  job_earning
+  earning_reversal
+  direct_job_share
   dispute_refund
   repayment
+  payout_hold
+  payout_release
+}
+
+enum PayoutStatus {
+  requested
+  prepared
+  approved
+  paid
+  rejected
+  cancelled
 }
 
 model PriceItem {
@@ -765,18 +781,44 @@ model Dispute {
   @@map("dispute")
 }
 
-/// What a technician owes the company, in Toman: + owed, - repaid. Append-only (database trigger).
-model TechDebt {
-  id           String     @id @default(uuid())
+/// A technician's wallet, in Toman: + money to the technician, - money owed or paid out. Append-only (database trigger).
+/// claude/Poshtiban_PC_Technician_Pay_Design.md
+model TechWalletEntry {
+  id           String       @id @default(uuid())
   technicianId String
-  quoteId      String?
   change       Int
-  reason       DebtReason
+  reason       WalletReason
+  quoteId      String?
+  payoutId     String?
+  availableAt  DateTime?
   bankRef      String?
   actorId      String?
   note         String?
-  createdAt    DateTime   @default(now())
+  createdAt    DateTime     @default(now())
 
   @@index([technicianId])
-  @@map("tech_debt")
+  @@index([quoteId])
+  @@index([payoutId])
+  @@map("tech_wallet_entry")
+}
+
+/// A technician's withdrawal request; Sheba copied at request time. One open (requested/prepared/approved) per technician.
+model TechPayout {
+  id           String       @id @default(uuid())
+  technicianId String
+  amountToman  Int
+  sheba        String
+  shebaHolder  String
+  status       PayoutStatus @default(requested)
+  preparedBy   String?
+  approvedBy   String?
+  paidBy       String?
+  bankRef      String?
+  rejectReason String?
+  createdAt    DateTime     @default(now())
+  updatedAt    DateTime     @updatedAt
+
+  @@index([technicianId])
+  @@index([status])
+  @@map("tech_payout")
 }

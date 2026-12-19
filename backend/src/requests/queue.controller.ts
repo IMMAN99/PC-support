@@ -8,6 +8,7 @@ import { canDoTechWork, TechWorkGuard, techActor } from "../technicians/tech-wor
 import { claim, move, release, type MoveInput, type RequestActor } from "./moves.js";
 import { ACTIVE, summarize } from "./rules.js";
 import { assertCan } from "../policy/can.decorator.js";
+import { overDebtLimit } from "../wallet/wallet.js";
 import { staffMoneyView } from "../jobs/jobs.js";
 
 const SUMMARY = { id: true, code: true, type: true, category: true, os: true, tool: true, description: true, createdAt: true, isSample: true,
@@ -31,7 +32,8 @@ export class QueueController {
       prisma.serviceRequest.findMany({ where: { assigneeId: me.id, status: "appointment_scheduled" }, orderBy: { appointmentAt: "asc" },
         select: { id: true, code: true, appointmentKind: true, appointmentAt: true } }),
     ]);
-    return { isSenior: me.isSenior, waiting: waiting.map(toSummary), escalated: escalated.map(toSummary), mine, appointments };
+    return { isSenior: me.isSenior, waiting: waiting.map(toSummary), escalated: escalated.map(toSummary), mine, appointments,
+      debtLimitReached: await overDebtLimit(prisma, me.id) };
   }
 
   @Post("queue/:id/claim")
