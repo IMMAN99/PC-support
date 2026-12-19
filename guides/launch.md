@@ -95,11 +95,21 @@ SMS_PROVIDER=smsir                 # or kavenegar
 SMS_API_KEY=YOUR_SMS_KEY
 SMS_TEMPLATE=YOUR_TEMPLATE_ID      # sms.ir: the number; Kavenegar: the name
 SMS_TEMPLATE_PARAM=Code            # sms.ir only: the parameter name in the template, without #
+SMS_PLAN_TEMPLATE=YOUR_PLAN_TEMPLATE  # plan renewal reminder (see below); empty = reminders skipped
 SMTP_URL=smtps://USER:PASSWORD@SMTP_HOST:465
 SMTP_FROM=Poshtiban PC <no-reply@your-domain>
 PAYMENT_GATEWAY=zarinpal
 ZARINPAL_MERCHANT_ID=YOUR_MERCHANT_CODE
 ```
+
+Plan renewal reminder: a second template in the same SMS panel, same parameter name as the sign-in template. Text approved by the owner 2026-12-18 (sms.ir; on Kavenegar write `%token%` instead of `#Code#`):
+
+```
+پشتیبان پی‌سی
+طرح ماهانه‌ات تا #Code# تمام می‌شود. برای تمدید به «اعتبار من» در پنل برو.
+```
+
+The date is sent as a Jalali date, e.g. ۱۴۰۵/۱۰/۰۱. [unverified: whether Kavenegar accepts `/` and Persian digits in the token.]
 
 Then:
 

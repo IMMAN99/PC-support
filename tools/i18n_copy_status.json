@@ -215,7 +215,7 @@
     "plans.buy.title": "approved",
     "plans.buy.custom.1": "approved",
     "plans.buy.custom.2": "approved",
-    "plans.buy.note": "draft",
+    "plans.buy.note": "approved",
     "plans.monthly.title": "approved",
     "plans.monthly.note": "approved",
     "plans.monthly.phone": "approved",
@@ -886,9 +886,9 @@
     "help.panel.ai.li.5": "approved",
     "booking.count.one": "approved",
     "plans.offer": "approved",
-    "plans.buy.link": "draft",
-    "api.error.notEnoughCredits": "draft",
-    "plans.buy.plan": "draft"
+    "plans.buy.link": "approved",
+    "api.error.notEnoughCredits": "approved",
+    "plans.buy.plan": "approved"
   },
   "fa_changes": {
     "ai.ocr.trying": {
@@ -2754,26 +2754,26 @@
     "plans.buy.link": {
       "from": null,
       "to": "خرید اعتبار در پنل من",
-      "status": "draft",
-      "note": "Money project 1 (2026-12-16): link from the site's credit section to the portal's «اعتبار من» page."
+      "status": "approved",
+      "note": "Money project 1 (2026-12-16): link from the site's credit section to the portal's «اعتبار من» page. Approved by the owner 2026-12-18."
     },
     "api.error.notEnoughCredits": {
       "from": null,
       "to": "اعتبارت برای هزینهٔ آمدن کارشناس کافی نیست. اول از «اعتبار من» اعتبار بخر.",
-      "status": "draft",
-      "note": "Money project 2 (2026-12-17): booking a technician visit holds the visit fee from credits."
+      "status": "approved",
+      "note": "Money project 2 (2026-12-17): booking a technician visit holds the visit fee from credits. Approved by the owner 2026-12-18."
     },
     "plans.buy.plan": {
       "from": null,
       "to": "خرید طرح",
-      "status": "draft",
-      "note": "Money project 3 (2026-12-18): button on each monthly plan card; opens «اعتبار من» with that plan picked."
+      "status": "approved",
+      "note": "Money project 3 (2026-12-18): button on each monthly plan card; opens «اعتبار من» with that plan picked. Approved by the owner 2026-12-18."
     },
     "plans.buy.note": {
       "from": "خرید آنلاین اعتبار با فعال شدن درگاه پرداخت باز می‌شود. اعتبار خریداری‌شده تا ۱۲ ماه قابل استفاده است. هیچ‌وقت مستقیم به کارشناس پول نده.",
       "to": "خرید آنلاین اعتبار با فعال شدن درگاه پرداخت باز می‌شود. اعتبار خریداری‌شده تا ۱۲ ماه قابل استفاده است. برای کار از راه دور هیچ‌وقت مستقیم به کارشناس پول نده.",
-      "status": "draft",
-      "note": "Money project 2 (2026-12-17): in-person jobs may be paid directly to the technician (Snapp cash-ride rule); the never-pay rule is for remote work."
+      "status": "approved",
+      "note": "Money project 2 (2026-12-17): in-person jobs may be paid directly to the technician (Snapp cash-ride rule); the never-pay rule is for remote work. Approved by the owner 2026-12-18."
     }
   }
 }
