@@ -40,6 +40,7 @@ import { CustomerJobsController } from "./jobs/customer-jobs.controller.js";
 import { AdminJobsController } from "./jobs/disputes.controller.js";
 import { AdminDebtsController, TechnicianDebtController } from "./jobs/debts.controller.js";
 import { TechnicianWalletController } from "./wallet/technician-wallet.controller.js";
+import { AdminPayoutsController, AdminWalletsController } from "./wallet/admin-wallet.controller.js";
 @Module({
   imports: [
     // AuthModule registers a global guard: every route needs a session unless marked @AllowAnonymous().
@@ -52,7 +53,7 @@ import { TechnicianWalletController } from "./wallet/technician-wallet.controlle
     HealthController, MeController, PoliciesController, SignUpController, ApplicantController, TechnicianDashboardController, TechnicianAccountController, TechnicianChangeRequestsController,
     PublicRequestsController, QueueController, RequestDetailController, PresenceController, CustomerController,
     AuditController, AdminApplicationsController, AdminPeopleController, AdminRequestsController, AdminChangeRequestsController, TechnicianLeaveController, AdminLeaveController,
-    SearchStatsController, HumanCheckController, StaffController, MePermissionsController, RequestStatsController, OnsiteController, CustomerPaymentsController, CustomerPlanController, AdminSubscriptionsController, PaymentsCallbackController, AdjustmentsController, CustomerCashoutsController, AdminCashoutsController, MoneyAdminController, PriceItemsController, AdminPricesController, TechnicianJobsController, CustomerJobsController, AdminJobsController, TechnicianDebtController, AdminDebtsController, TechnicianWalletController,
+    SearchStatsController, HumanCheckController, StaffController, MePermissionsController, RequestStatsController, OnsiteController, CustomerPaymentsController, CustomerPlanController, AdminSubscriptionsController, PaymentsCallbackController, AdjustmentsController, CustomerCashoutsController, AdminCashoutsController, MoneyAdminController, PriceItemsController, AdminPricesController, TechnicianJobsController, CustomerJobsController, AdminJobsController, TechnicianDebtController, AdminDebtsController, TechnicianWalletController, AdminWalletsController, AdminPayoutsController,
     ...(config.isDev ? [DevOutboxController] : []),
   ],
 })

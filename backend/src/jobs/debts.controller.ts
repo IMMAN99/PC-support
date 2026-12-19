@@ -32,7 +32,7 @@ export class TechnicianDebtController {
 @AdminOnly()
 export class AdminDebtsController {
   @Get()
-  @Can("debts.view")
+  @Can("wallets.view")
   async list() {
     const ids = (await prisma.techWalletEntry.groupBy({ by: ["technicianId"] })).map((s) => s.technicianId);
     const users = await prisma.user.findMany({ where: { id: { in: ids } }, select: { id: true, name: true } });
@@ -43,7 +43,7 @@ export class AdminDebtsController {
   }
 
   @Get(":technicianId")
-  @Can("debts.view")
+  @Can("wallets.view")
   one(@Param("technicianId") technicianId: string) { return debtOf(technicianId); }
 
   /** Finance records money a technician paid back (bank reference required); never more than is owed. */

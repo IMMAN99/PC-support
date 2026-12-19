@@ -6,7 +6,7 @@ import { ACTIONS, RULES, type Action } from "../src/policy/rules.js";
 const ctx = (roles: StaffRole[], action: Action, extra: Partial<Ctx> = {}, strict = false): Ctx => ({
   person: { id: "me", accountType: "staff", roles, totp: true, banned: false, senior: false, technicianStatus: null, cityId: null },
   action,
-  env: { stage: 0, strict, refundLimitCredits: 45, goodwillLimitCredits: 45, cashoutLimitToman: 2_000_000 },
+  env: { stage: 0, strict, refundLimitCredits: 45, goodwillLimitCredits: 45, cashoutLimitToman: 2_000_000, payoutLimitToman: 20_000_000 },
   ...extra,
 });
 const person = (roles: StaffRole[]) => ({ id: "me", accountType: "staff" as const, roles, totp: true, banned: false, senior: false, technicianStatus: null, cityId: null });
@@ -92,6 +92,25 @@ describe("policy rules", () => {
   it("recording a cash-out paid by the person who approved it is refused", () => {
     const d = decide(RULES, ctx(["billing"], "cashouts.mark_paid", { person: { ...person(["billing"]), id: "u1" }, record: { approvedBy: "u1" } }));
     assert.deepEqual([d.allowed, d.rule], [false, "money-prepare-approve"]);
+  });
+
+  it("technician payouts: billing prepares and pays, finance approves, support sees wallets", () => {
+    const can = (roles: StaffRole[], a: string, record: Record<string, unknown> = { preparedBy: "x", approvedBy: "y", amountToman: 1 }) => decide(RULES, ctx(roles, a as Action, { record })).allowed;
+    for (const a of ["wallets.view", "payouts.view", "payouts.prepare", "payouts.mark_paid"]) assert.equal(can(["billing"], a), true, `billing ${a}`);
+    for (const a of ["wallets.view", "payouts.view", "payouts.approve", "debts.record"]) assert.equal(can(["finance_manager"], a), true, `finance ${a}`);
+    assert.equal(can(["billing"], "payouts.approve"), false);
+    assert.equal(can(["finance_manager"], "payouts.prepare"), false);
+    assert.equal(can(["finance_manager"], "payouts.mark_paid"), false);
+    assert.equal(can(["support"], "wallets.view"), true);
+    assert.equal(can(["support"], "payouts.view"), false);
+    assert.equal(can(["dispatcher"], "wallets.view"), false);
+    const own = (a: string, record: Record<string, unknown>) => decide(RULES, ctx(["md"], a as Action, { person: { ...person(["md"]), id: "u1" }, record }));
+    assert.equal(own("payouts.approve", { preparedBy: "u1", amountToman: 1 }).rule, "money-prepare-approve");
+    assert.equal(own("payouts.mark_paid", { approvedBy: "u1" }).rule, "money-prepare-approve");
+    const fin = (amountToman: number) => decide(RULES, ctx(["finance_manager"], "payouts.approve" as Action, { record: { preparedBy: "x", amountToman } }));
+    assert.equal(fin(20_000_001).rule, "over-limit-needs-md");
+    assert.equal(fin(20_000_000).allowed, true);
+    assert.equal(decide(RULES, ctx(["billing"], "payouts.prepare" as Action, { record: { status: "approved" } })).rule, "approved-reject-needs-approver");
   });
 
   it("over the limits only md approves", () => {

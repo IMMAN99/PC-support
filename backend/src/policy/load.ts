@@ -84,6 +84,7 @@ export async function loadEnv(): Promise<Env> {
     refundLimitCredits: s["limits.refund_credits"] as number,
     goodwillLimitCredits: s["limits.goodwill_credits"] as number,
     cashoutLimitToman: s["limits.cashout_toman"] as number,
+    payoutLimitToman: s["limits.payout_toman"] as number,
   };
 }
 

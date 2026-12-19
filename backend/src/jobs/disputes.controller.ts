@@ -88,7 +88,8 @@ export class AdminJobsController {
       chargedAt: { ...(date(from) ? { gte: date(from) } : {}), ...(date(to) ? { lte: date(to) } : {}) } },
       orderBy: { chargedAt: "desc" }, take: 200, include: { request: { select: { code: true } } } });
     const who = await names(rows.map((q) => q.technicianId));
-    return rows.map((q) => ({ id: q.id, requestCode: q.request.code, kind: q.kind, technicianId: q.technicianId, technicianName: q.technicianId ? who.get(q.technicianId) ?? null : null,
+    const earned = new Map((await prisma.techWalletEntry.findMany({ where: { quoteId: { in: rows.map((q) => q.id) }, reason: "job_earning" } })).map((e) => [e.quoteId, e.change]));
+    return rows.map((q) => ({ earningToman: earned.get(q.id) ?? null, id: q.id, requestCode: q.request.code, kind: q.kind, technicianId: q.technicianId, technicianName: q.technicianId ? who.get(q.technicianId) ?? null : null,
       credits: q.credits, tomanValue: q.tomanValue, offPercent: q.offPercent, payMethod: q.payMethod, chargedAt: q.chargedAt, chargedBy: q.chargedBy, refundedAt: q.refundedAt }));
   }
 }
