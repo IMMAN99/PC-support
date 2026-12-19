@@ -72,11 +72,22 @@ describe("staff wallets and payout steps", () => {
     assert.deepEqual(both.map((r) => r.status).sort(), [200, 409]);
     assert.equal((await step(finance.agent, id, "reject", { reason: "بررسی دوباره" })).status, 200);
   });
+  it("nobody acts on their own payout", async () => {
+    await prisma.user.update({ where: { id: md.id }, data: { payoutSheba: VALID_SHEBA, payoutShebaHolder: "مدیر", payoutShebaChangedAt: new Date(Date.now() - 30 * 86_400_000) } });
+    await prisma.techWalletEntry.create({ data: { technicianId: md.id, change: 500000, reason: "job_earning", availableAt: new Date(Date.now() - 1000) } });
+    const r = await post(md.agent, "/api/technician/wallet/withdrawals", { amountToman: 500000 });
+    assert.equal(r.status, 201);
+    const own = await step(md.agent, r.body.id, "prepare");
+    assert.deepEqual([own.status, own.body.message], [403, "POLICY_DENIED:payout-not-own"]);
+    await step(billing.agent, r.body.id, "prepare");
+    assert.equal((await step(md.agent, r.body.id, "approve")).body.message, "POLICY_DENIED:payout-not-own");
+    assert.equal((await step(finance.agent, r.body.id, "reject", { reason: "آزمایشی" })).status, 200);
+  });
   it("billing sees full Sheba on payouts; support lists wallets without Sheba and can't see payouts", async () => {
     type Row = { technicianId: string; sheba: string; shebaHolder: string; status: string };
     const mine = (rows: Row[]) => rows.filter((r) => r.technicianId === t1.userId); // other suites leave payouts behind
     const rows = mine((await billing.agent.get("/api/admin/payouts")).body);
-    assert.equal(rows.length, 4);
+    assert.equal(rows.length, 4); // md's own payout belongs to md, not t1
     assert.deepEqual([rows[0].sheba, rows[0].shebaHolder], [VALID_SHEBA, "علی رضایی"]);
     assert.deepEqual(mine((await billing.agent.get("/api/admin/payouts?status=paid")).body).map((r) => r.status), ["paid", "paid"]);
     assert.equal((await support.agent.get("/api/admin/payouts")).status, 403);

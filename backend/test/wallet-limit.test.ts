@@ -49,6 +49,12 @@ describe("debt limit stops new jobs", () => {
     const a = await post(md.agent, `/api/admin/onsite/${r.id}/assign`, { technicianId: t1.userId });
     assert.deepEqual([a.status, a.body.message], [409, "DEBT_LIMIT"]);
   });
+  it("swapping a scheduled visit to a blocked technician → DEBT_LIMIT", async () => {
+    const r = await fresh({ type: "onsite", category: "نصب ویندوز", description: "نصب ویندوز", visitChoice: "office" });
+    await prisma.serviceRequest.update({ where: { id: r.id }, data: { status: "appointment_scheduled", assigneeId: t2.userId, appointmentAt: new Date(Date.now() + 86_400_000), appointmentKind: "office" } });
+    const a = await post(md.agent, `/api/admin/onsite/${r.id}/swap`, { technicianId: t1.userId });
+    assert.deepEqual([a.status, a.body.message], [409, "DEBT_LIMIT"]);
+  });
   it("paying back below the limit unblocks", async () => {
     await prisma.techWalletEntry.create({ data: { technicianId: t1.userId, change: 1, reason: "repayment" } });
     const { request } = await claimedRequest(app, t1);

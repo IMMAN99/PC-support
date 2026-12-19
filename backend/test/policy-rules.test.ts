@@ -111,6 +111,8 @@ describe("policy rules", () => {
     assert.equal(fin(20_000_001).rule, "over-limit-needs-md");
     assert.equal(fin(20_000_000).allowed, true);
     assert.equal(decide(RULES, ctx(["billing"], "payouts.prepare" as Action, { record: { status: "approved" } })).rule, "approved-reject-needs-approver");
+    for (const [roles, a] of [[["billing"], "payouts.prepare"], [["finance_manager"], "payouts.approve"], [["billing"], "payouts.mark_paid"], [["md"], "payouts.approve"]] as const)
+      assert.equal(decide(RULES, ctx([...roles], a as Action, { record: { technicianId: "me", preparedBy: "x", approvedBy: "y", amountToman: 1 } })).rule, "payout-not-own", `${roles} ${a}`);
   });
 
   it("over the limits only md approves", () => {

@@ -69,6 +69,8 @@ export const RULES: readonly Rule[] = [
     when: (c) => (c.action === "cashouts.mark_paid" || c.action === "payouts.mark_paid" ? c.record?.approvedBy : c.record?.preparedBy) === c.person.id },
   { name: "over-limit-needs-md", effect: "deny", actions: ["adjustments.approve", "cashouts.approve", "payouts.approve"], reason: "above the limit only the MD approves",
     when: (c) => !c.person.roles.includes("md") && overLimit(c) },
+  { name: "payout-not-own", effect: "deny", actions: ["payouts.prepare", "payouts.approve", "payouts.mark_paid"],
+    reason: "nobody handles their own withdrawal", when: (c) => !!c.record?.technicianId && c.record.technicianId === c.person.id },
   { name: "dispute-not-own-job", effect: "deny", actions: ["disputes.decide"], reason: "nobody decides a dispute about their own job",
     when: (c) => c.record?.technicianId === c.person.id },
   { name: "approved-reject-needs-approver", effect: "deny", actions: ["cashouts.prepare", "payouts.prepare"],

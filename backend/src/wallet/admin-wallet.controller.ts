@@ -53,6 +53,7 @@ export class AdminPayoutsController {
   @HttpCode(200)
   async prepare(@Param("id", ParseUUIDPipe) id: string, @Req() req: AdminReq) {
     const p = await this.load(id, "requested");
+    await assertCan(req.session.user.id, "payouts.prepare", { technicianId: p.technicianId, status: p.status });
     await this.step(id, "requested", { status: "prepared", preparedBy: req.session.user.id });
     await writeAudit({ action: "payout.prepared", actorId: req.session.user.id, target: id, details: { amountToman: p.amountToman, shebaLast4: shebaLast4(p.sheba) } });
     return { id, status: "prepared" };
@@ -63,7 +64,7 @@ export class AdminPayoutsController {
   @HttpCode(200)
   async approve(@Param("id", ParseUUIDPipe) id: string, @Req() req: AdminReq) {
     const p = await this.load(id, "prepared");
-    await assertCan(req.session.user.id, "payouts.approve", { preparedBy: p.preparedBy, amountToman: p.amountToman });
+    await assertCan(req.session.user.id, "payouts.approve", { preparedBy: p.preparedBy, amountToman: p.amountToman, technicianId: p.technicianId });
     await this.step(id, "prepared", { status: "approved", approvedBy: req.session.user.id });
     await writeAudit({ action: "payout.approved", actorId: req.session.user.id, target: id, details: { amountToman: p.amountToman, shebaLast4: shebaLast4(p.sheba) } });
     return { id, status: "approved" };
@@ -76,7 +77,7 @@ export class AdminPayoutsController {
     const bankRef = typeof b?.bankRef === "string" ? b.bankRef.trim() : "";
     if (bankRef.length < 4 || bankRef.length > 40) throw new BadRequest("BANK_REF_REQUIRED");
     const p = await this.load(id, "approved");
-    await assertCan(req.session.user.id, "payouts.mark_paid", { approvedBy: p.approvedBy });
+    await assertCan(req.session.user.id, "payouts.mark_paid", { approvedBy: p.approvedBy, technicianId: p.technicianId });
     await this.step(id, "approved", { status: "paid", paidBy: req.session.user.id, bankRef }); // the hold line is the final debit
     await writeAudit({ action: "payout.paid", actorId: req.session.user.id, target: id, details: { amountToman: p.amountToman, bankRef, shebaLast4: shebaLast4(p.sheba) } });
     return { id, status: "paid" };
@@ -94,8 +95,8 @@ export class AdminPayoutsController {
     if (!p) throw new NotFoundException("PAYOUT_NOT_FOUND");
     // the preparer may pull back only what is not yet approved; an approved one needs an approver
     let asApprover = false;
-    try { await assertCan(me, "payouts.prepare", { status: p.status }); }
-    catch (e) { try { await assertCan(me, "payouts.approve"); asApprover = true; } catch { throw e; } }
+    try { await assertCan(me, "payouts.prepare", { status: p.status, technicianId: p.technicianId }); }
+    catch (e) { try { await assertCan(me, "payouts.approve", { technicianId: p.technicianId }); asApprover = true; } catch { throw e; } }
     await endPayout(id, asApprover ? ["requested", "prepared", "approved"] : ["requested", "prepared"], { status: "rejected", rejectReason: reason }, me);
     await writeAudit({ action: "payout.rejected", actorId: me, target: id, details: { reason, amountToman: p.amountToman } });
     return { id, status: "rejected" };

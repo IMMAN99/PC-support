@@ -11,12 +11,14 @@ export async function lockWallet(tx: Tx, technicianId: string): Promise<void> {
   await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`wallet:${technicianId}`}))`;
 }
 
-/** Available = every line except waiting earnings; an earning waits until availableAt and while its quote has an open dispute. */
+/** Available = every line except waiting earnings; an earning waits until availableAt and while its quote has an open dispute.
+ *  A reversed earning is settled at once (its reversal already counts), so an approved dispute leaves no false debt. */
 export async function walletOf(db: Tx | typeof prisma, technicianId: string, now = new Date()): Promise<{ available: number; waiting: number; total: number }> {
   const [r] = await db.$queryRaw<{ total: bigint | null; waiting: bigint | null }[]>`
     SELECT SUM(w.change) AS total,
            SUM(w.change) FILTER (WHERE w.reason = 'job_earning' AND (w."availableAt" > ${now}
-             OR EXISTS (SELECT 1 FROM dispute d WHERE d."quoteId" = w."quoteId" AND d.status = 'open'))) AS waiting
+             OR EXISTS (SELECT 1 FROM dispute d WHERE d."quoteId" = w."quoteId" AND d.status = 'open'))
+             AND NOT EXISTS (SELECT 1 FROM tech_wallet_entry r WHERE r."quoteId" = w."quoteId" AND r.reason = 'earning_reversal')) AS waiting
     FROM tech_wallet_entry w WHERE w."technicianId" = ${technicianId}`;
   const total = Number(r?.total ?? 0), waiting = Number(r?.waiting ?? 0);
   return { available: total - waiting, waiting, total };

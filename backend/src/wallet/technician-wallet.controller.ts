@@ -19,12 +19,13 @@ export async function walletView(technicianId: string, now = new Date()) {
   const quoteIds = rows.map((r) => r.quoteId).filter((x): x is string => !!x);
   const quotes = await prisma.quote.findMany({ where: { id: { in: quoteIds } }, select: { id: true, request: { select: { code: true } }, dispute: { select: { status: true } } } });
   const q = new Map(quotes.map((x) => [x.id, x]));
+  const reversed = new Set(rows.filter((r) => r.reason === "earning_reversal").map((r) => r.quoteId));
   return {
     available: w.available, waiting: w.waiting, owed: Math.max(0, -w.available),
     debtLimitToman: s["pay.debt_limit_toman"] as number, minWithdrawalToman: s["pay.min_withdrawal_toman"] as number,
     lines: rows.map((r) => {
       const quote = r.quoteId ? q.get(r.quoteId) : undefined;
-      const waiting = r.reason === "job_earning" && (!!r.availableAt && r.availableAt > now || quote?.dispute?.status === "open");
+      const waiting = r.reason === "job_earning" && !reversed.has(r.quoteId) && (!!r.availableAt && r.availableAt > now || quote?.dispute?.status === "open");
       return { id: r.id, at: r.createdAt, change: r.change, reason: r.reason, requestCode: quote?.request.code ?? null, availableAt: r.availableAt, waiting };
     }),
   };

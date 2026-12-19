@@ -118,6 +118,7 @@ describe("technicians earn on charge", () => {
     const d = await prisma.dispute.create({ data: { quoteId: q.id, customerId, reason: "هنوز خراب است" } });
     assert.equal((await walletOf(prisma, t)).available, 0);
     assert.equal((await post(finance.agent, `/api/admin/disputes/${d.id}/approve`, { note: "پول برگشت" })).status, 200);
+    assert.deepEqual(await walletOf(prisma, t), { available: 0, waiting: 0, total: 0 }); // no false debt before availableAt
     const lines = await prisma.techWalletEntry.findMany({ where: { quoteId: q.id }, orderBy: { createdAt: "asc" } });
     assert.deepEqual(lines.map((l) => [l.reason, l.change]), [["job_earning", 441000], ["earning_reversal", -441000]]);
     assert.deepEqual(await walletOf(prisma, t, new Date(Date.now() + 100 * HOUR)), { available: 0, waiting: 0, total: 0 });
