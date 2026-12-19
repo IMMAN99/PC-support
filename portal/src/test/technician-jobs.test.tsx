@@ -83,7 +83,7 @@ describe("technician job money", () => {
   });
   it("technician home shows what is owed to the company", async () => {
     routes["GET /api/queue"] = () => [200, { isSenior: false, waiting: [], escalated: [], mine: null, appointments: [] }];
-    routes["GET /api/technician/debt"] = () => [200, { balanceToman: 94500, lines: [] }];
+    routes["GET /api/technician/wallet"] = () => [200, { available: -94500, waiting: 0, owed: 94500, debtLimitToman: 2000000, minWithdrawalToman: 500000, lines: [] }];
     routes["GET /api/presence/me"] = () => [200, { available: false }];
     show("/technician");
     expect(await screen.findByText(/بدهی به شرکت: ۹۴٬۵۰۰ تومان/)).toBeTruthy();

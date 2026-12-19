@@ -4,6 +4,7 @@ import type { Prisma, Quote, QuoteKind } from "../generated/prisma/client.js";
 import { readSettings } from "../policy/load.js";
 import { holdForQuote, releaseQuote } from "../credits/ledger.js";
 import { prisma } from "../prisma.js";
+import { earnFor } from "../wallet/earnings.js";
 import { ACTIVE, latinDigits } from "../requests/rules.js";
 import type { RequestActor } from "../requests/moves.js";
 
@@ -71,10 +72,11 @@ export async function staffMoneyView(requestId: string) {
 export const conflict = (code: string) => new ConflictException(code);
 export const badRequest = (code: string) => new BadRequestException(code);
 
-/** Charges a quote at most once (guarded status change). The hold is the debit; nothing is written to the ledger. */
+/** Charges a quote at most once (guarded status change). The hold is the debit; nothing is written to the customer ledger. */
 export async function chargeQuote(tx: Tx, quoteId: string, by: "customer" | "auto" | "dispute" | "visit"): Promise<boolean> {
   const from = by === "visit" ? ["accepted" as const] : ["done" as const];
   const won = await tx.quote.updateMany({ where: { id: quoteId, status: { in: from } }, data: { status: "charged", chargedAt: new Date(), chargedBy: by } });
+  if (won.count === 1) await earnFor(tx, quoteId); // the technician's share, in the same transaction (pay design §9 rule 2)
   return won.count === 1;
 }
 

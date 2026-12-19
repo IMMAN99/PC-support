@@ -17,7 +17,7 @@ export type Person = {
   cityId: string | null;
 };
 
-export type Env = { stage: number; strict: boolean; refundLimitCredits: number; goodwillLimitCredits: number; cashoutLimitToman: number };
+export type Env = { stage: number; strict: boolean; refundLimitCredits: number; goodwillLimitCredits: number; cashoutLimitToman: number; payoutLimitToman: number };
 
 export type Ctx<A extends string = string> = { person: Person; action: A; record?: Record<string, unknown>; env: Env; reason?: string };
 

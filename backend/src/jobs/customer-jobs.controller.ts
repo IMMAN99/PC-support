@@ -85,7 +85,10 @@ export class CustomerJobsController {
     const since = directEnded ? q.updatedAt : q.doneAt ?? q.chargedAt;
     if (!(q.status === "done" || q.status === "charged" || directEnded) || q.refundedAt || !since) throw conflict("NOT_DISPUTABLE");
     const hours = (await readSettings())["jobs.dispute_hours"] as number;
-    if (Date.now() - since.getTime() > hours * 3_600_000) throw conflict("DISPUTE_CLOSED");
+    // the technician's share becomes withdrawable at availableAt (fixed at charge); a later, longer window must not reopen it
+    const earned = await prisma.techWalletEntry.findFirst({ where: { quoteId: id, reason: "job_earning" }, select: { availableAt: true } });
+    const closesAt = Math.min(since.getTime() + hours * 3_600_000, earned?.availableAt?.getTime() ?? Infinity);
+    if (Date.now() > closesAt) throw conflict("DISPUTE_CLOSED");
     try {
       const d = await prisma.dispute.create({ data: { quoteId: id, customerId: s.user.id, reason } });
       await writeAudit({ action: "job.disputed", actorId: s.user.id, target: q.requestId, ip: req.ip ?? null, details: { quoteId: id, disputeId: d.id } });

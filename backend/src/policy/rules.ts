@@ -16,6 +16,7 @@ export const ACTIONS = [
   "payments.view", "balances.view", "adjustments.prepare", "adjustments.approve",
   "cashouts.view", "cashouts.prepare", "cashouts.approve", "cashouts.mark_paid",
   "prices.edit", "disputes.view", "disputes.decide", "jobs.view", "debts.view", "debts.record", "subscriptions.view",
+  "wallets.view", "payouts.view", "payouts.prepare", "payouts.approve", "payouts.mark_paid",
 ] as const;
 export type Action = (typeof ACTIONS)[number];
 
@@ -33,6 +34,7 @@ export const hasForbiddenPair = (roles: Iterable<string>): boolean => {
 const overLimit = (c: Ctx): boolean => {
   const r = c.record ?? {};
   if (c.action === "cashouts.approve") return Number(r.amountToman ?? 0) > c.env.cashoutLimitToman;
+  if (c.action === "payouts.approve") return Number(r.amountToman ?? 0) > c.env.payoutLimitToman;
   const limit = r.kind === "refund" ? c.env.refundLimitCredits : c.env.goodwillLimitCredits;
   return Number(r.credits ?? 0) > limit || Number(r.recentCredits ?? 0) + Number(r.credits ?? 0) > limit;
 };
@@ -56,19 +58,22 @@ export const RULES: readonly Rule[] = [
   allow("city-lead", "city_lead", ["onsite.view", "onsite.assign", "onsite.schedule"], "runs the city's in-person visits"),
   // money (claude/Poshtiban_PC_Credits_Payments_Design.md §12): billing prepares and records, finance approves
   allow("billing", "billing", ["payments.view", "balances.view", "adjustments.prepare", "cashouts.view", "cashouts.prepare", "cashouts.mark_paid",
-    "disputes.view", "jobs.view", "debts.view", "subscriptions.view"], "prepares money movements"),
+    "disputes.view", "jobs.view", "debts.view", "subscriptions.view", "wallets.view", "payouts.view", "payouts.prepare", "payouts.mark_paid"], "prepares money movements"),
   allow("finance-manager", "finance_manager", ["payments.view", "balances.view", "adjustments.approve", "cashouts.view", "cashouts.approve",
-    "prices.edit", "disputes.view", "disputes.decide", "jobs.view", "debts.view", "debts.record", "subscriptions.view"], "approves money movements"),
-  allow("support-balances", "support", ["balances.view", "disputes.view", "subscriptions.view"], "answers customers about their credit"),
+    "prices.edit", "disputes.view", "disputes.decide", "jobs.view", "debts.view", "debts.record", "subscriptions.view", "wallets.view", "payouts.view", "payouts.approve"],
+    "approves money movements"),
+  allow("support-balances", "support", ["balances.view", "disputes.view", "subscriptions.view", "wallets.view"], "answers customers about their credit"),
 
-  { name: "money-prepare-approve", effect: "deny", actions: ["adjustments.approve", "cashouts.approve", "cashouts.mark_paid"],
+  { name: "money-prepare-approve", effect: "deny", actions: ["adjustments.approve", "cashouts.approve", "cashouts.mark_paid", "payouts.approve", "payouts.mark_paid"],
     reason: "the person who prepared or approved this can't take its next step",
-    when: (c) => (c.action === "cashouts.mark_paid" ? c.record?.approvedBy : c.record?.preparedBy) === c.person.id },
-  { name: "over-limit-needs-md", effect: "deny", actions: ["adjustments.approve", "cashouts.approve"], reason: "above the limit only the MD approves",
+    when: (c) => (c.action === "cashouts.mark_paid" || c.action === "payouts.mark_paid" ? c.record?.approvedBy : c.record?.preparedBy) === c.person.id },
+  { name: "over-limit-needs-md", effect: "deny", actions: ["adjustments.approve", "cashouts.approve", "payouts.approve"], reason: "above the limit only the MD approves",
     when: (c) => !c.person.roles.includes("md") && overLimit(c) },
+  { name: "payout-not-own", effect: "deny", actions: ["payouts.prepare", "payouts.approve", "payouts.mark_paid"],
+    reason: "nobody handles their own withdrawal", when: (c) => !!c.record?.technicianId && c.record.technicianId === c.person.id },
   { name: "dispute-not-own-job", effect: "deny", actions: ["disputes.decide"], reason: "nobody decides a dispute about their own job",
     when: (c) => c.record?.technicianId === c.person.id },
-  { name: "approved-reject-needs-approver", effect: "deny", actions: ["cashouts.prepare"],
+  { name: "approved-reject-needs-approver", effect: "deny", actions: ["cashouts.prepare", "payouts.prepare"],
     reason: "once approved, only an approver can pull a cash-out back", when: (c) => c.record?.status === "approved" },
   { name: "no-self-grant", effect: "deny", actions: ["staff.grant_role"], reason: "nobody grants a role to themselves",
     when: (c) => c.record?.targetUserId === c.person.id },

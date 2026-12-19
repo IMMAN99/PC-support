@@ -111,8 +111,8 @@ describe("disputes, job records and the sweep", () => {
     await post(finance.agent, `/api/admin/disputes/${await disputeId(quoteId)}/approve`, { note: "پول مشتری برگشت" });
     const b = await balanceOf(customer.userId);
     assert.deepEqual([b.available, b.cashable], [190, 90]);
-    const owed = await prisma.techDebt.aggregate({ where: { quoteId }, _sum: { change: true } });
-    assert.equal(owed._sum.change, 630000);
+    const owed = await prisma.techWalletEntry.aggregate({ where: { quoteId }, _sum: { change: true } });
+    assert.equal(owed._sum.change, -630000);
   });
 
   it("a direct-paid job ended as not fixed can be disputed; approval refunds and the technician owes all of it", async () => {
@@ -124,8 +124,8 @@ describe("disputes, job records and the sweep", () => {
     assert.equal((await dispute(customer, request.code, q.body.id)).status, 201);
     await post(finance.agent, `/api/admin/disputes/${await disputeId(q.body.id)}/approve`, { note: "مشتری پول داده بود" });
     assert.equal((await balanceOf(customer.userId)).cashable, 90);
-    const owed = await prisma.techDebt.aggregate({ where: { quoteId: q.body.id }, _sum: { change: true } });
-    assert.equal(owed._sum.change, 630000);
+    const owed = await prisma.techWalletEntry.aggregate({ where: { quoteId: q.body.id }, _sum: { change: true } });
+    assert.equal(owed._sum.change, -630000);
   });
   it("a not-fixed job paid with credits still can't be disputed", async () => {
     const { request, customer } = await claimedRequest(app, t1, { credits: 100 });

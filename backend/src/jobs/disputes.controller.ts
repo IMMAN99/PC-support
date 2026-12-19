@@ -7,6 +7,8 @@ import { CREDIT_TOMAN } from "../credits/pricing.js";
 import type { DisputeStatus } from "../generated/prisma/client.js";
 import { assertCan, Can } from "../policy/can.decorator.js";
 import { prisma } from "../prisma.js";
+import { addWalletLine, lockWallet } from "../wallet/wallet.js";
+import { reverseEarning } from "../wallet/earnings.js";
 import { badRequest, chargeQuote, conflict } from "./jobs.js";
 
 type AdminReq = Request & { session: { user: { id: string } } };
@@ -61,12 +63,16 @@ export class AdminJobsController {
         await releaseQuote(tx, q.id);
       } else if (q.payMethod === "direct") {   // the customer paid the technician: refund as credit, the technician owes all of it
         if (q.customerId) await addLot(tx, { userId: q.customerId, source: "refund", credits: q.credits, tomanPerCredit: CREDIT_TOMAN, actorId: me, reason: "adjustment" });
-        const owed = await tx.techDebt.aggregate({ where: { quoteId: q.id }, _sum: { change: true } });
-        const rest = (q.tomanValue ?? 0) - (owed._sum.change ?? 0);
-        if (q.technicianId && rest > 0) await tx.techDebt.create({ data: { technicianId: q.technicianId, quoteId: q.id, change: rest, reason: "dispute_refund", actorId: me } });
+        if (q.technicianId) {
+          await lockWallet(tx, q.technicianId);
+          const owed = -((await tx.techWalletEntry.aggregate({ where: { quoteId: q.id }, _sum: { change: true } }))._sum.change ?? 0);
+          const rest = (q.tomanValue ?? 0) - owed;
+          if (rest > 0) await addWalletLine(tx, { technicianId: q.technicianId, quoteId: q.id, change: -rest, reason: "dispute_refund", actorId: me });
+        }
         await tx.quote.update({ where: { id: q.id }, data: { refundedAt: new Date() } });
       } else {
         await refundQuote(tx, q.id, me);
+        await reverseEarning(tx, q.id, me);
         await tx.quote.update({ where: { id: q.id }, data: { refundedAt: new Date() } });
       }
     });
@@ -82,7 +88,8 @@ export class AdminJobsController {
       chargedAt: { ...(date(from) ? { gte: date(from) } : {}), ...(date(to) ? { lte: date(to) } : {}) } },
       orderBy: { chargedAt: "desc" }, take: 200, include: { request: { select: { code: true } } } });
     const who = await names(rows.map((q) => q.technicianId));
-    return rows.map((q) => ({ id: q.id, requestCode: q.request.code, kind: q.kind, technicianId: q.technicianId, technicianName: q.technicianId ? who.get(q.technicianId) ?? null : null,
+    const earned = new Map((await prisma.techWalletEntry.findMany({ where: { quoteId: { in: rows.map((q) => q.id) }, reason: "job_earning" } })).map((e) => [e.quoteId, e.change]));
+    return rows.map((q) => ({ earningToman: earned.get(q.id) ?? null, id: q.id, requestCode: q.request.code, kind: q.kind, technicianId: q.technicianId, technicianName: q.technicianId ? who.get(q.technicianId) ?? null : null,
       credits: q.credits, tomanValue: q.tomanValue, offPercent: q.offPercent, payMethod: q.payMethod, chargedAt: q.chargedAt, chargedBy: q.chargedBy, refundedAt: q.refundedAt }));
   }
 }

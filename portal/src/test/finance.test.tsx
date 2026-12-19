@@ -133,14 +133,4 @@ describe("finance and billing pages", () => {
     fireEvent.change(await screen.findByLabelText("کارشناس"), { target: { value: "t1" } });
     await waitFor(() => expect(calls.some((c) => c.url === "/api/admin/jobs?technicianId=t1")).toBe(true));
   });
-  it("finance records a repayment", async () => {
-    serve(FIN2, { "/api/admin/debts": (m) => m === "GET" ? [200, [{ technicianId: "t1", name: "سارا", balanceToman: 94500 }]] : [201, {}] });
-    show("/admin/debts");
-    expect(await screen.findByText(/۹۴٬۵۰۰ تومان/)).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "ثبت بازپرداخت سارا" }));
-    fireEvent.change(screen.getByLabelText("مبلغ (تومان)"), { target: { value: "۴۰۰۰۰" } });
-    fireEvent.change(screen.getByLabelText("کد پیگیری بانک"), { target: { value: "REF-7788" } });
-    fireEvent.click(screen.getByRole("button", { name: "ثبت" }));
-    await waitFor(() => expect(calls.find((c) => c.url === "/api/admin/debts/t1/repayment")?.body).toEqual({ amountToman: 40000, bankRef: "REF-7788" }));
-  });
 });
