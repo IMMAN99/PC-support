@@ -3,6 +3,7 @@ import type { RequestStatus } from "../generated/prisma/enums.js";
 import { Prisma } from "../generated/prisma/client.js";
 import { config } from "../config.js";
 import { prisma } from "../prisma.js";
+import { assertUnderDebtLimit } from "../wallet/wallet.js";
 import { releaseLiveQuotes } from "../jobs/jobs.js";
 
 export type RequestActor = { kind: "technician" | "admin"; id: string; isSenior?: boolean; onSite?: boolean };
@@ -56,6 +57,7 @@ export async function claim(id: string, actor: RequestActor) {
   if (r.status === "escalated" && !actor.isSenior) throw new ForbiddenException("SENIORS_ONLY");
   if (r.type === "onsite" && actor.onSite === false) throw new ForbiddenException("ONSITE_NOT_ALLOWED");
   if (r.status !== "new" && r.status !== "escalated") throw new ConflictException("ALREADY_TAKEN");
+  await assertUnderDebtLimit(prisma, actor.id);
   return apply(id, r.status, { assigneeId: null }, { assigneeId: actor.id, claimedAt: new Date(), waitingSince: null },
     actor.id, "assigned", null, "request.claimed").catch((e) => {
       if (e instanceof ConflictException && (e.message === "STATUS_CHANGED")) throw new ConflictException("ALREADY_TAKEN");
@@ -67,6 +69,7 @@ export async function adminAssign(id: string, technicianId: string, adminId: str
   const r = await load(id);
   if (r.status !== "new" && r.status !== "escalated") throw new ConflictException("NOT_ASSIGNABLE");
   await assertAssignableTarget(r, technicianId);
+  await assertUnderDebtLimit(prisma, technicianId);
   return apply(id, r.status, { assigneeId: null }, { assigneeId: technicianId, claimedAt: new Date(), waitingSince: null },
     adminId, "assigned", `assigned by admin`, "request.assigned");
 }

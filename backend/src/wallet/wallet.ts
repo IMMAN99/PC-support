@@ -1,4 +1,6 @@
+import { ConflictException } from "@nestjs/common";
 import type { WalletReason } from "../generated/prisma/client.js";
+import { readSettings } from "../policy/load.js";
 import type { Tx } from "../jobs/jobs.js";
 import { prisma } from "../prisma.js";
 
@@ -23,4 +25,14 @@ export async function walletOf(db: Tx | typeof prisma, technicianId: string, now
 export async function addWalletLine(tx: Tx, l: { technicianId: string; change: number; reason: WalletReason; quoteId?: string; payoutId?: string;
   availableAt?: Date; bankRef?: string; actorId?: string; note?: string | null }): Promise<void> {
   await tx.techWalletEntry.create({ data: l });
+}
+
+/** A technician owing more than pay.debt_limit_toman takes no new job (pay design §9 rule 7). */
+export async function overDebtLimit(db: Tx | typeof prisma, technicianId: string): Promise<boolean> {
+  const limit = (await readSettings())["pay.debt_limit_toman"] as number;
+  return (await walletOf(db, technicianId)).available < -limit;
+}
+
+export async function assertUnderDebtLimit(db: Tx | typeof prisma, technicianId: string): Promise<void> {
+  if (await overDebtLimit(db, technicianId)) throw new ConflictException("DEBT_LIMIT");
 }
