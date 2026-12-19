@@ -38,3 +38,9 @@ export async function overDebtLimit(db: Tx | typeof prisma, technicianId: string
 export async function assertUnderDebtLimit(db: Tx | typeof prisma, technicianId: string): Promise<void> {
   if (await overDebtLimit(db, technicianId)) throw new ConflictException("DEBT_LIMIT");
 }
+
+/** For a request move's `before` hook: checks the limit under the wallet lock, inside the move's transaction. */
+export async function debtLimitInTx(tx: Tx, technicianId: string): Promise<void> {
+  await lockWallet(tx, technicianId);
+  await assertUnderDebtLimit(tx, technicianId);
+}

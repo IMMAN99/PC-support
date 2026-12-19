@@ -308,7 +308,7 @@ export function AdminPayouts() {
         <label className="field"><span>شمارهٔ پیگیری بانک</span><input dir="ltr" maxLength={40} value={bankRef[p.id] ?? ""} onChange={(e) => setBankRef({ ...bankRef, [p.id]: e.target.value })} /></label>
         <button type="button" className="btn btn-primary" disabled={act.busy || (bankRef[p.id] ?? "").trim().length < 4} onClick={() => post(p.id, "paid", { bankRef: bankRef[p.id].trim() })}>ثبت واریز</button>
       </> : <span className="muted small">خودت تأییدش کرده‌ای؛ کس دیگری باید واریز را ثبت کند.</span>)}
-      {(can("payouts.prepare") || can("payouts.approve")) && <button type="button" className="btn-ghost" onClick={() => setReject({ id: p.id, reason: "" })}>رد</button>}
+      {(can("payouts.approve") || (can("payouts.prepare") && p.status !== "approved")) && <button type="button" className="btn-ghost" onClick={() => setReject({ id: p.id, reason: "" })}>رد</button>}
     </div>}
     {reject?.id === p.id && <div className="onsite-panel">
       <label className="field"><span>دلیل رد</span><input value={reject.reason} onChange={(e) => setReject({ ...reject, reason: e.target.value })} /></label>

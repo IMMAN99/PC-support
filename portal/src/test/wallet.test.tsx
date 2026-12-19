@@ -45,6 +45,12 @@ describe("technician wallet", () => {
     expect(screen.queryByText("بدهی به شرکت")).toBeNull();
     expect(screen.getAllByRole("link", { name: "کیف پول من" }).length).toBeGreaterThan(0);
   });
+  it("the objection time and Sheba lock follow the settings", async () => {
+    routes["GET /api/technician/wallet"] = () => [200, { ...WALLET, disputeHours: 72, shebaWaitDays: 10 }];
+    show("/technician/wallet");
+    expect(await screen.findByText("بعد از ۷۲ ساعت فرصت اعتراض مشتری")).toBeTruthy();
+    expect(screen.getByText("بعد از تغییر شبا، تا ۱۰ روز نمی‌توانی برداشت کنی.")).toBeTruthy();
+  });
   it("lists lines in words; a waiting line shows its date", async () => {
     show("/technician/wallet");
     expect(await screen.findByText(/سهم کار/)).toBeTruthy();
@@ -84,10 +90,11 @@ describe("technician wallet", () => {
   it("SHEBA_TOO_NEW shows its text", async () => {
     routes["GET /api/technician/wallet"] = () => [200, { ...WALLET, sheba: { last4: "9002", holder: "سارا محمدی", changedAt: "2026-12-18T08:00:00Z" } }];
     routes["POST /api/technician/wallet/withdrawals"] = () => [409, { message: "SHEBA_TOO_NEW" }];
+    routes["GET /api/technician/wallet"] = () => [200, { ...WALLET, shebaWaitDays: 7, sheba: { last4: "9002", holder: "سارا محمدی", changedAt: "2026-12-18T08:00:00Z" } }];
     show("/technician/wallet");
     fireEvent.change(await screen.findByLabelText("مبلغ (تومان)"), { target: { value: "500000" } });
     fireEvent.click(screen.getByRole("button", { name: "درخواست برداشت" }));
-    expect(await screen.findByText("شبای تازه تا ۷ روز برای برداشت قفل است.")).toBeTruthy();
+    expect(await screen.findByText("شبای تازه هنوز برای برداشت قفل است.")).toBeTruthy();
   });
   it("technician home shows the wallet summary link, not the old debt note", async () => {
     routes["GET /api/technician/wallet"] = () => [200, { ...WALLET, available: -95000, owed: 95000 }];

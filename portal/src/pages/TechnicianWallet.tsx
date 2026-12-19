@@ -3,7 +3,7 @@ import { api, faDate, faDigits, latinDigits } from "../api";
 import { ErrorNote, Icon, useAction } from "../components/ui";
 
 export interface Wallet {
-  available: number; waiting: number; owed: number; debtLimitToman: number; minWithdrawalToman: number;
+  available: number; waiting: number; owed: number; debtLimitToman: number; minWithdrawalToman: number; disputeHours?: number; shebaWaitDays?: number;
   lines: { id: string; at: string; change: number; reason: string; requestCode: string | null; availableAt: string | null; waiting: boolean }[];
   sheba?: { last4: string; holder: string; changedAt: string } | null;
   payout?: { id: string; amountToman: number; status: string; createdAt: string } | null;
@@ -54,7 +54,7 @@ export function TechnicianWallet() {
       {w && <>
         <div className="tiles">
           <div className="card tile"><strong className="tile-n">{n(Math.max(0, w.available))}</strong><span>قابل برداشت</span></div>
-          <div className="card tile"><strong className="tile-n">{n(w.waiting)}</strong><span>در انتظار</span><span className="muted small">بعد از ۴۸ ساعت فرصت اعتراض مشتری</span></div>
+          <div className="card tile"><strong className="tile-n">{n(w.waiting)}</strong><span>در انتظار</span><span className="muted small">بعد از {n(w.disputeHours ?? 48)} ساعت فرصت اعتراض مشتری</span></div>
           {w.owed > 0 && <div className="card tile"><strong className="tile-n">{n(w.owed)}</strong><span>بدهی به شرکت</span></div>}
         </div>
         {w.owed > w.debtLimitToman && <div className="note warn">{debtLimitNote(w.debtLimitToman)}</div>}
@@ -74,7 +74,7 @@ export function TechnicianWallet() {
         <section className="card">
           <h2>حساب بانکی</h2>
           {w.sheba && <p className="small">شبای …{faDigits(w.sheba.last4)} به نام {w.sheba.holder}</p>}
-          <p className="muted small">بعد از تغییر شبا، تا ۷ روز نمی‌توانی برداشت کنی.</p>
+          <p className="muted small">بعد از تغییر شبا، تا {n(w.shebaWaitDays ?? 7)} روز نمی‌توانی برداشت کنی.</p>
           <label className="field"><span>شماره شبا</span><input dir="ltr" placeholder="IR…" value={sh.sheba} onChange={(e) => setSh({ ...sh, sheba: e.target.value })} /></label>
           <label className="field"><span>نام صاحب حساب</span><input value={sh.holder} onChange={(e) => setSh({ ...sh, holder: e.target.value })} /></label>
           <button type="button" className="btn" disabled={save.busy} onClick={saveSheba}>ذخیره</button>

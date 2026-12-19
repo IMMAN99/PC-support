@@ -3,7 +3,7 @@ import type { RequestStatus } from "../generated/prisma/enums.js";
 import { Prisma } from "../generated/prisma/client.js";
 import { config } from "../config.js";
 import { prisma } from "../prisma.js";
-import { assertUnderDebtLimit } from "../wallet/wallet.js";
+import { debtLimitInTx } from "../wallet/wallet.js";
 import { releaseLiveQuotes } from "../jobs/jobs.js";
 
 export type RequestActor = { kind: "technician" | "admin"; id: string; isSenior?: boolean; onSite?: boolean };
@@ -57,9 +57,8 @@ export async function claim(id: string, actor: RequestActor) {
   if (r.status === "escalated" && !actor.isSenior) throw new ForbiddenException("SENIORS_ONLY");
   if (r.type === "onsite" && actor.onSite === false) throw new ForbiddenException("ONSITE_NOT_ALLOWED");
   if (r.status !== "new" && r.status !== "escalated") throw new ConflictException("ALREADY_TAKEN");
-  await assertUnderDebtLimit(prisma, actor.id);
   return apply(id, r.status, { assigneeId: null }, { assigneeId: actor.id, claimedAt: new Date(), waitingSince: null },
-    actor.id, "assigned", null, "request.claimed").catch((e) => {
+    actor.id, "assigned", null, "request.claimed", { before: (tx) => debtLimitInTx(tx, actor.id) }).catch((e) => {
       if (e instanceof ConflictException && (e.message === "STATUS_CHANGED")) throw new ConflictException("ALREADY_TAKEN");
       throw e;
     });
@@ -69,9 +68,8 @@ export async function adminAssign(id: string, technicianId: string, adminId: str
   const r = await load(id);
   if (r.status !== "new" && r.status !== "escalated") throw new ConflictException("NOT_ASSIGNABLE");
   await assertAssignableTarget(r, technicianId);
-  await assertUnderDebtLimit(prisma, technicianId);
   return apply(id, r.status, { assigneeId: null }, { assigneeId: technicianId, claimedAt: new Date(), waitingSince: null },
-    adminId, "assigned", `assigned by admin`, "request.assigned");
+    adminId, "assigned", `assigned by admin`, "request.assigned", { before: (tx) => debtLimitInTx(tx, technicianId) });
 }
 
 /** Owner decision 2026-10-20: release any time while `assigned`, or from `waiting_customer` after 15 minutes. */
@@ -153,12 +151,11 @@ export async function swapTechnician(id: string, technicianId: string, actorId: 
   if (r.status !== "appointment_scheduled" || !r.assigneeId || !r.appointmentAt) throw new ConflictException("NOT_SWAPPABLE");
   if (technicianId === r.assigneeId) throw new ConflictException("SAME_TECHNICIAN");
   await assertAssignableTarget(r, technicianId);
-  await assertUnderDebtLimit(prisma, technicianId);
   const at = r.appointmentAt;
   // guard on the time too: a visit moved meanwhile was checked against the old technician's diary only
   return apply(id, r.status, { assigneeId: r.assigneeId, appointmentAt: at }, { assigneeId: technicianId, claimedAt: new Date() }, actorId,
     "appointment_scheduled", "technician changed", "request.technician_swapped",
-    { before: async (tx) => { await assertNoClash(tx, technicianId, at, id); await releaseLiveQuotes(tx, id, ["job"]); }, details: { from: r.assigneeId, to: technicianId } });
+    { before: async (tx) => { await debtLimitInTx(tx, technicianId); await assertNoClash(tx, technicianId, at, id); await releaseLiveQuotes(tx, id, ["job"]); }, details: { from: r.assigneeId, to: technicianId } });
 }
 
 export async function adminUnassign(id: string, adminId: string) {

@@ -17,13 +17,13 @@ const tehran = (h: number, m: number) => new Date(Date.UTC(2026, 11, 19, h, m) -
 describe("technicians earn on charge", () => {
   let app: INestApplication;
   let t1: Tech, t2: Tech, md: { agent: Agent; id: string }, finance: { agent: Agent; id: string };
-  let customerId: string;
+  let customerId: string, customer: Agent;
   before(async () => {
     app = await makeApp();
     await resetAll();
     await resetRequests();
     ({ t1, t2, md, finance } = await jobCast(app, "we"));
-    customerId = (await customerAgent(app)).userId;
+    ({ userId: customerId, agent: customer } = await customerAgent(app));
   });
   after(async () => { await app.close(); });
 
@@ -96,6 +96,7 @@ describe("technicians earn on charge", () => {
     await post(t1.agent, `/api/requests/${request.id}/quote/done`, { note: "انجام شد" });
     const lines = await prisma.techWalletEntry.findMany({ where: { quoteId: q.body.id } });
     assert.deepEqual(lines.map((l) => [l.reason, l.change]), [["direct_job_share", -95000]]);
+    assert.ok(await prisma.auditLog.findFirst({ where: { action: "wallet.direct_share", target: t1.userId } }));
   });
   it("an admin doing technician work earns like a technician", async () => {
     const q = await doneQuote(md.id, tehran(12, 0));
@@ -121,6 +122,17 @@ describe("technicians earn on charge", () => {
     assert.deepEqual(await walletOf(prisma, t), { available: 0, waiting: 0, total: 0 }); // no false debt before availableAt
     const lines = await prisma.techWalletEntry.findMany({ where: { quoteId: q.id }, orderBy: { createdAt: "asc" } });
     assert.deepEqual(lines.map((l) => [l.reason, l.change]), [["job_earning", 441000], ["earning_reversal", -441000]]);
+    assert.ok(await prisma.auditLog.findFirst({ where: { action: "wallet.reversed", target: t } }));
     assert.deepEqual(await walletOf(prisma, t, new Date(Date.now() + 100 * HOUR)), { available: 0, waiting: 0, total: 0 });
+  });
+  it("raising jobs.dispute_hours doesn't reopen a dispute once the earning is available", async () => {
+    const q = await doneQuote(t2.userId, new Date(tehran(12, 0).getTime() - 72 * HOUR));
+    await charge(q.id);
+    const code = (await prisma.serviceRequest.findUniqueOrThrow({ where: { id: q.requestId } })).code;
+    await prisma.setting.upsert({ where: { key: "jobs.dispute_hours" }, create: { key: "jobs.dispute_hours", value: 500, updatedBy: "test" }, update: { value: 500 } });
+    try {
+      const r = await post(customer, `/api/customer/requests/${code}/quotes/${q.id}/dispute`, { reason: "هنوز خراب است" });
+      assert.deepEqual([r.status, r.body.message], [409, "DISPUTE_CLOSED"]);
+    } finally { await prisma.setting.deleteMany({ where: { key: "jobs.dispute_hours" } }); }
   });
 });

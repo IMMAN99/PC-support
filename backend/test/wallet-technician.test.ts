@@ -31,6 +31,7 @@ describe("technician wallet, Sheba and withdrawals", () => {
     await give(t1.userId, 441000, new Date(Date.now() + DAY));
     const w = (await t1.agent.get("/api/technician/wallet")).body;
     assert.deepEqual([w.available, w.waiting, w.owed, w.minWithdrawalToman, w.debtLimitToman, w.sheba, w.payout], [800000, 441000, 0, 500000, 2000000, null, null]);
+    assert.deepEqual([w.disputeHours, w.shebaWaitDays], [48, 7]);
     assert.deepEqual(w.lines.map((l: { change: number; waiting: boolean }) => [l.change, l.waiting]), [[441000, true], [800000, false]]);
   });
   it("bad Sheba → INVALID_SHEBA; short holder → INVALID_HOLDER", async () => {

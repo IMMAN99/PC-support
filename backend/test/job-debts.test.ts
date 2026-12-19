@@ -23,6 +23,13 @@ describe("what technicians owe", () => {
     assert.equal(r.body.balanceToman, 94500);
     assert.deepEqual(r.body.lines.map((l: { reason: string; change: number }) => [l.reason, l.change]), [["direct_job_share", 94500]]);
   });
+  it("debt lines leave out earnings and withdrawals", async () => {
+    await prisma.techWalletEntry.create({ data: { technicianId: t1.userId, change: 10000, reason: "job_earning", availableAt: new Date(Date.now() + 3_600_000) } });
+    const r = await t1.agent.get("/api/technician/debt");
+    assert.deepEqual(r.body.lines.map((l: { reason: string }) => l.reason), ["direct_job_share"]);
+    const a = await finance.agent.get(`/api/admin/debts/${t1.userId}`);
+    assert.deepEqual(a.body.lines.map((l: { reason: string }) => l.reason), ["direct_job_share"]);
+  });
   it("a technician can't see another's debt", async () => {
     assert.equal((await t2.agent.get("/api/technician/debt")).body.balanceToman, 0);
     assert.equal((await t2.agent.get(`/api/admin/debts/${t1.userId}`)).status, 403);

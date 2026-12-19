@@ -23,6 +23,7 @@ export async function walletView(technicianId: string, now = new Date()) {
   return {
     available: w.available, waiting: w.waiting, owed: Math.max(0, -w.available),
     debtLimitToman: s["pay.debt_limit_toman"] as number, minWithdrawalToman: s["pay.min_withdrawal_toman"] as number,
+    disputeHours: s["jobs.dispute_hours"] as number, shebaWaitDays: s["pay.sheba_wait_days"] as number,
     lines: rows.map((r) => {
       const quote = r.quoteId ? q.get(r.quoteId) : undefined;
       const waiting = r.reason === "job_earning" && !reversed.has(r.quoteId) && (!!r.availableAt && r.availableAt > now || quote?.dispute?.status === "open");

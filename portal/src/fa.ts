@@ -79,7 +79,7 @@ const ERRORS: Record<string, string> = {
   MORE_THAN_OWED: "این مبلغ از بدهی کارشناس بیشتر است.",
   INVALID_HOLDER: "نام صاحب حساب را کامل بنویس.",
   NO_SHEBA: "اول شماره شبا را ثبت کن.",
-  SHEBA_TOO_NEW: "شبای تازه تا ۷ روز برای برداشت قفل است.",
+  SHEBA_TOO_NEW: "شبای تازه هنوز برای برداشت قفل است.",
   BELOW_MINIMUM: "مبلغ از حداقل برداشت کمتر است.",
   NOT_ENOUGH_BALANCE: "موجودی قابل برداشت کافی نیست.",
   PAYOUT_OPEN: "یک درخواست برداشت باز داری.",

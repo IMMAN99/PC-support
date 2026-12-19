@@ -5,6 +5,7 @@ import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { prisma } from "./helpers.js";
 import { walletOf } from "../src/wallet/wallet.js";
+import { SETTING_KEYS } from "../src/policy/load.js";
 
 const reject = async (p: Promise<unknown>, re: RegExp) => { await assert.rejects(p, (e: Error) => re.test(String(e.message)) || re.test(String((e as { meta?: unknown }).meta ?? ""))); };
 const HOUR = 3_600_000;
@@ -51,10 +52,27 @@ describe("wallet schema", () => {
     await prisma.dispute.update({ where: { id: d.id }, data: { status: "rejected" } });
     assert.deepEqual(await walletOf(prisma, t), { available: 441000, waiting: 0, total: 441000 });
   });
-  it("migration moves debts with the sign flipped", () => {
+  it("migration moves debts with the sign flipped; per-technician totals match", async () => {
     const sql = readFileSync(new URL("../../prisma/migrations/20261219090000_tech_wallet/migration.sql", import.meta.url), "utf8");
-    assert.match(sql, /-\s*"?change"?/);
-    assert.match(sql, /'direct_job' THEN 'direct_job_share'/);
-    assert.match(sql, /DROP TABLE "tech_debt"/);
+    const move = sql.slice(sql.indexOf('INSERT INTO "tech_wallet_entry"'), sql.indexOf('FROM "tech_debt";') + 'FROM "tech_debt";'.length);
+    const [a, b] = [randomUUID(), randomUUID()];
+    const rolled = new Error("rolled back");
+    await assert.rejects(prisma.$transaction(async (tx) => {
+      // an old-shape tech_debt (+ owed, − repaid) shadowing nothing: it lives only in this transaction
+      await tx.$executeRawUnsafe(`CREATE TEMP TABLE "tech_debt" ("id" TEXT, "technicianId" TEXT, "change" INT, "reason" TEXT, "quoteId" TEXT, "bankRef" TEXT, "actorId" TEXT, "note" TEXT, "createdAt" TIMESTAMP(3) DEFAULT now()) ON COMMIT DROP`);
+      await tx.$executeRawUnsafe(`INSERT INTO "tech_debt" ("id","technicianId","change","reason","bankRef") VALUES ('${randomUUID()}','${a}',94500,'direct_job',NULL),('${randomUUID()}','${a}',-40000,'repayment','REF-1'),('${randomUUID()}','${b}',630000,'dispute_refund',NULL)`);
+      await tx.$executeRawUnsafe(move);
+      const rows = await tx.techWalletEntry.findMany({ where: { technicianId: { in: [a, b] } } });
+      const sum = (t: string) => rows.filter((r) => r.technicianId === t).reduce((n, r) => n + r.change, 0);
+      assert.deepEqual([sum(a), sum(b)], [-54500, -630000]);
+      assert.deepEqual(rows.map((r) => r.reason).sort(), ["direct_job_share", "dispute_refund", "repayment"]);
+      assert.equal(rows.find((r) => r.reason === "repayment")?.bankRef, "REF-1");
+      throw rolled;
+    }), (e) => e === rolled);
+    assert.equal(await prisma.techWalletEntry.count({ where: { technicianId: { in: [a, b] } } }), 0);
+  });
+  it("pay settings are bounded: percentages 0–100, hours 0–23", () => {
+    for (const k of ["pay.share_percent", "pay.senior_bonus_percent", "pay.night_bonus_percent"] as const) assert.deepEqual([100, 101].map((v) => SETTING_KEYS[k].valid(v)), [true, false], k);
+    for (const k of ["pay.night_from_hour", "pay.night_to_hour"] as const) assert.deepEqual([23, 24].map((v) => SETTING_KEYS[k].valid(v)), [true, false], k);
   });
 });

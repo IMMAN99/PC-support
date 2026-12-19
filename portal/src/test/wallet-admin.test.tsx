@@ -62,6 +62,7 @@ describe("staff wallets and payouts", () => {
     fireEvent.change(screen.getByLabelText("شمارهٔ پیگیری بانک"), { target: { value: "BANK-1234" } });
     fireEvent.click(paid);
     await waitFor(() => expect(calls.find((c) => c.url === "/api/admin/payouts/p2/paid")?.body).toEqual({ bankRef: "BANK-1234" }));
+    expect(screen.getAllByRole("button", { name: "رد" }).length).toBe(1); // billing can't reject an approved payout: only the requested one has «رد»
   });
   it("finance approves; reject asks a reason", async () => {
     serve(FINANCE, { "/api/admin/payouts/": () => [200, {}], "/api/admin/payouts": () => [200, [P("prepared")]] });

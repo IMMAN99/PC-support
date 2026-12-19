@@ -41,4 +41,5 @@ export async function reverseEarning(tx: Tx, quoteId: string, actorId: string): 
   await lockWallet(tx, e.technicianId);
   if (await tx.techWalletEntry.count({ where: { quoteId, reason: "earning_reversal" } })) return;
   await addWalletLine(tx, { technicianId: e.technicianId, change: -e.change, reason: "earning_reversal", quoteId, actorId });
+  await tx.auditLog.create({ data: { action: "wallet.reversed", actorId, target: e.technicianId, details: { quoteId, change: -e.change } } });
 }

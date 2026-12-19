@@ -12,7 +12,7 @@ type AdminReq = Request & { session: { user: { id: string } } };
 
 /** A technician's wallet lines shown as debt (Toman; + owed, − repaid) with their request codes (design §6.4.1). */
 async function debtOf(technicianId: string) {
-  const rows = await prisma.techWalletEntry.findMany({ where: { technicianId }, orderBy: { createdAt: "asc" } });
+  const rows = await prisma.techWalletEntry.findMany({ where: { technicianId, reason: { in: ["direct_job_share", "dispute_refund", "repayment"] } }, orderBy: { createdAt: "asc" } });
   const quotes = await prisma.quote.findMany({ where: { id: { in: rows.map((r) => r.quoteId).filter((x): x is string => !!x) } }, include: { request: { select: { code: true } } } });
   const code = new Map(quotes.map((q) => [q.id, q.request.code]));
   return {
