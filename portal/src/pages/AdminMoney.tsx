@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { api, faDate, faDigits, latinDigits } from "../api";
 import { ErrorNote, useAction } from "../components/ui";
 import { usePermissions, useSession } from "../session";
+import { PAYOUT_STATUS, type Wallet, WalletLines } from "./TechnicianWallet";
 
 /** Finance and billing pages (design: claude/Poshtiban_PC_Credits_Payments_Design.md §13). Draft wording. */
 const n = (v: number) => v.toLocaleString("fa-IR");
@@ -230,7 +231,7 @@ export function AdminDisputes() {
   </main>;
 }
 
-interface JobRow { id: string; requestCode: string; kind: string; technicianId: string | null; technicianName: string | null; credits: number; tomanValue: number | null;
+interface JobRow { earningToman?: number | null; id: string; requestCode: string; kind: string; technicianId: string | null; technicianName: string | null; credits: number; tomanValue: number | null;
   offPercent: number; payMethod: string | null; chargedAt: string; chargedBy: string | null; refundedAt: string | null }
 export function AdminJobs() {
   const [tech, setTech] = useState("");
@@ -243,34 +244,85 @@ export function AdminJobs() {
       <option value="">همه</option>{[...techs].map(([id, name]) => <option key={id} value={id}>{name}</option>)}</select></label>
     <ErrorNote error={error} />
     {rows && (rows.length ? <ul className="plain">{rows.map((j) => <li key={j.id} className="card onsite-row">
-      <p><strong className="mono">{j.requestCode}</strong> · {QUOTE_KIND[j.kind] ?? j.kind} · {n(j.credits)} اعتبار{j.tomanValue ? ` · ${n(j.tomanValue)} تومان` : ""}{j.offPercent ? ` · ${n(j.offPercent)}٪ تخفیف` : ""}{j.refundedAt ? " · برگشت داده شد" : ""}</p>
+      <p><strong className="mono">{j.requestCode}</strong> · {QUOTE_KIND[j.kind] ?? j.kind} · {n(j.credits)} اعتبار{j.tomanValue ? ` · ${n(j.tomanValue)} تومان` : ""}{j.offPercent ? ` · ${n(j.offPercent)}٪ تخفیف` : ""}{j.refundedAt ? " · برگشت داده شد" : ""}{j.earningToman ? ` · سهم کارشناس ${n(j.earningToman)} تومان` : ""}</p>
       <p className="muted small"><span className="user-text">{j.technicianName ?? "—"}</span> · {CHARGED_BY[j.chargedBy ?? ""] ?? j.chargedBy} · {faDate(j.chargedAt)}</p>
     </li>)}</ul> : <p className="muted">کاری نیست.</p>)}
   </main>;
 }
 
+/** «کیف پول کارشناس‌ها»: every technician's wallet, owed first; finance records cash repayments (pay design §11). */
 export function AdminDebts() {
   const { can } = usePermissions();
-  const { rows, error, load } = useList<{ technicianId: string; name: string | null; balanceToman: number }>("/api/admin/debts");
+  const { rows, error, load } = useList<{ technicianId: string; name: string | null; available: number; waiting: number; owed: number }>("/api/admin/wallets");
   const act = useAction();
   const [pay, setPay] = useState<{ id: string; amount: string; bankRef: string } | null>(null);
+  const [open, setOpen] = useState<{ id: string; w: Wallet | null } | null>(null);
   const send = () => void act.run(async () => {
     if (!pay) return;
     await api(`/api/admin/debts/${pay.id}/repayment`, { method: "POST", json: { amountToman: num(pay.amount), bankRef: pay.bankRef.trim() } }); setPay(null); load();
   });
+  const lines = (id: string) => { setOpen({ id, w: null }); void act.run(async () => setOpen({ id, w: await api<Wallet>(`/api/admin/wallets/${id}`) })); };
   return <main className="wide">
-    <h1>بدهی کارشناس‌ها</h1>
-    <p className="muted small">سهم شرکت از کارهای حضوری که مشتری مستقیم به کارشناس پرداخت کرده است.</p>
+    <h1>کیف پول کارشناس‌ها</h1>
+    <p className="muted small">سهم کارشناس از کارها، بدهی کارهای نقدی و برداشت‌ها. «در انتظار» یعنی هنوز در فرصت اعتراض مشتری است.</p>
     <ErrorNote error={error ?? act.error} />
     {rows && (rows.length ? <ul className="plain">{rows.map((d) => <li key={d.technicianId} className="card onsite-row">
-      <p><strong className="user-text">{d.name ?? "—"}</strong> · {n(d.balanceToman)} تومان</p>
-      {can("debts.record") && d.balanceToman > 0 && <button type="button" className="btn-ghost" aria-label={`ثبت بازپرداخت ${d.name ?? ""}`} onClick={() => setPay({ id: d.technicianId, amount: "", bankRef: "" })}>ثبت بازپرداخت</button>}
+      <p><strong className="user-text">{d.name ?? "—"}</strong></p>
+      <p className="small">{d.owed > 0 ? `بدهی ${n(d.owed)} تومان` : `قابل برداشت ${n(d.available)} تومان`} · در انتظار {n(d.waiting)} تومان</p>
+      <div className="row-actions">
+        <button type="button" className="btn-ghost" aria-label={`ریز حساب ${d.name ?? ""}`} onClick={() => open?.id === d.technicianId ? setOpen(null) : lines(d.technicianId)}>ریز حساب</button>
+        {can("debts.record") && d.owed > 0 && <button type="button" className="btn-ghost" aria-label={`ثبت بازپرداخت ${d.name ?? ""}`} onClick={() => setPay({ id: d.technicianId, amount: "", bankRef: "" })}>ثبت بازپرداخت</button>}
+      </div>
+      {open?.id === d.technicianId && open.w && <div className="onsite-panel"><WalletLines lines={open.w.lines} /></div>}
       {pay?.id === d.technicianId && <div className="onsite-panel">
         <label className="field"><span>مبلغ (تومان)</span><input inputMode="numeric" value={pay.amount} onChange={(e) => setPay({ ...pay, amount: e.target.value })} /></label>
         <label className="field"><span>کد پیگیری بانک</span><input dir="ltr" maxLength={40} value={pay.bankRef} onChange={(e) => setPay({ ...pay, bankRef: e.target.value })} /></label>
         <button type="button" className="btn btn-primary" disabled={act.busy || !(num(pay.amount) >= 1000) || pay.bankRef.trim().length < 4} onClick={send}>ثبت</button>
       </div>}
-    </li>)}</ul> : <p className="muted">بدهی ثبت نشده.</p>)}
+    </li>)}</ul> : <p className="muted">هنوز کیف پولی نیست.</p>)}
+  </main>;
+}
+
+interface Payout { id: string; technicianId: string; technicianName: string | null; amountToman: number; sheba: string; shebaHolder: string; status: string;
+  preparedBy: string | null; approvedBy: string | null; createdAt: string }
+/** «برداشت کارشناس‌ها»: billing prepares, finance approves, billing records the bank transfer (pay design §9 rule 10). */
+export function AdminPayouts() {
+  const { can } = usePermissions();
+  const { me } = useSession();
+  const { rows, error, load } = useList<Payout>("/api/admin/payouts");
+  const act = useAction();
+  const [bankRef, setBankRef] = useState<Record<string, string>>({});
+  const [reject, setReject] = useState<{ id: string; reason: string } | null>(null);
+  const post = (id: string, step: string, json: object = {}) => void act.run(async () => { await api(`/api/admin/payouts/${id}/${step}`, { method: "POST", json }); setReject(null); load(); });
+  const isOpen = (p: Payout) => ["requested", "prepared", "approved"].includes(p.status);
+  const item = (p: Payout) => <li key={p.id} className="card onsite-row">
+    <p><strong>{n(p.amountToman)} تومان</strong> · {PAYOUT_STATUS[p.status] ?? p.status}</p>
+    <p><span dir="ltr" className="mono">{p.sheba}</span> · <span className="user-text">{p.shebaHolder}</span></p>
+    <p className="muted small"><span className="user-text">{p.technicianName ?? "—"}</span> · {faDate(p.createdAt)}</p>
+    {isOpen(p) && <div className="row-actions">
+      {p.status === "requested" && can("payouts.prepare") && <button type="button" className="btn btn-primary" disabled={act.busy} onClick={() => post(p.id, "prepare")}>آماده‌سازی</button>}
+      {p.status === "prepared" && can("payouts.approve") && (p.preparedBy !== me?.id
+        ? <button type="button" className="btn btn-primary" disabled={act.busy} onClick={() => post(p.id, "approve")}>تأیید</button>
+        : <span className="muted small">خودت آماده‌اش کرده‌ای؛ کس دیگری باید تأیید کند.</span>)}
+      {p.status === "approved" && can("payouts.mark_paid") && (p.approvedBy !== me?.id ? <>
+        <label className="field"><span>شمارهٔ پیگیری بانک</span><input dir="ltr" maxLength={40} value={bankRef[p.id] ?? ""} onChange={(e) => setBankRef({ ...bankRef, [p.id]: e.target.value })} /></label>
+        <button type="button" className="btn btn-primary" disabled={act.busy || (bankRef[p.id] ?? "").trim().length < 4} onClick={() => post(p.id, "paid", { bankRef: bankRef[p.id].trim() })}>ثبت واریز</button>
+      </> : <span className="muted small">خودت تأییدش کرده‌ای؛ کس دیگری باید واریز را ثبت کند.</span>)}
+      {(can("payouts.prepare") || can("payouts.approve")) && <button type="button" className="btn-ghost" onClick={() => setReject({ id: p.id, reason: "" })}>رد</button>}
+    </div>}
+    {reject?.id === p.id && <div className="onsite-panel">
+      <label className="field"><span>دلیل رد</span><input value={reject.reason} onChange={(e) => setReject({ ...reject, reason: e.target.value })} /></label>
+      <button type="button" className="btn btn-primary" disabled={act.busy} onClick={() => post(p.id, "reject", { reason: reject.reason })}>رد و برگرداندن به کیف پول</button>
+    </div>}
+  </li>;
+  const openOnes = (rows ?? []).filter(isOpen), closed = (rows ?? []).filter((p) => !isOpen(p));
+  return <main className="wide">
+    <h1>برداشت کارشناس‌ها</h1>
+    <ErrorNote error={error ?? act.error} />
+    {rows && <>
+      {openOnes.length ? <ul className="plain">{openOnes.map(item)}</ul> : <p className="muted">برداشت بازی نیست.</p>}
+      {closed.length > 0 && <details><summary>بسته‌شده‌ها</summary><ul className="plain">{closed.map(item)}</ul></details>}
+    </>}
   </main>;
 }
 
