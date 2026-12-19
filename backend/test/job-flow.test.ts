@@ -119,8 +119,8 @@ describe("job money flow", () => {
     await post(t1.agent, `/api/requests/${request.id}/quote/done`, { note: "ویندوز نصب شد" });
     const q = await prisma.quote.findUniqueOrThrow({ where: { id: quoteId } });
     assert.deepEqual([q.status, q.chargedBy, q.payMethod, q.tomanValue], ["charged", "direct", "direct", 630000]);
-    const debt = await prisma.techDebt.findFirstOrThrow({ where: { quoteId } });
-    assert.deepEqual([debt.technicianId, debt.reason, debt.change], [t1.userId, "direct_job", 95000]);   // 15% of 630,000, rounded to 1,000
+    const debt = await prisma.techWalletEntry.findFirstOrThrow({ where: { quoteId } });
+    assert.deepEqual([debt.technicianId, debt.reason, debt.change], [t1.userId, "direct_job_share", -95000]);   // 15% of 630,000, rounded to 1,000
   });
   it("direct pay on a remote quote is refused", async () => {
     const { request, customer, quoteId } = await quoted();
@@ -132,7 +132,7 @@ describe("job money flow", () => {
     const { request, customer, quoteId } = await quoted({ type: "onsite" });
     await cust(customer, request.code, quoteId, "accept", { pay: "direct" });
     await post(t1.agent, `/api/requests/${request.id}/quote/not-fixed`, { note: "قطعه لازم است" });
-    assert.equal(await prisma.techDebt.count({ where: { quoteId } }), 0);
+    assert.equal(await prisma.techWalletEntry.count({ where: { quoteId } }), 0);
     assert.equal((await prisma.quote.findUniqueOrThrow({ where: { id: quoteId } })).status, "not_fixed");
   });
   it("a quote left unanswered is withdrawn when the request is resolved", async () => {

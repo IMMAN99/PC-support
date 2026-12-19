@@ -7,6 +7,7 @@ import { CREDIT_TOMAN } from "../credits/pricing.js";
 import type { DisputeStatus } from "../generated/prisma/client.js";
 import { assertCan, Can } from "../policy/can.decorator.js";
 import { prisma } from "../prisma.js";
+import { addWalletLine, lockWallet } from "../wallet/wallet.js";
 import { badRequest, chargeQuote, conflict } from "./jobs.js";
 
 type AdminReq = Request & { session: { user: { id: string } } };
@@ -61,9 +62,12 @@ export class AdminJobsController {
         await releaseQuote(tx, q.id);
       } else if (q.payMethod === "direct") {   // the customer paid the technician: refund as credit, the technician owes all of it
         if (q.customerId) await addLot(tx, { userId: q.customerId, source: "refund", credits: q.credits, tomanPerCredit: CREDIT_TOMAN, actorId: me, reason: "adjustment" });
-        const owed = await tx.techDebt.aggregate({ where: { quoteId: q.id }, _sum: { change: true } });
-        const rest = (q.tomanValue ?? 0) - (owed._sum.change ?? 0);
-        if (q.technicianId && rest > 0) await tx.techDebt.create({ data: { technicianId: q.technicianId, quoteId: q.id, change: rest, reason: "dispute_refund", actorId: me } });
+        if (q.technicianId) {
+          await lockWallet(tx, q.technicianId);
+          const owed = -((await tx.techWalletEntry.aggregate({ where: { quoteId: q.id }, _sum: { change: true } }))._sum.change ?? 0);
+          const rest = (q.tomanValue ?? 0) - owed;
+          if (rest > 0) await addWalletLine(tx, { technicianId: q.technicianId, quoteId: q.id, change: -rest, reason: "dispute_refund", actorId: me });
+        }
         await tx.quote.update({ where: { id: q.id }, data: { refundedAt: new Date() } });
       } else {
         await refundQuote(tx, q.id, me);

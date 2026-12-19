@@ -30,6 +30,16 @@ export const SETTING_KEYS = {
   "plans.priority_per_month": { default: 4, valid: nonNegInt },
   "plans.reminder_days": { default: 3, valid: nonNegInt },
   "plans.device_changes_per_month": { default: 1, valid: nonNegInt },
+  // money project 4: technician pay (claude/Poshtiban_PC_Technician_Pay_Design.md)
+  "pay.share_percent": { default: 70, valid: nonNegInt },
+  "pay.senior_bonus_percent": { default: 3, valid: nonNegInt },
+  "pay.night_bonus_percent": { default: 5, valid: nonNegInt },
+  "pay.night_from_hour": { default: 22, valid: nonNegInt },
+  "pay.night_to_hour": { default: 7, valid: nonNegInt },
+  "pay.min_withdrawal_toman": { default: 500_000, valid: nonNegInt },
+  "pay.debt_limit_toman": { default: 2_000_000, valid: nonNegInt },
+  "pay.sheba_wait_days": { default: 7, valid: nonNegInt },
+  "limits.payout_toman": { default: 20_000_000, valid: nonNegInt },
 } as const;
 export type SettingKey = keyof typeof SETTING_KEYS;
 

@@ -9,6 +9,7 @@ import { requestActor } from "../requests/queue.controller.js";
 import { ACTIVE } from "../requests/rules.js";
 import { move } from "../requests/moves.js";
 import { releaseQuote } from "../credits/ledger.js";
+import { addWalletLine, lockWallet } from "../wallet/wallet.js";
 import { assigneeRequest, badRequest, chargeVisit, companyShare, conflict, normDevice, QUOTE_OPEN_STATUSES, quoteView, welcomeOff } from "./jobs.js";
 
 const isUnique = (e: unknown) => e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002";
@@ -119,7 +120,8 @@ export class TechnicianJobsController {
         data: direct ? { status: "charged", doneAt: now, chargedAt: now, chargedBy: "direct" } : { status: "done", doneAt: now } });
       if (won.count !== 1) throw conflict("QUOTE_CHANGED");
       if (direct && q.technicianId && q.tomanValue) {
-        await tx.techDebt.create({ data: { technicianId: q.technicianId, quoteId: q.id, change: await companyShare(q.tomanValue), reason: "direct_job" } });
+        await lockWallet(tx, q.technicianId);
+        await addWalletLine(tx, { technicianId: q.technicianId, quoteId: q.id, change: -(await companyShare(q.tomanValue)), reason: "direct_job_share" });
       }
     });
     await writeAudit({ action: "job.done", actorId: s.user.id, target: id, details: { quoteId: q.id } });
