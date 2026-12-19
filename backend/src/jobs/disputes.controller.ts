@@ -8,6 +8,7 @@ import type { DisputeStatus } from "../generated/prisma/client.js";
 import { assertCan, Can } from "../policy/can.decorator.js";
 import { prisma } from "../prisma.js";
 import { addWalletLine, lockWallet } from "../wallet/wallet.js";
+import { reverseEarning } from "../wallet/earnings.js";
 import { badRequest, chargeQuote, conflict } from "./jobs.js";
 
 type AdminReq = Request & { session: { user: { id: string } } };
@@ -71,6 +72,7 @@ export class AdminJobsController {
         await tx.quote.update({ where: { id: q.id }, data: { refundedAt: new Date() } });
       } else {
         await refundQuote(tx, q.id, me);
+        await reverseEarning(tx, q.id, me);
         await tx.quote.update({ where: { id: q.id }, data: { refundedAt: new Date() } });
       }
     });
