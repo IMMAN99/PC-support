@@ -195,6 +195,10 @@ model ServiceRequest {
   closedAt             DateTime?
   personalDataErasedAt DateTime?
   isSample             Boolean        @default(false)
+  priority             Boolean        @default(false)
+  // urgent option (claude/Poshtiban_PC_Urgent_Design.md): asked for urgent; the answer deadline while the promise is running
+  urgent               Boolean        @default(false)
+  urgentUntil          DateTime?
   // A random key the website sends with one form fill and reuses on retry: a slow request that the visitor
   // sends again returns the same request instead of a second one.
   clientKey            String?
@@ -205,11 +209,14 @@ model ServiceRequest {
   // Part S: set only by database triggers (migration 20261102090000_part_s_search); the application never writes it.
   searchText           String         @default("")
   events               RequestEvent[]
+  quotes               Quote[]
+  freeCheck            FreeCheck?
 
+  @@unique([customerId, clientKey])
   @@index([status, createdAt])
   @@index([assigneeId])
   @@index([customerId])
-  @@unique([customerId, clientKey])
+  @@index([urgentUntil])
   @@index([searchText(ops: raw("gin_trgm_ops"))], type: Gin, map: "service_request_searchText_trgm")
   @@map("service_request")
 }
@@ -230,35 +237,46 @@ model RequestEvent {
 }
 
 model User {
-  id               String           @id
-  name             String
-  email            String
-  emailVerified    Boolean          @default(false)
-  image            String?
-  createdAt        DateTime         @default(now())
-  updatedAt        DateTime         @updatedAt
-  role             String?
-  banned           Boolean?         @default(false)
-  banReason        String?
-  banExpires       DateTime?
-  twoFactorEnabled Boolean?         @default(false)
-  isSenior         Boolean?         @default(false)
-  sessions         Session[]
-  accounts         Account[]
-  twofactors       TwoFactor[]
-  customerProfile  CustomerProfile?
-  customerDevices  CustomerDevice[]
-  serviceRequests  ServiceRequest[]
-  changeRequests   ChangeRequest[]
-  leaveRequests    LeaveRequest[]
-  staffRoles       StaffRoleGrant[]
+  id                String             @id
+  name              String
+  email             String
+  emailVerified     Boolean            @default(false)
+  image             String?
+  createdAt         DateTime           @default(now())
+  updatedAt         DateTime           @updatedAt
+  role              String?
+  banned            Boolean?           @default(false)
+  banReason         String?
+  banExpires        DateTime?
+  twoFactorEnabled  Boolean?           @default(false)
+  isSenior          Boolean?           @default(false)
+  payoutSheba          String?
+  payoutShebaHolder    String?
+  payoutShebaChangedAt DateTime?
+  sessions          Session[]
+  accounts          Account[]
+  twofactors        TwoFactor[]
+  customerProfile   CustomerProfile?
+  customerDevices   CustomerDevice[]
+  serviceRequests   ServiceRequest[]
+  changeRequests    ChangeRequest[]
+  leaveRequests     LeaveRequest[]
+  staffRoles        StaffRoleGrant[]
+  creditLots        CreditLot[]
+  ledgerEntries     LedgerEntry[]
+  payments          Payment[]
+  creditAdjustments CreditAdjustment[]
+  cashouts          Cashout[]
+  subscriptions     Subscription[]
+  quotes            Quote[]
+  disputes          Dispute[]
 
   phoneNumber         String?
   phoneNumberVerified Boolean?
   username            String?
   displayUsername     String?
   // Part S: set only by database triggers (migration 20261102090000_part_s_search); the application never writes it.
-  searchText          String              @default("")
+  searchText          String   @default("")
 
   @@unique([email])
   @@unique([phoneNumber])
@@ -456,4 +474,356 @@ model Setting {
   updatedAt DateTime @updatedAt
 
   @@map("setting")
+}
+
+// ---------------- Money project 1 (claude/Poshtiban_PC_Credits_Payments_Design.md) ----------------
+// userId is kept nullable with SET NULL: money records outlive an erased customer, without personal data.
+
+enum LotSource {
+  purchase
+  refund
+  goodwill
+  welcome
+  plan
+}
+
+enum PlanKind {
+  home
+  office
+}
+
+enum LedgerReason {
+  purchase
+  adjustment
+  cashout_hold
+  cashout_release
+  expire
+  job_hold
+  job_release
+}
+
+enum PaymentStatus {
+  created
+  pending
+  paid
+  failed
+  cancelled
+  expired
+}
+
+enum AdjustmentKind {
+  goodwill
+  refund
+}
+
+enum AdjustmentStatus {
+  prepared
+  approved
+  rejected
+}
+
+enum CashoutStatus {
+  requested
+  prepared
+  approved
+  paid
+  rejected
+  cancelled
+}
+
+/// Credits that arrived together; remaining credits = sum of its ledger entries.
+model CreditLot {
+  id             String        @id @default(uuid())
+  userId         String?
+  source         LotSource
+  credits        Int
+  tomanPerCredit Int
+  expiresAt      DateTime
+  paymentId      String?       @unique
+  adjustmentId   String?       @unique
+  createdAt      DateTime      @default(now())
+  user           User?         @relation(fields: [userId], references: [id], onDelete: SetNull)
+  entries        LedgerEntry[]
+
+  @@index([userId, expiresAt])
+  @@map("credit_lot")
+}
+
+/// Append-only (database trigger): every credit change is a row, never edited.
+model LedgerEntry {
+  id        String       @id @default(uuid())
+  userId    String?
+  lotId     String
+  change    Int
+  reason    LedgerReason
+  cashoutId String?
+  quoteId   String?
+  actorId   String?
+  note      String?
+  createdAt DateTime     @default(now())
+  user      User?        @relation(fields: [userId], references: [id], onDelete: SetNull)
+  lot       CreditLot    @relation(fields: [lotId], references: [id], onDelete: Restrict)
+
+  @@index([userId])
+  @@index([lotId])
+  @@index([cashoutId])
+  @@index([quoteId])
+  @@map("ledger_entry")
+}
+
+model Payment {
+  id            String        @id @default(uuid())
+  userId        String?
+  credits       Int
+  amountToman   Int
+  offPercent    Int
+  status        PaymentStatus @default(created)
+  gateway       String
+  authority     String?       @unique
+  refId         String?
+  cardPanMasked String?
+  createdAt     DateTime      @default(now())
+  verifiedAt    DateTime?
+  plan          PlanKind?
+  user          User?         @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([userId, status])
+  @@index([status, createdAt])
+  @@map("payment")
+}
+
+model CreditAdjustment {
+  id             String           @id @default(uuid())
+  userId         String?
+  kind           AdjustmentKind
+  credits        Int
+  sourceLotId    String?
+  tomanPerCredit Int              @default(0)
+  reason         String
+  status         AdjustmentStatus @default(prepared)
+  preparedBy     String
+  approvedBy     String?
+  decidedAt      DateTime?
+  rejectReason   String?
+  createdAt      DateTime         @default(now())
+  user           User?            @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([status])
+  @@index([userId, kind, status])
+  @@map("credit_adjustment")
+}
+
+model Cashout {
+  id           String        @id @default(uuid())
+  userId       String?
+  credits      Int
+  amountToman  Int
+  sheba        String
+  holderName   String
+  status       CashoutStatus @default(requested)
+  preparedBy   String?
+  approvedBy   String?
+  paidBy       String?
+  bankRef      String?
+  payoutMethod String        @default("manual")
+  rejectReason String?
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+  user         User?         @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([status])
+  @@map("cashout")
+}
+
+// Job money (claude/Poshtiban_PC_Job_Money_Design.md)
+enum JobKind {
+  remote
+  onsite
+}
+
+enum QuoteKind {
+  job
+  visit_fee
+  urgent_fee
+}
+
+enum QuoteStatus {
+  sent
+  accepted
+  declined
+  cancelled
+  not_fixed
+  done
+  charged
+}
+
+enum DisputeStatus {
+  open
+  approved
+  rejected
+}
+
+enum PayMethod {
+  credits
+  direct
+}
+
+enum WalletReason {
+  job_earning
+  earning_reversal
+  direct_job_share
+  dispute_refund
+  repayment
+  payout_hold
+  payout_release
+}
+
+enum PayoutStatus {
+  requested
+  prepared
+  approved
+  paid
+  rejected
+  cancelled
+}
+
+model PriceItem {
+  id        String   @id @default(uuid())
+  name      String
+  kind      JobKind
+  credits   Int
+  active    Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@map("price_item")
+}
+
+/// One free check per customer phone and per remote-tool device ID.
+model FreeCheck {
+  id           String         @id @default(uuid())
+  requestId    String         @unique
+  request      ServiceRequest @relation(fields: [requestId], references: [id], onDelete: Cascade)
+  technicianId String
+  phone        String
+  deviceId     String
+  byPlan       Boolean        @default(false)
+  startedAt    DateTime       @default(now())
+
+  // unique per phone and per device only when byPlan is false: partial indexes in the plans migration
+  @@index([phone])
+  @@index([deviceId])
+  @@map("free_check")
+}
+
+/// One paid plan month (money project 3): claude/Poshtiban_PC_Plans_Subscriptions_Design.md
+model Subscription {
+  id               String    @id @default(uuid())
+  userId           String?
+  user             User?     @relation(fields: [userId], references: [id], onDelete: SetNull)
+  plan             PlanKind
+  startsAt         DateTime
+  endsAt           DateTime
+  paymentId        String    @unique
+  lotId            String    @unique
+  devices          String[]  @default([])
+  devicesChangedAt DateTime?
+  priorityUsed     Int       @default(0)
+  reminderSentAt   DateTime?
+  createdAt        DateTime  @default(now())
+
+  @@index([userId, endsAt])
+  @@map("subscription")
+}
+
+/// One price offer for a request; a charged quote is the job record.
+model Quote {
+  id           String         @id @default(uuid())
+  requestId    String
+  request      ServiceRequest @relation(fields: [requestId], references: [id], onDelete: Cascade)
+  kind         QuoteKind
+  technicianId String?
+  customerId   String?
+  customer     User?          @relation(fields: [customerId], references: [id], onDelete: SetNull)
+  phone        String?
+  deviceId     String?
+  priceItemId  String?
+  reason       String?
+  listCredits  Int
+  offPercent   Int            @default(0)
+  credits      Int
+  status       QuoteStatus
+  payMethod    PayMethod?
+  tomanValue   Int?
+  acceptedAt   DateTime?
+  doneAt       DateTime?
+  chargedAt    DateTime?
+  chargedBy    String?
+  refundedAt   DateTime?
+  createdAt    DateTime       @default(now())
+  updatedAt    DateTime       @updatedAt
+  dispute      Dispute?
+
+  @@index([requestId])
+  @@index([customerId])
+  @@index([status, doneAt])
+  @@map("quote")
+}
+
+model Dispute {
+  id         String        @id @default(uuid())
+  quoteId    String        @unique
+  quote      Quote         @relation(fields: [quoteId], references: [id], onDelete: Cascade)
+  customerId String?
+  customer   User?         @relation(fields: [customerId], references: [id], onDelete: SetNull)
+  reason     String
+  status     DisputeStatus @default(open)
+  decidedBy  String?
+  note       String?
+  createdAt  DateTime      @default(now())
+  decidedAt  DateTime?
+
+  @@map("dispute")
+}
+
+/// A technician's wallet, in Toman: + money to the technician, - money owed or paid out. Append-only (database trigger).
+/// claude/Poshtiban_PC_Technician_Pay_Design.md
+model TechWalletEntry {
+  id           String       @id @default(uuid())
+  technicianId String
+  change       Int
+  reason       WalletReason
+  quoteId      String?
+  payoutId     String?
+  availableAt  DateTime?
+  bankRef      String?
+  actorId      String?
+  note         String?
+  createdAt    DateTime     @default(now())
+
+  @@index([technicianId])
+  @@index([quoteId])
+  @@index([payoutId])
+  @@map("tech_wallet_entry")
+}
+
+/// A technician's withdrawal request; Sheba copied at request time. One open (requested/prepared/approved) per technician.
+model TechPayout {
+  id           String       @id @default(uuid())
+  technicianId String
+  amountToman  Int
+  sheba        String
+  shebaHolder  String
+  status       PayoutStatus @default(requested)
+  preparedBy   String?
+  approvedBy   String?
+  paidBy       String?
+  bankRef      String?
+  rejectReason String?
+  createdAt    DateTime     @default(now())
+  updatedAt    DateTime     @updatedAt
+
+  @@index([technicianId])
+  @@index([status])
+  @@map("tech_payout")
 }

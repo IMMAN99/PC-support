@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 import net from "node:net";
 import { after, before, describe, it } from "node:test";
 import type { INestApplication } from "@nestjs/common";
-import { makeApp, ORIGIN, request, resetAll, signUpTechnician, withHumanCheck } from "./helpers.js";
+import { createAdmin, makeApp, ORIGIN, PASSWORD, request, resetAll, withHumanCheck } from "./helpers.js";
 
 describe("password reset timing with a slow mail server", () => {
   let app: INestApplication; let smtp: net.Server;
@@ -28,7 +28,7 @@ describe("password reset timing with a slow mail server", () => {
     });
     await new Promise<void>((r) => smtp.listen(2599, "127.0.0.1", r));
     app = await makeApp(); await resetAll();
-    await signUpTechnician(app, "known@example.test");
+    await createAdmin("known@example.test", "Known Person", PASSWORD);
   });
   after(async () => { await app.close(); smtp.close(); });
 

@@ -1,4 +1,5 @@
 import "./env.js";
+import { addLot } from "../src/credits/ledger.js";
 import { createHmac } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { Test } from "@nestjs/testing";
@@ -89,19 +90,25 @@ export function nextMobile() { phoneSeq++; return `0912${String(process.pid % 10
 /** Unique, valid username for a test email: "u_" + the local part. */
 export const usernameFor = (email: string) => `u_${email.split("@")[0].toLowerCase().replace(/[^a-z0-9_.]/g, "_")}`.slice(0, 30);
 
-/** Signs up a technician through the public endpoint and signs in. Status: contact_unverified. */
+/** Signs up a technician through the public endpoint and opens the emailed link, which signs in. Status: contact_unverified (no mobile yet). */
 export async function signUpTechnician(app: INestApplication, email: string) {
   const res = await withHumanCheck(request(app.getHttpServer()).post("/api/technicians/sign-up")).set("Origin", ORIGIN)
     .send({ name: "کارشناس آزمایشی", email, username: usernameFor(email), password: PASSWORD, acceptTerms: true, acceptPrivacy: true });
   if (res.status !== 201) throw new Error(`sign-up failed ${res.status} ${JSON.stringify(res.body)}`);
-  return (await signIn(app, email)).agent;
+  const agent = request.agent(app.getHttpServer());
+  await openEmailLink(agent, email);
+  return agent;
+}
+
+async function openEmailLink(agent: Agent, email: string) {
+  const link = new URL((await lastOutbox(email.toLowerCase(), "email", /verify-email/)).body.match(/https?:\/\/\S+/)![0]);
+  const v = await agent.get(link.pathname + link.search);
+  if (v.status >= 400) throw new Error(`email verify failed ${v.status}`);
 }
 
 /** Verifies email (link from the outbox) and mobile (code from the outbox). Status becomes draft. */
 export async function verifyContact(agent: Agent, email: string, mobile = nextMobile()) {
-  const link = new URL((await lastOutbox(email, "email")).body.match(/https?:\/\/\S+/)![0]);
-  const v = await agent.get(link.pathname + link.search);
-  if (v.status >= 400) throw new Error(`email verify failed ${v.status}`);
+  await openEmailLink(agent, email);
   const send = await withHumanCheck(agent.post("/api/auth/phone-number/send-otp")).set("Origin", ORIGIN).send({ phoneNumber: mobile });
   if (send.status !== 200) throw new Error(`send-otp failed ${send.status} ${JSON.stringify(send.body)}`);
   const code = (await lastOutbox(mobile, "sms")).body;
@@ -171,6 +178,9 @@ export const REMOTE_REQUEST = { type: "remote", name: "مشتری آزمایشی
 /** Creates a request through a signed-in customer (a fresh one unless `customer` is given). */
 export async function createRequest(app: INestApplication, overrides: Record<string, unknown> = {}, customer?: Awaited<ReturnType<typeof customerAgent>>) {
   const c = customer ?? await customerAgent(app);
+  if (overrides.visitChoice === "visit") {   // a technician visit holds the visit fee (job money §6.4)
+    await prisma.$transaction((tx) => addLot(tx, { userId: c.userId, source: "purchase", credits: 50, tomanPerCredit: 7000, reason: "purchase" }));
+  }
   const res = await withHumanCheck(c.agent.post("/api/requests")).set("Origin", ORIGIN).send({ ...REMOTE_REQUEST, ...overrides });
   if (res.status !== 201) throw new Error(`create request ${res.status} ${JSON.stringify(res.body)}`);
   return prisma.serviceRequest.findUniqueOrThrow({ where: { code: res.body.code } });

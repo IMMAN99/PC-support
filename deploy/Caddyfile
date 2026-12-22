@@ -98,6 +98,7 @@ portal.{$SITE_DOMAIN} {
 	}
 	import api
 	handle {
+		header Cache-Control "no-cache"
 		root * /opt/poshtiban/portal
 		try_files {path} /index.html
 		file_server

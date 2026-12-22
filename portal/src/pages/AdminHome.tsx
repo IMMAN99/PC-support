@@ -58,7 +58,7 @@ export function AdminHome() {
     <main className="wide">
       <h1>نمای کلی</h1>
       <p className="muted">کارهایی که منتظر تصمیم تو هستند.</p>
-      {tiles.length === 0 && <section className="card ov-block">
+      {tiles.length === 0 && !can("stats.view") && !can("onsite.view") && !can("payments.view") && <section className="card ov-block">
         <h2>بخش‌های نقش تو در حال آماده‌سازی است.</h2>
         <ul className="plain">{roles.map((r) => <li key={r}>{STAFF_ROLE[r] ?? r}</li>)}</ul>
         <p className="muted">تا آن موقع «اطلاعات من» را ببین؛ اگر کار دیگری لازم داری، به مدیر بگو.</p>

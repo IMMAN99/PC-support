@@ -2,12 +2,14 @@ import { BadRequestException, Body, ConflictException, Controller, Get, HttpCode
 import { SkipThrottle, Throttle } from "@nestjs/throttler";
 import { AllowAnonymous, Session, type UserSession } from "@thallesp/nestjs-better-auth";
 import { config } from "../config.js";
+import { ACTIVE } from "../requests/rules.js";
+import { readSettings } from "../policy/load.js";
 import { prisma } from "../prisma.js";
 import { activeLeave } from "../leave/leave.service.js";
-import { TechWorkGuard } from "../technicians/tech-work.js";
+import { canDoTechWork, TechWorkGuard, techActor } from "../technicians/tech-work.js";
 
 /** Online = approved technician or admin with two-step, not banned, switched to available, heartbeat within presenceFreshSeconds, not on approved leave (Q-T2). */
-export async function onlineCount(now = new Date()): Promise<number> {
+export async function onlineCount(now = new Date(), freeOnly = false): Promise<number> {
   const since = new Date(now.getTime() - config.presenceFreshSeconds * 1000);
   const [row] = await prisma.$queryRaw<{ n: number }[]>`
     SELECT count(*)::int AS n FROM technician_presence p
@@ -16,11 +18,15 @@ export async function onlineCount(now = new Date()): Promise<number> {
     WHERE p.available AND p."lastSeenAt" >= ${since} AND u.banned IS NOT TRUE
       AND ((u.role = 'technician' AND a.status = 'approved') OR (u.role = 'admin' AND u."twoFactorEnabled"))
       AND NOT EXISTS (SELECT 1 FROM leave_request l WHERE l."technicianId" = p."userId" AND l.status = 'approved'
-        AND l."startsAt" <= ${now} AND COALESCE(l."endedAt", l."startsAt" + make_interval(hours => l.hours)) > ${now})`;
+        AND l."startsAt" <= ${now} AND COALESCE(l."endedAt", l."startsAt" + make_interval(hours => l.hours)) > ${now})
+      AND NOT (${freeOnly} AND EXISTS (SELECT 1 FROM service_request r WHERE r."assigneeId" = p."userId" AND r.status::text = ANY(${ACTIVE})))`;
   return row.n;
 }
+/** Online and without an active request: could claim right now (urgent design §9 rule 10). */
+export const freeNowCount = (now = new Date()) => onlineCount(now, true);
 
 let cached: { n: number; at: number } | null = null;
+let cachedFree: { n: number; at: number } | null = null;
 /** C-16: the public count is computed at most once per presenceCacheMs, however many tabs ask. `count` is injectable for tests. */
 export async function cachedOnlineCount(nowMs = Date.now(), count: () => Promise<number> = () => onlineCount(new Date(nowMs))): Promise<number> {
   if (cached && nowMs - cached.at < config.presenceCacheMs) return cached.n;
@@ -28,16 +34,21 @@ export async function cachedOnlineCount(nowMs = Date.now(), count: () => Promise
   cached = { n, at: nowMs };
   return n;
 }
-export function resetOnlineCache() { cached = null; }
+async function cachedFreeNow(nowMs = Date.now()): Promise<number> {
+  if (!cachedFree || nowMs - cachedFree.at >= config.presenceCacheMs) cachedFree = { n: await freeNowCount(new Date(nowMs)), at: nowMs };
+  return cachedFree.n;
+}
+export function resetOnlineCache() { cached = cachedFree = null; }
 
 @Controller("presence")
 export class PresenceController {
-  /** Public: a number only, never names (A-22). */
+  /** Public: numbers only, never names (A-22). The last three decide whether the forms offer «urgent». */
   @Get()
   @AllowAnonymous()
   @Throttle({ default: { limit: 60, ttl: 60_000 } })
   async online() {
-    return { online: await cachedOnlineCount() };
+    const s = await readSettings();
+    return { online: await cachedOnlineCount(), freeNow: await cachedFreeNow(), urgentFeeCredits: s["urgent.fee_credits"], urgentMinutes: s["urgent.deadline_minutes"] };
   }
 
   @Get("me")
@@ -55,6 +66,7 @@ export class PresenceController {
   @SkipThrottle()
   async heartbeat(@Session() s: UserSession, @Body() b: Record<string, unknown>) {
     if (typeof b?.available !== "boolean") throw new BadRequestException("FIELD_REQUIRED:available");
+    if (b.available) await techActor(s.user.id, await canDoTechWork(s.user as never)); // an admin who can't take requests isn't shown as online
     const onLeave = b.available && !!(await activeLeave(s.user.id));
     const data = { available: b.available && !onLeave, lastSeenAt: new Date() };
     const before = await prisma.technicianPresence.findUnique({ where: { userId: s.user.id }, select: { available: true } });

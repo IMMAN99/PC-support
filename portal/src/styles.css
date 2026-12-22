@@ -579,3 +579,18 @@ table.pv-q { background: var(--sheet); border: 1px solid var(--sheet-line); bord
   table.pv-table tr { background: var(--sheet); border-color: var(--sheet-line); }
   .card.table-wrap:has(> .card.table-wrap) { background: transparent; border: 0; box-shadow: none; }
 }
+
+/* growth statistics: one plain bar per time bucket, no chart library */
+.stat-bars { display: flex; align-items: flex-end; gap: 3px; height: 160px; padding-top: 8px; }
+.stat-bar { flex: 1 1 0; min-width: 0; height: 100%; display: flex; align-items: flex-end; }
+.stat-bar span { display: block; width: 100%; min-height: 2px; border-radius: 4px 4px 0 0; background: var(--blue-ink); }
+
+/* city lead: in-person visits */
+.onsite-row { margin: 0 0 12px; }
+.onsite-row p { margin: 4px 0; }
+.row-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.onsite-panel { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--line); }
+
+/* customer credits: pack cards */
+.credit-packs { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin: 12px 0; }
+.credit-packs li { display: flex; flex-direction: column; gap: 6px; align-items: flex-start; }

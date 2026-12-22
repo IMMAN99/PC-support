@@ -2,6 +2,8 @@ import { lstat, readdir, unlink } from "node:fs/promises";
 import { join } from "node:path";
 import { config } from "../config.js";
 import { prisma } from "../prisma.js";
+import { balanceOf } from "../credits/ledger.js";
+import { jobMoneyOpen, releaseLiveQuotes } from "../jobs/jobs.js";
 import { writeAudit } from "../audit/audit.js";
 import { removeStoredFile, STORED_NAME_RE } from "../applications/applicant.service.js";
 import { Prisma } from "../generated/prisma/client.js";
@@ -75,8 +77,9 @@ export async function eraseAbandonedApplications(now = new Date()): Promise<numb
 export async function cancelOpenRequestsOf(tx: Prisma.TransactionClient, customerId: string, by: "customer" | "retention", now: Date): Promise<number> {
   let n = 0;
   for (const r of await tx.serviceRequest.findMany({ where: { customerId, status: { in: OPEN } }, select: { id: true, status: true } })) {
-    const { count } = await tx.serviceRequest.updateMany({ where: { id: r.id, status: r.status }, data: { status: "cancelled", closedAt: now } });
+    const { count } = await tx.serviceRequest.updateMany({ where: { id: r.id, status: r.status }, data: { status: "cancelled", closedAt: now, urgentUntil: null } });
     if (count !== 1) continue;
+    await releaseLiveQuotes(tx, r.id, ["job", "visit_fee", "urgent_fee"]);
     await tx.requestEvent.create({ data: { requestId: r.id, fromStatus: r.status, toStatus: "cancelled", note: "customer_deleted" } });
     await tx.auditLog.create({ data: { action: "request.cancelled", target: r.id, details: { from: r.status, to: "cancelled", by } } });
     n++;
@@ -119,6 +122,18 @@ export async function eraseOldRequests(now = new Date()): Promise<number> {
  * Part B: a customer account with no activity (sign-in or request) for 12 months is deleted.
  * Profile, devices and sessions cascade; requests keep their own retention (eraseOldRequests) with customerId set to null.
  */
+/** A customer who still has credit or an open cash-out is not erased for inactivity. */
+async function holdsMoney(tx: Prisma.TransactionClient, userId: string): Promise<boolean> {
+  if (await tx.cashout.count({ where: { userId, status: { in: ["requested", "prepared", "approved"] } } })) return true;
+  if (await jobMoneyOpen(tx, userId)) return true;
+  return (await balanceOf(userId, tx)).available > 0;
+}
+/** Money rows outlive the account (userId → NULL); the bank account and holder name go with it. */
+export async function blankCashoutDetails(tx: Prisma.TransactionClient, userId: string) {
+  await tx.cashout.updateMany({ where: { userId }, data: { sheba: "", holderName: "" } });
+  await tx.subscription.updateMany({ where: { userId }, data: { devices: [] } }); // plan months keep their money facts, not the computer IDs
+}
+
 export async function eraseInactiveCustomers(now = new Date(), afterLookup?: () => Promise<void>): Promise<number> {
   const before = new Date(now.getTime() - config.customerRetentionDays * 86_400_000);
   const due = await prisma.user.findMany({ where: { role: "customer", customerProfile: { lastActiveAt: { lte: before } } }, select: { id: true } });
@@ -130,7 +145,9 @@ export async function eraseInactiveCustomers(now = new Date(), afterLookup?: () 
         // lock the profile row and re-check: a customer active since the lookup is kept
         const still = await tx.$queryRaw<{ userId: string }[]>`SELECT "userId" FROM "customer_profile" WHERE "userId" = ${id} AND "lastActiveAt" <= ${before} FOR UPDATE`;
         if (still.length === 0) return false;
+        if (await holdsMoney(tx, id)) return false; // kept until their credit expires and cash-outs end (money design §10)
         await cancelOpenRequestsOf(tx, id, "retention", now);
+        await blankCashoutDetails(tx, id);
         // The account is gone, so its requests' personal data goes with it (as when a customer deletes themselves).
         for (const r of await tx.serviceRequest.findMany({ where: { customerId: id, personalDataErasedAt: null }, select: { id: true } })) await erasePersonalData(tx, r.id, now, "retention");
         await tx.user.delete({ where: { id } });

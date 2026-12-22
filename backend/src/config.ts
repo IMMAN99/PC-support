@@ -41,7 +41,7 @@ export const config = {
   portalUrl: process.env.PORTAL_URL ?? "http://127.0.0.1:5173",
   // Online: the real website and portal addresses (TRUSTED_ORIGINS, comma-separated).
   trustedOrigins: list(process.env.TRUSTED_ORIGINS).length ? list(process.env.TRUSTED_ORIGINS) : ["http://127.0.0.1:8899", "http://127.0.0.1:5173"],
-  // Website on example.com and portal on portal.example.com: the parent domain, so one sign-in covers both.
+  // Parent domain for one sign-in on the website and the portal. Refused online: the public website would get the staff cookie too.
   cookieDomain: process.env.COOKIE_DOMAIN || undefined,
   // Behind a reverse proxy: Express "trust proxy" value (e.g. "loopback" when the proxy runs on the same machine).
   // Unset: the connection address is the visitor (no proxy), and a client-sent X-Forwarded-For is ignored.
@@ -50,9 +50,17 @@ export const config = {
   // SMS_TEMPLATE is the provider's approved OTP template (sms.ir: its number; Kavenegar: its name).
   sms: { provider: process.env.SMS_PROVIDER ?? "outbox", apiKey: process.env.SMS_API_KEY ?? "", template: process.env.SMS_TEMPLATE ?? "",
     param: process.env.SMS_TEMPLATE_PARAM ?? "Code", base: process.env.SMS_API_BASE ?? "" },
+  // plan renewal reminder template (money project 3); empty = reminders skipped online
+  smsPlanTemplate: process.env.SMS_PLAN_TEMPLATE ?? "",
   // Email (technician verification, password reset): smtp:// or smtps:// URL; empty = development outbox.
   smtpUrl: process.env.SMTP_URL ?? "",
   smtpFrom: process.env.SMTP_FROM ?? "",
+  // money project 1: "fake" until the owner's Zarinpal merchant account exists; never log or return the merchant id
+  paymentGateway: (process.env.PAYMENT_GATEWAY ?? "fake") as "fake" | "zarinpal",
+  zarinpalMerchantId: process.env.ZARINPAL_MERCHANT_ID ?? "",
+  paymentsPendingPerCustomer: 3,
+  paymentsPerCustomerPerDay: 20,
+  cashoutsPerCustomerPerDay: 5,
   // Private documents: outside any served folder (git-ignored).
   storageDir: process.env.STORAGE_DIR ?? "storage/private",
   policiesDir: process.env.POLICIES_DIR ?? "../policies",
@@ -94,10 +102,13 @@ export function productionProblems(c: typeof config): string[] {
     if (!c.sms.apiKey) p.push("SMS_API_KEY must be the SMS provider's key");
     if (!c.sms.template) p.push("SMS_TEMPLATE must be the provider's approved code template");
   }
+  if (c.cookieDomain) p.push("COOKIE_DOMAIN must be empty online: it would send the staff sign-in cookie to the public website too");
   if (c.sms.base) p.push("SMS_API_BASE is for tests only; leave it empty online");
   // reset and verification links travel in the mail: smtps://, or smtp:// that refuses to go on without STARTTLS (audit A-11)
   if (!/^smtps:\/\//.test(c.smtpUrl) && !(/^smtp:\/\//.test(c.smtpUrl) && /[?&]requireTLS=true(&|$)/.test(c.smtpUrl)))
     p.push("SMTP_URL must be set, encrypted: smtps://…:465, or smtp://…:587?requireTLS=true (technician email verification and password reset)");
   if (!c.smtpFrom) p.push("SMTP_FROM must be the sender address, e.g. Poshtiban PC <no-reply@your-domain>");
+  if (c.paymentGateway !== "zarinpal") p.push("PAYMENT_GATEWAY must be zarinpal online (fake credits customers without real payment)");
+  else if (!c.zarinpalMerchantId) p.push("ZARINPAL_MERCHANT_ID must be the Zarinpal merchant code");
   return p;
 }

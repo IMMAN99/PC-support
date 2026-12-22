@@ -1,9 +1,13 @@
+import { randomBytes } from "node:crypto";
 import { BadRequestException, Body, ConflictException, Controller, Delete, Get, HttpCode, NotFoundException, Param, Post, Req } from "@nestjs/common";
 import { Can } from "../policy/can.decorator.js";
 import type { Request } from "express";
 import { AdminOnly } from "../auth/admin-only.decorator.js";
 import { writeAudit } from "../audit/audit.js";
+import { auth } from "../auth/auth.js";
+import { config } from "../config.js";
 import { prisma } from "../prisma.js";
+import { shownName } from "../credits/sheba.js";
 import { releaseHeldWork } from "../applications/transitions.js";
 import { createAdmin } from "../cli/create-admin.js";
 import { Prisma } from "../generated/prisma/client.js";
@@ -42,8 +46,8 @@ export class AdminPeopleController {
       const page = await searchPage(
         { from: Prisma.sql`"user" u`, text: Prisma.sql`u."searchText"`, createdAt: Prisma.sql`u."createdAt"`, id: Prisma.sql`u.id`, where: [] },
         words, null, 20, {});
-      const rows = await prisma.user.findMany({ where: { id: { in: page.ids } }, select: { id: true, name: true, role: true, username: true } });
-      const items = orderedByIds(page.ids, rows);
+      const rows = await prisma.user.findMany({ where: { id: { in: page.ids } }, select: { id: true, name: true, role: true, username: true, phoneNumber: true } });
+      const items = orderedByIds(page.ids, rows).map(({ phoneNumber, ...u }) => ({ ...u, name: shownName({ name: u.name, phoneNumber }) }));
       return { mode: page.mode, results: items.length, response: items };
     }, { emptyWhenNoQuery: [] });
   }
@@ -55,18 +59,18 @@ export class AdminPeopleController {
       select: { id: true, name: true, email: true, twoFactorEnabled: true, banned: true, createdAt: true } });
   }
 
-  /** A-15: an admin adds another admin; the new admin must switch on TOTP before admin pages open. */
+  /** A-15: an admin adds another admin; the new admin sets their own password by email and must switch on TOTP before admin pages open. */
   @Post("admins")
   @Can("staff.manage_admins")
   @HttpCode(201)
-  async addAdmin(@Body() body: { email?: unknown; name?: unknown; password?: unknown }, @Req() req: AdminReq) {
+  async addAdmin(@Body() body: { email?: unknown; name?: unknown }, @Req() req: AdminReq) {
     const email = typeof body.email === "string" ? body.email.trim().toLowerCase() : "";
     const name = typeof body.name === "string" ? body.name.trim() : "";
-    const password = typeof body.password === "string" ? body.password : "";
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || name.length < 3) throw new BadRequestException("INVALID_INPUT");
-    if (password.length < 12) throw new BadRequestException("PASSWORD_LENGTH");
     if (await prisma.user.findUnique({ where: { email } })) throw new ConflictException("EMAIL_IN_USE");
-    const id = await createAdmin(email, name, password, req.session.user.id);
+    // Nobody knows this password: the new admin sets their own through the emailed link (or later through «forgot password»).
+    const id = await createAdmin(email, name, randomBytes(32).toString("base64url"), req.session.user.id);
+    await auth.api.requestPasswordReset({ body: { email, redirectTo: `${config.portalUrl}/reset` } });
     return { id };
   }
 

@@ -106,7 +106,7 @@ describe("account page", () => {
 
   it("a stale session (FRESH_SIGN_IN_REQUIRED) sends the user to sign in again; lock text exists (audit F-02)", async () => {
     expect(errorText("FRESH_SIGN_IN_REQUIRED", 403)).toBe("برای این تغییر دوباره وارد شو.");
-    expect(errorText("ACCOUNT_LOCKED", 429)).toBe("به‌خاطر چند تلاش ناموفق، این حساب ۱۵ دقیقه قفل شد.");
+    expect(errorText("ACCOUNT_LOCKED", 429)).toBe("به‌خاطر چند تلاش ناموفق، این حساب دست‌کم ۱۵ دقیقه قفل شد.");
     routes["POST /api/auth/update-user"] = () => [403, { code: "FRESH_SIGN_IN_REQUIRED", message: "FRESH_SIGN_IN_REQUIRED" }];
     routes["POST /api/auth/sign-out"] = () => [200, {}];
     show("/technician/account");

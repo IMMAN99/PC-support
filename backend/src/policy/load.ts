@@ -3,8 +3,16 @@ import { prisma } from "../prisma.js";
 import { writeAudit } from "../audit/audit.js";
 import { STAFF_ROLES, type Env, type Person, type StaffRole } from "./engine.js";
 
-const nonNegInt = (v: unknown): v is number => typeof v === "number" && Number.isInteger(v) && v >= 0;
+const nonNegInt = (v: unknown): v is number => typeof v === "number" && Number.isInteger(v) && v >= 0 && v <= 2_000_000_000; // fits the database's integer
+const hours = (v: unknown): v is number => nonNegInt(v) && v <= 8760;
+const days = (v: unknown): v is number => nonNegInt(v) && v <= 365;
 const bool = (v: unknown): v is boolean => typeof v === "boolean";
+const percent = (v: unknown): v is number => nonNegInt(v) && v <= 100;
+const minutesOfDay = (v: unknown): v is number => nonNegInt(v) && v >= 1 && v <= 1440;
+const hour = (v: unknown): v is number => nonNegInt(v) && v <= 23;
+const CASHOUT_SOURCES = ["refund", "purchase", "plan"] as const;
+const cashoutSources = (v: unknown): v is string[] =>
+  Array.isArray(v) && v.length > 0 && v.every((s) => (CASHOUT_SOURCES as readonly unknown[]).includes(s)) && new Set(v).size === v.length;
 
 /** Setting keys, their defaults and validators. Only md may change them (rules.ts: settings.edit). */
 export const SETTING_KEYS = {
@@ -12,6 +20,34 @@ export const SETTING_KEYS = {
   "separation.strict": { default: false, valid: bool },
   "limits.refund_credits": { default: 45, valid: nonNegInt },
   "limits.goodwill_credits": { default: 45, valid: nonNegInt },
+  // money project 1: which credit sources a customer may cash out (owner: refunds only for now, purchase later)
+  "cashout.sources": { default: ["refund"] as string[], valid: cashoutSources },
+  "limits.cashout_toman": { default: 2_000_000, valid: nonNegInt },
+  "credits.min_purchase": { default: 30, valid: nonNegInt },
+  "credits.max_purchase": { default: 3000, valid: nonNegInt },
+  "jobs.free_check_minutes": { default: 15, valid: nonNegInt },
+  "jobs.confirm_hours": { default: 48, valid: hours },
+  "jobs.dispute_hours": { default: 48, valid: hours },
+  "jobs.visit_fee_credits": { default: 50, valid: nonNegInt },
+  "jobs.welcome_off_percent": { default: 50, valid: percent },
+  "jobs.company_share_percent": { default: 15, valid: percent },
+  // money project 3: monthly plans (claude/Poshtiban_PC_Plans_Subscriptions_Design.md)
+  "plans.priority_per_month": { default: 4, valid: nonNegInt },
+  "plans.reminder_days": { default: 3, valid: days },
+  "plans.device_changes_per_month": { default: 1, valid: nonNegInt },
+  // money project 4: technician pay (claude/Poshtiban_PC_Technician_Pay_Design.md)
+  "pay.share_percent": { default: 70, valid: percent },
+  "pay.senior_bonus_percent": { default: 3, valid: percent },
+  "pay.night_bonus_percent": { default: 5, valid: percent },
+  "pay.night_from_hour": { default: 22, valid: hour },
+  "pay.night_to_hour": { default: 7, valid: hour },
+  "pay.min_withdrawal_toman": { default: 500_000, valid: nonNegInt },
+  "pay.debt_limit_toman": { default: 2_000_000, valid: nonNegInt },
+  "pay.sheba_wait_days": { default: 7, valid: days },
+  "limits.payout_toman": { default: 20_000_000, valid: nonNegInt },
+  // money project 5: urgent option (claude/Poshtiban_PC_Urgent_Design.md); fee 0 turns it off
+  "urgent.fee_credits": { default: 30, valid: nonNegInt },
+  "urgent.deadline_minutes": { default: 15, valid: minutesOfDay },
 } as const;
 export type SettingKey = keyof typeof SETTING_KEYS;
 
@@ -36,8 +72,9 @@ export async function loadPerson(userId: string): Promise<Person> {
   };
 }
 
-export async function readSettings(): Promise<Record<SettingKey, unknown>> {
-  const rows = await prisma.setting.findMany();
+/** Inside a transaction pass its client: a second connection there can wait for one the pool no longer has. */
+export async function readSettings(db: Pick<typeof prisma, "setting"> = prisma): Promise<Record<SettingKey, unknown>> {
+  const rows = await db.setting.findMany();
   const out = {} as Record<SettingKey, unknown>;
   for (const key of Object.keys(SETTING_KEYS) as SettingKey[]) {
     const spec = SETTING_KEYS[key];
@@ -55,6 +92,8 @@ export async function loadEnv(): Promise<Env> {
     strict: s["separation.strict"] as boolean,
     refundLimitCredits: s["limits.refund_credits"] as number,
     goodwillLimitCredits: s["limits.goodwill_credits"] as number,
+    cashoutLimitToman: s["limits.cashout_toman"] as number,
+    payoutLimitToman: s["limits.payout_toman"] as number,
   };
 }
 

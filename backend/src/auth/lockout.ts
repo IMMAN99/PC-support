@@ -4,7 +4,8 @@ import { prisma } from "../prisma.js";
 
 /** Lockouts (audit F-02, F-26), kept in audit rows (no schema change). Per kind: `failed` per wrong try, `ok` after a
  *  right one, `locked` when one address hits the limit and `lockedAny` when all addresses together hit the account-wide
- *  limit. The lock lasts `accountLockMinutes`. A success, or an operator's `auth.account_unlocked` row, ends the count:
+ *  limit. The lock lasts `accountLockMinutes`; for one address it doubles with every further lock in 24 hours (the
+ *  account-wide one doesn't, so an attacker with many addresses can't keep the owner out for a day). A success, or an operator's `auth.account_unlocked` row, ends the count:
  *  failures before it are ignored. The key is the account id, or for an unknown name a hash of it, so a lock never
  *  shows whether the account exists. */
 export type LockKind = { name: string; failed: string; ok: string; locked: string; lockedAny: string; max: () => number; maxAny: () => number };
@@ -17,17 +18,18 @@ export const UNLOCKED = "auth.account_unlocked";
 export const lockKey = (kind: string, id: string) => createHash("sha256").update(`${config.authSecret}${kind}:${id}`).digest("hex");
 
 /** Where counting restarts: the window start, or later the last success or unlock of this account. */
-async function countFrom(db: Pick<typeof prisma, "auditLog">, kind: LockKind, key: string): Promise<Date> {
-  const since = new Date(Date.now() - config.accountLockMinutes * 60_000);
+async function countFrom(db: Pick<typeof prisma, "auditLog">, kind: LockKind, key: string, minutes = config.accountLockMinutes): Promise<Date> {
+  const since = new Date(Date.now() - minutes * 60_000);
   const reset = await db.auditLog.findFirst({ where: { action: { in: [kind.ok, UNLOCKED] }, target: key, createdAt: { gt: since } }, orderBy: { createdAt: "desc" }, select: { createdAt: true } });
   return reset?.createdAt ?? since;
 }
 
+const DAY_MIN = 1440;
 export async function lockedNow(kind: LockKind, key: string, ip: string | null): Promise<boolean> {
-  const from = await countFrom(prisma, kind, key);
-  return !!(await prisma.auditLog.findFirst({
-    where: { target: key, createdAt: { gt: from }, OR: [{ action: kind.lockedAny }, { action: kind.locked, ip }] }, select: { id: true },
-  }));
+  if (await prisma.auditLog.findFirst({ where: { target: key, action: kind.lockedAny, createdAt: { gt: await countFrom(prisma, kind, key) } }, select: { id: true } })) return true;
+  const locks = await prisma.auditLog.findMany({ where: { target: key, action: kind.locked, ip, createdAt: { gt: await countFrom(prisma, kind, key, DAY_MIN) } },
+    orderBy: { createdAt: "desc" }, select: { createdAt: true } });
+  return locks.length > 0 && Date.now() < locks[0].createdAt.getTime() + Math.min(config.accountLockMinutes * 2 ** (locks.length - 1), DAY_MIN) * 60_000;
 }
 
 /** Wrong sign-in tries of one account from one address since its last success, unlock or the window start (drives the human-check step-up). */

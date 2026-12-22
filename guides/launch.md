@@ -4,7 +4,7 @@ Persian: [`launch.fa.md`](launch.fa.md). Background and the decisions behind it:
 
 **What is ready (in this repository, tested):** the production website build, the portal build, the API's launch
 settings (it refuses to start online until they are complete), real SMS (sms.ir or Kavenegar) and email (SMTP),
-one sign-in for the website and the portal, a duplicate-request guard, the reverse-proxy file with HTTPS and security
+a duplicate-request guard, the reverse-proxy file with HTTPS and security
 headers (`deploy/Caddyfile`), the API service file, and daily backups with a tested restore. A full rehearsal of the
 online setup passes on a development computer: `python3 tools/ops/rehearse_production.py`.
 
@@ -19,7 +19,8 @@ texts. Nothing has been bought, registered or deployed.
 | 2 | **Domain** | For example `poshtibanpc.ir`. You need two DNS **A records**, both to the server's IP: `@` (the domain itself) and `portal`. |
 | 3 | **SMS** | An account at **sms.ir** or **Kavenegar**. In its panel, create an **OTP/verify template** with one parameter for the code, for example «کد ورود شما به پشتیبان پی‌سی: #Code#», and wait for its approval. Note the API key and the template's number (sms.ir) or name (Kavenegar). |
 | 4 | **Email** | Any SMTP service (your host's mail or a mail provider): host, port, user, password and a sender address such as `no-reply@your-domain`. Used for technician email verification and password reset. |
-| 5 | **Legal** | Approve the texts in `policies/` with a legal adviser before opening to the public (H-7). |
+| 5 | **Payment** | A **Zarinpal** merchant account (درگاه پرداخت). Register your domain in its panel and note the **merchant code** (مرچنت). The API refuses to start online without it. |
+| 6 | **Legal** | Approve the texts in `policies/` with a legal adviser before opening to the public (H-7). |
 
 ## 2. Prepare the server (once)
 
@@ -45,11 +46,13 @@ chmod o+r /usr/share/keyrings/caddy-stable-archive-keyring.gpg /etc/apt/sources.
 apt update && apt install -y caddy
 ```
 
-- **Database** (choose a long random password and keep it):
+- **Database**: two users, each with its own long random password (keep both). `poshtiban_owner` owns the tables and is used
+  only for updates; `poshtiban` is the API and can't switch off the protection of the audit log and the money lines:
 
 ```bash
-sudo -u postgres psql -c "CREATE ROLE poshtiban LOGIN PASSWORD 'CHANGE_TO_A_LONG_RANDOM_PASSWORD';"
-sudo -u postgres createdb --owner=poshtiban --template=template0 --encoding=UTF8 --locale=C.UTF-8 poshtiban
+sudo -u postgres psql -c "CREATE ROLE poshtiban_owner LOGIN PASSWORD 'CHANGE_TO_A_LONG_RANDOM_PASSWORD';"
+sudo -u postgres psql -c "CREATE ROLE poshtiban LOGIN PASSWORD 'ANOTHER_LONG_RANDOM_PASSWORD';"
+sudo -u postgres createdb --owner=poshtiban_owner --template=template0 --encoding=UTF8 --locale=C.UTF-8 poshtiban
 ```
 
 `--locale=C.UTF-8` lets search index Persian text; never `C` or `POSIX` (the API refuses to start on such a database).
@@ -77,8 +80,8 @@ ln -sfn /opt/poshtiban/app/portal/dist /opt/poshtiban/portal
 
 Create `/etc/poshtiban/api.env` (`mkdir -p /etc/poshtiban && chmod 700 /etc/poshtiban`), then `chmod 600` the file.
 Generate the secret on the server with `node -e "console.log(require('crypto').randomBytes(32).toString('base64url'))"`;
-never copy it from your computer. Changing it later signs everyone out and resets the sign-in failure counters and SMS limits
-(they are keyed by it).
+never copy it from your computer. Changing it later signs everyone out and resets the sign-in failure counters, the SMS limits
+and the once-only free check and welcome discount (they are keyed by it).
 
 ```ini
 NODE_ENV=production
@@ -87,23 +90,44 @@ BETTER_AUTH_SECRET=THE_GENERATED_SECRET
 BETTER_AUTH_URL=https://your-domain
 TRUSTED_ORIGINS=https://your-domain,https://portal.your-domain
 PORTAL_URL=https://portal.your-domain
-COOKIE_DOMAIN=your-domain
 TRUST_PROXY=loopback
 PORT=3000
 SMS_PROVIDER=smsir                 # or kavenegar
 SMS_API_KEY=YOUR_SMS_KEY
 SMS_TEMPLATE=YOUR_TEMPLATE_ID      # sms.ir: the number; Kavenegar: the name
 SMS_TEMPLATE_PARAM=Code            # sms.ir only: the parameter name in the template, without #
+SMS_PLAN_TEMPLATE=YOUR_PLAN_TEMPLATE  # plan renewal reminder (see below); empty = reminders skipped
 SMTP_URL=smtps://USER:PASSWORD@SMTP_HOST:465
-SMTP_FROM=Poshtiban PC <no-reply@your-domain>
+SMTP_FROM="Poshtiban PC <no-reply@your-domain>"
+PAYMENT_GATEWAY=zarinpal
+ZARINPAL_MERCHANT_ID=YOUR_MERCHANT_CODE
 ```
+
+Create `/etc/poshtiban/migrate.env` the same way (`chmod 600`). Only the update commands read it, never the API service:
+
+```ini
+DATABASE_URL=postgresql://poshtiban_owner:THE_OWNER_PASSWORD@127.0.0.1:5432/poshtiban
+```
+
+Don't set `COOKIE_DOMAIN`: the public website would then receive the staff sign-in cookie too (the API refuses to start with it).
+Customers sign in separately on the website and on the portal.
+
+Plan renewal reminder: a second template in the same SMS panel, same parameter name as the sign-in template. Text approved by the owner 2026-12-18 (sms.ir; on Kavenegar write `%token%` instead of `#Code#`):
+
+```
+پشتیبان پی‌سی
+طرح ماهانه‌ات تا #Code# تمام می‌شود. برای تمدید به «اعتبار من» در پنل برو.
+```
+
+The date is sent as a Jalali date, e.g. ۱۴۰۵/۱۰/۰۱. [unverified: whether Kavenegar accepts `/` and Persian digits in the token.]
 
 Then:
 
 ```bash
 cd /opt/poshtiban/app/backend
+(set -a; . /etc/poshtiban/migrate.env; npx prisma migrate deploy)
+sudo -u postgres psql -v ON_ERROR_STOP=1 -d poshtiban < /opt/poshtiban/app/deploy/db-roles.sql   # what the API's user may do
 set -a; . /etc/poshtiban/api.env; set +a
-npx prisma migrate deploy
 sudo -u postgres psql -d poshtiban -c "SELECT array_length(show_trgm(U&'\0633\0627\0631\0627'), 1);"   # expected: 5, not empty
 npm run admin:create          # the first admin; sign in on the portal and turn on TOTP at once
 cp /opt/poshtiban/app/deploy/poshtiban-api.service /etc/systemd/system/
@@ -151,7 +175,9 @@ POSHTIBAN_BACKUP_AGE_RECIPIENT=age1... POSHTIBAN_OFFSITE=backup@other-host:/srv/
 - [ ] The lawyer checked the retention sentences of `policies/customer-privacy.fa.md` (IP 6 months, masking, backups 14 days, deleted accounts' open requests).
 - [ ] `systemctl status poshtiban-api` is running and the log shows no "Refusing to start".
 - [ ] A real SMS code reaches your own phone; a request from the website shows in the portal queue.
-- [ ] Signed in on the website, `https://portal.your-domain/customer` shows your requests (one sign-in).
+- [ ] One small real credit purchase with your own card: the amount on the Zarinpal page is right, you come back to «اعتبار من», the credits arrive and «پرداخت‌ها» shows the reference number. Then refund it as a credit adjustment.
+- [ ] Money settings checked on the settings page: cash-out limit (`limits.cashout_toman`), visit fee, 48-hour windows, welcome discount, company share (15%); the price list on «فهرست قیمت».
+- [ ] Signed in on the website, `https://portal.your-domain/customer` asks you to sign in once more, then shows your requests.
 - [ ] The admin has TOTP on; no sample data (`npm run seed:demo` refuses to run online anyway).
 - [ ] Backup ran and one restore was tested; the uptime check alerts you.
 - [ ] Policies approved and published; the cards and texts in the Copy Register reviewed.
@@ -163,7 +189,8 @@ POSHTIBAN_BACKUP_AGE_RECIPIENT=age1... POSHTIBAN_OFFSITE=backup@other-host:/srv/
 ```bash
 cd /opt/poshtiban/app && sudo -u poshtiban git fetch && sudo -u poshtiban git log --oneline HEAD..origin/main   # what will change
 /opt/poshtiban/app/deploy/backup.sh                                        # always back up first
-sudo -u poshtiban git pull && (cd backend && sudo -u poshtiban npm ci && sudo -u poshtiban npm run build && set -a && . /etc/poshtiban/api.env && set +a && npx prisma migrate deploy)
+sudo -u poshtiban git pull && (cd backend && sudo -u poshtiban npm ci && sudo -u poshtiban npm run build && set -a && . /etc/poshtiban/migrate.env && set +a && npx prisma migrate deploy)
+sudo -u postgres psql -v ON_ERROR_STOP=1 -d poshtiban < deploy/db-roles.sql
 (cd portal && sudo -u poshtiban npm ci && sudo -u poshtiban npm run build)
 # rebuild the website as in §3, then:
 systemctl restart poshtiban-api

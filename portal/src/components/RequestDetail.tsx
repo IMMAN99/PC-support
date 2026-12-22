@@ -5,17 +5,19 @@ import { useSession } from "../session";
 import { api, exampleDate, faDate, faDigits, jalaliDateTimeToIso } from "../api";
 import { APPOINTMENT, CONTACT, EVENT_NOTES, REQUEST_STATUS, REQUEST_TOOL, REQUEST_TYPE, SAMPLE_LABEL } from "../fa";
 import { Card, ErrorNote, Icon, JalaliDateTime, StatusBadge, useAction, PSelect } from "./ui";
+import { StaffMoney, type StaffMoneyView } from "./StaffMoney";
 
 interface Detail {
   id: string; code: string; type: string; status: string; category: string; os: string | null; tool: string | null; description: string;
   customerName: string | null; customerPhone: string | null; contactMethod: string | null; preferredDate: string | null; preferredSlot: string | null;
   visitChoice: string | null; address: string | null; escalationNote: string | null; appointmentKind: string | null; appointmentAt: string | null;
-  appointmentNote: string | null; publicNote: string | null; closingNote: string | null; waitingSince: string | null; isSample: boolean;
+  appointmentNote: string | null; publicNote: string | null; closingNote: string | null; waitingSince: string | null; isSample: boolean; urgent?: boolean;
   createdAt: string; assignee: { id: string; name: string } | null;
   events: { id: string; fromStatus: string | null; toStatus: string; note: string | null; createdAt: string; byCustomer?: boolean }[];
   customerDevices?: { id: string; label: string; os: string | null; tool: string; remoteId: string | null }[];
   /** Admins only: the customer's username as typed. */
   customerUsername?: string | null;
+  money?: StaffMoneyView;
 }
 
 type Panel = "resolved" | "escalated" | "cancelled" | "appointment_scheduled";
@@ -38,6 +40,7 @@ export function RequestDetail({ role }: { role: "technician" | "admin" }) {
   const [panel, setPanel] = useState<Panel | null>(null);
   const [more, setMore] = useState(false);
   const [note, setNote] = useState("");
+  const [byCustomer, setByCustomer] = useState(false);
   const [publicNote, setPublicNote] = useState("");
   const [appt, setAppt] = useState({ kind: "office", date: "", time: "" });
   const [techs, setTechs] = useState<{ id: string; name: string; isSenior: boolean; busy: boolean }[]>([]);
@@ -64,9 +67,9 @@ export function RequestDetail({ role }: { role: "technician" | "admin" }) {
   const post = (path: string, json: unknown = {}, after?: () => void) => act.run(async () => {
     await api(path, { method: "POST", json }); setNote(""); setPanel(null); after ? after() : await load();
   });
-  const openPanel = (p: Panel) => { setPanel(p); setNote(""); setMore(false); act.setError(null); };
+  const openPanel = (p: Panel) => { setPanel(p); setNote(""); setByCustomer(false); setMore(false); act.setError(null); };
   const sendPanel = () => {
-    if (panel === "cancelled" && !isTech) return post(`/api/admin/requests/${d.id}/cancel`, { note: note.trim() });
+    if (panel === "cancelled" && !isTech) return post(`/api/admin/requests/${d.id}/cancel`, { note: note.trim(), ...(byCustomer ? { byCustomer } : {}) });
     if (panel === "appointment_scheduled") return doMove(panel, { appointmentKind: appt.kind, appointmentAt: apptIso ? new Date(apptIso).toISOString() : undefined });
     if (panel) return doMove(panel);
   };
@@ -77,13 +80,15 @@ export function RequestDetail({ role }: { role: "technician" | "admin" }) {
   const isTech = role === "technician" || mineAsAdmin;
   const back = role === "technician" ? "/technician" : mineAsAdmin ? "/admin/work" : "/admin/requests";
 
+  // urgent design §9 rule 6: a cancel gives a paid urgent fee back unless the customer asked for it
+  const paidUrgent = d.money?.quotes.some((q) => q.kind === "urgent_fee" && q.status === "charged" && !q.refundedAt);
   const working = !["resolved", "cancelled"].includes(s);
   return (
     <main className={working ? "has-actions" : undefined}>
       <p className="small"><Link to={back}>→ بازگشت</Link></p>
       <div className="spread">
         <h1><span className="mono">{d.code}</span> · {REQUEST_TYPE[d.type]}</h1>
-        <span className="row">{d.isSample && <span className="badge warn">{SAMPLE_LABEL}</span>}<StatusBadge domain="request" status={s} /></span>
+        <span className="row">{d.urgent && <span className="badge warn">فوری</span>}{d.isSample && <span className="badge warn">{SAMPLE_LABEL}</span>}<StatusBadge domain="request" status={s} /></span>
       </div>
       <ErrorNote error={act.error} />
       <div className="grid2">
@@ -131,6 +136,8 @@ export function RequestDetail({ role }: { role: "technician" | "admin" }) {
                   hint={`زمان را با مشتری هماهنگ کن. تاریخ شمسی و ساعت ۲۴ ساعته، به وقت تهران؛ مثل ${exampleDate()} و ۰۹:۳۰.`} />}
                 <label className="field"><span>{P.label}{P.required && <em className="req" aria-hidden="true"> *</em>}</span>
                   <textarea autoFocus required={P.required} maxLength={1000} value={note} onChange={(e) => setNote(e.target.value)} /></label>
+                {panel === "cancelled" && !isTech && paidUrgent && <label className="check"><input type="checkbox" checked={byCustomer} onChange={(e) => setByCustomer(e.target.checked)} />
+                  <span>به درخواست مشتری (هزینهٔ فوری برنمی‌گردد)</span></label>}
                 <div className="row">
                   <Button variant="filled" destructive={!!P.danger} disabled={act.busy || blocked || (panel === "appointment_scheduled" && !apptIso)}
                     aria-describedby={blocked ? "apWhy" : undefined} onClick={() => void sendPanel()}>{P.confirm}</Button>
@@ -174,6 +181,8 @@ export function RequestDetail({ role }: { role: "technician" | "admin" }) {
           </div>}
         </Card>
       )}
+      {d.money && (d.money.quotes.length > 0 || d.money.freeCheck || isTech) &&
+        <StaffMoney requestId={d.id} type={d.type} status={d.status} money={d.money} editable={isTech && d.assignee?.id === me?.id} reload={load} />}
       {d.closingNote && <div className="note ok">یادداشت پایان: {d.closingNote}</div>}
 
       <Card title="تاریخچه" icon="history">

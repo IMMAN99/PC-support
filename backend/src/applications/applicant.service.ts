@@ -6,7 +6,7 @@ import type { DocumentType } from "../generated/prisma/enums.js";
 import { config } from "../config.js";
 import { prisma } from "../prisma.js";
 import { writeAudit } from "../audit/audit.js";
-import { detectType, pdfHasActiveContent, stripJpegMetadata, stripPngMetadata } from "../documents/file-checks.js";
+import { detectType, stripJpegMetadata, stripPngMetadata } from "../documents/file-checks.js";
 import { POLICIES, POLICY_KEYS, type PolicyKey } from "../declarations/policies.js";
 import { DOCUMENT_TYPES, requiredDocuments, SKILLS, TOOLS } from "./rules.js";
 import { moveApplication } from "./transitions.js";
@@ -99,15 +99,14 @@ export async function saveProfile(userId: string, body: Partial<ProfileInput>) {
   await writeAudit({ action: "application.profile_saved", actorId: userId, target: userId });
 }
 
-/** What storeUploadedFile names a file (randomUUID + the type's extension); the orphan sweep deletes only names like this. */
+/** What storeUploadedFile names a file (randomUUID + the type's extension); the orphan sweep deletes only names like this (pdf: files from before photos only). */
 export const STORED_NAME_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.(jpg|png|pdf)$/;
 
-/** Size, content type (JPG/PNG/PDF by content only), metadata removal and storage outside the served folders. */
+/** Size, content type (JPG/PNG by content only), metadata removal and storage outside the served folders. */
 export async function storeUploadedFile(file: { buffer: Buffer; originalname: string; size: number }) {
   if (file.size > config.maxDocumentBytes) throw new PayloadTooLargeException("FILE_TOO_LARGE");
   const kind = detectType(file.buffer);
-  if (!kind) throw new BadRequestException("FILE_TYPE_NOT_ALLOWED"); // JPG, PNG or PDF by content only
-  if (kind.mime === "application/pdf" && pdfHasActiveContent(file.buffer)) throw new BadRequestException("FILE_TYPE_NOT_ALLOWED");
+  if (!kind) throw new BadRequestException("FILE_TYPE_NOT_ALLOWED"); // JPG or PNG by content only
   let bytes = file.buffer;
   try {
     if (kind.mime === "image/jpeg") bytes = stripJpegMetadata(bytes);
@@ -116,8 +115,8 @@ export async function storeUploadedFile(file: { buffer: Buffer; originalname: st
     throw new BadRequestException("FILE_DAMAGED");
   }
   const storedName = `${randomUUID()}.${kind.ext}`;
-  await mkdir(config.storageDir, { recursive: true });
-  await writeFile(join(config.storageDir, storedName), bytes, { flag: "wx" });
+  await mkdir(config.storageDir, { recursive: true, mode: 0o700 }); // ID documents: only the API's own account may read them
+  await writeFile(join(config.storageDir, storedName), bytes, { flag: "wx", mode: 0o600 });
   const originalName = file.originalname.replace(/[^\p{L}\p{N}._ -]/gu, "_").slice(0, 120);
   return { storedName, originalName, mimeType: kind.mime, size: bytes.length };
 }

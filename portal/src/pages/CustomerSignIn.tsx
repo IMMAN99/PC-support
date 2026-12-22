@@ -2,7 +2,12 @@ import { useEffect, useState, type FormEvent } from "react";
 import { Button, Input } from "glisse";
 import { useNavigate } from "react-router";
 import { api, ApiError, faDigits, latinDigits } from "../api";
-import { homeFor, useSession } from "../session";
+import { homeFor, useSession, type Me } from "../session";
+
+/** Where a customer goes after signing in: back to the customer page they asked for, else home. Only same-site /customer/ paths. */
+export function afterSignIn(me: Me, next: string | null): string {
+  return me.role === "customer" && next && /^\/customer\/[^/\\]/.test(next) ? next : homeFor(me);
+}
 import { CodeInput, ErrorNote, useAction } from "../components/ui";
 
 const WRONG = "کد درست نیست یا وقتش تمام شده؛ دوباره امتحان کن.";
@@ -46,7 +51,7 @@ export function CustomerSignIn() {
     await run(async () => {
       await api("/api/auth/phone-number/verify", { method: "POST", json: { phoneNumber: sentTo, code } });
       const me = await refresh();
-      if (me) navigate(homeFor(me), { replace: true });
+      if (me) navigate(afterSignIn(me, new URLSearchParams(window.location.search).get("next")), { replace: true });
     });
   }
 

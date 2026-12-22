@@ -32,8 +32,8 @@ describe("TopBar", () => {
     expect((await screen.findAllByText("سارا محمدی")).some((e) => e.classList.contains("top-name"))).toBe(true);
     expect(document.querySelector(".brand")!.textContent).toMatch(/پشتیبان پی‌سی/);
     expect(document.querySelector(".who")!.textContent).toMatch(/پرتال\s*·\s*سارا محمدی/);
-    expect(menuTexts()).toEqual(["صف درخواست‌ها", "مرخصی", "اطلاعات من", "وضعیت همکاری", "خروج"]);
-    expect(TECH_LINKS_APPROVED.map((l) => l[1])).toEqual(["صف درخواست‌ها", "مرخصی", "اطلاعات من", "وضعیت همکاری"]);
+    expect(menuTexts()).toEqual(["صف درخواست‌ها", "کیف پول من", "مرخصی", "اطلاعات من", "وضعیت همکاری", "خروج"]);
+    expect(TECH_LINKS_APPROVED.map((l) => l[1])).toEqual(["صف درخواست‌ها", "کیف پول من", "مرخصی", "اطلاعات من", "وضعیت همکاری"]);
   });
 
   it("gives a pending technician only the application and the account page", async () => {

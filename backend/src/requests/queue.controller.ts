@@ -8,9 +8,11 @@ import { canDoTechWork, TechWorkGuard, techActor } from "../technicians/tech-wor
 import { claim, move, release, type MoveInput, type RequestActor } from "./moves.js";
 import { ACTIVE, summarize } from "./rules.js";
 import { assertCan } from "../policy/can.decorator.js";
+import { overDebtLimit } from "../wallet/wallet.js";
+import { staffMoneyView } from "../jobs/jobs.js";
 
 const SUMMARY = { id: true, code: true, type: true, category: true, os: true, tool: true, description: true, createdAt: true, isSample: true,
-  escalationNote: true } as const;
+  escalationNote: true, priority: true, urgent: true, urgentUntil: true } as const;
 
 /** Customer contact is never part of these summaries; it is shown only to the assignee (GET /api/requests/:id). */
 function toSummary(r: { description: string; escalationNote: string | null } & Record<string, unknown>) {
@@ -24,13 +26,14 @@ export class QueueController {
   async queue(@Session() s: UserSession) {
     const me = await techActor(s.user.id, await canDoTechWork(s.user as never));
     const [waiting, escalated, mine, appointments] = await Promise.all([
-      prisma.serviceRequest.findMany({ where: { status: "new", ...(me.onSite === false ? { type: "remote" as const } : {}) }, orderBy: { createdAt: "asc" }, take: 200, select: SUMMARY }), // C-18: the 200 oldest, so nothing waits behind the cap
+      prisma.serviceRequest.findMany({ where: { status: "new", ...(me.onSite === false ? { type: "remote" as const } : {}) }, orderBy: [{ priority: "desc" }, { createdAt: "asc" }], take: 200, select: SUMMARY }), // C-18: the 200 oldest, so nothing waits behind the cap
       me.isSenior ? prisma.serviceRequest.findMany({ where: { status: "escalated", ...(me.onSite === false ? { type: "remote" as const } : {}) }, orderBy: { updatedAt: "asc" }, take: 200, select: SUMMARY }) : [],
       prisma.serviceRequest.findFirst({ where: { assigneeId: me.id, status: { in: ACTIVE } }, select: { id: true, code: true, status: true } }),
       prisma.serviceRequest.findMany({ where: { assigneeId: me.id, status: "appointment_scheduled" }, orderBy: { appointmentAt: "asc" },
         select: { id: true, code: true, appointmentKind: true, appointmentAt: true } }),
     ]);
-    return { isSenior: me.isSenior, waiting: waiting.map(toSummary), escalated: escalated.map(toSummary), mine, appointments };
+    return { isSenior: me.isSenior, waiting: waiting.map(toSummary), escalated: escalated.map(toSummary), mine, appointments,
+      debtLimitReached: await overDebtLimit(prisma, me.id) };
   }
 
   @Post("queue/:id/claim")
@@ -48,11 +51,8 @@ export class QueueController {
   }
 }
 
-/** Assignee (approved technician) or admin with TOTP. Contact details are returned here only, and each view is audited. */
-@Controller("requests")
-export class RequestDetailController {
-  /** An admin acts as a (senior) technician only on a request assigned to them; otherwise as admin. */
-  private async actor(user: { id: string; role?: string | null; twoFactorEnabled?: boolean | null }, requestId: string,
+/** An admin acts as a (senior) technician only on a request assigned to them; otherwise as admin. */
+export async function requestActor(user: { id: string; role?: string | null; twoFactorEnabled?: boolean | null }, requestId: string,
     action: "requests.view_all" | "requests.cancel"): Promise<RequestActor> {
     if (user.role === "admin") {
       if (!user.twoFactorEnabled) throw new ForbiddenException("TOTP_REQUIRED");
@@ -63,29 +63,33 @@ export class RequestDetailController {
       return { kind: "admin", id: user.id };
     }
     return techActor(user.id, await canDoTechWork(user));
-  }
+}
 
+/** Assignee (approved technician) or admin with TOTP. Contact details are returned here only, and each view is audited. */
+@Controller("requests")
+export class RequestDetailController {
   @Get(":id")
   async detail(@Param("id", ParseUUIDPipe) id: string, @Session() s: UserSession, @Req() req: Request) {
-    const actor = await this.actor(s.user as never, id, "requests.view_all");
+    const actor = await requestActor(s.user as never, id, "requests.view_all");
     const r = await prisma.serviceRequest.findUnique({ where: { id }, include: { events: { orderBy: { createdAt: "asc" } } } });
     if (!r) throw new NotFoundException();
     if (actor.kind === "technician" && r.assigneeId !== actor.id) throw new ForbiddenException("NOT_YOUR_REQUEST");
     await writeAudit({ action: "request.viewed", actorId: actor.id, target: r.id, ip: req.ip ?? null });
     const assignee = r.assigneeId ? await prisma.user.findUnique({ where: { id: r.assigneeId }, select: { id: true, name: true } }) : null;
-    const customerDevices = r.customerId ? await prisma.customerDevice.findMany({ where: { userId: r.customerId }, orderBy: { createdAt: "asc" } }) : undefined;
+    const closed = actor.kind === "technician" && (r.status === "resolved" || r.status === "cancelled"); // the job is over: contact details are for staff only
+    const customerDevices = r.customerId && !closed ? await prisma.customerDevice.findMany({ where: { userId: r.customerId }, orderBy: { createdAt: "asc" } }) : undefined;
     const customerUsername = actor.kind === "admin" && r.customerId
       ? (await prisma.user.findUnique({ where: { id: r.customerId }, select: { displayUsername: true } }))?.displayUsername ?? null : undefined;
     // internal ids and the customer's retry key are not for the screen (audit SA-15); searchText is omitted by the client (src/prisma.ts)
     const { clientKey: _k, customerId: _c, assigneeId: _a, ...shown } = r;
-    return { ...shown, assignee, ...(customerDevices ? { customerDevices } : {}), ...(customerUsername !== undefined ? { customerUsername } : {}) };
+    return { ...shown, ...(closed ? { customerPhone: null, address: null } : {}), assignee, money: await staffMoneyView(r.id), ...(customerDevices ? { customerDevices } : {}), ...(customerUsername !== undefined ? { customerUsername } : {}) };
   }
 
   @Post(":id/move")
   @HttpCode(200)
   async move(@Param("id", ParseUUIDPipe) id: string, @Body() body: MoveInput & { to?: string }, @Session() s: UserSession) {
     // An admin moves someone else's request only to close it (resolve/cancel): the same power as cancelling.
-    const actor = await this.actor(s.user as never, id, "requests.cancel");
+    const actor = await requestActor(s.user as never, id, "requests.cancel");
     const r = await move(id, body.to as RequestStatus, actor, body);
     return { id: r.id, status: r.status };
   }

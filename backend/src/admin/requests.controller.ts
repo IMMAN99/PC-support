@@ -5,6 +5,7 @@ import type { RequestStatus, RequestType } from "../generated/prisma/enums.js";
 import { normalizeUsername } from "../auth/username.js";
 import { AdminOnly } from "../auth/admin-only.decorator.js";
 import { config } from "../config.js";
+import { workingAdmins } from "../technicians/tech-work.js";
 import { prisma } from "../prisma.js";
 import { TOPICS } from "../requests/topics.js";
 import { adminAssign, adminUnassign, move } from "../requests/moves.js";
@@ -16,7 +17,7 @@ type AdminReq = Request & { session: { user: { id: string } } };
 const STATUSES: RequestStatus[] = ["new", "assigned", "in_progress", "waiting_customer", "escalated", "appointment_scheduled", "resolved", "cancelled"];
 
 const ROW_SELECT = { id: true, code: true, type: true, status: true, category: true, customerName: true, assigneeId: true,
-  createdAt: true, updatedAt: true, isSample: true } as const;
+  createdAt: true, updatedAt: true, isSample: true, urgent: true } as const;
 
 /** The list row shared by GET and the search: assignee name and the unclaimed alert are added to the selected columns. */
 async function withAssignees<R extends { assigneeId: string | null; status: string; createdAt: Date }>(rows: R[]) {
@@ -76,7 +77,7 @@ export class AdminRequestsController {
     const approved = await prisma.technicianApplication.findMany({ where: { status: "approved" }, select: { userId: true } });
     const users = await prisma.user.findMany({ select: { id: true, name: true, isSenior: true, role: true },
       where: { AND: [{ OR: [{ banned: false }, { banned: null }] },
-        { OR: [{ id: { in: approved.map((a) => a.userId) } }, { role: "admin", twoFactorEnabled: true }] }] } });
+        { OR: [{ id: { in: approved.map((a) => a.userId) } }, { id: { in: await workingAdmins() } }] }] } });
     const busy = await prisma.serviceRequest.findMany({ where: { status: { in: ["assigned", "in_progress", "waiting_customer"] } }, select: { assigneeId: true } });
     return users.map(({ role, ...u }) => ({ ...u, isSenior: role === "admin" ? true : u.isSenior, busy: busy.some((b) => b.assigneeId === u.id) }));
   }
@@ -101,8 +102,8 @@ export class AdminRequestsController {
   @Post("requests/:id/cancel")
   @Can("requests.cancel")
   @HttpCode(200)
-  async cancel(@Param("id", ParseUUIDPipe) id: string, @Body() body: { note?: string }, @Req() req: AdminReq) {
-    const r = await move(id, "cancelled", { kind: "admin", id: req.session.user.id }, { note: body.note });
+  async cancel(@Param("id", ParseUUIDPipe) id: string, @Body() body: { note?: string; byCustomer?: boolean }, @Req() req: AdminReq) {
+    const r = await move(id, "cancelled", { kind: "admin", id: req.session.user.id }, { note: body.note, byCustomer: body.byCustomer });
     return { id: r.id, status: r.status };
   }
 }

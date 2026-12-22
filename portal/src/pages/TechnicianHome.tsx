@@ -6,12 +6,13 @@ import { APPOINTMENT, REQUEST_TOOL, REQUEST_TYPE, SAMPLE_LABEL } from "../fa";
 import { EmptyState, ErrorCard, ErrorNote, Segmented, Skeleton, StatusBadge, useAction } from "../components/ui";
 import { Highlight } from "../search/Highlight";
 import { useLocalSearch } from "../search/useLocalSearch";
+import { debtLimitNote, n, type Wallet } from "./TechnicianWallet";
 import { useExpiredSession } from "../search/useExpiredSession";
 
 interface Summary { id: string; code: string; type: string; category: string; os: string | null; tool: string | null; description: string;
-  createdAt: string; isSample: boolean; escalationNote: string | null }
+  createdAt: string; isSample: boolean; escalationNote: string | null; priority?: boolean; urgent?: boolean; urgentUntil?: string | null }
 interface Queue { isSenior: boolean; waiting: Summary[]; escalated: Summary[]; mine: { id: string; code: string; status: string } | null;
-  appointments: { id: string; code: string; appointmentKind: string; appointmentAt: string }[] }
+  appointments: { id: string; code: string; appointmentKind: string; appointmentAt: string }[]; debtLimitReached?: boolean }
 
 /** A-06/A-22: available/away switch; while available, a heartbeat every 30 s keeps the site badge counting this technician. */
 export function Availability({ compact = false }: { compact?: boolean }) {
@@ -55,6 +56,11 @@ export function Availability({ compact = false }: { compact?: boolean }) {
   );
 }
 
+/** «فوری», with the minutes left while the promise runs. */
+const urgentLabel = (until?: string | null) => {
+  const left = until ? Math.ceil((new Date(until).getTime() - Date.now()) / 60000) : 0;
+  return left > 0 ? `فوری · ${n(left)} دقیقه مانده` : "فوری";
+};
 const minutes = (iso: string) => Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 60000));
 
 export const TechnicianHome = () => <QueueBoard base="/technician" />;
@@ -68,6 +74,7 @@ export function QueueBoard({ base }: { base: "/technician" | "/admin/work" }) {
   const [blocked, setBlocked] = useState(false);
   const [loadError, setLoadError] = useState<unknown>(null);
   const [tab, setTab] = useState<"waiting" | "escalated">("waiting");
+  const [wallet, setWallet] = useState<Wallet | null>(null);
   const act = useAction();
   useExpiredSession(loadError instanceof ApiError ? loadError.status : null);
   const shown = q && (tab === "waiting" ? q.waiting : q.escalated);
@@ -75,6 +82,8 @@ export function QueueBoard({ base }: { base: "/technician" | "/admin/work" }) {
     r.isSample && SAMPLE_LABEL].filter(Boolean).join(" "));
   const load = useCallback(() => api<Queue>("/api/queue").then((x) => { setQ(x); setLoadError(null); }).catch((e) => { if (e instanceof ApiError && e.status === 403) setBlocked(true); else setLoadError(e); }), []);
   useEffect(() => { void load(); }, [load]);
+  // pay design §11: the wallet summary (earnings, and what is owed from jobs paid directly to the technician)
+  useEffect(() => { api<Wallet>("/api/technician/wallet").then((x) => setWallet(typeof x?.available === "number" ? x : null)).catch(() => {}); }, [base]);
   useEffect(() => {
     if (blocked) return; // refused: stop asking every 15 s
     const t = setInterval(() => { if (!document.hidden) void load(); }, 15_000);
@@ -95,6 +104,10 @@ export function QueueBoard({ base }: { base: "/technician" | "/admin/work" }) {
           <p className="lead">{q.isSenior ? "کارشناس ارشد" : "کارشناس"} · هر بار فقط یک درخواست فعال. فهرست هر ۱۵ ثانیه به‌روز می‌شود.</p></div>
         {base === "/technician" && <Availability />}
       </div>
+      {wallet && <div className={`note${wallet.owed > 0 ? " warn" : ""}`}>
+        {wallet.owed > 0 ? `بدهی به شرکت: ${n(wallet.owed)} تومان` : `قابل برداشت: ${n(wallet.available)} تومان · در انتظار: ${n(wallet.waiting)} تومان`}
+        {" "}<Link to={`${base}/wallet`}>کیف پول</Link></div>}
+      {q.debtLimitReached && <div className="note warn">{debtLimitNote(wallet?.debtLimitToman ?? 2_000_000)}</div>}
       {q.mine ? (
         <section className="pv-active" aria-label="درخواست فعال تو">
           <div><span className="small">درخواست فعال تو</span>
@@ -116,7 +129,7 @@ export function QueueBoard({ base }: { base: "/technician" | "/admin/work" }) {
             return (
               <tr key={r.id}>
                 <td data-label="کد" className="mono"><Highlight text={r.code} words={words} /></td>
-                <td data-label="نوع"><span><Highlight text={REQUEST_TYPE[r.type] ?? ""} words={words} />{r.isSample && <> <span className="badge warn">{SAMPLE_LABEL}</span></>}</span></td>
+                <td data-label="نوع"><span><Highlight text={REQUEST_TYPE[r.type] ?? ""} words={words} />{r.isSample && <> <span className="badge warn">{SAMPLE_LABEL}</span></>}{(r.urgent || r.priority) && <> <span className={`badge ${r.urgent ? "bad" : "warn"}`}>{r.urgent ? urgentLabel(r.urgentUntil) : "اولویت"}</span></>}</span></td>
                 <td data-label="انتظار"><span className="q-age"><span data-testid="age" className={`badge ${tier}`}>{faAge(m)}{tier === "bad" && <span className="sr-only"> (خیلی منتظر مانده)</span>}{tier === "warn" && <span className="sr-only"> (دارد دیر می‌شود)</span>}</span></span></td>
                 <td data-label="مشکل" className="pv-q-problem">
                   <p className="user-text q-desc">{r.description ? <Highlight text={r.description} words={words} /> : "—"}</p>

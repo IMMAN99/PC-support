@@ -29,7 +29,7 @@ describe("change requests", () => {
   const post = (agent: Agent, path: string, body: object = {}) => agent.post(path).set("Origin", ORIGIN).send(body);
   const account = async (agent: Agent) => (await agent.get("/api/technician/account")).body;
 
-  it("document subject: file required, JPG/PNG/PDF by content, note 1–1000, known subject; one open per subject", async () => {
+  it("document subject: file required, JPG/PNG by content, note 1–1000, known subject; one open per subject", async () => {
     const t = await tech();
     const ok = await send(t.agent, { subject: "national_id", note: "کارت ملی جدید دارم", file: jpg() });
     assert.equal(ok.status, 201, JSON.stringify(ok.body));
@@ -44,7 +44,7 @@ describe("change requests", () => {
     assert.equal(again.status, 409);
     assert.equal(readdirSync(config.storageDir).length, filesBefore); // the refused upload left nothing behind
     assert.equal(again.body.message, "CHANGE_REQUEST_OPEN");
-    assert.equal((await send(t.agent, { subject: "certificate", note: "مدرک", file: [fixture("agreement-sample.pdf"), "c.pdf"] })).status, 201);
+    assert.equal((await send(t.agent, { subject: "certificate", note: "مدرک", file: [fixture("national-id-sample.png"), "c.png"] })).status, 201);
 
     const bad = async (f: Parameters<typeof send>[1], code: string) => {
       const res = await send(t.agent, f);
@@ -243,12 +243,12 @@ describe("change requests", () => {
 
   it("admin streams the upload with safe headers, audited without file name; gone once decided", async () => {
     const t = await tech();
-    const id = (await send(t.agent, { subject: "id_selfie", note: "x", file: [fixture("agreement-sample.pdf"), "secret-name.pdf"] })).body.id;
+    const id = (await send(t.agent, { subject: "id_selfie", note: "x", file: [fixture("national-id-sample.png"), "secret-name.png"] })).body.id;
     const res = await admin.get(`/api/admin/change-requests/${id}/file`);
     assert.equal(res.status, 200);
     assert.equal(res.headers["x-content-type-options"], "nosniff");
     assert.equal(res.headers["cache-control"], "no-store");
-    assert.match(res.headers["content-disposition"], /^attachment/);
+    assert.equal(res.headers["content-disposition"], 'inline; filename="document.png"');
     const audit = await prisma.auditLog.findFirstOrThrow({ where: { action: "document.viewed", target: id } });
     assert.equal((audit.details as { changeRequest?: string }).changeRequest, id);
     assert.doesNotMatch(JSON.stringify(audit.details), /secret-name/);

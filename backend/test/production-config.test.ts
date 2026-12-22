@@ -1,10 +1,12 @@
 import "./env.js";
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
+import { tableOwnerProblem } from "../src/db-owner.js";
 import { config, mustPassLaunchChecks, productionProblems } from "../src/config.js";
 
 const launch = { ...config, isDev: false, authRateLimit: true, baseUrl: "https://poshtiban.example", trustProxy: "loopback",
-  trustedOrigins: ["https://poshtiban.example"], portalUrl: "https://poshtiban.example/portal", sms: { provider: "kavenegar", apiKey: "K", template: "t", param: "", base: "" }, smtpUrl: "smtps://u:p@mail.example:465", smtpFrom: "no-reply@poshtiban.example" };
+  trustedOrigins: ["https://poshtiban.example"], portalUrl: "https://poshtiban.example/portal", sms: { provider: "kavenegar", apiKey: "K", template: "t", param: "", base: "" }, smtpUrl: "smtps://u:p@mail.example:465", smtpFrom: "no-reply@poshtiban.example",
+  paymentGateway: "zarinpal" as const, zarinpalMerchantId: "merchant" };
 
 describe("production start checks", () => {
   it("a fully configured launch has no problems", () => {
@@ -41,6 +43,14 @@ describe("production start checks", () => {
 
   it("online, the rate limits must be on (AUTH_RATE_LIMIT=off is refused)", () => {
     assert.ok(productionProblems({ ...launch, authRateLimit: false }).some((x) => x.startsWith("AUTH_RATE_LIMIT")));
+  });
+
+  it("a sign-in cookie shared with the public website is refused", () => {
+    assert.ok(productionProblems({ ...launch, cookieDomain: "poshtiban.example" }).some((x) => x.startsWith("COOKIE_DOMAIN")));
+  });
+
+  it("a database user that owns the tables is reported", async () => {
+    assert.match((await tableOwnerProblem())!, /^DATABASE_URL/); // the test database has one user, like local development
   });
 
   it("TRUST_PROXY must name the proxy, not trust every hop", () => {

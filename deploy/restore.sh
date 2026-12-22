@@ -19,8 +19,9 @@ plain() {   # prints the path of a readable copy: .age files are decrypted into 
 # decrypted copies (only .age inputs put files directly in $WORK) never stay behind, also when a step fails or the run is interrupted
 trap 'rm -f "$WORK"/*.dump "$WORK"/*.tar.gz' EXIT
 DUMP_FILE="$(plain "$DUMP")"; DOCS_FILE="$(plain "$DOCS_TGZ")"
-sudo -u postgres createdb --owner=poshtiban "$NEW_DB"
-sudo -u postgres pg_restore --no-owner --role=poshtiban --dbname="$NEW_DB" < "$DUMP_FILE"   # root reads the root-only file
+sudo -u postgres createdb --owner=poshtiban_owner "$NEW_DB"
+sudo -u postgres pg_restore --no-owner --no-acl --role=poshtiban_owner --dbname="$NEW_DB" < "$DUMP_FILE"   # root reads the root-only file
+sudo -u postgres psql -q -v ON_ERROR_STOP=1 --dbname="$NEW_DB" < "$(dirname "${BASH_SOURCE[0]}")/db-roles.sql"   # the API's rights
 mkdir "$WORK/documents" && tar -xzf "$DOCS_FILE" -C "$WORK/documents"
 echo "Restored database $NEW_DB and the documents folder into $WORK/documents/."
 echo "Check them, then point DATABASE_URL at $NEW_DB (or rename), move the documents, and restart: systemctl restart poshtiban-api. Delete $WORK afterwards."

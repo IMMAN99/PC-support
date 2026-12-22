@@ -3,7 +3,7 @@ import { after, before, describe, it } from "node:test";
 import assert from "node:assert/strict";
 import type { INestApplication } from "@nestjs/common";
 import { adminWithTotp, type Agent, approvedTechnician, customerAgent, lastOutbox, makeApp, nextMobile, ORIGIN, prisma, request, resetAll,
-  signUpTechnician, withHumanCheck } from "./helpers.js";
+  signUpTechnician, verifyContact, withHumanCheck } from "./helpers.js";
 
 describe("customer sign-in by SMS code", () => {
   let app: INestApplication;
@@ -126,6 +126,26 @@ describe("customer sign-in by SMS code", () => {
     assert.equal((await prisma.user.findUniqueOrThrow({ where: { id: staff.id } })).phoneNumber, staffPhone);
     assert.equal(await prisma.session.count({ where: { userId: staff.id } }), sessionsBefore);
     assert.equal((await prisma.user.findUniqueOrThrow({ where: { email: "cust-taker@example.test" } })).phoneNumber, null);
+  });
+
+  it("the database never holds a readable code", async () => {
+    const phone = nextMobile();
+    await sendOtp(request(app.getHttpServer()), phone);
+    const code = (await lastOutbox(phone, "sms")).body;
+    const row = await prisma.verification.findFirstOrThrow({ where: { identifier: phone } });
+    assert.ok(!row.value.includes(code));
+    assert.equal((await verify(request(app.getHttpServer()), { phoneNumber: phone, code: "000000" })).status, 400);
+    assert.equal((await verify(request(app.getHttpServer()), { phoneNumber: phone, code })).status, 200);
+  });
+
+  it("checking a code answers a staff number like any other: with no code sent, and after one was asked for", async () => {
+    const t = await signUpTechnician(app, "otp-probe@example.test");
+    const staffPhone = await verifyContact(t, "otp-probe@example.test"), free = nextMobile();
+    const http = () => request(app.getHttpServer());
+    const check = async (phoneNumber: string) => { const r = await http().post("/api/auth/phone-number/verify").set("Origin", ORIGIN).send({ phoneNumber, code: "000000" }); return [r.status, r.body.code]; };
+    assert.deepEqual(await check(staffPhone), await check(free));
+    for (const phoneNumber of [staffPhone, free]) assert.equal((await withHumanCheck(http().post("/api/auth/phone-number/send-otp")).set("Origin", ORIGIN).send({ phoneNumber })).status, 200);
+    for (let i = 0; i < 7; i++) assert.deepEqual(await check(staffPhone), await check(free), `try ${i}`);
   });
 
   it("technician sign-up cannot take a customer placeholder email", async () => {

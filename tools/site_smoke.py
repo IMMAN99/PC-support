@@ -31,7 +31,7 @@ MATRIX_WIDTHS = (320, 375, 768, 1024, 1280, 1440)
 HEADER_WIDTHS = (320, 360, 375)
 GROUP_NAMES = ("matrix", "focus", "visibility", "header", "zoom", "lang", "loader", "probes", "blocked", "partial",
                "recovery", "layers", "hero", "tiles", "tabs", "remote", "ai", "plans", "office", "faq", "consent", "perf", "links", "direction_mirror",
-               "production", "v3shell", "v3sections", "v3bg", "aifail", "drawer", "humancheck")
+               "production", "v3shell", "v3sections", "v3bg", "aifail", "drawer", "humancheck", "urgent")
 
 # ----------------------------------------------------------------------------------------------- health
 CATEGORIES = ("pageerror", "onerror", "console_error", "console_warning", "requestfailed", "http", "missing_asset", "unhandledrejection")
@@ -7858,11 +7858,92 @@ def run_humancheck(ctx):
     return [hc_flows(ctx), hc_solve_time(ctx)]
 
 
+# ----------------------------------------------------------------------------------------------- urgent option (money project 5)
+def urg_flows(ctx, lang):
+    """The «urgent» switch on the remote form: hidden while nobody is free or the option is off; sends urgent; too little credit offers
+    buying or sending without it (new clientKey, same fields); it is off again after a sent request."""
+    tid = f"URG-flows-{lang}"
+    c = None
+    for a in _allow(ctx, _http_allow(tid, 409, "api/requests", "Conflict")):   # the mocked NOT_ENOUGH_CREDITS
+        Health.expect(tid, *a)
+    try:
+        c, page, health = ctx.page(375, 800, lang=lang, test_id=tid)
+        page.__tid = tid
+        page.set_default_timeout(4000)
+        pres = {"online": 3, "freeNow": 0, "urgentFeeCredits": 30, "urgentMinutes": 15}
+        posts, accept = [], {"urgent": False}
+        def req(r):
+            if r.request.method != "POST": return r.fallback()
+            b = json.loads(r.request.post_data); posts.append(b)
+            r.fulfill(status=409, json={"message": "NOT_ENOUGH_CREDITS"}) if b.get("urgent") and not accept["urgent"] else r.fulfill(status=201, json={"code": "PC-ABC123"})
+        c.route(f"{ctx.site.origin}/api/requests", req)
+        c.route(f"{ctx.site.origin}/api/presence", lambda r: r.fulfill(status=200, json=pres))
+        page.goto(ctx.site.url("?lang=en" if lang == "en" else ""), wait_until="load"); settle(page); page.evaluate(FP_JS)
+        SHOWN = "() => __w2fp.shown('remoteUrgentRow')"
+        _fill_remote(page)
+        page.evaluate("() => refreshPresence()"); busy = not page.evaluate(SHOWN)
+        pres.update(freeNow=1, urgentFeeCredits=0); page.evaluate("() => refreshPresence()"); off = not page.evaluate(SHOWN)
+        pres.update(urgentFeeCredits=30); page.evaluate("() => refreshPresence()")
+        shown = poll(page, SHOWN, 2000)
+        text = page.evaluate("() => document.getElementById('remoteUrgentText').textContent.trim()")
+        want = {"fa": "درخواست فوری — ۳۰ اعتبار، کارشناس تا ۱۵ دقیقه جواب می‌دهد؛ اگر نه، اعتبار برمی‌گردد.",
+                "en": "Urgent request — 30 credits. A technician answers within 15 minutes, or you get the credits back."}[lang]
+        page.locator("#remoteUrgentCheck").check()
+        pres.update(freeNow=0); page.evaluate("() => refreshPresence()"); kept = page.evaluate(SHOWN)   # a tick is never dropped silently
+        fits = page.evaluate("() => document.documentElement.scrollWidth <= innerWidth")
+        if ctx.shots: page.locator("#remoteUrgentRow").scroll_into_view_if_needed(); page.screenshot(path=f"{ctx.shots}/urgent-{lang}.png")
+        page.click("#remoteSubmitBtn")
+        short = poll(page, "() => __w2fp.shown('remoteUrgentShort')", 5000)
+        one_message = not page.evaluate("() => __w2fp.shown('remoteSubmitError')")
+        href = page.evaluate("() => document.querySelector('#remoteUrgentShort a').getAttribute('href')")
+        if ctx.shots: page.locator("#remoteUrgentShort").scroll_into_view_if_needed(); page.screenshot(path=f"{ctx.shots}/urgent-short-{lang}.png")
+        page.click("#remoteUrgentShort button")
+        filed = poll(page, "() => __w2fp.shown('remoteSuccessView')", 5000)
+        clean = page.evaluate("() => !document.getElementById('remoteUrgentCheck').checked && !__w2fp.shown('remoteUrgentShort') && !__w2fp.shown('remoteUrgentRow')")
+        NEXT = "() => document.getElementById('remoteSuccessNext').textContent"
+        plain = page.evaluate(NEXT)
+        # a paid one: the success screen repeats the promise; tracking shows it, then the miss
+        accept["urgent"] = True; pres.update(freeNow=1)
+        page.evaluate("() => { closeRemoteModal(); return refreshPresence(); }")
+        _fill_remote(page); page.locator("#remoteUrgentCheck").check(); page.click("#remoteSubmitBtn")
+        poll(page, "() => __w2fp.shown('remoteSuccessView')", 5000)
+        promise = page.evaluate(NEXT)
+        nextok = plain != promise and {"fa": "۱۵ دقیقه", "en": "15 minutes"}[lang] in promise and "15" not in plain and "۱۵" not in plain
+        tr = {"status": "new", "publicNote": None, "appointment": None, "urgentUntil": "2099-01-01T10:30:00Z", "urgentMissed": False}
+        c.route(f"{ctx.site.origin}/api/requests/track", lambda r: r.fulfill(status=200, json=tr))
+        TR = "() => __w2fp.shown('trackUrgentRow') ? document.getElementById('trackUrgentRow').textContent.trim() : ''"
+        def track():
+            page.evaluate("async () => { document.getElementById('trackingSearchInput').value = 'PC-ABC123'; document.getElementById('trackingLast4Input').value = '0000'; await searchTrackingTicket(); }")
+            return page.evaluate(TR)
+        page.evaluate("() => { closeRemoteModal(); openTrackingModal(); }")
+        t1 = track(); tr.update(urgentUntil=None, urgentMissed=True); t2 = track(); tr.update(urgentMissed=False); t3 = track()
+        trok = {"fa": "۱۴:۰۰", "en": "14:00"}[lang] in t1 and bool(t2) and t2 != t1 and t3 == ""
+        a, b = (posts + [{}, {}])[:2]
+        same = {k: v for k, v in a.items() if k not in ("urgent", "clientKey")} == {k: v for k, v in b.items() if k != "clientKey"}
+        checks = {"hidden_when_nobody_free": _ck(busy, str(busy)), "hidden_when_off": _ck(off, str(off)),
+                  "shown_with_copy": _ck(shown and text == want, text), "no_sideways_scroll": _ck(fits, str(fits)),
+                  "sends_urgent": _ck(a.get("urgent") is True, str(a)[:200]),
+                  "short_credit_offer": _ck(short and one_message and "/customer/credits" in (href or ""), f"shown {short}, alone {one_message}, link {href}"),
+                  "kept_while_ticked": _ck(kept, str(kept)), "promise_on_success": _ck(nextok, promise), "tracking": _ck(trok, f"{t1} | {t2} | {t3}"),
+                  "resend_without": _ck(len(posts) == 3 and "urgent" not in b and same and a.get("clientKey") != b.get("clientKey"), str(b)[:200]),
+                  "filed_and_reset": _ck(filed and clean, f"filed {filed}, reset {clean}")}
+        checks["health"] = health_check(health.finish())[0]
+        return result(tid, checks)
+    except Exception as e:
+        return {"id": tid, "status": "fail", "failed_checks": ["run"], "error": f"{type(e).__name__}: {e}"[:400]}
+    finally:
+        if c: c.close()
+
+
+def run_urgent(ctx):
+    return [urg_flows(ctx, "fa"), urg_flows(ctx, "en")]
+
+
 # ----------------------------------------------------------------------------------------------- registry and CLI
 GROUPS = {name: None for name in GROUP_NAMES}      # None = not built yet (later tasks)
 NARROWABLE = {"focus", "visibility", "probes", "blocked", "partial", "recovery"}
 GROUPS.update({"matrix": run_matrix, "focus": run_focus, "visibility": run_visibility, "header": run_header, "zoom": run_zoom, "perf": run_perf,
-               "probes": run_probes, "hero": run_hero, "tiles": run_tiles, "tabs": run_tabs, "remote": run_remote, "ai": run_ai, "plans": run_plans, "office": run_office, "faq": run_faq, "consent": run_consent, "layers": run_layers, "lang": run_lang, "production": run_production, "loader": run_loader, "direction_mirror": run_direction_mirror, "blocked": run_blocked, "partial": run_partial, "recovery": run_recovery, "v3shell": run_v3shell, "v3sections": run_v3sections, "v3bg": run_v3bg, "aifail": run_aifail, "drawer": run_drawer, "humancheck": run_humancheck})
+               "probes": run_probes, "hero": run_hero, "tiles": run_tiles, "tabs": run_tabs, "remote": run_remote, "ai": run_ai, "plans": run_plans, "office": run_office, "faq": run_faq, "consent": run_consent, "layers": run_layers, "lang": run_lang, "production": run_production, "loader": run_loader, "direction_mirror": run_direction_mirror, "blocked": run_blocked, "partial": run_partial, "recovery": run_recovery, "v3shell": run_v3shell, "v3sections": run_v3sections, "v3bg": run_v3bg, "aifail": run_aifail, "drawer": run_drawer, "humancheck": run_humancheck, "urgent": run_urgent})
 
 
 def main():

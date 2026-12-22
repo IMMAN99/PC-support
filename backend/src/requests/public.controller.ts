@@ -1,4 +1,9 @@
+import { activeMonth } from "../plans/plans.js";
+import { lockUser } from "../credits/ledger.js";
+import { readSettings } from "../policy/load.js";
 import { BadRequestException, Body, Controller, ForbiddenException, HttpCode, HttpException, HttpStatus, NotFoundException, Post, Req, UnauthorizedException, UseGuards } from "@nestjs/common";
+import { holdVisitFee } from "../jobs/jobs.js";
+import { startUrgent } from "../jobs/urgent.js";
 import { Throttle } from "@nestjs/throttler";
 import { AllowAnonymous, OptionalAuth, Session, type UserSession } from "@thallesp/nestjs-better-auth";
 import type { Request } from "express";
@@ -39,6 +44,10 @@ export class PublicRequestsController {
     if (await prisma.serviceRequest.count({ where: { customerId: u.id, createdAt: { gte: new Date(Date.now() - 86_400_000) } } }) >= config.customerRequestsPerDay) throw new HttpException("DAILY_REQUEST_LIMIT", HttpStatus.TOO_MANY_REQUESTS);
     const type = b.type;
     if (type !== "remote" && type !== "onsite") throw new BadRequestException("INVALID_TYPE");
+    if (b.urgent !== undefined && typeof b.urgent !== "boolean") throw new BadRequestException("INVALID_URGENT");
+    const urgent = b.urgent === true;
+    if (urgent && type !== "remote") throw new BadRequestException("URGENT_REMOTE_ONLY");
+    if (urgent && !((await readSettings())["urgent.fee_credits"] as number)) throw new BadRequestException("URGENT_OFF");
     const name = str(b, "name", 2, 100)!;
     const data: Prisma.ServiceRequestCreateInput = {
       code: newCode(), type, customerName: name, customerPhone: u.phoneNumber, customer: { connect: { id: u.id } }, clientKey,
@@ -60,8 +69,15 @@ export class PublicRequestsController {
     for (let attempt = 0; ; attempt++) {
       try {
         const r = await prisma.$transaction(async (tx) => {
-          const created = await tx.serviceRequest.create({ data });
+          await lockUser(tx, u.id); // customer lock first, same order as settling a plan payment (no deadlock with holdVisitFee)
+          // plans design §10 rule 10: a subscriber's request jumps the queue while the month's priority uses last
+          const m = await activeMonth(tx, u.id);
+          const limit = m ? (await readSettings(tx))["plans.priority_per_month"] as number : 0;
+          const priority = !!m && (await tx.subscription.updateMany({ where: { id: m.id, priorityUsed: { lt: limit } }, data: { priorityUsed: { increment: 1 } } })).count === 1;
+          const created = await tx.serviceRequest.create({ data: { ...data, priority: priority || urgent, urgent } });
           await tx.requestEvent.create({ data: { requestId: created.id, toStatus: "new" } });
+          if (created.visitChoice === "visit") await holdVisitFee(tx, created.id, u.id); // job money §6.4: no fee, no booking
+          if (urgent) await startUrgent(tx, created.id, u.id, priority); // a subscriber's priority use covers the fee
           // First request: the form name replaces the temporary name (the number); the profile learns how to reach / where to visit.
           await tx.user.updateMany({ where: { id: u.id, name: u.phoneNumber! }, data: { name } });
           // The first request pre-fills; later ones never overwrite what the customer saved in the panel (only empty fields are filled).
@@ -97,7 +113,12 @@ export class PublicRequestsController {
     const r = /^PC-[A-Z0-9]{6}$/.test(code) && /^\d{4}$/.test(last4)
       ? await prisma.serviceRequest.findUnique({ where: { code } }) : null;
     if (!r || !r.customerPhone || !r.customerPhone.endsWith(last4)) throw new NotFoundException("NOT_FOUND");
+    const running = !!r.urgentUntil && r.urgentUntil > new Date();
+    const fee = r.urgent && !running && r.status !== "cancelled"
+      ? await prisma.quote.findFirst({ where: { requestId: r.id, kind: "urgent_fee" }, orderBy: { createdAt: "desc" }, select: { status: true } }) : null;
     return {
+      urgentUntil: running ? r.urgentUntil : null,
+      urgentMissed: fee?.status === "cancelled" || fee?.status === "accepted", // accepted: the sweep gives it back within a minute
       code: r.code, type: r.type, status: r.status, createdAt: r.createdAt, updatedAt: r.updatedAt,
       publicNote: r.publicNote, appointment: r.status === "appointment_scheduled" ? { kind: r.appointmentKind, at: r.appointmentAt } : null,
     };

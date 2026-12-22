@@ -1,3 +1,5 @@
+import { AdminSubscriptionsController } from "./plans/admin-subscriptions.controller.js";
+import { CustomerPlanController } from "./plans/customer-plan.controller.js";
 import { Module } from "@nestjs/common";
 import { APP_GUARD } from "@nestjs/core";
 import { ThrottlerGuard, ThrottlerModule } from "@nestjs/throttler";
@@ -26,6 +28,19 @@ import { HumanCheckController } from "./human-check/human-check.controller.js";
 import { SearchStatsController } from "./search/stats.controller.js";
 import { MePermissionsController, StaffController } from "./policy/staff.controller.js";
 
+import { RequestStatsController } from "./stats/request-stats.controller.js";
+import { OnsiteController } from "./onsite/onsite.controller.js";
+import { CustomerPaymentsController, PaymentsCallbackController } from "./payments/payments.controller.js";
+import { AdjustmentsController } from "./credits/adjustments.controller.js";
+import { AdminCashoutsController, CustomerCashoutsController } from "./credits/cashouts.controller.js";
+import { MoneyAdminController } from "./credits/money-admin.controller.js";
+import { AdminPricesController, PriceItemsController } from "./jobs/prices.controller.js";
+import { TechnicianJobsController } from "./jobs/technician-jobs.controller.js";
+import { CustomerJobsController } from "./jobs/customer-jobs.controller.js";
+import { AdminJobsController } from "./jobs/disputes.controller.js";
+import { AdminDebtsController, TechnicianDebtController } from "./jobs/debts.controller.js";
+import { TechnicianWalletController } from "./wallet/technician-wallet.controller.js";
+import { AdminPayoutsController, AdminWalletsController } from "./wallet/admin-wallet.controller.js";
 @Module({
   imports: [
     // AuthModule registers a global guard: every route needs a session unless marked @AllowAnonymous().
@@ -38,7 +53,7 @@ import { MePermissionsController, StaffController } from "./policy/staff.control
     HealthController, MeController, PoliciesController, SignUpController, ApplicantController, TechnicianDashboardController, TechnicianAccountController, TechnicianChangeRequestsController,
     PublicRequestsController, QueueController, RequestDetailController, PresenceController, CustomerController,
     AuditController, AdminApplicationsController, AdminPeopleController, AdminRequestsController, AdminChangeRequestsController, TechnicianLeaveController, AdminLeaveController,
-    SearchStatsController, HumanCheckController, StaffController, MePermissionsController,
+    SearchStatsController, HumanCheckController, StaffController, MePermissionsController, RequestStatsController, OnsiteController, CustomerPaymentsController, CustomerPlanController, AdminSubscriptionsController, PaymentsCallbackController, AdjustmentsController, CustomerCashoutsController, AdminCashoutsController, MoneyAdminController, PriceItemsController, AdminPricesController, TechnicianJobsController, CustomerJobsController, AdminJobsController, TechnicianDebtController, AdminDebtsController, TechnicianWalletController, AdminWalletsController, AdminPayoutsController,
     ...(config.isDev ? [DevOutboxController] : []),
   ],
 })

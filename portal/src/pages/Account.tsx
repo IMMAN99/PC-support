@@ -1,19 +1,10 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { Button, Checkbox, Input } from "glisse";
-import { useNavigate } from "react-router";
 import { api, ApiError, faDigits, latinDigits } from "../api";
 import { CR_STATUS, CR_SUBJECT, SKILLS, STAFF_ROLE, STAFF_ROLE_JOB, TOOLS } from "../fa";
 import { usePermissions, useSession } from "../session";
+import { FreshError as AccountError } from "../components/FreshError";
 import { Card, DevMessages, ErrorNote, NoCodeHint, useAction, StatusBadge, PSelect } from "../components/ui";
-
-/** ErrorNote that also sends the user to sign in again when the server wants a fresh sign-in (audit F-02). */
-function AccountError({ error }: { error: unknown }) {
-  const { signOut } = useSession();
-  const navigate = useNavigate();
-  const stale = error instanceof ApiError && error.code === "FRESH_SIGN_IN_REQUIRED";
-  useEffect(() => { if (stale) void signOut().then(() => navigate("/signin")); }, [stale, signOut, navigate]);
-  return <ErrorNote error={error} />;
-}
 
 /** «اطلاعات من» for technicians and admins (spec §4): name read-only; username, email, mobile and password by the owner. */
 export function Account() {
@@ -294,7 +285,7 @@ function ChangeRequestsSection({ approved }: { approved: boolean }) {
     e.preventDefault();
     setSent(false);
     if (file && file.size > MAX_BYTES) { act.setError(new ApiError(400, "FILE_TOO_LARGE", null)); return; }
-    if (file && !/\.(jpe?g|png|pdf)$/i.test(file.name)) { act.setError(new ApiError(400, "FILE_TYPE_NOT_ALLOWED", null)); return; }
+    if (file && !/\.(jpe?g|png)$/i.test(file.name)) { act.setError(new ApiError(400, "FILE_TYPE_NOT_ALLOWED", null)); return; }
     const body = new FormData();
     body.append("subject", subject);
     body.append("note", note.trim());
@@ -327,8 +318,8 @@ function ChangeRequestsSection({ approved }: { approved: boolean }) {
         <label className="field"><span>توضیح</span>
           <textarea required maxLength={1000} value={note} onChange={(e) => setNote(e.target.value)} /></label>
         <label className="field"><span>فایل</span>
-          <input key={fileKey} type="file" accept=".jpg,.jpeg,.png,.pdf" required={subject !== "name"} onChange={(e) => setFile(e.target.files?.[0] ?? null)} /></label>
-        <p className="muted small">{subject === "name" ? "فایل برای تغییر نام اختیاری است. " : ""}فقط JPG، PNG یا PDF تا ۱۰ مگابایت.</p>
+          <input key={fileKey} type="file" accept=".jpg,.jpeg,.png" required={subject !== "name"} onChange={(e) => setFile(e.target.files?.[0] ?? null)} /></label>
+        <p className="muted small">{subject === "name" ? "فایل برای تغییر نام اختیاری است. " : ""}فقط عکس JPG یا PNG تا ۱۰ مگابایت.</p>
         <AccountError error={act.error} />
         {sent && <div className="note ok" role="status">درخواستت ثبت شد.</div>}
         <Button type="submit" disabled={act.busy}>ارسال درخواست</Button>

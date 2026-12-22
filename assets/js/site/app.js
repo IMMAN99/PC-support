@@ -20,7 +20,7 @@
     function fmtHours() { return T('office.hours.text'); }
     // W2 5.8: codes the site already handles. Only these may pick a message or flow; any other code counts as none.
     // CUSTOMERS_ONLY (403, a signed-in staff browser) has its own key; its Persian text equals the old «invalid» text (audit:W1A-01).
-    const API_CODE_KEYS = { PHONE_CODE_REQUIRED: K('api.error.auth'), NOT_FOUND: K('api.error.notfound'), CUSTOMERS_ONLY: K('api.error.customersOnly'),
+    const API_CODE_KEYS = { PHONE_CODE_REQUIRED: K('api.error.auth'), NOT_FOUND: K('api.error.notfound'), CUSTOMERS_ONLY: K('api.error.customersOnly'), NOT_ENOUGH_CREDITS: K('api.error.notEnoughCredits'),
       HUMAN_CHECK_FAILED: K('humancheck.failed') };
     // W2 5.8 outcome table: result = {status, code, timedOut, aborted, networkError, offlineHint}; null = silent (our own cancellation).
     // navigator.onLine is only a hint here: it picks the wording after a request has really failed, never stops one.
@@ -1709,8 +1709,29 @@
       return SHOP_HOURS.weekdays.includes(getTehranIndex(d)) && h >= SHOP_HOURS.intake.from && h < SHOP_HOURS.intake.to;
     }
 
+    /* Urgent option: the last presence answer ({ freeNow, urgentFeeCredits, urgentMinutes }), or null. The switch shows only while
+       a technician is free to answer and the option is on; once ticked it stays, so the choice is never dropped silently and a retry
+       sends the same body (same clientKey). A subscriber's free use is decided by the server. */
+    let URGENT_OFFER = null;
+    function renderUrgentOffer() {
+      const row = document.getElementById('remoteUrgentRow'), o = URGENT_OFFER;
+      if (!row) return;
+      const on = document.getElementById('remoteUrgentCheck').checked || (!!o && o.freeNow > 0 && o.urgentFeeCredits > 0);
+      row.classList.toggle('hidden', !on);
+      if (on && o) document.getElementById('remoteUrgentText').textContent = T('rform.urgent', { fee: fmtNum(o.urgentFeeCredits), minutes: fmtNum(o.urgentMinutes) });
+    }
+    function urgentAsked() {
+      const row = document.getElementById('remoteUrgentRow');
+      return !!row && !row.classList.contains('hidden') && document.getElementById('remoteUrgentCheck').checked;
+    }
+    function sendWithoutUrgent() {
+      document.getElementById('remoteUrgentCheck').checked = false;
+      document.getElementById('remoteForm').requestSubmit();
+    }
+
     /* یک تابع، همهٔ نقاط نمایش وضعیت را پر می‌کند (سه حالت: online / offline / unknown) */
     function renderPresence() {
+      renderUrgentOffer();
       const state = getPresenceState();
       const n = state === 'unknown' ? null : PRESENCE_ONLINE;
       const online = state === 'online';
@@ -1843,9 +1864,10 @@
     async function refreshPresence() {
       if (API_BASE === null) return setPresenceOnline(null);
       let n = null;
+      if (!urgentAsked()) URGENT_OFFER = null;   // a ticked offer keeps its text through a failed poll
       try {
         const r = await apiCall('/api/presence');
-        if (r.status === 200 && r.data) n = r.data.online;
+        if (r.status === 200 && r.data) { n = r.data.online; URGENT_OFFER = r.data; }
       } catch (_) {}
       return setPresenceOnline(n);
     }
@@ -1882,7 +1904,7 @@
        instead of the login entries; in the phone menu «همکاری با ما» stays. The menu is a light disclosure (not a dialog):
        Esc, an outside click or choosing an item closes it; with a mouse it also opens on hover and closes shortly after the pointer leaves. */
     const PORTAL_LINKS = { loginCustomer: '/customer/signin', drawerLoginCustomer: '/customer/signin', loginTech: '/signin',
-      drawerLoginTech: '/signin', loginJoin: '/signup', drawerJoin: '/signup', footJoin: '/signup', menuPanel: '/customer', drawerPanel: '/customer' };
+      drawerLoginTech: '/signin', loginJoin: '/signup', drawerJoin: '/signup', footJoin: '/signup', menuPanel: '/customer', drawerPanel: '/customer', buyCredits: '/customer/credits', urgentBuy: '/customer/credits' };
     let loginHoverOpen = false, loginHoverTimer = 0;   // opened by hover (so a click keeps it open) / pending hover close
     function renderPortalLinks() {
       const on = PORTAL_BASE !== null, user = on && !!customerSession;
@@ -1896,11 +1918,12 @@
       const dn = document.getElementById('drawerName');
       if (dn) dn.textContent = name;
       const show = { loginWrap: on, loginBtn: on, loginCustomer: !user, loginTech: !user, loginJoin: !user, menuPanel: user, menuSignOut: user,
-        drawerName: !!name, drawerLoginCustomer: !user, drawerLoginTech: !user, drawerPanel: user, drawerSignOut: user, drawerJoin: on, footJoin: on };
+        drawerName: !!name, drawerLoginCustomer: !user, drawerLoginTech: !user, drawerPanel: user, drawerSignOut: user, drawerJoin: on, footJoin: on, buyCredits: on, urgentBuy: on };
       for (const id in show) { const el = document.getElementById(id); if (el) el.hidden = !(on && show[id]); }
       // W2 5.6: portal links carry the shown language (?lang=fa|en); the portal validates it on its own (P2)
       const I = window.PoshtibanI18n, lang = I && typeof I.shown === 'function' && I.shown() === 'en' ? 'en' : 'fa';
       if (on) for (const id in PORTAL_LINKS) { const a = document.getElementById(id); if (a) a.href = PORTAL_BASE + PORTAL_LINKS[id] + '?lang=' + lang; }
+      for (const a of document.querySelectorAll("a[data-plan]")) a.href = planBuyHref(a.dataset.plan);
       closeLoginMenu();
     }
     function closeLoginMenu(focusBack) {
@@ -2090,7 +2113,7 @@
           return { ok: true, code: r.data.code, newPanel };
         }
         // 5.8: the status row decides; the server's own text is never shown (only a whitelisted code may pick a flow)
-        return { ok: false, message: apiErrorText(r) };
+        return { ok: false, message: apiErrorText(r), code: apiResult(r).code };
       } catch (e) {
         return { ok: false, message: apiErrorText(null, e || {}) };
       }
@@ -2514,8 +2537,8 @@
       packs: [60, 300, 900],
       // monthly plans, percent off their credits (business plan approved 2026-12-10: Home 5%, Office 10%)
       plans: [
-        { name: K('plans.home.name'), credits: 300, off: 5, who: K('plans.home.who') },
-        { name: K('plans.office.name'), credits: 900, off: 10, who: K('plans.office.who'), featured: true }
+        { key: 'home', name: K('plans.home.name'), credits: 300, off: 5, who: K('plans.home.who') },
+        { key: 'office', name: K('plans.office.name'), credits: 900, off: 10, who: K('plans.office.who'), featured: true }
       ],
       planPerks: [K('plans.perk.free'), K('plans.perk.queue')],
       jobs: [
@@ -2524,7 +2547,7 @@
         [K('plans.job.virus'), 60],
         [K('plans.job.windows'), 90],
         [K('plans.job.visit'), 50]
-      ]   // the urgent option (Part C) is not built yet, so it has no price here
+      ]   // the urgent fee is a server setting; the request form shows it
     };
     const roundToman = t => Math.round(t / 1000) * 1000;
     function creditsPrice(credits) {
@@ -2552,6 +2575,12 @@
       out.dataset.state = 'ok';
     }
 
+    /** money project 3: a monthly plan's button opens «اعتبار من» with that plan picked, in the shown language. */
+    function planBuyHref(key) {
+      const I = window.PoshtibanI18n, lang = I && typeof I.shown === 'function' && I.shown() === 'en' ? 'en' : 'fa';
+      return PORTAL_BASE + '/customer/credits?plan=' + key + '&lang=' + lang;
+    }
+
     function renderPricing() {
       const P = PRICING;
       document.querySelectorAll('[data-price="creditToman"]').forEach(el => { el.textContent = fmtNum(P.creditToman); });
@@ -2571,7 +2600,8 @@
         `<div class="pp-plan${pl.featured ? ' is-featured' : ''}">${pl.featured ? `<span class="pp-plan-tag">${mdEscape(T('plans.popular'))}</span>` : ''}<span class="pp-plan-name">${mdEscape(T('plans.name', { name: T(pl.name) }))}</span>`
         + `<span class="pp-price">${fmtNum(planPrice(pl))} <small>${mdEscape(T('plans.permonth'))}</small></span>`
         + `<ul><li>${mdEscape(T('plans.credits', { n: fmtNum(pl.credits), hours: fmtNum(Math.round(pl.credits / 60)) }))}</li><li>${mdEscape(T(pl.who))}</li>`
-        + P.planPerks.map(x => `<li>${mdEscape(T(x))}</li>`).join('') + '</ul></div>').join('');
+        + P.planPerks.map(x => `<li>${mdEscape(T(x))}</li>`).join('') + '</ul>'
+        + (PORTAL_BASE === null ? '' : `<a class="pp-btn" data-plan="${pl.key}" data-portal href="${mdEscape(planBuyHref(pl.key))}">${mdEscape(T('plans.buy.plan'))}</a>`) + '</div>').join('');
       updateCreditCalc();
     }
 
@@ -3504,6 +3534,8 @@ other: { name: "کار دیگر", type: "توضیح تو" }
       if (card) card.classList.remove("hidden");
       if (deviceTitle) deviceTitle.textContent = T('track.result.title', { code: val });
       if (apptRow) apptRow.classList.add("hidden");
+      const urgentRow = document.getElementById("trackUrgentRow");
+      urgentRow.classList.add("hidden");
       // W1-8: the old local dispute row (browser credits) is not read here any more; Part D replaces it
 
       if (r.status === 404 || !r.data || !TRACK_STATUS[r.data.status]) {
@@ -3522,6 +3554,12 @@ other: { name: "کار دیگر", type: "توضیح تو" }
         const kind = APPOINTMENT_KIND[r.data.appointment.kind];
         apptText.textContent = [kind && T(kind), when].filter(Boolean).join(' · ');
         apptRow.classList.remove("hidden");
+      }
+      if (r.data.urgentUntil || r.data.urgentMissed) {
+        urgentRow.textContent = r.data.urgentUntil
+          ? T('track.urgent.waiting', { time: new Date(r.data.urgentUntil).toLocaleTimeString(curLang() === 'en' ? 'en-GB' : 'fa-IR', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Tehran' }) })
+          : T('track.urgent.missed');
+        urgentRow.classList.remove("hidden");
       }
       if (progressBar) progressBar.style.width = `${step * 25}%`;
       labels.forEach((el, i) => {
@@ -3742,6 +3780,8 @@ other: { name: "کار دیگر", type: "توضیح تو" }
     async function handleRemoteSubmit(e) {
       e.preventDefault();
       showFormError('remoteSubmitError', '');
+      const urgentShort = document.getElementById('remoteUrgentShort'), urgent = urgentAsked();
+      urgentShort.classList.add('hidden');
       if (validateRemoteForm()) return;
 
       const nameEl = document.getElementById("remoteNameInput");
@@ -3770,15 +3810,20 @@ other: { name: "کار دیگر", type: "توضیح تو" }
       let result;
       try {
       result = await submitServiceRequest({
+        ...(urgent ? { urgent } : {}),
         type: 'remote', name: clientName, phone, os: osLabel, category, tool: TOOL_KEYS[tool] || 'unknown',
         contactMethod: CONTACT_KEYS[channel] || 'phone', consent: true, description: problem
       });
       } finally { if (btn) btn.disabled = false; }   // 5.8: the loading state always clears
+      if (!result.ok && urgent && result.code === 'NOT_ENOUGH_CREDITS') { urgentShort.classList.remove('hidden'); return; }
       if (!result.ok) {
         showFormError('remoteSubmitError', result.message);   // F-01: shown once, under the form (a toast covered the button on phones)
         return;
       }
       const code = result.code;
+      const promise = urgent && URGENT_OFFER ? T('rsuccess.next.urgent', { minutes: fmtNum(URGENT_OFFER.urgentMinutes) }) : '';
+      document.getElementById('remoteUrgentCheck').checked = false;   // the next request decides again
+      renderUrgentOffer();
 
       const codeEl = document.getElementById("remoteSuccessCode");
       const nextEl = document.getElementById("remoteSuccessNext");
@@ -3787,7 +3832,7 @@ other: { name: "کار دیگر", type: "توضیح تو" }
       document.getElementById('remoteSuccessPanel').classList.toggle('hidden', !result.newPanel);
 
       if (nextEl) {
-        nextEl.textContent = T('rsuccess.next');
+        nextEl.textContent = promise || T('rsuccess.next');
       }
 
       // DL: where to get the remote app the customer chose (both apps when they chose «نمی‌دانم»)

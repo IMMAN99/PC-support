@@ -46,7 +46,7 @@ Open the portal at `http://127.0.0.1:5173` and the website at `http://127.0.0.1:
 Use the sample documents in `backend\fixtures\synthetic\` — they are clearly marked «نمونهٔ آزمایشی». **Do not upload real ID documents** while this is a prototype.
 
 1. **Technician sign-up:** open `/signup`, fill in name, email, «نام کاربری» (3–30 characters: Persian or Latin letters, digits, `_` and `.`; not digits only) and a password of 12+ characters, tick both boxes, press «ساخت حساب».
-2. **Verify:** on the next page, the yellow «پیام‌های آزمایشی» box shows the email link — click it. Then type a mobile number (Persian or Latin digits), press «فرستادن کد», and type the 6-digit code that appears in the yellow box.
+2. **Verify:** the email link signs the technician in. It is in the admin page «پیام‌های آزمایشی» (`/admin/outbox`, see step 4 for the admin sign-in): copy it into the technician's window. Sign-in with the password works only after this link was opened. Then type a mobile number (Persian or Latin digits), press «فرستادن کد», and type the 6-digit code that appears in the yellow box.
 3. **Application:** tick skills and a tool, enter years of experience, save; upload `national-id-sample.png` as «کارت ملی»; tick the code of conduct and press «ثبت پذیرش»; press «ارسال درخواست».
 4. **Admin:** in a **private/incognito window**, open `/signin` and sign in with the admin from `npm run admin:create`. The first time, you are sent to the TOTP page: enter your password, scan the QR code with your authenticator app, save the backup codes, and type the 6-digit code.
 5. **Review:** in «درخواست‌های همکاری», open the technician, press «شروع بررسی», look at the document («مشاهده»), record the interview, then «تأیید» — or try «درخواست اطلاعات بیشتر» / «رد».
@@ -87,7 +87,7 @@ Sign-in at `/signin` takes **«ایمیل یا نام کاربری»** — eithe
 2. **Email and mobile:** a 6-digit code goes to the new address or number (5 minutes, 5 tries) — in testing it appears in the yellow «پیام‌های آزمایشی» box or the admin outbox page. After an email change a notice goes to the old address. A number already used by another account (checked only after the right code is typed) is refused with «این شماره به حساب دیگری وصل است. اگر مال توست، با پشتیبانی تماس بگیر.»; if no code arrives within 2 minutes the page suggests contacting support.
 3. **Password:** current password, then the new one (12+ characters).
 4. **Work profile** (approved technicians): skills, tools, on-site area and working hours can be edited directly.
-5. **Name and documents** cannot be edited by the technician. Use «درخواست اصلاح»: pick «نام» or a document type, write a note (required, up to 1000 characters), attach a JPG/PNG/PDF (required for documents, optional for a name). One open request per subject; «پس گرفتن» withdraws it.
+5. **Name and documents** cannot be edited by the technician. Use «درخواست اصلاح»: pick «نام» or a document type, write a note (required, up to 1000 characters), attach a JPG or PNG photo (required for documents, optional for a name). One open request per subject; «پس گرفتن» withdraws it.
 
 **Admin — «درخواست‌های اصلاح»** (`/admin/change-requests`): open requests first. The detail shows the current value or document next to the new one. «تأیید» applies it (a new name is saved on the account, a new document replaces the old one and the old file is deleted); «رد» needs a reason and deletes the uploaded file. The technician sees the result in «اطلاعات من». Every step is in «گزارش فعالیت».
 
@@ -105,6 +105,19 @@ Search boxes (placeholder «جستجو…») are on the admin lists «درخوا
 - **Activity log:** pick a person (a list that searches by name or username), an action, and «از تاریخ» / «تا تاریخ» (Tehran dates).
 - **Privacy:** what you type is sent in the request body, never in the address, and is kept only in this browser tab (cleared on sign-out). The address holds only filters such as the status. Nothing you search for is written to server logs or statistics. «پاک کردن» or Esc empties the box.
 - **Check by hand:** sign in as admin → `/admin/requests` → type part of a customer's name → the row appears with the match marked → type the last digits of the mobile (try Persian digits too) → the same row → refresh the page: the text is still there; open the same page in a new tab: the box is empty.
+
+## 3f. Money: credits, jobs, disputes (money projects 1–2)
+
+Locally purchases go through a fake gateway page (`PAYMENT_GATEWAY=fake`, the default): it has «پرداخت» and «لغو» buttons instead of a bank.
+
+1. **Buy credits (customer):** `/customer/credits` («اعتبار من») → pick a pack or type an amount → «پرداخت با زرین‌پال» → «پرداخت» on the fake page → back on «اعتبار من» the balance has grown.
+2. **A remote job:** a technician claims the request → on the request page, «شروع بررسی رایگان» with the remote-tool device ID (once per phone and per device) → «فرستادن قیمت» from the price list or a custom amount with a reason → the customer sees the price on their request page (first accepted job 50% off) → «قبول و نگه‌داشتن اعتبار» → the technician presses «انجام شد» (or «حل نشد», which gives everything back) → the customer presses «تأیید», or the hourly check charges it after 48 hours.
+3. **A technician visit:** booking a visit from the website holds 50 credits (not enough credit refuses the booking). The technician presses «کارشناس رسید» or «مشتری نبود» (the fee is kept). On site the customer can pay with credits or «پرداخت مستقیم به کارشناس»; paid directly, the technician owes 15% («بدهی به شرکت» on their home page).
+4. **Disputes:** the customer has 48 hours after done to press «اعتراض» (and for a job paid directly that ended «حل نشد» or cancelled). A finance manager decides on «اعتراض‌ها»; approval gives the credits back, or a refund the customer can cash out.
+5. **Cash-out:** refunded credit can be cashed out to a Sheba number on «اعتبار من»; billing prepares, finance approves, billing records the bank transfer.
+6. **Finance pages:** «مالی» in the admin menu (only for the roles that may see them): پرداخت‌ها، اعتبار مشتری‌ها، اصلاح اعتبار، برداشت‌ها، فهرست قیمت، اعتراض‌ها، کارهای پرداخت‌شده، بدهی کارشناس‌ها.
+
+The numbers (visit fee, 48 hours, 50%, 15%, cash-out limit) are settings in the policy settings table.
 
 ## 4. Useful commands
 
@@ -136,3 +149,4 @@ Each run uses **3 of the 10 codes per address per hour** (technician, website po
 - A technician who opens `/customer` is sent to their usual home: `/technician` once approved, `/apply` before that.
 - Part T: a national ID **number** is never stored (only the document image); the name and documents change only through a change request; leave times are Tehran time (fixed +03:30).
 - The wallet/credits simulator was deleted from the public site (S-15).
+- **Payments:** locally a fake gateway page stands in for Zarinpal; no real money moves. Cash-outs to a bank account are paid by hand and only recorded here. Online the API refuses to start until `PAYMENT_GATEWAY=zarinpal` and a merchant code are set ([`launch.md`](launch.md)).

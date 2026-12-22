@@ -2,7 +2,7 @@
 
 export const STAFF_ROLES = [
   "md", "head_of_ops", "dispatcher", "support", "quality_trust", "recruiter_training",
-  "finance_manager", "billing", "product_tech", "growth", "city_lead",
+  "finance_manager", "billing", "product_tech", "growth", "city_lead", "technician_work",
 ] as const;
 export type StaffRole = (typeof STAFF_ROLES)[number];
 
@@ -17,7 +17,7 @@ export type Person = {
   cityId: string | null;
 };
 
-export type Env = { stage: number; strict: boolean; refundLimitCredits: number; goodwillLimitCredits: number };
+export type Env = { stage: number; strict: boolean; refundLimitCredits: number; goodwillLimitCredits: number; cashoutLimitToman: number; payoutLimitToman: number };
 
 export type Ctx<A extends string = string> = { person: Person; action: A; record?: Record<string, unknown>; env: Env; reason?: string };
 
