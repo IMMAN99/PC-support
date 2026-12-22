@@ -31,7 +31,7 @@ export async function addWalletLine(tx: Tx, l: { technicianId: string; change: n
 
 /** A technician owing more than pay.debt_limit_toman takes no new job (pay design §9 rule 7). */
 export async function overDebtLimit(db: Tx | typeof prisma, technicianId: string): Promise<boolean> {
-  const limit = (await readSettings())["pay.debt_limit_toman"] as number;
+  const limit = (await readSettings(db))["pay.debt_limit_toman"] as number;
   return (await walletOf(db, technicianId)).available < -limit;
 }
 

@@ -72,7 +72,7 @@ export class PublicRequestsController {
           await lockUser(tx, u.id); // customer lock first, same order as settling a plan payment (no deadlock with holdVisitFee)
           // plans design §10 rule 10: a subscriber's request jumps the queue while the month's priority uses last
           const m = await activeMonth(tx, u.id);
-          const limit = m ? (await readSettings())["plans.priority_per_month"] as number : 0;
+          const limit = m ? (await readSettings(tx))["plans.priority_per_month"] as number : 0;
           const priority = !!m && (await tx.subscription.updateMany({ where: { id: m.id, priorityUsed: { lt: limit } }, data: { priorityUsed: { increment: 1 } } })).count === 1;
           const created = await tx.serviceRequest.create({ data: { ...data, priority: priority || urgent, urgent } });
           await tx.requestEvent.create({ data: { requestId: created.id, toStatus: "new" } });

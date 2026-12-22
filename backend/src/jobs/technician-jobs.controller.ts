@@ -121,7 +121,7 @@ export class TechnicianJobsController {
       if (won.count !== 1) throw conflict("QUOTE_CHANGED");
       if (direct && q.technicianId && q.tomanValue) {
         await lockWallet(tx, q.technicianId);
-        const share = await companyShare(q.tomanValue);
+        const share = await companyShare(tx, q.tomanValue);
         await addWalletLine(tx, { technicianId: q.technicianId, quoteId: q.id, change: -share, reason: "direct_job_share" });
         await tx.auditLog.create({ data: { action: "wallet.direct_share", actorId: q.technicianId, target: q.technicianId, details: { quoteId: q.id, change: -share } } });
       }

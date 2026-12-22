@@ -72,8 +72,9 @@ export async function loadPerson(userId: string): Promise<Person> {
   };
 }
 
-export async function readSettings(): Promise<Record<SettingKey, unknown>> {
-  const rows = await prisma.setting.findMany();
+/** Inside a transaction pass its client: a second connection there can wait for one the pool no longer has. */
+export async function readSettings(db: Pick<typeof prisma, "setting"> = prisma): Promise<Record<SettingKey, unknown>> {
+  const rows = await db.setting.findMany();
   const out = {} as Record<SettingKey, unknown>;
   for (const key of Object.keys(SETTING_KEYS) as SettingKey[]) {
     const spec = SETTING_KEYS[key];

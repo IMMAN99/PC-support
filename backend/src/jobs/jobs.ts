@@ -25,7 +25,7 @@ export async function welcomeOff(db: Tx | typeof prisma, phone: string | null, d
   if (customerId && await activeMonth(db, customerId)) return 0; // subscribers get the plan instead (plans design §2.7)
   const used = await db.quote.count({ where: { offPercent: { gt: 0 }, status: { in: ["accepted", "done", "charged"] },
     OR: [{ phone }, ...(deviceId ? [{ deviceId }] : [])] } });
-  return used ? 0 : (await readSettings())["jobs.welcome_off_percent"] as number;
+  return used ? 0 : (await readSettings(db))["jobs.welcome_off_percent"] as number;
 }
 
 /** The request, checked: the technician must be its assignee. Admins acting as staff get read-only access elsewhere. */
@@ -38,7 +38,7 @@ export async function assigneeRequest(id: string, actor: RequestActor) {
 
 /** Booking a technician visit holds the visit fee from credits (design §6.4); too little credit refuses the booking. */
 export async function holdVisitFee(tx: Tx, requestId: string, customerId: string, phone: string): Promise<void> {
-  const fee = (await readSettings())["jobs.visit_fee_credits"] as number;
+  const fee = (await readSettings(tx))["jobs.visit_fee_credits"] as number;
   if (fee <= 0) return;
   const q = await tx.quote.create({ data: { requestId, kind: "visit_fee", customerId, phone, listCredits: fee, credits: fee, status: "accepted", payMethod: "credits", acceptedAt: new Date() } });
   const { tomanValue } = await holdForQuote(tx, customerId, fee, q.id);
@@ -92,8 +92,8 @@ export async function releaseLiveQuotes(tx: Tx, requestId: string, kinds: QuoteK
 }
 
 /** The company's share of a job paid directly to the technician, in Toman (design §6.4.1). */
-export async function companyShare(tomanValue: number): Promise<number> {
-  return Math.round(tomanValue * ((await readSettings())["jobs.company_share_percent"] as number) / 100 / 1000) * 1000; // rounded to 1,000 Toman
+export async function companyShare(tx: Tx, tomanValue: number): Promise<number> {
+  return Math.round(tomanValue * ((await readSettings(tx))["jobs.company_share_percent"] as number) / 100 / 1000) * 1000; // rounded to 1,000 Toman
 }
 
 /** Job money still moving for a customer: a held, done-not-charged or disputed job (design §6.2.1). */

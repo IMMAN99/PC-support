@@ -19,14 +19,14 @@ async function remaining(db: Tx | typeof prisma, where: Prisma.CreditLotWhereInp
   return lots.map((lot) => ({ lot, left: left.get(lot.id) ?? 0 })).filter((x) => x.left > 0);
 }
 
-export async function cashoutSources(): Promise<string[]> {
-  return (await readSettings())["cashout.sources"] as string[];
+export async function cashoutSources(db: Tx | typeof prisma = prisma): Promise<string[]> {
+  return (await readSettings(db))["cashout.sources"] as string[];
 }
 
 export async function balanceOf(userId: string, db: Tx | typeof prisma = prisma): Promise<{ available: number; cashable: number; held: number; heldForJobs: number }> {
   const now = new Date();
   const live = await remaining(db, { userId, expiresAt: { gt: now } });
-  const sources = await cashoutSources();
+  const sources = await cashoutSources(db);
   const held = await db.cashout.aggregate({ where: { userId, status: { in: [...OPEN_CASHOUT] } }, _sum: { credits: true } });
   const jobs = await db.quote.aggregate({ where: { customerId: userId, status: { in: ["accepted", "done"] }, payMethod: "credits" }, _sum: { credits: true } });
   return {
@@ -56,7 +56,7 @@ export async function takeBack(tx: Tx, l: { userId: string; lotId: string; credi
 /** Holds `credits` of cashable credit for a cash-out, oldest expiry first; the cash-out pays what was paid for those lots. */
 export async function holdCashable(tx: Tx, userId: string, credits: number, cashoutId: string): Promise<{ amountToman: number }> {
   await lockUser(tx, userId);
-  const sources = await cashoutSources();
+  const sources = await cashoutSources(tx);
   const lots = (await remaining(tx, { userId, expiresAt: { gt: new Date() } })).filter((x) => sources.includes(x.lot.source));
   if (lots.reduce((n, x) => n + x.left, 0) < credits) throw new ConflictException("NOT_ENOUGH_CASHABLE");
   let need = credits, amountToman = 0;

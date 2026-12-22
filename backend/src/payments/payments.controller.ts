@@ -34,7 +34,7 @@ export class CustomerPaymentsController {
       if (plan) {
         // only a fresh one blocks: an abandoned payment must not lock renewal until the daily sweep; a late settle still queues correctly
         if (await tx.payment.count({ where: { userId, status: { in: ["created", "pending"] }, plan: { not: null }, createdAt: { gt: new Date(Date.now() - 30 * 60_000) } } })) throw new ConflictException("PLAN_PAYMENT_PENDING");
-        if (plan === "office" && await upgradeQueued(userId)) throw new ConflictException("PLAN_QUEUED");
+        if (plan === "office" && await upgradeQueued(tx, userId)) throw new ConflictException("PLAN_QUEUED");
       }
       if (await tx.payment.count({ where: { userId, status: "pending" } }) >= config.paymentsPendingPerCustomer) throw new HttpException("TOO_MANY_PENDING", 429);
       if (await tx.payment.count({ where: { userId, createdAt: { gte: new Date(Date.now() - DAY_MS) } } }) >= config.paymentsPerCustomerPerDay) throw new HttpException("TOO_MANY_PAYMENTS", 429);

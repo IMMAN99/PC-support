@@ -9,7 +9,7 @@ import { reverseEarning } from "../wallet/earnings.js";
 
 /** Starts the promise: holds the fee (unless a subscriber's priority use covers it) and sets the deadline. 409 NOT_ENOUGH_CREDITS. */
 export async function startUrgent(tx: Tx, requestId: string, customerId: string, phone: string | null, free: boolean): Promise<void> {
-  const s = await readSettings();
+  const s = await readSettings(tx);
   const fee = free ? 0 : s["urgent.fee_credits"] as number;
   if (fee > 0) {
     const q = await tx.quote.create({ data: { requestId, kind: "urgent_fee", customerId, phone, listCredits: fee, credits: fee, status: "accepted", payMethod: "credits", acceptedAt: new Date() } });
