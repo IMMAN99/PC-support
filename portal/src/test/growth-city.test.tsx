@@ -51,9 +51,10 @@ describe("growth: statistics page", () => {
     serve(GROWTH, { "/api/admin/stats": () => [200, STATS] });
     show("/admin/stats");
     expect(await screen.findByText("۱۲۴")).toBeTruthy();
-    const tabs = screen.getAllByRole("tab").map((t) => t.textContent);
+    // Glisse's SegmentedControl is a radio group; the reading order is in aria-posinset (assets/glisse-rtl.ts)
+    const tabs = screen.getAllByRole("radio").sort((a, b) => Number(a.getAttribute("aria-posinset")) - Number(b.getAttribute("aria-posinset"))).map((t) => t.querySelector(".lg-tab-face")!.textContent);
     expect(tabs).toEqual(["امروز", "هفته", "۳۰ روز", "۹۰ روز", "۶ ماه", "۱۲ ماه"]);
-    fireEvent.click(screen.getByRole("tab", { name: "هفته" }));
+    fireEvent.click(screen.getByRole("radio", { name: "هفته" }));
     await waitFor(() => expect(calls.some((c) => c.url.includes("/api/admin/stats?period=1w"))).toBe(true));
     expect(screen.getByText("ارتقای رم")).toBeTruthy();
   });
@@ -173,15 +174,19 @@ describe("statistics tabs: keyboard", () => {
   it("arrow keys move between periods (RTL: left is next) and only the selected tab is in the tab order", async () => {
     serve(GROWTH, { "/api/admin/stats": () => [200, STATS] });
     show("/admin/stats");
-    const first = await screen.findByRole("tab", { name: "۳۰ روز" });
-    expect(screen.getAllByRole("tab").filter((t) => t.tabIndex === 0)).toEqual([first]);
+    const first = await screen.findByRole("radio", { name: "۳۰ روز" });
+    expect(screen.getAllByRole("radio").filter((t) => t.tabIndex === 0)).toEqual([first]);
     fireEvent.keyDown(first, { key: "ArrowLeft" });
-    const next = screen.getByRole("tab", { name: "۹۰ روز" });
-    await waitFor(() => expect(next).toHaveAttribute("aria-selected", "true"));
+    const next = screen.getByRole("radio", { name: "۹۰ روز" });
+    await waitFor(() => expect(next).toHaveAttribute("aria-checked", "true"));
     expect(document.activeElement).toBe(next);
     fireEvent.keyDown(next, { key: "ArrowRight" });
-    await waitFor(() => expect(first).toHaveAttribute("aria-selected", "true"));
+    await waitFor(() => expect(first).toHaveAttribute("aria-checked", "true"));
+    fireEvent.keyDown(first, { key: "ArrowDown" });   // down is next, up is previous, also in the reversed row
+    await waitFor(() => expect(next).toHaveAttribute("aria-checked", "true"));
+    fireEvent.keyDown(next, { key: "ArrowUp" });
+    await waitFor(() => expect(first).toHaveAttribute("aria-checked", "true"));
     fireEvent.keyDown(first, { key: "End" });
-    await waitFor(() => expect(screen.getByRole("tab", { name: "۱۲ ماه" })).toHaveAttribute("aria-selected", "true"));
+    await waitFor(() => expect(screen.getByRole("radio", { name: "۱۲ ماه" })).toHaveAttribute("aria-checked", "true"));
   });
 });

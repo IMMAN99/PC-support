@@ -3,7 +3,7 @@ import { Button } from "glisse";
 import { Link, useParams } from "react-router";
 import { api, faDate, faRelative, faTime } from "../api";
 import { APPOINTMENT, CONTACT, CUSTOMER_STATUS, OPEN_STATUSES, REQUEST_TOOL, REQUEST_TYPE, VISIT } from "../fa";
-import { ErrorNote, LongText, StatusBadge, useAction, useConfirm } from "../components/ui";
+import { ErrorNote, LongText, StatusBadge, useAction, useConfirm, BackLink } from "../components/ui";
 import { JobMoney, type CustomerMoney } from "../components/JobMoney";
 
 interface Detail {
@@ -57,7 +57,7 @@ export function CustomerRequest() {
 
   return (
     <main>
-      <p className="small"><Link to="/customer">→ بازگشت</Link></p>
+      <BackLink to="/customer" />
       <div className="title-row">
         <h1><span className="mono">{d.code}</span> · {REQUEST_TYPE[d.type]}</h1>
         <StatusBadge domain="customer" status={d.status} />

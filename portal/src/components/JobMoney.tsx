@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from "react";
+import { Button } from "glisse";
 import { Link } from "react-router";
 import { api, ApiError } from "../api";
 import { ErrorNote, useAction } from "./ui";
@@ -38,7 +39,7 @@ export function JobMoney({ code, onsite, money, reload }: { code: string; onsite
   const disputeForm = (q: QuoteView) => disputing === q.id && (
     <form onSubmit={(e) => sendDispute(e, q.id)}>
       <label className="field"><span>دلیل اعتراض</span><textarea className="user-text" required maxLength={1000} value={reason} onChange={(e) => setReason(e.target.value)} /></label>
-      <button className="btn-primary" disabled={act.busy || reason.trim().length < 3}>ثبت اعتراض</button>
+      <Button type="submit" variant="filled" disabled={act.busy || reason.trim().length < 3}>ثبت اعتراض</Button>
     </form>
   );
   const canDispute = (q: QuoteView) => !q.dispute && !q.refundedAt && hoursLeft(q.doneAt ?? q.chargedAt, money.disputeHours) > 0;
@@ -51,7 +52,7 @@ export function JobMoney({ code, onsite, money, reload }: { code: string; onsite
       {urgent && <p>هزینهٔ فوری: {n(urgent.credits)} اعتبار ({feeState(urgent)})</p>}
       {fee && <div>
         <p>هزینهٔ آمدن کارشناس: {n(fee.credits)} اعتبار ({feeState(fee)})</p>
-        {fee.status === "charged" && canDispute(fee) && <button type="button" className="btn-ghost" onClick={() => setDisputing(fee.id)}>اعتراض</button>}
+        {fee.status === "charged" && canDispute(fee) && <Button onClick={() => setDisputing(fee.id)}>اعتراض</Button>}
         {fee.dispute && <p className="muted small">{DISPUTE[fee.dispute]}</p>}
         {disputeForm(fee)}
       </div>}
@@ -62,24 +63,24 @@ export function JobMoney({ code, onsite, money, reload }: { code: string; onsite
         <p>{n(job.credits)} اعتبار{onsite ? ` (${n(job.tomanValue ?? job.credits * CREDIT_TOMAN)} تومان)` : ""}</p>
         <p className="muted small">{onsite ? ONSITE_LINE : REMOTE_LINE}</p>
         {job.status === "sent" && <div className="row-actions">
-          <button type="button" className="btn-primary" disabled={act.busy} onClick={() => void call(job.id, "accept", { pay: "credits" })}>{onsite ? "پرداخت با اعتبار" : "قبول و نگه‌داشتن اعتبار"}</button>
-          {onsite && <button type="button" className="btn-ghost" disabled={act.busy} onClick={() => void call(job.id, "accept", { pay: "direct" })}>پرداخت مستقیم به کارشناس</button>}
-          <button type="button" className="btn-danger-link" disabled={act.busy} onClick={() => void call(job.id, "decline")}>رد</button>
+          <Button variant="filled" disabled={act.busy} onClick={() => void call(job.id, "accept", { pay: "credits" })}>{onsite ? "پرداخت با اعتبار" : "قبول و نگه‌داشتن اعتبار"}</Button>
+          {onsite && <Button disabled={act.busy} onClick={() => void call(job.id, "accept", { pay: "direct" })}>پرداخت مستقیم به کارشناس</Button>}
+          <Button disabled={act.busy} onClick={() => void call(job.id, "decline")}>رد</Button>
         </div>}
         {job.status === "accepted" && <p className="note ok">{job.payMethod === "direct" ? "پرداخت مستقیم به کارشناس پس از پایان کار." : "اعتبار نگه داشته شد؛ پس از پایان کار برداشته می‌شود."}</p>}
         {job.status === "not_fixed" && !directEnded && <p>مشکل از راه دور حل نشد و اعتباری برداشته نشد. <Link to="/customer/new?type=onsite">رزرو نوبت حضوری</Link></p>}
         {directEnded && <p>کارشناس نوشت کار انجام نشد. اگر به او پول داده‌ای، اعتراض بزن تا پشتیبانی بررسی کند.</p>}
-        {directEnded && !job.dispute && !job.refundedAt && <button type="button" className="btn-ghost" onClick={() => setDisputing(job.id)}>اعتراض</button>}
+        {directEnded && !job.dispute && !job.refundedAt && <Button onClick={() => setDisputing(job.id)}>اعتراض</Button>}
         {job.status === "declined" && <p className="muted small">این قیمت را رد کردی.</p>}
         {job.status === "done" && !job.dispute && <div>
           <p>کار تمام شد. اگر راضی هستی تأیید کن؛ وگرنه تا {n(hoursLeft(job.doneAt, money.confirmHours))} ساعت دیگر خودکار تأیید می‌شود.</p>
           <div className="row-actions">
-            <button type="button" className="btn-primary" disabled={act.busy} onClick={() => void call(job.id, "confirm")}>تأیید</button>
-            {canDispute(job) && <button type="button" className="btn-ghost" onClick={() => setDisputing(job.id)}>اعتراض</button>}
+            <Button variant="filled" disabled={act.busy} onClick={() => void call(job.id, "confirm")}>تأیید</Button>
+            {canDispute(job) && <Button onClick={() => setDisputing(job.id)}>اعتراض</Button>}
           </div>
         </div>}
         {job.status === "charged" && <p className="muted small">{job.payMethod === "direct" ? "پرداخت مستقیم انجام شد." : "پرداخت شد."}</p>}
-        {job.status === "charged" && canDispute(job) && <button type="button" className="btn-ghost" onClick={() => setDisputing(job.id)}>اعتراض</button>}
+        {job.status === "charged" && canDispute(job) && <Button onClick={() => setDisputing(job.id)}>اعتراض</Button>}
         {job.dispute && <p className="muted small">{DISPUTE[job.dispute]}</p>}
         {disputeForm(job)}
       </div>}

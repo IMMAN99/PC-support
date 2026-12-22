@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useState } from "react";
-import { Button, Input } from "glisse";
+import { Button, Checkbox, Input } from "glisse";
 import { Link, useNavigate, useParams } from "react-router";
 import { useSession } from "../session";
 import { api, exampleDate, faDate, faDigits, jalaliDateTimeToIso } from "../api";
 import { APPOINTMENT, CONTACT, EVENT_NOTES, REQUEST_STATUS, REQUEST_TOOL, REQUEST_TYPE, SAMPLE_LABEL } from "../fa";
-import { Card, ErrorNote, Icon, JalaliDateTime, StatusBadge, useAction, PSelect } from "./ui";
+import { Card, ErrorNote, Icon, JalaliDateTime, StatusBadge, useAction, PSelect, BackLink } from "./ui";
 import { StaffMoney, type StaffMoneyView } from "./StaffMoney";
 
 interface Detail {
@@ -85,7 +85,7 @@ export function RequestDetail({ role }: { role: "technician" | "admin" }) {
   const working = !["resolved", "cancelled"].includes(s);
   return (
     <main className={working ? "has-actions" : undefined}>
-      <p className="small"><Link to={back}>→ بازگشت</Link></p>
+      <BackLink to={back} />
       <div className="spread">
         <h1><span className="mono">{d.code}</span> · {REQUEST_TYPE[d.type]}</h1>
         <span className="row">{d.urgent && <span className="badge warn">فوری</span>}{d.isSample && <span className="badge warn">{SAMPLE_LABEL}</span>}<StatusBadge domain="request" status={s} /></span>
@@ -136,7 +136,7 @@ export function RequestDetail({ role }: { role: "technician" | "admin" }) {
                   hint={`زمان را با مشتری هماهنگ کن. تاریخ شمسی و ساعت ۲۴ ساعته، به وقت تهران؛ مثل ${exampleDate()} و ۰۹:۳۰.`} />}
                 <label className="field"><span>{P.label}{P.required && <em className="req" aria-hidden="true"> *</em>}</span>
                   <textarea autoFocus required={P.required} maxLength={1000} value={note} onChange={(e) => setNote(e.target.value)} /></label>
-                {panel === "cancelled" && !isTech && paidUrgent && <label className="check"><input type="checkbox" checked={byCustomer} onChange={(e) => setByCustomer(e.target.checked)} />
+                {panel === "cancelled" && !isTech && paidUrgent && <label className="check"><Checkbox checked={byCustomer} onCheckedChange={setByCustomer} />
                   <span>به درخواست مشتری (هزینهٔ فوری برنمی‌گردد)</span></label>}
                 <div className="row">
                   <Button variant="filled" destructive={!!P.danger} disabled={act.busy || blocked || (panel === "appointment_scheduled" && !apptIso)}

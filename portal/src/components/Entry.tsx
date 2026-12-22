@@ -15,7 +15,7 @@ export function EntryLayout({ children }: { children: ReactNode }) {
           <li><Icon name="wrench" />کارشناس‌ها صف کار، مرخصی و اطلاعاتشان را اینجا مدیریت می‌کنند.</li>
           <li><Icon name="phone" />ورود مشتری فقط با شمارهٔ موبایل و کد پیامکی است؛ رمز لازم نیست.</li>
         </ul>
-        {site && <a className="entry-back" href={site}>→ بازگشت به سایت پشتیبان پی‌سی</a>}
+        {site && <a className="entry-back arrow-link" href={site}><Icon name="back" />بازگشت به سایت پشتیبان پی‌سی</a>}
       </aside>
       <div className="entry-main">{children}</div>
     </main>

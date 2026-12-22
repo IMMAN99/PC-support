@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { Button, Input } from "glisse";
 import { FreshError } from "../components/FreshError";
 import { api, faDate, faDigits, latinDigits } from "../api";
 import { ErrorNote, Icon, useAction } from "../components/ui";
@@ -63,11 +64,11 @@ export function TechnicianWallet() {
         <section className="card">
           <h2><Icon name="list" />برداشت</h2>
           {w.payout ? <p>درخواست برداشت {n(w.payout.amountToman)} تومان: {PAYOUT_STATUS[w.payout.status] ?? w.payout.status}
-            {w.payout.status === "requested" && <> <button type="button" className="btn-ghost" disabled={pay.busy} onClick={() => cancel(w.payout!.id)}>لغو</button></>}</p>
+            {w.payout.status === "requested" && <> <Button disabled={pay.busy} onClick={() => cancel(w.payout!.id)}>لغو</Button></>}</p>
           : <>
             <p className="muted small">حداقل {n(w.minWithdrawalToman)} تومان. پول به حساب ثبت‌شده‌ات واریز می‌شود{w.sheba ? ` (شبای …${faDigits(w.sheba.last4)})` : ""}.</p>
-            <label className="field"><span>مبلغ (تومان)</span><input inputMode="numeric" value={amount} onChange={(e) => setAmount(e.target.value)} /></label>
-            <button type="button" className="btn btn-primary" disabled={pay.busy} onClick={withdraw}>درخواست برداشت</button>
+            <label className="field"><span>مبلغ (تومان)</span><Input size="lg" inputMode="numeric" value={amount} onValueChange={setAmount} /></label>
+            <Button variant="filled" disabled={pay.busy} onClick={withdraw}>درخواست برداشت</Button>
           </>}
           <ErrorNote error={pay.error} />
         </section>
@@ -76,9 +77,9 @@ export function TechnicianWallet() {
           <h2>حساب بانکی</h2>
           {w.sheba && <p className="small">شبای …{faDigits(w.sheba.last4)} به نام {w.sheba.holder}</p>}
           <p className="muted small">بعد از تغییر شبا، تا {n(w.shebaWaitDays ?? 7)} روز نمی‌توانی برداشت کنی.</p>
-          <label className="field"><span>شماره شبا</span><input dir="ltr" placeholder="IR…" value={sh.sheba} onChange={(e) => setSh({ ...sh, sheba: e.target.value })} /></label>
-          <label className="field"><span>نام صاحب حساب</span><input value={sh.holder} onChange={(e) => setSh({ ...sh, holder: e.target.value })} /></label>
-          <button type="button" className="btn" disabled={save.busy} onClick={saveSheba}>ذخیره</button>
+          <label className="field"><span>شماره شبا</span><Input size="lg" dir="ltr" placeholder="IR…" value={sh.sheba} onValueChange={(v) => setSh({ ...sh, sheba: v })} /></label>
+          <label className="field"><span>نام صاحب حساب</span><Input size="lg" value={sh.holder} onValueChange={(v) => setSh({ ...sh, holder: v })} /></label>
+          <Button disabled={save.busy} onClick={saveSheba}>ذخیره</Button>
           <FreshError error={save.error} />
         </section>
 

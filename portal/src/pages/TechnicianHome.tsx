@@ -3,7 +3,7 @@ import { Button, Switch } from "glisse";
 import { Link, Navigate, useNavigate } from "react-router";
 import { ageTier, api, ApiError, faAge, faDate, faDigits, faTime } from "../api";
 import { APPOINTMENT, REQUEST_TOOL, REQUEST_TYPE, SAMPLE_LABEL } from "../fa";
-import { EmptyState, ErrorCard, ErrorNote, Segmented, Skeleton, StatusBadge, useAction } from "../components/ui";
+import { EmptyState, ErrorCard, ErrorNote, Segmented, Skeleton, StatusBadge, useAction, Icon } from "../components/ui";
 import { Highlight } from "../search/Highlight";
 import { useLocalSearch } from "../search/useLocalSearch";
 import { debtLimitNote, n, type Wallet } from "./TechnicianWallet";
@@ -93,7 +93,9 @@ export function QueueBoard({ base }: { base: "/technician" | "/admin/work" }) {
     : <main><h1>{title}</h1><ErrorNote error={new ApiError(403, "FORBIDDEN", null)} /></main>;
   if (!q) return loadError
     ? <main><h1>{title}</h1><ErrorCard error={loadError} onRetry={() => { setLoadError(null); void load(); }} /></main>
-    : <main><h1>{title}</h1><Skeleton /></main>;
+    : <main className="wide">
+      <div className="pv-titlerow"><div><h1>{title}</h1><p className="lead">هر بار فقط یک درخواست فعال. فهرست هر ۱۵ ثانیه به‌روز می‌شود.</p></div>{base === "/technician" && <div className="switch-hold" aria-hidden="true" />}</div>
+      <Skeleton rows={4} /></main>;
   const list = shown!;
   const claim = (id: string) => act.run(async () => { await api(`/api/queue/${id}/claim`, { method: "POST", json: {} }); navigate(`${reqBase}/${id}`); });
 
@@ -112,7 +114,7 @@ export function QueueBoard({ base }: { base: "/technician" | "/admin/work" }) {
         <section className="pv-active" aria-label="درخواست فعال تو">
           <div><span className="small">درخواست فعال تو</span>
             <p><span className="mono">{q.mine.code}</span> <StatusBadge domain="request" status={q.mine.status} /></p></div>
-          <Link to={`${reqBase}/${q.mine.id}`} className="btn btn-primary">ادامهٔ کار ←</Link>
+          <Link to={`${reqBase}/${q.mine.id}`} className="btn btn-primary">ادامهٔ کار<Icon name="next" /></Link>
         </section>
       ) : <p className="muted pv-idle">الان درخواست فعالی نداری؛ می‌توانی یکی را از صف برداری.</p>}
       {q.isSenior && <Segmented className="seg" aria-label={title} value={tab} onValueChange={(v) => setTab(v as typeof tab)} items={[

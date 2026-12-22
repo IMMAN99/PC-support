@@ -26,8 +26,8 @@ export function SignUp() {
       <p className="lead">اگر <span className="mono">{sentTo}</span> قبلاً حساب نداشته باشد، پیوند تأیید را برایش فرستادیم. روی پیوند بزن تا وارد شوی و ادامه بدهی.</p>
       <p className="muted small">پیوندی نرسید؟ پوشهٔ هرزنامه را هم ببین. اگر قبلاً با این ایمیل حساب ساخته‌ای، <Link to="/signin">وارد شو</Link> یا رمز عبورت را بازیابی کن.</p>
       <ErrorNote error={error} />
-      <button type="button" className="btn-ghost" disabled={busy} onClick={() => void run(() =>
-        api("/api/auth/send-verification-email", { humanCheck: true, method: "POST", json: { email: sentTo, callbackURL: `${location.origin}/verify` } }))}>فرستادن دوبارهٔ پیوند</button>
+      <Button disabled={busy} onClick={() => void run(() =>
+        api("/api/auth/send-verification-email", { humanCheck: true, method: "POST", json: { email: sentTo, callbackURL: `${location.origin}/verify` } }))}>فرستادن دوبارهٔ پیوند</Button>
     </EntryLayout>
   );
 

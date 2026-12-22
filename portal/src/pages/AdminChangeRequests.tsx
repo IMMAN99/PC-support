@@ -3,7 +3,7 @@ import { Button, Input } from "glisse";
 import { Link, useParams } from "react-router";
 import { api, faDate } from "../api";
 import { CR_STATUS, CR_SUBJECT } from "../fa";
-import { Card, EmptyState, ErrorNote, StatusBadge, useAction, useConfirm } from "../components/ui";
+import { Card, EmptyState, ErrorNote, StatusBadge, useAction, useConfirm, BackLink } from "../components/ui";
 import { Highlight } from "../search/Highlight";
 import { useLocalSearch } from "../search/useLocalSearch";
 
@@ -69,7 +69,7 @@ export function AdminChangeRequest() {
   const isName = d.subject === "name";
   return (
     <main>
-      <p className="small"><Link to="/admin/change-requests">→ بازگشت به فهرست</Link></p>
+      <BackLink to="/admin/change-requests">بازگشت به فهرست</BackLink>
       <div className="spread"><h1>{CR_SUBJECT[d.subject] ?? d.subject} · {d.user.name}</h1><StatusBadge domain="change" status={d.status} /></div>
       <p className="muted small">{d.user.email} · {faDate(d.createdAt)}</p>
       <ErrorNote error={act.error} />

@@ -3,7 +3,7 @@ import { Button, Checkbox } from "glisse";
 import { Link, useParams } from "react-router";
 import { api, faDate, faDigits, jalaliDateTimeToIso } from "../api";
 import { DOCS, itemLabel, SKILLS, STATUS, TOOLS } from "../fa";
-import { Card, ErrorNote, JalaliDateTime, StatusBadge, useAction, useConfirm, PSelect } from "../components/ui";
+import { Card, ErrorNote, JalaliDateTime, StatusBadge, useAction, useConfirm, PSelect, BackLink } from "../components/ui";
 
 interface Detail {
   application: { id: string; userId: string; status: string; submittedAt: string | null; decidedAt: string | null; decisionReason: string | null;
@@ -44,7 +44,7 @@ export function AdminReview() {
 
   return (
     <main>
-      <p className="small"><Link to="/admin/applications">→ بازگشت به فهرست</Link></p>
+      <BackLink to="/admin/applications">بازگشت به فهرست</BackLink>
       <div className="spread"><h1 className="user-text">{d.user.name}</h1><StatusBadge domain="application" status={a.status} /></div>
       <p className="muted small">این بررسی فقط سازگاری مدارک با پروفایل را نشان می‌دهد و استعلام رسمی هویت نیست.</p>
       <ErrorNote error={act.error} />

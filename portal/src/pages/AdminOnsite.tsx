@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { Button, Input } from "glisse";
 import { api, faDate, faDigits, jalaliDateTimeToIso } from "../api";
 import { SAMPLE_LABEL } from "../fa";
-import { ErrorNote, JalaliDateTime, LongText, StatusBadge, useAction } from "../components/ui";
+import { ErrorNote, JalaliDateTime, LongText, StatusBadge, useAction, PSelect } from "../components/ui";
 
 interface Row {
   id: string; code: string; status: string; category: string; description: string; customerName: string | null; address: string | null;
@@ -53,23 +54,23 @@ export function AdminOnsite() {
       </p>
       <p>وقت ویزیت: {r.appointmentAt ? faDate(r.appointmentAt) : "هنوز تعیین نشده"}{r.appointmentNote && <> · <span className="user-text">{faDigits(r.appointmentNote)}</span></>} · کارشناس: {r.assignee?.name ?? "—"}</p>
       {!closed && <div className="row-actions">
-        {!r.assignee && <button type="button" className="btn-ghost" aria-describedby={`oc-${r.id}`} onClick={() => open(r.id, "assign")}>سپردن به کارشناس</button>}
-        {r.assignee && <button type="button" className="btn-ghost" aria-describedby={`oc-${r.id}`} onClick={() => open(r.id, "schedule")}>{r.appointmentAt ? "تغییر وقت" : "تعیین وقت"}</button>}
-        {r.assignee && r.status === "appointment_scheduled" && <button type="button" className="btn-ghost" aria-describedby={`oc-${r.id}`} onClick={() => open(r.id, "swap")}>تعویض کارشناس</button>}
-        {r.assignee && r.status !== "appointment_scheduled" && <button type="button" className="btn-ghost" aria-describedby={`oc-${r.id}`} onClick={() => void unassign(r.id)}>برداشتن کارشناس</button>}
+        {!r.assignee && <Button aria-describedby={`oc-${r.id}`} onClick={() => open(r.id, "assign")}>سپردن به کارشناس</Button>}
+        {r.assignee && <Button aria-describedby={`oc-${r.id}`} onClick={() => open(r.id, "schedule")}>{r.appointmentAt ? "تغییر وقت" : "تعیین وقت"}</Button>}
+        {r.assignee && r.status === "appointment_scheduled" && <Button aria-describedby={`oc-${r.id}`} onClick={() => open(r.id, "swap")}>تعویض کارشناس</Button>}
+        {r.assignee && r.status !== "appointment_scheduled" && <Button aria-describedby={`oc-${r.id}`} onClick={() => void unassign(r.id)}>برداشتن کارشناس</Button>}
       </div>}
       {panel?.id === r.id && <div className="onsite-panel" ref={panelRef}>
         {panel.kind === "schedule"
           ? <><JalaliDateTime what="ویزیت" required date={when.date} time={when.time} onChange={setWhen} />
-              <label className="field"><span>یادداشت</span><input value={note} onChange={(e) => setNote(e.target.value)} maxLength={1000} /></label></>
+              <label className="field"><span>یادداشت</span><Input size="lg" value={note} onValueChange={setNote} maxLength={1000} /></label></>
           : <label className="field"><span>کارشناس</span>
-              <select value={tech} onChange={(e) => setTech(e.target.value)}>
+              <PSelect size="lg" value={tech} onValueChange={setTech}>
                 <option value="">انتخاب کن</option>
                 {techs.filter((t) => t.id !== r.assignee?.id).map((t) => <option key={t.id} value={t.id}>{faDigits(t.name)}{t.serviceArea ? ` · ${t.serviceArea}` : ""}{t.busy ? " · مشغول" : ""}{t.scheduled ? ` · ${faDigits(t.scheduled)} ویزیت` : ""}</option>)}
-              </select></label>}
+              </PSelect></label>}
         <ErrorNote error={act.error} />
-        <button type="button" className="btn-primary" disabled={act.busy || (panel.kind === "schedule" ? !iso : !tech)} onClick={() => void submit()}>ثبت</button>
-        <button type="button" className="btn-ghost" onClick={() => setPanel(null)}>انصراف</button>
+        <Button variant="filled" disabled={act.busy || (panel.kind === "schedule" ? !iso : !tech)} onClick={() => void submit()}>ثبت</Button>
+        <Button onClick={() => setPanel(null)}>انصراف</Button>
       </div>}
     </li>;
   };

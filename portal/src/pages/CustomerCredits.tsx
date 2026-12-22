@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { Button, Input } from "glisse";
 import { FreshError } from "../components/FreshError";
 import { useSearchParams } from "react-router";
 import { api, faDate, faDigits, latinDigits } from "../api";
@@ -70,12 +71,12 @@ export function CustomerCredits() {
           <p className="muted small">هر اعتبار {n(7000)} تومان؛ از ۳۰۰ اعتبار ۵٪ و از ۹۰۰ اعتبار ۱۰٪ تخفیف. اعتبار خریداری‌شده تا ۱۲ ماه قابل استفاده است.</p>
           <ul className="plain credit-packs">{PACKS.map((p) => <li key={p} className="card">
             <strong>{n(p)} اعتبار</strong><span>{n(price(p))} تومان</span>
-            <button type="button" className="btn btn-primary" disabled={buy.busy} onClick={() => pay(p)}>پرداخت با زرین‌پال</button>
+            <Button variant="filled" disabled={buy.busy} onClick={() => pay(p)}>پرداخت با زرین‌پال</Button>
           </li>)}</ul>
           <label className="field"><span>مقدار دلخواه (۳۰ تا ۳٬۰۰۰ اعتبار)</span>
-            <input inputMode="numeric" value={custom} onChange={(e) => setCustom(e.target.value.replace(/[^\d]/g, ""))} /></label>
+            <Input size="lg" inputMode="numeric" value={custom} onValueChange={(v) => setCustom(v.replace(/[^\d]/g, ""))} /></label>
           {customOk && <p>{n(price(customN))} تومان</p>}
-          <button type="button" className="btn btn-primary" disabled={buy.busy || !customOk} onClick={() => pay(customN)}>پرداخت با زرین‌پال</button>
+          <Button variant="filled" disabled={buy.busy || !customOk} onClick={() => pay(customN)}>پرداخت با زرین‌پال</Button>
           <ErrorNote error={buy.error} />
           <p className="muted small">برای کار از راه دور هیچ‌وقت مستقیم به کارشناس پول نده؛ همهٔ پرداخت‌ها از طریق سایت است.</p>
         </section>
@@ -83,13 +84,13 @@ export function CustomerCredits() {
         {(c.cashable > 0 || open) && <section className="card">
           <h2><Icon name="list" />برداشت اعتبار بازگشتی</h2>
           {open ? <p>درخواست برداشت {n(open.credits)} اعتبار ({n(open.amountToman)} تومان، شبای …{faDigits(open.shebaLast4)}): {CASHOUT_STATUS[open.status]}
-            {open.status === "requested" && <> <button type="button" className="btn-ghost" disabled={cash.busy} onClick={() => cancel(open.id)}>لغو درخواست</button></>}</p>
+            {open.status === "requested" && <> <Button disabled={cash.busy} onClick={() => cancel(open.id)}>لغو درخواست</Button></>}</p>
           : <>
             <p className="muted small">اعتباری که به تو برگشت داده شده را می‌توانی به حساب بانکی به نام خودت برداشت کنی.</p>
-            <label className="field"><span>تعداد اعتبار</span><input inputMode="numeric" value={co.credits} onChange={(e) => setCo({ ...co, credits: e.target.value })} /></label>
-            <label className="field"><span>شماره شبا</span><input dir="ltr" placeholder="IR…" value={co.sheba} onChange={(e) => setCo({ ...co, sheba: e.target.value })} /></label>
-            <label className="field"><span>نام صاحب حساب</span><input value={co.holderName} onChange={(e) => setCo({ ...co, holderName: e.target.value })} /></label>
-            <button type="button" className="btn btn-primary" disabled={cash.busy} onClick={requestCashout}>درخواست برداشت</button>
+            <label className="field"><span>تعداد اعتبار</span><Input size="lg" inputMode="numeric" value={co.credits} onValueChange={(v) => setCo({ ...co, credits: v })} /></label>
+            <label className="field"><span>شماره شبا</span><Input size="lg" dir="ltr" placeholder="IR…" value={co.sheba} onValueChange={(v) => setCo({ ...co, sheba: v })} /></label>
+            <label className="field"><span>نام صاحب حساب</span><Input size="lg" value={co.holderName} onValueChange={(v) => setCo({ ...co, holderName: v })} /></label>
+            <Button variant="filled" disabled={cash.busy} onClick={requestCashout}>درخواست برداشت</Button>
           </>}
           <FreshError error={cash.error} />
         </section>}

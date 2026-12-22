@@ -3,7 +3,7 @@ import { Button, RadioGroup, Checkbox, Input } from "glisse";
 import { Link, useNavigate, useSearchParams } from "react-router";
 import { api, ApiError } from "../api";
 import { CONTACT, OS_CHOICES, ONSITE_TOPICS, REMOTE_TOPICS, REQUEST_TOOL, REQUEST_TYPE, SLOTS, VISIT } from "../fa";
-import { ErrorNote, useAction, PSelect } from "../components/ui";
+import { ErrorNote, useAction, PSelect, BackLink } from "../components/ui";
 import type { Profile } from "./CustomerInfo";
 
 interface Presence { freeNow: number; urgentFeeCredits: number; urgentMinutes: number }
@@ -63,7 +63,7 @@ export function CustomerNewRequest() {
   const short = urgent && act.error instanceof ApiError && act.error.code === "NOT_ENOUGH_CREDITS";
   return (
     <main className="form">
-      <p className="small"><Link to="/customer">→ بازگشت</Link></p>
+      <BackLink to="/customer" />
       <h1>درخواست جدید</h1>
       <form className="card" onSubmit={send}>
         <fieldset className="chips">

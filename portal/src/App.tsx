@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { Button, Sidebar, SidebarContent, SidebarGroup, SidebarGroupContent, SidebarGroupLabel, SidebarHeader, SidebarMenu, SidebarMenuButton, SidebarMenuItem, SidebarProvider } from "glisse";
+import { Button, Glass, Sidebar, SidebarContent, SidebarGroup, SidebarGroupContent, SidebarGroupLabel, SidebarHeader, SidebarMenu, SidebarMenuButton, SidebarMenuItem, SidebarProvider } from "glisse";
 import { Link, matchPath, Navigate, NavLink, Route, Routes, useLocation, useNavigate } from "react-router";
 import { homeFor, usePermissions, useSession } from "./session";
 import { landingFor } from "./roleHome";
 import { api, faDigits } from "./api";
 import { HumanCheckStatus } from "./humanCheck";
-import { OnlinePill, ThemeToggle } from "./components/ui";
+import { BackLink, OnlinePill, ThemeToggle } from "./components/ui";
 import { SignIn } from "./pages/SignIn";
 import { SignUp } from "./pages/SignUp";
 import { Forgot, Reset } from "./pages/Password";
@@ -168,6 +168,7 @@ export function TopBar() {
   return (
     <>
     <header className="topbar">
+      <Glass className="topbar-glass" aria-hidden="true" />
       <Link to={home} className="brand">
         <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
           <rect x="3" y="4" width="18" height="12" rx="2" /><path d="M8 20h8M12 16v4" /><path d="M7 10h2l1.5-2.5L13 12l1.5-2H17" />
@@ -302,7 +303,7 @@ export function App() {
         <Route path="/customer/requests/:code" element={<Require role="customer"><CustomerRequest /></Require>} />
         <Route path="/customer/credits" element={<Require role="customer"><CustomerCredits /></Require>} />
         <Route path="/customer/info" element={<Require role="customer"><CustomerInfo /></Require>} />
-        <Route path="*" element={<main><h1>صفحه پیدا نشد</h1><Link to="/">بازگشت</Link></main>} />
+        <Route path="*" element={<main><h1>صفحه پیدا نشد</h1><BackLink to="/" /></main>} />
       </Routes>
       </div>
       <footer className="pv-foot">© ۱۴۰۵ پشتیبان پی‌سی</footer>

@@ -73,7 +73,7 @@ export function AdminHome() {
       })}</div>
       <div className="ov-grid">
         {items.length > 0 && <section className="card ov-block">
-          <div className="ov-head"><h2>منتظر تو</h2>{can("requests.view_all") && <Link to="/admin/requests?status=new">همه ←</Link>}</div>
+          <div className="ov-head"><h2>منتظر تو</h2>{can("requests.view_all") && <Link to="/admin/requests?status=new" className="arrow-link">همه<Icon name="next" /></Link>}</div>
           <table className="cards-on-phone pv-table">
             <thead><tr><th>نوع</th><th>نام</th><th>زمان</th><th>وضعیت</th><th></th></tr></thead>
             <tbody>{items.map((i) => <tr key={i.key}>
@@ -86,7 +86,7 @@ export function AdminHome() {
           </table>
         </section>}
         {audit.length > 0 && <section className="card ov-block">
-          <div className="ov-head"><h2>آخرین فعالیت‌ها</h2><Link to="/admin/audit">همه ←</Link></div>
+          <div className="ov-head"><h2>آخرین فعالیت‌ها</h2><Link to="/admin/audit" className="arrow-link">همه<Icon name="next" /></Link></div>
           <ul className="plain ov-feed">{audit.map((a) => <li key={a.id}>
             <span>{AUDIT_LABEL[a.action] ?? a.action}{a.actorName ? <span className="muted"> · {a.actorName}</span> : null}</span>
             <span className="muted small nw">{faRelative(a.createdAt)}</span>

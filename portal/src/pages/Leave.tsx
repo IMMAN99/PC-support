@@ -71,7 +71,7 @@ export function Leave() {
               {faDate(l.startsAt)} · {faDigits(l.hours)} ساعت
               {l.reason && <span className="muted small user-text"> · {l.reason}</span>}
               {l.decisionReason && <p className="small">دلیل: {l.decisionReason}</p>}
-              {cancellable(l) && <> <Button destructive disabled={act.busy} onClick={() => void cancel(l.id)}>لغو</Button></>}
+              {cancellable(l) && <> <Button disabled={act.busy} onClick={() => void cancel(l.id)}>لغو</Button></>}
               {l.endedAt && <p className="small">پایان زودتر تأیید شد · تا {faTime(l.endedAt)}</p>}
               {l.endRequestedAt && !l.endDecision && leaveEndMs(l) > Date.now() && <p className="small">درخواست پایان مرخصی: در انتظار تأیید</p>}
               {l.endDecision === "rejected" && <p className="small">درخواست پایان رد شد{l.endDecisionReason && <> · دلیل: {l.endDecisionReason}</>}</p>}

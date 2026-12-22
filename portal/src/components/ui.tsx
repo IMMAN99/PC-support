@@ -3,6 +3,8 @@ import { CR_STATUS, CUSTOMER_STATUS, errorText, LEAVE_STATUS, REQUEST_STATUS, ST
 import { ApiError, exampleDate, faDigits, isoToJalali, jalaliDateTimeToIso, jalaliToIso, latinDigits } from "../api";
 import { Button, Dialog, Input, SegmentedControl, Select } from "glisse";
 import type { SegmentedControlProps, SelectProps } from "glisse";
+import { Link } from "react-router";
+import { markOrder, rowKeys } from "../../../assets/glisse-rtl";
 import { applyTheme, readPref, storePref, THEMES, type ThemePref } from "../theme";
 
 export function ErrorNote({ error, texts }: { error: unknown; texts?: Record<string, string> }) {
@@ -23,6 +25,8 @@ const ICONS = {
   shield: <path d="M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6z" />,
   alert: <><path d="M12 4l9 16H3z" /><path d="M12 10v4M12 17v.5" /></>,
   phone: <><rect x="7" y="2.5" width="10" height="19" rx="2.5" /><path d="M11 18.5h2" /></>,
+  next: <path d="M14.5 5.5L8 12l6.5 6.5" />,
+  back: <path d="M9.5 5.5L16 12l-6.5 6.5" />,
   more: <><circle cx="5" cy="12" r="1.2" /><circle cx="12" cy="12" r="1.2" /><circle cx="19" cy="12" r="1.2" /></>,
 } satisfies Record<string, ReactNode>;
 export type IconName = keyof typeof ICONS;
@@ -236,8 +240,14 @@ export function PSelect({ children, ...rest }: Omit<SelectProps, "items"> & { ch
   return <Select items={items} {...rest} />;
 }
 
-/** Glisse SegmentedControl for right-to-left pages. Glisse 1.0.2 always counts the highlight from the left, so in RTL it lands on the wrong
- *  option; here the control itself runs left-to-right with its items reversed, which looks right-to-left and highlights the chosen one. */
+/** Glisse SegmentedControl for right-to-left pages: it runs left-to-right with its items reversed (why: assets/glisse-rtl.ts). */
 export function Segmented({ items, ...rest }: SegmentedControlProps) {
-  return <SegmentedControl size="lg" {...rest} dir="ltr" items={[...items].reverse().map((i) => ({ ...i, label: <bdi dir="rtl">{i.label}</bdi> }))} />;
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => markOrder(ref.current, true));
+  return <SegmentedControl ref={ref} size="lg" {...rest} dir="ltr" onKeyDownCapture={rowKeys(true)} items={[...items].reverse().map((i) => ({ ...i, label: <bdi dir="rtl">{i.label}</bdi> }))} />;
+}
+
+/** The way back to a list: the arrow points to where the reader came from (right in Persian). */
+export function BackLink({ to, children = "بازگشت" }: { to: string; children?: ReactNode }) {
+  return <p className="small"><Link to={to} className="arrow-link"><Icon name="back" />{children}</Link></p>;
 }

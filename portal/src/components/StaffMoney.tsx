@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
+import { Button, Input } from "glisse";
 import { api, latinDigits } from "../api";
 import { feeState, type QuoteView } from "./JobMoney";
-import { Card, ErrorNote, useAction } from "./ui";
+import { Card, ErrorNote, useAction, PSelect } from "./ui";
 
 export interface StaffMoneyView { freeCheck: { startedAt: string; minutes: number; byPlan?: boolean } | null; quotes: QuoteView[] }
 interface PriceItem { id: string; name: string; kind: string; credits: number }
@@ -43,37 +44,37 @@ export function StaffMoney({ requestId, type, status, money, editable, reload }:
       {urgent && <p>هزینهٔ فوری: {n(urgent.credits)} اعتبار · {feeState(urgent)}</p>}
       {fee && <p>هزینهٔ آمدن کارشناس: {n(fee.credits)} اعتبار · {STATUS[fee.status] ?? fee.status}</p>}
       {editable && fee?.status === "accepted" && <div className="row-actions">
-        <button type="button" className="btn-primary" disabled={act.busy} onClick={() => void post("visit/happened")}>کارشناس رسید</button>
-        <button type="button" className="btn-ghost" disabled={act.busy} onClick={() => setNoShow(true)}>مشتری نبود</button>
+        <Button variant="filled" disabled={act.busy} onClick={() => void post("visit/happened")}>کارشناس رسید</Button>
+        <Button disabled={act.busy} onClick={() => setNoShow(true)}>مشتری نبود</Button>
       </div>}
       {noShow && <div className="action-panel">
         <label className="field"><span>چه شد؟</span><textarea maxLength={500} value={why} onChange={(e) => setWhy(e.target.value)} /></label>
-        <button type="button" className="btn-danger" disabled={act.busy || why.trim().length < 3} onClick={() => void post("visit/no-show", { reason: why.trim() })}>ثبت نبودن مشتری</button>
+        <Button variant="filled" destructive disabled={act.busy || why.trim().length < 3} onClick={() => void post("visit/no-show", { reason: why.trim() })}>ثبت نبودن مشتری</Button>
       </div>}
       {type === "remote" && money.freeCheck && <p className="small">بررسی رایگان{money.freeCheck.byPlan ? " (طرح)" : ""}: {n(money.freeCheck.minutes)} دقیقه · {n(minutesLeft)} دقیقه مانده</p>}
       {type === "remote" && !money.freeCheck && editable && open && !job && <div className="row">
-        <label className="field"><span>شناسهٔ دستگاه در برنامهٔ اتصال</span><input dir="ltr" maxLength={60} value={deviceId} onChange={(e) => setDeviceId(e.target.value)} /></label>
-        <button type="button" className="btn-ghost" disabled={act.busy || deviceId.trim().length < 4} onClick={() => void post("free-check", { deviceId })}>شروع بررسی رایگان</button>
+        <label className="field"><span>شناسهٔ دستگاه در برنامهٔ اتصال</span><Input size="lg" dir="ltr" maxLength={60} value={deviceId} onValueChange={setDeviceId} /></label>
+        <Button disabled={act.busy || deviceId.trim().length < 4} onClick={() => void post("free-check", { deviceId })}>شروع بررسی رایگان</Button>
       </div>}
       {job && <p>{job.priceItemName ?? job.reason} · {n(job.credits)} اعتبار{job.offPercent > 0 ? ` (${n(job.offPercent)}٪ تخفیف)` : ""}{job.payMethod === "direct" ? " · پرداخت مستقیم" : ""} · {STATUS[job.status] ?? job.status}</p>}
       {canQuote && <div className="action-panel">
         <label className="field"><span>کار</span>
-          <select value={pick} onChange={(e) => setPick(e.target.value)}>
+          <PSelect size="lg" value={pick} onValueChange={setPick}>
             <option value="">انتخاب کن</option>
             {prices.filter((p) => p.kind === type).map((p) => <option key={p.id} value={p.id}>{p.name} · {n(p.credits)} اعتبار</option>)}
             <option value="custom">مبلغ دلخواه</option>
-          </select></label>
+          </PSelect></label>
         {pick === "custom" && <>
-          <label className="field"><span>تعداد اعتبار</span><input inputMode="numeric" value={credits} onChange={(e) => setCredits(e.target.value)} /></label>
-          <label className="field"><span>دلیل قیمت</span><input maxLength={300} value={reason} onChange={(e) => setReason(e.target.value)} /></label>
+          <label className="field"><span>تعداد اعتبار</span><Input size="lg" inputMode="numeric" value={credits} onValueChange={setCredits} /></label>
+          <label className="field"><span>دلیل قیمت</span><Input size="lg" maxLength={300} value={reason} onValueChange={setReason} /></label>
         </>}
-        <button type="button" className="btn-primary" disabled={act.busy || !quoteReady} onClick={sendQuote}>فرستادن قیمت</button>
+        <Button variant="filled" disabled={act.busy || !quoteReady} onClick={sendQuote}>فرستادن قیمت</Button>
       </div>}
       {editable && job?.status === "accepted" && <div className="action-panel">
-        <label className="field"><span>یادداشت کار (داخلی)</span><input maxLength={1000} value={note} onChange={(e) => setNote(e.target.value)} /></label>
+        <label className="field"><span>یادداشت کار (داخلی)</span><Input size="lg" maxLength={1000} value={note} onValueChange={setNote} /></label>
         <div className="row-actions">
-          <button type="button" className="btn-primary" disabled={act.busy || !note.trim()} onClick={() => void post("quote/done", { note: note.trim() })}>انجام شد</button>
-          <button type="button" className="btn-ghost" disabled={act.busy} onClick={() => void post("quote/not-fixed", { note: note.trim() })}>حل نشد</button>
+          <Button variant="filled" disabled={act.busy || !note.trim()} onClick={() => void post("quote/done", { note: note.trim() })}>انجام شد</Button>
+          <Button disabled={act.busy} onClick={() => void post("quote/not-fixed", { note: note.trim() })}>حل نشد</Button>
         </div>
       </div>}
     </Card>

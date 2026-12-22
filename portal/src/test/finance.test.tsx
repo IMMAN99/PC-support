@@ -60,7 +60,7 @@ describe("finance and billing pages", () => {
   it("the approve button is absent on items the viewer prepared", async () => {
     serve(FINANCE, { "/api/admin/adjustments": () => [200, ADJ] });
     show("/admin/adjustments");
-    await screen.findByText(/جبران/);   // the Glisse side menu is a list too, so wait for the page's own rows
+    await screen.findAllByText(/جبران/);   // the Glisse side menu is a list too, so wait for the page's own rows
     const rows = screen.getAllByRole("listitem");
     const mine = rows.find((r) => r.textContent!.includes("جبران"))!, other = rows.find((r) => r.textContent!.includes("کار انجام نشد"))!;
     expect(within(mine).queryByRole("button", { name: "تأیید" })).toBeNull();

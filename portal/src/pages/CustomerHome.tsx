@@ -69,7 +69,7 @@ export function CustomerHome() {
             <h2 className="req-title"><Link to={`/customer/requests/${r.code}`}><Highlight text={r.category} words={words} /></Link></h2>
             <p className="muted small"><Highlight text={REQUEST_TYPE[r.type] ?? ""} words={words} /> · <span className="mono"><Highlight text={r.code} words={words} /></span></p>
             <p className="req-next">{CUSTOMER_NEXT[r.status]}</p>
-            <Link to={`/customer/requests/${r.code}`} className="btn btn-ghost pv-open">باز کردن ←</Link>
+            <Link to={`/customer/requests/${r.code}`} className="btn btn-ghost pv-open">باز کردن<Icon name="next" /></Link>
           </li>))}
         </ul>
       )}

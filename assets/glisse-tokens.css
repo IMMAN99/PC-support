@@ -1,5 +1,5 @@
 /* Glisse (Liquid Glass) tokens for Poshtiban PC — shared by the portal and the public site (site/).
-   Only documented --lg-* properties are set here; Glisse's own CSS is never overridden.
+   Glisse's own CSS is never overridden. Documented --lg-* properties come first; the few undocumented ones are listed at the end with their reason.
    Brand: navy glass surfaces, orange accent. White text on --lg-fill must stay >= 4.5:1, so the filled-button
    colour is the portal's accent orange-brown #C2410C (white on it: 5.2:1) instead of the brighter #FF6B2C. */
 :root {
@@ -21,3 +21,13 @@
   --lg-glass: rgb(15 27 61 / 0.55);
   --lg-sidebar-selection: rgb(255 138 85 / 0.2);
 }
+
+/* Accepted exceptions: undocumented in Glisse 1.0.2, and no documented property does the same. Recheck them on every Glisse upgrade.
+   --lg-field-outline  a field's hairline: 1.08:1 by default, WCAG 1.4.11 needs 3:1. It is drawn half a pixel wide, so the colour is strong.
+   --lg-segment-*      the selected label on a dark page: 3.6:1 by default, 4.5:1 is needed.
+   --lg-tab-width      the fixed 84px item width cuts Persian labels (set by each app's Segmented wrapper).
+   --lg-field-glass    the site's bottom bar, which has page text passing under it (site.css). */
+:root { --lg-field-outline: #0B1424; }
+:root[data-theme="dark"] { --lg-field-outline: #DCE6F8; --lg-segment-thumb: #3F5C9E; --lg-segment-track: rgb(6 14 32 / .5); }
+.lg-tab-labels { reading-flow: source-order; }
+.lg-tab-labels > .lg-tab { reading-order: var(--row-order, 0); }

@@ -129,7 +129,7 @@ export function CustomerInfo() {
             <td data-label=""><div className="row">
               <Button disabled={deviceAct.busy}
  onClick={() => { setEditing(x.id); setDev({ label: x.label, os: x.os ?? "", tool: x.tool, remoteId: x.remoteId ?? "" }); }}>ویرایش</Button>
-              <Button destructive disabled={deviceAct.busy} onClick={() => void removeDevice(x)}>حذف</Button>
+              <Button disabled={deviceAct.busy} onClick={() => void removeDevice(x)}>حذف</Button>
             </div></td>
           </tr>)}</tbody>
         </table></div>}

@@ -182,7 +182,7 @@ function DocumentsStep({ data, reload }: { data: Overview; reload: () => Promise
         <thead><tr><th>نوع</th><th>فایل</th><th>حجم</th><th></th></tr></thead>
         <tbody>{data.documents.map((d) => <tr key={d.id}>
           <td data-label="نوع">{DOCS[d.type]}</td><td data-label="فایل" className="mono">{d.originalName}</td><td data-label="حجم">{faDigits(Math.ceil(d.size / 1024))} KB</td>
-          <td data-label="">{canEdit(data, `doc:${d.type}`) && <Button destructive disabled={act.busy} onClick={() => void remove(d.id)}>حذف</Button>}</td>
+          <td data-label="">{canEdit(data, `doc:${d.type}`) && <Button disabled={act.busy} onClick={() => void remove(d.id)}>حذف</Button>}</td>
         </tr>)}</tbody></table></div>}
       {editableTypes.length > 0 && <form onSubmit={onUpload} className="grid2 mt-12">
         <label className="field"><span>نوع مدرک</span>

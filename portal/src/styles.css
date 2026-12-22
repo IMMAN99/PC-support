@@ -2,10 +2,10 @@
    light page, navy frame, orange actions, green only for "available/online" and "done".
    Calm: no looping animation; short fades only, none with reduced motion. */
 :root {
-  --bg: #F5F8FC; --card: #FFFFFF; --ink: #13213C; --muted: #3A4A66; --soft: #4A5873; --line: #DCE4EF;
+  --bg: #F5F8FC; --card: #FFFFFF; --ink: #13213C; --muted: #3A4A66; --soft: #3E4B65; --line: #DCE4EF;
   --frame: #13213C; --frame2: #1C2D50; --frame-line: #2E4370; --frame-ink: #D5DEEE;
   --peach: #FFE7DA; --peach-ink: #9A3412; --blue2: #EEF3FA; --green: #E3F4EA; --green-ink: #146C43;
-  --accent: #C2410C; --orange: #FF6B2C; --orange-ink: #1A0A02; --bad: #B91C1C; --bad-bg: #FDECEC;
+  --accent: #9A3412; --orange: #FF6B2C; --orange-ink: #1A0A02; --bad: #B91C1C; --bad-bg: #FDECEC;
   --field: #7A879E; --shadow: rgba(19,33,60,.35);
   --blue-bg: #E2ECFB; --blue-ink: #1D4ED8; --amber-bg: #FEF3C7; --amber-ink: #92400E;
   --glow-a: rgba(255,107,44,.12); --glow-b: rgba(37,99,235,.16); --hero-top: #FFFFFF; --hero-bot: #F5F8FC; --glass-hdr: rgba(255,255,255,.72);   /* glows and hero wash: same values as assets/site.css */
@@ -40,7 +40,7 @@ a { color: var(--accent); }
    (Persian digits typed as Persian characters are unaffected). */
 .mono, [dir=ltr], [lang=en], input, textarea, .user-text { font-feature-settings: normal; }
 :focus-visible { outline: 3px solid var(--ring); outline-offset: 2px; }   /* ≥ 3:1 on glass and cards in both themes (orange measured 1.6:1 over the dark theme's orange glow) */
-.topbar-menu :focus-visible, .pv-active :focus-visible, .strip :focus-visible { outline-color: var(--orange); }   /* the navy surfaces keep the orange ring */
+.topbar-menu :focus-visible, .pv-active :focus-visible { outline-color: var(--orange); }   /* the navy surfaces keep the orange ring */
 
 /* ---------- top bar ---------- */
 .topbar { position: sticky; top: 0; z-index: 20; display: flex; align-items: center; gap: 16px; padding: 8px 16px; min-height: 60px;
@@ -100,7 +100,7 @@ h3 { font-size: 16px; font-weight: 800; margin: 0 0 6px; }
 .small { font-size: 13px; }
 
 .card { background: var(--card); border: 1px solid var(--line); border-radius: var(--r-card); padding: 20px 24px; margin: 14px 0; box-shadow: var(--sh-card); }
-.card h2 .ic, .section-title .ic { width: 22px; height: 22px; flex: none; color: var(--accent); }
+.card h2 .ic { width: 22px; height: 22px; flex: none; color: var(--accent); }
 .card h2 { display: flex; align-items: center; gap: 8px; }
 .grid3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 120px), 1fr)); gap: 0 14px; }
 .grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); gap: 14px; }
@@ -130,21 +130,16 @@ button:where(:not([class*="lg-"])), .btn { font: inherit; font-weight: 800; font
   cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
 .btn-primary, .btn-ghost { transition: transform .15s, background .15s, box-shadow .15s; }
 .btn-primary:active:not(:disabled), .btn-ghost:active:not(:disabled) { transform: scale(0.97); transition-duration: 100ms; }
-.btn-primary { background: var(--orange); color: var(--orange-ink); }
-.btn-primary:hover { box-shadow: 0 10px 24px -12px rgba(255,107,44,.85); }
+.btn-primary { background: var(--lg-fill); color: #fff; }   /* links that look like the main button: same colour as Glisse's filled Button */
+.btn-primary:hover { box-shadow: 0 10px 24px -12px rgba(194,65,12,.7); }
 .btn-ghost, button:not([class]) { background: transparent; color: var(--ink); box-shadow: inset 0 0 0 1px var(--field); }   /* a button with no class is a ghost (never the browser grey) */
 .btn-ghost:hover, button:not([class]):hover { background: var(--blue2); }
-/* DES-29: .btn-danger is the solid red CONFIRM step; the trigger that opens a confirmation is the quiet red text link .btn-danger-link */
-.btn-danger { background: var(--solid-bad); color: #fff; }
-.btn-danger:hover { filter: brightness(1.1); }
-.btn-danger-link { background: transparent; color: var(--bad); text-decoration: underline; text-underline-offset: 4px; padding: 0 12px; }
-.btn-danger-link:hover { background: var(--bad-bg); }
 button:where(:not([class*="lg-"])):disabled { opacity: .55; cursor: not-allowed; }
 /* DES-32 carry-over: every kind of disabled control gets a readable grey style (text >= 4.5:1), not a 55 % fade */
-button.btn-ghost:disabled, button:not([class]):disabled, button.btn-danger-link:disabled { opacity: 1; background: transparent; color: var(--soft); }
+button.btn-ghost:disabled, button:not([class]):disabled { opacity: 1; background: transparent; color: var(--soft); }
 button.btn-ghost:disabled, button:not([class]):disabled { box-shadow: inset 0 0 0 1px var(--line); }
 /* DES-13: a disabled main button is a grey surface with readable text (>= 4.5:1), not faded orange; the reason sits beside it (.why) */
-button.btn-primary:disabled, button.btn-danger:disabled { opacity: 1; background: var(--blue2); color: var(--soft); box-shadow: inset 0 0 0 1px var(--line); }
+button.btn-primary:disabled { opacity: 1; background: var(--blue2); color: var(--soft); box-shadow: inset 0 0 0 1px var(--line); }
 .why { margin: 6px 0 0; font-size: 13px; color: var(--soft); }
 .block { width: 100%; }
 
@@ -179,10 +174,6 @@ button.btn-primary:disabled, button.btn-danger:disabled { opacity: 1; background
 .sw-row { display: inline-flex; align-items: center; gap: 10px; font-weight: 800; }   /* label + Glisse Switch */
 .switch-card[data-on="true"] { border-color: var(--green-ink); }
 .switch-card p { margin: 0; }
-.strip { margin: 12px 0; padding: 12px 16px; border-radius: 16px; background: var(--frame); color: #fff; font-size: 14px; border: 1px solid var(--frame-line); }
-.strip a { color: #FFB38A; font-weight: 800; }
-.strip h2 { font-size: 15px; margin: 6px 0 0; color: #fff; }
-.strip ul { margin: 6px 0 0; padding-inline-start: 18px; }
 .seg { display: flex; width: fit-content; margin: 4px 0 12px; }   /* placement only: the control is Glisse's SegmentedControl */
 
 /* ---------- request page ---------- */
@@ -196,6 +187,7 @@ button.btn-primary:disabled, button.btn-danger:disabled { opacity: 1; background
   .actions > .actions-main { display: flex; flex: 1 1 auto; gap: 8px; }
   .actions-main > button { flex: 1 1 auto; }
   .actions:empty { display: none; }
+  main.has-actions:has(:is(textarea, input):focus) .actions { position: static; }   /* while someone types, the bar never covers the box */
   .more-btn { display: inline-flex; flex: none; }
   .actions-more { display: none; position: absolute; inset-inline: 0; bottom: 100%; flex-direction: column; gap: 8px; padding: 14px 12px;
     background: var(--card); border-top: 1px solid var(--line); box-shadow: 0 -12px 30px -18px var(--shadow); }
@@ -227,11 +219,6 @@ td a { display: inline-flex; align-items: center; min-height: 44px; }   /* row l
 }
 
 /* ---------- dialog, empty state ---------- */
-.dialog-back { position: fixed; inset: 0; z-index: 40; display: grid; place-items: center; padding: 16px; background: rgba(5,10,20,.6); }
-.dialog { width: min(100%, 420px); background: var(--card); color: var(--ink); border: 1px solid var(--line); border-radius: var(--r-card); padding: 22px 24px; box-shadow: 0 30px 60px -24px var(--shadow); }
-.dialog h2 { margin: 0 0 8px; }
-.dialog p { margin: 0 0 18px; }
-.dialog .row { justify-content: flex-start; }
 .empty { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 8px; padding: 36px 16px; margin: 14px 0; border: 1px dashed var(--field); border-radius: var(--r-card); color: var(--soft); }
 .empty .ic { width: 48px; height: 48px; padding: 12px; border-radius: 16px; background: var(--blue2); color: var(--accent); }
 .empty strong { color: var(--ink); font-size: 16px; }
@@ -250,7 +237,7 @@ td a { display: inline-flex; align-items: center; min-height: 44px; }   /* row l
 .tsteps li { display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--soft); }
 .tsteps li b { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; border: 1.5px solid var(--field); font-size: 13px; }
 .tsteps li[aria-current="step"] { color: var(--ink); font-weight: 700; }
-.tsteps li[aria-current="step"] b { background: var(--orange); border-color: var(--orange); color: var(--orange-ink); }
+.tsteps li[aria-current="step"] b { background: var(--lg-fill); border-color: var(--lg-fill); color: #fff; }
 .tsteps li.done b { background: var(--green); border-color: var(--green-ink); color: var(--green-ink); }
 .qrbox { display: flex; flex-direction: column; align-items: center; gap: 10px; }
 .keyrow { display: flex; align-items: center; justify-content: center; gap: 8px; flex-wrap: wrap; margin: 4px 0 18px; }
@@ -272,8 +259,8 @@ td a { display: inline-flex; align-items: center; min-height: 44px; }   /* row l
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 /* opacity only and no fill: a transform animation would make the card the containing block of the fixed action bar */
 @keyframes p-fade { from { opacity: 0; } to { opacity: 1; } }
-.card, .note, .strip { animation: p-fade 150ms cubic-bezier(0.23, 1, 0.32, 1); }
-.card .card, .card .note, .card .strip { animation: none; }   /* only the outermost block fades */
+.card, .note { animation: p-fade 150ms cubic-bezier(0.23, 1, 0.32, 1); }
+.card .card, .card .note { animation: none; }   /* only the outermost block fades */
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
 
 @media (max-width: 560px) {
@@ -325,9 +312,6 @@ input[type=search]::-webkit-search-cancel-button { -webkit-appearance: none; app
 .note a { white-space: nowrap; }
 
 /* ---------- technician queue rows (DES-11) and skeleton (DES-17) ---------- */
-.q-item { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 16px; align-items: center; padding: 14px 20px; margin: 10px 0; }
-.q-item > * { margin: 0; }
-.q-item h3 { grid-column: 1; }
 .q-age { grid-column: 2; grid-row: 1; justify-content: flex-end; }
 .q-desc { grid-column: 1; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
 .q-note, .q-meta { grid-column: 1; }
@@ -336,12 +320,11 @@ input[type=search]::-webkit-search-cancel-button { -webkit-appearance: none; app
 .q-age .badge.warn::before { background: currentColor; box-shadow: none; }
 .q-age .badge.bad::before { background: currentColor; box-shadow: none; border-radius: 2px; transform: rotate(45deg); }
 @media (max-width: 699px) {
-  .q-item { grid-template-columns: minmax(0, 1fr); }
   .q-age, .q-claim { grid-column: 1; grid-row: auto; justify-content: flex-start; }
   .q-age { order: -1; }
   .q-claim { width: 100%; margin-top: 6px; }
 }
-.skel span { display: block; height: 14px; margin: 10px 0; border-radius: 8px; background: var(--blue2); }
+.skel span { display: block; height: 14px; margin: 10px 0; border-radius: 8px; background: color-mix(in srgb, var(--field) 34%, transparent); }
 .skel span:first-child { width: 40%; height: 18px; }
 .skel span:last-child { width: 25%; }
 
@@ -391,7 +374,7 @@ details.step > summary:focus-visible { outline: 2px solid var(--accent); outline
 .stepper li { padding: 8px 6px; border-radius: 12px; border: 1px solid var(--line); background: var(--card); color: var(--soft); font-size: 13px; font-weight: 700; text-align: center; }
 .stepper li.done { background: var(--green); border-color: var(--green-ink); color: var(--green-ink); }
 .stepper li.done::before { content: "✓ "; }   /* a mark, not only the colour */
-.stepper li[aria-current="step"] { background: var(--orange); border-color: var(--orange); color: var(--orange-ink); }
+.stepper li[aria-current="step"] { background: var(--lg-fill); border-color: var(--lg-fill); color: #fff; }
 .long-text { max-width: 70ch; white-space: pre-wrap; margin: 0 0 6px; }
 .long-text.clamped { display: -webkit-box; -webkit-line-clamp: 6; -webkit-box-orient: vertical; overflow: hidden; }
 .more-text { margin-bottom: 8px; }
@@ -402,7 +385,7 @@ details.step > summary:focus-visible { outline: 2px solid var(--accent); outline
 
 /* ---------- entry pages (DES-24, DES-25, DES-26) ---------- */
 main.entry { max-width: 1080px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; padding-top: 28px; }
-.entry-side { padding: 22px 24px; border-radius: var(--r-card); background: color-mix(in srgb, var(--bg) 60%, transparent); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); color: var(--ink); border: 1px solid var(--line); }   /* V3 phase 3: glass like the site's panels, not a navy box */
+.entry-side { padding: 22px 24px; border-radius: var(--r-card); background: var(--sheet); color: var(--ink); border: 1px solid var(--line); }   /* V3 phase 3: glass like the site's panels, not a navy box */
 .entry-side h1 { margin: 0 0 6px; font-size: 22px; color: var(--ink); }
 .entry-side .lead { color: var(--muted); margin: 0; }
 .entry-points, .entry-back { display: none; }
@@ -436,7 +419,7 @@ main.read { max-width: 760px; }   /* long policy text: a readable line length */
 /* V3 phase 3 shell: glass header, side menu, bottom bar. The header keeps the .topbar class; colors follow the theme. */
 .pv-shell { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 1fr auto; min-height: 100vh; min-height: 100dvh; }
 .pv-main { min-width: 0; }
-.topbar { background: var(--glass-hdr); color: var(--ink); -webkit-backdrop-filter: blur(14px) saturate(1.2); backdrop-filter: blur(14px) saturate(1.2);
+.topbar { background: none; color: var(--ink);   /* the material is the Glisse Glass layer .topbar-glass; the controls sit beside it, never inside it */
   border-bottom: 1px solid var(--line); box-shadow: none; }
 .brand, .brand .muted { color: var(--ink); }
 .brand svg { color: var(--accent); }
@@ -448,7 +431,7 @@ main.read { max-width: 760px; }   /* long policy text: a readable line length */
 
 
 .pill-online { background: var(--card); border-color: var(--line); color: var(--ink); }
-.menu-backdrop { position: absolute; top: 0; inset-inline: 0; bottom: auto; height: 100vh; height: 100dvh; }   /* the header's backdrop-filter makes it the containing block, so fixed would only cover the bar */
+.menu-backdrop { position: absolute; top: 0; inset-inline: 0; bottom: auto; height: 100vh; height: 100dvh; }
 .pv-side { display: none; }
 .menu-who { display: none; }
 @media (max-width: 559px) {
@@ -557,12 +540,12 @@ main.wide > .filters { padding: 8px 10px; background: var(--card); border: 1px s
 /* ---------- Glisse prototype: content surfaces and control layout ----------
    Controls and navigation are Liquid Glass (Glisse); content (cards, tables, notes) sits on a calmer translucent sheet,
    so text keeps its contrast and glass is never stacked on glass. Only layout is set on Glisse elements here. */
-:root { --sheet: rgb(255 255 255 / .74); --sheet-line: rgb(255 255 255 / .9); --glow-a: rgba(255,107,44,.24); --glow-b: rgba(37,99,235,.28); --glass-hdr: rgb(255 255 255 / .5); --hero-top: #EAF1FE; --hero-bot: #DCE7FB; }
+:root { --sheet: rgb(255 255 255 / .8); --sheet-line: rgb(255 255 255 / .9); --glow-a: rgba(255,107,44,.17); --glow-b: rgba(37,99,235,.19); --glass-hdr: rgb(255 255 255 / .5); --hero-top: #EAF1FE; --hero-bot: #DCE7FB; }
 :root[data-theme="dark"] { --sheet: rgb(18 32 62 / .72); --sheet-line: rgb(255 255 255 / .1); --glow-a: rgba(255,107,44,.34); --glow-b: rgba(59,130,246,.46); --hero-top: #142650; --hero-bot: #0C1730; --glass-hdr: rgb(12 23 48 / .5); }
 .card, main.wide > .filters, .switch-card { background: var(--sheet); border-color: var(--sheet-line); }
 .card.tile-hot { background: color-mix(in srgb, var(--peach) 82%, transparent); border-color: var(--orange); }
 .req-card.needs-reply { background: color-mix(in srgb, var(--amber-bg) 88%, transparent); border-color: var(--amber-ink); }
-.entry-side { background: var(--sheet); border-color: var(--sheet-line); -webkit-backdrop-filter: none; backdrop-filter: none; }
+.entry-side { border-color: var(--sheet-line); }
 .card.table-wrap .card.table-wrap { margin: 0; border: 0; box-shadow: none; background: transparent; }   /* SearchResults wraps lists that bring their own card */
 th { background: transparent; }
 table.pv-q { background: var(--sheet); border: 1px solid var(--sheet-line); border-radius: var(--r-card); box-shadow: var(--sh-card); }
@@ -573,10 +556,24 @@ table.pv-q { background: var(--sheet); border: 1px solid var(--sheet-line); bord
 .chip .lg-checkbox { margin: 0; }
 .pv-chips { display: flex; flex-wrap: wrap; gap: 8px; }
 .q-claim.lg-button { justify-content: center; }
-.seg, .entry-tabs { --lg-tab-width: 148px; }
+.seg, .entry-tabs { --lg-tab-width: min(148px, (100vw - 40px) / var(--lg-tabs, 2)); }   /* an accepted exception: glisse-tokens.css */
+.seg-6 { --lg-tab-width: min(104px, (100vw - 40px) / 6); }
+.topbar-glass { position: absolute; inset: 0; border-radius: 0; }
+.topbar > * { position: relative; } .topbar > .topbar-glass { position: absolute; } .topbar > .topbar-menu, .topbar > .menu-backdrop { position: absolute; }
+.arrow-link { display: inline-flex; align-items: center; gap: 4px; min-height: 32px; font-weight: 700; }
+.arrow-link .ic, .btn .ic { width: 18px; height: 18px; color: inherit; }
+.credit-packs > li, .onsite-row { background: color-mix(in srgb, var(--blue2) 60%, var(--sheet)); }
+.onsite-row { background: var(--sheet); }
+.row-actions .field, .onsite-panel .field { max-width: 420px; }
+main.wide > label.field { max-width: 420px; }
+.onsite-panel .lg-button + .lg-button { margin-inline-start: 8px; }
+@media (max-width: 359px) { .topbar { gap: 8px; padding-inline: 10px; } .topbar .right { gap: 4px; } .brand { gap: 6px; font-size: 16px; } }
 @media (max-width: 899px) {
   table.pv-q { background: none; border: 0; box-shadow: none; }
   table.pv-table tr { background: var(--sheet); border-color: var(--sheet-line); }
+  table.pv-table td.mono { direction: rtl; }   /* the label stays on the right; the code itself is still read left to right */
+  table.pv-table td.mono > * { unicode-bidi: isolate; }
+  table.pv-table td.mono.nw { white-space: normal; overflow-wrap: anywhere; }   /* a long email wraps instead of widening the page */
   .card.table-wrap:has(> .card.table-wrap) { background: transparent; border: 0; box-shadow: none; }
 }
 
@@ -594,3 +591,4 @@ table.pv-q { background: var(--sheet); border: 1px solid var(--sheet-line); bord
 /* customer credits: pack cards */
 .credit-packs { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin: 12px 0; }
 .credit-packs li { display: flex; flex-direction: column; gap: 6px; align-items: flex-start; }
+.switch-hold { min-height: 132px; width: min(480px, 100%); }   /* keeps the place of the availability card while the queue loads */

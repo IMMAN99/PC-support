@@ -74,7 +74,7 @@ export function AdminAdmins() {
         <tbody>{rows.map((r) => <tr key={r.id}>
           <td data-label="نام" className="user-text">{r.name}{r.id === me?.id && " (خودت)"}</td><td data-label="ایمیل" className="mono">{r.email}</td>
           <td data-label="TOTP">{r.twoFactorEnabled ? "فعال" : "فعال نشده"}</td><td data-label="وضعیت">{r.banned ? "غیرفعال" : "فعال"}</td><td data-label="ساخت">{faDate(r.createdAt)}</td>
-          <td data-label="">{!r.banned && <Button destructive disabled={act.busy} onClick={async () => {
+          <td data-label="">{!r.banned && <Button disabled={act.busy} onClick={async () => {
  if (await confirm({ title: `دسترسی مدیر «${r.name}» برداشته و حسابش غیرفعال شود؟`, confirmLabel: "برداشتن دسترسی", destructive: true })) void act.run(async () => { await api(`/api/admin/admins/${r.id}`, { method: "DELETE" }); await load(); });
  }}>برداشتن دسترسی</Button>}</td>
         </tr>)}</tbody>
