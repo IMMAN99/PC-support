@@ -34,6 +34,12 @@ describe("what technicians owe", () => {
     assert.equal((await t2.agent.get("/api/technician/debt")).body.balanceToman, 0);
     assert.equal((await t2.agent.get(`/api/admin/debts/${t1.userId}`)).status, 403);
   });
+  it("nobody records a repayment of their own debt", async () => {
+    await prisma.techWalletEntry.create({ data: { technicianId: finance.id, change: -50000, reason: "direct_job_share" } });
+    const r = await post(finance.agent, `/api/admin/debts/${finance.id}/repayment`, { amountToman: 50000, bankRef: "REF-0001" });
+    assert.deepEqual([r.status, r.body.message], [403, "POLICY_DENIED:payout-not-own"]);
+    assert.equal(await prisma.techWalletEntry.count({ where: { technicianId: finance.id, reason: "repayment" } }), 0);
+  });
   it("finance records a repayment with a bank reference", async () => {
     const bad = await post(finance.agent, `/api/admin/debts/${t1.userId}/repayment`, { amountToman: 40000 });
     assert.equal(bad.status, 400);
