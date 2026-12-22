@@ -73,7 +73,7 @@ export function CustomerCredits() {
             <button type="button" className="btn btn-primary" disabled={buy.busy} onClick={() => pay(p)}>پرداخت با زرین‌پال</button>
           </li>)}</ul>
           <label className="field"><span>مقدار دلخواه (۳۰ تا ۳٬۰۰۰ اعتبار)</span>
-            <input inputMode="numeric" value={custom} onChange={(e) => setCustom(e.target.value.replace(/[^\d]/g, ""))} /></label>
+            <input inputMode="numeric" value={custom} onChange={(e) => setCustom(latinDigits(e.target.value).replace(/[^\d]/g, ""))} /></label>
           {customOk && <p>{n(price(customN))} تومان</p>}
           <button type="button" className="btn btn-primary" disabled={buy.busy || !customOk} onClick={() => pay(customN)}>پرداخت با زرین‌پال</button>
           <ErrorNote error={buy.error} />

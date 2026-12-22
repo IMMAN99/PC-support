@@ -45,6 +45,13 @@ describe("customer credits page", () => {
     fireEvent.change(await screen.findByLabelText("مقدار دلخواه (۳۰ تا ۳٬۰۰۰ اعتبار)"), { target: { value: "299" } });
     expect(screen.getByText(/۲٬۰۹۳٬۰۰۰/)).toBeTruthy();
   });
+  it("a custom amount typed with Persian digits counts", async () => {
+    show("/customer/credits");
+    const box = await screen.findByLabelText<HTMLInputElement>("مقدار دلخواه (۳۰ تا ۳٬۰۰۰ اعتبار)");
+    fireEvent.change(box, { target: { value: "۲۹۹" } });
+    expect(box.value).toBe("299");
+    expect(screen.getByText(/۲٬۰۹۳٬۰۰۰/)).toBeTruthy();
+  });
   it("paying posts the credits and goes to the gateway", async () => {
     routes["POST /api/customer/payments"] = () => [201, { paymentId: "p9", redirectUrl: "https://payment.example/StartPay/A1" }];
     show("/customer/credits");
