@@ -8,7 +8,7 @@ import { StaffMoney, type StaffMoneyView } from "./StaffMoney";
 
 interface Detail {
   id: string; code: string; type: string; status: string; category: string; os: string | null; tool: string | null; description: string;
-  customerName: string | null; customerPhone: string | null; contactMethod: string | null; preferredDate: string | null; preferredSlot: string | null;
+  customerName: string | null; hasPhone: boolean; contactMethod: string | null; preferredDate: string | null; preferredSlot: string | null;
   visitChoice: string | null; address: string | null; escalationNote: string | null; appointmentKind: string | null; appointmentAt: string | null;
   appointmentNote: string | null; publicNote: string | null; closingNote: string | null; waitingSince: string | null; isSample: boolean; urgent?: boolean;
   createdAt: string; assignee: { id: string; name: string } | null;
@@ -28,6 +28,8 @@ const PANELS: Record<Panel, { title: string; label: string; confirm: string; req
   appointment_scheduled: { title: "نوبت حضوری", label: "یادداشت (اختیاری)", confirm: "ثبت نوبت حضوری", required: false },
 };
 
+const focusOnShow = (el: HTMLElement | null) => el?.focus();   // the pressed button is gone; keep the keyboard on the number
+
 /** Request detail for the assignee (role "technician") or an admin. The server checks both cases. */
 export function RequestDetail({ role }: { role: "technician" | "admin" }) {
   const { id } = useParams();
@@ -44,6 +46,7 @@ export function RequestDetail({ role }: { role: "technician" | "admin" }) {
   const [appt, setAppt] = useState({ kind: "office", date: "", time: "" });
   const [techs, setTechs] = useState<{ id: string; name: string; isSenior: boolean; busy: boolean }[]>([]);
   const [techId, setTechId] = useState("");
+  const [phone, setPhone] = useState<{ id: string; number: string } | null>(null);
   const load = useCallback(() => api<Detail>(`/api/requests/${id}`).then((x) => { setD(x); setPublicNote(x.publicNote ?? ""); }).catch(setLoadError), [id]);
   useEffect(() => { void load(); }, [load]);
   useEffect(() => { if (role === "admin") api<typeof techs>("/api/admin/technicians").then(setTechs).catch(() => {}); }, [role]);
@@ -65,6 +68,10 @@ export function RequestDetail({ role }: { role: "technician" | "admin" }) {
   });
   const post = (path: string, json: unknown = {}, after?: () => void) => act.run(async () => {
     await api(path, { method: "POST", json }); setNote(""); setPanel(null); after ? after() : await load();
+  });
+  const showPhone = () => act.run(async () => {
+    const r = await api<{ customerPhone: string }>(`/api/requests/${d.id}/phone`, { method: "POST", json: {} });
+    setPhone({ id: d.id, number: r.customerPhone });
   });
   const openPanel = (p: Panel) => { setPanel(p); setNote(""); setByCustomer(false); setMore(false); act.setError(null); };
   const sendPanel = () => {
@@ -94,7 +101,9 @@ export function RequestDetail({ role }: { role: "technician" | "admin" }) {
         <Card title="مشتری" icon="user">
           <p className="user-text">{d.customerName ? faDigits(d.customerName) : "—"}</p>
           {role === "admin" && d.customerUsername && <p className="small">نام کاربری: <span dir="ltr">{d.customerUsername}</span></p>}
-          {d.customerPhone && <p><a href={`tel:${d.customerPhone}`} className="mono">{faDigits(d.customerPhone)}</a></p>}
+          {d.hasPhone && <p>{phone?.id === d.id
+            ? <a href={`tel:${phone.number}`} className="mono" ref={focusOnShow}>{faDigits(phone.number)}</a>
+            : <button type="button" className="btn-ghost" disabled={act.busy} onClick={() => void showPhone()}>نمایش شماره</button>}</p>}
           {d.contactMethod && <p className="small">روش تماس دلخواه: {CONTACT[d.contactMethod]}</p>}
           {d.address && <p className="small">نشانی: {d.address}</p>}
           {!!d.customerDevices?.length && <>

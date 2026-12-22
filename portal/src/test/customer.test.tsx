@@ -246,16 +246,22 @@ describe("technician request detail", () => {
   it("shows customer notes as «مشتری: …» and the customer's devices", async () => {
     me = TECH;
     routes["GET /api/requests/r1"] = () => [200, { id: "r1", code: "PC-AAA111", type: "remote", status: "in_progress", category: "شبکه", os: null, tool: null,
-      description: "", customerName: "سارا", customerPhone: "09120000000", contactMethod: null, preferredDate: null, preferredSlot: null, visitChoice: null,
+      description: "", customerName: "سارا", hasPhone: true, contactMethod: null, preferredDate: null, preferredSlot: null, visitChoice: null,
       address: null, escalationNote: null, appointmentKind: null, appointmentAt: null, appointmentNote: null, publicNote: null, closingNote: null,
       waitingSince: null, isSample: false, createdAt: AT, assignee: null,
       events: [{ id: "e1", fromStatus: "in_progress", toStatus: "in_progress", note: "رمز را عوض کردم", byCustomer: true, createdAt: AT }],
       customerDevices: [{ id: "d1", label: "لپ‌تاپ کار", os: "ویندوز ۱۰ / ۱۱", tool: "anydesk", remoteId: "123 456 789" }] }];
+    routes["POST /api/requests/r1/phone"] = () => [200, { customerPhone: "09120000000" }];
     show("/technician/requests/r1");
     expect(await screen.findByText(/مشتری: رمز را عوض کردم/)).toBeInTheDocument();
     expect(screen.getByText(/لپ‌تاپ کار/)).toBeInTheDocument();
     expect(screen.getByText("123 456 789")).toBeInTheDocument();
-    expect(screen.getByText("۰۹۱۲۰۰۰۰۰۰۰")).toHaveAttribute("href", "tel:09120000000");   // F-19: Persian digits shown, dialable link stays Latin
+    expect(calls.some((c) => c.url.endsWith("/phone"))).toBe(false);   // asked for only by pressing
+    fireEvent.click(screen.getByRole("button", { name: "نمایش شماره" }));
+    const tel = await screen.findByText("۰۹۱۲۰۰۰۰۰۰۰");
+    expect(tel).toHaveFocus();
+    expect(screen.queryByRole("button", { name: "نمایش شماره" })).toBeNull();
+    expect(tel).toHaveAttribute("href", "tel:09120000000");   // F-19: Persian digits shown, dialable link stays Latin
   });
 });
 

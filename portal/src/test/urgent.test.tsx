@@ -167,7 +167,7 @@ describe("urgent requests: staff", () => {
   const ROW = (over: Record<string, unknown>) => ({ id: "r1", code: "PC-1", type: "remote", category: "نرم‌افزار", os: null, tool: null, description: "x", createdAt: new Date().toISOString(),
     isSample: false, escalationNote: null, priority: true, urgent: false, urgentUntil: null, ...over });
   const STAFF = (over: Record<string, unknown>, quotes: object[]) => ({ id: "r1", code: "PC-1", type: "remote", status: "assigned", urgent: true, urgentUntil: null, category: "نرم‌افزار", os: null, tool: null, description: "نصب",
-    customerName: "علی", customerPhone: "0912", contactMethod: "phone", preferredDate: null, preferredSlot: null, visitChoice: null, address: null, escalationNote: null, appointmentKind: null, appointmentAt: null,
+    customerName: "علی", hasPhone: true, contactMethod: "phone", preferredDate: null, preferredSlot: null, visitChoice: null, address: null, escalationNote: null, appointmentKind: null, appointmentAt: null,
     appointmentNote: null, publicNote: null, closingNote: null, waitingSince: null, isSample: false, createdAt: "2026-12-22T07:00:00Z", assignee: { id: "t1", name: "کارشناس" }, events: [], money: { freeCheck: null, quotes }, ...over });
   it("queue: «فوری» with minutes left; after a miss only «فوری»; a plain priority request stays «اولویت»", async () => {
     me = TECH;
