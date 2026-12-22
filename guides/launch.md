@@ -176,7 +176,7 @@ POSHTIBAN_BACKUP_AGE_RECIPIENT=age1... POSHTIBAN_OFFSITE=backup@other-host:/srv/
 - [ ] `systemctl status poshtiban-api` is running and the log shows no "Refusing to start".
 - [ ] A real SMS code reaches your own phone; a request from the website shows in the portal queue.
 - [ ] One small real credit purchase with your own card: the amount on the Zarinpal page is right, you come back to «اعتبار من», the credits arrive and «پرداخت‌ها» shows the reference number. Then refund it as a credit adjustment.
-- [ ] Money settings checked on the settings page: cash-out limit (`limits.cashout_toman`), visit fee, 48-hour windows, welcome discount, company share (15%); the price list on «فهرست قیمت».
+- [ ] Money settings checked: cash-out limit (`limits.cashout_toman`), visit fee, 48-hour windows, welcome discount, company share (15%); the price list on «فهرست قیمت». The portal has no settings page yet: the defaults are in `SETTING_KEYS` (`backend/src/policy/load.ts`), and `sudo -u postgres psql -d poshtiban -c 'SELECT key, value FROM setting'` lists the ones that were changed (no rows = all defaults).
 - [ ] Signed in on the website, `https://portal.your-domain/customer` asks you to sign in once more, then shows your requests.
 - [ ] The admin has TOTP on; no sample data (`npm run seed:demo` refuses to run online anyway).
 - [ ] Backup ran and one restore was tested; the uptime check alerts you.
