@@ -1727,8 +1727,9 @@ class Inj:
         """The mode's own event(s): one failure, seen in each health category it reaches (category, exact, source)."""
         url, f = f"{origin}/{self.file}" if self.file else "", self.file
         if self.point == "block":
-            return [("requestfailed", url, f), ("console_error", "Failed to load resource: net::ERR_EMPTY_RESPONSE", f),
-                    ("missing_asset", f"{url} -> request failed", f)]
+            out = [("requestfailed", url, f), ("console_error", "Failed to load resource: net::ERR_EMPTY_RESPONSE", f),
+                   ("missing_asset", f"{url} -> request failed", f)]
+            return out[:2] if SCRIPTS[self.sid].get("lazy") else out     # loadGuide() removes a script element that failed, so the page lists no missing asset
         if self.point == "syntax":
             return [("pageerror", "Unexpected end of input", f), ("onerror", "Uncaught SyntaxError: Unexpected end of input", f)]
         if self.kind == "boot" or (self.sid, self.point) == ("S-10", "P2"):
@@ -2235,6 +2236,8 @@ HIDDEN_IN_RISE = """(sel) => { const e = document.querySelector(sel); const r = 
 
 def unavailable_set(test, sid):
     u = ACCEPT.get(test, ACCEPT.get(sid, {})).get("unavailable", {})
+    if test in ("S-02-P1", "S-03-P1"):     # this error is thrown once: opening the chat meets it, the question then loads the guide again and is answered
+        u = {p: why for p, why in u.items() if p != "FP-DRAWER"}
     if u == "MOTION_B":     # decision 9 (b): interaction with the 3 hidden blocks
         return {p: "its control is inside a .rise block left at opacity 0 (decision 9 (b))" for p in MOTION_B}
     return u
