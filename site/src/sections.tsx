@@ -181,7 +181,7 @@ export function Plans() {
         <p className="big">{n(thousand(c * TOMAN * (100 - off) / 100))} <small>{t("plans.permonth")}</small></p>
         <ul className="ticks">{[t("plans.credits", { n: c, hours: c / 60 }), t(`plans.${id}.who`), t("plans.perk.free"), t("plans.perk.queue")].map((x) => <li key={x}><Icon name="check" />{x}</li>)}</ul>
       </div>)}</div>
-      <p className="fine">{t("plans.monthly.note")} <a href={TEL} dir="ltr">{t("plans.monthly.phone")}</a></p>
+      <p className="fine">{t("plans.monthly.note")}</p>
     </section>
   );
 }

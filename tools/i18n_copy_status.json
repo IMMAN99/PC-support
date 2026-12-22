@@ -218,7 +218,6 @@
     "plans.buy.note": "approved",
     "plans.monthly.title": "approved",
     "plans.monthly.note": "approved",
-    "plans.monthly.phone": "approved",
     "office.title": "approved",
     "office.tabs.aria": "approved",
     "office.tab.office": "approved",
@@ -895,7 +894,10 @@
     "rform.urgent.without": "draft",
     "rsuccess.next.urgent": "draft",
     "track.urgent.waiting": "draft",
-    "track.urgent.missed": "draft"
+    "track.urgent.missed": "draft",
+    "booking.visit.fee": "approved",
+    "booking.summary.price.visit": "approved",
+    "booking.visit.buy": "approved"
   },
   "fa_changes": {
     "ai.ocr.trying": {
@@ -2778,9 +2780,9 @@
     },
     "plans.buy.note": {
       "from": "خرید آنلاین اعتبار با فعال شدن درگاه پرداخت باز می‌شود. اعتبار خریداری‌شده تا ۱۲ ماه قابل استفاده است. هیچ‌وقت مستقیم به کارشناس پول نده.",
-      "to": "خرید آنلاین اعتبار با فعال شدن درگاه پرداخت باز می‌شود. اعتبار خریداری‌شده تا ۱۲ ماه قابل استفاده است. برای کار از راه دور هیچ‌وقت مستقیم به کارشناس پول نده.",
+      "to": "اعتبار خریداری‌شده تا ۱۲ ماه قابل استفاده است. برای کار از راه دور هیچ‌وقت مستقیم به کارشناس پول نده.",
       "status": "approved",
-      "note": "Money project 2 (2026-12-17): in-person jobs may be paid directly to the technician (Snapp cash-ride rule); the never-pay rule is for remote work. Approved by the owner 2026-12-18."
+      "note": "Revision A-05 (2026-12-22): plans are bought in the panel now, and unused plan credit lasts one more month. Approved by the owner 2026-12-22."
     },
     "rform.urgent": {
       "from": null,
@@ -2823,6 +2825,36 @@
       "to": "کارشناس در زمان قول‌داده‌شده جواب نداد؛ هزینهٔ فوری برمی‌گردد.",
       "status": "draft",
       "note": "Money project 5 (2026-12-22): urgent promise on the success and tracking screens. Draft until the owner approves."
+    },
+    "booking.visit.fee": {
+      "from": null,
+      "to": "هزینهٔ آمدن کارشناس {credits} اعتبار ({toman}) است. با ثبت درخواست، این اعتبار نگه داشته می‌شود و وقتی کارشناس رسید برداشته می‌شود. اگر پیش از آن درخواست لغو شود، برمی‌گردد؛ اگر در زمان ویزیت نباشی، برنمی‌گردد. هزینهٔ خود کار جداست.",
+      "status": "approved",
+      "note": "Revision A-03 (2026-12-22): the home-visit fee and its rules are shown before a booking is sent. Approved by the owner 2026-12-22."
+    },
+    "booking.summary.price.visit": {
+      "from": null,
+      "to": "{credits} اعتبار برای آمدن کارشناس؛ هزینهٔ کار بعد از بررسی دستگاه با تو هماهنگ می‌شود",
+      "status": "approved",
+      "note": "Revision A-03 (2026-12-22): the home-visit fee and its rules are shown before a booking is sent. Approved by the owner 2026-12-22."
+    },
+    "booking.visit.buy": {
+      "from": null,
+      "to": "خرید اعتبار",
+      "status": "approved",
+      "note": "Revision A-03 (2026-12-22): the home-visit fee and its rules are shown before a booking is sent. Approved by the owner 2026-12-22."
+    },
+    "plans.monthly.note": {
+      "from": "اعتبار ماهانهٔ طرح پیش از اعتبار خریداری‌شده مصرف می‌شود و در پایان همان ماه تمام می‌شود. تمدید دستی است. برای ثبت طرح با دفتر تماس بگیر:",
+      "to": "اعتبار ماهانهٔ طرح پیش از اعتبار خریداری‌شده مصرف می‌شود و اعتبار باقی‌ماندهٔ هر ماه فقط یک ماه دیگر می‌ماند. تمدید دستی است.",
+      "status": "approved",
+      "note": "Revision A-05 (2026-12-22): plans are bought in the panel now, and unused plan credit lasts one more month. Approved by the owner 2026-12-22."
+    },
+    "plans.monthly.phone": {
+      "from": "۰۲۱-۸۸۹۷۲۲۱۱",
+      "to": null,
+      "status": "approved",
+      "note": "Revision A-05 (2026-12-22): plans are bought in the panel now, and unused plan credit lasts one more month. Approved by the owner 2026-12-22."
     }
   }
 }

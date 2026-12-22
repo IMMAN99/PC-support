@@ -31,13 +31,18 @@ describe("gateways", () => {
     g.cancel(authority);
     assert.deepEqual(await g.verify({ authority, amountToman: 1 }), { ok: false, code: "CANCELLED" });
   });
-  it("zarinpal request posts merchant_id, amount and callback, returns the StartPay url", async () => {
+  it("zarinpal request posts merchant_id, the amount in Rial and callback, returns the StartPay url", async () => {
     const { f, calls } = stub([{ data: { code: 100, authority: "A0000001" }, errors: [] }]);
     const r = await zarinpalGateway(MERCHANT, f).request({ amountToman: 1_995_000, description: "خرید ۳۰۰ اعتبار", callbackUrl: "https://api/cb", mobile: "09120000000" });
     assert.equal(r.authority, "A0000001");
     assert.equal(r.redirectUrl, "https://payment.zarinpal.com/pg/StartPay/A0000001");
     assert.equal(calls[0].url, "https://payment.zarinpal.com/pg/v4/payment/request.json");
-    assert.deepEqual(calls[0].body, { merchant_id: MERCHANT, amount: 1_995_000, currency: "IRT", callback_url: "https://api/cb", description: "خرید ۳۰۰ اعتبار", metadata: { mobile: "09120000000" } });
+    assert.deepEqual(calls[0].body, { merchant_id: MERCHANT, amount: 19_950_000, callback_url: "https://api/cb", description: "خرید ۳۰۰ اعتبار", metadata: { mobile: "09120000000" } });
+  });
+  it("zarinpal verify sends the same Rial amount as the request", async () => {
+    const { f, calls } = stub([{ data: { code: 100, ref_id: 1 } }]);
+    await zarinpalGateway(MERCHANT, f).verify({ authority: "A1", amountToman: 1_995_000 });
+    assert.deepEqual(calls[0].body, { merchant_id: MERCHANT, amount: 19_950_000, authority: "A1" });
   });
   it("zarinpal verify maps 100 and 101 to ok, anything else to failed", async () => {
     const { f } = stub([{ data: { code: 100, ref_id: 77, card_pan: "6037****1234" } }, { data: { code: 101, ref_id: 77 } }, { data: [], errors: { code: -51 } }, { data: [], errors: { code: -9 } }]);

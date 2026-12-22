@@ -13,7 +13,7 @@ type Handler = (body: Record<string, unknown> | undefined) => [number, unknown?]
 let me: object;
 let routes: Record<string, Handler>;
 let calls: { method: string; url: string; body: Record<string, unknown> | undefined }[];
-const PRESENCE = { online: 1, freeNow: 1, urgentFeeCredits: 30, urgentMinutes: 15 };
+const PRESENCE = { online: 1, freeNow: 1, urgentFeeCredits: 30, urgentMinutes: 15, visitFeeCredits: 50 };
 const PROFILE = { name: "سارا", phone: "09120000000", contactMethod: "phone", address: null, devices: [] };
 
 beforeEach(() => {
@@ -77,6 +77,33 @@ describe("urgent requests: the form", () => {
     await waitFor(() => expect(sent("POST", "/api/requests").length).toBe(2));
     const [a, b] = sent("POST", "/api/requests").map((c) => c.body!);
     expect([a.urgent, b.urgent, b.description]).toEqual([true, undefined, "وای‌فای قطع است"]);
+  });
+});
+
+describe("a home visit: the fee is shown before sending", () => {
+  const visitForm = async () => {
+    show("/customer/new?type=onsite");
+    fireEvent.click(await screen.findByRole("radio", { name: "کارشناس پیش من بیاید" }));
+  };
+  it("shows the fee, its rules and the buy link for a visit only", async () => {
+    show("/customer/new?type=onsite");
+    await screen.findByRole("heading", { name: "درخواست جدید" });
+    await waitFor(() => expect(sent("GET", "/api/presence").length).toBe(2));
+    expect(screen.queryByText(/هزینهٔ آمدن کارشناس/)).toBeNull();
+    fireEvent.click(screen.getByRole("radio", { name: "کارشناس پیش من بیاید" }));
+    expect((await screen.findByText(/هزینهٔ آمدن کارشناس/)).textContent).toBe("هزینهٔ آمدن کارشناس ۵۰ اعتبار (۳۵۰٬۰۰۰ تومان) است. با ثبت درخواست، این اعتبار نگه داشته می‌شود و وقتی کارشناس رسید برداشته می‌شود. اگر پیش از آن درخواست لغو شود، برمی‌گردد؛ اگر در زمان ویزیت نباشی، برنمی‌گردد. هزینهٔ خود کار جداست.");
+    expect(screen.getByRole("link", { name: "خرید اعتبار" }).getAttribute("href")).toBe("/customer/credits");
+  });
+  it("follows the server's setting", async () => {
+    routes["GET /api/presence"] = () => [200, { ...PRESENCE, visitFeeCredits: 40 }];
+    await visitForm();
+    expect(await screen.findByText(/۴۰ اعتبار \(۲۸۰٬۰۰۰ تومان\)/)).toBeTruthy();
+  });
+  it("a free visit has no notice", async () => {
+    routes["GET /api/presence"] = () => [200, { ...PRESENCE, visitFeeCredits: 0 }];
+    await visitForm();
+    await waitFor(() => expect(sent("GET", "/api/presence").length).toBe(2));
+    expect(screen.queryByText(/هزینهٔ آمدن کارشناس/)).toBeNull();
   });
 });
 

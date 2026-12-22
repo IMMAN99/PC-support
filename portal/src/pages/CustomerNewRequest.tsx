@@ -6,8 +6,9 @@ import { CONTACT, OS_CHOICES, ONSITE_TOPICS, REMOTE_TOPICS, REQUEST_TOOL, REQUES
 import { ErrorNote, useAction, PSelect, BackLink } from "../components/ui";
 import type { Profile } from "./CustomerInfo";
 
-interface Presence { freeNow: number; urgentFeeCredits: number; urgentMinutes: number }
+interface Presence { freeNow: number; urgentFeeCredits: number; urgentMinutes: number; visitFeeCredits: number }
 const n = (v: number) => v.toLocaleString("fa-IR");
+const CREDIT_TOMAN = 7000; // shortcut: display only, as in JobMoney.tsx; keep in step with backend
 
 /** The website's remote and in-person forms, pre-filled from the profile. Signed in, so no code; the server takes the phone from the session. */
 export function CustomerNewRequest() {
@@ -110,6 +111,10 @@ export function CustomerNewRequest() {
             <RadioGroup aria-label="کجا بررسی شود؟" name="visit" orientation="horizontal" value={f.visitChoice} onValueChange={(v) => set("visitChoice", v)}
               items={Object.entries(VISIT).map(([value, label]) => ({ value, label }))} />
           </fieldset>
+          {f.visitChoice === "visit" && !!presence?.visitFeeCredits && <div className="note" role="status">
+            <p>هزینهٔ آمدن کارشناس {n(presence.visitFeeCredits)} اعتبار ({n(presence.visitFeeCredits * CREDIT_TOMAN)} تومان) است. با ثبت درخواست، این اعتبار نگه داشته می‌شود و وقتی کارشناس رسید برداشته می‌شود. اگر پیش از آن درخواست لغو شود، برمی‌گردد؛ اگر در زمان ویزیت نباشی، برنمی‌گردد. هزینهٔ خود کار جداست.</p>
+            <Link to="/customer/credits" target="_blank">خرید اعتبار</Link>
+          </div>}
           {f.visitChoice === "visit" && <label className="field"><span>نشانی</span>
             <span className="muted small">فعلاً فقط داخل تهران</span>
             <textarea required minLength={5} maxLength={300} value={f.address} onChange={(e) => set("address", e.target.value)} /></label>}

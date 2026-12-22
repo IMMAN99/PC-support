@@ -40,12 +40,12 @@ export async function settlePayment(paymentId: string, onNotPaid: "failed" | "ex
   });
 }
 
-/** Daily (and safe to run any time): payments left pending over 30 minutes, e.g. the customer paid and closed the tab,
- *  and failed ones from the last 48 hours, in case the gateway took the money after all. */
-export async function sweepPending(now: Date): Promise<number> {
+/** Every 5 minutes: payments left pending over 30 minutes, e.g. the customer paid and closed the tab.
+ *  Daily also (`withFailed`): failed ones from the last 48 hours, in case the gateway took the money after all. */
+export async function sweepPending(now: Date, withFailed = true): Promise<number> {
   const due = await prisma.payment.findMany({ where: { OR: [
     { status: "pending", createdAt: { lt: new Date(now.getTime() - PENDING_MS) } },
-    { status: "failed", authority: { not: null }, createdAt: { gt: new Date(now.getTime() - RECHECK_MS) } },
+    ...(withFailed ? [{ status: "failed" as const, authority: { not: null }, createdAt: { gt: new Date(now.getTime() - RECHECK_MS) } }] : []),
   ] }, select: { id: true, status: true } });
   let paid = 0;
   for (const { id, status } of due) if ((await settlePayment(id, "expired", status === "failed")) === "paid") paid++;

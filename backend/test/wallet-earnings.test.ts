@@ -85,8 +85,10 @@ describe("technicians earn on charge", () => {
     const fee = await prisma.quote.create({ data: { requestId: r.id, kind: "visit_fee", customerId, listCredits: 50, credits: 50, status: "accepted", payMethod: "credits", tomanValue: 350000 } });
     assert.equal(await prisma.$transaction((tx) => chargeVisit(tx, r.id, "visit")), true);
     const [e] = await earning(fee.id);
-    assert.deepEqual([e.technicianId, e.change], [t2.userId, 245000]);
-    assert.equal((await prisma.quote.findUniqueOrThrow({ where: { id: fee.id } })).technicianId, t2.userId);
+    const paid = await prisma.quote.findUniqueOrThrow({ where: { id: fee.id } });
+    // The visit is charged now, so between 22 and 7 in Tehran the night bonus counts: 75% instead of 70%.
+    assert.deepEqual([e.technicianId, e.change], [t2.userId, isNight(paid.chargedAt!, 22, 7) ? 262500 : 245000]);
+    assert.equal(paid.technicianId, t2.userId);
   });
   it("direct-paid done earns nothing and owes 95,000", async () => {
     const { request, customer } = await claimedRequest(app, t1, { credits: 100, type: "onsite" });

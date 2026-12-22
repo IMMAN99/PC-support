@@ -839,6 +839,7 @@ html[data-motion="paused"] :is(.pp-bob, .pp-bob-slow, .pp-spin, .pp-map-pin, .pp
 
 /* ---------- B: phone-code popup and the signed-in line (Part B, Task 5) ---------- */
 .pp-tap { min-height: 44px; min-width: 44px; }
+.pp-tap[hidden] { display: none; }   /* a portal link stays hidden where there is no portal, whatever its display class */
 #phoneCodeResend:disabled { opacity: .6; cursor: not-allowed; }
 /* error lines in windows: rose-500 is 3.7:1 on white, and the frozen build has no dark rose-400 */
 [role="dialog"] p[role="alert"] { color: #B91C1C; }
@@ -1010,7 +1011,6 @@ html.dark .pp-calc output[data-state="error"] { color: #FDA29B; }
 .pp-plans { grid-template-columns: 1fr; gap: 16px; }
 @media (min-width: 768px) { .pp-plans { grid-template-columns: repeat(2, minmax(0, 1fr)); } }   /* Home and Office, under the two price cards */
 .pp-plan { display: flex; flex-direction: column; gap: 8px; padding: 24px; border-radius: 24px; border: 1px solid var(--edge); background: var(--surface); min-width: 0; transition: translate .15s; }
-.pp-fine a[href^="tel:"] { display: inline-block; min-height: 44px; line-height: 44px; }   /* the call link under the plans: 44 px target */
 .pp-plan.is-featured { border: 2px solid var(--accent); padding: 23px; background: var(--peach); }   /* 2 px border: keep the box the same size */
 .pp-plan-name { font-size: 17px; font-weight: 800; color: var(--accent); }
 .pp-plan.is-featured .pp-plan-name { color: var(--peach-ink); }   /* accent on peach is 4.36:1 */
