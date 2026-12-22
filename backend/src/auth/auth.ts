@@ -9,6 +9,7 @@ import { sendEmail, sendSmsCode } from "../messaging/messaging.js";
 import { promoteWhenContactVerified } from "../applications/transitions.js";
 import { beginSend, checkCodeLimit, endSend, recordCodeSent } from "../customers/code-limit.js";
 import { verifyHumanCheck } from "../human-check/human-check.js";
+import { isFresh } from "./fresh.js";
 import { type LockKind, LOGIN, failureCount, lockedNow, lockKey, recordFailure, recordSuccess, SECOND_STEP } from "./lockout.js";
 import { isValidUsername, normalizeUsername } from "./username.js";
 
@@ -42,7 +43,6 @@ function humanCheck(headers: Headers | undefined, signIn = false): void {
 
 /** Changing username, email or mobile takes over an account, so staff need a sign-in from the last 10 minutes (audit F-02). */
 const FRESH_PATHS = ["/update-user", "/email-otp/request-email-change", "/email-otp/change-email", "/phone-number/verify"];
-const FRESH_MS = 10 * 60_000;
 /** Admin and technician sessions: an absolute maximum after sign-in, so a stolen staff cookie stops working within a day. */
 const STAFF_SESSION_MAX_MS = 24 * 3600_000;
 
@@ -163,7 +163,7 @@ export const auth = betterAuth({
         const current = await getSessionFromHeaders(ctx.headers);
         // The first mobile check (nothing verified yet) is part of onboarding; only changing a verified number needs a fresh sign-in.
         const firstMobileCheck = ctx.path === "/phone-number/verify" && !(current?.user as { phoneNumberVerified?: boolean | null } | undefined)?.phoneNumberVerified;
-        if (current && current.user.role !== "customer" && !firstMobileCheck && Date.now() - new Date(current.session.createdAt).getTime() > FRESH_MS) {
+        if (current && current.user.role !== "customer" && !firstMobileCheck && !isFresh(current.session)) {
           throw new APIError("FORBIDDEN", { code: "FRESH_SIGN_IN_REQUIRED", message: "FRESH_SIGN_IN_REQUIRED" });
         }
       }

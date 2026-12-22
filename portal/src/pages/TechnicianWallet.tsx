@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { FreshError } from "../components/FreshError";
 import { api, faDate, faDigits, latinDigits } from "../api";
 import { ErrorNote, Icon, useAction } from "../components/ui";
 
@@ -78,7 +79,7 @@ export function TechnicianWallet() {
           <label className="field"><span>شماره شبا</span><input dir="ltr" placeholder="IR…" value={sh.sheba} onChange={(e) => setSh({ ...sh, sheba: e.target.value })} /></label>
           <label className="field"><span>نام صاحب حساب</span><input value={sh.holder} onChange={(e) => setSh({ ...sh, holder: e.target.value })} /></label>
           <button type="button" className="btn" disabled={save.busy} onClick={saveSheba}>ذخیره</button>
-          <ErrorNote error={save.error} />
+          <FreshError error={save.error} />
         </section>
 
         <section className="card">

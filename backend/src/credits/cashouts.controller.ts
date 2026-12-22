@@ -4,6 +4,7 @@ import { Session, type UserSession } from "@thallesp/nestjs-better-auth";
 import type { Request } from "express";
 import { AdminOnly } from "../auth/admin-only.decorator.js";
 import { writeAudit } from "../audit/audit.js";
+import { assertFreshSignIn } from "../auth/fresh.js";
 import { config } from "../config.js";
 import { CustomerGuard } from "../customers/customer.guard.js";
 import { assertCan, Can } from "../policy/can.decorator.js";
@@ -36,6 +37,7 @@ export class CustomerCashoutsController {
   @Post()
   @HttpCode(201)
   async request(@Session() s: UserSession, @Body() b: { credits?: unknown; sheba?: unknown; holderName?: unknown }) {
+    assertFreshSignIn(s);
     const userId = s.user.id;
     if (typeof b?.credits !== "number" || !Number.isInteger(b.credits) || b.credits < 1) throw new BadRequestException("INVALID_CREDITS");
     const sheba = typeof b.sheba === "string" ? b.sheba.replace(/\s+/g, "").toUpperCase() : "";

@@ -55,6 +55,14 @@ describe("cash-outs", () => {
     assert.equal((await balanceOf(c.userId)).available, 0);
   });
 
+  it("a sign-in older than 10 minutes can't ask for a cash-out", async () => {
+    const c = await newCustomer(20);
+    await prisma.session.updateMany({ where: { userId: c.userId }, data: { createdAt: new Date(Date.now() - 11 * 60_000) } });
+    const r = await request(c, { credits: 10 });
+    assert.deepEqual([r.status, r.body.message], [403, "FRESH_SIGN_IN_REQUIRED"]);
+    assert.equal((await balanceOf(c.userId)).cashable, 20);
+  });
+
   it("reject at prepare gives the credits back", async () => {
     const c = await newCustomer(20);
     const r = await request(c, { credits: 20 });

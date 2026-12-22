@@ -1,8 +1,10 @@
 import { BadRequestException, Body, ConflictException, Controller, Get, HttpCode, NotFoundException, Param, ParseUUIDPipe, Post, Put, UseGuards } from "@nestjs/common";
 import { Session, type UserSession } from "@thallesp/nestjs-better-auth";
 import { writeAudit } from "../audit/audit.js";
+import { assertFreshSignIn } from "../auth/fresh.js";
 import { isValidSheba, shebaLast4 } from "../credits/sheba.js";
 import { Prisma } from "../generated/prisma/client.js";
+import { sendEmail } from "../messaging/messaging.js";
 import { readSettings } from "../policy/load.js";
 import { prisma } from "../prisma.js";
 import { TechWorkGuard } from "../technicians/tech-work.js";
@@ -50,12 +52,16 @@ export class TechnicianWalletController {
   @Put("sheba")
   @HttpCode(200)
   async sheba(@Session() s: UserSession, @Body() b: { sheba?: unknown; holder?: unknown }) {
+    assertFreshSignIn(s);
     const sheba = typeof b?.sheba === "string" ? b.sheba.replace(/\s+/g, "").toUpperCase() : "";
     if (!isValidSheba(sheba)) throw new BadRequestException("INVALID_SHEBA");
     const holder = typeof b?.holder === "string" ? b.holder.trim() : "";
     if (holder.length < 3 || holder.length > 80) throw new BadRequestException("INVALID_HOLDER");
     await prisma.user.update({ where: { id: s.user.id }, data: { payoutSheba: sheba, payoutShebaHolder: holder, payoutShebaChangedAt: new Date() } });
     await writeAudit({ action: "wallet.sheba_changed", actorId: s.user.id, target: s.user.id, details: { last4: shebaLast4(sheba) } });
+    // Not awaited, and the change is already audited: a failed notice must not make the answer an error.
+    sendEmail(s.user.email, "حساب بانکی کیف پولت عوض شد", "حساب بانکی کیف پول تو در پشتیبان پی‌سی عوض شد. اگر این کار را خودت نکردی، همین حالا رمز عبورت را عوض کن و به ما خبر بده.")
+      .catch(() => console.error("bank account change notice failed"));
     return { last4: shebaLast4(sheba), holder };
   }
 

@@ -1,18 +1,9 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { useNavigate } from "react-router";
 import { api, ApiError, faDigits, latinDigits } from "../api";
 import { CR_STATUS, CR_SUBJECT, SKILLS, STAFF_ROLE, STAFF_ROLE_JOB, TOOLS } from "../fa";
 import { usePermissions, useSession } from "../session";
+import { FreshError as AccountError } from "../components/FreshError";
 import { Card, DevMessages, ErrorNote, NoCodeHint, useAction, StatusBadge } from "../components/ui";
-
-/** ErrorNote that also sends the user to sign in again when the server wants a fresh sign-in (audit F-02). */
-function AccountError({ error }: { error: unknown }) {
-  const { signOut } = useSession();
-  const navigate = useNavigate();
-  const stale = error instanceof ApiError && error.code === "FRESH_SIGN_IN_REQUIRED";
-  useEffect(() => { if (stale) void signOut().then(() => navigate("/signin")); }, [stale, signOut, navigate]);
-  return <ErrorNote error={error} />;
-}
 
 /** «اطلاعات من» for technicians and admins (spec §4): name read-only; username, email, mobile and password by the owner. */
 export function Account() {
