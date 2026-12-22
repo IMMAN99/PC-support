@@ -147,7 +147,7 @@ button, .btn { font: inherit; font-weight: 800; font-size: 15px; min-height: 44p
 /* DES-29: .btn-danger is the solid red CONFIRM step; the trigger that opens a confirmation is the quiet red text link .btn-danger-link */
 .btn-danger { background: var(--solid-bad); color: #fff; }
 .btn-danger:hover { filter: brightness(1.1); }
-.btn-danger-link { background: transparent; color: var(--bad); text-decoration: underline; text-underline-offset: 4px; padding: 0 12px; }
+.btn-danger-link { min-width: 44px; background: transparent; color: var(--bad); text-decoration: underline; text-underline-offset: 4px; padding: 0 12px; }
 .btn-danger-link:hover { background: var(--bad-bg); }
 button:disabled { opacity: .55; cursor: not-allowed; }
 /* DES-32 carry-over: every kind of disabled control gets a readable grey style (text >= 4.5:1), not a 55 % fade */
