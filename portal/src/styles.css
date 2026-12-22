@@ -595,4 +595,4 @@ main.wide > label.field { max-width: 420px; }
 .switch-hold { min-height: 143px; width: min(480px, 100%); }
 @media (max-width: 559px) { .switch-hold { min-height: 193px; } }   /* keeps the place of the availability card while the queue loads */
 .topbar .right > span:not(.pill-online) { display: inline-flex; align-items: center; }
-.card .row + h3, .card .lg-button + h3 { margin-top: 16px; }
+.card :is(.row, .row-actions, p) + h3, .card .lg-button + h3 { margin-top: 16px; }
