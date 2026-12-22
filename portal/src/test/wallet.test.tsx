@@ -57,6 +57,12 @@ describe("technician wallet", () => {
     expect(screen.getByText(/سهم شرکت از کار نقدی/)).toBeTruthy();
     expect(screen.getByText(/در انتظار تا/)).toBeTruthy();
   });
+  it("an earning line shows the percent it was paid at", async () => {
+    routes["GET /api/technician/wallet"] = () => [200, { ...WALLET, lines: [{ ...LINES[0], percent: 73 }, { ...LINES[1], percent: null }] }];
+    show("/technician/wallet");
+    expect((await screen.findByText(/سهم کار/)).textContent).toContain("سهم کار (۷۳٪)");
+    expect(screen.getAllByText(/٪/).length).toBe(1);
+  });
   it("owing shows the debt", async () => {
     routes["GET /api/technician/wallet"] = () => [200, { ...WALLET, available: -95000, owed: 95000 }];
     show("/technician/wallet");

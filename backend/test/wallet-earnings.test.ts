@@ -9,6 +9,7 @@ import { chargeQuote, chargeVisit } from "../src/jobs/jobs.js";
 import { sweepJobs } from "../src/jobs/sweep.js";
 import { isNight } from "../src/wallet/earnings.js";
 import { walletOf } from "../src/wallet/wallet.js";
+import { walletView } from "../src/wallet/technician-wallet.controller.js";
 
 const HOUR = 3_600_000;
 /** A Tehran (UTC+03:30) wall-clock time today, as a Date. */
@@ -71,6 +72,16 @@ describe("technicians earn on charge", () => {
     await charge(q.id);
     await prisma.user.update({ where: { id: t2.userId }, data: { isSenior: false } });
     assert.deepEqual((await earning(q.id)).map((e) => e.change), [491400]);
+  });
+  it("the wallet tells the percent of each earning, and of nothing else", async () => {
+    const t = (await prisma.user.create({ data: { id: randomUUID(), name: "ک", email: `wp-${Date.now()}@example.test`, role: "technician" } })).id;
+    const toman = [630_000, 123_457, 7_001];
+    for (const v of toman) { const q = await doneQuote(t, tehran(23, 30)); await prisma.quote.update({ where: { id: q.id }, data: { tomanValue: v } }); await charge(q.id); }
+    await prisma.setting.upsert({ where: { key: "pay.share_percent" }, create: { key: "pay.share_percent", value: 61, updatedBy: "test" }, update: { value: 61 } });
+    try { const q = await doneQuote(t, tehran(12, 0)); await prisma.quote.update({ where: { id: q.id }, data: { tomanValue: 99_999 } }); await charge(q.id); }
+    finally { await prisma.setting.deleteMany({ where: { key: "pay.share_percent" } }); }
+    await prisma.techWalletEntry.create({ data: { technicianId: t, change: -1000, reason: "repayment" } });
+    assert.deepEqual((await walletView(t)).lines.map((l) => l.percent), [null, 61, 75, 75, 75]);
   });
   it("night window crosses midnight", () => {
     assert.deepEqual([tehran(23, 30), tehran(6, 59), tehran(7, 0), tehran(21, 59), tehran(22, 0)].map((d) => isNight(d, 22, 7)), [true, true, false, false, true]);
