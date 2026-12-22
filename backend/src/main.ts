@@ -4,6 +4,7 @@ import { AppModule } from "./app.module.js";
 import { config, mustPassLaunchChecks, productionProblems } from "./config.js";
 import { prisma } from "./prisma.js";
 import { setupApp } from "./setup-app.js";
+import { tableOwnerProblem } from "./db-owner.js";
 import { trigramLocaleProblem } from "./search/locale.js";
 import { expireDue } from "./credits/ledger.js";
 import { sweepJobs } from "./jobs/sweep.js";
@@ -20,6 +21,11 @@ async function bootstrap() {
       console.error("Refusing to start in production:\n- " + problems.join("\n- "));
       process.exit(1);
     }
+  }
+  const owner = config.isDev ? null : await tableOwnerProblem(); // local development uses one database user
+  if (owner) {
+    console.error("Refusing to start in production:\n- " + owner);
+    process.exit(1);
   }
   // Part S §5: Persian search needs a database locale that makes trigrams from Persian letters.
   const trgm = await trigramLocaleProblem();

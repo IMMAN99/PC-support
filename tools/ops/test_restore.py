@@ -14,6 +14,7 @@ class RestoreScript(unittest.TestCase):
         (bin_ / "sudo").write_text('#!/bin/sh\nshift 2\nexec "$@"\n')                       # drops "-u postgres"
         (bin_ / "createdb").write_text(f'#!/bin/sh\necho "createdb $@" >> {self.log}\n')
         (bin_ / "pg_restore").write_text(f'#!/bin/sh\necho "pg_restore $@ <$(cat)" >> {self.log}\n')
+        (bin_ / "psql").write_text(f'#!/bin/sh\necho "psql $@ <$(cat)" >> {self.log}\n')
         # age stub: `age -d -i KEY -o OUT IN` copies IN to OUT and records the key path
         (bin_ / "age").write_text(f'#!/bin/sh\necho "age $@" >> {self.log}\ncp "$6" "$5"\n')
         for f in bin_.iterdir(): f.chmod(0o755)
@@ -44,8 +45,9 @@ class RestoreScript(unittest.TestCase):
         self.assertEqual(stat.S_IMODE((w / "documents").stat().st_mode), 0o700)
         self.assertTrue((w / "documents" / "private" / "a.jpg").exists())
         self.assertNotEqual(w, Path("/tmp/poshtiban-restore"))
-        self.assertIn("createdb --owner=poshtiban newdb", self.log.read_text())
+        self.assertIn("createdb --owner=poshtiban_owner newdb", self.log.read_text())
         self.assertIn("--dbname=newdb <DUMP", self.log.read_text())
+        self.assertRegex(self.log.read_text(), r"psql .*--dbname=newdb <-- Two database users")   # the API's limited rights
         self.assertNotEqual(self.workdir(self.run_script(self.dump, self.docs)), w, "a new folder each run")
 
     def test_age_files_are_decrypted_first(self):
