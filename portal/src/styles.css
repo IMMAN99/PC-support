@@ -187,7 +187,7 @@ button.btn-primary:disabled { opacity: 1; background: var(--blue2); color: var(-
   .actions > .actions-main { display: flex; flex: 1 1 auto; gap: 8px; }
   .actions-main > button { flex: 1 1 auto; }
   .actions:empty { display: none; }
-  main.has-actions:has(:is(textarea, input):focus) .actions { position: static; }   /* while someone types, the bar never covers the box */
+  main.has-actions :is(input, textarea, select, button, a) { scroll-margin-bottom: calc(var(--actions-h, 150px) + 12px); }   /* the browser scrolls a focused control clear of the bar; never move the bar on focus: a tap would hit it */
   .more-btn { display: inline-flex; flex: none; }
   .actions-more { display: none; position: absolute; inset-inline: 0; bottom: 100%; flex-direction: column; gap: 8px; padding: 14px 12px;
     background: var(--card); border-top: 1px solid var(--line); box-shadow: 0 -12px 30px -18px var(--shadow); }
