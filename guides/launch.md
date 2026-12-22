@@ -92,11 +92,16 @@ TRUSTED_ORIGINS=https://your-domain,https://portal.your-domain
 PORTAL_URL=https://portal.your-domain
 TRUST_PROXY=loopback
 PORT=3000
-SMS_PROVIDER=smsir                 # or kavenegar
+# In this file a comment needs its own line: systemd reads one after a value as part of the value.
+# smsir or kavenegar
+SMS_PROVIDER=smsir
 SMS_API_KEY=YOUR_SMS_KEY
-SMS_TEMPLATE=YOUR_TEMPLATE_ID      # sms.ir: the number; Kavenegar: the name
-SMS_TEMPLATE_PARAM=Code            # sms.ir only: the parameter name in the template, without #
-SMS_PLAN_TEMPLATE=YOUR_PLAN_TEMPLATE  # plan renewal reminder (see below); empty = reminders skipped
+# sms.ir: the template's number; Kavenegar: its name
+SMS_TEMPLATE=YOUR_TEMPLATE_ID
+# sms.ir only: the parameter name in the template, without its hash signs
+SMS_TEMPLATE_PARAM=Code
+# plan renewal reminder (see below); empty = reminders skipped
+SMS_PLAN_TEMPLATE=YOUR_PLAN_TEMPLATE
 SMTP_URL=smtps://USER:PASSWORD@SMTP_HOST:465
 SMTP_FROM="Poshtiban PC <no-reply@your-domain>"
 PAYMENT_GATEWAY=zarinpal
