@@ -104,4 +104,5 @@ npm-debug.log*
 /backups/
 /backend/storage/
 /portal/dist/
+/site/dist/
 /dist/

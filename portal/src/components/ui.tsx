@@ -239,5 +239,5 @@ export function PSelect({ children, ...rest }: Omit<SelectProps, "items"> & { ch
 /** Glisse SegmentedControl for right-to-left pages. Glisse 1.0.2 always counts the highlight from the left, so in RTL it lands on the wrong
  *  option; here the control itself runs left-to-right with its items reversed, which looks right-to-left and highlights the chosen one. */
 export function Segmented({ items, ...rest }: SegmentedControlProps) {
-  return <SegmentedControl size="lg" {...rest} dir="ltr" items={[...items].reverse()} />;
+  return <SegmentedControl size="lg" {...rest} dir="ltr" items={[...items].reverse().map((i) => ({ ...i, label: <bdi dir="rtl">{i.label}</bdi> }))} />;
 }

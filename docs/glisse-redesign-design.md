@@ -1,5 +1,11 @@
 # Glisse redesign — approved design (2026-12-14)
 
+> **Status 2026-12-22: visual prototype.** Work continues on `redesign/glisse-portal`, apart from every other branch; nothing from `dev` is merged in (the portal here lacks the newer money, credits, plans and urgent pages).
+> - **Portal:** converted. Native on purpose: textareas, file inputs, one-digit code boxes, tables, `<details>`.
+> - **Public site (`site/`):** home page look and interactions in Persian and English, light and dark, with copy read from the live page (`npm run copy`). **Not wired:** API, real troubleshooter, photo upload, booking, sign-in, consent banner, RAM comparison, offline/production assembly, the IDs `tools/audit.py` and `site_smoke.py` need. Tasks 3 and 8–14 of the plan are for a real migration, only if the look is approved.
+> - **Glisse 1.0.2 RTL bug:** `SegmentedControl` and `TabBar` highlight the wrong item in RTL. Both apps use a wrapper (`Segmented`, `Tabs`) that runs them left-to-right with reversed items. It also sets the undocumented `--lg-tab-width`; recheck both on a Glisse upgrade.
+> - **New copy, not approved:** «این یک نمونهٔ طراحی است؛ چیزی فرستاده یا ثبت نمی‌شود.» and «نمونهٔ طراحی با Glisse» (and their English).
+
 **Branch:** `redesign/glisse` (from `dev`). Never merged to main/dev, pushed or deployed without the owner's yes.
 
 ## Intent

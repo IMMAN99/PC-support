@@ -1,0 +1,19 @@
+{
+  "name": "poshtiban-site-glisse",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Prototype only: the public home page redrawn with Glisse (Liquid Glass). Not part of the production build.",
+  "type": "module",
+  "engines": { "node": ">=22.12" },
+  "scripts": {
+    "copy": "node scripts/extract-copy.mjs",
+    "dev": "npm run copy && vite",
+    "build": "npm run copy && tsc --noEmit && vite build",
+    "preview": "vite preview"
+  },
+  "dependencies": { "glisse": "1.0.2", "react": "19.3.1", "react-dom": "19.3.1" },
+  "devDependencies": {
+    "@types/node": "22.20.5", "@types/react": "19.3.0", "@types/react-dom": "19.3.0",
+    "@vitejs/plugin-react": "6.1.2", "typescript": "6.0.3", "vite": "8.3.4"
+  }
+}
