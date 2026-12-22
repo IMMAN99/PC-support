@@ -119,3 +119,17 @@ describe("policy refusal text", () => {
     expect(screen.getByRole("alert")).toHaveTextContent("اجازهٔ این کار را نداری.");
   });
 });
+
+describe("adding an admin", () => {
+  it("asks for no password; the new admin gets a link by email", async () => {
+    serve({ roles: ["md"], actions: ALL });
+    show("/admin/admins");
+    const card = (await screen.findByRole("heading", { name: "افزودن مدیر" })).closest("form")!;
+    expect(card.querySelector("input[type=password]")).toBeNull();
+    fireEvent.change(within(card).getByLabelText("نام"), { target: { value: "مدیر تازه" } });
+    fireEvent.change(within(card).getByLabelText("ایمیل"), { target: { value: "new@example.test" } });
+    fireEvent.click(within(card).getByRole("button", { name: "افزودن" }));
+    expect(await within(card).findByRole("status")).toHaveTextContent("new@example.test");
+    expect(calls.find((c) => c.method === "POST" && c.url.endsWith("/api/admin/admins"))?.body).toEqual({ name: "مدیر تازه", email: "new@example.test" });
+  });
+});

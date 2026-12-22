@@ -56,12 +56,13 @@ export function AdminAdmins() {
   const [rows, setRows] = useState<AdminRow[]>([]);
   const act = useAction();
   const { confirm, dialog } = useConfirm();
-  const [f, setF] = useState({ name: "", email: "", password: "" });
+  const [f, setF] = useState({ name: "", email: "" });
+  const [sentTo, setSentTo] = useState("");
   const load = useCallback(() => api<AdminRow[]>("/api/admin/admins").then(setRows).catch(act.setError), []);
   useEffect(() => { void load(); }, [load]);
   async function add(e: FormEvent) {
     e.preventDefault();
-    await act.run(async () => { await api("/api/admin/admins", { method: "POST", json: f }); setF({ name: "", email: "", password: "" }); await load(); });
+    await act.run(async () => { await api("/api/admin/admins", { method: "POST", json: f }); setF({ name: "", email: "" }); setSentTo(f.email); await load(); });
   }
   return (
     <main className="wide">
@@ -79,13 +80,12 @@ export function AdminAdmins() {
       </table></div>
       <form onSubmit={add} className="card form-card">
         <h2><Icon name="user" />افزودن مدیر</h2>
-        <p className="muted small">مدیر جدید با این رمز وارد می‌شود و باید اول ورود دومرحله‌ای را فعال کند. رمز را از راه امن به او بده.</p>
+        <p className="muted small">پیوند گذاشتن رمز به ایمیل مدیر جدید می‌رود؛ بعد از ورود باید اول ورود دومرحله‌ای را فعال کند.</p>
         <div className="grid2">
           <label className="field"><span>نام</span><input type="text" required value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} /></label>
           <label className="field"><span>ایمیل</span><input type="email" dir="ltr" required value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} /></label>
         </div>
-        <label className="field"><span>رمز اولیه (حداقل ۱۲ حرف)</span>
-          <input type="password" dir="ltr" autoComplete="new-password" required minLength={12} value={f.password} onChange={(e) => setF({ ...f, password: e.target.value })} /></label>
+        {sentTo && <div className="note ok" role="status">مدیر اضافه شد. پیوند گذاشتن رمز به {sentTo} فرستاده شد و یک ساعت اعتبار دارد؛ بعد از آن از «بازیابی رمز عبور» پیوند تازه می‌گیرد.</div>}
         <button className="btn-primary" disabled={act.busy}>افزودن</button>
       </form>
       {can("staff.grant_role") && <RolesCard meId={me?.id} />}

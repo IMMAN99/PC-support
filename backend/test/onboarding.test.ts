@@ -250,6 +250,11 @@ describe("technician onboarding", () => {
 
   it("admins: add, list, remove; the last active admin can't be removed", async () => {
     const add = await admin.post("/api/admin/admins").set("Origin", ORIGIN).send({ email: "second@example.test", name: "مدیر دوم", password: "correct-horse-battery-staple" });
+    // nobody else ever knows a new admin's password: a typed one is ignored, and the emailed link sets it
+    assert.equal((await signIn(app, "second@example.test")).status, 401);
+    const token = (await lastOutbox("second@example.test", "email", /reset-password/)).body.match(/reset-password\/([^?\s]+)/)![1];
+    assert.equal((await request(app.getHttpServer()).post("/api/auth/reset-password").set("Origin", ORIGIN).send({ token, newPassword: "chosen-by-herself-1" })).status, 200);
+    assert.equal((await signIn(app, "second@example.test", "chosen-by-herself-1")).status, 200);
     assert.equal(add.status, 201);
     const list = await admin.get("/api/admin/admins");
     assert.equal(list.body.length, 2);
