@@ -243,8 +243,8 @@ export const auth = betterAuth({
           changing.set(ctx.body, { userId: session.user.id, value: (session.user as { phoneNumber?: string | null }).phoneNumber ?? null });
         } else if (!(await assertCustomerNumber(String(ctx.body?.phoneNumber ?? "")))) {
           // Verify without updatePhoneNumber signs in whoever owns the number; for staff that would skip
-          // password + TOTP. Same reply as a wrong code, so the number's owner is not revealed.
-          throw APIError.from("BAD_REQUEST", phonePlugin.$ERROR_CODES.INVALID_OTP);
+          // password + TOTP. A code that can never match lets the plugin answer as for any number (no code sent, wrong, too many tries).
+          ctx.body.code = "never";
         }
       }
       if (!ctx.path.startsWith("/admin/")) return;
