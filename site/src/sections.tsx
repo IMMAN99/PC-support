@@ -8,11 +8,21 @@ import session from "../../assets/img/remote-session.webp";
 import workshop from "../../assets/img/workshop-detail.webp";
 import { go } from "./App";
 import { Icon, Pane, PROBLEMS, Segmented, useEarly, useSite, type Problem } from "./lib";
+import { useLive, useOffice, usePortal } from "./live";
 import { buy, score, TOMAN, thousand, type Parts } from "./logic";
 
 const TEL = "tel:+982188972211";
 const JOBS: [string, number][] = [["software", 30], ["driver", 30], ["virus", 60], ["windows", 90], ["visit", 50]];
 const LOWEST = Math.min(...JOBS.map(([, c]) => c));
+
+function Online() {
+  const { t } = useSite(), { presence } = useLive();
+  return <>{!presence ? t("presence.sub.unknown") : presence.online > 0 ? t("presence.tile.online", { n: presence.online }) : t("presence.long.offline")}</>;
+}
+function OfficeNow({ or }: { or: string }) {
+  const { t } = useSite(), now = useOffice();
+  return <>{now ? `${t(now.title)} · ${t(now.sub, { day: now.day ? t(now.day) : "" })}` : or}</>;
+}
 
 export function Hero({ problem, pick, run }: { problem: Problem; pick: (p: Problem) => void; run: (text: string) => void }) {
   const { t, open } = useSite();
@@ -32,7 +42,7 @@ export function Hero({ problem, pick, run }: { problem: Problem; pick: (p: Probl
           <Button size="lg" type="submit" variant="filled">{t("hero.ask.button")}</Button></div>
         <p id="ask-hint" role="status">{hint && t("ai.hint.empty")}</p>
         <p className="from">{t("demo.from", { min: 15, credits: LOWEST, toman: LOWEST * TOMAN })}</p>
-        <ul className="trust"><li><Icon name="shield" />{t("hero.trust.permission")}</li><li><Icon name="clock" />{t("hero.trust.office")}</li></ul>
+        <ul className="trust"><li><Icon name="shield" />{t("hero.trust.permission")}</li><li><Icon name="clock" /><OfficeNow or={t("hero.trust.office")} /></li><li><Icon name="user" /><Online /></li></ul>
       </form>
       <div className="stage">
         <div className="laptop" aria-hidden="true">
@@ -218,6 +228,7 @@ export function Office() {
           <h3>{t(`office.panel.${where}.title`)}</h3>
           <p>{t(where === "office" ? "office.panel.office.address" : "office.panel.visit.text")}</p>
           <p><b>{t(where === "office" ? "office.panel.office.hours" : "office.panel.visit.area")}</b></p>
+          {where === "office" && <p><OfficeNow or={t("office.hours.text")} /></p>}
           <p className="call"><Icon name="phone" />{t("office.call.label")} <a href={TEL} dir="ltr">{t("office.call.number")}</a></p>
           <Button size="lg" variant="filled" onClick={() => open("booking")}>{t("office.book")}</Button>
           <p className="fine"><b>{t("office.warranty.title")}</b> {t("office.warranty.text")}</p>
@@ -243,7 +254,7 @@ export function Faq() {
 }
 
 export function Footer({ cookies }: { cookies: () => void }) {
-  const { t, open } = useSite();
+  const { t, open } = useSite(), portal = usePortal();
   return (
     <footer className="foot">
       <div className="band"><div><h2>{t("footer.band.title")}</h2><p>{t("footer.band.line")}</p></div>
@@ -252,7 +263,8 @@ export function Footer({ cookies }: { cookies: () => void }) {
         <div><b>{t("footer.brand")}</b><p>{t("footer.tagline")}</p></div>
         <nav aria-label={t("footer.links.aria")}><b>{t("footer.help.title")}</b>
           {([["check", "ai"], ["remote", "remote"], ["office", "repair"], ["faq", "faq"], ["plans", "plans"]] as const).map(([id, k]) => <a key={id} href={`#${id}`}>{t(`footer.${k}`)}</a>)}
-          <button type="button" className="link" onClick={() => open("track")}>{t("footer.track")}</button></nav>
+          <button type="button" className="link" onClick={() => open("track")}>{t("footer.track")}</button>
+          {portal && <a href={portal("/signup")}>{t("footer.join")}</a>}</nav>
         <div><b>{t("footer.office.title")}</b><p>{t("footer.address")}</p><p>{t("footer.hours")}</p></div>
         <div><b>{t("footer.phone.label")}</b><p><a href={TEL} dir="ltr">{t("footer.phone")}</a> {t("footer.fax.label")} <span dir="ltr">{t("footer.fax")}</span></p>
           <a className="up" href="#top">{t("footer.top.aria")}<Icon name="up" /></a></div>

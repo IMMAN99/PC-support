@@ -1,47 +1,29 @@
 import { useState } from "react";
-import { Button, Input, Modal, Sheet, Switch } from "glisse";
+import { Button, Modal, Sheet, Switch } from "glisse";
 import { go, LINKS } from "./App";
 import { Icon, useSite } from "./lib";
+import { useLive, usePortal } from "./live";
 import type { Show } from "./sections";
 
 export function MenuSheet({ open, onOpenChange }: Show) {
-  const { t, open: show } = useSite();
+  const { t, open: show } = useSite(), { session } = useLive(), portal = usePortal();
   return <Sheet open={open} onOpenChange={onOpenChange} title={t("header.menu.aria")} closeButton>
     <nav className="menu" aria-label={t("header.menu.aria")}>
       {[...LINKS, ["faq", "footer.faq"] as [string, string]].map(([id, k]) => <button key={id} type="button" onClick={() => { onOpenChange(false); setTimeout(() => go(id), 60); }}>{t(k)}<Icon name="arrow" /></button>)}
       <button type="button" onClick={() => show("chat")}>{t("drawer.launcher")}<Icon name="arrow" /></button>
-      <button type="button" onClick={() => show("login")}>{t("demo.login")}<Icon name="arrow" /></button>
+      {portal && <button type="button" onClick={() => show("login")}>{session ? session.name || t("login.panel") : t("login.label")}<Icon name="arrow" /></button>}
       <button type="button" onClick={() => show("track")}>{t("header.track.aria")}<Icon name="arrow" /></button>
       <Button size="lg" variant="filled" onClick={() => show("remote")}>{t("header.remote.aria")}</Button>
     </nav>
   </Sheet>;
 }
 
-export function Track({ open, onOpenChange }: Show) {
-  const { t } = useSite();
-  const [code, setCode] = useState(""), [last, setLast] = useState(""), [demo, setDemo] = useState(false);
-  return <Modal className="modal" size="lg" open={open} onOpenChange={(o) => { setDemo(false); onOpenChange(o); }} title={t("track.title")}
-    footer={<Button variant="filled" type="submit" form="track-form">{t("track.submit")}</Button>}>
-    <form id="track-form" className="form" onSubmit={(e) => { e.preventDefault(); setDemo(true); }}>
-      <p>{t("track.lead")}</p>
-      <div className="two">
-        <label><span>{t("track.code.aria")}</span><Input required dir="ltr" placeholder={t("track.code.placeholder")} value={code} onValueChange={setCode} /></label>
-        <label><span>{t("track.last4.aria")}</span><Input required dir="ltr" inputMode="numeric" maxLength={4} placeholder={t("track.last4.placeholder")} value={last} onValueChange={setLast} /></label>
-      </div>
-      <p className="demo" role="status">{demo && t("demo.note")}</p>
-    </form>
-  </Modal>;
-}
-
-/** Sign-in choices. They open the portal when VITE_PORTAL_URL is set (npm run dev beside the portal); the shared preview has no portal. */
-const PORTAL = import.meta.env.VITE_PORTAL_URL as string | undefined;
+/** The ways into the portal; a signed-in customer sees the panel and sign-out instead. Shown only where a portal is known. */
 export function Login({ open, onOpenChange }: Show) {
-  const { t } = useSite();
-  const [demo, setDemo] = useState(false);
-  const to = (path: string) => { if (PORTAL) location.href = PORTAL.replace(/\/$/, "") + path; else setDemo(true); };
-  return <Modal className="modal" size="lg" open={open} onOpenChange={(o) => { setDemo(false); onOpenChange(o); }} title={t("demo.login")}>
-    <div className="form"><Button variant="filled" onClick={() => to("/customer/signin")}>{t("header.login.customer")}</Button><Button onClick={() => to("/signin")}>{t("header.login.tech")}</Button><Button onClick={() => to("/signup")}>{t("header.login.join")}</Button>
-      <p className="demo" role="status">{demo && t("demo.note")}</p></div>
+  const { t } = useSite(), { session, signOut } = useLive(), portal = usePortal();
+  return <Modal className="modal" size="lg" open={open && !!portal} onOpenChange={onOpenChange} title={session ? session.name || t("login.panel") : t("login.label")}>
+    {portal && <div className="form">{session ? <><a className="cta" href={portal("/customer")}>{t("login.panel")}</a><Button onClick={() => void signOut().then(() => onOpenChange(false))}>{t("rform.customer.signout")}</Button></>
+      : <><a className="cta" href={portal("/customer/signin")}>{t("header.login.customer")}</a><a className="cta plain" href={portal("/signin")}>{t("header.login.tech")}</a><a className="cta plain" href={portal("/signup")}>{t("header.login.join")}</a></>}</div>}
   </Modal>;
 }
 

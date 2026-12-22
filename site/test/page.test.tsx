@@ -15,7 +15,7 @@ const shown = () => waitFor(() => { const d = [...document.querySelectorAll<HTML
 describe("windows", () => {
   it.each([
     ["the menu", fa["header.menu.aria"], "nav.menu"], ["the remote request", fa["header.remote.long"], "#remote-form"], ["tracking", fa["header.track.aria"], "#track-form"],
-    ["booking", fa["office.book"], "h2"], ["the chat", fa["drawer.launcher"], "input"], ["sign-in", "ورود", ".form button"],
+    ["booking", fa["office.book"], "h2"], ["the chat", fa["drawer.launcher"], "input"], ["sign-in", "ورود", ".form a"],
     ["privacy", fa["legal.tab.privacy"], ".legal"], ["terms", fa["legal.tab.terms"], ".legal"], ["cookies", fa["legal.tab.cookies"], ".legal"],
   ])("%s opens, and Esc closes it", async (_, button, inside) => {
     press(button);
@@ -78,8 +78,8 @@ it("the remote apps are downloaded from their own sites, in a new tab", () => {
 
 it("the footer leads to every part of the page, to tracking and back to the top", async () => {
   const nav = screen.getByRole("navigation", { name: fa["footer.links.aria"] });
-  expect(within(nav).getAllByRole("link").map((a) => a.getAttribute("href"))).toEqual(["#check", "#remote", "#office", "#faq", "#plans"]);
-  for (const a of within(nav).getAllByRole("link")) expect(document.querySelector(a.getAttribute("href")!)).not.toBeNull();
+  expect(within(nav).getAllByRole("link").map((a) => a.getAttribute("href"))).toEqual(["#check", "#remote", "#office", "#faq", "#plans", "http://127.0.0.1:5173/signup?lang=fa"]);
+  for (const a of within(nav).getAllByRole("link").slice(0, 5)) expect(document.querySelector(a.getAttribute("href")!)).not.toBeNull();
   expect(screen.getByRole("link", { name: fa["footer.top.aria"] }).getAttribute("href")).toBe("#top");
   expect(document.querySelector("footer")!.textContent).toContain(fa["footer.fax"]);
   fireEvent.click(within(nav).getByRole("button", { name: fa["footer.track"] }));

@@ -5,7 +5,9 @@ import { Legal, type LegalKey } from "./legal";
 import { Faq, Footer, Help, Hero, Office, Plans, Remote, Slow } from "./sections";
 import { Booking } from "./booking";
 import { Chat, Check } from "./guide";
-import { Consent, Login, MenuSheet, Track } from "./overlays";
+import { Consent, Login, MenuSheet } from "./overlays";
+import { Track } from "./track";
+import { useLive } from "./live";
 import { RemoteForm } from "./remote";
 
 export const LINKS: [id: string, key: string][] = [["check", "nav.ai"], ["remote", "nav.remote"], ["slow", "nav.slow"], ["plans", "nav.plans"], ["office", "nav.office"]];
@@ -19,13 +21,13 @@ export function App({ first = "fa" }: { first?: Lang }) {
   const [lang, setLang] = useState<Lang>(first);
   const [dark, setDark] = useState(false);
   const [allowed, setAllowed] = useState<boolean | null | undefined>(undefined);   // undefined: not read yet; the ready-made HTML is the same for everyone
-  const [ask, setAsk] = useState({ id: 0, text: "" }), [service, setService] = useState<string | null>(null);
+  const [ask, setAsk] = useState({ id: 0, text: "" }), [arg, setArg] = useState<string | null>(null);   // what a window opens with: a booking's service, or a tracking code and four digits
   const [shown, setShown] = useState<Parameters<Site["open"]>[0]>(null);
   const [legal, setLegal] = useState<LegalKey | null>(null);   // over the other windows, so a half-filled form stays under it
   const [problem, setProblem] = useState<Problem>("bsod");
   const [here, setHere] = useState("top");
-  const site = useMemo(() => makeSite(lang, (what, s) => { if (what === "privacy" || what === "terms" || what === "cookies") return setLegal(what); setService(s ?? null); setShown(what); }), [lang]);
-  const { t } = site;
+  const site = useMemo(() => makeSite(lang, (what, s) => { if (what === "privacy" || what === "terms" || what === "cookies") return setLegal(what); setArg(s ?? null); setShown(what); }), [lang]);
+  const { t } = site, { portal, session } = useLive(), account = session ? session.name || t("login.panel") : t("login.label");
 
   useLayoutEffect(() => { const c = saved("glisse-consent"); setAllowed(c === null ? null : c === "yes"); setDark(document.documentElement.dataset.theme === "dark"); }, []);
   useEffect(() => { const r = document.documentElement; r.lang = lang; r.dir = lang === "fa" ? "rtl" : "ltr"; }, [lang]);
@@ -59,14 +61,14 @@ export function App({ first = "fa" }: { first?: Lang }) {
       </nav>
       <div className="tools">
         <Button size="lg" className="wide" icon={<Icon name="chat" />} aria-label={t("drawer.launcher")} title={t("drawer.launcher")} onClick={() => setShown("chat")} />
-        <Button size="lg" className="wide" icon={<Icon name="user" />} aria-label={t("demo.login")} title={t("demo.login")} onClick={() => setShown("login")} />
+        {portal !== null && <Button size="lg" className="wide" icon={<Icon name="user" />} aria-label={account} title={account} onClick={() => setShown("login")} />}
         <Button size="lg" className="wide" icon={<Icon name="search" />} aria-label={t("header.track.aria")} title={t("header.track.aria")} onClick={() => setShown("track")} />
         <Button size="lg" lang={lang === "fa" ? "en" : "fa"} aria-label={lang === "fa" ? "English" : "فارسی"} onClick={() => void loadCopy(other).then(() => setLang(other))}>{lang === "fa" ? "EN" : "فا"}</Button>
         <Button size="lg" icon={<Icon name={dark ? "moon" : "sun"} />} aria-label={theme} title={theme} onClick={flip} />
         <Button size="lg" className="wide" variant="filled" onClick={() => setShown("remote")}>{t("header.remote.long")}</Button>
         <Button size="lg" className="narrow" icon={<Icon name="menu" />} aria-label={t("header.menu.aria")} onClick={() => setShown("menu")} />
       </div>
-    </header>, [dark, t]);
+    </header>, [dark, t, portal, account]);
   const dock = useMemo(() =>
     <div className="dock narrow">
       <Tabs aria-label={t("nav.aria")} value={here === "check" || here === "remote" || here === "plans" || here === "office" ? here : null} onValueChange={go} items={[
@@ -83,8 +85,8 @@ export function App({ first = "fa" }: { first?: Lang }) {
       {dock}
       <MenuSheet open={shown === "menu"} onOpenChange={shut} />
       <RemoteForm open={shown === "remote"} onOpenChange={shut} />
-      <Track open={shown === "track"} onOpenChange={shut} />
-      <Booking open={shown === "booking"} onOpenChange={shut} service={service} />
+      <Track open={shown === "track"} onOpenChange={shut} find={arg} />
+      <Booking open={shown === "booking"} onOpenChange={shut} service={arg} />
       <Chat open={shown === "chat"} onOpenChange={shut} />
       <Login open={shown === "login"} onOpenChange={shut} />
       <Legal which={legal} onOpenChange={(o) => { if (!o) setLegal(null); }} />

@@ -2,11 +2,12 @@
 import assert from "node:assert/strict";
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import test from "node:test";
+import vm from "node:vm";
 import { build } from "vite";
 
 const at = (p) => new URL(`../${p}`, import.meta.url), read = (p) => readFileSync(at(p), "utf8");
 const out = await build({ logLevel: "silent", configFile: false, root: at(".").pathname, build: { write: false, ssr: "src/logic.ts" } });
-const { buy, column, isMobile, months, score, TOMAN } = await import(`data:text/javascript;base64,${Buffer.from(out.output[0].code).toString("base64")}`);
+const { buy, column, dateText, isMobile, months, morningGone, office, score, TOMAN } = await import(`data:text/javascript;base64,${Buffer.from(out.output[0].code).toString("base64")}`);
 const live = read("../assets/js/site/app.js");
 
 test("prices are the live page's prices", () => {
@@ -26,12 +27,39 @@ test("mobile numbers: Persian, Arabic and Latin digits, nothing else", () => {
   for (const bad of ["9121234567", "0912123456", "02188972211", "", "0912123456a"]) assert.ok(!isMobile(bad), bad);
 });
 
-test("the calendar offers tomorrow to 60 days, never Thursday or Friday, also over Nowruz", () => {
-  for (const day of ["2026-12-22T21:00:00Z", "2027-03-15T06:00:00Z", "2026-09-20T23:30:00+03:30"]) {
-    const now = Date.parse(day), open = months(now).flatMap((m) => m.days.filter((d) => d.ok));
-    assert.ok(open.length >= 40 && open.length <= 45, `${day}: ${open.length}`);
-    for (const x of open) { assert.ok(column(x.d) < 5); assert.ok(x.d > now && x.d < now + 61 * 86_400_000); }
+// The live page's own functions, run beside ours (assets/js/site/app.js).
+const cut = (a, b) => { const i = live.indexOf(a), j = live.indexOf(b, i); assert.ok(i > 0 && j > i, a); return live.slice(i, j); };
+const page = vm.runInNewContext(`const K = (k) => k, T = (k, o) => k + (o ? "|" + o.day : "");
+  ${cut("const JALAALI_WEEKDAYS", "\n")} ${cut("const JALAALI_MONTH_NAMES", "\n")} ${cut("const OFFICE_HOLIDAYS", "function renderOfficeNow")}
+  ({ officeStatus, days: JALAALI_WEEKDAYS, months: JALAALI_MONTH_NAMES })`);
+const DAY = 86_400_000, tehran = (s) => Date.parse(`${s}+03:30`);
+
+test("the calendar offers today until 17:00, up to 60 days ahead, never Thursday or Friday, also over Nowruz", () => {
+  for (const [at, today] of [["2026-12-23T09:00", true], ["2026-12-23T16:59", true], ["2026-12-23T17:00", false], ["2026-12-24T09:00", false], ["2027-03-15T10:00", true], ["2026-09-21T03:00", true]]) {
+    const now = tehran(at), open = months(now).flatMap((m) => m.days.filter((d) => d.ok)), noon = tehran(at.slice(0, 11) + "12:00");
+    assert.equal(open[0].d === noon, today, at);
+    assert.ok(open.length >= 40 && open.length <= 46, `${at}: ${open.length}`);
+    for (const x of open) { assert.ok(column(x.d) < 5); assert.ok(x.d >= noon && x.d <= noon + 60 * DAY); }
     for (const m of months(now)) assert.deepEqual(m.days.map((x) => x.n), m.days.map((_, i) => i + 1));
+  }
+});
+
+test("today's morning hours are gone after 13:00", () => {
+  const noon = tehran("2026-12-23T12:00");
+  assert.deepEqual([morningGone(noon, tehran("2026-12-23T12:59")), morningGone(noon, tehran("2026-12-23T13:00")), morningGone(noon + DAY, tehran("2026-12-23T13:00"))], [false, true, false]);
+});
+
+test("the date goes to the staff in the live page's words", () => {
+  assert.equal(dateText(tehran("2026-12-23T12:00")), "چهارشنبه، ۲ دی ۱۴۰۵");
+  for (const m of months(tehran("2026-12-23T09:00"))) for (const { d } of m.days) {
+    const [, w, month] = dateText(d).match(/^(\S+)، \S+ (\S+) [۰-۹]{4}$/); assert.equal(w, page.days[column(d)]); assert.ok(page.months.includes(month), month);
+  }
+});
+
+test("office open or closed: the same answer as the live page at every hour of three weeks", () => {
+  for (let h = 0; h < 21 * 48; h++) {
+    const at = tehran("2027-03-10T00:00") + h * DAY / 48, a = office(at), b = page.officeStatus(new Date(at));
+    assert.deepEqual([a.open, a.title, a.day ? `${a.sub}|${a.day}` : a.sub], [b.open, b.title, b.sub], new Date(at).toISOString());
   }
 });
 

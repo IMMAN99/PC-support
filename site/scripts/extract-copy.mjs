@@ -13,8 +13,8 @@ for (const m of html.matchAll(/<[^>]*data-i18n-attr="([^"]+)"[^>]*>/g)) for (con
   if (k && v) fa[k] ??= v[1];
 }
 Object.assign(fa, dict.fa);
-const src = ["App", "sections", "overlays", "guide", "booking", "legal", "lib", "remote", "request"].map((f) => readFileSync(new URL(`../src/${f}.tsx`, import.meta.url), "utf8")).join("\n");
-const prefixes = /^(hero|office|sim|plans|slow|bench|help|remote|faq|rform|booking|consent|drawer|legal|ram|ai|track|footer|theme|unit|price|nav|api|phonecode|rsuccess|humancheck|session|presence|link|form)\./;
+const src = ["App", "sections", "overlays", "guide", "booking", "legal", "lib", "remote", "request", "track", "live"].map((f) => readFileSync(new URL(`../src/${f}.tsx`, import.meta.url), "utf8")).join("\n");
+const prefixes = /^(hero|office|sim|plans|slow|bench|help|remote|faq|rform|booking|consent|drawer|legal|ram|ai|track|footer|theme|unit|price|nav|api|phonecode|rsuccess|humancheck|session|presence|link|form|login)\./;
 const pick = (d) => Object.fromEntries(Object.entries(d).filter(([k]) => prefixes.test(k) || src.includes(`"${k}"`)).sort());
 const out = { fa: pick(fa), en: pick(dict.en) };
 // the approved 404 and 50x pages (assets/pages): title, text and the code line, in both languages

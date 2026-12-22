@@ -20,10 +20,31 @@ export const fmt = (o: Intl.DateTimeFormatOptions, lang: "fa" | "en" | "num") =>
 const part = (d: number, p: "year" | "month" | "day") => Number(fmt({ year: "numeric", month: "numeric", day: "numeric" }, "num").formatToParts(d).find((x) => x.type === p)!.value);
 export const column = (d: number) => WEEK.indexOf(fmt({ weekday: "short" }, "en").format(d).toLowerCase());
 
-/** Jalali months that hold tomorrow to two months ahead (as the live page: Saturday to Wednesday only). */
+/** 12:00 in Tehran on that day, and the minutes since its midnight. */
+export const noonOf = (now: number) => Math.floor((now + 3.5 * 3_600_000) / DAY) * DAY + 8.5 * 3_600_000, minutes = (now: number) => Math.floor((now + 3.5 * 3_600_000) % DAY / 60_000);
+/** After 13:00 today's morning hours are gone. */
+export const morningGone = (d: number, now = Date.now()) => d === noonOf(now) && minutes(now) >= 780;
+
+// The words the staff pages read, whatever language the page shows (as the live page).
+const DAYS = ["شنبه", "یک‌شنبه", "دوشنبه", "سه‌شنبه", "چهارشنبه", "پنج‌شنبه", "جمعه"], MONTHS = ["فروردین", "اردیبهشت", "خرداد", "تیر", "مرداد", "شهریور", "مهر", "آبان", "آذر", "دی", "بهمن", "اسفند"];
+const plain = (v: number) => v.toLocaleString("fa-IR", { useGrouping: false });
+export const dateText = (d: number) => `${DAYS[column(d)]}، ${plain(part(d, "day"))} ${MONTHS[part(d, "month") - 1]} ${plain(part(d, "year"))}`;
+export const SLOTS = { morning: "۱۰:۰۰ الی ۱۳:۰۰", afternoon: "۱۴:۰۰ الی ۱۷:۰۰" };
+
+/** Open now, by the weekly hours (Saturday to Wednesday, 10:00 to 17:00 in Tehran). Text keys; `day`: the day it opens. */
+export function office(now = Date.now()): { open: boolean; title: string; sub: string; day?: string } {
+  const m = minutes(now), work = column(noonOf(now)) < 5;
+  if (work && m >= 600 && m < 1020) return { open: true, title: "office.status.open", sub: "office.status.until" };
+  const shut = { open: false, title: "office.status.closed" };
+  if (work && m < 600) return { ...shut, sub: "office.status.today" };
+  let d = noonOf(now) + DAY;
+  while (column(d) > 4) d += DAY;
+  return { ...shut, sub: "office.status.day", day: `office.day.${WEEK[column(d)]}` };
+}
+
+/** Jalali months that hold today (tomorrow after 17:00) to two months ahead (as the live page: Saturday to Wednesday only). */
 export function months(now = Date.now()) {
-  const noon = Math.floor((now + 3.5 * 3_600_000) / DAY) * DAY + 8.5 * 3_600_000;   // 12:00 in Tehran today
-  const first = noon + DAY, last = noon + 60 * DAY, out: { key: string; at: number; days: { d: number; n: number; ok: boolean }[] }[] = [];
+  const noon = noonOf(now), first = minutes(now) >= 1020 ? noon + DAY : noon, last = noon + 60 * DAY, out: { key: string; at: number; days: { d: number; n: number; ok: boolean }[] }[] = [];
   for (let d = noon - (part(noon, "day") - 1) * DAY; d <= last || part(d, "day") !== 1; d += DAY) {
     const key = `${part(d, "year")}-${part(d, "month")}`;
     if (out.at(-1)?.key !== key) out.push({ key, at: d, days: [] });

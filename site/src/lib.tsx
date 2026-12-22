@@ -12,11 +12,11 @@ const DICT: Record<Lang, Record<string, string>> = { fa, en: {} };
 export const loadCopy = async (lang: Lang) => { if (lang === "en") DICT.en = (await import("./copy.en.json")).default; };
 /** Words the live site does not have, because only a prototype needs them. New copy: not approved yet. `demo.from` (price line, approved 2026-12-23) stays in the real site. */
 const DEMO: Record<Lang, Record<string, string>> = {
-  fa: { "demo.note": "این یک نمونهٔ طراحی است؛ چیزی فرستاده یا ثبت نمی‌شود.", "demo.foot": "نمونهٔ طراحی با Glisse", "demo.login": "ورود", "demo.from": "{min} دقیقهٔ اول ریموت رایگان؛ کارها از {credits} اعتبار ({toman} تومان)" },
-  en: { "demo.note": "This is a design prototype; nothing is sent or saved.", "demo.foot": "Design prototype with Glisse", "demo.login": "Sign in", "demo.from": "First {min} minutes of remote help free; jobs from {credits} credits ({toman} Toman)" },
+  fa: { "demo.note": "این یک نمونهٔ طراحی است؛ چیزی فرستاده یا ثبت نمی‌شود.", "demo.foot": "نمونهٔ طراحی با Glisse", "demo.from": "{min} دقیقهٔ اول ریموت رایگان؛ کارها از {credits} اعتبار ({toman} تومان)" },
+  en: { "demo.note": "This is a design prototype; nothing is sent or saved.", "demo.foot": "Design prototype with Glisse", "demo.from": "First {min} minutes of remote help free; jobs from {credits} credits ({toman} Toman)" },
 };
 
-export interface Site { lang: Lang; t: (key: string, p?: Record<string, string | number>) => string; n: (v: number) => string; digits: (v: string | number) => string; open: (what: "remote" | "booking" | "track" | "menu" | "chat" | "login" | "privacy" | "terms" | "cookies" | null, service?: string) => void }
+export interface Site { lang: Lang; t: (key: string, p?: Record<string, string | number>) => string; n: (v: number) => string; digits: (v: string | number) => string; open: (what: "remote" | "booking" | "track" | "menu" | "chat" | "login" | "privacy" | "terms" | "cookies" | null, arg?: string) => void }
 export const makeSite = (lang: Lang, open: Site["open"]): Site => {
   const n = (v: number) => v.toLocaleString(lang === "fa" ? "fa-IR" : "en-US");
   const digits = (v: string | number) => lang === "fa" ? String(v).replace(/\d/g, (d) => "۰۱۲۳۴۵۶۷۸۹"[+d]) : String(v);   // a phone number or code: no grouping

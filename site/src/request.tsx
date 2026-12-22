@@ -4,7 +4,7 @@ import { Button, Input, Modal } from "glisse";
 import { call, errorKey, type Failure } from "./api";
 import { useLive, type Session } from "./live";
 import { useSite } from "./lib";
-import { latin } from "./logic";
+import { isMobile, latin } from "./logic";
 
 export type Sent = { ok: true; code: string; last4: string; newPanel: boolean } | { ok: false; error: string | null; code?: string };
 /** How the code window ended: signed in here, already signed in, or closed. */
@@ -90,4 +90,44 @@ function PhoneCode({ ask }: { ask: { phone: string; done: (g: Gate, s?: Session)
       <div className="row"><Button disabled={left > 0} onClick={() => void sms()}>{left > 0 ? t("phonecode.resend.wait", { n: digits(left) }) : t("phonecode.resend")}</Button><Button onClick={() => ask.done("edit")}>{t("phonecode.edit")}</Button></div>
     </form>}
   </Modal>;
+}
+
+/** Name and mobile number, filled in by the session. `check` marks what is wrong and gives the first wrong field's id. */
+export function useContact(id: string) {
+  const { session } = useLive(), { digits, lang } = useSite(), was = useRef(session);
+  const [name, setName] = useState(""), [phone, setPhone] = useState(""), [bad, setBad] = useState<{ name?: string; phone?: string }>({});
+  useEffect(() => {
+    const old = was.current; was.current = session;
+    if (session) { setPhone(digits(session.phone)); if (session.name) setName((v) => v.trim() ? v : session.name); }
+    // the next person on a shared computer must not see what the session filled in; what the visitor typed stays
+    else if (old) { setPhone((v) => latin(v) === old.phone ? "" : v); setName((v) => old.name && v === old.name ? "" : v); }
+  }, [session, lang]); // eslint-disable-line react-hooks/exhaustive-deps
+  const check = () => {
+    const wrong = { ...(name.trim().length < 2 && { name: "rform.error.name" }), ...(!isMobile(phone) && { phone: "form.phone.invalid" }) };
+    setBad(wrong);
+    return wrong.name ? `${id}-name` : wrong.phone ? `${id}-phone` : null;
+  };
+  return { id, name, setName, phone, setPhone, bad, check, value: { name: name.trim(), phone: latin(phone.trim()) } };
+}
+
+export function Contact({ of: c, texts }: { of: ReturnType<typeof useContact>; texts: "rform" | "booking" }) {
+  const { t, digits } = useSite(), { session, signOut } = useLive();
+  const about = (f: "name" | "phone") => ({ id: `${c.id}-${f}`, "aria-invalid": !!c.bad[f], "aria-describedby": `${c.id}-${f}-bad` });
+  const why = (f: "name" | "phone") => <span id={`${c.id}-${f}-bad`} className="bad">{c.bad[f] && t(c.bad[f])}</span>;
+  return <><label><span>{t(`${texts}.name.label`)}</span><Input {...about("name")} maxLength={100} autoComplete="name" placeholder={t(`${texts}.name.placeholder`)} value={c.name} onValueChange={c.setName} />{why("name")}</label>
+    <div className="cell"><label htmlFor={`${c.id}-phone`}>{t(`${texts}.phone.label`)}</label><Input {...about("phone")} dir="ltr" inputMode="tel" autoComplete="tel" placeholder={t(`${texts}.phone.placeholder`)} value={c.phone} onValueChange={c.setPhone} readOnly={!!session} />{why("phone")}
+      {session && <span className="fine">{t("session.signedin", { phone: digits(session.phone) })} <button type="button" className="link" onClick={() => void signOut()}>{t("rform.customer.signout")}</button></span>}</div></>;
+}
+
+/** What the visitor accepts by sending; the texts open over the form. */
+export function Privacy() {
+  const { t, open } = useSite();
+  return <p className="fine">{t("rform.privacy.1")} <button type="button" className="link" onClick={() => open("terms")}>{t("rform.privacy.terms")}</button> {t("rform.privacy.2")} <button type="button" className="link" onClick={() => open("privacy")}>{t("rform.privacy.privacy")}</button> {t("rform.privacy.3")}</p>;
+}
+
+/** A failed send, brought into view: the send button is always visible, the message may not be. */
+export function Problem({ children }: { children: ReactNode }) {
+  const at = useRef<HTMLDivElement>(null), on = !!children;
+  useEffect(() => { if (on) at.current?.scrollIntoView({ block: "center" }); }, [on]);
+  return <div ref={at} role="alert" className="bad">{children}</div>;
 }

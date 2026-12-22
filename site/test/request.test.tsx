@@ -1,7 +1,6 @@
 // @vitest-environment jsdom
-// The remote request against a pretend server that answers as the backend does (backend/src/requests/public.controller.ts).
+// The remote request against a pretend server (server.ts).
 import "./setup";
-import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import vm from "node:vm";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
@@ -9,36 +8,16 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import fa from "../src/copy.fa.json";
 import { call, errorKey } from "../src/api";
 import { Root } from "../src/root";
+import { field, presence, ready, sent, serve, startServer, top, user, type Reply } from "./server";
 
-type Reply = [number, unknown] | (() => [number, unknown] | Promise<never>);
-interface Call { path: string; body?: Record<string, unknown>; human?: { number: number } }
-let calls: Call[], routes: Record<string, Reply[]>;
-const user = { role: "customer", phoneNumber: "09121234567", name: "سارا محمدی" };
-const presence = { online: 2, freeNow: 1, urgentFeeCredits: 30, urgentMinutes: 15, visitFeeCredits: 50 };
-const serve = (o: Record<string, Reply | Reply[]>) => { for (const k in o) routes[k] = (Array.isArray(o[k]) && Array.isArray((o[k] as unknown[])[0]) || typeof (o[k] as unknown[])[0] === "function" ? o[k] : [o[k]]) as Reply[]; };
-const sent = (path: string) => calls.filter((c) => c.path === path);
-
-beforeEach(() => {
-  localStorage.setItem("glisse-consent", "no"); calls = []; routes = {};
-  const salt = "s1", challenge = createHash("sha256").update(salt + 3).digest("hex");
-  serve({ "/api/presence": [200, presence], "/api/auth/get-session": [200, null], "/api/human-check": [200, { salt, challenge, maxNumber: 5 }],
-    "/api/auth/phone-number/send-otp": [200, {}], "/api/auth/phone-number/verify": [200, { user: { name: "" } }], "/api/auth/sign-out": [200, {}], "/api/requests": [201, { code: "PC-ABC234" }] });
-  vi.stubGlobal("fetch", vi.fn(async (path: string, init: RequestInit = {}) => {
-    const h = new Headers(init.headers).get("x-human-check");
-    calls.push({ path, body: init.body ? JSON.parse(String(init.body)) : undefined, human: h ? JSON.parse(atob(h)) : undefined });
-    const list = routes[path] ?? [[404, {}]], next = list.length > 1 ? list.shift()! : list[0], r = typeof next === "function" ? await next() : next;
-    return { ok: r[0] < 300, status: r[0], json: async () => r[1] };
-  }));
-});
+beforeEach(startServer);
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
-const top = () => waitFor(() => { const d = [...document.querySelectorAll<HTMLDialogElement>("dialog[open]")].at(-1); if (!d) throw new Error("no window"); return d; });
 const form = () => document.querySelector<HTMLFormElement>("#remote-form")!;
-const field = (id: string) => document.getElementById(id) as HTMLInputElement;
 const type = (id: string, value: string) => fireEvent.change(field(id), { target: { value } });
 async function start(fill = true) {
   render(<Root lang="fa" />);
-  await waitFor(() => expect(sent("/api/presence").length).toBeGreaterThan(0));
+  await ready();
   fireEvent.click(screen.getAllByRole("button", { name: fa["header.remote.long"] })[0]);
   await top(); await waitFor(() => expect(form()).not.toBeNull());
   if (fill) { type("remote-name", "سارا محمدی"); type("remote-phone", "۰۹۱۲۱۲۳۴۵۶۷"); type("remote-problem", "صدا قطع شده"); fireEvent.click(field("remote-consent")); }
