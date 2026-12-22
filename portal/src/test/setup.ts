@@ -1,4 +1,9 @@
 import "@testing-library/jest-dom/vitest";
+import { configure, getConfig } from "@testing-library/react";
+
+// Glisse listens, and opens its dialogs, in effects. On a busy computer React runs them a few turns after the drawing that findBy… and waitFor see, and a click in between is lost.
+const { asyncWrapper } = getConfig(), turn = setImmediate;   // the real one, also under fake timers
+configure({ asyncWrapper: (cb) => asyncWrapper(async () => { const found = await cb(); for (let i = 0; i < 3; i++) await new Promise((r) => turn(r)); return found; }) });
 
 // jsdom has no modal <dialog> support: give it showModal/close (open attribute + the close event), enough for Glisse's Dialog, Modal and Sheet.
 if (typeof HTMLDialogElement !== "undefined" && !HTMLDialogElement.prototype.showModal) {
