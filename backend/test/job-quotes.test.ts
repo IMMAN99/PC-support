@@ -26,6 +26,11 @@ describe("free check and quotes", () => {
     const sameDevice = await claimedRequest(app, t1);
     assert.deepEqual((await post(t1.agent, `/api/requests/${sameDevice.request.id}/free-check`, { deviceId: "ab-12" })).body.message, "FREE_CHECK_USED");
     assert.equal((await post(t1.agent, `/api/requests/${sameDevice.request.id}/free-check`, { deviceId: "x" })).status, 400);
+    // only a keyed hash is kept: it still recognises the number and the device, and outlives the account without naming anyone
+    const kept = await prisma.freeCheck.findUniqueOrThrow({ where: { requestId: a.request.id } });
+    const q = await post(t1.agent, `/api/requests/${sameDevice.request.id}/quote`, { credits: 10, reason: "کار آزمایشی" });
+    const { phone } = await prisma.quote.findUniqueOrThrow({ where: { id: q.body.id } });
+    for (const v of [kept.phone, kept.deviceId, phone]) assert.match(v!, /^[0-9a-f]{64}$/);
   });
   it("free check is for remote requests only", async () => {
     const r = await claimedRequest(app, t1, { type: "onsite" });

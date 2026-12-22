@@ -8,11 +8,11 @@ import { reverseEarning } from "../wallet/earnings.js";
 /** Urgent option (claude/Poshtiban_PC_Urgent_Design.md): the fee is an `urgent_fee` quote held up front; urgentUntil is set while the promise runs. */
 
 /** Starts the promise: holds the fee (unless a subscriber's priority use covers it) and sets the deadline. 409 NOT_ENOUGH_CREDITS. */
-export async function startUrgent(tx: Tx, requestId: string, customerId: string, phone: string | null, free: boolean): Promise<void> {
+export async function startUrgent(tx: Tx, requestId: string, customerId: string, free: boolean): Promise<void> {
   const s = await readSettings(tx);
   const fee = free ? 0 : s["urgent.fee_credits"] as number;
   if (fee > 0) {
-    const q = await tx.quote.create({ data: { requestId, kind: "urgent_fee", customerId, phone, listCredits: fee, credits: fee, status: "accepted", payMethod: "credits", acceptedAt: new Date() } });
+    const q = await tx.quote.create({ data: { requestId, kind: "urgent_fee", customerId, listCredits: fee, credits: fee, status: "accepted", payMethod: "credits", acceptedAt: new Date() } });
     const { tomanValue } = await holdForQuote(tx, customerId, fee, q.id);
     await tx.quote.update({ where: { id: q.id }, data: { tomanValue } });
   }
@@ -62,7 +62,7 @@ export async function restartUrgent(tx: Tx, requestId: string, leavingId: string
   if (!free && !r.quotes.some((q) => q.status === "charged" && !q.refundedAt && q.technicianId === leavingId)) return;
   await lockUser(tx, r.customerId); // before the wallet lock in the refund; the new hold needs it after
   await refundUrgent(tx, requestId, actorId);
-  try { await startUrgent(tx, requestId, r.customerId, r.customerPhone, free); }
+  try { await startUrgent(tx, requestId, r.customerId, free); }
   catch (e) {
     if (!(e instanceof ConflictException)) throw e;
     // too little credit (the fee was raised meanwhile): on top of the queue, but no fee and no promise

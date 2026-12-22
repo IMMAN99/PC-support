@@ -76,8 +76,8 @@ export class PublicRequestsController {
           const priority = !!m && (await tx.subscription.updateMany({ where: { id: m.id, priorityUsed: { lt: limit } }, data: { priorityUsed: { increment: 1 } } })).count === 1;
           const created = await tx.serviceRequest.create({ data: { ...data, priority: priority || urgent, urgent } });
           await tx.requestEvent.create({ data: { requestId: created.id, toStatus: "new" } });
-          if (created.visitChoice === "visit") await holdVisitFee(tx, created.id, u.id, u.phoneNumber!); // job money §6.4: no fee, no booking
-          if (urgent) await startUrgent(tx, created.id, u.id, u.phoneNumber!, priority); // a subscriber's priority use covers the fee
+          if (created.visitChoice === "visit") await holdVisitFee(tx, created.id, u.id); // job money §6.4: no fee, no booking
+          if (urgent) await startUrgent(tx, created.id, u.id, priority); // a subscriber's priority use covers the fee
           // First request: the form name replaces the temporary name (the number); the profile learns how to reach / where to visit.
           await tx.user.updateMany({ where: { id: u.id, name: u.phoneNumber! }, data: { name } });
           // The first request pre-fills; later ones never overwrite what the customer saved in the panel (only empty fields are filled).

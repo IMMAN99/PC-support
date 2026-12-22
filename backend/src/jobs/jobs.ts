@@ -1,3 +1,5 @@
+import { createHmac } from "node:crypto";
+import { config } from "../config.js";
 import { activeMonth } from "../plans/plans.js";
 import { BadRequestException, ConflictException, ForbiddenException, NotFoundException } from "@nestjs/common";
 import type { Prisma, Quote, QuoteKind } from "../generated/prisma/client.js";
@@ -19,7 +21,10 @@ export function normDevice(v: unknown): string | null {
   return /^[a-z0-9-]{4,40}$/.test(d) ? d : null;
 }
 
-/** The welcome discount, unless this phone or device already used it on a live or charged quote (design §6.5). */
+/** Keyed hash of a mobile number or device ID: enough to give the free check and the welcome discount once, and no personal data after the account is gone. */
+export const onceKey = (v: string) => createHmac("sha256", config.authSecret).update(`once:${v}`).digest("hex");
+
+/** The welcome discount, unless this phone or device already used it on a live or charged quote (design §6.5). Both are onceKey hashes. */
 export async function welcomeOff(db: Tx | typeof prisma, phone: string | null, deviceId: string | null, customerId: string | null): Promise<number> {
   if (!phone) return 0;
   if (customerId && await activeMonth(db, customerId)) return 0; // subscribers get the plan instead (plans design §2.7)
@@ -37,10 +42,10 @@ export async function assigneeRequest(id: string, actor: RequestActor) {
 }
 
 /** Booking a technician visit holds the visit fee from credits (design §6.4); too little credit refuses the booking. */
-export async function holdVisitFee(tx: Tx, requestId: string, customerId: string, phone: string): Promise<void> {
+export async function holdVisitFee(tx: Tx, requestId: string, customerId: string): Promise<void> {
   const fee = (await readSettings(tx))["jobs.visit_fee_credits"] as number;
   if (fee <= 0) return;
-  const q = await tx.quote.create({ data: { requestId, kind: "visit_fee", customerId, phone, listCredits: fee, credits: fee, status: "accepted", payMethod: "credits", acceptedAt: new Date() } });
+  const q = await tx.quote.create({ data: { requestId, kind: "visit_fee", customerId, listCredits: fee, credits: fee, status: "accepted", payMethod: "credits", acceptedAt: new Date() } });
   const { tomanValue } = await holdForQuote(tx, customerId, fee, q.id);
   await tx.quote.update({ where: { id: q.id }, data: { tomanValue } });
 }
