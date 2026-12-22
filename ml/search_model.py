@@ -10,24 +10,23 @@ from sentence_transformers import SentenceTransformer
 from sklearn.feature_extraction.text import TfidfVectorizer
 from sklearn.linear_model import LogisticRegression
 
-from data_tools import normalize, read_jsonl
+from data_tools import normalize, read_jsonl, write_jsonl
 
 DANGER = "safety."
 
 
-def split(rows, share=0.15, seed=7):
-    """Holds back a share of every card's questions, to choose thresholds without touching a test."""
+def folds(rows, k=5, seed=7):
+    """Deals every card's questions over k parts, so each part holds some of every card."""
     by_label = {}
     for r in rows:
         by_label.setdefault(r["label"], []).append(r)
-    rng, fit, val = random.Random(seed), [], []
+    rng, parts = random.Random(seed), [[] for _ in range(k)]
     for label in sorted(by_label):
         group = by_label[label][:]
         rng.shuffle(group)
-        n = max(1, round(len(group) * share))
-        val += group[:n]
-        fit += group[n:]
-    return fit, val
+        for i, r in enumerate(group):
+            parts[i % k].append(r)
+    return parts
 
 
 def contrastive_loss(vectors, labels, temperature=0.05):
@@ -81,23 +80,15 @@ def train(base, rows, passages, steps, lr=3e-5, cards_per_batch=12, per_card=4, 
 
 
 class Search:
-    """Card search and danger check on top of an embedding model. Thresholds come from fit(), on held-back training rows."""
+    """Card search and danger check on top of an embedding model."""
 
-    def __init__(self, model):
+    def __init__(self, model, rows, passages, thresholds=None):
         self.model = model
-        self.t = {"answer": 0.0, "gap": 0.0, "danger": 0.5, "words": 0.0}
+        self.t = thresholds
+        self._index(rows, passages)
 
     def _embed(self, texts, kind="query"):
         return np.asarray(self.model.encode([f"{kind}: {t}" for t in texts], normalize_embeddings=True, show_progress_bar=False))
-
-    def fit(self, rows, passages):
-        fit, val = split(rows)
-        self._index(fit, passages)
-        self._choose(val)
-        chosen = dict(self.t)
-        self._index(rows, passages)   # the final index uses every row; the thresholds stay as chosen
-        self.t = chosen
-        return self
 
     def _index(self, rows, passages):
         items = [(r["text"], r["label"]) for r in rows]
@@ -109,14 +100,14 @@ class Search:
         self.word_index = self.words.fit_transform([t for t, _ in items] + [p["text"] for p in passages])
         self.cards = sorted(set(self.owner))
 
-    def _signals(self, texts):
+    def signals(self, texts):
         vec = self._embed(texts)
         near = vec @ self.vectors.T
         word = (self.words.transform(texts) @ self.word_index.T).toarray()
         best = lambda m: np.stack([m[:, self.owner == c].max(1) for c in self.cards], 1)
         return best(near), best(word), self.danger.predict_proba(vec)[:, 1]
 
-    def _decide(self, signals, t):
+    def decide(self, signals, t):
         near, word, danger = signals
         score = near + t["words"] * word
         out = []
@@ -134,9 +125,8 @@ class Search:
                 out.append({"route": "answer", "card": real[0][0], "candidates": []})
         return out
 
-    def _choose(self, val):
-        texts, want = [r["text"] for r in val], [r["label"] for r in val]
-        signals = self._signals(texts)
+    def choose(self, signals, want):
+        """The thresholds with the best score on questions that the model had not seen."""
         is_danger = np.array([l.startswith(DANGER) for l in want])
         # A missed danger costs as much as five extra warnings.
         cost = lambda d: 5 * np.sum(is_danger & (signals[2] < d)) + np.sum(~is_danger & (signals[2] >= d))
@@ -147,7 +137,7 @@ class Search:
                 for gap in (0.0, 0.01, 0.02, 0.04):
                     t = {"answer": float(answer), "gap": gap, "danger": danger, "words": words}
                     points = 0.0
-                    for r, l in zip(self._decide(signals, t), want):
+                    for r, l in zip(self.decide(signals, t), want):
                         if r["route"] == "clarify":
                             points += 0.8 if l in r["candidates"] else 0.0
                         elif r["route"] == "answer":
@@ -156,13 +146,38 @@ class Search:
                             points += l == "none"
                     if best is None or points > best[0]:
                         best = (points, t)
-        self.t = best[1]
+        return best[1]
 
     def predict(self, texts):
-        return self._decide(self._signals(texts), self.t)
+        return self.decide(self.signals(texts), self.t)
+
+
+def build(make_model, rows, passages, k=5):
+    """make_model(rows) gives an embedding model trained on those rows. Every question is scored once by a model that
+    never saw it, and the thresholds are chosen on all of them. Choosing them on one small slice made them jump."""
+    signals, want = [], []
+    for i, held in enumerate(parts := folds(rows, k)):
+        rest = [r for j, p in enumerate(parts) if j != i for r in p]
+        print(f"-- check {i + 1} of {k}", flush=True)
+        signals.append(Search(make_model(rest), rest, passages).signals([r["text"] for r in held]))
+        want += [r["label"] for r in held]
+    pooled = tuple(np.concatenate(x) for x in zip(*signals))
+    print("-- final model, on every question", flush=True)
+    search = Search(make_model(rows), rows, passages)
+    search.t = search.choose(pooled, want)
+    unseen = [r for p in parts for r in p]
+    return search, unseen, search.decide(pooled, search.t)
+
+
+def load(folder, data="data"):
+    """A saved model with the questions it was built from. Version 1 did not keep them, so it uses the current ones."""
+    own = Path(folder) if Path(folder, "train.jsonl").exists() else Path(data)
+    t = json.loads(Path(folder, "thresholds.json").read_text())
+    return Search(SentenceTransformer(str(folder)), read_jsonl(own / "train.jsonl"), read_jsonl(own / "passages.jsonl"), t)
 
 
 def main():
+    from evaluate import table
     a = argparse.ArgumentParser()
     a.add_argument("--base", default="intfloat/multilingual-e5-small")
     a.add_argument("--data", default="data")
@@ -172,12 +187,17 @@ def main():
     o = a.parse_args()
     data = Path(o.data)
     rows, passages = read_jsonl(data / "train.jsonl"), read_jsonl(data / "passages.jsonl")
-    # Trained without the held-back rows, so the thresholds are chosen on questions the model has not seen.
-    model = train(o.base, split(rows)[0], passages, o.steps, lr=o.lr) if o.steps else SentenceTransformer(o.base)
-    search = Search(model).fit(rows, passages)
-    model.save(o.out)
-    Path(o.out, "thresholds.json").write_text(json.dumps({**search.t, "base": o.base, "steps": o.steps, "rows": len(rows)}, indent=1))
-    print("saved", o.out, search.t)
+    make = lambda some: train(o.base, some, passages, o.steps, lr=o.lr) if o.steps else SentenceTransformer(o.base)
+    search, unseen, results = build(make, rows, passages)
+    out = Path(o.out)
+    search.model.save(str(out))
+    write_jsonl(out / "train.jsonl", rows)
+    write_jsonl(out / "passages.jsonl", passages)
+    info = {"base": o.base, "steps": o.steps, "rows": len(rows)}
+    (out / "thresholds.json").write_text(json.dumps({**{k: float(v) for k, v in search.t.items()}, **info}, indent=1))
+    report = table(unseen, {f"{out.name}, {len(rows)} training questions, each unseen": results}) + f"\n\nthresholds: {search.t}\n"
+    (out / "report.md").write_text(report, encoding="utf-8")
+    print(report)
 
 
 if __name__ == "__main__":

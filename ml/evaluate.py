@@ -53,6 +53,15 @@ def score(rows, results):
     return m, ok
 
 
+def table(rows, columns):
+    """columns: name -> results. A markdown table."""
+    scores = {n: score(rows, r)[0] for n, r in columns.items()}
+    lines = ["| |" + "|".join(scores) + "|", "|" + "---|" * (len(scores) + 1)]
+    for k in next(iter(scores.values())):
+        lines.append(f"| {k} | " + " | ".join(str(s[k]) for s in scores.values()) + " |")
+    return "\n".join(lines)
+
+
 def main():
     a = argparse.ArgumentParser()
     a.add_argument("--test", default="data/interim_test.jsonl")
@@ -61,27 +70,20 @@ def main():
     o = a.parse_args()
     rows = read_jsonl(o.test)
     base = rules(rows)
-    columns, misses = {"rules today": score(rows, base)[0]}, []
+    columns, notes = {"rules today": base}, []
     for folder in o.model:
-        from sentence_transformers import SentenceTransformer
-        from search_model import Search
-        s = Search(SentenceTransformer(folder)).fit(read_jsonl(Path(o.data) / "train.jsonl"), read_jsonl(Path(o.data) / "passages.jsonl"))
+        from search_model import load
+        s, name = load(folder, o.data), Path(folder).name
         got = s.predict([r["text"] for r in rows])
         t = time.perf_counter()
         for r in rows[:20]:
             s.predict([r["text"]])
-        ms = (time.perf_counter() - t) / min(20, len(rows)) * 1000
-        both = [together(x, y) for x, y in zip(base, got)]
-        name = Path(folder).name
-        columns[name] = {**score(rows, got)[0], "ms per question": round(ms)}
-        columns[name + " + rules"], ok = score(rows, both)
-        misses += [(name, r, x) for r, x, good in zip(rows, both, ok) if not good]
-    keys = list(dict.fromkeys(k for c in columns.values() for k in c))
-    print("| |" + "|".join(columns) + "|\n|" + "---|" * (len(columns) + 1))
-    for k in keys:
-        print(f"| {k} | " + " | ".join(str(c.get(k, "")) for c in columns.values()) + " |")
-    for name, r, x in misses:
-        print(f"- {name} + rules missed: {r['text']}  (wanted {r['label']}, got {x['route']} {x['card'] or x['candidates']})")
+        notes.append(f"- {name}: {(time.perf_counter() - t) / min(20, len(rows)) * 1000:.0f} ms per question")
+        columns[name], columns[name + " + rules"] = got, [together(x, y) for x, y in zip(base, got)]
+        for r, x in zip(rows, columns[name + " + rules"]):
+            if not right(x, r["label"]):
+                notes.append(f"- {name} + rules missed: {r['text']}  (wanted {r['label']}, got {x['route']} {x['card'] or x['candidates']})")
+    print(table(rows, columns) + "\n\n" + "\n".join(notes))
 
 
 if __name__ == "__main__":

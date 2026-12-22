@@ -3,7 +3,7 @@ import unittest
 import numpy as np
 import torch
 
-from search_model import Search, contrastive_loss, split
+from search_model import build, contrastive_loss, folds
 
 
 class Fake:
@@ -25,19 +25,22 @@ PASSAGES = [{"text": f"{w} card", "lang": "en", "label": l} for w, l in
 
 class SearchModel(unittest.TestCase):
     def test_picks_the_card_and_admits_not_knowing(self):
-        got = Search(Fake()).fit(ROWS, PASSAGES).predict(["smoke now", "wet laptop", "print page", "cook rice"])
+        got = build(lambda _: Fake(), ROWS, PASSAGES)[0].predict(["smoke now", "wet laptop", "print page", "cook rice"])
         self.assertEqual([r["card"] for r in got], ["safety.smoke", "safety.liquid", "dev.printer", None])
         self.assertEqual(got[3]["route"], "unknown")
 
     def test_one_odd_danger_example_does_not_make_everything_dangerous(self):
         odd = ROWS + [{"text": "print 99", "lang": "en", "label": "safety.smoke"}]
-        got = Search(Fake()).fit(odd, PASSAGES).predict(["print page", "sound off"])
+        got = build(lambda _: Fake(), odd, PASSAGES)[0].predict(["print page", "sound off"])
         self.assertEqual([r["card"] for r in got], ["dev.printer", "dev.no_sound"])
 
-    def test_every_card_is_in_both_parts_and_nothing_is_shared(self):
-        fit, val = split(ROWS)
-        self.assertEqual({r["label"] for r in fit}, {r["label"] for r in val})
-        self.assertFalse({r["text"] for r in fit} & {r["text"] for r in val})
+    def test_thresholds_use_every_question_and_only_unseen_ones(self):
+        seen = []
+        _, unseen, results = build(lambda rows: seen.append({r["text"] for r in rows}) or Fake(), ROWS, PASSAGES)
+        self.assertEqual(sorted(r["text"] for r in unseen), sorted(r["text"] for r in ROWS))
+        self.assertEqual(len(results), len(ROWS))
+        for part, trained_on in zip(folds(ROWS), seen):
+            self.assertFalse({r["text"] for r in part} & trained_on)
 
     def test_loss_is_lower_when_cards_are_apart(self):
         labels = torch.tensor([0, 0, 1, 1, -1])
