@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import type { INestApplication } from "@nestjs/common";
 import { customerAgent, makeApp, prisma, resetAll, resetRequests } from "./helpers.js";
 import { claimedRequest, type Customer, jobCast, post, priceId, SOFTWARE, type Tech, WINDOWS } from "./job-helpers.js";
+import { giveLot } from "./money-helpers.js";
 import { balanceOf } from "../src/credits/ledger.js";
 
 describe("job money flow", () => {
@@ -157,6 +158,21 @@ describe("job money flow", () => {
     const second = await cust(a.customer, b.request.code, qb.body.id, "accept");
     assert.deepEqual([second.status, second.body.message], [409, "WELCOME_USED"]);
     assert.equal((await prisma.quote.findUniqueOrThrow({ where: { id: qb.body.id } })).status, "cancelled");
+  });
+  it("accepting a price while the technician is suspended: both go through, and no credits stay held", async () => {
+    const application = await prisma.technicianApplication.findUniqueOrThrow({ where: { userId: md2.userId } });
+    const c = await customerAgent(app);
+    await giveLot(c.userId, "purchase", 100, 7000);
+    for (let i = 0; i < 20; i++) {
+      await prisma.technicianApplication.update({ where: { id: application.id }, data: { status: "approved" } });
+      const r = await prisma.serviceRequest.create({ data: { code: `JS-${Date.now()}-${i}`, type: "remote", category: "x", description: "y", customerId: c.userId, assigneeId: md2.userId, status: "appointment_scheduled" } });
+      const q = await prisma.quote.create({ data: { requestId: r.id, kind: "job", technicianId: md2.userId, customerId: c.userId, listCredits: 10, credits: 10, status: "sent" } });
+      const [accept, suspend] = await Promise.all([cust(c, r.code, q.id, "accept"), post(md.agent, `/api/admin/applications/${application.id}/suspend`, { reason: "بررسی" })]);
+      assert.equal(suspend.status, 200, `suspend ${i}`);
+      assert.ok(accept.status === 200 || ["QUOTE_CHANGED", "REQUEST_CHANGED"].includes(accept.body.message), `accept ${i}: ${accept.status} ${accept.body.message}`);
+      assert.deepEqual([(await prisma.quote.findUniqueOrThrow({ where: { id: q.id } })).status, (await balanceOf(c.userId)).available], ["cancelled", 100]);
+    }
+    await prisma.technicianApplication.update({ where: { id: application.id }, data: { status: "approved" } });
   });
   it("customer request page shows money", async () => {
     const { request, customer } = await quoted();
