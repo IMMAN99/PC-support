@@ -3,9 +3,10 @@ import { after, before, beforeEach, describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { existsSync, readdirSync } from "node:fs";
 import { join } from "node:path";
+import { deflateSync } from "node:zlib";
 import type { INestApplication } from "@nestjs/common";
 import { config } from "../src/config.js";
-import { detectType, stripJpegMetadata, stripPngMetadata } from "../src/documents/file-checks.js";
+import { detectType, pdfHasActiveContent, stripJpegMetadata, stripPngMetadata } from "../src/documents/file-checks.js";
 import { runRetention } from "../src/retention/retention.js";
 import { adminWithTotp, approvedTechnician, fixture, makeApp, ORIGIN, prisma, resetAll, signUpTechnician, submittedTechnician, verifyContact,
   type Agent } from "./helpers.js";
@@ -72,6 +73,19 @@ describe("document upload and access", () => {
     assert.equal((await upload(agent, "certificate", big, "big.pdf")).status, 413);
     for (let i = 0; i < 10; i++) assert.equal((await upload(agent, "certificate", fixture("agreement-sample.pdf"), `c${i}.pdf`)).status, 201);
     assert.equal((await upload(agent, "certificate", fixture("agreement-sample.pdf"), "c11.pdf")).status, 409);
+  });
+
+  it("reads the compressed object streams of a PDF too", () => {
+    const pdf = (inner: string, dict = "/Type/ObjStm/N 1/First 4/Filter/FlateDecode", data = deflateSync(Buffer.from(inner, "latin1"))) =>
+      Buffer.concat([fixture("agreement-sample.pdf"), Buffer.from(`\n9 0 obj<<${dict}/Length ${data.length}>>stream\r\n`), data, Buffer.from("\nendstream endobj\n%%EOF")]);
+    assert.equal(pdfHasActiveContent(pdf("1 0 <</Type/Page/Title(ok)>>")), false);
+    assert.equal(pdfHasActiveContent(pdf("1 0 <</S/JavaScript/JS(app.alert(1))>>")), true);
+    assert.equal(pdfHasActiveContent(pdf("1 0 <</S/#4aavaScript>>")), true);
+    assert.equal(pdfHasActiveContent(pdf("1 0 <</S/JavaScript>>", "/Type/#4fbjStm/N 1/First 4/Filter/FlateDecode/Note(obj endobj)")), true);
+    // what cannot be read cannot be checked: another filter, a predictor, or data that grows past the limit
+    assert.equal(pdfHasActiveContent(pdf("", "/Type/ObjStm/Filter/LZWDecode", Buffer.from("abc"))), true);
+    assert.equal(pdfHasActiveContent(pdf("1 0 <<>>", "/Type/ObjStm/Filter/FlateDecode/DecodeParms<</Predictor 12>>")), true);
+    assert.equal(pdfHasActiveContent(pdf("", undefined, deflateSync(Buffer.alloc(60 * 1024 * 1024)))), true);
   });
 
   it("refuses PDFs with scripts, launch actions or embedded files, also with escaped names (audit F-04)", async () => {
