@@ -1928,7 +1928,7 @@
         field.readOnly = !!customerSession;
         line.classList.toggle('hidden', !customerSession);
         if (!customerSession) return;
-        field.value = faDigits(customerSession.phone);
+        field.value = fmtDigits(customerSession.phone);
         line.querySelector('span').textContent = T('session.signedin', { phone: fmtDigits(customerSession.phone) });
       });
       // W1-7: the name fills empty name fields (still editable); the server's temporary name is the number itself
@@ -4063,7 +4063,7 @@ other: { name: "کار دیگر", type: "توضیح تو" }
     /* W2 5.4: components with lasting interface text re-render only their own labels; user text, answers and the conversation
        are never touched. Each part is isolated, so one failing part can't stop the others. */
     function onLanguageChange() {
-      const parts = [renderPortalLinks, renderPresence, renderOfficeNow, renderIntakeHours, updateThemeUI, renderPricing, syncDropLabels,
+      const parts = [renderCustomerSession, renderPresence, renderOfficeNow, renderIntakeHours, updateThemeUI, renderPricing, syncDropLabels,
         runBottleneckSimulation, () => benchTexts(benchType), ramTexts, heroRelabel, renderAiKeyStatus, updateChecklistProgress,
         updateBookingServiceCardsUI, updateIntakeCheckboxesState, updateBookVisitChoice,
         () => stepsShow(stepsIndex),
