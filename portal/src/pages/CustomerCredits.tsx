@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { FreshError } from "../components/FreshError";
 import { useSearchParams } from "react-router";
-import { api, faDate, faDigits, latinDigits, siteUrl } from "../api";
+import { api, CREDIT_TOMAN, faDate, faDigits, latinDigits, siteUrl } from "../api";
 import { ErrorNote, Icon, useAction } from "../components/ui";
 import { PlanCard } from "../components/PlanCard";
 
@@ -13,7 +13,7 @@ interface Credits {
 }
 // shortcut: copy of the site's PRICING for showing prices; the server prices the order itself (backend/src/credits/pricing.ts)
 const PACKS = [60, 300, 900];
-const price = (c: number) => Math.round((c * 7000 * (100 - (c >= 900 ? 10 : c >= 300 ? 5 : 0))) / 100 / 1000) * 1000;
+const price = (c: number) => Math.round((c * CREDIT_TOMAN * (100 - (c >= 900 ? 10 : c >= 300 ? 5 : 0))) / 100 / 1000) * 1000;
 const n = (v: number) => v.toLocaleString("fa-IR");
 const REASON: Record<string, string> = { purchase: "خرید اعتبار", adjustment: "اصلاح اعتبار", cashout_hold: "درخواست برداشت", cashout_release: "بازگشت از برداشت", expire: "پایان اعتبار",
   job_hold: "نگه‌داشته برای کار", job_release: "برگشت از کار" };
@@ -68,7 +68,7 @@ export function CustomerCredits() {
 
         <section className="card">
           <h2><Icon name="inbox" />خرید اعتبار</h2>
-          <p className="muted small">هر اعتبار {n(7000)} تومان؛ از ۳۰۰ اعتبار ۵٪ و از ۹۰۰ اعتبار ۱۰٪ تخفیف. اعتبار خریداری‌شده تا ۱۲ ماه قابل استفاده است.</p>
+          <p className="muted small">هر اعتبار {n(CREDIT_TOMAN)} تومان؛ از ۳۰۰ اعتبار ۵٪ و از ۹۰۰ اعتبار ۱۰٪ تخفیف. اعتبار خریداری‌شده تا ۱۲ ماه قابل استفاده است.</p>
           <ul className="plain credit-packs">{PACKS.map((p) => <li key={p} className="card">
             <strong>{n(p)} اعتبار</strong><span>{n(price(p))} تومان</span>
             <button type="button" className="btn btn-primary" disabled={buy.busy} onClick={() => pay(p)}>پرداخت با زرین‌پال</button>

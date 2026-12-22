@@ -42,6 +42,9 @@ function safeJson(text: string): unknown {
   try { return JSON.parse(text); } catch { return text; }
 }
 
+/** Toman per credit, for showing prices only; the server stores the charged value. backend/test/pricing.test.ts keeps it in step with the server and the site. */
+export const CREDIT_TOMAN = 7000;
+
 /** Persian/Arabic digits → Latin, for phone numbers and codes typed on Persian keyboards. */
 export function latinDigits(s: string): string {
   return s.replace(/[۰-۹]/g, (d) => String(d.charCodeAt(0) - 0x06f0)).replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 0x0660));

@@ -1,9 +1,9 @@
 import "./env.js";
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { globSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { planPrice, PLANS, priceFor } from "../src/credits/pricing.js";
+import { CREDIT_TOMAN, planPrice, PLANS, priceFor } from "../src/credits/pricing.js";
 
 // The site shows prices; the server charges them. Read the site's PRICING so the two can't drift.
 const site = readFileSync(resolve(process.cwd(), "../assets/js/site/app.js"), "utf8"); // tests run from backend/
@@ -19,6 +19,12 @@ describe("pricing", () => {
     for (const c of [min, 60, 299, 300, 899, 900, max]) assert.equal(priceFor(c).amountToman, sitePrice(c), String(c));
     assert.deepEqual(priceFor(300), { amountToman: 1_995_000, offPercent: 5 });
     assert.deepEqual(priceFor(900), { amountToman: 5_670_000, offPercent: 10 });
+  });
+  it("the portal shows the same credit price, from one constant", () => {
+    const src = resolve(process.cwd(), "../portal/src");
+    const copies = globSync("**/*.{ts,tsx}", { cwd: src }).filter((f) => !f.startsWith("test/"))
+      .flatMap((f) => [...readFileSync(resolve(src, f), "utf8").matchAll(/^.*\b7_?000\b.*$/gm)].map((m) => `${f}: ${m[0].trim()}`));
+    assert.deepEqual(copies.map((c) => c.split(" //")[0]), [`api.ts: export const CREDIT_TOMAN = ${CREDIT_TOMAN};`]);
   });
   it("plan prices match the site", () => {
     const plans = [...site.match(/plans:\s*\[([\s\S]*?)\]/)![1].matchAll(/credits:\s*(\d+),\s*off:\s*(\d+)/g)].map((m) => ({ credits: +m[1], off: +m[2] }));
