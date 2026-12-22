@@ -26,7 +26,7 @@
     "@prisma/adapter-pg": "7.10.1",
     "@prisma/client": "7.10.1",
     "@thallesp/nestjs-better-auth": "2.8.0",
-    "better-auth": "1.7.11",
+    "better-auth": "1.7.16",
     "nodemailer": "10.2.1",
     "pg": "8.23.1",
     "reflect-metadata": "0.2.2",

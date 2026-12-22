@@ -76,7 +76,7 @@ const phonePlugin = phoneNumber({
   // A new number that verifies becomes a customer account (role set in databaseHooks.user.create.before).
   signUpOnVerification: { getTempEmail: customerEmail },
   sendOTP: async ({ phoneNumber: to, code }, ctx) => {
-    await prisma.verification.updateMany({ where: { identifier: to, value: `${code}:0` }, data: { value: `${codeKey(to, code)}:0` } }); // the plugin stored it readable
+    await prisma.verification.updateMany({ where: { identifier: `phone-number-otp-${to}`, value: `${code}:0` }, data: { value: `${codeKey(to, code)}:0` } }); // the plugin stored it readable
     const ip = ipOf(ctx?.headers);
     const owner = await prisma.user.findUnique({ where: { phoneNumber: to }, select: { role: true } });
     // Staff sign in with password (+ TOTP), never by code: no SMS goes to a staff number. A customer's number still gets its

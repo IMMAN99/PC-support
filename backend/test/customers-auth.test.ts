@@ -64,7 +64,7 @@ describe("customer sign-in by SMS code", () => {
       assert.equal(res.headers["set-cookie"], undefined);
 
       // Even the real (never sent) code is refused the same way.
-      const stored = await prisma.verification.findFirstOrThrow({ where: { identifier: phone }, orderBy: { createdAt: "desc" } });
+      const stored = await prisma.verification.findFirstOrThrow({ where: { identifier: `phone-number-otp-${phone}` }, orderBy: { createdAt: "desc" } });
       const real = await verify(http, { phoneNumber: phone, code: stored.value.split(":")[0] });
       assert.deepEqual({ status: real.status, body: real.body }, { status: expected.status, body: expected.body });
       assert.equal(await prisma.session.count({ where: { userId } }), sessionsBefore);
@@ -119,7 +119,7 @@ describe("customer sign-in by SMS code", () => {
     const sessionsBefore = await prisma.session.count({ where: { userId: staff.id } });
     assert.equal((await sendOtp(agent, staffPhone)).status, 200);
     assert.equal(await smsCount(staffPhone), 0);
-    const stored = await prisma.verification.findFirstOrThrow({ where: { identifier: staffPhone }, orderBy: { createdAt: "desc" } });
+    const stored = await prisma.verification.findFirstOrThrow({ where: { identifier: `phone-number-otp-${staffPhone}` }, orderBy: { createdAt: "desc" } });
     const res = await verify(agent, { phoneNumber: staffPhone, code: stored.value.split(":")[0], updatePhoneNumber: true });
     assert.notEqual(res.status, 200, JSON.stringify(res.body));
     assert.equal(res.headers["set-cookie"], undefined);
@@ -132,7 +132,7 @@ describe("customer sign-in by SMS code", () => {
     const phone = nextMobile();
     await sendOtp(request(app.getHttpServer()), phone);
     const code = (await lastOutbox(phone, "sms")).body;
-    const row = await prisma.verification.findFirstOrThrow({ where: { identifier: phone } });
+    const row = await prisma.verification.findFirstOrThrow({ where: { identifier: `phone-number-otp-${phone}` } });
     assert.ok(!row.value.includes(code));
     assert.equal((await verify(request(app.getHttpServer()), { phoneNumber: phone, code: "000000" })).status, 400);
     assert.equal((await verify(request(app.getHttpServer()), { phoneNumber: phone, code })).status, 200);
@@ -183,7 +183,7 @@ describe("customer sign-in by SMS code", () => {
 
     it("the code expires after 300 seconds", async () => {
       const phone = nextMobile(), code = await codeFor(phone), http = request(app.getHttpServer());
-      const row = await prisma.verification.findFirstOrThrow({ where: { identifier: phone }, orderBy: { createdAt: "desc" } });
+      const row = await prisma.verification.findFirstOrThrow({ where: { identifier: `phone-number-otp-${phone}` }, orderBy: { createdAt: "desc" } });
       assert.ok(Math.abs(row.expiresAt.getTime() - row.createdAt.getTime() - 300_000) < 5_000, "stored expiry is 300 s");
       await prisma.verification.update({ where: { id: row.id }, data: { expiresAt: new Date(Date.now() - 1000) } }); // the clock passes 300 s
       const res = await verify(http, { phoneNumber: phone, code });
