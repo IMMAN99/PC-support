@@ -11,3 +11,7 @@ it("the phone's bottom action bar does not depend on focus", () => {
 it("a focused control stops above the bar", () => {
   expect(css).toMatch(/main\.has-actions :is\(input, textarea, select, button, a\) \{ scroll-margin-bottom: calc\(var\(--actions-h, 150px\) \+ 12px\); \}/);
 });
+// GR-12: a background on the native select inside Glisse's Select covers the outline Glisse draws around it.
+it("the price form leaves the select's look to Glisse", () => {
+  expect(css).not.toMatch(/\.action-panel select/);
+});

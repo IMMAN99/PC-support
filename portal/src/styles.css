@@ -342,7 +342,7 @@ details.step > summary:focus-visible { outline: 2px solid var(--accent); outline
 /* ---------- request action panel (DES-14) ---------- */
 .action-panel { margin: 14px 0; padding: 14px 16px; border: 1px solid var(--field); border-radius: 18px; background: var(--blue2); }
 .action-panel h3 { margin: 0 0 10px; }
-.action-panel textarea, .action-panel input:not(.lg-input *), .action-panel select { background: var(--card); }
+.action-panel textarea, .action-panel input:not(.lg-input *) { background: var(--card); }
 
 /* ---------- customer home: welcome (DES-18) and request cards (DES-19) ---------- */
 .welcome p { margin: 0 0 14px; color: var(--soft); }
