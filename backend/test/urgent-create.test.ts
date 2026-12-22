@@ -90,6 +90,13 @@ describe("asking for an urgent request", () => {
     await prisma.serviceRequest.updateMany({ where: { assigneeId: cast.t1.userId }, data: { status: "resolved" } });
     await prisma.technicianPresence.upsert({ where: { userId: cast.t1.userId }, create: { userId: cast.t1.userId, available: true, lastSeenAt: new Date() }, update: { available: true, lastSeenAt: new Date() } });
     assert.deepEqual([await onlineCount(), await freeNowCount()], [1, 1]);
+    // one who owes more than the limit is online but can't take a request
+    const debt = (change: number, reason: "direct_job_share" | "repayment") => prisma.techWalletEntry.create({ data: { technicianId: cast.t1.userId, change, reason } });
+    await debt(-2_000_000, "direct_job_share");
+    assert.deepEqual([await onlineCount(), await freeNowCount()], [1, 1]);
+    await debt(-1, "direct_job_share");
+    assert.deepEqual([await onlineCount(), await freeNowCount()], [1, 0]);
+    await debt(2_000_001, "repayment");
     const r = await createRequest(app);
     await prisma.serviceRequest.update({ where: { id: r.id }, data: { status: "assigned", assigneeId: cast.t1.userId } });
     assert.deepEqual([await onlineCount(), await freeNowCount()], [1, 0]);

@@ -6,13 +6,17 @@ import { ACTIVE } from "../requests/rules.js";
 import { readSettings } from "../policy/load.js";
 import { prisma } from "../prisma.js";
 import { activeLeave } from "../leave/leave.service.js";
+import { overDebtLimit } from "../wallet/wallet.js";
 import { canDoTechWork, TechWorkGuard, techActor } from "../technicians/tech-work.js";
 
 /** Online = approved technician or admin with two-step, not banned, switched to available, heartbeat within presenceFreshSeconds, not on approved leave (Q-T2). */
 export async function onlineCount(now = new Date(), freeOnly = false): Promise<number> {
+  return (await onlineIds(now, freeOnly)).length;
+}
+async function onlineIds(now: Date, freeOnly: boolean): Promise<string[]> {
   const since = new Date(now.getTime() - config.presenceFreshSeconds * 1000);
-  const [row] = await prisma.$queryRaw<{ n: number }[]>`
-    SELECT count(*)::int AS n FROM technician_presence p
+  const rows = await prisma.$queryRaw<{ id: string }[]>`
+    SELECT p."userId" AS id FROM technician_presence p
     JOIN "user" u ON u.id = p."userId"
     LEFT JOIN technician_application a ON a."userId" = p."userId"
     WHERE p.available AND p."lastSeenAt" >= ${since} AND u.banned IS NOT TRUE
@@ -20,10 +24,13 @@ export async function onlineCount(now = new Date(), freeOnly = false): Promise<n
       AND NOT EXISTS (SELECT 1 FROM leave_request l WHERE l."technicianId" = p."userId" AND l.status = 'approved'
         AND l."startsAt" <= ${now} AND COALESCE(l."endedAt", l."startsAt" + make_interval(hours => l.hours)) > ${now})
       AND NOT (${freeOnly} AND EXISTS (SELECT 1 FROM service_request r WHERE r."assigneeId" = p."userId" AND r.status::text = ANY(${ACTIVE})))`;
-  return row.n;
+  return rows.map((r) => r.id);
 }
-/** Online and without an active request: could claim right now (urgent design §9 rule 10). */
-export const freeNowCount = (now = new Date()) => onlineCount(now, true);
+/** Online, without an active request and not over the debt limit: could claim right now (urgent design §9 rule 10). */
+export async function freeNowCount(now = new Date()): Promise<number> {
+  const over = await Promise.all((await onlineIds(now, true)).map((id) => overDebtLimit(prisma, id)));
+  return over.filter((o) => !o).length;
+}
 
 let cached: { n: number; at: number } | null = null;
 let cachedFree: { n: number; at: number } | null = null;
