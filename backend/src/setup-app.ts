@@ -29,7 +29,9 @@ export function setupApp(app: INestApplication) {
   app.useGlobalFilters(new QuietErrors(app.getHttpAdapter()));
   // A missing, `null` or array body reaches the handlers as an empty object, so `body.x` reads fail validation (400) instead of crashing (audit F-15).
   app.useGlobalPipes({ transform: (v: unknown, m: ArgumentMetadata) => {
-    if (m.type === "body" && hasNul(v)) throw new BadRequestException("NUL_CHARACTER"); // PostgreSQL text cannot hold it: it would be a 500
+    if (m.type !== "custom" && hasNul(v)) throw new BadRequestException("NUL_CHARACTER"); // PostgreSQL text cannot hold it: it would be a 500
+    // `?q=a&q=b` arrives as an array: every named query value here is one string
+    if (m.type === "query" && m.data && v !== undefined && typeof v !== "string") throw new BadRequestException("INVALID_QUERY");
     return m.type === "body" && m.data === undefined && (v === null || typeof v !== "object" || Array.isArray(v)) ? {} : v;
   } });
   app.getHttpAdapter().getInstance().disable("x-powered-by");
