@@ -2,7 +2,7 @@
 
 export const STAFF_ROLES = [
   "md", "head_of_ops", "dispatcher", "support", "quality_trust", "recruiter_training",
-  "finance_manager", "billing", "product_tech", "growth", "city_lead",
+  "finance_manager", "billing", "product_tech", "growth", "city_lead", "technician_work",
 ] as const;
 export type StaffRole = (typeof STAFF_ROLES)[number];
 

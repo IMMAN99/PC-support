@@ -63,7 +63,7 @@ export const ADMIN_LINKS: [string, string, boolean?][] = [
 ];
 /** The policy action each admin link needs (policy engine); links not listed always show. */
 const LINK_ACTION: Record<string, string> = {
-  "/admin/requests": "requests.view_all", "/admin/applications": "applications.view", "/admin/admins": "staff.manage_admins", "/admin/audit": "audit.read",
+  "/admin/requests": "requests.view_all", "/admin/work": "requests.work", "/admin/applications": "applications.view", "/admin/admins": "staff.manage_admins", "/admin/audit": "audit.read",
   "/admin/outbox": "outbox.read", "/admin/change-requests": "change_requests.view", "/admin/leave": "leave.view",
   "/admin/onsite": "onsite.view", "/admin/stats": "stats.view",
   "/admin/payments": "payments.view", "/admin/credits": "balances.view", "/admin/adjustments": "balances.view", "/admin/cashouts": "cashouts.view",

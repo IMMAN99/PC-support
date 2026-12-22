@@ -7,7 +7,7 @@ import { ErrorNote } from "../components/ui";
 import { ApiError } from "../api";
 
 const ME = { id: "a1", email: "admin@example.test", name: "مدیر", role: "admin", isSenior: false, twoFactorEnabled: true };
-const ALL = ["requests.view_all", "requests.assign", "requests.cancel", "applications.view", "applications.decide", "documents.view", "people.search",
+const ALL = ["requests.view_all", "requests.work", "requests.assign", "requests.cancel", "applications.view", "applications.decide", "documents.view", "people.search",
   "technicians.senior_set", "staff.manage_admins", "staff.grant_role", "settings.edit", "leave.view", "leave.decide", "change_requests.view",
   "change_requests.decide", "audit.read", "search.stats", "outbox.read"];
 const STAFF = [{ userId: "a1", name: "مدیر", roles: ["md"] }, { userId: "a2", name: "شریک", roles: ["md", "quality_trust"] }];
@@ -46,7 +46,7 @@ describe("permission-driven admin menu", () => {
     });
     const links = await menuLinks();
     expect(links.some((t) => t.startsWith("درخواست‌های مشتری"))).toBe(true);
-    expect(links.some((t) => t.startsWith("کار فنی"))).toBe(true);
+    expect(links.some((t) => t.startsWith("کار فنی"))).toBe(false); // needs requests.work
     expect(links.some((t) => t.startsWith("مدیرها"))).toBe(false);
     expect(links.some((t) => t.startsWith("گزارش فعالیت"))).toBe(false);
   });

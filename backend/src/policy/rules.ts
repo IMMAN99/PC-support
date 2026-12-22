@@ -5,7 +5,7 @@
 import type { Ctx, Rule, StaffRole } from "./engine.js";
 
 export const ACTIONS = [
-  "requests.view_all", "requests.assign", "requests.cancel",
+  "requests.view_all", "requests.assign", "requests.cancel", "requests.work",
   "applications.view", "applications.decide", "documents.view",
   "people.search", "technicians.senior_set",
   "staff.manage_admins", "staff.grant_role", "settings.edit",
@@ -56,6 +56,7 @@ export const RULES: readonly Rule[] = [
   allow("product-tech", "product_tech", ["search.stats", "outbox.read", "audit.read"], "runs the platform"),
   allow("growth", "growth", ["stats.view"], "reads request statistics"),
   allow("city-lead", "city_lead", ["onsite.view", "onsite.assign", "onsite.schedule"], "runs the city's in-person visits"),
+  allow("technician-work", "technician_work", ["requests.work"], "takes requests from the queue and does the job"),
   // money (claude/Poshtiban_PC_Credits_Payments_Design.md §12): billing prepares and records, finance approves
   allow("billing", "billing", ["payments.view", "balances.view", "adjustments.prepare", "cashouts.view", "cashouts.prepare", "cashouts.mark_paid",
     "disputes.view", "jobs.view", "debts.view", "subscriptions.view", "wallets.view", "payouts.view", "payouts.prepare", "payouts.mark_paid"], "prepares money movements"),

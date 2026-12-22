@@ -56,6 +56,25 @@ describe("policy guard on staff routes", () => {
     assert.equal(res.body.status, "assigned");
   });
 
+  it("an admin without the technician-work role can't see the queue, claim, or be given a request", async () => {
+    const r = await createRequest(app);
+    const onsite = await createRequest(app, { type: "onsite", visitChoice: "office" });
+    const res = await dispatcher.post(`/api/queue/${r.id}/claim`).set("Origin", ORIGIN).send({});
+    assert.deepEqual([res.status, res.body.message], [403, "POLICY_DENIED:no-rule"]);
+    assert.equal((await dispatcher.get("/api/queue")).status, 403);
+    const given = await md.post(`/api/admin/requests/${r.id}/assign`).set("Origin", ORIGIN).send({ technicianId: dispatcherId });
+    assert.deepEqual([given.status, given.body.message], [409, "NOT_AN_APPROVED_TECHNICIAN"]);
+    const listed = async () => [await md.get("/api/admin/technicians"), await md.get("/api/admin/onsite/technicians")].map((x) => (x.body as { id: string }[]).some((u) => u.id === dispatcherId));
+    assert.deepEqual(await listed(), [false, false]);
+
+    await prisma.staffRoleGrant.create({ data: { userId: dispatcherId, role: "technician_work", grantedBy: "test", reason: "test" } });
+    assert.deepEqual(await listed(), [true, true]);
+    assert.equal((await dispatcher.get("/api/queue")).status, 200);
+    assert.equal((await dispatcher.post(`/api/queue/${r.id}/claim`).set("Origin", ORIGIN).send({})).status, 200);
+    await prisma.serviceRequest.deleteMany({ where: { id: { in: [r.id, onsite.id] } } });
+    await prisma.staffRoleGrant.deleteMany({ where: { userId: dispatcherId, role: "technician_work" } });
+  });
+
   it("staff without requests.view_all are refused a request's details; without requests.cancel, cancelling it", async () => {
     const r = await createRequest(app);
     const { agent: support } = await adminWithTotp(app, "support@example.test");

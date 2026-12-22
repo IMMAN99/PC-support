@@ -219,7 +219,7 @@ export const LEAVE_ERRORS: Record<string, string> = { NOT_CANCELLABLE: "این �
 export const STAFF_ROLE: Record<string, string> = {
   md: "مدیرعامل", head_of_ops: "مدیر عملیات", dispatcher: "توزیع‌کننده", support: "پشتیبانی", quality_trust: "کیفیت و اعتماد",
   recruiter_training: "جذب و آموزش", finance_manager: "مدیر مالی", billing: "حسابداری و پرداخت", product_tech: "محصول و فنی",
-  growth: "رشد و بازاریابی", city_lead: "مسئول دفتر شهر",
+  growth: "رشد و بازاریابی", city_lead: "مسئول دفتر شهر", technician_work: "کارشناس داخلی",
 };
 /** One line per staff role for «نقش‌های من»: what the role does. Approved by the owner 2026-12-12; growth and city_lead lines approved 2026-12-16. */
 export const STAFF_ROLE_JOB: Record<string, string> = {
@@ -234,6 +234,7 @@ export const STAFF_ROLE_JOB: Record<string, string> = {
   billing: "پرداخت‌ها را می‌بیند و اصلاح اعتبار و برداشت‌ها را آماده می‌کند.",
   growth: "آمار درخواست‌ها را می‌خواند.",
   city_lead: "ویزیت‌های حضوری شهر را اداره می‌کند.",
+  technician_work: "درخواست‌ها را از صف برمی‌دارد و خودش انجام می‌دهد.",
 };
 /** Policy refusals by rule (POLICY_DENIED:<rule>); other rules get the general 403 text. Approved 2026-12-10. */
 const POLICY_DENIED: Record<string, string> = {

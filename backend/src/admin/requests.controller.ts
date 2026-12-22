@@ -5,6 +5,7 @@ import type { RequestStatus, RequestType } from "../generated/prisma/enums.js";
 import { normalizeUsername } from "../auth/username.js";
 import { AdminOnly } from "../auth/admin-only.decorator.js";
 import { config } from "../config.js";
+import { workingAdmins } from "../technicians/tech-work.js";
 import { prisma } from "../prisma.js";
 import { TOPICS } from "../requests/topics.js";
 import { adminAssign, adminUnassign, move } from "../requests/moves.js";
@@ -76,7 +77,7 @@ export class AdminRequestsController {
     const approved = await prisma.technicianApplication.findMany({ where: { status: "approved" }, select: { userId: true } });
     const users = await prisma.user.findMany({ select: { id: true, name: true, isSenior: true, role: true },
       where: { AND: [{ OR: [{ banned: false }, { banned: null }] },
-        { OR: [{ id: { in: approved.map((a) => a.userId) } }, { role: "admin", twoFactorEnabled: true }] }] } });
+        { OR: [{ id: { in: approved.map((a) => a.userId) } }, { id: { in: await workingAdmins() } }] }] } });
     const busy = await prisma.serviceRequest.findMany({ where: { status: { in: ["assigned", "in_progress", "waiting_customer"] } }, select: { assigneeId: true } });
     return users.map(({ role, ...u }) => ({ ...u, isSenior: role === "admin" ? true : u.isSenior, busy: busy.some((b) => b.assigneeId === u.id) }));
   }

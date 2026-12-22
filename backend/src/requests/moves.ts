@@ -3,6 +3,7 @@ import type { RequestStatus } from "../generated/prisma/enums.js";
 import { Prisma } from "../generated/prisma/client.js";
 import { config } from "../config.js";
 import { prisma } from "../prisma.js";
+import { workingAdmins } from "../technicians/tech-work.js";
 import { debtLimitInTx } from "../wallet/wallet.js";
 import { releaseLiveQuotes } from "../jobs/jobs.js";
 import { refundUrgent, restartUrgent, settleUrgentOnClaim } from "../jobs/urgent.js";
@@ -95,11 +96,11 @@ export async function backToQueue(tx: Tx, r: { id: string; status: RequestStatus
   if (r.status === "assigned" && r.assigneeId) await restartUrgent(tx, r.id, r.assigneeId, actorId);
 }
 
-/** Who may be given a request: an approved, unbanned technician (on-site work for in-person) or an admin with two-step; seniors for escalated. */
+/** Who may be given a request: an approved, unbanned technician (on-site work for in-person) or an admin who does technician work; seniors for escalated. */
 async function assertAssignableTarget(r: { status: RequestStatus; type: string }, technicianId: string) {
   const tech = await prisma.user.findUnique({ where: { id: technicianId } });
   const app = await prisma.technicianApplication.findUnique({ where: { userId: technicianId } });
-  const okTarget = tech?.role === "admin" ? !!tech.twoFactorEnabled && !tech.banned : tech?.role === "technician" && app?.status === "approved" && !tech.banned;
+  const okTarget = tech?.role === "admin" ? (await workingAdmins()).includes(technicianId) : tech?.role === "technician" && app?.status === "approved" && !tech.banned;
   if (!tech || !okTarget) throw new ConflictException("NOT_AN_APPROVED_TECHNICIAN");
   if (r.status === "escalated" && !tech.isSenior && tech.role !== "admin") throw new ConflictException("SENIORS_ONLY");
   if (r.type === "onsite" && tech.role !== "admin" && !(await prisma.technicianProfile.findUnique({ where: { userId: technicianId }, select: { onSite: true } }))?.onSite) {

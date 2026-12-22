@@ -2,6 +2,7 @@ import { BadRequestException, Body, Controller, Get, HttpCode, Param, ParseUUIDP
 import type { Request } from "express";
 import { AdminOnly } from "../auth/admin-only.decorator.js";
 import { Can } from "../policy/can.decorator.js";
+import { workingAdmins } from "../technicians/tech-work.js";
 import { prisma } from "../prisma.js";
 import { adminAssign, adminUnassign, loadOnsite, scheduleVisit, swapTechnician } from "../requests/moves.js";
 
@@ -39,7 +40,7 @@ export class OnsiteController {
     const onsite = await prisma.technicianProfile.findMany({ where: { onSite: true, userId: { in: approved.map((a) => a.userId) } }, select: { userId: true, serviceArea: true } });
     const users = await prisma.user.findMany({ select: { id: true, name: true, isSenior: true, role: true },
       where: { AND: [{ OR: [{ banned: false }, { banned: null }] },
-        { OR: [{ id: { in: onsite.map((o) => o.userId) }, role: "technician" }, { role: "admin", twoFactorEnabled: true }] }] } });
+        { OR: [{ id: { in: onsite.map((o) => o.userId) }, role: "technician" }, { id: { in: await workingAdmins() } }] }] } });
     const busy = await prisma.serviceRequest.findMany({ where: { status: { in: ["assigned", "in_progress", "waiting_customer"] } }, select: { assigneeId: true } });
     // "busy" is the one active job; upcoming visits are counted apart so the city lead sees a full diary too
     const visits = await prisma.serviceRequest.findMany({ where: { status: "appointment_scheduled", appointmentAt: { gte: new Date() } }, select: { assigneeId: true } });
