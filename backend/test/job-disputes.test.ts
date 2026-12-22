@@ -97,6 +97,17 @@ describe("disputes, job records and the sweep", () => {
     assert.equal(await sweepJobs(new Date()), 0);
     assert.equal((await prisma.quote.findUniqueOrThrow({ where: { id: quoteId } })).chargedBy, "auto");
   });
+  it("one job that can't be charged doesn't stop the jobs after it", async () => {
+    const stuck = await doneJob(), next = await doneJob();
+    for (const j of [stuck, next]) await age(j.quoteId, 49);
+    const status = async (id: string) => (await prisma.quote.findUniqueOrThrow({ where: { id } })).status;
+    await prisma.$executeRawUnsafe("CREATE FUNCTION test_stuck() RETURNS trigger LANGUAGE plpgsql AS 'BEGIN RAISE EXCEPTION ''stuck''; END'");
+    await prisma.$executeRawUnsafe(`CREATE TRIGGER test_stuck BEFORE UPDATE ON quote FOR EACH ROW WHEN (OLD.id = '${stuck.quoteId}') EXECUTE FUNCTION test_stuck()`);
+    try { assert.equal(await sweepJobs(new Date()), 1); } finally { await prisma.$executeRawUnsafe("DROP FUNCTION test_stuck CASCADE"); }
+    assert.deepEqual([await status(stuck.quoteId), await status(next.quoteId)], ["done", "charged"]);
+    assert.equal(await sweepJobs(new Date()), 1); // tried again next hour
+    assert.equal(await status(stuck.quoteId), "charged");
+  });
   it("confirm and sweep at once charge once", async () => {
     const { request, customer, quoteId } = await doneJob();
     await age(quoteId, 49);
