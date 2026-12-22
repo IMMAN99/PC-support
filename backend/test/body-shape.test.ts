@@ -40,7 +40,7 @@ describe("request body shape", () => {
     const customer = (await customerAgent(app)).agent;
     const anonymous = request.agent(app.getHttpServer());
     for (const [agent, path] of [[anonymous, "/api/payments/callback?Authority=%00"], [customer, "/api/customer/requests/%00"], [admin, "/api/admin/credits/%00"], [admin, "/api/admin/debts/%00"],
-      [admin, "/api/admin/requests?customerUsername=%00"], [admin, "/api/admin/credits?q=aaa&q=bbb"], [admin, "/api/admin/jobs?technicianId=a&technicianId=b"]] as const)
+      [admin, "/api/admin/requests?customerUsername=%00"], [admin, "/api/admin/jobs?technicianId=a&technicianId=b"]] as const)
       assert.equal((await agent.get(path)).status, 400, path);
     assert.equal((await anonymous.get("/api/payments/callback?Authority=unknown&Status=NOK")).status, 302);
   });

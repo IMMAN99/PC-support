@@ -47,7 +47,7 @@ export function AdminCredits() {
   const act = useAction();
   useEffect(() => {
     if (q.trim().length < 3) { setFound([]); return; }
-    const t = setTimeout(() => { api<typeof found>(`/api/admin/credits?q=${encodeURIComponent(q.trim())}`).then(setFound).catch(() => setFound([])); }, 300);
+    const t = setTimeout(() => { api<typeof found>("/api/admin/credits/search", { method: "POST", json: { q: q.trim() } }).then(setFound).catch(() => setFound([])); }, 300);
     return () => clearTimeout(t);
   }, [q]);
   const open = (id: string) => { setDone(false); api<Detail>(`/api/admin/credits/${id}`).then(setD).catch(() => setD(null)); };
@@ -61,7 +61,7 @@ export function AdminCredits() {
   const purchases = d?.lots.filter((l) => l.source === "purchase") ?? [];
   return <main className="wide">
     <h1>اعتبار مشتری‌ها</h1>
-    <label className="field"><span>جست‌وجوی مشتری (نام یا شماره)</span><input value={q} onChange={(e) => setQ(e.target.value)} /></label>
+    <label className="field"><span>جست‌وجوی مشتری (نام یا شمارهٔ کامل موبایل)</span><input value={q} onChange={(e) => setQ(e.target.value)} /></label>
     {found.length > 0 && <ul className="plain row-actions">{found.map((f) => <li key={f.id}><button type="button" className="btn-ghost" onClick={() => open(f.id)}>
       {faDigits(f.name)} · {f.phone ? faDigits(f.phone) : "—"} · {n(f.available)} اعتبار</button></li>)}</ul>}
     {d && <section className="card">

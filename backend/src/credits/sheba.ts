@@ -8,3 +8,5 @@ export function isValidSheba(s: string): boolean {
 }
 export const shebaLast4 = (s: string) => s.slice(-4);
 export const maskPhone = (p: string | null | undefined) => (p && p.length >= 8 ? `${p.slice(0, 4)}***${p.slice(-4)}` : null);
+/** A customer's name for staff who see the number masked: an account without a name carries its number there. */
+export const shownName = (u: { name: string; phoneNumber: string | null } | null | undefined) => (u ? (u.name === u.phoneNumber ? maskPhone(u.phoneNumber) : u.name) : null);

@@ -1,10 +1,11 @@
-import { Controller, Get, NotFoundException, Param, Query } from "@nestjs/common";
+import { Body, Controller, Get, HttpCode, NotFoundException, Param, Post, Query } from "@nestjs/common";
 import { AdminOnly } from "../auth/admin-only.decorator.js";
 import { Can } from "../policy/can.decorator.js";
 import type { PaymentStatus } from "../generated/prisma/client.js";
 import { prisma } from "../prisma.js";
+import { latinDigits } from "../requests/rules.js";
 import { balanceOf } from "./ledger.js";
-import { maskPhone } from "./sheba.js";
+import { maskPhone, shownName } from "./sheba.js";
 
 const PAY_STATUSES: PaymentStatus[] = ["created", "pending", "paid", "failed", "cancelled", "expired"];
 
@@ -17,17 +18,19 @@ export class MoneyAdminController {
   async payments(@Query("status") status?: string) {
     const rows = await prisma.payment.findMany({ where: PAY_STATUSES.includes(status as PaymentStatus) ? { status: status as PaymentStatus } : {},
       orderBy: { createdAt: "desc" }, take: 200, include: { user: { select: { name: true, phoneNumber: true } } } });
-    return rows.map(({ user, authority: _a, ...p }) => ({ ...p, customerName: user?.name ?? null, customerPhone: maskPhone(user?.phoneNumber) }));
+    return rows.map(({ user, authority: _a, ...p }) => ({ ...p, customerName: shownName(user), customerPhone: maskPhone(user?.phoneNumber) }));
   }
 
-  @Get("credits")
+  /** By name, or by the whole mobile number: the answer masks the number, so parts of it must not find anyone. In the body, never in the address. */
+  @Post("credits/search")
   @Can("balances.view")
-  async search(@Query("q") q?: string) {
-    const term = (q ?? "").trim();
+  @HttpCode(200)
+  async search(@Body() b: { q?: unknown }) {
+    const term = typeof b?.q === "string" ? b.q.trim() : "";
     if (term.length < 3) return [];
-    const users = await prisma.user.findMany({ where: { role: "customer", OR: [{ name: { contains: term, mode: "insensitive" } }, { phoneNumber: { contains: term } }] },
+    const users = await prisma.user.findMany({ where: { role: "customer", OR: [{ phoneNumber: latinDigits(term) }, ...(/\p{L}/u.test(term) ? [{ name: { contains: term, mode: "insensitive" as const } }] : [])] },
       take: 20, select: { id: true, name: true, phoneNumber: true } });
-    return Promise.all(users.map(async (u) => ({ id: u.id, name: u.name, phone: maskPhone(u.phoneNumber), ...(await balanceOf(u.id)) })));
+    return Promise.all(users.map(async (u) => ({ id: u.id, name: shownName(u), phone: maskPhone(u.phoneNumber), ...(await balanceOf(u.id)) })));
   }
 
   @Get("credits/:userId")
@@ -44,7 +47,7 @@ export class MoneyAdminController {
       prisma.creditAdjustment.findMany({ where: { userId }, orderBy: { createdAt: "desc" }, take: 50 }),
       prisma.cashout.findMany({ where: { userId }, orderBy: { createdAt: "desc" }, take: 20, select: { id: true, credits: true, amountToman: true, status: true, createdAt: true } }),
     ]);
-    return { id: u.id, name: u.name, phone: maskPhone(u.phoneNumber), ...balance,
+    return { id: u.id, name: shownName(u), phone: maskPhone(u.phoneNumber), ...balance,
       lots: lots.map((l) => ({ id: l.id, source: l.source, credits: l.credits, remaining: left.get(l.id) ?? 0, tomanPerCredit: l.tomanPerCredit, expiresAt: l.expiresAt, createdAt: l.createdAt })),
       ledger, adjustments, cashouts };
   }

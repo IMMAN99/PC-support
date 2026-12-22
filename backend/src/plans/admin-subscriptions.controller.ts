@@ -3,7 +3,7 @@ import { AdminOnly } from "../auth/admin-only.decorator.js";
 import { Can } from "../policy/can.decorator.js";
 import { prisma } from "../prisma.js";
 import { readSettings } from "../policy/load.js";
-import { maskPhone } from "../credits/sheba.js";
+import { maskPhone, shownName } from "../credits/sheba.js";
 
 const DAY_MS = 86_400_000;
 
@@ -30,7 +30,7 @@ export class AdminSubscriptionsController {
       const isEnding = !!active && ahead === 0 && active.endsAt.getTime() - now.getTime() <= days * DAY_MS;
       const keep = state === "active" ? !!active : state === "ending" ? isEnding : !active && ahead === 0 && latest.endsAt <= now;
       if (!keep) continue;
-      out.push({ userId, name: shown.user?.name ?? null, phone: maskPhone(shown.user?.phoneNumber), plan: shown.plan, endsAt: shown.endsAt,
+      out.push({ userId, name: shownName(shown.user), phone: maskPhone(shown.user?.phoneNumber), plan: shown.plan, endsAt: shown.endsAt,
         paidAheadMonths: ahead, priorityUsed: shown.priorityUsed, priorityLimit: limit, deviceCount: shown.devices.length });
     }
     return out.slice(0, 200);
