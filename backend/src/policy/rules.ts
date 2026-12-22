@@ -35,7 +35,7 @@ const overLimit = (c: Ctx): boolean => {
   const r = c.record ?? {};
   if (c.action === "cashouts.approve") return Number(r.amountToman ?? 0) > c.env.cashoutLimitToman;
   // paid straight to the technician: the refund is company money until they repay it
-  if (c.action === "disputes.decide") return r.approve === true && r.payMethod === "direct" && Number(r.credits ?? 0) > c.env.refundLimitCredits;
+  if (c.action === "disputes.decide") return r.approve === true && r.payMethod === "direct" && Number(r.recentCredits ?? 0) + Number(r.credits ?? 0) > c.env.refundLimitCredits;
   if (c.action === "payouts.approve") return Number(r.amountToman ?? 0) > c.env.payoutLimitToman;
   const limit = r.kind === "refund" ? c.env.refundLimitCredits : c.env.goodwillLimitCredits;
   return Number(r.credits ?? 0) > limit || Number(r.recentCredits ?? 0) + Number(r.credits ?? 0) > limit;

@@ -136,6 +136,17 @@ describe("disputes, job records and the sweep", () => {
     assert.deepEqual(await cash(), [190, 190]); // a later debt of the technician is not this customer's problem
     await settle(t1.userId);
   });
+  it("small direct refunds of one customer add up over 30 days", async () => {
+    const one = await doneJob({ direct: true });
+    await prisma.quote.update({ where: { id: one.quoteId }, data: { credits: 30 } });
+    await dispute(one.customer, one.request.code, one.quoteId);
+    assert.equal((await post(finance.agent, `/api/admin/disputes/${await disputeId(one.quoteId)}/approve`, { note: "پس می‌دهیم" })).status, 200);
+    const two = await doneJob({ direct: true });
+    await prisma.quote.update({ where: { id: two.quoteId }, data: { credits: 30, customerId: one.customer.userId } });
+    await prisma.serviceRequest.update({ where: { id: two.request.id }, data: { customerId: one.customer.userId } });
+    await dispute(one.customer, two.request.code, two.quoteId);
+    assert.equal((await post(finance.agent, `/api/admin/disputes/${await disputeId(two.quoteId)}/approve`, { note: "پس می‌دهیم" })).body.message, "POLICY_DENIED:over-limit-needs-md");
+  });
   it("finance still rejects a large direct dispute, and approves a small one", async () => {
     const big = await doneJob({ direct: true });
     await dispute(big.customer, big.request.code, big.quoteId);
