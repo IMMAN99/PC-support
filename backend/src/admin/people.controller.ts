@@ -7,6 +7,7 @@ import { writeAudit } from "../audit/audit.js";
 import { auth } from "../auth/auth.js";
 import { config } from "../config.js";
 import { prisma } from "../prisma.js";
+import { shownName } from "../credits/sheba.js";
 import { releaseHeldWork } from "../applications/transitions.js";
 import { createAdmin } from "../cli/create-admin.js";
 import { Prisma } from "../generated/prisma/client.js";
@@ -45,8 +46,8 @@ export class AdminPeopleController {
       const page = await searchPage(
         { from: Prisma.sql`"user" u`, text: Prisma.sql`u."searchText"`, createdAt: Prisma.sql`u."createdAt"`, id: Prisma.sql`u.id`, where: [] },
         words, null, 20, {});
-      const rows = await prisma.user.findMany({ where: { id: { in: page.ids } }, select: { id: true, name: true, role: true, username: true } });
-      const items = orderedByIds(page.ids, rows);
+      const rows = await prisma.user.findMany({ where: { id: { in: page.ids } }, select: { id: true, name: true, role: true, username: true, phoneNumber: true } });
+      const items = orderedByIds(page.ids, rows).map(({ phoneNumber, ...u }) => ({ ...u, name: shownName({ name: u.name, phoneNumber }) }));
       return { mode: page.mode, results: items.length, response: items };
     }, { emptyWhenNoQuery: [] });
   }

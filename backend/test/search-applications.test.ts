@@ -192,6 +192,9 @@ describe("admin application search (S-2) and people picker", () => {
       assert.deepEqual((await picker({ q: "find.me@example" })).body.map((p: Person) => p.id), [t.id]);
       assert.deepEqual((await picker({ q: t.username })).body.map((p: Person) => p.id), [t.id]);
       assert.deepEqual((await picker({ q: "0912777" })).body.map((p: Person) => p.id), [t.id]);
+      const c = await customerAgent(app); // no name yet: the account carries its number there, and the picker never shows a number
+      const [shown] = (await picker({ q: c.phone })).body as Person[];
+      assert.deepEqual([shown.id, (shown as Person & { name: string }).name], [c.userId, `${c.phone.slice(0, 4)}***${c.phone.slice(-4)}`]);
       assert.deepEqual((await picker({ q: "کاربر یکنا" })).body.map((p: Person) => p.id), [t.id]);
       await prisma.$executeRawUnsafe(`INSERT INTO "user" (id, name, email, "emailVerified", "createdAt", "updatedAt")
         SELECT 'bulk' || g, 'انبوه ' || g, 'bulk' || g || '@example.test', false, now(), now() FROM generate_series(1, 25) g`);

@@ -80,8 +80,8 @@ ln -sfn /opt/poshtiban/app/portal/dist /opt/poshtiban/portal
 
 Create `/etc/poshtiban/api.env` (`mkdir -p /etc/poshtiban && chmod 700 /etc/poshtiban`), then `chmod 600` the file.
 Generate the secret on the server with `node -e "console.log(require('crypto').randomBytes(32).toString('base64url'))"`;
-never copy it from your computer. Changing it later signs everyone out and resets the sign-in failure counters and SMS limits
-(they are keyed by it).
+never copy it from your computer. Changing it later signs everyone out and resets the sign-in failure counters, the SMS limits
+and the once-only free check and welcome discount (they are keyed by it).
 
 ```ini
 NODE_ENV=production
@@ -98,7 +98,7 @@ SMS_TEMPLATE=YOUR_TEMPLATE_ID      # sms.ir: the number; Kavenegar: the name
 SMS_TEMPLATE_PARAM=Code            # sms.ir only: the parameter name in the template, without #
 SMS_PLAN_TEMPLATE=YOUR_PLAN_TEMPLATE  # plan renewal reminder (see below); empty = reminders skipped
 SMTP_URL=smtps://USER:PASSWORD@SMTP_HOST:465
-SMTP_FROM=Poshtiban PC <no-reply@your-domain>
+SMTP_FROM="Poshtiban PC <no-reply@your-domain>"
 PAYMENT_GATEWAY=zarinpal
 ZARINPAL_MERCHANT_ID=YOUR_MERCHANT_CODE
 ```

@@ -62,6 +62,7 @@ describe("policy guard on staff routes", () => {
     const res = await dispatcher.post(`/api/queue/${r.id}/claim`).set("Origin", ORIGIN).send({});
     assert.deepEqual([res.status, res.body.message], [403, "POLICY_DENIED:no-rule"]);
     assert.equal((await dispatcher.get("/api/queue")).status, 403);
+    assert.equal((await dispatcher.post("/api/presence/heartbeat").set("Origin", ORIGIN).send({ available: true })).status, 403); // nor counts as online
     const given = await md.post(`/api/admin/requests/${r.id}/assign`).set("Origin", ORIGIN).send({ technicianId: dispatcherId });
     assert.deepEqual([given.status, given.body.message], [409, "NOT_AN_APPROVED_TECHNICIAN"]);
     const listed = async () => [await md.get("/api/admin/technicians"), await md.get("/api/admin/onsite/technicians")].map((x) => (x.body as { id: string }[]).some((u) => u.id === dispatcherId));
