@@ -65,6 +65,7 @@ describe("urgent: cancel, release, dispute", () => {
     const [q] = await fees(r.id);
     assert.ok(q.refundedAt);
     assert.deepEqual([await credit(c.userId), await wallet(q.id)], [100, BACK]);
+    assert.equal((await balanceOf(c.userId)).cashable, 0); // bought credit comes back as bought credit
     assert.ok(await prisma.auditLog.findFirst({ where: { action: "request.urgent_refunded", target: r.id } }));
   });
   it("staff cancel after the answer: fee back; at the customer's request: kept", async () => {

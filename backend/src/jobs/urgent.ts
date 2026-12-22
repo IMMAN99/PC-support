@@ -1,5 +1,5 @@
 import { ConflictException } from "@nestjs/common";
-import { holdForQuote, lockUser, refundQuote } from "../credits/ledger.js";
+import { holdForQuote, lockUser, releaseQuote } from "../credits/ledger.js";
 import { readSettings } from "../policy/load.js";
 import { prisma } from "../prisma.js";
 import { chargeQuote, releaseLiveQuotes, type Tx } from "./jobs.js";
@@ -48,7 +48,7 @@ async function missed(tx: Tx, requestId: string): Promise<void> {
 export async function refundUrgent(tx: Tx, requestId: string, actorId: string | null): Promise<void> {
   const q = await tx.quote.findFirst({ where: { requestId, kind: "urgent_fee", status: "charged", refundedAt: null } });
   if (!q || !(await tx.quote.updateMany({ where: { id: q.id, refundedAt: null }, data: { refundedAt: new Date() } })).count) return;
-  await refundQuote(tx, q.id, actorId);
+  await releaseQuote(tx, q.id); // back into the lots it came from: bought credit stays bought credit
   await reverseEarning(tx, q.id, actorId);
   await tx.auditLog.create({ data: { action: "request.urgent_refunded", actorId, target: requestId, details: { quoteId: q.id, credits: q.credits } } });
 }
