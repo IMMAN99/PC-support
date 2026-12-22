@@ -35,6 +35,13 @@ def make_admin(email: str):
     subprocess.run(["node", "--input-type=module", "-e", script], cwd=ROOT / "backend", check=True,
                    env={**os.environ, "SMOKE_EMAIL": email, "SMOKE_PASSWORD": PASSWORD})
 
+def email_link(email: str) -> str:
+    """The verification link from the development outbox: the person has no session yet, so the page can't show it."""
+    script = ("import {prisma} from './dist/prisma.js'; const m = await prisma.devOutbox.findFirst({where: {recipient: process.env.SMOKE_EMAIL, channel: 'email'},"
+              " orderBy: {createdAt: 'desc'}}); console.log(m.body.match(/https?:\\/\\/\\S+/)[0]); await prisma.$disconnect();")
+    return subprocess.run(["node", "--input-type=module", "-e", script], cwd=ROOT / "backend", check=True, capture_output=True, text=True,
+                          env={**os.environ, "SMOKE_EMAIL": email}).stdout.strip()
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--shots", help="folder for screenshots")
@@ -133,9 +140,8 @@ def main():
         tech.get_by_label("رمز عبور (حداقل ۱۲ حرف)").fill(PASSWORD)
         for box in tech.get_by_role("checkbox").all(): box.check()
         tech.get_by_role("button", name="ساخت حساب").click()
-        tech.wait_for_url("**/verify")
-        expect(tech.locator(".note.dev")).to_contain_text("پیام‌های آزمایشی")
-        tech.locator(".note.dev a").first.click()          # email link → API verifies → back to the portal
+        expect(tech.get_by_role("heading", name="ایمیلت را باز کن")).to_be_visible()
+        tech.goto(email_link(tech_email))                  # email link → API verifies and signs in → back to the portal
         tech.wait_for_url("**/verify**")
         expect(tech.get_by_text("تأیید شد").first).to_be_visible()
         tech.get_by_label("شمارهٔ موبایل").fill("".join("۰۱۲۳۴۵۶۷۸۹"[int(c)] for c in mobile))  # Persian digits on purpose

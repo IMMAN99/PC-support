@@ -41,6 +41,7 @@ describe("usernames", () => {
 
   it("sign-up stores the normalized username and keeps the typed form for display", async () => {
     assert.equal((await signUp("u1@example.test", "Sara_K")).status, 201);
+    await prisma.user.update({ where: { email: "u1@example.test" }, data: { emailVerified: true } }); // the emailed link was opened
     const res = await byUsername("SARA_K");
     assert.equal(res.status, 200, JSON.stringify(res.body));
     assert.ok(res.headers["set-cookie"]);

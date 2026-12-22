@@ -42,7 +42,7 @@ export class TechnicianAccountController {
     // Same rules as submitting: at least one skill and tool, and an area when working on site.
     if (!data.skills.length || !data.tools.length) throw new BadRequestException("INVALID_LIST");
     if (data.onSite && !area) throw new BadRequestException("SERVICE_AREA_REQUIRED");
-    if (data.onSite && !old.onSite) { // A-17: uploads close at approval, so what is on file was reviewed
+    if (data.onSite && !old.onSite) { // A-17: after approval a document gets on file only through a change request an admin approved
       const have = new Set((await prisma.technicianDocument.findMany({ where: { userId: s.user.id, deletedAt: null }, select: { type: true } })).map((d) => d.type));
       if (requiredDocuments(true).some((t) => !have.has(t))) throw new ConflictException("DOCUMENTS_REQUIRED");
     }

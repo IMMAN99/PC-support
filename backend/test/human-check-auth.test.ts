@@ -39,7 +39,8 @@ describe("human check on better-auth routes (send-otp, password reset, staff ste
 
   it("send_verification_email_needs_check_only_when_signed_out", async () => {
     const email = "verify-mail@example.test";
-    const agent = await signUpTechnician(app, email);   // unverified email: a link is mailed on sign-up
+    const agent = await signUpTechnician(app, email);
+    await prisma.user.update({ where: { email }, data: { emailVerified: false } }); // a session from before the emailed link was required
     const body = { email, callbackURL: `${ORIGIN}/verify` };
     const mails = () => prisma.devOutbox.count({ where: { recipient: email, channel: "email" } });
     const before = await mails();

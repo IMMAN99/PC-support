@@ -46,7 +46,7 @@ Open the portal at `http://127.0.0.1:5173` and the website at `http://127.0.0.1:
 Use the sample documents in `backend\fixtures\synthetic\` — they are clearly marked «نمونهٔ آزمایشی». **Do not upload real ID documents** while this is a prototype.
 
 1. **Technician sign-up:** open `/signup`, fill in name, email, «نام کاربری» (3–30 characters: Persian or Latin letters, digits, `_` and `.`; not digits only) and a password of 12+ characters, tick both boxes, press «ساخت حساب».
-2. **Verify:** on the next page, the yellow «پیام‌های آزمایشی» box shows the email link — click it. Then type a mobile number (Persian or Latin digits), press «فرستادن کد», and type the 6-digit code that appears in the yellow box.
+2. **Verify:** the email link signs the technician in. It is in the admin page «پیام‌های آزمایشی» (`/admin/outbox`, see step 4 for the admin sign-in): copy it into the technician's window. Sign-in with the password works only after this link was opened. Then type a mobile number (Persian or Latin digits), press «فرستادن کد», and type the 6-digit code that appears in the yellow box.
 3. **Application:** tick skills and a tool, enter years of experience, save; upload `national-id-sample.png` as «کارت ملی»; tick the code of conduct and press «ثبت پذیرش»; press «ارسال درخواست».
 4. **Admin:** in a **private/incognito window**, open `/signin` and sign in with the admin from `npm run admin:create`. The first time, you are sent to the TOTP page: enter your password, scan the QR code with your authenticator app, save the backup codes, and type the 6-digit code.
 5. **Review:** in «درخواست‌های همکاری», open the technician, press «شروع بررسی», look at the document («مشاهده»), record the interview, then «تأیید» — or try «درخواست اطلاعات بیشتر» / «رد».

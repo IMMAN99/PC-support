@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { betterAuth } from "better-auth";
 import { prismaAdapter } from "better-auth/adapters/prisma";
 import { APIError, createAuthMiddleware } from "better-auth/api";
@@ -104,7 +105,14 @@ export const auth = betterAuth({
     // Sign-up runs only through POST /api/technicians/sign-up (it records policy consent); the
     // public Better Auth route is refused in the hook below.
     minPasswordLength: 12,
+    // No session at sign-up, so the library gives a taken email the same answer as a new one (audit N-7); the emailed link signs in.
+    autoSignIn: false,
     revokeSessionsOnPasswordReset: true,
+    // The reset link reached the mailbox, which is all that email verification proves: the way in for someone who lost the first link.
+    onPasswordReset: async ({ user }) => {
+      const u = await prisma.user.update({ where: { id: user.id }, data: { emailVerified: true }, select: { phoneNumberVerified: true } });
+      if (u.phoneNumberVerified) await promoteWhenContactVerified(user.id);
+    },
     // Not awaited: waiting for the mail server would make a known email answer slower than an unknown one.
     sendResetPassword: async ({ user, url }) => {
       sendInBackground(sendEmail(user.email, "بازیابی رمز عبور پشتیبان پی‌سی", `برای گذاشتن رمز تازه، این پیوند را باز کن: ${url}\nاگر این درخواست از طرف تو نبود، این پیام را نادیده بگیر.`));
@@ -112,6 +120,7 @@ export const auth = betterAuth({
   },
   emailVerification: {
     sendOnSignUp: true,
+    autoSignInAfterVerification: true,
     sendVerificationEmail: async ({ user, url }) => {
       sendInBackground(sendEmail(user.email, "تأیید ایمیل پشتیبان پی‌سی", `برای تأیید ایمیلت، این پیوند را باز کن: ${url}`)); // not awaited, as above
     },
@@ -185,6 +194,9 @@ export const auth = betterAuth({
         if (key && ctx.body) tried.set(ctx.body, { kind: second ? SECOND_STEP : LOGIN, key });
         if (key && await lockedNow(second ? SECOND_STEP : LOGIN, key, ipOf(ctx.headers))) throw new APIError("TOO_MANY_REQUESTS", { code: "ACCOUNT_LOCKED", message: "ACCOUNT_LOCKED" });
         // After 3 wrong passwords from one address, the next password try needs a solved check (the header is spent only then).
+        // Before its emailed link is opened, a new technician account answers every password like a wrong one: otherwise signing up and
+        // then signing in would tell whether the email was free. The random password takes the normal path (same hash time, same lock).
+        if (!second && ctx.body && await awaitsEmailLink(ctx.path, ctx.body)) ctx.body.password = randomUUID();
         if (key && !second && overHttp && await failureCount(key, ipOf(ctx.headers) ?? "") >= 3) humanCheck(ctx.headers, true);
       }
       if (ctx.path === "/update-user" && overHttp) {
@@ -331,6 +343,11 @@ export const auth = betterAuth({
 /** The account and kind of a sign-in or second-step try, read in hooks.before and used in hooks.after (keyed by the request body). */
 const tried = new WeakMap<object, { kind: LockKind; key: string }>();
 const TWO_FACTOR_PATHS = ["/two-factor/verify-totp", "/two-factor/verify-backup-code"];
+
+async function awaitsEmailLink(path: string, body: Record<string, unknown>): Promise<boolean> {
+  const where = path === "/sign-in/email" ? { email: String(body.email ?? "").trim().toLowerCase() } : { username: String(body.username ?? "") };
+  return !!(await prisma.user.findFirst({ where: { ...where, role: "technician", emailVerified: false }, select: { id: true } }));
+}
 
 async function loginKey(path: string, body: Record<string, unknown> | undefined): Promise<string | null> {
   const email = path === "/sign-in/email" ? String(body?.email ?? "").trim().toLowerCase() : null;
