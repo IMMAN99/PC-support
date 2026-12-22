@@ -7,7 +7,7 @@ import vm from "node:vm";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import fa from "../src/copy.fa.json";
-import { errorKey } from "../src/api";
+import { call, errorKey } from "../src/api";
 import { Root } from "../src/root";
 
 type Reply = [number, unknown] | (() => [number, unknown] | Promise<never>);
@@ -160,4 +160,14 @@ it("error rules are the live page's own (assets/js/site/app.js)", () => {
   const data = [undefined, null, "x", {}, ...["PHONE_CODE_REQUIRED", "NOT_FOUND", "CUSTOMERS_ONLY", "NOT_ENOUGH_CREDITS", "HUMAN_CHECK_FAILED", "toString", "OTHER"].map((message) => ({ message }))];
   for (const d of data) for (let status = 100; status < 600; status++) expect(errorKey({ status, data: d } as never), `${status} ${JSON.stringify(d)}`).toBe(live({ status, data: d } as never));
   for (const e of [{ timedOut: true }, { aborted: true }, { networkError: true }, { networkError: true, offlineHint: true }, {}]) expect(errorKey(null, e)).toBe(live(null, e));
+});
+
+it("gives up after 10 seconds without an answer, and says so", async () => {
+  vi.useFakeTimers();
+  try {
+    vi.stubGlobal("fetch", (_: string, o: RequestInit) => new Promise((_, no) => o.signal!.addEventListener("abort", () => no(new DOMException("", "AbortError")))));
+    const failed = call("/api/presence").then(() => null, (e) => errorKey(null, e));
+    await vi.advanceTimersByTimeAsync(9_900); expect(await Promise.race([failed, "waiting"])).toBe("waiting");
+    await vi.advanceTimersByTimeAsync(200); expect(await failed).toBe("api.error.timeout");
+  } finally { vi.useRealTimers(); }
 });
