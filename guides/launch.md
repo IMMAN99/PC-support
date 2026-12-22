@@ -61,7 +61,7 @@ sudo -u postgres createdb --owner=poshtiban_owner --template=template0 --encodin
 
 ```bash
 cd /opt/poshtiban
-sudo -u poshtiban git clone https://github.com/IMMAN99/PC-support.git app     # needs your GitHub access (private repo)
+sudo -u poshtiban git clone https://github.com/IMMAN99/PC-support.git app
 cd app && sudo -u poshtiban git checkout main
 cd backend && sudo -u poshtiban npm ci && sudo -u poshtiban npm run build && cd ..
 cd portal && sudo -u poshtiban npm ci && sudo -u poshtiban npm run build && cd ..
@@ -208,6 +208,7 @@ POSHTIBAN_BACKUP_AGE_RECIPIENT=age1... POSHTIBAN_OFFSITE=backup@other-host:/srv/
 - [ ] One small real credit purchase with your own card: the amount on the Zarinpal page is right, you come back to «اعتبار من», the credits arrive and «پرداخت‌ها» shows the reference number. Then refund it as a credit adjustment.
 - [ ] Money settings checked: cash-out limit (`limits.cashout_toman`), visit fee, 48-hour windows, welcome discount, company share (15%); the price list on «فهرست قیمت». The portal has no settings page yet: the defaults are in `SETTING_KEYS` (`backend/src/policy/load.ts`), and `sudo -u postgres psql -d poshtiban -c 'SELECT key, value FROM setting'` lists the ones that were changed (no rows = all defaults).
 - [ ] Signed in on the website, `https://portal.your-domain/customer` asks you to sign in once more, then shows your requests.
+- [ ] A copy of `BETTER_AUTH_SECRET` is kept off the server (§4).
 - [ ] The admin has TOTP on; no sample data (`npm run seed:demo` refuses to run online anyway).
 - [ ] Backup ran and one restore was tested; the uptime check alerts you, and so does the backup check (`POSHTIBAN_BACKUP_PING`) when a day is missed.
 - [ ] Policies approved and published; the cards and texts in the Copy Register reviewed.
@@ -226,5 +227,30 @@ sudo -u postgres psql -v ON_ERROR_STOP=1 -d poshtiban < deploy/db-roles.sql
 systemctl restart poshtiban-api
 ```
 
-Rollback: `git checkout <previous commit>`, rebuild the same way, and if a database change was involved, restore the
-backup taken just before the update.
+### Rolling back
+
+```bash
+cd /opt/poshtiban/app && sudo -u poshtiban git reflog -5                    # the line under the newest "pull" is the version that worked
+sudo -u poshtiban git diff --name-only PREVIOUS_COMMIT HEAD -- backend/prisma/migrations   # any file listed = the update changed the database
+systemctl stop poshtiban-api                                                # the website stays up; its forms show an error meanwhile
+/opt/poshtiban/app/deploy/backup.sh                                         # keep what was entered since the update
+sudo -u poshtiban git checkout PREVIOUS_COMMIT
+(cd backend && sudo -u poshtiban npm ci && sudo -u poshtiban npm run build)   # no "prisma migrate deploy" when going back
+(cd portal && sudo -u poshtiban npm ci && sudo -u poshtiban npm run build)
+# rebuild the website as in §3
+```
+
+If the second command listed nothing, `systemctl start poshtiban-api` and you are done. If it listed files, the old code needs the
+old database. **Everything entered since the update (requests, payments) is missing from it**, so first consider fixing the new
+version instead. To go on:
+
+1. Restore the backup taken just before the update into a new database:
+   `deploy/restore.sh /var/backups/poshtiban/db-<stamp>.dump /var/backups/poshtiban/docs-<stamp>.tar.gz poshtiban_rollback`
+2. Put `poshtiban_rollback` in `DATABASE_URL` in `api.env` and `migrate.env`, and `POSHTIBAN_DB=poshtiban_rollback` in the backup's
+   cron line (§6), or the daily backup keeps saving the database you left.
+3. Move the documents: `mv backend/storage/private backend/storage/private.old`, then move `documents/private` from the folder that
+   `restore.sh` printed to `backend/storage/private`, and `chown -R poshtiban:poshtiban backend/storage`.
+4. `systemctl start poshtiban-api`, then check `https://your-domain/api/health`, a sign-in and the request list.
+
+Compare the payments made since the update with the Zarinpal panel. Before the next update, run `sudo -u poshtiban git checkout main`
+first: `git pull` does not work on a checked-out commit.
