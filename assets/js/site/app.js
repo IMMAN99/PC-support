@@ -100,7 +100,8 @@
     // After 3 s without an answer onTrying() runs (the "trying the AI" line). skip() abandons the call: signal aborts, onTrying never runs.
     function aiTrying(onTrying) {
       const ctrl = new AbortController();
-      const timer = setTimeout(onTrying, 3000);
+      const fire = () => { if (guideReady()) onTrying(); else timer = setTimeout(fire, 500); };   // still loading the guide: no AI is being tried yet
+      let timer = setTimeout(fire, 3000);
       return { signal: ctrl.signal, skip: () => { clearTimeout(timer); ctrl.abort(); }, done: () => clearTimeout(timer) };
     }
     // The line under a guide answer that follows a remembered "unreachable" failure, with the link that clears the memory.
@@ -372,6 +373,32 @@
     }
     let aiMainCase = guideReady() ? PoshtibanGuide.createCase() : {};
     let aiDrawerCase = guideReady() ? PoshtibanGuide.createCase() : {};
+    // The guide's two files are not page scripts (they would hold up every button on a slow line): the first opened chat or question loads
+    // them. Production names them in the config; the offline file has them inline, so there it is ready at once. True when the guide can
+    // answer; a failed load is not kept, so the next question tries again.
+    let guideLoading = null;
+    function loadGuide() {
+      if (guideReady()) return Promise.resolve(true);
+      if (guideLoading) return guideLoading;
+      const cfg = window.POSHTIBAN_CONFIG;
+      const files = cfg && Array.isArray(cfg.guide) ? cfg.guide : ['assets/js/ai/guide-knowledge.js', 'assets/js/ai/local-guide.js'];
+      const loads = files.map(src => new Promise((resolve, reject) => {
+        const el = document.createElement('script');
+        el.src = src;
+        el.async = false;   // fetched together, run in this order
+        el.onload = resolve;
+        el.onerror = () => { el.remove(); reject(new Error('GUIDE_LOAD_FAILED')); };
+        document.head.appendChild(el);
+      }));
+      const loaded = Promise.all(loads).then(() => {   // also when it lands after the deadline
+        if (!guideReady() || aiMainCase.facts) return;
+        aiMainCase = PoshtibanGuide.createCase();
+        aiDrawerCase = PoshtibanGuide.createCase();
+      });
+      const deadline = new Promise(resolve => setTimeout(resolve, AI_TIMEOUT_MS));
+      guideLoading = Promise.race([loaded, deadline]).catch(() => {}).then(() => { guideLoading = null; return guideReady(); });
+      return guideLoading;
+    }
     let aiMainChipList = [];                         // the main tool's chip row: { label, q }
     let aiLastLocalIntent = null;                    // the answered card's service (null: none, or a question)
     let aiLastReply = null;                          // the guide's last reply in the main tool
@@ -593,7 +620,7 @@
       });
       aiTextTrying = trying;
       try {
-        if (!guideReady()) {   // decision 8 (a): the guide scripts failed; the rest of the page works
+        if (!guideReady() && !await loadGuide()) {   // decision 8 (a): the guide scripts failed; the rest of the page works
           renderAiNoGuide(K('ai.guide.unavailable'), K('ai.guide.unavailable.title'));
           return;
         }
@@ -1013,7 +1040,7 @@
       const thinkStart = performance.now();
 
       try {
-        if (!guideReady()) {   // decision 8 (a): no guide, no prompt builder and no answer check: the phone and remote-support fallback
+        if (!guideReady() && !await loadGuide()) {   // decision 8 (a): no guide, no prompt builder and no answer check: the phone and remote-support fallback
           renderAiNoGuide(K('ai.guide.unavailable'), K('ai.guide.unavailable.title'));
           return;
         }
@@ -1233,6 +1260,7 @@
       const shouldOpen = forceOpen !== undefined ? forceOpen : isClosed;
       clearTimeout(drawerTimer);
       if (shouldOpen) {
+        loadGuide();
         drawer.classList.remove("hidden");
         scrim?.classList.remove("pp-ai-scrim-out", "hidden");
         layerOpen(drawer, document.activeElement);
@@ -1311,7 +1339,8 @@
 
       const historyContainer = document.getElementById("aiChatHistoryContainer");
       if (!historyContainer) return;
-      const gen = aiDrawerGen, kase = aiDrawerCase;
+      const gen = aiDrawerGen;
+      let kase = aiDrawerCase;
       aiDrawerBusy(true);
       document.getElementById('aiDrawerStart')?.setAttribute('hidden', '');
 
@@ -1386,7 +1415,12 @@
       const thinkStart = performance.now();
 
       try {
-        if (!guideReady()) { noGuideBubble(K('ai.guide.unavailable')); return; }   // decision 8 (a)
+        if (!guideReady()) {
+          const ready = await loadGuide();
+          if (gen !== aiDrawerGen) return;
+          if (!ready) { noGuideBubble(K('ai.guide.unavailable')); return; }   // decision 8 (a)
+          kase = aiDrawerCase;
+        }
         // the visitor's questions and earlier live answers only; the guide's own replies are never sent
         const liveLang = guideOpts.lang && guideOpts.lang !== 'auto' ? guideOpts.lang : aiReplyLang(kase, userMsg);
         const payload = PoshtibanGuide.buildPrompt(kase, userMsg, liveLang, 'chat');

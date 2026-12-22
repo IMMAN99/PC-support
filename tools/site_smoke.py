@@ -1450,8 +1450,8 @@ TEL = "tel:+982188972211"
 # `from`: the task that creates a file that does not exist yet; its tests are "not applicable (feature not built yet)" until it exists.
 SCRIPTS = {
     "S-01": {"file": None, "name": "inline boot script (designStep4ThemeBoot)"},
-    "S-02": {"file": "assets/js/ai/guide-knowledge.js"},
-    "S-03": {"file": "assets/js/ai/local-guide.js"},
+    "S-02": {"file": "assets/js/ai/guide-knowledge.js", "lazy": True},   # not with the page: app.js loadGuide() on the first chat or question
+    "S-03": {"file": "assets/js/ai/local-guide.js", "lazy": True},
     "S-04": {"file": "assets/js/site/actions.js"},
     "S-05": {"file": "assets/js/site/i18n.js", "from": "task 15"},
     "S-06": {"file": "assets/i18n/fa.js", "from": "task 15"},
@@ -1604,7 +1604,9 @@ def expected_globals(sid, kind, point):
     gone = () if point in ("throw-late", "P5") or kind == "boot" else GLOBAL_OF.get(sid, ())
     if kind == "partial" and P_HOOK.get((sid, point), ("",))[0] != "global":
         gone = ()      # P2/P3 hooks don't stop the file from publishing what it published before the point (none of these rows publish)
-    return {g: ("undefined" if g in gone else t) for g, t in GLOBALS.items()}
+    # the guide is published only once something has asked for it (evidence() asks in the guide files' own rows)
+    unasked = () if SCRIPTS[sid].get("lazy") else GLOBAL_OF["S-02"]
+    return {g: ("undefined" if g in gone or g in unasked else t) for g, t in GLOBALS.items()}
 
 
 # Post-failure interaction sequences (section 12 Q table): id -> (failure test it follows, needs).
@@ -2355,6 +2357,8 @@ def _evidence(ctx, test, sid, point, inj, c, page, health, hdr, n_hits):
     page.wait_for_timeout(300)
     if test == "S-01-theme":
         _settled_en(page)
+    if SCRIPTS[sid].get("lazy"):
+        page.evaluate("loadGuide()"); page.wait_for_timeout(100)
     if sid == "S-10":     # reveal-on-scroll needs the blocks to be scrolled into view
         for y in range(0, page.evaluate("document.documentElement.scrollHeight"), 500):
             page.evaluate(f"scrollTo({{top: {y}, behavior: 'instant'}})"); page.wait_for_timeout(40)

@@ -94,8 +94,6 @@ offline_html = main_html[:s_cdn] + offline_font_block + main_html[e_cdn:]
 # Local scripts, in page order. The offline preview inlines them (one file that works from disk); production
 # writes each as a content-hashed file next to the page (QA-1: cacheable, and no inline script for the CSP).
 LOCAL_JS_MODULES = (
-    "assets/js/ai/guide-knowledge.js",
-    "assets/js/ai/local-guide.js",
     "assets/js/site/actions.js",
     "assets/js/site/i18n.js",
     "assets/i18n/fa.js",
@@ -121,6 +119,19 @@ with open(os.path.join(ROOT, "assets/js/site/human-check-worker.js"), "rb") as f
     worker_source = f.read()
 worker_url = "/" + emit("assets/js", "human-check-worker.js", worker_source) if PRODUCTION else None
 js_sources = {}
+# The built-in guide loads on first use (app.js loadGuide): the offline file inlines it, production names the two hashed files in the config.
+LAZY_GUIDE = ("assets/js/ai/guide-knowledge.js", "assets/js/ai/local-guide.js")
+guide_urls, guide_inline = [], ""
+for relative_path in LAZY_GUIDE:
+    with open(os.path.join(ROOT, relative_path), "r", encoding="utf-8") as f:
+        js_sources[relative_path] = f.read()
+    if PRODUCTION:
+        guide_urls.append("/" + emit("assets/js", os.path.basename(relative_path), js_sources[relative_path].encode("utf-8")))
+    else:
+        guide_inline += f"<script>\n/* Bundled local module: {relative_path} */\n{js_sources[relative_path]}\n</script>\n"
+offline_html, n_guide = re.subn(r"<!-- LAZY:guide .*?-->", lambda m: guide_inline, offline_html)
+if n_guide != 1:
+    raise ValueError("Expected exactly one LAZY:guide marker in the main HTML.")
 for relative_path in LOCAL_JS_MODULES:
     source_tag = f'<script src="{relative_path}"></script>'
     if offline_html.count(source_tag) != 1:
@@ -153,7 +164,7 @@ if API_BASE is not None:
     if not re.fullmatch(r"(https?://[A-Za-z0-9.\-:\[\]]+)?(/[A-Za-z0-9._~/\-]*)?", API_BASE):
         raise ValueError("POSHTIBAN_API_BASE must be empty, a path, or an http(s) origin with an optional path.")
     page_config = {"apiBase": API_BASE.rstrip("/"), **({"portalBase": PORTAL_BASE.rstrip("/")} if PORTAL_BASE else {}),
-                   **({"i18n": {"en": en_dict_url}, "humanCheckWorker": worker_url} if PRODUCTION else {})}
+                   **({"i18n": {"en": en_dict_url}, "humanCheckWorker": worker_url, "guide": guide_urls} if PRODUCTION else {})}
     # QA-1: data, not a script (the CSP allows no inline script but the theme boot); the theme boot reads it.
     offline_html = offline_html.replace(
         "<head>", '<head>\n<script type="application/json" id="poshtiban-config">'
