@@ -831,10 +831,6 @@
     const TESSERACT_DIR = 'assets/vendor/tesseract-7.0.0/';
     const tesseractUrl = (name) => new URL(TESSERACT_DIR + name, document.baseURI).href;
 
-    function isProductionBuild() {
-      return document.querySelector('meta[name="poshtiban-build-mode"]')?.content === "production";
-    }
-
     function isOfflinePreviewBuild() {
       return document.querySelector('meta[name="poshtiban-build-mode"]')?.content === "offline-preview";
     }
@@ -1211,19 +1207,6 @@
         live.textContent = '';
         requestAnimationFrame(() => { live.textContent = [reportTitle && reportTitle.textContent, reportDesc && reportDesc.textContent].filter(Boolean).join(' — ').trim(); });
       }
-    }
-
-    function toggleChecklistItem(checkbox) {
-      playHapticSound('click');
-      const span = checkbox.nextElementSibling;
-      if (span) {
-        if (checkbox.checked) {
-          span.classList.add("line-through", "opacity-60");
-        } else {
-          span.classList.remove("line-through", "opacity-60");
-        }
-      }
-      updateChecklistProgress();
     }
 
     function updateChecklistProgress() {
@@ -2518,9 +2501,6 @@
       main.tabIndex = -1;
       main.addEventListener('blur', () => main.removeAttribute('tabindex'), { once: true });
       if (!layerTryFocus(main)) main.removeAttribute('tabindex');
-    }
-    function layerCloseAll() {
-      for (let n = layers.length; n > 0 && layerTop(); n--) LAYER_CLOSE[layerTop().id]();
     }
     function initDialogs() {
       DIALOG_IDS.forEach(id => {
