@@ -3,7 +3,9 @@ import { after, before, describe, it } from "node:test";
 import assert from "node:assert/strict";
 import type { INestApplication } from "@nestjs/common";
 import { randomUUID } from "node:crypto";
-import { approvedTechnician, customerAgent, makeApp, ORIGIN, prisma } from "./helpers.js";
+import { createServer, type Server } from "node:http";
+import type { AddressInfo } from "node:net";
+import { approvedTechnician, customerAgent, makeApp, nextMobile, ORIGIN, prisma } from "./helpers.js";
 import { startPlanMonth } from "../src/plans/plans.js";
 import { sendPlanReminders } from "../src/plans/reminders.js";
 import { config } from "../src/config.js";
@@ -57,6 +59,47 @@ describe("plan reminders, retention and the subscriptions list", () => {
     try { await sendPlanReminders(new Date()); } finally { Object.assign(config.sms, { provider: saved.provider }); Object.assign(config, { smsPlanTemplate: saved.tpl }); }
     assert.equal(await outbox(c.phone), 0);
     assert.ok((await prisma.subscription.findUniqueOrThrow({ where: { id: m.id } })).reminderSentAt);
+  });
+  describe("with an SMS provider", () => {
+    let server: Server, answer = 200, calls: string[] = [];
+    const saved = { sms: { ...config.sms }, tpl: config.smsPlanTemplate };
+    before(async () => {
+      server = createServer((req, res) => {
+        calls.push(new URL(req.url!, "http://x").searchParams.get("receptor")!);
+        res.end(JSON.stringify({ return: { status: answer } }));
+      });
+      await new Promise<void>((ok) => server.listen(0, "127.0.0.1", ok));
+      Object.assign(config.sms, { provider: "kavenegar", apiKey: "k", base: `http://127.0.0.1:${(server.address() as AddressInfo).port}` });
+      Object.assign(config, { smsPlanTemplate: "plan" });
+    });
+    after(async () => {
+      Object.assign(config.sms, saved.sms); Object.assign(config, { smsPlanTemplate: saved.tpl });
+      await new Promise((ok) => server.close(ok));
+    });
+    const due = async () => {
+      const phone = nextMobile();
+      const u = await prisma.user.create({ data: { id: randomUUID(), name: "م", email: `${phone}@example.test`, role: "customer", phoneNumber: phone } });
+      const m = await subscribe(u.id);
+      await endsIn(m.id, 2);
+      return { phone, sentAt: async () => (await prisma.subscription.findUniqueOrThrow({ where: { id: m.id } })).reminderSentAt };
+    };
+    it("a failed reminder is tried again on the next run, a sent one is not", async () => {
+      const m = await due();
+      answer = 500; calls = [];
+      await sendPlanReminders(new Date());
+      assert.deepEqual([calls.filter((p) => p === m.phone).length, await m.sentAt()], [1, null]);
+      answer = 200;
+      await sendPlanReminders(new Date());
+      await sendPlanReminders(new Date());
+      assert.equal(calls.filter((p) => p === m.phone).length, 2);
+      assert.ok(await m.sentAt());
+    });
+    it("two runs at once send one reminder", async () => {
+      const m = await due();
+      answer = 200; calls = [];
+      await Promise.all([sendPlanReminders(new Date()), sendPlanReminders(new Date())]);
+      assert.equal(calls.filter((p) => p === m.phone).length, 1);
+    });
   });
   it("deleting the account keeps subscription rows without devices", async () => {
     const c = await customerAgent(app);
