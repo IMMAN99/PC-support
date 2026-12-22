@@ -3,3 +3,6 @@ window.matchMedia ??= ((media: string) => ({ matches: false, media, addEventList
 window.ResizeObserver ??= class { observe() {} unobserve() {} disconnect() {} };
 window.IntersectionObserver ??= class { observe() {} unobserve() {} disconnect() {} } as unknown as typeof IntersectionObserver;
 Element.prototype.scrollIntoView ??= () => {};
+// jsdom has no modal <dialog>: enough of it for Glisse's Modal and Sheet.
+HTMLDialogElement.prototype.showModal ??= function (this: HTMLDialogElement) { this.setAttribute("open", ""); };
+HTMLDialogElement.prototype.close ??= function (this: HTMLDialogElement) { if (this.open) { this.removeAttribute("open"); this.dispatchEvent(new Event("close")); } };
