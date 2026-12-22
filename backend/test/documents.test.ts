@@ -1,11 +1,13 @@
 import "./env.js";
 import { after, before, beforeEach, describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { existsSync, readdirSync } from "node:fs";
+import { existsSync, mkdtempSync, readdirSync, statSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { deflateSync } from "node:zlib";
 import type { INestApplication } from "@nestjs/common";
 import { config } from "../src/config.js";
+import { storeUploadedFile } from "../src/applications/applicant.service.js";
 import { detectType, pdfHasActiveContent, stripJpegMetadata, stripPngMetadata } from "../src/documents/file-checks.js";
 import { runRetention } from "../src/retention/retention.js";
 import { adminWithTotp, approvedTechnician, fixture, makeApp, ORIGIN, prisma, resetAll, signUpTechnician, submittedTechnician, verifyContact,
@@ -86,6 +88,17 @@ describe("document upload and access", () => {
     assert.equal(pdfHasActiveContent(pdf("", "/Type/ObjStm/Filter/LZWDecode", Buffer.from("abc"))), true);
     assert.equal(pdfHasActiveContent(pdf("1 0 <<>>", "/Type/ObjStm/Filter/FlateDecode/DecodeParms<</Predictor 12>>")), true);
     assert.equal(pdfHasActiveContent(pdf("", undefined, deflateSync(Buffer.alloc(60 * 1024 * 1024)))), true);
+  });
+
+  it("stored files and their folder are readable by the API's own account only", { skip: process.platform === "win32" }, async () => {
+    const before = config.storageDir;
+    config.storageDir = join(mkdtempSync(join(tmpdir(), "pp-store-")), "private");
+    try {
+      const f = fixture("agreement-sample.pdf");
+      const { storedName } = await storeUploadedFile({ buffer: f, originalname: "a.pdf", size: f.length });
+      assert.equal(statSync(join(config.storageDir, storedName)).mode & 0o777, 0o600);
+      assert.equal(statSync(config.storageDir).mode & 0o777, 0o700);
+    } finally { config.storageDir = before; }
   });
 
   it("refuses PDFs with scripts, launch actions or embedded files, also with escaped names (audit F-04)", async () => {

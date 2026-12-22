@@ -116,8 +116,8 @@ export async function storeUploadedFile(file: { buffer: Buffer; originalname: st
     throw new BadRequestException("FILE_DAMAGED");
   }
   const storedName = `${randomUUID()}.${kind.ext}`;
-  await mkdir(config.storageDir, { recursive: true });
-  await writeFile(join(config.storageDir, storedName), bytes, { flag: "wx" });
+  await mkdir(config.storageDir, { recursive: true, mode: 0o700 }); // ID documents: only the API's own account may read them
+  await writeFile(join(config.storageDir, storedName), bytes, { flag: "wx", mode: 0o600 });
   const originalName = file.originalname.replace(/[^\p{L}\p{N}._ -]/gu, "_").slice(0, 120);
   return { storedName, originalName, mimeType: kind.mime, size: bytes.length };
 }
