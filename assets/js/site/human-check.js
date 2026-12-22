@@ -26,7 +26,7 @@
     let res;
     try { res = await window.fetch((base || '') + '/api/human-check', { headers: { Accept: 'application/json' }, credentials: 'same-origin', cache: 'no-store', signal: ctrl.signal }); }
     finally { clearTimeout(timer); }
-    if (!res.ok) throw new Error('HUMAN_CHECK_PUZZLE');
+    if (!res.ok) throw Object.assign(new Error('HUMAN_CHECK_PUZZLE'), { status: res.status });
     const p = await res.json();
     const cfg = window.POSHTIBAN_CONFIG;
     const url = cfg && typeof cfg.humanCheckWorker === 'string' ? cfg.humanCheckWorker : '';
@@ -36,7 +36,8 @@
     return btoa(JSON.stringify(Object.assign({}, p, { number })));
   };
   // send(header) -> {status, data}; one retry with a fresh puzzle on HUMAN_CHECK_FAILED. A puzzle that cannot be fetched or solved
-  // answers HUMAN_CHECK_FAILED, except a connection failure (TypeError), which keeps the network classification. Errors thrown by
+  // answers HUMAN_CHECK_FAILED, except a connection failure (TypeError), which keeps the network classification, and a proxy's
+  // 502/503/504 (the API is down), which keeps its status. Errors thrown by
   // send (time-out, abort, network) pass through untouched.
   const FAILED = { status: 400, data: { message: 'HUMAN_CHECK_FAILED' } };
   async function header(base) {
@@ -46,16 +47,16 @@
         const nav = window.navigator;
         throw Object.assign(new Error('NETWORK'), { networkError: true, offlineHint: !!nav && nav.onLine === false });
       }
-      return null;
+      return e && e.status >= 502 && e.status <= 504 ? { status: e.status, data: null } : FAILED;
     }
   }
   window.humanCheckedCall = async function (base, send) {
     let h = await header(base);
-    if (h === null) return FAILED;
+    if (typeof h !== 'string') return h;
     let r = await send(h);
     if (r && r.status === 400 && r.data && r.data.message === 'HUMAN_CHECK_FAILED') {
       h = await header(base);
-      if (h === null) return FAILED;
+      if (typeof h !== 'string') return h;
       r = await send(h);
     }
     return r;
