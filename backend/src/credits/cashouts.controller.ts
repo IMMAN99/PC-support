@@ -2,6 +2,7 @@ import { BadRequestException, Body, ConflictException, Controller, Get, HttpCode
 import { randomUUID } from "node:crypto";
 import { Session, type UserSession } from "@thallesp/nestjs-better-auth";
 import type { Request } from "express";
+import { openFirst } from "../admin/open-first.js";
 import { AdminOnly } from "../auth/admin-only.decorator.js";
 import { writeAudit } from "../audit/audit.js";
 import { assertFreshSignIn } from "../auth/fresh.js";
@@ -76,9 +77,9 @@ export class CustomerCashoutsController {
 export class AdminCashoutsController {
   @Get()
   @Can("cashouts.view")
-  async list(@Query("status") status?: string) {
-    const rows = await prisma.cashout.findMany({ where: STATUSES.includes(status as CashoutStatus) ? { status: status as CashoutStatus } : {},
-      orderBy: { createdAt: "desc" }, take: 200, include: { user: { select: { name: true, phoneNumber: true } } } });
+  async list(@Query("status") status?: string, @Query("take") take?: string) {
+    const rows = await openFirst(STATUSES, ["requested", "prepared", "approved"], { status, take }, (p) => prisma.cashout.findMany({ ...p,
+      include: { user: { select: { name: true, phoneNumber: true } } } }));
     return rows.map(({ user, ...c }) => ({ ...c, customerName: shownName(user), customerPhone: maskPhone(user?.phoneNumber) }));
   }
 

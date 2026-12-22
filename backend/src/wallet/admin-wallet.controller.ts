@@ -1,5 +1,6 @@
 import { BadRequestException as BadRequest, Body, ConflictException, Controller, Get, HttpCode, NotFoundException, Param, ParseUUIDPipe, Post, Query, Req } from "@nestjs/common";
 import type { Request } from "express";
+import { openFirst } from "../admin/open-first.js";
 import { AdminOnly } from "../auth/admin-only.decorator.js";
 import { writeAudit } from "../audit/audit.js";
 import { shebaLast4 } from "../credits/sheba.js";
@@ -42,8 +43,8 @@ export class AdminWalletsController {
 export class AdminPayoutsController {
   @Get()
   @Can("payouts.view")
-  async list(@Query("status") status?: string) {
-    const rows = await prisma.techPayout.findMany({ where: STATUSES.includes(status as PayoutStatus) ? { status: status as PayoutStatus } : {}, orderBy: { createdAt: "desc" }, take: 200 });
+  async list(@Query("status") status?: string, @Query("take") take?: string) {
+    const rows = await openFirst(STATUSES, ["requested", "prepared", "approved"], { status, take }, (p) => prisma.techPayout.findMany(p));
     const name = new Map((await prisma.user.findMany({ where: { id: { in: rows.map((r) => r.technicianId) } }, select: { id: true, name: true } })).map((u) => [u.id, u.name]));
     return rows.map((r) => ({ ...r, technicianName: name.get(r.technicianId) ?? null }));
   }
