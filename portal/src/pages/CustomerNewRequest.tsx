@@ -1,9 +1,12 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router";
-import { api } from "../api";
+import { api, ApiError } from "../api";
 import { CONTACT, OS_CHOICES, ONSITE_TOPICS, REMOTE_TOPICS, REQUEST_TOOL, REQUEST_TYPE, SLOTS, VISIT } from "../fa";
 import { ErrorNote, useAction } from "../components/ui";
 import type { Profile } from "./CustomerInfo";
+
+interface Presence { freeNow: number; urgentFeeCredits: number; urgentMinutes: number }
+const n = (v: number) => v.toLocaleString("fa-IR");
 
 /** The website's remote and in-person forms, pre-filled from the profile. Signed in, so no code; the server takes the phone from the session. */
 export function CustomerNewRequest() {
@@ -16,8 +19,15 @@ export function CustomerNewRequest() {
   // One key per filled form: a retry after a lost answer finds the request already made instead of making a second (audit F-22).
   const [clientKey] = useState(() => crypto.randomUUID());
   const [f, setF] = useState({ type: first, name: "", category: (first === "remote" ? REMOTE_TOPICS : ONSITE_TOPICS)[0], description: "", os: OS_CHOICES[0], tool: "anydesk",
-    contactMethod: "phone", consent: false, preferredDate: "", preferredSlot: SLOTS[0], visitChoice: "office", address: "" });
+    contactMethod: "phone", consent: false, urgent: false, preferredDate: "", preferredSlot: SLOTS[0], visitChoice: "office", address: "" });
   const set = (k: keyof typeof f, v: string | boolean) => setF((x) => ({ ...x, [k]: v }));
+  // Urgent option (urgent design §10): offered only while someone is free to answer; free while a plan's priority uses last.
+  const [presence, setPresence] = useState<Presence | null>(null);
+  const [freeUse, setFreeUse] = useState(false);
+  useEffect(() => {
+    api<Presence>("/api/presence").then(setPresence).catch(() => {});
+    api<{ active: { priorityUsed: number; priorityLimit: number } | null }>("/api/customer/plan").then((x) => setFreeUse(!!x.active && x.active.priorityUsed < x.active.priorityLimit)).catch(() => {});
+  }, []);
   useEffect(() => {
     api<Profile>("/api/customer/me").then((x) => {
       setP(x);
@@ -33,11 +43,11 @@ export function CustomerNewRequest() {
     if (dev) setF((o) => ({ ...o, os: dev.os || o.os, tool: dev.tool }));
   };
   const setType = (type: string) => setF((o) => ({ ...o, type, category: (type === "remote" ? REMOTE_TOPICS : ONSITE_TOPICS)[0] }));
-  async function send(e: FormEvent) {
-    e.preventDefault();
+  const offerUrgent = f.type === "remote" && !!presence && presence.freeNow > 0 && presence.urgentFeeCredits > 0;
+  async function submit(urgent: boolean) {
     const common = { type: f.type, name: f.name.trim(), category: f.category, description: f.description.trim(), clientKey };
     const body = f.type === "remote"
-      ? { ...common, os: f.os.trim(), tool: f.tool, contactMethod: f.contactMethod, consent: f.consent }
+      ? { ...common, os: f.os.trim(), tool: f.tool, contactMethod: f.contactMethod, consent: f.consent, ...(urgent ? { urgent } : {}) }
       : { ...common, preferredDate: f.preferredDate.trim() || undefined, preferredSlot: f.preferredSlot, visitChoice: f.visitChoice,
           address: f.visitChoice === "visit" ? f.address.trim() : undefined };
     await act.run(async () => {
@@ -47,6 +57,9 @@ export function CustomerNewRequest() {
   }
 
   const remote = f.type === "remote";
+  const urgent = offerUrgent && f.urgent;
+  const send = (e: FormEvent) => { e.preventDefault(); void submit(urgent); };
+  const short = urgent && act.error instanceof ApiError && act.error.code === "NOT_ENOUGH_CREDITS";
   return (
     <main className="form">
       <p className="small"><Link to="/customer">→ بازگشت</Link></p>
@@ -100,7 +113,14 @@ export function CustomerNewRequest() {
             <span className="muted small">فعلاً فقط داخل تهران</span>
             <textarea required minLength={5} maxLength={300} value={f.address} onChange={(e) => set("address", e.target.value)} /></label>}
         </>}
-        <ErrorNote error={act.error} />
+        {offerUrgent && <label className="check"><input type="checkbox" checked={f.urgent} onChange={(e) => set("urgent", e.target.checked)} />
+          <span>{freeUse ? "درخواست فوری — رایگان با اشتراک"
+            : `درخواست فوری — ${n(presence.urgentFeeCredits)} اعتبار، کارشناس تا ${n(presence.urgentMinutes)} دقیقه جواب می‌دهد؛ اگر نه، اعتبار برمی‌گردد.`}</span></label>}
+        {short ? <div className="note warn" role="alert">
+          <p>اعتبارت برای درخواست فوری کافی نیست.</p>
+          <div className="row"><Link to="/customer/credits" target="_blank">خرید اعتبار</Link>
+            <button type="button" className="btn-ghost" disabled={act.busy} onClick={() => { set("urgent", false); void submit(false); }}>ارسال بدون فوری</button></div>
+        </div> : <ErrorNote error={act.error} />}
         <button className="btn-primary block" disabled={act.busy}>ثبت درخواست</button>
       </form>
     </main>

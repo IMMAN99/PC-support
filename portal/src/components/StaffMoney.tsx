@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { api, latinDigits } from "../api";
-import type { QuoteView } from "./JobMoney";
+import { feeState, type QuoteView } from "./JobMoney";
 import { Card, ErrorNote, useAction } from "./ui";
 
 export interface StaffMoneyView { freeCheck: { startedAt: string; minutes: number; byPlan?: boolean } | null; quotes: QuoteView[] }
@@ -28,6 +28,7 @@ export function StaffMoney({ requestId, type, status, money, editable, reload }:
     await api(`/api/requests/${requestId}/${path}`, { method: "POST", json }); setNote(""); setNoShow(false); setWhy(""); setReason(""); setCredits(""); setPick(""); await reload();
   });
   const fee = money.quotes.filter((q) => q.kind === "visit_fee").at(-1);
+  const urgent = money.quotes.filter((q) => q.kind === "urgent_fee").at(-1);
   const job = money.quotes.filter((q) => q.kind === "job" && q.status !== "cancelled").at(-1);
   const open = ["assigned", "in_progress", "waiting_customer", "appointment_scheduled"].includes(status);
   const canQuote = editable && open && (!job || ["sent", "declined", "not_fixed"].includes(job.status));
@@ -39,6 +40,7 @@ export function StaffMoney({ requestId, type, status, money, editable, reload }:
   return (
     <Card title="هزینه" icon="list">
       <ErrorNote error={act.error} />
+      {urgent && <p>هزینهٔ فوری: {n(urgent.credits)} اعتبار · {feeState(urgent)}</p>}
       {fee && <p>هزینهٔ آمدن کارشناس: {n(fee.credits)} اعتبار · {STATUS[fee.status] ?? fee.status}</p>}
       {editable && fee?.status === "accepted" && <div className="row-actions">
         <button type="button" className="btn-primary" disabled={act.busy} onClick={() => void post("visit/happened")}>کارشناس رسید</button>

@@ -16,7 +16,7 @@ type AdminReq = Request & { session: { user: { id: string } } };
 const STATUSES: RequestStatus[] = ["new", "assigned", "in_progress", "waiting_customer", "escalated", "appointment_scheduled", "resolved", "cancelled"];
 
 const ROW_SELECT = { id: true, code: true, type: true, status: true, category: true, customerName: true, assigneeId: true,
-  createdAt: true, updatedAt: true, isSample: true } as const;
+  createdAt: true, updatedAt: true, isSample: true, urgent: true } as const;
 
 /** The list row shared by GET and the search: assignee name and the unclaimed alert are added to the selected columns. */
 async function withAssignees<R extends { assigneeId: string | null; status: string; createdAt: Date }>(rows: R[]) {

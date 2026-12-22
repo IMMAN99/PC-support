@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { Link, useParams } from "react-router";
-import { api, faDate, faRelative } from "../api";
+import { api, faDate, faRelative, faTime } from "../api";
 import { APPOINTMENT, CONTACT, CUSTOMER_STATUS, OPEN_STATUSES, REQUEST_TOOL, REQUEST_TYPE, VISIT } from "../fa";
 import { ErrorNote, LongText, StatusBadge, useAction, useConfirm } from "../components/ui";
 import { JobMoney, type CustomerMoney } from "../components/JobMoney";
 
 interface Detail {
-  code: string; type: string; status: string; priority?: boolean; category: string; description: string; os: string | null; tool: string | null;
+  code: string; type: string; status: string; priority?: boolean; urgent?: boolean; urgentUntil?: string | null; category: string; description: string; os: string | null; tool: string | null;
   contactMethod: string | null; preferredDate: string | null; preferredSlot: string | null; visitChoice: string | null; address: string | null;
   publicNote: string | null; appointment: { kind: string; at: string } | null; createdAt: string; erased?: boolean;
   events: { toStatus: string; createdAt: string; byCustomer: boolean; note: string | null }[];
@@ -34,6 +34,11 @@ export function CustomerRequest() {
   const ERASED = "پاک شده";
   const address = d.erased && d.visitChoice === "visit" ? ERASED : d.address;
 
+  // The sweep gives a missed fee back within a minute; from the deadline on, the page already says it was missed.
+  const waiting = !!d.urgentUntil && new Date(d.urgentUntil).getTime() > Date.now();
+  const urgentFee = d.money?.quotes.filter((q) => q.kind === "urgent_fee").at(-1);
+  const missed = !waiting && !!urgentFee && d.status !== "cancelled" && (urgentFee.status === "cancelled" || urgentFee.status === "accepted");
+
   const addNote = (e: FormEvent) => { e.preventDefault(); void act.run(async () => {
     await api(`/api/customer/requests/${d.code}/notes`, { method: "POST", json: { body: note.trim() } });
     setNote(""); await load();
@@ -48,13 +53,15 @@ export function CustomerRequest() {
       <div className="title-row">
         <h1><span className="mono">{d.code}</span> · {REQUEST_TYPE[d.type]}</h1>
         <StatusBadge domain="customer" status={d.status} />
-        {d.priority && <span className="badge warn">اولویت</span>}
+        {(d.urgent || d.priority) && <span className="badge warn">{d.urgent ? "فوری" : "اولویت"}</span>}
       </div>
       {d.status in STEP_OF && <ol className="stepper" aria-label="مراحل درخواست">{STEPS.map((t, i) => {
         const at = STEP_OF[d.status];
         return <li key={t} className={i <= at ? "done" : ""} aria-current={i === at ? "step" : undefined}>{t}</li>;
       })}</ol>}
       <ErrorNote error={act.error} />
+      {waiting && <div className="note ok">فوری — تا ساعت {faTime(d.urgentUntil!)} پاسخ می‌گیری</div>}
+      {missed && <div className="note warn">کارشناس در زمان قول‌داده‌شده جواب نداد؛ هزینهٔ فوری برگشت.</div>}
       {d.publicNote && <div className="note ok">یادداشت کارشناس: {d.publicNote}</div>}
       {d.appointment && <div className="note ok">{APPOINTMENT[d.appointment.kind] ?? ""} · {faDate(d.appointment.at)}</div>}
       {d.money && <JobMoney code={d.code} onsite={d.type === "onsite"} money={d.money} reload={load} />}

@@ -77,7 +77,7 @@ describe("customer job money", () => {
   it("not fixed offers an in-person booking", async () => {
     routes["GET /api/customer/requests/PC-1"] = () => [200, DETAIL([QUOTE({ status: "not_fixed" })])];
     show("/customer/requests/PC-1");
-    expect((await screen.findByRole("link", { name: "رزرو نوبت حضوری" })).getAttribute("href")).toBe("/customer/requests/new?type=onsite");
+    expect((await screen.findByRole("link", { name: "رزرو نوبت حضوری" })).getAttribute("href")).toBe("/customer/new?type=onsite");
   });
   it("a direct-paid job marked not fixed can still be disputed", async () => {
     routes["GET /api/customer/requests/PC-1"] = () => [200, DETAIL([QUOTE({ status: "not_fixed", payMethod: "direct", listCredits: 90, offPercent: 0, credits: 90 })], { type: "onsite" })];

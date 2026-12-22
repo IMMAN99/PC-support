@@ -157,7 +157,7 @@ export function AdminCashouts() {
 
 /* Job money pages (claude/Poshtiban_PC_Job_Money_Design.md §7). Draft wording. */
 const KIND: Record<string, string> = { remote: "از راه دور", onsite: "حضوری" };
-const QUOTE_KIND: Record<string, string> = { job: "کار", visit_fee: "هزینهٔ آمدن" };
+const QUOTE_KIND: Record<string, string> = { job: "کار", visit_fee: "هزینهٔ آمدن", urgent_fee: "هزینهٔ فوری" };
 const CHARGED_BY: Record<string, string> = { customer: "تأیید مشتری", auto: "تأیید خودکار", dispute: "رد اعتراض", visit: "ویزیت", direct: "پرداخت مستقیم" };
 const DISPUTE_STATUS: Record<string, string> = { open: "باز", approved: "پذیرفته شد", rejected: "رد شد" };
 const num = (v: string) => Number(latinDigits(v.trim()));

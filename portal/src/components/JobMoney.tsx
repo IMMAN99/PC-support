@@ -4,7 +4,7 @@ import { api, ApiError } from "../api";
 import { ErrorNote, useAction } from "./ui";
 
 export interface QuoteView {
-  id: string; kind: "job" | "visit_fee"; status: string; listCredits: number; offPercent: number; credits: number; reason: string | null;
+  id: string; kind: "job" | "visit_fee" | "urgent_fee"; status: string; listCredits: number; offPercent: number; credits: number; reason: string | null;
   priceItemName: string | null; payMethod: "credits" | "direct" | null; tomanValue: number | null; doneAt: string | null; chargedAt: string | null;
   refundedAt: string | null; createdAt: string; dispute: string | null;
 }
@@ -17,6 +17,9 @@ const ONSITE_LINE = "برای کار حضوری می‌توانی مستقیم �
 const DISPUTE = { open: "اعتراض ثبت شد؛ در حال بررسی است.", approved: "اعتراض پذیرفته شد و اعتبار برگشت.", rejected: "اعتراض بررسی و رد شد." } as Record<string, string>;
 const hoursLeft = (from: string | null, hours: number) => (from ? Math.max(0, Math.ceil((new Date(from).getTime() + hours * 3_600_000 - Date.now()) / 3_600_000)) : 0);
 
+/** Where a held fee (visit or urgent) stands. */
+export const feeState = (q: QuoteView) => q.refundedAt ? "برگشت داده شد" : q.status === "accepted" ? "نگه داشته شده" : q.status === "charged" ? "پرداخت شد" : "برگشت داده شد";
+
 /** The customer's money for one request: the visit fee and the job price, with accept / confirm / dispute (job money design §6–7). */
 export function JobMoney({ code, onsite, money, reload }: { code: string; onsite: boolean; money: CustomerMoney; reload: () => Promise<unknown> }) {
   const act = useAction();
@@ -27,6 +30,7 @@ export function JobMoney({ code, onsite, money, reload }: { code: string; onsite
   });
   const sendDispute = (e: FormEvent, id: string) => { e.preventDefault(); void call(id, "dispute", { reason: reason.trim() }); };
   const fee = money.quotes.filter((q) => q.kind === "visit_fee").at(-1);
+  const urgent = money.quotes.filter((q) => q.kind === "urgent_fee").at(-1);
   const job = money.quotes.filter((q) => q.kind === "job" && (q.status !== "cancelled" || q.payMethod === "direct")).at(-1);
   // paid to the technician but ended not fixed / cancelled: the customer can still object (the server checks the time limit)
   const directEnded = job?.payMethod === "direct" && (job.status === "not_fixed" || job.status === "cancelled");
@@ -38,14 +42,15 @@ export function JobMoney({ code, onsite, money, reload }: { code: string; onsite
     </form>
   );
   const canDispute = (q: QuoteView) => !q.dispute && !q.refundedAt && hoursLeft(q.doneAt ?? q.chargedAt, money.disputeHours) > 0;
-  if (!fee && !job) return null;
+  if (!fee && !job && !urgent) return null;
   return (
     <section className="card">
       <h2>هزینه</h2>
       <ErrorNote error={act.error} />
       {short && <p className="small"><Link to="/customer/credits">خرید اعتبار</Link></p>}
+      {urgent && <p>هزینهٔ فوری: {n(urgent.credits)} اعتبار ({feeState(urgent)})</p>}
       {fee && <div>
-        <p>هزینهٔ آمدن کارشناس: {n(fee.credits)} اعتبار ({fee.status === "accepted" ? "نگه داشته شده" : fee.status === "charged" ? "پرداخت شد" : "برگشت داده شد"})</p>
+        <p>هزینهٔ آمدن کارشناس: {n(fee.credits)} اعتبار ({feeState(fee)})</p>
         {fee.status === "charged" && canDispute(fee) && <button type="button" className="btn-ghost" onClick={() => setDisputing(fee.id)}>اعتراض</button>}
         {fee.dispute && <p className="muted small">{DISPUTE[fee.dispute]}</p>}
         {disputeForm(fee)}
@@ -62,7 +67,7 @@ export function JobMoney({ code, onsite, money, reload }: { code: string; onsite
           <button type="button" className="btn-danger-link" disabled={act.busy} onClick={() => void call(job.id, "decline")}>رد</button>
         </div>}
         {job.status === "accepted" && <p className="note ok">{job.payMethod === "direct" ? "پرداخت مستقیم به کارشناس پس از پایان کار." : "اعتبار نگه داشته شد؛ پس از پایان کار برداشته می‌شود."}</p>}
-        {job.status === "not_fixed" && !directEnded && <p>مشکل از راه دور حل نشد و اعتباری برداشته نشد. <Link to="/customer/requests/new?type=onsite">رزرو نوبت حضوری</Link></p>}
+        {job.status === "not_fixed" && !directEnded && <p>مشکل از راه دور حل نشد و اعتباری برداشته نشد. <Link to="/customer/new?type=onsite">رزرو نوبت حضوری</Link></p>}
         {directEnded && <p>کارشناس نوشت کار انجام نشد. اگر به او پول داده‌ای، اعتراض بزن تا پشتیبانی بررسی کند.</p>}
         {directEnded && !job.dispute && !job.refundedAt && <button type="button" className="btn-ghost" onClick={() => setDisputing(job.id)}>اعتراض</button>}
         {job.status === "declined" && <p className="muted small">این قیمت را رد کردی.</p>}

@@ -11,7 +11,7 @@ import { useServerSearch } from "../search/useServerSearch";
 import { useUrlFilters } from "../search/useUrlFilters";
 
 interface Row { id: string; code: string; type: string; status: string; category: string; customerName: string | null; createdAt: string;
-  isSample: boolean; unclaimedAlert: boolean; assignee: { name: string } | null }
+  isSample: boolean; urgent?: boolean; unclaimedAlert: boolean; assignee: { name: string } | null }
 
 export function AdminRequests() {
   const url = useUrlFilters();
@@ -48,7 +48,7 @@ export function AdminRequests() {
         <SearchResults busy={s.state === "loading"} hasMore={s.hasMore} onMore={s.loadMore}><div className="card table-wrap"><table className="cards-on-phone pv-table req-table">
           <thead><tr><th>کد</th><th>نوع</th><th>موضوع</th><th>مشتری</th><th>وضعیت</th><th>کارشناس</th><th>ثبت</th></tr></thead>
           <tbody>{s.items.map((r) => <tr key={r.id}>
-            <td data-label="کد" className="nw"><Link to={`/admin/requests/${r.id}`} className="mono"><Highlight text={r.code} words={hl} /></Link>{r.isSample && <div><span className="badge warn">{SAMPLE_LABEL}</span></div>}</td>
+            <td data-label="کد" className="nw"><Link to={`/admin/requests/${r.id}`} className="mono"><Highlight text={r.code} words={hl} /></Link>{r.urgent && <div><span className="badge bad">فوری</span></div>}{r.isSample && <div><span className="badge warn">{SAMPLE_LABEL}</span></div>}</td>
             <td data-label="نوع" className="nw meta">{REQUEST_TYPE[r.type]}</td><td data-label="موضوع" className="meta">{r.category}</td>
             <td data-label="مشتری" className="cust">{r.customerName ? <Highlight text={r.customerName} words={hl} /> : "—"}</td>
             <td data-label="وضعیت" className="nw"><StatusBadge domain="request" status={r.status} />{r.unclaimedAlert && <div><span className="badge bad">بیش از ۱۵ دقیقه</span></div>}</td>
