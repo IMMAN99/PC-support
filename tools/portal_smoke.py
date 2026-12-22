@@ -1,11 +1,13 @@
 #!/usr/bin/env python3
 """Portal + site smoke test (S3–S5, B): sign-up → verify → application → submit → admin TOTP → approve →
 account page (username, leave) → available → website badge → website request (SMS code popup) → queue → claim → customer panel note → technician
-sees it → resolve → website tracking → second request from the panel without a code → portal code sign-in.
+sees it → resolve → website tracking → second request from the panel without a code → buy credit, price, accept,
+done, confirm, dispute, refund → portal code sign-in.
 
-Needs the API (development mode) on 127.0.0.1:3000, the portal on 127.0.0.1:5173 and the website preview
-(run-preview.sh) on 127.0.0.1:8899 (see guides/portal.md). It also starts a second preview on 127.0.0.1:8898
-whose API address points at a closed port, to check the "server down" behaviour.
+Needs the API (development mode, fake payment gateway) on 127.0.0.1:3000, the portal's development server
+(npm run dev) on 127.0.0.1:5173 and the website preview (run-preview.sh) on 127.0.0.1:8899 (see guides/portal.md).
+It also starts a second preview on 127.0.0.1:8898 whose API address points at a closed port, to check the
+"server down" behaviour. Other addresses: SMOKE_PORTAL, SMOKE_SITE, SMOKE_SITE_DOWN_PORT.
 Creates a throwaway admin and technician in the DEVELOPMENT database (emails *@smoke.example.test) and a customer
 with a fresh 0912… number. Codes are read only through the signed-in admin (GET /api/dev/outbox), never on customer pages.
 Uses only synthetic documents. Run from the repository root:  python3 tools/portal_smoke.py [--shots DIR]
@@ -16,9 +18,9 @@ from pathlib import Path
 from urllib.parse import parse_qs, unquote, urlparse
 
 ROOT = Path(__file__).resolve().parent.parent
-PORTAL = "http://127.0.0.1:5173"
-SITE = "http://127.0.0.1:8899"
-SITE_DOWN_PORT = 8898
+PORTAL = os.environ.get("SMOKE_PORTAL", "http://127.0.0.1:5173")
+SITE = os.environ.get("SMOKE_SITE", "http://127.0.0.1:8899")
+SITE_DOWN_PORT = int(os.environ.get("SMOKE_SITE_DOWN_PORT", "8898"))
 PASSWORD = "smoke-test-password-123"
 AXE = ROOT / "portal" / "node_modules" / "axe-core" / "axe.min.js"   # test-only dev dependency (P1)
 
@@ -92,13 +94,16 @@ def main():
                     menu = None
                     if page.evaluate("(() => { const b = document.querySelector('.menu-btn'); return !!b && b.offsetParent !== null; })()"):
                         page.click(".menu-btn"); page.wait_for_timeout(100)   # separate clicks: the page re-renders in between
-                        menu = page.evaluate("(() => { const cs = getComputedStyle(document.querySelector('#adminMenu a')); return [cs.display, cs.borderBottomWidth, cs.color]; })()")
+                        menu = page.evaluate("(() => { const cs = getComputedStyle(document.querySelector('#adminMenu a:not(.active)')); return [cs.display, cs.borderBottomWidth, cs.color]; })()")
                         page.click(".menu-btn"); page.wait_for_timeout(100)
                         if page.get_attribute(".menu-btn", "aria-expanded") != "false": problems.append(f"{tag}: phone menu did not close")
                     if menu and menu != ["flex", "1px", "rgb(255, 255, 255)"]: problems.append(f"{tag}: phone menu rows look wrong {menu}")
                     off = page.evaluate("""() => { const sw = document.querySelector('.switch[aria-checked="false"]'); if (!sw) return null;
                         const parse = c => c.match(/[\\d.]+/g).map(Number); const lum = ([r, g, b]) => { const f = v => { v /= 255; return v <= .03928 ? v / 12.92 : Math.pow((v + .055) / 1.055, 2.4); }; return .2126 * f(r) + .7152 * f(g) + .0722 * f(b); };
-                        const a = lum(parse(getComputedStyle(sw, '::after').backgroundColor)), c = lum(parse(getComputedStyle(sw.closest('.switch-card')).backgroundColor));
+                        const a = lum(parse(getComputedStyle(sw, '::after').backgroundColor)), page = parse(getComputedStyle(document.body).backgroundColor);
+                        // the card, or the see-through top bar (admins) as it looks over the page colour
+                        const [r, g, b, o = 1] = parse(getComputedStyle(sw.closest('.switch-card, .topbar')).backgroundColor);
+                        const c = lum([r, g, b].map((v, i) => v * o + page[i] * (1 - o)));
                         return (Math.max(a, c) + .05) / (Math.min(a, c) + .05); }""")
                     if off is not None and off < 3: problems.append(f"{tag}: switch 'off' track contrast {off:.2f}:1 < 3:1")
                     small = page.evaluate("""() => [...document.querySelectorAll('a, button, input, select, textarea')]
@@ -158,13 +163,18 @@ def main():
         tech.get_by_role("checkbox", name="AnyDesk").check()
         tech.get_by_label("چند سال سابقهٔ کار داری؟").fill("3")
         tech.get_by_role("button", name="ذخیرهٔ پروفایل").click()
-        expect(tech.get_by_text("ذخیره شد.")).to_be_visible()
+        profile, docs, terms = (tech.locator("details.step", has=tech.get_by_role("heading", name=n)) for n in ("پروفایل کاری", "مدارک", "تعهدها"))
+        expect(profile).to_contain_text("تکمیل شد")   # a finished step folds to its title
         tech.locator("input[type=file]").set_input_files(str(ROOT / "backend/fixtures/synthetic/national-id-sample.png"))
         tech.get_by_role("button", name="بارگذاری").click()
-        expect(tech.locator("table").get_by_text("کارت ملی (روی کارت)")).to_be_visible()
+        expect(docs).to_contain_text("تکمیل شد")
+        docs.locator("summary").click()
+        expect(docs.locator("table").get_by_text("کارت ملی (روی کارت)")).to_be_visible()
         tech.get_by_text("«اصول رفتار حرفه‌ای» را خواندم و رعایت می‌کنم.").click()
         tech.get_by_role("button", name="ثبت پذیرش").click()
-        expect(tech.get_by_text("همهٔ متن‌ها را پذیرفته‌ای.")).to_be_visible()
+        expect(terms).to_contain_text("تکمیل شد")
+        terms.locator("summary").click()
+        expect(terms.get_by_text("همهٔ متن‌ها را پذیرفته‌ای.")).to_be_visible()
         shot(tech, "03-apply-ready")
         tech.get_by_role("button", name="ارسال درخواست").click()
         expect(tech.get_by_text("ارسال شد؛ منتظر بررسی")).to_be_visible()
@@ -181,11 +191,16 @@ def main():
         admin.get_by_label("برای شروع، رمز عبورت را دوباره وارد کن").fill(PASSWORD)
         admin.get_by_role("button", name="ادامه").click()
         expect(admin.locator("img.qr")).to_be_visible()
-        secret = admin.locator("p.small .mono").first.inner_text().strip()
+        secret = admin.locator(".keyrow .key").inner_text().replace(" ", "").strip()
         shot(admin, "05-admin-totp")
-        admin.get_by_label("کد ۶ رقمی").fill(totp(secret))
+        admin.get_by_role("button", name="ادامه").click()
+        expect(admin.locator("ul.codes li")).to_have_count(10)
+        admin.get_by_label("کدها را جای امن ذخیره کردم").check()
+        admin.get_by_role("button", name="ادامه").click()
+        admin.get_by_label("رقم ۱ از ۶").fill(totp(secret))   # six digits in one box, like an autofill
         admin.get_by_role("button", name="فعال کردن").click()
         admin.wait_for_url(f"{PORTAL}/admin")
+        admin.goto(f"{PORTAL}/admin/applications")
         row = admin.locator("tr", has_text=tech_email)
         expect(row).to_be_visible()
         row.get_by_role("link", name="بررسی").click()
@@ -193,6 +208,7 @@ def main():
         expect(admin.get_by_text("در حال بررسی").first).to_be_visible()
         shot(admin, "06-admin-review")
         admin.get_by_role("button", name="تأیید", exact=True).click()
+        admin.get_by_role("alertdialog").get_by_role("button", name="تأیید", exact=True).click()
         expect(admin.get_by_text("تأیید شد — مدارک توسط مدیر بررسی شد")).to_be_visible()
 
         # ---- technician: dashboard opens; the wording never claims identity verification
@@ -208,24 +224,28 @@ def main():
         expect(tech.locator("header.topbar")).to_contain_text("پرتال · کارشناس آزمایشی")
         tech.get_by_role("link", name="اطلاعات من").first.click()
         tech.wait_for_url("**/technician/account")
-        expect(tech.get_by_label("نام کاربری")).to_have_value(user_a)
-        tech.get_by_label("نام کاربری").fill(user_b)
+        expect(tech.locator("section", has_text="نام کاربری").get_by_text(user_a, exact=True)).to_be_visible()
+        tech.get_by_role("button", name="ویرایش نام کاربری").click()
+        expect(tech.get_by_role("textbox", name="نام کاربری")).to_have_value(user_a)
+        tech.get_by_role("textbox", name="نام کاربری").fill(user_b)
         tech.get_by_role("button", name="ذخیرهٔ نام کاربری").click()
         expect(tech.get_by_text("ذخیره شد.").first).to_be_visible()
         shot(tech, "04b-technician-account"); axe_scan(tech, "technician/account")
         tomorrow = (datetime.now(timezone(timedelta(hours=3, minutes=30))) + timedelta(days=1)).strftime("%Y-%m-%d")
+        jalali = tech.evaluate("""iso => { const p = Object.fromEntries(new Intl.DateTimeFormat('en-US-u-ca-persian-nu-latn', {year: 'numeric', month: '2-digit', day: '2-digit', timeZone: 'UTC'})
+            .formatToParts(new Date(iso + 'T12:00:00Z')).map(x => [x.type, x.value])); return `${p.year}/${p.month}/${p.day}`; }""", tomorrow)
         tech.get_by_role("link", name="مرخصی").first.click()
         tech.wait_for_url("**/technician/leave")
-        tech.get_by_label("تاریخ").fill(tomorrow)
+        tech.get_by_label("تاریخ").fill(jalali)
         tech.get_by_label("ساعت شروع").fill("10:00")
-        tech.get_by_label("مدت (ساعت)").select_option("2")
+        tech.get_by_label("مدت").select_option("2")
         tech.get_by_label("دلیل (اختیاری)").fill(f"smoke-{stamp}")
         tech.get_by_role("button", name="ثبت درخواست مرخصی").click()
         expect(tech.get_by_text("درخواستت ثبت شد؛ منتظر تأیید مدیر باش.")).to_be_visible()
         expect(tech.locator("li", has_text=f"smoke-{stamp}")).to_contain_text("در انتظار تأیید")
         shot(tech, "04c-technician-leave"); axe_scan(tech, "technician/leave")
         admin.goto(f"{PORTAL}/admin/leave")
-        leave = admin.locator("li.card", has_text=f"smoke-{stamp}")
+        leave = admin.locator("tr", has_text=f"smoke-{stamp}")
         expect(leave).to_contain_text("کارشناس آزمایشی")
         shot(admin, "06b-admin-leave"); axe_scan(admin, "admin/leave")
         leave.get_by_role("button", name="تأیید", exact=True).click()
@@ -271,6 +291,7 @@ def main():
         site.check("#remoteConsentCheck")
         site.locator("#remoteSubmitBtn").click()
         expect(site.locator("#phoneCodeModal")).to_be_visible()
+        code_at = time.time()
         site.fill("#phoneCodeInput", "".join("۰۱۲۳۴۵۶۷۸۹"[int(c)] for c in wait_code(cust_mobile, 0)))   # Persian digits on purpose
         site.get_by_role("button", name="تأیید و ارسال درخواست").click()
         expect(site.locator("#remoteSuccessView")).to_be_visible()
@@ -280,14 +301,14 @@ def main():
         assert site.evaluate("localStorage.getItem('poshtiban_tickets')") is None
         shot(site, "07b-site-request-sent")
         tech.reload()
-        card = tech.locator("section.card", has_text=code)
+        card = tech.locator("table.pv-q tr", has_text=code)
         expect(card).to_be_visible()
         assert cust_mobile not in card.inner_text() and "مشتری آزمایشی دود" not in card.inner_text()
         expect(card).to_contain_text("•••")
         shot(tech, "07-technician-queue")
         card.get_by_role("button", name="برداشتن").click()
         tech.wait_for_url("**/technician/requests/**")
-        expect(tech.get_by_text(cust_mobile)).to_be_visible()
+        expect(tech.get_by_role("link", name=cust_fa)).to_be_visible()
         tech.get_by_role("button", name="شروع کار").click()
         expect(tech.locator(".badge", has_text="در حال انجام")).to_be_visible()
 
@@ -298,9 +319,9 @@ def main():
         no_codes_here(cust)
         cust.on("dialog", lambda d: d.accept())
         cust.goto(f"{PORTAL}/customer")
-        expect(cust.get_by_role("heading", name="درخواست‌ها")).to_be_visible()
+        expect(cust.get_by_role("heading", name="سلام مشتری")).to_be_visible()
         shot(cust, "07c-customer-home")
-        cust.get_by_role("link", name=code).click()
+        cust.locator("li.req-card", has_text=code).get_by_role("link", name="باز کردن").click()
         cust.wait_for_url(f"**/customer/requests/{code}")
         expect(cust.locator(".badge", has_text="در حال انجام")).to_be_visible()
         expect(cust.get_by_role("button", name="لغو")).to_have_count(0)   # cancel only while new
@@ -310,10 +331,11 @@ def main():
         shot(cust, "07d-customer-request")
         tech.reload()
         expect(tech.get_by_text("مشتری: لپ‌تاپ را روشن گذاشتم")).to_be_visible()
-        tech.get_by_label("یادداشت (برای ارجاع، پایان یا لغو لازم است؛ داخلی)").fill("درایور پرینتر نصب شد")
-        tech.get_by_label("یادداشت برای مشتری (در صفحهٔ پیگیری دیده می‌شود)").fill("مشکل حل شد")
+        tech.get_by_label("یادداشت برای مشتری (اختیاری؛ در صفحهٔ پیگیری دیده می‌شود)").fill("مشکل حل شد")
         shot(tech, "08-technician-request")
         tech.get_by_role("button", name="تمام شد").click()
+        tech.get_by_label("یادداشت پایان (داخلی)").fill("درایور پرینتر نصب شد")
+        tech.get_by_role("button", name="ثبت پایان کار").click()
         expect(tech.locator(".badge", has_text="تمام شد")).to_be_visible()
         site.get_by_role("button", name="پیگیری این درخواست").click()          # code + last 4 digits carried over
         expect(site.locator("#trackStatusBadge")).to_have_text("تمام شد")
@@ -400,7 +422,49 @@ def main():
         expect(cust.get_by_role("button", name="لغو")).to_be_visible()   # still new
         assert len(sms_codes(cust_mobile)) == sent_before, "a signed-in customer was asked for a new code"
         cust.goto(f"{PORTAL}/customer")
-        expect(cust.get_by_role("link", name=code2)).to_be_visible()
+        expect(cust.locator("li.req-card", has_text=code2)).to_be_visible()
+        # ---- money (local fake gateway): buy credit → price → accept → done → confirm → dispute
+        cust.goto(f"{PORTAL}/customer/credits")
+        cust.locator(".credit-packs li", has_text="۶۰ اعتبار").get_by_role("button", name="پرداخت با زرین‌پال").click()
+        cust.get_by_role("link", name="پرداخت موفق").click()   # the local page that stands in for the bank
+        cust.wait_for_url(f"{PORTAL}/customer/credits?**")
+        expect(cust.get_by_text("پرداخت انجام شد و ۶۰ اعتبار به حسابت اضافه شد.")).to_be_visible()
+        shot(cust, "07e-customer-credits")
+        tech.goto(f"{PORTAL}/technician")
+        tech.locator("table.pv-q tr", has_text=code2).get_by_role("button", name="برداشتن").click()
+        tech.wait_for_url("**/technician/requests/**")
+        tech.locator("select", has_text="مبلغ دلخواه").select_option("custom")
+        tech.get_by_label("تعداد اعتبار").fill("۴۰")
+        tech.get_by_label("دلیل قیمت").fill("تنظیم صدا")
+        tech.get_by_role("button", name="فرستادن قیمت").click()
+        expect(tech.get_by_text("منتظر جواب مشتری")).to_be_visible()
+        cust.goto(f"{PORTAL}/customer/requests/{code2}")
+        expect(cust.get_by_text("قیمت: ۴۰ اعتبار · ۵۰٪ تخفیف اولین کار")).to_be_visible()
+        cust.get_by_role("button", name="قبول و نگه‌داشتن اعتبار").click()
+        expect(cust.get_by_text("اعتبار نگه داشته شد؛ پس از پایان کار برداشته می‌شود.")).to_be_visible()
+        tech.reload()
+        tech.get_by_label("یادداشت کار (داخلی)").fill("بلندگو درست شد")
+        tech.get_by_role("button", name="انجام شد").click()
+        expect(tech.get_by_text("انجام شد؛ منتظر تأیید مشتری")).to_be_visible()
+        cust.reload()
+        cust.get_by_role("button", name="تأیید", exact=True).click()
+        expect(cust.get_by_text("پرداخت شد.", exact=True)).to_be_visible()
+        cust.get_by_role("button", name="اعتراض", exact=True).click()
+        cust.get_by_label("دلیل اعتراض").fill("صدا دوباره قطع شد")
+        cust.get_by_role("button", name="ثبت اعتراض").click()
+        expect(cust.get_by_text("اعتراض ثبت شد؛ در حال بررسی است.")).to_be_visible()
+        shot(cust, "07f-customer-dispute")
+        cust.goto(f"{PORTAL}/customer/credits")
+        expect(cust.locator(".tile", has_text="اعتبار قابل استفاده")).to_contain_text("۴۰")   # 60 bought − 20 charged
+        admin.goto(f"{PORTAL}/admin/disputes")
+        dispute = admin.locator("li.card", has_text=code2)
+        dispute.get_by_role("button", name="پذیرفتن").click()
+        dispute.get_by_label("یادداشت تصمیم").fill("کار دوباره خراب شد")
+        dispute.get_by_role("button", name="ثبت تصمیم").click()
+        expect(dispute).to_have_count(0)   # the list shows the open ones
+        cust.reload()
+        expect(cust.locator(".tile", has_text="اعتبار قابل استفاده")).to_contain_text("۶۰")   # the charge came back
+
         cust.goto(f"{PORTAL}/customer/info")
         cust.get_by_label("نام دستگاه").fill("لپ‌تاپ کار")
         cust.get_by_label("شناسهٔ اتصال").fill("123 456 789")
@@ -410,16 +474,17 @@ def main():
         fresh = browser.new_context(viewport={"width": 1280, "height": 900}).new_page()
         no_codes_here(fresh)
         fresh.goto(f"{PORTAL}/signin")
-        fresh.get_by_role("link", name="ورود مشتری با شمارهٔ موبایل").click()
+        fresh.get_by_role("tab", name="مشتری").click()
         fresh.wait_for_url("**/customer/signin")
         fresh.get_by_label("شمارهٔ موبایل").fill(cust_mobile)
+        time.sleep(max(0, code_at + 61 - time.time()))   # one number gets a new code at most once a minute
         fresh.get_by_role("button", name="فرستادن کد").click()
         expect(fresh.get_by_text("کد ۶ رقمی را که به شماره‌ات پیامک شد بنویس.")).to_be_visible()
         shot(fresh, "09c-customer-signin")
-        fresh.get_by_label("کد", exact=True).fill(wait_code(cust_mobile, sent_before))
+        fresh.get_by_label("رقم ۱ از ۶").fill(wait_code(cust_mobile, sent_before))
         fresh.get_by_role("button", name="ورود").click()
         fresh.wait_for_url(f"{PORTAL}/customer")
-        expect(fresh.get_by_role("link", name=code2)).to_be_visible()
+        expect(fresh.locator("li.req-card", has_text=code2)).to_be_visible()
         fresh.context.close()
 
         # ---- the server, not the page, decides: an unapproved account calling admin APIs gets 403
