@@ -10,10 +10,10 @@ export const PROBLEMS: Problem[] = ["bsod", "slow", "wifi", "fan"];
 const DICT: Record<Lang, Record<string, string>> = { fa, en: {} };
 /** Persian comes with the page (it is also the fallback); English is downloaded when someone chooses it. */
 export const loadCopy = async (lang: Lang) => { if (lang === "en") DICT.en = (await import("./copy.en.json")).default; };
-/** Words the live site does not have, because only a prototype needs them. New copy: not approved yet. */
+/** Words the live site does not have, because only a prototype needs them. New copy: not approved yet. `demo.from` (price line, Persian approved 2026-12-23) stays in the real site. */
 const DEMO: Record<Lang, Record<string, string>> = {
-  fa: { "demo.note": "این یک نمونهٔ طراحی است؛ چیزی فرستاده یا ثبت نمی‌شود.", "demo.foot": "نمونهٔ طراحی با Glisse", "demo.login": "ورود" },
-  en: { "demo.note": "This is a design prototype; nothing is sent or saved.", "demo.foot": "Design prototype with Glisse", "demo.login": "Sign in" },
+  fa: { "demo.note": "این یک نمونهٔ طراحی است؛ چیزی فرستاده یا ثبت نمی‌شود.", "demo.foot": "نمونهٔ طراحی با Glisse", "demo.login": "ورود", "demo.from": "{min} دقیقهٔ اول ریموت رایگان؛ کارها از {credits} اعتبار ({toman} تومان)" },
+  en: { "demo.note": "This is a design prototype; nothing is sent or saved.", "demo.foot": "Design prototype with Glisse", "demo.login": "Sign in", "demo.from": "First {min} minutes of remote help free; jobs from {credits} credits ({toman} Toman)" },
 };
 
 export interface Site { lang: Lang; t: (key: string, p?: Record<string, string | number>) => string; n: (v: number) => string; open: (what: "remote" | "booking" | "track" | "menu" | "chat" | "login" | "privacy" | "terms" | "cookies" | null, service?: string) => void }

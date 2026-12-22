@@ -11,6 +11,8 @@ import { Icon, Pane, PROBLEMS, Segmented, useEarly, useSite, type Problem } from
 import { buy, score, TOMAN, thousand, type Parts } from "./logic";
 
 const TEL = "tel:+982188972211";
+const JOBS: [string, number][] = [["software", 30], ["driver", 30], ["virus", 60], ["windows", 90], ["visit", 50]];
+const LOWEST = Math.min(...JOBS.map(([, c]) => c));
 
 export function Hero({ problem, pick, run }: { problem: Problem; pick: (p: Problem) => void; run: (text: string) => void }) {
   const { t, open } = useSite();
@@ -24,6 +26,14 @@ export function Hero({ problem, pick, run }: { problem: Problem; pick: (p: Probl
         <h1 id="h1">{t("hero.title.line1")}<br /><em>{t("hero.title.line2")}</em> {t("hero.title.end")}</h1>
         <p className="lead">{t("hero.lead")}</p>
       </div>
+      <form className="ask" method="dialog" onSubmit={submit} noValidate>{/* dialog: a press before the script does nothing, instead of reloading the page */}
+        <label htmlFor="ask">{t("hero.ask.label")}</label>
+        <div><Input id="ask" size="lg" icon={<Icon name="spark" />} placeholder={t("hero.ask.placeholder")} value={ask} onValueChange={(v) => { setAsk(v); setHint(false); }} aria-describedby="ask-hint" />
+          <Button size="lg" type="submit" variant="filled">{t("hero.ask.button")}</Button></div>
+        <p id="ask-hint" role="status">{hint && t("ai.hint.empty")}</p>
+        <p className="from">{t("demo.from", { min: 15, credits: LOWEST, toman: LOWEST * TOMAN })}</p>
+        <ul className="trust"><li><Icon name="shield" />{t("hero.trust.permission")}</li><li><Icon name="clock" />{t("hero.trust.office")}</li></ul>
+      </form>
       <div className="stage">
         <div className="laptop" aria-hidden="true">
           <div className="lid"><div className={`scr scr-${problem}`} key={problem} dir="ltr">
@@ -43,13 +53,6 @@ export function Hero({ problem, pick, run }: { problem: Problem; pick: (p: Probl
           <button type="button" className="next" onClick={() => problem === "bsod" ? open("remote") : open("booking", problem === "slow" ? "ssd" : problem === "fan" ? "thermal" : undefined)}>{t(`hero.p.${problem}.next`)}<Icon name="arrow" /></button>
         </div>
       </div>
-      <form className="ask" method="dialog" onSubmit={submit} noValidate>{/* dialog: a press before the script does nothing, instead of reloading the page */}
-        <label htmlFor="ask">{t("hero.ask.label")}</label>
-        <div><Input id="ask" size="lg" icon={<Icon name="spark" />} placeholder={t("hero.ask.placeholder")} value={ask} onValueChange={(v) => { setAsk(v); setHint(false); }} aria-describedby="ask-hint" />
-          <Button size="lg" type="submit" variant="filled">{t("hero.ask.button")}</Button></div>
-        <p id="ask-hint" role="status">{hint && t("ai.hint.empty")}</p>
-        <ul className="trust"><li><Icon name="shield" />{t("hero.trust.permission")}</li><li><Icon name="clock" />{t("hero.trust.office")}</li></ul>
-      </form>
     </section>
   );
 }
@@ -150,7 +153,6 @@ export function Slow() {
   );
 }
 
-const JOBS: [string, number][] = [["software", 30], ["driver", 30], ["virus", 60], ["windows", 90], ["visit", 50]];
 const PLANS: [string, number, number][] = [["home", 300, 5], ["office", 900, 10]];
 export function Plans() {
   const { t, n } = useSite();

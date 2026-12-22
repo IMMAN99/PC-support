@@ -51,7 +51,7 @@ main > section { scroll-margin-top: -52px; width: min(1240px, 100% - 48px); marg
 .eyebrow { font-weight: 700; color: var(--soft); }
 .stage { grid-area: stage; position: relative; padding-top: 26px; }
 .ask { grid-area: ask; display: grid; gap: 8px; }
-.ask label { font-weight: 700; }
+.ask label, .from { font-weight: 700; } .from { text-wrap: balance; }
 .ask > div { display: flex; gap: 10px; }
 .ask .lg-input { max-width: none; flex: 1; }
 .ask [role="status"] { min-height: 26px; font-size: 14px; color: var(--accent); font-weight: 700; }
@@ -178,13 +178,13 @@ textarea { width: 100%; padding: 10px 16px; border: 1px solid var(--soft); borde
   .wide { display: none !important; }
   .dock.narrow { display: flex !important; position: fixed; z-index: 20; inset-inline: 0; bottom: calc(12px + env(safe-area-inset-bottom)); justify-content: center; pointer-events: none; } .dock > * { pointer-events: auto; }
   main > section { scroll-margin-top: -52px; width: calc(100% - 32px); }
-  #top.hero { display: flex; flex-direction: column; align-items: stretch; padding-top: 96px; }   /* DESIGN.md phone order: title, laptop, chips, ask box, then the rest */
+  #top.hero { display: flex; flex-direction: column; align-items: stretch; padding-top: 96px; }   /* phone order: title, question, price, chips, laptop, example (owner 2026-12-23; the live page puts the laptop first) */
   html[lang="fa"] .scr { padding-left: 12%; }
   .laptop { width: 88%; } .scr { height: 180px; font-size: 13px; }
   .stage { display: flex; flex-direction: column; padding-top: 4px; }
   .chips { position: static; height: auto; display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 18px; } .chip.chip { position: static; }
-  .stage, .ask { display: contents; } .stage > *, .ask > * { width: 100%; } .laptop { width: 88%; } .stage > * { order: 1; } .ask > * { order: 2; } .hero .scan { order: 3; margin: 0; }
-  .ask > div { flex-direction: column; }
+  .chips { order: -1; margin: 0 0 18px; } .scan { width: 100%; }
+  .ask > div { flex-direction: column; } .ask .lg-input { flex: none; }
   .split, .bench, .prices, .plans, .folds, .cols, .two { grid-template-columns: minmax(0, 1fr); gap: 24px; } .folds, .plans, .two { gap: 14px; }
   .photo { min-height: 0; padding: 200px 12px 12px; } .photo.tall { min-height: 400px; } .photo img { border-radius: 30px; } .pane { padding: 22px; border-radius: 24px; }
   .meter, .calc, .speed, .plan { padding: 24px 22px; border-radius: 28px; }
