@@ -25,12 +25,14 @@ npm start
 
 # window 2 — portal
 cd portal
-npm run preview
+npm run dev
 
 # window 3 — website
 python tools\ops\assemble_offline.py
 python tools\ops\preview_server.py
 ```
+
+Use `npm run dev`, not `npm run preview`: a built portal leaves out the test messages, so you would never see the SMS codes.
 
 Stop each with **Ctrl + C**. Order doesn't matter, but if the API is stopped the website shows a grey «وضعیت در دسترس نیست» badge and forms show an error. That is expected.
 

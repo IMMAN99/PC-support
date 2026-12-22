@@ -29,8 +29,10 @@ Window 2 — the portal:
 
 ```powershell
 cd portal
-npm run preview
+npm run dev
 ```
+
+Use `npm run dev`, not `npm run preview`: a built portal leaves out the test messages, so you would never see the SMS codes.
 
 Window 3 — the public website (S5). It forwards the website's three public request calls and the four customer sign-in calls (with their cookies) to the API in window 1:
 
@@ -71,9 +73,9 @@ Every request from the website now needs a customer who has proved their mobile 
 1. **First request:** on the website submit the remote form (or the booking). A window «تأیید شمارهٔ موبایل» asks for the 6-digit code. Read it in «پیام‌های آزمایشی» (admin, private window), type it, press «تأیید و ارسال درخواست». You get the tracking code and the line «پنل تو آماده است…».
 2. **Panel:** open `http://127.0.0.1:5173/customer`. You are already signed in (same browser): the list «درخواست‌ها» shows the request. Open it to see the status, the technician's public note, the history, and to add «یادداشت برای کارشناس». «لغو» appears only while the request is still «new» (nobody has taken it).
 3. **Second request:** submit another one on the website. The phone field is locked to your number and **no code is asked**. In the portal the same works from «درخواست جدید» (`/customer/new`).
-4. **Other browser or after sign-out:** at `/signin` press «ورود مشتری با شمارهٔ موبایل» (`/customer/signin`), type the number, then the code.
+4. **Other browser or after sign-out:** at `/signin` press the tab «مشتری» (`/customer/signin`), type the number, then the code.
 5. **My info** (`/customer/info`): name, preferred contact, address, saved devices, and «حذف حساب» (deletes the account and devices; requests are erased on the usual 12-month schedule).
-6. Staff numbers (technicians, admins) are refused for customer sign-in. Limits: 3 codes per number per hour, 10 codes per address per hour.
+6. Staff numbers (technicians, admins) are refused for customer sign-in. Limits: one code per number per minute, 3 per number per hour, 30 per address per hour.
 
 Try also: wrong codes, a `.svg` renamed to `.png` (refused), on-site work (needs three more documents and a service area), withdrawing, and «گزارش فعالیت» (every action is listed and can't be edited).
 
@@ -108,9 +110,9 @@ Search boxes (placeholder «جستجو…») are on the admin lists «درخوا
 
 ## 3f. Money: credits, jobs, disputes (money projects 1–2)
 
-Locally purchases go through a fake gateway page (`PAYMENT_GATEWAY=fake`, the default): it has «پرداخت» and «لغو» buttons instead of a bank.
+Locally purchases go through a fake gateway page (`PAYMENT_GATEWAY=fake`, the default): it has two links, «پرداخت موفق» and «لغو», instead of a bank.
 
-1. **Buy credits (customer):** `/customer/credits` («اعتبار من») → pick a pack or type an amount → «پرداخت با زرین‌پال» → «پرداخت» on the fake page → back on «اعتبار من» the balance has grown.
+1. **Buy credits (customer):** `/customer/credits` («اعتبار من») → pick a pack or type an amount → «پرداخت با زرین‌پال» → «پرداخت موفق» on the fake page → back on «اعتبار من» the balance has grown.
 2. **A remote job:** a technician claims the request → on the request page, «شروع بررسی رایگان» with the remote-tool device ID (once per phone and per device) → «فرستادن قیمت» from the price list or a custom amount with a reason → the customer sees the price on their request page (first accepted job 50% off) → «قبول و نگه‌داشتن اعتبار» → the technician presses «انجام شد» (or «حل نشد», which gives everything back) → the customer presses «تأیید», or the hourly check charges it after 48 hours.
 3. **A technician visit:** booking a visit from the website holds 50 credits (not enough credit refuses the booking). The technician presses «کارشناس رسید» or «مشتری نبود» (the fee is kept). On site the customer can pay with credits or «پرداخت مستقیم به کارشناس»; paid directly, the technician owes 15% («بدهی به شرکت» on their home page).
 4. **Disputes:** the customer has 48 hours after done to press «اعتراض» (and for a job paid directly that ended «حل نشد» or cancelled). A finance manager decides on «اعتراض‌ها»; approval gives the credits back, or a refund the customer can cash out.
@@ -131,11 +133,12 @@ The numbers (visit fee, 48 hours, 50%, 15%, cash-out limit) are settings in the 
 | Command (inside `portal`) | What it does |
 |---|---|
 | `npm test` | Portal unit checks |
-| `npm run dev` | Development server with live reload (instead of build + preview) |
+| `npm run dev` | The portal for local use, with the test messages (section 2) |
+| `npm run preview` | The built portal as it will be online: no test messages, so no SMS codes |
 
-Automated end-to-end check (needs Python with Playwright, as for the site audit, and all three windows running): `python tools/portal_smoke.py`. It goes from technician sign-up (with a username) to approval, then the account page (changing the username), an hourly leave request for tomorrow approved by the admin on «مرخصی‌ها» (with an accessibility scan of the new pages), and on to a website request (through the code popup, reading the code from the test messages), the customer panel (note, no «لغو» while in progress, a second request without a code, a device, code sign-in), claim, «تمام شد» on the website's tracking page, the «server down» case, signing in again by the new username, and typing part of the customer's name and the last digits of the mobile (Latin and Persian) into the search box on «درخواست‌های مشتری» (marked match, nothing of the query in the address, accessibility scan with a query typed). It creates throwaway accounts ending in `@smoke.example.test`, a throwaway customer number and test requests in the development database.
+Automated end-to-end check (needs Python with Playwright, as for the site audit, and all three windows running): `python tools/portal_smoke.py`. It goes from technician sign-up (with a username) to approval, then the account page (changing the username), an hourly leave request for tomorrow approved by the admin on «مرخصی‌ها» (with an accessibility scan of the new pages), and on to a website request (through the code popup, reading the code from the test messages), the customer panel (note, no «لغو» while in progress, a second request without a code, a device, code sign-in), claim, «تمام شد» on the website's tracking page, the «server down» case, signing in again by the new username, the money steps (buying credit, a price, accept, done, confirm, a dispute and its refund), and typing part of the customer's name and the last digits of the mobile (Latin and Persian) into the search box on «درخواست‌های مشتری» (marked match, nothing of the query in the address, accessibility scan with a query typed). It creates throwaway accounts ending in `@smoke.example.test`, a throwaway customer number and test requests in the development database.
 
-Each run uses **3 of the 10 codes per address per hour** (technician, website popup, portal sign-in). After 3 runs within an hour, restart the API (window 1) — the counter is in memory — or the next run stops at a code step with «تعداد درخواست کد زیاد شد».
+Each run uses **3 of the 30 codes per address per hour** (technician, website popup, portal sign-in) and **one of the 20 technician sign-ups per address per day**. If a run stops at a code step with «تعداد درخواست کد زیاد شد», restart the API (window 1): that counter is in memory. The sign-up counter is in the database: set `TECHNICIAN_SIGNUPS_PER_IP_PER_DAY=1000` in `backend/.env` if you need more runs in a day. The run waits up to a minute before the last sign-in, because one number gets one code a minute. `--check` also scans every portal screen for accessibility and phone layout.
 
 ## 5. What is simulated or not included yet
 

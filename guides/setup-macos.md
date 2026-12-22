@@ -103,8 +103,10 @@ Open a new window with **⌘ + N** and go to the folder with `cd` each time.
 | Window | Commands | Open |
 |---|---|---|
 | 1 — API | `cd backend && npm start` | `http://127.0.0.1:3000/api/health` shows `{"status":"ok"}` |
-| 2 — portal | `cd portal && npm run preview` | `http://127.0.0.1:5173` |
+| 2 — portal | `cd portal && npm run dev` | `http://127.0.0.1:5173` |
 | 3 — website | `python3 tools/ops/assemble_offline.py && bash run-preview.sh` | `http://127.0.0.1:8899` |
+
+Use `npm run dev`, not `npm run preview`: a built portal leaves out the test messages, so you would never see the SMS codes.
 
 Stop any of them with **Control + C**. What to try next is in [`portal.md`](portal.md) (sections 3–3c): technician sign-up, admin review with TOTP, website requests and the customer panel. Test SMS codes appear in the admin page «پیام‌های آزمایشی».
 
