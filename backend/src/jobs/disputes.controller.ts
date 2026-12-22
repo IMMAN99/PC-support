@@ -52,7 +52,7 @@ export class AdminJobsController {
   private async decide(id: string, to: "approved" | "rejected", text: string, me: string) {
     const d = await prisma.dispute.findUnique({ where: { id }, include: { quote: true } });
     if (!d) throw new NotFoundException("DISPUTE_NOT_FOUND");
-    await assertCan(me, "disputes.decide", { technicianId: d.quote.technicianId });
+    await assertCan(me, "disputes.decide", { technicianId: d.quote.technicianId, approve: to === "approved", payMethod: d.quote.payMethod, credits: d.quote.credits });
     const q = d.quote;
     await prisma.$transaction(async (tx) => {
       const won = await tx.dispute.updateMany({ where: { id, status: "open" }, data: { status: to, decidedBy: me, note: text, decidedAt: new Date() } });
@@ -62,7 +62,7 @@ export class AdminJobsController {
         await tx.quote.update({ where: { id: q.id }, data: { status: "not_fixed" } });
         await releaseQuote(tx, q.id);
       } else if (q.payMethod === "direct") {   // the customer paid the technician: refund as credit, the technician owes all of it
-        if (q.customerId) await addLot(tx, { userId: q.customerId, source: "refund", credits: q.credits, tomanPerCredit: CREDIT_TOMAN, actorId: me, reason: "adjustment" });
+        if (q.customerId) await addLot(tx, { userId: q.customerId, source: "refund", credits: q.credits, tomanPerCredit: CREDIT_TOMAN, actorId: me, reason: "adjustment", quoteId: q.id });
         if (q.technicianId) {
           await lockWallet(tx, q.technicianId);
           const owed = -((await tx.techWalletEntry.aggregate({ where: { quoteId: q.id }, _sum: { change: true } }))._sum.change ?? 0);

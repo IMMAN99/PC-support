@@ -4,19 +4,21 @@ import assert from "node:assert/strict";
 import type { INestApplication } from "@nestjs/common";
 import { type Agent, makeApp, prisma, resetAll, resetRequests } from "./helpers.js";
 import { claimedRequest, type Customer, jobCast, post, priceId, type Tech, WINDOWS } from "./job-helpers.js";
-import { balanceOf } from "../src/credits/ledger.js";
+import { balanceOf, holdForQuote, refundQuote } from "../src/credits/ledger.js";
+import { walletOf } from "../src/wallet/wallet.js";
+import { VALID_SHEBA } from "./money-helpers.js";
 import { sweepJobs } from "../src/jobs/sweep.js";
 
 const HOUR = 3_600_000;
 
 describe("disputes, job records and the sweep", () => {
   let app: INestApplication;
-  let t1: Tech, finance: { agent: Agent; id: string }, billing: { agent: Agent; id: string };
+  let t1: Tech, md: { agent: Agent; id: string }, finance: { agent: Agent; id: string }, billing: { agent: Agent; id: string };
   before(async () => {
     app = await makeApp();
     await resetAll();
     await resetRequests();
-    ({ t1, finance, billing } = await jobCast(app, "jd"));
+    ({ t1, md, finance, billing } = await jobCast(app, "jd"));
   });
   after(async () => { await app.close(); });
 
@@ -32,6 +34,11 @@ describe("disputes, job records and the sweep", () => {
   }
   const dispute = (c: Customer, code: string, id: string) => post(c.agent, `/api/customer/requests/${code}/quotes/${id}/dispute`, { reason: "مشکل هنوز هست" });
   const disputeId = async (quoteId: string) => (await prisma.dispute.findUniqueOrThrow({ where: { quoteId } })).id;
+  /** Finance records what the technician still owes as repaid. */
+  const settle = async (technicianId: string) => {
+    const owed = -(await walletOf(prisma, technicianId)).available;
+    if (owed > 0) await prisma.techWalletEntry.create({ data: { technicianId, change: owed, reason: "repayment", bankRef: "REF-1" } });
+  };
   const age = (quoteId: string, hours: number) => prisma.quote.update({ where: { id: quoteId }, data: { doneAt: new Date(Date.now() - hours * HOUR) } });
 
   it("customer disputes a done job and auto-confirm waits", async () => {
@@ -105,14 +112,38 @@ describe("disputes, job records and the sweep", () => {
     const row = rows.find((r) => r.id === quoteId)!;
     assert.deepEqual([row.tomanValue, row.requestCode], [140000, request.code]);
   });
-  it("approved dispute on a direct job refunds cashable credit and the technician owes the rest", async () => {
+  it("a direct job above the refund limit: only the MD approves; the credit is cashable once the technician has covered it", async () => {
     const { request, customer, quoteId } = await doneJob({ direct: true });
     await dispute(customer, request.code, quoteId);
-    await post(finance.agent, `/api/admin/disputes/${await disputeId(quoteId)}/approve`, { note: "پول مشتری برگشت" });
-    const b = await balanceOf(customer.userId);
-    assert.deepEqual([b.available, b.cashable], [190, 90]);
+    const fin = await post(finance.agent, `/api/admin/disputes/${await disputeId(quoteId)}/approve`, { note: "پول مشتری برگشت" });
+    assert.deepEqual([fin.status, fin.body.message], [403, "POLICY_DENIED:over-limit-needs-md"]);
+    assert.equal((await post(md.agent, `/api/admin/disputes/${await disputeId(quoteId)}/approve`, { note: "پول مشتری برگشت" })).status, 200);
     const owed = await prisma.techWalletEntry.aggregate({ where: { quoteId }, _sum: { change: true } });
     assert.equal(owed._sum.change, -630000);
+    const cash = async () => { const b = await balanceOf(customer.userId); return [b.available, b.cashable]; };
+    assert.deepEqual(await cash(), [190, 0]);
+    const ask = () => post(customer.agent, "/api/customer/cashouts", { credits: 90, sheba: VALID_SHEBA, holderName: "علی رضایی" });
+    assert.equal((await ask()).body.message, "NOT_ENOUGH_CASHABLE");
+
+    // spending it on another job and getting that job refunded doesn't make it cashable either
+    const other = await prisma.quote.create({ data: { requestId: request.id, kind: "job", customerId: customer.userId, listCredits: 190, credits: 190, status: "charged", payMethod: "credits" } });
+    await prisma.$transaction(async (tx) => { await holdForQuote(tx, customer.userId, 190, other.id); await refundQuote(tx, other.id, md.id); });
+    assert.deepEqual(await cash(), [190, 100]); // the 100 bought ones, not the 90
+
+    await settle(t1.userId);
+    assert.deepEqual(await cash(), [190, 190]);
+    await prisma.techWalletEntry.create({ data: { technicianId: t1.userId, change: -50_000, reason: "direct_job_share" } });
+    assert.deepEqual(await cash(), [190, 190]); // a later debt of the technician is not this customer's problem
+    await settle(t1.userId);
+  });
+  it("finance still rejects a large direct dispute, and approves a small one", async () => {
+    const big = await doneJob({ direct: true });
+    await dispute(big.customer, big.request.code, big.quoteId);
+    assert.equal((await post(finance.agent, `/api/admin/disputes/${await disputeId(big.quoteId)}/reject`, { note: "کار درست بود" })).status, 200);
+    const small = await doneJob({ direct: true });
+    await prisma.quote.update({ where: { id: small.quoteId }, data: { credits: 45 } });
+    await dispute(small.customer, small.request.code, small.quoteId);
+    assert.equal((await post(finance.agent, `/api/admin/disputes/${await disputeId(small.quoteId)}/approve`, { note: "پس می‌دهیم" })).status, 200);
   });
 
   it("a direct-paid job ended as not fixed can be disputed; approval refunds and the technician owes all of it", async () => {
@@ -122,7 +153,8 @@ describe("disputes, job records and the sweep", () => {
     await post(customer.agent, `/api/customer/requests/${request.code}/quotes/${q.body.id}/accept`, { pay: "direct" });
     await post(t1.agent, `/api/requests/${request.id}/quote/not-fixed`, { note: "قطعه لازم است" });
     assert.equal((await dispute(customer, request.code, q.body.id)).status, 201);
-    await post(finance.agent, `/api/admin/disputes/${await disputeId(q.body.id)}/approve`, { note: "مشتری پول داده بود" });
+    await post(md.agent, `/api/admin/disputes/${await disputeId(q.body.id)}/approve`, { note: "مشتری پول داده بود" });
+    await settle(t1.userId);
     assert.equal((await balanceOf(customer.userId)).cashable, 90);
     const owed = await prisma.techWalletEntry.aggregate({ where: { quoteId: q.body.id }, _sum: { change: true } });
     assert.equal(owed._sum.change, -630000);

@@ -34,6 +34,8 @@ export const hasForbiddenPair = (roles: Iterable<string>): boolean => {
 const overLimit = (c: Ctx): boolean => {
   const r = c.record ?? {};
   if (c.action === "cashouts.approve") return Number(r.amountToman ?? 0) > c.env.cashoutLimitToman;
+  // paid straight to the technician: the refund is company money until they repay it
+  if (c.action === "disputes.decide") return r.approve === true && r.payMethod === "direct" && Number(r.credits ?? 0) > c.env.refundLimitCredits;
   if (c.action === "payouts.approve") return Number(r.amountToman ?? 0) > c.env.payoutLimitToman;
   const limit = r.kind === "refund" ? c.env.refundLimitCredits : c.env.goodwillLimitCredits;
   return Number(r.credits ?? 0) > limit || Number(r.recentCredits ?? 0) + Number(r.credits ?? 0) > limit;
@@ -68,7 +70,7 @@ export const RULES: readonly Rule[] = [
   { name: "money-prepare-approve", effect: "deny", actions: ["adjustments.approve", "cashouts.approve", "cashouts.mark_paid", "payouts.approve", "payouts.mark_paid"],
     reason: "the person who prepared or approved this can't take its next step",
     when: (c) => (c.action === "cashouts.mark_paid" || c.action === "payouts.mark_paid" ? c.record?.approvedBy : c.record?.preparedBy) === c.person.id },
-  { name: "over-limit-needs-md", effect: "deny", actions: ["adjustments.approve", "cashouts.approve", "payouts.approve"], reason: "above the limit only the MD approves",
+  { name: "over-limit-needs-md", effect: "deny", actions: ["adjustments.approve", "cashouts.approve", "payouts.approve", "disputes.decide"], reason: "above the limit only the MD approves",
     when: (c) => !c.person.roles.includes("md") && overLimit(c) },
   { name: "payout-not-own", effect: "deny", actions: ["payouts.prepare", "payouts.approve", "payouts.mark_paid", "debts.record"],
     reason: "nobody handles their own withdrawal or debt", when: (c) => !!c.record?.technicianId && c.record.technicianId === c.person.id },
