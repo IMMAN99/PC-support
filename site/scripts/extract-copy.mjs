@@ -13,8 +13,8 @@ for (const m of html.matchAll(/<[^>]*data-i18n-attr="([^"]+)"[^>]*>/g)) for (con
   if (k && v) fa[k] ??= v[1];
 }
 Object.assign(fa, dict.fa);
-const src = ["App", "sections", "overlays", "lib"].map((f) => readFileSync(new URL(`../src/${f}.tsx`, import.meta.url), "utf8")).join("\n");
-const prefixes = /^(hero|office|sim|plans|slow|bench|help|remote|faq|rform|track|footer|theme|unit|price|nav)\./;
+const src = ["App", "sections", "overlays", "guide", "booking", "lib"].map((f) => readFileSync(new URL(`../src/${f}.tsx`, import.meta.url), "utf8")).join("\n");
+const prefixes = /^(hero|office|sim|plans|slow|bench|help|remote|faq|rform|booking|consent|drawer|ram|ai|track|footer|theme|unit|price|nav)\./;
 const pick = (d) => Object.fromEntries(Object.entries(d).filter(([k]) => prefixes.test(k) || src.includes(`"${k}"`)).sort());
 const out = { fa: pick(fa), en: pick(dict.en) };
 const missing = Object.keys(out.fa).filter((k) => !(k in out.en));

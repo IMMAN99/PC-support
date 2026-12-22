@@ -2,9 +2,10 @@
 
 > **Status 2026-12-22: visual prototype.** Work continues on `redesign/glisse-portal`, apart from every other branch; nothing from `dev` is merged in (the portal here lacks the newer money, credits, plans and urgent pages).
 > - **Portal:** converted. Native on purpose: textareas, file inputs, one-digit code boxes, tables, `<details>`.
-> - **Public site (`site/`):** home page look and interactions in Persian and English, light and dark, with copy read from the live page (`npm run copy`). **Not wired:** API, real troubleshooter, photo upload, booking, sign-in, consent banner, RAM comparison, offline/production assembly, the IDs `tools/audit.py` and `site_smoke.py` need. Tasks 3 and 8–14 of the plan are for a real migration, only if the look is approved.
+> - **Public site (`site/`):** the whole home page in Persian and English, light and dark, with copy read from the live page (`npm run copy`). Working in the page: the real built-in guide (`assets/js/ai/local-guide.js`, unchanged) in the troubleshooter and the chat, photo preview, booking with a Jalali calendar, RAM, drive and bottleneck comparisons, prices, cookie choice. Forms check their fields, then say nothing is sent. Sign-in opens the portal only when `VITE_PORTAL_URL` is set.
+> - **Left for a real migration, only if the look is approved:** API calls, SMS code and human check, presence and office status, an online AI service and reading text from photos, policy pages, offline/production assembly, and the IDs `tools/audit.py` and `site_smoke.py` need (plan tasks 3, 13, 14).
 > - **Glisse 1.0.2 RTL bug:** `SegmentedControl` and `TabBar` highlight the wrong item in RTL. Both apps use a wrapper (`Segmented`, `Tabs`) that runs them left-to-right with reversed items. It also sets the undocumented `--lg-tab-width`; recheck both on a Glisse upgrade.
-> - **New copy, not approved:** «این یک نمونهٔ طراحی است؛ چیزی فرستاده یا ثبت نمی‌شود.» and «نمونهٔ طراحی با Glisse» (and their English).
+> - **New copy, not approved:** «این یک نمونهٔ طراحی است؛ چیزی فرستاده یا ثبت نمی‌شود.» and «نمونهٔ طراحی با Glisse», «ورود» as the sign-in window title (and their English).
 
 **Branch:** `redesign/glisse` (from `dev`). Never merged to main/dev, pushed or deployed without the owner's yes.
 

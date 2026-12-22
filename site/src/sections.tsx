@@ -11,14 +11,10 @@ import { Icon, PROBLEMS, Segmented, useSite, type Problem } from "./lib";
 
 const TEL = "tel:+982188972211";
 
-/** What a visitor typed, matched to one of the four sample answers. The real troubleshooter is not wired in here. */
-const guess = (s: string, now: Problem): Problem =>
-  /آبی|blue|bsod|critical|کرش|crash/i.test(s) ? "bsod" : /فن|داغ|fan|hot|noise|صدا/i.test(s) && !/کند|slow/i.test(s) ? "fan" : /اینترنت|وای|شبکه|wifi|wi-fi|internet|network/i.test(s) ? "wifi" : /کند|slow|هنگ/i.test(s) ? "slow" : now;
-
-export function Hero({ problem, pick }: { problem: Problem; pick: (p: Problem) => void }) {
+export function Hero({ problem, pick, run }: { problem: Problem; pick: (p: Problem) => void; run: (text: string) => void }) {
   const { t, open } = useSite();
   const [ask, setAsk] = useState(""), [hint, setHint] = useState(false);
-  const submit = (e: FormEvent) => { e.preventDefault(); if (!ask.trim()) { setHint(true); return; } setHint(false); open("answer", guess(ask, problem)); };
+  const submit = (e: FormEvent) => { e.preventDefault(); if (!ask.trim()) { setHint(true); return; } setHint(false); run(ask); };
   return (
     <section id="top" className="hero" aria-labelledby="h1">
       <div className="hero-copy">
@@ -37,11 +33,12 @@ export function Hero({ problem, pick }: { problem: Problem; pick: (p: Problem) =
           <div className="base" />
         </div>
         <div className="chips" role="group" aria-label={t("hero.chips.label")}>
-          {PROBLEMS.map((p) => <Button key={p} size="lg" className={`chip chip-${p}`} variant={p === problem ? "filled" : "glass"} aria-pressed={p === problem} onClick={() => pick(p)}>{t(`hero.chip.${p}`)}</Button>)}
+          {PROBLEMS.map((p) => <Button key={p} size="lg" className={`chip chip-${p}`} variant={p === problem ? "filled" : "glass"} aria-pressed={p === problem} onClick={() => { pick(p); setAsk(t(`hero.p.${p}.label`)); setHint(false); }}>{t(`hero.chip.${p}`)}</Button>)}
         </div>
         <Glass className="scan" variant="regular" aria-live="polite">
           <header><b>{t("hero.scan.result", { label: t(`hero.p.${problem}.label`) })}</b><span>{t("hero.scan.sample")}</span></header>
           <dl><dt><Icon name="check" />{t("hero.causes.title")}</dt><dd>{t(`hero.p.${problem}.causes`)}</dd><dt><Icon name="check" />{t("hero.self.title")}</dt><dd>{t(`hero.p.${problem}.self`)}</dd></dl>
+          <button type="button" className="next" onClick={() => problem === "bsod" ? open("remote") : open("booking", problem === "slow" ? "ssd" : problem === "fan" ? "thermal" : undefined)}>{t(`hero.p.${problem}.next`)}<Icon name="arrow" /></button>
         </Glass>
       </div>
       <form className="ask" onSubmit={submit} noValidate>
@@ -61,7 +58,7 @@ export function Help() {
   const { t, open } = useSite();
   const [way, setWay] = useState<Way>("ai");
   const [img, count] = WAYS[way];
-  const act = { ai: () => { go("top"); document.getElementById("ask")?.focus({ preventScroll: true }); }, soft: () => open("remote"), hard: () => go("office"), track: () => open("track") }[way];
+  const act = { ai: () => go("check"), soft: () => open("remote"), hard: () => open("booking"), track: () => open("track") }[way];
   return (
     <section id="help" aria-labelledby="h-help">
       <h2 id="h-help">{t("help.title")}</h2>
@@ -97,7 +94,7 @@ export function Remote() {
         </div>
       </div>
       <div className="folds">
-        <Glass className="fold" variant="regular"><details><summary>{t("remote.notpossible.title")}</summary><p>{t("remote.notpossible.lead")}</p><ul>{[1, 2, 3, 4, 5, 6, 7].map((i) => <li key={i}>{t(`remote.notpossible.${i}`)}</li>)}</ul></details></Glass>
+        <Glass className="fold" variant="regular"><details><summary>{t("remote.notpossible.title")}</summary><p>{t("remote.notpossible.lead")}</p><ul>{[1, 2, 3, 4, 5, 6, 7].map((i) => <li key={i}>{t(`remote.notpossible.${i}`)}</li>)}</ul><Button size="lg" onClick={() => open("booking")}>{t("remote.notpossible.button")}</Button></details></Glass>
         <Glass className="fold" variant="regular"><details><summary>{t("remote.safety.title")}</summary><ul>{[1, 2, 3, 4, 5].map((i) => <li key={i}>{t(`remote.safety.${i}`)}</li>)}</ul></details></Glass>
       </div>
     </section>
@@ -115,16 +112,17 @@ function score({ cpu, ram, storage }: Parts): [number, "storage" | "ram" | "cpu"
 }
 const CHOICES: [keyof Parts, string[]][] = [["cpu", ["low", "mid", "high"]], ["ram", ["low", "mid", "high"]], ["storage", ["hdd", "sata", "nvme"]]];
 const SPEED: [string, number][] = [["hdd", 190], ["sata", 560], ["nvme", 7450], ["gen5", 14900]];
+const RAM: [string, number][] = [["ddr3", 12.8], ["ddr4", 25.6], ["ddr5", 51.2]];   // GB/s on one 0-60 scale, as on the live page
 export function Slow() {
   const { t } = useSite();
-  const [tab, setTab] = useState("bottleneck");
+  const [tab, setTab] = useState("bottleneck"), [amt, setAmt] = useState("8"), [ddr, setDdr] = useState("ddr4");
   const [parts, setParts] = useState<Parts>({ cpu: "mid", ram: "mid", storage: "hdd" });
   const [value, weak] = score(parts);
   const better = weak === "balanced" ? null : score({ ...parts, [weak]: weak === "storage" ? "nvme" : "high" })[0];
   return (
     <section id="slow" aria-labelledby="h-slow">
       <h2 id="h-slow">{t("slow.title")}</h2>
-      <Segmented w={150} aria-label={t("slow.tabs.aria")} value={tab} onValueChange={setTab} items={["bottleneck", "speed"].map((v) => ({ value: v, label: t(`slow.tab.${v}`) }))} />
+      <Segmented w={128} aria-label={t("slow.tabs.aria")} value={tab} onValueChange={setTab} items={["bottleneck", "speed", "ram"].map((v) => ({ value: v, label: t(`slow.tab.${v}`) }))} />
       {tab === "bottleneck" ? <div className="bench">
         <div>
           <h3>{t("slow.bottleneck.title")}</h3><p>{t("slow.bottleneck.lead")}</p>
@@ -140,10 +138,20 @@ export function Slow() {
           <p className="after">{better === null ? t("sim.upgrade.none") : <>{t("sim.upgrade.label")} <b>{t("unit.percent", { n: better })}</b></>}</p>
           <p className="fine">{t("slow.bottleneck.note1.title")}. {t("slow.bottleneck.note1.text")}</p>
         </Glass>
-      </div> : <Glass className="speed" variant="regular">
+      </div> : tab === "speed" ? <Glass className="speed" variant="regular">
         <h3>{t("slow.speed.title")}</h3><p>{t("slow.speed.lead")}</p>
         <ul>{SPEED.map(([id, mb]) => <li key={id}><b>{t(`slow.bench.btn.${id}`)}</b><i><s style={{ width: `${Math.max(1.2, mb / 149)}%` }} /></i><span>{t(`bench.${id}.read`)}</span></li>)}</ul>
         <p className="fine">{t("slow.bench.note")}</p>
+      </Glass> : <Glass className="speed" variant="regular">
+        <h3>{t("slow.ram.title")}</h3><p>{t("slow.ram.lead")}</p>
+        <b>{t("slow.ram.amt.head")}</b>
+        <Segmented w={96} aria-label={t("slow.ram.amt.head")} value={amt} onValueChange={setAmt} items={["4", "8", "16", "32", "64"].map((v) => ({ value: v, label: t(`ram.amt.${v}`) }))} />
+        <p aria-live="polite"><strong>{t(`ram.amt.${amt}.sub`)}:</strong> {t(`ram.amt.${amt}.text`)}</p>
+        <b>{t("slow.ram.type.head")}</b>
+        <Segmented w={96} aria-label={t("slow.ram.type.head")} value={ddr} onValueChange={setDdr} items={["ddr3", "ddr4", "ddr5"].map((v) => ({ value: v, label: <span className="latin">{v.toUpperCase()}</span> }))} />
+        <ul>{RAM.filter(([id]) => id === ddr || id === "ddr3").reverse().map(([id, gb]) => <li key={id}><b className="latin">{id.toUpperCase()}</b><i><s style={{ width: `${gb / 0.6}%` }} /></i><span>{t(`ram.${id}.speed`)}</span></li>)}</ul>
+        {ddr !== "ddr3" && <p><strong>{t(`ram.${ddr}.diff`)}</strong></p>}
+        <p className="fine">{t("slow.ram.note")}</p>
       </Glass>}
     </section>
   );
@@ -190,7 +198,7 @@ export function Plans() {
 }
 
 export function Office() {
-  const { t } = useSite();
+  const { t, open } = useSite();
   const [where, setWhere] = useState("office");
   return (
     <section id="office" aria-labelledby="h-office">
@@ -203,6 +211,7 @@ export function Office() {
           <p>{t(where === "office" ? "office.panel.office.address" : "office.panel.visit.text")}</p>
           <p><b>{t(where === "office" ? "office.panel.office.hours" : "office.panel.visit.area")}</b></p>
           <p className="call"><Icon name="phone" />{t("office.call.label")} <a href={TEL} dir="ltr">{t("office.call.number")}</a></p>
+          <Button size="lg" variant="filled" onClick={() => open("booking")}>{t("office.book")}</Button>
           <p className="fine"><b>{t("office.warranty.title")}</b> {t("office.warranty.text")}</p>
         </Glass>
       </div>
@@ -212,7 +221,7 @@ export function Office() {
 
 const QA: [number, string][] = [[1, "ai"], [2, "remote"], [3, "remote"], [4, "remote"], [5, "repair"], [6, "repair"], [7, "repair"]];
 export function Faq() {
-  const { t, n } = useSite();
+  const { t, n, open } = useSite();
   const [cat, setCat] = useState("all");
   return (
     <section id="faq" aria-labelledby="h-faq">
@@ -220,22 +229,23 @@ export function Faq() {
       <Segmented w={124} aria-label={t("faq.filters.aria")} value={cat} onValueChange={setCat} items={["all", "remote", "ai", "repair"].map((v) => ({ value: v, label: t(`faq.filter.${v}`) }))} />
       <Glass className="qa" variant="regular">{QA.filter(([, c]) => cat === "all" || c === cat).map(([i]) => <details key={i}><summary>{t(`faq.q${i}`)}</summary>
         <p>{i === 4 ? `${t("faq.a4.1")} ${n(15)} ${t("faq.a4.2")}` : t(`faq.a${i}`)}</p></details>)}</Glass>
+      <div className="band"><p><b>{t("faq.more.title")}</b> {t("faq.more.text")}</p><Button size="lg" onClick={() => open("chat")}>{t("faq.more.button")}</Button></div>
     </section>
   );
 }
 
-export function Footer() {
+export function Footer({ cookies }: { cookies: () => void }) {
   const { t, open } = useSite();
   return (
     <footer className="foot">
       <div className="band"><div><h2>{t("footer.band.title")}</h2><p>{t("footer.band.line")}</p></div>
-        <div className="row"><Button size="lg" variant="filled" onClick={() => open("remote")}>{t("header.remote.long")}</Button><Button size="lg" onClick={() => go("top")}>{t("hero.ask.button")}</Button></div></div>
+        <div className="row"><Button size="lg" variant="filled" onClick={() => open("remote")}>{t("header.remote.long")}</Button><Button size="lg" onClick={() => go("check")}>{t("hero.ask.button")}</Button></div></div>
       <div className="cols">
         <div><b>{t("footer.brand")}</b><p>{t("footer.tagline")}</p></div>
         <div><b>{t("footer.office.title")}</b><p>{t("footer.address")}</p><p>{t("footer.hours")}</p></div>
         <div><b>{t("footer.phone.label")}</b><p><a href={TEL} dir="ltr">{t("footer.phone")}</a></p></div>
       </div>
-      <p className="fine">{t("footer.copyright")} · {t("footer.operator.lead")} {t("footer.operator.name")} · {t("demo.foot")}</p>
+      <p className="fine">{t("footer.copyright")} · {t("footer.operator.lead")} {t("footer.operator.name")} · {t("demo.foot")} · <button type="button" className="link" onClick={cookies}>{t("footer.cookie.settings")}</button></p>
     </footer>
   );
 }
