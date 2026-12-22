@@ -1,9 +1,9 @@
-import { BadRequestException, Body, Controller, Get, NotFoundException, Put, UseGuards } from "@nestjs/common";
+import { BadRequestException, Body, ConflictException, Controller, Get, NotFoundException, Put, UseGuards } from "@nestjs/common";
 import { Session, type UserSession } from "@thallesp/nestjs-better-auth";
 import { prisma } from "../prisma.js";
 import { writeAudit } from "../audit/audit.js";
 import { list, text } from "../applications/applicant.service.js";
-import { SKILLS, TOOLS } from "../applications/rules.js";
+import { requiredDocuments, SKILLS, TOOLS } from "../applications/rules.js";
 import { listFor } from "../change-requests/change-requests.service.js";
 import { ApprovedTechnicianGuard } from "./approved.guard.js";
 
@@ -42,6 +42,10 @@ export class TechnicianAccountController {
     // Same rules as submitting: at least one skill and tool, and an area when working on site.
     if (!data.skills.length || !data.tools.length) throw new BadRequestException("INVALID_LIST");
     if (data.onSite && !area) throw new BadRequestException("SERVICE_AREA_REQUIRED");
+    if (data.onSite && !old.onSite) { // A-17: uploads close at approval, so what is on file was reviewed
+      const have = new Set((await prisma.technicianDocument.findMany({ where: { userId: s.user.id, deletedAt: null }, select: { type: true } })).map((d) => d.type));
+      if (requiredDocuments(true).some((t) => !have.has(t))) throw new ConflictException("DOCUMENTS_REQUIRED");
+    }
     const saved = await prisma.technicianProfile.update({ where: { userId: s.user.id }, data });
     const same = (k: (typeof FIELDS)[number]) => JSON.stringify(Array.isArray(old[k]) ? [...(old[k] as string[])].sort() : old[k])
       === JSON.stringify(Array.isArray(data[k]) ? [...(data[k] as string[])].sort() : data[k]);
