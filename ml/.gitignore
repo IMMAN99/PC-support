@@ -1,0 +1,4 @@
+# The GitHub repo is public: questions and trained models stay out of it.
+/data/
+/models/
+__pycache__/
