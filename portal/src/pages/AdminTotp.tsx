@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ClipboardEvent, type FormEvent, type KeyboardEvent } from "react";
-import { Button, Input } from "glisse";
+import { Button, Checkbox, Input } from "glisse";
 import { useNavigate } from "react-router";
 import { createPortal } from "react-dom";
 import QRCode from "qrcode";
@@ -92,7 +92,7 @@ export function AdminTotp() {
         {!setup ? (
           <form onSubmit={start} className="card">
             <label className="field"><span>برای شروع، رمز عبورت را دوباره وارد کن</span>
-              <Input type="password" dir="ltr" autoComplete="current-password" required value={password} onValueChange={(v) => setPassword(v)} /></label>
+              <Input size="lg" type="password" dir="ltr" autoComplete="current-password" required value={password} onValueChange={(v) => setPassword(v)} /></label>
             <ErrorNote error={act.error} />
             <Button type="submit" className="block" variant="filled" disabled={act.busy}>ادامه</Button>
           </form>
@@ -121,7 +121,7 @@ export function AdminTotp() {
               <p className="warn">با هر کدام فقط یک بار می‌توانی وارد شوی. این کدها دوباره نشان داده نمی‌شوند.</p>
               <ul className="codes" ref={codesEl}>{setup.backupCodes.map((c) => <li key={c} className="mono">{c}</li>)}</ul>
               <div className="tc"><CopyButton text={setup.backupCodes.join("\n")} label="کپی همهٔ کدها" selectRef={codesEl} /></div>
-              <label className="check"><input type="checkbox" checked={saved} onChange={(e) => setSaved(e.target.checked)} /><span>کدها را جای امن ذخیره کردم</span></label>
+              <label className="check"><Checkbox checked={saved} onCheckedChange={(on) => setSaved(on)} /><span>کدها را جای امن ذخیره کردم</span></label>
               <div className="nav">
                 <Button onClick={() => setStep(1)}>قبلی</Button>
                 <Button variant="filled" disabled={!saved} onClick={() => setStep(3)}>ادامه</Button>

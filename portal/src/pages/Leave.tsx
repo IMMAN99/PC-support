@@ -51,10 +51,10 @@ export function Leave() {
       <Card title="درخواست مرخصی" icon="calendar">
         <form onSubmit={submit}>
           <div className="grid3">
-            <label className="field"><span>تاریخ</span><Input type="text" dir="ltr" inputMode="numeric" required placeholder={latinDigits(exampleDate())} aria-describedby="leaveDateHint" value={date} onValueChange={(v) => setDate(v)} /></label>
-            <label className="field"><span>ساعت شروع</span><Input type="text" dir="ltr" inputMode="numeric" required placeholder="09:30" value={time} onValueChange={(v) => setTime(v)} /></label>
+            <label className="field"><span>تاریخ</span><Input size="lg" type="text" dir="ltr" inputMode="numeric" required placeholder={latinDigits(exampleDate())} aria-describedby="leaveDateHint" value={date} onValueChange={(v) => setDate(v)} /></label>
+            <label className="field"><span>ساعت شروع</span><Input size="lg" type="text" dir="ltr" inputMode="numeric" required placeholder="09:30" value={time} onValueChange={(v) => setTime(v)} /></label>
             <label className="field"><span>مدت</span>
-              <PSelect value={hours} onValueChange={(v) => setHours(v)}>{HOURS.map((h) => <option key={h} value={h}>{faDigits(h)} ساعت</option>)}</PSelect></label>
+              <PSelect size="lg" value={hours} onValueChange={(v) => setHours(v)}>{HOURS.map((h) => <option key={h} value={h}>{faDigits(h)} ساعت</option>)}</PSelect></label>
           </div>
           <p className="muted small" id="leaveDateHint">تاریخ شمسی بنویس، مثلاً {exampleDate()}. ساعت را ۲۴ ساعته بنویس، مثلاً ۰۹:۳۰.</p>
           {bad && <div className="note bad" role="alert">تاریخ یا ساعت را درست وارد کن؛ مثل {exampleDate()} و ۰۹:۳۰.</div>}

@@ -61,7 +61,7 @@ export function CustomerSignIn() {
       {!sentTo ? (
         <form onSubmit={sendCode} className="card">
           <label className="field"><span>شمارهٔ موبایل</span>
-            <Input type="tel" dir="ltr" inputMode="tel" autoComplete="tel" placeholder="09xxxxxxxxx" required value={mobile} onValueChange={(v) => setMobile(v)} /></label>
+            <Input size="lg" type="tel" dir="ltr" inputMode="tel" autoComplete="tel" placeholder="09xxxxxxxxx" required value={mobile} onValueChange={(v) => setMobile(v)} /></label>
           {message ? <div className="note bad" role="alert">{message}</div> : <ErrorNote error={error} />}
           <Button type="submit" className="block" variant="filled" disabled={busy}>فرستادن کد</Button>
         </form>

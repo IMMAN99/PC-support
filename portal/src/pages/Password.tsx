@@ -25,7 +25,7 @@ export function Forgot() {
       ) : (
         <form onSubmit={onSubmit} className="card">
           <label className="field"><span>ایمیل حسابت</span>
-            <Input type="email" dir="ltr" required value={email} onValueChange={(v) => setEmail(v)} /></label>
+            <Input size="lg" type="email" dir="ltr" required value={email} onValueChange={(v) => setEmail(v)} /></label>
           <ErrorNote error={error} />
           <Button type="submit" className="block" variant="filled" disabled={busy}>فرستادن پیوند</Button>
         </form>
@@ -57,7 +57,7 @@ export function Reset() {
       {done ? <div className="note ok">رمزت عوض شد. <Link to="/signin">وارد شو</Link></div> : (
         <form onSubmit={onSubmit} className="card">
           <label className="field"><span>رمز جدید (حداقل ۱۲ حرف)</span>
-            <Input type="password" dir="ltr" autoComplete="new-password" required minLength={12} value={password} onValueChange={(v) => setPassword(v)} /></label>
+            <Input size="lg" type="password" dir="ltr" autoComplete="new-password" required minLength={12} value={password} onValueChange={(v) => setPassword(v)} /></label>
           <ErrorNote error={error} />
           <Button type="submit" className="block" variant="filled" disabled={busy}>ذخیره</Button>
         </form>

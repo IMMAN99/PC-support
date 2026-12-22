@@ -74,9 +74,9 @@ describe("«کار فنی» page", () => {
     serve(ME, { "/api/requests/w1": DETAIL("a1") });
     show("/admin/work");
     expect(await screen.findByText("PC-WAIT01")).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("tab", { name: /ارجاع‌شده‌ها/ }));
+    fireEvent.click(screen.getByRole("radio", { name: /ارجاع‌شده‌ها/ }));
     expect(await screen.findByText("PC-ESC001")).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("tab", { name: /صف/ }));
+    fireEvent.click(screen.getByRole("radio", { name: /^صف/ }));
     fireEvent.click(await screen.findByRole("button", { name: "برداشتن" }));
     await waitFor(() => expect(calls.some((c) => c.url.endsWith("/api/queue/w1/claim") && c.init?.method === "POST")).toBe(true));
     await waitFor(() => expect(document.title).toMatch(/^درخواست مشتری/));

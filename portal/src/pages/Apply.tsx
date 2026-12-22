@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
-import { Button, Input } from "glisse";
+import { Button, Checkbox, Input } from "glisse";
 import { Link, Navigate } from "react-router";
 import { api, faDate, faDigits, latinDigits } from "../api";
 import { DOCS, itemLabel, SKILLS, STATUS, TOOLS } from "../fa";
@@ -122,24 +122,24 @@ function ProfileStep({ data, reload }: { data: Overview; reload: () => Promise<v
           <p className="muted small">ستاره‌دار یعنی لازم است.</p>
           <p className="field"><strong>در چه کارهایی مهارت داری؟ (حداقل یکی)</strong><Req /></p>
           <div className="chips">{Object.entries(SKILLS).map(([k, v]) =>
-            <label key={k} className="chip"><input type="checkbox" checked={f.skills.includes(k)} onChange={() => toggle("skills", k)} />{v}</label>)}</div>
+            <label key={k} className="chip"><Checkbox checked={f.skills.includes(k)} onCheckedChange={() => toggle("skills", k)} />{v}</label>)}</div>
           <p className="field mt-14"><strong>با کدام برنامهٔ اتصال کار می‌کنی؟ (حداقل یکی)</strong><Req /></p>
           <div className="chips">{Object.entries(TOOLS).map(([k, v]) =>
-            <label key={k} className="chip"><input type="checkbox" checked={f.tools.includes(k)} onChange={() => toggle("tools", k)} />{v}</label>)}</div>
+            <label key={k} className="chip"><Checkbox checked={f.tools.includes(k)} onCheckedChange={() => toggle("tools", k)} />{v}</label>)}</div>
           <div className="grid2 mt-14">
             <label className="field"><span>چند سال سابقهٔ کار داری؟<Req /></span>
-              <Input type="text" inputMode="numeric" maxLength={2} required value={faDigits(f.yearsExperience)} onValueChange={(v) => setF({ ...f, yearsExperience: latinDigits(v).replace(/\D/g, "") })} /></label>
+              <Input size="lg" type="text" inputMode="numeric" maxLength={2} required value={faDigits(f.yearsExperience)} onValueChange={(v) => setF({ ...f, yearsExperience: latinDigits(v).replace(/\D/g, "") })} /></label>
             <label className="field"><span>زبان‌ها (اختیاری، با ویرگول جدا کن)</span>
-              <Input type="text" value={f.languages} onValueChange={(v) => setF({ ...f, languages: v })} /></label>
+              <Input size="lg" type="text" value={f.languages} onValueChange={(v) => setF({ ...f, languages: v })} /></label>
           </div>
-          <label className="check"><input type="checkbox" checked={f.onSite} onChange={(e) => setF({ ...f, onSite: e.target.checked })} />
+          <label className="check"><Checkbox checked={f.onSite} onCheckedChange={(on) => setF({ ...f, onSite: on })} />
             <span>برای کار حضوری (مراجعه به محل مشتری) هم آماده‌ام. برای این کار گواهی عدم سوءپیشینه، مدرک محل سکونت و قرارداد امضاشده لازم است.</span></label>
           {f.onSite && <label className="field"><span>محدودهٔ کار حضوری (شهر و محله‌ها)<Req /></span>
-            <Input type="text" required value={f.serviceArea} onValueChange={(v) => setF({ ...f, serviceArea: v })} /></label>}
+            <Input size="lg" type="text" required value={f.serviceArea} onValueChange={(v) => setF({ ...f, serviceArea: v })} /></label>}
           <label className="field"><span>سابقهٔ کار (اختیاری)</span>
             <textarea value={f.workHistory} onChange={(e) => setF({ ...f, workHistory: e.target.value })} /></label>
           <label className="field"><span>ساعت‌هایی که معمولاً در دسترسی (اختیاری؛ فقط برای برنامه‌ریزی)</span>
-            <Input type="text" value={f.preferredHours} onValueChange={(v) => setF({ ...f, preferredHours: v })} /></label>
+            <Input size="lg" type="text" value={f.preferredHours} onValueChange={(v) => setF({ ...f, preferredHours: v })} /></label>
           <label className="field"><span>توضیح کوتاه دربارهٔ خودت (اختیاری؛ فقط مدیر می‌بیند)</span>
             <textarea value={f.bio} onChange={(e) => setF({ ...f, bio: e.target.value })} /></label>
           <ErrorNote error={act.error} />
@@ -186,7 +186,7 @@ function DocumentsStep({ data, reload }: { data: Overview; reload: () => Promise
         </tr>)}</tbody></table></div>}
       {editableTypes.length > 0 && <form onSubmit={onUpload} className="grid2 mt-12">
         <label className="field"><span>نوع مدرک</span>
-          <PSelect value={type} onValueChange={(v) => setType(v)}>{editableTypes.map((t) => <option key={t} value={t}>{DOCS[t]}</option>)}</PSelect></label>
+          <PSelect size="lg" value={type} onValueChange={(v) => setType(v)}>{editableTypes.map((t) => <option key={t} value={t}>{DOCS[t]}</option>)}</PSelect></label>
         <label className="field"><span>فایل<Req /></span>
           <input type="file" accept=".jpg,.jpeg,.png,.pdf,image/jpeg,image/png,application/pdf" required onChange={(e) => setFile(e.target.files?.[0] ?? null)} /></label>
         <div>
@@ -220,7 +220,7 @@ function DeclarationsStep({ data, reload }: { data: Overview; reload: () => Prom
         {pending.map((d) => <div key={d.key}>
           <h3>{d.title}</h3>
           <div className="policy">{texts[d.key] ? <Markdown text={texts[d.key]} /> : "در حال بارگذاری…"}</div>
-          <label className="check"><input type="checkbox" checked={!!checked[d.key]} onChange={(e) => setChecked({ ...checked, [d.key]: e.target.checked })} />
+          <label className="check"><Checkbox checked={!!checked[d.key]} onCheckedChange={(on) => setChecked({ ...checked, [d.key]: on })} />
             <span>«{d.title}» را خواندم و رعایت می‌کنم.</span></label>
         </div>)}
         <ErrorNote error={act.error} />

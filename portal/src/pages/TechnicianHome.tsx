@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useState } from "react";
 import { Button, Switch } from "glisse";
 import { Link, Navigate, useNavigate } from "react-router";
-import { ageTier, api, ApiError, faAge, faDate, faTime } from "../api";
+import { ageTier, api, ApiError, faAge, faDate, faDigits, faTime } from "../api";
 import { APPOINTMENT, REQUEST_TOOL, REQUEST_TYPE, SAMPLE_LABEL } from "../fa";
-import { EmptyState, ErrorCard, ErrorNote, Skeleton, StatusBadge, useAction } from "../components/ui";
+import { EmptyState, ErrorCard, ErrorNote, Segmented, Skeleton, StatusBadge, useAction } from "../components/ui";
 import { Highlight } from "../search/Highlight";
 import { useLocalSearch } from "../search/useLocalSearch";
 import { useExpiredSession } from "../search/useExpiredSession";
@@ -102,10 +102,8 @@ export function QueueBoard({ base }: { base: "/technician" | "/admin/work" }) {
           <Link to={`${reqBase}/${q.mine.id}`} className="btn btn-primary">ادامهٔ کار ←</Link>
         </section>
       ) : <p className="muted pv-idle">الان درخواست فعالی نداری؛ می‌توانی یکی را از صف برداری.</p>}
-      {q.isSenior && <div className="seg" role="tablist">
-        <Button role="tab" aria-selected={tab === "waiting"} onClick={() => setTab("waiting")}>صف ({q.waiting.length})</Button>
-        <Button role="tab" aria-selected={tab === "escalated"} onClick={() => setTab("escalated")}>ارجاع‌شده‌ها ({q.escalated.length})</Button>
-      </div>}
+      {q.isSenior && <Segmented className="seg" aria-label={title} value={tab} onValueChange={(v) => setTab(v as typeof tab)} items={[
+        { value: "waiting", label: `صف (${faDigits(q.waiting.length)})` }, { value: "escalated", label: `ارجاع‌شده‌ها (${faDigits(q.escalated.length)})` }]} />}
       <ErrorNote error={act.error} />
       {loadError ? <ErrorNote error={loadError} /> : null}
       {list.length > 0 && box}

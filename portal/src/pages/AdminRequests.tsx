@@ -35,11 +35,11 @@ export function AdminRequests() {
       <h1>درخواست‌های مشتری</h1>
       {alerts > 0 && <div className="note bad" role="status">{alerts} درخواست بیش از ۱۵ دقیقه در صف مانده است. <Link to="/admin/requests?status=new">دیدن صف</Link></div>}
       <div className="filters">
-        <label className="field"><span>وضعیت</span><PSelect value={status} onValueChange={(v) => url.set("status", v)}>
+        <label className="field"><span>وضعیت</span><PSelect size="lg" value={status} onValueChange={(v) => url.set("status", v)}>
           <option value="">همه</option>{Object.entries(REQUEST_STATUS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</PSelect></label>
-        <label className="field"><span>نوع</span><PSelect value={type} onValueChange={(v) => url.set("type", v)}>
+        <label className="field"><span>نوع</span><PSelect size="lg" value={type} onValueChange={(v) => url.set("type", v)}>
           <option value="">همه</option>{Object.entries(REQUEST_TYPE).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</PSelect></label>
-        <label className="field"><span>نوع مشکل</span><PSelect value={topic} onValueChange={(v) => url.set("topic", v)}>
+        <label className="field"><span>نوع مشکل</span><PSelect size="lg" value={topic} onValueChange={(v) => url.set("topic", v)}>
           <option value="">همه</option>{[...REMOTE_TOPICS, ...ONSITE_TOPICS].map((t) => <option key={t}>{t}</option>)}</PSelect></label>
       </div>
       <SearchBox value={s.query} onChange={s.setQuery} onClear={s.clear} state={s.state} limitError={s.limitError} total={s.total} mode={s.mode} onRetry={s.retry} errorMessage={s.errorMessage} />

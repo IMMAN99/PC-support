@@ -237,6 +237,7 @@ export function App() {
   const { me } = useSession();
   return (
     <div className={`pv-shell${hasSide(me) ? " has-side" : ""}`}>
+      <div className="pv-backdrop" data-glisse-backdrop="" aria-hidden="true" />
       <SkipLink />
       <HumanCheckStatus />
       <RouteEffects />

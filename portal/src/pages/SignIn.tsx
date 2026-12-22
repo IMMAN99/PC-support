@@ -3,7 +3,7 @@ import { Button, Input } from "glisse";
 import { Link, useNavigate } from "react-router";
 import { api, latinDigits } from "../api";
 import { homeFor, useSession } from "../session";
-import { ErrorNote, useAction } from "../components/ui";
+import { ErrorNote, Segmented, useAction } from "../components/ui";
 import { EntryLayout } from "../components/Entry";
 import { CustomerSignIn } from "./CustomerSignIn";
 
@@ -45,20 +45,18 @@ export function SignIn({ tab = "staff" }: { tab?: "customer" | "staff" }) {
   }
 
   const go = (t: "customer" | "staff") => { if (t !== tab) navigate(t === "customer" ? "/customer/signin" : "/signin", { replace: true }); };
-  const tabs = (["customer", "staff"] as const).map((t) =>
-    <Button key={t} role="tab" id={`tab-${t}`} aria-selected={tab === t} aria-controls="entry-panel" className="entry-tab" onClick={() => go(t)}>
-      {t === "customer" ? "مشتری" : "کارشناس و مدیر"}</Button>);
   return (
     <EntryLayout>
-      <div className="entry-tabs" role="tablist" aria-label="نوع ورود">{tabs}</div>
-      <div id="entry-panel" role="tabpanel" aria-labelledby={`tab-${tab}`}>
+      <Segmented className="entry-tabs" aria-label="نوع ورود" value={tab} onValueChange={(t) => go(t as typeof tab)}
+        items={[{ value: "customer", label: "مشتری" }, { value: "staff", label: "کارشناس و مدیر" }]} />
+      <div id="entry-panel">
       {tab === "customer" ? <CustomerSignIn /> : <><h2>ورود با ایمیل یا نام کاربری</h2>
       {!needCode ? (
         <form onSubmit={onPassword} className="card">
           <label className="field"><span>ایمیل یا نام کاربری</span>
-            <Input type="text" dir="ltr" autoComplete="username" required value={login} onValueChange={(v) => setLogin(v)} /></label>
+            <Input size="lg" type="text" dir="ltr" autoComplete="username" required value={login} onValueChange={(v) => setLogin(v)} /></label>
           <label className="field"><span>رمز عبور</span>
-            <Input type="password" dir="ltr" autoComplete="current-password" required value={password} onValueChange={(v) => setPassword(v)} /></label>
+            <Input size="lg" type="password" dir="ltr" autoComplete="current-password" required value={password} onValueChange={(v) => setPassword(v)} /></label>
           <ErrorNote error={error} />
           <Button type="submit" className="block" variant="filled" disabled={busy}>{busy ? "در حال ورود…" : "ورود"}</Button>
           <p className="small row between">
@@ -70,7 +68,7 @@ export function SignIn({ tab = "staff" }: { tab?: "customer" | "staff" }) {
         <form onSubmit={onCode} className="card">
           <p className="lead">{backup ? "یکی از کدهای پشتیبان را وارد کن." : "کد ۶ رقمی برنامهٔ احراز دومرحله‌ای (Authenticator) را وارد کن."}</p>
           <label className="field"><span>{backup ? "کد پشتیبان" : "کد ۶ رقمی"}</span>
-            <Input type="text" inputMode={backup ? "text" : "numeric"} dir="ltr" autoComplete="one-time-code" required autoFocus
+            <Input size="lg" type="text" inputMode={backup ? "text" : "numeric"} dir="ltr" autoComplete="one-time-code" required autoFocus
               value={code} onValueChange={(v) => setCode(v)} /></label>
           <ErrorNote error={error} />
           <Button type="submit" className="block" variant="filled" disabled={busy}>تأیید</Button>

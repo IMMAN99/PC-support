@@ -97,7 +97,7 @@ export function AdminAudit() {
       <p className="muted">این گزارش قابل ویرایش یا حذف نیست.</p>
       <div className="filters">
         <PersonPicker person={person} onPick={setPerson} />
-        <label className="field"><span>رویداد</span><PSelect value={action} onValueChange={(v) => url.set("action", v)}>
+        <label className="field"><span>رویداد</span><PSelect size="lg" value={action} onValueChange={(v) => url.set("action", v)}>
           <option value="">همه</option>
           {AUDIT_ACTION_GROUPS.map((g) => <option key={g} value={g}>{AUDIT_GROUP_LABEL[g] ?? g} (همه)</option>)}
           {AUDIT_ACTIONS.map((a) => <option key={a} value={a}>{AUDIT_LABEL[a] ?? a}</option>)}</PSelect></label>

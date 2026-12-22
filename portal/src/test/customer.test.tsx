@@ -77,7 +77,7 @@ describe("customer sign-in by SMS code", () => {
   it("the staff sign-in page offers the customer choice", async () => {
     me = null;
     show("/signin");
-    fireEvent.click(await screen.findByRole("tab", { name: "مشتری" }));
+    fireEvent.click(await screen.findByRole("radio", { name: "مشتری" }));
     await waitFor(() => expect(where()).toBe("/customer/signin"));
   });
 });

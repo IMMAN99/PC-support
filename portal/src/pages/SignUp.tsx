@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from "react";
-import { Button } from "glisse";
+import { Button, Checkbox, Input } from "glisse";
 import { Link, useNavigate } from "react-router";
 import { api } from "../api";
 import { useSession } from "../session";
@@ -11,8 +11,7 @@ export function SignUp() {
   const { refresh } = useSession();
   const { busy, error, run } = useAction();
   const [f, setF] = useState({ name: "", email: "", username: "", password: "", acceptTerms: false, acceptPrivacy: false });
-  const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement>) =>
-    setF({ ...f, [k]: e.target.type === "checkbox" ? e.target.checked : e.target.value });
+  const set = (k: keyof typeof f) => (v: string | boolean) => setF({ ...f, [k]: v });
 
   async function onSubmit(e: FormEvent) {
     e.preventDefault();
@@ -30,16 +29,16 @@ export function SignUp() {
       <p className="lead">با ثبت‌نام، درخواست همکاری‌ات را شروع می‌کنی. تا وقتی مدیر درخواستت را تأیید نکند، به درخواست‌های مشتری‌ها دسترسی نداری.</p>
       <form onSubmit={onSubmit} className="card">
         <label className="field"><span>نام و نام خانوادگی (مثل کارت ملی)</span>
-          <input type="text" autoComplete="name" required minLength={3} value={f.name} onChange={set("name")} /></label>
+          <Input size="lg" type="text" autoComplete="name" required minLength={3} value={f.name} onValueChange={set("name")} /></label>
         <label className="field"><span>ایمیل</span>
-          <input type="email" dir="ltr" autoComplete="email" required value={f.email} onChange={set("email")} /></label>
+          <Input size="lg" type="email" dir="ltr" autoComplete="email" required value={f.email} onValueChange={set("email")} /></label>
         <label className="field"><span>نام کاربری</span>
-          <input type="text" dir="ltr" autoComplete="username" required minLength={3} maxLength={30} value={f.username} onChange={set("username")} /></label>
+          <Input size="lg" type="text" dir="ltr" autoComplete="username" required minLength={3} maxLength={30} value={f.username} onValueChange={set("username")} /></label>
         <label className="field"><span>رمز عبور (حداقل ۱۲ حرف)</span>
-          <input type="password" dir="ltr" autoComplete="new-password" required minLength={12} value={f.password} onChange={set("password")} /></label>
-        <label className="check"><input type="checkbox" checked={f.acceptTerms} onChange={set("acceptTerms")} required />
+          <Input size="lg" type="password" dir="ltr" autoComplete="new-password" required minLength={12} value={f.password} onValueChange={set("password")} /></label>
+        <label className="check"><Checkbox checked={f.acceptTerms} onCheckedChange={set("acceptTerms")} required />
           <span><Link to="/policy/terms" target="_blank">شرایط همکاری کارشناس‌ها</Link> را خواندم و می‌پذیرم.</span></label>
-        <label className="check"><input type="checkbox" checked={f.acceptPrivacy} onChange={set("acceptPrivacy")} required />
+        <label className="check"><Checkbox checked={f.acceptPrivacy} onCheckedChange={set("acceptPrivacy")} required />
           <span><Link to="/policy/privacy" target="_blank">اطلاعیهٔ حریم خصوصی</Link> را خواندم و می‌پذیرم.</span></label>
         <p className="muted small">این متن‌ها هنوز پیش‌نویس‌اند و ممکن است تغییر کنند؛ در آن صورت دوباره از تو تأیید گرفته می‌شود.</p>
         <ErrorNote error={error} />

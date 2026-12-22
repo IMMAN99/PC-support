@@ -21,7 +21,7 @@ export function AdminApplications() {
     <main className="wide">
       <h1>درخواست‌های همکاری</h1>
       <div className="filters"><label className="field"><span>وضعیت</span>
-        <PSelect value={status} onValueChange={(v) => url.set("status", v, true)}>
+        <PSelect size="lg" value={status} onValueChange={(v) => url.set("status", v, true)}>
           <option value="needs_action">نیازمند بررسی</option>
           <option value="">همه</option>
           {Object.entries(STATUS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}

@@ -116,7 +116,7 @@ export function RequestDetail({ role }: { role: "technician" | "admin" }) {
         <Card title="کار روی درخواست" icon="list">
           {d.type === "remote" && isTech && s !== "new" && <div className="note warn small">قبل از اتصال اجازهٔ مشتری را بگیر. شناسه و کد یک‌بارمصرف را فقط از خود مشتری بگیر و هیچ رمزی از او نخواه.</div>}
           <label className="field"><span>یادداشت برای مشتری (اختیاری؛ در صفحهٔ پیگیری دیده می‌شود)</span>
-            <Input type="text" maxLength={500} value={publicNote} onValueChange={(v) => setPublicNote(v)} /></label>
+            <Input size="lg" type="text" maxLength={500} value={publicNote} onValueChange={(v) => setPublicNote(v)} /></label>
           {panel && (() => {
             const P = PANELS[panel], blocked = P.required && !note.trim();
             return (
@@ -124,7 +124,7 @@ export function RequestDetail({ role }: { role: "technician" | "admin" }) {
                 <h3 id="apT">{P.title}</h3>
                 {panel === "appointment_scheduled" && <div className="grid2">
                   <label className="field"><span>نوع</span>
-                    <PSelect value={appt.kind} onValueChange={(v) => setAppt({ ...appt, kind: v })}>
+                    <PSelect size="lg" value={appt.kind} onValueChange={(v) => setAppt({ ...appt, kind: v })}>
                       {Object.entries(APPOINTMENT).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</PSelect></label>
                 </div>}
                 {panel === "appointment_scheduled" && <JalaliDateTime what="نوبت" required date={appt.date} time={appt.time} onChange={(v) => setAppt({ ...appt, ...v })}
@@ -162,7 +162,7 @@ export function RequestDetail({ role }: { role: "technician" | "admin" }) {
           </div>
           {!isTech && <div className="mt-16">
             {(s === "new" || s === "escalated") && <div className="row">
-              <PSelect value={techId} onValueChange={(v) => setTechId(v)} aria-label="انتخاب کارشناس" className="mw-320">
+              <PSelect size="lg" value={techId} onValueChange={(v) => setTechId(v)} aria-label="انتخاب کارشناس" className="mw-320">
                 <option value="">انتخاب کارشناس…</option>
                 {techs.filter((t) => s !== "escalated" || t.isSenior).map((t) =>
                   <option key={t.id} value={t.id} disabled={t.busy}>{t.name}{t.isSenior ? " (ارشد)" : ""}{t.busy ? " — مشغول" : ""}</option>)}

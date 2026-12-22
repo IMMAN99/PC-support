@@ -26,7 +26,7 @@ html, body { margin: 0; background: var(--bg); color: var(--ink);
   -webkit-font-smoothing: antialiased; }
 body { min-height: 100vh; min-height: 100dvh; overflow-wrap: anywhere; background: transparent; }   /* html paints --bg; an opaque body would cover the fixed glow layer below */
 /* V3 phase 3: one continuous page background (same as the site) on a fixed viewport layer: a tall body gradient repaints on every layout change */
-body::before { content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none; will-change: transform;
+.pv-backdrop { position: fixed; inset: 0; z-index: -1; pointer-events: none; will-change: transform;
   background-image:
     radial-gradient(70vw 60vh at 94% 10%, var(--glow-b), transparent 70%),
     radial-gradient(55vw 50vh at 4% 26%, var(--glow-a), transparent 70%),
@@ -54,11 +54,11 @@ a { color: var(--accent); }
 .topbar .right { display: flex; align-items: center; gap: 8px; margin-inline-start: auto; }
 .topbar .btn-ghost { background: transparent; color: var(--frame-ink); box-shadow: inset 0 0 0 1px var(--frame-line); }
 .topbar .btn-ghost:hover { color: #fff; background: var(--frame2); }   /* the page ghost hover (light tint) would make white text unreadable */
-.icon-btn { width: 44px; height: 44px; padding: 0; border-radius: 12px; background: transparent; color: var(--frame-ink); }
-.icon-btn:hover { background: var(--frame2); color: #fff; }
-.icon-btn svg { width: 20px; height: 20px; }
-.menu-btn { display: none; width: 44px; height: 44px; padding: 0; border-radius: 12px; background: var(--frame2); color: #fff; }
-.menu-btn svg { width: 20px; height: 20px; }
+.icon-btn:where(:not([class*="lg-"])) { width: 44px; height: 44px; padding: 0; border-radius: 12px; background: transparent; color: var(--frame-ink); }
+.icon-btn:where(:not([class*="lg-"])):hover { background: var(--frame2); color: #fff; }
+
+.menu-btn { display: none; }
+
 .topbar-menu { position: absolute; top: 100%; inset-inline: 0; z-index: 2; background: var(--frame); padding: 6px 18px 16px; display: flex; flex-direction: column; max-height: calc(100vh - 60px); max-height: calc(100dvh - 60px); overflow-y: auto; }
 .menu-backdrop { position: fixed; inset: 0; z-index: 1; background: rgba(5,10,20,.6); border: 0; border-radius: 0; padding: 0; }
 .menu-group { margin: 10px 4px 0; font-size: 12px; font-weight: 800; letter-spacing: 0; color: var(--frame-ink); opacity: .85; }
@@ -126,7 +126,7 @@ fieldset.chips { border: 0; padding: 0; margin: 0 0 14px; min-width: 0; }
 fieldset.chips legend { width: 100%; padding: 0; margin-bottom: 6px; font-size: 14px; font-weight: 700; }
 
 /* ---------- buttons ---------- */
-button, .btn { font: inherit; font-weight: 800; font-size: 15px; min-height: 44px; border-radius: var(--r-pill); padding: 0 18px; border: 0;
+button:where(:not([class*="lg-"])), .btn { font: inherit; font-weight: 800; font-size: 15px; min-height: 44px; border-radius: var(--r-pill); padding: 0 18px; border: 0;
   cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
 .btn-primary, .btn-ghost { transition: transform .15s, background .15s, box-shadow .15s; }
 .btn-primary:active:not(:disabled), .btn-ghost:active:not(:disabled) { transform: scale(0.97); transition-duration: 100ms; }
@@ -139,7 +139,7 @@ button, .btn { font: inherit; font-weight: 800; font-size: 15px; min-height: 44p
 .btn-danger:hover { filter: brightness(1.1); }
 .btn-danger-link { background: transparent; color: var(--bad); text-decoration: underline; text-underline-offset: 4px; padding: 0 12px; }
 .btn-danger-link:hover { background: var(--bad-bg); }
-button:disabled { opacity: .55; cursor: not-allowed; }
+button:where(:not([class*="lg-"])):disabled { opacity: .55; cursor: not-allowed; }
 /* DES-32 carry-over: every kind of disabled control gets a readable grey style (text >= 4.5:1), not a 55 % fade */
 button.btn-ghost:disabled, button:not([class]):disabled, button.btn-danger-link:disabled { opacity: 1; background: transparent; color: var(--soft); }
 button.btn-ghost:disabled, button:not([class]):disabled { box-shadow: inset 0 0 0 1px var(--line); }
@@ -183,10 +183,7 @@ button.btn-primary:disabled, button.btn-danger:disabled { opacity: 1; background
 .strip a { color: #FFB38A; font-weight: 800; }
 .strip h2 { font-size: 15px; margin: 6px 0 0; color: #fff; }
 .strip ul { margin: 6px 0 0; padding-inline-start: 18px; }
-.seg { display: flex; flex-wrap: nowrap; width: fit-content; max-width: 100%; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; gap: 6px; padding: 5px; border-radius: 14px; background: var(--blue2); margin: 4px 0 10px; }
-.seg::-webkit-scrollbar { display: none; }
-.seg [role="tab"] { flex: none; white-space: nowrap; background: transparent; color: var(--ink); border-radius: 10px; }
-.seg [role="tab"][aria-selected="true"] { background: var(--ink); color: var(--card); }
+.seg { display: flex; width: fit-content; margin: 4px 0 12px; }   /* placement only: the control is Glisse's SegmentedControl */
 
 /* ---------- request page ---------- */
 .timeline { list-style: none; margin: 0; padding: 0; font-size: 14px; }
@@ -397,7 +394,7 @@ details.step > summary:focus-visible { outline: 2px solid var(--accent); outline
 .stepper li[aria-current="step"] { background: var(--orange); border-color: var(--orange); color: var(--orange-ink); }
 .long-text { max-width: 70ch; white-space: pre-wrap; margin: 0 0 6px; }
 .long-text.clamped { display: -webkit-box; -webkit-line-clamp: 6; -webkit-box-orient: vertical; overflow: hidden; }
-.more-text { min-height: 44px; margin-bottom: 8px; }
+.more-text { margin-bottom: 8px; }
 .timeline li strong { font-weight: 700; }
 .danger-zone { border-color: var(--bad); }
 .danger-zone h2, .danger-zone h2 .ic { color: var(--bad); }
@@ -413,10 +410,7 @@ main.entry { max-width: 1080px; display: grid; grid-template-columns: minmax(0, 
 .entry-main > .card:first-child { margin-top: 0; }
 .entry-main h2 { font-size: 20px; margin: 0 0 12px; }
 .entry-main > h2, .entry-main #entry-panel > h2 { margin-top: 4px; }
-.entry-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; padding: 5px; border-radius: 16px; background: var(--blue2); margin: 0 0 14px; }
-.entry-tabs::-webkit-scrollbar { display: none; }
-.entry-tab { white-space: nowrap; background: transparent; color: var(--ink); border-radius: 12px; }
-.entry-tab[aria-selected="true"] { background: var(--ink); color: var(--card); }
+.entry-tabs { display: flex; width: fit-content; margin: 0 0 16px; }
 .code-boxes { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; margin: 0 0 14px; max-width: 340px; }
 .code-boxes input { min-height: 52px; padding: 0; text-align: center; font-size: 22px; font-weight: 800; border-radius: 12px; }
 @media (min-width: 900px) {
@@ -450,9 +444,9 @@ main.read { max-width: 760px; }   /* long policy text: a readable line length */
 .topbar nav.desk a { color: var(--ink); }
 .topbar nav.desk a.active, .topbar nav.desk a:hover { color: var(--accent); border-bottom-color: var(--orange); }
 .topbar .btn-ghost { color: var(--ink); box-shadow: inset 0 0 0 1px var(--field); }
-.topbar .btn-ghost:hover, .icon-btn:hover { color: var(--ink); background: var(--blue2); }
-.icon-btn { color: var(--ink); }
-.menu-btn { background: var(--card); color: var(--ink); box-shadow: inset 0 0 0 1px var(--field); }
+.topbar .btn-ghost:hover, .icon-btn:where(:not([class*="lg-"])):hover { color: var(--ink); background: var(--blue2); }
+
+
 .pill-online { background: var(--card); border-color: var(--line); color: var(--ink); }
 .menu-backdrop { position: absolute; top: 0; inset-inline: 0; bottom: auto; height: 100vh; height: 100dvh; }   /* the header's backdrop-filter makes it the containing block, so fixed would only cover the bar */
 .pv-side { display: none; }
@@ -543,9 +537,7 @@ main.wide > .filters { padding: 8px 10px; background: var(--card); border: 1px s
 
 /* customer home (design §7) */
 .pv-summary { font-weight: 700; color: var(--ink); }
-.pv-chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 4px 0 12px; }
-.pv-chips button { display: inline-flex; align-items: center; gap: 6px; background: var(--card); color: var(--ink); box-shadow: inset 0 0 0 1px var(--field); }
-.pv-chips button[aria-pressed="true"] { background: var(--ink); color: var(--card); box-shadow: none; }
+.pv-chips { display: block; width: fit-content; max-width: 100%; margin: 4px 0 12px; }
 .pv-chip-n { font-weight: 900; }
 .req-card .pv-open { margin-top: 10px; position: relative; z-index: 1; }   /* above the whole-card link of the title */
 /* ---------- end V3 phase 3: tech-customer ---------- */
@@ -560,3 +552,30 @@ main.wide > .filters { padding: 8px 10px; background: var(--card); border: 1px s
 /* human check status: out of the shell grid so it never takes a row; empty when idle */
 .hc-status { position: fixed; inset-block-end: 12px; inset-inline-start: 12px; z-index: 50; font-size: .85rem; color: var(--muted, inherit); }
 .hc-status:empty { display: none; }
+
+
+/* ---------- Glisse prototype: content surfaces and control layout ----------
+   Controls and navigation are Liquid Glass (Glisse); content (cards, tables, notes) sits on a calmer translucent sheet,
+   so text keeps its contrast and glass is never stacked on glass. Only layout is set on Glisse elements here. */
+:root { --sheet: rgb(255 255 255 / .74); --sheet-line: rgb(255 255 255 / .9); --glow-a: rgba(255,107,44,.24); --glow-b: rgba(37,99,235,.28); --glass-hdr: rgb(255 255 255 / .5); --hero-top: #EAF1FE; --hero-bot: #DCE7FB; }
+:root[data-theme="dark"] { --sheet: rgb(18 32 62 / .72); --sheet-line: rgb(255 255 255 / .1); --glow-a: rgba(255,107,44,.34); --glow-b: rgba(59,130,246,.46); --hero-top: #142650; --hero-bot: #0C1730; --glass-hdr: rgb(12 23 48 / .5); }
+.card, main.wide > .filters, .switch-card { background: var(--sheet); border-color: var(--sheet-line); }
+.card.tile-hot { background: color-mix(in srgb, var(--peach) 82%, transparent); border-color: var(--orange); }
+.req-card.needs-reply { background: color-mix(in srgb, var(--amber-bg) 88%, transparent); border-color: var(--amber-ink); }
+.entry-side { background: var(--sheet); border-color: var(--sheet-line); -webkit-backdrop-filter: none; backdrop-filter: none; }
+.card.table-wrap .card.table-wrap { margin: 0; border: 0; box-shadow: none; background: transparent; }   /* SearchResults wraps lists that bring their own card */
+th { background: transparent; }
+table.pv-q { background: var(--sheet); border: 1px solid var(--sheet-line); border-radius: var(--r-card); box-shadow: var(--sh-card); }
+.field .lg-input, .search .lg-input, .form .lg-input { max-width: none; }
+.field .lg-select { width: 100%; }
+.block.lg-button { width: 100%; }
+.check .lg-checkbox, .chip .lg-checkbox { flex: none; margin-top: 4px; }
+.chip .lg-checkbox { margin: 0; }
+.pv-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.q-claim.lg-button { justify-content: center; }
+.seg, .entry-tabs { --lg-tab-width: 148px; }
+@media (max-width: 899px) {
+  table.pv-q { background: none; border: 0; box-shadow: none; }
+  table.pv-table tr { background: var(--sheet); border-color: var(--sheet-line); }
+  .card.table-wrap:has(> .card.table-wrap) { background: transparent; border: 0; box-shadow: none; }
+}

@@ -1,8 +1,8 @@
 import { Children, isValidElement, useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { CR_STATUS, CUSTOMER_STATUS, errorText, LEAVE_STATUS, REQUEST_STATUS, STATUS } from "../fa";
 import { ApiError, exampleDate, faDigits, isoToJalali, jalaliDateTimeToIso, jalaliToIso, latinDigits } from "../api";
-import { Button, Dialog, Input, Select } from "glisse";
-import type { SelectProps } from "glisse";
+import { Button, Dialog, Input, SegmentedControl, Select } from "glisse";
+import type { SegmentedControlProps, SelectProps } from "glisse";
 import { applyTheme, readPref, storePref, THEMES, type ThemePref } from "../theme";
 
 export function ErrorNote({ error, texts }: { error: unknown; texts?: Record<string, string> }) {
@@ -78,9 +78,9 @@ export function JalaliDateTime({ what, date, time, onChange, required, hint }: {
   return <>
     <div className="grid2">
       <label className="field"><span>تاریخ {what}{star}</span>
-        <Input type="text" dir="ltr" inputMode="numeric" required={required} placeholder={latinDigits(exampleDate())} value={date} onValueChange={(v) => onChange({ date: v, time })} /></label>
+        <Input size="lg" type="text" dir="ltr" inputMode="numeric" required={required} placeholder={latinDigits(exampleDate())} value={date} onValueChange={(v) => onChange({ date: v, time })} /></label>
       <label className="field"><span>ساعت {what}{star}</span>
-        <Input type="text" dir="ltr" inputMode="numeric" required={required} placeholder="09:30" value={time} onValueChange={(v) => onChange({ date, time: v })} /></label>
+        <Input size="lg" type="text" dir="ltr" inputMode="numeric" required={required} placeholder="09:30" value={time} onValueChange={(v) => onChange({ date, time: v })} /></label>
     </div>
     <p className={bad ? "why bad-text" : "why"}>{bad ? `تاریخ یا ساعت را درست وارد کن؛ مثل ${exampleDate()} و ۰۹:۳۰.` : hint ?? `تاریخ شمسی و ساعت ۲۴ ساعته، به وقت تهران؛ مثل ${exampleDate()} و ۰۹:۳۰.`}</p>
   </>;
@@ -92,8 +92,8 @@ export function JalaliDateFilter({ label, value, onChange }: { label: string; va
   useEffect(() => { if (value !== (jalaliToIso(text) ?? "") && (value || text.trim() === "")) setText(value ? isoToJalali(value) : ""); }, [value]); // eslint-disable-line react-hooks/exhaustive-deps
   const bad = text.trim() !== "" && jalaliToIso(text) === null;
   return <label className="field"><span>{label}</span>
-    <input type="text" dir="ltr" inputMode="numeric" placeholder={latinDigits(exampleDate())} value={text} aria-invalid={bad || undefined}
-      onChange={(e) => { setText(e.target.value); const t = e.target.value.trim(); if (!t) onChange(""); else { const iso = jalaliToIso(t); if (iso) onChange(iso); } }} />
+    <Input size="lg" type="text" dir="ltr" inputMode="numeric" placeholder={latinDigits(exampleDate())} value={text} aria-invalid={bad || undefined}
+      onValueChange={(v) => { setText(v); const t = v.trim(); if (!t) onChange(""); else { const iso = jalaliToIso(t); if (iso) onChange(iso); } }} />
     {bad && <span className="why bad-text">تاریخ را درست وارد کن؛ مثل {exampleDate()}.</span>}</label>;
 }
 
@@ -234,4 +234,10 @@ export function PSelect({ children, ...rest }: Omit<SelectProps, "items"> & { ch
   });
   walk(children);
   return <Select items={items} {...rest} />;
+}
+
+/** Glisse SegmentedControl for right-to-left pages. Glisse 1.0.2 always counts the highlight from the left, so in RTL it lands on the wrong
+ *  option; here the control itself runs left-to-right with its items reversed, which looks right-to-left and highlights the chosen one. */
+export function Segmented({ items, ...rest }: SegmentedControlProps) {
+  return <SegmentedControl size="lg" {...rest} dir="ltr" items={[...items].reverse()} />;
 }

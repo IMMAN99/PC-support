@@ -92,7 +92,7 @@ export function AdminChangeRequest() {
       {d.status === "open" ? (
         <Card title="تصمیم" icon="shield">
           {isName && <label className="field"><span>نام جدید</span>
-            <Input type="text" required minLength={3} maxLength={100} value={newName} onValueChange={(v) => setNewName(v)} /></label>}
+            <Input size="lg" type="text" required minLength={3} maxLength={100} value={newName} onValueChange={(v) => setNewName(v)} /></label>}
           <div className="row">
             <Button variant="filled" disabled={act.busy || (isName && newName.trim().length < 3)} onClick={async () => {
  if (await confirm({ title: isName ? `نام به «${newName.trim()}» تغییر کند؟` : "مدرک جدید جایگزین مدرک فعلی شود؟", confirmLabel: "تأیید" })) void post("approve", isName ? { newName: newName.trim() } : {});

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { Button } from "glisse";
+import { Button, Checkbox } from "glisse";
 import { Link, useParams } from "react-router";
 import { api, faDate, faDigits, jalaliDateTimeToIso } from "../api";
 import { DOCS, itemLabel, SKILLS, STATUS, TOOLS } from "../fa";
@@ -85,7 +85,7 @@ export function AdminReview() {
         {a.interviewOutcome && <p>نتیجهٔ ثبت‌شده: {OUTCOME[a.interviewOutcome]} {a.interviewAt && `· ${faDate(a.interviewAt)}`} {a.interviewNotes && `· ${a.interviewNotes}`}</p>}
         <div className="grid2">
           <label className="field"><span>نتیجه</span>
-            <PSelect value={interview.outcome} onValueChange={(v) => setInterview({ ...interview, outcome: v })}>
+            <PSelect size="lg" value={interview.outcome} onValueChange={(v) => setInterview({ ...interview, outcome: v })}>
               <option value="">انتخاب کن</option>
               {Object.entries(OUTCOME).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</PSelect></label>
         </div>
@@ -111,7 +111,7 @@ export function AdminReview() {
           <div className="decision">
             <h3>درخواست اطلاعات بیشتر</h3>
             <div className="chips">{d.requestableItems.map((i) => <label key={i} className="chip">
-              <input type="checkbox" checked={items.includes(i)} onChange={() => setItems(items.includes(i) ? items.filter((x) => x !== i) : [...items, i])} />{itemLabel(i)}</label>)}</div>
+              <Checkbox checked={items.includes(i)} onCheckedChange={() => setItems(items.includes(i) ? items.filter((x) => x !== i) : [...items, i])} />{itemLabel(i)}</label>)}</div>
             <label className="field mt-10"><span>پیام برای کارشناس</span>
               <textarea value={message} onChange={(e) => setMessage(e.target.value)} /></label>
             <Button disabled={act.busy || items.length === 0} onClick={async () => {

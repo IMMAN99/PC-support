@@ -186,13 +186,12 @@ describe("entry page (DES-24, DES-25, DES-26)", () => {
     me = null;
     show("/");
     await waitFor(() => expect(where()).toBe("/customer/signin"));
-    const tabs = screen.getAllByRole("tab");
-    expect(tabs.map((t) => t.textContent)).toEqual(["مشتری", "کارشناس و مدیر"]);
-    expect(tabs[0]).toHaveAttribute("aria-selected", "true");
+    const tabs = [screen.getByRole("radio", { name: "مشتری" }), screen.getByRole("radio", { name: "کارشناس و مدیر" })];   // Glisse SegmentedControl: a radio group (was role tab)
+    expect(tabs[0]).toHaveAttribute("aria-checked", "true");
     expect(screen.getByLabelText("شمارهٔ موبایل")).toBeInTheDocument();
     fireEvent.click(tabs[1]);
     await waitFor(() => expect(where()).toBe("/signin"));
-    expect(screen.getByRole("tab", { name: "کارشناس و مدیر" })).toHaveAttribute("aria-selected", "true");
+    expect(screen.getByRole("radio", { name: "کارشناس و مدیر" })).toHaveAttribute("aria-checked", "true");
     expect(screen.getByLabelText("ایمیل یا نام کاربری")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "ثبت‌نام کارشناس" })).toHaveAttribute("href", "/signup");
   });

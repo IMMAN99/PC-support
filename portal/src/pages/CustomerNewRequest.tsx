@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { Button, Input } from "glisse";
+import { Button, RadioGroup, Checkbox, Input } from "glisse";
 import { Link, useNavigate, useSearchParams } from "react-router";
 import { api } from "../api";
 import { CONTACT, OS_CHOICES, ONSITE_TOPICS, REMOTE_TOPICS, REQUEST_TOOL, REQUEST_TYPE, SLOTS, VISIT } from "../fa";
@@ -55,47 +55,47 @@ export function CustomerNewRequest() {
       <form className="card" onSubmit={send}>
         <fieldset className="chips">
           <legend>نوع</legend>
-          {Object.entries(REQUEST_TYPE).map(([k, v]) => <label key={k} className="chip">
-            <input type="radio" name="type" value={k} checked={f.type === k} onChange={() => setType(k)} />{v}</label>)}
+          <RadioGroup aria-label="نوع" name="type" orientation="horizontal" value={f.type} onValueChange={setType}
+            items={Object.entries(REQUEST_TYPE).map(([value, label]) => ({ value, label }))} />
         </fieldset>
         <label className="field"><span>نام و نام خانوادگی</span>
-          <Input type="text" required minLength={2} maxLength={100} value={f.name} onValueChange={(v) => set("name", v)} /></label>
+          <Input size="lg" type="text" required minLength={2} maxLength={100} value={f.name} onValueChange={(v) => set("name", v)} /></label>
         <label className="field"><span>موضوع</span>
-          <PSelect value={f.category} onValueChange={(v) => set("category", v)}>
+          <PSelect size="lg" value={f.category} onValueChange={(v) => set("category", v)}>
             {(remote ? REMOTE_TOPICS : ONSITE_TOPICS).map((t) => <option key={t}>{t}</option>)}</PSelect></label>
         {remote ? <>
           {p.devices.length > 0 && <label className="field"><span>دستگاه</span>
-            <PSelect defaultValue="" onValueChange={(v) => pickDevice(v)}>
+            <PSelect size="lg" defaultValue="" onValueChange={(v) => pickDevice(v)}>
               <option value="">—</option>{p.devices.map((x) => <option key={x.id} value={x.id}>{x.label}</option>)}</PSelect></label>}
           <div className="grid2">
             <label className="field"><span>سیستم‌عامل</span>
-              <Input type="text" list="os-choices" required minLength={2} maxLength={60} value={f.os} onValueChange={(v) => set("os", v)} /></label>
+              <Input size="lg" type="text" list="os-choices" required minLength={2} maxLength={60} value={f.os} onValueChange={(v) => set("os", v)} /></label>
             <label className="field"><span>برنامهٔ اتصال</span>
-              <PSelect value={f.tool} onValueChange={(v) => set("tool", v)}>
+              <PSelect size="lg" value={f.tool} onValueChange={(v) => set("tool", v)}>
                 {Object.entries(REQUEST_TOOL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</PSelect></label>
           </div>
           <datalist id="os-choices">{OS_CHOICES.map((o) => <option key={o} value={o} />)}</datalist>
           <label className="field"><span>مشکلت را کوتاه بنویس</span>
             <textarea maxLength={1000} value={f.description} onChange={(e) => set("description", e.target.value)} /></label>
           <label className="field"><span>روش تماس دلخواه</span>
-            <PSelect value={f.contactMethod} onValueChange={(v) => set("contactMethod", v)}>
+            <PSelect size="lg" value={f.contactMethod} onValueChange={(v) => set("contactMethod", v)}>
               {Object.entries(CONTACT).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</PSelect></label>
-          <label className="check"><input type="checkbox" required checked={f.consent} onChange={(e) => set("consent", e.target.checked)} />
+          <label className="check"><Checkbox required checked={f.consent} onCheckedChange={(on) => set("consent", on)} />
             <span>اجازه می‌دهم کارشناس پشتیبان پی‌سی برای حل این مشکل، با تأیید خودم از راه دور به سیستمم وصل شود. هر وقت بخواهم می‌توانم اتصال را قطع کنم.</span></label>
         </> : <>
           <label className="field"><span>مشکلت را بنویس</span>
             <textarea maxLength={1000} value={f.description} onChange={(e) => set("description", e.target.value)} /></label>
           <div className="grid2">
             <label className="field"><span>روز پیشنهادی</span>
-              <Input type="text" maxLength={40} value={f.preferredDate} onValueChange={(v) => set("preferredDate", v)} /></label>
+              <Input size="lg" type="text" maxLength={40} value={f.preferredDate} onValueChange={(v) => set("preferredDate", v)} /></label>
             <label className="field"><span>ساعت پیشنهادی</span>
-              <PSelect value={f.preferredSlot} onValueChange={(v) => set("preferredSlot", v)}>
+              <PSelect size="lg" value={f.preferredSlot} onValueChange={(v) => set("preferredSlot", v)}>
                 {SLOTS.map((s) => <option key={s}>{s}</option>)}</PSelect></label>
           </div>
           <fieldset className="chips">
             <legend>کجا بررسی شود؟</legend>
-            {Object.entries(VISIT).map(([k, v]) => <label key={k} className="chip">
-              <input type="radio" name="visit" value={k} checked={f.visitChoice === k} onChange={() => set("visitChoice", k)} />{v}</label>)}
+            <RadioGroup aria-label="کجا بررسی شود؟" name="visit" orientation="horizontal" value={f.visitChoice} onValueChange={(v) => set("visitChoice", v)}
+              items={Object.entries(VISIT).map(([value, label]) => ({ value, label }))} />
           </fieldset>
           {f.visitChoice === "visit" && <label className="field"><span>نشانی</span>
             <span className="muted small">فعلاً فقط داخل تهران</span>
