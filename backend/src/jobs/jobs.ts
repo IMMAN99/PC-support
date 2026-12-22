@@ -45,10 +45,12 @@ export async function holdVisitFee(tx: Tx, requestId: string, customerId: string
   await tx.quote.update({ where: { id: q.id }, data: { tomanValue } });
 }
 
-/** The visit happened (or the customer was absent): the held visit fee is charged, once. */
+/** The visit happened (or the customer was absent): the held visit fee is charged, once, and never before the booked time. */
 export async function chargeVisit(tx: Tx, requestId: string, by: "visit"): Promise<boolean> {
-  const q = await tx.quote.findFirst({ where: { requestId, kind: "visit_fee", status: "accepted" } });
-  return q ? chargeQuote(tx, q.id, by) : false;
+  const q = await tx.quote.findFirst({ where: { requestId, kind: "visit_fee", status: "accepted" }, include: { request: { select: { appointmentAt: true } } } });
+  if (!q) return false;
+  if (!q.request.appointmentAt || q.request.appointmentAt > new Date()) throw new ConflictException("VISIT_NOT_DUE");
+  return chargeQuote(tx, q.id, by);
 }
 
 export function quoteView(q: Quote & { dispute?: { status: string } | null }, priceItemName: string | null) {

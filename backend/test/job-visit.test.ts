@@ -26,11 +26,13 @@ describe("in-person visit fee", () => {
     const res = await withHumanCheck(c.agent.post("/api/requests")).set("Origin", ORIGIN).send({ ...VISIT, ...extra });
     return { c, res };
   }
-  async function bookedAndClaimed() {
+  /** `at`: minutes from now to the appointment; null = no appointment. */
+  async function bookedAndClaimed(at: number | null = -5) {
     const { c, res } = await book(100);
     const r = await prisma.serviceRequest.findUniqueOrThrow({ where: { code: res.body.code } });
     await prisma.serviceRequest.updateMany({ where: { assigneeId: t1.userId, status: { in: ["assigned", "in_progress", "waiting_customer"] } }, data: { status: "appointment_scheduled" } });
     assert.equal((await post(t1.agent, `/api/queue/${r.id}/claim`)).status, 200);
+    if (at !== null) await prisma.serviceRequest.update({ where: { id: r.id }, data: { appointmentAt: new Date(Date.now() + at * 60_000) } });
     const fee = await prisma.quote.findFirstOrThrow({ where: { requestId: r.id, kind: "visit_fee" } });
     return { c, r, fee };
   }
@@ -58,6 +60,16 @@ describe("in-person visit fee", () => {
     assert.equal((await post(t1.agent, `/api/requests/${r.id}/visit/happened`)).body.message, "NO_VISIT_FEE");
     const q = await prisma.quote.findUniqueOrThrow({ where: { id: fee.id } });
     assert.deepEqual([q.status, q.chargedBy], ["charged", "visit"]);
+  });
+  it("no appointment, or one that is still ahead: the fee can't be charged in any way", async () => {
+    for (const at of [null, 60]) {
+      const { r, fee } = await bookedAndClaimed(at);
+      const tries = [await post(t1.agent, `/api/requests/${r.id}/visit/happened`), await post(t1.agent, `/api/requests/${r.id}/visit/no-show`, { reason: "کسی در خانه نبود" }),
+        await post(t1.agent, `/api/requests/${r.id}/quote`, { priceItemId: await priceId(WINDOWS) })];
+      for (const x of tries) assert.deepEqual([x.status, x.body.message], [409, "VISIT_NOT_DUE"]);
+      assert.equal((await prisma.quote.findUniqueOrThrow({ where: { id: fee.id } })).status, "accepted");
+      assert.equal(await prisma.techWalletEntry.count({ where: { quoteId: fee.id } }), 0);
+    }
   });
   it("no-show needs a reason and charges the fee", async () => {
     const { c, r, fee } = await bookedAndClaimed();
