@@ -1,8 +1,10 @@
 import { puzzleResponse } from "./hcPuzzle";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 import { App } from "../App";
 import { SessionProvider } from "../session";
+import { WALLET_REASON } from "../pages/TechnicianWallet";
+import { CHARGED_BY } from "../pages/AdminMoney";
 
 const CUSTOMER = { id: "c1", email: "09120000000@customer.invalid", name: "سارا", role: "customer", isSenior: false, twoFactorEnabled: false };
 const TECH = { id: "t1", email: "tech@example.test", name: "کارشناس", role: "technician", isSenior: false, twoFactorEnabled: false, applicationStatus: "approved" };
@@ -95,6 +97,25 @@ describe("urgent requests: the customer's page", () => {
     page({ urgentUntil: new Date(Date.now() - 20_000).toISOString() }, [fee()]);
     await screen.findByText(/هزینهٔ فوری: /);
     expect(screen.queryByText(/پاسخ می‌گیری/)).toBeNull();
+    expect(screen.getByText("کارشناس در زمان قول‌داده‌شده جواب نداد؛ هزینهٔ فوری در حال برگشت است.")).toBeTruthy(); // still held until the sweep
+    expect(screen.queryByText(MISSED)).toBeNull();
+  });
+  it("left open while waiting, it follows the answer by itself, then stops asking; a failed refresh keeps the page", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      page({ urgentUntil: new Date(Date.now() + 9 * 60_000).toISOString() }, [fee()]);
+      await screen.findByText(/پاسخ می‌گیری/);
+      routes["GET /api/customer/requests/PC-AAA111"] = () => [503, {}];
+      await act(() => vi.advanceTimersByTimeAsync(15_000));
+      expect(screen.getByText(/پاسخ می‌گیری/)).toBeTruthy();
+      routes["GET /api/customer/requests/PC-AAA111"] = () => [200, detail({ status: "assigned" }, [fee({ status: "charged" })])];
+      await act(() => vi.advanceTimersByTimeAsync(15_000));
+      expect(await screen.findByText("هزینهٔ فوری: ۳۰ اعتبار (پرداخت شد)")).toBeTruthy();
+      const asked = sent("GET", "/api/customer/requests/PC-AAA111").length;
+      expect(asked).toBe(3);
+      await act(() => vi.advanceTimersByTimeAsync(60_000));
+      expect(sent("GET", "/api/customer/requests/PC-AAA111").length).toBe(asked);
+    } finally { vi.useRealTimers(); }
   });
   it("answered: paid, and no way to object; cancelled by the customer: no «missed» line", async () => {
     page({ status: "assigned" }, [fee({ status: "charged", chargedAt: new Date().toISOString() })]);
@@ -113,6 +134,9 @@ describe("urgent requests: the customer's page", () => {
 });
 
 describe("urgent requests: staff", () => {
+  it("a taken-back share doesn't claim an accepted objection; the finance list names an urgent charge in Persian", () => {
+    expect([WALLET_REASON.earning_reversal, CHARGED_BY.urgent]).toEqual(["برگشت سهم", "پاسخ فوری"]);
+  });
   const ROW = (over: Record<string, unknown>) => ({ id: "r1", code: "PC-1", type: "remote", category: "نرم‌افزار", os: null, tool: null, description: "x", createdAt: new Date().toISOString(),
     isSample: false, escalationNote: null, priority: true, urgent: false, urgentUntil: null, ...over });
   const STAFF = (over: Record<string, unknown>, quotes: object[]) => ({ id: "r1", code: "PC-1", type: "remote", status: "assigned", urgent: true, urgentUntil: null, category: "نرم‌افزار", os: null, tool: null, description: "نصب",

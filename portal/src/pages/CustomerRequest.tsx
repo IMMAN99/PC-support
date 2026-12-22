@@ -27,6 +27,13 @@ export function CustomerRequest() {
   const { confirm, dialog } = useConfirm();
   const load = useCallback(() => api<Detail>(`/api/customer/requests/${code}`).then(setD).catch(setLoadError), [code]);
   useEffect(() => { void load(); }, [load]);
+  // While an urgent promise runs the page follows it by itself; a failed refresh keeps what is shown.
+  const promised = !!d?.urgentUntil;
+  useEffect(() => {
+    if (!promised) return;
+    const t = setInterval(() => { if (!document.hidden) void api<Detail>(`/api/customer/requests/${code}`).then(setD).catch(() => {}); }, 15_000);
+    return () => clearInterval(t);
+  }, [promised, code]);
 
   if (loadError) return <main><ErrorNote error={loadError} /><Link to="/customer">بازگشت</Link></main>;
   if (!d) return <main><p className="muted">در حال بارگذاری…</p></main>;
@@ -34,7 +41,7 @@ export function CustomerRequest() {
   const ERASED = "پاک شده";
   const address = d.erased && d.visitChoice === "visit" ? ERASED : d.address;
 
-  // The sweep gives a missed fee back within a minute; from the deadline on, the page already says it was missed.
+  // The sweep gives a missed fee back within a minute; from the deadline on, the page already says it was missed (accepted: still on its way back).
   const waiting = !!d.urgentUntil && new Date(d.urgentUntil).getTime() > Date.now();
   const urgentFee = d.money?.quotes.filter((q) => q.kind === "urgent_fee").at(-1);
   const missed = !waiting && !!urgentFee && d.status !== "cancelled" && (urgentFee.status === "cancelled" || urgentFee.status === "accepted");
@@ -61,7 +68,7 @@ export function CustomerRequest() {
       })}</ol>}
       <ErrorNote error={act.error} />
       {waiting && <div className="note ok">فوری — تا ساعت {faTime(d.urgentUntil!)} پاسخ می‌گیری</div>}
-      {missed && <div className="note warn">کارشناس در زمان قول‌داده‌شده جواب نداد؛ هزینهٔ فوری برگشت.</div>}
+      {missed && <div className="note warn">کارشناس در زمان قول‌داده‌شده جواب نداد؛ هزینهٔ فوری {urgentFee.status === "accepted" ? "در حال برگشت است" : "برگشت"}.</div>}
       {d.publicNote && <div className="note ok">یادداشت کارشناس: {d.publicNote}</div>}
       {d.appointment && <div className="note ok">{APPOINTMENT[d.appointment.kind] ?? ""} · {faDate(d.appointment.at)}</div>}
       {d.money && <JobMoney code={d.code} onsite={d.type === "onsite"} money={d.money} reload={load} />}

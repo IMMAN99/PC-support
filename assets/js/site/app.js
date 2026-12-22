@@ -1710,14 +1710,15 @@
     }
 
     /* Urgent option: the last presence answer ({ freeNow, urgentFeeCredits, urgentMinutes }), or null. The switch shows only while
-       a technician is free to answer and the option is on. A subscriber's free use is decided by the server. */
+       a technician is free to answer and the option is on; once ticked it stays, so the choice is never dropped silently and a retry
+       sends the same body (same clientKey). A subscriber's free use is decided by the server. */
     let URGENT_OFFER = null;
     function renderUrgentOffer() {
       const row = document.getElementById('remoteUrgentRow'), o = URGENT_OFFER;
       if (!row) return;
-      const on = !!o && o.freeNow > 0 && o.urgentFeeCredits > 0;
+      const on = document.getElementById('remoteUrgentCheck').checked || (!!o && o.freeNow > 0 && o.urgentFeeCredits > 0);
       row.classList.toggle('hidden', !on);
-      if (on) document.getElementById('remoteUrgentText').textContent = T('rform.urgent', { fee: fmtNum(o.urgentFeeCredits), minutes: fmtNum(o.urgentMinutes) });
+      if (on && o) document.getElementById('remoteUrgentText').textContent = T('rform.urgent', { fee: fmtNum(o.urgentFeeCredits), minutes: fmtNum(o.urgentMinutes) });
     }
     function urgentAsked() {
       const row = document.getElementById('remoteUrgentRow');
@@ -1863,7 +1864,7 @@
     async function refreshPresence() {
       if (API_BASE === null) return setPresenceOnline(null);
       let n = null;
-      URGENT_OFFER = null;
+      if (!urgentAsked()) URGENT_OFFER = null;   // a ticked offer keeps its text through a failed poll
       try {
         const r = await apiCall('/api/presence');
         if (r.status === 200 && r.data) { n = r.data.online; URGENT_OFFER = r.data; }
@@ -3533,6 +3534,8 @@ other: { name: "کار دیگر", type: "توضیح تو" }
       if (card) card.classList.remove("hidden");
       if (deviceTitle) deviceTitle.textContent = T('track.result.title', { code: val });
       if (apptRow) apptRow.classList.add("hidden");
+      const urgentRow = document.getElementById("trackUrgentRow");
+      urgentRow.classList.add("hidden");
       // W1-8: the old local dispute row (browser credits) is not read here any more; Part D replaces it
 
       if (r.status === 404 || !r.data || !TRACK_STATUS[r.data.status]) {
@@ -3551,6 +3554,12 @@ other: { name: "کار دیگر", type: "توضیح تو" }
         const kind = APPOINTMENT_KIND[r.data.appointment.kind];
         apptText.textContent = [kind && T(kind), when].filter(Boolean).join(' · ');
         apptRow.classList.remove("hidden");
+      }
+      if (r.data.urgentUntil || r.data.urgentMissed) {
+        urgentRow.textContent = r.data.urgentUntil
+          ? T('track.urgent.waiting', { time: new Date(r.data.urgentUntil).toLocaleTimeString(curLang() === 'en' ? 'en-GB' : 'fa-IR', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Tehran' }) })
+          : T('track.urgent.missed');
+        urgentRow.classList.remove("hidden");
       }
       if (progressBar) progressBar.style.width = `${step * 25}%`;
       labels.forEach((el, i) => {
@@ -3812,7 +3821,9 @@ other: { name: "کار دیگر", type: "توضیح تو" }
         return;
       }
       const code = result.code;
+      const promise = urgent && URGENT_OFFER ? T('rsuccess.next.urgent', { minutes: fmtNum(URGENT_OFFER.urgentMinutes) }) : '';
       document.getElementById('remoteUrgentCheck').checked = false;   // the next request decides again
+      renderUrgentOffer();
 
       const codeEl = document.getElementById("remoteSuccessCode");
       const nextEl = document.getElementById("remoteSuccessNext");
@@ -3821,7 +3832,7 @@ other: { name: "کار دیگر", type: "توضیح تو" }
       document.getElementById('remoteSuccessPanel').classList.toggle('hidden', !result.newPanel);
 
       if (nextEl) {
-        nextEl.textContent = T('rsuccess.next');
+        nextEl.textContent = promise || T('rsuccess.next');
       }
 
       // DL: where to get the remote app the customer chose (both apps when they chose «نمی‌دانم»)

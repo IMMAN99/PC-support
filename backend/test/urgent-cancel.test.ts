@@ -3,10 +3,11 @@ import { after, before, describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import type { INestApplication } from "@nestjs/common";
-import { createRequest, customerAgent, makeApp, prisma } from "./helpers.js";
+import request from "supertest";
+import { createRequest, customerAgent, makeApp, ORIGIN, prisma, withHumanCheck } from "./helpers.js";
 import { giveLot } from "./money-helpers.js";
 import { jobCast, post, type Tech } from "./job-helpers.js";
-import { balanceOf } from "../src/credits/ledger.js";
+import { balanceOf, holdForQuote } from "../src/credits/ledger.js";
 import { startPlanMonth } from "../src/plans/plans.js";
 import { cancelOpenRequestsOf } from "../src/retention/retention.js";
 
@@ -151,5 +152,53 @@ describe("urgent: cancel, release, dispute", () => {
     const [q] = await fees(r.id);
     const d = await post(c.agent, `/api/customer/requests/${r.code}/quotes/${q.id}/dispute`, { reason: "پشیمان شدم" });
     assert.deepEqual([d.status, d.body.message], [409, "NOT_DISPUTABLE"]);
+  });
+  it("public tracking tells the promise and the miss, never a miss for a kept or cancelled one", async () => {
+    const { c, r } = await urgent();
+    const phone = (await row(r.id)).customerPhone!;
+    const track = async () => {
+      const t = await withHumanCheck(request(app.getHttpServer()).post("/api/requests/track")).set("Origin", ORIGIN).send({ code: r.code, last4: phone.slice(-4) });
+      return [t.body.urgentUntil, t.body.urgentMissed];
+    };
+    const until = (await row(r.id)).urgentUntil!;
+    assert.deepEqual(await track(), [until.toISOString(), false]);
+    await prisma.serviceRequest.update({ where: { id: r.id }, data: { urgentUntil: new Date(Date.now() - 1000) } });
+    assert.deepEqual(await track(), [null, true]);
+    await prisma.serviceRequest.update({ where: { id: r.id }, data: { urgentUntil: until } });
+    await claim(cast.t1, r.id);
+    assert.deepEqual(await track(), [null, false]);
+    const b = await urgent();
+    await post(b.c.agent, `/api/customer/requests/${b.r.code}/cancel`);
+    assert.equal((await row(b.r.id)).status, "cancelled");
+    assert.ok(c);
+  });
+  it("releasing one request while staff cancel another of the same customer and technician never deadlocks", async () => {
+    for (let i = 0; i < 6; i++) {
+      const { c, r: scheduled } = await urgent();
+      await giveLot(c.userId, "purchase", 100, 7000);
+      await claim(cast.t1, scheduled.id);
+      await prisma.$transaction(async (tx) => {
+        const q = await tx.quote.create({ data: { requestId: scheduled.id, kind: "job", customerId: c.userId, listCredits: 30, credits: 30, status: "accepted", payMethod: "credits", acceptedAt: new Date() } });
+        await holdForQuote(tx, c.userId, 30, q.id);
+      });
+      const other = await createRequest(app, { urgent: true }, c);
+      await claim(cast.t1, other.id); // parks the first as scheduled
+      const [a, b] = await Promise.all([post(cast.t1.agent, `/api/requests/${other.id}/release`), post(cast.md.agent, `/api/admin/requests/${scheduled.id}/cancel`, { note: "تکراری" })]);
+      assert.deepEqual([a.status, b.status], [200, 200], `round ${i}`);
+      assert.equal(await credit(c.userId), 170);
+    }
+  });
+  it("suspending the technician who answered but hasn't started: refund, share back, promise restarts, open price withdrawn", async () => {
+    const { c, r } = await urgent();
+    await claim(cast.t2, r.id);
+    const job = await prisma.quote.create({ data: { requestId: r.id, kind: "job", customerId: c.userId, technicianId: cast.t2.userId, listCredits: 30, credits: 30, status: "sent" } });
+    const a = await prisma.technicianApplication.findUniqueOrThrow({ where: { userId: cast.t2.userId } });
+    assert.ok((await post(cast.md.agent, `/api/admin/applications/${a.id}/suspend`, { reason: "بررسی" })).status < 300);
+    const now = await row(r.id);
+    assert.deepEqual([now.status, now.assigneeId, !!now.urgentUntil], ["new", null, true]);
+    const [first, second] = await fees(r.id);
+    assert.deepEqual([first.status, !!first.refundedAt, second?.status, await credit(c.userId)], ["charged", true, "accepted", 70]);
+    assert.deepEqual(await wallet(first.id), BACK);
+    assert.equal((await prisma.quote.findUniqueOrThrow({ where: { id: job.id } })).status, "cancelled");
   });
 });

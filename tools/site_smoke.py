@@ -7871,11 +7871,11 @@ def urg_flows(ctx, lang):
         page.__tid = tid
         page.set_default_timeout(4000)
         pres = {"online": 3, "freeNow": 0, "urgentFeeCredits": 30, "urgentMinutes": 15}
-        posts = []
+        posts, accept = [], {"urgent": False}
         def req(r):
             if r.request.method != "POST": return r.fallback()
             b = json.loads(r.request.post_data); posts.append(b)
-            r.fulfill(status=409, json={"message": "NOT_ENOUGH_CREDITS"}) if b.get("urgent") else r.fulfill(status=201, json={"code": "PC-ABC123"})
+            r.fulfill(status=409, json={"message": "NOT_ENOUGH_CREDITS"}) if b.get("urgent") and not accept["urgent"] else r.fulfill(status=201, json={"code": "PC-ABC123"})
         c.route(f"{ctx.site.origin}/api/requests", req)
         c.route(f"{ctx.site.origin}/api/presence", lambda r: r.fulfill(status=200, json=pres))
         page.goto(ctx.site.url("?lang=en" if lang == "en" else ""), wait_until="load"); settle(page); page.evaluate(FP_JS)
@@ -7889,6 +7889,7 @@ def urg_flows(ctx, lang):
         want = {"fa": "درخواست فوری — ۳۰ اعتبار، کارشناس تا ۱۵ دقیقه جواب می‌دهد؛ اگر نه، اعتبار برمی‌گردد.",
                 "en": "Urgent request — 30 credits. A technician answers within 15 minutes, or you get the credits back."}[lang]
         page.locator("#remoteUrgentCheck").check()
+        pres.update(freeNow=0); page.evaluate("() => refreshPresence()"); kept = page.evaluate(SHOWN)   # a tick is never dropped silently
         fits = page.evaluate("() => document.documentElement.scrollWidth <= innerWidth")
         if ctx.shots: page.locator("#remoteUrgentRow").scroll_into_view_if_needed(); page.screenshot(path=f"{ctx.shots}/urgent-{lang}.png")
         page.click("#remoteSubmitBtn")
@@ -7898,14 +7899,33 @@ def urg_flows(ctx, lang):
         if ctx.shots: page.locator("#remoteUrgentShort").scroll_into_view_if_needed(); page.screenshot(path=f"{ctx.shots}/urgent-short-{lang}.png")
         page.click("#remoteUrgentShort button")
         filed = poll(page, "() => __w2fp.shown('remoteSuccessView')", 5000)
-        clean = page.evaluate("() => !document.getElementById('remoteUrgentCheck').checked && !__w2fp.shown('remoteUrgentShort')")
+        clean = page.evaluate("() => !document.getElementById('remoteUrgentCheck').checked && !__w2fp.shown('remoteUrgentShort') && !__w2fp.shown('remoteUrgentRow')")
+        NEXT = "() => document.getElementById('remoteSuccessNext').textContent"
+        plain = page.evaluate(NEXT)
+        # a paid one: the success screen repeats the promise; tracking shows it, then the miss
+        accept["urgent"] = True; pres.update(freeNow=1)
+        page.evaluate("() => { closeRemoteModal(); return refreshPresence(); }")
+        _fill_remote(page); page.locator("#remoteUrgentCheck").check(); page.click("#remoteSubmitBtn")
+        poll(page, "() => __w2fp.shown('remoteSuccessView')", 5000)
+        promise = page.evaluate(NEXT)
+        nextok = plain != promise and {"fa": "۱۵ دقیقه", "en": "15 minutes"}[lang] in promise and "15" not in plain and "۱۵" not in plain
+        tr = {"status": "new", "publicNote": None, "appointment": None, "urgentUntil": "2099-01-01T10:30:00Z", "urgentMissed": False}
+        c.route(f"{ctx.site.origin}/api/requests/track", lambda r: r.fulfill(status=200, json=tr))
+        TR = "() => __w2fp.shown('trackUrgentRow') ? document.getElementById('trackUrgentRow').textContent.trim() : ''"
+        def track():
+            page.evaluate("async () => { document.getElementById('trackingSearchInput').value = 'PC-ABC123'; document.getElementById('trackingLast4Input').value = '0000'; await searchTrackingTicket(); }")
+            return page.evaluate(TR)
+        page.evaluate("() => { closeRemoteModal(); openTrackingModal(); }")
+        t1 = track(); tr.update(urgentUntil=None, urgentMissed=True); t2 = track(); tr.update(urgentMissed=False); t3 = track()
+        trok = {"fa": "۱۴:۰۰", "en": "14:00"}[lang] in t1 and bool(t2) and t2 != t1 and t3 == ""
         a, b = (posts + [{}, {}])[:2]
         same = {k: v for k, v in a.items() if k not in ("urgent", "clientKey")} == {k: v for k, v in b.items() if k != "clientKey"}
         checks = {"hidden_when_nobody_free": _ck(busy, str(busy)), "hidden_when_off": _ck(off, str(off)),
                   "shown_with_copy": _ck(shown and text == want, text), "no_sideways_scroll": _ck(fits, str(fits)),
                   "sends_urgent": _ck(a.get("urgent") is True, str(a)[:200]),
                   "short_credit_offer": _ck(short and one_message and "/customer/credits" in (href or ""), f"shown {short}, alone {one_message}, link {href}"),
-                  "resend_without": _ck(len(posts) == 2 and "urgent" not in b and same and a.get("clientKey") != b.get("clientKey"), str(b)[:200]),
+                  "kept_while_ticked": _ck(kept, str(kept)), "promise_on_success": _ck(nextok, promise), "tracking": _ck(trok, f"{t1} | {t2} | {t3}"),
+                  "resend_without": _ck(len(posts) == 3 and "urgent" not in b and same and a.get("clientKey") != b.get("clientKey"), str(b)[:200]),
                   "filed_and_reset": _ck(filed and clean, f"filed {filed}, reset {clean}")}
         checks["health"] = health_check(health.finish())[0]
         return result(tid, checks)

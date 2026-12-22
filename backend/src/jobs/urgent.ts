@@ -1,5 +1,5 @@
 import { ConflictException } from "@nestjs/common";
-import { holdForQuote, refundQuote } from "../credits/ledger.js";
+import { holdForQuote, lockUser, refundQuote } from "../credits/ledger.js";
 import { readSettings } from "../policy/load.js";
 import { prisma } from "../prisma.js";
 import { chargeQuote, releaseLiveQuotes, type Tx } from "./jobs.js";
@@ -45,7 +45,7 @@ async function missed(tx: Tx, requestId: string): Promise<void> {
 }
 
 /** Gives a charged urgent fee back as credit and takes the technician's share back, once. */
-export async function refundUrgent(tx: Tx, requestId: string, actorId: string): Promise<void> {
+export async function refundUrgent(tx: Tx, requestId: string, actorId: string | null): Promise<void> {
   const q = await tx.quote.findFirst({ where: { requestId, kind: "urgent_fee", status: "charged", refundedAt: null } });
   if (!q || !(await tx.quote.updateMany({ where: { id: q.id, refundedAt: null }, data: { refundedAt: new Date() } })).count) return;
   await refundQuote(tx, q.id, actorId);
@@ -54,11 +54,13 @@ export async function refundUrgent(tx: Tx, requestId: string, actorId: string): 
 }
 
 /** The technician who answered in time gives the request back before starting: refund, then the promise starts again. Anyone later: the promise was kept, no change. */
-export async function restartUrgent(tx: Tx, requestId: string, leavingId: string, actorId: string): Promise<void> {
+export async function restartUrgent(tx: Tx, requestId: string, leavingId: string, actorId: string | null): Promise<void> {
+  await tx.$queryRaw`SELECT id FROM service_request WHERE id = ${requestId} FOR UPDATE`;
   const r = await tx.serviceRequest.findUniqueOrThrow({ where: { id: requestId }, include: { quotes: { where: { kind: "urgent_fee" } } } });
   if (!r.urgent || !r.customerId) return;
   const free = r.quotes.length === 0; // a subscriber's
   if (!free && !r.quotes.some((q) => q.status === "charged" && !q.refundedAt && q.technicianId === leavingId)) return;
+  await lockUser(tx, r.customerId); // before the wallet lock in the refund; the new hold needs it after
   await refundUrgent(tx, requestId, actorId);
   try { await startUrgent(tx, requestId, r.customerId, r.customerPhone, free); }
   catch (e) {

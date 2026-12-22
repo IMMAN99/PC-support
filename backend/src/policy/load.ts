@@ -6,6 +6,7 @@ import { STAFF_ROLES, type Env, type Person, type StaffRole } from "./engine.js"
 const nonNegInt = (v: unknown): v is number => typeof v === "number" && Number.isInteger(v) && v >= 0;
 const bool = (v: unknown): v is boolean => typeof v === "boolean";
 const percent = (v: unknown): v is number => nonNegInt(v) && v <= 100;
+const minutesOfDay = (v: unknown): v is number => nonNegInt(v) && v >= 1 && v <= 1440;
 const hour = (v: unknown): v is number => nonNegInt(v) && v <= 23;
 const CASHOUT_SOURCES = ["refund", "purchase", "plan"] as const;
 const cashoutSources = (v: unknown): v is string[] =>
@@ -44,7 +45,7 @@ export const SETTING_KEYS = {
   "limits.payout_toman": { default: 20_000_000, valid: nonNegInt },
   // money project 5: urgent option (claude/Poshtiban_PC_Urgent_Design.md); fee 0 turns it off
   "urgent.fee_credits": { default: 30, valid: nonNegInt },
-  "urgent.deadline_minutes": { default: 15, valid: nonNegInt },
+  "urgent.deadline_minutes": { default: 15, valid: minutesOfDay },
 } as const;
 export type SettingKey = keyof typeof SETTING_KEYS;
 

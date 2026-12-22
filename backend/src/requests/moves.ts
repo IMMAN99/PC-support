@@ -90,7 +90,7 @@ export async function release(id: string, actor: RequestActor) {
 }
 
 /** Before a request returns to the queue: an unanswered price is withdrawn; an urgent promise restarts if its technician never started. */
-async function backToQueue(tx: Tx, r: { id: string; status: RequestStatus; assigneeId: string | null }, actorId: string) {
+export async function backToQueue(tx: Tx, r: { id: string; status: RequestStatus; assigneeId: string | null }, actorId: string | null) {
   await releaseLiveQuotes(tx, r.id, ["job"]);
   if (r.status === "assigned" && r.assigneeId) await restartUrgent(tx, r.id, r.assigneeId, actorId);
 }

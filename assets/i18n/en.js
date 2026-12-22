@@ -840,6 +840,7 @@
     "rsuccess.download": "Download {name}",
     "rform.urgent": "Urgent request — {fee} credits. A technician answers within {minutes} minutes, or you get the credits back.",
     "rsuccess.next": "Whenever a technician is online, they'll contact you the way you chose. Keep this code.",
+    "rsuccess.next.urgent": "A technician will contact you within {minutes} minutes, or the urgent fee goes back to you. Keep this code.",
     "rsuccess.telegram": "Continue on Telegram",
     "rsuccess.tool.anydesk": "When the technician calls, install AnyDesk from its official website.",
     "rsuccess.tool.dorsandesk": "When the technician calls, install DorsanDesk from its official website.",
@@ -885,6 +886,8 @@
     "track.toast.code": "Enter the tracking code.",
     "track.toast.last4": "Enter the last 4 digits of your mobile.",
     "track.toast.status": "Status of request {code} ✓",
+    "track.urgent.missed": "No technician answered in the promised time; the urgent fee goes back to you.",
+    "track.urgent.waiting": "Urgent — you'll get an answer by {time}.",
     "unit.percent": "{n}%",
     "unit.toman": "{n} Toman",
     "unit.toman.word": "Toman"

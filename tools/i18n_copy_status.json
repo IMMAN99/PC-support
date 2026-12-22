@@ -892,7 +892,10 @@
     "rform.urgent": "draft",
     "rform.urgent.short": "draft",
     "rform.urgent.buy": "draft",
-    "rform.urgent.without": "draft"
+    "rform.urgent.without": "draft",
+    "rsuccess.next.urgent": "draft",
+    "track.urgent.waiting": "draft",
+    "track.urgent.missed": "draft"
   },
   "fa_changes": {
     "ai.ocr.trying": {
@@ -2802,6 +2805,24 @@
       "to": "ارسال بدون فوری",
       "status": "draft",
       "note": "Money project 5 (2026-12-22): urgent option on the remote request form. Draft until the owner approves."
+    },
+    "rsuccess.next.urgent": {
+      "from": null,
+      "to": "کارشناس تا {minutes} دقیقه با تو تماس می‌گیرد؛ اگر نه، هزینهٔ فوری برمی‌گردد. این کد را نگه دار.",
+      "status": "draft",
+      "note": "Money project 5 (2026-12-22): urgent promise on the success and tracking screens. Draft until the owner approves."
+    },
+    "track.urgent.waiting": {
+      "from": null,
+      "to": "فوری — تا ساعت {time} پاسخ می‌گیری.",
+      "status": "draft",
+      "note": "Money project 5 (2026-12-22): urgent promise on the success and tracking screens. Draft until the owner approves."
+    },
+    "track.urgent.missed": {
+      "from": null,
+      "to": "کارشناس در زمان قول‌داده‌شده جواب نداد؛ هزینهٔ فوری برمی‌گردد.",
+      "status": "draft",
+      "note": "Money project 5 (2026-12-22): urgent promise on the success and tracking screens. Draft until the owner approves."
     }
   }
 }

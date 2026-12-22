@@ -113,7 +113,12 @@ export class PublicRequestsController {
     const r = /^PC-[A-Z0-9]{6}$/.test(code) && /^\d{4}$/.test(last4)
       ? await prisma.serviceRequest.findUnique({ where: { code } }) : null;
     if (!r || !r.customerPhone || !r.customerPhone.endsWith(last4)) throw new NotFoundException("NOT_FOUND");
+    const running = !!r.urgentUntil && r.urgentUntil > new Date();
+    const fee = r.urgent && !running && r.status !== "cancelled"
+      ? await prisma.quote.findFirst({ where: { requestId: r.id, kind: "urgent_fee" }, orderBy: { createdAt: "desc" }, select: { status: true } }) : null;
     return {
+      urgentUntil: running ? r.urgentUntil : null,
+      urgentMissed: fee?.status === "cancelled" || fee?.status === "accepted", // accepted: the sweep gives it back within a minute
       code: r.code, type: r.type, status: r.status, createdAt: r.createdAt, updatedAt: r.updatedAt,
       publicNote: r.publicNote, appointment: r.status === "appointment_scheduled" ? { kind: r.appointmentKind, at: r.appointmentAt } : null,
     };
