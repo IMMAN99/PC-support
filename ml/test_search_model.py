@@ -3,7 +3,8 @@ import unittest
 import numpy as np
 import torch
 
-from search_model import build, contrastive_loss, folds
+from data_tools import folds
+from search_model import build, contrastive_loss
 
 
 class Fake:

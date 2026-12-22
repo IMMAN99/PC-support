@@ -1,6 +1,7 @@
 """Training data: read the drafts, check them, and keep test questions out. A row is {"text", "lang", "label"};
 label is a card id, or "none" for a question the site should not answer."""
 import json
+import random
 import re
 import subprocess
 from pathlib import Path
@@ -65,6 +66,20 @@ def dedupe(rows):
             raise ValueError(f"«{r['text']}» is under both {seen[k]['label']} and {r['label']}")
         seen.setdefault(k, r)
     return list(seen.values())
+
+
+def folds(rows, k=5, seed=7):
+    """Deals every card's questions over k parts, so each part holds some of every card."""
+    by_label = {}
+    for r in rows:
+        by_label.setdefault(r["label"], []).append(r)
+    rng, parts = random.Random(seed), [[] for _ in range(k)]
+    for label in sorted(by_label):
+        group = by_label[label][:]
+        rng.shuffle(group)
+        for i, r in enumerate(group):
+            parts[i % k].append(r)
+    return parts
 
 
 def load_kb():

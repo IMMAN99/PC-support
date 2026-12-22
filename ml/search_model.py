@@ -1,4 +1,4 @@
-"""The search model: train it, save it, and use it to pick a card. Runs on Colab (GPU) or on a CPU."""
+"""The fine-tuned search model (versions 1 to 3). small_model.py beats it; kept for comparison."""
 import argparse
 import json
 import random
@@ -10,23 +10,9 @@ from sentence_transformers import SentenceTransformer
 from sklearn.feature_extraction.text import TfidfVectorizer
 from sklearn.linear_model import LogisticRegression
 
-from data_tools import normalize, read_jsonl, write_jsonl
+from data_tools import folds, normalize, read_jsonl, write_jsonl
 
 DANGER = "safety."
-
-
-def folds(rows, k=5, seed=7):
-    """Deals every card's questions over k parts, so each part holds some of every card."""
-    by_label = {}
-    for r in rows:
-        by_label.setdefault(r["label"], []).append(r)
-    rng, parts = random.Random(seed), [[] for _ in range(k)]
-    for label in sorted(by_label):
-        group = by_label[label][:]
-        rng.shuffle(group)
-        for i, r in enumerate(group):
-            parts[i % k].append(r)
-    return parts
 
 
 def contrastive_loss(vectors, labels, temperature=0.05):
