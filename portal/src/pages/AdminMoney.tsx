@@ -14,14 +14,17 @@ const SOURCE: Record<string, string> = { purchase: "خرید", refund: "بازگ
 function useList<T>(url: string) {
   const [rows, setRows] = useState<T[] | null>(null);
   const [error, setError] = useState<unknown>(null);
-  const load = useCallback(() => { api<T[]>(url).then(setRows).catch(setError); }, [url]);
+  const [take, setTake] = useState(200); // the server's own first page
+  const load = useCallback(() => { api<T[]>(take > 200 ? `${url}${url.includes("?") ? "&" : "?"}take=${take}` : url).then(setRows).catch(setError); }, [url, take]);
   useEffect(load, [load]);
-  return { rows, error, load };
+  /** For the lists that take `?take=`: a full page may have more behind it. */
+  const more = rows && rows.length >= take ? <p><button type="button" className="btn-ghost" onClick={() => setTake(take + 200)}>بیشتر</button></p> : null;
+  return { rows, error, load, more };
 }
 
 export function AdminPayments() {
   const [status, setStatus] = useState("");
-  const { rows, error } = useList<{ id: string; credits: number; amountToman: number; status: string; createdAt: string; refId: string | null; customerName: string | null; customerPhone: string | null; plan?: string | null }>(`/api/admin/payments${status ? `?status=${status}` : ""}`);
+  const { rows, error, more } = useList<{ id: string; credits: number; amountToman: number; status: string; createdAt: string; refId: string | null; customerName: string | null; customerPhone: string | null; plan?: string | null }>(`/api/admin/payments${status ? `?status=${status}` : ""}`);
   return <main className="wide">
     <h1>پرداخت‌ها</h1>
     <label className="field"><span>وضعیت</span><select value={status} onChange={(e) => setStatus(e.target.value)}>
@@ -31,6 +34,7 @@ export function AdminPayments() {
       <p><strong>{p.plan ? `طرح ${PLAN_NAME[p.plan] ?? p.plan} · ` : ""}{n(p.credits)} اعتبار</strong> · {n(p.amountToman)} تومان · {PAY_STATUS[p.status] ?? p.status}</p>
       <p className="muted small"><span className="user-text">{p.customerName ? faDigits(p.customerName) : "—"}</span> · {p.customerPhone ? faDigits(p.customerPhone) : "—"} · {faDate(p.createdAt)}{p.refId && <> · کد پیگیری <span className="mono">{p.refId}</span></>}</p>
     </li>)}</ul> : <p className="muted">پرداختی نیست.</p>)}
+    {more}
   </main>;
 }
 
@@ -118,7 +122,7 @@ interface Co { id: string; credits: number; amountToman: number; sheba: string; 
 export function AdminCashouts() {
   const { can } = usePermissions();
   const { me } = useSession();
-  const { rows, error, load } = useList<Co>("/api/admin/cashouts");
+  const { rows, error, load, more } = useList<Co>("/api/admin/cashouts");
   const act = useAction();
   const [bankRef, setBankRef] = useState<Record<string, string>>({});
   const [reject, setReject] = useState<{ id: string; reason: string } | null>(null);
@@ -151,6 +155,7 @@ export function AdminCashouts() {
     {rows && <>
       {openOnes.length ? <ul className="plain">{openOnes.map(item)}</ul> : <p className="muted">برداشت بازی نیست.</p>}
       {closed.length > 0 && <details><summary>بسته‌شده‌ها</summary><ul className="plain">{closed.map(item)}</ul></details>}
+      {more}
     </>}
   </main>;
 }
@@ -204,7 +209,7 @@ interface DisputeRow { id: string; status: string; reason: string; note: string 
 export function AdminDisputes() {
   const { can } = usePermissions();
   const [status, setStatus] = useState("open");
-  const { rows, error, load } = useList<DisputeRow>(`/api/admin/disputes${status ? `?status=${status}` : ""}`);
+  const { rows, error, load, more } = useList<DisputeRow>(`/api/admin/disputes${status ? `?status=${status}` : ""}`);
   const act = useAction();
   const [decide, setDecide] = useState<{ id: string; to: "approve" | "reject"; note: string } | null>(null);
   const send = () => void act.run(async () => { if (!decide) return; await api(`/api/admin/disputes/${decide.id}/${decide.to}`, { method: "POST", json: { note: decide.note.trim() } }); setDecide(null); load(); });
@@ -228,6 +233,7 @@ export function AdminDisputes() {
         <button type="button" className="btn btn-primary" disabled={act.busy || decide.note.trim().length < 3} onClick={send}>ثبت تصمیم</button>
       </div>}
     </li>)}</ul> : <p className="muted">اعتراضی نیست.</p>)}
+    {more}
   </main>;
 }
 
@@ -289,7 +295,7 @@ interface Payout { id: string; technicianId: string; technicianName: string | nu
 export function AdminPayouts() {
   const { can } = usePermissions();
   const { me } = useSession();
-  const { rows, error, load } = useList<Payout>("/api/admin/payouts");
+  const { rows, error, load, more } = useList<Payout>("/api/admin/payouts");
   const act = useAction();
   const [bankRef, setBankRef] = useState<Record<string, string>>({});
   const [reject, setReject] = useState<{ id: string; reason: string } | null>(null);
@@ -322,6 +328,7 @@ export function AdminPayouts() {
     {rows && <>
       {openOnes.length ? <ul className="plain">{openOnes.map(item)}</ul> : <p className="muted">برداشت بازی نیست.</p>}
       {closed.length > 0 && <details><summary>بسته‌شده‌ها</summary><ul className="plain">{closed.map(item)}</ul></details>}
+      {more}
     </>}
   </main>;
 }
