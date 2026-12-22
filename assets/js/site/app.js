@@ -1713,6 +1713,7 @@
        a technician is free to answer and the option is on; once ticked it stays, so the choice is never dropped silently and a retry
        sends the same body (same clientKey). A subscriber's free use is decided by the server. */
     let URGENT_OFFER = null;
+    let VISIT_FEE = 0;   // credits, from the same answer; the last known fee stays through a failed poll
     function renderUrgentOffer() {
       const row = document.getElementById('remoteUrgentRow'), o = URGENT_OFFER;
       if (!row) return;
@@ -1732,6 +1733,7 @@
     /* یک تابع، همهٔ نقاط نمایش وضعیت را پر می‌کند (سه حالت: online / offline / unknown) */
     function renderPresence() {
       renderUrgentOffer();
+      renderVisitFee();
       const state = getPresenceState();
       const n = state === 'unknown' ? null : PRESENCE_ONLINE;
       const online = state === 'online';
@@ -1867,7 +1869,7 @@
       if (!urgentAsked()) URGENT_OFFER = null;   // a ticked offer keeps its text through a failed poll
       try {
         const r = await apiCall('/api/presence');
-        if (r.status === 200 && r.data) { n = r.data.online; URGENT_OFFER = r.data; }
+        if (r.status === 200 && r.data) { n = r.data.online; URGENT_OFFER = r.data; VISIT_FEE = r.data.visitFeeCredits || 0; }
       } catch (_) {}
       return setPresenceOnline(n);
     }
@@ -1904,7 +1906,7 @@
        instead of the login entries; in the phone menu «همکاری با ما» stays. The menu is a light disclosure (not a dialog):
        Esc, an outside click or choosing an item closes it; with a mouse it also opens on hover and closes shortly after the pointer leaves. */
     const PORTAL_LINKS = { loginCustomer: '/customer/signin', drawerLoginCustomer: '/customer/signin', loginTech: '/signin',
-      drawerLoginTech: '/signin', loginJoin: '/signup', drawerJoin: '/signup', footJoin: '/signup', menuPanel: '/customer', drawerPanel: '/customer', buyCredits: '/customer/credits', urgentBuy: '/customer/credits' };
+      drawerLoginTech: '/signin', loginJoin: '/signup', drawerJoin: '/signup', footJoin: '/signup', menuPanel: '/customer', drawerPanel: '/customer', buyCredits: '/customer/credits', urgentBuy: '/customer/credits', bookVisitBuy: '/customer/credits', bookSummaryBuy: '/customer/credits' };
     let loginHoverOpen = false, loginHoverTimer = 0;   // opened by hover (so a click keeps it open) / pending hover close
     function renderPortalLinks() {
       const on = PORTAL_BASE !== null, user = on && !!customerSession;
@@ -1918,7 +1920,7 @@
       const dn = document.getElementById('drawerName');
       if (dn) dn.textContent = name;
       const show = { loginWrap: on, loginBtn: on, loginCustomer: !user, loginTech: !user, loginJoin: !user, menuPanel: user, menuSignOut: user,
-        drawerName: !!name, drawerLoginCustomer: !user, drawerLoginTech: !user, drawerPanel: user, drawerSignOut: user, drawerJoin: on, footJoin: on, buyCredits: on, urgentBuy: on };
+        drawerName: !!name, drawerLoginCustomer: !user, drawerLoginTech: !user, drawerPanel: user, drawerSignOut: user, drawerJoin: on, footJoin: on, buyCredits: on, urgentBuy: on, bookVisitBuy: on, bookSummaryBuy: on };
       for (const id in show) { const el = document.getElementById(id); if (el) el.hidden = !(on && show[id]); }
       // W2 5.6: portal links carry the shown language (?lang=fa|en); the portal validates it on its own (P2)
       const I = window.PoshtibanI18n, lang = I && typeof I.shown === 'function' && I.shown() === 'en' ? 'en' : 'fa';
@@ -3139,7 +3141,7 @@ other: { name: "کار دیگر", type: "توضیح تو" }
 
         if (timeSummary) timeSummary.textContent = T('booking.summary.time', { date: bookingDateLabel(selectedBookingDateObj) });
         if (countSummary) countSummary.textContent = bookCountText();
-        if (priceSummary) priceSummary.textContent = T('booking.summary.price');
+        if (priceSummary) priceSummary.textContent = bookPriceText();
       }
 
       // W1-14: keyboard and screen-reader focus follows the step change (opening the window leaves it to the dialog helper)
@@ -3154,9 +3156,21 @@ other: { name: "کار دیگر", type: "توضیح تو" }
       const n = selectedBookingServiceIds.size;
       return T(n === 1 && curLang() === 'en' ? K('booking.count.one') : K('booking.count'), { n: fmtNum(n) });   // English only: Persian has no plural
     }
+    function bookPriceText() {
+      return VISIT_FEE > 0 && getBookVisitChoice() === 'visit' ? T('booking.summary.price.visit', { credits: fmtNum(VISIT_FEE) }) : T('booking.summary.price');
+    }
+    // the home-visit fee: its rules and the buy link under the choice, and the summary's cost line
+    function renderVisitFee() {
+      const on = VISIT_FEE > 0 && getBookVisitChoice() === 'visit';
+      document.getElementById('bookVisitFee').classList.toggle('hidden', !on);
+      document.getElementById('bookSummaryBuy').classList.toggle('hidden', !on);
+      document.getElementById('bookVisitFeeText').textContent = on ? T('booking.visit.fee', { credits: fmtNum(VISIT_FEE), toman: fmtToman(VISIT_FEE * PRICING.creditToman) }) : '';
+      document.getElementById('bookSummaryPriceText').textContent = bookPriceText();
+    }
     function updateBookVisitChoice() {
       const wrap = document.getElementById('bookAddressWrap');
       const visit = getBookVisitChoice() === 'visit';
+      renderVisitFee();
       if (wrap) wrap.classList.toggle('hidden', !visit);
       // Q-S6-3: the checklist speaks to a technician visit instead of bringing the device
       const title = document.getElementById('intakeChecklistTitle');
@@ -4047,7 +4061,7 @@ other: { name: "کار دیگر", type: "توضیح تو" }
       const when = bookingDateLabel(selectedBookingDateObj);
       set('bookSummaryTime', when ? T('booking.summary.time', { date: when }) : '');
       set('bookSummaryServiceCount', n);
-      set('bookSummaryPriceText', T('booking.summary.price'));
+      set('bookSummaryPriceText', bookPriceText());
       set('bookSuccessServicesCount', n);
       set('bookSuccessTime', when ? T('booking.success.time', { date: when }) : '');
       set('bookSuccessLine', getBookVisitChoice() === 'visit' ? T('booking.success.visit') : T('booking.success.office'));

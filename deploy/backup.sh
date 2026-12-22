@@ -5,6 +5,7 @@
 # machine; the folder is mirrored into <destination>/poshtiban-backups/, so old copies disappear there too. A backup on the same disk is not enough.
 # Only age-encrypted copies (*.age, made in $DEST/offsite/) leave the server: set POSHTIBAN_BACKUP_AGE_RECIPIENT to a public age key
 # (age1...); the private key stays off the server. Without the recipient (or without `age`) nothing is sent and the script exits non-zero.
+# Optional POSHTIBAN_BACKUP_PING: an address called only after a run where everything worked; the monitor behind it alerts when the call stops.
 set -euo pipefail
 DB="${POSHTIBAN_DB:-poshtiban}"
 DEST="${POSHTIBAN_BACKUP_DIR:-/var/backups/poshtiban}"
@@ -59,4 +60,6 @@ offsite="not set"; [ -z "${POSHTIBAN_OFFSITE:-}" ] || offsite="mirrored (encrypt
 [ "$mirror_status" -eq 0 ] || offsite="FAILED or skipped (see above)"
 echo "$stamp backup ok: $(du -sh "$DEST/db-$stamp.dump" | cut -f1) database, $(du -sh "$DEST/docs-$stamp.tar.gz" | cut -f1) documents; off-site: $offsite"
 [ "$prune_status" -eq 0 ] || exit 1
-exit "$mirror_status"
+[ "$mirror_status" -eq 0 ] || exit "$mirror_status"
+[ -z "${POSHTIBAN_BACKUP_PING:-}" ] || curl -fsS -m 20 --retry 3 -o /dev/null "$POSHTIBAN_BACKUP_PING" \
+  || echo "the backup is fine, but the backup monitor could not be reached" >&2

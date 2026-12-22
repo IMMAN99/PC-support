@@ -8,6 +8,7 @@ import { tableOwnerProblem } from "./db-owner.js";
 import { trigramLocaleProblem } from "./search/locale.js";
 import { sweepJobs } from "./jobs/sweep.js";
 import { sweepUrgent } from "./jobs/urgent.js";
+import { sweepPending } from "./payments/settle.js";
 import { runDaily } from "./retention/daily.js";
 
 async function bootstrap() {
@@ -52,5 +53,9 @@ async function bootstrap() {
   const urgent = () => sweepUrgent(new Date()).catch((e) => console.error("Urgent sweep failed:", e));
   void urgent();
   setInterval(urgent, 60_000).unref();
+  // Buying credit: a customer who paid and closed the tab gets the credit without waiting for the daily run.
+  const payments = () => sweepPending(new Date(), false).catch((e) => console.error("Payment sweep failed:", e));
+  void payments();
+  setInterval(payments, 300_000).unref();
 }
 bootstrap();

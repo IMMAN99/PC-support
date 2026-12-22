@@ -34,9 +34,12 @@ export function fakeGateway(base: string): FakeGateway {
   };
 }
 
-// unverified: Zarinpal's docs page could not be opened (2026-12-16); confirm these endpoints, fields and codes before going live.
+// Endpoints, fields and codes 100/101 match Zarinpal's docs as quoted by a web search (2026-12-22; the page itself could not be opened).
+// Make one small real payment before opening to customers (guides/launch.md section 7).
 const ZP = "https://payment.zarinpal.com/pg";
 const TIMEOUT_MS = 10_000;
+/** Zarinpal's default currency. Its verify call documents the amount in Rial only, so both calls send Rial. */
+const rial = (toman: number) => toman * 10;
 
 export function zarinpalGateway(merchantId: string, f: typeof fetch = fetch): PaymentGateway {
   async function call(path: string, body: Record<string, unknown>): Promise<{ data?: Record<string, unknown> | unknown[]; errors?: unknown }> {
@@ -55,13 +58,13 @@ export function zarinpalGateway(merchantId: string, f: typeof fetch = fetch): Pa
   };
   return {
     async request({ amountToman, description, callbackUrl, mobile }) {
-      const r = await call("/v4/payment/request.json", { amount: amountToman, currency: "IRT", callback_url: callbackUrl, description, ...(mobile ? { metadata: { mobile } } : {}) });
+      const r = await call("/v4/payment/request.json", { amount: rial(amountToman), callback_url: callbackUrl, description, ...(mobile ? { metadata: { mobile } } : {}) });
       const d = r.data as { code?: number; authority?: string } | undefined;
       if (d?.code !== 100 || !d.authority) throw new ServiceUnavailableException(`GATEWAY_REFUSED:${codeOf(r)}`);
       return { authority: d.authority, redirectUrl: `${ZP}/StartPay/${d.authority}` };
     },
     async verify({ authority, amountToman }) {
-      const r = await call("/v4/payment/verify.json", { amount: amountToman, currency: "IRT", authority });
+      const r = await call("/v4/payment/verify.json", { amount: rial(amountToman), authority });
       const d = r.data as { code?: number; ref_id?: number | string; card_pan?: string } | undefined;
       if (d?.code === 100) return { ok: true, refId: String(d.ref_id), ...(d.card_pan ? { cardPanMasked: d.card_pan } : {}) };
       if (d?.code === 101) return { ok: true, refId: String(d.ref_id), already: true };

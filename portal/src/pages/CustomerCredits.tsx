@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { FreshError } from "../components/FreshError";
 import { useSearchParams } from "react-router";
-import { api, faDate, faDigits, latinDigits } from "../api";
+import { api, faDate, faDigits, latinDigits, siteUrl } from "../api";
 import { ErrorNote, Icon, useAction } from "../components/ui";
 import { PlanCard } from "../components/PlanCard";
 
@@ -46,6 +46,7 @@ export function CustomerCredits() {
   const customN = Number(custom);
   const customOk = Number.isInteger(customN) && customN >= 30 && customN <= 3000;
   const open = c?.cashouts.find((x) => OPEN.includes(x.status));
+  const site = siteUrl();
 
   return (
     <main className="read">
@@ -73,11 +74,12 @@ export function CustomerCredits() {
             <button type="button" className="btn btn-primary" disabled={buy.busy} onClick={() => pay(p)}>پرداخت با زرین‌پال</button>
           </li>)}</ul>
           <label className="field"><span>مقدار دلخواه (۳۰ تا ۳٬۰۰۰ اعتبار)</span>
-            <input inputMode="numeric" value={custom} onChange={(e) => setCustom(e.target.value.replace(/[^\d]/g, ""))} /></label>
+            <input inputMode="numeric" value={custom} onChange={(e) => setCustom(latinDigits(e.target.value).replace(/[^\d]/g, ""))} /></label>
           {customOk && <p>{n(price(customN))} تومان</p>}
           <button type="button" className="btn btn-primary" disabled={buy.busy || !customOk} onClick={() => pay(customN)}>پرداخت با زرین‌پال</button>
           <ErrorNote error={buy.error} />
           <p className="muted small">برای کار از راه دور هیچ‌وقت مستقیم به کارشناس پول نده؛ همهٔ پرداخت‌ها از طریق سایت است.</p>
+          <p className="muted small">اگر کاری انجام نشود یا اعتراضت پذیرفته شود، اعتبارش برمی‌گردد. اعتبار خریداری‌شده و اعتبار طرح را نمی‌توانی از پنل برداشت کنی؛ فقط اعتبار پولی‌ای که بعد از پذیرش اعتراض یا با تصمیم پشتیبانی برگشته قابل برداشت است. برای انصراف از خرید با <a href="tel:+982188972211" dir="ltr" className="nw">۰۲۱-۸۸۹۷۲۲۱۱</a> تماس بگیر. {site ? <a href={`${site}#terms`} target="_blank" rel="noreferrer">شرایط استفاده</a> : "شرایط استفاده"}</p>
         </section>
 
         {(c.cashable > 0 || open) && <section className="card">
@@ -85,7 +87,7 @@ export function CustomerCredits() {
           {open ? <p>درخواست برداشت {n(open.credits)} اعتبار ({n(open.amountToman)} تومان، شبای …{faDigits(open.shebaLast4)}): {CASHOUT_STATUS[open.status]}
             {open.status === "requested" && <> <button type="button" className="btn-ghost" disabled={cash.busy} onClick={() => cancel(open.id)}>لغو درخواست</button></>}</p>
           : <>
-            <p className="muted small">اعتباری که به تو برگشت داده شده را می‌توانی به حساب بانکی به نام خودت برداشت کنی.</p>
+            <p className="muted small">اعتبار پولی‌ای را که بعد از پذیرش اعتراض یا با تصمیم پشتیبانی برگشته، می‌توانی به حساب بانکی به نام خودت برداشت کنی.</p>
             <label className="field"><span>تعداد اعتبار</span><input inputMode="numeric" value={co.credits} onChange={(e) => setCo({ ...co, credits: e.target.value })} /></label>
             <label className="field"><span>شماره شبا</span><input dir="ltr" placeholder="IR…" value={co.sheba} onChange={(e) => setCo({ ...co, sheba: e.target.value })} /></label>
             <label className="field"><span>نام صاحب حساب</span><input value={co.holderName} onChange={(e) => setCo({ ...co, holderName: e.target.value })} /></label>

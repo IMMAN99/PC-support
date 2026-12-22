@@ -7935,8 +7935,49 @@ def urg_flows(ctx, lang):
         if c: c.close()
 
 
+def visit_fee(ctx, lang):
+    """The home-visit fee in the booking window: shown with its rules and a buy link when «کارشناس پیش من بیاید» is chosen, taken from the
+    server's setting, repeated in the summary's cost line; nothing for the office choice or a free visit."""
+    tid = f"URG-visit-fee-{lang}"
+    c = None
+    try:
+        c, page, health = ctx.page(375, 800, lang=lang, test_id=tid)
+        page.__tid = tid
+        page.set_default_timeout(4000)
+        pres = {"online": 3, "freeNow": 0, "urgentFeeCredits": 30, "urgentMinutes": 15, "visitFeeCredits": 50}
+        c.route(f"{ctx.site.origin}/api/presence", lambda r: r.fulfill(status=200, json=pres))
+        page.goto(ctx.site.url("?lang=en" if lang == "en" else ""), wait_until="load"); settle(page); page.evaluate(FP_JS)
+        W = {"fa": ["هزینهٔ آمدن کارشناس ۵۰ اعتبار (۳۵۰٬۰۰۰ تومان) است.", "۵۰ اعتبار برای آمدن کارشناس؛ هزینهٔ کار بعد از بررسی دستگاه با تو هماهنگ می‌شود", "بعد از بررسی دستگاه با تو هماهنگ می‌شود", "۴۰ اعتبار (۲۸۰٬۰۰۰ تومان)"],
+             "en": ["A home visit costs 50 credits (350,000 Toman).", "50 credits for the visit; the price of the work is agreed with you after the device is checked", "Agreed with you after the device is checked", "40 credits (280,000 Toman)"]}[lang]
+        page.evaluate("async () => { await refreshPresence(); openBookingModal(); }"); poll(page, "() => __w2fp.shown('bookingModal')", 1500)
+        SHOWN, TEXT = "() => __w2fp.shown('bookVisitFee')", "() => document.getElementById('bookVisitFeeText').textContent.trim()"
+        PRICE = "() => { goToBookingStep(3); const p = document.getElementById('bookSummaryPriceText').textContent.trim(), b = __w2fp.shown('bookSummaryBuy'); goToBookingStep(1); return [p, b]; }"
+        FITS = "() => document.documentElement.scrollWidth <= innerWidth"
+        office = [page.evaluate(SHOWN), page.evaluate(PRICE)]
+        page.locator('input[name="bookVisitChoice"][value="visit"]').check()
+        shown, text, fits1 = poll(page, SHOWN, 1500), page.evaluate(TEXT), page.evaluate(FITS)
+        href = page.evaluate("() => document.querySelector('#bookVisitFee a').getAttribute('href')")
+        if ctx.shots: page.locator("#bookVisitFee").scroll_into_view_if_needed(); page.screenshot(path=f"{ctx.shots}/visit-fee-{lang}.png")
+        price = page.evaluate(PRICE)
+        page.evaluate("() => goToBookingStep(3)"); fits3 = page.evaluate(FITS)
+        if ctx.shots: page.locator("#bookSummaryPriceText").scroll_into_view_if_needed(); page.screenshot(path=f"{ctx.shots}/visit-fee-summary-{lang}.png")
+        page.evaluate("() => goToBookingStep(1)")
+        pres.update(visitFeeCredits=40); page.evaluate("() => refreshPresence()"); changed = page.evaluate(TEXT)
+        pres.update(visitFeeCredits=0); page.evaluate("() => refreshPresence()"); free = [page.evaluate(SHOWN), page.evaluate(PRICE)]
+        checks = {"office_says_nothing": _ck(office == [False, [W[2], False]], str(office)), "visit_shows_fee_and_rules": _ck(shown and text.startswith(W[0]) and len(text) > 200, text),
+                  "buy_link": _ck("/customer/credits" in (href or ""), str(href)), "summary_line": _ck(price == [W[1], True], str(price)),
+                  "follows_the_setting": _ck(W[3] in changed, changed[:120]), "free_visit_says_nothing": _ck(free == [False, [W[2], False]], str(free)),
+                  "no_sideways_scroll": _ck(fits1 and fits3, f"{fits1} {fits3}")}
+        checks["health"] = health_check(health.finish())[0]
+        return result(tid, checks)
+    except Exception as e:
+        return {"id": tid, "status": "fail", "failed_checks": ["run"], "error": f"{type(e).__name__}: {e}"[:400]}
+    finally:
+        if c: c.close()
+
+
 def run_urgent(ctx):
-    return [urg_flows(ctx, "fa"), urg_flows(ctx, "en")]
+    return [urg_flows(ctx, "fa"), urg_flows(ctx, "en"), visit_fee(ctx, "fa"), visit_fee(ctx, "en")]
 
 
 # ----------------------------------------------------------------------------------------------- registry and CLI

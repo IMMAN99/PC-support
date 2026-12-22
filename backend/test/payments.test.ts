@@ -117,6 +117,16 @@ describe("buying credits", () => {
     assert.equal(await lots(res.body.paymentId), 1);
   });
 
+  it("the 5-minute sweep credits a paid pending payment and leaves failed ones to the daily one", async () => {
+    const paid = await buy(60), failed = await buy(60);
+    await callback(authorityOf(failed.body.redirectUrl), "NOK");
+    for (const r of [paid, failed]) g.pay(authorityOf(r.body.redirectUrl));
+    await prisma.payment.updateMany({ where: { id: { in: [paid.body.paymentId, failed.body.paymentId] } }, data: { createdAt: new Date(Date.now() - 31 * 60_000) } });
+    await sweepPending(new Date(), false);
+    const status = async (r: { body: { paymentId: string } }) => (await prisma.payment.findUniqueOrThrow({ where: { id: r.body.paymentId } })).status;
+    assert.deepEqual([await status(paid), await status(failed)], ["paid", "failed"]);
+  });
+
   it("4th pending payment is refused", async () => {
     for (let i = 0; i < 3; i++) assert.equal((await buy(60)).status, 201);
     const res = await buy(60);

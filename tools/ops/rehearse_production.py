@@ -4,8 +4,10 @@
 Runs the real API with NODE_ENV=production and launch settings, behind an HTTPS stand-in for the Caddy proxy that adds
 the exact security headers from deploy/Caddyfile, serves the production website build and the portal build on two host
 names (poshtiban.localhost and portal.poshtiban.localhost, which resolve to this machine), and walks a customer:
-website request with an SMS code -> tracking -> the portal sub-domain, which asks for its own sign-in. The SMS provider is answered
-inside the rehearsal process (tools/ops/rehearsal_sms.mjs); nothing leaves the machine. Uses the TEST database.
+website request with an SMS code -> tracking -> the portal sub-domain, which asks for its own sign-in -> buying 60 credits.
+The SMS provider and Zarinpal are answered inside the rehearsal process (tools/ops/rehearsal_sms.mjs); nothing leaves the
+machine. Uses the TEST database; the API runs there with the rights of deploy/db-roles.sql, like online, so the database
+user in TEST_DATABASE_URL must be allowed to create roles.
 
 Also checks: the API refuses to start in production with a setting missing; no security-policy (CSP) violation or page
 error on either site; the security headers arrive; the session cookie is Secure and stays on the website.
@@ -71,14 +73,21 @@ async def main():
     run(["npm", "run", "build"], PORTAL)
     run(["npm", "run", "build"], BACKEND)
     run(["npx", "prisma", "migrate", "deploy"], BACKEND, {"DATABASE_URL": db})
+    # the API's own database user (guides/launch.md section 2): same login here, but every connection takes the role `poshtiban`
+    roles = "".join(f"DO $$ BEGIN CREATE ROLE {r}; EXCEPTION WHEN duplicate_object THEN NULL; END $$;\n" for r in ("poshtiban", "poshtiban_owner"))
+    (tmp / "roles.sql").write_text(roles + (ROOT / "deploy/db-roles.sql").read_text())
+    run(["npx", "prisma", "db", "execute", "--file", str(tmp / "roles.sql")], BACKEND, {"DATABASE_URL": db})
+    api_db = db.strip('"') + ("&" if "?" in db else "?") + "options=-c%20role%3Dposhtiban"
     # a self-signed certificate for both names (rehearsal only; online, Caddy gets real certificates)
     run(["openssl", "req", "-x509", "-newkey", "rsa:2048", "-nodes", "-days", "1", "-subj", f"/CN={SITE}",
          "-addext", f"subjectAltName=DNS:{SITE},DNS:{PORTAL_HOST}", "-keyout", str(tmp / "key.pem"), "-out", str(tmp / "cert.pem")], ROOT)
 
-    launch = {"NODE_ENV": "production", "DATABASE_URL": db, "BETTER_AUTH_SECRET": secrets.token_urlsafe(32),
+    launch = {"NODE_ENV": "production", "DATABASE_URL": api_db, "BETTER_AUTH_SECRET": secrets.token_urlsafe(32),
               "BETTER_AUTH_URL": SITE_URL, "TRUSTED_ORIGINS": f"{SITE_URL},{PORTAL_URL}", "PORTAL_URL": PORTAL_URL,
               "TRUST_PROXY": "loopback", "SMS_PROVIDER": "kavenegar", "SMS_API_KEY": "REHEARSAL",
-              "SMS_TEMPLATE": "rehearsal", "SMTP_URL": "smtp://127.0.0.1:2525", "SMTP_FROM": "Poshtiban PC <no-reply@poshtiban.localhost>",
+              "SMS_TEMPLATE": "rehearsal", "SMTP_URL": "smtps://127.0.0.1:2525", "SMTP_FROM": "Poshtiban PC <no-reply@poshtiban.localhost>",
+              "PAYMENT_GATEWAY": "zarinpal", "ZARINPAL_MERCHANT_ID": "REHEARSAL",
+              "CUSTOMER_CODES_PER_DAY_GLOBAL": "1000000", "CUSTOMER_CODES_NEW_PER_IP_PER_DAY": "1000000",   # the test suites' codes of the last 24 hours are in this database too
               "STORAGE_DIR": str(tmp / "private"), "PORT": "3000"}
     # 1) half-configured: the API must refuse to start, also when NODE_ENV is missing
     for node_env in ("production", ""):
@@ -150,13 +159,35 @@ async def main():
                 await pp.wait_for_url("**/customer/signin**", timeout=15000)
             except Exception:
                 bad.append(f"the portal did not ask for its own sign-in: {(await pp.text_content('body'))[:200]!r}")
+            # a customer signs in on the portal and buys 60 credits; Zarinpal's payment page sends them back as paid
+            async def pay(route):
+                authority = route.request.url.rsplit("/", 1)[1]
+                await route.fulfill(status=302, headers={"Location": f"{SITE_URL}/api/payments/callback?Authority={authority}&Status=OK"})
+            await ctx.route("https://payment.zarinpal.com/**", pay)
+            buyer, seen = "0913" + PHONE[4:], len(sms_log.read_text().splitlines())
+            await pp.get_by_label("شمارهٔ موبایل").fill(buyer)
+            await pp.get_by_role("button", name="فرستادن کد").click()
+            for _ in range(80):
+                lines = [json.loads(l) for l in sms_log.read_text().splitlines()[seen:] if l.strip()]
+                if lines: break
+                await pp.wait_for_timeout(250)
+            await pp.locator("main input").first.click()
+            await pp.keyboard.type(lines[-1]["code"] if lines else "000000")
+            await pp.get_by_role("button", name="ورود", exact=True).click()
+            await pp.wait_for_url("**/customer", timeout=15000)
+            await pp.goto(PORTAL_URL + "/customer/credits", wait_until="load")
+            await pp.get_by_role("button", name="پرداخت با زرین‌پال").first.click()
+            try:
+                await pp.get_by_text("پرداخت انجام شد و ۶۰ اعتبار به حسابت اضافه شد.").wait_for(timeout=15000)
+            except Exception:
+                bad.append(f"buying credit: {pp.url} {(await pp.text_content('body'))[:300]!r}")
             await b.close()
         csp = [e for e in errs if "Content Security Policy" in e or "Refused to" in e]
         # the first request answers 401 PHONE_CODE_REQUIRED by design (the page then asks for the SMS code)
         other = [e for e in errs if e not in csp and "favicon" not in e and "status of 401" not in e]
         if csp: bad.append(f"security-policy violations: {csp[:5]}")
         if other: bad.append(f"page errors: {other[:5]}")
-        notes.append(f"request {code} made and tracked; the portal asked for its own sign-in")
+        notes.append(f"request {code} made and tracked; the portal asked for its own sign-in; 60 credits bought")
     finally:
         for proc in (proxy, api):
             proc.terminate()
