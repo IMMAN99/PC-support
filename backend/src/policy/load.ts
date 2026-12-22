@@ -3,7 +3,9 @@ import { prisma } from "../prisma.js";
 import { writeAudit } from "../audit/audit.js";
 import { STAFF_ROLES, type Env, type Person, type StaffRole } from "./engine.js";
 
-const nonNegInt = (v: unknown): v is number => typeof v === "number" && Number.isInteger(v) && v >= 0;
+const nonNegInt = (v: unknown): v is number => typeof v === "number" && Number.isInteger(v) && v >= 0 && v <= 2_000_000_000; // fits the database's integer
+const hours = (v: unknown): v is number => nonNegInt(v) && v <= 8760;
+const days = (v: unknown): v is number => nonNegInt(v) && v <= 365;
 const bool = (v: unknown): v is boolean => typeof v === "boolean";
 const percent = (v: unknown): v is number => nonNegInt(v) && v <= 100;
 const minutesOfDay = (v: unknown): v is number => nonNegInt(v) && v >= 1 && v <= 1440;
@@ -24,14 +26,14 @@ export const SETTING_KEYS = {
   "credits.min_purchase": { default: 30, valid: nonNegInt },
   "credits.max_purchase": { default: 3000, valid: nonNegInt },
   "jobs.free_check_minutes": { default: 15, valid: nonNegInt },
-  "jobs.confirm_hours": { default: 48, valid: nonNegInt },
-  "jobs.dispute_hours": { default: 48, valid: nonNegInt },
+  "jobs.confirm_hours": { default: 48, valid: hours },
+  "jobs.dispute_hours": { default: 48, valid: hours },
   "jobs.visit_fee_credits": { default: 50, valid: nonNegInt },
-  "jobs.welcome_off_percent": { default: 50, valid: nonNegInt },
-  "jobs.company_share_percent": { default: 15, valid: nonNegInt },
+  "jobs.welcome_off_percent": { default: 50, valid: percent },
+  "jobs.company_share_percent": { default: 15, valid: percent },
   // money project 3: monthly plans (claude/Poshtiban_PC_Plans_Subscriptions_Design.md)
   "plans.priority_per_month": { default: 4, valid: nonNegInt },
-  "plans.reminder_days": { default: 3, valid: nonNegInt },
+  "plans.reminder_days": { default: 3, valid: days },
   "plans.device_changes_per_month": { default: 1, valid: nonNegInt },
   // money project 4: technician pay (claude/Poshtiban_PC_Technician_Pay_Design.md)
   "pay.share_percent": { default: 70, valid: percent },
@@ -41,7 +43,7 @@ export const SETTING_KEYS = {
   "pay.night_to_hour": { default: 7, valid: hour },
   "pay.min_withdrawal_toman": { default: 500_000, valid: nonNegInt },
   "pay.debt_limit_toman": { default: 2_000_000, valid: nonNegInt },
-  "pay.sheba_wait_days": { default: 7, valid: nonNegInt },
+  "pay.sheba_wait_days": { default: 7, valid: days },
   "limits.payout_toman": { default: 20_000_000, valid: nonNegInt },
   // money project 5: urgent option (claude/Poshtiban_PC_Urgent_Design.md); fee 0 turns it off
   "urgent.fee_credits": { default: 30, valid: nonNegInt },
