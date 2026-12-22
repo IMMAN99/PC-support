@@ -4,11 +4,11 @@
 Runs the real API with NODE_ENV=production and launch settings, behind an HTTPS stand-in for the Caddy proxy that adds
 the exact security headers from deploy/Caddyfile, serves the production website build and the portal build on two host
 names (poshtiban.localhost and portal.poshtiban.localhost, which resolve to this machine), and walks a customer:
-website request with an SMS code -> tracking -> the same sign-in on the portal sub-domain. The SMS provider is answered
+website request with an SMS code -> tracking -> the portal sub-domain, which asks for its own sign-in. The SMS provider is answered
 inside the rehearsal process (tools/ops/rehearsal_sms.mjs); nothing leaves the machine. Uses the TEST database.
 
 Also checks: the API refuses to start in production with a setting missing; no security-policy (CSP) violation or page
-error on either site; the security headers arrive; the session cookie is Secure and set for the parent domain.
+error on either site; the security headers arrive; the session cookie is Secure and stays on the website.
 
 Usage (repo root, PostgreSQL running, backend/.env with TEST_DATABASE_URL): python3 tools/ops/rehearse_production.py"""
 import asyncio, json, os, re, secrets, subprocess, sys, tempfile, time, urllib.error, urllib.request, ssl
@@ -77,7 +77,7 @@ async def main():
 
     launch = {"NODE_ENV": "production", "DATABASE_URL": db, "BETTER_AUTH_SECRET": secrets.token_urlsafe(32),
               "BETTER_AUTH_URL": SITE_URL, "TRUSTED_ORIGINS": f"{SITE_URL},{PORTAL_URL}", "PORTAL_URL": PORTAL_URL,
-              "TRUST_PROXY": "loopback", "COOKIE_DOMAIN": SITE, "SMS_PROVIDER": "kavenegar", "SMS_API_KEY": "REHEARSAL",
+              "TRUST_PROXY": "loopback", "SMS_PROVIDER": "kavenegar", "SMS_API_KEY": "REHEARSAL",
               "SMS_TEMPLATE": "rehearsal", "SMTP_URL": "smtp://127.0.0.1:2525", "SMTP_FROM": "Poshtiban PC <no-reply@poshtiban.localhost>",
               "STORAGE_DIR": str(tmp / "private"), "PORT": "3000"}
     # 1) half-configured: the API must refuse to start, also when NODE_ENV is missing
@@ -142,21 +142,21 @@ async def main():
             await pg.fill("#trackingLast4Input", PHONE[-4:])
             await pg.evaluate("searchTrackingTicket()")
             await pg.wait_for_selector("#trackingResultCard:not(.hidden)", state="attached", timeout=10000)
-            # the same sign-in on the portal sub-domain
+            # the website's sign-in does not reach the portal sub-domain
             pp = await ctx.new_page(); await watch(pp)
             presp = await pp.goto(PORTAL_URL + "/customer", wait_until="load")
             if "content-security-policy" not in presp.headers: bad.append("portal CSP header missing")
             try:
-                await pp.wait_for_selector(f"text={code}", timeout=15000)
+                await pp.wait_for_url("**/customer/signin**", timeout=15000)
             except Exception:
-                bad.append(f"portal did not show {code} with the website's sign-in: {(await pp.text_content('body'))[:200]!r}")
+                bad.append(f"the portal did not ask for its own sign-in: {(await pp.text_content('body'))[:200]!r}")
             await b.close()
         csp = [e for e in errs if "Content Security Policy" in e or "Refused to" in e]
         # the first request answers 401 PHONE_CODE_REQUIRED by design (the page then asks for the SMS code)
         other = [e for e in errs if e not in csp and "favicon" not in e and "status of 401" not in e]
         if csp: bad.append(f"security-policy violations: {csp[:5]}")
         if other: bad.append(f"page errors: {other[:5]}")
-        notes.append(f"request {code} made and tracked; portal showed it on the sub-domain")
+        notes.append(f"request {code} made and tracked; the portal asked for its own sign-in")
     finally:
         for proc in (proxy, api):
             proc.terminate()

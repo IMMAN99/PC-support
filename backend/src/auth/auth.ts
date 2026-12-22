@@ -121,7 +121,8 @@ export const auth = betterAuth({
   emailVerification: {
     sendOnSignUp: true,
     autoSignInAfterVerification: true,
-    sendVerificationEmail: async ({ user, url }) => {
+    sendVerificationEmail: async ({ user, url: onApi }) => {
+      const url = onApi.replace(config.baseUrl, config.portalUrl); // the link signs in: the cookie belongs to the portal's address, not the website's
       sendInBackground(sendEmail(user.email, "تأیید ایمیل پشتیبان پی‌سی", `برای تأیید ایمیلت، این پیوند را باز کن: ${url}`)); // not awaited, as above
     },
   },

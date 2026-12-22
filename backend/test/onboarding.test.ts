@@ -2,6 +2,7 @@ import "./env.js";
 import { after, before, beforeEach, describe, it } from "node:test";
 import assert from "node:assert/strict";
 import type { INestApplication } from "@nestjs/common";
+import { config } from "../src/config.js";
 import { MOVES } from "../src/applications/transitions.js";
 import { adminWithTotp, approvedTechnician, completeDraft, createRequest, customerAgent, fixture, lastOutbox, makeApp, ORIGIN, PASSWORD, prisma, request, resetAll, signUpTechnician,
   signIn, submittedTechnician, verifyContact, type Agent, withHumanCheck } from "./helpers.js";
@@ -65,6 +66,7 @@ describe("technician onboarding", () => {
     await send("link@example.test", "u_link");
     const agent = request.agent(app.getHttpServer());
     const link = new URL((await lastOutbox("link@example.test", "email")).body.match(/https?:\/\/\S+/)![0]);
+    assert.equal(link.origin, config.portalUrl); // the session cookie must land on the portal, not on the website
     await agent.get(link.pathname + link.search);
     assert.equal((await agent.get("/api/me")).body.email, "link@example.test");
     assert.equal((await signIn(app, "link@example.test")).status, 200);
