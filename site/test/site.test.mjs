@@ -59,3 +59,8 @@ test("the build carries the licences of the packages inside it", { skip: !exists
   for (const name of ["glisse", "react", "react-dom"]) assert.match(text, new RegExp(`^## ${name} - `, "m"));
   assert.match(text, /Permission is hereby granted, free of charge/);
 });
+
+test("light and dark share Glisse's shine values, so a theme change redraws no rim (G-02)", () => {
+  const dark = read("node_modules/glisse/dist/styles.css").match(/:root\[data-theme="?dark"?\][^{]*\{[^}]*\}|\[data-theme="?dark"?\][^{]*\{[^}]*\}/g).join(""), ours = read("../assets/glisse-tokens.css");
+  for (const name of ["--lg-rim-shine", "--lg-field-shine"]) assert.equal(ours.match(new RegExp(`${name}: ([\\d.]+)`))?.[1], dark.match(new RegExp(`${name}: ([\\d.]+)`))[1].replace(/^\./, "0."));
+});
