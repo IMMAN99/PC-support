@@ -10,7 +10,7 @@ export const PROBLEMS: Problem[] = ["bsod", "slow", "wifi", "fan"];
 const DICT: Record<Lang, Record<string, string>> = { fa, en: {} };
 /** Persian comes with the page (it is also the fallback); English is downloaded when someone chooses it. */
 export const loadCopy = async (lang: Lang) => { if (lang === "en") DICT.en = (await import("./copy.en.json")).default; };
-/** Words the live site does not have, because only a prototype needs them. New copy: not approved yet. `demo.from` (price line, Persian approved 2026-12-23) stays in the real site. */
+/** Words the live site does not have, because only a prototype needs them. New copy: not approved yet. `demo.from` (price line, approved 2026-12-23) stays in the real site. */
 const DEMO: Record<Lang, Record<string, string>> = {
   fa: { "demo.note": "این یک نمونهٔ طراحی است؛ چیزی فرستاده یا ثبت نمی‌شود.", "demo.foot": "نمونهٔ طراحی با Glisse", "demo.login": "ورود", "demo.from": "{min} دقیقهٔ اول ریموت رایگان؛ کارها از {credits} اعتبار ({toman} تومان)" },
   en: { "demo.note": "This is a design prototype; nothing is sent or saved.", "demo.foot": "Design prototype with Glisse", "demo.login": "Sign in", "demo.from": "First {min} minutes of remote help free; jobs from {credits} credits ({toman} Toman)" },
@@ -52,7 +52,7 @@ const PATHS = {
   logo: <><rect x="3" y="4" width="18" height="12" rx="2" /><path d="M8 20h8M12 16v4M7 10h2l1.5-2.5L13 12l1.5-2H17" /></>,
   search: <><circle cx="11" cy="11" r="6.5" /><path d="M16 16l4.5 4.5" /></>,
   menu: <path d="M4 7h16M4 12h16M4 17h16" />,
-  sun: <><circle cx="12" cy="12" r="4" /><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M18.7 5.3l-1.4 1.4M6.7 17.3l-1.4 1.4" /></>,
+  sun: <><circle cx="12" cy="12" r="4" /><path d="M12 2.4v2.2M12 19.4v2.2M2.4 12h2.2M19.4 12h2.2M5 5l1.6 1.6M17.4 17.4 19 19M19 5l-1.6 1.6M6.6 17.4 5 19" /></>,
   moon: <path d="M20.6 14.4A8.6 8.6 0 0 1 9.6 3.4a8.6 8.6 0 1 0 11 11z" />,
   shield: <><path d="M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6z" /><path d="M9 12l2.2 2.2L15.5 10" /></>,
   clock: <><circle cx="12" cy="12" r="8.5" /><path d="M12 7.5V12l3 2" /></>,
