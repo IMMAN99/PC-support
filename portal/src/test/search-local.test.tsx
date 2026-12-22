@@ -84,7 +84,8 @@ describe("technician queue filter", () => {
     expect(screen.queryByText("PC-QQQ111")).toBeNull();
     expect(screen.getByText("PC-QQQ222")).toBeInTheDocument();
     expect(screen.getByText("۱ از ۲")).toBeInTheDocument();
-    expect(screen.getByRole("tab", { name: "صف (2)" })).toBeInTheDocument();
+    expect(screen.getByRole("tab", { name: "صف (۲)" })).toBeInTheDocument();
+    expect(screen.getByRole("tab", { name: "ارجاع‌شده‌ها (۱)" })).toBeInTheDocument();
     type("anydesk");
     expect(screen.getByText("PC-QQQ111")).toBeInTheDocument();
     type("zzzzz");
