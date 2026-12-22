@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { config } from "../config.js";
 import { prisma } from "../prisma.js";
 import { balanceOf } from "../credits/ledger.js";
-import { jobMoneyOpen } from "../jobs/jobs.js";
+import { jobMoneyOpen, releaseLiveQuotes } from "../jobs/jobs.js";
 import { writeAudit } from "../audit/audit.js";
 import { removeStoredFile, STORED_NAME_RE } from "../applications/applicant.service.js";
 import { Prisma } from "../generated/prisma/client.js";
@@ -77,8 +77,9 @@ export async function eraseAbandonedApplications(now = new Date()): Promise<numb
 export async function cancelOpenRequestsOf(tx: Prisma.TransactionClient, customerId: string, by: "customer" | "retention", now: Date): Promise<number> {
   let n = 0;
   for (const r of await tx.serviceRequest.findMany({ where: { customerId, status: { in: OPEN } }, select: { id: true, status: true } })) {
-    const { count } = await tx.serviceRequest.updateMany({ where: { id: r.id, status: r.status }, data: { status: "cancelled", closedAt: now } });
+    const { count } = await tx.serviceRequest.updateMany({ where: { id: r.id, status: r.status }, data: { status: "cancelled", closedAt: now, urgentUntil: null } });
     if (count !== 1) continue;
+    await releaseLiveQuotes(tx, r.id, ["job", "visit_fee", "urgent_fee"]);
     await tx.requestEvent.create({ data: { requestId: r.id, fromStatus: r.status, toStatus: "cancelled", note: "customer_deleted" } });
     await tx.auditLog.create({ data: { action: "request.cancelled", target: r.id, details: { from: r.status, to: "cancelled", by } } });
     n++;

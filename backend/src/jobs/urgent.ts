@@ -1,7 +1,9 @@
-import { holdForQuote } from "../credits/ledger.js";
+import { ConflictException } from "@nestjs/common";
+import { holdForQuote, refundQuote } from "../credits/ledger.js";
 import { readSettings } from "../policy/load.js";
 import { prisma } from "../prisma.js";
 import { chargeQuote, releaseLiveQuotes, type Tx } from "./jobs.js";
+import { reverseEarning } from "../wallet/earnings.js";
 
 /** Urgent option (claude/Poshtiban_PC_Urgent_Design.md): the fee is an `urgent_fee` quote held up front; urgentUntil is set while the promise runs. */
 
@@ -40,6 +42,30 @@ export async function settleUrgentOnClaim(tx: Tx, requestId: string, technicianI
 async function missed(tx: Tx, requestId: string): Promise<void> {
   await releaseLiveQuotes(tx, requestId, ["urgent_fee"]);
   await tx.auditLog.create({ data: { action: "request.urgent_missed", target: requestId } });
+}
+
+/** Gives a charged urgent fee back as credit and takes the technician's share back, once. */
+export async function refundUrgent(tx: Tx, requestId: string, actorId: string): Promise<void> {
+  const q = await tx.quote.findFirst({ where: { requestId, kind: "urgent_fee", status: "charged", refundedAt: null } });
+  if (!q || !(await tx.quote.updateMany({ where: { id: q.id, refundedAt: null }, data: { refundedAt: new Date() } })).count) return;
+  await refundQuote(tx, q.id, actorId);
+  await reverseEarning(tx, q.id, actorId);
+  await tx.auditLog.create({ data: { action: "request.urgent_refunded", actorId, target: requestId, details: { quoteId: q.id, credits: q.credits } } });
+}
+
+/** The technician who answered in time gives the request back before starting: refund, then the promise starts again. Anyone later: the promise was kept, no change. */
+export async function restartUrgent(tx: Tx, requestId: string, leavingId: string, actorId: string): Promise<void> {
+  const r = await tx.serviceRequest.findUniqueOrThrow({ where: { id: requestId }, include: { quotes: { where: { kind: "urgent_fee" } } } });
+  if (!r.urgent || !r.customerId) return;
+  const free = r.quotes.length === 0; // a subscriber's
+  if (!free && !r.quotes.some((q) => q.status === "charged" && !q.refundedAt && q.technicianId === leavingId)) return;
+  await refundUrgent(tx, requestId, actorId);
+  try { await startUrgent(tx, requestId, r.customerId, r.customerPhone, free); }
+  catch (e) {
+    if (!(e instanceof ConflictException)) throw e;
+    // too little credit (the fee was raised meanwhile): on top of the queue, but no fee and no promise
+    await tx.quote.deleteMany({ where: { requestId, kind: "urgent_fee", status: "accepted" } });
+  }
 }
 
 /** Every minute: requests nobody took in time get their fee back; they stay on top of the queue. */

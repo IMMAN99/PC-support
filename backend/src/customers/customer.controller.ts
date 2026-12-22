@@ -175,9 +175,9 @@ export class CustomerController {
     const r = await myRequest(s.user.id, code);
     await prisma.$transaction(async (tx) => {
       // status check inside the update: a technician claiming at the same moment wins, the cancel then fails
-      const { count } = await tx.serviceRequest.updateMany({ where: { id: r.id, status: "new" }, data: { status: "cancelled", closedAt: new Date() } });
+      const { count } = await tx.serviceRequest.updateMany({ where: { id: r.id, status: "new" }, data: { status: "cancelled", closedAt: new Date(), urgentUntil: null } });
       if (!count) throw new ConflictException("NOT_CANCELLABLE");
-      await releaseLiveQuotes(tx, r.id, ["job", "visit_fee"]);
+      await releaseLiveQuotes(tx, r.id, ["job", "visit_fee", "urgent_fee"]);
       await tx.requestEvent.create({ data: { requestId: r.id, fromStatus: "new", toStatus: "cancelled", byCustomer: true, actorId: s.user.id } });
     });
     await writeAudit({ action: "customer.request_cancelled", actorId: s.user.id, target: r.id, ip: req.ip ?? null });

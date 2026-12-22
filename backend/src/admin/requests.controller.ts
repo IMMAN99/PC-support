@@ -101,8 +101,8 @@ export class AdminRequestsController {
   @Post("requests/:id/cancel")
   @Can("requests.cancel")
   @HttpCode(200)
-  async cancel(@Param("id", ParseUUIDPipe) id: string, @Body() body: { note?: string }, @Req() req: AdminReq) {
-    const r = await move(id, "cancelled", { kind: "admin", id: req.session.user.id }, { note: body.note });
+  async cancel(@Param("id", ParseUUIDPipe) id: string, @Body() body: { note?: string; byCustomer?: boolean }, @Req() req: AdminReq) {
+    const r = await move(id, "cancelled", { kind: "admin", id: req.session.user.id }, { note: body.note, byCustomer: body.byCustomer });
     return { id: r.id, status: r.status };
   }
 }

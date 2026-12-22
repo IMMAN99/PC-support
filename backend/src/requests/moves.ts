@@ -1,11 +1,11 @@
-import { ConflictException, ForbiddenException, NotFoundException } from "@nestjs/common";
+import { BadRequestException, ConflictException, ForbiddenException, NotFoundException } from "@nestjs/common";
 import type { RequestStatus } from "../generated/prisma/enums.js";
 import { Prisma } from "../generated/prisma/client.js";
 import { config } from "../config.js";
 import { prisma } from "../prisma.js";
 import { debtLimitInTx } from "../wallet/wallet.js";
 import { releaseLiveQuotes } from "../jobs/jobs.js";
-import { settleUrgentOnClaim } from "../jobs/urgent.js";
+import { refundUrgent, restartUrgent, settleUrgentOnClaim } from "../jobs/urgent.js";
 
 export type RequestActor = { kind: "technician" | "admin"; id: string; isSenior?: boolean; onSite?: boolean };
 
@@ -21,7 +21,9 @@ export const REQUEST_MOVES: ReadonlyArray<{ from: RequestStatus[]; to: RequestSt
   { from: ["new", "escalated"], to: "cancelled", by: ["admin"] },
 ];
 
-export interface MoveInput { note?: string; publicNote?: string; appointmentKind?: string; appointmentAt?: string }
+export interface MoveInput { note?: string; publicNote?: string; appointmentKind?: string; appointmentAt?: string;
+  /** Staff only, with a cancel: the customer asked for it, so an answered urgent request keeps its fee. */
+  byCustomer?: boolean }
 
 const isUniqueViolation = (e: unknown) => e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002";
 
@@ -84,7 +86,13 @@ export async function release(id: string, actor: RequestActor) {
     throw new ConflictException("NOT_RELEASABLE");
   }
   return apply(id, r.status, { assigneeId: actor.id }, { assigneeId: null, claimedAt: null, waitingSince: null },
-    actor.id, "new", "released to queue", "request.released", { before: (tx) => releaseLiveQuotes(tx, id, ["job"]) });
+    actor.id, "new", "released to queue", "request.released", { before: (tx) => backToQueue(tx, r, actor.id) });
+}
+
+/** Before a request returns to the queue: an unanswered price is withdrawn; an urgent promise restarts if its technician never started. */
+async function backToQueue(tx: Tx, r: { id: string; status: RequestStatus; assigneeId: string | null }, actorId: string) {
+  await releaseLiveQuotes(tx, r.id, ["job"]);
+  if (r.status === "assigned" && r.assigneeId) await restartUrgent(tx, r.id, r.assigneeId, actorId);
 }
 
 /** Who may be given a request: an approved, unbanned technician (on-site work for in-person) or an admin with two-step; seniors for escalated. */
@@ -162,8 +170,8 @@ export async function swapTechnician(id: string, technicianId: string, actorId: 
 export async function adminUnassign(id: string, adminId: string) {
   const r = await load(id);
   if (!["assigned", "in_progress", "waiting_customer"].includes(r.status)) throw new ConflictException("NOT_ASSIGNED");
-  return apply(id, r.status, {}, { assigneeId: null, claimedAt: null, waitingSince: null }, adminId, "new", "unassigned by admin", "request.unassigned",
-    { before: (tx) => releaseLiveQuotes(tx, id, ["job"]) });
+  return apply(id, r.status, { assigneeId: r.assigneeId }, { assigneeId: null, claimedAt: null, waitingSince: null }, adminId, "new", "unassigned by admin", "request.unassigned",
+    { before: (tx) => backToQueue(tx, r, adminId) });
 }
 
 const text = (v: unknown, max: number) => (typeof v === "string" && v.trim() ? v.trim().slice(0, max) : null);
@@ -176,6 +184,8 @@ export async function move(id: string, to: RequestStatus, actor: RequestActor, i
   if (actor.kind === "admin" && !REQUEST_MOVES.some((m) => m.to === to && m.by.includes("admin"))) throw new ForbiddenException("NOT_YOUR_REQUEST");
   const rule = REQUEST_MOVES.find((m) => m.to === to && m.from.includes(r.status) && m.by.includes(actor.kind));
   if (!rule) throw new ConflictException(`MOVE_NOT_ALLOWED:${r.status}->${to}`);
+
+  if (input.byCustomer !== undefined && (actor.kind !== "admin" || typeof input.byCustomer !== "boolean")) throw new BadRequestException("BY_CUSTOMER_STAFF_ONLY");
 
   const note = text(input.note, 1000);
   const data: Prisma.ServiceRequestUpdateManyMutationInput = {};
@@ -207,10 +217,15 @@ export async function move(id: string, to: RequestStatus, actor: RequestActor, i
       if (await tx.quote.count({ where: { requestId: id, kind: "visit_fee", status: "accepted" } })) throw new ConflictException("VISIT_FEE_OPEN");
       await tx.quote.updateMany({ where: { requestId: id, kind: "job", status: "sent" }, data: { status: "cancelled" } }); // an unanswered price is withdrawn
     }
-    if (to === "cancelled") await releaseLiveQuotes(tx, id, ["job", "visit_fee"]);
+    if (to === "cancelled") {
+      await tx.serviceRequest.updateMany({ where: { id, urgentUntil: { not: null } }, data: { urgentUntil: null } }); // takes the row before the fee, like the claim and the sweep
+      await releaseLiveQuotes(tx, id, ["job", "visit_fee", "urgent_fee"]);
+      if (!input.byCustomer) await refundUrgent(tx, id, actor.id);
+    }
     if (to === "escalated") await releaseLiveQuotes(tx, id, ["job"]);
   };
-  opts = { ...opts, before: async (tx) => { await first?.(tx); await own?.(tx); await money(tx); } };
+  opts = { ...opts, before: async (tx) => { await first?.(tx); await own?.(tx); await money(tx); },
+    ...(to === "cancelled" && input.byCustomer ? { details: { from: r.status, to, byCustomer: true } } : {}) };
   const where: Prisma.ServiceRequestWhereInput = actor.kind === "technician" ? { assigneeId: actor.id } : {};
   return apply(id, r.status, where, data, actor.id, to, note, `request.${to}`, opts);
 }
