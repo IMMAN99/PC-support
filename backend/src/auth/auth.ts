@@ -1,4 +1,4 @@
-import { randomUUID } from "node:crypto";
+import { createHmac, randomUUID } from "node:crypto";
 import { betterAuth } from "better-auth";
 import { prismaAdapter } from "better-auth/adapters/prisma";
 import { APIError, createAuthMiddleware } from "better-auth/api";
@@ -10,6 +10,7 @@ import { sendEmail, sendSmsCode } from "../messaging/messaging.js";
 import { promoteWhenContactVerified } from "../applications/transitions.js";
 import { beginSend, checkCodeLimit, endSend, recordCodeSent } from "../customers/code-limit.js";
 import { verifyHumanCheck } from "../human-check/human-check.js";
+import { hashPassword, verifyPassword } from "./password.js";
 import { isFresh } from "./fresh.js";
 import { type LockKind, LOGIN, failureCount, lockedNow, lockKey, recordFailure, recordSuccess, SECOND_STEP } from "./lockout.js";
 import { isValidUsername, normalizeUsername } from "./username.js";
@@ -63,6 +64,9 @@ const CHANGE_AUDIT: Record<string, string> = {
   "/update-user": "account.username_changed", "/email-otp/change-email": "account.email_changed", "/phone-number/verify": "account.mobile_changed",
 };
 
+/** Codes are kept as a keyed hash, so nobody who reads the database can use one. The number is part of the key: a hash fits one number only. */
+const codeKey = (to: string, code: string) => createHmac("sha256", config.authSecret).update(`code:${to}:${code}`).digest("hex");
+
 let sendMs = 50; // running average of real SMS send times; skipped sends wait about as long (S-07)
 const phonePlugin = phoneNumber({
   otpLength: 6,
@@ -72,6 +76,7 @@ const phonePlugin = phoneNumber({
   // A new number that verifies becomes a customer account (role set in databaseHooks.user.create.before).
   signUpOnVerification: { getTempEmail: customerEmail },
   sendOTP: async ({ phoneNumber: to, code }, ctx) => {
+    await prisma.verification.updateMany({ where: { identifier: to, value: `${code}:0` }, data: { value: `${codeKey(to, code)}:0` } }); // the plugin stored it readable
     const ip = ipOf(ctx?.headers);
     const owner = await prisma.user.findUnique({ where: { phoneNumber: to }, select: { role: true } });
     // Staff sign in with password (+ TOTP), never by code: no SMS goes to a staff number. A customer's number still gets its
@@ -105,6 +110,7 @@ export const auth = betterAuth({
     // Sign-up runs only through POST /api/technicians/sign-up (it records policy consent); the
     // public Better Auth route is refused in the hook below.
     minPasswordLength: 12,
+    password: { hash: hashPassword, verify: verifyPassword },
     // No session at sign-up, so the library gives a taken email the same answer as a new one (audit N-7); the emailed link signs in.
     autoSignIn: false,
     revokeSessionsOnPasswordReset: true,
@@ -146,6 +152,7 @@ export const auth = betterAuth({
     twoFactor({ issuer: "Poshtiban PC" }),
     phonePlugin,
     emailOTP({
+      storeOTP: { hash: async (otp) => codeKey("email", otp) },
       otpLength: 6, expiresIn: 300, allowedAttempts: 5, changeEmail: { enabled: true },
       sendVerificationOTP: async ({ email, otp, type }) => {
         // Only change-email is reachable; the plugin's other OTP routes are in BLOCKED_PATHS.
@@ -161,6 +168,15 @@ export const auth = betterAuth({
   hooks: {
     before: createAuthMiddleware(async (ctx) => {
       const overHttp = !!ctx.request;
+      // Reading the session ends one that is over (24 hours for staff, a banned account), so no route below still accepts it.
+      if (overHttp && ctx.path !== "/get-session" && ctx.headers?.has("cookie")) {
+        const session = await getSessionFromHeaders(ctx.headers);
+        if (session && PASSWORD_PATHS.includes(ctx.path) && ctx.body) {   // a wrong password here counts like one at sign-in
+          const key = lockKey("login", session.user.id);
+          if (await lockedNow(LOGIN, key, ipOf(ctx.headers))) throw new APIError("TOO_MANY_REQUESTS", { code: "ACCOUNT_LOCKED", message: "ACCOUNT_LOCKED" });
+          tried.set(ctx.body, { kind: LOGIN, key });
+        }
+      }
       if (BLOCKED_PATHS.some((p) => ctx.path.startsWith(p))) {
         throw new APIError("FORBIDDEN", { message: "Not available" });
       }
@@ -246,7 +262,9 @@ export const auth = betterAuth({
           // Verify without updatePhoneNumber signs in whoever owns the number; for staff that would skip
           // password + TOTP. A code that can never match lets the plugin answer as for any number (no code sent, wrong, too many tries).
           ctx.body.code = "never";
+          return;
         }
+        if (ctx.body) ctx.body.code = codeKey(String(ctx.body.phoneNumber ?? ""), String(ctx.body.code ?? ""));
       }
       if (!ctx.path.startsWith("/admin/")) return;
       // Better Auth's own /admin/* endpoints bypass Nest guards and the portal uses none of them: refuse over HTTP.
@@ -268,6 +286,10 @@ export const auth = betterAuth({
           await prisma.session.deleteMany({ where: { id: s.id } });
           return ctx.json(null);
         }
+      }
+      if (PASSWORD_PATHS.includes(ctx.path)) {
+        const attempt = ctx.body ? tried.get(ctx.body) : undefined;
+        if (attempt && (returned as APIError | undefined)?.body?.code === "INVALID_PASSWORD") await recordFailure(attempt.kind, attempt.key, ipOf(ctx.headers));
       }
       const was = ctx.body ? changing.get(ctx.body) : undefined;
       if (ctx.path === "/sign-in/email" || ctx.path === "/sign-in/username" || TWO_FACTOR_PATHS.includes(ctx.path)) {
@@ -343,6 +365,8 @@ export const auth = betterAuth({
 
 /** The account and kind of a sign-in or second-step try, read in hooks.before and used in hooks.after (keyed by the request body). */
 const tried = new WeakMap<object, { kind: LockKind; key: string }>();
+/** Signed-in routes that check the current password. */
+const PASSWORD_PATHS = ["/verify-password", "/change-password", "/two-factor/enable", "/two-factor/disable", "/two-factor/get-totp-uri", "/two-factor/generate-backup-codes"];
 const TWO_FACTOR_PATHS = ["/two-factor/verify-totp", "/two-factor/verify-backup-code"];
 
 async function awaitsEmailLink(path: string, body: Record<string, unknown>): Promise<boolean> {

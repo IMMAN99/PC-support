@@ -128,6 +128,16 @@ describe("customer sign-in by SMS code", () => {
     assert.equal((await prisma.user.findUniqueOrThrow({ where: { email: "cust-taker@example.test" } })).phoneNumber, null);
   });
 
+  it("the database never holds a readable code", async () => {
+    const phone = nextMobile();
+    await sendOtp(request(app.getHttpServer()), phone);
+    const code = (await lastOutbox(phone, "sms")).body;
+    const row = await prisma.verification.findFirstOrThrow({ where: { identifier: phone } });
+    assert.ok(!row.value.includes(code));
+    assert.equal((await verify(request(app.getHttpServer()), { phoneNumber: phone, code: "000000" })).status, 400);
+    assert.equal((await verify(request(app.getHttpServer()), { phoneNumber: phone, code })).status, 200);
+  });
+
   it("checking a code answers a staff number like any other: with no code sent, and after one was asked for", async () => {
     const t = await signUpTechnician(app, "otp-probe@example.test");
     const staffPhone = await verifyContact(t, "otp-probe@example.test"), free = nextMobile();

@@ -6,7 +6,8 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { INestApplication } from "@nestjs/common";
 import { config } from "../src/config.js";
-import { lockKey } from "../src/auth/lockout.js";
+import { hashPassword as oldHash } from "better-auth/crypto";
+import { lockedNow, lockKey, LOGIN } from "../src/auth/lockout.js";
 import { adminWithTotp, createAdmin, makeApp, ORIGIN, PASSWORD, prisma, request, resetUsers, signIn, totp, withHumanCheck } from "./helpers.js";
 
 const cli = join(dirname(fileURLToPath(import.meta.url)), "..", "src", "cli", "unlock-account.js");
@@ -108,5 +109,53 @@ describe("account lockout: per address, account-wide, reset, unlock (review)", (
     assert.equal((await post(fresh.agent, totp(secret, 1))).status, 429);
     await rows("auth.account_unlocked", key, 1, 0, "127.0.0.1");
     assert.equal((await post(fresh.agent, totp(secret, 1))).status, 200);
+  });
+
+  it("each further lock of one address in 24 hours lasts twice as long; a success ends the count", async () => {
+    const id = await createAdmin("grow@example.test", "Grow", PASSWORD);
+    const key = lockKey("login", id), M = config.accountLockMinutes;
+    await rows("auth.account_locked", key, 1, M * 3, "127.0.0.1"); // the first: over after M minutes
+    assert.equal((await login("grow@example.test", PASSWORD)).status, 200);
+    await rows("auth.account_locked", key, 1, M * 5, "127.0.0.1"); // before the success: doesn't count
+    const id2 = await createAdmin("grow2@example.test", "Grow", PASSWORD), key2 = lockKey("login", id2);
+    await rows("auth.account_locked", key2, 1, M * 6, "127.0.0.1");
+    await rows("auth.account_locked", key2, 1, M * 3, "127.0.0.1");
+    await rows("auth.account_locked", key2, 1, M + 2, "127.0.0.1"); // the third: 4 × M
+    assert.equal((await login("grow2@example.test", PASSWORD)).status, 429);
+    assert.equal(await lockedNow(LOGIN, key2, "203.0.113.50"), false); // other addresses are not affected
+    await rows("auth.account_unlocked", key2, 1, 0, "127.0.0.1");
+    assert.equal((await login("grow2@example.test", PASSWORD)).status, 200);
+  });
+
+  it("wrong passwords typed inside a session count towards the same lock", async () => {
+    await createAdmin("inside@example.test", "In", PASSWORD);
+    const { agent } = await signIn(app, "inside@example.test");
+    const post = (path: string, body: object) => agent.post(`/api/auth${path}`).set("Origin", ORIGIN).send(body);
+    for (let i = 0; i < 5; i++) assert.equal((await post("/verify-password", { password: "wrong-password-123" })).status, 400);
+    for (let i = 0; i < 5; i++) assert.equal((await post("/change-password", { currentPassword: "wrong-password-123", newPassword: "another-long-password-1" })).status, 400);
+    for (const [path, body] of [["/verify-password", { password: PASSWORD }], ["/change-password", { currentPassword: PASSWORD, newPassword: "another-long-password-1" }], ["/two-factor/enable", { password: PASSWORD }]] as const) {
+      const r = await post(path, body);
+      assert.deepEqual([r.status, r.body.message], [429, "ACCOUNT_LOCKED"], path);
+    }
+    assert.equal((await login("inside@example.test", PASSWORD)).status, 429);
+  });
+
+  it("a staff session older than 24 hours can't change the password either", async () => {
+    const id = await createAdmin("old@example.test", "Old", PASSWORD);
+    const { agent } = await signIn(app, "old@example.test");
+    await prisma.session.updateMany({ where: { userId: id }, data: { createdAt: new Date(Date.now() - 25 * 60 * MIN) } });
+    const r = await agent.post("/api/auth/change-password").set("Origin", ORIGIN).send({ currentPassword: PASSWORD, newPassword: "another-long-password-1" });
+    assert.equal(r.status, 401);
+    assert.equal((await login("old@example.test", PASSWORD)).status, 200);
+  });
+
+  it("new passwords get the stronger hash; ones from before still work", async () => {
+    const id = await createAdmin("hash@example.test", "Hash", PASSWORD);
+    const stored = async () => (await prisma.account.findFirstOrThrow({ where: { userId: id, providerId: "credential" } })).password!;
+    assert.match(await stored(), /^s2:[0-9a-f]{32}:[0-9a-f]{128}$/);
+    assert.equal((await login("hash@example.test", PASSWORD)).status, 200);
+    await prisma.account.updateMany({ where: { userId: id }, data: { password: await oldHash(PASSWORD) } });
+    assert.equal((await login("hash@example.test", PASSWORD)).status, 200);
+    assert.equal((await login("hash@example.test", "wrong-password-123")).status, 401);
   });
 });
