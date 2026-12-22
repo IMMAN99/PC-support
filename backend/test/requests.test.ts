@@ -249,6 +249,10 @@ describe("customer requests and queue", () => {
     assert.equal((await t2.get(`/api/requests/${r.id}`)).status, 403);
     assert.equal((await admin.get(`/api/requests/${r.id}`)).status, 200);
     assert.equal(await prisma.auditLog.count({ where: { action: "request.viewed", target: r.id } }), 2);
+    await prisma.serviceRequest.update({ where: { id: r.id }, data: { status: "resolved", address: "تهران، کوچهٔ آزمایشی" } });
+    const closed = (await t1.get(`/api/requests/${r.id}`)).body; // the job is over: no contact details any more
+    assert.deepEqual([closed.customerPhone, closed.address, closed.customerDevices], [null, null, undefined]);
+    assert.equal((await admin.get(`/api/requests/${r.id}`)).body.customerPhone, r.customerPhone);
   });
 
   it("admin: assign (respecting one-active and seniors), unassign, cancel with reason, unclaimed alert", async () => {
