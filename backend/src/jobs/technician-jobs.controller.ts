@@ -35,7 +35,7 @@ export class TechnicianJobsController {
       const m = r.customerId ? await activeMonth(prisma, r.customerId) : null;
       const byPlan = !!m?.devices.includes(deviceId); // a registered computer of this customer's plan: no once-per-phone/device limit
       const fc = await prisma.freeCheck.create({ data: { requestId: id, technicianId: s.user.id, phone, deviceId, byPlan } });
-      await writeAudit({ action: "job.free_check", actorId: s.user.id, target: id, details: { deviceId, byPlan } });
+      await writeAudit({ action: "job.free_check", actorId: s.user.id, target: id, details: { byPlan } });
       return { startedAt: fc.startedAt, minutes: (await readSettings())["jobs.free_check_minutes"], byPlan };
     } catch (e) {
       if (isUnique(e)) throw conflict("FREE_CHECK_USED");
