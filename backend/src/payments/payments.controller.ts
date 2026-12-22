@@ -57,11 +57,17 @@ export class CustomerPaymentsController {
     const userId = s.user.id;
     const [balance, history, payments, cashouts] = await Promise.all([
       balanceOf(userId),
-      prisma.ledgerEntry.findMany({ where: { userId }, orderBy: { createdAt: "desc" }, take: 100, select: { createdAt: true, change: true, reason: true, note: true, lot: { select: { source: true } } } }),
+      prisma.ledgerEntry.findMany({ where: { userId }, orderBy: { createdAt: "desc" }, take: 100, select: { createdAt: true, change: true, reason: true, note: true, quoteId: true, lot: { select: { source: true, adjustmentId: true } } } }),
       prisma.payment.findMany({ where: { userId }, orderBy: { createdAt: "desc" }, take: 50, select: { id: true, credits: true, amountToman: true, status: true, createdAt: true, plan: true } }),
       prisma.cashout.findMany({ where: { userId }, orderBy: { createdAt: "desc" }, take: 20, select: { id: true, credits: true, amountToman: true, status: true, createdAt: true, sheba: true } }),
     ]);
-    return { ...balance, history: history.map((h) => ({ at: h.createdAt, change: h.change, reason: h.reason, note: h.note, source: h.lot.source })), payments,
+    const quotes = await prisma.quote.findMany({ where: { id: { in: history.map((h) => h.quoteId).filter((x): x is string => !!x) } }, select: { id: true, request: { select: { code: true } } } });
+    const code = new Map(quotes.map((q) => [q.id, q.request.code]));
+    return { ...balance, history: history.map((h) => {
+      // credit that arrives as an adjustment without a staff correction behind it is an approved dispute; its quoteId can be an older job's (refundQuote), so it names no request
+      const refund = h.reason === "adjustment" && h.change > 0 && !h.lot.adjustmentId;
+      return { at: h.createdAt, change: h.change, reason: refund ? "refund" : h.reason, note: h.note, source: h.lot.source, requestCode: (!refund && h.quoteId && code.get(h.quoteId)) || null };
+    }), payments,
       cashouts: cashouts.map(({ sheba, ...c }) => ({ ...c, shebaLast4: shebaLast4(sheba) })) };
   }
 }

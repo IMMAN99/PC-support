@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import type { INestApplication } from "@nestjs/common";
 import { type Agent, makeApp, prisma, resetAll, resetRequests } from "./helpers.js";
 import { claimedRequest, type Customer, jobCast, post, priceId, type Tech, WINDOWS } from "./job-helpers.js";
-import { balanceOf, holdForQuote, refundQuote } from "../src/credits/ledger.js";
+import { addLot, balanceOf, holdForQuote, refundQuote } from "../src/credits/ledger.js";
 import { walletOf } from "../src/wallet/wallet.js";
 import { VALID_SHEBA } from "./money-helpers.js";
 import { sweepJobs } from "../src/jobs/sweep.js";
@@ -68,6 +68,19 @@ describe("disputes, job records and the sweep", () => {
     const b = await balanceOf(customer.userId);
     assert.deepEqual([b.available, b.cashable], [100, 20]);
     assert.ok((await prisma.quote.findUniqueOrThrow({ where: { id: quoteId } })).refundedAt);
+  });
+  it("the customer's history names the request of a held job and calls the money given back a refund", async () => {
+    const { request, customer, quoteId } = await doneJob();
+    const history = async () => ((await customer.agent.get("/api/customer/credits")).body.history as { reason: string; change: number; requestCode: string | null }[]).map((h) => [h.reason, h.change, h.requestCode]);
+    assert.deepEqual(await history(), [["job_hold", -20, request.code], ["purchase", 100, null]]);
+    await post(customer.agent, `/api/customer/requests/${request.code}/quotes/${quoteId}/confirm`);
+    await dispute(customer, request.code, quoteId);
+    await post(finance.agent, `/api/admin/disputes/${await disputeId(quoteId)}/approve`, { note: "پس می‌دهیم" });
+    assert.deepEqual((await history())[0], ["refund", 20, null]);
+    // a correction made by staff is still a correction
+    const a = await prisma.creditAdjustment.create({ data: { userId: customer.userId, kind: "goodwill", credits: 5, reason: "هدیه", status: "approved", preparedBy: "x" } });
+    await prisma.$transaction((tx) => addLot(tx, { userId: customer.userId, source: "goodwill", credits: 5, tomanPerCredit: 0, adjustmentId: a.id, reason: "adjustment" }));
+    assert.deepEqual((await history())[0], ["adjustment", 5, null]);
   });
   it("reject charges the job", async () => {
     const { request, customer, quoteId } = await doneJob();

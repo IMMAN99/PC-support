@@ -7,7 +7,7 @@ import { PlanCard } from "../components/PlanCard";
 
 interface Credits {
   available: number; cashable: number; held: number; heldForJobs?: number;
-  history: { at: string; change: number; reason: string; note: string | null; source?: string | null }[];
+  history: { at: string; change: number; reason: string; note: string | null; source?: string | null; requestCode?: string | null }[];
   payments: { id: string; credits: number; amountToman: number; status: string; createdAt: string; plan?: "home" | "office" | null }[];
   cashouts: { id: string; credits: number; amountToman: number; status: string; createdAt: string; shebaLast4: string }[];
 }
@@ -15,7 +15,7 @@ interface Credits {
 const PACKS = [60, 300, 900];
 const price = (c: number) => Math.round((c * CREDIT_TOMAN * (100 - (c >= 900 ? 10 : c >= 300 ? 5 : 0))) / 100 / 1000) * 1000;
 const n = (v: number) => v.toLocaleString("fa-IR");
-const REASON: Record<string, string> = { purchase: "خرید اعتبار", adjustment: "اصلاح اعتبار", cashout_hold: "درخواست برداشت", cashout_release: "بازگشت از برداشت", expire: "پایان اعتبار",
+const REASON: Record<string, string> = { purchase: "خرید اعتبار", adjustment: "اصلاح اعتبار", refund: "بازگشت اعتبار", cashout_hold: "درخواست برداشت", cashout_release: "بازگشت از برداشت", expire: "پایان اعتبار",
   job_hold: "نگه‌داشته برای کار", job_release: "برگشت از کار" };
 const CASHOUT_STATUS: Record<string, string> = { requested: "ثبت شد", prepared: "در حال بررسی", approved: "تأیید شد، در صف واریز", paid: "واریز شد", rejected: "رد شد", cancelled: "لغو شد" };
 const OPEN = ["requested", "prepared", "approved"];
@@ -99,7 +99,7 @@ export function CustomerCredits() {
         <section className="card">
           <h2>سابقه</h2>
           {c.history.length ? <ul className="plain ov-feed">{c.history.map((h, i) => <li key={i}>
-            <span>{h.source === "plan" && h.reason === "purchase" ? "اعتبار طرح ماهانه" : REASON[h.reason] ?? h.reason}{h.note ? ` · ${h.note}` : ""}</span>
+            <span>{h.source === "plan" && h.reason === "purchase" ? "اعتبار طرح ماهانه" : REASON[h.reason] ?? h.reason}{h.requestCode ? <> · <span className="mono nw">{h.requestCode}</span></> : null}{h.note ? ` · ${h.note}` : ""}</span>
             <span className="nw">{h.change > 0 ? "+" : "−"}{n(Math.abs(h.change))} · <span className="muted small">{faDate(h.at)}</span></span>
           </li>)}</ul> : <p className="muted">هنوز اعتباری نداری.</p>}
         </section>
