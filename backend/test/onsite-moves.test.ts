@@ -3,6 +3,7 @@ import { after, before, beforeEach, describe, it } from "node:test";
 import assert from "node:assert/strict";
 import type { INestApplication } from "@nestjs/common";
 import { adminWithTotp, approvedTechnician, makeApp, prisma, resetAll, resetRequests } from "./helpers.js";
+import { moveApplication } from "../src/applications/transitions.js";
 import { move, scheduleVisit, swapTechnician, VISIT_GAP_MINUTES } from "../src/requests/moves.js";
 
 const H = 3_600_000;
@@ -116,5 +117,16 @@ describe("in-person visits: schedule, swap, no double booking", () => {
     assert.equal(await code(swapTechnician(r.id, remoteOnly, adminId)), "NOT_ONSITE_TECHNICIAN");
     await onsite({ ...scheduled, assigneeId: t2, appointmentAt: new Date(inHours(24.5)) });
     assert.equal(await code(swapTechnician(r.id, t2, adminId)), "VISIT_CLASH");
+  });
+
+  it("suspending a technician returns their scheduled visits to the queue, without the old time", async () => {
+    const r = await onsite({ status: "appointment_scheduled", assigneeId: t2, appointmentKind: "onsite", appointmentAt: new Date(inHours(30)), appointmentNote: "زنگ بزن" });
+    const job = await prisma.quote.create({ data: { requestId: r.id, kind: "job", technicianId: t2, listCredits: 30, credits: 30, status: "sent" } });
+    const a = await prisma.technicianApplication.findUniqueOrThrow({ where: { userId: t2 } });
+    await moveApplication(a.id, "suspended", { kind: "admin", id: adminId }, { reason: "بررسی" });
+    const now = await prisma.serviceRequest.findUniqueOrThrow({ where: { id: r.id } });
+    assert.deepEqual([now.status, now.assigneeId, now.appointmentAt, now.appointmentKind, now.appointmentNote], ["new", null, null, null, null]);
+    assert.equal((await prisma.quote.findUniqueOrThrow({ where: { id: job.id } })).status, "cancelled");
+    assert.ok(await prisma.auditLog.findFirst({ where: { action: "request.unassigned", target: r.id } }));
   });
 });
