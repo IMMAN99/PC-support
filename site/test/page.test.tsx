@@ -68,3 +68,33 @@ it("choosing a credit pack shows its price with the discount", () => {
   press("۳۰۰ اعتبار");
   expect(document.querySelector(".calc .big")!.textContent).toContain("۱٬۹۹۵٬۰۰۰");
 });
+
+it("the question comes before the picture, with the lowest price beside it", () => {
+  const hero = document.getElementById("top")!, ask = hero.querySelector(".ask")!, stage = hero.querySelector(".stage")!;
+  expect(ask.compareDocumentPosition(stage) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  expect(ask.textContent).toContain("۱۵ دقیقهٔ اول ریموت رایگان؛ کارها از ۳۰ اعتبار (۲۱۰٬۰۰۰ تومان)");
+});
+
+it("prices say what a credit costs and offer the first job at half price", () => {
+  const plans = document.getElementById("plans")!.textContent;
+  expect(plans).toContain("هر اعتبار = ۷٬۰۰۰ تومان"); expect(plans).toContain(fa["plans.offer"]);
+});
+
+it("the remote apps are downloaded from their own sites, in a new tab", () => {
+  for (const id of ["remote", "faq"]) {
+    const links = [...document.querySelectorAll<HTMLAnchorElement>(`#${id} a[target=_blank]`)];
+    expect(links.map((a) => a.href)).toEqual(["https://anydesk.com/en/all-platforms", "https://dorsandesk.ir/"]);
+    for (const a of links) { expect(a.rel).toBe("noopener noreferrer"); expect(a.textContent).toContain("در صفحهٔ تازه باز می‌شود"); }
+  }
+  expect(document.getElementById("remote")!.textContent).toContain(fa["remote.fact.os.title"]);
+});
+
+it("the footer leads to every part of the page, to tracking and back to the top", async () => {
+  const nav = screen.getByRole("navigation", { name: fa["footer.links.aria"] });
+  expect(within(nav).getAllByRole("link").map((a) => a.getAttribute("href"))).toEqual(["#check", "#remote", "#office", "#faq", "#plans"]);
+  for (const a of within(nav).getAllByRole("link")) expect(document.querySelector(a.getAttribute("href")!)).not.toBeNull();
+  expect(screen.getByRole("link", { name: fa["footer.top.aria"] }).getAttribute("href")).toBe("#top");
+  expect(document.querySelector("footer")!.textContent).toContain(fa["footer.fax"]);
+  fireEvent.click(within(nav).getByRole("button", { name: fa["footer.track"] }));
+  expect((await shown()).querySelector("#track-form")).not.toBeNull();
+});

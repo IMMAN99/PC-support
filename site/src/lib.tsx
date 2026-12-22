@@ -63,6 +63,7 @@ const PATHS = {
   check: <path d="M5 12.5l4.5 4.5L19 7.5" />,
   wifi: <><path d="M3 9.5a13 13 0 0 1 18 0M6 13a8.5 8.5 0 0 1 12 0M9 16.300a4.3 4.3 0 0 1 6 0" /><path d="M12 19.5v.1M4 4l16 16" /></>,
   fan: <><circle cx="12" cy="12" r="1.8" /><path d="M12 10.200c-2-3-1-6.7 2-6.7 2.5 0 2.5 4-.5 7.200M13.6 13c3.6-.3 6.3 2.4 4.8 5-1.3 2.2-4.7.2-6-3.900M10.4 13c-1.6 3.2-5.3 4.1-6.8 1.5-1.2-2.2 2.2-4.2 6.5-3.3" /></>,
+  up: <path d="M12 19V5M6 11l6-6 6 6" />,
   arrow: <path d="M14.5 5.5L8 12l6.5 6.5" />,
 } satisfies Record<string, ReactNode>;
 export type IconName = keyof typeof PATHS;

@@ -82,6 +82,13 @@ export function Help() {
   );
 }
 
+/** The two remote apps, only from their own sites. */
+const Apps = ({ k }: { k: "remote.fact.apps" | "faq.a3" }) => {
+  const { t } = useSite();
+  return <span className="apps">{([["anydesk", "https://anydesk.com/en/all-platforms"], ["dorsan", "https://dorsandesk.ir/"]] as const).map(([id, href]) =>
+    <a key={id} href={href} target="_blank" rel="noopener noreferrer">{t(`${k}.${id}`)}<span className="sr"> {t(`${k}.${id}.newtab`)}</span></a>)}</span>;
+};
+
 export function Remote() {
   const { t, open } = useSite();
   return (
@@ -97,6 +104,10 @@ export function Remote() {
           <ol className="steps">{[1, 2, 3].map((i) => <li key={i}><div className="num surface" aria-hidden="true">{t(`remote.step${i}.num`)}</div><div><h3>{t(`remote.step${i}.title`)}</h3><p>{t(`remote.step${i}.text`)}</p></div></li>)}</ol>
           <Button size="lg" variant="filled" onClick={() => open("remote")}>{t("remote.intro.request")}</Button>
         </div>
+      </div>
+      <div className="folds facts">
+        <div className="fold surface"><h3>{t("remote.fact.apps.title")}</h3><p>{t("remote.fact.apps.text")}</p><Apps k="remote.fact.apps" /></div>
+        <div className="fold surface"><h3>{t("remote.fact.os.title")}</h3><p>{t("remote.fact.os.text")}</p></div>
       </div>
       <div className="folds">
         <div className="fold surface"><details><summary>{t("remote.notpossible.title")}</summary><p>{t("remote.notpossible.lead")}</p><ul>{[1, 2, 3, 4, 5, 6, 7].map((i) => <li key={i}>{t(`remote.notpossible.${i}`)}</li>)}</ul><Button size="lg" onClick={() => open("booking")}>{t("remote.notpossible.button")}</Button></details></div>
@@ -163,6 +174,7 @@ export function Plans() {
     <section id="plans" aria-labelledby="h-plans">
       <h2 id="h-plans">{t("plans.title")}</h2>
       <p className="lead">{t("plans.lead.1")} {n(15)} {t("plans.lead.2")}</p>
+      <p><b>{t("plans.rate.1")} {n(TOMAN)} {t("plans.rate.2")}</b> · {t("plans.offer")}</p>
       <div className="prices">
         <div className="calc surface">
           <h3>{t("plans.buy.title")}</h3>
@@ -221,7 +233,7 @@ export function Faq() {
       <h2 id="h-faq">{t("faq.title")}</h2>
       <Segmented w={124} aria-label={t("faq.filters.aria")} value={cat} onValueChange={setCat} items={["all", "remote", "ai", "repair"].map((v) => ({ value: v, label: t(`faq.filter.${v}`) }))} />
       <div className="qa surface">{QA.filter(([, c]) => cat === "all" || c === cat).map(([i]) => <details key={i}><summary>{t(`faq.q${i}`)}</summary>
-        <p>{i === 4 ? `${t("faq.a4.1")} ${n(15)} ${t("faq.a4.2")}` : t(`faq.a${i}`)}</p></details>)}</div>
+        <p>{i === 4 ? `${t("faq.a4.1")} ${n(15)} ${t("faq.a4.2")}` : t(`faq.a${i}`)}</p>{i === 3 && <Apps k="faq.a3" />}</details>)}</div>
       <div className="band"><p><b>{t("faq.more.title")}</b> {t("faq.more.text")}</p><Button size="lg" onClick={() => open("chat")}>{t("faq.more.button")}</Button></div>
     </section>
   );
@@ -235,8 +247,12 @@ export function Footer({ cookies }: { cookies: () => void }) {
         <div className="row"><Button size="lg" variant="filled" onClick={() => open("remote")}>{t("header.remote.long")}</Button><Button size="lg" onClick={() => go("check")}>{t("hero.ask.button")}</Button></div></div>
       <div className="cols">
         <div><b>{t("footer.brand")}</b><p>{t("footer.tagline")}</p></div>
+        <nav aria-label={t("footer.links.aria")}><b>{t("footer.help.title")}</b>
+          {([["check", "ai"], ["remote", "remote"], ["office", "repair"], ["faq", "faq"], ["plans", "plans"]] as const).map(([id, k]) => <a key={id} href={`#${id}`}>{t(`footer.${k}`)}</a>)}
+          <button type="button" className="link" onClick={() => open("track")}>{t("footer.track")}</button></nav>
         <div><b>{t("footer.office.title")}</b><p>{t("footer.address")}</p><p>{t("footer.hours")}</p></div>
-        <div><b>{t("footer.phone.label")}</b><p><a href={TEL} dir="ltr">{t("footer.phone")}</a></p></div>
+        <div><b>{t("footer.phone.label")}</b><p><a href={TEL} dir="ltr">{t("footer.phone")}</a> {t("footer.fax.label")} <span dir="ltr">{t("footer.fax")}</span></p>
+          <a className="up" href="#top">{t("footer.top.aria")}<Icon name="up" /></a></div>
       </div>
       <p className="fine">{t("footer.copyright")} · {t("footer.operator.lead")} {t("footer.operator.name")} · {t("demo.foot")} · <button type="button" className="link" onClick={cookies}>{t("footer.cookie.settings")}</button></p>
       <p className="fine legal-links">{(["privacy", "terms", "cookies"] as const).map((k) => <button key={k} type="button" className="link" onClick={() => open(k)}>{t(`legal.tab.${k}`)}</button>)}</p>
