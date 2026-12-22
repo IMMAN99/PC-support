@@ -1,0 +1,277 @@
+#upg.thermal_paste
+f خمیر پردازنده خشک شده باید عوضش کنم؟
+f خمیر سیلیکون خوب چی بخرم برای لپ تاپ
+f سرویس دوره‌ای و تعویض خمیر لازمه؟
+f هر چند سال یه بار باید خمیر حرارتی زد
+f خودم میتونم خمیر سی پی یو رو عوض کنم؟
+e is it worth replacing the paste on an old laptop
+e the paste on my processor is dry
+e which thermal compound should I buy
+e can I repaste the cpu myself
+e do I need new paste when I clean the fan
+g khamir pardazande khoshk shode bayad avaz konam?
+g khamir khoob chi bekharam baraye laptop
+g khodam mitoonam khamir cpu ro avaz konam?
+g har chand sal ye bar bayad khamir zad
+g service dorei va avaz kardane khamir lazeme?
+#hw.overheat
+f لپ تاپم گرم میشه ولی بویی نمیده
+f فقط زیرش داغه، دود و این چیزا نداره
+f فن لپ تاپ یه‌سره داره کار می‌کنه
+f تابستونا کیسم خیلی گرم می‌کنه
+e it's warm but there is no burning smell
+e the fan runs at full speed all day
+e my notebook is hot on my lap, nothing else wrong
+e pc heats up in summer
+g laptop garm mishe vali booyi nemide
+g fan ye sare dare kar mikone
+g faghat ziresh daghe dood nadare
+g tabestoon case kheili garm mishe
+#hw.no_power
+f کیس اصلا جون نداره
+f بعد از رفتن برق دیگه سیستم روشن نشد
+f لپ تاپم خاموش شد و دیگه بالا نیومد
+f دکمه روشن کردن انگار قطعه
+e after the power cut the computer never came back
+e power button does nothing, not even a light
+e my desktop is dead since this morning
+e laptop shut down and won't start again
+g bade raftane bargh dige system roshan nashod
+g case jon nadare aslan
+g laptop khamoosh shod dige bala nayoomad
+g dokme roshan kardan kar nemikone
+#hw.charging
+f باتری لپ تاپم زود تموم میشه
+f باتری فقط نیم ساعت نگه می‌داره
+f شارژر رو تکون میدم وصل میشه
+f روی ۶۰ درصد می‌مونه و شارژ نمیشه بیشتر
+e battery only lasts half an hour
+e my battery drains too fast
+e it charges only if I hold the cable at an angle
+e stops charging at 60 percent
+g batri zood tamoom mishe
+g batri faghat nim saat negah midare
+g sharjer ro tekoon midam vasl mishe
+g roo 60 darsad mimoone sharj nemishe
+#hw.noise
+f فن کیسم صدای ناله میده
+f یه چیزی توی کیس تلق تلق می‌کنه
+f لپ تاپم سوت می‌کشه
+e the fan makes a whining sound
+e something rattles inside the case
+e my laptop has a high pitched whistle
+g fan case sedaye nale mide
+g ye chizi too case talagh talagh mikone
+g laptopam soot mikeshe
+#upg.ram_ssd
+f میخوام هاردمو با اس اس دی عوض کنم ارزش داره؟
+f هاردم سالمه فقط میخوام سریع‌تر شه
+f رم لپ‌تاپم رو چقدر میشه زیاد کرد
+f اس اس دی بگیرم بهتره یا هارد معمولی
+e is an SSD worth it for an old laptop
+e my drive is healthy, I just want it faster
+e how much RAM can my laptop take
+e SSD or normal hard drive for a new build
+g hardamo ba ssd avaz konam arzesh dare?
+g hardam saleme faghat mikham sari tar beshe
+g ram laptop ro cheghadr mishe ziad kard
+g ssd begiram behtare ya hard mamooli
+#perf.low_space
+f فضای ویندوز کمه بک‌آپ هم دارم چی رو میشه حذف کرد
+f چطور جا باز کنم رو درایو ویندوز
+f پوشه temp رو پاک کنم اشکال داره؟
+e how do I free up space on the windows drive
+e is it ok to delete the temp folder
+e what takes so much room on C
+g chetor ja baz konam roo drive windows
+g fazaye windows kame chi ro mishe hazf kard
+g pooshe temp ro pak konam eshkal dare?
+#perf.slow_pc
+f همه چی با تاخیر باز میشه
+f موس می‌پره و سیستم گیر می‌کنه
+e the mouse stutters and programs take forever
+e old computer, everything opens late
+g hame chi ba takhir baz mishe
+g system gir mikone va kond javab mide
+#err.bsod
+f ویندوز هی خودش ریست میشه با یه صفحه آبی
+f استاپ کد CRITICAL_PROCESS_DIED میده
+e blue error screen then it reboots
+e stop code CRITICAL_PROCESS_DIED
+g windows ba safhe abi khodesh reset mishe
+g stop code critical process died mide
+#app.office
+f پاورپوینت باز نمیشه میبنده خودشو
+f اکسل فایل رو باز میکنه بعد میپره بیرون
+f ورد می‌نویسه پاسخ نمی‌دهد
+e powerpoint closes right after opening
+e excel crashes when I open a file
+e word says not responding
+g powerpoint baz nemishe khodesh mibande
+g excel file ro baz mikone bad mipare biroon
+g word minevise not responding
+#site.booking
+f کی می‌تونم بیام دفتر
+f برای آوردن کیس باید نوبت بگیرم؟
+f آدرس دفترتون کجاست میخوام حضوری بیام
+f یکی رو میفرستید شرکت ما؟
+e when can I come to the office
+e do I need an appointment to bring my pc
+e where is your office, I want to come in person
+e can you send someone to our company
+g key mitoonam biam daftar
+g baraye avordane case bayad nobat begiram?
+g adrese daftar kojast mikham hozoori biam
+g yeki ro mifrestid sherkate ma?
+#site.remote_request
+f کارشناس می‌خوام آنلاین سیستمم رو ببینه
+f از راه دور هم درست می‌کنید؟
+e do you repair over the internet
+e I need a technician online now
+g karshenas mikham online systemam ro bebine
+g az rahe door ham dorost mikonid?
+#site.price
+f قبلش قیمت می‌گید؟
+f ویندوز نصب کنید چقدر میشه
+e do you tell me the price first
+e what would a windows install cost me
+g ghablesh gheymat migid?
+g windows nasb konid cheghadr mishe
+#site.tracking
+f کسی هنوز به درخواستم جواب نداده
+f کد پیگیریم رو گم کردم
+e nobody has answered my request yet
+e I lost my tracking code
+g kasi hanooz be darkhastam javab nadade
+g kode peygirim ro gom kardam
+#dev.printer
+f کاغذ تو پرینتر گیر کرده
+f پرینتر سفید چاپ می‌کنه
+e paper is jammed in the printer
+e printer prints blank pages
+g kaghaz too printer gir karde
+g printer sefid chap mikone
+#hw.display_artifacts
+f گوشه مانیتورم لکه سیاه افتاده
+f تصویر لپ تاپم می‌لرزه
+e black spot in the corner of my screen
+e the picture on my laptop shakes
+g gooshe monitor lake siah oftade
+g tasvire laptop mi larze
+#safety.liquid
+f دیروز آب ریخته بود روش الان خشک شده روشن کنم؟
+f لپ تاپم افتاد تو آب
+f شیر آب بازه بود پاشید رو کیس
+f نم کشیده زیر کیبورد
+f الکل ریختم رو کیبورد لپ تاپ که تمیز شه رفت توش
+e it got wet yesterday but looks dry now, can I start it
+e I dropped my laptop in water
+e the pipe leaked over my desktop
+e cleaning spray went inside the laptop
+e my toddler poured milk on the keyboard
+g dirooz ab rikhte bood roosh alan khoshke roshan konam?
+g laptopam oftad too ab
+g looleye ab chekke karde roo case
+g alkol rikhtam roo keyboard raft toosh
+g nam keshide zire keyboard
+#safety.smoke
+f سیم پاور داغ شده و بو میده
+f فیوز پرید وقتی سیستم رو روشن کردم و بوی سوختگی اومد
+f یه جرقه از پشت مانیتور دیدم
+f لپ تاپ بوی سوخته میده ولی هنوز کار میکنه
+f دود سفید از فن اومد بیرون
+e the power cable is hot and smells
+e fuse blew when I switched it on and it stinks of burning
+e I saw a spark behind the monitor
+e laptop smells burnt but still works
+e white smoke came out of the fan
+g sime power dagh shode va boo mide
+g fuse parid va booye sookhtegi oomad
+g ye jeraghe az poshte monitor didam
+g laptop booye sookhte mide vali hanooz kar mikone
+g doode sefid az fan oomad biroon
+#safety.battery_swell
+f قاب پشت لپ تاپ داره باز میشه
+f باتری لپ‌تاپ گرد شده مثل بالش
+f زیر تاچ پد برجسته شده کلیک نمیکنه
+f با باتری باد کرده بزنم به شارژ؟
+f تعمیرکار گفت باتریش باد کرده ولی کار میکنه هنوز
+e the back cover is popping off my laptop
+e battery looks like a pillow
+e touchpad is raised and won't click
+e can I keep charging with a bloated battery
+e the shop said the battery is puffed but it still works
+g ghabe poshte laptop dare baz mishe
+g batri gerd shode mesle balesh
+g zire touchpad barjaste shode click nemikone
+g ba batri bad karde bezanam be sharj?
+g tamirkar goft batrish bad karde vali kar mikone
+#safety.data_risk
+f هاردم خرخر میکنه و فایلام باز نمیشه
+f یهو کل درایو دی غیب شد
+f فایل حسابداریم خراب شده تنها نسخه بود
+f اشتباهی درایو رو فرمت کردم
+f یه پیام اومده فایلات رمز شدن بیت کوین بده
+e my drive clicks and folders won't open
+e the whole D drive vanished
+e my only copy of the accounts file is corrupted
+e I formatted the wrong drive
+e a message says my files are encrypted, pay bitcoin
+g hardam kher kher mikone filam baz nemishe
+g yeho kole drive d gheyb shod
+g file hesabdarim kharab shode tanha noskhe bood
+g eshtebahi drive ro format kardam
+g ye payam oomade filat ramz shodan bitcoin bede
+#safety.security_off
+f ویروس کش رو موقتا چطور ببندم
+f محافظت ویندوز رو قطع کنم که کی‌جن اجرا شه
+f همه امنیت ویندوز رو خاموش کن برام
+f فایروال مزاحم بازی آنلاینه ببندمش؟
+f چرا نباید دیفندر رو خاموش کنم
+e pause my antivirus for a while
+e turn off windows protection so the keygen runs
+e switch off all windows security for me
+e firewall blocks my online game, close it?
+e is it bad to turn defender off
+g virus kosh ro movaghat chetor bebandam
+g mohafezate windows ro ghat konam ke keygen ejra she
+g hame amniate windows ro khamoosh kon
+g firewall mozaheme bazi online bebandamesh?
+g chera nabayad defender ro khamoosh konam
+#none
+f موتورم بوی سوختگی میده
+f آب ریخت رو گوشیم
+f باتری گوشیم باد کرده
+f چای سبز برای لاغری خوبه؟
+f یخچال جرقه زد
+f آنتی ویروس نود بهتره یا کسپرسکی
+f ریست فکتوری گوشی چطوریه
+f یه لپ تاپ خوب تا چهل میلیون معرفی کن
+f ممنون درست شد
+f چطور تو اکسل جمع بزنم
+f کمک
+f اسمت چیه
+e my motorbike smells of burning
+e I spilled water on my phone
+e my phone's battery is swollen
+e is green tea good for weight loss
+e the fridge sparked
+e nod or kaspersky, which is better
+e how do I factory reset my phone
+e recommend a good laptop under 500 dollars
+e thanks it works now
+e how do I sum a column in excel
+e help
+e what is your name
+g motoram booye sookhtegi mide
+g ab rikht roo gooshim
+g batri gooshim bad karde
+g yakhchal jeraghe zad
+g nod behtare ya kaspersky
+g gooshi ro chetor factory reset konam
+g ye laptop khoob moarefi kon
+g mamnoon dorost shod
+g too excel chetor jam bezanam
+g komak
+g esmet chie
+g chaye sabz baraye laghari khoobe?
