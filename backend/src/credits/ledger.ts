@@ -134,11 +134,11 @@ export async function releaseQuote(tx: Tx, quoteId: string): Promise<void> {
 }
 
 /** Refunds a charged quote as new lots: bought or refunded credit comes back cashable at its price; free credit stays free. */
-export async function refundQuote(tx: Tx, quoteId: string, actorId: string): Promise<void> {
+export async function refundQuote(tx: Tx, quoteId: string, actorId: string | null): Promise<void> {
   const holds = await tx.ledgerEntry.findMany({ where: { quoteId, reason: "job_hold" }, include: { lot: true } });
   for (const h of holds) {
     if (!h.userId) continue; // the customer is gone; nobody to refund
     const paid = h.lot.source === "purchase" || h.lot.source === "refund" || h.lot.source === "plan"; // money was paid for these
-    await addLot(tx, { userId: h.userId, source: paid ? "refund" : "goodwill", credits: -h.change, tomanPerCredit: paid ? h.lot.tomanPerCredit : 0, actorId, reason: "adjustment" });
+    await addLot(tx, { userId: h.userId, source: paid ? "refund" : "goodwill", credits: -h.change, tomanPerCredit: paid ? h.lot.tomanPerCredit : 0, actorId: actorId ?? undefined, reason: "adjustment" });
   }
 }

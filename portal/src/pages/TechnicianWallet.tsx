@@ -10,7 +10,7 @@ export interface Wallet {
 }
 export const n = (v: number) => v.toLocaleString("fa-IR");
 export const WALLET_REASON: Record<string, string> = {
-  job_earning: "سهم کار", earning_reversal: "برگشت سهم (اعتراض پذیرفته شد)", direct_job_share: "سهم شرکت از کار نقدی",
+  job_earning: "سهم کار", earning_reversal: "برگشت سهم", direct_job_share: "سهم شرکت از کار نقدی",
   dispute_refund: "بازپرداخت به مشتری", repayment: "پرداخت بدهی", payout_hold: "درخواست برداشت", payout_release: "برگشت برداشت",
 };
 export const PAYOUT_STATUS: Record<string, string> = { requested: "در انتظار بررسی", prepared: "آماده‌شده", approved: "تأییدشده", paid: "واریز شد", rejected: "رد شد", cancelled: "لغو شد" };

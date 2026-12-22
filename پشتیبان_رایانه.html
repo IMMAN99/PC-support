@@ -1918,6 +1918,7 @@
         <div class="text-[11px] text-brand-gray leading-relaxed pt-2">
           <b data-i18n="track.result.notes.label">یادداشت کارشناس:</b> <span id="trackTechnicianNotes" data-i18n-skip></span>
         </div>
+        <p id="trackUrgentRow" class="hidden text-[11px] text-brand-gray leading-relaxed" data-i18n-skip></p>
         <div id="trackAppointmentRow" class="hidden text-[11px] text-brand-gray leading-relaxed">
           <b data-i18n="track.result.appointment.label">زمان نوبت:</b> <span id="trackAppointmentText" data-i18n-skip></span>
         </div>
@@ -2115,6 +2116,19 @@
             </span>
           </label>
           <p id="remoteConsentError" class="pp-field-error" hidden></p>
+
+          <!-- urgent option: shown by renderUrgentOffer() only while a technician is free to answer -->
+          <div id="remoteUrgentRow" class="hidden">
+            <label class="flex items-start gap-2.5 p-3 rounded-xl bg-brand-lightGray dark:bg-white/5 border border-black/[0.06] dark:border-white/[0.08] cursor-pointer">
+              <input type="checkbox" id="remoteUrgentCheck" class="mt-0.5 shrink-0">
+              <span class="pp-fine text-brand-gray" id="remoteUrgentText"></span>
+            </label>
+          </div>
+          <div id="remoteUrgentShort" role="alert" class="hidden text-sm font-semibold text-rose-500 dark:text-rose-400 leading-relaxed">
+            <p data-i18n="rform.urgent.short">اعتبارت برای درخواست فوری کافی نیست.</p>
+            <a id="urgentBuy" class="pp-tap px-1 underline font-bold text-brand-blue" target="_blank" rel="noopener noreferrer" data-portal hidden data-i18n="rform.urgent.buy">خرید اعتبار</a>
+            <button type="button" class="pp-tap px-1 underline font-bold text-brand-blue" data-onclick="sendWithoutUrgent()" data-i18n="rform.urgent.without">ارسال بدون فوری</button>
+          </div>
 
           <p id="remoteSubmitError" role="alert" class="hidden text-sm font-semibold text-rose-500 dark:text-rose-400 leading-relaxed"></p>
           <button type="submit" id="remoteSubmitBtn" class="w-full py-3 bg-brand-blue hover:bg-brand-blueHover text-white rounded-full text-xs font-bold transition shadow-sm" data-i18n="rform.submit">

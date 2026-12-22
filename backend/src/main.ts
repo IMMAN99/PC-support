@@ -7,6 +7,7 @@ import { setupApp } from "./setup-app.js";
 import { trigramLocaleProblem } from "./search/locale.js";
 import { expireDue } from "./credits/ledger.js";
 import { sweepJobs } from "./jobs/sweep.js";
+import { sweepUrgent } from "./jobs/urgent.js";
 import { sendPlanReminders } from "./plans/reminders.js";
 import { sweepPending } from "./payments/settle.js";
 import { eraseAbandonedApplications, eraseInactiveCustomers, eraseOldAuditDetails, eraseOldAuditIps, eraseStaleApplicants, eraseOldRequests, pruneExpiredAuth, runRetention, sweepOrphanFiles } from "./retention/retention.js";
@@ -45,5 +46,9 @@ async function bootstrap() {
   const jobs = () => sweepJobs(new Date()).catch((e) => console.error("Job sweep failed:", e));
   void jobs();
   setInterval(jobs, 3_600_000).unref();
+  // Urgent option: every minute, so a missed promise gives the fee back at once.
+  const urgent = () => sweepUrgent(new Date()).catch((e) => console.error("Urgent sweep failed:", e));
+  void urgent();
+  setInterval(urgent, 60_000).unref();
 }
 bootstrap();

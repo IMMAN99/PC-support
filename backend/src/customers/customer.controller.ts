@@ -147,7 +147,7 @@ export class CustomerController {
     const events = await prisma.requestEvent.findMany({ where: { requestId: r.id }, orderBy: { createdAt: "asc" } });
     const settings = await readSettings();
     return {
-      code: r.code, type: r.type, status: r.status, priority: r.priority, category: r.category, description: r.description, os: r.os, tool: r.tool,
+      code: r.code, type: r.type, status: r.status, priority: r.priority, urgent: r.urgent, urgentUntil: r.urgentUntil, category: r.category, description: r.description, os: r.os, tool: r.tool,
       contactMethod: r.contactMethod, preferredDate: r.preferredDate, preferredSlot: r.preferredSlot, visitChoice: r.visitChoice, address: r.address,
       publicNote: r.publicNote, appointment: r.status === "appointment_scheduled" ? { kind: r.appointmentKind, at: r.appointmentAt } : null,
       createdAt: r.createdAt, erased: r.personalDataErasedAt !== null,
@@ -175,9 +175,9 @@ export class CustomerController {
     const r = await myRequest(s.user.id, code);
     await prisma.$transaction(async (tx) => {
       // status check inside the update: a technician claiming at the same moment wins, the cancel then fails
-      const { count } = await tx.serviceRequest.updateMany({ where: { id: r.id, status: "new" }, data: { status: "cancelled", closedAt: new Date() } });
+      const { count } = await tx.serviceRequest.updateMany({ where: { id: r.id, status: "new" }, data: { status: "cancelled", closedAt: new Date(), urgentUntil: null } });
       if (!count) throw new ConflictException("NOT_CANCELLABLE");
-      await releaseLiveQuotes(tx, r.id, ["job", "visit_fee"]);
+      await releaseLiveQuotes(tx, r.id, ["job", "visit_fee", "urgent_fee"]);
       await tx.requestEvent.create({ data: { requestId: r.id, fromStatus: "new", toStatus: "cancelled", byCustomer: true, actorId: s.user.id } });
     });
     await writeAudit({ action: "customer.request_cancelled", actorId: s.user.id, target: r.id, ip: req.ip ?? null });

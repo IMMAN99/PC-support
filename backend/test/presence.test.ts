@@ -11,7 +11,8 @@ describe("technician presence (S5)", () => {
   const online = async () => {
     const r = await request(app.getHttpServer()).get("/api/presence");
     assert.equal(r.status, 200);
-    assert.deepEqual(Object.keys(r.body), ["online"], "the public answer is a number only");
+    assert.deepEqual(Object.keys(r.body), ["online", "freeNow", "urgentFeeCredits", "urgentMinutes"]);
+    assert.ok(Object.values(r.body).every((v) => typeof v === "number"), "the public answer is numbers only");
     return r.body.online as number;
   };
   const beat = (a: Agent, available: unknown) => a.post("/api/presence/heartbeat").set("Origin", ORIGIN).send({ available });

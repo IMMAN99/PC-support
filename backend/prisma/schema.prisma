@@ -196,6 +196,9 @@ model ServiceRequest {
   personalDataErasedAt DateTime?
   isSample             Boolean        @default(false)
   priority             Boolean        @default(false)
+  // urgent option (claude/Poshtiban_PC_Urgent_Design.md): asked for urgent; the answer deadline while the promise is running
+  urgent               Boolean        @default(false)
+  urgentUntil          DateTime?
   // A random key the website sends with one form fill and reuses on retry: a slow request that the visitor
   // sends again returns the same request instead of a second one.
   clientKey            String?
@@ -213,6 +216,7 @@ model ServiceRequest {
   @@index([status, createdAt])
   @@index([assigneeId])
   @@index([customerId])
+  @@index([urgentUntil])
   @@index([searchText(ops: raw("gin_trgm_ops"))], type: Gin, map: "service_request_searchText_trgm")
   @@map("service_request")
 }
@@ -640,6 +644,7 @@ enum JobKind {
 enum QuoteKind {
   job
   visit_fee
+  urgent_fee
 }
 
 enum QuoteStatus {

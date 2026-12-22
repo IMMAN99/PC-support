@@ -34,12 +34,12 @@ export async function earnFor(tx: Tx, quoteId: string): Promise<void> {
   await tx.auditLog.create({ data: { action: "wallet.earned", target: earner, details: { quoteId, change, percent } } });
 }
 
-/** An approved dispute on a charged credit job takes the earning back, once. */
-export async function reverseEarning(tx: Tx, quoteId: string, actorId: string): Promise<void> {
+/** A charge given back to the customer (an approved dispute, a refunded urgent fee) takes the earning back, once. */
+export async function reverseEarning(tx: Tx, quoteId: string, actorId: string | null): Promise<void> {
   const e = await tx.techWalletEntry.findFirst({ where: { quoteId, reason: "job_earning" } });
   if (!e) return;
   await lockWallet(tx, e.technicianId);
   if (await tx.techWalletEntry.count({ where: { quoteId, reason: "earning_reversal" } })) return;
-  await addWalletLine(tx, { technicianId: e.technicianId, change: -e.change, reason: "earning_reversal", quoteId, actorId });
+  await addWalletLine(tx, { technicianId: e.technicianId, change: -e.change, reason: "earning_reversal", quoteId, actorId: actorId ?? undefined });
   await tx.auditLog.create({ data: { action: "wallet.reversed", actorId, target: e.technicianId, details: { quoteId, change: -e.change } } });
 }

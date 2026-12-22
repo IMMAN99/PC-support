@@ -127,6 +127,7 @@ describe("staff roles and settings endpoints", () => {
     assert.deepEqual([res.status, res.body.message], [400, "INVALID_VALUE"]);
     assert.equal((await put(md, "/api/admin/settings/nope", { value: 1 })).status, 404);
     assert.equal((await put(md, "/api/admin/settings/limits.refund_credits", { value: 50 })).status, 204);
+    for (const value of [0, 1441]) assert.equal((await put(md, "/api/admin/settings/urgent.deadline_minutes", { value })).status, 400);
     const all = (await md.get("/api/admin/settings")).body;
     assert.deepEqual(all, { stage: 0, "separation.strict": false, "limits.refund_credits": 50, "limits.goodwill_credits": 45,
       "cashout.sources": ["refund"], "limits.cashout_toman": 2_000_000, "credits.min_purchase": 30, "credits.max_purchase": 3000,
@@ -134,7 +135,8 @@ describe("staff roles and settings endpoints", () => {
       "jobs.welcome_off_percent": 50, "jobs.company_share_percent": 15,
       "plans.priority_per_month": 4, "plans.reminder_days": 3, "plans.device_changes_per_month": 1,
       "pay.share_percent": 70, "pay.senior_bonus_percent": 3, "pay.night_bonus_percent": 5, "pay.night_from_hour": 22, "pay.night_to_hour": 7,
-      "pay.min_withdrawal_toman": 500000, "pay.debt_limit_toman": 2000000, "pay.sheba_wait_days": 7, "limits.payout_toman": 20000000 });
+      "pay.min_withdrawal_toman": 500000, "pay.debt_limit_toman": 2000000, "pay.sheba_wait_days": 7, "limits.payout_toman": 20000000,
+      "urgent.fee_credits": 30, "urgent.deadline_minutes": 15 });
     assert.equal((await put(md, "/api/admin/settings/cashout.sources", { value: ["refund", "plan"] })).status, 204);
     assert.equal((await put(md, "/api/admin/settings/cashout.sources", { value: ["refund"] })).status, 204);
   });

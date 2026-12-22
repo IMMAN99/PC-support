@@ -3,6 +3,7 @@ import type { ApplicationStatus } from "../generated/prisma/enums.js";
 import { prisma } from "../prisma.js";
 import { config } from "../config.js";
 import type { Prisma } from "../generated/prisma/client.js";
+import { backToQueue } from "../requests/moves.js";
 
 export type ActorKind = "applicant" | "admin" | "system";
 export interface Actor { kind: ActorKind; id: string | null }
@@ -41,6 +42,7 @@ export async function releaseHeldWork(tx: Prisma.TransactionClient, userId: stri
     const res = await tx.serviceRequest.updateMany({ where: { id: r.id, status: r.status, assigneeId: userId },
       data: { status: "new", assigneeId: null, claimedAt: null, waitingSince: null } });
     if (res.count !== 1) continue; // moved by someone else meanwhile
+    await backToQueue(tx, r, adminId);
     await tx.requestEvent.create({ data: { requestId: r.id, actorId: adminId, fromStatus: r.status, toStatus: "new", note: `${who} ${to}; returned to queue` } });
     await tx.auditLog.create({ data: { action: "request.unassigned", actorId: adminId, target: r.id, details: { from: r.status, to: "new", reason: `${who}_${to}` } } });
   }

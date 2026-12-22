@@ -12,7 +12,7 @@ import { overDebtLimit } from "../wallet/wallet.js";
 import { staffMoneyView } from "../jobs/jobs.js";
 
 const SUMMARY = { id: true, code: true, type: true, category: true, os: true, tool: true, description: true, createdAt: true, isSample: true,
-  escalationNote: true, priority: true } as const;
+  escalationNote: true, priority: true, urgent: true, urgentUntil: true } as const;
 
 /** Customer contact is never part of these summaries; it is shown only to the assignee (GET /api/requests/:id). */
 function toSummary(r: { description: string; escalationNote: string | null } & Record<string, unknown>) {
