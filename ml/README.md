@@ -12,7 +12,10 @@ Nothing here is used by the website. Work stays on `feat/own-ai`; do not merge i
 | `evaluate.py` | Compares today's rules, the model, and both together |
 | `train_on_colab.ipynb` | Runs all of it on Google Colab |
 
-The questions are not in this repo, because it is public. They go in `ml/data/`.
+[Open the notebook in Colab](https://colab.research.google.com/github/IMMAN99/PC-support/blob/feat%2Fown-ai/ml/train_on_colab.ipynb)
+
+This repo is public. The drafted training questions (`data/drafts/`) are in it by the owner's choice.
+The human test questions, any customer wording and the trained models must never be added.
 
 ```
 cd ml

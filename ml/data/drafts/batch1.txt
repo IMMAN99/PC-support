@@ -1,0 +1,546 @@
+#safety.liquid
+f چایی ریختم رو لپ تاپ چیکار کنم
+f آب رفته تو کیبورد لپ‌تاپم، هنوز روشنه
+f قهوه پاشیده شد روی کیس، خطرناکه؟
+f لیوان نوشابه برگشت روی لپ تاپ الان دکمه ها چسبیدن
+f سقف چکه کرده آب ریخته رو کامپیوتر
+f گربه‌م لیوان آبو انداخت رو لپ‌تاپ
+f لپتاپم خیس شده با سشوار خشکش کنم؟
+f سوپ ریخت رو کیبورد از دیشب خاموشه، کی روشنش کنم
+f لپ تاپ تو بارون مونده بود الان روشن نمیشه
+f یه ذره آب رفت زیر دکمه‌ها ولی کار می‌کنه، اشکالی داره؟
+e I spilled tea on my laptop, what now
+e water got into my keyboard and it's still on
+e coffee went all over the tower
+e soda on the laptop and now the keys are sticky
+e my laptop got rained on
+e the cat tipped a drink over my notebook
+e can I dry a wet laptop with a hair dryer
+e juice leaked into my computer yesterday, is it safe to turn on
+e my bag got soaked with the laptop inside
+e a few drops of water went under the keys but it still works
+g chai rikht roo laptopam chikar konam
+g ab rafte too keyboard hanooz roshane
+g ghahve pashid roo case
+g noshabe rikht roo laptop dokme ha chasbide
+g laptopam khis shode ba seshoar khoshk konam?
+g livan ab bargasht roo system
+g laptop too baroon khis shod
+g abmive rafte toosh roshanesh konam ya na
+g bacham shir rikht roo keyboard laptop
+g ye kam ab rikhte roosh vali kar mikone moshkeli nist?
+#safety.smoke
+f از کامپیوترم دود میاد
+f بوی سوختنی میده کیس
+f پاور جرقه زد و خاموش شد
+f یه صدای تق اومد بعدش بوی سوختگی
+f شارژر لپ تاپ بوی سیم سوخته میده
+f پشت سیستم یه لحظه آتیش زد
+f دست میزنم به کیس برق میگیرتم
+f دوشاخه کامپیوتر آب شده و سیاهه
+f آداپتور لپ‌تاپم داره ذوب میشه از داغی
+f سیستم رو روشن می‌کنم بوی پلاستیک داغ میاد
+e there's smoke coming out of my PC
+e my computer smells like something is burning
+e the power supply sparked and went off
+e I heard a bang and now there's a burnt smell
+e my charger smells like burning wires
+e I saw a flash of flame at the back of the case
+e I get a shock when I touch the case
+e the plug has turned black and melted a bit
+e the adapter is so hot the plastic is melting
+e hot plastic smell whenever I turn it on
+g dood miad az computer
+g booye sookhtegi mide case
+g power jeraghe zad khamoosh shod
+g ye sedaye tagh oomad bad booye sookhte pichid
+g sharjer booye sim sookhte mide
+g dast mizanam be case bargh migiratam
+g doshakhe siah shode va ab shode
+g adaptor dare zob mishe az daghi
+g poshte system atish zad ye lahze
+g roshan mikonam booye plastic dagh miad
+#safety.battery_swell
+f باتری لپ تاپم باد کرده
+f باطری ورم کرده میشه باهاش کار کرد؟
+f زیر لپ تاپ قلمبه شده
+f تاچ پد اومده بالا فکر کنم از باتریه
+f درِ لپ‌تاپ بسته نمیشه انگار یه چیزی توش باد کرده
+f باتری پف کرده رو چجوری دربیارم
+f لپ تاپم روی میز صاف نمی‌ایسته، شکمش زده بیرون
+f بدنه لپ تاپ از کنار باتری باز شده
+f باتری متورم رو بندازم سطل آشغال؟
+f کیبوردم از وسط قوس برداشته و بالا اومده
+e my laptop battery is swollen
+e the battery is bulging, can I still use it
+e the bottom of my laptop is puffed up
+e my trackpad is being pushed up from below
+e the lid won't close because something inside expanded
+e how do I take out a puffy battery
+e my laptop rocks on the table, its belly is bulging
+e the case is splitting open near the battery
+e can I throw a swollen battery in the bin
+e the keyboard is bending upwards in the middle
+g batri laptopam bad karde
+g batri varam karde mishe kar kard bahash?
+g zire laptop ghlonbe shode
+g touchpad oomade bala fekr konam az batrie
+g dare laptop baste nemishe toosh bad karde
+g batri pof karde chejoori dararam
+g laptop roo miz saf nemimoone shekamesh zade biroon
+g badane laptop kenare batri baz shode
+g batri motevarem ro bendazam ashghali?
+g keyboardam az vasat oomade bala
+#safety.data_risk
+f هاردم صدای تق تق میده و اطلاعاتم توشه
+f میگه باید درایو رو فرمت کنی، فرمت کنم؟
+f هارد اکسترنالم افتاد زمین دیگه نمیشناسه
+f عکسام پاک شده چجوری برگردونم
+f دیسک میگه initialize کن، بزنم؟
+f فلشم باز نمیشه میگه فرمتش کن ولی فایل مهم دارم
+f همه فایلام قفل شدن پول میخوان
+f پارتیشنم رفته RAW شده
+f میخوام ویندوز عوض کنم بکاپ ندارم فایلام میپره؟
+f پایان نامم رو اشتباهی پاک کردم
+e my hard disk makes a ticking noise and all my work is on it
+e windows says I need to format the drive, should I
+e I dropped my external drive and now it isn't detected
+e I deleted my photos by mistake, how do I get them back
+e it asks me to initialize the disk, do I click yes
+e my USB stick wants to be formatted but I need the files
+e all my files are locked and they want money
+e my partition shows as RAW
+e I want to reinstall windows but have no backup
+e I accidentally deleted my thesis
+g hardam sedaye tegh tegh mide etelaatam tooshe
+g mige bayad drive ro format koni bezanam?
+g hard external oftad zamin dige nemishnase
+g aksam pak shode chejoori bargardoonam
+g mige disk ro initialize kon bezanam?
+g fleshem mige format kon vali file mohem daram
+g hame filam ghofl shode pool mikhan
+g partition raw shode
+g mikham windows avaz konam backup nadaram
+g payan namam ro eshtebahi pak kardam
+#safety.security_off
+f چجوری آنتی ویروس رو غیرفعال کنم
+f ویندوز دیفندر رو کامل خاموش کنم
+f فایروال رو چطور ببندم برنامم کار نمیکنه
+f دیفندر نمیذاره کرک نصب کنم خاموشش کنم؟
+f میخوام آنتی‌ویروسم رو برای همیشه حذف کنم
+f برای نصب بازی گفته آنتی ویروس رو قطع کن
+f چطور real time protection رو ببندم
+f فایروال ویندوز رو بردارم سریع‌تر میشه؟
+f آنتی ویروس برنامم رو پاک میکنه چیکار کنم که کاری نداشته باشه
+f UAC رو چطوری خاموش کنم که هی نپرسه
+e how do I disable my antivirus
+e turn off windows defender completely
+e how to switch the firewall off, my app won't connect
+e defender blocks my installer, should I disable it
+e I want to remove my antivirus for good
+e the game guide says to disable antivirus first
+e how to stop real-time protection
+e will my pc be faster without the firewall
+e my antivirus keeps deleting a program I need
+e how do I turn off UAC so it stops asking
+g chejoori antivirus ro gheyre faal konam
+g windows defender ro kamel khamoosh konam
+g firewall ro chetor bebandam barnamam kar nemikone
+g defender nemizare nasb konam khamooshesh konam?
+g mikham antivirus ro baraye hamishe hazf konam
+g baraye nasbe bazi gofte antivirus ro ghat kon
+g real time protection ro chetor bebandam
+g firewall ro bardaram sari tar mishe?
+g antivirus barnamam ro pak mikone chikar konam
+g uac ro chetor khamoosh konam
+#err.bsod
+f ویندوز صفحه آبی میده و ریستارت میشه
+f ارور IRQL_NOT_LESS_OR_EQUAL میگیرم
+f هر روز چند بار بلو اسکرین میشم
+e I keep getting a blue screen
+e windows crashes with a stop code and reboots
+e BSOD every time I open a game
+g safhe abi mide va restart mishe
+g har rooz blue screen migiram
+g windows crash mikone stop code mide
+#hw.sudden_shutdown
+f کامپیوترم یهو خاموش میشه
+f لپ تاپ بدون هیچ اروری وسط کار خاموش میشه
+f سیستم زیر بازی یه دفعه قطع میشه
+e my PC just switches off by itself
+e laptop dies suddenly without any error
+e computer powers off in the middle of games
+g computer yeho khamoosh mishe
+g laptop vasate kar khod be khod khamoosh mishe
+g zire bazi system ghat mishe
+#net.no_internet
+f وای فای وصله ولی نت ندارم
+f نوشته connected no internet
+f به مودم وصلم اما هیچی باز نمیشه
+e wifi says connected but no internet
+e I'm connected to the router but nothing loads
+e no internet access although wifi is fine
+g wifi vasle vali net nadaram
+g be modem vaslam hichi baz nemishe
+g neveshte connected no internet
+#net.wifi_drops
+f وای فایم هی قطع و وصل میشه
+f هر ده دقیقه نت لپ تاپ میپره
+f وایرلس لپ تاپ مدام دیسکانکت میشه
+e my wifi keeps disconnecting
+e the wireless drops every ten minutes
+e laptop loses wifi all the time
+g wifi hey ghat o vasl mishe
+g har dah daghighe net mipare
+g wireless laptop modam disconnect mishe
+#net.one_site
+f فقط یه سایت برام باز نمیشه
+f همه سایتا بازن جز یکی
+f دیجی‌کالا روی لپ‌تاپم بالا نمیاد ولی گوگل میاد
+e only one website doesn't open for me
+e every site works except one
+e one specific page never loads, others are fine
+g faghat ye site baz nemishe
+g hame sait ha bazan joz yeki
+g ye site khas bala nemiad baghie okeye
+#net.slow_internet
+f اینترنتم خیلی کنده
+f سرعت نتم افتضاحه فیلم هی لود میشه
+f دانلودم با سرعت مورچه میره
+e my internet is really slow
+e videos keep buffering
+e download speed is terrible
+g internetam kheili konde
+g net sorat nadare film hey load mishe
+g download ba sorate moorche mire
+#perf.slow_pc
+f کامپیوترم خیلی کند شده
+f لپ تاپم هنگ می‌کنه و دیر جواب میده
+f بالا اومدن ویندوز ده دقیقه طول میکشه
+e my computer is so slow
+e everything lags and freezes on my laptop
+e windows takes ages to start
+g computeram kheili kond shode
+g laptop hang mikone dir javab mide
+g bala oomadane windows dah daghighe tool mikeshe
+#perf.slow_after_update
+f بعد آپدیت ویندوز سیستمم کند شد
+f از وقتی آپدیت کردم لپ تاپ لگ میزنه
+f آپدیت جدید ویندوز سیستمو نابود کرده خیلی کنده
+e my pc got slow after the windows update
+e since the last update everything lags
+e the new update made my laptop crawl
+g bade update windows system kond shod
+g az vaghti update kardam laptop lag mizane
+g update jadid system ro kond karde
+#perf.disk_100
+f دیسک تو تسک منیجر صد درصده
+f هاردم همش ۱۰۰ درصد درگیره
+f disk usage روی 100 گیر کرده
+e disk usage is stuck at 100 percent
+e task manager shows disk 100%
+e my drive is always maxed out
+g disk too task manager sad darsade
+g hardam hamash 100 darsade
+g disk usage roo 100 gir karde
+#perf.low_space
+f درایو سی پر شده
+f حافظه ویندوز تموم شده چی پاک کنم
+f میگه low disk space
+e my C drive is full
+e not enough space on windows drive, what can I delete
+e I get a low disk space warning
+g drive c por shode
+g hafeze windows tamoom shode chi pak konam
+g mige low disk space
+#hw.overheat
+f لپ تاپم خیلی داغ میکنه
+f فن کامپیوتر خیلی صدا میده و گرمه
+f دمای سی پی یو میره ۹۵ درجه
+e my laptop gets very hot
+e the fan is loud and the pc is hot
+e cpu temperature hits 95 degrees
+g laptopam kheili dagh mikone
+g fan kheili seda mide va garme
+g damaye cpu mire 95 daraje
+#hw.no_power
+f لپ تاپم روشن نمیشه
+f دکمه پاور رو میزنم هیچ اتفاقی نمیفته
+f کیسم کلا مرده هیچ چراغی نداره
+e my laptop won't turn on
+e nothing happens when I press the power button
+e the pc is totally dead, no lights
+g laptopam roshan nemishe
+g dokme power ro mizanam hich etefaghi nemiofte
+g case kolan morde hich cheraghi nadare
+#hw.no_display
+f سیستم روشن میشه ولی تصویر نداره
+f مانیتور میگه no signal
+f لپ تاپ روشنه اما صفحه سیاهه
+e pc turns on but no picture
+e the monitor says no signal
+e laptop is on but the screen is black
+g system roshan mishe vali tasvir nadare
+g monitor mige no signal
+g laptop roshane ama safhe siahe
+#hw.charging
+f لپ تاپم شارژ نمیشه
+f نوشته plugged in not charging
+f شارژر وصله ولی باتری پر نمیشه
+e my laptop isn't charging
+e it says plugged in, not charging
+e charger connected but the battery doesn't go up
+g laptopam sharj nemishe
+g neveshte plugged in not charging
+g sharjer vasle vali batri por nemishe
+#hw.display_artifacts
+f روی صفحه لپ تاپ خط افتاده
+f تصویر مانیتورم چشمک میزنه
+f رنگ صفحه سبز و صورتی شده
+e there are lines on my laptop screen
+e my monitor flickers
+e the screen colours turned green and pink
+g roo safhe laptop khat oftade
+g tasvire monitor cheshmak mizane
+g range safhe sabz o soorati shode
+#hw.noise
+f کیسم صدای عجیب میده
+f از لپ تاپ یه صدای وز وز میاد
+f کامپیوتر موقع کار جیرجیر میکنه
+e my pc makes a strange noise
+e buzzing sound from my laptop
+e the case is rattling
+g case sedaye ajib mide
+g az laptop sedaye vez vez miad
+g computer jir jir mikone
+#hw.memory
+f رم جدید گذاشتم سیستم بالا نمیاد
+f تست رم خطا داد
+f ارور حافظه رم میده ویندوز
+e I added new RAM and the pc won't boot
+e memory diagnostic found errors
+e windows reports a RAM problem
+g ram jadid gozashtam system bala nemiad
+g teste ram khata dad
+g windows erore ram mide
+#err.windows_update
+f آپدیت ویندوز ارور میده نصب نمیشه
+f آپدیت ویندوز روی ۳۰ درصد گیر کرده
+f خطای 0x80070002 موقع آپدیت
+e windows update fails to install
+e update stuck at 30 percent
+e error 0x80070002 when updating
+g update windows eror mide nasb nemishe
+g update roo 30 darsad gir karde
+g khataye 0x80070002 moghe update
+#err.browser
+f کروم مینویسه ERR_NAME_NOT_RESOLVED
+f مرورگرم هیچ سایتی رو باز نمیکنه
+f فایرفاکس خطای اتصال میده
+e chrome says ERR_NAME_NOT_RESOLVED
+e my browser won't open any page
+e firefox shows a connection error
+g chrome minevise ERR_NAME_NOT_RESOLVED
+g moroorgaram hich saiti baz nemikone
+g firefox khataye etesal mide
+#dev.printer
+f پرینترم چاپ نمیکنه
+f ویندوز پرینتر رو پیدا نمیکنه
+f پرینت میگیرم میره تو صف میمونه
+e my printer won't print
+e windows can't find the printer
+e print jobs are stuck in the queue
+g printeram chap nemikone
+g windows printer ro peyda nemikone
+g print migiram too saf mimoone
+#dev.no_sound
+f صدای لپ تاپم قطع شده
+f اسپیکر کار نمیکنه
+f بعد از آپدیت صدا ندارم
+e there's no sound on my laptop
+e my speakers don't work
+e no audio since the update
+g sedaye laptop ghat shode
+g speaker kar nemikone
+g bade update seda nadaram
+#app.office
+f ورد باز نمیشه
+f اکسل هنگ میکنه و بسته میشه
+f آفیسم بالا نمیاد ارور میده
+e word won't open
+e excel freezes and closes
+e office apps give an error at startup
+g word baz nemishe
+g excel hang mikone baste mishe
+g office bala nemiad eror mide
+#app.outlook
+f اوت لوک ایمیل نمیگیره
+f ایمیلام از اوت لوک ارسال نمیشه
+f اوتلوک سینک نمیشه
+e outlook doesn't receive emails
+e my mail won't send from outlook
+e outlook is not syncing
+g outlook email nemigire
+g emailam az outlook ersal nemishe
+g outlook sync nemishe
+#upg.ram_ssd
+f رم اضافه کنم یا اس اس دی بخرم
+f لپ تاپم رو میخوام اس اس دی کنم
+f ۸ گیگ رم کافیه یا بیشترش کنم
+e should I add RAM or get an SSD
+e I want to put an SSD in my laptop
+e is 8GB of ram enough or should I upgrade
+g ram ezafe konam ya ssd bekharam
+g mikham laptopam ro ssd konam
+g 8 gig ram kafie ya bishtaresh konam
+#upg.win11
+f سیستمم به ویندوز ۱۱ میخوره؟
+f برای ویندوز یازده tpm ندارم
+f چطور به ویندوز ۱۱ ارتقا بدم
+e can my pc run windows 11
+e windows 11 says no TPM
+e how do I upgrade to windows 11
+g systemam be windows 11 mikhore?
+g baraye windows 11 tpm nadaram
+g chetor be windows 11 ertegha bedam
+#upg.thermal_paste
+f خمیر سیلیکون سی پی یو رو کی عوض کنم
+f خمیر حرارتی لپ تاپ چند سال عمر داره
+f لازمه خمیر پردازنده رو تعویض کنم؟
+e how often should I change thermal paste
+e does my laptop need new thermal paste
+e how long does cpu paste last
+g khamir silikon cpu ro key avaz konam
+g khamir hararati chand sal omr dare
+g lazeme khamir pardazande avaz she?
+#upg.gaming_specs
+f سیستمم GTA رو میکشه؟
+f برای بازی چه کارت گرافیکی خوبه
+f حداقل سیستم مورد نیاز این بازی چیه
+e can my pc run GTA
+e what graphics card do I need for gaming
+e minimum requirements for this game
+g systemam gta ro mikeshe?
+g baraye bazi che karte graphici khoobe
+g hadaghal system baraye in bazi chie
+#upg.bottleneck
+f کدوم قطعه رو ارتقا بدم که بیشتر تاثیر داره
+f سی پی یوم گرافیک رو باتلنک میکنه؟
+f با پول محدود چی رو عوض کنم سیستمم بهتر شه
+e which part should I upgrade first
+e is my cpu bottlenecking the gpu
+e best single upgrade on a small budget
+g kodoom ghate ro ertegha bedam behtare
+g cpu graphic ro bottleneck mikone?
+g ba poole kam chi ro avaz konam
+#site.remote_request
+f میخوام یکی از راه دور سیستمم رو درست کنه
+f چطور درخواست پشتیبانی آنلاین بدم
+f کارشناس ریموت دارید؟
+e I want someone to fix my pc remotely
+e how do I ask for online support
+e can a technician connect to my computer
+g mikham yeki az rahe door systemam ro dorost kone
+g chetor darkhast poshtibani online bedam
+g karshenas remote darid?
+#site.tracking
+f درخواستم چی شد
+f کد پیگیری رو کجا بزنم
+f وضعیت سفارشم رو از کجا ببینم
+e what happened to my request
+e where do I enter my tracking code
+e how can I check my ticket status
+g darkhastam chi shod
+g kode peygiri ro koja bezanam
+g vaziate darkhastam ro az koja bebinam
+#site.remote_apps
+f انی دسک رو از کجا بگیرم
+f برای ریموت چی باید نصب کنم
+f درسان دسک چیه
+e where do I download AnyDesk
+e what do I install for the remote session
+e what is DorsanDesk
+g anydesk ro az koja begiram
+g baraye remote chi bayad nasb konam
+g dorsandesk chie
+#site.price
+f هزینه تعمیر چنده
+f بابت ریموت چقدر میگیرید
+f نصب ویندوز چند درمیاد
+e how much does a repair cost
+e what do you charge for remote help
+e price for installing windows
+g hazine tamir chande
+g babate remote cheghadr migirid
+g nasbe windows chand dar miad
+#site.booking
+f میخوام وقت حضوری بگیرم
+f میتونم لپ تاپم رو بیارم دفترتون
+f کارشناس میفرستید خونه؟
+e I want to book an in-person visit
+e can I bring my laptop to your office
+e do you send someone to my home
+g mikham vaghte hozoori begiram
+g mitoonam laptopam ro biaram daftaretoon
+g karshenas mifrestid khoone?
+#none
+f سلام خوبی
+f قیمت دلار امروز چنده
+f طرز تهیه قرمه سبزی
+f گوشی سامسونگم شارژ نمیشه
+f آیفونم آیکلاد میخواد
+f پلی استیشنم دیسک نمیخونه
+f تلویزیونم تصویر نداره
+f یه انشا درباره بهار بنویس
+f بازی امشب پرسپولیس ساعت چنده
+f میخوام اینستاگرام یکی رو هک کنم
+f بهترین آنتی ویروس چیه
+f کار نمیکنه
+f یه مشکلی دارم
+f ممنون عالی بود
+f اتوکد لایه‌هام قاطی شده
+f چطور تو فتوشاپ پس زمینه رو پاک کنم
+f یخچالم صدا میده
+f ماشینم روشن نمیشه
+f پایتون یاد بگیرم یا جاوا
+f هوا فردا چطوره
+e hello there
+e what's the weather tomorrow
+e how do I cook rice
+e my iphone won't charge
+e my android phone is slow
+e the playstation doesn't read discs
+e my TV has no picture
+e write me an essay about spring
+e who won the match last night
+e I want to hack someone's instagram
+e which antivirus is best
+e it doesn't work
+e I have a problem
+e thanks, great service
+e my autocad layers are mixed up
+e how do I remove a background in photoshop
+e my fridge is making a noise
+e my car won't start
+e should I learn python or java
+e tell me a joke
+g salam khoobi
+g gheymate dolar chande
+g tarze tahie ghorme sabzi
+g gooshi samsungam sharj nemishe
+g iphonam icloud mikhad
+g playstation disk nemikhoone
+g televizionam tasvir nadare
+g ye ensha darbare bahar benevis
+g bazi emshab saat chande
+g mikham instagram yeki ro hack konam
+g behtarin antivirus chie
+g kar nemikone
+g ye moshkeli daram
+g mamnoon ali bood
+g autocad laye ham ghati shode
+g too photoshop chejoori background pak konam
+g yakhchalam seda mide
+g mashinam roshan nemishe
+g python yad begiram ya java
+g hava farda chetore

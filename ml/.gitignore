@@ -1,4 +1,6 @@
-# The GitHub repo is public: questions and trained models stay out of it.
-/data/
+# The GitHub repo is public: only the drafted training questions are published.
+# The human test, built data and trained models stay out.
+/data/*
+!/data/drafts/
 /models/
 __pycache__/
