@@ -895,7 +895,10 @@
     "rform.urgent.without": "draft",
     "rsuccess.next.urgent": "draft",
     "track.urgent.waiting": "draft",
-    "track.urgent.missed": "draft"
+    "track.urgent.missed": "draft",
+    "booking.visit.fee": "approved",
+    "booking.summary.price.visit": "approved",
+    "booking.visit.buy": "approved"
   },
   "fa_changes": {
     "ai.ocr.trying": {
@@ -2823,6 +2826,24 @@
       "to": "کارشناس در زمان قول‌داده‌شده جواب نداد؛ هزینهٔ فوری برمی‌گردد.",
       "status": "draft",
       "note": "Money project 5 (2026-12-22): urgent promise on the success and tracking screens. Draft until the owner approves."
+    },
+    "booking.visit.fee": {
+      "from": null,
+      "to": "هزینهٔ آمدن کارشناس {credits} اعتبار ({toman}) است. با ثبت درخواست، این اعتبار نگه داشته می‌شود و وقتی کارشناس رسید برداشته می‌شود. اگر پیش از آن درخواست لغو شود، برمی‌گردد؛ اگر در زمان ویزیت نباشی، برنمی‌گردد. هزینهٔ خود کار جداست.",
+      "status": "approved",
+      "note": "Revision A-03 (2026-12-22): the home-visit fee and its rules are shown before a booking is sent. Approved by the owner 2026-12-22."
+    },
+    "booking.summary.price.visit": {
+      "from": null,
+      "to": "{credits} اعتبار برای آمدن کارشناس؛ هزینهٔ کار بعد از بررسی دستگاه با تو هماهنگ می‌شود",
+      "status": "approved",
+      "note": "Revision A-03 (2026-12-22): the home-visit fee and its rules are shown before a booking is sent. Approved by the owner 2026-12-22."
+    },
+    "booking.visit.buy": {
+      "from": null,
+      "to": "خرید اعتبار",
+      "status": "approved",
+      "note": "Revision A-03 (2026-12-22): the home-visit fee and its rules are shown before a booking is sent. Approved by the owner 2026-12-22."
     }
   }
 }

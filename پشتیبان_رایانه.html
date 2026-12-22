@@ -1646,6 +1646,10 @@
               </span>
             </label>
           </div>
+          <div id="bookVisitFee" class="hidden mt-3 p-3 rounded-2xl bg-brand-lightGray dark:bg-[#161617] border border-black/[0.06] dark:border-white/[0.06] text-xs leading-relaxed text-brand-dark dark:text-white" aria-live="polite">
+            <p id="bookVisitFeeText"></p>
+            <a id="bookVisitBuy" class="pp-tap inline-flex items-center underline font-bold text-brand-blue" target="_blank" rel="noopener noreferrer" data-portal hidden data-i18n="booking.visit.buy">خرید اعتبار</a>
+          </div>
           <div id="bookAddressWrap" class="hidden mt-3">
             <label for="bookAddressInput" class="block text-xs font-semibold text-brand-dark dark:text-white mb-1.5" data-i18n="booking.address.label">نشانی تو:</label>
             <textarea id="bookAddressInput" rows="2" maxlength="300" placeholder="شهر، محله و نشانی دقیق"
@@ -1768,10 +1772,11 @@
               <span class="text-brand-gray" data-i18n="booking.summary.count.label">تعداد موارد:</span>
               <span id="bookSummaryServiceCount" class="font-bold text-brand-blue">۱ مورد</span>
             </div>
-            <div class="flex justify-between">
-              <span class="text-brand-gray" data-i18n="booking.summary.price.label">هزینه:</span>
+            <div class="flex justify-between gap-3">
+              <span class="text-brand-gray shrink-0" data-i18n="booking.summary.price.label">هزینه:</span>
               <span id="bookSummaryPriceText" class="font-bold text-brand-dark dark:text-white">بعد از بررسی دستگاه با تو هماهنگ می‌شود</span>
             </div>
+            <a id="bookSummaryBuy" class="hidden pp-tap inline-flex items-center underline font-bold text-brand-blue" target="_blank" rel="noopener noreferrer" data-portal hidden data-i18n="booking.visit.buy">خرید اعتبار</a>
             <div id="bookSummaryOtherRow" class="hidden flex justify-between gap-3">
               <span class="text-brand-gray shrink-0" data-i18n="booking.summary.other.label">توضیح تو:</span>
               <span id="bookSummaryOtherText" data-i18n-skip class="font-bold text-brand-dark dark:text-white text-left">—</span>

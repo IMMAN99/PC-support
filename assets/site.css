@@ -839,6 +839,7 @@ html[data-motion="paused"] :is(.pp-bob, .pp-bob-slow, .pp-spin, .pp-map-pin, .pp
 
 /* ---------- B: phone-code popup and the signed-in line (Part B, Task 5) ---------- */
 .pp-tap { min-height: 44px; min-width: 44px; }
+.pp-tap[hidden] { display: none; }   /* a portal link stays hidden where there is no portal, whatever its display class */
 #phoneCodeResend:disabled { opacity: .6; cursor: not-allowed; }
 /* error lines in windows: rose-500 is 3.7:1 on white, and the frozen build has no dark rose-400 */
 [role="dialog"] p[role="alert"] { color: #B91C1C; }

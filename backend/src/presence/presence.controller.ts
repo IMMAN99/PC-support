@@ -42,13 +42,14 @@ export function resetOnlineCache() { cached = cachedFree = null; }
 
 @Controller("presence")
 export class PresenceController {
-  /** Public: numbers only, never names (A-22). The last three decide whether the forms offer «urgent». */
+  /** Public: numbers only, never names (A-22). The fees and minutes are what the forms offer or announce («urgent», a home visit). */
   @Get()
   @AllowAnonymous()
   @Throttle({ default: { limit: 60, ttl: 60_000 } })
   async online() {
     const s = await readSettings();
-    return { online: await cachedOnlineCount(), freeNow: await cachedFreeNow(), urgentFeeCredits: s["urgent.fee_credits"], urgentMinutes: s["urgent.deadline_minutes"] };
+    return { online: await cachedOnlineCount(), freeNow: await cachedFreeNow(), urgentFeeCredits: s["urgent.fee_credits"], urgentMinutes: s["urgent.deadline_minutes"],
+      visitFeeCredits: s["jobs.visit_fee_credits"] };
   }
 
   @Get("me")
