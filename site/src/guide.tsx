@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ChangeEvent, type DragEvent, type FormEvent } from "react";
 import { Button, Input, ScrollArea, Sheet } from "glisse";
-import { Answer, Icon, Segmented, useSite } from "./lib";
+import { Answer, Icon, Segmented, useEarly, useSite } from "./lib";
 
 interface Reply { route: string; markdown: string }
 type Case = object;
@@ -23,6 +23,7 @@ export function Check({ ask }: { ask: { id: number; text: string } }) {
   const [tab, setTab] = useState("prompt"), [text, setText] = useState(""), [notes, setNotes] = useState("");
   const [photo, setPhoto] = useState<{ url: string; name: string } | null>(null), [symptom, setSymptom] = useState("");
   const [hint, setHint] = useState(""), [answer, setAnswer] = useState(""), [more, setMore] = useState("");
+  useEarly("problem", setText);
   const kase = useRef<Case | null>(null), out = useRef<HTMLDivElement>(null);
   const run = async (q: string, fresh = true) => {
     if (!q.trim()) { setHint(t("ai.hint.empty")); return; }
@@ -47,7 +48,7 @@ export function Check({ ask }: { ask: { id: number; text: string } }) {
       <Segmented w={138} aria-label={t("ai.title")} value={tab} onValueChange={pickTab} items={["prompt", "vision", "standard"].map((v) => ({ value: v, label: t(`ai.tab.${v}`) }))} />
       <div className={answer ? "check has-answer" : "check"}>
         <div className="ask-card surface">
-          {tab === "prompt" && <form onSubmit={(e) => { e.preventDefault(); void run(text); }}>
+          {tab === "prompt" && <form method="dialog" onSubmit={(e) => { e.preventDefault(); void run(text); }}>
             <label htmlFor="problem">{t("ai.problem.heading")}</label>
             <textarea id="problem" rows={4} maxLength={1000} placeholder={t("ai.problem.input.placeholder")} value={text} onChange={(e) => { setText(e.target.value); setHint(""); }} />
             <p className="fine">{t("ai.examples.label")}</p>

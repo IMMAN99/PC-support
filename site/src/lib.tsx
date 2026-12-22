@@ -23,6 +23,9 @@ export const makeSite = (lang: Lang, open: Site["open"]): Site => {
 };
 export const Ctx = createContext<Site>(null!);
 export const useSite = () => useContext(Ctx);
+/** What a visitor typed or chose in the ready-made page before the script ran: it stays on screen, but React does not hear of it. */
+export const useEarly = (id: string, set: (value: string) => void) =>
+  useEffect(() => { const v = (document.getElementById(id) as HTMLInputElement | HTMLTextAreaElement).value; if (v) set(v); }, []);   // eslint-disable-line react-hooks/exhaustive-deps
 
 /** Glisse's SegmentedControl and TabBar, run left-to-right with their items reversed in Persian (why: assets/glisse-rtl.ts). `w` is the widest one item gets. */
 export function Segmented({ items, w = 116, ...rest }: SegmentedControlProps & { w?: number }) {
