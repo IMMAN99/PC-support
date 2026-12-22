@@ -70,7 +70,7 @@ export function PlanCard({ preselect }: { preselect?: string | null }) {
           <strong>طرح {NAME[k]}</strong>
           <span>{n(p.plans[k].priceToman)} تومان در ماه</span>
           <span className="muted small">{n(p.plans[k].credits)} اعتبار · تا {n(p.plans[k].devices)} رایانه</span>
-          <button type="button" className={preselect === k ? "btn btn-primary" : "btn"} disabled={buy.busy} onClick={() => pay(k)}>خرید طرح</button>
+          <button type="button" className={preselect === k ? "btn btn-primary" : "btn-ghost"} disabled={buy.busy} onClick={() => pay(k)}>خرید طرح</button>
         </li>)}</ul>
       </>}
       <ErrorNote error={buy.error} />
