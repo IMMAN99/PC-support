@@ -80,6 +80,23 @@ describe("credit adjustments", () => {
     assert.equal((await approve(md, big.body.id)).status, 200);
   });
 
+  it("approvals sent at the same moment still add up to the 30-day limit", async () => {
+    const userId = (await customerAgent(app)).userId;
+    const ids: string[] = [];
+    for (let i = 0; i < 5; i++) ids.push((await prepare({ userId, kind: "goodwill", credits: 40 })).body.id);
+    let sent: ReturnType<typeof approve>[] = [];
+    // hold the rows so every approval gets past its first reads before any of them can finish
+    await prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT id FROM credit_adjustment WHERE "userId" = ${userId} FOR UPDATE`;
+      sent = ids.map((id) => approve(finance, id));
+      for (const s of sent) s.then(() => undefined, () => undefined); // supertest sends on then()
+      await new Promise((r) => setTimeout(r, 1500));
+    });
+    const codes = (await Promise.all(sent)).map((r) => r.status).sort();
+    assert.deepEqual(codes, [200, 403, 403, 403, 403]);
+    assert.equal((await balanceOf(userId)).available, 40);
+  });
+
   it("small items that add up past the 30-day limit need md", async () => {
     const other = (await customerAgent(app)).userId;
     const prep = (credits: number) => billing.agent.post("/api/admin/adjustments").set("Origin", ORIGIN).send({ userId: other, kind: "goodwill", credits, reason: "سهم" });
