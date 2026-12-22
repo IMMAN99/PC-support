@@ -3,6 +3,7 @@ import { MemoryRouter, Route, Routes } from "react-router";
 import { AdminReview } from "../pages/AdminReview";
 import { AdminHome } from "../pages/AdminHome";
 import { AdminRequests } from "../pages/AdminRequests";
+import { AdminApplications } from "../pages/AdminApplications";
 import { AdminAudit } from "../pages/AdminAudit";
 import { AdminChangeRequest } from "../pages/AdminChangeRequests";
 
@@ -59,6 +60,15 @@ describe("admin requests list (DES-07, DES-08, DES-09)", () => {
     search([]);
     render(<MemoryRouter><AdminRequests /></MemoryRouter>);
     await waitFor(() => expect(JSON.parse(String((vi.mocked(globalThis.fetch).mock.calls.find((c) => String(c[0]).endsWith("/search"))![1] as RequestInit).body)).limit).toBe(20));
+  });
+});
+
+describe("applications list", () => {
+  it("lets a long email wrap, so one row fits a phone", async () => {
+    globalThis.fetch = vi.fn(async () => new Response(JSON.stringify({ items: [{ id: "a1", status: "submitted", submittedAt: null, createdAt: "2026-10-20T08:00:00Z",
+      user: { name: "نادر فنی", email: "technician.long.name@example.test", isSenior: false } }], nextCursor: null, total: 1, mode: "all" }), { status: 200 })) as unknown as typeof fetch;
+    render(<MemoryRouter><AdminApplications /></MemoryRouter>);
+    expect((await screen.findByText("technician.long.name@example.test")).closest("td")).not.toHaveClass("nw");
   });
 });
 
