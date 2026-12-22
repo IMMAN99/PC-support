@@ -888,7 +888,11 @@
     "plans.offer": "approved",
     "plans.buy.link": "approved",
     "api.error.notEnoughCredits": "approved",
-    "plans.buy.plan": "approved"
+    "plans.buy.plan": "approved",
+    "rform.urgent": "draft",
+    "rform.urgent.short": "draft",
+    "rform.urgent.buy": "draft",
+    "rform.urgent.without": "draft"
   },
   "fa_changes": {
     "ai.ocr.trying": {
@@ -2774,6 +2778,30 @@
       "to": "خرید آنلاین اعتبار با فعال شدن درگاه پرداخت باز می‌شود. اعتبار خریداری‌شده تا ۱۲ ماه قابل استفاده است. برای کار از راه دور هیچ‌وقت مستقیم به کارشناس پول نده.",
       "status": "approved",
       "note": "Money project 2 (2026-12-17): in-person jobs may be paid directly to the technician (Snapp cash-ride rule); the never-pay rule is for remote work. Approved by the owner 2026-12-18."
+    },
+    "rform.urgent": {
+      "from": null,
+      "to": "درخواست فوری — {fee} اعتبار، کارشناس تا {minutes} دقیقه جواب می‌دهد؛ اگر نه، اعتبار برمی‌گردد.",
+      "status": "draft",
+      "note": "Money project 5 (2026-12-22): urgent option on the remote request form. Draft until the owner approves."
+    },
+    "rform.urgent.short": {
+      "from": null,
+      "to": "اعتبارت برای درخواست فوری کافی نیست.",
+      "status": "draft",
+      "note": "Money project 5 (2026-12-22): urgent option on the remote request form. Draft until the owner approves."
+    },
+    "rform.urgent.buy": {
+      "from": null,
+      "to": "خرید اعتبار",
+      "status": "draft",
+      "note": "Money project 5 (2026-12-22): urgent option on the remote request form. Draft until the owner approves."
+    },
+    "rform.urgent.without": {
+      "from": null,
+      "to": "ارسال بدون فوری",
+      "status": "draft",
+      "note": "Money project 5 (2026-12-22): urgent option on the remote request form. Draft until the owner approves."
     }
   }
 }

@@ -1709,8 +1709,28 @@
       return SHOP_HOURS.weekdays.includes(getTehranIndex(d)) && h >= SHOP_HOURS.intake.from && h < SHOP_HOURS.intake.to;
     }
 
+    /* Urgent option: the last presence answer ({ freeNow, urgentFeeCredits, urgentMinutes }), or null. The switch shows only while
+       a technician is free to answer and the option is on. A subscriber's free use is decided by the server. */
+    let URGENT_OFFER = null;
+    function renderUrgentOffer() {
+      const row = document.getElementById('remoteUrgentRow'), o = URGENT_OFFER;
+      if (!row) return;
+      const on = !!o && o.freeNow > 0 && o.urgentFeeCredits > 0;
+      row.classList.toggle('hidden', !on);
+      if (on) document.getElementById('remoteUrgentText').textContent = T('rform.urgent', { fee: fmtNum(o.urgentFeeCredits), minutes: fmtNum(o.urgentMinutes) });
+    }
+    function urgentAsked() {
+      const row = document.getElementById('remoteUrgentRow');
+      return !!row && !row.classList.contains('hidden') && document.getElementById('remoteUrgentCheck').checked;
+    }
+    function sendWithoutUrgent() {
+      document.getElementById('remoteUrgentCheck').checked = false;
+      document.getElementById('remoteForm').requestSubmit();
+    }
+
     /* یک تابع، همهٔ نقاط نمایش وضعیت را پر می‌کند (سه حالت: online / offline / unknown) */
     function renderPresence() {
+      renderUrgentOffer();
       const state = getPresenceState();
       const n = state === 'unknown' ? null : PRESENCE_ONLINE;
       const online = state === 'online';
@@ -1843,9 +1863,10 @@
     async function refreshPresence() {
       if (API_BASE === null) return setPresenceOnline(null);
       let n = null;
+      URGENT_OFFER = null;
       try {
         const r = await apiCall('/api/presence');
-        if (r.status === 200 && r.data) n = r.data.online;
+        if (r.status === 200 && r.data) { n = r.data.online; URGENT_OFFER = r.data; }
       } catch (_) {}
       return setPresenceOnline(n);
     }
@@ -1882,7 +1903,7 @@
        instead of the login entries; in the phone menu «همکاری با ما» stays. The menu is a light disclosure (not a dialog):
        Esc, an outside click or choosing an item closes it; with a mouse it also opens on hover and closes shortly after the pointer leaves. */
     const PORTAL_LINKS = { loginCustomer: '/customer/signin', drawerLoginCustomer: '/customer/signin', loginTech: '/signin',
-      drawerLoginTech: '/signin', loginJoin: '/signup', drawerJoin: '/signup', footJoin: '/signup', menuPanel: '/customer', drawerPanel: '/customer', buyCredits: '/customer/credits' };
+      drawerLoginTech: '/signin', loginJoin: '/signup', drawerJoin: '/signup', footJoin: '/signup', menuPanel: '/customer', drawerPanel: '/customer', buyCredits: '/customer/credits', urgentBuy: '/customer/credits' };
     let loginHoverOpen = false, loginHoverTimer = 0;   // opened by hover (so a click keeps it open) / pending hover close
     function renderPortalLinks() {
       const on = PORTAL_BASE !== null, user = on && !!customerSession;
@@ -1896,7 +1917,7 @@
       const dn = document.getElementById('drawerName');
       if (dn) dn.textContent = name;
       const show = { loginWrap: on, loginBtn: on, loginCustomer: !user, loginTech: !user, loginJoin: !user, menuPanel: user, menuSignOut: user,
-        drawerName: !!name, drawerLoginCustomer: !user, drawerLoginTech: !user, drawerPanel: user, drawerSignOut: user, drawerJoin: on, footJoin: on, buyCredits: on };
+        drawerName: !!name, drawerLoginCustomer: !user, drawerLoginTech: !user, drawerPanel: user, drawerSignOut: user, drawerJoin: on, footJoin: on, buyCredits: on, urgentBuy: on };
       for (const id in show) { const el = document.getElementById(id); if (el) el.hidden = !(on && show[id]); }
       // W2 5.6: portal links carry the shown language (?lang=fa|en); the portal validates it on its own (P2)
       const I = window.PoshtibanI18n, lang = I && typeof I.shown === 'function' && I.shown() === 'en' ? 'en' : 'fa';
@@ -2091,7 +2112,7 @@
           return { ok: true, code: r.data.code, newPanel };
         }
         // 5.8: the status row decides; the server's own text is never shown (only a whitelisted code may pick a flow)
-        return { ok: false, message: apiErrorText(r) };
+        return { ok: false, message: apiErrorText(r), code: apiResult(r).code };
       } catch (e) {
         return { ok: false, message: apiErrorText(null, e || {}) };
       }
@@ -2525,7 +2546,7 @@
         [K('plans.job.virus'), 60],
         [K('plans.job.windows'), 90],
         [K('plans.job.visit'), 50]
-      ]   // the urgent option (Part C) is not built yet, so it has no price here
+      ]   // the urgent fee is a server setting; the request form shows it
     };
     const roundToman = t => Math.round(t / 1000) * 1000;
     function creditsPrice(credits) {
@@ -3750,6 +3771,8 @@ other: { name: "کار دیگر", type: "توضیح تو" }
     async function handleRemoteSubmit(e) {
       e.preventDefault();
       showFormError('remoteSubmitError', '');
+      const urgentShort = document.getElementById('remoteUrgentShort'), urgent = urgentAsked();
+      urgentShort.classList.add('hidden');
       if (validateRemoteForm()) return;
 
       const nameEl = document.getElementById("remoteNameInput");
@@ -3778,15 +3801,18 @@ other: { name: "کار دیگر", type: "توضیح تو" }
       let result;
       try {
       result = await submitServiceRequest({
+        ...(urgent ? { urgent } : {}),
         type: 'remote', name: clientName, phone, os: osLabel, category, tool: TOOL_KEYS[tool] || 'unknown',
         contactMethod: CONTACT_KEYS[channel] || 'phone', consent: true, description: problem
       });
       } finally { if (btn) btn.disabled = false; }   // 5.8: the loading state always clears
+      if (!result.ok && urgent && result.code === 'NOT_ENOUGH_CREDITS') { urgentShort.classList.remove('hidden'); return; }
       if (!result.ok) {
         showFormError('remoteSubmitError', result.message);   // F-01: shown once, under the form (a toast covered the button on phones)
         return;
       }
       const code = result.code;
+      document.getElementById('remoteUrgentCheck').checked = false;   // the next request decides again
 
       const codeEl = document.getElementById("remoteSuccessCode");
       const nextEl = document.getElementById("remoteSuccessNext");
