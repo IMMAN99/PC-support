@@ -173,7 +173,7 @@ function DocumentsStep({ data, reload }: { data: Overview; reload: () => Promise
 
   return (
     <Step n={2} title="مدارک" done={stepDone(data)[1]}>
-      <p className="muted small">فایل JPG، PNG یا PDF، هر کدام تا ۱۰ مگابایت و حداکثر ۱۰ فایل. اطلاعات جانبی عکس‌ها (مثل مکان) هنگام بارگذاری پاک می‌شود. فقط مدیر مدارکت را می‌بیند.</p>
+      <p className="muted small">عکس JPG یا PNG، هر کدام تا ۱۰ مگابایت و حداکثر ۱۰ فایل. اطلاعات جانبی عکس‌ها (مثل مکان) هنگام بارگذاری پاک می‌شود. فقط مدیر مدارکت را می‌بیند.</p>
       <ul className="steps" aria-label="مدارک لازم">
         {data.requiredDocuments.map((t) => <li key={t} className={have.has(t) ? "done" : ""}>{have.has(t) ? "✓ " : ""}{DOCS[t]}</li>)}
       </ul>
@@ -187,7 +187,7 @@ function DocumentsStep({ data, reload }: { data: Overview; reload: () => Promise
         <label className="field"><span>نوع مدرک</span>
           <select value={type} onChange={(e) => setType(e.target.value)}>{editableTypes.map((t) => <option key={t} value={t}>{DOCS[t]}</option>)}</select></label>
         <label className="field"><span>فایل<Req /></span>
-          <input type="file" accept=".jpg,.jpeg,.png,.pdf,image/jpeg,image/png,application/pdf" required onChange={(e) => setFile(e.target.files?.[0] ?? null)} /></label>
+          <input type="file" accept=".jpg,.jpeg,.png,image/jpeg,image/png" required onChange={(e) => setFile(e.target.files?.[0] ?? null)} /></label>
         <div>
           {localError && <div className="note bad" role="alert">{localError}</div>}
           <ErrorNote error={act.error} />

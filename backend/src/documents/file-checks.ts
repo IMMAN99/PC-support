@@ -1,10 +1,7 @@
-import { constants, inflateSync } from "node:zlib";
-
-/** Real type from the first bytes; the file name and the browser's type are ignored. */
-export function detectType(buf: Buffer): { mime: "image/jpeg" | "image/png" | "application/pdf"; ext: string } | null {
+/** Real type from the first bytes; the file name and the browser's type are ignored. Photos only: what a PDF hides can't be checked reliably. */
+export function detectType(buf: Buffer): { mime: "image/jpeg" | "image/png"; ext: string } | null {
   if (buf.length >= 3 && buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff) return { mime: "image/jpeg", ext: "jpg" };
   if (buf.length >= 8 && buf.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))) return { mime: "image/png", ext: "png" };
-  if (buf.length >= 5 && buf.subarray(0, 5).toString("latin1") === "%PDF-") return { mime: "application/pdf", ext: "pdf" };
   return null;
 }
 
@@ -43,28 +40,4 @@ export function stripPngMetadata(buf: Buffer): Buffer {
     if (type === "IEND") return Buffer.concat(out);
   }
   throw new Error("BAD_PNG");
-}
-
-const names = (s: string) => s.replace(/#([0-9a-fA-F]{2})/g, (_, h: string) => String.fromCharCode(parseInt(h, 16)));
-const ACTIVE = /\/(JavaScript|JS|Launch|EmbeddedFile|AA|RichMedia|XFA|SubmitForm|Encrypt)(?![A-Za-z0-9])/;
-const MAX_INFLATED = 50 * 1024 * 1024; // all object streams of one file together
-
-/** PDFs that can run code, send data, carry files or cannot be checked: /JavaScript, /JS, /Launch, /EmbeddedFile, /AA, /RichMedia, /XFA,
- *  /SubmitForm, /Encrypt (names with #xx escapes are decoded first), in the raw bytes and inside compressed object streams. */
-export function pdfHasActiveContent(buf: Buffer): boolean {
-  const raw = buf.toString("latin1");
-  if (ACTIVE.test(names(raw))) return true;
-  let left = MAX_INFLATED, from = 0;
-  for (const m of raw.matchAll(/(?<!end)stream\r?\n?/g)) {
-    const dict = names(raw.slice(from, m.index)); // everything since the previous stream: its dictionary is the last part
-    from = m.index + m[0].length;
-    if (!/\/ObjStm(?![A-Za-z0-9])/.test(dict) || !/\/Filter/.test(dict)) continue; // an unfiltered one was read above
-    if (/\/Predictor/.test(dict)) return true;
-    try {
-      const inner = inflateSync(buf.subarray(from), { maxOutputLength: left, finishFlush: constants.Z_SYNC_FLUSH });
-      left -= inner.length;
-      if (left <= 0 || ACTIVE.test(names(inner.toString("latin1")))) return true;
-    } catch { return true; } // another filter, damaged, or too large: it cannot be checked
-  }
-  return false;
 }

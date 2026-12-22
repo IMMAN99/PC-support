@@ -8,7 +8,7 @@ import { deflateSync } from "node:zlib";
 import type { INestApplication } from "@nestjs/common";
 import { config } from "../src/config.js";
 import { storeUploadedFile } from "../src/applications/applicant.service.js";
-import { detectType, pdfHasActiveContent, stripJpegMetadata, stripPngMetadata } from "../src/documents/file-checks.js";
+import { detectType, stripJpegMetadata, stripPngMetadata } from "../src/documents/file-checks.js";
 import { runRetention } from "../src/retention/retention.js";
 import { adminWithTotp, approvedTechnician, fixture, makeApp, ORIGIN, prisma, resetAll, signUpTechnician, submittedTechnician, verifyContact,
   type Agent } from "./helpers.js";
@@ -27,10 +27,10 @@ function jpegWithExif(): Buffer {
 }
 
 describe("document checks (unit)", () => {
-  it("detects JPG, PNG, PDF by content and refuses SVG/HTML/renamed files", () => {
+  it("detects JPG and PNG by content and refuses PDF, SVG/HTML/renamed files", () => {
     assert.equal(detectType(fixture("national-id-sample.png"))?.mime, "image/png");
     assert.equal(detectType(fixture("national-id-sample.jpg"))?.mime, "image/jpeg");
-    assert.equal(detectType(fixture("agreement-sample.pdf"))?.mime, "application/pdf");
+    assert.equal(detectType(fixture("agreement-sample.pdf")), null);
     assert.equal(detectType(Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"></svg>')), null);
     assert.equal(detectType(Buffer.from("<!doctype html><script>alert(1)</script>")), null);
   });
@@ -71,49 +71,30 @@ describe("document upload and access", () => {
     assert.equal((await upload(agent, "national_id", Buffer.from("<svg xmlns='http://www.w3.org/2000/svg'/>"), "id.png")).status, 400);
     assert.equal((await upload(agent, "national_id", Buffer.from("<html></html>"), "id.pdf")).status, 400);
     assert.equal((await upload(agent, "passport", fixture("national-id-sample.png"), "id.png")).status, 400);
-    const big = Buffer.concat([fixture("agreement-sample.pdf"), Buffer.alloc(config.maxDocumentBytes)]);
-    assert.equal((await upload(agent, "certificate", big, "big.pdf")).status, 413);
-    for (let i = 0; i < 10; i++) assert.equal((await upload(agent, "certificate", fixture("agreement-sample.pdf"), `c${i}.pdf`)).status, 201);
-    assert.equal((await upload(agent, "certificate", fixture("agreement-sample.pdf"), "c11.pdf")).status, 409);
-  });
-
-  it("reads the compressed object streams of a PDF too", () => {
-    const pdf = (inner: string, dict = "/Type/ObjStm/N 1/First 4/Filter/FlateDecode", data = deflateSync(Buffer.from(inner, "latin1"))) =>
-      Buffer.concat([fixture("agreement-sample.pdf"), Buffer.from(`\n9 0 obj<<${dict}/Length ${data.length}>>stream\r\n`), data, Buffer.from("\nendstream endobj\n%%EOF")]);
-    assert.equal(pdfHasActiveContent(pdf("1 0 <</Type/Page/Title(ok)>>")), false);
-    assert.equal(pdfHasActiveContent(pdf("1 0 <</S/JavaScript/JS(app.alert(1))>>")), true);
-    assert.equal(pdfHasActiveContent(pdf("1 0 <</S/#4aavaScript>>")), true);
-    assert.equal(pdfHasActiveContent(pdf("1 0 <</S/JavaScript>>", "/Type/#4fbjStm/N 1/First 4/Filter/FlateDecode/Note(obj endobj)")), true);
-    // what cannot be read cannot be checked: another filter, a predictor, or data that grows past the limit
-    assert.equal(pdfHasActiveContent(pdf("", "/Type/ObjStm/Filter/LZWDecode", Buffer.from("abc"))), true);
-    assert.equal(pdfHasActiveContent(pdf("1 0 <<>>", "/Type/ObjStm/Filter/FlateDecode/DecodeParms<</Predictor 12>>")), true);
-    assert.equal(pdfHasActiveContent(pdf("", undefined, deflateSync(Buffer.alloc(60 * 1024 * 1024)))), true);
+    const big = Buffer.concat([fixture("national-id-sample.png"), Buffer.alloc(config.maxDocumentBytes)]);
+    assert.equal((await upload(agent, "certificate", big, "big.png")).status, 413);
+    for (let i = 0; i < 10; i++) assert.equal((await upload(agent, "certificate", fixture("national-id-sample.png"), `c${i}.png`)).status, 201);
+    assert.equal((await upload(agent, "certificate", fixture("national-id-sample.png"), "c11.png")).status, 409);
   });
 
   it("stored files and their folder are readable by the API's own account only", { skip: process.platform === "win32" }, async () => {
     const before = config.storageDir;
     config.storageDir = join(mkdtempSync(join(tmpdir(), "pp-store-")), "private");
     try {
-      const f = fixture("agreement-sample.pdf");
-      const { storedName } = await storeUploadedFile({ buffer: f, originalname: "a.pdf", size: f.length });
+      const f = fixture("national-id-sample.png");
+      const { storedName } = await storeUploadedFile({ buffer: f, originalname: "a.png", size: f.length });
       assert.equal(statSync(join(config.storageDir, storedName)).mode & 0o777, 0o600);
       assert.equal(statSync(config.storageDir).mode & 0o777, 0o700);
     } finally { config.storageDir = before; }
   });
 
-  it("refuses PDFs with scripts, launch actions or embedded files, also with escaped names (audit F-04)", async () => {
+  it("refuses every PDF: what a PDF hides can't be checked reliably", async () => {
     const agent = await draftAgent("d-pdf@example.test");
-    const pdf = (body: string) => Buffer.concat([fixture("agreement-sample.pdf"), Buffer.from(`\n${body}\n`, "latin1")]);
-    for (const body of ["<< /S /JavaScript /JS (app.alert(1)) >>", "<< /S /Launch /F (cmd.exe) >>", "<< /Type /EmbeddedFile >>", "<< /S /J#61vaScript >>", "<< /JS(x) >>",
-      "<< /AA << /O 5 0 R >> >>", "<< /Type /RichMedia >>", "<< /XFA 7 0 R >>", "<< /S /SubmitForm /F (http://x) >>", "<< /Encrypt 9 0 R >>"]) {
-      const res = await upload(agent, "certificate", pdf(body), "x.pdf");
-      assert.equal(res.status, 400, body);
-      assert.equal(res.body.message, "FILE_TYPE_NOT_ALLOWED");
+    for (const buf of [fixture("agreement-sample.pdf"), Buffer.concat([fixture("agreement-sample.pdf"), Buffer.from("\n<< /S /JavaScript /JS (app.alert(1)) >>\n")])]) {
+      const res = await upload(agent, "agreement", buf, "photo.png");
+      assert.deepEqual([res.status, res.body.message], [400, "FILE_TYPE_NOT_ALLOWED"]);
     }
-    assert.equal((await upload(agent, "certificate", pdf("<< /Title (JSON JavaScripting) >>"), "ok.pdf")).status, 201);
-    // Object streams are normal in modern PDFs; names that only start like a blocked one are fine.
-    assert.equal((await upload(agent, "certificate", pdf("<< /Type /ObjStm /N 1 /First 4 /Author (A) /AAPL 1 >>"), "objstm.pdf")).status, 201);
-    assert.equal(await prisma.technicianDocument.count({ where: { mimeType: "application/pdf", userId: (await prisma.user.findFirstOrThrow({ where: { email: "d-pdf@example.test" } })).id } }), 2);
+    assert.equal(await prisma.technicianDocument.count({ where: { mimeType: "application/pdf", userId: (await prisma.user.findFirstOrThrow({ where: { email: "d-pdf@example.test" } })).id } }), 0);
   });
 
   it("stores metadata-free files outside served folders; admin view is audited with nosniff", async () => {

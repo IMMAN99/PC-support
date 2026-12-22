@@ -139,7 +139,7 @@ const ERRORS: Record<string, string> = {
   INVALID_EMAIL: "ایمیل درست نیست.",
   INVALID_PASSWORD: "رمز فعلی درست نیست.",
   CUSTOMER_EMAIL_FIXED: "ایمیل حساب مشتری عوض نمی‌شود.",
-  FILE_TYPE_NOT_ALLOWED: "فقط فایل JPG، PNG یا PDF قابل بارگذاری است.",
+  FILE_TYPE_NOT_ALLOWED: "فقط عکس JPG یا PNG قابل بارگذاری است؛ از مدرک PDF عکس یا اسکرین‌شات بگیر.",
   FILE_TOO_LARGE: "حجم فایل بیشتر از ۱۰ مگابایت است.",
   TOO_MANY_FILES: "حداکثر ۱۰ فایل می‌توانی بارگذاری کنی.",
   FILE_DAMAGED: "این فایل باز نشد؛ فایل دیگری امتحان کن.",

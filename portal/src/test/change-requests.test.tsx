@@ -30,7 +30,7 @@ beforeEach(() => {
 const show = (path: string) => render(<SessionProvider><MemoryRouter initialEntries={[path]}><App /></MemoryRouter></SessionProvider>);
 const sent = (method: string, url: string) => calls.filter((c) => c.method === method && c.url === url);
 const account = (changeRequests: object[]) => { routes["GET /api/technician/account"] = () => [200, { profile: PROFILE, changeRequests }]; };
-const pdf = () => new File(["%PDF-1.4"], "id.pdf", { type: "application/pdf" });
+const photo = () => new File(["x"], "id.png", { type: "image/png" });
 
 describe("technician: change requests", () => {
   it("lists requests with their status, the reject reason, and withdraws an open one", async () => {
@@ -105,12 +105,12 @@ describe("technician: change requests", () => {
     await new Promise((r) => setTimeout(r, 20));
     expect(sent("POST", "/api/technician/change-requests")).toHaveLength(0); // no file → nothing sent
 
-    fireEvent.change(file, { target: { files: [pdf()] } });
+    fireEvent.change(file, { target: { files: [photo()] } });
     fireEvent.submit(file.closest("form")!); // jsdom's own validity check does not see a faked file list, so submit directly
     await screen.findByText("درخواستت ثبت شد.");
     const post = sent("POST", "/api/technician/change-requests")[0];
     expect(post.body).toEqual({ subject: "national_id", note: "کارت جدید گرفتم" });
-    expect(post.file?.name).toBe("id.pdf");
+    expect(post.file?.name).toBe("id.png");
   });
 
   it("a refused request is explained in Persian", async () => {

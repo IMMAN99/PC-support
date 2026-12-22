@@ -87,7 +87,7 @@ Sign-in at `/signin` takes **«ایمیل یا نام کاربری»** — eithe
 2. **Email and mobile:** a 6-digit code goes to the new address or number (5 minutes, 5 tries) — in testing it appears in the yellow «پیام‌های آزمایشی» box or the admin outbox page. After an email change a notice goes to the old address. A number already used by another account (checked only after the right code is typed) is refused with «این شماره به حساب دیگری وصل است. اگر مال توست، با پشتیبانی تماس بگیر.»; if no code arrives within 2 minutes the page suggests contacting support.
 3. **Password:** current password, then the new one (12+ characters).
 4. **Work profile** (approved technicians): skills, tools, on-site area and working hours can be edited directly.
-5. **Name and documents** cannot be edited by the technician. Use «درخواست اصلاح»: pick «نام» or a document type, write a note (required, up to 1000 characters), attach a JPG/PNG/PDF (required for documents, optional for a name). One open request per subject; «پس گرفتن» withdraws it.
+5. **Name and documents** cannot be edited by the technician. Use «درخواست اصلاح»: pick «نام» or a document type, write a note (required, up to 1000 characters), attach a JPG or PNG photo (required for documents, optional for a name). One open request per subject; «پس گرفتن» withdraws it.
 
 **Admin — «درخواست‌های اصلاح»** (`/admin/change-requests`): open requests first. The detail shows the current value or document next to the new one. «تأیید» applies it (a new name is saved on the account, a new document replaces the old one and the old file is deleted); «رد» needs a reason and deletes the uploaded file. The technician sees the result in «اطلاعات من». Every step is in «گزارش فعالیت».
 

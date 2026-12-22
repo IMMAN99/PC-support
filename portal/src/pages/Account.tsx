@@ -284,7 +284,7 @@ function ChangeRequestsSection({ approved }: { approved: boolean }) {
     e.preventDefault();
     setSent(false);
     if (file && file.size > MAX_BYTES) { act.setError(new ApiError(400, "FILE_TOO_LARGE", null)); return; }
-    if (file && !/\.(jpe?g|png|pdf)$/i.test(file.name)) { act.setError(new ApiError(400, "FILE_TYPE_NOT_ALLOWED", null)); return; }
+    if (file && !/\.(jpe?g|png)$/i.test(file.name)) { act.setError(new ApiError(400, "FILE_TYPE_NOT_ALLOWED", null)); return; }
     const body = new FormData();
     body.append("subject", subject);
     body.append("note", note.trim());
@@ -317,8 +317,8 @@ function ChangeRequestsSection({ approved }: { approved: boolean }) {
         <label className="field"><span>توضیح</span>
           <textarea required maxLength={1000} value={note} onChange={(e) => setNote(e.target.value)} /></label>
         <label className="field"><span>فایل</span>
-          <input key={fileKey} type="file" accept=".jpg,.jpeg,.png,.pdf" required={subject !== "name"} onChange={(e) => setFile(e.target.files?.[0] ?? null)} /></label>
-        <p className="muted small">{subject === "name" ? "فایل برای تغییر نام اختیاری است. " : ""}فقط JPG، PNG یا PDF تا ۱۰ مگابایت.</p>
+          <input key={fileKey} type="file" accept=".jpg,.jpeg,.png" required={subject !== "name"} onChange={(e) => setFile(e.target.files?.[0] ?? null)} /></label>
+        <p className="muted small">{subject === "name" ? "فایل برای تغییر نام اختیاری است. " : ""}فقط عکس JPG یا PNG تا ۱۰ مگابایت.</p>
         <AccountError error={act.error} />
         {sent && <div className="note ok" role="status">درخواستت ثبت شد.</div>}
         <button className="btn-ghost" disabled={act.busy}>ارسال درخواست</button>
