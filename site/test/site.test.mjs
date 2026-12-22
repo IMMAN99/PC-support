@@ -53,3 +53,9 @@ test("the built page is ready before the script, light, and sends nothing", { sk
   const js = readdirSync(at("src")).filter((f) => /\.tsx?$/.test(f)).map((f) => read(`src/${f}`)).join("\n");
   assert.doesNotMatch(js, /\bfetch\(|XMLHttpRequest|sendBeacon|WebSocket/, "the prototype is not connected to an API");
 });
+
+test("the build carries the licences of the packages inside it", { skip: !existsSync(at("dist/index.html")) && "run npm run build first" }, () => {
+  const text = read("dist/licenses.md");
+  for (const name of ["glisse", "react", "react-dom"]) assert.match(text, new RegExp(`^## ${name} - `, "m"));
+  assert.match(text, /Permission is hereby granted, free of charge/);
+});

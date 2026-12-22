@@ -13,5 +13,6 @@ export default defineConfig({
   plugins: [vazirmatnFiles(here), react()],
   server: { host: "127.0.0.1", port: 5173, strictPort: true, proxy },
   preview: { host: "127.0.0.1", port: 5173, strictPort: true, proxy },
+  build: { license: { fileName: "licenses.md" } },   // the notices Glisse and the other packages ask us to pass on
   test: { environment: "jsdom", globals: true, setupFiles: ["src/test/setup.ts"] },
 });
