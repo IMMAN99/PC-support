@@ -78,6 +78,20 @@ describe("job money flow", () => {
     assert.ok(q.doneAt);
     assert.equal((await balanceOf(customer.userId)).heldForJobs, credits);
   });
+  it("done is one step: refused, the request stays as it was; accepted, both moves are in its history", async () => {
+    const { request, customer, quoteId } = await quoted();
+    await cust(customer, request.code, quoteId, "accept");
+    const state = async () => [(await prisma.serviceRequest.findUniqueOrThrow({ where: { id: request.id } })).status, (await prisma.quote.findUniqueOrThrow({ where: { id: quoteId } })).status];
+    const refused = await post(t1.agent, `/api/requests/${request.id}/quote/done`);
+    assert.deepEqual([refused.status, refused.body.message], [409, "NOTE_REQUIRED"]);
+    assert.deepEqual(await state(), ["assigned", "accepted"]);
+    assert.equal((await post(t1.agent, `/api/requests/${request.id}/quote/done`, { note: "انجام شد" })).status, 200);
+    assert.deepEqual(await state(), ["resolved", "done"]);
+    const events = await prisma.requestEvent.findMany({ where: { requestId: request.id }, orderBy: { createdAt: "asc" } });
+    assert.deepEqual(events.slice(-2).map((e) => [e.fromStatus, e.toStatus, e.note]), [["assigned", "in_progress", null], ["in_progress", "resolved", "انجام شد"]]);
+    const audit = await prisma.auditLog.findMany({ where: { target: request.id, action: { in: ["request.in_progress", "request.resolved"] } }, orderBy: { createdAt: "asc" } });
+    assert.deepEqual(audit.map((a) => a.details), [{ from: "assigned", to: "in_progress" }, { from: "in_progress", to: "resolved" }]);
+  });
   it("customer confirm charges once", async () => {
     const { request, customer, quoteId, credits } = await quoted();
     await cust(customer, request.code, quoteId, "accept");
