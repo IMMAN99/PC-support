@@ -34,6 +34,19 @@ describe("customer credits page", () => {
     expect(await screen.findByText("۷۰")).toBeTruthy();
     expect(screen.getByText("۱۰")).toBeTruthy();
   });
+  it("says beside the pay buttons what comes back and what can be withdrawn", async () => {
+    show("/customer/credits");
+    const p = await screen.findByText(/اگر کاری انجام نشود/);
+    expect(p.textContent).toBe("اگر کاری انجام نشود یا اعتراضت پذیرفته شود، اعتبارش برمی‌گردد. اعتبار خریداری‌شده و اعتبار طرح را نمی‌توانی از پنل برداشت کنی؛ فقط اعتبار پولی‌ای که بعد از پذیرش اعتراض یا با تصمیم پشتیبانی برگشته قابل برداشت است. برای انصراف از خرید با ۰۲۱-۸۸۹۷۲۲۱۱ تماس بگیر. شرایط استفاده");
+    expect(p.closest("section")!.querySelector(".credit-packs")).toBeTruthy();
+    expect(screen.getByRole("link", { name: "۰۲۱-۸۸۹۷۲۲۱۱" }).getAttribute("href")).toBe("tel:+982188972211");
+    expect(screen.getByText("اعتبار پولی‌ای را که بعد از پذیرش اعتراض یا با تصمیم پشتیبانی برگشته، می‌توانی به حساب بانکی به نام خودت برداشت کنی.")).toBeTruthy();
+  });
+  it("links to the terms on the public site", async () => {
+    Object.defineProperty(window, "location", { configurable: true, value: { ...window.location, protocol: "https:", hostname: "portal.example.test", port: "", assign } });
+    show("/customer/credits");
+    expect((await screen.findByRole("link", { name: "شرایط استفاده" })).getAttribute("href")).toBe("https://example.test/#terms");
+  });
   it("pack cards show their Toman prices", async () => {
     show("/customer/credits");
     expect(await screen.findByText(/۴۲۰٬۰۰۰/)).toBeTruthy();
