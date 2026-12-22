@@ -1,41 +1,44 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { Component, lazy, Suspense, useEffect, useRef, useState, type ComponentType, type ReactNode } from "react";
 import { Link, matchPath, Navigate, NavLink, Route, Routes, useLocation, useNavigate } from "react-router";
 import { homeFor, usePermissions, useSession } from "./session";
 import { landingFor } from "./roleHome";
 import { api, faDigits } from "./api";
 import { HumanCheckStatus } from "./humanCheck";
-import { OnlinePill, ThemeToggle } from "./components/ui";
+import { ErrorCard, OnlinePill, ThemeToggle } from "./components/ui";
 import { SignIn } from "./pages/SignIn";
 import { SignUp } from "./pages/SignUp";
 import { Forgot, Reset } from "./pages/Password";
-import { Verify } from "./pages/Verify";
-import { Apply } from "./pages/Apply";
 import { PolicyPage } from "./pages/Policy";
-import { Availability, TechnicianHome } from "./pages/TechnicianHome";
-import { AdminWork } from "./pages/AdminWork";
-import { AdminTotp } from "./pages/AdminTotp";
-import { AdminApplications } from "./pages/AdminApplications";
-import { AdminHome } from "./pages/AdminHome";
-import { AdminStats } from "./pages/AdminStats";
-import { AdminOnsite } from "./pages/AdminOnsite";
-import { TechnicianWallet } from "./pages/TechnicianWallet";
-import { AdminAdjustments, AdminCashouts, AdminCredits, AdminDebts, AdminDisputes, AdminJobs, AdminPayments, AdminPayouts, AdminPrices, AdminSubscriptions } from "./pages/AdminMoney";
 import { useAdminCounts } from "./adminCounts";
-import { AdminReview } from "./pages/AdminReview";
-import { AdminChangeRequest, AdminChangeRequests } from "./pages/AdminChangeRequests";
-import { Leave } from "./pages/Leave";
-import { AdminLeave } from "./pages/AdminLeave";
-import { AdminAdmins } from "./pages/AdminAdmins";
-import { AdminAudit } from "./pages/AdminAudit";
-import { AdminOutbox } from "./pages/AdminOutbox";
-import { AdminRequests } from "./pages/AdminRequests";
-import { RequestDetail } from "./components/RequestDetail";
-import { CustomerHome } from "./pages/CustomerHome";
-import { CustomerCredits } from "./pages/CustomerCredits";
-import { CustomerNewRequest } from "./pages/CustomerNewRequest";
-import { CustomerRequest } from "./pages/CustomerRequest";
-import { CustomerInfo } from "./pages/CustomerInfo";
-import { Account } from "./pages/Account";
+
+/** Pages are loaded by group, so a customer never downloads the staff pages. */
+const group = <M extends Record<string, ComponentType<any>>>(load: () => Promise<M>) =>
+  <K extends keyof M>(name: K) => lazy(async () => ({ default: (await load())[name] }));
+
+const customer = group(() => import("./pages/customerPages"));
+const CustomerHome = customer("CustomerHome"), CustomerCredits = customer("CustomerCredits"), CustomerNewRequest = customer("CustomerNewRequest"),
+  CustomerRequest = customer("CustomerRequest"), CustomerInfo = customer("CustomerInfo");
+
+const technician = group(() => import("./pages/technicianPages"));
+const Verify = technician("Verify"), Apply = technician("Apply"), Availability = technician("Availability"), TechnicianHome = technician("TechnicianHome"),
+  TechnicianWallet = technician("TechnicianWallet"), Leave = technician("Leave"), Account = technician("Account"), RequestDetail = technician("RequestDetail");
+
+const admin = group(() => import("./pages/adminPages"));
+const AdminTotp = admin("AdminTotp"), AdminHome = admin("AdminHome"), AdminApplications = admin("AdminApplications"), AdminReview = admin("AdminReview"),
+  AdminAdmins = admin("AdminAdmins"), AdminAudit = admin("AdminAudit"), AdminRequests = admin("AdminRequests"), AdminWork = admin("AdminWork"),
+  AdminChangeRequest = admin("AdminChangeRequest"), AdminChangeRequests = admin("AdminChangeRequests"), AdminLeave = admin("AdminLeave"),
+  AdminStats = admin("AdminStats"), AdminOnsite = admin("AdminOnsite"), AdminPayments = admin("AdminPayments"), AdminCredits = admin("AdminCredits"),
+  AdminAdjustments = admin("AdminAdjustments"), AdminCashouts = admin("AdminCashouts"), AdminPrices = admin("AdminPrices"), AdminDisputes = admin("AdminDisputes"),
+  AdminJobs = admin("AdminJobs"), AdminDebts = admin("AdminDebts"), AdminPayouts = admin("AdminPayouts"), AdminSubscriptions = admin("AdminSubscriptions");
+const AdminOutbox = import.meta.env.DEV ? group(() => import("./pages/AdminOutbox"))("AdminOutbox") : null; // C-23: development builds only
+
+/** A page file that cannot load (an old tab after a new deploy) shows `fallback` instead of a blank page; going to another page tries again. */
+class LoadBoundary extends Component<{ at: string; fallback: (error: unknown) => ReactNode; children: ReactNode }, { error: unknown }> {
+  state = { error: null as unknown };
+  static getDerivedStateFromError(error: unknown) { return { error }; }
+  componentDidUpdate(prev: { at: string }) { if (this.state.error && prev.at !== this.props.at) this.setState({ error: null }); }
+  render() { return this.state.error ? this.props.fallback(this.state.error) : this.props.children; }
+}
 
 /** UI-only routing. The server decides every permission; these redirects only avoid showing dead ends. */
 function Require({ role, children, totp = true }: { role: "admin" | "technician" | "customer"; children: ReactNode; totp?: boolean }) {
@@ -98,13 +101,11 @@ export function titleFor(pathname: string): string {
   return `${hit ? hit[1] : "صفحه پیدا نشد"} | ${SITE_NAME}`;
 }
 
-/** Sets the route's title and, after a route change (not the first load), moves focus to the page heading so screen readers announce the new page. */
-function RouteEffects() {
-  const { pathname } = useLocation();
-  const first = useRef(true);
+/** After a route change (not the first load), moves focus to the page heading so screen readers announce the new page. Inside Suspense, so it waits for the page's file. */
+function RouteFocus({ firstKey }: { firstKey: string }) {
+  const { pathname, key } = useLocation();
   useEffect(() => {
-    document.title = titleFor(pathname);
-    if (first.current) { first.current = false; return; }
+    if (key === firstKey) return;
     const t = setTimeout(() => {
       const target = document.querySelector<HTMLElement>("main h1") ?? document.querySelector<HTMLElement>("main");
       if (!target) return;
@@ -178,7 +179,7 @@ export function TopBar() {
       <div className="right">
         {me && <OnlinePill />}
         {customer && <Link to="/customer/new" className="btn btn-primary hdr-cta">درخواست جدید</Link>}
-        {admin && <Availability compact />}
+        {admin && <LoadBoundary at={location.pathname} fallback={() => null}><Suspense fallback={null}><Availability compact /></Suspense></LoadBoundary>}
         <ThemeToggle />
         {me && <button type="button" className={`btn-ghost${menu ? " desk" : ""}`} onClick={() => void out()}>خروج</button>}
         {menu && <button type="button" ref={menuBtn} className="menu-btn" aria-label="منو" aria-expanded={open} aria-controls="adminMenu" onClick={() => setOpen((o) => !o)}>
@@ -222,13 +223,17 @@ function AdminStart() {
 
 export function App() {
   const { me } = useSession();
+  const { pathname, key } = useLocation();
+  const firstKey = useRef(key);
+  useEffect(() => { document.title = titleFor(pathname); }, [pathname]);
   return (
     <div className={`pv-shell${hasSide(me) ? " has-side" : ""}`}>
       <SkipLink />
       <HumanCheckStatus />
-      <RouteEffects />
       <TopBar />
       <div className="pv-main">
+      <LoadBoundary at={pathname} fallback={(error) => <main><ErrorCard error={error} onRetry={() => window.location.reload()} /></main>}>
+      <Suspense fallback={<main><p className="muted">در حال بارگذاری…</p></main>}>
       <Routes>
         <Route path="/" element={<Home />} />
         <Route path="/signin" element={<Guest><SignIn /></Guest>} />
@@ -250,7 +255,7 @@ export function App() {
         <Route path="/admin/applications/:id" element={<Require role="admin"><AdminReview /></Require>} />
         <Route path="/admin/admins" element={<Require role="admin"><AdminAdmins /></Require>} />
         <Route path="/admin/audit" element={<Require role="admin"><AdminAudit /></Require>} />
-        {import.meta.env.DEV && <Route path="/admin/outbox" element={<Require role="admin"><AdminOutbox /></Require>} />}
+        {AdminOutbox && <Route path="/admin/outbox" element={<Require role="admin"><AdminOutbox /></Require>} />}
         <Route path="/admin/requests" element={<Require role="admin"><AdminRequests /></Require>} />
         <Route path="/admin/requests/:id" element={<Require role="admin"><RequestDetail role="admin" /></Require>} />
         <Route path="/admin/work" element={<Require role="admin"><AdminWork /></Require>} />
@@ -279,6 +284,9 @@ export function App() {
         <Route path="/customer/info" element={<Require role="customer"><CustomerInfo /></Require>} />
         <Route path="*" element={<main><h1>صفحه پیدا نشد</h1><Link to="/">بازگشت</Link></main>} />
       </Routes>
+      <RouteFocus firstKey={firstKey.current} />
+      </Suspense>
+      </LoadBoundary>
       </div>
       <footer className="pv-foot">© ۱۴۰۵ پشتیبان پی‌سی</footer>
     </div>
