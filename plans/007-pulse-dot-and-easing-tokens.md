@@ -1,6 +1,6 @@
 # 007 — Shared easing tokens and a cheaper online-dot pulse
 
-- **Status**: TODO
+- **Status**: DONE (7ee6e52, 5d20d94)
 - **Commit**: 9dc01af
 - **Severity**: LOW
 - **Category**: Cohesion & tokens / Performance

@@ -1,6 +1,6 @@
 # 005 — AI chat drawer: fade the scrim out with the slide and use the drawer curve
 
-- **Status**: TODO
+- **Status**: DONE (809e3ee)
 - **Commit**: 9dc01af
 - **Severity**: MEDIUM
 - **Category**: Choreography / Easing

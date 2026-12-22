@@ -1,6 +1,6 @@
 # 004 — Toast: stop the early hide on back-to-back toasts and drop `transition: all`
 
-- **Status**: TODO
+- **Status**: DONE (ed14e80, d212378)
 - **Commit**: 9dc01af
 - **Severity**: MEDIUM
 - **Category**: Interruptibility / Performance
