@@ -314,7 +314,7 @@ export const AUDIT_ACTIONS = [
   "declarations.accepted", "document.deleted", "document.uploaded", "document.viewed",
   "leave.approved", "leave.cancelled", "leave.end_approved", "leave.end_rejected", "leave.end_requested", "leave.rejected", "leave.requested",
   "request.cancelled", "request.created", "request.personal_data_erased", "request.unassigned", "request.viewed", "seed.demo", "sms.daily_cap_reached",
-  "technician.profile_updated", "technician.senior_removed", "technician.senior_set", "technician.signed_up",
+  "technician.profile_updated", "retention.ran", "technician.sign_up_existing", "technician.senior_removed", "technician.senior_set", "technician.signed_up",
 ];
 /** DES-03 (draft wording): readable names for the log. An action not listed here is shown as its key. */
 export const AUDIT_LABEL: Record<string, string> = {
@@ -340,7 +340,7 @@ export const AUDIT_LABEL: Record<string, string> = {
   "leave.end_rejected": "پایان زودتر مرخصی رد شد", "leave.end_requested": "پایان زودتر مرخصی خواسته شد", "leave.rejected": "مرخصی رد شد", "leave.requested": "مرخصی خواسته شد",
   "request.created": "درخواست مشتری ثبت شد", "request.viewed": "درخواست مشتری دیده شد", "seed.demo": "داده‌های نمونه ساخته شد",
   "technician.profile_updated": "پروفایل کارشناس عوض شد", "technician.senior_removed": "سطح ارشد برداشته شد", "technician.senior_set": "کارشناس ارشد شد",
-  "technician.signed_up": "کارشناس ثبت‌نام کرد",
+  "technician.signed_up": "کارشناس ثبت‌نام کرد", "technician.sign_up_existing": "ثبت‌نام با ایمیلی که حساب دارد", "retention.ran": "پاک‌سازی روزانه انجام شد",
 };
 export const AUDIT_GROUP_LABEL: Record<string, string> = {
   "account.": "حساب", "admin.": "مدیرها", "application.": "درخواست همکاری", "audit.": "گزارش فعالیت", "auth.": "ورود", "change_request.": "درخواست اصلاح",

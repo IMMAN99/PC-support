@@ -548,8 +548,12 @@ describe("retention: abandoned applications, deleted customers' open requests, e
 
   it("the daily run deletes nothing when the clock is far past the last activity", async () => {
     const c = await customerAgent(app);
-    await assert.rejects(runDaily(new Date(Date.now() + 400 * 86_400_000)), /clock/);
+    await assert.rejects(runDaily(new Date(Date.now() + 400 * 86_400_000)), /server's date/);
     assert.equal(await prisma.user.count({ where: { id: c.userId } }), 1);
+    assert.match(await runDaily(), /document\(s\) deleted/);
+    // activity written under the wrong clock doesn't open the way: the last run counts
+    await prisma.auditLog.create({ data: { action: "test.activity", createdAt: new Date(Date.now() + 399 * 86_400_000) } });
+    await assert.rejects(runDaily(new Date(Date.now() + 400 * 86_400_000)), /clock-is-right/);
     assert.match(await runDaily(), /document\(s\) deleted/);
   });
 });
