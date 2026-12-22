@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from "react";
-import { Button, Glass, Input, Progress, Slider } from "glisse";
+import { Button, Input, Progress, Slider } from "glisse";
 import ai from "../../assets/img/help-ai.webp";
 import soft from "../../assets/img/help-soft.webp";
 import hard from "../../assets/img/help-hard.webp";
@@ -7,7 +7,8 @@ import trackImg from "../../assets/img/help-track.webp";
 import session from "../../assets/img/remote-session.webp";
 import workshop from "../../assets/img/workshop-detail.webp";
 import { go } from "./App";
-import { Icon, PROBLEMS, Segmented, useSite, type Problem } from "./lib";
+import { Icon, Pane, PROBLEMS, Segmented, useSite, type Problem } from "./lib";
+import { buy, score, TOMAN, thousand, type Parts } from "./logic";
 
 const TEL = "tel:+982188972211";
 
@@ -33,13 +34,13 @@ export function Hero({ problem, pick, run }: { problem: Problem; pick: (p: Probl
           <div className="base" />
         </div>
         <div className="chips" role="group" aria-label={t("hero.chips.label")}>
-          {PROBLEMS.map((p) => <Button key={p} size="lg" className={`chip chip-${p}`} variant={p === problem ? "filled" : "glass"} aria-pressed={p === problem} onClick={() => { pick(p); setAsk(t(`hero.p.${p}.label`)); setHint(false); }}>{t(`hero.chip.${p}`)}</Button>)}
+          {PROBLEMS.map((p) => <span key={p} className={`chip chip-${p}`}><Button size="lg" variant={p === problem ? "filled" : "glass"} aria-pressed={p === problem} onClick={() => { pick(p); setAsk(t(`hero.p.${p}.label`)); setHint(false); }}>{t(`hero.chip.${p}`)}</Button></span>)}
         </div>
-        <Glass className="scan" variant="regular" aria-live="polite">
+        <div className="scan surface" aria-live="polite">
           <header><b>{t("hero.scan.result", { label: t(`hero.p.${problem}.label`) })}</b><span>{t("hero.scan.sample")}</span></header>
           <dl><dt><Icon name="check" />{t("hero.causes.title")}</dt><dd>{t(`hero.p.${problem}.causes`)}</dd><dt><Icon name="check" />{t("hero.self.title")}</dt><dd>{t(`hero.p.${problem}.self`)}</dd></dl>
           <button type="button" className="next" onClick={() => problem === "bsod" ? open("remote") : open("booking", problem === "slow" ? "ssd" : problem === "fan" ? "thermal" : undefined)}>{t(`hero.p.${problem}.next`)}<Icon name="arrow" /></button>
-        </Glass>
+        </div>
       </div>
       <form className="ask" onSubmit={submit} noValidate>
         <label htmlFor="ask">{t("hero.ask.label")}</label>
@@ -64,14 +65,14 @@ export function Help() {
       <h2 id="h-help">{t("help.title")}</h2>
       <Segmented w={132} aria-label={t("help.tabs.aria")} value={way} onValueChange={(v) => setWay(v as Way)} items={(Object.keys(WAYS) as Way[]).map((w) => ({ value: w, label: t(`help.tab.${w}.title`) }))} />
       <div className="photo">
-        <img key={img} data-glisse-backdrop="" src={img} alt="" />
-        <Glass className="pane" variant="regular">
+        <img key={img} loading="lazy" data-glisse-backdrop="" src={img} alt="" />
+        <Pane>
           <p className="sub">{t(`help.tab.${way}.sub`)}</p>
           <h3>{t(way === "ai" ? "help.tab.ai.title" : `help.panel.${way}.title`)}</h3>
           <p>{t(`help.panel.${way}.p`)}</p>
           <ul className="ticks">{Array.from({ length: count }, (_, i) => <li key={i}><Icon name="check" />{t(`help.panel.${way}.li.${i + 1}`)}</li>)}</ul>
           <Button size="lg" variant="filled" onClick={act}>{t(`help.panel.${way}.button`)}</Button>
-        </Glass>
+        </Pane>
       </div>
     </section>
   );
@@ -83,33 +84,24 @@ export function Remote() {
     <section id="remote" aria-labelledby="h-remote">
       <div className="split">
         <div className="photo tall">
-          <img data-glisse-backdrop="" src={session} alt="" />
-          <Glass className="pane low" variant="regular"><b>{t("remote.fact.permission.title")}</b><p>{t("remote.fact.permission.text")}</p></Glass>
+          <img loading="lazy" data-glisse-backdrop="" src={session} alt="" />
+          <Pane><b>{t("remote.fact.permission.title")}</b><p>{t("remote.fact.permission.text")}</p></Pane>
         </div>
         <div>
           <h2 id="h-remote">{t("remote.title")}</h2>
           <p className="lead">{t("remote.lead")}</p>
-          <ol className="steps">{[1, 2, 3].map((i) => <li key={i}><Glass className="num" aria-hidden="true">{t(`remote.step${i}.num`)}</Glass><div><h3>{t(`remote.step${i}.title`)}</h3><p>{t(`remote.step${i}.text`)}</p></div></li>)}</ol>
+          <ol className="steps">{[1, 2, 3].map((i) => <li key={i}><div className="num surface" aria-hidden="true">{t(`remote.step${i}.num`)}</div><div><h3>{t(`remote.step${i}.title`)}</h3><p>{t(`remote.step${i}.text`)}</p></div></li>)}</ol>
           <Button size="lg" variant="filled" onClick={() => open("remote")}>{t("remote.intro.request")}</Button>
         </div>
       </div>
       <div className="folds">
-        <Glass className="fold" variant="regular"><details><summary>{t("remote.notpossible.title")}</summary><p>{t("remote.notpossible.lead")}</p><ul>{[1, 2, 3, 4, 5, 6, 7].map((i) => <li key={i}>{t(`remote.notpossible.${i}`)}</li>)}</ul><Button size="lg" onClick={() => open("booking")}>{t("remote.notpossible.button")}</Button></details></Glass>
-        <Glass className="fold" variant="regular"><details><summary>{t("remote.safety.title")}</summary><ul>{[1, 2, 3, 4, 5].map((i) => <li key={i}>{t(`remote.safety.${i}`)}</li>)}</ul></details></Glass>
+        <div className="fold surface"><details><summary>{t("remote.notpossible.title")}</summary><p>{t("remote.notpossible.lead")}</p><ul>{[1, 2, 3, 4, 5, 6, 7].map((i) => <li key={i}>{t(`remote.notpossible.${i}`)}</li>)}</ul><Button size="lg" onClick={() => open("booking")}>{t("remote.notpossible.button")}</Button></details></div>
+        <div className="fold surface"><details><summary>{t("remote.safety.title")}</summary><ul>{[1, 2, 3, 4, 5].map((i) => <li key={i}>{t(`remote.safety.${i}`)}</li>)}</ul></details></div>
       </div>
     </section>
   );
 }
 
-/* Same formula as the live page (assets/js/site/app.js bottleneckScore): an illustration, not a measurement. */
-type Parts = { cpu: string; ram: string; storage: string };
-function score({ cpu, ram, storage }: Parts): [number, "storage" | "ram" | "cpu" | "balanced"] {
-  let s = 90;
-  s -= storage === "hdd" ? 45 : storage === "sata" ? 15 : 0;
-  s -= ram === "low" ? 30 : ram === "mid" ? 10 : 0;
-  s -= cpu === "low" ? 20 : cpu === "mid" ? 5 : 0;
-  return [Math.max(25, Math.min(98, s)), storage === "hdd" ? "storage" : ram === "low" ? "ram" : cpu === "low" ? "cpu" : "balanced"];
-}
 const CHOICES: [keyof Parts, string[]][] = [["cpu", ["low", "mid", "high"]], ["ram", ["low", "mid", "high"]], ["storage", ["hdd", "sata", "nvme"]]];
 const SPEED: [string, number][] = [["hdd", 190], ["sata", 560], ["nvme", 7450], ["gen5", 14900]];
 const RAM: [string, number][] = [["ddr3", 12.8], ["ddr4", 25.6], ["ddr5", 51.2]];   // GB/s on one 0-60 scale, as on the live page
@@ -131,18 +123,18 @@ export function Slow() {
             <Segmented w={112} aria-label={t(`slow.${part}.label`)} value={parts[part]} onValueChange={(v) => setParts({ ...parts, [part]: v })} items={ids.map((id) => ({ value: id, label: part === "ram" && id === "high" ? t("slow.ram.high").replace(/ (یا بیشتر|or more)/, "+") : t(`slow.${part}.${id}`) }))} />
           </div>)}
         </div>
-        <Glass className="meter" variant="regular" aria-live="polite">
+        <div className="meter surface" aria-live="polite">
           <span>{t("sim.pill")}</span><strong>{t("unit.percent", { n: value })}</strong>
           <Progress aria-label={t("sim.pill")} value={value} max={100} />
           <h3>{t(`sim.${weak}.title`)}</h3><p>{t(`sim.${weak}.desc`)}</p>
           <p className="after">{better === null ? t("sim.upgrade.none") : <>{t("sim.upgrade.label")} <b>{t("unit.percent", { n: better })}</b></>}</p>
           <p className="fine">{t("slow.bottleneck.note1.title")}. {t("slow.bottleneck.note1.text")}</p>
-        </Glass>
-      </div> : tab === "speed" ? <Glass className="speed" variant="regular">
+        </div>
+      </div> : tab === "speed" ? <div className="speed surface">
         <h3>{t("slow.speed.title")}</h3><p>{t("slow.speed.lead")}</p>
         <ul>{SPEED.map(([id, mb]) => <li key={id}><b>{t(`slow.bench.btn.${id}`)}</b><i><s style={{ width: `${Math.max(1.2, mb / 149)}%` }} /></i><span>{t(`bench.${id}.read`)}</span></li>)}</ul>
         <p className="fine">{t("slow.bench.note")}</p>
-      </Glass> : <Glass className="speed" variant="regular">
+      </div> : <div className="speed surface">
         <h3>{t("slow.ram.title")}</h3><p>{t("slow.ram.lead")}</p>
         <b>{t("slow.ram.amt.head")}</b>
         <Segmented w={96} aria-label={t("slow.ram.amt.head")} value={amt} onValueChange={setAmt} items={["4", "8", "16", "32", "64"].map((v) => ({ value: v, label: t(`ram.amt.${v}`) }))} />
@@ -152,14 +144,11 @@ export function Slow() {
         <ul>{RAM.filter(([id]) => id === ddr || id === "ddr3").reverse().map(([id, gb]) => <li key={id}><b className="latin">{id.toUpperCase()}</b><i><s style={{ width: `${gb / 0.6}%` }} /></i><span>{t(`ram.${id}.speed`)}</span></li>)}</ul>
         {ddr !== "ddr3" && <p><strong>{t(`ram.${ddr}.diff`)}</strong></p>}
         <p className="fine">{t("slow.ram.note")}</p>
-      </Glass>}
+      </div>}
     </section>
   );
 }
 
-/* Same prices as the live page (assets/js/site/app.js PRICING). */
-const TOMAN = 7000, thousand = (v: number) => Math.round(v / 1000) * 1000;
-const buy = (c: number) => { const off = c >= 900 ? 10 : c >= 300 ? 5 : 0; return { off, toman: thousand(c * TOMAN * (100 - off) / 100) }; };
 const JOBS: [string, number][] = [["software", 30], ["driver", 30], ["virus", 60], ["windows", 90], ["visit", 50]];
 const PLANS: [string, number, number][] = [["home", 300, 5], ["office", 900, 10]];
 export function Plans() {
@@ -171,14 +160,14 @@ export function Plans() {
       <h2 id="h-plans">{t("plans.title")}</h2>
       <p className="lead">{t("plans.lead.1")} {n(15)} {t("plans.lead.2")}</p>
       <div className="prices">
-        <Glass className="calc" variant="regular">
+        <div className="calc surface">
           <h3>{t("plans.buy.title")}</h3>
           <p className="big">{n(p.toman)} <small>{t("unit.toman.word")}</small></p>
           <p className="after">{t("credit.cap.chip", { n: credits })}{p.off > 0 && <span className="flag good">{t("price.off", { n: p.off })}</span>}</p>
           <div dir="ltr"><Slider aria-label={t("plans.buy.title")} aria-valuetext={t("credit.cap.chip", { n: credits })} min={30} max={1200} step={30} value={credits} onValueChange={setCredits} /></div>
           <div className="packs">{[60, 300, 900].map((c) => <Button key={c} size="lg" variant={credits === c ? "filled" : "glass"} aria-pressed={credits === c} onClick={() => setCredits(c)}>{t("credit.cap.chip", { n: c })}</Button>)}</div>
           <p className="fine">{t("plans.buy.note")}</p>
-        </Glass>
+        </div>
         <div className="jobs">
           <h3>{t("plans.jobs.title")}</h3>
           <table><thead><tr><th scope="col">{t("plans.jobs.col.job")}</th><th scope="col">{t("plans.jobs.col.credits")}</th><th scope="col">{t("plans.jobs.col.toman")}</th></tr></thead>
@@ -187,11 +176,11 @@ export function Plans() {
         </div>
       </div>
       <h3 className="mid">{t("plans.monthly.title")}</h3>
-      <div className="plans">{PLANS.map(([id, c, off]) => <Glass key={id} className="plan" variant="regular">
+      <div className="plans">{PLANS.map(([id, c, off]) => <div key={id} className="plan surface">
         <b>{t("plans.name", { name: t(`plans.${id}.name`) })}{id === "office" && <span className="flag">{t("plans.popular")}</span>}</b>
         <p className="big">{n(thousand(c * TOMAN * (100 - off) / 100))} <small>{t("plans.permonth")}</small></p>
         <ul className="ticks">{[t("plans.credits", { n: c, hours: c / 60 }), t(`plans.${id}.who`), t("plans.perk.free"), t("plans.perk.queue")].map((x) => <li key={x}><Icon name="check" />{x}</li>)}</ul>
-      </Glass>)}</div>
+      </div>)}</div>
       <p className="fine">{t("plans.monthly.note")} <a href={TEL} dir="ltr">{t("plans.monthly.phone")}</a></p>
     </section>
   );
@@ -205,15 +194,15 @@ export function Office() {
       <h2 id="h-office">{t("office.title")}</h2>
       <Segmented w={164} aria-label={t("office.tabs.aria")} value={where} onValueChange={setWhere} items={["office", "visit"].map((v) => ({ value: v, label: t(`office.tab.${v}`) }))} />
       <div className="photo">
-        <img data-glisse-backdrop="" src={workshop} alt="" />
-        <Glass className="pane" variant="regular">
+        <img loading="lazy" data-glisse-backdrop="" src={workshop} alt="" />
+        <Pane>
           <h3>{t(`office.panel.${where}.title`)}</h3>
           <p>{t(where === "office" ? "office.panel.office.address" : "office.panel.visit.text")}</p>
           <p><b>{t(where === "office" ? "office.panel.office.hours" : "office.panel.visit.area")}</b></p>
           <p className="call"><Icon name="phone" />{t("office.call.label")} <a href={TEL} dir="ltr">{t("office.call.number")}</a></p>
           <Button size="lg" variant="filled" onClick={() => open("booking")}>{t("office.book")}</Button>
           <p className="fine"><b>{t("office.warranty.title")}</b> {t("office.warranty.text")}</p>
-        </Glass>
+        </Pane>
       </div>
     </section>
   );
@@ -227,8 +216,8 @@ export function Faq() {
     <section id="faq" aria-labelledby="h-faq">
       <h2 id="h-faq">{t("faq.title")}</h2>
       <Segmented w={124} aria-label={t("faq.filters.aria")} value={cat} onValueChange={setCat} items={["all", "remote", "ai", "repair"].map((v) => ({ value: v, label: t(`faq.filter.${v}`) }))} />
-      <Glass className="qa" variant="regular">{QA.filter(([, c]) => cat === "all" || c === cat).map(([i]) => <details key={i}><summary>{t(`faq.q${i}`)}</summary>
-        <p>{i === 4 ? `${t("faq.a4.1")} ${n(15)} ${t("faq.a4.2")}` : t(`faq.a${i}`)}</p></details>)}</Glass>
+      <div className="qa surface">{QA.filter(([, c]) => cat === "all" || c === cat).map(([i]) => <details key={i}><summary>{t(`faq.q${i}`)}</summary>
+        <p>{i === 4 ? `${t("faq.a4.1")} ${n(15)} ${t("faq.a4.2")}` : t(`faq.a${i}`)}</p></details>)}</div>
       <div className="band"><p><b>{t("faq.more.title")}</b> {t("faq.more.text")}</p><Button size="lg" onClick={() => open("chat")}>{t("faq.more.button")}</Button></div>
     </section>
   );
@@ -246,6 +235,7 @@ export function Footer({ cookies }: { cookies: () => void }) {
         <div><b>{t("footer.phone.label")}</b><p><a href={TEL} dir="ltr">{t("footer.phone")}</a></p></div>
       </div>
       <p className="fine">{t("footer.copyright")} · {t("footer.operator.lead")} {t("footer.operator.name")} · {t("demo.foot")} · <button type="button" className="link" onClick={cookies}>{t("footer.cookie.settings")}</button></p>
+      <p className="fine legal-links">{(["privacy", "terms", "cookies"] as const).map((k) => <button key={k} type="button" className="link" onClick={() => open(k)}>{t(`legal.tab.${k}`)}</button>)}</p>
     </footer>
   );
 }

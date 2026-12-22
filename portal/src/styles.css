@@ -8,16 +8,16 @@
   --accent: #9A3412; --orange: #FF6B2C; --orange-ink: #1A0A02; --bad: #B91C1C; --bad-bg: #FDECEC;
   --field: #7A879E; --shadow: rgba(19,33,60,.35);
   --blue-bg: #E2ECFB; --blue-ink: #1D4ED8; --amber-bg: #FEF3C7; --amber-ink: #92400E;
-  --glow-a: rgba(255,107,44,.12); --glow-b: rgba(37,99,235,.16); --hero-top: #FFFFFF; --hero-bot: #F5F8FC; --glass-hdr: rgba(255,255,255,.72);   /* glows and hero wash: same values as assets/site.css */
+  --glow-a: rgba(255,107,44,.12); --glow-b: rgba(37,99,235,.16); --hero-top: #FFFFFF; --hero-bot: #F5F8FC;   /* glows and hero wash: same values as assets/site.css */
   --ring: var(--ink); --solid-bad: #B91C1C; --r-card: 24px; --r-pill: 999px; --sh-card: 0 18px 40px -26px var(--shadow); --on: #1FA463; --off: var(--field);   /* off switch ≥ 3:1 */
   color-scheme: light;
 }
 :root[data-theme="dark"] {
   --bg: #0B1424; --card: #172846; --ink: #E8EEF8; --muted: #C2CDDF; --soft: #AEBBD0; --line: #24365D;
   --frame: #0F1B31; --peach: #3A2418; --peach-ink: #FFB38A; --blue2: #16294A; --green: #123A2A; --green-ink: #7FE7B5;
-  --accent: #FF8A55; --bad: #FCA5A5; --bad-bg: #3A1518; --field: #6B7FA6; --shadow: rgba(0,0,0,.6);
+  --accent: #FFA57E; --bad: #FCA5A5; --bad-bg: #3A1518; --field: #6B7FA6; --shadow: rgba(0,0,0,.6);
   --blue-bg: #1B3160; --blue-ink: #A9C8FF; --amber-bg: #3B2D0E; --amber-ink: #FCD34D; --solid-bad: #DC2626;
-  --glow-a: rgba(255,107,44,.26); --glow-b: rgba(59,130,246,.34); --hero-top: #15284D; --hero-bot: #0F1B31; --glass-hdr: rgba(15,27,49,.72);
+  --glow-a: rgba(255,107,44,.26); --glow-b: rgba(59,130,246,.34); --hero-top: #15284D; --hero-bot: #0F1B31;
   color-scheme: dark;
 }
 * { box-sizing: border-box; }
@@ -540,8 +540,8 @@ main.wide > .filters { padding: 8px 10px; background: var(--card); border: 1px s
 /* ---------- Glisse prototype: content surfaces and control layout ----------
    Controls and navigation are Liquid Glass (Glisse); content (cards, tables, notes) sits on a calmer translucent sheet,
    so text keeps its contrast and glass is never stacked on glass. Only layout is set on Glisse elements here. */
-:root { --sheet: rgb(255 255 255 / .8); --sheet-line: rgb(255 255 255 / .9); --glow-a: rgba(255,107,44,.17); --glow-b: rgba(37,99,235,.19); --glass-hdr: rgb(255 255 255 / .5); --hero-top: #EAF1FE; --hero-bot: #DCE7FB; }
-:root[data-theme="dark"] { --sheet: rgb(18 32 62 / .72); --sheet-line: rgb(255 255 255 / .1); --glow-a: rgba(255,107,44,.34); --glow-b: rgba(59,130,246,.46); --hero-top: #142650; --hero-bot: #0C1730; --glass-hdr: rgb(12 23 48 / .5); }
+:root { --sheet: rgb(255 255 255 / .8); --sheet-line: rgb(255 255 255 / .9); --glow-a: rgba(255,107,44,.16); --glow-b: rgba(37,99,235,.18); --hero-top: #EAF1FE; --hero-bot: #DCE7FB; }
+:root[data-theme="dark"] { --sheet: rgb(18 32 62 / .72); --sheet-line: rgb(255 255 255 / .1); --glow-a: rgba(255,107,44,.2); --glow-b: rgba(59,130,246,.3); --hero-top: #142650; --hero-bot: #0C1730; }
 .card, main.wide > .filters, .switch-card { background: var(--sheet); border-color: var(--sheet-line); }
 .card.tile-hot { background: color-mix(in srgb, var(--peach) 82%, transparent); border-color: var(--orange); }
 .req-card.needs-reply { background: color-mix(in srgb, var(--amber-bg) 88%, transparent); border-color: var(--amber-ink); }
@@ -558,7 +558,8 @@ table.pv-q { background: var(--sheet); border: 1px solid var(--sheet-line); bord
 .q-claim.lg-button { justify-content: center; }
 .seg, .entry-tabs { --lg-tab-width: min(148px, (100vw - 40px) / var(--lg-tabs, 2)); }   /* an accepted exception: glisse-tokens.css */
 .seg-6 { --lg-tab-width: min(104px, (100vw - 40px) / 6); }
-.topbar-glass { position: absolute; inset: 0; border-radius: 0; }
+.topbar-glass { position: absolute; inset: 0; border-radius: 0; --lg-glass: rgb(255 255 255 / .8); }
+:root[data-theme="dark"] .topbar-glass { --lg-glass: rgb(12 23 48 / .84); }   /* text scrolls under the bar: enough tint to read its labels */
 .topbar > * { position: relative; } .topbar > .topbar-glass { position: absolute; } .topbar > .topbar-menu, .topbar > .menu-backdrop { position: absolute; }
 .arrow-link { display: inline-flex; align-items: center; gap: 4px; min-height: 32px; font-weight: 700; }
 .arrow-link .ic, .btn .ic { width: 18px; height: 18px; color: inherit; }
@@ -591,4 +592,7 @@ main.wide > label.field { max-width: 420px; }
 /* customer credits: pack cards */
 .credit-packs { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin: 12px 0; }
 .credit-packs li { display: flex; flex-direction: column; gap: 6px; align-items: flex-start; }
-.switch-hold { min-height: 132px; width: min(480px, 100%); }   /* keeps the place of the availability card while the queue loads */
+.switch-hold { min-height: 143px; width: min(480px, 100%); }
+@media (max-width: 559px) { .switch-hold { min-height: 193px; } }   /* keeps the place of the availability card while the queue loads */
+.topbar .right > span:not(.pill-online) { display: inline-flex; align-items: center; }
+.card .row + h3, .card .lg-button + h3 { margin-top: 16px; }

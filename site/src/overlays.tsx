@@ -1,7 +1,8 @@
 import { useState, type FormEvent } from "react";
-import { Button, Checkbox, Glass, Input, Modal, Select, Sheet, Switch } from "glisse";
+import { Button, Checkbox, Input, Modal, Select, Sheet, Switch } from "glisse";
 import { go, LINKS } from "./App";
-import { Icon, isMobile, useSite } from "./lib";
+import { Icon, useSite } from "./lib";
+import { isMobile } from "./logic";
 
 interface Show { open: boolean; onOpenChange: (open: boolean) => void }
 
@@ -74,13 +75,14 @@ export function Login({ open, onOpenChange }: Show) {
 
 /** Opt-in, as on the live page: the theme and language are remembered only after a yes. */
 export function Consent({ choose }: { choose: (prefs: boolean) => void }) {
-  const { t } = useSite();
+  const { t, open } = useSite();
   const [more, setMore] = useState(false), [prefs, setPrefs] = useState(false);
-  return <Glass className="consent" variant="regular" role="region" aria-label={t("consent.title")}>
+  return <div className="consent surface" role="region" aria-label={t("consent.title")}>
     <h3>{t("consent.title")}</h3><p>{t("consent.banner.other")}</p>
+    <p className="legal-links"><button type="button" className="link" onClick={() => open("cookies")}>{t("consent.link.cookies")}</button><button type="button" className="link" onClick={() => open("privacy")}>{t("consent.link.privacy")}</button></p>
     {more && <><label><span><b>{t("consent.essential.title")}</b> {t("consent.essential.text")}</span><Switch aria-label={t("consent.essential.title")} checked disabled /></label>
       <label><span><b>{t("consent.prefs.title")}</b> {t("consent.prefs.text")}</span><Switch aria-label={t("consent.prefs.title")} checked={prefs} onCheckedChange={setPrefs} /></label><p className="fine">{t("consent.none")}</p></>}
     <div className="row">{more ? <Button size="lg" variant="filled" onClick={() => choose(prefs)}>{t("consent.save")}</Button> : <>
       <Button size="lg" onClick={() => choose(true)}>{t("consent.btn.acceptall")}</Button><Button size="lg" onClick={() => choose(false)}>{t("consent.btn.essential")}</Button><Button size="lg" onClick={() => setMore(true)}>{t("consent.more")}</Button></>}</div>
-  </Glass>;
+  </div>;
 }

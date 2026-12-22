@@ -26,7 +26,7 @@
    --lg-field-outline  a field's hairline: 1.08:1 by default, WCAG 1.4.11 needs 3:1. It is drawn half a pixel wide, so the colour is strong.
    --lg-segment-*      the selected label on a dark page: 3.6:1 by default, 4.5:1 is needed.
    --lg-tab-width      the fixed 84px item width cuts Persian labels (set by each app's Segmented wrapper).
-   --lg-field-glass    the site's bottom bar, which has page text passing under it (site.css). */
+   --lg-field-glass    the site's bars and hero chips, which have page text or a picture under them (site.css). */
 :root { --lg-field-outline: #0B1424; }
 :root[data-theme="dark"] { --lg-field-outline: #DCE6F8; --lg-segment-thumb: #3F5C9E; --lg-segment-track: rgb(6 14 32 / .5); }
 .lg-tab-labels { reading-flow: source-order; }

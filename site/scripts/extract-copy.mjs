@@ -1,4 +1,4 @@
-// The approved copy stays in one place: this reads it from the live page and assets/i18n and writes src/copy.json. Never edit copy.json by hand.
+// The approved copy stays in one place: this reads it from the live page and assets/i18n and writes src/copy.fa.json and src/copy.en.json. Never edit those by hand.
 import { readFileSync, writeFileSync, readdirSync } from "node:fs";
 import vm from "node:vm";
 const root = new URL("../../", import.meta.url);
@@ -13,10 +13,18 @@ for (const m of html.matchAll(/<[^>]*data-i18n-attr="([^"]+)"[^>]*>/g)) for (con
   if (k && v) fa[k] ??= v[1];
 }
 Object.assign(fa, dict.fa);
-const src = ["App", "sections", "overlays", "guide", "booking", "lib"].map((f) => readFileSync(new URL(`../src/${f}.tsx`, import.meta.url), "utf8")).join("\n");
-const prefixes = /^(hero|office|sim|plans|slow|bench|help|remote|faq|rform|booking|consent|drawer|ram|ai|track|footer|theme|unit|price|nav)\./;
+const src = ["App", "sections", "overlays", "guide", "booking", "legal", "lib"].map((f) => readFileSync(new URL(`../src/${f}.tsx`, import.meta.url), "utf8")).join("\n");
+const prefixes = /^(hero|office|sim|plans|slow|bench|help|remote|faq|rform|booking|consent|drawer|legal|ram|ai|track|footer|theme|unit|price|nav)\./;
 const pick = (d) => Object.fromEntries(Object.entries(d).filter(([k]) => prefixes.test(k) || src.includes(`"${k}"`)).sort());
 const out = { fa: pick(fa), en: pick(dict.en) };
+// the approved 404 and 50x pages (assets/pages): title, text and the code line, in both languages
+for (const code of ["404", "50x"]) {
+  const err = readFileSync(new URL(`assets/pages/${code}.html`, root), "utf8").split('class="en"'), text = (part, tag) => part.match(new RegExp(`<${tag}[^>]*>([\\s\\S]*?)</${tag.split(" ")[0]}>`))?.[1].replace(/<[^>]+>/g, "").replace(/\s+/g, " ").trim();
+  for (const [l, part, h] of [["fa", err[0].split("<main>")[1], "h1"], ["en", err[1], "h2"]]) {
+    const body = part.replace(/<p class="code"[\s\S]*?<\/p>/, "");
+    Object.assign(out[l], { [`error.${code}.code`]: text(part, 'p class="code"'), [`error.${code}.title`]: text(part, h), [`error.${code}.text`]: text(body, "p"), [`error.${code}.action`]: text(body, "a class=\"(?:primary|btn)\"") });
+  }
+}
 const missing = Object.keys(out.fa).filter((k) => !(k in out.en));
-writeFileSync(new URL("../src/copy.json", import.meta.url), JSON.stringify(out, null, 1) + "\n");
+for (const l of ["fa", "en"]) writeFileSync(new URL(`../src/copy.${l}.json`, import.meta.url), JSON.stringify(out[l], null, 1) + "\n");
 console.log(`copy: ${Object.keys(out.fa).length} fa, ${Object.keys(out.en).length} en${missing.length ? `, no English for: ${missing.join(", ")}` : ""}`);

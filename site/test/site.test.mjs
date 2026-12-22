@@ -1,0 +1,55 @@
+// npm test: the page's own rules, the texts and the built HTML. Node's own test runner, so no new package. Needs `npm run build` once for the last block.
+import assert from "node:assert/strict";
+import { existsSync, readFileSync, readdirSync } from "node:fs";
+import test from "node:test";
+import { build } from "vite";
+
+const at = (p) => new URL(`../${p}`, import.meta.url), read = (p) => readFileSync(at(p), "utf8");
+const out = await build({ logLevel: "silent", configFile: false, root: at(".").pathname, build: { write: false, ssr: "src/logic.ts" } });
+const { buy, column, isMobile, months, score, TOMAN } = await import(`data:text/javascript;base64,${Buffer.from(out.output[0].code).toString("base64")}`);
+const live = read("../assets/js/site/app.js");
+
+test("prices are the live page's prices", () => {
+  assert.match(live, new RegExp(`\\b${TOMAN}\\b`));
+  assert.deepEqual([60, 300, 900].map((c) => buy(c)), [{ off: 0, toman: 420000 }, { off: 5, toman: 1995000 }, { off: 10, toman: 5670000 }]);
+});
+
+test("the slow-computer score names the weakest part", () => {
+  assert.deepEqual(score({ cpu: "mid", ram: "mid", storage: "hdd" }), [30, "storage"]);
+  assert.deepEqual(score({ cpu: "high", ram: "low", storage: "nvme" }), [60, "ram"]);
+  assert.deepEqual(score({ cpu: "high", ram: "high", storage: "nvme" }), [90, "balanced"]);
+  assert.deepEqual(score({ cpu: "low", ram: "low", storage: "hdd" }), [25, "storage"]);
+});
+
+test("mobile numbers: Persian, Arabic and Latin digits, nothing else", () => {
+  for (const ok of ["09121234567", "۰۹۱۲۱۲۳۴۵۶۷", "٠٩١٢١٢٣٤٥٦٧", " 09121234567 "]) assert.ok(isMobile(ok), ok);
+  for (const bad of ["9121234567", "0912123456", "02188972211", "", "0912123456a"]) assert.ok(!isMobile(bad), bad);
+});
+
+test("the calendar offers tomorrow to 60 days, never Thursday or Friday, also over Nowruz", () => {
+  for (const day of ["2026-12-22T21:00:00Z", "2027-03-15T06:00:00Z", "2026-09-20T23:30:00+03:30"]) {
+    const now = Date.parse(day), open = months(now).flatMap((m) => m.days.filter((d) => d.ok));
+    assert.ok(open.length >= 40 && open.length <= 45, `${day}: ${open.length}`);
+    for (const x of open) { assert.ok(column(x.d) < 5); assert.ok(x.d > now && x.d < now + 61 * 86_400_000); }
+    for (const m of months(now)) assert.deepEqual(m.days.map((x) => x.n), m.days.map((_, i) => i + 1));
+  }
+});
+
+test("every text the code asks for exists in Persian and English", () => {
+  const fa = JSON.parse(read("src/copy.fa.json")), en = JSON.parse(read("src/copy.en.json")), demo = read("src/lib.tsx");
+  const code = readdirSync(at("src")).filter((f) => f.endsWith(".tsx")).map((f) => read(`src/${f}`)).join("\n");
+  const keys = new Set([...code.matchAll(/\bt\("([a-z][\w.]+)"/g)].map((m) => m[1]));
+  assert.ok(keys.size > 150, `${keys.size}`);
+  for (const k of keys) if (!k.startsWith("demo.")) { assert.ok(fa[k], `fa ${k}`); assert.ok(en[k], `en ${k}`); } else assert.ok(demo.includes(`"${k}"`), k);
+  assert.deepEqual(Object.keys(fa).filter((k) => !(k in en)), []);
+});
+
+test("the built page is ready before the script, light, and sends nothing", { skip: !existsSync(at("dist/index.html")) && "run npm run build first" }, () => {
+  const html = read("dist/index.html"), css = readdirSync(at("dist/assets")).filter((f) => f.endsWith(".css"));
+  assert.match(html, /<h1[^>]*>عیب‌یاب هوشمند/);
+  for (const e of ["404", "50x"]) assert.match(read(`dist/${e}.html`), /<h1>/);
+  assert.equal(css.length, 1);
+  assert.ok(readFileSync(at(`dist/assets/${css[0]}`)).length < 120_000, "fonts must stay outside the CSS");
+  const js = readdirSync(at("src")).filter((f) => /\.tsx?$/.test(f)).map((f) => read(`src/${f}`)).join("\n");
+  assert.doesNotMatch(js, /\bfetch\(|XMLHttpRequest|sendBeacon|WebSocket/, "the prototype is not connected to an API");
+});

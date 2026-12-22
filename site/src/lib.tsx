@@ -1,19 +1,22 @@
-import { createContext, useContext, type CSSProperties, type ReactNode } from "react";
-import { SegmentedControl, TabBar, type SegmentedControlProps, type TabBarProps } from "glisse";
-import copy from "./copy.json";
+import { createContext, useContext, useEffect, useRef, type CSSProperties, type ReactNode } from "react";
+import { Glass, SegmentedControl, TabBar, type SegmentedControlProps, type TabBarProps } from "glisse";
+import fa from "./copy.fa.json";
+import { markOrder, rowKeys } from "../../assets/glisse-rtl";
 
 export type Lang = "fa" | "en";
 export type Problem = "bsod" | "slow" | "wifi" | "fan";
 export const PROBLEMS: Problem[] = ["bsod", "slow", "wifi", "fan"];
 
-const DICT = copy as Record<Lang, Record<string, string>>;
+const DICT: Record<Lang, Record<string, string>> = { fa, en: {} };
+/** Persian comes with the page (it is also the fallback); English is downloaded when someone chooses it. */
+export const loadCopy = async (lang: Lang) => { if (lang === "en") DICT.en = (await import("./copy.en.json")).default; };
 /** Words the live site does not have, because only a prototype needs them. New copy: not approved yet. */
 const DEMO: Record<Lang, Record<string, string>> = {
   fa: { "demo.note": "این یک نمونهٔ طراحی است؛ چیزی فرستاده یا ثبت نمی‌شود.", "demo.foot": "نمونهٔ طراحی با Glisse", "demo.login": "ورود" },
   en: { "demo.note": "This is a design prototype; nothing is sent or saved.", "demo.foot": "Design prototype with Glisse", "demo.login": "Sign in" },
 };
 
-export interface Site { lang: Lang; t: (key: string, p?: Record<string, string | number>) => string; n: (v: number) => string; open: (what: "remote" | "booking" | "track" | "menu" | "chat" | "login" | null, service?: string) => void }
+export interface Site { lang: Lang; t: (key: string, p?: Record<string, string | number>) => string; n: (v: number) => string; open: (what: "remote" | "booking" | "track" | "menu" | "chat" | "login" | "privacy" | "terms" | "cookies" | null, service?: string) => void }
 export const makeSite = (lang: Lang, open: Site["open"]): Site => {
   const n = (v: number) => v.toLocaleString(lang === "fa" ? "fa-IR" : "en-US");
   return { lang, n, open, t: (k, p) => (DICT[lang][k] ?? DEMO[lang][k] ?? DICT.fa[k] ?? k).replace(/\{(\w+)\}/g, (m, x: string) => (p && x in p ? (typeof p[x] === "number" ? n(p[x]) : p[x]) : m)) };
@@ -21,20 +24,21 @@ export const makeSite = (lang: Lang, open: Site["open"]): Site => {
 export const Ctx = createContext<Site>(null!);
 export const useSite = () => useContext(Ctx);
 
-/** Glisse 1.0.2 counts the highlight of SegmentedControl and TabBar from the left, so in RTL it lands on the wrong item.
- *  Both run left-to-right here, with their items reversed in Persian. `w` is the width of one item. */
+/** Glisse's SegmentedControl and TabBar, run left-to-right with their items reversed in Persian (why: assets/glisse-rtl.ts). `w` is the widest one item gets. */
 export function Segmented({ items, w = 116, ...rest }: SegmentedControlProps & { w?: number }) {
-  const { lang } = useSite();
-  items = items.map((i) => ({ ...i, label: <bdi dir={lang === "fa" ? "rtl" : "ltr"}>{i.label}</bdi> }));   // the control runs ltr, its Persian labels do not
-  return <div className="segrow"><SegmentedControl size="lg" {...rest} dir="ltr" style={{ "--lg-tab-width": `${Math.round(lang === "fa" ? w : w * 1.32)}px` } as CSSProperties} items={lang === "fa" ? [...items].reverse() : items} /></div>;
+  const { lang } = useSite(), rev = lang === "fa", ref = useRef<HTMLDivElement>(null);
+  useEffect(() => markOrder(ref.current, rev));
+  items = items.map((i) => ({ ...i, label: <bdi dir={rev ? "rtl" : "ltr"}>{i.label}</bdi> }));   // the control runs ltr, its Persian labels do not
+  return <div className="segrow"><SegmentedControl ref={ref} size="lg" {...rest} dir="ltr" onKeyDownCapture={rowKeys(rev)} style={{ "--lg-tab-width": `${Math.round(rev ? w : w * 1.32)}px` } as CSSProperties} items={rev ? [...items].reverse() : items} /></div>;
 }
 export function Tabs({ items, ...rest }: TabBarProps) {
-  const { lang } = useSite();
-  return <TabBar {...rest} dir="ltr" items={lang === "fa" ? [...items].reverse() : items} />;
+  const { lang } = useSite(), rev = lang === "fa", ref = useRef<HTMLDivElement>(null);
+  useEffect(() => markOrder(ref.current, rev));
+  return <TabBar ref={ref} {...rest} dir="ltr" onKeyDownCapture={rowKeys(rev)} items={rev ? [...items].reverse() : items} />;
 }
 
-/** An Iranian mobile number, typed with Persian, Arabic or Latin digits. */
-export const isMobile = (s: string) => /^09\d{9}$/.test(s.trim().replace(/[۰-۹٠-٩]/g, (d) => String(d.charCodeAt(0) & 15)));
+/** A pane of glass over a photo. The glass is a layer behind the content, so no Glisse control ever sits inside a Glass. */
+export const Pane = ({ children }: { children: ReactNode }) => <div className="pane"><Glass className="pane-glass" variant="regular" aria-hidden="true" />{children}</div>;
 
 const PATHS = {
   photo: <><rect x="3" y="5" width="18" height="14" rx="3" /><circle cx="9" cy="10.5" r="1.6" /><path d="M4 17l5-4 3.5 3 3.5-3.5 4.5 4" /></>,
@@ -62,3 +66,19 @@ export type IconName = keyof typeof PATHS;
 /** `arrow` points to "next": left in Persian, right in English (DESIGN.md). */
 export const Icon = ({ name }: { name: IconName }) =>
   <svg className="ic" data-arrow={name === "arrow" ? "next" : undefined} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{PATHS[name]}</svg>;
+
+const inline = (s: string): ReactNode[] => s.split(/(\*\*[^*]+\*\*|`[^`]+`)/).map((x, i) => (x.startsWith("**") ? <strong key={i}>{x.slice(2, -2)}</strong> : x.startsWith("`") ? <code key={i} dir="ltr">{x.slice(1, -1)}</code> : x));
+/** The small Markdown subset the guide and the legal texts use: one heading, bold, bullets, numbered lines. Text only, never HTML. */
+export function Answer({ text }: { text: string }) {
+  const out: ReactNode[] = [];
+  let items: ReactNode[] = [], kind = "";
+  const flush = () => { if (items.length) out.push(kind === "ol" ? <ol key={out.length}>{items}</ol> : <ul key={out.length}>{items}</ul>); items = []; };
+  text.split("\n").forEach((line, i) => {
+    const li = /^(?:([-•])|[\d۰-۹]+[.)])\s+(.*)$/.exec(line);
+    if (li) { const k = li[1] ? "ul" : "ol"; if (k !== kind) flush(); kind = k; items.push(<li key={i}>{inline(li[2])}</li>); return; }
+    flush();
+    if (line.startsWith("#")) out.push(<h3 key={i}>{inline(line.replace(/^#+\s*/, ""))}</h3>); else if (line.startsWith("> ")) out.push(<p key={i} className="fine">{inline(line.slice(2))}</p>); else if (line.trim()) out.push(<p key={i}>{inline(line)}</p>);
+  });
+  flush();
+  return <div className="md" dir="auto">{out}</div>;
+}

@@ -36,7 +36,7 @@ export function Availability({ compact = false }: { compact?: boolean }) {
     const t = setTimeout(() => void loadMe(), Math.max(0, new Date(leaveUntil).getTime() - Date.now()) + 1000);
     return () => clearTimeout(t);
   }, [leaveUntil, loadMe]);
-  if (available === null && !failed) return null;
+  if (available === null && !failed) return compact ? null : <div className="switch-hold" aria-hidden="true" />;
   if (compact) return (
     <span aria-live="polite">
       <label className="sw-row"><span className="sw-label">در دسترس هستم</span> <Switch checked={!!available} disabled={!!leaveUntil} onCheckedChange={() => void send(!available)} /></label>

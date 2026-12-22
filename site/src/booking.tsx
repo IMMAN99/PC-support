@@ -1,28 +1,12 @@
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { Button, Checkbox, Input, Modal, RadioGroup } from "glisse";
-import { Icon, isMobile, Segmented, useSite, type Lang } from "./lib";
+import { Icon, Segmented, useSite } from "./lib";
+import { column, fmt, isMobile, months, WEEK } from "./logic";
 
-const SERVICES = ["ssd", "thermal", "ram", "mobo", "other"], TICKS = ["charger", "backup", "passwords"], WEEK = ["sat", "sun", "mon", "tue", "wed", "thu", "fri"];
-const DAY = 86_400_000;
-const fmt = (o: Intl.DateTimeFormatOptions, lang: Lang | "num") => new Intl.DateTimeFormat(lang === "fa" ? "fa-IR-u-ca-persian" : lang === "en" ? "en-US" : "en-US-u-ca-persian-nu-latn", { timeZone: "Asia/Tehran", ...o });
-const part = (d: number, p: "year" | "month" | "day") => Number(fmt({ year: "numeric", month: "numeric", day: "numeric" }, "num").formatToParts(d).find((x) => x.type === p)!.value);
-const column = (d: number) => WEEK.indexOf(fmt({ weekday: "short" }, "en").format(d).toLowerCase());
-
-/** Jalali months that hold tomorrow to two months ahead (as the live page: Saturday to Wednesday only). */
-function months() {
-  const noon = Math.floor((Date.now() + 3.5 * 3_600_000) / DAY) * DAY + 8.5 * 3_600_000;   // 12:00 in Tehran today
-  const first = noon + DAY, last = noon + 60 * DAY, out: { key: string; at: number; days: { d: number; n: number; ok: boolean }[] }[] = [];
-  for (let d = noon - (part(noon, "day") - 1) * DAY; d <= last || part(d, "day") !== 1; d += DAY) {
-    const key = `${part(d, "year")}-${part(d, "month")}`;
-    if (out.at(-1)?.key !== key) out.push({ key, at: d, days: [] });
-    out.at(-1)!.days.push({ d, n: part(d, "day"), ok: d >= first && d <= last && column(d) < 5 });
-  }
-  return out.filter((m) => m.days.some((x) => x.ok));
-}
-
+const SERVICES = ["ssd", "thermal", "ram", "mobo", "other"], TICKS = ["charger", "backup", "passwords"];
 export function Booking({ open, onOpenChange, service }: { open: boolean; onOpenChange: (o: boolean) => void; service: string | null }) {
   const { t, n, lang } = useSite();
-  const all = useMemo(months, [open]);
+  const all = useMemo(() => months(), [open]);
   const [step, setStep] = useState(1), [picked, setPicked] = useState<string[]>([]), [other, setOther] = useState(""), [where, setWhere] = useState("office"), [address, setAddress] = useState("");
   const [month, setMonth] = useState(0), [day, setDay] = useState<number | null>(null), [slot, setSlot] = useState("morning");
   const [name, setName] = useState(""), [phone, setPhone] = useState(""), [model, setModel] = useState(""), [ticks, setTicks] = useState<string[]>([]), [note, setNote] = useState("");
