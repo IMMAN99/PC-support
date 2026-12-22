@@ -50,6 +50,8 @@ describe("technician onboarding", () => {
     const taken = await signUp("Taken@example.test", "u_taken2", mine);
     assert.deepEqual([taken.status, taken.body], [fresh.status, fresh.body]);
     assert.equal(await prisma.user.count({ where: { username: "u_taken2" } }), 0);
+    // the username typed with it looks used up in both cases
+    assert.deepEqual(shape(await signUp("other1@example.test", "U_Taken2")), shape(await signUp("other2@example.test", "u_free")));
     // nor does trying to sign in with the password just chosen: an account works only after its emailed link
     assert.deepEqual(shape(await signInAs("free@example.test", mine)), shape(await signInAs("taken@example.test", mine)));
 
