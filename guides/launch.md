@@ -158,7 +158,10 @@ POSHTIBAN_BACKUP_AGE_RECIPIENT=age1... POSHTIBAN_OFFSITE=backup@other-host:/srv/
   server, and `rsync` installed there too). The script mirrors the folder into `<destination>/poshtiban-backups/` and
   touches nothing else there, so copies older than 14 days disappear there too: the privacy texts promise backups are
   kept at most 14 days. Don't copy backups anywhere else by hand.
-- `backup.sh` prunes old copies only after a new dump and archive succeeded, and on any failure it prints `backup FAILED` and exits non-zero: watch the cron/timer for a failed run (mail or a systemd `OnFailure=` alert), because every failed day leaves the newest backup one day older.
+- `backup.sh` prunes old copies only after a new dump and archive succeeded, and on any failure it prints `backup FAILED` and exits non-zero. Every failed day leaves the newest backup one day older, so set up an alert:
+  make a "heartbeat" (cron job) check at a monitoring service that alerts you when a daily call does not arrive, and add its address to the
+  cron line as `POSHTIBAN_BACKUP_PING=https://...`. The script calls it only after a run where the dump, the clean-up and the off-site copy all worked.
+  Test it from the server first (`curl -fsS -m 20 THE_ADDRESS`). [not checked: which monitoring services a server in Iran can reach.]
 - Off-site copies are encrypted with `age`: `POSHTIBAN_BACKUP_AGE_RECIPIENT` is the **public** key (`age1...`, from `age-keygen` run on your own computer). Keep the private key off the server. Without the recipient (or `age`) nothing is sent and the script exits with an error. To restore an off-site `.age` file, `restore.sh` decrypts it with `POSHTIBAN_BACKUP_AGE_KEY` (path to the private key file).
 - Check the log line ends with `off-site: mirrored to …`; if the copy fails the script exits with an error.
 - Server logs (Caddy and the API write to the system journal) also hold visitors' IP addresses, and the privacy texts
@@ -179,7 +182,7 @@ POSHTIBAN_BACKUP_AGE_RECIPIENT=age1... POSHTIBAN_OFFSITE=backup@other-host:/srv/
 - [ ] Money settings checked: cash-out limit (`limits.cashout_toman`), visit fee, 48-hour windows, welcome discount, company share (15%); the price list on «فهرست قیمت». The portal has no settings page yet: the defaults are in `SETTING_KEYS` (`backend/src/policy/load.ts`), and `sudo -u postgres psql -d poshtiban -c 'SELECT key, value FROM setting'` lists the ones that were changed (no rows = all defaults).
 - [ ] Signed in on the website, `https://portal.your-domain/customer` asks you to sign in once more, then shows your requests.
 - [ ] The admin has TOTP on; no sample data (`npm run seed:demo` refuses to run online anyway).
-- [ ] Backup ran and one restore was tested; the uptime check alerts you.
+- [ ] Backup ran and one restore was tested; the uptime check alerts you, and so does the backup check (`POSHTIBAN_BACKUP_PING`) when a day is missed.
 - [ ] Policies approved and published; the cards and texts in the Copy Register reviewed.
 - [ ] Someone who did not build the site reviews sign-in, admin pages, uploads and the forms.
 - [ ] **Soft launch:** your own team uses it as customers for a few days, then open it to everyone.

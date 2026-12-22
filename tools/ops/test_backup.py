@@ -14,12 +14,14 @@ class BackupScript(unittest.TestCase):
         (bin_ / "pg_dump").write_text("#!/bin/sh\necho dump\n")
         # age stub: `age -r RECIPIENT -o OUT IN` writes a marker plus the recipient instead of the content
         (bin_ / "age").write_text('#!/bin/sh\nr=$2; out=$4\nprintf "AGE-ENCRYPTED for %s\\n" "$r" > "$out"\n')
+        self.pings = self.tmp / "pings"
+        (bin_ / "curl").write_text(f'#!/bin/sh\necho "$@" >> "{self.pings}"\n')
         for f in bin_.iterdir(): f.chmod(0o755)
         self.dest = self.tmp / "backups"; self.dest.mkdir()
         docs = self.tmp / "storage" / "private"; docs.mkdir(parents=True); (docs / "a.jpg").write_text("x")
         self.env = {**os.environ, "PATH": f"{bin_}:{os.environ['PATH']}", "POSHTIBAN_BACKUP_DIR": str(self.dest),
                     "POSHTIBAN_DOCS": str(docs)}
-        for k in ("POSHTIBAN_OFFSITE", "POSHTIBAN_KEEP_DAYS", "POSHTIBAN_BACKUP_AGE_RECIPIENT"): self.env.pop(k, None)
+        for k in ("POSHTIBAN_OFFSITE", "POSHTIBAN_KEEP_DAYS", "POSHTIBAN_BACKUP_AGE_RECIPIENT", "POSHTIBAN_BACKUP_PING"): self.env.pop(k, None)
         self.recipient = {"POSHTIBAN_BACKUP_AGE_RECIPIENT": "age1testrecipient"}
 
     def run_script(self, **extra):
@@ -137,6 +139,26 @@ class BackupScript(unittest.TestCase):
         r = self.run_script(POSHTIBAN_OFFSITE="/nonexistent/dir/deeper/", **self.recipient)
         self.assertNotEqual(r.returncode, 0)
         self.assertEqual(len([p for p in self.dest.iterdir() if p.is_file()]), 2)   # the local backup is still written
+
+    # The monitor alerts when the ping stops, so it must come only from a run where everything worked.
+    def test_ping_after_a_fully_good_run_only(self):
+        ping = {"POSHTIBAN_BACKUP_PING": "https://monitor.example/abc"}
+        self.assertEqual(self.run_script().returncode, 0)
+        self.assertFalse(self.pings.exists(), "no address set: nothing is called")
+        self.assertNotEqual(self.run_script(POSHTIBAN_OFFSITE="/nonexistent/dir/deeper/", **self.recipient, **ping).returncode, 0)
+        self.assertFalse(self.pings.exists(), "the off-site copy failed")
+        self.assertEqual(self.run_script(**ping).returncode, 0)
+        self.assertEqual(self.pings.read_text().split()[-1], "https://monitor.example/abc")
+        self.assertEqual(len(self.pings.read_text().splitlines()), 1)
+        (self.tmp / "bin" / "pg_dump").write_text("#!/bin/sh\nexit 1\n")
+        self.assertNotEqual(self.run_script(**ping).returncode, 0)
+        self.assertEqual(len(self.pings.read_text().splitlines()), 1, "the dump failed")
+
+    def test_unreachable_monitor_does_not_fail_the_backup(self):
+        (self.tmp / "bin" / "curl").write_text("#!/bin/sh\nexit 7\n")
+        r = self.run_script(POSHTIBAN_BACKUP_PING="https://monitor.example/abc")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn("monitor", r.stderr)
 
 
 if __name__ == "__main__":
