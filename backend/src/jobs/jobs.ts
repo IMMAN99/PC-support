@@ -73,8 +73,8 @@ export const conflict = (code: string) => new ConflictException(code);
 export const badRequest = (code: string) => new BadRequestException(code);
 
 /** Charges a quote at most once (guarded status change). The hold is the debit; nothing is written to the customer ledger. */
-export async function chargeQuote(tx: Tx, quoteId: string, by: "customer" | "auto" | "dispute" | "visit"): Promise<boolean> {
-  const from = by === "visit" ? ["accepted" as const] : ["done" as const];
+export async function chargeQuote(tx: Tx, quoteId: string, by: "customer" | "auto" | "dispute" | "visit" | "urgent"): Promise<boolean> {
+  const from = by === "visit" || by === "urgent" ? ["accepted" as const] : ["done" as const];
   const won = await tx.quote.updateMany({ where: { id: quoteId, status: { in: from } }, data: { status: "charged", chargedAt: new Date(), chargedBy: by } });
   if (won.count === 1) await earnFor(tx, quoteId); // the technician's share, in the same transaction (pay design §9 rule 2)
   return won.count === 1;

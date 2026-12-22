@@ -5,6 +5,7 @@ import { config } from "../config.js";
 import { prisma } from "../prisma.js";
 import { debtLimitInTx } from "../wallet/wallet.js";
 import { releaseLiveQuotes } from "../jobs/jobs.js";
+import { settleUrgentOnClaim } from "../jobs/urgent.js";
 
 export type RequestActor = { kind: "technician" | "admin"; id: string; isSenior?: boolean; onSite?: boolean };
 
@@ -58,7 +59,7 @@ export async function claim(id: string, actor: RequestActor) {
   if (r.type === "onsite" && actor.onSite === false) throw new ForbiddenException("ONSITE_NOT_ALLOWED");
   if (r.status !== "new" && r.status !== "escalated") throw new ConflictException("ALREADY_TAKEN");
   return apply(id, r.status, { assigneeId: null }, { assigneeId: actor.id, claimedAt: new Date(), waitingSince: null },
-    actor.id, "assigned", null, "request.claimed", { before: (tx) => debtLimitInTx(tx, actor.id) }).catch((e) => {
+    actor.id, "assigned", null, "request.claimed", { before: async (tx) => { await settleUrgentOnClaim(tx, id, actor.id); await debtLimitInTx(tx, actor.id); } }).catch((e) => {
       if (e instanceof ConflictException && (e.message === "STATUS_CHANGED")) throw new ConflictException("ALREADY_TAKEN");
       throw e;
     });
@@ -69,7 +70,7 @@ export async function adminAssign(id: string, technicianId: string, adminId: str
   if (r.status !== "new" && r.status !== "escalated") throw new ConflictException("NOT_ASSIGNABLE");
   await assertAssignableTarget(r, technicianId);
   return apply(id, r.status, { assigneeId: null }, { assigneeId: technicianId, claimedAt: new Date(), waitingSince: null },
-    adminId, "assigned", `assigned by admin`, "request.assigned", { before: (tx) => debtLimitInTx(tx, technicianId) });
+    adminId, "assigned", `assigned by admin`, "request.assigned", { before: async (tx) => { await settleUrgentOnClaim(tx, id, technicianId); await debtLimitInTx(tx, technicianId); } });
 }
 
 /** Owner decision 2026-10-20: release any time while `assigned`, or from `waiting_customer` after 15 minutes. */
