@@ -6026,16 +6026,18 @@ def booking_en(ctx):
         c, page, health = ctx.page(375, VIEWPORT_H[375], "en", "light", test_id=tid)
         ctx.load(page, "en")
         page.evaluate("""() => { customerSession = { phone: '09121234567', name: 'Sara' }; renderCustomerSession(); openBookingModal('ssd'); }""")
-        st = page.evaluate("""() => { const css = (e, k) => getComputedStyle(e)[k];
+        st = page.evaluate("""async () => { const css = (e, k) => getComputedStyle(e)[k];
             const align = [...document.querySelectorAll('.booking-service-card')].map(e => css(e, 'textAlign'));
             goToBookingStep(3); ['Charger', 'Backup', 'Password'].forEach(k => { document.getElementById('checkIntake' + k).checked = true; }); updateIntakeCheckboxesState();
             const btn = document.getElementById('bookSubmitBtn'), primary = document.querySelector('.pp-btn');
+            await new Promise(r => setTimeout(r, 400));   // its colour change is animated
             const phones = () => ['bookPhoneInput', 'remotePhoneInput'].map(i => document.getElementById(i).value), en = phones();
             const shown = PoshtibanI18n.shown; window.PoshtibanI18n.shown = () => 'fa'; onLanguageChange(); const fa = phones(); window.PoshtibanI18n.shown = shown; onLanguageChange();
             return { align, phones: [...en, ...fa, ...phones()], enabled: !btn.disabled,
               send: [css(btn, 'backgroundColor'), css(btn, 'color')], primary: [css(primary, 'backgroundColor'), css(primary, 'color')] }; }""")
         return result(tid, {"cards_read_left_to_right": _ck(len(st["align"]) == 5 and set(st["align"]) <= {"left", "start"}, f"text-align {st['align']}"),
                             "phone_in_latin_digits": _ck(st["phones"] == ["09121234567"] * 2 + ["۰۹۱۲۱۲۳۴۵۶۷"] * 2 + ["09121234567"] * 2, f"English, switched to Persian, back: {st['phones']}"),
+                            "send_button_is_primary": _ck(st["enabled"] and st["send"] == st["primary"], f"send {st['send']} .pp-btn {st['primary']}"),
                             "health": health_check(health.finish())[0]})
     except Exception as e:
         return {"id": tid, "status": "fail", "failed_checks": ["run"], "error": f"{type(e).__name__}: {e}"[:400]}
