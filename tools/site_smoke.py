@@ -6019,8 +6019,29 @@ def mirror_snapshot(ctx, lang, w, tid):
         c.close()
 
 
+def booking_en(ctx):
+    """The booking window on the English page, filled in, with a signed-in customer."""
+    tid, c = "DM-booking-en", None
+    try:
+        c, page, health = ctx.page(375, VIEWPORT_H[375], "en", "light", test_id=tid)
+        ctx.load(page, "en")
+        page.evaluate("""() => { customerSession = { phone: '09121234567', name: 'Sara' }; renderCustomerSession(); openBookingModal('ssd'); }""")
+        st = page.evaluate("""() => { const css = (e, k) => getComputedStyle(e)[k];
+            const align = [...document.querySelectorAll('.booking-service-card')].map(e => css(e, 'textAlign'));
+            goToBookingStep(3); ['Charger', 'Backup', 'Password'].forEach(k => { document.getElementById('checkIntake' + k).checked = true; }); updateIntakeCheckboxesState();
+            const btn = document.getElementById('bookSubmitBtn'), primary = document.querySelector('.pp-btn');
+            return { align, phones: ['bookPhoneInput', 'remotePhoneInput'].map(i => document.getElementById(i).value), enabled: !btn.disabled,
+              send: [css(btn, 'backgroundColor'), css(btn, 'color')], primary: [css(primary, 'backgroundColor'), css(primary, 'color')] }; }""")
+        return result(tid, {"cards_read_left_to_right": _ck(len(st["align"]) == 5 and set(st["align"]) <= {"left", "start"}, f"text-align {st['align']}"),
+                            "health": health_check(health.finish())[0]})
+    except Exception as e:
+        return {"id": tid, "status": "fail", "failed_checks": ["run"], "error": f"{type(e).__name__}: {e}"[:400]}
+    finally:
+        if c: c.close()
+
+
 def run_direction_mirror(ctx):
-    out = []
+    out = [booking_en(ctx)]
     items = MIRROR_ITEMS + [("booking", "close", "e", False), ("drawer", "panel", "s", False)]
     for w in (375, 1440):
         tid = f"DM-{w}"

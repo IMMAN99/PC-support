@@ -1356,6 +1356,6 @@ html.pp-drawer-open #toastBox { bottom: calc(112px + env(safe-area-inset-bottom,
 
 /* ---------- public-site walk fixes (2026-12-03) ---------- */
 #bookPhoneInput { text-align: right; }                          /* digits stay LTR (dir="ltr"); the field follows the page's start edge */
-html[dir="ltr"] #bookPhoneInput { text-align: left; }
+html[dir="ltr"] #bookPhoneInput, html[dir="ltr"] .booking-service-card { text-align: left; }
 .pp-foot-fax { display: inline-block; }                         /* label and number wrap together: the "·" in the label never ends a line */
 @media (max-width: 480px) { #aiProblemInput { min-height: 12.5rem; } }   /* the long placeholder wraps to 6 lines at phone width (walk F9) */
