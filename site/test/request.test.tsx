@@ -150,3 +150,10 @@ it("gives up after 10 seconds without an answer, and says so", async () => {
     await vi.advanceTimersByTimeAsync(200); expect(await failed).toBe("api.error.timeout");
   } finally { vi.useRealTimers(); }
 });
+
+it("from the success page the request can be tracked at once", async () => {
+  serve({ "/api/requests/track": [200, { status: "new", publicNote: null, appointment: null, urgentUntil: null, urgentMissed: false }] });
+  await start(); submit(); await screen.findByText("PC-ABC234"); fireEvent.click(screen.getByRole("button", { name: fa["rform.done.track"] }));
+  await waitFor(() => expect(document.querySelector("#track-form .flag")?.textContent).toBe(fa["track.status.new"]));
+  expect(sent("/api/requests/track")[0].body).toEqual({ code: "PC-ABC234", last4: "4567" });
+});
