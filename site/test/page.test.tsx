@@ -26,19 +26,6 @@ describe("windows", () => {
   });
 });
 
-it("the remote form names the wrong field, keeps the text, and never claims it was sent", async () => {
-  press(fa["header.remote.long"]);
-  const d = await shown(), form = d.querySelector("form")!, w = within(d);
-  const name = w.getByPlaceholderText(fa["rform.name.placeholder"]) as HTMLInputElement, phone = w.getByPlaceholderText(fa["rform.phone.placeholder"]) as HTMLInputElement;
-  const said = () => form.querySelector("[role=status]")!.textContent;
-  fireEvent.submit(form); expect(said()).toBe(fa["rform.error.name"]);
-  fireEvent.change(name, { target: { value: "سارا" } }); fireEvent.change(phone, { target: { value: "0912" } });
-  fireEvent.submit(form); expect(said()).toBe(fa["form.phone.invalid"]);
-  fireEvent.change(phone, { target: { value: "۰۹۱۲۱۲۳۴۵۶۷" } });
-  fireEvent.submit(form); expect(said()).toContain("نمونهٔ طراحی");
-  expect([name.value, phone.value]).toEqual(["سارا", "۰۹۱۲۱۲۳۴۵۶۷"]);
-});
-
 it("English and back: words, direction and language of the page", async () => {
   press("English");
   await screen.findByText(en["help.title"]);

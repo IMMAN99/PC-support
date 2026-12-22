@@ -1,11 +1,12 @@
 import { startTransition, useEffect, useLayoutEffect, useMemo, useState } from "react";
 import { Button, Glass, Toolbar } from "glisse";
 import { Ctx, Icon, loadCopy, makeSite, Tabs, type Lang, type Problem, type Site } from "./lib";
-import { Legal } from "./legal";
+import { Legal, type LegalKey } from "./legal";
 import { Faq, Footer, Help, Hero, Office, Plans, Remote, Slow } from "./sections";
 import { Booking } from "./booking";
 import { Chat, Check } from "./guide";
-import { Consent, Login, MenuSheet, RemoteForm, Track } from "./overlays";
+import { Consent, Login, MenuSheet, Track } from "./overlays";
+import { RemoteForm } from "./remote";
 
 export const LINKS: [id: string, key: string][] = [["check", "nav.ai"], ["remote", "nav.remote"], ["slow", "nav.slow"], ["plans", "nav.plans"], ["office", "nav.office"]];
 export const go = (id: string) => document.getElementById(id)?.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
@@ -20,9 +21,10 @@ export function App({ first = "fa" }: { first?: Lang }) {
   const [allowed, setAllowed] = useState<boolean | null | undefined>(undefined);   // undefined: not read yet; the ready-made HTML is the same for everyone
   const [ask, setAsk] = useState({ id: 0, text: "" }), [service, setService] = useState<string | null>(null);
   const [shown, setShown] = useState<Parameters<Site["open"]>[0]>(null);
+  const [legal, setLegal] = useState<LegalKey | null>(null);   // over the other windows, so a half-filled form stays under it
   const [problem, setProblem] = useState<Problem>("bsod");
   const [here, setHere] = useState("top");
-  const site = useMemo(() => makeSite(lang, (what, s) => { setService(s ?? null); setShown(what); }), [lang]);
+  const site = useMemo(() => makeSite(lang, (what, s) => { if (what === "privacy" || what === "terms" || what === "cookies") return setLegal(what); setService(s ?? null); setShown(what); }), [lang]);
   const { t } = site;
 
   useLayoutEffect(() => { const c = saved("glisse-consent"); setAllowed(c === null ? null : c === "yes"); setDark(document.documentElement.dataset.theme === "dark"); }, []);
@@ -85,7 +87,7 @@ export function App({ first = "fa" }: { first?: Lang }) {
       <Booking open={shown === "booking"} onOpenChange={shut} service={service} />
       <Chat open={shown === "chat"} onOpenChange={shut} />
       <Login open={shown === "login"} onOpenChange={shut} />
-      <Legal which={shown === "privacy" || shown === "terms" || shown === "cookies" ? shown : null} onOpenChange={shut} />
+      <Legal which={legal} onOpenChange={(o) => { if (!o) setLegal(null); }} />
       {allowed === null && <Consent choose={choose} />}
     </Ctx.Provider>
   );

@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react";
+import { useState, type FormEvent, type ReactNode } from "react";
 import { Button, Input, Progress, Slider } from "glisse";
 import ai from "../../assets/img/help-ai.webp";
 import soft from "../../assets/img/help-soft.webp";
@@ -82,11 +82,14 @@ export function Help() {
   );
 }
 
+export interface Show { open: boolean; onOpenChange: (open: boolean) => void }
 /** The two remote apps, only from their own sites. */
+const APPS = { anydesk: "https://anydesk.com/en/all-platforms", dorsan: "https://dorsandesk.ir/" };
+export const AppLink = ({ app, newtab, children }: { app: keyof typeof APPS; newtab: string; children: ReactNode }) =>
+  <a href={APPS[app]} target="_blank" rel="noopener noreferrer">{children}<span className="sr"> {newtab}</span></a>;
 const Apps = ({ k }: { k: "remote.fact.apps" | "faq.a3" }) => {
   const { t } = useSite();
-  return <span className="apps">{([["anydesk", "https://anydesk.com/en/all-platforms"], ["dorsan", "https://dorsandesk.ir/"]] as const).map(([id, href]) =>
-    <a key={id} href={href} target="_blank" rel="noopener noreferrer">{t(`${k}.${id}`)}<span className="sr"> {t(`${k}.${id}.newtab`)}</span></a>)}</span>;
+  return <span className="apps">{(["anydesk", "dorsan"] as const).map((a) => <AppLink key={a} app={a} newtab={t(`${k}.${a}.newtab`)}>{t(`${k}.${a}`)}</AppLink>)}</span>;
 };
 
 export function Remote() {

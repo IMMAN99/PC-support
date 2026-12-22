@@ -32,5 +32,7 @@ export function months(now = Date.now()) {
   return out.filter((m) => m.days.some((x) => x.ok));
 }
 
+/** Persian and Arabic digits as Latin ones. */
+export const latin = (s: string) => s.replace(/[۰-۹٠-٩]/g, (d) => String(d.charCodeAt(0) & 15));
 /** An Iranian mobile number, typed with Persian, Arabic or Latin digits. */
-export const isMobile = (s: string) => /^09\d{9}$/.test(s.trim().replace(/[۰-۹٠-٩]/g, (d) => String(d.charCodeAt(0) & 15)));
+export const isMobile = (s: string) => /^09\d{9}$/.test(latin(s.trim()));

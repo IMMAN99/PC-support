@@ -44,14 +44,14 @@ test("every text the code asks for exists in Persian and English", () => {
   assert.deepEqual(Object.keys(fa).filter((k) => !(k in en)), []);
 });
 
-test("the built page is ready before the script, light, and sends nothing", { skip: !existsSync(at("dist/index.html")) && "run npm run build first" }, () => {
+test("the built page is ready before the script, light, and talks only to our own server through one file", { skip: !existsSync(at("dist/index.html")) && "run npm run build first" }, () => {
   const html = read("dist/index.html"), css = readdirSync(at("dist/assets")).filter((f) => f.endsWith(".css"));
   assert.match(html, /<h1[^>]*>عیب‌یاب هوشمند/);
   for (const e of ["404", "50x"]) assert.match(read(`dist/${e}.html`), /<h1>/);
   assert.equal(css.length, 1);
   assert.ok(readFileSync(at(`dist/assets/${css[0]}`)).length < 120_000, "fonts must stay outside the CSS");
-  const js = readdirSync(at("src")).filter((f) => /\.tsx?$/.test(f)).map((f) => read(`src/${f}`)).join("\n");
-  assert.doesNotMatch(js, /\bfetch\(|XMLHttpRequest|sendBeacon|WebSocket/, "the prototype is not connected to an API");
+  for (const f of readdirSync(at("src")).filter((x) => /\.tsx?$/.test(x) && x !== "api.ts")) assert.doesNotMatch(read(`src/${f}`), /\bfetch\(|XMLHttpRequest|sendBeacon|WebSocket/, `${f}: only api.ts talks to a server`);
+  assert.deepEqual([...read("src/api.ts").matchAll(/\bfetch\(([^,]*)/g)].map((m) => m[1]), ["BASE + path"], "and only to our own");
 });
 
 test("the build carries the licences of the packages inside it", { skip: !existsSync(at("dist/index.html")) && "run npm run build first" }, () => {

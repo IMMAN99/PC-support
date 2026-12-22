@@ -16,10 +16,11 @@ const DEMO: Record<Lang, Record<string, string>> = {
   en: { "demo.note": "This is a design prototype; nothing is sent or saved.", "demo.foot": "Design prototype with Glisse", "demo.login": "Sign in", "demo.from": "First {min} minutes of remote help free; jobs from {credits} credits ({toman} Toman)" },
 };
 
-export interface Site { lang: Lang; t: (key: string, p?: Record<string, string | number>) => string; n: (v: number) => string; open: (what: "remote" | "booking" | "track" | "menu" | "chat" | "login" | "privacy" | "terms" | "cookies" | null, service?: string) => void }
+export interface Site { lang: Lang; t: (key: string, p?: Record<string, string | number>) => string; n: (v: number) => string; digits: (v: string | number) => string; open: (what: "remote" | "booking" | "track" | "menu" | "chat" | "login" | "privacy" | "terms" | "cookies" | null, service?: string) => void }
 export const makeSite = (lang: Lang, open: Site["open"]): Site => {
   const n = (v: number) => v.toLocaleString(lang === "fa" ? "fa-IR" : "en-US");
-  return { lang, n, open, t: (k, p) => (DICT[lang][k] ?? DEMO[lang][k] ?? DICT.fa[k] ?? k).replace(/\{(\w+)\}/g, (m, x: string) => (p && x in p ? (typeof p[x] === "number" ? n(p[x]) : p[x]) : m)) };
+  const digits = (v: string | number) => lang === "fa" ? String(v).replace(/\d/g, (d) => "۰۱۲۳۴۵۶۷۸۹"[+d]) : String(v);   // a phone number or code: no grouping
+  return { lang, n, digits, open, t: (k, p) => (DICT[lang][k] ?? DEMO[lang][k] ?? DICT.fa[k] ?? k).replace(/\{(\w+)\}/g, (m, x: string) => (p && x in p ? (typeof p[x] === "number" ? n(p[x]) : p[x]) : m)) };
 };
 export const Ctx = createContext<Site>(null!);
 export const useSite = () => useContext(Ctx);

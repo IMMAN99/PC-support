@@ -1,10 +1,8 @@
-import { useState, type FormEvent } from "react";
-import { Button, Checkbox, Input, Modal, Select, Sheet, Switch } from "glisse";
+import { useState } from "react";
+import { Button, Input, Modal, Sheet, Switch } from "glisse";
 import { go, LINKS } from "./App";
 import { Icon, useSite } from "./lib";
-import { isMobile } from "./logic";
-
-interface Show { open: boolean; onOpenChange: (open: boolean) => void }
+import type { Show } from "./sections";
 
 export function MenuSheet({ open, onOpenChange }: Show) {
   const { t, open: show } = useSite();
@@ -17,32 +15,6 @@ export function MenuSheet({ open, onOpenChange }: Show) {
       <Button size="lg" variant="filled" onClick={() => show("remote")}>{t("header.remote.aria")}</Button>
     </nav>
   </Sheet>;
-}
-
-const opts = (t: (k: string) => string, group: string, ids: string[]) => ids.map((value) => ({ value, label: t(`rform.${group}.${value}`) }));
-export function RemoteForm({ open, onOpenChange }: Show) {
-  const { t, n } = useSite();
-  const [name, setName] = useState(""), [phone, setPhone] = useState(""), [ok, setOk] = useState(false), [demo, setDemo] = useState(false);
-  const [bad, setBad] = useState("");
-  const send = (e: FormEvent) => { e.preventDefault(); setDemo(false); setBad(name.trim().length < 2 ? t("rform.error.name") : !isMobile(phone) ? t("form.phone.invalid") : ""); if (name.trim().length > 1 && isMobile(phone)) setDemo(true); };
-  return <Modal className="modal" size="lg" open={open} onOpenChange={(o) => { setDemo(false); onOpenChange(o); }} title={t("rform.title")}
-    footer={<Button variant="filled" type="submit" form="remote-form">{t("rform.submit")}</Button>}>
-    <form id="remote-form" className="form" onSubmit={send}>
-      <p>{t("rform.lead")}</p>
-      <div className="two">
-        <label><span>{t("rform.name.label")}</span><Input required minLength={2} autoComplete="name" placeholder={t("rform.name.placeholder")} value={name} onValueChange={setName} /></label>
-        <label><span>{t("rform.phone.label")}</span><Input required dir="ltr" inputMode="tel" autoComplete="tel" placeholder={t("rform.phone.placeholder")} value={phone} onValueChange={setPhone} /></label>
-        <label><span>{t("rform.os.label")}</span><Select items={opts(t, "os", ["win10", "win7", "mac", "linux", "other"])} /></label>
-        <label><span>{t("rform.category.label")}</span><Select items={opts(t, "category", ["windows", "network", "software", "security", "drivers", "backup", "other"])} /></label>
-        <label><span>{t("rform.tool.label")}</span><Select items={[{ value: "anydesk", label: "AnyDesk" }, ...opts(t, "tool", ["dorsan", "unknown"])]} /></label>
-        <label><span>{t("rform.channel.label")}</span><Select items={opts(t, "channel", ["phone", "whatsapp", "telegram", "bale"])} /></label>
-      </div>
-      <label><span>{t("rform.problem.label")}</span><textarea rows={3} placeholder={t("rform.problem.placeholder")} /></label>
-      <label className="tick"><Checkbox required checked={ok} onCheckedChange={setOk} /><span>{t("rform.consent")}</span></label>
-      <p className="fine">{t("plans.lead.1")} {n(15)} {t("plans.lead.2").split(/(?<=\.)\s/)[0]}</p>
-      <p className="demo" role="status">{bad || (demo && t("demo.note"))}</p>
-    </form>
-  </Modal>;
 }
 
 export function Track({ open, onOpenChange }: Show) {
