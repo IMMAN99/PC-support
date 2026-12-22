@@ -6,7 +6,7 @@ import { ACTIVE } from "../requests/rules.js";
 import { readSettings } from "../policy/load.js";
 import { prisma } from "../prisma.js";
 import { activeLeave } from "../leave/leave.service.js";
-import { TechWorkGuard } from "../technicians/tech-work.js";
+import { canDoTechWork, TechWorkGuard, techActor } from "../technicians/tech-work.js";
 
 /** Online = approved technician or admin with two-step, not banned, switched to available, heartbeat within presenceFreshSeconds, not on approved leave (Q-T2). */
 export async function onlineCount(now = new Date(), freeOnly = false): Promise<number> {
@@ -66,6 +66,7 @@ export class PresenceController {
   @SkipThrottle()
   async heartbeat(@Session() s: UserSession, @Body() b: Record<string, unknown>) {
     if (typeof b?.available !== "boolean") throw new BadRequestException("FIELD_REQUIRED:available");
+    if (b.available) await techActor(s.user.id, await canDoTechWork(s.user as never)); // an admin who can't take requests isn't shown as online
     const onLeave = b.available && !!(await activeLeave(s.user.id));
     const data = { available: b.available && !onLeave, lastSeenAt: new Date() };
     const before = await prisma.technicianPresence.findUnique({ where: { userId: s.user.id }, select: { available: true } });

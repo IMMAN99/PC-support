@@ -76,17 +76,17 @@ describe("finance and billing pages", () => {
       "/api/admin/credits/u1": () => [200, { id: "u1", name: "علی", phone: "0912***4567", available: 60, cashable: 0, held: 0,
         lots: [{ id: "L1", source: "purchase", credits: 60, remaining: 60, tomanPerCredit: 7000, expiresAt: "2027-12-16T00:00:00Z", createdAt: "2026-12-16T00:00:00Z" }], ledger: [], adjustments: [], cashouts: [] }],
       "/api/admin/adjustments": (m) => (m === "POST" ? [201, { id: "a9" }] : [200, []]),
-      "/api/admin/credits": () => [200, [{ id: "u1", name: "علی", phone: "0912***4567", available: 60, cashable: 0, held: 0 }]],
+      "/api/admin/credits/search": () => [200, [{ id: "u1", name: "علی", phone: "0912***4567", available: 60, cashable: 0, held: 0 }]],
     });
     show("/admin/credits");
-    fireEvent.change(await screen.findByLabelText("جست‌وجوی مشتری (نام یا شماره)"), { target: { value: "علی" } });
+    fireEvent.change(await screen.findByLabelText("جست‌وجوی مشتری (نام یا شمارهٔ کامل موبایل)"), { target: { value: "علی" } });
     fireEvent.click(await screen.findByRole("button", { name: /علی/ }));
     fireEvent.change(await screen.findByLabelText("نوع"), { target: { value: "refund" } });
     fireEvent.change(screen.getByLabelText("خرید مبدأ"), { target: { value: "L1" } });
     fireEvent.change(screen.getByLabelText("تعداد اعتبار"), { target: { value: "20" } });
     fireEvent.change(screen.getByLabelText("دلیل"), { target: { value: "کار انجام نشد" } });
     fireEvent.click(screen.getByRole("button", { name: "ثبت برای تأیید" }));
-    await waitFor(() => expect(calls.find((c) => c.method === "POST")?.body).toEqual({ userId: "u1", kind: "refund", credits: 20, reason: "کار انجام نشد", sourceLotId: "L1" }));
+    await waitFor(() => expect(calls.find((c) => c.url === "/api/admin/adjustments" && c.method === "POST")?.body).toEqual({ userId: "u1", kind: "refund", credits: 20, reason: "کار انجام نشد", sourceLotId: "L1" }));
   });
   it("no being-prepared card for billing", async () => {
     serve(BILLING);

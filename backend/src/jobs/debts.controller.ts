@@ -3,7 +3,7 @@ import { Session, type UserSession } from "@thallesp/nestjs-better-auth";
 import type { Request } from "express";
 import { AdminOnly } from "../auth/admin-only.decorator.js";
 import { writeAudit } from "../audit/audit.js";
-import { Can } from "../policy/can.decorator.js";
+import { assertCan, Can } from "../policy/can.decorator.js";
 import { prisma } from "../prisma.js";
 import { ApprovedTechnicianGuard } from "../technicians/approved.guard.js";
 import { addWalletLine, lockWallet, walletOf } from "../wallet/wallet.js";
@@ -51,6 +51,7 @@ export class AdminDebtsController {
   @Can("debts.record")
   @HttpCode(201)
   async repayment(@Param("technicianId") technicianId: string, @Body() b: { amountToman?: unknown; bankRef?: unknown; note?: unknown }, @Req() req: AdminReq) {
+    await assertCan(req.session.user.id, "debts.record", { technicianId });
     const amount = b?.amountToman;
     const bankRef = typeof b?.bankRef === "string" ? b.bankRef.trim() : "";
     if (!Number.isInteger(amount) || (amount as number) < 1000 || (amount as number) > 1_000_000_000 || bankRef.length < 4 || bankRef.length > 40) throw new BadRequestException("INVALID_REPAYMENT");

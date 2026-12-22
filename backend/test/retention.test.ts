@@ -10,6 +10,7 @@ import { join } from "node:path";
 import { config } from "../src/config.js";
 import { claim } from "../src/requests/moves.js";
 import { OPEN } from "../src/requests/rules.js";
+import { runDaily } from "../src/retention/daily.js";
 import { eraseAbandonedApplications, eraseInactiveCustomers, eraseOldAuditDetails, eraseOldAuditIps, eraseOldRequests, eraseStaleApplicants, pruneExpiredAuth, runRetention, sweepOrphanFiles } from "../src/retention/retention.js";
 
 const DAY = 86_400_000;
@@ -543,5 +544,16 @@ describe("retention: abandoned applications, deleted customers' open requests, e
       assert.equal(existsSync(join(config.storageDir, a.storedName)), false, "the other document is still removed");
       assert.equal(await prisma.technicianDocument.count({ where: { userId: a.user.id, deletedAt: null } }), 0);
     });
+  });
+
+  it("the daily run deletes nothing when the clock is far past the last activity", async () => {
+    const c = await customerAgent(app);
+    await assert.rejects(runDaily(new Date(Date.now() + 400 * 86_400_000)), /server's date/);
+    assert.equal(await prisma.user.count({ where: { id: c.userId } }), 1);
+    assert.match(await runDaily(), /document\(s\) deleted/);
+    // activity written under the wrong clock doesn't open the way: the last run counts
+    await prisma.auditLog.create({ data: { action: "test.activity", createdAt: new Date(Date.now() + 399 * 86_400_000) } });
+    await assert.rejects(runDaily(new Date(Date.now() + 400 * 86_400_000)), /clock-is-right/);
+    assert.match(await runDaily(), /document\(s\) deleted/);
   });
 });

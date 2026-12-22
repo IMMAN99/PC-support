@@ -21,7 +21,7 @@ export async function earnFor(tx: Tx, quoteId: string): Promise<void> {
   if (q.kind === "visit_fee" && q.technicianId !== earner) await tx.quote.update({ where: { id: q.id }, data: { technicianId: earner } });
   await lockWallet(tx, earner);
   if (await tx.techWalletEntry.count({ where: { quoteId, reason: "job_earning" } })) return;
-  const s = await readSettings();
+  const s = await readSettings(tx);
   const senior = (await tx.user.findUnique({ where: { id: earner }, select: { isSenior: true } }))?.isSenior === true;
   const at = q.doneAt ?? q.chargedAt;
   const percent = (s["pay.share_percent"] as number)

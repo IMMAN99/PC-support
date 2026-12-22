@@ -1,4 +1,5 @@
-import { BadRequestException, Body, ConflictException, Controller, HttpCode, HttpException, HttpStatus, Post, Req, UseGuards } from "@nestjs/common";
+import { createHmac } from "node:crypto";
+import { BadRequestException, Body, Controller, HttpCode, HttpException, HttpStatus, Post, Req, UseGuards } from "@nestjs/common";
 import { Throttle } from "@nestjs/throttler";
 import { AllowAnonymous } from "@thallesp/nestjs-better-auth";
 import type { Request } from "express";
@@ -6,11 +7,29 @@ import { auth } from "../auth/auth.js";
 import { isValidUsername, normalizeUsername } from "../auth/username.js";
 import { config } from "../config.js";
 import { writeAudit } from "../audit/audit.js";
+import { sendEmail } from "../messaging/messaging.js";
 import { POLICIES } from "../declarations/policies.js";
 import { prisma } from "../prisma.js";
 import { RequireHumanCheckGuard } from "../human-check/require-human-check.guard.js";
 
 interface SignUpBody { name?: unknown; email?: unknown; username?: unknown; password?: unknown; acceptTerms?: unknown; acceptPrivacy?: unknown }
+
+/** Both count towards the daily ceilings, so reaching one doesn't tell a taken email from a new one either. */
+const SIGN_UPS = ["technician.signed_up", "technician.sign_up_existing"];
+
+/** The username typed with a taken email looks taken for a day, as it would be after a real sign-up: else trying it again would tell. */
+const usernameKey = (name: string) => createHmac("sha256", config.authSecret).update(`username:${normalizeUsername(name)}`).digest("hex");
+
+/** Someone signed up with an email that has an account: one mail a day to its owner. Sent after the reply, so it takes no longer than a new account. */
+async function tellOwner(email: string, username: string, ip: string | null): Promise<void> {
+  const owner = await prisma.user.findUnique({ where: { email }, select: { id: true } });
+  if (!owner) return;
+  const told = await prisma.auditLog.count({ where: { action: "technician.sign_up_existing", target: owner.id, createdAt: { gte: new Date(Date.now() - 86_400_000) } } });
+  await writeAudit({ action: "technician.sign_up_existing", target: owner.id, ip, details: { username } });
+  if (told) return;
+  sendEmail(email, "با این ایمیل قبلاً حساب داری", `کسی خواست با ایمیل تو در پشتیبان پی‌سی حساب تازه بسازد، ولی این ایمیل قبلاً حساب دارد. اگر خودت بودی، وارد شو یا رمز عبورت را بازیابی کن: ${config.portalUrl}/signin\nاگر تو نبودی، این پیام را نادیده بگیر.`)
+    .catch(() => console.error("existing account notice failed"));
+}
 
 @Controller("technicians")
 export class SignUpController {
@@ -35,12 +54,15 @@ export class SignUpController {
     if (config.authRateLimit) {
       const since = new Date(Date.now() - 86_400_000);
       const [fromIp, all] = await Promise.all([
-        req.ip ? prisma.auditLog.count({ where: { action: "technician.signed_up", ip: req.ip, createdAt: { gte: since } } }) : 0,
-        prisma.auditLog.count({ where: { action: "technician.signed_up", createdAt: { gte: since } } }),
+        req.ip ? prisma.auditLog.count({ where: { action: { in: SIGN_UPS }, ip: req.ip, createdAt: { gte: since } } }) : 0,
+        prisma.auditLog.count({ where: { action: { in: SIGN_UPS }, createdAt: { gte: since } } }),
       ]);
       if (fromIp >= config.technicianSignUpsPerIpPerDay || all >= config.technicianSignUpsPerDayGlobal) throw new HttpException("TOO_MANY_ATTEMPTS", HttpStatus.TOO_MANY_REQUESTS);
     }
 
+    if (await prisma.auditLog.count({ where: { action: "technician.sign_up_existing", createdAt: { gte: new Date(Date.now() - 86_400_000) }, details: { path: ["username"], equals: usernameKey(username) } } })) {
+      throw new BadRequestException("USERNAME_IS_ALREADY_TAKEN");
+    }
     let userId: string;
     try {
       // the email link verifies on the API, then sends the browser back to the portal
@@ -49,8 +71,12 @@ export class SignUpController {
     } catch (e) {
       const code = (e as { body?: { code?: string } }).body?.code ?? "";
       if (code === "USERNAME_IS_ALREADY_TAKEN") throw new BadRequestException(code);
-      if (/EXIST/i.test(code)) throw new ConflictException("EMAIL_IN_USE");
       throw e;
+    }
+    // A taken email gets a made-up id and the same answer as a new one; its owner is told instead.
+    if (!(await prisma.user.findUnique({ where: { id: userId }, select: { id: true } }))) {
+      await tellOwner(email, usernameKey(username), req.ip ?? null);
+      return { ok: true };
     }
     try {
       await prisma.$transaction([

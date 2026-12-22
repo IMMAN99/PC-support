@@ -71,6 +71,14 @@ describe("technician wallet", () => {
     fireEvent.click(screen.getByRole("button", { name: "ذخیره" }));
     await waitFor(() => expect(sent("PUT", "/api/technician/wallet/sheba")[0]?.body).toEqual({ sheba: "IR820540102680020817909002", holder: "سارا محمدی" }));
   });
+  it("an old sign-in is signed out so the person signs in again", async () => {
+    routes["PUT /api/technician/wallet/sheba"] = () => [403, { message: "FRESH_SIGN_IN_REQUIRED", statusCode: 403 }];
+    show("/technician/wallet");
+    fireEvent.change(await screen.findByLabelText("شماره شبا"), { target: { value: "IR820540102680020817909002" } });
+    fireEvent.change(screen.getByLabelText("نام صاحب حساب"), { target: { value: "سارا محمدی" } });
+    fireEvent.click(screen.getByRole("button", { name: "ذخیره" }));
+    await waitFor(() => expect(calls.some((c) => c.method === "POST" && c.url === "/api/auth/sign-out")).toBe(true));
+  });
   it("withdrawal posts amountToman; the open request shows with a cancel button", async () => {
     routes["GET /api/technician/wallet"] = () => [200, { ...WALLET, sheba: { last4: "9002", holder: "سارا محمدی", changedAt: "2026-12-01T08:00:00Z" } }];
     routes["POST /api/technician/wallet/withdrawals"] = () => {

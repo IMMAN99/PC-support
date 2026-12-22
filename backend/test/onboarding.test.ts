@@ -2,8 +2,9 @@ import "./env.js";
 import { after, before, beforeEach, describe, it } from "node:test";
 import assert from "node:assert/strict";
 import type { INestApplication } from "@nestjs/common";
+import { config } from "../src/config.js";
 import { MOVES } from "../src/applications/transitions.js";
-import { adminWithTotp, approvedTechnician, completeDraft, createRequest, customerAgent, fixture, lastOutbox, makeApp, ORIGIN, prisma, request, resetAll, signUpTechnician,
+import { adminWithTotp, approvedTechnician, completeDraft, createRequest, customerAgent, fixture, lastOutbox, makeApp, ORIGIN, PASSWORD, prisma, request, resetAll, signUpTechnician,
   signIn, submittedTechnician, verifyContact, type Agent, withHumanCheck } from "./helpers.js";
 
 describe("technician onboarding", () => {
@@ -34,6 +35,52 @@ describe("technician onboarding", () => {
     } finally { delegate.create = real; }
     assert.equal(await prisma.user.count({ where: { email } }), 0);
     assert.equal((await withHumanCheck(request(app.getHttpServer()).post("/api/technicians/sign-up")).set("Origin", ORIGIN).send(body)).status, 201);
+  });
+
+  it("sign-up never tells whether the email has an account; its owner is mailed once a day", async () => {
+    const run = Date.now().toString(36); // the audit log keeps earlier runs, and a username stays used up for a day
+    const http = () => request(app.getHttpServer());
+    const signUp = (email: string, username: string, password = PASSWORD) => withHumanCheck(http().post("/api/technicians/sign-up")).set("Origin", ORIGIN)
+      .send({ name: "کارشناس آزمایشی", email, username, password, acceptTerms: true, acceptPrivacy: true });
+    const signInAs = (email: string, password: string) => http().post("/api/auth/sign-in/email").set("Origin", ORIGIN).send({ email, password });
+    const shape = (r: { status: number; body: { code?: string; message?: string } }) => [r.status, r.body.code, r.body.message];
+
+    await signUpTechnician(app, "taken@example.test");
+    const mine = "another-long-password-1";
+    const fresh = await signUp("free@example.test", `u_free_${run}`, mine);
+    const taken = await signUp("Taken@example.test", `u_taken2_${run}`, mine);
+    assert.deepEqual([taken.status, taken.body], [fresh.status, fresh.body]);
+    assert.equal(await prisma.user.count({ where: { username: `u_taken2_${run}` } }), 0);
+    // the username typed with it looks used up in both cases
+    assert.deepEqual(shape(await signUp("other1@example.test", `U_Taken2_${run}`)), shape(await signUp("other2@example.test", `u_free_${run}`)));
+    // nor does trying to sign in with the password just chosen: an account works only after its emailed link
+    assert.deepEqual(shape(await signInAs("free@example.test", mine)), shape(await signInAs("taken@example.test", mine)));
+
+    const notices = () => prisma.devOutbox.count({ where: { recipient: "taken@example.test", body: { contains: "رمز عبور" } } });
+    await lastOutbox("taken@example.test", "email", /رمز عبور/);
+    await signUp("taken@example.test", `u_taken3_${run}`);
+    assert.equal(await notices(), 1);
+    assert.equal(await prisma.auditLog.count({ where: { action: "technician.sign_up_existing", target: (await prisma.user.findUniqueOrThrow({ where: { email: "taken@example.test" } })).id } }), 2);
+  });
+
+  it("the emailed link signs in; so does a password reset from the same mailbox", async () => {
+    const send = (email: string, username: string) => withHumanCheck(request(app.getHttpServer()).post("/api/technicians/sign-up")).set("Origin", ORIGIN)
+      .send({ name: "کارشناس آزمایشی", email, username, password: PASSWORD, acceptTerms: true, acceptPrivacy: true });
+    await send("link@example.test", "u_link");
+    const agent = request.agent(app.getHttpServer());
+    const link = new URL((await lastOutbox("link@example.test", "email")).body.match(/https?:\/\/\S+/)![0]);
+    assert.equal(link.origin, config.portalUrl); // the session cookie must land on the portal, not on the website
+    await agent.get(link.pathname + link.search);
+    assert.equal((await agent.get("/api/me")).body.email, "link@example.test");
+    assert.equal((await signIn(app, "link@example.test")).status, 200);
+
+    await send("lost-link@example.test", "u_lost_link");
+    await lastOutbox("lost-link@example.test", "email");
+    await withHumanCheck(request(app.getHttpServer()).post("/api/auth/request-password-reset")).set("Origin", ORIGIN).send({ email: "lost-link@example.test", redirectTo: "http://127.0.0.1:5173/reset" });
+    const reset = (await lastOutbox("lost-link@example.test", "email", /reset-password/)).body.match(/reset-password\/([^?\s]+)/)![1];
+    const done = await request(app.getHttpServer()).post("/api/auth/reset-password").set("Origin", ORIGIN).send({ token: reset, newPassword: "a-new-long-password-9" });
+    assert.equal(done.status, 200, JSON.stringify(done.body));
+    assert.equal((await signIn(app, "lost-link@example.test", "a-new-long-password-9")).status, 200);
   });
 
   it("sign-up → contact_unverified; both email and mobile must be verified to reach draft", async () => {
@@ -206,6 +253,11 @@ describe("technician onboarding", () => {
 
   it("admins: add, list, remove; the last active admin can't be removed", async () => {
     const add = await admin.post("/api/admin/admins").set("Origin", ORIGIN).send({ email: "second@example.test", name: "مدیر دوم", password: "correct-horse-battery-staple" });
+    // nobody else ever knows a new admin's password: a typed one is ignored, and the emailed link sets it
+    assert.equal((await signIn(app, "second@example.test")).status, 401);
+    const token = (await lastOutbox("second@example.test", "email", /reset-password/)).body.match(/reset-password\/([^?\s]+)/)![1];
+    assert.equal((await request(app.getHttpServer()).post("/api/auth/reset-password").set("Origin", ORIGIN).send({ token, newPassword: "chosen-by-herself-1" })).status, 200);
+    assert.equal((await signIn(app, "second@example.test", "chosen-by-herself-1")).status, 200);
     assert.equal(add.status, 201);
     const list = await admin.get("/api/admin/admins");
     assert.equal(list.body.length, 2);

@@ -76,12 +76,13 @@ export class RequestDetailController {
     if (actor.kind === "technician" && r.assigneeId !== actor.id) throw new ForbiddenException("NOT_YOUR_REQUEST");
     await writeAudit({ action: "request.viewed", actorId: actor.id, target: r.id, ip: req.ip ?? null });
     const assignee = r.assigneeId ? await prisma.user.findUnique({ where: { id: r.assigneeId }, select: { id: true, name: true } }) : null;
-    const customerDevices = r.customerId ? await prisma.customerDevice.findMany({ where: { userId: r.customerId }, orderBy: { createdAt: "asc" } }) : undefined;
+    const closed = actor.kind === "technician" && (r.status === "resolved" || r.status === "cancelled"); // the job is over: contact details are for staff only
+    const customerDevices = r.customerId && !closed ? await prisma.customerDevice.findMany({ where: { userId: r.customerId }, orderBy: { createdAt: "asc" } }) : undefined;
     const customerUsername = actor.kind === "admin" && r.customerId
       ? (await prisma.user.findUnique({ where: { id: r.customerId }, select: { displayUsername: true } }))?.displayUsername ?? null : undefined;
     // internal ids and the customer's retry key are not for the screen (audit SA-15); searchText is omitted by the client (src/prisma.ts)
     const { clientKey: _k, customerId: _c, assigneeId: _a, ...shown } = r;
-    return { ...shown, assignee, money: await staffMoneyView(r.id), ...(customerDevices ? { customerDevices } : {}), ...(customerUsername !== undefined ? { customerUsername } : {}) };
+    return { ...shown, ...(closed ? { customerPhone: null, address: null } : {}), assignee, money: await staffMoneyView(r.id), ...(customerDevices ? { customerDevices } : {}), ...(customerUsername !== undefined ? { customerUsername } : {}) };
   }
 
   @Post(":id/move")

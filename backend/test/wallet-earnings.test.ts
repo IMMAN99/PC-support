@@ -81,7 +81,7 @@ describe("technicians earn on charge", () => {
     assert.equal((await earning(q.id)).length, 1);
   });
   it("visit fee earns the assigned technician", async () => {
-    const r = await prisma.serviceRequest.create({ data: { code: `WV-${Math.random().toString(36).slice(2, 10)}`, type: "onsite", category: "x", description: "y", customerId, assigneeId: t2.userId, status: "assigned" } });
+    const r = await prisma.serviceRequest.create({ data: { code: `WV-${Math.random().toString(36).slice(2, 10)}`, type: "onsite", category: "x", description: "y", customerId, assigneeId: t2.userId, status: "assigned", appointmentAt: new Date(Date.now() - 60_000) } });
     const fee = await prisma.quote.create({ data: { requestId: r.id, kind: "visit_fee", customerId, listCredits: 50, credits: 50, status: "accepted", payMethod: "credits", tomanValue: 350000 } });
     assert.equal(await prisma.$transaction((tx) => chargeVisit(tx, r.id, "visit")), true);
     const [e] = await earning(fee.id);

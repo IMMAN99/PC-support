@@ -1,8 +1,7 @@
-/** Real type from the first bytes; the file name and the browser's type are ignored. */
-export function detectType(buf: Buffer): { mime: "image/jpeg" | "image/png" | "application/pdf"; ext: string } | null {
+/** Real type from the first bytes; the file name and the browser's type are ignored. Photos only: what a PDF hides can't be checked reliably. */
+export function detectType(buf: Buffer): { mime: "image/jpeg" | "image/png"; ext: string } | null {
   if (buf.length >= 3 && buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff) return { mime: "image/jpeg", ext: "jpg" };
   if (buf.length >= 8 && buf.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))) return { mime: "image/png", ext: "png" };
-  if (buf.length >= 5 && buf.subarray(0, 5).toString("latin1") === "%PDF-") return { mime: "application/pdf", ext: "pdf" };
   return null;
 }
 
@@ -41,12 +40,4 @@ export function stripPngMetadata(buf: Buffer): Buffer {
     if (type === "IEND") return Buffer.concat(out);
   }
   throw new Error("BAD_PNG");
-}
-
-/** PDFs that can run code, send data, carry files or cannot be checked: /JavaScript, /JS, /Launch, /EmbeddedFile, /AA, /RichMedia, /XFA,
- *  /SubmitForm, /Encrypt (names with #xx escapes are decoded first). Raw bytes only. */
-// shortcut: compressed object streams are not scanned; files are served sandboxed as attachments; upgrade to qpdf scanning if PDFs are opened inline
-export function pdfHasActiveContent(buf: Buffer): boolean {
-  const raw = buf.toString("latin1").replace(/#([0-9a-fA-F]{2})/g, (_, h: string) => String.fromCharCode(parseInt(h, 16)));
-  return /\/(JavaScript|JS|Launch|EmbeddedFile|AA|RichMedia|XFA|SubmitForm|Encrypt)(?![A-Za-z0-9])/.test(raw);
 }

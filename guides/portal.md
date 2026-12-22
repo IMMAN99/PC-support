@@ -46,7 +46,7 @@ Open the portal at `http://127.0.0.1:5173` and the website at `http://127.0.0.1:
 Use the sample documents in `backend\fixtures\synthetic\` — they are clearly marked «نمونهٔ آزمایشی». **Do not upload real ID documents** while this is a prototype.
 
 1. **Technician sign-up:** open `/signup`, fill in name, email, «نام کاربری» (3–30 characters: Persian or Latin letters, digits, `_` and `.`; not digits only) and a password of 12+ characters, tick both boxes, press «ساخت حساب».
-2. **Verify:** on the next page, the yellow «پیام‌های آزمایشی» box shows the email link — click it. Then type a mobile number (Persian or Latin digits), press «فرستادن کد», and type the 6-digit code that appears in the yellow box.
+2. **Verify:** the email link signs the technician in. It is in the admin page «پیام‌های آزمایشی» (`/admin/outbox`, see step 4 for the admin sign-in): copy it into the technician's window. Sign-in with the password works only after this link was opened. Then type a mobile number (Persian or Latin digits), press «فرستادن کد», and type the 6-digit code that appears in the yellow box.
 3. **Application:** tick skills and a tool, enter years of experience, save; upload `national-id-sample.png` as «کارت ملی»; tick the code of conduct and press «ثبت پذیرش»; press «ارسال درخواست».
 4. **Admin:** in a **private/incognito window**, open `/signin` and sign in with the admin from `npm run admin:create`. The first time, you are sent to the TOTP page: enter your password, scan the QR code with your authenticator app, save the backup codes, and type the 6-digit code.
 5. **Review:** in «درخواست‌های همکاری», open the technician, press «شروع بررسی», look at the document («مشاهده»), record the interview, then «تأیید» — or try «درخواست اطلاعات بیشتر» / «رد».
@@ -87,7 +87,7 @@ Sign-in at `/signin` takes **«ایمیل یا نام کاربری»** — eithe
 2. **Email and mobile:** a 6-digit code goes to the new address or number (5 minutes, 5 tries) — in testing it appears in the yellow «پیام‌های آزمایشی» box or the admin outbox page. After an email change a notice goes to the old address. A number already used by another account (checked only after the right code is typed) is refused with «این شماره به حساب دیگری وصل است. اگر مال توست، با پشتیبانی تماس بگیر.»; if no code arrives within 2 minutes the page suggests contacting support.
 3. **Password:** current password, then the new one (12+ characters).
 4. **Work profile** (approved technicians): skills, tools, on-site area and working hours can be edited directly.
-5. **Name and documents** cannot be edited by the technician. Use «درخواست اصلاح»: pick «نام» or a document type, write a note (required, up to 1000 characters), attach a JPG/PNG/PDF (required for documents, optional for a name). One open request per subject; «پس گرفتن» withdraws it.
+5. **Name and documents** cannot be edited by the technician. Use «درخواست اصلاح»: pick «نام» or a document type, write a note (required, up to 1000 characters), attach a JPG or PNG photo (required for documents, optional for a name). One open request per subject; «پس گرفتن» withdraws it.
 
 **Admin — «درخواست‌های اصلاح»** (`/admin/change-requests`): open requests first. The detail shows the current value or document next to the new one. «تأیید» applies it (a new name is saved on the account, a new document replaces the old one and the old file is deleted); «رد» needs a reason and deletes the uploaded file. The technician sees the result in «اطلاعات من». Every step is in «گزارش فعالیت».
 

@@ -81,6 +81,15 @@ describe("customer credits page", () => {
     fireEvent.click(screen.getByRole("button", { name: "درخواست برداشت" }));
     await waitFor(() => expect(calls.find((c) => c.method === "POST")?.body).toEqual({ credits: 5, sheba: "IR820540102680020817909002", holderName: "سارا محمدی" }));
   });
+  it("an old sign-in is signed out so the person signs in again", async () => {
+    routes["POST /api/customer/cashouts"] = () => [403, { message: "FRESH_SIGN_IN_REQUIRED", statusCode: 403 }];
+    show("/customer/credits");
+    fireEvent.change(await screen.findByLabelText("تعداد اعتبار"), { target: { value: "5" } });
+    fireEvent.change(await screen.findByLabelText("شماره شبا"), { target: { value: "IR820540102680020817909002" } });
+    fireEvent.change(screen.getByLabelText("نام صاحب حساب"), { target: { value: "سارا محمدی" } });
+    fireEvent.click(screen.getByRole("button", { name: "درخواست برداشت" }));
+    await waitFor(() => expect(calls.some((c) => c.method === "POST" && c.url === "/api/auth/sign-out")).toBe(true));
+  });
   it("an invalid Sheba shows its message", async () => {
     routes["POST /api/customer/cashouts"] = () => [400, { message: "INVALID_SHEBA", statusCode: 400 }];
     show("/customer/credits");

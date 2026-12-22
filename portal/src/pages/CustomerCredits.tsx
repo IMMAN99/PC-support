@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { FreshError } from "../components/FreshError";
 import { useSearchParams } from "react-router";
 import { api, faDate, faDigits, latinDigits } from "../api";
 import { ErrorNote, Icon, useAction } from "../components/ui";
@@ -90,7 +91,7 @@ export function CustomerCredits() {
             <label className="field"><span>نام صاحب حساب</span><input value={co.holderName} onChange={(e) => setCo({ ...co, holderName: e.target.value })} /></label>
             <button type="button" className="btn btn-primary" disabled={cash.busy} onClick={requestCashout}>درخواست برداشت</button>
           </>}
-          <ErrorNote error={cash.error} />
+          <FreshError error={cash.error} />
         </section>}
 
         <section className="card">

@@ -21,8 +21,8 @@ const isUpgrade = (plan: PlanKind, active: Subscription | null, latest: Subscrip
   plan === "office" && active?.plan === "home" && latest?.id === active.id;
 
 /** Is an Office payment refused because a month is already paid ahead of a running Home month? */
-export async function upgradeQueued(userId: string, now = new Date()): Promise<boolean> {
-  const [active, latest] = await Promise.all([activeMonth(prisma, userId, now), latestMonth(prisma, userId)]);
+export async function upgradeQueued(db: Tx | typeof prisma, userId: string, now = new Date()): Promise<boolean> {
+  const [active, latest] = await Promise.all([activeMonth(db, userId, now), latestMonth(db, userId)]);
   return active?.plan === "home" && latest?.id !== active.id;
 }
 

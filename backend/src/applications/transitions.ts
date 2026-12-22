@@ -37,10 +37,10 @@ export interface MoveExtra {
 
 /** Not approved any more: their open work returns to the queue (same move + event + audit as an admin unassign) and their sessions end. */
 export async function releaseHeldWork(tx: Prisma.TransactionClient, userId: string, adminId: string | null, to: string, who = "technician") {
-  const held = await tx.serviceRequest.findMany({ where: { assigneeId: userId, status: { in: ["assigned", "in_progress", "waiting_customer"] } } });
+  const held = await tx.serviceRequest.findMany({ where: { assigneeId: userId, status: { in: ["assigned", "in_progress", "waiting_customer", "appointment_scheduled"] } } });
   for (const r of held) {
     const res = await tx.serviceRequest.updateMany({ where: { id: r.id, status: r.status, assigneeId: userId },
-      data: { status: "new", assigneeId: null, claimedAt: null, waitingSince: null } });
+      data: { status: "new", assigneeId: null, claimedAt: null, waitingSince: null, appointmentKind: null, appointmentAt: null, appointmentNote: null } });
     if (res.count !== 1) continue; // moved by someone else meanwhile
     await backToQueue(tx, r, adminId);
     await tx.requestEvent.create({ data: { requestId: r.id, actorId: adminId, fromStatus: r.status, toStatus: "new", note: `${who} ${to}; returned to queue` } });

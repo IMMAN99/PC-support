@@ -72,6 +72,8 @@ const ERRORS: Record<string, string> = {
   INVALID_QUOTE: "قیمت درست نیست؛ اعتبار ۱ تا ۳۰۰۰ و دلیل دست‌کم ۳ حرف.",
   QUOTE_ACCEPTED: "مشتری قیمت قبلی را قبول کرده؛ قیمت تازه نمی‌شود فرستاد.",
   NO_ACCEPTED_QUOTE: "قیمتِ قبول‌شده‌ای نیست.",
+  VISIT_NOT_DUE: "اول زمان ویزیت را ثبت کن؛ هزینهٔ آمدن فقط بعد از رسیدن آن زمان روشن می‌شود.",
+  DOCUMENTS_REQUIRED: "برای کار حضوری، گواهی عدم سوءپیشینه، مدرک نشانی و قرارداد باید در پرونده‌ات باشد؛ آن‌ها را با «درخواست اصلاح» بفرست.",
   NO_VISIT_FEE: "هزینهٔ آمدنی برای روشن کردن نیست.",
   REQUEST_NOT_ACTIVE: "این درخواست باز نیست.",
   INVALID_PRICE: "نام یا اعتبار کار درست نیست (اعتبار ۱ تا ۳۰۰۰).",
@@ -137,7 +139,7 @@ const ERRORS: Record<string, string> = {
   INVALID_EMAIL: "ایمیل درست نیست.",
   INVALID_PASSWORD: "رمز فعلی درست نیست.",
   CUSTOMER_EMAIL_FIXED: "ایمیل حساب مشتری عوض نمی‌شود.",
-  FILE_TYPE_NOT_ALLOWED: "فقط فایل JPG، PNG یا PDF قابل بارگذاری است.",
+  FILE_TYPE_NOT_ALLOWED: "فقط عکس JPG یا PNG قابل بارگذاری است؛ از مدرک PDF عکس یا اسکرین‌شات بگیر.",
   FILE_TOO_LARGE: "حجم فایل بیشتر از ۱۰ مگابایت است.",
   TOO_MANY_FILES: "حداکثر ۱۰ فایل می‌توانی بارگذاری کنی.",
   FILE_DAMAGED: "این فایل باز نشد؛ فایل دیگری امتحان کن.",
@@ -146,7 +148,7 @@ const ERRORS: Record<string, string> = {
   OTP_EXPIRED: "کد منقضی شده؛ دوباره کد بگیر.",
   TOO_MANY_ATTEMPTS: "تعداد تلاش‌ها زیاد بود؛ کمی بعد دوباره امتحان کن.",
   FRESH_SIGN_IN_REQUIRED: "برای این تغییر دوباره وارد شو.",
-  ACCOUNT_LOCKED: "به‌خاطر چند تلاش ناموفق، این حساب ۱۵ دقیقه قفل شد.",
+  ACCOUNT_LOCKED: "به‌خاطر چند تلاش ناموفق، این حساب دست‌کم ۱۵ دقیقه قفل شد.",
   MOBILE_TAKEN: "این شماره به حساب دیگری وصل است. اگر مال توست، با پشتیبانی تماس بگیر.",
   PHONE_NUMBER_EXIST: "این شماره قبلاً برای حساب دیگری ثبت شده است.",
   REASON_REQUIRED: "دلیل را بنویس (حداقل ۳ حرف).",
@@ -217,7 +219,7 @@ export const LEAVE_ERRORS: Record<string, string> = { NOT_CANCELLABLE: "این �
 export const STAFF_ROLE: Record<string, string> = {
   md: "مدیرعامل", head_of_ops: "مدیر عملیات", dispatcher: "توزیع‌کننده", support: "پشتیبانی", quality_trust: "کیفیت و اعتماد",
   recruiter_training: "جذب و آموزش", finance_manager: "مدیر مالی", billing: "حسابداری و پرداخت", product_tech: "محصول و فنی",
-  growth: "رشد و بازاریابی", city_lead: "مسئول دفتر شهر",
+  growth: "رشد و بازاریابی", city_lead: "مسئول دفتر شهر", technician_work: "کارشناس داخلی",
 };
 /** One line per staff role for «نقش‌های من»: what the role does. Approved by the owner 2026-12-12; growth and city_lead lines approved 2026-12-16. */
 export const STAFF_ROLE_JOB: Record<string, string> = {
@@ -232,6 +234,7 @@ export const STAFF_ROLE_JOB: Record<string, string> = {
   billing: "پرداخت‌ها را می‌بیند و اصلاح اعتبار و برداشت‌ها را آماده می‌کند.",
   growth: "آمار درخواست‌ها را می‌خواند.",
   city_lead: "ویزیت‌های حضوری شهر را اداره می‌کند.",
+  technician_work: "درخواست‌ها را از صف برمی‌دارد و خودش انجام می‌دهد.",
 };
 /** Policy refusals by rule (POLICY_DENIED:<rule>); other rules get the general 403 text. Approved 2026-12-10. */
 const POLICY_DENIED: Record<string, string> = {
@@ -311,7 +314,7 @@ export const AUDIT_ACTIONS = [
   "declarations.accepted", "document.deleted", "document.uploaded", "document.viewed",
   "leave.approved", "leave.cancelled", "leave.end_approved", "leave.end_rejected", "leave.end_requested", "leave.rejected", "leave.requested",
   "request.cancelled", "request.created", "request.personal_data_erased", "request.unassigned", "request.viewed", "seed.demo", "sms.daily_cap_reached",
-  "technician.profile_updated", "technician.senior_removed", "technician.senior_set", "technician.signed_up",
+  "technician.profile_updated", "retention.ran", "technician.sign_up_existing", "technician.senior_removed", "technician.senior_set", "technician.signed_up",
 ];
 /** DES-03 (draft wording): readable names for the log. An action not listed here is shown as its key. */
 export const AUDIT_LABEL: Record<string, string> = {
@@ -337,7 +340,7 @@ export const AUDIT_LABEL: Record<string, string> = {
   "leave.end_rejected": "پایان زودتر مرخصی رد شد", "leave.end_requested": "پایان زودتر مرخصی خواسته شد", "leave.rejected": "مرخصی رد شد", "leave.requested": "مرخصی خواسته شد",
   "request.created": "درخواست مشتری ثبت شد", "request.viewed": "درخواست مشتری دیده شد", "seed.demo": "داده‌های نمونه ساخته شد",
   "technician.profile_updated": "پروفایل کارشناس عوض شد", "technician.senior_removed": "سطح ارشد برداشته شد", "technician.senior_set": "کارشناس ارشد شد",
-  "technician.signed_up": "کارشناس ثبت‌نام کرد",
+  "technician.signed_up": "کارشناس ثبت‌نام کرد", "technician.sign_up_existing": "ثبت‌نام با ایمیلی که حساب دارد", "retention.ran": "پاک‌سازی روزانه انجام شد",
 };
 export const AUDIT_GROUP_LABEL: Record<string, string> = {
   "account.": "حساب", "admin.": "مدیرها", "application.": "درخواست همکاری", "audit.": "گزارش فعالیت", "auth.": "ورود", "change_request.": "درخواست اصلاح",

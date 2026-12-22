@@ -41,7 +41,7 @@ export const config = {
   portalUrl: process.env.PORTAL_URL ?? "http://127.0.0.1:5173",
   // Online: the real website and portal addresses (TRUSTED_ORIGINS, comma-separated).
   trustedOrigins: list(process.env.TRUSTED_ORIGINS).length ? list(process.env.TRUSTED_ORIGINS) : ["http://127.0.0.1:8899", "http://127.0.0.1:5173"],
-  // Website on example.com and portal on portal.example.com: the parent domain, so one sign-in covers both.
+  // Parent domain for one sign-in on the website and the portal. Refused online: the public website would get the staff cookie too.
   cookieDomain: process.env.COOKIE_DOMAIN || undefined,
   // Behind a reverse proxy: Express "trust proxy" value (e.g. "loopback" when the proxy runs on the same machine).
   // Unset: the connection address is the visitor (no proxy), and a client-sent X-Forwarded-For is ignored.
@@ -102,6 +102,7 @@ export function productionProblems(c: typeof config): string[] {
     if (!c.sms.apiKey) p.push("SMS_API_KEY must be the SMS provider's key");
     if (!c.sms.template) p.push("SMS_TEMPLATE must be the provider's approved code template");
   }
+  if (c.cookieDomain) p.push("COOKIE_DOMAIN must be empty online: it would send the staff sign-in cookie to the public website too");
   if (c.sms.base) p.push("SMS_API_BASE is for tests only; leave it empty online");
   // reset and verification links travel in the mail: smtps://, or smtp:// that refuses to go on without STARTTLS (audit A-11)
   if (!/^smtps:\/\//.test(c.smtpUrl) && !(/^smtp:\/\//.test(c.smtpUrl) && /[?&]requireTLS=true(&|$)/.test(c.smtpUrl)))

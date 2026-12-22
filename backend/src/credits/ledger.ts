@@ -19,29 +19,50 @@ async function remaining(db: Tx | typeof prisma, where: Prisma.CreditLotWhereInp
   return lots.map((lot) => ({ lot, left: left.get(lot.id) ?? 0 })).filter((x) => x.left > 0);
 }
 
-export async function cashoutSources(): Promise<string[]> {
-  return (await readSettings())["cashout.sources"] as string[];
+export async function cashoutSources(db: Tx | typeof prisma = prisma): Promise<string[]> {
+  return (await readSettings(db))["cashout.sources"] as string[];
+}
+
+/**
+ * Lots refunded for a job paid straight to its technician who has not covered it yet, with that job's quote id: usable, not cashable.
+ * Covered = after the dispute the technician's wallet reached zero or more at least once, so their later debts don't count. Earnings that are
+ * still waiting, disputed or taken back don't cover anything.
+ * The lot's own arrival entry carries the quote id; a refund of a job paid with such a lot hands it on (refundQuote).
+ */
+async function uncoveredLots(db: Tx | typeof prisma, userId: string): Promise<Map<string, string>> {
+  const rows = await db.$queryRaw<{ lotId: string; quoteId: string }[]>`
+    SELECT e."lotId", e."quoteId" FROM ledger_entry e JOIN quote q ON q.id = e."quoteId" AND q."payMethod" = 'direct'
+    WHERE e."userId" = ${userId} AND e.reason = 'adjustment' AND e.change > 0 AND q."technicianId" IS NOT NULL
+      AND NOT EXISTS (
+        SELECT 1 FROM (
+          SELECT w."createdAt", SUM(w.change) OVER (ORDER BY w."createdAt", w.id) AS total
+          FROM tech_wallet_entry w WHERE NOT (w.reason IN ('job_earning', 'earning_reversal') AND (COALESCE(w."availableAt" > ${new Date()}, false)
+            OR EXISTS (SELECT 1 FROM dispute o WHERE o."quoteId" = w."quoteId" AND o.status = 'open')
+            OR EXISTS (SELECT 1 FROM tech_wallet_entry r WHERE r."quoteId" = w."quoteId" AND r.reason = 'earning_reversal'))) AND w."technicianId" = q."technicianId") s
+        WHERE s.total >= 0 AND s."createdAt" >= (SELECT MAX(d."createdAt") FROM tech_wallet_entry d WHERE d."quoteId" = q.id))`;
+  return new Map(rows.map((r) => [r.lotId, r.quoteId]));
 }
 
 export async function balanceOf(userId: string, db: Tx | typeof prisma = prisma): Promise<{ available: number; cashable: number; held: number; heldForJobs: number }> {
   const now = new Date();
   const live = await remaining(db, { userId, expiresAt: { gt: now } });
-  const sources = await cashoutSources();
+  const sources = await cashoutSources(db);
+  const uncovered = await uncoveredLots(db, userId);
   const held = await db.cashout.aggregate({ where: { userId, status: { in: [...OPEN_CASHOUT] } }, _sum: { credits: true } });
   const jobs = await db.quote.aggregate({ where: { customerId: userId, status: { in: ["accepted", "done"] }, payMethod: "credits" }, _sum: { credits: true } });
   return {
     available: live.reduce((n, x) => n + x.left, 0),
-    cashable: live.filter((x) => sources.includes(x.lot.source)).reduce((n, x) => n + x.left, 0),
+    cashable: live.filter((x) => sources.includes(x.lot.source) && !uncovered.has(x.lot.id)).reduce((n, x) => n + x.left, 0),
     held: held._sum.credits ?? 0,
     heldForJobs: jobs._sum.credits ?? 0,
   };
 }
 
 export async function addLot(tx: Tx, l: { userId: string; source: LotSource; credits: number; tomanPerCredit: number; paymentId?: string;
-  adjustmentId?: string; actorId?: string; reason: LedgerReason; expiresAt?: Date }): Promise<CreditLot> {
+  adjustmentId?: string; actorId?: string; reason: LedgerReason; expiresAt?: Date; quoteId?: string }): Promise<CreditLot> {
   const lot = await tx.creditLot.create({ data: { userId: l.userId, source: l.source, credits: l.credits, tomanPerCredit: l.tomanPerCredit,
     expiresAt: l.expiresAt ?? new Date(Date.now() + YEAR_MS), paymentId: l.paymentId, adjustmentId: l.adjustmentId } });
-  await tx.ledgerEntry.create({ data: { userId: l.userId, lotId: lot.id, change: l.credits, reason: l.reason, actorId: l.actorId } });
+  await tx.ledgerEntry.create({ data: { userId: l.userId, lotId: lot.id, change: l.credits, reason: l.reason, actorId: l.actorId, quoteId: l.quoteId } });
   return lot;
 }
 
@@ -56,8 +77,9 @@ export async function takeBack(tx: Tx, l: { userId: string; lotId: string; credi
 /** Holds `credits` of cashable credit for a cash-out, oldest expiry first; the cash-out pays what was paid for those lots. */
 export async function holdCashable(tx: Tx, userId: string, credits: number, cashoutId: string): Promise<{ amountToman: number }> {
   await lockUser(tx, userId);
-  const sources = await cashoutSources();
-  const lots = (await remaining(tx, { userId, expiresAt: { gt: new Date() } })).filter((x) => sources.includes(x.lot.source));
+  const sources = await cashoutSources(tx);
+  const uncovered = await uncoveredLots(tx, userId);
+  const lots = (await remaining(tx, { userId, expiresAt: { gt: new Date() } })).filter((x) => sources.includes(x.lot.source) && !uncovered.has(x.lot.id));
   if (lots.reduce((n, x) => n + x.left, 0) < credits) throw new ConflictException("NOT_ENOUGH_CASHABLE");
   let need = credits, amountToman = 0;
   for (const { lot, left } of lots) {
@@ -136,9 +158,10 @@ export async function releaseQuote(tx: Tx, quoteId: string): Promise<void> {
 /** Refunds a charged quote as new lots: bought or refunded credit comes back cashable at its price; free credit stays free. */
 export async function refundQuote(tx: Tx, quoteId: string, actorId: string | null): Promise<void> {
   const holds = await tx.ledgerEntry.findMany({ where: { quoteId, reason: "job_hold" }, include: { lot: true } });
+  const uncovered = holds[0]?.userId ? await uncoveredLots(tx, holds[0].userId) : new Map<string, string>();
   for (const h of holds) {
     if (!h.userId) continue; // the customer is gone; nobody to refund
     const paid = h.lot.source === "purchase" || h.lot.source === "refund" || h.lot.source === "plan"; // money was paid for these
-    await addLot(tx, { userId: h.userId, source: paid ? "refund" : "goodwill", credits: -h.change, tomanPerCredit: paid ? h.lot.tomanPerCredit : 0, actorId: actorId ?? undefined, reason: "adjustment" });
+    await addLot(tx, { userId: h.userId, source: paid ? "refund" : "goodwill", credits: -h.change, tomanPerCredit: paid ? h.lot.tomanPerCredit : 0, actorId: actorId ?? undefined, reason: "adjustment", quoteId: uncovered.get(h.lotId) });
   }
 }

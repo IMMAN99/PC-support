@@ -1,17 +1,21 @@
-import { Body, Controller, Get, HttpCode, NotFoundException, Param, ParseUUIDPipe, Post, Query, Req } from "@nestjs/common";
+import { Body, Controller, ForbiddenException, Get, HttpCode, NotFoundException, Param, ParseUUIDPipe, Post, Query, Req } from "@nestjs/common";
 import type { Request } from "express";
 import { AdminOnly } from "../auth/admin-only.decorator.js";
 import { writeAudit } from "../audit/audit.js";
-import { addLot, refundQuote, releaseQuote } from "../credits/ledger.js";
+import { addLot, lockUser, refundQuote, releaseQuote } from "../credits/ledger.js";
 import { CREDIT_TOMAN } from "../credits/pricing.js";
 import type { DisputeStatus } from "../generated/prisma/client.js";
-import { assertCan, Can } from "../policy/can.decorator.js";
+import { Can } from "../policy/can.decorator.js";
+import { decide } from "../policy/engine.js";
+import { loadEnv, loadPerson } from "../policy/load.js";
+import { RULES } from "../policy/rules.js";
 import { prisma } from "../prisma.js";
 import { addWalletLine, lockWallet } from "../wallet/wallet.js";
 import { reverseEarning } from "../wallet/earnings.js";
 import { badRequest, chargeQuote, conflict } from "./jobs.js";
 
 type AdminReq = Request & { session: { user: { id: string } } };
+const MONTH_MS = 30 * 86_400_000;
 const STATUSES: DisputeStatus[] = ["open", "approved", "rejected"];
 const note = (v: unknown) => { const t = typeof v === "string" ? v.trim() : ""; if (t.length < 3 || t.length > 500) throw badRequest("NOTE_REQUIRED"); return t; };
 
@@ -52,9 +56,14 @@ export class AdminJobsController {
   private async decide(id: string, to: "approved" | "rejected", text: string, me: string) {
     const d = await prisma.dispute.findUnique({ where: { id }, include: { quote: true } });
     if (!d) throw new NotFoundException("DISPUTE_NOT_FOUND");
-    await assertCan(me, "disputes.decide", { technicianId: d.quote.technicianId });
     const q = d.quote;
+    const [person, env] = await Promise.all([loadPerson(me), loadEnv()]);
     await prisma.$transaction(async (tx) => {
+      if (q.customerId) await lockUser(tx, q.customerId); // one decision per customer at a time, so the 30-day sum is always current
+      const recent = await tx.quote.aggregate({ where: { customerId: q.customerId, payMethod: "direct", refundedAt: { gte: new Date(Date.now() - MONTH_MS) } }, _sum: { credits: true } });
+      const can = decide(RULES, { person, env, action: "disputes.decide", record: { technicianId: q.technicianId, approve: to === "approved", payMethod: q.payMethod,
+        credits: q.credits, recentCredits: recent._sum.credits ?? 0 } });
+      if (!can.allowed) throw new ForbiddenException(`POLICY_DENIED:${can.rule ?? can.reason}`);
       const won = await tx.dispute.updateMany({ where: { id, status: "open" }, data: { status: to, decidedBy: me, note: text, decidedAt: new Date() } });
       if (won.count !== 1) throw conflict("STATUS_CHANGED");
       if (to === "rejected") { if (q.status === "done") await chargeQuote(tx, q.id, "dispute"); return; }
@@ -62,7 +71,7 @@ export class AdminJobsController {
         await tx.quote.update({ where: { id: q.id }, data: { status: "not_fixed" } });
         await releaseQuote(tx, q.id);
       } else if (q.payMethod === "direct") {   // the customer paid the technician: refund as credit, the technician owes all of it
-        if (q.customerId) await addLot(tx, { userId: q.customerId, source: "refund", credits: q.credits, tomanPerCredit: CREDIT_TOMAN, actorId: me, reason: "adjustment" });
+        if (q.customerId) await addLot(tx, { userId: q.customerId, source: "refund", credits: q.credits, tomanPerCredit: CREDIT_TOMAN, actorId: me, reason: "adjustment", quoteId: q.id });
         if (q.technicianId) {
           await lockWallet(tx, q.technicianId);
           const owed = -((await tx.techWalletEntry.aggregate({ where: { quoteId: q.id }, _sum: { change: true } }))._sum.change ?? 0);

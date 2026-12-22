@@ -55,6 +55,14 @@ describe("cash-outs", () => {
     assert.equal((await balanceOf(c.userId)).available, 0);
   });
 
+  it("a sign-in older than 10 minutes can't ask for a cash-out", async () => {
+    const c = await newCustomer(20);
+    await prisma.session.updateMany({ where: { userId: c.userId }, data: { createdAt: new Date(Date.now() - 11 * 60_000) } });
+    const r = await request(c, { credits: 10 });
+    assert.deepEqual([r.status, r.body.message], [403, "FRESH_SIGN_IN_REQUIRED"]);
+    assert.equal((await balanceOf(c.userId)).cashable, 20);
+  });
+
   it("reject at prepare gives the credits back", async () => {
     const c = await newCustomer(20);
     const r = await request(c, { credits: 20 });
@@ -108,6 +116,15 @@ describe("cash-outs", () => {
   it("support sees balances, never a Sheba; billing sees the full Sheba", async () => {
     const c = await newCustomer(10);
     await request(c, { credits: 10 });
+    const find = async (q: string) => (await support.agent.post("/api/admin/credits/search").set("Origin", ORIGIN).send({ q })).body.map((x: { id: string }) => x.id);
+    const { phoneNumber } = await prisma.user.findUniqueOrThrow({ where: { id: c.userId } });
+    assert.deepEqual(await find(phoneNumber!), [c.userId]);
+    assert.deepEqual(await find(phoneNumber!.replace(/\d/g, (d) => "۰۱۲۳۴۵۶۷۸۹"[Number(d)])), [c.userId]);
+    assert.deepEqual([await find(phoneNumber!.slice(0, 10)), await find(phoneNumber!.slice(3)), await find("09")], [[], [], []]); // parts of a masked number find nobody
+    // an account without a name carries its number as the name: that one is masked too
+    assert.ok(!JSON.stringify((await support.agent.post("/api/admin/credits/search").set("Origin", ORIGIN).send({ q: phoneNumber })).body).includes(phoneNumber!));
+    assert.ok(!JSON.stringify((await support.agent.get(`/api/admin/credits/${c.userId}`)).body).includes(phoneNumber!));
+    assert.ok(!JSON.stringify((await billing.agent.get("/api/admin/cashouts")).body).includes(phoneNumber!));
     const bal = await support.agent.get(`/api/admin/credits/${c.userId}`);
     assert.equal(bal.status, 200);
     assert.ok(!JSON.stringify(bal.body).includes(VALID_SHEBA));

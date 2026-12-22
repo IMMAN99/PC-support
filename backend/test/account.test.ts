@@ -270,6 +270,10 @@ describe("account: email, mobile, password", () => {
   });
 });
 
+/** The on-site documents (A-17), straight in the database: an approved technician has no upload step. */
+const onsiteDocuments = (userId: string, types: ("criminal_record" | "proof_of_address" | "agreement")[] = ["criminal_record", "proof_of_address", "agreement"]) =>
+  prisma.technicianDocument.createMany({ data: types.map((type) => ({ userId, type, storedName: `${userId}-${type}`, originalName: "x.png", mimeType: "image/png", size: 1 })) });
+
 describe("account: work profile after approval", () => {
   let app: INestApplication;
   let admin: Agent;
@@ -280,8 +284,20 @@ describe("account: work profile after approval", () => {
   const put = (agent: Agent, body: object) => agent.put("/api/technician/profile").set("Origin", ORIGIN).send(body);
   const NEW = { skills: ["printers", "malware"], tools: ["dorsandesk"], onSite: true, serviceArea: "تهران، ونک", preferredHours: "عصرها" };
 
+  it("on-site work can't be switched on without the on-site documents on file", async () => {
+    const t = await approvedTechnician(app, admin, "ap0@example.test");
+    const res = await put(t.agent, NEW);
+    assert.deepEqual([res.status, res.body.message], [409, "DOCUMENTS_REQUIRED"]);
+    assert.equal((await prisma.technicianProfile.findUniqueOrThrow({ where: { userId: t.userId } })).onSite, false);
+    await onsiteDocuments(t.userId, ["criminal_record", "proof_of_address"]);
+    assert.equal((await put(t.agent, NEW)).status, 409); // the agreement is still missing
+    await onsiteDocuments(t.userId, ["agreement"]);
+    assert.equal((await put(t.agent, NEW)).status, 200);
+  });
+
   it("saves the five fields, GET returns them, audit lists the changed keys, status stays approved", async () => {
     const t = await approvedTechnician(app, admin, "ap1@example.test");
+    await onsiteDocuments(t.userId);
     const before = await prisma.technicianProfile.findUniqueOrThrow({ where: { userId: t.userId } });
     const res = await put(t.agent, NEW);
     assert.equal(res.status, 200, JSON.stringify(res.body));
@@ -305,6 +321,7 @@ describe("account: work profile after approval", () => {
 
   it("unknown skill or tool → 400 with its own code", async () => {
     const t = await approvedTechnician(app, admin, "ap2@example.test");
+    await onsiteDocuments(t.userId);
     const skill = await put(t.agent, { ...NEW, skills: ["printers", "time_travel"] });
     assert.equal(skill.status, 400);
     assert.equal(skill.body.message, "UNKNOWN_SKILL");
@@ -316,6 +333,7 @@ describe("account: work profile after approval", () => {
 
   it("fields only the review covers → 400 FIELD_NOT_EDITABLE, nothing saved", async () => {
     const t = await approvedTechnician(app, admin, "ap3@example.test");
+    await onsiteDocuments(t.userId);
     for (const key of ["bio", "workHistory", "languages", "yearsExperience"]) {
       const res = await put(t.agent, { ...NEW, [key]: key === "languages" ? ["en"] : key === "yearsExperience" ? 20 : "x" });
       assert.equal(res.status, 400, key);
@@ -326,6 +344,7 @@ describe("account: work profile after approval", () => {
 
   it("same limits as the application form", async () => {
     const t = await approvedTechnician(app, admin, "ap4@example.test");
+    await onsiteDocuments(t.userId);
     assert.equal((await put(t.agent, { ...NEW, serviceArea: "x".repeat(201) })).body.message, "INVALID_TEXT");
     assert.equal((await put(t.agent, { ...NEW, preferredHours: "x".repeat(201) })).body.message, "INVALID_TEXT");
     assert.equal((await put(t.agent, { ...NEW, skills: [] })).status, 400);
@@ -336,6 +355,7 @@ describe("account: work profile after approval", () => {
 
   it("not on site: the service area is not stored, whatever the body says", async () => {
     const t = await approvedTechnician(app, admin, "ap6@example.test");
+    await onsiteDocuments(t.userId);
     assert.equal((await put(t.agent, NEW)).status, 200);
     const res = await put(t.agent, { ...NEW, onSite: false, serviceArea: "تهران، ونک" });
     assert.equal(res.status, 200, JSON.stringify(res.body));

@@ -4,13 +4,14 @@ import { Session, type UserSession } from "@thallesp/nestjs-better-auth";
 import type { Request } from "express";
 import { AdminOnly } from "../auth/admin-only.decorator.js";
 import { writeAudit } from "../audit/audit.js";
+import { assertFreshSignIn } from "../auth/fresh.js";
 import { config } from "../config.js";
 import { CustomerGuard } from "../customers/customer.guard.js";
 import { assertCan, Can } from "../policy/can.decorator.js";
 import { Prisma, type CashoutStatus } from "../generated/prisma/client.js";
 import { prisma } from "../prisma.js";
 import { holdCashable, releaseHold } from "./ledger.js";
-import { isValidSheba, maskPhone, shebaLast4 } from "./sheba.js";
+import { isValidSheba, maskPhone, shebaLast4, shownName } from "./sheba.js";
 
 type AdminReq = Request & { session: { user: { id: string } } };
 const DAY_MS = 86_400_000;
@@ -36,6 +37,7 @@ export class CustomerCashoutsController {
   @Post()
   @HttpCode(201)
   async request(@Session() s: UserSession, @Body() b: { credits?: unknown; sheba?: unknown; holderName?: unknown }) {
+    assertFreshSignIn(s);
     const userId = s.user.id;
     if (typeof b?.credits !== "number" || !Number.isInteger(b.credits) || b.credits < 1) throw new BadRequestException("INVALID_CREDITS");
     const sheba = typeof b.sheba === "string" ? b.sheba.replace(/\s+/g, "").toUpperCase() : "";
@@ -77,7 +79,7 @@ export class AdminCashoutsController {
   async list(@Query("status") status?: string) {
     const rows = await prisma.cashout.findMany({ where: STATUSES.includes(status as CashoutStatus) ? { status: status as CashoutStatus } : {},
       orderBy: { createdAt: "desc" }, take: 200, include: { user: { select: { name: true, phoneNumber: true } } } });
-    return rows.map(({ user, ...c }) => ({ ...c, customerName: user?.name ?? null, customerPhone: maskPhone(user?.phoneNumber) }));
+    return rows.map(({ user, ...c }) => ({ ...c, customerName: shownName(user), customerPhone: maskPhone(user?.phoneNumber) }));
   }
 
   @Post(":id/prepare")

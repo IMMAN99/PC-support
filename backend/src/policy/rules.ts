@@ -5,7 +5,7 @@
 import type { Ctx, Rule, StaffRole } from "./engine.js";
 
 export const ACTIONS = [
-  "requests.view_all", "requests.assign", "requests.cancel",
+  "requests.view_all", "requests.assign", "requests.cancel", "requests.work",
   "applications.view", "applications.decide", "documents.view",
   "people.search", "technicians.senior_set",
   "staff.manage_admins", "staff.grant_role", "settings.edit",
@@ -34,6 +34,8 @@ export const hasForbiddenPair = (roles: Iterable<string>): boolean => {
 const overLimit = (c: Ctx): boolean => {
   const r = c.record ?? {};
   if (c.action === "cashouts.approve") return Number(r.amountToman ?? 0) > c.env.cashoutLimitToman;
+  // paid straight to the technician: the refund is company money until they repay it
+  if (c.action === "disputes.decide") return r.approve === true && r.payMethod === "direct" && Number(r.recentCredits ?? 0) + Number(r.credits ?? 0) > c.env.refundLimitCredits;
   if (c.action === "payouts.approve") return Number(r.amountToman ?? 0) > c.env.payoutLimitToman;
   const limit = r.kind === "refund" ? c.env.refundLimitCredits : c.env.goodwillLimitCredits;
   return Number(r.credits ?? 0) > limit || Number(r.recentCredits ?? 0) + Number(r.credits ?? 0) > limit;
@@ -56,6 +58,7 @@ export const RULES: readonly Rule[] = [
   allow("product-tech", "product_tech", ["search.stats", "outbox.read", "audit.read"], "runs the platform"),
   allow("growth", "growth", ["stats.view"], "reads request statistics"),
   allow("city-lead", "city_lead", ["onsite.view", "onsite.assign", "onsite.schedule"], "runs the city's in-person visits"),
+  allow("technician-work", "technician_work", ["requests.work"], "takes requests from the queue and does the job"),
   // money (claude/Poshtiban_PC_Credits_Payments_Design.md §12): billing prepares and records, finance approves
   allow("billing", "billing", ["payments.view", "balances.view", "adjustments.prepare", "cashouts.view", "cashouts.prepare", "cashouts.mark_paid",
     "disputes.view", "jobs.view", "debts.view", "subscriptions.view", "wallets.view", "payouts.view", "payouts.prepare", "payouts.mark_paid"], "prepares money movements"),
@@ -67,10 +70,10 @@ export const RULES: readonly Rule[] = [
   { name: "money-prepare-approve", effect: "deny", actions: ["adjustments.approve", "cashouts.approve", "cashouts.mark_paid", "payouts.approve", "payouts.mark_paid"],
     reason: "the person who prepared or approved this can't take its next step",
     when: (c) => (c.action === "cashouts.mark_paid" || c.action === "payouts.mark_paid" ? c.record?.approvedBy : c.record?.preparedBy) === c.person.id },
-  { name: "over-limit-needs-md", effect: "deny", actions: ["adjustments.approve", "cashouts.approve", "payouts.approve"], reason: "above the limit only the MD approves",
+  { name: "over-limit-needs-md", effect: "deny", actions: ["adjustments.approve", "cashouts.approve", "payouts.approve", "disputes.decide"], reason: "above the limit only the MD approves",
     when: (c) => !c.person.roles.includes("md") && overLimit(c) },
-  { name: "payout-not-own", effect: "deny", actions: ["payouts.prepare", "payouts.approve", "payouts.mark_paid"],
-    reason: "nobody handles their own withdrawal", when: (c) => !!c.record?.technicianId && c.record.technicianId === c.person.id },
+  { name: "payout-not-own", effect: "deny", actions: ["payouts.prepare", "payouts.approve", "payouts.mark_paid", "debts.record"],
+    reason: "nobody handles their own withdrawal or debt", when: (c) => !!c.record?.technicianId && c.record.technicianId === c.person.id },
   { name: "dispute-not-own-job", effect: "deny", actions: ["disputes.decide"], reason: "nobody decides a dispute about their own job",
     when: (c) => c.record?.technicianId === c.person.id },
   { name: "approved-reject-needs-approver", effect: "deny", actions: ["cashouts.prepare", "payouts.prepare"],

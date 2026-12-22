@@ -1,3 +1,4 @@
+import { createHmac, randomUUID } from "node:crypto";
 import { betterAuth } from "better-auth";
 import { prismaAdapter } from "better-auth/adapters/prisma";
 import { APIError, createAuthMiddleware } from "better-auth/api";
@@ -9,6 +10,8 @@ import { sendEmail, sendSmsCode } from "../messaging/messaging.js";
 import { promoteWhenContactVerified } from "../applications/transitions.js";
 import { beginSend, checkCodeLimit, endSend, recordCodeSent } from "../customers/code-limit.js";
 import { verifyHumanCheck } from "../human-check/human-check.js";
+import { hashPassword, verifyPassword } from "./password.js";
+import { isFresh } from "./fresh.js";
 import { type LockKind, LOGIN, failureCount, lockedNow, lockKey, recordFailure, recordSuccess, SECOND_STEP } from "./lockout.js";
 import { isValidUsername, normalizeUsername } from "./username.js";
 
@@ -42,7 +45,6 @@ function humanCheck(headers: Headers | undefined, signIn = false): void {
 
 /** Changing username, email or mobile takes over an account, so staff need a sign-in from the last 10 minutes (audit F-02). */
 const FRESH_PATHS = ["/update-user", "/email-otp/request-email-change", "/email-otp/change-email", "/phone-number/verify"];
-const FRESH_MS = 10 * 60_000;
 /** Admin and technician sessions: an absolute maximum after sign-in, so a stolen staff cookie stops working within a day. */
 const STAFF_SESSION_MAX_MS = 24 * 3600_000;
 
@@ -62,6 +64,9 @@ const CHANGE_AUDIT: Record<string, string> = {
   "/update-user": "account.username_changed", "/email-otp/change-email": "account.email_changed", "/phone-number/verify": "account.mobile_changed",
 };
 
+/** Codes are kept as a keyed hash, so nobody who reads the database can use one. The number is part of the key: a hash fits one number only. */
+const codeKey = (to: string, code: string) => createHmac("sha256", config.authSecret).update(`code:${to}:${code}`).digest("hex");
+
 let sendMs = 50; // running average of real SMS send times; skipped sends wait about as long (S-07)
 const phonePlugin = phoneNumber({
   otpLength: 6,
@@ -71,6 +76,7 @@ const phonePlugin = phoneNumber({
   // A new number that verifies becomes a customer account (role set in databaseHooks.user.create.before).
   signUpOnVerification: { getTempEmail: customerEmail },
   sendOTP: async ({ phoneNumber: to, code }, ctx) => {
+    await prisma.verification.updateMany({ where: { identifier: to, value: `${code}:0` }, data: { value: `${codeKey(to, code)}:0` } }); // the plugin stored it readable
     const ip = ipOf(ctx?.headers);
     const owner = await prisma.user.findUnique({ where: { phoneNumber: to }, select: { role: true } });
     // Staff sign in with password (+ TOTP), never by code: no SMS goes to a staff number. A customer's number still gets its
@@ -104,7 +110,15 @@ export const auth = betterAuth({
     // Sign-up runs only through POST /api/technicians/sign-up (it records policy consent); the
     // public Better Auth route is refused in the hook below.
     minPasswordLength: 12,
+    password: { hash: hashPassword, verify: verifyPassword },
+    // No session at sign-up, so the library gives a taken email the same answer as a new one (audit N-7); the emailed link signs in.
+    autoSignIn: false,
     revokeSessionsOnPasswordReset: true,
+    // The reset link reached the mailbox, which is all that email verification proves: the way in for someone who lost the first link.
+    onPasswordReset: async ({ user }) => {
+      const u = await prisma.user.update({ where: { id: user.id }, data: { emailVerified: true }, select: { phoneNumberVerified: true } });
+      if (u.phoneNumberVerified) await promoteWhenContactVerified(user.id);
+    },
     // Not awaited: waiting for the mail server would make a known email answer slower than an unknown one.
     sendResetPassword: async ({ user, url }) => {
       sendInBackground(sendEmail(user.email, "بازیابی رمز عبور پشتیبان پی‌سی", `برای گذاشتن رمز تازه، این پیوند را باز کن: ${url}\nاگر این درخواست از طرف تو نبود، این پیام را نادیده بگیر.`));
@@ -112,7 +126,9 @@ export const auth = betterAuth({
   },
   emailVerification: {
     sendOnSignUp: true,
-    sendVerificationEmail: async ({ user, url }) => {
+    autoSignInAfterVerification: true,
+    sendVerificationEmail: async ({ user, url: onApi }) => {
+      const url = onApi.replace(config.baseUrl, config.portalUrl); // the link signs in: the cookie belongs to the portal's address, not the website's
       sendInBackground(sendEmail(user.email, "تأیید ایمیل پشتیبان پی‌سی", `برای تأیید ایمیلت، این پیوند را باز کن: ${url}`)); // not awaited, as above
     },
   },
@@ -136,6 +152,7 @@ export const auth = betterAuth({
     twoFactor({ issuer: "Poshtiban PC" }),
     phonePlugin,
     emailOTP({
+      storeOTP: { hash: async (otp) => codeKey("email", otp) },
       otpLength: 6, expiresIn: 300, allowedAttempts: 5, changeEmail: { enabled: true },
       sendVerificationOTP: async ({ email, otp, type }) => {
         // Only change-email is reachable; the plugin's other OTP routes are in BLOCKED_PATHS.
@@ -151,6 +168,15 @@ export const auth = betterAuth({
   hooks: {
     before: createAuthMiddleware(async (ctx) => {
       const overHttp = !!ctx.request;
+      // Reading the session ends one that is over (24 hours for staff, a banned account), so no route below still accepts it.
+      if (overHttp && ctx.path !== "/get-session" && ctx.headers?.has("cookie")) {
+        const session = await getSessionFromHeaders(ctx.headers);
+        if (session && PASSWORD_PATHS.includes(ctx.path) && ctx.body) {   // a wrong password here counts like one at sign-in
+          const key = lockKey("login", session.user.id);
+          if (await lockedNow(LOGIN, key, ipOf(ctx.headers))) throw new APIError("TOO_MANY_REQUESTS", { code: "ACCOUNT_LOCKED", message: "ACCOUNT_LOCKED" });
+          tried.set(ctx.body, { kind: LOGIN, key });
+        }
+      }
       if (BLOCKED_PATHS.some((p) => ctx.path.startsWith(p))) {
         throw new APIError("FORBIDDEN", { message: "Not available" });
       }
@@ -163,7 +189,7 @@ export const auth = betterAuth({
         const current = await getSessionFromHeaders(ctx.headers);
         // The first mobile check (nothing verified yet) is part of onboarding; only changing a verified number needs a fresh sign-in.
         const firstMobileCheck = ctx.path === "/phone-number/verify" && !(current?.user as { phoneNumberVerified?: boolean | null } | undefined)?.phoneNumberVerified;
-        if (current && current.user.role !== "customer" && !firstMobileCheck && Date.now() - new Date(current.session.createdAt).getTime() > FRESH_MS) {
+        if (current && current.user.role !== "customer" && !firstMobileCheck && !isFresh(current.session)) {
           throw new APIError("FORBIDDEN", { code: "FRESH_SIGN_IN_REQUIRED", message: "FRESH_SIGN_IN_REQUIRED" });
         }
       }
@@ -185,6 +211,9 @@ export const auth = betterAuth({
         if (key && ctx.body) tried.set(ctx.body, { kind: second ? SECOND_STEP : LOGIN, key });
         if (key && await lockedNow(second ? SECOND_STEP : LOGIN, key, ipOf(ctx.headers))) throw new APIError("TOO_MANY_REQUESTS", { code: "ACCOUNT_LOCKED", message: "ACCOUNT_LOCKED" });
         // After 3 wrong passwords from one address, the next password try needs a solved check (the header is spent only then).
+        // Before its emailed link is opened, a new technician account answers every password like a wrong one: otherwise signing up and
+        // then signing in would tell whether the email was free. The random password takes the normal path (same hash time, same lock).
+        if (!second && ctx.body && await awaitsEmailLink(ctx.path, ctx.body)) ctx.body.password = randomUUID();
         if (key && !second && overHttp && await failureCount(key, ipOf(ctx.headers) ?? "") >= 3) humanCheck(ctx.headers, true);
       }
       if (ctx.path === "/update-user" && overHttp) {
@@ -231,9 +260,11 @@ export const auth = betterAuth({
           changing.set(ctx.body, { userId: session.user.id, value: (session.user as { phoneNumber?: string | null }).phoneNumber ?? null });
         } else if (!(await assertCustomerNumber(String(ctx.body?.phoneNumber ?? "")))) {
           // Verify without updatePhoneNumber signs in whoever owns the number; for staff that would skip
-          // password + TOTP. Same reply as a wrong code, so the number's owner is not revealed.
-          throw APIError.from("BAD_REQUEST", phonePlugin.$ERROR_CODES.INVALID_OTP);
+          // password + TOTP. A code that can never match lets the plugin answer as for any number (no code sent, wrong, too many tries).
+          ctx.body.code = "never";
+          return;
         }
+        if (ctx.body) ctx.body.code = codeKey(String(ctx.body.phoneNumber ?? ""), String(ctx.body.code ?? ""));
       }
       if (!ctx.path.startsWith("/admin/")) return;
       // Better Auth's own /admin/* endpoints bypass Nest guards and the portal uses none of them: refuse over HTTP.
@@ -255,6 +286,10 @@ export const auth = betterAuth({
           await prisma.session.deleteMany({ where: { id: s.id } });
           return ctx.json(null);
         }
+      }
+      if (PASSWORD_PATHS.includes(ctx.path)) {
+        const attempt = ctx.body ? tried.get(ctx.body) : undefined;
+        if (attempt && (returned as APIError | undefined)?.body?.code === "INVALID_PASSWORD") await recordFailure(attempt.kind, attempt.key, ipOf(ctx.headers));
       }
       const was = ctx.body ? changing.get(ctx.body) : undefined;
       if (ctx.path === "/sign-in/email" || ctx.path === "/sign-in/username" || TWO_FACTOR_PATHS.includes(ctx.path)) {
@@ -330,7 +365,14 @@ export const auth = betterAuth({
 
 /** The account and kind of a sign-in or second-step try, read in hooks.before and used in hooks.after (keyed by the request body). */
 const tried = new WeakMap<object, { kind: LockKind; key: string }>();
+/** Signed-in routes that check the current password. */
+const PASSWORD_PATHS = ["/verify-password", "/change-password", "/two-factor/enable", "/two-factor/disable", "/two-factor/get-totp-uri", "/two-factor/generate-backup-codes"];
 const TWO_FACTOR_PATHS = ["/two-factor/verify-totp", "/two-factor/verify-backup-code"];
+
+async function awaitsEmailLink(path: string, body: Record<string, unknown>): Promise<boolean> {
+  const where = path === "/sign-in/email" ? { email: String(body.email ?? "").trim().toLowerCase() } : { username: String(body.username ?? "") };
+  return !!(await prisma.user.findFirst({ where: { ...where, role: "technician", emailVerified: false }, select: { id: true } }));
+}
 
 async function loginKey(path: string, body: Record<string, unknown> | undefined): Promise<string | null> {
   const email = path === "/sign-in/email" ? String(body?.email ?? "").trim().toLowerCase() : null;

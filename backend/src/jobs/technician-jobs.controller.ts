@@ -10,7 +10,7 @@ import { ACTIVE } from "../requests/rules.js";
 import { move } from "../requests/moves.js";
 import { releaseQuote } from "../credits/ledger.js";
 import { addWalletLine, lockWallet } from "../wallet/wallet.js";
-import { assigneeRequest, badRequest, chargeVisit, companyShare, conflict, normDevice, QUOTE_OPEN_STATUSES, quoteView, welcomeOff } from "./jobs.js";
+import { assigneeRequest, badRequest, chargeVisit, companyShare, conflict, normDevice, onceKey, QUOTE_OPEN_STATUSES, quoteView, welcomeOff } from "./jobs.js";
 
 const isUnique = (e: unknown) => e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002";
 
@@ -34,8 +34,8 @@ export class TechnicianJobsController {
     try {
       const m = r.customerId ? await activeMonth(prisma, r.customerId) : null;
       const byPlan = !!m?.devices.includes(deviceId); // a registered computer of this customer's plan: no once-per-phone/device limit
-      const fc = await prisma.freeCheck.create({ data: { requestId: id, technicianId: s.user.id, phone, deviceId, byPlan } });
-      await writeAudit({ action: "job.free_check", actorId: s.user.id, target: id, details: { deviceId, byPlan } });
+      const fc = await prisma.freeCheck.create({ data: { requestId: id, technicianId: s.user.id, phone: onceKey(phone), deviceId: onceKey(deviceId), byPlan } });
+      await writeAudit({ action: "job.free_check", actorId: s.user.id, target: id, details: { byPlan } });
       return { startedAt: fc.startedAt, minutes: (await readSettings())["jobs.free_check_minutes"], byPlan };
     } catch (e) {
       if (isUnique(e)) throw conflict("FREE_CHECK_USED");
@@ -59,7 +59,8 @@ export class TechnicianJobsController {
       if (!Number.isInteger(b?.credits) || (b.credits as number) < 1 || (b.credits as number) > 3000 || t.length < 3 || t.length > 300) throw badRequest("INVALID_QUOTE");
       listCredits = b.credits as number; reason = t;
     }
-    const phone = r.customer?.phoneNumber ?? r.customerPhone ?? null;
+    const number = r.customer?.phoneNumber ?? r.customerPhone;
+    const phone = number ? onceKey(number) : null;
     const deviceId = (await prisma.freeCheck.findUnique({ where: { requestId: id } }))?.deviceId ?? null;
     const q = await prisma.$transaction(async (tx) => {
       if (await tx.quote.count({ where: { requestId: id, kind: "job", status: { in: ["accepted", "done"] } } })) throw conflict("QUOTE_ACCEPTED");
@@ -121,7 +122,7 @@ export class TechnicianJobsController {
       if (won.count !== 1) throw conflict("QUOTE_CHANGED");
       if (direct && q.technicianId && q.tomanValue) {
         await lockWallet(tx, q.technicianId);
-        const share = await companyShare(q.tomanValue);
+        const share = await companyShare(tx, q.tomanValue);
         await addWalletLine(tx, { technicianId: q.technicianId, quoteId: q.id, change: -share, reason: "direct_job_share" });
         await tx.auditLog.create({ data: { action: "wallet.direct_share", actorId: q.technicianId, target: q.technicianId, details: { quoteId: q.id, change: -share } } });
       }

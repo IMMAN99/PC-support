@@ -2,7 +2,7 @@ import "./env.js";
 import { after, before, describe, it } from "node:test";
 import assert from "node:assert/strict";
 import type { INestApplication } from "@nestjs/common";
-import { type Agent, customerAgent, makeApp, ORIGIN, prisma, resetAll, resetRequests } from "./helpers.js";
+import { type Agent, customerAgent, lastOutbox, makeApp, ORIGIN, prisma, resetAll, resetRequests } from "./helpers.js";
 import { jobCast, post, type Tech } from "./job-helpers.js";
 import { VALID_SHEBA } from "./money-helpers.js";
 
@@ -38,6 +38,14 @@ describe("technician wallet, Sheba and withdrawals", () => {
     assert.equal((await put(t1.agent, "/api/technician/wallet/sheba", { sheba: "IR000000000000000000000000", holder: "علی رضایی" })).body.message, "INVALID_SHEBA");
     assert.equal((await put(t1.agent, "/api/technician/wallet/sheba", { sheba: VALID_SHEBA, holder: "ع" })).body.message, "INVALID_HOLDER");
   });
+  it("a sign-in older than 10 minutes can't set the bank account", async () => {
+    const age = (minutes: number) => prisma.session.updateMany({ where: { userId: t1.userId }, data: { createdAt: new Date(Date.now() - minutes * 60_000) } });
+    await age(11);
+    const r = await put(t1.agent, "/api/technician/wallet/sheba", { sheba: VALID_SHEBA, holder: "علی رضایی" });
+    assert.deepEqual([r.status, r.body.message], [403, "FRESH_SIGN_IN_REQUIRED"]);
+    assert.equal((await prisma.user.findUniqueOrThrow({ where: { id: t1.userId } })).payoutSheba, null);
+    await age(0);
+  });
   it("withdrawal without Sheba → NO_SHEBA", async () => {
     const r = await withdraw(t1.agent, 500000);
     assert.deepEqual([r.status, r.body.message], [409, "NO_SHEBA"]);
@@ -45,6 +53,9 @@ describe("technician wallet, Sheba and withdrawals", () => {
   it("Sheba changed 6 days ago → SHEBA_TOO_NEW, 7 days → ok", async () => {
     const s = await put(t1.agent, "/api/technician/wallet/sheba", { sheba: VALID_SHEBA, holder: "علی رضایی" });
     assert.equal(s.status, 200);
+    const { email } = await prisma.user.findUniqueOrThrow({ where: { id: t1.userId } });
+    const mail = await lastOutbox(email, "email", /حساب بانکی/); // the owner is told, without the number
+    assert.ok(mail && !mail.body.includes(VALID_SHEBA.slice(-4)));
     assert.equal((await t1.agent.get("/api/technician/wallet")).body.sheba.last4, VALID_SHEBA.slice(-4));
     await ageSheba(t1.userId, 6);
     assert.deepEqual([(await withdraw(t1.agent, 500000)).status, (await withdraw(t1.agent, 500000)).body.message], [409, "SHEBA_TOO_NEW"]);

@@ -127,6 +127,9 @@ describe("staff roles and settings endpoints", () => {
     assert.deepEqual([res.status, res.body.message], [400, "INVALID_VALUE"]);
     assert.equal((await put(md, "/api/admin/settings/nope", { value: 1 })).status, 404);
     assert.equal((await put(md, "/api/admin/settings/limits.refund_credits", { value: 50 })).status, 204);
+    for (const [key, value] of [["jobs.welcome_off_percent", 101], ["jobs.company_share_percent", 101], ["jobs.confirm_hours", 8761], ["jobs.dispute_hours", 8761],
+      ["plans.reminder_days", 366], ["pay.sheba_wait_days", 366], ["jobs.visit_fee_credits", 2_000_000_001]] as const)
+      assert.equal((await put(md, `/api/admin/settings/${key}`, { value })).status, 400, key);
     for (const value of [0, 1441]) assert.equal((await put(md, "/api/admin/settings/urgent.deadline_minutes", { value })).status, 400);
     const all = (await md.get("/api/admin/settings")).body;
     assert.deepEqual(all, { stage: 0, "separation.strict": false, "limits.refund_credits": 50, "limits.goodwill_credits": 45,

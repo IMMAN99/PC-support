@@ -8,6 +8,7 @@ import { createRequest, customerAgent, makeApp, ORIGIN, prisma, withHumanCheck }
 import { giveLot } from "./money-helpers.js";
 import { jobCast, post, type Tech } from "./job-helpers.js";
 import { balanceOf, holdForQuote } from "../src/credits/ledger.js";
+import { sweepUrgent } from "../src/jobs/urgent.js";
 import { startPlanMonth } from "../src/plans/plans.js";
 import { cancelOpenRequestsOf } from "../src/retention/retention.js";
 
@@ -64,6 +65,7 @@ describe("urgent: cancel, release, dispute", () => {
     const [q] = await fees(r.id);
     assert.ok(q.refundedAt);
     assert.deepEqual([await credit(c.userId), await wallet(q.id)], [100, BACK]);
+    assert.equal((await balanceOf(c.userId)).cashable, 0); // bought credit comes back as bought credit
     assert.ok(await prisma.auditLog.findFirst({ where: { action: "request.urgent_refunded", target: r.id } }));
   });
   it("staff cancel after the answer: fee back; at the customer's request: kept", async () => {
@@ -122,15 +124,26 @@ describe("urgent: cancel, release, dispute", () => {
     assert.equal((await post(cast.t1.agent, `/api/requests/${r.id}/release`)).status, 200);
     assert.deepEqual([(await fees(r.id)).length, await credit(c.userId), (await row(r.id)).urgentUntil], [1, 70, null]);
   });
-  it("released by a senior after an escalation: the first technician keeps the fee", async () => {
-    const { c, r } = await taken();
-    assert.equal((await post(cast.t1.agent, `/api/requests/${r.id}/move`, { to: "escalated", note: "سخت است" })).status, 200);
+  it("passed on to a senior, before or after starting: refund, share back, new promise; the senior who answers earns", async () => {
     await prisma.user.update({ where: { id: cast.t2.userId }, data: { isSenior: true } });
-    await claim(cast.t2, r.id);
-    assert.equal((await post(cast.t2.agent, `/api/requests/${r.id}/release`)).status, 200);
-    await prisma.user.update({ where: { id: cast.t2.userId }, data: { isSenior: false } });
-    const [q, ...rest] = await fees(r.id);
-    assert.deepEqual([rest.length, await wallet(q.id), await credit(c.userId)], [0, KEPT, 70]);
+    try {
+      for (const started of [false, true]) {
+        const { c, r } = await taken();
+        if (started) await post(cast.t1.agent, `/api/requests/${r.id}/move`, { to: "in_progress" });
+        assert.equal((await post(cast.t1.agent, `/api/requests/${r.id}/move`, { to: "escalated", note: "سخت است" })).status, 200);
+        const [first, second, ...rest] = await fees(r.id);
+        assert.deepEqual([rest.length, await wallet(first.id), second?.status, await credit(c.userId), !!(await row(r.id)).urgentUntil], [0, BACK, "accepted", 70, true]);
+        await claim(cast.t2, r.id);
+        assert.deepEqual([await wallet(second.id), await credit(c.userId)], [[["job_earning", 153_300]], 70]); // 73%: a senior
+      }
+    } finally { await prisma.user.update({ where: { id: cast.t2.userId }, data: { isSenior: false } }); }
+  });
+  it("passed on and no senior answers in time: the fee goes back", async () => {
+    const { c, r } = await taken();
+    await post(cast.t1.agent, `/api/requests/${r.id}/move`, { to: "escalated", note: "سخت است" });
+    await prisma.serviceRequest.update({ where: { id: r.id }, data: { urgentUntil: new Date(Date.now() - 1000) } });
+    await sweepUrgent(new Date());
+    assert.deepEqual([await credit(c.userId), (await row(r.id)).urgentUntil, (await row(r.id)).status], [100, null, "escalated"]);
   });
   it("released, but the fee can't be held again: request stays on top with no fee pending", async () => {
     const { c, r } = await taken();
