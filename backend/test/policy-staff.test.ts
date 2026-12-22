@@ -134,7 +134,8 @@ describe("staff roles and settings endpoints", () => {
       "jobs.welcome_off_percent": 50, "jobs.company_share_percent": 15,
       "plans.priority_per_month": 4, "plans.reminder_days": 3, "plans.device_changes_per_month": 1,
       "pay.share_percent": 70, "pay.senior_bonus_percent": 3, "pay.night_bonus_percent": 5, "pay.night_from_hour": 22, "pay.night_to_hour": 7,
-      "pay.min_withdrawal_toman": 500000, "pay.debt_limit_toman": 2000000, "pay.sheba_wait_days": 7, "limits.payout_toman": 20000000 });
+      "pay.min_withdrawal_toman": 500000, "pay.debt_limit_toman": 2000000, "pay.sheba_wait_days": 7, "limits.payout_toman": 20000000,
+      "urgent.fee_credits": 30, "urgent.deadline_minutes": 15 });
     assert.equal((await put(md, "/api/admin/settings/cashout.sources", { value: ["refund", "plan"] })).status, 204);
     assert.equal((await put(md, "/api/admin/settings/cashout.sources", { value: ["refund"] })).status, 204);
   });

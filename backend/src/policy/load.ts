@@ -42,6 +42,9 @@ export const SETTING_KEYS = {
   "pay.debt_limit_toman": { default: 2_000_000, valid: nonNegInt },
   "pay.sheba_wait_days": { default: 7, valid: nonNegInt },
   "limits.payout_toman": { default: 20_000_000, valid: nonNegInt },
+  // money project 5: urgent option (claude/Poshtiban_PC_Urgent_Design.md); fee 0 turns it off
+  "urgent.fee_credits": { default: 30, valid: nonNegInt },
+  "urgent.deadline_minutes": { default: 15, valid: nonNegInt },
 } as const;
 export type SettingKey = keyof typeof SETTING_KEYS;
 
