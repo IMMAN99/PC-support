@@ -38,6 +38,7 @@ describe("technician onboarding", () => {
   });
 
   it("sign-up never tells whether the email has an account; its owner is mailed once a day", async () => {
+    const run = Date.now().toString(36); // the audit log keeps earlier runs, and a username stays used up for a day
     const http = () => request(app.getHttpServer());
     const signUp = (email: string, username: string, password = PASSWORD) => withHumanCheck(http().post("/api/technicians/sign-up")).set("Origin", ORIGIN)
       .send({ name: "کارشناس آزمایشی", email, username, password, acceptTerms: true, acceptPrivacy: true });
@@ -46,18 +47,18 @@ describe("technician onboarding", () => {
 
     await signUpTechnician(app, "taken@example.test");
     const mine = "another-long-password-1";
-    const fresh = await signUp("free@example.test", "u_free", mine);
-    const taken = await signUp("Taken@example.test", "u_taken2", mine);
+    const fresh = await signUp("free@example.test", `u_free_${run}`, mine);
+    const taken = await signUp("Taken@example.test", `u_taken2_${run}`, mine);
     assert.deepEqual([taken.status, taken.body], [fresh.status, fresh.body]);
-    assert.equal(await prisma.user.count({ where: { username: "u_taken2" } }), 0);
+    assert.equal(await prisma.user.count({ where: { username: `u_taken2_${run}` } }), 0);
     // the username typed with it looks used up in both cases
-    assert.deepEqual(shape(await signUp("other1@example.test", "U_Taken2")), shape(await signUp("other2@example.test", "u_free")));
+    assert.deepEqual(shape(await signUp("other1@example.test", `U_Taken2_${run}`)), shape(await signUp("other2@example.test", `u_free_${run}`)));
     // nor does trying to sign in with the password just chosen: an account works only after its emailed link
     assert.deepEqual(shape(await signInAs("free@example.test", mine)), shape(await signInAs("taken@example.test", mine)));
 
     const notices = () => prisma.devOutbox.count({ where: { recipient: "taken@example.test", body: { contains: "رمز عبور" } } });
     await lastOutbox("taken@example.test", "email", /رمز عبور/);
-    await signUp("taken@example.test", "u_taken3");
+    await signUp("taken@example.test", `u_taken3_${run}`);
     assert.equal(await notices(), 1);
     assert.equal(await prisma.auditLog.count({ where: { action: "technician.sign_up_existing", target: (await prisma.user.findUniqueOrThrow({ where: { email: "taken@example.test" } })).id } }), 2);
   });
