@@ -53,7 +53,7 @@ export async function refundUrgent(tx: Tx, requestId: string, actorId: string | 
   await tx.auditLog.create({ data: { action: "request.urgent_refunded", actorId, target: requestId, details: { quoteId: q.id, credits: q.credits } } });
 }
 
-/** The technician who answered in time gives the request back before starting: refund, then the promise starts again. Anyone later: the promise was kept, no change. */
+/** The technician who answered in time gives the request back before starting, or passes it on to a senior: refund, then the promise starts again. Anyone later: the promise was kept, no change. */
 export async function restartUrgent(tx: Tx, requestId: string, leavingId: string, actorId: string | null): Promise<void> {
   await tx.$queryRaw`SELECT id FROM service_request WHERE id = ${requestId} FOR UPDATE`;
   const r = await tx.serviceRequest.findUniqueOrThrow({ where: { id: requestId }, include: { quotes: { where: { kind: "urgent_fee" } } } });
@@ -72,11 +72,11 @@ export async function restartUrgent(tx: Tx, requestId: string, leavingId: string
 
 /** Every minute: requests nobody took in time get their fee back; they stay on top of the queue. */
 export async function sweepUrgent(now: Date): Promise<number> {
-  const due = await prisma.serviceRequest.findMany({ where: { status: "new", urgentUntil: { lt: now } }, select: { id: true } });
+  const due = await prisma.serviceRequest.findMany({ where: { status: { in: ["new", "escalated"] }, urgentUntil: { lt: now } }, select: { id: true } });
   let n = 0;
   for (const { id } of due) {
     const won = await prisma.$transaction(async (tx) => {
-      const { count } = await tx.serviceRequest.updateMany({ where: { id, status: "new", urgentUntil: { lt: now } }, data: { urgentUntil: null } });
+      const { count } = await tx.serviceRequest.updateMany({ where: { id, status: { in: ["new", "escalated"] }, urgentUntil: { lt: now } }, data: { urgentUntil: null } });
       if (count) await missed(tx, id);
       return count;
     }).catch((e) => { console.error(`Urgent sweep: request ${id} not settled:`, e instanceof Error ? e.message : "error"); return 0; }); // the rest still go; tried again next minute

@@ -222,7 +222,10 @@ export async function move(id: string, to: RequestStatus, actor: RequestActor, i
       await releaseLiveQuotes(tx, id, ["job", "visit_fee", "urgent_fee"]);
       if (!input.byCustomer) await refundUrgent(tx, id, actor.id);
     }
-    if (to === "escalated") await releaseLiveQuotes(tx, id, ["job"]);
+    if (to === "escalated") {
+      await releaseLiveQuotes(tx, id, ["job"]);
+      if (r.assigneeId) await restartUrgent(tx, id, r.assigneeId, actor.id); // the fee goes to whoever does the work
+    }
   };
   opts = { ...opts, before: async (tx) => { await first?.(tx); await own?.(tx); await money(tx); },
     ...(to === "cancelled" && input.byCustomer ? { details: { from: r.status, to, byCustomer: true } } : {}) };
