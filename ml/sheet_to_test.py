@@ -1,5 +1,5 @@
 """Turns the filled-in question sheet (.xlsx, downloaded from the Sheet) into data/human_test.jsonl.
-Usage: python sheet_to_test.py test_questions.xlsx"""
+Usage: python sheet_to_test.py customer_questions_completed.xlsx"""
 import sys
 
 from openpyxl import load_workbook
@@ -9,7 +9,7 @@ from data_tools import ML, write_jsonl
 
 def read_sheet(path):
     wb = load_workbook(path, read_only=True, data_only=True)
-    questions, key = wb["سؤال‌ها"], next(wb[n] for n in wb.sheetnames if n.startswith("کلید"))
+    questions, key = wb["سؤال‌ها"], next(wb[n] for n in wb.sheetnames if n.startswith(("کلید", "انتظار")))
     # Matched by number, not by place, because people may sort the sheet.
     expect = {int(n): (lang, label) for n, lang, label, *_ in key.iter_rows(min_row=2, max_col=3, values_only=True) if n}
     rows = []

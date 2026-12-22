@@ -16,6 +16,11 @@ class SheetToTest(unittest.TestCase):
         k = wb.create_sheet("کلید (برای Claude)")
         for r in (["شماره", "زبان", "انتظار"], [1, "fa", "none"], [2, "finglish", "hw.overheat"], [3, "fa", "none"]):
             k.append(r)
+        for name in ("کلید (برای Claude)", "انتظار"):   # the second is what the owner's file calls it
+            k.title = name
+            self.check(wb)
+
+    def check(self, wb):
         with tempfile.NamedTemporaryFile(suffix=".xlsx") as f:
             wb.save(f.name)
             self.assertEqual(read_sheet(f.name), [{"text": "laptop dagh", "lang": "finglish", "label": "hw.overheat"}])
