@@ -11,7 +11,7 @@ interface Detail {
   contactMethod: string | null; preferredDate: string | null; preferredSlot: string | null; visitChoice: string | null; address: string | null;
   publicNote: string | null; appointment: { kind: string; at: string } | null; createdAt: string; erased?: boolean;
   lostDay?: string | null; canChangeDay?: boolean; canCancel?: boolean;
-  events: { toStatus: string; createdAt: string; byCustomer: boolean; note: string | null }[];
+  events: { toStatus: string; createdAt: string; byCustomer: boolean; note: string | null; timeLost?: boolean }[];
   money?: CustomerMoney;
 }
 
@@ -67,7 +67,7 @@ export function CustomerRequest() {
       <p className="small"><Link to="/customer">→ بازگشت</Link></p>
       <div className="title-row">
         <h1><span className="mono">{d.code}</span> · {REQUEST_TYPE[d.type]}</h1>
-        <StatusBadge domain="customer" status={d.status} />
+        <StatusBadge domain="customer" status={d.status} label={d.status === "appointment_scheduled" && !d.appointment ? "منتظر تعیین وقت" : undefined} />
         {(d.urgent || d.priority) && <span className="badge warn">{d.urgent ? "فوری" : "اولویت"}</span>}
       </div>
       {d.status in STEP_OF && <ol className="stepper" aria-label="مراحل درخواست">{STEPS.map((t, i) => {
@@ -79,7 +79,7 @@ export function CustomerRequest() {
       {missed && <div className="note warn">کارشناس در زمان قول‌داده‌شده جواب نداد؛ هزینهٔ فوری {urgentFee.status === "accepted" ? "در حال برگشت است" : "برگشت"}.</div>}
       {d.publicNote && <div className="note ok">یادداشت کارشناس: {d.publicNote}</div>}
       {d.appointment && <div className="note ok">{APPOINTMENT[d.appointment.kind] ?? ""} · {faDate(d.appointment.at)}</div>}
-      {d.lostDay && <div className="note warn">دفتر آن روز بسته است و نوبتت در {faDay(d.lostDay)} لغو شد. اینجا روز دیگری انتخاب کن یا با <a href="tel:02188972211">۰۲۱۸۸۹۷۲۲۱۱</a> تماس بگیر. خود درخواستت باز است.</div>}
+      {d.lostDay && <div className="note warn">دفتر در آن زمان بسته است و نوبتت در {faDay(d.lostDay)} لغو شد. اینجا روز دیگری انتخاب کن یا با <a href="tel:02188972211">۰۲۱۸۸۹۷۲۲۱۱</a> تماس بگیر. خود درخواستت باز است.</div>}
       {d.status === "appointment_scheduled" && !d.appointment && !d.lostDay && <div className="note ok">روز تازه‌ات ثبت شد؛ برای قطعی کردن زمان با تو تماس می‌گیریم. تا وقتی زمان قطعی نشده، به دفتر نیا.</div>}
       {d.canChangeDay && (d.lostDay || moving ? <section className="card">
         <h2>روز تازه</h2>
@@ -111,7 +111,7 @@ export function CustomerRequest() {
       )}
       <section className="card">
         <h2>تاریخچه</h2>
-        <ol className="timeline">{d.events.map((e, i) => <li key={i}><strong>{e.byCustomer && e.toStatus !== "cancelled" && (e.note || d.erased) ? `یادداشت تو: ${e.note ?? ERASED}` : CUSTOMER_STATUS[e.toStatus]}</strong>
+        <ol className="timeline">{d.events.map((e, i) => <li key={i}><strong>{e.byCustomer && e.toStatus !== "cancelled" && (e.note || d.erased) ? `یادداشت تو: ${e.note ?? ERASED}` : e.timeLost ? "وقت نوبت به‌خاطر تعطیلی دفتر لغو شد" : CUSTOMER_STATUS[e.toStatus]}</strong>
           {" "}<time className="muted small" dateTime={e.createdAt} title={faDate(e.createdAt)}>{faRelative(e.createdAt)}</time></li>)}</ol>
       </section>
       {dialog}

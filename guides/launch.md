@@ -119,6 +119,9 @@ SMS_TEMPLATE=YOUR_TEMPLATE_ID
 SMS_TEMPLATE_PARAM=Code
 # plan renewal reminder (see below); empty = reminders skipped
 SMS_PLAN_TEMPLATE=YOUR_PLAN_TEMPLATE
+SMS_REMINDER_TEMPLATE=YOUR_REMINDER_TEMPLATE
+SMS_CANCELLED_TEMPLATE=YOUR_CANCELLED_TEMPLATE
+SMS_CLOSURE_TEMPLATE=YOUR_CLOSURE_TEMPLATE
 SMTP_URL=smtps://USER:PASSWORD@SMTP_HOST:465
 SMTP_FROM="Poshtiban PC <no-reply@your-domain>"
 PAYMENT_GATEWAY=zarinpal
@@ -142,6 +145,21 @@ Plan renewal reminder: a second template in the same SMS panel, same parameter n
 ```
 
 The date is sent as a Jalali date, e.g. ۱۴۰۵/۱۰/۰۱. [unverified: whether Kavenegar accepts `/` and Persian digits in the token.]
+
+Office reservations: three more templates, with these parameter names on sms.ir. On Kavenegar write `%token%` for the first one and `%token2%` for the second. Without a template that message is skipped; the reservation then stays on the «نوبت‌ها» page with «پیامک نرفت».
+
+```
+SMS_REMINDER_TEMPLATE (the day before):
+پشتیبان پی‌سی: یادآوری نوبت دفتر، #Date# ساعت #Time#. شارژر دستگاه را هم بیاور. برای تغییر نوبت وارد پنل شو یا با ۰۲۱۸۸۹۷۲۲۱۱ تماس بگیر.
+
+SMS_CANCELLED_TEMPLATE (the office closed and the customer couldn't be reached):
+پشتیبان پی‌سی: نوبتت در دفتر برای #Date# به‌خاطر تعطیلی دفتر لغو شد. برای نوبت تازه با ۰۲۱۸۸۹۷۲۲۱۱ تماس بگیر یا در سایت، در صفحهٔ درخواستت، روز دیگری انتخاب کن.
+
+SMS_CLOSURE_TEMPLATE (to customer service, when a day with reservations is closed):
+پشتیبان پی‌سی: تعطیلی دفتر در #Date#؛ #Count# نوبت باید جابه‌جا شود. صفحهٔ «نوبت‌ها» را در پنل ببین.
+```
+
+Staff with the customer service role get the last one only if their mobile number is confirmed in the portal.
 
 Then:
 
@@ -195,7 +213,7 @@ POSHTIBAN_BACKUP_AGE_RECIPIENT=age1... POSHTIBAN_OFFSITE=backup@other-host:/srv/
   `backup ok`. Add `POSHTIBAN_DB=poshtiban_restore` to the cron line, change the name in `DATABASE_URL` in both `api.env` and
   `migrate.env`, and use it in the `psql -d poshtiban` commands on this page. Then run the backup once by hand with the same
   settings as the cron line.
-- Add a free external uptime check for `https://your-domain`, `https://your-domain/api/health` and `https://your-domain/api/health/jobs`. The last one answers 503 and `late` when a timed job (payments, urgent requests, hourly, daily) has not finished in time (a single item that fails inside a job is only in the log); look at `journalctl -u poshtiban-api` then.
+- Add a free external uptime check for `https://your-domain`, `https://your-domain/api/health` and `https://your-domain/api/health/jobs`. The last one answers 503 and `late` when a timed job (payments, urgent requests, office reservations, hourly, daily) has not finished in time (a single item that fails inside a job is only in the log); look at `journalctl -u poshtiban-api` then.
 - Once a year, before Nowruz: add the new public holidays to `OFFICE_HOLIDAYS` in `assets/js/site/app.js` (from time.ir) and check the lunar ones. For any other closed day the managing director uses the «تعطیلی دفتر» card on the overview page.
 
 ## 7. Before opening to the public (checklist)

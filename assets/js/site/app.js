@@ -3623,7 +3623,7 @@ other: { name: "کار دیگر", type: "توضیح تو" }
       }
 
       const [statusKey, step] = TRACK_STATUS[r.data.status];
-      if (statusBadge) statusBadge.textContent = T(statusKey);
+      if (statusBadge) statusBadge.textContent = T(r.data.status === 'appointment_scheduled' && !r.data.appointment ? K('track.status.notime') : statusKey);
       if (techNotes) techNotes.textContent = r.data.publicNote || '—';
       if (r.data.appointment && r.data.appointment.at && apptRow && apptText) {
         const when = new Date(r.data.appointment.at).toLocaleString(curLang() === 'en' ? 'en-US-u-ca-persian' : 'fa-IR', { dateStyle: 'full', timeStyle: 'short', timeZone: 'Asia/Tehran' });

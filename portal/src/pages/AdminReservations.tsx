@@ -29,7 +29,7 @@ export function AdminReservations() {
   const iso = edit && jalaliDateTimeToIso(edit.date, edit.time);
 
   const item = (r: Row, kind: keyof Lists) => <li key={r.id} className="card onsite-row">
-    <p><span className="mono" id={`rv-${r.id}`}>{r.code}</span> <StatusBadge domain="request" status={r.status} />{r.lostSmsFailed && <> <span className="badge warn">پیامک نرفت؛ تماس بگیر</span></>}</p>
+    <p><span className="mono" id={`rv-${r.id}`}>{r.code}</span> <StatusBadge domain="request" status={r.status} label={r.status === "appointment_scheduled" && !r.appointmentAt ? "بدون وقت" : undefined} />{r.lostSmsFailed && <> <span className="badge warn">پیامک نرفت؛ تماس بگیر</span></>}</p>
     <p><strong className="user-text">{r.customerName ? faDigits(r.customerName) : "—"}</strong> · {r.category}</p>
     {r.appointmentAt && <p>وقت: {when(r.appointmentAt)}</p>}
     {r.lostDay && <p>وقتش در {faDay(r.lostDay)} به‌خاطر تعطیلی لغو شد.</p>}

@@ -7,6 +7,7 @@ import { jobCast, post, type Tech } from "./job-helpers.js";
 import { fresh, reservation } from "./reservation-helpers.js";
 import { setClosedDays } from "../src/reservations/closing.js";
 import { addDays, dayLabel, openDays, persianKey, tehranAt, tehranIso } from "../src/reservations/office-days.js";
+import { loseTime } from "../src/reservations/lost.js";
 import { scheduleVisit } from "../src/requests/moves.js";
 
 describe("a customer's own office reservation", () => {
@@ -59,6 +60,13 @@ describe("a customer's own office reservation", () => {
     assert.equal(await says(change(r.code)), 200);
     const now = await fresh(r.id);
     assert.deepEqual([now.customerMoves, now.lostDay, now.lostSmsFailed], [3, null, false]);
+  });
+  it("the history says that the office cancelled the time, without the staff's own notes", async () => {
+    const r = await mine(D1, { closureAt: new Date() });
+    await loseTime(r.id, "staff", md.id);
+    await prisma.requestEvent.create({ data: { requestId: r.id, toStatus: "appointment_scheduled", note: "یادداشت داخلی" } });
+    const events = (await detail(r.code)).events as { timeLost?: boolean; note: string | null }[];
+    assert.deepEqual(events.map((e) => [e.timeLost, e.note]), [[true, null], [false, null]]);
   });
   it("tracking shows a cancelled time without a name or number", async () => {
     const r = await mine(D1, { code: "PC-LST234", appointmentAt: null, lostDay: new Date(D1) });

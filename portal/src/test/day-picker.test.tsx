@@ -63,8 +63,11 @@ describe("choosing a day at the office", () => {
 
 describe("the customer's own reservation", () => {
   it("a time cancelled by the office: the reason and the calendar are there at once", async () => {
-    Object.assign(detail, { appointment: null, lostDay: "2026-12-26" });
+    Object.assign(detail, { appointment: null, lostDay: "2026-12-26", events: [{ toStatus: "appointment_scheduled", createdAt: "2026-12-21T08:00:00Z", byCustomer: false, note: null, timeLost: true }] });
     page();
+    expect(await screen.findByText("وقت نوبت به‌خاطر تعطیلی دفتر لغو شد")).toBeInTheDocument();
+    expect(screen.getByText("منتظر تعیین وقت")).toBeInTheDocument();
+    expect(screen.queryByText("نوبت حضوری هماهنگ شد")).toBeNull();
     expect((await screen.findByText(/نوبتت در شنبه ۵ دی لغو شد/)).textContent).toContain("۰۲۱۸۸۹۷۲۲۱۱");
     fireEvent.click(await screen.findByRole("button", { name: "دوشنبه ۷ دی" }));
     fireEvent.click(screen.getByRole("button", { name: "ثبت روز تازه" }));

@@ -880,6 +880,7 @@
     "track.notfound.badge": "No request found",
     "track.notfound.text": "We found no request with this code and number; check them once more.",
     "track.result.title": "Request {code}",
+    "track.status.notime": "Waiting for a time",
     "track.status.appointment": "In-person appointment arranged",
     "track.status.assigned": "A technician has taken your request",
     "track.status.cancelled": "Cancelled",

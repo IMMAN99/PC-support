@@ -902,7 +902,8 @@
     "office.status.until.early": "draft",
     "booking.toast.dayclosed": "draft",
     "track.appointment.lost": "draft",
-    "track.appointment.lost.link": "draft"
+    "track.appointment.lost.link": "draft",
+    "track.status.notime": "draft"
   },
   "fa_changes": {
     "ai.ocr.trying": {
@@ -2894,6 +2895,12 @@
     "track.appointment.lost.link": {
       "from": null,
       "to": "انتخاب روز تازه",
+      "status": "draft",
+      "note": "Office reservations (2026-12-23). Draft until the owner approves."
+    },
+    "track.status.notime": {
+      "from": null,
+      "to": "منتظر تعیین وقت",
       "status": "draft",
       "note": "Office reservations (2026-12-23). Draft until the owner approves."
     }

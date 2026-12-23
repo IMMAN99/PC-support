@@ -321,6 +321,7 @@
     "track.notfound.badge": "درخواستی پیدا نشد",
     "track.notfound.text": "با این کد و شماره درخواستی پیدا نکردیم؛ یک بار دیگر بررسی کن.",
     "track.result.title": "درخواست {code}",
+    "track.status.notime": "منتظر تعیین وقت",
     "track.status.appointment": "نوبت حضوری هماهنگ شد",
     "track.status.assigned": "کارشناس درخواستت را برداشت",
     "track.status.cancelled": "لغو شد",

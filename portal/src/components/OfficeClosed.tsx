@@ -32,7 +32,7 @@ export function OfficeClosed() {
   const close = async (entry: string) => {
     const booked = await act.run(() => api<{ count: number }>(`/api/admin/office-days/booked?closing=${encodeURIComponent(entry)}`));
     if (!booked) return; // the reason is shown; nothing is closed without knowing who is booked
-    if (booked.count && !await confirm({ title: `${booked.count.toLocaleString("fa-IR")} نفر در این زمان نوبت دارند`, confirmLabel: "ببند",
+    if (booked.count && !await confirm({ title: `${booked.count.toLocaleString("fa-IR")} نفر در این زمان نوبت ${booked.count === 1 ? "دارد" : "دارند"}`, confirmLabel: "ببند",
       message: `${say(entry)}. بعد از بستن، نام آن‌ها در صفحهٔ «نوبت‌ها» می‌آید تا پشتیبانی تماس بگیرد. هر کس تا آخر مهلت وقت تازه نگیرد، پیامک لغو می‌گیرد.` })) return;
     await save((x) => [...x.filter((y) => of(y) !== of(entry)), entry]);
   };

@@ -11,6 +11,7 @@ import { balanceOf, writeOffAll } from "../credits/ledger.js";
 import { CONTACT_METHODS, latinDigits, OPEN, TOOLS } from "../requests/rules.js";
 import { isOfficeVisit } from "../requests/moves.js";
 import { chosenDay } from "../reservations/closing.js";
+import { TIME_LOST } from "../reservations/lost.js";
 import { tehranIso } from "../reservations/office-days.js";
 import { CustomerGuard } from "./customer.guard.js";
 
@@ -165,7 +166,7 @@ export class CustomerController {
       createdAt: r.createdAt, erased: r.personalDataErasedAt !== null,
       money: { quotes: await quotesOf(r.id), confirmHours: settings["jobs.confirm_hours"], disputeHours: settings["jobs.dispute_hours"] },   // A-46: lets the panel say «پاک شده» instead of showing blanks
       // Staff notes stay internal: only the customer's own notes come back.
-      events: events.map((e) => ({ toStatus: e.toStatus, createdAt: e.createdAt, byCustomer: e.byCustomer, note: e.byCustomer ? e.note : null })),
+      events: events.map((e) => ({ toStatus: e.toStatus, createdAt: e.createdAt, byCustomer: e.byCustomer, note: e.byCustomer ? e.note : null, timeLost: !e.byCustomer && e.note === TIME_LOST })),
     };
   }
 
