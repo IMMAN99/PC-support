@@ -195,7 +195,7 @@ POSHTIBAN_BACKUP_AGE_RECIPIENT=age1... POSHTIBAN_OFFSITE=backup@other-host:/srv/
   `backup ok`. Add `POSHTIBAN_DB=poshtiban_restore` to the cron line, change the name in `DATABASE_URL` in both `api.env` and
   `migrate.env`, and use it in the `psql -d poshtiban` commands on this page. Then run the backup once by hand with the same
   settings as the cron line.
-- Add a free external uptime check for `https://your-domain` and `https://your-domain/api/health`.
+- Add a free external uptime check for `https://your-domain`, `https://your-domain/api/health` and `https://your-domain/api/health/jobs`. The last one answers 503 and `late` when a timed job (payments, urgent requests, hourly, daily) has not finished in time; look at `journalctl -u poshtiban-api` then.
 
 ## 7. Before opening to the public (checklist)
 
