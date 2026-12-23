@@ -76,6 +76,8 @@ export async function eraseAbandonedApplications(now = new Date()): Promise<numb
  */
 export async function cancelOpenRequestsOf(tx: Prisma.TransactionClient, customerId: string, by: "customer" | "retention", now: Date): Promise<number> {
   let n = 0;
+  // price rows before request rows, the one lock order (releaseHeldWork, a customer accepting a price)
+  await tx.$queryRaw`SELECT q.id FROM quote q JOIN service_request r ON r.id = q."requestId" WHERE r."customerId" = ${customerId} AND q.status IN ('sent', 'accepted') ORDER BY q.id FOR UPDATE OF q`;
   for (const r of await tx.serviceRequest.findMany({ where: { customerId, status: { in: OPEN } }, select: { id: true, status: true } })) {
     const { count } = await tx.serviceRequest.updateMany({ where: { id: r.id, status: r.status }, data: { status: "cancelled", closedAt: now, urgentUntil: null } });
     if (count !== 1) continue;
