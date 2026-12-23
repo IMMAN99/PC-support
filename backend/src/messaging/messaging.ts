@@ -13,7 +13,9 @@ const fail = () => new Error("SMS_FAILED"); // never carries the key, the number
  * - kavenegar: GET https://api.kavenegar.com/v1/{key}/verify/lookup.json?receptor&token&template, success return.status 200
  *   (Kavenegar's official client examples, checked 2026-10-28)
  */
-export async function sendSms(s: SmsSettings, to: string, code: string): Promise<void> {
+export async function sendSms(s: SmsSettings, to: string, value: string | [name: string, value: string][]): Promise<void> {
+  // one value under the configured name (codes, plan reminder), or several with their own names; Kavenegar numbers them token, token2
+  const values = typeof value === "string" ? [[s.param || "Code", value]] : value;
   const signal = AbortSignal.timeout(10_000);
   let ok = false;
   try {
@@ -21,11 +23,11 @@ export async function sendSms(s: SmsSettings, to: string, code: string): Promise
       const res = await fetch(`${s.base || "https://api.sms.ir"}/v1/send/verify`, {
         method: "POST", signal,
         headers: { "X-API-KEY": s.apiKey, "Content-Type": "application/json", Accept: "application/json" },
-        body: JSON.stringify({ mobile: to, templateId: Number(s.template), parameters: [{ name: s.param || "Code", value: code }] }),
+        body: JSON.stringify({ mobile: to, templateId: Number(s.template), parameters: values.map(([name, v]) => ({ name, value: v })) }),
       });
       ok = res.ok && ((await res.json()) as { status?: number })?.status === 1;
     } else if (s.provider === "kavenegar") {
-      const q = new URLSearchParams({ receptor: to, token: code, template: s.template });
+      const q = new URLSearchParams({ receptor: to, template: s.template, ...Object.fromEntries(values.map(([, v], i) => [i ? `token${i + 1}` : "token", v])) });
       const res = await fetch(`${s.base || "https://api.kavenegar.com"}/v1/${encodeURIComponent(s.apiKey)}/verify/lookup.json?${q}`, { signal });
       ok = res.ok && ((await res.json()) as { return?: { status?: number } })?.return?.status === 200;
     }
@@ -51,6 +53,21 @@ export async function sendPlanReminder(to: string, endDate: string): Promise<boo
   await sendSms({ ...config.sms, template: config.smsPlanTemplate }, to, endDate);
   return true;
 }
+
+/** A message with its own approved template. False when online has no template for it; throws when the provider refuses. */
+async function sendNotice(to: string, subject: string, setting: string, template: string, values: [string, string][]): Promise<boolean> {
+  if (config.sms.provider === "outbox") { await sendToOutbox("sms", to, subject, values.map(([, v]) => v).join(" ")); return true; }
+  if (!template) { console.error(`${subject} skipped: ${setting} not set`); return false; }
+  await sendSms({ ...config.sms, template }, to, values);
+  return true;
+}
+// Office reservations (reservations design §5): the day before; the office cancelled the time; to customer service when a day closes.
+export const sendVisitReminder = (to: string, date: string, time: string) =>
+  sendNotice(to, "Office reservation reminder", "SMS_REMINDER_TEMPLATE", config.smsReminderTemplate, [["Date", date], ["Time", time]]);
+export const sendVisitCancelled = (to: string, date: string) =>
+  sendNotice(to, "Office reservation cancelled", "SMS_CANCELLED_TEMPLATE", config.smsCancelledTemplate, [["Date", date]]);
+export const sendClosureNotice = (to: string, date: string, count: string) =>
+  sendNotice(to, "Office closed, reservations to move", "SMS_CLOSURE_TEMPLATE", config.smsClosureTemplate, [["Date", date], ["Count", count]]);
 
 export function sendEmailVia(t: Transporter, from: string, to: string, subject: string, text: string) {
   return t.sendMail({ from, to, subject, text });
