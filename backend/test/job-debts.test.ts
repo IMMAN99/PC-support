@@ -59,4 +59,16 @@ describe("what technicians owe", () => {
     assert.equal((await billing.agent.get(`/api/admin/debts/${t1.userId}`)).status, 200);
     assert.equal((await post(billing.agent, `/api/admin/debts/${t1.userId}/repayment`, { amountToman: 1000, bankRef: "REF-2" })).status, 403);
   });
+  it("one bank transfer is recorded once, for whoever, however its reference is typed", async () => {
+    const pay = (id: string, bankRef: string) => post(finance.agent, `/api/admin/debts/${id}/repayment`, { amountToman: 1000, bankRef });
+    await prisma.techWalletEntry.create({ data: { technicianId: t2.userId, change: -9000, reason: "direct_job_share" } });
+    assert.equal((await pay(t1.userId, "TR-4471")).status, 201);
+    for (const [id, ref] of [[t1.userId, "TR-4471"], [t1.userId, " tr-۴۴۷۱ "], [t2.userId, "TR-4471"]] as const) {
+      const r = await pay(id, ref);
+      assert.deepEqual([r.status, r.body.message], [409, "BANK_REF_USED"], ref);
+    }
+    const both = await Promise.all([pay(t1.userId, "TR-5000"), pay(t2.userId, "TR-5000")]);
+    assert.deepEqual(both.map((r) => r.status).sort(), [201, 409]);
+    assert.equal((await pay(t1.userId, "TR-5001")).status, 201);
+  });
 });

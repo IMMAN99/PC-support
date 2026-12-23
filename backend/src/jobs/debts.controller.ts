@@ -5,6 +5,7 @@ import { AdminOnly } from "../auth/admin-only.decorator.js";
 import { writeAudit } from "../audit/audit.js";
 import { assertCan, Can } from "../policy/can.decorator.js";
 import { prisma } from "../prisma.js";
+import { latinDigits } from "../requests/rules.js";
 import { ApprovedTechnicianGuard } from "../technicians/approved.guard.js";
 import { addWalletLine, lockWallet, walletOf } from "../wallet/wallet.js";
 
@@ -53,10 +54,12 @@ export class AdminDebtsController {
   async repayment(@Param("technicianId") technicianId: string, @Body() b: { amountToman?: unknown; bankRef?: unknown; note?: unknown }, @Req() req: AdminReq) {
     await assertCan(req.session.user.id, "debts.record", { technicianId });
     const amount = b?.amountToman;
-    const bankRef = typeof b?.bankRef === "string" ? b.bankRef.trim() : "";
+    const bankRef = typeof b?.bankRef === "string" ? latinDigits(b.bankRef).replace(/\s+/g, "").toUpperCase() : ""; // one spelling, so the same transfer is recognised
     if (!Number.isInteger(amount) || (amount as number) < 1000 || (amount as number) > 1_000_000_000 || bankRef.length < 4 || bankRef.length > 40) throw new BadRequestException("INVALID_REPAYMENT");
     const note = typeof b?.note === "string" ? b.note.trim().slice(0, 500) || null : null;
     await prisma.$transaction(async (tx) => {
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`bankref:${bankRef}`}))`;
+      if (await tx.techWalletEntry.count({ where: { reason: "repayment", bankRef: { equals: bankRef, mode: "insensitive" } } })) throw new ConflictException("BANK_REF_USED");
       await lockWallet(tx, technicianId);
       const owed = Math.max(0, -(await walletOf(tx, technicianId)).available);
       if ((amount as number) > owed) throw new ConflictException("MORE_THAN_OWED");
