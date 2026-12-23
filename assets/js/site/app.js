@@ -1886,14 +1886,15 @@
       if (!urgentAsked()) URGENT_OFFER = null;   // a ticked offer keeps its text through a failed poll
       try {
         const r = await apiCall('/api/presence');
-        if (r.status === 200 && r.data) { n = r.data.online; URGENT_OFFER = r.data; VISIT_FEE = r.data.visitFeeCredits || 0; setOfficeClosed(r.data.officeClosedDays); }
+        if (r.status === 200 && r.data) { n = r.data.online; URGENT_OFFER = r.data; VISIT_FEE = r.data.visitFeeCredits || 0; setOfficeClosed(r.data.officeClosedDays, r.data.officeClosesEarly || {}); }
       } catch (_) {}
       return setPresenceOnline(n);
     }
     /* Days the owner closed the office (portal, overview page): the strip and an open booking calendar follow at once; a failed poll keeps the last answer. */
-    function setOfficeClosed(days) {
-      if (!Array.isArray(days) || String(days) === String(OFFICE_CLOSED)) return;
+    function setOfficeClosed(days, early) {
+      if (!Array.isArray(days) || JSON.stringify([days, early]) === JSON.stringify([OFFICE_CLOSED, OFFICE_EARLY])) return;
       OFFICE_CLOSED = days;
+      OFFICE_EARLY = early;
       renderOfficeNow();
       // only a calendar in sight picks again: the confirm step keeps the day it shows (confirmBooking checks it), and so does the success page
       if (!document.getElementById('bookingStep2').classList.contains('hidden')) initBookingCalendar();
@@ -2177,7 +2178,8 @@
     /* Office "open now" from the weekly hours (Sat–Wed 10:00–17:00, Tehran time).
        OFFICE_HOLIDAYS: public holidays, Persian-calendar dates as 'YYYY-MM-DD' with Latin digits, from time.ir (read 2026-12-23).
        Add the next year before each Nowruz, and check the lunar ones again then: they can move by a day.
-       OFFICE_CLOSED: other days the owner closes in the portal, from GET /api/presence. */
+       The server has the same list (backend/src/reservations/office-days.ts); tools/test_site_office.mjs keeps them equal.
+       OFFICE_CLOSED: other days the owner closes in the portal, from GET /api/presence. OFFICE_EARLY: days that close from a time on, { '1405-10-05': '14:00' }. */
     const OFFICE_HOLIDAYS = [
       '1405-10-02', '1405-10-16', '1405-11-04', '1405-11-22', '1405-12-09', '1405-12-19', '1405-12-20', '1405-12-29',
       '1406-01-01', '1406-01-02', '1406-01-03', '1406-01-04', '1406-01-12', '1406-01-13', '1406-01-14', '1406-02-27',
@@ -2185,7 +2187,7 @@
       '1406-05-20', '1406-05-29', '1406-08-11', '1406-09-21', '1406-10-05', '1406-10-23', '1406-11-22', '1406-11-28',
       '1406-12-08', '1406-12-09', '1406-12-29'
     ];
-    let OFFICE_CLOSED = [];
+    let OFFICE_CLOSED = [], OFFICE_EARLY = {};
     const OFFICE_DAYS = ['Sat', 'Sun', 'Mon', 'Tue', 'Wed'];
     const OFFICE_DAY_FA = { Sat: K('office.day.sat'), Sun: K('office.day.sun'), Mon: K('office.day.mon'), Tue: K('office.day.tue'), Wed: K('office.day.wed'), Thu: K('office.day.thu'), Fri: K('office.day.fri') };
     const OFFICE_HOURS_TEXT = { open: false, title: K('office.status.hours'), sub: K('office.hours.text') };   // keys
@@ -2197,11 +2199,16 @@
     }
     function officeIsWorkday(p) { return OFFICE_DAYS.includes(p.day) && !officeDayOff(p.jalali); }
     function officeDayOff(jalali) { return OFFICE_HOLIDAYS.includes(jalali) || OFFICE_CLOSED.includes(jalali); }
-    function officeClosedOn(jy, jm, jd) { return officeDayOff(`${jy}-${String(jm).padStart(2, '0')}-${String(jd).padStart(2, '0')}`); }
+    const officeKey = (jy, jm, jd) => `${jy}-${String(jm).padStart(2, '0')}-${String(jd).padStart(2, '0')}`;
+    function officeCloses(jalali) { const t = OFFICE_EARLY[jalali]; return t ? Number(t.slice(0, 2)) * 60 + Number(t.slice(3)) : 1020; }   // minutes since midnight
+    // slot 0 = 10-13, 1 = 14-17: it can be chosen only if it ends before the office closes
+    function officeSlotOpen(jy, jm, jd, slot) { const key = officeKey(jy, jm, jd); return !officeDayOff(key) && [780, 1020][slot] <= officeCloses(key); }
+    function officeClosedOn(jy, jm, jd) { return !officeSlotOpen(jy, jm, jd, 0); }
     function officeStatus(now = new Date()) {
       try {
         const p = tehranParts(now);
-        if (officeIsWorkday(p) && p.mins >= 600 && p.mins < 1020) return { open: true, title: T('office.status.open'), sub: T('office.status.until') };
+        const closes = officeCloses(p.jalali);
+        if (officeIsWorkday(p) && p.mins >= 600 && p.mins < closes) return { open: true, title: T('office.status.open'), sub: closes < 1020 ? T('office.status.until.early', { time: OFFICE_EARLY[p.jalali].replace(/\d/g, c => fmtNum(c)) }) : T('office.status.until') };
         if (officeIsWorkday(p) && p.mins < 600) return { open: false, title: T('office.status.closed'), sub: T('office.status.today') };
         for (let k = 1; k <= 60; k++) {
           const q = tehranParts(new Date(now.getTime() + k * 86400000));
@@ -2948,8 +2955,14 @@ other: { name: "کار دیگر", type: "توضیح تو" }
     // W1-4: bookings end at 17:00 Tehran time, so after that today counts as past (noon of the first bookable day)
     function bookingFirstDay() {
       const t = getNowTehranDate();
-      return new Date(t.getFullYear(), t.getMonth(), t.getDate() + (tehranParts(new Date()).mins >= 1020 ? 1 : 0), 12, 0, 0, 0);
+      return new Date(t.getFullYear(), t.getMonth(), t.getDate() + (todayHasSlot() ? 0 : 1), 12, 0, 0, 0);
     }
+    // the last slot of today that is still possible: the afternoon ends at 17:00; with an early closing only the morning is left, until 13:00
+    function todayHasSlot() {
+      const p = tehranParts(new Date());
+      return p.mins < (officeCloses(p.jalali) < 1020 ? 780 : 1020);
+    }
+    function bookingIsoDay(day) { const g = toGregorian(day.jy, day.jm, day.jd); return `${g.gy}-${String(g.gm).padStart(2, '0')}-${String(g.gd).padStart(2, '0')}`; }
     // W1-4: after 13:00 Tehran time the 10–13 slot is gone for today; the afternoon slot is chosen instead
     function syncBookingSlots() {
       const [am, pm] = document.querySelectorAll('.book-time-btn');
@@ -2957,7 +2970,9 @@ other: { name: "کار دیگر", type: "توضیح تو" }
       if (!am || !pm || !sel) return;
       const t = getNowTehranDate(), g = toGregorian(sel.jy, sel.jm, sel.jd);
       am.disabled = g.gy === t.getFullYear() && g.gm === t.getMonth() + 1 && g.gd === t.getDate() && tehranParts(new Date()).mins >= 780;
+      pm.disabled = !officeSlotOpen(sel.jy, sel.jm, sel.jd, 1);   // the office closes early that day
       if (am.disabled && selectedBookingTimeStr === '۱۰:۰۰ الی ۱۳:۰۰') selectBookingTime(pm, '۱۴:۰۰ الی ۱۷:۰۰', true);
+      if (pm.disabled && selectedBookingTimeStr === '۱۴:۰۰ الی ۱۷:۰۰') selectBookingTime(am, '۱۰:۰۰ الی ۱۳:۰۰', true);
     }
 
     function initBookingCalendar() {
@@ -3275,9 +3290,9 @@ other: { name: "کار دیگر", type: "توضیح تو" }
         }
       }
       const day = selectedBookingDateObj;
-      if (day && officeClosedOn(day.jy, day.jm, day.jd)) {   // the office closed that day while this window was open
-        goToBookingStep(2);
-        showToast(T('cal.day.off.title'));
+      const closedMeanwhile = () => { goToBookingStep(2); showToast(T('booking.toast.dayclosed')); };
+      if (day && !officeSlotOpen(day.jy, day.jm, day.jd, selectedBookingTimeStr === '۱۰:۰۰ الی ۱۳:۰۰' ? 0 : 1)) {   // the office closed while this window was open
+        closedMeanwhile();
         return;
       }
       const visitChoice = getBookVisitChoice();
@@ -3312,10 +3327,15 @@ other: { name: "کار دیگر", type: "توضیح تو" }
       const result = await submitServiceRequest({
         type: 'onsite', name: clientName, phone: clientPhone,
         category: Array.from(selectedBookingServiceIds).map(id => SERVICE_NAMES[id] || id).join('، ').slice(0, 200),
-        description, preferredDate: selectedBookingDateStr, preferredSlot: selectedBookingTimeStr,
+        description, preferredDay: bookingIsoDay(day), preferredDate: selectedBookingDateStr, preferredSlot: selectedBookingTimeStr,
         visitChoice, address: visitChoice === 'visit' ? address : undefined
       });
       updateIntakeCheckboxesState();
+      if (!result.ok && result.code === 'DAY_CLOSED') {   // the server knew first
+        await refreshPresence();
+        closedMeanwhile();
+        return;
+      }
       if (!result.ok) {
         showFormError('bookSubmitError', result.message);   // F-01: shown once, under the form (a toast covered the button on phones)
         return;
@@ -3609,6 +3629,16 @@ other: { name: "کار دیگر", type: "توضیح تو" }
         const when = new Date(r.data.appointment.at).toLocaleString(curLang() === 'en' ? 'en-US-u-ca-persian' : 'fa-IR', { dateStyle: 'full', timeStyle: 'short', timeZone: 'Asia/Tehran' });
         const kind = APPOINTMENT_KIND[r.data.appointment.kind];
         apptText.textContent = [kind && T(kind), when].filter(Boolean).join(' · ');
+        apptRow.classList.remove("hidden");
+      } else if (r.data.lostDay && apptRow && apptText) {   // the office closed and cancelled the time; the request itself is still open
+        apptText.textContent = T('track.appointment.lost');
+        if (PORTAL_BASE !== null) {
+          const a = document.createElement('a');
+          a.href = `${PORTAL_BASE}/customer/requests/${encodeURIComponent(val)}`;
+          a.className = 'text-brand-blue font-semibold underline';
+          a.textContent = T('track.appointment.lost.link');
+          apptText.append(' ', a);
+        }
         apptRow.classList.remove("hidden");
       }
       if (r.data.urgentUntil || r.data.urgentMissed) {

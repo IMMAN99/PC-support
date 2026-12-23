@@ -898,7 +898,11 @@
     "track.urgent.missed": "draft",
     "booking.visit.fee": "approved",
     "booking.summary.price.visit": "approved",
-    "booking.visit.buy": "approved"
+    "booking.visit.buy": "approved",
+    "office.status.until.early": "draft",
+    "booking.toast.dayclosed": "draft",
+    "track.appointment.lost": "draft",
+    "track.appointment.lost.link": "draft"
   },
   "fa_changes": {
     "ai.ocr.trying": {
@@ -2868,6 +2872,30 @@
       "to": "OpenAI، Anthropic و Google ایران را جزو کشورهای پشتیبانی‌شدهٔ سرویس‌های هوش مصنوعی‌شان نیاورده‌اند؛ ممکن است کلید کار نکند یا حسابت محدود شود. راهنمای خود سایت کلید نمی‌خواهد.",
       "status": "approved",
       "note": "Owner approved 2026-12-23 (revision group G5)."
+    },
+    "office.status.until.early": {
+      "from": null,
+      "to": "امروز تا ساعت {time}",
+      "status": "draft",
+      "note": "Office reservations (2026-12-23). Draft until the owner approves."
+    },
+    "booking.toast.dayclosed": {
+      "from": null,
+      "to": "دفتر در این زمان بسته است؛ روز یا ساعت دیگری انتخاب کن.",
+      "status": "draft",
+      "note": "Office reservations (2026-12-23). Draft until the owner approves."
+    },
+    "track.appointment.lost": {
+      "from": null,
+      "to": "به‌خاطر تعطیلی دفتر لغو شد؛ خود درخواستت باز است. روز دیگری انتخاب کن یا با ۰۲۱۸۸۹۷۲۲۱۱ تماس بگیر.",
+      "status": "draft",
+      "note": "Office reservations (2026-12-23). Draft until the owner approves."
+    },
+    "track.appointment.lost.link": {
+      "from": null,
+      "to": "انتخاب روز تازه",
+      "status": "draft",
+      "note": "Office reservations (2026-12-23). Draft until the owner approves."
     }
   }
 }
