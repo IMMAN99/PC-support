@@ -7,7 +7,7 @@ import { Prisma } from "../generated/prisma/client.js";
 import { sendEmail } from "../messaging/messaging.js";
 import { readSettings } from "../policy/load.js";
 import { prisma } from "../prisma.js";
-import { TechWorkGuard } from "../technicians/tech-work.js";
+import { TechWalletGuard } from "../technicians/tech-work.js";
 import { giftToman } from "./earnings.js";
 import { addWalletLine, lockWallet, owedBehind, walletOf } from "./wallet.js";
 
@@ -43,7 +43,7 @@ export async function walletView(technicianId: string, now = new Date()) {
 }
 
 @Controller("technician/wallet")
-@UseGuards(TechWorkGuard)
+@UseGuards(TechWalletGuard)
 export class TechnicianWalletController {
   @Get()
   async mine(@Session() s: UserSession) {

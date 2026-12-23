@@ -45,8 +45,11 @@ export class AdminPayoutsController {
   @Can("payouts.view")
   async list(@Query("status") status?: string, @Query("take") take?: string) {
     const rows = await openFirst(STATUSES, ["requested", "prepared", "approved"], { status, take }, (p) => prisma.techPayout.findMany(p));
-    const name = new Map((await prisma.user.findMany({ where: { id: { in: rows.map((r) => r.technicianId) } }, select: { id: true, name: true } })).map((u) => [u.id, u.name]));
-    return rows.map((r) => ({ ...r, technicianName: name.get(r.technicianId) ?? null }));
+    const ids = rows.map((r) => r.technicianId);
+    const name = new Map((await prisma.user.findMany({ where: { id: { in: ids } }, select: { id: true, name: true } })).map((u) => [u.id, u.name]));
+    // the people who release the money see when the technician's work was stopped
+    const stage = new Map((await prisma.technicianApplication.findMany({ where: { userId: { in: ids } }, select: { userId: true, status: true } })).map((a) => [a.userId, a.status]));
+    return rows.map((r) => ({ ...r, technicianName: name.get(r.technicianId) ?? null, technicianStatus: stage.get(r.technicianId) ?? null }));
   }
 
   @Post(":id/prepare")
