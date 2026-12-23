@@ -2,6 +2,7 @@
 warning and the card always come from the same judgement. No GPU; trains in seconds.
 Usage: python small_model.py [--with intfloat/multilingual-e5-small BAAI/bge-m3]   (the second form needs a GPU)"""
 import argparse
+from collections import Counter
 
 import numpy as np
 from sklearn.feature_extraction.text import TfidfVectorizer
@@ -11,10 +12,16 @@ from data_tools import ML, folds, normalize, read_jsonl
 from evaluate import DANGER, right, rules, table, together
 
 
+def classifier(rows):
+    """Cards with few questions weigh more, by the square root. Without it «none», the largest group, wins too often."""
+    n = Counter(r["label"] for r in rows)
+    return LogisticRegression(max_iter=3000, C=10, class_weight={k: (len(rows) / len(n) / v) ** 0.5 for k, v in n.items()})
+
+
 class Letters:
     def fit(self, rows):
         self.words = TfidfVectorizer(analyzer="char_wb", ngram_range=(2, 5), preprocessor=normalize, sublinear_tf=True)
-        self.model = LogisticRegression(max_iter=3000, C=10).fit(self.words.fit_transform([r["text"] for r in rows]), [r["label"] for r in rows])
+        self.model = classifier(rows).fit(self.words.fit_transform([r["text"] for r in rows]), [r["label"] for r in rows])
         return self
 
     def chances(self, rows):
@@ -28,7 +35,7 @@ class Pretrained:
         self.vectors = vectors   # text -> vector
 
     def fit(self, rows):
-        self.model = LogisticRegression(max_iter=3000, C=10).fit([self.vectors[r["text"]] for r in rows], [r["label"] for r in rows])
+        self.model = classifier(rows).fit([self.vectors[r["text"]] for r in rows], [r["label"] for r in rows])
         return self
 
     def chances(self, rows):
@@ -48,6 +55,23 @@ class Mix:
 
     def chances(self, rows):
         return np.mean([m.chances(rows) for m in self.models], axis=0)
+
+
+class Split:
+    """Letters for Finglish, the other model for the rest. It guesses the language itself, as it must on the site."""
+
+    def __init__(self, other):
+        self.other = other
+
+    def fit(self, rows):
+        self.letters, self.rest = Letters().fit(rows), self.other().fit(rows)
+        self.language = Letters().fit([{**r, "label": r["lang"]} for r in rows])
+        self.model = self.letters.model
+        return self
+
+    def chances(self, rows):
+        finglish = self.language.model.classes_[self.language.chances(rows).argmax(1)] == "finglish"
+        return np.where(finglish[:, None], self.letters.chances(rows), self.rest.chances(rows))
 
 
 def decide(chances, cards, danger, gap):
@@ -108,6 +132,7 @@ def main():
         vectors = dict(zip(texts, SentenceTransformer(name).encode([prefix + t for t in texts], normalize_embeddings=True)))
         short = name.split("/")[-1]
         makers[short] = lambda v=vectors: Pretrained(v)
+        makers["split: " + short] = lambda v=vectors: Split(lambda: Pretrained(v))
         makers["letters + " + short] = lambda v=vectors: Mix(Letters, lambda: Pretrained(v))
     built = {name: build(make, rows) for name, make in makers.items()}
     unseen = next(iter(built.values()))[2]

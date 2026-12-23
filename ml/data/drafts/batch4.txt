@@ -1,0 +1,367 @@
+#none
+f چطور زبان ویندوز رو از انگلیسی به فارسی عوض کنم
+f می‌خوام عکس پس‌زمینه دسکتاپ رو عوض کنم ولی نمیذاره
+f چطوری از صفحه لپ تاپم اسکرین شات بگیرم
+f ساعت ویندوز همیشه عقب میره، هر روز باید درستش کنم
+f کیبوردم عدد تایپ می‌کنه به جای حرف
+f دکمه اینتر لپ تاپم کنده شده، قطعه‌ش پیدا میشه؟
+f یه برنامه برای تبدیل ویدیو به فرمت دیگه معرفی کنید
+f چطور فایل زیپ رو با رمز درست کنم
+f می‌خوام لپ تاپم رو با کابل به تلویزیون وصل کنم، چه کابلی لازمه
+f نرم افزار حسابداری روی سیستم جدیدم نصب نمیشه
+f فونت‌های فارسی توی فتوشاپ جدا جدا نوشته میشه
+f چطوری دو تا مانیتور به لپ تاپ وصل کنم
+f ماوس بی‌سیمم وصل نمیشه به لپ تاپ
+f تاچ پد لپ تاپم کار نمی‌کنه، با ماوس مشکلی نیست
+f لولای در لپ تاپم شل شده
+f بدنه لپ تاپم خط افتاده، پولیش میشه؟
+f گوشه قاب لپ تاپم ترک خورده، قاب نو گیر میاد؟
+f وبکم لپ تاپ توی اسکایپ تصویر نمیده
+f برنامه‌ای می‌خوام که بچه‌ها نتونن بعضی سایت‌ها رو باز کنن
+f لینوکس رو کنار ویندوز نصب کنم خوبه؟
+f چطور یه کاربر جدید توی ویندوز بسازم
+f موقع روشن شدن دو تا ویندوز برای انتخاب نشون میده، یکیش رو نمی‌خوام ببینم
+f منوی استارت رفته سمت راست صفحه، چطور برگردونمش پایین
+f آیکون‌های دسکتاپم خیلی بزرگ شدن
+f لپ تاپ دست دوم بخرم یا نو؟
+f برای دانشجوی معماری چه لپ تاپی پیشنهاد می‌کنید
+f فرق نسل ده و یازده اینتل چیه
+f چجوری بفهمم لپ تاپم چه مدلیه
+f شماره سریال لپ تاپ کجا نوشته شده
+f گارانتی لپ تاپم تا کی اعتبار داره
+f چطوری فایل‌ها رو بین دو تا کامپیوتر توی خونه به اشتراک بذارم
+f یه پوشه رو چطور توی شبکه شیر کنم
+f بلوتوث لپ تاپم هدفون رو پیدا نمی‌کنه
+f درایور کارت گرافیک رو از کجا دانلود کنم
+f درایور بلوتوث مدل لپ تاپم توی سایت سازنده نیست
+f بازی که نصب کردم ارور فایل دی ال ال میده
+f فیلم‌هایی که دانلود می‌کنم زیرنویسش به هم ریخته‌ست
+f چطور فایل پی دی اف رو به ورد تبدیل کنم
+f برنامه اتوکد موقع باز شدن خطای لایسنس میده
+f کلید فعال سازی ویندوز رو از کجا بخرم
+f سی دی رام لپ تاپم دیسک نمی‌خونه
+f رمز بایوس لپ تاپم رو فراموش کردم
+f چطوری سرعت فن رو با برنامه کم و زیاد کنم
+f چراغ کیبورد لپ تاپم چطور روشن میشه
+f چطور ایمیل جدید بسازم
+f کدوم مرورگر برای سیستم ضعیف بهتره
+f نوار بالای پنجره‌ها رو میشه رنگش رو عوض کرد؟
+f صدای زنگ ویندوز موقع روشن شدن رو چطور قطع کنم
+f کنسول بازیم به اینترنت وصل نمیشه
+f تبلت بچه‌م روشن نمیشه
+f گوشیم خورده زمین صفحه‌ش شکسته
+f مودم جدید خریدم، رمز وای فای رو چطور عوض کنم
+f برنامه نویسی رو از کجا شروع کنم
+f برای سایتم یه قالب وردپرس می‌خوام
+f میشه لپ تاپ رو با پاوربانک شارژ کرد؟
+f کیف مناسب لپ تاپ ۱۵ اینچ چی بخرم
+f چطوری صفحه لپ تاپ رو تمیز کنم که لک نشه
+f با چی کیبورد کثیف رو تمیز کنم
+f پارتیشن بندی چیه و چند تا درایو داشته باشم خوبه
+f میشه اسم درایو دی رو عوض کرد؟
+f ویندوز ده نصب کنم یا یازده، کدومش بهتره برای کار اداری
+f سلام دوستان من تازه عضو شدم، می‌خواستم بپرسم اینجا میشه درباره نرم افزار تدوین فیلم هم سؤال پرسید؟
+f سلام خسته نباشید، من یه برنامه نصب کردم که زبانش انگلیسیه و هیچی ازش سر در نمیارم، نسخه فارسی هم داره؟
+f با سلام، لپ تاپم کلید میانبر کم و زیاد کردن نور صفحه نداره، برنامه‌ای هست که این کار رو انجام بده؟ ممنون
+f سلام من سیستمم رو تازه خریدم و یه برنامه‌هایی از قبل روش نصبه که نمی‌دونم به چه دردی می‌خورن، لازمشون دارم یا نه؟
+f سلام، برای پایان نامه‌م باید شماره صفحه‌ها از صفحه سوم شروع بشه ولی هر کاری می‌کنم از اول شماره می‌خوره
+e how do I change the windows display language
+e how can I take a screenshot of one window
+e my keyboard types numbers instead of letters
+e the clock on my pc is always a few minutes behind
+e which cable do I need to connect my laptop to a TV
+e can I use two external monitors with one laptop
+e my wireless mouse won't pair
+e the touchpad stopped working but a usb mouse is fine
+e one of my laptop hinges is loose
+e there is a scratch on my laptop lid, can it be polished out
+e where can I get a replacement key cap for my keyboard
+e webcam shows a black picture in meetings
+e how do I create a second user account
+e how do I remove the old windows entry from the boot menu
+e the taskbar moved to the side of my screen
+e desktop icons are huge, how do I make them smaller
+e should I buy a used laptop or a new one
+e what laptop do you recommend for a student
+e how do I find the model number of my laptop
+e is my laptop still under warranty
+e how do I share a folder between two computers at home
+e how do I copy files from my old pc to the new one over the network
+e bluetooth headphones don't show up on my laptop
+e where do I download graphics drivers
+e a game says a dll file is missing
+e subtitles look like strange symbols in my video player
+e how do I convert a pdf to word
+e my photo editor says the license has expired
+e where can I buy a windows activation key
+e I forgot my bios password
+e how do I control fan speed with software
+e how do I turn on the keyboard backlight
+e which browser is best for an old computer
+e how to rename a drive letter
+e how do I install linux next to windows
+e my router's admin password doesn't work
+e my game console has no picture
+e my tablet won't charge
+e the screen of my phone is cracked
+e how do I start learning programming
+e what is the best way to clean a laptop screen
+e file explorer preview pane shows nothing for some files
+e how do I see thumbnails for my project files
+e windows search doesn't find my files
+e how do I change the default program for opening photos
+e right click menu takes a different look after I installed an app, how do I get the old one back
+e how do I merge two excel sheets into one
+e what does the function key lock do
+e Hi everyone, I am new here. I want to edit short videos for my shop, which free program should I start with?
+e I bought a second hand laptop and the previous owner's name still shows on the login screen, how do I change it?
+e My laptop has no key for changing the volume quickly. Is there a small program that adds a shortcut for that?
+e I would like my files sorted by date in every folder, but windows keeps going back to sorting by name.
+g zabane windows ro chetor farsi konam
+g keyboardam be jaye harf adad type mikone
+g saate windows hamishe aghab mire
+g chetori az safhe screenshot begiram
+g mouse bisimam be laptop vasl nemishe
+g touchpad laptopam kar nemikone vali mouse dorosteh
+g lolaye laptopam shol shode
+g ghabe laptopam khat oftade mishe dorostesh kard?
+g che cabli mikham ke laptop ro be tv vasl konam
+g mishe do ta monitor be laptop vasl kard?
+g webcam laptopam tasvir nemide too skype
+g chejoori ye user jadid besazam
+g moghe roshan shodan do ta windows neshoon mide yekish ro nemikham
+g iconaye desktopam kheili bozorg shodan
+g laptop daste dovom bekharam ya no?
+g baraye daneshjoo che laptopi khoobe
+g chetori befahmam laptopam che modelie
+g garanti laptopam ta key etebar dare
+g chetor ye folder ro beyne do ta computer share konam
+g bluetooth laptopam headphone ro peyda nemikone
+g driver graphic ro az koja download konam
+g ye bazi nasb kardam mige file dll nist
+g zirnevise filmam be ham rikhte neshoon mide
+g pdf ro chetor be word tabdil konam
+g ramze bios ro faramoosh kardam
+g cheraghe keyboard chetor roshan mishe
+g kodoom browser baraye systeme zaeef behtare
+g mikham linux ro kenare windows nasb konam
+g ramze modem ro chetori avaz konam
+g ps4 am roshan nemishe
+g tabletam sharj nemishe
+g gooshim oftade safhash shekaste
+g barname nevisi ro az koja shoroo konam
+g ba chi safhe laptop ro tamiz konam
+g salam ye barname baraye edite film moarefi konid mamnoon
+g salam be hame man taze ozv shodam
+g salam doostan man ye barname nasb kardam zabanesh englisie hichi nemifahmam noskhe farsi dare?
+g fonthaye farsi too photoshop joda joda neveshte mishe chikar konam
+#hw.charging
+f سلام، من لپ تاپم رو دو ساله دارم و تازگی باتریش خیلی زود خالی میشه، قبلا سه ساعت کار می‌کرد الان چهل دقیقه، باتری نو بخرم؟
+f باتری لپ تاپم چند ساعت باید شارژ بشه و کی از برق بکشمش
+f همیشه لپ تاپ رو با برق استفاده می‌کنم، برای باتری ضرر داره؟
+f باتری خراب بشه بقیه لپ تاپ هم آسیب می‌بینه؟
+e My laptop is three years old and lately the battery only lasts about half an hour, it used to last four hours. Do I need a new battery?
+e is it bad to keep the laptop plugged in all day
+e how long should I charge a new laptop battery the first time
+g salam batri laptopam ghablan se saat kar mikard alan nim saat bishtar nemimoone batri no bekharam?
+g laptop ro hamishe be bargh bezanam baraye batri bade?
+g batri laptop ro chand saat bayad sharj konam
+#hw.sudden_shutdown
+f سلام دوستان، سیستمم موقع کار یهو خاموش میشه، نه پیغامی میده نه صفحه آبی، گاهی روزی دو بار گاهی هم اصلا، کسی می‌دونه از چیه؟
+f لپ تاپم خود به خود خاموش میشه و باید چند بار دکمه پاور رو بزنم تا بالا بیاد
+f تا از شارژر می‌کشم لپ تاپ درجا خاموش میشه
+f سیستمم هر چند ساعت یه بار خودش ری استارت میشه
+e Hi, my desktop turns itself off while I am working. There is no message and no blue screen. Sometimes twice a day, sometimes not at all.
+e laptop dies the second I unplug it even though the battery says 80%
+e my computer restarts on its own every few hours
+g salam systemam vasate kar yeho khamoosh mishe na peyghami mide na safhe abi kasi midoone az chie?
+g laptopam khodesh khamoosh mishe bayad chand bar power ro bezanam ta roshan beshe
+g har chand saat ye bar khodesh restart mishe ram ro ham avaz kardam
+#hw.overheat
+f دمای پردازنده در حالت بیکاری بالای شصت درجه‌ست، طبیعیه؟
+f سلام، لپ تاپ گیمینگ دارم و موقع بازی دمای گرافیک تا هشتاد و پنج میره، فن هم خیلی بلند کار می‌کنه، نگران کننده‌ست؟
+e cpu sits at 60 degrees when I am not doing anything, is that normal
+e temperature problem on my gaming laptop, it reaches 90 in games and the fans are very loud
+e idle temps are high
+g damaye cpu too halate bikari 60 darajast tabiie?
+g moghe bazi damaye graphic ta 85 mire va fan kheili boland kar mikone negaran konandast?
+#hw.no_display
+f سلام، کیس روشن میشه فن‌ها می‌چرخن ولی مانیتور هیچ تصویری نمیده، کابل رو هم عوض کردم فرقی نکرد، لطفا راهنمایی کنید
+f قطعات کیس رو باز کردم تمیز کردم دوباره بستم، حالا روشن میشه ولی تصویر نداره
+e The case lights up and the fans spin but the monitor stays black. I already tried another cable and it made no difference.
+e I took my pc apart to clean it and put it back together, now it powers on with no picture
+g case roshan mishe fan ha micharkhan vali monitor tasvir nemide cable ro ham avaz kardam
+g system ro baz kardam tamiz kardam hala roshan mishe vali tasvir nadare
+#hw.no_power
+f دکمه پاور لپ تاپم رو می‌زنم هیچ اتفاقی نمی‌افته، دیشب سالم بود، شارژر هم وصله
+f بعد از عوض کردن فن دیگه لپ تاپم روشن نمیشه
+f بدون باتری و فقط با شارژر لپ تاپم روشن نمیشه
+e Last night it worked fine, this morning I press the power button and nothing happens, the charger is connected
+e my notebook doesn't turn on after I changed the fan
+e laptop won't start with only the charger and no battery in it
+g dokme power ro mizanam hich etefaghi nemiofte dishab salem bood
+g bad az avaz kardane fan laptopam roshan nemishe
+#hw.memory
+f رم جدید گذاشتم سیستم بالا نمیاد، درش میارم درست میشه
+f لپ تاپم هشت گیگ رم داشت الان ویندوز چهار تا نشون میده
+f ویندوز نوشته از هشت گیگ رم فقط شش تا قابل استفاده‌ست
+e after I added a second memory stick the pc doesn't boot, without it everything is ok
+e windows only shows 4 gb although I have 8 gb installed
+g ram jadid gozashtam system bala nemiad daresh miaram dorost mishe
+g windows faghat 4 gig ram neshoon mide ba inke 8 gig daram
+#hw.noise
+f یه صدای تق تق از سمت فن لپ تاپ میاد، وقتی دور فن زیاد میشه بیشتر میشه
+f فن کارت گرافیکم صدای ناهنجار میده، سیستم خوب کار می‌کنه
+e there is a rattling sound from the fan side of my laptop when it speeds up
+e graphics card fan makes a grinding noise, the pc works fine otherwise
+g fan laptopam seday tagh tagh mide vaghti tond mishe
+#hw.display_artifacts
+f سلام، روی مانیتورم گاهی نقطه‌های رنگی میاد و بعد صفحه برفکی میشه، مانیتور تازه خریدم، ایراد از کارت گرافیکه؟
+f یه خط عمودی صورتی افتاده وسط صفحه لپ تاپم
+e my monitor sometimes shows coloured dots and then static, the monitor is new, could it be the graphics card
+e a pink vertical line appeared in the middle of my screen
+g ye khate soorati oftade vasate safhe laptopam
+#perf.disk_100
+f هاردم موقع کپی فایل صد درصد میشه و تا کپی تموم نشه سیستم هنگ می‌کنه
+f توی تسک منیجر دیسک همیشه صد درصده ولی هیچ برنامه‌ای باز نیست
+f چطور ببینم کدوم برنامه انقدر از هارد استفاده می‌کنه
+f سلام، لپ تاپ نو خریدم با هارد یک ترا، ویندوز ده نصب کردم ولی مصرف دیسک دائم روی صده و همه چیز با تأخیر باز میشه
+e the whole pc freezes while a big file is being copied, disk is at 100
+e disk usage is always 100% in task manager with nothing open
+e how can I see which program is using my hard drive so much
+e hard disk light stays on all the time and windows barely responds
+g moghe copy file hard 100 darsad mishe va system hang mikone
+g disk too task manager hamishe 100 darsade vali hich barnameyi baz nist
+g cheraghe hard daem roshane system kond javab mide
+g az koja bebinam kodoom barname az hard estefade mikone
+#perf.slow_pc
+f سلام، سیستمم قدیمیه و خیلی کند بالا میاد، حدود ده دقیقه طول می‌کشه تا دسکتاپ بیاد، رمش یک گیگه، چه کار کنم سریع‌تر بشه؟
+f برنامه‌هایی که روی هارد دوم نصب کردم خیلی دیر باز میشن
+f بدون اینکه کاری بکنم نصف رم پره و سیستم کنده
+e My old computer takes almost ten minutes to reach the desktop. It has 2 gb of ram. How can I make it faster?
+e programs on my second drive take ages to open
+g systemam ghadimie ta desktop biad dah daghighe tool mikeshe chikar konam sari tar beshe?
+g barname ha kheili dir baz mishan laptopam kond shode
+#perf.low_space
+f درایو سی من کلا چهل گیگه و هر چی پاک می‌کنم باز پر میشه
+f ویندوز و برنامه‌هام بیست و پنج گیگ هم نیستن ولی درایو سی پر نشون میده
+e my c drive is only 60 gb and fills up again no matter what I delete
+g drive c man 40 gige har chi pak mikonam baz por mishe
+#err.windows_update
+f آپدیت ویندوز روی چند تا نقطه چرخان مونده و جلو نمیره، کش آپدیت رو هم پاک کردم
+f هر بار آپدیت می‌کنم آخرش میگه ناموفق بود و برمی‌گرده به قبل
+e update has been stuck on the spinning dots for hours, I already cleared the update cache
+e every update fails at the end and windows undoes the changes
+g update windows roo chand ta noghte moonde jelo nemire
+#err.bsod
+f سلام وقت بخیر، لپ تاپم هر چند روز یه بار صفحه آبی میده و ری استارت میشه، رم رو عوض کردم درست نشد، مشکل از کجاست؟
+e Every few days my laptop shows a blue screen and restarts. I replaced the ram and it did not help.
+g har chand rooz ye bar safhe abi mide restart mishe ram ro avaz kardam dorost nashod
+#dev.no_sound
+f بعد از عوض کردن ویندوز صدای کامپیوترم قطع شده، توی دیوایس منیجر علامت زرد داره
+f درایور کارت صدا نصب نمیشه و هیچ صدایی ندارم
+f هدفون رو وصل می‌کنم ولی صدا از بلندگوی لپ تاپ میاد
+e after reinstalling windows there is no sound, device manager shows a yellow mark
+e it says no speakers or headphones even though they are connected
+e headphone jack gives no sound but the speakers work
+g bad az avaz kardane windows seda ghat shode too device manager alamate zard dare
+g driver kart seda nasb nemishe hich sedayi nadaram
+g headphone ro vasl mikonam seda az speaker laptop miad
+#dev.printer
+f پرینتر آنلاینه و سند میره توی صف ولی چاپ نمی‌کنه، یه بار حذفش کردم دوباره نصب کردم فایده نداشت
+e The printer is online and the job goes into the queue but nothing prints. I removed it and added it again.
+g printer nasbe sanad mire too saf vali chap nemikone
+#net.wifi_drops
+f سلام، یه ماهه لپ تاپ خریدم، وای فایش ضعیف شده و باید برم کنار مودم تا وصل بشه، گوشی‌ها مشکلی ندارن
+f وصل میشم به اینترنت بعد یه دقیقه خودش قطع میشه
+e my new laptop only finds the wifi when I sit next to the router, phones are fine everywhere
+e the connection drops a minute after I connect
+e how can I get a better wifi signal in the back room
+g vasl misham be internet bad az ye daghighe khodesh ghat mishe
+g wifi laptopam zaeefe bayad beram kenare modem goshi ha moshkeli nadaran
+#net.slow_internet
+f سرعت اینترنتم شب‌ها خیلی کم میشه، روزها خوبه، از شرکت اینترنته یا از سیستم من؟
+e internet is fast in the morning and terrible after 9 pm
+g sorate internetam shabha kheili kam mishe roozha khoobe
+#net.one_site
+f فقط سایت دانشگاه باز نمیشه، بقیه سایت‌ها با همون مرورگر باز میشن
+e one website never loads on my dad's pc, every other site is fine
+g faghat saite daneshgah baz nemishe baghie saita baz mishan
+#app.office
+f فایل اکسل رو از وان درایو باز می‌کنم برنامه هنگ می‌کنه
+f ورد رو که باز می‌کنم ارور میده و بسته میشه
+f ورد هر بار فایل‌هایی که دفعه قبل باز بودن رو خودش باز می‌کنه و کرش می‌کنه
+e excel freezes when I open a file from the cloud folder
+e word closes with an error as soon as I open a docx file
+e word keeps reopening the documents that were open when it crashed
+g file excel ro az onedrive baz mikonam hang mikone
+g word ro baz mikonam error mide baste mishe
+#app.outlook
+f ایمیل شرکتم رو نمی‌تونم توی اوت لوک اضافه کنم، میگه به سرور وصل نمیشه
+e I can't add my company mailbox to outlook, it says it cannot reach the server
+g email sherkat ro nemitoonam too outlook ezafe konam
+#upg.ram_ssd
+f سلام، می‌خوام هارد لپ تاپم رو با اس اس دی عوض کنم، چه مدلی بهش می‌خوره و ویندوز رو باید دوباره نصب کنم؟
+f لپ تاپم جای اس اس دی ام دو داره، تا چه ظرفیتی پشتیبانی می‌کنه؟
+e Which m.2 size fits my laptop and is there a capacity limit?
+e I want to replace the system drive with an ssd, do I have to reinstall windows
+g mikham harde laptopam ro ba ssd avaz konam che modeli behesh mikhore
+#upg.bottleneck
+f سلام دوستان، با بودجه محدود می‌خوام سیستم قدیمیم رو ارتقا بدم که بازی هم بشه کرد، اول کارت گرافیک رو عوض کنم یا پردازنده؟
+e what should I upgrade first in my old media pc so videos stop stuttering
+g aval cpu ro avaz konam ya graphic systemam ghadimie
+#upg.gaming_specs
+f مشخصات سیستمم رو میذارم، بگید بازی‌های جدید رو اجرا می‌کنه یا نه
+e is my graphics card comparable to the one in the minimum requirements
+g ba in moshakhasat baziaye jadid ejra mishe ya na
+#safety.data_risk
+f هارد اکسترنالم از دستم افتاد، الان وصل می‌کنم فقط بوق می‌زنه و شناخته نمیشه، عکس‌هام روشه
+f هاردم هر چند ثانیه صدای تیک میده، می‌ترسم اطلاعاتم از بین بره
+f می‌خوام ویندوز رو دوباره نصب کنم ولی می‌ترسم اطلاعات درایوهای دیگه پاک بشه
+f ویندوز عوض کردم درایو دی و ای هم خالی شدن، برمی‌گردن؟
+f یه درایوم باز نمیشه و میگه باید فرمت کنی، کلی فایل روش دارم
+e I dropped my external drive, now it only beeps when I plug it in and my photos are on it
+e hard disk makes a ticking sound every few seconds, will I lose my files
+e I want to reinstall windows but I'm afraid the other partitions will be erased
+e my files got new strange extensions and there is a note asking for money
+g hard externalam oftad alan faghat boogh mizane akasam roosh hast
+g windows avaz kardam drive d ham khali shod barmigarde?
+g harde laptopam har chand saniye seday tik mide mitarsam etelaatam bepare
+#safety.smoke
+f کیس روشنه یه بوی پلاستیک داغ میده، ظاهرش سالمه ولی بو قطع نمیشه
+f شارژر رو که می‌زنم به برق جرقه می‌زنه، خطرناکه؟
+f به بدنه کیس دست می‌زنم برق می‌گیرتم
+f پلاستیک دور فیش شارژر لپ تاپم آب شده
+f سیستم وسط بازی خاموش شد، ازش دود بلند شد و دیگه روشن نمیشه
+e there is a hot plastic smell from my pc, everything looks ok but the smell stays
+e my charger sparks when I put it in the socket, is that dangerous
+e I get a small electric shock when I touch the computer case
+e the plastic around the laptop charging port has melted
+e the pc switched off in the middle of a game, smoke came out and now it is dead
+e usb port smells burnt after I plugged a cable in
+g case ye booye plastike dagh mide zaheresh saleme
+g charger ro ke mizanam be bargh jeraghe mizane khatarnake?
+g dast be case mizanam bargh migiratam
+g pelastike dore fishe charger ab shode
+#safety.liquid
+f لپ تاپم زیر بارون خیس شد، الان تصویرش خط خطیه
+f بطری آب توی کیفم باز شد و لپ تاپم نم کشیده، روشن نمیشه
+f چند قطره چای ریخته بود روی کیبورد، حالا چند تا کلید کار نمی‌کنه
+e my pc got wet in the rain and now the picture is full of lines
+e a bottle leaked in my backpack and the laptop is damp, it won't start
+e a few drops of tea got on the keyboard and now some keys are dead
+g laptopam zire baroon khis shod alan tasviresh khat khatie
+g botri ab too kifam baz shod laptop nam keshide roshan nemishe
+#safety.battery_swell
+f زیر تاچ پد لپ تاپم اومده بالا و درش کامل بسته نمیشه
+f لپ تاپم روی میز لق می‌زنه، انگار کفش قلمبه شده
+e the lid doesn't close fully any more and the touchpad is pushed up
+e my laptop wobbles on the table, the bottom looks bulged
+g zire touchpad laptopam bala oomade daresh kamel baste nemishe
+g kafe laptopam gholonbe shode roo miz lagh mizane
+#safety.security_off
+f آنتی ویروس بازی کرکم رو پاک می‌کنه، چطور کلا خاموشش کنم
+f برنامه موقع نصب میگه فایروال رو خاموش کن، چطوری؟
+e the installer tells me to turn the firewall off, how do I do that
+e how do I get rid of windows defender completely, it deletes my cracked game
+g antivirus bazi crackam ro pak mikone chetor kolan khamooshesh konam

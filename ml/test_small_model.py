@@ -2,7 +2,7 @@ import unittest
 
 import numpy as np
 
-from small_model import Letters, Mix, Pretrained, build, decide
+from small_model import Letters, Mix, Pretrained, Split, build, decide
 
 CARDS = ["dev.printer", "none", "safety.liquid", "safety.smoke"]
 WORDS = {"safety.smoke": "smoke burning", "safety.liquid": "water spilled", "dev.printer": "printer paper", "none": "cooking recipe"}
@@ -31,6 +31,16 @@ class SmallModel(unittest.TestCase):
         mix = Mix(Letters, lambda: Pretrained(vectors)).fit(ROWS)
         self.assertTrue(np.allclose(mix.chances(ROWS).sum(1), 1))
         self.assertTrue(all((m.model.classes_ == mix.model.classes_).all() for m in mix.models))
+
+    def test_split_uses_letters_only_for_finglish(self):
+        rows = ROWS + [{"text": f"{w} hast {i}", "lang": "finglish", "label": l} for l, w in
+                       {"dev.printer": "chap nemikone", "none": "dastoore ghaza", "safety.liquid": "ab rikhte", "safety.smoke": "dood mikone"}.items() for i in range(10)]
+        vectors = {r["text"]: np.eye(4)[list(WORDS).index(r["label"])] for r in rows}
+        split = Split(lambda: Pretrained(vectors)).fit(rows)
+        english, finglish = [rows[0]], [rows[-1]]
+        self.assertTrue(np.allclose(split.chances(english), split.rest.chances(english)))
+        self.assertTrue(np.allclose(split.chances(finglish), split.letters.chances(finglish)))
+        self.assertFalse(np.allclose(split.chances(finglish), split.rest.chances(finglish)))
 
 
 if __name__ == "__main__":
