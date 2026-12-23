@@ -1886,9 +1886,17 @@
       if (!urgentAsked()) URGENT_OFFER = null;   // a ticked offer keeps its text through a failed poll
       try {
         const r = await apiCall('/api/presence');
-        if (r.status === 200 && r.data) { n = r.data.online; URGENT_OFFER = r.data; VISIT_FEE = r.data.visitFeeCredits || 0; }
+        if (r.status === 200 && r.data) { n = r.data.online; URGENT_OFFER = r.data; VISIT_FEE = r.data.visitFeeCredits || 0; setOfficeClosed(r.data.officeClosedDays); }
       } catch (_) {}
       return setPresenceOnline(n);
+    }
+    /* Days the owner closed the office (portal, overview page): the strip and an open booking calendar follow at once; a failed poll keeps the last answer. */
+    function setOfficeClosed(days) {
+      if (!Array.isArray(days) || String(days) === String(OFFICE_CLOSED)) return;
+      OFFICE_CLOSED = days;
+      renderOfficeNow();
+      // only a calendar in sight picks again: the confirm step keeps the day it shows (confirmBooking checks it), and so does the success page
+      if (!document.getElementById('bookingStep2').classList.contains('hidden')) initBookingCalendar();
     }
     function startPresencePolling() {
       refreshPresence();
@@ -2167,9 +2175,17 @@
     const ppReduced = () => !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
 
     /* Office "open now" from the weekly hours (Sat–Wed 10:00–17:00, Tehran time).
-       OFFICE_HOLIDAYS: optional closed days from the owner, Persian-calendar dates as 'YYYY-MM-DD'
-       with Latin digits, e.g. ['1405-01-01', '1405-01-02']. Empty = weekly hours only. */
-    const OFFICE_HOLIDAYS = [];
+       OFFICE_HOLIDAYS: public holidays, Persian-calendar dates as 'YYYY-MM-DD' with Latin digits, from time.ir (read 2026-12-23).
+       Add the next year before each Nowruz, and check the lunar ones again then: they can move by a day.
+       OFFICE_CLOSED: other days the owner closes in the portal, from GET /api/presence. */
+    const OFFICE_HOLIDAYS = [
+      '1405-10-02', '1405-10-16', '1405-11-04', '1405-11-22', '1405-12-09', '1405-12-19', '1405-12-20', '1405-12-29',
+      '1406-01-01', '1406-01-02', '1406-01-03', '1406-01-04', '1406-01-12', '1406-01-13', '1406-01-14', '1406-02-27',
+      '1406-03-04', '1406-03-14', '1406-03-15', '1406-03-24', '1406-03-25', '1406-05-03', '1406-05-11', '1406-05-12',
+      '1406-05-20', '1406-05-29', '1406-08-11', '1406-09-21', '1406-10-05', '1406-10-23', '1406-11-22', '1406-11-28',
+      '1406-12-08', '1406-12-09', '1406-12-29'
+    ];
+    let OFFICE_CLOSED = [];
     const OFFICE_DAYS = ['Sat', 'Sun', 'Mon', 'Tue', 'Wed'];
     const OFFICE_DAY_FA = { Sat: K('office.day.sat'), Sun: K('office.day.sun'), Mon: K('office.day.mon'), Tue: K('office.day.tue'), Wed: K('office.day.wed'), Thu: K('office.day.thu'), Fri: K('office.day.fri') };
     const OFFICE_HOURS_TEXT = { open: false, title: K('office.status.hours'), sub: K('office.hours.text') };   // keys
@@ -2179,15 +2195,20 @@
       const j = parts(new Intl.DateTimeFormat('en-US-u-ca-persian-nu-latn', { timeZone: 'Asia/Tehran', year: 'numeric', month: '2-digit', day: '2-digit' }));
       return { day: t.weekday, mins: (Number(t.hour) % 24) * 60 + Number(t.minute), jalali: j.year + '-' + j.month + '-' + j.day };
     }
-    function officeIsWorkday(p) { return OFFICE_DAYS.includes(p.day) && !OFFICE_HOLIDAYS.includes(p.jalali); }
+    function officeIsWorkday(p) { return OFFICE_DAYS.includes(p.day) && !officeDayOff(p.jalali); }
+    function officeDayOff(jalali) { return OFFICE_HOLIDAYS.includes(jalali) || OFFICE_CLOSED.includes(jalali); }
+    function officeClosedOn(jy, jm, jd) { return officeDayOff(`${jy}-${String(jm).padStart(2, '0')}-${String(jd).padStart(2, '0')}`); }
     function officeStatus(now = new Date()) {
       try {
         const p = tehranParts(now);
         if (officeIsWorkday(p) && p.mins >= 600 && p.mins < 1020) return { open: true, title: T('office.status.open'), sub: T('office.status.until') };
         if (officeIsWorkday(p) && p.mins < 600) return { open: false, title: T('office.status.closed'), sub: T('office.status.today') };
-        for (let k = 1; k <= 30; k++) {
+        for (let k = 1; k <= 60; k++) {
           const q = tehranParts(new Date(now.getTime() + k * 86400000));
-          if (officeIsWorkday(q)) return { open: false, title: T('office.status.closed'), sub: T('office.status.day', { day: T(OFFICE_DAY_FA[q.day]) }) };
+          if (!officeIsWorkday(q)) continue;
+          const [, m, d] = q.jalali.split('-').map(Number);
+          const day = T(OFFICE_DAY_FA[q.day]) + (k > 6 ? ` ${fmtNum(d)} ${T(CAL_MONTH_KEYS[m - 1])}` : '');   // a week or more away: the weekday alone would name the wrong day
+          return { open: false, title: T('office.status.closed'), sub: T('office.status.day', { day }) };
         }
       } catch (_) {}
       return { open: false, title: T(OFFICE_HOURS_TEXT.title), sub: T(OFFICE_HOURS_TEXT.sub) };
@@ -2943,19 +2964,20 @@ other: { name: "کار دیگر", type: "توضیح تو" }
       const tehranNow = getNowTehranDate();
       const todayJ = toJalaali(tehranNow.getFullYear(), tehranNow.getMonth() + 1, tehranNow.getDate());
 
-      // W1-4: a kept choice that has become past is picked again
+      // W1-4: a kept choice that has become past, or a closed day, is picked again
       const firstDay = bookingFirstDay();
       if (selectedBookingDateObj) {
         const g = toGregorian(selectedBookingDateObj.jy, selectedBookingDateObj.jm, selectedBookingDateObj.jd);
-        if (new Date(g.gy, g.gm - 1, g.gd, 12, 0, 0, 0) < firstDay) selectedBookingDateObj = null;
+        if (new Date(g.gy, g.gm - 1, g.gd, 12, 0, 0, 0) < firstDay || officeClosedOn(selectedBookingDateObj.jy, selectedBookingDateObj.jm, selectedBookingDateObj.jd)) selectedBookingDateObj = null;
       }
       // If not yet selected or needs reset, pick first available working day (Sat to Wed)
       if (!selectedBookingDateObj) {
-        for (let offset = 0; offset < 7; offset++) {
+        for (let offset = 0; offset < 60; offset++) {
           const testD = new Date(firstDay.getFullYear(), firstDay.getMonth(), firstDay.getDate() + offset, 12, 0, 0);
           const w = (testD.getDay() + 1) % 7;
           if (w <= 4) { // Saturday (0) through Wednesday (4)
             const j = toJalaali(testD.getFullYear(), testD.getMonth() + 1, testD.getDate());
+            if (officeClosedOn(j.jy, j.jm, j.jd)) continue;
             selectedBookingDateObj = { jy: j.jy, jm: j.jm, jd: j.jd, weekday: JALAALI_WEEKDAYS[w] };
             break;
           }
@@ -3057,8 +3079,8 @@ other: { name: "کار دیگر", type: "توضیح تو" }
 
         const cell = document.createElement("div");
 
-        if (isWeekend) {
-          // Thursday / Friday (Off)
+        if (isWeekend || officeClosedOn(calVisibleYear, calVisibleMonth, d)) {
+          // Thursday / Friday, a public holiday or a day the owner closed (Off)
           cell.className = "cal-day-cell-off h-8 sm:h-9 rounded-xl flex items-center justify-center text-[11px] font-normal";
           cell.title = T('cal.day.off.title');
           cell.innerHTML = `<span>${fmtNum(d)}</span>`;
@@ -3251,6 +3273,12 @@ other: { name: "کار دیگر", type: "توضیح تو" }
           if (ta) ta.focus();
           return;
         }
+      }
+      const day = selectedBookingDateObj;
+      if (day && officeClosedOn(day.jy, day.jm, day.jd)) {   // the office closed that day while this window was open
+        goToBookingStep(2);
+        showToast(T('cal.day.off.title'));
+        return;
       }
       const visitChoice = getBookVisitChoice();
       const addressEl = document.getElementById('bookAddressInput');

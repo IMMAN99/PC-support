@@ -222,7 +222,12 @@ def render_policy(md: str) -> str:
     return "".join(out)
 
 
-for name in ("customer-privacy", "customer-terms", "cookies"):
+# Each legal text: its file in policies/, its own page in production, its name in the menu, and the day the text last changed.
+# Change the day here whenever the text changes.
+LEGAL = (("customer-privacy", "privacy.html", "حریم خصوصی", "۴ آذر ۱۴۰۵"),
+         ("customer-terms", "terms.html", "شرایط استفاده", "۲۵ آذر ۱۴۰۵"),
+         ("cookies", "cookies.html", "کوکی‌ها", "۸ آبان ۱۴۰۵"))
+for name, *_ in LEGAL:
     marker = f"<!-- LEGAL:{name} -->"
     if offline_html.count(marker) != 1:
         raise ValueError(f"Expected exactly one {marker} in the main HTML.")
@@ -280,7 +285,19 @@ if PRODUCTION:
         f.write(f"User-agent: *\nAllow: /\n\nSitemap: {SITE_URL}sitemap.xml\n")
     with open(os.path.join(OUT_DIR, "sitemap.xml"), "w", encoding="utf-8") as f:
         f.write('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
-                f"  <url><loc>{SITE_URL}</loc></url>\n</urlset>\n")
+                f"  <url><loc>{SITE_URL}</loc></url>\n" + "".join(f"  <url><loc>{SITE_URL}{page}</loc></url>\n" for _, page, *_ in LEGAL) + "</urlset>\n")
+    with open(os.path.join(ROOT, "assets/pages/legal.html"), encoding="utf-8") as f:
+        legal_page = f.read()
+    for name, page, title, day in LEGAL:
+        with open(os.path.join(ROOT, "policies", f"{name}.fa.md"), encoding="utf-8") as f:
+            heading, body = re.fullmatch(r"<h4>(.*?)</h4>(.*)", render_policy(f.read()), re.S).groups()
+        nav = "".join(f'<a href="/{p}"{" aria-current=\"page\"" if p == page else ""}>{t}</a>' for _, p, t, _ in LEGAL)
+        text = legal_page
+        for key, value in (("TITLE", title), ("URL", SITE_URL + page), ("FONTS", "\n".join(faces)), ("NAV", nav), ("HEADING", heading), ("DATE", day),
+                           ("BODY", body.replace("<h5>", "<h2>").replace("</h5>", "</h2>"))):
+            text = text.replace("{{" + key + "}}", value)
+        with open(os.path.join(OUT_DIR, page), "w", encoding="utf-8") as f:
+            f.write(text)
     for page in ("404.html", "50x.html"):
         with open(os.path.join(ROOT, "assets/pages", page), "rb") as src, open(os.path.join(OUT_DIR, page), "wb") as dst:
             dst.write(src.read())

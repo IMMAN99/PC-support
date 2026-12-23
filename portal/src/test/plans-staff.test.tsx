@@ -56,7 +56,7 @@ describe("plans for staff", () => {
     me = ADMIN; perms = { roles: ["finance_manager"], actions: ["payments.view"] };
     routes["/api/admin/payments"] = () => [200, [{ id: "p1", credits: 900, amountToman: 5_670_000, status: "paid", createdAt: "2026-12-18T08:00:00Z", refId: "1", customerName: "سارا", customerPhone: "0912***4567", plan: "office" }]];
     show("/admin/payments");
-    expect(await screen.findByText(/طرح اداری/)).toBeTruthy();
+    expect(await screen.findByText(/طرح دفتر/)).toBeTruthy();
   });
   it("a signed-out visitor sent to sign-in keeps the address to come back to", async () => {
     globalThis.fetch = vi.fn(async (url: string) => new Response(String(url) === "/api/me" ? "null" : "[]", { status: String(url) === "/api/me" ? 401 : 200 })) as unknown as typeof fetch;

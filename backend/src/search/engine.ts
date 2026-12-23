@@ -11,7 +11,8 @@ const TYPO_TOTAL_CAP = 101; // typo total is min(count, 101): the portal shows Â
 
 export type SearchMode = "exact" | "typo" | "all";
 /** One searchable list: `from` (may join), the searchText, createdAt and id expressions, and extra AND conditions. */
-export interface SearchSpec { from: Prisma.Sql; text: Prisma.Sql; createdAt: Prisma.Sql; id: Prisma.Sql; where: Prisma.Sql[] }
+export interface SearchSpec { from: Prisma.Sql; text: Prisma.Sql; createdAt: Prisma.Sql; id: Prisma.Sql; where: Prisma.Sql[];
+  /** No typo mode for words with a run of digits: a nearly right number must not find its owner. */ exactDigits?: boolean }
 type Db = Pick<typeof prisma, "$queryRaw">;
 type Row = { id: string; c: string; s: string | null };
 
@@ -71,7 +72,7 @@ export async function searchPage(spec: SearchSpec, words: string[] | null, curso
   const after = cursor ? decodeCursor(cursor, hash) : null;
   let typo = after?.m === "t" && words !== null;
   let r = typo ? await runTypo(spec, words!, after, limit) : await run(prisma, spec, words, false, after, limit);
-  if (!after && words && !r.rows.length && typoAllowed(words)) {
+  if (!after && words && !r.rows.length && typoAllowed(words) && !(spec.exactDigits && words.some((w) => /[0-9]{4}/.test(w)))) {
     typo = true;
     r = await runTypo(spec, words, null, limit);
   }

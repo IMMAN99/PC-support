@@ -7,8 +7,9 @@ import { Prisma } from "../generated/prisma/client.js";
 import { sendEmail } from "../messaging/messaging.js";
 import { readSettings } from "../policy/load.js";
 import { prisma } from "../prisma.js";
-import { TechWorkGuard } from "../technicians/tech-work.js";
-import { addWalletLine, lockWallet, walletOf } from "./wallet.js";
+import { TechWalletGuard } from "../technicians/tech-work.js";
+import { giftToman } from "./earnings.js";
+import { addWalletLine, lockWallet, owedBehind, walletOf } from "./wallet.js";
 
 const DAY_MS = 86_400_000;
 const OPEN = ["requested", "prepared", "approved"] as const;
@@ -21,6 +22,8 @@ export async function walletView(technicianId: string, now = new Date()) {
   const quoteIds = rows.map((r) => r.quoteId).filter((x): x is string => !!x);
   const quotes = await prisma.quote.findMany({ where: { id: { in: quoteIds } }, select: { id: true, tomanValue: true, request: { select: { code: true } }, dispute: { select: { status: true } } } });
   const q = new Map(quotes.map((x) => [x.id, x]));
+  const gift = await giftToman(prisma, quoteIds, technicianId);
+  const behind = new Set((await owedBehind(prisma, technicianId, now)).map((r) => r.quoteId));
   const reversed = new Set(rows.filter((r) => r.reason === "earning_reversal").map((r) => r.quoteId));
   return {
     available: w.available, waiting: w.waiting, owed: Math.max(0, -w.available),
@@ -28,17 +31,19 @@ export async function walletView(technicianId: string, now = new Date()) {
     disputeHours: s["jobs.dispute_hours"] as number, shebaWaitDays: s["pay.sheba_wait_days"] as number,
     lines: rows.map((r) => {
       const quote = r.quoteId ? q.get(r.quoteId) : undefined;
-      const waiting = r.reason === "job_earning" && !reversed.has(r.quoteId) && (!!r.availableAt && r.availableAt > now || quote?.dispute?.status === "open");
+      const live = r.reason === "job_earning" && !reversed.has(r.quoteId);
+      const timed = live && (!!r.availableAt && r.availableAt > now || quote?.dispute?.status === "open");
+      const owed = live && behind.has(r.quoteId ?? "");
       // the share is floor(value × percent / 100) with a whole percent, so from 100 Toman up exactly one percent fits
-      const value = quote?.tomanValue ?? 0;
+      const value = (quote?.tomanValue ?? 0) + (gift.get(r.quoteId ?? "") ?? 0);
       const percent = r.reason === "job_earning" && value >= 100 ? Math.ceil(r.change * 100 / value) : null;
-      return { id: r.id, at: r.createdAt, change: r.change, reason: r.reason, requestCode: quote?.request.code ?? null, availableAt: r.availableAt, waiting, percent };
+      return { id: r.id, at: r.createdAt, change: r.change, reason: r.reason, requestCode: quote?.request.code ?? null, availableAt: r.availableAt, waiting: timed || owed, ...(owed && !timed ? { waitingFor: "repayment" as const } : {}), percent };
     }),
   };
 }
 
 @Controller("technician/wallet")
-@UseGuards(TechWorkGuard)
+@UseGuards(TechWalletGuard)
 export class TechnicianWalletController {
   @Get()
   async mine(@Session() s: UserSession) {

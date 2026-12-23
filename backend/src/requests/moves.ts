@@ -95,10 +95,11 @@ export async function release(id: string, actor: RequestActor) {
     actor.id, "new", "released to queue", "request.released", { before: (tx) => backToQueue(tx, r, actor.id) });
 }
 
-/** Before a request returns to the queue: an unanswered price is withdrawn; an urgent promise restarts if its technician never started. */
+/** Before a request returns to the queue: an unanswered price is withdrawn; an urgent fee goes back unless work is under way, and the promise restarts if its technician never started. */
 export async function backToQueue(tx: Tx, r: { id: string; status: RequestStatus; assigneeId: string | null }, actorId: string | null) {
   await releaseLiveQuotes(tx, r.id, ["job"]);
-  if (r.status === "assigned" && r.assigneeId) await restartUrgent(tx, r.id, r.assigneeId, actorId);
+  // left unfinished while waiting for the customer: the fee goes back, but nobody is there for a new promise
+  if ((r.status === "assigned" || r.status === "waiting_customer") && r.assigneeId) await restartUrgent(tx, r.id, r.assigneeId, actorId, r.status === "assigned");
 }
 
 /** Who may be given a request: an approved, unbanned technician (on-site work for in-person) or an admin who does technician work; seniors for escalated. */

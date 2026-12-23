@@ -1,8 +1,8 @@
-import { Component, lazy, Suspense, useEffect, useRef, useState, type ComponentType, type ReactNode } from "react";
+import { Component, Fragment, lazy, Suspense, useEffect, useRef, useState, type ComponentType, type ReactNode } from "react";
 import { Link, matchPath, Navigate, NavLink, Route, Routes, useLocation, useNavigate } from "react-router";
 import { homeFor, usePermissions, useSession } from "./session";
 import { landingFor } from "./roleHome";
-import { api, faDigits } from "./api";
+import { api, faDigits, siteUrl } from "./api";
 import { HumanCheckStatus } from "./humanCheck";
 import { ErrorCard, OnlinePill, ThemeToggle } from "./components/ui";
 import { SignIn } from "./pages/SignIn";
@@ -83,6 +83,8 @@ const CUSTOMER_LINKS: [string, string, boolean?][] = [["/customer", "درخوا�
 export const TECH_LINKS_APPROVED: [string, string, boolean?][] = [
   ["/technician", "صف درخواست‌ها", true], ["/technician/wallet", "کیف پول من"], ["/technician/leave", "مرخصی"], ["/technician/account", "اطلاعات من"], ["/apply", "وضعیت همکاری"],
 ];
+/** Work stopped by the office: what was earned can still be taken out. */
+const TECH_LINKS_STOPPED: [string, string, boolean?][] = [["/apply", "وضعیت همکاری", true], ["/technician/wallet", "کیف پول من"], ["/technician/account", "اطلاعات من"]];
 export const TECH_LINKS_PENDING: [string, string, boolean?][] = [["/apply", "درخواست همکاری", true], ["/technician/account", "اطلاعات من"]];
 
 /** PA11Y-02: one Persian title per route (draft wording). */
@@ -141,7 +143,7 @@ export function TopBar() {
   const { can, loading: permsLoading, failed: permsFailed } = usePermissions();
   const adminLinks = ADMIN_LINKS.filter(([to]) => !LINK_ACTION[to] || can(LINK_ACTION[to]));
   const menu = admin ? adminLinks : customer ? CUSTOMER_LINKS
-    : technician ? (me.applicationStatus === "approved" ? TECH_LINKS_APPROVED : TECH_LINKS_PENDING) : null;
+    : technician ? (me.applicationStatus === "approved" ? TECH_LINKS_APPROVED : me.applicationStatus === "suspended" || me.applicationStatus === "revoked" ? TECH_LINKS_STOPPED : TECH_LINKS_PENDING) : null;
   useEffect(() => { setOpen(false); }, [location.pathname]);
   useEffect(() => {
     if (!open) return;
@@ -180,7 +182,7 @@ export function TopBar() {
       <div className="right">
         {me && <OnlinePill />}
         {customer && <Link to="/customer/new" className="btn btn-primary hdr-cta">درخواست جدید</Link>}
-        {admin && <LoadBoundary at={location.pathname} fallback={() => null}><Suspense fallback={null}><Availability compact /></Suspense></LoadBoundary>}
+        {admin && can("requests.work") && (!permsLoading || permsFailed) && <LoadBoundary at={location.pathname} fallback={() => null}><Suspense fallback={null}><Availability compact /></Suspense></LoadBoundary>}
         <ThemeToggle />
         {me && <button type="button" className={`btn-ghost${menu ? " desk" : ""}`} onClick={() => void out()}>خروج</button>}
         {menu && <button type="button" ref={menuBtn} className="menu-btn" aria-label="منو" aria-expanded={open} aria-controls="adminMenu" onClick={() => setOpen((o) => !o)}>
@@ -222,9 +224,13 @@ function AdminStart() {
   return <Navigate to={failed ? "/admin" : landingFor(roles, can)} replace />;
 }
 
+/** The public site's own legal pages (tools/ops/assemble_offline.py). */
+const LEGAL_PAGES = [["privacy.html", "حریم خصوصی"], ["terms.html", "شرایط استفاده"], ["cookies.html", "کوکی‌ها"]] as const;
+
 export function App() {
   const { me } = useSession();
   const { pathname, key } = useLocation();
+  const site = siteUrl();
   const first = useRef<string | null>(key);
   useEffect(() => { document.title = titleFor(pathname); }, [pathname]);
   return (
@@ -289,7 +295,7 @@ export function App() {
       </Suspense>
       </LoadBoundary>
       </div>
-      <footer className="pv-foot">© ۱۴۰۵ پشتیبان پی‌سی</footer>
+      <footer className="pv-foot">© ۱۴۰۵ پشتیبان پی‌سی{site && LEGAL_PAGES.map(([page, name]) => <Fragment key={page}> · <a href={`${site}${page}`}>{name}</a></Fragment>)}</footer>
     </div>
   );
 }

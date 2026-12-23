@@ -53,15 +53,18 @@ export async function refundUrgent(tx: Tx, requestId: string, actorId: string | 
   await tx.auditLog.create({ data: { action: "request.urgent_refunded", actorId, target: requestId, details: { quoteId: q.id, credits: q.credits } } });
 }
 
-/** The technician who answered in time gives the request back before starting, or passes it on to a senior: refund, then the promise starts again. Anyone later: the promise was kept, no change. */
-export async function restartUrgent(tx: Tx, requestId: string, leavingId: string, actorId: string | null): Promise<void> {
+/** The technician who answered in time gives the request back before starting, or passes it on to a senior: refund, then the promise starts again. Anyone later: the promise was kept, no change.
+ *  `again` false: only the refund, no new promise. */
+export async function restartUrgent(tx: Tx, requestId: string, leavingId: string, actorId: string | null, again = true): Promise<void> {
   await tx.$queryRaw`SELECT id FROM service_request WHERE id = ${requestId} FOR UPDATE`;
   const r = await tx.serviceRequest.findUniqueOrThrow({ where: { id: requestId }, include: { quotes: { where: { kind: "urgent_fee" } } } });
   if (!r.urgent || !r.customerId) return;
   const free = r.quotes.length === 0; // a subscriber's
+  if (free && !again) return;
   if (!free && !r.quotes.some((q) => q.status === "charged" && !q.refundedAt && q.technicianId === leavingId)) return;
   await lockUser(tx, r.customerId); // before the wallet lock in the refund; the new hold needs it after
   await refundUrgent(tx, requestId, actorId);
+  if (!again) return;
   try { await startUrgent(tx, requestId, r.customerId, free); }
   catch (e) {
     if (!(e instanceof ConflictException)) throw e;

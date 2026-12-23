@@ -3,7 +3,7 @@ import { Link, useNavigate, useParams } from "react-router";
 import { useSession } from "../session";
 import { api, exampleDate, faDate, faDigits, jalaliDateTimeToIso } from "../api";
 import { APPOINTMENT, CONTACT, EVENT_NOTES, REQUEST_STATUS, REQUEST_TOOL, REQUEST_TYPE, SAMPLE_LABEL } from "../fa";
-import { Card, ErrorNote, Icon, JalaliDateTime, StatusBadge, useAction } from "./ui";
+import { Card, ErrorNote, Icon, JalaliDateTime, StatusBadge, useAction, useConfirm } from "./ui";
 import { StaffMoney, type StaffMoneyView } from "./StaffMoney";
 
 interface Detail {
@@ -38,6 +38,7 @@ export function RequestDetail({ role }: { role: "technician" | "admin" }) {
   const [d, setD] = useState<Detail | null>(null);
   const [loadError, setLoadError] = useState<unknown>(null);
   const act = useAction();
+  const { confirm, dialog } = useConfirm();
   const [panel, setPanel] = useState<Panel | null>(null);
   const [more, setMore] = useState(false);
   const [note, setNote] = useState("");
@@ -73,6 +74,11 @@ export function RequestDetail({ role }: { role: "technician" | "admin" }) {
     const r = await api<{ customerPhone: string }>(`/api/requests/${d.id}/phone`, { method: "POST", json: {} });
     setPhone({ id: d.id, number: r.customerPhone });
   });
+  const release = async () => {
+    // the urgent share goes with the unfinished job, so the technician hears it before, not from the wallet
+    if (paidUrgent && !await confirm({ title: "درخواست به صف برگردد؟", message: "کار تمام نشده، پس سهم تو از هزینهٔ فوری پس گرفته می‌شود.", confirmLabel: "برگشت به صف" })) return;
+    await post(`/api/requests/${d.id}/release`, {}, () => navigate(back));
+  };
   const openPanel = (p: Panel) => { setPanel(p); setNote(""); setByCustomer(false); setMore(false); act.setError(null); };
   const sendPanel = () => {
     if (panel === "cancelled" && !isTech) return post(`/api/admin/requests/${d.id}/cancel`, { note: note.trim(), ...(byCustomer ? { byCustomer } : {}) });
@@ -170,7 +176,7 @@ export function RequestDetail({ role }: { role: "technician" | "admin" }) {
               {isTech && ["in_progress", "waiting_customer"].includes(s) &&
                 <button type="button" className="btn-ghost" disabled={act.busy} onClick={() => openPanel("appointment_scheduled")}>نوبت حضوری</button>}
               {isTech && (s === "assigned" || s === "waiting_customer") &&
-                <button type="button" className="btn-ghost" disabled={act.busy} onClick={() => void post(`/api/requests/${d.id}/release`, {}, () => navigate(back))}>آزاد کردن (برگشت به صف)</button>}
+                <button type="button" className="btn-ghost" disabled={act.busy} onClick={() => void release()}>آزاد کردن (برگشت به صف)</button>}
               {(isTech ? ["assigned", "in_progress", "waiting_customer", "appointment_scheduled"] : ["new", "escalated", "assigned", "in_progress", "waiting_customer", "appointment_scheduled"]).includes(s) &&
                 <button type="button" className="btn-danger-link" disabled={act.busy} onClick={() => openPanel("cancelled")}>لغو</button>}
             </div>
@@ -198,6 +204,7 @@ export function RequestDetail({ role }: { role: "technician" | "admin" }) {
           ? `مشتری: ${e.note ?? REQUEST_STATUS[e.toStatus]}`
           : <>{e.fromStatus ? `${REQUEST_STATUS[e.fromStatus]} ← ` : ""}{REQUEST_STATUS[e.toStatus]}{e.note && ` · ${EVENT_NOTES[e.note] ?? e.note}`}</>}</li>)}</ol>
       </Card>
+      {dialog}
     </main>
   );
 }

@@ -33,6 +33,20 @@ export class TechWorkGuard implements CanActivate {
   }
 }
 
+/** The wallet stays open to a technician whose work was stopped, so they can take out what they earned; nothing else does. */
+@Injectable()
+export class TechWalletGuard implements CanActivate {
+  async canActivate(context: ExecutionContext): Promise<boolean> {
+    const user = context.switchToHttp().getRequest().session?.user ?? {};
+    if (user.role === "technician") {
+      const app = await prisma.technicianApplication.findUnique({ where: { userId: user.id }, select: { status: true } });
+      if (app?.status === "suspended" || app?.status === "revoked") return true;
+    }
+    await canDoTechWork(user);
+    return true;
+  }
+}
+
 /** Unbanned admins with two-step who also hold requests.work: the only staff who may be given a request. */
 export async function workingAdmins(): Promise<string[]> {
   const admins = await prisma.user.findMany({ where: { role: "admin", twoFactorEnabled: true, OR: [{ banned: false }, { banned: null }] }, select: { id: true } });

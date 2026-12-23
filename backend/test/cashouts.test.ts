@@ -71,6 +71,14 @@ describe("cash-outs", () => {
     assert.equal((await balanceOf(c.userId)).available, 20);
   });
 
+  it("credit that ran out during a rejected cash-out can be asked for again for 30 days", async () => {
+    const c = await newCustomer(20);
+    const r = await request(c, { credits: 20 });
+    await prisma.creditLot.updateMany({ where: { userId: c.userId }, data: { expiresAt: new Date(Date.now() - 1000) } });
+    assert.equal((await act(billing, r.body.id, "reject", { reason: "نام صاحب حساب فرق دارد" })).status, 200);
+    assert.equal((await balanceOf(c.userId)).cashable, 20);
+    assert.equal((await request(c, { credits: 20 })).status, 201);
+  });
   it("customer cancels only while requested", async () => {
     const c = await newCustomer(20);
     const r = await request(c, { credits: 10 });

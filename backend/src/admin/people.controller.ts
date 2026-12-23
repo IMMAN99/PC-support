@@ -43,8 +43,10 @@ export class AdminPeopleController {
   search(@Body() body: unknown) {
     // Only q is read: the picker has no cursor, so a stray one in the body is ignored, not validated.
     return runSearch("people", { q: (body as { q?: unknown } | null)?.q }, async ({ words }) => {
+      // The picker never shows a number, so it must not confirm one bit by bit either: digits count only as a whole mobile number.
+      if (words?.some((w) => /^[0-9]+$/.test(w) && !/^0?9[0-9]{9}$/.test(w))) return { mode: "exact", results: 0, response: [] };
       const page = await searchPage(
-        { from: Prisma.sql`"user" u`, text: Prisma.sql`u."searchText"`, createdAt: Prisma.sql`u."createdAt"`, id: Prisma.sql`u.id`, where: [] },
+        { from: Prisma.sql`"user" u`, text: Prisma.sql`u."searchText"`, createdAt: Prisma.sql`u."createdAt"`, id: Prisma.sql`u.id`, where: [], exactDigits: true },
         words, null, 20, {});
       const rows = await prisma.user.findMany({ where: { id: { in: page.ids } }, select: { id: true, name: true, role: true, username: true, phoneNumber: true } });
       const items = orderedByIds(page.ids, rows).map(({ phoneNumber, ...u }) => ({ ...u, name: shownName({ name: u.name, phoneNumber }) }));

@@ -1,5 +1,7 @@
+import { CREDIT_TOMAN } from "../credits/pricing.js";
 import type { Tx } from "../jobs/jobs.js";
 import { readSettings } from "../policy/load.js";
+import { prisma } from "../prisma.js";
 import { addWalletLine, lockWallet } from "./wallet.js";
 
 /** Technician earnings (claude/Poshtiban_PC_Technician_Pay_Design.md §9 rules 1–3, 5). */
@@ -12,12 +14,40 @@ export function isNight(at: Date, fromHour: number, toHour: number): boolean {
   return fromHour > toHour ? h >= fromHour || h < toHour : h >= fromHour && h < toHour;
 }
 
+type GiftLot = { id: string; adjustmentId: string | null };
+/** Which of these gift lots `earner` prepared or approved. A gift that came back with a refund is a new lot: it is followed to the job it came from, and so on. */
+async function ownGifts(db: Tx | typeof prisma, lots: GiftLot[], earner: string): Promise<Set<string>> {
+  const own = new Set<string>();
+  let trail = lots.map((lot) => ({ first: lot.id, lot }));
+  while (trail.length) {
+    const ids = trail.map((t) => t.lot.adjustmentId).filter((x): x is string => !!x);
+    const given = new Set((await db.creditAdjustment.findMany({ where: { id: { in: ids }, OR: [{ preparedBy: earner }, { approvedBy: earner }] }, select: { id: true } })).map((a) => a.id));
+    for (const t of trail) if (t.lot.adjustmentId && given.has(t.lot.adjustmentId)) own.add(t.first);
+    const back = trail.filter((t) => !t.lot.adjustmentId && !own.has(t.first));
+    const from = await db.ledgerEntry.findMany({ where: { lotId: { in: back.map((t) => t.lot.id) }, reason: "adjustment", change: { gt: 0 }, quoteId: { not: null } }, select: { lotId: true, quoteId: true } });
+    const holds = await db.ledgerEntry.findMany({ where: { quoteId: { in: from.map((f) => f.quoteId as string) }, reason: "job_hold", lot: { source: "goodwill" } }, select: { quoteId: true, lot: { select: { id: true, adjustmentId: true } } } });
+    trail = back.flatMap((t) => from.filter((f) => f.lotId === t.lot.id).flatMap((f) => holds.filter((h) => h.quoteId === f.quoteId).map((h) => ({ first: t.first, lot: h.lot }))));
+  }
+  return own;
+}
+
+/** What the gift credit in each quote counts for `earner`: its full price, paid by the company; nothing for gifts they prepared or approved themselves. */
+export async function giftToman(db: Tx | typeof prisma, quoteIds: string[], earner: string): Promise<Map<string, number>> {
+  const holds = await db.ledgerEntry.findMany({ where: { quoteId: { in: quoteIds }, reason: "job_hold", lot: { source: "goodwill" } }, select: { quoteId: true, change: true, lot: { select: { id: true, adjustmentId: true } } } });
+  const own = await ownGifts(db, holds.map((h) => h.lot), earner);
+  const out = new Map<string, number>();
+  for (const h of holds) if (h.quoteId && !own.has(h.lot.id)) out.set(h.quoteId, (out.get(h.quoteId) ?? 0) - h.change * CREDIT_TOMAN);
+  return out;
+}
+
 /** Writes the one earning line of a just-charged credit quote (job: its technician; visit fee: the request's assignee). */
 export async function earnFor(tx: Tx, quoteId: string): Promise<void> {
   const q = await tx.quote.findUniqueOrThrow({ where: { id: quoteId }, include: { request: { select: { assigneeId: true } } } });
-  if (q.payMethod === "direct" || !q.tomanValue || !q.chargedAt) return;
+  if (q.payMethod === "direct" || !q.chargedAt) return;
   const earner = q.kind === "visit_fee" ? q.request.assigneeId : q.technicianId;
   if (!earner) return;
+  const value = (q.tomanValue ?? 0) + ((await giftToman(tx, [quoteId], earner)).get(quoteId) ?? 0);
+  if (!value) return;
   if (q.kind === "visit_fee" && q.technicianId !== earner) await tx.quote.update({ where: { id: q.id }, data: { technicianId: earner } });
   await lockWallet(tx, earner);
   if (await tx.techWalletEntry.count({ where: { quoteId, reason: "job_earning" } })) return;
@@ -27,7 +57,7 @@ export async function earnFor(tx: Tx, quoteId: string): Promise<void> {
   const percent = (s["pay.share_percent"] as number)
     + (senior ? s["pay.senior_bonus_percent"] as number : 0)
     + (isNight(at, s["pay.night_from_hour"] as number, s["pay.night_to_hour"] as number) ? s["pay.night_bonus_percent"] as number : 0);
-  const change = Math.floor(q.tomanValue * percent / 100);
+  const change = Math.floor(value * percent / 100);
   if (change <= 0) return;
   const availableAt = new Date(at.getTime() + (s["jobs.dispute_hours"] as number) * 3_600_000);
   await addWalletLine(tx, { technicianId: earner, change, reason: "job_earning", quoteId, availableAt });

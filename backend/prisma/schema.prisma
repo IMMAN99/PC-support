@@ -546,6 +546,7 @@ model CreditLot {
   entries        LedgerEntry[]
 
   @@index([userId, expiresAt])
+  @@index([expiresAt])
   @@map("credit_lot")
 }
 
@@ -802,6 +803,7 @@ model TechWalletEntry {
   createdAt    DateTime     @default(now())
 
   @@index([technicianId])
+  @@index([technicianId, createdAt])
   @@index([quoteId])
   @@index([payoutId])
   @@map("tech_wallet_entry")

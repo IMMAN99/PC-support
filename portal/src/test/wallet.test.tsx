@@ -131,4 +131,19 @@ describe("technician wallet", () => {
     expect(await screen.findByRole("heading", { name: "کیف پول من" })).toBeTruthy();
     expect(await screen.findByText("۷۰۵٬۰۰۰")).toBeTruthy();
   });
+  it("an earning that waits for the first technician's debt says so", async () => {
+    routes["GET /api/technician/wallet"] = () => [200, { ...WALLET, lines: [{ ...LINES[0], waitingFor: "repayment" }] }];
+    show("/technician/wallet");
+    expect(await screen.findByText(/در انتظار تسویهٔ یک بدهی دیگر با شرکت/)).toBeTruthy();
+    expect(screen.queryByText(/در انتظار تا/)).toBeNull();
+  });
+  it("a technician whose work was stopped still reaches the wallet from the menu and the status page, and nothing else", async () => {
+    me = { ...TECH, applicationStatus: "revoked" };
+    routes["GET /api/applications/me"] = () => [200, { status: "revoked", decisionReason: "دلیل", requestedItems: [], profile: null, documents: [], declarations: [], missing: [], contact: {} }];
+    show("/apply");
+    const links = await screen.findAllByRole("link", { name: "کیف پول من" });
+    expect(links.every((l) => l.getAttribute("href") === "/technician/wallet")).toBe(true);
+    expect(await screen.findByText(/پولی که تا حالا درآورده‌ای/)).toBeTruthy();
+    expect(screen.queryByRole("link", { name: "صف درخواست‌ها" })).toBeNull();
+  });
 });

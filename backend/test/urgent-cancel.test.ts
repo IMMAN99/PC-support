@@ -118,11 +118,20 @@ describe("urgent: cancel, release, dispute", () => {
     const [q, ...rest] = await fees(r.id);
     assert.deepEqual([rest.length, await wallet(q.id), await credit(c.userId), (await row(r.id)).urgentUntil], [0, KEPT, 70, null]);
   });
-  it("released after the customer went silent: fee kept", async () => {
-    const { c, r } = await taken();
-    await prisma.serviceRequest.update({ where: { id: r.id }, data: { status: "waiting_customer", waitingSince: new Date(Date.now() - 16 * 60_000) } });
-    assert.equal((await post(cast.t1.agent, `/api/requests/${r.id}/release`)).status, 200);
-    assert.deepEqual([(await fees(r.id)).length, await credit(c.userId), (await row(r.id)).urgentUntil], [1, 70, null]);
+  it("given back unfinished after the customer went silent: fee back once, share taken back, no new promise", async () => {
+    for (const by of ["release", "unassign"] as const) {
+      const { c, r } = await taken();
+      await prisma.serviceRequest.update({ where: { id: r.id }, data: { status: "waiting_customer", waitingSince: new Date(Date.now() - 16 * 60_000) } });
+      const back = await (by === "release" ? post(cast.t1.agent, `/api/requests/${r.id}/release`) : post(cast.md.agent, `/api/admin/requests/${r.id}/unassign`));
+      assert.equal(back.status, 200, by);
+      const [q, ...rest] = await fees(r.id);
+      assert.deepEqual([rest.length, !!q.refundedAt, await wallet(q.id), await credit(c.userId), (await row(r.id)).urgentUntil], [0, true, BACK, 100, null], by);
+      // the next technician takes it without a fee, and giving it back again returns nothing twice
+      await claim(cast.t2, r.id);
+      await prisma.serviceRequest.update({ where: { id: r.id }, data: { status: "waiting_customer", waitingSince: new Date(Date.now() - 16 * 60_000) } });
+      assert.equal((await post(cast.t2.agent, `/api/requests/${r.id}/release`)).status, 200);
+      assert.deepEqual([(await fees(r.id)).length, await credit(c.userId)], [1, 100]);
+    }
   });
   it("passed on to a senior, before or after starting: refund, share back, new promise; the senior who answers earns", async () => {
     await prisma.user.update({ where: { id: cast.t2.userId }, data: { isSenior: true } });

@@ -50,7 +50,7 @@ export const RULES: readonly Rule[] = [
   // Temporary: md keeps every admin power it had before roles existed. Removed once the role matrix is proven.
   allow("legacy-admin-md", "md", "*", "md keeps today's admin powers"),
   allow("md-staff-admin", "md", ["staff.grant_role", "settings.edit", "staff.manage_admins"], "only the MD changes roles and settings"),
-  allow("head-of-ops", "head_of_ops", ["requests.view_all", "requests.assign", "requests.cancel", "leave.view", "leave.decide", "technicians.senior_set"], "runs daily operations"),
+  allow("head-of-ops", "head_of_ops", ["requests.view_all", "requests.assign", "requests.cancel", "leave.view", "leave.decide", "technicians.senior_set", "applications.view"], "runs daily operations"),
   allow("dispatcher", "dispatcher", ["requests.view_all", "requests.assign"], "assigns requests"),
   allow("support", "support", ["requests.view_all"], "answers customers about their requests"),
   allow("quality-trust", "quality_trust", ["applications.view", "applications.decide", "documents.view", "audit.read", "people.search"], "vets technicians"),

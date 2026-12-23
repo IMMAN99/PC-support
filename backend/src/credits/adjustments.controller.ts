@@ -4,10 +4,11 @@ import { AdminOnly } from "../auth/admin-only.decorator.js";
 import { writeAudit } from "../audit/audit.js";
 import { Can } from "../policy/can.decorator.js";
 import { decide } from "../policy/engine.js";
-import { loadEnv, loadPerson } from "../policy/load.js";
+import { loadEnv, loadPerson, readSettings } from "../policy/load.js";
 import { RULES } from "../policy/rules.js";
 import { prisma } from "../prisma.js";
 import { addLot, lockUser, takeBack } from "./ledger.js";
+import { CREDIT_TOMAN } from "./pricing.js";
 
 type AdminReq = Request & { session: { user: { id: string } } };
 const MONTH_MS = 30 * 86_400_000;
@@ -19,9 +20,12 @@ const reasonOf = (v: unknown) => { if (typeof v !== "string" || v.trim().length 
 export class AdjustmentsController {
   @Get()
   @Can("balances.view")
-  list(@Query("status") status?: string) {
+  async list(@Query("status") status?: string) {
     const where = status === "prepared" || status === "approved" || status === "rejected" ? { status: status as "prepared" | "approved" | "rejected" } : {};
-    return prisma.creditAdjustment.findMany({ where, orderBy: { createdAt: "desc" }, take: 200 });
+    const [rows, s] = await Promise.all([prisma.creditAdjustment.findMany({ where, orderBy: { createdAt: "desc" }, take: 200 }), readSettings()]);
+    // the company pays the technician's share on gift credit (wallet/earnings.ts), at most with both bonuses
+    const percent = (s["pay.share_percent"] as number) + (s["pay.senior_bonus_percent"] as number) + (s["pay.night_bonus_percent"] as number);
+    return rows.map((a) => ({ ...a, maxCostToman: a.kind === "goodwill" ? Math.floor(a.credits * CREDIT_TOMAN * percent / 100) : null }));
   }
 
   @Post()

@@ -24,11 +24,11 @@ export function normDevice(v: unknown): string | null {
 /** Keyed hash of a mobile number or device ID: enough to give the free check and the welcome discount once, and no personal data after the account is gone. */
 export const onceKey = (v: string) => createHmac("sha256", config.authSecret).update(`once:${v}`).digest("hex");
 
-/** The welcome discount, unless this phone or device already used it on a live or charged quote (design §6.5). Both are onceKey hashes. */
+/** The welcome discount, unless this phone or device already used it on a live or charged quote that was not refunded (design §6.5). Both are onceKey hashes. */
 export async function welcomeOff(db: Tx | typeof prisma, phone: string | null, deviceId: string | null, customerId: string | null): Promise<number> {
   if (!phone) return 0;
   if (customerId && await activeMonth(db, customerId)) return 0; // subscribers get the plan instead (plans design §2.7)
-  const used = await db.quote.count({ where: { offPercent: { gt: 0 }, status: { in: ["accepted", "done", "charged"] },
+  const used = await db.quote.count({ where: { offPercent: { gt: 0 }, status: { in: ["accepted", "done", "charged"] }, refundedAt: null,
     OR: [{ phone }, ...(deviceId ? [{ deviceId }] : [])] } });
   return used ? 0 : (await readSettings(db))["jobs.welcome_off_percent"] as number;
 }

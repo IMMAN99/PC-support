@@ -53,7 +53,7 @@ export function CustomerCredits() {
       <h1>اعتبار من</h1>
       <ErrorNote error={error} />
       {back && <p className={`note ${back.status === "paid" ? "ok" : back.status === "pending" ? "" : "bad"}`} role="status">
-        {back.status === "paid" ? (back.plan ? `پرداخت انجام شد و طرح ${back.plan === "home" ? "خانگی" : "اداری"} فعال شد؛ ${n(back.credits)} اعتبار طرح به حسابت اضافه شد.` : `پرداخت انجام شد و ${n(back.credits)} اعتبار به حسابت اضافه شد.`)
+        {back.status === "paid" ? (back.plan ? `پرداخت انجام شد و طرح ${back.plan === "home" ? "خانگی" : "دفتر"} فعال شد؛ ${n(back.credits)} اعتبار طرح به حسابت اضافه شد.` : `پرداخت انجام شد و ${n(back.credits)} اعتبار به حسابت اضافه شد.`)
           : back.status === "pending" ? "در حال بررسی پرداخت… چند دقیقهٔ دیگر دوباره سر بزن." : "پرداخت تأیید نشد. اگر پولی از حسابت کم شده، دوباره بررسی می‌شود و اعتبارش اضافه می‌شود؛ اگر تا فردا اضافه نشد، با پشتیبانی تماس بگیر."}
       </p>}
       {c && <>
@@ -79,7 +79,7 @@ export function CustomerCredits() {
           <button type="button" className="btn btn-primary" disabled={buy.busy || !customOk} onClick={() => pay(customN)}>پرداخت با زرین‌پال</button>
           <ErrorNote error={buy.error} />
           <p className="muted small">برای کار از راه دور هیچ‌وقت مستقیم به کارشناس پول نده؛ همهٔ پرداخت‌ها از طریق سایت است.</p>
-          <p className="muted small">اگر کاری انجام نشود یا اعتراضت پذیرفته شود، اعتبارش برمی‌گردد. اعتبار خریداری‌شده و اعتبار طرح را نمی‌توانی از پنل برداشت کنی؛ فقط اعتبار پولی‌ای که بعد از پذیرش اعتراض یا با تصمیم پشتیبانی برگشته قابل برداشت است. برای انصراف از خرید با <a href="tel:+982188972211" dir="ltr" className="nw">۰۲۱-۸۸۹۷۲۲۱۱</a> تماس بگیر. {site ? <a href={`${site}#terms`} target="_blank" rel="noreferrer">شرایط استفاده</a> : "شرایط استفاده"}</p>
+          <p className="muted small">اگر کاری انجام نشود یا اعتراضت پذیرفته شود، اعتبارش برمی‌گردد. اعتبار خریداری‌شده و اعتبار طرح را نمی‌توانی از پنل برداشت کنی؛ فقط اعتبار پولی‌ای که بعد از پذیرش اعتراض یا با تصمیم پشتیبانی برگشته قابل برداشت است. برای انصراف از خرید با <a href="tel:+982188972211" dir="ltr" className="nw">۰۲۱-۸۸۹۷۲۲۱۱</a> تماس بگیر. {site ? <a href={`${site}terms.html`} target="_blank" rel="noreferrer">شرایط استفاده</a> : "شرایط استفاده"}</p>
         </section>
 
         {(c.cashable > 0 || open) && <section className="card">

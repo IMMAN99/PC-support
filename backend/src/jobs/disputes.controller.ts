@@ -57,10 +57,12 @@ export class AdminJobsController {
   private async decide(id: string, to: "approved" | "rejected", text: string, me: string) {
     const d = await prisma.dispute.findUnique({ where: { id }, include: { quote: true } });
     if (!d) throw new NotFoundException("DISPUTE_NOT_FOUND");
-    const q = d.quote;
+    const quoteId = d.quoteId;
     const [person, env] = await Promise.all([loadPerson(me), loadEnv()]);
     await prisma.$transaction(async (tx) => {
-      if (q.customerId) await lockUser(tx, q.customerId); // one decision per customer at a time, so the 30-day sum is always current
+      if (d.quote.customerId) await lockUser(tx, d.quote.customerId); // one decision per customer at a time, so the 30-day sum is always current
+      await tx.$queryRaw`SELECT id FROM quote WHERE id = ${quoteId} FOR UPDATE`;
+      const q = await tx.quote.findUniqueOrThrow({ where: { id: quoteId } }); // read again under the lock: it may have changed since
       const recent = await tx.quote.aggregate({ where: { customerId: q.customerId, payMethod: "direct", refundedAt: { gte: new Date(Date.now() - MONTH_MS) } }, _sum: { credits: true } });
       const can = decide(RULES, { person, env, action: "disputes.decide", record: { technicianId: q.technicianId, approve: to === "approved", payMethod: q.payMethod,
         credits: q.credits, recentCredits: recent._sum.credits ?? 0 } });
@@ -86,7 +88,7 @@ export class AdminJobsController {
         await tx.quote.update({ where: { id: q.id }, data: { refundedAt: new Date() } });
       }
     });
-    await writeAudit({ action: `dispute.${to}`, actorId: me, target: id, details: { quoteId: q.id, note: text } });
+    await writeAudit({ action: `dispute.${to}`, actorId: me, target: id, details: { quoteId, note: text } });
     return { id, status: to };
   }
 

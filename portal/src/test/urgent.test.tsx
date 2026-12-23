@@ -177,6 +177,18 @@ describe("urgent requests: staff", () => {
     expect(await screen.findByText("فوری · ۱۰ دقیقه مانده")).toBeTruthy();
     expect([screen.getAllByText("فوری").length, screen.getAllByText("اولویت").length]).toEqual([1, 1]);
   });
+  it("giving back a request with a paid urgent fee says the share goes too, and waits for a yes", async () => {
+    me = TECH;
+    routes["GET /api/requests/r1"] = () => [200, STAFF({ status: "waiting_customer" }, [fee({ status: "charged" })])];
+    routes["POST /api/requests/r1/release"] = () => [200, {}];
+    routes["GET /api/queue"] = () => [200, { isSenior: false, waiting: [], escalated: [], mine: null, appointments: [] }];
+    show("/technician/requests/r1");
+    fireEvent.click(await screen.findByRole("button", { name: /آزاد کردن/ }));
+    expect(await screen.findByText(/سهم تو از هزینهٔ فوری پس گرفته می‌شود/)).toBeTruthy();
+    expect(sent("POST", "/api/requests/r1/release").length).toBe(0);
+    fireEvent.click(screen.getByRole("button", { name: "برگشت به صف" }));
+    await waitFor(() => expect(sent("POST", "/api/requests/r1/release").length).toBe(1));
+  });
   it("admin cancel: ticking «به درخواست مشتری» sends byCustomer; unticked sends nothing", async () => {
     me = ADMIN;
     routes["GET /api/requests/r1"] = () => [200, STAFF({}, [fee({ status: "charged" })])];

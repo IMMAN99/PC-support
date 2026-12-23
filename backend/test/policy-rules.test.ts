@@ -33,6 +33,9 @@ describe("policy rules", () => {
       assert.equal(decide(RULES, ctx(["head_of_ops"], a)).allowed, true, a);
     assert.equal(decide(RULES, ctx(["head_of_ops"], "audit.read")).allowed, false);
   });
+  it("head_of_ops may look at an application, but not at its documents, and decides nothing", () => {
+    assert.deepEqual((["applications.view", "applications.decide", "documents.view", "people.search"] as Action[]).map((a) => decide(RULES, ctx(["head_of_ops"], a)).allowed), [true, false, false, false]);
+  });
 
   it("growth may view statistics and nothing else", () => {
     assert.ok((ACTIONS as readonly string[]).includes("stats.view"));

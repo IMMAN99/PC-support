@@ -22,6 +22,9 @@ export class CanGuard implements CanActivate {
   }
 }
 
+/** The same question as a yes or no, for a route that shows less instead of refusing. */
+export const may = async (userId: string, action: Action): Promise<boolean> => decide(RULES, { person: await loadPerson(userId), action, env: await loadEnv() }).allowed;
+
 /** Throws 403 POLICY_DENIED:<rule> unless the policy engine allows this person the action. For staff paths outside @Can routes. */
 export async function assertCan(userId: string, action: Action, record?: Record<string, unknown>): Promise<void> {
   const d = decide(RULES, { person: await loadPerson(userId), action, env: await loadEnv(), record });

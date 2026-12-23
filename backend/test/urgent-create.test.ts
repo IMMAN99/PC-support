@@ -101,7 +101,7 @@ describe("asking for an urgent request", () => {
     await prisma.serviceRequest.update({ where: { id: r.id }, data: { status: "assigned", assigneeId: cast.t1.userId } });
     assert.deepEqual([await onlineCount(), await freeNowCount()], [1, 0]);
     const p = (await request(app.getHttpServer()).get("/api/presence")).body;
-    assert.deepEqual(Object.keys(p).sort(), ["freeNow", "online", "urgentFeeCredits", "urgentMinutes", "visitFeeCredits"]);
+    assert.deepEqual(Object.keys(p).sort(), ["freeNow", "officeClosedDays", "online", "urgentFeeCredits", "urgentMinutes", "visitFeeCredits"]);
     assert.deepEqual([p.urgentFeeCredits, p.urgentMinutes, p.visitFeeCredits], [30, 15, 50]);
     await prisma.technicianPresence.updateMany({ data: { available: false } });
   });

@@ -139,6 +139,16 @@ describe("job money flow", () => {
     const debt = await prisma.techWalletEntry.findFirstOrThrow({ where: { quoteId } });
     assert.deepEqual([debt.technicianId, debt.reason, debt.change], [t1.userId, "direct_job_share", -95000]);   // 15% of 630,000, rounded to 1,000
   });
+  it("direct pay with a company share of 0%: done works and nothing is owed", async () => {
+    await prisma.setting.create({ data: { key: "jobs.company_share_percent", value: 0, updatedBy: "test" } });
+    try {
+      const { request, customer } = await claimedRequest(app, t1, { type: "onsite" });
+      const q = await post(t1.agent, `/api/requests/${request.id}/quote`, { credits: 40, reason: "کار حضوری" });
+      await post(customer.agent, `/api/customer/requests/${request.code}/quotes/${q.body.id}/accept`, { pay: "direct" });
+      assert.equal((await post(t1.agent, `/api/requests/${request.id}/quote/done`, { note: "انجام شد" })).status, 200);
+      assert.equal(await prisma.techWalletEntry.count({ where: { quoteId: q.body.id } }), 0);
+    } finally { await prisma.setting.deleteMany({ where: { key: "jobs.company_share_percent" } }); }
+  });
   it("direct pay on a remote quote is refused", async () => {
     const { request, customer, quoteId } = await quoted();
     const r = await cust(customer, request.code, quoteId, "accept", { pay: "direct" });
