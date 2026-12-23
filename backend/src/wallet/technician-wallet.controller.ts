@@ -8,6 +8,7 @@ import { sendEmail } from "../messaging/messaging.js";
 import { readSettings } from "../policy/load.js";
 import { prisma } from "../prisma.js";
 import { TechWorkGuard } from "../technicians/tech-work.js";
+import { giftToman } from "./earnings.js";
 import { addWalletLine, lockWallet, walletOf } from "./wallet.js";
 
 const DAY_MS = 86_400_000;
@@ -21,6 +22,7 @@ export async function walletView(technicianId: string, now = new Date()) {
   const quoteIds = rows.map((r) => r.quoteId).filter((x): x is string => !!x);
   const quotes = await prisma.quote.findMany({ where: { id: { in: quoteIds } }, select: { id: true, tomanValue: true, request: { select: { code: true } }, dispute: { select: { status: true } } } });
   const q = new Map(quotes.map((x) => [x.id, x]));
+  const gift = await giftToman(prisma, quoteIds, technicianId);
   const reversed = new Set(rows.filter((r) => r.reason === "earning_reversal").map((r) => r.quoteId));
   return {
     available: w.available, waiting: w.waiting, owed: Math.max(0, -w.available),
@@ -30,7 +32,7 @@ export async function walletView(technicianId: string, now = new Date()) {
       const quote = r.quoteId ? q.get(r.quoteId) : undefined;
       const waiting = r.reason === "job_earning" && !reversed.has(r.quoteId) && (!!r.availableAt && r.availableAt > now || quote?.dispute?.status === "open");
       // the share is floor(value × percent / 100) with a whole percent, so from 100 Toman up exactly one percent fits
-      const value = quote?.tomanValue ?? 0;
+      const value = (quote?.tomanValue ?? 0) + (gift.get(r.quoteId ?? "") ?? 0);
       const percent = r.reason === "job_earning" && value >= 100 ? Math.ceil(r.change * 100 / value) : null;
       return { id: r.id, at: r.createdAt, change: r.change, reason: r.reason, requestCode: quote?.request.code ?? null, availableAt: r.availableAt, waiting, percent };
     }),
