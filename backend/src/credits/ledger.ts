@@ -108,9 +108,11 @@ export const releaseHold = (tx: Tx, cashoutId: string) => giveBack(tx, { cashout
 
 /** Daily: writes off what is left of every expired lot. Credits held by an open cash-out are not in the remainder, so they wait. */
 export async function expireDue(now: Date): Promise<number> {
-  const due = await remaining(prisma, { expiresAt: { lte: now } });
+  const due = await prisma.$queryRaw<{ id: string; userId: string | null }[]>`
+    SELECT l.id, l."userId" FROM credit_lot l JOIN ledger_entry e ON e."lotId" = l.id
+    WHERE l."expiresAt" <= ${now} GROUP BY l.id HAVING SUM(e.change) > 0`; // lots already used up are never read again
   let n = 0;
-  for (const { lot } of due) {
+  for (const lot of due) {
     await prisma.$transaction(async (tx) => {
       if (lot.userId) await lockUser(tx, lot.userId);
       const [again] = await remaining(tx, { id: lot.id, expiresAt: { lte: now } }); // a release may have extended it meanwhile
