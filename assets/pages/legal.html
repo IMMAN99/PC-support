@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{TITLE}} | پشتیبان پی‌سی</title>
+  <link rel="canonical" href="{{URL}}">
+  <!-- Built by tools/ops/assemble_offline.py from policies/*.fa.md, the same text as the window on the home page. No script. -->
+  <style>
+{{FONTS}}
+    :root { color-scheme: light dark; --bg: #F5F8FC; --card: #FFFFFF; --ink: #13213C; --muted: #3A4A66; --line: #DCE4EF; --orange: #FF6B2C; --glow-a: rgba(255,107,44,.12); --glow-b: rgba(37,99,235,.16); --hero-top: #FFFFFF; --hero-bot: #F5F8FC; --card-shadow: 0 10px 30px -22px rgba(19,33,60,.4); }
+    @media (prefers-color-scheme: dark) { :root { --bg: #0B1424; --card: #13213C; --ink: #E8EEF8; --muted: #C2CDDF; --line: #24365D; --glow-a: rgba(255,107,44,.26); --glow-b: rgba(59,130,246,.34); --hero-top: #15284D; --hero-bot: #0F1B31; --card-shadow: 0 10px 30px -22px rgba(0,0,0,.6); } }
+    * { box-sizing: border-box; }
+    body { margin: 0; padding: 24px 16px 48px; background-color: var(--bg); color: var(--ink); font-family: Vazirmatn, Tahoma, "Segoe UI", sans-serif; font-size: 16px; line-height: 1.9; }
+    body::before { content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none; background-image: radial-gradient(70vw 60vh at 94% 10%, var(--glow-b), transparent 70%), radial-gradient(55vw 50vh at 4% 26%, var(--glow-a), transparent 70%), radial-gradient(75vw 65vh at 20% 70%, var(--glow-b), transparent 70%), linear-gradient(170deg, var(--hero-top), var(--hero-bot) 30%, var(--hero-top) 55%, var(--hero-bot) 80%, var(--hero-top)); }
+    nav, main { max-width: 760px; margin: 0 auto; }
+    nav { display: flex; flex-wrap: wrap; gap: 4px 18px; margin-bottom: 14px; }
+    a { color: inherit; font-weight: 700; text-underline-offset: 4px; }
+    nav a { display: inline-flex; align-items: center; min-height: 44px; }
+    nav a[aria-current] { text-decoration-color: var(--orange); text-decoration-thickness: 3px; }
+    main { background: var(--card); border: 1px solid var(--line); border-radius: 28px; box-shadow: var(--card-shadow); padding: 24px; }
+    h1 { font-size: 24px; line-height: 1.5; margin: 0; }
+    h2 { font-size: 18px; margin: 26px 0 4px; }
+    p { margin: 0 0 12px; }
+    ul { margin: 0 0 12px; padding-inline-start: 22px; }
+    li { margin-bottom: 6px; }
+    code { font-size: 14px; border: 1px solid var(--line); border-radius: 6px; padding: 0 6px; overflow-wrap: anywhere; }
+    .updated { color: var(--muted); font-size: 14px; margin: 4px 0 18px; }
+    a:focus-visible { outline: 3px solid var(--orange); outline-offset: 2px; }
+  </style>
+</head>
+<body>
+  <nav aria-label="متن‌های حقوقی"><a href="/">صفحهٔ اصلی</a>{{NAV}}</nav>
+  <main>
+    <h1>{{HEADING}}</h1>
+    <p class="updated">آخرین به‌روزرسانی: {{DATE}}</p>
+    {{BODY}}
+  </main>
+</body>
+</html>

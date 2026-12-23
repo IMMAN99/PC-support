@@ -102,6 +102,16 @@ async def main():
         for page_name, lines in (("404.html", ("صفحه پیدا نشد", "This page was not found")), ("50x.html", ("سایت الان در دسترس نیست", "The site is not available right now"))):
             t = (site / page_name).read_text(encoding="utf-8")
             if not all(x in t for x in lines) or 'lang="en" dir="ltr"' not in t or "<script" in t: bad.append(f"{page_name}: needs the Persian and English lines, an English block and no script")
+        # the legal texts also have their own address: same words as the window on the home page, a date, no script, in the sitemap
+        for name, source in (("privacy", "customer-privacy"), ("terms", "customer-terms"), ("cookies", "cookies")):
+            f = site / f"{name}.html"
+            if not f.is_file(): bad.append(f"missing {name}.html"); continue
+            t = f.read_text(encoding="utf-8")
+            md = (ROOT / "policies" / f"{source}.fa.md").read_text(encoding="utf-8")
+            heads = [l.lstrip("# ").strip() for l in md.splitlines() if l.startswith("#")]
+            if not all(h in t for h in heads) or not re.search("آخرین به‌روزرسانی: [۰-۹]+ \\S+ ۱۴[۰-۹]{2}", t) or "<script" in t or "{{" in t or t.count("<h1>") != 1: bad.append(f"{name}.html content")
+            if any(not (site / u).is_file() for u in re.findall(r"url\((?!data:)/?([^)]+)\)", t)): bad.append(f"{name}.html names a font that is not there")
+            if f"<loc>https://poshtiban.example/{name}.html</loc>" not in (site / "sitemap.xml").read_text(): bad.append(f"{name}.html is not in the sitemap")
         # fixture_not_shipped: neither test file is in the production tree, and the offline single file has no fixture text either
         shipped = [f.name for f in site.rglob("*") if f.is_file() and f.name in ("i18n_en_fixture.js", "focus_ring_fixtures.html")]
         offline = Path(d) / "offline.html"
