@@ -116,7 +116,7 @@ describe("application steps (DES-12, DES-13)", () => {
 
 import { Route, Routes } from "react-router";
 import { RequestDetail } from "../components/RequestDetail";
-const DETAIL = { id: "x", code: "PC-AAA111", type: "remote", status: "in_progress", category: "شبکه", os: null, tool: null, description: "d", customerName: "علی", customerPhone: null,
+const DETAIL = { id: "x", code: "PC-AAA111", type: "remote", status: "in_progress", category: "شبکه", os: null, tool: null, description: "d", customerName: "علی", hasPhone: false,
   contactMethod: null, preferredDate: null, preferredSlot: null, visitChoice: null, address: null, escalationNote: null, appointmentKind: null, appointmentAt: null,
   appointmentNote: null, publicNote: null, closingNote: null, waitingSince: null, isSample: false, createdAt: "2026-11-01T08:00:00Z", assignee: null, events: [] };
 let moves: Record<string, unknown>[];

@@ -14,7 +14,7 @@ import { staffMoneyView } from "../jobs/jobs.js";
 const SUMMARY = { id: true, code: true, type: true, category: true, os: true, tool: true, description: true, createdAt: true, isSample: true,
   escalationNote: true, priority: true, urgent: true, urgentUntil: true } as const;
 
-/** Customer contact is never part of these summaries; it is shown only to the assignee (GET /api/requests/:id). */
+/** Customer contact is never part of these summaries; it is shown only to the assignee (GET /api/requests/:id, the number by POST /api/requests/:id/phone). */
 function toSummary(r: { description: string; escalationNote: string | null } & Record<string, unknown>) {
   return { ...r, description: summarize(r.description), escalationNote: r.escalationNote ? summarize(r.escalationNote) : null };
 }
@@ -68,21 +68,36 @@ export async function requestActor(user: { id: string; role?: string | null; two
 /** Assignee (approved technician) or admin with TOTP. Contact details are returned here only, and each view is audited. */
 @Controller("requests")
 export class RequestDetailController {
-  @Get(":id")
-  async detail(@Param("id", ParseUUIDPipe) id: string, @Session() s: UserSession, @Req() req: Request) {
+  /** The request, if this person may see it; `closed`: the job is over for its technician, so contact details are for staff only. */
+  private async visible(id: string, s: UserSession) {
     const actor = await requestActor(s.user as never, id, "requests.view_all");
     const r = await prisma.serviceRequest.findUnique({ where: { id }, include: { events: { orderBy: { createdAt: "asc" } } } });
     if (!r) throw new NotFoundException();
     if (actor.kind === "technician" && r.assigneeId !== actor.id) throw new ForbiddenException("NOT_YOUR_REQUEST");
+    return { actor, r, closed: actor.kind === "technician" && (r.status === "resolved" || r.status === "cancelled") };
+  }
+
+  @Get(":id")
+  async detail(@Param("id", ParseUUIDPipe) id: string, @Session() s: UserSession, @Req() req: Request) {
+    const { actor, r, closed } = await this.visible(id, s);
     await writeAudit({ action: "request.viewed", actorId: actor.id, target: r.id, ip: req.ip ?? null });
     const assignee = r.assigneeId ? await prisma.user.findUnique({ where: { id: r.assigneeId }, select: { id: true, name: true } }) : null;
-    const closed = actor.kind === "technician" && (r.status === "resolved" || r.status === "cancelled"); // the job is over: contact details are for staff only
     const customerDevices = r.customerId && !closed ? await prisma.customerDevice.findMany({ where: { userId: r.customerId }, orderBy: { createdAt: "asc" } }) : undefined;
     const customerUsername = actor.kind === "admin" && r.customerId
       ? (await prisma.user.findUnique({ where: { id: r.customerId }, select: { displayUsername: true } }))?.displayUsername ?? null : undefined;
     // internal ids and the customer's retry key are not for the screen (audit SA-15); searchText is omitted by the client (src/prisma.ts)
-    const { clientKey: _k, customerId: _c, assigneeId: _a, ...shown } = r;
-    return { ...shown, ...(closed ? { customerPhone: null, address: null } : {}), assignee, money: await staffMoneyView(r.id), ...(customerDevices ? { customerDevices } : {}), ...(customerUsername !== undefined ? { customerUsername } : {}) };
+    const { clientKey: _k, customerId: _c, assigneeId: _a, customerPhone, ...shown } = r;
+    return { ...shown, hasPhone: !closed && !!customerPhone, ...(closed ? { address: null } : {}), assignee, money: await staffMoneyView(r.id), ...(customerDevices ? { customerDevices } : {}), ...(customerUsername !== undefined ? { customerUsername } : {}) };
+  }
+
+  /** The customer's number, only when asked for; each view is recorded. */
+  @Post(":id/phone")
+  @HttpCode(200)
+  async phone(@Param("id", ParseUUIDPipe) id: string, @Session() s: UserSession, @Req() req: Request) {
+    const { actor, r, closed } = await this.visible(id, s);
+    if (closed || !r.customerPhone) throw new NotFoundException();
+    await writeAudit({ action: "request.viewed", actorId: actor.id, target: r.id, details: { phone: true }, ip: req.ip ?? null });
+    return { customerPhone: r.customerPhone };
   }
 
   @Post(":id/move")

@@ -1450,8 +1450,8 @@ TEL = "tel:+982188972211"
 # `from`: the task that creates a file that does not exist yet; its tests are "not applicable (feature not built yet)" until it exists.
 SCRIPTS = {
     "S-01": {"file": None, "name": "inline boot script (designStep4ThemeBoot)"},
-    "S-02": {"file": "assets/js/ai/guide-knowledge.js"},
-    "S-03": {"file": "assets/js/ai/local-guide.js"},
+    "S-02": {"file": "assets/js/ai/guide-knowledge.js", "lazy": True},   # not with the page: app.js loadGuide() on the first chat or question
+    "S-03": {"file": "assets/js/ai/local-guide.js", "lazy": True},
     "S-04": {"file": "assets/js/site/actions.js"},
     "S-05": {"file": "assets/js/site/i18n.js", "from": "task 15"},
     "S-06": {"file": "assets/i18n/fa.js", "from": "task 15"},
@@ -1604,7 +1604,9 @@ def expected_globals(sid, kind, point):
     gone = () if point in ("throw-late", "P5") or kind == "boot" else GLOBAL_OF.get(sid, ())
     if kind == "partial" and P_HOOK.get((sid, point), ("",))[0] != "global":
         gone = ()      # P2/P3 hooks don't stop the file from publishing what it published before the point (none of these rows publish)
-    return {g: ("undefined" if g in gone else t) for g, t in GLOBALS.items()}
+    # the guide is published only once something has asked for it (evidence() asks in the guide files' own rows)
+    unasked = () if SCRIPTS[sid].get("lazy") else GLOBAL_OF["S-02"]
+    return {g: ("undefined" if g in gone or g in unasked else t) for g, t in GLOBALS.items()}
 
 
 # Post-failure interaction sequences (section 12 Q table): id -> (failure test it follows, needs).
@@ -1725,8 +1727,9 @@ class Inj:
         """The mode's own event(s): one failure, seen in each health category it reaches (category, exact, source)."""
         url, f = f"{origin}/{self.file}" if self.file else "", self.file
         if self.point == "block":
-            return [("requestfailed", url, f), ("console_error", "Failed to load resource: net::ERR_EMPTY_RESPONSE", f),
-                    ("missing_asset", f"{url} -> request failed", f)]
+            out = [("requestfailed", url, f), ("console_error", "Failed to load resource: net::ERR_EMPTY_RESPONSE", f),
+                   ("missing_asset", f"{url} -> request failed", f)]
+            return out[:2] if SCRIPTS[self.sid].get("lazy") else out     # loadGuide() removes a script element that failed, so the page lists no missing asset
         if self.point == "syntax":
             return [("pageerror", "Unexpected end of input", f), ("onerror", "Uncaught SyntaxError: Unexpected end of input", f)]
         if self.kind == "boot" or (self.sid, self.point) == ("S-10", "P2"):
@@ -2233,6 +2236,8 @@ HIDDEN_IN_RISE = """(sel) => { const e = document.querySelector(sel); const r = 
 
 def unavailable_set(test, sid):
     u = ACCEPT.get(test, ACCEPT.get(sid, {})).get("unavailable", {})
+    if test in ("S-02-P1", "S-03-P1"):     # this error is thrown once: opening the chat meets it, the question then loads the guide again and is answered
+        u = {p: why for p, why in u.items() if p != "FP-DRAWER"}
     if u == "MOTION_B":     # decision 9 (b): interaction with the 3 hidden blocks
         return {p: "its control is inside a .rise block left at opacity 0 (decision 9 (b))" for p in MOTION_B}
     return u
@@ -2355,6 +2360,8 @@ def _evidence(ctx, test, sid, point, inj, c, page, health, hdr, n_hits):
     page.wait_for_timeout(300)
     if test == "S-01-theme":
         _settled_en(page)
+    if SCRIPTS[sid].get("lazy"):
+        page.evaluate("loadGuide()"); page.wait_for_timeout(100)
     if sid == "S-10":     # reveal-on-scroll needs the blocks to be scrolled into view
         for y in range(0, page.evaluate("document.documentElement.scrollHeight"), 500):
             page.evaluate(f"scrollTo({{top: {y}, behavior: 'instant'}})"); page.wait_for_timeout(40)

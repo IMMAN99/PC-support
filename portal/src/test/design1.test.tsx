@@ -114,7 +114,7 @@ describe("header (DES-28)", () => {
 
 describe("technician action bar (DES-34)", () => {
   const TECH = { id: "t1", email: "t@example.test", name: "سارا", role: "technician", isSenior: false, twoFactorEnabled: false, applicationStatus: "approved" };
-  const detail = { id: "x", code: "PC-AAA111", type: "remote", status: "in_progress", category: "شبکه", os: null, tool: null, description: "d", customerName: "علی", customerPhone: null,
+  const detail = { id: "x", code: "PC-AAA111", type: "remote", status: "in_progress", category: "شبکه", os: null, tool: null, description: "d", customerName: "علی", hasPhone: false,
     contactMethod: null, preferredDate: null, preferredSlot: null, visitChoice: null, address: null, escalationNote: null, appointmentKind: null, appointmentAt: null,
     appointmentNote: null, publicNote: null, closingNote: null, waitingSince: null, isSample: false, createdAt: "2026-11-01T08:00:00Z", assignee: null, events: [] };
   it("keeps the primary action in the bar and the rest behind «بیشتر»; cancel opens its panel", async () => {

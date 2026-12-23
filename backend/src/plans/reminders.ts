@@ -17,8 +17,10 @@ export async function sendPlanReminders(now: Date): Promise<number> {
   for (const m of due) {
     if (await prisma.subscription.count({ where: { userId: m.userId, startsAt: { gte: m.endsAt } } })) continue; // renewed already
     const phone = m.user?.phoneNumber;
-    if (phone && await sendPlanReminder(phone, JALALI.format(m.endsAt)).catch(() => false)) sent++;
-    await prisma.subscription.update({ where: { id: m.id }, data: { reminderSentAt: new Date() } });
+    // marked before the send, so a second run at the same time skips it; a failed send takes the mark back for the next daily run, until the month ends
+    if (!(await prisma.subscription.updateMany({ where: { id: m.id, reminderSentAt: null }, data: { reminderSentAt: new Date() } })).count) continue;
+    try { if (phone && await sendPlanReminder(phone, JALALI.format(m.endsAt))) sent++; }
+    catch { await prisma.subscription.updateMany({ where: { id: m.id }, data: { reminderSentAt: null } }); }
   }
   return sent;
 }

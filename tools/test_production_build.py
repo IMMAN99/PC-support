@@ -15,6 +15,38 @@ def build(out: Path, **env) -> subprocess.CompletedProcess:
     return subprocess.run([sys.executable, "tools/ops/assemble_offline.py"], cwd=ROOT, env=e, capture_output=True, text=True)
 
 
+async def guide_on_first_use(browser, origin):
+    """Nothing of the guide loads with the page; a blocked load shows the busy state, then the call / remote-support fallback; the next
+    question tries again and is answered; opening the chat alone already loads it, once."""
+    out, seen, block = {}, [], [True]
+    pg = await browser.new_page()
+    async def route(r):
+        seen.append(r.request.url.split("/")[-1].split(".")[0])
+        await asyncio.sleep(0.3)
+        await (r.abort() if block[0] else r.continue_())
+    await pg.route(re.compile(r"/assets/js/(guide-knowledge|local-guide)\."), route)
+    await pg.goto(origin + "/index.html"); await pg.wait_for_timeout(400)
+    out["loaded"] = list(seen)
+    ask = """async q => { window.LOCAL_THINK_MS = 0; document.getElementById('aiChatDrawerInput').value = q; const done = handleAiChatSubmit();
+        const busy = !!document.querySelector('.pp-ai-think'); await done; const last = document.getElementById('aiChatHistoryContainer').lastElementChild;
+        return busy + (last.querySelector('.pp-ai-src') ? ' answer' : last.querySelector('a[href^="tel:"]') ? ' fallback' : ' nothing'); }"""
+    await pg.evaluate("toggleAiDrawer(true)")
+    r = await pg.evaluate(ask, "کامپیوترم روشن نمی‌شود")
+    out["failed"] = r.removeprefix("true ")
+    block[0] = False
+    out["answer"] = await pg.evaluate(ask, "کامپیوترم روشن نمی‌شود") == "true answer"
+    await pg.close()
+    pg = await browser.new_page(); seen.clear()
+    await pg.route(re.compile(r"/assets/js/(guide-knowledge|local-guide)\."), route)
+    await pg.goto(origin + "/index.html")
+    await pg.evaluate("toggleAiDrawer(true); toggleAiDrawer(false); toggleAiDrawer(true)"); await pg.wait_for_timeout(900)
+    out["opened"] = len(seen)
+    out["main"] = await pg.evaluate("""async () => { window.LOCAL_THINK_MS = 0; document.getElementById('aiProblemInput').value = 'لپ‌تاپم خیلی داغ می‌شه';
+        await runAiTextDiagnosis(); return document.getElementById('diagReportCard').innerText.includes('راهنمای داخلی سایت (بدون'); }""")
+    await pg.close()
+    return out
+
+
 async def main():
     bad = []
     with tempfile.TemporaryDirectory() as d:
@@ -31,7 +63,10 @@ async def main():
         en_url = "/assets/js/" + en_files[0].name if len(en_files) == 1 else None
         worker_files = sorted((out.parent / "assets/js").glob("human-check-worker.*.js"))
         worker_url = "/assets/js/" + worker_files[0].name if len(worker_files) == 1 else None   # the config must point at the emitted, hashed worker
-        if not cfg or json.loads(cfg.group(1)) != {"apiBase": "", "portalBase": "https://portal.poshtiban.example", "i18n": {"en": en_url}, "humanCheckWorker": worker_url}: bad.append(f"config {cfg and cfg.group(1)} dictionary {en_files}")
+        # the built-in guide is not a page script: the config names its two hashed files, in load order, and app.js loads them on first use
+        guide_urls = ["/assets/js/" + f.name for n in ("guide-knowledge", "local-guide") for f in (out.parent / "assets/js").glob(n + ".*.js")]
+        if len(guide_urls) != 2 or re.search(r'<script[^>]*src="[^"]*(guide-knowledge|local-guide)', html): bad.append(f"guide files {guide_urls} / a script tag loads them with the page")
+        if not cfg or json.loads(cfg.group(1)) != {"apiBase": "", "portalBase": "https://portal.poshtiban.example", "i18n": {"en": en_url}, "humanCheckWorker": worker_url, "guide": guide_urls}: bad.append(f"config {cfg and cfg.group(1)} dictionary {en_files}")
         if len(en_files) == 1:
             src = (ROOT / "assets/i18n/en.js").read_bytes()
             if en_files[0].read_bytes() != src or not re.fullmatch(r"en\.%s\.js" % hashlib.sha256(src).hexdigest()[:10], en_files[0].name): bad.append("dictionary file is not assets/i18n/en.js under its content hash")
@@ -88,6 +123,7 @@ async def main():
                 b = await p.chromium.launch(); pg = await b.new_page(); errs = []
                 pg.on("pageerror", lambda e: errs.append(str(e)))
                 await pg.goto(origin + "/index.html"); await pg.wait_for_timeout(600)
+                guide = await guide_on_first_use(b, origin)
                 missing = await pg.evaluate("""() => { const out = [];
                     document.querySelectorAll('*').forEach(el => [...el.attributes].filter(a => a.name.startsWith('data-on')).forEach(a =>
                       (a.value.match(/[A-Za-z_$][\\w$]*(?=\\()/g) || []).forEach(n => { if (!['event', 'preventDefault', 'stopPropagation'].includes(n) && typeof window[n] !== 'function') out.push(n); })));
@@ -104,6 +140,7 @@ async def main():
                     await runAiVisionDiagnosis(); return document.getElementById('diagReportDesc').innerText; }""", base64.b64encode((ROOT / "tools/ai_eval/fixtures/bsod-memory-management.png").read_bytes()).decode())
         finally:
             srv.shutdown()
+        if guide != {"loaded": [], "failed": "fallback", "opened": 2, "answer": True, "main": True}: bad.append(f"guide on first use: {guide}")
         if ocr["e"] or not ocr["ok"] or len(ocr["srcs"]) != 1 or not ocr["srcs"][0].startswith(origin + "/"): bad.append(f"ocr {ocr}")
         if loaded_hits: bad.append(f"page load requested assets/vendor/: {vendor_hits[:loaded_hits]}")
         if foreign: bad.append(f"request left the origin: {foreign}")

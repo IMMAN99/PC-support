@@ -83,6 +83,23 @@ Generate the secret on the server with `node -e "console.log(require('crypto').r
 never copy it from your computer. Changing it later signs everyone out and resets the sign-in failure counters, the SMS limits
 and the once-only free check and welcome discount (they are keyed by it).
 
+**Keep a copy of `BETTER_AUTH_SECRET` off the server**, in a password manager and not next to the backups: `backup.sh` does not save
+`/etc/poshtiban/`. Every admin's two-step sign-in (and its backup codes) is encrypted with this secret. On a rebuilt server put
+the **same** secret back in `api.env`, not a new one. If it is lost for good, admins' passwords still work, but every
+authenticator code and backup code fails with an error. Then set a new secret, restart the API, and switch the old two-step sign-in off:
+
+```bash
+sudo -u postgres psql -v ON_ERROR_STOP=1 -d poshtiban <<'SQL'
+BEGIN;
+UPDATE "user" SET "twoFactorEnabled" = false WHERE "twoFactorEnabled";
+DELETE FROM "twoFactor";
+COMMIT;
+SQL
+```
+
+Every admin must then sign in with their password **at once** and set up TOTP again: until they do, whoever has that password
+could set it up instead. Admin pages stay locked until TOTP is on.
+
 ```ini
 NODE_ENV=production
 DATABASE_URL=postgresql://poshtiban:THE_DB_PASSWORD@127.0.0.1:5432/poshtiban
@@ -168,11 +185,16 @@ POSHTIBAN_BACKUP_AGE_RECIPIENT=age1... POSHTIBAN_OFFSITE=backup@other-host:/srv/
   cron line as `POSHTIBAN_BACKUP_PING=https://...`. The script calls it only after a run where the dump, the clean-up and the off-site copy all worked.
   Test it from the server first (`curl -fsS -m 20 THE_ADDRESS`). [not checked: which monitoring services a server in Iran can reach.]
 - Off-site copies are encrypted with `age`: `POSHTIBAN_BACKUP_AGE_RECIPIENT` is the **public** key (`age1...`, from `age-keygen` run on your own computer). Keep the private key off the server. Without the recipient (or `age`) nothing is sent and the script exits with an error. To restore an off-site `.age` file, `restore.sh` decrypts it with `POSHTIBAN_BACKUP_AGE_KEY` (path to the private key file).
-- Check the log line ends with `off-site: mirrored to …`; if the copy fails the script exits with an error.
+- Check the log line ends with `off-site: mirrored (encrypted) to …`; if the copy fails the script exits with an error.
 - Server logs (Caddy and the API write to the system journal) also hold visitors' IP addresses, and the privacy texts
   promise IPs are kept at most 6 months. Cap the journal: in `/etc/systemd/journald.conf` set `MaxRetentionSec=6month`,
   then `systemctl restart systemd-journald`.
 - Test one restore with `deploy/restore.sh` into a new database (it never touches the live one).
+- **After switching to a restored database, change the backup too.** `restore.sh` makes a new database (`poshtiban_restore` unless you
+  give a name), but `backup.sh` keeps saving the one called `poshtiban` until `POSHTIBAN_DB` says otherwise, and it still reports
+  `backup ok`. Add `POSHTIBAN_DB=poshtiban_restore` to the cron line, change the name in `DATABASE_URL` in both `api.env` and
+  `migrate.env`, and use it in the `psql -d poshtiban` commands on this page. Then run the backup once by hand with the same
+  settings as the cron line.
 - Add a free external uptime check for `https://your-domain` and `https://your-domain/api/health`.
 
 ## 7. Before opening to the public (checklist)

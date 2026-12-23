@@ -5,7 +5,7 @@ Tick each line on **your own Windows computer**. Persian version: [`manual-test.
 ## A. Install (once, about 30 minutes)
 
 - [ ] A1. Follow [`setup-windows.md`](setup-windows.md) §1–§8 (on a Mac or Linux computer: [`setup-macos.md`](setup-macos.md) / [`setup-linux.md`](setup-linux.md)). → `npm test` ends with `# fail 0`; the first admin can sign in and switch on TOTP.
-- [ ] A2. Follow [`portal.md`](portal.md) §1–§2 and start the three windows ([`operations.md`](operations.md) §2). → The portal opens at `http://127.0.0.1:5173`, the website at `http://127.0.0.1:8899`.
+- [ ] A2. Follow [`portal.md`](portal.md) §1–§2 and start the three windows ([`operations.md`](operations.md) §2; the portal with `npm run dev`, or the SMS codes never appear). → The portal opens at `http://127.0.0.1:5173`, the website at `http://127.0.0.1:8899`.
 
 ## B. Website on its own
 
@@ -30,7 +30,7 @@ Tick each line on **your own Windows computer**. Persian version: [`manual-test.
 - [ ] D1. Website → «پیگیری درخواست» → the code from B4 and the last 4 digits of its mobile. → «تمام شد», the four steps green, your note under «یادداشت کارشناس».
 - [ ] D2. Same code with wrong digits. → «درخواستی پیدا نشد».
 - [ ] D3. Booking: «رزرو نوبت حضوری» → a service → «کارشناس پیش من بیاید» without an address → continue to the end → «ثبت درخواست ✓». → It goes back to step 1 and asks for the address.
-- [ ] D4. Add an address and finish. → «درخواستت ثبت شد» and «کارشناس برای قطعی کردن زمان و نشانی با تو تماس می‌گیرد.»; the checklist said «قبل از آمدن کارشناس:».
+- [ ] D4. Add an address and send. → Without credit: «اعتبارت برای هزینهٔ آمدن کارشناس کافی نیست. اول از «اعتبار من» اعتبار بخر.» (a visit holds 50 credits). Buy credit as in J1, then send again. → «درخواستت ثبت شد» and «کارشناس برای قطعی کردن زمان و نشانی با تو تماس می‌گیرد.»; the checklist said «قبل از آمدن کارشناس:».
 - [ ] D5. Booking with «دستگاه را به دفتر می‌آورم». → Success says «…تا آن موقع لطفاً به دفتر نیا.» and shows the office address.
 
 ## E. Admin
@@ -44,14 +44,24 @@ Tick each line on **your own Windows computer**. Persian version: [`manual-test.
 
 Use the same mobile as in B4. Codes are read in the admin page «پیام‌های آزمایشی».
 
-- [ ] H1. After B4, open `http://127.0.0.1:5173/customer`. → You are already signed in; «درخواست‌ها» lists the B4 request with its code and status. (If you did B4 in another browser, press «ورود مشتری با شمارهٔ موبایل» on `/signin` and use a new code.)
+- [ ] H1. After B4, open `http://127.0.0.1:5173/customer`. → You are already signed in; «درخواست‌ها» lists the B4 request with its code and status. (If you did B4 in another browser, open the tab «مشتری» on `/signin` and use a new code.)
 - [ ] H2. Open the request, write a short «یادداشت برای کارشناس» and save. → It shows as «یادداشت تو: …». As the technician (C6) you see «مشتری: …» in its history.
 - [ ] H3. While the request is «new» you see «لغو»; once a technician took it (C6) there is no «لغو». On a new request press «لغو» and confirm. → Status «لغو شد».
 - [ ] H4. Website → send another request. → **No code is asked**; the phone field is locked to your number and the line «با شمارهٔ … وارد شده‌ای ·» shows. Press «خروج»; the field opens again.
-- [ ] H5. Wrong code: send a request while signed out and type a wrong code. → «کد درست نیست یا وقتش تمام شده؛ دوباره امتحان کن.»; your form is still filled. Asking for more than 3 codes for one number in an hour → «تعداد درخواست کد زیاد شد؛ کمی بعد دوباره امتحان کن.»
+- [ ] H5. Wrong code: send a request while signed out and type a wrong code. → «کد درست نیست یا وقتش تمام شده؛ دوباره امتحان کن.»; your form is still filled. Asking for a second code within a minute, or more than 3 codes for one number in an hour → «تعداد درخواست کد زیاد شد؛ کمی بعد دوباره امتحان کن.»
 - [ ] H6. Try the technician's or admin's own mobile as the customer number. → No code appears in «پیام‌های آزمایشی», and any code you type gets «کد درست نیست یا وقتش تمام شده؛ دوباره امتحان کن.» (staff numbers can't sign in as customers).
 - [ ] H7. «اطلاعات من»: change the name, add a device (name + connection ID), edit it, delete it.
-- [ ] H8. «حذف حساب» → confirm. → You are sent to the customer sign-in; the old request pages no longer open. Sign in again with a new code: an empty panel.
+- [ ] H8. «حذف حساب» → confirm. (Cancel or finish D4 first: while credits are held for a job, the account can't be deleted.) → You are sent to the customer sign-in; the old request pages no longer open. Sign in again with a new code: an empty panel.
+
+## J. Money (fake payment page, no real money)
+
+Sign in as the customer, the technician and the admin in three separate browser windows (normal, private, another browser).
+
+- [ ] J1. Customer: «اعتبار من» → 60 credits → «پرداخت با زرین‌پال» → on the test page «پرداخت موفق». → «پرداخت انجام شد…» and the balance is 60 higher.
+- [ ] J2. Customer: send a remote request («درخواست جدید»). Technician: «برداشتن» → under «هزینه» choose «مبلغ دلخواه», 40 credits and a reason → «فرستادن قیمت». → The customer sees the price; on a first job it is 20 («۵۰٪ تخفیف اولین کار»).
+- [ ] J3. Customer: «قبول و نگه‌داشتن اعتبار». → «اعتبار نگه داشته شد…»; «اعتبار من» shows it under «نگه‌داشته برای کارها».
+- [ ] J4. Technician: refresh, write «یادداشت کار (داخلی)», press «انجام شد». Customer: refresh, press «تأیید». → «پرداخت شد.»; the balance is lower by the price.
+- [ ] J5. Customer: «اعتراض» → a reason → «ثبت اعتراض». Admin: «اعتراض‌ها» → «پذیرفتن» → a note → «ثبت تصمیم». → The customer's request says «اعتراض پذیرفته شد و اعتبار برگشت.» and the balance is back.
 
 ## I. Website redesign (W2): checks only you can do
 

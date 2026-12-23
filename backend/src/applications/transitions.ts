@@ -38,6 +38,8 @@ export interface MoveExtra {
 /** Not approved any more: their open work returns to the queue (same move + event + audit as an admin unassign) and their sessions end. */
 export async function releaseHeldWork(tx: Prisma.TransactionClient, userId: string, adminId: string | null, to: string, who = "technician") {
   const held = await tx.serviceRequest.findMany({ where: { assigneeId: userId, status: { in: ["assigned", "in_progress", "waiting_customer", "appointment_scheduled"] } } });
+  // price rows before request rows, the same lock order as a customer accepting a price; all of them first, as each release then takes the customer's lock
+  await tx.$queryRaw`SELECT id FROM quote WHERE "requestId" = ANY(${held.map((r) => r.id)}) AND status IN ('sent', 'accepted') ORDER BY id FOR UPDATE`;
   for (const r of held) {
     const res = await tx.serviceRequest.updateMany({ where: { id: r.id, status: r.status, assigneeId: userId },
       data: { status: "new", assigneeId: null, claimedAt: null, waitingSince: null, appointmentKind: null, appointmentAt: null, appointmentNote: null } });

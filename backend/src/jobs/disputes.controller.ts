@@ -1,5 +1,6 @@
 import { Body, Controller, ForbiddenException, Get, HttpCode, NotFoundException, Param, ParseUUIDPipe, Post, Query, Req } from "@nestjs/common";
 import type { Request } from "express";
+import { openFirst } from "../admin/open-first.js";
 import { AdminOnly } from "../auth/admin-only.decorator.js";
 import { writeAudit } from "../audit/audit.js";
 import { addLot, lockUser, refundQuote, releaseQuote } from "../credits/ledger.js";
@@ -30,9 +31,9 @@ async function names(ids: (string | null)[]) {
 export class AdminJobsController {
   @Get("disputes")
   @Can("disputes.view")
-  async disputes(@Query("status") status?: string) {
-    const rows = await prisma.dispute.findMany({ where: STATUSES.includes(status as DisputeStatus) ? { status: status as DisputeStatus } : {},
-      orderBy: { createdAt: "desc" }, take: 200, include: { quote: { include: { request: { select: { code: true } } } } } });
+  async disputes(@Query("status") status?: string, @Query("take") take?: string) {
+    const rows = await openFirst(STATUSES, ["open"], { status, take }, (p) => prisma.dispute.findMany({ ...p,
+      include: { quote: { include: { request: { select: { code: true } } } } } }));
     const who = await names(rows.map((d) => d.quote.technicianId));
     return rows.map((d) => ({ id: d.id, status: d.status, reason: d.reason, note: d.note, createdAt: d.createdAt, decidedAt: d.decidedAt,
       quoteId: d.quoteId, kind: d.quote.kind, credits: d.quote.credits, payMethod: d.quote.payMethod, tomanValue: d.quote.tomanValue,

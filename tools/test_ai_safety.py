@@ -72,7 +72,7 @@ async def new_page(browser, scenario):
     await page.goto(PAGE, wait_until="load")
     await page.wait_for_timeout(300)
     # the guide's calls are counted; the real guide still answers
-    await page.evaluate("""() => { window.__respond = 0; const g = window.PoshtibanGuide;
+    await page.evaluate("""async () => { await loadGuide(); window.__respond = 0; const g = window.PoshtibanGuide;
       window.PoshtibanGuide = Object.freeze({ ...g, respond: (...a) => { window.__respond++; return g.respond(...a); } }); }""")
     return ctx, page, errors
 

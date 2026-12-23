@@ -27,12 +27,14 @@ npm start
 
 # پنجرهٔ ۲ — پرتال
 cd portal
-npm run preview
+npm run dev
 
 # پنجرهٔ ۳ — سایت
 python tools\ops\assemble_offline.py
 python tools\ops\preview_server.py
 ```
+
+حتماً `npm run dev` را بزن، نه `npm run preview`: نسخهٔ ساخته‌شدهٔ پرتال صفحهٔ «پیام‌های آزمایشی» را ندارد و کدهای پیامک را هیچ‌جا نمی‌بینی.
 
 هر کدام را با **Ctrl + C** خاموش کن. ترتیب مهم نیست. اگر سرور خاموش باشد، نشان سایت خاکستری می‌شود («وضعیت در دسترس نیست») و فرم‌ها خطا نشان می‌دهند؛ این طبیعی است.
 

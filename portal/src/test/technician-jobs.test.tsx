@@ -15,7 +15,7 @@ const PRICES = [{ id: "p1", name: "نصب یا راه‌اندازی یک نرم
 const QUOTE = (over: Record<string, unknown> = {}) => ({ id: "q1", kind: "job", status: "accepted", listCredits: 30, offPercent: 0, credits: 30, reason: null,
   priceItemName: "نصب یا راه‌اندازی یک نرم‌افزار", payMethod: "credits", tomanValue: 210000, doneAt: null, chargedAt: null, refundedAt: null, createdAt: "2026-12-17T08:00:00Z", dispute: null, ...over });
 const DETAIL = (money: unknown, over: Record<string, unknown> = {}) => ({ id: "r1", code: "PC-1", type: "remote", status: "in_progress", category: "نرم‌افزار", os: null, tool: null,
-  description: "نصب", customerName: "علی", customerPhone: "0912", contactMethod: "phone", preferredDate: null, preferredSlot: null, visitChoice: null, address: null,
+  description: "نصب", customerName: "علی", hasPhone: true, contactMethod: "phone", preferredDate: null, preferredSlot: null, visitChoice: null, address: null,
   escalationNote: null, appointmentKind: null, appointmentAt: null, appointmentNote: null, publicNote: null, closingNote: null, waitingSince: null, isSample: false,
   createdAt: "2026-12-17T07:00:00Z", assignee: { id: "t1", name: "سارا محمدی" }, events: [], money, ...over });
 

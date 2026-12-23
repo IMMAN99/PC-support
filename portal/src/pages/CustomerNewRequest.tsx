@@ -1,13 +1,12 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router";
-import { api, ApiError } from "../api";
+import { api, ApiError, CREDIT_TOMAN } from "../api";
 import { CONTACT, OS_CHOICES, ONSITE_TOPICS, REMOTE_TOPICS, REQUEST_TOOL, REQUEST_TYPE, SLOTS, VISIT } from "../fa";
 import { ErrorNote, useAction } from "../components/ui";
 import type { Profile } from "./CustomerInfo";
 
 interface Presence { freeNow: number; urgentFeeCredits: number; urgentMinutes: number; visitFeeCredits: number }
 const n = (v: number) => v.toLocaleString("fa-IR");
-const CREDIT_TOMAN = 7000; // shortcut: display only, as in JobMoney.tsx; keep in step with backend
 
 /** The website's remote and in-person forms, pre-filled from the profile. Signed in, so no code; the server takes the phone from the session. */
 export function CustomerNewRequest() {

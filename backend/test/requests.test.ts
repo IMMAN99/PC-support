@@ -238,21 +238,38 @@ describe("customer requests and queue", () => {
     assert.equal((await claimReq(t1, other.id)).status, 200);
   });
 
-  it("customer contact only for the assignee and admins; every view is audited", async () => {
+  it("customer contact only for the assignee and admins; the number only when asked; every view is audited", async () => {
     const r = await createRequest(app);
+    const phone = (agent: Agent) => agent.post(`/api/requests/${r.id}/phone`).set("Origin", ORIGIN);
+    const views = () => prisma.auditLog.count({ where: { action: "request.viewed", target: r.id } });
+    assert.equal((await phone(t1)).status, 403, "not claimed yet");
     assert.equal((await t1.get(`/api/requests/${r.id}`)).status, 403, "not claimed yet");
     await claimReq(t1, r.id);
     const mine = await t1.get(`/api/requests/${r.id}`);
     assert.equal(mine.status, 200);
-    assert.equal(mine.body.customerPhone, r.customerPhone);
+    assert.ok(!JSON.stringify(mine.body).includes(r.customerPhone!), "the page answer has no number");
+    assert.equal(mine.body.hasPhone, true);
     for (const internal of ["customerId", "assigneeId", "clientKey", "searchText"]) assert.ok(!(internal in mine.body), `${internal} is internal (audit SA-15)`);
     assert.equal((await t2.get(`/api/requests/${r.id}`)).status, 403);
+    assert.equal((await phone(t2)).status, 403);
     assert.equal((await admin.get(`/api/requests/${r.id}`)).status, 200);
-    assert.equal(await prisma.auditLog.count({ where: { action: "request.viewed", target: r.id } }), 2);
+    assert.equal(await views(), 2);
+    for (const [agent, n] of [[t1, 3], [admin, 4]] as const) {
+      const shown = await phone(agent);
+      assert.equal(shown.status, 200);
+      assert.deepEqual(shown.body, { customerPhone: r.customerPhone });
+      assert.equal(await views(), n, "one record per press");
+    }
+    const [last] = await prisma.auditLog.findMany({ where: { action: "request.viewed", actorId: t1Id, target: r.id }, orderBy: { createdAt: "desc" }, take: 1 });
+    assert.ok(last.ip, "with the address, like the page view");
+    assert.equal(await prisma.auditLog.count({ where: { action: "request.viewed", target: r.id, details: { equals: { phone: true } } } }), 2, "a shown number is told apart from an opened page");
     await prisma.serviceRequest.update({ where: { id: r.id }, data: { status: "resolved", address: "تهران، کوچهٔ آزمایشی" } });
     const closed = (await t1.get(`/api/requests/${r.id}`)).body; // the job is over: no contact details any more
-    assert.deepEqual([closed.customerPhone, closed.address, closed.customerDevices], [null, null, undefined]);
-    assert.equal((await admin.get(`/api/requests/${r.id}`)).body.customerPhone, r.customerPhone);
+    assert.deepEqual([closed.hasPhone, closed.address, closed.customerDevices], [false, null, undefined]);
+    const before = await views();
+    assert.equal((await phone(t1)).status, 404);
+    assert.equal(await views(), before, "nothing shown, nothing recorded");
+    assert.equal((await phone(admin)).body.customerPhone, r.customerPhone);
   });
 
   it("admin: assign (respecting one-active and seniors), unassign, cancel with reason, unclaimed alert", async () => {

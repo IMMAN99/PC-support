@@ -11,7 +11,7 @@ export async function sweepJobs(now: Date): Promise<number> {
     const won = await prisma.$transaction(async (tx) => {
       if (await tx.dispute.count({ where: { quoteId: id, status: "open" } })) return false;
       return chargeQuote(tx, id, "auto");
-    });
+    }).catch((e) => { console.error(`Job sweep: quote ${id} not charged:`, (e as { code?: string })?.code ?? "error"); return false; }); // the rest still go; tried again next hour
     if (won) n++;
   }
   return n;

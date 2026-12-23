@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from "react";
 import { Link } from "react-router";
-import { api, ApiError } from "../api";
+import { api, ApiError, CREDIT_TOMAN } from "../api";
 import { ErrorNote, useAction } from "./ui";
 
 export interface QuoteView {
@@ -11,7 +11,6 @@ export interface QuoteView {
 export interface CustomerMoney { quotes: QuoteView[]; confirmHours: number; disputeHours: number }
 
 const n = (v: number) => v.toLocaleString("fa-IR");
-const CREDIT_TOMAN = 7000; // shortcut: display only, the server stores the charged Toman value; keep in step with backend CREDIT_TOMAN
 const REMOTE_LINE = "هیچ‌وقت مستقیم به کارشناس پول نده؛ همهٔ پرداخت‌ها از طریق سایت است.";
 const ONSITE_LINE = "برای کار حضوری می‌توانی مستقیم به کارشناس پرداخت کنی؛ فقط همان مبلغی را بده که اینجا نوشته شده.";
 const DISPUTE = { open: "اعتراض ثبت شد؛ در حال بررسی است.", approved: "اعتراض پذیرفته شد و اعتبار برگشت.", rejected: "اعتراض بررسی و رد شد." } as Record<string, string>;
