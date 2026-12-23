@@ -34,9 +34,12 @@ export class MessagesController {
   async readAll(@Body() b: { until?: unknown }, @Session() s: UserSession) {
     const until = typeof b?.until === "string" ? new Date(b.until) : null;
     if (!until || Number.isNaN(until.getTime())) throw new BadRequestException("INVALID_DATE");
-    // a row that is just being renewed is left alone: waiting for it could block that change
-    await prisma.$executeRaw`UPDATE staff_message SET "readAt" = ${new Date()} WHERE id IN
-      (SELECT id FROM staff_message WHERE "userId" = ${s.user.id} AND "readAt" IS NULL AND "createdAt" <= ${until} FOR UPDATE SKIP LOCKED)`;
+    await prisma.$transaction(async (tx) => {
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`staff-sms:${s.user.id}`}))`; // wait for an SMS round, which holds all rows for a moment (sms.ts)
+      // a row that is just being renewed is left alone: waiting for it could block that change
+      await tx.$executeRaw`UPDATE staff_message SET "readAt" = ${new Date()} WHERE id IN
+        (SELECT id FROM staff_message WHERE "userId" = ${s.user.id} AND "readAt" IS NULL AND "createdAt" <= ${until} FOR UPDATE SKIP LOCKED)`;
+    });
     return {};
   }
 

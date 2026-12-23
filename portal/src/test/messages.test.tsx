@@ -120,14 +120,16 @@ describe("the message bell", () => {
   it("an answer that was on its way while a message was read doesn't bring it back; a lost answer doesn't stop the asking", async () => {
     items = [item(1)]; show(); await tick(0);
     const normal = globalThis.fetch, old = JSON.stringify({ unread: 1, items: [item(1)] });
-    let answer = () => {}; const signals: (AbortSignal | null | undefined)[] = [];
-    globalThis.fetch = vi.fn((u: string, i?: RequestInit) => (String(u) === "/api/messages" ? new Promise<Response>((r) => { signals.push(i?.signal); answer = () => r(new Response(old)); }) : normal(u, i))) as unknown as typeof fetch;
+    let answer = () => {}; const signals: (AbortSignal | null | undefined)[] = [], posts: (AbortSignal | null | undefined)[] = [];
+    globalThis.fetch = vi.fn((u: string, i?: RequestInit) => (String(u) === "/api/messages" ? new Promise<Response>((r) => { signals.push(i?.signal); answer = () => r(new Response(old)); }) : (posts.push(i?.signal), normal(u, i)))) as unknown as typeof fetch;
     await tick(20_000);
     fireEvent.click(bell()); fireEvent.click(screen.getByRole("button", { name: "همه را خواندم" }));
     expect(bell()).toHaveFocus();
     globalThis.fetch = normal; answer(); await tick(100);
     expect(bell()).toHaveAccessibleName("پیام‌ها");
     expect(signals[0]).toBeInstanceOf(AbortSignal);
+    // the «read» call can get lost as well
+    expect(posts.length).toBe(1); expect(posts[0]).toBeInstanceOf(AbortSignal);
   });
   it("a pop-up only after it was turned on and only behind another tab, with nothing about the customer", async () => {
     show(); await tick(0);

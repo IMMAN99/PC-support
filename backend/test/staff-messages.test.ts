@@ -93,6 +93,19 @@ describe("a worker's own messages", () => {
     assert.equal((await list(tech.agent)).unread, 1);
     for (const bad of [undefined, 5, "x", {}]) await post(tech.agent, "/api/messages/read-all", { until: bad }).expect(400);
   });
+  it("«read all» waits for an SMS round that holds the rows, instead of skipping them", async () => {
+    await notify(prisma, "taken_away", "t1", [tech.userId]);
+    const until = (await list(tech.agent)).items[0].createdAt;
+    let locked = () => {}; const ready = new Promise<void>((r) => { locked = r; });
+    const round = prisma.$transaction(async (tx) => {
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`staff-sms:${tech.userId}`}))`;
+      await tx.$queryRaw`SELECT id FROM staff_message WHERE "userId" = ${tech.userId} FOR UPDATE`;
+      locked(); await new Promise((r) => setTimeout(r, 400));
+    });
+    await ready;
+    await post(tech.agent, "/api/messages/read-all", { until }).expect(200); await round;
+    assert.equal((await list(tech.agent)).unread, 0);
+  });
   it("a lost role hides the messages of that role", async () => {
     await notify(prisma, "office_opened", "2026-12-26", [support.id]);
     assert.equal((await list(support.agent)).unread, 1);

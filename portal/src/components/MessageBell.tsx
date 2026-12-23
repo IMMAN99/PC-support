@@ -122,13 +122,13 @@ export function MessageBell() {
     setOpen(false);
     if (!m.unread) return;
     setData((d) => ({ unread: Math.max(0, d.unread - 1), items: d.items.map((x) => (x.id === m.id ? { ...x, unread: false } : x)) }));
-    marking.current = api(`/api/messages/${m.id}/read`, { method: "POST" }).catch(() => {});
+    marking.current = api(`/api/messages/${m.id}/read`, { method: "POST", signal: AbortSignal.timeout(15_000) }).catch(() => {});
   };
   const readAll = () => {
     button.current?.focus(); // the pressed button goes away
     const until = data.items.reduce((max, m) => (m.createdAt > max ? m.createdAt : max), "");
     setData((d) => ({ unread: 0, items: d.items.map((x) => ({ ...x, unread: false })) }));
-    marking.current = api("/api/messages/read-all", { method: "POST", json: { until } }).catch(() => {});
+    marking.current = api("/api/messages/read-all", { method: "POST", json: { until }, signal: AbortSignal.timeout(15_000) }).catch(() => {});
   };
   const { unread, items } = data;
   return (

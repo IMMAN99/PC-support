@@ -68,7 +68,7 @@ describe("who gets a message about what", () => {
         assert.deepEqual([await got("request_new", r.id), await got("onsite_waiting", r.id)], [["t2~"], ["city", "worker"]]);
         await prisma.technicianPresence.create({ data: { userId: worker.id, available: true, lastSeenAt: new Date() } });
         const s = await send();
-        assert.deepEqual([await got("request_new", s.id), await got("onsite_waiting", s.id)], [["t2~", "worker"], ["city"]]);
+        assert.deepEqual([await got("request_new", s.id), await got("onsite_waiting", s.id)], [["t2~"], ["city", "worker"]]);
       } finally { await prisma.staffRoleGrant.deleteMany({ where: { userId: worker.id, role: "city_lead" } }); }
     });
     it("giving a request back doesn't bring one's own old message back", async () => {
