@@ -8,7 +8,8 @@ Nothing here is used by the website. Work stays on `feat/own-ai`; do not merge i
 | `export_kb.js` | Reads the cards and trigger phrases from the site's knowledge file |
 | `data_tools.py` | Builds the training data and removes anything close to a test question |
 | `sheet_to_test.py` | Turns the owner's filled-in question sheet into the real test |
-| `small_model.py` | **The best model so far:** letter patterns and one classifier. Trains in seconds, no GPU |
+| `small_model.py` | Letter patterns and one classifier. Trains in seconds, no GPU |
+| `export_cpu.py` | Shrinks `bge-m3` for a server without a GPU and measures it. Together with the letter model it is the best so far |
 | `search_model.py` | The fine-tuned neural model (versions 1 to 3), kept for comparison |
 | `evaluate.py` | Compares today's rules, the model, and both together |
 | `train_on_colab.ipynb` | Runs all of it on Google Colab |
