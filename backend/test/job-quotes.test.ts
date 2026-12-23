@@ -56,6 +56,18 @@ describe("free check and quotes", () => {
     const q2 = await post(t1.agent, `/api/requests/${second.request.id}/quote`, { priceItemId: await priceId(SOFTWARE) });
     assert.deepEqual([q2.body.offPercent, q2.body.credits], [0, 30]);
   });
+  it("the discount comes back when the discounted job was refunded, and only once", async () => {
+    const first = await claimedRequest(app, t1);
+    const priced = async (requestId: string) => (await post(t1.agent, `/api/requests/${requestId}/quote`, { priceItemId: await priceId(SOFTWARE) })).body;
+    const q1 = await priced(first.request.id);
+    await prisma.quote.update({ where: { id: q1.id }, data: { status: "charged", refundedAt: new Date() } });
+    const second = await claimedRequest(app, t1, { customer: first.customer });
+    const q2 = await priced(second.request.id);
+    assert.equal(q2.offPercent, 50);
+    await prisma.quote.update({ where: { id: q2.id }, data: { status: "charged" } });
+    const third = await claimedRequest(app, t1, { customer: first.customer });
+    assert.equal((await priced(third.request.id)).offPercent, 0);
+  });
   it("custom quote needs a reason", async () => {
     const r = await claimedRequest(app, t1);
     assert.deepEqual((await post(t1.agent, `/api/requests/${r.request.id}/quote`, { credits: 40 })).body.message, "INVALID_QUOTE");
