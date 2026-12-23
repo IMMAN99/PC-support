@@ -42,7 +42,7 @@ export class CustomerPaymentsController {
     });
     const phone = (await prisma.user.findUnique({ where: { id: userId }, select: { phoneNumber: true } }))?.phoneNumber ?? undefined;
     try {
-      const { authority, redirectUrl } = await gateway().request({ amountToman, description: plan ? `خرید طرح ${plan === "home" ? "خانگی" : "اداری"} پشتیبان پی‌سی` : `خرید ${credits} اعتبار پشتیبان پی‌سی`,
+      const { authority, redirectUrl } = await gateway().request({ amountToman, description: plan ? `خرید طرح ${plan === "home" ? "خانگی" : "دفتر"} پشتیبان پی‌سی` : `خرید ${credits} اعتبار پشتیبان پی‌سی`,
         callbackUrl: `${config.baseUrl}/api/payments/callback`, mobile: phone });
       await prisma.payment.update({ where: { id: p.id }, data: { authority, status: "pending" } });
       return { paymentId: p.id, redirectUrl };
