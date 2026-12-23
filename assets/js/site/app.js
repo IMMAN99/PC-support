@@ -1895,7 +1895,8 @@
       if (!Array.isArray(days) || String(days) === String(OFFICE_CLOSED)) return;
       OFFICE_CLOSED = days;
       renderOfficeNow();
-      if (selectedBookingDateObj) initBookingCalendar();
+      // the confirm step keeps the day it shows (confirmBooking checks it); before that a closed day is picked again in sight
+      if (selectedBookingDateObj && document.getElementById('bookingStep3').classList.contains('hidden')) initBookingCalendar();
     }
     function startPresencePolling() {
       refreshPresence();
@@ -3272,6 +3273,12 @@ other: { name: "کار دیگر", type: "توضیح تو" }
           if (ta) ta.focus();
           return;
         }
+      }
+      const day = selectedBookingDateObj;
+      if (day && officeClosedOn(day.jy, day.jm, day.jd)) {   // the office closed that day while this window was open
+        goToBookingStep(2);
+        showToast(T('cal.day.off.title'));
+        return;
       }
       const visitChoice = getBookVisitChoice();
       const addressEl = document.getElementById('bookAddressInput');
