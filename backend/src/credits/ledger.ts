@@ -2,6 +2,7 @@ import { ConflictException } from "@nestjs/common";
 import type { CreditLot, LedgerReason, LotSource, Prisma } from "../generated/prisma/client.js";
 import { prisma } from "../prisma.js";
 import { readSettings } from "../policy/load.js";
+import { uncoveredQuotes } from "../wallet/wallet.js";
 
 /** The credit ledger (claude/Poshtiban_PC_Credits_Payments_Design.md §8): lots arrive, signed entries change them, nothing is edited.
  *  A lot's remaining credits = the sum of its entries; a customer's balance = the sum over their non-expired lots. */
@@ -26,23 +27,13 @@ export async function cashoutSources(db: Tx | typeof prisma = prisma): Promise<s
 }
 
 /**
- * Lots refunded for a job paid straight to its technician who has not covered it yet, with that job's quote id: usable, not cashable.
- * Covered = after the dispute the technician's wallet reached zero or more at least once, so their later debts don't count. Earnings that are
- * still waiting, disputed or taken back don't cover anything.
- * The lot's own arrival entry carries the quote id; a refund of a job paid with such a lot hands it on (refundQuote).
+ * Lots refunded for a job paid straight to its technician who has not covered it yet (uncoveredQuotes), with that job's quote id: usable, not
+ * cashable. The lot's own arrival entry carries the quote id; a refund of a job paid with such a lot hands it on (refundQuote).
  */
 async function uncoveredLots(db: Tx | typeof prisma, userId: string): Promise<Map<string, string>> {
-  const rows = await db.$queryRaw<{ lotId: string; quoteId: string }[]>`
-    SELECT e."lotId", e."quoteId" FROM ledger_entry e JOIN quote q ON q.id = e."quoteId" AND q."payMethod" = 'direct'
-    WHERE e."userId" = ${userId} AND e.reason = 'adjustment' AND e.change > 0 AND q."technicianId" IS NOT NULL
-      AND NOT EXISTS (
-        SELECT 1 FROM (
-          SELECT w."createdAt", SUM(w.change) OVER (ORDER BY w."createdAt", w.id) AS total
-          FROM tech_wallet_entry w WHERE NOT (w.reason IN ('job_earning', 'earning_reversal') AND (COALESCE(w."availableAt" > ${new Date()}, false)
-            OR EXISTS (SELECT 1 FROM dispute o WHERE o."quoteId" = w."quoteId" AND o.status = 'open')
-            OR EXISTS (SELECT 1 FROM tech_wallet_entry r WHERE r."quoteId" = w."quoteId" AND r.reason = 'earning_reversal'))) AND w."technicianId" = q."technicianId") s
-        WHERE s.total >= 0 AND s."createdAt" >= (SELECT MAX(d."createdAt") FROM tech_wallet_entry d WHERE d."quoteId" = q.id))`;
-  return new Map(rows.map((r) => [r.lotId, r.quoteId]));
+  const rows = await db.ledgerEntry.findMany({ where: { userId, reason: "adjustment", change: { gt: 0 }, quoteId: { not: null } }, select: { lotId: true, quoteId: true } });
+  const open = new Set(await uncoveredQuotes(db, rows.map((r) => r.quoteId as string)));
+  return new Map(rows.filter((r) => open.has(r.quoteId as string)).map((r) => [r.lotId, r.quoteId as string]));
 }
 
 export async function balanceOf(userId: string, db: Tx | typeof prisma = prisma): Promise<{ available: number; cashable: number; held: number; heldForJobs: number }> {

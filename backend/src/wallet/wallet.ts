@@ -1,5 +1,5 @@
 import { ConflictException } from "@nestjs/common";
-import type { WalletReason } from "../generated/prisma/client.js";
+import { Prisma, type WalletReason } from "../generated/prisma/client.js";
 import { readSettings } from "../policy/load.js";
 import type { Tx } from "../jobs/jobs.js";
 import { prisma } from "../prisma.js";
@@ -11,14 +11,57 @@ export async function lockWallet(tx: Tx, technicianId: string): Promise<void> {
   await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`wallet:${technicianId}`}))`;
 }
 
-/** Available = every line except waiting earnings; an earning waits until availableAt and while its quote has an open dispute.
+/** Is wallet line `w` an earning that still waits: before availableAt, during an open dispute, or paid with refunded credit whose
+ *  first technician hasn't covered it (`open`, from uncoveredQuotes). A reversed earning no longer waits. */
+const waits = (open: string[], now: Date) => Prisma.sql`(w.reason = 'job_earning' AND (COALESCE(w."availableAt" > ${now}, false)
+  OR EXISTS (SELECT 1 FROM dispute d WHERE d."quoteId" = w."quoteId" AND d.status = 'open')
+  OR EXISTS (SELECT 1 FROM ledger_entry h JOIN ledger_entry a ON a."lotId" = h."lotId" AND a.reason = 'adjustment' AND a."quoteId" = ANY(${open})
+             WHERE h."quoteId" = w."quoteId" AND h.reason = 'job_hold'))
+  AND NOT EXISTS (SELECT 1 FROM tech_wallet_entry r WHERE r."quoteId" = w."quoteId" AND r.reason = 'earning_reversal'))`;
+
+/**
+ * Of the given jobs, those paid straight to their technician and refunded as credit, whose technician has not covered the refund yet.
+ * Covered = after the dispute the technician's wallet reached zero or more at least once, so their later debts don't count. Earnings that
+ * are still waiting, disputed or taken back don't cover anything; nor do earnings paid with someone else's uncovered refund, so all such
+ * jobs are settled together, round by round, until no more of them turns out to be covered.
+ */
+export async function uncoveredQuotes(db: Tx | typeof prisma, quoteIds: string[], now = new Date()): Promise<string[]> {
+  if (!quoteIds.length) return [];
+  const wanted = await db.quote.count({ where: { id: { in: quoteIds }, payMethod: "direct", technicianId: { not: null } } });
+  if (!wanted) return []; // the usual case: nothing to work out
+  let open = (await db.quote.findMany({ where: { payMethod: "direct", technicianId: { not: null }, dispute: { status: "approved" } }, select: { id: true } })).map((q) => q.id);
+  open = [...new Set([...open, ...quoteIds])];
+  for (;;) {
+    const still = (await db.$queryRaw<{ id: string }[]>`
+      SELECT q.id FROM quote q WHERE q.id = ANY(${open}) AND q."payMethod" = 'direct' AND q."technicianId" IS NOT NULL AND NOT EXISTS (
+        SELECT 1 FROM (
+          SELECT w."createdAt", SUM(w.change) OVER (ORDER BY w."createdAt", w.id) AS total
+          FROM tech_wallet_entry w WHERE w."technicianId" = q."technicianId" AND NOT ${waits(open, now)}
+            AND NOT (w.reason IN ('job_earning', 'earning_reversal') AND EXISTS (SELECT 1 FROM tech_wallet_entry r WHERE r."quoteId" = w."quoteId" AND r.reason = 'earning_reversal'))) s
+        WHERE s.total >= 0 AND s."createdAt" >= (SELECT MAX(d."createdAt") FROM tech_wallet_entry d WHERE d."quoteId" = q.id))`).map((q) => q.id);
+    if (still.length === open.length) return still.filter((id) => quoteIds.includes(id));
+    open = still;
+  }
+}
+
+/** The technician's jobs that were paid with refunded credit nobody has covered yet, each with the refunded job behind it. */
+export async function owedBehind(db: Tx | typeof prisma, technicianId: string, now = new Date()): Promise<{ quoteId: string; behind: string }[]> {
+  const rows = await db.$queryRaw<{ quoteId: string; behind: string }[]>`
+    SELECT DISTINCT w."quoteId", a."quoteId" AS behind FROM tech_wallet_entry w
+    JOIN ledger_entry h ON h."quoteId" = w."quoteId" AND h.reason = 'job_hold'
+    JOIN ledger_entry a ON a."lotId" = h."lotId" AND a.reason = 'adjustment' AND a."quoteId" IS NOT NULL
+    WHERE w."technicianId" = ${technicianId} AND w.reason = 'job_earning'`;
+  const open = new Set(await uncoveredQuotes(db, rows.map((r) => r.behind), now));
+  return rows.filter((r) => open.has(r.behind));
+}
+
+/** Available = every line except waiting earnings; an earning waits until availableAt, while its quote has an open dispute, and while it was paid with uncovered credit.
  *  A reversed earning is settled at once (its reversal already counts), so an approved dispute leaves no false debt. */
 export async function walletOf(db: Tx | typeof prisma, technicianId: string, now = new Date()): Promise<{ available: number; waiting: number; total: number }> {
+  const open = (await owedBehind(db, technicianId, now)).map((r) => r.behind);
   const [r] = await db.$queryRaw<{ total: bigint | null; waiting: bigint | null }[]>`
     SELECT SUM(w.change) AS total,
-           SUM(w.change) FILTER (WHERE w.reason = 'job_earning' AND (w."availableAt" > ${now}
-             OR EXISTS (SELECT 1 FROM dispute d WHERE d."quoteId" = w."quoteId" AND d.status = 'open'))
-             AND NOT EXISTS (SELECT 1 FROM tech_wallet_entry r WHERE r."quoteId" = w."quoteId" AND r.reason = 'earning_reversal')) AS waiting
+           SUM(w.change) FILTER (WHERE ${waits(open, now)}) AS waiting
     FROM tech_wallet_entry w WHERE w."technicianId" = ${technicianId}`;
   const total = Number(r?.total ?? 0), waiting = Number(r?.waiting ?? 0);
   return { available: total - waiting, waiting, total };

@@ -8,7 +8,8 @@ import { claimedRequest, jobCast, post, type Tech } from "./job-helpers.js";
 import { chargeQuote, chargeVisit } from "../src/jobs/jobs.js";
 import { sweepJobs } from "../src/jobs/sweep.js";
 import { isNight } from "../src/wallet/earnings.js";
-import { walletOf } from "../src/wallet/wallet.js";
+import { addWalletLine, walletOf } from "../src/wallet/wallet.js";
+import { addLot, holdForQuote } from "../src/credits/ledger.js";
 import { walletView } from "../src/wallet/technician-wallet.controller.js";
 
 const HOUR = 3_600_000;
@@ -82,6 +83,65 @@ describe("technicians earn on charge", () => {
     finally { await prisma.setting.deleteMany({ where: { key: "pay.share_percent" } }); }
     await prisma.techWalletEntry.create({ data: { technicianId: t, change: -1000, reason: "repayment" } });
     assert.deepEqual((await walletView(t)).lines.map((l) => l.percent), [null, 61, 75, 75, 75]);
+  });
+  /** A daytime job of `parts` credits per lot, done by `technicianId` and charged. */
+  async function paidWith(technicianId: string, parts: [source: "purchase" | "goodwill" | "refund", credits: number, giver?: string][]) {
+    const c = await customerAgent(app);
+    for (const [source, credits, giver] of parts) {
+      const a = giver ? await prisma.creditAdjustment.create({ data: { userId: c.userId, kind: "goodwill", credits, reason: "هدیه", status: "approved", preparedBy: "x", approvedBy: giver } }) : null;
+      await prisma.$transaction((tx) => addLot(tx, { userId: c.userId, source, credits, tomanPerCredit: source === "goodwill" ? 0 : 7000, adjustmentId: a?.id, reason: "adjustment" }));
+    }
+    const credits = parts.reduce((n, p) => n + p[1], 0);
+    const q = await doneQuote(technicianId, tehran(12, 0));
+    await prisma.$transaction(async (tx) => {
+      const { tomanValue } = await holdForQuote(tx, c.userId, credits, q.id);
+      await tx.quote.update({ where: { id: q.id }, data: { customerId: c.userId, credits, tomanValue } });
+    });
+    await charge(q.id);
+    return { q, customerId: c.userId };
+  }
+  it("gift credit earns the normal share at 7,000 Toman, alone or mixed; the job's own value stays what was paid", async () => {
+    const gift = await paidWith(t2.userId, [["goodwill", 30]]);
+    assert.deepEqual((await earning(gift.q.id)).map((e) => e.change), [147_000]);
+    const mixed = await paidWith(t2.userId, [["goodwill", 30], ["purchase", 60]]);
+    assert.deepEqual((await earning(mixed.q.id)).map((e) => e.change), [441_000]);
+    assert.equal((await prisma.quote.findUniqueOrThrow({ where: { id: mixed.q.id } })).tomanValue, 420_000);
+    const lines = (await walletView(t2.userId)).lines;
+    assert.deepEqual([gift, mixed].map((x) => lines.find((l) => l.change === (x === gift ? 147_000 : 441_000))?.percent), [70, 70]);
+  });
+  it("nobody earns on gift credit they gave themselves", async () => {
+    const own = await paidWith(md.id, [["goodwill", 30, md.id], ["purchase", 10]]);
+    assert.deepEqual((await earning(own.q.id)).map((e) => e.change), [49_000]); // only the 10 bought credits
+    const others = await paidWith(md.id, [["goodwill", 30, finance.id]]);
+    assert.deepEqual((await earning(others.q.id)).map((e) => e.change), [147_000]);
+  });
+  it("credit a technician still owes for: whoever is paid with it waits, and gets it once the debt is covered", async () => {
+    const c = await customerAgent(app);
+    const direct = await doneQuote(t1.userId);
+    await prisma.quote.update({ where: { id: direct.id }, data: { status: "charged", payMethod: "direct", refundedAt: new Date() } });
+    const before1 = (await walletOf(prisma, t1.userId)).available;
+    await prisma.$transaction(async (tx) => {
+      await addWalletLine(tx, { technicianId: t1.userId, quoteId: direct.id, change: -before1 - 630_000, reason: "dispute_refund" });
+      await addLot(tx, { userId: c.userId, source: "refund", credits: 90, tomanPerCredit: 7000, reason: "adjustment", quoteId: direct.id });
+    });
+    const someone = (await prisma.user.create({ data: { id: randomUUID(), name: "ک", email: `wu-${Date.now()}@example.test`, role: "technician" } })).id;
+    const job = async (credits: number, technicianId: string) => {
+      const q = await doneQuote(technicianId, new Date(tehran(12, 0).getTime() - 96 * HOUR));
+      await prisma.$transaction((tx) => holdForQuote(tx, c.userId, credits, q.id));
+      await prisma.quote.update({ where: { id: q.id }, data: { credits, tomanValue: credits * 7000 } });
+      await charge(q.id);
+      return q;
+    };
+    await job(50, someone);
+    assert.deepEqual(await walletOf(prisma, someone), { available: 0, waiting: 245_000, total: 245_000 });
+    assert.deepEqual((await walletView(someone)).lines.map((l) => [l.waiting, l.waitingFor]), [[true, "repayment"]]);
+    // working for that same credit doesn't cover the debt behind it
+    await job(40, t1.userId);
+    assert.equal((await walletOf(prisma, t1.userId)).available, -630_000);
+    assert.equal((await walletOf(prisma, someone)).available, 0);
+    await prisma.$transaction((tx) => addWalletLine(tx, { technicianId: t1.userId, change: 630_000, reason: "repayment", bankRef: "REF-COVER" }));
+    assert.deepEqual(await walletOf(prisma, someone), { available: 245_000, waiting: 0, total: 245_000 });
+    assert.equal((await walletOf(prisma, t1.userId)).available, 196_000);
   });
   it("night window crosses midnight", () => {
     assert.deepEqual([tehran(23, 30), tehran(6, 59), tehran(7, 0), tehran(21, 59), tehran(22, 0)].map((d) => isNight(d, 22, 7)), [true, true, false, false, true]);
