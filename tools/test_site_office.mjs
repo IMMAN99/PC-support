@@ -39,3 +39,18 @@ test('every holiday is a real date, written once, in order', () => {
   assert.ok(h.length > 20 && h.every(d => /^14\d\d-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/.test(d)));
   assert.deepEqual(h, [...new Set(h)].sort());
 });
+test('closing a day picks another one only while the calendar is in sight', () => {
+  const fn = src.slice(src.indexOf('function setOfficeClosed'), src.indexOf('function startPresencePolling'));
+  const picked = step => {
+    let n = 0;
+    const box = { document: { getElementById: id => ({ classList: { contains: () => id !== 'bookingStep' + step } }) }, renderOfficeNow() {}, initBookingCalendar() { n++; }, selectedBookingDateObj: {} };
+    vm.runInNewContext('let OFFICE_CLOSED = [];' + fn + "\nsetOfficeClosed(['1405-10-05']);", box);
+    return n;
+  };
+  assert.deepEqual([1, 2, 3, 4].map(picked), [0, 1, 0, 0]);
+});
+test('a day that closed while the form was open is not sent', () => {
+  const at0 = src.indexOf('async function confirmBooking');
+  const guard = src.indexOf('officeClosedOn(day.jy', at0), send = src.indexOf('submitServiceRequest(', at0);
+  assert.ok(guard > at0 && guard < send);
+});

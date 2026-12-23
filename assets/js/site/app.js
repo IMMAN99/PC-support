@@ -1895,8 +1895,8 @@
       if (!Array.isArray(days) || String(days) === String(OFFICE_CLOSED)) return;
       OFFICE_CLOSED = days;
       renderOfficeNow();
-      // the confirm step keeps the day it shows (confirmBooking checks it); before that a closed day is picked again in sight
-      if (selectedBookingDateObj && document.getElementById('bookingStep3').classList.contains('hidden')) initBookingCalendar();
+      // only a calendar in sight picks again: the confirm step keeps the day it shows (confirmBooking checks it), and so does the success page
+      if (!document.getElementById('bookingStep2').classList.contains('hidden')) initBookingCalendar();
     }
     function startPresencePolling() {
       refreshPresence();
