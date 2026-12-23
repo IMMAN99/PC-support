@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link, useParams } from "react-router";
+import { usePermissions } from "../session";
 import { api, faDate, faDigits, jalaliDateTimeToIso } from "../api";
 import { DOCS, itemLabel, SKILLS, STATUS, TOOLS } from "../fa";
 import { Card, ErrorNote, JalaliDateTime, StatusBadge, useAction, useConfirm } from "../components/ui";
@@ -25,6 +26,8 @@ export function AdminReview() {
   const [loadError, setLoadError] = useState<unknown>(null);
   const act = useAction();
   const { confirm, dialog } = useConfirm();
+  const { can } = usePermissions();
+  const decides = can("applications.decide");
   const load = useCallback(() => api<Detail>(`/api/admin/applications/${id}`).then(setD).catch(setLoadError), [id]);
   useEffect(() => { void load(); }, [load]);
   const [reason, setReason] = useState("");
@@ -67,7 +70,7 @@ export function AdminReview() {
         </Card>
       </div>
 
-      <Card title="مدارک" icon="list">
+      {can("documents.view") && <Card title="مدارک" icon="list">
         {d.missing.length > 0 && <div className="note warn">کامل نیست: {d.missing.map(itemLabel).join("، ")}</div>}
         <div className="table-wrap"><table className="cards-on-phone">
           <thead><tr><th>نوع</th><th>فایل</th><th>حجم</th><th>زمان</th><th></th></tr></thead>
@@ -78,10 +81,11 @@ export function AdminReview() {
           </tr>)}</tbody>
         </table></div>
         <p className="muted small">هر بار مشاهدهٔ مدرک در گزارش فعالیت ثبت می‌شود.</p>
-      </Card>
+      </Card>}
 
       <Card title="مصاحبه" icon="calendar">
         {a.interviewOutcome && <p>نتیجهٔ ثبت‌شده: {OUTCOME[a.interviewOutcome]} {a.interviewAt && `· ${faDate(a.interviewAt)}`} {a.interviewNotes && `· ${a.interviewNotes}`}</p>}
+        {!decides ? !a.interviewOutcome && <p className="muted">هنوز ثبت نشده.</p> : <>
         <div className="grid2">
           <label className="field"><span>نتیجه</span>
             <select value={interview.outcome} onChange={(e) => setInterview({ ...interview, outcome: e.target.value })}>
@@ -96,12 +100,13 @@ export function AdminReview() {
             outcome: interview.outcome, notes: interview.notes, heldAt: heldIso ? new Date(heldIso).toISOString() : null } });
           await load();
         })}>ثبت مصاحبه</button>
+        </>}
       </Card>
 
-      <Card title="تصمیم" icon="shield">
+      {(decides || !!a.decisionReason || (a.status === "approved" && can("technicians.senior_set"))) && <Card title="تصمیم" icon="shield">
         {a.decisionReason && <p className="muted small">آخرین دلیل ثبت‌شده: {a.decisionReason}</p>}
-        {a.status === "submitted" && <button type="button" className="btn-primary" disabled={act.busy} onClick={() => void post("open")}>شروع بررسی</button>}
-        {a.status === "under_review" && <>
+        {decides && a.status === "submitted" && <button type="button" className="btn-primary" disabled={act.busy} onClick={() => void post("open")}>شروع بررسی</button>}
+        {decides && a.status === "under_review" && <>
           <div className="decision">
             <h3>تأیید</h3>
             <p className="muted small">کارشناس می‌تواند درخواست مشتری بگیرد.</p>
@@ -125,7 +130,7 @@ export function AdminReview() {
               onClick={async () => { if (await confirm({ title: "این درخواست رد شود؟", message: "دلیل رد برای کارشناس نمایش داده می‌شود.", confirmLabel: "رد درخواست", destructive: true })) void post("reject", { reason: reason.trim() }); }}>رد</button>
           </div>
         </>}
-        {["approved", "suspended"].includes(a.status) && <>
+        {decides && ["approved", "suspended"].includes(a.status) && <>
           <label className="field mt-16"><span>دلیل (برای رد، تعلیق یا لغو لازم است؛ به کارشناس نشان داده می‌شود)</span>
             <textarea value={reason} onChange={(e) => setReason(e.target.value)} /></label>
           <div className="row">
@@ -135,22 +140,22 @@ export function AdminReview() {
               onClick={async () => { if (await confirm({ title: "همکاری برای همیشه لغو شود؟", confirmLabel: "لغو همکاری", destructive: true })) void post("revoke", { reason }); }}>لغو همکاری</button>}
           </div>
         </>}
-        {a.status === "approved" && <div className="row mt-16">
+        {a.status === "approved" && can("technicians.senior_set") && <div className="row mt-16">
           <span>سطح: {d.user.isSenior ? "کارشناس ارشد" : "کارشناس"}</span>
           <button type="button" className="btn-ghost" disabled={act.busy} onClick={() => act.run(async () => {
             await api(`/api/admin/technicians/${a.userId}/senior`, { method: "POST", json: { isSenior: !d.user.isSenior } }); await load();
           })}>{d.user.isSenior ? "برداشتن سطح ارشد" : "ارشد کردن"}</button>
         </div>}
-      </Card>
+      </Card>}
 
       <Card title="یادداشت‌های داخلی" icon="inbox">
         <p className="muted small">فقط مدیرها می‌بینند.</p>
         <ul>{a.notes.map((n) => <li key={n.id} className="user-text">{n.body} <span className="muted small">· {faDate(n.createdAt)}</span></li>)}</ul>
-        <label className="field"><span className="sr-only">یادداشت جدید</span>
+        {decides && <><label className="field"><span className="sr-only">یادداشت جدید</span>
           <textarea value={note} onChange={(e) => setNote(e.target.value)} placeholder="یادداشت جدید…" /></label>
         <button type="button" className="btn-ghost" disabled={act.busy || !note.trim()} onClick={() => act.run(async () => {
           await api(`/api/admin/applications/${a.id}/notes`, { method: "POST", json: { body: note } }); setNote(""); await load();
-        })}>افزودن یادداشت</button>
+        })}>افزودن یادداشت</button></>}
       </Card>
 
       <Card title="پذیرش متن‌ها" icon="history">

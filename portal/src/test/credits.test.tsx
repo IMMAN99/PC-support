@@ -52,7 +52,9 @@ describe("customer credits page", () => {
   it("links to the terms on the public site", async () => {
     Object.defineProperty(window, "location", { configurable: true, value: { ...window.location, protocol: "https:", hostname: "portal.example.test", port: "", assign } });
     show("/customer/credits");
-    expect((await screen.findByRole("link", { name: "شرایط استفاده" })).getAttribute("href")).toBe("https://example.test/#terms");
+    await screen.findByText(/اگر کاری انجام نشود/);
+    expect(screen.getAllByRole("link", { name: "شرایط استفاده" }).map((l) => l.getAttribute("href"))).toEqual(["https://example.test/terms.html", "https://example.test/terms.html"]); // the pay box and the page foot
+    expect(screen.getByRole("link", { name: "حریم خصوصی" }).getAttribute("href")).toBe("https://example.test/privacy.html");
   });
   it("pack cards show their Toman prices", async () => {
     show("/customer/credits");

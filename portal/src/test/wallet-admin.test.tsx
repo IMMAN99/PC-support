@@ -93,4 +93,16 @@ describe("staff wallets and payouts", () => {
     await waitFor(() => expect(document.getElementById("adminMenu")!.textContent).toContain("کیف پول کارشناس‌ها"));
     expect(document.getElementById("adminMenu")!.textContent).toContain("برداشت کارشناس‌ها");
   });
+  it("whoever releases a withdrawal sees that the technician's work was stopped", async () => {
+    serve(FINANCE, { "/api/admin/payouts": () => [200, [P("prepared", { technicianStatus: "revoked" }), P("requested", { technicianStatus: "approved" })]] });
+    show("/admin/payouts");
+    expect((await screen.findAllByText("همکاری لغو شده")).length).toBe(1);
+  });
+  it("whoever approves a gift sees what it can cost the company", async () => {
+    serve({ roles: ["finance_manager"], actions: ["balances.view", "adjustments.approve"] }, { "/api/admin/adjustments": () => [200, [
+      { id: "g", kind: "goodwill", credits: 30, reason: "جبران", status: "prepared", preparedBy: "x", createdAt: "2026-12-19T08:00:00Z", maxCostToman: 163800 },
+      { id: "r", kind: "refund", credits: 30, reason: "بازگشت", status: "prepared", preparedBy: "x", createdAt: "2026-12-19T08:00:00Z", maxCostToman: null }]] });
+    show("/admin/adjustments");
+    expect((await screen.findAllByText(/هزینه برای شرکت: تا ۱۶۳٬۸۰۰ تومان/)).length).toBe(1);
+  });
 });

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { api, faDate, faDigits, latinDigits } from "../api";
+import { STATUS } from "../fa";
 import { ErrorNote, useAction } from "../components/ui";
 import { usePermissions, useSession } from "../session";
 import { PAYOUT_STATUS, type Wallet, WalletLines } from "./TechnicianWallet";
@@ -92,7 +93,7 @@ export function AdminCredits() {
 export function AdminAdjustments() {
   const { can } = usePermissions();
   const { me } = useSession();
-  const { rows, error, load } = useList<{ id: string; kind: string; credits: number; reason: string; status: string; preparedBy: string; createdAt: string }>("/api/admin/adjustments?status=prepared");
+  const { rows, error, load } = useList<{ id: string; kind: string; credits: number; reason: string; status: string; preparedBy: string; createdAt: string; maxCostToman?: number | null }>("/api/admin/adjustments?status=prepared");
   const act = useAction();
   const [reject, setReject] = useState<{ id: string; reason: string } | null>(null);
   const approve = (id: string) => void act.run(async () => { await api(`/api/admin/adjustments/${id}/approve`, { method: "POST", json: {} }); load(); });
@@ -103,6 +104,7 @@ export function AdminAdjustments() {
     {rows && (rows.length ? <ul className="plain">{rows.map((a) => <li key={a.id} className="card onsite-row">
       <p><strong>{ADJ_KIND[a.kind] ?? a.kind}</strong> · {n(a.credits)} اعتبار · {faDate(a.createdAt)}</p>
       <p className="user-text">{a.reason}</p>
+      {!!a.maxCostToman && <p className="muted small">هزینه برای شرکت: تا {n(a.maxCostToman)} تومان (سهم کارشناس از کاری که با این هدیه پرداخت شود)</p>}
       {can("adjustments.approve") && <div className="row-actions">
         {a.preparedBy !== me?.id ? <button type="button" className="btn btn-primary" disabled={act.busy} onClick={() => approve(a.id)}>تأیید</button>
           : <span className="muted small">خودت ثبتش کرده‌ای؛ کس دیگری باید تأیید کند.</span>}
@@ -289,7 +291,7 @@ export function AdminDebts() {
   </main>;
 }
 
-interface Payout { id: string; technicianId: string; technicianName: string | null; amountToman: number; sheba: string; shebaHolder: string; status: string;
+interface Payout { id: string; technicianId: string; technicianName: string | null; technicianStatus?: string | null; amountToman: number; sheba: string; shebaHolder: string; status: string;
   preparedBy: string | null; approvedBy: string | null; createdAt: string }
 /** «برداشت کارشناس‌ها»: billing prepares, finance approves, billing records the bank transfer (pay design §9 rule 10). */
 export function AdminPayouts() {
@@ -305,6 +307,7 @@ export function AdminPayouts() {
     <p><strong>{n(p.amountToman)} تومان</strong> · {PAYOUT_STATUS[p.status] ?? p.status}</p>
     <p><span dir="ltr" className="mono">{p.sheba}</span> · <span className="user-text">{p.shebaHolder}</span></p>
     <p className="muted small"><span className="user-text">{p.technicianName ?? "—"}</span> · {faDate(p.createdAt)}</p>
+    {(p.technicianStatus === "suspended" || p.technicianStatus === "revoked") && <p><span className="badge warn">{STATUS[p.technicianStatus]}</span></p>}
     {isOpen(p) && <div className="row-actions">
       {p.status === "requested" && can("payouts.prepare") && <button type="button" className="btn btn-primary" disabled={act.busy} onClick={() => post(p.id, "prepare")}>آماده‌سازی</button>}
       {p.status === "prepared" && can("payouts.approve") && (p.preparedBy !== me?.id
@@ -333,7 +336,7 @@ export function AdminPayouts() {
   </main>;
 }
 
-const PLAN_NAME: Record<string, string> = { home: "خانگی", office: "اداری" };
+const PLAN_NAME: Record<string, string> = { home: "خانگی", office: "دفتر" };
 /** «اشتراک‌ها»: who is subscribed and until when (plans design §11). Read-only. */
 export function AdminSubscriptions() {
   const [state, setState] = useState("active");
