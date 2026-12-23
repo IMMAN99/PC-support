@@ -1,8 +1,8 @@
 import { SmsError, sendVisitReminder } from "../messaging/messaging.js";
 import { prisma } from "../prisma.js";
-import { markMissed, OFFICE } from "./closing.js";
+import { markMissed } from "./closing.js";
 import { loseTime } from "./lost.js";
-import { addDays, smsDate, smsTime, tehranAt, tehranIso } from "./office-days.js";
+import { addDays, OFFICE, smsDate, smsTime, tehranAt, tehranIso } from "./office-days.js";
 
 const HOUR = 3_600_000;
 const later = (a: Date, b: Date) => (a > b ? a : b);

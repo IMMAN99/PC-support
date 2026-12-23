@@ -3,12 +3,10 @@ import { Prisma } from "../generated/prisma/client.js";
 import { sendClosureNotice } from "../messaging/messaging.js";
 import { readSettings, setSetting, SETTING_KEYS } from "../policy/load.js";
 import { prisma } from "../prisma.js";
-import { dayLabel, isClosedAt, openDays, SLOTS, smsDate, tehranIso } from "./office-days.js";
+import { dayLabel, isClosedAt, OFFICE, openDays, SLOTS, smsDate, tehranIso } from "./office-days.js";
 
 type Tx = Prisma.TransactionClient;
 const KEY = "office.closed_days";
-/** A confirmed office time, whatever the request began as: a remote job can end with an office appointment. */
-export const OFFICE = { status: "appointment_scheduled", appointmentKind: "office", isSample: false } as const;
 
 /** Closing days and setting office times wait for each other, so no time slips into a day that is just being closed. */
 export const lockOfficeDays = (tx: Tx) => tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext('office-days'))`;

@@ -90,8 +90,8 @@ export async function readSettings(db: Pick<typeof prisma, "setting"> = prisma):
   return out;
 }
 
-export async function loadEnv(): Promise<Env> {
-  const s = await readSettings();
+export async function loadEnv(db?: Pick<typeof prisma, "setting">): Promise<Env> {
+  const s = await readSettings(db);
   return {
     stage: s.stage as number,
     strict: s["separation.strict"] as boolean,

@@ -1,7 +1,6 @@
 import { sendVisitCancelled } from "../messaging/messaging.js";
 import { prisma } from "../prisma.js";
-import { OFFICE } from "./closing.js";
-import { smsDate, tehranIso } from "./office-days.js";
+import { OFFICE, smsDate, tehranIso } from "./office-days.js";
 
 /** The history line of a cancelled time; the customer's page turns it into its own words. */
 export const TIME_LOST = "office closed: time cancelled";
