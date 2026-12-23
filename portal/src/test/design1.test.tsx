@@ -1,5 +1,5 @@
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { MemoryRouter } from "react-router";
+import { MemoryRouter, useNavigate } from "react-router";
 import { App, titleFor } from "../App";
 import { SessionProvider } from "../session";
 import { StatusBadge, useConfirm } from "../components/ui";
@@ -82,6 +82,19 @@ describe("route titles, skip link, focus (PA11Y-02)", () => {
     const link = [...document.querySelectorAll("#adminMenu a")].find((a) => a.textContent === "گزارش فعالیت")!;
     await act(async () => { fireEvent.click(link); });
     await waitFor(() => expect(document.title).toBe("گزارش فعالیت | پشتیبان پی‌سی"));
+    await waitFor(() => expect(screen.getByRole("heading", { level: 1 })).toHaveFocus());
+  });
+  it("moves focus to the heading on Back to the first page too, but not on the first load", async () => {
+    serve(null);
+    const Go = () => { const go = useNavigate(); return <><button onClick={() => go("/signup")}>go</button><button onClick={() => go(-1)}>back</button></>; };
+    render(<SessionProvider><MemoryRouter initialEntries={["/signin"]}><App /><Go /></MemoryRouter></SessionProvider>);
+    await screen.findByRole("heading", { level: 1 });
+    await act(async () => { await new Promise((r) => setTimeout(r, 20)); });
+    expect(document.body).toHaveFocus();
+    fireEvent.click(screen.getByRole("button", { name: "go" }));
+    await waitFor(() => expect(screen.getByRole("heading", { level: 1 })).toHaveFocus());
+    fireEvent.click(screen.getByRole("button", { name: "back" }));
+    await waitFor(() => expect(document.title).toContain("ورود"));
     await waitFor(() => expect(screen.getByRole("heading", { level: 1 })).toHaveFocus());
   });
 });

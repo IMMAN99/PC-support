@@ -32,7 +32,7 @@ const AdminTotp = admin("AdminTotp"), AdminHome = admin("AdminHome"), AdminAppli
   AdminJobs = admin("AdminJobs"), AdminDebts = admin("AdminDebts"), AdminPayouts = admin("AdminPayouts"), AdminSubscriptions = admin("AdminSubscriptions");
 const AdminOutbox = import.meta.env.DEV ? group(() => import("./pages/AdminOutbox"))("AdminOutbox") : null; // C-23: development builds only
 
-/** A page file that cannot load (an old tab after a new deploy) shows `fallback` instead of a blank page; going to another page tries again. */
+/** A page file that cannot load (an old tab after a new deploy) shows `fallback` instead of a blank page. React keeps the failure for that group, so only the reload in `fallback` tries it again. */
 class LoadBoundary extends Component<{ at: string; fallback: (error: unknown) => ReactNode; children: ReactNode }, { error: unknown }> {
   state = { error: null as unknown };
   static getDerivedStateFromError(error: unknown) { return { error }; }
@@ -102,10 +102,11 @@ export function titleFor(pathname: string): string {
 }
 
 /** After a route change (not the first load), moves focus to the page heading so screen readers announce the new page. Inside Suspense, so it waits for the page's file. */
-function RouteFocus({ firstKey }: { firstKey: string }) {
+function RouteFocus({ first }: { first: { current: string | null } }) {
   const { pathname, key } = useLocation();
   useEffect(() => {
-    if (key === firstKey) return;
+    if (key === first.current) return;
+    first.current = null;   // Back to the first page is a route change like any other
     const t = setTimeout(() => {
       const target = document.querySelector<HTMLElement>("main h1") ?? document.querySelector<HTMLElement>("main");
       if (!target) return;
@@ -224,7 +225,7 @@ function AdminStart() {
 export function App() {
   const { me } = useSession();
   const { pathname, key } = useLocation();
-  const firstKey = useRef(key);
+  const first = useRef<string | null>(key);
   useEffect(() => { document.title = titleFor(pathname); }, [pathname]);
   return (
     <div className={`pv-shell${hasSide(me) ? " has-side" : ""}`}>
@@ -284,7 +285,7 @@ export function App() {
         <Route path="/customer/info" element={<Require role="customer"><CustomerInfo /></Require>} />
         <Route path="*" element={<main><h1>صفحه پیدا نشد</h1><Link to="/">بازگشت</Link></main>} />
       </Routes>
-      <RouteFocus firstKey={firstKey.current} />
+      <RouteFocus first={first} />
       </Suspense>
       </LoadBoundary>
       </div>
