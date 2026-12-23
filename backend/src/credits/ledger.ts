@@ -7,6 +7,8 @@ import { readSettings } from "../policy/load.js";
  *  A lot's remaining credits = the sum of its entries; a customer's balance = the sum over their non-expired lots. */
 type Tx = Prisma.TransactionClient;
 const YEAR_MS = 365 * 86_400_000;
+/** Refunded money that ran out while the company or a job held it can be used or asked for again this long. */
+const GRACE_MS = 30 * 86_400_000;
 const OPEN_CASHOUT = ["requested", "prepared", "approved"] as const;
 
 /** Serialises every balance change of one customer, so two holds can't both spend the same credits. */
@@ -92,16 +94,26 @@ export async function holdCashable(tx: Tx, userId: string, credits: number, cash
   return { amountToman };
 }
 
-/** Gives a cash-out's held credits back; credits whose lot has expired meanwhile expire at once. */
-export async function releaseHold(tx: Tx, cashoutId: string): Promise<void> {
-  const holds = await tx.ledgerEntry.findMany({ where: { cashoutId, reason: "cashout_hold" }, include: { lot: true } });
-  if (holds[0]?.userId) await lockUser(tx, holds[0].userId);
+/** Gives held credits back. If their lot has expired meanwhile they expire at once, except refunded money: that gets GRACE_MS more. */
+async function giveBack(tx: Tx, of: { cashoutId: string } | { quoteId: string }, held: LedgerReason, released: LedgerReason): Promise<void> {
+  const find = () => tx.ledgerEntry.findMany({ where: { ...of, reason: held }, include: { lot: true } });
+  const owner = (await find())[0]?.userId;
+  if (owner) await lockUser(tx, owner);
   const now = new Date();
-  for (const h of holds) {
-    await tx.ledgerEntry.create({ data: { userId: h.userId, lotId: h.lotId, change: -h.change, reason: "cashout_release", cashoutId } });
-    if (h.lot.expiresAt <= now) await tx.ledgerEntry.create({ data: { userId: h.userId, lotId: h.lotId, change: h.change, reason: "expire", cashoutId } });
+  for (const h of await find()) { // read again under the lock: the lot's expiry may have moved
+    const expired = h.lot.expiresAt <= now;
+    const grace = expired && h.lot.source === "refund";
+    if (grace) {
+      const [rest] = await remaining(tx, { id: h.lotId });
+      if (rest) await tx.ledgerEntry.create({ data: { userId: h.userId, lotId: h.lotId, change: -rest.left, reason: "expire" } }); // what was never held is not extended
+      await tx.creditLot.update({ where: { id: h.lotId }, data: { expiresAt: new Date(now.getTime() + GRACE_MS) } });
+    }
+    await tx.ledgerEntry.create({ data: { ...of, userId: h.userId, lotId: h.lotId, change: -h.change, reason: released } });
+    if (expired && !grace) await tx.ledgerEntry.create({ data: { ...of, userId: h.userId, lotId: h.lotId, change: h.change, reason: "expire" } });
   }
 }
+
+export const releaseHold = (tx: Tx, cashoutId: string) => giveBack(tx, { cashoutId }, "cashout_hold", "cashout_release");
 
 /** Daily: writes off what is left of every expired lot. Credits held by an open cash-out are not in the remainder, so they wait. */
 export async function expireDue(now: Date): Promise<number> {
@@ -110,7 +122,7 @@ export async function expireDue(now: Date): Promise<number> {
   for (const { lot } of due) {
     await prisma.$transaction(async (tx) => {
       if (lot.userId) await lockUser(tx, lot.userId);
-      const [again] = await remaining(tx, { id: lot.id });
+      const [again] = await remaining(tx, { id: lot.id, expiresAt: { lte: now } }); // a release may have extended it meanwhile
       if (!again) return;
       await tx.ledgerEntry.create({ data: { userId: lot.userId, lotId: lot.id, change: -again.left, reason: "expire" } });
       n++;
@@ -144,16 +156,7 @@ export async function holdForQuote(tx: Tx, userId: string, credits: number, quot
   return { tomanValue };
 }
 
-/** Gives a quote's held credits back; credits whose lot has expired meanwhile expire at once. */
-export async function releaseQuote(tx: Tx, quoteId: string): Promise<void> {
-  const holds = await tx.ledgerEntry.findMany({ where: { quoteId, reason: "job_hold" }, include: { lot: true } });
-  if (holds[0]?.userId) await lockUser(tx, holds[0].userId);
-  const now = new Date();
-  for (const h of holds) {
-    await tx.ledgerEntry.create({ data: { userId: h.userId, lotId: h.lotId, change: -h.change, reason: "job_release", quoteId } });
-    if (h.lot.expiresAt <= now) await tx.ledgerEntry.create({ data: { userId: h.userId, lotId: h.lotId, change: h.change, reason: "expire", quoteId } });
-  }
-}
+export const releaseQuote = (tx: Tx, quoteId: string) => giveBack(tx, { quoteId }, "job_hold", "job_release");
 
 /** Refunds a charged quote as new lots: bought or refunded credit comes back cashable at its price; free credit stays free. */
 export async function refundQuote(tx: Tx, quoteId: string, actorId: string | null): Promise<void> {
