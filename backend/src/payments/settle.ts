@@ -15,8 +15,8 @@ export async function settlePayment(paymentId: string, onNotPaid: "failed" | "ex
   if (!p || !p.authority) return "failed";
   if (p.status === "paid") return "paid";
   const age = Date.now() - p.createdAt.getTime();
-  const recentFailed = p.status === "failed" && age < (recheckFailed ? RECHECK_MS : PENDING_MS);
-  if (p.status !== "pending" && !recentFailed) return "failed";
+  const recent = (p.status === "failed" || p.status === "expired") && age < (recheckFailed ? RECHECK_MS : PENDING_MS);
+  if (p.status !== "pending" && !recent) return "failed";
   let v;
   try { v = await gateway().verify({ authority: p.authority, amountToman: p.amountToman }); }
   catch { return "pending"; } // no answer is not a "no": check again later
@@ -27,7 +27,7 @@ export async function settlePayment(paymentId: string, onNotPaid: "failed" | "ex
     return "failed";
   }
   return prisma.$transaction(async (tx) => {
-    const won = await tx.payment.updateMany({ where: { id: p.id, status: { in: ["pending", "failed"] } },
+    const won = await tx.payment.updateMany({ where: { id: p.id, status: { in: ["pending", "failed", "expired"] } },
       data: { status: "paid", refId: v.refId, cardPanMasked: v.cardPanMasked ?? null, verifiedAt: new Date() } });
     if (won.count === 1 && p.userId && p.plan) {
       const m = await startPlanMonth(tx, { userId: p.userId, plan: p.plan, paymentId: p.id, amountToman: p.amountToman });
@@ -41,13 +41,13 @@ export async function settlePayment(paymentId: string, onNotPaid: "failed" | "ex
 }
 
 /** Every 5 minutes: payments left pending over 30 minutes, e.g. the customer paid and closed the tab.
- *  Daily also (`withFailed`): failed ones from the last 48 hours, in case the gateway took the money after all. */
+ *  Daily also (`withFailed`): failed and expired ones from the last 48 hours, in case the gateway took the money after all. */
 export async function sweepPending(now: Date, withFailed = true): Promise<number> {
   const due = await prisma.payment.findMany({ where: { OR: [
     { status: "pending", createdAt: { lt: new Date(now.getTime() - PENDING_MS) } },
-    ...(withFailed ? [{ status: "failed" as const, authority: { not: null }, createdAt: { gt: new Date(now.getTime() - RECHECK_MS) } }] : []),
+    ...(withFailed ? [{ status: { in: ["failed" as const, "expired" as const] }, authority: { not: null }, createdAt: { gt: new Date(now.getTime() - RECHECK_MS) } }] : []),
   ] }, select: { id: true, status: true } });
   let paid = 0;
-  for (const { id, status } of due) if ((await settlePayment(id, "expired", status === "failed")) === "paid") paid++;
+  for (const { id, status } of due) if ((await settlePayment(id, "expired", status !== "pending")) === "paid") paid++;
   return paid;
 }

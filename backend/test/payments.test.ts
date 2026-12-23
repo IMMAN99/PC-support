@@ -117,6 +117,18 @@ describe("buying credits", () => {
     assert.equal(await lots(res.body.paymentId), 1);
   });
 
+  it("an expired payment that was paid after all is credited once by the daily check, for 48 hours", async () => {
+    const res = await buy(60), old = await buy(60);
+    for (const r of [res, old]) {
+      await prisma.payment.update({ where: { id: r.body.paymentId }, data: { status: "expired", createdAt: new Date(Date.now() - (r === old ? 49 : 20) * 3_600_000) } });
+      g.pay(authorityOf(r.body.redirectUrl));
+    }
+    await sweepPending(new Date(), false);
+    assert.equal(await lots(res.body.paymentId), 0); // the 5-minute check doesn't ask again
+    await Promise.all([sweepPending(new Date()), sweepPending(new Date())]);
+    const status = async (r: { body: { paymentId: string } }) => (await prisma.payment.findUniqueOrThrow({ where: { id: r.body.paymentId } })).status;
+    assert.deepEqual([await status(res), await lots(res.body.paymentId), await status(old), await lots(old.body.paymentId)], ["paid", 1, "expired", 0]);
+  });
   it("the 5-minute sweep credits a paid pending payment and leaves failed ones to the daily one", async () => {
     const paid = await buy(60), failed = await buy(60);
     await callback(authorityOf(failed.body.redirectUrl), "NOK");
