@@ -19,7 +19,7 @@ export function Account() {
       <h1>اطلاعات من</h1>
       {first && <div className={me.numberNeeded ? "note" : "note ok"} role="status">{me.numberNeeded ? "برای شروع کار، اول شمارهٔ موبایلت را تأیید کن. تا آن موقع بخش‌های کاری بسته است."
         : <>شماره‌ات تأیید شد. <Link to="/admin/start">رفتن به کارها</Link></>}</div>}
-      {first && <MobileSection {...edit("mobile")} />}
+      {first && <MobileSection {...edit("mobile")} quiet />}
       <Card title="نام" icon="user">
         <p>{faDigits(me.name)}</p>
         {me.role === "technician" && <p className="muted small">برای اصلاح نام درخواست اصلاح بفرست.</p>}
@@ -124,7 +124,7 @@ function EmailSection({ open, onOpen, onClose }: Edit) {
   );
 }
 
-function MobileSection({ open, onOpen, onClose }: Edit) {
+function MobileSection({ open, onOpen, onClose, quiet }: Edit & { quiet?: boolean }) {
   const { me, refresh } = useSession();
   const [mobile, setMobile] = useState("");
   const [sentTo, setSentTo] = useState<string | null>(null);
@@ -153,7 +153,7 @@ function MobileSection({ open, onOpen, onClose }: Edit) {
   return (
     <Card title="موبایل" icon="phone">
       <div className="spread"><p className="mono">{me?.phoneNumber ? faDigits(me.phoneNumber) : "ثبت نشده"}</p>{!open && <EditButton what="موبایل" onOpen={() => { setDone(false); onOpen(); }} />}</div>
-      {done && !open && <div className="note ok" role="status">شمارهٔ موبایل عوض شد.</div>}
+      {done && !open && !quiet && <div className="note ok" role="status">شمارهٔ موبایل عوض شد.</div>}
       {!open ? null : !sentTo ? (
         <form onSubmit={send}>
           <label className="field"><span>{me?.phoneNumber ? "شمارهٔ موبایل جدید" : "شمارهٔ موبایل"}</span>

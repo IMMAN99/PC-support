@@ -1,6 +1,6 @@
 import { Controller, Get } from "@nestjs/common";
 import { Session, type UserSession } from "@thallesp/nestjs-better-auth";
-import { loadPerson } from "../policy/load.js";
+import { loadEnv, loadPerson } from "../policy/load.js";
 import { numberNeeded } from "../policy/rules.js";
 import { prisma } from "../prisma.js";
 
@@ -17,7 +17,7 @@ export class MeController {
     return {
       id: u.id, email: u.email, name: u.name, role: u.role, isSenior: !!u.isSenior, twoFactorEnabled: !!u.twoFactorEnabled,
       username: row?.username ?? null, displayUsername: row?.displayUsername ?? null, phoneNumber: row?.phoneNumber ?? null, applicationStatus: application?.status ?? null,
-      numberNeeded: u.role === "admin" && numberNeeded(await loadPerson(u.id)), // the portal then shows only «اطلاعات من»
+      numberNeeded: u.role === "admin" && numberNeeded({ person: await loadPerson(u.id), env: await loadEnv() }), // the portal then shows only «اطلاعات من»
     };
   }
 }

@@ -6,7 +6,7 @@ import { ACTIONS, RULES, type Action } from "../src/policy/rules.js";
 const ctx = (roles: StaffRole[], action: Action, extra: Partial<Ctx> = {}, strict = false): Ctx => ({
   person: { id: "me", accountType: "staff", roles, totp: true, phone: true, banned: false, senior: false, technicianStatus: null, cityId: null },
   action,
-  env: { stage: 0, strict, refundLimitCredits: 45, goodwillLimitCredits: 45, cashoutLimitToman: 2_000_000, payoutLimitToman: 20_000_000 },
+  env: { stage: 0, strict, refundLimitCredits: 45, goodwillLimitCredits: 45, cashoutLimitToman: 2_000_000, payoutLimitToman: 20_000_000, mdConfirmed: true },
   ...extra,
 });
 const person = (roles: StaffRole[]) => ({ id: "me", accountType: "staff" as const, roles, totp: true, phone: true, banned: false, senior: false, technicianStatus: null, cityId: null });

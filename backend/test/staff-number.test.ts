@@ -47,6 +47,16 @@ describe("staff work only with a confirmed mobile number", () => {
     await support.agent.get("/api/admin/requests").expect(200);
     assert.deepEqual(await holders(prisma, "reservations.handle", undefined, "support"), [support.id]);
   });
+  it("the exception ends with the first managing director who confirms: a new admin, who starts with that role, has to confirm too", async () => {
+    const second = await staff(app, "sn-md2@example.test", ["md"]);   // the helper confirms a number for this one
+    assert.equal((await md.agent.get("/api/me").expect(200)).body.numberNeeded, true);
+    await md.agent.get("/api/admin/requests").expect(403);
+    await second.agent.get("/api/admin/requests").expect(200);
+    assert.deepEqual(await holders(prisma, "requests.assign"), [second.id]);
+    // the only confirmed one is gone: the others can work again
+    await prisma.user.update({ where: { id: second.id }, data: { banned: true } });
+    await md.agent.get("/api/admin/requests").expect(200);
+  });
   it("customers and technicians are not asked for it here", async () => {
     assert.equal((await (await customerAgent(app)).agent.get("/api/me").expect(200)).body.numberNeeded, false);
   });

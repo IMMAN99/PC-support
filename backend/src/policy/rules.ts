@@ -2,7 +2,7 @@
  * The only place staff permissions are written (design: claude/Poshtiban_PC_Portal_Roles_Permissions_Design.md).
  * Deny by default; a deny rule beats every allow rule. Dispute and city rules arrive with those features.
  */
-import type { Ctx, Person, Rule, StaffRole } from "./engine.js";
+import type { Ctx, Env, Person, Rule, StaffRole } from "./engine.js";
 
 export const ACTIONS = [
   "requests.view_all", "requests.assign", "requests.cancel", "requests.work",
@@ -47,7 +47,7 @@ const pairingForbidden = (c: Ctx): boolean => {
 };
 
 /** Must confirm a mobile number before any staff work. */
-export const numberNeeded = (p: Person) => p.accountType === "staff" && !p.phone && !p.roles.includes("md");
+export const numberNeeded = ({ person: p, env }: { person: Person; env: Env }) => p.accountType === "staff" && !p.phone && !(p.roles.includes("md") && !env.mdConfirmed);
 
 export const RULES: readonly Rule[] = [
   // Temporary: md keeps every admin power it had before roles existed. Removed once the role matrix is proven.
@@ -70,8 +70,8 @@ export const RULES: readonly Rule[] = [
     "approves money movements"),
   allow("support-balances", "support", ["balances.view", "disputes.view", "subscriptions.view", "wallets.view"], "answers customers about their credit"),
 
-  // Owner, 2026-12-23. The MD is left out: with the SMS service down, nobody could open the panel to repair it.
-  { name: "number-not-confirmed", effect: "deny", actions: "*", reason: "staff work only with a confirmed mobile number", when: (c) => numberNeeded(c.person) },
+  // Owner, 2026-12-23. An MD is left out while no MD has a confirmed number: with the SMS service down, nobody could open the panel to repair it.
+  { name: "number-not-confirmed", effect: "deny", actions: "*", reason: "staff work only with a confirmed mobile number", when: numberNeeded },
   { name: "money-prepare-approve", effect: "deny", actions: ["adjustments.approve", "cashouts.approve", "cashouts.mark_paid", "payouts.approve", "payouts.mark_paid"],
     reason: "the person who prepared or approved this can't take its next step",
     when: (c) => (c.action === "cashouts.mark_paid" || c.action === "payouts.mark_paid" ? c.record?.approvedBy : c.record?.preparedBy) === c.person.id },

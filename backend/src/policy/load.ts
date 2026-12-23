@@ -91,8 +91,9 @@ export async function readSettings(db: Pick<typeof prisma, "setting"> = prisma):
   return out;
 }
 
-export async function loadEnv(db?: Pick<typeof prisma, "setting">): Promise<Env> {
+export async function loadEnv(db: Pick<typeof prisma, "setting" | "user"> = prisma): Promise<Env> {
   const s = await readSettings(db);
+  const md = await db.user.findFirst({ select: { id: true }, where: { role: "admin", twoFactorEnabled: true, phoneNumber: { not: null }, phoneNumberVerified: true, OR: [{ banned: false }, { banned: null }], staffRoles: { some: { role: "md" } } } });
   return {
     stage: s.stage as number,
     strict: s["separation.strict"] as boolean,
@@ -100,6 +101,7 @@ export async function loadEnv(db?: Pick<typeof prisma, "setting">): Promise<Env>
     goodwillLimitCredits: s["limits.goodwill_credits"] as number,
     cashoutLimitToman: s["limits.cashout_toman"] as number,
     payoutLimitToman: s["limits.payout_toman"] as number,
+    mdConfirmed: !!md,
   };
 }
 
