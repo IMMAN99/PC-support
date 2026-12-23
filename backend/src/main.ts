@@ -2,6 +2,7 @@ import "reflect-metadata";
 import { NestFactory } from "@nestjs/core";
 import { AppModule } from "./app.module.js";
 import { config, mustPassLaunchChecks, productionProblems } from "./config.js";
+import { timed } from "./health/jobs-clock.js";
 import { prisma } from "./prisma.js";
 import { setupApp } from "./setup-app.js";
 import { tableOwnerProblem } from "./db-owner.js";
@@ -42,19 +43,19 @@ async function bootstrap() {
   await app.listen(config.port, "127.0.0.1"); // local only
   console.log(`API on http://127.0.0.1:${config.port}`);
   // A-18 retention: once at start, then daily while the API runs (also: npm run retention:run).
-  const retention = () => runDaily().catch((e) => console.error("Retention failed:", e));
+  const retention = () => timed("daily", () => runDaily());
   void retention();
   setInterval(retention, 86_400_000).unref();
   // Job money (design §9): hourly, so a 48-hour confirm wait never becomes 72.
-  const jobs = () => sweepJobs(new Date()).catch((e) => console.error("Job sweep failed:", e));
+  const jobs = () => timed("jobs", () => sweepJobs(new Date()));
   void jobs();
   setInterval(jobs, 3_600_000).unref();
   // Urgent option: every minute, so a missed promise gives the fee back at once.
-  const urgent = () => sweepUrgent(new Date()).catch((e) => console.error("Urgent sweep failed:", e));
+  const urgent = () => timed("urgent", () => sweepUrgent(new Date()));
   void urgent();
   setInterval(urgent, 60_000).unref();
   // Buying credit: a customer who paid and closed the tab gets the credit without waiting for the daily run.
-  const payments = () => sweepPending(new Date(), false).catch((e) => console.error("Payment sweep failed:", e));
+  const payments = () => timed("payments", () => sweepPending(new Date(), false));
   void payments();
   setInterval(payments, 300_000).unref();
 }

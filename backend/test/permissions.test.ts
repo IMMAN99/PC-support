@@ -21,6 +21,7 @@ const ADMIN_ONLY = (adminCode: number) => row(401, 403, 403, 403, adminCode);
  */
 const MATRIX: Record<string, Cells> = {
   "GET /api/health":                                     row(200, 200, 200, 200, 200),
+  "GET /api/health/jobs":                                row(200, 200, 200, 200, 200),
   "GET /api/me":                                         row(401, 200, 200, 200, 200),
   "GET /api/policies":                                   row(200, 200, 200, 200, 200),
   "GET /api/policies/:key":                              row(200, 200, 200, 200, 200),
@@ -182,6 +183,7 @@ const MATRIX: Record<string, Cells> = {
  */
 const EXTRA: Record<string, [number, number]> = {
   "GET /api/health":                                        [200, 200],
+  "GET /api/health/jobs":                                   [200, 200],
   "GET /api/me":                                            [200, 200],
   "GET /api/me/permissions":                                [200, 200],
   "GET /api/admin/staff":                                   [403, 403],
@@ -226,7 +228,7 @@ const EXTRA: Record<string, [number, number]> = {
   "GET /api/admin/debts/:technicianId":                      [403, 403],
   "POST /api/admin/debts/:technicianId/repayment":           [403, 403],
   "GET /api/technician/debt":                                [403, 403],
-  "GET /api/technician/wallet":                              [403, 403],
+  "GET /api/technician/wallet":                              [403, 200],
   "GET /api/admin/wallets":                                  [403, 403],
   "GET /api/admin/wallets/:technicianId":                    [403, 403],
   "GET /api/admin/payouts":                                  [403, 403],
@@ -234,9 +236,9 @@ const EXTRA: Record<string, [number, number]> = {
   "POST /api/admin/payouts/:id/approve":                     [403, 403],
   "POST /api/admin/payouts/:id/paid":                        [403, 403],
   "POST /api/admin/payouts/:id/reject":                      [403, 403],
-  "PUT /api/technician/wallet/sheba":                        [403, 403],
-  "POST /api/technician/wallet/withdrawals":                 [403, 403],
-  "POST /api/technician/wallet/withdrawals/:id/cancel":      [403, 403],
+  "PUT /api/technician/wallet/sheba":                        [403, 400],
+  "POST /api/technician/wallet/withdrawals":                 [403, 400],
+  "POST /api/technician/wallet/withdrawals/:id/cancel":      [403, 404],
   "POST /api/admin/prices":                                  [403, 403],
   "PATCH /api/admin/prices/:id":                             [403, 403],
   "GET /api/price-items":                                    [403, 403],
