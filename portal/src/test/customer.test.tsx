@@ -157,16 +157,18 @@ describe("customer panel", () => {
   it("in-person request posts date, slot, visit choice and the address only for a visit", async () => {
     routes["GET /api/customer/me"] = () => [200, { name: "سارا", phone: "09120000000", contactMethod: null, address: "تهران، خیابان آزادی", devices: [] }];
     routes["POST /api/requests"] = () => [201, { code: "PC-DDD444" }];
+    routes["GET /api/office-days"] = () => [200, { days: [{ day: "2026-12-26", slots: [0, 1] }] }];
     routes["GET /api/customer/requests/PC-DDD444"] = () => [200, { ...detail("new"), code: "PC-DDD444" }];
     show("/customer/new");
     fireEvent.click(await screen.findByRole("radio", { name: "حضوری" }));
-    fireEvent.change(screen.getByLabelText("روز پیشنهادی"), { target: { value: "شنبه ۱۰ آبان" } });
+    expect(screen.getByRole("button", { name: "ثبت درخواست" })).toBeDisabled(); // a day first
+    fireEvent.click(await screen.findByRole("button", { name: "شنبه ۵ دی" }));
     fireEvent.click(screen.getByRole("radio", { name: "کارشناس پیش من بیاید" }));
     expect(screen.getByLabelText(/نشانی/)).toHaveValue("تهران، خیابان آزادی");
     fireEvent.click(screen.getByRole("button", { name: "ثبت درخواست" }));
     await waitFor(() => expect(where()).toBe("/customer/requests/PC-DDD444"));
     expect(sent("POST", "/api/requests")[0].body).toEqual({ type: "onsite", name: "سارا", category: "ارتقای SSD", description: "",
-      preferredDate: "شنبه ۱۰ آبان", preferredSlot: "۱۰:۰۰ الی ۱۳:۰۰", visitChoice: "visit", address: "تهران، خیابان آزادی", clientKey: expect.any(String) });
+      preferredDay: "2026-12-26", preferredSlot: "۱۰:۰۰ الی ۱۳:۰۰", visitChoice: "visit", address: "تهران، خیابان آزادی", clientKey: expect.any(String) });
   });
 
   it("a retry after a lost answer sends the same clientKey, so the server makes one request (audit F-22)", async () => {

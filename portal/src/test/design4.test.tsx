@@ -81,8 +81,9 @@ describe("new request (DES-18, DES-20)", () => {
   });
   it("?type=onsite opens the in-person form", async () => {
     routes["GET /api/customer/me"] = () => [200, profile("سارا")];
+    routes["GET /api/office-days"] = () => [200, { days: [{ day: "2026-12-26", slots: [0, 1] }] }];
     show("/customer/new?type=onsite");
-    expect(await screen.findByLabelText("روز پیشنهادی")).toBeInTheDocument();
+    expect(await screen.findByRole("group", { name: "روز پیشنهادی" })).toBeInTheDocument();
     expect(screen.getByRole("radio", { name: "حضوری" })).toBeChecked();
   });
 });

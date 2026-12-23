@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { Link, useParams } from "react-router";
-import { api, faDate, faRelative, faTime } from "../api";
+import { api, faDate, faDay, faRelative, faTime } from "../api";
 import { APPOINTMENT, CONTACT, CUSTOMER_STATUS, OPEN_STATUSES, REQUEST_TOOL, REQUEST_TYPE, VISIT } from "../fa";
+import { DayPicker, type Choice } from "../components/DayPicker";
 import { ErrorNote, LongText, StatusBadge, useAction, useConfirm } from "../components/ui";
 import { JobMoney, type CustomerMoney } from "../components/JobMoney";
 
@@ -9,6 +10,7 @@ interface Detail {
   code: string; type: string; status: string; priority?: boolean; urgent?: boolean; urgentUntil?: string | null; category: string; description: string; os: string | null; tool: string | null;
   contactMethod: string | null; preferredDate: string | null; preferredSlot: string | null; visitChoice: string | null; address: string | null;
   publicNote: string | null; appointment: { kind: string; at: string } | null; createdAt: string; erased?: boolean;
+  lostDay?: string | null; canChangeDay?: boolean; canCancel?: boolean;
   events: { toStatus: string; createdAt: string; byCustomer: boolean; note: string | null }[];
   money?: CustomerMoney;
 }
@@ -23,6 +25,8 @@ export function CustomerRequest() {
   const [d, setD] = useState<Detail | null>(null);
   const [loadError, setLoadError] = useState<unknown>(null);
   const [note, setNote] = useState("");
+  const [choice, setChoice] = useState<Choice | null>(null);
+  const [moving, setMoving] = useState(false);
   const act = useAction();
   const { confirm, dialog } = useConfirm();
   const load = useCallback(() => api<Detail>(`/api/customer/requests/${code}`).then(setD).catch(setLoadError), [code]);
@@ -50,6 +54,10 @@ export function CustomerRequest() {
     await api(`/api/customer/requests/${d.code}/notes`, { method: "POST", json: { body: note.trim() } });
     setNote(""); await load();
   }); };
+  const saveDay = () => void act.run(async () => {
+    await api(`/api/customer/requests/${d.code}/day`, { method: "POST", json: choice! });
+    setChoice(null); setMoving(false); await load();
+  });
   const cancel = async () => { if (await confirm({ title: "این درخواست لغو شود؟", confirmLabel: "لغو درخواست", destructive: true })) void act.run(async () => {
     await api(`/api/customer/requests/${d.code}/cancel`, { method: "POST", json: {} }); await load();
   }); };
@@ -71,6 +79,15 @@ export function CustomerRequest() {
       {missed && <div className="note warn">کارشناس در زمان قول‌داده‌شده جواب نداد؛ هزینهٔ فوری {urgentFee.status === "accepted" ? "در حال برگشت است" : "برگشت"}.</div>}
       {d.publicNote && <div className="note ok">یادداشت کارشناس: {d.publicNote}</div>}
       {d.appointment && <div className="note ok">{APPOINTMENT[d.appointment.kind] ?? ""} · {faDate(d.appointment.at)}</div>}
+      {d.lostDay && <div className="note warn">دفتر آن روز بسته است و نوبتت در {faDay(d.lostDay)} لغو شد. اینجا روز دیگری انتخاب کن یا با <a href="tel:02188972211">۰۲۱۸۸۹۷۲۲۱۱</a> تماس بگیر. خود درخواستت باز است.</div>}
+      {d.status === "appointment_scheduled" && !d.appointment && !d.lostDay && <div className="note ok">روز تازه‌ات ثبت شد؛ برای قطعی کردن زمان با تو تماس می‌گیریم. تا وقتی زمان قطعی نشده، به دفتر نیا.</div>}
+      {d.canChangeDay && (d.lostDay || moving ? <section className="card">
+        <h2>روز تازه</h2>
+        {d.appointment && <p className="small">با ثبت روز تازه، وقت فعلی‌ات آزاد می‌شود. زمان قطعی را تلفنی هماهنگ می‌کنیم.</p>}
+        <DayPicker value={choice} onChange={setChoice} refresh={act.error} />
+        <div className="row"><button type="button" className="btn-primary" disabled={act.busy || !choice} onClick={saveDay}>ثبت روز تازه</button>
+          {moving && <button type="button" className="btn-ghost" onClick={() => setMoving(false)}>انصراف</button>}</div>
+      </section> : <p><button type="button" className="btn-ghost" onClick={() => setMoving(true)}>تغییر روز نوبت</button></p>)}
       {d.money && <JobMoney code={d.code} onsite={d.type === "onsite"} money={d.money} reload={load} />}
       <section className="card">
         <h2>مشکل</h2>
@@ -82,7 +99,7 @@ export function CustomerRequest() {
         {d.type === "onsite" && <p className="small">{[d.preferredDate, d.preferredSlot, d.visitChoice && VISIT[d.visitChoice]].filter(Boolean).join(" · ")}</p>}
         {address && <p className="small">نشانی: {address}</p>}
         <p className="muted small">ثبت: {faDate(d.createdAt)}</p>
-        {d.status === "new" && <button type="button" className="btn-danger-link" disabled={act.busy} onClick={() => void cancel()}>لغو</button>}
+        {(d.canCancel ?? d.status === "new") && <button type="button" className="btn-danger-link" disabled={act.busy} onClick={() => void cancel()}>لغو</button>}
       </section>
       {OPEN_STATUSES.includes(d.status) && (
         <form className="card" onSubmit={addNote}>
