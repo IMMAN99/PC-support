@@ -190,6 +190,14 @@ model ServiceRequest {
   appointmentKind      String?
   appointmentAt        DateTime?
   appointmentNote      String?
+  // office reservations (claude/Poshtiban_PC_Reservations_Design.md): the day the customer chose; the day a reminder went out for;
+  // since when the office is closed at the appointment's time; the day the office cancelled the time for; changes made by the customer
+  preferredDay         DateTime?      @db.Date
+  remindedDay          DateTime?      @db.Date
+  closureAt            DateTime?
+  lostDay              DateTime?      @db.Date
+  lostSmsFailed        Boolean        @default(false)
+  customerMoves        Int            @default(0)
   publicNote           String?
   closingNote          String?
   closedAt             DateTime?
@@ -217,6 +225,7 @@ model ServiceRequest {
   @@index([assigneeId])
   @@index([customerId])
   @@index([urgentUntil])
+  @@index([appointmentAt])
   @@index([searchText(ops: raw("gin_trgm_ops"))], type: Gin, map: "service_request_searchText_trgm")
   @@map("service_request")
 }

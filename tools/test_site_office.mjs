@@ -54,3 +54,8 @@ test('a day that closed while the form was open is not sent', () => {
   const guard = src.indexOf('officeClosedOn(day.jy', at0), send = src.indexOf('submitServiceRequest(', at0);
   assert.ok(guard > at0 && guard < send);
 });
+test('the server and the site know the same holidays', () => {
+  const server = fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), '../backend/src/reservations/office-days.ts'), 'utf8');
+  const list = server.slice(server.indexOf('OFFICE_HOLIDAYS'), server.indexOf('];'));
+  assert.deepEqual(list.match(/14\d\d-\d\d-\d\d/g), [...load().OFFICE_HOLIDAYS]);
+});

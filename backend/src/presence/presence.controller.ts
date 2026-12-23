@@ -6,6 +6,7 @@ import { ACTIVE } from "../requests/rules.js";
 import { readSettings } from "../policy/load.js";
 import { prisma } from "../prisma.js";
 import { activeLeave } from "../leave/leave.service.js";
+import { tehranKey } from "../reservations/office-days.js";
 import { overDebtLimit } from "../wallet/wallet.js";
 import { canDoTechWork, TechWorkGuard, techActor } from "../technicians/tech-work.js";
 
@@ -47,12 +48,6 @@ async function cachedFreeNow(nowMs = Date.now()): Promise<number> {
 }
 export function resetOnlineCache() { cached = cachedFree = null; }
 
-const TEHRAN_DAY = new Intl.DateTimeFormat("en-US-u-ca-persian-nu-latn", { timeZone: "Asia/Tehran", year: "numeric", month: "2-digit", day: "2-digit" });
-function tehranDay(now = new Date()): string {
-  const p = Object.fromEntries(TEHRAN_DAY.formatToParts(now).map((x) => [x.type, x.value]));
-  return `${p.year}-${p.month}-${p.day}`;
-}
-
 @Controller("presence")
 export class PresenceController {
   /** Public: numbers and the days the office is closed, never names (A-22). The fees and minutes are what the forms offer or announce («urgent», a home visit). */
@@ -61,8 +56,10 @@ export class PresenceController {
   @Throttle({ default: { limit: 60, ttl: 60_000 } })
   async online() {
     const s = await readSettings();
+    const today = tehranKey(new Date()), closed = (s["office.closed_days"] as string[]).filter((d) => d.slice(0, 10) >= today);
     return { online: await cachedOnlineCount(), freeNow: await cachedFreeNow(), urgentFeeCredits: s["urgent.fee_credits"], urgentMinutes: s["urgent.deadline_minutes"],
-      visitFeeCredits: s["jobs.visit_fee_credits"], officeClosedDays: (s["office.closed_days"] as string[]).filter((d) => d >= tehranDay()) };
+      visitFeeCredits: s["jobs.visit_fee_credits"], officeClosedDays: closed.filter((d) => d.length === 10), // whole days only: a tab opened before an update knows no times
+      officeClosesEarly: Object.fromEntries(closed.filter((d) => d.length > 10).map((d) => [d.slice(0, 10), d.slice(11)])) };
   }
 
   @Get("me")
