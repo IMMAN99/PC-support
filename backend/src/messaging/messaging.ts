@@ -5,7 +5,9 @@ import { sendToOutbox } from "../dev-outbox/outbox.js";
 /** SMS provider settings (SMS_PROVIDER, SMS_API_KEY, SMS_TEMPLATE, SMS_TEMPLATE_PARAM, SMS_API_BASE for tests). */
 export type SmsSettings = { provider: string; apiKey: string; template: string; param: string; base: string };
 
-const fail = () => new Error("SMS_FAILED"); // never carries the key, the number or the code
+/** Never carries the key, the number or the code. `doubtful`: no answer came back, so the message may have gone out all the same. */
+export class SmsError extends Error { constructor(readonly doubtful = false) { super("SMS_FAILED"); } }
+const NEVER_ARRIVED = ["ECONNREFUSED", "ENOTFOUND", "EAI_AGAIN"];
 
 /**
  * Sends a one-time code through a template ("OTP") send, so the provider's approved text wraps the code.
@@ -17,7 +19,7 @@ export async function sendSms(s: SmsSettings, to: string, value: string | [name:
   // one value under the configured name (codes, plan reminder), or several with their own names; Kavenegar numbers them token, token2
   const values = typeof value === "string" ? [[s.param || "Code", value]] : value;
   const signal = AbortSignal.timeout(10_000);
-  let ok = false;
+  let ok = false, doubtful = false;
   try {
     if (s.provider === "smsir") {
       const res = await fetch(`${s.base || "https://api.sms.ir"}/v1/send/verify`, {
@@ -31,12 +33,13 @@ export async function sendSms(s: SmsSettings, to: string, value: string | [name:
       const res = await fetch(`${s.base || "https://api.kavenegar.com"}/v1/${encodeURIComponent(s.apiKey)}/verify/lookup.json?${q}`, { signal });
       ok = res.ok && ((await res.json()) as { return?: { status?: number } })?.return?.status === 200;
     }
-  } catch {
+  } catch (e) {
     ok = false;
+    doubtful = !NEVER_ARRIVED.includes((e as { cause?: { code?: string } })?.cause?.code ?? "");
   }
   if (!ok) {
     console.error(`SMS send failed (provider: ${s.provider})`);
-    throw fail();
+    throw new SmsError(doubtful);
   }
 }
 

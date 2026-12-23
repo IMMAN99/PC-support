@@ -5,13 +5,15 @@ import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { prisma, resetRequests } from "./helpers.js";
 import { fresh, LOST, messages, REMIND, reservation, SAT, SUN, tehranAt } from "./reservation-helpers.js";
+import { loseTime } from "../src/reservations/lost.js";
 import { lostDue, sweepReservations } from "../src/reservations/sweep.js";
 import { config } from "../src/config.js";
 
 const FRI = "2026-12-25";
+
 describe("the day before: reminder; a closed day nobody handled: the SMS goes by itself", () => {
-  let server: Server, fail = false;
-  before(async () => { server = createServer((_q, s) => { s.writeHead(200, { "Content-Type": "application/json" }); s.end(JSON.stringify({ status: fail ? 0 : 1 })); }); await new Promise<void>((r) => server.listen(0, "127.0.0.1", r)); });
+  let server: Server, fail = false, cut = false;
+  before(async () => { server = createServer((_q, s) => { if (cut) return void s.destroy(); s.writeHead(200, { "Content-Type": "application/json" }); s.end(JSON.stringify({ status: fail ? 0 : 1 })); }); await new Promise<void>((r) => server.listen(0, "127.0.0.1", r)); });
   beforeEach(async () => { await resetRequests(); });
   after(async () => { await new Promise((r) => server.close(r)); await prisma.$disconnect(); });
   const reminders = async (phone: string | null) => (await messages(phone, REMIND)).map((m) => m.body);
@@ -65,6 +67,23 @@ describe("the day before: reminder; a closed day nobody handled: the SMS goes by
     assert.equal((await fresh(r.id)).remindedDay, null);
     await sweepReservations(tehranAt(FRI, 16.2));
     assert.equal((await reminders(r.customerPhone)).length, 1);
+  });
+  it("a provider that took the reminder but answered too late doesn't get it again", async () => {
+    const r = await reservation(SAT, 10);
+    cut = true;
+    try { await refusing(() => sweepReservations(tehranAt(FRI, 16))); } finally { cut = false; }
+    assert.equal((await fresh(r.id)).remindedDay?.toISOString().slice(0, 10), SAT);
+  });
+  it("a day that was closed before anybody marked its reservations: they are marked, not reminded", async () => {
+    const r = await reservation(SAT, 10), open = await reservation(SAT, 9.5, { appointmentAt: tehranAt(SUN, 10) });
+    await prisma.setting.upsert({ where: { key: "office.closed_days" }, create: { key: "office.closed_days", value: ["1405-10-05"], updatedBy: "test" }, update: { value: ["1405-10-05"] } });
+    try { await sweepReservations(tehranAt(FRI, 16)); } finally { await prisma.setting.deleteMany({ where: { key: "office.closed_days" } }); }
+    assert.deepEqual([(await fresh(r.id)).closureAt?.toISOString(), await reminders(r.customerPhone), (await fresh(open.id)).closureAt], [tehranAt(FRI, 16).toISOString(), [], null]);
+  });
+  it("a closing that changed since the timer looked is left for its next round", async () => {
+    const r = await reservation(SAT, 10, { closureAt: tehranAt(FRI, 15) });
+    assert.equal(await loseTime(r.id, "timer", null, { appointmentAt: r.appointmentAt!, closureAt: tehranAt(FRI, 10) }), false);
+    assert.notEqual((await fresh(r.id)).appointmentAt, null);
   });
   it("a closed time nobody handled is cancelled when it is due, once; the others wait", async () => {
     const closureAt = tehranAt("2026-12-23", 12);

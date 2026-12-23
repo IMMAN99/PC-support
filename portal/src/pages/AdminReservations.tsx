@@ -17,9 +17,12 @@ export function AdminReservations() {
   const [edit, setEdit] = useState<{ id: string; date: string; time: string } | null>(null);
   const act = useAction();
   const { confirm, dialog } = useConfirm();
-  const load = useCallback(() => api<Lists>("/api/admin/reservations").then(setLists).catch(setLoadError), []);
+  const load = useCallback(() => api<Lists>("/api/admin/reservations").then((l) => { setLists(l); setLoadError(null); }).catch(setLoadError), []);
   useEffect(() => { void load(); }, [load]);
-  const post = (path: string, json: object = {}) => act.run(async () => { await api(path, { method: "POST", json }); setEdit(null); await load(); });
+  const post = (path: string, json: object = {}) => act.run(async () => {
+    try { await api(path, { method: "POST", json }); setEdit(null); }
+    finally { await load(); } // also after a refusal: somebody else may have dealt with it
+  });
   const showPhone = (id: string) => act.run(async () => {
     const r = await api<{ customerPhone: string }>(`/api/requests/${id}/phone`, { method: "POST", json: {} });
     setPhones((p) => ({ ...p, [id]: r.customerPhone }));

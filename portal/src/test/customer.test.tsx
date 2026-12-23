@@ -87,10 +87,13 @@ describe("customer panel", () => {
     routes["GET /api/customer/requests"] = () => [200, [
       { code: "PC-AAA111", type: "remote", status: "waiting_customer", category: "شبکه", createdAt: AT, updatedAt: AT },
       { code: "PC-BBB222", type: "onsite", status: "new", category: "ارتقای رم", createdAt: AT, updatedAt: AT },
+      { code: "PC-CCC222", type: "onsite", status: "appointment_scheduled", hasTime: false, category: "ارتقای SSD", createdAt: AT, updatedAt: AT },
     ]];
     show("/customer");
     expect(await screen.findByText("منتظر تو هستیم")).toBeInTheDocument();
     expect(screen.getByText("ثبت شد؛ منتظر کارشناس")).toBeInTheDocument();
+    expect(screen.getByText("منتظر تعیین وقت")).toBeInTheDocument();
+    expect(screen.queryByText(/نوبت حضوری هماهنگ شد/)).toBeNull();
     expect(screen.getByRole("link", { name: "شبکه" })).toHaveAttribute("href", "/customer/requests/PC-AAA111");
     for (const l of screen.getAllByRole("link", { name: "درخواست جدید" })) expect(l).toHaveAttribute("href", "/customer/new");   // header CTA and page button
     // the customer's own links in the bar

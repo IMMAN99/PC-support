@@ -1,5 +1,6 @@
 import { ConflictException, NotFoundException } from "@nestjs/common";
 import type { ApplicationStatus } from "../generated/prisma/enums.js";
+import { tehranIso } from "../reservations/office-days.js";
 import { prisma } from "../prisma.js";
 import { config } from "../config.js";
 import type { Prisma } from "../generated/prisma/client.js";
@@ -42,7 +43,9 @@ export async function releaseHeldWork(tx: Prisma.TransactionClient, userId: stri
   await tx.$queryRaw`SELECT id FROM quote WHERE "requestId" = ANY(${held.map((r) => r.id)}) AND status IN ('sent', 'accepted') ORDER BY id FOR UPDATE`;
   for (const r of held) {
     const res = await tx.serviceRequest.updateMany({ where: { id: r.id, status: r.status, assigneeId: userId },
-      data: { status: "new", assigneeId: null, claimedAt: null, waitingSince: null, appointmentKind: null, appointmentAt: null, appointmentNote: null } });
+      data: { status: "new", assigneeId: null, claimedAt: null, waitingSince: null, appointmentKind: null, appointmentAt: null, appointmentNote: null,
+        // a time that was waiting for a call because the office is closed stays on customer service's list: nobody has told the customer
+        ...(r.closureAt && r.appointmentAt ? { closureAt: null, lostDay: new Date(tehranIso(r.appointmentAt)), lostSmsFailed: true } : {}) } });
     if (res.count !== 1) continue; // moved by someone else meanwhile
     await backToQueue(tx, r, adminId);
     await tx.requestEvent.create({ data: { requestId: r.id, actorId: adminId, fromStatus: r.status, toStatus: "new", note: `${who} ${to}; returned to queue` } });

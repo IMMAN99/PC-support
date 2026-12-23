@@ -74,6 +74,16 @@ describe("reservations page of customer service", () => {
     expect(within(b).queryByRole("button", { name: "وقت تازه" })).toBeNull();
     expect(b.textContent).toContain("اول باید کارشناس داشته باشد");
   });
+  it("a refused action shows why and brings the list up to date", async () => {
+    open();
+    const a = await card("PC-A1"), real = globalThis.fetch;
+    globalThis.fetch = vi.fn(async (u: string, i?: RequestInit) => i?.method === "POST" ? new Response(JSON.stringify({ message: "STATUS_CHANGED" }), { status: 409 })
+      : String(u).endsWith("/api/admin/reservations") ? new Response(JSON.stringify({ closed: [], waiting: [], home: [] }), { status: 200 }) : real(u, i)) as unknown as typeof fetch;
+    fireEvent.click(within(a).getByRole("button", { name: "جواب نداد" }));
+    fireEvent.click(await screen.findByRole("button", { name: "لغو وقت و فرستادن پیامک" }));
+    await waitFor(() => expect(screen.queryByText("PC-A1")).toBeNull());
+    expect(screen.getByRole("alert")).toBeTruthy();
+  });
   it("the menu counts people to handle, and only for those who may", async () => {
     open(FULL, undefined, "/admin");
     await waitFor(() => expect([...document.querySelectorAll('a[href="/admin/reservations"] .menu-count')].map((e) => e.textContent)).toContain("۴"));

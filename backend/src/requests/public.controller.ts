@@ -11,6 +11,7 @@ import { Prisma } from "../generated/prisma/client.js";
 import { writeAudit } from "../audit/audit.js";
 import { config } from "../config.js";
 import { chosenDay } from "../reservations/closing.js";
+import { isOfficeVisit } from "./moves.js";
 import { SLOTS } from "../reservations/office-days.js";
 import { prisma } from "../prisma.js";
 import { RequireHumanCheckGuard } from "../human-check/require-human-check.guard.js";
@@ -125,7 +126,7 @@ export class PublicRequestsController {
       urgentMissed: fee?.status === "cancelled" || fee?.status === "accepted", // accepted: the sweep gives it back within a minute
       code: r.code, type: r.type, status: r.status, createdAt: r.createdAt, updatedAt: r.updatedAt,
       publicNote: r.publicNote, appointment: r.status === "appointment_scheduled" && r.appointmentAt ? { kind: r.appointmentKind, at: r.appointmentAt } : null,
-      lostDay: r.lostDay?.toISOString().slice(0, 10) ?? null, // the office closed and cancelled the time
+      lostDay: isOfficeVisit(r) ? r.lostDay?.toISOString().slice(0, 10) ?? null : null, // the office closed and cancelled the time
     };
   }
 }

@@ -68,6 +68,12 @@ describe("a customer's own office reservation", () => {
     const events = (await detail(r.code)).events as { timeLost?: boolean; note: string | null }[];
     assert.deepEqual(events.map((e) => [e.timeLost, e.note]), [[true, null], [false, null]]);
   });
+  it("the list knows which reservation has no time, and a finished request doesn't ask for a new day", async () => {
+    const [a, b, c] = [await mine(), await mine(D1, { appointmentAt: null, lostDay: new Date(D1) }), await mine(D1, { appointmentAt: null, lostDay: new Date(D1), status: "cancelled" })];
+    const rows = (await me.agent.get("/api/customer/requests")).body as { code: string; hasTime: boolean }[];
+    assert.deepEqual([a, b].map((r) => rows.find((x) => x.code === r.code)!.hasTime), [true, false]);
+    assert.deepEqual([(await detail(b.code)).lostDay, (await detail(c.code)).lostDay], [D1, null]);
+  });
   it("tracking shows a cancelled time without a name or number", async () => {
     const r = await mine(D1, { code: "PC-LST234", appointmentAt: null, lostDay: new Date(D1) });
     const t = await withHumanCheck(request(app.getHttpServer()).post("/api/requests/track")).set("Origin", ORIGIN).send({ code: r.code, last4: me.phone.slice(-4) });
@@ -88,9 +94,11 @@ describe("a customer's own office reservation", () => {
     assert.deepEqual([await says(change(r.code, D1, 5)), await says(change(r.code, 7))], ["INVALID_DAY", "INVALID_DAY"]);
     assert.deepEqual((await fresh(r.id)).appointmentAt, tehranAt(D1, 11));
   });
-  it("cancel until the day before: a held price goes back; not on the day, not a home visit", async () => {
+  it("cancel until the day before; not on the day, not a home visit, and not alone once a price is accepted", async () => {
     const cancel = (code: string) => says(post(me.agent, `/api/customer/requests/${code}/cancel`));
     const r = await mine(), q = await prisma.quote.create({ data: { requestId: r.id, technicianId: t1.userId, kind: "job", listCredits: 30, credits: 30, status: "accepted" } });
+    assert.deepEqual([await cancel(r.code), (await detail(r.code)).canCancel, (await fresh(r.id)).status], ["PRICE_HELD", false, "appointment_scheduled"]);
+    await prisma.quote.update({ where: { id: q.id }, data: { status: "sent" } });
     assert.equal(await cancel(r.code), 200);
     assert.deepEqual([(await fresh(r.id)).status, (await prisma.quote.findUniqueOrThrow({ where: { id: q.id } })).status], ["cancelled", "cancelled"]);
     for (const x of [await mine(today, { appointmentAt: tehranAt(today, 23.99) }), await mine(D1, { visitChoice: "visit", appointmentKind: "onsite" }), await mine(D1, { status: "in_progress" })])

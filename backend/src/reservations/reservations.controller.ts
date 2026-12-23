@@ -36,7 +36,7 @@ export class ReservationsController {
     const next = openDays(closed, now).find((d) => d.day > tehranIso(now))?.day ?? tehranIso(now);
     const rows = await prisma.serviceRequest.findMany({ select: ROW, orderBy: { createdAt: "asc" }, where: { isSample: false, status: { notIn: ["resolved", "cancelled"] },
       OR: [{ status: "appointment_scheduled", appointmentAt: { gt: now } }, { status: "appointment_scheduled", appointmentKind: "office", appointmentAt: null },
-        { visitChoice: "office", appointmentAt: null, preferredDay: { not: null } }] } });
+        { visitChoice: "office", appointmentAt: null, preferredDay: { not: null } }, { lostDay: { not: null } }] } });
     const people = await prisma.user.findMany({ where: { id: { in: rows.flatMap((r) => r.assigneeId ?? []) } }, select: { id: true, name: true } });
     const wishOver = (r: (typeof rows)[number]) => {
       const day = iso(r.preferredDay)!, slot = SLOTS.findIndex((s) => s.text === r.preferredSlot);
@@ -48,7 +48,7 @@ export class ReservationsController {
     const at = (r: (typeof rows)[number]) => r.appointmentAt!.toISOString();
     return {
       closed: show(rows.filter((r) => r.appointmentKind === "office" && r.appointmentAt && r.closureAt), at),
-      waiting: show(rows.filter((r) => !r.appointmentAt && (r.status === "appointment_scheduled" || wishOver(r))), (r) => iso(r.lostDay ?? r.preferredDay) ?? ""),
+      waiting: show(rows.filter((r) => !r.appointmentAt && (r.status === "appointment_scheduled" || r.lostDay || wishOver(r))), (r) => iso(r.lostDay ?? r.preferredDay) ?? ""),
       home: show(rows.filter((r) => r.appointmentKind === "onsite" && r.appointmentAt && isClosedAt(r.appointmentAt, closed)), at), // for information: a closed office doesn't stop a home visit
     };
   }

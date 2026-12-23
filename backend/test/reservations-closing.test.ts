@@ -60,6 +60,10 @@ describe("closing the office marks the reservations of that time", () => {
     assert.deepEqual((await messages(supportPhone, CLOSED)).map((m) => m.body), ["۱۴۰۵/۱۰/۰۵ ۲"]);
     await close([SAT_KEY, SUN_KEY]);
     assert.equal(await prisma.devOutbox.count({ where: { subject: CLOSED } }), 1);
+    await close([`${SUN_KEY}T14:00`]);
+    await reservation(SUN, 11); await reservation(SUN, 15);
+    await close([`${SUN_KEY}T14:30`]); await close([SUN_KEY]);
+    assert.deepEqual((await messages(supportPhone, CLOSED)).map((m) => m.body).sort(), ["۱۴۰۵/۱۰/۰۵ ۲", "۱۴۰۵/۱۰/۰۶ ۱", "۱۴۰۵/۱۰/۰۶ ۲"], "closing more of a day tells the day's whole count");
   });
   it("over the API: a wrong value is refused and marks nothing; only the managing director sees the count", async () => {
     const iso = addDays(tehranIso(new Date()), 3), key = persianKey(iso), r = await reservation(iso, 11);

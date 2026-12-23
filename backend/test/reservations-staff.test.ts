@@ -2,6 +2,9 @@ import "./env.js";
 import { after, before, beforeEach, describe, it } from "node:test";
 import assert from "node:assert/strict";
 import type { INestApplication } from "@nestjs/common";
+import { createServer } from "node:http";
+import type { AddressInfo } from "node:net";
+import { releaseHeldWork } from "../src/applications/transitions.js";
 import { type Agent, makeApp, prisma, resetAll, resetRequests } from "./helpers.js";
 import { jobCast, post, type Tech } from "./job-helpers.js";
 import { staff } from "./money-helpers.js";
@@ -17,6 +20,8 @@ describe("customer service moves reservations of a closed day", () => {
   let city: { agent: Agent; id: string }, billing: { agent: Agent; id: string };
   // two working days, at least two days away, whatever today is
   const [D1, D2] = openDays([], new Date()).filter((d) => d.slots.length === 2 && d.day > addDays(tehranIso(new Date()), 1)).map((d) => d.day);
+  /** A working day far enough ahead that nobody has to call yet, whatever today is. */
+  const FAR = openDays([], new Date()).filter((d) => d.slots.length === 2).at(-1)!.day;
   const close = (...days: string[]) => setClosedDays(days.map(persianKey), md.id);
   const time = (a: Agent, id: string, at: Date) => post(a, `/api/admin/reservations/${id}/time`, { at: at.toISOString() });
   const noAnswer = (a: Agent, id: string) => post(a, `/api/admin/reservations/${id}/no-answer`);
@@ -44,8 +49,8 @@ describe("customer service moves reservations of a closed day", () => {
     const home = await reservation(D1, 15, { visitChoice: "visit", appointmentKind: "onsite", assigneeId: t2.userId });
     const wish = (day: string | null, data = {}) => reservation(D1, 11, { status: "new", appointmentKind: null, appointmentAt: null, preferredDay: day && new Date(day), preferredSlot: "۱۰:۰۰ الی ۱۳:۰۰", ...data });
     const next = openDays([], new Date()).find((d) => d.day > tehranIso(new Date()))!.day;
-    const [soon, onClosed, later, none, finished, homeWish] = [await wish(next), await wish(D1), await wish(addDays(D2, 20)), await wish(null), await wish(next, { status: "cancelled" }), await wish(next, { visitChoice: "visit" })];
-    const picked = await reservation(D1, 11, { appointmentAt: null, preferredDay: new Date(addDays(D2, 20)) });
+    const [soon, onClosed, later, none, finished, homeWish] = [await wish(next), await wish(D1), await wish(FAR), await wish(null), await wish(next, { status: "cancelled" }), await wish(next, { visitChoice: "visit" })];
+    const picked = await reservation(D1, 11, { appointmentAt: null, preferredDay: new Date(FAR) });
     await close(D1);
     assert.deepEqual([await ids("closed"), await ids("home")], [[closed.id], [home.id]]);
     const waiting = await list().then((l) => l.waiting), has = (id: string) => waiting.some((r) => r.id === id);
@@ -106,6 +111,25 @@ describe("customer service moves reservations of a closed day", () => {
     try { assert.equal((await noAnswer(support.agent, r.id)).status, 200); } finally { config.sms.provider = provider; }
     await noAnswer(support.agent, noPhone.id);
     assert.deepEqual((await list()).waiting.map((x) => x.lostSmsFailed), [true, true]);
+  });
+  it("a technician who is stopped doesn't take the call entry with them", async () => {
+    const own = await reservation(D1, 11, { assigneeId: t2.userId }), remote = await reservation(D1, 14, { assigneeId: t2.userId, type: "remote", visitChoice: null }), open = await reservation(D2, 11, { assigneeId: t2.userId });
+    await close(D1);
+    await prisma.$transaction((tx) => releaseHeldWork(tx, t2.userId, md.id, "suspended"));
+    const waiting = (await list()).waiting;
+    assert.deepEqual([own, remote, open].map((r) => waiting.find((w) => w.id === r.id)?.lostSmsFailed), [true, true, undefined]);
+    assert.deepEqual([(await fresh(own.id)).lostDay?.toISOString().slice(0, 10), (await fresh(own.id)).closureAt, (await fresh(open.id)).lostDay], [D1, null, null]);
+  });
+  it("nobody is told until the provider said yes: a crash in between leaves the mark", async () => {
+    const r = await reservation(D1, 11, { assigneeId: t1.userId });
+    await close(D1);
+    let during: boolean | undefined;
+    const server = createServer(async (_q, s) => { during = (await fresh(r.id)).lostSmsFailed; s.writeHead(200, { "Content-Type": "application/json" }); s.end(JSON.stringify({ status: 1 })); });
+    await new Promise<void>((ok) => server.listen(0, "127.0.0.1", ok));
+    const saved = { ...config.sms }, tpl = config.smsCancelledTemplate;
+    Object.assign(config.sms, { provider: "smsir", apiKey: "k", base: `http://127.0.0.1:${(server.address() as AddressInfo).port}` }); Object.assign(config, { smsCancelledTemplate: "1" });
+    try { await noAnswer(support.agent, r.id); } finally { Object.assign(config.sms, saved); Object.assign(config, { smsCancelledTemplate: tpl }); await new Promise((ok) => server.close(ok)); }
+    assert.deepEqual([during, (await fresh(r.id)).lostSmsFailed], [true, false]);
   });
   it("a new time and «no answer» at the same moment: one wins, and no SMS when the new time won", async () => {
     for (let i = 0; i < 20; i++) {

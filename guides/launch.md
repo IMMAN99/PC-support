@@ -214,7 +214,7 @@ POSHTIBAN_BACKUP_AGE_RECIPIENT=age1... POSHTIBAN_OFFSITE=backup@other-host:/srv/
   `migrate.env`, and use it in the `psql -d poshtiban` commands on this page. Then run the backup once by hand with the same
   settings as the cron line.
 - Add a free external uptime check for `https://your-domain`, `https://your-domain/api/health` and `https://your-domain/api/health/jobs`. The last one answers 503 and `late` when a timed job (payments, urgent requests, office reservations, hourly, daily) has not finished in time (a single item that fails inside a job is only in the log); look at `journalctl -u poshtiban-api` then.
-- Once a year, before Nowruz: add the new public holidays to `OFFICE_HOLIDAYS` in `assets/js/site/app.js` (from time.ir) and check the lunar ones. For any other closed day the managing director uses the «تعطیلی دفتر» card on the overview page.
+- Once a year, before Nowruz: add the new public holidays to `OFFICE_HOLIDAYS` in both `assets/js/site/app.js` and `backend/src/reservations/office-days.ts` (from time.ir; the two lists must be equal, `node --test tools/test_site_office.mjs` checks it) and check the lunar ones. For any other closed day the managing director uses the «تعطیلی دفتر» card on the overview page.
 
 ## 7. Before opening to the public (checklist)
 

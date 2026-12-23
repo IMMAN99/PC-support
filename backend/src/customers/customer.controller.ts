@@ -146,25 +146,26 @@ export class CustomerController {
   }
 
   @Get("requests")
-  list(@Session() s: UserSession) {
-    return prisma.serviceRequest.findMany({
+  async list(@Session() s: UserSession) {
+    const rows = await prisma.serviceRequest.findMany({
       where: { customerId: s.user.id }, orderBy: { createdAt: "desc" },
-      select: { code: true, type: true, status: true, category: true, createdAt: true, updatedAt: true },
+      select: { code: true, type: true, status: true, category: true, createdAt: true, updatedAt: true, appointmentAt: true },
     });
+    return rows.map(({ appointmentAt, ...r }) => ({ ...r, hasTime: appointmentAt !== null }));
   }
 
   @Get("requests/:code")
   async detail(@Param("code") code: string, @Session() s: UserSession) {
     const r = await myRequest(s.user.id, code);
     const events = await prisma.requestEvent.findMany({ where: { requestId: r.id }, orderBy: { createdAt: "asc" } });
-    const settings = await readSettings();
+    const settings = await readSettings(), quotes = await quotesOf(r.id);
     return {
       code: r.code, type: r.type, status: r.status, priority: r.priority, urgent: r.urgent, urgentUntil: r.urgentUntil, category: r.category, description: r.description, os: r.os, tool: r.tool,
       contactMethod: r.contactMethod, preferredDate: r.preferredDate, preferredSlot: r.preferredSlot, visitChoice: r.visitChoice, address: r.address,
       publicNote: r.publicNote, appointment: r.status === "appointment_scheduled" && r.appointmentAt ? { kind: r.appointmentKind, at: r.appointmentAt } : null,
-      lostDay: r.lostDay?.toISOString().slice(0, 10) ?? null, canChangeDay: dayRefusal(r) === null, canCancel: r.status === "new" || officeCancellable(r),
+      lostDay: isOfficeVisit(r) ? r.lostDay?.toISOString().slice(0, 10) ?? null : null, canChangeDay: dayRefusal(r) === null, canCancel: r.status === "new" || (officeCancellable(r) && !quotes.some((q) => q.kind === "job" && q.status === "accepted")),
       createdAt: r.createdAt, erased: r.personalDataErasedAt !== null,
-      money: { quotes: await quotesOf(r.id), confirmHours: settings["jobs.confirm_hours"], disputeHours: settings["jobs.dispute_hours"] },   // A-46: lets the panel say «پاک شده» instead of showing blanks
+      money: { quotes, confirmHours: settings["jobs.confirm_hours"], disputeHours: settings["jobs.dispute_hours"] },   // A-46: lets the panel say «پاک شده» instead of showing blanks
       // Staff notes stay internal: only the customer's own notes come back.
       events: events.map((e) => ({ toStatus: e.toStatus, createdAt: e.createdAt, byCustomer: e.byCustomer, note: e.byCustomer ? e.note : null, timeLost: !e.byCustomer && e.note === TIME_LOST })),
     };
@@ -205,6 +206,12 @@ export class CustomerController {
   async cancel(@Param("code") code: string, @Session() s: UserSession, @Req() req: Request) {
     const r = await myRequest(s.user.id, code);
     await prisma.$transaction(async (tx) => {
+      if (officeCancellable(r)) {
+        // Price rows before the request row, as everywhere a price can be live. With an accepted price the work may be done already
+        // (the device was brought, a second time was set), so staff end it, not the customer alone.
+        const live = await tx.$queryRaw<{ held: boolean }[]>`SELECT kind = 'job' AND status = 'accepted' AS held FROM quote WHERE "requestId" = ${r.id} AND status IN ('sent', 'accepted') ORDER BY id FOR UPDATE`;
+        if (live.some((q) => q.held)) throw new ConflictException("PRICE_HELD");
+      }
       // status check inside the update: a technician claiming at the same moment wins, the cancel then fails
       const { count } = await tx.serviceRequest.updateMany({ where: officeCancellable(r) ? { id: r.id, status: r.status, appointmentAt: r.appointmentAt } : { id: r.id, status: "new" },
         data: { status: "cancelled", closedAt: new Date(), urgentUntil: null } });

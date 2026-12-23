@@ -1,6 +1,6 @@
-import { sendVisitReminder } from "../messaging/messaging.js";
+import { SmsError, sendVisitReminder } from "../messaging/messaging.js";
 import { prisma } from "../prisma.js";
-import { OFFICE } from "./closing.js";
+import { markMissed, OFFICE } from "./closing.js";
 import { loseTime } from "./lost.js";
 import { addDays, smsDate, smsTime, tehranAt, tehranIso } from "./office-days.js";
 
@@ -22,8 +22,9 @@ export function lostDue(at: Date, closureAt: Date): Date {
 export async function sweepReservations(now: Date): Promise<{ reminded: number; lost: number }> {
   let lost = 0;
   const failed = (id: string) => (e: unknown) => { console.error(`Reservations: request ${id} not handled:`, (e as { code?: string })?.code ?? "error"); return false; }; // the rest still go; tried again next round
+  await markMissed(now);
   const closed = await prisma.serviceRequest.findMany({ where: { ...OFFICE, closureAt: { not: null }, appointmentAt: { gt: now } }, select: { id: true, appointmentAt: true, closureAt: true } });
-  for (const r of closed) if (lostDue(r.appointmentAt!, r.closureAt!) <= now && await loseTime(r.id, "timer", null).catch(failed(r.id))) lost++;
+  for (const r of closed) if (lostDue(r.appointmentAt!, r.closureAt!) <= now && await loseTime(r.id, "timer", null, { appointmentAt: r.appointmentAt!, closureAt: r.closureAt! }).catch(failed(r.id))) lost++;
 
   const today = tehranIso(now), four = tehranAt(today, 16);
   if (now < four || now > tehranAt(today, 20)) return { reminded: 0, lost };
@@ -38,9 +39,9 @@ export async function sweepReservations(now: Date): Promise<{ reminded: number; 
 async function remind(r: { id: string; appointmentAt: Date | null; customerPhone: string | null; remindedDay: Date | null }, day: Date, four: Date): Promise<boolean> {
   // agreed this same afternoon: they have just heard the time
   if (await prisma.auditLog.count({ where: { target: r.id, action: { in: ["request.appointment_scheduled", "request.visit_rescheduled"] }, createdAt: { gte: four } } })) return false;
-  // marked before the send, so a second run at the same time skips it; a failed send takes the mark back for the next round
+  // marked before the send, so a second run at the same time skips it; a refused send takes the mark back for the next round, a doubtful one doesn't (it may have arrived)
   const { count } = await prisma.serviceRequest.updateMany({ where: { id: r.id, ...OFFICE, closureAt: null, appointmentAt: r.appointmentAt, remindedDay: r.remindedDay }, data: { remindedDay: day } });
   if (!count) return false;
   try { return await sendVisitReminder(r.customerPhone!, smsDate(r.appointmentAt!), smsTime(r.appointmentAt!)); }
-  catch (e) { await prisma.serviceRequest.updateMany({ where: { id: r.id, remindedDay: day }, data: { remindedDay: r.remindedDay } }); throw e; }
+  catch (e) { if (!(e instanceof SmsError && e.doubtful)) await prisma.serviceRequest.updateMany({ where: { id: r.id, remindedDay: day }, data: { remindedDay: r.remindedDay } }); throw e; }
 }
