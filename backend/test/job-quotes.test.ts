@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import type { INestApplication } from "@nestjs/common";
 import { makeApp, prisma, resetAll, resetRequests } from "./helpers.js";
 import { claimedRequest, jobCast, post, priceId, SOFTWARE, WINDOWS, type Tech } from "./job-helpers.js";
+import { giveLot } from "./money-helpers.js";
 
 describe("free check and quotes", () => {
   let app: INestApplication;
@@ -64,6 +65,8 @@ describe("free check and quotes", () => {
     const second = await claimedRequest(app, t1, { customer: first.customer });
     const q2 = await priced(second.request.id);
     assert.equal(q2.offPercent, 50);
+    await giveLot(first.customer.userId, "purchase", 100, 7000);
+    assert.equal((await post(first.customer.agent, `/api/customer/requests/${second.request.code}/quotes/${q2.id}/accept`)).status, 200);
     await prisma.quote.update({ where: { id: q2.id }, data: { status: "charged" } });
     const third = await claimedRequest(app, t1, { customer: first.customer });
     assert.equal((await priced(third.request.id)).offPercent, 0);

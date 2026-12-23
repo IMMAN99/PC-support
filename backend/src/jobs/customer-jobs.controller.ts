@@ -35,7 +35,7 @@ export class CustomerJobsController {
       if (!r || !(QUOTE_OPEN_STATUSES as readonly string[]).includes(r.status) || r.assigneeId !== q.technicianId) throw conflict("REQUEST_CHANGED");
       if (q.offPercent > 0 && q.phone) {   // the welcome discount goes to the first quote accepted (design §6.5)
         await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`welcome:${q.phone}`}))`;
-        const used = await tx.quote.count({ where: { id: { not: id }, offPercent: { gt: 0 }, status: { in: ["accepted", "done", "charged"] },
+        const used = await tx.quote.count({ where: { id: { not: id }, offPercent: { gt: 0 }, status: { in: ["accepted", "done", "charged"] }, refundedAt: null,
           OR: [{ phone: q.phone }, ...(q.deviceId ? [{ deviceId: q.deviceId }] : [])] } });
         if (used) throw conflict("WELCOME_USED");
       }
