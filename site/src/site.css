@@ -107,7 +107,7 @@ html .scr.scr-wifi, html .scr.scr-fan { padding: 0 12%; }
 .steps p { color: var(--soft); }
 .folds { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; align-items: start; }
 .fold { padding: 6px 24px; border-radius: 26px; }
-summary { display: flex; justify-content: space-between; align-items: center; gap: 16px; min-height: 52px; cursor: pointer; font-weight: 800; list-style: none; }
+summary { display: flex; justify-content: space-between; align-items: center; gap: 16px; min-height: 52px; padding-block: 10px; cursor: pointer; font-weight: 800; list-style: none; }
 summary::-webkit-details-marker { display: none; }
 summary::after { content: "+"; font-size: 24px; font-weight: 500; line-height: 1; } [open] > summary::after { content: "−"; }
 details > p, details > ul { padding-bottom: 16px; } details ul { list-style: disc; padding-inline-start: 20px; display: grid; gap: 4px; }
@@ -168,7 +168,7 @@ section .band { gap: 12px 20px; }
 .menu > button:not(.lg-button) { display: flex; justify-content: space-between; align-items: center; min-height: 52px; padding: 0 4px; border: 0; border-bottom: 1px solid var(--line); background: none; color: inherit; font: inherit; font-weight: 700; cursor: pointer; }
 .menu .lg-button { margin-top: 18px; }
 .form { display: grid; gap: 16px; } .form label { display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: 6px; font-weight: 700; font-size: 14.5px; }
-.form .lg-input { max-width: none; } .form .lg-select { width: 100%; }
+.form .lg-input { max-width: none; } .form .lg-select { width: 100%; } .modal:has(#remote-form) { --lg-modal-width: 680px; }   /* two columns with room for the English choices */
 .note { display: grid; gap: 6px; padding: 14px 16px; border-radius: 18px; background: var(--sheet); font-size: 14.5px; justify-items: start; } .form h3:focus { outline: none; }
 .cell { display: grid; gap: 6px; align-content: start; } .bad { color: var(--accent); font-weight: 700; font-size: 14px; } .bad:empty { display: none; }
 .sent { justify-items: start; } .sent > .ic { width: 40px; height: 40px; color: var(--tick); } .code { font-size: 22px; letter-spacing: .04em; margin-inline-start: 8px; }

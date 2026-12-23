@@ -135,6 +135,20 @@ def browser(site, one_file):
         g = page(dark=True); r = g.goto(home + "no/such/page"); ok("unknown address: a real 404 page with its style", r.status == 404 and g.locator(".cta").first.evaluate("e => getComputedStyle(e).borderRadius") == "99px" and g.evaluate("document.documentElement.dataset.theme") == "dark")
         ok("404 page: only the missing page itself is reported", all("404" in e for e in g.errors), g.errors)
 
+        # dropdowns: the whole field opens the list, the arrow stands at the end side, no text runs over it
+        fields = """() => [...document.querySelectorAll('dialog[open] .lg-select')].map((f) => { const s = f.querySelector('select'), a = f.querySelector('svg').getBoundingClientRect(), F = f.getBoundingClientRect(), S = s.getBoundingClientRect(), c = getComputedStyle(s), x = document.createElement('canvas').getContext('2d'); x.font = c.font;
+            const end = c.direction === 'rtl' ? a.left - F.left : F.right - a.right, pad = parseFloat(c.direction === 'rtl' ? c.paddingLeft : c.paddingRight);
+            return { full: Math.abs(F.width - S.width) < 3, arrow: end >= 0 && end < 20 && pad >= 30, text: x.measureText(s.selectedOptions[0].text).width <= S.width - parseFloat(c.paddingLeft) - parseFloat(c.paddingRight) + 1 }; })"""
+        for w in (1440, 1000, 375, 320):
+            for lang, T in (("fa", FA), ("en", EN)):
+                g = page(); g.set_viewport_size({"width": w, "height": 860}); g.goto(home + "?lang=" + lang)
+                g.get_by_role("button", name=T["header.remote.long"], exact=True).first.evaluate("e => e.click()"); g.locator("#remote-name").wait_for(); got = g.evaluate(fields)
+                side = g.evaluate("(() => { const b = document.querySelector('dialog[open] .lg-modal-body'); return b.scrollWidth - b.clientWidth })()")
+                ok(f"dropdowns of the remote form, {w} {lang}", len(got) == 4 and side <= 0 and all(x["full"] and x["arrow"] and (x["text"] or w == 320) for x in got), (got, side))   # the smallest phone may shorten a long choice with "…"
+                g.keyboard.press("Escape"); g.locator("#remote-name").wait_for(state="hidden"); g.get_by_role("button", name=T["header.remote.long"], exact=True).first.wait_for(state="attached")
+                g.evaluate("document.querySelectorAll('details').forEach((d) => { d.open = true; })"); tight = g.evaluate("[...document.querySelectorAll('summary')].filter((s) => { const r = document.createRange(); r.selectNodeContents(s); return s.getBoundingClientRect().bottom - r.getBoundingClientRect().bottom < 6 }).length")
+                ok(f"fold-outs: space between question and answer, {w} {lang}", tight == 0, tight)
+
         # the one-file page, from disk
         g = page(); g.goto(one_file.as_uri()); g.locator("#problem").fill("کامپیوترم کند شده"); g.locator("#check form button[type=submit]").first.click(); g.locator(".answer-card").wait_for(); ok("one file: opens from disk and the guide answers", True)
         g.get_by_role("button", name="English", exact=True).click(); g.get_by_role("heading", name=EN["help.title"]).wait_for(); g.get_by_role("button", name="فارسی", exact=True).click(); g.get_by_role("heading", name=FA["help.title"]).wait_for()

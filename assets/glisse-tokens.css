@@ -32,3 +32,8 @@
 :root[data-theme="dark"] { --lg-field-outline: #DCE6F8; --lg-segment-thumb: #3F5C9E; --lg-segment-track: rgb(6 14 32 / .5); }
 .lg-tab-labels { reading-flow: source-order; }
 .lg-tab-labels > .lg-tab { reading-order: var(--row-order, 0); }
+
+/* Glisse's Select: the native list button is only as wide as its text and the arrow is always on the right. Here it fills its field, so a press anywhere opens it, and the arrow stands at the end side. */
+.lg-select.lg-glass select { flex: 1; min-width: 0; text-overflow: ellipsis; }
+[dir="rtl"] .lg-select.lg-glass select { padding: 0 var(--lg-control-pad, 16px) 0 36px; }
+[dir="rtl"] .lg-select.lg-glass svg { right: auto; left: 12px; }
