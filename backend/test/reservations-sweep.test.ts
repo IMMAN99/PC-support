@@ -28,7 +28,8 @@ describe("the day before: reminder; a closed day nobody handled: the SMS goes by
   it("when the message for a closed day is due", () => {
     const at = tehranAt(SAT, 10);
     for (const [closed, due] of [[tehranAt("2026-12-20", 12), tehranAt(FRI, 16)], [tehranAt(FRI, 15.5), tehranAt(FRI, 16.5)], [tehranAt(FRI, 18), tehranAt(FRI, 19)],
-      [tehranAt(FRI, 20.5), tehranAt(SAT, 8)], [tehranAt(FRI, 22), tehranAt(SAT, 8)], [tehranAt(SAT, 3), tehranAt(SAT, 8)], [tehranAt(SAT, 9), tehranAt(SAT, 9)]])
+      // at night too, an hour after the closing (owner, 2026-12-23)
+      [tehranAt(FRI, 20.5), tehranAt(FRI, 21.5)], [tehranAt(FRI, 22), tehranAt(FRI, 23)], [tehranAt(SAT, 3), tehranAt(SAT, 4)], [tehranAt(SAT, 9), tehranAt(SAT, 9)]])
       assert.equal(lostDue(at, closed).toISOString(), due.toISOString(), closed.toISOString());
     assert.equal(lostDue(tehranAt(SAT, 16), tehranAt(SAT, 9)).toISOString(), tehranAt(SAT, 10).toISOString()); // time to call first
   });

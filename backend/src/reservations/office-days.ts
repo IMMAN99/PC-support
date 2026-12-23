@@ -73,3 +73,6 @@ export function openDays(closed: readonly string[], now: Date): { day: string; s
     .map((day) => ({ day, slots: openSlots(day, closed).filter((s) => day !== today || SLOTS[s].ends > minutes(now)) }))
     .filter((d) => d.slots.length);
 }
+
+/** A confirmed office time, whatever the request began as: a remote job can end with an office appointment. */
+export const OFFICE = { status: "appointment_scheduled", appointmentKind: "office", isSample: false } as const;

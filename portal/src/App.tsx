@@ -9,6 +9,7 @@ import { SignIn } from "./pages/SignIn";
 import { SignUp } from "./pages/SignUp";
 import { Forgot, Reset } from "./pages/Password";
 import { PolicyPage } from "./pages/Policy";
+import { MessageBell } from "./components/MessageBell";
 import { useAdminCounts } from "./adminCounts";
 
 /** Pages are loaded by group, so a customer never downloads the staff pages. */
@@ -183,6 +184,7 @@ export function TopBar() {
         {me && <OnlinePill />}
         {customer && <Link to="/customer/new" className="btn btn-primary hdr-cta">درخواست جدید</Link>}
         {admin && can("requests.work") && (!permsLoading || permsFailed) && <LoadBoundary at={location.pathname} fallback={() => null}><Suspense fallback={null}><Availability compact /></Suspense></LoadBoundary>}
+        {(admin || approved) && <MessageBell key={me.id} />}
         <ThemeToggle />
         {me && <button type="button" className={`btn-ghost${menu ? " desk" : ""}`} onClick={() => void out()}>خروج</button>}
         {menu && <button type="button" ref={menuBtn} className="menu-btn" aria-label="منو" aria-expanded={open} aria-controls="adminMenu" onClick={() => setOpen((o) => !o)}>

@@ -11,6 +11,7 @@ import { balanceOf, writeOffAll } from "../credits/ledger.js";
 import { CONTACT_METHODS, latinDigits, OPEN, TOOLS } from "../requests/rules.js";
 import { isOfficeVisit } from "../requests/moves.js";
 import { chosenDay } from "../reservations/closing.js";
+import { holders, notify, tellMoved } from "../staff-messages/notify.js";
 import { TIME_LOST } from "../reservations/lost.js";
 import { tehranIso } from "../reservations/office-days.js";
 import { CustomerGuard } from "./customer.guard.js";
@@ -178,7 +179,10 @@ export class CustomerController {
     const r = await myRequest(s.user.id, code);
     if (!OPEN.includes(r.status)) throw new ConflictException("REQUEST_CLOSED");
     if (await prisma.requestEvent.count({ where: { requestId: r.id, byCustomer: true } }) >= MAX_NOTES) throw new ConflictException("TOO_MANY_NOTES");
-    await prisma.requestEvent.create({ data: { requestId: r.id, fromStatus: r.status, toStatus: r.status, byCustomer: true, actorId: s.user.id, note } });
+    await prisma.$transaction(async (tx) => {
+      await tx.requestEvent.create({ data: { requestId: r.id, fromStatus: r.status, toStatus: r.status, byCustomer: true, actorId: s.user.id, note } });
+      if (r.assigneeId) await notify(tx, "customer_note", r.id, [r.assigneeId], { code: r.code });
+    });
     await writeAudit({ action: "customer.note_added", actorId: s.user.id, target: r.id, ip: req.ip ?? null });
     return {};
   }
@@ -196,6 +200,9 @@ export class CustomerController {
         data: { ...chosen, appointmentAt: null, closureAt: null, lostDay: null, lostSmsFailed: false, ...(r.lostDay ? {} : { customerMoves: { increment: 1 } }) } });
       if (!count) throw new ConflictException("STATUS_CHANGED");
       await tx.requestEvent.create({ data: { requestId: r.id, fromStatus: r.status, toStatus: r.status, byCustomer: true, actorId: s.user.id, note: `روز تازه: ${chosen.preferredDate}، ${chosen.preferredSlot}` } });
+      await tellMoved(tx, r, await tx.serviceRequest.findUniqueOrThrow({ where: { id: r.id } }), s.user.id);
+      // it had a confirmed time: customer service confirms the new one; before that its technician sets it, as always
+      if (r.status === "appointment_scheduled") await notify(tx, "day_chosen", r.id, await holders(tx, "reservations.handle", undefined, "support"), { code: r.code });
     });
     await writeAudit({ action: "customer.day_changed", actorId: s.user.id, target: r.id, ip: req.ip ?? null });
     return { code: r.code };
@@ -218,6 +225,7 @@ export class CustomerController {
       if (!count) throw new ConflictException("NOT_CANCELLABLE");
       await releaseLiveQuotes(tx, r.id, ["job", "visit_fee", "urgent_fee"]);
       await tx.requestEvent.create({ data: { requestId: r.id, fromStatus: r.status, toStatus: "cancelled", byCustomer: true, actorId: s.user.id } });
+      await tellMoved(tx, r, { ...r, status: "cancelled" }, s.user.id, true);
     });
     await writeAudit({ action: "customer.request_cancelled", actorId: s.user.id, target: r.id, ip: req.ip ?? null });
     return { code: r.code, status: "cancelled" };

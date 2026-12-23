@@ -279,6 +279,8 @@ model User {
   subscriptions     Subscription[]
   quotes            Quote[]
   disputes          Dispute[]
+  staffMessages     StaffMessage[]
+  staffPanel        StaffPanel?
 
   phoneNumber         String?
   phoneNumberVerified Boolean?
@@ -356,6 +358,43 @@ model TwoFactor {
   @@index([secret])
   @@index([userId])
   @@map("twoFactor")
+}
+
+/// A message to a worker (claude/Poshtiban_PC_Staff_Notifications_Design.md). One row per person, kind and target; a new event renews it.
+/// No customer data: `target` is an id or a day, `code` a request code. Whether its work still waits is asked of the target (staff-messages/kinds.ts).
+model StaffMessage {
+  id         String    @id @default(uuid())
+  userId     String
+  kind       String
+  target     String
+  code       String?
+  count      Int?
+  rush       String? // "urgent" | "office": its SMS goes at any hour
+  sms        Boolean   @default(true) // false: panel only
+  createdAt  DateTime  @default(now())
+  readAt     DateTime?
+  smsAt      DateTime? // covered by an SMS
+  smsTries   Int       @default(0)
+  smsRetryAt DateTime?
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, kind, target])
+  @@index([userId, createdAt])
+  @@index([createdAt])
+  @@index([target])
+  @@map("staff_message")
+}
+
+/// When a worker's panel last asked for messages, and their last SMS.
+model StaffPanel {
+  userId          String    @id
+  lastSeenAt      DateTime?
+  lastSmsAt       DateTime?
+  lastUrgentSmsAt DateTime?
+  lastOfficeSmsAt DateTime?
+  user            User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("staff_panel")
 }
 
 /// S5 (A-06, A-22): technician availability for the public online badge. Online = available + fresh heartbeat.

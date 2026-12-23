@@ -261,6 +261,10 @@ describe("technician onboarding", () => {
     assert.equal(add.status, 201);
     const list = await admin.get("/api/admin/admins");
     assert.equal(list.body.length, 2);
+    assert.equal(list.body[1].phoneConfirmed, false);
+    await prisma.user.update({ where: { id: add.body.id }, data: { phoneNumber: "09120000001", phoneNumberVerified: true } });
+    const again = (await admin.get("/api/admin/admins")).body[1];
+    assert.deepEqual([again.phoneConfirmed, "phoneNumber" in again], [true, false]); // yes or no, never the number
     assert.equal((await admin.delete(`/api/admin/admins/${add.body.id}`).set("Origin", ORIGIN)).status, 204);
     const me = await admin.get("/api/me");
     assert.equal((await admin.delete(`/api/admin/admins/${me.body.id}`).set("Origin", ORIGIN)).status, 409);

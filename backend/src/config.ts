@@ -52,9 +52,10 @@ export const config = {
     param: process.env.SMS_TEMPLATE_PARAM ?? "Code", base: process.env.SMS_API_BASE ?? "" },
   // plan renewal reminder template (money project 3); empty = reminders skipped online
   smsPlanTemplate: process.env.SMS_PLAN_TEMPLATE ?? "",
-  // Office reservations: reminder (Date, Time), cancelled time (Date), closed day for customer service (Date, Count). Without one that message is skipped.
+  // Office reservations: reminder (Date, Time), cancelled time (Date). Without one that message is skipped.
   smsReminderTemplate: process.env.SMS_REMINDER_TEMPLATE ?? "", smsCancelledTemplate: process.env.SMS_CANCELLED_TEMPLATE ?? "",
-  smsClosureTemplate: process.env.SMS_CLOSURE_TEMPLATE ?? "",
+  // to workers: how many messages wait in their panel (Count)
+  smsStaffTemplate: process.env.SMS_STAFF_TEMPLATE ?? "",
   // Email (technician verification, password reset): smtp:// or smtps:// URL; empty = development outbox.
   smtpUrl: process.env.SMTP_URL ?? "",
   smtpFrom: process.env.SMTP_FROM ?? "",

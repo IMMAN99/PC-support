@@ -8,6 +8,7 @@ import { debtLimitInTx } from "../wallet/wallet.js";
 import { releaseLiveQuotes } from "../jobs/jobs.js";
 import { closedDays, lockOfficeDays } from "../reservations/closing.js";
 import { isClosedAt } from "../reservations/office-days.js";
+import { tellMoved } from "../staff-messages/notify.js";
 import { refundUrgent, restartUrgent, settleUrgentOnClaim } from "../jobs/urgent.js";
 
 export type RequestActor = { kind: "technician" | "admin"; id: string; isSenior?: boolean; onSite?: boolean };
@@ -46,9 +47,12 @@ async function apply(id: string, from: RequestStatus, where: Prisma.ServiceReque
                      actorId: string | null, to: RequestStatus, note: string | null, action: string, opts: ApplyOpts = {}) {
   try {
     return await prisma.$transaction(async (tx) => {
+      const was = await tx.serviceRequest.findUniqueOrThrow({ where: { id } }); // `where` and `from` below refuse the change if it is another one by now
       await opts.before?.(tx);
       await step(tx, id, from, where, data, actorId, to, note, action, opts.details);
-      return tx.serviceRequest.findUniqueOrThrow({ where: { id } });
+      const now = await tx.serviceRequest.findUniqueOrThrow({ where: { id } });
+      await tellMoved(tx, was, now, actorId);
+      return now;
     });
   } catch (e) {
     if (isUniqueViolation(e)) throw new ConflictException("ONE_ACTIVE_ONLY");
