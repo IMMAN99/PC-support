@@ -7,11 +7,10 @@ import trackImg from "../../assets/img/help-track.webp";
 import session from "../../assets/img/remote-session.webp";
 import workshop from "../../assets/img/workshop-detail.webp";
 import { go } from "./App";
-import { Icon, Pane, PROBLEMS, Segmented, useEarly, useSite, type Problem } from "./lib";
+import { Icon, Pane, PROBLEMS, Segmented, TEL, useEarly, useSite, type Problem } from "./lib";
 import { useLive, useOffice, usePortal } from "./live";
 import { buy, score, TOMAN, thousand, type Parts } from "./logic";
 
-const TEL = "tel:+982188972211";
 const JOBS: [string, number][] = [["software", 30], ["driver", 30], ["virus", 60], ["windows", 90], ["visit", 50]];
 const LOWEST = Math.min(...JOBS.map(([, c]) => c));
 
@@ -179,7 +178,7 @@ export function Slow() {
 
 const PLANS: [string, number, number][] = [["home", 300, 5], ["office", 900, 10]];
 export function Plans() {
-  const { t, n } = useSite();
+  const { t, n } = useSite(), portal = usePortal();
   const [credits, setCredits] = useState(120);
   useEarly("credits", (v) => setCredits(+v));
   const p = buy(credits);
@@ -196,6 +195,7 @@ export function Plans() {
           <div dir="ltr"><Slider id="credits" aria-label={t("plans.buy.title")} aria-valuetext={t("credit.cap.chip", { n: credits })} min={30} max={1200} step={30} value={credits} onValueChange={setCredits} /></div>
           <div className="packs">{[60, 300, 900].map((c) => <Button key={c} size="lg" variant={credits === c ? "filled" : "glass"} aria-pressed={credits === c} onClick={() => setCredits(c)}>{t("credit.cap.chip", { n: c })}</Button>)}</div>
           <p className="fine">{t("plans.buy.note")}</p>
+          {portal && <a className="cta" href={portal("/customer/credits")}>{t("plans.buy.link")}</a>}
         </div>
         <div className="jobs">
           <h3>{t("plans.jobs.title")}</h3>
@@ -209,6 +209,7 @@ export function Plans() {
         <b>{t("plans.name", { name: t(`plans.${id}.name`) })}{id === "office" && <span className="flag">{t("plans.popular")}</span>}</b>
         <p className="big">{n(thousand(c * TOMAN * (100 - off) / 100))} <small>{t("plans.permonth")}</small></p>
         <ul className="ticks">{[t("plans.credits", { n: c, hours: c / 60 }), t(`plans.${id}.who`), t("plans.perk.free"), t("plans.perk.queue")].map((x) => <li key={x}><Icon name="check" />{x}</li>)}</ul>
+        {portal && <a className="cta plain" href={portal(`/customer/credits?plan=${id}`)} aria-label={`${t("plans.buy.plan")}: ${t("plans.name", { name: t(`plans.${id}.name`) })}`}>{t("plans.buy.plan")}</a>}
       </div>)}</div>
       <p className="fine">{t("plans.monthly.note")}</p>
     </section>
@@ -253,7 +254,7 @@ export function Faq() {
   );
 }
 
-export function Footer({ cookies }: { cookies: () => void }) {
+export function Footer() {
   const { t, open } = useSite(), portal = usePortal();
   return (
     <footer className="foot">
@@ -269,7 +270,7 @@ export function Footer({ cookies }: { cookies: () => void }) {
         <div><b>{t("footer.phone.label")}</b><p><a href={TEL} dir="ltr">{t("footer.phone")}</a> {t("footer.fax.label")} <span dir="ltr">{t("footer.fax")}</span></p>
           <a className="up" href="#top">{t("footer.top.aria")}<Icon name="up" /></a></div>
       </div>
-      <p className="fine">{t("footer.copyright")} · {t("footer.operator.lead")} {t("footer.operator.name")} · {t("demo.foot")} · <button type="button" className="link" onClick={cookies}>{t("footer.cookie.settings")}</button></p>
+      <p className="fine">{t("footer.copyright")} · {t("footer.operator.lead")} {t("footer.operator.name")} · {t("demo.foot")} · <button type="button" className="link" onClick={() => open("consent")}>{t("footer.cookie.settings")}</button></p>
       <p className="fine legal-links">{(["privacy", "terms", "cookies"] as const).map((k) => <button key={k} type="button" className="link" onClick={() => open(k)}>{t(`legal.tab.${k}`)}</button>)}</p>
     </footer>
   );

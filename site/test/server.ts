@@ -12,7 +12,7 @@ export const presence = { online: 2, freeNow: 1, urgentFeeCredits: 30, urgentMin
 export const serve = (o: Record<string, Reply | Reply[]>) => { for (const k in o) routes[k] = (Array.isArray((o[k] as unknown[])[0]) || typeof (o[k] as unknown[])[0] === "function" ? o[k] : [o[k]]) as Reply[]; };
 export const sent = (path: string) => calls.filter((c) => c.path === path);
 export function startServer() {
-  localStorage.setItem("glisse-consent", "no"); calls = []; routes = {};
+  localStorage.setItem("poshtiban_consent", JSON.stringify({ v: "2026-10-30", prefs: false })); calls = []; routes = {};
   const salt = "s1", challenge = createHash("sha256").update(salt + 3).digest("hex");
   serve({ "/api/presence": [200, presence], "/api/auth/get-session": [200, null], "/api/human-check": [200, { salt, challenge, maxNumber: 5 }],
     "/api/auth/phone-number/send-otp": [200, {}], "/api/auth/phone-number/verify": [200, { user: { name: "" } }], "/api/auth/sign-out": [200, {}], "/api/requests": [201, { code: "PC-ABC234" }] });

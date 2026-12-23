@@ -1,6 +1,7 @@
 // What Glisse and the page read in a browser and jsdom does not have. Every media query is "off".
 import { configure, getConfig } from "@testing-library/react";
 import { webcrypto } from "node:crypto";
+import "../../assets/js/site/consent.js";   // as main.tsx does
 window.matchMedia ??= ((media: string) => ({ matches: false, media, addEventListener() {}, removeEventListener() {} })) as unknown as typeof window.matchMedia;
 window.ResizeObserver ??= class { observe() {} unobserve() {} disconnect() {} };
 window.IntersectionObserver ??= class { observe() {} unobserve() {} disconnect() {} } as unknown as typeof IntersectionObserver;

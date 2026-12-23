@@ -35,7 +35,7 @@ export function LiveProvider({ children }: { children: ReactNode }) {
 /** Addresses in the portal, in the shown language; null when there is no portal. */
 export function usePortal() {
   const { portal } = useLive(), { lang } = useSite();
-  return portal === null ? null : (path: string) => `${portal}${path}?lang=${lang}`;
+  return portal === null ? null : (path: string) => `${portal}${path}${path.includes("?") ? "&" : "?"}lang=${lang}`;
 }
 
 /** The office at this minute; null in the ready-made HTML, which does not know the time. */

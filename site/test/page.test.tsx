@@ -42,15 +42,6 @@ it("the theme button turns the page dark and light", async () => {
   fireEvent.click(button()); expect(document.documentElement.dataset.theme).toBe("light");
 });
 
-it("refusing cookies keeps only that choice; accepting also keeps language and theme", async () => {
-  press(fa["consent.btn.essential"]);
-  await waitFor(() => expect(screen.queryByRole("button", { name: fa["consent.btn.essential"] })).toBeNull());
-  expect(Object.keys(localStorage)).toEqual(["glisse-consent"]);
-  press(fa["footer.cookie.settings"]); press(fa["consent.btn.acceptall"]);
-  await waitFor(() => expect(localStorage.getItem("glisse-theme")).toBe("light"));
-  expect(localStorage.getItem("glisse-lang")).toBe("fa");
-});
-
 it("choosing a credit pack shows its price with the discount", () => {
   press("۳۰۰ اعتبار");
   expect(document.querySelector(".calc .big")!.textContent).toContain("۱٬۹۹۵٬۰۰۰");

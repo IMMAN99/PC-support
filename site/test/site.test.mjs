@@ -67,6 +67,8 @@ test("every text the code asks for exists in Persian and English", () => {
   const fa = JSON.parse(read("src/copy.fa.json")), en = JSON.parse(read("src/copy.en.json")), demo = read("src/lib.tsx");
   const code = readdirSync(at("src")).filter((f) => f.endsWith(".tsx")).map((f) => read(`src/${f}`)).join("\n");
   const keys = new Set([...code.matchAll(/\bt\("([a-z][\w.]+)"/g)].map((m) => m[1]));
+  for (const m of (code + read("src/ai.ts")).matchAll(/"((?:ai|aikey|aisettings)\.[a-z][\w.]+)"/g)) keys.add(m[1]);
+  for (const m of read("src/photo.ts").matchAll(/"((?:image|notes|noocr|none|text)\.[a-z.]+|title|limit)"/g)) keys.add(`ai.ocr.r.${m[1]}`);
   assert.ok(keys.size > 150, `${keys.size}`);
   for (const k of keys) if (!k.startsWith("demo.")) { assert.ok(fa[k], `fa ${k}`); assert.ok(en[k], `en ${k}`); } else assert.ok(demo.includes(`"${k}"`), k);
   assert.deepEqual(Object.keys(fa).filter((k) => !(k in en)), []);
@@ -78,8 +80,11 @@ test("the built page is ready before the script, light, and talks only to our ow
   for (const e of ["404", "50x"]) assert.match(read(`dist/${e}.html`), /<h1>/);
   assert.equal(css.length, 1);
   assert.ok(readFileSync(at(`dist/assets/${css[0]}`)).length < 120_000, "fonts must stay outside the CSS");
-  for (const f of readdirSync(at("src")).filter((x) => /\.tsx?$/.test(x) && x !== "api.ts")) assert.doesNotMatch(read(`src/${f}`), /\bfetch\(|XMLHttpRequest|sendBeacon|WebSocket/, `${f}: only api.ts talks to a server`);
+  for (const f of readdirSync(at("src")).filter((x) => /\.tsx?$/.test(x) && x !== "api.ts" && x !== "ai.ts")) assert.doesNotMatch(read(`src/${f}`), /\bfetch\(|XMLHttpRequest|sendBeacon|WebSocket/, `${f}: only api.ts talks to a server`);
   assert.deepEqual([...read("src/api.ts").matchAll(/\bfetch\(([^,]*)/g)].map((m) => m[1]), ["BASE + path"], "and only to our own");
+  assert.equal(read("src/ai.ts").match(/\bfetch\(/g).length, 1, "ai.ts: one call, to the service the visitor chose (extras.test.tsx: never without a key)");
+  assert.ok(existsSync(at("dist/assets/vendor/tesseract-7.0.0/worker.min.js")), "photo reading comes from our own site");
+  assert.doesNotMatch(html, /tesseract/i, "and is not loaded with the page");
 });
 
 test("the build carries the licences of the packages inside it", { skip: !existsSync(at("dist/index.html")) && "run npm run build first" }, () => {

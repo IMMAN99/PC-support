@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useRef, type CSSProperties, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { Glass, SegmentedControl, TabBar, type SegmentedControlProps, type TabBarProps } from "glisse";
 import fa from "./copy.fa.json";
 import { markOrder, rowKeys } from "../../assets/glisse-rtl";
@@ -16,7 +16,7 @@ const DEMO: Record<Lang, Record<string, string>> = {
   en: { "demo.note": "This is a design prototype; nothing is sent or saved.", "demo.foot": "Design prototype with Glisse", "demo.from": "First {min} minutes of remote help free; jobs from {credits} credits ({toman} Toman)" },
 };
 
-export interface Site { lang: Lang; t: (key: string, p?: Record<string, string | number>) => string; n: (v: number) => string; digits: (v: string | number) => string; open: (what: "remote" | "booking" | "track" | "menu" | "chat" | "login" | "privacy" | "terms" | "cookies" | null, arg?: string) => void }
+export interface Site { lang: Lang; t: (key: string, p?: Record<string, string | number>) => string; n: (v: number) => string; digits: (v: string | number) => string; open: (what: "remote" | "booking" | "track" | "menu" | "chat" | "login" | "aikey" | "consent" | "privacy" | "terms" | "cookies" | null, arg?: string) => void }
 export const makeSite = (lang: Lang, open: Site["open"]): Site => {
   const n = (v: number) => v.toLocaleString(lang === "fa" ? "fa-IR" : "en-US");
   const digits = (v: string | number) => lang === "fa" ? String(v).replace(/\d/g, (d) => "۰۱۲۳۴۵۶۷۸۹"[+d]) : String(v);   // a phone number or code: no grouping
@@ -24,6 +24,19 @@ export const makeSite = (lang: Lang, open: Site["open"]): Site => {
 };
 export const Ctx = createContext<Site>(null!);
 export const useSite = () => useContext(Ctx);
+export const TEL = "tel:+982188972211";
+/** A short message at the bottom of the page. A window over the page needs a <Toast /> of its own to be heard. */
+export const say = (text: string) => { window.dispatchEvent(new CustomEvent("pp-say", { detail: text })); };
+export function Toast() {
+  const [text, setText] = useState("");
+  useEffect(() => {
+    let timer = 0;
+    const hear = (e: Event) => { setText((e as CustomEvent<string>).detail); clearTimeout(timer); timer = window.setTimeout(() => setText(""), 5000); };
+    window.addEventListener("pp-say", hear);
+    return () => { clearTimeout(timer); window.removeEventListener("pp-say", hear); };
+  }, []);
+  return <p className="toast" role="status">{text}</p>;
+}
 /** What a visitor typed or chose in the ready-made page before the script ran: it stays on screen, but React does not hear of it. */
 export const useEarly = (id: string, set: (value: string) => void) =>
   useEffect(() => { const v = (document.getElementById(id) as HTMLInputElement | HTMLTextAreaElement).value; if (v) set(v); }, []);   // eslint-disable-line react-hooks/exhaustive-deps
@@ -72,18 +85,21 @@ export type IconName = keyof typeof PATHS;
 export const Icon = ({ name }: { name: IconName }) =>
   <svg className="ic" data-arrow={name === "arrow" ? "next" : undefined} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{PATHS[name]}</svg>;
 
-const inline = (s: string): ReactNode[] => s.split(/(\*\*[^*]+\*\*|`[^`]+`)/).map((x, i) => (x.startsWith("**") ? <strong key={i}>{x.slice(2, -2)}</strong> : x.startsWith("`") ? <code key={i} dir="ltr">{x.slice(1, -1)}</code> : x));
-/** The small Markdown subset the guide and the legal texts use: one heading, bold, bullets, numbered lines. Text only, never HTML. */
+const inline = (s: string): ReactNode[] => s.split(/(\*\*[^*]+\*\*|`[^`]+`|https:\/\/[^\s«»()[\]<>"']*[^\s«»()[\]<>"'.,،؛:!?؟])/).map((x, i) => (x.startsWith("**") ? <strong key={i}>{x.slice(2, -2)}</strong> : x.startsWith("`") ? <code key={i} dir="ltr">{x.slice(1, -1)}</code> : x.startsWith("https://") ? <a key={i} href={x} target="_blank" rel="noopener noreferrer" dir="ltr">{x}</a> : x));
+/** The small Markdown subset the guide and the legal texts use: headings, bold, bullets, numbered lines, code and https links. Text only, never HTML. */
 export function Answer({ text }: { text: string }) {
   const out: ReactNode[] = [];
-  let items: ReactNode[] = [], kind = "";
+  let items: ReactNode[] = [], kind = "", code: string[] | null = null;
   const flush = () => { if (items.length) out.push(kind === "ol" ? <ol key={out.length}>{items}</ol> : <ul key={out.length}>{items}</ul>); items = []; };
   text.split("\n").forEach((line, i) => {
-    const li = /^(?:([-•])|[\d۰-۹]+[.)])\s+(.*)$/.exec(line);
+    if (/^\s*```/.test(line)) { flush(); if (code) out.push(<pre key={i} dir="ltr">{code.join("\n")}</pre>); code = code ? null : []; return; }
+    if (code) { code.push(line); return; }
+    const li = /^\s*(?:([-•*])|[\d۰-۹]+[.)])\s+(.*)$/.exec(line);
     if (li) { const k = li[1] ? "ul" : "ol"; if (k !== kind) flush(); kind = k; items.push(<li key={i}>{inline(li[2])}</li>); return; }
     flush();
     if (line.startsWith("#")) out.push(<h3 key={i}>{inline(line.replace(/^#+\s*/, ""))}</h3>); else if (line.startsWith("> ")) out.push(<p key={i} className="fine">{inline(line.slice(2))}</p>); else if (line.trim()) out.push(<p key={i}>{inline(line)}</p>);
   });
   flush();
+  if (code) out.push(<pre key="end" dir="ltr">{(code as string[]).join("\n")}</pre>);
   return <div className="md" dir="auto">{out}</div>;
 }
