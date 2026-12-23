@@ -74,4 +74,12 @@ describe("what technicians owe", () => {
     assert.deepEqual(both.map((r) => r.status).sort(), [201, 409]);
     assert.equal((await pay(t1.userId, `TR-${RUN}-5001`)).status, 201);
   });
+  it("a last bit under 1,000 Toman can be paid off exactly", async () => {
+    const pay = (amountToman: number, ref: string) => post(finance.agent, `/api/admin/debts/${t2.userId}/repayment`, { amountToman, bankRef: `SM-${RUN}-${ref}` });
+    const now = async () => (await prisma.techWalletEntry.aggregate({ where: { technicianId: t2.userId }, _sum: { change: true } }))._sum.change ?? 0;
+    await prisma.techWalletEntry.create({ data: { technicianId: t2.userId, change: -700 - await now(), reason: "direct_job_share" } });
+    assert.deepEqual([(await pay(699, "A")).status, (await pay(701, "B")).status, (await pay(0, "C")).status], [400, 409, 400]);
+    assert.equal((await pay(700, "D")).status, 201);
+    assert.equal(await now(), 0);
+  });
 });

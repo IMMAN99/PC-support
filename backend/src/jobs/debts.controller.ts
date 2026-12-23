@@ -55,7 +55,7 @@ export class AdminDebtsController {
     await assertCan(req.session.user.id, "debts.record", { technicianId });
     const amount = b?.amountToman;
     const bankRef = typeof b?.bankRef === "string" ? latinDigits(b.bankRef).replace(/\s+/g, "").toUpperCase() : ""; // one spelling, so the same transfer is recognised
-    if (!Number.isInteger(amount) || (amount as number) < 1000 || (amount as number) > 1_000_000_000 || bankRef.length < 4 || bankRef.length > 40) throw new BadRequestException("INVALID_REPAYMENT");
+    if (!Number.isInteger(amount) || (amount as number) < 1 || (amount as number) > 1_000_000_000 || bankRef.length < 4 || bankRef.length > 40) throw new BadRequestException("INVALID_REPAYMENT");
     const note = typeof b?.note === "string" ? b.note.trim().slice(0, 500) || null : null;
     await prisma.$transaction(async (tx) => {
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`bankref:${bankRef}`}))`;
@@ -63,6 +63,7 @@ export class AdminDebtsController {
       await lockWallet(tx, technicianId);
       const owed = Math.max(0, -(await walletOf(tx, technicianId)).available);
       if ((amount as number) > owed) throw new ConflictException("MORE_THAN_OWED");
+      if ((amount as number) < 1000 && amount !== owed) throw new BadRequestException("INVALID_REPAYMENT"); // small sums only to clear the last bit
       await addWalletLine(tx, { technicianId, change: amount as number, reason: "repayment", bankRef, note, actorId: req.session.user.id });
     });
     await writeAudit({ action: "debt.repayment", actorId: req.session.user.id, target: technicianId, details: { amountToman: amount as number, bankRef } });
