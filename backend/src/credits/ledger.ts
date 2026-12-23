@@ -165,6 +165,6 @@ export async function refundQuote(tx: Tx, quoteId: string, actorId: string | nul
   for (const h of holds) {
     if (!h.userId) continue; // the customer is gone; nobody to refund
     const paid = h.lot.source === "purchase" || h.lot.source === "refund" || h.lot.source === "plan"; // money was paid for these
-    await addLot(tx, { userId: h.userId, source: paid ? "refund" : "goodwill", credits: -h.change, tomanPerCredit: paid ? h.lot.tomanPerCredit : 0, actorId: actorId ?? undefined, reason: "adjustment", quoteId: uncovered.get(h.lotId) });
+    await addLot(tx, { userId: h.userId, source: paid ? "refund" : "goodwill", credits: -h.change, tomanPerCredit: paid ? h.lot.tomanPerCredit : 0, actorId: actorId ?? undefined, reason: "adjustment", quoteId: uncovered.get(h.lotId) ?? quoteId });
   }
 }

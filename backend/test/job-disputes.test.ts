@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import type { INestApplication } from "@nestjs/common";
 import { type Agent, makeApp, prisma, resetAll, resetRequests } from "./helpers.js";
 import { claimedRequest, type Customer, jobCast, post, priceId, type Tech, WINDOWS } from "./job-helpers.js";
-import { addLot, balanceOf, holdForQuote, refundQuote } from "../src/credits/ledger.js";
+import { addLot, balanceOf, holdForQuote, lockUser, refundQuote } from "../src/credits/ledger.js";
 import { walletOf } from "../src/wallet/wallet.js";
 import { VALID_SHEBA } from "./money-helpers.js";
 import { sweepJobs } from "../src/jobs/sweep.js";
@@ -76,11 +76,28 @@ describe("disputes, job records and the sweep", () => {
     await post(customer.agent, `/api/customer/requests/${request.code}/quotes/${quoteId}/confirm`);
     await dispute(customer, request.code, quoteId);
     await post(finance.agent, `/api/admin/disputes/${await disputeId(quoteId)}/approve`, { note: "پس می‌دهیم" });
-    assert.deepEqual((await history())[0], ["refund", 20, null]);
+    assert.deepEqual((await history())[0], ["refund", 20, request.code]);
     // a correction made by staff is still a correction
     const a = await prisma.creditAdjustment.create({ data: { userId: customer.userId, kind: "goodwill", credits: 5, reason: "هدیه", status: "approved", preparedBy: "x" } });
     await prisma.$transaction((tx) => addLot(tx, { userId: customer.userId, source: "goodwill", credits: 5, tomanPerCredit: 0, adjustmentId: a.id, reason: "adjustment" }));
     assert.deepEqual((await history())[0], ["adjustment", 5, null]);
+  });
+  it("the decision goes by the price as it is at that moment, not as it was when the button was pressed", async () => {
+    const { request, customer, quoteId } = await doneJob();
+    await dispute(customer, request.code, quoteId);
+    const id = await disputeId(quoteId);
+    let answer!: ReturnType<typeof post>;
+    await prisma.$transaction(async (tx) => {
+      await lockUser(tx, customer.userId);
+      answer = post(finance.agent, `/api/admin/disputes/${id}/approve`, { note: "پس می‌دهیم" });
+      void answer.then(() => {}); // sends it now; it waits for the lock above
+      await new Promise((r) => setTimeout(r, 1500));
+      await tx.quote.update({ where: { id: quoteId }, data: { status: "charged", chargedAt: new Date() } });
+    }, { timeout: 10_000 });
+    assert.equal((await answer).status, 200);
+    const q = await prisma.quote.findUniqueOrThrow({ where: { id: quoteId } });
+    assert.deepEqual([q.status, !!q.refundedAt], ["charged", true]);
+    assert.equal((await balanceOf(customer.userId)).available, 100);
   });
   it("reject charges the job", async () => {
     const { request, customer, quoteId } = await doneJob();
@@ -153,6 +170,9 @@ describe("disputes, job records and the sweep", () => {
     const other = await prisma.quote.create({ data: { requestId: request.id, kind: "job", customerId: customer.userId, listCredits: 190, credits: 190, status: "charged", payMethod: "credits" } });
     await prisma.$transaction(async (tx) => { await holdForQuote(tx, customer.userId, 190, other.id); await refundQuote(tx, other.id, md.id); });
     assert.deepEqual(await cash(), [190, 100]); // the 100 bought ones, not the 90
+    // the 90 that came back a second time still belong to the first job in the books, so they name no request
+    const refunds = ((await customer.agent.get("/api/customer/credits")).body.history as { reason: string; change: number; requestCode: string | null }[]).filter((h) => h.reason === "refund");
+    assert.deepEqual(refunds.map((h) => [h.change, h.requestCode]).sort(), [[100, request.code], [90, null], [90, request.code]]);
 
     await settle(t1.userId);
     assert.deepEqual(await cash(), [190, 190]);
