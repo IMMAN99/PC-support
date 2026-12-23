@@ -11,4 +11,5 @@ export { AdminChangeRequest, AdminChangeRequests } from "./AdminChangeRequests";
 export { AdminLeave } from "./AdminLeave";
 export { AdminStats } from "./AdminStats";
 export { AdminOnsite } from "./AdminOnsite";
+export { AdminReservations } from "./AdminReservations";
 export { AdminAdjustments, AdminCashouts, AdminCredits, AdminDebts, AdminDisputes, AdminJobs, AdminPayments, AdminPayouts, AdminPrices, AdminSubscriptions } from "./AdminMoney";
