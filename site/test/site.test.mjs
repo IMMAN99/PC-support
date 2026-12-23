@@ -113,6 +113,6 @@ test("before the first paint: the live page's rule for theme and language", () =
 test("title and description are the live page's; no prototype words are left", () => {
   const live = read(`../${readdirSync(at("..")).find((f) => f.endsWith(".html"))}`), fa = JSON.parse(read("src/copy.fa.json")), page = read("index.html");
   assert.equal(page.match(/<title>(.*)<\/title>/)[1], live.match(/<title>(.*)<\/title>/)[1]); assert.equal(fa["meta.title"], page.match(/<title>(.*)<\/title>/)[1]); assert.ok(live.includes(`content="${fa["meta.description"]}"`));
-  const words = readdirSync(at("src")).map((f) => read(`src/${f}`)).join("");
+  const words = readdirSync(at("src")).filter((f) => f.includes(".")).map((f) => read(`src/${f}`)).join("");
   assert.doesNotMatch(words, /نمونهٔ طراحی|design prototype/i);
 });

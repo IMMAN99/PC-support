@@ -94,6 +94,7 @@ html .scr.scr-wifi, html .scr.scr-fan { padding: 0 12%; }
 .pane { --lg-glass: rgb(255 255 255 / .8); position: relative; width: min(470px, 100%); padding: 26px 28px; border-radius: 30px; display: grid; gap: 10px; justify-items: start; }
 :root[data-theme="dark"] .pane { --lg-glass: rgb(12 23 50 / .74); }
 .photo.tall { min-height: 560px; align-items: end; }
+[dir="ltr"] #help .pane { justify-self: end; }   /* the four help pictures have their subject on the left */
 .pane .sub { font-size: 14px; font-weight: 700; color: var(--soft); }
 .ticks { display: grid; gap: 6px; }
 .ticks li { display: flex; gap: 8px; align-items: flex-start; font-size: 15px; } .ticks .ic { margin-top: 4px; }
@@ -197,7 +198,7 @@ textarea { width: 100%; padding: 10px 16px; border: 1px solid var(--soft); borde
   .chips { order: -1; margin: 0 0 18px; } .scan { width: 100%; }
   .ask > div { flex-direction: column; } .ask .lg-input { flex: none; }
   .split, .bench, .prices, .plans, .folds, .cols, .two { grid-template-columns: minmax(0, 1fr); gap: 24px; } .folds, .plans, .two { gap: 14px; }
-  .photo { min-height: 0; padding: 200px 12px 12px; } .photo.tall { min-height: 400px; } .photo img { border-radius: 30px; } .pane { padding: 22px; border-radius: 24px; }
+  .photo { min-height: 0; padding: 200px 12px 12px; } .photo.tall { min-height: 400px; } #help .photo img { object-position: 0 50%; } .photo img { border-radius: 30px; } .pane { padding: 22px; border-radius: 24px; }
   .meter, .calc, .speed, .plan { padding: 24px 22px; border-radius: 28px; }
   .speed li { grid-template-columns: 1fr auto; gap: 4px 12px; } .speed i { grid-column: 1 / -1; order: 3; }
   .foot { padding-bottom: 120px; } html { scroll-padding-bottom: 96px; }   /* focused things stop above the bottom bar */
@@ -215,3 +216,4 @@ textarea { width: 100%; padding: 10px 16px; border: 1px solid var(--soft); borde
 #track-form .flag { margin: 0; }
 .steps4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; font-size: 13px; color: var(--soft); } .steps4 li { border-top: 4px solid var(--line); padding-top: 6px; } .steps4 .past { border-color: var(--tick); } .steps4 [aria-current] { border-color: #C2410C; color: var(--ink); font-weight: 800; }
 .cta { display: inline-flex; justify-content: center; align-items: center; min-height: 44px; padding: 0 22px; border-radius: 99px; background: var(--lg-fill); color: #fff; font-weight: 700; text-decoration: none; }
+@media (max-width: 560px) { #help .photo { border-radius: 30px; background: #071127; } #help .photo img { height: 232px; object-position: 22% 50%; mask: linear-gradient(#000 80%, transparent); } }   /* the whole scene above the text, not a zoomed corner behind it */

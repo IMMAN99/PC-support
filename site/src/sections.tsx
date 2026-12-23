@@ -1,9 +1,9 @@
 import { useState, type FormEvent, type ReactNode } from "react";
 import { Button, Input, Progress, Slider } from "glisse";
-import ai from "../../assets/img/help-ai.webp";
-import soft from "../../assets/img/help-soft.webp";
-import hard from "../../assets/img/help-hard.webp";
-import trackImg from "../../assets/img/help-track.webp";
+import ai from "./img/help-ai.webp";
+import soft from "./img/help-soft.webp";
+import hard from "./img/help-hard.webp";
+import trackImg from "./img/help-track.webp";
 import session from "../../assets/img/remote-session.webp";
 import workshop from "../../assets/img/workshop-detail.webp";
 import { go } from "./App";
