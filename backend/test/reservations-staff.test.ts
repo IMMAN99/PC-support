@@ -119,6 +119,10 @@ describe("customer service moves reservations of a closed day", () => {
     const waiting = (await list()).waiting;
     assert.deepEqual([own, remote, open].map((r) => waiting.find((w) => w.id === r.id)?.lostSmsFailed), [true, true, undefined]);
     assert.deepEqual([(await fresh(own.id)).lostDay?.toISOString().slice(0, 10), (await fresh(own.id)).closureAt, (await fresh(open.id)).lostDay], [D1, null, null]);
+    // the remote one has a new technician: customer service can finish it
+    await prisma.serviceRequest.update({ where: { id: remote.id }, data: { status: "assigned", assigneeId: t1.userId } });
+    assert.equal((await time(support.agent, remote.id, tehranAt(D2, 15))).status, 200);
+    assert.deepEqual([(await fresh(remote.id)).appointmentKind, (await fresh(remote.id)).lostDay], ["office", null]);
   });
   it("nobody is told until the provider said yes: a crash in between leaves the mark", async () => {
     const r = await reservation(D1, 11, { assigneeId: t1.userId });

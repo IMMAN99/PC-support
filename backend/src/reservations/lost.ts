@@ -26,6 +26,6 @@ export async function loseTime(id: string, by: "staff" | "timer", actorId: strin
   });
   if (!won) return false;
   const sent = !!r.customerPhone && await sendVisitCancelled(r.customerPhone, smsDate(at)).catch(() => false);
-  if (sent) await prisma.serviceRequest.updateMany({ where: { id, lostDay: { not: null } }, data: { lostSmsFailed: false } });
+  if (sent) await prisma.serviceRequest.updateMany({ where: { id, appointmentAt: null, lostDay: new Date(tehranIso(at)) }, data: { lostSmsFailed: false } });
   return true;
 }

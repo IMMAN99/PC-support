@@ -3,7 +3,7 @@ import { createServer, type IncomingMessage, type Server } from "node:http";
 import { after, before, describe, it } from "node:test";
 import assert from "node:assert/strict";
 import nodemailer from "nodemailer";
-import { sendClosureNotice, sendEmailVia, sendSms, sendVisitCancelled, sendVisitReminder } from "../src/messaging/messaging.js";
+import { sendClosureNotice, sendEmailVia, sendSms, sendVisitCancelled, sendVisitReminder, type SmsError } from "../src/messaging/messaging.js";
 import { config, productionProblems } from "../src/config.js";
 
 type Seen = { method: string; url: string; headers: IncomingMessage["headers"]; body: string };
@@ -81,6 +81,13 @@ describe("SMS providers (mock server, no real messages)", () => {
     }
   });
 
+  it("a failure says whether the message may have gone out all the same", async () => {
+    const doubtful = (url: string) => sendSms({ ...smsir, base: url }, "09121234567", "1").then(() => "sent", (e: SmsError) => e.doubtful);
+    reply = { status: 200, json: { status: 0 } }; assert.equal(await doubtful(base), false, "a clear no");
+    reply = { status: 400, json: {} }; assert.equal(await doubtful(base), false);
+    reply = { status: 504, json: {} }; assert.equal(await doubtful(base), true, "a gateway that lost the answer");
+    assert.equal(await doubtful("http://127.0.0.1:1"), false, "nobody listens there");
+  });
   it("an unknown provider fails", async () => {
     await assert.rejects(sendSms({ ...smsir, provider: "nope", base }, "09121234567", "1"), (e: Error) => e.message === "SMS_FAILED");
   });

@@ -162,23 +162,24 @@ export async function scheduleVisit(id: string, at: string, note: string | undef
 /** Customer service sets or moves an office time (reservations design §3): office visits, and remote jobs that ended with an office appointment. */
 export async function setOfficeTime(id: string, at: string, actorId: string) {
   const r = await load(id);
-  if (!isOfficeVisit(r)) throw new ConflictException("NOT_OFFICE_RESERVATION");
-  return setTime(r, at, undefined, actorId);
+  // lostDay: it had an office time that the office cancelled, and is back at work with another technician
+  if (!isOfficeVisit(r) && !(r.lostDay && SCHEDULABLE.includes(r.status))) throw new ConflictException("NOT_OFFICE_RESERVATION");
+  return setTime(r, at, undefined, actorId, "office");
 }
 export const isOfficeVisit = (r: { status: RequestStatus; appointmentKind: string | null; visitChoice: string | null }) =>
   r.status === "appointment_scheduled" ? r.appointmentKind === "office" : r.visitChoice === "office" && r.status !== "resolved" && r.status !== "cancelled";
 
-async function setTime(r: Awaited<ReturnType<typeof load>>, at: string, note: string | undefined, actorId: string) {
+async function setTime(r: Awaited<ReturnType<typeof load>>, at: string, note: string | undefined, actorId: string, set?: "office") {
   const id = r.id;
   if (!SCHEDULABLE.includes(r.status) || !r.assigneeId) throw new ConflictException("NOT_SCHEDULABLE");
   const when = appointmentTime(at);
   const clean = text(note, 1000);
   const assigneeId = r.assigneeId;
-  const kind = r.status === "appointment_scheduled" ? r.appointmentKind : r.visitChoice === "visit" ? "onsite" : "office";
+  const kind = set ?? (r.status === "appointment_scheduled" ? r.appointmentKind : r.visitChoice === "visit" ? "onsite" : "office");
   const before = async (tx: Tx) => { if (kind === "office") await assertOfficeOpen(tx, when); await assertNoClash(tx, assigneeId, when, id); };
   if (r.status === "appointment_scheduled") {
     // guarded on the time it had: a time cancelled or changed meanwhile is not silently written over
-    return apply(id, r.status, { assigneeId, appointmentAt: r.appointmentAt }, { ...TIME_SET, appointmentAt: when, ...(clean ? { appointmentNote: clean } : {}) }, actorId,
+    return apply(id, r.status, { assigneeId, appointmentAt: r.appointmentAt }, { ...TIME_SET, appointmentKind: kind, appointmentAt: when, ...(clean ? { appointmentNote: clean } : {}) }, actorId,
       "appointment_scheduled", clean ?? "visit time changed", "request.visit_rescheduled",
       { before, details: { from: r.appointmentAt?.toISOString() ?? null, to: when.toISOString() } });
   }

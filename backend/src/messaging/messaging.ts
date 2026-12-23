@@ -7,7 +7,7 @@ export type SmsSettings = { provider: string; apiKey: string; template: string; 
 
 /** Never carries the key, the number or the code. `doubtful`: no answer came back, so the message may have gone out all the same. */
 export class SmsError extends Error { constructor(readonly doubtful = false) { super("SMS_FAILED"); } }
-const NEVER_ARRIVED = ["ECONNREFUSED", "ENOTFOUND", "EAI_AGAIN"];
+const NEVER_ARRIVED = ["ECONNREFUSED", "ENOTFOUND", "EAI_AGAIN", "ENETUNREACH", "EHOSTUNREACH", "UND_ERR_CONNECT_TIMEOUT"];
 
 /**
  * Sends a one-time code through a template ("OTP") send, so the provider's approved text wraps the code.
@@ -27,10 +27,12 @@ export async function sendSms(s: SmsSettings, to: string, value: string | [name:
         headers: { "X-API-KEY": s.apiKey, "Content-Type": "application/json", Accept: "application/json" },
         body: JSON.stringify({ mobile: to, templateId: Number(s.template), parameters: values.map(([name, v]) => ({ name, value: v })) }),
       });
+      doubtful = res.status >= 500; // a gateway error can hide a message that went out
       ok = res.ok && ((await res.json()) as { status?: number })?.status === 1;
     } else if (s.provider === "kavenegar") {
       const q = new URLSearchParams({ receptor: to, template: s.template, ...Object.fromEntries(values.map(([, v], i) => [i ? `token${i + 1}` : "token", v])) });
       const res = await fetch(`${s.base || "https://api.kavenegar.com"}/v1/${encodeURIComponent(s.apiKey)}/verify/lookup.json?${q}`, { signal });
+      doubtful = res.status >= 500; // a gateway error can hide a message that went out
       ok = res.ok && ((await res.json()) as { return?: { status?: number } })?.return?.status === 200;
     }
   } catch (e) {
