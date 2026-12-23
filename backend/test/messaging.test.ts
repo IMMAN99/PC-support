@@ -86,7 +86,9 @@ describe("SMS providers (mock server, no real messages)", () => {
     reply = { status: 200, json: { status: 0 } }; assert.equal(await doubtful(base), false, "a clear no");
     reply = { status: 400, json: {} }; assert.equal(await doubtful(base), false);
     reply = { status: 504, json: {} }; assert.equal(await doubtful(base), true, "a gateway that lost the answer");
-    assert.equal(await doubtful("http://127.0.0.1:1"), false, "nobody listens there");
+    const gone = createServer(); await new Promise<void>((r) => gone.listen(0, "127.0.0.1", r));
+    const port = (gone.address() as { port: number }).port; await new Promise((r) => gone.close(r));
+    assert.equal(await doubtful(`http://127.0.0.1:${port}`), false, "nobody listens there");
   });
   it("an unknown provider fails", async () => {
     await assert.rejects(sendSms({ ...smsir, provider: "nope", base }, "09121234567", "1"), (e: Error) => e.message === "SMS_FAILED");
