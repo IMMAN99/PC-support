@@ -7,10 +7,11 @@ export const SOURCES: [path: string, url: string, action: string, keep?: (r: Raw
   ["/admin/applications", "/api/admin/applications?status=needs_action", "applications.view"],
   ["/admin/requests", "/api/admin/requests?status=new", "requests.view_all"],
   ["/admin/change-requests", "/api/admin/change-requests", "change_requests.view", (r) => r.status === "open"],
+  ["/admin/reservations", "/api/admin/reservations", "reservations.handle"],
   ["/admin/leave", "/api/admin/leave", "leave.view", (r) => r.status === "pending" || (!!r.endRequestedAt && !r.endDecision && !r.endedAt)],
 ];
 
-/** The counts and the waiting rows themselves, from the same four calls (V3 phase 3: the overview table reads the rows). */
+/** The counts and the waiting rows themselves, from the same calls (V3 phase 3: the overview table reads the rows). */
 export function useAdminQueues(enabled: boolean, refreshKey?: string, can: (action: string) => boolean = () => true): { counts: Record<string, number>; rows: Record<string, Raw[]> } {
   const [rows, setRows] = useState<Record<string, Raw[]>>({});
   const [counts, setCounts] = useState<Record<string, number>>({});
@@ -20,8 +21,9 @@ export function useAdminQueues(enabled: boolean, refreshKey?: string, can: (acti
     let live = true;
     SOURCES.forEach(([path, url, , keep], i) => {
       if (allowed[i] !== "1") return;
-      api<Raw[]>(url).then((r) => {
-        if (!live || !Array.isArray(r)) return;
+      api<Raw[] | { closed: Raw[]; waiting: Raw[] }>(url).then((a) => {
+        const r = Array.isArray(a) ? a : [...a.closed, ...a.waiting]; // reservations: the home visits are only for information
+        if (!live) return;
         const kept = keep ? r.filter(keep) : r;
         setRows((o) => ({ ...o, [path]: kept }));
         setCounts((o) => ({ ...o, [path]: kept.length }));

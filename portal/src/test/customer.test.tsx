@@ -87,10 +87,13 @@ describe("customer panel", () => {
     routes["GET /api/customer/requests"] = () => [200, [
       { code: "PC-AAA111", type: "remote", status: "waiting_customer", category: "شبکه", createdAt: AT, updatedAt: AT },
       { code: "PC-BBB222", type: "onsite", status: "new", category: "ارتقای رم", createdAt: AT, updatedAt: AT },
+      { code: "PC-CCC222", type: "onsite", status: "appointment_scheduled", hasTime: false, category: "ارتقای SSD", createdAt: AT, updatedAt: AT },
     ]];
     show("/customer");
     expect(await screen.findByText("منتظر تو هستیم")).toBeInTheDocument();
     expect(screen.getByText("ثبت شد؛ منتظر کارشناس")).toBeInTheDocument();
+    expect(screen.getByText("منتظر تعیین وقت")).toBeInTheDocument();
+    expect(screen.queryByText(/نوبت حضوری هماهنگ شد/)).toBeNull();
     expect(screen.getByRole("link", { name: "شبکه" })).toHaveAttribute("href", "/customer/requests/PC-AAA111");
     for (const l of screen.getAllByRole("link", { name: "درخواست جدید" })) expect(l).toHaveAttribute("href", "/customer/new");   // header CTA and page button
     // the customer's own links in the bar
@@ -157,16 +160,18 @@ describe("customer panel", () => {
   it("in-person request posts date, slot, visit choice and the address only for a visit", async () => {
     routes["GET /api/customer/me"] = () => [200, { name: "سارا", phone: "09120000000", contactMethod: null, address: "تهران، خیابان آزادی", devices: [] }];
     routes["POST /api/requests"] = () => [201, { code: "PC-DDD444" }];
+    routes["GET /api/office-days"] = () => [200, { days: [{ day: "2026-12-26", slots: [0, 1] }] }];
     routes["GET /api/customer/requests/PC-DDD444"] = () => [200, { ...detail("new"), code: "PC-DDD444" }];
     show("/customer/new");
     fireEvent.click(await screen.findByRole("radio", { name: "حضوری" }));
-    fireEvent.change(screen.getByLabelText("روز پیشنهادی"), { target: { value: "شنبه ۱۰ آبان" } });
+    expect(screen.getByRole("button", { name: "ثبت درخواست" })).toBeDisabled(); // a day first
+    fireEvent.click(await screen.findByRole("button", { name: "شنبه ۵ دی" }));
     fireEvent.click(screen.getByRole("radio", { name: "کارشناس پیش من بیاید" }));
     expect(screen.getByLabelText(/نشانی/)).toHaveValue("تهران، خیابان آزادی");
     fireEvent.click(screen.getByRole("button", { name: "ثبت درخواست" }));
     await waitFor(() => expect(where()).toBe("/customer/requests/PC-DDD444"));
     expect(sent("POST", "/api/requests")[0].body).toEqual({ type: "onsite", name: "سارا", category: "ارتقای SSD", description: "",
-      preferredDate: "شنبه ۱۰ آبان", preferredSlot: "۱۰:۰۰ الی ۱۳:۰۰", visitChoice: "visit", address: "تهران، خیابان آزادی", clientKey: expect.any(String) });
+      preferredDay: "2026-12-26", preferredSlot: "۱۰:۰۰ الی ۱۳:۰۰", visitChoice: "visit", address: "تهران، خیابان آزادی", clientKey: expect.any(String) });
   });
 
   it("a retry after a lost answer sends the same clientKey, so the server makes one request (audit F-22)", async () => {

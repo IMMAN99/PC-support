@@ -6,6 +6,8 @@ import { prisma } from "../prisma.js";
 import { workingAdmins } from "../technicians/tech-work.js";
 import { debtLimitInTx } from "../wallet/wallet.js";
 import { releaseLiveQuotes } from "../jobs/jobs.js";
+import { closedDays, lockOfficeDays } from "../reservations/closing.js";
+import { isClosedAt } from "../reservations/office-days.js";
 import { refundUrgent, restartUrgent, settleUrgentOnClaim } from "../jobs/urgent.js";
 
 export type RequestActor = { kind: "technician" | "admin"; id: string; isSenior?: boolean; onSite?: boolean };
@@ -126,6 +128,14 @@ async function assertNoClash(tx: Tx, assigneeId: string, at: Date, exceptId: str
   if (other) throw new ConflictException("VISIT_CLASH");
 }
 
+/** An office time can't be set while the office is closed; waits for a closing that is just being saved. */
+async function assertOfficeOpen(tx: Tx, at: Date) {
+  await lockOfficeDays(tx);
+  if (isClosedAt(at, await closedDays(tx))) throw new ConflictException("DAY_CLOSED");
+}
+/** A new time ends what a closed day left on the request. */
+const TIME_SET = { closureAt: null, lostDay: null, lostSmsFailed: false } as const;
+
 /** From yesterday (a late entry) to two years ahead: anything else is a typo or garbage that PostgreSQL may not even hold (audit B-5). */
 function appointmentTime(v: unknown): Date {
   const at = typeof v === "string" && v ? new Date(v) : null;
@@ -146,18 +156,34 @@ const SCHEDULABLE: RequestStatus[] = ["assigned", "in_progress", "waiting_custom
 
 /** City lead sets or moves the visit time of an in-person request that has a technician. */
 export async function scheduleVisit(id: string, at: string, note: string | undefined, actorId: string) {
-  const r = await loadOnsite(id);
+  return setTime(await loadOnsite(id), at, note, actorId);
+}
+
+/** Customer service sets or moves an office time (reservations design §3): office visits, and remote jobs that ended with an office appointment. */
+export async function setOfficeTime(id: string, at: string, actorId: string) {
+  const r = await load(id);
+  // lostDay: it had an office time that the office cancelled, and is back at work with another technician
+  if (!isOfficeVisit(r) && !(r.lostDay && SCHEDULABLE.includes(r.status))) throw new ConflictException("NOT_OFFICE_RESERVATION");
+  return setTime(r, at, undefined, actorId, "office");
+}
+export const isOfficeVisit = (r: { status: RequestStatus; appointmentKind: string | null; visitChoice: string | null }) =>
+  r.status === "appointment_scheduled" ? r.appointmentKind === "office" : r.visitChoice === "office" && r.status !== "resolved" && r.status !== "cancelled";
+
+async function setTime(r: Awaited<ReturnType<typeof load>>, at: string, note: string | undefined, actorId: string, set?: "office") {
+  const id = r.id;
   if (!SCHEDULABLE.includes(r.status) || !r.assigneeId) throw new ConflictException("NOT_SCHEDULABLE");
   const when = appointmentTime(at);
   const clean = text(note, 1000);
   const assigneeId = r.assigneeId;
-  const before = (tx: Tx) => assertNoClash(tx, assigneeId, when, id);
+  const kind = set ?? (r.status === "appointment_scheduled" ? r.appointmentKind : r.visitChoice === "visit" ? "onsite" : "office");
+  const before = async (tx: Tx) => { if (kind === "office") await assertOfficeOpen(tx, when); await assertNoClash(tx, assigneeId, when, id); };
   if (r.status === "appointment_scheduled") {
-    return apply(id, r.status, { assigneeId }, { appointmentAt: when, ...(clean ? { appointmentNote: clean } : {}) }, actorId,
+    // guarded on the time it had: a time cancelled or changed meanwhile is not silently written over
+    return apply(id, r.status, { assigneeId, appointmentAt: r.appointmentAt }, { ...TIME_SET, appointmentKind: kind, appointmentAt: when, ...(clean ? { appointmentNote: clean } : {}) }, actorId,
       "appointment_scheduled", clean ?? "visit time changed", "request.visit_rescheduled",
       { before, details: { from: r.appointmentAt?.toISOString() ?? null, to: when.toISOString() } });
   }
-  return apply(id, r.status, { assigneeId }, { appointmentKind: r.visitChoice === "visit" ? "onsite" : "office", appointmentAt: when, appointmentNote: clean, waitingSince: null },
+  return apply(id, r.status, { assigneeId }, { ...TIME_SET, appointmentKind: kind, appointmentAt: when, appointmentNote: clean, waitingSince: null },
     actorId, "appointment_scheduled", clean, "request.appointment_scheduled", { before });
 }
 
@@ -209,9 +235,10 @@ export async function move(id: string, to: RequestStatus, actor: RequestActor, i
     const kind = input.appointmentKind;
     if (kind !== "office" && kind !== "onsite") throw new ConflictException("APPOINTMENT_DETAILS_REQUIRED");
     const at = appointmentTime(input.appointmentAt);
-    Object.assign(data, { appointmentKind: kind, appointmentAt: at, appointmentNote: note, waitingSince: null });
+    Object.assign(data, { ...TIME_SET, appointmentKind: kind, appointmentAt: at, appointmentNote: note, waitingSince: null });
     const assigneeId = r.assigneeId;
-    if (assigneeId) opts = { before: (tx) => assertNoClash(tx, assigneeId, at, id) }; // no double booking, whoever sets the time
+    // no double booking and no closed office, whoever sets the time
+    opts = { before: async (tx) => { if (kind === "office") await assertOfficeOpen(tx, at); if (assigneeId) await assertNoClash(tx, assigneeId, at, id); } };
   }
   if (to === "resolved" || to === "cancelled") {
     if (!note) throw new ConflictException("NOTE_REQUIRED");

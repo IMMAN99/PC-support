@@ -126,6 +126,7 @@ export function RequestDetail({ role }: { role: "technician" | "admin" }) {
           {d.tool && <p className="small">برنامهٔ اتصال: {REQUEST_TOOL[d.tool] ?? d.tool}</p>}
           {d.type === "onsite" && <p className="small">زمان پیشنهادی مشتری: {d.preferredDate ?? "—"} {d.preferredSlot ?? ""} · {d.visitChoice === "visit" ? "مراجعهٔ کارشناس" : "آوردن به دفتر"}</p>}
           {d.escalationNote && <div className="note warn">ارجاع: {d.escalationNote}</div>}
+          {d.status === "appointment_scheduled" && !d.appointmentAt && <div className="note warn">وقت نوبت لغو شده؛ منتظر وقت تازه است.</div>}
           {d.appointmentAt && <div className="note ok">{APPOINTMENT[d.appointmentKind ?? "office"]} · {faDate(d.appointmentAt)} {d.appointmentNote && `· ${d.appointmentNote}`}</div>}
           <p className="muted small">ثبت: {faDate(d.createdAt)} {d.assignee && `· کارشناس: ${d.assignee.name}`}</p>
         </Card>

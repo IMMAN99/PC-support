@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router";
 import { api, ApiError, CREDIT_TOMAN } from "../api";
 import { CONTACT, OS_CHOICES, ONSITE_TOPICS, REMOTE_TOPICS, REQUEST_TOOL, REQUEST_TYPE, SLOTS, VISIT } from "../fa";
+import { DayPicker, type Choice } from "../components/DayPicker";
 import { ErrorNote, useAction } from "../components/ui";
 import type { Profile } from "./CustomerInfo";
 
@@ -19,8 +20,9 @@ export function CustomerNewRequest() {
   // One key per filled form: a retry after a lost answer finds the request already made instead of making a second (audit F-22).
   const [clientKey] = useState(() => crypto.randomUUID());
   const [f, setF] = useState({ type: first, name: "", category: (first === "remote" ? REMOTE_TOPICS : ONSITE_TOPICS)[0], description: "", os: OS_CHOICES[0], tool: "anydesk",
-    contactMethod: "phone", consent: false, urgent: false, preferredDate: "", preferredSlot: SLOTS[0], visitChoice: "office", address: "" });
+    contactMethod: "phone", consent: false, urgent: false, visitChoice: "office", address: "" });
   const set = (k: keyof typeof f, v: string | boolean) => setF((x) => ({ ...x, [k]: v }));
+  const [choice, setChoice] = useState<Choice | null>(null);
   // Urgent option (urgent design §10): offered only while someone is free to answer; free while a plan's priority uses last.
   const [presence, setPresence] = useState<Presence | null>(null);
   const [freeUse, setFreeUse] = useState(false);
@@ -48,7 +50,7 @@ export function CustomerNewRequest() {
     const common = { type: f.type, name: f.name.trim(), category: f.category, description: f.description.trim(), clientKey };
     const body = f.type === "remote"
       ? { ...common, os: f.os.trim(), tool: f.tool, contactMethod: f.contactMethod, consent: f.consent, ...(urgent ? { urgent } : {}) }
-      : { ...common, preferredDate: f.preferredDate.trim() || undefined, preferredSlot: f.preferredSlot, visitChoice: f.visitChoice,
+      : { ...common, preferredDay: choice!.day, preferredSlot: SLOTS[choice!.slot], visitChoice: f.visitChoice,
           address: f.visitChoice === "visit" ? f.address.trim() : undefined };
     await act.run(async () => {
       const r = await api<{ code: string }>("/api/requests", { humanCheck: true, method: "POST", json: body });
@@ -97,13 +99,7 @@ export function CustomerNewRequest() {
         </> : <>
           <label className="field"><span>مشکلت را بنویس</span>
             <textarea maxLength={1000} value={f.description} onChange={(e) => set("description", e.target.value)} /></label>
-          <div className="grid2">
-            <label className="field"><span>روز پیشنهادی</span>
-              <input type="text" maxLength={40} value={f.preferredDate} onChange={(e) => set("preferredDate", e.target.value)} /></label>
-            <label className="field"><span>ساعت پیشنهادی</span>
-              <select value={f.preferredSlot} onChange={(e) => set("preferredSlot", e.target.value)}>
-                {SLOTS.map((s) => <option key={s}>{s}</option>)}</select></label>
-          </div>
+          <DayPicker value={choice} onChange={setChoice} refresh={act.error} />
           <fieldset className="chips">
             <legend>کجا بررسی شود؟</legend>
             {Object.entries(VISIT).map(([k, v]) => <label key={k} className="chip">
@@ -125,7 +121,8 @@ export function CustomerNewRequest() {
           <div className="row"><Link to="/customer/credits" target="_blank">خرید اعتبار</Link>
             <button type="button" className="btn-ghost" disabled={act.busy} onClick={() => { set("urgent", false); void submit(false); }}>ارسال بدون فوری</button></div>
         </div> : <ErrorNote error={act.error} />}
-        <button className="btn-primary block" disabled={act.busy}>ثبت درخواست</button>
+        <button className="btn-primary block" disabled={act.busy || (!remote && !choice)}>ثبت درخواست</button>
+        {!remote && !choice && <p className="why">اول روز را از تقویم انتخاب کن.</p>}
       </form>
     </main>
   );

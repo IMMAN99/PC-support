@@ -11,7 +11,7 @@ import { useExpiredSession } from "../search/useExpiredSession";
 interface Summary { id: string; code: string; type: string; category: string; os: string | null; tool: string | null; description: string;
   createdAt: string; isSample: boolean; escalationNote: string | null; priority?: boolean; urgent?: boolean; urgentUntil?: string | null }
 interface Queue { isSenior: boolean; waiting: Summary[]; escalated: Summary[]; mine: { id: string; code: string; status: string } | null;
-  appointments: { id: string; code: string; appointmentKind: string; appointmentAt: string }[]; debtLimitReached?: boolean }
+  appointments: { id: string; code: string; appointmentKind: string; appointmentAt: string | null }[]; debtLimitReached?: boolean }
 
 /** A-06/A-22: available/away switch; while available, a heartbeat every 30 s keeps the site badge counting this technician. */
 export function Availability({ compact = false }: { compact?: boolean }) {
@@ -144,7 +144,7 @@ export function QueueBoard({ base }: { base: "/technician" | "/admin/work" }) {
         </table>
       )}
       {q.appointments.length > 0 && <section className="card pv-appts"><h2>نوبت‌های حضوری من</h2><ul>
-        {q.appointments.map((a) => <li key={a.id}><Link to={`${reqBase}/${a.id}`} className="mono">{a.code}</Link> · {APPOINTMENT[a.appointmentKind]} · {faDate(a.appointmentAt)}</li>)}
+        {q.appointments.map((a) => <li key={a.id}><Link to={`${reqBase}/${a.id}`} className="mono">{a.code}</Link> · {APPOINTMENT[a.appointmentKind]} · {a.appointmentAt ? faDate(a.appointmentAt) : "وقت لغو شد؛ منتظر وقت تازه"}</li>)}
       </ul></section>}
     </main>
   );

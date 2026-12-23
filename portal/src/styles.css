@@ -599,3 +599,14 @@ main.wide > .filters { padding: 8px 10px; background: var(--card); border: 1px s
 /* customer credits: pack cards */
 .credit-packs { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin: 12px 0; }
 .credit-packs li { display: flex; flex-direction: column; gap: 6px; align-items: flex-start; }
+
+/* Day picker (office reservations): the site's month calendar with the portal's own colours. */
+.day-picker { border: 0; padding: 0; margin: 0 0 14px; min-width: 0; max-width: 420px; }
+.day-picker legend { padding: 0; margin-bottom: 6px; font-size: 14px; font-weight: 700; }
+.day-head { display: flex; align-items: center; justify-content: space-between; }
+.day-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; text-align: center; }
+.day-grid .day { min-width: 0; min-height: 44px; padding: 0; border: 1px solid var(--field); border-radius: 12px; background: var(--card); color: var(--ink); font: inherit; font-size: 14px; }
+.day-grid .day:disabled { border-color: transparent; background: transparent; color: var(--muted); opacity: .6; text-decoration: line-through; }
+.day-grid .day[aria-pressed="true"] { background: var(--orange); border-color: var(--orange); color: var(--orange-ink); font-weight: 700; }
+.icon-btn:disabled { opacity: .35; }
+html[dir="ltr"] .day-head [data-arrow] { transform: scaleX(-1); }

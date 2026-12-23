@@ -7,6 +7,7 @@ import { prisma } from "./prisma.js";
 import { setupApp } from "./setup-app.js";
 import { tableOwnerProblem } from "./db-owner.js";
 import { trigramLocaleProblem } from "./search/locale.js";
+import { sweepReservations } from "./reservations/sweep.js";
 import { sweepJobs } from "./jobs/sweep.js";
 import { sweepUrgent } from "./jobs/urgent.js";
 import { sweepPending } from "./payments/settle.js";
@@ -54,6 +55,10 @@ async function bootstrap() {
   const urgent = () => timed("urgent", () => sweepUrgent(new Date()));
   void urgent();
   setInterval(urgent, 60_000).unref();
+  // Office reservations: the reminder the day before, and the message for a closed day nobody handled.
+  const reservations = () => timed("reservations", () => sweepReservations(new Date()));
+  void reservations();
+  setInterval(reservations, 300_000).unref();
   // Buying credit: a customer who paid and closed the tab gets the credit without waiting for the daily run.
   const payments = () => timed("payments", () => sweepPending(new Date(), false));
   void payments();

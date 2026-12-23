@@ -3,7 +3,7 @@ import { createServer, type IncomingMessage, type Server } from "node:http";
 import { after, before, describe, it } from "node:test";
 import assert from "node:assert/strict";
 import nodemailer from "nodemailer";
-import { sendEmailVia, sendSms } from "../src/messaging/messaging.js";
+import { sendClosureNotice, sendEmailVia, sendSms, sendVisitCancelled, sendVisitReminder, type SmsError } from "../src/messaging/messaging.js";
 import { config, productionProblems } from "../src/config.js";
 
 type Seen = { method: string; url: string; headers: IncomingMessage["headers"]; body: string };
@@ -52,6 +52,44 @@ describe("SMS providers (mock server, no real messages)", () => {
     await assert.rejects(sendSms({ ...kavenegar, base }, "09121234567", "482913"), (e: Error) => e.message === "SMS_FAILED");
   });
 
+  it("a reminder carries the day and the hour, a closed-day notice the day and the count", async () => {
+    const saved = { sms: { ...config.sms }, r: config.smsReminderTemplate, x: config.smsCancelledTemplate, c: config.smsClosureTemplate };
+    Object.assign(config, { smsReminderTemplate: "11", smsCancelledTemplate: "22", smsClosureTemplate: "33" });
+    try {
+      Object.assign(config.sms, { ...smsir, base });
+      seen = []; reply = { status: 200, json: { status: 1 } };
+      assert.equal(await sendVisitReminder("09121234567", "۱۴۰۵/۱۰/۰۵", "۱۰:۰۰"), true);
+      assert.equal(await sendVisitCancelled("09121234567", "۱۴۰۵/۱۰/۰۵"), true);
+      assert.equal(await sendClosureNotice("09121234567", "۱۴۰۵/۱۰/۰۵", "۴"), true);
+      assert.deepEqual(seen.map((s) => { const b = JSON.parse(s.body); return [b.templateId, b.parameters]; }), [
+        [11, [{ name: "Date", value: "۱۴۰۵/۱۰/۰۵" }, { name: "Time", value: "۱۰:۰۰" }]],
+        [22, [{ name: "Date", value: "۱۴۰۵/۱۰/۰۵" }]],
+        [33, [{ name: "Date", value: "۱۴۰۵/۱۰/۰۵" }, { name: "Count", value: "۴" }]]]);
+      Object.assign(config.sms, { ...kavenegar, base });
+      seen = []; reply = { status: 200, json: { return: { status: 200 } } };
+      await sendVisitReminder("09121234567", "۱۴۰۵/۱۰/۰۵", "۱۰:۰۰");
+      assert.deepEqual(Object.fromEntries(new URL(seen[0].url, base).searchParams), { receptor: "09121234567", token: "۱۴۰۵/۱۰/۰۵", token2: "۱۰:۰۰", template: "11" });
+      reply = { status: 500, json: {} };
+      await assert.rejects(sendVisitCancelled("09121234567", "۱۴۰۵/۱۰/۰۵"), (e: Error) => e.message === "SMS_FAILED");
+      Object.assign(config, { smsReminderTemplate: "", smsCancelledTemplate: "", smsClosureTemplate: "" });
+      seen = [];
+      assert.deepEqual([await sendVisitReminder("09121234567", "a", "b"), await sendVisitCancelled("09121234567", "a"), await sendClosureNotice("09121234567", "a", "b")], [false, false, false]);
+      assert.equal(seen.length, 0);
+    } finally {
+      Object.assign(config.sms, saved.sms);
+      Object.assign(config, { smsReminderTemplate: saved.r, smsCancelledTemplate: saved.x, smsClosureTemplate: saved.c });
+    }
+  });
+
+  it("a failure says whether the message may have gone out all the same", async () => {
+    const doubtful = (url: string) => sendSms({ ...smsir, base: url }, "09121234567", "1").then(() => "sent", (e: SmsError) => e.doubtful);
+    reply = { status: 200, json: { status: 0 } }; assert.equal(await doubtful(base), false, "a clear no");
+    reply = { status: 400, json: {} }; assert.equal(await doubtful(base), false);
+    reply = { status: 504, json: {} }; assert.equal(await doubtful(base), true, "a gateway that lost the answer");
+    const gone = createServer(); await new Promise<void>((r) => gone.listen(0, "127.0.0.1", r));
+    const port = (gone.address() as { port: number }).port; await new Promise((r) => gone.close(r));
+    assert.equal(await doubtful(`http://127.0.0.1:${port}`), false, "nobody listens there");
+  });
   it("an unknown provider fails", async () => {
     await assert.rejects(sendSms({ ...smsir, provider: "nope", base }, "09121234567", "1"), (e: Error) => e.message === "SMS_FAILED");
   });

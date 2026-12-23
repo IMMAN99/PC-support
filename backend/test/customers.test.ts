@@ -119,7 +119,7 @@ describe("customer panel API", () => {
     const list = await c.agent.get("/api/customer/requests");
     assert.equal(list.status, 200);
     assert.deepEqual(list.body.map((x: { code: string }) => x.code), [r2.code, r1.code]);
-    assert.deepEqual(Object.keys(list.body[0]).sort(), ["category", "code", "createdAt", "status", "type", "updatedAt"]);
+    assert.deepEqual(Object.keys(list.body[0]).sort(), ["category", "code", "createdAt", "hasTime", "status", "type", "updatedAt"]);
 
     const d = await c.agent.get(`/api/customer/requests/${r1.code}`);
     assert.equal(d.status, 200);

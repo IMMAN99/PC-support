@@ -68,6 +68,14 @@ export function faTime(iso: string): string {
   return new Date(iso).toLocaleTimeString("fa-IR", { hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZone: "Asia/Tehran" });
 }
 
+/** «شنبه ۵ دی» for a Gregorian ISO date. */
+export function faDay(iso: string): string {
+  const noon = new Date(`${iso}T12:00:00Z`), part = (o: Intl.DateTimeFormatOptions) => noon.toLocaleDateString("fa-IR", { ...o, timeZone: "UTC" });
+  return `${part({ weekday: "long" })} ${part({ day: "numeric" })} ${part({ month: "long" })}`;
+}
+/** The Tehran day of a moment (or `days` later), as an ISO date; +03:30 all year. */
+export const tehranIso = (at: number, days = 0): string => new Date(at + 3.5 * 3_600_000 + days * 86_400_000).toISOString().slice(0, 10);
+
 /** A Gregorian ISO date (2026-11-14) as the Jalali text people type and read (1405/08/23). */
 export function isoToJalali(iso: string): string {
   const [m, d, y] = JALALI_FMT.format(Date.parse(`${iso}T12:00:00Z`)).replace(/\D+$/, "").split("/");
