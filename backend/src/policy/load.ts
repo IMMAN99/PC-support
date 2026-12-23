@@ -62,7 +62,7 @@ const isRole = (r: string): r is StaffRole => (STAFF_ROLES as readonly string[])
 export async function loadPerson(userId: string): Promise<Person> {
   const u = await prisma.user.findUniqueOrThrow({
     where: { id: userId },
-    select: { role: true, twoFactorEnabled: true, banned: true, isSenior: true, staffRoles: { select: { role: true } } },
+    select: { role: true, twoFactorEnabled: true, phoneNumber: true, phoneNumberVerified: true, banned: true, isSenior: true, staffRoles: { select: { role: true } } },
   });
   const app = await prisma.technicianApplication.findUnique({ where: { userId }, select: { status: true } });
   return {
@@ -70,6 +70,7 @@ export async function loadPerson(userId: string): Promise<Person> {
     accountType: u.role === "admin" ? "staff" : u.role === "technician" ? "technician" : "customer",
     roles: [...new Set(u.staffRoles.map((g) => g.role).filter(isRole))],
     totp: u.twoFactorEnabled === true,
+    phone: !!u.phoneNumber && u.phoneNumberVerified === true,
     banned: u.banned === true,
     senior: u.isSenior === true,
     technicianStatus: app?.status ?? null,
@@ -90,8 +91,9 @@ export async function readSettings(db: Pick<typeof prisma, "setting"> = prisma):
   return out;
 }
 
-export async function loadEnv(db?: Pick<typeof prisma, "setting">): Promise<Env> {
+export async function loadEnv(db: Pick<typeof prisma, "setting" | "user"> = prisma): Promise<Env> {
   const s = await readSettings(db);
+  const md = await db.user.findFirst({ select: { id: true }, where: { role: "admin", twoFactorEnabled: true, phoneNumber: { not: null }, phoneNumberVerified: true, OR: [{ banned: false }, { banned: null }], staffRoles: { some: { role: "md" } } } });
   return {
     stage: s.stage as number,
     strict: s["separation.strict"] as boolean,
@@ -99,6 +101,7 @@ export async function loadEnv(db?: Pick<typeof prisma, "setting">): Promise<Env>
     goodwillLimitCredits: s["limits.goodwill_credits"] as number,
     cashoutLimitToman: s["limits.cashout_toman"] as number,
     payoutLimitToman: s["limits.payout_toman"] as number,
+    mdConfirmed: !!md,
   };
 }
 

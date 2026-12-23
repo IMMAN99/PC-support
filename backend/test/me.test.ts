@@ -25,6 +25,6 @@ describe("GET /api/me", () => {
 
     const adminMe = await admin.get("/api/me");
     assert.equal(adminMe.body.applicationStatus, null);
-    assert.equal(adminMe.body.phoneNumber, null);
+    assert.equal(adminMe.body.phoneNumber.slice(0, 2), "09");
   });
 });

@@ -72,7 +72,7 @@ export function AdminAdmins() {
         <thead><tr><th>نام</th><th>ایمیل</th><th>TOTP</th><th>موبایل</th><th>وضعیت</th><th>ساخت</th><th></th></tr></thead>
         <tbody>{rows.map((r) => <tr key={r.id}>
           <td data-label="نام" className="user-text">{r.name}{r.id === me?.id && " (خودت)"}</td><td data-label="ایمیل" className="mono">{r.email}</td>
-          <td data-label="TOTP">{r.twoFactorEnabled ? "فعال" : "فعال نشده"}</td><td data-label="موبایل">{r.phoneConfirmed ? "تأیید شده" : <span title="پیامک پیام‌های پنل به او نمی‌رسد">شماره تأیید نشده</span>}</td><td data-label="وضعیت">{r.banned ? "غیرفعال" : "فعال"}</td><td data-label="ساخت">{faDate(r.createdAt)}</td>
+          <td data-label="TOTP">{r.twoFactorEnabled ? "فعال" : "فعال نشده"}</td><td data-label="موبایل">{r.phoneConfirmed ? "تأیید شده" : <span title="تا شماره‌اش را تأیید نکند بخش‌های کاری برایش بسته است">شماره تأیید نشده</span>}</td><td data-label="وضعیت">{r.banned ? "غیرفعال" : "فعال"}</td><td data-label="ساخت">{faDate(r.createdAt)}</td>
           <td data-label="">{!r.banned && <button type="button" className="btn-danger-link" disabled={act.busy} onClick={async () => {
             if (await confirm({ title: `دسترسی مدیر «${r.name}» برداشته و حسابش غیرفعال شود؟`, confirmLabel: "برداشتن دسترسی", destructive: true })) void act.run(async () => { await api(`/api/admin/admins/${r.id}`, { method: "DELETE" }); await load(); });
           }}>برداشتن دسترسی</button>}</td>

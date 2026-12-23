@@ -228,6 +228,7 @@ POSHTIBAN_BACKUP_AGE_RECIPIENT=age1... POSHTIBAN_OFFSITE=backup@other-host:/srv/
 - [ ] Money settings checked: cash-out limit (`limits.cashout_toman`), visit fee, 48-hour windows, welcome discount, company share (15%); the price list on «فهرست قیمت». The portal has no settings page yet: the defaults are in `SETTING_KEYS` (`backend/src/policy/load.ts`), and `sudo -u postgres psql -d poshtiban -c 'SELECT key, value FROM setting'` lists the ones that were changed (no rows = all defaults).
 - [ ] Signed in on the website, `https://portal.your-domain/customer` asks you to sign in once more, then shows your requests.
 - [ ] A copy of `BETTER_AUTH_SECRET` is kept off the server (§4).
+- [ ] The managing director has confirmed their mobile number («اطلاعات من»). Until one has, every managing director, also a newly added admin, can work without one. Best is two: if the only one is away while SMS is down, nobody else can get in.
 - [ ] The admin has TOTP on; no sample data (`npm run seed:demo` refuses to run online anyway).
 - [ ] Backup ran and one restore was tested; the uptime check alerts you, and so does the backup check (`POSHTIBAN_BACKUP_PING`) when a day is missed.
 - [ ] Policies approved and published; the cards and texts in the Copy Register reviewed.

@@ -39,7 +39,7 @@ describe("policy loaders", () => {
   });
 
   it("loadEnv returns defaults when no rows exist", async () => {
-    assert.deepEqual(await loadEnv(), { stage: 0, strict: false, refundLimitCredits: 45, goodwillLimitCredits: 45, cashoutLimitToman: 2_000_000, payoutLimitToman: 20_000_000 });
+    assert.deepEqual(await loadEnv(), { stage: 0, strict: false, refundLimitCredits: 45, goodwillLimitCredits: 45, cashoutLimitToman: 2_000_000, payoutLimitToman: 20_000_000, mdConfirmed: false });
   });
 
   it('loadEnv falls back to the default for a bad stored value (stage = "x")', async () => {
