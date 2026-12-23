@@ -38,6 +38,7 @@ describe("customer plan card", () => {
     show("/customer/credits");
     expect(await screen.findByText("۵٬۶۷۰٬۰۰۰ تومان در ماه")).toBeTruthy();
     expect(screen.getByText("۱٬۹۹۵٬۰۰۰ تومان در ماه")).toBeTruthy();
+    for (const b of screen.getAllByRole("button", { name: "خرید طرح" })) expect(b).toHaveClass("btn-ghost");   // not the browser's grey
   });
   it("buy posts { plan: 'home' } and follows redirectUrl", async () => {
     routes["POST /api/customer/payments"] = () => [201, { paymentId: "p1", redirectUrl: "https://pay/1" }];

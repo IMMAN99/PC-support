@@ -100,7 +100,7 @@ def main():
                     if menu and menu != ["flex", "1px", "rgb(255, 255, 255)"]: problems.append(f"{tag}: phone menu rows look wrong {menu}")
                     off = page.evaluate("""() => { const sw = document.querySelector('.switch[aria-checked="false"]'); if (!sw) return null;
                         const parse = c => c.match(/[\\d.]+/g).map(Number); const lum = ([r, g, b]) => { const f = v => { v /= 255; return v <= .03928 ? v / 12.92 : Math.pow((v + .055) / 1.055, 2.4); }; return .2126 * f(r) + .7152 * f(g) + .0722 * f(b); };
-                        const a = lum(parse(getComputedStyle(sw, '::after').backgroundColor)), page = parse(getComputedStyle(document.body).backgroundColor);
+                        const a = lum(parse(getComputedStyle(sw, '::after').backgroundColor)), page = parse(getComputedStyle(document.documentElement).backgroundColor);   // the page colour is on <html>; the body is see-through
                         // the card, or the see-through top bar (admins) as it looks over the page colour
                         const [r, g, b, o = 1] = parse(getComputedStyle(sw.closest('.switch-card, .topbar')).backgroundColor);
                         const c = lum([r, g, b].map((v, i) => v * o + page[i] * (1 - o)));

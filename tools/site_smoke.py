@@ -6019,8 +6019,34 @@ def mirror_snapshot(ctx, lang, w, tid):
         c.close()
 
 
+def booking_en(ctx):
+    """The booking window on the English page, filled in, with a signed-in customer."""
+    tid, c = "DM-booking-en", None
+    try:
+        c, page, health = ctx.page(375, VIEWPORT_H[375], "en", "light", test_id=tid)
+        ctx.load(page, "en")
+        page.evaluate("""() => { customerSession = { phone: '09121234567', name: 'Sara' }; renderCustomerSession(); openBookingModal('ssd'); }""")
+        st = page.evaluate("""async () => { const css = (e, k) => getComputedStyle(e)[k];
+            const align = [...document.querySelectorAll('.booking-service-card')].map(e => css(e, 'textAlign'));
+            goToBookingStep(3); ['Charger', 'Backup', 'Password'].forEach(k => { document.getElementById('checkIntake' + k).checked = true; }); updateIntakeCheckboxesState();
+            const btn = document.getElementById('bookSubmitBtn'), primary = document.querySelector('.pp-btn');
+            await new Promise(r => setTimeout(r, 400));   // its colour change is animated
+            const phones = () => ['bookPhoneInput', 'remotePhoneInput'].map(i => document.getElementById(i).value), en = phones();
+            const shown = PoshtibanI18n.shown; window.PoshtibanI18n.shown = () => 'fa'; onLanguageChange(); const fa = phones(); window.PoshtibanI18n.shown = shown; onLanguageChange();
+            return { align, phones: [...en, ...fa, ...phones()], enabled: !btn.disabled,
+              send: [css(btn, 'backgroundColor'), css(btn, 'color')], primary: [css(primary, 'backgroundColor'), css(primary, 'color')] }; }""")
+        return result(tid, {"cards_read_left_to_right": _ck(len(st["align"]) == 5 and set(st["align"]) <= {"left", "start"}, f"text-align {st['align']}"),
+                            "phone_in_latin_digits": _ck(st["phones"] == ["09121234567"] * 2 + ["۰۹۱۲۱۲۳۴۵۶۷"] * 2 + ["09121234567"] * 2, f"English, switched to Persian, back: {st['phones']}"),
+                            "send_button_is_primary": _ck(st["enabled"] and st["send"] == st["primary"], f"send {st['send']} .pp-btn {st['primary']}"),
+                            "health": health_check(health.finish())[0]})
+    except Exception as e:
+        return {"id": tid, "status": "fail", "failed_checks": ["run"], "error": f"{type(e).__name__}: {e}"[:400]}
+    finally:
+        if c: c.close()
+
+
 def run_direction_mirror(ctx):
-    out = []
+    out = [booking_en(ctx)]
     items = MIRROR_ITEMS + [("booking", "close", "e", False), ("drawer", "panel", "s", False)]
     for w in (375, 1440):
         tid = f"DM-{w}"
@@ -7560,6 +7586,41 @@ def run_v3sections(ctx):
         except Exception as e:
             out.append({"id": f.__name__, "status": "fail", "failed_checks": ["run"], "error": f"{type(e).__name__}: {e}"[:300]})
     return out
+
+
+REVEAL_JS = """async () => { const out = {}, f = () => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
+  document.documentElement.classList.remove('scroll-smooth');
+  for (const s of document.querySelectorAll('.pp-rv')) {
+    s.style.animation = 'none'; await f();
+    const top = s.getBoundingClientRect().top + scrollY, w = document.createTreeWalker(s, NodeFilter.SHOW_TEXT); let n, first = Infinity;
+    while (n = w.nextNode()) { if (!n.nodeValue.trim() || !n.parentElement.offsetParent) continue;
+      const r = document.createRange(); r.selectNodeContents(n); const q = r.getClientRects()[0]; if (q && q.height > 4) first = Math.min(first, q.bottom + scrollY - top); }
+    s.style.animation = '';
+    const pos = () => { let y = 0; for (let e = s; e; e = e.offsetParent) y += e.offsetTop; return y; };   // layout position: no transform, and fresh if the page grew
+    const at = async y => { for (let i = 0; i < 2; i++) { scrollTo({ top: pos() + y - innerHeight, behavior: 'instant' }); await f(); } return Number(getComputedStyle(s).opacity); };
+    out[s.id || 'strip'] = [pos() > innerHeight ? await at(5) : 0, await at(first + 24)];   // 0: on the first screen already, it never enters
+  } return out; }"""
+
+
+def v3s_reveal_readable(ctx):
+    """A section still fades in as it enters, but its first line is fully opaque once that line is 24 px inside the window."""
+    checks = {}
+    for w in (375, 1440):
+        c, page, health = ctx.page(w, VIEWPORT_H[w], test_id=f"V3S-reveal-{w}")
+        try:
+            page.emulate_media(reduced_motion="no-preference"); ctx.load(page, "fa")
+            st = page.evaluate(REVEAL_JS)
+            checks[f"readable_{w}"] = _ck(len(st) == 8 and all(on >= 0.99 for _, on in st.values()), str(st))
+            checks[f"still_fades_{w}"] = _ck(all(edge < 0.5 for edge, _ in st.values()), str(st))
+            page.emulate_media(reduced_motion="reduce")
+            still = page.evaluate(REVEAL_JS)
+            checks[f"reduced_motion_{w}"] = _ck(all(on == 1 and edge in (0, 1) for edge, on in still.values()), str(still))
+        finally:
+            c.close()
+    return result("V3S-reveal", checks)
+
+
+V3S_SECTIONS.append(v3s_reveal_readable)
 
 
 # ----------------------------------------------------------------------------------------------- V3 phase 3 (group v3bg)

@@ -1,6 +1,6 @@
 # 003 — FAQ accordion: ease-out on close and no jump when toggled mid-motion
 
-- **Status**: TODO
+- **Status**: DONE (63ca82d)
 - **Commit**: 9dc01af
 - **Severity**: MEDIUM
 - **Category**: Easing & duration / Interruptibility

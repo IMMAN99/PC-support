@@ -33,8 +33,8 @@ export function AdminApplications() {
           <thead><tr><th>نام</th><th>ایمیل</th><th>وضعیت</th><th>ارسال</th><th></th></tr></thead>
           <tbody>{s.items.map((r) => <tr key={r.id}>
             <td data-label="نام">{r.user && <Highlight text={r.user.name} words={hl} />}{r.user?.isSenior && <span className="badge ok"> ارشد</span>}</td>
-            <td data-label="ایمیل" className="mono nw">{r.user && <Highlight text={r.user.email} words={hl} />}</td>
-            <td data-label="وضعیت" className="nw"><StatusBadge domain="application" status={r.status} /></td>
+            <td data-label="ایمیل" className="mono">{r.user && <Highlight text={r.user.email} words={hl} />}</td>
+            <td data-label="وضعیت"><StatusBadge domain="application" status={r.status} /></td>
             <td data-label="ارسال" className="nw">{faDate(r.submittedAt)}</td>
             <td data-label=""><Link to={`/admin/applications/${r.id}`}>بررسی</Link></td>
           </tr>)}</tbody>

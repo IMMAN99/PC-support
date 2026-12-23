@@ -831,10 +831,6 @@
     const TESSERACT_DIR = 'assets/vendor/tesseract-7.0.0/';
     const tesseractUrl = (name) => new URL(TESSERACT_DIR + name, document.baseURI).href;
 
-    function isProductionBuild() {
-      return document.querySelector('meta[name="poshtiban-build-mode"]')?.content === "production";
-    }
-
     function isOfflinePreviewBuild() {
       return document.querySelector('meta[name="poshtiban-build-mode"]')?.content === "offline-preview";
     }
@@ -1211,19 +1207,6 @@
         live.textContent = '';
         requestAnimationFrame(() => { live.textContent = [reportTitle && reportTitle.textContent, reportDesc && reportDesc.textContent].filter(Boolean).join(' — ').trim(); });
       }
-    }
-
-    function toggleChecklistItem(checkbox) {
-      playHapticSound('click');
-      const span = checkbox.nextElementSibling;
-      if (span) {
-        if (checkbox.checked) {
-          span.classList.add("line-through", "opacity-60");
-        } else {
-          span.classList.remove("line-through", "opacity-60");
-        }
-      }
-      updateChecklistProgress();
     }
 
     function updateChecklistProgress() {
@@ -1928,7 +1911,7 @@
         field.readOnly = !!customerSession;
         line.classList.toggle('hidden', !customerSession);
         if (!customerSession) return;
-        field.value = faDigits(customerSession.phone);
+        field.value = fmtDigits(customerSession.phone);
         line.querySelector('span').textContent = T('session.signedin', { phone: fmtDigits(customerSession.phone) });
       });
       // W1-7: the name fills empty name fields (still editable); the server's temporary name is the number itself
@@ -2518,9 +2501,6 @@
       main.tabIndex = -1;
       main.addEventListener('blur', () => main.removeAttribute('tabindex'), { once: true });
       if (!layerTryFocus(main)) main.removeAttribute('tabindex');
-    }
-    function layerCloseAll() {
-      for (let n = layers.length; n > 0 && layerTop(); n--) LAYER_CLOSE[layerTop().id]();
     }
     function initDialogs() {
       DIALOG_IDS.forEach(id => {
@@ -4063,7 +4043,7 @@ other: { name: "کار دیگر", type: "توضیح تو" }
     /* W2 5.4: components with lasting interface text re-render only their own labels; user text, answers and the conversation
        are never touched. Each part is isolated, so one failing part can't stop the others. */
     function onLanguageChange() {
-      const parts = [renderPortalLinks, renderPresence, renderOfficeNow, renderIntakeHours, updateThemeUI, renderPricing, syncDropLabels,
+      const parts = [renderCustomerSession, renderPresence, renderOfficeNow, renderIntakeHours, updateThemeUI, renderPricing, syncDropLabels,
         runBottleneckSimulation, () => benchTexts(benchType), ramTexts, heroRelabel, renderAiKeyStatus, updateChecklistProgress,
         updateBookingServiceCardsUI, updateIntakeCheckboxesState, updateBookVisitChoice,
         () => stepsShow(stepsIndex),

@@ -1,6 +1,6 @@
 # 002 — Gate hover lifts to real hover devices and add press feedback
 
-- **Status**: TODO
+- **Status**: DONE (e41bbe3)
 - **Commit**: 9dc01af
 - **Severity**: MEDIUM
 - **Category**: Physicality / Accessibility

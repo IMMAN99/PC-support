@@ -1,6 +1,6 @@
 # 001 — Close the reduced-motion gaps (smooth scroll, pulsing dots)
 
-- **Status**: TODO
+- **Status**: DONE (171cbb5)
 - **Commit**: 9dc01af
 - **Severity**: HIGH
 - **Category**: Accessibility

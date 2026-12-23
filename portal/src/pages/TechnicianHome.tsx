@@ -115,8 +115,8 @@ export function QueueBoard({ base }: { base: "/technician" | "/admin/work" }) {
         </section>
       ) : <p className="muted pv-idle">الان درخواست فعالی نداری؛ می‌توانی یکی را از صف برداری.</p>}
       {q.isSenior && <div className="seg" role="tablist">
-        <button type="button" role="tab" aria-selected={tab === "waiting"} onClick={() => setTab("waiting")}>صف ({q.waiting.length})</button>
-        <button type="button" role="tab" aria-selected={tab === "escalated"} onClick={() => setTab("escalated")}>ارجاع‌شده‌ها ({q.escalated.length})</button>
+        <button type="button" role="tab" aria-selected={tab === "waiting"} onClick={() => setTab("waiting")}>صف ({n(q.waiting.length)})</button>
+        <button type="button" role="tab" aria-selected={tab === "escalated"} onClick={() => setTab("escalated")}>ارجاع‌شده‌ها ({n(q.escalated.length)})</button>
       </div>}
       <ErrorNote error={act.error} />
       {loadError ? <ErrorNote error={loadError} /> : null}

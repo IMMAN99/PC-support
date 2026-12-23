@@ -5,7 +5,7 @@ import { ErrorNote, Icon, useAction } from "../components/ui";
 
 export interface Wallet {
   available: number; waiting: number; owed: number; debtLimitToman: number; minWithdrawalToman: number; disputeHours?: number; shebaWaitDays?: number;
-  lines: { id: string; at: string; change: number; reason: string; requestCode: string | null; availableAt: string | null; waiting: boolean }[];
+  lines: { id: string; at: string; change: number; reason: string; requestCode: string | null; availableAt: string | null; waiting: boolean; percent?: number | null }[];
   sheba?: { last4: string; holder: string; changedAt: string } | null;
   payout?: { id: string; amountToman: number; status: string; createdAt: string } | null;
 }
@@ -20,7 +20,7 @@ export const debtLimitNote = (limit: number) => `تا بدهی‌ات کمتر �
 /** The lines of a wallet, newest first (shared with the staff wallet page). */
 export function WalletLines({ lines }: { lines: Wallet["lines"] }) {
   return lines.length ? <ul className="plain ov-feed">{lines.map((l) => <li key={l.id}>
-    <span>{WALLET_REASON[l.reason] ?? l.reason}{l.requestCode ? <> · <span className="mono">{l.requestCode}</span></> : null}
+    <span>{WALLET_REASON[l.reason] ?? l.reason}{l.percent ? ` (${n(l.percent)}٪)` : ""}{l.requestCode ? <> · <span className="mono">{l.requestCode}</span></> : null}
       {l.waiting && l.availableAt ? <span className="muted small"> · در انتظار تا {faDate(l.availableAt)}</span> : null}</span>
     <span className="nw">{l.change > 0 ? "+" : "−"}{n(Math.abs(l.change))} · <span className="muted small">{faDate(l.at)}</span></span>
   </li>)}</ul> : <p className="muted">هنوز چیزی در کیف پولت نیست.</p>;
@@ -78,7 +78,7 @@ export function TechnicianWallet() {
           <p className="muted small">بعد از تغییر شبا، تا {n(w.shebaWaitDays ?? 7)} روز نمی‌توانی برداشت کنی.</p>
           <label className="field"><span>شماره شبا</span><input dir="ltr" placeholder="IR…" value={sh.sheba} onChange={(e) => setSh({ ...sh, sheba: e.target.value })} /></label>
           <label className="field"><span>نام صاحب حساب</span><input value={sh.holder} onChange={(e) => setSh({ ...sh, holder: e.target.value })} /></label>
-          <button type="button" className="btn" disabled={save.busy} onClick={saveSheba}>ذخیره</button>
+          <button type="button" className="btn-ghost" disabled={save.busy} onClick={saveSheba}>ذخیره</button>
           <FreshError error={save.error} />
         </section>
 

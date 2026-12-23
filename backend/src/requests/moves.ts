@@ -32,15 +32,20 @@ const isUniqueViolation = (e: unknown) => e instanceof Prisma.PrismaClientKnownR
 type Tx = Prisma.TransactionClient;
 interface ApplyOpts { before?: (tx: Tx) => Promise<void>; details?: Prisma.InputJsonObject }
 
+async function step(tx: Tx, id: string, from: RequestStatus, where: Prisma.ServiceRequestWhereInput, data: Prisma.ServiceRequestUpdateManyMutationInput,
+                    actorId: string | null, to: RequestStatus, note: string | null, action: string, details?: Prisma.InputJsonObject) {
+  const res = await tx.serviceRequest.updateMany({ where: { id, status: from, ...where }, data: { ...data, status: to } });
+  if (res.count !== 1) throw new ConflictException("STATUS_CHANGED");
+  await tx.requestEvent.create({ data: { requestId: id, actorId, fromStatus: from, toStatus: to, note } });
+  await tx.auditLog.create({ data: { action, actorId, target: id, details: details ?? { from, to } } });
+}
+
 async function apply(id: string, from: RequestStatus, where: Prisma.ServiceRequestWhereInput, data: Prisma.ServiceRequestUpdateManyMutationInput,
                      actorId: string | null, to: RequestStatus, note: string | null, action: string, opts: ApplyOpts = {}) {
   try {
     return await prisma.$transaction(async (tx) => {
       await opts.before?.(tx);
-      const res = await tx.serviceRequest.updateMany({ where: { id, status: from, ...where }, data: { ...data, status: to } });
-      if (res.count !== 1) throw new ConflictException("STATUS_CHANGED");
-      await tx.requestEvent.create({ data: { requestId: id, actorId, fromStatus: from, toStatus: to, note } });
-      await tx.auditLog.create({ data: { action, actorId, target: id, details: opts.details ?? { from, to } } });
+      await step(tx, id, from, where, data, actorId, to, note, action, opts.details);
       return tx.serviceRequest.findUniqueOrThrow({ where: { id } });
     });
   } catch (e) {
@@ -177,14 +182,15 @@ export async function adminUnassign(id: string, adminId: string) {
 
 const text = (v: unknown, max: number) => (typeof v === "string" && v.trim() ? v.trim().slice(0, max) : null);
 
-/** `first` runs inside the move's transaction before its own checks (the job "done" step uses it). */
-export async function move(id: string, to: RequestStatus, actor: RequestActor, input: MoveInput, first?: (tx: Tx) => Promise<void>) {
+/** `first` runs inside the move's transaction before its own checks; `start` lets a request that is only assigned go through in_progress in that transaction (the job "done" step uses both). */
+export async function move(id: string, to: RequestStatus, actor: RequestActor, input: MoveInput, first?: (tx: Tx) => Promise<void>, start = false) {
   const r = await load(id);
+  const from: RequestStatus = start && r.status === "assigned" ? "in_progress" : r.status;
   if (actor.kind === "technician" && r.assigneeId !== actor.id) throw new ForbiddenException("NOT_YOUR_REQUEST");
   // Technician-only moves on a request that is not the admin's own: same refusal a technician gets.
   if (actor.kind === "admin" && !REQUEST_MOVES.some((m) => m.to === to && m.by.includes("admin"))) throw new ForbiddenException("NOT_YOUR_REQUEST");
-  const rule = REQUEST_MOVES.find((m) => m.to === to && m.from.includes(r.status) && m.by.includes(actor.kind));
-  if (!rule) throw new ConflictException(`MOVE_NOT_ALLOWED:${r.status}->${to}`);
+  const rule = REQUEST_MOVES.find((m) => m.to === to && m.from.includes(from) && m.by.includes(actor.kind));
+  if (!rule) throw new ConflictException(`MOVE_NOT_ALLOWED:${from}->${to}`);
 
   if (input.byCustomer !== undefined && (actor.kind !== "admin" || typeof input.byCustomer !== "boolean")) throw new BadRequestException("BY_CUSTOMER_STAFF_ONLY");
 
@@ -228,8 +234,9 @@ export async function move(id: string, to: RequestStatus, actor: RequestActor, i
       if (r.assigneeId) await restartUrgent(tx, id, r.assigneeId, actor.id); // the fee goes to whoever does the work
     }
   };
-  opts = { ...opts, before: async (tx) => { await first?.(tx); await own?.(tx); await money(tx); },
-    ...(to === "cancelled" && input.byCustomer ? { details: { from: r.status, to, byCustomer: true } } : {}) };
   const where: Prisma.ServiceRequestWhereInput = actor.kind === "technician" ? { assigneeId: actor.id } : {};
-  return apply(id, r.status, where, data, actor.id, to, note, `request.${to}`, opts);
+  opts = { ...opts, before: async (tx) => { await first?.(tx); await own?.(tx); await money(tx);
+      if (from !== r.status) await step(tx, id, r.status, where, { waitingSince: null }, actor.id, from, null, `request.${from}`); },
+    ...(to === "cancelled" && input.byCustomer ? { details: { from: r.status, to, byCustomer: true } } : {}) };
+  return apply(id, from, where, data, actor.id, to, note, `request.${to}`, opts);
 }

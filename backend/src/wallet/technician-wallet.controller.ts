@@ -19,7 +19,7 @@ export async function walletView(technicianId: string, now = new Date()) {
   const w = await walletOf(prisma, technicianId, now);
   const rows = await prisma.techWalletEntry.findMany({ where: { technicianId }, orderBy: [{ createdAt: "desc" }, { id: "desc" }], take: 200 });
   const quoteIds = rows.map((r) => r.quoteId).filter((x): x is string => !!x);
-  const quotes = await prisma.quote.findMany({ where: { id: { in: quoteIds } }, select: { id: true, request: { select: { code: true } }, dispute: { select: { status: true } } } });
+  const quotes = await prisma.quote.findMany({ where: { id: { in: quoteIds } }, select: { id: true, tomanValue: true, request: { select: { code: true } }, dispute: { select: { status: true } } } });
   const q = new Map(quotes.map((x) => [x.id, x]));
   const reversed = new Set(rows.filter((r) => r.reason === "earning_reversal").map((r) => r.quoteId));
   return {
@@ -29,7 +29,10 @@ export async function walletView(technicianId: string, now = new Date()) {
     lines: rows.map((r) => {
       const quote = r.quoteId ? q.get(r.quoteId) : undefined;
       const waiting = r.reason === "job_earning" && !reversed.has(r.quoteId) && (!!r.availableAt && r.availableAt > now || quote?.dispute?.status === "open");
-      return { id: r.id, at: r.createdAt, change: r.change, reason: r.reason, requestCode: quote?.request.code ?? null, availableAt: r.availableAt, waiting };
+      // the share is floor(value × percent / 100) with a whole percent, so from 100 Toman up exactly one percent fits
+      const value = quote?.tomanValue ?? 0;
+      const percent = r.reason === "job_earning" && value >= 100 ? Math.ceil(r.change * 100 / value) : null;
+      return { id: r.id, at: r.createdAt, change: r.change, reason: r.reason, requestCode: quote?.request.code ?? null, availableAt: r.availableAt, waiting, percent };
     }),
   };
 }

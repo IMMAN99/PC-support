@@ -105,6 +105,8 @@ LOCAL_JS_MODULES = (
     "assets/js/ai/provider-contract.js",
     "assets/js/ai/mock-provider.js",
 )
+# Only the tests use these two (tools/test_ai_provider_contract.py, on the source page and the offline file): the real site leaves them out.
+TEST_ONLY_JS = ("assets/js/ai/provider-contract.js", "assets/js/ai/mock-provider.js")
 # W2 5.7: the English dictionary is not a page script. The offline file inlines it right after fa.js, marked data-i18n-inline
 # (the inline path: no request, nothing to validate). Production emits it hashed and the boot script loads it from the
 # config block's i18n.en; it is served under /assets/js/, which deploy/Caddyfile already caches as immutable.
@@ -140,6 +142,9 @@ for relative_path in LOCAL_JS_MODULES:
     with open(module_path, "r", encoding="utf-8") as f:
         module_source = f.read()
     js_sources[relative_path] = module_source
+    if PRODUCTION and relative_path in TEST_ONLY_JS:
+        offline_html = offline_html.replace(source_tag, "", 1)
+        continue
     if PRODUCTION:
         url = emit("assets/js", os.path.basename(relative_path), module_source.encode("utf-8"))
         offline_html = offline_html.replace(source_tag, f'<script src="{url}"></script>', 1)
