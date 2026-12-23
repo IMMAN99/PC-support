@@ -96,7 +96,7 @@ export class RequestDetailController {
   async phone(@Param("id", ParseUUIDPipe) id: string, @Session() s: UserSession, @Req() req: Request) {
     const { actor, r, closed } = await this.visible(id, s);
     if (closed || !r.customerPhone) throw new NotFoundException();
-    await writeAudit({ action: "request.viewed", actorId: actor.id, target: r.id, ip: req.ip ?? null });
+    await writeAudit({ action: "request.viewed", actorId: actor.id, target: r.id, details: { phone: true }, ip: req.ip ?? null });
     return { customerPhone: r.customerPhone };
   }
 

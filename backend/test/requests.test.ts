@@ -262,6 +262,7 @@ describe("customer requests and queue", () => {
     }
     const [last] = await prisma.auditLog.findMany({ where: { action: "request.viewed", actorId: t1Id, target: r.id }, orderBy: { createdAt: "desc" }, take: 1 });
     assert.ok(last.ip, "with the address, like the page view");
+    assert.equal(await prisma.auditLog.count({ where: { action: "request.viewed", target: r.id, details: { equals: { phone: true } } } }), 2, "a shown number is told apart from an opened page");
     await prisma.serviceRequest.update({ where: { id: r.id }, data: { status: "resolved", address: "تهران، کوچهٔ آزمایشی" } });
     const closed = (await t1.get(`/api/requests/${r.id}`)).body; // the job is over: no contact details any more
     assert.deepEqual([closed.hasPhone, closed.address, closed.customerDevices], [false, null, undefined]);
