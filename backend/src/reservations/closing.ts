@@ -1,9 +1,9 @@
-import { BadRequestException } from "@nestjs/common";
+import { BadRequestException, ConflictException } from "@nestjs/common";
 import { Prisma } from "../generated/prisma/client.js";
 import { sendClosureNotice } from "../messaging/messaging.js";
 import { readSettings, setSetting, SETTING_KEYS } from "../policy/load.js";
 import { prisma } from "../prisma.js";
-import { isClosedAt, smsDate, tehranIso } from "./office-days.js";
+import { dayLabel, isClosedAt, openDays, SLOTS, smsDate, tehranIso } from "./office-days.js";
 
 type Tx = Prisma.TransactionClient;
 const KEY = "office.closed_days";
@@ -40,4 +40,11 @@ export async function setClosedDays(value: unknown, actorId: string, now = new D
     // the page shows them anyway; a failed message never undoes the closing
     for (const p of people) await sendClosureNotice(p.phoneNumber!, smsDate(at[0]), at.length.toLocaleString("fa-IR")).catch(() => {});
   }
+}
+
+/** What a customer chose, checked against the days on offer: the fields to store. */
+export async function chosenDay(day: unknown, slot: unknown): Promise<{ preferredDay: Date; preferredDate: string; preferredSlot: string }> {
+  if (typeof day !== "string" || !/^\d{4}-\d\d-\d\d$/.test(day) || (slot !== 0 && slot !== 1)) throw new BadRequestException("INVALID_DAY");
+  if (!openDays(await closedDays(), new Date()).find((d) => d.day === day)?.slots.includes(slot)) throw new ConflictException("DAY_CLOSED");
+  return { preferredDay: new Date(day), preferredDate: dayLabel(day), preferredSlot: SLOTS[slot].text };
 }

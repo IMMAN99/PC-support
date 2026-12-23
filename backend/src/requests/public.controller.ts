@@ -10,6 +10,8 @@ import type { Request } from "express";
 import { Prisma } from "../generated/prisma/client.js";
 import { writeAudit } from "../audit/audit.js";
 import { config } from "../config.js";
+import { chosenDay } from "../reservations/closing.js";
+import { SLOTS } from "../reservations/office-days.js";
 import { prisma } from "../prisma.js";
 import { RequireHumanCheckGuard } from "../human-check/require-human-check.guard.js";
 import { CONTACT_METHODS, latinDigits, newCode, OPEN, TOOLS } from "./rules.js";
@@ -64,7 +66,9 @@ export class PublicRequestsController {
       const visit = b.visitChoice ?? "office";
       if (visit !== "office" && visit !== "visit") throw new BadRequestException("INVALID_VISIT_CHOICE");
       Object.assign(data, { preferredDate: str(b, "preferredDate", 4, 40, false), preferredSlot: str(b, "preferredSlot", 2, 40, false),
-        visitChoice: visit, address: visit === "visit" ? str(b, "address", 5, 300) : null });
+        visitChoice: visit, address: visit === "visit" ? str(b, "address", 5, 300) : null },
+        // a page from before the real day existed sends only the text; it still books
+        b.preferredDay === undefined ? {} : await chosenDay(b.preferredDay, SLOTS.findIndex((x) => x.text === b.preferredSlot)));
     }
     for (let attempt = 0; ; attempt++) {
       try {
@@ -120,7 +124,8 @@ export class PublicRequestsController {
       urgentUntil: running ? r.urgentUntil : null,
       urgentMissed: fee?.status === "cancelled" || fee?.status === "accepted", // accepted: the sweep gives it back within a minute
       code: r.code, type: r.type, status: r.status, createdAt: r.createdAt, updatedAt: r.updatedAt,
-      publicNote: r.publicNote, appointment: r.status === "appointment_scheduled" ? { kind: r.appointmentKind, at: r.appointmentAt } : null,
+      publicNote: r.publicNote, appointment: r.status === "appointment_scheduled" && r.appointmentAt ? { kind: r.appointmentKind, at: r.appointmentAt } : null,
+      lostDay: r.lostDay?.toISOString().slice(0, 10) ?? null, // the office closed and cancelled the time
     };
   }
 }

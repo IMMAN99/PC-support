@@ -33,6 +33,14 @@ export function persianKey(iso: string): string {
 }
 export const tehranKey = (d: Date): string => persianKey(tehranIso(d));
 
+const LABEL = (o: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat("fa-IR-u-ca-persian", { ...o, timeZone: "UTC" });
+const WEEKDAY = LABEL({ weekday: "long" }), D = LABEL({ day: "numeric" }), MONTH = LABEL({ month: "long" });
+/** «شنبه، ۵ دی ۱۴۰۵», the way the site writes a chosen day. */
+export function dayLabel(iso: string): string {
+  const d = new Date(`${iso}T00:00:00Z`);
+  return `${WEEKDAY.format(d)}، ${D.format(d)} ${MONTH.format(d)} ${fa(persianKey(iso).slice(0, 4))}`;
+}
+
 const fa = (s: string) => s.replace(/[0-9]/g, (c) => "۰۱۲۳۴۵۶۷۸۹"[Number(c)]);
 /** For SMS templates: no spaces, because a provider may refuse a value that has one. */
 export const smsDate = (d: Date): string => fa(tehranKey(d).replaceAll("-", "/"));

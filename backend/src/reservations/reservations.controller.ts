@@ -1,4 +1,6 @@
 import { BadRequestException, Body, ConflictException, Controller, Get, HttpCode, NotFoundException, Param, ParseUUIDPipe, Post, Req } from "@nestjs/common";
+import { Throttle } from "@nestjs/throttler";
+import { AllowAnonymous } from "@thallesp/nestjs-better-auth";
 import type { Request } from "express";
 import { AdminOnly } from "../auth/admin-only.decorator.js";
 import { Can } from "../policy/can.decorator.js";
@@ -13,6 +15,15 @@ type AdminReq = Request & { session: { user: { id: string } } };
 const ROW = { id: true, code: true, status: true, category: true, customerName: true, customerPhone: true, assigneeId: true, appointmentAt: true, appointmentKind: true,
   closureAt: true, preferredDay: true, preferredDate: true, preferredSlot: true, lostDay: true, lostSmsFailed: true } as const;
 const iso = (d: Date | null) => d?.toISOString().slice(0, 10) ?? null;
+
+/** The days and slots a customer can choose; the booking forms of the portal ask for it. */
+@Controller("office-days")
+export class OfficeDaysController {
+  @Get()
+  @AllowAnonymous()
+  @Throttle({ default: { limit: 60, ttl: 60_000 } })
+  async days() { return { days: openDays(await closedDays(), new Date()) }; }
+}
 
 /** Customer service's reservations page (claude/Poshtiban_PC_Reservations_Design.md): who to call when the office closes, and whose day isn't confirmed yet. */
 @Controller("admin/reservations")
