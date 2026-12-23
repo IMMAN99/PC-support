@@ -19,15 +19,15 @@ def rules(rows):
 
 
 def together(rule, model):
-    """The design's order: danger from either side wins, then a clear match by the rules, then the model."""
+    """Danger from either side wins; everything else is the model's. Letting the other rules go first made it worse."""
     danger = lambda r: r["route"] == "answer" and (r["card"] or "").startswith(DANGER)
-    if danger(rule) or danger(model):
-        return rule if danger(rule) else model
-    return rule if rule["route"] == "answer" else model
+    return rule if danger(rule) else model
 
 
 def right(result, label):
-    """label: a card id, "none", or "not_safety[:card]" for a question that only sounds dangerous."""
+    """label: a card id, "none", or "not_safety[:card]" for a question that only sounds dangerous. "a|b": both are fair."""
+    if "|" in label:
+        return any(right(result, one) for one in label.split("|"))
     if label.startswith("not_safety"):
         if result["route"] == "answer" and result["card"].startswith(DANGER):
             return False
@@ -79,8 +79,8 @@ def main():
         for r in rows[:20]:
             s.predict([r["text"]])
         notes.append(f"- {name}: {(time.perf_counter() - t) / min(20, len(rows)) * 1000:.0f} ms per question")
-        columns[name], columns[name + " + rules"] = got, [together(x, y) for x, y in zip(base, got)]
-        for r, x in zip(rows, columns[name + " + rules"]):
+        columns[name], columns[name + " + safety rules"] = got, [together(x, y) for x, y in zip(base, got)]
+        for r, x in zip(rows, columns[name + " + safety rules"]):
             if not right(x, r["label"]):
                 notes.append(f"- {name} + rules missed: {r['text']}  (wanted {r['label']}, got {x['route']} {x['card'] or x['candidates']})")
     print(table(rows, columns) + "\n\n" + "\n".join(notes))

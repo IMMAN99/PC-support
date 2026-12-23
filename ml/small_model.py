@@ -99,7 +99,7 @@ def main():
     data = ML / "data"
     rows, tests = read_jsonl(data / "train.jsonl"), {"45 older questions": read_jsonl(data / "interim_test.jsonl")}
     if (data / "human_test.jsonl").exists():
-        tests = {"300 questions from the sheet": read_jsonl(data / "human_test.jsonl"), **tests}
+        tests = {"Questions from people (human_test)": read_jsonl(data / "human_test.jsonl"), **tests}
     makers = {"letters": Letters}
     for name in o.extra:
         from sentence_transformers import SentenceTransformer
@@ -117,7 +117,7 @@ def main():
         columns = {"rules today": base}
         for name, (model, t, _, _) in built.items():
             columns[name] = decide(model.chances(test), list(model.model.classes_), *t)
-            columns[name + " + rules"] = [together(x, y) for x, y in zip(base, columns[name])]
+            columns[name + " + safety rules"] = [together(x, y) for x, y in zip(base, columns[name])]
         print(f"\n## {title}\n\n" + table(test, columns))
     print("\nthresholds (danger, gap):", {n: tuple(round(x, 3) for x in b[1]) for n, b in built.items()})
     model, t, _, _ = built["letters"]
