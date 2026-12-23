@@ -119,4 +119,11 @@ describe("credit adjustments", () => {
     assert.equal((await approve(billing, p.body.id)).status, 403);
     assert.equal((await finance.agent.post("/api/admin/adjustments").set("Origin", ORIGIN).send({ userId: cust, kind: "goodwill", credits: 1, reason: "xxx" })).status, 403);
   });
+  it("whoever approves a gift sees what it can cost the company", async () => {
+    const c = await customerAgent(app);
+    const made = await billing.agent.post("/api/admin/adjustments").set("Origin", ORIGIN).send({ userId: c.userId, kind: "goodwill", credits: 30, reason: "دیر رسیدن کارشناس" });
+    assert.equal(made.status, 201);
+    const row = ((await finance.agent.get("/api/admin/adjustments?status=prepared")).body as { id: string; maxCostToman: number | null }[]).find((a) => a.id === made.body.id);
+    assert.equal(row?.maxCostToman, 163_800); // 30 × 7,000 × 78%: the share with both bonuses
+  });
 });
