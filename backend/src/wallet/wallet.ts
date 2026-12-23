@@ -11,19 +11,23 @@ export async function lockWallet(tx: Tx, technicianId: string): Promise<void> {
   await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`wallet:${technicianId}`}))`;
 }
 
+/** Was the job of wallet line `w` paid with refunded credit from one of the jobs in `open`? */
+const paidWith = (open: string[]) => Prisma.sql`EXISTS (SELECT 1 FROM ledger_entry h JOIN ledger_entry a ON a."lotId" = h."lotId" AND a.reason = 'adjustment' AND a."quoteId" = ANY(${open})
+             WHERE h."quoteId" = w."quoteId" AND h.reason = 'job_hold')`;
+
 /** Is wallet line `w` an earning that still waits: before availableAt, during an open dispute, or paid with refunded credit whose
  *  first technician hasn't covered it (`open`, from uncoveredQuotes). A reversed earning no longer waits. */
 const waits = (open: string[], now: Date) => Prisma.sql`(w.reason = 'job_earning' AND (COALESCE(w."availableAt" > ${now}, false)
   OR EXISTS (SELECT 1 FROM dispute d WHERE d."quoteId" = w."quoteId" AND d.status = 'open')
-  OR EXISTS (SELECT 1 FROM ledger_entry h JOIN ledger_entry a ON a."lotId" = h."lotId" AND a.reason = 'adjustment' AND a."quoteId" = ANY(${open})
-             WHERE h."quoteId" = w."quoteId" AND h.reason = 'job_hold'))
+  OR ${paidWith(open)})
   AND NOT EXISTS (SELECT 1 FROM tech_wallet_entry r WHERE r."quoteId" = w."quoteId" AND r.reason = 'earning_reversal'))`;
 
 /**
  * Of the given jobs, those paid straight to their technician and refunded as credit, whose technician has not covered the refund yet.
  * Covered = after the dispute the technician's wallet reached zero or more at least once, so their later debts don't count. Earnings that
- * are still waiting, disputed or taken back don't cover anything; nor do earnings paid with someone else's uncovered refund, so all such
- * jobs are settled together, round by round, until no more of them turns out to be covered.
+ * are still waiting, disputed or taken back before they were free don't cover anything; one taken back later did cover, and what it freed
+ * stays free. Nor do earnings paid with someone else's uncovered refund cover, so all such jobs are settled together, round by round,
+ * until no more of them turns out to be covered.
  */
 export async function uncoveredQuotes(db: Tx | typeof prisma, quoteIds: string[], now = new Date()): Promise<string[]> {
   if (!quoteIds.length) return [];
@@ -37,7 +41,10 @@ export async function uncoveredQuotes(db: Tx | typeof prisma, quoteIds: string[]
         SELECT 1 FROM (
           SELECT w."createdAt", SUM(w.change) OVER (ORDER BY w."createdAt", w.id) AS total
           FROM tech_wallet_entry w WHERE w."technicianId" = q."technicianId" AND NOT ${waits(open, now)}
-            AND NOT (w.reason IN ('job_earning', 'earning_reversal') AND EXISTS (SELECT 1 FROM tech_wallet_entry r WHERE r."quoteId" = w."quoteId" AND r.reason = 'earning_reversal'))) s
+            AND NOT (w.reason IN ('job_earning', 'earning_reversal') AND EXISTS (
+              SELECT 1 FROM tech_wallet_entry r JOIN tech_wallet_entry e ON e."quoteId" = r."quoteId" AND e.reason = 'job_earning'
+              WHERE r."quoteId" = w."quoteId" AND r.reason = 'earning_reversal'
+                AND (r."createdAt" < e."availableAt" OR EXISTS (SELECT 1 FROM dispute d WHERE d."quoteId" = w."quoteId") OR ${paidWith(open)})))) s
         WHERE s.total >= 0 AND s."createdAt" >= (SELECT MAX(d."createdAt") FROM tech_wallet_entry d WHERE d."quoteId" = q.id))`).map((q) => q.id);
     if (still.length === open.length) return still.filter((id) => quoteIds.includes(id));
     open = still;

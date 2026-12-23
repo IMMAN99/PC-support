@@ -9,7 +9,7 @@ import { chargeQuote, chargeVisit } from "../src/jobs/jobs.js";
 import { sweepJobs } from "../src/jobs/sweep.js";
 import { isNight } from "../src/wallet/earnings.js";
 import { addWalletLine, walletOf } from "../src/wallet/wallet.js";
-import { addLot, holdForQuote } from "../src/credits/ledger.js";
+import { addLot, holdForQuote, refundQuote } from "../src/credits/ledger.js";
 import { walletView } from "../src/wallet/technician-wallet.controller.js";
 
 const HOUR = 3_600_000;
@@ -114,6 +114,45 @@ describe("technicians earn on charge", () => {
     assert.deepEqual((await earning(own.q.id)).map((e) => e.change), [49_000]); // only the 10 bought credits
     const others = await paidWith(md.id, [["goodwill", 30, finance.id]]);
     assert.deepEqual((await earning(others.q.id)).map((e) => e.change), [147_000]);
+  });
+  it("nor when the gift comes back after a refund and pays another of their jobs, however often", async () => {
+    const own = await paidWith(md.id, [["goodwill", 30, md.id]]);
+    let last = own.q.id;
+    for (let round = 0; round < 2; round++) {
+      await prisma.$transaction((tx) => refundQuote(tx, last, null));
+      const again = await doneQuote(md.id, tehran(12, 0));
+      await prisma.$transaction((tx) => holdForQuote(tx, own.customerId, 30, again.id));
+      await prisma.quote.update({ where: { id: again.id }, data: { customerId: own.customerId, credits: 30, tomanValue: 0 } });
+      await charge(again.id);
+      assert.equal((await earning(again.id)).length, 0, `round ${round}`);
+      last = again.id;
+    }
+    await prisma.$transaction((tx) => refundQuote(tx, last, null));
+    const other = await doneQuote(t2.userId, tehran(12, 0));
+    await prisma.$transaction((tx) => holdForQuote(tx, own.customerId, 30, other.id));
+    await prisma.quote.update({ where: { id: other.id }, data: { customerId: own.customerId, credits: 30, tomanValue: 0 } });
+    await charge(other.id);
+    assert.deepEqual((await earning(other.id)).map((e) => e.change), [147_000]);
+  });
+  it("money that was free stays free when the earning that covered it is taken back later; a disputed one never covered", async () => {
+    const tech = async () => (await prisma.user.create({ data: { id: randomUUID(), name: "ک", email: `cv-${randomUUID()}@example.test`, role: "technician" } })).id;
+    const c = await customerAgent(app), old = (h: number) => new Date(Date.now() - h * HOUR);
+    for (const why of ["given back", "disputed"] as const) {
+      const [a, b] = [await tech(), await tech()];
+      const direct = await doneQuote(a);
+      await prisma.quote.update({ where: { id: direct.id }, data: { status: "charged", payMethod: "direct", refundedAt: new Date() } });
+      await prisma.techWalletEntry.create({ data: { technicianId: a, quoteId: direct.id, change: -140_000, reason: "dispute_refund", createdAt: old(100) } });
+      await prisma.$transaction((tx) => addLot(tx, { userId: c.userId, source: "refund", credits: 20, tomanPerCredit: 7000, reason: "adjustment", quoteId: direct.id }));
+      const cover = await doneQuote(a);
+      await prisma.techWalletEntry.create({ data: { technicianId: a, quoteId: cover.id, change: 147_000, reason: "job_earning", createdAt: old(90), availableAt: old(42) } });
+      const paid = await doneQuote(b);
+      await prisma.$transaction((tx) => holdForQuote(tx, c.userId, 20, paid.id));
+      await prisma.techWalletEntry.create({ data: { technicianId: b, quoteId: paid.id, change: 98_000, reason: "job_earning", createdAt: old(80), availableAt: old(32) } });
+      if (why === "disputed") await prisma.dispute.create({ data: { quoteId: cover.id, reason: "خوب نبود", status: "approved" } });
+      else assert.equal((await walletOf(prisma, b)).available, 98_000);
+      await prisma.$transaction((tx) => addWalletLine(tx, { technicianId: a, quoteId: cover.id, change: -147_000, reason: "earning_reversal" }));
+      assert.equal((await walletOf(prisma, b)).available, why === "disputed" ? 0 : 98_000, why);
+    }
   });
   it("credit a technician still owes for: whoever is paid with it waits, and gets it once the debt is covered", async () => {
     const c = await customerAgent(app);

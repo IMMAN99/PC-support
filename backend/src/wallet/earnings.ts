@@ -14,12 +14,29 @@ export function isNight(at: Date, fromHour: number, toHour: number): boolean {
   return fromHour > toHour ? h >= fromHour || h < toHour : h >= fromHour && h < toHour;
 }
 
+type GiftLot = { id: string; adjustmentId: string | null };
+/** Which of these gift lots `earner` prepared or approved. A gift that came back with a refund is a new lot: it is followed to the job it came from, and so on. */
+async function ownGifts(db: Tx | typeof prisma, lots: GiftLot[], earner: string): Promise<Set<string>> {
+  const own = new Set<string>();
+  let trail = lots.map((lot) => ({ first: lot.id, lot }));
+  while (trail.length) {
+    const ids = trail.map((t) => t.lot.adjustmentId).filter((x): x is string => !!x);
+    const given = new Set((await db.creditAdjustment.findMany({ where: { id: { in: ids }, OR: [{ preparedBy: earner }, { approvedBy: earner }] }, select: { id: true } })).map((a) => a.id));
+    for (const t of trail) if (t.lot.adjustmentId && given.has(t.lot.adjustmentId)) own.add(t.first);
+    const back = trail.filter((t) => !t.lot.adjustmentId && !own.has(t.first));
+    const from = await db.ledgerEntry.findMany({ where: { lotId: { in: back.map((t) => t.lot.id) }, reason: "adjustment", change: { gt: 0 }, quoteId: { not: null } }, select: { lotId: true, quoteId: true } });
+    const holds = await db.ledgerEntry.findMany({ where: { quoteId: { in: from.map((f) => f.quoteId as string) }, reason: "job_hold", lot: { source: "goodwill" } }, select: { quoteId: true, lot: { select: { id: true, adjustmentId: true } } } });
+    trail = back.flatMap((t) => from.filter((f) => f.lotId === t.lot.id).flatMap((f) => holds.filter((h) => h.quoteId === f.quoteId).map((h) => ({ first: t.first, lot: h.lot }))));
+  }
+  return own;
+}
+
 /** What the gift credit in each quote counts for `earner`: its full price, paid by the company; nothing for gifts they prepared or approved themselves. */
 export async function giftToman(db: Tx | typeof prisma, quoteIds: string[], earner: string): Promise<Map<string, number>> {
-  const holds = await db.ledgerEntry.findMany({ where: { quoteId: { in: quoteIds }, reason: "job_hold", lot: { source: "goodwill" } }, select: { quoteId: true, change: true, lot: { select: { adjustmentId: true } } } });
-  const own = new Set((await db.creditAdjustment.findMany({ where: { id: { in: holds.map((h) => h.lot.adjustmentId).filter((x): x is string => !!x) }, OR: [{ preparedBy: earner }, { approvedBy: earner }] }, select: { id: true } })).map((a) => a.id));
+  const holds = await db.ledgerEntry.findMany({ where: { quoteId: { in: quoteIds }, reason: "job_hold", lot: { source: "goodwill" } }, select: { quoteId: true, change: true, lot: { select: { id: true, adjustmentId: true } } } });
+  const own = await ownGifts(db, holds.map((h) => h.lot), earner);
   const out = new Map<string, number>();
-  for (const h of holds) if (h.quoteId && !(h.lot.adjustmentId && own.has(h.lot.adjustmentId))) out.set(h.quoteId, (out.get(h.quoteId) ?? 0) - h.change * CREDIT_TOMAN);
+  for (const h of holds) if (h.quoteId && !own.has(h.lot.id)) out.set(h.quoteId, (out.get(h.quoteId) ?? 0) - h.change * CREDIT_TOMAN);
   return out;
 }
 
