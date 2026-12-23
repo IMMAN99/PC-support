@@ -5,6 +5,9 @@ import type { INestApplication } from "@nestjs/common";
 import { type Agent, makeApp, prisma, resetAll, resetRequests } from "./helpers.js";
 import { jobCast, post, type Tech } from "./job-helpers.js";
 
+/** Wallet lines are never deleted, so every run needs its own bank references. */
+const RUN = Date.now();
+
 describe("what technicians owe", () => {
   let app: INestApplication;
   let t1: Tech, t2: Tech, finance: { agent: Agent; id: string }, billing: { agent: Agent; id: string };
@@ -43,7 +46,7 @@ describe("what technicians owe", () => {
   it("finance records a repayment with a bank reference", async () => {
     const bad = await post(finance.agent, `/api/admin/debts/${t1.userId}/repayment`, { amountToman: 40000 });
     assert.equal(bad.status, 400);
-    const r = await post(finance.agent, `/api/admin/debts/${t1.userId}/repayment`, { amountToman: 40000, bankRef: "REF-7788" });
+    const r = await post(finance.agent, `/api/admin/debts/${t1.userId}/repayment`, { amountToman: 40000, bankRef: `REF-${RUN}` });
     assert.equal(r.status, 201);
     assert.equal((await t1.agent.get("/api/technician/debt")).body.balanceToman, 54500);
     const list = (await finance.agent.get("/api/admin/debts")).body as { technicianId: string; balanceToman: number }[];
@@ -51,7 +54,7 @@ describe("what technicians owe", () => {
     assert.equal(await prisma.auditLog.count({ where: { action: "debt.repayment", target: t1.userId } }), 1);
   });
   it("repayment above the balance is refused", async () => {
-    const r = await post(finance.agent, `/api/admin/debts/${t1.userId}/repayment`, { amountToman: 999000, bankRef: "REF-1" });
+    const r = await post(finance.agent, `/api/admin/debts/${t1.userId}/repayment`, { amountToman: 999000, bankRef: `REF-${RUN}-1` });
     assert.deepEqual([r.status, r.body.message], [409, "MORE_THAN_OWED"]);
   });
   it("billing sees balances but can't record", async () => {
@@ -62,13 +65,13 @@ describe("what technicians owe", () => {
   it("one bank transfer is recorded once, for whoever, however its reference is typed", async () => {
     const pay = (id: string, bankRef: string) => post(finance.agent, `/api/admin/debts/${id}/repayment`, { amountToman: 1000, bankRef });
     await prisma.techWalletEntry.create({ data: { technicianId: t2.userId, change: -9000, reason: "direct_job_share" } });
-    assert.equal((await pay(t1.userId, "TR-4471")).status, 201);
-    for (const [id, ref] of [[t1.userId, "TR-4471"], [t1.userId, " tr-۴۴۷۱ "], [t2.userId, "TR-4471"]] as const) {
+    assert.equal((await pay(t1.userId, `TR-${RUN}-4471`)).status, 201);
+    for (const [id, ref] of [[t1.userId, `TR-${RUN}-4471`], [t1.userId, ` tr-${RUN}-۴۴۷۱ `], [t2.userId, `TR-${RUN}-4471`]] as const) {
       const r = await pay(id, ref);
       assert.deepEqual([r.status, r.body.message], [409, "BANK_REF_USED"], ref);
     }
-    const both = await Promise.all([pay(t1.userId, "TR-5000"), pay(t2.userId, "TR-5000")]);
+    const both = await Promise.all([pay(t1.userId, `TR-${RUN}-5000`), pay(t2.userId, `TR-${RUN}-5000`)]);
     assert.deepEqual(both.map((r) => r.status).sort(), [201, 409]);
-    assert.equal((await pay(t1.userId, "TR-5001")).status, 201);
+    assert.equal((await pay(t1.userId, `TR-${RUN}-5001`)).status, 201);
   });
 });
