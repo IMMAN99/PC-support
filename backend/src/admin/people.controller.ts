@@ -56,9 +56,10 @@ export class AdminPeopleController {
 
   @Get("admins")
   @Can("staff.manage_admins")
-  admins() {
-    return prisma.user.findMany({ where: { role: "admin" }, orderBy: { createdAt: "asc" },
-      select: { id: true, name: true, email: true, twoFactorEnabled: true, banned: true, createdAt: true } });
+  async admins() {
+    const rows = await prisma.user.findMany({ where: { role: "admin" }, orderBy: { createdAt: "asc" },
+      select: { id: true, name: true, email: true, twoFactorEnabled: true, banned: true, createdAt: true, phoneNumber: true, phoneNumberVerified: true } });
+    return rows.map(({ phoneNumber, phoneNumberVerified, ...u }) => ({ ...u, phoneConfirmed: !!phoneNumber && !!phoneNumberVerified })); // the number itself stays here
   }
 
   /** A-15: an admin adds another admin; the new admin sets their own password by email and must switch on TOTP before admin pages open. */

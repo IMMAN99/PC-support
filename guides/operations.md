@@ -47,6 +47,7 @@ Stop each with **Ctrl + C**. Order doesn't matter, but if the API is stopped the
 | Remove an admin | Portal → «مدیرها». The last admin can't be removed |
 | See customer requests | Portal → «درخواست‌های مشتری». Requests waiting 15+ minutes are highlighted. You can assign, return to the queue, or cancel |
 | Requests nobody will finish | Cancel them with a reason. Customer details are erased 12 months after a request is **closed**; open requests are never erased |
+| Work messages | The bell at the top of the portal. Everyone sees only their own. Someone whose portal isn't open, or who hasn't read a message within 5 minutes, gets one SMS; between 21:00 and 8:00 only for office closings and urgent requests. The mobile number must be confirmed (the «مدیرها» page shows it). Sound and browser pop-ups are set per device |
 | See who did what | Portal → «گزارش فعالیت» (can't be edited by anyone) |
 | Test messages (codes, email links) | Portal → «پیام‌های آزمایشی» — development mode only |
 | Remove sample data | `cd backend` → `npm run seed:demo -- --remove` |
@@ -58,6 +59,7 @@ Runs when the API starts and once a day; you can also run it by hand in `backend
 - Documents of rejected or withdrawn applicants: deleted 90 days after the decision.
 - Documents of revoked or deactivated technicians: deleted 12 months after leaving.
 - Customer name, mobile, address and notes: erased 12 months after the request was closed (code, status and dates are kept).
+- Work messages of the portal bell: deleted after 30 days.
 
 ## 5. Backup and restore — please do this weekly
 

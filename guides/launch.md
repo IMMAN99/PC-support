@@ -121,7 +121,7 @@ SMS_TEMPLATE_PARAM=Code
 SMS_PLAN_TEMPLATE=YOUR_PLAN_TEMPLATE
 SMS_REMINDER_TEMPLATE=YOUR_REMINDER_TEMPLATE
 SMS_CANCELLED_TEMPLATE=YOUR_CANCELLED_TEMPLATE
-SMS_CLOSURE_TEMPLATE=YOUR_CLOSURE_TEMPLATE
+SMS_STAFF_TEMPLATE=YOUR_STAFF_TEMPLATE
 SMTP_URL=smtps://USER:PASSWORD@SMTP_HOST:465
 SMTP_FROM="Poshtiban PC <no-reply@your-domain>"
 PAYMENT_GATEWAY=zarinpal
@@ -146,7 +146,7 @@ Plan renewal reminder: a second template in the same SMS panel, same parameter n
 
 The date is sent as a Jalali date, e.g. ۱۴۰۵/۱۰/۰۱. [unverified: whether Kavenegar accepts `/` and Persian digits in the token.]
 
-Office reservations: three more templates, with these parameter names on sms.ir. On Kavenegar write `%token%` for the first one and `%token2%` for the second. Without a template that message is skipped; the reservation then stays on the «نوبت‌ها» page with «پیامک نرفت».
+Office reservations and messages to workers: three more templates, with these parameter names on sms.ir. On Kavenegar write `%token%` for the first one and `%token2%` for the second. Without a template that message is skipped; a cancelled reservation then stays on the «نوبت‌ها» page with «پیامک نرفت».
 
 ```
 SMS_REMINDER_TEMPLATE (the day before):
@@ -155,11 +155,11 @@ SMS_REMINDER_TEMPLATE (the day before):
 SMS_CANCELLED_TEMPLATE (the office closed and the customer couldn't be reached):
 پشتیبان پی‌سی: نوبتت در دفتر برای #Date# به‌خاطر تعطیلی دفتر لغو شد. برای نوبت تازه با ۰۲۱۸۸۹۷۲۲۱۱ تماس بگیر یا در سایت، در صفحهٔ درخواستت، روز دیگری انتخاب کن.
 
-SMS_CLOSURE_TEMPLATE (to customer service, when a day with reservations is closed):
-پشتیبان پی‌سی: تعطیلی دفتر در #Date#؛ #Count# نوبت باید جابه‌جا شود. صفحهٔ «نوبت‌ها» را در پنل ببین.
+SMS_STAFF_TEMPLATE (to a worker who has new messages and isn't in the panel):
+پشتیبان پی‌سی: #Count# پیام تازه در پنل داری. لطفاً وارد پنل شو.
 ```
 
-Staff with the customer service role get the last one only if their mobile number is confirmed in the portal.
+Workers get the last one only if their mobile number is confirmed in the portal; the managers page shows «شماره تأیید نشده» for staff who still have to do it.
 
 Then:
 
