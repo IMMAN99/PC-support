@@ -61,7 +61,7 @@ async function bootstrap() {
   void reservations();
   setInterval(reservations, 300_000).unref();
   // Messages to workers: requests nobody takes, and an SMS to those who aren't in the panel.
-  const messages = () => timed("messages", async () => { const now = new Date(); await sweepStalled(now); await sweepStaffSms(now); });
+  const messages = () => timed("messages", async () => { const now = new Date(); try { await sweepStalled(now); } finally { await sweepStaffSms(now); } });
   void messages();
   setInterval(messages, 60_000).unref();
   // Buying credit: a customer who paid and closed the tab gets the credit without waiting for the daily run.

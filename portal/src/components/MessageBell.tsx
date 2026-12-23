@@ -63,12 +63,14 @@ export function MessageBell() {
   soundOn.current = sound;
 
   const announce = useCallback((fresh: Message[]) => {
-    setHeard(textOf(fresh[0]));
+    setHeard(`${textOf(fresh[0])} ${fresh[0].code ?? ""}`);
+    const popup = document.visibilityState === "hidden" && "Notification" in window && Notification.permission === "granted";
+    if (!(soundOn.current && audio.current) && !popup) return; // leave it to a tab that can
     // several open tabs hear about the same message; the first one takes it
     if ((store.get(LAST) ?? "") >= fresh[0].createdAt) return;
     store.set(LAST, fresh[0].createdAt);
     if (soundOn.current && audio.current) { void audio.current.resume().catch(() => {}); chime(audio.current); }
-    if (document.visibilityState === "hidden" && "Notification" in window && Notification.permission === "granted") {
+    if (popup) {
       try {
         const n = new Notification(textOf(fresh[0]), { tag: "poshtiban-messages" });
         n.onclick = () => { window.focus(); n.close(); };
@@ -79,8 +81,12 @@ export function MessageBell() {
     if (asking.current) return;
     asking.current = true;
     try {
-      await marking.current; // otherwise the answer could still show what was just read as new
-      const d = await api<{ unread: number; items: Message[] }>("/api/messages");
+      let d: { unread: number; items: Message[] }, before;
+      do { // an answer from before something was read could show it as new again
+        before = marking.current;
+        await before;
+        d = await api("/api/messages", { signal: AbortSignal.timeout(15_000) }); // a lost answer must not stop the asking
+      } while (before !== marking.current);
       if (!Array.isArray(d?.items)) return;
       setData(d);
       const seen = last.current, fresh = seen === null ? [] : d.items.filter((m) => m.unread && m.createdAt > seen);
@@ -119,6 +125,7 @@ export function MessageBell() {
     marking.current = api(`/api/messages/${m.id}/read`, { method: "POST" }).catch(() => {});
   };
   const readAll = () => {
+    button.current?.focus(); // the pressed button goes away
     const until = data.items.reduce((max, m) => (m.createdAt > max ? m.createdAt : max), "");
     setData((d) => ({ unread: 0, items: d.items.map((x) => ({ ...x, unread: false })) }));
     marking.current = api("/api/messages/read-all", { method: "POST", json: { until } }).catch(() => {});

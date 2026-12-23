@@ -360,7 +360,6 @@ model TwoFactor {
   @@map("twoFactor")
 }
 
-/// S5 (A-06, A-22): technician availability for the public online badge. Online = available + fresh heartbeat.
 /// A message to a worker (claude/Poshtiban_PC_Staff_Notifications_Design.md). One row per person, kind and target; a new event renews it.
 /// No customer data: `target` is an id or a day, `code` a request code. Whether its work still waits is asked of the target (staff-messages/kinds.ts).
 model StaffMessage {
@@ -398,6 +397,7 @@ model StaffPanel {
   @@map("staff_panel")
 }
 
+/// S5 (A-06, A-22): technician availability for the public online badge. Online = available + fresh heartbeat.
 model TechnicianPresence {
   userId     String   @id
   available  Boolean  @default(false)

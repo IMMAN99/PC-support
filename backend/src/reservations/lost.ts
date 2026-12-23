@@ -28,6 +28,8 @@ export async function loseTime(id: string, by: "staff" | "timer", actorId: strin
   if (!won) return false;
   const sent = !!r.customerPhone && await sendVisitCancelled(r.customerPhone, smsDate(at)).catch(() => false);
   if (sent) await prisma.serviceRequest.updateMany({ where: { id, appointmentAt: null, lostDay: new Date(tehranIso(at)) }, data: { lostSmsFailed: false } });
-  else await notify(prisma, "lost_sms_failed", id, await holders(prisma, "reservations.handle", undefined, "support"), { by: actorId, code: r.code, rush: "office" });
+  // the time is cancelled either way, and the page shows the mark
+  else await holders(prisma, "reservations.handle", undefined, "support").then((to) => notify(prisma, "lost_sms_failed", id, to, { by: actorId, code: r.code }))
+    .catch((e) => console.error("Reservations: no message about a failed SMS:", (e as { code?: string })?.code ?? "error"));
   return true;
 }

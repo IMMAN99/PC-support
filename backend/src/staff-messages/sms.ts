@@ -3,7 +3,7 @@ import { sendStaffNotice, SmsError } from "../messaging/messaging.js";
 import { prisma } from "../prisma.js";
 import { tehranAt, tehranIso } from "../reservations/office-days.js";
 import { waitingFor } from "./kinds.js";
-import { holders, notify } from "./notify.js";
+import { couldTakeNow, holders, notify } from "./notify.js";
 
 const MIN = 60_000;
 const OPEN_FOR = 2 * MIN, READ_WITHIN = 5 * MIN, GAP = 15 * MIN, RETRY = 5 * MIN;
@@ -16,12 +16,14 @@ type Hooks = { send?: typeof sendStaffNotice; before?: () => Promise<void>; only
  * (claude/Poshtiban_PC_Staff_Notifications_Design.md, rules 6 to 11). The SMS only says how many messages wait. Returns how many were sent.
  */
 export async function sweepStaffSms(now: Date, { send = sendStaffNotice, before, only }: Hooks = {}): Promise<number> {
+  let failed = 0;
   const people = await prisma.staffMessage.findMany({ distinct: ["userId"], select: { userId: true }, where: { userId: only, sms: true, readAt: null, smsAt: null } });
   await before?.();
   let n = 0;
   for (const { userId } of people) {
-    if (await tell(userId, now, send).catch((e) => { console.error("Staff messages: an SMS was not handled:", (e as { code?: string })?.code ?? "error"); return false; })) n++; // the rest still go
+    if (await tell(userId, now, send).catch((e) => { console.error("Staff messages: an SMS was not handled:", (e as { code?: string })?.code ?? "error"); failed++; return false; })) n++; // the rest still go
   }
+  if (failed && failed === people.length) throw new Error("no staff SMS could be handled"); // the job shows as late
   return n;
 }
 
@@ -31,8 +33,8 @@ async function tell(userId: string, now: Date, send: typeof sendStaffNotice): Pr
   const go = await prisma.$transaction(async (tx) => {
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`staff-sms:${userId}`}))`; // two rounds at once: the second sees what the first covered
     // rows of a change that is just being saved are left for the next round
-    const free = await tx.$queryRaw<{ id: string }[]>`SELECT id FROM staff_message WHERE "userId" = ${userId} AND "readAt" IS NULL ORDER BY id FOR UPDATE SKIP LOCKED`;
-    const rows = await tx.staffMessage.findMany({ where: { id: { in: free.map((r) => r.id) } } });
+    const locked = await tx.$queryRaw<{ id: string }[]>`SELECT id FROM staff_message WHERE "userId" = ${userId} AND "readAt" IS NULL ORDER BY id FOR UPDATE SKIP LOCKED`;
+    const rows = await tx.staffMessage.findMany({ where: { id: { in: locked.map((r) => r.id) } } });
     const { mine, waiting: live } = await waitingFor(tx, userId, rows);
     const waiting = mine.filter((m) => live.has(m.id));
     const fresh = waiting.filter((m) => m.sms && !m.smsAt && !(m.smsRetryAt && m.smsRetryAt > now));
@@ -43,7 +45,9 @@ async function tell(userId: string, now: Date, send: typeof sendStaffNotice): Pr
 
     const today = tehranIso(now), quiet = now < tehranAt(today, 8) || now >= tehranAt(today, 21), panel = u.staffPanel;
     const lastOf = { urgent: panel?.lastUrgentSmsAt, office: panel?.lastOfficeSmsAt } as Record<string, Date | null | undefined>;
-    const due = fresh.filter((m) => (m.rush || !quiet)
+    // written when they were free: by now they may have taken another job or switched to away
+    const free = !fresh.some((m) => m.kind === "request_new") || (await couldTakeNow(tx, [userId])).length > 0;
+    const due = fresh.filter((m) => (m.rush || !quiet) && (free || m.kind !== "request_new")
       && (!since(panel?.lastSeenAt, OPEN_FOR) || !since(m.createdAt, READ_WITHIN))
       && (!since(panel?.lastSmsAt, GAP) || (m.rush && !since(lastOf[m.rush], GAP))));
     if (!due.length) return null;
@@ -58,7 +62,8 @@ async function tell(userId: string, now: Date, send: typeof sendStaffNotice): Pr
   if (!go || go.count < 1) return false; // the owner's rule: 0 messages, no SMS
   try { return await send(go.to, go.count.toLocaleString("fa-IR")); }
   catch (e) {
-    if (!(e instanceof SmsError) || e.doubtful) return false; // it may have arrived
+    if (!(e instanceof SmsError)) throw e;
+    if (e.doubtful) return false; // it may have arrived
     // refused: once more in five minutes, and it doesn't count for the 15 minutes
     await prisma.$transaction([
       prisma.staffMessage.updateMany({ where: { id: { in: go.covered }, smsAt: now, smsTries: 0 }, data: { smsAt: null, smsTries: 1, smsRetryAt: new Date(now.getTime() + RETRY) } }),

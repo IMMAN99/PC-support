@@ -29,7 +29,10 @@ async function markClosed(tx: Tx, closed: string[], now: Date, freed: Date[], ac
   await tx.serviceRequest.updateMany({ where: { id: { in: mark.map((r) => r.id) } }, data: { closureAt: now } });
   const support = mark.length ? await holders(tx, "reservations.handle", undefined, "support") : [];
   const waits = (day: string) => all.filter((r) => tehranIso(r.appointmentAt!) === day).length, o = { by: actorId, rush: "office" } as const;
-  for (const day of new Set(mark.map((r) => tehranIso(r.appointmentAt!)))) await notify(tx, "office_closed", day, support, { ...o, count: waits(day) });
+  for (const day of new Set(mark.map((r) => tehranIso(r.appointmentAt!)))) {
+    await tx.staffMessage.deleteMany({ where: { kind: "office_opened", target: day } }); // no longer true
+    await notify(tx, "office_closed", day, support, { ...o, count: waits(day) });
+  }
   for (const day of new Set(freed.map(tehranIso))) {
     if (waits(day)) continue;
     await tx.staffMessage.deleteMany({ where: { kind: "office_closed", target: day, readAt: null, smsAt: null } });

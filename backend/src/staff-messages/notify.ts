@@ -47,22 +47,32 @@ async function queued(tx: Db, r: Row, by: string | null, leaving: string | null)
   const techs = await tx.$queryRaw<{ id: string }[]>`SELECT u.id FROM "user" u JOIN technician_application a ON a."userId" = u.id AND a.status = 'approved' LEFT JOIN technician_profile p ON p."userId" = u.id
     WHERE u.role = 'technician' AND u.banned IS NOT TRUE AND (${r.type === "remote"} OR p."onSite") AND (${r.status === "new"} OR u."isSenior")`;
   const { own, md } = await able(tx, "requests.work");
-  const could = [...techs.map((t) => t.id), ...own.map((p) => p.id)], to = could.length ? could : md.map((p) => p.id);
+  const others = (ids: string[]) => ids.filter((id) => id !== leaving && id !== by); // the one it was taken from hears that instead
+  const could = others([...techs.map((t) => t.id), ...own.map((p) => p.id)]), to = could.length ? could : others(md.map((p) => p.id));
   // an SMS only for those who could take it now: switched to available, here lately, no job in hand, not over the debt limit
-  const near = await tx.$queryRaw<{ id: string }[]>`SELECT p."userId" AS id FROM technician_presence p WHERE p."userId" = ANY(${to}) AND p.available AND p."lastSeenAt" > ${new Date(Date.now() - SMS_SEEN_HOURS * 3_600_000)}
+  const ready = await couldTakeNow(tx, to, new Date(Date.now() - SMS_SEEN_HOURS * 3_600_000));
+  const o = { by, code: r.code, rush: r.urgentUntil && r.urgentUntil > new Date() ? "urgent" as const : null };
+  // one message for a person with both jobs, and the one that brings an SMS
+  const city = r.type === "onsite" ? others(await holders(tx, "onsite.assign")).filter((id) => !ready.includes(id)) : [];
+  await notify(tx, "request_new", r.id, ready, o);
+  await notify(tx, "request_new", r.id, to.filter((id) => !ready.includes(id) && !city.includes(id)), { ...o, sms: false });
+  await notify(tx, "onsite_waiting", r.id, city, o);
+}
+/** Of these people, who could take a request at this moment: switched to available, no job in hand, not over the debt limit. */
+export async function couldTakeNow(db: Db, ids: string[], seenAfter = new Date(0)): Promise<string[]> {
+  const near = await db.$queryRaw<{ id: string }[]>`SELECT p."userId" AS id FROM technician_presence p WHERE p."userId" = ANY(${ids}) AND p.available AND p."lastSeenAt" > ${seenAfter}
     AND NOT EXISTS (SELECT 1 FROM service_request s WHERE s."assigneeId" = p."userId" AND s.status::text = ANY(${ACTIVE}))`;
   const ready: string[] = [];
-  for (const { id } of near) if (!(await overDebtLimit(tx, id))) ready.push(id);
-  const o = { by, code: r.code, rush: r.urgentUntil && r.urgentUntil > new Date() ? "urgent" as const : null };
-  const told = (ids: string[]) => ids.filter((id) => id !== leaving); // they hear that it was taken from them
-  await notify(tx, "request_new", r.id, told(ready), o);
-  await notify(tx, "request_new", r.id, told(to.filter((id) => !ready.includes(id))), { ...o, sms: false });
-  if (r.type === "onsite") await notify(tx, "onsite_waiting", r.id, (await holders(tx, "onsite.assign")).filter((id) => !to.includes(id)), o);
+  for (const { id } of near) if (!(await overDebtLimit(db, id))) ready.push(id);
+  return ready;
 }
 
 /** Tells whom a change of a request concerns, from what it was (null: just created) and what it is now. `by`: who did it, they get nothing. */
 export async function tellMoved(tx: Db, was: Row | null, now: Row, by: string | null, byCustomer = false): Promise<void> {
   const old = was?.assigneeId ?? null, tech = now.assigneeId, o = { by, code: now.code };
+  // older news about the same request that this change has made untrue
+  await tx.staffMessage.updateMany({ where: { kind: "request_new", target: now.id, userId: { in: [old, tech].filter((x) => x !== null) }, readAt: null }, data: { readAt: new Date() } });
+  if (tech && tech !== old) await tx.staffMessage.deleteMany({ where: { kind: "taken_away", target: now.id, userId: tech } });
   if (QUEUE.includes(now.status) && !(was && QUEUE.includes(was.status))) await queued(tx, now, by, old);
   if (old && old !== tech) await notify(tx, "taken_away", now.id, [old], o);
   if (!tech) return;

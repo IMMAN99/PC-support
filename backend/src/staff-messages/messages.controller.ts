@@ -34,7 +34,9 @@ export class MessagesController {
   async readAll(@Body() b: { until?: unknown }, @Session() s: UserSession) {
     const until = typeof b?.until === "string" ? new Date(b.until) : null;
     if (!until || Number.isNaN(until.getTime())) throw new BadRequestException("INVALID_DATE");
-    await prisma.staffMessage.updateMany({ where: { userId: s.user.id, readAt: null, createdAt: { lte: until } }, data: { readAt: new Date() } });
+    // a row that is just being renewed is left alone: waiting for it could block that change
+    await prisma.$executeRaw`UPDATE staff_message SET "readAt" = ${new Date()} WHERE id IN
+      (SELECT id FROM staff_message WHERE "userId" = ${s.user.id} AND "readAt" IS NULL AND "createdAt" <= ${until} FOR UPDATE SKIP LOCKED)`;
     return {};
   }
 

@@ -6,6 +6,7 @@ import { type Agent, approvedTechnician, createRequest, customerAgent, makeApp, 
 import { claimedRequest, post, type Tech } from "./job-helpers.js";
 import { giveLot, staff, VALID_SHEBA } from "./money-helpers.js";
 import { fresh, reservation } from "./reservation-helpers.js";
+import { releaseHeldWork } from "../src/applications/transitions.js";
 import { cancelOpenRequestsOf } from "../src/retention/retention.js";
 import { setClosedDays } from "../src/reservations/closing.js";
 import { loseTime } from "../src/reservations/lost.js";
@@ -58,6 +59,33 @@ describe("who gets a message about what", () => {
     it("in person: only who works on site, and the city lead", async () => {
       const r = await createRequest(app, { type: "onsite", category: "نصب ویندوز", visitChoice: "office" });
       assert.deepEqual([await got("request_new", r.id), await got("onsite_waiting", r.id)], [["t2~", "worker~"], ["city"]]);
+    });
+    it("one person who leads the city and takes requests: the message that brings an SMS, once", async () => {
+      await prisma.staffRoleGrant.create({ data: { userId: worker.id, role: "city_lead", grantedBy: "test", reason: "test" } });
+      try {
+        const send = () => createRequest(app, { type: "onsite", category: "نصب ویندوز", visitChoice: "office" });
+        const r = await send();
+        assert.deepEqual([await got("request_new", r.id), await got("onsite_waiting", r.id)], [["t2~"], ["city", "worker"]]);
+        await prisma.technicianPresence.create({ data: { userId: worker.id, available: true, lastSeenAt: new Date() } });
+        const s = await send();
+        assert.deepEqual([await got("request_new", s.id), await got("onsite_waiting", s.id)], [["t2~", "worker"], ["city"]]);
+      } finally { await prisma.staffRoleGrant.deleteMany({ where: { userId: worker.id, role: "city_lead" } }); }
+    });
+    it("giving a request back doesn't bring one's own old message back", async () => {
+      const { request: r } = await claimedRequest(app, t1);
+      await post(t1.agent, `/api/requests/${r.id}/release`).expect(200);
+      assert.equal((await t1.agent.get("/api/messages")).body.unread, 0);
+      assert.equal((await t2.agent.get("/api/messages")).body.unread, 1);
+    });
+    it("the only one who could take it gives it back: the managing director", async () => {
+      const { request: r } = await claimedRequest(app, t1); await clear();
+      await prisma.technicianApplication.updateMany({ where: { userId: { not: t1.userId } }, data: { status: "suspended" } });
+      await prisma.staffRoleGrant.updateMany({ where: { userId: worker.id }, data: { role: "growth" } });
+      try { await post(t1.agent, `/api/requests/${r.id}/release`).expect(200); assert.deepEqual(await got("request_new", r.id), ["md~"]); }
+      finally {
+        await prisma.technicianApplication.updateMany({ data: { status: "approved" } });
+        await prisma.staffRoleGrant.updateMany({ where: { userId: worker.id }, data: { role: "technician_work" } });
+      }
     });
     it("urgent: at any hour", async () => {
       const c = await customerAgent(app); await giveLot(c.userId, "purchase", 100, 7000);
@@ -120,6 +148,11 @@ describe("who gets a message about what", () => {
       const r = await createRequest(app); await clear();
       await post(dispatcher.agent, `/api/admin/requests/${r.id}/assign`, { technicianId: t2.userId }).expect(200);
       assert.deepEqual([await got("assigned", r.id), await all()], [["t2"], ["assigned"]]);
+      await clear();
+      await post(ops.agent, `/api/admin/requests/${r.id}/unassign`).expect(200);
+      assert.deepEqual(await got("taken_away", r.id), ["t2"]);
+      await post(dispatcher.agent, `/api/admin/requests/${r.id}/assign`, { technicianId: t2.userId }).expect(200);
+      assert.deepEqual(await got("taken_away", r.id), [], "it is theirs again");
       await clear();
       await post(ops.agent, `/api/requests/${r.id}/move`, { to: "cancelled", note: "لغو شد" }).expect(200);
       assert.deepEqual([await got("taken_away", r.id), await all()], [["t2"], ["taken_away"]]);
@@ -202,6 +235,19 @@ describe("who gets a message about what", () => {
       await close([]);
       assert.deepEqual(await all(), []);
     });
+    it("closed, opened and closed again: only the last one stays", async () => {
+      await reservation(D1, 10);
+      await close([D1]); await prisma.staffMessage.updateMany({ data: { readAt: new Date() } });
+      await close([]); await close([D1]);
+      assert.deepEqual(await all(), ["office_closed"]);
+    });
+    it("a stopped technician's reservation on a closed day: customer service still has to call", async () => {
+      const r = await reservation(D1, 11, { assigneeId: t2.userId });
+      await close([D1]); await clear();
+      await prisma.$transaction((tx) => releaseHeldWork(tx, t2.userId, md.id, "suspended"));
+      assert.deepEqual(await got("lost_sms_failed", r.id), ["support"]);
+      t2 = { ...t2, agent: (await signIn(app, "se-t2@example.test")).agent };
+    });
     it("only a part opened again: still closed for the others, so no «opened»", async () => {
       await reservation(D1, 11); await reservation(D1, 16);
       await setClosedDays([persianKey(D1)], md.id);
@@ -216,7 +262,7 @@ describe("who gets a message about what", () => {
       const r = await reservation(D1, 11, { customerPhone: null }), ok = await reservation(D1, 12);
       await close([D1]); await clear();
       await loseTime(ok.id, "timer", null); await loseTime(r.id, "timer", null);
-      assert.deepEqual([await got("lost_sms_failed", r.id), await all()], [["support!"], ["lost_sms_failed"]]);
+      assert.deepEqual([await got("lost_sms_failed", r.id), await all()], [["support"], ["lost_sms_failed"]]);
       assert.equal((await fresh(r.id)).lostSmsFailed, true);
     });
   });

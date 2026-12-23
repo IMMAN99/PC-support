@@ -6,7 +6,7 @@ import { prisma } from "../prisma.js";
 import { config } from "../config.js";
 import type { Prisma } from "../generated/prisma/client.js";
 import { backToQueue } from "../requests/moves.js";
-import { tellMoved } from "../staff-messages/notify.js";
+import { holders, notify, tellMoved } from "../staff-messages/notify.js";
 
 export type ActorKind = "applicant" | "admin" | "system";
 export interface Actor { kind: ActorKind; id: string | null }
@@ -54,6 +54,7 @@ export async function releaseHeldWork(tx: Prisma.TransactionClient, userId: stri
     await tx.requestEvent.create({ data: { requestId: r.id, actorId: adminId, fromStatus: r.status, toStatus: "new", note: `${who} ${to}; returned to queue` } });
     await tx.auditLog.create({ data: { action: "request.unassigned", actorId: adminId, target: r.id, details: { from: r.status, to: "new", reason: `${who}_${to}` } } });
     await tellMoved(tx, { ...r, assigneeId: null }, await tx.serviceRequest.findUniqueOrThrow({ where: { id: r.id } }), adminId); // not to the one who was stopped
+    if (r.closureAt && r.appointmentAt) await notify(tx, "lost_sms_failed", r.id, await holders(tx, "reservations.handle", undefined, "support"), { by: adminId, code: r.code });
   }
   await tx.session.deleteMany({ where: { userId } });
 }

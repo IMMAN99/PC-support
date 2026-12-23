@@ -108,6 +108,27 @@ describe("the message bell", () => {
     expect(tones.mock.calls.length).toBe(both * 2);
     expect(both).toBe(2); // two short tones, from one tab
   });
+  it("a second tab that was never touched doesn't take the sound away", async () => {
+    show(); await tick(0); fireEvent.pointerDown(document.body);   // this tab may play; it asks at 20 and 40 seconds
+    await tick(10_000); show(); await tick(0);                     // never pressed; asks at 30
+    await tick(12_000); items = [item(1)]; await tick(9_000);
+    expect(tones).not.toHaveBeenCalled();
+    await tick(10_000);
+    expect(tones.mock.calls.length).toBe(2);
+    expect(localStorage.getItem("pp-msg-last")).toBe(item(1).createdAt);
+  });
+  it("an answer that was on its way while a message was read doesn't bring it back; a lost answer doesn't stop the asking", async () => {
+    items = [item(1)]; show(); await tick(0);
+    const normal = globalThis.fetch, old = JSON.stringify({ unread: 1, items: [item(1)] });
+    let answer = () => {}; const signals: (AbortSignal | null | undefined)[] = [];
+    globalThis.fetch = vi.fn((u: string, i?: RequestInit) => (String(u) === "/api/messages" ? new Promise<Response>((r) => { signals.push(i?.signal); answer = () => r(new Response(old)); }) : normal(u, i))) as unknown as typeof fetch;
+    await tick(20_000);
+    fireEvent.click(bell()); fireEvent.click(screen.getByRole("button", { name: "همه را خواندم" }));
+    expect(bell()).toHaveFocus();
+    globalThis.fetch = normal; answer(); await tick(100);
+    expect(bell()).toHaveAccessibleName("پیام‌ها");
+    expect(signals[0]).toBeInstanceOf(AbortSignal);
+  });
   it("a pop-up only after it was turned on and only behind another tab, with nothing about the customer", async () => {
     show(); await tick(0);
     hidden(true); items = [item(1)]; await tick(20_000); expect(popups).toEqual([]);

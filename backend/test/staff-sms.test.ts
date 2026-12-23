@@ -125,6 +125,26 @@ describe("an SMS to a worker who isn't in the panel", () => {
     assert.equal(await sweepStaffSms(at(1)), 1);
     assert.deepEqual(await sent(), ["۲"]);
   });
+  it("a new request: not to a technician who took another job or switched to away meanwhile", async () => {
+    const make = (data: object) => prisma.serviceRequest.create({ data: { code: `SS-${Date.now()}-${++n}`, type: "remote", category: "x", description: "x", status: "new", ...data } });
+    const r = await make({}), present = (available: boolean) => prisma.technicianPresence.upsert({ where: { userId: tech }, create: { userId: tech, available }, update: { available } });
+    await message(NOON, { kind: "request_new", target: r.id });
+    await present(false); assert.equal(await sweepStaffSms(at(1)), 0);
+    await present(true);
+    const job = await make({ status: "in_progress", assigneeId: tech });
+    assert.equal(await sweepStaffSms(at(2)), 0);
+    await message(at(3)); assert.equal(await sweepStaffSms(at(3)), 1);
+    assert.deepEqual(await sent(), ["۲"], "another message goes, and the number is what the panel shows");
+    await prisma.staffMessage.updateMany({ where: { kind: "request_new" }, data: { smsAt: null } });
+    await prisma.serviceRequest.delete({ where: { id: job.id } });
+    assert.equal(await sweepStaffSms(at(20)), 1, "free again, and it still waits");
+    await prisma.technicianPresence.deleteMany();
+  });
+  it("a round in which nobody could be handled counts as failed", async () => {
+    await message(NOON);
+    const log = console.error; console.error = () => {};
+    try { await assert.rejects(sweepStaffSms(NOON, { send: async () => { throw new Error("x"); } })); } finally { console.error = log; }
+  });
   it("two rounds at the same moment send one", async () => {
     await message(NOON);
     assert.deepEqual((await Promise.all([1, 2, 3].map(() => sweepStaffSms(NOON)))).sort(), [0, 0, 1]);
