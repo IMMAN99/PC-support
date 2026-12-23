@@ -217,9 +217,13 @@ POSHTIBAN_BACKUP_AGE_RECIPIENT=age1... POSHTIBAN_OFFSITE=backup@other-host:/srv/
 
 ## 8. Updating later and rolling back
 
+In this section `poshtiban` after `POSHTIBAN_DB=` and `-d` means the database in the `DATABASE_URL` of `api.env`. After a rollback or a
+restore it has another name; with the old name the backup saves the database you left and still says `backup ok`.
+
 ```bash
 cd /opt/poshtiban/app && sudo -u poshtiban git fetch && sudo -u poshtiban git log --oneline HEAD..origin/main   # what will change
-/opt/poshtiban/app/deploy/backup.sh                                        # always back up first
+sudo -u poshtiban git rev-parse HEAD                                       # write this commit down: rolling back needs it
+POSHTIBAN_DB=poshtiban /opt/poshtiban/app/deploy/backup.sh                  # always back up first
 sudo -u poshtiban git pull && (cd backend && sudo -u poshtiban npm ci && sudo -u poshtiban npm run build && set -a && . /etc/poshtiban/migrate.env && set +a && npx prisma migrate deploy)
 sudo -u postgres psql -v ON_ERROR_STOP=1 -d poshtiban < deploy/db-roles.sql
 (cd portal && sudo -u poshtiban npm ci && sudo -u poshtiban npm run build)
@@ -230,10 +234,10 @@ systemctl restart poshtiban-api
 ### Rolling back
 
 ```bash
-cd /opt/poshtiban/app && sudo -u poshtiban git reflog -5                    # the line under the newest "pull" is the version that worked
+cd /opt/poshtiban/app                                                       # PREVIOUS_COMMIT = the one you wrote down before the update
 sudo -u poshtiban git diff --name-only PREVIOUS_COMMIT HEAD -- backend/prisma/migrations   # any file listed = the update changed the database
 systemctl stop poshtiban-api                                                # the website stays up; its forms show an error meanwhile
-/opt/poshtiban/app/deploy/backup.sh                                         # keep what was entered since the update
+POSHTIBAN_DB=poshtiban /opt/poshtiban/app/deploy/backup.sh                  # keep what was entered since the update
 sudo -u poshtiban git checkout PREVIOUS_COMMIT
 (cd backend && sudo -u poshtiban npm ci && sudo -u poshtiban npm run build)   # no "prisma migrate deploy" when going back
 (cd portal && sudo -u poshtiban npm ci && sudo -u poshtiban npm run build)
@@ -251,6 +255,8 @@ version instead. To go on:
 3. Move the documents: `mv backend/storage/private backend/storage/private.old`, then move `documents/private` from the folder that
    `restore.sh` printed to `backend/storage/private`, and `chown -R poshtiban:poshtiban backend/storage`.
 4. `systemctl start poshtiban-api`, then check `https://your-domain/api/health`, a sign-in and the request list.
+5. When everything works, delete `backend/storage/private.old` and the folder that `restore.sh` printed: they hold identity
+   documents, and the privacy texts promise how long those are kept.
 
 Compare the payments made since the update with the Zarinpal panel. Before the next update, run `sudo -u poshtiban git checkout main`
 first: `git pull` does not work on a checked-out commit.
