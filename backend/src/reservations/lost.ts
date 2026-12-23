@@ -1,5 +1,6 @@
 import { sendVisitCancelled } from "../messaging/messaging.js";
 import { prisma } from "../prisma.js";
+import { holders, notify, tellMoved } from "../staff-messages/notify.js";
 import { OFFICE, smsDate, tehranIso } from "./office-days.js";
 
 /** The history line of a cancelled time; the customer's page turns it into its own words. */
@@ -10,7 +11,7 @@ export const TIME_LOST = "office closed: time cancelled";
  * (its technician, history and held credit stay), and the customer gets one SMS. False when somebody else dealt with it first.
  */
 export async function loseTime(id: string, by: "staff" | "timer", actorId: string | null, seen?: { appointmentAt: Date; closureAt: Date }): Promise<boolean> {
-  const r = await prisma.serviceRequest.findUnique({ where: { id }, select: { appointmentAt: true, closureAt: true, customerPhone: true } });
+  const r = await prisma.serviceRequest.findUnique({ where: { id } });
   if (!r?.appointmentAt || !r.closureAt) return false;
   const at = r.appointmentAt, closureAt = r.closureAt;
   if (seen && (+seen.appointmentAt !== +at || +seen.closureAt !== +closureAt)) return false; // the timer judged an older closing
@@ -21,10 +22,12 @@ export async function loseTime(id: string, by: "staff" | "timer", actorId: strin
     if (!count) return false;
     await tx.requestEvent.create({ data: { requestId: id, actorId, fromStatus: OFFICE.status, toStatus: OFFICE.status, note: TIME_LOST } });
     await tx.auditLog.create({ data: { action: "request.time_lost", actorId, target: id, details: { from: at.toISOString(), by } } });
+    await tellMoved(tx, r, await tx.serviceRequest.findUniqueOrThrow({ where: { id } }), actorId);
     return true;
   });
   if (!won) return false;
   const sent = !!r.customerPhone && await sendVisitCancelled(r.customerPhone, smsDate(at)).catch(() => false);
   if (sent) await prisma.serviceRequest.updateMany({ where: { id, appointmentAt: null, lostDay: new Date(tehranIso(at)) }, data: { lostSmsFailed: false } });
+  else await notify(prisma, "lost_sms_failed", id, await holders(prisma, "reservations.handle", undefined, "support"), { by: actorId, code: r.code, rush: "office" });
   return true;
 }

@@ -66,13 +66,14 @@ async function sendNotice(to: string, subject: string, setting: string, template
   await sendSms({ ...config.sms, template }, to, values);
   return true;
 }
-// Office reservations (reservations design §5): the day before; the office cancelled the time; to customer service when a day closes.
+// Office reservations (reservations design §5): the day before; the office cancelled the time.
 export const sendVisitReminder = (to: string, date: string, time: string) =>
   sendNotice(to, "Office reservation reminder", "SMS_REMINDER_TEMPLATE", config.smsReminderTemplate, [["Date", date], ["Time", time]]);
 export const sendVisitCancelled = (to: string, date: string) =>
   sendNotice(to, "Office reservation cancelled", "SMS_CANCELLED_TEMPLATE", config.smsCancelledTemplate, [["Date", date]]);
-export const sendClosureNotice = (to: string, date: string, count: string) =>
-  sendNotice(to, "Office closed, reservations to move", "SMS_CLOSURE_TEMPLATE", config.smsClosureTemplate, [["Date", date], ["Count", count]]);
+/** To a worker: only how many messages wait in the panel (staff notifications design §4). */
+export const sendStaffNotice = (to: string, count: string) =>
+  sendNotice(to, "New messages in the panel", "SMS_STAFF_TEMPLATE", config.smsStaffTemplate, [["Count", count]]);
 
 export function sendEmailVia(t: Transporter, from: string, to: string, subject: string, text: string) {
   return t.sendMail({ from, to, subject, text });

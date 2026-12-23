@@ -2,14 +2,14 @@ import "./env.js";
 import { after, before, beforeEach, describe, it } from "node:test";
 import assert from "node:assert/strict";
 import type { INestApplication } from "@nestjs/common";
-import { type Agent, makeApp, nextMobile, ORIGIN, prisma, resetAll, resetRequests } from "./helpers.js";
+import { type Agent, makeApp, ORIGIN, prisma, resetAll, resetRequests } from "./helpers.js";
 import { staff } from "./money-helpers.js";
-import { CLOSED, fresh, messages, NOW, reservation, SAT, SAT_KEY, SUN, SUN_KEY } from "./reservation-helpers.js";
+import { fresh, NOW, reservation, SAT, SAT_KEY, SUN, SUN_KEY } from "./reservation-helpers.js";
 import { bookedIn, setClosedDays } from "../src/reservations/closing.js";
 import { tehranIso, persianKey, addDays, tehranAt } from "../src/reservations/office-days.js";
 
 describe("closing the office marks the reservations of that time", () => {
-  let app: INestApplication, md: { agent: Agent; id: string }, support: { agent: Agent; id: string }, supportPhone = nextMobile();
+  let app: INestApplication, md: { agent: Agent; id: string }, support: { agent: Agent; id: string };
   const close = (value: unknown, now = NOW) => setClosedDays(value, md.id, now);
   const marked = async (...ids: string[]) => Promise.all(ids.map(async (id) => (await fresh(id)).closureAt !== null));
   before(async () => {
@@ -17,9 +17,8 @@ describe("closing the office marks the reservations of that time", () => {
     await resetAll();
     md = await staff(app, "rc-md@example.test", ["md"]);
     support = await staff(app, "rc-support@example.test", ["support"]);
-    await prisma.user.update({ where: { id: support.id }, data: { phoneNumber: supportPhone, phoneNumberVerified: true } });
   });
-  beforeEach(async () => { await resetRequests(); await prisma.setting.deleteMany({ where: { key: "office.closed_days" } }); await prisma.devOutbox.deleteMany(); });
+  beforeEach(async () => { await resetRequests(); await prisma.setting.deleteMany({ where: { key: "office.closed_days" } }); await prisma.devOutbox.deleteMany(); await prisma.staffMessage.deleteMany(); });
   after(async () => { await prisma.setting.deleteMany({ where: { key: "office.closed_days" } }); await app.close(); });
 
   it("a whole day: every office reservation of that day, also one of a remote job; nothing else", async () => {
@@ -54,16 +53,22 @@ describe("closing the office marks the reservations of that time", () => {
     assert.equal((await fresh(a.id)).closureAt!.getTime(), NOW.getTime());
     assert.deepEqual(await marked(past.id), [false]);
   });
-  it("customer service gets one SMS for each day with reservations, with the count; nobody else, and none for an empty day", async () => {
+  it("customer service gets one message for each day with reservations, with the count; nobody else, and none for an empty day", async () => {
+    // the panel message replaced the SMS of its own (owner, 2026-12-23); the SMS rules are tested in staff-sms.test.ts
+    const told = async () => (await prisma.staffMessage.findMany({ where: { kind: "office_closed" }, orderBy: { target: "asc" } })).map((m) => [m.userId, m.target, m.count]);
     await reservation(SAT, 10); await reservation(SAT, 12);
     await close([SAT_KEY, SUN_KEY]);
-    assert.deepEqual((await messages(supportPhone, CLOSED)).map((m) => m.body), ["۱۴۰۵/۱۰/۰۵ ۲"]);
+    assert.deepEqual(await told(), [[support.id, SAT, 2]]);
+    await prisma.staffMessage.updateMany({ data: { readAt: NOW } });
     await close([SAT_KEY, SUN_KEY]);
-    assert.equal(await prisma.devOutbox.count({ where: { subject: CLOSED } }), 1);
+    assert.equal(await prisma.staffMessage.count({ where: { readAt: null } }), 0);
+    assert.equal(await prisma.devOutbox.count(), 0);
     await close([`${SUN_KEY}T14:00`]);
     await reservation(SUN, 11); await reservation(SUN, 15);
-    await close([`${SUN_KEY}T14:30`]); await close([SUN_KEY]);
-    assert.deepEqual((await messages(supportPhone, CLOSED)).map((m) => m.body).sort(), ["۱۴۰۵/۱۰/۰۵ ۲", "۱۴۰۵/۱۰/۰۶ ۱", "۱۴۰۵/۱۰/۰۶ ۲"], "closing more of a day tells the day's whole count");
+    await close([`${SUN_KEY}T14:30`]);
+    assert.deepEqual((await told()).at(-1), [support.id, SUN, 1]);
+    await close([SUN_KEY]);
+    assert.deepEqual((await told()).at(-1), [support.id, SUN, 2], "closing more of a day tells the day's whole count");
   });
   it("over the API: a wrong value is refused and marks nothing; only the managing director sees the count", async () => {
     const iso = addDays(tehranIso(new Date()), 3), key = persianKey(iso), r = await reservation(iso, 11);

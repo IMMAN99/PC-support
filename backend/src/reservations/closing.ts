@@ -1,9 +1,9 @@
 import { BadRequestException, ConflictException } from "@nestjs/common";
 import { Prisma } from "../generated/prisma/client.js";
-import { sendClosureNotice } from "../messaging/messaging.js";
 import { readSettings, setSetting, SETTING_KEYS } from "../policy/load.js";
 import { prisma } from "../prisma.js";
-import { dayLabel, isClosedAt, OFFICE, openDays, SLOTS, smsDate, tehranIso } from "./office-days.js";
+import { holders, notify } from "../staff-messages/notify.js";
+import { dayLabel, isClosedAt, OFFICE, openDays, SLOTS, tehranIso } from "./office-days.js";
 
 type Tx = Prisma.TransactionClient;
 const KEY = "office.closed_days";
@@ -20,37 +20,40 @@ export async function bookedIn(closing: string, now = new Date()): Promise<numbe
   return (await booked(prisma, now)).filter((r) => isClosedAt(r.appointmentAt!, [closing])).length;
 }
 
-/** Marks the reservations that are in a closed time and have no mark yet; returns, for each day that got one, how many are marked on it now. */
-async function markClosed(tx: Tx, closed: string[], now: Date): Promise<Date[][]> {
+/**
+ * Marks the reservations that are in a closed time and have no mark yet, and tells customer service about each day that got one, with how many wait on it.
+ * A day whose marks all went away again: those who had noticed hear that it is open; for the others the first message just disappears.
+ */
+async function markClosed(tx: Tx, closed: string[], now: Date, freed: Date[], actorId: string | null): Promise<void> {
   const all = (await booked(tx, now)).filter((r) => isClosedAt(r.appointmentAt!, closed)), mark = all.filter((r) => !r.closureAt);
-  if (!mark.length) return [];
   await tx.serviceRequest.updateMany({ where: { id: { in: mark.map((r) => r.id) } }, data: { closureAt: now } });
-  return [...new Set(mark.map((r) => tehranIso(r.appointmentAt!)))].map((day) => all.map((r) => r.appointmentAt!).filter((at) => tehranIso(at) === day));
+  const support = mark.length ? await holders(tx, "reservations.handle", undefined, "support") : [];
+  const waits = (day: string) => all.filter((r) => tehranIso(r.appointmentAt!) === day).length, o = { by: actorId, rush: "office" } as const;
+  for (const day of new Set(mark.map((r) => tehranIso(r.appointmentAt!)))) await notify(tx, "office_closed", day, support, { ...o, count: waits(day) });
+  for (const day of new Set(freed.map(tehranIso))) {
+    if (waits(day)) continue;
+    await tx.staffMessage.deleteMany({ where: { kind: "office_closed", target: day, readAt: null, smsAt: null } });
+    const told = await tx.staffMessage.findMany({ where: { kind: "office_closed", target: day }, select: { userId: true } });
+    await notify(tx, "office_opened", day, told.map((m) => m.userId), o);
+  }
 }
 
-/** Tells customer service about each day once per closing. The page shows the people anyway; a failed message never undoes anything. */
-async function tellSupport(days: Date[][]): Promise<void> {
-  if (!days.length) return;
-  const people = await prisma.user.findMany({ where: { role: "admin", staffRoles: { some: { role: "support" } }, phoneNumberVerified: true, phoneNumber: { not: null }, OR: [{ banned: false }, { banned: null }] }, select: { phoneNumber: true } });
-  await Promise.all(people.flatMap((p) => days.map((d) => sendClosureNotice(p.phoneNumber!, smsDate(d[0]), d.length.toLocaleString("fa-IR")).catch(() => {}))));
-}
-
-/** Saves the closed days, marks the reservations that are now in a closed time and frees the ones that no longer are; then tells customer service. */
+/** Saves the closed days, marks the reservations that are now in a closed time and frees the ones that no longer are; customer service gets a message. */
 export async function setClosedDays(value: unknown, actorId: string, now = new Date()): Promise<void> {
-  await tellSupport(await prisma.$transaction(async (tx) => {
+  await prisma.$transaction(async (tx) => {
     await lockOfficeDays(tx);
     await setSetting(KEY, value, actorId, tx);
     const closed = value as string[], free = (await booked(tx, now)).filter((r) => r.closureAt && !isClosedAt(r.appointmentAt!, closed));
     await tx.serviceRequest.updateMany({ where: { id: { in: free.map((r) => r.id) } }, data: { closureAt: null } });
-    return markClosed(tx, closed, now);
-  }));
+    await markClosed(tx, closed, now, free.map((r) => r.appointmentAt!), actorId);
+  });
 }
 
 /** Reservations in a closed time that nothing marked (the day was closed before reservations were watched). */
 export async function markMissed(now: Date): Promise<void> {
   const closed = await closedDays();
   if (!closed.length || !(await booked(prisma, now)).some((r) => !r.closureAt && isClosedAt(r.appointmentAt!, closed))) return; // the usual round
-  await tellSupport(await prisma.$transaction(async (tx) => { await lockOfficeDays(tx); return markClosed(tx, await closedDays(tx), now); }));
+  await prisma.$transaction(async (tx) => { await lockOfficeDays(tx); await markClosed(tx, await closedDays(tx), now, [], null); });
 }
 
 /** What a customer chose, checked against the days on offer: the fields to store. */

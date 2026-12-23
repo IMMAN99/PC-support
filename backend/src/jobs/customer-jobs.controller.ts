@@ -9,13 +9,14 @@ import { prisma } from "../prisma.js";
 import { badRequest, chargeQuote, conflict, QUOTE_OPEN_STATUSES } from "./jobs.js";
 import { readSettings } from "../policy/load.js";
 import { Prisma } from "../generated/prisma/client.js";
+import { holders, notify } from "../staff-messages/notify.js";
 
 /** The customer's side of a job price (design §6.2 steps 3 and 5, §6.4 direct pay). */
 @Controller("customer/requests/:code/quotes/:id")
 @UseGuards(CustomerGuard)
 export class CustomerJobsController {
   private async mine(code: string, id: string, userId: string) {
-    const q = await prisma.quote.findFirst({ where: { id, request: { code, customerId: userId } }, include: { request: { select: { type: true } } } });
+    const q = await prisma.quote.findFirst({ where: { id, request: { code, customerId: userId } }, include: { request: { select: { type: true, code: true } } } });
     if (!q) throw new NotFoundException();
     return q;
   }
@@ -41,6 +42,7 @@ export class CustomerJobsController {
       }
       const tomanValue = pay === "credits" ? (await holdForQuote(tx, s.user.id, q.credits, id)).tomanValue : q.credits * CREDIT_TOMAN;
       await tx.quote.update({ where: { id }, data: { tomanValue } });
+      if (q.technicianId) await notify(tx, "price_accepted", q.requestId, [q.technicianId], { code: q.request.code });
     }).catch(async (e) => {
       // a price with a discount already used elsewhere is withdrawn, so the technician sends a new one
       if (e instanceof ConflictException && e.message === "WELCOME_USED") await prisma.quote.updateMany({ where: { id, status: "sent" }, data: { status: "cancelled" } });
@@ -54,8 +56,11 @@ export class CustomerJobsController {
   @HttpCode(200)
   async decline(@Param("code") code: string, @Param("id", ParseUUIDPipe) id: string, @Session() s: UserSession, @Req() req: Request) {
     const q = await this.mine(code, id, s.user.id);
-    const won = await prisma.quote.updateMany({ where: { id, status: "sent" }, data: { status: "declined" } });
-    if (won.count !== 1) throw conflict("QUOTE_CHANGED");
+    await prisma.$transaction(async (tx) => {
+      const won = await tx.quote.updateMany({ where: { id, status: "sent" }, data: { status: "declined" } });
+      if (won.count !== 1) throw conflict("QUOTE_CHANGED");
+      if (q.technicianId) await notify(tx, "price_refused", q.requestId, [q.technicianId], { code: q.request.code });
+    });
     await writeAudit({ action: "job.declined", actorId: s.user.id, target: q.requestId, ip: req.ip ?? null, details: { quoteId: id } });
     return { id, status: "declined" };
   }
@@ -91,7 +96,12 @@ export class CustomerJobsController {
     const closesAt = Math.min(since.getTime() + hours * 3_600_000, earned?.availableAt?.getTime() ?? Infinity);
     if (Date.now() > closesAt) throw conflict("DISPUTE_CLOSED");
     try {
-      const d = await prisma.dispute.create({ data: { quoteId: id, customerId: s.user.id, reason } });
+      const d = await prisma.$transaction(async (tx) => {
+        const d = await tx.dispute.create({ data: { quoteId: id, customerId: s.user.id, reason } });
+        if (q.technicianId) await notify(tx, "disputed", q.requestId, [q.technicianId], { code: q.request.code });
+        await notify(tx, "dispute_decide", d.id, await holders(tx, "disputes.decide", { technicianId: q.technicianId }), { code: q.request.code });
+        return d;
+      });
       await writeAudit({ action: "job.disputed", actorId: s.user.id, target: q.requestId, ip: req.ip ?? null, details: { quoteId: id, disputeId: d.id } });
       return { id: d.id, status: d.status };
     } catch (e) {

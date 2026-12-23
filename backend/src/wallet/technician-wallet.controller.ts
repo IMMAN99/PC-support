@@ -6,6 +6,7 @@ import { isValidSheba, shebaLast4 } from "../credits/sheba.js";
 import { Prisma } from "../generated/prisma/client.js";
 import { sendEmail } from "../messaging/messaging.js";
 import { readSettings } from "../policy/load.js";
+import { holders, notify } from "../staff-messages/notify.js";
 import { prisma } from "../prisma.js";
 import { TechWalletGuard } from "../technicians/tech-work.js";
 import { giftToman } from "./earnings.js";
@@ -90,6 +91,7 @@ export class TechnicianWalletController {
         if ((amount as number) > (await walletOf(tx, me)).available) throw new ConflictException("NOT_ENOUGH_BALANCE");
         const row = await tx.techPayout.create({ data: { technicianId: me, amountToman: amount as number, sheba: u.payoutSheba, shebaHolder: u.payoutShebaHolder } });
         await addWalletLine(tx, { technicianId: me, change: -(amount as number), reason: "payout_hold", payoutId: row.id });
+        await notify(tx, "payout_prepare", row.id, await holders(tx, "payouts.prepare", { technicianId: me, status: "requested" }), { by: me });
         return row;
       });
       await writeAudit({ action: "payout.requested", actorId: me, target: p.id, details: { amountToman: p.amountToman, shebaLast4: shebaLast4(p.sheba) } });

@@ -7,6 +7,7 @@ import { post } from "./job-helpers.js";
 import { staff } from "./money-helpers.js";
 import { createAdmin } from "../src/cli/create-admin.js";
 import { config } from "../src/config.js";
+import { eraseOldStaffMessages } from "../src/retention/retention.js";
 import { notify } from "../src/staff-messages/notify.js";
 
 type Item = { id: string; kind: string; code: string | null; count: number | null; rush: string | null; link: string; createdAt: string; unread: boolean };
@@ -117,5 +118,15 @@ describe("a worker's own messages", () => {
       assert.ok(Date.now() - (await prisma.staffPanel.findUniqueOrThrow({ where: { userId: tech.userId } })).lastSeenAt!.getTime() < 5000);
       for (let i = 0; i < 130; i++) await tech.agent.get("/api/messages").expect(200);
     } finally { (config as { authRateLimit: boolean }).authRateLimit = saved; }
+  });
+  it("messages go after 30 days, and with the account", async () => {
+    const now = new Date(), days = (n: number) => new Date(now.getTime() - n * 86_400_000);
+    await notify(prisma, "taken_away", "old", [tech.userId]); await notify(prisma, "taken_away", "newer", [tech.userId]);
+    await prisma.staffMessage.updateMany({ where: { target: "old" }, data: { createdAt: days(30.1) } });
+    await prisma.staffMessage.updateMany({ where: { target: "newer" }, data: { createdAt: days(29.9) } });
+    assert.equal(await eraseOldStaffMessages(now), 1);
+    assert.deepEqual((await prisma.staffMessage.findMany()).map((m) => m.target), ["newer"]);
+    await prisma.user.delete({ where: { id: ops.id } });
+    assert.equal(await prisma.staffPanel.count({ where: { userId: ops.id } }), 0);
   });
 });

@@ -12,4 +12,4 @@ export const reservation = (day: string, hour: number, data: Record<string, unkn
   visitChoice: "office", status: "appointment_scheduled", appointmentKind: "office", appointmentAt: tehranAt(day, hour), ...data } });
 export const fresh = (id: string) => prisma.serviceRequest.findUniqueOrThrow({ where: { id } });
 export const messages = (phone: string | null, subject: string) => prisma.devOutbox.findMany({ where: { recipient: phone ?? "-", subject } });
-export const LOST = "Office reservation cancelled", REMIND = "Office reservation reminder", CLOSED = "Office closed, reservations to move";
+export const LOST = "Office reservation cancelled", REMIND = "Office reservation reminder";

@@ -13,6 +13,7 @@ import { config } from "../config.js";
 import { chosenDay } from "../reservations/closing.js";
 import { isOfficeVisit } from "./moves.js";
 import { SLOTS } from "../reservations/office-days.js";
+import { tellMoved } from "../staff-messages/notify.js";
 import { prisma } from "../prisma.js";
 import { RequireHumanCheckGuard } from "../human-check/require-human-check.guard.js";
 import { CONTACT_METHODS, latinDigits, newCode, OPEN, TOOLS } from "./rules.js";
@@ -90,6 +91,7 @@ export class PublicRequestsController {
           const fill = { ...(created.contactMethod ? { contactMethod: created.contactMethod } : {}), ...(created.address ? { address: created.address } : {}) };
           const empty = { ...(saved?.contactMethod ? {} : fill.contactMethod ? { contactMethod: fill.contactMethod } : {}), ...(saved?.address ? {} : fill.address ? { address: fill.address } : {}) };
           await tx.customerProfile.upsert({ where: { userId: u.id }, create: { userId: u.id, lastActiveAt: new Date(), ...fill }, update: { lastActiveAt: new Date(), ...empty } });
+          await tellMoved(tx, null, await tx.serviceRequest.findUniqueOrThrow({ where: { id: created.id } }), u.id);
           return created;
         });
         await writeAudit({ action: "request.created", actorId: u.id, target: r.id, details: { type }, ip: req.ip ?? null });

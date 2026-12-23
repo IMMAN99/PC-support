@@ -1,6 +1,7 @@
 import { BadRequestException, ConflictException, HttpException, HttpStatus, NotFoundException } from "@nestjs/common";
 import type { LeaveRequest } from "../generated/prisma/client.js";
 import { config } from "../config.js";
+import { holders, notify } from "../staff-messages/notify.js";
 import { prisma } from "../prisma.js";
 import { writeAudit } from "../audit/audit.js";
 import { requireReason } from "../change-requests/change-requests.service.js";
@@ -56,7 +57,11 @@ export async function create(technicianId: string, body: Record<string, unknown>
   // One technician cannot fill the admin's waiting list: at most MAX_PENDING undecided requests at a time.
   if (await prisma.leaveRequest.count({ where: { technicianId, status: "pending" } }) >= MAX_PENDING) throw new ConflictException("TOO_MANY_PENDING_LEAVES");
   if (await prisma.leaveRequest.count({ where: { technicianId, createdAt: { gte: new Date(Date.now() - 24 * HOUR) } } }) >= MAX_PER_DAY) throw new HttpException("TOO_MANY_ATTEMPTS", HttpStatus.TOO_MANY_REQUESTS);
-  const row = await prisma.leaveRequest.create({ data: { technicianId, startsAt, hours, reason } });
+  const row = await prisma.$transaction(async (tx) => {
+    const row = await tx.leaveRequest.create({ data: { technicianId, startsAt, hours, reason } });
+    await notify(tx, "leave_asked", row.id, await holders(tx, "leave.decide"), { by: technicianId });
+    return row;
+  });
   await writeAudit({ action: "leave.requested", actorId: technicianId, target: row.id, details: { startsAt: startsAt.toISOString(), hours } });
   return toView(row);
 }
@@ -81,12 +86,15 @@ export async function requestEnd(technicianId: string, id: string, body: Record<
   const now = new Date();
   if (row.status !== "approved" || row.startsAt > now || endOf(row) <= now) throw new ConflictException("NOT_ENDABLE");
   if (endRequestPending(row, now)) throw new ConflictException("END_REQUEST_OPEN");
-  const { count } = await prisma.leaveRequest.updateMany({
-    // running now: started, and the natural end (start + hours) still ahead; hours never change
-    where: { id, technicianId, status: "approved", endedAt: null, startsAt: { lte: now, gt: new Date(now.getTime() - row.hours * HOUR) }, OR: [{ endRequestedAt: null }, { endDecision: { not: null } }] },
-    data: { endRequestedAt: now, endRequestReason: reason, endDecision: null, endDecidedBy: null, endDecidedAt: null, endDecisionReason: null },
+  await prisma.$transaction(async (tx) => {
+    const { count } = await tx.leaveRequest.updateMany({
+      // running now: started, and the natural end (start + hours) still ahead; hours never change
+      where: { id, technicianId, status: "approved", endedAt: null, startsAt: { lte: now, gt: new Date(now.getTime() - row.hours * HOUR) }, OR: [{ endRequestedAt: null }, { endDecision: { not: null } }] },
+      data: { endRequestedAt: now, endRequestReason: reason, endDecision: null, endDecidedBy: null, endDecidedAt: null, endDecisionReason: null },
+    });
+    if (count !== 1) throw new ConflictException("END_REQUEST_OPEN");
+    await notify(tx, "leave_asked", id, await holders(tx, "leave.decide"), { by: technicianId });
   });
-  if (count !== 1) throw new ConflictException("END_REQUEST_OPEN");
   await writeAudit({ action: "leave.end_requested", actorId: technicianId, target: id });
 }
 

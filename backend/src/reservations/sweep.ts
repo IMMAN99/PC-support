@@ -9,13 +9,11 @@ const later = (a: Date, b: Date) => (a > b ? a : b);
 
 /**
  * When a closed reservation nobody handled is cancelled by itself: 16:00 on the day before, and at least an hour after the closing so staff can call
- * first; but not later than two hours before the visit, and not between 21:00 and 8:00 unless the visit itself is that early.
+ * first; but not later than two hours before the visit. At any hour, also at night (owner, 2026-12-23).
  */
 export function lostDue(at: Date, closureAt: Date): Date {
   const wanted = later(tehranAt(addDays(tehranIso(at), -1), 16), new Date(closureAt.getTime() + HOUR)), latest = new Date(at.getTime() - 2 * HOUR);
-  const due = later(wanted < latest ? wanted : latest, closureAt), day = tehranIso(due);
-  const morning = due < tehranAt(day, 8) ? tehranAt(day, 8) : due >= tehranAt(day, 21) ? tehranAt(addDays(day, 1), 8) : due;
-  return morning < at ? morning : due;
+  return later(wanted < latest ? wanted : latest, closureAt);
 }
 
 /** Every few minutes: cancels closed times that are due and, from 16:00 to 20:00, reminds tomorrow's visitors. */
