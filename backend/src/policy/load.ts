@@ -23,8 +23,6 @@ export const SETTING_KEYS = {
   // money project 1: which credit sources a customer may cash out (owner: refunds only for now, purchase later)
   "cashout.sources": { default: ["refund"] as string[], valid: cashoutSources },
   "limits.cashout_toman": { default: 2_000_000, valid: nonNegInt },
-  "credits.min_purchase": { default: 30, valid: nonNegInt },
-  "credits.max_purchase": { default: 3000, valid: nonNegInt },
   "jobs.free_check_minutes": { default: 15, valid: nonNegInt },
   "jobs.confirm_hours": { default: 48, valid: hours },
   "jobs.dispute_hours": { default: 48, valid: hours },

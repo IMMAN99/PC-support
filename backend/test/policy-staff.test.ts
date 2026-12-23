@@ -131,9 +131,11 @@ describe("staff roles and settings endpoints", () => {
       ["plans.reminder_days", 366], ["pay.sheba_wait_days", 366], ["jobs.visit_fee_credits", 2_000_000_001]] as const)
       assert.equal((await put(md, `/api/admin/settings/${key}`, { value })).status, 400, key);
     for (const value of [0, 1441]) assert.equal((await put(md, "/api/admin/settings/urgent.deadline_minutes", { value })).status, 400);
+    // a value left over from a setting that no longer exists is ignored
+    await prisma.setting.upsert({ where: { key: "credits.min_purchase" }, create: { key: "credits.min_purchase", value: 5, updatedBy: "test" }, update: { value: 5 } });
     const all = (await md.get("/api/admin/settings")).body;
     assert.deepEqual(all, { stage: 0, "separation.strict": false, "limits.refund_credits": 50, "limits.goodwill_credits": 45,
-      "cashout.sources": ["refund"], "limits.cashout_toman": 2_000_000, "credits.min_purchase": 30, "credits.max_purchase": 3000,
+      "cashout.sources": ["refund"], "limits.cashout_toman": 2_000_000,
       "jobs.free_check_minutes": 15, "jobs.confirm_hours": 48, "jobs.dispute_hours": 48, "jobs.visit_fee_credits": 50,
       "jobs.welcome_off_percent": 50, "jobs.company_share_percent": 15,
       "plans.priority_per_month": 4, "plans.reminder_days": 3, "plans.device_changes_per_month": 1,
