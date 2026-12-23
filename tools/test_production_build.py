@@ -55,6 +55,7 @@ async def main():
         if r.returncode != 0:
             raise SystemExit(f"FAIL build: {r.stderr[-400:]}")
         html = out.read_text(encoding="utf-8")
+        if chars := re.findall(r">\s*([✕✖×✦⋯⋮])\s*</(?:button|div|span)>", html): bad.append(f"text characters used as icons (use an #ic- symbol): {chars}")
         if f"<title>{SOURCE_TITLE}</title>" not in html: bad.append("title is not the site's own title")
         if "پیش‌نمایش آفلاین" in re.search(r"<title>(.*?)</title>", html).group(1): bad.append("offline-preview title in production")
         cfg = re.search(r'<script type="application/json" id="poshtiban-config">(\{.*?\})</script>', html)

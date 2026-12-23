@@ -4085,6 +4085,9 @@ def _drw_case(ctx, tid, w, h, lang, theme, fn, open_drawer=True):
 def drw_layout(page):
     g = page.evaluate(DRW_HEAD)
     out = {"header_one_line": _ck(g["head"] and g["lines"] <= 1.05 and g["tile"] and abs(g["tile"][0] - g["tile"][1]) < 0.5 and not g["sub"] and not g["settings"], f"{g}")}
+    off = page.evaluate("""() => [...document.querySelectorAll('.pp-aid-head .pp-ic')].map(s => { const a = s.getBoundingClientRect(), b = s.parentElement.getBoundingClientRect();
+      return [a.x + a.width / 2 - b.x - b.width / 2, a.y + a.height / 2 - b.y - b.height / 2]; })""")
+    out["icons_centred"] = _ck(len(off) == 3 and all(abs(v) < 0.6 for o in off for v in o), f"{off}")
     page.click("#aiDrawerOptionsBtn"); page.wait_for_timeout(100)      # measured with the menu open too
     vis = page.evaluate(DRW_CTRLS); small = [v for v in vis if v[1] < 44 or v[2] < 44]
     out["targets_44"] = _ck(len(vis) >= 8 and not small, f"{len(vis)} controls; small {small[:4]}")

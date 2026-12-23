@@ -134,7 +134,7 @@ export function MessageBell() {
   return (
     <div className="bell" ref={box}>
       <button type="button" ref={button} className="icon-btn" aria-label={unread ? `پیام‌ها، ${faDigits(unread)} تازه` : "پیام‌ها"} aria-expanded={open} aria-controls="messages" onClick={() => setOpen((o) => !o)}>
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z" /><path d="M10 20.5a2 2 0 0 0 4 0" /></svg>
+        <svg viewBox="0 1.7 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z" /><path d="M10 20.5a2 2 0 0 0 4 0" /></svg>
         {unread > 0 && <span className="bell-count" aria-hidden="true">{unread > 99 ? "۹۹+" : faDigits(unread)}</span>}
       </button>
       <span className="sr-only" role="status">{heard}</span>

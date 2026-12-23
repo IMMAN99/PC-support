@@ -276,7 +276,6 @@
       x.id = 'i18nNoticeClose';
       x.className = 'pp-i18n-close';
       x.setAttribute('aria-label', NOTICE.closeFa + ' / ' + NOTICE.closeEn);
-      x.textContent = '×';
       x.addEventListener('click', closeNotice);
       notice.appendChild(x);
       // owner decision 2026-11-12: a slim bar in the page flow right under the header; it pushes the content down and never

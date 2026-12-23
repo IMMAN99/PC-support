@@ -266,7 +266,7 @@ td a { display: inline-flex; align-items: center; min-height: 44px; }   /* row l
 .tc { text-align: center; margin-inline: 0; }
 .tsteps { display: flex; justify-content: center; gap: 6px 14px; flex-wrap: wrap; margin: 0 0 20px; padding: 0; list-style: none; }
 .tsteps li { display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--soft); }
-.tsteps li b { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; border: 1.5px solid var(--field); font-size: 13px; }
+.tsteps li b { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; border: 1.5px solid var(--field); font-size: 13px; line-height: 1; padding-top: 3px; }   /* Vazirmatn digits sit above the middle of their line; the counts below get 2 px for the same reason */
 .tsteps li[aria-current="step"] { color: var(--ink); font-weight: 700; }
 .tsteps li[aria-current="step"] b { background: var(--orange); border-color: var(--orange); color: var(--orange-ink); }
 .tsteps li.done b { background: var(--green); border-color: var(--green-ink); color: var(--green-ink); }
@@ -313,7 +313,7 @@ ul.plain { list-style: none; padding: 0; margin: 6px 0 0; }
 .tile .ic { width: 24px; height: 24px; color: var(--accent); }
 .tile-n { font-size: 34px; font-weight: 900; line-height: 1.3; }
 .tile.has-work .tile-n { color: var(--accent); }
-.topbar nav.desk .menu-count { margin-inline-start: 6px; min-width: 22px; padding: 0 6px; border-radius: 999px; background: var(--orange); color: var(--orange-ink); font-size: 12px; line-height: 20px; text-align: center; }
+.topbar nav.desk .menu-count { margin-inline-start: 6px; min-width: 22px; padding: 2px 6px 0; border-radius: 999px; background: var(--orange); color: var(--orange-ink); font-size: 12px; line-height: 18px; text-align: center; }
 
 /* ---------- filters (DES-06) and the compact request card (DES-07) ---------- */
 .filters { display: flex; flex-wrap: wrap; gap: 12px 14px; align-items: flex-start; margin: 0 0 14px; }
@@ -480,7 +480,7 @@ main.read { max-width: 760px; }   /* long policy text: a readable line length */
   .menu-who { display: block; margin: 10px 4px 0; font-size: 13px; color: var(--frame-ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 }
 .bell { position: relative; }
-.bell-count { position: absolute; top: 2px; inset-inline-end: 0; min-width: 20px; padding: 0 5px; border-radius: 999px; background: var(--orange); color: var(--orange-ink); font-size: 12px; font-weight: 800; line-height: 20px; text-align: center; }
+.bell-count { position: absolute; top: 2px; inset-inline-end: 0; min-width: 20px; padding: 2px 5px 0; border-radius: 999px; background: var(--orange); color: var(--orange-ink); font-size: 12px; font-weight: 800; line-height: 18px; text-align: center; }
 .bell .icon-btn { position: relative; }
 .bell-panel { position: absolute; top: calc(100% + 10px); inset-inline-end: 0; width: 360px; max-height: min(560px, calc(100dvh - 90px)); display: flex; flex-direction: column; overflow: hidden;
   background: var(--card); color: var(--ink); border: 1px solid var(--line); border-radius: 18px; box-shadow: 0 24px 60px -24px var(--shadow); }
@@ -513,7 +513,7 @@ main.read { max-width: 760px; }   /* long policy text: a readable line length */
   .pv-side a:hover { background: var(--blue2); }
   .pv-side a.active { background: var(--peach); color: var(--peach-ink); }
   .pv-side a:focus-visible { outline-offset: -3px; }
-  .pv-side .menu-count { margin-inline-start: auto; min-width: 24px; padding: 0 7px; border-radius: 999px; background: var(--orange); color: var(--orange-ink); font-size: 12px; line-height: 22px; text-align: center; }
+  .pv-side .menu-count { margin-inline-start: auto; min-width: 24px; padding: 2px 7px 0; border-radius: 999px; background: var(--orange); color: var(--orange-ink); font-size: 12px; line-height: 20px; text-align: center; }
 }
 /* ---------- end V3 phase 3: shell ---------- */
 
