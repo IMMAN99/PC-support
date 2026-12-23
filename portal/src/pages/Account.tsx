@@ -1,4 +1,5 @@
 import { useEffect, useState, type FormEvent } from "react";
+import { Link } from "react-router";
 import { api, ApiError, faDigits, latinDigits } from "../api";
 import { CR_STATUS, CR_SUBJECT, SKILLS, STAFF_ROLE, STAFF_ROLE_JOB, TOOLS } from "../fa";
 import { usePermissions, useSession } from "../session";
@@ -9,12 +10,16 @@ import { Card, DevMessages, ErrorNote, NoCodeHint, useAction, StatusBadge } from
 export function Account() {
   const { me } = useSession();
   const { roles } = usePermissions();
-  const [editing, setEditing] = useState<Section | null>(null);   // DES-15: one section is editable at a time
+  const [editing, setEditing] = useState<Section | null>(me?.numberNeeded ? "mobile" : null);   // DES-15: one section is editable at a time
+  const [first] = useState(!!me?.numberNeeded);   // the number form stays on top until the person leaves the page
   if (!me) return null; // Require only renders this page for a signed-in technician or admin
   const edit = (k: Section): Edit => ({ open: editing === k, onOpen: () => setEditing(k), onClose: () => setEditing((c) => (c === k ? null : c)) });
   return (
     <main className="form">
       <h1>اطلاعات من</h1>
+      {first && <div className={me.numberNeeded ? "note" : "note ok"} role="status">{me.numberNeeded ? "برای شروع کار، اول شمارهٔ موبایلت را تأیید کن. تا آن موقع بخش‌های کاری بسته است."
+        : <>شماره‌ات تأیید شد. <Link to="/admin/start">رفتن به کارها</Link></>}</div>}
+      {first && <MobileSection {...edit("mobile")} />}
       <Card title="نام" icon="user">
         <p>{faDigits(me.name)}</p>
         {me.role === "technician" && <p className="muted small">برای اصلاح نام درخواست اصلاح بفرست.</p>}
@@ -25,7 +30,7 @@ export function Account() {
       </Card>}
       <UsernameSection {...edit("username")} />
       <EmailSection {...edit("email")} />
-      <MobileSection {...edit("mobile")} />
+      {!first && <MobileSection {...edit("mobile")} />}
       <PasswordSection {...edit("password")} />
       {me.role === "technician" && (me.applicationStatus === "approved" ? <><WorkProfileSection /><ChangeRequestsSection approved /></> : <ChangeRequestsSection approved={false} />)}
     </main>
@@ -151,7 +156,7 @@ function MobileSection({ open, onOpen, onClose }: Edit) {
       {done && !open && <div className="note ok" role="status">شمارهٔ موبایل عوض شد.</div>}
       {!open ? null : !sentTo ? (
         <form onSubmit={send}>
-          <label className="field"><span>شمارهٔ موبایل جدید</span>
+          <label className="field"><span>{me?.phoneNumber ? "شمارهٔ موبایل جدید" : "شمارهٔ موبایل"}</span>
             <input type="tel" dir="ltr" inputMode="tel" placeholder="09xxxxxxxxx" required value={mobile} onChange={(e) => setMobile(e.target.value)} /></label>
           {act.error instanceof Error && act.error.message === "bad"
             ? <div className="note bad" role="alert">شمارهٔ موبایل را درست وارد کن؛ ۱۱ رقم و با ۰۹ شروع شود.</div>

@@ -11,6 +11,8 @@ export type Person = {
   accountType: "customer" | "technician" | "staff";
   roles: StaffRole[];
   totp: boolean;
+  /** Has a mobile number confirmed by a code. */
+  phone: boolean;
   banned: boolean;
   senior: boolean;
   technicianStatus: string | null;

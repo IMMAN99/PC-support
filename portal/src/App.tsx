@@ -50,6 +50,7 @@ function Require({ role, children, totp = true }: { role: "admin" | "technician"
   if (!me) return <Navigate to={role === "customer" ? `/customer/signin?next=${encodeURIComponent(at.pathname + at.search)}` : "/signin"} replace />;
   if (me.role !== role) return <Navigate to={homeFor(me)} replace />;
   if (role === "admin" && totp && !me.twoFactorEnabled) return <Navigate to="/admin/totp" replace />;
+  if (totp && me.numberNeeded && at.pathname !== "/admin/account") return <Navigate to="/admin/account" replace />; // the server refuses the rest until the number is confirmed
   return <>{children}</>;
 }
 

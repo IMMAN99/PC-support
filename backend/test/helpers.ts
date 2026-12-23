@@ -62,6 +62,7 @@ export async function adminWithTotp(app: INestApplication, email = "admin@exampl
   const secret = new URL(en.body.totpURI).searchParams.get("secret")!;
   const ver = await agent.post("/api/auth/two-factor/verify-totp").set("Origin", ORIGIN).send({ code: totp(secret) });
   if (ver.status !== 200) throw new Error(`verify-totp failed: ${ver.status} ${JSON.stringify(ver.body)}`);
+  await prisma.user.update({ where: { email }, data: { phoneNumber: nextMobile(), phoneNumberVerified: true } }); // staff work only with a confirmed number (staff-number.test.ts)
   return { agent, secret };
 }
 

@@ -43,7 +43,7 @@ Stop each with **Ctrl + C**. Order doesn't matter, but if the API is stopped the
 | Approve a new technician | Portal → «درخواست‌های همکاری» → open → «شروع بررسی» → look at documents, record the interview → «تأیید» (or «رد» with a reason, or «درخواست اطلاعات بیشتر») |
 | Suspend / reinstate / revoke a technician | Open the technician's application → «تعلیق» / «بازگرداندن» / «لغو همکاری» (a reason is required) |
 | Make someone a senior technician | Same page → «ارشد کردن» (or «برداشتن سطح ارشد») |
-| Add an admin | Portal → «مدیرها» → add (they must switch on TOTP before admin pages work). Or in `backend`: `npm run admin:create` |
+| Add an admin | Portal → «مدیرها» → add (they must switch on TOTP and confirm their mobile number before the work pages open; only the managing director can work without a confirmed number, so a broken SMS service can't lock everyone out). Or in `backend`: `npm run admin:create` |
 | Remove an admin | Portal → «مدیرها». The last admin can't be removed |
 | See customer requests | Portal → «درخواست‌های مشتری». Requests waiting 15+ minutes are highlighted. You can assign, return to the queue, or cancel |
 | Requests nobody will finish | Cancel them with a reason. Customer details are erased 12 months after a request is **closed**; open requests are never erased |
