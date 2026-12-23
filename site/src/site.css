@@ -168,7 +168,7 @@ section .band { gap: 12px 20px; }
 .menu > button:not(.lg-button) { display: flex; justify-content: space-between; align-items: center; min-height: 52px; padding: 0 4px; border: 0; border-bottom: 1px solid var(--line); background: none; color: inherit; font: inherit; font-weight: 700; cursor: pointer; }
 .menu .lg-button { margin-top: 18px; }
 .form { display: grid; gap: 16px; } .form label { display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: 6px; font-weight: 700; font-size: 14.5px; }
-.form .lg-input { max-width: none; } .form .lg-select { width: 100%; } .modal:has(#remote-form) { --lg-modal-width: 680px; }   /* two columns with room for the English choices */
+.form .lg-input { max-width: none; } .form .lg-select { width: 100%; } .form textarea { background: rgb(14 27 56 / .07); } :root[data-theme="dark"] .form textarea { background: rgb(255 255 255 / .1); }   /* the tone of the fields above it */ .modal:has(#remote-form) { --lg-modal-width: 680px; }   /* two columns with room for the English choices */
 .note { display: grid; gap: 6px; padding: 14px 16px; border-radius: 18px; background: var(--sheet); font-size: 14.5px; justify-items: start; } .form h3:focus { outline: none; }
 .cell { display: grid; gap: 6px; align-content: start; } .bad { color: var(--accent); font-weight: 700; font-size: 14px; } .bad:empty { display: none; }
 .sent { justify-items: start; } .sent > .ic { width: 40px; height: 40px; color: var(--tick); } .code { font-size: 22px; letter-spacing: .04em; margin-inline-start: 8px; }

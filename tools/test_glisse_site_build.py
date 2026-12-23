@@ -149,6 +149,18 @@ def browser(site, one_file):
                 g.evaluate("document.querySelectorAll('details').forEach((d) => { d.open = true; })"); tight = g.evaluate("[...document.querySelectorAll('summary')].filter((s) => { const r = document.createRange(); r.selectNodeContents(s); return s.getBoundingClientRect().bottom - r.getBoundingClientRect().bottom < 6 }).length")
                 ok(f"fold-outs: space between question and answer, {w} {lang}", tight == 0, tight)
 
+        # the open list: its own colours, never the browser's (Windows draws it white, also on a dark page)
+        listed = """() => { const s = document.querySelector('dialog[open] .lg-select select'), lum = (c) => { const v = c.match(/[\\d.]+/g).map(Number); if (v.length > 3 && v[3] < 1) return NaN; const [r, g, b] = v.map((x) => (x /= 255) <= .04045 ? x / 12.92 : ((x + .055) / 1.055) ** 2.4); return .2126 * r + .7152 * g + .0722 * b; };
+            const list = CSS.supports('selector(::picker(select))') ? getComputedStyle(s, '::picker(select)').backgroundColor : null;
+            return { list, worst: Math.min(...[...s.options].map((o) => { const c = getComputedStyle(o), a = lum(c.color), b = lum(c.backgroundColor); return Number.isNaN(b) ? 0 : (Math.max(a, b) + .05) / (Math.min(a, b) + .05); })), tall: Math.min(...[...s.options].map((o) => o.getBoundingClientRect().height)), inside: [...s.options].every((o) => { const r = o.getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth && r.width > 0; }) }; }"""
+        for dark in (False, True):
+            for w in (1280, 320):
+                g = page(dark=dark); g.set_viewport_size({"width": w, "height": 860}); g.goto(home); g.get_by_role("button", name=FA["header.remote.long"], exact=True).first.evaluate("e => e.click()")
+                s = g.locator("dialog[open] .lg-select select").first; s.click(); g.wait_for_timeout(200); got = g.evaluate(listed)
+                ok(f"open list readable and in the page's style, {'dark' if dark else 'light'} {w}", got["worst"] >= 4.5 and got["list"] and got["tall"] >= 40 and got["inside"], got)
+                was = s.input_value(); g.keyboard.press("ArrowDown"); g.keyboard.press("Enter"); moved = s.input_value() != was; s.click(); g.keyboard.press("Escape"); g.wait_for_timeout(200)
+                ok("arrow and Enter choose; Escape closes the list, not the window", moved and g.locator("dialog[open]").count() == 1)
+
         # the one-file page, from disk
         g = page(); g.goto(one_file.as_uri()); g.locator("#problem").fill("کامپیوترم کند شده"); g.locator("#check form button[type=submit]").first.click(); g.locator(".answer-card").wait_for(); ok("one file: opens from disk and the guide answers", True)
         g.get_by_role("button", name="English", exact=True).click(); g.get_by_role("heading", name=EN["help.title"]).wait_for(); g.get_by_role("button", name="فارسی", exact=True).click(); g.get_by_role("heading", name=FA["help.title"]).wait_for()

@@ -11,6 +11,7 @@
   --lg-glass: rgb(255 255 255 / 0.62);
   --lg-corner-shape: round;
   --lg-sidebar-selection: rgb(194 65 12 / 0.16);
+  --pp-list: #F6F9FF;
 }
 :root[data-theme="dark"] {
   --lg-fill: #C2410C;
@@ -20,6 +21,7 @@
   --lg-foreground: #E8EEF8;
   --lg-glass: rgb(15 27 61 / 0.55);
   --lg-sidebar-selection: rgb(255 138 85 / 0.2);
+  --pp-list: #17233F;
 }
 
 /* Accepted exceptions: undocumented in Glisse 1.0.2, and no documented property does the same. Recheck them on every Glisse upgrade.
@@ -37,3 +39,17 @@
 .lg-select.lg-glass select { flex: 1; min-width: 0; text-overflow: ellipsis; }
 [dir="rtl"] .lg-select.lg-glass select { padding: 0 var(--lg-control-pad, 16px) 0 36px; }
 [dir="rtl"] .lg-select.lg-glass svg { right: auto; left: 12px; }
+/* The open list. Its colours are always ours: Windows draws the browser's own list white, and our dark theme's text on it was unreadable. */
+.lg-select.lg-glass option { background-color: var(--pp-list); color: var(--lg-foreground); }
+/* Where the browser lets a page style the list (Chrome and Edge 135+), it looks like our menus. Elsewhere the browser's list stays, in the colours above. */
+@supports (appearance: base-select) {
+  .lg-select.lg-glass select, .lg-select.lg-glass select::picker(select) { appearance: base-select; }
+  .lg-select.lg-glass select { align-items: center; overflow: clip; overflow-clip-margin: content-box; white-space: nowrap; }   /* a long choice stops before the arrow; "…" does not work in this mode */
+  .lg-select.lg-glass select::picker-icon { display: none; }
+  .lg-select.lg-glass select::picker(select) { box-sizing: border-box; width: anchor-size(width); min-width: 150px; margin-block: 6px; position-try-order: normal; padding: 6px; border: 1px solid color-mix(in srgb, var(--lg-foreground) 28%, transparent); border-radius: 20px; background: var(--pp-list); color: var(--lg-foreground); box-shadow: 0 18px 50px -12px rgb(4 12 36 / .5); scrollbar-width: thin; }
+  .lg-select.lg-glass option { min-height: 40px; padding: 7px 14px; border-radius: 14px; gap: 10px; font-weight: 500; white-space: normal; cursor: pointer; }
+  .lg-select.lg-glass option:is(:hover, :focus-visible) { background-color: color-mix(in srgb, var(--lg-foreground) 13%, var(--pp-list)); outline: 0; }
+  .lg-select.lg-glass option:checked { background-color: var(--lg-fill); color: #fff; font-weight: 700; }
+  .lg-select.lg-glass option:checked:focus-visible { outline: 2px solid var(--lg-foreground); outline-offset: -4px; }
+  .lg-select.lg-glass option::checkmark { order: 1; margin-inline-start: auto; }
+}
