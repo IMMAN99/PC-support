@@ -47,16 +47,22 @@ async function cachedFreeNow(nowMs = Date.now()): Promise<number> {
 }
 export function resetOnlineCache() { cached = cachedFree = null; }
 
+const TEHRAN_DAY = new Intl.DateTimeFormat("en-US-u-ca-persian-nu-latn", { timeZone: "Asia/Tehran", year: "numeric", month: "2-digit", day: "2-digit" });
+function tehranDay(now = new Date()): string {
+  const p = Object.fromEntries(TEHRAN_DAY.formatToParts(now).map((x) => [x.type, x.value]));
+  return `${p.year}-${p.month}-${p.day}`;
+}
+
 @Controller("presence")
 export class PresenceController {
-  /** Public: numbers only, never names (A-22). The fees and minutes are what the forms offer or announce («urgent», a home visit). */
+  /** Public: numbers and the days the office is closed, never names (A-22). The fees and minutes are what the forms offer or announce («urgent», a home visit). */
   @Get()
   @AllowAnonymous()
   @Throttle({ default: { limit: 60, ttl: 60_000 } })
   async online() {
     const s = await readSettings();
     return { online: await cachedOnlineCount(), freeNow: await cachedFreeNow(), urgentFeeCredits: s["urgent.fee_credits"], urgentMinutes: s["urgent.deadline_minutes"],
-      visitFeeCredits: s["jobs.visit_fee_credits"] };
+      visitFeeCredits: s["jobs.visit_fee_credits"], officeClosedDays: (s["office.closed_days"] as string[]).filter((d) => d >= tehranDay()) };
   }
 
   @Get("me")

@@ -14,6 +14,11 @@ const CASHOUT_SOURCES = ["refund", "purchase", "plan"] as const;
 const cashoutSources = (v: unknown): v is string[] =>
   Array.isArray(v) && v.length > 0 && v.every((s) => (CASHOUT_SOURCES as readonly unknown[]).includes(s)) && new Set(v).size === v.length;
 
+/** Persian calendar dates like "1405-10-05", each once; the first six months have 31 days, the others at most 30. */
+const PERSIAN_DAY = /^14[0-9]{2}-(0[1-6]-(0[1-9]|[12][0-9]|3[01])|(0[7-9]|1[0-2])-(0[1-9]|[12][0-9]|30))$/;
+const persianDays = (v: unknown): v is string[] =>
+  Array.isArray(v) && v.length <= 100 && v.every((d) => typeof d === "string" && PERSIAN_DAY.test(d)) && new Set(v).size === v.length;
+
 /** Setting keys, their defaults and validators. Only md may change them (rules.ts: settings.edit). */
 export const SETTING_KEYS = {
   stage: { default: 0, valid: nonNegInt },
@@ -46,6 +51,8 @@ export const SETTING_KEYS = {
   // money project 5: urgent option (claude/Poshtiban_PC_Urgent_Design.md); fee 0 turns it off
   "urgent.fee_credits": { default: 30, valid: nonNegInt },
   "urgent.deadline_minutes": { default: 15, valid: minutesOfDay },
+  // days the owner closes the office, besides the public holidays the site knows (assets/js/site/app.js OFFICE_HOLIDAYS)
+  "office.closed_days": { default: [] as string[], valid: persianDays },
 } as const;
 export type SettingKey = keyof typeof SETTING_KEYS;
 
