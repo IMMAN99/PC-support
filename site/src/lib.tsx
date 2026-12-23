@@ -10,17 +10,17 @@ export const PROBLEMS: Problem[] = ["bsod", "slow", "wifi", "fan"];
 const DICT: Record<Lang, Record<string, string>> = { fa, en: {} };
 /** Persian comes with the page (it is also the fallback); English is downloaded when someone chooses it. */
 export const loadCopy = async (lang: Lang) => { if (lang === "en") DICT.en = (await import("./copy.en.json")).default; };
-/** Words the live site does not have, because only a prototype needs them. New copy: not approved yet. `demo.from` (price line, approved 2026-12-23) stays in the real site. */
-const DEMO: Record<Lang, Record<string, string>> = {
-  fa: { "demo.note": "این یک نمونهٔ طراحی است؛ چیزی فرستاده یا ثبت نمی‌شود.", "demo.foot": "نمونهٔ طراحی با Glisse", "demo.from": "{min} دقیقهٔ اول ریموت رایگان؛ کارها از {credits} اعتبار ({toman} تومان)" },
-  en: { "demo.note": "This is a design prototype; nothing is sent or saved.", "demo.foot": "Design prototype with Glisse", "demo.from": "First {min} minutes of remote help free; jobs from {credits} credits ({toman} Toman)" },
+/** The one text today's page does not have: the price line, approved 2026-12-23. */
+const OWN: Record<Lang, Record<string, string>> = {
+  fa: { "own.from": "{min} دقیقهٔ اول ریموت رایگان؛ کارها از {credits} اعتبار ({toman} تومان)" },
+  en: { "own.from": "First {min} minutes of remote help free; jobs from {credits} credits ({toman} Toman)" },
 };
 
 export interface Site { lang: Lang; t: (key: string, p?: Record<string, string | number>) => string; n: (v: number) => string; digits: (v: string | number) => string; open: (what: "remote" | "booking" | "track" | "menu" | "chat" | "login" | "aikey" | "consent" | "privacy" | "terms" | "cookies" | null, arg?: string) => void }
 export const makeSite = (lang: Lang, open: Site["open"]): Site => {
   const n = (v: number) => v.toLocaleString(lang === "fa" ? "fa-IR" : "en-US");
   const digits = (v: string | number) => lang === "fa" ? String(v).replace(/\d/g, (d) => "۰۱۲۳۴۵۶۷۸۹"[+d]) : String(v);   // a phone number or code: no grouping
-  return { lang, n, digits, open, t: (k, p) => (DICT[lang][k] ?? DEMO[lang][k] ?? DICT.fa[k] ?? k).replace(/\{(\w+)\}/g, (m, x: string) => (p && x in p ? (typeof p[x] === "number" ? n(p[x]) : p[x]) : m)) };
+  return { lang, n, digits, open, t: (k, p) => (DICT[lang][k] ?? OWN[lang][k] ?? DICT.fa[k] ?? k).replace(/\{(\w+)\}/g, (m, x: string) => (p && x in p ? (typeof p[x] === "number" ? n(p[x]) : p[x]) : m)) };
 };
 export const Ctx = createContext<Site>(null!);
 export const useSite = () => useContext(Ctx);

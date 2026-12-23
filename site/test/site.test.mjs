@@ -64,22 +64,22 @@ test("office open or closed: the same answer as the live page at every hour of t
 });
 
 test("every text the code asks for exists in Persian and English", () => {
-  const fa = JSON.parse(read("src/copy.fa.json")), en = JSON.parse(read("src/copy.en.json")), demo = read("src/lib.tsx");
+  const fa = JSON.parse(read("src/copy.fa.json")), en = JSON.parse(read("src/copy.en.json")), own = read("src/lib.tsx");
   const code = readdirSync(at("src")).filter((f) => f.endsWith(".tsx")).map((f) => read(`src/${f}`)).join("\n");
   const keys = new Set([...code.matchAll(/\bt\("([a-z][\w.]+)"/g)].map((m) => m[1]));
   for (const m of (code + read("src/ai.ts")).matchAll(/"((?:ai|aikey|aisettings)\.[a-z][\w.]+)"/g)) keys.add(m[1]);
   for (const m of read("src/photo.ts").matchAll(/"((?:image|notes|noocr|none|text)\.[a-z.]+|title|limit)"/g)) keys.add(`ai.ocr.r.${m[1]}`);
   assert.ok(keys.size > 150, `${keys.size}`);
-  for (const k of keys) if (!k.startsWith("demo.")) { assert.ok(fa[k], `fa ${k}`); assert.ok(en[k], `en ${k}`); } else assert.ok(demo.includes(`"${k}"`), k);
+  for (const k of keys) if (!k.startsWith("own.")) { assert.ok(fa[k], `fa ${k}`); assert.ok(en[k], `en ${k}`); } else assert.equal(own.split(`"${k}"`).length, 3, k);
   assert.deepEqual(Object.keys(fa).filter((k) => !(k in en)), []);
 });
 
 test("the built page is ready before the script, light, and talks only to our own server through one file", { skip: !existsSync(at("dist/index.html")) && "run npm run build first" }, () => {
-  const html = read("dist/index.html"), css = readdirSync(at("dist/assets")).filter((f) => f.endsWith(".css"));
+  const html = read("dist/index.html"), css = readdirSync(at("dist/assets/js")).filter((f) => f.endsWith(".css"));
   assert.match(html, /<h1[^>]*>عیب‌یاب هوشمند/);
   for (const e of ["404", "50x"]) assert.match(read(`dist/${e}.html`), /<h1>/);
   assert.equal(css.length, 1);
-  assert.ok(readFileSync(at(`dist/assets/${css[0]}`)).length < 120_000, "fonts must stay outside the CSS");
+  assert.ok(readFileSync(at(`dist/assets/js/${css[0]}`)).length < 120_000, "fonts must stay outside the CSS");
   for (const f of readdirSync(at("src")).filter((x) => /\.tsx?$/.test(x) && x !== "api.ts" && x !== "ai.ts")) assert.doesNotMatch(read(`src/${f}`), /\bfetch\(|XMLHttpRequest|sendBeacon|WebSocket/, `${f}: only api.ts talks to a server`);
   assert.deepEqual([...read("src/api.ts").matchAll(/\bfetch\(([^,]*)/g)].map((m) => m[1]), ["BASE + path"], "and only to our own");
   assert.equal(read("src/ai.ts").match(/\bfetch\(/g).length, 1, "ai.ts: one call, to the service the visitor chose (extras.test.tsx: never without a key)");
@@ -96,4 +96,23 @@ test("the build carries the licences of the packages inside it", { skip: !exists
 test("light and dark share Glisse's shine values, so a theme change redraws no rim (G-02)", () => {
   const dark = read("node_modules/glisse/dist/styles.css").match(/:root\[data-theme="?dark"?\][^{]*\{[^}]*\}|\[data-theme="?dark"?\][^{]*\{[^}]*\}/g).join(""), ours = read("../assets/glisse-tokens.css");
   for (const name of ["--lg-rim-shine", "--lg-field-shine"]) assert.equal(ours.match(new RegExp(`${name}: ([\\d.]+)`))?.[1], dark.match(new RegExp(`${name}: ([\\d.]+)`))[1].replace(/^\./, "0."));
+});
+
+test("before the first paint: the live page's rule for theme and language", () => {
+  const boot = read("src/theme.js"), html = read(`../${readdirSync(at("..")).find((f) => f.endsWith(".html"))}`), i = html.indexOf("chooseLang: function"), choose = vm.runInNewContext(`(${html.slice(i + 12, html.indexOf("},\n", i) + 1)})`, { URLSearchParams });
+  const yes = { poshtiban_consent: '{"prefs":true}' }, no = { poshtiban_consent: '{"prefs":false}' };
+  for (const kept of [{}, { ...yes, poshtiban_lang: "en", poshtiban_theme: "dark" }, { ...no, poshtiban_lang: "en", poshtiban_theme: "dark" }, { ...yes, poshtiban_lang: "xx", poshtiban_theme: "auto" }, { poshtiban_consent: "{", poshtiban_lang: "en" }])
+    for (const search of ["", "?lang=en", "?lang=fa", "?lang=de", "?lang=en&lang=en", "?lang=en&lang=fa", "?x=1&lang=en"]) for (const page of [undefined, "404"]) {
+      const root = { lang: "fa", dir: "rtl", dataset: { ...(page && { page }) } };
+      vm.runInNewContext(boot, { document: { documentElement: root }, location: { search }, URLSearchParams, setTimeout() {}, matchMedia: () => ({ matches: false }), localStorage: { getItem: (k) => kept[k] ?? null } });
+      const allowed = kept.poshtiban_consent === yes.poshtiban_consent, want = page ? "fa" : choose(search, () => allowed ? kept.poshtiban_lang : null);
+      assert.deepEqual([root.lang, root.dir, root.dataset.theme], [want, want === "en" ? "ltr" : "rtl", allowed && kept.poshtiban_theme === "dark" ? "dark" : "light"], `${search} ${JSON.stringify(kept)}`);
+    }
+});
+
+test("title and description are the live page's; no prototype words are left", () => {
+  const live = read(`../${readdirSync(at("..")).find((f) => f.endsWith(".html"))}`), fa = JSON.parse(read("src/copy.fa.json")), page = read("index.html");
+  assert.equal(page.match(/<title>(.*)<\/title>/)[1], live.match(/<title>(.*)<\/title>/)[1]); assert.equal(fa["meta.title"], page.match(/<title>(.*)<\/title>/)[1]); assert.ok(live.includes(`content="${fa["meta.description"]}"`));
+  const words = readdirSync(at("src")).map((f) => read(`src/${f}`)).join("");
+  assert.doesNotMatch(words, /نمونهٔ طراحی|design prototype/i);
 });

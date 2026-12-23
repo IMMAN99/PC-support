@@ -10,8 +10,6 @@ export const rules = () => window as unknown as ConsentRules;
 const record = (): { v: string; prefs: boolean } | null => { try { return JSON.parse(localStorage.getItem("poshtiban_consent") ?? "null"); } catch { return null; } };
 /** False: never asked, or asked for an older version of the texts. */
 export const chosen = () => record()?.v === rules().CONSENT_VERSION;
-/** The language kept from an earlier visit; only with a yes. */
-export const keptLang = () => { try { return record()?.prefs === true ? localStorage.getItem("poshtiban_lang") : null; } catch { return null; } };
 
 function useChoice(done: () => void) {
   const { t, lang } = useSite();

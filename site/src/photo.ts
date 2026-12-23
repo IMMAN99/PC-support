@@ -1,5 +1,6 @@
 /* Reading the English text in a photo on the visitor's own device: Tesseract from our own site (assets/vendor), downloaded only when it is used.
    Same steps and texts as the live page (assets/js/site/app.js: processVisionFile, extractVisibleTextFromImage, buildVisionOcrFallbackReport). */
+import { web } from "./api";
 import type { Photo } from "./ai";
 
 /** At most 1200 px; a PNG screenshot stays PNG up to 1.5 MB, because JPEG blurs small text. */
@@ -26,6 +27,7 @@ const load = () => loading ??= new Promise<Ocr>((ok, no) => {
   document.head.append(s);
 });
 export async function readText(url: string, progress: (percent: number) => void): Promise<string> {
+  if (!web || import.meta.env.VITE_OFFLINE) throw new Error("OCR_OFFLINE");   // the one-file page has no library beside it
   const r = await (await load()).recognize(url, "eng", {
     workerPath: at("worker.min.js"), corePath: at(""), langPath: at(""), workerBlobURL: false,
     cacheMethod: "none",   // the library would keep its language file in the browser; we promise to store nothing without a yes

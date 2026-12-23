@@ -6,7 +6,8 @@ interface HumanCheck { POSHTIBAN_CONFIG?: { humanCheckWorker: string }; humanChe
 export interface Reply { status: number; data: any }
 export interface Failure { timedOut?: boolean; aborted?: boolean; networkError?: boolean; offlineHint?: boolean }
 
-const web = typeof location !== "undefined" && /^https?:$/.test(location.protocol);
+/** False when the page is opened as a file. */
+export const web = typeof location !== "undefined" && /^https?:$/.test(location.protocol);
 /** Same origin over http(s); opened as a file there is no server, and nothing is sent. */
 const BASE = web ? "" : null;
 /** The portal's address: set at build time, or the local portal beside a local site. */

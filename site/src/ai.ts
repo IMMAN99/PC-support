@@ -141,7 +141,7 @@ export async function answerPhoto(photo: Photo, notes: string, how: How & { prog
   if (r && !r.failed) return { ...r, kase };
   const { readText, report } = await import("./photo");
   let read = "", failed = "";
-  try { read = await readText(photo.url, how.progress); } catch (e) { failed = (e as Error).message === "OCR_LIBRARY_LOAD_FAILED" ? "loadfailed" : "failed"; }
+  try { read = await readText(photo.url, how.progress); } catch (e) { failed = { OCR_LIBRARY_LOAD_FAILED: "loadfailed", OCR_OFFLINE: "offline" }[(e as Error).message] ?? "failed"; }
   const q = `${read} ${notes}`.trim(), tip = q ? g.respond(kase, q, { lang }) : null, help = tip?.route === "answer" ? tip.markdown : "";
   const parts = failed ? [`### ${t("ai.ocr.title.fallback")}`, t(r ? "ai.photo.noservice" : "ai.photo.nokey"), help, t("ai.ocr.status").replace("{detail}", t(`ai.ocr.${failed}`))] : [report(t, read, notes, false), help];
   return { kase, text: parts.filter(Boolean).join("\n\n"), note: r?.note };

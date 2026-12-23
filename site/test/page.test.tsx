@@ -7,7 +7,7 @@ import fa from "../src/copy.fa.json";
 import en from "../src/copy.en.json";
 import { Root } from "../src/root";
 
-beforeEach(() => { localStorage.clear(); document.documentElement.dataset.theme = "light"; render(<Root lang="fa" />); });
+beforeEach(() => { history.replaceState(null, "", "/"); localStorage.clear(); document.documentElement.dataset.theme = "light"; render(<Root lang="fa" />); });
 afterEach(cleanup);
 const press = (name: string, i = 0) => fireEvent.click(screen.getAllByRole("button", { name })[i]);
 const shown = () => waitFor(() => { const d = [...document.querySelectorAll<HTMLDialogElement>("dialog[open]")].at(-1); if (!d) throw new Error("no window"); return d; });
@@ -75,4 +75,19 @@ it("the footer leads to every part of the page, to tracking and back to the top"
   expect(document.querySelector("footer")!.textContent).toContain(fa["footer.fax"]);
   fireEvent.click(within(nav).getByRole("button", { name: fa["footer.track"] }));
   expect((await shown()).querySelector("#track-form")).not.toBeNull();
+});
+
+it("the address and the title follow the language, and nothing else in the address changes", async () => {
+  history.replaceState(null, "", "/?x=1#faq"); press("English");
+  await screen.findByText(en["help.title"]); expect(location.search + location.hash).toBe("?x=1&lang=en#faq"); expect(document.title).toBe(en["meta.title"]);
+  press("فارسی"); await screen.findByText(fa["help.title"]); expect(location.search + location.hash).toBe("?x=1#faq"); expect(document.title).toBe(fa["meta.title"]);
+});
+
+it("#privacy opens the legal texts, and closing clears the address; today's section addresses still lead to their part", async () => {
+  location.hash = "#terms"; const d = await shown(); await waitFor(() => expect(d.querySelector(".legal")).not.toBeNull());
+  expect(within(d).getByRole("radio", { name: fa["legal.tab.terms"] }).getAttribute("aria-checked")).toBe("true");
+  fireEvent(d, new Event("cancel", { cancelable: true })); await waitFor(() => expect(location.hash).toBe(""));
+  const seen: string[] = [], real = Element.prototype.scrollIntoView; Element.prototype.scrollIntoView = function () { seen.push(this.id); };
+  for (const [old, now] of [["remote-support", "remote"], ["ai-diagnostic", "check"], ["slow-pc", "slow"]]) { location.hash = old; await waitFor(() => expect(seen).toContain(now)); }
+  Element.prototype.scrollIntoView = real;
 });

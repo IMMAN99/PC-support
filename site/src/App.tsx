@@ -14,6 +14,8 @@ import { useLive } from "./live";
 import { RemoteForm } from "./remote";
 
 export const LINKS: [id: string, key: string][] = [["check", "nav.ai"], ["remote", "nav.remote"], ["slow", "nav.slow"], ["plans", "nav.plans"], ["office", "nav.office"]];
+/** Section addresses of the page before this one: links to them are in use (assets/pages, saved links). */
+const OLD: Record<string, string> = { "ai-diagnostic": "check", "remote-support": "remote", "slow-pc": "slow", "get-help": "help", overview: "top" };
 export const go = (id: string) => document.getElementById(id)?.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
 
 export function App({ first = "fa" }: { first?: Lang }) {
@@ -29,7 +31,15 @@ export function App({ first = "fa" }: { first?: Lang }) {
   const { t } = site, { portal, session } = useLive(), account = session ? session.name || t("login.panel") : t("login.label");
 
   useLayoutEffect(() => { setAskCookies(!chosen()); setKeys(oldKey()); setDark(document.documentElement.dataset.theme === "dark"); }, []);   // after the ready-made HTML, which is the same for everyone
-  useEffect(() => { const r = document.documentElement; r.lang = lang; r.dir = lang === "fa" ? "rtl" : "ltr"; }, [lang]);
+  useEffect(() => {
+    const r = document.documentElement, meta = (q: string, v: string) => document.querySelector(`meta[${q}]`)?.setAttribute("content", v);
+    r.lang = lang; r.dir = lang === "fa" ? "rtl" : "ltr"; document.title = t("meta.title"); meta('name="description"', t("meta.description")); meta('property="og:locale"', lang === "fa" ? "fa_IR" : "en_US");
+  }, [lang, t]);
+  useEffect(() => {
+    const look = () => { const to = location.hash.slice(1); if (to === "privacy" || to === "terms" || to === "cookies") setLegal(to); else if (OLD[to]) document.getElementById(OLD[to])?.scrollIntoView(); };
+    look(); window.addEventListener("hashchange", look);
+    return () => window.removeEventListener("hashchange", look);
+  }, []);
   useEffect(() => {
     const seen = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) setHere(e.target.id); }), { rootMargin: "-45% 0px -50% 0px" });
     document.querySelectorAll("main > section[id]").forEach((s) => seen.observe(s));
@@ -37,7 +47,9 @@ export function App({ first = "fa" }: { first?: Lang }) {
   }, []);
 
   const flip = () => { const mode = document.documentElement.dataset.theme = dark ? "light" : "dark"; rules().__poshtibanThemeMode = mode; rules().consentStore("poshtiban_theme", mode); startTransition(() => setDark(!dark)); }, other: Lang = lang === "fa" ? "en" : "fa";
-  const speak = () => void loadCopy(other).then(() => { rules().consentStore("poshtiban_lang", other); setLang(other); });
+  const speak = () => void loadCopy(other).then(() => {
+    const u = new URL(location.href); if (other === "en") u.searchParams.set("lang", "en"); else u.searchParams.delete("lang"); history.replaceState(null, "", u);
+    rules().consentStore("poshtiban_lang", other); setLang(other); });
   const theme = t("theme.label", { mode: t(dark ? "theme.dark" : "theme.light") });
   // each part is drawn again only when its own content changes, not on every scroll step, theme change or opened window
   const page = useMemo(() => <>
@@ -85,7 +97,7 @@ export function App({ first = "fa" }: { first?: Lang }) {
       <Login open={shown === "login"} onOpenChange={shut} />
       <AiKey open={keys} onOpenChange={setKeys} />
       <ConsentSettings open={shown === "consent"} onOpenChange={shut} done={() => { setShown(null); setAskCookies(false); }} />
-      <Legal which={legal} onOpenChange={(o) => { if (!o) setLegal(null); }} />
+      <Legal which={legal} onOpenChange={(o) => { if (o) return; setLegal(null); if (/^#(privacy|terms|cookies)$/.test(location.hash)) history.replaceState(null, "", location.pathname + location.search); }} />
       {askCookies && <Consent done={() => setAskCookies(false)} />}
       <Toast />
     </Ctx.Provider>

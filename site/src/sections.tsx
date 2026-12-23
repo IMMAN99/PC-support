@@ -40,7 +40,7 @@ export function Hero({ problem, pick, run }: { problem: Problem; pick: (p: Probl
         <div><Input id="ask" size="lg" icon={<Icon name="spark" />} placeholder={t("hero.ask.placeholder")} value={ask} onValueChange={(v) => { setAsk(v); setHint(false); }} aria-describedby="ask-hint" />
           <Button size="lg" type="submit" variant="filled">{t("hero.ask.button")}</Button></div>
         <p id="ask-hint" role="status">{hint && t("ai.hint.empty")}</p>
-        <p className="from">{t("demo.from", { min: 15, credits: LOWEST, toman: LOWEST * TOMAN })}</p>
+        <p className="from">{t("own.from", { min: 15, credits: LOWEST, toman: LOWEST * TOMAN })}</p>
         <ul className="trust"><li><Icon name="shield" />{t("hero.trust.permission")}</li><li><Icon name="clock" /><OfficeNow or={t("hero.trust.office")} /></li><li><Icon name="user" /><Online /></li></ul>
       </form>
       <div className="stage">
@@ -270,7 +270,7 @@ export function Footer() {
         <div><b>{t("footer.phone.label")}</b><p><a href={TEL} dir="ltr">{t("footer.phone")}</a> {t("footer.fax.label")} <span dir="ltr">{t("footer.fax")}</span></p>
           <a className="up" href="#top">{t("footer.top.aria")}<Icon name="up" /></a></div>
       </div>
-      <p className="fine">{t("footer.copyright")} · {t("footer.operator.lead")} {t("footer.operator.name")} · {t("demo.foot")} · <button type="button" className="link" onClick={() => open("consent")}>{t("footer.cookie.settings")}</button></p>
+      <p className="fine">{t("footer.copyright")} · {t("footer.operator.lead")} {t("footer.operator.name")} · <button type="button" className="link" onClick={() => open("consent")}>{t("footer.cookie.settings")}</button></p>
       <p className="fine legal-links">{(["privacy", "terms", "cookies"] as const).map((k) => <button key={k} type="button" className="link" onClick={() => open(k)}>{t(`legal.tab.${k}`)}</button>)}</p>
     </footer>
   );

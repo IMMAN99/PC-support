@@ -12,9 +12,9 @@ for (const m of html.matchAll(/<[^>]*data-i18n-attr="([^"]+)"[^>]*>/g)) for (con
   const [a, k] = p.split(":").map((x) => x.trim()), v = m[0].match(new RegExp(` ${a}="([^"]*)"`));
   if (k && v) fa[k] ??= v[1];
 }
-Object.assign(fa, dict.fa);
+Object.assign(fa, dict.fa, { "meta.title": html.match(/<title>(.*?)<\/title>/)[1], "meta.description": html.match(/<meta name="description" content="([^"]*)"/)[1] });
 const src = ["App", "sections", "overlays", "guide", "booking", "legal", "lib", "remote", "request", "track", "live", "consent", "aikey"].map((f) => readFileSync(new URL(`../src/${f}.tsx`, import.meta.url), "utf8")).join("\n");
-const prefixes = /^(hero|office|sim|plans|slow|bench|help|remote|faq|rform|booking|consent|drawer|legal|ram|ai|track|footer|theme|unit|price|nav|api|phonecode|rsuccess|humancheck|session|presence|link|form|login|aikey|aisettings)\./;
+const prefixes = /^(meta|hero|office|sim|plans|slow|bench|help|remote|faq|rform|booking|consent|drawer|legal|ram|ai|track|footer|theme|unit|price|nav|api|phonecode|rsuccess|humancheck|session|presence|link|form|login|aikey|aisettings)\./;
 const pick = (d) => Object.fromEntries(Object.entries(d).filter(([k]) => prefixes.test(k) || src.includes(`"${k}"`)).sort());
 const out = { fa: pick(fa), en: pick(dict.en) };
 // the approved 404 and 50x pages (assets/pages): title, text and the code line, in both languages

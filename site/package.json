@@ -2,7 +2,7 @@
   "name": "poshtiban-site-glisse",
   "version": "0.1.0",
   "private": true,
-  "description": "Prototype only: the public home page redrawn with Glisse (Liquid Glass). Not part of the production build.",
+  "description": "The public site drawn with Glisse (Liquid Glass). Real builds: tools/ops/build_glisse_site.py.",
   "type": "module",
   "engines": { "node": ">=22.12" },
   "scripts": {
