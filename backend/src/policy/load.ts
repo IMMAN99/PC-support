@@ -1,6 +1,5 @@
 import { BadRequestException } from "@nestjs/common";
 import { prisma } from "../prisma.js";
-import { writeAudit } from "../audit/audit.js";
 import { STAFF_ROLES, type Env, type Person, type StaffRole } from "./engine.js";
 
 const nonNegInt = (v: unknown): v is number => typeof v === "number" && Number.isInteger(v) && v >= 0 && v <= 2_000_000_000; // fits the database's integer
@@ -103,10 +102,10 @@ export async function loadEnv(): Promise<Env> {
   };
 }
 
-export async function setSetting(key: SettingKey, value: unknown, actorId: string): Promise<void> {
+export async function setSetting(key: SettingKey, value: unknown, actorId: string, db: Pick<typeof prisma, "setting" | "auditLog"> = prisma): Promise<void> {
   const spec = SETTING_KEYS[key];
   if (!spec || !spec.valid(value)) throw new BadRequestException("INVALID_VALUE");
-  const from = (await readSettings())[key];
-  await prisma.setting.upsert({ where: { key }, create: { key, value, updatedBy: actorId }, update: { value, updatedBy: actorId } });
-  await writeAudit({ action: "setting.changed", actorId, target: key, details: { key, from, to: value } });
+  const from = (await readSettings(db))[key];
+  await db.setting.upsert({ where: { key }, create: { key, value, updatedBy: actorId }, update: { value, updatedBy: actorId } });
+  await db.auditLog.create({ data: { action: "setting.changed", actorId, target: key, details: { key, from, to: value } as object } });
 }

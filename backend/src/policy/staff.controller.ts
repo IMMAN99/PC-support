@@ -1,10 +1,11 @@
 import { BadRequestException, Body, ConflictException, Controller, ForbiddenException, Get, HttpCode, NotFoundException, Param, Put,
-  Req } from "@nestjs/common";
+  Query, Req } from "@nestjs/common";
 import type { Request } from "express";
 import { Session, type UserSession } from "@thallesp/nestjs-better-auth";
 import { AdminOnly } from "../auth/admin-only.decorator.js";
 import { writeAudit } from "../audit/audit.js";
 import { prisma } from "../prisma.js";
+import { bookedIn, setClosedDays } from "../reservations/closing.js";
 import { Can } from "./can.decorator.js";
 import { decide, STAFF_ROLES, type StaffRole } from "./engine.js";
 import { loadEnv, loadPerson, readSettings, setSetting, SETTING_KEYS, type SettingKey } from "./load.js";
@@ -72,8 +73,14 @@ export class StaffController {
   @HttpCode(204)
   async setSetting(@Param("key") key: string, @Body() body: { value?: unknown }, @Req() req: AdminReq) {
     if (!Object.hasOwn(SETTING_KEYS, key)) throw new NotFoundException();
+    if (key === "office.closed_days") return setClosedDays(body.value, req.session.user.id); // marks the reservations of that time too
     await setSetting(key as SettingKey, body.value, req.session.user.id);
   }
+
+  /** How many people have an office reservation in this closing; the card asks before it closes. */
+  @Get("office-days/booked")
+  @Can("settings.edit")
+  async booked(@Query("closing") closing: unknown) { return { count: await bookedIn(String(closing)) }; }
 }
 
 /** What the signed-in person may do, for the portal menu. Any signed-in account; non-staff get empty lists. */
