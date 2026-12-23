@@ -62,7 +62,7 @@ export function PlanCard({ preselect }: { preselect?: string | null }) {
         {devices.length ? <ul className="plain">{devices.map((d) => { const id = norm(d.remoteId!); return <li key={d.id}>
           <label className="chip"><input type="checkbox" checked={chosen.includes(id)} onChange={() => toggle(id)} />{d.label}</label>
         </li>; })}</ul> : <p className="muted">اول در «اطلاعات من» رایانه‌ای با شناسهٔ ریموت اضافه کن.</p>}
-        <button type="button" className="btn" disabled={save.busy || !devices.length} onClick={saveDevices}>ذخیره</button>
+        <button type="button" className="btn-ghost" disabled={save.busy || !devices.length} onClick={saveDevices}>ذخیره</button>
         <ErrorNote error={save.error} />
       </> : <>
         <p className="muted small">هر ماه اعتبار، بررسی رایگان در هر درخواست از رایانه‌های طرح، و اولویت در صف، ۴ بار در ماه.</p>

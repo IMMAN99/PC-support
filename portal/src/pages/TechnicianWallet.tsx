@@ -78,7 +78,7 @@ export function TechnicianWallet() {
           <p className="muted small">بعد از تغییر شبا، تا {n(w.shebaWaitDays ?? 7)} روز نمی‌توانی برداشت کنی.</p>
           <label className="field"><span>شماره شبا</span><input dir="ltr" placeholder="IR…" value={sh.sheba} onChange={(e) => setSh({ ...sh, sheba: e.target.value })} /></label>
           <label className="field"><span>نام صاحب حساب</span><input value={sh.holder} onChange={(e) => setSh({ ...sh, holder: e.target.value })} /></label>
-          <button type="button" className="btn" disabled={save.busy} onClick={saveSheba}>ذخیره</button>
+          <button type="button" className="btn-ghost" disabled={save.busy} onClick={saveSheba}>ذخیره</button>
           <FreshError error={save.error} />
         </section>
 
