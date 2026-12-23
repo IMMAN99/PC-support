@@ -285,7 +285,7 @@ export function AdminDebts() {
       {pay?.id === d.technicianId && <div className="onsite-panel">
         <label className="field"><span>مبلغ (تومان)</span><input inputMode="numeric" value={pay.amount} onChange={(e) => setPay({ ...pay, amount: e.target.value })} /></label>
         <label className="field"><span>کد پیگیری بانک</span><input dir="ltr" maxLength={40} value={pay.bankRef} onChange={(e) => setPay({ ...pay, bankRef: e.target.value })} /></label>
-        <button type="button" className="btn btn-primary" disabled={act.busy || !(num(pay.amount) >= 1000) || pay.bankRef.trim().length < 4} onClick={send}>ثبت</button>
+        <button type="button" className="btn btn-primary" disabled={act.busy || !(num(pay.amount) >= Math.min(1000, d.owed)) || pay.bankRef.trim().length < 4} onClick={send}>ثبت</button>
       </div>}
     </li>)}</ul> : <p className="muted">هنوز کیف پولی نیست.</p>)}
   </main>;

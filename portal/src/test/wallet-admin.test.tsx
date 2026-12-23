@@ -28,6 +28,18 @@ const P = (status: string, extra: Record<string, unknown> = {}) => ({ id: `p-${s
   status, preparedBy: status === "requested" ? null : "b1", approvedBy: ["approved", "paid"].includes(status) ? "f1" : null, createdAt: "2026-12-19T08:00:00Z", ...extra });
 
 describe("staff wallets and payouts", () => {
+  it("finance can clear a last debt under 1,000 Toman, but only the whole of it", async () => {
+    serve(FINANCE, { "/api/admin/debts/t2/repayment": () => [201, {}], "/api/admin/wallets": () => [200, [{ ...WALLETS[0], available: -700, owed: 700 }]] });
+    show("/admin/debts");
+    fireEvent.click(await screen.findByRole("button", { name: "ثبت بازپرداخت رضا" }));
+    fireEvent.change(screen.getByLabelText("کد پیگیری بانک"), { target: { value: "REF-1" } });
+    const amount = (v: string) => fireEvent.change(screen.getByLabelText("مبلغ (تومان)"), { target: { value: v } });
+    const save = screen.getByRole("button", { name: "ثبت" }) as HTMLButtonElement;
+    amount("699"); expect(save.disabled).toBe(true);
+    amount("700"); expect(save.disabled).toBe(false);
+    fireEvent.click(save);
+    await waitFor(() => expect(calls.find((c) => c.url === "/api/admin/debts/t2/repayment")?.body).toEqual({ amountToman: 700, bankRef: "REF-1" }));
+  });
   it("wallets list shows owed first and opens a technician's lines", async () => {
     serve(FINANCE, {
       "/api/admin/wallets/t1": () => [200, { technicianId: "t1", name: "سارا", available: 705000, waiting: 441000, owed: 0, lines: [{ id: "l1", at: "2026-12-19T08:00:00Z", change: 441000, reason: "job_earning", requestCode: "R-1", availableAt: "2026-12-21T08:00:00Z", waiting: true }] }],
