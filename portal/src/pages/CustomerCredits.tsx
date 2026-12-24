@@ -18,6 +18,8 @@ const n = (v: number) => v.toLocaleString("fa-IR");
 const REASON: Record<string, string> = { purchase: "خرید اعتبار", adjustment: "اصلاح اعتبار", refund: "بازگشت اعتبار", cashout_hold: "درخواست برداشت", cashout_release: "بازگشت از برداشت", expire: "پایان اعتبار",
   job_hold: "نگه‌داشته برای کار", job_release: "برگشت از کار" };
 const CASHOUT_STATUS: Record<string, string> = { requested: "ثبت شد", prepared: "در حال بررسی", approved: "تأیید شد، در صف واریز", paid: "واریز شد", rejected: "رد شد", cancelled: "لغو شد" };
+const NEEDED = "pp-credit-needed";   // this tab was opened by a page that waits for the credit; it survives the trip to Zarinpal
+const session = { get: () => { try { return sessionStorage.getItem(NEEDED); } catch { return null; } }, set: (on: boolean) => { try { if (on) sessionStorage.setItem(NEEDED, "1"); else sessionStorage.removeItem(NEEDED); } catch { /* storage off: no hint */ } } };
 const OPEN = ["requested", "prepared", "approved"];
 
 /** «اعتبار من»: balance, buying credit through Zarinpal, cashing out refunded credit (design: claude/Poshtiban_PC_Credits_Payments_Design.md §13). */
@@ -25,7 +27,10 @@ export function CustomerCredits() {
   const [params] = useSearchParams();
   const [c, setC] = useState<Credits | null>(null);
   const [error, setError] = useState<unknown>(null);
-  const [custom, setCustom] = useState("");
+  const need = Number(params.get("need")) || 0;   // what is missing for the option the customer came from; a purchase is 30 to 3000
+  const [custom, setCustom] = useState(need > 0 ? String(Math.min(3000, Math.max(30, Math.ceil(need)))) : "");
+  const returned = params.has("payment");
+  useEffect(() => { if (!returned) session.set(need > 0); }, [need, returned]);
   const [co, setCo] = useState({ credits: "", sheba: "", holderName: "" });
   const buy = useAction(), cash = useAction();
   const load = useCallback(() => { api<Credits>("/api/customer/credits").then(setC).catch(setError); }, []);
@@ -56,6 +61,7 @@ export function CustomerCredits() {
         {back.status === "paid" ? (back.plan ? `پرداخت انجام شد و طرح ${back.plan === "home" ? "خانگی" : "دفتر"} فعال شد؛ ${n(back.credits)} اعتبار طرح به حسابت اضافه شد.` : `پرداخت انجام شد و ${n(back.credits)} اعتبار به حسابت اضافه شد.`)
           : back.status === "pending" ? "در حال بررسی پرداخت… چند دقیقهٔ دیگر دوباره سر بزن." : "پرداخت تأیید نشد. اگر پولی از حسابت کم شده، دوباره بررسی می‌شود و اعتبارش اضافه می‌شود؛ اگر تا فردا اضافه نشد، با پشتیبانی تماس بگیر."}
       </p>}
+      {back?.status === "paid" && session.get() && <p className="note" role="status">حالا به صفحه‌ای که باز گذاشتی برگرد و ادامه بده.</p>}
       {c && <>
         <div className="tiles">
           <div className="card tile"><strong className="tile-n">{n(c.available)}</strong><span>اعتبار قابل استفاده</span></div>
