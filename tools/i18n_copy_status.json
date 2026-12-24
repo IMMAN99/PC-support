@@ -2786,9 +2786,9 @@
     },
     "api.error.notEnoughCredits": {
       "from": null,
-      "to": "اعتبارت برای هزینهٔ آمدن کارشناس کافی نیست. اول از «اعتبار من» اعتبار بخر.",
+      "to": "اعتبارت کافی نیست. اول از «اعتبار من» اعتبار بخر.",
       "status": "approved",
-      "note": "Money project 2 (2026-12-17): booking a technician visit holds the visit fee from credits. Approved by the owner 2026-12-18."
+      "note": "Money project 2 (2026-12-17): booking a technician visit holds the visit fee from credits. Approved by the owner 2026-12-18. 2026-12-24: the portal's approved general sentence, because urgent requests use it too."
     },
     "plans.buy.plan": {
       "from": null,

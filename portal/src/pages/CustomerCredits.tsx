@@ -32,6 +32,7 @@ export function CustomerCredits() {
   const returned = params.has("payment");
   useEffect(() => { if (!returned) session.set(need > 0); }, [need, returned]);
   const [co, setCo] = useState({ credits: "", sheba: "", holderName: "" });
+  useEffect(() => { if (c && need > 0) document.getElementById("buy-credit")?.scrollIntoView?.(); }, [!!c, need]);   // past the plans, to the filled-in amount
   const buy = useAction(), cash = useAction();
   const load = useCallback(() => { api<Credits>("/api/customer/credits").then(setC).catch(setError); }, []);
   useEffect(load, [load]);
@@ -72,7 +73,7 @@ export function CustomerCredits() {
 
         <PlanCard preselect={params.get("plan")} />
 
-        <section className="card">
+        <section className="card" id="buy-credit">
           <h2><Icon name="inbox" />خرید اعتبار</h2>
           <p className="muted small">هر اعتبار {n(CREDIT_TOMAN)} تومان؛ از ۳۰۰ اعتبار ۵٪ و از ۹۰۰ اعتبار ۱۰٪ تخفیف. اعتبار خریداری‌شده تا ۱۲ ماه قابل استفاده است.</p>
           <ul className="plain credit-packs">{PACKS.map((p) => <li key={p} className="card">

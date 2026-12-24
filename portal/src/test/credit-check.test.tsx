@@ -25,7 +25,7 @@ beforeEach(() => {
       url === "/api/me" ? [200, CUSTOMER]
       : url === "/api/presence" ? [200, { online: 1, freeNow: 1, urgentFeeCredits: 30, urgentMinutes: 15, visitFeeCredits: 50 }]
       : url === "/api/customer/me" ? [200, { name: "سارا", phone: "09120000000", contactMethod: "phone", address: null, devices: [] }]
-      : url === "/api/customer/plan" ? [200, { active: null, paidAhead: [], plans: { home: { credits: 300, computers: 2, priceToman: 1995000 }, office: { credits: 900, computers: 10, priceToman: 5670000 } } }]
+      : url === "/api/customer/plan" ? [200, { active: null, paidAhead: [], plans: { home: { credits: 300, off: 5, devices: 2, priceToman: 1995000 }, office: { credits: 900, off: 10, devices: 10, priceToman: 5670000 } } }]
       : url === "/api/customer/credit-check" ? (credit ? [200, credit] : [500, {}])
       : url === "/api/customer/credits" ? [200, { available: 20, cashable: 0, held: 0, history: [], payments, cashouts: [] }]
       : method === "POST" ? post
