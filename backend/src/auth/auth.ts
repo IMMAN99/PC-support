@@ -2,7 +2,7 @@ import { createHmac, randomUUID } from "node:crypto";
 import { betterAuth } from "better-auth";
 import { prismaAdapter } from "better-auth/adapters/prisma";
 import { APIError, createAuthMiddleware } from "better-auth/api";
-import { admin, emailOTP, phoneNumber, twoFactor, username, USERNAME_ERROR_CODES } from "better-auth/plugins";
+import { admin, emailOTP, oneTimeToken, phoneNumber, twoFactor, username, USERNAME_ERROR_CODES } from "better-auth/plugins";
 import { config } from "../config.js";
 import { prisma } from "../prisma.js";
 import { writeAudit } from "../audit/audit.js";
@@ -151,6 +151,8 @@ export const auth = betterAuth({
     admin({ defaultRole: "technician", adminRoles: ["admin"] }),
     twoFactor({ issuer: "Poshtiban PC" }),
     phonePlugin,
+    // Website → portal without a second code (portal-link.controller.ts): made only by our server, for customers; one use, one minute, stored hashed.
+    oneTimeToken({ expiresIn: 1, storeToken: "hashed", disableClientRequest: true }),
     emailOTP({
       storeOTP: { hash: async (otp) => codeKey("email", otp) },
       otpLength: 6, expiresIn: 300, allowedAttempts: 5, changeEmail: { enabled: true },

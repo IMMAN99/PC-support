@@ -32,6 +32,7 @@ API_ROUTES = {
     ("GET", "/api/presence"), ("GET", "/api/human-check"), ("POST", "/api/requests"), ("POST", "/api/requests/track"),
     ("POST", "/api/auth/phone-number/send-otp"), ("POST", "/api/auth/phone-number/verify"),
     ("GET", "/api/auth/get-session"), ("POST", "/api/auth/sign-out"), ("GET", "/api/customer/credit-check"),
+    ("GET", "/api/portal-link"),
 }
 MAX_API_BODY = 16 * 1024
 # Talk to the local backend directly, never through an outbound proxy from the environment.
@@ -77,16 +78,19 @@ class PreviewHandler(BaseHTTPRequestHandler):
                 headers[name] = self.headers[name]
         req = urllib.request.Request(API_UPSTREAM + path + ("?" + query if query else ""), data=body, method=method, headers=headers)
         cookies: list[tuple[str, str]] = []
+        kind = "application/json; charset=utf-8"
         try:
             with _api_opener.open(req, timeout=10) as res:
                 status, payload = res.status, res.read()
+                if path == "/api/portal-link":
+                    kind = "text/html; charset=utf-8"
                 cookies = [("Set-Cookie", c) for c in res.headers.get_all("Set-Cookie", [])]
         except urllib.error.HTTPError as e:
             status, payload = e.code, e.read()
             cookies = [("Set-Cookie", c) for c in e.headers.get_all("Set-Cookie", [])]
         except (urllib.error.URLError, OSError):
             status, payload = 502, b'{"message":"API_UNREACHABLE"}'
-        self._respond(status, payload, "application/json; charset=utf-8", False, cookies)
+        self._respond(status, payload, kind, False, cookies)
 
     @staticmethod
     def _map_file(path: str) -> "tuple[bytes, str] | None":

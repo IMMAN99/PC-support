@@ -19,6 +19,19 @@ function clearSearchKeys() {
   } catch { /* storage unavailable: nothing stored */ }
 }
 
+/** A customer who comes from the website brings a one-time ticket after # (backend: portal-link.controller.ts): it signs them in here without a second code.
+ *  A ticket that is old or already used changes nothing (the normal sign-in follows), and it never replaces a staff sign-in in this browser. */
+let arriving: Promise<void> | null = null;   // shared: React runs the first effect twice in development
+function spendTicket(): Promise<void> | null {
+  const token = /^#signin=([\w-]+)$/.exec(window.location.hash)?.[1];
+  if (!token) return arriving;
+  window.history.replaceState(window.history.state, "", window.location.pathname + window.location.search);
+  return arriving = (async () => {
+    const who = await api<Me>("/api/me").catch(() => null);
+    if (!who || who.role === "customer") await api("/api/auth/one-time-token/verify", { method: "POST", json: { token } }).catch(() => {});
+  })().finally(() => { arriving = null; });
+}
+
 const Ctx = createContext<SessionState>({ me: null, loading: true, refresh: async () => null, signOut: async () => {} });
 
 export function SessionProvider({ children }: { children: ReactNode }) {
@@ -45,7 +58,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     await api("/api/auth/sign-out", { method: "POST", json: {} }).catch(() => {});
     setMe(null);
   }, [me?.role]);
-  useEffect(() => { void refresh(); }, [refresh]);
+  useEffect(() => { const ticket = spendTicket(); void (ticket ? ticket.then(refresh) : refresh()); }, [refresh]);
   const staff = me?.role === "admin" && me.twoFactorEnabled ? me.id : null;
   const [perms, setPerms] = useState<{ roles: string[]; actions: string[] } | null>(null);
   const [failed, setFailed] = useState(false);

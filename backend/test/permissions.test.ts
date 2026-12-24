@@ -140,6 +140,7 @@ const MATRIX: Record<string, Cells> = {
   "POST /api/requests/:id/move":                         row(401, 403, 404, 403, 404),
   "GET /api/human-check":                                row(200, 200, 200, 200, 200),
   "GET /api/presence":                                   row(200, 200, 200, 200, 200),
+  "GET /api/portal-link":                                row(200, 200, 200, 200, 200), // opens the portal; only a customer gets a sign-in ticket
   "GET /api/map":                                        row(200, 200, 200, 200, 200), // the booking map, open like the form: the public web key or null
   "GET /api/map/address":                                row(400, 400, 400, 400, 400), // no point given
   "GET /api/map/search":                                 row(400, 400, 400, 400, 400),
@@ -320,6 +321,7 @@ const EXTRA: Record<string, [number, number]> = {
   "POST /api/requests/:id/move":                            [403, 403],
   "GET /api/human-check":                                   [200, 200],
   "GET /api/presence":                                      [200, 200],
+  "GET /api/portal-link":                                   [200, 200],
   "GET /api/map":                                           [200, 200],
   "GET /api/map/address":                                   [400, 400],
   "GET /api/map/search":                                    [400, 400],
