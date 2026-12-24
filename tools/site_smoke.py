@@ -31,7 +31,7 @@ MATRIX_WIDTHS = (320, 375, 768, 1024, 1280, 1440)
 HEADER_WIDTHS = (320, 360, 375)
 GROUP_NAMES = ("matrix", "focus", "visibility", "header", "zoom", "lang", "loader", "probes", "blocked", "partial",
                "recovery", "layers", "hero", "tiles", "tabs", "remote", "ai", "plans", "office", "faq", "consent", "perf", "links", "direction_mirror",
-               "production", "v3shell", "v3sections", "v3bg", "aifail", "drawer", "humancheck", "urgent")
+               "production", "v3shell", "v3sections", "v3bg", "aifail", "drawer", "humancheck", "urgent", "booking")
 
 # ----------------------------------------------------------------------------------------------- health
 CATEGORIES = ("pageerror", "onerror", "console_error", "console_warning", "requestfailed", "http", "missing_asset", "unhandledrejection")
@@ -3104,10 +3104,72 @@ def remote_drawing_phone_cap(page):
             "below_button": _ck(bool(a) and a["top"] >= a["btnBottom"] - 0.5, a and f"drawing top {a['top']:.1f}, buttons bottom {a['btnBottom']:.1f}")}
 
 
+DROPS_JS = """() => { const out = []; let seen = 0;
+  const lines = el => { const r = document.createRange(); r.selectNodeContents(el); return new Set([...r.getClientRects()].filter(b => b.width > 1).map(b => Math.round(b.top / 4))).size; };
+  for (const t of document.querySelectorAll('[aria-haspopup="listbox"][id$="-trigger"]')) { const key = t.id.slice(0, -8), box = document.getElementById(key + '-menu');
+    if (!t.offsetWidth) continue;
+    const label = document.getElementById(key + '-label'), arrow = document.getElementById(key + '-arrow');
+    for (const o of box.querySelectorAll('[role=option]')) { const text = o.querySelector('span').textContent.trim(); label.textContent = text; seen++;
+      const a = arrow.getBoundingClientRect(), l = label.getBoundingClientRect(), h = t.getBoundingClientRect().height;
+      if (lines(label) !== 1 || h > 52 || a.width < 14 || Math.min(a.right, l.right) - Math.max(a.left, l.left) > 0.5) out.push([key, text, 'field', lines(label), Math.round(h)]);
+      if (innerWidth >= 375 && label.scrollWidth > label.clientWidth + 1) out.push([key, text, 'cut']);
+      box.classList.remove('hidden'); const s = o.querySelector('span'); if (lines(s) !== 1 || innerWidth >= 375 && s.scrollWidth > s.clientWidth + 1) out.push([key, text, 'option', lines(s)]); box.classList.add('hidden'); } }
+  return { seen, out }; }"""
+
+
+def remote_dropdowns_one_line(page):
+    """Owner, 2026-12-24: no dropdown shows its text on more than one line. Every option of every dropdown, in the field and in the list; from 375 px nothing is cut either."""
+    out = {}
+    for w in (1280, 640, 375, 320):
+        page.set_viewport_size({"width": w, "height": 900}); page.evaluate("openRemoteModal()"); page.wait_for_timeout(250)
+        r = page.evaluate(DROPS_JS); page.evaluate("closeRemoteModal(); openAiSettingsModal()"); page.wait_for_timeout(150)
+        a = page.evaluate(DROPS_JS); page.evaluate("closeAiSettingsModal()")
+        out[f"w{w}"] = _ck(r["seen"] >= 12 and a["seen"] >= 3 and not r["out"] and not a["out"], f"{r['seen']}+{a['seen']} options; {(r['out'] + a['out'])[:4]}")
+    return out
+
+
+def booking_steps(page):
+    """The booking window by real clicks: what, where, when, contact and back again; one progress mark, 44 px targets, nothing cut or scrolled inside the window; the address goes out with plate and unit."""
+    STEP = """() => { const v = ['bookingStep1', 'bookingStepWhere', 'bookingStep2', 'bookingStep3', 'bookingStep4'].filter(i => __w2fp.shown(i)), win = document.querySelector('#bookingModal > div'),
+      p = document.getElementById('bookProg'), cur = [...p.children].findIndex(l => l.getAttribute('aria-current') === 'step'), el = document.getElementById(v[0]);
+      const small = [...win.querySelectorAll('button, a[href], input, textarea')].filter(e => e.offsetWidth && !e.closest('#calDaysGrid') && !e.matches('[type=checkbox]') && !e.closest('p')).filter(e => { const b = e.getBoundingClientRect(); return b.width < 43.5 || b.height < 43.5; }).map(e => e.id || e.textContent.trim().slice(0, 20));
+      const inner = [...win.querySelectorAll('*')].filter(e => /auto|scroll/.test(getComputedStyle(e).overflowY) && e.scrollHeight > e.clientHeight + 1 && e.tagName !== 'TEXTAREA').length;
+      const wide = [...win.querySelectorAll('.pp-win-ft button, .pp-prog li')].filter(e => e.offsetWidth && e.scrollWidth > e.clientWidth + 1).length;
+      return { v, cur, small, inner, wide, side: document.documentElement.scrollWidth - innerWidth, under: !p.hidden && p.previousElementSibling?.tagName === 'H3' && el.contains(p) }; }"""
+    out, sent = {}, []
+    page.route("**/api/requests", lambda r: (sent.append(json.loads(r.request.post_data)), r.fulfill(status=201, json={"code": "PC-ABC123"}))[1] if r.request.method == "POST" else r.fallback())
+    good = lambda s, name, i: s["v"] == [name] and s["cur"] == i and s["under"] and not s["small"] and not s["inner"] and not s["wide"] and s["side"] <= 0
+    page.evaluate("() => openBookingModal()"); page.wait_for_timeout(250)
+    page.click("#serviceCard_ram"); s = page.evaluate(STEP)
+    out["what"] = _ck(good(s, "bookingStep1", 0) and page.get_attribute("#serviceCard_ram", "aria-pressed") == "true", str(s))
+    page.click('[data-onclick="bookingStep1Next()"]'); s = page.evaluate(STEP)
+    out["where"] = _ck(good(s, "bookingStepWhere", 1) and not page.is_visible("#bookAddressInput"), str(s))
+    page.check('input[name="bookVisitChoice"][value="visit"]'); page.click('[data-onclick="bookingWhereNext()"]')
+    out["address_needed"] = _ck(page.is_visible("#bookingStepWhere") and page.is_visible("#bookAddressError") and page.evaluate("document.activeElement.id") == "bookAddressInput", "the error is next to the field and the field has focus")
+    page.fill("#bookAddressInput", "خیابان نمونه"); s = page.evaluate(STEP)
+    out["visit"] = _ck(good(s, "bookingStepWhere", 1) and not page.is_visible("#bookAddressError"), str(s))
+    page.fill("#bookPlateInput", "۱۲"); page.fill("#bookUnitInput", "۳")
+    page.click('[data-onclick="bookingWhereNext()"]'); s = page.evaluate(STEP); out["when"] = _ck(good(s, "bookingStep2", 2), str(s))
+    page.click("#bookingStep2 .pp-win-ft button:first-child"); out["back_keeps"] = _ck(page.is_visible("#bookingStepWhere") and page.input_value("#bookPlateInput") == "۱۲", "back shows the address again")
+    page.click('[data-onclick="bookingWhereNext()"]'); page.click("#bookingStep2 .pp-win-ft button:last-child"); s = page.evaluate(STEP); out["contact"] = _ck(good(s, "bookingStep3", 3), str(s))
+    page.fill("#bookNameInput", "Sara Test"); page.fill("#bookPhoneInput", "09121234567")
+    for i in ("Charger", "Backup", "Password"): page.check(f"#checkIntake{i}")
+    page.click("#bookSubmitBtn"); done = poll(page, "() => __w2fp.shown('bookingStep4')", 3000)
+    a = sent and sent[0].get("address")
+    out["sent"] = _ck(done and a == "خیابان نمونه، پلاک ۱۲، واحد ۳" and not page.is_visible("#bookProg"), f"done {done} address «{a}»")
+    page.evaluate("() => { closeBookingModal(); document.querySelector('input[name=bookVisitChoice][value=office]').click(); }"); page.unroute("**/api/requests")
+    return out
+
+
+def run_booking(ctx):
+    return [_hero_case(ctx, f"booking_steps_{w}", booking_steps, w) for w in (1280, 375, 320)] + [_en_run(ctx, f"booking_steps_en_{w}", booking_steps, w) for w in (1280, 320)]
+
+
 def run_remote(ctx):
     return [_hero_case(ctx, "remote_content_intact", remote_content_intact), _hero_case(ctx, "remote_content_intact_375", remote_content_intact, 375),
             _hero_case(ctx, "remote_intro_panel", remote_intro_panel), _hero_case(ctx, "remote_intro_panel_375", remote_intro_panel, 375),
             _hero_case(ctx, "remote_drawing_phone_cap", remote_drawing_phone_cap, 375),
+            _hero_case(ctx, "remote_dropdowns_one_line", remote_dropdowns_one_line), _en_run(ctx, "remote_dropdowns_one_line_en", remote_dropdowns_one_line),
             remote_no_server_text(ctx, "fa"), remote_no_server_text(ctx, "en")]
 
 
@@ -8022,8 +8084,9 @@ def visit_fee(ctx, lang):
              "en": ["A home visit costs 50 credits (350,000 Toman).", "50 credits for the visit; the price of the work is agreed with you after the device is checked", "Agreed with you after the device is checked", "40 credits (280,000 Toman)"]}[lang]
         page.evaluate("async () => { await refreshPresence(); openBookingModal(); }"); poll(page, "() => __w2fp.shown('bookingModal')", 1500)
         SHOWN, TEXT = "() => __w2fp.shown('bookVisitFee')", "() => document.getElementById('bookVisitFeeText').textContent.trim()"
-        PRICE = "() => { goToBookingStep(3); const p = document.getElementById('bookSummaryPriceText').textContent.trim(), b = __w2fp.shown('bookSummaryBuy'); goToBookingStep(1); return [p, b]; }"
+        PRICE = "() => { goToBookingStep(3); const p = document.getElementById('bookSummaryPriceText').textContent.trim(), b = __w2fp.shown('bookSummaryBuy'); goToBookingStep('where'); return [p, b]; }"
         FITS = "() => document.documentElement.scrollWidth <= innerWidth"
+        page.evaluate("() => goToBookingStep('where')")
         office = [page.evaluate(SHOWN), page.evaluate(PRICE)]
         page.locator('input[name="bookVisitChoice"][value="visit"]').check()
         shown, text, fits1 = poll(page, SHOWN, 1500), page.evaluate(TEXT), page.evaluate(FITS)
@@ -8032,7 +8095,7 @@ def visit_fee(ctx, lang):
         price = page.evaluate(PRICE)
         page.evaluate("() => goToBookingStep(3)"); fits3 = page.evaluate(FITS)
         if ctx.shots: page.locator("#bookSummaryPriceText").scroll_into_view_if_needed(); page.screenshot(path=f"{ctx.shots}/visit-fee-summary-{lang}.png")
-        page.evaluate("() => goToBookingStep(1)")
+        page.evaluate("() => goToBookingStep('where')")
         pres.update(visitFeeCredits=40); page.evaluate("() => refreshPresence()"); changed = page.evaluate(TEXT)
         pres.update(visitFeeCredits=0); page.evaluate("() => refreshPresence()"); free = [page.evaluate(SHOWN), page.evaluate(PRICE)]
         checks = {"office_says_nothing": _ck(office == [False, [W[2], False]], str(office)), "visit_shows_fee_and_rules": _ck(shown and text.startswith(W[0]) and len(text) > 200, text),
@@ -8055,7 +8118,7 @@ def run_urgent(ctx):
 GROUPS = {name: None for name in GROUP_NAMES}      # None = not built yet (later tasks)
 NARROWABLE = {"focus", "visibility", "probes", "blocked", "partial", "recovery"}
 GROUPS.update({"matrix": run_matrix, "focus": run_focus, "visibility": run_visibility, "header": run_header, "zoom": run_zoom, "perf": run_perf,
-               "probes": run_probes, "hero": run_hero, "tiles": run_tiles, "tabs": run_tabs, "remote": run_remote, "ai": run_ai, "plans": run_plans, "office": run_office, "faq": run_faq, "consent": run_consent, "layers": run_layers, "lang": run_lang, "production": run_production, "loader": run_loader, "direction_mirror": run_direction_mirror, "blocked": run_blocked, "partial": run_partial, "recovery": run_recovery, "v3shell": run_v3shell, "v3sections": run_v3sections, "v3bg": run_v3bg, "aifail": run_aifail, "drawer": run_drawer, "humancheck": run_humancheck, "urgent": run_urgent})
+               "probes": run_probes, "hero": run_hero, "tiles": run_tiles, "tabs": run_tabs, "remote": run_remote, "ai": run_ai, "plans": run_plans, "office": run_office, "faq": run_faq, "consent": run_consent, "layers": run_layers, "lang": run_lang, "production": run_production, "loader": run_loader, "direction_mirror": run_direction_mirror, "blocked": run_blocked, "partial": run_partial, "recovery": run_recovery, "v3shell": run_v3shell, "v3sections": run_v3sections, "v3bg": run_v3bg, "aifail": run_aifail, "drawer": run_drawer, "humancheck": run_humancheck, "urgent": run_urgent, "booking": run_booking})
 
 
 def main():

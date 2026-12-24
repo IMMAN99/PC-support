@@ -123,6 +123,7 @@ label.field > span { display: block; margin-bottom: 6px; }
 input:not([type]), input[type=text], input[type=email], input[type=password], input[type=tel], input[type=number], input[type=datetime-local], input[type=date], input[type=time], input[type=search], textarea, select {
   width: 100%; min-height: 44px; font: inherit; font-weight: 400; color: var(--ink); background: var(--card); border: 1px solid var(--field);
   border-radius: 12px; padding: 9px 12px; }
+select { text-overflow: ellipsis; white-space: nowrap; }   /* a dropdown never shows its text on two lines */
 input[type=file] { width: 100%; min-height: 44px; font: inherit; font-size: 14px; color: var(--ink); padding: 8px 10px; border: 2px dashed var(--field); border-radius: 12px; background: var(--card); }
 input[dir=ltr] { text-align: left; }
 textarea { min-height: 90px; resize: vertical; }

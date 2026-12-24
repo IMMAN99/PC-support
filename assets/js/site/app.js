@@ -1492,7 +1492,7 @@
       DROP_KEYS.forEach(key => {
         const input = document.getElementById(key), labelEl = document.getElementById(key + '-label');
         const text = input && labelEl && dropOptionText(key, input.value);
-        if (text) labelEl.textContent = text;
+        if (text) labelEl.textContent = labelEl.title = text;   // the title helps when a small phone cuts the text
       });
     }
     function selectModalDropdownOption(key, value, label, silent = false) {
@@ -1500,7 +1500,7 @@
       const input = document.getElementById(key);
       const labelEl = document.getElementById(key + '-label');
       if (input) input.value = value;
-      if (labelEl) labelEl.textContent = dropOptionText(key, value) || label;
+      if (labelEl) labelEl.textContent = labelEl.title = dropOptionText(key, value) || label;
 
       document.querySelectorAll('.' + key + '-opt').forEach(opt => {
         const active = opt.getAttribute('data-value') === value;
@@ -2828,25 +2828,7 @@ other: { name: "کار دیگر", type: "توضیح تو" }
         const card = document.getElementById(`serviceCard_${id}`);
         if (!card) return;
         const isSelected = selectedBookingServiceIds.has(id);
-        const chk = card.querySelector(".check-box");
-
-        if (card.tagName === "BUTTON") card.setAttribute("aria-pressed", String(isSelected));
-        if (isSelected) {
-          
-          card.classList.add("border-brand-blue", "bg-brand-blue/5", "dark:bg-brand-blue/10");
-          card.classList.remove("border-black/[0.08]", "dark:border-white/[0.08]");
-          if (chk) {
-            chk.textContent = "✓";
-            chk.className = "check-box w-5 h-5 rounded-lg bg-brand-blue text-white flex items-center justify-center text-xs font-bold shadow-sm transition-all";
-          }
-        } else {
-          card.classList.remove("border-brand-blue", "bg-brand-blue/5", "dark:bg-brand-blue/10");
-          card.classList.add("border-black/[0.08]", "dark:border-white/[0.08]");
-          if (chk) {
-            chk.textContent = "";
-            chk.className = "check-box w-5 h-5 rounded-lg border border-black/20 dark:border-white/20 flex items-center justify-center text-xs font-bold transition-all";
-          }
-        }
+        card.setAttribute("aria-pressed", String(isSelected));   // site.css draws the chosen look from it
       });
 
       const countText = document.getElementById("bookSelectedCountText");
@@ -3160,15 +3142,18 @@ other: { name: "کار دیگر", type: "توضیح تو" }
       btn.className = "book-time-btn p-3 rounded-2xl border border-brand-blue bg-brand-blue/10 text-brand-blue text-xs font-semibold flex items-center justify-center gap-2 transition";
     }
 
+    const BOOK_STEPS = ['bookingStep1', 'bookingStepWhere', 'bookingStep2', 'bookingStep3', 'bookingStep4'];
+    // step: 1 what, 'where', 2 when, 3 contact, 4 sent
     function goToBookingStep(step, keepFocus) {
       playHapticSound('click');
-      document.getElementById("bookingStep1").classList.add("hidden");
-      document.getElementById("bookingStep2").classList.add("hidden");
-      document.getElementById("bookingStep3").classList.add("hidden");
-      document.getElementById("bookingStep4").classList.add("hidden");
-
-      const target = document.getElementById(`bookingStep${step}`);
+      BOOK_STEPS.forEach(id => document.getElementById(id).classList.add("hidden"));
+      const target = document.getElementById(step === 'where' ? 'bookingStepWhere' : `bookingStep${step}`);
       if (target) target.classList.remove("hidden");
+      const prog = document.getElementById('bookProg'), at = BOOK_STEPS.indexOf(target?.id);
+      prog.hidden = at > 3;   // the "sent" view has no step
+      if (at >= 0 && at <= 3) target.querySelector('h3').after(prog);
+      [...prog.children].forEach((li, i) => { li.toggleAttribute('data-done', i < at); if (i === at) li.setAttribute('aria-current', 'step'); else li.removeAttribute('aria-current'); });
+      document.getElementById('bookingModal').scrollTop = 0;
 
       if (step === 2) {
         initBookingCalendar();
@@ -3215,7 +3200,10 @@ other: { name: "کار دیگر", type: "توضیح تو" }
       const on = VISIT_FEE > 0 && getBookVisitChoice() === 'visit';
       document.getElementById('bookVisitFee').classList.toggle('hidden', !on);
       document.getElementById('bookSummaryBuy').classList.toggle('hidden', !on);
-      document.getElementById('bookVisitFeeText').textContent = on ? T('booking.visit.fee', { credits: fmtNum(VISIT_FEE), toman: fmtToman(VISIT_FEE * PRICING.creditToman) }) : '';
+      // the first sentence is the amount, the rest are the rules
+      const [amount, rules] = on ? T('booking.visit.fee', { credits: fmtNum(VISIT_FEE), toman: fmtToman(VISIT_FEE * PRICING.creditToman) }).split(/(?<=\.) (.*)/s) : ['', ''];
+      const b = document.createElement('b'); b.textContent = amount;
+      document.getElementById('bookVisitFeeText').replaceChildren(b, on ? ' ' + rules : '');
       document.getElementById('bookSummaryPriceText').textContent = bookPriceText();
     }
     function updateBookVisitChoice() {
@@ -3296,14 +3284,7 @@ other: { name: "کار دیگر", type: "توضیح تو" }
         return;
       }
       const visitChoice = getBookVisitChoice();
-      const addressEl = document.getElementById('bookAddressInput');
-      const address = addressEl ? addressEl.value.trim() : '';
-      if (visitChoice === 'visit' && address.length < 5) {
-        goToBookingStep(1);
-        showToast(T('booking.toast.address'));
-        if (addressEl) addressEl.focus();
-        return;
-      }
+      if (!bookWhereOk()) { goToBookingStep('where', true); bookWhereOk(true); return; }
       const nameInput = document.getElementById("bookNameInput");
       const clientName = nameInput ? nameInput.value.trim() : "";
       const modelInput = document.getElementById("bookModelInput");
@@ -3328,7 +3309,7 @@ other: { name: "کار دیگر", type: "توضیح تو" }
         type: 'onsite', name: clientName, phone: clientPhone,
         category: Array.from(selectedBookingServiceIds).map(id => SERVICE_NAMES[id] || id).join('، ').slice(0, 200),
         description, preferredDay: bookingIsoDay(day), preferredDate: selectedBookingDateStr, preferredSlot: selectedBookingTimeStr,
-        visitChoice, address: visitChoice === 'visit' ? address : undefined
+        visitChoice, address: visitChoice === 'visit' ? bookAddress() : undefined
       });
       updateIntakeCheckboxesState();
       if (!result.ok && result.code === 'DAY_CLOSED') {   // the server knew first
@@ -4151,8 +4132,22 @@ other: { name: "کار دیگر", type: "توضیح تو" }
       openTrackingModalWithCode(document.getElementById('bookSuccessCode').textContent, lastSubmittedLast4);
     }
     function bookingStep1Next() {
-      if (selectedBookingServiceIds.size) goToBookingStep(2); else showToast(T('booking.toast.pickone'));
+      if (selectedBookingServiceIds.size) goToBookingStep('where'); else showToast(T('booking.toast.pickone'));
     }
+    // the address as staff read it: the street, then the plate and the unit when given
+    function bookAddress() {
+      const val = id => document.getElementById(id).value.trim(), plate = val('bookPlateInput'), unit = val('bookUnitInput');
+      return [val('bookAddressInput'), plate && `پلاک ${plate}`, unit && `واحد ${unit}`].filter(Boolean).join('، ');
+    }
+    /* A home visit needs an address (the server takes 5 to 300 characters). show: also say what is missing and go there. */
+    function bookWhereOk(show) {
+      const el = document.getElementById('bookAddressInput');
+      const ok = getBookVisitChoice() !== 'visit' || el.value.trim().length >= 5;
+      if (show || ok) setFieldError(el, 'bookAddressError', ok ? null : K('booking.toast.address'));
+      if (show && !ok) el.focus();
+      return ok;
+    }
+    function bookingWhereNext() { if (bookWhereOk(true)) goToBookingStep(2); }
     function dimLabelWhenUnchecked(input) {
       input.closest('label').classList.toggle('opacity-60', !input.checked);
     }
