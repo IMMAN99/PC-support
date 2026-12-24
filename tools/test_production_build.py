@@ -2,7 +2,7 @@
 """LA: the production website build (tools/ops/assemble_offline.py with POSHTIBAN_BUILD_MODE=production).
 Checks: real title, same-origin API, the portal address, no script/stylesheet from another site (W1-18), photo text
 reading (Tesseract) loaded from the site's own assets/vendor/ folder only on use (page load requests nothing there), and no page errors. Usage: python3 tools/test_production_build.py"""
-import asyncio, base64, functools, hashlib, http.server, json, os, re, subprocess, sys, tempfile, threading
+import fnmatch, asyncio, base64, functools, hashlib, http.server, json, os, re, subprocess, sys, tempfile, threading
 from pathlib import Path
 from playwright.async_api import async_playwright
 
@@ -47,6 +47,43 @@ async def guide_on_first_use(browser, origin):
     return out
 
 
+async def map_in_its_frame(browser, site):
+    """With the exact headers of deploy/Caddyfile and a fake Neshan: the sandboxed frame draws, reports positions, can't reach the page, asks only Neshan."""
+    sys.path.insert(0, str(ROOT / "tools/ops"))
+    from rehearse_production import caddy_headers
+    hs, asked, out, tiles = caddy_headers(), [], [], [True]
+    png = base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGNgYGBgAAAABQABpfZFQAAAAABJRU5ErkJggg==")
+    async def serve(r):
+        path = r.request.url.split("/", 3)[3].split("?")[0]
+        if not r.request.url.startswith("https://site.example/"):
+            asked.append(r.request.url)
+            if "/quota" in r.request.url: return await r.fulfill(status=204 if tiles[0] else 403, headers={"access-control-allow-origin": "*", "access-control-allow-headers": "*", "access-control-allow-methods": "*"})   # Neshan's own "key is good" answer
+            return await (r.fulfill(body=png, content_type="image/png", headers={"access-control-allow-origin": "*"}) if tiles[0] else r.abort())
+        if path == "": return await r.fulfill(body="<!doctype html><p id=secret>x</p>", content_type="text/html")
+        head = {**hs["common"], "Content-Security-Policy": hs["site"]}
+        for l in hs["late"]:
+            if not l["paths"] or any(fnmatch.fnmatch("/" + path, p) for p in l["paths"]): head[l["name"]] = l["value"]
+        kind = {"html": "text/html", "js": "text/javascript", "css": "text/css", "png": "image/png"}[path.rsplit(".", 1)[1]]
+        await r.fulfill(body=(site / path).read_bytes(), headers={**head, "Content-Type": kind})
+    for works in (True, False):
+        tiles[0] = works
+        pg = await browser.new_page(); notes = []
+        pg.on("console", lambda m: notes.append(m.text) if m.type == "error" and "ERR_FAILED" not in m.text and "status of 403" not in m.text else None)
+        await pg.route("**/*", serve); await pg.goto("https://site.example/")
+        got = await pg.evaluate("""() => new Promise(done => { const got = [], f = document.createElement('iframe'); f.setAttribute('sandbox', 'allow-scripts'); f.width = f.height = 400; f.src = '/map.html';
+            addEventListener('message', e => { if (e.source !== f.contentWindow) return; got.push([e.data.type, e.origin, e.data.byUser, e.data.lat && Math.round(e.data.lat * 1000) / 1000]);
+              if (e.data.type === 'loaded') f.contentWindow.postMessage({ type: 'init', key: 'web.' + '0123456789abcdef'.repeat(2), lat: 35.7, lng: 51.4, dark: false }, '*');
+              if (e.data.type === 'ready') f.contentWindow.postMessage({ type: 'go', lat: 35.75, lng: 51.42 }, '*');
+              if (e.data.type === 'failed' || e.data.type === 'moved' && e.data.lat > 35.74) done(got); });
+            document.body.append(f); setTimeout(() => done(got), 12000); })""")
+        want = [["loaded", "null", None, None], ["ready", "null", None, None], ["moved", "null", False, 35.75]] if works else [["loaded", "null", None, None], ["failed", "null", None, None]]
+        if got != want: out.append(f"works={works}: {got}")
+        if notes: out.append(f"works={works}: {notes[:3]}")
+        await pg.close()
+    if not asked or any(not re.match(r"https://(\w+\.)?neshan\.org/", u) for u in asked): out.append(f"asked {sorted(set(asked))[:5]}")
+    return out
+
+
 async def main():
     bad = []
     with tempfile.TemporaryDirectory() as d:
@@ -80,8 +117,8 @@ async def main():
         # QA-1 (S-01/P-01): scripts and fonts are separate files; the only inline script is allowed by the Caddyfile hash
         js = sorted(p.name for p in (out.parent / "assets/js").glob("*.js"))
         fonts = sorted(p.name for p in (out.parent / "assets/fonts").glob("*.woff2"))
-        js = [n for n in js if not n.startswith("en.")]     # the dictionary is checked above; 11 files, two of them the human check and its worker
-        if len(js) != 11 or len(fonts) != 6 or sum(bool(re.fullmatch(r"human-check(-worker)?\.[0-9a-f]{10}\.js", n)) for n in js) != 2: bad.append(f"emitted files js={js} fonts={fonts}")
+        js = [n for n in js if not n.startswith("en.")]     # the dictionary is checked above; 12 files, two of them the human check and its worker, one the map frame
+        if len(js) != 12 or len(fonts) != 6 or sum(bool(re.fullmatch(r"human-check(-worker)?\.[0-9a-f]{10}\.js", n)) for n in js) != 2: bad.append(f"emitted files js={js} fonts={fonts}")
         if any(re.match("provider-contract|mock-provider", n) for n in js) or re.search("provider-contract|mock-provider", html): bad.append("test-only AI scripts are published")
         if "base64," in html and "font/woff2;base64" in html: bad.append("fonts still inline")
         inline = [m.group(1) for m in re.finditer(r'<script(?![^>]*\bsrc=)(?![^>]*type="application/(?:ld\+)?json")[^>]*>(.*?)</script>', html, re.S)]
@@ -90,6 +127,13 @@ async def main():
             h = "'sha256-" + base64.b64encode(hashlib.sha256(body.encode("utf-8")).digest()).decode() + "'"
             if h not in site_csp: bad.append(f"inline script hash {h} is not in deploy/Caddyfile's website CSP")
         if "'unsafe-inline'" in site_csp.split("script-src", 1)[1].split(";", 1)[0]: bad.append("script-src allows 'unsafe-inline'")
+        # the map: Neshan's files exactly as recorded, used by map.html only
+        vend_map = ROOT / "assets/vendor/neshan-leaflet-1.0.8"
+        sums = dict(reversed(l.split()) for l in re.search(r"```\n(.*?)```", (vend_map / "README.md").read_text(), re.S)[1].splitlines())
+        if len(sums) != 5 or any(hashlib.sha256((out.parent / vend_map.relative_to(ROOT) / n).read_bytes()).hexdigest() != h for n, h in sums.items()): bad.append("Neshan files differ from their checksums")
+        page = (out.parent / "map.html").read_text(encoding="utf-8") if (out.parent / "map.html").is_file() else ""
+        if "{{" in page or any(not (out.parent / u.lstrip("/")).is_file() for u in re.findall(r'(?:src|href)="([^"]+)"', page)) or page.count("<script") != 2: bad.append("map.html is missing or names a file that is not there")
+        if re.search(r'<(script|link)[^>]*neshan', html): bad.append("the main page loads Neshan's code")
         # QA-1 SEO-01/02, L-01/02: search files, error pages, icon, share image and business data for https://poshtiban.example/
         site = out.parent
         for f in ("robots.txt", "sitemap.xml", "404.html", "50x.html", "apple-touch-icon.png"):
@@ -150,8 +194,10 @@ async def main():
                     return { e, ok, srcs: [...document.querySelectorAll('script[src*="tesseract"]')].map(s => s.src) }; }""")
                 report = await pg.evaluate("""async (b64) => { window.LOCAL_THINK_MS = 0; selectedVisionBase64 = b64; selectedVisionMimeType = 'image/png';
                     await runAiVisionDiagnosis(); return document.getElementById('diagReportDesc').innerText; }""", base64.b64encode((ROOT / "tools/ai_eval/fixtures/bsod-memory-management.png").read_bytes()).decode())
+                sealed = await map_in_its_frame(b, site)
         finally:
             srv.shutdown()
+        if sealed: bad.append(f"map frame: {sealed}")
         if guide != {"loaded": [], "failed": "fallback", "opened": 2, "answer": True, "main": True}: bad.append(f"guide on first use: {guide}")
         if ocr["e"] or not ocr["ok"] or len(ocr["srcs"]) != 1 or not ocr["srcs"][0].startswith(origin + "/"): bad.append(f"ocr {ocr}")
         if loaded_hits: bad.append(f"page load requested assets/vendor/: {vendor_hits[:loaded_hits]}")
