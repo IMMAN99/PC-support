@@ -17,6 +17,7 @@ import { tellMoved } from "../staff-messages/notify.js";
 import { prisma } from "../prisma.js";
 import { RequireHumanCheckGuard } from "../human-check/require-human-check.guard.js";
 import { CONTACT_METHODS, latinDigits, newCode, OPEN, TOOLS } from "./rules.js";
+import { tehranPoint } from "../map/tehran.js";
 
 type Body = Record<string, unknown>;
 const str = (b: Body, k: string, min: number, max: number, required = true): string | null => {
@@ -67,8 +68,9 @@ export class PublicRequestsController {
     } else {
       const visit = b.visitChoice ?? "office";
       if (visit !== "office" && visit !== "visit") throw new BadRequestException("INVALID_VISIT_CHOICE");
+      const place = visit === "visit" && b.location !== undefined ? tehranPoint((b.location as Body | null)?.lat, (b.location as Body | null)?.lng) : null;
       Object.assign(data, { preferredDate: str(b, "preferredDate", 4, 40, false), preferredSlot: str(b, "preferredSlot", 2, 40, false),
-        visitChoice: visit, address: visit === "visit" ? str(b, "address", 5, 300) : null },
+        visitChoice: visit, address: visit === "visit" ? str(b, "address", 5, 300) : null, locationLat: place?.lat ?? null, locationLng: place?.lng ?? null },
         // a page from before the real day existed sends only the text; it still books
         b.preferredDay === undefined ? {} : await chosenDay(b.preferredDay, SLOTS.findIndex((x) => x.text === b.preferredSlot)));
     }
