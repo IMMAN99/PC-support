@@ -31,7 +31,7 @@ MATRIX_WIDTHS = (320, 375, 768, 1024, 1280, 1440)
 HEADER_WIDTHS = (320, 360, 375)
 GROUP_NAMES = ("matrix", "focus", "visibility", "header", "zoom", "lang", "loader", "probes", "blocked", "partial",
                "recovery", "layers", "hero", "tiles", "tabs", "remote", "ai", "plans", "office", "faq", "consent", "perf", "links", "direction_mirror",
-               "production", "v3shell", "v3sections", "v3bg", "aifail", "drawer", "humancheck", "urgent", "booking")
+               "production", "v3shell", "v3sections", "v3bg", "aifail", "drawer", "humancheck", "urgent", "booking", "map")
 
 # ----------------------------------------------------------------------------------------------- health
 CATEGORIES = ("pageerror", "onerror", "console_error", "console_warning", "requestfailed", "http", "missing_asset", "unhandledrejection")
@@ -224,6 +224,8 @@ class Site:
                     self.send_header("Content-Length", str(len(b))); self.end_headers(); self.wfile.write(b); return
                 if path == "/api/presence":      # fixed test data (spec 19); no real request leaves the test server
                     return self._json({"online": 3})
+                if path == "/api/map":           # a server without map keys: no map (group "map" answers it itself)
+                    return self._json({"key": None})
                 if path == "/api/auth/get-session":
                     return self._json(None)
                 if path == "/api/human-check":   # a real SHA-256 puzzle (answer 7, maxNumber 50); the mocked POST routes never verify it
@@ -3163,6 +3165,89 @@ def booking_steps(page):
 
 def run_booking(ctx):
     return [_hero_case(ctx, f"booking_steps_{w}", booking_steps, w) for w in (1280, 375, 320)] + [_en_run(ctx, f"booking_steps_en_{w}", booking_steps, w) for w in (1280, 320)]
+
+
+FAKE_FRAME = """<!doctype html><script>window.log = []; let at; const tell = m => parent.postMessage(m, '*');
+addEventListener('message', e => { log.push(e.data); const d = e.data; if (d.type === 'init') { at = d; tell({ type: 'READY' }); } if (d.type === 'go') tell({ type: 'moved', lat: d.lat, lng: d.lng, byUser: false }); if (d.type === 'zoom') tell({ type: 'moved', lat: at.lat, lng: at.lng, byUser: true }); });
+tell({ type: 'loaded' });</script>"""
+
+
+def map_case(ctx, tid, mode, lang="fa", w=1280):
+    """The map of a home visit with a fake map service and a fake frame that speaks the real frame's protocol (the real one is tested in test_production_build.py).
+    ok: search, move, «جای من», what is sent. nokey / failed: no map, the form works. The page never waits for the map."""
+    c = None
+    try:
+        c, page, health = ctx.page(w, 900, lang=lang, test_id=tid)
+        page.__tid = tid; page.set_default_timeout(4000)
+        en, calls, sent = lang == "en", [], []
+        def api(r):
+            u = r.request.url.split("/api/map")[1]; calls.append(u)
+            if u == "": return r.fulfill(status=200, json={"key": None if mode == "nokey" else "web.test"})
+            if u.startswith("/address"): return r.fulfill(status=200, json={"address": "تهران، محلهٔ نمونه، خیابان " + ("دوم" if "35.75" in u else "اول")})
+            return r.fulfill(status=200, json={"items": [] if "zzz" in u else [{"title": "میدان نمونه", "address": "تهران، محلهٔ نمونه", "lat": 35.7, "lng": 51.4}, {"title": "خیابان نمونه", "address": "تهران، محلهٔ دور", "lat": 35.71, "lng": 51.41}]})
+        c.route(re.compile(re.escape(ctx.site.origin) + r"/api/map"), api)
+        c.route(f"{ctx.site.origin}/map.html", lambda r: r.fulfill(status=200, content_type="text/html", body=FAKE_FRAME.replace("READY", "failed" if mode == "failed" else "ready")))
+        c.route(f"{ctx.site.origin}/api/requests", lambda r: (sent.append(json.loads(r.request.post_data)), r.fulfill(status=201, json={"code": "PC-ABC123"}))[1] if r.request.method == "POST" else r.fallback())
+        c.grant_permissions(["geolocation"], origin=ctx.site.origin); c.set_geolocation({"latitude": 35.75, "longitude": 51.35})
+        page.goto(ctx.site.url("?lang=en" if en else ""), wait_until="load"); settle(page); page.evaluate(FP_JS)
+        note, addr = (lambda: page.inner_text("#bookMapNote") if page.is_visible("#bookMapNote") else ""), (lambda: page.input_value("#bookAddressInput"))
+        moved = lambda lat, lng: page.frames[-1].evaluate("([lat, lng]) => tell({ type: 'moved', lat, lng, byUser: true })", [lat, lng])
+        point = lambda: page.evaluate("bookMap.point()")
+        page.evaluate("() => openBookingModal('ram')"); page.click('[data-onclick="bookingStep1Next()"]'); page.wait_for_timeout(200)
+        out = {"nothing_before_the_choice": _ck(calls == [], str(calls))}
+        page.check('input[name="bookVisitChoice"][value="visit"]')
+        if mode != "ok":
+            page.wait_for_timeout(700)
+            out["no_map"] = _ck(not page.is_visible("#bookMapWrap") and page.evaluate("!document.querySelector('#bookMapWrap iframe')"), "map hidden")
+            page.fill("#bookAddressInput", "تهران، خیابان نمونه")
+        else:
+            out["map"] = _ck(poll(page, "() => 'ready' in document.getElementById('bookMapBox').dataset", 3000), "frame ready")
+            f = page.evaluate("(() => { const i = document.querySelector('#bookMapWrap iframe'); return [i.getAttribute('sandbox'), i.title]; })()")
+            out["sealed_frame"] = _ck(f[0] == "allow-scripts" and len(f[1]) > 5, str(f))
+            init = page.frames[-1].evaluate("log[0]"); out["frame_gets_only"] = _ck(sorted(init) == ["dark", "key", "lat", "lng", "type"], str(init))
+            page.click("#bookMapIn"); page.wait_for_timeout(200); out["untouched_or_zoomed_is_no_choice"] = _ck(point() is None, str(point()))
+            page.evaluate("() => { window.postMessage({ type: 'moved', lat: 35.7, lng: 51.4, byUser: true }, '*'); }"); page.frames[-1].evaluate("() => { tell({ type: 'moved', lat: 'x', lng: 51.4, byUser: true }); tell(null); }"); page.wait_for_timeout(150)
+            out["strangers_ignored"] = _ck(point() is None, str(point()))
+            page.fill("#bookMapSearch", "نمونه"); page.press("#bookMapSearch", "Enter"); poll(page, "() => document.querySelectorAll('#bookMapList li').length === 2", 2000)
+            page.press("#bookMapSearch", "Escape"); esc = page.is_visible("#bookingStepWhere") and not page.is_visible("#bookMapList")
+            page.press("#bookMapSearch", "Enter"); poll(page, "() => document.querySelectorAll('#bookMapList li').length === 2", 2000)
+            if ctx.shots: page.locator("#bookMapBox").screenshot(path=f"{ctx.shots}/map-{lang}-{w}.png")
+            hits = page.evaluate("() => [...document.querySelectorAll('#bookMapList li')].map(l => { const b = l.getBoundingClientRect(), e = document.elementFromPoint(b.x + b.width / 2, b.y + b.height / 2); return b.height >= 43.5 && l.contains(e); })")
+            page.press("#bookMapSearch", "ArrowDown"); page.press("#bookMapSearch", "ArrowDown"); a = page.get_attribute("#bookMapSearch", "aria-activedescendant"); page.press("#bookMapSearch", "Enter")
+            filled = poll(page, "() => document.getElementById('bookAddressInput').value.endsWith('اول')", 3000)
+            out["search_by_keyboard"] = _ck(esc and all(hits) and a == "bookMapItem1" and point() == {"lat": 35.71, "lng": 51.41} and filled and note() != "", f"{esc} {hits} {a} {point()} {addr()} {note()}")
+            page.click("#bookMapMe"); ok = poll(page, "() => document.getElementById('bookAddressInput').value.endsWith('دوم')", 3000)
+            out["my_location"] = _ck(ok and point() == {"lat": 35.75, "lng": 51.35}, f"{point()} {addr()}")
+            page.fill("#bookAddressInput", "نشانی خودم در تهران"); n = len(calls); moved(35.7, 51.4); moved(35.701, 51.401); page.wait_for_timeout(1000)
+            out["typed_address_kept_one_lookup"] = _ck(addr() == "نشانی خودم در تهران" and len(calls) == n + 1, f"{addr()} {calls[n:]}")
+            moved(35.2, 51.4); page.wait_for_timeout(100); page.click('[data-onclick="bookingWhereNext()"]')
+            out["outside_tehran_stops"] = _ck(page.is_visible("#bookingStepWhere") and ("outside" if en else "بیرون از تهران") in note(), note())
+            c.set_geolocation({"latitude": 32.6, "longitude": 51.6}); before = point(); page.click("#bookMapMe"); page.wait_for_timeout(500); far = point() == before and note()
+            page.evaluate("() => { navigator.geolocation.getCurrentPosition = (a, b) => b({ code: 1 }); }"); page.click("#bookMapMe"); page.wait_for_timeout(100)
+            out["location_refused_changes_nothing"] = _ck(bool(far) and note() != far and point() == before, f"{far} / {note()}")
+            page.fill("#bookMapSearch", "zzz"); page.press("#bookMapSearch", "Enter"); page.wait_for_timeout(300); out["nothing_found_said"] = _ck(("Nothing" if en else "چیزی پیدا نشد") in note(), note())
+            moved(35.72, 51.42); page.wait_for_timeout(800)
+        box = page.evaluate("document.documentElement.scrollWidth - innerWidth"); out["fits"] = _ck(box <= 0, str(box))
+        page.click('[data-onclick="bookingWhereNext()"]'); page.click("#bookingStep2 .pp-win-ft button:last-child")
+        page.fill("#bookNameInput", "Sara Test"); page.fill("#bookPhoneInput", "09121234567")
+        for i in ("Charger", "Backup", "Password"): page.check(f"#checkIntake{i}")
+        page.click("#bookSubmitBtn"); done = poll(page, "() => __w2fp.shown('bookingStep4')", 3000); loc = sent[0].get("location") if sent else "nothing"
+        out["sent"] = _ck(done and loc == ({"lat": 35.72, "lng": 51.42} if mode == "ok" else None), f"{done} {loc}")
+        page.evaluate("() => { closeBookingModal(); openBookingModal('ram'); goToBookingStep('where'); }"); page.check('input[name="bookVisitChoice"][value="office"]')
+        page.evaluate("() => { goToBookingStep(2); goToBookingStep(3); }"); page.wait_for_timeout(100)
+        for i in ("Charger", "Backup", "Password"): page.check(f"#checkIntake{i}")
+        page.click("#bookSubmitBtn"); page.wait_for_timeout(300); poll(page, "() => __w2fp.shown('bookingStep4')", 3000)
+        out["office_sends_no_point"] = _ck(len(sent) == 2 and "location" not in sent[1] and "address" not in sent[1], str(sent[1:])[:200])
+        out["health"] = health_check(health.finish())[0]
+        return result(tid, out)
+    except Exception as e:
+        return {"id": tid, "status": "fail", "failed_checks": ["run"], "error": f"{type(e).__name__}: {e}"[:400]}
+    finally:
+        if c: c.close()
+
+
+def run_map(ctx):
+    return [map_case(ctx, "map_fa_1280", "ok"), map_case(ctx, "map_fa_320", "ok", w=320), map_case(ctx, "map_en_375", "ok", "en", 375), map_case(ctx, "map_nokey", "nokey"), map_case(ctx, "map_failed", "failed", w=375)]
 
 
 def run_remote(ctx):
@@ -8118,7 +8203,7 @@ def run_urgent(ctx):
 GROUPS = {name: None for name in GROUP_NAMES}      # None = not built yet (later tasks)
 NARROWABLE = {"focus", "visibility", "probes", "blocked", "partial", "recovery"}
 GROUPS.update({"matrix": run_matrix, "focus": run_focus, "visibility": run_visibility, "header": run_header, "zoom": run_zoom, "perf": run_perf,
-               "probes": run_probes, "hero": run_hero, "tiles": run_tiles, "tabs": run_tabs, "remote": run_remote, "ai": run_ai, "plans": run_plans, "office": run_office, "faq": run_faq, "consent": run_consent, "layers": run_layers, "lang": run_lang, "production": run_production, "loader": run_loader, "direction_mirror": run_direction_mirror, "blocked": run_blocked, "partial": run_partial, "recovery": run_recovery, "v3shell": run_v3shell, "v3sections": run_v3sections, "v3bg": run_v3bg, "aifail": run_aifail, "drawer": run_drawer, "humancheck": run_humancheck, "urgent": run_urgent, "booking": run_booking})
+               "probes": run_probes, "hero": run_hero, "tiles": run_tiles, "tabs": run_tabs, "remote": run_remote, "ai": run_ai, "plans": run_plans, "office": run_office, "faq": run_faq, "consent": run_consent, "layers": run_layers, "lang": run_lang, "production": run_production, "loader": run_loader, "direction_mirror": run_direction_mirror, "blocked": run_blocked, "partial": run_partial, "recovery": run_recovery, "v3shell": run_v3shell, "v3sections": run_v3sections, "v3bg": run_v3bg, "aifail": run_aifail, "drawer": run_drawer, "humancheck": run_humancheck, "urgent": run_urgent, "booking": run_booking, "map": run_map})
 
 
 def main():

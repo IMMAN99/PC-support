@@ -1613,7 +1613,25 @@
             </label>
         </div>
         <div id="bookAddressWrap" class="hidden">
-          <div id="bookMapWrap" class="pp-map-wrap" hidden></div>
+          <!-- the map (assets/js/site/map.js): shown only when the server has Neshan's keys -->
+          <div id="bookMapWrap" hidden>
+            <label for="bookMapSearch" data-i18n="map.label">جایت را روی نقشه پیدا کن</label>
+            <div id="bookMapBox" class="pp-geo">
+              <span class="pp-geo-wait" data-i18n="map.wait">نقشه در حال آماده شدن است…</span>
+              <div class="pp-geo-find">
+                <svg class="pp-ic" aria-hidden="true" focusable="false"><use href="#ic-search"/></svg>
+                <input type="text" id="bookMapSearch" role="combobox" aria-expanded="false" aria-controls="bookMapList" aria-autocomplete="list" autocomplete="off" enterkeyhint="search" placeholder="جست‌وجوی خیابان یا محله" data-i18n-attr="placeholder:map.search.placeholder">
+                <ul id="bookMapList" role="listbox" aria-label="جاهای پیدا شده" data-i18n-attr="aria-label:map.list.aria" hidden></ul>
+              </div>
+              <svg class="pp-geo-pin" viewBox="0 0 24 28" aria-hidden="true" focusable="false"><path d="M12 27s9-9 9-16A9 9 0 0 0 3 11c0 7 9 16 9 16z"/><circle cx="12" cy="11" r="3.5"/></svg>
+              <button type="button" id="bookMapMe" class="pp-geo-me"><svg class="pp-ic" aria-hidden="true" focusable="false"><use href="#ic-locate"/></svg><span data-i18n="map.me">جای من</span></button>
+              <div class="pp-geo-zoom">
+                <button type="button" id="bookMapIn" aria-label="بزرگ‌تر" data-i18n-attr="aria-label:map.zoom.in"><svg class="pp-ic" aria-hidden="true" focusable="false"><use href="#ic-plus"/></svg></button>
+                <button type="button" id="bookMapOut" aria-label="کوچک‌تر" data-i18n-attr="aria-label:map.zoom.out"><svg class="pp-ic" aria-hidden="true" focusable="false"><use href="#ic-minus"/></svg></button>
+              </div>
+            </div>
+            <p id="bookMapNote" class="pp-win-hint" role="status" hidden></p>
+          </div>
           <div>
             <label for="bookAddressInput" data-i18n="booking.address.label">نشانی تو:</label>
             <textarea id="bookAddressInput" rows="2" maxlength="240" placeholder="شهر، محله و نشانی دقیق" data-oninput="bookWhereOk()" data-i18n-attr="placeholder:booking.address.placeholder"></textarea>
@@ -2277,6 +2295,7 @@
   <script src="assets/js/ai/provider-response.js"></script>
   <script src="assets/js/site/human-check.js"></script>
   <script src="assets/js/site/app.js"></script>
+  <script src="assets/js/site/map.js"></script>
 <!-- PACKAGE-3 (mobile: launcher overlap, booking/access information, Persian letter-spacing) -->
 <!-- ROUND-3 (round-2-header follow-up): header/navigation, booking, tracking and AI actions retained; CTA uses neutral guidance wording.
      Prices and plan amounts are undisclosed. In-person services are generic; «سایر خدمات» accepts free text. intakeHoursDot removed. -->

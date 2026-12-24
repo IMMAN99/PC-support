@@ -3154,6 +3154,7 @@ other: { name: "کار دیگر", type: "توضیح تو" }
       if (at >= 0 && at <= 3) target.querySelector('h3').after(prog);
       [...prog.children].forEach((li, i) => { li.toggleAttribute('data-done', i < at); if (i === at) li.setAttribute('aria-current', 'step'); else li.removeAttribute('aria-current'); });
       document.getElementById('bookingModal').scrollTop = 0;
+      if (step === 'where') updateBookVisitChoice();
 
       if (step === 2) {
         initBookingCalendar();
@@ -3201,9 +3202,9 @@ other: { name: "کار دیگر", type: "توضیح تو" }
       document.getElementById('bookVisitFee').classList.toggle('hidden', !on);
       document.getElementById('bookSummaryBuy').classList.toggle('hidden', !on);
       // the first sentence is the amount, the rest are the rules
-      const [amount, rules] = on ? T('booking.visit.fee', { credits: fmtNum(VISIT_FEE), toman: fmtToman(VISIT_FEE * PRICING.creditToman) }).split(/(?<=\.) (.*)/s) : ['', ''];
-      const b = document.createElement('b'); b.textContent = amount;
-      document.getElementById('bookVisitFeeText').replaceChildren(b, on ? ' ' + rules : '');
+      const fee = on ? T('booking.visit.fee', { credits: fmtNum(VISIT_FEE), toman: fmtToman(VISIT_FEE * PRICING.creditToman) }) : '', cut = fee.indexOf('. ') + 1;
+      const b = document.createElement('b'); b.textContent = fee.slice(0, cut);
+      document.getElementById('bookVisitFeeText').replaceChildren(b, fee.slice(cut));
       document.getElementById('bookSummaryPriceText').textContent = bookPriceText();
     }
     function updateBookVisitChoice() {
@@ -3211,6 +3212,7 @@ other: { name: "کار دیگر", type: "توضیح تو" }
       const visit = getBookVisitChoice() === 'visit';
       renderVisitFee();
       if (wrap) wrap.classList.toggle('hidden', !visit);
+      if (visit && wrap?.offsetParent) window.bookMap?.show();   // the first request to our map service comes with this choice, not before
       // Q-S6-3: the checklist speaks to a technician visit instead of bringing the device
       const title = document.getElementById('intakeChecklistTitle');
       const charger = document.getElementById('intakeChargerText');
@@ -3309,7 +3311,8 @@ other: { name: "کار دیگر", type: "توضیح تو" }
         type: 'onsite', name: clientName, phone: clientPhone,
         category: Array.from(selectedBookingServiceIds).map(id => SERVICE_NAMES[id] || id).join('، ').slice(0, 200),
         description, preferredDay: bookingIsoDay(day), preferredDate: selectedBookingDateStr, preferredSlot: selectedBookingTimeStr,
-        visitChoice, address: visitChoice === 'visit' ? bookAddress() : undefined
+        visitChoice, address: visitChoice === 'visit' ? bookAddress() : undefined,
+        location: visitChoice === 'visit' ? window.bookMap?.point() || undefined : undefined
       });
       updateIntakeCheckboxesState();
       if (!result.ok && result.code === 'DAY_CLOSED') {   // the server knew first
@@ -4145,7 +4148,7 @@ other: { name: "کار دیگر", type: "توضیح تو" }
       const ok = getBookVisitChoice() !== 'visit' || el.value.trim().length >= 5;
       if (show || ok) setFieldError(el, 'bookAddressError', ok ? null : K('booking.toast.address'));
       if (show && !ok) el.focus();
-      return ok;
+      return ok && (getBookVisitChoice() !== 'visit' || !window.bookMap || window.bookMap.ok(show));
     }
     function bookingWhereNext() { if (bookWhereOk(true)) goToBookingStep(2); }
     function dimLabelWhenUnchecked(input) {

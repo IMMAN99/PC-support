@@ -58,6 +58,8 @@ async def api_route(route):
     if path == "/api/presence" and req.method == "GET":
         return await (reply(503, {"message": "API_UNREACHABLE"}) if API["presence"] is None
                       else reply(200, {"online": API["presence"]}))
+    if path == "/api/map" and req.method == "GET":   # a server without map keys: the booking form has no map
+        return await reply(200, {"key": None})
     if path == "/api/human-check" and req.method == "GET":   # a real SHA-256 puzzle (answer 7, maxNumber 50); the mocked POST routes never verify it
         import hashlib
         salt = "expires=9999999999&audit"

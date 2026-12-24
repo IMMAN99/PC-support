@@ -101,6 +101,7 @@ LOCAL_JS_MODULES = (
     "assets/js/ai/provider-response.js",
     "assets/js/site/human-check.js",
     "assets/js/site/app.js",
+    "assets/js/site/map.js",
     "assets/js/site/motion.js",
     "assets/js/ai/provider-contract.js",
     "assets/js/ai/mock-provider.js",

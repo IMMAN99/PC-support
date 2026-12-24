@@ -117,8 +117,8 @@ async def main():
         # QA-1 (S-01/P-01): scripts and fonts are separate files; the only inline script is allowed by the Caddyfile hash
         js = sorted(p.name for p in (out.parent / "assets/js").glob("*.js"))
         fonts = sorted(p.name for p in (out.parent / "assets/fonts").glob("*.woff2"))
-        js = [n for n in js if not n.startswith("en.")]     # the dictionary is checked above; 12 files, two of them the human check and its worker, one the map frame
-        if len(js) != 12 or len(fonts) != 6 or sum(bool(re.fullmatch(r"human-check(-worker)?\.[0-9a-f]{10}\.js", n)) for n in js) != 2: bad.append(f"emitted files js={js} fonts={fonts}")
+        js = [n for n in js if not n.startswith("en.")]     # the dictionary is checked above; 13 files, two of them the human check and its worker, one the map frame
+        if len(js) != 13 or len(fonts) != 6 or sum(bool(re.fullmatch(r"human-check(-worker)?\.[0-9a-f]{10}\.js", n)) for n in js) != 2: bad.append(f"emitted files js={js} fonts={fonts}")
         if any(re.match("provider-contract|mock-provider", n) for n in js) or re.search("provider-contract|mock-provider", html): bad.append("test-only AI scripts are published")
         if "base64," in html and "font/woff2;base64" in html: bad.append("fonts still inline")
         inline = [m.group(1) for m in re.finditer(r'<script(?![^>]*\bsrc=)(?![^>]*type="application/(?:ld\+)?json")[^>]*>(.*?)</script>', html, re.S)]
