@@ -4,6 +4,7 @@ import { SOURCES, useAdminQueues } from "../adminCounts";
 import { api, faRelative } from "../api";
 import { AUDIT_LABEL, STAFF_ROLE } from "../fa";
 import { usePermissions } from "../session";
+import { OfficeClosed } from "../components/OfficeClosed";
 import { Icon, StatusBadge, type IconName } from "../components/ui";
 
 const TILES: [path: string, to: string, icon: IconName, label: string][] = [
@@ -71,6 +72,7 @@ export function AdminHome() {
           <span>{label}</span>
         </Link>;
       })}</div>
+      {!loading && !failed && can("settings.edit") && <OfficeClosed />}
       <div className="ov-grid">
         {items.length > 0 && <section className="card ov-block">
           <div className="ov-head"><h2>منتظر تو</h2>{can("requests.view_all") && <Link to="/admin/requests?status=new">همه ←</Link>}</div>

@@ -6,6 +6,9 @@ import { prisma } from "../prisma.js";
 import { workingAdmins } from "../technicians/tech-work.js";
 import { debtLimitInTx } from "../wallet/wallet.js";
 import { releaseLiveQuotes } from "../jobs/jobs.js";
+import { closedDays, lockOfficeDays } from "../reservations/closing.js";
+import { isClosedAt } from "../reservations/office-days.js";
+import { tellMoved } from "../staff-messages/notify.js";
 import { refundUrgent, restartUrgent, settleUrgentOnClaim } from "../jobs/urgent.js";
 
 export type RequestActor = { kind: "technician" | "admin"; id: string; isSenior?: boolean; onSite?: boolean };
@@ -32,16 +35,24 @@ const isUniqueViolation = (e: unknown) => e instanceof Prisma.PrismaClientKnownR
 type Tx = Prisma.TransactionClient;
 interface ApplyOpts { before?: (tx: Tx) => Promise<void>; details?: Prisma.InputJsonObject }
 
+async function step(tx: Tx, id: string, from: RequestStatus, where: Prisma.ServiceRequestWhereInput, data: Prisma.ServiceRequestUpdateManyMutationInput,
+                    actorId: string | null, to: RequestStatus, note: string | null, action: string, details?: Prisma.InputJsonObject) {
+  const res = await tx.serviceRequest.updateMany({ where: { id, status: from, ...where }, data: { ...data, status: to } });
+  if (res.count !== 1) throw new ConflictException("STATUS_CHANGED");
+  await tx.requestEvent.create({ data: { requestId: id, actorId, fromStatus: from, toStatus: to, note } });
+  await tx.auditLog.create({ data: { action, actorId, target: id, details: details ?? { from, to } } });
+}
+
 async function apply(id: string, from: RequestStatus, where: Prisma.ServiceRequestWhereInput, data: Prisma.ServiceRequestUpdateManyMutationInput,
                      actorId: string | null, to: RequestStatus, note: string | null, action: string, opts: ApplyOpts = {}) {
   try {
     return await prisma.$transaction(async (tx) => {
+      const was = await tx.serviceRequest.findUniqueOrThrow({ where: { id } }); // `where` and `from` below refuse the change if it is another one by now
       await opts.before?.(tx);
-      const res = await tx.serviceRequest.updateMany({ where: { id, status: from, ...where }, data: { ...data, status: to } });
-      if (res.count !== 1) throw new ConflictException("STATUS_CHANGED");
-      await tx.requestEvent.create({ data: { requestId: id, actorId, fromStatus: from, toStatus: to, note } });
-      await tx.auditLog.create({ data: { action, actorId, target: id, details: opts.details ?? { from, to } } });
-      return tx.serviceRequest.findUniqueOrThrow({ where: { id } });
+      await step(tx, id, from, where, data, actorId, to, note, action, opts.details);
+      const now = await tx.serviceRequest.findUniqueOrThrow({ where: { id } });
+      await tellMoved(tx, was, now, actorId);
+      return now;
     });
   } catch (e) {
     if (isUniqueViolation(e)) throw new ConflictException("ONE_ACTIVE_ONLY");
@@ -90,10 +101,11 @@ export async function release(id: string, actor: RequestActor) {
     actor.id, "new", "released to queue", "request.released", { before: (tx) => backToQueue(tx, r, actor.id) });
 }
 
-/** Before a request returns to the queue: an unanswered price is withdrawn; an urgent promise restarts if its technician never started. */
+/** Before a request returns to the queue: an unanswered price is withdrawn; an urgent fee goes back unless work is under way, and the promise restarts if its technician never started. */
 export async function backToQueue(tx: Tx, r: { id: string; status: RequestStatus; assigneeId: string | null }, actorId: string | null) {
   await releaseLiveQuotes(tx, r.id, ["job"]);
-  if (r.status === "assigned" && r.assigneeId) await restartUrgent(tx, r.id, r.assigneeId, actorId);
+  // left unfinished while waiting for the customer: the fee goes back, but nobody is there for a new promise
+  if ((r.status === "assigned" || r.status === "waiting_customer") && r.assigneeId) await restartUrgent(tx, r.id, r.assigneeId, actorId, r.status === "assigned");
 }
 
 /** Who may be given a request: an approved, unbanned technician (on-site work for in-person) or an admin who does technician work; seniors for escalated. */
@@ -120,6 +132,14 @@ async function assertNoClash(tx: Tx, assigneeId: string, at: Date, exceptId: str
   if (other) throw new ConflictException("VISIT_CLASH");
 }
 
+/** An office time can't be set while the office is closed; waits for a closing that is just being saved. */
+async function assertOfficeOpen(tx: Tx, at: Date) {
+  await lockOfficeDays(tx);
+  if (isClosedAt(at, await closedDays(tx))) throw new ConflictException("DAY_CLOSED");
+}
+/** A new time ends what a closed day left on the request. */
+const TIME_SET = { closureAt: null, lostDay: null, lostSmsFailed: false } as const;
+
 /** From yesterday (a late entry) to two years ahead: anything else is a typo or garbage that PostgreSQL may not even hold (audit B-5). */
 function appointmentTime(v: unknown): Date {
   const at = typeof v === "string" && v ? new Date(v) : null;
@@ -140,18 +160,34 @@ const SCHEDULABLE: RequestStatus[] = ["assigned", "in_progress", "waiting_custom
 
 /** City lead sets or moves the visit time of an in-person request that has a technician. */
 export async function scheduleVisit(id: string, at: string, note: string | undefined, actorId: string) {
-  const r = await loadOnsite(id);
+  return setTime(await loadOnsite(id), at, note, actorId);
+}
+
+/** Customer service sets or moves an office time (reservations design §3): office visits, and remote jobs that ended with an office appointment. */
+export async function setOfficeTime(id: string, at: string, actorId: string) {
+  const r = await load(id);
+  // lostDay: it had an office time that the office cancelled, and is back at work with another technician
+  if (!isOfficeVisit(r) && !(r.lostDay && SCHEDULABLE.includes(r.status))) throw new ConflictException("NOT_OFFICE_RESERVATION");
+  return setTime(r, at, undefined, actorId, "office");
+}
+export const isOfficeVisit = (r: { status: RequestStatus; appointmentKind: string | null; visitChoice: string | null }) =>
+  r.status === "appointment_scheduled" ? r.appointmentKind === "office" : r.visitChoice === "office" && r.status !== "resolved" && r.status !== "cancelled";
+
+async function setTime(r: Awaited<ReturnType<typeof load>>, at: string, note: string | undefined, actorId: string, set?: "office") {
+  const id = r.id;
   if (!SCHEDULABLE.includes(r.status) || !r.assigneeId) throw new ConflictException("NOT_SCHEDULABLE");
   const when = appointmentTime(at);
   const clean = text(note, 1000);
   const assigneeId = r.assigneeId;
-  const before = (tx: Tx) => assertNoClash(tx, assigneeId, when, id);
+  const kind = set ?? (r.status === "appointment_scheduled" ? r.appointmentKind : r.visitChoice === "visit" ? "onsite" : "office");
+  const before = async (tx: Tx) => { if (kind === "office") await assertOfficeOpen(tx, when); await assertNoClash(tx, assigneeId, when, id); };
   if (r.status === "appointment_scheduled") {
-    return apply(id, r.status, { assigneeId }, { appointmentAt: when, ...(clean ? { appointmentNote: clean } : {}) }, actorId,
+    // guarded on the time it had: a time cancelled or changed meanwhile is not silently written over
+    return apply(id, r.status, { assigneeId, appointmentAt: r.appointmentAt }, { ...TIME_SET, appointmentKind: kind, appointmentAt: when, ...(clean ? { appointmentNote: clean } : {}) }, actorId,
       "appointment_scheduled", clean ?? "visit time changed", "request.visit_rescheduled",
       { before, details: { from: r.appointmentAt?.toISOString() ?? null, to: when.toISOString() } });
   }
-  return apply(id, r.status, { assigneeId }, { appointmentKind: r.visitChoice === "visit" ? "onsite" : "office", appointmentAt: when, appointmentNote: clean, waitingSince: null },
+  return apply(id, r.status, { assigneeId }, { ...TIME_SET, appointmentKind: kind, appointmentAt: when, appointmentNote: clean, waitingSince: null },
     actorId, "appointment_scheduled", clean, "request.appointment_scheduled", { before });
 }
 
@@ -177,14 +213,15 @@ export async function adminUnassign(id: string, adminId: string) {
 
 const text = (v: unknown, max: number) => (typeof v === "string" && v.trim() ? v.trim().slice(0, max) : null);
 
-/** `first` runs inside the move's transaction before its own checks (the job "done" step uses it). */
-export async function move(id: string, to: RequestStatus, actor: RequestActor, input: MoveInput, first?: (tx: Tx) => Promise<void>) {
+/** `first` runs inside the move's transaction before its own checks; `start` lets a request that is only assigned go through in_progress in that transaction (the job "done" step uses both). */
+export async function move(id: string, to: RequestStatus, actor: RequestActor, input: MoveInput, first?: (tx: Tx) => Promise<void>, start = false) {
   const r = await load(id);
+  const from: RequestStatus = start && r.status === "assigned" ? "in_progress" : r.status;
   if (actor.kind === "technician" && r.assigneeId !== actor.id) throw new ForbiddenException("NOT_YOUR_REQUEST");
   // Technician-only moves on a request that is not the admin's own: same refusal a technician gets.
   if (actor.kind === "admin" && !REQUEST_MOVES.some((m) => m.to === to && m.by.includes("admin"))) throw new ForbiddenException("NOT_YOUR_REQUEST");
-  const rule = REQUEST_MOVES.find((m) => m.to === to && m.from.includes(r.status) && m.by.includes(actor.kind));
-  if (!rule) throw new ConflictException(`MOVE_NOT_ALLOWED:${r.status}->${to}`);
+  const rule = REQUEST_MOVES.find((m) => m.to === to && m.from.includes(from) && m.by.includes(actor.kind));
+  if (!rule) throw new ConflictException(`MOVE_NOT_ALLOWED:${from}->${to}`);
 
   if (input.byCustomer !== undefined && (actor.kind !== "admin" || typeof input.byCustomer !== "boolean")) throw new BadRequestException("BY_CUSTOMER_STAFF_ONLY");
 
@@ -202,9 +239,10 @@ export async function move(id: string, to: RequestStatus, actor: RequestActor, i
     const kind = input.appointmentKind;
     if (kind !== "office" && kind !== "onsite") throw new ConflictException("APPOINTMENT_DETAILS_REQUIRED");
     const at = appointmentTime(input.appointmentAt);
-    Object.assign(data, { appointmentKind: kind, appointmentAt: at, appointmentNote: note, waitingSince: null });
+    Object.assign(data, { ...TIME_SET, appointmentKind: kind, appointmentAt: at, appointmentNote: note, waitingSince: null });
     const assigneeId = r.assigneeId;
-    if (assigneeId) opts = { before: (tx) => assertNoClash(tx, assigneeId, at, id) }; // no double booking, whoever sets the time
+    // no double booking and no closed office, whoever sets the time
+    opts = { before: async (tx) => { if (kind === "office") await assertOfficeOpen(tx, at); if (assigneeId) await assertNoClash(tx, assigneeId, at, id); } };
   }
   if (to === "resolved" || to === "cancelled") {
     if (!note) throw new ConflictException("NOTE_REQUIRED");
@@ -228,8 +266,9 @@ export async function move(id: string, to: RequestStatus, actor: RequestActor, i
       if (r.assigneeId) await restartUrgent(tx, id, r.assigneeId, actor.id); // the fee goes to whoever does the work
     }
   };
-  opts = { ...opts, before: async (tx) => { await first?.(tx); await own?.(tx); await money(tx); },
-    ...(to === "cancelled" && input.byCustomer ? { details: { from: r.status, to, byCustomer: true } } : {}) };
   const where: Prisma.ServiceRequestWhereInput = actor.kind === "technician" ? { assigneeId: actor.id } : {};
-  return apply(id, r.status, where, data, actor.id, to, note, `request.${to}`, opts);
+  opts = { ...opts, before: async (tx) => { await first?.(tx); await own?.(tx); await money(tx);
+      if (from !== r.status) await step(tx, id, r.status, where, { waitingSince: null }, actor.id, from, null, `request.${from}`); },
+    ...(to === "cancelled" && input.byCustomer ? { details: { from: r.status, to, byCustomer: true } } : {}) };
+  return apply(id, from, where, data, actor.id, to, note, `request.${to}`, opts);
 }

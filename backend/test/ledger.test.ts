@@ -75,16 +75,16 @@ describe("credit ledger", () => {
     assert.equal((await tx((t) => holdCashable(t, u, 100, co.id))).amountToman, 630_000);
   });
 
-  it("released past-expiry credits expire immediately", async () => {
+  it("refunded credits released after their expiry stay for 30 more days", async () => {
     const u = await newUser();
     const lot = await tx((t) => addLot(t, { userId: u, source: "refund", credits: 10, tomanPerCredit: 7000, reason: "adjustment" }));
     const co = await cashout(u);
     await tx((t) => holdCashable(t, u, 10, co.id));
     await prisma.creditLot.update({ where: { id: lot.id }, data: { expiresAt: new Date(Date.now() - 1000) } });
     await tx((t) => releaseHold(t, co.id));
-    assert.equal((await balanceOf(u)).available, 0);
+    assert.equal((await balanceOf(u)).available, 10);
     const sum = await prisma.ledgerEntry.aggregate({ where: { lotId: lot.id }, _sum: { change: true } });
-    assert.equal(sum._sum.change, 0);
+    assert.equal(sum._sum.change, 10);
   });
 
   it("held credits are not expired by the daily run; free ones are", async () => {

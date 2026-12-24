@@ -457,7 +457,7 @@
       color: #ffffff !important;
     }
 
-    /* --- Modern Glassy Disabled State vs Vibrant Blue Active State for Booking Submit --- */
+    /* --- Glassy disabled state and orange (primary) active state for the booking submit button --- */
     .book-submit-btn-disabled {
       background: rgba(255, 255, 255, 0.08) !important;
       backdrop-filter: blur(16px) saturate(180%) !important;
@@ -475,16 +475,14 @@
       box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.8) !important;
     }
     .book-submit-btn-active {
-      background: #0071e3 !important;
-      color: #ffffff !important;
-      border: 1px solid #0071e3 !important;
-      box-shadow: 0 4px 16px rgba(0, 113, 227, 0.45) !important;
+      background: var(--orange) !important;
+      color: var(--orange-ink) !important;
+      border: 1px solid var(--orange) !important;
       cursor: pointer !important;
       opacity: 1 !important;
     }
     .book-submit-btn-active:hover {
-      background: #0077ed !important;
-      box-shadow: 0 6px 20px rgba(0, 113, 227, 0.55) !important;
+      box-shadow: 0 12px 28px -12px rgba(255,107,44,.85) !important;   /* as .pp-btn */
     }
 
     /* --- Calendar Navigation RTL Chevrons with Prominent Disabled Styles --- */
@@ -692,7 +690,7 @@
   <!-- DESIGN-STEP1 — ورود نرم اسکرولی: اگر حرکت مجاز نباشد یا IntersectionObserver نباشد،
        هیچ محتوایی پنهان نمی‌شود (محافظه‌کارانه‌ترین حالت = بدون جلوه). -->
   <!-- ROUND-3-F16: اسپرایت آیکون‌های خطی سایت — جایگزین ایموجی‌های سیستمی -->
-  <svg width="0" height="0" aria-hidden="true" focusable="false" data-sprite="ROUND-3-F16" style="position:absolute"><symbol id="ic-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M20.6 14.4A8.6 8.6 0 0 1 9.6 3.4a8.6 8.6 0 1 0 11 11z"/></symbol><symbol id="ic-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2.4v2.2M12 19.4v2.2M2.4 12h2.2M19.4 12h2.2M5 5l1.6 1.6M17.4 17.4 19 19M19 5l-1.6 1.6M6.6 17.4 5 19"/></symbol><symbol id="ic-image" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4.5" width="18" height="15" rx="3"/><circle cx="8.6" cy="10" r="1.6"/><path d="M3.6 17.6 9 12.4l4 3.8 2.9-2.4 4.5 3.8"/></symbol><symbol id="ic-camera" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4.2 8.6h2.5l1.4-2.1h7.8l1.4 2.1h2.5A1.7 1.7 0 0 1 21.5 10.3v7.5a1.7 1.7 0 0 1-1.7 1.7H4.2a1.7 1.7 0 0 1-1.7-1.7v-7.5A1.7 1.7 0 0 1 4.2 8.6z"/><circle cx="12" cy="13.7" r="3.2"/></symbol><symbol id="ic-sliders" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h9M19 7h1M4 12h3M13 12h7M4 17h8M18 17h2"/><circle cx="16" cy="7" r="1.9"/><circle cx="10" cy="12" r="1.9"/><circle cx="15" cy="17" r="1.9"/></symbol><symbol id="ic-message" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M20.6 11.6a8 8 0 0 1-8.3 8 8.7 8.7 0 0 1-3.7-.8L3.4 20.2l1.5-4.9a8 8 0 0 1-.9-3.7 8 8 0 0 1 8.3-8 8 8 0 0 1 8.3 8z"/></symbol><symbol id="ic-alert" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.4 21.2 19.6H2.8z"/><path d="M12 9.4v4.2M12 16.7v.2"/></symbol><symbol id="ic-building" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3.6 20.4h16.8M5.4 20.4V9.4L12 4.2l6.6 5.2v11"/><path d="M9.6 20.4v-4.8h4.8v4.8"/></symbol><symbol id="ic-shield" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.2 5.2 5.9v5.3c0 4.5 2.9 8.3 6.8 9.6 3.9-1.3 6.8-5.1 6.8-9.6V5.9z"/><path d="M9.3 12.1l2 2 3.5-3.8"/></symbol><symbol id="ic-lock" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="10.4" width="14" height="10" rx="2.6"/><path d="M8.6 10.4V8a3.4 3.4 0 0 1 6.8 0v2.4M12 14.6v1.9"/></symbol><symbol id="ic-send" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M21.4 2.6 2.9 9.7l5.8 2.4 2.4 5.8z"/><path d="M8.7 12.1 21.4 2.6"/></symbol><symbol id="ic-chat" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M20.6 11.6a8 8 0 0 1-8.3 8 8.7 8.7 0 0 1-3.7-.8L3.4 20.2l1.5-4.9a8 8 0 0 1-.9-3.7 8 8 0 0 1 8.3-8 8 8 0 0 1 8.3 8z"/><path d="M9.6 8.5c.3 0 .5.2.6.5l.4.9c.1.3 0 .5-.1.7l-.4.4c-.1.2-.1.4 0 .6.3.5.8 1 1.4 1.3.2.1.4.1.6-.1l.4-.4c.2-.2.4-.2.6-.1l.9.4c.3.1.5.4.5.6 0 .7-.6 1.2-1.3 1.2-1.9 0-4.5-2.7-4.5-4.5 0-.7.5-1.2 1-1.2z"/></symbol><symbol id="ic-remote" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4M8 8.5h7.5l-2-2M16 11.5H8.5l2 2"/></symbol><symbol id="ic-calendar" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3.6" y="5.2" width="16.8" height="15" rx="2.6"/><path d="M3.6 10.1h16.8M8.2 3.4v3.6M15.8 3.4v3.6"/></symbol><symbol id="ic-clock" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.4"/><path d="M12 7.4v4.9l3.2 1.9"/></symbol><symbol id="ic-power" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v8"/><path d="M6.4 6.6a8 8 0 1 0 11.2 0"/></symbol><symbol id="ic-wifi-off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 8.8a14 14 0 0 1 19 0M5.8 12.3a9 9 0 0 1 12.4 0M9.2 15.8a4 4 0 0 1 5.6 0"/><path d="M12 19.5h.01M3 3l18 18"/></symbol><symbol id="ic-bug" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="7" width="10" height="13" rx="5"/><path d="M9 7a3 3 0 0 1 6 0M3.5 12H7M17 12h3.5M4.5 18l3-2M19.5 18l-3-2M4.5 6l3 2.5M19.5 6l-3 2.5"/></symbol><symbol id="ic-auto" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 3.5a8.5 8.5 0 0 1 0 17z" fill="currentColor"/></symbol></svg>
+  <svg width="0" height="0" aria-hidden="true" focusable="false" data-sprite="ROUND-3-F16" style="position:absolute"><symbol id="ic-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M20.6 14.4A8.6 8.6 0 0 1 9.6 3.4a8.6 8.6 0 1 0 11 11z"/></symbol><symbol id="ic-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2.4v2.2M12 19.4v2.2M2.4 12h2.2M19.4 12h2.2M5 5l1.6 1.6M17.4 17.4 19 19M19 5l-1.6 1.6M6.6 17.4 5 19"/></symbol><symbol id="ic-image" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4.5" width="18" height="15" rx="3"/><circle cx="8.6" cy="10" r="1.6"/><path d="M3.6 17.6 9 12.4l4 3.8 2.9-2.4 4.5 3.8"/></symbol><symbol id="ic-camera" viewBox="0 1 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4.2 8.6h2.5l1.4-2.1h7.8l1.4 2.1h2.5A1.7 1.7 0 0 1 21.5 10.3v7.5a1.7 1.7 0 0 1-1.7 1.7H4.2a1.7 1.7 0 0 1-1.7-1.7v-7.5A1.7 1.7 0 0 1 4.2 8.6z"/><circle cx="12" cy="13.7" r="3.2"/></symbol><symbol id="ic-sliders" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h9M19 7h1M4 12h3M13 12h7M4 17h8M18 17h2"/><circle cx="16" cy="7" r="1.9"/><circle cx="10" cy="12" r="1.9"/><circle cx="15" cy="17" r="1.9"/></symbol><symbol id="ic-message" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M20.6 11.6a8 8 0 0 1-8.3 8 8.7 8.7 0 0 1-3.7-.8L3.4 20.2l1.5-4.9a8 8 0 0 1-.9-3.7 8 8 0 0 1 8.3-8 8 8 0 0 1 8.3 8z"/></symbol><symbol id="ic-alert" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.4 21.2 19.6H2.8z"/><path d="M12 9.4v4.2M12 16.7v.2"/></symbol><symbol id="ic-building" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3.6 20.4h16.8M5.4 20.4V9.4L12 4.2l6.6 5.2v11"/><path d="M9.6 20.4v-4.8h4.8v4.8"/></symbol><symbol id="ic-shield" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.2 5.2 5.9v5.3c0 4.5 2.9 8.3 6.8 9.6 3.9-1.3 6.8-5.1 6.8-9.6V5.9z"/><path d="M9.3 12.1l2 2 3.5-3.8"/></symbol><symbol id="ic-lock" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="10.4" width="14" height="10" rx="2.6"/><path d="M8.6 10.4V8a3.4 3.4 0 0 1 6.8 0v2.4M12 14.6v1.9"/></symbol><symbol id="ic-send" viewBox="0 -1.75 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M21.4 2.6 2.9 9.7l5.8 2.4 2.4 5.8z"/><path d="M8.7 12.1 21.4 2.6"/></symbol><symbol id="ic-chat" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M20.6 11.6a8 8 0 0 1-8.3 8 8.7 8.7 0 0 1-3.7-.8L3.4 20.2l1.5-4.9a8 8 0 0 1-.9-3.7 8 8 0 0 1 8.3-8 8 8 0 0 1 8.3 8z"/><path d="M9.6 8.5c.3 0 .5.2.6.5l.4.9c.1.3 0 .5-.1.7l-.4.4c-.1.2-.1.4 0 .6.3.5.8 1 1.4 1.3.2.1.4.1.6-.1l.4-.4c.2-.2.4-.2.6-.1l.9.4c.3.1.5.4.5.6 0 .7-.6 1.2-1.3 1.2-1.9 0-4.5-2.7-4.5-4.5 0-.7.5-1.2 1-1.2z"/></symbol><symbol id="ic-remote" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4M8 8.5h7.5l-2-2M16 11.5H8.5l2 2"/></symbol><symbol id="ic-calendar" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3.6" y="5.2" width="16.8" height="15" rx="2.6"/><path d="M3.6 10.1h16.8M8.2 3.4v3.6M15.8 3.4v3.6"/></symbol><symbol id="ic-clock" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.4"/><path d="M12 7.4v4.9l3.2 1.9"/></symbol><symbol id="ic-power" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v8"/><path d="M6.4 6.6a8 8 0 1 0 11.2 0"/></symbol><symbol id="ic-wifi-off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 8.8a14 14 0 0 1 19 0M5.8 12.3a9 9 0 0 1 12.4 0M9.2 15.8a4 4 0 0 1 5.6 0"/><path d="M12 19.5h.01M3 3l18 18"/></symbol><symbol id="ic-bug" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="7" width="10" height="13" rx="5"/><path d="M9 7a3 3 0 0 1 6 0M3.5 12H7M17 12h3.5M4.5 18l3-2M19.5 18l-3-2M4.5 6l3 2.5M19.5 6l-3 2.5"/></symbol><symbol id="ic-auto" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 3.5a8.5 8.5 0 0 1 0 17z" fill="currentColor"/></symbol><symbol id="ic-x" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M5.5 5.5l13 13M18.5 5.5l-13 13"/></symbol><symbol id="ic-more" viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></symbol><symbol id="ic-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 12.5l5 5 10-11"/></symbol><symbol id="ic-guide" viewBox="0 0 24 24" fill="currentColor"><path fill-rule="evenodd" d="M7.5 3h9A4.5 4.5 0 0 1 21 7.5v5.6a4.5 4.5 0 0 1-4.5 4.5h-3.2L9 21v-3.4H7.5A4.5 4.5 0 0 1 3 13.1V7.5A4.5 4.5 0 0 1 7.5 3zM12 5.4l1.35 3.55L16.9 10.3l-3.55 1.35L12 15.2l-1.35-3.55L7.1 10.3l3.55-1.35z"/></symbol></svg>
 
 
   <!-- W2 12 (task 21): without JavaScript the page is the Persian HTML; this notice (fa + en, draft copy in tools/i18n_copy_status.json) gives the phone number -->
@@ -728,10 +726,10 @@
       </button>
       <div class="pp-hdr-group">
       <button type="button" id="aiHeaderGuideBtn" title="راهنمای رایانه" class="pp-hdr-link pp-hdr-guide" data-onclick="toggleAiDrawer(true)" aria-label="راهنمای رایانه" data-i18n-attr="aria-label:menu.guide; title:menu.guide">
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"></path></svg><span class="pp-hdr-label" data-i18n="menu.guide">راهنمای رایانه</span>
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 3.5l2.3 6.2 6.2 2.3-6.2 2.3-2.3 6.2-2.3-6.2L3.5 12l6.2-2.3z"></path></svg><span class="pp-hdr-label" data-i18n="menu.guide">راهنمای رایانه</span>
       </button>
       <button type="button" class="pp-hdr-link pp-desk" data-onclick="openTrackingModal()" aria-label="پیگیری درخواست" data-i18n-attr="aria-label:header.track.aria">
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true" focusable="false"><circle cx="11" cy="11" r="6"></circle><path d="M20 20l-4.5-4.5"></path></svg><span class="pp-hdr-label" data-i18n="header.track">پیگیری</span>
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true" focusable="false"><circle cx="10.5" cy="10.5" r="6.5"></circle><path d="M20 20l-4.8-4.8"></path></svg><span class="pp-hdr-label" data-i18n="header.track">پیگیری</span>
       </button>
       <button type="button" id="langToggleBtn" class="pp-langbtn" disabled lang="en" aria-label="English">EN</button>
       <button type="button" id="themeToggleBtn" class="pp-iconbtn pp-desk" data-theme-cycle data-onclick="cycleThemeMode()" aria-label="حالت نمایش: خودکار" title="حالت نمایش: خودکار">
@@ -1287,7 +1285,7 @@
     <div class="pp-sec-head">
       <div class="pp-sec-title">
         <h2 id="plansTitle" class="pp-h2" data-i18n="plans.title">قیمت‌ها و طرح‌ها</h2>
-        <p class="pp-sec-lead"><span data-i18n="plans.lead.1">بررسی اولیه تا</span> <span data-price="freeMinutes"></span> <span data-i18n="plans.lead.2">دقیقه رایگان است. پیش از هر کار پولی قیمت را می‌گوییم و بی‌تأیید تو کاری انجام نمی‌دهیم. هزینه‌ها با «اعتبار» حساب می‌شود؛ هر اعتبار تقریباً یک دقیقه کار کارشناس است.</span></p>
+        <p class="pp-sec-lead"><span data-i18n="plans.lead.1">بررسی اولیه تا</span> <span data-price="freeMinutes"></span> <span data-i18n="plans.lead.2">دقیقه رایگان است (فقط برای کار از راه دور و یک بار برای هر شماره و رایانه). پیش از هر کار پولی قیمت را می‌گوییم و بی‌تأیید تو کاری انجام نمی‌دهیم. هزینه‌ها با «اعتبار» حساب می‌شود؛ هر اعتبار تقریباً یک دقیقه کار کارشناس است.</span></p>
       </div>
       <span class="pp-credit-rate"><span data-i18n="plans.rate.1">هر اعتبار =</span> <b data-price="creditToman"></b> <span data-i18n="plans.rate.2">تومان</span></span>
     </div>
@@ -1491,7 +1489,7 @@
        Below that it is not shown at all (assets/site.css, M1): the phone menu and the hero have the same way in. -->
   <div id="aiFloatingLauncher" class="fixed bottom-5 sm:bottom-6 z-40">
     <button data-onclick="toggleAiDrawer(true)" id="aiFloatingLauncherBtn" title="راهنمای رایانه" aria-label="راهنمای رایانهٔ پشتیبان پی‌سی" class="group flex items-center gap-2 p-2.5 rounded-full bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-500 hover:to-indigo-500 text-white shadow-2xl hover:scale-105 active:scale-95 transition-all duration-200 border border-white/20 ai-glow" data-i18n-attr="aria-label:drawer.launcher.aria; title:drawer.launcher.title">
-      <span class="text-base leading-none shrink-0" aria-hidden="true">✦</span>
+      <svg class="pp-ic" aria-hidden="true" focusable="false"><use href="#ic-guide"/></svg>
       <span class="text-[11px] sm:text-xs font-bold whitespace-nowrap launcher-wide-only" data-i18n="drawer.launcher">راهنمای رایانه</span>
     </button>
   </div>
@@ -1501,10 +1499,10 @@
   <div id="aiChatDrawer" role="dialog" aria-modal="true" aria-labelledby="aiChatDrawerTitle" class="pp-drawer pp-drawer-closed pp-aidr hidden">
 
     <div class="pp-aid-head">
-      <span class="pp-ai-tile" aria-hidden="true">✦</span>
+      <span class="pp-ai-tile" aria-hidden="true"><svg class="pp-ic" aria-hidden="true" focusable="false"><use href="#ic-guide"/></svg></span>
       <h3 id="aiChatDrawerTitle" class="pp-ai-title" data-i18n="drawer.title">راهنمای پشتیبان پی‌سی</h3>
       <div id="aiDrawerMenuWrap" class="pp-ai-menuwrap">
-        <button type="button" id="aiDrawerOptionsBtn" class="pp-ai-hbtn" aria-haspopup="menu" aria-expanded="false" aria-controls="aiDrawerMenu" aria-label="گزینه‌ها" data-onclick="toggleAiDrawerMenu()" data-i18n-attr="aria-label:drawer.options.aria"><span aria-hidden="true">⋯</span></button>
+        <button type="button" id="aiDrawerOptionsBtn" class="pp-ai-hbtn" aria-haspopup="menu" aria-expanded="false" aria-controls="aiDrawerMenu" aria-label="گزینه‌ها" data-onclick="toggleAiDrawerMenu()" data-i18n-attr="aria-label:drawer.options.aria"><svg class="pp-ic" aria-hidden="true" focusable="false"><use href="#ic-more"/></svg></button>
         <div id="aiDrawerMenu" class="pp-ai-menu" role="menu" aria-label="گزینه‌ها" data-i18n-attr="aria-label:drawer.options.aria" hidden>
           <button type="button" role="menuitem" class="pp-ai-mi" data-onclick="aiDrawerMenuReset()" data-i18n="drawer.reset">گفتگوی تازه</button>
           <div class="pp-ai-mlabel" id="aiDrawerLangLabel" data-i18n="drawer.lang.aria">زبان جواب راهنما</div>
@@ -1516,7 +1514,7 @@
           <button type="button" role="menuitem" class="pp-ai-mi pp-ai-mi-small" data-onclick="aiDrawerMenuSettings()" data-i18n="drawer.settings.menu">تنظیمات هوش مصنوعی (اختیاری)</button>
         </div>
       </div>
-      <button type="button" class="pp-ai-hbtn" data-onclick="toggleAiDrawer(false)" aria-label="بستن" data-i18n-attr="aria-label:drawer.close.aria"><span aria-hidden="true">✕</span></button>
+      <button type="button" class="pp-ai-hbtn" data-onclick="toggleAiDrawer(false)" aria-label="بستن" data-i18n-attr="aria-label:drawer.close.aria"><svg class="pp-ic" aria-hidden="true" focusable="false"><use href="#ic-x"/></svg></button>
     </div>
 
     <div id="aiDrawerStatus" class="sr-only" role="status" aria-live="polite"></div>
@@ -1548,9 +1546,7 @@
   <div id="bookingModal" role="dialog" aria-modal="true" aria-label="رزرو نوبت حضوری" class="fixed inset-0 modal-glass-blur hidden z-50 place-items-center p-4 overflow-y-auto" data-i18n-attr="aria-label:booking.aria">
     <div class="bg-white dark:bg-[#1c1c1e] text-brand-dark dark:text-white rounded-[28px] max-w-lg w-full p-6 sm:p-8 shadow-2xl relative my-auto border border-black/[0.08] dark:border-white/[0.08]">
       
-      <button data-onclick="closeBookingModal()" aria-label="بستن" class="absolute pp-x-end top-6 w-8 h-8 rounded-full bg-black/5 dark:bg-white/10 flex items-center justify-center hover:opacity-75 transition" data-i18n-attr="aria-label:booking.close.aria">
-        ✕
-      </button>
+      <button data-onclick="closeBookingModal()" aria-label="بستن" class="absolute pp-x-end top-6 w-8 h-8 rounded-full bg-black/5 dark:bg-white/10 flex items-center justify-center hover:opacity-75 transition" data-i18n-attr="aria-label:booking.close.aria"><svg class="pp-ic" aria-hidden="true" focusable="false"><use href="#ic-x"/></svg></button>
 
       <!-- Step 1: Multi-Service Selection -->
       <div id="bookingStep1">
@@ -1824,9 +1820,7 @@
 
       <!-- Step 4: Success Confirmation -->
       <div id="bookingStep4" class="hidden text-center py-4">
-        <div class="w-14 h-14 rounded-full bg-emerald-500/10 text-emerald-500 mx-auto flex items-center justify-center text-2xl font-black mb-4">
-          ✓
-        </div>
+        <div class="w-14 h-14 rounded-full bg-emerald-500/10 text-emerald-500 mx-auto flex items-center justify-center text-2xl font-black mb-4"><svg class="pp-ic" aria-hidden="true" focusable="false"><use href="#ic-check"/></svg></div>
         <h3 class="text-xl font-bold text-brand-dark dark:text-white" data-i18n="booking.done.title">درخواستت ثبت شد</h3>
         <p id="bookSuccessLine" class="text-xs text-brand-gray mt-1">کارشناس برای قطعی کردن زمان با تو تماس می‌گیرد؛ تا آن موقع لطفاً به دفتر نیا.</p>
 
@@ -1879,9 +1873,7 @@
   <div id="trackingModal" role="dialog" aria-modal="true" aria-labelledby="trackingModalTitle" class="fixed inset-0 modal-glass-blur hidden z-50 place-items-center p-4 overflow-y-auto">
     <div class="bg-white dark:bg-[#1c1c1e] text-brand-dark dark:text-white rounded-[28px] max-w-lg w-full p-6 sm:p-8 shadow-2xl relative my-auto border border-black/[0.08] dark:border-white/[0.08]">
       
-      <button data-onclick="closeTrackingModal()" aria-label="بستن" class="absolute pp-x-end top-6 w-8 h-8 rounded-full bg-black/5 dark:bg-white/10 flex items-center justify-center hover:opacity-75 transition" data-i18n-attr="aria-label:track.close.aria">
-        ✕
-      </button>
+      <button data-onclick="closeTrackingModal()" aria-label="بستن" class="absolute pp-x-end top-6 w-8 h-8 rounded-full bg-black/5 dark:bg-white/10 flex items-center justify-center hover:opacity-75 transition" data-i18n-attr="aria-label:track.close.aria"><svg class="pp-ic" aria-hidden="true" focusable="false"><use href="#ic-x"/></svg></button>
 
       <span class="text-xs font-bold text-brand-blue uppercase" data-i18n="track.eyebrow">پیگیری</span>
       <h3 id="trackingModalTitle" class="text-xl font-bold mt-1 text-brand-dark dark:text-white" data-i18n="track.title">پیگیری وضعیت درخواست</h3>
@@ -1936,9 +1928,7 @@
   <div id="remoteModal" role="dialog" aria-modal="true" aria-labelledby="remoteModalTitle" class="fixed inset-0 modal-glass-blur hidden z-50 place-items-center p-4 overflow-y-auto">
     <div class="bg-white dark:bg-[#1c1c1e] text-brand-dark dark:text-white rounded-[28px] max-w-lg w-full p-6 sm:p-8 shadow-2xl relative my-auto border border-black/[0.08] dark:border-white/[0.08]">
 
-      <button data-onclick="closeRemoteModal()" aria-label="بستن" class="absolute pp-x-end top-6 w-8 h-8 rounded-full bg-black/5 dark:bg-white/10 flex items-center justify-center hover:opacity-75 transition" data-i18n-attr="aria-label:rform.close.aria">
-        ✕
-      </button>
+      <button data-onclick="closeRemoteModal()" aria-label="بستن" class="absolute pp-x-end top-6 w-8 h-8 rounded-full bg-black/5 dark:bg-white/10 flex items-center justify-center hover:opacity-75 transition" data-i18n-attr="aria-label:rform.close.aria"><svg class="pp-ic" aria-hidden="true" focusable="false"><use href="#ic-x"/></svg></button>
 
       <!-- Request form -->
       <div id="remoteFormView">
@@ -2188,7 +2178,7 @@
        (tools/ops/assemble_offline.py fills the LEGAL markers); #privacy, #terms and #cookies open this dialog. -->
   <div id="legalModal" role="dialog" aria-modal="true" aria-labelledby="legalModalTitle" class="fixed inset-0 modal-glass-blur hidden z-50 place-items-center p-4 overflow-y-auto">
     <div class="pp-legal-box">
-      <button type="button" data-onclick="closeLegalModal()" aria-label="بستن" class="pp-legal-close" data-i18n-attr="aria-label:legal.close.aria">✕</button>
+      <button type="button" data-onclick="closeLegalModal()" aria-label="بستن" class="pp-legal-close" data-i18n-attr="aria-label:legal.close.aria"><svg class="pp-ic" aria-hidden="true" focusable="false"><use href="#ic-x"/></svg></button>
       <h3 id="legalModalTitle" data-i18n="legal.title">متن‌های حقوقی</h3>
       <div class="pp-seg pp-legal-tabs" role="tablist" aria-label="کدام متن؟" id="legalTabs" data-i18n-attr="aria-label:legal.tabs.aria">
         <button type="button" role="tab" id="legalTab-privacy" aria-controls="legalPanel-privacy" aria-selected="true" tabindex="0" data-i18n="legal.tab.privacy">حریم خصوصی</button>
@@ -2224,9 +2214,7 @@
   <div id="aiSettingsModal" role="dialog" aria-modal="true" aria-labelledby="aiSettingsModalTitle" class="fixed inset-0 modal-glass-blur hidden z-50 place-items-center p-4 overflow-y-auto">
     <div class="bg-white dark:bg-[#1c1c1e] text-brand-dark dark:text-white rounded-[28px] max-w-md w-full p-6 sm:p-7 shadow-2xl relative my-auto border border-black/[0.08] dark:border-white/[0.08]">
       
-      <button data-onclick="closeAiSettingsModal()" aria-label="بستن" class="absolute pp-x-end top-6 w-8 h-8 rounded-full bg-black/5 dark:bg-white/10 flex items-center justify-center hover:opacity-75 transition" data-i18n-attr="aria-label:aisettings.close.aria">
-        ✕
-      </button>
+      <button data-onclick="closeAiSettingsModal()" aria-label="بستن" class="absolute pp-x-end top-6 w-8 h-8 rounded-full bg-black/5 dark:bg-white/10 flex items-center justify-center hover:opacity-75 transition" data-i18n-attr="aria-label:aisettings.close.aria"><svg class="pp-ic" aria-hidden="true" focusable="false"><use href="#ic-x"/></svg></button>
 
       <span class="text-xs font-bold text-purple-600 dark:text-purple-400 uppercase" data-i18n="aisettings.eyebrow">تنظیمات هوش مصنوعی</span>
       <h3 id="aiSettingsModalTitle" class="text-lg font-bold mt-1 text-brand-dark dark:text-white" data-i18n="aisettings.title">کلید هوش مصنوعی خودت (اختیاری)</h3>
@@ -2270,6 +2258,7 @@
           </div>
         </div>
         <p class="pp-fine text-brand-gray" data-i18n="aisettings.vpn.note">OpenAI، Claude و Gemini از ایران معمولاً فقط با فیلترشکن جواب می‌دهند. اگر سرویس تا ۱۲ ثانیه جواب ندهد، راهنمای داخلی سایت جواب می‌دهد.</p>
+        <p class="pp-fine text-brand-gray" data-i18n="aisettings.region.note">OpenAI، Anthropic و Google ایران را جزو کشورهای پشتیبانی‌شدهٔ سرویس‌های هوش مصنوعی‌شان نیاورده‌اند؛ ممکن است کلید کار نکند یا حسابت محدود شود. راهنمای خود سایت کلید نمی‌خواهد.</p>
         <p id="aiProviderNeeded" class="pp-fine text-brand-gray" data-i18n="aisettings.provider.needed">برای ذخیره، اول یک سرویس انتخاب کن.</p>
         <div id="aiBaseUrlRow" class="hidden">
           <label for="aiBaseUrlInput" class="block text-xs font-semibold text-neutral-800 dark:text-neutral-200 mb-1" data-i18n="aisettings.baseurl.label">نشانی سرویس</label>
@@ -2313,8 +2302,7 @@
   <!-- task 24: i18n.js runs first, so English shows as soon as it and en.js are in (all page content is above this line) -->
   <script src="assets/js/site/i18n.js"></script>
   <script src="assets/i18n/fa.js"></script>
-  <script src="assets/js/ai/guide-knowledge.js"></script>
-  <script src="assets/js/ai/local-guide.js"></script>
+  <!-- LAZY:guide (app.js loads assets/js/ai/guide-knowledge.js and local-guide.js on first use; the offline file has them inline here) -->
   <script src="assets/js/site/actions.js"></script>
   <script src="assets/js/site/consent.js"></script>
   <script src="assets/js/ai/provider-response.js"></script>

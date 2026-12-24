@@ -111,9 +111,8 @@ export class TechnicianJobsController {
   @HttpCode(200)
   async done(@Param("id", ParseUUIDPipe) id: string, @Body() b: { note?: unknown }, @Session() s: UserSession) {
     const actor = await requestActor(s.user as never, id, "requests.view_all");
-    const r = await assigneeRequest(id, actor);
+    await assigneeRequest(id, actor);
     const q = await this.accepted(id);
-    if (r.status === "assigned") await move(id, "in_progress", actor, {}); // resolve is allowed only from work in progress
     const now = new Date();
     await move(id, "resolved", actor, { note: typeof b?.note === "string" ? b.note : undefined }, async (tx) => {
       const direct = q.payMethod === "direct";
@@ -123,10 +122,12 @@ export class TechnicianJobsController {
       if (direct && q.technicianId && q.tomanValue) {
         await lockWallet(tx, q.technicianId);
         const share = await companyShare(tx, q.tomanValue);
-        await addWalletLine(tx, { technicianId: q.technicianId, quoteId: q.id, change: -share, reason: "direct_job_share" });
-        await tx.auditLog.create({ data: { action: "wallet.direct_share", actorId: q.technicianId, target: q.technicianId, details: { quoteId: q.id, change: -share } } });
+        if (share > 0) { // a share of 0% (or one that rounds to 0) leaves no line
+          await addWalletLine(tx, { technicianId: q.technicianId, quoteId: q.id, change: -share, reason: "direct_job_share" });
+          await tx.auditLog.create({ data: { action: "wallet.direct_share", actorId: q.technicianId, target: q.technicianId, details: { quoteId: q.id, change: -share } } });
+        }
       }
-    });
+    }, true); // resolve is allowed only from work in progress, so a request that is only assigned is started in the same transaction
     await writeAudit({ action: "job.done", actorId: s.user.id, target: id, details: { quoteId: q.id } });
     return { id: q.id, status: q.payMethod === "direct" ? "charged" : "done" };
   }

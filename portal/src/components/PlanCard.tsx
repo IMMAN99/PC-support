@@ -11,7 +11,7 @@ interface Plan {
 }
 interface Device { id: string; label: string; remoteId: string | null }
 
-const NAME: Record<PlanKey, string> = { home: "خانگی", office: "اداری" };
+const NAME: Record<PlanKey, string> = { home: "خانگی", office: "دفتر" };
 const n = (v: number) => v.toLocaleString("fa-IR");
 /** Same normalizing as the server (backend/src/jobs/jobs.ts normDevice): no spaces, lower case. */
 const norm = (v: string) => v.replace(/[۰-۹]/g, (d) => String("۰۱۲۳۴۵۶۷۸۹".indexOf(d))).replace(/\s+/g, "").toLowerCase();
@@ -55,22 +55,22 @@ export function PlanCard({ preselect }: { preselect?: string | null }) {
         <p className="muted small">اعتبار باقی‌ماندهٔ هر ماه فقط یک ماه دیگر می‌ماند.</p>
         <div className="row-actions">
           <button type="button" className="btn btn-primary" disabled={buy.busy} onClick={() => pay(a.plan)}>تمدید</button>
-          {a.plan === "home" && !p.paidAhead.length && <button type="button" className="btn-ghost" disabled={buy.busy} onClick={() => pay("office")}>ارتقا به اداری</button>}
+          {a.plan === "home" && !p.paidAhead.length && <button type="button" className="btn-ghost" disabled={buy.busy} onClick={() => pay("office")}>ارتقا به طرح دفتر</button>}
         </div>
         <h3>رایانه‌های طرح</h3>
         <p className="muted small">تا {n(limit)} رایانه از «دستگاه‌های من». {a.devices.length && !a.devicesChangeLeft ? "این ماه دیگر نمی‌توانی آن‌ها را عوض کنی." : "یک بار در ماه می‌توانی آن‌ها را عوض کنی."}</p>
         {devices.length ? <ul className="plain">{devices.map((d) => { const id = norm(d.remoteId!); return <li key={d.id}>
           <label className="chip"><input type="checkbox" checked={chosen.includes(id)} onChange={() => toggle(id)} />{d.label}</label>
         </li>; })}</ul> : <p className="muted">اول در «اطلاعات من» رایانه‌ای با شناسهٔ ریموت اضافه کن.</p>}
-        <button type="button" className="btn" disabled={save.busy || !devices.length} onClick={saveDevices}>ذخیره</button>
+        <button type="button" className="btn-ghost" disabled={save.busy || !devices.length} onClick={saveDevices}>ذخیره</button>
         <ErrorNote error={save.error} />
       </> : <>
-        <p className="muted small">هر ماه اعتبار، بررسی رایگان در هر درخواست از رایانه‌های طرح، و اولویت در صف، ۴ بار در ماه.</p>
+        <p className="muted small">هر ماه اعتبار، بررسی رایگان در هر درخواست از رایانه‌های طرح، و درخواست فوری رایگان و نوبت جلوتر در صف، تا ۴ بار در ماه.</p>
         <ul className="plain credit-packs">{(["home", "office"] as PlanKey[]).map((k) => <li key={k} className={`card${preselect === k ? " is-selected" : ""}`}>
           <strong>طرح {NAME[k]}</strong>
           <span>{n(p.plans[k].priceToman)} تومان در ماه</span>
           <span className="muted small">{n(p.plans[k].credits)} اعتبار · تا {n(p.plans[k].devices)} رایانه</span>
-          <button type="button" className={preselect === k ? "btn btn-primary" : "btn"} disabled={buy.busy} onClick={() => pay(k)}>خرید طرح</button>
+          <button type="button" className={preselect === k ? "btn btn-primary" : "btn-ghost"} disabled={buy.busy} onClick={() => pay(k)}>خرید طرح</button>
         </li>)}</ul>
       </>}
       <ErrorNote error={buy.error} />

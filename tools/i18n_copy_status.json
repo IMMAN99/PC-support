@@ -507,6 +507,7 @@
     "aisettings.provider.choose": "approved",
     "aisettings.provider.needed": "approved",
     "aisettings.vpn.note": "approved",
+    "aisettings.region.note": "approved",
     "aisettings.status.label": "approved",
     "aisettings.legacy.text": "approved",
     "aisettings.legacy.remove": "approved",
@@ -897,7 +898,12 @@
     "track.urgent.missed": "draft",
     "booking.visit.fee": "approved",
     "booking.summary.price.visit": "approved",
-    "booking.visit.buy": "approved"
+    "booking.visit.buy": "approved",
+    "office.status.until.early": "draft",
+    "booking.toast.dayclosed": "draft",
+    "track.appointment.lost": "draft",
+    "track.appointment.lost.link": "draft",
+    "track.status.notime": "draft"
   },
   "fa_changes": {
     "ai.ocr.trying": {
@@ -1004,9 +1010,9 @@
     },
     "plans.lead.2": {
       "from": "بررسی اولیه تا دقیقه رایگان است. پیش از هر کار پولی قیمت را می‌گوییم و بی‌تأیید تو کاری انجام نمی‌دهیم. هزینه‌ها با «اعتبار» حساب می‌شود؛ هر اعتبار تقریباً یک دقیقه کار کارشناس است.",
-      "to": "دقیقه رایگان است. پیش از هر کار پولی قیمت را می‌گوییم و بی‌تأیید تو کاری انجام نمی‌دهیم. هزینه‌ها با «اعتبار» حساب می‌شود؛ هر اعتبار تقریباً یک دقیقه کار کارشناس است.",
+      "to": "دقیقه رایگان است (فقط برای کار از راه دور و یک بار برای هر شماره و رایانه). پیش از هر کار پولی قیمت را می‌گوییم و بی‌تأیید تو کاری انجام نمی‌دهیم. هزینه‌ها با «اعتبار» حساب می‌شود؛ هر اعتبار تقریباً یک دقیقه کار کارشناس است.",
       "status": "approved",
-      "note": "Task 17: the words are unchanged. The text runs around a number or link were wrapped in keyed spans so English can replace each run, so the rendered page now shows them as separate text nodes. Re-segmentation only, for owner confirmation."
+      "note": "Owner approved 2026-12-23 (revision group G5)."
     },
     "plans.rate.1": {
       "from": "هر اعتبار = تومان",
@@ -2855,6 +2861,48 @@
       "to": null,
       "status": "approved",
       "note": "Revision A-05 (2026-12-22): plans are bought in the panel now, and unused plan credit lasts one more month. Approved by the owner 2026-12-22."
+    },
+    "plans.perk.queue": {
+      "from": "نوبت جلوتر در صف درخواست‌ها",
+      "to": "درخواست فوری رایگان و نوبت جلوتر در صف، تا ۴ بار در ماه",
+      "status": "approved",
+      "note": "Owner approved 2026-12-23 (revision group G5)."
+    },
+    "aisettings.region.note": {
+      "from": null,
+      "to": "OpenAI، Anthropic و Google ایران را جزو کشورهای پشتیبانی‌شدهٔ سرویس‌های هوش مصنوعی‌شان نیاورده‌اند؛ ممکن است کلید کار نکند یا حسابت محدود شود. راهنمای خود سایت کلید نمی‌خواهد.",
+      "status": "approved",
+      "note": "Owner approved 2026-12-23 (revision group G5)."
+    },
+    "office.status.until.early": {
+      "from": null,
+      "to": "امروز تا ساعت {time}",
+      "status": "draft",
+      "note": "Office reservations (2026-12-23). Draft until the owner approves."
+    },
+    "booking.toast.dayclosed": {
+      "from": null,
+      "to": "دفتر در این زمان بسته است؛ روز یا ساعت دیگری انتخاب کن.",
+      "status": "draft",
+      "note": "Office reservations (2026-12-23). Draft until the owner approves."
+    },
+    "track.appointment.lost": {
+      "from": null,
+      "to": "به‌خاطر تعطیلی دفتر لغو شد؛ خود درخواستت باز است. روز دیگری انتخاب کن یا با ۰۲۱۸۸۹۷۲۲۱۱ تماس بگیر.",
+      "status": "draft",
+      "note": "Office reservations (2026-12-23). Draft until the owner approves."
+    },
+    "track.appointment.lost.link": {
+      "from": null,
+      "to": "انتخاب روز تازه",
+      "status": "draft",
+      "note": "Office reservations (2026-12-23). Draft until the owner approves."
+    },
+    "track.status.notime": {
+      "from": null,
+      "to": "منتظر تعیین وقت",
+      "status": "draft",
+      "note": "Office reservations (2026-12-23). Draft until the owner approves."
     }
   }
 }

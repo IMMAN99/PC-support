@@ -147,7 +147,7 @@ button, .btn { font: inherit; font-weight: 800; font-size: 15px; min-height: 44p
 /* DES-29: .btn-danger is the solid red CONFIRM step; the trigger that opens a confirmation is the quiet red text link .btn-danger-link */
 .btn-danger { background: var(--solid-bad); color: #fff; }
 .btn-danger:hover { filter: brightness(1.1); }
-.btn-danger-link { background: transparent; color: var(--bad); text-decoration: underline; text-underline-offset: 4px; padding: 0 12px; }
+.btn-danger-link { min-width: 44px; background: transparent; color: var(--bad); text-decoration: underline; text-underline-offset: 4px; padding: 0 12px; }
 .btn-danger-link:hover { background: var(--bad-bg); }
 button:disabled { opacity: .55; cursor: not-allowed; }
 /* DES-32 carry-over: every kind of disabled control gets a readable grey style (text >= 4.5:1), not a 55 % fade */
@@ -266,7 +266,7 @@ td a { display: inline-flex; align-items: center; min-height: 44px; }   /* row l
 .tc { text-align: center; margin-inline: 0; }
 .tsteps { display: flex; justify-content: center; gap: 6px 14px; flex-wrap: wrap; margin: 0 0 20px; padding: 0; list-style: none; }
 .tsteps li { display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--soft); }
-.tsteps li b { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; border: 1.5px solid var(--field); font-size: 13px; }
+.tsteps li b { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; border: 1.5px solid var(--field); font-size: 13px; line-height: 1; padding-top: 3px; }   /* Vazirmatn digits sit above the middle of their line; the counts below get 2 px for the same reason */
 .tsteps li[aria-current="step"] { color: var(--ink); font-weight: 700; }
 .tsteps li[aria-current="step"] b { background: var(--orange); border-color: var(--orange); color: var(--orange-ink); }
 .tsteps li.done b { background: var(--green); border-color: var(--green-ink); color: var(--green-ink); }
@@ -313,7 +313,7 @@ ul.plain { list-style: none; padding: 0; margin: 6px 0 0; }
 .tile .ic { width: 24px; height: 24px; color: var(--accent); }
 .tile-n { font-size: 34px; font-weight: 900; line-height: 1.3; }
 .tile.has-work .tile-n { color: var(--accent); }
-.topbar nav.desk .menu-count { margin-inline-start: 6px; min-width: 22px; padding: 0 6px; border-radius: 999px; background: var(--orange); color: var(--orange-ink); font-size: 12px; line-height: 20px; text-align: center; }
+.topbar nav.desk .menu-count { margin-inline-start: 6px; min-width: 22px; padding: 2px 6px 0; border-radius: 999px; background: var(--orange); color: var(--orange-ink); font-size: 12px; line-height: 18px; text-align: center; }
 
 /* ---------- filters (DES-06) and the compact request card (DES-07) ---------- */
 .filters { display: flex; flex-wrap: wrap; gap: 12px 14px; align-items: flex-start; margin: 0 0 14px; }
@@ -479,6 +479,26 @@ main.read { max-width: 760px; }   /* long policy text: a readable line length */
   .topbar .who { display: none; }   /* too wide for a phone bar; the name shows at the top of the menu drawer */
   .menu-who { display: block; margin: 10px 4px 0; font-size: 13px; color: var(--frame-ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 }
+.bell { position: relative; }
+.bell-count { position: absolute; top: 2px; inset-inline-end: 0; min-width: 20px; padding: 2px 5px 0; border-radius: 999px; background: var(--orange); color: var(--orange-ink); font-size: 12px; font-weight: 800; line-height: 18px; text-align: center; }
+.bell .icon-btn { position: relative; }
+.bell-panel { position: absolute; top: calc(100% + 10px); inset-inline-end: 0; width: 360px; max-height: min(560px, calc(100dvh - 90px)); display: flex; flex-direction: column; overflow: hidden;
+  background: var(--card); color: var(--ink); border: 1px solid var(--line); border-radius: 18px; box-shadow: 0 24px 60px -24px var(--shadow); }
+.bell-head, .bell-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 52px; padding: 4px 16px; }
+.bell-head h2 { margin: 0; font-size: 16px; }
+.bell-foot { border-top: 1px solid var(--line); }
+.topbar .bell-foot .switch { gap: 10px; }
+.bell-panel .btn-link { min-height: 44px; padding: 0; border: 0; background: none; color: var(--accent); font: inherit; font-size: 14px; font-weight: 700; }
+.bell-panel ul { margin: 0; padding: 0; list-style: none; overflow-y: auto; border-top: 1px solid var(--line); }
+.bell-panel li + li { border-top: 1px solid var(--line); }
+.bell-panel li a { display: grid; gap: 4px; padding: 12px 16px; color: var(--muted); text-decoration: none; font-size: 14px; }
+.bell-panel li a:hover { background: var(--blue2); }
+.bell-panel li a:focus-visible { outline-offset: -3px; }
+.bell-panel li[data-unread="true"] a { color: var(--ink); font-weight: 800; box-shadow: inset 4px 0 0 var(--orange); }
+[dir="rtl"] .bell-panel li[data-unread="true"] a { box-shadow: inset -4px 0 0 var(--orange); }
+.bell-panel small { display: flex; justify-content: space-between; gap: 12px; color: var(--muted); font-size: 12px; font-weight: 400; }
+.bell-panel > p { margin: 0; padding: 20px 16px; border-top: 1px solid var(--line); }
+@media (max-width: 559px) { .bell-panel { position: fixed; top: calc(100% + 8px); inset-inline: 8px; width: auto; } }   /* fixed to the bar itself: its backdrop-filter makes it the containing block */
 .pv-foot { padding: 20px 16px 28px; text-align: center; font-size: 13px; color: var(--soft); }
 @media (min-width: 900px) {
   .pv-shell.has-side { grid-template-columns: 248px minmax(0, 1fr); }
@@ -493,7 +513,7 @@ main.read { max-width: 760px; }   /* long policy text: a readable line length */
   .pv-side a:hover { background: var(--blue2); }
   .pv-side a.active { background: var(--peach); color: var(--peach-ink); }
   .pv-side a:focus-visible { outline-offset: -3px; }
-  .pv-side .menu-count { margin-inline-start: auto; min-width: 24px; padding: 0 7px; border-radius: 999px; background: var(--orange); color: var(--orange-ink); font-size: 12px; line-height: 22px; text-align: center; }
+  .pv-side .menu-count { margin-inline-start: auto; min-width: 24px; padding: 2px 7px 0; border-radius: 999px; background: var(--orange); color: var(--orange-ink); font-size: 12px; line-height: 20px; text-align: center; }
 }
 /* ---------- end V3 phase 3: shell ---------- */
 
@@ -599,3 +619,14 @@ main.wide > .filters { padding: 8px 10px; background: var(--card); border: 1px s
 /* customer credits: pack cards */
 .credit-packs { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin: 12px 0; }
 .credit-packs li { display: flex; flex-direction: column; gap: 6px; align-items: flex-start; }
+
+/* Day picker (office reservations): the site's month calendar with the portal's own colours. */
+.day-picker { border: 0; padding: 0; margin: 0 0 14px; min-width: 0; max-width: 420px; }
+.day-picker legend { padding: 0; margin-bottom: 6px; font-size: 14px; font-weight: 700; }
+.day-head { display: flex; align-items: center; justify-content: space-between; }
+.day-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; text-align: center; }
+.day-grid .day { min-width: 0; min-height: 44px; padding: 0; border: 1px solid var(--field); border-radius: 12px; background: var(--card); color: var(--ink); font: inherit; font-size: 14px; }
+.day-grid .day:disabled { border-color: transparent; background: transparent; color: var(--muted); opacity: .6; text-decoration: line-through; }
+.day-grid .day[aria-pressed="true"] { background: var(--orange); border-color: var(--orange); color: var(--orange-ink); font-weight: 700; }
+.icon-btn:disabled { opacity: .35; }
+html[dir="ltr"] .day-head [data-arrow] { transform: scaleX(-1); }

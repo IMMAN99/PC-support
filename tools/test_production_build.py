@@ -15,6 +15,38 @@ def build(out: Path, **env) -> subprocess.CompletedProcess:
     return subprocess.run([sys.executable, "tools/ops/assemble_offline.py"], cwd=ROOT, env=e, capture_output=True, text=True)
 
 
+async def guide_on_first_use(browser, origin):
+    """Nothing of the guide loads with the page; a blocked load shows the busy state, then the call / remote-support fallback; the next
+    question tries again and is answered; opening the chat alone already loads it, once."""
+    out, seen, block = {}, [], [True]
+    pg = await browser.new_page()
+    async def route(r):
+        seen.append(r.request.url.split("/")[-1].split(".")[0])
+        await asyncio.sleep(0.3)
+        await (r.abort() if block[0] else r.continue_())
+    await pg.route(re.compile(r"/assets/js/(guide-knowledge|local-guide)\."), route)
+    await pg.goto(origin + "/index.html"); await pg.wait_for_timeout(400)
+    out["loaded"] = list(seen)
+    ask = """async q => { window.LOCAL_THINK_MS = 0; document.getElementById('aiChatDrawerInput').value = q; const done = handleAiChatSubmit();
+        const busy = !!document.querySelector('.pp-ai-think'); await done; const last = document.getElementById('aiChatHistoryContainer').lastElementChild;
+        return busy + (last.querySelector('.pp-ai-src') ? ' answer' : last.querySelector('a[href^="tel:"]') ? ' fallback' : ' nothing'); }"""
+    await pg.evaluate("toggleAiDrawer(true)")
+    r = await pg.evaluate(ask, "کامپیوترم روشن نمی‌شود")
+    out["failed"] = r.removeprefix("true ")
+    block[0] = False
+    out["answer"] = await pg.evaluate(ask, "کامپیوترم روشن نمی‌شود") == "true answer"
+    await pg.close()
+    pg = await browser.new_page(); seen.clear()
+    await pg.route(re.compile(r"/assets/js/(guide-knowledge|local-guide)\."), route)
+    await pg.goto(origin + "/index.html")
+    await pg.evaluate("toggleAiDrawer(true); toggleAiDrawer(false); toggleAiDrawer(true)"); await pg.wait_for_timeout(900)
+    out["opened"] = len(seen)
+    out["main"] = await pg.evaluate("""async () => { window.LOCAL_THINK_MS = 0; document.getElementById('aiProblemInput').value = 'لپ‌تاپم خیلی داغ می‌شه';
+        await runAiTextDiagnosis(); return document.getElementById('diagReportCard').innerText.includes('راهنمای داخلی سایت (بدون'); }""")
+    await pg.close()
+    return out
+
+
 async def main():
     bad = []
     with tempfile.TemporaryDirectory() as d:
@@ -23,6 +55,7 @@ async def main():
         if r.returncode != 0:
             raise SystemExit(f"FAIL build: {r.stderr[-400:]}")
         html = out.read_text(encoding="utf-8")
+        if chars := re.findall(r">\s*([✕✖×✦⋯⋮])\s*</(?:button|div|span)>", html): bad.append(f"text characters used as icons (use an #ic- symbol): {chars}")
         if f"<title>{SOURCE_TITLE}</title>" not in html: bad.append("title is not the site's own title")
         if "پیش‌نمایش آفلاین" in re.search(r"<title>(.*?)</title>", html).group(1): bad.append("offline-preview title in production")
         cfg = re.search(r'<script type="application/json" id="poshtiban-config">(\{.*?\})</script>', html)
@@ -31,7 +64,10 @@ async def main():
         en_url = "/assets/js/" + en_files[0].name if len(en_files) == 1 else None
         worker_files = sorted((out.parent / "assets/js").glob("human-check-worker.*.js"))
         worker_url = "/assets/js/" + worker_files[0].name if len(worker_files) == 1 else None   # the config must point at the emitted, hashed worker
-        if not cfg or json.loads(cfg.group(1)) != {"apiBase": "", "portalBase": "https://portal.poshtiban.example", "i18n": {"en": en_url}, "humanCheckWorker": worker_url}: bad.append(f"config {cfg and cfg.group(1)} dictionary {en_files}")
+        # the built-in guide is not a page script: the config names its two hashed files, in load order, and app.js loads them on first use
+        guide_urls = ["/assets/js/" + f.name for n in ("guide-knowledge", "local-guide") for f in (out.parent / "assets/js").glob(n + ".*.js")]
+        if len(guide_urls) != 2 or re.search(r'<script[^>]*src="[^"]*(guide-knowledge|local-guide)', html): bad.append(f"guide files {guide_urls} / a script tag loads them with the page")
+        if not cfg or json.loads(cfg.group(1)) != {"apiBase": "", "portalBase": "https://portal.poshtiban.example", "i18n": {"en": en_url}, "humanCheckWorker": worker_url, "guide": guide_urls}: bad.append(f"config {cfg and cfg.group(1)} dictionary {en_files}")
         if len(en_files) == 1:
             src = (ROOT / "assets/i18n/en.js").read_bytes()
             if en_files[0].read_bytes() != src or not re.fullmatch(r"en\.%s\.js" % hashlib.sha256(src).hexdigest()[:10], en_files[0].name): bad.append("dictionary file is not assets/i18n/en.js under its content hash")
@@ -44,8 +80,9 @@ async def main():
         # QA-1 (S-01/P-01): scripts and fonts are separate files; the only inline script is allowed by the Caddyfile hash
         js = sorted(p.name for p in (out.parent / "assets/js").glob("*.js"))
         fonts = sorted(p.name for p in (out.parent / "assets/fonts").glob("*.woff2"))
-        js = [n for n in js if not n.startswith("en.")]     # the dictionary is checked above; 13 page scripts, two of them the human check and its worker
-        if len(js) != 13 or len(fonts) != 6 or sum(bool(re.fullmatch(r"human-check(-worker)?\.[0-9a-f]{10}\.js", n)) for n in js) != 2: bad.append(f"emitted files js={js} fonts={fonts}")
+        js = [n for n in js if not n.startswith("en.")]     # the dictionary is checked above; 11 files, two of them the human check and its worker
+        if len(js) != 11 or len(fonts) != 6 or sum(bool(re.fullmatch(r"human-check(-worker)?\.[0-9a-f]{10}\.js", n)) for n in js) != 2: bad.append(f"emitted files js={js} fonts={fonts}")
+        if any(re.match("provider-contract|mock-provider", n) for n in js) or re.search("provider-contract|mock-provider", html): bad.append("test-only AI scripts are published")
         if "base64," in html and "font/woff2;base64" in html: bad.append("fonts still inline")
         inline = [m.group(1) for m in re.finditer(r'<script(?![^>]*\bsrc=)(?![^>]*type="application/(?:ld\+)?json")[^>]*>(.*?)</script>', html, re.S)]
         site_csp = re.findall(r'header Content-Security-Policy "([^"]*)"', (ROOT / "deploy/Caddyfile").read_text())[0]
@@ -66,6 +103,16 @@ async def main():
         for page_name, lines in (("404.html", ("صفحه پیدا نشد", "This page was not found")), ("50x.html", ("سایت الان در دسترس نیست", "The site is not available right now"))):
             t = (site / page_name).read_text(encoding="utf-8")
             if not all(x in t for x in lines) or 'lang="en" dir="ltr"' not in t or "<script" in t: bad.append(f"{page_name}: needs the Persian and English lines, an English block and no script")
+        # the legal texts also have their own address: same words as the window on the home page, a date, no script, in the sitemap
+        for name, source in (("privacy", "customer-privacy"), ("terms", "customer-terms"), ("cookies", "cookies")):
+            f = site / f"{name}.html"
+            if not f.is_file(): bad.append(f"missing {name}.html"); continue
+            t = f.read_text(encoding="utf-8")
+            md = (ROOT / "policies" / f"{source}.fa.md").read_text(encoding="utf-8")
+            heads = [l.lstrip("# ").strip() for l in md.splitlines() if l.startswith("#")]
+            if not all(h in t for h in heads) or not re.search("آخرین به‌روزرسانی: [۰-۹]+ \\S+ ۱۴[۰-۹]{2}", t) or "<script" in t or "{{" in t or t.count("<h1>") != 1: bad.append(f"{name}.html content")
+            if any(not (site / u).is_file() for u in re.findall(r"url\((?!data:)/?([^)]+)\)", t)): bad.append(f"{name}.html names a font that is not there")
+            if f"<loc>https://poshtiban.example/{name}.html</loc>" not in (site / "sitemap.xml").read_text(): bad.append(f"{name}.html is not in the sitemap")
         # fixture_not_shipped: neither test file is in the production tree, and the offline single file has no fixture text either
         shipped = [f.name for f in site.rglob("*") if f.is_file() and f.name in ("i18n_en_fixture.js", "focus_ring_fixtures.html")]
         offline = Path(d) / "offline.html"
@@ -88,6 +135,7 @@ async def main():
                 b = await p.chromium.launch(); pg = await b.new_page(); errs = []
                 pg.on("pageerror", lambda e: errs.append(str(e)))
                 await pg.goto(origin + "/index.html"); await pg.wait_for_timeout(600)
+                guide = await guide_on_first_use(b, origin)
                 missing = await pg.evaluate("""() => { const out = [];
                     document.querySelectorAll('*').forEach(el => [...el.attributes].filter(a => a.name.startsWith('data-on')).forEach(a =>
                       (a.value.match(/[A-Za-z_$][\\w$]*(?=\\()/g) || []).forEach(n => { if (!['event', 'preventDefault', 'stopPropagation'].includes(n) && typeof window[n] !== 'function') out.push(n); })));
@@ -104,6 +152,7 @@ async def main():
                     await runAiVisionDiagnosis(); return document.getElementById('diagReportDesc').innerText; }""", base64.b64encode((ROOT / "tools/ai_eval/fixtures/bsod-memory-management.png").read_bytes()).decode())
         finally:
             srv.shutdown()
+        if guide != {"loaded": [], "failed": "fallback", "opened": 2, "answer": True, "main": True}: bad.append(f"guide on first use: {guide}")
         if ocr["e"] or not ocr["ok"] or len(ocr["srcs"]) != 1 or not ocr["srcs"][0].startswith(origin + "/"): bad.append(f"ocr {ocr}")
         if loaded_hits: bad.append(f"page load requested assets/vendor/: {vendor_hits[:loaded_hits]}")
         if foreign: bad.append(f"request left the origin: {foreign}")

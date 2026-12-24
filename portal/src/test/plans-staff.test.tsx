@@ -27,7 +27,7 @@ const show = (p: string) => render(<SessionProvider><MemoryRouter initialEntries
 const ROW = (over: Record<string, unknown>) => ({ id: "r1", code: "PC-1", type: "remote", category: "نرم‌افزار", os: null, tool: null, description: "x", createdAt: "2026-12-18T08:00:00Z",
   isSample: false, escalationNote: null, priority: false, ...over });
 const DETAIL = (money: unknown) => ({ id: "r1", code: "PC-1", type: "remote", status: "in_progress", category: "نرم‌افزار", os: null, tool: null, description: "نصب", customerName: "علی",
-  customerPhone: "0912", contactMethod: "phone", preferredDate: null, preferredSlot: null, visitChoice: null, address: null, escalationNote: null, appointmentKind: null, appointmentAt: null,
+  hasPhone: true, contactMethod: "phone", preferredDate: null, preferredSlot: null, visitChoice: null, address: null, escalationNote: null, appointmentKind: null, appointmentAt: null,
   appointmentNote: null, publicNote: null, closingNote: null, waitingSince: null, isSample: false, createdAt: "2026-12-17T07:00:00Z", assignee: { id: "t1", name: "سارا محمدی" }, events: [], money });
 const SUBS = [{ userId: "u1", name: "سارا", phone: "0912***4567", plan: "home", endsAt: "2027-01-17T08:00:00Z", paidAheadMonths: 1, priorityUsed: 2, priorityLimit: 4, deviceCount: 2 }];
 
@@ -56,7 +56,7 @@ describe("plans for staff", () => {
     me = ADMIN; perms = { roles: ["finance_manager"], actions: ["payments.view"] };
     routes["/api/admin/payments"] = () => [200, [{ id: "p1", credits: 900, amountToman: 5_670_000, status: "paid", createdAt: "2026-12-18T08:00:00Z", refId: "1", customerName: "سارا", customerPhone: "0912***4567", plan: "office" }]];
     show("/admin/payments");
-    expect(await screen.findByText(/طرح اداری/)).toBeTruthy();
+    expect(await screen.findByText(/طرح دفتر/)).toBeTruthy();
   });
   it("a signed-out visitor sent to sign-in keeps the address to come back to", async () => {
     globalThis.fetch = vi.fn(async (url: string) => new Response(String(url) === "/api/me" ? "null" : "[]", { status: String(url) === "/api/me" ? 401 : 200 })) as unknown as typeof fetch;

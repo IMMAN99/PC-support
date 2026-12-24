@@ -100,7 +100,8 @@
     // After 3 s without an answer onTrying() runs (the "trying the AI" line). skip() abandons the call: signal aborts, onTrying never runs.
     function aiTrying(onTrying) {
       const ctrl = new AbortController();
-      const timer = setTimeout(onTrying, 3000);
+      const fire = () => { if (guideReady()) onTrying(); else timer = setTimeout(fire, 500); };   // still loading the guide: no AI is being tried yet
+      let timer = setTimeout(fire, 3000);
       return { signal: ctrl.signal, skip: () => { clearTimeout(timer); ctrl.abort(); }, done: () => clearTimeout(timer) };
     }
     // The line under a guide answer that follows a remembered "unreachable" failure, with the link that clears the memory.
@@ -372,6 +373,32 @@
     }
     let aiMainCase = guideReady() ? PoshtibanGuide.createCase() : {};
     let aiDrawerCase = guideReady() ? PoshtibanGuide.createCase() : {};
+    // The guide's two files are not page scripts (they would hold up every button on a slow line): the first opened chat or question loads
+    // them. Production names them in the config; the offline file has them inline, so there it is ready at once. True when the guide can
+    // answer; a failed load is not kept, so the next question tries again.
+    let guideLoading = null;
+    function loadGuide() {
+      if (guideReady()) return Promise.resolve(true);
+      if (guideLoading) return guideLoading;
+      const cfg = window.POSHTIBAN_CONFIG;
+      const files = cfg && Array.isArray(cfg.guide) ? cfg.guide : ['assets/js/ai/guide-knowledge.js', 'assets/js/ai/local-guide.js'];
+      const loads = files.map(src => new Promise((resolve, reject) => {
+        const el = document.createElement('script');
+        el.src = src;
+        el.async = false;   // fetched together, run in this order
+        el.onload = resolve;
+        el.onerror = () => { el.remove(); reject(new Error('GUIDE_LOAD_FAILED')); };
+        document.head.appendChild(el);
+      }));
+      const loaded = Promise.all(loads).then(() => {   // also when it lands after the deadline
+        if (!guideReady() || aiMainCase.facts) return;
+        aiMainCase = PoshtibanGuide.createCase();
+        aiDrawerCase = PoshtibanGuide.createCase();
+      });
+      const deadline = new Promise(resolve => setTimeout(resolve, AI_TIMEOUT_MS));
+      guideLoading = Promise.race([loaded, deadline]).catch(() => {}).then(() => { guideLoading = null; return guideReady(); });
+      return guideLoading;
+    }
     let aiMainChipList = [];                         // the main tool's chip row: { label, q }
     let aiLastLocalIntent = null;                    // the answered card's service (null: none, or a question)
     let aiLastReply = null;                          // the guide's last reply in the main tool
@@ -593,7 +620,7 @@
       });
       aiTextTrying = trying;
       try {
-        if (!guideReady()) {   // decision 8 (a): the guide scripts failed; the rest of the page works
+        if (!guideReady() && !await loadGuide()) {   // decision 8 (a): the guide scripts failed; the rest of the page works
           renderAiNoGuide(K('ai.guide.unavailable'), K('ai.guide.unavailable.title'));
           return;
         }
@@ -804,10 +831,6 @@
     const TESSERACT_DIR = 'assets/vendor/tesseract-7.0.0/';
     const tesseractUrl = (name) => new URL(TESSERACT_DIR + name, document.baseURI).href;
 
-    function isProductionBuild() {
-      return document.querySelector('meta[name="poshtiban-build-mode"]')?.content === "production";
-    }
-
     function isOfflinePreviewBuild() {
       return document.querySelector('meta[name="poshtiban-build-mode"]')?.content === "offline-preview";
     }
@@ -1013,7 +1036,7 @@
       const thinkStart = performance.now();
 
       try {
-        if (!guideReady()) {   // decision 8 (a): no guide, no prompt builder and no answer check: the phone and remote-support fallback
+        if (!guideReady() && !await loadGuide()) {   // decision 8 (a): no guide, no prompt builder and no answer check: the phone and remote-support fallback
           renderAiNoGuide(K('ai.guide.unavailable'), K('ai.guide.unavailable.title'));
           return;
         }
@@ -1186,19 +1209,6 @@
       }
     }
 
-    function toggleChecklistItem(checkbox) {
-      playHapticSound('click');
-      const span = checkbox.nextElementSibling;
-      if (span) {
-        if (checkbox.checked) {
-          span.classList.add("line-through", "opacity-60");
-        } else {
-          span.classList.remove("line-through", "opacity-60");
-        }
-      }
-      updateChecklistProgress();
-    }
-
     function updateChecklistProgress() {
       const container = document.getElementById("checklistItemsContainer");
       if (!container) return;
@@ -1233,6 +1243,7 @@
       const shouldOpen = forceOpen !== undefined ? forceOpen : isClosed;
       clearTimeout(drawerTimer);
       if (shouldOpen) {
+        loadGuide();
         drawer.classList.remove("hidden");
         scrim?.classList.remove("pp-ai-scrim-out", "hidden");
         layerOpen(drawer, document.activeElement);
@@ -1311,7 +1322,8 @@
 
       const historyContainer = document.getElementById("aiChatHistoryContainer");
       if (!historyContainer) return;
-      const gen = aiDrawerGen, kase = aiDrawerCase;
+      const gen = aiDrawerGen;
+      let kase = aiDrawerCase;
       aiDrawerBusy(true);
       document.getElementById('aiDrawerStart')?.setAttribute('hidden', '');
 
@@ -1386,7 +1398,12 @@
       const thinkStart = performance.now();
 
       try {
-        if (!guideReady()) { noGuideBubble(K('ai.guide.unavailable')); return; }   // decision 8 (a)
+        if (!guideReady()) {
+          const ready = await loadGuide();
+          if (gen !== aiDrawerGen) return;
+          if (!ready) { noGuideBubble(K('ai.guide.unavailable')); return; }   // decision 8 (a)
+          kase = aiDrawerCase;
+        }
         // the visitor's questions and earlier live answers only; the guide's own replies are never sent
         const liveLang = guideOpts.lang && guideOpts.lang !== 'auto' ? guideOpts.lang : aiReplyLang(kase, userMsg);
         const payload = PoshtibanGuide.buildPrompt(kase, userMsg, liveLang, 'chat');
@@ -1869,9 +1886,18 @@
       if (!urgentAsked()) URGENT_OFFER = null;   // a ticked offer keeps its text through a failed poll
       try {
         const r = await apiCall('/api/presence');
-        if (r.status === 200 && r.data) { n = r.data.online; URGENT_OFFER = r.data; VISIT_FEE = r.data.visitFeeCredits || 0; }
+        if (r.status === 200 && r.data) { n = r.data.online; URGENT_OFFER = r.data; VISIT_FEE = r.data.visitFeeCredits || 0; setOfficeClosed(r.data.officeClosedDays, r.data.officeClosesEarly || {}); }
       } catch (_) {}
       return setPresenceOnline(n);
+    }
+    /* Days the owner closed the office (portal, overview page): the strip and an open booking calendar follow at once; a failed poll keeps the last answer. */
+    function setOfficeClosed(days, early) {
+      if (!Array.isArray(days) || JSON.stringify([days, early]) === JSON.stringify([OFFICE_CLOSED, OFFICE_EARLY])) return;
+      OFFICE_CLOSED = days;
+      OFFICE_EARLY = early;
+      renderOfficeNow();
+      // only a calendar in sight picks again: the confirm step keeps the day it shows (confirmBooking checks it), and so does the success page
+      if (!document.getElementById('bookingStep2').classList.contains('hidden')) initBookingCalendar();
     }
     function startPresencePolling() {
       refreshPresence();
@@ -1894,7 +1920,7 @@
         field.readOnly = !!customerSession;
         line.classList.toggle('hidden', !customerSession);
         if (!customerSession) return;
-        field.value = faDigits(customerSession.phone);
+        field.value = fmtDigits(customerSession.phone);
         line.querySelector('span').textContent = T('session.signedin', { phone: fmtDigits(customerSession.phone) });
       });
       // W1-7: the name fills empty name fields (still editable); the server's temporary name is the number itself
@@ -2150,9 +2176,18 @@
     const ppReduced = () => !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
 
     /* Office "open now" from the weekly hours (Sat–Wed 10:00–17:00, Tehran time).
-       OFFICE_HOLIDAYS: optional closed days from the owner, Persian-calendar dates as 'YYYY-MM-DD'
-       with Latin digits, e.g. ['1405-01-01', '1405-01-02']. Empty = weekly hours only. */
-    const OFFICE_HOLIDAYS = [];
+       OFFICE_HOLIDAYS: public holidays, Persian-calendar dates as 'YYYY-MM-DD' with Latin digits, from time.ir (read 2026-12-23).
+       Add the next year before each Nowruz, and check the lunar ones again then: they can move by a day.
+       The server has the same list (backend/src/reservations/office-days.ts); tools/test_site_office.mjs keeps them equal.
+       OFFICE_CLOSED: other days the owner closes in the portal, from GET /api/presence. OFFICE_EARLY: days that close from a time on, { '1405-10-05': '14:00' }. */
+    const OFFICE_HOLIDAYS = [
+      '1405-10-02', '1405-10-16', '1405-11-04', '1405-11-22', '1405-12-09', '1405-12-19', '1405-12-20', '1405-12-29',
+      '1406-01-01', '1406-01-02', '1406-01-03', '1406-01-04', '1406-01-12', '1406-01-13', '1406-01-14', '1406-02-27',
+      '1406-03-04', '1406-03-14', '1406-03-15', '1406-03-24', '1406-03-25', '1406-05-03', '1406-05-11', '1406-05-12',
+      '1406-05-20', '1406-05-29', '1406-08-11', '1406-09-21', '1406-10-05', '1406-10-23', '1406-11-22', '1406-11-28',
+      '1406-12-08', '1406-12-09', '1406-12-29'
+    ];
+    let OFFICE_CLOSED = [], OFFICE_EARLY = {};
     const OFFICE_DAYS = ['Sat', 'Sun', 'Mon', 'Tue', 'Wed'];
     const OFFICE_DAY_FA = { Sat: K('office.day.sat'), Sun: K('office.day.sun'), Mon: K('office.day.mon'), Tue: K('office.day.tue'), Wed: K('office.day.wed'), Thu: K('office.day.thu'), Fri: K('office.day.fri') };
     const OFFICE_HOURS_TEXT = { open: false, title: K('office.status.hours'), sub: K('office.hours.text') };   // keys
@@ -2162,15 +2197,25 @@
       const j = parts(new Intl.DateTimeFormat('en-US-u-ca-persian-nu-latn', { timeZone: 'Asia/Tehran', year: 'numeric', month: '2-digit', day: '2-digit' }));
       return { day: t.weekday, mins: (Number(t.hour) % 24) * 60 + Number(t.minute), jalali: j.year + '-' + j.month + '-' + j.day };
     }
-    function officeIsWorkday(p) { return OFFICE_DAYS.includes(p.day) && !OFFICE_HOLIDAYS.includes(p.jalali); }
+    function officeIsWorkday(p) { return OFFICE_DAYS.includes(p.day) && !officeDayOff(p.jalali); }
+    function officeDayOff(jalali) { return OFFICE_HOLIDAYS.includes(jalali) || OFFICE_CLOSED.includes(jalali); }
+    const officeKey = (jy, jm, jd) => `${jy}-${String(jm).padStart(2, '0')}-${String(jd).padStart(2, '0')}`;
+    function officeCloses(jalali) { const t = OFFICE_EARLY[jalali]; return t ? Number(t.slice(0, 2)) * 60 + Number(t.slice(3)) : 1020; }   // minutes since midnight
+    // slot 0 = 10-13, 1 = 14-17: it can be chosen only if it ends before the office closes
+    function officeSlotOpen(jy, jm, jd, slot) { const key = officeKey(jy, jm, jd); return !officeDayOff(key) && [780, 1020][slot] <= officeCloses(key); }
+    function officeClosedOn(jy, jm, jd) { return !officeSlotOpen(jy, jm, jd, 0); }
     function officeStatus(now = new Date()) {
       try {
         const p = tehranParts(now);
-        if (officeIsWorkday(p) && p.mins >= 600 && p.mins < 1020) return { open: true, title: T('office.status.open'), sub: T('office.status.until') };
+        const closes = officeCloses(p.jalali);
+        if (officeIsWorkday(p) && p.mins >= 600 && p.mins < closes) return { open: true, title: T('office.status.open'), sub: closes < 1020 ? T('office.status.until.early', { time: OFFICE_EARLY[p.jalali].replace(/\d/g, c => fmtNum(c)) }) : T('office.status.until') };
         if (officeIsWorkday(p) && p.mins < 600) return { open: false, title: T('office.status.closed'), sub: T('office.status.today') };
-        for (let k = 1; k <= 30; k++) {
+        for (let k = 1; k <= 60; k++) {
           const q = tehranParts(new Date(now.getTime() + k * 86400000));
-          if (officeIsWorkday(q)) return { open: false, title: T('office.status.closed'), sub: T('office.status.day', { day: T(OFFICE_DAY_FA[q.day]) }) };
+          if (!officeIsWorkday(q)) continue;
+          const [, m, d] = q.jalali.split('-').map(Number);
+          const day = T(OFFICE_DAY_FA[q.day]) + (k > 6 ? ` ${fmtNum(d)} ${T(CAL_MONTH_KEYS[m - 1])}` : '');   // a week or more away: the weekday alone would name the wrong day
+          return { open: false, title: T('office.status.closed'), sub: T('office.status.day', { day }) };
         }
       } catch (_) {}
       return { open: false, title: T(OFFICE_HOURS_TEXT.title), sub: T(OFFICE_HOURS_TEXT.sub) };
@@ -2484,9 +2529,6 @@
       main.tabIndex = -1;
       main.addEventListener('blur', () => main.removeAttribute('tabindex'), { once: true });
       if (!layerTryFocus(main)) main.removeAttribute('tabindex');
-    }
-    function layerCloseAll() {
-      for (let n = layers.length; n > 0 && layerTop(); n--) LAYER_CLOSE[layerTop().id]();
     }
     function initDialogs() {
       DIALOG_IDS.forEach(id => {
@@ -2913,8 +2955,14 @@ other: { name: "کار دیگر", type: "توضیح تو" }
     // W1-4: bookings end at 17:00 Tehran time, so after that today counts as past (noon of the first bookable day)
     function bookingFirstDay() {
       const t = getNowTehranDate();
-      return new Date(t.getFullYear(), t.getMonth(), t.getDate() + (tehranParts(new Date()).mins >= 1020 ? 1 : 0), 12, 0, 0, 0);
+      return new Date(t.getFullYear(), t.getMonth(), t.getDate() + (todayHasSlot() ? 0 : 1), 12, 0, 0, 0);
     }
+    // the last slot of today that is still possible: the afternoon ends at 17:00; with an early closing only the morning is left, until 13:00
+    function todayHasSlot() {
+      const p = tehranParts(new Date());
+      return p.mins < (officeCloses(p.jalali) < 1020 ? 780 : 1020);
+    }
+    function bookingIsoDay(day) { const g = toGregorian(day.jy, day.jm, day.jd); return `${g.gy}-${String(g.gm).padStart(2, '0')}-${String(g.gd).padStart(2, '0')}`; }
     // W1-4: after 13:00 Tehran time the 10–13 slot is gone for today; the afternoon slot is chosen instead
     function syncBookingSlots() {
       const [am, pm] = document.querySelectorAll('.book-time-btn');
@@ -2922,26 +2970,29 @@ other: { name: "کار دیگر", type: "توضیح تو" }
       if (!am || !pm || !sel) return;
       const t = getNowTehranDate(), g = toGregorian(sel.jy, sel.jm, sel.jd);
       am.disabled = g.gy === t.getFullYear() && g.gm === t.getMonth() + 1 && g.gd === t.getDate() && tehranParts(new Date()).mins >= 780;
+      pm.disabled = !officeSlotOpen(sel.jy, sel.jm, sel.jd, 1);   // the office closes early that day
       if (am.disabled && selectedBookingTimeStr === '۱۰:۰۰ الی ۱۳:۰۰') selectBookingTime(pm, '۱۴:۰۰ الی ۱۷:۰۰', true);
+      if (pm.disabled && selectedBookingTimeStr === '۱۴:۰۰ الی ۱۷:۰۰') selectBookingTime(am, '۱۰:۰۰ الی ۱۳:۰۰', true);
     }
 
     function initBookingCalendar() {
       const tehranNow = getNowTehranDate();
       const todayJ = toJalaali(tehranNow.getFullYear(), tehranNow.getMonth() + 1, tehranNow.getDate());
 
-      // W1-4: a kept choice that has become past is picked again
+      // W1-4: a kept choice that has become past, or a closed day, is picked again
       const firstDay = bookingFirstDay();
       if (selectedBookingDateObj) {
         const g = toGregorian(selectedBookingDateObj.jy, selectedBookingDateObj.jm, selectedBookingDateObj.jd);
-        if (new Date(g.gy, g.gm - 1, g.gd, 12, 0, 0, 0) < firstDay) selectedBookingDateObj = null;
+        if (new Date(g.gy, g.gm - 1, g.gd, 12, 0, 0, 0) < firstDay || officeClosedOn(selectedBookingDateObj.jy, selectedBookingDateObj.jm, selectedBookingDateObj.jd)) selectedBookingDateObj = null;
       }
       // If not yet selected or needs reset, pick first available working day (Sat to Wed)
       if (!selectedBookingDateObj) {
-        for (let offset = 0; offset < 7; offset++) {
+        for (let offset = 0; offset < 60; offset++) {
           const testD = new Date(firstDay.getFullYear(), firstDay.getMonth(), firstDay.getDate() + offset, 12, 0, 0);
           const w = (testD.getDay() + 1) % 7;
           if (w <= 4) { // Saturday (0) through Wednesday (4)
             const j = toJalaali(testD.getFullYear(), testD.getMonth() + 1, testD.getDate());
+            if (officeClosedOn(j.jy, j.jm, j.jd)) continue;
             selectedBookingDateObj = { jy: j.jy, jm: j.jm, jd: j.jd, weekday: JALAALI_WEEKDAYS[w] };
             break;
           }
@@ -3043,8 +3094,8 @@ other: { name: "کار دیگر", type: "توضیح تو" }
 
         const cell = document.createElement("div");
 
-        if (isWeekend) {
-          // Thursday / Friday (Off)
+        if (isWeekend || officeClosedOn(calVisibleYear, calVisibleMonth, d)) {
+          // Thursday / Friday, a public holiday or a day the owner closed (Off)
           cell.className = "cal-day-cell-off h-8 sm:h-9 rounded-xl flex items-center justify-center text-[11px] font-normal";
           cell.title = T('cal.day.off.title');
           cell.innerHTML = `<span>${fmtNum(d)}</span>`;
@@ -3238,6 +3289,12 @@ other: { name: "کار دیگر", type: "توضیح تو" }
           return;
         }
       }
+      const day = selectedBookingDateObj;
+      const closedMeanwhile = () => { goToBookingStep(2); showToast(T('booking.toast.dayclosed')); };
+      if (day && !officeSlotOpen(day.jy, day.jm, day.jd, selectedBookingTimeStr === '۱۰:۰۰ الی ۱۳:۰۰' ? 0 : 1)) {   // the office closed while this window was open
+        closedMeanwhile();
+        return;
+      }
       const visitChoice = getBookVisitChoice();
       const addressEl = document.getElementById('bookAddressInput');
       const address = addressEl ? addressEl.value.trim() : '';
@@ -3270,10 +3327,15 @@ other: { name: "کار دیگر", type: "توضیح تو" }
       const result = await submitServiceRequest({
         type: 'onsite', name: clientName, phone: clientPhone,
         category: Array.from(selectedBookingServiceIds).map(id => SERVICE_NAMES[id] || id).join('، ').slice(0, 200),
-        description, preferredDate: selectedBookingDateStr, preferredSlot: selectedBookingTimeStr,
+        description, preferredDay: bookingIsoDay(day), preferredDate: selectedBookingDateStr, preferredSlot: selectedBookingTimeStr,
         visitChoice, address: visitChoice === 'visit' ? address : undefined
       });
       updateIntakeCheckboxesState();
+      if (!result.ok && result.code === 'DAY_CLOSED') {   // the server knew first
+        await refreshPresence();
+        closedMeanwhile();
+        return;
+      }
       if (!result.ok) {
         showFormError('bookSubmitError', result.message);   // F-01: shown once, under the form (a toast covered the button on phones)
         return;
@@ -3561,12 +3623,22 @@ other: { name: "کار دیگر", type: "توضیح تو" }
       }
 
       const [statusKey, step] = TRACK_STATUS[r.data.status];
-      if (statusBadge) statusBadge.textContent = T(statusKey);
+      if (statusBadge) statusBadge.textContent = T(r.data.status === 'appointment_scheduled' && !r.data.appointment ? K('track.status.notime') : statusKey);
       if (techNotes) techNotes.textContent = r.data.publicNote || '—';
       if (r.data.appointment && r.data.appointment.at && apptRow && apptText) {
         const when = new Date(r.data.appointment.at).toLocaleString(curLang() === 'en' ? 'en-US-u-ca-persian' : 'fa-IR', { dateStyle: 'full', timeStyle: 'short', timeZone: 'Asia/Tehran' });
         const kind = APPOINTMENT_KIND[r.data.appointment.kind];
         apptText.textContent = [kind && T(kind), when].filter(Boolean).join(' · ');
+        apptRow.classList.remove("hidden");
+      } else if (r.data.lostDay && apptRow && apptText) {   // the office closed and cancelled the time; the request itself is still open
+        apptText.textContent = T('track.appointment.lost');
+        if (PORTAL_BASE !== null) {
+          const a = document.createElement('a');
+          a.href = `${PORTAL_BASE}/customer/requests/${encodeURIComponent(val)}`;
+          a.className = 'text-brand-blue font-semibold underline';
+          a.textContent = T('track.appointment.lost.link');
+          apptText.append(' ', a);
+        }
         apptRow.classList.remove("hidden");
       }
       if (r.data.urgentUntil || r.data.urgentMissed) {
@@ -4029,7 +4101,7 @@ other: { name: "کار دیگر", type: "توضیح تو" }
     /* W2 5.4: components with lasting interface text re-render only their own labels; user text, answers and the conversation
        are never touched. Each part is isolated, so one failing part can't stop the others. */
     function onLanguageChange() {
-      const parts = [renderPortalLinks, renderPresence, renderOfficeNow, renderIntakeHours, updateThemeUI, renderPricing, syncDropLabels,
+      const parts = [renderCustomerSession, renderPresence, renderOfficeNow, renderIntakeHours, updateThemeUI, renderPricing, syncDropLabels,
         runBottleneckSimulation, () => benchTexts(benchType), ramTexts, heroRelabel, renderAiKeyStatus, updateChecklistProgress,
         updateBookingServiceCardsUI, updateIntakeCheckboxesState, updateBookVisitChoice,
         () => stepsShow(stepsIndex),

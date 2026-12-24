@@ -34,6 +34,13 @@ describe("customer credits page", () => {
     expect(await screen.findByText("۷۰")).toBeTruthy();
     expect(screen.getByText("۱۰")).toBeTruthy();
   });
+  it("the history names the request of a line and calls a refund a refund", async () => {
+    routes["GET /api/customer/credits"] = () => [200, CREDITS({ history: [
+      { at: "2026-12-18T08:00:00Z", change: 30, reason: "refund", note: null, requestCode: null }, { at: "2026-12-17T08:00:00Z", change: -30, reason: "job_hold", note: null, requestCode: "PC-1405-12" }] })];
+    show("/customer/credits");
+    expect((await screen.findByText("بازگشت اعتبار")).closest("li")!.textContent).toContain("+۳۰");
+    expect(screen.getByText("PC-1405-12").closest("li")!.textContent).toContain("نگه‌داشته برای کار · PC-1405-12");
+  });
   it("says beside the pay buttons what comes back and what can be withdrawn", async () => {
     show("/customer/credits");
     const p = await screen.findByText(/اگر کاری انجام نشود/);
@@ -45,7 +52,9 @@ describe("customer credits page", () => {
   it("links to the terms on the public site", async () => {
     Object.defineProperty(window, "location", { configurable: true, value: { ...window.location, protocol: "https:", hostname: "portal.example.test", port: "", assign } });
     show("/customer/credits");
-    expect((await screen.findByRole("link", { name: "شرایط استفاده" })).getAttribute("href")).toBe("https://example.test/#terms");
+    await screen.findByText(/اگر کاری انجام نشود/);
+    expect(screen.getAllByRole("link", { name: "شرایط استفاده" }).map((l) => l.getAttribute("href"))).toEqual(["https://example.test/terms.html", "https://example.test/terms.html"]); // the pay box and the page foot
+    expect(screen.getByRole("link", { name: "حریم خصوصی" }).getAttribute("href")).toBe("https://example.test/privacy.html");
   });
   it("pack cards show their Toman prices", async () => {
     show("/customer/credits");

@@ -1,10 +1,12 @@
 import { BadRequestException as BadRequest, Body, ConflictException, Controller, Get, HttpCode, NotFoundException, Param, ParseUUIDPipe, Post, Query, Req } from "@nestjs/common";
 import type { Request } from "express";
+import { openFirst } from "../admin/open-first.js";
 import { AdminOnly } from "../auth/admin-only.decorator.js";
 import { writeAudit } from "../audit/audit.js";
 import { shebaLast4 } from "../credits/sheba.js";
 import type { PayoutStatus, Prisma } from "../generated/prisma/client.js";
 import { assertCan, Can } from "../policy/can.decorator.js";
+import { holders, notify } from "../staff-messages/notify.js";
 import { prisma } from "../prisma.js";
 import { endPayout, walletView } from "./technician-wallet.controller.js";
 import { walletOf } from "./wallet.js";
@@ -42,19 +44,23 @@ export class AdminWalletsController {
 export class AdminPayoutsController {
   @Get()
   @Can("payouts.view")
-  async list(@Query("status") status?: string) {
-    const rows = await prisma.techPayout.findMany({ where: STATUSES.includes(status as PayoutStatus) ? { status: status as PayoutStatus } : {}, orderBy: { createdAt: "desc" }, take: 200 });
-    const name = new Map((await prisma.user.findMany({ where: { id: { in: rows.map((r) => r.technicianId) } }, select: { id: true, name: true } })).map((u) => [u.id, u.name]));
-    return rows.map((r) => ({ ...r, technicianName: name.get(r.technicianId) ?? null }));
+  async list(@Query("status") status?: string, @Query("take") take?: string) {
+    const rows = await openFirst(STATUSES, ["requested", "prepared", "approved"], { status, take }, (p) => prisma.techPayout.findMany(p));
+    const ids = rows.map((r) => r.technicianId);
+    const name = new Map((await prisma.user.findMany({ where: { id: { in: ids } }, select: { id: true, name: true } })).map((u) => [u.id, u.name]));
+    // the people who release the money see when the technician's work was stopped
+    const stage = new Map((await prisma.technicianApplication.findMany({ where: { userId: { in: ids } }, select: { userId: true, status: true } })).map((a) => [a.userId, a.status]));
+    return rows.map((r) => ({ ...r, technicianName: name.get(r.technicianId) ?? null, technicianStatus: stage.get(r.technicianId) ?? null }));
   }
 
   @Post(":id/prepare")
   @Can("payouts.prepare")
   @HttpCode(200)
   async prepare(@Param("id", ParseUUIDPipe) id: string, @Req() req: AdminReq) {
-    const p = await this.load(id, "requested");
+    const p = await this.load(id, "requested"), me = req.session.user.id;
     await assertCan(req.session.user.id, "payouts.prepare", { technicianId: p.technicianId, status: p.status });
-    await this.step(id, "requested", { status: "prepared", preparedBy: req.session.user.id });
+    await this.step(id, "requested", { status: "prepared", preparedBy: me },
+      async (tx) => notify(tx, "payout_approve", id, await holders(tx, "payouts.approve", { preparedBy: me, amountToman: p.amountToman, technicianId: p.technicianId }), { by: me }));
     await writeAudit({ action: "payout.prepared", actorId: req.session.user.id, target: id, details: { amountToman: p.amountToman, shebaLast4: shebaLast4(p.sheba) } });
     return { id, status: "prepared" };
   }
@@ -63,9 +69,10 @@ export class AdminPayoutsController {
   @Can("payouts.approve")
   @HttpCode(200)
   async approve(@Param("id", ParseUUIDPipe) id: string, @Req() req: AdminReq) {
-    const p = await this.load(id, "prepared");
+    const p = await this.load(id, "prepared"), me = req.session.user.id;
     await assertCan(req.session.user.id, "payouts.approve", { preparedBy: p.preparedBy, amountToman: p.amountToman, technicianId: p.technicianId });
-    await this.step(id, "prepared", { status: "approved", approvedBy: req.session.user.id });
+    await this.step(id, "prepared", { status: "approved", approvedBy: me },
+      async (tx) => notify(tx, "payout_pay", id, await holders(tx, "payouts.mark_paid", { approvedBy: me, technicianId: p.technicianId }), { by: me }));
     await writeAudit({ action: "payout.approved", actorId: req.session.user.id, target: id, details: { amountToman: p.amountToman, shebaLast4: shebaLast4(p.sheba) } });
     return { id, status: "approved" };
   }
@@ -108,8 +115,11 @@ export class AdminPayoutsController {
     if (p.status !== status) throw new ConflictException("STATUS_CHANGED");
     return p;
   }
-  private async step(id: string, from: PayoutStatus, data: Prisma.TechPayoutUpdateManyMutationInput) {
-    const won = await prisma.techPayout.updateMany({ where: { id, status: from }, data });
-    if (won.count !== 1) throw new ConflictException("STATUS_CHANGED");
+  private async step(id: string, from: PayoutStatus, data: Prisma.TechPayoutUpdateManyMutationInput, tell?: (tx: Prisma.TransactionClient) => Promise<void>) {
+    await prisma.$transaction(async (tx) => {
+      const won = await tx.techPayout.updateMany({ where: { id, status: from }, data });
+      if (won.count !== 1) throw new ConflictException("STATUS_CHANGED");
+      await tell?.(tx);
+    });
   }
 }

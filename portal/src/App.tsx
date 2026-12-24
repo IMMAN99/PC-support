@@ -1,41 +1,45 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { Component, Fragment, lazy, Suspense, useEffect, useRef, useState, type ComponentType, type ReactNode } from "react";
 import { Link, matchPath, Navigate, NavLink, Route, Routes, useLocation, useNavigate } from "react-router";
 import { homeFor, usePermissions, useSession } from "./session";
 import { landingFor } from "./roleHome";
-import { api, faDigits } from "./api";
+import { api, faDigits, siteUrl } from "./api";
 import { HumanCheckStatus } from "./humanCheck";
-import { OnlinePill, ThemeToggle } from "./components/ui";
+import { ErrorCard, OnlinePill, ThemeToggle } from "./components/ui";
 import { SignIn } from "./pages/SignIn";
 import { SignUp } from "./pages/SignUp";
 import { Forgot, Reset } from "./pages/Password";
-import { Verify } from "./pages/Verify";
-import { Apply } from "./pages/Apply";
 import { PolicyPage } from "./pages/Policy";
-import { Availability, TechnicianHome } from "./pages/TechnicianHome";
-import { AdminWork } from "./pages/AdminWork";
-import { AdminTotp } from "./pages/AdminTotp";
-import { AdminApplications } from "./pages/AdminApplications";
-import { AdminHome } from "./pages/AdminHome";
-import { AdminStats } from "./pages/AdminStats";
-import { AdminOnsite } from "./pages/AdminOnsite";
-import { TechnicianWallet } from "./pages/TechnicianWallet";
-import { AdminAdjustments, AdminCashouts, AdminCredits, AdminDebts, AdminDisputes, AdminJobs, AdminPayments, AdminPayouts, AdminPrices, AdminSubscriptions } from "./pages/AdminMoney";
+import { MessageBell } from "./components/MessageBell";
 import { useAdminCounts } from "./adminCounts";
-import { AdminReview } from "./pages/AdminReview";
-import { AdminChangeRequest, AdminChangeRequests } from "./pages/AdminChangeRequests";
-import { Leave } from "./pages/Leave";
-import { AdminLeave } from "./pages/AdminLeave";
-import { AdminAdmins } from "./pages/AdminAdmins";
-import { AdminAudit } from "./pages/AdminAudit";
-import { AdminOutbox } from "./pages/AdminOutbox";
-import { AdminRequests } from "./pages/AdminRequests";
-import { RequestDetail } from "./components/RequestDetail";
-import { CustomerHome } from "./pages/CustomerHome";
-import { CustomerCredits } from "./pages/CustomerCredits";
-import { CustomerNewRequest } from "./pages/CustomerNewRequest";
-import { CustomerRequest } from "./pages/CustomerRequest";
-import { CustomerInfo } from "./pages/CustomerInfo";
-import { Account } from "./pages/Account";
+
+/** Pages are loaded by group, so a customer never downloads the staff pages. */
+const group = <M extends Record<string, ComponentType<any>>>(load: () => Promise<M>) =>
+  <K extends keyof M>(name: K) => lazy(async () => ({ default: (await load())[name] }));
+
+const customer = group(() => import("./pages/customerPages"));
+const CustomerHome = customer("CustomerHome"), CustomerCredits = customer("CustomerCredits"), CustomerNewRequest = customer("CustomerNewRequest"),
+  CustomerRequest = customer("CustomerRequest"), CustomerInfo = customer("CustomerInfo");
+
+const technician = group(() => import("./pages/technicianPages"));
+const Verify = technician("Verify"), Apply = technician("Apply"), Availability = technician("Availability"), TechnicianHome = technician("TechnicianHome"),
+  TechnicianWallet = technician("TechnicianWallet"), Leave = technician("Leave"), Account = technician("Account"), RequestDetail = technician("RequestDetail");
+
+const admin = group(() => import("./pages/adminPages"));
+const AdminTotp = admin("AdminTotp"), AdminHome = admin("AdminHome"), AdminApplications = admin("AdminApplications"), AdminReview = admin("AdminReview"),
+  AdminAdmins = admin("AdminAdmins"), AdminAudit = admin("AdminAudit"), AdminRequests = admin("AdminRequests"), AdminWork = admin("AdminWork"),
+  AdminChangeRequest = admin("AdminChangeRequest"), AdminChangeRequests = admin("AdminChangeRequests"), AdminLeave = admin("AdminLeave"),
+  AdminStats = admin("AdminStats"), AdminOnsite = admin("AdminOnsite"), AdminReservations = admin("AdminReservations"), AdminPayments = admin("AdminPayments"), AdminCredits = admin("AdminCredits"),
+  AdminAdjustments = admin("AdminAdjustments"), AdminCashouts = admin("AdminCashouts"), AdminPrices = admin("AdminPrices"), AdminDisputes = admin("AdminDisputes"),
+  AdminJobs = admin("AdminJobs"), AdminDebts = admin("AdminDebts"), AdminPayouts = admin("AdminPayouts"), AdminSubscriptions = admin("AdminSubscriptions");
+const AdminOutbox = import.meta.env.DEV ? group(() => import("./pages/AdminOutbox"))("AdminOutbox") : null; // C-23: development builds only
+
+/** A page file that cannot load (an old tab after a new deploy) shows `fallback` instead of a blank page. React keeps the failure for that group, so only the reload in `fallback` tries it again. */
+class LoadBoundary extends Component<{ at: string; fallback: (error: unknown) => ReactNode; children: ReactNode }, { error: unknown }> {
+  state = { error: null as unknown };
+  static getDerivedStateFromError(error: unknown) { return { error }; }
+  componentDidUpdate(prev: { at: string }) { if (this.state.error && prev.at !== this.props.at) this.setState({ error: null }); }
+  render() { return this.state.error ? this.props.fallback(this.state.error) : this.props.children; }
+}
 
 /** UI-only routing. The server decides every permission; these redirects only avoid showing dead ends. */
 function Require({ role, children, totp = true }: { role: "admin" | "technician" | "customer"; children: ReactNode; totp?: boolean }) {
@@ -46,6 +50,7 @@ function Require({ role, children, totp = true }: { role: "admin" | "technician"
   if (!me) return <Navigate to={role === "customer" ? `/customer/signin?next=${encodeURIComponent(at.pathname + at.search)}` : "/signin"} replace />;
   if (me.role !== role) return <Navigate to={homeFor(me)} replace />;
   if (role === "admin" && totp && !me.twoFactorEnabled) return <Navigate to="/admin/totp" replace />;
+  if (totp && me.numberNeeded && at.pathname !== "/admin/account") return <Navigate to="/admin/account" replace />; // the server refuses the rest until the number is confirmed
   return <>{children}</>;
 }
 
@@ -59,19 +64,19 @@ function Guest({ children }: { children: ReactNode }) {
 export const ADMIN_LINKS: [string, string, boolean?][] = [
   ["/admin", "نمای کلی", true], ["/admin/requests", "درخواست‌های مشتری"], ["/admin/work", "کار فنی"], ["/admin/applications", "درخواست‌های همکاری"], ["/admin/admins", "مدیرها"],
   ["/admin/audit", "گزارش فعالیت"], ...(import.meta.env.DEV ? [["/admin/outbox", "پیام‌های آزمایشی"] as [string, string]] : []), // C-23: development builds only
-  ["/admin/change-requests", "درخواست‌های اصلاح"], ["/admin/leave", "مرخصی‌ها"], ["/admin/onsite", "ویزیت‌های حضوری"], ["/admin/stats", "آمار درخواست‌ها"], ["/admin/payments", "پرداخت‌ها"], ["/admin/credits", "اعتبار مشتری‌ها"], ["/admin/adjustments", "اصلاح‌های اعتبار"], ["/admin/cashouts", "برداشت‌ها"], ["/admin/prices", "فهرست قیمت"], ["/admin/disputes", "اعتراض‌ها"], ["/admin/jobs", "کارهای پرداخت‌شده"], ["/admin/debts", "کیف پول کارشناس‌ها"], ["/admin/payouts", "برداشت کارشناس‌ها"], ["/admin/subscriptions", "اشتراک‌ها"], ["/admin/account", "اطلاعات من"],
+  ["/admin/change-requests", "درخواست‌های اصلاح"], ["/admin/leave", "مرخصی‌ها"], ["/admin/onsite", "ویزیت‌های حضوری"], ["/admin/reservations", "نوبت‌ها"], ["/admin/stats", "آمار درخواست‌ها"], ["/admin/payments", "پرداخت‌ها"], ["/admin/credits", "اعتبار مشتری‌ها"], ["/admin/adjustments", "اصلاح‌های اعتبار"], ["/admin/cashouts", "برداشت‌ها"], ["/admin/prices", "فهرست قیمت"], ["/admin/disputes", "اعتراض‌ها"], ["/admin/jobs", "کارهای پرداخت‌شده"], ["/admin/debts", "کیف پول کارشناس‌ها"], ["/admin/payouts", "برداشت کارشناس‌ها"], ["/admin/subscriptions", "اشتراک‌ها"], ["/admin/account", "اطلاعات من"],
 ];
 /** The policy action each admin link needs (policy engine); links not listed always show. */
 const LINK_ACTION: Record<string, string> = {
   "/admin/requests": "requests.view_all", "/admin/work": "requests.work", "/admin/applications": "applications.view", "/admin/admins": "staff.manage_admins", "/admin/audit": "audit.read",
   "/admin/outbox": "outbox.read", "/admin/change-requests": "change_requests.view", "/admin/leave": "leave.view",
-  "/admin/onsite": "onsite.view", "/admin/stats": "stats.view",
+  "/admin/onsite": "onsite.view", "/admin/reservations": "reservations.handle", "/admin/stats": "stats.view",
   "/admin/payments": "payments.view", "/admin/credits": "balances.view", "/admin/adjustments": "balances.view", "/admin/cashouts": "cashouts.view",
   "/admin/prices": "jobs.view", "/admin/disputes": "disputes.view", "/admin/jobs": "jobs.view", "/admin/debts": "wallets.view", "/admin/payouts": "payouts.view", "/admin/subscriptions": "subscriptions.view",
 };
 /** Phone menu groups for admins (DES-33): paths from ADMIN_LINKS, grouped as work / people / system. */
 const ADMIN_GROUPS: [string, string[]][] = [
-  ["کار", ["/admin", "/admin/requests", "/admin/work", "/admin/applications", "/admin/change-requests", "/admin/leave", "/admin/onsite", "/admin/stats"]],
+  ["کار", ["/admin", "/admin/requests", "/admin/work", "/admin/applications", "/admin/change-requests", "/admin/leave", "/admin/onsite", "/admin/reservations", "/admin/stats"]],
   ["مالی", ["/admin/payments", "/admin/credits", "/admin/adjustments", "/admin/cashouts", "/admin/prices", "/admin/disputes", "/admin/jobs", "/admin/debts", "/admin/payouts", "/admin/subscriptions"]],
   ["افراد", ["/admin/admins", "/admin/account"]],
   ["سیستم", import.meta.env.DEV ? ["/admin/audit", "/admin/outbox"] : ["/admin/audit"]],
@@ -80,6 +85,8 @@ const CUSTOMER_LINKS: [string, string, boolean?][] = [["/customer", "درخوا�
 export const TECH_LINKS_APPROVED: [string, string, boolean?][] = [
   ["/technician", "صف درخواست‌ها", true], ["/technician/wallet", "کیف پول من"], ["/technician/leave", "مرخصی"], ["/technician/account", "اطلاعات من"], ["/apply", "وضعیت همکاری"],
 ];
+/** Work stopped by the office: what was earned can still be taken out. */
+const TECH_LINKS_STOPPED: [string, string, boolean?][] = [["/apply", "وضعیت همکاری", true], ["/technician/wallet", "کیف پول من"], ["/technician/account", "اطلاعات من"]];
 export const TECH_LINKS_PENDING: [string, string, boolean?][] = [["/apply", "درخواست همکاری", true], ["/technician/account", "اطلاعات من"]];
 
 /** PA11Y-02: one Persian title per route (draft wording). */
@@ -89,7 +96,7 @@ const ROUTE_TITLES: [string, string][] = [
   ["/technician/wallet", "کیف پول من"], ["/technician/leave", "مرخصی"], ["/technician/account", "اطلاعات من"], ["/admin/totp", "ورود دومرحله‌ای"], ["/admin/start", "در حال بارگذاری"], ["/admin", "نمای کلی"], ["/admin/applications", "درخواست‌های همکاری"],
   ["/admin/applications/:id", "بررسی درخواست همکاری"], ["/admin/admins", "مدیرها"], ["/admin/audit", "گزارش فعالیت"], ["/admin/outbox", "پیام‌های آزمایشی"],
   ["/admin/requests", "درخواست‌های مشتری"], ["/admin/requests/:id", "درخواست مشتری"], ["/admin/work", "کار فنی"], ["/admin/work/wallet", "کیف پول من"], ["/admin/change-requests", "درخواست‌های اصلاح"],
-  ["/admin/change-requests/:id", "بررسی درخواست اصلاح"], ["/admin/leave", "مرخصی‌ها"], ["/admin/onsite", "ویزیت‌های حضوری"], ["/admin/stats", "آمار درخواست‌ها"], ["/admin/payments", "پرداخت‌ها"], ["/admin/credits", "اعتبار مشتری‌ها"], ["/admin/adjustments", "اصلاح‌های اعتبار"], ["/admin/cashouts", "برداشت‌ها"], ["/admin/prices", "فهرست قیمت"], ["/admin/disputes", "اعتراض‌ها"], ["/admin/jobs", "کارهای پرداخت‌شده"], ["/admin/debts", "کیف پول کارشناس‌ها"], ["/admin/payouts", "برداشت کارشناس‌ها"], ["/admin/subscriptions", "اشتراک‌ها"], ["/admin/account", "اطلاعات من"], ["/customer/signin", "ورود مشتری"],
+  ["/admin/change-requests/:id", "بررسی درخواست اصلاح"], ["/admin/leave", "مرخصی‌ها"], ["/admin/onsite", "ویزیت‌های حضوری"], ["/admin/reservations", "نوبت‌ها"], ["/admin/stats", "آمار درخواست‌ها"], ["/admin/payments", "پرداخت‌ها"], ["/admin/credits", "اعتبار مشتری‌ها"], ["/admin/adjustments", "اصلاح‌های اعتبار"], ["/admin/cashouts", "برداشت‌ها"], ["/admin/prices", "فهرست قیمت"], ["/admin/disputes", "اعتراض‌ها"], ["/admin/jobs", "کارهای پرداخت‌شده"], ["/admin/debts", "کیف پول کارشناس‌ها"], ["/admin/payouts", "برداشت کارشناس‌ها"], ["/admin/subscriptions", "اشتراک‌ها"], ["/admin/account", "اطلاعات من"], ["/customer/signin", "ورود مشتری"],
   ["/customer", "درخواست‌ها"], ["/customer/new", "درخواست جدید"], ["/customer/requests/:code", "پیگیری درخواست"], ["/customer/credits", "اعتبار من"], ["/customer/info", "اطلاعات من"],
 ];
 export const SITE_NAME = "پشتیبان پی‌سی";
@@ -98,13 +105,12 @@ export function titleFor(pathname: string): string {
   return `${hit ? hit[1] : "صفحه پیدا نشد"} | ${SITE_NAME}`;
 }
 
-/** Sets the route's title and, after a route change (not the first load), moves focus to the page heading so screen readers announce the new page. */
-function RouteEffects() {
-  const { pathname } = useLocation();
-  const first = useRef(true);
+/** After a route change (not the first load), moves focus to the page heading so screen readers announce the new page. Inside Suspense, so it waits for the page's file. */
+function RouteFocus({ first }: { first: { current: string | null } }) {
+  const { pathname, key } = useLocation();
   useEffect(() => {
-    document.title = titleFor(pathname);
-    if (first.current) { first.current = false; return; }
+    if (key === first.current) return;
+    first.current = null;   // Back to the first page is a route change like any other
     const t = setTimeout(() => {
       const target = document.querySelector<HTMLElement>("main h1") ?? document.querySelector<HTMLElement>("main");
       if (!target) return;
@@ -139,7 +145,7 @@ export function TopBar() {
   const { can, loading: permsLoading, failed: permsFailed } = usePermissions();
   const adminLinks = ADMIN_LINKS.filter(([to]) => !LINK_ACTION[to] || can(LINK_ACTION[to]));
   const menu = admin ? adminLinks : customer ? CUSTOMER_LINKS
-    : technician ? (me.applicationStatus === "approved" ? TECH_LINKS_APPROVED : TECH_LINKS_PENDING) : null;
+    : technician ? (me.applicationStatus === "approved" ? TECH_LINKS_APPROVED : me.applicationStatus === "suspended" || me.applicationStatus === "revoked" ? TECH_LINKS_STOPPED : TECH_LINKS_PENDING) : null;
   useEffect(() => { setOpen(false); }, [location.pathname]);
   useEffect(() => {
     if (!open) return;
@@ -178,7 +184,8 @@ export function TopBar() {
       <div className="right">
         {me && <OnlinePill />}
         {customer && <Link to="/customer/new" className="btn btn-primary hdr-cta">درخواست جدید</Link>}
-        {admin && <Availability compact />}
+        {admin && can("requests.work") && (!permsLoading || permsFailed) && <LoadBoundary at={location.pathname} fallback={() => null}><Suspense fallback={null}><Availability compact /></Suspense></LoadBoundary>}
+        {(admin || approved) && <MessageBell key={me.id} />}
         <ThemeToggle />
         {me && <button type="button" className={`btn-ghost${menu ? " desk" : ""}`} onClick={() => void out()}>خروج</button>}
         {menu && <button type="button" ref={menuBtn} className="menu-btn" aria-label="منو" aria-expanded={open} aria-controls="adminMenu" onClick={() => setOpen((o) => !o)}>
@@ -220,15 +227,23 @@ function AdminStart() {
   return <Navigate to={failed ? "/admin" : landingFor(roles, can)} replace />;
 }
 
+/** The public site's own legal pages (tools/ops/assemble_offline.py). */
+const LEGAL_PAGES = [["privacy.html", "حریم خصوصی"], ["terms.html", "شرایط استفاده"], ["cookies.html", "کوکی‌ها"]] as const;
+
 export function App() {
   const { me } = useSession();
+  const { pathname, key } = useLocation();
+  const site = siteUrl();
+  const first = useRef<string | null>(key);
+  useEffect(() => { document.title = titleFor(pathname); }, [pathname]);
   return (
     <div className={`pv-shell${hasSide(me) ? " has-side" : ""}`}>
       <SkipLink />
       <HumanCheckStatus />
-      <RouteEffects />
       <TopBar />
       <div className="pv-main">
+      <LoadBoundary at={pathname} fallback={(error) => <main><ErrorCard error={error} onRetry={() => window.location.reload()} /></main>}>
+      <Suspense fallback={<main><p className="muted">در حال بارگذاری…</p></main>}>
       <Routes>
         <Route path="/" element={<Home />} />
         <Route path="/signin" element={<Guest><SignIn /></Guest>} />
@@ -250,7 +265,7 @@ export function App() {
         <Route path="/admin/applications/:id" element={<Require role="admin"><AdminReview /></Require>} />
         <Route path="/admin/admins" element={<Require role="admin"><AdminAdmins /></Require>} />
         <Route path="/admin/audit" element={<Require role="admin"><AdminAudit /></Require>} />
-        {import.meta.env.DEV && <Route path="/admin/outbox" element={<Require role="admin"><AdminOutbox /></Require>} />}
+        {AdminOutbox && <Route path="/admin/outbox" element={<Require role="admin"><AdminOutbox /></Require>} />}
         <Route path="/admin/requests" element={<Require role="admin"><AdminRequests /></Require>} />
         <Route path="/admin/requests/:id" element={<Require role="admin"><RequestDetail role="admin" /></Require>} />
         <Route path="/admin/work" element={<Require role="admin"><AdminWork /></Require>} />
@@ -260,6 +275,7 @@ export function App() {
         <Route path="/admin/leave" element={<Require role="admin"><AdminLeave /></Require>} />
         <Route path="/admin/stats" element={<Require role="admin"><AdminStats /></Require>} />
         <Route path="/admin/onsite" element={<Require role="admin"><AdminOnsite /></Require>} />
+        <Route path="/admin/reservations" element={<Require role="admin"><AdminReservations /></Require>} />
         <Route path="/admin/payments" element={<Require role="admin"><AdminPayments /></Require>} />
         <Route path="/admin/credits" element={<Require role="admin"><AdminCredits /></Require>} />
         <Route path="/admin/adjustments" element={<Require role="admin"><AdminAdjustments /></Require>} />
@@ -279,8 +295,11 @@ export function App() {
         <Route path="/customer/info" element={<Require role="customer"><CustomerInfo /></Require>} />
         <Route path="*" element={<main><h1>صفحه پیدا نشد</h1><Link to="/">بازگشت</Link></main>} />
       </Routes>
+      <RouteFocus first={first} />
+      </Suspense>
+      </LoadBoundary>
       </div>
-      <footer className="pv-foot">© ۱۴۰۵ پشتیبان پی‌سی</footer>
+      <footer className="pv-foot">© ۱۴۰۵ پشتیبان پی‌سی{site && LEGAL_PAGES.map(([page, name]) => <Fragment key={page}> · <a href={`${site}${page}`}>{name}</a></Fragment>)}</footer>
     </div>
   );
 }

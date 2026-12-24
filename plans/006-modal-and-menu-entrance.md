@@ -1,6 +1,6 @@
 # 006 — Missed opportunity: soft entrance for modals and the mobile menu
 
-- **Status**: TODO
+- **Status**: DONE (4253a40)
 - **Commit**: 9dc01af
 - **Severity**: LOW
 - **Category**: Missed opportunities

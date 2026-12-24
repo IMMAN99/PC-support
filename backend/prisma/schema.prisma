@@ -190,6 +190,14 @@ model ServiceRequest {
   appointmentKind      String?
   appointmentAt        DateTime?
   appointmentNote      String?
+  // office reservations (claude/Poshtiban_PC_Reservations_Design.md): the day the customer chose; the day a reminder went out for;
+  // since when the office is closed at the appointment's time; the day the office cancelled the time for; changes made by the customer
+  preferredDay         DateTime?      @db.Date
+  remindedDay          DateTime?      @db.Date
+  closureAt            DateTime?
+  lostDay              DateTime?      @db.Date
+  lostSmsFailed        Boolean        @default(false)
+  customerMoves        Int            @default(0)
   publicNote           String?
   closingNote          String?
   closedAt             DateTime?
@@ -217,6 +225,7 @@ model ServiceRequest {
   @@index([assigneeId])
   @@index([customerId])
   @@index([urgentUntil])
+  @@index([appointmentAt])
   @@index([searchText(ops: raw("gin_trgm_ops"))], type: Gin, map: "service_request_searchText_trgm")
   @@map("service_request")
 }
@@ -270,6 +279,8 @@ model User {
   subscriptions     Subscription[]
   quotes            Quote[]
   disputes          Dispute[]
+  staffMessages     StaffMessage[]
+  staffPanel        StaffPanel?
 
   phoneNumber         String?
   phoneNumberVerified Boolean?
@@ -347,6 +358,43 @@ model TwoFactor {
   @@index([secret])
   @@index([userId])
   @@map("twoFactor")
+}
+
+/// A message to a worker (claude/Poshtiban_PC_Staff_Notifications_Design.md). One row per person, kind and target; a new event renews it.
+/// No customer data: `target` is an id or a day, `code` a request code. Whether its work still waits is asked of the target (staff-messages/kinds.ts).
+model StaffMessage {
+  id         String    @id @default(uuid())
+  userId     String
+  kind       String
+  target     String
+  code       String?
+  count      Int?
+  rush       String? // "urgent" | "office": its SMS goes at any hour
+  sms        Boolean   @default(true) // false: panel only
+  createdAt  DateTime  @default(now())
+  readAt     DateTime?
+  smsAt      DateTime? // covered by an SMS
+  smsTries   Int       @default(0)
+  smsRetryAt DateTime?
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, kind, target])
+  @@index([userId, createdAt])
+  @@index([createdAt])
+  @@index([target])
+  @@map("staff_message")
+}
+
+/// When a worker's panel last asked for messages, and their last SMS.
+model StaffPanel {
+  userId          String    @id
+  lastSeenAt      DateTime?
+  lastSmsAt       DateTime?
+  lastUrgentSmsAt DateTime?
+  lastOfficeSmsAt DateTime?
+  user            User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("staff_panel")
 }
 
 /// S5 (A-06, A-22): technician availability for the public online badge. Online = available + fresh heartbeat.
@@ -546,6 +594,7 @@ model CreditLot {
   entries        LedgerEntry[]
 
   @@index([userId, expiresAt])
+  @@index([expiresAt])
   @@map("credit_lot")
 }
 
@@ -802,6 +851,7 @@ model TechWalletEntry {
   createdAt    DateTime     @default(now())
 
   @@index([technicianId])
+  @@index([technicianId, createdAt])
   @@index([quoteId])
   @@index([payoutId])
   @@map("tech_wallet_entry")

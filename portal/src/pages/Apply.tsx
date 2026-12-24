@@ -80,7 +80,7 @@ function StatusNotes({ data, reload }: { data: Overview; reload: () => Promise<v
     {s === "approved" && <div className="note ok">درخواستت تأیید شد. مدارکت توسط مدیر بررسی شد. <Link to="/technician">رفتن به صف درخواست‌ها</Link></div>}
     {s === "rejected" && <div className="note bad">درخواستت رد شد. دلیل: {data.decisionReason}
       {data.reapplyAfter && <> · از {faDate(data.reapplyAfter)} می‌توانی دوباره درخواست بدهی.</>}</div>}
-    {(s === "suspended" || s === "revoked") && <div className="note bad">{STATUS[s]}. دلیل: {data.decisionReason}<br />برای پیگیری با دفتر تماس بگیر: <span className="mono">021-88972211</span></div>}
+    {(s === "suspended" || s === "revoked") && <div className="note bad">{STATUS[s]}. دلیل: {data.decisionReason}<br />برای پیگیری با دفتر تماس بگیر: <span className="mono">021-88972211</span><br />پولی که تا حالا درآورده‌ای در <Link to="/technician/wallet">کیف پول من</Link> است و می‌توانی برداشت کنی.</div>}
     {s === "withdrawn" && <div className="note warn">درخواستت را پس گرفته‌ای.</div>}
     <ErrorNote error={act.error} />
     <div className="row">

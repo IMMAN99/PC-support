@@ -3,7 +3,7 @@ import { after, describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { prisma } from "./helpers.js";
-import { addLot, balanceOf, holdForQuote, refundQuote, releaseQuote } from "../src/credits/ledger.js";
+import { addLot, balanceOf, expireDue, holdForQuote, refundQuote, releaseQuote } from "../src/credits/ledger.js";
 
 const DAY = 86_400_000;
 const users: string[] = [];
@@ -70,6 +70,19 @@ describe("job holds in the ledger", () => {
     await tx((t) => releaseQuote(t, q.id));
     const sum = await prisma.ledgerEntry.aggregate({ where: { lotId: l.id }, _sum: { change: true } });
     assert.equal(sum._sum.change, 15);   // only what was never held is left, for expireDue
+  });
+  it("refunded credit that ran out while a job held it comes back for 30 more days; what was never held doesn't", async () => {
+    const u = await newUser();
+    const l = await tx((t) => addLot(t, { userId: u, source: "refund", credits: 40, tomanPerCredit: 7000, reason: "adjustment" }));
+    const q = await quote(u, 25);
+    await tx((t) => holdForQuote(t, u, 25, q.id));
+    await prisma.creditLot.update({ where: { id: l.id }, data: { expiresAt: new Date(Date.now() - 1000) } });
+    await prisma.quote.update({ where: { id: q.id }, data: { status: "not_fixed" } });
+    await Promise.all([tx((t) => releaseQuote(t, q.id)), expireDue(new Date())]);
+    await expireDue(new Date());
+    assert.deepEqual(await balanceOf(u), { available: 25, cashable: 25, held: 0, heldForJobs: 0 });
+    const days = ((await prisma.creditLot.findUniqueOrThrow({ where: { id: l.id } })).expiresAt.getTime() - Date.now()) / DAY;
+    assert.ok(days > 29.9 && days <= 30, String(days));
   });
   it("refund after charge returns bought credit as cashable refund at the same price", async () => {
     const u = await newUser();

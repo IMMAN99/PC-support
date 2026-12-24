@@ -28,6 +28,18 @@ const P = (status: string, extra: Record<string, unknown> = {}) => ({ id: `p-${s
   status, preparedBy: status === "requested" ? null : "b1", approvedBy: ["approved", "paid"].includes(status) ? "f1" : null, createdAt: "2026-12-19T08:00:00Z", ...extra });
 
 describe("staff wallets and payouts", () => {
+  it("finance can clear a last debt under 1,000 Toman, but only the whole of it", async () => {
+    serve(FINANCE, { "/api/admin/debts/t2/repayment": () => [201, {}], "/api/admin/wallets": () => [200, [{ ...WALLETS[0], available: -700, owed: 700 }]] });
+    show("/admin/debts");
+    fireEvent.click(await screen.findByRole("button", { name: "ثبت بازپرداخت رضا" }));
+    fireEvent.change(screen.getByLabelText("کد پیگیری بانک"), { target: { value: "REF-1" } });
+    const amount = (v: string) => fireEvent.change(screen.getByLabelText("مبلغ (تومان)"), { target: { value: v } });
+    const save = screen.getByRole("button", { name: "ثبت" }) as HTMLButtonElement;
+    amount("699"); expect(save.disabled).toBe(true);
+    amount("700"); expect(save.disabled).toBe(false);
+    fireEvent.click(save);
+    await waitFor(() => expect(calls.find((c) => c.url === "/api/admin/debts/t2/repayment")?.body).toEqual({ amountToman: 700, bankRef: "REF-1" }));
+  });
   it("wallets list shows owed first and opens a technician's lines", async () => {
     serve(FINANCE, {
       "/api/admin/wallets/t1": () => [200, { technicianId: "t1", name: "سارا", available: 705000, waiting: 441000, owed: 0, lines: [{ id: "l1", at: "2026-12-19T08:00:00Z", change: 441000, reason: "job_earning", requestCode: "R-1", availableAt: "2026-12-21T08:00:00Z", waiting: true }] }],
@@ -92,5 +104,17 @@ describe("staff wallets and payouts", () => {
     await screen.findByRole("heading", { name: "برداشت کارشناس‌ها" });
     await waitFor(() => expect(document.getElementById("adminMenu")!.textContent).toContain("کیف پول کارشناس‌ها"));
     expect(document.getElementById("adminMenu")!.textContent).toContain("برداشت کارشناس‌ها");
+  });
+  it("whoever releases a withdrawal sees that the technician's work was stopped", async () => {
+    serve(FINANCE, { "/api/admin/payouts": () => [200, [P("prepared", { technicianStatus: "revoked" }), P("requested", { technicianStatus: "approved" })]] });
+    show("/admin/payouts");
+    expect((await screen.findAllByText("همکاری لغو شده")).length).toBe(1);
+  });
+  it("whoever approves a gift sees what it can cost the company", async () => {
+    serve({ roles: ["finance_manager"], actions: ["balances.view", "adjustments.approve"] }, { "/api/admin/adjustments": () => [200, [
+      { id: "g", kind: "goodwill", credits: 30, reason: "جبران", status: "prepared", preparedBy: "x", createdAt: "2026-12-19T08:00:00Z", maxCostToman: 163800 },
+      { id: "r", kind: "refund", credits: 30, reason: "بازگشت", status: "prepared", preparedBy: "x", createdAt: "2026-12-19T08:00:00Z", maxCostToman: null }]] });
+    show("/admin/adjustments");
+    expect((await screen.findAllByText(/هزینه برای شرکت: تا ۱۶۳٬۸۰۰ تومان/)).length).toBe(1);
   });
 });

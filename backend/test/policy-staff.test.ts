@@ -2,7 +2,7 @@ import "./env.js";
 import { after, before, beforeEach, describe, it } from "node:test";
 import assert from "node:assert/strict";
 import type { INestApplication } from "@nestjs/common";
-import { adminWithTotp, type Agent, makeApp, ORIGIN, prisma, resetAll, signUpTechnician } from "./helpers.js";
+import { adminWithTotp, type Agent, makeApp, ORIGIN, prisma, request, resetAll, signUpTechnician } from "./helpers.js";
 import { ACTIONS } from "../src/policy/rules.js";
 
 describe("staff roles and settings endpoints", () => {
@@ -122,6 +122,21 @@ describe("staff roles and settings endpoints", () => {
     assert.deepEqual((await tech.get("/api/me/permissions")).body, { roles: [], actions: [] });
   });
 
+  it("the MD closes the office for a day: the public answer shows it, without past days; nothing but real dates is taken", async () => {
+    const day = (offset: number) => {
+      const p = Object.fromEntries(new Intl.DateTimeFormat("en-US-u-ca-persian-nu-latn", { timeZone: "Asia/Tehran", year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(new Date(Date.now() + offset * 86_400_000)).map((x) => [x.type, x.value]));
+      return `${p.year}-${p.month}-${p.day}`;
+    };
+    const path = "/api/admin/settings/office.closed_days";
+    const shown = async () => (await request(app.getHttpServer()).get("/api/presence")).body.officeClosedDays;
+    assert.deepEqual(await shown(), []);
+    assert.equal((await put(md, path, { value: [day(-3), day(0), day(5)] })).status, 204);
+    assert.deepEqual(await shown(), [day(0), day(5)]);
+    for (const value of ["1405-10-05", ["1405-13-01"], ["2026-12-23"], ["1405-10-05", "1405-10-05"], [5], Array.from({ length: 101 }, (_, i) => `14${10 + (i % 80)}-01-01`)])
+      assert.equal((await put(md, path, { value })).status, 400, JSON.stringify(value).slice(0, 40));
+    assert.equal((await put(md, path, { value: [] })).status, 204);
+    assert.deepEqual(await shown(), []);
+  });
   it('PUT /api/admin/settings/stage with "x" → 400 INVALID_VALUE; GET lists values', async () => {
     const res = await put(md, "/api/admin/settings/stage", { value: "x" });
     assert.deepEqual([res.status, res.body.message], [400, "INVALID_VALUE"]);
@@ -131,15 +146,17 @@ describe("staff roles and settings endpoints", () => {
       ["plans.reminder_days", 366], ["pay.sheba_wait_days", 366], ["jobs.visit_fee_credits", 2_000_000_001]] as const)
       assert.equal((await put(md, `/api/admin/settings/${key}`, { value })).status, 400, key);
     for (const value of [0, 1441]) assert.equal((await put(md, "/api/admin/settings/urgent.deadline_minutes", { value })).status, 400);
+    // a value left over from a setting that no longer exists is ignored
+    await prisma.setting.upsert({ where: { key: "credits.min_purchase" }, create: { key: "credits.min_purchase", value: 5, updatedBy: "test" }, update: { value: 5 } });
     const all = (await md.get("/api/admin/settings")).body;
     assert.deepEqual(all, { stage: 0, "separation.strict": false, "limits.refund_credits": 50, "limits.goodwill_credits": 45,
-      "cashout.sources": ["refund"], "limits.cashout_toman": 2_000_000, "credits.min_purchase": 30, "credits.max_purchase": 3000,
+      "cashout.sources": ["refund"], "limits.cashout_toman": 2_000_000,
       "jobs.free_check_minutes": 15, "jobs.confirm_hours": 48, "jobs.dispute_hours": 48, "jobs.visit_fee_credits": 50,
       "jobs.welcome_off_percent": 50, "jobs.company_share_percent": 15,
       "plans.priority_per_month": 4, "plans.reminder_days": 3, "plans.device_changes_per_month": 1,
       "pay.share_percent": 70, "pay.senior_bonus_percent": 3, "pay.night_bonus_percent": 5, "pay.night_from_hour": 22, "pay.night_to_hour": 7,
       "pay.min_withdrawal_toman": 500000, "pay.debt_limit_toman": 2000000, "pay.sheba_wait_days": 7, "limits.payout_toman": 20000000,
-      "urgent.fee_credits": 30, "urgent.deadline_minutes": 15 });
+      "urgent.fee_credits": 30, "urgent.deadline_minutes": 15, "office.closed_days": [] });
     assert.equal((await put(md, "/api/admin/settings/cashout.sources", { value: ["refund", "plan"] })).status, 204);
     assert.equal((await put(md, "/api/admin/settings/cashout.sources", { value: ["refund"] })).status, 204);
   });

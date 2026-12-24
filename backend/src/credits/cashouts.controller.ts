@@ -2,6 +2,7 @@ import { BadRequestException, Body, ConflictException, Controller, Get, HttpCode
 import { randomUUID } from "node:crypto";
 import { Session, type UserSession } from "@thallesp/nestjs-better-auth";
 import type { Request } from "express";
+import { openFirst } from "../admin/open-first.js";
 import { AdminOnly } from "../auth/admin-only.decorator.js";
 import { writeAudit } from "../audit/audit.js";
 import { assertFreshSignIn } from "../auth/fresh.js";
@@ -9,6 +10,7 @@ import { config } from "../config.js";
 import { CustomerGuard } from "../customers/customer.guard.js";
 import { assertCan, Can } from "../policy/can.decorator.js";
 import { Prisma, type CashoutStatus } from "../generated/prisma/client.js";
+import { holders, notify } from "../staff-messages/notify.js";
 import { prisma } from "../prisma.js";
 import { holdCashable, releaseHold } from "./ledger.js";
 import { isValidSheba, maskPhone, shebaLast4, shownName } from "./sheba.js";
@@ -48,6 +50,7 @@ export class CustomerCashoutsController {
     try {
       const c = await prisma.$transaction(async (tx) => {
         const { amountToman } = await holdCashable(tx, userId, b.credits as number, id);
+        await notify(tx, "cashout_prepare", id, await holders(tx, "cashouts.prepare"));
         return tx.cashout.create({ data: { id, userId, credits: b.credits as number, amountToman, sheba, holderName } });
       });
       await writeAudit({ action: "cashout.requested", actorId: userId, target: id, details: { credits: c.credits, amountToman: c.amountToman, shebaLast4: shebaLast4(sheba) } });
@@ -76,9 +79,9 @@ export class CustomerCashoutsController {
 export class AdminCashoutsController {
   @Get()
   @Can("cashouts.view")
-  async list(@Query("status") status?: string) {
-    const rows = await prisma.cashout.findMany({ where: STATUSES.includes(status as CashoutStatus) ? { status: status as CashoutStatus } : {},
-      orderBy: { createdAt: "desc" }, take: 200, include: { user: { select: { name: true, phoneNumber: true } } } });
+  async list(@Query("status") status?: string, @Query("take") take?: string) {
+    const rows = await openFirst(STATUSES, ["requested", "prepared", "approved"], { status, take }, (p) => prisma.cashout.findMany({ ...p,
+      include: { user: { select: { name: true, phoneNumber: true } } } }));
     return rows.map(({ user, ...c }) => ({ ...c, customerName: shownName(user), customerPhone: maskPhone(user?.phoneNumber) }));
   }
 
@@ -86,8 +89,9 @@ export class AdminCashoutsController {
   @Can("cashouts.prepare")
   @HttpCode(200)
   async prepare(@Param("id", ParseUUIDPipe) id: string, @Req() req: AdminReq) {
-    const c = await this.load(id, "requested");
-    await this.step(id, "requested", { status: "prepared", preparedBy: req.session.user.id });
+    const c = await this.load(id, "requested"), me = req.session.user.id;
+    await this.step(id, "requested", { status: "prepared", preparedBy: me },
+      async (tx) => notify(tx, "cashout_approve", id, await holders(tx, "cashouts.approve", { preparedBy: me, amountToman: c.amountToman }), { by: me }));
     await writeAudit({ action: "cashout.prepared", actorId: req.session.user.id, target: id, details: { shebaLast4: shebaLast4(c.sheba) } });
     return { id, status: "prepared" };
   }
@@ -96,9 +100,10 @@ export class AdminCashoutsController {
   @Can("cashouts.approve")
   @HttpCode(200)
   async approve(@Param("id", ParseUUIDPipe) id: string, @Req() req: AdminReq) {
-    const c = await this.load(id, "prepared");
+    const c = await this.load(id, "prepared"), me = req.session.user.id;
     await assertCan(req.session.user.id, "cashouts.approve", { preparedBy: c.preparedBy, amountToman: c.amountToman });
-    await this.step(id, "prepared", { status: "approved", approvedBy: req.session.user.id });
+    await this.step(id, "prepared", { status: "approved", approvedBy: me },
+      async (tx) => notify(tx, "cashout_pay", id, await holders(tx, "cashouts.mark_paid", { approvedBy: me }), { by: me }));
     await writeAudit({ action: "cashout.approved", actorId: req.session.user.id, target: id, details: { amountToman: c.amountToman, shebaLast4: shebaLast4(c.sheba) } });
     return { id, status: "approved" };
   }
@@ -139,8 +144,11 @@ export class AdminCashoutsController {
     if (c.status !== status) throw new ConflictException("STATUS_CHANGED");
     return c;
   }
-  private async step(id: string, from: CashoutStatus, data: Prisma.CashoutUpdateManyMutationInput) {
-    const won = await prisma.cashout.updateMany({ where: { id, status: from }, data });
-    if (won.count !== 1) throw new ConflictException("STATUS_CHANGED");
+  private async step(id: string, from: CashoutStatus, data: Prisma.CashoutUpdateManyMutationInput, tell?: (tx: Prisma.TransactionClient) => Promise<void>) {
+    await prisma.$transaction(async (tx) => {
+      const won = await tx.cashout.updateMany({ where: { id, status: from }, data });
+      if (won.count !== 1) throw new ConflictException("STATUS_CHANGED");
+      await tell?.(tx);
+    });
   }
 }

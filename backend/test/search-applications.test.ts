@@ -191,7 +191,9 @@ describe("admin application search (S-2) and people picker", () => {
       const t = await tech("find.me@example.test", "کاربر یکتا", "09127770002");
       assert.deepEqual((await picker({ q: "find.me@example" })).body.map((p: Person) => p.id), [t.id]);
       assert.deepEqual((await picker({ q: t.username })).body.map((p: Person) => p.id), [t.id]);
-      assert.deepEqual((await picker({ q: "0912777" })).body.map((p: Person) => p.id), [t.id]);
+      // a mobile number finds its owner only when it is complete: no guessing it digit by digit
+      for (const q of ["0912777", "۰۹۱۲۷۷۷", "0001", "0912777000", "0912777000x", "نادر 0912777"]) assert.deepEqual((await picker({ q })).body, [], q);
+      for (const q of [t.phoneNumber!, "۰۹۱۲۷۷۷۰۰۰۱".replace("۰۰۰۱", t.phoneNumber!.slice(-4))]) assert.deepEqual((await picker({ q })).body.map((p: Person) => p.id), [t.id], q);
       const c = await customerAgent(app); // no name yet: the account carries its number there, and the picker never shows a number
       const [shown] = (await picker({ q: c.phone })).body as Person[];
       assert.deepEqual([shown.id, (shown as Person & { name: string }).name], [c.userId, `${c.phone.slice(0, 4)}***${c.phone.slice(-4)}`]);

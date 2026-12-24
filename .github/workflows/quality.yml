@@ -65,6 +65,10 @@ jobs:
           python tools/test_ai_key_lifecycle.py
           python tools/test_ai_evaluation.py
           python tools/test_ai_benchmark_cases.py
+          python tools/test_ai_safety.py
+
+      - name: Site script tests (human check, languages, text rendering)
+        run: node --test tools/test_site_human_check.mjs tools/test_site_i18n.mjs tools/test_site_markdown.mjs tools/test_site_office.mjs
 
       # AI2: the built-in guide's unit checks and its 187-case set (Node runs the guide with no network)
       - name: Built-in guide tests

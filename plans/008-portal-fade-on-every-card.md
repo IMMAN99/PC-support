@@ -1,6 +1,6 @@
 # 008 — Portal: stop fading every card on every mount
 
-- **Status**: TODO
+- **Status**: DONE (87fded4)
 - **Commit**: 9dc01af
 - **Severity**: LOW
 - **Category**: Purpose & frequency

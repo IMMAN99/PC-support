@@ -1,4 +1,5 @@
 import { Body, Controller, Get, HttpCode, NotFoundException, Param, Post, Query } from "@nestjs/common";
+import { openFirst } from "../admin/open-first.js";
 import { AdminOnly } from "../auth/admin-only.decorator.js";
 import { Can } from "../policy/can.decorator.js";
 import type { PaymentStatus } from "../generated/prisma/client.js";
@@ -15,9 +16,9 @@ const PAY_STATUSES: PaymentStatus[] = ["created", "pending", "paid", "failed", "
 export class MoneyAdminController {
   @Get("payments")
   @Can("payments.view")
-  async payments(@Query("status") status?: string) {
-    const rows = await prisma.payment.findMany({ where: PAY_STATUSES.includes(status as PaymentStatus) ? { status: status as PaymentStatus } : {},
-      orderBy: { createdAt: "desc" }, take: 200, include: { user: { select: { name: true, phoneNumber: true } } } });
+  async payments(@Query("status") status?: string, @Query("take") take?: string) {
+    const rows = await openFirst(PAY_STATUSES, ["created", "pending"], { status, take }, (p) => prisma.payment.findMany({ ...p,
+      include: { user: { select: { name: true, phoneNumber: true } } } }));
     return rows.map(({ user, authority: _a, ...p }) => ({ ...p, customerName: shownName(user), customerPhone: maskPhone(user?.phoneNumber) }));
   }
 

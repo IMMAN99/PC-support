@@ -2,7 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useState, type React
 import { api, ApiError } from "./api";
 
 export interface Me {
-  id: string; email: string; name: string; role: string; isSenior: boolean; twoFactorEnabled: boolean;
+  id: string; email: string; name: string; role: string; isSenior: boolean; twoFactorEnabled: boolean; numberNeeded?: boolean;
   username: string | null; displayUsername: string | null; phoneNumber: string | null;
   /** Only for technicians; null for everyone else. */
   applicationStatus: string | null;
@@ -59,7 +59,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       else if (live) setFailed(true);
     }).catch(() => { if (live) setFailed(true); });
     return () => { live = false; };
-  }, [staff]);
+  }, [staff, me?.numberNeeded]); // confirming the number opens the work
   return <Ctx.Provider value={{ me, loading, refresh, signOut }}>
     <PermCtx.Provider value={{ perms, failed }}>{children}</PermCtx.Provider>
   </Ctx.Provider>;

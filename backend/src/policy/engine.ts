@@ -11,13 +11,17 @@ export type Person = {
   accountType: "customer" | "technician" | "staff";
   roles: StaffRole[];
   totp: boolean;
+  /** Has a mobile number confirmed by a code. */
+  phone: boolean;
   banned: boolean;
   senior: boolean;
   technicianStatus: string | null;
   cityId: string | null;
 };
 
-export type Env = { stage: number; strict: boolean; refundLimitCredits: number; goodwillLimitCredits: number; cashoutLimitToman: number; payoutLimitToman: number };
+export type Env = { stage: number; strict: boolean; refundLimitCredits: number; goodwillLimitCredits: number; cashoutLimitToman: number; payoutLimitToman: number;
+  /** Some working managing director has a confirmed number. */
+  mdConfirmed: boolean };
 
 export type Ctx<A extends string = string> = { person: Person; action: A; record?: Record<string, unknown>; env: Env; reason?: string };
 

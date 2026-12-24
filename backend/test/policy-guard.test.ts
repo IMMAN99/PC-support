@@ -37,6 +37,21 @@ describe("policy guard on staff routes", () => {
     assert.equal((await dispatcher.get("/api/admin/requests")).status, 200);
   });
 
+  it("the head of operations opens an application without its documents and can't decide it", async () => {
+    const t = await approvedTechnician(app, md, `ops-app-${Date.now()}@example.test`);
+    const id = (await prisma.technicianApplication.findUniqueOrThrow({ where: { userId: t.userId } })).id;
+    const ops = (await adminWithTotp(app, "ops@example.test")).agent;
+    const opsId = (await prisma.user.findUniqueOrThrow({ where: { email: "ops@example.test" } })).id;
+    await prisma.staffRoleGrant.deleteMany({ where: { userId: opsId } });
+    await prisma.staffRoleGrant.create({ data: { userId: opsId, role: "head_of_ops", grantedBy: "test", reason: "test" } });
+    const seen = await ops.get(`/api/admin/applications/${id}`), full = await md.get(`/api/admin/applications/${id}`);
+    assert.deepEqual([seen.status, seen.body.user.id, seen.body.documents], [200, t.userId, []]);
+    assert.ok(full.body.documents.length > 0);
+    assert.equal((await ops.get(`/api/admin/documents/${full.body.documents[0].id}`)).status, 403);
+    assert.equal((await ops.post(`/api/admin/applications/${id}/suspend`).set("Origin", ORIGIN).send({ reason: "دلیل" })).status, 403);
+    assert.equal((await ops.post(`/api/admin/technicians/${t.userId}/senior`).set("Origin", ORIGIN).send({ isSenior: true })).status, 204);
+  });
+
   it("an md admin gets 200 on every staff list route", async () => {
     for (const url of MD_200) assert.equal((await md.get(url)).status, 200, url);
   });

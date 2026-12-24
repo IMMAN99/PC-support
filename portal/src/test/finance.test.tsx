@@ -133,4 +133,24 @@ describe("finance and billing pages", () => {
     fireEvent.change(await screen.findByLabelText("کارشناس"), { target: { value: "t1" } });
     await waitFor(() => expect(calls.some((c) => c.url === "/api/admin/jobs?technicianId=t1")).toBe(true));
   });
+
+  const PAY = (i: number) => ({ id: `p${i}`, credits: 60, amountToman: 420000, status: "paid", createdAt: "2026-12-16T08:00:00Z", refId: null, customerName: `مشتری ${i}`, customerPhone: null });
+  const CO = (i: number) => ({ ...CASHOUTS[0], id: `co${i}`, status: "paid" });
+  const DIS = (i: number) => ({ ...DISPUTES[0], id: `d${i}` });
+  const OUT = (i: number) => ({ id: `o${i}`, technicianId: "t1", technicianName: "سارا", amountToman: 600000, sheba: SHEBA, shebaHolder: "سارا", status: "paid", preparedBy: null, approvedBy: null, createdAt: "2026-12-19T08:00:00Z" });
+  it.each([["/admin/payments", "/api/admin/payments", PAY], ["/admin/cashouts", "/api/admin/cashouts", CO], ["/admin/disputes", "/api/admin/disputes?status=open", DIS], ["/admin/payouts", "/api/admin/payouts", OUT]] as [string, string, (i: number) => object][])(
+    "%s: «بیشتر» loads the rows past the first 200, then goes away", async (page, url, row) => {
+      serve({ roles: ["md"], actions: [...FIN2.actions, "payouts.view"] });
+      const all = Array.from({ length: 230 }, (_, i) => row(i)), rest = globalThis.fetch;
+      globalThis.fetch = vi.fn(async (u: string, init?: RequestInit) => {
+        if (!String(u).startsWith(url)) return rest(u, init);
+        calls.push({ url: String(u), method: "GET" });
+        return new Response(JSON.stringify(all.slice(0, Number(new URL(String(u), "http://x").searchParams.get("take") ?? 200))));
+      }) as unknown as typeof fetch;
+      show(page);
+      fireEvent.click(await screen.findByRole("button", { name: "بیشتر" }));
+      await waitFor(() => expect(document.querySelectorAll("li.onsite-row").length).toBe(230));
+      expect(calls.at(-1)?.url).toBe(`${url}${url.includes("?") ? "&" : "?"}take=400`);
+      expect(screen.queryByRole("button", { name: "بیشتر" })).toBeNull();
+    }, 20_000);
 });

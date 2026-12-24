@@ -105,4 +105,24 @@ describe("technician wallet, Sheba and withdrawals", () => {
     const c = await customerAgent(app);
     assert.equal((await c.agent.get("/api/technician/wallet")).status, 403);
   });
+  it("a suspended or removed technician still gets out what they earned, and nothing else", async () => {
+    const apply = (status: "suspended" | "revoked" | "approved" | "rejected") => prisma.technicianApplication.updateMany({ where: { userId: t2.userId }, data: { status } });
+    await give(t2.userId, 1_200_000);
+    await give(t2.userId, 300_000, new Date(Date.now() + DAY)); // still in the dispute time
+    try {
+      await apply("suspended");
+      const w = (await t2.agent.get("/api/technician/wallet")).body;
+      assert.deepEqual([w.available, w.waiting], [1_200_000, 300_000]);
+      assert.equal((await put(t2.agent, "/api/technician/wallet/sheba", { sheba: OTHER_SHEBA, holder: "رضا احمدی" })).status, 200);
+      await ageSheba(t2.userId, 7);
+      assert.equal((await withdraw(t2.agent, 1_300_000)).body.message, "NOT_ENOUGH_BALANCE");
+      await apply("revoked");
+      assert.equal((await withdraw(t2.agent, 1_200_000)).status, 201);
+      for (const path of ["/api/queue", "/api/technician/debt", "/api/technician/profile"]) assert.notEqual((await t2.agent.get(path)).status, 200, path);
+      const row = ((await md.agent.get("/api/admin/payouts")).body as { technicianId: string; technicianStatus: string }[]).find((p) => p.technicianId === t2.userId);
+      assert.equal(row?.technicianStatus, "revoked"); // whoever approves the money sees it
+      await apply("rejected");
+      assert.equal((await t2.agent.get("/api/technician/wallet")).status, 403);
+    } finally { await apply("approved"); }
+  });
 });

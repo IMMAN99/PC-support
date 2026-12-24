@@ -11,7 +11,10 @@ type Chip = "all" | "waiting" | "active" | "done";
 const CHIPS: [Chip, string][] = [["all", "همه"], ["waiting", "منتظر جواب تو"], ["active", "در حال انجام"], ["done", "تمام‌شده"]];
 const chipOf = (status: string): Chip => (status === "waiting_customer" ? "waiting" : status === "resolved" || status === "cancelled" ? "done" : "active");
 
-interface Row { code: string; type: string; status: string; category: string; createdAt: string }
+interface Row { code: string; type: string; status: string; category: string; createdAt: string; hasTime?: boolean }
+/** A reservation whose time was cancelled or isn't confirmed yet. */
+const noTime = (r: Row) => r.status === "appointment_scheduled" && r.hasTime === false;
+const statusOf = (r: Row) => noTime(r) ? "منتظر تعیین وقت" : CUSTOMER_STATUS[r.status] ?? "";
 
 /** DES-18: a new customer's first page: what to do, the two choices, how fast we answer. */
 function Welcome() {
@@ -40,7 +43,7 @@ export function CustomerHome() {
   useEffect(() => { api<Row[]>("/api/customer/requests").then(setRows).catch(setError); }, []);
   // waiting requests first; Array.sort is stable, so the newest-first order holds inside each group
   const byChip = rows && [...rows].filter((r) => chip === "all" || chipOf(r.status) === chip).sort((a, b) => Number(b.status === "waiting_customer") - Number(a.status === "waiting_customer"));
-  const { box, filtered, words } = useLocalSearch(byChip, (r) => [r.code, REQUEST_TYPE[r.type], r.category, CUSTOMER_STATUS[r.status], faDate(r.createdAt)].join(" "));
+  const { box, filtered, words } = useLocalSearch(byChip, (r) => [r.code, REQUEST_TYPE[r.type], r.category, statusOf(r), faDate(r.createdAt)].join(" "));
   const empty = rows !== null && rows.length === 0;
   const count = (c: Chip) => rows ? rows.filter((r) => c === "all" || chipOf(r.status) === c).length : 0;
   const waiting = count("waiting");
@@ -62,12 +65,12 @@ export function CustomerHome() {
         <ul className="plain req-list">{filtered.map((r) => (
           <li key={r.code} className={`card req-card${r.status === "waiting_customer" ? " needs-reply" : ""}`}>
             <div className="req-top">
-              <StatusBadge domain="customer" status={r.status} label={<Highlight text={CUSTOMER_STATUS[r.status] ?? ""} words={words} />} />
+              <StatusBadge domain="customer" status={r.status} label={<Highlight text={statusOf(r)} words={words} />} />
               <span className="muted small"><Highlight text={faDate(r.createdAt)} words={words} /></span>
             </div>
             <h2 className="req-title"><Link to={`/customer/requests/${r.code}`}><Highlight text={r.category} words={words} /></Link></h2>
             <p className="muted small"><Highlight text={REQUEST_TYPE[r.type] ?? ""} words={words} /> · <span className="mono"><Highlight text={r.code} words={words} /></span></p>
-            <p className="req-next">{CUSTOMER_NEXT[r.status]}</p>
+            <p className="req-next">{noTime(r) ? "وقت قطعی ندارد؛ درخواست را باز کن." : CUSTOMER_NEXT[r.status]}</p>
             <Link to={`/customer/requests/${r.code}`} className="btn btn-ghost pv-open">باز کردن ←</Link>
           </li>))}
         </ul>

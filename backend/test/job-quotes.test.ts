@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import type { INestApplication } from "@nestjs/common";
 import { makeApp, prisma, resetAll, resetRequests } from "./helpers.js";
 import { claimedRequest, jobCast, post, priceId, SOFTWARE, WINDOWS, type Tech } from "./job-helpers.js";
+import { giveLot } from "./money-helpers.js";
 
 describe("free check and quotes", () => {
   let app: INestApplication;
@@ -55,6 +56,20 @@ describe("free check and quotes", () => {
     const second = await claimedRequest(app, t1, { customer: first.customer });
     const q2 = await post(t1.agent, `/api/requests/${second.request.id}/quote`, { priceItemId: await priceId(SOFTWARE) });
     assert.deepEqual([q2.body.offPercent, q2.body.credits], [0, 30]);
+  });
+  it("the discount comes back when the discounted job was refunded, and only once", async () => {
+    const first = await claimedRequest(app, t1);
+    const priced = async (requestId: string) => (await post(t1.agent, `/api/requests/${requestId}/quote`, { priceItemId: await priceId(SOFTWARE) })).body;
+    const q1 = await priced(first.request.id);
+    await prisma.quote.update({ where: { id: q1.id }, data: { status: "charged", refundedAt: new Date() } });
+    const second = await claimedRequest(app, t1, { customer: first.customer });
+    const q2 = await priced(second.request.id);
+    assert.equal(q2.offPercent, 50);
+    await giveLot(first.customer.userId, "purchase", 100, 7000);
+    assert.equal((await post(first.customer.agent, `/api/customer/requests/${second.request.code}/quotes/${q2.id}/accept`)).status, 200);
+    await prisma.quote.update({ where: { id: q2.id }, data: { status: "charged" } });
+    const third = await claimedRequest(app, t1, { customer: first.customer });
+    assert.equal((await priced(third.request.id)).offPercent, 0);
   });
   it("custom quote needs a reason", async () => {
     const r = await claimedRequest(app, t1);

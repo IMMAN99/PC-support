@@ -94,8 +94,6 @@ offline_html = main_html[:s_cdn] + offline_font_block + main_html[e_cdn:]
 # Local scripts, in page order. The offline preview inlines them (one file that works from disk); production
 # writes each as a content-hashed file next to the page (QA-1: cacheable, and no inline script for the CSP).
 LOCAL_JS_MODULES = (
-    "assets/js/ai/guide-knowledge.js",
-    "assets/js/ai/local-guide.js",
     "assets/js/site/actions.js",
     "assets/js/site/i18n.js",
     "assets/i18n/fa.js",
@@ -107,6 +105,8 @@ LOCAL_JS_MODULES = (
     "assets/js/ai/provider-contract.js",
     "assets/js/ai/mock-provider.js",
 )
+# Only the tests use these two (tools/test_ai_provider_contract.py, on the source page and the offline file): the real site leaves them out.
+TEST_ONLY_JS = ("assets/js/ai/provider-contract.js", "assets/js/ai/mock-provider.js")
 # W2 5.7: the English dictionary is not a page script. The offline file inlines it right after fa.js, marked data-i18n-inline
 # (the inline path: no request, nothing to validate). Production emits it hashed and the boot script loads it from the
 # config block's i18n.en; it is served under /assets/js/, which deploy/Caddyfile already caches as immutable.
@@ -121,6 +121,19 @@ with open(os.path.join(ROOT, "assets/js/site/human-check-worker.js"), "rb") as f
     worker_source = f.read()
 worker_url = "/" + emit("assets/js", "human-check-worker.js", worker_source) if PRODUCTION else None
 js_sources = {}
+# The built-in guide loads on first use (app.js loadGuide): the offline file inlines it, production names the two hashed files in the config.
+LAZY_GUIDE = ("assets/js/ai/guide-knowledge.js", "assets/js/ai/local-guide.js")
+guide_urls, guide_inline = [], ""
+for relative_path in LAZY_GUIDE:
+    with open(os.path.join(ROOT, relative_path), "r", encoding="utf-8") as f:
+        js_sources[relative_path] = f.read()
+    if PRODUCTION:
+        guide_urls.append("/" + emit("assets/js", os.path.basename(relative_path), js_sources[relative_path].encode("utf-8")))
+    else:
+        guide_inline += f"<script>\n/* Bundled local module: {relative_path} */\n{js_sources[relative_path]}\n</script>\n"
+offline_html, n_guide = re.subn(r"<!-- LAZY:guide .*?-->", lambda m: guide_inline, offline_html)
+if n_guide != 1:
+    raise ValueError("Expected exactly one LAZY:guide marker in the main HTML.")
 for relative_path in LOCAL_JS_MODULES:
     source_tag = f'<script src="{relative_path}"></script>'
     if offline_html.count(source_tag) != 1:
@@ -129,6 +142,9 @@ for relative_path in LOCAL_JS_MODULES:
     with open(module_path, "r", encoding="utf-8") as f:
         module_source = f.read()
     js_sources[relative_path] = module_source
+    if PRODUCTION and relative_path in TEST_ONLY_JS:
+        offline_html = offline_html.replace(source_tag, "", 1)
+        continue
     if PRODUCTION:
         url = emit("assets/js", os.path.basename(relative_path), module_source.encode("utf-8"))
         offline_html = offline_html.replace(source_tag, f'<script src="{url}"></script>', 1)
@@ -153,7 +169,7 @@ if API_BASE is not None:
     if not re.fullmatch(r"(https?://[A-Za-z0-9.\-:\[\]]+)?(/[A-Za-z0-9._~/\-]*)?", API_BASE):
         raise ValueError("POSHTIBAN_API_BASE must be empty, a path, or an http(s) origin with an optional path.")
     page_config = {"apiBase": API_BASE.rstrip("/"), **({"portalBase": PORTAL_BASE.rstrip("/")} if PORTAL_BASE else {}),
-                   **({"i18n": {"en": en_dict_url}, "humanCheckWorker": worker_url} if PRODUCTION else {})}
+                   **({"i18n": {"en": en_dict_url}, "humanCheckWorker": worker_url, "guide": guide_urls} if PRODUCTION else {})}
     # QA-1: data, not a script (the CSP allows no inline script but the theme boot); the theme boot reads it.
     offline_html = offline_html.replace(
         "<head>", '<head>\n<script type="application/json" id="poshtiban-config">'
@@ -206,7 +222,12 @@ def render_policy(md: str) -> str:
     return "".join(out)
 
 
-for name in ("customer-privacy", "customer-terms", "cookies"):
+# Each legal text: its file in policies/, its own page in production, its name in the menu, and the day the text last changed.
+# Change the day here whenever the text changes.
+LEGAL = (("customer-privacy", "privacy.html", "حریم خصوصی", "۴ آذر ۱۴۰۵"),
+         ("customer-terms", "terms.html", "شرایط استفاده", "۲۵ آذر ۱۴۰۵"),
+         ("cookies", "cookies.html", "کوکی‌ها", "۸ آبان ۱۴۰۵"))
+for name, *_ in LEGAL:
     marker = f"<!-- LEGAL:{name} -->"
     if offline_html.count(marker) != 1:
         raise ValueError(f"Expected exactly one {marker} in the main HTML.")
@@ -264,7 +285,19 @@ if PRODUCTION:
         f.write(f"User-agent: *\nAllow: /\n\nSitemap: {SITE_URL}sitemap.xml\n")
     with open(os.path.join(OUT_DIR, "sitemap.xml"), "w", encoding="utf-8") as f:
         f.write('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
-                f"  <url><loc>{SITE_URL}</loc></url>\n</urlset>\n")
+                f"  <url><loc>{SITE_URL}</loc></url>\n" + "".join(f"  <url><loc>{SITE_URL}{page}</loc></url>\n" for _, page, *_ in LEGAL) + "</urlset>\n")
+    with open(os.path.join(ROOT, "assets/pages/legal.html"), encoding="utf-8") as f:
+        legal_page = f.read()
+    for name, page, title, day in LEGAL:
+        with open(os.path.join(ROOT, "policies", f"{name}.fa.md"), encoding="utf-8") as f:
+            heading, body = re.fullmatch(r"<h4>(.*?)</h4>(.*)", render_policy(f.read()), re.S).groups()
+        nav = "".join(f'<a href="/{p}"{" aria-current=\"page\"" if p == page else ""}>{t}</a>' for _, p, t, _ in LEGAL)
+        text = legal_page
+        for key, value in (("TITLE", title), ("URL", SITE_URL + page), ("FONTS", "\n".join(faces)), ("NAV", nav), ("HEADING", heading), ("DATE", day),
+                           ("BODY", body.replace("<h5>", "<h2>").replace("</h5>", "</h2>"))):
+            text = text.replace("{{" + key + "}}", value)
+        with open(os.path.join(OUT_DIR, page), "w", encoding="utf-8") as f:
+            f.write(text)
     for page in ("404.html", "50x.html"):
         with open(os.path.join(ROOT, "assets/pages", page), "rb") as src, open(os.path.join(OUT_DIR, page), "wb") as dst:
             dst.write(src.read())

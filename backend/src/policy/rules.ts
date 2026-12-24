@@ -2,7 +2,7 @@
  * The only place staff permissions are written (design: claude/Poshtiban_PC_Portal_Roles_Permissions_Design.md).
  * Deny by default; a deny rule beats every allow rule. Dispute and city rules arrive with those features.
  */
-import type { Ctx, Rule, StaffRole } from "./engine.js";
+import type { Ctx, Env, Person, Rule, StaffRole } from "./engine.js";
 
 export const ACTIONS = [
   "requests.view_all", "requests.assign", "requests.cancel", "requests.work",
@@ -12,7 +12,7 @@ export const ACTIONS = [
   "leave.view", "leave.decide",
   "change_requests.view", "change_requests.decide",
   "audit.read", "search.stats", "outbox.read",
-  "stats.view", "onsite.view", "onsite.assign", "onsite.schedule",
+  "stats.view", "onsite.view", "onsite.assign", "onsite.schedule", "reservations.handle",
   "payments.view", "balances.view", "adjustments.prepare", "adjustments.approve",
   "cashouts.view", "cashouts.prepare", "cashouts.approve", "cashouts.mark_paid",
   "prices.edit", "disputes.view", "disputes.decide", "jobs.view", "debts.view", "debts.record", "subscriptions.view",
@@ -46,13 +46,16 @@ const pairingForbidden = (c: Ctx): boolean => {
   return hasForbiddenPair([...(r.targetRoles as string[]), r.role]);
 };
 
+/** Must confirm a mobile number before any staff work. */
+export const numberNeeded = ({ person: p, env }: { person: Person; env: Env }) => p.accountType === "staff" && !p.phone && !(p.roles.includes("md") && !env.mdConfirmed);
+
 export const RULES: readonly Rule[] = [
   // Temporary: md keeps every admin power it had before roles existed. Removed once the role matrix is proven.
   allow("legacy-admin-md", "md", "*", "md keeps today's admin powers"),
   allow("md-staff-admin", "md", ["staff.grant_role", "settings.edit", "staff.manage_admins"], "only the MD changes roles and settings"),
-  allow("head-of-ops", "head_of_ops", ["requests.view_all", "requests.assign", "requests.cancel", "leave.view", "leave.decide", "technicians.senior_set"], "runs daily operations"),
+  allow("head-of-ops", "head_of_ops", ["requests.view_all", "requests.assign", "requests.cancel", "leave.view", "leave.decide", "technicians.senior_set", "applications.view", "reservations.handle"], "runs daily operations"),
   allow("dispatcher", "dispatcher", ["requests.view_all", "requests.assign"], "assigns requests"),
-  allow("support", "support", ["requests.view_all"], "answers customers about their requests"),
+  allow("support", "support", ["requests.view_all", "reservations.handle"], "answers customers about their requests"),
   allow("quality-trust", "quality_trust", ["applications.view", "applications.decide", "documents.view", "audit.read", "people.search"], "vets technicians"),
   allow("recruiter-training", "recruiter_training", ["applications.view", "documents.view", "change_requests.view"], "recruits and trains technicians"),
   allow("product-tech", "product_tech", ["search.stats", "outbox.read", "audit.read"], "runs the platform"),
@@ -67,6 +70,8 @@ export const RULES: readonly Rule[] = [
     "approves money movements"),
   allow("support-balances", "support", ["balances.view", "disputes.view", "subscriptions.view", "wallets.view"], "answers customers about their credit"),
 
+  // Owner, 2026-12-23. An MD is left out while no MD has a confirmed number: with the SMS service down, nobody could open the panel to repair it.
+  { name: "number-not-confirmed", effect: "deny", actions: "*", reason: "staff work only with a confirmed mobile number", when: numberNeeded },
   { name: "money-prepare-approve", effect: "deny", actions: ["adjustments.approve", "cashouts.approve", "cashouts.mark_paid", "payouts.approve", "payouts.mark_paid"],
     reason: "the person who prepared or approved this can't take its next step",
     when: (c) => (c.action === "cashouts.mark_paid" || c.action === "payouts.mark_paid" ? c.record?.approvedBy : c.record?.preparedBy) === c.person.id },

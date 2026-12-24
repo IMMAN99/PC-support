@@ -1450,8 +1450,8 @@ TEL = "tel:+982188972211"
 # `from`: the task that creates a file that does not exist yet; its tests are "not applicable (feature not built yet)" until it exists.
 SCRIPTS = {
     "S-01": {"file": None, "name": "inline boot script (designStep4ThemeBoot)"},
-    "S-02": {"file": "assets/js/ai/guide-knowledge.js"},
-    "S-03": {"file": "assets/js/ai/local-guide.js"},
+    "S-02": {"file": "assets/js/ai/guide-knowledge.js", "lazy": True},   # not with the page: app.js loadGuide() on the first chat or question
+    "S-03": {"file": "assets/js/ai/local-guide.js", "lazy": True},
     "S-04": {"file": "assets/js/site/actions.js"},
     "S-05": {"file": "assets/js/site/i18n.js", "from": "task 15"},
     "S-06": {"file": "assets/i18n/fa.js", "from": "task 15"},
@@ -1604,7 +1604,9 @@ def expected_globals(sid, kind, point):
     gone = () if point in ("throw-late", "P5") or kind == "boot" else GLOBAL_OF.get(sid, ())
     if kind == "partial" and P_HOOK.get((sid, point), ("",))[0] != "global":
         gone = ()      # P2/P3 hooks don't stop the file from publishing what it published before the point (none of these rows publish)
-    return {g: ("undefined" if g in gone else t) for g, t in GLOBALS.items()}
+    # the guide is published only once something has asked for it (evidence() asks in the guide files' own rows)
+    unasked = () if SCRIPTS[sid].get("lazy") else GLOBAL_OF["S-02"]
+    return {g: ("undefined" if g in gone or g in unasked else t) for g, t in GLOBALS.items()}
 
 
 # Post-failure interaction sequences (section 12 Q table): id -> (failure test it follows, needs).
@@ -1725,8 +1727,9 @@ class Inj:
         """The mode's own event(s): one failure, seen in each health category it reaches (category, exact, source)."""
         url, f = f"{origin}/{self.file}" if self.file else "", self.file
         if self.point == "block":
-            return [("requestfailed", url, f), ("console_error", "Failed to load resource: net::ERR_EMPTY_RESPONSE", f),
-                    ("missing_asset", f"{url} -> request failed", f)]
+            out = [("requestfailed", url, f), ("console_error", "Failed to load resource: net::ERR_EMPTY_RESPONSE", f),
+                   ("missing_asset", f"{url} -> request failed", f)]
+            return out[:2] if SCRIPTS[self.sid].get("lazy") else out     # loadGuide() removes a script element that failed, so the page lists no missing asset
         if self.point == "syntax":
             return [("pageerror", "Unexpected end of input", f), ("onerror", "Uncaught SyntaxError: Unexpected end of input", f)]
         if self.kind == "boot" or (self.sid, self.point) == ("S-10", "P2"):
@@ -2233,6 +2236,8 @@ HIDDEN_IN_RISE = """(sel) => { const e = document.querySelector(sel); const r = 
 
 def unavailable_set(test, sid):
     u = ACCEPT.get(test, ACCEPT.get(sid, {})).get("unavailable", {})
+    if test in ("S-02-P1", "S-03-P1"):     # this error is thrown once: opening the chat meets it, the question then loads the guide again and is answered
+        u = {p: why for p, why in u.items() if p != "FP-DRAWER"}
     if u == "MOTION_B":     # decision 9 (b): interaction with the 3 hidden blocks
         return {p: "its control is inside a .rise block left at opacity 0 (decision 9 (b))" for p in MOTION_B}
     return u
@@ -2355,6 +2360,8 @@ def _evidence(ctx, test, sid, point, inj, c, page, health, hdr, n_hits):
     page.wait_for_timeout(300)
     if test == "S-01-theme":
         _settled_en(page)
+    if SCRIPTS[sid].get("lazy"):
+        page.evaluate("loadGuide()"); page.wait_for_timeout(100)
     if sid == "S-10":     # reveal-on-scroll needs the blocks to be scrolled into view
         for y in range(0, page.evaluate("document.documentElement.scrollHeight"), 500):
             page.evaluate(f"scrollTo({{top: {y}, behavior: 'instant'}})"); page.wait_for_timeout(40)
@@ -4078,6 +4085,9 @@ def _drw_case(ctx, tid, w, h, lang, theme, fn, open_drawer=True):
 def drw_layout(page):
     g = page.evaluate(DRW_HEAD)
     out = {"header_one_line": _ck(g["head"] and g["lines"] <= 1.05 and g["tile"] and abs(g["tile"][0] - g["tile"][1]) < 0.5 and not g["sub"] and not g["settings"], f"{g}")}
+    off = page.evaluate("""() => [...document.querySelectorAll('.pp-aid-head .pp-ic')].map(s => { const a = s.getBoundingClientRect(), b = s.parentElement.getBoundingClientRect();
+      return [a.x + a.width / 2 - b.x - b.width / 2, a.y + a.height / 2 - b.y - b.height / 2]; })""")
+    out["icons_centred"] = _ck(len(off) == 3 and all(abs(v) < 0.6 for o in off for v in o), f"{off}")
     page.click("#aiDrawerOptionsBtn"); page.wait_for_timeout(100)      # measured with the menu open too
     vis = page.evaluate(DRW_CTRLS); small = [v for v in vis if v[1] < 44 or v[2] < 44]
     out["targets_44"] = _ck(len(vis) >= 8 and not small, f"{len(vis)} controls; small {small[:4]}")
@@ -6012,8 +6022,34 @@ def mirror_snapshot(ctx, lang, w, tid):
         c.close()
 
 
+def booking_en(ctx):
+    """The booking window on the English page, filled in, with a signed-in customer."""
+    tid, c = "DM-booking-en", None
+    try:
+        c, page, health = ctx.page(375, VIEWPORT_H[375], "en", "light", test_id=tid)
+        ctx.load(page, "en")
+        page.evaluate("""() => { customerSession = { phone: '09121234567', name: 'Sara' }; renderCustomerSession(); openBookingModal('ssd'); }""")
+        st = page.evaluate("""async () => { const css = (e, k) => getComputedStyle(e)[k];
+            const align = [...document.querySelectorAll('.booking-service-card')].map(e => css(e, 'textAlign'));
+            goToBookingStep(3); ['Charger', 'Backup', 'Password'].forEach(k => { document.getElementById('checkIntake' + k).checked = true; }); updateIntakeCheckboxesState();
+            const btn = document.getElementById('bookSubmitBtn'), primary = document.querySelector('.pp-btn');
+            await new Promise(r => setTimeout(r, 400));   // its colour change is animated
+            const phones = () => ['bookPhoneInput', 'remotePhoneInput'].map(i => document.getElementById(i).value), en = phones();
+            const shown = PoshtibanI18n.shown; window.PoshtibanI18n.shown = () => 'fa'; onLanguageChange(); const fa = phones(); window.PoshtibanI18n.shown = shown; onLanguageChange();
+            return { align, phones: [...en, ...fa, ...phones()], enabled: !btn.disabled,
+              send: [css(btn, 'backgroundColor'), css(btn, 'color')], primary: [css(primary, 'backgroundColor'), css(primary, 'color')] }; }""")
+        return result(tid, {"cards_read_left_to_right": _ck(len(st["align"]) == 5 and set(st["align"]) <= {"left", "start"}, f"text-align {st['align']}"),
+                            "phone_in_latin_digits": _ck(st["phones"] == ["09121234567"] * 2 + ["۰۹۱۲۱۲۳۴۵۶۷"] * 2 + ["09121234567"] * 2, f"English, switched to Persian, back: {st['phones']}"),
+                            "send_button_is_primary": _ck(st["enabled"] and st["send"] == st["primary"], f"send {st['send']} .pp-btn {st['primary']}"),
+                            "health": health_check(health.finish())[0]})
+    except Exception as e:
+        return {"id": tid, "status": "fail", "failed_checks": ["run"], "error": f"{type(e).__name__}: {e}"[:400]}
+    finally:
+        if c: c.close()
+
+
 def run_direction_mirror(ctx):
-    out = []
+    out = [booking_en(ctx)]
     items = MIRROR_ITEMS + [("booking", "close", "e", False), ("drawer", "panel", "s", False)]
     for w in (375, 1440):
         tid = f"DM-{w}"
@@ -7553,6 +7589,41 @@ def run_v3sections(ctx):
         except Exception as e:
             out.append({"id": f.__name__, "status": "fail", "failed_checks": ["run"], "error": f"{type(e).__name__}: {e}"[:300]})
     return out
+
+
+REVEAL_JS = """async () => { const out = {}, f = () => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
+  document.documentElement.classList.remove('scroll-smooth');
+  for (const s of document.querySelectorAll('.pp-rv')) {
+    s.style.animation = 'none'; await f();
+    const top = s.getBoundingClientRect().top + scrollY, w = document.createTreeWalker(s, NodeFilter.SHOW_TEXT); let n, first = Infinity;
+    while (n = w.nextNode()) { if (!n.nodeValue.trim() || !n.parentElement.offsetParent) continue;
+      const r = document.createRange(); r.selectNodeContents(n); const q = r.getClientRects()[0]; if (q && q.height > 4) first = Math.min(first, q.bottom + scrollY - top); }
+    s.style.animation = '';
+    const pos = () => { let y = 0; for (let e = s; e; e = e.offsetParent) y += e.offsetTop; return y; };   // layout position: no transform, and fresh if the page grew
+    const at = async y => { for (let i = 0; i < 2; i++) { scrollTo({ top: pos() + y - innerHeight, behavior: 'instant' }); await f(); } return Number(getComputedStyle(s).opacity); };
+    out[s.id || 'strip'] = [pos() > innerHeight ? await at(5) : 0, await at(first + 24)];   // 0: on the first screen already, it never enters
+  } return out; }"""
+
+
+def v3s_reveal_readable(ctx):
+    """A section still fades in as it enters, but its first line is fully opaque once that line is 24 px inside the window."""
+    checks = {}
+    for w in (375, 1440):
+        c, page, health = ctx.page(w, VIEWPORT_H[w], test_id=f"V3S-reveal-{w}")
+        try:
+            page.emulate_media(reduced_motion="no-preference"); ctx.load(page, "fa")
+            st = page.evaluate(REVEAL_JS)
+            checks[f"readable_{w}"] = _ck(len(st) == 8 and all(on >= 0.99 for _, on in st.values()), str(st))
+            checks[f"still_fades_{w}"] = _ck(all(edge < 0.5 for edge, _ in st.values()), str(st))
+            page.emulate_media(reduced_motion="reduce")
+            still = page.evaluate(REVEAL_JS)
+            checks[f"reduced_motion_{w}"] = _ck(all(on == 1 and edge in (0, 1) for edge, on in still.values()), str(still))
+        finally:
+            c.close()
+    return result("V3S-reveal", checks)
+
+
+V3S_SECTIONS.append(v3s_reveal_readable)
 
 
 # ----------------------------------------------------------------------------------------------- V3 phase 3 (group v3bg)

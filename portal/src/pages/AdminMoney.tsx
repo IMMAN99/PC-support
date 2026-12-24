@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { api, faDate, faDigits, latinDigits } from "../api";
+import { STATUS } from "../fa";
 import { ErrorNote, useAction } from "../components/ui";
 import { usePermissions, useSession } from "../session";
 import { PAYOUT_STATUS, type Wallet, WalletLines } from "./TechnicianWallet";
@@ -14,14 +15,17 @@ const SOURCE: Record<string, string> = { purchase: "خرید", refund: "بازگ
 function useList<T>(url: string) {
   const [rows, setRows] = useState<T[] | null>(null);
   const [error, setError] = useState<unknown>(null);
-  const load = useCallback(() => { api<T[]>(url).then(setRows).catch(setError); }, [url]);
+  const [take, setTake] = useState(200); // the server's own first page
+  const load = useCallback(() => { api<T[]>(take > 200 ? `${url}${url.includes("?") ? "&" : "?"}take=${take}` : url).then(setRows).catch(setError); }, [url, take]);
   useEffect(load, [load]);
-  return { rows, error, load };
+  /** For the lists that take `?take=`: a full page may have more behind it. */
+  const more = rows && rows.length >= take ? <p><button type="button" className="btn-ghost" onClick={() => setTake(take + 200)}>بیشتر</button></p> : null;
+  return { rows, error, load, more };
 }
 
 export function AdminPayments() {
   const [status, setStatus] = useState("");
-  const { rows, error } = useList<{ id: string; credits: number; amountToman: number; status: string; createdAt: string; refId: string | null; customerName: string | null; customerPhone: string | null; plan?: string | null }>(`/api/admin/payments${status ? `?status=${status}` : ""}`);
+  const { rows, error, more } = useList<{ id: string; credits: number; amountToman: number; status: string; createdAt: string; refId: string | null; customerName: string | null; customerPhone: string | null; plan?: string | null }>(`/api/admin/payments${status ? `?status=${status}` : ""}`);
   return <main className="wide">
     <h1>پرداخت‌ها</h1>
     <label className="field"><span>وضعیت</span><select value={status} onChange={(e) => setStatus(e.target.value)}>
@@ -31,6 +35,7 @@ export function AdminPayments() {
       <p><strong>{p.plan ? `طرح ${PLAN_NAME[p.plan] ?? p.plan} · ` : ""}{n(p.credits)} اعتبار</strong> · {n(p.amountToman)} تومان · {PAY_STATUS[p.status] ?? p.status}</p>
       <p className="muted small"><span className="user-text">{p.customerName ? faDigits(p.customerName) : "—"}</span> · {p.customerPhone ? faDigits(p.customerPhone) : "—"} · {faDate(p.createdAt)}{p.refId && <> · کد پیگیری <span className="mono">{p.refId}</span></>}</p>
     </li>)}</ul> : <p className="muted">پرداختی نیست.</p>)}
+    {more}
   </main>;
 }
 
@@ -88,7 +93,7 @@ export function AdminCredits() {
 export function AdminAdjustments() {
   const { can } = usePermissions();
   const { me } = useSession();
-  const { rows, error, load } = useList<{ id: string; kind: string; credits: number; reason: string; status: string; preparedBy: string; createdAt: string }>("/api/admin/adjustments?status=prepared");
+  const { rows, error, load } = useList<{ id: string; kind: string; credits: number; reason: string; status: string; preparedBy: string; createdAt: string; maxCostToman?: number | null }>("/api/admin/adjustments?status=prepared");
   const act = useAction();
   const [reject, setReject] = useState<{ id: string; reason: string } | null>(null);
   const approve = (id: string) => void act.run(async () => { await api(`/api/admin/adjustments/${id}/approve`, { method: "POST", json: {} }); load(); });
@@ -99,6 +104,7 @@ export function AdminAdjustments() {
     {rows && (rows.length ? <ul className="plain">{rows.map((a) => <li key={a.id} className="card onsite-row">
       <p><strong>{ADJ_KIND[a.kind] ?? a.kind}</strong> · {n(a.credits)} اعتبار · {faDate(a.createdAt)}</p>
       <p className="user-text">{a.reason}</p>
+      {!!a.maxCostToman && <p className="muted small">هزینه برای شرکت: تا {n(a.maxCostToman)} تومان (سهم کارشناس از کاری که با این هدیه پرداخت شود)</p>}
       {can("adjustments.approve") && <div className="row-actions">
         {a.preparedBy !== me?.id ? <button type="button" className="btn btn-primary" disabled={act.busy} onClick={() => approve(a.id)}>تأیید</button>
           : <span className="muted small">خودت ثبتش کرده‌ای؛ کس دیگری باید تأیید کند.</span>}
@@ -118,7 +124,7 @@ interface Co { id: string; credits: number; amountToman: number; sheba: string; 
 export function AdminCashouts() {
   const { can } = usePermissions();
   const { me } = useSession();
-  const { rows, error, load } = useList<Co>("/api/admin/cashouts");
+  const { rows, error, load, more } = useList<Co>("/api/admin/cashouts");
   const act = useAction();
   const [bankRef, setBankRef] = useState<Record<string, string>>({});
   const [reject, setReject] = useState<{ id: string; reason: string } | null>(null);
@@ -151,6 +157,7 @@ export function AdminCashouts() {
     {rows && <>
       {openOnes.length ? <ul className="plain">{openOnes.map(item)}</ul> : <p className="muted">برداشت بازی نیست.</p>}
       {closed.length > 0 && <details><summary>بسته‌شده‌ها</summary><ul className="plain">{closed.map(item)}</ul></details>}
+      {more}
     </>}
   </main>;
 }
@@ -204,7 +211,7 @@ interface DisputeRow { id: string; status: string; reason: string; note: string 
 export function AdminDisputes() {
   const { can } = usePermissions();
   const [status, setStatus] = useState("open");
-  const { rows, error, load } = useList<DisputeRow>(`/api/admin/disputes${status ? `?status=${status}` : ""}`);
+  const { rows, error, load, more } = useList<DisputeRow>(`/api/admin/disputes${status ? `?status=${status}` : ""}`);
   const act = useAction();
   const [decide, setDecide] = useState<{ id: string; to: "approve" | "reject"; note: string } | null>(null);
   const send = () => void act.run(async () => { if (!decide) return; await api(`/api/admin/disputes/${decide.id}/${decide.to}`, { method: "POST", json: { note: decide.note.trim() } }); setDecide(null); load(); });
@@ -228,6 +235,7 @@ export function AdminDisputes() {
         <button type="button" className="btn btn-primary" disabled={act.busy || decide.note.trim().length < 3} onClick={send}>ثبت تصمیم</button>
       </div>}
     </li>)}</ul> : <p className="muted">اعتراضی نیست.</p>)}
+    {more}
   </main>;
 }
 
@@ -277,19 +285,19 @@ export function AdminDebts() {
       {pay?.id === d.technicianId && <div className="onsite-panel">
         <label className="field"><span>مبلغ (تومان)</span><input inputMode="numeric" value={pay.amount} onChange={(e) => setPay({ ...pay, amount: e.target.value })} /></label>
         <label className="field"><span>کد پیگیری بانک</span><input dir="ltr" maxLength={40} value={pay.bankRef} onChange={(e) => setPay({ ...pay, bankRef: e.target.value })} /></label>
-        <button type="button" className="btn btn-primary" disabled={act.busy || !(num(pay.amount) >= 1000) || pay.bankRef.trim().length < 4} onClick={send}>ثبت</button>
+        <button type="button" className="btn btn-primary" disabled={act.busy || !(num(pay.amount) >= Math.min(1000, d.owed)) || pay.bankRef.trim().length < 4} onClick={send}>ثبت</button>
       </div>}
     </li>)}</ul> : <p className="muted">هنوز کیف پولی نیست.</p>)}
   </main>;
 }
 
-interface Payout { id: string; technicianId: string; technicianName: string | null; amountToman: number; sheba: string; shebaHolder: string; status: string;
+interface Payout { id: string; technicianId: string; technicianName: string | null; technicianStatus?: string | null; amountToman: number; sheba: string; shebaHolder: string; status: string;
   preparedBy: string | null; approvedBy: string | null; createdAt: string }
 /** «برداشت کارشناس‌ها»: billing prepares, finance approves, billing records the bank transfer (pay design §9 rule 10). */
 export function AdminPayouts() {
   const { can } = usePermissions();
   const { me } = useSession();
-  const { rows, error, load } = useList<Payout>("/api/admin/payouts");
+  const { rows, error, load, more } = useList<Payout>("/api/admin/payouts");
   const act = useAction();
   const [bankRef, setBankRef] = useState<Record<string, string>>({});
   const [reject, setReject] = useState<{ id: string; reason: string } | null>(null);
@@ -299,6 +307,7 @@ export function AdminPayouts() {
     <p><strong>{n(p.amountToman)} تومان</strong> · {PAYOUT_STATUS[p.status] ?? p.status}</p>
     <p><span dir="ltr" className="mono">{p.sheba}</span> · <span className="user-text">{p.shebaHolder}</span></p>
     <p className="muted small"><span className="user-text">{p.technicianName ?? "—"}</span> · {faDate(p.createdAt)}</p>
+    {(p.technicianStatus === "suspended" || p.technicianStatus === "revoked") && <p><span className="badge warn">{STATUS[p.technicianStatus]}</span></p>}
     {isOpen(p) && <div className="row-actions">
       {p.status === "requested" && can("payouts.prepare") && <button type="button" className="btn btn-primary" disabled={act.busy} onClick={() => post(p.id, "prepare")}>آماده‌سازی</button>}
       {p.status === "prepared" && can("payouts.approve") && (p.preparedBy !== me?.id
@@ -322,11 +331,12 @@ export function AdminPayouts() {
     {rows && <>
       {openOnes.length ? <ul className="plain">{openOnes.map(item)}</ul> : <p className="muted">برداشت بازی نیست.</p>}
       {closed.length > 0 && <details><summary>بسته‌شده‌ها</summary><ul className="plain">{closed.map(item)}</ul></details>}
+      {more}
     </>}
   </main>;
 }
 
-const PLAN_NAME: Record<string, string> = { home: "خانگی", office: "اداری" };
+const PLAN_NAME: Record<string, string> = { home: "خانگی", office: "دفتر" };
 /** «اشتراک‌ها»: who is subscribed and until when (plans design §11). Read-only. */
 export function AdminSubscriptions() {
   const [state, setState] = useState("active");

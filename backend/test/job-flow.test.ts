@@ -4,7 +4,10 @@ import assert from "node:assert/strict";
 import type { INestApplication } from "@nestjs/common";
 import { customerAgent, makeApp, prisma, resetAll, resetRequests } from "./helpers.js";
 import { claimedRequest, type Customer, jobCast, post, priceId, SOFTWARE, type Tech, WINDOWS } from "./job-helpers.js";
+import { giveLot } from "./money-helpers.js";
 import { balanceOf } from "../src/credits/ledger.js";
+import { cancelOpenRequestsOf } from "../src/retention/retention.js";
+import { releaseHeldWork } from "../src/applications/transitions.js";
 
 describe("job money flow", () => {
   let app: INestApplication;
@@ -77,6 +80,20 @@ describe("job money flow", () => {
     assert.ok(q.doneAt);
     assert.equal((await balanceOf(customer.userId)).heldForJobs, credits);
   });
+  it("done is one step: refused, the request stays as it was; accepted, both moves are in its history", async () => {
+    const { request, customer, quoteId } = await quoted();
+    await cust(customer, request.code, quoteId, "accept");
+    const state = async () => [(await prisma.serviceRequest.findUniqueOrThrow({ where: { id: request.id } })).status, (await prisma.quote.findUniqueOrThrow({ where: { id: quoteId } })).status];
+    const refused = await post(t1.agent, `/api/requests/${request.id}/quote/done`);
+    assert.deepEqual([refused.status, refused.body.message], [409, "NOTE_REQUIRED"]);
+    assert.deepEqual(await state(), ["assigned", "accepted"]);
+    assert.equal((await post(t1.agent, `/api/requests/${request.id}/quote/done`, { note: "انجام شد" })).status, 200);
+    assert.deepEqual(await state(), ["resolved", "done"]);
+    const events = await prisma.requestEvent.findMany({ where: { requestId: request.id }, orderBy: { createdAt: "asc" } });
+    assert.deepEqual(events.slice(-2).map((e) => [e.fromStatus, e.toStatus, e.note]), [["assigned", "in_progress", null], ["in_progress", "resolved", "انجام شد"]]);
+    const audit = await prisma.auditLog.findMany({ where: { target: request.id, action: { in: ["request.in_progress", "request.resolved"] } }, orderBy: { createdAt: "asc" } });
+    assert.deepEqual(audit.map((a) => a.details), [{ from: "assigned", to: "in_progress" }, { from: "in_progress", to: "resolved" }]);
+  });
   it("customer confirm charges once", async () => {
     const { request, customer, quoteId, credits } = await quoted();
     await cust(customer, request.code, quoteId, "accept");
@@ -122,6 +139,16 @@ describe("job money flow", () => {
     const debt = await prisma.techWalletEntry.findFirstOrThrow({ where: { quoteId } });
     assert.deepEqual([debt.technicianId, debt.reason, debt.change], [t1.userId, "direct_job_share", -95000]);   // 15% of 630,000, rounded to 1,000
   });
+  it("direct pay with a company share of 0%: done works and nothing is owed", async () => {
+    await prisma.setting.create({ data: { key: "jobs.company_share_percent", value: 0, updatedBy: "test" } });
+    try {
+      const { request, customer } = await claimedRequest(app, t1, { type: "onsite" });
+      const q = await post(t1.agent, `/api/requests/${request.id}/quote`, { credits: 40, reason: "کار حضوری" });
+      await post(customer.agent, `/api/customer/requests/${request.code}/quotes/${q.body.id}/accept`, { pay: "direct" });
+      assert.equal((await post(t1.agent, `/api/requests/${request.id}/quote/done`, { note: "انجام شد" })).status, 200);
+      assert.equal(await prisma.techWalletEntry.count({ where: { quoteId: q.body.id } }), 0);
+    } finally { await prisma.setting.deleteMany({ where: { key: "jobs.company_share_percent" } }); }
+  });
   it("direct pay on a remote quote is refused", async () => {
     const { request, customer, quoteId } = await quoted();
     const r = await cust(customer, request.code, quoteId, "accept", { pay: "direct" });
@@ -157,6 +184,34 @@ describe("job money flow", () => {
     const second = await cust(a.customer, b.request.code, qb.body.id, "accept");
     assert.deepEqual([second.status, second.body.message], [409, "WELCOME_USED"]);
     assert.equal((await prisma.quote.findUniqueOrThrow({ where: { id: qb.body.id } })).status, "cancelled");
+  });
+  it("accepting a price while the technician is suspended: both go through, and no credits stay held", async () => {
+    const application = await prisma.technicianApplication.findUniqueOrThrow({ where: { userId: md2.userId } });
+    const c = await customerAgent(app);
+    await giveLot(c.userId, "purchase", 100, 7000);
+    for (let i = 0; i < 20; i++) {
+      await prisma.technicianApplication.update({ where: { id: application.id }, data: { status: "approved" } });
+      const r = await prisma.serviceRequest.create({ data: { code: `JS-${Date.now()}-${i}`, type: "remote", category: "x", description: "y", customerId: c.userId, assigneeId: md2.userId, status: "appointment_scheduled" } });
+      const q = await prisma.quote.create({ data: { requestId: r.id, kind: "job", technicianId: md2.userId, customerId: c.userId, listCredits: 10, credits: 10, status: "sent" } });
+      const [accept, suspend] = await Promise.all([cust(c, r.code, q.id, "accept"), post(md.agent, `/api/admin/applications/${application.id}/suspend`, { reason: "بررسی" })]);
+      assert.equal(suspend.status, 200, `suspend ${i}`);
+      assert.ok(accept.status === 200 || ["QUOTE_CHANGED", "REQUEST_CHANGED"].includes(accept.body.message), `accept ${i}: ${accept.status} ${accept.body.message}`);
+      assert.deepEqual([(await prisma.quote.findUniqueOrThrow({ where: { id: q.id } })).status, (await balanceOf(c.userId)).available], ["cancelled", 100]);
+    }
+    await prisma.technicianApplication.update({ where: { id: application.id }, data: { status: "approved" } });
+  });
+  it("a customer's account is closed while their technician is suspended: both go through", async () => {
+    for (let i = 0; i < 25; i++) {
+      const c = await prisma.user.create({ data: { id: crypto.randomUUID(), name: "x", email: `close-${Date.now()}-${i}@example.test`, role: "customer" } });
+      for (let k = 0; k < 6; k++) {
+        const r = await prisma.serviceRequest.create({ data: { code: `JC-${Date.now()}-${i}-${k}`, type: "remote", category: "x", description: "y", customerId: c.id, assigneeId: md2.userId, status: "appointment_scheduled" } });
+        await prisma.quote.create({ data: { requestId: r.id, kind: "job", technicianId: md2.userId, customerId: c.id, listCredits: 10, credits: 10, status: "sent" } });
+      }
+      const both = await Promise.allSettled([prisma.$transaction((tx) => cancelOpenRequestsOf(tx, c.id, "customer", new Date())),
+        prisma.$transaction((tx) => releaseHeldWork(tx, md2.userId, null, "suspended"))]);
+      assert.deepEqual(both.map((x) => x.status), ["fulfilled", "fulfilled"], `pair ${i}`);
+      assert.equal(await prisma.quote.count({ where: { customerId: c.id, status: "sent" } }), 0);
+    }
   });
   it("customer request page shows money", async () => {
     const { request, customer } = await quoted();

@@ -38,6 +38,7 @@ describe("customer plan card", () => {
     show("/customer/credits");
     expect(await screen.findByText("۵٬۶۷۰٬۰۰۰ تومان در ماه")).toBeTruthy();
     expect(screen.getByText("۱٬۹۹۵٬۰۰۰ تومان در ماه")).toBeTruthy();
+    for (const b of screen.getAllByRole("button", { name: "خرید طرح" })) expect(b).toHaveClass("btn-ghost");   // not the browser's grey
   });
   it("buy posts { plan: 'home' } and follows redirectUrl", async () => {
     routes["POST /api/customer/payments"] = () => [201, { paymentId: "p1", redirectUrl: "https://pay/1" }];
@@ -50,7 +51,7 @@ describe("customer plan card", () => {
     routes["GET /api/customer/plan"] = () => [200, { active: ACTIVE, paidAhead: [], plans: PLANS }];
     show("/customer/credits");
     expect(await screen.findByText(/اعتبار طرح: ۲۷۰ · اولویت: ۱ از ۴/)).toBeTruthy();
-    expect(screen.getByRole("button", { name: "ارتقا به اداری" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "ارتقا به طرح دفتر" })).toBeTruthy();
     expect(screen.getByText("اعتبار طرح ماهانه")).toBeTruthy();
   });
   it("saving computers sends normalized IDs, and only devices with a remote ID are offered", async () => {
@@ -75,7 +76,7 @@ describe("customer plan card", () => {
     routes["GET /api/customer/plan"] = () => [200, { active: ACTIVE, paidAhead: [{ plan: "home", startsAt: "2027-01-17T08:00:00Z" }], plans: PLANS }];
     show("/customer/credits");
     expect(await screen.findByRole("button", { name: "تمدید" })).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "ارتقا به اداری" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "ارتقا به طرح دفتر" })).toBeNull();
   });
   it("after paying for a plan the message names the plan", async () => {
     routes["GET /api/customer/credits"] = () => [200, { ...CREDITS, payments: [{ id: "p9", credits: 300, amountToman: 1_995_000, status: "paid", createdAt: "2026-12-18T08:00:00Z", plan: "home" }] }];
@@ -84,7 +85,7 @@ describe("customer plan card", () => {
   });
   it("?plan=office highlights Office", async () => {
     show("/customer/credits?plan=office");
-    const office = (await screen.findByText("طرح اداری")).closest("li")!;
+    const office = (await screen.findByText("طرح دفتر")).closest("li")!;
     expect(office.className).toMatch(/is-selected/);
   });
   it("priority badge on a request", async () => {

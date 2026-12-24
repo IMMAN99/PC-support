@@ -1,6 +1,5 @@
 import { BadRequestException } from "@nestjs/common";
 import { prisma } from "../prisma.js";
-import { writeAudit } from "../audit/audit.js";
 import { STAFF_ROLES, type Env, type Person, type StaffRole } from "./engine.js";
 
 const nonNegInt = (v: unknown): v is number => typeof v === "number" && Number.isInteger(v) && v >= 0 && v <= 2_000_000_000; // fits the database's integer
@@ -14,6 +13,12 @@ const CASHOUT_SOURCES = ["refund", "purchase", "plan"] as const;
 const cashoutSources = (v: unknown): v is string[] =>
   Array.isArray(v) && v.length > 0 && v.every((s) => (CASHOUT_SOURCES as readonly unknown[]).includes(s)) && new Set(v).size === v.length;
 
+/** Persian calendar dates like "1405-10-05", each once; the first six months have 31 days, the others at most 30.
+ *  "1405-10-05T14:00" is closed from that time on: every half hour from 10:30 to 16:30. */
+const PERSIAN_DAY = /^14[0-9]{2}-(0[1-6]-(0[1-9]|[12][0-9]|3[01])|(0[7-9]|1[0-2])-(0[1-9]|[12][0-9]|30))(T(10:30|1[1-6]:[03]0))?$/;
+const persianDays = (v: unknown): v is string[] =>
+  Array.isArray(v) && v.length <= 100 && v.every((d) => typeof d === "string" && PERSIAN_DAY.test(d)) && new Set(v.map((d: string) => d.slice(0, 10))).size === v.length;
+
 /** Setting keys, their defaults and validators. Only md may change them (rules.ts: settings.edit). */
 export const SETTING_KEYS = {
   stage: { default: 0, valid: nonNegInt },
@@ -23,8 +28,6 @@ export const SETTING_KEYS = {
   // money project 1: which credit sources a customer may cash out (owner: refunds only for now, purchase later)
   "cashout.sources": { default: ["refund"] as string[], valid: cashoutSources },
   "limits.cashout_toman": { default: 2_000_000, valid: nonNegInt },
-  "credits.min_purchase": { default: 30, valid: nonNegInt },
-  "credits.max_purchase": { default: 3000, valid: nonNegInt },
   "jobs.free_check_minutes": { default: 15, valid: nonNegInt },
   "jobs.confirm_hours": { default: 48, valid: hours },
   "jobs.dispute_hours": { default: 48, valid: hours },
@@ -48,6 +51,8 @@ export const SETTING_KEYS = {
   // money project 5: urgent option (claude/Poshtiban_PC_Urgent_Design.md); fee 0 turns it off
   "urgent.fee_credits": { default: 30, valid: nonNegInt },
   "urgent.deadline_minutes": { default: 15, valid: minutesOfDay },
+  // days (or from a time on a day) the owner closes the office, besides the public holidays the site knows (assets/js/site/app.js OFFICE_HOLIDAYS)
+  "office.closed_days": { default: [] as string[], valid: persianDays },
 } as const;
 export type SettingKey = keyof typeof SETTING_KEYS;
 
@@ -57,7 +62,7 @@ const isRole = (r: string): r is StaffRole => (STAFF_ROLES as readonly string[])
 export async function loadPerson(userId: string): Promise<Person> {
   const u = await prisma.user.findUniqueOrThrow({
     where: { id: userId },
-    select: { role: true, twoFactorEnabled: true, banned: true, isSenior: true, staffRoles: { select: { role: true } } },
+    select: { role: true, twoFactorEnabled: true, phoneNumber: true, phoneNumberVerified: true, banned: true, isSenior: true, staffRoles: { select: { role: true } } },
   });
   const app = await prisma.technicianApplication.findUnique({ where: { userId }, select: { status: true } });
   return {
@@ -65,6 +70,7 @@ export async function loadPerson(userId: string): Promise<Person> {
     accountType: u.role === "admin" ? "staff" : u.role === "technician" ? "technician" : "customer",
     roles: [...new Set(u.staffRoles.map((g) => g.role).filter(isRole))],
     totp: u.twoFactorEnabled === true,
+    phone: !!u.phoneNumber && u.phoneNumberVerified === true,
     banned: u.banned === true,
     senior: u.isSenior === true,
     technicianStatus: app?.status ?? null,
@@ -85,8 +91,9 @@ export async function readSettings(db: Pick<typeof prisma, "setting"> = prisma):
   return out;
 }
 
-export async function loadEnv(): Promise<Env> {
-  const s = await readSettings();
+export async function loadEnv(db: Pick<typeof prisma, "setting" | "user"> = prisma): Promise<Env> {
+  const s = await readSettings(db);
+  const md = await db.user.findFirst({ select: { id: true }, where: { role: "admin", twoFactorEnabled: true, phoneNumber: { not: null }, phoneNumberVerified: true, OR: [{ banned: false }, { banned: null }], staffRoles: { some: { role: "md" } } } });
   return {
     stage: s.stage as number,
     strict: s["separation.strict"] as boolean,
@@ -94,13 +101,14 @@ export async function loadEnv(): Promise<Env> {
     goodwillLimitCredits: s["limits.goodwill_credits"] as number,
     cashoutLimitToman: s["limits.cashout_toman"] as number,
     payoutLimitToman: s["limits.payout_toman"] as number,
+    mdConfirmed: !!md,
   };
 }
 
-export async function setSetting(key: SettingKey, value: unknown, actorId: string): Promise<void> {
+export async function setSetting(key: SettingKey, value: unknown, actorId: string, db: Pick<typeof prisma, "setting" | "auditLog"> = prisma): Promise<void> {
   const spec = SETTING_KEYS[key];
   if (!spec || !spec.valid(value)) throw new BadRequestException("INVALID_VALUE");
-  const from = (await readSettings())[key];
-  await prisma.setting.upsert({ where: { key }, create: { key, value, updatedBy: actorId }, update: { value, updatedBy: actorId } });
-  await writeAudit({ action: "setting.changed", actorId, target: key, details: { key, from, to: value } });
+  const from = (await readSettings(db))[key];
+  await db.setting.upsert({ where: { key }, create: { key, value, updatedBy: actorId }, update: { value, updatedBy: actorId } });
+  await db.auditLog.create({ data: { action: "setting.changed", actorId, target: key, details: { key, from, to: value } as object } });
 }

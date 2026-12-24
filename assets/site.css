@@ -87,6 +87,9 @@ html:not(.dark) :is(.pp-login-menu, .pp-cta-navy, #aiFloatingLauncherBtn) { --ri
 .pp-iconbtn { width: 44px; height: 44px; border-radius: 12px; border: 0; background: transparent; color: var(--frame-ink); display: grid; place-items: center; cursor: pointer; transition: background .15s; flex: none; }
 .pp-iconbtn:hover { background: var(--frame2); color: #FFFFFF; }
 .pp-iconbtn svg { width: 20px; height: 20px; }
+/* An icon in a button or badge is an SVG from the sprite, never a text character (✕ ✦ ⋯): the font sets a character about 2.5 px above the middle. */
+.pp-ic { display: block; flex: none; width: 18px; height: 18px; }
+.text-2xl > .pp-ic { width: 28px; height: 28px; }
 .pp-hdr-cta { min-height: 44px; padding: 10px 18px; border-radius: 12px; font-size: 14px; }
 .pp-menu-btn { display: none; width: 44px; height: 44px; border-radius: 12px; border: 0; background: var(--frame2); color: #FFFFFF; place-items: center; cursor: pointer; flex: none; }
 .pp-menu-btn svg { width: 20px; height: 20px; }
@@ -559,6 +562,9 @@ html.dark .pp-map-road { background: #24365D; }
 .pp-faq-q { width: 100%; display: flex; align-items: center; gap: 14px; padding: 16px 18px; border: 0; background: transparent; font: inherit; font-size: 16px; font-weight: 700; color: var(--ink); text-align: start; min-height: 56px; cursor: pointer; }
 .pp-faq-q > span:nth-child(2) { flex: 0 1 auto; }   /* the «+» sits next to the question */
 .pp-faq-num { width: 32px; height: 32px; flex: none; border-radius: 50%; display: grid; place-items: center; font-size: 14px; font-weight: 800; background: var(--peach); color: var(--peach-ink); }
+/* Vazirmatn draws digits and Latin capitals above the middle of their line: this puts the number, and the header's EN / FA, back on the centre. */
+.pp-faq-num { padding-top: 4.5px; }
+.pp-step-num { padding-top: 4px; }
 .pp-faq-q[aria-expanded="true"] .pp-faq-num { background: var(--orange); color: var(--orange-ink); }
 .pp-faq-q .faq-icon { font-size: 24px; line-height: 1; color: var(--accent); transition: transform .25s; }
 .pp-faq-q[aria-expanded="true"] .faq-icon { transform: rotate(45deg); }
@@ -620,7 +626,10 @@ html:not(.dark) .pp-foot-logo svg { stroke: var(--accent); }
 [dir="rtl"] .pp-drawer-closed { transform: translateX(100%); }
 [dir="ltr"] .pp-drawer-closed { transform: translateX(-100%); }
 @media (prefers-reduced-motion: reduce) { .pp-drawer.pp-drawer { transition: none; } }
-#aiFloatingLauncherBtn { min-width: 44px; min-height: 44px; justify-content: center; }   /* the drawer's opener at 1440 px: a real 44 px target */
+/* the drawer's opener: a 56 px circle with the guide's mark; the label brings its own gap, so the mark stays in the middle while it is closed */
+#aiFloatingLauncherBtn { height: 56px; padding: 0 12px; gap: 0; justify-content: center; box-shadow: 0 14px 28px -12px var(--shadow); }
+#aiFloatingLauncherBtn .pp-ic { width: 30px; height: 30px; }
+#aiFloatingLauncherBtn:is(:hover, :focus-visible) .launcher-wide-only { margin-inline: 8px 4px; }
 
 /* ---------- legacy Tailwind palette → site tokens ----------
    Parts that keep their original markup (AI tool, speed/bottleneck tools, windows, AI drawer)
@@ -750,7 +759,7 @@ html[dir="ltr"] .pp-bar .bench-bar { transform-origin: left center; }
 .pp-bn-part-val { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 2px; min-width: 0; }
 .pp-bn-part-val b { font-size: 17px; }
 .pp-bn-part-val span { font-size: 12.5px; color: var(--muted); font-feature-settings: normal; }
-.pp-bn-step { width: 44px; height: 44px; border-radius: 999px; border: 1px solid var(--edge); background: var(--surface); color: var(--ink); font: inherit; font-size: 22px; line-height: 1; cursor: pointer; }
+.pp-bn-step { width: 44px; height: 44px; border-radius: 999px; border: 1px solid var(--edge); background: var(--surface); color: var(--ink); padding: 0; display: grid; place-items: center; cursor: pointer; }
 .pp-bn-step:disabled { opacity: .35; cursor: default; }
 .pp-bn-dots { display: flex; justify-content: center; gap: 6px; }
 .pp-bn-dots i { width: 22px; height: 6px; border-radius: 999px; background: var(--edge); }
@@ -794,7 +803,7 @@ html[dir="ltr"] .pp-bar .bench-bar { transform-origin: left center; }
 @keyframes pp-in { from { opacity: 0; transform: translateY(8px) } to { opacity: 1; transform: none } }
 @keyframes pp-dash { to { stroke-dashoffset: -40 } }
 @keyframes pp-pin { 0%, 100% { transform: translateY(0) rotate(-45deg) } 50% { transform: translateY(-8px) rotate(-45deg) } }
-@keyframes pp-reveal { from { opacity: 0; transform: translateY(48px) scale(.98) } to { opacity: 1; transform: none } }
+@keyframes pp-reveal { from { opacity: 0; transform: translateY(20px) } to { opacity: 1; transform: none } }
 @keyframes pp-grow { from { transform: scaleX(0) } to { transform: scaleX(1) } }
 .pp-bob { animation: pp-bob 4s ease-in-out infinite; }
 .pp-bob-slow { animation: pp-bob 6s ease-in-out infinite; }
@@ -818,7 +827,7 @@ html[data-motion="paused"] :is(.pp-bob, .pp-bob-slow, .pp-spin, .pp-map-pin, .pp
 }
 .pp-btn:active, .pp-btn-ghost:active, .pp-chip:active { transform: scale(0.97); transition-duration: 100ms; }
 @supports (animation-timeline: view()) {
-  .pp-rv { animation: pp-reveal linear both; animation-timeline: view(); animation-range: entry 0% cover 22%; }
+  .pp-rv { animation: pp-reveal linear both; animation-timeline: view(); animation-range: entry 0px entry 60px; }   /* over before the section's first line (46 px down or more) is well on screen */
   .pp-progress { animation: pp-grow linear both; animation-timeline: scroll(root); }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -949,7 +958,7 @@ html.dark [aria-invalid="true"] { border-color: #fb7185 !important; }
 .pp-legal-box { position: relative; width: 100%; max-width: 720px; max-height: calc(100vh - 32px); max-height: calc(100dvh - 32px); display: flex; flex-direction: column; gap: 14px;
   margin: auto; padding: 24px 20px; border-radius: 28px; background: var(--surface); color: var(--ink); border: 1px solid var(--edge); box-shadow: 0 30px 60px -20px var(--shadow); }
 .pp-legal-box h3 { font-size: 20px; font-weight: 800; margin: 0; padding-inline-end: 48px; }
-.pp-legal-close { position: absolute; inset-inline-end: 18px; top: 18px; width: 44px; height: 44px; border-radius: 50%; border: 0; background: var(--blue2); color: var(--ink); font: inherit; cursor: pointer; }
+.pp-legal-close { position: absolute; inset-inline-end: 18px; top: 18px; width: 44px; height: 44px; border-radius: 50%; border: 0; background: var(--blue2); color: var(--ink); padding: 0; display: grid; place-items: center; cursor: pointer; }
 .pp-legal-tabs { align-self: stretch; }
 #legalModal { grid-template-columns: minmax(0, 1fr); }   /* the scrolling tab row must not widen the window */
 .pp-legal { overflow-y: auto; min-height: 0; padding-inline-end: 6px; font-size: 15px; line-height: 1.9; color: var(--ink); }
@@ -1021,7 +1030,7 @@ html.dark .pp-calc output[data-state="error"] { color: #FDA29B; }
 .pp-cost-line a { color: inherit; font-weight: 800; text-decoration: underline; text-underline-offset: 3px; }
 
 /* W2 task 4: Direction D header, language button placeholder (enabled in task 16), narrow widths (spec 7.3) */
-.pp-langbtn { min-width: 44px; min-height: 44px; padding: 0 10px; border-radius: 999px; border: 1px solid var(--frame-line); background: transparent; color: var(--frame-ink); font: inherit; font-size: 13px; font-weight: 700; letter-spacing: .04em; cursor: pointer; flex: none; }
+.pp-langbtn { min-width: 44px; min-height: 44px; padding: 5px 10px 0; border-radius: 999px; border: 1px solid var(--frame-line); background: transparent; color: var(--frame-ink); font: inherit; font-size: 13px; font-weight: 700; letter-spacing: .04em; cursor: pointer; flex: none; }
 .pp-langbtn:hover:not(:disabled) { background: var(--frame2); color: #FFFFFF; }
 .pp-langbtn:disabled { cursor: not-allowed; }
 .pp-hdr-cta { border-radius: 999px; }
@@ -1069,7 +1078,9 @@ html.i18n-pending body > * { visibility: hidden; }
 .pp-i18n-notice #i18nRetryBtn:disabled { opacity: .6; cursor: progress; }
 .pp-i18n-notice #i18nRetryBtn span:first-child::after { content: "·"; margin-inline-start: 8px; }   /* between the labels in both directions (M-C) */
 .pp-i18n-close { position: absolute; inset-block-start: 8px; inset-inline-end: max(16px, calc((100% - 1240px) / 2)); width: 44px; height: 44px; margin: 0; border: 1px solid var(--outline); border-radius: 999px;
-  background: transparent; color: var(--ink); font: inherit; font-size: 20px; line-height: 1; cursor: pointer; }
+  background: transparent; color: var(--ink); cursor: pointer; }
+.pp-i18n-close::before, .pp-i18n-close::after { content: ""; position: absolute; inset: 0; margin: auto; width: 16px; height: 0; border-top: 2px solid; transform: rotate(45deg); }   /* the ✕, drawn: this script may load before the sprite */
+.pp-i18n-close::after { transform: rotate(-45deg); }
 
 /* ---------- W2 task 19: direction ---------- */
 /* Arrows are inline SVG (the font has no arrow glyphs). They are drawn pointing at the reading end of RTL text ("next" points left,
@@ -1131,6 +1142,7 @@ html.dark .pp-hdr .pp-nav a[aria-current="true"] { background: var(--frame-line)
 .pp-hdr-group { display: inline-flex; align-items: center; flex: none; }
 .pp-hdr-group .pp-hdr-link, .pp-hdr-group .pp-iconbtn, .pp-hdr-group .pp-langbtn { min-width: 44px; min-height: 44px; border: 0; border-radius: 999px; padding: 0; justify-content: center; }
 .pp-hdr-group .pp-langbtn { display: inline-flex; align-items: center; }
+.pp-hdr-group .pp-langbtn { padding-top: 5px; }
 .pp-hdr-group .pp-hdr-label { display: none; }
 .pp-hdr-group .pp-hdr-link:hover { background: var(--blue2); }
 html.dark .pp-hdr-group .pp-hdr-link:hover { background: var(--frame2); }
@@ -1284,9 +1296,10 @@ html:not(.dark) .pp-foot { --fk-hi: var(--peach-ink); }   /* footer headings sit
 @keyframes pp-ai-fade-out { to { opacity: 0; } }
 @media (max-width: 448px) { .pp-ai-scrim { display: none !important; } }   /* the drawer is the whole screen: nothing to dim */
 .pp-aid-head { position: relative; z-index: 3; flex: none; display: flex; align-items: center; gap: 6px; padding: 8px 10px; border-bottom: 1px solid var(--edge); background: var(--surface); }
-.pp-ai-tile { flex: 0 0 32px; width: 32px; height: 32px; border-radius: 10px; background: var(--orange); color: var(--orange-ink); display: grid; place-items: center; font-size: 16px; line-height: 1; margin-inline-end: 2px; }
+.pp-ai-tile { flex: 0 0 40px; width: 40px; height: 40px; border-radius: 12px; background: var(--orange); color: var(--orange-ink); display: grid; place-items: center; margin-inline-end: 2px; }
+.pp-ai-tile .pp-ic { width: 26px; height: 26px; }
 .pp-ai-title { flex: 1 1 auto; min-width: 0; margin: 0; font-size: 15px; line-height: 1.5; font-weight: 800; color: var(--ink); }
-.pp-ai-hbtn { flex: none; width: 44px; height: 44px; border-radius: 999px; border: 1px solid var(--edge); background: var(--raised); color: var(--ink); font: inherit; font-size: 18px; line-height: 1; display: grid; place-items: center; cursor: pointer; }
+.pp-ai-hbtn { flex: none; width: 44px; height: 44px; border-radius: 999px; border: 1px solid var(--edge); background: var(--raised); color: var(--ink); padding: 0; display: grid; place-items: center; cursor: pointer; }
 .pp-ai-hbtn:hover, .pp-ai-hbtn[aria-expanded="true"] { background: var(--hi); }
 .pp-ai-menuwrap { position: relative; flex: none; }
 .pp-ai-menu { position: absolute; top: calc(100% + 6px); inset-inline-end: 0; width: 248px; max-width: calc(100vw - 24px); background: var(--surface); border: 1px solid var(--edge); border-radius: 20px; padding: 6px; box-shadow: 0 18px 40px -16px var(--shadow); }
@@ -1356,6 +1369,6 @@ html.pp-drawer-open #toastBox { bottom: calc(112px + env(safe-area-inset-bottom,
 
 /* ---------- public-site walk fixes (2026-12-03) ---------- */
 #bookPhoneInput { text-align: right; }                          /* digits stay LTR (dir="ltr"); the field follows the page's start edge */
-html[dir="ltr"] #bookPhoneInput { text-align: left; }
+html[dir="ltr"] #bookPhoneInput, html[dir="ltr"] .booking-service-card { text-align: left; }
 .pp-foot-fax { display: inline-block; }                         /* label and number wrap together: the "·" in the label never ends a line */
 @media (max-width: 480px) { #aiProblemInput { min-height: 12.5rem; } }   /* the long placeholder wraps to 6 lines at phone width (walk F9) */

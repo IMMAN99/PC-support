@@ -9,6 +9,11 @@ import { prisma } from "../prisma.js";
 import { blankCashoutDetails, cancelOpenRequestsOf, erasePersonalData } from "../retention/retention.js";
 import { balanceOf, writeOffAll } from "../credits/ledger.js";
 import { CONTACT_METHODS, latinDigits, OPEN, TOOLS } from "../requests/rules.js";
+import { isOfficeVisit } from "../requests/moves.js";
+import { chosenDay } from "../reservations/closing.js";
+import { holders, notify, tellMoved } from "../staff-messages/notify.js";
+import { TIME_LOST } from "../reservations/lost.js";
+import { tehranIso } from "../reservations/office-days.js";
 import { CustomerGuard } from "./customer.guard.js";
 
 type Body = Record<string, unknown>;
@@ -45,6 +50,14 @@ async function myRequest(userId: string, code: string) {
   if (!r) throw new NotFoundException();
   return r;
 }
+
+/** Changes of the day a customer makes themselves on one request; choosing again after the office cancelled isn't counted. */
+const MAX_DAY_CHANGES = 3;
+type Row = Awaited<ReturnType<typeof myRequest>>;
+/** The day itself is too late: somebody may already be waiting. */
+const beforeTheDay = (r: Row) => !r.appointmentAt || tehranIso(r.appointmentAt) > tehranIso(new Date());
+const dayRefusal = (r: Row) => !isOfficeVisit(r) ? "NOT_OFFICE_RESERVATION" : !beforeTheDay(r) ? "TOO_LATE" : !r.lostDay && r.customerMoves >= MAX_DAY_CHANGES ? "TOO_MANY_CHANGES" : null;
+const officeCancellable = (r: Row) => r.status === "appointment_scheduled" && isOfficeVisit(r) && beforeTheDay(r);
 
 /** Customer notes allowed on one request (audit C-02). */
 const MAX_NOTES = 50;
@@ -134,26 +147,28 @@ export class CustomerController {
   }
 
   @Get("requests")
-  list(@Session() s: UserSession) {
-    return prisma.serviceRequest.findMany({
+  async list(@Session() s: UserSession) {
+    const rows = await prisma.serviceRequest.findMany({
       where: { customerId: s.user.id }, orderBy: { createdAt: "desc" },
-      select: { code: true, type: true, status: true, category: true, createdAt: true, updatedAt: true },
+      select: { code: true, type: true, status: true, category: true, createdAt: true, updatedAt: true, appointmentAt: true },
     });
+    return rows.map(({ appointmentAt, ...r }) => ({ ...r, hasTime: appointmentAt !== null }));
   }
 
   @Get("requests/:code")
   async detail(@Param("code") code: string, @Session() s: UserSession) {
     const r = await myRequest(s.user.id, code);
     const events = await prisma.requestEvent.findMany({ where: { requestId: r.id }, orderBy: { createdAt: "asc" } });
-    const settings = await readSettings();
+    const settings = await readSettings(), quotes = await quotesOf(r.id);
     return {
       code: r.code, type: r.type, status: r.status, priority: r.priority, urgent: r.urgent, urgentUntil: r.urgentUntil, category: r.category, description: r.description, os: r.os, tool: r.tool,
       contactMethod: r.contactMethod, preferredDate: r.preferredDate, preferredSlot: r.preferredSlot, visitChoice: r.visitChoice, address: r.address,
-      publicNote: r.publicNote, appointment: r.status === "appointment_scheduled" ? { kind: r.appointmentKind, at: r.appointmentAt } : null,
+      publicNote: r.publicNote, appointment: r.status === "appointment_scheduled" && r.appointmentAt ? { kind: r.appointmentKind, at: r.appointmentAt } : null,
+      lostDay: isOfficeVisit(r) ? r.lostDay?.toISOString().slice(0, 10) ?? null : null, canChangeDay: dayRefusal(r) === null, canCancel: r.status === "new" || (officeCancellable(r) && !quotes.some((q) => q.kind === "job" && q.status === "accepted")),
       createdAt: r.createdAt, erased: r.personalDataErasedAt !== null,
-      money: { quotes: await quotesOf(r.id), confirmHours: settings["jobs.confirm_hours"], disputeHours: settings["jobs.dispute_hours"] },   // A-46: lets the panel say «پاک شده» instead of showing blanks
+      money: { quotes, confirmHours: settings["jobs.confirm_hours"], disputeHours: settings["jobs.dispute_hours"] },   // A-46: lets the panel say «پاک شده» instead of showing blanks
       // Staff notes stay internal: only the customer's own notes come back.
-      events: events.map((e) => ({ toStatus: e.toStatus, createdAt: e.createdAt, byCustomer: e.byCustomer, note: e.byCustomer ? e.note : null })),
+      events: events.map((e) => ({ toStatus: e.toStatus, createdAt: e.createdAt, byCustomer: e.byCustomer, note: e.byCustomer ? e.note : null, timeLost: !e.byCustomer && e.note === TIME_LOST })),
     };
   }
 
@@ -164,9 +179,33 @@ export class CustomerController {
     const r = await myRequest(s.user.id, code);
     if (!OPEN.includes(r.status)) throw new ConflictException("REQUEST_CLOSED");
     if (await prisma.requestEvent.count({ where: { requestId: r.id, byCustomer: true } }) >= MAX_NOTES) throw new ConflictException("TOO_MANY_NOTES");
-    await prisma.requestEvent.create({ data: { requestId: r.id, fromStatus: r.status, toStatus: r.status, byCustomer: true, actorId: s.user.id, note } });
+    await prisma.$transaction(async (tx) => {
+      await tx.requestEvent.create({ data: { requestId: r.id, fromStatus: r.status, toStatus: r.status, byCustomer: true, actorId: s.user.id, note } });
+      if (r.assigneeId) await notify(tx, "customer_note", r.id, [r.assigneeId], { code: r.code });
+    });
     await writeAudit({ action: "customer.note_added", actorId: s.user.id, target: r.id, ip: req.ip ?? null });
     return {};
+  }
+
+  /** Another day for an office reservation: a wish, as in the booking form; staff confirm the time. */
+  @Post("requests/:code/day")
+  @HttpCode(200)
+  async changeDay(@Param("code") code: string, @Body() b: Body, @Session() s: UserSession, @Req() req: Request) {
+    const r = await myRequest(s.user.id, code), refused = dayRefusal(r);
+    if (refused) throw new ConflictException(refused);
+    const chosen = await chosenDay(b?.day, b?.slot);
+    await prisma.$transaction(async (tx) => {
+      // guarded on the time and the count: staff setting a time, the closed-day message or a second press at the same moment wins or loses as a whole
+      const { count } = await tx.serviceRequest.updateMany({ where: { id: r.id, status: r.status, appointmentAt: r.appointmentAt, customerMoves: r.customerMoves, lostDay: r.lostDay },
+        data: { ...chosen, appointmentAt: null, closureAt: null, lostDay: null, lostSmsFailed: false, ...(r.lostDay ? {} : { customerMoves: { increment: 1 } }) } });
+      if (!count) throw new ConflictException("STATUS_CHANGED");
+      await tx.requestEvent.create({ data: { requestId: r.id, fromStatus: r.status, toStatus: r.status, byCustomer: true, actorId: s.user.id, note: `روز تازه: ${chosen.preferredDate}، ${chosen.preferredSlot}` } });
+      await tellMoved(tx, r, await tx.serviceRequest.findUniqueOrThrow({ where: { id: r.id } }), s.user.id);
+      // it had a confirmed time: customer service confirms the new one; before that its technician sets it, as always
+      if (r.status === "appointment_scheduled") await notify(tx, "day_chosen", r.id, await holders(tx, "reservations.handle", undefined, "support"), { code: r.code });
+    });
+    await writeAudit({ action: "customer.day_changed", actorId: s.user.id, target: r.id, ip: req.ip ?? null });
+    return { code: r.code };
   }
 
   @Post("requests/:code/cancel")
@@ -174,11 +213,19 @@ export class CustomerController {
   async cancel(@Param("code") code: string, @Session() s: UserSession, @Req() req: Request) {
     const r = await myRequest(s.user.id, code);
     await prisma.$transaction(async (tx) => {
+      if (officeCancellable(r)) {
+        // Price rows before the request row, as everywhere a price can be live. With an accepted price the work may be done already
+        // (the device was brought, a second time was set), so staff end it, not the customer alone.
+        const live = await tx.$queryRaw<{ held: boolean }[]>`SELECT kind = 'job' AND status = 'accepted' AS held FROM quote WHERE "requestId" = ${r.id} AND status IN ('sent', 'accepted') ORDER BY id FOR UPDATE`;
+        if (live.some((q) => q.held)) throw new ConflictException("PRICE_HELD");
+      }
       // status check inside the update: a technician claiming at the same moment wins, the cancel then fails
-      const { count } = await tx.serviceRequest.updateMany({ where: { id: r.id, status: "new" }, data: { status: "cancelled", closedAt: new Date(), urgentUntil: null } });
+      const { count } = await tx.serviceRequest.updateMany({ where: officeCancellable(r) ? { id: r.id, status: r.status, appointmentAt: r.appointmentAt } : { id: r.id, status: "new" },
+        data: { status: "cancelled", closedAt: new Date(), urgentUntil: null } });
       if (!count) throw new ConflictException("NOT_CANCELLABLE");
       await releaseLiveQuotes(tx, r.id, ["job", "visit_fee", "urgent_fee"]);
-      await tx.requestEvent.create({ data: { requestId: r.id, fromStatus: "new", toStatus: "cancelled", byCustomer: true, actorId: s.user.id } });
+      await tx.requestEvent.create({ data: { requestId: r.id, fromStatus: r.status, toStatus: "cancelled", byCustomer: true, actorId: s.user.id } });
+      await tellMoved(tx, r, { ...r, status: "cancelled" }, s.user.id, true);
     });
     await writeAudit({ action: "customer.request_cancelled", actorId: s.user.id, target: r.id, ip: req.ip ?? null });
     return { code: r.code, status: "cancelled" };

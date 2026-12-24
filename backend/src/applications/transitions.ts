@@ -1,9 +1,12 @@
 import { ConflictException, NotFoundException } from "@nestjs/common";
 import type { ApplicationStatus } from "../generated/prisma/enums.js";
+import { lockOfficeDays } from "../reservations/closing.js";
+import { tehranIso } from "../reservations/office-days.js";
 import { prisma } from "../prisma.js";
 import { config } from "../config.js";
 import type { Prisma } from "../generated/prisma/client.js";
 import { backToQueue } from "../requests/moves.js";
+import { holders, notify, tellMoved } from "../staff-messages/notify.js";
 
 export type ActorKind = "applicant" | "admin" | "system";
 export interface Actor { kind: ActorKind; id: string | null }
@@ -37,14 +40,21 @@ export interface MoveExtra {
 
 /** Not approved any more: their open work returns to the queue (same move + event + audit as an admin unassign) and their sessions end. */
 export async function releaseHeldWork(tx: Prisma.TransactionClient, userId: string, adminId: string | null, to: string, who = "technician") {
+  await lockOfficeDays(tx); // a closing that is just being saved marks its reservations first, so none of them is lost here
   const held = await tx.serviceRequest.findMany({ where: { assigneeId: userId, status: { in: ["assigned", "in_progress", "waiting_customer", "appointment_scheduled"] } } });
+  // price rows before request rows, the same lock order as a customer accepting a price; all of them first, as each release then takes the customer's lock
+  await tx.$queryRaw`SELECT id FROM quote WHERE "requestId" = ANY(${held.map((r) => r.id)}) AND status IN ('sent', 'accepted') ORDER BY id FOR UPDATE`;
   for (const r of held) {
     const res = await tx.serviceRequest.updateMany({ where: { id: r.id, status: r.status, assigneeId: userId },
-      data: { status: "new", assigneeId: null, claimedAt: null, waitingSince: null, appointmentKind: null, appointmentAt: null, appointmentNote: null } });
+      data: { status: "new", assigneeId: null, claimedAt: null, waitingSince: null, appointmentKind: null, appointmentAt: null, appointmentNote: null,
+        // a time that was waiting for a call because the office is closed stays on customer service's list: nobody has told the customer
+        ...(r.closureAt && r.appointmentAt ? { closureAt: null, lostDay: new Date(tehranIso(r.appointmentAt)), lostSmsFailed: true } : {}) } });
     if (res.count !== 1) continue; // moved by someone else meanwhile
     await backToQueue(tx, r, adminId);
     await tx.requestEvent.create({ data: { requestId: r.id, actorId: adminId, fromStatus: r.status, toStatus: "new", note: `${who} ${to}; returned to queue` } });
     await tx.auditLog.create({ data: { action: "request.unassigned", actorId: adminId, target: r.id, details: { from: r.status, to: "new", reason: `${who}_${to}` } } });
+    await tellMoved(tx, { ...r, assigneeId: null }, await tx.serviceRequest.findUniqueOrThrow({ where: { id: r.id } }), adminId); // not to the one who was stopped
+    if (r.closureAt && r.appointmentAt) await notify(tx, "lost_sms_failed", r.id, await holders(tx, "reservations.handle", undefined, "support"), { by: adminId, code: r.code });
   }
   await tx.session.deleteMany({ where: { userId } });
 }

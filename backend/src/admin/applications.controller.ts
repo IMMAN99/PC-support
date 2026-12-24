@@ -1,5 +1,5 @@
 import { BadRequestException, Body, Controller, Get, HttpCode, NotFoundException, Param, ParseUUIDPipe, Post, Put, Query, Req, Res } from "@nestjs/common";
-import { Can } from "../policy/can.decorator.js";
+import { Can, may } from "../policy/can.decorator.js";
 import type { Request, Response } from "express";
 import type { ApplicationStatus } from "../generated/prisma/enums.js";
 import { AdminOnly } from "../auth/admin-only.decorator.js";
@@ -86,7 +86,7 @@ export class AdminApplicationsController {
       missingForSubmit(app.userId),
     ]);
     await writeAudit({ action: "application.viewed", actorId: req.session.user.id, target: app.userId, ip: req.ip ?? null });
-    return { application: app, user, profile, documents, declarations, missing, requestableItems: REQUESTABLE_ITEMS };
+    return { application: app, user, profile, documents: await may(req.session.user.id, "documents.view") ? documents : [], declarations, missing, requestableItems: REQUESTABLE_ITEMS };
   }
 
   /** Streams a document through this authorised route only; every view is audited. */

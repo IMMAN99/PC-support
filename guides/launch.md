@@ -61,7 +61,7 @@ sudo -u postgres createdb --owner=poshtiban_owner --template=template0 --encodin
 
 ```bash
 cd /opt/poshtiban
-sudo -u poshtiban git clone https://github.com/IMMAN99/PC-support.git app     # needs your GitHub access (private repo)
+sudo -u poshtiban git clone https://github.com/IMMAN99/PC-support.git app
 cd app && sudo -u poshtiban git checkout main
 cd backend && sudo -u poshtiban npm ci && sudo -u poshtiban npm run build && cd ..
 cd portal && sudo -u poshtiban npm ci && sudo -u poshtiban npm run build && cd ..
@@ -83,6 +83,23 @@ Generate the secret on the server with `node -e "console.log(require('crypto').r
 never copy it from your computer. Changing it later signs everyone out and resets the sign-in failure counters, the SMS limits
 and the once-only free check and welcome discount (they are keyed by it).
 
+**Keep a copy of `BETTER_AUTH_SECRET` off the server**, in a password manager and not next to the backups: `backup.sh` does not save
+`/etc/poshtiban/`. Every admin's two-step sign-in (and its backup codes) is encrypted with this secret. On a rebuilt server put
+the **same** secret back in `api.env`, not a new one. If it is lost for good, admins' passwords still work, but every
+authenticator code and backup code fails with an error. Then set a new secret, restart the API, and switch the old two-step sign-in off:
+
+```bash
+sudo -u postgres psql -v ON_ERROR_STOP=1 -d poshtiban <<'SQL'
+BEGIN;
+UPDATE "user" SET "twoFactorEnabled" = false WHERE "twoFactorEnabled";
+DELETE FROM "twoFactor";
+COMMIT;
+SQL
+```
+
+Every admin must then sign in with their password **at once** and set up TOTP again: until they do, whoever has that password
+could set it up instead. Admin pages stay locked until TOTP is on.
+
 ```ini
 NODE_ENV=production
 DATABASE_URL=postgresql://poshtiban:THE_DB_PASSWORD@127.0.0.1:5432/poshtiban
@@ -102,6 +119,9 @@ SMS_TEMPLATE=YOUR_TEMPLATE_ID
 SMS_TEMPLATE_PARAM=Code
 # plan renewal reminder (see below); empty = reminders skipped
 SMS_PLAN_TEMPLATE=YOUR_PLAN_TEMPLATE
+SMS_REMINDER_TEMPLATE=YOUR_REMINDER_TEMPLATE
+SMS_CANCELLED_TEMPLATE=YOUR_CANCELLED_TEMPLATE
+SMS_STAFF_TEMPLATE=YOUR_STAFF_TEMPLATE
 SMTP_URL=smtps://USER:PASSWORD@SMTP_HOST:465
 SMTP_FROM="Poshtiban PC <no-reply@your-domain>"
 PAYMENT_GATEWAY=zarinpal
@@ -125,6 +145,21 @@ Plan renewal reminder: a second template in the same SMS panel, same parameter n
 ```
 
 The date is sent as a Jalali date, e.g. ۱۴۰۵/۱۰/۰۱. [unverified: whether Kavenegar accepts `/` and Persian digits in the token.]
+
+Office reservations and messages to workers: three more templates, with these parameter names on sms.ir. On Kavenegar write `%token%` for the first one and `%token2%` for the second. Without a template that message is skipped; a cancelled reservation then stays on the «نوبت‌ها» page with «پیامک نرفت».
+
+```
+SMS_REMINDER_TEMPLATE (the day before):
+پشتیبان پی‌سی: یادآوری نوبت دفتر، #Date# ساعت #Time#. شارژر دستگاه را هم بیاور. برای تغییر نوبت وارد پنل شو یا با ۰۲۱۸۸۹۷۲۲۱۱ تماس بگیر.
+
+SMS_CANCELLED_TEMPLATE (the office closed and the customer couldn't be reached):
+پشتیبان پی‌سی: نوبتت در دفتر برای #Date# به‌خاطر تعطیلی دفتر لغو شد. برای نوبت تازه با ۰۲۱۸۸۹۷۲۲۱۱ تماس بگیر یا در سایت، در صفحهٔ درخواستت، روز دیگری انتخاب کن.
+
+SMS_STAFF_TEMPLATE (to a worker who has new messages and isn't in the panel):
+پشتیبان پی‌سی: #Count# پیام تازه در پنل داری. لطفاً وارد پنل شو.
+```
+
+Workers get the last one only if their mobile number is confirmed in the portal; the managers page shows «شماره تأیید نشده» for staff who still have to do it.
 
 Then:
 
@@ -168,12 +203,18 @@ POSHTIBAN_BACKUP_AGE_RECIPIENT=age1... POSHTIBAN_OFFSITE=backup@other-host:/srv/
   cron line as `POSHTIBAN_BACKUP_PING=https://...`. The script calls it only after a run where the dump, the clean-up and the off-site copy all worked.
   Test it from the server first (`curl -fsS -m 20 THE_ADDRESS`). [not checked: which monitoring services a server in Iran can reach.]
 - Off-site copies are encrypted with `age`: `POSHTIBAN_BACKUP_AGE_RECIPIENT` is the **public** key (`age1...`, from `age-keygen` run on your own computer). Keep the private key off the server. Without the recipient (or `age`) nothing is sent and the script exits with an error. To restore an off-site `.age` file, `restore.sh` decrypts it with `POSHTIBAN_BACKUP_AGE_KEY` (path to the private key file).
-- Check the log line ends with `off-site: mirrored to …`; if the copy fails the script exits with an error.
+- Check the log line ends with `off-site: mirrored (encrypted) to …`; if the copy fails the script exits with an error.
 - Server logs (Caddy and the API write to the system journal) also hold visitors' IP addresses, and the privacy texts
   promise IPs are kept at most 6 months. Cap the journal: in `/etc/systemd/journald.conf` set `MaxRetentionSec=6month`,
   then `systemctl restart systemd-journald`.
 - Test one restore with `deploy/restore.sh` into a new database (it never touches the live one).
-- Add a free external uptime check for `https://your-domain` and `https://your-domain/api/health`.
+- **After switching to a restored database, change the backup too.** `restore.sh` makes a new database (`poshtiban_restore` unless you
+  give a name), but `backup.sh` keeps saving the one called `poshtiban` until `POSHTIBAN_DB` says otherwise, and it still reports
+  `backup ok`. Add `POSHTIBAN_DB=poshtiban_restore` to the cron line, change the name in `DATABASE_URL` in both `api.env` and
+  `migrate.env`, and use it in the `psql -d poshtiban` commands on this page. Then run the backup once by hand with the same
+  settings as the cron line.
+- Add a free external uptime check for `https://your-domain`, `https://your-domain/api/health` and `https://your-domain/api/health/jobs`. The last one answers 503 and `late` when a timed job (payments, urgent requests, office reservations, hourly, daily) has not finished in time (a single item that fails inside a job is only in the log); look at `journalctl -u poshtiban-api` then.
+- Once a year, before Nowruz: add the new public holidays to `OFFICE_HOLIDAYS` in both `assets/js/site/app.js` and `backend/src/reservations/office-days.ts` (from time.ir; the two lists must be equal, `node --test tools/test_site_office.mjs` checks it) and check the lunar ones. For any other closed day the managing director uses the «تعطیلی دفتر» card on the overview page.
 
 ## 7. Before opening to the public (checklist)
 
@@ -186,6 +227,8 @@ POSHTIBAN_BACKUP_AGE_RECIPIENT=age1... POSHTIBAN_OFFSITE=backup@other-host:/srv/
 - [ ] One small real credit purchase with your own card: the amount on the Zarinpal page is right, you come back to «اعتبار من», the credits arrive and «پرداخت‌ها» shows the reference number. Then refund it as a credit adjustment.
 - [ ] Money settings checked: cash-out limit (`limits.cashout_toman`), visit fee, 48-hour windows, welcome discount, company share (15%); the price list on «فهرست قیمت». The portal has no settings page yet: the defaults are in `SETTING_KEYS` (`backend/src/policy/load.ts`), and `sudo -u postgres psql -d poshtiban -c 'SELECT key, value FROM setting'` lists the ones that were changed (no rows = all defaults).
 - [ ] Signed in on the website, `https://portal.your-domain/customer` asks you to sign in once more, then shows your requests.
+- [ ] A copy of `BETTER_AUTH_SECRET` is kept off the server (§4).
+- [ ] The managing director has confirmed their mobile number («اطلاعات من»). Until one has, every managing director, also a newly added admin, can work without one. Best is two: if the only one is away while SMS is down, nobody else can get in.
 - [ ] The admin has TOTP on; no sample data (`npm run seed:demo` refuses to run online anyway).
 - [ ] Backup ran and one restore was tested; the uptime check alerts you, and so does the backup check (`POSHTIBAN_BACKUP_PING`) when a day is missed.
 - [ ] Policies approved and published; the cards and texts in the Copy Register reviewed.
@@ -194,9 +237,13 @@ POSHTIBAN_BACKUP_AGE_RECIPIENT=age1... POSHTIBAN_OFFSITE=backup@other-host:/srv/
 
 ## 8. Updating later and rolling back
 
+In this section `poshtiban` after `POSHTIBAN_DB=` and `-d` means the database in the `DATABASE_URL` of `api.env`. After a rollback or a
+restore it has another name; with the old name the backup saves the database you left and still says `backup ok`.
+
 ```bash
 cd /opt/poshtiban/app && sudo -u poshtiban git fetch && sudo -u poshtiban git log --oneline HEAD..origin/main   # what will change
-/opt/poshtiban/app/deploy/backup.sh                                        # always back up first
+sudo -u poshtiban git rev-parse HEAD                                       # write this commit down: rolling back needs it
+POSHTIBAN_DB=poshtiban /opt/poshtiban/app/deploy/backup.sh                  # always back up first
 sudo -u poshtiban git pull && (cd backend && sudo -u poshtiban npm ci && sudo -u poshtiban npm run build && set -a && . /etc/poshtiban/migrate.env && set +a && npx prisma migrate deploy)
 sudo -u postgres psql -v ON_ERROR_STOP=1 -d poshtiban < deploy/db-roles.sql
 (cd portal && sudo -u poshtiban npm ci && sudo -u poshtiban npm run build)
@@ -204,5 +251,32 @@ sudo -u postgres psql -v ON_ERROR_STOP=1 -d poshtiban < deploy/db-roles.sql
 systemctl restart poshtiban-api
 ```
 
-Rollback: `git checkout <previous commit>`, rebuild the same way, and if a database change was involved, restore the
-backup taken just before the update.
+### Rolling back
+
+```bash
+cd /opt/poshtiban/app                                                       # PREVIOUS_COMMIT = the one you wrote down before the update
+sudo -u poshtiban git diff --name-only PREVIOUS_COMMIT HEAD -- backend/prisma/migrations   # any file listed = the update changed the database
+systemctl stop poshtiban-api                                                # the website stays up; its forms show an error meanwhile
+POSHTIBAN_DB=poshtiban /opt/poshtiban/app/deploy/backup.sh                  # keep what was entered since the update
+sudo -u poshtiban git checkout PREVIOUS_COMMIT
+(cd backend && sudo -u poshtiban npm ci && sudo -u poshtiban npm run build)   # no "prisma migrate deploy" when going back
+(cd portal && sudo -u poshtiban npm ci && sudo -u poshtiban npm run build)
+# rebuild the website as in §3
+```
+
+If the second command listed nothing, `systemctl start poshtiban-api` and you are done. If it listed files, the old code needs the
+old database. **Everything entered since the update (requests, payments) is missing from it**, so first consider fixing the new
+version instead. To go on:
+
+1. Restore the backup taken just before the update into a new database:
+   `deploy/restore.sh /var/backups/poshtiban/db-<stamp>.dump /var/backups/poshtiban/docs-<stamp>.tar.gz poshtiban_rollback`
+2. Put `poshtiban_rollback` in `DATABASE_URL` in `api.env` and `migrate.env`, and `POSHTIBAN_DB=poshtiban_rollback` in the backup's
+   cron line (§6), or the daily backup keeps saving the database you left.
+3. Move the documents: `mv backend/storage/private backend/storage/private.old`, then move `documents/private` from the folder that
+   `restore.sh` printed to `backend/storage/private`, and `chown -R poshtiban:poshtiban backend/storage`.
+4. `systemctl start poshtiban-api`, then check `https://your-domain/api/health`, a sign-in and the request list.
+5. When everything works, delete `backend/storage/private.old` and the folder that `restore.sh` printed: they hold identity
+   documents, and the privacy texts promise how long those are kept.
+
+Compare the payments made since the update with the Zarinpal panel. Before the next update, run `sudo -u poshtiban git checkout main`
+first: `git pull` does not work on a checked-out commit.

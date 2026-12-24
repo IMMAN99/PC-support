@@ -98,6 +98,15 @@ test('puzzle 500 and unsolvable puzzle answer HUMAN_CHECK_FAILED without sending
   assert.equal(sent, 0);
 });
 
+test('a puzzle the proxy answers with 502, 503 or 504 (API down) keeps that status and sends nothing', async () => {
+  for (const status of [502, 503, 504]) {
+    const w = load(async () => ({ ok: false, status, json: async () => ({}) }));
+    const r = await w.humanCheckedCall('', async () => assert.fail('not sent'));
+    assert.equal(r.status, status);
+    assert.equal(r.data, null);
+  }
+});
+
 test('a worker that errors falls back to solving in the page', async () => {
   class BadWorker { constructor() { setTimeout(() => this.onerror && this.onerror(), 0); } postMessage() {} terminate() {} }
   const w = load(ok(9), { Worker: BadWorker, POSHTIBAN_CONFIG: { humanCheckWorker: '/w.js' } });

@@ -4,14 +4,21 @@ import { AdminOnly } from "../auth/admin-only.decorator.js";
 import { writeAudit } from "../audit/audit.js";
 import { Can } from "../policy/can.decorator.js";
 import { decide } from "../policy/engine.js";
-import { loadEnv, loadPerson } from "../policy/load.js";
+import { loadEnv, loadPerson, readSettings } from "../policy/load.js";
 import { RULES } from "../policy/rules.js";
+import { holders, notify } from "../staff-messages/notify.js";
+import type { Prisma } from "../generated/prisma/client.js";
 import { prisma } from "../prisma.js";
 import { addLot, lockUser, takeBack } from "./ledger.js";
+import { CREDIT_TOMAN } from "./pricing.js";
 
 type AdminReq = Request & { session: { user: { id: string } } };
 const MONTH_MS = 30 * 86_400_000;
 const reasonOf = (v: unknown) => { if (typeof v !== "string" || v.trim().length < 3) throw new BadRequestException("REASON_REQUIRED"); return v.trim().slice(0, 500); };
+
+/** What this customer was given in the last 30 days; the limit counts the sum. */
+const approvedLately = async (tx: Prisma.TransactionClient, userId: string | null, kind: "refund" | "goodwill") =>
+  (await tx.creditAdjustment.aggregate({ where: { userId, kind, status: "approved", decidedAt: { gte: new Date(Date.now() - MONTH_MS) } }, _sum: { credits: true } }))._sum.credits ?? 0;
 
 /** Billing prepares, the finance manager approves (MD above the limits); never the same person (design §10 rules 6–8). */
 @Controller("admin/adjustments")
@@ -19,9 +26,12 @@ const reasonOf = (v: unknown) => { if (typeof v !== "string" || v.trim().length 
 export class AdjustmentsController {
   @Get()
   @Can("balances.view")
-  list(@Query("status") status?: string) {
+  async list(@Query("status") status?: string) {
     const where = status === "prepared" || status === "approved" || status === "rejected" ? { status: status as "prepared" | "approved" | "rejected" } : {};
-    return prisma.creditAdjustment.findMany({ where, orderBy: { createdAt: "desc" }, take: 200 });
+    const [rows, s] = await Promise.all([prisma.creditAdjustment.findMany({ where, orderBy: { createdAt: "desc" }, take: 200 }), readSettings()]);
+    // the company pays the technician's share on gift credit (wallet/earnings.ts), at most with both bonuses
+    const percent = (s["pay.share_percent"] as number) + (s["pay.senior_bonus_percent"] as number) + (s["pay.night_bonus_percent"] as number);
+    return rows.map((a) => ({ ...a, maxCostToman: a.kind === "goodwill" ? Math.floor(a.credits * CREDIT_TOMAN * percent / 100) : null }));
   }
 
   @Post()
@@ -44,7 +54,12 @@ export class AdjustmentsController {
       tomanPerCredit = lot.tomanPerCredit;
       sourceLotId = lot.id;
     }
-    const a = await prisma.creditAdjustment.create({ data: { userId: customer.id, kind: b.kind, credits: b.credits, reason, sourceLotId, tomanPerCredit, preparedBy: req.session.user.id } });
+    const kind = b.kind, credits = b.credits, preparedBy = req.session.user.id;
+    const a = await prisma.$transaction(async (tx) => {
+      const a = await tx.creditAdjustment.create({ data: { userId: customer.id, kind, credits, reason, sourceLotId, tomanPerCredit, preparedBy } });
+      await notify(tx, "adjustment_approve", a.id, await holders(tx, "adjustments.approve", { preparedBy, kind, credits, recentCredits: await approvedLately(tx, customer.id, kind) }), { by: preparedBy });
+      return a;
+    });
     await writeAudit({ action: "credits.adjustment_prepared", actorId: req.session.user.id, target: a.id, details: { kind: a.kind, credits: a.credits, userId: customer.id } });
     return a;
   }
@@ -58,8 +73,7 @@ export class AdjustmentsController {
     const [person, env] = await Promise.all([loadPerson(me), loadEnv()]);
     await prisma.$transaction(async (tx) => {
       if (a.userId) await lockUser(tx, a.userId); // one approval per customer at a time, so the 30-day sum is always current
-      const recent = await tx.creditAdjustment.aggregate({ where: { userId: a.userId, kind: a.kind, status: "approved", decidedAt: { gte: new Date(Date.now() - MONTH_MS) } }, _sum: { credits: true } });
-      const d = decide(RULES, { person, env, action: "adjustments.approve", record: { preparedBy: a.preparedBy, kind: a.kind, credits: a.credits, recentCredits: recent._sum.credits ?? 0 } });
+      const d = decide(RULES, { person, env, action: "adjustments.approve", record: { preparedBy: a.preparedBy, kind: a.kind, credits: a.credits, recentCredits: await approvedLately(tx, a.userId, a.kind) } });
       if (!d.allowed) throw new ForbiddenException(`POLICY_DENIED:${d.rule ?? d.reason}`);
       const won = await tx.creditAdjustment.updateMany({ where: { id, status: "prepared" }, data: { status: "approved", approvedBy: me, decidedAt: new Date() } });
       if (won.count !== 1) throw new ConflictException("STATUS_CHANGED");

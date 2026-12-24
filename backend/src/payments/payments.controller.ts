@@ -42,7 +42,7 @@ export class CustomerPaymentsController {
     });
     const phone = (await prisma.user.findUnique({ where: { id: userId }, select: { phoneNumber: true } }))?.phoneNumber ?? undefined;
     try {
-      const { authority, redirectUrl } = await gateway().request({ amountToman, description: plan ? `خرید طرح ${plan === "home" ? "خانگی" : "اداری"} پشتیبان پی‌سی` : `خرید ${credits} اعتبار پشتیبان پی‌سی`,
+      const { authority, redirectUrl } = await gateway().request({ amountToman, description: plan ? `خرید طرح ${plan === "home" ? "خانگی" : "دفتر"} پشتیبان پی‌سی` : `خرید ${credits} اعتبار پشتیبان پی‌سی`,
         callbackUrl: `${config.baseUrl}/api/payments/callback`, mobile: phone });
       await prisma.payment.update({ where: { id: p.id }, data: { authority, status: "pending" } });
       return { paymentId: p.id, redirectUrl };
@@ -57,11 +57,20 @@ export class CustomerPaymentsController {
     const userId = s.user.id;
     const [balance, history, payments, cashouts] = await Promise.all([
       balanceOf(userId),
-      prisma.ledgerEntry.findMany({ where: { userId }, orderBy: { createdAt: "desc" }, take: 100, select: { createdAt: true, change: true, reason: true, note: true, lot: { select: { source: true } } } }),
+      prisma.ledgerEntry.findMany({ where: { userId }, orderBy: { createdAt: "desc" }, take: 100, select: { createdAt: true, change: true, reason: true, note: true, quoteId: true, lot: { select: { source: true, adjustmentId: true } } } }),
       prisma.payment.findMany({ where: { userId }, orderBy: { createdAt: "desc" }, take: 50, select: { id: true, credits: true, amountToman: true, status: true, createdAt: true, plan: true } }),
       prisma.cashout.findMany({ where: { userId }, orderBy: { createdAt: "desc" }, take: 20, select: { id: true, credits: true, amountToman: true, status: true, createdAt: true, sheba: true } }),
     ]);
-    return { ...balance, history: history.map((h) => ({ at: h.createdAt, change: h.change, reason: h.reason, note: h.note, source: h.lot.source })), payments,
+    const quotes = await prisma.quote.findMany({ where: { id: { in: history.map((h) => h.quoteId).filter((x): x is string => !!x) } }, select: { id: true, payMethod: true, request: { select: { code: true } } } });
+    const code = new Map(quotes.map((q) => [q.id, q.request.code]));
+    // credit from a job paid straight to the technician keeps that job's id when it is refunded again (refundQuote): only its first arrival names that job
+    const first = await prisma.ledgerEntry.groupBy({ by: ["quoteId"], where: { userId, quoteId: { in: quotes.filter((q) => q.payMethod === "direct").map((q) => q.id) }, reason: "adjustment", change: { gt: 0 } }, _min: { createdAt: true } });
+    const arrived = new Map(first.map((f) => [f.quoteId, f._min.createdAt?.getTime()]));
+    return { ...balance, history: history.map((h) => {
+      // credit that arrives as an adjustment without a staff correction behind it is an approved dispute
+      const refund = h.reason === "adjustment" && h.change > 0 && !h.lot.adjustmentId;
+      return { at: h.createdAt, change: h.change, reason: refund ? "refund" : h.reason, note: h.note, source: h.lot.source, requestCode: (h.quoteId && !(refund && arrived.has(h.quoteId) && arrived.get(h.quoteId) !== h.createdAt.getTime()) && code.get(h.quoteId)) || null };
+    }), payments,
       cashouts: cashouts.map(({ sheba, ...c }) => ({ ...c, shebaLast4: shebaLast4(sheba) })) };
   }
 }

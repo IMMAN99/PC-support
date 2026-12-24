@@ -81,8 +81,9 @@ describe("new request (DES-18, DES-20)", () => {
   });
   it("?type=onsite opens the in-person form", async () => {
     routes["GET /api/customer/me"] = () => [200, profile("سارا")];
+    routes["GET /api/office-days"] = () => [200, { days: [{ day: "2026-12-26", slots: [0, 1] }] }];
     show("/customer/new?type=onsite");
-    expect(await screen.findByLabelText("روز پیشنهادی")).toBeInTheDocument();
+    expect(await screen.findByRole("group", { name: "روز پیشنهادی" })).toBeInTheDocument();
     expect(screen.getByRole("radio", { name: "حضوری" })).toBeChecked();
   });
 });
@@ -276,7 +277,7 @@ describe("no native date or time pickers", () => {
     const moves: Record<string, unknown>[] = [];
     globalThis.fetch = vi.fn(async (url: string, init?: RequestInit) => {
       if (String(url).endsWith("/move")) { moves.push(JSON.parse(String(init!.body))); return new Response("{}", { status: 200 }); }
-      return new Response(JSON.stringify({ id: "x", code: "PC-AAA111", type: "onsite", status: "in_progress", category: "شبکه", os: null, tool: null, description: "d", customerName: "علی", customerPhone: null,
+      return new Response(JSON.stringify({ id: "x", code: "PC-AAA111", type: "onsite", status: "in_progress", category: "شبکه", os: null, tool: null, description: "d", customerName: "علی", hasPhone: false,
         contactMethod: null, preferredDate: null, preferredSlot: null, visitChoice: null, address: null, escalationNote: null, appointmentKind: null, appointmentAt: null,
         appointmentNote: null, publicNote: null, closingNote: null, waitingSince: null, isSample: false, createdAt: "2026-11-01T08:00:00Z", assignee: null, events: [] }), { status: 200 });
     }) as unknown as typeof fetch;

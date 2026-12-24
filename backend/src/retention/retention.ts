@@ -8,6 +8,7 @@ import { writeAudit } from "../audit/audit.js";
 import { removeStoredFile, STORED_NAME_RE } from "../applications/applicant.service.js";
 import { Prisma } from "../generated/prisma/client.js";
 import { OPEN } from "../requests/rules.js";
+import { tellMoved } from "../staff-messages/notify.js";
 
 /** C-19: applications that still have something to clean up (a live document, or an open change request / one with a stored file); the daily jobs skip the rest. */
 const hasWork = Prisma.sql`(EXISTS (SELECT 1 FROM technician_document d WHERE d."userId" = a."userId" AND d."deletedAt" IS NULL)
@@ -76,12 +77,15 @@ export async function eraseAbandonedApplications(now = new Date()): Promise<numb
  */
 export async function cancelOpenRequestsOf(tx: Prisma.TransactionClient, customerId: string, by: "customer" | "retention", now: Date): Promise<number> {
   let n = 0;
-  for (const r of await tx.serviceRequest.findMany({ where: { customerId, status: { in: OPEN } }, select: { id: true, status: true } })) {
+  // price rows before request rows, the one lock order (releaseHeldWork, a customer accepting a price)
+  await tx.$queryRaw`SELECT q.id FROM quote q JOIN service_request r ON r.id = q."requestId" WHERE r."customerId" = ${customerId} AND q.status IN ('sent', 'accepted') ORDER BY q.id FOR UPDATE OF q`;
+  for (const r of await tx.serviceRequest.findMany({ where: { customerId, status: { in: OPEN } } })) {
     const { count } = await tx.serviceRequest.updateMany({ where: { id: r.id, status: r.status }, data: { status: "cancelled", closedAt: now, urgentUntil: null } });
     if (count !== 1) continue;
     await releaseLiveQuotes(tx, r.id, ["job", "visit_fee", "urgent_fee"]);
     await tx.requestEvent.create({ data: { requestId: r.id, fromStatus: r.status, toStatus: "cancelled", note: "customer_deleted" } });
     await tx.auditLog.create({ data: { action: "request.cancelled", target: r.id, details: { from: r.status, to: "cancelled", by } } });
+    await tellMoved(tx, r, { ...r, status: "cancelled" }, customerId, true);
     n++;
   }
   return n;
@@ -232,4 +236,9 @@ export async function eraseStaleApplicants(now = new Date()): Promise<number> {
     } catch (e) { console.error(`Retention: applicant ${userId} not erased:`, e instanceof Error ? e.message : "error"); }
   }
   return erased;
+}
+
+/** Messages to workers are only of use while the work is fresh. */
+export async function eraseOldStaffMessages(now = new Date()): Promise<number> {
+  return (await prisma.staffMessage.deleteMany({ where: { createdAt: { lt: new Date(now.getTime() - 30 * 86_400_000) } } })).count;
 }

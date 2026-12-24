@@ -1,5 +1,5 @@
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { MemoryRouter } from "react-router";
+import { MemoryRouter, useNavigate } from "react-router";
 import { App, titleFor } from "../App";
 import { SessionProvider } from "../session";
 import { StatusBadge, useConfirm } from "../components/ui";
@@ -84,6 +84,19 @@ describe("route titles, skip link, focus (PA11Y-02)", () => {
     await waitFor(() => expect(document.title).toBe("گزارش فعالیت | پشتیبان پی‌سی"));
     await waitFor(() => expect(screen.getByRole("heading", { level: 1 })).toHaveFocus());
   });
+  it("moves focus to the heading on Back to the first page too, but not on the first load", async () => {
+    serve(null);
+    const Go = () => { const go = useNavigate(); return <><button onClick={() => go("/signup")}>go</button><button onClick={() => go(-1)}>back</button></>; };
+    render(<SessionProvider><MemoryRouter initialEntries={["/signin"]}><App /><Go /></MemoryRouter></SessionProvider>);
+    await screen.findByRole("heading", { level: 1 });
+    await act(async () => { await new Promise((r) => setTimeout(r, 20)); });
+    expect(document.body).toHaveFocus();
+    fireEvent.click(screen.getByRole("button", { name: "go" }));
+    await waitFor(() => expect(screen.getByRole("heading", { level: 1 })).toHaveFocus());
+    fireEvent.click(screen.getByRole("button", { name: "back" }));
+    await waitFor(() => expect(document.title).toContain("ورود"));
+    await waitFor(() => expect(screen.getByRole("heading", { level: 1 })).toHaveFocus());
+  });
 });
 
 describe("phone menu (DES-33)", () => {
@@ -93,7 +106,7 @@ describe("phone menu (DES-33)", () => {
     fireEvent.click(await screen.findByRole("button", { name: "منو" }));
     const menu = document.getElementById("adminMenu")!;
     expect([...menu.querySelectorAll("[role=group]")].map((g) => g.getAttribute("aria-label"))).toEqual(["کار", "مالی", "افراد", "سیستم"]);
-    expect(menu.querySelectorAll("a")).toHaveLength(22);
+    expect(menu.querySelectorAll("a")).toHaveLength(23);
     await waitFor(() => expect(menu.querySelector(".menu-count")).toHaveTextContent("۳"));
     expect(menu.querySelector("a.active")).toHaveTextContent("درخواست‌های مشتری");
     expect(menu.lastElementChild).toHaveTextContent("خروج");
@@ -114,7 +127,7 @@ describe("header (DES-28)", () => {
 
 describe("technician action bar (DES-34)", () => {
   const TECH = { id: "t1", email: "t@example.test", name: "سارا", role: "technician", isSenior: false, twoFactorEnabled: false, applicationStatus: "approved" };
-  const detail = { id: "x", code: "PC-AAA111", type: "remote", status: "in_progress", category: "شبکه", os: null, tool: null, description: "d", customerName: "علی", customerPhone: null,
+  const detail = { id: "x", code: "PC-AAA111", type: "remote", status: "in_progress", category: "شبکه", os: null, tool: null, description: "d", customerName: "علی", hasPhone: false,
     contactMethod: null, preferredDate: null, preferredSlot: null, visitChoice: null, address: null, escalationNote: null, appointmentKind: null, appointmentAt: null,
     appointmentNote: null, publicNote: null, closingNote: null, waitingSince: null, isSample: false, createdAt: "2026-11-01T08:00:00Z", assignee: null, events: [] };
   it("keeps the primary action in the bar and the rest behind «بیشتر»; cancel opens its panel", async () => {

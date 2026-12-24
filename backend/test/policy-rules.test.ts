@@ -4,12 +4,12 @@ import { decide, type Ctx, type StaffRole } from "../src/policy/engine.js";
 import { ACTIONS, RULES, type Action } from "../src/policy/rules.js";
 
 const ctx = (roles: StaffRole[], action: Action, extra: Partial<Ctx> = {}, strict = false): Ctx => ({
-  person: { id: "me", accountType: "staff", roles, totp: true, banned: false, senior: false, technicianStatus: null, cityId: null },
+  person: { id: "me", accountType: "staff", roles, totp: true, phone: true, banned: false, senior: false, technicianStatus: null, cityId: null },
   action,
-  env: { stage: 0, strict, refundLimitCredits: 45, goodwillLimitCredits: 45, cashoutLimitToman: 2_000_000, payoutLimitToman: 20_000_000 },
+  env: { stage: 0, strict, refundLimitCredits: 45, goodwillLimitCredits: 45, cashoutLimitToman: 2_000_000, payoutLimitToman: 20_000_000, mdConfirmed: true },
   ...extra,
 });
-const person = (roles: StaffRole[]) => ({ id: "me", accountType: "staff" as const, roles, totp: true, banned: false, senior: false, technicianStatus: null, cityId: null });
+const person = (roles: StaffRole[]) => ({ id: "me", accountType: "staff" as const, roles, totp: true, phone: true, banned: false, senior: false, technicianStatus: null, cityId: null });
 const grant = (targetRoles: StaffRole[], role: StaffRole, targetUserId = "other") => ({ record: { targetUserId, role, targetRoles } });
 
 describe("policy rules", () => {
@@ -32,6 +32,9 @@ describe("policy rules", () => {
     for (const a of ["requests.view_all", "requests.assign", "requests.cancel", "leave.view", "leave.decide", "technicians.senior_set"] as Action[])
       assert.equal(decide(RULES, ctx(["head_of_ops"], a)).allowed, true, a);
     assert.equal(decide(RULES, ctx(["head_of_ops"], "audit.read")).allowed, false);
+  });
+  it("head_of_ops may look at an application, but not at its documents, and decides nothing", () => {
+    assert.deepEqual((["applications.view", "applications.decide", "documents.view", "people.search"] as Action[]).map((a) => decide(RULES, ctx(["head_of_ops"], a)).allowed), [true, false, false, false]);
   });
 
   it("growth may view statistics and nothing else", () => {
