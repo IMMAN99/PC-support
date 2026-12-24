@@ -747,7 +747,7 @@ async def main():
                             value: document.getElementById('remoteOsSelect').value,
                             closed: document.getElementById('remoteOsSelect-menu').classList.contains('hidden'),
                             expanded: trigger.getAttribute('aria-expanded') };
-            const sameLook = trigger.className.includes('rounded-xl');   // phase 5: the bottleneck dropdown it matched is now option chips
+            const sameLook = ['remoteOsSelect', 'remoteCategorySelect', 'remoteToolSelect'].every(k => document.getElementById(k + '-trigger').className === 'pp-drop');   // one look for every dropdown of the window
             document.getElementById('remoteNameInput').value = 'آزمون راند ۲';
             document.getElementById('remotePhoneInput').value = '09000000000';
             document.getElementById('remoteConsentCheck').checked = true;

@@ -1392,7 +1392,7 @@ html[dir="ltr"] #bookPhoneInput, html[dir="ltr"] .booking-service-card { text-al
 .pp-win-count { color: var(--soft); font-size: 14px; }
 .pp-win-count b { color: var(--ink); }
 .pp-win-two { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
-.pp-win label:not(.pp-opt):not(.intake-checklist-label):not(.pp-way) { display: block; margin-bottom: 6px; font-size: 15px; font-weight: 800; color: var(--ink); }
+.pp-win label[for], .pp-win-label { display: block; margin-bottom: 6px; font-size: 15px; font-weight: 800; color: var(--ink); }
 .pp-win :is(input[type="text"], input[type="tel"], textarea) { display: block; width: 100%; min-height: 50px; padding: 11px 15px; border: 1.5px solid var(--outline); border-radius: 14px; background: var(--surface); color: var(--ink); font: inherit; font-size: 16px; }
 .pp-win textarea { min-height: 80px; resize: vertical; }
 .pp-win :is(input, textarea)::placeholder { color: var(--placeholder); opacity: 1; }
@@ -1435,6 +1435,30 @@ html[dir="rtl"] .pp-win input[dir="ltr"] { text-align: end; }
 .pp-geo .pp-geo-me { position: absolute; bottom: 10px; inset-inline-start: 10px; padding-inline: 14px; border-radius: 999px; }
 .pp-geo-zoom { position: absolute; bottom: 10px; inset-inline-end: 10px; display: grid; gap: 8px; }
 
+#remoteFormView { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+#remoteFormView.hidden { display: none; }
+#remoteFormView > h3 { padding-inline-end: 52px; }
+#remoteModalPresence { justify-self: start; display: inline-flex; align-items: center; gap: 8px; padding: 5px 14px; border-radius: 999px; background: var(--blue2); font-size: 14px; font-weight: 700; }
+.pp-part { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; counter-increment: part; }
+.pp-part + .pp-part { border-top: 1px solid var(--line); padding-top: 16px; }
+.pp-part h4 { display: flex; align-items: center; gap: 10px; margin: 0; font-size: 16px; font-weight: 800; color: var(--ink); }
+.pp-part h4::before { content: counter(part, persian); flex: none; width: 28px; height: 28px; padding-top: 3px; border-radius: 50%; background: var(--peach); color: var(--peach-ink); font-size: 14px; line-height: 1; display: grid; place-items: center; }
+html[lang="en"] .pp-part h4::before { content: counter(part); padding-top: 0; }
+.pp-win-half { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 12px; }
+.pp-drop { display: flex; align-items: center; justify-content: space-between; width: 100%; min-height: 50px; padding: 8px 15px; border: 1.5px solid var(--outline); border-radius: 14px; background: var(--surface); color: var(--ink); font: inherit; font-size: 15px; cursor: pointer; }
+.pp-drop:hover, .pp-drop[aria-expanded="true"] { background: var(--blue2); }
+.pp-win [role="option"] { min-height: 44px; }
+.pp-ways { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+.pp-way { position: relative; display: flex; align-items: center; justify-content: center; min-height: 50px; padding: 6px 10px; border: 1.5px solid var(--outline); border-radius: 14px; font-size: 15px; font-weight: 700; white-space: nowrap; cursor: pointer; }
+.pp-way:hover { background: var(--blue2); }
+.pp-way input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.pp-way:has(input:checked) { border-color: var(--orange); box-shadow: inset 0 0 0 1px var(--orange); background: var(--peach); color: var(--peach-ink); }
+.pp-way:has(input:focus-visible) { outline: 2px solid var(--ring-out); outline-offset: 2px; }
+.pp-win-tick { display: flex; align-items: flex-start; gap: 12px; padding: 13px; border: 1.5px solid var(--outline); border-radius: 16px; color: var(--muted); font-size: 14px; cursor: pointer; }
+.pp-win-tick input { flex: none; width: 20px; height: 20px; margin: 2px 0 0; accent-color: var(--orange); }
+.pp-win-free { padding: 12px 15px; border-radius: 16px; background: var(--green); color: var(--green-ink); font-size: 14px; font-weight: 600; }
+.pp-win-free a { color: inherit; font-weight: 800; text-decoration: underline; }
+
 .pp-prog { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; counter-reset: s; }
 .pp-prog[hidden] { display: none; }
 .pp-prog li { counter-increment: s; border-top: 4px solid var(--line); padding-top: 6px; font-size: 13px; font-weight: 700; color: var(--soft); white-space: nowrap; }
@@ -1469,4 +1493,6 @@ button.pp-opt:last-child:nth-child(odd) { grid-column: 1 / -1; }
   .pp-win-ft button:first-child:not(:last-child) { flex: 0 0 auto; }
   .pp-opts { grid-template-columns: 1fr; }
   .pp-prog li { font-size: 12px; }
+  .pp-win-half { grid-template-columns: minmax(0, 1fr); }
+  .pp-ways { grid-template-columns: 1fr 1fr; }
 }

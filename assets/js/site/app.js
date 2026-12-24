@@ -1457,7 +1457,7 @@
      */
     /* ROUND-2: dropdown سفارشی مودال — همان رفتار «برآورد محدودیت‌های احتمالی قطعات»
        (toggle / select / close) ولی بدون فراخوانی شبیه‌ساز گلوگاه. */
-    const MODAL_DROPDOWNS = ['remoteOsSelect', 'remoteCategorySelect', 'remoteToolSelect', 'remoteChannelSelect', 'aiProviderSelect'];
+    const MODAL_DROPDOWNS = ['remoteOsSelect', 'remoteCategorySelect', 'remoteToolSelect', 'aiProviderSelect'];
 
     function toggleModalDropdown(key) {
       playHapticSound('click');
@@ -1487,7 +1487,7 @@
       const sp = o && o.querySelector('span');
       return sp ? sp.textContent.trim() : '';
     }
-    const DROP_KEYS = ['remoteOsSelect', 'remoteCategorySelect', 'remoteToolSelect', 'remoteChannelSelect', 'aiProviderSelect'];
+    const DROP_KEYS = ['remoteOsSelect', 'remoteCategorySelect', 'remoteToolSelect', 'aiProviderSelect'];
     function syncDropLabels() {
       DROP_KEYS.forEach(key => {
         const input = document.getElementById(key), labelEl = document.getElementById(key + '-label');
@@ -3778,6 +3778,8 @@ other: { name: "کار دیگر", type: "توضیح تو" }
     }
 
     /* Remote Modal Handlers */
+    // the contact radios; the form reads the hidden field, whose value is the Persian word staff see
+    function pickRemoteChannel(radio) { document.getElementById('remoteChannelSelect').value = radio.value; }
     function openRemoteModal() {
       playHapticSound('click');
       const modal = document.getElementById("remoteModal");

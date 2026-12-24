@@ -3126,7 +3126,7 @@ def remote_dropdowns_one_line(page):
         page.set_viewport_size({"width": w, "height": 900}); page.evaluate("openRemoteModal()"); page.wait_for_timeout(250)
         r = page.evaluate(DROPS_JS); page.evaluate("closeRemoteModal(); openAiSettingsModal()"); page.wait_for_timeout(150)
         a = page.evaluate(DROPS_JS); page.evaluate("closeAiSettingsModal()")
-        out[f"w{w}"] = _ck(r["seen"] >= 12 and a["seen"] >= 3 and not r["out"] and not a["out"], f"{r['seen']}+{a['seen']} options; {(r['out'] + a['out'])[:4]}")
+        out[f"w{w}"] = _ck(r["seen"] >= 15 and a["seen"] >= 3 and not r["out"] and not a["out"], f"{r['seen']}+{a['seen']} options; {(r['out'] + a['out'])[:4]}")
     return out
 
 
@@ -3250,11 +3250,29 @@ def run_map(ctx):
     return [map_case(ctx, "map_fa_1280", "ok"), map_case(ctx, "map_fa_320", "ok", w=320), map_case(ctx, "map_en_375", "ok", "en", 375), map_case(ctx, "map_nokey", "nokey"), map_case(ctx, "map_failed", "failed", w=375)]
 
 
+def remote_form_parts(page):
+    """The remote window: three headed parts in order; the contact is a radio group that works with the arrow keys and reaches the request as the same Persian word; a two-line problem box."""
+    sent = []
+    page.route("**/api/requests", lambda r: (sent.append(json.loads(r.request.post_data)), r.fulfill(status=201, json={"code": "PC-ABC123"}))[1] if r.request.method == "POST" else r.fallback())
+    page.evaluate("() => openRemoteModal()"); page.wait_for_timeout(250)
+    p = page.evaluate("""() => { const f = document.getElementById('remoteFormView'), order = ['remoteCategorySelect-trigger', 'remoteProblemInput', 'remoteOsSelect-trigger', 'remoteToolSelect-trigger', 'remoteNameInput', 'remotePhoneInput', 'remoteConsentCheck', 'remoteSubmitBtn'].map(i => document.getElementById(i));
+      return { heads: [...f.querySelectorAll('section.pp-part')].filter(s => document.getElementById(s.getAttribute('aria-labelledby'))?.textContent.trim()).length, inOrder: order.every((e, i) => !i || order[i - 1].compareDocumentPosition(e) & 4),
+        area: [document.getElementById('remoteProblemInput').tagName, document.getElementById('remoteProblemInput').maxLength], group: document.querySelector('.pp-ways').getAttribute('role'), side: document.documentElement.scrollWidth - innerWidth,
+        cut: [...f.querySelectorAll('.pp-way, .pp-win-ft button')].filter(e => e.scrollWidth > e.clientWidth + 1 || e.getBoundingClientRect().height < 43.5).length }; }""")
+    page.focus('input[name="remoteChannel"][value="تماس تلفنی"]'); page.keyboard.press("ArrowDown"); page.keyboard.press("ArrowDown")
+    value = page.input_value("#remoteChannelSelect")
+    page.fill("#remoteNameInput", "Sara Test"); page.fill("#remotePhoneInput", "09121234567"); page.fill("#remoteProblemInput", "خط اول\nخط دوم"); page.check("#remoteConsentCheck"); page.click("#remoteSubmitBtn")
+    done = poll(page, "() => __w2fp.shown('remoteSuccessView')", 3000); page.unroute("**/api/requests"); body = json.dumps(sent, ensure_ascii=False)
+    return {"three_parts": _ck(p["heads"] == 3 and p["inOrder"] and p["area"] == ["TEXTAREA", 1000] and p["group"] == "radiogroup" and p["side"] <= 0 and not p["cut"], str(p)),
+            "contact_by_arrows_and_sent": _ck(value == "تلگرام" and done and len(sent) == 1 and sent[0]["contactMethod"] == "telegram" and sent[0]["description"] == "خط اول\nخط دوم", f"{value} {done} {body[:300]}")}
+
+
 def run_remote(ctx):
     return [_hero_case(ctx, "remote_content_intact", remote_content_intact), _hero_case(ctx, "remote_content_intact_375", remote_content_intact, 375),
             _hero_case(ctx, "remote_intro_panel", remote_intro_panel), _hero_case(ctx, "remote_intro_panel_375", remote_intro_panel, 375),
             _hero_case(ctx, "remote_drawing_phone_cap", remote_drawing_phone_cap, 375),
             _hero_case(ctx, "remote_dropdowns_one_line", remote_dropdowns_one_line), _en_run(ctx, "remote_dropdowns_one_line_en", remote_dropdowns_one_line),
+            _hero_case(ctx, "remote_form_parts", remote_form_parts), _hero_case(ctx, "remote_form_parts_320", remote_form_parts, 320), _en_run(ctx, "remote_form_parts_en_320", remote_form_parts, 320),
             remote_no_server_text(ctx, "fa"), remote_no_server_text(ctx, "en")]
 
 

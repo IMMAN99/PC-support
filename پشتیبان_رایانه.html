@@ -1917,76 +1917,19 @@
 
       <button data-onclick="closeRemoteModal()" aria-label="بستن" class="pp-win-x" data-i18n-attr="aria-label:rform.close.aria"><svg class="pp-ic" aria-hidden="true" focusable="false"><use href="#ic-x"/></svg></button>
 
-      <!-- Request form -->
+      <!-- Request form: the problem, the contact, the permission -->
       <div id="remoteFormView">
-        <span class="text-xs font-bold text-brand-blue uppercase" data-i18n="rform.eyebrow">پشتیبانی ریموت</span>
-        <h3 id="remoteModalTitle" class="text-xl font-bold mt-1 text-brand-dark dark:text-white" data-i18n="rform.title">درخواست پشتیبانی ریموت</h3>
-        <p id="remoteModalPresence" class="mt-2 text-[11px] font-semibold text-brand-gray">وضعیت کارشناس‌ها فعلاً معلوم نیست</p>
-        <p class="text-xs text-brand-gray mt-1 leading-relaxed" data-i18n="rform.lead">
-          کارشناس از راهی که انتخاب می‌کنی با تو در ارتباط است و با اجازهٔ خودت از طریق AnyDesk یا درسان‌دسک وصل می‌شود. شناسه و کد یک‌بارمصرف را فقط به همان کارشناس بگو.
-        </p>
+        <h3 id="remoteModalTitle" data-i18n="rform.title">درخواست پشتیبانی ریموت</h3>
+        <p id="remoteModalPresence" class="text-brand-gray">وضعیت کارشناس‌ها فعلاً معلوم نیست</p>
 
-        <!-- ROUND-3: وضعیت اعتبار پیش از ثبت درخواست -->
-
-        <form id="remoteForm" data-onsubmit="handleRemoteSubmit(event)" class="mt-4 space-y-4" novalidate>
-          <div>
-            <label for="remoteNameInput" class="block text-xs font-semibold text-neutral-800 dark:text-neutral-200 mb-1.5" data-i18n="rform.name.label">نام و نام‌خانوادگی</label>
-            <input type="text" id="remoteNameInput" required minlength="2" maxlength="100" pattern="\s*\S.*\S\s*" placeholder="مثال: سارا محمدی"
-                   class="w-full bg-neutral-100 dark:bg-[#252528] border border-black/[0.08] dark:border-white/[0.08] rounded-xl px-4 py-2.5 text-xs text-brand-dark dark:text-white placeholder:text-neutral-400 dark:placeholder:text-neutral-500 focus:outline-none focus:border-brand-blue transition" data-i18n-attr="placeholder:rform.name.placeholder">
-            <p id="remoteNameError" class="pp-field-error" hidden></p>
-          </div>
-
-          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <form id="remoteForm" data-onsubmit="handleRemoteSubmit(event)" class="pp-win-body" novalidate>
+          <section class="pp-part" aria-labelledby="remotePart1">
+            <h4 id="remotePart1" data-i18n="rform.part.problem">مشکل تو</h4>
             <div>
-              <label for="remotePhoneInput" class="block text-xs font-semibold text-neutral-800 dark:text-neutral-200 mb-1.5" data-i18n="rform.phone.label">شماره موبایل</label>
-              <input type="tel" id="remotePhoneInput" required placeholder="۰۹۱۲XXXXXXX" dir="ltr"
-                     class="w-full bg-neutral-100 dark:bg-[#252528] border border-black/[0.08] dark:border-white/[0.08] rounded-xl px-4 py-2.5 text-xs text-brand-dark dark:text-white text-right placeholder:text-neutral-400 dark:placeholder:text-neutral-500 focus:outline-none focus:border-brand-blue transition" data-i18n-attr="placeholder:rform.phone.placeholder">
-              <p id="remotePhoneError" class="pp-field-error" hidden></p>
-              <p id="remoteCustomerLine" class="hidden mt-1 flex flex-wrap items-center gap-1 text-[11px] text-brand-gray"><span></span>
-                <button type="button" data-onclick="signOutCustomer()" class="pp-tap px-1 font-bold text-brand-blue underline" data-i18n="rform.customer.signout">خروج</button></p>
-            </div>
-            <div>
-              <label for="remoteOsSelect-trigger" class="block text-xs font-semibold text-neutral-800 dark:text-neutral-200 mb-1.5" data-i18n="rform.os.label">سیستم‌عامل</label>
-              <div class="relative" id="remoteOsSelectContainer">
-                <input type="hidden" id="remoteOsSelect" value="ویندوز ۱۰ / ۱۱">
-                <button type="button" data-onclick="toggleModalDropdown('remoteOsSelect')" id="remoteOsSelect-trigger" aria-haspopup="listbox" aria-expanded="false" aria-controls="remoteOsSelect-menu" class="w-full flex items-center justify-between bg-neutral-100 dark:bg-[#252528] hover:bg-black/[0.03] dark:hover:bg-white/[0.04] border border-black/[0.08] dark:border-white/[0.08] rounded-xl px-4 py-2.5 text-xs text-brand-dark dark:text-white font-medium transition focus:outline-none focus:border-brand-blue">
-                  <span id="remoteOsSelect-label">ویندوز ۱۰ / ۱۱</span>
-                  <svg id="remoteOsSelect-arrow" class="w-4 h-4 text-brand-gray transition-transform duration-200" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path>
-                  </svg>
-                </button>
-                <div id="remoteOsSelect-menu" role="listbox" class="hidden absolute left-0 right-0 top-full mt-1.5 z-40 bg-white/95 dark:bg-[#1c1c1e]/95 backdrop-blur-xl border border-black/[0.08] dark:border-white/[0.1] rounded-2xl shadow-xl p-1.5 space-y-1">
-                  <button type="button" role="option" aria-selected="true" data-onclick="selectModalDropdownOption('remoteOsSelect', 'ویندوز ۱۰ / ۱۱', 'ویندوز ۱۰ / ۱۱')" class="remoteOsSelect-opt w-full text-right px-3 py-2 rounded-xl text-xs text-brand-dark dark:text-white transition flex items-center justify-between bg-brand-blue/10 text-brand-blue font-bold" data-value="ویندوز ۱۰ / ۱۱">
-                    <span data-i18n="rform.os.win10">ویندوز ۱۰ / ۱۱</span>
-                    <span class="check-icon text-brand-blue font-bold">✓</span>
-                  </button>
-                  <button type="button" role="option" aria-selected="false" data-onclick="selectModalDropdownOption('remoteOsSelect', 'ویندوز ۷ / ۸', 'ویندوز ۷ / ۸')" class="remoteOsSelect-opt w-full text-right px-3 py-2 rounded-xl text-xs text-brand-dark dark:text-white transition flex items-center justify-between hover:bg-brand-blue/10 hover:text-brand-blue" data-value="ویندوز ۷ / ۸">
-                    <span data-i18n="rform.os.win7">ویندوز ۷ / ۸</span>
-                    <span class="check-icon hidden text-brand-blue font-bold"></span>
-                  </button>
-                  <button type="button" role="option" aria-selected="false" data-onclick="selectModalDropdownOption('remoteOsSelect', 'مک (macOS)', 'مک (macOS)')" class="remoteOsSelect-opt w-full text-right px-3 py-2 rounded-xl text-xs text-brand-dark dark:text-white transition flex items-center justify-between hover:bg-brand-blue/10 hover:text-brand-blue" data-value="مک (macOS)">
-                    <span data-i18n="rform.os.mac">مک (macOS)</span>
-                    <span class="check-icon hidden text-brand-blue font-bold"></span>
-                  </button>
-                  <button type="button" role="option" aria-selected="false" data-onclick="selectModalDropdownOption('remoteOsSelect', 'لینوکس', 'لینوکس')" class="remoteOsSelect-opt w-full text-right px-3 py-2 rounded-xl text-xs text-brand-dark dark:text-white transition flex items-center justify-between hover:bg-brand-blue/10 hover:text-brand-blue" data-value="لینوکس">
-                    <span data-i18n="rform.os.linux">لینوکس</span>
-                    <span class="check-icon hidden text-brand-blue font-bold"></span>
-                  </button>
-                  <button type="button" role="option" aria-selected="false" data-onclick="selectModalDropdownOption('remoteOsSelect', 'سایر / نمی‌دانم', 'سایر / نمی‌دانم')" class="remoteOsSelect-opt w-full text-right px-3 py-2 rounded-xl text-xs text-brand-dark dark:text-white transition flex items-center justify-between hover:bg-brand-blue/10 hover:text-brand-blue" data-value="سایر / نمی‌دانم">
-                    <span data-i18n="rform.os.other">سایر / نمی‌دانم</span>
-                    <span class="check-icon hidden text-brand-blue font-bold"></span>
-                  </button>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div>
-              <label for="remoteCategorySelect-trigger" class="block text-xs font-semibold text-neutral-800 dark:text-neutral-200 mb-1.5" data-i18n="rform.category.label">نوع مشکل</label>
+              <label for="remoteCategorySelect-trigger" data-i18n="rform.category.label">نوع مشکل</label>
               <div class="relative" id="remoteCategorySelectContainer">
                 <input type="hidden" id="remoteCategorySelect" value="خطاهای ویندوز و صفحهٔ آبی">
-                <button type="button" data-onclick="toggleModalDropdown('remoteCategorySelect')" id="remoteCategorySelect-trigger" aria-haspopup="listbox" aria-expanded="false" aria-controls="remoteCategorySelect-menu" class="w-full flex items-center justify-between bg-neutral-100 dark:bg-[#252528] hover:bg-black/[0.03] dark:hover:bg-white/[0.04] border border-black/[0.08] dark:border-white/[0.08] rounded-xl px-4 py-2.5 text-xs text-brand-dark dark:text-white font-medium transition focus:outline-none focus:border-brand-blue">
+                <button type="button" data-onclick="toggleModalDropdown('remoteCategorySelect')" id="remoteCategorySelect-trigger" aria-haspopup="listbox" aria-expanded="false" aria-controls="remoteCategorySelect-menu" class="pp-drop">
                   <span id="remoteCategorySelect-label">خطاهای ویندوز و صفحهٔ آبی</span>
                   <svg id="remoteCategorySelect-arrow" class="w-4 h-4 text-brand-gray transition-transform duration-200" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path>
@@ -1995,40 +1938,79 @@
                 <div id="remoteCategorySelect-menu" role="listbox" class="hidden absolute left-0 right-0 top-full mt-1.5 z-40 bg-white/95 dark:bg-[#1c1c1e]/95 backdrop-blur-xl border border-black/[0.08] dark:border-white/[0.1] rounded-2xl shadow-xl p-1.5 space-y-1">
                   <button type="button" role="option" aria-selected="true" data-onclick="selectModalDropdownOption('remoteCategorySelect', 'خطاهای ویندوز و صفحهٔ آبی', 'خطاهای ویندوز و صفحهٔ آبی')" class="remoteCategorySelect-opt w-full text-right px-3 py-2 rounded-xl text-xs text-brand-dark dark:text-white transition flex items-center justify-between bg-brand-blue/10 text-brand-blue font-bold" data-value="خطاهای ویندوز و صفحهٔ آبی">
                     <span data-i18n="rform.category.windows">خطاهای ویندوز و صفحهٔ آبی</span>
-                    <span class="check-icon text-brand-blue font-bold">✓</span>
+                    <span class="check-icon text-brand-blue font-bold"><svg class="pp-ic" aria-hidden="true" focusable="false"><use href="#ic-check"/></svg></span>
                   </button>
                   <button type="button" role="option" aria-selected="false" data-onclick="selectModalDropdownOption('remoteCategorySelect', 'شبکه، اینترنت و وای‌فای', 'شبکه، اینترنت و وای‌فای')" class="remoteCategorySelect-opt w-full text-right px-3 py-2 rounded-xl text-xs text-brand-dark dark:text-white transition flex items-center justify-between hover:bg-brand-blue/10 hover:text-brand-blue" data-value="شبکه، اینترنت و وای‌فای">
                     <span data-i18n="rform.category.network">شبکه، اینترنت و وای‌فای</span>
-                    <span class="check-icon hidden text-brand-blue font-bold"></span>
+                    <span class="check-icon hidden text-brand-blue font-bold"><svg class="pp-ic" aria-hidden="true" focusable="false"><use href="#ic-check"/></svg></span>
                   </button>
                   <button type="button" role="option" aria-selected="false" data-onclick="selectModalDropdownOption('remoteCategorySelect', 'نرم‌افزار، آفیس و ایمیل', 'نرم‌افزار، آفیس و ایمیل')" class="remoteCategorySelect-opt w-full text-right px-3 py-2 rounded-xl text-xs text-brand-dark dark:text-white transition flex items-center justify-between hover:bg-brand-blue/10 hover:text-brand-blue" data-value="نرم‌افزار، آفیس و ایمیل">
                     <span data-i18n="rform.category.software">نرم‌افزار، آفیس و ایمیل</span>
-                    <span class="check-icon hidden text-brand-blue font-bold"></span>
+                    <span class="check-icon hidden text-brand-blue font-bold"><svg class="pp-ic" aria-hidden="true" focusable="false"><use href="#ic-check"/></svg></span>
                   </button>
                   <button type="button" role="option" aria-selected="false" data-onclick="selectModalDropdownOption('remoteCategorySelect', 'ویروس، بدافزار و امنیت', 'ویروس، بدافزار و امنیت')" class="remoteCategorySelect-opt w-full text-right px-3 py-2 rounded-xl text-xs text-brand-dark dark:text-white transition flex items-center justify-between hover:bg-brand-blue/10 hover:text-brand-blue" data-value="ویروس، بدافزار و امنیت">
                     <span data-i18n="rform.category.security">ویروس، بدافزار و امنیت</span>
-                    <span class="check-icon hidden text-brand-blue font-bold"></span>
+                    <span class="check-icon hidden text-brand-blue font-bold"><svg class="pp-ic" aria-hidden="true" focusable="false"><use href="#ic-check"/></svg></span>
                   </button>
                   <button type="button" role="option" aria-selected="false" data-onclick="selectModalDropdownOption('remoteCategorySelect', 'درایور و سخت‌افزار', 'درایور و سخت‌افزار')" class="remoteCategorySelect-opt w-full text-right px-3 py-2 rounded-xl text-xs text-brand-dark dark:text-white transition flex items-center justify-between hover:bg-brand-blue/10 hover:text-brand-blue" data-value="درایور و سخت‌افزار">
                     <span data-i18n="rform.category.drivers">درایور و سخت‌افزار</span>
-                    <span class="check-icon hidden text-brand-blue font-bold"></span>
+                    <span class="check-icon hidden text-brand-blue font-bold"><svg class="pp-ic" aria-hidden="true" focusable="false"><use href="#ic-check"/></svg></span>
                   </button>
                   <button type="button" role="option" aria-selected="false" data-onclick="selectModalDropdownOption('remoteCategorySelect', 'نسخهٔ پشتیبان و بازیابی فایل', 'نسخهٔ پشتیبان و بازیابی فایل')" class="remoteCategorySelect-opt w-full text-right px-3 py-2 rounded-xl text-xs text-brand-dark dark:text-white transition flex items-center justify-between hover:bg-brand-blue/10 hover:text-brand-blue" data-value="نسخهٔ پشتیبان و بازیابی فایل">
                     <span data-i18n="rform.category.backup">نسخهٔ پشتیبان و بازیابی فایل</span>
-                    <span class="check-icon hidden text-brand-blue font-bold"></span>
+                    <span class="check-icon hidden text-brand-blue font-bold"><svg class="pp-ic" aria-hidden="true" focusable="false"><use href="#ic-check"/></svg></span>
                   </button>
                   <button type="button" role="option" aria-selected="false" data-onclick="selectModalDropdownOption('remoteCategorySelect', 'سایر', 'سایر')" class="remoteCategorySelect-opt w-full text-right px-3 py-2 rounded-xl text-xs text-brand-dark dark:text-white transition flex items-center justify-between hover:bg-brand-blue/10 hover:text-brand-blue" data-value="سایر">
                     <span data-i18n="rform.category.other">سایر</span>
-                    <span class="check-icon hidden text-brand-blue font-bold"></span>
+                    <span class="check-icon hidden text-brand-blue font-bold"><svg class="pp-ic" aria-hidden="true" focusable="false"><use href="#ic-check"/></svg></span>
                   </button>
                 </div>
               </div>
             </div>
             <div>
-              <label for="remoteToolSelect-trigger" class="block text-xs font-semibold text-neutral-800 dark:text-neutral-200 mb-1.5" data-i18n="rform.tool.label">نرم‌افزار اتصال</label>
+              <label for="remoteProblemInput" data-i18n="rform.problem.label">مشکلت را کوتاه بنویس</label>
+              <textarea id="remoteProblemInput" rows="2" maxlength="1000" placeholder="مثلاً بعد از آپدیت، صدای سیستم قطع شده یا پرینتر در شبکه دیده نمی‌شود" data-i18n-attr="placeholder:rform.problem.placeholder"></textarea>
+            </div>
+            <div class="pp-win-half">
+            <div>
+              <label for="remoteOsSelect-trigger" data-i18n="rform.os.label">سیستم‌عامل</label>
+              <div class="relative" id="remoteOsSelectContainer">
+                <input type="hidden" id="remoteOsSelect" value="ویندوز ۱۰ / ۱۱">
+                <button type="button" data-onclick="toggleModalDropdown('remoteOsSelect')" id="remoteOsSelect-trigger" aria-haspopup="listbox" aria-expanded="false" aria-controls="remoteOsSelect-menu" class="pp-drop">
+                  <span id="remoteOsSelect-label">ویندوز ۱۰ / ۱۱</span>
+                  <svg id="remoteOsSelect-arrow" class="w-4 h-4 text-brand-gray transition-transform duration-200" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path>
+                  </svg>
+                </button>
+                <div id="remoteOsSelect-menu" role="listbox" class="hidden absolute left-0 right-0 top-full mt-1.5 z-40 bg-white/95 dark:bg-[#1c1c1e]/95 backdrop-blur-xl border border-black/[0.08] dark:border-white/[0.1] rounded-2xl shadow-xl p-1.5 space-y-1">
+                  <button type="button" role="option" aria-selected="true" data-onclick="selectModalDropdownOption('remoteOsSelect', 'ویندوز ۱۰ / ۱۱', 'ویندوز ۱۰ / ۱۱')" class="remoteOsSelect-opt w-full text-right px-3 py-2 rounded-xl text-xs text-brand-dark dark:text-white transition flex items-center justify-between bg-brand-blue/10 text-brand-blue font-bold" data-value="ویندوز ۱۰ / ۱۱">
+                    <span data-i18n="rform.os.win10">ویندوز ۱۰ / ۱۱</span>
+                    <span class="check-icon text-brand-blue font-bold"><svg class="pp-ic" aria-hidden="true" focusable="false"><use href="#ic-check"/></svg></span>
+                  </button>
+                  <button type="button" role="option" aria-selected="false" data-onclick="selectModalDropdownOption('remoteOsSelect', 'ویندوز ۷ / ۸', 'ویندوز ۷ / ۸')" class="remoteOsSelect-opt w-full text-right px-3 py-2 rounded-xl text-xs text-brand-dark dark:text-white transition flex items-center justify-between hover:bg-brand-blue/10 hover:text-brand-blue" data-value="ویندوز ۷ / ۸">
+                    <span data-i18n="rform.os.win7">ویندوز ۷ / ۸</span>
+                    <span class="check-icon hidden text-brand-blue font-bold"><svg class="pp-ic" aria-hidden="true" focusable="false"><use href="#ic-check"/></svg></span>
+                  </button>
+                  <button type="button" role="option" aria-selected="false" data-onclick="selectModalDropdownOption('remoteOsSelect', 'مک (macOS)', 'مک (macOS)')" class="remoteOsSelect-opt w-full text-right px-3 py-2 rounded-xl text-xs text-brand-dark dark:text-white transition flex items-center justify-between hover:bg-brand-blue/10 hover:text-brand-blue" data-value="مک (macOS)">
+                    <span data-i18n="rform.os.mac">مک (macOS)</span>
+                    <span class="check-icon hidden text-brand-blue font-bold"><svg class="pp-ic" aria-hidden="true" focusable="false"><use href="#ic-check"/></svg></span>
+                  </button>
+                  <button type="button" role="option" aria-selected="false" data-onclick="selectModalDropdownOption('remoteOsSelect', 'لینوکس', 'لینوکس')" class="remoteOsSelect-opt w-full text-right px-3 py-2 rounded-xl text-xs text-brand-dark dark:text-white transition flex items-center justify-between hover:bg-brand-blue/10 hover:text-brand-blue" data-value="لینوکس">
+                    <span data-i18n="rform.os.linux">لینوکس</span>
+                    <span class="check-icon hidden text-brand-blue font-bold"><svg class="pp-ic" aria-hidden="true" focusable="false"><use href="#ic-check"/></svg></span>
+                  </button>
+                  <button type="button" role="option" aria-selected="false" data-onclick="selectModalDropdownOption('remoteOsSelect', 'سایر / نمی‌دانم', 'سایر / نمی‌دانم')" class="remoteOsSelect-opt w-full text-right px-3 py-2 rounded-xl text-xs text-brand-dark dark:text-white transition flex items-center justify-between hover:bg-brand-blue/10 hover:text-brand-blue" data-value="سایر / نمی‌دانم">
+                    <span data-i18n="rform.os.other">سایر / نمی‌دانم</span>
+                    <span class="check-icon hidden text-brand-blue font-bold"><svg class="pp-ic" aria-hidden="true" focusable="false"><use href="#ic-check"/></svg></span>
+                  </button>
+                </div>
+              </div>
+            </div>
+            <div>
+              <label for="remoteToolSelect-trigger" data-i18n="rform.tool.label">نرم‌افزار اتصال</label>
               <div class="relative" id="remoteToolSelectContainer">
                 <input type="hidden" id="remoteToolSelect" value="AnyDesk">
-                <button type="button" data-onclick="toggleModalDropdown('remoteToolSelect')" id="remoteToolSelect-trigger" aria-haspopup="listbox" aria-expanded="false" aria-controls="remoteToolSelect-menu" class="w-full flex items-center justify-between bg-neutral-100 dark:bg-[#252528] hover:bg-black/[0.03] dark:hover:bg-white/[0.04] border border-black/[0.08] dark:border-white/[0.08] rounded-xl px-4 py-2.5 text-xs text-brand-dark dark:text-white font-medium transition focus:outline-none focus:border-brand-blue">
+                <button type="button" data-onclick="toggleModalDropdown('remoteToolSelect')" id="remoteToolSelect-trigger" aria-haspopup="listbox" aria-expanded="false" aria-controls="remoteToolSelect-menu" class="pp-drop">
                   <span id="remoteToolSelect-label">AnyDesk</span>
                   <svg id="remoteToolSelect-arrow" class="w-4 h-4 text-brand-gray transition-transform duration-200" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path>
@@ -2037,73 +2019,67 @@
                 <div id="remoteToolSelect-menu" role="listbox" class="hidden absolute left-0 right-0 top-full mt-1.5 z-40 bg-white/95 dark:bg-[#1c1c1e]/95 backdrop-blur-xl border border-black/[0.08] dark:border-white/[0.1] rounded-2xl shadow-xl p-1.5 space-y-1">
                   <button type="button" role="option" aria-selected="true" data-onclick="selectModalDropdownOption('remoteToolSelect', 'AnyDesk', 'AnyDesk')" class="remoteToolSelect-opt w-full text-right px-3 py-2 rounded-xl text-xs text-brand-dark dark:text-white transition flex items-center justify-between bg-brand-blue/10 text-brand-blue font-bold" data-value="AnyDesk">
                     <span>AnyDesk</span>
-                    <span class="check-icon text-brand-blue font-bold">✓</span>
+                    <span class="check-icon text-brand-blue font-bold"><svg class="pp-ic" aria-hidden="true" focusable="false"><use href="#ic-check"/></svg></span>
                   </button>
                   <button type="button" role="option" aria-selected="false" data-onclick="selectModalDropdownOption('remoteToolSelect', 'درسان‌دسک (DorsanDesk)', 'درسان‌دسک (DorsanDesk)')" class="remoteToolSelect-opt w-full text-right px-3 py-2 rounded-xl text-xs text-brand-dark dark:text-white transition flex items-center justify-between hover:bg-brand-blue/10 hover:text-brand-blue" data-value="درسان‌دسک (DorsanDesk)">
                     <span data-i18n="rform.tool.dorsan">درسان‌دسک (DorsanDesk)</span>
-                    <span class="check-icon hidden text-brand-blue font-bold"></span>
+                    <span class="check-icon hidden text-brand-blue font-bold"><svg class="pp-ic" aria-hidden="true" focusable="false"><use href="#ic-check"/></svg></span>
                   </button>
                   <button type="button" role="option" aria-selected="false" data-onclick="selectModalDropdownOption('remoteToolSelect', 'نمی‌دانم؛ کارشناس راهنمایی‌ام کند', 'نمی‌دانم؛ کارشناس راهنمایی‌ام کند')" class="remoteToolSelect-opt w-full text-right px-3 py-2 rounded-xl text-xs text-brand-dark dark:text-white transition flex items-center justify-between hover:bg-brand-blue/10 hover:text-brand-blue" data-value="نمی‌دانم؛ کارشناس راهنمایی‌ام کند">
                     <span data-i18n="rform.tool.unknown">نمی‌دانم؛ کارشناس راهنمایی‌ام کند</span>
-                    <span class="check-icon hidden text-brand-blue font-bold"></span>
+                    <span class="check-icon hidden text-brand-blue font-bold"><svg class="pp-ic" aria-hidden="true" focusable="false"><use href="#ic-check"/></svg></span>
                   </button>
                 </div>
               </div>
             </div>
-          </div>
+            </div>
+          </section>
 
-          <div>
-            <label for="remoteProblemInput" class="block text-xs font-semibold text-neutral-800 dark:text-neutral-200 mb-1.5" data-i18n="rform.problem.label">مشکلت را کوتاه بنویس</label>
-            <input type="text" id="remoteProblemInput" maxlength="1000" placeholder="مثلاً بعد از آپدیت، صدای سیستم قطع شده یا پرینتر در شبکه دیده نمی‌شود"
-                   class="w-full bg-neutral-100 dark:bg-[#252528] border border-black/[0.08] dark:border-white/[0.08] rounded-xl px-4 py-2.5 text-xs text-brand-dark dark:text-white placeholder:text-neutral-400 dark:placeholder:text-neutral-500 focus:outline-none focus:border-brand-blue transition" data-i18n-attr="placeholder:rform.problem.placeholder">
-          </div>
-
+          <section class="pp-part" aria-labelledby="remotePart2">
+            <h4 id="remotePart2" data-i18n="rform.part.contact">تماس با تو</h4>
+            <div class="pp-win-half">
             <div>
-              <label for="remoteChannelSelect-trigger" class="block text-xs font-semibold text-neutral-800 dark:text-neutral-200 mb-1.5" data-i18n="rform.channel.label">از چه راهی با تو در ارتباط باشیم؟</label>
-              <div class="relative" id="remoteChannelSelectContainer">
-                <input type="hidden" id="remoteChannelSelect" value="تماس تلفنی">
-                <button type="button" data-onclick="toggleModalDropdown('remoteChannelSelect')" id="remoteChannelSelect-trigger" aria-haspopup="listbox" aria-expanded="false" aria-controls="remoteChannelSelect-menu" class="w-full flex items-center justify-between bg-neutral-100 dark:bg-[#252528] hover:bg-black/[0.03] dark:hover:bg-white/[0.04] border border-black/[0.08] dark:border-white/[0.08] rounded-xl px-4 py-2.5 text-xs text-brand-dark dark:text-white font-medium transition focus:outline-none focus:border-brand-blue">
-                  <span id="remoteChannelSelect-label">تماس تلفنی</span>
-                  <svg id="remoteChannelSelect-arrow" class="w-4 h-4 text-brand-gray transition-transform duration-200" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path>
-                  </svg>
-                </button>
-                <div id="remoteChannelSelect-menu" role="listbox" class="hidden absolute left-0 right-0 top-full mt-1.5 z-40 bg-white/95 dark:bg-[#1c1c1e]/95 backdrop-blur-xl border border-black/[0.08] dark:border-white/[0.1] rounded-2xl shadow-xl p-1.5 space-y-1">
-                  <button type="button" role="option" aria-selected="true" data-onclick="selectModalDropdownOption('remoteChannelSelect', 'تماس تلفنی', 'تماس تلفنی')" class="remoteChannelSelect-opt w-full text-right px-3 py-2 rounded-xl text-xs text-brand-dark dark:text-white transition flex items-center justify-between bg-brand-blue/10 text-brand-blue font-bold" data-value="تماس تلفنی">
-                    <span data-i18n="rform.channel.phone">تماس تلفنی</span>
-                    <span class="check-icon text-brand-blue font-bold">✓</span>
-                  </button>
-                  <button type="button" role="option" aria-selected="false" data-onclick="selectModalDropdownOption('remoteChannelSelect', 'واتساپ', 'واتساپ')" class="remoteChannelSelect-opt w-full text-right px-3 py-2 rounded-xl text-xs text-brand-dark dark:text-white transition flex items-center justify-between hover:bg-brand-blue/10 hover:text-brand-blue" data-value="واتساپ">
-                    <span data-i18n="rform.channel.whatsapp">واتساپ</span>
-                    <span class="check-icon hidden text-brand-blue font-bold"></span>
-                  </button>
-                  <button type="button" role="option" aria-selected="false" data-onclick="selectModalDropdownOption('remoteChannelSelect', 'تلگرام', 'تلگرام')" class="remoteChannelSelect-opt w-full text-right px-3 py-2 rounded-xl text-xs text-brand-dark dark:text-white transition flex items-center justify-between hover:bg-brand-blue/10 hover:text-brand-blue" data-value="تلگرام">
-                    <span data-i18n="rform.channel.telegram">تلگرام</span>
-                    <span class="check-icon hidden text-brand-blue font-bold"></span>
-                  </button>
-                  <button type="button" role="option" aria-selected="false" data-onclick="selectModalDropdownOption('remoteChannelSelect', 'بله', 'بله')" class="remoteChannelSelect-opt w-full text-right px-3 py-2 rounded-xl text-xs text-brand-dark dark:text-white transition flex items-center justify-between hover:bg-brand-blue/10 hover:text-brand-blue" data-value="بله">
-                    <span data-i18n="rform.channel.bale">بله</span>
-                    <span class="check-icon hidden text-brand-blue font-bold"></span>
-                  </button>
-                </div>
+            <label for="remoteNameInput" data-i18n="rform.name.label">نام و نام‌خانوادگی</label>
+            <input type="text" id="remoteNameInput" required minlength="2" maxlength="100" pattern="\s*\S.*\S\s*" placeholder="مثال: سارا محمدی" data-i18n-attr="placeholder:rform.name.placeholder">
+            <p id="remoteNameError" class="pp-field-error" hidden></p>
+          </div>
+            <div>
+              <label for="remotePhoneInput" data-i18n="rform.phone.label">شماره موبایل</label>
+              <input type="tel" id="remotePhoneInput" required placeholder="۰۹۱۲XXXXXXX" dir="ltr" data-i18n-attr="placeholder:rform.phone.placeholder">
+              <p id="remotePhoneError" class="pp-field-error" hidden></p>
+              <p id="remoteCustomerLine" class="hidden mt-1 flex flex-wrap items-center gap-1 text-[11px] text-brand-gray"><span></span>
+                <button type="button" data-onclick="signOutCustomer()" class="pp-tap px-1 font-bold text-brand-blue underline" data-i18n="rform.customer.signout">خروج</button></p>
+            </div>
+            </div>
+            <div>
+              <p id="remoteChannelLabel" class="pp-win-label" data-i18n="rform.channel.label">از چه راهی با تو در ارتباط باشیم؟</p>
+              <input type="hidden" id="remoteChannelSelect" value="تماس تلفنی">
+              <div class="pp-ways" role="radiogroup" aria-labelledby="remoteChannelLabel">
+                <label class="pp-way"><input type="radio" name="remoteChannel" value="تماس تلفنی" checked data-onchange="pickRemoteChannel(this)"><span data-i18n="rform.channel.phone">تماس تلفنی</span></label>
+                <label class="pp-way"><input type="radio" name="remoteChannel" value="واتساپ" data-onchange="pickRemoteChannel(this)"><span data-i18n="rform.channel.whatsapp">واتساپ</span></label>
+                <label class="pp-way"><input type="radio" name="remoteChannel" value="تلگرام" data-onchange="pickRemoteChannel(this)"><span data-i18n="rform.channel.telegram">تلگرام</span></label>
+                <label class="pp-way"><input type="radio" name="remoteChannel" value="بله" data-onchange="pickRemoteChannel(this)"><span data-i18n="rform.channel.bale">بله</span></label>
               </div>
             </div>
+          </section>
 
-          <p class="pp-fine pp-cost-line" id="remoteCostLine"><span data-i18n="rform.cost.1">بررسی اولیه تا</span> <span data-price="freeMinutes"></span> <span data-i18n="rform.cost.2">دقیقه رایگان است؛ پیش از هر کار پولی قیمت را به تو می‌گوییم و بی‌تأیید تو کاری انجام نمی‌دهیم. هر اعتبار</span> <span data-price="creditToman"></span> <span data-i18n="rform.cost.3">تومان —</span> <a href="#plans" data-onclick="closeRemoteModal()" data-i18n="rform.cost.link">فهرست قیمت‌ها</a></p>
-          <label class="flex items-start gap-2.5 p-3 rounded-xl bg-brand-lightGray dark:bg-white/5 border border-black/[0.06] dark:border-white/[0.08] cursor-pointer">
+          <section class="pp-part" aria-labelledby="remotePart3">
+            <h4 id="remotePart3" data-i18n="rform.part.permission">اجازهٔ اتصال</h4>
+            <p class="pp-win-lead" data-i18n="rform.lead">کارشناس از راهی که انتخاب می‌کنی با تو در ارتباط است و با اجازهٔ خودت از طریق AnyDesk یا درسان‌دسک وصل می‌شود. شناسه و کد یک‌بارمصرف را فقط به همان کارشناس بگو.</p>
+            <div><label class="pp-win-tick">
             <input type="checkbox" id="remoteConsentCheck" required class="mt-0.5 shrink-0"
                    data-onchange="dimLabelWhenUnchecked(this)">
-            <span class="pp-fine text-brand-gray" data-i18n="rform.consent">
+            <span data-i18n="rform.consent">
               اجازه می‌دهم کارشناس پشتیبان پی‌سی برای حل این مشکل، با تأیید خودم از راه دور به سیستمم وصل شود. هر وقت بخواهم می‌توانم اتصال را قطع کنم.
             </span>
           </label>
-          <p id="remoteConsentError" class="pp-field-error" hidden></p>
-
-          <!-- urgent option: shown by renderUrgentOffer() only while a technician is free to answer -->
+          <p id="remoteConsentError" class="pp-field-error" hidden></p></div>
+            <p class="pp-win-free" id="remoteCostLine"><span data-i18n="rform.cost.1">بررسی اولیه تا</span> <span data-price="freeMinutes"></span> <span data-i18n="rform.cost.2">دقیقه رایگان است؛ پیش از هر کار پولی قیمت را به تو می‌گوییم و بی‌تأیید تو کاری انجام نمی‌دهیم. هر اعتبار</span> <span data-price="creditToman"></span> <span data-i18n="rform.cost.3">تومان —</span> <a href="#plans" data-onclick="closeRemoteModal()" data-i18n="rform.cost.link">فهرست قیمت‌ها</a></p>
+            <!-- urgent option: shown by renderUrgentOffer() only while a technician is free to answer -->
           <div id="remoteUrgentRow" class="hidden">
-            <label class="flex items-start gap-2.5 p-3 rounded-xl bg-brand-lightGray dark:bg-white/5 border border-black/[0.06] dark:border-white/[0.08] cursor-pointer">
+            <label class="pp-win-tick">
               <input type="checkbox" id="remoteUrgentCheck" class="mt-0.5 shrink-0">
-              <span class="pp-fine text-brand-gray" id="remoteUrgentText"></span>
+              <span id="remoteUrgentText"></span>
             </label>
           </div>
           <div id="remoteUrgentShort" role="alert" class="hidden text-sm font-semibold text-rose-500 dark:text-rose-400 leading-relaxed">
@@ -2113,16 +2089,18 @@
           </div>
 
           <p id="remoteSubmitError" role="alert" class="hidden text-sm font-semibold text-rose-500 dark:text-rose-400 leading-relaxed"></p>
-          <button type="submit" id="remoteSubmitBtn" class="w-full py-3 bg-brand-blue hover:bg-brand-blueHover text-white rounded-full text-xs font-bold transition shadow-sm" data-i18n="rform.submit">
-            ثبت درخواست
-          </button>
+          </section>
+
+          <div class="pp-win-ft">
+            <button type="submit" id="remoteSubmitBtn" data-i18n="rform.submit">ثبت درخواست</button>
+          </div>
           <p class="pp-fine text-brand-gray text-center pp-legal-line"><span data-i18n="rform.privacy.1">اطلاعاتت فقط برای پیگیری همین درخواست استفاده می‌شود و ۱۲ ماه بعد از پایان کار پاک می‌شود. با ثبت درخواست،</span> <a href="#terms" data-i18n="rform.privacy.terms">شرایط استفاده</a> <span data-i18n="rform.privacy.2">و</span> <a href="#privacy" data-i18n="rform.privacy.privacy">حریم خصوصی</a> <span data-i18n="rform.privacy.3">را می‌پذیری.</span></p>
         </form>
       </div>
 
       <!-- Success view -->
       <div id="remoteSuccessView" class="hidden text-center">
-        <div class="w-12 h-12 rounded-full bg-emerald-500/10 text-emerald-500 flex items-center justify-center mx-auto text-xl font-bold">✓</div>
+        <div class="w-12 h-12 rounded-full bg-emerald-500/10 text-emerald-500 flex items-center justify-center mx-auto text-xl font-bold"><svg class="pp-ic" aria-hidden="true" focusable="false"><use href="#ic-check"/></svg></div>
         <h3 class="text-lg font-bold mt-4 text-brand-dark dark:text-white" data-i18n="rform.done.title">درخواستت ثبت شد</h3>
         <p class="text-xs text-brand-gray mt-2" data-i18n="rform.done.code.label">کد پیگیری</p>
         <b id="remoteSuccessCode" data-i18n-skip class="block mt-1 font-mono text-2xl font-black text-brand-blue" dir="ltr"></b>
@@ -2223,23 +2201,23 @@
             <div id="aiProviderSelect-menu" role="listbox" class="hidden absolute left-0 right-0 top-full mt-1.5 z-40 bg-white/95 dark:bg-[#1c1c1e]/95 backdrop-blur-xl border border-black/[0.08] dark:border-white/[0.1] rounded-2xl shadow-xl p-1.5 space-y-1">
               <button type="button" role="option" aria-selected="false" data-onclick="selectModalDropdownOption('aiProviderSelect', 'openai', 'OpenAI'); onAiProviderChange()" class="aiProviderSelect-opt w-full text-right px-3 py-2 rounded-xl text-xs text-brand-dark dark:text-white transition flex items-center justify-between hover:bg-brand-blue/10 hover:text-brand-blue" data-value="openai">
                 <span>OpenAI</span>
-                <span class="check-icon hidden text-brand-blue font-bold">✓</span>
+                <span class="check-icon hidden text-brand-blue font-bold"><svg class="pp-ic" aria-hidden="true" focusable="false"><use href="#ic-check"/></svg></span>
               </button>
               <button type="button" role="option" aria-selected="false" data-onclick="selectModalDropdownOption('aiProviderSelect', 'anthropic', 'Claude (Anthropic)'); onAiProviderChange()" class="aiProviderSelect-opt w-full text-right px-3 py-2 rounded-xl text-xs text-brand-dark dark:text-white transition flex items-center justify-between hover:bg-brand-blue/10 hover:text-brand-blue" data-value="anthropic">
                 <span>Claude (Anthropic)</span>
-                <span class="check-icon hidden text-brand-blue font-bold">✓</span>
+                <span class="check-icon hidden text-brand-blue font-bold"><svg class="pp-ic" aria-hidden="true" focusable="false"><use href="#ic-check"/></svg></span>
               </button>
               <button type="button" role="option" aria-selected="false" data-onclick="selectModalDropdownOption('aiProviderSelect', 'openrouter', 'OpenRouter'); onAiProviderChange()" class="aiProviderSelect-opt w-full text-right px-3 py-2 rounded-xl text-xs text-brand-dark dark:text-white transition flex items-center justify-between hover:bg-brand-blue/10 hover:text-brand-blue" data-value="openrouter">
                 <span>OpenRouter</span>
-                <span class="check-icon hidden text-brand-blue font-bold">✓</span>
+                <span class="check-icon hidden text-brand-blue font-bold"><svg class="pp-ic" aria-hidden="true" focusable="false"><use href="#ic-check"/></svg></span>
               </button>
               <button type="button" role="option" aria-selected="false" data-onclick="selectModalDropdownOption('aiProviderSelect', 'gemini', 'Gemini (گوگل)'); onAiProviderChange()" class="aiProviderSelect-opt w-full text-right px-3 py-2 rounded-xl text-xs text-brand-dark dark:text-white transition flex items-center justify-between hover:bg-brand-blue/10 hover:text-brand-blue" data-value="gemini">
                 <span data-i18n="aisettings.provider.gemini">Gemini (گوگل)</span>
-                <span class="check-icon hidden text-brand-blue font-bold">✓</span>
+                <span class="check-icon hidden text-brand-blue font-bold"><svg class="pp-ic" aria-hidden="true" focusable="false"><use href="#ic-check"/></svg></span>
               </button>
               <button type="button" role="option" aria-selected="false" data-onclick="selectModalDropdownOption('aiProviderSelect', 'custom', 'سرویس دیگر (سازگار با OpenAI)'); onAiProviderChange()" class="aiProviderSelect-opt w-full text-right px-3 py-2 rounded-xl text-xs text-brand-dark dark:text-white transition flex items-center justify-between hover:bg-brand-blue/10 hover:text-brand-blue" data-value="custom">
                 <span data-i18n="aisettings.provider.custom">سرویس دیگر (سازگار با OpenAI)</span>
-                <span class="check-icon hidden text-brand-blue font-bold">✓</span>
+                <span class="check-icon hidden text-brand-blue font-bold"><svg class="pp-ic" aria-hidden="true" focusable="false"><use href="#ic-check"/></svg></span>
               </button>
             </div>
           </div>
