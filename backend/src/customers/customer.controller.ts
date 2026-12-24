@@ -14,6 +14,7 @@ import { chosenDay } from "../reservations/closing.js";
 import { holders, notify, tellMoved } from "../staff-messages/notify.js";
 import { TIME_LOST } from "../reservations/lost.js";
 import { tehranIso } from "../reservations/office-days.js";
+import { activeMonth } from "../plans/plans.js";
 import { CustomerGuard } from "./customer.guard.js";
 
 type Body = Record<string, unknown>;
@@ -144,6 +145,14 @@ export class CustomerController {
     await myDevice(s.user.id, id);
     await prisma.customerDevice.delete({ where: { id } });
     await writeAudit({ action: "customer.device_removed", actorId: s.user.id, target: id, ip: req.ip ?? null });
+  }
+
+  /** What the forms ask before a choice that needs credit (claude/Poshtiban_PC_Credit_Check_Design.md). Only an early answer: the server checks again when the request is sent. */
+  @Get("credit-check")
+  async creditCheck(@Session() s: UserSession) {
+    const userId = s.user.id;
+    const [bal, m, settings, pending] = await Promise.all([balanceOf(userId), activeMonth(prisma, userId), readSettings(), prisma.payment.count({ where: { userId, status: "pending" } })]);
+    return { available: bal.available, freeUrgent: !!m && m.priorityUsed < (settings["plans.priority_per_month"] as number), paying: pending > 0 };
   }
 
   @Get("requests")
