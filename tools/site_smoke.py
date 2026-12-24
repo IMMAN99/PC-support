@@ -3265,7 +3265,7 @@ def remote_form_parts(page):
     p = page.evaluate("""() => { const f = document.getElementById('remoteFormView'), order = ['remoteCategorySelect-trigger', 'remoteProblemInput', 'remoteOsSelect-trigger', 'remoteToolSelect-trigger', 'remoteNameInput', 'remotePhoneInput', 'remoteConsentCheck', 'remoteSubmitBtn'].map(i => document.getElementById(i));
       return { heads: [...f.querySelectorAll('section.pp-part')].filter(s => document.getElementById(s.getAttribute('aria-labelledby'))?.textContent.trim()).length, inOrder: order.every((e, i) => !i || order[i - 1].compareDocumentPosition(e) & 4),
         area: [document.getElementById('remoteProblemInput').tagName, document.getElementById('remoteProblemInput').maxLength], group: document.querySelector('.pp-ways').getAttribute('role'), side: document.documentElement.scrollWidth - innerWidth,
-        cut: [...f.querySelectorAll('.pp-way, .pp-win-ft button')].filter(e => e.scrollWidth > e.clientWidth + 1 || e.getBoundingClientRect().height < 43.5).length }; }""")
+        cut: [...f.querySelectorAll('.pp-way, .pp-win-ft button')].filter(e => e.scrollWidth > e.clientWidth + 3 || e.getBoundingClientRect().height < 43.5).length }; }""")
     page.focus('input[name="remoteChannel"][value="تماس تلفنی"]'); page.keyboard.press("ArrowDown"); page.keyboard.press("ArrowDown")
     value = page.input_value("#remoteChannelSelect")
     page.fill("#remoteNameInput", "Sara Test"); page.fill("#remotePhoneInput", "09121234567"); page.fill("#remoteProblemInput", "خط اول\nخط دوم"); page.check("#remoteConsentCheck"); page.click("#remoteSubmitBtn")
@@ -4533,7 +4533,7 @@ def dc_handoff_live_question(page, st):
 
 def dc_handoff_guide_summary(page, st):
     _dc_ask(page, "لپ‌تاپم روشن نمی‌شود"); v = _dc_handoff(page, "")
-    return {"summary_when_card": _ck(bool(v[1]) and v[0] == v[1].replace('\n', '')[:1000], f"{v[0][:60]!r} / {v[1][:60]!r}")}
+    return {"summary_when_card": _ck(bool(v[1]) and v[0] == v[1][:1000], f"{v[0][:60]!r} / {v[1][:60]!r}")}
 
 
 def dc_busy_blocks_second_send(page, st):

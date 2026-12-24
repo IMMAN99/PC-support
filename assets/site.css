@@ -1451,13 +1451,11 @@ html[lang="en"] .pp-part h4::before { content: counter(part); padding-top: 0; }
 .pp-ways { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
 .pp-way { position: relative; display: flex; align-items: center; justify-content: center; min-height: 50px; padding: 6px 10px; border: 1.5px solid var(--outline); border-radius: 14px; font-size: 15px; font-weight: 700; white-space: nowrap; cursor: pointer; }
 .pp-way:hover { background: var(--blue2); }
-.pp-way input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
 .pp-way:has(input:checked) { border-color: var(--orange); box-shadow: inset 0 0 0 1px var(--orange); background: var(--peach); color: var(--peach-ink); }
-.pp-way:has(input:focus-visible) { outline: 2px solid var(--ring-out); outline-offset: 2px; }
 .pp-win-tick { display: flex; align-items: flex-start; gap: 12px; padding: 13px; border: 1.5px solid var(--outline); border-radius: 16px; color: var(--muted); font-size: 14px; cursor: pointer; }
 .pp-win-tick input { flex: none; width: 20px; height: 20px; margin: 2px 0 0; accent-color: var(--orange); }
 .pp-win-free { padding: 12px 15px; border-radius: 16px; background: var(--green); color: var(--green-ink); font-size: 14px; font-weight: 600; }
-.pp-win-free a { color: inherit; font-weight: 800; text-decoration: underline; }
+.pp-win-free a { display: inline-block; color: inherit; font-weight: 800; text-decoration: underline; }
 
 .pp-prog { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; counter-reset: s; }
 .pp-prog[hidden] { display: none; }
@@ -1479,13 +1477,12 @@ button.pp-opt:last-child:nth-child(odd) { grid-column: 1 / -1; }
 .pp-opt-t span { display: block; font-size: 13px; line-height: 1.6; color: var(--soft); }
 .pp-opt-tick { margin-inline-start: auto; flex: none; width: 24px; height: 24px; border-radius: 8px; border: 1.5px solid var(--outline); display: grid; place-items: center; color: var(--orange-ink); }
 .pp-opt-tick .pp-ic { width: 16px; height: 16px; visibility: hidden; }
-.pp-opt input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+/* the radio itself covers its card, so its focus ring and chosen border are drawn around the card, also without :has() */
+:is(.pp-opt, .pp-way) input { appearance: none; position: absolute; inset: -1.5px; margin: 0; border: 2px solid transparent; border-radius: inherit; background: none; cursor: pointer; }
+:is(.pp-opt, .pp-way) input:checked { border-color: var(--orange); }
 .pp-opt:is([aria-pressed="true"], :has(input:checked)) { border-color: var(--orange); box-shadow: inset 0 0 0 1px var(--orange); }
 .pp-opt:is([aria-pressed="true"], :has(input:checked)) .pp-opt-ic, .pp-opt[aria-pressed="true"] .pp-opt-tick { background: var(--orange); border-color: var(--orange); color: var(--orange-ink); }
 .pp-opt[aria-pressed="true"] .pp-opt-tick .pp-ic { visibility: visible; }
-.pp-opt:has(input:focus-visible) { outline: 2px solid var(--ring-out); outline-offset: 2px; }
-/* an older browser can't color the chosen card: show the real radio */
-@supports not selector(:has(*)) { .pp-opt input, .pp-way input { position: static; flex: none; width: 20px; height: 20px; opacity: 1; accent-color: var(--orange); } .pp-way { gap: 8px; } }
 @media (max-width: 560px) {
   .pp-win { padding: 18px; border-radius: 24px; }
   .pp-win-x { top: 12px; inset-inline-end: 12px; }
