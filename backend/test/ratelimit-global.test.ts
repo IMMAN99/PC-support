@@ -33,3 +33,14 @@ describe("customer SMS global daily cap (audit F-01)", () => {
     } finally { config.customerCodesPerDayGlobal = saved; console.error = realError; }
   });
 });
+
+describe("map lookups are limited per address (each one is a paid call)", () => {
+  let app: INestApplication;
+  before(async () => { app = await makeApp(); });
+  after(async () => { await app.close(); });
+  it("the 31st address lookup within a minute is refused", async () => {
+    const got: number[] = [];
+    for (let i = 0; i < 31; i++) got.push((await request(app.getHttpServer()).get("/api/map/address?lat=35.7&lng=51.4")).status);
+    assert.deepEqual([got.slice(0, 30).every((s) => s === 200), got[30]], [true, 429]);
+  });
+});

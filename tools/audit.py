@@ -58,6 +58,8 @@ async def api_route(route):
     if path == "/api/presence" and req.method == "GET":
         return await (reply(503, {"message": "API_UNREACHABLE"}) if API["presence"] is None
                       else reply(200, {"online": API["presence"]}))
+    if path == "/api/map" and req.method == "GET":   # a server without map keys: the booking form has no map
+        return await reply(200, {"key": None})
     if path == "/api/human-check" and req.method == "GET":   # a real SHA-256 puzzle (answer 7, maxNumber 50); the mocked POST routes never verify it
         import hashlib
         salt = "expires=9999999999&audit"
@@ -745,7 +747,7 @@ async def main():
                             value: document.getElementById('remoteOsSelect').value,
                             closed: document.getElementById('remoteOsSelect-menu').classList.contains('hidden'),
                             expanded: trigger.getAttribute('aria-expanded') };
-            const sameLook = trigger.className.includes('rounded-xl');   // phase 5: the bottleneck dropdown it matched is now option chips
+            const sameLook = ['remoteOsSelect', 'remoteCategorySelect', 'remoteToolSelect'].every(k => document.getElementById(k + '-trigger').className === 'pp-drop');   // one look for every dropdown of the window
             document.getElementById('remoteNameInput').value = 'آزمون راند ۲';
             document.getElementById('remotePhoneInput').value = '09000000000';
             document.getElementById('remoteConsentCheck').checked = true;
@@ -2236,8 +2238,8 @@ async def main():
         async def book(choice, address):
             n0 = len(API["bodies"])
             v = await pg.evaluate("""async ([choice, address]) => {
-                openBookingModal();
-                const step1 = document.getElementById('bookingStep1').innerText;
+                openBookingModal(); goToBookingStep('where');
+                const step1 = document.getElementById('bookingStepWhere').innerText;
                 document.querySelector(`input[name=bookVisitChoice][value=${choice}]`).checked = true;
                 updateBookVisitChoice();
                 const addrShown = !document.getElementById('bookAddressWrap').classList.contains('hidden');
@@ -2253,7 +2255,7 @@ async def main():
                 await confirmBooking({ preventDefault(){} });
                 const out = { step1, step3, addrShown, checklist,
                     success: !document.getElementById('bookingStep4').classList.contains('hidden'),
-                    step1Back: !document.getElementById('bookingStep1').classList.contains('hidden'),
+                    step1Back: !document.getElementById('bookingStepWhere').classList.contains('hidden'),
                     code: document.getElementById('bookSuccessCode').textContent.trim(),
                     title: document.querySelector('#bookingStep4 h3').textContent.trim(),
                     line: document.getElementById('bookSuccessLine').textContent.trim(),
@@ -2972,7 +2974,7 @@ async def main():
                 const plain = [...selectedBookingServiceIds];
                 const next = document.querySelector('#bookingStep1 button[data-onclick="bookingStep1Next()"]');
                 next.click(); const blocked = shown(1) && !shown(2), toast = toasts.slice();
-                toggleBookingService('thermal'); next.click(); const moved = shown(2);
+                toggleBookingService('thermal'); next.click(); const moved = shown('Where');
                 closeBookingModal(); window.showToast = real;
                 return { hero, pressed, plain, blocked, toast, moved }; }""")
             await c.close()
@@ -3038,6 +3040,9 @@ async def main():
             await pw.evaluate("openBookingModal('ssd')")
             await pw.wait_for_timeout(150)
             await pw.focus("#bookingStep1 button[data-onclick='bookingStep1Next()']"); await pw.keyboard.press("Enter")
+            await pw.wait_for_timeout(100)
+            out["where"] = await pw.evaluate(FOCUS_H3, "#bookingStepWhere")
+            await pw.focus("#bookingStepWhere button[data-onclick='bookingWhereNext()']"); await pw.keyboard.press("Enter")
             await pw.wait_for_timeout(100)
             out["step2"] = await pw.evaluate(FOCUS_H3, "#bookingStep2")
             # late in a month only a few bookable days remain (2 on 27 Aban): check the grid in the next month then, as a visitor would

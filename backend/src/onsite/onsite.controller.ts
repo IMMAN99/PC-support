@@ -9,7 +9,7 @@ import { adminAssign, adminUnassign, loadOnsite, scheduleVisit, swapTechnician }
 type AdminReq = Request & { session: { user: { id: string } } };
 const RECENT_MS = 7 * 86_400_000;
 // No customerPhone: the assigned technician contacts the customer (owner, 2026-12-16).
-const ROW = { id: true, code: true, status: true, category: true, description: true, customerName: true, address: true, preferredDate: true,
+const ROW = { id: true, code: true, status: true, category: true, description: true, customerName: true, address: true, locationLat: true, locationLng: true, preferredDate: true,
   preferredSlot: true, visitChoice: true, appointmentAt: true, appointmentKind: true, appointmentNote: true, isSample: true, assigneeId: true,
   createdAt: true } as const;
 const technicianId = (b: { technicianId?: unknown }) => {

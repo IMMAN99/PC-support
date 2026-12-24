@@ -1,0 +1,17 @@
+<!doctype html>
+<!-- The sealed map frame of the booking form (assets/js/map/frame.js). deploy/Caddyfile gives this page its own, stricter policy. -->
+<html lang="fa" dir="ltr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>نقشه</title>
+  <link rel="stylesheet" href="{{VENDOR}}/leaflet.css">
+  <style>html, body, #map { height: 100%; margin: 0; } #map { background: #EDF1F6; } .dark #map { background: #1B2A48; }</style>
+</head>
+<body>
+  <div id="map"></div>
+  <script src="{{VENDOR}}/leaflet.js"></script>
+  <script src="{{FRAME}}"></script>
+</body>
+</html>

@@ -14,6 +14,8 @@ createServer({ cert: readFileSync(cert), key: readFileSync(key) }, (req, res) =>
   const site = host === siteHost ? "site" : host === portalHost ? "portal" : null;
   if (!site) { res.writeHead(421); return res.end(); }
   for (const [k, v] of Object.entries({ ...headers.common, "Content-Security-Policy": headers[site] })) res.setHeader(k, v);
+  const fits = (p) => new RegExp("^" + p.replace(/[.+?^${}()|[\]\\]/g, "\\$&").replace(/\*/g, ".*") + "$").test(req.url.split("?")[0]);
+  if (site === "site") for (const l of headers.late) if (!l.paths || l.paths.some(fits)) res.setHeader(l.name, l.value);
   if (req.url.startsWith("/api/")) {
     const h = { ...req.headers, "x-forwarded-for": req.socket.remoteAddress, "x-forwarded-proto": "https", "x-forwarded-host": req.headers.host };
     const up = request({ host: "127.0.0.1", port: 3000, path: req.url, method: req.method, headers: h }, (r) => { res.writeHead(r.statusCode, r.headers); r.pipe(res); });

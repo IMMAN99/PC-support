@@ -78,6 +78,19 @@ class PreviewServerAuthTest(unittest.TestCase):
         with self._call("POST", "/api/auth/phone-number/send-otp", {"x-human-check": "tok.123"}, b"{}") as res:
             self.assertEqual(json.loads(res.read())["hc"], "tok.123")
 
+    def test_map_frame_and_lookups(self):
+        with self._call("GET", "/map.html") as r:
+            page = r.read().decode()
+        self.assertNotIn("{{", page)
+        for url in ("/assets/js/map/frame.js", "/assets/vendor/neshan-leaflet-1.0.8/leaflet.js"):
+            self.assertIn(url, page)
+            self.assertEqual(self._call("GET", url).status, 200)
+        self._call("GET", "/api/map/search?q=%D8%A2%D8%B2%D8%A7%D8%AF%DB%8C&lat=35.7&lng=51.4")
+        self.assertEqual(_Stub.calls[-1], ("GET", "/api/map/search?q=%D8%A2%D8%B2%D8%A7%D8%AF%DB%8C&lat=35.7&lng=51.4"))
+        for path in ("/assets/vendor/neshan-leaflet-1.0.8/README.md", "/assets/vendor/neshan-leaflet-1.0.8/../../../DESIGN.md", "/assets/js/site/app.js"):
+            with self.assertRaises(urllib.error.HTTPError):
+                self._call("GET", path)
+
     def test_unknown_route_404(self):
         with self.assertRaises(urllib.error.HTTPError) as cm:
             self._call("POST", "/api/auth/sign-in/email", data=b"{}")

@@ -101,6 +101,7 @@ LOCAL_JS_MODULES = (
     "assets/js/ai/provider-response.js",
     "assets/js/site/human-check.js",
     "assets/js/site/app.js",
+    "assets/js/site/map.js",
     "assets/js/site/motion.js",
     "assets/js/ai/provider-contract.js",
     "assets/js/ai/mock-provider.js",
@@ -300,6 +301,11 @@ if PRODUCTION:
             text = text.replace("{{" + key + "}}", value)
         with open(os.path.join(OUT_DIR, page), "w", encoding="utf-8") as f:
             f.write(text)
+    # the sealed map frame of the booking form: its own page, its own script; the main page never loads Neshan's code
+    with open(os.path.join(ROOT, "assets/js/map/frame.js"), "rb") as f:
+        frame_url = "/" + emit("assets/js", "map-frame.js", f.read())
+    with open(os.path.join(ROOT, "assets/pages/map.html"), encoding="utf-8") as src, open(os.path.join(OUT_DIR, "map.html"), "w", encoding="utf-8") as dst:
+        dst.write(src.read().replace("{{VENDOR}}", "/assets/vendor/neshan-leaflet-1.0.8").replace("{{FRAME}}", frame_url))
     for page in ("404.html", "50x.html"):
         with open(os.path.join(ROOT, "assets/pages", page), "rb") as src, open(os.path.join(OUT_DIR, page), "wb") as dst:
             dst.write(src.read())

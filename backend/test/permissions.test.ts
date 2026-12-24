@@ -141,6 +141,9 @@ const MATRIX: Record<string, Cells> = {
   "GET /api/human-check":                                row(200, 200, 200, 200, 200),
   "POST /api/guide/search":                              row(503, 503, 503, 503, 503), // no model in the tests: switched off
   "GET /api/presence":                                   row(200, 200, 200, 200, 200),
+  "GET /api/map":                                        row(200, 200, 200, 200, 200), // the booking map, open like the form: the public web key or null
+  "GET /api/map/address":                                row(400, 400, 400, 400, 400), // no point given
+  "GET /api/map/search":                                 row(400, 400, 400, 400, 400),
   "GET /api/office-days":                                row(200, 200, 200, 200, 200),
   "GET /api/presence/me":                                row(401, 403, 200, 403, 200),
   "POST /api/presence/heartbeat":                        row(401, 403, 400, 403, 400),
@@ -318,6 +321,9 @@ const EXTRA: Record<string, [number, number]> = {
   "GET /api/human-check":                                   [200, 200],
   "POST /api/guide/search":                                 [503, 503],
   "GET /api/presence":                                      [200, 200],
+  "GET /api/map":                                           [200, 200],
+  "GET /api/map/address":                                   [400, 400],
+  "GET /api/map/search":                                    [400, 400],
   "GET /api/office-days":                                   [200, 200],
   "GET /api/presence/me":                                   [403, 403],
   "POST /api/presence/heartbeat":                           [403, 403],

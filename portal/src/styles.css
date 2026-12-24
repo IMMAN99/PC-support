@@ -123,6 +123,7 @@ label.field > span { display: block; margin-bottom: 6px; }
 input:not([type]), input[type=text], input[type=email], input[type=password], input[type=tel], input[type=number], input[type=datetime-local], input[type=date], input[type=time], input[type=search], textarea, select {
   width: 100%; min-height: 44px; font: inherit; font-weight: 400; color: var(--ink); background: var(--card); border: 1px solid var(--field);
   border-radius: 12px; padding: 9px 12px; }
+select { text-overflow: ellipsis; white-space: nowrap; }   /* a dropdown never shows its text on two lines */
 input[type=file] { width: 100%; min-height: 44px; font: inherit; font-size: 14px; color: var(--ink); padding: 8px 10px; border: 2px dashed var(--field); border-radius: 12px; background: var(--card); }
 input[dir=ltr] { text-align: left; }
 textarea { min-height: 90px; resize: vertical; }
@@ -630,3 +631,10 @@ main.wide > .filters { padding: 8px 10px; background: var(--card); border: 1px s
 .day-grid .day[aria-pressed="true"] { background: var(--orange); border-color: var(--orange); color: var(--orange-ink); font-weight: 700; }
 .icon-btn:disabled { opacity: .35; }
 html[dir="ltr"] .day-head [data-arrow] { transform: scaleX(-1); }
+
+/* «مسیریابی»: opens in place, so no card can cut it off */
+.route { margin-block: 6px; }
+.route ul { list-style: none; margin: 8px 0 0; padding: 6px; max-width: 340px; border: 1px solid var(--line); border-radius: 16px; background: var(--surface); }
+.route li :is(a, button) { display: flex; align-items: center; width: 100%; min-height: 44px; padding: 6px 14px; border: 0; border-radius: 10px; background: none; color: var(--ink); font: inherit; font-size: 15px; font-weight: 700; text-align: start; text-decoration: none; cursor: pointer; }
+.route li :is(a, button):hover { background: var(--blue2); }
+.route [role="status"]:empty { display: none; }

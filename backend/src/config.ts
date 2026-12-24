@@ -56,6 +56,9 @@ export const config = {
   smsReminderTemplate: process.env.SMS_REMINDER_TEMPLATE ?? "", smsCancelledTemplate: process.env.SMS_CANCELLED_TEMPLATE ?? "",
   // to workers: how many messages wait in their panel (Count)
   smsStaffTemplate: process.env.SMS_STAFF_TEMPLATE ?? "",
+  // Neshan map of the booking form: a web key (shown to the browser, limited to the site's domain at Neshan) and a service key (stays here). Without both, no map.
+  neshan: { webKey: process.env.NESHAN_WEB_KEY ?? "", serviceKey: process.env.NESHAN_SERVICE_KEY ?? "", base: process.env.NESHAN_API_BASE ?? "", timeoutMs: 4000,
+    callsPerDay: Number(process.env.NESHAN_CALLS_PER_DAY || 3000) }, // all lookups together (cost cap)
   // Email (technician verification, password reset): smtp:// or smtps:// URL; empty = development outbox.
   smtpUrl: process.env.SMTP_URL ?? "",
   smtpFrom: process.env.SMTP_FROM ?? "",
@@ -109,6 +112,8 @@ export function productionProblems(c: typeof config): string[] {
     if (!c.sms.template) p.push("SMS_TEMPLATE must be the provider's approved code template");
   }
   if (c.cookieDomain) p.push("COOKIE_DOMAIN must be empty online: it would send the staff sign-in cookie to the public website too");
+  if (!Number.isInteger(c.neshan.callsPerDay) || c.neshan.callsPerDay < 0) p.push("NESHAN_CALLS_PER_DAY must be a whole number");
+  if (c.neshan.base) p.push("NESHAN_API_BASE is for tests only; leave it empty online");
   if (c.sms.base) p.push("SMS_API_BASE is for tests only; leave it empty online");
   // reset and verification links travel in the mail: smtps://, or smtp:// that refuses to go on without STARTTLS (audit A-11)
   if (!/^smtps:\/\//.test(c.smtpUrl) && !(/^smtp:\/\//.test(c.smtpUrl) && /[?&]requireTLS=true(&|$)/.test(c.smtpUrl)))

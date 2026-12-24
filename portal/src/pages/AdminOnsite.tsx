@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api, faDate, faDigits, jalaliDateTimeToIso } from "../api";
 import { SAMPLE_LABEL } from "../fa";
+import { RouteMenu } from "../components/RouteMenu";
 import { ErrorNote, JalaliDateTime, LongText, StatusBadge, useAction } from "../components/ui";
 
 interface Row {
   id: string; code: string; status: string; category: string; description: string; customerName: string | null; address: string | null;
+  locationLat?: number | null; locationLng?: number | null;
   preferredDate: string | null; preferredSlot: string | null; visitChoice: string | null; appointmentAt: string | null; appointmentNote: string | null;
   isSample: boolean; assignee: { id: string; name: string } | null;
 }
@@ -51,6 +53,7 @@ export function AdminOnsite() {
         <span className="user-text">{r.customerName ? faDigits(r.customerName) : "—"}</span> · {r.visitChoice === "visit" ? <span className="user-text">{r.address ?? "—"}</span> : <span className="badge">مراجعه به دفتر</span>}
         {r.preferredDate && <> · زمان دلخواه: <span className="user-text">{faDigits(r.preferredDate)}</span> {r.preferredSlot ?? ""}</>}
       </p>
+      {r.locationLat != null && r.locationLng != null && <RouteMenu lat={r.locationLat} lng={r.locationLng} />}
       <p>وقت ویزیت: {r.appointmentAt ? faDate(r.appointmentAt) : "هنوز تعیین نشده"}{r.appointmentNote && <> · <span className="user-text">{faDigits(r.appointmentNote)}</span></>} · کارشناس: {r.assignee?.name ?? "—"}</p>
       {!closed && <div className="row-actions">
         {!r.assignee && <button type="button" className="btn-ghost" aria-describedby={`oc-${r.id}`} onClick={() => open(r.id, "assign")}>سپردن به کارشناس</button>}

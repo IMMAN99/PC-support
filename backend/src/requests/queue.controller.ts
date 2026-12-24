@@ -88,7 +88,7 @@ export class RequestDetailController {
       ? (await prisma.user.findUnique({ where: { id: r.customerId }, select: { displayUsername: true } }))?.displayUsername ?? null : undefined;
     // internal ids and the customer's retry key are not for the screen (audit SA-15); searchText is omitted by the client (src/prisma.ts)
     const { clientKey: _k, customerId: _c, assigneeId: _a, customerPhone, ...shown } = r;
-    return { ...shown, hasPhone: !closed && !!customerPhone, ...(closed ? { address: null } : {}), assignee, money: await staffMoneyView(r.id), ...(customerDevices ? { customerDevices } : {}), ...(customerUsername !== undefined ? { customerUsername } : {}) };
+    return { ...shown, hasPhone: !closed && !!customerPhone, ...(closed ? { address: null, locationLat: null, locationLng: null } : {}), assignee, money: await staffMoneyView(r.id), ...(customerDevices ? { customerDevices } : {}), ...(customerUsername !== undefined ? { customerUsername } : {}) };
   }
 
   /** The customer's number, only when asked for; each view is recorded. */
