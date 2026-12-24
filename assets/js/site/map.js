@@ -9,11 +9,14 @@
 
   let state = 'new';                              // new, loading, ready, off
   let frame = null, timer = 0, lookup = 0, turn = 0, searchTurn = 0;
-  let at = { lat: 35.7204, lng: 51.4036 };        // the middle of the map: our office's neighbourhood until the visitor moves it
+  const START = { lat: 35.7204, lng: 51.4036 };
+  let at = START;                                 // the middle of the map: our office's neighbourhood until the visitor moves it
   let point = null;                               // what the visitor chose: moved, searched or «جای من»; an untouched map says nothing
   let filled = '';                                // the last address the map wrote, so that a typed one is never overwritten
 
-  const say = (key) => { $('bookMapNote').textContent = key ? T(key) : ''; $('bookMapNote').hidden = !key; };
+  let note = '';                                  // the shown message's key, to say it again in the other language
+
+  const say = (key) => { note = key; $('bookMapNote').textContent = key ? T(key) : ''; $('bookMapNote').hidden = !key; };
   const tell = (m) => frame.contentWindow.postMessage(m, '*');   // the sandboxed frame has no origin to name; it gets a position and the public web key
   async function ask(path) {
     const r = await fetch('/api/map' + path, { headers: { Accept: 'application/json' } });
@@ -32,7 +35,7 @@
     if (state !== 'new' || !/^https?:$/.test(location.protocol)) return;
     state = 'loading';
     let key = null;
-    try { key = (await ask('')).key; } catch { return off(); }
+    try { key = (await ask('')).key; } catch { state = 'new'; return; }   // the next visit to this step tries again
     if (typeof key !== 'string' || !key) return off();
     $('bookMapWrap').hidden = false;
     frame = document.createElement('iframe');
@@ -47,14 +50,18 @@
   function choose(p) {
     at = p; point = p;
     clearTimeout(lookup);
-    const mine = ++turn;
+    const mine = ++turn, el = $('bookAddressInput');
+    if (filled && el.value === filled) el.value = '';   // the address of the last pin must never go out with this one
+    filled = '';
     if (!inTehran(p)) return say(K('map.outside'));
+    if (el.value.trim()) return say(K('map.kept'));     // typed by the visitor: kept, no lookup
     say('');
     lookup = setTimeout(async () => {
-      let address;
-      try { address = (await ask(`/address?lat=${p.lat}&lng=${p.lng}`)).address; } catch { return; }
-      const el = $('bookAddressInput');
-      if (mine !== turn || !address || (el.value.trim() && el.value !== filled)) return;
+      let address = null;
+      try { address = (await ask(`/address?lat=${p.lat}&lng=${p.lng}`)).address; } catch { /* said below */ }
+      if (mine !== turn) return;
+      if (el.value.trim()) return say(K('map.kept'));
+      if (!address) return say(K('map.noaddress'));
       el.value = filled = address.slice(0, el.maxLength);
       setFieldError(el, 'bookAddressError', null);
       say(K('map.filled'));
@@ -103,7 +110,7 @@
     list([]); go({ lat: it.lat, lng: it.lng });
   }
   async function search() {
-    const q = $('bookMapSearch').value.trim(), mine = ++searchTurn, near = inTehran(at) ? at : { lat: 35.7204, lng: 51.4036 };
+    const q = $('bookMapSearch').value.trim(), mine = ++searchTurn, near = inTehran(at) ? at : START;
     list([]);
     if (q.length < 2) return;
     let found;
@@ -115,6 +122,7 @@
   let typing = 0;
   $('bookMapSearch').addEventListener('input', () => { clearTimeout(typing); searchTurn++; typing = setTimeout(search, 700); });   // every search is a paid call
   $('bookMapSearch').addEventListener('blur', () => setTimeout(() => list([]), 200));   // after a tap on an item
+  $('bookMapList').addEventListener('mousedown', (e) => e.preventDefault());   // a slow click must not lose the field's focus, which empties the list
   $('bookMapSearch').addEventListener('keydown', (e) => {
     if (e.key === 'Enter') { e.preventDefault(); if (active >= 0) pick(active); else { clearTimeout(typing); search(); } }
     else if (!items.length) return;
@@ -127,15 +135,25 @@
   $('bookMapOut').addEventListener('click', () => tell({ type: 'zoom', by: -1 }));
   $('bookMapMe').addEventListener('click', () => {
     if (!navigator.geolocation) return say(K('map.me.fail'));
+    const mine = turn, late = () => !frame || mine !== turn || !frame.offsetParent;   // the visitor chose another place or went on
+    say(K('map.me.wait'));
     navigator.geolocation.getCurrentPosition((g) => {
-      if (!frame) return;
+      if (late()) return;
       const p = { lat: g.coords.latitude, lng: g.coords.longitude };
       if (inTehran(p)) go(p); else say(K('map.me.outside'));
-    }, () => say(K('map.me.fail')), { enableHighAccuracy: true, timeout: 10000 });
+    }, () => { if (!late()) say(K('map.me.fail')); }, { enableHighAccuracy: true, timeout: 10000 });
   });
+
+  addEventListener('pp:languagechange', () => { say(note); if (frame) frame.title = T('map.title'); });
 
   window.bookMap = {
     show,
+    /* After a request was sent: the next one starts without this home's place. */
+    reset() {
+      clearTimeout(lookup); turn++; searchTurn++; point = null; filled = ''; at = START;
+      $('bookMapSearch').value = ''; list([]); say('');
+      if (frame && state === 'ready') tell({ type: 'go', ...START });
+    },
     point: () => point,
     /* A chosen point outside Tehran can't be a home visit. show: also say so and go there. */
     ok(loud) {

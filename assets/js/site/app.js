@@ -3342,6 +3342,10 @@ other: { name: "کار دیگر", type: "توضیح تو" }
         ? T('booking.success.visit')
         : T('booking.success.office');
       if (officeRow) officeRow.classList.toggle('hidden', visitChoice === 'visit');
+      if (visitChoice === 'visit') {   // another visit in the same page may be to another home
+        ['bookAddressInput', 'bookPlateInput', 'bookUnitInput'].forEach(id => { document.getElementById(id).value = ''; });
+        window.bookMap?.reset();
+      }
 
       goToBookingStep(4);
       showToast(T('form.toast.sent'));

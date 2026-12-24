@@ -1484,6 +1484,8 @@ button.pp-opt:last-child:nth-child(odd) { grid-column: 1 / -1; }
 .pp-opt:is([aria-pressed="true"], :has(input:checked)) .pp-opt-ic, .pp-opt[aria-pressed="true"] .pp-opt-tick { background: var(--orange); border-color: var(--orange); color: var(--orange-ink); }
 .pp-opt[aria-pressed="true"] .pp-opt-tick .pp-ic { visibility: visible; }
 .pp-opt:has(input:focus-visible) { outline: 2px solid var(--ring-out); outline-offset: 2px; }
+/* an older browser can't color the chosen card: show the real radio */
+@supports not selector(:has(*)) { .pp-opt input, .pp-way input { position: static; flex: none; width: 20px; height: 20px; opacity: 1; accent-color: var(--orange); } .pp-way { gap: 8px; } }
 @media (max-width: 560px) {
   .pp-win { padding: 18px; border-radius: 24px; }
   .pp-win-x { top: 12px; inset-inline-end: 12px; }

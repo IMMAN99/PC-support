@@ -13,6 +13,7 @@ const num = (v: unknown) => (typeof v === "string" && v.trim() ? Number(v) : NaN
 @Throttle({ default: { limit: 30, ttl: 60_000 } }) // every lookup is a paid call at Neshan
 export class MapController {
   @Get()
+  @Throttle({ default: { limit: 120, ttl: 60_000 } }) // costs nothing, and phones share addresses
   settings() { return { key: mapReady() ? config.neshan.webKey : null }; }
 
   @Get("address")

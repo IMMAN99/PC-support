@@ -20,6 +20,7 @@ describe("Caddy access logs", () => {
       for (const url of ["/api/auth/reset-password/AbCdEf123456?callbackURL=https%3A%2F%2Fportal.x%2Freset", "/reset?token=AbCdEf123456",
         "/api/auth/verify-email?token=eyJAbCdEf123456.x.y&callbackURL=%2Fverify", "/verify-email?callbackURL=%2Fverify&token=AbCdEf123456"])
         assert.doesNotMatch(scrub(url), /AbCdEf123456/, `${pattern} left the token in ${scrub(url)}`);
+      assert.equal(scrub("/api/map/search?q=%D8%A2&lat=35.7&lng=51.4"), "/api/map/search?q=REDACTED&lat=REDACTED&lng=REDACTED", "a home's place never stays in the log");
       assert.equal(scrub("/api/requests/track?code=PC-ABC123"), "/api/requests/track?code=PC-ABC123", "other URLs are untouched");
     }
   });

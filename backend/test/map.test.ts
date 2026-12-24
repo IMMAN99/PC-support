@@ -22,7 +22,7 @@ describe("map lookups through our server (fake Neshan)", () => {
   });
   beforeEach(() => {
     seen = []; reply = { status: 200, body: "{}" };
-    Object.assign(config.neshan, { webKey: "web.TEST", serviceKey: "service.TEST", base: `http://127.0.0.1:${(server.address() as { port: number }).port}`, timeoutMs: 300 });
+    Object.assign(config.neshan, { webKey: "web.TEST", serviceKey: "service.TEST", base: `http://127.0.0.1:${(server.address() as { port: number }).port}`, timeoutMs: 300, callsPerDay: 3000 });
   });
   after(async () => { Object.assign(config.neshan, saved); await app.close(); server.closeAllConnections(); await new Promise<void>((r) => server.close(() => r())); });
   const get = (path: string) => request(app.getHttpServer()).get(`/api/map${path}`);
@@ -36,6 +36,14 @@ describe("map lookups through our server (fake Neshan)", () => {
       assert.deepEqual((await get("/search?q=آزادی&lat=35.7&lng=51.4")).body, { items: [] });
     }
     assert.equal(seen.length, 0);
+  });
+  it("stops at the daily cap, whoever asks", async () => {
+    Object.assign(config.neshan, { callsPerDay: 0 });
+    reply = { status: 200, body: JSON.stringify({ formatted_address: "تهران" }) };
+    assert.deepEqual((await get("/address?lat=35.7&lng=51.4")).body, { address: null });
+    assert.deepEqual((await get("/search?q=آزادی&lat=35.7&lng=51.4")).body, { items: [] });
+    assert.equal(seen.length, 0);
+    assert.ok(productionProblems({ ...config, neshan: { ...config.neshan, callsPerDay: NaN } }).some((x) => x.includes("NESHAN_CALLS_PER_DAY")));
   });
   it("turns a point into an address", async () => {
     reply.body = JSON.stringify({ status: "OK", formatted_address: "تهران، خیابان آزمایشی", city: "تهران" });

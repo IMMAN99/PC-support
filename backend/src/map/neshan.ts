@@ -4,9 +4,20 @@ import { inTehran } from "./tehran.js";
 export type Place = { title: string; address: string; lat: number; lng: number };
 export const mapReady = () => !!config.neshan.webKey && !!config.neshan.serviceKey;
 
+// shortcut: counted in memory, so a restart starts again and two servers count apart; move to the database if either happens often
+let day = "", calls = 0;
+/** True once today's calls are used up: these routes are open to anyone and every call can cost money. */
+function usedUp(): boolean {
+  const today = new Date().toISOString().slice(0, 10);
+  if (today !== day) { day = today; calls = 0; }
+  calls += 1;
+  if (calls === config.neshan.callsPerDay + 1) console.error(`ALERT: Neshan daily cap (${config.neshan.callsPerDay}) reached; the map answers nothing until tomorrow`);
+  return calls > config.neshan.callsPerDay;
+}
+
 /** One call to Neshan (platform.neshan.org docs, checked 2026-12-24). It learns only the point and the search words. Any failure is null: the map only helps, the form works without it. */
 async function ask(path: string, query: Record<string, string>): Promise<Record<string, unknown> | null> {
-  if (!mapReady()) return null;
+  if (!mapReady() || usedUp()) return null;
   let status: number | string = "no answer";
   try {
     const q = new URLSearchParams(query);

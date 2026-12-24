@@ -24,11 +24,12 @@
 
 # Access log without secrets: password-reset and email-verification links carry a single-use token in the path or the
 # query, and the portal's /reset page sends it on in the Referer (audit F-10). The token is replaced by REDACTED.
+# The booking map's lookups carry a home's place and the words searched for (/api/map/*): the same.
 (access_log) {
 	log {
 		format filter {
-			request>uri regexp (reset-password/|[?&]token=)[^?&/#]+ ${1}REDACTED
-			request>headers>Referer regexp (reset-password/|[?&]token=)[^?&/#]+ ${1}REDACTED
+			request>uri regexp (reset-password/|[?&](?:token|lat|lng|q)=)[^?&/#]+ ${1}REDACTED
+			request>headers>Referer regexp (reset-password/|[?&](?:token|lat|lng|q)=)[^?&/#]+ ${1}REDACTED
 		}
 	}
 }
