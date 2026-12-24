@@ -20,7 +20,8 @@ texts. Nothing has been bought, registered or deployed.
 | 3 | **SMS** | An account at **sms.ir** or **Kavenegar**. In its panel, create an **OTP/verify template** with one parameter for the code, for example «کد ورود شما به پشتیبان پی‌سی: #Code#», and wait for its approval. Note the API key and the template's number (sms.ir) or name (Kavenegar). |
 | 4 | **Email** | Any SMTP service (your host's mail or a mail provider): host, port, user, password and a sender address such as `no-reply@your-domain`. Used for technician email verification and password reset. |
 | 5 | **Payment** | A **Zarinpal** merchant account (درگاه پرداخت). Register your domain in its panel and note the **merchant code** (مرچنت). The API refuses to start online without it. |
-| 6 | **Legal** | Approve the texts in `policies/` with a legal adviser before opening to the public (H-7). |
+| 6 | **Map** (optional) | An account at **Neshan** (`platform.neshan.org`). Make **two keys**: a *web map* key limited to your domain, and a *service* key (search and address of a point) limited to the server's IP. Check the prices and the free limits first. Without both keys the booking form works as before, with a typed address and no map. |
+| 7 | **Legal** | Approve the texts in `policies/` with a legal adviser before opening to the public (H-7). |
 
 ## 2. Prepare the server (once)
 
@@ -126,6 +127,9 @@ SMTP_URL=smtps://USER:PASSWORD@SMTP_HOST:465
 SMTP_FROM="Poshtiban PC <no-reply@your-domain>"
 PAYMENT_GATEWAY=zarinpal
 ZARINPAL_MERCHANT_ID=YOUR_MERCHANT_CODE
+# the map of a home visit (optional; both keys or neither). The web key is visible in every browser: its limit to your domain protects it
+NESHAN_WEB_KEY=YOUR_NESHAN_WEB_KEY
+NESHAN_SERVICE_KEY=YOUR_NESHAN_SERVICE_KEY
 ```
 
 Create `/etc/poshtiban/migrate.env` the same way (`chmod 600`). Only the update commands read it, never the API service:
@@ -224,6 +228,8 @@ POSHTIBAN_BACKUP_AGE_RECIPIENT=age1... POSHTIBAN_OFFSITE=backup@other-host:/srv/
 - [ ] The lawyer checked the retention sentences of `policies/customer-privacy.fa.md` (IP 6 months, masking, backups 14 days, deleted accounts' open requests).
 - [ ] `systemctl status poshtiban-api` is running and the log shows no "Refusing to start".
 - [ ] A real SMS code reaches your own phone; a request from the website shows in the portal queue.
+- [ ] If you use the map: in «رزرو نوبت حضوری» → «کارشناس پیش من بیاید» the map appears, search and «جای من» work, and the address fills in. If the map never appears, look at the domain limit of the web key first: the map runs in a sealed frame, and a limit that expects the exact page address may refuse it.
+- [ ] Send that request, open it in the portal on an Android phone **and** an iPhone, and try every row of «مسیریابی» once. Tell the developer which one opens the wrong place or nothing.
 - [ ] One small real credit purchase with your own card: the amount on the Zarinpal page is right, you come back to «اعتبار من», the credits arrive and «پرداخت‌ها» shows the reference number. Then refund it as a credit adjustment.
 - [ ] Money settings checked: cash-out limit (`limits.cashout_toman`), visit fee, 48-hour windows, welcome discount, company share (15%); the price list on «فهرست قیمت». The portal has no settings page yet: the defaults are in `SETTING_KEYS` (`backend/src/policy/load.ts`), and `sudo -u postgres psql -d poshtiban -c 'SELECT key, value FROM setting'` lists the ones that were changed (no rows = all defaults).
 - [ ] Signed in on the website, `https://portal.your-domain/customer` asks you to sign in once more, then shows your requests.
