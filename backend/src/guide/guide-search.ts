@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { InferenceSession } from "onnxruntime-node";
+import { BIAS, PIECES } from "./finglish.js";
 
 /** Our own model (trained in ml/): reads one question and names the guide card for it. The folder comes from ml/export_cpu.py. */
 export type Found = { route: "answer" | "clarify" | "unknown"; card: string | null; candidates: string[] };
@@ -26,6 +27,14 @@ export function letterPieces(text: string): Map<string, number> {
     }
   }
   return out;
+}
+
+/** Persian written in Latin letters? */
+export function isFinglish(text: string): boolean {
+  if (/[\u0600-\u06ff]/.test(text)) return false;
+  let score = BIAS;
+  for (const piece of letterPieces(text).keys()) score += Object.hasOwn(PIECES, piece) ? PIECES[piece]! : 0;
+  return score > 0;
 }
 
 /** Turns the chances into an answer, as decide() in ml/small_model.py: enough danger in total warns, whatever else it looks like. */
@@ -79,5 +88,6 @@ export async function loadGuideSearch(folder: string) {
   let off = 0;
   for (const s of c.sample as { text: string; chances: number[] }[]) off += (await chances(s.text)).reduce((sum, p, i) => sum + Math.abs(p - s.chances[i]!), 0) / 2 / c.sample.length;
   if (!(off < 0.05)) throw new Error(`answers differ from the trained model by ${(off * 100).toFixed(1)}%`);
-  return { off, search: async (text: string) => decide(await chances(text), cards, c.danger, c.gap) };
+  return { off, // the meaning model reads Finglish badly: on 85 real messages the letters alone were better (66 right against 61)
+    search: async (text: string) => decide(isFinglish(text) ? letters(text) : await chances(text), cards, c.danger, c.gap) };
 }

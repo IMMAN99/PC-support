@@ -3,7 +3,7 @@ process.env.GUIDE_MODEL_DIR = "test/fixtures/guide-model";
 import { after, before, describe, it } from "node:test";
 import assert from "node:assert/strict";
 import type { INestApplication } from "@nestjs/common";
-const { decide, letterPieces, loadGuideSearch, normalize } = await import("../src/guide/guide-search.js");
+const { decide, isFinglish, letterPieces, loadGuideSearch, normalize } = await import("../src/guide/guide-search.js");
 
 describe("our guide model on the server", () => {
   it("cleans text as the training did", () => {
@@ -17,6 +17,9 @@ describe("our guide model on the server", () => {
     assert.equal(decide([0.6, 0, 0, 0.15, 0.25], cards, 0.4, 0.1).card, "safety.smoke");
     assert.deepEqual(decide([0.4, 0.38, 0.2, 0.01, 0.01], cards, 0.4, 0.1).candidates, ["dev.no_sound", "dev.printer"]);
     assert.equal(decide([0.2, 0.2, 0.5, 0.05, 0.05], cards, 0.4, 0.1).route, "unknown");
+  });
+  it("tells Finglish from English and Persian", () => {
+    assert.deepEqual(["laptopam roshan nemishe", "salam wifi man ghat mishe", "my laptop does not turn on", "heating issue in asus laptop", "لپ تاپم روشن نمیشه windows"].map(isFinglish), [true, true, false, false, false]);
   });
   it("gives the same chances as Python", async () => {
     assert.ok((await loadGuideSearch("test/fixtures/guide-model")).off < 0.001);

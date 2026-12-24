@@ -12,6 +12,7 @@ Nothing here is used by the website. Work stays on `feat/own-ai`; do not merge i
 | `export_cpu.py` | Shrinks `bge-m3` for a server without a GPU and measures it. Together with the letter model it is the best so far |
 | `search_model.py` | The fine-tuned neural model (versions 1 to 3), kept for comparison |
 | `final_test_on_colab.ipynb` | Tests the saved model on messages it has never seen, without training |
+| `finglish.py` | Makes the server's small check for Finglish, which skips the meaning model |
 | `check_site.py`, `server_answers.mjs` | The last check: real messages through the site's own server and page code |
 | `make_test_model.py` | Makes the tiny model the backend tests use |
 | `evaluate.py` | Compares today's rules, the model, and both together |
