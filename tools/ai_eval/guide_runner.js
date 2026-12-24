@@ -40,7 +40,7 @@ function main() {
     const kase = G.createCase();
     let reply = null;
     try {
-      for (const turn of c.turns) reply = G.respond(kase, turn, {});
+      for (const turn of c.turns) reply = G.respond(kase, turn, { found: c.found });
       return { id: c.id, route: reply.route, card: reply.cardId, candidates: reply.candidates || [], lang: reply.lang, markdown: reply.markdown };
     } catch (e) {
       return { id: c.id, route: 'error', card: null, candidates: [], lang: null, markdown: String(e.stack || e.message) };

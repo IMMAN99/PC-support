@@ -65,6 +65,8 @@ export const config = {
   paymentsPendingPerCustomer: 3,
   paymentsPerCustomerPerDay: 20,
   cashoutsPerCustomerPerDay: 5,
+  // Our own guide model (ml/export_cpu.py's output folder). Empty = off: the page's rule-based guide answers alone.
+  guideModelDir: process.env.GUIDE_MODEL_DIR ?? "",
   // Private documents: outside any served folder (git-ignored).
   storageDir: process.env.STORAGE_DIR ?? "storage/private",
   policiesDir: process.env.POLICIES_DIR ?? "../policies",

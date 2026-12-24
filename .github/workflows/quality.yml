@@ -74,6 +74,9 @@ jobs:
       - name: Built-in guide tests
         run: python tools/test_ai_guide.py
 
+      - name: Page and our own guide model (server answers mocked)
+        run: python tools/test_guide_search.py
+
       - name: Production website build
         run: python tools/test_production_build.py
 

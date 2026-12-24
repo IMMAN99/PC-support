@@ -1,6 +1,8 @@
 """Makes bge-m3 small enough for a server without a GPU, then measures it.
 1. Keeps only the word pieces Persian, English and Finglish can use.  2. Stores the numbers in 8 bits (ONNX).
+3. Writes classifier.json, so the output folder holds everything the site's server needs (backend/src/guide).
 Usage: python export_cpu.py [model name] [output folder]      python export_cpu.py --time <output folder>"""
+import base64
 import json
 import subprocess
 import sys
@@ -62,6 +64,22 @@ def export(model, tokenizer, out):
         f.unlink()
 
 
+def packed(numbers):
+    return base64.b64encode(np.asarray(numbers, dtype="<f4").tobytes()).decode()
+
+
+def save_classifier(mix, t, sample, out):
+    """mix: the trained letters + meaning model. sample: training rows whose chances the server's tests compare with its own."""
+    letters, meaning = mix.models
+    weights = lambda m: {"weights": packed(m.coef_), "bias": packed(m.intercept_)}
+    pieces = letters.words.get_feature_names_out().tolist()
+    chances = mix.chances(sample)
+    (Path(out) / "classifier.json").write_text(json.dumps({
+        "cards": letters.model.classes_.tolist(), "danger": t[0], "gap": t[1],
+        "letters": {"pieces": pieces, "rarity": packed(letters.words.idf_), **weights(letters.model)}, "meaning": weights(meaning.model),
+        "sample": [{"text": r["text"], "chances": [round(float(c), 4) for c in p]} for r, p in zip(sample, chances)]}, ensure_ascii=False), encoding="utf-8")
+
+
 class Small:
     def __init__(self, folder):
         import onnxruntime as ort
@@ -119,6 +137,7 @@ def main(name="BAAI/bge-m3", out="models/cpu"):
         seen[f"letters + {title}"] = results
         found = decide(model.chances(real), list(model.model.classes_), *t)
         asked[f"letters + {title} + safety rules"] = [together(x, y) for x, y in zip(base, found)]
+    save_classifier(model, t, train[::len(train) // 40], out)   # the last one built is the shrunk one
     print(f"## {len(train)} training questions, each one unseen\n\n" + table(unseen, seen))
     print(f"\n## {len(real)} real messages\n\n" + table(real, {"rules today": base, **asked}))
 

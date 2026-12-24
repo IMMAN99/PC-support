@@ -10,9 +10,9 @@ from data_tools import ROOT, read_jsonl
 DANGER = "safety."
 
 
-def rules(rows):
-    """The guide as it runs on the site now."""
-    cases = [{"id": str(i), "turns": [r["text"]]} for i, r in enumerate(rows)]
+def rules(rows, found=None):
+    """The guide as it runs on the site now; found: what the server's model named for each row, as the page passes it on."""
+    cases = [{"id": str(i), "turns": [r["text"]], "found": found[i] if found else None} for i, r in enumerate(rows)]
     out = json.loads(subprocess.run(["node", str(ROOT / "tools/ai_eval/guide_runner.js")], input=json.dumps({"cases": cases}),
                                     capture_output=True, encoding="utf-8", check=True).stdout)
     return [{"route": r["route"], "card": r["card"], "candidates": r["candidates"] or []} for r in out["results"]]

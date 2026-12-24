@@ -169,7 +169,9 @@ if API_BASE is not None:
     if not re.fullmatch(r"(https?://[A-Za-z0-9.\-:\[\]]+)?(/[A-Za-z0-9._~/\-]*)?", API_BASE):
         raise ValueError("POSHTIBAN_API_BASE must be empty, a path, or an http(s) origin with an optional path.")
     page_config = {"apiBase": API_BASE.rstrip("/"), **({"portalBase": PORTAL_BASE.rstrip("/")} if PORTAL_BASE else {}),
-                   **({"i18n": {"en": en_dict_url}, "humanCheckWorker": worker_url, "guide": guide_urls} if PRODUCTION else {})}
+                   **({"i18n": {"en": en_dict_url}, "humanCheckWorker": worker_url, "guide": guide_urls} if PRODUCTION else {}),
+                   # our own model on the server picks the guide card; the question then leaves the page (backend: GUIDE_MODEL_DIR)
+                   **({"guideSearch": True} if os.environ.get("POSHTIBAN_GUIDE_SEARCH") == "on" else {})}
     # QA-1: data, not a script (the CSP allows no inline script but the theme boot); the theme boot reads it.
     offline_html = offline_html.replace(
         "<head>", '<head>\n<script type="application/json" id="poshtiban-config">'

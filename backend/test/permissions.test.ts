@@ -139,6 +139,7 @@ const MATRIX: Record<string, Cells> = {
   "POST /api/requests/:id/quote/not-fixed":              row(401, 403, 404, 403, 404),
   "POST /api/requests/:id/move":                         row(401, 403, 404, 403, 404),
   "GET /api/human-check":                                row(200, 200, 200, 200, 200),
+  "POST /api/guide/search":                              row(503, 503, 503, 503, 503), // no model in the tests: switched off
   "GET /api/presence":                                   row(200, 200, 200, 200, 200),
   "GET /api/office-days":                                row(200, 200, 200, 200, 200),
   "GET /api/presence/me":                                row(401, 403, 200, 403, 200),
@@ -315,6 +316,7 @@ const EXTRA: Record<string, [number, number]> = {
   "POST /api/requests/:id/quote/not-fixed":                  [403, 403],
   "POST /api/requests/:id/move":                            [403, 403],
   "GET /api/human-check":                                   [200, 200],
+  "POST /api/guide/search":                                 [503, 503],
   "GET /api/presence":                                      [200, 200],
   "GET /api/office-days":                                   [200, 200],
   "GET /api/presence/me":                                   [403, 403],

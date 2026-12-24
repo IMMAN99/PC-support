@@ -405,6 +405,18 @@
     // when the guide doesn't know, the main tool offers these common topics as the guide's own numbered choices
     const AI_STARTER_CARDS = ['hw.no_power', 'err.bsod', 'hw.overheat', 'perf.slow_pc', 'safety.liquid', 'net.no_internet'];
     const AI_SOURCE_LOCAL = { fa: 'راهنمای داخلی سایت (بدون هوش مصنوعی)', en: 'Site guide (no AI)' };
+    const AI_SOURCE_OWN = { fa: 'راهنمای داخلی سایت (انتخاب راهنما با هوش مصنوعی خودمان)', en: 'Site guide (picked by our own AI)' };
+    const aiSourceGuide = r => (r.source === 'model' ? AI_SOURCE_OWN : AI_SOURCE_LOCAL)[r.lang];
+    // Our own model on our server names the card; the text is still the guide's. Off unless the page config says guideSearch: true, and then
+    // the question leaves the page (change the privacy text first). No answer in 2 seconds: the rules answer alone, as they do when it is off.
+    const GUIDE_SEARCH_MS = 2000;
+    async function guideFind(kase, text) {
+      const cfg = window.POSHTIBAN_CONFIG;
+      if (!cfg || cfg.guideSearch !== true || API_BASE === null || !PoshtibanGuide.wantsSearch(kase, text)) return null;
+      const late = new Promise(resolve => setTimeout(resolve, GUIDE_SEARCH_MS, null));
+      const asked = apiCall('/api/guide/search', { text: String(text) }).then(r => r.status === 200 ? r.data : null, () => null);
+      return Promise.race([asked, late]);
+    }
     const aiProviderName = () => { const p = AI_PROVIDERS[aiConfig.provider] || AI_PROVIDERS.openai; return p.key ? T(p.key) : p.name; };
     const aiSourceLive = () => T('ai.source.live', { name: aiProviderName() });
     const aiCardTitle = (id, lang) => PoshtibanGuideKB.cards.find(c => c.id === id).body[lang].title;
@@ -542,8 +554,8 @@
     }
 
     // The main tool's local answer: one turn of the guide's conversation. Returns the answer's markdown.
-    function runLocalIntelligentEngine(type, userQuery) {
-      const r = PoshtibanGuide.respond(aiMainCase, userQuery, { lang: aiLangChoice });
+    function runLocalIntelligentEngine(type, userQuery, found = null) {
+      const r = PoshtibanGuide.respond(aiMainCase, userQuery, { lang: aiLangChoice, found });
       aiLastReply = r;
       aiLastLocalIntent = null;
       if (r.route === 'answer' && r.cardId) {
@@ -634,13 +646,14 @@
         showToast(T('ai.toast.ready'));
       } catch (err) {
         if (aiIsWithheld(err)) { renderAiNoGuide(K('ai.safety.text'), K('ai.safety.title')); return; }
+        const found = await guideFind(aiMainCase, userText);
         if (!aiSilentSkip(err)) await localThinkPause(thinkStart);
         const handled = noteAiFailure(err);   // before the render: it sets the memory the note line reads
-        const fallbackReport = runLocalIntelligentEngine('text', userText);
+        const fallbackReport = runLocalIntelligentEngine('text', userText, found);
         const lang = aiLastReply.lang;
         playHapticSound('success');
         renderAiDiagnosticOutput(lang === 'en' ? "Guide for the problem you described" : "گزارش عیب‌یابی بر اساس شرح مشکل شما",
-          fallbackReport, false, { service: aiLastLocalIntent, source: AI_SOURCE_LOCAL[lang], lang,
+          fallbackReport, false, { service: aiLastLocalIntent, source: aiSourceGuide(aiLastReply), lang,
             actionsHtml: aiActionsHtml(aiLastReply, aiMainCase, 'main'), stepsText: aiStepsText(aiLastReply, aiMainCase) });
         document.getElementById("diagReportDesc")?.insertAdjacentHTML("beforeend", aiNoteHtml());
         if (!handled) showToast(T('ai.toast.ready'));
@@ -1416,12 +1429,14 @@
       } catch (err) {
         if (gen !== aiDrawerGen) return;
         if (aiIsWithheld(err)) { noGuideBubble(K('ai.safety.text')); return; }
+        const found = await guideFind(kase, userMsg);
+        if (gen !== aiDrawerGen) return;
         if (!aiSilentSkip(err)) await localThinkPause(thinkStart);
         if (gen !== aiDrawerGen) return;
         noteAiFailure(err);   // before the render: it sets the memory the note line reads
         playHapticSound('success');
-        const guide = PoshtibanGuide.respond(kase, userMsg, guideOpts);
-        showAnswer({ lang: guide.lang, source: AI_SOURCE_LOCAL[guide.lang], md: guide.markdown, steps: guide.steps.length ? aiStepsText(guide, kase) : '', note: aiNoteHtml() });
+        const guide = PoshtibanGuide.respond(kase, userMsg, { ...guideOpts, found });
+        showAnswer({ lang: guide.lang, source: aiSourceGuide(guide), md: guide.markdown, steps: guide.steps.length ? aiStepsText(guide, kase) : '', note: aiNoteHtml() });
       } finally {
         stopThinking();
         if (gen === aiDrawerGen) {

@@ -113,6 +113,28 @@
     return { route: 'unknown', cardId: null, candidates: [] };
   }
 
+  // opts.found: what our own model on the server named for this message ({ route, card, candidates }); null when it is off or late.
+  // The rules' danger warning and an error code they know always win; everything else is the model's choice. The text is always a card's.
+  const rulesKeep = (own, norm) => own.route === 'answer' && (cardById(own.cardId).kind === 'safety' || norm.codes.length > 0);
+  function withFound(own, found, norm) {
+    if (!found || rulesKeep(own, norm)) return own;
+    if (found.route === 'answer' && cardById(found.card)) return { route: 'answer', cardId: found.card, candidates: [], byModel: true };
+    if (found.route === 'clarify' && Array.isArray(found.candidates) && found.candidates.length === 2 && found.candidates.every(cardById))
+      return { route: 'clarify', cardId: null, candidates: found.candidates.slice(), byModel: true };
+    if (found.route !== 'unknown') return own;
+    return own.route === 'out_of_scope' ? own : { route: 'unknown', cardId: null, candidates: [], byModel: true };
+  }
+
+  // Is this message a problem to look up? Not a pick («۲»), a follow-up («نشد»), or something the rules settle themselves.
+  function wantsSearch(k, text) {
+    const raw = String(text == null ? '' : text), norm = normalize(raw);
+    if (raw.length > 1000 || !/\p{L}/u.test(raw)) return false;
+    if (k.pending && RX.yes.test(norm.match.replace(/[.!؟?]+$/, ''))) return false;
+    const own = route(classify(norm), isOutOfScope(norm));
+    if (rulesKeep(own, norm)) return false;
+    return !(k.cardId && (RX.solved.test(norm.match) || RX.failed.test(norm.match)) && !(own.route === 'answer' && own.cardId !== k.cardId));
+  }
+
   /* ---------- answers ---------- */
   const S = KB.strings;
   const faDigits = n => String(n).replace(/\d/g, d => '۰۱۲۳۴۵۶۷۸۹'[d]);
@@ -213,7 +235,7 @@
   }
 
   const reply = (r, lang, markdown, steps = []) =>
-    ({ route: r.route, cardId: r.cardId, candidates: r.candidates, lang, markdown, steps, source: 'guide' });
+    ({ route: r.route, cardId: r.cardId, candidates: r.candidates, lang, markdown, steps, source: r.byModel ? 'model' : 'guide' });
 
   function remember(k, text, rep) {
     k.turns.push({ role: 'user', text: String(text).slice(0, 1000), source: 'user' }, { role: 'assistant', text: rep.markdown, source: 'guide' });
@@ -221,16 +243,16 @@
     return rep;
   }
 
-  function answerCard(k, cardId, lang, norm, opts, from = 0) {
+  function answerCard(k, cardId, lang, norm, opts, from = 0, byModel = false) {
     const c = cardById(cardId);
     if (k.cardId !== cardId) { resetCase(k); k.cardId = cardId; noteFacts(k, norm); }
     k.step = from;
     const extra = from === 0 ? [...contextLines(c, opts.context, lang), ...codeLines(c, norm, lang)] : [];
     const out = renderCard(c, lang, extra, from);
-    return reply({ route: 'answer', cardId, candidates: [] }, lang, out.markdown, out.steps.slice());
+    return reply({ route: 'answer', cardId, candidates: [], byModel }, lang, out.markdown, out.steps.slice());
   }
 
-  // One turn of the conversation. opts.lang: 'auto' (default) | 'fa' | 'en'; opts.context: simulator choices.
+  // One turn of the conversation. opts.lang: 'auto' (default) | 'fa' | 'en'; opts.context: simulator choices; opts.found: see withFound.
   function respond(k, text, opts = {}) {
     const raw = String(text == null ? '' : text);
     if (opts.lang === 'fa' || opts.lang === 'en') k.langLock = opts.lang;
@@ -263,7 +285,7 @@
     noteFacts(k, norm);
     const open = k.cardId ? cardById(k.cardId) : null;
     const ranked = classify(open ? withoutFacts(norm) : norm);
-    const r = route(ranked, isOutOfScope(norm));
+    const r = withFound(route(ranked, isOutOfScope(norm)), opts.found, norm);
     const clearlyNew = r.route === 'answer' && r.cardId !== k.cardId;
 
     if (open && !clearlyNew) {
@@ -285,7 +307,7 @@
       }
     }
 
-    if (r.route === 'answer') return remember(k, raw, answerCard(k, r.cardId, lang, norm, opts));
+    if (r.route === 'answer') return remember(k, raw, answerCard(k, r.cardId, lang, norm, opts, 0, r.byModel));
     if (r.route === 'clarify') {
       k.pending = { candidates: r.candidates };
       return remember(k, raw, reply(r, lang, renderClarify(r.candidates, lang)));
@@ -370,5 +392,5 @@
     return { ok: true };
   }
 
-  global.PoshtibanGuide = Object.freeze({ normalize, detectLanguage, classify, route, respond, createCase, caseSummary, buildPrompt, noteLive, checkLiveAnswer, GUIDE_T });
+  global.PoshtibanGuide = Object.freeze({ normalize, detectLanguage, classify, route, respond, wantsSearch, createCase, caseSummary, buildPrompt, noteLive, checkLiveAnswer, GUIDE_T });
 })(window);
