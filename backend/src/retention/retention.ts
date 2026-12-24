@@ -103,7 +103,7 @@ export async function pruneExpiredAuth(now = new Date()): Promise<{ sessions: nu
 /** One request's personal fields (name, mobile, address, free text, event notes) are erased; code, type, status and dates stay. */
 export async function erasePersonalData(tx: Prisma.TransactionClient, id: string, now: Date, by: "retention" | "customer") {
   await tx.serviceRequest.update({ where: { id }, data: {
-    customerName: null, customerPhone: null, address: null, description: "", publicNote: null, closingNote: null,
+    customerName: null, customerPhone: null, address: null, locationLat: null, locationLng: null, description: "", publicNote: null, closingNote: null,
     escalationNote: null, appointmentNote: null, personalDataErasedAt: now } });
   await tx.requestEvent.updateMany({ where: { requestId: id }, data: { note: null } });
   await tx.auditLog.create({ data: { action: "request.personal_data_erased", target: id, details: { by } } });

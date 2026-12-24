@@ -16,7 +16,6 @@
 		X-Content-Type-Options "nosniff"
 		X-Frame-Options "DENY"
 		Referrer-Policy "strict-origin-when-cross-origin"
-		Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=()"
 		Cross-Origin-Opener-Policy "same-origin"
 		Cross-Origin-Resource-Policy "same-site"
 		-Server
@@ -25,11 +24,12 @@
 
 # Access log without secrets: password-reset and email-verification links carry a single-use token in the path or the
 # query, and the portal's /reset page sends it on in the Referer (audit F-10). The token is replaced by REDACTED.
+# The booking map's lookups carry a home's place and the words searched for (/api/map/*): the same.
 (access_log) {
 	log {
 		format filter {
-			request>uri regexp (reset-password/|[?&]token=)[^?&/#]+ ${1}REDACTED
-			request>headers>Referer regexp (reset-password/|[?&]token=)[^?&/#]+ ${1}REDACTED
+			request>uri regexp (reset-password/|[?&](?:token|lat|lng|q)=)[^?&/#]+ ${1}REDACTED
+			request>headers>Referer regexp (reset-password/|[?&](?:token|lat|lng|q)=)[^?&/#]+ ${1}REDACTED
 		}
 	}
 }
@@ -51,6 +51,21 @@
 	# service may be any https address (AI1), so connect-src keeps https:. 'wasm-unsafe-eval' lets the
 	# self-hosted Tesseract (photo text reading) run WebAssembly; it does not allow JavaScript eval.
 	header Content-Security-Policy "default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'sha256-TZGe06GlgzbAJzvSKxfkvbz5VtURMXcjinsqTiDuJqc='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' https:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
+	# The booking form's map (map.html) runs Neshan's scrambled script in a sandboxed frame. It gets its own policy: Neshan's
+	# addresses and nothing else, and only this site may show it. A sandboxed frame has no origin, so its files must be allowed
+	# cross-origin. "defer" sets a header last, after the lines above. The page itself may ask where the visitor is («جای من»).
+	header Permissions-Policy "camera=(), microphone=(), geolocation=(self), payment=()"
+	@map path /map.html
+	header @map {
+		Content-Security-Policy "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://*.neshan.org; connect-src https://*.neshan.org; base-uri 'none'; form-action 'none'; frame-ancestors 'self'"
+		X-Frame-Options "SAMEORIGIN"
+		defer
+	}
+	@mapfiles path /assets/vendor/neshan-leaflet-*/* /assets/js/map-frame.*
+	header @mapfiles {
+		Cross-Origin-Resource-Policy "cross-origin"
+		defer
+	}
 	encode zstd gzip
 	import api
 	# P-01: scripts, fonts and the share image carry a content hash in their name (assets/vendor/* has its version in the folder name), so browsers may keep them for a year
@@ -86,6 +101,7 @@
 
 portal.{$SITE_DOMAIN} {
 	import security
+	header Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=()"
 	header Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
 	encode zstd gzip
 	# Vite names these files by content hash, so they never change; index.html stays revalidated. Only files that exist get

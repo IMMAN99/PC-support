@@ -4,12 +4,13 @@ import { useSession } from "../session";
 import { api, exampleDate, faDate, faDigits, jalaliDateTimeToIso } from "../api";
 import { APPOINTMENT, CONTACT, EVENT_NOTES, REQUEST_STATUS, REQUEST_TOOL, REQUEST_TYPE, SAMPLE_LABEL } from "../fa";
 import { Card, ErrorNote, Icon, JalaliDateTime, StatusBadge, useAction, useConfirm } from "./ui";
+import { RouteMenu } from "./RouteMenu";
 import { StaffMoney, type StaffMoneyView } from "./StaffMoney";
 
 interface Detail {
   id: string; code: string; type: string; status: string; category: string; os: string | null; tool: string | null; description: string;
   customerName: string | null; hasPhone: boolean; contactMethod: string | null; preferredDate: string | null; preferredSlot: string | null;
-  visitChoice: string | null; address: string | null; escalationNote: string | null; appointmentKind: string | null; appointmentAt: string | null;
+  visitChoice: string | null; address: string | null; locationLat?: number | null; locationLng?: number | null; escalationNote: string | null; appointmentKind: string | null; appointmentAt: string | null;
   appointmentNote: string | null; publicNote: string | null; closingNote: string | null; waitingSince: string | null; isSample: boolean; urgent?: boolean;
   createdAt: string; assignee: { id: string; name: string } | null;
   events: { id: string; fromStatus: string | null; toStatus: string; note: string | null; createdAt: string; byCustomer?: boolean }[];
@@ -112,6 +113,7 @@ export function RequestDetail({ role }: { role: "technician" | "admin" }) {
             : <button type="button" className="btn-ghost" disabled={act.busy} onClick={() => void showPhone()}>نمایش شماره</button>}</p>}
           {d.contactMethod && <p className="small">روش تماس دلخواه: {CONTACT[d.contactMethod]}</p>}
           {d.address && <p className="small">نشانی: {d.address}</p>}
+          {d.locationLat != null && d.locationLng != null && <RouteMenu lat={d.locationLat} lng={d.locationLng} />}
           {!!d.customerDevices?.length && <>
             <h3>دستگاه‌های ثبت‌شده</h3>
             <ul className="small">{d.customerDevices.map((x) => <li key={x.id}>{[x.label, x.os, REQUEST_TOOL[x.tool] ?? x.tool].filter(Boolean).join(" · ")}

@@ -183,6 +183,9 @@ model ServiceRequest {
   preferredSlot        String?
   visitChoice          String?
   address              String?
+  // home visit: the point chosen on the map; shown, hidden and erased together with the address
+  locationLat          Float?
+  locationLng          Float?
   assigneeId           String?
   claimedAt            DateTime?
   waitingSince         DateTime?
