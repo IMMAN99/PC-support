@@ -22,7 +22,7 @@
     });
     // a map without one real tile is no map (no internet to Neshan, a wrong key, the day's quota used up)
     const drawn = () => [...box.querySelectorAll('img.leaflet-tile-loaded')].some((i) => /^https:\/\/tile\d*\.neshan\.org\//.test(i.src));
-    const until = Date.now() + 8000;
+    const until = Date.now() + 20000;   // the first contact with Neshan took 8 s on a real connection in Tehran
     const look = setInterval(() => {
       if (!drawn() && Date.now() < until) return;
       clearInterval(look);

@@ -51,12 +51,13 @@ async def map_in_its_frame(browser, site):
     """With the exact headers of deploy/Caddyfile and a fake Neshan: the sandboxed frame draws, reports positions, can't reach the page, asks only Neshan."""
     sys.path.insert(0, str(ROOT / "tools/ops"))
     from rehearse_production import caddy_headers
-    hs, asked, out, tiles = caddy_headers(), [], [], [True]
+    hs, asked, out, tiles, slow = caddy_headers(), [], [], [True], [0]
     png = base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGNgYGBgAAAABQABpfZFQAAAAABJRU5ErkJggg==")
     async def serve(r):
         path = r.request.url.split("/", 3)[3].split("?")[0]
         if not r.request.url.startswith("https://site.example/"):
             asked.append(r.request.url)
+            await asyncio.sleep(slow[0])
             if "/quota" in r.request.url: return await r.fulfill(status=204 if tiles[0] else 403, headers={"access-control-allow-origin": "*", "access-control-allow-headers": "*", "access-control-allow-methods": "*"})   # Neshan's own "key is good" answer
             return await (r.fulfill(body=png, content_type="image/png", headers={"access-control-allow-origin": "*"}) if tiles[0] else r.abort())
         if path == "": return await r.fulfill(body="<!doctype html><p id=secret>x</p>", content_type="text/html")
@@ -65,8 +66,8 @@ async def map_in_its_frame(browser, site):
             if not l["paths"] or any(fnmatch.fnmatch("/" + path, p) for p in l["paths"]): head[l["name"]] = l["value"]
         kind = {"html": "text/html", "js": "text/javascript", "css": "text/css", "png": "image/png"}[path.rsplit(".", 1)[1]]
         await r.fulfill(body=(site / path).read_bytes(), headers={**head, "Content-Type": kind})
-    for works in (True, False):
-        tiles[0] = works
+    for works, wait in ((True, 0), (True, 11), (False, 0)):   # 11 s: a first answer as slow as on the owner's connection (2026-12-24)
+        tiles[0], slow[0] = works, wait
         pg = await browser.new_page(); notes = []
         pg.on("console", lambda m: notes.append(m.text) if m.type == "error" and "ERR_FAILED" not in m.text and "status of 403" not in m.text else None)
         await pg.route("**/*", serve); await pg.goto("https://site.example/")
@@ -75,9 +76,9 @@ async def map_in_its_frame(browser, site):
               if (e.data.type === 'loaded') f.contentWindow.postMessage({ type: 'init', key: 'web.' + '0123456789abcdef'.repeat(2), lat: 35.7, lng: 51.4, dark: false }, '*');
               if (e.data.type === 'ready') f.contentWindow.postMessage({ type: 'go', lat: 35.75, lng: 51.42 }, '*');
               if (e.data.type === 'failed' || e.data.type === 'moved' && e.data.lat > 35.74) done(got); });
-            document.body.append(f); setTimeout(() => done(got), 12000); })""")
+            document.body.append(f); setTimeout(() => done(got), 26000); })""")
         want = [["loaded", "null", None, None], ["ready", "null", None, None], ["moved", "null", False, 35.75]] if works else [["loaded", "null", None, None], ["failed", "null", None, None]]
-        if got != want: out.append(f"works={works}: {got}")
+        if got != want: out.append(f"works={works} after {wait}s: {got}")
         if notes: out.append(f"works={works}: {notes[:3]}")
         await pg.close()
     if not asked or any(not re.match(r"https://(\w+\.)?neshan\.org/", u) for u in asked): out.append(f"asked {sorted(set(asked))[:5]}")

@@ -3186,7 +3186,7 @@ def map_case(ctx, tid, mode, lang="fa", w=1280):
             if u.startswith("/address"): return r.fulfill(status=200, json={"address": None if "35.66" in u else "تهران، محلهٔ نمونه، خیابان " + ("دوم" if "35.75" in u else "اول")})
             return r.fulfill(status=200, json={"items": [] if "zzz" in u else [{"title": "میدان نمونه", "address": "تهران، محلهٔ نمونه", "lat": 35.7, "lng": 51.4}, {"title": "خیابان نمونه", "address": "تهران، محلهٔ دور", "lat": 35.71, "lng": 51.41}]})
         c.route(re.compile(re.escape(ctx.site.origin) + r"/api/map"), api)
-        c.route(f"{ctx.site.origin}/map.html", lambda r: r.fulfill(status=200, content_type="text/html", body=FAKE_FRAME.replace("READY", "failed" if mode == "failed" else "ready")))
+        c.route(f"{ctx.site.origin}/map.html", lambda r: r.fulfill(status=200, content_type="text/html", body=FAKE_FRAME.replace("READY", "failed" if mode == "failed" else "ready").replace("tell({ type: 'ready' })", f"setTimeout(() => tell({{ type: 'ready' }}), {16000 if mode == 'slow' else 0})")))
         c.route(f"{ctx.site.origin}/api/requests", lambda r: (sent.append(json.loads(r.request.post_data)), r.fulfill(status=201, json={"code": "PC-ABC123"}))[1] if r.request.method == "POST" else r.fallback())
         c.grant_permissions(["geolocation"], origin=ctx.site.origin); c.set_geolocation({"latitude": 35.75, "longitude": 51.35})
         page.goto(ctx.site.url("?lang=en" if en else ""), wait_until="load"); settle(page); page.evaluate(FP_JS)
@@ -3196,9 +3196,14 @@ def map_case(ctx, tid, mode, lang="fa", w=1280):
         page.evaluate("() => openBookingModal('ram')"); page.click('[data-onclick="bookingStep1Next()"]'); page.wait_for_timeout(200)
         out = {"nothing_before_the_choice": _ck(calls == [], str(calls))}
         page.check('input[name="bookVisitChoice"][value="visit"]')
+        if mode == "slow":   # a slow connection: the first tile comes after 16 s, and the map is still there
+            out["map_waits"] = _ck(poll(page, "() => 'ready' in document.getElementById('bookMapBox').dataset", 19000) and page.is_visible("#bookMapWrap iframe"), "still shown after 16 s")
+            return result(tid, out)
         if mode != "ok":
             page.wait_for_timeout(700)
             out["no_map"] = _ck(not page.is_visible("#bookMapWrap") and page.evaluate("!document.querySelector('#bookMapWrap iframe')"), "map hidden")
+            page.check('input[name="bookVisitChoice"][value="office"]'); page.check('input[name="bookVisitChoice"][value="visit"]'); page.wait_for_timeout(500)
+            out["asked_again_only_after_a_failure"] = _ck(calls.count("") == (2 if mode == "failed" else 1), str(calls))
             page.fill("#bookAddressInput", "تهران، خیابان نمونه")
         else:
             out["map"] = _ck(poll(page, "() => 'ready' in document.getElementById('bookMapBox').dataset", 3000), "frame ready")
@@ -3254,7 +3259,7 @@ def map_case(ctx, tid, mode, lang="fa", w=1280):
 
 
 def run_map(ctx):
-    return [map_case(ctx, "map_fa_1280", "ok"), map_case(ctx, "map_fa_320", "ok", w=320), map_case(ctx, "map_en_375", "ok", "en", 375), map_case(ctx, "map_nokey", "nokey"), map_case(ctx, "map_failed", "failed", w=375)]
+    return [map_case(ctx, "map_fa_1280", "ok"), map_case(ctx, "map_fa_320", "ok", w=320), map_case(ctx, "map_en_375", "ok", "en", 375), map_case(ctx, "map_nokey", "nokey"), map_case(ctx, "map_failed", "failed", w=375), map_case(ctx, "map_slow", "slow")]
 
 
 def remote_form_parts(page):
