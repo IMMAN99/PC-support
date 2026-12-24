@@ -1742,15 +1742,132 @@
       const row = document.getElementById('remoteUrgentRow');
       return !!row && !row.classList.contains('hidden') && document.getElementById('remoteUrgentCheck').checked;
     }
-    function sendWithoutUrgent() {
-      document.getElementById('remoteUrgentCheck').checked = false;
-      document.getElementById('remoteForm').requestSubmit();
+    /* Credit check: one routine for every option that holds credits when the request is sent (home visit, urgent). The customer signs in,
+       hears whether the credit is enough, buys or takes the free choice, and goes on. Only an early answer: the server checks again and
+       holds the credits when the request is sent, so a check that fails or is slow never stops anyone.
+       step: 'wait' | 'signin' | 'ok' | 'free' | 'short'; none = nothing to say. */
+    const CREDIT_KINDS = {
+      visit: { box: 'bookCredit', phone: 'bookPhoneInput', fee: () => VISIT_FEE, free: K('credit.other.visit'),
+        other: () => { document.querySelector('input[name="bookVisitChoice"][value="office"]').checked = true; updateBookVisitChoice(); goToBookingStep(2); } },
+      urgent: { box: 'remoteCredit', phone: 'remotePhoneInput', fee: () => (URGENT_OFFER && URGENT_OFFER.urgentFeeCredits) || 0, free: K('credit.other.urgent'),
+        other: () => { const c = document.getElementById('remoteUrgentCheck'); c.checked = false; urgentChanged(); document.getElementById('remoteSubmitBtn').focus(); } }
+    };
+    const creditState = {};   // kind -> { step, have, paying, phone, asked }
+    let signedInEarly = false;   // the check made this customer's account: the "sent" page still says the panel is ready
+    function setCredit(kind, st) { creditState[kind] = st; renderCredit(kind); }
+    function renderCredit(kind) {
+      const k = CREDIT_KINDS[kind], box = document.getElementById(k.box), st = creditState[kind], fee = k.fee() && ((st && st.fee) || k.fee());
+      const had = box.contains(document.activeElement);
+      const key = st && fee > 0 ? [st.step, st.have, st.paying, fee, curLang(), PORTAL_BASE].join('|') : '';
+      if (box.dataset.key === key) return;   // the presence answer comes every 30 seconds: what is being typed or focused stays
+      box.dataset.key = key;
+      box.replaceChildren();
+      box.hidden = !key;
+      if (!key) return;
+      const add = (parent, tag, text, cls) => { const e = document.createElement(tag); if (text) e.textContent = text; if (cls) e.className = cls; parent.append(e); return e; };
+      const nums = { fee: fmtNum(fee), have: fmtNum(st.have || 0), missing: fmtNum(fee - (st.have || 0)) };
+      box.dataset.step = st.step;
+      if (st.step === 'wait') add(box, 'p', T('credit.wait'));
+      if (st.step === 'ok') add(box, 'p', T('credit.ok', nums));
+      if (st.step === 'free') add(box, 'p', T('credit.free'));
+      if (st.step === 'signin') {
+        add(box, 'b', T('credit.signin.title'));
+        add(box, 'p', T('credit.signin.text', nums));
+        const label = add(box, 'label', T('credit.signin.phone')), input = document.createElement('input'), err = document.createElement('p');
+        Object.assign(input, { type: 'tel', id: k.box + 'Phone', value: st.phone, maxLength: 11, dir: 'ltr', inputMode: 'numeric', autocomplete: 'tel' });
+        label.htmlFor = input.id;
+        Object.assign(err, { id: k.box + 'PhoneError', className: 'pp-field-error', hidden: true });
+        input.addEventListener('input', () => { st.phone = input.value; });
+        input.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); creditSignIn(kind); } });   // the remote window is one form: Enter must not send it
+        box.append(input, err);
+        const b = add(add(box, 'div', '', 'pp-credit-acts'), 'button', T('credit.signin.send'));
+        b.type = 'button';
+        b.addEventListener('click', () => creditSignIn(kind));
+      }
+      if (st.step === 'short') {
+        add(box, 'b', T('credit.short', nums));
+        if (st.paying) add(box, 'p', T('credit.paying'));
+        const acts = document.createElement('div');
+        acts.className = 'pp-credit-acts';
+        if (PORTAL_BASE !== null) {
+          add(box, 'p', T('credit.short.hint'));
+          const a = add(acts, 'a', T('credit.buy'));
+          Object.assign(a, { href: `${PORTAL_BASE}/customer/credits?lang=${curLang()}&need=${fee - st.have}`, target: '_blank', rel: 'noopener noreferrer' });
+          add(a, 'span', ' ' + T('link.newtab'), 'sr-only');
+        }
+        const other = add(acts, 'button', T(k.free));
+        other.type = 'button';
+        other.addEventListener('click', k.other);
+        box.append(acts);
+      }
+      if (had) creditFocus(kind);   // the focused control was redrawn: the keyboard stays in the box
     }
+    const creditFocus = kind => { const b = document.getElementById(CREDIT_KINDS[kind].box); (b.querySelector('input, a, button') || b).focus(); };
+    /* true: go on. quiet: the customer came back to the tab, so nothing moves and an unanswered check leaves the box as it is. */
+    async function creditGate(kind, quiet) {
+      const k = CREDIT_KINDS[kind], was = creditState[kind], fee = k.fee(), from = document.activeElement;
+      const calm = () => { const e = document.activeElement; return e === from || e === document.body || document.getElementById(k.box).contains(e); };   // nobody is typing elsewhere
+      if (!(fee > 0) || API_BASE === null) { setCredit(kind, null); return true; }
+      const mine = { step: 'wait', asked: performance.now() };
+      if (quiet) Object.assign(mine, was, { asked: mine.asked });
+      setCredit(kind, mine);
+      let r = null;
+      try { r = await apiCall('/api/customer/credit-check', undefined, { timeout: 5000 }); } catch (_) {}
+      if (creditState[kind] !== mine) return false;   // another choice or a newer check meanwhile
+      const d = r && r.status === 200 ? r.data : null, put = st => setCredit(kind, Object.assign({ asked: mine.asked, fee: k.fee() }, st));
+      if (r && r.status === 401) {
+        customerSession = null;
+        renderCustomerSession();
+        put({ step: 'signin', phone: document.getElementById(k.phone).value });
+        if (!quiet && calm()) creditFocus(kind);
+        return false;
+      }
+      if (!d || !Number.isInteger(d.available)) {   // no answer, or staff: the server decides when the request is sent
+        if (!quiet) setCredit(kind, null);
+        return !quiet;
+      }
+      if (!customerSession) loadCustomerSession();   // signed in on another tab
+      if (kind === 'urgent' && d.freeUrgent) { put({ step: 'free' }); return true; }
+      if (d.available >= k.fee()) { put({ step: 'ok', have: d.available }); return true; }
+      put({ step: 'short', have: d.available, paying: d.paying === true });
+      if (!quiet && calm()) creditFocus(kind);
+      return false;
+    }
+    async function creditSignIn(kind) {
+      const k = CREDIT_KINDS[kind], input = document.getElementById(k.box + 'Phone'), phone = normalizeFaDigits(input.value.trim());
+      const ok = /^09[0-9]{9}$/.test(phone);
+      setFieldError(input, k.box + 'PhoneError', ok ? null : K('form.phone.invalid'));
+      if (!ok) return input.focus();
+      document.getElementById(k.phone).value = input.value.trim();   // the form below needs the same number
+      const signedIn = await requirePhoneCode(phone, input);
+      if (!signedIn) return;
+      if (signedIn === 'new') signedInEarly = true;
+      if (kind === 'visit') bookingWhereNext(); else creditGate(kind);
+    }
+    function urgentChanged() {
+      renderUrgentOffer();
+      if (urgentAsked()) creditGate('urgent'); else setCredit('urgent', null);
+    }
+    // back from the buy page: look again, for a box in sight that said "not enough", at most once in 3 seconds
+    function creditRecheck() {
+      if (document.hidden) return;
+      for (const kind in CREDIT_KINDS) {
+        const st = creditState[kind];
+        if (st && st.step === 'short' && performance.now() - st.asked >= 3000 && document.getElementById(CREDIT_KINDS[kind].box).offsetParent) creditGate(kind, true);
+      }
+    }
+    window.addEventListener('focus', creditRecheck);
+    document.addEventListener('visibilitychange', creditRecheck);
 
     /* یک تابع، همهٔ نقاط نمایش وضعیت را پر می‌کند (سه حالت: online / offline / unknown) */
     function renderPresence() {
       renderUrgentOffer();
       renderVisitFee();
+      for (const kind in CREDIT_KINDS) {
+        renderCredit(kind);
+        const st = creditState[kind];
+        if (st && st.fee !== undefined && st.step !== 'signin' && CREDIT_KINDS[kind].fee() > 0 && st.fee !== CREDIT_KINDS[kind].fee()) creditGate(kind, true);   // the fee was changed: the numbers are old
+      }
       const state = getPresenceState();
       const n = state === 'unknown' ? null : PRESENCE_ONLINE;
       const online = state === 'online';
@@ -1859,7 +1976,7 @@
       if (API_BASE === null) throw Object.assign(new Error('NO_API'), { networkError: true });   // no server configured: a connection failure
       const ctrl = new AbortController();
       let timedOut = false;
-      const timer = setTimeout(() => { timedOut = true; ctrl.abort(); }, 10000);   // 5.8: the flag is set just before abort()
+      const timer = setTimeout(() => { timedOut = true; ctrl.abort(); }, (opts && opts.timeout) || 10000);   // 5.8: the flag is set just before abort()
       try {
         const res = await fetch(API_BASE + path, {
           method: body === undefined ? 'GET' : 'POST',
@@ -1932,7 +2049,7 @@
        instead of the login entries; in the phone menu «همکاری با ما» stays. The menu is a light disclosure (not a dialog):
        Esc, an outside click or choosing an item closes it; with a mouse it also opens on hover and closes shortly after the pointer leaves. */
     const PORTAL_LINKS = { loginCustomer: '/customer/signin', drawerLoginCustomer: '/customer/signin', loginTech: '/signin',
-      drawerLoginTech: '/signin', loginJoin: '/signup', drawerJoin: '/signup', footJoin: '/signup', menuPanel: '/customer', drawerPanel: '/customer', buyCredits: '/customer/credits', urgentBuy: '/customer/credits', bookVisitBuy: '/customer/credits', bookSummaryBuy: '/customer/credits' };
+      drawerLoginTech: '/signin', loginJoin: '/signup', drawerJoin: '/signup', footJoin: '/signup', menuPanel: '/customer', drawerPanel: '/customer', buyCredits: '/customer/credits', bookVisitBuy: '/customer/credits', bookSummaryBuy: '/customer/credits' };
     let loginHoverOpen = false, loginHoverTimer = 0;   // opened by hover (so a click keeps it open) / pending hover close
     function renderPortalLinks() {
       const on = PORTAL_BASE !== null, user = on && !!customerSession;
@@ -1946,7 +2063,7 @@
       const dn = document.getElementById('drawerName');
       if (dn) dn.textContent = name;
       const show = { loginWrap: on, loginBtn: on, loginCustomer: !user, loginTech: !user, loginJoin: !user, menuPanel: user, menuSignOut: user,
-        drawerName: !!name, drawerLoginCustomer: !user, drawerLoginTech: !user, drawerPanel: user, drawerSignOut: user, drawerJoin: on, footJoin: on, buyCredits: on, urgentBuy: on, bookVisitBuy: on, bookSummaryBuy: on };
+        drawerName: !!name, drawerLoginCustomer: !user, drawerLoginTech: !user, drawerPanel: user, drawerSignOut: user, drawerJoin: on, footJoin: on, buyCredits: on, bookVisitBuy: on, bookSummaryBuy: on };
       for (const id in show) { const el = document.getElementById(id); if (el) el.hidden = !(on && show[id]); }
       // W2 5.6: portal links carry the shown language (?lang=fa|en); the portal validates it on its own (P2)
       const I = window.PoshtibanI18n, lang = I && typeof I.shown === 'function' && I.shown() === 'en' ? 'en' : 'fa';
@@ -2008,6 +2125,8 @@
       if (!r || r.status !== 200) return;   // still signed in on the server: keep showing it
       const was = customerSession;
       customerSession = null;
+      signedInEarly = false;
+      for (const kind in CREDIT_KINDS) setCredit(kind, null);
       renderCustomerSession();
       // F-a: the next person on a shared computer must not see the number and name the session filled in;
       // anything the visitor typed themselves (a different name) stays
@@ -2022,12 +2141,14 @@
        false when closed. Everything typed stays in the form underneath. */
     const PHONE_CODE_COPY = { wrong: K('phonecode.wrong'), tooMany: K('phonecode.toomany') };   // keys
     let phoneCodeState = null;   // { phone, field, done, timer } while the popup is open
-    function requirePhoneCode(phone) {
+    /* back: the field of a credit check. Nothing is sent after that code, so the window says so, and a close goes back to the field. */
+    function requirePhoneCode(phone, back) {
       return new Promise(done => {
-        const field = CUSTOMER_FIELDS.map(([id]) => document.getElementById(id)).find(e => e && e.offsetParent !== null);
-        phoneCodeState = { phone, field, done, timer: null };
+        const field = back || CUSTOMER_FIELDS.map(([id]) => document.getElementById(id)).find(e => e && e.offsetParent !== null);
+        phoneCodeState = { phone, field, back, done, timer: null };
         document.getElementById('phoneCodeText').textContent =
-          T('phonecode.text', { phone: fmtDigits(phone) });
+          T(back ? K('phonecode.text.credit') : K('phonecode.text'), { phone: fmtDigits(phone) });
+        document.getElementById('phoneCodeSubmit').textContent = T(back ? K('phonecode.submit.credit') : K('phonecode.submit'));
         const input = document.getElementById('phoneCodeInput');
         input.value = '';
         const modal = document.getElementById('phoneCodeModal');
@@ -2106,7 +2227,7 @@
       if (ok || !st.field) return;
       // The dialog helper hands focus back to the send button, which is disabled while the request waits:
       // «شماره را اشتباه زدم» goes to the phone field; any other close goes to the re-enabled send button.
-      if (editNumber) queueMicrotask(() => st.field.focus());
+      if (editNumber || st.back) queueMicrotask(() => st.field.focus());
       else setTimeout(() => { const b = st.field.form && st.field.form.querySelector('[type="submit"]'); if (b) b.focus(); });
     }
 
@@ -2121,7 +2242,7 @@
       const sig = JSON.stringify(body);
       if (!pendingRequestKey || pendingRequestKey.sig !== sig) pendingRequestKey = { sig, key: newRequestKey() };
       body = Object.assign({}, body, { clientKey: pendingRequestKey.key });
-      let newPanel = false;
+      let newPanel = signedInEarly;
       try {
         // W1-1: post first; the server asks for a code (401) only when this browser is not signed in. The page's own
         // idea of the session can be stale (signed in on another tab, or the first session check failed).
@@ -2136,6 +2257,7 @@
         }
         if (r.status === 201 && r.data && /^PC-[A-Z0-9]{6}$/.test(r.data.code)) {
           pendingRequestKey = null;
+          signedInEarly = false;
           if (!customerSession) await loadCustomerSession();   // signed in elsewhere: the server filed it under that number
           lastSubmittedLast4 = (customerSession ? customerSession.phone : body.phone).slice(-4);
           return { ok: true, code: r.data.code, newPanel };
@@ -3210,6 +3332,7 @@ other: { name: "کار دیگر", type: "توضیح تو" }
     function updateBookVisitChoice() {
       const wrap = document.getElementById('bookAddressWrap');
       const visit = getBookVisitChoice() === 'visit';
+      if (!visit) setCredit('visit', null);
       renderVisitFee();
       if (wrap) wrap.classList.toggle('hidden', !visit);
       if (visit && wrap?.offsetParent) window.bookMap?.show();   // the first request to our map service comes with this choice, not before
@@ -3320,11 +3443,18 @@ other: { name: "کار دیگر", type: "توضیح تو" }
         closedMeanwhile();
         return;
       }
+      if (!result.ok && result.code === 'NOT_ENOUGH_CREDITS') {   // spent meanwhile: the same box, with fresh numbers
+        await refreshPresence();   // the fee may have been changed, or never have arrived
+        goToBookingStep('where', true);
+        if (await creditGate('visit')) showToast(result.message);
+        return;
+      }
       if (!result.ok) {
         showFormError('bookSubmitError', result.message);   // F-01: shown once, under the form (a toast covered the button on phones)
         return;
       }
       playHapticSound('success');
+      setCredit('visit', null);   // the next request asks again
 
       const successCode = document.getElementById("bookSuccessCode");
       const successName = document.getElementById("bookSuccessName");
@@ -3856,8 +3986,7 @@ other: { name: "کار دیگر", type: "توضیح تو" }
     async function handleRemoteSubmit(e) {
       e.preventDefault();
       showFormError('remoteSubmitError', '');
-      const urgentShort = document.getElementById('remoteUrgentShort'), urgent = urgentAsked();
-      urgentShort.classList.add('hidden');
+      const urgent = urgentAsked();
       if (validateRemoteForm()) return;
 
       const nameEl = document.getElementById("remoteNameInput");
@@ -3885,13 +4014,14 @@ other: { name: "کار دیگر", type: "توضیح تو" }
       if (btn) btn.disabled = true;
       let result;
       try {
+      if (urgent && creditState.urgent && !['ok', 'free'].includes(creditState.urgent.step) && !(await creditGate('urgent'))) return;
       result = await submitServiceRequest({
         ...(urgent ? { urgent } : {}),
         type: 'remote', name: clientName, phone, os: osLabel, category, tool: TOOL_KEYS[tool] || 'unknown',
         contactMethod: CONTACT_KEYS[channel] || 'phone', consent: true, description: problem
       });
       } finally { if (btn) btn.disabled = false; }   // 5.8: the loading state always clears
-      if (!result.ok && urgent && result.code === 'NOT_ENOUGH_CREDITS') { urgentShort.classList.remove('hidden'); return; }
+      if (!result.ok && urgent && result.code === 'NOT_ENOUGH_CREDITS' && !(await creditGate('urgent'))) return;
       if (!result.ok) {
         showFormError('remoteSubmitError', result.message);   // F-01: shown once, under the form (a toast covered the button on phones)
         return;
@@ -3899,7 +4029,7 @@ other: { name: "کار دیگر", type: "توضیح تو" }
       const code = result.code;
       const promise = urgent && URGENT_OFFER ? T('rsuccess.next.urgent', { minutes: fmtNum(URGENT_OFFER.urgentMinutes) }) : '';
       document.getElementById('remoteUrgentCheck').checked = false;   // the next request decides again
-      renderUrgentOffer();
+      urgentChanged();
 
       const codeEl = document.getElementById("remoteSuccessCode");
       const nextEl = document.getElementById("remoteSuccessNext");
@@ -4156,7 +4286,12 @@ other: { name: "کار دیگر", type: "توضیح تو" }
       if (show && !ok) el.focus();
       return ok && (getBookVisitChoice() !== 'visit' || !window.bookMap || window.bookMap.ok(show));
     }
-    function bookingWhereNext() { if (bookWhereOk(true)) goToBookingStep(2); }
+    async function bookingWhereNext() {
+      if (!bookWhereOk(true)) return;
+      if (getBookVisitChoice() === 'visit' && !(await creditGate('visit'))) return;
+      // the window may have been closed, or the choice or address changed, while the server answered
+      if (document.getElementById('bookingStepWhere').offsetParent && bookWhereOk(true)) goToBookingStep(2);
+    }
     function dimLabelWhenUnchecked(input) {
       input.closest('label').classList.toggle('opacity-60', !input.checked);
     }

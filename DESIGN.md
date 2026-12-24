@@ -35,3 +35,6 @@ Rules the owner set for every page (public site and portal). Read before buildin
 - **A tab label never wraps onto a second line, and a tab row never wraps or stacks; when the tabs don't fit, the row scrolls sideways (`.pp-seg`).**
   Why: owner decision.
   <!-- 2026-12-06: "A label MUST never wrap; if the tabs don't fit, the row scrolls sideways." Applies to every tab bar. -->
+- **An option that holds credits says whether the customer has enough as soon as it is chosen: sign in first, then enough / not enough with the missing number, a buy link in a new tab and the free choice; back from buying it looks again by itself.** Use `creditGate()` on the site and `CreditCheck` in the portal for every new option of this kind. The server's own check when the request is sent always stays.
+  Why: nobody should fill in a whole form and only then hear that the credit is short.
+  <!-- 2026-12-24: "the site must check and see if the account has at least that amount and then let it accept otherwise must say buy credits, if the customer is not logged in first login and then check ... this should be a routine of our website" -->

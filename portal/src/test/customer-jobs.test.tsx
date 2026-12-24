@@ -62,7 +62,7 @@ describe("customer job money", () => {
     show("/customer/requests/PC-1");
     fireEvent.click(await screen.findByRole("button", { name: "قبول و نگه‌داشتن اعتبار" }));
     expect(await screen.findByText("اعتبارت کافی نیست. اول از «اعتبار من» اعتبار بخر.")).toBeTruthy();
-    expect(screen.getByRole("link", { name: "خرید اعتبار" }).getAttribute("href")).toBe("/customer/credits");
+    expect(screen.getByRole("link", { name: "خرید اعتبار" }).getAttribute("href")).toBe("/customer/credits?need=1");
   });
   it("done shows confirm and dispute; dispute sends the reason", async () => {
     routes["GET /api/customer/requests/PC-1"] = () => [200, DETAIL([QUOTE({ status: "done", payMethod: "credits", doneAt: new Date().toISOString() })], { status: "resolved" })];

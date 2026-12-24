@@ -31,7 +31,7 @@ API_ROUTES = {
     ("GET", "/api/map"), ("GET", "/api/map/address"), ("GET", "/api/map/search"),
     ("GET", "/api/presence"), ("GET", "/api/human-check"), ("POST", "/api/requests"), ("POST", "/api/requests/track"),
     ("POST", "/api/auth/phone-number/send-otp"), ("POST", "/api/auth/phone-number/verify"),
-    ("GET", "/api/auth/get-session"), ("POST", "/api/auth/sign-out"),
+    ("GET", "/api/auth/get-session"), ("POST", "/api/auth/sign-out"), ("GET", "/api/customer/credit-check"),
 }
 MAX_API_BODY = 16 * 1024
 # Talk to the local backend directly, never through an outbound proxy from the environment.

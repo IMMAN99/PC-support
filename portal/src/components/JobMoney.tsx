@@ -1,7 +1,8 @@
 import { useState, type FormEvent } from "react";
 import { Link } from "react-router";
-import { api, ApiError, CREDIT_TOMAN } from "../api";
-import { ErrorNote, useAction } from "./ui";
+import { api, CREDIT_TOMAN } from "../api";
+import { CreditCheck, RefusalNote } from "./CreditCheck";
+import { useAction } from "./ui";
 
 export interface QuoteView {
   id: string; kind: "job" | "visit_fee" | "urgent_fee"; status: string; listCredits: number; offPercent: number; credits: number; reason: string | null;
@@ -24,6 +25,7 @@ export function JobMoney({ code, onsite, money, reload }: { code: string; onsite
   const act = useAction();
   const [disputing, setDisputing] = useState<string | null>(null);
   const [reason, setReason] = useState("");
+  const [known, setKnown] = useState<boolean | null>(null);
   const call = (id: string, what: string, json: Record<string, unknown> = {}) => act.run(async () => {
     await api(`/api/customer/requests/${code}/quotes/${id}/${what}`, { method: "POST", json }); setDisputing(null); setReason(""); await reload();
   });
@@ -33,7 +35,6 @@ export function JobMoney({ code, onsite, money, reload }: { code: string; onsite
   const job = money.quotes.filter((q) => q.kind === "job" && (q.status !== "cancelled" || q.payMethod === "direct")).at(-1);
   // paid to the technician but ended not fixed / cancelled: the customer can still object (the server checks the time limit)
   const directEnded = job?.payMethod === "direct" && (job.status === "not_fixed" || job.status === "cancelled");
-  const short = act.error instanceof ApiError && act.error.code === "NOT_ENOUGH_CREDITS";
   const disputeForm = (q: QuoteView) => disputing === q.id && (
     <form onSubmit={(e) => sendDispute(e, q.id)}>
       <label className="field"><span>دلیل اعتراض</span><textarea className="user-text" required maxLength={1000} value={reason} onChange={(e) => setReason(e.target.value)} /></label>
@@ -45,8 +46,7 @@ export function JobMoney({ code, onsite, money, reload }: { code: string; onsite
   return (
     <section className="card">
       <h2>هزینه</h2>
-      <ErrorNote error={act.error} />
-      {short && <p className="small"><Link to="/customer/credits">خرید اعتبار</Link></p>}
+      <RefusalNote error={act.error} known={known} />
       {urgent && <p>هزینهٔ فوری: {n(urgent.credits)} اعتبار ({feeState(urgent)})</p>}
       {fee && <div>
         <p>هزینهٔ آمدن کارشناس: {n(fee.credits)} اعتبار ({feeState(fee)})</p>
@@ -60,8 +60,9 @@ export function JobMoney({ code, onsite, money, reload }: { code: string; onsite
         {job.offPercent > 0 && <p className="small">قیمت: {n(job.listCredits)} اعتبار · {n(job.offPercent)}٪ تخفیف اولین کار</p>}
         <p>{n(job.credits)} اعتبار{onsite ? ` (${n(job.tomanValue ?? job.credits * CREDIT_TOMAN)} تومان)` : ""}</p>
         <p className="muted small">{onsite ? ONSITE_LINE : REMOTE_LINE}</p>
+        {job.status === "sent" && job.credits > 0 && <CreditCheck key={job.id} fee={job.credits} error={act.error} onKnown={setKnown} />}
         {job.status === "sent" && <div className="row-actions">
-          <button type="button" className="btn-primary" disabled={act.busy} onClick={() => void call(job.id, "accept", { pay: "credits" })}>{onsite ? "پرداخت با اعتبار" : "قبول و نگه‌داشتن اعتبار"}</button>
+          <button type="button" className="btn-primary" disabled={act.busy || known === true} onClick={() => void call(job.id, "accept", { pay: "credits" })}>{onsite ? "پرداخت با اعتبار" : "قبول و نگه‌داشتن اعتبار"}</button>
           {onsite && <button type="button" className="btn-ghost" disabled={act.busy} onClick={() => void call(job.id, "accept", { pay: "direct" })}>پرداخت مستقیم به کارشناس</button>}
           <button type="button" className="btn-danger-link" disabled={act.busy} onClick={() => void call(job.id, "decline")}>رد</button>
         </div>}

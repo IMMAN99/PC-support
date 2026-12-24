@@ -29,8 +29,8 @@ Tick each line on **your own Windows computer**. Persian version: [`manual-test.
 
 - [ ] D1. Website → «پیگیری درخواست» → the code from B4 and the last 4 digits of its mobile. → «تمام شد», the four steps green, your note under «یادداشت کارشناس».
 - [ ] D2. Same code with wrong digits. → «درخواستی پیدا نشد».
-- [ ] D3. Booking: «رزرو نوبت حضوری» → a service → «کارشناس پیش من بیاید» without an address → continue to the end → «ثبت درخواست ✓». → It goes back to step 1 and asks for the address.
-- [ ] D4. Add an address and send. → Without credit: «اعتبارت برای هزینهٔ آمدن کارشناس کافی نیست. اول از «اعتبار من» اعتبار بخر.» (a visit holds 50 credits). Buy credit as in J1, then send again. → «درخواستت ثبت شد» and «کارشناس برای قطعی کردن زمان و نشانی با تو تماس می‌گیرد.»; the checklist said «قبل از آمدن کارشناس:».
+- [ ] D3. Booking: «رزرو نوبت حضوری» → a service → «کارشناس پیش من بیاید» without an address → «ادامه: انتخاب زمان». → It stays there and asks for the address.
+- [ ] D4. Signed out, add an address and press «ادامه». → «برای ادامه وارد شو»; type the mobile, «ارسال کد», then the code. → Without credit: «۵۰ اعتبار لازم است. تو ۰ داری و ۵۰ کم داری.» «خرید اعتبار» opens the buy page in a new tab with 50 filled in. Buy as in J1 and come back to the first tab. → «اعتبار تو ۵۰ است؛ کافی است.» and «ادامه» opens the calendar. Send. → «درخواستت ثبت شد» and «کارشناس برای قطعی کردن زمان و نشانی با تو تماس می‌گیرد.»; the checklist said «قبل از آمدن کارشناس:».
 - [ ] D5. Booking with «دستگاه را به دفتر می‌آورم». → Success says «…تا آن موقع لطفاً به دفتر نیا.» and shows the office address.
 
 ## E. Admin

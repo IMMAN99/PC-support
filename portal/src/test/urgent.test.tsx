@@ -66,14 +66,19 @@ describe("urgent requests: the form", () => {
   it("sends urgent; with too little credit offers buying or sending without it, keeping the form", async () => {
     routes["POST /api/requests"] = (b) => b?.urgent ? [409, { message: "NOT_ENOUGH_CREDITS" }] : [201, { code: "PC-AAA111" }];
     routes["GET /api/customer/requests/PC-AAA111"] = () => [200, detail({ urgent: false, priority: false }, [])];
+    let have = 40;
+    routes["GET /api/customer/credit-check"] = () => [200, { available: have, freeUrgent: false, paying: false }];
     show("/customer/new");
     fireEvent.click(await screen.findByRole("checkbox", { name: SWITCH }));
     fireEvent.change(screen.getByLabelText("مشکلت را کوتاه بنویس"), { target: { value: "وای‌فای قطع است" } });
     fireEvent.click(screen.getByRole("checkbox", { name: /اجازه می‌دهم/ }));
+    await screen.findByText(/کافی است/);
+    have = 10;   // spent meanwhile: the server refuses
     fireEvent.click(screen.getByRole("button", { name: "ثبت درخواست" }));
-    expect(await screen.findByText("اعتبارت برای درخواست فوری کافی نیست.")).toBeTruthy();
-    expect(screen.getByRole("link", { name: "خرید اعتبار" }).getAttribute("href")).toBe("/customer/credits");
-    fireEvent.click(screen.getByRole("button", { name: "ارسال بدون فوری" }));
+    expect(await screen.findByText("۳۰ اعتبار لازم است. تو ۱۰ داری و ۲۰ کم داری.")).toBeTruthy();
+    expect(screen.getByRole("link", { name: "خرید اعتبار" }).getAttribute("href")).toBe("/customer/credits?need=20");
+    fireEvent.click(screen.getByRole("button", { name: "بدون فوری ادامه می‌دهم" }));
+    fireEvent.click(screen.getByRole("button", { name: "ثبت درخواست" }));
     await waitFor(() => expect(sent("POST", "/api/requests").length).toBe(2));
     const [a, b] = sent("POST", "/api/requests").map((c) => c.body!);
     expect([a.urgent, b.urgent, b.description]).toEqual([true, undefined, "وای‌فای قطع است"]);
@@ -86,13 +91,14 @@ describe("a home visit: the fee is shown before sending", () => {
     fireEvent.click(await screen.findByRole("radio", { name: "کارشناس پیش من بیاید" }));
   };
   it("shows the fee, its rules and the buy link for a visit only", async () => {
+    routes["GET /api/customer/credit-check"] = () => [200, { available: 0, freeUrgent: false, paying: false }];
     show("/customer/new?type=onsite");
     await screen.findByRole("heading", { name: "درخواست جدید" });
     await waitFor(() => expect(sent("GET", "/api/presence").length).toBe(2));
     expect(screen.queryByText(/هزینهٔ آمدن کارشناس/)).toBeNull();
     fireEvent.click(screen.getByRole("radio", { name: "کارشناس پیش من بیاید" }));
     expect((await screen.findByText(/هزینهٔ آمدن کارشناس/)).textContent).toBe("هزینهٔ آمدن کارشناس ۵۰ اعتبار (۳۵۰٬۰۰۰ تومان) است. با ثبت درخواست، این اعتبار نگه داشته می‌شود و وقتی کارشناس رسید برداشته می‌شود. اگر پیش از آن درخواست لغو شود، برمی‌گردد؛ اگر در زمان ویزیت نباشی، برنمی‌گردد. هزینهٔ خود کار جداست.");
-    expect(screen.getByRole("link", { name: "خرید اعتبار" }).getAttribute("href")).toBe("/customer/credits");
+    expect((await screen.findByRole("link", { name: "خرید اعتبار" })).getAttribute("href")).toBe("/customer/credits?need=50");
   });
   it("follows the server's setting", async () => {
     routes["GET /api/presence"] = () => [200, { ...PRESENCE, visitFeeCredits: 40 }];

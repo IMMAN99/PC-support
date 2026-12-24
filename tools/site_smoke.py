@@ -31,7 +31,7 @@ MATRIX_WIDTHS = (320, 375, 768, 1024, 1280, 1440)
 HEADER_WIDTHS = (320, 360, 375)
 GROUP_NAMES = ("matrix", "focus", "visibility", "header", "zoom", "lang", "loader", "probes", "blocked", "partial",
                "recovery", "layers", "hero", "tiles", "tabs", "remote", "ai", "plans", "office", "faq", "consent", "perf", "links", "direction_mirror",
-               "production", "v3shell", "v3sections", "v3bg", "aifail", "drawer", "humancheck", "urgent", "booking", "map")
+               "production", "v3shell", "v3sections", "v3bg", "aifail", "drawer", "humancheck", "urgent", "booking", "map", "credit")
 
 # ----------------------------------------------------------------------------------------------- health
 CATEGORIES = ("pageerror", "onerror", "console_error", "console_warning", "requestfailed", "http", "missing_asset", "unhandledrejection")
@@ -3260,6 +3260,189 @@ def map_case(ctx, tid, mode, lang="fa", w=1280):
 
 def run_map(ctx):
     return [map_case(ctx, "map_fa_1280", "ok"), map_case(ctx, "map_fa_320", "ok", w=320), map_case(ctx, "map_en_375", "ok", "en", 375), map_case(ctx, "map_nokey", "nokey"), map_case(ctx, "map_failed", "failed", w=375), map_case(ctx, "map_slow", "slow")]
+
+# ----------------------------------------------------------------------------------------------- credit check before a paid option
+def credit_case(ctx, tid, mode, lang="fa", w=1280):
+    """Home visit and urgent request: sign in, hear whether the credit is enough, buy or take the free choice, go on; the server still decides at sending."""
+    c = None
+    for a in _allow(ctx, _http_allow(tid, 401, "api/customer/credit-check", "Unauthorized") + _http_allow(tid, 403, "api/customer/credit-check", "Forbidden")
+                    + _http_allow(tid, 500, "api/customer/credit-check", "Internal Server Error") + _http_allow(tid, 401, "api/requests", "Unauthorized")
+                    + _http_allow(tid, 409, "api/requests", "Conflict") + _http_allow(tid, 403, "api/requests", "Forbidden")
+                    + [("requestfailed", "ORIGIN/api/customer/credit-check", "api/customer/credit-check", f"{tid}: no answer in 5 s, so the page stops waiting")]):
+        Health.expect(tid, *a)
+    try:
+        c, page, health = ctx.page(w, 900, lang=lang, test_id=tid)
+        page.__tid = tid; page.set_default_timeout(4000)
+        en, st = lang == "en", {"fee": 50, "in": True, "have": 0, "free": False, "paying": False, "status": 200, "post": None, "role": "customer"}
+        asked, posts, codes = [], [], []
+        user = lambda: {"role": st["role"], "phoneNumber": "09121234567", "name": "Sara Test"}
+        def check(r):
+            asked.append(1)
+            if not st["in"]: return r.fulfill(status=401, json={"message": "Unauthorized"})
+            if st["role"] != "customer": return r.fulfill(status=403, json={"message": "CUSTOMERS_ONLY"})
+            if st["status"] == 0: return None   # no answer at all
+            r.fulfill(status=st["status"], json={"available": st["have"], "freeUrgent": st["free"], "paying": st["paying"]} if st["status"] == 200 else {})
+        def req(r):
+            if r.request.method != "POST": return r.fallback()
+            posts.append(json.loads(r.request.post_data))
+            if not st["in"]: return r.fulfill(status=401, json={"message": "PHONE_CODE_REQUIRED"})
+            if st["role"] != "customer": return r.fulfill(status=403, json={"message": "CUSTOMERS_ONLY"})
+            if st["post"]: return r.fulfill(status=409, json={"message": st["post"]})
+            r.fulfill(status=201, json={"code": "PC-ABC123"})
+        o = ctx.site.origin
+        c.route(f"{o}/api/customer/credit-check", check); c.route(f"{o}/api/requests", req)
+        c.route(f"{o}/api/presence", lambda r: r.fulfill(status=200, json={"online": 3, "freeNow": 1, "urgentFeeCredits": 30, "urgentMinutes": 15, "visitFeeCredits": 0 if mode == "visit_free" else st["fee"]}))
+        c.route(f"{o}/api/auth/get-session", lambda r: r.fulfill(status=200, json={"session": {"id": "s"}, "user": user()} if st["in"] else None))
+        c.route(f"{o}/api/auth/sign-out", lambda r: (st.update({"in": False}), r.fulfill(status=200, json={"success": True}))[1])
+        c.route(f"{o}/api/auth/phone-number/send-otp", lambda r: (codes.append(json.loads(r.request.post_data)["phoneNumber"]), r.fulfill(status=200, json={}))[1])
+        c.route(f"{o}/api/auth/phone-number/verify", lambda r: (st.update({"in": True}), r.fulfill(status=200, json={"status": True, "user": user()}))[1])
+        signed_out = "signed_out" in mode or "code_closed" in mode
+        st["in"] = not signed_out
+        page.goto(ctx.site.url("?lang=en" if en else ""), wait_until="load"); settle(page); page.evaluate(FP_JS); page.evaluate("() => refreshPresence()")
+        digits = lambda t: t.translate(str.maketrans("۰۱۲۳۴۵۶۷۸۹", "0123456789"))
+        visit = mode.startswith("visit"); box = "#bookCredit" if visit else "#remoteCredit"
+        text = lambda: digits(page.inner_text(box)) if page.is_visible(box) else ""
+        step = lambda v: poll(page, f"() => document.querySelector('{box}').dataset.step === '{v}' && !document.querySelector('{box}').hidden", 3000)
+        cal = lambda ms=3000: poll(page, "() => __w2fp.shown('bookingStep2')", ms)
+        where, nxt = (lambda: page.is_visible("#bookingStepWhere")), (lambda: page.click('[data-onclick="bookingWhereNext()"]'))
+        back = lambda: page.evaluate("() => { window.dispatchEvent(new Event('focus')); document.dispatchEvent(new Event('visibilitychange')); }")
+        def to_where(choice="visit"):
+            page.evaluate("() => openBookingModal('ram')"); page.click('[data-onclick="bookingStep1Next()"]')
+            page.check(f'input[name="bookVisitChoice"][value="{choice}"]')
+            if choice == "visit": page.fill("#bookAddressInput", "تهران، خیابان نمونه"); page.fill("#bookPlateInput", "12"); page.fill("#bookUnitInput", "3")
+        def send_visit():
+            page.click("#bookingStep2 .pp-win-ft button:last-child"); page.fill("#bookNameInput", "Sara Test")
+            if not page.evaluate("() => document.getElementById('bookPhoneInput').readOnly"): page.fill("#bookPhoneInput", "09121234567")
+            for i in ("Charger", "Backup", "Password"): page.check(f"#checkIntake{i}")
+            page.click("#bookSubmitBtn")
+        kept = lambda: page.evaluate("() => ['bookAddressInput', 'bookPlateInput', 'bookUnitInput'].map(i => document.getElementById(i).value)") == ["تهران، خیابان نمونه", "12", "3"]
+        def shot(n):
+            if ctx.shots: page.locator(box).scroll_into_view_if_needed(); page.screenshot(path=f"{ctx.shots}/credit-{n}-{lang}-{w}.png")
+        def shape():   # nothing wider than the screen; everything to press at least 44 px high
+            return page.evaluate("b => [document.documentElement.scrollWidth - innerWidth, ...[...document.querySelectorAll(b + ' :is(a, button, input)')].map(e => e.getBoundingClientRect().height)]", box)
+        def code_window():
+            ok = poll(page, "() => __w2fp.shown('phoneCodeModal')", 3000); t = page.inner_text("#phoneCodeText") + " " + page.inner_text("#phoneCodeSubmit")
+            return ok, t
+        def fill():
+            if st["in"]: page.evaluate("() => loadCustomerSession()")   # the session's own number is in the form, read-only
+            page.evaluate("() => openRemoteModal()"); poll(page, "() => __w2fp.shown('remoteModal')", 1500); page.fill("#remoteNameInput", "Sara Test"); page.fill("#remoteProblemInput", "Printer not found")
+            if not st["in"]: page.fill("#remotePhoneInput", "09121234567")
+            page.check("#remoteConsentCheck")
+        out = {}
+        if mode in ("visit_signed_out", "visit_code_closed"):
+            st["have"] = 80; to_where(); before = len(asked); nxt()
+            out["asks_to_sign_in"] = _ck(before == 0 and step("signin") and where() and "50" in text(), f"{before} {text()}"); shot("signin")
+            sh = shape(); out["shape"] = _ck(sh[0] <= 0 and min(sh[1:]) >= 43.5, str(sh))
+            out["focus_in_the_field"] = _ck(page.evaluate("() => document.activeElement.id") == "bookCreditPhone", page.evaluate("() => document.activeElement.id"))
+            page.fill(box + " input", "0912"); page.click(box + " button")
+            out["wrong_number_said"] = _ck(page.is_visible("#bookCreditPhoneError") and not codes, str(codes))
+            page.evaluate("() => refreshPresence()"); page.wait_for_timeout(200)
+            out["poll_keeps_typing"] = _ck(page.input_value(box + " input") == "0912", page.input_value(box + " input"))
+            page.fill(box + " input", "۰۹۱۲۱۲۳۴۵۶۷"); page.press(box + " input", "Enter"); ok, t = code_window(); page.wait_for_timeout(700)
+            out["code_window"] = _ck(ok and codes == ["09121234567"] and ("credit" if en else "اعتبار") in t and ("request" if en else "درخواست") not in t, f"{codes} {t}")
+            if mode == "visit_code_closed":
+                page.press("#phoneCodeInput", "Escape"); page.wait_for_timeout(200)
+                out["stays"] = _ck(where() and step("signin") and kept() and page.evaluate("() => document.activeElement.id") == "bookCreditPhone", page.evaluate("() => document.activeElement.id"))
+                page.click(box + " button"); code_window(); page.click("#phoneCodeEdit"); page.wait_for_timeout(100)
+                out["wrong_number_goes_back"] = _ck(page.evaluate("() => document.activeElement.id") == "bookCreditPhone", page.evaluate("() => document.activeElement.id"))
+            else:
+                page.fill("#phoneCodeInput", "123456"); page.click("#phoneCodeSubmit")
+                out["goes_on_by_itself"] = _ck(cal() and kept(), str(where()))
+                send_visit(); done = poll(page, "() => __w2fp.shown('bookingStep4')", 4000)
+                out["sent_once_without_a_second_code"] = _ck(done and len(posts) == 1 and len(codes) == 1 and page.is_visible("#bookSuccessPanel"), f"{done} {len(posts)} {codes}")
+        elif mode == "visit_short":
+            st["have"] = 20; to_where(); nxt(); ok = step("short"); t = text(); shot("short")
+            out["numbers"] = _ck(ok and where() and all(x in t for x in ("50", "20", "30")), t)
+            href = page.get_attribute(box + " a", "href"); out["buy_link"] = _ck("/customer/credits?" in href and "need=30" in href and f"lang={lang}" in href and page.get_attribute(box + " a", "target") == "_blank", href)
+            tops = page.evaluate("b => [...document.querySelectorAll(b + ' .pp-credit-acts > *')].map(e => { const r = e.getBoundingClientRect(); return [Math.round(r.top), Math.round(r.height), getComputedStyle(e).textDecorationLine]; })", box)
+            out["buttons_alike"] = _ck(tops[0][1:] == tops[1][1:] == [48, "none"] and (w < 700 or tops[0][0] == tops[1][0]), str(tops))
+            out["one_buy_link"] = _ck(not page.is_visible("#bookVisitBuy"), "the note's own link steps back")
+            sh = shape(); out["shape"] = _ck(sh[0] <= 0 and min(sh[1:]) >= 43.5, str(sh))
+            n = len(asked); back(); back(); back(); page.wait_for_timeout(300); out["no_flood"] = _ck(len(asked) == n, f"{len(asked) - n} within 3 s")
+            page.wait_for_timeout(3000); back(); page.wait_for_timeout(300); out["asks_once_on_return"] = _ck(len(asked) == n + 1 and step("short") and where(), str(len(asked) - n))
+            st["paying"] = True; page.wait_for_timeout(3000); back(); page.wait_for_timeout(300); out["payment_still_checked_said"] = _ck(len(text()) > len(t) + 20, text()); shot("paying")
+            st["status"] = 500; page.wait_for_timeout(3000); back(); page.wait_for_timeout(300); out["failed_return_changes_nothing"] = _ck(step("short") and where(), text())
+            st.update(status=200, have=60, paying=False); page.wait_for_timeout(3000); back(); out["bought"] = _ck(step("ok") and "60" in text() and where() and kept(), text()); shot("ok")
+            out["focus_kept"] = _ck(page.evaluate("() => document.activeElement.id") == "bookCredit", page.evaluate("() => document.activeElement.id || document.activeElement.tagName"))
+            nxt(); out["goes_on"] = _ck(cal(), "calendar")
+            page.evaluate("() => closeBookingModal()"); to_where(); st["fee"] = 100; page.evaluate("() => refreshPresence()")
+            out["a_new_fee_asks_again"] = _ck(step("short") and "100" in text() and "40" in text(), text())
+        elif mode == "visit_sent_then_again":   # the old balance is never shown for the next request
+            st["have"] = 80; to_where(); nxt(); cal(); send_visit(); poll(page, "() => __w2fp.shown('bookingStep4')", 4000); page.evaluate("() => closeBookingModal()"); to_where()
+            out["no_old_balance"] = _ck(not page.is_visible(box), text())
+        elif mode == "visit_fee_unknown":   # the fee's own answer failed: the refusal still ends in the box with a buy link
+            to_where(); page.evaluate("() => { VISIT_FEE = 0; renderPresence(); }"); nxt(); cal(); st.update(have=10, post="NOT_ENOUGH_CREDITS"); send_visit()
+            out["box_with_buy_link"] = _ck(step("short") and page.is_visible(box + " a"), text())
+        elif mode == "visit_language":
+            st["have"] = 20; to_where(); nxt(); step("short"); page.evaluate("() => document.getElementById('langToggleBtn').click()"); page.wait_for_timeout(1500); health.lang = "en"
+            out["box_in_english"] = _ck("This needs 50 credits" in text(), text())
+        elif mode == "urgent_typing":   # a late answer never takes the cursor away from someone who types
+            st["have"] = 10; fill(); page.evaluate("() => { const f = window.fetch; window.fetch = (u, o) => String(u).includes('credit-check') ? new Promise(r => setTimeout(r, 900)).then(() => f(u, o)) : f(u, o); }"); page.check("#remoteUrgentCheck"); page.fill("#remoteProblemInput", ""); page.click("#remoteProblemInput"); page.keyboard.type("abc"); step("short"); page.keyboard.type("def")
+            out["typing_goes_on"] = _ck(page.input_value("#remoteProblemInput") == "abcdef", page.input_value("#remoteProblemInput"))
+        elif mode == "visit_office":
+            st["have"] = 20; to_where(); nxt(); step("short"); page.click(box + " button")
+            out["free_choice"] = _ck(cal() and page.is_checked('input[name="bookVisitChoice"][value="office"]'), "calendar with the office choice")
+            n = len(asked); page.click('#bookingStep2 [data-onclick="goToBookingStep(\'where\')"]'); nxt()
+            out["office_never_asks"] = _ck(cal() and len(asked) == n and not page.is_visible(box), str(len(asked) - n))
+        elif mode == "visit_free":
+            to_where(); nxt(); out["no_fee_no_question"] = _ck(cal() and not asked, str(asked))
+        elif mode in ("visit_fails", "visit_slow"):
+            st["status"] = 500 if mode == "visit_fails" else 0; to_where(); nxt(); out["goes_on"] = _ck(cal(7000) and len(asked) == 1, str(asked))
+        elif mode == "visit_changed_mind":   # the answer of an old question never moves the window
+            st["status"] = 0; to_where(); nxt(); step("wait"); page.check('input[name="bookVisitChoice"][value="office"]')
+            page.wait_for_timeout(5600); out["stays"] = _ck(where() and not page.is_visible(box), text())
+        elif mode == "visit_staff":
+            st["role"] = "technician"; to_where(); nxt(); out["goes_on"] = _ck(cal(), "calendar")
+            send_visit(); out["refused_at_sending"] = _ck(poll(page, "() => __w2fp.shown('bookSubmitError')", 4000) and len(posts) == 1, str(len(posts)))
+        elif mode == "visit_refused_at_sending":
+            st["have"] = 80; to_where(); nxt(); cal(); st.update(have=10, post="NOT_ENOUGH_CREDITS"); send_visit()
+            ok = step("short"); out["back_with_fresh_numbers"] = _ck(ok and where() and "10" in text() and "40" in text() and kept(), text())
+            st.update(have=70, post=None); nxt(); ok = cal(); send_visit(); out["then_sent"] = _ck(ok and poll(page, "() => __w2fp.shown('bookingStep4')", 4000) and len(posts) == 2, str(len(posts)))
+        elif mode == "visit_session_ended":
+            st["have"] = 80; to_where(); nxt(); cal(); st["in"] = False; send_visit(); ok, t = code_window()
+            page.fill("#phoneCodeInput", "123456"); page.click("#phoneCodeSubmit")
+            out["code_then_sent_once"] = _ck(ok and ("request" if en else "درخواست") in t and poll(page, "() => __w2fp.shown('bookingStep4')", 4000) and len(posts) == 2 and posts[0]["clientKey"] == posts[1]["clientKey"], f"{len(posts)} {t}")
+        elif mode == "urgent_signed_out":
+            st["have"] = 40; fill(); page.check("#remoteUrgentCheck"); ok = step("signin"); shot("urgent-signin")
+            out["asks_with_the_form_number"] = _ck(ok and page.input_value(box + " input") == "09121234567" and "30" in text(), text())
+            page.click("#remoteSubmitBtn"); page.wait_for_timeout(500); out["sending_waits_for_it"] = _ck(not posts and step("signin"), str(len(posts)))
+            page.press(box + " input", "Enter"); ok, _ = code_window(); page.fill("#phoneCodeInput", "123456"); page.click("#phoneCodeSubmit")
+            out["enough"] = _ck(ok and step("ok") and "40" in text() and not posts, text()); shot("urgent-ok")
+            page.click("#remoteSubmitBtn"); out["sent"] = _ck(poll(page, "() => __w2fp.shown('remoteSuccessView')", 4000) and len(posts) == 1 and posts[0].get("urgent") is True and len(codes) == 1, f"{len(posts)} {codes}")
+        elif mode == "urgent_short":
+            st["have"] = 10; fill(); page.check("#remoteUrgentCheck"); ok = step("short"); t = text(); shot("urgent-short")
+            out["numbers"] = _ck(ok and all(x in t for x in ("30", "10", "20")), t); sh = shape(); out["shape"] = _ck(sh[0] <= 0 and min(sh[1:]) >= 43.5, str(sh))
+            page.click("#remoteSubmitBtn"); page.wait_for_timeout(600); out["not_sent_while_short"] = _ck(not posts and step("short"), str(len(posts)))
+            page.click(box + " button"); page.wait_for_timeout(100)
+            out["without_urgent"] = _ck(not page.is_checked("#remoteUrgentCheck") and not page.is_visible(box) and page.input_value("#remoteProblemInput") == "Printer not found" and not posts, text())
+            page.click("#remoteSubmitBtn"); out["sent_plain"] = _ck(poll(page, "() => __w2fp.shown('remoteSuccessView')", 4000) and len(posts) == 1 and "urgent" not in posts[0], str(posts)[:200])
+        elif mode == "urgent_free":
+            st["free"] = True; fill(); page.check("#remoteUrgentCheck"); ok = step("free"); t = text(); shot("urgent-free")
+            page.click("#remoteSubmitBtn"); out["free"] = _ck(ok and len(t) > 10 and poll(page, "() => __w2fp.shown('remoteSuccessView')", 4000) and posts[0].get("urgent") is True, t)
+        elif mode == "urgent_refused_at_sending":
+            st["have"] = 40; fill(); page.check("#remoteUrgentCheck"); step("ok"); st.update(have=5, post="NOT_ENOUGH_CREDITS"); page.click("#remoteSubmitBtn")
+            out["same_box"] = _ck(step("short") and "25" in text() and not page.is_visible("#remoteSubmitError"), text())
+            st.update(post="CONFLICT", have=40); page.click("#remoteSubmitBtn"); out["other_refusals_still_said"] = _ck(poll(page, "() => __w2fp.shown('remoteSubmitError')", 4000), text())
+        elif mode == "urgent_plain":
+            fill(); page.click("#remoteSubmitBtn"); out["no_question"] = _ck(poll(page, "() => __w2fp.shown('remoteSuccessView')", 4000) and not asked, str(asked))
+        elif mode == "urgent_signed_off":   # a shared computer: the next person never sees the last one's credit
+            st["have"] = 10; fill(); page.check("#remoteUrgentCheck"); step("short"); page.evaluate("() => signOutCustomer()"); page.wait_for_timeout(300)
+            out["number_gone"] = _ck("10" not in text(), text())
+        out["health"] = health_check(health.finish())[0]
+        return result(tid, out)
+    except Exception as e:
+        return {"id": tid, "status": "fail", "failed_checks": ["run"], "error": f"{type(e).__name__}: {e}"[:400]}
+    finally:
+        if c: c.close()
+
+
+CREDIT_MODES = ("visit_signed_out", "visit_code_closed", "visit_short", "visit_office", "visit_free", "visit_fails", "visit_slow", "visit_changed_mind", "visit_staff", "visit_sent_then_again", "visit_fee_unknown", "visit_language", "urgent_typing",
+                "visit_refused_at_sending", "visit_session_ended", "urgent_signed_out", "urgent_short", "urgent_free", "urgent_refused_at_sending", "urgent_plain", "urgent_signed_off")
+
+
+def run_credit(ctx):
+    return ([credit_case(ctx, f"credit_{m}", m) for m in CREDIT_MODES]
+            + [credit_case(ctx, f"credit_{m}_{l}_{w}", m, l, w) for l, w in (("fa", 320), ("en", 375)) for m in ("visit_signed_out", "visit_short", "urgent_signed_out", "urgent_short")])
 
 
 def remote_form_parts(page):
@@ -8119,7 +8302,8 @@ def urg_flows(ctx, lang):
         page.__tid = tid
         page.set_default_timeout(4000)
         pres = {"online": 3, "freeNow": 0, "urgentFeeCredits": 30, "urgentMinutes": 15}
-        posts, accept = [], {"urgent": False}
+        posts, accept, have = [], {"urgent": False}, [40]
+        c.route(f"{ctx.site.origin}/api/customer/credit-check", lambda r: r.fulfill(status=200, json={"available": have[0], "freeUrgent": False, "paying": False}))
         def req(r):
             if r.request.method != "POST": return r.fallback()
             b = json.loads(r.request.post_data); posts.append(b)
@@ -8140,18 +8324,19 @@ def urg_flows(ctx, lang):
         pres.update(freeNow=0); page.evaluate("() => refreshPresence()"); kept = page.evaluate(SHOWN)   # a tick is never dropped silently
         fits = page.evaluate("() => document.documentElement.scrollWidth <= innerWidth")
         if ctx.shots: page.locator("#remoteUrgentRow").scroll_into_view_if_needed(); page.screenshot(path=f"{ctx.shots}/urgent-{lang}.png")
+        have[0] = 10   # spent meanwhile: the server refuses at sending
         page.click("#remoteSubmitBtn")
-        short = poll(page, "() => __w2fp.shown('remoteUrgentShort')", 5000)
+        short = poll(page, "() => __w2fp.shown('remoteCredit') && document.getElementById('remoteCredit').dataset.step === 'short'", 5000)
         one_message = not page.evaluate("() => __w2fp.shown('remoteSubmitError')")
-        href = page.evaluate("() => document.querySelector('#remoteUrgentShort a').getAttribute('href')")
-        if ctx.shots: page.locator("#remoteUrgentShort").scroll_into_view_if_needed(); page.screenshot(path=f"{ctx.shots}/urgent-short-{lang}.png")
-        page.click("#remoteUrgentShort button")
+        href = page.evaluate("() => document.querySelector('#remoteCredit a').getAttribute('href')")
+        if ctx.shots: page.locator("#remoteCredit").scroll_into_view_if_needed(); page.screenshot(path=f"{ctx.shots}/urgent-short-{lang}.png")
+        page.click("#remoteCredit button"); page.click("#remoteSubmitBtn")
         filed = poll(page, "() => __w2fp.shown('remoteSuccessView')", 5000)
-        clean = page.evaluate("() => !document.getElementById('remoteUrgentCheck').checked && !__w2fp.shown('remoteUrgentShort') && !__w2fp.shown('remoteUrgentRow')")
+        clean = page.evaluate("() => !document.getElementById('remoteUrgentCheck').checked && !__w2fp.shown('remoteCredit') && !__w2fp.shown('remoteUrgentRow')")
         NEXT = "() => document.getElementById('remoteSuccessNext').textContent"
         plain = page.evaluate(NEXT)
         # a paid one: the success screen repeats the promise; tracking shows it, then the miss
-        accept["urgent"] = True; pres.update(freeNow=1)
+        accept["urgent"] = True; have[0] = 40; pres.update(freeNow=1)
         page.evaluate("() => { closeRemoteModal(); return refreshPresence(); }")
         _fill_remote(page); page.locator("#remoteUrgentCheck").check(); page.click("#remoteSubmitBtn")
         poll(page, "() => __w2fp.shown('remoteSuccessView')", 5000)
@@ -8233,7 +8418,7 @@ def run_urgent(ctx):
 GROUPS = {name: None for name in GROUP_NAMES}      # None = not built yet (later tasks)
 NARROWABLE = {"focus", "visibility", "probes", "blocked", "partial", "recovery"}
 GROUPS.update({"matrix": run_matrix, "focus": run_focus, "visibility": run_visibility, "header": run_header, "zoom": run_zoom, "perf": run_perf,
-               "probes": run_probes, "hero": run_hero, "tiles": run_tiles, "tabs": run_tabs, "remote": run_remote, "ai": run_ai, "plans": run_plans, "office": run_office, "faq": run_faq, "consent": run_consent, "layers": run_layers, "lang": run_lang, "production": run_production, "loader": run_loader, "direction_mirror": run_direction_mirror, "blocked": run_blocked, "partial": run_partial, "recovery": run_recovery, "v3shell": run_v3shell, "v3sections": run_v3sections, "v3bg": run_v3bg, "aifail": run_aifail, "drawer": run_drawer, "humancheck": run_humancheck, "urgent": run_urgent, "booking": run_booking, "map": run_map})
+               "probes": run_probes, "hero": run_hero, "tiles": run_tiles, "tabs": run_tabs, "remote": run_remote, "ai": run_ai, "plans": run_plans, "office": run_office, "faq": run_faq, "consent": run_consent, "layers": run_layers, "lang": run_lang, "production": run_production, "loader": run_loader, "direction_mirror": run_direction_mirror, "blocked": run_blocked, "partial": run_partial, "recovery": run_recovery, "v3shell": run_v3shell, "v3sections": run_v3sections, "v3bg": run_v3bg, "aifail": run_aifail, "drawer": run_drawer, "humancheck": run_humancheck, "urgent": run_urgent, "booking": run_booking, "map": run_map, "credit": run_credit})
 
 
 def main():
