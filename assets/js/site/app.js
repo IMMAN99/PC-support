@@ -1756,7 +1756,8 @@
     let signedInEarly = false;   // the check made this customer's account: the "sent" page still says the panel is ready
     function setCredit(kind, st) { creditState[kind] = st; renderCredit(kind); }
     function renderCredit(kind) {
-      const k = CREDIT_KINDS[kind], box = document.getElementById(k.box), st = creditState[kind], fee = k.fee();
+      const k = CREDIT_KINDS[kind], box = document.getElementById(k.box), st = creditState[kind], fee = k.fee() && ((st && st.fee) || k.fee());
+      const had = box.contains(document.activeElement);
       const key = st && fee > 0 ? [st.step, st.have, st.paying, fee, curLang(), PORTAL_BASE].join('|') : '';
       if (box.dataset.key === key) return;   // the presence answer comes every 30 seconds: what is being typed or focused stays
       box.dataset.key = key;
@@ -1799,11 +1800,13 @@
         other.addEventListener('click', k.other);
         box.append(acts);
       }
+      if (had) creditFocus(kind);   // the focused control was redrawn: the keyboard stays in the box
     }
-    const creditFocus = kind => { const e = document.querySelector(`#${CREDIT_KINDS[kind].box} :is(input, a, button)`); if (e) e.focus(); };
+    const creditFocus = kind => { const b = document.getElementById(CREDIT_KINDS[kind].box); (b.querySelector('input, a, button') || b).focus(); };
     /* true: go on. quiet: the customer came back to the tab, so nothing moves and an unanswered check leaves the box as it is. */
     async function creditGate(kind, quiet) {
-      const k = CREDIT_KINDS[kind], was = creditState[kind], fee = k.fee();
+      const k = CREDIT_KINDS[kind], was = creditState[kind], fee = k.fee(), from = document.activeElement;
+      const calm = () => { const e = document.activeElement; return e === from || e === document.body || document.getElementById(k.box).contains(e); };   // nobody is typing elsewhere
       if (!(fee > 0) || API_BASE === null) { setCredit(kind, null); return true; }
       const mine = { step: 'wait', asked: performance.now() };
       if (quiet) Object.assign(mine, was, { asked: mine.asked });
@@ -1811,12 +1814,12 @@
       let r = null;
       try { r = await apiCall('/api/customer/credit-check', undefined, { timeout: 5000 }); } catch (_) {}
       if (creditState[kind] !== mine) return false;   // another choice or a newer check meanwhile
-      const d = r && r.status === 200 ? r.data : null, put = st => setCredit(kind, Object.assign({ asked: mine.asked }, st));
+      const d = r && r.status === 200 ? r.data : null, put = st => setCredit(kind, Object.assign({ asked: mine.asked, fee: k.fee() }, st));
       if (r && r.status === 401) {
         customerSession = null;
         renderCustomerSession();
         put({ step: 'signin', phone: document.getElementById(k.phone).value });
-        if (!quiet) creditFocus(kind);
+        if (!quiet && calm()) creditFocus(kind);
         return false;
       }
       if (!d || !Number.isInteger(d.available)) {   // no answer, or staff: the server decides when the request is sent
@@ -1827,7 +1830,7 @@
       if (kind === 'urgent' && d.freeUrgent) { put({ step: 'free' }); return true; }
       if (d.available >= k.fee()) { put({ step: 'ok', have: d.available }); return true; }
       put({ step: 'short', have: d.available, paying: d.paying === true });
-      if (!quiet) creditFocus(kind);
+      if (!quiet && calm()) creditFocus(kind);
       return false;
     }
     async function creditSignIn(kind) {
@@ -1860,7 +1863,11 @@
     function renderPresence() {
       renderUrgentOffer();
       renderVisitFee();
-      for (const kind in CREDIT_KINDS) renderCredit(kind);
+      for (const kind in CREDIT_KINDS) {
+        renderCredit(kind);
+        const st = creditState[kind];
+        if (st && st.fee !== undefined && st.step !== 'signin' && CREDIT_KINDS[kind].fee() > 0 && st.fee !== CREDIT_KINDS[kind].fee()) creditGate(kind, true);   // the fee was changed: the numbers are old
+      }
       const state = getPresenceState();
       const n = state === 'unknown' ? null : PRESENCE_ONLINE;
       const online = state === 'online';
@@ -3437,6 +3444,7 @@ other: { name: "کار دیگر", type: "توضیح تو" }
         return;
       }
       if (!result.ok && result.code === 'NOT_ENOUGH_CREDITS') {   // spent meanwhile: the same box, with fresh numbers
+        await refreshPresence();   // the fee may have been changed, or never have arrived
         goToBookingStep('where', true);
         if (await creditGate('visit')) showToast(result.message);
         return;
@@ -3446,6 +3454,7 @@ other: { name: "کار دیگر", type: "توضیح تو" }
         return;
       }
       playHapticSound('success');
+      setCredit('visit', null);   // the next request asks again
 
       const successCode = document.getElementById("bookSuccessCode");
       const successName = document.getElementById("bookSuccessName");

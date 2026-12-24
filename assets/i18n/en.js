@@ -834,7 +834,7 @@
     "credit.short": "This needs {fee} credits. You have {have}, so you are {missing} short.",
     "credit.short.hint": "After you buy, come back to this page; everything you typed stays.",
     "credit.buy": "Buy credit",
-    "credit.other.visit": "I will bring the device to the office",
+    "credit.other.visit": "I'll bring the device to the office",
     "credit.other.urgent": "Continue without urgent",
     "credit.paying": "One of your payments is still being checked. If money left your card, don't pay again; the result comes in a few minutes.",
     "phonecode.text.credit": "Type the 6-digit code we texted to {phone} to sign in, so we can check your credits.",

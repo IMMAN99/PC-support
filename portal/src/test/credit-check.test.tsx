@@ -10,9 +10,10 @@ let post: [number, unknown];
 let quote: Record<string, unknown>, type: string, payments: unknown[];
 let calls: { method: string; url: string; body: Record<string, unknown> | undefined }[];
 let time: number;
+let never: boolean;
 
 beforeEach(() => {
-  credit = { available: 20, freeUrgent: false, paying: false }; post = [201, { code: "PC-1" }]; calls = []; type = "remote"; payments = []; time = 0;
+  credit = { available: 20, freeUrgent: false, paying: false }; post = [201, { code: "PC-1" }]; calls = []; type = "remote"; payments = []; time = 0; never = false;
   vi.spyOn(performance, "now").mockImplementation(() => time);
   sessionStorage.clear();
   quote = { id: "q1", kind: "job", status: "sent", listCredits: 30, offPercent: 0, credits: 30, reason: null, priceItemName: "نصب ویندوز", payMethod: null, tomanValue: null, doneAt: null,
@@ -21,6 +22,7 @@ beforeEach(() => {
     const url = String(u), method = init?.method ?? "GET", body = init?.body ? JSON.parse(String(init.body)) : undefined;
     if (url === "/api/human-check") return puzzleResponse();
     calls.push({ method, url, body });
+    if (never && url === "/api/customer/credit-check") return new Promise<Response>(() => {});
     const [status, out]: [number, unknown] =
       url === "/api/me" ? [200, CUSTOMER]
       : url === "/api/presence" ? [200, { online: 1, freeNow: 1, urgentFeeCredits: 30, urgentMinutes: 15, visitFeeCredits: 50 }]
@@ -50,8 +52,9 @@ describe("credit check: a new request", () => {
     await visit();
     expect(await screen.findByText("۵۰ اعتبار لازم است. تو ۲۰ داری و ۳۰ کم داری.")).toBeTruthy();
     const buy = screen.getAllByRole("link", { name: /خرید اعتبار/ });
+    expect(buy[0].closest("[role=status]")).toBeTruthy();
     expect(buy.map((a) => [a.getAttribute("href"), a.getAttribute("target")])).toEqual([["/customer/credits?need=30", "_blank"]]);
-    expect(send().disabled).toBe(true);
+    await waitFor(() => expect(send().disabled).toBe(true));
     fireEvent.click(screen.getByRole("button", { name: "دستگاه را به دفتر می‌آورم" }));
     expect((screen.getByRole("radio", { name: "دستگاه را به دفتر می‌آورم" }) as HTMLInputElement).checked).toBe(true);
     expect(screen.queryByText(/کم داری/)).toBeNull();
@@ -79,7 +82,8 @@ describe("credit check: a new request", () => {
     await urgent(); fillRemote();
     fireEvent.click(await screen.findByRole("button", { name: "بدون فوری ادامه می‌دهم" }));
     expect((screen.getByRole("checkbox", { name: /درخواست فوری/ }) as HTMLInputElement).checked).toBe(false);
-    expect(send().disabled).toBe(false);
+    await waitFor(() => expect(send().disabled).toBe(false));
+    expect(document.activeElement).toBe(screen.getByRole("checkbox", { name: /درخواست فوری/ }));
     expect(posts().length).toBe(0);
   });
   it("a subscriber's free urgent request needs no credit", async () => {
@@ -122,11 +126,65 @@ describe("credit check: a new request", () => {
   });
 });
 
+describe("credit check: after a refusal, and when the check fails", () => {
+  const REFUSED = "اعتبارت کافی نیست. اول از «اعتبار من» اعتبار بخر.";
+  const refused = async () => {
+    credit!.available = 40; post = [409, { message: "NOT_ENOUGH_CREDITS" }];
+    await urgent(); fillRemote();
+    await screen.findByText(/کافی است/);
+    credit!.available = 5;
+    fireEvent.click(send());
+    await screen.findByText(/۲۵ کم داری/);
+  };
+  it("after buying, the old refusal is gone", async () => {
+    await refused();
+    credit!.available = 60;
+    await comeBack(3000);
+    await screen.findByText("اعتبار تو ۶۰ است؛ کافی است.");
+    expect(screen.queryByText(REFUSED)).toBeNull();
+    await waitFor(() => expect(send().disabled).toBe(false));
+  });
+  it("after choosing without urgent, the old refusal is gone", async () => {
+    await refused();
+    fireEvent.click(screen.getByRole("button", { name: "بدون فوری ادامه می‌دهم" }));
+    await waitFor(() => expect(send().disabled).toBe(false));
+    expect(screen.queryByText(REFUSED)).toBeNull();
+  });
+  it("«دوباره ببین» asks at once; an answer that never comes lets the customer go on", async () => {
+    await urgent(); fillRemote();
+    fireEvent.click(await screen.findByRole("button", { name: "دوباره ببین" }));
+    await waitFor(() => expect(asked()).toBe(2));
+    await screen.findByText(/۱۰ کم داری/);
+    credit = null;
+    fireEvent.click(screen.getByRole("button", { name: "دوباره ببین" }));
+    await waitFor(() => expect(send().disabled).toBe(false));
+    expect(screen.queryByText(/کم داری/)).toBeNull();
+  });
+  it("no answer in 5 seconds: the waiting line goes away", async () => {
+    never = true;
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      await urgent();
+      await screen.findByText(/داریم اعتبارت را می‌بینیم/);
+      await act(async () => { await vi.advanceTimersByTimeAsync(5100); });
+      expect(screen.queryByText(/داریم اعتبارت را می‌بینیم/)).toBeNull();
+    } finally { vi.useRealTimers(); }
+  });
+  it("refused while the check doesn't work: the refusal and a buy link", async () => {
+    credit = null; post = [409, { message: "NOT_ENOUGH_CREDITS" }];
+    await urgent(); fillRemote();
+    await waitFor(() => expect(screen.queryByText(/داریم اعتبارت را می‌بینیم/)).toBeNull());
+    fireEvent.click(send());
+    expect(await screen.findByText(REFUSED)).toBeTruthy();
+    expect(screen.getByRole("link", { name: "خرید اعتبار" }).getAttribute("href")).toBe("/customer/credits?need=1");
+  });
+});
+
 describe("credit check: accepting a price", () => {
   it("too little credit is said beside the price, before pressing", async () => {
     show("/customer/requests/PC-1");
     expect(await screen.findByText("۳۰ اعتبار لازم است. تو ۲۰ داری و ۱۰ کم داری.")).toBeTruthy();
-    expect((screen.getByRole("button", { name: "قبول و نگه‌داشتن اعتبار" }) as HTMLButtonElement).disabled).toBe(true);
+    await waitFor(() => expect((screen.getByRole("button", { name: "قبول و نگه‌داشتن اعتبار" }) as HTMLButtonElement).disabled).toBe(true));
     expect((screen.getByRole("button", { name: "رد" }) as HTMLButtonElement).disabled).toBe(false);
     credit!.available = 50;
     await comeBack(3000);
@@ -136,7 +194,7 @@ describe("credit check: accepting a price", () => {
     type = "onsite";
     show("/customer/requests/PC-1");
     await screen.findByText(/۱۰ کم داری/);
-    expect((screen.getByRole("button", { name: "پرداخت با اعتبار" }) as HTMLButtonElement).disabled).toBe(true);
+    await waitFor(() => expect((screen.getByRole("button", { name: "پرداخت با اعتبار" }) as HTMLButtonElement).disabled).toBe(true));
     expect((screen.getByRole("button", { name: "پرداخت مستقیم به کارشناس" }) as HTMLButtonElement).disabled).toBe(false);
   });
   it("a price already accepted asks nothing", async () => {
@@ -152,7 +210,7 @@ describe("credit check: the buy page", () => {
     show(`/customer/credits?need=${need}`);
     expect(((await screen.findByLabelText(/مقدار دلخواه/)) as HTMLInputElement).value).toBe(value);
   });
-  it("after paying it sends the customer back to the page that waits, once", async () => {
+  it("after paying it sends the customer back to the page that waits", async () => {
     const first = show("/customer/credits?need=30"); await screen.findByLabelText(/مقدار دلخواه/); first.unmount();
     payments = [{ id: "p1", credits: 30, amountToman: 210000, status: "paid", createdAt: "2026-12-16T08:00:00Z" }];
     show("/customer/credits?payment=p1");

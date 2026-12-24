@@ -3273,7 +3273,7 @@ def credit_case(ctx, tid, mode, lang="fa", w=1280):
     try:
         c, page, health = ctx.page(w, 900, lang=lang, test_id=tid)
         page.__tid = tid; page.set_default_timeout(4000)
-        en, st = lang == "en", {"in": True, "have": 0, "free": False, "paying": False, "status": 200, "post": None, "role": "customer"}
+        en, st = lang == "en", {"fee": 50, "in": True, "have": 0, "free": False, "paying": False, "status": 200, "post": None, "role": "customer"}
         asked, posts, codes = [], [], []
         user = lambda: {"role": st["role"], "phoneNumber": "09121234567", "name": "Sara Test"}
         def check(r):
@@ -3291,7 +3291,7 @@ def credit_case(ctx, tid, mode, lang="fa", w=1280):
             r.fulfill(status=201, json={"code": "PC-ABC123"})
         o = ctx.site.origin
         c.route(f"{o}/api/customer/credit-check", check); c.route(f"{o}/api/requests", req)
-        c.route(f"{o}/api/presence", lambda r: r.fulfill(status=200, json={"online": 3, "freeNow": 1, "urgentFeeCredits": 30, "urgentMinutes": 15, "visitFeeCredits": 0 if mode == "visit_free" else 50}))
+        c.route(f"{o}/api/presence", lambda r: r.fulfill(status=200, json={"online": 3, "freeNow": 1, "urgentFeeCredits": 30, "urgentMinutes": 15, "visitFeeCredits": 0 if mode == "visit_free" else st["fee"]}))
         c.route(f"{o}/api/auth/get-session", lambda r: r.fulfill(status=200, json={"session": {"id": "s"}, "user": user()} if st["in"] else None))
         c.route(f"{o}/api/auth/sign-out", lambda r: (st.update({"in": False}), r.fulfill(status=200, json={"success": True}))[1])
         c.route(f"{o}/api/auth/phone-number/send-otp", lambda r: (codes.append(json.loads(r.request.post_data)["phoneNumber"]), r.fulfill(status=200, json={}))[1])
@@ -3363,7 +3363,22 @@ def credit_case(ctx, tid, mode, lang="fa", w=1280):
             st["paying"] = True; page.wait_for_timeout(3000); back(); page.wait_for_timeout(300); out["payment_still_checked_said"] = _ck(len(text()) > len(t) + 20, text()); shot("paying")
             st["status"] = 500; page.wait_for_timeout(3000); back(); page.wait_for_timeout(300); out["failed_return_changes_nothing"] = _ck(step("short") and where(), text())
             st.update(status=200, have=60, paying=False); page.wait_for_timeout(3000); back(); out["bought"] = _ck(step("ok") and "60" in text() and where() and kept(), text()); shot("ok")
+            out["focus_kept"] = _ck(page.evaluate("() => document.activeElement.id") == "bookCredit", page.evaluate("() => document.activeElement.id || document.activeElement.tagName"))
             nxt(); out["goes_on"] = _ck(cal(), "calendar")
+            page.evaluate("() => closeBookingModal()"); to_where(); st["fee"] = 100; page.evaluate("() => refreshPresence()")
+            out["a_new_fee_asks_again"] = _ck(step("short") and "100" in text() and "40" in text(), text())
+        elif mode == "visit_sent_then_again":   # the old balance is never shown for the next request
+            st["have"] = 80; to_where(); nxt(); cal(); send_visit(); poll(page, "() => __w2fp.shown('bookingStep4')", 4000); page.evaluate("() => closeBookingModal()"); to_where()
+            out["no_old_balance"] = _ck(not page.is_visible(box), text())
+        elif mode == "visit_fee_unknown":   # the fee's own answer failed: the refusal still ends in the box with a buy link
+            to_where(); page.evaluate("() => { VISIT_FEE = 0; renderPresence(); }"); nxt(); cal(); st.update(have=10, post="NOT_ENOUGH_CREDITS"); send_visit()
+            out["box_with_buy_link"] = _ck(step("short") and page.is_visible(box + " a"), text())
+        elif mode == "visit_language":
+            st["have"] = 20; to_where(); nxt(); step("short"); page.evaluate("() => document.getElementById('langToggleBtn').click()"); page.wait_for_timeout(1500); health.lang = "en"
+            out["box_in_english"] = _ck("This needs 50 credits" in text(), text())
+        elif mode == "urgent_typing":   # a late answer never takes the cursor away from someone who types
+            st["have"] = 10; fill(); page.evaluate("() => { const f = window.fetch; window.fetch = (u, o) => String(u).includes('credit-check') ? new Promise(r => setTimeout(r, 900)).then(() => f(u, o)) : f(u, o); }"); page.check("#remoteUrgentCheck"); page.fill("#remoteProblemInput", ""); page.click("#remoteProblemInput"); page.keyboard.type("abc"); step("short"); page.keyboard.type("def")
+            out["typing_goes_on"] = _ck(page.input_value("#remoteProblemInput") == "abcdef", page.input_value("#remoteProblemInput"))
         elif mode == "visit_office":
             st["have"] = 20; to_where(); nxt(); step("short"); page.click(box + " button")
             out["free_choice"] = _ck(cal() and page.is_checked('input[name="bookVisitChoice"][value="office"]'), "calendar with the office choice")
@@ -3421,7 +3436,7 @@ def credit_case(ctx, tid, mode, lang="fa", w=1280):
         if c: c.close()
 
 
-CREDIT_MODES = ("visit_signed_out", "visit_code_closed", "visit_short", "visit_office", "visit_free", "visit_fails", "visit_slow", "visit_changed_mind", "visit_staff",
+CREDIT_MODES = ("visit_signed_out", "visit_code_closed", "visit_short", "visit_office", "visit_free", "visit_fails", "visit_slow", "visit_changed_mind", "visit_staff", "visit_sent_then_again", "visit_fee_unknown", "visit_language", "urgent_typing",
                 "visit_refused_at_sending", "visit_session_ended", "urgent_signed_out", "urgent_short", "urgent_free", "urgent_refused_at_sending", "urgent_plain", "urgent_signed_off")
 
 

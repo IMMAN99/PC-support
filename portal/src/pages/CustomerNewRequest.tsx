@@ -2,7 +2,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router";
 import { api, CREDIT_TOMAN } from "../api";
 import { CONTACT, OS_CHOICES, ONSITE_TOPICS, REMOTE_TOPICS, REQUEST_TOOL, REQUEST_TYPE, SLOTS, VISIT } from "../fa";
-import { CreditCheck, notEnough } from "../components/CreditCheck";
+import { CreditCheck, RefusalNote } from "../components/CreditCheck";
 import { DayPicker, type Choice } from "../components/DayPicker";
 import { ErrorNote, useAction } from "../components/ui";
 import type { Profile } from "./CustomerInfo";
@@ -27,7 +27,8 @@ export function CustomerNewRequest() {
   // Urgent option (urgent design §10): offered only while someone is free to answer; free while a plan's priority uses last.
   const [presence, setPresence] = useState<Presence | null>(null);
   const [freeUse, setFreeUse] = useState(false);
-  const [short, setShort] = useState(false);   // the chosen option needs more credit than the customer has
+  const [known, setKnown] = useState<boolean | null>(null);   // what the credit check says about the chosen option: true = too little
+  const short = known === true;
   useEffect(() => {
     api<Presence>("/api/presence").then(setPresence).catch(() => {});
     api<{ active: { priorityUsed: number; priorityLimit: number } | null }>("/api/customer/plan").then((x) => setFreeUse(!!x.active && x.active.priorityUsed < x.active.priorityLimit)).catch(() => {});
@@ -46,6 +47,8 @@ export function CustomerNewRequest() {
     const dev = p.devices.find((x) => x.id === id);
     if (dev) setF((o) => ({ ...o, os: dev.os || o.os, tool: dev.tool }));
   };
+  // the free way on: an old refusal no longer applies, and the keyboard goes to the choice that changed
+  const pickFree = (k: "urgent" | "visitChoice", v: string | boolean, at: string) => { set(k, v); act.setError(null); document.querySelector<HTMLElement>(at)?.focus(); };
   const setType = (type: string) => setF((o) => ({ ...o, type, category: (type === "remote" ? REMOTE_TOPICS : ONSITE_TOPICS)[0] }));
   const offerUrgent = f.type === "remote" && !!presence && presence.freeNow > 0 && presence.urgentFeeCredits > 0;
   const remote = f.type === "remote";
@@ -109,17 +112,17 @@ export function CustomerNewRequest() {
           {f.visitChoice === "visit" && !!presence?.visitFeeCredits && <div className="note" role="status">
             <p>هزینهٔ آمدن کارشناس {n(presence.visitFeeCredits)} اعتبار ({n(presence.visitFeeCredits * CREDIT_TOMAN)} تومان) است. با ثبت درخواست، این اعتبار نگه داشته می‌شود و وقتی کارشناس رسید برداشته می‌شود. اگر پیش از آن درخواست لغو شود، برمی‌گردد؛ اگر در زمان ویزیت نباشی، برنمی‌گردد. هزینهٔ خود کار جداست.</p>
           </div>}
-          {f.visitChoice === "visit" && !!presence?.visitFeeCredits && <CreditCheck fee={presence.visitFeeCredits} error={act.error} onShort={setShort}
-            other={{ label: VISIT.office, onPick: () => set("visitChoice", "office") }} />}
+          {f.visitChoice === "visit" && !!presence?.visitFeeCredits && <CreditCheck fee={presence.visitFeeCredits} error={act.error} onKnown={setKnown}
+            other={{ label: VISIT.office, onPick: () => pickFree("visitChoice", "office", "input[name=visit][value=office]") }} />}
           {f.visitChoice === "visit" && <label className="field"><span>نشانی</span>
             <span className="muted small">فعلاً فقط داخل تهران</span>
             <textarea required minLength={5} maxLength={300} value={f.address} onChange={(e) => set("address", e.target.value)} /></label>}
         </>}
-        {offerUrgent && <label className="check"><input type="checkbox" checked={f.urgent} onChange={(e) => set("urgent", e.target.checked)} />
+        {offerUrgent && <label className="check"><input type="checkbox" id="urgent-request" checked={f.urgent} onChange={(e) => set("urgent", e.target.checked)} />
           <span>{freeUse ? "درخواست فوری — رایگان با اشتراک"
             : `درخواست فوری — ${n(presence.urgentFeeCredits)} اعتبار، کارشناس تا ${n(presence.urgentMinutes)} دقیقه جواب می‌دهد؛ اگر نه، اعتبار برمی‌گردد.`}</span></label>}
-        {urgent && <CreditCheck fee={presence.urgentFeeCredits} urgent error={act.error} onShort={setShort} other={{ label: "بدون فوری ادامه می‌دهم", onPick: () => set("urgent", false) }} />}
-        {!(short && notEnough(act.error)) && <ErrorNote error={act.error} />}
+        {urgent && <CreditCheck fee={presence.urgentFeeCredits} urgent error={act.error} onKnown={setKnown} other={{ label: "بدون فوری ادامه می‌دهم", onPick: () => pickFree("urgent", false, "#urgent-request") }} />}
+        <RefusalNote error={act.error} known={known} />
         <button className="btn-primary block" disabled={act.busy || short || (!remote && !choice)}>ثبت درخواست</button>
         {!remote && !choice && <p className="why">اول روز را از تقویم انتخاب کن.</p>}
         {short && <p className="why">اعتبارت کافی نیست.</p>}
