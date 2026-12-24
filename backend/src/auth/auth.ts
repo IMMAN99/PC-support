@@ -173,6 +173,8 @@ export const auth = betterAuth({
       // Reading the session ends one that is over (24 hours for staff, a banned account), so no route below still accepts it.
       if (overHttp && ctx.path !== "/get-session" && ctx.headers?.has("cookie")) {
         const session = await getSessionFromHeaders(ctx.headers);
+        // a customer's one-time link never replaces a staff sign-in in this browser
+        if (session && session.user.role !== "customer" && ctx.path === "/one-time-token/verify") throw new APIError("FORBIDDEN", { message: "STAFF_SIGNED_IN" });
         if (session && PASSWORD_PATHS.includes(ctx.path) && ctx.body) {   // a wrong password here counts like one at sign-in
           const key = lockKey("login", session.user.id);
           if (await lockedNow(LOGIN, key, ipOf(ctx.headers))) throw new APIError("TOO_MANY_REQUESTS", { code: "ACCOUNT_LOCKED", message: "ACCOUNT_LOCKED" });

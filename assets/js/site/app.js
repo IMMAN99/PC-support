@@ -2071,14 +2071,13 @@
       for (const a of document.querySelectorAll("a[data-plan]")) a.href = planBuyHref(a.dataset.plan);
       closeLoginMenu();
     }
-    /* A signed-in customer opens the portal through our server, which adds a one-time ticket, so the portal asks for no second SMS code.
-       The link itself keeps the portal's plain address (to copy or to open in another way) and changes only for this press. */
+    /* A signed-in customer's links to the portal say so for this press (#from-site): the portal then gets the sign-in from our server
+       and asks for no second SMS code. The link itself keeps the plain address (to copy or to open in another way). */
     function openSignedIn(e) {
-      const a = e.target.closest && e.target.closest('a[href]');
-      if (!a || !customerSession || API_BASE === null || PORTAL_BASE === null) return;
-      const plain = a.href, to = plain.startsWith(PORTAL_BASE + '/customer') ? plain.slice(PORTAL_BASE.length) : '';
-      if (!to) return;
-      a.href = `${API_BASE}/api/portal-link?to=${encodeURIComponent(to)}`;
+      const a = e.button !== 2 && e.target.closest && e.target.closest('a[href]');
+      if (!a || !customerSession || !PORTAL_BASE || !a.href.startsWith(PORTAL_BASE + '/customer') || a.hash) return;
+      const plain = a.href;
+      a.href = plain + '#from-site';
       setTimeout(() => { a.href = plain; }, 0);
     }
     document.addEventListener('click', openSignedIn, true);

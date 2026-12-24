@@ -3360,10 +3360,12 @@ def credit_case(ctx, tid, mode, lang="fa", w=1280):
             sh = shape(); out["shape"] = _ck(sh[0] <= 0 and min(sh[1:]) >= 43.5, str(sh))
             n = len(asked); back(); back(); back(); page.wait_for_timeout(300); out["no_flood"] = _ck(len(asked) == n, f"{len(asked) - n} within 3 s")
             page.wait_for_timeout(3000); back(); page.wait_for_timeout(300); out["asks_once_on_return"] = _ck(len(asked) == n + 1 and step("short") and where(), str(len(asked) - n))
-            opened = []; c.route(f"{o}/api/portal-link?*", lambda r: (opened.append(urllib.parse.unquote(r.request.url)), r.fulfill(status=200, content_type="text/html", body="<title>portal</title>"))[1])
-            with c.expect_page() as pop: page.click(box + " a")
-            pop.value.wait_for_load_state(); pop.value.close(); page.wait_for_timeout(50)
-            out["opens_the_portal_signed_in"] = _ck(len(opened) == 1 and opened[0].endswith(f"to=/customer/credits?lang={lang}&need=30") and page.get_attribute(box + " a", "href") == href, str(opened))
+            c.route("http://127.0.0.1:5173/**", lambda r: r.fulfill(status=200, content_type="text/html", body="<title>portal</title>"))
+            went = []
+            for how in ("left", "middle", "Enter"):
+                with c.expect_page() as pop: page.press(box + " a", "Enter") if how == "Enter" else page.click(box + " a", button=how)
+                pop.value.wait_for_load_state(); went.append(pop.value.url); pop.value.close(); page.wait_for_timeout(50)
+            out["opens_the_portal_signed_in"] = _ck(went == [href + "#from-site"] * 3 and page.get_attribute(box + " a", "href") == href, str(went))
             st["paying"] = True; page.wait_for_timeout(3000); back(); page.wait_for_timeout(300); out["payment_still_checked_said"] = _ck(len(text()) > len(t) + 20, text()); shot("paying")
             st["status"] = 500; page.wait_for_timeout(3000); back(); page.wait_for_timeout(300); out["failed_return_changes_nothing"] = _ck(step("short") and where(), text())
             st.update(status=200, have=60, paying=False); page.wait_for_timeout(3000); back(); out["bought"] = _ck(step("ok") and "60" in text() and where() and kept(), text()); shot("ok")

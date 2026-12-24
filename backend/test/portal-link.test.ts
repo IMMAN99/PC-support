@@ -5,14 +5,15 @@ import type { INestApplication } from "@nestjs/common";
 import { type Agent, approvedTechnician, adminWithTotp, customerAgent, makeApp, ORIGIN, prisma, request, resetAll } from "./helpers.js";
 import { config } from "../src/config.js";
 
-const page = async (agent: Agent, to = "/customer/credits?need=30") => {
-  const r = await agent.get("/api/portal-link").query({ to });
+const STATE = "s".repeat(32);
+const page = async (agent: Agent, to = "/customer/credits?need=30", state = STATE) => {
+  const r = await agent.get("/api/portal-link").query({ to, state });
   assert.equal(r.status, 200);
   assert.match(r.headers["content-type"], /text\/html/);
   assert.match(r.headers["cache-control"], /no-store/);
   const url = new URL(/content="0;url=([^"]+)"/.exec(r.text)![1].replaceAll("&amp;", "&"));
   assert.equal(url.origin, new URL(config.portalUrl).origin);
-  return { path: url.pathname + url.search, ticket: /^#signin=(.+)$/.exec(url.hash)?.[1] ?? null };
+  return { path: url.pathname + url.search, ticket: new RegExp(`^#signin=([\\w-]+)\\.${state}$`).exec(url.hash)?.[1] ?? null, hash: url.hash };
 };
 const spend = (agent: Agent, token: string) => agent.post("/api/auth/one-time-token/verify").set("Origin", ORIGIN).send({ token });
 
@@ -53,7 +54,7 @@ describe("one-time link: a customer signed in on the website arrives signed in a
     assert.equal((await spend(fresh(), later)).status, 400);
   });
   it("signed out: the same page without a ticket", async () => {
-    assert.deepEqual(await page(fresh()), { path: "/customer/credits?need=30", ticket: null });
+    assert.deepEqual(await page(fresh()), { path: "/customer/credits?need=30", ticket: null, hash: "" });
   });
   it("never a ticket for staff, whichever way they ask", async () => {
     const admin = (await adminWithTotp(app)).agent;
@@ -67,9 +68,27 @@ describe("one-time link: a customer signed in on the website arrives signed in a
   it("a banned customer gets no ticket, and an old one doesn't open anything", async () => {
     const c = await customerAgent(app), portal = fresh(), { ticket } = await page(c.agent);
     await prisma.user.update({ where: { id: c.userId }, data: { banned: true } });
-    await spend(portal, ticket!);
+    await spend(portal, ticket!);   // the library answers 200, but the ban check ends the session before anything is read
     assert.equal((await portal.get("/api/me")).status, 401);
     assert.equal((await page(c.agent)).ticket, null);
+  });
+  it("a customer's ticket never replaces a staff sign-in", async () => {
+    const admin = (await adminWithTotp(app, "link-admin@example.test")).agent, c = await customerAgent(app);
+    const r = await spend(admin, (await page(c.agent)).ticket!);
+    assert.equal(r.status, 403);
+    assert.equal((await admin.get("/api/me")).body.role, "admin");
+  });
+  it("no ticket without the portal's secret, and a strange secret is never written back", async () => {
+    const c = await customerAgent(app);
+    for (const state of ["", "short", "x".repeat(65), "a".repeat(30) + "\"><b>"]) assert.equal((await page(c.agent, "/customer", state)).hash, "", state);
+  });
+  it("start goes to the website's address with the page and the secret, or straight to the page", async () => {
+    const at = async (q: object) => new URL(/content="0;url=([^"]+)"/.exec((await fresh().get("/api/portal-link/start").query(q)).text)![1].replaceAll("&amp;", "&"));
+    const u = await at({ to: "/customer/credits?need=30", state: STATE });
+    assert.equal(u.origin + u.pathname, `${new URL(config.baseUrl).origin}/api/portal-link`);
+    assert.deepEqual(Object.fromEntries(u.searchParams), { to: "/customer/credits?need=30", state: STATE });
+    assert.equal((await at({ to: "//evil.example", state: STATE })).searchParams.get("to"), "/customer");
+    assert.equal((await at({ to: "/customer/credits" })).href, `${config.portalUrl}/customer/credits`);
   });
   it("only ever opens the customer pages of our own portal", async () => {
     const c = await customerAgent(app);

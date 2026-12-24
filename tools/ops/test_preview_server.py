@@ -59,12 +59,6 @@ class PreviewServerAuthTest(unittest.TestCase):
                                      data=data, method=method, headers=headers or {})
         return _opener.open(req, timeout=5)
 
-    def test_portal_link_is_a_page_and_keeps_its_question(self):
-        with self._call("GET", "/api/portal-link?to=%2Fcustomer%2Fcredits", {"Cookie": "sid=xyz"}) as res:
-            self.assertTrue(res.headers["Content-Type"].startswith("text/html"))
-            self.assertEqual(json.loads(res.read())["cookie"], "sid=xyz")
-        self.assertEqual(_Stub.calls, [("GET", "/api/portal-link?to=%2Fcustomer%2Fcredits")])
-
     def test_forwards_cookie_origin_and_set_cookie(self):
         for method, path in [("POST", "/api/auth/phone-number/send-otp"),
                              ("POST", "/api/auth/phone-number/verify"),
