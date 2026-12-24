@@ -48,7 +48,7 @@ def score(rows, results):
     for lang in ("fa", "en", "finglish"):
         m[lang] = share(pick(lambda r: r["lang"] == lang))
     m["should not answer"] = share(pick(lambda r: r["label"] == "none"))
-    m["false alarms"] = sum(danger(x) and not r["label"].startswith(DANGER) for r, x in zip(rows, results))
+    m["false alarms"] = sum(danger(x) and not any(l.startswith(DANGER) for l in r["label"].split("|")) for r, x in zip(rows, results))
     m["wrong card shown"] = sum(x["route"] == "answer" and not o for x, o in zip(results, ok))
     return m, ok
 
