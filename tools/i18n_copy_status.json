@@ -890,9 +890,6 @@
     "api.error.notEnoughCredits": "approved",
     "plans.buy.plan": "approved",
     "rform.urgent": "draft",
-    "rform.urgent.short": "draft",
-    "rform.urgent.buy": "draft",
-    "rform.urgent.without": "draft",
     "rsuccess.next.urgent": "draft",
     "track.urgent.waiting": "draft",
     "track.urgent.missed": "draft",
@@ -903,7 +900,22 @@
     "booking.toast.dayclosed": "draft",
     "track.appointment.lost": "draft",
     "track.appointment.lost.link": "draft",
-    "track.status.notime": "draft"
+    "track.status.notime": "draft",
+    "credit.signin.title": "approved",
+    "credit.signin.text": "approved",
+    "credit.signin.phone": "approved",
+    "credit.signin.send": "approved",
+    "credit.wait": "approved",
+    "credit.ok": "approved",
+    "credit.free": "approved",
+    "credit.short": "approved",
+    "credit.short.hint": "approved",
+    "credit.buy": "approved",
+    "credit.other.visit": "approved",
+    "credit.other.urgent": "approved",
+    "credit.paying": "draft",
+    "phonecode.text.credit": "draft",
+    "phonecode.submit.credit": "draft"
   },
   "fa_changes": {
     "ai.ocr.trying": {
@@ -2796,24 +2808,6 @@
       "status": "draft",
       "note": "Money project 5 (2026-12-22): urgent option on the remote request form. Draft until the owner approves."
     },
-    "rform.urgent.short": {
-      "from": null,
-      "to": "اعتبارت برای درخواست فوری کافی نیست.",
-      "status": "draft",
-      "note": "Money project 5 (2026-12-22): urgent option on the remote request form. Draft until the owner approves."
-    },
-    "rform.urgent.buy": {
-      "from": null,
-      "to": "خرید اعتبار",
-      "status": "draft",
-      "note": "Money project 5 (2026-12-22): urgent option on the remote request form. Draft until the owner approves."
-    },
-    "rform.urgent.without": {
-      "from": null,
-      "to": "ارسال بدون فوری",
-      "status": "draft",
-      "note": "Money project 5 (2026-12-22): urgent option on the remote request form. Draft until the owner approves."
-    },
     "rsuccess.next.urgent": {
       "from": null,
       "to": "کارشناس تا {minutes} دقیقه با تو تماس می‌گیرد؛ اگر نه، هزینهٔ فوری برمی‌گردد. این کد را نگه دار.",
@@ -2903,6 +2897,96 @@
       "to": "منتظر تعیین وقت",
       "status": "draft",
       "note": "Office reservations (2026-12-23). Draft until the owner approves."
+    },
+    "credit.signin.title": {
+      "from": null,
+      "to": "برای ادامه وارد شو",
+      "status": "approved",
+      "note": "Credit check (2026-12-24): sign in and hear about the credit when a home visit or an urgent request is chosen. Approved by the owner 2026-12-24."
+    },
+    "credit.signin.text": {
+      "from": null,
+      "to": "{fee} اعتبار لازم است. شماره‌ات را بنویس تا با یک پیامک وارد شوی و اعتبارت را ببینیم.",
+      "status": "approved",
+      "note": "Credit check (2026-12-24): sign in and hear about the credit when a home visit or an urgent request is chosen. Approved by the owner 2026-12-24."
+    },
+    "credit.signin.phone": {
+      "from": null,
+      "to": "شمارهٔ موبایل",
+      "status": "approved",
+      "note": "Credit check (2026-12-24): sign in and hear about the credit when a home visit or an urgent request is chosen. Approved by the owner 2026-12-24."
+    },
+    "credit.signin.send": {
+      "from": null,
+      "to": "ارسال کد",
+      "status": "approved",
+      "note": "Credit check (2026-12-24): sign in and hear about the credit when a home visit or an urgent request is chosen. Approved by the owner 2026-12-24."
+    },
+    "credit.wait": {
+      "from": null,
+      "to": "داریم اعتبارت را می‌بینیم…",
+      "status": "approved",
+      "note": "Credit check (2026-12-24): sign in and hear about the credit when a home visit or an urgent request is chosen. Approved by the owner 2026-12-24."
+    },
+    "credit.ok": {
+      "from": null,
+      "to": "اعتبار تو {have} است؛ کافی است.",
+      "status": "approved",
+      "note": "Credit check (2026-12-24): sign in and hear about the credit when a home visit or an urgent request is chosen. Approved by the owner 2026-12-24."
+    },
+    "credit.free": {
+      "from": null,
+      "to": "این درخواست فوری با اشتراک تو رایگان است.",
+      "status": "approved",
+      "note": "Credit check (2026-12-24): sign in and hear about the credit when a home visit or an urgent request is chosen. Approved by the owner 2026-12-24."
+    },
+    "credit.short": {
+      "from": null,
+      "to": "{fee} اعتبار لازم است. تو {have} داری و {missing} کم داری.",
+      "status": "approved",
+      "note": "Credit check (2026-12-24): sign in and hear about the credit when a home visit or an urgent request is chosen. Approved by the owner 2026-12-24."
+    },
+    "credit.short.hint": {
+      "from": null,
+      "to": "بعد از خرید به همین صفحه برگرد؛ چیزهایی که نوشته‌ای می‌ماند.",
+      "status": "approved",
+      "note": "Credit check (2026-12-24): sign in and hear about the credit when a home visit or an urgent request is chosen. Approved by the owner 2026-12-24."
+    },
+    "credit.buy": {
+      "from": null,
+      "to": "خرید اعتبار",
+      "status": "approved",
+      "note": "Credit check (2026-12-24): sign in and hear about the credit when a home visit or an urgent request is chosen. Approved by the owner 2026-12-24."
+    },
+    "credit.other.visit": {
+      "from": null,
+      "to": "دستگاه را به دفتر می‌آورم",
+      "status": "approved",
+      "note": "Credit check (2026-12-24): sign in and hear about the credit when a home visit or an urgent request is chosen. Approved by the owner 2026-12-24."
+    },
+    "credit.other.urgent": {
+      "from": null,
+      "to": "بدون فوری ادامه می‌دهم",
+      "status": "approved",
+      "note": "Credit check (2026-12-24): sign in and hear about the credit when a home visit or an urgent request is chosen. Approved by the owner 2026-12-24."
+    },
+    "credit.paying": {
+      "from": null,
+      "to": "یک پرداخت تو هنوز در حال بررسی است. اگر پول از کارتت کم شده، دوباره نخر؛ نتیجه تا چند دقیقهٔ دیگر معلوم می‌شود.",
+      "status": "draft",
+      "note": "Credit check (2026-12-24): sign in and hear about the credit when a home visit or an urgent request is chosen. Draft until the owner approves."
+    },
+    "phonecode.text.credit": {
+      "from": null,
+      "to": "کد ۶ رقمی را که به {phone} پیامک شد بنویس تا وارد شوی و اعتبارت را ببینیم.",
+      "status": "draft",
+      "note": "Credit check (2026-12-24): sign in and hear about the credit when a home visit or an urgent request is chosen. Draft until the owner approves."
+    },
+    "phonecode.submit.credit": {
+      "from": null,
+      "to": "تأیید و ادامه",
+      "status": "draft",
+      "note": "Credit check (2026-12-24): sign in and hear about the credit when a home visit or an urgent request is chosen. Draft until the owner approves."
     }
   }
 }

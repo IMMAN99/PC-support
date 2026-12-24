@@ -1454,6 +1454,18 @@ html[lang="en"] .pp-part h4::before { content: counter(part); padding-top: 0; }
 .pp-way:has(input:checked) { border-color: var(--orange); box-shadow: inset 0 0 0 1px var(--orange); background: var(--peach); color: var(--peach-ink); }
 .pp-win-tick { display: flex; align-items: flex-start; gap: 12px; padding: 13px; border: 1.5px solid var(--outline); border-radius: 16px; color: var(--muted); font-size: 14px; cursor: pointer; }
 .pp-win-tick input { flex: none; width: 20px; height: 20px; margin: 2px 0 0; accent-color: var(--orange); }
+/* the credit check (home visit, urgent): sign in, enough, not enough */
+.pp-credit { display: grid; gap: 8px; color: var(--ink); border: 1.5px solid var(--line); }
+.pp-credit[hidden] { display: none; }
+.pp-credit[data-step="short"] { border-color: var(--orange); }
+.pp-credit:is([data-step="ok"], [data-step="free"]) { background: var(--green); color: var(--green-ink); border-color: transparent; font-weight: 700; }
+.pp-credit .pp-field-error { margin-top: 0; }
+.pp-credit-acts { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 4px; }
+.pp-win-note.pp-credit .pp-credit-acts > * { flex: 1 1 200px; display: inline-flex; align-items: center; justify-content: center; min-height: 48px; margin: 0; padding: 8px 18px; border: 1.5px solid var(--outline); border-radius: 999px;
+  background: var(--surface); color: var(--ink); font: inherit; font-size: 15px; font-weight: 800; text-decoration: none; cursor: pointer; }
+.pp-win-note.pp-credit .pp-credit-acts > :first-child:not(:last-child), .pp-win-note.pp-credit[data-step="signin"] .pp-credit-acts > button { background: var(--orange); border-color: var(--orange); color: var(--orange-ink); }
+.pp-credit .pp-credit-acts > :hover { filter: brightness(1.05); }
+#bookVisitFee:has(~ #bookCredit:not([hidden])) #bookVisitBuy { display: none; }   /* one buy link at a time */
 .pp-win-free { padding: 12px 15px; border-radius: 16px; background: var(--green); color: var(--green-ink); font-size: 14px; font-weight: 600; }
 .pp-win-free a { display: inline-block; color: inherit; font-weight: 800; text-decoration: underline; }
 
