@@ -34,7 +34,7 @@ export class StaffController {
     const reason = typeof body.reason === "string" ? body.reason.trim().slice(0, 500) : "";
     if (reason.length < 3) throw new BadRequestException("REASON_REQUIRED"); // the portal says «حداقل ۳ حرف»
     const wanted = [...new Set(body.roles as StaffRole[])];
-    const target = await prisma.user.findUnique({ where: { id: userId }, select: { role: true, banned: true } });
+    const target = await prisma.user.findUnique({ where: { id: userId }, select: { role: true, banned: true, isOwner: true } });
     if (!target || target.role !== "admin" || target.banned) throw new NotFoundException();
 
     const actorId = req.session.user.id;
@@ -44,7 +44,7 @@ export class StaffController {
     const removed = current.filter((r) => !(wanted as string[]).includes(r));
     // The first check (no role) catches a change to one's own roles even when it only removes.
     for (const role of ["", ...added]) {
-      const d = decide(RULES, { person, action: "staff.grant_role", env, reason, record: { targetUserId: userId, role, targetRoles: wanted } });
+      const d = decide(RULES, { person, action: "staff.grant_role", env, reason, record: { targetUserId: userId, role, targetRoles: wanted, touchesAdmin: [...added, ...removed].includes("md"), targetOwner: target.isOwner } });
       if (!d.allowed) throw new ForbiddenException(`POLICY_DENIED:${d.rule ?? d.reason}`);
     }
     if (!added.length && !removed.length) return;

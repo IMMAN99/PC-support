@@ -3,7 +3,9 @@ import { after, before, beforeEach, describe, it } from "node:test";
 import assert from "node:assert/strict";
 import type { INestApplication } from "@nestjs/common";
 import { adminWithTotp, type Agent, makeApp, ORIGIN, prisma, request, resetAll, signUpTechnician } from "./helpers.js";
+import { setOwner } from "../src/cli/owner.js";
 import { ACTIONS } from "../src/policy/rules.js";
+import { staff } from "./money-helpers.js";
 
 describe("staff roles and settings endpoints", () => {
   let app: INestApplication;
@@ -47,34 +49,45 @@ describe("staff roles and settings endpoints", () => {
     assert.deepEqual(removed[0].details, { role: "dispatcher", reason: "dispatch hired" });
   });
 
-  it("removing the last md is refused with 409 LAST_MD (two mds removing each other at once)", async () => {
-    // Hold the role-change lock so both requests pass the policy guard (both still md) and then queue at the lock.
-    let both!: Promise<Awaited<ReturnType<typeof put>>[]>;
-    await prisma.$transaction(async (tx) => {
-      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext('staff_roles'))`;
-      both = Promise.all([
-        put(md, `/api/admin/staff/${partnerId}/roles`, { roles: ["support"], reason: "swap" }),
-        put(partner, `/api/admin/staff/${mdId}/roles`, { roles: ["support"], reason: "swap" }),
-      ]);
-      await new Promise((r) => setTimeout(r, 1500)); // committing releases the lock
-    }, { timeout: 10000 });
-    const [r1, r2] = await both;
-    assert.deepEqual([r1.status, r2.status].sort(), [204, 409]);
-    assert.equal([r1, r2].find((r) => r.status === 409)!.body.message, "LAST_MD");
-    assert.equal(await prisma.staffRoleGrant.count({ where: { role: "md" } }), 1);
-    // restore the owner's md for the next tests
-    if (!(await roles(mdId)).includes("md")) {
-      await prisma.staffRoleGrant.deleteMany({ where: { userId: mdId } });
-      await prisma.staffRoleGrant.create({ data: { userId: mdId, role: "md", grantedBy: "test", reason: "restore" } });
+  it("two admins can't take each other's admin role, so the company never ends up without one", async () => {
+    const both = await Promise.all([
+      put(md, `/api/admin/staff/${partnerId}/roles`, { roles: ["support"], reason: "swap" }),
+      put(partner, `/api/admin/staff/${mdId}/roles`, { roles: ["support"], reason: "swap" }),
+    ]);
+    for (const r of both) assert.deepEqual([r.status, r.body.message], [403, "POLICY_DENIED:admin-by-owner-only"]);
+    assert.equal(await prisma.staffRoleGrant.count({ where: { role: "md" } }), 2);
+  });
+
+  it("an admin can't remove an admin's account, not even their own", async () => {
+    for (const id of [mdId, partnerId]) {
+      const res = await md.delete(`/api/admin/admins/${id}`).set("Origin", ORIGIN);
+      assert.deepEqual([res.status, res.body.message], [403, "POLICY_DENIED:admin-by-owner-only"]);
+      assert.equal((await prisma.user.findUniqueOrThrow({ where: { id } })).banned, false);
     }
   });
 
-  it("removing the admin account of the last md is refused with 409 LAST_MD", async () => {
-    await prisma.staffRoleGrant.deleteMany({ where: { userId: partnerId } });
-    await prisma.staffRoleGrant.create({ data: { userId: partnerId, role: "support", grantedBy: "test", reason: "test" } });
-    const res = await md.delete(`/api/admin/admins/${mdId}`).set("Origin", ORIGIN);
-    assert.deepEqual([res.status, res.body.message], [409, "LAST_MD"]);
-    assert.equal((await prisma.user.findUniqueOrThrow({ where: { id: mdId } })).banned, false);
+  it("only an owner gives or takes the admin role; nobody changes an owner here", async () => {
+    const owner = await staff(app, "real-owner@example.test", ["md"]), second = await staff(app, "second-owner@example.test", ["md"]);
+    const plain = await staff(app, "plain-staff@example.test", ["support"]);
+    await setOwner("real-owner@example.test", true);
+    await setOwner("second-owner@example.test", true);
+    const url = `/api/admin/staff/${plain.id}/roles`;
+    const no = await put(md, url, { roles: ["md", "support"], reason: "promote" });
+    assert.deepEqual([no.status, no.body.message], [403, "POLICY_DENIED:admin-by-owner-only"]);
+    assert.deepEqual(await roles(plain.id), ["support"]);
+    assert.equal((await put(owner.agent, url, { roles: ["md", "support"], reason: "promote" })).status, 204);
+    assert.deepEqual(await roles(plain.id), ["md", "support"]);
+    assert.equal((await put(owner.agent, url, { roles: ["support"], reason: "back" })).status, 204);
+    for (const a of [md, owner.agent]) {
+      const r = await put(a, `/api/admin/staff/${second.id}/roles`, { roles: ["md", "support"], reason: "try" });
+      assert.deepEqual([r.status, r.body.message], [403, "POLICY_DENIED:owner-by-command-only"]);
+      const d = await a.delete(`/api/admin/admins/${second.id}`).set("Origin", ORIGIN);
+      assert.deepEqual([d.status, d.body.message], [403, "POLICY_DENIED:owner-by-command-only"]);
+    }
+    assert.deepEqual(await roles(second.id), ["md"]);
+    assert.equal((await md.delete(`/api/admin/admins/${plain.id}`).set("Origin", ORIGIN)).status, 204, "staff without the admin role");
+    assert.equal((await owner.agent.delete(`/api/admin/admins/${partnerId}`).set("Origin", ORIGIN)).status, 204, "an owner removes an admin");
+    await prisma.user.update({ where: { id: partnerId }, data: { banned: false, banReason: null } });
   });
 
   it("an empty or under-3-letter reason → 400 REASON_REQUIRED", async () => {

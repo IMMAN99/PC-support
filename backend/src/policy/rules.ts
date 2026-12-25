@@ -50,9 +50,8 @@ const pairingForbidden = (c: Ctx): boolean => {
 export const numberNeeded = ({ person: p, env }: { person: Person; env: Env }) => p.accountType === "staff" && !p.phone && !(p.roles.includes("md") && !env.mdConfirmed);
 
 export const RULES: readonly Rule[] = [
-  // Temporary: md keeps every admin power it had before roles existed. Removed once the role matrix is proven.
-  allow("legacy-admin-md", "md", "*", "md keeps today's admin powers"),
-  allow("md-staff-admin", "md", ["staff.grant_role", "settings.edit", "staff.manage_admins"], "only the MD changes roles and settings"),
+  // md is the «admin» level (claude/Poshtiban_PC_One_Account_Login_Design.md §3): it passes every scope, and the deny rules below still hold.
+  allow("admin-all", "md", "*", "an admin may do everything the safety rules allow"),
   allow("head-of-ops", "head_of_ops", ["requests.view_all", "requests.assign", "requests.cancel", "leave.view", "leave.decide", "technicians.senior_set", "applications.view", "reservations.handle"], "runs daily operations"),
   allow("dispatcher", "dispatcher", ["requests.view_all", "requests.assign"], "assigns requests"),
   allow("support", "support", ["requests.view_all", "reservations.handle"], "answers customers about their requests"),
@@ -85,6 +84,10 @@ export const RULES: readonly Rule[] = [
     reason: "once approved, only an approver can pull a cash-out back", when: (c) => c.record?.status === "approved" },
   { name: "no-self-grant", effect: "deny", actions: ["staff.grant_role"], reason: "nobody grants a role to themselves",
     when: (c) => c.record?.targetUserId === c.person.id },
+  { name: "owner-by-command-only", effect: "deny", actions: ["staff.grant_role", "staff.manage_admins"], reason: "an owner account changes only by the server command",
+    when: (c) => c.record?.targetOwner === true },
+  { name: "admin-by-owner-only", effect: "deny", actions: ["staff.grant_role", "staff.manage_admins"], reason: "only an owner makes or removes an admin",
+    when: (c) => c.record?.touchesAdmin === true && !c.person.owner },
   { name: "strict-pairing", effect: "deny", actions: ["staff.grant_role"], reason: "these two roles must not be held by one person",
     when: (c) => c.env.strict && pairingForbidden(c) },
   { name: "needs-reason-when-loose", effect: "deny", actions: ["staff.grant_role"], reason: "this role pairing needs a written reason",

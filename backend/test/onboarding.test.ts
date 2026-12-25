@@ -251,7 +251,7 @@ describe("technician onboarding", () => {
     assert.ok(await prisma.auditLog.findFirst({ where: { action: "technician.senior_set", target: userId } }));
   });
 
-  it("admins: add, list, remove; the last active admin can't be removed", async () => {
+  it("admins: add (without a role), list, remove; an admin can't remove an admin, themselves included", async () => {
     const add = await admin.post("/api/admin/admins").set("Origin", ORIGIN).send({ email: "second@example.test", name: "مدیر دوم", password: "correct-horse-battery-staple" });
     // nobody else ever knows a new admin's password: a typed one is ignored, and the emailed link sets it
     assert.equal((await signIn(app, "second@example.test")).status, 401);
@@ -262,11 +262,12 @@ describe("technician onboarding", () => {
     const list = await admin.get("/api/admin/admins");
     assert.equal(list.body.length, 2);
     assert.equal(list.body[1].phoneConfirmed, false);
+    assert.equal(await prisma.staffRoleGrant.count({ where: { userId: add.body.id } }), 0, "a new staff account starts without access");
     await prisma.user.update({ where: { id: add.body.id }, data: { phoneNumber: "09120000001", phoneNumberVerified: true } });
     const again = (await admin.get("/api/admin/admins")).body[1];
     assert.deepEqual([again.phoneConfirmed, "phoneNumber" in again], [true, false]); // yes or no, never the number
     assert.equal((await admin.delete(`/api/admin/admins/${add.body.id}`).set("Origin", ORIGIN)).status, 204);
     const me = await admin.get("/api/me");
-    assert.equal((await admin.delete(`/api/admin/admins/${me.body.id}`).set("Origin", ORIGIN)).status, 409);
+    assert.equal((await admin.delete(`/api/admin/admins/${me.body.id}`).set("Origin", ORIGIN)).status, 403);
   });
 });

@@ -207,6 +207,7 @@ describe("admins do technician work (phase 2)", () => {
     const hid = (await prisma.user.findUniqueOrThrow({ where: { email: "holder@example.test" } })).id;
     const r = await createRequest(app);
     assert.equal((await post(h, `/api/queue/${r.id}/claim`)).body.status, "assigned");
+    await prisma.user.update({ where: { id: adminId }, data: { isOwner: true } }); // only an owner removes an admin
     assert.equal((await admin.delete(`/api/admin/admins/${hid}`).set("Origin", ORIGIN)).status, 204);
     const row = await prisma.serviceRequest.findUniqueOrThrow({ where: { id: r.id } });
     assert.equal(row.status, "new");

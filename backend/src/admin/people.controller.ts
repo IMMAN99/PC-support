@@ -1,6 +1,6 @@
 import { randomBytes } from "node:crypto";
 import { BadRequestException, Body, ConflictException, Controller, Delete, Get, HttpCode, NotFoundException, Param, Post, Req } from "@nestjs/common";
-import { Can } from "../policy/can.decorator.js";
+import { assertCan, Can } from "../policy/can.decorator.js";
 import type { Request } from "express";
 import { AdminOnly } from "../auth/admin-only.decorator.js";
 import { writeAudit } from "../audit/audit.js";
@@ -9,7 +9,7 @@ import { config } from "../config.js";
 import { prisma } from "../prisma.js";
 import { shownName } from "../credits/sheba.js";
 import { releaseHeldWork } from "../applications/transitions.js";
-import { createAdmin } from "../cli/create-admin.js";
+import { createStaff } from "../cli/create-admin.js";
 import { Prisma } from "../generated/prisma/client.js";
 import { searchPage } from "../search/engine.js";
 import { orderedByIds, runSearch } from "../search/run.js";
@@ -62,7 +62,7 @@ export class AdminPeopleController {
     return rows.map(({ phoneNumber, phoneNumberVerified, ...u }) => ({ ...u, phoneConfirmed: !!phoneNumber && !!phoneNumberVerified })); // the number itself stays here
   }
 
-  /** A-15: an admin adds another admin; the new admin sets their own password by email and must switch on TOTP before admin pages open. */
+  /** A-15: adds a staff account without any role. The person sets their own password by email and must switch on TOTP before staff pages open. */
   @Post("admins")
   @Can("staff.manage_admins")
   @HttpCode(201)
@@ -71,19 +71,20 @@ export class AdminPeopleController {
     const name = typeof body.name === "string" ? body.name.trim() : "";
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || name.length < 3) throw new BadRequestException("INVALID_INPUT");
     if (await prisma.user.findUnique({ where: { email } })) throw new ConflictException("EMAIL_IN_USE");
-    // Nobody knows this password: the new admin sets their own through the emailed link (or later through «forgot password»).
-    const id = await createAdmin(email, name, randomBytes(32).toString("base64url"), req.session.user.id);
+    // Nobody knows this password: the new person sets their own through the emailed link (or later through «forgot password»).
+    const id = await createStaff(email, name, randomBytes(32).toString("base64url"), req.session.user.id);
     await auth.api.requestPasswordReset({ body: { email, redirectTo: `${config.portalUrl}/reset` } });
     return { id };
   }
 
-  /** Removing admin rights deactivates that account and ends its sessions. The last active admin can't be removed. */
+  /** Removing staff rights deactivates that account and ends its sessions. Only an owner removes an admin, and the last active account can't be removed. */
   @Delete("admins/:userId")
   @Can("staff.manage_admins")
   @HttpCode(204)
   async removeAdmin(@Param("userId") userId: string, @Req() req: AdminReq) {
     const target = await prisma.user.findUnique({ where: { id: userId } });
     if (!target || target.role !== "admin" || target.banned) throw new NotFoundException();
+    await assertCan(req.session.user.id, "staff.manage_admins", { targetOwner: target.isOwner, touchesAdmin: !!await prisma.staffRoleGrant.count({ where: { userId, role: "md" } }) });
     await prisma.$transaction(async (tx) => {
       // One removal at a time, so two admins removing each other cannot both pass the count (audit C-09).
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext('admin_removal'))`;
