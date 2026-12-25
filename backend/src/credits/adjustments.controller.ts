@@ -41,8 +41,8 @@ export class AdjustmentsController {
     if (b?.kind !== "goodwill" && b?.kind !== "refund") throw new BadRequestException("INVALID_KIND");
     if (typeof b.credits !== "number" || !Number.isInteger(b.credits) || b.credits < 1 || b.credits > 3000) throw new BadRequestException("INVALID_CREDITS");
     const reason = reasonOf(b.reason);
-    const customer = typeof b.userId === "string" ? await prisma.user.findUnique({ where: { id: b.userId }, select: { id: true, role: true } }) : null;
-    if (!customer || customer.role !== "customer") throw new NotFoundException("CUSTOMER_NOT_FOUND");
+    const customer = typeof b.userId === "string" ? await prisma.user.findUnique({ where: { id: b.userId }, select: { id: true } }) : null;
+    if (!customer) throw new NotFoundException("CUSTOMER_NOT_FOUND");
     let tomanPerCredit = 0, sourceLotId: string | null = null;
     if (b.kind === "refund") {
       // a refund always names the purchase it gives back, and copies its price: cashable credit never exceeds money paid

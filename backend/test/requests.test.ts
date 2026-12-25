@@ -49,13 +49,6 @@ describe("customer requests and queue", () => {
     assert.equal(await prisma.serviceRequest.count(), before);
   });
 
-  it("staff cannot send customer requests", async () => {
-    const res = await withHumanCheck(t1.post("/api/requests")).set("Origin", ORIGIN).send(REMOTE_REQUEST);
-    assert.equal(res.status, 403);
-    assert.equal(res.body.message, "CUSTOMERS_ONLY");
-    assert.equal(await prisma.serviceRequest.count(), 0);
-  });
-
   it("a retried submit with the same key does not create a second request", async () => {
     const c = await customerAgent(app), other = await customerAgent(app);
     const post = (who: typeof c, key: string) => withHumanCheck(who.agent.post("/api/requests")).set("Origin", ORIGIN).send({ ...REMOTE_REQUEST, clientKey: key });

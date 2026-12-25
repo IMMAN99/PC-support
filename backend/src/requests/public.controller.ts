@@ -29,7 +29,7 @@ const str = (b: Body, k: string, min: number, max: number, required = true): str
 
 @Controller("requests")
 export class PublicRequestsController {
-  /** Customer request from the public site (wired in S5). Queued even when nobody is online (A-10). Needs a customer signed in by SMS code. */
+  /** Customer request from the public site (wired in S5). Queued even when nobody is online (A-10). Needs a signed-in account with a confirmed number. */
   @Post()
   @UseGuards(RequireHumanCheckGuard)
   @OptionalAuth()
@@ -37,8 +37,8 @@ export class PublicRequestsController {
   @Throttle({ default: { limit: 5, ttl: 60_000 } })
   async create(@Body() b: Body, @Req() req: Request, @Session() s: UserSession | null) {
     if (!s) throw new UnauthorizedException("PHONE_CODE_REQUIRED");
-    const u = s.user as UserSession["user"] & { role?: string; phoneNumber?: string | null };
-    if (u.role !== "customer" || !u.phoneNumber) throw new ForbiddenException("CUSTOMERS_ONLY");
+    const u = s.user as UserSession["user"] & { phoneNumber?: string | null };
+    if (!u.phoneNumber) throw new ForbiddenException("PHONE_NEEDED"); // staff who haven't confirmed a number yet
     const clientKey = b.clientKey ?? null;
     if (clientKey !== null && (typeof clientKey !== "string" || !/^[A-Za-z0-9-]{8,64}$/.test(clientKey))) throw new BadRequestException("INVALID_CLIENT_KEY");
     const again = () => clientKey ? prisma.serviceRequest.findUnique({ where: { customerId_clientKey: { customerId: u.id, clientKey } } }) : null;

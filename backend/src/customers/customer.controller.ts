@@ -1,4 +1,4 @@
-import { BadRequestException, Body, ConflictException, Controller, Delete, Get, HttpCode, NotFoundException, Param, Patch, Post, Req, UseGuards } from "@nestjs/common";
+import { BadRequestException, Body, ConflictException, Controller, Delete, ForbiddenException, Get, HttpCode, NotFoundException, Param, Patch, Post, Req, UseGuards } from "@nestjs/common";
 import { RECHECK_MS } from "../payments/settle.js";
 import { jobMoneyOpen, quotesOf, releaseLiveQuotes } from "../jobs/jobs.js";
 import { readSettings } from "../policy/load.js";
@@ -63,6 +63,8 @@ const officeCancellable = (r: Row) => r.status === "appointment_scheduled" && is
 /** Customer notes allowed on one request (audit C-02). */
 const MAX_NOTES = 50;
 
+const isWorker = (s: UserSession) => (s.user as { role?: string | null }).role !== "customer";
+
 async function profile(userId: string) {
   const [u, p, devices] = await Promise.all([
     prisma.user.findUniqueOrThrow({ where: { id: userId }, select: { name: true, phoneNumber: true } }),
@@ -82,6 +84,7 @@ export class CustomerController {
   @Patch("me")
   async update(@Body() b: Body, @Session() s: UserSession, @Req() req: Request) {
     const name = str(b, "name", 2, 100);
+    if (name && isWorker(s)) throw new ForbiddenException("NAME_BY_CHANGE_REQUEST"); // a worker's name is checked by the office (T-2)
     const address = str(b, "address", 0, 300);
     if (b.contactMethod !== undefined && !CONTACT_METHODS.includes(b.contactMethod as string)) throw new BadRequestException("INVALID_CONTACT_METHOD");
     const contactMethod = b.contactMethod as string | undefined;
@@ -97,6 +100,7 @@ export class CustomerController {
   @Delete("me")
   @HttpCode(204)
   async remove(@Session() s: UserSession, @Req() req: Request, @Body() b?: { forfeit?: unknown }) {
+    if (isWorker(s)) throw new ConflictException("WORK_ACCESS");
     // money design (owner option a): no deletion while a cash-out is open; credit left is lost only once the customer confirms
     if (await prisma.cashout.count({ where: { userId: s.user.id, status: { in: ["requested", "prepared", "approved"] } } })) throw new ConflictException("OPEN_CASHOUT");
     if (await jobMoneyOpen(prisma, s.user.id)) throw new ConflictException("JOB_MONEY_OPEN");
