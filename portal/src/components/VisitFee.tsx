@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { api } from "../api";
 import { ErrorNote } from "./ui";
 
@@ -22,7 +22,7 @@ export function VisitFee({ url, error, onTold }: { url: string; error: unknown; 
     return () => { old = true; };
   }, [url, error, turn]);
   const told = !v || failed ? false : !v.credits ? null : agreed === v.credits && !v.missing && !v.noAccount ? v.credits : false;
-  useEffect(() => { onTold(told); }, [told, onTold]);
+  useLayoutEffect(() => { onTold(told); }, [told, onTold]);   // before the screen changes: the save button never lags behind the cost
 
   useEffect(() => () => onTold(null), [onTold]);
   // «دوباره ببین» goes away with a good answer: the keyboard stays here
