@@ -69,7 +69,7 @@ describe("finance and billing pages", () => {
     serve(FINANCE, { "/api/admin/adjustments/a2/approve": () => [403, { message: "POLICY_DENIED:over-limit-needs-md", statusCode: 403 }], "/api/admin/adjustments": () => [200, ADJ] });
     show("/admin/adjustments");
     fireEvent.click(await screen.findByRole("button", { name: "تأیید" }));
-    expect(await screen.findByText("بالاتر از سقف فقط مدیرعامل می‌تواند تأیید کند.")).toBeTruthy();
+    expect(await screen.findByText("بالاتر از سقف فقط مدیر کل می‌تواند تأیید کند.")).toBeTruthy();
   });
   it("adjustment form: a refund picks one of the customer's purchases", async () => {
     serve(BILLING, {

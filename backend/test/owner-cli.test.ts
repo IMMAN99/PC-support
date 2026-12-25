@@ -56,6 +56,10 @@ describe("owner accounts (server command)", () => {
   it("a blocked owner counts as no owner, and no answer shows the new columns", async () => {
     const s = await staff(app, "ow-4@example.test", ["md"]);
     await setOwner("ow-4@example.test", true);
+    assert.equal((await s.agent.get("/api/me")).body.isOwner, true);
+    const list: { id: string; isOwner: boolean; isAdmin: boolean; staffRoles?: unknown }[] = (await s.agent.get("/api/admin/admins")).body, row = list.find((x) => x.id === s.id)!;
+    assert.deepEqual([row.isOwner, row.isAdmin, row.staffRoles], [true, true, undefined]);
+    assert.equal((await s.agent.get("/api/admin/staff")).body.find((x: { userId: string }) => x.userId === s.id).isOwner, true);
     for (const path of ["/api/me", "/api/auth/get-session"]) assert.doesNotMatch(JSON.stringify((await s.agent.get(path)).body), /ownerSkipCode/);
     await prisma.user.update({ where: { id: s.id }, data: { banned: true } });
     assert.equal((await loadPerson(s.id)).owner, false);

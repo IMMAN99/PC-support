@@ -59,8 +59,8 @@ export class AdminPeopleController {
   @Can("staff.manage_admins")
   async admins() {
     const rows = await prisma.user.findMany({ where: { role: "admin" }, orderBy: { createdAt: "asc" },
-      select: { id: true, name: true, email: true, twoFactorEnabled: true, banned: true, createdAt: true, phoneNumber: true, phoneNumberVerified: true } });
-    return rows.map(({ phoneNumber, phoneNumberVerified, ...u }) => ({ ...u, phoneConfirmed: !!phoneNumber && !!phoneNumberVerified })); // the number itself stays here
+      select: { id: true, name: true, email: true, twoFactorEnabled: true, banned: true, createdAt: true, phoneNumber: true, phoneNumberVerified: true, isOwner: true, staffRoles: { where: { role: "md" }, select: { id: true } } } });
+    return rows.map(({ phoneNumber, phoneNumberVerified, staffRoles, ...u }) => ({ ...u, isAdmin: staffRoles.length > 0, phoneConfirmed: !!phoneNumber && !!phoneNumberVerified })); // the number itself stays here
   }
 
   /** A-15: adds a staff account without any role. The person sets their own password by email and must switch on TOTP before staff pages open. */

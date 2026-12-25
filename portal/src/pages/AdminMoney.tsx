@@ -106,7 +106,7 @@ export function AdminAdjustments() {
       <p className="user-text">{a.reason}</p>
       {!!a.maxCostToman && <p className="muted small">هزینه برای شرکت: تا {n(a.maxCostToman)} تومان (سهم کارشناس از کاری که با این هدیه پرداخت شود)</p>}
       {can("adjustments.approve") && <div className="row-actions">
-        {a.preparedBy !== me?.id ? <button type="button" className="btn btn-primary" disabled={act.busy} onClick={() => approve(a.id)}>تأیید</button>
+        {(a.preparedBy !== me?.id || me?.isOwner) ? <button type="button" className="btn btn-primary" disabled={act.busy} onClick={() => approve(a.id)}>تأیید</button>
           : <span className="muted small">خودت ثبتش کرده‌ای؛ کس دیگری باید تأیید کند.</span>}
         <button type="button" className="btn-ghost" onClick={() => setReject({ id: a.id, reason: "" })}>رد</button>
       </div>}
@@ -137,10 +137,10 @@ export function AdminCashouts() {
     <p className="muted small"><span className="user-text">{c.customerName ? faDigits(c.customerName) : "—"}</span> · {c.customerPhone ? faDigits(c.customerPhone) : "—"} · {faDate(c.createdAt)}</p>
     {["requested", "prepared", "approved"].includes(c.status) && <div className="row-actions">
       {c.status === "requested" && can("cashouts.prepare") && <button type="button" className="btn btn-primary" disabled={act.busy} onClick={() => post(c.id, "prepare")}>آماده‌سازی</button>}
-      {c.status === "prepared" && can("cashouts.approve") && (c.preparedBy !== me?.id
+      {c.status === "prepared" && can("cashouts.approve") && ((c.preparedBy !== me?.id || me?.isOwner)
         ? <button type="button" className="btn btn-primary" disabled={act.busy} onClick={() => post(c.id, "approve")}>تأیید</button>
         : <span className="muted small">خودت آماده‌اش کرده‌ای؛ کس دیگری باید تأیید کند.</span>)}
-      {c.status === "approved" && can("cashouts.mark_paid") && (c.approvedBy !== me?.id ? <>
+      {c.status === "approved" && can("cashouts.mark_paid") && ((c.approvedBy !== me?.id || me?.isOwner) ? <>
         <label className="field"><span>شمارهٔ پیگیری بانک</span><input dir="ltr" value={bankRef[c.id] ?? ""} onChange={(e) => setBankRef({ ...bankRef, [c.id]: e.target.value })} /></label>
         <button type="button" className="btn btn-primary" disabled={act.busy || (bankRef[c.id] ?? "").trim().length < 3} onClick={() => post(c.id, "paid", { bankRef: bankRef[c.id].trim() })}>ثبت واریز</button>
       </> : <span className="muted small">خودت تأییدش کرده‌ای؛ کس دیگری باید واریز را ثبت کند.</span>)}
@@ -310,10 +310,10 @@ export function AdminPayouts() {
     {(p.technicianStatus === "suspended" || p.technicianStatus === "revoked") && <p><span className="badge warn">{STATUS[p.technicianStatus]}</span></p>}
     {isOpen(p) && <div className="row-actions">
       {p.status === "requested" && can("payouts.prepare") && <button type="button" className="btn btn-primary" disabled={act.busy} onClick={() => post(p.id, "prepare")}>آماده‌سازی</button>}
-      {p.status === "prepared" && can("payouts.approve") && (p.preparedBy !== me?.id
+      {p.status === "prepared" && can("payouts.approve") && ((p.preparedBy !== me?.id || me?.isOwner)
         ? <button type="button" className="btn btn-primary" disabled={act.busy} onClick={() => post(p.id, "approve")}>تأیید</button>
         : <span className="muted small">خودت آماده‌اش کرده‌ای؛ کس دیگری باید تأیید کند.</span>)}
-      {p.status === "approved" && can("payouts.mark_paid") && (p.approvedBy !== me?.id ? <>
+      {p.status === "approved" && can("payouts.mark_paid") && ((p.approvedBy !== me?.id || me?.isOwner) ? <>
         <label className="field"><span>شمارهٔ پیگیری بانک</span><input dir="ltr" maxLength={40} value={bankRef[p.id] ?? ""} onChange={(e) => setBankRef({ ...bankRef, [p.id]: e.target.value })} /></label>
         <button type="button" className="btn btn-primary" disabled={act.busy || (bankRef[p.id] ?? "").trim().length < 4} onClick={() => post(p.id, "paid", { bankRef: bankRef[p.id].trim() })}>ثبت واریز</button>
       </> : <span className="muted small">خودت تأییدش کرده‌ای؛ کس دیگری باید واریز را ثبت کند.</span>)}

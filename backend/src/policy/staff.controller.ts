@@ -22,8 +22,8 @@ export class StaffController {
   @Can("staff.grant_role")
   async list() {
     const users = await prisma.user.findMany({ where: { role: "admin", OR: [{ banned: false }, { banned: null }] }, orderBy: { createdAt: "asc" },
-      select: { id: true, name: true, staffRoles: { select: { role: true } } } });
-    return users.map((u) => ({ userId: u.id, name: u.name, roles: u.staffRoles.map((g) => g.role).filter(isRole).sort() }));
+      select: { id: true, name: true, isOwner: true, staffRoles: { select: { role: true } } } });
+    return users.map((u) => ({ userId: u.id, name: u.name, isOwner: u.isOwner, roles: u.staffRoles.map((g) => g.role).filter(isRole).sort() }));
   }
 
   /** Replaces one staff member's roles. Every added role is asked of the policy engine with the final role set as the record. */

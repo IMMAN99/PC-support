@@ -109,6 +109,10 @@ const ERRORS: Record<string, string> = {
   REFUND_EXCEEDS_LOT: "بازگشت از این خرید بیشتر از مقدار خریداری‌شده می‌شود.",
   INVALID_CREDITS: "تعداد اعتبار درست نیست.",
   CUSTOMER_NOT_FOUND: "مشتری پیدا نشد.",
+  OWN_REQUEST: "این درخواست خودت است؛ همکار دیگری باید آن را بردارد.",
+  WORK_ACCESS: "تا وقتی حسابت به کار وصل است، نمی‌توانی آن را پاک کنی. با دفتر تماس بگیر.",
+  PHONE_NEEDED: "اول شمارهٔ موبایلت را در «اطلاعات من» تأیید کن.",
+  OWNER_SKIP_CODE_WRONG: "کد درست نیست یا قبلاً استفاده شده؛ کد تازه را بنویس.",
   BANK_REF_REQUIRED: "شمارهٔ پیگیری بانک را بنویس.",
   // in-person visits (city lead), wording approved by the owner 2026-12-16
   NOT_SCHEDULABLE: "اول یک کارشناس به این درخواست بسپار.",
@@ -163,7 +167,7 @@ const ERRORS: Record<string, string> = {
   MESSAGE_REQUIRED: "پیام برای کارشناس را بنویس.",
   INVALID_ITEMS: "حداقل یک مورد را انتخاب کن.",
   LAST_ADMIN: "آخرین مدیر فعال را نمی‌شود حذف کرد.",
-  LAST_MD: "آخرین مدیرعامل را نمی‌شود برداشت.",
+  LAST_MD: "آخرین مدیر کل را نمی‌شود برداشت.",
   INVALID_ROLE: "فهرست نقش‌ها تغییر کرده است. صفحه را دوباره بارگذاری کن و دوباره ذخیره کن.",
   TOTP_REQUIRED: "اول ورود دومرحله‌ای (TOTP) را فعال کن.",
   INVALID_TWO_FACTOR_CODE: "کد ورود دومرحله‌ای درست نیست.",
@@ -225,7 +229,7 @@ export const LEAVE_ERRORS: Record<string, string> = { NOT_CANCELLABLE: "این �
 
 /** Staff role names (policy engine). Wording approved by the owner, 2026-12-10. */
 export const STAFF_ROLE: Record<string, string> = {
-  md: "مدیرعامل", head_of_ops: "مدیر عملیات", dispatcher: "توزیع‌کننده", support: "پشتیبانی", quality_trust: "کیفیت و اعتماد",
+  md: "مدیر کل", head_of_ops: "مدیر عملیات", dispatcher: "توزیع‌کننده", support: "پشتیبانی", quality_trust: "کیفیت و اعتماد",
   recruiter_training: "جذب و آموزش", finance_manager: "مدیر مالی", billing: "حسابداری و پرداخت", product_tech: "محصول و فنی",
   growth: "رشد و بازاریابی", city_lead: "مسئول دفتر شهر", technician_work: "کارشناس داخلی",
 };
@@ -249,16 +253,23 @@ const POLICY_DENIED: Record<string, string> = {
   "number-not-confirmed": "اول شمارهٔ موبایلت را در «اطلاعات من» تأیید کن.",
   "money-prepare-approve": "کسی که این مورد را آماده یا تأیید کرده نمی‌تواند قدم بعدی را هم بردارد.",
   "dispute-not-own-job": "دربارهٔ کار خودت نمی‌توانی تصمیم بگیری.",
-  "over-limit-needs-md": "بالاتر از سقف فقط مدیرعامل می‌تواند تأیید کند.",
+  "over-limit-needs-md": "بالاتر از سقف فقط مدیر کل می‌تواند تأیید کند.",
+  "payout-not-own": "برداشت یا بدهی خودت را نمی‌توانی ثبت یا تأیید کنی.",
   "approved-reject-needs-approver": "برداشتِ تأییدشده را فقط کسی که اجازهٔ تأیید دارد می‌تواند رد کند.",
   "no-self-grant": "نمی‌توانی به خودت نقش بدهی.",
+  "admin-by-owner-only": "فقط مالک می‌تواند مدیر کل اضافه کند یا بردارد.",
+  "owner-by-command-only": "حساب مالک از این صفحه عوض نمی‌شود.",
+  "not-own-request": "این درخواست خودت است؛ همکار دیگری باید آن را بردارد.",
+  "not-own-credits": "دربارهٔ اعتبار خودت نمی‌توانی تصمیم بگیری.",
   "strict-pairing": "این دو نقش نباید با یک نفر باشد.",
   "needs-reason-when-loose": "برای این ترکیب نقش، دلیل لازم است.",
 };
+export const policyText = (rule: string): string => POLICY_DENIED[rule] ?? "اجازهٔ این کار را نداری.";
 
 export function errorText(code: string, status?: number): string {
   if (ERRORS[code]) return ERRORS[code];
-  if (code.startsWith("POLICY_DENIED:")) return POLICY_DENIED[code.slice(14)] ?? "اجازهٔ این کار را نداری.";
+  if (code.startsWith("POLICY_DENIED:")) return policyText(code.slice(14));
+  if (code.startsWith("OWNER_SKIP:")) return policyText(code.slice(11).split(",")[0]);
   if (code.startsWith("REAPPLY_AFTER:")) return "هنوز نمی‌توانی دوباره درخواست بدهی؛ ۳۰ روز بعد از رد درخواست امکانش هست.";
   if (code.startsWith("MOVE_NOT_ALLOWED") || code === "STATUS_CHANGED") return "وضعیت این درخواست اجازهٔ این کار را نمی‌دهد. صفحه را تازه کن.";
   if (code.startsWith("RELEASE_AFTER:")) return `هنوز ۱۵ دقیقه از انتظار برای مشتری نگذشته؛ از ${new Date(code.slice(14)).toLocaleTimeString("fa-IR", { timeZone: "Asia/Tehran", hour: "2-digit", minute: "2-digit" })} می‌توانی آزادش کنی.`;

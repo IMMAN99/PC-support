@@ -638,3 +638,10 @@ html[dir="ltr"] .day-head [data-arrow] { transform: scaleX(-1); }
 .route li :is(a, button) { display: flex; align-items: center; width: 100%; min-height: 44px; padding: 6px 14px; border: 0; border-radius: 10px; background: none; color: var(--ink); font: inherit; font-size: 15px; font-weight: 700; text-align: start; text-decoration: none; cursor: pointer; }
 .route li :is(a, button):hover { background: var(--blue2); }
 .route [role="status"]:empty { display: none; }
+
+/* A worker on their own customer pages: one row that scrolls sideways when it doesn't fit (DESIGN.md, tabs). */
+.own-nav { display: flex; gap: 8px; overflow-x: auto; max-width: 980px; margin: 16px auto 0; padding: 2px 16px; }
+.own-nav a { flex: none; white-space: nowrap; display: inline-flex; align-items: center; min-height: 44px; padding: 0 14px; border-radius: 999px; color: var(--ink); background: var(--card); box-shadow: inset 0 0 0 1px var(--field); text-decoration: none; }
+.own-nav a.active { background: var(--ink); color: var(--card); box-shadow: none; }
+@media (max-width: 560px) { .own-nav a[href$="/customer/new"] { display: none; } } /* the page has its own button here (.cta-phone) */
+.dialog ul { margin: 0 0 8px; padding-inline-start: 20px; }

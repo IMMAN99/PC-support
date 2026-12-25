@@ -2,7 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useState, type React
 import { api, ApiError } from "./api";
 
 export interface Me {
-  id: string; email: string; name: string; role: string; isSenior: boolean; twoFactorEnabled: boolean; numberNeeded?: boolean;
+  id: string; email: string; name: string; role: string; isSenior: boolean; twoFactorEnabled: boolean; numberNeeded?: boolean; isOwner?: boolean;
   username: string | null; displayUsername: string | null; phoneNumber: string | null;
   /** Only for technicians; null for everyone else. */
   applicationStatus: string | null;

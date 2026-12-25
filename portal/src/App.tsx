@@ -4,6 +4,7 @@ import { homeFor, usePermissions, useSession } from "./session";
 import { landingFor } from "./roleHome";
 import { api, faDigits, siteUrl } from "./api";
 import { HumanCheckStatus } from "./humanCheck";
+import { OwnerSkipDialog } from "./components/OwnerSkip";
 import { ErrorCard, OnlinePill, ThemeToggle } from "./components/ui";
 import { SignIn } from "./pages/SignIn";
 import { SignUp } from "./pages/SignUp";
@@ -48,10 +49,22 @@ function Require({ role, children, totp = true }: { role: "admin" | "technician"
   if (loading) return <main><p className="muted">در حال بارگذاری…</p></main>;
   // a customer comes back here after signing in (e.g. the site's plan button → /customer/credits?plan=home)
   if (!me) return <Navigate to={role === "customer" ? `/customer/signin?next=${encodeURIComponent(at.pathname + at.search)}` : "/signin"} replace />;
+  if (role === "customer") {   // everyone is a customer too; a worker's own details stay on their account page
+    if (me.role !== "customer" && at.pathname === "/customer/info") return <Navigate to={me.role === "admin" ? "/admin/account" : "/technician/account"} replace />;
+    return <>{me.role !== "customer" && <OwnNav />}{children}</>;
+  }
   if (me.role !== role) return <Navigate to={homeFor(me)} replace />;
   if (role === "admin" && totp && !me.twoFactorEnabled) return <Navigate to="/admin/totp" replace />;
   if (totp && me.numberNeeded && at.pathname !== "/admin/account") return <Navigate to="/admin/account" replace />; // the server refuses the rest until the number is confirmed
   return <>{children}</>;
+}
+
+const OWN_LINK: [string, string, boolean?] = ["/customer", "درخواست‌های خودم", true];
+/** A worker on their own customer pages: the links a customer has in the header. */
+function OwnNav() {
+  return <nav className="own-nav" aria-label={OWN_LINK[1]}>
+    {[OWN_LINK, ["/customer/new", "درخواست جدید"], ["/customer/credits", "اعتبار من"]].map(([to, text]) => <NavLink key={String(to)} to={String(to)} end>{text}</NavLink>)}
+  </nav>;
 }
 
 /** Sign-in and sign-up are for people without a session: a signed-in visitor goes to their home page. */
@@ -78,7 +91,7 @@ const LINK_ACTION: Record<string, string> = {
 const ADMIN_GROUPS: [string, string[]][] = [
   ["کار", ["/admin", "/admin/requests", "/admin/work", "/admin/applications", "/admin/change-requests", "/admin/leave", "/admin/onsite", "/admin/reservations", "/admin/stats"]],
   ["مالی", ["/admin/payments", "/admin/credits", "/admin/adjustments", "/admin/cashouts", "/admin/prices", "/admin/disputes", "/admin/jobs", "/admin/debts", "/admin/payouts", "/admin/subscriptions"]],
-  ["افراد", ["/admin/admins", "/admin/account"]],
+  ["افراد", ["/admin/admins", "/admin/account", "/customer"]],
   ["سیستم", import.meta.env.DEV ? ["/admin/audit", "/admin/outbox"] : ["/admin/audit"]],
 ];
 const CUSTOMER_LINKS: [string, string, boolean?][] = [["/customer", "درخواست‌ها", true], ["/customer/credits", "اعتبار من"], ["/customer/info", "اطلاعات من"]];
@@ -143,9 +156,9 @@ export function TopBar() {
   const customer = me?.role === "customer";
   const technician = me?.role === "technician";
   const { can, loading: permsLoading, failed: permsFailed } = usePermissions();
-  const adminLinks = ADMIN_LINKS.filter(([to]) => !LINK_ACTION[to] || can(LINK_ACTION[to]));
+  const adminLinks = [...ADMIN_LINKS, OWN_LINK].filter(([to]) => !LINK_ACTION[to] || can(LINK_ACTION[to]));
   const menu = admin ? adminLinks : customer ? CUSTOMER_LINKS
-    : technician ? (me.applicationStatus === "approved" ? TECH_LINKS_APPROVED : me.applicationStatus === "suspended" || me.applicationStatus === "revoked" ? TECH_LINKS_STOPPED : TECH_LINKS_PENDING) : null;
+    : technician ? [...(me.applicationStatus === "approved" ? TECH_LINKS_APPROVED : me.applicationStatus === "suspended" || me.applicationStatus === "revoked" ? TECH_LINKS_STOPPED : TECH_LINKS_PENDING), OWN_LINK] : null;
   useEffect(() => { setOpen(false); }, [location.pathname]);
   useEffect(() => {
     if (!open) return;
@@ -240,6 +253,7 @@ export function App() {
     <div className={`pv-shell${hasSide(me) ? " has-side" : ""}`}>
       <SkipLink />
       <HumanCheckStatus />
+      <OwnerSkipDialog />
       <TopBar />
       <div className="pv-main">
       <LoadBoundary at={pathname} fallback={(error) => <main><ErrorCard error={error} onRetry={() => window.location.reload()} /></main>}>
