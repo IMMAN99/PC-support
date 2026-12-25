@@ -26,7 +26,7 @@ export function VisitFee({ url, error, onTold }: { url: string; error: unknown; 
 
   useEffect(() => () => onTold(null), [onTold]);
   // «دوباره ببین» goes away with a good answer: the keyboard stays here
-  useEffect(() => { if (turn && document.activeElement === document.body) box.current?.focus(); }, [v, turn]);
+  useLayoutEffect(() => { if (turn && document.activeElement === document.body) box.current?.focus(); }, [v, turn]);
 
   if (v && !v.credits && !failed) return null;
   const again = <div className="row-actions"><button type="button" className="btn-ghost" onClick={() => setTurn(turn + 1)}>دوباره ببین</button></div>;
