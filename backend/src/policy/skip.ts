@@ -38,9 +38,9 @@ export async function readSkip(req: Request): Promise<Skip | null> {
     if (e.statusCode === 429) throw new HttpException("ACCOUNT_LOCKED", HttpStatus.TOO_MANY_REQUESTS);
     throw new ForbiddenException("OWNER_SKIP_CODE_WRONG");
   }
-  // shortcut: only the last used code is remembered, enough while an owner acts from one place; keep a list if codes are ever used in parallel
+  // The last five used codes: a code lives three 30-second steps, and no more than five different ones work in that time.
   const used = createHmac("sha256", config.authSecret).update(`skip:${id}:${code}`).digest("hex");
-  const { count } = await prisma.user.updateMany({ where: { id, OR: [{ ownerSkipCode: null }, { NOT: { ownerSkipCode: used } }] }, data: { ownerSkipCode: used } });
+  const count = await prisma.$executeRaw`UPDATE "user" SET "ownerSkipCode" = left(concat_ws(' ', ${used}::text, "ownerSkipCode"), 324) WHERE id = ${id} AND position(${used}::text in coalesce("ownerSkipCode", '')) = 0`;
   if (count !== 1) throw new ForbiddenException("OWNER_SKIP_CODE_WRONG");
   return { reason };
 }
@@ -57,7 +57,8 @@ export async function settle(db: Db, a: Ask): Promise<void> {
   if (!refused) return;
   const rules = [...new Set(asked.flatMap((c) => denials(RULES, c)))];
   const never = rules.find((r) => NEVER_SKIPPED.includes(r));
-  if (!a.person.owner || !rules.length || never) throw new ForbiddenException(`POLICY_DENIED:${never ?? refused.rule ?? refused.reason}`);
+  const granted = asked.every((c) => decide(RULES.filter((r) => r.effect === "allow"), c).allowed); // a skip lifts a refusal, it never gives an action
+  if (!a.person.owner || !rules.length || never || !granted) throw new ForbiddenException(`POLICY_DENIED:${never ?? refused.rule ?? refused.reason}`);
   if (!a.skip) throw new ForbiddenException(`OWNER_SKIP:${rules.join(",")}`);
   const row = await db.auditLog.create({ data: { action: "owner.rule_skipped", actorId: a.person.id, target: a.target ?? null, details: { rules, action: a.action, reason: a.skip.reason } } });
   await notify(db, "owner_skipped", row.id, (await staffPeople(db)).filter((p) => p.owner).map((p) => p.id), { by: a.person.id });

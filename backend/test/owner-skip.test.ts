@@ -4,6 +4,9 @@ import assert from "node:assert/strict";
 import type { INestApplication } from "@nestjs/common";
 import { setOwner } from "../src/cli/owner.js";
 import { adminWithTotp, type Agent, customerAgent, makeApp, ORIGIN, prisma, REMOTE_REQUEST, resetAll, resetRequests, totp, withHumanCheck } from "./helpers.js";
+import type { Person } from "../src/policy/engine.js";
+import { loadEnv } from "../src/policy/load.js";
+import { settle } from "../src/policy/skip.js";
 import { giveLot, staff, VALID_SHEBA } from "./money-helpers.js";
 
 type Owner = { agent: Agent; secret: string; id: string };
@@ -69,6 +72,29 @@ describe("an owner skips a safety rule with a reason and an app code", () => {
     const left = both[0].status === 403 ? c : other;
     assert.deepEqual(said(await post(o1.agent, `/api/admin/cashouts/${left.id}/approve`, {}, { code })), [403, "OWNER_SKIP_CODE_WRONG"]);
     assert.equal(await status(left.id), "prepared");
+  });
+
+  it("a used code stays used while it lives, also after a newer one", async () => {
+    const [now, next] = [totp(o1.secret), totp(o1.secret, 1)], c = await prepared(o1.id), url = `/api/admin/cashouts/${c.id}/approve`;
+    const again = () => prisma.cashout.update({ where: { id: c.id }, data: { status: "prepared", approvedBy: null } });
+    assert.equal((await post(o1.agent, url, {}, { code: now })).status, 200); await again();
+    assert.equal((await post(o1.agent, url, {}, { code: next })).status, 200); await again();
+    for (const code of [now, next]) assert.deepEqual(said(await post(o1.agent, url, {}, { code })), [403, "OWNER_SKIP_CODE_WRONG"]);
+  });
+
+  it("a skip never gives an action the owner's roles don't allow", async () => {
+    const person: Person = { id: "x", accountType: "staff", roles: ["support"], owner: true, totp: true, phone: true, banned: false, senior: false, technicianStatus: null, cityId: null };
+    const n = (await skips("x")).length;
+    await assert.rejects(settle(prisma, { person, env: await loadEnv(), action: "cashouts.approve", skip: { reason: "تست" }, records: [{ customerId: "x" }] }), /POLICY_DENIED/);
+    assert.equal((await skips("x")).length, n);
+  });
+
+  it("an owner may reject their own approved cash-out with a skip", async () => {
+    const c = await prisma.cashout.create({ data: { userId: o1.id, credits: 10, amountToman: 70_000, sheba: VALID_SHEBA, holderName: "x", status: "approved", preparedBy: md.id, approvedBy: md.id } });
+    const url = `/api/admin/cashouts/${c.id}/reject`, b = { reason: "تست رد" };
+    assert.deepEqual(said(await post(o1.agent, url, b)), [403, "OWNER_SKIP:not-own-credits"]);
+    assert.equal((await post(o1.agent, url, b, { code: totp(o1.secret) })).status, 200);
+    assert.equal(await status(c.id), "rejected");
   });
 
   it("a wrong code or a short reason changes nothing; wrong codes count for the second-step lock", async () => {

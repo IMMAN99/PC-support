@@ -53,6 +53,16 @@ describe("an owner skips a safety rule", () => {
     }
   });
 
+  it("a second refusal while the dialog is open: the first action ends instead of waiting for ever", async () => {
+    answers(refused());
+    const first = press().catch((e: unknown) => e);
+    await screen.findByRole("dialog");
+    const second = press().catch((e: unknown) => e);
+    expect(((await first) as ApiError).code).toBe("OWNER_SKIP:money-prepare-approve");
+    fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "انصراف" }));
+    await second;
+  });
+
   it("a wrong code keeps the reason and asks for a new code", async () => {
     answers(refused(), wrong, [200, {}]);
     const done = press();

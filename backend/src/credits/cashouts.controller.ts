@@ -133,8 +133,9 @@ export class AdminCashoutsController {
     if (!c) throw new NotFoundException("CASHOUT_NOT_FOUND");
     // the preparer may pull back only what is not yet approved; an approved one needs an approver
     let asApprover = false;
-    try { await assertCan(me, "cashouts.prepare", { status: c.status }); }
-    catch (e) { try { await assertCan(me, "cashouts.approve"); asApprover = true; } catch { throw e; } }
+    const customerId = c.userId;
+    try { await assertCan(me, "cashouts.prepare", { customerId, status: c.status }); }
+    catch (e) { try { await assertCan(me, "cashouts.approve", { customerId }, skipOf(req), id); asApprover = true; } catch (e2) { throw customerId === me ? e2 : e; } }
     await endWithRelease(id, asApprover ? ["requested", "prepared", "approved"] : ["requested", "prepared"], { status: "rejected", rejectReason: reason });
     await writeAudit({ action: "cashout.rejected", actorId: me, target: id, details: { reason, shebaLast4: shebaLast4(c.sheba) } });
     return { id, status: "rejected" };

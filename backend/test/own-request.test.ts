@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import type { INestApplication } from "@nestjs/common";
 import { makeApp, prisma, REMOTE_REQUEST, resetAll, resetRequests, withHumanCheck, ORIGIN, type Agent } from "./helpers.js";
 import { jobCast, post } from "./job-helpers.js";
-import { giveLot, VALID_SHEBA } from "./money-helpers.js";
+import { giveLot, staff, VALID_SHEBA } from "./money-helpers.js";
 
 const OWN = "POLICY_DENIED:not-own-request", CREDITS = "POLICY_DENIED:not-own-credits";
 
@@ -70,6 +70,24 @@ describe("nobody handles their own request or credits", () => {
       assert.equal((await prisma.cashout.findUniqueOrThrow({ where: { id: c.id } })).status, from);
       await prisma.cashout.delete({ where: { id: c.id } });
     }
+  });
+
+  it("own cash-out or correction: not rejected by its customer either, whatever its state", async () => {
+    for (const [who, from] of [[cast.billing, "prepared"], [cast.finance, "prepared"], [cast.finance, "approved"], [cast.md, "approved"]] as const) {
+      const c = await prisma.cashout.create({ data: { userId: who.id, credits: 10, amountToman: 70_000, sheba: VALID_SHEBA, holderName: "x", status: from, preparedBy: "someone", approvedBy: "someone" } });
+      assert.deepEqual(said(await post(who.agent, `/api/admin/cashouts/${c.id}/reject`, { reason: "تست رد" })), [403, CREDITS], from);
+      assert.equal((await prisma.cashout.findUniqueOrThrow({ where: { id: c.id } })).status, from);
+      await prisma.cashout.delete({ where: { id: c.id } });
+    }
+    const a = await prisma.creditAdjustment.create({ data: { userId: cast.finance.id, kind: "goodwill", credits: 5, reason: "تست", tomanPerCredit: 0, preparedBy: cast.billing.id } });
+    assert.deepEqual(said(await post(cast.finance.agent, `/api/admin/adjustments/${a.id}/reject`, { reason: "تست رد" })), [403, CREDITS]);
+  });
+
+  it("the only city lead books a visit for themselves: the admins hear that it waits", async () => {
+    const lead = await staff(app, "own-lead@example.test", ["city_lead"]);
+    const r = await mine(lead.agent, { type: "onsite", category: "نصب ویندوز", visitChoice: "office" });
+    const told = (await prisma.staffMessage.findMany({ where: { kind: "onsite_waiting", target: r.id } })).map((m) => m.userId);
+    assert.deepEqual(told, [cast.md.id]);
   });
 
   it("a dispute they opened isn't theirs to decide", async () => {

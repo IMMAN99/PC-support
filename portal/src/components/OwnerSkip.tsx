@@ -14,7 +14,7 @@ export function OwnerSkipDialog() {
   useEffect(() => onOwnerSkip((rules, wrongCode) => new Promise((resolve) => {
     if (!wrongCode) setReason("");   // a wrong code keeps what was written
     setCode("");
-    setAsk({ rules, wrongCode, resolve });
+    setAsk((before) => { before?.resolve(null); return { rules, wrongCode, resolve }; });   // a second refusal ends the one still open
   })), []);
   const open = !!ask;
   useEffect(() => {

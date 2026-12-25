@@ -53,7 +53,8 @@ async function queued(tx: Db, r: Row, by: string | null, leaving: string | null)
   const ready = await couldTakeNow(tx, to, new Date(Date.now() - SMS_SEEN_HOURS * 3_600_000));
   const o = { by, code: r.code, rush: r.urgentUntil && r.urgentUntil > new Date() ? "urgent" as const : null };
   // one message for a person with both jobs: as city lead they have to act even when they can't take it themselves
-  const city = r.type === "onsite" ? others(await holders(tx, "onsite.assign")) : [];
+  const leads = r.type === "onsite" ? others(await holders(tx, "onsite.assign")) : [];
+  const city = r.type !== "onsite" || leads.length ? leads : others(md.map((p) => p.id)); // the only lead's own visit goes to the admins
   await notify(tx, "request_new", r.id, ready.filter((id) => !city.includes(id)), o);
   await notify(tx, "request_new", r.id, to.filter((id) => !ready.includes(id) && !city.includes(id)), { ...o, sms: false });
   await notify(tx, "onsite_waiting", r.id, city, o);

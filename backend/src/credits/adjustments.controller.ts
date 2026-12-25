@@ -90,6 +90,7 @@ export class AdjustmentsController {
   @HttpCode(200)
   async reject(@Param("id", ParseUUIDPipe) id: string, @Body() b: { reason?: unknown }, @Req() req: AdminReq) {
     const reason = reasonOf(b?.reason);
+    await assertCan(req.session.user.id, "adjustments.approve", { customerId: (await this.load(id)).userId }, skipOf(req), id);
     const won = await prisma.creditAdjustment.updateMany({ where: { id, status: "prepared" }, data: { status: "rejected", approvedBy: req.session.user.id, decidedAt: new Date(), rejectReason: reason } });
     if (won.count !== 1) { await this.load(id); throw new ConflictException("STATUS_CHANGED"); }
     await writeAudit({ action: "credits.adjustment_rejected", actorId: req.session.user.id, target: id, details: { reason } });

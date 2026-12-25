@@ -63,6 +63,13 @@ describe("one account: a worker is a customer too", () => {
     assert.equal(made.status, 201, JSON.stringify(made.body));
   });
 
+  it("buying needs a mobile number first, so nobody holds credits they can't use", async () => {
+    const agent = await signUpTechnician(app, "oa-nonumber@example.test");
+    const buy = await agent.post("/api/customer/payments").set("Origin", ORIGIN).send({ credits: 60 });
+    assert.deepEqual([buy.status, buy.body.message], [403, "PHONE_NEEDED"]);
+    assert.equal(await prisma.payment.count({ where: { user: { email: "oa-nonumber@example.test" } } }), 0);
+  });
+
   it("the 90-day clean-up of rejected applicants keeps someone who is also a customer", async () => {
     const old = new Date(Date.now() - 91 * 86_400_000), ids: string[] = [];
     for (const n of ["credit", "request", "nothing"]) {

@@ -1,4 +1,4 @@
-import { BadRequestException, Body, ConflictException, Controller, Get, HttpCode, HttpException, NotFoundException, Param, Post, Query, Res, ServiceUnavailableException, UseGuards } from "@nestjs/common";
+import { BadRequestException, Body, ConflictException, ForbiddenException, Controller, Get, HttpCode, HttpException, NotFoundException, Param, Post, Query, Res, ServiceUnavailableException, UseGuards } from "@nestjs/common";
 import { AllowAnonymous, Session, type UserSession } from "@thallesp/nestjs-better-auth";
 import type { Response } from "express";
 import { config } from "../config.js";
@@ -28,6 +28,8 @@ export class CustomerPaymentsController {
     const plan = isPlan ? b.plan as PlanKey : null;
     const credits = plan ? PLANS[plan].credits : b.credits as number;
     const { amountToman, offPercent } = plan ? { amountToman: planPrice(plan), offPercent: PLANS[plan].off } : priceFor(credits);
+    const phone = (await prisma.user.findUnique({ where: { id: userId }, select: { phoneNumber: true } }))?.phoneNumber;
+    if (!phone) throw new ForbiddenException("PHONE_NEEDED"); // same rule as sending a request: credits they couldn't use otherwise
     // checks and create under the customer lock, so a double click can't make two plan payments
     const p = await prisma.$transaction(async (tx) => {
       await lockUser(tx, userId);
@@ -40,7 +42,6 @@ export class CustomerPaymentsController {
       if (await tx.payment.count({ where: { userId, createdAt: { gte: new Date(Date.now() - DAY_MS) } } }) >= config.paymentsPerCustomerPerDay) throw new HttpException("TOO_MANY_PAYMENTS", 429);
       return tx.payment.create({ data: { userId, credits, amountToman, offPercent, plan, gateway: config.paymentGateway } });
     });
-    const phone = (await prisma.user.findUnique({ where: { id: userId }, select: { phoneNumber: true } }))?.phoneNumber ?? undefined;
     try {
       const { authority, redirectUrl } = await gateway().request({ amountToman, description: plan ? `خرید طرح ${plan === "home" ? "خانگی" : "دفتر"} پشتیبان پی‌سی` : `خرید ${credits} اعتبار پشتیبان پی‌سی`,
         callbackUrl: `${config.baseUrl}/api/payments/callback`, mobile: phone });
