@@ -35,7 +35,7 @@ export function AdminOnsite() {
     api<Tech[]>("/api/admin/onsite/technicians").then(setTechs).catch(setLoadError); // an empty picker with no reason would leave the city lead stuck
   }, []);
   useEffect(load, [load]);
-  const open = (id: string, kind: NonNullable<Panel>["kind"]) => { setPanel({ id, kind }); setTech(""); setWhen({ date: "", time: "" }); setNote(""); setTold(null); act.setError(null); };
+  const open = (id: string, kind: NonNullable<Panel>["kind"]) => { setPanel({ id, kind }); setTech(""); setWhen({ date: "", time: "" }); setNote(""); act.setError(null); };
   const iso = jalaliDateTimeToIso(when.date, when.time);
   const submit = async () => {
     if (!panel) return;

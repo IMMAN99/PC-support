@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { api } from "../api";
 import { ErrorNote } from "./ui";
 
@@ -15,6 +15,7 @@ export function VisitFee({ url, error, onTold }: { url: string; error: unknown; 
   const [failed, setFailed] = useState<unknown>(null);
   const [agreed, setAgreed] = useState(0);   // the cost that was ticked: another cost needs a new tick, a time that clashed does not
   const [turn, setTurn] = useState(0);
+  const box = useRef<HTMLDivElement>(null);
   useEffect(() => {
     let old = false;
     api<View>(url).then((x) => { if (!old) { setFailed(null); setV(x); } }, (e) => { if (!old) setFailed(e); });
@@ -23,10 +24,14 @@ export function VisitFee({ url, error, onTold }: { url: string; error: unknown; 
   const told = !v || failed ? false : !v.credits ? null : agreed === v.credits && !v.missing && !v.noAccount ? v.credits : false;
   useEffect(() => { onTold(told); }, [told, onTold]);
 
-  if (v && !v.credits) return null;
+  useEffect(() => () => onTold(null), [onTold]);
+  // «دوباره ببین» goes away with a good answer: the keyboard stays here
+  useEffect(() => { if (turn && document.activeElement === document.body) box.current?.focus(); }, [v, turn]);
+
+  if (v && !v.credits && !failed) return null;
   const again = <div className="row-actions"><button type="button" className="btn-ghost" onClick={() => setTurn(turn + 1)}>دوباره ببین</button></div>;
   return (
-    <div aria-live="polite">
+    <div aria-live="polite" ref={box} tabIndex={-1}>
       {failed ? <><ErrorNote error={failed} />{again}</> : !v ? <p className="muted small">در حال بارگذاری…</p>
         : v.noAccount ? <div className="note warn">این مشتری حساب ندارد؛ فقط نوبت دفتر می‌شود گذاشت.</div> : <>
           <p>هزینهٔ آمدن کارشناس: <strong>{n(v.credits!)} اعتبار</strong>

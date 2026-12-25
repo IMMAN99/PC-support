@@ -43,8 +43,8 @@ export async function assigneeRequest(id: string, actor: RequestActor) {
 }
 
 /** Booking a technician visit holds the visit fee from credits (design §6.4); too little credit refuses the booking. */
-export async function holdVisitFee(tx: Tx, requestId: string, customerId: string): Promise<void> {
-  const fee = (await readSettings(tx))["jobs.visit_fee_credits"] as number;
+export async function holdVisitFee(tx: Tx, requestId: string, customerId: string, agreed?: number): Promise<void> {
+  const fee = agreed ?? (await readSettings(tx))["jobs.visit_fee_credits"] as number; // agreed: the amount already checked, so a price changed at this moment isn't taken
   if (fee <= 0) return;
   const q = await tx.quote.create({ data: { requestId, kind: "visit_fee", customerId, listCredits: fee, credits: fee, status: "accepted", payMethod: "credits", acceptedAt: new Date() } });
   const { tomanValue } = await holdForQuote(tx, customerId, fee, q.id);
@@ -77,7 +77,7 @@ export async function holdToldVisitFee(tx: Tx, r: VisitRequest, told: unknown, a
   await lockUser(tx, r.customerId);
   const { available } = await balanceOf(r.customerId, tx);
   if (available < credits) throw new ConflictException(`CUSTOMER_SHORT:${credits - available}`);
-  await holdVisitFee(tx, r.id, r.customerId);
+  await holdVisitFee(tx, r.id, r.customerId, credits);
   await tx.auditLog.create({ data: { action: "request.visit_cost_told", actorId, target: r.id, details: { credits } } });
   return credits;
 }

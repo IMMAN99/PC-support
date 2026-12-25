@@ -96,8 +96,8 @@ export class RequestDetailController {
   /** What a home visit will hold on the customer's credits. */
   @Get(":id/visit-fee")
   async visitFee(@Param("id", ParseUUIDPipe) id: string, @Session() s: UserSession) {
-    const { actor, r } = await this.visible(id, s);
-    return visitFeeView(r, actor.kind === "admin");
+    const { actor, r, closed } = await this.visible(id, s);
+    return closed ? { credits: 0 } : visitFeeView(r, actor.kind === "admin");
   }
 
   /** The customer's number, only when asked for; each view is recorded. */

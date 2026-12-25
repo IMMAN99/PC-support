@@ -6,6 +6,7 @@ import { type Agent, customerAgent, makeApp, prisma, resetAll, resetRequests } f
 import { type Customer, claimedRequest, jobCast, post, type Tech } from "./job-helpers.js";
 import { giveLot, staff } from "./money-helpers.js";
 import { balanceOf } from "../src/credits/ledger.js";
+import { holdVisitFee } from "../src/jobs/jobs.js";
 import { moveApplication } from "../src/applications/transitions.js";
 
 const DAY = 86_400_000;
@@ -114,12 +115,18 @@ describe("staff set a home visit: the customer is told, the cost is held", () =>
     assert.deepEqual((await ask(t1.agent)).body, { credits: 50, missing: 0 });
     assert.deepEqual((await ask(md.agent)).body, { credits: 50, missing: 0, available: 120 });
     assert.equal((await ask(t2.agent)).status, 403);
+    assert.equal((await post(t1.agent, `/api/requests/${r.id}/move`, { to: "cancelled", note: "تست" })).status, 200);
+    assert.deepEqual((await ask(t1.agent)).body, { credits: 0 }, "the job is over: nothing about the customer's credits");
   });
 
-  it("changed to the office before anyone went: the held cost goes back", async () => {
-    const { request: r, customer: c } = await working(80);
-    assert.equal((await visit(r.id, { visitCostTold: 50 })).status, 200);
-    await prisma.serviceRequest.update({ where: { id: r.id }, data: { status: "in_progress" } });
+  it("a visit the customer booked gets an office time instead: the held cost goes back", async () => {
+    const c = await customerAgent(app);
+    await giveLot(c.userId, "purchase", 80, 7000);
+    const { request: r } = await claimedRequest(app, t1, { type: "onsite", customer: c });
+    await prisma.serviceRequest.update({ where: { id: r.id }, data: { visitChoice: "visit" } });
+    await prisma.$transaction((tx) => holdVisitFee(tx, r.id, c.userId, 50));
+    assert.equal((await balanceOf(c.userId)).available, 30);
+    assert.equal((await post(t1.agent, `/api/requests/${r.id}/move`, { to: "in_progress" })).status, 200);
     const day = new Date(Date.now() + 30 * DAY); day.setUTCHours(7, 30, 0, 0);
     assert.equal((await visit(r.id, { appointmentKind: "office", appointmentAt: day.toISOString() })).status, 200);
     assert.deepEqual([(await fees(r.id)).map((f) => f.status), (await balanceOf(c.userId)).available], [["cancelled"], 80]);
