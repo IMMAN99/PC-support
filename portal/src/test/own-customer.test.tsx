@@ -10,7 +10,8 @@ function serve(me: object, more: Record<string, unknown> = {}) {
   globalThis.fetch = vi.fn(async (url: string) => {
     const u = String(url).split("?")[0];
     const hit = more[u] ?? (u === "/api/me" ? me : u === "/api/me/permissions" ? { roles: ["md"], actions: ["staff.manage_admins", "staff.grant_role"] }
-      : u === "/api/customer/credits" ? { available: 40, held: 0, heldForJobs: 0, cashable: 0, lots: [], history: [], payments: [], cashouts: [] } : []);
+      : u === "/api/customer/credits" ? { available: 40, held: 0, heldForJobs: 0, cashable: 0, lots: [], history: [], payments: [], cashouts: [] }
+      : u === "/api/technician/account" ? { profile: { skills: [], tools: [], onSite: false, serviceArea: null, preferredHours: null }, changeRequests: [] } : []);
     return new Response(JSON.stringify(hit), { status: 200 });
   }) as unknown as typeof fetch;
 }

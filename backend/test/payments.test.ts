@@ -145,10 +145,11 @@ describe("buying credits", () => {
     assert.deepEqual([res.status, res.body.message], [429, "TOO_MANY_PENDING"]);
   });
 
-  it("out of range and non-customers are refused", async () => {
+  it("out of range and signed-out visitors are refused; staff buy like any customer", async () => {
     assert.equal((await buy(29)).body.message, "CREDITS_OUT_OF_RANGE");
     const staff = (await adminWithTotp(app, "pay-staff@example.test")).agent;
-    assert.equal((await staff.post("/api/customer/payments").set("Origin", ORIGIN).send({ credits: 60 })).status, 403);
+    assert.equal((await staff.post("/api/customer/payments").set("Origin", ORIGIN).send({ credits: 60 })).status, 201);
+    assert.equal((await request(app.getHttpServer()).post("/api/customer/payments").set("Origin", ORIGIN).send({ credits: 60 })).status, 401);
   });
 
   it("unknown authority on callback redirects without crediting", async () => {
