@@ -1,0 +1,92 @@
+import { render, screen, waitFor } from "@testing-library/react";
+import { StrictMode } from "react";
+import { BrowserRouter } from "react-router";
+import { App } from "../App";
+import { leave, SessionProvider } from "../session";
+
+const user = (role: string) => ({ id: role, email: "x@example.test", name: "سارا", role, isSenior: false, twoFactorEnabled: true, applicationStatus: "approved" });
+let me: ReturnType<typeof user> | null, good: boolean, spent: unknown[], left: URL[], broken: boolean;
+
+beforeEach(() => {
+  me = null; good = true; spent = []; left = []; broken = false; sessionStorage.clear();
+  vi.spyOn(leave, "to").mockImplementation((u) => { left.push(new URL(u, "http://portal.test")); });
+  globalThis.fetch = vi.fn(async (u: string, init?: RequestInit) => {
+    const url = String(u);
+    if (url === "/api/auth/one-time-token/verify") {
+      spent.push(JSON.parse(String(init!.body)));
+      if (good) me = user("customer");
+      return new Response("{}", { status: good ? 200 : 400 });
+    }
+    if (url === "/api/me" && broken) return new Response("{}", { status: 429 });
+    if (url === "/api/me") return new Response(JSON.stringify(me ?? {}), { status: me ? 200 : 401 });
+    if (url === "/api/customer/credits") return new Response(JSON.stringify({ available: 20, cashable: 0, held: 0, history: [], payments: [], cashouts: [] }), { status: 200 });
+    if (url === "/api/customer/plan") return new Response(JSON.stringify({ active: null, paidAhead: [], plans: {} }), { status: 200 });
+    return new Response("{}", { status: 404 });
+  }) as unknown as typeof fetch;
+});
+afterEach(() => { vi.restoreAllMocks(); window.history.replaceState(null, "", "/"); });
+const arrive = (at: string) => {
+  window.history.replaceState(null, "", at);
+  return render(<StrictMode><BrowserRouter><SessionProvider><App /></SessionProvider></BrowserRouter></StrictMode>);
+};
+
+const S = "11111111-2222-3333-4444-555555555555";
+const address = () => window.location.pathname + window.location.search + window.location.hash;
+
+describe("coming from the website: the portal asks for the sign-in with its own secret", () => {
+  it("signed out here: asks once, with this page and a secret kept in the tab", async () => {
+    arrive("/customer/credits?need=30#from-site");
+    await waitFor(() => expect(left.length).toBe(1));
+    expect(left[0].pathname).toBe("/api/portal-link/start");
+    expect(left[0].searchParams.get("to")).toBe("/customer/credits?need=30");
+    expect(left[0].searchParams.get("state")).toMatch(/^[\w-]{36}$/);
+    expect(sessionStorage.getItem("pp-arriving")).toBe(left[0].searchParams.get("state"));
+    expect(address()).toBe("/customer/credits?need=30");
+  });
+  it("another customer signed in here: asks too, so nobody buys credit for the last person", async () => {
+    me = user("customer");
+    arrive("/customer/credits#from-site");
+    await waitFor(() => expect(left.length).toBe(1));
+  });
+  it.each(["technician", "admin"])("a %s signed in here keeps the sign-in", async (role) => {
+    me = user(role);
+    arrive("/customer/credits#from-site");
+    await waitFor(() => expect(window.location.pathname).not.toBe("/customer/credits"));
+    expect(left).toEqual([]);
+  });
+  it("the server doesn't answer clearly: nothing is tried, the normal sign-in shows", async () => {
+    broken = true;
+    arrive("/customer/credits#from-site");
+    await waitFor(() => expect(window.location.pathname).toBe("/customer/signin"));
+    expect(left).toEqual([]);
+  });
+});
+
+describe("the ticket", () => {
+  it("with this tab's secret signs in without a code, once, and leaves the address", async () => {
+    sessionStorage.setItem("pp-arriving", S);
+    arrive(`/customer/credits?need=30#signin=Abc_12-3.${S}`);
+    await waitFor(() => expect(spent).toEqual([{ token: "Abc_12-3" }]));
+    await waitFor(() => expect(screen.queryByText("در حال بارگذاری…")).toBeNull());
+    expect(address()).toBe("/customer/credits?need=30");
+    expect(sessionStorage.getItem("pp-arriving")).toBeNull();
+  });
+  it.each([["no secret in this tab", null], ["another secret", "99999999-2222-3333-4444-555555555555"]])("prepared by somebody else (%s): thrown away", async (_n, mine) => {
+    if (mine) sessionStorage.setItem("pp-arriving", mine);
+    arrive(`/customer/credits#signin=abc.${S}`);
+    await waitFor(() => expect(window.location.pathname).toBe("/customer/signin"));
+    expect(spent).toEqual([]);
+    expect(address()).not.toContain("abc");
+  });
+  it("without any secret in it: thrown away", async () => {
+    arrive("/customer/credits#signin=abc");
+    await waitFor(() => expect(window.location.pathname).toBe("/customer/signin"));
+    expect(spent).toEqual([]);
+  });
+  it("an old one: the normal sign-in, and then the same page", async () => {
+    good = false; sessionStorage.setItem("pp-arriving", S);
+    arrive(`/customer/credits?need=30#signin=old.${S}`);
+    await waitFor(() => expect(address()).toBe("/customer/signin?next=%2Fcustomer%2Fcredits%3Fneed%3D30"));
+    expect(spent.length).toBe(1);
+  });
+});

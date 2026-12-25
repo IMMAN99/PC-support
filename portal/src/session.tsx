@@ -19,6 +19,36 @@ function clearSearchKeys() {
   } catch { /* storage unavailable: nothing stored */ }
 }
 
+/** Website → portal without a second SMS code (backend: portal-link.controller.ts). The website's links end in #from-site: this tab keeps a secret and
+ *  asks the website's address who is signed in there; the answer comes back as #signin=<ticket>.<secret>. A ticket without this tab's own secret is
+ *  thrown away: somebody else prepared that link, and it would open their account. Whatever fails, the normal sign-in follows. */
+const ARRIVING = "pp-arriving";
+export const leave = { to: (url: string) => window.location.replace(url) };   // an object, so the tests can watch it
+let arriving: Promise<void> | null = null;   // shared: React runs the first effect twice in development
+function arrive(): Promise<void> | null {
+  const [, ticket, secret] = /^#signin=([\w-]+)\.([\w-]+)$/.exec(window.location.hash) ?? [];
+  const fromSite = window.location.hash === "#from-site";
+  if (!ticket && !fromSite) return arriving;
+  const here = window.location.pathname + window.location.search;
+  window.history.replaceState(window.history.state, "", here);
+  return arriving = (async () => {
+    try {
+      if (ticket) {
+        const mine = sessionStorage.getItem(ARRIVING);
+        sessionStorage.removeItem(ARRIVING);
+        if (mine === secret) await api("/api/auth/one-time-token/verify", { method: "POST", json: { token: ticket } });
+        return;
+      }
+      const role = await api<Me>("/api/me").then((m) => m.role, (e: unknown) => (e instanceof ApiError && e.status === 401 ? "customer" : null));
+      if (role !== "customer") return;   // staff keep their own sign-in; no clear answer: nothing is tried
+      const state = crypto.randomUUID();
+      sessionStorage.setItem(ARRIVING, state);
+      leave.to(`/api/portal-link/start?${new URLSearchParams({ to: here, state })}`);
+      await new Promise(() => {});   // the page is leaving
+    } catch { /* storage off, or an old or used ticket */ }
+  })().finally(() => { arriving = null; });
+}
+
 const Ctx = createContext<SessionState>({ me: null, loading: true, refresh: async () => null, signOut: async () => {} });
 
 export function SessionProvider({ children }: { children: ReactNode }) {
@@ -45,7 +75,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     await api("/api/auth/sign-out", { method: "POST", json: {} }).catch(() => {});
     setMe(null);
   }, [me?.role]);
-  useEffect(() => { void refresh(); }, [refresh]);
+  useEffect(() => { const first = arrive(); void (first ? first.then(refresh) : refresh()); }, [refresh]);
   const staff = me?.role === "admin" && me.twoFactorEnabled ? me.id : null;
   const [perms, setPerms] = useState<{ roles: string[]; actions: string[] } | null>(null);
   const [failed, setFailed] = useState(false);

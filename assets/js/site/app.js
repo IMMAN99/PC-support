@@ -2071,6 +2071,17 @@
       for (const a of document.querySelectorAll("a[data-plan]")) a.href = planBuyHref(a.dataset.plan);
       closeLoginMenu();
     }
+    /* A signed-in customer's links to the portal say so for this press (#from-site): the portal then gets the sign-in from our server
+       and asks for no second SMS code. The link itself keeps the plain address (to copy or to open in another way). */
+    function openSignedIn(e) {
+      const a = e.button !== 2 && e.target.closest && e.target.closest('a[href]');
+      if (!a || !customerSession || !PORTAL_BASE || !a.href.startsWith(PORTAL_BASE + '/customer') || a.hash) return;
+      const plain = a.href;
+      a.href = plain + '#from-site';
+      setTimeout(() => { a.href = plain; }, 0);
+    }
+    document.addEventListener('click', openSignedIn, true);
+    document.addEventListener('auxclick', openSignedIn, true);   // the middle button
     function closeLoginMenu(focusBack) {
       const btn = document.getElementById('loginBtn'), menu = document.getElementById('loginMenu');
       clearTimeout(loginHoverTimer);

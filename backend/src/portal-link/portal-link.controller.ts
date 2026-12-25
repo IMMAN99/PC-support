@@ -1,0 +1,56 @@
+import { Controller, Get, Header, Query, Req } from "@nestjs/common";
+import { AllowAnonymous } from "@thallesp/nestjs-better-auth";
+import { fromNodeHeaders } from "better-auth/node";
+import type { Request } from "express";
+import { auth } from "../auth/auth.js";
+import { config } from "../config.js";
+
+/** Only ever a customer page of our own portal: checked after ".." is worked out. */
+function customerPage(to: unknown): URL {
+  const url = new URL("/customer", config.portalUrl);
+  if (typeof to === "string" && to.length <= 300 && /^\/customer(?:[/?]|$)/.test(to)) {
+    const asked = new URL(to, config.portalUrl);
+    if (/^\/customer(?:\/|$)/.test(asked.pathname)) { url.pathname = asked.pathname; url.search = asked.search; }
+  }
+  return url;
+}
+const secret = (s: unknown) => (typeof s === "string" && /^[\w-]{20,64}$/.test(s) ? s : null);
+
+/** A page and not a redirect: the web server's log keeps the Location header, and the ticket must be in no log. What stands after # is never sent to a server. */
+function goTo(url: URL): string {
+  const at = url.href.replaceAll("&", "&amp;").replaceAll('"', "&quot;").replaceAll("<", "&lt;");
+  return `<!doctype html><meta charset="utf-8"><meta http-equiv="refresh" content="0;url=${at}"><title>پشتیبان پی‌سی</title>`;
+}
+
+/** The website and the portal are two addresses and never share a cookie. A customer who is signed in on the website gets into the portal
+ *  without a second SMS code: the portal page keeps a secret in its tab and calls `start` on its own address; that goes to the website's
+ *  address, whose cookie names the customer; and the portal gets a ticket (one use, one minute) with its secret back. The secret is what
+ *  makes a ticket link that somebody else prepared worthless: it would sign the visitor in to that person's account. */
+@Controller("portal-link")
+export class PortalLinkController {
+  @Get("start")
+  @AllowAnonymous()
+  @Header("Content-Type", "text/html; charset=utf-8")
+  @Header("Cache-Control", "no-store")
+  start(@Query("to") to: unknown, @Query("state") state: unknown) {
+    const page = customerPage(to), s = secret(state);
+    if (!s) return goTo(page);
+    const site = new URL("/api/portal-link", config.baseUrl);
+    site.search = new URLSearchParams({ to: page.pathname + page.search, state: s }).toString();
+    return goTo(site);
+  }
+
+  @Get()
+  @AllowAnonymous()
+  @Header("Content-Type", "text/html; charset=utf-8")
+  @Header("Cache-Control", "no-store")
+  async open(@Query("to") to: unknown, @Query("state") state: unknown, @Req() req: Request) {
+    const page = customerPage(to), s = secret(state);
+    try {
+      const headers = fromNodeHeaders(req.headers);
+      const session = s ? await auth.api.getSession({ headers }) : null;
+      if (session?.user.role === "customer") page.hash = `signin=${(await auth.api.generateOneTimeToken({ headers })).token}.${s}`;
+    } catch (e) { console.error("portal link failed:", e instanceof Error ? e.name : "error"); }   // no ticket: the portal asks for the normal sign-in
+    return goTo(page);
+  }
+}
