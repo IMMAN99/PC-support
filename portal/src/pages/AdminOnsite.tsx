@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { api, faDate, faDigits, jalaliDateTimeToIso } from "../api";
 import { SAMPLE_LABEL } from "../fa";
 import { RouteMenu } from "../components/RouteMenu";
+import { VisitFee } from "../components/VisitFee";
 import { ErrorNote, JalaliDateTime, LongText, StatusBadge, useAction } from "../components/ui";
 
 interface Row {
@@ -24,6 +25,7 @@ export function AdminOnsite() {
   const [tech, setTech] = useState("");
   const [when, setWhen] = useState({ date: "", time: "" });
   const [note, setNote] = useState("");
+  const [told, setTold] = useState<number | null | false>(null);   // the visit cost (VisitFee)
   const act = useAction();
   const panelRef = useRef<HTMLDivElement>(null);
   // the form opens inline: move focus into it so keyboard and screen-reader users land on it
@@ -37,7 +39,7 @@ export function AdminOnsite() {
   const iso = jalaliDateTimeToIso(when.date, when.time);
   const submit = async () => {
     if (!panel) return;
-    const body = panel.kind === "schedule" ? { at: iso ? new Date(iso).toISOString() : "", ...(note.trim() ? { note: note.trim() } : {}) } : { technicianId: tech };
+    const body = panel.kind === "schedule" ? { at: iso ? new Date(iso).toISOString() : "", ...(note.trim() ? { note: note.trim() } : {}), ...(told ? { visitCostTold: told } : {}) } : { technicianId: tech };
     const ok = await act.run(() => api(`/api/admin/onsite/${panel.id}/${panel.kind}`, { method: "POST", json: body }));
     if (ok !== undefined) { setPanel(null); load(); }
   };
@@ -64,15 +66,16 @@ export function AdminOnsite() {
       {panel?.id === r.id && <div className="onsite-panel" ref={panelRef}>
         {panel.kind === "schedule"
           ? <><JalaliDateTime what="ویزیت" required date={when.date} time={when.time} onChange={setWhen} />
-              <label className="field"><span>یادداشت</span><input value={note} onChange={(e) => setNote(e.target.value)} maxLength={1000} /></label></>
+              <label className="field"><span>یادداشت</span><input value={note} onChange={(e) => setNote(e.target.value)} maxLength={1000} /></label>
+              {r.visitChoice === "visit" && r.status !== "appointment_scheduled" && <VisitFee url={`/api/admin/onsite/${r.id}/visit-fee`} error={act.error} onTold={setTold} />}</>
           : <label className="field"><span>کارشناس</span>
               <select value={tech} onChange={(e) => setTech(e.target.value)}>
                 <option value="">انتخاب کن</option>
                 {techs.filter((t) => t.id !== r.assignee?.id).map((t) => <option key={t.id} value={t.id}>{faDigits(t.name)}{t.serviceArea ? ` · ${t.serviceArea}` : ""}{t.busy ? " · مشغول" : ""}{t.scheduled ? ` · ${faDigits(t.scheduled)} ویزیت` : ""}</option>)}
               </select></label>}
         <ErrorNote error={act.error} />
-        <button type="button" className="btn-primary" disabled={act.busy || (panel.kind === "schedule" ? !iso : !tech)} onClick={() => void submit()}>ثبت</button>
-        <button type="button" className="btn-ghost" onClick={() => setPanel(null)}>انصراف</button>
+        <div className="row-actions"><button type="button" className="btn-primary" disabled={act.busy || (panel.kind === "schedule" ? !iso || told === false : !tech)} onClick={() => void submit()}>ثبت</button>
+        <button type="button" className="btn-ghost" onClick={() => setPanel(null)}>انصراف</button></div>
       </div>}
     </li>;
   };

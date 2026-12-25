@@ -13,7 +13,8 @@ describe("in-person visits endpoints", () => {
   let tech: string;
   const req = (data: Record<string, unknown>) => prisma.serviceRequest.create({ data: {
     code: `ON-${++seq}`, type: "onsite", category: "ارتقای رم", description: "لپ‌تاپ کند است", customerName: "مشتری", customerPhone: "09121112233",
-    address: "تهران، ونک", visitChoice: "visit", ...data } });
+    address: "تهران، ونک", visitChoice: "visit",
+    quotes: { create: { kind: "visit_fee", listCredits: 50, credits: 50, status: "accepted" } }, ...data } }); // booked with its visit cost held
 
   before(async () => {
     app = await makeApp();

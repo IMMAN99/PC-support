@@ -5,7 +5,8 @@ import { config } from "../config.js";
 import { prisma } from "../prisma.js";
 import { workingAdmins } from "../technicians/tech-work.js";
 import { debtLimitInTx } from "../wallet/wallet.js";
-import { releaseLiveQuotes } from "../jobs/jobs.js";
+import { holdToldVisitFee, releaseLiveQuotes } from "../jobs/jobs.js";
+import { sendVisitBooked } from "../messaging/messaging.js";
 import { closedDays, lockOfficeDays } from "../reservations/closing.js";
 import { isClosedAt } from "../reservations/office-days.js";
 import { tellMoved } from "../staff-messages/notify.js";
@@ -27,7 +28,9 @@ export const REQUEST_MOVES: ReadonlyArray<{ from: RequestStatus[]; to: RequestSt
 
 export interface MoveInput { note?: string; publicNote?: string; appointmentKind?: string; appointmentAt?: string;
   /** Staff only, with a cancel: the customer asked for it, so an answered urgent request keeps its fee. */
-  byCustomer?: boolean }
+  byCustomer?: boolean;
+  /** A home visit: the cost (credits) the customer was told and accepted. */
+  visitCostTold?: number }
 
 const isUniqueViolation = (e: unknown) => e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002";
 
@@ -102,8 +105,9 @@ export async function release(id: string, actor: RequestActor) {
 }
 
 /** Before a request returns to the queue: an unanswered price is withdrawn; an urgent fee goes back unless work is under way, and the promise restarts if its technician never started. */
-export async function backToQueue(tx: Tx, r: { id: string; status: RequestStatus; assigneeId: string | null }, actorId: string | null) {
-  await releaseLiveQuotes(tx, r.id, ["job"]);
+export async function backToQueue(tx: Tx, r: { id: string; status: RequestStatus; assigneeId: string | null; visitChoice: string | null }, actorId: string | null) {
+  // the cost of a visit that only staff had set goes back too; a visit the customer booked stays booked
+  await releaseLiveQuotes(tx, r.id, r.visitChoice === "visit" ? ["job"] : ["job", "visit_fee"]);
   // left unfinished while waiting for the customer: the fee goes back, but nobody is there for a new promise
   if ((r.status === "assigned" || r.status === "waiting_customer") && r.assigneeId) await restartUrgent(tx, r.id, r.assigneeId, actorId, r.status === "assigned");
 }
@@ -138,6 +142,15 @@ async function assertOfficeOpen(tx: Tx, at: Date) {
   await lockOfficeDays(tx);
   if (isClosedAt(at, await closedDays(tx))) throw new ConflictException("DAY_CLOSED");
 }
+/** The visit cost follows the kind of the time being set: held for a home visit (once), given back when it became an office time. */
+async function costOfTime(tx: Tx, r: Awaited<ReturnType<typeof load>>, kind: string | null, told: unknown, actorId: string): Promise<number> {
+  if (kind === "onsite") return holdToldVisitFee(tx, r, told, actorId);
+  await releaseLiveQuotes(tx, r.id, ["visit_fee"]);
+  return 0;
+}
+/** After the save: one SMS about the credits that were held. A message that fails doesn't undo the visit. */
+const tellHeld = async (phone: string | null, credits: number) => { if (phone && credits) await sendVisitBooked(phone, credits.toLocaleString("fa-IR")).catch(() => false); };
+
 /** A new time ends what a closed day left on the request. */
 const TIME_SET = { closureAt: null, lostDay: null, lostSmsFailed: false } as const;
 
@@ -160,8 +173,8 @@ export async function loadOnsite(id: string) {
 const SCHEDULABLE: RequestStatus[] = ["assigned", "in_progress", "waiting_customer", "appointment_scheduled"];
 
 /** City lead sets or moves the visit time of an in-person request that has a technician. */
-export async function scheduleVisit(id: string, at: string, note: string | undefined, actorId: string) {
-  return setTime(await loadOnsite(id), at, note, actorId);
+export async function scheduleVisit(id: string, at: string, note: string | undefined, actorId: string, visitCostTold?: unknown) {
+  return setTime(await loadOnsite(id), at, note, actorId, undefined, visitCostTold);
 }
 
 /** Customer service sets or moves an office time (reservations design §3): office visits, and remote jobs that ended with an office appointment. */
@@ -174,22 +187,25 @@ export async function setOfficeTime(id: string, at: string, actorId: string) {
 export const isOfficeVisit = (r: { status: RequestStatus; appointmentKind: string | null; visitChoice: string | null }) =>
   r.status === "appointment_scheduled" ? r.appointmentKind === "office" : r.visitChoice === "office" && r.status !== "resolved" && r.status !== "cancelled";
 
-async function setTime(r: Awaited<ReturnType<typeof load>>, at: string, note: string | undefined, actorId: string, set?: "office") {
+async function setTime(r: Awaited<ReturnType<typeof load>>, at: string, note: string | undefined, actorId: string, set?: "office", told?: unknown) {
   const id = r.id;
   if (!SCHEDULABLE.includes(r.status) || !r.assigneeId) throw new ConflictException("NOT_SCHEDULABLE");
   const when = appointmentTime(at);
   const clean = text(note, 1000);
   const assigneeId = r.assigneeId;
   const kind = set ?? (r.status === "appointment_scheduled" ? r.appointmentKind : r.visitChoice === "visit" ? "onsite" : "office");
-  const before = async (tx: Tx) => { if (kind === "office") await assertOfficeOpen(tx, when); await assertNoClash(tx, assigneeId, when, id); };
+  let held = 0;
+  const before = async (tx: Tx) => { if (kind === "office") await assertOfficeOpen(tx, when); await assertNoClash(tx, assigneeId, when, id); held = await costOfTime(tx, r, kind, told, actorId); };
   if (r.status === "appointment_scheduled") {
     // guarded on the time it had: a time cancelled or changed meanwhile is not silently written over
     return apply(id, r.status, { assigneeId, appointmentAt: r.appointmentAt }, { ...TIME_SET, appointmentKind: kind, appointmentAt: when, ...(clean ? { appointmentNote: clean } : {}) }, actorId,
       "appointment_scheduled", clean ?? "visit time changed", "request.visit_rescheduled",
       { before, details: { from: r.appointmentAt?.toISOString() ?? null, to: when.toISOString() } });
   }
-  return apply(id, r.status, { assigneeId }, { ...TIME_SET, appointmentKind: kind, appointmentAt: when, appointmentNote: clean, waitingSince: null },
+  const now = await apply(id, r.status, { assigneeId }, { ...TIME_SET, appointmentKind: kind, appointmentAt: when, appointmentNote: clean, waitingSince: null },
     actorId, "appointment_scheduled", clean, "request.appointment_scheduled", { before });
+  await tellHeld(now.customerPhone, held);
+  return now;
 }
 
 /** City lead gives a scheduled visit to another technician; the time stays. */
@@ -235,7 +251,7 @@ export async function move(id: string, to: RequestStatus, actor: RequestActor, i
     if (!note) throw new ConflictException("NOTE_REQUIRED");
     Object.assign(data, { escalationNote: note, assigneeId: null, claimedAt: null, waitingSince: null });
   }
-  let opts: ApplyOpts = {};
+  let opts: ApplyOpts = {}, held = 0;
   if (to === "appointment_scheduled") {
     const kind = input.appointmentKind;
     if (kind !== "office" && kind !== "onsite") throw new ConflictException("APPOINTMENT_DETAILS_REQUIRED");
@@ -243,7 +259,7 @@ export async function move(id: string, to: RequestStatus, actor: RequestActor, i
     Object.assign(data, { ...TIME_SET, appointmentKind: kind, appointmentAt: at, appointmentNote: note, waitingSince: null });
     const assigneeId = r.assigneeId;
     // no double booking and no closed office, whoever sets the time
-    opts = { before: async (tx) => { if (kind === "office") await assertOfficeOpen(tx, at); if (assigneeId) await assertNoClash(tx, assigneeId, at, id); } };
+    opts = { before: async (tx) => { if (kind === "office") await assertOfficeOpen(tx, at); if (assigneeId) await assertNoClash(tx, assigneeId, at, id); held = await costOfTime(tx, r, kind, input.visitCostTold, actor.id); } };
   }
   if (to === "resolved" || to === "cancelled") {
     if (!note) throw new ConflictException("NOTE_REQUIRED");
@@ -271,5 +287,7 @@ export async function move(id: string, to: RequestStatus, actor: RequestActor, i
   opts = { ...opts, before: async (tx) => { await first?.(tx); await own?.(tx); await money(tx);
       if (from !== r.status) await step(tx, id, r.status, where, { waitingSince: null }, actor.id, from, null, `request.${from}`); },
     ...(to === "cancelled" && input.byCustomer ? { details: { from: r.status, to, byCustomer: true } } : {}) };
-  return apply(id, from, where, data, actor.id, to, note, `request.${to}`, opts);
+  const now = await apply(id, from, where, data, actor.id, to, note, `request.${to}`, opts);
+  await tellHeld(now.customerPhone, held);
+  return now;
 }

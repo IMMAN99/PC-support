@@ -85,7 +85,8 @@ describe("customer service moves reservations of a closed day", () => {
     const code = (p: Promise<unknown>) => p.then(() => "ok", (e: Error) => e.message);
     assert.equal(await code(scheduleVisit(office.id, tehranAt(D1, 14).toISOString(), undefined, md.id)), "DAY_CLOSED");
     assert.equal(await code(scheduleVisit(office.id, tehranAt(D1, 13).toISOString(), undefined, md.id)), "ok");
-    const home = await reservation(D2, 11, { status: "assigned", visitChoice: "visit", appointmentKind: null, appointmentAt: null, assigneeId: t2.userId });
+    const home = await reservation(D2, 11, { status: "assigned", visitChoice: "visit", appointmentKind: null, appointmentAt: null, assigneeId: t2.userId,
+      quotes: { create: { kind: "visit_fee", listCredits: 50, credits: 50, status: "accepted" } } });
     assert.equal(await code(scheduleVisit(home.id, tehranAt(D1, 15).toISOString(), undefined, md.id)), "ok");
   });
   it("no answer: one SMS, the time is gone, everything else stays", async () => {

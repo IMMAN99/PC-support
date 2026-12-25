@@ -5,6 +5,7 @@ import { api, exampleDate, faDate, faDigits, jalaliDateTimeToIso } from "../api"
 import { APPOINTMENT, CONTACT, EVENT_NOTES, REQUEST_STATUS, REQUEST_TOOL, REQUEST_TYPE, SAMPLE_LABEL } from "../fa";
 import { Card, ErrorNote, Icon, JalaliDateTime, StatusBadge, useAction, useConfirm } from "./ui";
 import { RouteMenu } from "./RouteMenu";
+import { VisitFee } from "./VisitFee";
 import { StaffMoney, type StaffMoneyView } from "./StaffMoney";
 
 interface Detail {
@@ -46,6 +47,7 @@ export function RequestDetail({ role }: { role: "technician" | "admin" }) {
   const [byCustomer, setByCustomer] = useState(false);
   const [publicNote, setPublicNote] = useState("");
   const [appt, setAppt] = useState({ kind: "office", date: "", time: "" });
+  const [told, setTold] = useState<number | null | false>(false);   // the visit cost (VisitFee)
   const [techs, setTechs] = useState<{ id: string; name: string; isSenior: boolean; busy: boolean }[]>([]);
   const [techId, setTechId] = useState("");
   const [phone, setPhone] = useState<{ id: string; number: string } | null>(null);
@@ -83,9 +85,10 @@ export function RequestDetail({ role }: { role: "technician" | "admin" }) {
   const openPanel = (p: Panel) => { setPanel(p); setNote(""); setByCustomer(false); setMore(false); act.setError(null); };
   const sendPanel = () => {
     if (panel === "cancelled" && !isTech) return post(`/api/admin/requests/${d.id}/cancel`, { note: note.trim(), ...(byCustomer ? { byCustomer } : {}) });
-    if (panel === "appointment_scheduled") return doMove(panel, { appointmentKind: appt.kind, appointmentAt: apptIso ? new Date(apptIso).toISOString() : undefined });
+    if (panel === "appointment_scheduled") return doMove(panel, { appointmentKind: appt.kind, appointmentAt: apptIso ? new Date(apptIso).toISOString() : undefined, ...(home && told ? { visitCostTold: told } : {}) });
     if (panel) return doMove(panel);
   };
+  const home = panel === "appointment_scheduled" && appt.kind === "onsite";
   const apptIso = jalaliDateTimeToIso(appt.date, appt.time);
   const s = d.status;
   // An admin on a request assigned to them works it like a technician; on anyone else's they keep the admin view.
@@ -151,12 +154,13 @@ export function RequestDetail({ role }: { role: "technician" | "admin" }) {
                 </div>}
                 {panel === "appointment_scheduled" && <JalaliDateTime what="نوبت" required date={appt.date} time={appt.time} onChange={(v) => setAppt({ ...appt, ...v })}
                   hint={`زمان را با مشتری هماهنگ کن. تاریخ شمسی و ساعت ۲۴ ساعته، به وقت تهران؛ مثل ${exampleDate()} و ۰۹:۳۰.`} />}
+                {home && <VisitFee url={`/api/requests/${d.id}/visit-fee`} error={act.error} onTold={setTold} />}
                 <label className="field"><span>{P.label}{P.required && <em className="req" aria-hidden="true"> *</em>}</span>
                   <textarea autoFocus required={P.required} maxLength={1000} value={note} onChange={(e) => setNote(e.target.value)} /></label>
                 {panel === "cancelled" && !isTech && paidUrgent && <label className="check"><input type="checkbox" checked={byCustomer} onChange={(e) => setByCustomer(e.target.checked)} />
                   <span>به درخواست مشتری (هزینهٔ فوری برنمی‌گردد)</span></label>}
                 <div className="row">
-                  <button type="button" className={P.danger ? "btn-danger" : "btn-primary"} disabled={act.busy || blocked || (panel === "appointment_scheduled" && !apptIso)}
+                  <button type="button" className={P.danger ? "btn-danger" : "btn-primary"} disabled={act.busy || blocked || (panel === "appointment_scheduled" && !apptIso) || (home && told === false)}
                     aria-describedby={blocked ? "apWhy" : undefined} onClick={() => void sendPanel()}>{P.confirm}</button>
                   <button type="button" className="btn-ghost" onClick={() => setPanel(null)}>انصراف</button>
                 </div>

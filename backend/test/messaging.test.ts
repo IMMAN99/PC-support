@@ -3,7 +3,7 @@ import { createServer, type IncomingMessage, type Server } from "node:http";
 import { after, before, describe, it } from "node:test";
 import assert from "node:assert/strict";
 import nodemailer from "nodemailer";
-import { sendEmailVia, sendSms, sendStaffNotice, sendVisitCancelled, sendVisitReminder, type SmsError } from "../src/messaging/messaging.js";
+import { sendEmailVia, sendSms, sendStaffNotice, sendVisitBooked, sendVisitCancelled, sendVisitReminder, type SmsError } from "../src/messaging/messaging.js";
 import { config, productionProblems } from "../src/config.js";
 
 type Seen = { method: string; url: string; headers: IncomingMessage["headers"]; body: string };
@@ -73,7 +73,7 @@ describe("SMS providers (mock server, no real messages)", () => {
       await assert.rejects(sendVisitCancelled("09121234567", "۱۴۰۵/۱۰/۰۵"), (e: Error) => e.message === "SMS_FAILED");
       Object.assign(config, { smsReminderTemplate: "", smsCancelledTemplate: "", smsStaffTemplate: "" });
       seen = [];
-      assert.deepEqual([await sendVisitReminder("09121234567", "a", "b"), await sendVisitCancelled("09121234567", "a"), await sendStaffNotice("09121234567", "a")], [false, false, false]);
+      assert.deepEqual([await sendVisitReminder("09121234567", "a", "b"), await sendVisitCancelled("09121234567", "a"), await sendStaffNotice("09121234567", "a"), await sendVisitBooked("09121234567", "a")], [false, false, false, false]);
       assert.equal(seen.length, 0);
     } finally {
       Object.assign(config.sms, saved.sms);

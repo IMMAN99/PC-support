@@ -10,7 +10,7 @@ import { ACTIVE, summarize } from "./rules.js";
 import { assertCan } from "../policy/can.decorator.js";
 import { readSkip, type Skip } from "../policy/skip.js";
 import { overDebtLimit } from "../wallet/wallet.js";
-import { staffMoneyView } from "../jobs/jobs.js";
+import { staffMoneyView, visitFeeView } from "../jobs/jobs.js";
 
 const SUMMARY = { id: true, code: true, type: true, category: true, os: true, tool: true, description: true, createdAt: true, isSample: true,
   escalationNote: true, priority: true, urgent: true, urgentUntil: true } as const;
@@ -91,6 +91,13 @@ export class RequestDetailController {
     // internal ids and the customer's retry key are not for the screen (audit SA-15); searchText is omitted by the client (src/prisma.ts)
     const { clientKey: _k, customerId: _c, assigneeId: _a, customerPhone, ...shown } = r;
     return { ...shown, hasPhone: !closed && !!customerPhone, ...(closed ? { address: null, locationLat: null, locationLng: null } : {}), assignee, money: await staffMoneyView(r.id), ...(customerDevices ? { customerDevices } : {}), ...(customerUsername !== undefined ? { customerUsername } : {}) };
+  }
+
+  /** What a home visit will hold on the customer's credits. */
+  @Get(":id/visit-fee")
+  async visitFee(@Param("id", ParseUUIDPipe) id: string, @Session() s: UserSession) {
+    const { actor, r, closed } = await this.visible(id, s);
+    return closed ? { credits: 0 } : visitFeeView(r, actor.kind === "admin");
   }
 
   /** The customer's number, only when asked for; each view is recorded. */
