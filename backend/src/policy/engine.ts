@@ -10,6 +10,8 @@ export type Person = {
   id: string;
   accountType: "customer" | "technician" | "staff";
   roles: StaffRole[];
+  /** Set only by the server command (cli/owner.ts). */
+  owner: boolean;
   totp: boolean;
   /** Has a mobile number confirmed by a code. */
   phone: boolean;
