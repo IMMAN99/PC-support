@@ -74,8 +74,8 @@ export function AdminOnsite() {
                 {techs.filter((t) => t.id !== r.assignee?.id).map((t) => <option key={t.id} value={t.id}>{faDigits(t.name)}{t.serviceArea ? ` · ${t.serviceArea}` : ""}{t.busy ? " · مشغول" : ""}{t.scheduled ? ` · ${faDigits(t.scheduled)} ویزیت` : ""}</option>)}
               </select></label>}
         <ErrorNote error={act.error} />
-        <button type="button" className="btn-primary" disabled={act.busy || (panel.kind === "schedule" ? !iso || told === false : !tech)} onClick={() => void submit()}>ثبت</button>
-        <button type="button" className="btn-ghost" onClick={() => setPanel(null)}>انصراف</button>
+        <div className="row-actions"><button type="button" className="btn-primary" disabled={act.busy || (panel.kind === "schedule" ? !iso || told === false : !tech)} onClick={() => void submit()}>ثبت</button>
+        <button type="button" className="btn-ghost" onClick={() => setPanel(null)}>انصراف</button></div>
       </div>}
     </li>;
   };

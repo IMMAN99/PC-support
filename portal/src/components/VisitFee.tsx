@@ -24,7 +24,7 @@ export function VisitFee({ url, error, onTold }: { url: string; error: unknown; 
   useEffect(() => { onTold(told); }, [told, onTold]);
 
   if (v && !v.credits) return null;
-  const again = <button type="button" className="btn-ghost" onClick={() => setTurn(turn + 1)}>دوباره ببین</button>;
+  const again = <div className="row-actions"><button type="button" className="btn-ghost" onClick={() => setTurn(turn + 1)}>دوباره ببین</button></div>;
   return (
     <div aria-live="polite">
       {failed ? <><ErrorNote error={failed} />{again}</> : !v ? <p className="muted small">در حال بارگذاری…</p>
