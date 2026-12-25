@@ -55,6 +55,7 @@ export const config = {
   // Office reservations: reminder (Date, Time), cancelled time (Date). Without one that message is skipped.
   smsReminderTemplate: process.env.SMS_REMINDER_TEMPLATE ?? "", smsCancelledTemplate: process.env.SMS_CANCELLED_TEMPLATE ?? "",
   // to workers: how many messages wait in their panel (Count)
+  smsVisitTemplate: process.env.SMS_VISIT_TEMPLATE ?? "",
   smsStaffTemplate: process.env.SMS_STAFF_TEMPLATE ?? "",
   // Neshan map of the booking form: a web key (shown to the browser, limited to the site's domain at Neshan) and a service key (stays here). Without both, no map.
   neshan: { webKey: process.env.NESHAN_WEB_KEY ?? "", serviceKey: process.env.NESHAN_SERVICE_KEY ?? "", base: process.env.NESHAN_API_BASE ?? "", timeoutMs: 10_000,

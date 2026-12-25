@@ -118,6 +118,9 @@ const ERRORS: Record<string, string> = {
   NOT_SCHEDULABLE: "اول یک کارشناس به این درخواست بسپار.",
   NOT_SWAPPABLE: "تعویض کارشناس فقط وقتی وقت ویزیت تعیین شده ممکن است.",
   SAME_TECHNICIAN: "این کارشناس همین حالا روی این ویزیت است.",
+  // a home visit set by staff, wording approved by the owner 2026-12-26
+  COST_NOT_TOLD: "اول هزینه را به مشتری بگو و تیک را بزن.",
+  NO_CUSTOMER_ACCOUNT: "این مشتری حساب ندارد؛ فقط نوبت دفتر می‌شود گذاشت.",
   VISIT_CLASH: "این کارشناس در این ساعت ویزیت دیگری دارد؛ ساعت دیگری انتخاب کن.",
   // office reservations (draft wording, 2026-12-23)
   DAY_CLOSED: "دفتر در این زمان بسته است؛ روز یا ساعت دیگری انتخاب کن.",
@@ -272,6 +275,7 @@ export function errorText(code: string, status?: number): string {
   if (code.startsWith("OWNER_SKIP:")) return policyText(code.slice(11).split(",")[0]);
   if (code.startsWith("REAPPLY_AFTER:")) return "هنوز نمی‌توانی دوباره درخواست بدهی؛ ۳۰ روز بعد از رد درخواست امکانش هست.";
   if (code.startsWith("MOVE_NOT_ALLOWED") || code === "STATUS_CHANGED") return "وضعیت این درخواست اجازهٔ این کار را نمی‌دهد. صفحه را تازه کن.";
+  if (code.startsWith("CUSTOMER_SHORT:")) return `مشتری ${Number(code.slice(15)).toLocaleString("fa-IR")} اعتبار کم دارد؛ اول باید اعتبار بخرد.`;
   if (code.startsWith("RELEASE_AFTER:")) return `هنوز ۱۵ دقیقه از انتظار برای مشتری نگذشته؛ از ${new Date(code.slice(14)).toLocaleTimeString("fa-IR", { timeZone: "Asia/Tehran", hour: "2-digit", minute: "2-digit" })} می‌توانی آزادش کنی.`;
   if (status === 404) return "این مورد دیگر وجود ندارد"; // spec §8a: a listed row deleted meanwhile
   if (status === 429) return "تعداد درخواست‌ها زیاد بود؛ یک دقیقه بعد دوباره امتحان کن.";

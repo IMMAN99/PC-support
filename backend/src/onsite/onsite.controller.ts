@@ -4,6 +4,7 @@ import { AdminOnly } from "../auth/admin-only.decorator.js";
 import { Can } from "../policy/can.decorator.js";
 import { workingAdmins } from "../technicians/tech-work.js";
 import { prisma } from "../prisma.js";
+import { visitFeeView } from "../jobs/jobs.js";
 import { adminAssign, adminUnassign, loadOnsite, scheduleVisit, swapTechnician } from "../requests/moves.js";
 
 type AdminReq = Request & { session: { user: { id: string } } };
@@ -75,12 +76,20 @@ export class OnsiteController {
     return { id: r.id, status: r.status };
   }
 
+  /** What a time for this visit will hold on the customer's credits. */
+  @Get(":id/visit-fee")
+  @Can("onsite.schedule")
+  async visitFee(@Param("id", ParseUUIDPipe) id: string) {
+    const r = await loadOnsite(id);
+    return r.visitChoice === "visit" ? visitFeeView(r, true) : { credits: 0 };
+  }
+
   @Post(":id/schedule")
   @Can("onsite.schedule")
   @HttpCode(200)
-  async schedule(@Param("id", ParseUUIDPipe) id: string, @Body() body: { at?: unknown; note?: unknown }, @Req() req: AdminReq) {
+  async schedule(@Param("id", ParseUUIDPipe) id: string, @Body() body: { at?: unknown; note?: unknown; visitCostTold?: unknown }, @Req() req: AdminReq) {
     if (typeof body?.at !== "string" || !body.at) throw new BadRequestException("AT_REQUIRED");
-    const r = await scheduleVisit(id, body.at, typeof body.note === "string" ? body.note : undefined, req.session.user.id);
+    const r = await scheduleVisit(id, body.at, typeof body.note === "string" ? body.note : undefined, req.session.user.id, body.visitCostTold);
     return { id: r.id, status: r.status };
   }
 }

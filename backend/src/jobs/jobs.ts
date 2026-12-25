@@ -4,10 +4,11 @@ import { activeMonth } from "../plans/plans.js";
 import { BadRequestException, ConflictException, ForbiddenException, NotFoundException } from "@nestjs/common";
 import type { Prisma, Quote, QuoteKind } from "../generated/prisma/client.js";
 import { readSettings } from "../policy/load.js";
-import { holdForQuote, releaseQuote } from "../credits/ledger.js";
+import { balanceOf, holdForQuote, lockUser, releaseQuote } from "../credits/ledger.js";
 import { prisma } from "../prisma.js";
 import { earnFor } from "../wallet/earnings.js";
 import { ACTIVE, latinDigits } from "../requests/rules.js";
+import type { RequestStatus } from "../generated/prisma/enums.js";
 import type { RequestActor } from "../requests/moves.js";
 
 /** Job money rules (claude/Poshtiban_PC_Job_Money_Design.md). */
@@ -48,6 +49,37 @@ export async function holdVisitFee(tx: Tx, requestId: string, customerId: string
   const q = await tx.quote.create({ data: { requestId, kind: "visit_fee", customerId, listCredits: fee, credits: fee, status: "accepted", payMethod: "credits", acceptedAt: new Date() } });
   const { tomanValue } = await holdForQuote(tx, customerId, fee, q.id);
   await tx.quote.update({ where: { id: q.id }, data: { tomanValue } });
+}
+
+type VisitRequest = { id: string; status: RequestStatus; customerId: string | null };
+/** The visit cost staff must still tell and hold before this request gets a home visit; 0: a time is only being changed, it is held or paid already, or a visit costs nothing. */
+async function visitFeeDue(db: Tx | typeof prisma, r: VisitRequest): Promise<number> {
+  if (r.status === "appointment_scheduled" || await db.quote.count({ where: { requestId: r.id, kind: "visit_fee", status: { in: ["accepted", "charged"] }, refundedAt: null } })) return 0;
+  return Math.max(0, (await readSettings(db))["jobs.visit_fee_credits"] as number);
+}
+
+/** What the appointment form shows (staff home visit design). A technician hears how many credits are missing, not the balance. */
+export async function visitFeeView(r: VisitRequest, withBalance: boolean) {
+  const credits = await visitFeeDue(prisma, r);
+  if (!credits) return { credits };
+  if (!r.customerId) return { credits, noAccount: true };
+  const { available } = await balanceOf(r.customerId);
+  return { credits, missing: Math.max(0, credits - available), ...(withBalance ? { available } : {}) };
+}
+
+/** Staff set a home visit: `told` is the cost they told the customer, who agreed. Holds it on the customer's credits, once. Returns what was held now. */
+export async function holdToldVisitFee(tx: Tx, r: VisitRequest, told: unknown, actorId: string): Promise<number> {
+  await tx.$queryRaw`SELECT id FROM service_request WHERE id = ${r.id} FOR UPDATE`; // two saves at once: the second one sees the first one's hold
+  const credits = await visitFeeDue(tx, r);
+  if (!credits) return 0;
+  if (!r.customerId) throw new ConflictException("NO_CUSTOMER_ACCOUNT");
+  if (told !== credits) throw new ConflictException("COST_NOT_TOLD"); // no tick, or the price changed meanwhile
+  await lockUser(tx, r.customerId);
+  const { available } = await balanceOf(r.customerId, tx);
+  if (available < credits) throw new ConflictException(`CUSTOMER_SHORT:${credits - available}`);
+  await holdVisitFee(tx, r.id, r.customerId);
+  await tx.auditLog.create({ data: { action: "request.visit_cost_told", actorId, target: r.id, details: { credits } } });
+  return credits;
 }
 
 /** The visit happened (or the customer was absent): the held visit fee is charged, once, and never before the booked time. */

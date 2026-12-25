@@ -169,9 +169,9 @@ describe("who gets a message about what", () => {
       await setClosedDays([persianKey(D2)], md.id); await clear();
       assert.equal(await loseTime(r.id, "timer", null), true);
       assert.deepEqual(await got("visit_changed", r.id), ["t2"]);
-      const { request: own } = await claimedRequest(app, t1); await clear();
+      const { request: own } = await claimedRequest(app, t1, { credits: 80 }); await clear();
       await post(t1.agent, `/api/requests/${own.id}/move`, { to: "in_progress" }).expect(200);
-      await post(t1.agent, `/api/requests/${own.id}/move`, { to: "appointment_scheduled", appointmentKind: "onsite", appointmentAt: tehranAt(D1, 11).toISOString() }).expect(200);
+      await post(t1.agent, `/api/requests/${own.id}/move`, { to: "appointment_scheduled", appointmentKind: "onsite", appointmentAt: tehranAt(D1, 11).toISOString(), visitCostTold: 50 }).expect(200);
       assert.deepEqual(await all(), []);
     });
     it("the customer's answers: price, note, dispute", async () => {

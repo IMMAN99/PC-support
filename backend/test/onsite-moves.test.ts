@@ -15,7 +15,8 @@ describe("in-person visits: schedule, swap, no double booking", () => {
   let adminId: string, t1: string, t2: string, remoteOnly: string;
 
   const onsite = (data: Record<string, unknown> = {}) => prisma.serviceRequest.create({ data: {
-    code: `OS-${++seq}`, type: "onsite", category: "ارتقای رم", description: "x", visitChoice: "visit", status: "assigned", assigneeId: t1, ...data } });
+    code: `OS-${++seq}`, type: "onsite", category: "ارتقای رم", description: "x", visitChoice: "visit", status: "assigned", assigneeId: t1,
+    quotes: { create: { kind: "visit_fee", listCredits: 50, credits: 50, status: "accepted" } }, ...data } }); // booked with its visit cost held
   const code = async (p: Promise<unknown>) => { try { await p; return "ok"; } catch (e) { return (e as { message: string }).message; } };
 
   before(async () => {

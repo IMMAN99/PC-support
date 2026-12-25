@@ -122,6 +122,7 @@ SMS_TEMPLATE_PARAM=Code
 SMS_PLAN_TEMPLATE=YOUR_PLAN_TEMPLATE
 SMS_REMINDER_TEMPLATE=YOUR_REMINDER_TEMPLATE
 SMS_CANCELLED_TEMPLATE=YOUR_CANCELLED_TEMPLATE
+SMS_VISIT_TEMPLATE=YOUR_VISIT_TEMPLATE
 SMS_STAFF_TEMPLATE=YOUR_STAFF_TEMPLATE
 SMTP_URL=smtps://USER:PASSWORD@SMTP_HOST:465
 SMTP_FROM="Poshtiban PC <no-reply@your-domain>"
@@ -152,7 +153,7 @@ Plan renewal reminder: a second template in the same SMS panel, same parameter n
 
 The date is sent as a Jalali date, e.g. ۱۴۰۵/۱۰/۰۱. [unverified: whether Kavenegar accepts `/` and Persian digits in the token.]
 
-Office reservations and messages to workers: three more templates, with these parameter names on sms.ir. On Kavenegar write `%token%` for the first one and `%token2%` for the second. Without a template that message is skipped; a cancelled reservation then stays on the «نوبت‌ها» page with «پیامک نرفت».
+Office reservations, home visits and messages to workers: four more templates, with these parameter names on sms.ir. On Kavenegar write `%token%` for the first one and `%token2%` for the second. Without a template that message is skipped; a cancelled reservation then stays on the «نوبت‌ها» page with «پیامک نرفت».
 
 ```
 SMS_REMINDER_TEMPLATE (the day before):
@@ -160,6 +161,9 @@ SMS_REMINDER_TEMPLATE (the day before):
 
 SMS_CANCELLED_TEMPLATE (the office closed and the customer couldn't be reached):
 پشتیبان پی‌سی: نوبتت در دفتر برای #Date# به‌خاطر تعطیلی دفتر لغو شد. برای نوبت تازه با ۰۲۱۸۸۹۷۲۲۱۱ تماس بگیر یا در سایت، در صفحهٔ درخواستت، روز دیگری انتخاب کن.
+
+SMS_VISIT_TEMPLATE (staff set a home visit and its cost was held):
+پشتیبان پی‌سی: کارشناس در زمان هماهنگ‌شده پیش تو می‌آید. #Credits# اعتبار برای هزینهٔ آمدن نگه داشته شد.
 
 SMS_STAFF_TEMPLATE (to a worker who has new messages and isn't in the panel):
 پشتیبان پی‌سی: #Count# پیام تازه در پنل داری. لطفاً وارد پنل شو.
