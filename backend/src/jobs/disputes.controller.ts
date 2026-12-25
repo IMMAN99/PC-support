@@ -64,7 +64,7 @@ export class AdminJobsController {
       await tx.$queryRaw`SELECT id FROM quote WHERE id = ${quoteId} FOR UPDATE`;
       const q = await tx.quote.findUniqueOrThrow({ where: { id: quoteId } }); // read again under the lock: it may have changed since
       const recent = await tx.quote.aggregate({ where: { customerId: q.customerId, payMethod: "direct", refundedAt: { gte: new Date(Date.now() - MONTH_MS) } }, _sum: { credits: true } });
-      const can = decide(RULES, { person, env, action: "disputes.decide", record: { technicianId: q.technicianId, approve: to === "approved", payMethod: q.payMethod,
+      const can = decide(RULES, { person, env, action: "disputes.decide", record: { customerId: q.customerId, technicianId: q.technicianId, approve: to === "approved", payMethod: q.payMethod,
         credits: q.credits, recentCredits: recent._sum.credits ?? 0 } });
       if (!can.allowed) throw new ForbiddenException(`POLICY_DENIED:${can.rule ?? can.reason}`);
       const won = await tx.dispute.updateMany({ where: { id, status: "open" }, data: { status: to, decidedBy: me, note: text, decidedAt: new Date() } });

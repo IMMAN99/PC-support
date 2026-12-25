@@ -55,6 +55,14 @@ export async function workingAdmins(): Promise<string[]> {
   return people.filter((person) => decide(RULES, { person, action: "requests.work", env }).allowed).map((x) => x.id);
 }
 
+/** Nobody takes a request they made as a customer: someone else always does it. */
+export async function assertNotOwnRequest(requestId: string, user: WorkUser): Promise<void> {
+  const r = await prisma.serviceRequest.findUnique({ where: { id: requestId }, select: { customerId: true } });
+  if (!r || r.customerId !== user.id) return;
+  if (user.role !== "admin") throw new ForbiddenException("OWN_REQUEST");
+  await assertCan(user.id, "requests.work", { customerId: r.customerId });
+}
+
 /** Admins need requests.work and always count as senior. */
 export async function techActor(userId: string, role: "technician" | "admin"): Promise<RequestActor> {
   if (role === "admin") {

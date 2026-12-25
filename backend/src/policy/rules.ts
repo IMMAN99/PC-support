@@ -80,6 +80,11 @@ export const RULES: readonly Rule[] = [
     reason: "nobody handles their own withdrawal or debt", when: (c) => !!c.record?.technicianId && c.record.technicianId === c.person.id },
   { name: "dispute-not-own-job", effect: "deny", actions: ["disputes.decide"], reason: "nobody decides a dispute about their own job",
     when: (c) => c.record?.technicianId === c.person.id },
+  // One account per person: a worker can also be the customer of the record.
+  { name: "not-own-request", effect: "deny", actions: ["requests.work", "requests.cancel"], reason: "a colleague handles this person's own request",
+    when: (c) => !!c.record?.customerId && c.record.customerId === c.person.id },
+  { name: "not-own-credits", effect: "deny", actions: ["adjustments.prepare", "adjustments.approve", "cashouts.prepare", "cashouts.approve", "cashouts.mark_paid", "disputes.decide"],
+    reason: "nobody decides about their own customer credits", when: (c) => !!c.record?.customerId && c.record.customerId === c.person.id },
   { name: "approved-reject-needs-approver", effect: "deny", actions: ["cashouts.prepare", "payouts.prepare"],
     reason: "once approved, only an approver can pull a cash-out back", when: (c) => c.record?.status === "approved" },
   { name: "no-self-grant", effect: "deny", actions: ["staff.grant_role"], reason: "nobody grants a role to themselves",

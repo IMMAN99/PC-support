@@ -2,7 +2,7 @@ import { BadRequestException, Body, ConflictException, Controller, ForbiddenExce
 import type { Request } from "express";
 import { AdminOnly } from "../auth/admin-only.decorator.js";
 import { writeAudit } from "../audit/audit.js";
-import { Can } from "../policy/can.decorator.js";
+import { assertCan, Can } from "../policy/can.decorator.js";
 import { decide } from "../policy/engine.js";
 import { loadEnv, loadPerson, readSettings } from "../policy/load.js";
 import { RULES } from "../policy/rules.js";
@@ -43,6 +43,7 @@ export class AdjustmentsController {
     const reason = reasonOf(b.reason);
     const customer = typeof b.userId === "string" ? await prisma.user.findUnique({ where: { id: b.userId }, select: { id: true } }) : null;
     if (!customer) throw new NotFoundException("CUSTOMER_NOT_FOUND");
+    await assertCan(req.session.user.id, "adjustments.prepare", { customerId: customer.id });
     let tomanPerCredit = 0, sourceLotId: string | null = null;
     if (b.kind === "refund") {
       // a refund always names the purchase it gives back, and copies its price: cashable credit never exceeds money paid
@@ -57,7 +58,7 @@ export class AdjustmentsController {
     const kind = b.kind, credits = b.credits, preparedBy = req.session.user.id;
     const a = await prisma.$transaction(async (tx) => {
       const a = await tx.creditAdjustment.create({ data: { userId: customer.id, kind, credits, reason, sourceLotId, tomanPerCredit, preparedBy } });
-      await notify(tx, "adjustment_approve", a.id, await holders(tx, "adjustments.approve", { preparedBy, kind, credits, recentCredits: await approvedLately(tx, customer.id, kind) }), { by: preparedBy });
+      await notify(tx, "adjustment_approve", a.id, await holders(tx, "adjustments.approve", { customerId: customer.id, preparedBy, kind, credits, recentCredits: await approvedLately(tx, customer.id, kind) }), { by: preparedBy });
       return a;
     });
     await writeAudit({ action: "credits.adjustment_prepared", actorId: req.session.user.id, target: a.id, details: { kind: a.kind, credits: a.credits, userId: customer.id } });
@@ -73,7 +74,7 @@ export class AdjustmentsController {
     const [person, env] = await Promise.all([loadPerson(me), loadEnv()]);
     await prisma.$transaction(async (tx) => {
       if (a.userId) await lockUser(tx, a.userId); // one approval per customer at a time, so the 30-day sum is always current
-      const d = decide(RULES, { person, env, action: "adjustments.approve", record: { preparedBy: a.preparedBy, kind: a.kind, credits: a.credits, recentCredits: await approvedLately(tx, a.userId, a.kind) } });
+      const d = decide(RULES, { person, env, action: "adjustments.approve", record: { customerId: a.userId, preparedBy: a.preparedBy, kind: a.kind, credits: a.credits, recentCredits: await approvedLately(tx, a.userId, a.kind) } });
       if (!d.allowed) throw new ForbiddenException(`POLICY_DENIED:${d.rule ?? d.reason}`);
       const won = await tx.creditAdjustment.updateMany({ where: { id, status: "prepared" }, data: { status: "approved", approvedBy: me, decidedAt: new Date() } });
       if (won.count !== 1) throw new ConflictException("STATUS_CHANGED");
