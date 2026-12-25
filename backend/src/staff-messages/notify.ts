@@ -38,7 +38,7 @@ async function able(tx: Db, action: Action, record?: Record<string, unknown>) {
   return { own: people.filter((p) => may(p, p.roles.filter((r) => r !== "md"))), md: people.filter((p) => p.roles.includes("md") && may(p, p.roles)) };
 }
 
-type Row = Pick<ServiceRequest, "id" | "code" | "type" | "status" | "assigneeId" | "appointmentAt" | "urgentUntil">;
+type Row = Pick<ServiceRequest, "id" | "customerId" | "code" | "type" | "status" | "assigneeId" | "appointmentAt" | "urgentUntil">;
 const QUEUE = ["new", "escalated"];
 const SMS_SEEN_HOURS = 12;
 
@@ -47,13 +47,14 @@ async function queued(tx: Db, r: Row, by: string | null, leaving: string | null)
   const techs = await tx.$queryRaw<{ id: string }[]>`SELECT u.id FROM "user" u JOIN technician_application a ON a."userId" = u.id AND a.status = 'approved' LEFT JOIN technician_profile p ON p."userId" = u.id
     WHERE u.role = 'technician' AND u.banned IS NOT TRUE AND (${r.type === "remote"} OR p."onSite") AND (${r.status === "new"} OR u."isSenior")`;
   const { own, md } = await able(tx, "requests.work");
-  const others = (ids: string[]) => ids.filter((id) => id !== leaving && id !== by); // the one it was taken from hears that instead
+  const others = (ids: string[]) => ids.filter((id) => id !== leaving && id !== by && id !== r.customerId); // the one it was taken from hears that instead; nobody takes their own
   const could = others([...techs.map((t) => t.id), ...own.map((p) => p.id)]), to = could.length ? could : others(md.map((p) => p.id));
   // an SMS only for those who could take it now: switched to available, here lately, no job in hand, not over the debt limit
   const ready = await couldTakeNow(tx, to, new Date(Date.now() - SMS_SEEN_HOURS * 3_600_000));
   const o = { by, code: r.code, rush: r.urgentUntil && r.urgentUntil > new Date() ? "urgent" as const : null };
   // one message for a person with both jobs: as city lead they have to act even when they can't take it themselves
-  const city = r.type === "onsite" ? others(await holders(tx, "onsite.assign")) : [];
+  const leads = r.type === "onsite" ? others(await holders(tx, "onsite.assign")) : [];
+  const city = r.type !== "onsite" || leads.length ? leads : others(md.map((p) => p.id)); // the only lead's own visit goes to the admins
   await notify(tx, "request_new", r.id, ready.filter((id) => !city.includes(id)), o);
   await notify(tx, "request_new", r.id, to.filter((id) => !ready.includes(id) && !city.includes(id)), { ...o, sms: false });
   await notify(tx, "onsite_waiting", r.id, city, o);

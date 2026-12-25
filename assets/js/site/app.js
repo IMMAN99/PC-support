@@ -20,7 +20,7 @@
     function fmtHours() { return T('office.hours.text'); }
     // W2 5.8: codes the site already handles. Only these may pick a message or flow; any other code counts as none.
     // CUSTOMERS_ONLY (403, a signed-in staff browser) has its own key; its Persian text equals the old «invalid» text (audit:W1A-01).
-    const API_CODE_KEYS = { PHONE_CODE_REQUIRED: K('api.error.auth'), NOT_FOUND: K('api.error.notfound'), CUSTOMERS_ONLY: K('api.error.customersOnly'), NOT_ENOUGH_CREDITS: K('api.error.notEnoughCredits'),
+    const API_CODE_KEYS = { PHONE_CODE_REQUIRED: K('api.error.auth'), NOT_FOUND: K('api.error.notfound'), CUSTOMERS_ONLY: K('api.error.customersOnly'), PHONE_NEEDED: K('api.error.phoneNeeded'), NOT_ENOUGH_CREDITS: K('api.error.notEnoughCredits'),
       HUMAN_CHECK_FAILED: K('humancheck.failed') };
     // W2 5.8 outcome table: result = {status, code, timedOut, aborted, networkError, offlineHint}; null = silent (our own cancellation).
     // navigator.onLine is only a hint here: it picks the wording after a request has really failed, never stops one.

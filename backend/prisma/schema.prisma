@@ -262,6 +262,8 @@ model User {
   banExpires        DateTime?
   twoFactorEnabled  Boolean?           @default(false)
   isSenior          Boolean?           @default(false)
+  isOwner           Boolean            @default(false)
+  ownerSkipCode     String?
   payoutSheba          String?
   payoutShebaHolder    String?
   payoutShebaChangedAt DateTime?

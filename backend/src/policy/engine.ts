@@ -10,6 +10,8 @@ export type Person = {
   id: string;
   accountType: "customer" | "technician" | "staff";
   roles: StaffRole[];
+  /** Set only by the server command (cli/owner.ts). */
+  owner: boolean;
   totp: boolean;
   /** Has a mobile number confirmed by a code. */
   phone: boolean;
@@ -29,8 +31,13 @@ export type Rule = { name: string; effect: "allow" | "deny"; actions: readonly s
 
 export type Decision = { allowed: boolean; rule: string | null; reason: string };
 
+const applying = (rules: readonly Rule[], c: Ctx) => rules.filter((r) => (r.actions === "*" || r.actions.includes(c.action)) && r.when(c));
+
+/** Names of every deny rule that applies, not only the first. */
+export const denials = (rules: readonly Rule[], c: Ctx): string[] => applying(rules, c).filter((r) => r.effect === "deny").map((r) => r.name);
+
 export function decide(rules: readonly Rule[], c: Ctx): Decision {
-  const matching = rules.filter((r) => (r.actions === "*" || r.actions.includes(c.action)) && r.when(c));
+  const matching = applying(rules, c);
   const hit = matching.find((r) => r.effect === "deny") ?? matching.find((r) => r.effect === "allow");
   if (!hit) return { allowed: false, rule: null, reason: "no-rule" };
   return { allowed: hit.effect === "allow", rule: hit.name, reason: hit.reason };

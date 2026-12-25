@@ -692,6 +692,7 @@
     "api.error.forbidden": "You don't have access to this.",
     "api.error.generic": "Something went wrong. Try again or call 021-88972211.",
     "api.error.invalid": "Check what you entered.",
+    "api.error.phoneNeeded": "First confirm your mobile number in “My details”.",
     "api.error.customersOnly": "This sign-in is for customers. Staff should use the technician portal.",
     "api.error.notEnoughCredits": "You don't have enough credit. Buy credit in your panel first.",
     "api.error.notfound": "Not found.",

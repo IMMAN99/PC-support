@@ -9,6 +9,7 @@ import { assertFreshSignIn } from "../auth/fresh.js";
 import { config } from "../config.js";
 import { CustomerGuard } from "../customers/customer.guard.js";
 import { assertCan, Can } from "../policy/can.decorator.js";
+import { skipOf } from "../policy/skip.js";
 import { Prisma, type CashoutStatus } from "../generated/prisma/client.js";
 import { holders, notify } from "../staff-messages/notify.js";
 import { prisma } from "../prisma.js";
@@ -50,7 +51,7 @@ export class CustomerCashoutsController {
     try {
       const c = await prisma.$transaction(async (tx) => {
         const { amountToman } = await holdCashable(tx, userId, b.credits as number, id);
-        await notify(tx, "cashout_prepare", id, await holders(tx, "cashouts.prepare"));
+        await notify(tx, "cashout_prepare", id, await holders(tx, "cashouts.prepare", { customerId: s.user.id }));
         return tx.cashout.create({ data: { id, userId, credits: b.credits as number, amountToman, sheba, holderName } });
       });
       await writeAudit({ action: "cashout.requested", actorId: userId, target: id, details: { credits: c.credits, amountToman: c.amountToman, shebaLast4: shebaLast4(sheba) } });
@@ -90,8 +91,9 @@ export class AdminCashoutsController {
   @HttpCode(200)
   async prepare(@Param("id", ParseUUIDPipe) id: string, @Req() req: AdminReq) {
     const c = await this.load(id, "requested"), me = req.session.user.id;
+    await assertCan(me, "cashouts.prepare", { customerId: c.userId }, skipOf(req), id);
     await this.step(id, "requested", { status: "prepared", preparedBy: me },
-      async (tx) => notify(tx, "cashout_approve", id, await holders(tx, "cashouts.approve", { preparedBy: me, amountToman: c.amountToman }), { by: me }));
+      async (tx) => notify(tx, "cashout_approve", id, await holders(tx, "cashouts.approve", { customerId: c.userId, preparedBy: me, amountToman: c.amountToman }), { by: me }));
     await writeAudit({ action: "cashout.prepared", actorId: req.session.user.id, target: id, details: { shebaLast4: shebaLast4(c.sheba) } });
     return { id, status: "prepared" };
   }
@@ -101,9 +103,9 @@ export class AdminCashoutsController {
   @HttpCode(200)
   async approve(@Param("id", ParseUUIDPipe) id: string, @Req() req: AdminReq) {
     const c = await this.load(id, "prepared"), me = req.session.user.id;
-    await assertCan(req.session.user.id, "cashouts.approve", { preparedBy: c.preparedBy, amountToman: c.amountToman });
+    await assertCan(me, "cashouts.approve", { customerId: c.userId, preparedBy: c.preparedBy, amountToman: c.amountToman }, skipOf(req), id);
     await this.step(id, "prepared", { status: "approved", approvedBy: me },
-      async (tx) => notify(tx, "cashout_pay", id, await holders(tx, "cashouts.mark_paid", { approvedBy: me }), { by: me }));
+      async (tx) => notify(tx, "cashout_pay", id, await holders(tx, "cashouts.mark_paid", { customerId: c.userId, approvedBy: me }), { by: me }));
     await writeAudit({ action: "cashout.approved", actorId: req.session.user.id, target: id, details: { amountToman: c.amountToman, shebaLast4: shebaLast4(c.sheba) } });
     return { id, status: "approved" };
   }
@@ -114,7 +116,7 @@ export class AdminCashoutsController {
   async paid(@Param("id", ParseUUIDPipe) id: string, @Body() b: { bankRef?: unknown }, @Req() req: AdminReq) {
     const bankRef = text(b?.bankRef, "BANK_REF_REQUIRED", 3, 100);
     const c = await this.load(id, "approved");
-    await assertCan(req.session.user.id, "cashouts.mark_paid", { approvedBy: c.approvedBy });
+    await assertCan(req.session.user.id, "cashouts.mark_paid", { customerId: c.userId, approvedBy: c.approvedBy }, skipOf(req), id);
     await this.step(id, "approved", { status: "paid", paidBy: req.session.user.id, bankRef }); // the hold entries are the final debit
     await writeAudit({ action: "cashout.paid", actorId: req.session.user.id, target: id, details: { amountToman: c.amountToman, shebaLast4: shebaLast4(c.sheba) } });
     return { id, status: "paid" };
@@ -131,8 +133,9 @@ export class AdminCashoutsController {
     if (!c) throw new NotFoundException("CASHOUT_NOT_FOUND");
     // the preparer may pull back only what is not yet approved; an approved one needs an approver
     let asApprover = false;
-    try { await assertCan(me, "cashouts.prepare", { status: c.status }); }
-    catch (e) { try { await assertCan(me, "cashouts.approve"); asApprover = true; } catch { throw e; } }
+    const customerId = c.userId;
+    try { await assertCan(me, "cashouts.prepare", { customerId, status: c.status }); }
+    catch (e) { try { await assertCan(me, "cashouts.approve", { customerId }, skipOf(req), id); asApprover = true; } catch (e2) { throw customerId === me ? e2 : e; } }
     await endWithRelease(id, asApprover ? ["requested", "prepared", "approved"] : ["requested", "prepared"], { status: "rejected", rejectReason: reason });
     await writeAudit({ action: "cashout.rejected", actorId: me, target: id, details: { reason, shebaLast4: shebaLast4(c.sheba) } });
     return { id, status: "rejected" };

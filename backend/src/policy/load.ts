@@ -62,13 +62,14 @@ const isRole = (r: string): r is StaffRole => (STAFF_ROLES as readonly string[])
 export async function loadPerson(userId: string): Promise<Person> {
   const u = await prisma.user.findUniqueOrThrow({
     where: { id: userId },
-    select: { role: true, twoFactorEnabled: true, phoneNumber: true, phoneNumberVerified: true, banned: true, isSenior: true, staffRoles: { select: { role: true } } },
+    select: { role: true, twoFactorEnabled: true, phoneNumber: true, phoneNumberVerified: true, banned: true, isSenior: true, isOwner: true, staffRoles: { select: { role: true } } },
   });
   const app = await prisma.technicianApplication.findUnique({ where: { userId }, select: { status: true } });
   return {
     id: userId,
     accountType: u.role === "admin" ? "staff" : u.role === "technician" ? "technician" : "customer",
     roles: [...new Set(u.staffRoles.map((g) => g.role).filter(isRole))],
+    owner: u.isOwner && u.role === "admin" && u.banned !== true,
     totp: u.twoFactorEnabled === true,
     phone: !!u.phoneNumber && u.phoneNumberVerified === true,
     banned: u.banned === true,

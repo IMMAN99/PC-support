@@ -99,7 +99,7 @@ export class CustomerJobsController {
       const d = await prisma.$transaction(async (tx) => {
         const d = await tx.dispute.create({ data: { quoteId: id, customerId: s.user.id, reason } });
         if (q.technicianId) await notify(tx, "disputed", q.requestId, [q.technicianId], { code: q.request.code });
-        await notify(tx, "dispute_decide", d.id, await holders(tx, "disputes.decide", { technicianId: q.technicianId }), { code: q.request.code });
+        await notify(tx, "dispute_decide", d.id, await holders(tx, "disputes.decide", { customerId: s.user.id, technicianId: q.technicianId }), { code: q.request.code });
         return d;
       });
       await writeAudit({ action: "job.disputed", actorId: s.user.id, target: q.requestId, ip: req.ip ?? null, details: { quoteId: id, disputeId: d.id } });

@@ -5,7 +5,27 @@ export class ApiError extends Error {
   constructor(public status: number, public code: string, public body: unknown) { super(code); }
 }
 
-export async function api<T = unknown>(path: string, init: RequestInit & { json?: unknown; humanCheck?: boolean } = {}): Promise<T> {
+type Init = RequestInit & { json?: unknown; humanCheck?: boolean };
+export interface SkipAnswer { reason: string; code: string }
+let askSkip: ((rules: string[], wrongCode: boolean) => Promise<SkipAnswer | null>) | null = null;
+/** The dialog (components/OwnerSkip.tsx) that asks an owner for a reason and an app code. Returns its own clean-up. */
+export function onOwnerSkip(ask: NonNullable<typeof askSkip>): () => void { askSkip = ask; return () => { if (askSkip === ask) askSkip = null; }; }
+
+/** Every call goes through here, so one place covers every button: an owner refused by a safety rule may write a reason and send the action again. */
+export async function api<T = unknown>(path: string, init: Init = {}): Promise<T> {
+  try { return await call<T>(path, init); }
+  catch (refused) {
+    if (!(refused instanceof ApiError) || !refused.code.startsWith("OWNER_SKIP:") || !askSkip) throw refused;
+    for (let wrong = false; ; wrong = true) {
+      const a: SkipAnswer | null = await askSkip(refused.code.slice(11).split(","), wrong);
+      if (!a) throw refused;
+      try { return await call<T>(path, { ...init, headers: { ...init.headers, "x-owner-skip-reason": encodeURIComponent(a.reason), "x-owner-skip-code": a.code } }); }
+      catch (e) { if (!(e instanceof ApiError && e.code === "OWNER_SKIP_CODE_WRONG")) throw e; }
+    }
+  }
+}
+
+async function call<T>(path: string, init: Init): Promise<T> {
   const { humanCheck, ...rest } = init;
   let token = humanCheck ? await solveHumanCheck() : null;
   for (let retried = false; ; retried = true) {

@@ -783,6 +783,7 @@
     "api.error.offline": "approved",
     "api.error.connection": "approved",
     "api.error.invalid": "approved",
+    "api.error.phoneNeeded": "draft",
     "api.error.customersOnly": "approved",
     "api.error.auth": "approved",
     "api.error.forbidden": "approved",

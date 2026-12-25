@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { decide, type Ctx, type Rule } from "../src/policy/engine.js";
 
 const ctx = (action: string): Ctx => ({
-  person: { id: "u1", accountType: "staff", roles: ["md"], totp: true, phone: true, banned: false, senior: false, technicianStatus: null, cityId: null },
+  person: { id: "u1", accountType: "staff", roles: ["md"], owner: false, totp: true, phone: true, banned: false, senior: false, technicianStatus: null, cityId: null },
   action,
   env: { stage: 0, strict: false, refundLimitCredits: 45, goodwillLimitCredits: 45, cashoutLimitToman: 2_000_000, payoutLimitToman: 20_000_000, mdConfirmed: true },
 });

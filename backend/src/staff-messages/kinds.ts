@@ -60,6 +60,7 @@ export const KINDS = {
     waits: async (db, t) => ids(await db.creditAdjustment.findMany({ where: { id: { in: t }, status: "prepared" }, select: { id: true } })) },
   dispute_decide: { needs: "disputes.decide", link: page("/admin/disputes"),
     waits: async (db, t) => ids(await db.dispute.findMany({ where: { id: { in: t }, status: "open" }, select: { id: true } })) },
+  owner_skipped: { needs: "audit.read", link: page("/admin/audit") },
   leave_asked: { needs: "leave.decide", link: page("/admin/leave"),
     waits: async (db, t) => ids((await db.leaveRequest.findMany({ where: { id: { in: t } } }))
       .filter((l) => l.status === "pending" || (!!l.endRequestedAt && !l.endDecision && endOf(l) > new Date()))) },
@@ -72,8 +73,8 @@ export const linkOf = (m: { kind: string; target: string }, staff: boolean) => r
 const isRole = (r: string): r is StaffRole => (STAFF_ROLES as readonly string[]).includes(r);
 /** Unbanned staff with two-step sign-in, as the policy engine sees them. With `db` = a transaction, no second connection is needed. */
 export async function staffPeople(db: Db, id?: string): Promise<Person[]> {
-  const rows = await db.user.findMany({ where: { ...(id ? { id } : {}), role: "admin", twoFactorEnabled: true, OR: [{ banned: false }, { banned: null }] }, select: { id: true, isSenior: true, phoneNumber: true, phoneNumberVerified: true, staffRoles: { select: { role: true } } } });
-  return rows.map((u) => ({ id: u.id, accountType: "staff", roles: [...new Set(u.staffRoles.map((g) => g.role).filter(isRole))], totp: true, phone: !!u.phoneNumber && u.phoneNumberVerified === true, banned: false, senior: u.isSenior === true, technicianStatus: null, cityId: null }));
+  const rows = await db.user.findMany({ where: { ...(id ? { id } : {}), role: "admin", twoFactorEnabled: true, OR: [{ banned: false }, { banned: null }] }, select: { id: true, isSenior: true, isOwner: true, phoneNumber: true, phoneNumberVerified: true, staffRoles: { select: { role: true } } } });
+  return rows.map((u) => ({ id: u.id, accountType: "staff", roles: [...new Set(u.staffRoles.map((g) => g.role).filter(isRole))], owner: u.isOwner, totp: true, phone: !!u.phoneNumber && u.phoneNumberVerified === true, banned: false, senior: u.isSenior === true, technicianStatus: null, cityId: null }));
 }
 
 /** `mine`: the messages this person may still see (none when their work was stopped); `waiting`: those whose work isn't done yet, read or not. */

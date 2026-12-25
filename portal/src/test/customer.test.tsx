@@ -233,11 +233,11 @@ describe("customer panel", () => {
     expect(sent("DELETE", "/api/customer/me")).toHaveLength(1);
   });
 
-  it("a technician opening /customer is sent to their own home", async () => {
+  it("a technician opening /customer sees their own requests as a customer", async () => {
     me = TECH;
     show("/customer");
-    await waitFor(() => expect(where()).toBe("/apply"));
-    expect(calls.some((c) => c.url.startsWith("/api/customer"))).toBe(false);
+    await waitFor(() => expect(calls.some((c) => c.url.startsWith("/api/customer/requests"))).toBe(true));
+    expect(where()).toBe("/customer");
   });
 
   it("signed out, /customer goes to the customer sign-in", async () => {

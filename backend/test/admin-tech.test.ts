@@ -149,15 +149,15 @@ describe("admins do technician work (phase 2)", () => {
     await prisma.serviceRequest.update({ where: { id: r.id }, data: { status: "assigned", assigneeId: id } });
     const ctl = new RequestDetailController();
     const session = { user: { id, role: "admin", twoFactorEnabled: true, banned: false } } as never;
-    const req = { ip: "127.0.0.1" } as never;
+    const req = { ip: "127.0.0.1", headers: {} } as never;
     const code = async (p: Promise<unknown>) => p.then(() => "ok", (e: Error) => e.message);
     for (const [data, expected] of [[{ twoFactorEnabled: false }, "TOTP_REQUIRED"], [{ twoFactorEnabled: true, banned: true }, "TECHNICIANS_ONLY"]] as const) {
       await prisma.user.update({ where: { id }, data });
       assert.equal(await code(ctl.detail(r.id, session, req)), expected);
-      assert.equal(await code(ctl.move(r.id, { to: "in_progress" }, session)), expected);
+      assert.equal(await code(ctl.move(r.id, { to: "in_progress" }, session, req)), expected);
     }
     await prisma.user.update({ where: { id }, data: { twoFactorEnabled: true, banned: false } });
-    assert.equal(await code(ctl.move(r.id, { to: "in_progress" }, session)), "ok");
+    assert.equal(await code(ctl.move(r.id, { to: "in_progress" }, session, req)), "ok");
     await prisma.serviceRequest.deleteMany();
   });
 
@@ -207,6 +207,7 @@ describe("admins do technician work (phase 2)", () => {
     const hid = (await prisma.user.findUniqueOrThrow({ where: { email: "holder@example.test" } })).id;
     const r = await createRequest(app);
     assert.equal((await post(h, `/api/queue/${r.id}/claim`)).body.status, "assigned");
+    await prisma.user.update({ where: { id: adminId }, data: { isOwner: true } }); // only an owner removes an admin
     assert.equal((await admin.delete(`/api/admin/admins/${hid}`).set("Origin", ORIGIN)).status, 204);
     const row = await prisma.serviceRequest.findUniqueOrThrow({ where: { id: r.id } });
     assert.equal(row.status, "new");

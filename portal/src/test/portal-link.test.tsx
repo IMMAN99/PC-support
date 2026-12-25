@@ -51,7 +51,8 @@ describe("coming from the website: the portal asks for the sign-in with its own 
   it.each(["technician", "admin"])("a %s signed in here keeps the sign-in", async (role) => {
     me = user(role);
     arrive("/customer/credits#from-site");
-    await waitFor(() => expect(window.location.pathname).not.toBe("/customer/credits"));
+    await waitFor(() => expect(document.querySelector(".own-nav")).not.toBeNull());   // their own credits, with the sign-in they have
+    expect(window.location.pathname).toBe("/customer/credits");
     expect(left).toEqual([]);
   });
   it("the server doesn't answer clearly: nothing is tried, the normal sign-in shows", async () => {

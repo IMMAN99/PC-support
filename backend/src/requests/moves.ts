@@ -109,7 +109,8 @@ export async function backToQueue(tx: Tx, r: { id: string; status: RequestStatus
 }
 
 /** Who may be given a request: an approved, unbanned technician (on-site work for in-person) or an admin who does technician work; seniors for escalated. */
-async function assertAssignableTarget(r: { status: RequestStatus; type: string }, technicianId: string) {
+async function assertAssignableTarget(r: { status: RequestStatus; type: string; customerId: string | null }, technicianId: string) {
+  if (r.customerId === technicianId) throw new ConflictException("OWN_REQUEST");
   const tech = await prisma.user.findUnique({ where: { id: technicianId } });
   const app = await prisma.technicianApplication.findUnique({ where: { userId: technicianId } });
   const okTarget = tech?.role === "admin" ? (await workingAdmins()).includes(technicianId) : tech?.role === "technician" && app?.status === "approved" && !tech.banned;
