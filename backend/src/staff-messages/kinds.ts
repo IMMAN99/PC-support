@@ -60,6 +60,7 @@ export const KINDS = {
     waits: async (db, t) => ids(await db.creditAdjustment.findMany({ where: { id: { in: t }, status: "prepared" }, select: { id: true } })) },
   dispute_decide: { needs: "disputes.decide", link: page("/admin/disputes"),
     waits: async (db, t) => ids(await db.dispute.findMany({ where: { id: { in: t }, status: "open" }, select: { id: true } })) },
+  owner_skipped: { needs: "audit.read", link: page("/admin/audit") },
   leave_asked: { needs: "leave.decide", link: page("/admin/leave"),
     waits: async (db, t) => ids((await db.leaveRequest.findMany({ where: { id: { in: t } } }))
       .filter((l) => l.status === "pending" || (!!l.endRequestedAt && !l.endDecision && endOf(l) > new Date()))) },

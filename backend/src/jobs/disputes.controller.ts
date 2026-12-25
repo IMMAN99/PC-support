@@ -1,4 +1,4 @@
-import { Body, Controller, ForbiddenException, Get, HttpCode, NotFoundException, Param, ParseUUIDPipe, Post, Query, Req } from "@nestjs/common";
+import { Body, Controller, Get, HttpCode, NotFoundException, Param, ParseUUIDPipe, Post, Query, Req } from "@nestjs/common";
 import type { Request } from "express";
 import { openFirst } from "../admin/open-first.js";
 import { AdminOnly } from "../auth/admin-only.decorator.js";
@@ -7,9 +7,8 @@ import { addLot, lockUser, refundQuote, releaseQuote } from "../credits/ledger.j
 import { CREDIT_TOMAN } from "../credits/pricing.js";
 import type { DisputeStatus } from "../generated/prisma/client.js";
 import { Can } from "../policy/can.decorator.js";
-import { decide } from "../policy/engine.js";
 import { loadEnv, loadPerson } from "../policy/load.js";
-import { RULES } from "../policy/rules.js";
+import { settle, type Skip, skipOf } from "../policy/skip.js";
 import { prisma } from "../prisma.js";
 import { addWalletLine, lockWallet } from "../wallet/wallet.js";
 import { reverseEarning } from "../wallet/earnings.js";
@@ -44,17 +43,17 @@ export class AdminJobsController {
   @Can("disputes.view")
   @HttpCode(200)
   async approve(@Param("id", ParseUUIDPipe) id: string, @Body() b: { note?: unknown }, @Req() req: AdminReq) {
-    return this.decide(id, "approved", note(b?.note), req.session.user.id);
+    return this.decide(id, "approved", note(b?.note), req.session.user.id, skipOf(req));
   }
 
   @Post("disputes/:id/reject")
   @Can("disputes.view")
   @HttpCode(200)
   async reject(@Param("id", ParseUUIDPipe) id: string, @Body() b: { note?: unknown }, @Req() req: AdminReq) {
-    return this.decide(id, "rejected", note(b?.note), req.session.user.id);
+    return this.decide(id, "rejected", note(b?.note), req.session.user.id, skipOf(req));
   }
 
-  private async decide(id: string, to: "approved" | "rejected", text: string, me: string) {
+  private async decide(id: string, to: "approved" | "rejected", text: string, me: string, skip: Skip | null) {
     const d = await prisma.dispute.findUnique({ where: { id }, include: { quote: true } });
     if (!d) throw new NotFoundException("DISPUTE_NOT_FOUND");
     const quoteId = d.quoteId;
@@ -64,9 +63,8 @@ export class AdminJobsController {
       await tx.$queryRaw`SELECT id FROM quote WHERE id = ${quoteId} FOR UPDATE`;
       const q = await tx.quote.findUniqueOrThrow({ where: { id: quoteId } }); // read again under the lock: it may have changed since
       const recent = await tx.quote.aggregate({ where: { customerId: q.customerId, payMethod: "direct", refundedAt: { gte: new Date(Date.now() - MONTH_MS) } }, _sum: { credits: true } });
-      const can = decide(RULES, { person, env, action: "disputes.decide", record: { customerId: q.customerId, technicianId: q.technicianId, approve: to === "approved", payMethod: q.payMethod,
-        credits: q.credits, recentCredits: recent._sum.credits ?? 0 } });
-      if (!can.allowed) throw new ForbiddenException(`POLICY_DENIED:${can.rule ?? can.reason}`);
+      await settle(tx, { person, env, action: "disputes.decide", skip, target: id, records: [{ customerId: q.customerId, technicianId: q.technicianId, approve: to === "approved", payMethod: q.payMethod,
+        credits: q.credits, recentCredits: recent._sum.credits ?? 0 }] });
       const won = await tx.dispute.updateMany({ where: { id, status: "open" }, data: { status: to, decidedBy: me, note: text, decidedAt: new Date() } });
       if (won.count !== 1) throw conflict("STATUS_CHANGED");
       if (to === "rejected") { if (q.status === "done") await chargeQuote(tx, q.id, "dispute"); return; }

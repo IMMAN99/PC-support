@@ -1,5 +1,6 @@
 import { BadRequestException, Body, Controller, Get, HttpCode, Param, ParseUUIDPipe, Post, Query, Req } from "@nestjs/common";
 import { assertCan, Can } from "../policy/can.decorator.js";
+import { skipOf } from "../policy/skip.js";
 import type { Request } from "express";
 import type { RequestStatus, RequestType } from "../generated/prisma/enums.js";
 import { normalizeUsername } from "../auth/username.js";
@@ -104,7 +105,7 @@ export class AdminRequestsController {
   @HttpCode(200)
   async cancel(@Param("id", ParseUUIDPipe) id: string, @Body() body: { note?: string; byCustomer?: boolean }, @Req() req: AdminReq) {
     const own = await prisma.serviceRequest.findUnique({ where: { id }, select: { customerId: true } });
-    await assertCan(req.session.user.id, "requests.cancel", { customerId: own?.customerId });
+    await assertCan(req.session.user.id, "requests.cancel", { customerId: own?.customerId }, skipOf(req), id);
     const r = await move(id, "cancelled", { kind: "admin", id: req.session.user.id }, { note: body.note, byCustomer: body.byCustomer });
     return { id: r.id, status: r.status };
   }

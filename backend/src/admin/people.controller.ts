@@ -1,6 +1,7 @@
 import { randomBytes } from "node:crypto";
 import { BadRequestException, Body, ConflictException, Controller, Delete, Get, HttpCode, NotFoundException, Param, Post, Req } from "@nestjs/common";
 import { assertCan, Can } from "../policy/can.decorator.js";
+import { skipOf } from "../policy/skip.js";
 import type { Request } from "express";
 import { AdminOnly } from "../auth/admin-only.decorator.js";
 import { writeAudit } from "../audit/audit.js";
@@ -84,7 +85,7 @@ export class AdminPeopleController {
   async removeAdmin(@Param("userId") userId: string, @Req() req: AdminReq) {
     const target = await prisma.user.findUnique({ where: { id: userId } });
     if (!target || target.role !== "admin" || target.banned) throw new NotFoundException();
-    await assertCan(req.session.user.id, "staff.manage_admins", { targetOwner: target.isOwner, touchesAdmin: !!await prisma.staffRoleGrant.count({ where: { userId, role: "md" } }) });
+    await assertCan(req.session.user.id, "staff.manage_admins", { targetOwner: target.isOwner, touchesAdmin: !!await prisma.staffRoleGrant.count({ where: { userId, role: "md" } }) }, skipOf(req), userId);
     await prisma.$transaction(async (tx) => {
       // One removal at a time, so two admins removing each other cannot both pass the count (audit C-09).
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext('admin_removal'))`;

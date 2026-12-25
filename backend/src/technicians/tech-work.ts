@@ -1,8 +1,10 @@
 import { CanActivate, ExecutionContext, ForbiddenException, Injectable } from "@nestjs/common";
+import type { Request } from "express";
 import { assertCan } from "../policy/can.decorator.js";
 import { decide } from "../policy/engine.js";
 import { loadEnv, loadPerson } from "../policy/load.js";
 import { RULES } from "../policy/rules.js";
+import { readSkip } from "../policy/skip.js";
 import { prisma } from "../prisma.js";
 import type { RequestActor } from "../requests/moves.js";
 
@@ -56,11 +58,11 @@ export async function workingAdmins(): Promise<string[]> {
 }
 
 /** Nobody takes a request they made as a customer: someone else always does it. */
-export async function assertNotOwnRequest(requestId: string, user: WorkUser): Promise<void> {
+export async function assertNotOwnRequest(requestId: string, user: WorkUser, req: Request): Promise<void> {
   const r = await prisma.serviceRequest.findUnique({ where: { id: requestId }, select: { customerId: true } });
   if (!r || r.customerId !== user.id) return;
   if (user.role !== "admin") throw new ForbiddenException("OWN_REQUEST");
-  await assertCan(user.id, "requests.work", { customerId: r.customerId });
+  await assertCan(user.id, "requests.work", { customerId: r.customerId }, await readSkip(req), requestId);
 }
 
 /** Admins need requests.work and always count as senior. */

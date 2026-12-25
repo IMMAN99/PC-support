@@ -8,6 +8,7 @@ import { assertNotOwnRequest, canDoTechWork, TechWorkGuard, techActor } from "..
 import { claim, move, release, type MoveInput, type RequestActor } from "./moves.js";
 import { ACTIVE, summarize } from "./rules.js";
 import { assertCan } from "../policy/can.decorator.js";
+import { readSkip, type Skip } from "../policy/skip.js";
 import { overDebtLimit } from "../wallet/wallet.js";
 import { staffMoneyView } from "../jobs/jobs.js";
 
@@ -38,8 +39,8 @@ export class QueueController {
 
   @Post("queue/:id/claim")
   @HttpCode(200)
-  async claim(@Param("id", ParseUUIDPipe) id: string, @Session() s: UserSession) {
-    await assertNotOwnRequest(id, s.user as never);
+  async claim(@Param("id", ParseUUIDPipe) id: string, @Session() s: UserSession, @Req() req: Request) {
+    await assertNotOwnRequest(id, s.user as never, req);
     const r = await claim(id, await techActor(s.user.id, await canDoTechWork(s.user as never)));
     return { id: r.id, status: r.status };
   }
@@ -54,13 +55,13 @@ export class QueueController {
 
 /** An admin acts as a (senior) technician only on a request assigned to them; otherwise as admin. */
 export async function requestActor(user: { id: string; role?: string | null; twoFactorEnabled?: boolean | null }, requestId: string,
-    action: "requests.view_all" | "requests.cancel"): Promise<RequestActor> {
+    action: "requests.view_all" | "requests.cancel", skip: Skip | null = null): Promise<RequestActor> {
     if (user.role === "admin") {
       if (!user.twoFactorEnabled) throw new ForbiddenException("TOTP_REQUIRED");
       const r = await prisma.serviceRequest.findUnique({ where: { id: requestId }, select: { assigneeId: true, customerId: true } });
       // Own request: re-check two-step and ban in the database, not in the session copy.
       if (r?.assigneeId === user.id) return techActor(user.id, await canDoTechWork(user));
-      await assertCan(user.id, action, { customerId: r?.customerId }); // acting as staff on someone else's request: the policy engine decides
+      await assertCan(user.id, action, { customerId: r?.customerId }, skip, requestId); // acting as staff on someone else's request: the policy engine decides
       return { kind: "admin", id: user.id };
     }
     return techActor(user.id, await canDoTechWork(user));
@@ -104,9 +105,9 @@ export class RequestDetailController {
 
   @Post(":id/move")
   @HttpCode(200)
-  async move(@Param("id", ParseUUIDPipe) id: string, @Body() body: MoveInput & { to?: string }, @Session() s: UserSession) {
+  async move(@Param("id", ParseUUIDPipe) id: string, @Body() body: MoveInput & { to?: string }, @Session() s: UserSession, @Req() req: Request) {
     // An admin moves someone else's request only to close it (resolve/cancel): the same power as cancelling.
-    const actor = await requestActor(s.user as never, id, "requests.cancel");
+    const actor = await requestActor(s.user as never, id, "requests.cancel", await readSkip(req));
     const r = await move(id, body.to as RequestStatus, actor, body);
     return { id: r.id, status: r.status };
   }

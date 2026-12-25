@@ -1,11 +1,10 @@
-import { BadRequestException, Body, ConflictException, Controller, ForbiddenException, Get, HttpCode, NotFoundException, Param, ParseUUIDPipe, Post, Query, Req } from "@nestjs/common";
+import { BadRequestException, Body, ConflictException, Controller, Get, HttpCode, NotFoundException, Param, ParseUUIDPipe, Post, Query, Req } from "@nestjs/common";
 import type { Request } from "express";
 import { AdminOnly } from "../auth/admin-only.decorator.js";
 import { writeAudit } from "../audit/audit.js";
 import { assertCan, Can } from "../policy/can.decorator.js";
-import { decide } from "../policy/engine.js";
 import { loadEnv, loadPerson, readSettings } from "../policy/load.js";
-import { RULES } from "../policy/rules.js";
+import { settle, skipOf } from "../policy/skip.js";
 import { holders, notify } from "../staff-messages/notify.js";
 import type { Prisma } from "../generated/prisma/client.js";
 import { prisma } from "../prisma.js";
@@ -43,7 +42,7 @@ export class AdjustmentsController {
     const reason = reasonOf(b.reason);
     const customer = typeof b.userId === "string" ? await prisma.user.findUnique({ where: { id: b.userId }, select: { id: true } }) : null;
     if (!customer) throw new NotFoundException("CUSTOMER_NOT_FOUND");
-    await assertCan(req.session.user.id, "adjustments.prepare", { customerId: customer.id });
+    await assertCan(req.session.user.id, "adjustments.prepare", { customerId: customer.id }, skipOf(req), customer.id);
     let tomanPerCredit = 0, sourceLotId: string | null = null;
     if (b.kind === "refund") {
       // a refund always names the purchase it gives back, and copies its price: cashable credit never exceeds money paid
@@ -74,8 +73,7 @@ export class AdjustmentsController {
     const [person, env] = await Promise.all([loadPerson(me), loadEnv()]);
     await prisma.$transaction(async (tx) => {
       if (a.userId) await lockUser(tx, a.userId); // one approval per customer at a time, so the 30-day sum is always current
-      const d = decide(RULES, { person, env, action: "adjustments.approve", record: { customerId: a.userId, preparedBy: a.preparedBy, kind: a.kind, credits: a.credits, recentCredits: await approvedLately(tx, a.userId, a.kind) } });
-      if (!d.allowed) throw new ForbiddenException(`POLICY_DENIED:${d.rule ?? d.reason}`);
+      await settle(tx, { person, env, action: "adjustments.approve", skip: skipOf(req), target: id, records: [{ customerId: a.userId, preparedBy: a.preparedBy, kind: a.kind, credits: a.credits, recentCredits: await approvedLately(tx, a.userId, a.kind) }] });
       const won = await tx.creditAdjustment.updateMany({ where: { id, status: "prepared" }, data: { status: "approved", approvedBy: me, decidedAt: new Date() } });
       if (won.count !== 1) throw new ConflictException("STATUS_CHANGED");
       if (a.userId && a.kind === "refund" && a.sourceLotId) {

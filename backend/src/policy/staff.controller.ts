@@ -10,6 +10,7 @@ import { Can } from "./can.decorator.js";
 import { decide, STAFF_ROLES, type StaffRole } from "./engine.js";
 import { loadEnv, loadPerson, readSettings, setSetting, SETTING_KEYS, type SettingKey } from "./load.js";
 import { ACTIONS, hasForbiddenPair, RULES } from "./rules.js";
+import { settle, skipOf } from "./skip.js";
 
 type AdminReq = Request & { session: { user: { id: string } } };
 const isRole = (r: unknown): r is StaffRole => typeof r === "string" && (STAFF_ROLES as readonly string[]).includes(r);
@@ -43,10 +44,8 @@ export class StaffController {
     const added = wanted.filter((r) => !current.includes(r));
     const removed = current.filter((r) => !(wanted as string[]).includes(r));
     // The first check (no role) catches a change to one's own roles even when it only removes.
-    for (const role of ["", ...added]) {
-      const d = decide(RULES, { person, action: "staff.grant_role", env, reason, record: { targetUserId: userId, role, targetRoles: wanted, touchesAdmin: [...added, ...removed].includes("md"), targetOwner: target.isOwner } });
-      if (!d.allowed) throw new ForbiddenException(`POLICY_DENIED:${d.rule ?? d.reason}`);
-    }
+    await settle(prisma, { person, env, action: "staff.grant_role", reason, skip: skipOf(req), target: userId, records: ["", ...added].map((role) =>
+      ({ targetUserId: userId, role, targetRoles: wanted, touchesAdmin: [...added, ...removed].includes("md"), targetOwner: target.isOwner })) });
     if (!added.length && !removed.length) return;
 
     await prisma.$transaction(async (tx) => {
