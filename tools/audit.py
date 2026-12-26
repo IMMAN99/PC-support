@@ -58,6 +58,8 @@ async def api_route(route):
     if path == "/api/presence" and req.method == "GET":
         return await (reply(503, {"message": "API_UNREACHABLE"}) if API["presence"] is None
                       else reply(200, {"online": API["presence"]}))
+    if path == "/api/services" and req.method == "GET":   # what a new server answers
+        return await reply(200, json.loads((ROOT / "tools/fixtures/services.json").read_text(encoding="utf-8")))
     if path == "/api/map" and req.method == "GET":   # a server without map keys: the booking form has no map
         return await reply(200, {"key": None})
     if path == "/api/human-check" and req.method == "GET":   # a real SHA-256 puzzle (answer 7, maxNumber 50); the mocked POST routes never verify it
@@ -1211,7 +1213,7 @@ async def main():
         check(qa4["c300"] == ["۱٬۹۹۵٬۰۰۰ تومان (۵٪ تخفیف)", "ok"] and qa4["c120"] == ["۸۴۰٬۰۰۰ تومان", "ok"]
               and qa4["c29"][1] == "error" and qa4["c3001"][1] == "error" and qa4["c900"] == ["۵٬۶۷۰٬۰۰۰ تومان (۱۰٪ تخفیف)", "ok"]
               and qa4["rate"] == "۷٬۰۰۰" and "بررسی اولیه تا ۱۵ دقیقه رایگان است" in qa4["costLine"] and "هر اعتبار ۷٬۰۰۰ تومان" in qa4["costLine"]
-              and qa4["changed"] == ["۱۰٬۰۰۰", "۶۰۰٬۰۰۰ تومان", "۳۰۰٬۰۰۰"],
+              and qa4["changed"] == ["۱۰٬۰۰۰", "۶۰۰٬۰۰۰ تومان", "۹۰۰٬۰۰۰"],
               "QA4-01  قیمت‌ها: هر اعتبار ۷٬۰۰۰ تومان در یک ثابت؛ ماشین‌حساب رقم فارسی را می‌خواند، تخفیف ۵٪/۱۰٪ و بازهٔ ۳۰ تا ۳۰۰۰ را اجرا می‌کند؛ عوض کردن ثابت همهٔ مبلغ‌ها را عوض می‌کند؛ خط هزینه در فرم ریموت",
               f"{qa4}")
         check(cx["undisclosed"] == cx["count"] and cx["unlimited"] is False,

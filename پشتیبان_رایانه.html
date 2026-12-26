@@ -1280,7 +1280,7 @@
   </section>
 
   <!-- QA-4 (U-01, owner request 2026-10-29): prices. Every Toman figure is computed in assets/js/site/app.js from
-       PRICING.creditToman (one place to change); the markup only holds the structure. -->
+       PRICING.creditToman, which the server sets (GET /api/services); the markup only holds the structure. -->
   <section id="plans" class="pp-wrap pp-sec pp-rv" aria-labelledby="plansTitle">
     <div class="pp-sec-head">
       <div class="pp-sec-title">
@@ -1290,14 +1290,11 @@
       <span class="pp-credit-rate"><span data-i18n="plans.rate.1">هر اعتبار =</span> <b data-price="creditToman"></b> <span data-i18n="plans.rate.2">تومان</span></span>
     </div>
 
+    <p id="priceNote" class="pp-fine" role="status" data-i18n="plans.price.failed" hidden>قیمت تومانی الان بارگذاری نشد. کمی بعد دوباره سر بزن.</p>
     <div class="pp-price-grid">
       <div class="pp-price-card">
-        <h3 data-i18n="plans.jobs.title">نمونهٔ کارها</h3>
-        <table class="pp-price-table">
-          <caption class="sr-only" data-i18n="plans.jobs.caption">قیمت نمونهٔ کارها به اعتبار و تومان</caption>
-          <thead><tr><th scope="col" data-i18n="plans.jobs.col.job">کار</th><th scope="col" data-i18n="plans.jobs.col.credits">اعتبار</th><th scope="col" data-i18n="plans.jobs.col.toman">تومان</th></tr></thead>
-          <tbody id="priceJobs"></tbody>
-        </table>
+        <h3 data-i18n="plans.jobs.title">خدمات و قیمت‌ها</h3>
+        <div id="priceJobs"></div>
         <p class="pp-fine text-brand-gray" data-i18n="plans.jobs.note">قیمت قطعه یا نرم‌افزاری که باید خریده شود جداست و پیش از خرید گفته می‌شود. اگر مشکل حل نشود، اعتبار برمی‌گردد.</p>
         <p class="pp-fine" data-i18n="plans.offer">اولین کار پولی‌ات را با ۵۰٪ تخفیف انجام می‌دهیم.</p>
       </div>

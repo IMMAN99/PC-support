@@ -1,6 +1,7 @@
 import "./env.js";
 import { after, before, describe, it } from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import request from "supertest";
 import type { INestApplication } from "@nestjs/common";
 import { approvedTechnician, type Agent, makeApp, ORIGIN, prisma, resetAll } from "./helpers.js";
@@ -70,6 +71,10 @@ describe("the service list", () => {
     const all = r.body.services as { group: string; name: string; credits: number | null; place: string }[];
     assert.deepEqual(Object.keys(all[0]).sort(), ["about", "aboutEn", "credits", "group", "id", "name", "nameEn", "place"]);
     assert.ok(!all.some((s) => s.name.startsWith("آزمایش")), "hidden services stay hidden");
+    // the site's tests, and its built-in list, stand on this same answer
+    const site = JSON.parse(readFileSync("../tools/fixtures/services.json", "utf8")).services as Record<string, unknown>[];
+    const bare = (x: Record<string, unknown>) => ({ ...x, id: "" });
+    assert.deepEqual(all.map(bare), site.map(bare));
     assert.equal(all.length, 21);
     assert.deepEqual([...new Set(all.map((s) => s.group))], ["windows", "software", "network", "security", "files", "hardware", "printers"]);
     assert.deepEqual(all.filter((s) => s.credits === null).map((s) => s.place), ["office", "office"]);

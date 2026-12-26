@@ -1005,6 +1005,13 @@ html.dark [aria-invalid="true"] { border-color: #fb7185 !important; }
 .pp-price-table tbody th { font-weight: 600; color: var(--ink); }
 .pp-price-table td { white-space: nowrap; font-weight: 700; color: var(--ink); }
 .pp-price-table td:last-child { text-align: end; }
+.pp-price-table th small { display: block; font-size: 13px; font-weight: 500; color: var(--soft); }
+.pp-price-group { border-bottom: 1px solid var(--edge); }
+.pp-price-group > summary { list-style: none; cursor: pointer; display: flex; align-items: center; justify-content: space-between; min-height: 48px; padding: 0 6px; font-size: 15px; font-weight: 800; color: var(--ink); }
+.pp-price-group > summary::-webkit-details-marker { display: none; }
+.pp-price-group > summary::after { content: "+"; flex: none; width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; font-size: 22px; font-weight: 700; line-height: 1; background: var(--blue2); color: var(--ink); }
+.pp-price-group[open] > summary::after { content: "\2013"; }
+.pp-price-group tbody tr:last-child > * { border-bottom: 0; }
 @media (min-width: 700px) { .pp-price-table { table-layout: fixed; } .pp-price-table :is(thead th, tbody td):nth-child(n+2) { width: 24%; } }   /* wide card: the number columns keep a fixed width and sit near the job names */
 .pp-packs { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; }
 .pp-pack { display: flex; flex-direction: column; gap: 4px; padding: 14px; border-radius: 20px; border: 0; background: var(--raised); transition: translate .15s; }

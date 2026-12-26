@@ -1,0 +1,215 @@
+{
+ "creditToman": 7000,
+ "services": [
+  {
+   "id": "s1",
+   "group": "windows",
+   "name": "نصب ویندوز و درایورها",
+   "nameEn": "Install Windows and drivers",
+   "about": null,
+   "aboutEn": null,
+   "credits": 90,
+   "place": "in_person"
+  },
+  {
+   "id": "s2",
+   "group": "windows",
+   "name": "رفع خطای ویندوز یا صفحهٔ آبی",
+   "nameEn": "Fix a Windows error or blue screen",
+   "about": null,
+   "aboutEn": null,
+   "credits": 45,
+   "place": "any"
+  },
+  {
+   "id": "s3",
+   "group": "windows",
+   "name": "رفع کندی و هنگ سیستم",
+   "nameEn": "Fix a slow or freezing computer",
+   "about": null,
+   "aboutEn": null,
+   "credits": 45,
+   "place": "any"
+  },
+  {
+   "id": "s4",
+   "group": "windows",
+   "name": "ویندوز بالا نمی‌آید",
+   "nameEn": "Windows won't start",
+   "about": null,
+   "aboutEn": null,
+   "credits": 60,
+   "place": "in_person"
+  },
+  {
+   "id": "s5",
+   "group": "software",
+   "name": "نصب یا راه‌اندازی یک نرم‌افزار",
+   "nameEn": "Install or set up a program",
+   "about": null,
+   "aboutEn": null,
+   "credits": 30,
+   "place": "any"
+  },
+  {
+   "id": "s6",
+   "group": "software",
+   "name": "نصب و تنظیم آفیس",
+   "nameEn": "Install and set up Office",
+   "about": null,
+   "aboutEn": null,
+   "credits": 30,
+   "place": "any"
+  },
+  {
+   "id": "s7",
+   "group": "software",
+   "name": "راه‌اندازی ایمیل",
+   "nameEn": "Set up email",
+   "about": null,
+   "aboutEn": null,
+   "credits": 30,
+   "place": "any"
+  },
+  {
+   "id": "s8",
+   "group": "network",
+   "name": "رفع مشکل اینترنت یا وای‌فای",
+   "nameEn": "Fix an internet or Wi-Fi problem",
+   "about": null,
+   "aboutEn": null,
+   "credits": 45,
+   "place": "any"
+  },
+  {
+   "id": "s9",
+   "group": "network",
+   "name": "راه‌اندازی مودم یا روتر",
+   "nameEn": "Set up a modem or router",
+   "about": null,
+   "aboutEn": null,
+   "credits": 45,
+   "place": "in_person"
+  },
+  {
+   "id": "s10",
+   "group": "network",
+   "name": "اشتراک فایل یا چاپگر در شبکه",
+   "nameEn": "Share files or a printer on a network",
+   "about": null,
+   "aboutEn": null,
+   "credits": 45,
+   "place": "any"
+  },
+  {
+   "id": "s11",
+   "group": "security",
+   "name": "ویروس‌زدایی و پاک‌سازی سیستم",
+   "nameEn": "Remove viruses and clean the system",
+   "about": null,
+   "aboutEn": null,
+   "credits": 60,
+   "place": "any"
+  },
+  {
+   "id": "s12",
+   "group": "security",
+   "name": "نصب و تنظیم آنتی‌ویروس",
+   "nameEn": "Install and set up an antivirus",
+   "about": null,
+   "aboutEn": null,
+   "credits": 30,
+   "place": "any"
+  },
+  {
+   "id": "s13",
+   "group": "files",
+   "name": "تهیهٔ نسخهٔ پشتیبان",
+   "nameEn": "Make a backup",
+   "about": null,
+   "aboutEn": null,
+   "credits": 45,
+   "place": "any"
+  },
+  {
+   "id": "s14",
+   "group": "files",
+   "name": "انتقال فایل‌ها به کامپیوتر تازه",
+   "nameEn": "Move files to a new computer",
+   "about": null,
+   "aboutEn": null,
+   "credits": 60,
+   "place": "any"
+  },
+  {
+   "id": "s15",
+   "group": "files",
+   "name": "بازیابی فایل پاک‌شده",
+   "nameEn": "Recover deleted files",
+   "about": null,
+   "aboutEn": null,
+   "credits": null,
+   "place": "office"
+  },
+  {
+   "id": "s16",
+   "group": "hardware",
+   "name": "ارتقای SSD",
+   "nameEn": "SSD upgrade",
+   "about": null,
+   "aboutEn": null,
+   "credits": 60,
+   "place": "in_person"
+  },
+  {
+   "id": "s17",
+   "group": "hardware",
+   "name": "ارتقای رم",
+   "nameEn": "RAM upgrade",
+   "about": null,
+   "aboutEn": null,
+   "credits": 30,
+   "place": "in_person"
+  },
+  {
+   "id": "s18",
+   "group": "hardware",
+   "name": "تعویض خمیر حرارتی و سرویس فن",
+   "nameEn": "Thermal paste and fan service",
+   "about": null,
+   "aboutEn": null,
+   "credits": 60,
+   "place": "in_person"
+  },
+  {
+   "id": "s19",
+   "group": "hardware",
+   "name": "تعمیر مادربرد و مدار تغذیه",
+   "nameEn": "Motherboard and power circuit repair",
+   "about": null,
+   "aboutEn": null,
+   "credits": null,
+   "place": "office"
+  },
+  {
+   "id": "s20",
+   "group": "printers",
+   "name": "رفع مشکل درایور یا چاپگر",
+   "nameEn": "Fix a driver or printer problem",
+   "about": null,
+   "aboutEn": null,
+   "credits": 30,
+   "place": "any"
+  },
+  {
+   "id": "s21",
+   "group": "printers",
+   "name": "راه‌اندازی چاپگر",
+   "nameEn": "Set up a printer",
+   "about": null,
+   "aboutEn": null,
+   "credits": 30,
+   "place": "any"
+  }
+ ]
+}

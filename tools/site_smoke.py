@@ -224,6 +224,8 @@ class Site:
                     self.send_header("Content-Length", str(len(b))); self.end_headers(); self.wfile.write(b); return
                 if path == "/api/presence":      # fixed test data (spec 19); no real request leaves the test server
                     return self._json({"online": 3})
+                if path == "/api/services":      # what a new server answers
+                    return self._json(json.loads((ROOT / "tools/fixtures/services.json").read_text(encoding="utf-8")))
                 if path == "/api/map":           # a server without map keys: no map (group "map" answers it itself)
                     return self._json({"key": None})
                 if path == "/api/auth/get-session":
@@ -3478,9 +3480,9 @@ def run_remote(ctx):
 
 
 # ----------------------------------------------------------------------------------------------- plans and pricing (task 11)
-# Every price, pack and plan text equals the baseline (own text of each element, as the audit extracts it); the calculator answers as before.
+# The service table (#priceJobs) has its own test: tools/test_site_services.mjs. Every other price, pack and plan text equals the baseline (own text of each element, as the audit extracts it); the calculator answers as before.
 PLANS_TEXT_JS = r"""() => { const out = [];
-  document.querySelectorAll('#plans, #plans *:not(#creditCalcOut)').forEach(e => { const t = [...e.childNodes].filter(n => n.nodeType === 3).map(n => n.textContent).join('').replace(/\s+/g, ' ').trim(); if (t) out.push(t); });
+  document.querySelectorAll('#plans, #plans *:not(#creditCalcOut)').forEach(e => { if (e.closest('#priceJobs, #priceNote')) return; const t = [...e.childNodes].filter(n => n.nodeType === 3).map(n => n.textContent).join('').replace(/\s+/g, ' ').trim(); if (t) out.push(t); });
   return out; }"""
 CALC_JS = "() => { const o = document.getElementById('creditCalcOut'); return [o.textContent, o.dataset.state]; }"
 # reference outputs of the calculator at BASE 16fcee1 (inputs ۱۲۰, 120, 0, abc)
@@ -3490,7 +3492,7 @@ CALC_REF = {"۱۲۰": ["۸۴۰٬۰۰۰ تومان", "ok"], "120": ["۸۴۰٬۰۰
 def plans_prices_unchanged(page):
     from collections import Counter
     base = json.loads((ROOT / "tools/fixtures/w2_fa_baseline.json").read_text(encoding="utf-8"))["html"]
-    want = Counter(re.sub(r"\s+", " ", e["text"]).strip() for e in base if e["selector"].split(" ")[0] in ("#plans", "#plansTitle", "#priceJobs", "#pricePacks", "#pricePlans"))
+    want = Counter(re.sub(r"\s+", " ", e["text"]).strip() for e in base if e["selector"].split(" ")[0] in ("#plans", "#plansTitle", "#pricePacks", "#pricePlans") and "table" not in e["selector"])
     have = Counter(page.evaluate(PLANS_TEXT_JS))
     # re-segmented runs listed in fa_changes (task 17: words unchanged, the runs around a number were wrapped in keyed spans) count as
     # the same text, as in audit.py w2_fa_unchanged
@@ -3502,7 +3504,7 @@ def plans_prices_unchanged(page):
     for v in CALC_REF:
         page.fill("#creditCalcInput", v); got[v] = page.evaluate(CALC_JS)
     page.fill("#creditCalcInput", "۱۲۰")
-    return {"texts_equal_baseline": _ck(not miss and not extra and sum(want.values()) > 60, f"{sum(want.values())} baseline texts; missing {miss[:3]}, extra {extra[:3]}"),
+    return {"texts_equal_baseline": _ck(not miss and not extra and sum(want.values()) == 47, f"{sum(want.values())} baseline texts; missing {miss[:3]}, extra {extra[:3]}"),
             "calculator_outputs": _ck(got == CALC_REF, f"{got}")}
 
 

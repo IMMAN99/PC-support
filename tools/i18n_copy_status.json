@@ -206,8 +206,8 @@
     "plans.lead.2": "approved",
     "plans.rate.1": "approved",
     "plans.rate.2": "approved",
-    "plans.jobs.title": "approved",
-    "plans.jobs.caption": "approved",
+    "plans.jobs.title": "draft",
+    "plans.jobs.caption": "draft",
     "plans.jobs.col.job": "approved",
     "plans.jobs.col.credits": "approved",
     "plans.jobs.col.toman": "approved",
@@ -623,10 +623,10 @@
     "plans.office.who": "approved",
     "plans.perk.free": "approved",
     "plans.perk.queue": "approved",
-    "plans.job.software": "approved",
-    "plans.job.driver": "approved",
-    "plans.job.virus": "approved",
-    "plans.job.windows": "approved",
+    "plans.job.software": "draft",
+    "plans.job.driver": "draft",
+    "plans.job.virus": "draft",
+    "plans.job.windows": "draft",
     "plans.job.visit": "approved",
     "calc.range": "approved",
     "unit.toman": "approved",
@@ -916,7 +916,35 @@
     "credit.other.urgent": "approved",
     "credit.paying": "draft",
     "phonecode.text.credit": "draft",
-    "phonecode.submit.credit": "draft"
+    "phonecode.submit.credit": "draft",
+    "plans.job.bsod": "draft",
+    "plans.job.slow": "draft",
+    "plans.job.boot": "draft",
+    "plans.job.msoffice": "draft",
+    "plans.job.email": "draft",
+    "plans.job.internet": "draft",
+    "plans.job.router": "draft",
+    "plans.job.share": "draft",
+    "plans.job.antivirus": "draft",
+    "plans.job.backup": "draft",
+    "plans.job.transfer": "draft",
+    "plans.job.recovery": "draft",
+    "plans.job.ssd": "draft",
+    "plans.job.ram": "draft",
+    "plans.job.paste": "draft",
+    "plans.job.board": "draft",
+    "plans.job.printer": "draft",
+    "plans.group.windows": "draft",
+    "plans.group.software": "draft",
+    "plans.group.network": "draft",
+    "plans.group.security": "draft",
+    "plans.group.files": "draft",
+    "plans.group.hardware": "draft",
+    "plans.group.printers": "draft",
+    "plans.place.in_person": "draft",
+    "plans.place.office": "draft",
+    "plans.job.later": "draft",
+    "plans.price.failed": "draft"
   },
   "fa_changes": {
     "ai.ocr.trying": {
@@ -2988,6 +3016,210 @@
       "to": "تأیید و ادامه",
       "status": "draft",
       "note": "Credit check (2026-12-24): sign in and hear about the credit when a home visit or an urgent request is chosen. Draft until the owner approves."
+    },
+    "plans.job.windows": {
+      "from": "نصب ویندوز و درایورها (در دفتر)",
+      "to": "نصب ویندوز و درایورها",
+      "status": "approved",
+      "note": "Services part 1 (plan approved by the owner 2026-12-26): the price table is the service list, from GET /api/services."
+    },
+    "plans.job.bsod": {
+      "from": null,
+      "to": "رفع خطای ویندوز یا صفحهٔ آبی",
+      "status": "approved",
+      "note": "Services part 1 (plan approved by the owner 2026-12-26): the price table is the service list, from GET /api/services."
+    },
+    "plans.job.slow": {
+      "from": null,
+      "to": "رفع کندی و هنگ سیستم",
+      "status": "approved",
+      "note": "Services part 1 (plan approved by the owner 2026-12-26): the price table is the service list, from GET /api/services."
+    },
+    "plans.job.boot": {
+      "from": null,
+      "to": "ویندوز بالا نمی‌آید",
+      "status": "approved",
+      "note": "Services part 1 (plan approved by the owner 2026-12-26): the price table is the service list, from GET /api/services."
+    },
+    "plans.job.software": {
+      "from": null,
+      "to": "نصب یا راه‌اندازی یک نرم‌افزار",
+      "status": "approved",
+      "note": "Services part 1 (plan approved by the owner 2026-12-26): the price table is the service list, from GET /api/services."
+    },
+    "plans.job.msoffice": {
+      "from": null,
+      "to": "نصب و تنظیم آفیس",
+      "status": "approved",
+      "note": "Services part 1 (plan approved by the owner 2026-12-26): the price table is the service list, from GET /api/services."
+    },
+    "plans.job.email": {
+      "from": null,
+      "to": "راه‌اندازی ایمیل",
+      "status": "approved",
+      "note": "Services part 1 (plan approved by the owner 2026-12-26): the price table is the service list, from GET /api/services."
+    },
+    "plans.job.internet": {
+      "from": null,
+      "to": "رفع مشکل اینترنت یا وای‌فای",
+      "status": "approved",
+      "note": "Services part 1 (plan approved by the owner 2026-12-26): the price table is the service list, from GET /api/services."
+    },
+    "plans.job.router": {
+      "from": null,
+      "to": "راه‌اندازی مودم یا روتر",
+      "status": "approved",
+      "note": "Services part 1 (plan approved by the owner 2026-12-26): the price table is the service list, from GET /api/services."
+    },
+    "plans.job.share": {
+      "from": null,
+      "to": "اشتراک فایل یا چاپگر در شبکه",
+      "status": "approved",
+      "note": "Services part 1 (plan approved by the owner 2026-12-26): the price table is the service list, from GET /api/services."
+    },
+    "plans.job.virus": {
+      "from": null,
+      "to": "ویروس‌زدایی و پاک‌سازی سیستم",
+      "status": "approved",
+      "note": "Services part 1 (plan approved by the owner 2026-12-26): the price table is the service list, from GET /api/services."
+    },
+    "plans.job.antivirus": {
+      "from": null,
+      "to": "نصب و تنظیم آنتی‌ویروس",
+      "status": "approved",
+      "note": "Services part 1 (plan approved by the owner 2026-12-26): the price table is the service list, from GET /api/services."
+    },
+    "plans.job.backup": {
+      "from": null,
+      "to": "تهیهٔ نسخهٔ پشتیبان",
+      "status": "approved",
+      "note": "Services part 1 (plan approved by the owner 2026-12-26): the price table is the service list, from GET /api/services."
+    },
+    "plans.job.transfer": {
+      "from": null,
+      "to": "انتقال فایل‌ها به کامپیوتر تازه",
+      "status": "approved",
+      "note": "Services part 1 (plan approved by the owner 2026-12-26): the price table is the service list, from GET /api/services."
+    },
+    "plans.job.recovery": {
+      "from": null,
+      "to": "بازیابی فایل پاک‌شده",
+      "status": "approved",
+      "note": "Services part 1 (plan approved by the owner 2026-12-26): the price table is the service list, from GET /api/services."
+    },
+    "plans.job.ssd": {
+      "from": null,
+      "to": "ارتقای SSD",
+      "status": "approved",
+      "note": "Services part 1 (plan approved by the owner 2026-12-26): the price table is the service list, from GET /api/services."
+    },
+    "plans.job.ram": {
+      "from": null,
+      "to": "ارتقای رم",
+      "status": "approved",
+      "note": "Services part 1 (plan approved by the owner 2026-12-26): the price table is the service list, from GET /api/services."
+    },
+    "plans.job.paste": {
+      "from": null,
+      "to": "تعویض خمیر حرارتی و سرویس فن",
+      "status": "approved",
+      "note": "Services part 1 (plan approved by the owner 2026-12-26): the price table is the service list, from GET /api/services."
+    },
+    "plans.job.board": {
+      "from": null,
+      "to": "تعمیر مادربرد و مدار تغذیه",
+      "status": "approved",
+      "note": "Services part 1 (plan approved by the owner 2026-12-26): the price table is the service list, from GET /api/services."
+    },
+    "plans.job.driver": {
+      "from": null,
+      "to": "رفع مشکل درایور یا چاپگر",
+      "status": "approved",
+      "note": "Services part 1 (plan approved by the owner 2026-12-26): the price table is the service list, from GET /api/services."
+    },
+    "plans.job.printer": {
+      "from": null,
+      "to": "راه‌اندازی چاپگر",
+      "status": "approved",
+      "note": "Services part 1 (plan approved by the owner 2026-12-26): the price table is the service list, from GET /api/services."
+    },
+    "plans.group.windows": {
+      "from": null,
+      "to": "ویندوز",
+      "status": "approved",
+      "note": "Services part 1 (plan approved by the owner 2026-12-26): the price table is the service list, from GET /api/services."
+    },
+    "plans.group.software": {
+      "from": null,
+      "to": "نرم‌افزار",
+      "status": "approved",
+      "note": "Services part 1 (plan approved by the owner 2026-12-26): the price table is the service list, from GET /api/services."
+    },
+    "plans.group.network": {
+      "from": null,
+      "to": "شبکه",
+      "status": "approved",
+      "note": "Services part 1 (plan approved by the owner 2026-12-26): the price table is the service list, from GET /api/services."
+    },
+    "plans.group.security": {
+      "from": null,
+      "to": "امنیت",
+      "status": "approved",
+      "note": "Services part 1 (plan approved by the owner 2026-12-26): the price table is the service list, from GET /api/services."
+    },
+    "plans.group.files": {
+      "from": null,
+      "to": "فایل‌ها",
+      "status": "approved",
+      "note": "Services part 1 (plan approved by the owner 2026-12-26): the price table is the service list, from GET /api/services."
+    },
+    "plans.group.hardware": {
+      "from": null,
+      "to": "سخت‌افزار",
+      "status": "approved",
+      "note": "Services part 1 (plan approved by the owner 2026-12-26): the price table is the service list, from GET /api/services."
+    },
+    "plans.group.printers": {
+      "from": null,
+      "to": "چاپگر",
+      "status": "approved",
+      "note": "Services part 1 (plan approved by the owner 2026-12-26): the price table is the service list, from GET /api/services."
+    },
+    "plans.place.in_person": {
+      "from": null,
+      "to": "فقط حضوری",
+      "status": "approved",
+      "note": "Services part 1 (plan approved by the owner 2026-12-26): the price table is the service list, from GET /api/services."
+    },
+    "plans.place.office": {
+      "from": null,
+      "to": "فقط در دفتر",
+      "status": "approved",
+      "note": "Services part 1 (plan approved by the owner 2026-12-26): the price table is the service list, from GET /api/services."
+    },
+    "plans.job.later": {
+      "from": null,
+      "to": "قیمت بعد از بررسی",
+      "status": "approved",
+      "note": "Services part 1 (plan approved by the owner 2026-12-26): the price table is the service list, from GET /api/services."
+    },
+    "plans.price.failed": {
+      "from": null,
+      "to": "قیمت تومانی الان بارگذاری نشد. کمی بعد دوباره سر بزن.",
+      "status": "approved",
+      "note": "Services part 1 (plan approved by the owner 2026-12-26): the price table is the service list, from GET /api/services."
+    },
+    "plans.jobs.title": {
+      "from": "نمونهٔ کارها",
+      "to": "خدمات و قیمت‌ها",
+      "status": "draft",
+      "note": "Services part 1: the table is no longer a sample but the whole list; draft until the owner approves."
+    },
+    "plans.jobs.caption": {
+      "from": "قیمت نمونهٔ کارها به اعتبار و تومان",
+      "to": "قیمت خدمات به اعتبار و تومان",
+      "status": "draft",
+      "note": "Services part 1: the table is no longer a sample but the whole list; draft until the owner approves."
     }
   }
 }
