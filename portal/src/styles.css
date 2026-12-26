@@ -651,3 +651,4 @@ html[dir="ltr"] .day-head [data-arrow] { transform: scaleX(-1); }
 li:last-child > .process-row { border-bottom: 0; }
 .process-row:hover strong { text-decoration: underline; }
 .process-row > .small { grid-column: 1 / -1; }
+.service-group > h2 { margin: 22px 0 10px; }

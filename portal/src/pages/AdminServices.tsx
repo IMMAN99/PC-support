@@ -86,7 +86,7 @@ export function AdminServices() {
     {can("settings.edit") && toman !== null && <CreditPrice now={toman} onSaved={load} />}
     {can("prices.edit") && !edit && <button type="button" className="btn btn-primary" onClick={() => setEdit(EMPTY)}>افزودن خدمت</button>}
     {edit && !edit.id && <section className="card">{form}</section>}
-    {rows && Object.entries(SERVICE_GROUP).map(([g, label]) => { const list = rows.filter((s) => s.group === g); return list.length > 0 && <section key={g}>
+    {rows && Object.entries(SERVICE_GROUP).map(([g, label]) => { const list = rows.filter((s) => s.group === g); return list.length > 0 && <section key={g} className="service-group">
       <h2>{label}</h2>
       <ul className="plain">{list.map((s) => <li key={s.id} className="card onsite-row">
         <p><strong>{s.name}</strong>{!s.active && " · پنهان"}</p>
