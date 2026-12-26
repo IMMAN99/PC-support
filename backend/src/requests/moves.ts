@@ -239,6 +239,7 @@ export async function move(id: string, to: RequestStatus, actor: RequestActor, i
   if (to === "appointment_scheduled") {
     const kind = input.appointmentKind;
     if (kind !== "office" && kind !== "onsite") throw new ConflictException("APPOINTMENT_DETAILS_REQUIRED");
+    if (kind === "onsite" && actor.onSite === false) throw new ForbiddenException("HOME_VISIT_NOT_ALLOWED"); // as for taking an in-person request
     const at = appointmentTime(input.appointmentAt);
     Object.assign(data, { ...TIME_SET, appointmentKind: kind, appointmentAt: at, appointmentNote: note, waitingSince: null });
     const assigneeId = r.assigneeId;
