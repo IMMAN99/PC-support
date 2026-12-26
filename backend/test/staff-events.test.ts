@@ -171,7 +171,7 @@ describe("who gets a message about what", () => {
       assert.deepEqual(await got("visit_changed", r.id), ["t2"]);
       const { request: own } = await claimedRequest(app, t1); await clear();
       await post(t1.agent, `/api/requests/${own.id}/move`, { to: "in_progress" }).expect(200);
-      await post(t1.agent, `/api/requests/${own.id}/move`, { to: "appointment_scheduled", appointmentKind: "onsite", appointmentAt: tehranAt(D1, 11).toISOString() }).expect(200);
+      await post(t1.agent, `/api/requests/${own.id}/move`, { to: "appointment_scheduled", appointmentKind: "office", appointmentAt: tehranAt(D1, 11).toISOString() }).expect(200);
       assert.deepEqual(await all(), []);
     });
     it("the customer's answers: price, note, dispute", async () => {

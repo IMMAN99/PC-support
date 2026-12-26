@@ -5,6 +5,7 @@ import type { INestApplication } from "@nestjs/common";
 import { eraseOldRequests } from "../src/retention/retention.js";
 import { removeSamples, seedDemo } from "../src/cli/seed-demo.js";
 import { adminWithTotp, approvedTechnician, type Agent, createRequest, customerAgent, makeApp, ORIGIN, prisma, request, REMOTE_REQUEST, resetAll, resetRequests, withHumanCheck } from "./helpers.js";
+import { openDays, tehranAt } from "../src/reservations/office-days.js";
 
 describe("customer requests and queue", () => {
   let app: INestApplication;
@@ -149,6 +150,21 @@ describe("customer requests and queue", () => {
     await prisma.technicianProfile.update({ where: { userId: t1Id }, data: { onSite: true, serviceArea: "تهران" } });
     assert.equal((await claimReq(t1, onsite.id)).status, 200);
     await prisma.technicianProfile.update({ where: { userId: t1Id }, data: { onSite: false, serviceArea: null } });
+  });
+
+  it("a home visit is set only by a technician who does in-person work; an office time by anyone", async () => {
+    const D1 = openDays([], new Date()).filter((d) => d.slots.length === 2)[1].day;
+    const tech = await approvedTechnician(app, admin, "remote-visit@example.test");
+    const make = () => prisma.serviceRequest.create({ data: { code: `RV-${Date.now()}`, type: "remote", category: "x", description: "x", status: "in_progress", assigneeId: tech.userId } });
+    const set = (id: string, appointmentKind: string, at: Date) => tech.agent.post(`/api/requests/${id}/move`).set("Origin", ORIGIN)
+      .send({ to: "appointment_scheduled", appointmentKind, appointmentAt: at.toISOString() });
+    const r = await make();
+    const refused = await set(r.id, "onsite", tehranAt(D1, 11));
+    assert.deepEqual([refused.status, refused.body.message], [403, "HOME_VISIT_NOT_ALLOWED"]);
+    assert.equal((await prisma.serviceRequest.findUniqueOrThrow({ where: { id: r.id } })).status, "in_progress");
+    assert.equal((await set(r.id, "office", tehranAt(D1, 11))).status, 200);
+    await prisma.technicianProfile.update({ where: { userId: tech.userId }, data: { onSite: true, serviceArea: "تهران" } });
+    assert.equal((await set((await make()).id, "onsite", tehranAt(D1, 15))).status, 200);
   });
 
   it("parallel claims on one request: exactly one wins", async () => {
