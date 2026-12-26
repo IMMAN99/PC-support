@@ -3,7 +3,7 @@ import { Session, type UserSession } from "@thallesp/nestjs-better-auth";
 import type { Request } from "express";
 import { writeAudit } from "../audit/audit.js";
 import { holdForQuote } from "../credits/ledger.js";
-import { CREDIT_TOMAN } from "../credits/pricing.js";
+import { assertShown, creditToman } from "../credits/pricing.js";
 import { CustomerGuard } from "../customers/customer.guard.js";
 import { prisma } from "../prisma.js";
 import { badRequest, chargeQuote, conflict, QUOTE_OPEN_STATUSES } from "./jobs.js";
@@ -23,7 +23,7 @@ export class CustomerJobsController {
 
   @Post("accept")
   @HttpCode(200)
-  async accept(@Param("code") code: string, @Param("id", ParseUUIDPipe) id: string, @Body() b: { pay?: unknown }, @Session() s: UserSession, @Req() req: Request) {
+  async accept(@Param("code") code: string, @Param("id", ParseUUIDPipe) id: string, @Body() b: { pay?: unknown; amountToman?: unknown }, @Session() s: UserSession, @Req() req: Request) {
     const pay = b?.pay === undefined ? "credits" : b.pay;
     if (pay !== "credits" && pay !== "direct") throw badRequest("INVALID_PAY");
     const q = await this.mine(code, id, s.user.id);
@@ -40,8 +40,10 @@ export class CustomerJobsController {
           OR: [{ phone: q.phone }, ...(q.deviceId ? [{ deviceId: q.deviceId }] : [])] } });
         if (used) throw conflict("WELCOME_USED");
       }
-      const tomanValue = pay === "credits" ? (await holdForQuote(tx, s.user.id, q.credits, id)).tomanValue : q.credits * CREDIT_TOMAN;
-      await tx.quote.update({ where: { id }, data: { tomanValue } });
+      const toman = await creditToman(tx);
+      if (pay === "direct") assertShown(b.amountToman, q.credits * toman); // they pay this amount by hand
+      const tomanValue = pay === "credits" ? (await holdForQuote(tx, s.user.id, q.credits, id)).tomanValue : q.credits * toman;
+      await tx.quote.update({ where: { id }, data: { tomanValue, creditToman: toman } });
       if (q.technicianId) await notify(tx, "price_accepted", q.requestId, [q.technicianId], { code: q.request.code });
     }).catch(async (e) => {
       // a price with a discount already used elsewhere is withdrawn, so the technician sends a new one

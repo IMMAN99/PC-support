@@ -8,6 +8,8 @@ const days = (v: unknown): v is number => nonNegInt(v) && v <= 365;
 const bool = (v: unknown): v is boolean => typeof v === "boolean";
 const percent = (v: unknown): v is number => nonNegInt(v) && v <= 100;
 const minutesOfDay = (v: unknown): v is number => nonNegInt(v) && v >= 1 && v <= 1440;
+/** 1,000 to 100,000 Toman, in hundreds. */
+const creditPrice = (v: unknown): v is number => nonNegInt(v) && v >= 1000 && v <= 100_000 && v % 100 === 0;
 const hour = (v: unknown): v is number => nonNegInt(v) && v <= 23;
 const CASHOUT_SOURCES = ["refund", "purchase", "plan"] as const;
 const cashoutSources = (v: unknown): v is string[] =>
@@ -25,6 +27,7 @@ export const SETTING_KEYS = {
   "separation.strict": { default: false, valid: bool },
   "limits.refund_credits": { default: 45, valid: nonNegInt },
   "limits.goodwill_credits": { default: 45, valid: nonNegInt },
+  "credits.toman": { default: 7000, valid: creditPrice },
   // money project 1: which credit sources a customer may cash out (owner: refunds only for now, purchase later)
   "cashout.sources": { default: ["refund"] as string[], valid: cashoutSources },
   "limits.cashout_toman": { default: 2_000_000, valid: nonNegInt },
@@ -106,10 +109,10 @@ export async function loadEnv(db: Pick<typeof prisma, "setting" | "user"> = pris
   };
 }
 
-export async function setSetting(key: SettingKey, value: unknown, actorId: string, db: Pick<typeof prisma, "setting" | "auditLog"> = prisma): Promise<void> {
+export async function setSetting(key: SettingKey, value: unknown, actorId: string, db: Pick<typeof prisma, "setting" | "auditLog"> = prisma, reason?: string): Promise<void> {
   const spec = SETTING_KEYS[key];
   if (!spec || !spec.valid(value)) throw new BadRequestException("INVALID_VALUE");
   const from = (await readSettings(db))[key];
   await db.setting.upsert({ where: { key }, create: { key, value, updatedBy: actorId }, update: { value, updatedBy: actorId } });
-  await db.auditLog.create({ data: { action: "setting.changed", actorId, target: key, details: { key, from, to: value } as object } });
+  await db.auditLog.create({ data: { action: "setting.changed", actorId, target: key, details: { key, from, to: value, ...(reason ? { reason } : {}) } as object } });
 }

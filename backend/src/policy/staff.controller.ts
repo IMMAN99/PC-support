@@ -70,10 +70,12 @@ export class StaffController {
   @Put("settings/:key")
   @Can("settings.edit")
   @HttpCode(204)
-  async setSetting(@Param("key") key: string, @Body() body: { value?: unknown }, @Req() req: AdminReq) {
+  async setSetting(@Param("key") key: string, @Body() body: { value?: unknown; reason?: unknown }, @Req() req: AdminReq) {
     if (!Object.hasOwn(SETTING_KEYS, key)) throw new NotFoundException();
     if (key === "office.closed_days") return setClosedDays(body.value, req.session.user.id); // marks the reservations of that time too
-    await setSetting(key as SettingKey, body.value, req.session.user.id);
+    const reason = typeof body.reason === "string" ? body.reason.trim() : "";
+    if (key === "credits.toman" && (reason.length < 3 || reason.length > 500)) throw new BadRequestException("REASON_REQUIRED"); // every price follows it
+    await setSetting(key as SettingKey, body.value, req.session.user.id, undefined, reason);
   }
 
   /** How many people have an office reservation in this closing; the card asks before it closes. */

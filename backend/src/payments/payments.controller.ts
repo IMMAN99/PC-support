@@ -4,7 +4,7 @@ import type { Response } from "express";
 import { config } from "../config.js";
 import { prisma } from "../prisma.js";
 import { balanceOf, lockUser } from "../credits/ledger.js";
-import { planPrice, PLANS, priceFor, type PlanKey } from "../credits/pricing.js";
+import { assertShown, creditToman, planPrice, PLANS, priceFor, type PlanKey } from "../credits/pricing.js";
 import { upgradeQueued } from "../plans/plans.js";
 import { shebaLast4 } from "../credits/sheba.js";
 import { CustomerGuard } from "../customers/customer.guard.js";
@@ -19,7 +19,7 @@ const DAY_MS = 86_400_000;
 export class CustomerPaymentsController {
   @Post("payments")
   @HttpCode(201)
-  async start(@Session() s: UserSession, @Body() b: { credits?: unknown; plan?: unknown }) {
+  async start(@Session() s: UserSession, @Body() b: { credits?: unknown; plan?: unknown; amountToman?: unknown }) {
     const userId = s.user.id;
     const isPlan = b?.plan !== undefined;
     if (isPlan === (b?.credits !== undefined)) throw new BadRequestException("CREDITS_OUT_OF_RANGE"); // exactly one of the two
@@ -27,7 +27,9 @@ export class CustomerPaymentsController {
     if (!isPlan && typeof b.credits !== "number") throw new BadRequestException("CREDITS_OUT_OF_RANGE");
     const plan = isPlan ? b.plan as PlanKey : null;
     const credits = plan ? PLANS[plan].credits : b.credits as number;
-    const { amountToman, offPercent } = plan ? { amountToman: planPrice(plan), offPercent: PLANS[plan].off } : priceFor(credits);
+    const toman = await creditToman();
+    const { amountToman, offPercent } = plan ? { amountToman: planPrice(plan, toman), offPercent: PLANS[plan].off } : priceFor(credits, toman);
+    assertShown(b.amountToman, amountToman);
     const phone = (await prisma.user.findUnique({ where: { id: userId }, select: { phoneNumber: true } }))?.phoneNumber;
     if (!phone) throw new ForbiddenException("PHONE_NEEDED"); // same rule as sending a request: credits they couldn't use otherwise
     // checks and create under the customer lock, so a double click can't make two plan payments

@@ -695,6 +695,23 @@ enum JobKind {
   onsite
 }
 
+enum ServiceGroup {
+  windows
+  software
+  network
+  security
+  files
+  hardware
+  printers
+}
+
+/// Where a service can be done: remotely or in person, in person only (home or office), or only at the office.
+enum ServicePlace {
+  any
+  in_person
+  office
+}
+
 enum QuoteKind {
   job
   visit_fee
@@ -741,14 +758,21 @@ enum PayoutStatus {
   cancelled
 }
 
+/// The service list (claude/Poshtiban_PC_Services_In_Person_Design.md part 3).
 model PriceItem {
-  id        String   @id @default(uuid())
+  id        String       @id @default(uuid())
   name      String
-  kind      JobKind
-  credits   Int
-  active    Boolean  @default(true)
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  nameEn    String?
+  about     String?
+  aboutEn   String?
+  group     ServiceGroup @default(software)
+  place     ServicePlace @default(any)
+  kind      JobKind // follows place: any = remote, the others onsite
+  credits   Int? // null: no fixed price, the technician writes it after the check
+  sort      Int          @default(100)
+  active    Boolean      @default(true)
+  createdAt DateTime     @default(now())
+  updatedAt DateTime     @updatedAt
 
   @@map("price_item")
 }
@@ -809,6 +833,7 @@ model Quote {
   status       QuoteStatus
   payMethod    PayMethod?
   tomanValue   Int?
+  creditToman  Int            @default(7000) // the credit price on the day the customer accepted
   acceptedAt   DateTime?
   doneAt       DateTime?
   chargedAt    DateTime?
