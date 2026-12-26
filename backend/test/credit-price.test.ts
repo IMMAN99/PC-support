@@ -56,6 +56,10 @@ describe("the credit price is a setting", () => {
     assert.equal(ok.status, 201);
     assert.equal((await prisma.payment.findUniqueOrThrow({ where: { id: ok.body.paymentId } })).amountToman, 480_000);
     assert.equal((await c.agent.get("/api/customer/plan")).body.plans.home.priceToman, 2_280_000);
+    // every page that shows Toman reads the same number
+    const { request: r } = await claimedRequest(app, t1, { customer: c });
+    assert.deepEqual([(await c.agent.get("/api/presence")).body.creditToman, (await c.agent.get("/api/customer/credits")).body.creditToman,
+      (await c.agent.get(`/api/customer/requests/${r.code}`)).body.money.creditToman], [8000, 8000, 8000]);
   });
 
   it("a payment already at the bank keeps its price", async () => {

@@ -11,7 +11,8 @@ let me: Me;
 let routes: Record<string, Handler>;
 let calls: { method: string; url: string; body: Record<string, unknown> | undefined }[];
 
-const PRICES = [{ id: "p1", name: "نصب یا راه‌اندازی یک نرم‌افزار", kind: "remote", credits: 30 }, { id: "p4", name: "نصب ویندوز و درایورها", kind: "onsite", credits: 90 }];
+const PRICES = [{ id: "p1", name: "نصب یا راه‌اندازی یک نرم‌افزار", group: "software", place: "any", credits: 30 },
+  { id: "p4", name: "نصب ویندوز و درایورها", group: "windows", place: "in_person", credits: 90 }, { id: "p9", name: "تعمیر مادربرد", group: "hardware", place: "office", credits: null }];
 const QUOTE = (over: Record<string, unknown> = {}) => ({ id: "q1", kind: "job", status: "accepted", listCredits: 30, offPercent: 0, credits: 30, reason: null,
   priceItemName: "نصب یا راه‌اندازی یک نرم‌افزار", payMethod: "credits", tomanValue: 210000, doneAt: null, chargedAt: null, refundedAt: null, createdAt: "2026-12-17T08:00:00Z", dispute: null, ...over });
 const DETAIL = (money: unknown, over: Record<string, unknown> = {}) => ({ id: "r1", code: "PC-1", type: "remote", status: "in_progress", category: "نرم‌افزار", os: null, tool: null,
@@ -52,6 +53,30 @@ describe("technician job money", () => {
     fireEvent.click(screen.getByRole("button", { name: "فرستادن قیمت" }));
     await waitFor(() => expect(body("/api/requests/r1/quote")).toEqual({ priceItemId: "p1" }));
     expect(screen.queryByRole("option", { name: /نصب ویندوز/ })).toBeNull();   // only remote items on a remote request
+  });
+  it("an in-person request lists what fits it, by group; the office's own services only for the office", async () => {
+    const at = (over: Record<string, unknown>) => { routes["GET /api/requests/r1"] = () => [200, DETAIL({ freeCheck: null, quotes: [] }, { type: "onsite", ...over })]; return show("/technician/requests/r1"); };
+    const names = async () => { await screen.findByRole("option", { name: /نصب ویندوز/ }); return [...document.querySelectorAll("optgroup")].map((g) => `${g.label}:${g.children.length}`); };
+    const home = at({ visitChoice: "visit" });
+    expect(await names()).toEqual(["ویندوز:1", "نرم‌افزار:1"]);
+    home.unmount();
+    // booked for the office after all: the booked place counts
+    const moved = at({ visitChoice: "visit", appointmentKind: "office" });
+    expect(await names()).toEqual(["ویندوز:1", "نرم‌افزار:1", "سخت‌افزار:1"]);
+    moved.unmount();
+  });
+  it("a service without a fixed price asks for the amount and why, and sends both with the service", async () => {
+    routes["GET /api/requests/r1"] = () => [200, DETAIL({ freeCheck: null, quotes: [] }, { type: "onsite", visitChoice: "office" })];
+    routes["POST /api/requests/r1/quote"] = () => [201, {}];
+    show("/technician/requests/r1");
+    expect((await screen.findByRole("option", { name: /تعمیر مادربرد/ })).textContent).toContain("قیمت بعد از بررسی");
+    fireEvent.change(screen.getByLabelText("کار"), { target: { value: "p9" } });
+    const send = screen.getByRole("button", { name: "فرستادن قیمت" }) as HTMLButtonElement;
+    expect(send.disabled).toBe(true);
+    fireEvent.change(screen.getByLabelText("تعداد اعتبار"), { target: { value: "۲۰۰" } });
+    fireEvent.change(screen.getByLabelText("دلیل قیمت"), { target: { value: "تعویض قطعه" } });
+    fireEvent.click(send);
+    await waitFor(() => expect(body("/api/requests/r1/quote")).toEqual({ priceItemId: "p9", credits: 200, reason: "تعویض قطعه" }));
   });
   it("custom quote requires a reason before sending", async () => {
     routes["GET /api/requests/r1"] = () => [200, DETAIL({ freeCheck: null, quotes: [] })];

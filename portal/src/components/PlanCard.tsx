@@ -34,7 +34,8 @@ export function PlanCard({ preselect }: { preselect?: string | null }) {
 
   if (!p?.plans) return error ? <ErrorNote error={error} /> : null;
   const pay = (plan: PlanKey) => void buy.run(async () => {
-    const r = await api<{ redirectUrl: string }>("/api/customer/payments", { method: "POST", json: { plan } });
+    const r = await api<{ redirectUrl: string }>("/api/customer/payments", { method: "POST", json: { plan, amountToman: p.plans[plan].priceToman } })
+      .catch((e) => { load(); throw e; }); // a price changed meanwhile: the new one shows, and the next press sends it
     window.location.assign(r.redirectUrl);
   });
   const saveDevices = () => void save.run(async () => {
@@ -53,6 +54,7 @@ export function PlanCard({ preselect }: { preselect?: string | null }) {
         <p>اعتبار طرح: {n(a.planCreditsLeft)} · اولویت: {n(a.priorityUsed)} از {n(a.priorityLimit)}</p>
         {p.paidAhead.length > 0 && <p className="muted small">{n(p.paidAhead.length)} ماه بعد پرداخت شده است.</p>}
         <p className="muted small">اعتبار باقی‌ماندهٔ هر ماه فقط یک ماه دیگر می‌ماند.</p>
+        <p className="muted small">{n(p.plans[a.plan].priceToman)} تومان در ماه</p>
         <div className="row-actions">
           <button type="button" className="btn btn-primary" disabled={buy.busy} onClick={() => pay(a.plan)}>تمدید</button>
           {a.plan === "home" && !p.paidAhead.length && <button type="button" className="btn-ghost" disabled={buy.busy} onClick={() => pay("office")}>ارتقا به طرح دفتر</button>}

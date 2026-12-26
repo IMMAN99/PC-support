@@ -19,7 +19,7 @@ beforeEach(() => {
     }
     if (url === "/api/me" && broken) return new Response("{}", { status: 429 });
     if (url === "/api/me") return new Response(JSON.stringify(me ?? {}), { status: me ? 200 : 401 });
-    if (url === "/api/customer/credits") return new Response(JSON.stringify({ available: 20, cashable: 0, held: 0, history: [], payments: [], cashouts: [] }), { status: 200 });
+    if (url === "/api/customer/credits") return new Response(JSON.stringify({ creditToman: 7000, confirmHours: 48, inProcess: [], available: 20, cashable: 0, held: 0, history: [], payments: [], cashouts: [] }), { status: 200 });
     if (url === "/api/customer/plan") return new Response(JSON.stringify({ active: null, paidAhead: [], plans: {} }), { status: 200 });
     return new Response("{}", { status: 404 });
   }) as unknown as typeof fetch;

@@ -1,13 +1,13 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router";
-import { api, CREDIT_TOMAN } from "../api";
+import { api } from "../api";
 import { CONTACT, OS_CHOICES, ONSITE_TOPICS, REMOTE_TOPICS, REQUEST_TOOL, REQUEST_TYPE, SLOTS, VISIT } from "../fa";
 import { CreditCheck, RefusalNote } from "../components/CreditCheck";
 import { DayPicker, type Choice } from "../components/DayPicker";
 import { ErrorNote, useAction } from "../components/ui";
 import type { Profile } from "./CustomerInfo";
 
-interface Presence { freeNow: number; urgentFeeCredits: number; urgentMinutes: number; visitFeeCredits: number }
+interface Presence { freeNow: number; urgentFeeCredits: number; urgentMinutes: number; visitFeeCredits: number; creditToman: number }
 const n = (v: number) => v.toLocaleString("fa-IR");
 
 /** The website's remote and in-person forms, pre-filled from the profile. Signed in, so no code; the server takes the phone from the session. */
@@ -110,7 +110,7 @@ export function CustomerNewRequest() {
               <input type="radio" name="visit" value={k} checked={f.visitChoice === k} onChange={() => set("visitChoice", k)} />{v}</label>)}
           </fieldset>
           {f.visitChoice === "visit" && !!presence?.visitFeeCredits && <div className="note" role="status">
-            <p>هزینهٔ آمدن کارشناس {n(presence.visitFeeCredits)} اعتبار ({n(presence.visitFeeCredits * CREDIT_TOMAN)} تومان) است. با ثبت درخواست، این اعتبار نگه داشته می‌شود و وقتی کارشناس رسید برداشته می‌شود. اگر پیش از آن درخواست لغو شود، برمی‌گردد؛ اگر در زمان ویزیت نباشی، برنمی‌گردد. هزینهٔ خود کار جداست.</p>
+            <p>هزینهٔ آمدن کارشناس {n(presence.visitFeeCredits)} اعتبار ({n(presence.visitFeeCredits * presence.creditToman)} تومان) است. با ثبت درخواست، این اعتبار نگه داشته می‌شود و وقتی کارشناس رسید برداشته می‌شود. اگر پیش از آن درخواست لغو شود، برمی‌گردد؛ اگر در زمان ویزیت نباشی، برنمی‌گردد. هزینهٔ خود کار جداست.</p>
           </div>}
           {f.visitChoice === "visit" && !!presence?.visitFeeCredits && <CreditCheck fee={presence.visitFeeCredits} error={act.error} onKnown={setKnown}
             other={{ label: VISIT.office, onPick: () => pickFree("visitChoice", "office", "input[name=visit][value=office]") }} />}

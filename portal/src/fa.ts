@@ -271,6 +271,7 @@ export function errorText(code: string, status?: number): string {
   if (ERRORS[code]) return ERRORS[code];
   if (code.startsWith("POLICY_DENIED:")) return policyText(code.slice(14));
   if (code.startsWith("OWNER_SKIP:")) return policyText(code.slice(11).split(",")[0]);
+  if (code.startsWith("PRICE_CHANGED:")) return `قیمت همین الان عوض شد؛ مبلغ تازه ${Number(code.slice(14)).toLocaleString("fa-IR")} تومان است. اگر موافقی، دوباره بزن.`;
   if (code.startsWith("REAPPLY_AFTER:")) return "هنوز نمی‌توانی دوباره درخواست بدهی؛ ۳۰ روز بعد از رد درخواست امکانش هست.";
   if (code.startsWith("MOVE_NOT_ALLOWED") || code === "STATUS_CHANGED") return "وضعیت این درخواست اجازهٔ این کار را نمی‌دهد. صفحه را تازه کن.";
   if (code.startsWith("RELEASE_AFTER:")) return `هنوز ۱۵ دقیقه از انتظار برای مشتری نگذشته؛ از ${new Date(code.slice(14)).toLocaleTimeString("fa-IR", { timeZone: "Asia/Tehran", hour: "2-digit", minute: "2-digit" })} می‌توانی آزادش کنی.`;
@@ -293,6 +294,10 @@ export const REQUEST_STATUS: Record<string, string> = {
   cancelled: "لغو شد",
 };
 export const REQUEST_TYPE: Record<string, string> = { remote: "ریموت", onsite: "حضوری" };
+/** The service list (claude/Poshtiban_PC_Services_In_Person_Design.md part 3), groups in their order. */
+export const SERVICE_GROUP: Record<string, string> = { windows: "ویندوز", software: "نرم‌افزار", network: "شبکه", security: "امنیت", files: "فایل‌ها", hardware: "سخت‌افزار", printers: "چاپگر" };
+export const SERVICE_PLACE: Record<string, string> = { any: "از راه دور یا حضوری", in_person: "فقط حضوری", office: "فقط در دفتر" };
+export const PRICE_LATER = "قیمت بعد از بررسی";
 export const REQUEST_TOOL: Record<string, string> = { anydesk: "AnyDesk", dorsandesk: "درسان‌دسک", unknown: "نمی‌دانم" };
 export const CONTACT: Record<string, string> = { phone: "تماس تلفنی", whatsapp: "واتساپ", telegram: "تلگرام", bale: "بله" };
 export const APPOINTMENT: Record<string, string> = { office: "آوردن دستگاه به دفتر", onsite: "مراجعهٔ کارشناس" };

@@ -179,7 +179,7 @@ export class CustomerController {
       publicNote: r.publicNote, appointment: r.status === "appointment_scheduled" && r.appointmentAt ? { kind: r.appointmentKind, at: r.appointmentAt } : null,
       lostDay: isOfficeVisit(r) ? r.lostDay?.toISOString().slice(0, 10) ?? null : null, canChangeDay: dayRefusal(r) === null, canCancel: r.status === "new" || (officeCancellable(r) && !quotes.some((q) => q.kind === "job" && q.status === "accepted")),
       createdAt: r.createdAt, erased: r.personalDataErasedAt !== null,
-      money: { quotes, confirmHours: settings["jobs.confirm_hours"], disputeHours: settings["jobs.dispute_hours"] },   // A-46: lets the panel say «پاک شده» instead of showing blanks
+      money: { quotes, confirmHours: settings["jobs.confirm_hours"], disputeHours: settings["jobs.dispute_hours"], creditToman: settings["credits.toman"] },   // A-46: lets the panel say «پاک شده» instead of showing blanks
       // Staff notes stay internal: only the customer's own notes come back.
       events: events.map((e) => ({ toStatus: e.toStatus, createdAt: e.createdAt, byCustomer: e.byCustomer, note: e.byCustomer ? e.note : null, timeLost: !e.byCustomer && e.note === TIME_LOST })),
     };

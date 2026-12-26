@@ -645,3 +645,9 @@ html[dir="ltr"] .day-head [data-arrow] { transform: scaleX(-1); }
 .own-nav a.active { background: var(--ink); color: var(--card); box-shadow: none; }
 @media (max-width: 560px) { .own-nav a[href$="/customer/new"] { display: none; } } /* the page has its own button here (.cta-phone) */
 .dialog ul { margin: 0 0 8px; padding-inline-start: 20px; }
+
+/* «در جریان» on «اعتبار من»: name and credits on one line, what it waits for under them */
+.process-row { display: grid; grid-template-columns: 1fr auto; gap: 2px 12px; align-items: baseline; padding: 12px 0; border-bottom: 1px solid var(--line); color: var(--ink); text-decoration: none; }
+li:last-child > .process-row { border-bottom: 0; }
+.process-row:hover strong { text-decoration: underline; }
+.process-row > .small { grid-column: 1 / -1; }

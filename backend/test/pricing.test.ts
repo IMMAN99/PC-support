@@ -23,11 +23,11 @@ describe("pricing", () => {
     assert.deepEqual(priceFor(300, CREDIT_TOMAN), { amountToman: 1_995_000, offPercent: 5 });
     assert.deepEqual(priceFor(900, CREDIT_TOMAN), { amountToman: 5_670_000, offPercent: 10 });
   });
-  it("the portal shows the same credit price, from one constant", () => {
+  it("the portal has no copy of the credit price: it shows the server's", () => {
     const src = resolve(process.cwd(), "../portal/src");
     const copies = globSync("**/*.{ts,tsx}", { cwd: src }).filter((f) => !f.startsWith("test/"))
       .flatMap((f) => [...readFileSync(resolve(src, f), "utf8").matchAll(/^.*\b7_?000\b.*$/gm)].map((m) => `${f}: ${m[0].trim()}`));
-    assert.deepEqual(copies.map((c) => c.split(" //")[0]), [`api.ts: export const CREDIT_TOMAN = ${CREDIT_TOMAN};`]);
+    assert.deepEqual(copies, []);
   });
   it("plan prices match the site", () => {
     const plans = [...site.match(/plans:\s*\[([\s\S]*?)\]/)![1].matchAll(/credits:\s*(\d+),\s*off:\s*(\d+)/g)].map((m) => ({ credits: +m[1], off: +m[2] }));

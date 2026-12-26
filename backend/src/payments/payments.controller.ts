@@ -2,6 +2,7 @@ import { BadRequestException, Body, ConflictException, ForbiddenException, Contr
 import { AllowAnonymous, Session, type UserSession } from "@thallesp/nestjs-better-auth";
 import type { Response } from "express";
 import { config } from "../config.js";
+import { readSettings } from "../policy/load.js";
 import { prisma } from "../prisma.js";
 import { balanceOf, lockUser } from "../credits/ledger.js";
 import { assertShown, creditToman, planPrice, PLANS, priceFor, type PlanKey } from "../credits/pricing.js";
@@ -58,18 +59,24 @@ export class CustomerPaymentsController {
   @Get("credits")
   async credits(@Session() s: UserSession) {
     const userId = s.user.id;
-    const [balance, history, payments, cashouts] = await Promise.all([
+    const [balance, settings, history, payments, cashouts] = await Promise.all([
       balanceOf(userId),
+      readSettings(),
       prisma.ledgerEntry.findMany({ where: { userId }, orderBy: { createdAt: "desc" }, take: 100, select: { createdAt: true, change: true, reason: true, note: true, quoteId: true, lot: { select: { source: true, adjustmentId: true } } } }),
       prisma.payment.findMany({ where: { userId }, orderBy: { createdAt: "desc" }, take: 50, select: { id: true, credits: true, amountToman: true, status: true, createdAt: true, plan: true } }),
       prisma.cashout.findMany({ where: { userId }, orderBy: { createdAt: "desc" }, take: 20, select: { id: true, credits: true, amountToman: true, status: true, createdAt: true, sheba: true } }),
     ]);
     const quotes = await prisma.quote.findMany({ where: { id: { in: history.map((h) => h.quoteId).filter((x): x is string => !!x) } }, select: { id: true, payMethod: true, request: { select: { code: true } } } });
     const code = new Map(quotes.map((q) => [q.id, q.request.code]));
+    // job by job, what balance.heldForJobs adds up (ledger.ts balanceOf)
+    const holding = await prisma.quote.findMany({ where: { customerId: userId, status: { in: ["accepted", "done"] }, payMethod: "credits", credits: { gt: 0 } }, orderBy: { acceptedAt: "desc" },
+      include: { request: { select: { code: true } }, dispute: { select: { status: true } } } });
+    const names = new Map((await prisma.priceItem.findMany({ where: { id: { in: holding.map((q) => q.priceItemId).filter((x): x is string => !!x) } }, select: { id: true, name: true } })).map((p) => [p.id, p.name]));
+    const inProcess = holding.map((q) => ({ code: q.request.code, kind: q.kind, title: (q.priceItemId && names.get(q.priceItemId)) || q.reason, credits: q.credits, status: q.status, doneAt: q.doneAt, disputed: q.dispute?.status === "open" }));
     // credit from a job paid straight to the technician keeps that job's id when it is refunded again (refundQuote): only its first arrival names that job
     const first = await prisma.ledgerEntry.groupBy({ by: ["quoteId"], where: { userId, quoteId: { in: quotes.filter((q) => q.payMethod === "direct").map((q) => q.id) }, reason: "adjustment", change: { gt: 0 } }, _min: { createdAt: true } });
     const arrived = new Map(first.map((f) => [f.quoteId, f._min.createdAt?.getTime()]));
-    return { ...balance, history: history.map((h) => {
+    return { ...balance, creditToman: settings["credits.toman"], confirmHours: settings["jobs.confirm_hours"], inProcess, history: history.map((h) => {
       // credit that arrives as an adjustment without a staff correction behind it is an approved dispute
       const refund = h.reason === "adjustment" && h.change > 0 && !h.lot.adjustmentId;
       return { at: h.createdAt, change: h.change, reason: refund ? "refund" : h.reason, note: h.note, source: h.lot.source, requestCode: (h.quoteId && !(refund && arrived.has(h.quoteId) && arrived.get(h.quoteId) !== h.createdAt.getTime()) && code.get(h.quoteId)) || null };
