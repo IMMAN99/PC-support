@@ -78,6 +78,17 @@ describe("technician job money", () => {
     fireEvent.click(send);
     await waitFor(() => expect(body("/api/requests/r1/quote")).toEqual({ priceItemId: "p9", credits: 200, reason: "تعویض قطعه" }));
   });
+  it("a refused price reads the list again: a service that lost its fixed price now asks for the amount", async () => {
+    let lost = false;
+    routes["GET /api/price-items"] = () => [200, lost ? PRICES.map((p) => ({ ...p, credits: null })) : PRICES];
+    routes["GET /api/requests/r1"] = () => [200, DETAIL({ freeCheck: null, quotes: [] })];
+    routes["POST /api/requests/r1/quote"] = () => { lost = true; return [400, { message: "INVALID_QUOTE" }]; };
+    show("/technician/requests/r1");
+    await screen.findByRole("option", { name: /نصب یا راه‌اندازی یک نرم‌افزار/ });
+    fireEvent.change(screen.getByLabelText("کار"), { target: { value: "p1" } });
+    fireEvent.click(screen.getByRole("button", { name: "فرستادن قیمت" }));
+    expect(await screen.findByLabelText("تعداد اعتبار")).toBeTruthy();
+  });
   it("custom quote requires a reason before sending", async () => {
     routes["GET /api/requests/r1"] = () => [200, DETAIL({ freeCheck: null, quotes: [] })];
     show("/technician/requests/r1");

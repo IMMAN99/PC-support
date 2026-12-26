@@ -70,6 +70,24 @@ test('no answer: credits stay, no Toman, and it says so; the next answer mends i
   assert.equal(p.asked.length, 2, 'answered once: not asked again');
 });
 
+test('the credit price from the presence answer never prices the built-in services or visit cost', async () => {
+  const p = page({ answers: [() => { throw new Error('NETWORK'); }, { status: 200, data: FIXTURE }] });
+  p.setVisitPrice({ visitFeeCredits: 40, creditToman: 8000 });   // presence answers first
+  const windows = t => new RegExp(`نصب ویندوز و درایورها\\|فقط حضوری\\|۹۰\\|${t}\\|`);
+  assert.match(p.plain('priceJobs'), windows('…'));
+  assert.match(p.plain('priceJobs'), /آمدن کارشناس به محل تو[^|]*\|۴۰\|۳۲۰٬۰۰۰\|/);
+  assert.match(p.plain('pricePacks'), /۴۸۰٬۰۰۰/);
+  await p.loadServices();
+  assert.match(p.plain('priceJobs'), windows('—'));
+  assert.equal(p.els.priceNote.hidden, false);
+  await p.loadServices();
+  assert.match(p.plain('priceJobs'), windows('۶۳۰٬۰۰۰'));
+  assert.equal(p.els.priceNote.hidden, true);
+  const q = page({ answers: [{ status: 200, data: FIXTURE }] });   // the list answers, presence does not
+  await q.loadServices();
+  assert.match(q.plain('priceJobs'), /آمدن کارشناس به محل تو[^|]*\|۵۰\|…\|/);
+});
+
 test('a tab left open follows a new credit price and visit cost', async () => {
   const p = page({ answers: [{ status: 200, data: FIXTURE }] });
   await p.loadServices();

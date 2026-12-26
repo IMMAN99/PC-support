@@ -10,21 +10,25 @@ UPDATE "price_item" SET "group" = 'windows', "place" = 'in_person', "nameEn" = '
 UPDATE "price_item" SET "group" = 'software', "place" = 'any', "nameEn" = 'Install or set up a program', "sort" = 10 WHERE "name" = 'نصب یا راه‌اندازی یک نرم‌افزار';
 UPDATE "price_item" SET "group" = 'security', "place" = 'any', "nameEn" = 'Remove viruses and clean the system', "sort" = 10 WHERE "name" = 'ویروس‌زدایی و پاک‌سازی سیستم';
 UPDATE "price_item" SET "group" = 'printers', "place" = 'any', "nameEn" = 'Fix a driver or printer problem', "sort" = 10 WHERE "name" = 'رفع مشکل درایور یا چاپگر';
-INSERT INTO "price_item" ("id", "group", "name", "nameEn", "credits", "place", "kind", "sort", "updatedAt") VALUES
-  (gen_random_uuid(), 'windows', 'رفع خطای ویندوز یا صفحهٔ آبی', 'Fix a Windows error or blue screen', 45, 'any', 'remote', 20, now()),
-  (gen_random_uuid(), 'windows', 'رفع کندی و هنگ سیستم', 'Fix a slow or freezing computer', 45, 'any', 'remote', 30, now()),
-  (gen_random_uuid(), 'windows', 'ویندوز بالا نمی‌آید', 'Windows won''t start', 60, 'in_person', 'onsite', 40, now()),
-  (gen_random_uuid(), 'software', 'نصب و تنظیم آفیس', 'Install and set up Office', 30, 'any', 'remote', 20, now()),
-  (gen_random_uuid(), 'software', 'راه‌اندازی ایمیل', 'Set up email', 30, 'any', 'remote', 30, now()),
-  (gen_random_uuid(), 'network', 'رفع مشکل اینترنت یا وای‌فای', 'Fix an internet or Wi-Fi problem', 45, 'any', 'remote', 20, now()),
-  (gen_random_uuid(), 'network', 'راه‌اندازی مودم یا روتر', 'Set up a modem or router', 45, 'in_person', 'onsite', 30, now()),
-  (gen_random_uuid(), 'network', 'اشتراک فایل یا چاپگر در شبکه', 'Share files or a printer on a network', 45, 'any', 'remote', 40, now()),
-  (gen_random_uuid(), 'security', 'نصب و تنظیم آنتی‌ویروس', 'Install and set up an antivirus', 30, 'any', 'remote', 20, now()),
-  (gen_random_uuid(), 'files', 'تهیهٔ نسخهٔ پشتیبان', 'Make a backup', 45, 'any', 'remote', 20, now()),
-  (gen_random_uuid(), 'files', 'انتقال فایل‌ها به کامپیوتر تازه', 'Move files to a new computer', 60, 'any', 'remote', 30, now()),
-  (gen_random_uuid(), 'files', 'بازیابی فایل پاک‌شده', 'Recover deleted files', NULL, 'office', 'onsite', 40, now()),
-  (gen_random_uuid(), 'hardware', 'ارتقای SSD', 'SSD upgrade', 60, 'in_person', 'onsite', 20, now()),
-  (gen_random_uuid(), 'hardware', 'ارتقای رم', 'RAM upgrade', 30, 'in_person', 'onsite', 30, now()),
-  (gen_random_uuid(), 'hardware', 'تعویض خمیر حرارتی و سرویس فن', 'Thermal paste and fan service', 60, 'in_person', 'onsite', 40, now()),
-  (gen_random_uuid(), 'hardware', 'تعمیر مادربرد و مدار تغذیه', 'Motherboard and power circuit repair', NULL, 'office', 'onsite', 50, now()),
-  (gen_random_uuid(), 'printers', 'راه‌اندازی چاپگر', 'Set up a printer', 30, 'any', 'remote', 20, now());
+-- a service the office already added under the same name stays as it is
+INSERT INTO "price_item" ("id", "group", "name", "nameEn", "credits", "place", "kind", "sort", "updatedAt")
+SELECT gen_random_uuid(), v.grp::"ServiceGroup", v.name, v.en, v.credits, v.place::"ServicePlace", v.kind::"JobKind", v.sort, now() FROM (VALUES
+  ('windows', 'رفع خطای ویندوز یا صفحهٔ آبی', 'Fix a Windows error or blue screen', 45, 'any', 'remote', 20),
+  ('windows', 'رفع کندی و هنگ سیستم', 'Fix a slow or freezing computer', 45, 'any', 'remote', 30),
+  ('windows', 'ویندوز بالا نمی‌آید', 'Windows won''t start', 60, 'in_person', 'onsite', 40),
+  ('software', 'نصب و تنظیم آفیس', 'Install and set up Office', 30, 'any', 'remote', 20),
+  ('software', 'راه‌اندازی ایمیل', 'Set up email', 30, 'any', 'remote', 30),
+  ('network', 'رفع مشکل اینترنت یا وای‌فای', 'Fix an internet or Wi-Fi problem', 45, 'any', 'remote', 20),
+  ('network', 'راه‌اندازی مودم یا روتر', 'Set up a modem or router', 45, 'in_person', 'onsite', 30),
+  ('network', 'اشتراک فایل یا چاپگر در شبکه', 'Share files or a printer on a network', 45, 'any', 'remote', 40),
+  ('security', 'نصب و تنظیم آنتی‌ویروس', 'Install and set up an antivirus', 30, 'any', 'remote', 20),
+  ('files', 'تهیهٔ نسخهٔ پشتیبان', 'Make a backup', 45, 'any', 'remote', 20),
+  ('files', 'انتقال فایل‌ها به کامپیوتر تازه', 'Move files to a new computer', 60, 'any', 'remote', 30),
+  ('files', 'بازیابی فایل پاک‌شده', 'Recover deleted files', NULL::int, 'office', 'onsite', 40),
+  ('hardware', 'ارتقای SSD', 'SSD upgrade', 60, 'in_person', 'onsite', 20),
+  ('hardware', 'ارتقای رم', 'RAM upgrade', 30, 'in_person', 'onsite', 30),
+  ('hardware', 'تعویض خمیر حرارتی و سرویس فن', 'Thermal paste and fan service', 60, 'in_person', 'onsite', 40),
+  ('hardware', 'تعمیر مادربرد و مدار تغذیه', 'Motherboard and power circuit repair', NULL::int, 'office', 'onsite', 50),
+  ('printers', 'راه‌اندازی چاپگر', 'Set up a printer', 30, 'any', 'remote', 20)
+) AS v(grp, name, en, credits, place, kind, sort)
+WHERE NOT EXISTS (SELECT 1 FROM "price_item" p WHERE p."name" = v.name);

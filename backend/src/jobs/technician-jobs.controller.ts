@@ -54,6 +54,7 @@ export class TechnicianJobsController {
       if (!p) throw badRequest("INVALID_QUOTE");
       const home = (r.appointmentKind ?? (r.visitChoice === "visit" ? "onsite" : "office")) === "onsite";
       if (r.type === "remote" ? p.place !== "any" : home && p.place === "office") throw badRequest("PRICE_KIND");
+      if (p.credits !== null && b.credits !== undefined) throw badRequest("INVALID_QUOTE"); // it got a fixed price while the form was open: the technician sees it first
       fixed = p.credits; priceItemId = p.id;
     }
     if (fixed === null) { // no service, or one without a fixed price: the technician writes the amount and why

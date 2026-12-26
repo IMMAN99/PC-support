@@ -57,7 +57,7 @@ export function PlanCard({ preselect }: { preselect?: string | null }) {
         <p className="muted small">{n(p.plans[a.plan].priceToman)} تومان در ماه</p>
         <div className="row-actions">
           <button type="button" className="btn btn-primary" disabled={buy.busy} onClick={() => pay(a.plan)}>تمدید</button>
-          {a.plan === "home" && !p.paidAhead.length && <button type="button" className="btn-ghost" disabled={buy.busy} onClick={() => pay("office")}>ارتقا به طرح دفتر</button>}
+          {a.plan === "home" && !p.paidAhead.length && <><button type="button" className="btn-ghost" disabled={buy.busy} onClick={() => pay("office")}>ارتقا به طرح دفتر</button><span className="muted small">{n(p.plans.office.priceToman)} تومان در ماه</span></>}
         </div>
         <h3>رایانه‌های طرح</h3>
         <p className="muted small">تا {n(limit)} رایانه از «دستگاه‌های من». {a.devices.length && !a.devicesChangeLeft ? "این ماه دیگر نمی‌توانی آن‌ها را عوض کنی." : "یک بار در ماه می‌توانی آن‌ها را عوض کنی."}</p>

@@ -75,7 +75,7 @@ export class StaffController {
     if (key === "office.closed_days") return setClosedDays(body.value, req.session.user.id); // marks the reservations of that time too
     const reason = typeof body.reason === "string" ? body.reason.trim() : "";
     if (key === "credits.toman" && (reason.length < 3 || reason.length > 500)) throw new BadRequestException("REASON_REQUIRED"); // every price follows it
-    await setSetting(key as SettingKey, body.value, req.session.user.id, undefined, reason);
+    await setSetting(key as SettingKey, body.value, req.session.user.id, undefined, key === "credits.toman" ? reason : undefined);
   }
 
   /** How many people have an office reservation in this closing; the card asks before it closes. */

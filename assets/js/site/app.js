@@ -2747,10 +2747,11 @@
       ],
       visitCredits: 50   // the urgent fee is a server setting; the request form shows it
     };
-    /* 'wait': the server was asked, 'ok': the credit price is known, 'fail': no answer. Without it no Toman amount is shown, never an old one. */
-    let priceState = API_BASE === null ? 'ok' : 'wait';
-    let SERVICES = null;   // the server's list; null: the built-in one
-    const tomanNum = n => priceState === 'ok' ? fmtNum(n) : priceState === 'wait' ? '…' : '—';
+    /* 'wait': the server was asked, 'ok': it answered, 'fail': no answer. priceState is the credit price (from either answer below), listState the services.
+       A Toman amount shows only when both its credits and the credit price came from the server: never an old one. */
+    let priceState = API_BASE === null ? 'ok' : 'wait', listState = priceState, visitKnown = API_BASE === null;
+    let SERVICES = null, servicesAt = 0;   // the server's list; null: the built-in one
+    const tomanNum = (n, state = 'ok') => { const s = priceState === 'ok' ? state : priceState; return s === 'ok' ? fmtNum(n) : s === 'wait' ? '…' : '—'; };
     function setCreditToman(v) {
       if (!(v > 0) || (priceState === 'ok' && v === PRICING.creditToman)) return;
       PRICING.creditToman = v; priceState = 'ok';
@@ -2758,16 +2759,20 @@
     }
     // the presence answer carries the visit cost and the credit price too: a tab left open follows a change
     function setVisitPrice(d) {
-      if (Number.isInteger(d.visitFeeCredits) && d.visitFeeCredits !== PRICING.visitCredits) { PRICING.visitCredits = d.visitFeeCredits; renderPricing(); }
+      if (Number.isInteger(d.visitFeeCredits) && !(visitKnown && d.visitFeeCredits === PRICING.visitCredits)) { visitKnown = true; PRICING.visitCredits = d.visitFeeCredits; renderPricing(); }
       setCreditToman(d.creditToman);
     }
+    // asked with every presence poll until it answers, then every 5 minutes
     async function loadServices() {
-      if (API_BASE === null || SERVICES) return;
+      if (API_BASE === null || (SERVICES && Date.now() - servicesAt < 300000)) return;
       try {
         const r = await apiCall('/api/services');
-        if (r.status === 200 && r.data && Array.isArray(r.data.services)) { SERVICES = r.data.services; setCreditToman(r.data.creditToman); return renderPricing(); }
+        if (r.status === 200 && r.data && Array.isArray(r.data.services)) { SERVICES = r.data.services; servicesAt = Date.now(); listState = 'ok'; setCreditToman(r.data.creditToman); return renderPricing(); }
       } catch (_) {}
-      if (priceState === 'wait') { priceState = 'fail'; renderPricing(); }   // asked again with the next presence answer
+      if (listState !== 'wait') return;   // an older answer stays
+      listState = 'fail';
+      if (priceState === 'wait') priceState = 'fail';
+      renderPricing();
     }
     const roundToman = t => Math.round(t / 1000) * 1000;
     function creditsPrice(credits) {
@@ -2805,22 +2810,22 @@
     function renderPricing() {
       const P = PRICING;
       document.querySelectorAll('[data-price="creditToman"]').forEach(el => { el.textContent = tomanNum(P.creditToman); });
-      document.getElementById('priceNote')?.toggleAttribute('hidden', priceState !== 'fail');
+      document.getElementById('priceNote')?.toggleAttribute('hidden', listState !== 'fail');
       document.querySelectorAll('[data-price="freeMinutes"]').forEach(el => { el.textContent = fmtNum(P.freeDiagnosisMinutes); });
       document.querySelectorAll('[data-price="customRange"]').forEach(el => { el.textContent = T('calc.range.short', { min: fmtNum(P.custom.min), max: fmtNum(P.custom.max) }); });
       const jobs = document.getElementById('priceJobs');
       if (jobs) {
         const en = curLang() === 'en', list = SERVICES ? SERVICES.map(x => [x.group, (en && x.nameEn) || x.name, x.credits, x.place, (en && x.aboutEn) || x.about]) : P.services.map(([g, name, ...x]) => [g, T(name), ...x]);
-        const row = (name, c, small) => `<tr><th scope="row">${mdEscape(name)}${small.filter(Boolean).map(x => `<small>${mdEscape(x)}</small>`).join('')}</th>`
-          + (c === null ? `<td colspan="2">${mdEscape(T('plans.job.later'))}</td>` : `<td>${fmtNum(c)}</td><td>${tomanNum(c * P.creditToman)}</td>`) + '</tr>';
+        const row = (name, c, small, state) => `<tr><th scope="row">${mdEscape(name)}${small.filter(Boolean).map(x => `<small>${mdEscape(x)}</small>`).join('')}</th>`
+          + (c === null ? `<td colspan="2">${mdEscape(T('plans.job.later'))}</td>` : `<td>${fmtNum(c)}</td><td>${tomanNum(c * P.creditToman, state)}</td>`) + '</tr>';
         const table = (label, rows) => `<table class="pp-price-table"><caption class="sr-only">${mdEscape(label)} – ${mdEscape(T('plans.jobs.caption'))}</caption><thead><tr><th scope="col">${mdEscape(T('plans.jobs.col.job'))}</th>`
           + `<th scope="col">${mdEscape(T('plans.jobs.col.credits'))}</th><th scope="col">${mdEscape(T('plans.jobs.col.toman'))}</th></tr></thead><tbody>${rows}</tbody></table>`;
         // a new answer or language draws the list again: the open group and the keyboard stay where they were
         const drawn = jobs.children.length > 0, open = jobs.querySelector('details[open]')?.dataset.group, at = document.activeElement?.closest?.('#priceJobs details')?.dataset.group;
         const groups = P.groups.map(([g, label]) => [g, T(label), list.filter(x => x[0] === g)]).filter(x => x[2].length);
         jobs.innerHTML = groups.map(([g, label, rows], i) => `<details class="pp-price-group" name="price-group" data-group="${g}"${(drawn ? g === open : i === 0) ? ' open' : ''}><summary>${mdEscape(label)}</summary>`
-          + table(label, rows.map(([, name, c, place, about]) => row(name, c, [about, P.places[place] && T(P.places[place])])).join('')) + '</details>').join('')
-          + (P.visitCredits > 0 ? table(T('plans.job.visit'), row(T('plans.job.visit'), P.visitCredits, [])).replace('<thead>', '<thead class="sr-only">') : '');
+          + table(label, rows.map(([, name, c, place, about]) => row(name, c, [about, P.places[place] && T(P.places[place])], listState)).join('')) + '</details>').join('')
+          + (P.visitCredits > 0 ? table(T('plans.job.visit'), row(T('plans.job.visit'), P.visitCredits, [], visitKnown ? 'ok' : 'wait')).replace('<thead>', '<thead class="sr-only">') : '');
         if (at) jobs.querySelector(`details[data-group="${at}"] summary`)?.focus();
       }
       const packs = document.getElementById('pricePacks');

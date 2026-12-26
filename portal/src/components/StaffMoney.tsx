@@ -24,9 +24,13 @@ export function StaffMoney({ requestId, type, home, status, money, editable, rel
   const [note, setNote] = useState("");
   const [noShow, setNoShow] = useState(false);
   const [why, setWhy] = useState("");
-  useEffect(() => { if (editable) api<PriceItem[]>("/api/price-items").then(setPrices).catch(() => {}); }, [editable]);
+  const loadPrices = () => { api<PriceItem[]>("/api/price-items").then(setPrices).catch(() => {}); };
+  useEffect(() => { if (editable) loadPrices(); }, [editable]);
   const post = (path: string, json: Record<string, unknown> = {}) => act.run(async () => {
-    await api(`/api/requests/${requestId}/${path}`, { method: "POST", json }); setNote(""); setNoShow(false); setWhy(""); setReason(""); setCredits(""); setPick(""); await reload();
+    try { await api(`/api/requests/${requestId}/${path}`, { method: "POST", json }); }
+    // refused: the list may have changed while the form was open
+    catch (e) { if (path === "quote") loadPrices(); throw e; }
+    setNote(""); setNoShow(false); setWhy(""); setReason(""); setCredits(""); setPick(""); await reload();
   });
   const fee = money.quotes.filter((q) => q.kind === "visit_fee").at(-1);
   const urgent = money.quotes.filter((q) => q.kind === "urgent_fee").at(-1);

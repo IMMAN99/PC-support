@@ -100,7 +100,8 @@ describe("free check and quotes", () => {
   });
   it("a fixed price can't be changed by the technician, and a hidden service can't be used", async () => {
     const r = await claimedRequest(app, t1), id = await priceId(SOFTWARE), url = `/api/requests/${r.request.id}/quote`;
-    assert.equal((await post(t1.agent, url, { priceItemId: id, credits: 900, reason: "بیشتر" })).body.listCredits, 30);
+    assert.equal((await post(t1.agent, url, { priceItemId: id, credits: 900, reason: "بیشتر" })).body.message, "INVALID_QUOTE");
+    assert.equal(await prisma.quote.count({ where: { requestId: r.request.id } }), 0);
     await prisma.priceItem.update({ where: { id }, data: { active: false } });
     const res = await post(t1.agent, url, { priceItemId: id });
     await prisma.priceItem.update({ where: { id }, data: { active: true } });
