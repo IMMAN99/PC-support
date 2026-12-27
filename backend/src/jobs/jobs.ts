@@ -102,13 +102,13 @@ export async function chargeVisit(tx: Tx, requestId: string, by: "visit"): Promi
 export function quoteView(q: Quote & { dispute?: { status: string } | null }, priceItemName: string | null) {
   const open = q.status === "asked" || q.status === "sent"; // the discount is worked out when the customer accepts
   return { id: q.id, kind: q.kind, status: q.status, listCredits: q.listCredits, offPercent: open ? 0 : q.offPercent, credits: open ? q.listCredits : q.credits,
-    quantity: q.quantity, byCustomer: q.byCustomer, toldAt: q.toldAt,
+    priceItemId: q.priceItemId, quantity: q.quantity, byCustomer: q.byCustomer, toldAt: q.toldAt,
     reason: q.reason, priceItemName, payMethod: q.payMethod, tomanValue: q.tomanValue, doneAt: q.doneAt, chargedAt: q.chargedAt,
     refundedAt: q.refundedAt, createdAt: q.createdAt, dispute: q.dispute?.status ?? null };
 }
 
 export async function quotesOf(requestId: string, kinds?: QuoteKind[]) {
-  const qs = await prisma.quote.findMany({ where: { requestId, ...(kinds ? { kind: { in: kinds } } : {}) }, orderBy: { createdAt: "asc" }, include: { dispute: true } });
+  const qs = await prisma.quote.findMany({ where: { requestId, ...(kinds ? { kind: { in: kinds } } : {}) }, orderBy: [{ createdAt: "asc" }, { id: "asc" }], include: { dispute: true } }); // the order the discount is shared out in
   const names = new Map((await prisma.priceItem.findMany({ where: { id: { in: qs.map((q) => q.priceItemId).filter((x): x is string => !!x) } } })).map((p) => [p.id, p.name]));
   return qs.map((q) => quoteView(q, q.priceItemId ? names.get(q.priceItemId) ?? null : null));
 }

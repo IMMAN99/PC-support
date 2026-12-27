@@ -154,3 +154,8 @@ export function jalaliToIso(text: string): string | null {
   const [pm, pd, py] = JALALI_FMT.format(t).replace(/\D+$/, "").split("/").map(Number);
   return py === jy0 && pm === jm && pd === jd ? new Date(t).toISOString().slice(0, 10) : null;
 }
+
+/** First-job discount, credits off per service in their order: `percent` of each until `left` is used up. As the server (backend/src/jobs/jobs.ts linesOff). */
+export function linesOff(list: number[], percent: number, left: number): number[] {
+  return list.map((c) => { const off = Math.min(Math.floor(c * percent / 100), left); left -= off; return off; });
+}

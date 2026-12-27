@@ -13,7 +13,7 @@ let calls: { method: string; url: string; body: Record<string, unknown> | undefi
 
 const PRICES = [{ id: "p1", name: "نصب یا راه‌اندازی یک نرم‌افزار", group: "software", place: "any", credits: 30 },
   { id: "p4", name: "نصب ویندوز و درایورها", group: "windows", place: "in_person", credits: 90 }, { id: "p9", name: "تعمیر مادربرد", group: "hardware", place: "office", credits: null }];
-const QUOTE = (over: Record<string, unknown> = {}) => ({ id: "q1", kind: "job", status: "accepted", listCredits: 30, offPercent: 0, credits: 30, reason: null,
+const QUOTE = (over: Record<string, unknown> = {}) => ({ id: "q1", kind: "job", status: "accepted", listCredits: 30, offPercent: 0, credits: 30, reason: null, quantity: 1, priceItemId: "p1", byCustomer: false, toldAt: null,
   priceItemName: "نصب یا راه‌اندازی یک نرم‌افزار", payMethod: "credits", tomanValue: 210000, doneAt: null, chargedAt: null, refundedAt: null, createdAt: "2026-12-17T08:00:00Z", dispute: null, ...over });
 const DETAIL = (money: unknown, over: Record<string, unknown> = {}) => ({ id: "r1", code: "PC-1", type: "remote", status: "in_progress", category: "نرم‌افزار", os: null, tool: null,
   description: "نصب", customerName: "علی", hasPhone: true, contactMethod: "phone", preferredDate: null, preferredSlot: null, visitChoice: null, address: null,
@@ -99,12 +99,44 @@ describe("technician job money", () => {
     fireEvent.click(screen.getByRole("button", { name: "فرستادن قیمت" }));
     await waitFor(() => expect(body("/api/requests/r1/quote")).toEqual({ credits: 40, reason: "دو نرم‌افزار" }));
   });
-  it("done posts the note", async () => {
-    routes["GET /api/requests/r1"] = () => [200, DETAIL({ freeCheck: null, quotes: [QUOTE()] })];
+  it("each service has its own buttons, and shows what it pays", async () => {
+    const quotes = [QUOTE({ payToman: 147000 }), QUOTE({ id: "q2", priceItemId: "p2", priceItemName: "ایمیل", quantity: 2, status: "sent", credits: 60, listCredits: 60, payMethod: null }), QUOTE({ id: "q3", priceItemId: "p3", priceItemName: "شبکه", status: "sent", credits: 45, listCredits: 45, payMethod: null }),
+      QUOTE({ id: "q5", priceItemId: "p5", priceItemName: "آنتی‌ویروس", status: "done" })];
+    routes["GET /api/requests/r1"] = () => [200, DETAIL({ freeCheck: null, quotes })];
     show("/technician/requests/r1");
-    fireEvent.change(await screen.findByLabelText("یادداشت کار (داخلی)"), { target: { value: "نصب شد" } });
-    fireEvent.click(screen.getByRole("button", { name: "انجام شد" }));
-    await waitFor(() => expect(body("/api/requests/r1/quote/done")).toEqual({ note: "نصب شد" }));
+    expect(await screen.findByText("مشتری قبول کرد · سهم تو ۱۴۷٬۰۰۰ تومان")).toBeTruthy();
+    expect(screen.getByText("منتظر جواب مشتری: ۱۰۵ اعتبار")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "انجام شد: نصب یا راه‌اندازی یک نرم‌افزار" }));
+    await waitFor(() => expect(body("/api/requests/r1/quotes/q1/done")).toEqual({}));
+    fireEvent.click(screen.getByRole("button", { name: "انجام نشد: نصب یا راه‌اندازی یک نرم‌افزار" }));
+    await waitFor(() => expect(body("/api/requests/r1/quotes/q1/not-done")).toEqual({}));
+    fireEvent.click(screen.getByRole("button", { name: "حذف: ایمیل × ۲" }));
+    await waitFor(() => expect(body("/api/requests/r1/quotes/q2/remove")).toEqual({}));
+    expect(screen.queryByRole("button", { name: /آنتی‌ویروس/ })).toBeNull();
+    expect(screen.queryByRole("option", { name: /نصب یا راه‌اندازی/ })).toBeNull();   // already on the list
+  });
+  it("services the customer asked for: sent as they are, or with the amount; one more needs a why", async () => {
+    const asked = { status: "asked", byCustomer: true, payMethod: null };
+    routes["GET /api/requests/r1"] = () => [200, DETAIL({ freeCheck: null, quotes: [QUOTE({ ...asked, id: "a1", priceItemId: "p4", priceItemName: "ویندوز" }), QUOTE({ ...asked, id: "a2", priceItemId: "p9", priceItemName: "تعمیر", listCredits: 0, credits: 0 })] })];
+    routes["POST /api/requests/r1/quotes/a1/send"] = () => [200, { id: "a1", status: "sent", short: true }];
+    show("/technician/requests/r1");
+    const send2 = await screen.findByRole("button", { name: "فرستادن قیمت: تعمیر" }) as HTMLButtonElement;
+    expect(send2.disabled).toBe(true);
+    fireEvent.click(screen.getByRole("button", { name: "فرستادن قیمت: ویندوز" }));
+    expect(await screen.findByText("مشتری اعتبار کافی ندارد؛ بعد از خرید خودش قبول می‌کند.")).toBeTruthy();
+    expect(body("/api/requests/r1/quotes/a1/send")).toEqual({});
+    fireEvent.change(screen.getByLabelText("تعداد اعتبار"), { target: { value: "۲۰۰" } });
+    fireEvent.change(screen.getByLabelText("دلیل قیمت"), { target: { value: "تعویض قطعه" } });
+    fireEvent.click(send2);
+    await waitFor(() => expect(body("/api/requests/r1/quotes/a2/send")).toEqual({ credits: 200, reason: "تعویض قطعه" }));
+    await screen.findByRole("option", { name: /نصب یا راه‌اندازی/ });
+    fireEvent.change(screen.getByLabelText("کار"), { target: { value: "p1" } });
+    const add = screen.getByRole("button", { name: "فرستادن قیمت" }) as HTMLButtonElement;
+    expect(add.disabled).toBe(true);
+    fireEvent.change(screen.getByLabelText("چرا این خدمت لازم است؟ (مشتری می‌بیند)"), { target: { value: "بدون آن کار نمی‌کند" } });
+    fireEvent.change(screen.getByLabelText("تعداد"), { target: { value: "۳" } });
+    fireEvent.click(add);
+    await waitFor(() => expect(body("/api/requests/r1/quote")).toEqual({ priceItemId: "p1", count: 3, reason: "بدون آن کار نمی‌کند" }));
   });
   it("no-show requires a reason", async () => {
     const fee = QUOTE({ id: "v1", kind: "visit_fee", credits: 50, listCredits: 50, priceItemName: null });

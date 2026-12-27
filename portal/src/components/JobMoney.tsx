@@ -1,15 +1,17 @@
 import { useState, type FormEvent } from "react";
 import { Link } from "react-router";
-import { api, ApiError } from "../api";
+import { api, ApiError, linesOff } from "../api";
+import { PRICE_LATER } from "../fa";
 import { CreditCheck, RefusalNote } from "./CreditCheck";
 import { useAction } from "./ui";
 
 export interface QuoteView {
   id: string; kind: "job" | "visit_fee" | "urgent_fee"; status: string; listCredits: number; offPercent: number; credits: number; reason: string | null;
-  priceItemName: string | null; payMethod: "credits" | "direct" | null; tomanValue: number | null; doneAt: string | null; chargedAt: string | null;
-  refundedAt: string | null; createdAt: string; dispute: string | null;
+  priceItemId: string | null; priceItemName: string | null; payMethod: "credits" | "direct" | null; tomanValue: number | null; doneAt: string | null; chargedAt: string | null;
+  refundedAt: string | null; createdAt: string; dispute: string | null; quantity: number; byCustomer: boolean; toldAt: string | null;
+  payToman?: number | null; // staff only: what the technician gets
 }
-export interface CustomerMoney { quotes: QuoteView[]; confirmHours: number; disputeHours: number; creditToman: number }
+export interface CustomerMoney { quotes: QuoteView[]; confirmHours: number; disputeHours: number; creditToman: number; welcome: { percent: number; left: number } }
 
 const n = (v: number) => v.toLocaleString("fa-IR");
 const REMOTE_LINE = "هیچ‌وقت مستقیم به کارشناس پول نده؛ همهٔ پرداخت‌ها از طریق سایت است.";
@@ -20,32 +22,40 @@ export const hoursLeft = (from: string | null, hours: number) => (from ? Math.ma
 /** Where a held fee (visit or urgent) stands. */
 export const feeState = (q: QuoteView) => q.refundedAt ? "برگشت داده شد" : q.status === "accepted" ? "نگه داشته شده" : q.status === "charged" ? "پرداخت شد" : "برگشت داده شد";
 
-/** The customer's money for one request: the visit fee and the job price, with accept / confirm / dispute (job money design §6–7). */
+/** «نصب آفیس × ۲» */
+export const timesName = (name: string | null, quantity = 1) => `${name ?? ""}${quantity > 1 ? ` × ${n(quantity)}` : ""}`;
+
+/** The customer's money for one request: the fees, and every service with its own answer: accept some or all, confirm, dispute (services design §4–5). */
 export function JobMoney({ code, onsite, money, reload }: { code: string; onsite: boolean; money: CustomerMoney; reload: () => Promise<unknown> }) {
   const act = useAction();
   const [disputing, setDisputing] = useState<string | null>(null);
   const [reason, setReason] = useState("");
   const [known, setKnown] = useState<boolean | null>(null);
-  const call = (id: string, what: string, json: Record<string, unknown> = {}) => act.run(async () => {
-    try { await api(`/api/customer/requests/${code}/quotes/${id}/${what}`, { method: "POST", json }); }
-    catch (e) { if (e instanceof ApiError && e.code.startsWith("PRICE_CHANGED")) await reload(); throw e; } // the new amount shows, and the next press sends it
-    setDisputing(null); setReason(""); await reload();
+  const [unticked, setUnticked] = useState<string[]>([]);
+  const call = (path: string, json: Record<string, unknown>) => act.run(async () => {
+    try { await api(`/api/customer/requests/${code}/${path}`, { method: "POST", json }); }
+    catch (e) { if (e instanceof ApiError && /^(PRICE|TOTAL|QUOTE)_CHANGED/.test(e.code)) await reload(); throw e; } // the new amount shows, and the next press sends it
+    setDisputing(null); setReason(""); setUnticked([]); await reload();
   });
-  const sendDispute = (e: FormEvent, id: string) => { e.preventDefault(); void call(id, "dispute", { reason: reason.trim() }); };
+  const sendDispute = (e: FormEvent, id: string) => { e.preventDefault(); void call(`quotes/${id}/dispute`, { reason: reason.trim() }); };
   const fee = money.quotes.filter((q) => q.kind === "visit_fee").at(-1);
   const urgent = money.quotes.filter((q) => q.kind === "urgent_fee").at(-1);
-  const job = money.quotes.filter((q) => q.kind === "job" && (q.status !== "cancelled" || q.payMethod === "direct")).at(-1);
-  // paid to the technician but ended not fixed / cancelled: the customer can still object (the server checks the time limit)
-  const directEnded = job?.payMethod === "direct" && (job.status === "not_fixed" || job.status === "cancelled");
-  const toman = job ? job.tomanValue ?? job.credits * money.creditToman : 0;
+  const jobs = money.quotes.filter((q) => q.kind === "job" && (q.status !== "cancelled" || q.payMethod === "direct"));
+  const offers = jobs.filter((q) => q.status === "sent"), rest = jobs.filter((q) => q.status !== "sent");
+  const picked = offers.filter((q) => !unticked.includes(q.id)), ids = picked.map((q) => q.id);
+  const off = linesOff(picked.map((q) => q.listCredits), money.welcome.percent, money.welcome.left).reduce((a, b) => a + b, 0);
+  const total = picked.reduce((sum, q) => sum + q.listCredits, 0) - off, toman = total * money.creditToman;
+  const confirmable = rest.filter((q) => q.status === "done" && !q.dispute);
   const disputeForm = (q: QuoteView) => disputing === q.id && (
     <form onSubmit={(e) => sendDispute(e, q.id)}>
       <label className="field"><span>دلیل اعتراض</span><textarea className="user-text" required maxLength={1000} value={reason} onChange={(e) => setReason(e.target.value)} /></label>
       <button className="btn-primary" disabled={act.busy || reason.trim().length < 3}>ثبت اعتراض</button>
     </form>
   );
-  const canDispute = (q: QuoteView) => !q.dispute && !q.refundedAt && hoursLeft(q.doneAt ?? q.chargedAt, money.disputeHours) > 0;
-  if (!fee && !job && !urgent) return null;
+  const canDispute = (q: QuoteView) => !q.dispute && !q.refundedAt && hoursLeft(q.toldAt ?? q.doneAt ?? q.chargedAt, money.disputeHours) > 0;
+  const name = (q: QuoteView) => timesName(q.priceItemName ?? q.reason, q.quantity);
+  const objection = (q: QuoteView) => <button type="button" className="btn-ghost" aria-label={`اعتراض: ${name(q)}`} onClick={() => setDisputing(q.id)}>اعتراض</button>;
+  if (!fee && !jobs.length && !urgent) return null;
   return (
     <section className="card">
       <h2>هزینه</h2>
@@ -57,35 +67,48 @@ export function JobMoney({ code, onsite, money, reload }: { code: string; onsite
         {fee.dispute && <p className="muted small">{DISPUTE[fee.dispute]}</p>}
         {disputeForm(fee)}
       </div>}
-      {job && <div>
-        <p><strong>{job.priceItemName ?? job.reason}</strong></p>
-        {job.priceItemName && job.reason && <p className="small">{job.reason}</p>}
-        {job.offPercent > 0 && <p className="small">قیمت: {n(job.listCredits)} اعتبار · {n(job.offPercent)}٪ تخفیف اولین کار</p>}
-        <p>{n(job.credits)} اعتبار{onsite ? ` (${n(toman)} تومان)` : ""}</p>
+      {offers.length > 0 && <div className="service-offers">
+        <ul className="plain">{offers.map((q) => <li key={q.id} className="service-row">
+          {offers.length > 1 ? <label className="check"><input type="checkbox" checked={ids.includes(q.id)}
+            onChange={(e) => setUnticked((x) => e.target.checked ? x.filter((id) => id !== q.id) : [...x, q.id])} /><span><strong>{name(q)}</strong></span></label> : <strong>{name(q)}</strong>}
+          <span className="nw">{n(q.listCredits)} اعتبار</span>
+          {q.priceItemName && q.reason && <p className="small">{q.reason}</p>}
+        </li>)}</ul>
+        {off > 0 && <p className="small">{n(money.welcome.percent)}٪ تخفیف اولین درخواست، تا {n(money.welcome.left)} اعتبار: {n(off)} اعتبار کمتر</p>}
+        <p role="status"><strong>{offers.length > 1 ? "جمع انتخاب‌شده‌ها: " : ""}{n(total)} اعتبار{onsite ? ` (${n(toman)} تومان)` : ""}</strong></p>
         <p className="muted small">{onsite ? ONSITE_LINE : REMOTE_LINE}</p>
-        {job.status === "sent" && job.credits > 0 && <CreditCheck key={job.id} fee={job.credits} error={act.error} onKnown={setKnown} />}
-        {job.status === "sent" && <div className="row-actions">
-          <button type="button" className="btn-primary" disabled={act.busy || known === true} onClick={() => void call(job.id, "accept", { pay: "credits" })}>{onsite ? "پرداخت با اعتبار" : "قبول و نگه‌داشتن اعتبار"}</button>
-          {onsite && <button type="button" className="btn-ghost" disabled={act.busy} onClick={() => void call(job.id, "accept", { pay: "direct", amountToman: toman })}>پرداخت مستقیم به کارشناس</button>}
-          <button type="button" className="btn-danger-link" disabled={act.busy} onClick={() => void call(job.id, "decline")}>رد</button>
-        </div>}
-        {job.status === "accepted" && <p className="note ok">{job.payMethod === "direct" ? "پرداخت مستقیم به کارشناس پس از پایان کار." : "اعتبار نگه داشته شد؛ پس از پایان کار برداشته می‌شود."}</p>}
-        {job.status === "not_fixed" && !directEnded && <p>مشکل از راه دور حل نشد و اعتباری برداشته نشد. <Link to="/customer/new?type=onsite">رزرو نوبت حضوری</Link></p>}
-        {directEnded && <p>کارشناس نوشت کار انجام نشد. اگر به او پول داده‌ای، اعتراض بزن تا پشتیبانی بررسی کند.</p>}
-        {directEnded && !job.dispute && !job.refundedAt && <button type="button" className="btn-ghost" onClick={() => setDisputing(job.id)}>اعتراض</button>}
-        {job.status === "declined" && <p className="muted small">این قیمت را رد کردی.</p>}
-        {job.status === "done" && !job.dispute && <div>
-          <p>کار تمام شد. اگر راضی هستی تأیید کن؛ وگرنه تا {n(hoursLeft(job.doneAt, money.confirmHours))} ساعت دیگر خودکار تأیید می‌شود.</p>
-          <div className="row-actions">
-            <button type="button" className="btn-primary" disabled={act.busy} onClick={() => void call(job.id, "confirm")}>تأیید</button>
-            {canDispute(job) && <button type="button" className="btn-ghost" onClick={() => setDisputing(job.id)}>اعتراض</button>}
-          </div>
-        </div>}
-        {job.status === "charged" && <p className="muted small">{job.payMethod === "direct" ? "پرداخت مستقیم انجام شد." : "پرداخت شد."}</p>}
-        {job.status === "charged" && canDispute(job) && <button type="button" className="btn-ghost" onClick={() => setDisputing(job.id)}>اعتراض</button>}
-        {job.dispute && <p className="muted small">{DISPUTE[job.dispute]}</p>}
-        {disputeForm(job)}
+        {total > 0 && <CreditCheck fee={total} error={act.error} onKnown={setKnown} />}
+        {known === true && offers.length > 1 && <p className="small">می‌توانی بعضی را قبول کنی یا اعتبار بخری.</p>}
+        <div className="row-actions">
+          <button type="button" className="btn-primary" disabled={act.busy || known === true || !ids.length} onClick={() => void call("services/accept", { ids, pay: "credits", credits: total })}>
+            {onsite ? "پرداخت با اعتبار" : offers.length === 1 ? "قبول و نگه‌داشتن اعتبار" : picked.length === offers.length ? "قبول همه" : "قبول انتخاب‌شده‌ها"}</button>
+          {onsite && <button type="button" className="btn-ghost" disabled={act.busy || !ids.length} onClick={() => void call("services/accept", { ids, pay: "direct", credits: total, amountToman: toman })}>پرداخت مستقیم به کارشناس</button>}
+          <button type="button" className="btn-danger-link" disabled={act.busy || !ids.length} onClick={() => void call("services/refuse", { ids })}>رد</button>
+        </div>
       </div>}
+      {rest.length > 0 && <ul className="plain">{rest.map((q) => {
+        // paid to the technician but ended not done / cancelled: the customer can still object (the server checks the time limit)
+        const directEnded = q.payMethod === "direct" && (q.status === "not_fixed" || q.status === "cancelled");
+        return <li key={q.id} className="service-row">
+          <strong>{name(q)}</strong>
+          <span className="nw">{q.status === "asked" && !q.listCredits ? PRICE_LATER : `${n(q.credits)} اعتبار${onsite && q.tomanValue !== null ? ` (${n(q.tomanValue)} تومان)` : ""}`}</span>
+          {q.status === "asked" && <p className="muted small">منتظر بررسی کارشناس</p>}
+          {q.status === "accepted" && <p className="small">{q.payMethod === "direct" ? "پرداخت مستقیم به کارشناس پس از پایان کار." : "اعتبار نگه داشته شد؛ پس از پایان کار برداشته می‌شود."}</p>}
+          {q.status === "not_fixed" && !directEnded && <p className="small">انجام نشد و اعتباری برداشته نشد.</p>}
+          {directEnded && <p className="small">کارشناس نوشت کار انجام نشد. اگر به او پول داده‌ای، اعتراض بزن تا پشتیبانی بررسی کند.</p>}
+          {q.status === "declined" && <p className="muted small">این قیمت را رد کردی.</p>}
+          {q.status === "charged" && <p className="muted small">{q.payMethod === "direct" ? "پرداخت مستقیم انجام شد." : "پرداخت شد."}</p>}
+          {q.status === "done" && !q.dispute && <p className="small">این خدمت تمام شد. اگر راضی هستی تأیید کن{q.toldAt ? `؛ وگرنه تا ${n(hoursLeft(q.toldAt, money.confirmHours))} ساعت دیگر خودکار تأیید می‌شود.` : "."}</p>}
+          {q.dispute && <p className="muted small">{DISPUTE[q.dispute]}</p>}
+          {!q.dispute && (q.status === "done" || (q.status === "charged" && canDispute(q)) || (directEnded && !q.refundedAt)) && <div className="row-actions">
+            {q.status === "done" && <button type="button" className="btn-primary" aria-label={`تأیید: ${name(q)}`} disabled={act.busy} onClick={() => void call("services/confirm", { ids: [q.id] })}>تأیید</button>}
+            {(directEnded || canDispute(q)) && objection(q)}
+          </div>}
+          {disputeForm(q)}
+        </li>;
+      })}</ul>}
+      {confirmable.length > 1 && <button type="button" className="btn-primary" disabled={act.busy} onClick={() => void call("services/confirm", { ids: confirmable.map((q) => q.id) })}>تأیید همه</button>}
+      {!onsite && jobs.some((q) => q.status === "not_fixed") && <p><Link to="/customer/new?type=onsite">رزرو نوبت حضوری</Link></p>}
     </section>
   );
 }
