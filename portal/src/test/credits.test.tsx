@@ -8,7 +8,7 @@ type Handler = (body: Record<string, unknown> | undefined) => [number, unknown?]
 let routes: Record<string, Handler>;
 let calls: { method: string; url: string; body: Record<string, unknown> | undefined }[];
 const assign = vi.fn();
-const CREDITS = (over: Record<string, unknown> = {}) => ({ available: 70, cashable: 10, held: 0, history: [{ at: "2026-12-16T08:00:00Z", change: 60, reason: "purchase", note: null }],
+const CREDITS = (over: Record<string, unknown> = {}) => ({ creditToman: 7000, confirmHours: 48, inProcess: [], available: 70, cashable: 10, held: 0, history: [{ at: "2026-12-16T08:00:00Z", change: 60, reason: "purchase", note: null }],
   payments: [{ id: "p1", credits: 60, amountToman: 420000, status: "paid", createdAt: "2026-12-16T08:00:00Z" }], cashouts: [], ...over });
 
 beforeEach(() => {
@@ -79,7 +79,7 @@ describe("customer credits page", () => {
     show("/customer/credits");
     fireEvent.click((await screen.findAllByRole("button", { name: "پرداخت با زرین‌پال" }))[1]);
     await waitFor(() => expect(assign).toHaveBeenCalledWith("https://payment.example/StartPay/A1"));
-    expect(calls.find((c) => c.method === "POST")?.body).toEqual({ credits: 300 });
+    expect(calls.find((c) => c.method === "POST")?.body).toEqual({ credits: 300, amountToman: 1_995_000 });
   });
   it("after the gateway: paid, failed and pending messages", async () => {
     show("/customer/credits?payment=p1");

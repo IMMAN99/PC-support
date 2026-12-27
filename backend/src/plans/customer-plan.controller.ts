@@ -29,7 +29,7 @@ export class CustomerPlanController {
       readSettings(),
       prisma.ledgerEntry.aggregate({ _sum: { change: true }, where: { userId, lot: { source: "plan", expiresAt: { gt: now } } } }),
     ]);
-    const plans = Object.fromEntries(Object.entries(PLANS).map(([k, p]) => [k, { ...p, priceToman: planPrice(k as keyof typeof PLANS) }]));
+    const plans = Object.fromEntries(Object.entries(PLANS).map(([k, p]) => [k, { ...p, priceToman: planPrice(k as keyof typeof PLANS, settings["credits.toman"] as number) }]));
     return {
       active: m && { plan: m.plan, startsAt: m.startsAt, endsAt: m.endsAt, devices: m.devices,
         devicesChangeLeft: canChangeDevices(m, settings["plans.device_changes_per_month"] as number, now) ? 1 : 0,

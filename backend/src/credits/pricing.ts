@@ -1,7 +1,13 @@
-import { BadRequestException } from "@nestjs/common";
+import { BadRequestException, ConflictException } from "@nestjs/common";
+import { readSettings } from "../policy/load.js";
+import type { prisma } from "../prisma.js";
+
+/** The Toman price of one credit now (setting credits.toman). What was already bought or accepted keeps its own price. */
+export const creditToman = async (db?: Pick<typeof prisma, "setting">) => (await readSettings(db))["credits.toman"] as number;
+/** The customer saw another amount than today's (the price changed meanwhile): they see the new one and decide again. */
+export const assertShown = (shown: unknown, amountToman: number) => { if (shown !== undefined && shown !== amountToman) throw new ConflictException(`PRICE_CHANGED:${amountToman}`); };
 
 /** Server-side copy of the site's PRICING (assets/js/site/app.js); test/pricing.test.ts fails if the two drift. */
-export const CREDIT_TOMAN = 7000;
 export const PACKS = [60, 300, 900] as const;
 const VOLUME_DISCOUNT = [{ from: 900, off: 10 }, { from: 300, off: 5 }]; // largest first, as on the site
 const MIN = 30, MAX = 3000;
@@ -10,13 +16,13 @@ export const PLANS = { home: { credits: 300, off: 5, devices: 2 }, office: { cre
 export type PlanKey = keyof typeof PLANS;
 const roundToman = (t: number) => Math.round(t / 1000) * 1000;
 
-export function priceFor(credits: number): { amountToman: number; offPercent: number } {
+export function priceFor(credits: number, toman: number): { amountToman: number; offPercent: number } {
   if (!Number.isInteger(credits) || credits < MIN || credits > MAX) throw new BadRequestException("CREDITS_OUT_OF_RANGE");
   const offPercent = VOLUME_DISCOUNT.find((d) => credits >= d.from)?.off ?? 0;
-  return { amountToman: roundToman(credits * CREDIT_TOMAN * (100 - offPercent) / 100), offPercent };
+  return { amountToman: roundToman(credits * toman * (100 - offPercent) / 100), offPercent };
 }
 
-export function planPrice(plan: PlanKey): number {
+export function planPrice(plan: PlanKey, toman: number): number {
   const p = PLANS[plan];
-  return roundToman(p.credits * CREDIT_TOMAN * (100 - p.off) / 100);
+  return roundToman(p.credits * toman * (100 - p.off) / 100);
 }

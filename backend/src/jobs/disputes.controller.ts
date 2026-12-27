@@ -4,7 +4,6 @@ import { openFirst } from "../admin/open-first.js";
 import { AdminOnly } from "../auth/admin-only.decorator.js";
 import { writeAudit } from "../audit/audit.js";
 import { addLot, lockUser, refundQuote, releaseQuote } from "../credits/ledger.js";
-import { CREDIT_TOMAN } from "../credits/pricing.js";
 import type { DisputeStatus } from "../generated/prisma/client.js";
 import { Can } from "../policy/can.decorator.js";
 import { loadEnv, loadPerson } from "../policy/load.js";
@@ -72,7 +71,7 @@ export class AdminJobsController {
         await tx.quote.update({ where: { id: q.id }, data: { status: "not_fixed" } });
         await releaseQuote(tx, q.id);
       } else if (q.payMethod === "direct") {   // the customer paid the technician: refund as credit, the technician owes all of it
-        if (q.customerId) await addLot(tx, { userId: q.customerId, source: "refund", credits: q.credits, tomanPerCredit: CREDIT_TOMAN, actorId: me, reason: "adjustment", quoteId: q.id });
+        if (q.customerId) await addLot(tx, { userId: q.customerId, source: "refund", credits: q.credits, tomanPerCredit: q.creditToman, actorId: me, reason: "adjustment", quoteId: q.id });
         if (q.technicianId) {
           await lockWallet(tx, q.technicianId);
           const owed = -((await tx.techWalletEntry.aggregate({ where: { quoteId: q.id }, _sum: { change: true } }))._sum.change ?? 0);

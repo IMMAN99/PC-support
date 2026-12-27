@@ -48,17 +48,21 @@ export class TechnicianJobsController {
   async quote(@Param("id", ParseUUIDPipe) id: string, @Body() b: { priceItemId?: unknown; credits?: unknown; reason?: unknown }, @Session() s: UserSession) {
     const r = await this.mine(id, s);
     if (!(QUOTE_OPEN_STATUSES as readonly string[]).includes(r.status)) throw conflict("REQUEST_NOT_ACTIVE");
-    let listCredits: number, priceItemId: string | null = null, reason: string | null = null;
+    let fixed: number | null = null, priceItemId: string | null = null, reason: string | null = null;
     if (typeof b?.priceItemId === "string") {
       const p = await prisma.priceItem.findFirst({ where: { id: b.priceItemId, active: true } });
       if (!p) throw badRequest("INVALID_QUOTE");
-      if (p.kind !== r.type) throw badRequest("PRICE_KIND");
-      listCredits = p.credits; priceItemId = p.id;
-    } else {
+      const home = (r.appointmentKind ?? (r.visitChoice === "visit" ? "onsite" : "office")) === "onsite";
+      if (r.type === "remote" ? p.place !== "any" : home && p.place === "office") throw badRequest("PRICE_KIND");
+      if (p.credits !== null && b.credits !== undefined) throw badRequest("INVALID_QUOTE"); // it got a fixed price while the form was open: the technician sees it first
+      fixed = p.credits; priceItemId = p.id;
+    }
+    if (fixed === null) { // no service, or one without a fixed price: the technician writes the amount and why
       const t = typeof b?.reason === "string" ? b.reason.trim() : "";
       if (!Number.isInteger(b?.credits) || (b.credits as number) < 1 || (b.credits as number) > 3000 || t.length < 3 || t.length > 300) throw badRequest("INVALID_QUOTE");
-      listCredits = b.credits as number; reason = t;
+      fixed = b!.credits as number; reason = t;
     }
+    const listCredits = fixed;
     const number = r.customer?.phoneNumber ?? r.customerPhone;
     const phone = number ? onceKey(number) : null;
     const deviceId = (await prisma.freeCheck.findUnique({ where: { requestId: id } }))?.deviceId ?? null;

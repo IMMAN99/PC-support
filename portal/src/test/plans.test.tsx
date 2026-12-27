@@ -9,7 +9,7 @@ let routes: Record<string, Handler>;
 let calls: { method: string; url: string; body: Record<string, unknown> | undefined }[];
 const assign = vi.fn();
 const PLANS = { home: { credits: 300, off: 5, devices: 2, priceToman: 1_995_000 }, office: { credits: 900, off: 10, devices: 10, priceToman: 5_670_000 } };
-const CREDITS = { available: 300, cashable: 0, held: 0, history: [{ at: "2026-12-18T08:00:00Z", change: 300, reason: "purchase", note: null, source: "plan" }], payments: [], cashouts: [] };
+const CREDITS = { creditToman: 7000, confirmHours: 48, inProcess: [], available: 300, cashable: 0, held: 0, history: [{ at: "2026-12-18T08:00:00Z", change: 300, reason: "purchase", note: null, source: "plan" }], payments: [], cashouts: [] };
 const ACTIVE = { plan: "home", startsAt: "2026-12-18T08:00:00Z", endsAt: "2027-01-17T08:00:00Z", devices: [], devicesChangeLeft: 1, priorityUsed: 1, priorityLimit: 4, planCreditsLeft: 270 };
 
 beforeEach(() => {
@@ -45,7 +45,7 @@ describe("customer plan card", () => {
     show("/customer/credits");
     fireEvent.click((await screen.findAllByRole("button", { name: "خرید طرح" }))[0]);
     await waitFor(() => expect(assign).toHaveBeenCalledWith("https://pay/1"));
-    expect(calls.find((c) => c.method === "POST")!.body).toEqual({ plan: "home" });
+    expect(calls.find((c) => c.method === "POST")!.body).toEqual({ plan: "home", amountToman: 1_995_000 });
   });
   it("active Home shows credits left, priority and the upgrade button; history labels plan credit", async () => {
     routes["GET /api/customer/plan"] = () => [200, { active: ACTIVE, paidAhead: [], plans: PLANS }];

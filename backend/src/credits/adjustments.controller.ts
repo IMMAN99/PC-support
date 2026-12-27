@@ -9,7 +9,6 @@ import { holders, notify } from "../staff-messages/notify.js";
 import type { Prisma } from "../generated/prisma/client.js";
 import { prisma } from "../prisma.js";
 import { addLot, lockUser, takeBack } from "./ledger.js";
-import { CREDIT_TOMAN } from "./pricing.js";
 
 type AdminReq = Request & { session: { user: { id: string } } };
 const MONTH_MS = 30 * 86_400_000;
@@ -30,7 +29,7 @@ export class AdjustmentsController {
     const [rows, s] = await Promise.all([prisma.creditAdjustment.findMany({ where, orderBy: { createdAt: "desc" }, take: 200 }), readSettings()]);
     // the company pays the technician's share on gift credit (wallet/earnings.ts), at most with both bonuses
     const percent = (s["pay.share_percent"] as number) + (s["pay.senior_bonus_percent"] as number) + (s["pay.night_bonus_percent"] as number);
-    return rows.map((a) => ({ ...a, maxCostToman: a.kind === "goodwill" ? Math.floor(a.credits * CREDIT_TOMAN * percent / 100) : null }));
+    return rows.map((a) => ({ ...a, maxCostToman: a.kind === "goodwill" ? Math.floor(a.credits * (s["credits.toman"] as number) * percent / 100) : null }));
   }
 
   @Post()

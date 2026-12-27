@@ -163,48 +163,10 @@ export function AdminCashouts() {
 }
 
 /* Job money pages (claude/Poshtiban_PC_Job_Money_Design.md §7). Draft wording. */
-const KIND: Record<string, string> = { remote: "از راه دور", onsite: "حضوری" };
 const QUOTE_KIND: Record<string, string> = { job: "کار", visit_fee: "هزینهٔ آمدن", urgent_fee: "هزینهٔ فوری" };
 export const CHARGED_BY: Record<string, string> = { customer: "تأیید مشتری", auto: "تأیید خودکار", dispute: "رد اعتراض", visit: "ویزیت", direct: "پرداخت مستقیم", urgent: "پاسخ فوری" };
 const DISPUTE_STATUS: Record<string, string> = { open: "باز", approved: "پذیرفته شد", rejected: "رد شد" };
 const num = (v: string) => Number(latinDigits(v.trim()));
-
-interface Price { id: string; name: string; kind: string; credits: number; active: boolean }
-export function AdminPrices() {
-  const { can } = usePermissions();
-  const { rows, error, load } = useList<Price>("/api/admin/prices");
-  const act = useAction();
-  const [edit, setEdit] = useState<{ id: string | null; name: string; kind: string; credits: string } | null>(null);
-  const save = () => void act.run(async () => {
-    if (!edit) return;
-    const body = { name: edit.name.trim(), credits: num(edit.credits) };
-    if (edit.id) await api(`/api/admin/prices/${edit.id}`, { method: "PATCH", json: body });
-    else await api("/api/admin/prices", { method: "POST", json: { ...body, kind: edit.kind } });
-    setEdit(null); load();
-  });
-  const toggle = (p: Price) => void act.run(async () => { await api(`/api/admin/prices/${p.id}`, { method: "PATCH", json: { active: !p.active } }); load(); });
-  const form = edit && <div className="onsite-panel">
-    <label className="field"><span>نام کار</span><input maxLength={80} value={edit.name} onChange={(e) => setEdit({ ...edit, name: e.target.value })} /></label>
-    {!edit.id && <label className="field"><span>نوع</span><select value={edit.kind} onChange={(e) => setEdit({ ...edit, kind: e.target.value })}>
-      {Object.entries(KIND).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>}
-    <label className="field"><span>اعتبار</span><input inputMode="numeric" value={edit.credits} onChange={(e) => setEdit({ ...edit, credits: e.target.value })} /></label>
-    <button type="button" className="btn btn-primary" disabled={act.busy || edit.name.trim().length < 2 || !(num(edit.credits) >= 1 && num(edit.credits) <= 3000)} onClick={save}>ذخیره</button>
-  </div>;
-  return <main className="wide">
-    <h1>فهرست قیمت</h1>
-    <ErrorNote error={error ?? act.error} />
-    {can("prices.edit") && !edit && <button type="button" className="btn btn-primary" onClick={() => setEdit({ id: null, name: "", kind: "remote", credits: "" })}>افزودن کار</button>}
-    {edit && !edit.id && form}
-    {rows && <ul className="plain">{rows.map((p) => <li key={p.id} className="card onsite-row">
-      <p><strong>{p.name}</strong> · {KIND[p.kind] ?? p.kind} · {n(p.credits)} اعتبار{!p.active && " · پنهان"}</p>
-      {can("prices.edit") && <div className="row-actions">
-        <button type="button" className="btn-ghost" aria-label={`ویرایش ${p.name}`} onClick={() => setEdit({ id: p.id, name: p.name, kind: p.kind, credits: String(p.credits) })}>ویرایش</button>
-        <button type="button" className="btn-ghost" disabled={act.busy} onClick={() => toggle(p)}>{p.active ? "پنهان کن" : "نمایش بده"}</button>
-      </div>}
-      {edit?.id === p.id && form}
-    </li>)}</ul>}
-  </main>;
-}
 
 interface DisputeRow { id: string; status: string; reason: string; note: string | null; createdAt: string; quoteId: string; kind: string; credits: number;
   payMethod: string | null; tomanValue: number | null; quoteStatus: string; requestCode: string; technicianName: string | null }

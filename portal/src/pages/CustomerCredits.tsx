@@ -1,24 +1,30 @@
 import { useCallback, useEffect, useState } from "react";
 import { FreshError } from "../components/FreshError";
-import { useSearchParams } from "react-router";
-import { api, CREDIT_TOMAN, faDate, faDigits, latinDigits, siteUrl } from "../api";
+import { Link, useSearchParams } from "react-router";
+import { api, faDate, faDigits, latinDigits, siteUrl } from "../api";
 import { ErrorNote, Icon, useAction } from "../components/ui";
+import { hoursLeft } from "../components/JobMoney";
 import { PlanCard } from "../components/PlanCard";
 
 interface Credits {
-  available: number; cashable: number; held: number; heldForJobs?: number;
+  available: number; cashable: number; held: number; heldForJobs?: number; creditToman: number; confirmHours: number;
+  inProcess: { code: string; kind: "job" | "visit_fee" | "urgent_fee"; title: string | null; credits: number; status: string; doneAt: string | null; disputed: boolean }[];
   history: { at: string; change: number; reason: string; note: string | null; source?: string | null; requestCode?: string | null }[];
   payments: { id: string; credits: number; amountToman: number; status: string; createdAt: string; plan?: "home" | "office" | null }[];
   cashouts: { id: string; credits: number; amountToman: number; status: string; createdAt: string; shebaLast4: string }[];
 }
 // shortcut: copy of the site's PRICING for showing prices; the server prices the order itself (backend/src/credits/pricing.ts)
 const PACKS = [60, 300, 900];
-const price = (c: number) => Math.round((c * CREDIT_TOMAN * (100 - (c >= 900 ? 10 : c >= 300 ? 5 : 0))) / 100 / 1000) * 1000;
+const price = (c: number, toman: number) => Math.round((c * toman * (100 - (c >= 900 ? 10 : c >= 300 ? 5 : 0))) / 100 / 1000) * 1000;
 const n = (v: number) => v.toLocaleString("fa-IR");
 const REASON: Record<string, string> = { purchase: "خرید اعتبار", adjustment: "اصلاح اعتبار", refund: "بازگشت اعتبار", cashout_hold: "درخواست برداشت", cashout_release: "بازگشت از برداشت", expire: "پایان اعتبار",
   job_hold: "نگه‌داشته برای کار", job_release: "برگشت از کار" };
 const CASHOUT_STATUS: Record<string, string> = { requested: "ثبت شد", prepared: "در حال بررسی", approved: "تأیید شد، در صف واریز", paid: "واریز شد", rejected: "رد شد", cancelled: "لغو شد" };
 const NEEDED = "pp-credit-needed";   // this tab was opened by a page that waits for the credit; it survives the trip to Zarinpal
+/** What a line in process waits for. */
+const waits = (x: Credits["inProcess"][number], hours: number) => x.disputed ? "اعتراض در حال بررسی است"
+  : x.kind === "visit_fee" ? "نگه داشته شده تا آمدن کارشناس" : x.kind === "urgent_fee" ? "نگه داشته شده تا قبول کارشناس"
+  : x.status === "done" ? `تمام شد؛ منتظر تأیید تو (${n(hoursLeft(x.doneAt, hours))} ساعت مانده)` : "کار در حال انجام است";
 const session = { get: () => { try { return sessionStorage.getItem(NEEDED); } catch { return null; } }, set: (on: boolean) => { try { if (on) sessionStorage.setItem(NEEDED, "1"); else sessionStorage.removeItem(NEEDED); } catch { /* storage off: no hint */ } } };
 const OPEN = ["requested", "prepared", "approved"];
 
@@ -38,7 +44,8 @@ export function CustomerCredits() {
   useEffect(load, [load]);
 
   const pay = (credits: number) => void buy.run(async () => {
-    const r = await api<{ redirectUrl: string }>("/api/customer/payments", { method: "POST", json: { credits } });
+    const r = await api<{ redirectUrl: string }>("/api/customer/payments", { method: "POST", json: { credits, amountToman: price(credits, c!.creditToman) } })
+      .catch((e) => { load(); throw e; }); // a price changed meanwhile: the new one shows, and the next press sends it
     window.location.assign(r.redirectUrl);
   });
   const requestCashout = () => void cash.run(async () => {
@@ -68,21 +75,30 @@ export function CustomerCredits() {
           <div className="card tile"><strong className="tile-n">{n(c.available)}</strong><span>اعتبار قابل استفاده</span></div>
           <div className="card tile"><strong className="tile-n">{n(c.cashable)}</strong><span>قابل برداشت</span></div>
           {c.held > 0 && <div className="card tile"><strong className="tile-n">{n(c.held)}</strong><span>در انتظار برداشت</span></div>}
-          {(c.heldForJobs ?? 0) > 0 && <div className="card tile"><strong className="tile-n">{n(c.heldForJobs ?? 0)}</strong><span>نگه‌داشته برای کارها</span></div>}
+          {(c.heldForJobs ?? 0) > 0 && <div className="card tile"><strong className="tile-n">{n(c.heldForJobs ?? 0)}</strong><span>در جریان</span></div>}
         </div>
+
+        {c.inProcess.length > 0 && <section className="card">
+          <h2><Icon name="clock" />در جریان</h2>
+          <ul className="plain">{c.inProcess.map((x, i) => <li key={i}><Link className="process-row" to={`/customer/requests/${x.code}`}>
+            <span><strong>{x.kind === "visit_fee" ? "هزینهٔ آمدن کارشناس" : x.kind === "urgent_fee" ? "هزینهٔ فوری" : x.title}</strong> · <span className="mono nw">{x.code}</span></span>
+            <span className="nw">{n(x.credits)} اعتبار</span>
+            <span className="muted small">{waits(x, c.confirmHours)}</span>
+          </Link></li>)}</ul>
+        </section>}
 
         <PlanCard preselect={params.get("plan")} />
 
         <section className="card" id="buy-credit">
           <h2><Icon name="inbox" />خرید اعتبار</h2>
-          <p className="muted small">هر اعتبار {n(CREDIT_TOMAN)} تومان؛ از ۳۰۰ اعتبار ۵٪ و از ۹۰۰ اعتبار ۱۰٪ تخفیف. اعتبار خریداری‌شده تا ۱۲ ماه قابل استفاده است.</p>
+          <p className="muted small">هر اعتبار {n(c.creditToman)} تومان؛ از ۳۰۰ اعتبار ۵٪ و از ۹۰۰ اعتبار ۱۰٪ تخفیف. اعتبار خریداری‌شده تا ۱۲ ماه قابل استفاده است.</p>
           <ul className="plain credit-packs">{PACKS.map((p) => <li key={p} className="card">
-            <strong>{n(p)} اعتبار</strong><span>{n(price(p))} تومان</span>
+            <strong>{n(p)} اعتبار</strong><span>{n(price(p, c.creditToman))} تومان</span>
             <button type="button" className="btn btn-primary" disabled={buy.busy} onClick={() => pay(p)}>پرداخت با زرین‌پال</button>
           </li>)}</ul>
           <label className="field"><span>مقدار دلخواه (۳۰ تا ۳٬۰۰۰ اعتبار)</span>
             <input inputMode="numeric" value={custom} onChange={(e) => setCustom(latinDigits(e.target.value).replace(/[^\d]/g, ""))} /></label>
-          {customOk && <p>{n(price(customN))} تومان</p>}
+          {customOk && <p>{n(price(customN, c.creditToman))} تومان</p>}
           <button type="button" className="btn btn-primary" disabled={buy.busy || !customOk} onClick={() => pay(customN)}>پرداخت با زرین‌پال</button>
           <ErrorNote error={buy.error} />
           <p className="muted small">برای کار از راه دور هیچ‌وقت مستقیم به کارشناس پول نده؛ همهٔ پرداخت‌ها از طریق سایت است.</p>

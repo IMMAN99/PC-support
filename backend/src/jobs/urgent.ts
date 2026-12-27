@@ -14,7 +14,7 @@ export async function startUrgent(tx: Tx, requestId: string, customerId: string,
   if (fee > 0) {
     const q = await tx.quote.create({ data: { requestId, kind: "urgent_fee", customerId, listCredits: fee, credits: fee, status: "accepted", payMethod: "credits", acceptedAt: new Date() } });
     const { tomanValue } = await holdForQuote(tx, customerId, fee, q.id);
-    await tx.quote.update({ where: { id: q.id }, data: { tomanValue } });
+    await tx.quote.update({ where: { id: q.id }, data: { tomanValue, creditToman: s["credits.toman"] as number } });
   }
   await tx.serviceRequest.update({ where: { id: requestId }, data: { urgentUntil: new Date(Date.now() + (s["urgent.deadline_minutes"] as number) * 60_000) } });
   await tx.auditLog.create({ data: { action: "request.urgent", actorId: customerId, target: requestId, details: { fee } } });

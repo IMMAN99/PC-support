@@ -58,7 +58,7 @@ export class PresenceController {
     const s = await readSettings();
     const today = tehranKey(new Date()), closed = (s["office.closed_days"] as string[]).filter((d) => d.slice(0, 10) >= today);
     return { online: await cachedOnlineCount(), freeNow: await cachedFreeNow(), urgentFeeCredits: s["urgent.fee_credits"], urgentMinutes: s["urgent.deadline_minutes"],
-      visitFeeCredits: s["jobs.visit_fee_credits"], officeClosedDays: closed.filter((d) => d.length === 10), // whole days only: a tab opened before an update knows no times
+      visitFeeCredits: s["jobs.visit_fee_credits"], creditToman: s["credits.toman"], officeClosedDays: closed.filter((d) => d.length === 10), // whole days only: a tab opened before an update knows no times
       officeClosesEarly: Object.fromEntries(closed.filter((d) => d.length > 10).map((d) => [d.slice(0, 10), d.slice(11)])) };
   }
 

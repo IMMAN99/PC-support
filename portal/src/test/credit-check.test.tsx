@@ -25,11 +25,11 @@ beforeEach(() => {
     if (never && url === "/api/customer/credit-check") return new Promise<Response>(() => {});
     const [status, out]: [number, unknown] =
       url === "/api/me" ? [200, CUSTOMER]
-      : url === "/api/presence" ? [200, { online: 1, freeNow: 1, urgentFeeCredits: 30, urgentMinutes: 15, visitFeeCredits: 50 }]
+      : url === "/api/presence" ? [200, { online: 1, freeNow: 1, urgentFeeCredits: 30, urgentMinutes: 15, visitFeeCredits: 50, creditToman: 7000 }]
       : url === "/api/customer/me" ? [200, { name: "سارا", phone: "09120000000", contactMethod: "phone", address: null, devices: [] }]
       : url === "/api/customer/plan" ? [200, { active: null, paidAhead: [], plans: { home: { credits: 300, off: 5, devices: 2, priceToman: 1995000 }, office: { credits: 900, off: 10, devices: 10, priceToman: 5670000 } } }]
       : url === "/api/customer/credit-check" ? (credit ? [200, credit] : [500, {}])
-      : url === "/api/customer/credits" ? [200, { available: 20, cashable: 0, held: 0, history: [], payments, cashouts: [] }]
+      : url === "/api/customer/credits" ? [200, { creditToman: 7000, confirmHours: 48, inProcess: [], available: 20, cashable: 0, held: 0, history: [], payments, cashouts: [] }]
       : method === "POST" ? post
       : url === "/api/customer/requests/PC-1" ? [200, { code: "PC-1", type, status: "in_progress", category: "x", description: "x", os: null, tool: null, contactMethod: null, preferredDate: null, preferredSlot: null,
           visitChoice: null, address: null, publicNote: null, appointment: null, createdAt: "2026-12-17T07:00:00Z", events: [], money: { quotes: [quote], confirmHours: 48, disputeHours: 48 } }]

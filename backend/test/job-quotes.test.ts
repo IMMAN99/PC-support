@@ -83,6 +83,30 @@ describe("free check and quotes", () => {
     const res = await post(t1.agent, `/api/requests/${r.request.id}/quote`, { priceItemId: await priceId(WINDOWS) });
     assert.deepEqual([res.status, res.body.message], [400, "PRICE_KIND"]);
   });
+  it("a service that needs the office is refused on a home visit; in person, a remote service is fine", async () => {
+    const r = await claimedRequest(app, t1, { type: "onsite" });
+    const url = `/api/requests/${r.request.id}/quote`, repair = await priceId("تعمیر مادربرد و مدار تغذیه");
+    await prisma.serviceRequest.update({ where: { id: r.request.id }, data: { visitChoice: "visit" } });
+    assert.deepEqual((await post(t1.agent, url, { priceItemId: repair, credits: 200, reason: "تعویض قطعه" })).body.message, "PRICE_KIND");
+    assert.equal((await post(t1.agent, url, { priceItemId: await priceId(SOFTWARE) })).status, 201);
+    await prisma.serviceRequest.update({ where: { id: r.request.id }, data: { visitChoice: "office" } });
+    // no fixed price: the technician writes the amount and why
+    for (const bad of [{}, { credits: 200 }, { reason: "تعویض قطعه" }, { credits: 3001, reason: "تعویض قطعه" }])
+      assert.deepEqual((await post(t1.agent, url, { priceItemId: repair, ...bad })).body.message, "INVALID_QUOTE", JSON.stringify(bad));
+    const ok = await post(t1.agent, url, { priceItemId: repair, credits: 200, reason: "تعویض قطعه" });
+    assert.deepEqual([ok.status, ok.body.listCredits, ok.body.reason], [201, 200, "تعویض قطعه"]);
+    const d = (await t1.agent.get(`/api/requests/${r.request.id}`)).body;
+    assert.equal(d.money.quotes.find((q: { status: string }) => q.status === "sent").priceItemName, "تعمیر مادربرد و مدار تغذیه");
+  });
+  it("a fixed price can't be changed by the technician, and a hidden service can't be used", async () => {
+    const r = await claimedRequest(app, t1), id = await priceId(SOFTWARE), url = `/api/requests/${r.request.id}/quote`;
+    assert.equal((await post(t1.agent, url, { priceItemId: id, credits: 900, reason: "بیشتر" })).body.message, "INVALID_QUOTE");
+    assert.equal(await prisma.quote.count({ where: { requestId: r.request.id } }), 0);
+    await prisma.priceItem.update({ where: { id }, data: { active: false } });
+    const res = await post(t1.agent, url, { priceItemId: id });
+    await prisma.priceItem.update({ where: { id }, data: { active: true } });
+    assert.deepEqual([res.status, res.body.message], [400, "INVALID_QUOTE"]);
+  });
   it("a new quote replaces a sent one", async () => {
     const r = await claimedRequest(app, t1);
     const a = await post(t1.agent, `/api/requests/${r.request.id}/quote`, { priceItemId: await priceId(SOFTWARE) });

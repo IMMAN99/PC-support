@@ -43,11 +43,11 @@ export async function assigneeRequest(id: string, actor: RequestActor) {
 
 /** Booking a technician visit holds the visit fee from credits (design §6.4); too little credit refuses the booking. */
 export async function holdVisitFee(tx: Tx, requestId: string, customerId: string): Promise<void> {
-  const fee = (await readSettings(tx))["jobs.visit_fee_credits"] as number;
+  const s = await readSettings(tx), fee = s["jobs.visit_fee_credits"] as number;
   if (fee <= 0) return;
   const q = await tx.quote.create({ data: { requestId, kind: "visit_fee", customerId, listCredits: fee, credits: fee, status: "accepted", payMethod: "credits", acceptedAt: new Date() } });
   const { tomanValue } = await holdForQuote(tx, customerId, fee, q.id);
-  await tx.quote.update({ where: { id: q.id }, data: { tomanValue } });
+  await tx.quote.update({ where: { id: q.id }, data: { tomanValue, creditToman: s["credits.toman"] as number } });
 }
 
 /** The visit happened (or the customer was absent): the held visit fee is charged, once, and never before the booked time. */

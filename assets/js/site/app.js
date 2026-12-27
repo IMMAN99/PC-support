@@ -1999,11 +1999,12 @@
     const apiErrorText = (r, err) => { const key = apiErrorMessageKey(apiResult(r, err)); return key ? T(key) : ''; };
     async function refreshPresence() {
       if (API_BASE === null) return setPresenceOnline(null);
+      loadServices();   // until it has answered once
       let n = null;
       if (!urgentAsked()) URGENT_OFFER = null;   // a ticked offer keeps its text through a failed poll
       try {
         const r = await apiCall('/api/presence');
-        if (r.status === 200 && r.data) { n = r.data.online; URGENT_OFFER = r.data; VISIT_FEE = r.data.visitFeeCredits || 0; setOfficeClosed(r.data.officeClosedDays, r.data.officeClosesEarly || {}); }
+        if (r.status === 200 && r.data) { n = r.data.online; URGENT_OFFER = r.data; VISIT_FEE = r.data.visitFeeCredits || 0; setVisitPrice(r.data); setOfficeClosed(r.data.officeClosedDays, r.data.officeClosesEarly || {}); }
       } catch (_) {}
       return setPresenceOnline(n);
     }
@@ -2698,7 +2699,8 @@
       });
     }
 
-    /* QA-4 (U-01): prices — the one place to change them. creditToman is the value of one credit (about one minute of a
+    /* QA-4 (U-01): prices. The credit price and the services come from the server (loadServices below); the numbers here are its defaults,
+       shown when the page is opened as a file (backend/test/pricing.test.ts keeps them in step). creditToman is the value of one credit (about one minute of a
        technician's work); every Toman figure on the page is computed from it.
        Research 2026-10-29 (Iran first): the 1405 national ICT tariff base is 595,000 Toman per person-hour before role
        coefficients; Tehran market remote support 350–500k Toman for the first hour; software install 100–300k, driver fixes
@@ -2718,14 +2720,60 @@
         { key: 'office', name: K('plans.office.name'), credits: 900, off: 10, who: K('plans.office.who'), featured: true }
       ],
       planPerks: [K('plans.perk.free'), K('plans.perk.queue')],
-      jobs: [
-        [K('plans.job.software'), 30],
-        [K('plans.job.driver'), 30],
-        [K('plans.job.virus'), 60],
-        [K('plans.job.windows'), 90],
-        [K('plans.job.visit'), 50]
-      ]   // the urgent fee is a server setting; the request form shows it
+      groups: [['windows', K('plans.group.windows')], ['software', K('plans.group.software')], ['network', K('plans.group.network')], ['security', K('plans.group.security')], ['files', K('plans.group.files')], ['hardware', K('plans.group.hardware')], ['printers', K('plans.group.printers')]],
+      places: { in_person: K('plans.place.in_person'), office: K('plans.place.office') },
+      services: [   // group, name, credits (null: priced after the check), place
+        ['windows', K('plans.job.windows'), 90, 'in_person'],
+        ['windows', K('plans.job.bsod'), 45, 'any'],
+        ['windows', K('plans.job.slow'), 45, 'any'],
+        ['windows', K('plans.job.boot'), 60, 'in_person'],
+        ['software', K('plans.job.software'), 30, 'any'],
+        ['software', K('plans.job.msoffice'), 30, 'any'],
+        ['software', K('plans.job.email'), 30, 'any'],
+        ['network', K('plans.job.internet'), 45, 'any'],
+        ['network', K('plans.job.router'), 45, 'in_person'],
+        ['network', K('plans.job.share'), 45, 'any'],
+        ['security', K('plans.job.virus'), 60, 'any'],
+        ['security', K('plans.job.antivirus'), 30, 'any'],
+        ['files', K('plans.job.backup'), 45, 'any'],
+        ['files', K('plans.job.transfer'), 60, 'any'],
+        ['files', K('plans.job.recovery'), null, 'office'],
+        ['hardware', K('plans.job.ssd'), 60, 'in_person'],
+        ['hardware', K('plans.job.ram'), 30, 'in_person'],
+        ['hardware', K('plans.job.paste'), 60, 'in_person'],
+        ['hardware', K('plans.job.board'), null, 'office'],
+        ['printers', K('plans.job.driver'), 30, 'any'],
+        ['printers', K('plans.job.printer'), 30, 'any']
+      ],
+      visitCredits: 50   // the urgent fee is a server setting; the request form shows it
     };
+    /* 'wait': the server was asked, 'ok': it answered, 'fail': no answer. priceState is the credit price (from either answer below), listState the services.
+       A Toman amount shows only when both its credits and the credit price came from the server: never an old one. */
+    let priceState = API_BASE === null ? 'ok' : 'wait', listState = priceState, visitKnown = API_BASE === null;
+    let SERVICES = null, servicesAt = 0;   // the server's list; null: the built-in one
+    const tomanNum = (n, state = 'ok') => { const s = priceState === 'ok' ? state : priceState; return s === 'ok' ? fmtNum(n) : s === 'wait' ? '…' : '—'; };
+    function setCreditToman(v) {
+      if (!(v > 0) || (priceState === 'ok' && v === PRICING.creditToman)) return;
+      PRICING.creditToman = v; priceState = 'ok';
+      renderPricing(); renderVisitFee();
+    }
+    // the presence answer carries the visit cost and the credit price too: a tab left open follows a change
+    function setVisitPrice(d) {
+      if (Number.isInteger(d.visitFeeCredits) && !(visitKnown && d.visitFeeCredits === PRICING.visitCredits)) { visitKnown = true; PRICING.visitCredits = d.visitFeeCredits; renderPricing(); }
+      setCreditToman(d.creditToman);
+    }
+    // asked with every presence poll until it answers, then every 5 minutes
+    async function loadServices() {
+      if (API_BASE === null || (SERVICES && Date.now() - servicesAt < 300000)) return;
+      try {
+        const r = await apiCall('/api/services');
+        if (r.status === 200 && r.data && Array.isArray(r.data.services)) { SERVICES = r.data.services; servicesAt = Date.now(); listState = 'ok'; setCreditToman(r.data.creditToman); return renderPricing(); }
+      } catch (_) {}
+      if (listState !== 'wait') return;   // an older answer stays
+      listState = 'fail';
+      if (priceState === 'wait') priceState = 'fail';
+      renderPricing();
+    }
     const roundToman = t => Math.round(t / 1000) * 1000;
     function creditsPrice(credits) {
       const tier = PRICING.volumeDiscount.find(d => credits >= d.from);
@@ -2747,9 +2795,10 @@
         out.dataset.state = 'error';
         return;
       }
+      out.dataset.state = 'ok';
+      if (priceState !== 'ok') { out.textContent = priceState === 'wait' ? '…' : T('plans.price.failed'); return; }
       const p = creditsPrice(n);
       out.textContent = T('unit.toman', { n: fmtNum(p.toman) }) + (p.off ? T('calc.off', { n: fmtNum(p.off) }) : '');
-      out.dataset.state = 'ok';
     }
 
     /** money project 3: a monthly plan's button opens «اعتبار من» with that plan picked, in the shown language. */
@@ -2760,22 +2809,35 @@
 
     function renderPricing() {
       const P = PRICING;
-      document.querySelectorAll('[data-price="creditToman"]').forEach(el => { el.textContent = fmtNum(P.creditToman); });
+      document.querySelectorAll('[data-price="creditToman"]').forEach(el => { el.textContent = tomanNum(P.creditToman); });
+      document.getElementById('priceNote')?.toggleAttribute('hidden', listState !== 'fail');
       document.querySelectorAll('[data-price="freeMinutes"]').forEach(el => { el.textContent = fmtNum(P.freeDiagnosisMinutes); });
       document.querySelectorAll('[data-price="customRange"]').forEach(el => { el.textContent = T('calc.range.short', { min: fmtNum(P.custom.min), max: fmtNum(P.custom.max) }); });
       const jobs = document.getElementById('priceJobs');
-      if (jobs) jobs.innerHTML = P.jobs.map(([name, c]) =>
-        `<tr><th scope="row">${mdEscape(T(name))}</th><td>${fmtNum(c)}</td><td>${fmtNum(roundToman(c * P.creditToman))}</td></tr>`).join('');
+      if (jobs) {
+        const en = curLang() === 'en', list = SERVICES ? SERVICES.map(x => [x.group, (en && x.nameEn) || x.name, x.credits, x.place, (en && x.aboutEn) || x.about]) : P.services.map(([g, name, ...x]) => [g, T(name), ...x]);
+        const row = (name, c, small, state) => `<tr><th scope="row">${mdEscape(name)}${small.filter(Boolean).map(x => `<small>${mdEscape(x)}</small>`).join('')}</th>`
+          + (c === null ? `<td colspan="2">${mdEscape(T('plans.job.later'))}</td>` : `<td>${fmtNum(c)}</td><td>${tomanNum(c * P.creditToman, state)}</td>`) + '</tr>';
+        const table = (label, rows) => `<table class="pp-price-table"><caption class="sr-only">${mdEscape(label)} – ${mdEscape(T('plans.jobs.caption'))}</caption><thead><tr><th scope="col">${mdEscape(T('plans.jobs.col.job'))}</th>`
+          + `<th scope="col">${mdEscape(T('plans.jobs.col.credits'))}</th><th scope="col">${mdEscape(T('plans.jobs.col.toman'))}</th></tr></thead><tbody>${rows}</tbody></table>`;
+        // a new answer or language draws the list again: the open group and the keyboard stay where they were
+        const drawn = jobs.children.length > 0, open = jobs.querySelector('details[open]')?.dataset.group, at = document.activeElement?.closest?.('#priceJobs details')?.dataset.group;
+        const groups = P.groups.map(([g, label]) => [g, T(label), list.filter(x => x[0] === g)]).filter(x => x[2].length);
+        jobs.innerHTML = groups.map(([g, label, rows], i) => `<details class="pp-price-group" name="price-group" data-group="${g}"${(drawn ? g === open : i === 0) ? ' open' : ''}><summary>${mdEscape(label)}</summary>`
+          + table(label, rows.map(([, name, c, place, about]) => row(name, c, [about, P.places[place] && T(P.places[place])], listState)).join('')) + '</details>').join('')
+          + (P.visitCredits > 0 ? table(T('plans.job.visit'), row(T('plans.job.visit'), P.visitCredits, [], visitKnown ? 'ok' : 'wait')).replace('<thead>', '<thead class="sr-only">') : '');
+        if (at) jobs.querySelector(`details[data-group="${at}"] summary`)?.focus();
+      }
       const packs = document.getElementById('pricePacks');
       if (packs) packs.innerHTML = P.packs.map(c => {
         const p = creditsPrice(c);
-        return `<div class="pp-pack"><b>${mdEscape(T('credit.cap.chip', { n: fmtNum(c) }))}</b><span class="pp-price">${fmtNum(p.toman)} <small>${mdEscape(T('unit.toman.word'))}</small></span>`
+        return `<div class="pp-pack"><b>${mdEscape(T('credit.cap.chip', { n: fmtNum(c) }))}</b><span class="pp-price">${tomanNum(p.toman)} <small>${mdEscape(T('unit.toman.word'))}</small></span>`
           + (p.off ? `<span class="pp-off">${mdEscape(T('price.off', { n: fmtNum(p.off) }))}</span>` : `<span class="pp-off pp-off-none">${mdEscape(T('price.off.none'))}</span>`) + '</div>';
       }).join('');
       const plans = document.getElementById('pricePlans');
       if (plans) plans.innerHTML = P.plans.map(pl =>
         `<div class="pp-plan${pl.featured ? ' is-featured' : ''}">${pl.featured ? `<span class="pp-plan-tag">${mdEscape(T('plans.popular'))}</span>` : ''}<span class="pp-plan-name">${mdEscape(T('plans.name', { name: T(pl.name) }))}</span>`
-        + `<span class="pp-price">${fmtNum(planPrice(pl))} <small>${mdEscape(T('plans.permonth'))}</small></span>`
+        + `<span class="pp-price">${tomanNum(planPrice(pl))} <small>${mdEscape(T('plans.permonth'))}</small></span>`
         + `<ul><li>${mdEscape(T('plans.credits', { n: fmtNum(pl.credits), hours: fmtNum(Math.round(pl.credits / 60)) }))}</li><li>${mdEscape(T(pl.who))}</li>`
         + P.planPerks.map(x => `<li>${mdEscape(T(x))}</li>`).join('') + '</ul>'
         + (PORTAL_BASE === null ? '' : `<a class="pp-btn" data-plan="${pl.key}" data-portal href="${mdEscape(planBuyHref(pl.key))}">${mdEscape(T('plans.buy.plan'))}</a>`) + '</div>').join('');

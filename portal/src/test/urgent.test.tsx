@@ -13,7 +13,7 @@ type Handler = (body: Record<string, unknown> | undefined) => [number, unknown?]
 let me: object;
 let routes: Record<string, Handler>;
 let calls: { method: string; url: string; body: Record<string, unknown> | undefined }[];
-const PRESENCE = { online: 1, freeNow: 1, urgentFeeCredits: 30, urgentMinutes: 15, visitFeeCredits: 50 };
+const PRESENCE = { online: 1, freeNow: 1, urgentFeeCredits: 30, urgentMinutes: 15, visitFeeCredits: 50, creditToman: 7000 };
 const PROFILE = { name: "سارا", phone: "09120000000", contactMethod: "phone", address: null, devices: [] };
 
 beforeEach(() => {
