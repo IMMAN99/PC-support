@@ -59,6 +59,7 @@ const ERRORS: Record<string, string> = {
   JOB_MONEY_OPEN: "تا پول یک کارت روشن نشده (تأیید یا اعتراض)، نمی‌توانی حسابت را پاک کنی.",
   QUOTE_CHANGED: "این قیمت تغییر کرده یا دیگر معتبر نیست؛ صفحه را تازه کن.",
   QUOTE_OPEN: "اول برای هر خدمت «انجام شد» یا «انجام نشد» را بزن.",
+  INVALID_SERVICES: "یکی از خدمت‌ها عوض شده یا به این نوع درخواست نمی‌خورد. فهرست تازه شد؛ دوباره انتخاب کن.",
   SERVICE_ALREADY_OPEN: "این خدمت همین الان در فهرست است.",
   TOO_MANY_SERVICES: "بیشتر از ۱۰ خدمت هم‌زمان نمی‌شود.",
   VISIT_FEE_OPEN: "هزینهٔ آمدن کارشناس هنوز روشن نشده؛ اول «کارشناس رسید» یا «مشتری نبود» را بزن.",
@@ -298,6 +299,8 @@ export const REQUEST_TYPE: Record<string, string> = { remote: "ریموت", onsi
 export const SERVICE_GROUP: Record<string, string> = { windows: "ویندوز", software: "نرم‌افزار", network: "شبکه", security: "امنیت", files: "فایل‌ها", hardware: "سخت‌افزار", printers: "چاپگر" };
 export const SERVICE_PLACE: Record<string, string> = { any: "از راه دور یا حضوری", in_person: "فقط حضوری", office: "فقط در دفتر" };
 export const PRICE_LATER = "قیمت بعد از بررسی";
+/** The first option of the request forms, and the category of a request without services (backend/src/requests/topics.ts). */
+export const UNKNOWN_SERVICE = "نمی‌دانم، بررسی کنید";
 export const REQUEST_TOOL: Record<string, string> = { anydesk: "AnyDesk", dorsandesk: "درسان‌دسک", unknown: "نمی‌دانم" };
 export const CONTACT: Record<string, string> = { phone: "تماس تلفنی", whatsapp: "واتساپ", telegram: "تلگرام", bale: "بله" };
 export const APPOINTMENT: Record<string, string> = { office: "آوردن دستگاه به دفتر", onsite: "مراجعهٔ کارشناس" };

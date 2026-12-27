@@ -5,7 +5,7 @@ import { MemoryRouter, Route, Routes, useLocation } from "react-router";
 import { AdminRequests } from "../pages/AdminRequests";
 import { AdminApplications } from "../pages/AdminApplications";
 import { AdminAudit } from "../pages/AdminAudit";
-import { ONSITE_TOPICS, REMOTE_TOPICS } from "../fa";
+import { ONSITE_TOPICS, REMOTE_TOPICS, UNKNOWN_SERVICE } from "../fa";
 import { RequestDetail } from "../components/RequestDetail";
 import { SessionProvider } from "../session";
 
@@ -56,7 +56,7 @@ describe("S-1 admin requests", () => {
     at(<AdminRequests />, "/admin/requests");
     await screen.findByText("PC-ABC123");
     const sel = screen.getByLabelText("نوع مشکل");
-    expect(within(sel).getAllByRole("option").map((o) => o.textContent)).toEqual(["همه", ...REMOTE_TOPICS, ...ONSITE_TOPICS]);
+    expect(within(sel).getAllByRole("option").map((o) => o.textContent)).toEqual(["همه", UNKNOWN_SERVICE, ...REMOTE_TOPICS, ...ONSITE_TOPICS]);
     fireEvent.change(sel, { target: { value: ONSITE_TOPICS[0] } });
     await waitFor(() => expect(posts(REQ).at(-1)).toEqual({ topic: ONSITE_TOPICS[0], limit: 20 }));
     expect(screen.getByTestId("loc").textContent).toBe(`/admin/requests?${new URLSearchParams({ topic: ONSITE_TOPICS[0] })}`);

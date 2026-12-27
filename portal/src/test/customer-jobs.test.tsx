@@ -198,3 +198,39 @@ describe("several services on one request", () => {
     expect(screen.queryByRole("button", { name: "تأیید: شبکه" })).toBeNull();
   });
 });
+
+describe("the customer adds a service while the job runs", () => {
+  const LIST = { creditToman: 7000, services: [
+    { id: "net", group: "network", name: "اینترنت", about: null, credits: 45, place: "any" }, { id: "win", group: "windows", name: "نصب ویندوز", about: null, credits: 90, place: "in_person" },
+    { id: "p1", group: "software", name: "نرم‌افزار", about: null, credits: 30, place: "any" }] };
+  const ADD = "POST /api/customer/requests/PC-1/services";
+  beforeEach(() => { routes["GET /api/services"] = () => [200, LIST]; });
+  const open = async () => fireEvent.click(await screen.findByRole("button", { name: "اضافه کردن خدمت" }));
+  it("only what suits the request and isn't open; the price with the discount is shown and sent", async () => {
+    routes["GET /api/customer/requests/PC-1"] = () => [200, DETAIL([QUOTE({ status: "accepted", payMethod: "credits" })])];
+    show("/customer/requests/PC-1");
+    await open();
+    expect(await screen.findByRole("option", { name: "اینترنت · ۴۵ اعتبار" })).toBeTruthy();
+    for (const name of [/نصب ویندوز/, /نرم‌افزار/]) expect(screen.queryByRole("option", { name })).toBeNull();
+    fireEvent.change(screen.getByLabelText("خدمت"), { target: { value: "net" } });
+    fireEvent.change(screen.getByLabelText("تعداد: اینترنت"), { target: { value: "2" } });
+    expect(screen.getByText("با قبول کارشناس، ۴۵ اعتبار نگه داشته می‌شود.")).toBeTruthy(); // 90 − 45
+    fireEvent.click(screen.getByRole("button", { name: "اضافه کردن" }));
+    await waitFor(() => expect(calls.find((c) => `${c.method} ${c.url}` === ADD)?.body).toEqual({ id: "net", count: 2, credits: 45 }));
+    expect(await screen.findByRole("button", { name: "اضافه کردن خدمت" })).toBeTruthy(); // closed again
+  });
+  it("one that waits for the technician can be taken back; nothing to add before the job starts or after it", async () => {
+    routes["GET /api/customer/requests/PC-1"] = () => [200, DETAIL([QUOTE({ status: "asked", byCustomer: true })])];
+    const page = show("/customer/requests/PC-1");
+    fireEvent.click(await screen.findByRole("button", { name: /^حذف: / }));
+    await waitFor(() => expect(calls.find((c) => c.url.endsWith("/services/remove"))?.body).toEqual({ ids: ["q1"] }));
+    page.unmount();
+    for (const status of ["new", "resolved"]) {
+      routes["GET /api/customer/requests/PC-1"] = () => [200, DETAIL([QUOTE({ status: "declined" })], { status })];
+      const p = show("/customer/requests/PC-1");
+      expect(await screen.findByText("این قیمت را رد کردی.")).toBeTruthy();
+      expect(screen.queryByRole("button", { name: "اضافه کردن خدمت" })).toBeNull();
+      p.unmount();
+    }
+  });
+});

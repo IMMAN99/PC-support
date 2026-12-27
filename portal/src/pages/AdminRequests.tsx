@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router";
 import { api, faDate } from "../api";
-import { ONSITE_TOPICS, REMOTE_TOPICS, REQUEST_STATUS, REQUEST_TYPE, SAMPLE_LABEL } from "../fa";
+import { ONSITE_TOPICS, REMOTE_TOPICS, REQUEST_STATUS, REQUEST_TYPE, SAMPLE_LABEL, UNKNOWN_SERVICE } from "../fa";
 import { EmptyState, StatusBadge } from "../components/ui";
 import { Highlight } from "../search/Highlight";
 import { SearchBox } from "../search/SearchBox";
@@ -18,6 +18,8 @@ export function AdminRequests() {
   const status = url.get("status");
   const type = url.get("type");
   const topic = url.get("topic");
+  const [names, setNames] = useState<string[]>([]); // today's services; without them the older problem types still filter
+  useEffect(() => { api<{ services?: { name: string }[] }>("/api/services").then((x) => setNames((x.services ?? []).map((p) => p.name))).catch(() => {}); }, []);
   const s = useServerSearch<Row>("/api/admin/requests/search", { status, type, topic }, "requests", 20);
   useExpiredSession(s.errorStatus);
   const hl = s.mode === "exact" ? s.words : []; // typo matches have no exact span to mark
@@ -40,7 +42,7 @@ export function AdminRequests() {
         <label className="field"><span>نوع</span><select value={type} onChange={(e) => url.set("type", e.target.value)}>
           <option value="">همه</option>{Object.entries(REQUEST_TYPE).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
         <label className="field"><span>نوع مشکل</span><select value={topic} onChange={(e) => url.set("topic", e.target.value)}>
-          <option value="">همه</option>{[...REMOTE_TOPICS, ...ONSITE_TOPICS].map((t) => <option key={t}>{t}</option>)}</select></label>
+          <option value="">همه</option>{[...new Set([UNKNOWN_SERVICE, ...names, ...REMOTE_TOPICS, ...ONSITE_TOPICS])].map((t) => <option key={t}>{t}</option>)}</select></label>
       </div>
       <SearchBox value={s.query} onChange={s.setQuery} onClear={s.clear} state={s.state} limitError={s.limitError} total={s.total} mode={s.mode} onRetry={s.retry} errorMessage={s.errorMessage} />
       {s.state === "idle" && s.items.length === 0 && <EmptyState icon="inbox" title="موردی نیست." />}
