@@ -61,7 +61,6 @@ body.pp-body { background: var(--bg); color: var(--ink); }
 html:root :focus-visible:focus-visible:focus-visible { outline: 2px solid var(--ring-out) !important; outline-offset: 2px !important; box-shadow: 0 0 0 2px var(--ring-in);
   scroll-margin: 8px; }   /* keeps the ring (4px) clear of the viewport edge; html scroll-padding-top (V3) keeps it clear of the fixed header */
 a.sr-only[href="#main"]:focus { display: inline-flex; align-items: center; min-height: 44px; }   /* W2 task 13: the skip link is a 44 px target when shown */
-html #bookingModal [id^="serviceCard_"]:focus-visible { outline-width: 2px !important; outline-offset: 2px !important; }
 /* Decision 10 (owner, 2026-11-05; extended the same day to the floating chat launcher, which floats over the navy footer): light theme, controls inside navy areas and the launcher use the dark-theme ring. */
 html:not(.dark) :is(.pp-login-menu, .pp-cta-navy, #aiFloatingLauncherBtn) { --ring-in: #0B1424; --ring-out: #FFB48F; }
 
@@ -1487,6 +1486,29 @@ html[lang="en"] .pp-prog li::before { content: counter(s) ". "; }
 .pp-opts { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .pp-opt { position: relative; display: flex; align-items: center; gap: 12px; min-height: 72px; padding: 13px; border: 1.5px solid var(--outline); border-radius: 18px; background: transparent; color: var(--ink); font: inherit; text-align: start; cursor: pointer; transition: border-color .15s, background .15s; }
 .pp-opt:hover { background: var(--blue2); }
+.pp-opt:has(input:disabled) { opacity: .6; }
+.pp-opt input:disabled { cursor: not-allowed; }
+/* choosing services (app.js renderServicePick): the first option, then the groups */
+.pp-svc { display: grid; grid-template-columns: minmax(0, 1fr); }
+.pp-svc-pick { display: flex; align-items: center; gap: 12px; min-height: 44px; margin: 0; cursor: pointer; font-size: 15px; color: var(--ink); }
+.pp-svc-pick input { flex: none; width: 22px; height: 22px; margin: 0; accent-color: var(--orange); }
+.pp-svc-pick:has(input:disabled) { cursor: not-allowed; color: var(--soft); }
+.pp-svc-pick b { font-weight: 700; }
+.pp-svc > .pp-svc-pick { padding: 0 6px; }
+.pp-svc small { display: inline-block; white-space: nowrap; font-size: 13px; font-weight: 500; color: var(--soft); }
+.pp-svc ul { list-style: none; margin: 0; padding: 0 6px 8px; }
+.pp-svc li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 12px; align-items: center; padding: 4px 0; }
+.pp-svc li > p { grid-column: 1 / -1; margin: 0; padding-inline-start: 34px; font-size: 14px; color: var(--soft); }
+.pp-svc-price { white-space: nowrap; font-size: 14px; font-weight: 700; color: var(--ink); unicode-bidi: isolate; }
+.pp-svc li > .pp-svc-count { display: flex; align-items: center; gap: 10px; color: var(--ink); }
+.pp-svc-count b { min-width: 24px; text-align: center; font-size: 16px; }
+.pp-svc-count button { width: 44px; height: 44px; display: grid; place-items: center; border: 1.5px solid var(--outline); border-radius: 50%; background: transparent; color: var(--ink); cursor: pointer; }
+.pp-svc-count button:disabled { opacity: .45; cursor: not-allowed; }
+.pp-svc-count .pp-ic { width: 18px; height: 18px; }
+.pp-svc-go { min-height: 44px; margin: 2px 0 6px; font-size: 14px; }
+.pp-svc-sum { margin-top: 12px; font-size: 14px; color: var(--soft); }
+.pp-svc-sum b { color: var(--ink); }
+.pp-svc-sum p { margin: 0 0 6px; }
 button.pp-opt:last-child:nth-child(odd) { grid-column: 1 / -1; }
 .pp-opt-ic { flex: none; width: 44px; height: 44px; border-radius: 13px; background: var(--blue2); display: grid; place-items: center; }
 .pp-opt-ic .pp-ic { width: 22px; height: 22px; }

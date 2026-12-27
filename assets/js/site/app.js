@@ -20,7 +20,7 @@
     function fmtHours() { return T('office.hours.text'); }
     // W2 5.8: codes the site already handles. Only these may pick a message or flow; any other code counts as none.
     // CUSTOMERS_ONLY (403, a signed-in staff browser) has its own key; its Persian text equals the old «invalid» text (audit:W1A-01).
-    const API_CODE_KEYS = { PHONE_CODE_REQUIRED: K('api.error.auth'), NOT_FOUND: K('api.error.notfound'), CUSTOMERS_ONLY: K('api.error.customersOnly'), PHONE_NEEDED: K('api.error.phoneNeeded'), NOT_ENOUGH_CREDITS: K('api.error.notEnoughCredits'),
+    const API_CODE_KEYS = { PHONE_CODE_REQUIRED: K('api.error.auth'), NOT_FOUND: K('api.error.notfound'), CUSTOMERS_ONLY: K('api.error.customersOnly'), PHONE_NEEDED: K('api.error.phoneNeeded'), NOT_ENOUGH_CREDITS: K('api.error.notEnoughCredits'), INVALID_SERVICES: K('svc.changed'),
       HUMAN_CHECK_FAILED: K('humancheck.failed') };
     // W2 5.8 outcome table: result = {status, code, timedOut, aborted, networkError, offlineHint}; null = silent (our own cancellation).
     // navigator.onLine is only a hint here: it picks the wording after a request has really failed, never stops one.
@@ -1457,7 +1457,7 @@
      */
     /* ROUND-2: dropdown سفارشی مودال — همان رفتار «برآورد محدودیت‌های احتمالی قطعات»
        (toggle / select / close) ولی بدون فراخوانی شبیه‌ساز گلوگاه. */
-    const MODAL_DROPDOWNS = ['remoteOsSelect', 'remoteCategorySelect', 'remoteToolSelect', 'aiProviderSelect'];
+    const MODAL_DROPDOWNS = ['remoteOsSelect', 'remoteToolSelect', 'aiProviderSelect'];
 
     function toggleModalDropdown(key) {
       playHapticSound('click');
@@ -1487,7 +1487,7 @@
       const sp = o && o.querySelector('span');
       return sp ? sp.textContent.trim() : '';
     }
-    const DROP_KEYS = ['remoteOsSelect', 'remoteCategorySelect', 'remoteToolSelect', 'aiProviderSelect'];
+    const DROP_KEYS = ['remoteOsSelect', 'remoteToolSelect', 'aiProviderSelect'];
     function syncDropLabels() {
       DROP_KEYS.forEach(key => {
         const input = document.getElementById(key), labelEl = document.getElementById(key + '-label');
@@ -2274,6 +2274,7 @@
           lastSubmittedLast4 = (customerSession ? customerSession.phone : body.phone).slice(-4);
           return { ok: true, code: r.data.code, newPanel };
         }
+        if (apiResult(r).code === 'INVALID_SERVICES') { servicesAt = 0; await loadServices(); }   // a service was changed or withdrawn meanwhile
         // 5.8: the status row decides; the server's own text is never shown (only a whitelisted code may pick a flow)
         return { ok: false, message: apiErrorText(r), code: apiResult(r).code };
       } catch (e) {
@@ -2377,7 +2378,7 @@
 
     /* Hero: the four sample answers (approved copy) and where each "next step" leads. */
     const HERO_PROBLEMS = {
-      bsod: { label: K('hero.p.bsod.label'), causes: K('hero.p.bsod.causes'), self: K('hero.p.bsod.self'), next: K('hero.p.bsod.next'), go: () => openRemoteModal() },
+      bsod: { label: K('hero.p.bsod.label'), causes: K('hero.p.bsod.causes'), self: K('hero.p.bsod.self'), next: K('hero.p.bsod.next'), go: () => openRemoteModal('bsod') },
       slow: { label: K('hero.p.slow.label'), causes: K('hero.p.slow.causes'), self: K('hero.p.slow.self'), next: K('hero.p.slow.next'), go: () => openBookingModal('ssd') },
       wifi: { label: K('hero.p.wifi.label'), causes: K('hero.p.wifi.causes'), self: K('hero.p.wifi.self'), next: K('hero.p.wifi.next'), go: () => openBookingModal() },
       fan: { label: K('hero.p.fan.label'), causes: K('hero.p.fan.causes'), self: K('hero.p.fan.self'), next: K('hero.p.fan.next'), go: () => openBookingModal('thermal') }
@@ -2767,11 +2768,12 @@
       if (API_BASE === null || (SERVICES && Date.now() - servicesAt < 300000)) return;
       try {
         const r = await apiCall('/api/services');
-        if (r.status === 200 && r.data && Array.isArray(r.data.services)) { SERVICES = r.data.services; servicesAt = Date.now(); listState = 'ok'; setCreditToman(r.data.creditToman); return renderPricing(); }
+        if (r.status === 200 && r.data && Array.isArray(r.data.services)) { SERVICES = r.data.services; servicesAt = Date.now(); listState = 'ok'; setCreditToman(r.data.creditToman); renderServicePicks(); return renderPricing(); }
       } catch (_) {}
       if (listState !== 'wait') return;   // an older answer stays
       listState = 'fail';
       if (priceState === 'wait') priceState = 'fail';
+      renderServicePicks();
       renderPricing();
     }
     const roundToman = t => Math.round(t / 1000) * 1000;
@@ -2842,6 +2844,82 @@
         + P.planPerks.map(x => `<li>${mdEscape(T(x))}</li>`).join('') + '</ul>'
         + (PORTAL_BASE === null ? '' : `<a class="pp-btn" data-plan="${pl.key}" data-portal href="${mdEscape(planBuyHref(pl.key))}">${mdEscape(T('plans.buy.plan'))}</a>`) + '</div>').join('');
       updateCreditCalc();
+    }
+
+    /* Choosing services in both request windows (portal: ServicePicker.tsx). One choice for both, so moving from remote to in-person keeps it.
+       Without the server's list there is only the first option: the technician looks first. */
+    const SVC_MAX = 10, SVC_COUNT = 20;
+    // problems chosen elsewhere on the page, by the list's own names
+    const SVC_NAMES = { ssd: 'ارتقای SSD', thermal: 'تعویض خمیر حرارتی و سرویس فن', ram: 'ارتقای رم', mobo: 'تعمیر مادربرد و مدار تغذیه', bsod: 'رفع خطای ویندوز یا صفحهٔ آبی' };
+    const SVC_WORDS = { ssd: K('plans.job.ssd'), thermal: K('plans.job.paste'), ram: K('plans.job.ram'), mobo: K('plans.job.board'), bsod: K('plans.job.bsod') };
+    let svcChosen = {}, svcWant = null, svcHave = null;   // id → how many; a key of SVC_NAMES until the list is here; the customer's credits once asked
+    const svcSuits = (s, type) => type !== 'remote' || s.place === 'any';
+    const svcPicked = type => (SERVICES || []).filter(s => svcChosen[s.id] && svcSuits(s, type));
+    const svcBody = type => svcPicked(type).map(s => ({ id: s.id, count: svcChosen[s.id] }));
+    const svcTotal = type => svcPicked(type).reduce((n, s) => n + (s.credits || 0) * svcChosen[s.id], 0);
+    /** A window opens with this problem (or none) chosen. */
+    function svcStart(key) { svcChosen = {}; svcWant = Object.hasOwn(SVC_NAMES, key ?? '') ? key : null; }
+    function svcFindWanted() {
+      if (!svcWant || (!SERVICES && listState !== 'fail')) return;
+      const s = (SERVICES || []).find(x => x.name === SVC_NAMES[svcWant]);
+      if (s) svcChosen[s.id] = 1;
+      else {   // no list, or the service is gone: the problem goes along in words, where the visitor sees it
+        const el = document.getElementById(svcWant === 'bsod' ? 'remoteProblemInput' : 'bookOtherServiceInput');
+        if (!el.value.trim()) el.value = T(SVC_WORDS[svcWant]);
+      }
+      svcWant = null;
+    }
+    function renderServicePick(boxId, type) {
+      const box = document.getElementById(boxId);
+      if (!box) return;
+      svcFindWanted();
+      const en = curLang() === 'en', picked = svcPicked(type), total = svcTotal(type), full = picked.length >= SVC_MAX, name = s => (en && s.nameEn) || s.name;
+      const at = document.activeElement?.closest?.('#' + boxId) ? document.activeElement.id : null;
+      const tick = (id, on, off, call, text) => `<label class="pp-svc-pick"><input type="checkbox" id="${id}"${on ? ' checked' : ''}${off ? ' disabled' : ''} ${call}><span>${text}</span></label>`;
+      const row = s => {
+        const ok = svcSuits(s, type), n = ok ? svcChosen[s.id] || 0 : 0, id = `${boxId}-${mdEscape(s.id)}`, of = `data-id="${mdEscape(s.id)}"`;
+        const step = (d, icon, key, off) => `<button type="button" id="${id}-${icon}" ${of} data-step="${d}" data-onclick="svcStep(this)" aria-label="${mdEscape(T(key, { name: name(s) }))}"${off ? ' disabled' : ''}><svg class="pp-ic" aria-hidden="true" focusable="false"><use href="#ic-${icon}"/></svg></button>`;
+        return '<li>' + tick(id, n > 0, !ok || (full && !n), `${of} data-onchange="svcTick(this)"`, `<b>${mdEscape(name(s))}</b>${PRICING.places[s.place] ? ` <small>${mdEscape(T(PRICING.places[s.place]))}</small>` : ''}`)
+          + `<span class="pp-svc-price">${mdEscape(s.credits === null ? T('plans.job.later') : T('credit.cap.chip', { n: fmtNum(s.credits) }))}</span>`
+          + ((en && s.aboutEn) || s.about ? `<p>${mdEscape((en && s.aboutEn) || s.about)}</p>` : '')
+          + (n ? `<p class="pp-svc-count"><span>${mdEscape(T('svc.count'))}</span>${step(-1, 'minus', 'svc.less', n <= 1)}<b role="status">${fmtNum(n)}</b>${step(1, 'plus', 'svc.more', n >= SVC_COUNT)}</p>` : '')
+          + (ok ? '' : `<p><button type="button" class="pp-btn-ghost pp-svc-go" ${of} data-onclick="svcOnsite(this)" aria-label="${mdEscape(T('svc.onsite') + ': ' + name(s))}">${mdEscape(T('svc.onsite'))}</button></p>`) + '</li>';
+      };
+      const drawn = !!box.querySelector('details'), open = [...(box.querySelectorAll?.('details[open]') || [])].map(d => d.dataset.group);
+      box.innerHTML = tick(boxId + '-none', !picked.length, false, 'data-onchange="svcNone()"', `<b>${mdEscape(T('svc.unknown'))}</b>`)
+        + PRICING.groups.map(([g, label]) => {
+          const list = (SERVICES || []).filter(s => s.group === g), mine = list.filter(s => picked.includes(s)).length;
+          return list.length ? `<details class="pp-price-group" data-group="${g}"${(drawn ? open.includes(g) : mine) ? ' open' : ''}><summary><span>${mdEscape(T(label))}${mine ? ` <small>${mdEscape(T('svc.chosen', { n: fmtNum(mine) }))}</small>` : ''}</span></summary>`
+            + `<ul>${list.map(row).join('')}</ul>${g === 'hardware' ? `<p class="pp-win-hint">${mdEscape(T('svc.parts'))}</p>` : ''}</details>` : '';
+        }).join('')
+        + '<div class="pp-svc-sum" role="status">' + (full ? `<p>${mdEscape(T('svc.max'))}</p>` : '')
+        + (total ? `<p><b>${mdEscape(T('svc.total', { n: fmtNum(total), toman: tomanNum(total * PRICING.creditToman, listState) }))}</b> ${mdEscape(T('svc.total.note'))}</p>` : '')
+        + (total && svcHave !== null && svcHave < total ? `<p>${mdEscape(T('svc.short', { n: fmtNum(total - svcHave) }))}</p>` : '') + '</div>';
+      if (at) (document.getElementById(at) || document.getElementById(boxId + '-none'))?.focus();   // everything was drawn again: the keyboard stays where it was
+    }
+    function renderServicePicks() {
+      renderServicePick('remoteServices', 'remote'); renderServicePick('bookServices', 'onsite');
+      const count = document.getElementById('bookSelectedCountText');
+      if (count) count.textContent = bookCountText();
+    }
+    /** What the customer is short of, said early; asked once per window and only when signed in. The request can be sent either way. */
+    async function svcCredit() {
+      if (API_BASE === null || !customerSession || svcHave !== null || !Object.keys(svcChosen).length) return;
+      try { const r = await apiCall('/api/customer/credit-check'); if (r.status === 200 && Number.isInteger(r.data?.available)) { svcHave = r.data.available; renderServicePicks(); } } catch (_) {}
+    }
+    function svcSet(next) { playHapticSound('click'); svcWant = null; svcChosen = next; renderServicePicks(); svcCredit(); }
+    function svcNone() { svcSet({}); }
+    function svcToggle(id) { const { [id]: had, ...rest } = svcChosen; svcSet(had ? rest : { ...rest, [id]: 1 }); }
+    function svcCount(id, d) { svcSet({ ...svcChosen, [id]: Math.min(SVC_COUNT, Math.max(1, (svcChosen[id] || 1) + d)) }); }
+    function svcTick(el) { svcToggle(el.dataset.id); }
+    function svcStep(el) { svcCount(el.dataset.id, Number(el.dataset.step)); }
+    /** «درخواست حضوری می‌دهم» on a service that can't be done remotely: the booking window with everything chosen and written so far. */
+    function svcOnsite(el) {
+      const id = el.dataset.id;
+      svcChosen = { ...svcChosen, [id]: svcChosen[id] || 1 };
+      const told = document.getElementById('bookOtherServiceInput'), problem = document.getElementById('remoteProblemInput').value;
+      if (!told.value.trim()) told.value = problem;
+      closeRemoteModal(); openBookingModal(null, true);
     }
 
     // Remote-support panels: closed by tap on phones; at 900 px and up always open and not closable (no ::details-content, older browsers)
@@ -2939,19 +3017,10 @@
       }
     }
 
-    const SERVICES_CATALOG = {
-      ssd: { name: "ارتقای SSD", type: "خدمت" },
-      thermal: { name: "تعویض خمیر حرارتی و سرویس فن", type: "خدمت" },
-      ram: { name: "ارتقای رم", type: "خدمت" },
-      mobo: { name: "تعمیر مادربرد و مدار تغذیه", type: "خدمت" },
-other: { name: "کار دیگر", type: "توضیح تو" }
-    };
-
-    let selectedBookingServiceIds = new Set();
     let selectedBookingDateStr = "";
     let selectedBookingTimeStr = "۱۰:۰۰ الی ۱۳:۰۰";
 
-    function openBookingModal(preselectedServiceKey) {
+    function openBookingModal(serviceKey, keepServices) {
       playHapticSound('click');
       const modal = document.getElementById("bookingModal");
       if (!modal) return;
@@ -2973,22 +3042,10 @@ other: { name: "کار دیگر", type: "توضیح تو" }
       goToBookingStep(1, true);
 
       // W1-11: without a service (hero Wi-Fi step, general «رزرو نوبت حضوری» buttons) nothing is preselected
-      selectedBookingServiceIds = preselectedServiceKey && SERVICES_CATALOG[preselectedServiceKey]
-        ? new Set([preselectedServiceKey]) : new Set();
-      syncOtherServiceField();
-      updateBookingServiceCardsUI();
-    }
-
-    /* ROUND-3: گزینهٔ «سایر خدمات» فیلد توضیح را باز/بسته می‌کند */
-    function syncOtherServiceField() {
-      const wrap = document.getElementById('bookOtherServiceWrap');
-      if (!wrap) return;
-      const on = selectedBookingServiceIds.has('other');
-      wrap.classList.toggle('hidden', !on);
-      if (on) {
-        const ta = document.getElementById('bookOtherServiceInput');
-        if (ta && !ta.value) ta.focus();
-      }
+      if (keepServices !== true) svcStart(serviceKey);
+      svcHave = null;
+      document.getElementById('bookServices').innerHTML = '';   // drawn afresh: the groups with a choice open
+      renderServicePicks(); svcCredit();
     }
 
     function closeBookingModal() {
@@ -2999,39 +3056,6 @@ other: { name: "کار دیگر", type: "توضیح تو" }
         layerClose(modal);
       }
       unlockBodyScroll();
-    }
-
-    function toggleBookingService(serviceId) {
-      playHapticSound('click');
-      if (selectedBookingServiceIds.has(serviceId)) {
-        if (selectedBookingServiceIds.size > 1) {
-          selectedBookingServiceIds.delete(serviceId);
-        } else {
-          showToast(T('booking.toast.pickone'));
-          return;
-        }
-      } else {
-        selectedBookingServiceIds.add(serviceId);
-      }
-      syncOtherServiceField();
-      updateBookingServiceCardsUI();
-    }
-
-    function updateBookingServiceCardsUI() {
-      
-      Object.keys(SERVICES_CATALOG).forEach(id => {
-        const card = document.getElementById(`serviceCard_${id}`);
-        if (!card) return;
-        const isSelected = selectedBookingServiceIds.has(id);
-        card.setAttribute("aria-pressed", String(isSelected));   // site.css draws the chosen look from it
-      });
-
-      const countText = document.getElementById("bookSelectedCountText");
-      
-      if (countText) countText.textContent = selectedBookingServiceIds.size === 0
-        ? T('booking.count.none')
-        : bookCountText();
-      
     }
 
     function bookDiagnosedIssue() {
@@ -3363,13 +3387,8 @@ other: { name: "کار دیگر", type: "توضیح تو" }
         const otherRow = document.getElementById('bookSummaryOtherRow');
         const otherText = document.getElementById('bookSummaryOtherText');
         const otherVal = ((document.getElementById('bookOtherServiceInput') || {}).value || '').trim();
-        if (otherRow) otherRow.classList.toggle('hidden', !selectedBookingServiceIds.has('other'));
+        if (otherRow) otherRow.classList.toggle('hidden', !otherVal);
         if (otherText) otherText.textContent = otherVal || T('booking.summary.noother');
-
-        
-        selectedBookingServiceIds.forEach(id => {
-          
-        });
 
         if (timeSummary) timeSummary.textContent = T('booking.summary.time', { date: bookingDateLabel(selectedBookingDateObj) });
         if (countSummary) countSummary.textContent = bookCountText();
@@ -3385,8 +3404,8 @@ other: { name: "کار دیگر", type: "توضیح تو" }
       return el ? el.value : 'office';
     }
     function bookCountText() {
-      const n = selectedBookingServiceIds.size;
-      return T(n === 1 && curLang() === 'en' ? K('booking.count.one') : K('booking.count'), { n: fmtNum(n) });   // English only: Persian has no plural
+      const n = svcPicked('onsite').length;
+      return !n ? T('svc.unknown') : T(n === 1 && curLang() === 'en' ? K('booking.count.one') : K('booking.count'), { n: fmtNum(n) });   // English only: Persian has no plural
     }
     function bookPriceText() {
       return VISIT_FEE > 0 && getBookVisitChoice() === 'visit' ? T('booking.summary.price.visit', { credits: fmtNum(VISIT_FEE) }) : T('booking.summary.price');
@@ -3403,7 +3422,10 @@ other: { name: "کار دیگر", type: "توضیح تو" }
       document.getElementById('bookSummaryPriceText').textContent = bookPriceText();
     }
     function updateBookVisitChoice() {
-      const wrap = document.getElementById('bookAddressWrap');
+      const wrap = document.getElementById('bookAddressWrap'), home = document.querySelector('input[name="bookVisitChoice"][value="visit"]');
+      home.disabled = svcPicked('onsite').some(s => s.place === 'office');   // the server refuses it too
+      if (home.disabled && home.checked) document.querySelector('input[name="bookVisitChoice"][value="office"]').checked = true;
+      document.getElementById('bookOfficeOnly').classList.toggle('hidden', !home.disabled);
       const visit = getBookVisitChoice() === 'visit';
       if (!visit) setCredit('visit', null);
       renderVisitFee();
@@ -3465,16 +3487,7 @@ other: { name: "کار دیگر", type: "توضیح تو" }
         return;
       }
 
-      if (selectedBookingServiceIds.has('other')) {
-        const otherVal = (document.getElementById('bookOtherServiceInput') || {}).value || '';
-        if (otherVal.trim().length < 4) {
-          goToBookingStep(1);
-          showToast(T('booking.toast.other'));
-          const ta = document.getElementById('bookOtherServiceInput');
-          if (ta) ta.focus();
-          return;
-        }
-      }
+      if (!bookWhatOk()) { goToBookingStep(1); bookWhatOk(true); return; }
       const day = selectedBookingDateObj;
       const closedMeanwhile = () => { goToBookingStep(2); showToast(T('booking.toast.dayclosed')); };
       if (day && !officeSlotOpen(day.jy, day.jm, day.jd, selectedBookingTimeStr === '۱۰:۰۰ الی ۱۳:۰۰' ? 0 : 1)) {   // the office closed while this window was open
@@ -3497,15 +3510,14 @@ other: { name: "کار دیگر", type: "توضیح تو" }
         return;
       }
 
-      const SERVICE_NAMES = { ssd: 'ارتقای SSD', thermal: 'تعویض خمیر حرارتی و سرویس فن', ram: 'ارتقای رم', mobo: 'تعمیر مادربرد و مدار تغذیه', other: 'کار دیگر' };
       const otherText = ((document.getElementById('bookOtherServiceInput') || {}).value || '').trim();
-      const description = [deviceModel && `دستگاه: ${deviceModel}`, selectedBookingServiceIds.has('other') && otherText && `توضیح: ${otherText}`]
+      const description = [deviceModel && `دستگاه: ${deviceModel}`, otherText && `توضیح: ${otherText}`]
         .filter(Boolean).join('\n').slice(0, 1000);
       const btn = document.getElementById("bookSubmitBtn");
       if (btn) btn.disabled = true;
       const result = await submitServiceRequest({
         type: 'onsite', name: clientName, phone: clientPhone,
-        category: Array.from(selectedBookingServiceIds).map(id => SERVICE_NAMES[id] || id).join('، ').slice(0, 200),
+        services: svcBody('onsite'),
         description, preferredDay: bookingIsoDay(day), preferredDate: selectedBookingDateStr, preferredSlot: selectedBookingTimeStr,
         visitChoice, address: visitChoice === 'visit' ? bookAddress() : undefined,
         location: visitChoice === 'visit' ? window.bookMap?.point() || undefined : undefined
@@ -3516,6 +3528,7 @@ other: { name: "کار دیگر", type: "توضیح تو" }
         closedMeanwhile();
         return;
       }
+      if (!result.ok && result.code === 'INVALID_SERVICES') { goToBookingStep(1); showToast(result.message); return; }
       if (!result.ok && result.code === 'NOT_ENOUGH_CREDITS') {   // spent meanwhile: the same box, with fresh numbers
         await refreshPresence();   // the fee may have been changed, or never have arrived
         goToBookingStep('where', true);
@@ -3987,8 +4000,10 @@ other: { name: "کار دیگر", type: "توضیح تو" }
     /* Remote Modal Handlers */
     // the contact radios; the form reads the hidden field, whose value is the Persian word staff see
     function pickRemoteChannel(radio) { document.getElementById('remoteChannelSelect').value = radio.value; }
-    function openRemoteModal() {
+    function openRemoteModal(serviceKey) {
       playHapticSound('click');
+      if (serviceKey) svcStart(serviceKey);
+      svcHave = null;
       const modal = document.getElementById("remoteModal");
       if (!modal) return;
       const formView = document.getElementById("remoteFormView");
@@ -3996,6 +4011,8 @@ other: { name: "کار دیگر", type: "توضیح تو" }
       if (formView) formView.classList.remove("hidden");
       if (successView) successView.classList.add("hidden");
       renderPresence();
+      document.getElementById('remoteServices').innerHTML = '';   // drawn afresh: the groups with a choice open
+      renderServicePicks(); svcCredit();
       modal.classList.remove("hidden");
       modal.classList.add("grid");
       layerOpen(modal, document.activeElement);
@@ -4065,7 +4082,6 @@ other: { name: "کار دیگر", type: "توضیح تو" }
       const nameEl = document.getElementById("remoteNameInput");
       const phoneEl = document.getElementById("remotePhoneInput");
       const osEl = document.getElementById("remoteOsSelect");
-      const catEl = document.getElementById("remoteCategorySelect");
       const toolEl = document.getElementById("remoteToolSelect");
       const problemEl = document.getElementById("remoteProblemInput");
       const channelEl = document.getElementById("remoteChannelSelect");
@@ -4074,7 +4090,7 @@ other: { name: "کار دیگر", type: "توضیح تو" }
       const clientName = nameEl ? nameEl.value.trim() : "";
       const phone = normalizeFaDigits(phoneEl ? phoneEl.value.trim() : "");
       const osLabel = osEl ? osEl.value : "سایر / نمی‌دانم";
-      const category = catEl ? catEl.value : "سایر";
+      const what = svcPicked('remote').map(x => x.name).join('، ');
       const tool = toolEl ? toolEl.value : "";
       const problem = problemEl ? problemEl.value.trim() : "";
       const channel = channelEl ? channelEl.value : "تماس تلفنی";
@@ -4090,7 +4106,7 @@ other: { name: "کار دیگر", type: "توضیح تو" }
       if (urgent && creditState.urgent && !['ok', 'free'].includes(creditState.urgent.step) && !(await creditGate('urgent'))) return;
       result = await submitServiceRequest({
         ...(urgent ? { urgent } : {}),
-        type: 'remote', name: clientName, phone, os: osLabel, category, tool: TOOL_KEYS[tool] || 'unknown',
+        type: 'remote', name: clientName, phone, os: osLabel, services: svcBody('remote'), tool: TOOL_KEYS[tool] || 'unknown',
         contactMethod: CONTACT_KEYS[channel] || 'phone', consent: true, description: problem
       });
       } finally { if (btn) btn.disabled = false; }   // 5.8: the loading state always clears
@@ -4099,6 +4115,7 @@ other: { name: "کار دیگر", type: "توضیح تو" }
         showFormError('remoteSubmitError', result.message);   // F-01: shown once, under the form (a toast covered the button on phones)
         return;
       }
+      svcStart();   // the next request chooses again
       const code = result.code;
       const promise = urgent && URGENT_OFFER ? T('rsuccess.next.urgent', { minutes: fmtNum(URGENT_OFFER.urgentMinutes) }) : '';
       document.getElementById('remoteUrgentCheck').checked = false;   // the next request decides again
@@ -4129,7 +4146,7 @@ other: { name: "کار دیگر", type: "توضیح تو" }
       }
 
       if (handoffEl) {
-        const summary = `درخواست پشتیبانی ریموت ${code}%0Aنام: ${encodeURIComponent(clientName)}%0Aموبایل: ${phone}%0Aسیستم: ${encodeURIComponent(osLabel)}%0Aمشکل: ${encodeURIComponent(category)} — ${encodeURIComponent(problem)}%0Aابزار: ${encodeURIComponent(tool)}`;
+        const summary = `درخواست پشتیبانی ریموت ${code}%0Aنام: ${encodeURIComponent(clientName)}%0Aموبایل: ${phone}%0Aسیستم: ${encodeURIComponent(osLabel)}%0Aمشکل: ${encodeURIComponent([what, problem].filter(Boolean).join(' — '))}%0Aابزار: ${encodeURIComponent(tool)}`;
         let html = "";
         if (SITE_CONTACT.whatsapp) {
           html += `<a href="https://wa.me/${SITE_CONTACT.whatsapp}?text=${summary}" target="_blank" rel="noopener noreferrer" class="px-3.5 py-2 rounded-full bg-green-500/10 text-green-600 dark:text-green-400 text-[11px] font-bold hover:bg-green-500/20 transition">${mdEscape(T('rsuccess.whatsapp'))}</a>`;
@@ -4237,7 +4254,6 @@ other: { name: "کار دیگر", type: "توضیح تو" }
       benchTexts(benchType);
       ramTexts();
       updateDiagnosticReport();
-      updateBookingServiceCardsUI();
 
       // R1: saved theme, or auto = the device setting
       initializeTheme();
@@ -4296,7 +4312,7 @@ other: { name: "کار دیگر", type: "توضیح تو" }
     function onLanguageChange() {
       const parts = [renderCustomerSession, renderPresence, renderOfficeNow, renderIntakeHours, updateThemeUI, renderPricing, syncDropLabels,
         runBottleneckSimulation, () => benchTexts(benchType), ramTexts, heroRelabel, renderAiKeyStatus, updateChecklistProgress,
-        updateBookingServiceCardsUI, updateIntakeCheckboxesState, updateBookVisitChoice,
+        renderServicePicks, updateIntakeCheckboxesState, updateBookVisitChoice,
         () => stepsShow(stepsIndex),
         () => { const on = document.querySelector('#faqFilters .pp-filter[aria-pressed="true"]'); if (on) faqFilter(on.dataset.cat); },
         () => { if (diagStandard) updateDiagnosticReport(); },
@@ -4343,9 +4359,13 @@ other: { name: "کار دیگر", type: "توضیح تو" }
     function trackFromBookingSuccess() {
       openTrackingModalWithCode(document.getElementById('bookSuccessCode').textContent, lastSubmittedLast4);
     }
-    function bookingStep1Next() {
-      if (selectedBookingServiceIds.size) goToBookingStep('where'); else showToast(T('booking.toast.pickone'));
+    // without a chosen service the technician needs a few words
+    function bookWhatOk(show) {
+      const el = document.getElementById('bookOtherServiceInput'), ok = svcPicked('onsite').length > 0 || el.value.trim().length >= 4;
+      if (show && !ok) { showToast(T('booking.toast.other')); el.focus(); }
+      return ok;
     }
+    function bookingStep1Next() { if (bookWhatOk(true)) goToBookingStep('where'); }
     // the address as staff read it: the street, then the plate and the unit when given
     function bookAddress() {
       const val = id => document.getElementById(id).value.trim(), plate = val('bookPlateInput'), unit = val('bookUnitInput');
