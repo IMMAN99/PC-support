@@ -31,4 +31,6 @@ python data_tools.py
 python small_model.py
 ```
 
+`data/real_train.jsonl` (messages from real people, optional) is added to the training questions when it is there. It stays out of git.
+
 Rules: never tune on `human_test.jsonl`. Once it has decided a gate, a second attempt needs new questions.

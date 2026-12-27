@@ -119,27 +119,31 @@ def main(name="BAAI/bge-m3", out="models/cpu"):
 
     from data_tools import ML, read_jsonl
     from evaluate import rules, table, together
-    from small_model import Letters, Mix, Pretrained, build, decide
+    from small_model import Letters, Mix, Pretrained, build
 
-    train, real = read_jsonl(ML / "data/train.jsonl"), read_jsonl(ML / "data/human_test.jsonl")
-    texts = list({r["text"] for r in train + real})
+    train = read_jsonl(ML / "data/train.jsonl")
+    texts = list({r["text"] for r in train})
     original = SentenceTransformer(name)
     full = dict(zip(texts, original.encode(texts, normalize_embeddings=True)))
     export(original[0].auto_model.cpu().float(), json.loads(original.tokenizer.backend_tokenizer.to_str()), out)
-    print(subprocess.run([sys.executable, __file__, "--time", out], input=json.dumps([r["text"] for r in real]),
+    print(subprocess.run([sys.executable, __file__, "--time", out], input=json.dumps([r["text"] for r in train if r.get("real")] or texts),
                          capture_output=True, text=True, check=True).stdout)
     small = Small(out)
     tiny = {t: small.vector(t) for t in texts}
     print(f"same meaning as the full model: average {np.mean([full[t] @ tiny[t] for t in texts]):.3f} of 1\n")
-    seen, asked, base = {}, {}, rules(real)
+    seen = {}
     for title, vectors in {"full": full, "small": tiny}.items():
         model, t, unseen, results = build(lambda: Mix(Letters, lambda: Pretrained(vectors)), train)
         seen[f"letters + {title}"] = results
-        found = decide(model.chances(real), list(model.model.classes_), *t)
-        asked[f"letters + {title} + safety rules"] = [together(x, y) for x, y in zip(base, found)]
-    save_classifier(model, t, train[::len(train) // 40], out)   # the last one built is the shrunk one
+    ours = [r for r in train if not r.get("real")]   # the sample is stored as text, so no real person's words
+    save_classifier(model, t, ours[::max(1, len(ours) // 40)], out)   # the last one built is the shrunk one
     print(f"## {len(train)} training questions, each one unseen\n\n" + table(unseen, seen))
-    print(f"\n## {len(real)} real messages\n\n" + table(real, {"rules today": base, **asked}))
+    at = [i for i, r in enumerate(unseen) if r.get("real")]
+    if at:
+        real = [unseen[i] for i in at]
+        base = rules(real)
+        both = {n + " + safety rules": [together(x, results[i]) for x, i in zip(base, at)] for n, results in seen.items()}
+        print(f"\n## {len(real)} of them from real people\n\n" + table(real, {"rules today": base, **both}))
 
 
 if __name__ == "__main__":

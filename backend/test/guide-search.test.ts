@@ -24,6 +24,13 @@ describe("our guide model on the server", () => {
   it("gives the same chances as Python", async () => {
     assert.ok((await loadGuideSearch("test/fixtures/guide-model")).off < 0.001);
   });
+  it("adds only danger warnings to Finglish", async () => {
+    const m = await loadGuideSearch("test/fixtures/guide-model");
+    for (const text of ["laptopam roshan nemishe", "printeram kar nemikone chikar konam", "chai rikht roo laptopam", "salam doostan"]) {
+      const f = await m.search(text);
+      assert.ok(f.route === "rules" ? f.card === null : f.card!.startsWith("safety."), `${text}: ${JSON.stringify(f)}`);
+    }
+  });
   it("refuses a missing model", async () => { await assert.rejects(loadGuideSearch("test/fixtures/nothing")); });
 });
 

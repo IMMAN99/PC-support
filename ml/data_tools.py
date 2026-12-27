@@ -121,7 +121,8 @@ def main():
     test = load_cases("guide_holdout2")
     human = ML / "data/human_test.jsonl"
     guarded = test + (read_jsonl(human) if human.exists() else [])
-    train, removed = without_leaks(dedupe(drafts + old), [r["text"] for r in guarded])
+    real = ML / "data/real_train.jsonl"   # messages from real people; never in git
+    train, removed = without_leaks(dedupe(drafts + old + ([{**r, "real": True} for r in read_jsonl(real)] if real.exists() else [])), [r["text"] for r in guarded])
     write_jsonl(ML / "data/train.jsonl", train)
     write_jsonl(ML / "data/interim_test.jsonl", test)
     write_jsonl(ML / "data/passages.jsonl", kb["passages"])

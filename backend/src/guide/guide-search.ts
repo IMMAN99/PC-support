@@ -4,7 +4,8 @@ import type { InferenceSession } from "onnxruntime-node";
 import { BIAS, PIECES } from "./finglish.js";
 
 /** Our own model (trained in ml/): reads one question and names the guide card for it. The folder comes from ml/export_cpu.py. */
-export type Found = { route: "answer" | "clarify" | "unknown"; card: string | null; candidates: string[] };
+/** "rules": the model has nothing to add, so the page keeps its own answer. */
+export type Found = { route: "answer" | "clarify" | "unknown" | "rules"; card: string | null; candidates: string[] };
 
 const LONGEST = 512; // word pieces, as in ml/export_cpu.py
 const floats = (b64: string) => { const b = Buffer.from(b64, "base64"); return new Float32Array(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength)); };
@@ -88,6 +89,10 @@ export async function loadGuideSearch(folder: string) {
   let off = 0;
   for (const s of c.sample as { text: string; chances: number[] }[]) off += (await chances(s.text)).reduce((sum, p, i) => sum + Math.abs(p - s.chances[i]!), 0) / 2 / c.sample.length;
   if (!(off < 0.05)) throw new Error(`answers differ from the trained model by ${(off * 100).toFixed(1)}%`);
-  return { off, // the meaning model reads Finglish badly: on 85 real messages the letters alone were better (66 right against 61)
-    search: async (text: string) => decide(isFinglish(text) ? letters(text) : await chances(text), cards, c.danger, c.gap) };
+  return { off, search: async (text: string): Promise<Found> => {
+    if (!isFinglish(text)) return decide(await chances(text), cards, c.danger, c.gap);
+    // the meaning model reads Finglish badly, and on 186 real messages the page's rules chose cards better: the letters only add danger warnings
+    const found = decide(letters(text), cards, c.danger, c.gap);
+    return found.card?.startsWith("safety.") ? found : { route: "rules", card: null, candidates: [] };
+  } };
 }
