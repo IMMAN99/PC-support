@@ -4,14 +4,13 @@ import type { Request } from "express";
 import { writeAudit } from "../audit/audit.js";
 import { CustomerGuard } from "../customers/customer.guard.js";
 import { prisma } from "../prisma.js";
-import { acceptLines, badRequest, chargeQuote, conflict, fitsPlace, isHome, linesOff, MAX_COUNT, MAX_SERVICES, QUOTE_OPEN_STATUSES, type Tx, welcomeLeft } from "./jobs.js";
+import { acceptLines, badRequest, chargeQuote, conflict, fitsPlace, isHome, linesOff, MAX_COUNT, MAX_SERVICES, QUOTE_OPEN_STATUSES, type Tx, UUID, welcomeLeft } from "./jobs.js";
 import { readSettings } from "../policy/load.js";
 import { Prisma } from "../generated/prisma/client.js";
 import { holders, notify } from "../staff-messages/notify.js";
 
 /** One to MAX_LINES different ids. */
 const MAX_LINES = 50;
-const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 function idsOf(v: unknown): string[] {
   if (!Array.isArray(v) || !v.length || v.length > MAX_LINES || !v.every((x) => typeof x === "string" && UUID.test(x)) || new Set(v).size !== v.length) throw badRequest("INVALID_SERVICES");
   return v as string[];
@@ -41,7 +40,7 @@ export class CustomerServicesController {
   @HttpCode(201)
   async add(@Param("code") code: string, @Body() b: { id?: unknown; count?: unknown; credits?: unknown }, @Session() s: UserSession, @Req() req: Request) {
     const count = b?.count ?? 1;
-    if (typeof b?.id !== "string" || !Number.isInteger(count) || (count as number) < 1 || (count as number) > MAX_COUNT) throw badRequest("INVALID_SERVICES");
+    if (typeof b?.id !== "string" || !UUID.test(b.id) || !Number.isInteger(count) || (count as number) < 1 || (count as number) > MAX_COUNT) throw badRequest("INVALID_SERVICES");
     if (!Number.isInteger(b.credits)) throw badRequest("INVALID_TOTAL");
     const p = await prisma.priceItem.findFirst({ where: { id: b.id, active: true } }), r = await this.mine(code, [], s.user.id);
     const listCredits = (p?.credits ?? 0) * (count as number);
@@ -51,7 +50,9 @@ export class CustomerServicesController {
       const now = await tx.serviceRequest.findUniqueOrThrow({ where: { id: r.id } });
       if (!(QUOTE_OPEN_STATUSES as readonly string[]).includes(now.status)) throw conflict("REQUEST_CHANGED");
       if (!fitsPlace(now.type, isHome(now), p.place)) throw badRequest("INVALID_SERVICES");
-      if (await tx.quote.count({ where: { requestId: r.id, kind: "job", status: { in: ["asked", "sent", "accepted"] } } }) >= MAX_SERVICES) throw conflict("TOO_MANY_SERVICES");
+      const open = await tx.quote.findMany({ where: { requestId: r.id, kind: "job", status: { in: ["asked", "sent", "accepted"] } }, select: { priceItemId: true } });
+      if (open.some((q) => q.priceItemId === p.id)) throw conflict("SERVICE_ALREADY_OPEN"); // looked at here: waiting on the unique index while holding the request could lock up with an accept
+      if (open.length >= MAX_SERVICES) throw conflict("TOO_MANY_SERVICES");
       const w = await welcomeLeft(tx, r.id, s.user.id), credits = listCredits - linesOff([listCredits], w.percent, w.left)[0];
       if (credits !== b.credits) throw conflict(`TOTAL_CHANGED:${credits}`);
       // without a fixed price there is nothing to say yes to yet

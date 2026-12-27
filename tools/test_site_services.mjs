@@ -21,7 +21,7 @@ function page({ api = '', lang = 'fa', answers = [] } = {}) {
   let shown = lang;
   const ctx = {
     API_BASE: api, K: k => k, curLang: () => shown, fmtNum: n => Number(n).toLocaleString(shown === 'en' ? 'en-US' : 'fa-IR'),
-    playHapticSound() {}, bookCountText: () => '', customerSession: null, poshIcon: () => '', T: (k, v = {}) => { assert.ok(k in text, `no text for ${k}`); return text[k].replace(/\{(\w+)\}/g, (_, x) => v[x]); },
+    playHapticSound() {}, bookCountText: () => '', updateBookVisitChoice() {}, bookingSummaryTexts() {}, customerSession: null, poshIcon: () => '', T: (k, v = {}) => { assert.ok(k in text, `no text for ${k}`); return text[k].replace(/\{(\w+)\}/g, (_, x) => v[x]); },
     mdEscape: t => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;'), renderVisitFee() {}, PORTAL_BASE: null, window: {},
     apiCall: async p => { asked.push(p); const a = answers.shift(); if (typeof a === 'function') a(); return a ?? { status: 404, data: null }; },
     document: { getElementById: el, activeElement: null, querySelectorAll: q => (q.includes('creditToman') ? [rate] : []) },
@@ -130,15 +130,15 @@ test('choosing services: the number, the total, ten at most, and only what can b
   p.svcToggle(office); p.svcCount(office, 1); p.svcCount(office, 1);
   assert.deepEqual(plain(p.svcBody('remote')), [{ id: office, count: 3 }]);
   assert.deepEqual([p.svcTotal('remote'), p.svcTotal('onsite')], [90, 150]);
-  assert.match(p.els.remoteServices.innerHTML, /جمع: ۹۰ اعتبار \(۶۳۰٬۰۰۰ تومان\)/);
+  assert.match(p.els.remoteServicesSum.innerHTML, /جمع: ۹۰ اعتبار \(۶۳۰٬۰۰۰ تومان\)/);
   for (let i = 0; i < 30; i++) p.svcCount(office, 1);
   assert.equal(p.svcBody('remote')[0].count, 20);
   p.svcNone();
   assert.deepEqual(plain(p.svcBody('onsite')), []);
   for (const s of FIXTURE.services.slice(0, 10)) p.svcToggle(s.id);
-  const locked = p.els.bookServices.innerHTML.match(/<input type="checkbox"[^>]*>/g).filter(x => x.includes(' disabled')).length;
+  const locked = p.els.bookServicesList.innerHTML.match(/<input type="checkbox"[^>]*>/g).filter(x => x.includes(' disabled')).length;
   assert.equal(locked, FIXTURE.services.length - 10);
-  assert.match(p.els.bookServices.innerHTML, /بیشتر از ۱۰ خدمت/);
+  assert.match(p.els.bookServicesSum.innerHTML, /بیشتر از ۱۰ خدمت/);
 });
 
 test('without the list only the first option is there, and nothing chosen elsewhere is invented', async () => {
@@ -147,11 +147,11 @@ test('without the list only the first option is there, and nothing chosen elsewh
   p.svcStart('ram'); await p.loadServices();
   assert.equal(p.els.bookOtherServiceInput.value, 'ارتقای رم', 'the problem goes along in words');
   p.svcNone();
-  assert.equal(p.els.bookServices.innerHTML.match(/<input/g).length, 1);
-  assert.match(p.els.bookServices.innerHTML, /checked[^>]*>\s*<span><b>نمی‌دانم، بررسی کنید/);
+  assert.equal(p.els.bookServicesList.innerHTML.match(/<input/g).length, 1);
+  assert.match(p.els.bookServicesList.innerHTML, /checked[^>]*>\s*<span><b>نمی‌دانم، بررسی کنید/);
   const en = page({ lang: 'en', answers: [{ status: 200, data: FIXTURE }] });
   await en.loadServices();
-  assert.doesNotMatch(en.els.remoteServices.innerHTML, /[آ-ی]/);
+  assert.doesNotMatch(en.els.remoteServicesList.innerHTML, /[آ-ی]/);
 });
 
 test('the names other parts of the page choose by are in the server\'s first list', () => {

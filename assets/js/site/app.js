@@ -2852,25 +2852,29 @@
     // problems chosen elsewhere on the page, by the list's own names
     const SVC_NAMES = { ssd: 'ارتقای SSD', thermal: 'تعویض خمیر حرارتی و سرویس فن', ram: 'ارتقای رم', mobo: 'تعمیر مادربرد و مدار تغذیه', bsod: 'رفع خطای ویندوز یا صفحهٔ آبی' };
     const SVC_WORDS = { ssd: K('plans.job.ssd'), thermal: K('plans.job.paste'), ram: K('plans.job.ram'), mobo: K('plans.job.board'), bsod: K('plans.job.bsod') };
-    let svcChosen = {}, svcWant = null, svcHave = null;   // id → how many; a key of SVC_NAMES until the list is here; the customer's credits once asked
+    let svcChosen = {}, svcWant = null, svcHave = null, svcFor = null, svcSaid = null;   // id → how many; a key of SVC_NAMES until the list is here; the customer's credits once asked; the window that chose; words the page wrote itself
     const svcSuits = (s, type) => type !== 'remote' || s.place === 'any';
     const svcPicked = type => (SERVICES || []).filter(s => svcChosen[s.id] && svcSuits(s, type));
     const svcBody = type => svcPicked(type).map(s => ({ id: s.id, count: svcChosen[s.id] }));
+    const svcLimit = s => Math.min(SVC_COUNT, s.credits ? Math.floor(3000 / s.credits) : SVC_COUNT);   // as the server: at most 3,000 credits a service
     const svcTotal = type => svcPicked(type).reduce((n, s) => n + (s.credits || 0) * svcChosen[s.id], 0);
     /** A window opens with this problem (or none) chosen. */
-    function svcStart(key) { svcChosen = {}; svcWant = Object.hasOwn(SVC_NAMES, key ?? '') ? key : null; }
-    function svcFindWanted() {
-      if (!svcWant || (!SERVICES && listState !== 'fail')) return;
+    function svcStart(key) {
+      if (svcSaid && svcSaid.el.value === svcSaid.text) svcSaid.el.value = '';
+      svcSaid = null; svcChosen = {}; svcWant = Object.hasOwn(SVC_NAMES, key ?? '') ? key : null;
+    }
+    function svcFindWanted(now) {
+      if (!svcWant || (!SERVICES && listState !== 'fail' && !now)) return;
       const s = (SERVICES || []).find(x => x.name === SVC_NAMES[svcWant]);
       if (s) svcChosen[s.id] = 1;
       else {   // no list, or the service is gone: the problem goes along in words, where the visitor sees it
         const el = document.getElementById(svcWant === 'bsod' ? 'remoteProblemInput' : 'bookOtherServiceInput');
-        if (!el.value.trim()) el.value = T(SVC_WORDS[svcWant]);
+        if (!el.value.trim()) { el.value = T(SVC_WORDS[svcWant]); svcSaid = { el, text: el.value }; }
       }
       svcWant = null;
     }
     function renderServicePick(boxId, type) {
-      const box = document.getElementById(boxId);
+      const box = document.getElementById(boxId + 'List'), sum = document.getElementById(boxId + 'Sum');   // the sum stays the same element, so a screen reader hears its changes
       if (!box) return;
       svcFindWanted();
       const en = curLang() === 'en', picked = svcPicked(type), total = svcTotal(type), full = picked.length >= SVC_MAX, name = s => (en && s.nameEn) || s.name;
@@ -2882,25 +2886,30 @@
         return '<li>' + tick(id, n > 0, !ok || (full && !n), `${of} data-onchange="svcTick(this)"`, `<b>${mdEscape(name(s))}</b>${PRICING.places[s.place] ? ` <small>${mdEscape(T(PRICING.places[s.place]))}</small>` : ''}`)
           + `<span class="pp-svc-price">${mdEscape(s.credits === null ? T('plans.job.later') : T('credit.cap.chip', { n: fmtNum(s.credits) }))}</span>`
           + ((en && s.aboutEn) || s.about ? `<p>${mdEscape((en && s.aboutEn) || s.about)}</p>` : '')
-          + (n ? `<p class="pp-svc-count"><span>${mdEscape(T('svc.count'))}</span>${step(-1, 'minus', 'svc.less', n <= 1)}<b role="status">${fmtNum(n)}</b>${step(1, 'plus', 'svc.more', n >= SVC_COUNT)}</p>` : '')
+          + (n ? `<p class="pp-svc-count"><span>${mdEscape(T('svc.count'))}</span>${step(-1, 'minus', 'svc.less', n <= 1)}<b>${fmtNum(n)}</b>${step(1, 'plus', 'svc.more', n >= svcLimit(s))}</p>` : '')
           + (ok ? '' : `<p><button type="button" class="pp-btn-ghost pp-svc-go" ${of} data-onclick="svcOnsite(this)" aria-label="${mdEscape(T('svc.onsite') + ': ' + name(s))}">${mdEscape(T('svc.onsite'))}</button></p>`) + '</li>';
       };
       const drawn = !!box.querySelector('details'), open = [...(box.querySelectorAll?.('details[open]') || [])].map(d => d.dataset.group);
       box.innerHTML = tick(boxId + '-none', !picked.length, false, 'data-onchange="svcNone()"', `<b>${mdEscape(T('svc.unknown'))}</b>`)
         + PRICING.groups.map(([g, label]) => {
           const list = (SERVICES || []).filter(s => s.group === g), mine = list.filter(s => picked.includes(s)).length;
-          return list.length ? `<details class="pp-price-group" data-group="${g}"${(drawn ? open.includes(g) : mine) ? ' open' : ''}><summary><span>${mdEscape(T(label))}${mine ? ` <small>${mdEscape(T('svc.chosen', { n: fmtNum(mine) }))}</small>` : ''}</span></summary>`
+          return list.length ? `<details class="pp-price-group" data-group="${g}"${(drawn ? open.includes(g) : mine) ? ' open' : ''}><summary id="${boxId}-g-${g}"><span>${mdEscape(T(label))}${mine ? ` <small>${mdEscape(T('svc.chosen', { n: fmtNum(mine) }))}</small>` : ''}</span></summary>`
             + `<ul>${list.map(row).join('')}</ul>${g === 'hardware' ? `<p class="pp-win-hint">${mdEscape(T('svc.parts'))}</p>` : ''}</details>` : '';
-        }).join('')
-        + '<div class="pp-svc-sum" role="status">' + (full ? `<p>${mdEscape(T('svc.max'))}</p>` : '')
+        }).join('');
+      const said = (full ? `<p>${mdEscape(T('svc.max'))}</p>` : '')
         + (total ? `<p><b>${mdEscape(T('svc.total', { n: fmtNum(total), toman: tomanNum(total * PRICING.creditToman, listState) }))}</b> ${mdEscape(T('svc.total.note'))}</p>` : '')
-        + (total && svcHave !== null && svcHave < total ? `<p>${mdEscape(T('svc.short', { n: fmtNum(total - svcHave) }))}</p>` : '') + '</div>';
-      if (at) (document.getElementById(at) || document.getElementById(boxId + '-none'))?.focus();   // everything was drawn again: the keyboard stays where it was
+        + (total && svcHave !== null && svcHave < total ? `<p>${mdEscape(T('svc.short', { n: fmtNum(total - svcHave) }))}</p>` : '');
+      if (sum.innerHTML !== said) sum.innerHTML = said;
+      if (at) {   // everything was drawn again: the keyboard stays where it was, or on the service's tick when its button is off now
+        const el = document.getElementById(at);
+        (el && !el.disabled ? el : document.getElementById(at.replace(/-(minus|plus)$/, '')) || document.getElementById(boxId + '-none'))?.focus();
+      }
     }
     function renderServicePicks() {
       renderServicePick('remoteServices', 'remote'); renderServicePick('bookServices', 'onsite');
       const count = document.getElementById('bookSelectedCountText');
       if (count) count.textContent = bookCountText();
+      updateBookVisitChoice(); bookingSummaryTexts();   // a list that comes or changes later: the other steps say the same
     }
     /** What the customer is short of, said early; asked once per window and only when signed in. The request can be sent either way. */
     async function svcCredit() {
@@ -2910,13 +2919,13 @@
     function svcSet(next) { playHapticSound('click'); svcWant = null; svcChosen = next; renderServicePicks(); svcCredit(); }
     function svcNone() { svcSet({}); }
     function svcToggle(id) { const { [id]: had, ...rest } = svcChosen; svcSet(had ? rest : { ...rest, [id]: 1 }); }
-    function svcCount(id, d) { svcSet({ ...svcChosen, [id]: Math.min(SVC_COUNT, Math.max(1, (svcChosen[id] || 1) + d)) }); }
+    function svcCount(id, d) { svcSet({ ...svcChosen, [id]: Math.min(svcLimit(SERVICES.find(s => s.id === id)), Math.max(1, (svcChosen[id] || 1) + d)) }); }
     function svcTick(el) { svcToggle(el.dataset.id); }
     function svcStep(el) { svcCount(el.dataset.id, Number(el.dataset.step)); }
     /** «درخواست حضوری می‌دهم» on a service that can't be done remotely: the booking window with everything chosen and written so far. */
     function svcOnsite(el) {
       const id = el.dataset.id;
-      svcChosen = { ...svcChosen, [id]: svcChosen[id] || 1 };
+      if (svcPicked('onsite').length < SVC_MAX) svcChosen = { ...svcChosen, [id]: svcChosen[id] || 1 };
       const told = document.getElementById('bookOtherServiceInput'), problem = document.getElementById('remoteProblemInput').value;
       if (!told.value.trim()) told.value = problem;
       closeRemoteModal(); openBookingModal(null, true);
@@ -3043,8 +3052,9 @@
 
       // W1-11: without a service (hero Wi-Fi step, general «رزرو نوبت حضوری» buttons) nothing is preselected
       if (keepServices !== true) svcStart(serviceKey);
+      svcFor = 'onsite';
       svcHave = null;
-      document.getElementById('bookServices').innerHTML = '';   // drawn afresh: the groups with a choice open
+      document.getElementById('bookServicesList').innerHTML = '';   // drawn afresh: the groups with a choice open
       renderServicePicks(); svcCredit();
     }
 
@@ -3558,6 +3568,7 @@
         ? T('booking.success.visit')
         : T('booking.success.office');
       if (officeRow) officeRow.classList.toggle('hidden', visitChoice === 'visit');
+      document.getElementById('bookOtherServiceInput').value = '';   // the next booking says its own
       if (visitChoice === 'visit') {   // another visit in the same page may be to another home
         ['bookAddressInput', 'bookPlateInput', 'bookUnitInput'].forEach(id => { document.getElementById(id).value = ''; });
         window.bookMap?.reset();
@@ -4002,7 +4013,8 @@
     function pickRemoteChannel(radio) { document.getElementById('remoteChannelSelect').value = radio.value; }
     function openRemoteModal(serviceKey) {
       playHapticSound('click');
-      if (serviceKey) svcStart(serviceKey);
+      if (serviceKey || svcFor !== 'remote') svcStart(serviceKey);   // closed and opened again: the choices stay; another window's don't come along
+      svcFor = 'remote';
       svcHave = null;
       const modal = document.getElementById("remoteModal");
       if (!modal) return;
@@ -4011,7 +4023,7 @@
       if (formView) formView.classList.remove("hidden");
       if (successView) successView.classList.add("hidden");
       renderPresence();
-      document.getElementById('remoteServices').innerHTML = '';   // drawn afresh: the groups with a choice open
+      document.getElementById('remoteServicesList').innerHTML = '';   // drawn afresh: the groups with a choice open
       renderServicePicks(); svcCredit();
       modal.classList.remove("hidden");
       modal.classList.add("grid");
@@ -4365,7 +4377,10 @@
       if (show && !ok) { showToast(T('booking.toast.other')); el.focus(); }
       return ok;
     }
-    function bookingStep1Next() { if (bookWhatOk(true)) goToBookingStep('where'); }
+    function bookingStep1Next() {
+      if (svcWant) { svcFindWanted(true); renderServicePicks(); }   // still no list: the problem goes on in words, and a late list changes nothing
+      if (bookWhatOk(true)) goToBookingStep('where');
+    }
     // the address as staff read it: the street, then the plate and the unit when given
     function bookAddress() {
       const val = id => document.getElementById(id).value.trim(), plate = val('bookPlateInput'), unit = val('bookUnitInput');

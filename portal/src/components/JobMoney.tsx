@@ -12,7 +12,7 @@ export interface QuoteView {
   refundedAt: string | null; createdAt: string; dispute: string | null; quantity: number; byCustomer: boolean; toldAt: string | null;
   payToman?: number | null; // staff only: what the technician gets
 }
-export interface CustomerMoney { quotes: QuoteView[]; confirmHours: number; disputeHours: number; creditToman: number; welcome: { percent: number; left: number } }
+export interface CustomerMoney { quotes: QuoteView[]; home: boolean; confirmHours: number; disputeHours: number; creditToman: number; welcome: { percent: number; left: number } }
 
 const n = (v: number) => v.toLocaleString("fa-IR");
 const REMOTE_LINE = "هیچ‌وقت مستقیم به کارشناس پول نده؛ همهٔ پرداخت‌ها از طریق سایت است.";
@@ -26,15 +26,17 @@ export const feeState = (q: QuoteView) => q.refundedAt ? "برگشت داده ش
 /** «نصب آفیس × ۲» */
 export const timesName = (name: string | null, quantity = 1) => `${name ?? ""}${quantity > 1 ? ` × ${n(quantity)}` : ""}`;
 
+const noop = () => {}; // too little credit doesn't stop adding: the service waits until they buy
 /** The customer wants one more service while the job runs: they see its price here, and it is held when the technician takes it on. */
-function AddService({ onsite, home, money, busy, open, onAdd }:
-  { onsite: boolean; home: boolean; money: CustomerMoney; busy: boolean; open: string[]; onAdd: (json: Record<string, unknown>) => void }) {
+function AddService({ onsite, money, busy, open, error, onAdd, onClose }:
+  { onsite: boolean; money: CustomerMoney; busy: boolean; open: string[]; error: unknown; onAdd: (json: Record<string, unknown>) => void; onClose: () => void }) {
   const [list, setList] = useState<ServiceList | null>(null);
   const [failed, setFailed] = useState(false);
   const [id, setId] = useState(""), [count, setCount] = useState(1);
   const load = () => { setFailed(false); api<ServiceList>("/api/services").then(setList).catch(() => setFailed(true)); };
   useEffect(load, []);
-  const fits = (list?.services ?? []).filter((s) => fitsPlace(onsite ? "onsite" : "remote", home, s.place) && !open.includes(s.id)), s = fits.find((x) => x.id === id);
+  useEffect(() => { if (error instanceof ApiError && /^(TOTAL_CHANGED|INVALID_SERVICES)/.test(error.code)) load(); }, [error]); // the list on this page is old
+  const fits = (list?.services ?? []).filter((s) => fitsPlace(onsite ? "onsite" : "remote", money.home, s.place) && !open.includes(s.id)), s = fits.find((x) => x.id === id);
   const full = (s?.credits ?? 0) * count, credits = full - linesOff([full], money.welcome.percent, money.welcome.left)[0];
   if (failed) return <p className="note warn" role="status">فهرست خدمات نیامد. <button type="button" className="btn-ghost" onClick={load}>دوباره ببین</button></p>;
   return <div className="action-panel">
@@ -42,15 +44,19 @@ function AddService({ onsite, home, money, busy, open, onAdd }:
       <option value="">انتخاب کن</option>
       {Object.entries(SERVICE_GROUP).map(([g, label]) => { const rows = fits.filter((x) => x.group === g); return rows.length > 0 && <optgroup key={g} label={label}>
         {rows.map((x) => <option key={x.id} value={x.id}>{x.name} · {x.credits === null ? PRICE_LATER : `${n(x.credits)} اعتبار`}</option>)}</optgroup>; })}</select></label>
-    {s && <CountSelect name={s.name} value={count} onChange={setCount} />}
+    {s && <CountSelect name={s.name} credits={s.credits} value={count} onChange={setCount} />}
     {s && <p className="small" role="status">{s.credits === null ? PRICE_LATER : `با قبول کارشناس، ${n(credits)} اعتبار نگه داشته می‌شود.`}</p>}
-    <button type="button" className="btn-primary" disabled={busy || !s} onClick={() => onAdd({ id, count, credits })}>اضافه کردن</button>
+    {credits > 0 && <CreditCheck fee={credits} onKnown={noop} />}
+    <div className="row-actions">
+      <button type="button" className="btn-primary" disabled={busy || !s} onClick={() => onAdd({ id, count, credits })}>اضافه کردن</button>
+      <button type="button" className="btn-ghost" onClick={onClose}>انصراف</button>
+    </div>
   </div>;
 }
 
 /** The customer's money for one request: the fees, and every service with its own answer: accept some or all, confirm, dispute (services design §4–5). */
-export function JobMoney({ code, onsite, home, running, money, reload }:
-  { code: string; onsite: boolean; home: boolean; running: boolean; money: CustomerMoney; reload: () => Promise<unknown> }) {
+export function JobMoney({ code, onsite, running, money, reload }:
+  { code: string; onsite: boolean; running: boolean; money: CustomerMoney; reload: () => Promise<unknown> }) {
   const [adding, setAdding] = useState(false);
   const act = useAction();
   const [disputing, setDisputing] = useState<string | null>(null);
@@ -135,7 +141,7 @@ export function JobMoney({ code, onsite, home, running, money, reload }:
       })}</ul>}
       {confirmable.length > 1 && <button type="button" className="btn-primary" disabled={act.busy} onClick={() => void call("services/confirm", { ids: confirmable.map((q) => q.id) })}>تأیید همه</button>}
       {running && (adding
-        ? <AddService {...{ onsite, home, money }} busy={act.busy} open={jobs.filter((q) => ["asked", "sent", "accepted"].includes(q.status)).map((q) => q.priceItemId ?? "")} onAdd={(json) => void call("services", json)} />
+        ? <AddService {...{ onsite, money }} busy={act.busy} error={act.error} onClose={() => { act.setError(null); setAdding(false); }} open={jobs.filter((q) => ["asked", "sent", "accepted"].includes(q.status)).map((q) => q.priceItemId ?? "")} onAdd={(json) => void call("services", json)} />
         : <button type="button" className="btn-ghost" onClick={() => { act.setError(null); setAdding(true); }}>اضافه کردن خدمت</button>)}
       {!onsite && jobs.some((q) => q.status === "not_fixed") && <p><Link to="/customer/new?type=onsite">رزرو نوبت حضوری</Link></p>}
     </section>

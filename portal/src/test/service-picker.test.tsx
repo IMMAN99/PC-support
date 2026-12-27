@@ -79,12 +79,22 @@ describe("choosing services on a new request", () => {
     expect(body.address).toBeUndefined();
   });
   it("ten at most", async () => {
-    list = { creditToman: 7000, services: Array.from({ length: 11 }, (_, i) => S(`s${i}`, "software", `کار ${i}`, 10)) };
+    list = { creditToman: 7000, services: [...Array.from({ length: 11 }, (_, i) => S(`s${i}`, "software", `کار ${i}`, 10)), S("loc", "hardware", "در محل", 10, "in_person")] };
     show();
     await screen.findByText("کار 0");
     for (let i = 0; i < 10; i++) tick(`کار ${i}`);
     expect([box("کار 10").disabled, box("کار 9").disabled]).toEqual([true, false]);
     expect(screen.getByText("بیشتر از ۱۰ خدمت هم‌زمان نمی‌شود.")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: /^درخواست حضوری می‌دهم/, hidden: true })); // moves over, but an eleventh is not chosen
+    expect((screen.getByRole("radio", { name: "حضوری" }) as HTMLInputElement).checked).toBe(true);
+    expect(box(/^در محل/).checked).toBe(false);
+  });
+  it("a service's credits times its number stay under what the server takes", async () => {
+    list = { creditToman: 7000, services: [S("big", "software", "بزرگ", 1000)] };
+    show();
+    await screen.findByText("بزرگ");
+    tick("بزرگ");
+    expect(within(screen.getByLabelText("تعداد: بزرگ")).getAllByRole("option")).toHaveLength(3);
   });
   it("no list: only the first option, and the request still goes", async () => {
     list = null;

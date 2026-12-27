@@ -3165,8 +3165,24 @@ def booking_steps(page):
     return out
 
 
+def service_pick(page):
+    """Choosing services: the keyboard stays inside when the list is drawn again, one window's choices don't reach the other window's next request, ten at most, and a problem chosen elsewhere goes along in words when there is no list."""
+    e, out = page.evaluate, {}
+    n = lambda t: e(f"svcBody('{t}').length")
+    e("openBookingModal('ssd')"); poll(page, "() => svcBody('onsite').length === 1", 3000)
+    i = e("(svcCount(svcBody('onsite')[0].id, 1), svcBody('onsite')[0].id)"); page.focus(f"#bookServices-{i}-minus"); page.keyboard.press("Enter"); at = e("document.activeElement.id")
+    out["focus_after_the_last_minus"] = _ck(at == f"bookServices-{i}" and e("svcBody('onsite')[0].count") == 1, at)
+    page.focus("#bookServices-g-network"); e("renderServicePicks()"); out["focus_on_a_group"] = _ck(e("document.activeElement.id") == "bookServices-g-network", e("document.activeElement.id"))
+    e("closeBookingModal(); openRemoteModal()"); out["booking_choice_stays_there"] = _ck(n("remote") == 0, str(n("remote")))
+    e("svcToggle(SERVICES.find(s => s.place === 'any').id); closeRemoteModal(); openRemoteModal()"); out["opened_again_keeps"] = _ck(n("remote") == 1, str(n("remote")))
+    e("(svcNone(), SERVICES.filter(s => s.place === 'any').slice(0, 10).forEach(s => svcToggle(s.id)))"); e("document.querySelector('#remoteServices .pp-svc-go').click()"); out["ten_at_most"] = _ck(n("onsite") == 10 and page.is_visible("#bookServices"), str(n("onsite")))
+    e("closeBookingModal(); SERVICES = null; listState = 'fail'; openBookingModal('ssd')"); first = page.input_value("#bookOtherServiceInput"); e("closeBookingModal(); openBookingModal('thermal')"); then = page.input_value("#bookOtherServiceInput")
+    out["no_list_says_it_in_words"] = _ck(first and then and first != then and e("document.querySelectorAll('#bookServices input').length") == 1, f"{first} | {then}")
+    return out
+
+
 def run_booking(ctx):
-    return [_hero_case(ctx, f"booking_steps_{w}", booking_steps, w) for w in (1280, 375, 320)] + [_en_run(ctx, f"booking_steps_en_{w}", booking_steps, w) for w in (1280, 320)]
+    return [_hero_case(ctx, "service_pick", service_pick)] + [_hero_case(ctx, f"booking_steps_{w}", booking_steps, w) for w in (1280, 375, 320)] + [_en_run(ctx, f"booking_steps_en_{w}", booking_steps, w) for w in (1280, 320)]
 
 
 FAKE_FRAME = """<!doctype html><script>window.log = []; let at; const tell = m => parent.postMessage(m, '*');

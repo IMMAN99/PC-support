@@ -41,6 +41,9 @@ describe("a request with services", () => {
     const cat = async (r: { body: { code: string } }) => (await prisma.serviceRequest.findUniqueOrThrow({ where: { code: r.body.code } })).category;
     assert.deepEqual([await cat(a), await cat(b)], [UNKNOWN, "سایر"]);
     assert.equal((await linesOf(a.body.code)).length, 0);
+    const home = await customerAgent(app); await giveLot(home.userId, "purchase", 100, 7000);
+    const v = await send(home, { type: "onsite", visitChoice: "visit", address: "تهران، خیابان آزمایشی ۱", services: [] });
+    assert.deepEqual([(await home.agent.get(`/api/customer/requests/${v.body.code}`)).body.money.home, (await c.agent.get(`/api/customer/requests/${a.body.code}`)).body.money.home], [true, false]);
     assert.deepEqual(said(await send(await customerAgent(app), {})), [400, "FIELD_REQUIRED:category"]);
   });
 
@@ -50,7 +53,7 @@ describe("a request with services", () => {
     const office = await one(OFFICE), visit = { type: "onsite", visitChoice: "visit", address: "تهران، خیابان آزمایشی ۱" };
     try {
       let i = 0;
-      for (const [body, services] of [[{}, "x"], [{}, [null]], [{}, [{ id: 5 }]], [{}, [{ id: "11111111-1111-4111-8111-111111111111" }]], [{}, [{ id: hidden.id }]],
+      for (const [body, services] of [[{}, "x"], [{}, [null]], [{}, [{ id: 5 }]], [{}, [{ id: "\u0000" }]], [{}, [{ id: "11111111-1111-4111-8111-111111111111" }]], [{}, [{ id: hidden.id }]],
         [{}, [office, office]], [{}, [{ ...office, count: 0 }]], [{}, [{ ...office, count: 21 }]], [{}, [{ ...office, count: 1.5 }]],
         [{}, [await one(WINDOWS)]], [{}, [await one(FILES)]], [visit, [await one(FILES)]], [{}, Array.from({ length: 11 }, () => office)]] as [object, unknown][]) {
         const who = i++ % 4 ? c : await customerAgent(app); // five sends a minute for each person
@@ -77,6 +80,7 @@ describe("a request with services", () => {
     assert.equal((await balanceOf(c.userId)).heldForJobs, 0);
     assert.deepEqual(said(await add({ id: net, credits: 23 })), [409, "SERVICE_ALREADY_OPEN"]);
     assert.deepEqual(said(await add({ id: await priceId(WINDOWS), credits: 45 })), [400, "INVALID_SERVICES"]);
+    assert.deepEqual(said(await add({ id: "\u0000", credits: 45 })), [400, "INVALID_SERVICES"]);
     assert.deepEqual(said(await add({ id: software, count: 21, credits: 1 })), [400, "INVALID_SERVICES"]);
     assert.deepEqual(said(await add({ id: software })), [400, "INVALID_TOTAL"]);
     assert.equal((await add({ id: software, credits: 15 }, await customerAgent(app))).status, 404);
@@ -91,6 +95,27 @@ describe("a request with services", () => {
     assert.equal((await add({ id: software, credits: 15 })).status, 201);
     await prisma.serviceRequest.update({ where: { id: r.id }, data: { status: "resolved" } });
     assert.deepEqual(said(await add({ id: await priceId(OFFICE), credits: 15 })), [409, "REQUEST_CHANGED"]);
+  });
+
+  it("the discount the customer saw is used up before the technician takes the service: it asks again, nothing is held for it", async () => {
+    const { request: r, customer: c } = await claimedRequest(app, t1, { credits: 300 });
+    const add = (id: string, credits: number, count = 1) => post(c.agent, `/api/customer/requests/${r.code}/services`, { id, credits, count });
+    const net = await add(await priceId(NET), 23), big = await add(await priceId(SOFTWARE), 60, 4); // each seen with the whole discount left
+    assert.deepEqual([net.status, big.status], [201, 201], JSON.stringify([net.body, big.body]));
+    const send = async (id: string) => (await post(t1.agent, `/api/requests/${r.id}/quotes/${id}/send`)).body;
+    assert.deepEqual(await send(big.body.id), { id: big.body.id, status: "accepted", short: false });
+    assert.deepEqual(await send(net.body.id), { id: net.body.id, status: "sent", short: false });
+    assert.equal((await balanceOf(c.userId)).heldForJobs, 60);
+  });
+
+  it("a hand-back keeps the customer's yes on a service nobody took yet, and holds nothing", async () => {
+    await fullPrice(async () => {
+      const { request: r, customer: c } = await claimedRequest(app, t1, { credits: 100 });
+      const a = await post(c.agent, `/api/customer/requests/${r.code}/services`, { id: await priceId(NET), credits: 45 });
+      assert.equal((await post(t1.agent, `/api/requests/${r.id}/release`)).status, 200);
+      const q = await prisma.quote.findUniqueOrThrow({ where: { id: a.body.id } });
+      assert.deepEqual([q.status, q.agreed, q.credits, (await balanceOf(c.userId)).available], ["asked", true, 45, 100]);
+    });
   });
 
   it("without a fixed price the customer says yes only after the amount is written; ten open services at most", async () => {

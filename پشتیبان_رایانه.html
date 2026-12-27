@@ -1547,7 +1547,7 @@
       <div id="bookingStep1" class="pp-win-body">
         <h3 data-i18n="booking.step1.title">چه کاری لازم داری؟</h3>
         <p class="pp-win-lead" data-i18n="booking.step1.lead">یک یا چند مورد را انتخاب کن:</p>
-        <div id="bookServices" class="pp-svc" role="group" aria-label="چه کاری لازم داری؟" data-i18n-attr="aria-label:booking.step1.title"></div>
+        <div id="bookServices" class="pp-svc" role="group" aria-label="چه کاری لازم داری؟" data-i18n-attr="aria-label:booking.step1.title"><div id="bookServicesList"></div><div id="bookServicesSum" class="pp-svc-sum" role="status"></div></div>
 
         <!-- in their own words; needed when no service is chosen -->
         <div id="bookOtherServiceWrap">
@@ -1893,7 +1893,7 @@
         <form id="remoteForm" data-onsubmit="handleRemoteSubmit(event)" class="pp-win-body" novalidate>
           <section class="pp-part" aria-labelledby="remotePart1">
             <h4 id="remotePart1" data-i18n="rform.part.problem">مشکل تو</h4>
-            <div id="remoteServices" class="pp-svc" role="group" aria-label="چه کاری لازم داری؟" data-i18n-attr="aria-label:booking.step1.title"></div>
+            <div id="remoteServices" class="pp-svc" role="group" aria-label="چه کاری لازم داری؟" data-i18n-attr="aria-label:booking.step1.title"><div id="remoteServicesList"></div><div id="remoteServicesSum" class="pp-svc-sum" role="status"></div></div>
             <div>
               <label for="remoteProblemInput" data-i18n="rform.problem.label">مشکلت را کوتاه بنویس</label>
               <textarea id="remoteProblemInput" rows="2" maxlength="1000" placeholder="مثلاً بعد از آپدیت، صدای سیستم قطع شده یا پرینتر در شبکه دیده نمی‌شود" data-i18n-attr="placeholder:rform.problem.placeholder"></textarea>

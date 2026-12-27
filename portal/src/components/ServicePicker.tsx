@@ -8,15 +8,16 @@ export interface ServiceList { creditToman: number; services: Service[] }
 export type Chosen = Record<string, number>;
 
 const MAX_SERVICES = 10;
-const COUNTS = Array.from({ length: 20 }, (_, i) => i + 1);
+/** 20 at most, and never more than the 3,000 credits the server takes for one service. */
+const counts = (credits: number | null) => Array.from({ length: Math.min(20, credits ? Math.floor(3000 / credits) : 20) }, (_, i) => i + 1);
 const n = (v: number) => v.toLocaleString("fa-IR");
 /** As the server (backend/src/jobs/jobs.ts fitsPlace): remote takes only what can be done remotely, a home visit nothing that needs the office. */
 export const fitsPlace = (type: string, home: boolean, place: string) => (type === "remote" ? place === "any" : !home || place !== "office");
 
 /** How many of one service: a list, so the digits are Persian and nothing else can be typed. */
-export const CountSelect = ({ name, value, onChange }: { name: string; value: number; onChange: (v: number) => void }) => (
+export const CountSelect = ({ name, credits, value, onChange }: { name: string; credits: number | null; value: number; onChange: (v: number) => void }) => (
   <label className="field service-count"><span>تعداد</span><select aria-label={`تعداد: ${name}`} value={value} onChange={(e) => onChange(Number(e.target.value))}>
-    {COUNTS.map((c) => <option key={c} value={c}>{n(c)}</option>)}</select></label>);
+    {counts(credits).map((c) => <option key={c} value={c}>{n(c)}</option>)}</select></label>);
 
 /** Choosing services on a new request (services design §4). `chosen` may keep services that don't suit `type` (they show locked and aren't sent), so changing the type loses nothing.
  *  Without the list there is only the first option: the technician looks first. */
@@ -44,8 +45,8 @@ export function ServicePicker({ list, type, chosen, onChange, onOnsite }:
                 <span><strong>{s.name}</strong>{s.place !== "any" && <small className="muted"> {SERVICE_PLACE[s.place]}</small>}</span></label>
               <span className="nw">{s.credits === null ? PRICE_LATER : `${n(s.credits)} اعتبار`}</span>
               {s.about && <p className="muted small">{s.about}</p>}
-              {on && <CountSelect name={s.name} value={chosen[s.id]} onChange={(c) => set(s.id, c)} />}
-              {!ok && <p><button type="button" className="btn-ghost" aria-label={`درخواست حضوری می‌دهم: ${s.name}`} onClick={() => { set(s.id, chosen[s.id] ?? 1); onOnsite(); }}>درخواست حضوری می‌دهم</button></p>}
+              {on && <CountSelect name={s.name} credits={s.credits} value={chosen[s.id]} onChange={(c) => set(s.id, c)} />}
+              {!ok && <p><button type="button" className="btn-ghost" aria-label={`درخواست حضوری می‌دهم: ${s.name}`} onClick={() => { if (list.services.filter((x) => chosen[x.id]).length < MAX_SERVICES) set(s.id, chosen[s.id] ?? 1); onOnsite(); }}>درخواست حضوری می‌دهم</button></p>}
             </li>;
           })}</ul>
           {g === "hardware" && <p className="muted small">قیمت قطعه جداست و پیش از خرید گفته می‌شود.</p>}

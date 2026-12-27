@@ -219,6 +219,35 @@ describe("the customer adds a service while the job runs", () => {
     await waitFor(() => expect(calls.find((c) => `${c.method} ${c.url}` === ADD)?.body).toEqual({ id: "net", count: 2, credits: 45 }));
     expect(await screen.findByRole("button", { name: "اضافه کردن خدمت" })).toBeTruthy(); // closed again
   });
+  it("the price changed meanwhile: the new amount shows here too, and the next press sends it", async () => {
+    let price = 45;
+    WELCOME = NONE;
+    routes["GET /api/services"] = () => [200, { ...LIST, services: LIST.services.map((s) => (s.id === "net" ? { ...s, credits: price } : s)) }];
+    routes[ADD] = (b) => (b!.credits === price ? [201, {}] : [409, { message: `TOTAL_CHANGED:${price}` }]);
+    routes["GET /api/customer/requests/PC-1"] = () => [200, DETAIL([])];
+    show("/customer/requests/PC-1");
+    await open();
+    await screen.findByRole("option", { name: "اینترنت · ۴۵ اعتبار" });
+    fireEvent.change(screen.getByLabelText("خدمت"), { target: { value: "net" } });
+    price = 60;
+    fireEvent.click(screen.getByRole("button", { name: "اضافه کردن" }));
+    expect(await screen.findByText("با قبول کارشناس، ۶۰ اعتبار نگه داشته می‌شود.")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "اضافه کردن" }));
+    await waitFor(() => expect(calls.filter((c) => `${c.method} ${c.url}` === ADD).map((c) => c.body!.credits)).toEqual([45, 60]));
+    expect(await screen.findByRole("button", { name: "اضافه کردن خدمت" })).toBeTruthy();
+  });
+  it("too little credit is said at once; adding stays possible; it can be left", async () => {
+    routes["GET /api/customer/credit-check"] = () => [200, { available: 5, freeUrgent: false, paying: false }];
+    routes["GET /api/customer/requests/PC-1"] = () => [200, DETAIL([])];
+    show("/customer/requests/PC-1");
+    await open();
+    await screen.findByRole("option", { name: "اینترنت · ۴۵ اعتبار" });
+    fireEvent.change(screen.getByLabelText("خدمت"), { target: { value: "net" } });
+    expect(await screen.findByText("۲۳ اعتبار لازم است. تو ۵ داری و ۱۸ کم داری.")).toBeTruthy();
+    expect((screen.getByRole("button", { name: "اضافه کردن" }) as HTMLButtonElement).disabled).toBe(false);
+    fireEvent.click(screen.getByRole("button", { name: "انصراف" }));
+    expect(screen.queryByLabelText("خدمت")).toBeNull();
+  });
   it("one that waits for the technician can be taken back; nothing to add before the job starts or after it", async () => {
     routes["GET /api/customer/requests/PC-1"] = () => [200, DETAIL([QUOTE({ status: "asked", byCustomer: true })])];
     const page = show("/customer/requests/PC-1");
