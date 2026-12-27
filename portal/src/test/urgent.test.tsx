@@ -36,11 +36,11 @@ beforeEach(() => {
 const show = (p: string) => render(<SessionProvider><MemoryRouter initialEntries={[p]}><App /></MemoryRouter></SessionProvider>);
 const sent = (method: string, url: string) => calls.filter((c) => c.method === method && c.url === url);
 const SWITCH = /درخواست فوری/;
-const fee = (over: Record<string, unknown> = {}) => ({ id: "f1", kind: "urgent_fee", status: "accepted", listCredits: 30, offPercent: 0, credits: 30, reason: null, priceItemName: null,
+const fee = (over: Record<string, unknown> = {}) => ({ id: "f1", kind: "urgent_fee", status: "accepted", listCredits: 30, offPercent: 0, credits: 30, reason: null, quantity: 1, priceItemId: null, byCustomer: false, toldAt: null, priceItemName: null,
   payMethod: "credits", tomanValue: 210000, doneAt: null, chargedAt: null, refundedAt: null, createdAt: "2026-12-22T08:00:00Z", dispute: null, ...over });
 const detail = (over: Record<string, unknown>, quotes: object[]) => ({ code: "PC-AAA111", type: "remote", status: "new", urgent: true, urgentUntil: null, priority: true, category: "شبکه", description: "x",
   os: null, tool: null, contactMethod: "phone", preferredDate: null, preferredSlot: null, visitChoice: null, address: null, publicNote: null, appointment: null, createdAt: "2026-12-22T08:00:00Z",
-  events: [], money: { quotes, confirmHours: 48, disputeHours: 48 }, ...over });
+  events: [], money: { quotes, confirmHours: 48, disputeHours: 48, creditToman: 7000, welcome: { percent: 0, left: 0 } }, ...over });
 const MISSED = "کارشناس در زمان قول‌داده‌شده جواب نداد؛ هزینهٔ فوری برگشت.";
 
 describe("urgent requests: the form", () => {

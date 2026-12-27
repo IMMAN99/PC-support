@@ -72,7 +72,7 @@ export class CustomerPaymentsController {
     const holding = await prisma.quote.findMany({ where: { customerId: userId, status: { in: ["accepted", "done"] }, payMethod: "credits", credits: { gt: 0 } }, orderBy: { acceptedAt: "desc" },
       include: { request: { select: { code: true } }, dispute: { select: { status: true } } } });
     const names = new Map((await prisma.priceItem.findMany({ where: { id: { in: holding.map((q) => q.priceItemId).filter((x): x is string => !!x) } }, select: { id: true, name: true } })).map((p) => [p.id, p.name]));
-    const inProcess = holding.map((q) => ({ code: q.request.code, kind: q.kind, title: (q.priceItemId && names.get(q.priceItemId)) || q.reason, credits: q.credits, status: q.status, doneAt: q.doneAt, disputed: q.dispute?.status === "open" }));
+    const inProcess = holding.map((q) => ({ code: q.request.code, kind: q.kind, title: (q.priceItemId && names.get(q.priceItemId)) || q.reason, credits: q.credits, status: q.status, doneAt: q.doneAt, toldAt: q.toldAt, quantity: q.quantity, disputed: q.dispute?.status === "open" }));
     // credit from a job paid straight to the technician keeps that job's id when it is refunded again (refundQuote): only its first arrival names that job
     const first = await prisma.ledgerEntry.groupBy({ by: ["quoteId"], where: { userId, quoteId: { in: quotes.filter((q) => q.payMethod === "direct").map((q) => q.id) }, reason: "adjustment", change: { gt: 0 } }, _min: { createdAt: true } });
     const arrived = new Map(first.map((f) => [f.quoteId, f._min.createdAt?.getTime()]));

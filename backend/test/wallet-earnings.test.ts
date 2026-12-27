@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import type { INestApplication } from "@nestjs/common";
 import { type Agent, customerAgent, makeApp, prisma, resetAll, resetRequests } from "./helpers.js";
-import { claimedRequest, jobCast, post, type Tech } from "./job-helpers.js";
+import { claimedRequest, jobCast, post, type Tech, accept, confirm, end, fullPrice } from "./job-helpers.js";
 import { chargeQuote, chargeVisit } from "../src/jobs/jobs.js";
 import { sweepJobs } from "../src/jobs/sweep.js";
 import { isNight } from "../src/wallet/earnings.js";
@@ -32,7 +32,7 @@ describe("technicians earn on charge", () => {
   /** A done credit job of 630,000 Toman by `technicianId`, finished at `doneAt`. */
   async function doneQuote(technicianId: string, doneAt = new Date()) {
     const r = await prisma.serviceRequest.create({ data: { code: `WE-${Math.random().toString(36).slice(2, 10)}`, type: "remote", category: "x", description: "y", customerId, assigneeId: technicianId, status: "resolved" } });
-    return prisma.quote.create({ data: { requestId: r.id, kind: "job", customerId, listCredits: 90, credits: 90, status: "done", payMethod: "credits", tomanValue: 630000, technicianId, doneAt } });
+    return prisma.quote.create({ data: { requestId: r.id, kind: "job", customerId, listCredits: 90, credits: 90, status: "done", payMethod: "credits", tomanValue: 630000, technicianId, doneAt, toldAt: doneAt } });
   }
   const charge = (id: string) => prisma.$transaction((tx) => chargeQuote(tx, id, "customer"));
   const earning = (quoteId: string) => prisma.techWalletEntry.findMany({ where: { quoteId, reason: "job_earning" } });
@@ -40,11 +40,10 @@ describe("technicians earn on charge", () => {
   it("customer confirm earns 70%", async () => {
     const { request, customer } = await claimedRequest(app, t1, { credits: 100 });
     const q = await post(t1.agent, `/api/requests/${request.id}/quote`, { credits: 90, reason: "کار" });
-    await prisma.quote.update({ where: { id: q.body.id }, data: { offPercent: 0 } });
-    await post(customer.agent, `/api/customer/requests/${request.code}/quotes/${q.body.id}/accept`);
-    await post(t1.agent, `/api/requests/${request.id}/quote/done`, { note: "انجام شد" });
-    await prisma.quote.update({ where: { id: q.body.id }, data: { doneAt: new Date(tehran(12, 0).getTime() - 24 * HOUR) } }); // daytime: no night bonus
-    assert.equal((await post(customer.agent, `/api/customer/requests/${request.code}/quotes/${q.body.id}/confirm`)).status, 200);
+    await accept(customer, request.code, q.body.id);
+    await end(t1, request.id);
+    await prisma.quote.update({ where: { id: q.body.id }, data: { doneAt: new Date(tehran(12, 0).getTime() - 24 * HOUR), toldAt: new Date(tehran(12, 0).getTime() - 24 * HOUR) } }); // daytime: no night bonus
+    assert.equal((await confirm(customer, request.code, q.body.id)).status, 200);
     const quote = await prisma.quote.findUniqueOrThrow({ where: { id: q.body.id } });
     const [e] = await earning(q.body.id);
     assert.deepEqual([e.technicianId, e.change], [t1.userId, Math.floor(quote.tomanValue! * 70 / 100)]);
@@ -203,9 +202,8 @@ describe("technicians earn on charge", () => {
   it("direct-paid done earns nothing and owes 95,000", async () => {
     const { request, customer } = await claimedRequest(app, t1, { credits: 100, type: "onsite" });
     const q = await post(t1.agent, `/api/requests/${request.id}/quote`, { credits: 90, reason: "کار حضوری" });
-    await prisma.quote.update({ where: { id: q.body.id }, data: { offPercent: 0, credits: 90 } });
-    await post(customer.agent, `/api/customer/requests/${request.code}/quotes/${q.body.id}/accept`, { pay: "direct" });
-    await post(t1.agent, `/api/requests/${request.id}/quote/done`, { note: "انجام شد" });
+    await fullPrice(() => accept(customer, request.code, q.body.id, { pay: "direct" }));
+    await end(t1, request.id);
     const lines = await prisma.techWalletEntry.findMany({ where: { quoteId: q.body.id } });
     assert.deepEqual(lines.map((l) => [l.reason, l.change]), [["direct_job_share", -95000]]);
     assert.ok(await prisma.auditLog.findFirst({ where: { action: "wallet.direct_share", target: t1.userId } }));

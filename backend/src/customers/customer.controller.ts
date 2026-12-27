@@ -1,6 +1,6 @@
 import { BadRequestException, Body, ConflictException, Controller, Delete, ForbiddenException, Get, HttpCode, NotFoundException, Param, Patch, Post, Req, UseGuards } from "@nestjs/common";
 import { RECHECK_MS } from "../payments/settle.js";
-import { jobMoneyOpen, quotesOf, releaseLiveQuotes } from "../jobs/jobs.js";
+import { jobMoneyOpen, quotesOf, releaseLiveQuotes, welcomeLeft } from "../jobs/jobs.js";
 import { readSettings } from "../policy/load.js";
 import { Session, type UserSession } from "@thallesp/nestjs-better-auth";
 import type { Request } from "express";
@@ -179,7 +179,7 @@ export class CustomerController {
       publicNote: r.publicNote, appointment: r.status === "appointment_scheduled" && r.appointmentAt ? { kind: r.appointmentKind, at: r.appointmentAt } : null,
       lostDay: isOfficeVisit(r) ? r.lostDay?.toISOString().slice(0, 10) ?? null : null, canChangeDay: dayRefusal(r) === null, canCancel: r.status === "new" || (officeCancellable(r) && !quotes.some((q) => q.kind === "job" && q.status === "accepted")),
       createdAt: r.createdAt, erased: r.personalDataErasedAt !== null,
-      money: { quotes, confirmHours: settings["jobs.confirm_hours"], disputeHours: settings["jobs.dispute_hours"], creditToman: settings["credits.toman"] },   // A-46: lets the panel say «پاک شده» instead of showing blanks
+      money: { quotes, confirmHours: settings["jobs.confirm_hours"], disputeHours: settings["jobs.dispute_hours"], creditToman: settings["credits.toman"], welcome: await welcomeLeft(prisma, r.id, s.user.id) },   // A-46: lets the panel say «پاک شده» instead of showing blanks
       // Staff notes stay internal: only the customer's own notes come back.
       events: events.map((e) => ({ toStatus: e.toStatus, createdAt: e.createdAt, byCustomer: e.byCustomer, note: e.byCustomer ? e.note : null, timeLost: !e.byCustomer && e.note === TIME_LOST })),
     };
@@ -229,7 +229,7 @@ export class CustomerController {
       if (officeCancellable(r)) {
         // Price rows before the request row, as everywhere a price can be live. With an accepted price the work may be done already
         // (the device was brought, a second time was set), so staff end it, not the customer alone.
-        const live = await tx.$queryRaw<{ held: boolean }[]>`SELECT kind = 'job' AND status = 'accepted' AS held FROM quote WHERE "requestId" = ${r.id} AND status IN ('sent', 'accepted') ORDER BY id FOR UPDATE`;
+        const live = await tx.$queryRaw<{ held: boolean }[]>`SELECT kind = 'job' AND status = 'accepted' AS held FROM quote WHERE "requestId" = ${r.id} AND status IN ('asked', 'sent', 'accepted') ORDER BY id FOR UPDATE`;
         if (live.some((q) => q.held)) throw new ConflictException("PRICE_HELD");
       }
       // status check inside the update: a technician claiming at the same moment wins, the cancel then fails

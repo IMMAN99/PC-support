@@ -3,7 +3,7 @@ import { after, before, beforeEach, describe, it } from "node:test";
 import assert from "node:assert/strict";
 import type { INestApplication } from "@nestjs/common";
 import { type Agent, approvedTechnician, createRequest, customerAgent, makeApp, prisma, resetAll, resetRequests, signIn } from "./helpers.js";
-import { claimedRequest, post, type Tech } from "./job-helpers.js";
+import { claimedRequest, post, type Tech, accept, refuse } from "./job-helpers.js";
 import { giveLot, staff, VALID_SHEBA } from "./money-helpers.js";
 import { fresh, reservation } from "./reservation-helpers.js";
 import { releaseHeldWork } from "../src/applications/transitions.js";
@@ -177,12 +177,12 @@ describe("who gets a message about what", () => {
     it("the customer's answers: price, note, dispute", async () => {
       const { request: r, customer: c } = await claimedRequest(app, t1, { credits: 200 }); await clear();
       const a = await price(r.id, t1.userId, c.userId), url = `/api/customer/requests/${r.code}`;
-      await post(c.agent, `${url}/quotes/${a.id}/decline`).expect(200);
+      assert.equal((await refuse(c, r.code, a.id)).status, 200);
       assert.deepEqual([await got("price_refused", r.id), await all()], [["t1"], ["price_refused"]]);
-      await post(c.agent, `${url}/quotes/${a.id}/decline`).expect(409);
+      assert.equal((await refuse(c, r.code, a.id)).status, 409);
       assert.equal((await all()).length, 1);
       const b = await price(r.id, t1.userId, c.userId); await clear();
-      await post(c.agent, `${url}/quotes/${b.id}/accept`).expect(200);
+      assert.equal((await accept(c, r.code, b.id)).status, 200);
       assert.deepEqual([await got("price_accepted", r.id), await all()], [["t1"], ["price_accepted"]]);
       await clear();
       await post(c.agent, `${url}/notes`, { body: "سلام" }).expect(201);
@@ -194,7 +194,7 @@ describe("who gets a message about what", () => {
     it("a price not taken because the credit is too low leaves no message", async () => {
       const { request: r, customer: c } = await claimedRequest(app, t1); await clear();
       const a = await price(r.id, t1.userId, c.userId);
-      await post(c.agent, `/api/customer/requests/${r.code}/quotes/${a.id}/accept`).expect(409);
+      assert.equal((await accept(c, r.code, a.id)).status, 409);
       assert.deepEqual(await all(), []);
     });
     it("the customer cancels, chooses another day, or deletes the account", async () => {

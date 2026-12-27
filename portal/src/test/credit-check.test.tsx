@@ -16,7 +16,7 @@ beforeEach(() => {
   credit = { available: 20, freeUrgent: false, paying: false }; post = [201, { code: "PC-1" }]; calls = []; type = "remote"; payments = []; time = 0; never = false;
   vi.spyOn(performance, "now").mockImplementation(() => time);
   sessionStorage.clear();
-  quote = { id: "q1", kind: "job", status: "sent", listCredits: 30, offPercent: 0, credits: 30, reason: null, priceItemName: "نصب ویندوز", payMethod: null, tomanValue: null, doneAt: null,
+  quote = { id: "q1", kind: "job", status: "sent", listCredits: 30, offPercent: 0, credits: 30, reason: null, quantity: 1, priceItemId: "p1", byCustomer: false, toldAt: null, priceItemName: "نصب ویندوز", payMethod: null, tomanValue: null, doneAt: null,
     chargedAt: null, refundedAt: null, createdAt: "2026-12-17T08:00:00Z", dispute: null };
   globalThis.fetch = vi.fn(async (u: string, init?: RequestInit) => {
     const url = String(u), method = init?.method ?? "GET", body = init?.body ? JSON.parse(String(init.body)) : undefined;
@@ -32,7 +32,7 @@ beforeEach(() => {
       : url === "/api/customer/credits" ? [200, { creditToman: 7000, confirmHours: 48, inProcess: [], available: 20, cashable: 0, held: 0, history: [], payments, cashouts: [] }]
       : method === "POST" ? post
       : url === "/api/customer/requests/PC-1" ? [200, { code: "PC-1", type, status: "in_progress", category: "x", description: "x", os: null, tool: null, contactMethod: null, preferredDate: null, preferredSlot: null,
-          visitChoice: null, address: null, publicNote: null, appointment: null, createdAt: "2026-12-17T07:00:00Z", events: [], money: { quotes: [quote], confirmHours: 48, disputeHours: 48 } }]
+          visitChoice: null, address: null, publicNote: null, appointment: null, createdAt: "2026-12-17T07:00:00Z", events: [], money: { quotes: [quote], confirmHours: 48, disputeHours: 48, creditToman: 7000, welcome: { percent: 0, left: 0 } } }]
       : [404, {}];
     return new Response(JSON.stringify(out), { status });
   }) as unknown as typeof fetch;

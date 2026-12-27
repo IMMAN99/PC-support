@@ -719,6 +719,7 @@ enum QuoteKind {
 }
 
 enum QuoteStatus {
+  asked // chosen by the customer, not answered by the technician yet
   sent
   accepted
   declined
@@ -827,7 +828,10 @@ model Quote {
   deviceId     String?
   priceItemId  String?
   reason       String?
-  listCredits  Int
+  quantity     Int            @default(1)
+  byCustomer   Boolean        @default(false) // the customer wants this service: it waits for the next technician if this one leaves
+  agreed       Boolean        @default(false) // the customer already said yes to `credits`; held when the technician takes it
+  listCredits  Int // 0 on an asked line: no fixed price, the technician writes it
   offPercent   Int            @default(0)
   credits      Int
   status       QuoteStatus
@@ -836,6 +840,7 @@ model Quote {
   creditToman  Int            @default(7000) // the credit price on the day the customer accepted
   acceptedAt   DateTime?
   doneAt       DateTime?
+  toldAt       DateTime? // when the customer was told; the time to confirm and to object starts here
   chargedAt    DateTime?
   chargedBy    String?
   refundedAt   DateTime?

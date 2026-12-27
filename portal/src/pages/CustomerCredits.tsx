@@ -3,12 +3,12 @@ import { FreshError } from "../components/FreshError";
 import { Link, useSearchParams } from "react-router";
 import { api, faDate, faDigits, latinDigits, siteUrl } from "../api";
 import { ErrorNote, Icon, useAction } from "../components/ui";
-import { hoursLeft } from "../components/JobMoney";
+import { hoursLeft, timesName } from "../components/JobMoney";
 import { PlanCard } from "../components/PlanCard";
 
 interface Credits {
   available: number; cashable: number; held: number; heldForJobs?: number; creditToman: number; confirmHours: number;
-  inProcess: { code: string; kind: "job" | "visit_fee" | "urgent_fee"; title: string | null; credits: number; status: string; doneAt: string | null; disputed: boolean }[];
+  inProcess: { code: string; kind: "job" | "visit_fee" | "urgent_fee"; title: string | null; credits: number; status: string; doneAt: string | null; toldAt: string | null; quantity: number; disputed: boolean }[];
   history: { at: string; change: number; reason: string; note: string | null; source?: string | null; requestCode?: string | null }[];
   payments: { id: string; credits: number; amountToman: number; status: string; createdAt: string; plan?: "home" | "office" | null }[];
   cashouts: { id: string; credits: number; amountToman: number; status: string; createdAt: string; shebaLast4: string }[];
@@ -24,7 +24,7 @@ const NEEDED = "pp-credit-needed";   // this tab was opened by a page that waits
 /** What a line in process waits for. */
 const waits = (x: Credits["inProcess"][number], hours: number) => x.disputed ? "اعتراض در حال بررسی است"
   : x.kind === "visit_fee" ? "نگه داشته شده تا آمدن کارشناس" : x.kind === "urgent_fee" ? "نگه داشته شده تا قبول کارشناس"
-  : x.status === "done" ? `تمام شد؛ منتظر تأیید تو (${n(hoursLeft(x.doneAt, hours))} ساعت مانده)` : "کار در حال انجام است";
+  : x.status === "done" ? `تمام شد؛ منتظر تأیید تو${x.toldAt ? ` (${n(hoursLeft(x.toldAt, hours))} ساعت مانده)` : ""}` : "کار در حال انجام است";
 const session = { get: () => { try { return sessionStorage.getItem(NEEDED); } catch { return null; } }, set: (on: boolean) => { try { if (on) sessionStorage.setItem(NEEDED, "1"); else sessionStorage.removeItem(NEEDED); } catch { /* storage off: no hint */ } } };
 const OPEN = ["requested", "prepared", "approved"];
 
@@ -81,7 +81,7 @@ export function CustomerCredits() {
         {c.inProcess.length > 0 && <section className="card">
           <h2><Icon name="clock" />در جریان</h2>
           <ul className="plain">{c.inProcess.map((x, i) => <li key={i}><Link className="process-row" to={`/customer/requests/${x.code}`}>
-            <span><strong>{x.kind === "visit_fee" ? "هزینهٔ آمدن کارشناس" : x.kind === "urgent_fee" ? "هزینهٔ فوری" : x.title}</strong> · <span className="mono nw">{x.code}</span></span>
+            <span><strong>{x.kind === "visit_fee" ? "هزینهٔ آمدن کارشناس" : x.kind === "urgent_fee" ? "هزینهٔ فوری" : timesName(x.title, x.quantity)}</strong> · <span className="mono nw">{x.code}</span></span>
             <span className="nw">{n(x.credits)} اعتبار</span>
             <span className="muted small">{waits(x, c.confirmHours)}</span>
           </Link></li>)}</ul>

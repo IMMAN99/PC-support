@@ -58,10 +58,11 @@ const ERRORS: Record<string, string> = {
   HOLDER_NAME_REQUIRED: "نام صاحب حساب را بنویس.",
   JOB_MONEY_OPEN: "تا پول یک کارت روشن نشده (تأیید یا اعتراض)، نمی‌توانی حسابت را پاک کنی.",
   QUOTE_CHANGED: "این قیمت تغییر کرده یا دیگر معتبر نیست؛ صفحه را تازه کن.",
-  QUOTE_OPEN: "مشتری قیمت را قبول کرده؛ اول «انجام شد» یا «حل نشد» را بزن.",
+  QUOTE_OPEN: "اول برای هر خدمت «انجام شد» یا «انجام نشد» را بزن.",
+  SERVICE_ALREADY_OPEN: "این خدمت همین الان در فهرست است.",
+  TOO_MANY_SERVICES: "بیشتر از ۱۰ خدمت هم‌زمان نمی‌شود.",
   VISIT_FEE_OPEN: "هزینهٔ آمدن کارشناس هنوز روشن نشده؛ اول «کارشناس رسید» یا «مشتری نبود» را بزن.",
   REQUEST_CHANGED: "این درخواست دیگر دست همان کارشناس نیست یا بسته شده؛ قیمت تازه لازم است.",
-  WELCOME_USED: "تخفیف اولین کار قبلاً استفاده شده؛ کارشناس باید قیمت تازه بفرستد.",
   DISPUTE_EXISTS: "برای این کار قبلاً اعتراض ثبت شده.",
   DISPUTE_CLOSED: "مهلت اعتراض تمام شده است.",
   NOT_DISPUTABLE: "برای این مورد نمی‌شود اعتراض کرد.",
@@ -70,8 +71,6 @@ const ERRORS: Record<string, string> = {
   INVALID_DEVICE: "شناسهٔ دستگاه درست نیست (۴ تا ۴۰ حرف و رقم).",
   PRICE_KIND: "این کار برای نوع این درخواست نیست.",
   INVALID_QUOTE: "قیمت درست نیست؛ اعتبار ۱ تا ۳۰۰۰ و دلیل دست‌کم ۳ حرف.",
-  QUOTE_ACCEPTED: "مشتری قیمت قبلی را قبول کرده؛ قیمت تازه نمی‌شود فرستاد.",
-  NO_ACCEPTED_QUOTE: "قیمتِ قبول‌شده‌ای نیست.",
   VISIT_NOT_DUE: "اول زمان ویزیت را ثبت کن؛ هزینهٔ آمدن فقط بعد از رسیدن آن زمان روشن می‌شود.",
   DOCUMENTS_REQUIRED: "برای کار حضوری، گواهی عدم سوءپیشینه، مدرک نشانی و قرارداد باید در پرونده‌ات باشد؛ آن‌ها را با «درخواست اصلاح» بفرست.",
   NO_VISIT_FEE: "هزینهٔ آمدنی برای روشن کردن نیست.",
@@ -272,6 +271,7 @@ export function errorText(code: string, status?: number): string {
   if (code.startsWith("POLICY_DENIED:")) return policyText(code.slice(14));
   if (code.startsWith("OWNER_SKIP:")) return policyText(code.slice(11).split(",")[0]);
   if (code.startsWith("PRICE_CHANGED:")) return `قیمت همین الان عوض شد؛ مبلغ تازه ${Number(code.slice(14)).toLocaleString("fa-IR")} تومان است. اگر موافقی، دوباره بزن.`;
+  if (code.startsWith("TOTAL_CHANGED:")) return `جمع عوض شد و حالا ${Number(code.slice(14)).toLocaleString("fa-IR")} اعتبار است. اگر موافقی، دوباره بزن.`;
   if (code.startsWith("REAPPLY_AFTER:")) return "هنوز نمی‌توانی دوباره درخواست بدهی؛ ۳۰ روز بعد از رد درخواست امکانش هست.";
   if (code.startsWith("MOVE_NOT_ALLOWED") || code === "STATUS_CHANGED") return "وضعیت این درخواست اجازهٔ این کار را نمی‌دهد. صفحه را تازه کن.";
   if (code.startsWith("RELEASE_AFTER:")) return `هنوز ۱۵ دقیقه از انتظار برای مشتری نگذشته؛ از ${new Date(code.slice(14)).toLocaleTimeString("fa-IR", { timeZone: "Asia/Tehran", hour: "2-digit", minute: "2-digit" })} می‌توانی آزادش کنی.`;

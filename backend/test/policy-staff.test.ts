@@ -165,7 +165,7 @@ describe("staff roles and settings endpoints", () => {
     assert.deepEqual(all, { stage: 0, "separation.strict": false, "limits.refund_credits": 50, "limits.goodwill_credits": 45,
       "cashout.sources": ["refund"], "limits.cashout_toman": 2_000_000,
       "jobs.free_check_minutes": 15, "jobs.confirm_hours": 48, "jobs.dispute_hours": 48, "jobs.visit_fee_credits": 50,
-      "jobs.welcome_off_percent": 50, "jobs.company_share_percent": 15,
+      "jobs.welcome_off_percent": 50, "jobs.welcome_max_credits": 60, "jobs.company_share_percent": 15,
       "plans.priority_per_month": 4, "plans.reminder_days": 3, "plans.device_changes_per_month": 1,
       "pay.share_percent": 70, "pay.senior_bonus_percent": 3, "pay.night_bonus_percent": 5, "pay.night_from_hour": 22, "pay.night_to_hour": 7,
       "pay.min_withdrawal_toman": 500000, "pay.debt_limit_toman": 2000000, "pay.sheba_wait_days": 7, "limits.payout_toman": 20000000,

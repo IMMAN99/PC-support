@@ -90,7 +90,7 @@ describe("customer plan card", () => {
   });
   it("priority badge on a request", async () => {
     routes["GET /api/customer/requests/R-1"] = () => [200, { code: "R-1", type: "remote", status: "new", priority: true, category: "x", description: "", os: null, tool: null,
-      contactMethod: null, preferredDate: null, preferredSlot: null, visitChoice: null, address: null, events: [], notes: [], money: { quotes: [], disputeHours: 48, confirmHours: 48 } }];
+      contactMethod: null, preferredDate: null, preferredSlot: null, visitChoice: null, address: null, events: [], notes: [], money: { quotes: [], disputeHours: 48, confirmHours: 48, creditToman: 7000, welcome: { percent: 0, left: 0 } } }];
     show("/customer/requests/R-1");
     expect(await screen.findByText("اولویت")).toBeTruthy();
   });

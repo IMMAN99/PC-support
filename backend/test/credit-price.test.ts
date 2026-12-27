@@ -3,7 +3,7 @@ import { after, afterEach, before, describe, it } from "node:test";
 import assert from "node:assert/strict";
 import type { INestApplication } from "@nestjs/common";
 import { type Agent, customerAgent, makeApp, ORIGIN, prisma, resetAll, resetRequests } from "./helpers.js";
-import { claimedRequest, type Customer, jobCast, post, type Tech } from "./job-helpers.js";
+import { claimedRequest, type Customer, jobCast, post, type Tech, end, accept, confirm } from "./job-helpers.js";
 import { giveLot, staff } from "./money-helpers.js";
 import { fakeGateway, useGateway, type FakeGateway } from "../src/payments/gateway.js";
 import { settlePayment } from "../src/payments/settle.js";
@@ -27,11 +27,11 @@ describe("the credit price is a setting", () => {
   const buy = (c: Customer, body: object) => post(c.agent, "/api/customer/payments", body as Record<string, unknown>);
   const noDiscount = () => prisma.setting.create({ data: { key: "jobs.welcome_off_percent", value: 0, updatedBy: "test" } });
   /** A job of `credits` for `c`, priced and accepted. */
-  const accepted = async (credits: number, c: Customer, accept: Record<string, unknown> = {}, type?: "onsite") => {
+  const accepted = async (credits: number, c: Customer, body: Record<string, unknown> = {}, type?: "onsite") => {
     const { request } = await claimedRequest(app, t1, { customer: c, type });
     const q = await post(t1.agent, `/api/requests/${request.id}/quote`, { credits, reason: "کار آزمایشی" });
     const url = `/api/customer/requests/${request.code}/quotes/${q.body.id}`;
-    return { request, id: q.body.id as string, url, res: await post(c.agent, `${url}/accept`, accept) };
+    return { request, id: q.body.id as string, url, res: await accept(c, request.code, q.body.id, body) };
   };
   const earned = async (quoteId: string) => (await prisma.techWalletEntry.findFirstOrThrow({ where: { quoteId, reason: "job_earning" } })).change;
 
@@ -80,8 +80,8 @@ describe("the credit price is a setting", () => {
     const j = await accepted(30, c);
     assert.equal(j.res.status, 200);
     await set(9000);
-    assert.equal((await post(t1.agent, `/api/requests/${j.request.id}/quote/done`, { note: "انجام شد" })).status, 200);
-    assert.equal((await post(c.agent, `${j.url}/confirm`)).status, 200);
+    assert.equal((await end(t1, j.request.id)).status, 200);
+    assert.equal((await confirm(c, j.request.code, j.id)).status, 200);
     const q = await prisma.quote.findUniqueOrThrow({ where: { id: j.id } });
     assert.deepEqual([q.tomanValue, q.creditToman], [225_000, 8000]);
     const pct = JSON.parse(JSON.stringify((await prisma.auditLog.findFirstOrThrow({ where: { action: "wallet.earned", details: { path: ["quoteId"], equals: j.id } } })).details)).percent as number;
@@ -95,8 +95,8 @@ describe("the credit price is a setting", () => {
     await giveLot(c.userId, "goodwill", 20, 0);
     const j = await accepted(20, c);
     await set(9000);
-    await post(t1.agent, `/api/requests/${j.request.id}/quote/done`, { note: "انجام شد" });
-    assert.equal((await post(c.agent, `${j.url}/confirm`)).status, 200);
+    await end(t1, j.request.id);
+    assert.equal((await confirm(c, j.request.code, j.id)).status, 200);
     assert.ok([98_000, 105_000].includes(await earned(j.id)), "20 × 7,000 × 70% (75% at night)");
   });
 
@@ -106,8 +106,8 @@ describe("the credit price is a setting", () => {
     const stale = await accepted(40, c, { pay: "direct", amountToman: 270_000 }, "onsite");
     assert.deepEqual(said(stale.res), [409, "PRICE_CHANGED:280000"]);
     assert.equal((await prisma.quote.findUniqueOrThrow({ where: { id: stale.id } })).status, "sent");
-    assert.equal((await post(c.agent, `${stale.url}/accept`, { pay: "direct", amountToman: 280_000 })).status, 200);
-    await post(t1.agent, `/api/requests/${stale.request.id}/quote/done`, { note: "انجام شد" });
+    assert.equal((await accept(c, stale.request.code, stale.id, { pay: "direct", amountToman: 280_000 })).status, 200);
+    await end(t1, stale.request.id);
     await set(9000);
     const d = await post(c.agent, `${stale.url}/dispute`, { reason: "درست نشد" });
     assert.equal((await post(cast.md.agent, `/api/admin/disputes/${d.body.id}/approve`, { note: "پذیرفته شد" })).status, 200);

@@ -36,6 +36,7 @@ export const SETTING_KEYS = {
   "jobs.dispute_hours": { default: 48, valid: hours },
   "jobs.visit_fee_credits": { default: 50, valid: nonNegInt },
   "jobs.welcome_off_percent": { default: 50, valid: percent },
+  "jobs.welcome_max_credits": { default: 60, valid: (v: unknown): v is number => nonNegInt(v) && v <= 3000 },
   "jobs.company_share_percent": { default: 15, valid: percent },
   // money project 3: monthly plans (claude/Poshtiban_PC_Plans_Subscriptions_Design.md)
   "plans.priority_per_month": { default: 4, valid: nonNegInt },
