@@ -52,7 +52,7 @@ export function JobMoney({ code, onsite, money, reload }: { code: string; onsite
       <button className="btn-primary" disabled={act.busy || reason.trim().length < 3}>ثبت اعتراض</button>
     </form>
   );
-  const canDispute = (q: QuoteView) => !q.dispute && !q.refundedAt && hoursLeft(q.toldAt ?? q.doneAt ?? q.chargedAt, money.disputeHours) > 0;
+  const canDispute = (q: QuoteView) => !q.dispute && !q.refundedAt && ((q.status === "done" && !q.toldAt) || hoursLeft(q.toldAt ?? q.doneAt ?? q.chargedAt, money.disputeHours) > 0);
   const name = (q: QuoteView) => timesName(q.priceItemName ?? q.reason, q.quantity);
   const objection = (q: QuoteView) => <button type="button" className="btn-ghost" aria-label={`اعتراض: ${name(q)}`} onClick={() => setDisputing(q.id)}>اعتراض</button>;
   if (!fee && !jobs.length && !urgent) return null;

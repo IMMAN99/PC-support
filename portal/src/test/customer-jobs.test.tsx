@@ -180,6 +180,11 @@ describe("several services on one request", () => {
     await waitFor(() => expect(total()).toBe("جمع انتخاب‌شده‌ها: ۱۶۵ اعتبار"));
     expect(sent().length).toBe(1);
   });
+  it("finished long ago but not told yet: the customer can still object", async () => {
+    routes["GET /api/customer/requests/PC-1"] = () => [200, DETAIL([Q("a", "ویندوز", 90, { status: "done", payMethod: "credits", doneAt: "2026-12-01T08:00:00Z" })])];
+    show("/customer/requests/PC-1");
+    expect(await screen.findByRole("button", { name: "اعتراض: ویندوز" })).toBeTruthy();
+  });
   it("finished services: confirm one or all, object to one; one with an objection is left out", async () => {
     const at = new Date().toISOString(), done = { status: "done", payMethod: "credits", doneAt: at, toldAt: at };
     routes["GET /api/customer/requests/PC-1"] = () => [200, DETAIL([Q("a", "ویندوز", 90, done), Q("b", "آفیس", 30, { ...done, toldAt: null, quantity: 2 }), Q("c", "شبکه", 45, { ...done, dispute: "open" }), Q("d", "ایمیل", 30, { status: "accepted", payMethod: "credits" })])];

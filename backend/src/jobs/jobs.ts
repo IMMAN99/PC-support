@@ -131,11 +131,16 @@ export async function chargeQuote(tx: Tx, quoteId: string, by: "customer" | "aut
   return won.count === 1;
 }
 
+/** Holds a request's prices still while it closes or changes hands. The rows first, as everywhere; then the request, so a price that is just being saved is seen too. */
+export async function lockLiveQuotes(tx: Tx, requestId: string): Promise<void> {
+  await tx.$queryRaw`SELECT id FROM quote WHERE "requestId" = ${requestId} AND status IN ('asked', 'sent', 'accepted') ORDER BY id FOR UPDATE`;
+  await tx.$queryRaw`SELECT id FROM service_request WHERE id = ${requestId} FOR UPDATE`;
+}
+
 /** Ends the live quotes of a request that changes hands or closes: accepted ones give their hold back. With `keep` the request goes to another
  *  technician, so services the customer wants wait for them: as a new line, because the ledger gives back all that was ever held under one id. */
 export async function releaseLiveQuotes(tx: Tx, requestId: string, kinds: QuoteKind[], keep = false): Promise<void> {
-  // lock first: an accept committing between the read and the update must not leave a hold behind
-  await tx.$queryRaw`SELECT id FROM quote WHERE "requestId" = ${requestId} AND status IN ('asked', 'sent', 'accepted') ORDER BY id FOR UPDATE`;
+  await lockLiveQuotes(tx, requestId); // first: an accept committing between the read and the update must not leave a hold behind
   const live = await tx.quote.findMany({ where: { requestId, kind: { in: kinds }, status: { in: keep ? ["sent", "accepted"] : ["asked", "sent", "accepted"] } }, orderBy: { createdAt: "asc" } });
   const fixed = new Set((await tx.priceItem.findMany({ where: { id: { in: live.map((q) => q.priceItemId).filter((x): x is string => !!x) }, credits: { not: null } }, select: { id: true } })).map((p) => p.id));
   for (const q of live) {

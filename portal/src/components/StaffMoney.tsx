@@ -107,7 +107,7 @@ export function StaffMoney({ requestId, type, home, status, money, editable, rel
       {short && <p className="note warn" role="status">مشتری اعتبار کافی ندارد؛ بعد از خرید خودش قبول می‌کند.</p>}
       {canAdd && <div className="action-panel">
         <label className="field"><span>کار</span>
-          <select value={pick} onChange={(e) => setPick(e.target.value)}>
+          <select value={pick} onChange={(e) => { setPick(e.target.value); setCount("1"); }}>
             <option value="">انتخاب کن</option>
             {Object.entries(SERVICE_GROUP).map(([g, label]) => { const list = fits.filter((p) => p.group === g); return list.length > 0 && <optgroup key={g} label={label}>
               {list.map((p) => <option key={p.id} value={p.id}>{p.name} · {p.credits === null ? PRICE_LATER : `${n(p.credits)} اعتبار`}</option>)}</optgroup>; })}

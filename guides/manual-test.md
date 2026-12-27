@@ -58,9 +58,9 @@ Use the same mobile as in B4. Codes are read in the admin page «پیام‌ها
 Sign in as the customer, the technician and the admin in three separate browser windows (normal, private, another browser).
 
 - [ ] J1. Customer: «اعتبار من» → 60 credits → «پرداخت با زرین‌پال» → on the test page «پرداخت موفق». → «پرداخت انجام شد…» and the balance is 60 higher.
-- [ ] J2. Customer: send a remote request («درخواست جدید»). Technician: «برداشتن» → under «هزینه» choose «مبلغ دلخواه», 40 credits and a reason → «فرستادن قیمت». → The customer sees the price; on a first job it is 20 («۵۰٪ تخفیف اولین کار»).
+- [ ] J2. Customer: send a remote request («درخواست جدید»). Technician: «برداشتن» → under «هزینه» choose «مبلغ دلخواه», 40 credits and a reason → «فرستادن قیمت». → The customer sees the price; on a first job the total is 20 («۵۰٪ تخفیف اولین درخواست»).
 - [ ] J3. Customer: «قبول و نگه‌داشتن اعتبار». → «اعتبار نگه داشته شد…»; «اعتبار من» shows it under «نگه‌داشته برای کارها».
-- [ ] J4. Technician: refresh, write «یادداشت کار (داخلی)», press «انجام شد». Customer: refresh, press «تأیید». → «پرداخت شد.»; the balance is lower by the price.
+- [ ] J4. Technician: refresh, press «انجام شد» beside the service, then «تمام شد» with a note to close the request. Customer: refresh, press «تأیید». → «پرداخت شد.»; the balance is lower by the price.
 - [ ] J5. Customer: «اعتراض» → a reason → «ثبت اعتراض». Admin: «اعتراض‌ها» → «پذیرفتن» → a note → «ثبت تصمیم». → The customer's request says «اعتراض پذیرفته شد و اعتبار برگشت.» and the balance is back.
 
 ## I. Website redesign (W2): checks only you can do

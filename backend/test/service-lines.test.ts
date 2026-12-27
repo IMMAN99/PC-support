@@ -168,6 +168,59 @@ describe("several services on one request", () => {
     });
   });
 
+  // the other side's transaction is still open when the technician's request arrives
+  const during = async (work: (tx: import("../src/jobs/jobs.js").Tx) => Promise<unknown>, then: () => Promise<{ status: number; body: { message?: string } }>) => {
+    let next!: ReturnType<typeof then>;
+    await prisma.$transaction(async (tx) => { await work(tx); next = Promise.resolve(then()); await new Promise((ok) => setTimeout(ok, 700)); });
+    return said(await next);
+  };
+
+  it("the technician closes the request while the customer's yes is being saved: it stays open", async () => {
+    const { request: r } = await claimedRequest(app, t1, { credits: 20 });
+    await prisma.serviceRequest.update({ where: { id: r.id }, data: { status: "in_progress" } });
+    const id = await line(r, custom(20));
+    const res = await during((tx) => tx.quote.update({ where: { id }, data: { status: "accepted", payMethod: "credits" } }),
+      () => post(t1.agent, `/api/requests/${r.id}/move`, { to: "resolved", note: "تمام" }));
+    assert.deepEqual(res, [409, "QUOTE_OPEN"]);
+    assert.equal((await prisma.serviceRequest.findUniqueOrThrow({ where: { id: r.id } })).status, "in_progress");
+  });
+
+  it("a price that is being saved while the request is handed back doesn't stay behind as an offer", async () => {
+    const { request: r } = await claimedRequest(app, t1, { credits: 20 });
+    const res = await during(async (tx) => {
+      await tx.$queryRaw`SELECT id FROM service_request WHERE id = ${r.id} FOR UPDATE`;
+      await tx.quote.create({ data: { requestId: r.id, kind: "job", technicianId: t1.userId, customerId: r.customerId, reason: "کار", listCredits: 20, credits: 20, status: "sent" } });
+    }, () => post(t1.agent, `/api/requests/${r.id}/release`));
+    assert.equal(res[0], 200);
+    assert.equal(await prisma.quote.count({ where: { requestId: r.id, status: "sent" } }), 0);
+  });
+
+  it("the last running service ends by a hand-back: the customer hears about the finished one at the next check by day, not a day later", async () => {
+    await fullPrice(async () => {
+      const { request: r, customer: c } = await claimedRequest(app, t1, { credits: 100 });
+      const done = await line(r, custom(20)), running = await line(r, custom(30));
+      assert.equal((await accept(c, r.code, [done, running])).status, 200);
+      await step(r, done, "done");
+      const noon = new Date(new Date().toISOString().slice(0, 10) + "T09:00:00Z"); // 12:30 in Tehran
+      await sweepJobs(noon);
+      assert.equal((await sms()).length, 0); // one still runs
+      await prisma.setting.upsert({ where: { key: "jobs.dispute_hours" }, create: { key: "jobs.dispute_hours", value: 1, updatedBy: "test" }, update: { value: 1 } });
+      try {
+        await prisma.quote.update({ where: { id: done }, data: { doneAt: new Date(Date.now() - 5 * HOUR) } });
+        await prisma.serviceRequest.update({ where: { id: r.id }, data: { status: "assigned" } });
+        assert.equal((await post(t1.agent, `/api/requests/${r.id}/release`)).status, 200);
+        await sweepJobs(new Date(noon.getTime() + 12 * HOUR)); // night
+        assert.equal((await sms()).length, 0);
+        await sweepJobs(noon);
+        assert.deepEqual((await sms()).map((m) => m.body), [r.code]);
+        assert.ok((await row(done)).toldAt);
+        await prisma.quote.update({ where: { id: done }, data: { toldAt: null } });
+        assert.equal((await post(c.agent, `/api/customer/requests/${r.code}/quotes/${done}/dispute`, { reason: "درست نشد" })).status, 201); // not told yet: the time to object hasn't started
+        await prisma.quote.update({ where: { id: done }, data: { toldAt: noon } }); // nothing left untold for the tests below
+      } finally { await prisma.setting.deleteMany({ where: { key: "jobs.dispute_hours" } }); }
+    });
+  });
+
   it("a service the customer already said yes to is held when the technician takes it; with too few credits it waits", async () => {
     await fullPrice(async () => {
       const { request: r, customer: c } = await claimedRequest(app, t1, { credits: 70 });

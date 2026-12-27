@@ -115,6 +115,17 @@ describe("technician job money", () => {
     expect(screen.queryByRole("button", { name: /آنتی‌ویروس/ })).toBeNull();
     expect(screen.queryByRole("option", { name: /نصب یا راه‌اندازی/ })).toBeNull();   // already on the list
   });
+  it("the number belongs to the chosen service: another choice starts at one again", async () => {
+    routes["GET /api/requests/r1"] = () => [200, DETAIL({ freeCheck: null, quotes: [] })];
+    show("/technician/requests/r1");
+    await screen.findByRole("option", { name: /نصب یا راه‌اندازی/ });
+    const pick = screen.getByLabelText("کار");
+    fireEvent.change(pick, { target: { value: "p1" } });
+    fireEvent.change(screen.getByLabelText("تعداد"), { target: { value: "۳" } });
+    fireEvent.change(pick, { target: { value: "" } });
+    fireEvent.change(pick, { target: { value: "p1" } });
+    expect((screen.getByLabelText("تعداد") as HTMLInputElement).value).toBe("1");
+  });
   it("services the customer asked for: sent as they are, or with the amount; one more needs a why", async () => {
     const asked = { status: "asked", byCustomer: true, payMethod: null };
     routes["GET /api/requests/r1"] = () => [200, DETAIL({ freeCheck: null, quotes: [QUOTE({ ...asked, id: "a1", priceItemId: "p4", priceItemName: "ویندوز" }), QUOTE({ ...asked, id: "a2", priceItemId: "p9", priceItemName: "تعمیر", listCredits: 0, credits: 0 })] })];

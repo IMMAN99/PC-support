@@ -5,7 +5,7 @@ import { config } from "../config.js";
 import { prisma } from "../prisma.js";
 import { workingAdmins } from "../technicians/tech-work.js";
 import { debtLimitInTx } from "../wallet/wallet.js";
-import { releaseLiveQuotes } from "../jobs/jobs.js";
+import { lockLiveQuotes, releaseLiveQuotes } from "../jobs/jobs.js";
 import { closedDays, lockOfficeDays } from "../reservations/closing.js";
 import { isClosedAt } from "../reservations/office-days.js";
 import { tellMoved } from "../staff-messages/notify.js";
@@ -254,6 +254,7 @@ export async function move(id: string, to: RequestStatus, actor: RequestActor, i
   const own = opts.before;
   const money = async (tx: Tx) => {
     if (to === "resolved") {
+      await lockLiveQuotes(tx, id);
       if (await tx.quote.count({ where: { requestId: id, kind: "job", status: "accepted" } })) throw new ConflictException("QUOTE_OPEN");
       if (await tx.quote.count({ where: { requestId: id, kind: "visit_fee", status: "accepted" } })) throw new ConflictException("VISIT_FEE_OPEN");
       await tx.quote.updateMany({ where: { requestId: id, kind: "job", status: { in: ["asked", "sent"] } }, data: { status: "cancelled" } }); // services nobody accepted are withdrawn

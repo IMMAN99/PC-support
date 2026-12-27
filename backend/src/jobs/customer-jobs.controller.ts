@@ -102,7 +102,7 @@ export class CustomerJobsController {
     const q = await this.mine(code, id, s.user.id);
     // a price paid directly to the technician stays disputable when it ended "not fixed" or cancelled (owner, 2026-12-17)
     const directEnded = q.payMethod === "direct" && (q.status === "not_fixed" || q.status === "cancelled");
-    const since = directEnded ? q.updatedAt : q.toldAt ?? q.doneAt ?? q.chargedAt;
+    const since = directEnded ? q.updatedAt : q.status === "done" && !q.toldAt ? new Date() : q.toldAt ?? q.doneAt ?? q.chargedAt; // finished but not told yet: the time hasn't started
     if (q.kind === "urgent_fee") throw conflict("NOT_DISPUTABLE"); // charged only when the promise was kept (urgent design §9 rule 8)
     if (!(q.status === "done" || q.status === "charged" || directEnded) || q.refundedAt || !since) throw conflict("NOT_DISPUTABLE");
     const hours = (await readSettings())["jobs.dispute_hours"] as number;
