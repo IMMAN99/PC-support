@@ -7,7 +7,7 @@ import { customerAgent, makeApp, prisma } from "./helpers.js";
 import { addLot, balanceOf, holdForQuote, refundQuote } from "../src/credits/ledger.js";
 import { startPlanMonth } from "../src/plans/plans.js";
 import { setSetting } from "../src/policy/load.js";
-import { claimedRequest, jobCast, post, priceId, SOFTWARE } from "./job-helpers.js";
+import { accept, claimedRequest, jobCast, post, priceId, SOFTWARE } from "./job-helpers.js";
 
 const DAY = 86_400_000;
 const giveHome = (userId: string) => prisma.$transaction((tx) => startPlanMonth(tx, { userId, plan: "home", paymentId: randomUUID(), amountToman: 1_995_000 }));
@@ -34,16 +34,18 @@ describe("plan credits in refunds, cash-out and the welcome discount", () => {
     assert.equal((await balanceOf(c.userId)).cashable, 300);
     await setSetting("cashout.sources", ["refund"], "test");
   });
-  it("a subscriber's first quote gets no welcome discount; after the plan ends it is back", async () => {
-    const c = await customerAgent(app);
-    const m = await giveHome(c.userId);
-    const { request } = await claimedRequest(app, cast.t1, { customer: c });
-    const q1 = await post(cast.t1.agent, `/api/requests/${request.id}/quote`, { priceItemId: await priceId(SOFTWARE) });
-    assert.equal(q1.status, 201, JSON.stringify(q1.body));
-    assert.equal((await prisma.quote.findUniqueOrThrow({ where: { id: q1.body.id } })).offPercent, 0);
-    await prisma.subscription.update({ where: { id: m.id }, data: { startsAt: new Date(Date.now() - 40 * DAY), endsAt: new Date(Date.now() - 10 * DAY) } });
-    const q2 = await post(cast.t1.agent, `/api/requests/${request.id}/quote`, { priceItemId: await priceId(SOFTWARE) });
-    assert.equal((await prisma.quote.findUniqueOrThrow({ where: { id: q2.body.id } })).offPercent, 50);
+  it("a subscriber's first job gets no welcome discount; after the plan ends it is back", async () => {
+    for (const ended of [false, true]) {
+      const c = await customerAgent(app);
+      const m = await giveHome(c.userId);
+      const { request } = await claimedRequest(app, cast.t1, { customer: c });
+      const q = await post(cast.t1.agent, `/api/requests/${request.id}/quote`, { priceItemId: await priceId(SOFTWARE) });
+      assert.equal(q.status, 201, JSON.stringify(q.body));
+      if (ended) await prisma.subscription.update({ where: { id: m.id }, data: { startsAt: new Date(Date.now() - 40 * DAY), endsAt: new Date(Date.now() - 10 * DAY) } });
+      const r = await accept(c, request.code, q.body.id);
+      assert.equal(r.status, 200, JSON.stringify(r.body));
+      assert.equal((await prisma.quote.findUniqueOrThrow({ where: { id: q.body.id } })).offPercent, ended ? 50 : 0);
+    }
   });
 });
 void addLot;

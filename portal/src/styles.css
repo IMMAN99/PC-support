@@ -654,7 +654,8 @@ li:last-child > .process-row { border-bottom: 0; }
 .service-group > h2 { margin: 22px 0 10px; }
 
 /* services on a request: name and credits on one line, state and actions under them */
-.service-row { display: grid; grid-template-columns: 1fr auto; gap: 4px 12px; align-items: baseline; padding: 12px 0; border-bottom: 1px solid var(--line); }
+.service-row { display: grid; grid-template-columns: 1fr auto; gap: 4px 12px; align-items: center; padding: 12px 0; border-bottom: 1px solid var(--line); }
 .service-row:last-child { border-bottom: 0; }
 .service-row > p, .service-row > .row-actions, .service-row > form { grid-column: 1 / -1; margin: 0; }
-.service-row > .check { margin: 0; }
+.service-row > .check { margin: 0; align-items: center; }
+.service-row > .check input { margin-top: 0; }
