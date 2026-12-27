@@ -32,6 +32,11 @@ export function linesOff(list: number[], percent: number, left: number): number[
   return list.map((c) => { const off = Math.min(Math.floor(c * percent / 100), left); left -= off; return off; });
 }
 
+/** A visit at the customer's: the set appointment counts, before that what they asked for. */
+export const isHome = (r: { appointmentKind: string | null; visitChoice: string | null }) => (r.appointmentKind ?? (r.visitChoice === "visit" ? "onsite" : "office")) === "onsite";
+/** Whether a service with this place suits the request: remote takes only what can be done remotely, a home visit nothing that needs the office. */
+export const fitsPlace = (type: string, home: boolean, place: string) => type === "remote" ? place === "any" : !home || place !== "office";
+
 /** The number and the device a request's welcome discount is tied to, as onceKey hashes. */
 export async function welcomeKeys(db: Tx | typeof prisma, requestId: string) {
   const r = await db.serviceRequest.findUniqueOrThrow({ where: { id: requestId }, select: { customerPhone: true, customer: { select: { phoneNumber: true } }, freeCheck: { select: { deviceId: true } } } });
@@ -100,7 +105,7 @@ export async function chargeVisit(tx: Tx, requestId: string, by: "visit"): Promi
 }
 
 export function quoteView(q: Quote & { dispute?: { status: string } | null }, priceItemName: string | null) {
-  const open = q.status === "asked" || q.status === "sent"; // the discount is worked out when the customer accepts
+  const open = q.status === "sent" || (q.status === "asked" && !q.agreed); // the discount is worked out when the customer accepts; an agreed one shows the amount they said yes to
   return { id: q.id, kind: q.kind, status: q.status, listCredits: q.listCredits, offPercent: open ? 0 : q.offPercent, credits: open ? q.listCredits : q.credits,
     priceItemId: q.priceItemId, quantity: q.quantity, byCustomer: q.byCustomer, toldAt: q.toldAt,
     reason: q.reason, priceItemName, payMethod: q.payMethod, tomanValue: q.tomanValue, doneAt: q.doneAt, chargedAt: q.chargedAt,

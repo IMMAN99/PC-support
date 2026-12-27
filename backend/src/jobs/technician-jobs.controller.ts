@@ -10,7 +10,7 @@ import { ACTIVE } from "../requests/rules.js";
 import { move } from "../requests/moves.js";
 import { releaseQuote } from "../credits/ledger.js";
 import { addWalletLine, lockWallet } from "../wallet/wallet.js";
-import { acceptLines, assigneeRequest, badRequest, chargeVisit, companyShare, conflict, MAX_COUNT, MAX_SERVICES, normDevice, onceKey, QUOTE_OPEN_STATUSES, quoteView, type Tx, welcomeKeys } from "./jobs.js";
+import { acceptLines, assigneeRequest, badRequest, chargeVisit, companyShare, conflict, MAX_COUNT, MAX_SERVICES, normDevice, onceKey, QUOTE_OPEN_STATUSES, quoteView, type Tx, welcomeKeys, fitsPlace, isHome } from "./jobs.js";
 import { tellDone } from "./tell-done.js";
 
 const isUnique = (e: unknown) => e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002";
@@ -56,8 +56,7 @@ export class TechnicianJobsController {
 
   /** Remote requests take only what can be done remotely; an office-only service needs the office. */
   private fits(r: { type: string; appointmentKind: string | null; visitChoice: string | null }, place: string) {
-    const home = (r.appointmentKind ?? (r.visitChoice === "visit" ? "onsite" : "office")) === "onsite";
-    if (r.type === "remote" ? place !== "any" : home && place === "office") throw badRequest("PRICE_KIND");
+    if (!fitsPlace(r.type, isHome(r), place)) throw badRequest("PRICE_KIND");
   }
 
   /** The request row, locked: still open and still this technician's. After the price rows, as everywhere. */

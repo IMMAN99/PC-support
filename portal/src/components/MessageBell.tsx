@@ -9,7 +9,7 @@ export const MESSAGE_TEXT: Record<string, string | ((m: Message) => string)> = {
   request_new: (m) => (m.rush ? "درخواست فوری تازه در صف" : "درخواست تازه در صف"),
   assigned: "یک درخواست به تو سپرده شد",
   visit_changed: "زمان نوبت یا ویزیت تغییر کرد",
-  price_accepted: "مشتری قیمت را پذیرفت",
+  price_accepted: "مشتری قیمت را پذیرفت", service_added: "مشتری خدمتی اضافه کرد",
   price_refused: "مشتری قیمت را نپذیرفت",
   customer_note: "یادداشت تازهٔ مشتری",
   customer_cancelled: "مشتری درخواست را لغو کرد",

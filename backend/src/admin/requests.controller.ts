@@ -8,7 +8,7 @@ import { AdminOnly } from "../auth/admin-only.decorator.js";
 import { config } from "../config.js";
 import { workingAdmins } from "../technicians/tech-work.js";
 import { prisma } from "../prisma.js";
-import { TOPICS } from "../requests/topics.js";
+import { allTopics } from "../requests/topics.js";
 import { adminAssign, adminUnassign, move } from "../requests/moves.js";
 import { Prisma } from "../generated/prisma/client.js";
 import { searchPage } from "../search/engine.js";
@@ -36,7 +36,7 @@ export class AdminRequestsController {
   async list(@Query("status") status?: string, @Query("type") type?: string, @Query("customerUsername") customerUsername?: string, @Query("topic") topic?: string) {
     if (status && !STATUSES.includes(status as RequestStatus)) throw new BadRequestException("UNKNOWN_STATUS");
     if (type && type !== "remote" && type !== "onsite") throw new BadRequestException("UNKNOWN_TYPE");
-    if (topic && !TOPICS.includes(topic)) throw new BadRequestException("UNKNOWN_TOPIC");
+    if (topic && !(await allTopics()).includes(topic)) throw new BadRequestException("UNKNOWN_TOPIC");
     const rows = await prisma.serviceRequest.findMany({
       where: { ...(status ? { status: status as RequestStatus } : {}), ...(type ? { type: type as RequestType } : {}),
         ...(topic ? { category: { contains: topic } } : {}), // in-person bookings join several services into one category
@@ -52,7 +52,8 @@ export class AdminRequestsController {
   @Post("requests/search")
   @Can("requests.view_all")
   @HttpCode(200)
-  search(@Body() body: unknown) {
+  async search(@Body() body: unknown) {
+    const topics = await allTopics();
     return runSearch("requests", body, async ({ b, words, cursor }) => {
       const { status, type, topic } = b;
       const where = [status ? Prisma.sql`r.status = ${status}::"RequestStatus"` : null, type ? Prisma.sql`r.type = ${type}::"RequestType"` : null,
@@ -65,7 +66,7 @@ export class AdminRequestsController {
       const items = await withAssignees(orderedByIds(page.ids, rows));
       return { mode: page.mode, results: items.length, response: { items, nextCursor: page.nextCursor, total: page.total, mode: page.mode } };
     }, { validate: ({ status, type, topic }) => {
-      if (topic != null && topic !== "" && (typeof topic !== "string" || !TOPICS.includes(topic))) throw new BadRequestException("UNKNOWN_TOPIC");
+      if (topic != null && topic !== "" && (typeof topic !== "string" || !topics.includes(topic))) throw new BadRequestException("UNKNOWN_TOPIC");
       if (status && !STATUSES.includes(status as RequestStatus)) throw new BadRequestException("UNKNOWN_STATUS");
       if (type && type !== "remote" && type !== "onsite") throw new BadRequestException("UNKNOWN_TYPE");
     } });
