@@ -28,8 +28,16 @@ describe("job money schema", () => {
     await quote("declined");
     await quote("sent");
   });
-  it("a second live quote of the same kind on one request is refused", async () => {
-    await reject(quote("sent"), /unique|quote/i);
+  it("one live visit cost per request, and the same service only once at a time", async () => {
+    const fee = () => prisma.quote.create({ data: { requestId, kind: "visit_fee", listCredits: 50, credits: 50, status: "accepted" } });
+    await fee();
+    await reject(fee(), /unique|quote/i);
+    const { id: priceItemId } = await prisma.priceItem.findFirstOrThrow();
+    const service = (status: "asked" | "sent" | "accepted") => prisma.quote.create({ data: { requestId, kind: "job", priceItemId, listCredits: 30, credits: 30, status } });
+    const first = await service("asked");
+    for (const status of ["asked", "sent", "accepted"] as const) await reject(service(status), /unique|quote/i);
+    await prisma.quote.update({ where: { id: first.id }, data: { status: "done" } });
+    await service("sent");
   });
   it("ledger entries accept quoteId and job_hold", async () => {
     const lot = await prisma.creditLot.create({ data: { userId, source: "purchase", credits: 30, tomanPerCredit: 7000, expiresAt: new Date(Date.now() + 86_400_000) } });

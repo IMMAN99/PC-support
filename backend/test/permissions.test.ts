@@ -133,10 +133,12 @@ const MATRIX: Record<string, Cells> = {
   "POST /api/requests/:id/phone":                        row(401, 403, 404, 403, 404),
   "POST /api/requests/:id/free-check":                   row(401, 403, 404, 403, 404),
   "POST /api/requests/:id/quote":                        row(401, 403, 404, 403, 404),
-  "POST /api/requests/:id/quote/done":                   row(401, 403, 404, 403, 404),
+  "POST /api/requests/:id/quotes/:qid/send":                row(401, 403, 404, 403, 404),
+  "POST /api/requests/:id/quotes/:qid/remove":              row(401, 403, 404, 403, 404),
+  "POST /api/requests/:id/quotes/:qid/done":                row(401, 403, 404, 403, 404),
+  "POST /api/requests/:id/quotes/:qid/not-done":            row(401, 403, 404, 403, 404),
   "POST /api/requests/:id/visit/happened":               row(401, 403, 404, 403, 404),
   "POST /api/requests/:id/visit/no-show":                row(401, 403, 404, 403, 404),
-  "POST /api/requests/:id/quote/not-fixed":              row(401, 403, 404, 403, 404),
   "POST /api/requests/:id/move":                         row(401, 403, 404, 403, 404),
   "GET /api/human-check":                                row(200, 200, 200, 200, 200),
   "GET /api/presence":                                   row(200, 200, 200, 200, 200),
@@ -175,9 +177,9 @@ const MATRIX: Record<string, Cells> = {
   "POST /api/customer/requests/:code/notes":               row(401, 400, 400, 400, 400),
   "POST /api/customer/requests/:code/cancel":              row(401, 404, 404, 404, 404),
   "POST /api/customer/requests/:code/day":                 row(401, 404, 404, 404, 404),
-  "POST /api/customer/requests/:code/quotes/:id/accept":   row(401, 404, 404, 404, 404),
-  "POST /api/customer/requests/:code/quotes/:id/decline":  row(401, 404, 404, 404, 404),
-  "POST /api/customer/requests/:code/quotes/:id/confirm":  row(401, 404, 404, 404, 404),
+  "POST /api/customer/requests/:code/services/accept":   row(401, 400, 400, 400, 400),
+  "POST /api/customer/requests/:code/services/refuse":  row(401, 400, 400, 400, 400),
+  "POST /api/customer/requests/:code/services/confirm":  row(401, 400, 400, 400, 400),
   "POST /api/customer/requests/:code/quotes/:id/dispute":  row(401, 400, 400, 400, 400),
   "GET /api/admin/requests":                             ADMIN_ONLY(200),
   "POST /api/admin/requests/search":                     ADMIN_ONLY(200),
@@ -316,10 +318,12 @@ const EXTRA: Record<string, [number, number]> = {
   "POST /api/requests/:id/phone":                           [403, 403],
   "POST /api/requests/:id/free-check":                       [403, 403],
   "POST /api/requests/:id/quote":                            [403, 403],
-  "POST /api/requests/:id/quote/done":                       [403, 403],
+  "POST /api/requests/:id/quotes/:qid/send":                [403, 403],
+  "POST /api/requests/:id/quotes/:qid/remove":              [403, 403],
+  "POST /api/requests/:id/quotes/:qid/done":                [403, 403],
+  "POST /api/requests/:id/quotes/:qid/not-done":            [403, 403],
   "POST /api/requests/:id/visit/happened":                   [403, 403],
   "POST /api/requests/:id/visit/no-show":                    [403, 403],
-  "POST /api/requests/:id/quote/not-fixed":                  [403, 403],
   "POST /api/requests/:id/move":                            [403, 403],
   "GET /api/human-check":                                   [200, 200],
   "GET /api/presence":                                      [200, 200],
@@ -356,9 +360,9 @@ const EXTRA: Record<string, [number, number]> = {
   "POST /api/customer/requests/:code/notes":                [400, 400],
   "POST /api/customer/requests/:code/cancel":               [404, 404],
   "POST /api/customer/requests/:code/day":                  [404, 404],
-  "POST /api/customer/requests/:code/quotes/:id/accept":    [404, 404],
-  "POST /api/customer/requests/:code/quotes/:id/decline":   [404, 404],
-  "POST /api/customer/requests/:code/quotes/:id/confirm":   [404, 404],
+  "POST /api/customer/requests/:code/services/accept":    [400, 400],
+  "POST /api/customer/requests/:code/services/refuse":   [400, 400],
+  "POST /api/customer/requests/:code/services/confirm":   [400, 400],
   "POST /api/customer/requests/:code/quotes/:id/dispute":   [400, 400],
   "GET /api/admin/requests":                                [403, 403],
   "POST /api/admin/requests/search":                        [403, 403],
@@ -453,7 +457,7 @@ describe("permission matrix", () => {
       const want = expectedStatus(route, persona, expected);
       it(`${route} as ${persona} → ${want}`, async () => {
         const [method, template] = route.split(" ");
-        const path = template.replace(":key", "terms").replace(/:(id|userId)/g, () => randomUUID());
+        const path = template.replace(":key", "terms").replace(/:(id|qid|userId)/g, () => randomUUID());
         const agent = persona === "customer" ? (await customerAgent(app)).agent : agents[persona]; // fresh each time: DELETE /customer/me ends it
         const req = method === "GET" ? agent.get(path) : method === "PUT" ? agent.put(path).send({ userId: "x" })
           : method === "PATCH" ? agent.patch(path).send({ userId: "x" })

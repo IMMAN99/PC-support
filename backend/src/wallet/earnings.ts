@@ -40,6 +40,23 @@ export async function giftToman(db: Tx | typeof prisma, quoteIds: string[], earn
   return out;
 }
 
+async function sharePercent(db: Tx | typeof prisma, s: Awaited<ReturnType<typeof readSettings>>, earner: string, at: Date): Promise<number> {
+  const senior = (await db.user.findUnique({ where: { id: earner }, select: { isSenior: true } }))?.isSenior === true;
+  return (s["pay.share_percent"] as number) + (senior ? s["pay.senior_bonus_percent"] as number : 0)
+    + (isNight(at, s["pay.night_from_hour"] as number, s["pay.night_to_hour"] as number) ? s["pay.night_bonus_percent"] as number : 0);
+}
+
+/** What each accepted service paid with credits brings its technician if it is finished now (by day; the night bonus follows the real time). */
+export async function payToman(requestId: string): Promise<Map<string, number>> {
+  const lines = await prisma.quote.findMany({ where: { requestId, kind: "job", status: "accepted", payMethod: "credits", technicianId: { not: null } } });
+  const s = await readSettings(), out = new Map<string, number>();
+  for (const q of lines) {
+    const gift = (await giftToman(prisma, [q.id], q.technicianId!)).get(q.id) ?? 0;
+    out.set(q.id, Math.floor(((q.tomanValue ?? 0) + gift) * await sharePercent(prisma, s, q.technicianId!, new Date()) / 100));
+  }
+  return out;
+}
+
 /** Writes the one earning line of a just-charged credit quote (job: its technician; visit fee: the request's assignee). */
 export async function earnFor(tx: Tx, quoteId: string): Promise<void> {
   const q = await tx.quote.findUniqueOrThrow({ where: { id: quoteId }, include: { request: { select: { assigneeId: true } } } });
@@ -52,14 +69,11 @@ export async function earnFor(tx: Tx, quoteId: string): Promise<void> {
   await lockWallet(tx, earner);
   if (await tx.techWalletEntry.count({ where: { quoteId, reason: "job_earning" } })) return;
   const s = await readSettings(tx);
-  const senior = (await tx.user.findUnique({ where: { id: earner }, select: { isSenior: true } }))?.isSenior === true;
   const at = q.doneAt ?? q.chargedAt;
-  const percent = (s["pay.share_percent"] as number)
-    + (senior ? s["pay.senior_bonus_percent"] as number : 0)
-    + (isNight(at, s["pay.night_from_hour"] as number, s["pay.night_to_hour"] as number) ? s["pay.night_bonus_percent"] as number : 0);
+  const percent = await sharePercent(tx, s, earner, at);
   const change = Math.floor(value * percent / 100);
   if (change <= 0) return;
-  const availableAt = new Date(at.getTime() + (s["jobs.dispute_hours"] as number) * 3_600_000);
+  const availableAt = new Date((q.toldAt ?? at).getTime() + (s["jobs.dispute_hours"] as number) * 3_600_000);
   await addWalletLine(tx, { technicianId: earner, change, reason: "job_earning", quoteId, availableAt });
   await tx.auditLog.create({ data: { action: "wallet.earned", target: earner, details: { quoteId, change, percent } } });
 }

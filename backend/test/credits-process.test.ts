@@ -3,7 +3,7 @@ import { after, before, describe, it } from "node:test";
 import assert from "node:assert/strict";
 import type { INestApplication } from "@nestjs/common";
 import { customerAgent, makeApp, prisma, resetAll, resetRequests } from "./helpers.js";
-import { claimedRequest, type Customer, jobCast, post, priceId, SOFTWARE, type Tech } from "./job-helpers.js";
+import { claimedRequest, type Customer, jobCast, post, priceId, SOFTWARE, type Tech, end, accept, confirm } from "./job-helpers.js";
 import { giveLot } from "./money-helpers.js";
 import { holdVisitFee } from "../src/jobs/jobs.js";
 import { startUrgent } from "../src/jobs/urgent.js";
@@ -23,10 +23,10 @@ describe("credits in process, job by job", () => {
   const job = async (quote: Record<string, unknown>, pay = "credits", type?: "onsite") => {
     const { request } = await claimedRequest(app, t1, { customer: c, type });
     const q = await post(t1.agent, `/api/requests/${request.id}/quote`, quote), url = `/api/customer/requests/${request.code}/quotes/${q.body.id}`;
-    assert.equal((await post(c.agent, `${url}/accept`, { pay })).status, 200);
-    return { request, url };
+    assert.equal((await accept(c, request.code, q.body.id, { pay })).status, 200);
+    return { request, url, id: q.body.id as string };
   };
-  const done = async (id: string) => assert.equal((await post(t1.agent, `/api/requests/${id}/quote/done`, { note: "انجام شد" })).status, 200);
+  const done = async (id: string) => assert.equal((await end(t1, id)).status, 200);
 
   it("nothing in process: an empty list with today's price", async () => {
     const r = await credits();
@@ -42,7 +42,7 @@ describe("credits in process, job by job", () => {
     const direct = await job({ credits: 70, reason: "نصب حضوری" }, "direct", "onsite");
     const over = await job({ credits: 15, reason: "تمام‌شده" });
     await done(over.request.id);
-    assert.equal((await post(c.agent, `${over.url}/confirm`)).status, 200);
+    assert.equal((await confirm(c, over.request.code, over.id)).status, 200);
     const fees = await prisma.serviceRequest.create({ data: { code: `PR-${Date.now()}`, type: "remote", category: "x", description: "x", customerId: c.userId } });
     await prisma.$transaction(async (tx) => { await holdVisitFee(tx, fees.id, c.userId); await startUrgent(tx, fees.id, c.userId, false); });
 
@@ -56,7 +56,7 @@ describe("credits in process, job by job", () => {
     assert.ok(r.inProcess.find((x) => x.code === finished.request.code)!.doneAt);
     assert.equal(r.inProcess.reduce((n, x) => n + x.credits, 0), r.heldForJobs);
     assert.equal(r.heldForJobs, 175);
-    assert.deepEqual(Object.keys(r.inProcess[0]).sort(), ["code", "credits", "disputed", "doneAt", "kind", "status", "title"]);
+    assert.deepEqual(Object.keys(r.inProcess[0]).sort(), ["code", "credits", "disputed", "doneAt", "kind", "quantity", "status", "title", "toldAt"]);
   });
   it("another customer sees none of it", async () => {
     assert.deepEqual((await credits(await customerAgent(app))).inProcess, []);

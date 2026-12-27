@@ -1,7 +1,7 @@
 import { activeMonth } from "../plans/plans.js";
-import { Body, Controller, HttpCode, Param, ParseUUIDPipe, Post } from "@nestjs/common";
+import { Body, ConflictException, Controller, HttpCode, NotFoundException, Param, ParseUUIDPipe, Post } from "@nestjs/common";
 import { Session, type UserSession } from "@thallesp/nestjs-better-auth";
-import { Prisma } from "../generated/prisma/client.js";
+import { Prisma, type Quote } from "../generated/prisma/client.js";
 import { writeAudit } from "../audit/audit.js";
 import { readSettings } from "../policy/load.js";
 import { prisma } from "../prisma.js";
@@ -10,9 +10,13 @@ import { ACTIVE } from "../requests/rules.js";
 import { move } from "../requests/moves.js";
 import { releaseQuote } from "../credits/ledger.js";
 import { addWalletLine, lockWallet } from "../wallet/wallet.js";
-import { assigneeRequest, badRequest, chargeVisit, companyShare, conflict, normDevice, onceKey, QUOTE_OPEN_STATUSES, quoteView, welcomeOff } from "./jobs.js";
+import { acceptLines, assigneeRequest, badRequest, chargeVisit, companyShare, conflict, MAX_COUNT, MAX_SERVICES, normDevice, onceKey, QUOTE_OPEN_STATUSES, quoteView, type Tx, welcomeKeys } from "./jobs.js";
+import { tellDone } from "./tell-done.js";
 
 const isUnique = (e: unknown) => e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002";
+
+/** 3 to 300 characters, or null. */
+const reasonOf = (v: unknown) => { const t = typeof v === "string" ? v.trim() : ""; return t.length >= 3 && t.length <= 300 ? t : null; };
 
 /** The assigned technician's money steps on a request (design §6.2). */
 @Controller("requests")
@@ -43,40 +47,100 @@ export class TechnicianJobsController {
     }
   }
 
+  /** The amount and the reason a technician writes for work without a fixed price. */
+  private written(b: { credits?: unknown; reason?: unknown } | undefined) {
+    const reason = reasonOf(b?.reason);
+    if (!Number.isInteger(b?.credits) || (b!.credits as number) < 1 || (b!.credits as number) > 3000 || !reason) throw badRequest("INVALID_QUOTE");
+    return { credits: b!.credits as number, reason };
+  }
+
+  /** Remote requests take only what can be done remotely; an office-only service needs the office. */
+  private fits(r: { type: string; appointmentKind: string | null; visitChoice: string | null }, place: string) {
+    const home = (r.appointmentKind ?? (r.visitChoice === "visit" ? "onsite" : "office")) === "onsite";
+    if (r.type === "remote" ? place !== "any" : home && place === "office") throw badRequest("PRICE_KIND");
+  }
+
+  /** The request row, locked: still open and still this technician's. After the price rows, as everywhere. */
+  private async lockMine(tx: Tx, id: string, me: string) {
+    const [r] = await tx.$queryRaw<{ status: string; assigneeId: string | null }[]>`SELECT status, "assigneeId" FROM service_request WHERE id = ${id} FOR UPDATE`;
+    if (!r || !(QUOTE_OPEN_STATUSES as readonly string[]).includes(r.status) || r.assigneeId !== me) throw conflict("REQUEST_CHANGED");
+  }
+
+  private async line(requestId: string, id: string) {
+    const q = await prisma.quote.findFirst({ where: { id, requestId, kind: "job" } });
+    if (!q) throw new NotFoundException("QUOTE_NOT_FOUND");
+    return q;
+  }
+
+  /** Adds one service to the request and sends its price to the customer; the others stay. */
   @Post(":id/quote")
   @HttpCode(201)
-  async quote(@Param("id", ParseUUIDPipe) id: string, @Body() b: { priceItemId?: unknown; credits?: unknown; reason?: unknown }, @Session() s: UserSession) {
+  async quote(@Param("id", ParseUUIDPipe) id: string, @Body() b: { priceItemId?: unknown; count?: unknown; credits?: unknown; reason?: unknown }, @Session() s: UserSession) {
     const r = await this.mine(id, s);
-    if (!(QUOTE_OPEN_STATUSES as readonly string[]).includes(r.status)) throw conflict("REQUEST_NOT_ACTIVE");
-    let fixed: number | null = null, priceItemId: string | null = null, reason: string | null = null;
+    this.open(r);
+    const quantity = b?.count === undefined ? 1 : b.count;
+    if (!Number.isInteger(quantity) || (quantity as number) < 1 || (quantity as number) > MAX_COUNT) throw badRequest("INVALID_QUOTE");
+    let fixed: number | null = null, priceItemId: string | null = null, reason = reasonOf(b?.reason);
     if (typeof b?.priceItemId === "string") {
       const p = await prisma.priceItem.findFirst({ where: { id: b.priceItemId, active: true } });
       if (!p) throw badRequest("INVALID_QUOTE");
-      const home = (r.appointmentKind ?? (r.visitChoice === "visit" ? "onsite" : "office")) === "onsite";
-      if (r.type === "remote" ? p.place !== "any" : home && p.place === "office") throw badRequest("PRICE_KIND");
+      this.fits(r, p.place);
       if (p.credits !== null && b.credits !== undefined) throw badRequest("INVALID_QUOTE"); // it got a fixed price while the form was open: the technician sees it first
-      fixed = p.credits; priceItemId = p.id;
+      fixed = p.credits === null ? null : p.credits * (quantity as number); priceItemId = p.id;
+      if (fixed !== null && fixed > 3000) throw badRequest("INVALID_QUOTE");
     }
-    if (fixed === null) { // no service, or one without a fixed price: the technician writes the amount and why
-      const t = typeof b?.reason === "string" ? b.reason.trim() : "";
-      if (!Number.isInteger(b?.credits) || (b.credits as number) < 1 || (b.credits as number) > 3000 || t.length < 3 || t.length > 300) throw badRequest("INVALID_QUOTE");
-      fixed = b!.credits as number; reason = t;
-    }
+    if (fixed === null) ({ credits: fixed, reason } = this.written(b));
     const listCredits = fixed;
-    const number = r.customer?.phoneNumber ?? r.customerPhone;
-    const phone = number ? onceKey(number) : null;
-    const deviceId = (await prisma.freeCheck.findUnique({ where: { requestId: id } }))?.deviceId ?? null;
     const q = await prisma.$transaction(async (tx) => {
-      if (await tx.quote.count({ where: { requestId: id, kind: "job", status: { in: ["accepted", "done"] } } })) throw conflict("QUOTE_ACCEPTED");
-      await tx.quote.updateMany({ where: { requestId: id, kind: "job", status: "sent" }, data: { status: "cancelled" } });
-      const offPercent = await welcomeOff(tx, phone, deviceId, r.customerId);
-      const created = await tx.quote.create({ data: { requestId: id, kind: "job", technicianId: s.user.id, customerId: r.customerId, phone, deviceId,
-        priceItemId, reason, listCredits, offPercent, credits: Math.ceil(listCredits * (100 - offPercent) / 100), status: "sent" } });
       if (r.type === "onsite") await chargeVisit(tx, id, "visit"); // sending an on-site price means the technician came
-      return created;
-    }).catch((e) => { if (isUnique(e)) throw conflict("QUOTE_CHANGED"); throw e; });
-    await writeAudit({ action: "job.quoted", actorId: s.user.id, target: id, details: { quoteId: q.id, listCredits, credits: q.credits, offPercent: q.offPercent } });
+      await this.lockMine(tx, id, s.user.id);
+      if (await tx.quote.count({ where: { requestId: id, kind: "job", status: { in: ["asked", "sent", "accepted"] } } }) >= MAX_SERVICES) throw conflict("TOO_MANY_SERVICES");
+      // the customer chose services themselves: one more needs a word on why
+      if (!reason && await tx.quote.count({ where: { requestId: id, kind: "job", byCustomer: true } })) throw badRequest("REASON_REQUIRED");
+      return tx.quote.create({ data: { requestId: id, kind: "job", technicianId: s.user.id, customerId: r.customerId, ...await welcomeKeys(tx, id),
+        priceItemId, reason, quantity: quantity as number, listCredits, credits: listCredits, status: "sent" } });
+    }).catch((e) => { if (isUnique(e)) throw conflict("SERVICE_ALREADY_OPEN"); throw e; });
+    await writeAudit({ action: "job.quoted", actorId: s.user.id, target: id, details: { quoteId: q.id, listCredits, quantity: q.quantity } });
     return quoteView(q, null);
+  }
+
+  /** Takes on a service the customer asked for. One they already said yes to is held now; with too few credits it waits for them. */
+  @Post(":id/quotes/:qid/send")
+  @HttpCode(200)
+  async send(@Param("id", ParseUUIDPipe) id: string, @Param("qid", ParseUUIDPipe) qid: string, @Body() b: { credits?: unknown; reason?: unknown }, @Session() s: UserSession) {
+    const r = await this.mine(id, s);
+    this.open(r);
+    const q = await this.line(id, qid);
+    if (q.priceItemId) this.fits(r, (await prisma.priceItem.findUniqueOrThrow({ where: { id: q.priceItemId } })).place);
+    if (q.listCredits > 0 && b?.credits !== undefined) throw badRequest("INVALID_QUOTE");
+    const w = q.listCredits > 0 ? null : this.written(b);
+    const run = (accept: boolean) => prisma.$transaction(async (tx) => {
+      const won = await tx.quote.updateMany({ where: { id: qid, status: "asked" }, data: { status: "sent", technicianId: s.user.id, ...(w ? { listCredits: w.credits, credits: w.credits, reason: w.reason } : {}) } });
+      if (won.count !== 1) throw conflict("QUOTE_CHANGED");
+      await this.lockMine(tx, id, s.user.id);
+      if (accept) await acceptLines(tx, { id, customerId: r.customerId! }, [await tx.quote.findUniqueOrThrow({ where: { id: qid } })], "credits", q.credits);
+      return accept ? "accepted" : "sent";
+    });
+    const agreed = q.agreed && !w && !!r.customerId;
+    let status: string, short = false;
+    try { status = await run(agreed); }
+    catch (e) { // not enough credits, or a discount that is gone: the customer sees the price and decides
+      if (!agreed || !(e instanceof ConflictException) || !/^(NOT_ENOUGH_CREDITS|TOTAL_CHANGED)/.test(e.message)) throw e;
+      short = e.message === "NOT_ENOUGH_CREDITS"; status = await run(false);
+    }
+    await writeAudit({ action: "job.quoted", actorId: s.user.id, target: id, details: { quoteId: qid, status } });
+    return { id: qid, status, short };
+  }
+
+  /** Withdraws a service nobody accepted yet. */
+  @Post(":id/quotes/:qid/remove")
+  @HttpCode(200)
+  async remove(@Param("id", ParseUUIDPipe) id: string, @Param("qid", ParseUUIDPipe) qid: string, @Session() s: UserSession) {
+    await this.mine(id, s);
+    await this.line(id, qid);
+    if ((await prisma.quote.updateMany({ where: { id: qid, status: { in: ["asked", "sent"] } }, data: { status: "cancelled" } })).count !== 1) throw conflict("QUOTE_CHANGED");
+    await writeAudit({ action: "job.removed", actorId: s.user.id, target: id, details: { quoteId: qid } });
+    return { id: qid, status: "cancelled" };
   }
 
   @Post(":id/visit/happened")
@@ -104,24 +168,26 @@ export class TechnicianJobsController {
     if (!(QUOTE_OPEN_STATUSES as readonly string[]).includes(r.status)) throw conflict("REQUEST_NOT_ACTIVE");
   }
 
-  private async accepted(id: string) {
-    const q = await prisma.quote.findFirst({ where: { requestId: id, kind: "job", status: "accepted" } });
-    if (!q) throw conflict("NO_ACCEPTED_QUOTE");
+  /** Ends one accepted service. The request stays open; one that was only assigned is in progress from now on. */
+  private async end(id: string, qid: string, s: UserSession, how: (tx: Tx, q: Quote) => Promise<void>) {
+    const actor = await requestActor(s.user as never, id, "requests.view_all");
+    const r = await assigneeRequest(id, actor), q = await this.line(id, qid);
+    if (q.status !== "accepted") throw conflict("QUOTE_CHANGED");
+    if (r.status === "assigned") await move(id, "in_progress", actor, {}, (tx) => how(tx, q));
+    else await prisma.$transaction((tx) => how(tx, q));
+    await tellDone(id);
     return q;
   }
 
-  /** Done: the request is resolved in the same transaction. Paid with credits → waits for confirm; paid directly → charged now. */
-  @Post(":id/quote/done")
+  /** Done. Paid with credits: waits for the customer's confirm. Paid directly: charged now. */
+  @Post(":id/quotes/:qid/done")
   @HttpCode(200)
-  async done(@Param("id", ParseUUIDPipe) id: string, @Body() b: { note?: unknown }, @Session() s: UserSession) {
-    const actor = await requestActor(s.user as never, id, "requests.view_all");
-    await assigneeRequest(id, actor);
-    const q = await this.accepted(id);
+  async done(@Param("id", ParseUUIDPipe) id: string, @Param("qid", ParseUUIDPipe) qid: string, @Session() s: UserSession) {
     const now = new Date();
-    await move(id, "resolved", actor, { note: typeof b?.note === "string" ? b.note : undefined }, async (tx) => {
+    const q = await this.end(id, qid, s, async (tx, q) => {
       const direct = q.payMethod === "direct";
       const won = await tx.quote.updateMany({ where: { id: q.id, status: "accepted" },
-        data: direct ? { status: "charged", doneAt: now, chargedAt: now, chargedBy: "direct" } : { status: "done", doneAt: now } });
+        data: direct ? { status: "charged", doneAt: now, toldAt: now, chargedAt: now, chargedBy: "direct" } : { status: "done", doneAt: now } });
       if (won.count !== 1) throw conflict("QUOTE_CHANGED");
       if (direct && q.technicianId && q.tomanValue) {
         await lockWallet(tx, q.technicianId);
@@ -131,23 +197,20 @@ export class TechnicianJobsController {
           await tx.auditLog.create({ data: { action: "wallet.direct_share", actorId: q.technicianId, target: q.technicianId, details: { quoteId: q.id, change: -share } } });
         }
       }
-    }, true); // resolve is allowed only from work in progress, so a request that is only assigned is started in the same transaction
-    await writeAudit({ action: "job.done", actorId: s.user.id, target: id, details: { quoteId: q.id } });
-    return { id: q.id, status: q.payMethod === "direct" ? "charged" : "done" };
+    });
+    await writeAudit({ action: "job.done", actorId: s.user.id, target: id, details: { quoteId: qid } });
+    return { id: qid, status: q.payMethod === "direct" ? "charged" : "done" };
   }
 
-  /** Not fixed: nothing is taken; the request stays open for the technician to close or book a visit. */
-  @Post(":id/quote/not-fixed")
+  /** Not done: nothing is taken. */
+  @Post(":id/quotes/:qid/not-done")
   @HttpCode(200)
-  async notFixed(@Param("id", ParseUUIDPipe) id: string, @Body() b: { note?: unknown }, @Session() s: UserSession) {
-    await this.mine(id, s);
-    const q = await this.accepted(id);
-    await prisma.$transaction(async (tx) => {
-      const won = await tx.quote.updateMany({ where: { id: q.id, status: "accepted" }, data: { status: "not_fixed" } });
-      if (won.count !== 1) throw conflict("QUOTE_CHANGED");
+  async notDone(@Param("id", ParseUUIDPipe) id: string, @Param("qid", ParseUUIDPipe) qid: string, @Session() s: UserSession) {
+    await this.end(id, qid, s, async (tx, q) => {
+      if ((await tx.quote.updateMany({ where: { id: q.id, status: "accepted" }, data: { status: "not_fixed" } })).count !== 1) throw conflict("QUOTE_CHANGED");
       if (q.payMethod === "credits") await releaseQuote(tx, q.id);
     });
-    await writeAudit({ action: "job.not_fixed", actorId: s.user.id, target: id, details: { quoteId: q.id, note: typeof b?.note === "string" ? b.note.slice(0, 500) : null } });
-    return { id: q.id, status: "not_fixed" };
+    await writeAudit({ action: "job.not_fixed", actorId: s.user.id, target: id, details: { quoteId: qid } });
+    return { id: qid, status: "not_fixed" };
   }
 }
