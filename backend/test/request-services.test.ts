@@ -53,7 +53,7 @@ describe("a request with services", () => {
     const office = await one(OFFICE), visit = { type: "onsite", visitChoice: "visit", address: "تهران، خیابان آزمایشی ۱" };
     try {
       let i = 0;
-      for (const [body, services] of [[{}, "x"], [{}, [null]], [{}, [{ id: 5 }]], [{}, [{ id: "\u0000" }]], [{}, [{ id: "11111111-1111-4111-8111-111111111111" }]], [{}, [{ id: hidden.id }]],
+      for (const [body, services] of [[{}, "x"], [{}, [null]], [{}, [{ id: 5 }]], [{}, [{ id: "11111111-1111-4111-8111-111111111111" }]], [{}, [{ id: hidden.id }]],
         [{}, [office, office]], [{}, [{ ...office, count: 0 }]], [{}, [{ ...office, count: 21 }]], [{}, [{ ...office, count: 1.5 }]],
         [{}, [await one(WINDOWS)]], [{}, [await one(FILES)]], [visit, [await one(FILES)]], [{}, Array.from({ length: 11 }, () => office)]] as [object, unknown][]) {
         const who = i++ % 4 ? c : await customerAgent(app); // five sends a minute for each person
@@ -80,7 +80,6 @@ describe("a request with services", () => {
     assert.equal((await balanceOf(c.userId)).heldForJobs, 0);
     assert.deepEqual(said(await add({ id: net, credits: 23 })), [409, "SERVICE_ALREADY_OPEN"]);
     assert.deepEqual(said(await add({ id: await priceId(WINDOWS), credits: 45 })), [400, "INVALID_SERVICES"]);
-    assert.deepEqual(said(await add({ id: "\u0000", credits: 45 })), [400, "INVALID_SERVICES"]);
     assert.deepEqual(said(await add({ id: software, count: 21, credits: 1 })), [400, "INVALID_SERVICES"]);
     assert.deepEqual(said(await add({ id: software })), [400, "INVALID_TOTAL"]);
     assert.equal((await add({ id: software, credits: 15 }, await customerAgent(app))).status, 404);

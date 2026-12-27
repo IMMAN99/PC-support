@@ -15,7 +15,6 @@ import type { RequestActor } from "../requests/moves.js";
 export type Tx = Prisma.TransactionClient;
 /** Services on one request at a time, and how many of one (services design §4). */
 export const MAX_SERVICES = 10, MAX_COUNT = 20;
-export const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 export const QUOTE_OPEN_STATUSES = [...ACTIVE, "appointment_scheduled"] as const;
 
 /** A remote-tool device ID as the technician typed it: Latin digits, no spaces, lower case; 4–40 of [a-z0-9-]. */

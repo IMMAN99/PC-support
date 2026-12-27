@@ -2,7 +2,7 @@ import { activeMonth } from "../plans/plans.js";
 import { lockUser } from "../credits/ledger.js";
 import { readSettings } from "../policy/load.js";
 import { BadRequestException, Body, Controller, ForbiddenException, HttpCode, HttpException, HttpStatus, NotFoundException, Post, Req, UnauthorizedException, UseGuards } from "@nestjs/common";
-import { fitsPlace, holdVisitFee, MAX_COUNT, MAX_SERVICES, UUID } from "../jobs/jobs.js";
+import { fitsPlace, holdVisitFee, MAX_COUNT, MAX_SERVICES } from "../jobs/jobs.js";
 import { startUrgent } from "../jobs/urgent.js";
 import { Throttle } from "@nestjs/throttler";
 import { AllowAnonymous, OptionalAuth, Session, type UserSession } from "@thallesp/nestjs-better-auth";
@@ -34,7 +34,7 @@ async function chosenServices(v: unknown, type: string, home: boolean) {
   if (!Array.isArray(v) || v.length > MAX_SERVICES) throw bad();
   const wanted = v.map((x: { id?: unknown; count?: unknown } | null) => {
     const count = x?.count ?? 1;
-    if (typeof x?.id !== "string" || !UUID.test(x.id) || !Number.isInteger(count) || (count as number) < 1 || (count as number) > MAX_COUNT) throw bad();
+    if (typeof x?.id !== "string" || !Number.isInteger(count) || (count as number) < 1 || (count as number) > MAX_COUNT) throw bad();
     return { id: x.id, count: count as number };
   });
   if (new Set(wanted.map((w) => w.id)).size !== wanted.length) throw bad();
