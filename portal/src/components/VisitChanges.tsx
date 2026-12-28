@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { api, jalaliDateTimeToIso } from "../api";
 import { ErrorNote, JalaliDateTime, useAction } from "./ui";
 
@@ -11,21 +11,23 @@ export function VisitChanges({ v, base, own, reload }: { v: Visit; base: string;
   const [when, setWhen] = useState({ date: "", time: "" });
   const [f, setF] = useState({ address: "", neighbourhood: "" });
   const [told, setTold] = useState(false);
+  const panel = useRef<HTMLDivElement>(null);
+  useEffect(() => { if (open) panel.current?.querySelector<HTMLElement>("select, input")?.focus(); }, [open]); // the form opens inline, as on the city lead's page
   const iso = jalaliDateTimeToIso(when.date, when.time);
   const post = (what: string, json: object = {}, after?: () => void) => void act.run(async () => { await api(`${base}/${v.id}/${what}`, { method: "POST", json }); setOpen(null); after?.(); await reload(); });
   const show = (what: "office" | "address") => { act.setError(null); setWhen({ date: "", time: "" }); setF({ address: v.address ?? "", neighbourhood: v.neighbourhood ?? "" }); setOpen(what); };
-  const button = (label: string, onClick: () => void) => <button type="button" className="btn-ghost" aria-label={`${label}: ${v.code}`} disabled={act.busy} onClick={onClick}>{label}</button>;
+  const button = (label: string, onClick: () => void, expanded?: boolean) => <button type="button" className="btn-ghost" aria-expanded={expanded} aria-label={`${label}: ${v.code}`} disabled={act.busy} onClick={onClick}>{label}</button>;
   if (!v.home && !v.assigned) return null;
   return <div className="visit-changes">
     <div className="row-actions">
-      {v.home && v.assigned && button("تغییر به مراجعه به دفتر", () => show("office"))}
-      {v.home && button("اصلاح نشانی", () => show("address"))}
+      {v.home && v.assigned && button("تغییر به مراجعه به دفتر", () => show("office"), open === "office")}
+      {v.home && button("اصلاح نشانی", () => show("address"), open === "address")}
       {!v.home && !v.homeOfferedAt && button("پیشنهاد آمدن کارشناس", () => post("offer-home"))}
       {own && v.hasTime && !told && button("نمی‌توانم بروم", () => post("cannot-go", {}, () => setTold(true)))}
     </div>
     {!v.home && v.homeOfferedAt && <p className="small" role="status">آمدن کارشناس پیشنهاد شده؛ منتظر جواب مشتری در صفحهٔ درخواستش است.</p>}
     {told && <p className="small" role="status">به مدیر ویزیت‌ها خبر دادیم. تا وقتی کارشناس عوض نشده، این ویزیت با توست.</p>}
-    {open && <div className="action-panel" role="group" aria-label={open === "office" ? "تغییر به مراجعه به دفتر" : "اصلاح نشانی"}>
+    {open && <div className="action-panel" ref={panel} role="group" aria-label={open === "office" ? "تغییر به مراجعه به دفتر" : "اصلاح نشانی"}>
       {open === "office" ? <>
         <p className="small">اول با مشتری هماهنگ کن. اگر هزینهٔ آمدن نگه داشته شده، به مشتری برمی‌گردد.</p>
         <JalaliDateTime what="نوبت دفتر" required date={when.date} time={when.time} onChange={setWhen} />

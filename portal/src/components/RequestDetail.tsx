@@ -187,7 +187,7 @@ export function RequestDetail({ role }: { role: "technician" | "admin" }) {
                 <button type="button" className="btn-ghost" disabled={act.busy} onClick={() => { setPanel(null); setMore(false); act.setError(null); setHanding(true); }}>نیاز به خدمات حضوری</button>}
               {isTech && d.type === "onsite" && ["assigned", "in_progress", "waiting_customer", "appointment_scheduled"].includes(s) &&
                 <button type="button" className="btn-ghost" disabled={act.busy} onClick={() => openPanel("appointment_scheduled")}>{d.appointmentAt ? "تغییر وقت" : "نوبت حضوری"}</button>}
-              {isTech && (s === "assigned" || s === "waiting_customer" || (s === "in_progress" && d.type === "onsite")) &&
+              {isTech && (s === "assigned" || s === "waiting_customer" || (d.type === "onsite" && (s === "in_progress" || (s === "appointment_scheduled" && !d.appointmentAt)))) &&
                 <button type="button" className="btn-ghost" disabled={act.busy} onClick={() => void release()}>آزاد کردن (برگشت به صف)</button>}
               {(isTech ? ["assigned", "in_progress", "waiting_customer", "appointment_scheduled"] : ["new", "escalated", "awaiting_choice", "assigned", "in_progress", "waiting_customer", "appointment_scheduled"]).includes(s) &&
                 <button type="button" className="btn-danger-link" disabled={act.busy} onClick={() => openPanel("cancelled")}>لغو</button>}
@@ -204,7 +204,7 @@ export function RequestDetail({ role }: { role: "technician" | "admin" }) {
               </select>
               <button type="button" className="btn-primary" disabled={act.busy || !techId} onClick={() => void post(`/api/admin/requests/${d.id}/assign`, { technicianId: techId })}>سپردن</button>
             </div>}
-            {["assigned", "in_progress", "waiting_customer"].includes(s) &&
+            {(["assigned", "in_progress", "waiting_customer"].includes(s) || (s === "appointment_scheduled" && d.type === "onsite" && !d.appointmentAt)) &&
               <button type="button" className="btn-ghost" disabled={act.busy} onClick={() => void post(`/api/admin/requests/${d.id}/unassign`)}>برگرداندن به صف</button>}
             {can("reservations.handle") && (s === "awaiting_choice" || (s === "new" && d.type === "onsite" && d.handedOverAt)) &&
               <button type="button" className="btn-ghost" disabled={act.busy} onClick={() => void backOnline()}>برگشت به صف آنلاین</button>}

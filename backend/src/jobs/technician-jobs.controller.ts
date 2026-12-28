@@ -59,10 +59,10 @@ export class TechnicianJobsController {
     if (!fitsPlace(r.type, isHome(r), place)) throw badRequest("PRICE_KIND");
   }
 
-  /** The request row, locked: still open and still this technician's. After the price rows, as everywhere. */
-  private async lockMine(tx: Tx, id: string, me: string) {
-    const [r] = await tx.$queryRaw<{ status: string; assigneeId: string | null }[]>`SELECT status, "assigneeId" FROM service_request WHERE id = ${id} FOR UPDATE`;
-    if (!r || !(QUOTE_OPEN_STATUSES as readonly string[]).includes(r.status) || r.assigneeId !== me) throw conflict("REQUEST_CHANGED");
+  /** The request row, locked: still open, still this technician's and still at the same place. After the price rows, as everywhere. */
+  private async lockMine(tx: Tx, was: { id: string; appointmentKind: string | null; visitChoice: string | null }, me: string) {
+    const [r] = await tx.$queryRaw<{ status: string; assigneeId: string | null; appointmentKind: string | null; visitChoice: string | null }[]>`SELECT status, "assigneeId", "appointmentKind", "visitChoice" FROM service_request WHERE id = ${was.id} FOR UPDATE`;
+    if (!r || !(QUOTE_OPEN_STATUSES as readonly string[]).includes(r.status) || r.assigneeId !== me || isHome(r) !== isHome(was)) throw conflict("REQUEST_CHANGED");
   }
 
   private async line(requestId: string, id: string) {
@@ -92,7 +92,7 @@ export class TechnicianJobsController {
     const listCredits = fixed;
     const q = await prisma.$transaction(async (tx) => {
       if (r.type === "onsite") await chargeVisit(tx, id, "visit"); // sending an on-site price means the technician came
-      await this.lockMine(tx, id, s.user.id);
+      await this.lockMine(tx, r, s.user.id);
       if (await tx.quote.count({ where: { requestId: id, kind: "job", status: { in: ["asked", "sent", "accepted"] } } }) >= MAX_SERVICES) throw conflict("TOO_MANY_SERVICES");
       // the customer chose services themselves: one more needs a word on why
       if (!reason && await tx.quote.count({ where: { requestId: id, kind: "job", byCustomer: true } })) throw badRequest("REASON_REQUIRED");
@@ -116,7 +116,7 @@ export class TechnicianJobsController {
     const run = (accept: boolean) => prisma.$transaction(async (tx) => {
       const won = await tx.quote.updateMany({ where: { id: qid, status: "asked" }, data: { status: "sent", technicianId: s.user.id, ...(w ? { listCredits: w.credits, credits: w.credits, reason: w.reason } : {}) } });
       if (won.count !== 1) throw conflict("QUOTE_CHANGED");
-      await this.lockMine(tx, id, s.user.id);
+      await this.lockMine(tx, r, s.user.id);
       if (accept) await acceptLines(tx, { id, customerId: r.customerId! }, [await tx.quote.findUniqueOrThrow({ where: { id: qid } })], "credits", q.credits);
       return accept ? "accepted" : "sent";
     });

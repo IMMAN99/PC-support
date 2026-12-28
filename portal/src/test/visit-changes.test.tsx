@@ -56,6 +56,23 @@ describe("the technician of a home visit", () => {
     expect(await screen.findByRole("button", { name: "آزاد کردن (برگشت به صف)" })).toBeTruthy();
     expect(screen.queryByRole("button", { name: /نمی‌توانم بروم/ })).toBeNull();
   });
+  it("a home visit that lost its office time can go back to the queue; one with a time can't", async () => {
+    const page = show("/technician/requests/r1");
+    await screen.findByRole("button", { name: "نمی‌توانم بروم: PC-1" });
+    expect(screen.queryByRole("button", { name: "آزاد کردن (برگشت به صف)" })).toBeNull();
+    page.unmount();
+    routes["GET /api/requests/r1"] = () => [200, detail({ appointmentAt: null })];
+    show("/technician/requests/r1");
+    expect(await screen.findByRole("button", { name: "آزاد کردن (برگشت به صف)" })).toBeTruthy();
+  });
+  it("the form takes the focus and its button says it is open", async () => {
+    show("/technician/requests/r1");
+    const b = await screen.findByRole("button", { name: "اصلاح نشانی: PC-1" });
+    expect(b).toHaveAttribute("aria-expanded", "false");
+    fireEvent.click(b);
+    expect(b).toHaveAttribute("aria-expanded", "true");
+    expect(screen.getByLabelText("محله")).toHaveFocus();
+  });
   it("an office visit has only the offer, and says when it waits for the customer; an online request has none of it", async () => {
     let offered: string | null = null;
     routes["GET /api/requests/r1"] = () => [200, detail({ visitChoice: "office", appointmentKind: "office", address: null, homeOfferedAt: offered })];
@@ -85,6 +102,21 @@ it("the city lead has the same on the visits page, without «نمی‌توانم
   fireEvent.change(screen.getByLabelText("محله"), { target: { value: "یوسف‌آباد" } });
   fireEvent.click(within(screen.getByRole("group", { name: "اصلاح نشانی" })).getByRole("button", { name: "ثبت" }));
   await waitFor(() => expect(sent("/api/admin/onsite/r2/address")).toEqual([{ address: "خیابان ۱", neighbourhood: "یوسف‌آباد" }]));
+});
+
+it("the city lead takes the technician off a visit without a time, and swaps one that has a time", async () => {
+  me = LEAD;
+  routes["GET /api/me/permissions"] = () => [200, { roles: ["city_lead"], actions: ["onsite.view", "onsite.assign", "onsite.schedule"] }];
+  routes["GET /api/admin/onsite"] = () => [200, [detail(), detail({ id: "r2", code: "PC-2", appointmentAt: null })]];
+  routes["GET /api/admin/onsite/technicians"] = () => [200, []];
+  show("/admin/onsite");
+  await screen.findByText("PC-2");
+  const row = (code: string) => within(screen.getByText(code).closest("li")!);
+  expect(row("PC-1").getByRole("button", { name: "تعویض کارشناس" })).toBeTruthy();
+  expect(row("PC-1").queryByRole("button", { name: "برداشتن کارشناس" })).toBeNull();
+  expect(row("PC-2").queryByRole("button", { name: "تعویض کارشناس" })).toBeNull();
+  fireEvent.click(row("PC-2").getByRole("button", { name: "برداشتن کارشناس" }));
+  await waitFor(() => expect(sent("/api/admin/onsite/r2/unassign")).toHaveLength(1));
 });
 
 describe("the customer and the offer to come", () => {

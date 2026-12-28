@@ -62,8 +62,8 @@ export function AdminOnsite() {
       {!closed && <div className="row-actions">
         {!r.assignee && <button type="button" className="btn-ghost" aria-describedby={`oc-${r.id}`} onClick={() => open(r.id, "assign")}>سپردن به کارشناس</button>}
         {r.assignee && <button type="button" className="btn-ghost" aria-describedby={`oc-${r.id}`} onClick={() => open(r.id, "schedule")}>{r.appointmentAt ? "تغییر وقت" : "تعیین وقت"}</button>}
-        {r.assignee && r.status === "appointment_scheduled" && <button type="button" className="btn-ghost" aria-describedby={`oc-${r.id}`} onClick={() => open(r.id, "swap")}>تعویض کارشناس</button>}
-        {r.assignee && r.status !== "appointment_scheduled" && <button type="button" className="btn-ghost" aria-describedby={`oc-${r.id}`} onClick={() => void unassign(r.id)}>برداشتن کارشناس</button>}
+        {r.assignee && r.appointmentAt && r.status === "appointment_scheduled" && <button type="button" className="btn-ghost" aria-describedby={`oc-${r.id}`} onClick={() => open(r.id, "swap")}>تعویض کارشناس</button>}
+        {r.assignee && !(r.appointmentAt && r.status === "appointment_scheduled") && <button type="button" className="btn-ghost" aria-describedby={`oc-${r.id}`} onClick={() => void unassign(r.id)}>برداشتن کارشناس</button>}
       </div>}
       {!closed && <VisitChanges base="/api/admin/onsite" reload={load} v={{ id: r.id, code: r.code, home: (r.appointmentKind ?? (r.visitChoice === "visit" ? "onsite" : "office")) === "onsite", assigned: !!r.assignee, hasTime: false,
         address: r.address, neighbourhood: r.neighbourhood, homeOfferedAt: r.homeOfferedAt }} />}

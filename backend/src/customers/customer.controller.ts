@@ -10,7 +10,7 @@ import { blankCashoutDetails, cancelOpenRequestsOf, erasePersonalData } from "..
 import { balanceOf, writeOffAll } from "../credits/ledger.js";
 import { CONTACT_METHODS, latinDigits, OPEN, TOOLS } from "../requests/rules.js";
 import { officeOnly, WAITING_CHOICE } from "../requests/handover.js";
-import { homeOffered } from "../requests/visit-changes.js";
+import { homeOffered, STAFF_ONLY } from "../requests/visit-changes.js";
 import { isOfficeVisit } from "../requests/moves.js";
 import { chosenDay } from "../reservations/closing.js";
 import { holders, notify, tellMoved } from "../staff-messages/notify.js";
@@ -185,7 +185,7 @@ export class CustomerController {
       homeOffer: homeOffered(r) ? { fee: await visitFeeDue(prisma, r.id) } : null, choiceNote: r.choiceNote, neighbourhood: r.neighbourhood, createdAt: r.createdAt, erased: r.personalDataErasedAt !== null,
       money: { quotes, home: isHome(r), confirmHours: settings["jobs.confirm_hours"], disputeHours: settings["jobs.dispute_hours"], creditToman: settings["credits.toman"], welcome: await welcomeLeft(prisma, r.id, s.user.id) },   // A-46: lets the panel say «پاک شده» instead of showing blanks
       // Staff notes stay internal: only the customer's own notes come back.
-      events: events.map((e) => ({ toStatus: e.toStatus, createdAt: e.createdAt, byCustomer: e.byCustomer, note: e.byCustomer ? e.note : null, timeLost: !e.byCustomer && e.note === TIME_LOST })),
+      events: events.filter((e) => e.byCustomer || !STAFF_ONLY.includes(e.note ?? "")).map((e) => ({ toStatus: e.toStatus, createdAt: e.createdAt, byCustomer: e.byCustomer, note: e.byCustomer ? e.note : null, timeLost: !e.byCustomer && e.note === TIME_LOST })),
     };
   }
 

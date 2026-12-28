@@ -8,7 +8,9 @@ import { giveLot, staff } from "./money-helpers.js";
 import { balanceOf } from "../src/credits/ledger.js";
 import { holdVisitFee } from "../src/jobs/jobs.js";
 import { moveApplication } from "../src/applications/transitions.js";
+import { cannotGo } from "../src/requests/visit-changes.js";
 import { closedDays } from "../src/reservations/closing.js";
+import { lockOfficeDays } from "../src/reservations/closing.js";
 import { openDays, persianKey, smsDate, smsTime, tehranAt } from "../src/reservations/office-days.js";
 
 const FEE = 50, ADDRESS = "تهران، خیابان آزمایشی ۱۲", BOARD = "تعمیر مادربرد و مدار تغذیه";
@@ -46,6 +48,12 @@ describe("changes after the choice", () => {
   };
   const HOME = () => ({ ...day, agreed: true, address: ADDRESS, neighbourhood: "ونک", cost: FEE });
 
+  it("the city lead changes nothing on a request they made themselves", async () => {
+    const { r } = await taken("visit");
+    await prisma.serviceRequest.update({ where: { id: r.id }, data: { customerId: lead.id } });
+    for (const [what, body] of [["to-office", { at: at(1) }], ["address", { address: ADDRESS, neighbourhood: "ونک" }], ["offer-home", {}]] as const) assert.equal((await city(r, what, body)).status, 403, what);
+  });
+
   describe("home to office", () => {
     it("by the technician or the city lead, before and after a time: the held cost goes back", async () => {
       for (const [who, timed] of [[tech, false], [tech, true], [city, false], [city, true]] as const) {
@@ -58,6 +66,41 @@ describe("changes after the choice", () => {
         assert.deepEqual(await money(c), [80, 0]);
         ok(await tech(r, "move", { to: "cancelled", note: "تست" }));
       }
+    });
+    it("the city lead changes only the place, at the same hour: the technician hears it, and the home address is gone", async () => {
+      const { r } = await taken("visit");
+      ok(await time(r, at(0)));
+      await prisma.staffMessage.deleteMany();
+      ok(await city(r, "to-office", { at: at(0) }));
+      assert.deepEqual(await told("visit_changed", r), [t1.userId]);
+      const x = await row(r.id);
+      assert.deepEqual([x.address, x.neighbourhood, x.locationLat], [null, null, null]);
+    });
+    it("once the time has come, first say whether somebody was there", async () => {
+      const { r, c } = await taken("visit");
+      ok(await time(r, at(0)));
+      await prisma.serviceRequest.update({ where: { id: r.id }, data: { appointmentAt: new Date(Date.now() - 60_000) } });
+      assert.deepEqual(said(await tech(r, "to-office", { at: at(1) })), [409, "VISIT_FEE_OPEN"]);
+      assert.deepEqual(await money(c), [30, FEE]);
+    });
+    it("together with another person setting the time: no lock-up", async () => {
+      for (let i = 0; i < 6; i++) {
+        const { r } = await taken("visit");
+        ok(await time(r, at(0)));
+        const res = await Promise.all([tech(r, "to-office", { at: at(1) }), city(r, "schedule", { at: at(2) }), tech(r, "to-office", { at: at(3) })]);
+        assert.ok(res.every((x) => x.status === 200 || x.status === 409), JSON.stringify(res.map((x) => [x.status, x.body])));
+        ok(await tech(r, "move", { to: "cancelled", note: "تست" }));
+      }
+      // the technician is just being stopped: that holds the office days first and wants the prices next
+      const { r } = await taken("visit");
+      let mine!: Promise<{ status: number; body: { message?: string } }>;
+      await prisma.$transaction(async (tx) => {
+        await lockOfficeDays(tx);
+        mine = tech(r, "to-office", { at: at(1) }).then((x) => x);
+        await new Promise((done) => setTimeout(done, 600));
+        await tx.$queryRaw`SELECT id FROM quote WHERE "requestId" = ${r.id} FOR UPDATE`;
+      });
+      ok(await mine);
     });
     it("a visit cost that is already paid stays paid", async () => {
       const { r, c } = await taken("visit");
@@ -117,6 +160,25 @@ describe("changes after the choice", () => {
         assert.deepEqual([x.status, x.type, x.assigneeId, ...await money(c)], ["new", "onsite", null, 30, FEE]);
       }
     });
+    it("a home visit that lost its office time has no time yet either: the technician or the city lead's side can take them off it", async () => {
+      for (const off of [(r: Row) => tech(r, "release"), (r: Row) => city(r, "unassign")]) {
+        const { r, c } = await taken("office");
+        ok(await time(r, at(0))); ok(await tech(r, "offer-home")); ok(await mine(c, r, "home", HOME()));
+        ok(await off(r));
+        const x = await row(r.id);
+        assert.deepEqual([x.status, x.assigneeId, x.appointmentKind, x.visitChoice, ...await money(c)], ["new", null, null, "visit", 30, FEE]);
+      }
+      const { r } = await taken("visit");
+      ok(await time(r, at(1)));
+      assert.deepEqual(said(await tech(r, "release")), [409, "NOT_RELEASABLE"]); // it has a time: the city lead
+    });
+    it("the only city lead can't go to their own visit: the managing director hears it", async () => {
+      const { r } = await taken("visit");
+      ok(await time(r, at(1)));
+      await prisma.serviceRequest.update({ where: { id: r.id }, data: { assigneeId: lead.id } });
+      await cannotGo(r.id, lead.id);
+      assert.deepEqual(await told("visit_stuck", r), [md.id]);
+    });
     it("not once they have been there; an online request keeps its old rule", async () => {
       const { r } = await taken("visit");
       ok(await tech(r, "move", { to: "in_progress" }));
@@ -131,7 +193,10 @@ describe("changes after the choice", () => {
       const { r } = await taken("visit");
       assert.deepEqual(said(await tech(r, "cannot-go")), [409, "NO_VISIT_TIME"]);
       ok(await time(r, at(0)));
-      ok(await tech(r, "cannot-go")); ok(await tech(r, "cannot-go"));
+      ok(await tech(r, "cannot-go"));
+      await prisma.staffMessage.updateMany({ where: { target: r.id, kind: "visit_stuck" }, data: { readAt: new Date() } });
+      ok(await tech(r, "cannot-go")); // pressed again: no second message
+      assert.equal(await prisma.staffMessage.count({ where: { target: r.id, kind: "visit_stuck", readAt: null } }), 0);
       assert.deepEqual(await told("visit_stuck", r), [lead.id]);
       const bell = (await lead.agent.get("/api/messages")).body as { items: { kind: string; link: string }[] };
       assert.ok(bell.items.some((m) => m.kind === "visit_stuck" && m.link === "/admin/onsite"));
@@ -150,6 +215,7 @@ describe("changes after the choice", () => {
       const { r, c } = await taken("visit"), text = (name: string, when: string) => `${name} ${smsDate(new Date(when))} ${smsTime(new Date(when))}`;
       ok(await time(r, at(0)));
       ok(await city(r, "schedule", { at: at(1) }));
+      ok(await city(r, "schedule", { at: at(1), note: "زنگ بزن" })); // the same time, only a note
       ok(await city(r, "swap", { technicianId: t2.userId }));
       ok(await tech(r, "address", { address: ADDRESS, neighbourhood: "ونک" }, t2));
       assert.deepEqual(await sms(c), [text("علی\u200cرضایی", at(0)), text("علی\u200cرضایی", at(1)), text("مینا", at(1))]); // no space inside a value: a provider may refuse it
@@ -194,6 +260,36 @@ describe("changes after the choice", () => {
         ok(await tech(r, "move", { to: "cancelled", note: "تست" }));
         assert.deepEqual(await money(c), [80, 0]);
       }
+    });
+    it("a service only for the office can't slip in while the customer accepts the home visit", async () => {
+      const { r } = await taken("office");
+      let quoted!: Promise<{ status: number; body: { message?: string } }>;
+      const board = await priceId(BOARD);
+      await prisma.$transaction(async (tx) => {
+        await tx.serviceRequest.update({ where: { id: r.id }, data: { visitChoice: "visit" } });
+        quoted = tech(r, "quote", { priceItemId: board, credits: 40, reason: "تست" }).then((x) => x);
+        await new Promise((done) => setTimeout(done, 600));
+      });
+      assert.deepEqual(said(await quoted), [409, "REQUEST_CHANGED"]);
+    });
+    it("an offer ends with its technician and with the in-person request", async () => {
+      const { r, c } = await taken("office");
+      await prisma.serviceRequest.update({ where: { id: r.id }, data: { handedOverAt: new Date() } });
+      ok(await tech(r, "offer-home")); ok(await tech(r, "release")); ok(await post(t1.agent, `/api/queue/${r.id}/claim`));
+      assert.equal(await offered(c, r), null);
+      ok(await tech(r, "offer-home"));
+      await prisma.serviceRequest.update({ where: { id: r.id }, data: { type: "remote" } }); // however it got there
+      assert.equal(await offered(c, r), null);
+      assert.deepEqual(said(await mine(c, r, "home", HOME())), [409, "STATUS_CHANGED"]);
+      assert.deepEqual(await money(c), [80, 0]);
+    });
+    it("the customer's history has their answers, not the staff's own lines", async () => {
+      const { r, c } = await taken("office");
+      ok(await tech(r, "offer-home")); ok(await mine(c, r, "stay-office")); ok(await tech(r, "offer-home")); ok(await mine(c, r, "home", HOME()));
+      ok(await tech(r, "address", { address: ADDRESS, neighbourhood: "ونک" }));
+      const d = (await c.agent.get(`/api/customer/requests/${r.code}`)).body as { events: { toStatus: string; note: string | null; byCustomer: boolean }[] };
+      assert.deepEqual(d.events.map((e) => e.toStatus), ["new", "assigned", "assigned", "assigned"]);
+      assert.deepEqual(d.events.slice(2).map((e) => [e.byCustomer, e.note]), [[true, "در دفتر می‌مانم"], [true, "آمدن کارشناس را قبول کردم"]]);
     });
     it("the customer stays with the office; a new office time also ends the offer", async () => {
       const { r, c } = await taken("office");

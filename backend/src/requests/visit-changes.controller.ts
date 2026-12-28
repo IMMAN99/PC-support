@@ -1,4 +1,5 @@
-import { Body, Controller, ForbiddenException, HttpCode, Param, ParseUUIDPipe, Post, UseGuards } from "@nestjs/common";
+import { Body, Controller, ForbiddenException, HttpCode, Param, ParseUUIDPipe, Post, Req, UseGuards } from "@nestjs/common";
+import type { Request } from "express";
 import { Session, type UserSession } from "@thallesp/nestjs-better-auth";
 import { AdminOnly } from "../auth/admin-only.decorator.js";
 import { CustomerGuard } from "../customers/customer.guard.js";
@@ -8,6 +9,7 @@ import { ownRequest } from "./handover.js";
 import { homeOf, placeOfBody } from "./handover.controller.js";
 import { str } from "./public.controller.js";
 import { requestActor } from "./queue.controller.js";
+import { assertNotOwnRequest } from "../technicians/tech-work.js";
 import { acceptHome, cannotGo, correctAddress, offerHome, stayOffice, toOffice } from "./visit-changes.js";
 
 type Body = Record<string, unknown>;
@@ -60,7 +62,8 @@ export class AdminVisitChangesController {
   @Post("to-office")
   @Can("onsite.schedule")
   @HttpCode(200)
-  async toOffice(@Param("id", ParseUUIDPipe) id: string, @Body() b: Body, @Session() s: UserSession) {
+  async toOffice(@Param("id", ParseUUIDPipe) id: string, @Body() b: Body, @Session() s: UserSession, @Req() req: Request) {
+    await assertNotOwnRequest(id, s.user as never, req);
     await toOffice(id, b.at, s.user.id, false);
     return { id };
   }
@@ -68,7 +71,8 @@ export class AdminVisitChangesController {
   @Post("address")
   @Can("onsite.schedule")
   @HttpCode(200)
-  async address(@Param("id", ParseUUIDPipe) id: string, @Body() b: Body, @Session() s: UserSession) {
+  async address(@Param("id", ParseUUIDPipe) id: string, @Body() b: Body, @Session() s: UserSession, @Req() req: Request) {
+    await assertNotOwnRequest(id, s.user as never, req);
     await correctAddress(id, addressOf(b), s.user.id, false);
     return { id };
   }
@@ -76,7 +80,8 @@ export class AdminVisitChangesController {
   @Post("offer-home")
   @Can("onsite.schedule")
   @HttpCode(200)
-  async offerHome(@Param("id", ParseUUIDPipe) id: string, @Session() s: UserSession) {
+  async offerHome(@Param("id", ParseUUIDPipe) id: string, @Session() s: UserSession, @Req() req: Request) {
+    await assertNotOwnRequest(id, s.user as never, req);
     await offerHome(id, s.user.id, false);
     return { id };
   }

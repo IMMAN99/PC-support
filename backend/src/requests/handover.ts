@@ -22,9 +22,9 @@ export async function locked(tx: Tx, id: string): Promise<ServiceRequest> {
 }
 
 /** Writes the change, its history line and the audit entry (never the texts), and tells whom it concerns. */
-export async function save(tx: Tx, r: ServiceRequest, data: Prisma.ServiceRequestUpdateInput & { status: RequestStatus }, action: string, actorId: string | null, byCustomer: boolean, details: Prisma.InputJsonObject = {}) {
+export async function save(tx: Tx, r: ServiceRequest, data: Prisma.ServiceRequestUpdateInput & { status: RequestStatus }, action: string, actorId: string | null, byCustomer: boolean, details: Prisma.InputJsonObject = {}, note: string | null = null) {
   const now = await tx.serviceRequest.update({ where: { id: r.id }, data });
-  await tx.requestEvent.create({ data: { requestId: r.id, actorId, fromStatus: r.status, toStatus: data.status, byCustomer } });
+  await tx.requestEvent.create({ data: { requestId: r.id, actorId, fromStatus: r.status, toStatus: data.status, byCustomer, note } });
   await tx.auditLog.create({ data: { action, actorId, target: r.id, details: { from: r.status, to: data.status, ...details } } });
   await tellMoved(tx, r, now, actorId, byCustomer);
   return now;
@@ -91,7 +91,7 @@ export const backOnline = (id: string, actorId: string, staff: boolean) => prism
   const inPerson = await tx.priceItem.findMany({ where: { place: { not: "any" } }, select: { id: true } });
   await tx.quote.updateMany({ where: { requestId: id, kind: "job", status: "asked", priceItemId: { in: inPerson.map((p) => p.id) } }, data: { status: "cancelled" } });
   return save(tx, r, { status: "new", type: "remote", visitChoice: null, address: null, neighbourhood: null, locationLat: null, locationLng: null, choiceNote: null,
-    preferredDay: null, preferredDate: null, preferredSlot: null, lostDay: null, lostSmsFailed: false }, "request.back_online", actorId, !staff);
+    preferredDay: null, preferredDate: null, preferredSlot: null, lostDay: null, lostSmsFailed: false, homeOfferedAt: null }, "request.back_online", actorId, !staff);
 });
 
 /** Ends a request whose customer wants no in-person service, or (`actorId` null) never answered. Finished work stays to be confirmed and paid. False when somebody was faster. */
