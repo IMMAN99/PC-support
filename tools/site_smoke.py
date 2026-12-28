@@ -5589,7 +5589,7 @@ def en03(page):
 
 
 TRACK_STATUSES = {"new": "Received; waiting for a technician", "assigned": "A technician has taken your request", "in_progress": "In progress",
-                  "waiting_customer": "Waiting for you", "escalated": "Passed to a senior technician", "appointment_scheduled": "In-person appointment arranged",
+                  "waiting_customer": "Waiting for you", "escalated": "Passed to a senior technician", "appointment_scheduled": "In-person appointment arranged", "awaiting_choice": "Waiting for your choice",
                   "resolved": "Done", "cancelled": "Cancelled"}
 
 

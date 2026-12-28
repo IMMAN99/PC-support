@@ -141,7 +141,24 @@ describe("handover to in-person service", () => {
       const fee = await prisma.quote.findFirstOrThrow({ where: { requestId: r.id, kind: "urgent_fee" } });
       assert.deepEqual([fee.status, fee.refundedAt, fee.technicianId], ["charged", null, t1.userId]);
       const x = await row(r.id);
-      assert.deepEqual([x.urgent, x.urgentUntil, x.priority], [false, null, true]);
+      assert.deepEqual([x.urgent, x.urgentUntil, x.priority], [false, null, false]); // the paid place at the top of the queue ends too
+      // somebody took it in time, so a later cancel by the next technician doesn't take that back
+      ok(await place(c, r.code));
+      await prisma.serviceRequest.updateMany({ where: { assigneeId: t2.userId }, data: { status: "cancelled" } });
+      ok(await post(t2.agent, `/api/queue/${r.id}/claim`));
+      ok(await post(t2.agent, `/api/requests/${r.id}/move`, { to: "cancelled", note: "مشتری منصرف شد" }));
+      assert.equal((await prisma.quote.findUniqueOrThrow({ where: { id: fee.id } })).refundedAt, null);
+      assert.equal(await prisma.techWalletEntry.count({ where: { quoteId: fee.id, reason: "earning_reversal" } }), 0);
+    });
+
+    it("a subscriber's own priority stays, and the texts go to the number the customer has now", async () => {
+      const { request: r, customer: c } = await claimedRequest(app, t1);
+      const now = "09361112233";
+      await prisma.user.update({ where: { id: c.userId }, data: { phoneNumber: now } });
+      await prisma.serviceRequest.update({ where: { id: r.id }, data: { priority: true, urgent: true } }); // urgent on the plan: no fee
+      ok(await hand(r));
+      assert.equal((await row(r.id)).priority, true);
+      assert.equal((await prisma.devOutbox.findMany({ where: { recipient: now, subject: "In-person service needed" } })).length, 1);
     });
 
     it("the customer accepts, adds or takes back at the same moment: nothing stays held", async () => {
@@ -291,6 +308,31 @@ describe("handover to in-person service", () => {
       assert.deepEqual([x.type, x.visitChoice, x.address, x.neighbourhood, x.locationLat, x.preferredDay, x.preferredDate], ["remote", null, null, null, null, null, null]);
       assert.deepEqual(await money(two.c), [80, 0]);
     });
+    it("tells technicians who work only online that it is theirs to take now", async () => {
+      const { r, c } = await handed();
+      ok(await place(c, r.code));
+      await prisma.staffMessage.deleteMany({ where: { target: r.id } });
+      ok(await back(r));
+      assert.ok(await prisma.staffMessage.count({ where: { target: r.id, kind: "request_new", userId: remoteOnly.userId } }));
+    });
+
+    it("against the customer's own cancel: one wins, no error, nothing held", async () => {
+      for (let i = 0; i < 2; i++) {
+        const { r, c } = await handed({ credits: 80 });
+        ok(await place(c, r.code, HOME));
+        // both reach the rows while another transaction holds them, so the order in which they lock decides
+        let both!: Promise<{ status: number; body: { message?: string } }[]>;
+        await prisma.$transaction(async (tx) => {
+          await tx.$queryRaw`SELECT id FROM service_request WHERE id = ${r.id} FOR UPDATE`;
+          both = Promise.all([post(c.agent, `/api/customer/requests/${r.code}/cancel`).then((x) => x), new Promise((d) => setTimeout(d, 150)).then(() => back(r))]);
+          await new Promise((d) => setTimeout(d, 500));
+        });
+        const res = await both;
+        assert.ok(res.every((x) => x.status === 200 || x.status === 409), JSON.stringify(res.map((x) => [x.status, x.body])));
+        assert.deepEqual(await money(c), [80, 0]);
+      }
+    });
+
     it("not once somebody accepted it, not an ordinary in-person request, and not by a technician", async () => {
       const { r, c } = await handed();
       assert.equal((await back(r, t1.agent)).status, 403);
@@ -323,6 +365,11 @@ describe("handover to in-person service", () => {
       ok(await post(t1.agent, `/api/queue/${r.id}/claim`));
       const d = ok(await t1.agent.get(`/api/requests/${r.id}`)).body as unknown as Record<string, unknown>;
       assert.deepEqual([d.address, d.neighbourhood, d.choiceNote, d.handoverNote, d.customerName], [ADDRESS, "یوسف‌آباد", "واحد ته راهرو", "زنگ بزن 09121234567", "سارا کریمی"]);
+      assert.ok(!("handedOverById" in d));
+      // the job is over: no address, neighbourhood or customer's words for its technician
+      ok(await post(t1.agent, `/api/requests/${r.id}/move`, { to: "cancelled", note: "تمام" }));
+      const over = ok(await t1.agent.get(`/api/requests/${r.id}`)).body as unknown as Record<string, unknown>;
+      assert.deepEqual([over.address, over.neighbourhood, over.choiceNote], [null, null, null]);
     });
 
     it("an online request gets no home visit and no office time; an in-person one keeps its place", async () => {

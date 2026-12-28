@@ -100,7 +100,7 @@ export function RequestDetail({ role }: { role: "technician" | "admin" }) {
   const back = role === "technician" ? "/technician" : mineAsAdmin ? "/admin/work" : "/admin/requests";
 
   // urgent design §9 rule 6: a cancel gives a paid urgent fee back unless the customer asked for it
-  const paidUrgent = d.money?.quotes.some((q) => q.kind === "urgent_fee" && q.status === "charged" && !q.refundedAt);
+  const paidUrgent = d.urgent && d.money?.quotes.some((q) => q.kind === "urgent_fee" && q.status === "charged" && !q.refundedAt);
   const working = !["resolved", "cancelled"].includes(s);
   return (
     <main className={working ? "has-actions" : undefined}>

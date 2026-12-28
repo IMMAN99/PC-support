@@ -93,6 +93,14 @@ describe("the customer chooses after a handover", () => {
     expect((screen.getByRole("checkbox") as HTMLInputElement).checked).toBe(false);
   });
 
+  it("an erased request's history says what the customer chose, not that a note was erased", async () => {
+    const at = (toStatus: string, byCustomer = false) => ({ toStatus, byCustomer, createdAt: "2026-12-28T07:00:00Z", note: null });
+    routes[`GET ${R}`] = () => [200, detail({}, { status: "resolved", erased: true, handover: null, events: [at("new"), at("awaiting_choice"), at("resolved", true)] })];
+    show("/customer/requests/PC-1");
+    await screen.findByRole("heading", { name: "تاریخچه" });
+    expect(screen.queryByText(/یادداشت تو/)).toBeNull();
+  });
+
   it("no in-person service: back to online help, or close", async () => {
     show("/customer/requests/PC-1");
     fireEvent.click(await screen.findByRole("button", { name: "خدمات حضوری نمی‌خواهم" }));

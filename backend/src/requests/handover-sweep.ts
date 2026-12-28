@@ -1,7 +1,7 @@
 import { sendChoiceClosed, sendChoiceReminder, SmsError } from "../messaging/messaging.js";
 import { prisma } from "../prisma.js";
 import { isNight } from "../wallet/earnings.js";
-import { closeUnanswered, WAITING_CHOICE } from "./handover.js";
+import { closeUnanswered, smsNumber, WAITING_CHOICE } from "./handover.js";
 
 const DAY = 86_400_000;
 
@@ -14,13 +14,14 @@ export async function sweepHandovers(now: Date, remind = sendChoiceReminder): Pr
   if (isNight(now, 21, 9)) return { reminded, closed };
   const failed = (code: string) => (e: unknown) => { console.error(`Handover: ${code} not handled:`, (e as { code?: string })?.code ?? "error"); return false; }; // the rest still go; tried again next round
   const rows = await prisma.serviceRequest.findMany({ where: { status: WAITING_CHOICE, isSample: false, handedOverAt: { lte: new Date(now.getTime() - DAY) } },
-    select: { id: true, code: true, customerPhone: true, handedOverAt: true, choiceRemindedAt: true } });
+    select: { id: true, code: true, customerId: true, customerPhone: true, handedOverAt: true, choiceRemindedAt: true } });
   for (const r of rows) {
+    const phone = await smsNumber(prisma, r);
     if (now.getTime() >= Math.max(r.handedOverAt!.getTime() + 3 * DAY, (r.choiceRemindedAt?.getTime() ?? 0) + 2 * DAY)) {
       if (!await closeUnanswered(r.id, null).catch(failed(r.code))) continue;
       closed++;
-      if (r.customerPhone) await sendChoiceClosed(r.customerPhone, r.code).catch(failed(r.code));
-    } else if (!r.choiceRemindedAt && r.customerPhone && await tell(r.id, r.customerPhone, r.code).catch(failed(r.code))) reminded++;
+      if (phone) await sendChoiceClosed(phone, r.code).catch(failed(r.code));
+    } else if (!r.choiceRemindedAt && phone && await tell(r.id, phone, r.code).catch(failed(r.code))) reminded++;
   }
   return { reminded, closed };
 

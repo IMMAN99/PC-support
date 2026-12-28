@@ -117,7 +117,7 @@ export function CustomerRequest() {
       )}
       <section className="card">
         <h2>تاریخچه</h2>
-        <ol className="timeline">{d.events.map((e, i) => <li key={i}><strong>{e.byCustomer && e.toStatus !== "cancelled" && (e.note || d.erased) ? `یادداشت تو: ${e.note ?? ERASED}` : e.timeLost ? "وقت نوبت به‌خاطر تعطیلی دفتر لغو شد" : CUSTOMER_STATUS[e.toStatus]}</strong>
+        <ol className="timeline">{d.events.map((e, i) => <li key={i}><strong>{e.byCustomer && e.toStatus !== "cancelled" && (e.note || (d.erased && d.events[i - 1]?.toStatus !== "awaiting_choice")) ? `یادداشت تو: ${e.note ?? ERASED}` : e.timeLost ? "وقت نوبت به‌خاطر تعطیلی دفتر لغو شد" : CUSTOMER_STATUS[e.toStatus]}</strong>
           {" "}<time className="muted small" dateTime={e.createdAt} title={faDate(e.createdAt)}>{faRelative(e.createdAt)}</time></li>)}</ol>
       </section>
       {dialog}

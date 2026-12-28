@@ -30,6 +30,10 @@ async function save(tx: Tx, r: ServiceRequest, data: Prisma.ServiceRequestUpdate
   return now;
 }
 
+/** The number the customer has now, else the one on the request. */
+export const smsNumber = async (db: Tx | typeof prisma, r: { customerId: string | null; customerPhone: string | null }) =>
+  (r.customerId ? (await db.user.findUnique({ where: { id: r.customerId }, select: { phoneNumber: true } }))?.phoneNumber : null) ?? r.customerPhone;
+
 /** The technician can't finish this online: accepted services end as not done, finished ones stay, the request leaves them and the customer chooses. */
 export async function handOver(id: string, technicianId: string, input: { text: string; note: string | null; services: Asked[] }): Promise<void> {
   const r = await prisma.$transaction(async (tx) => {
@@ -48,11 +52,14 @@ export async function handOver(id: string, technicianId: string, input: { text: 
     const at = Date.now();
     // the customer sees them on the page, can take them out, and asks for them by sending the choice
     if (more.length) await tx.quote.createMany({ data: more.map((s, i) => ({ ...s, requestId: id, kind: "job" as const, customerId: r.customerId, byCustomer: true, status: "asked" as const, createdAt: new Date(at + i) })) });
-    return save(tx, r, { status: WAITING_CHOICE, assigneeId: null, claimedAt: null, waitingSince: null, urgent: false, urgentUntil: null, handoverText: input.text, handoverNote: input.note,
+    // the urgent fee also bought the place at the top of the queue; a subscriber's own priority has no fee and stays
+    const paidPlace = await tx.quote.count({ where: { requestId: id, kind: "urgent_fee" } }) > 0;
+    await save(tx, r, { status: WAITING_CHOICE, assigneeId: null, claimedAt: null, waitingSince: null, urgent: false, urgentUntil: null, priority: r.priority && !paidPlace, handoverText: input.text, handoverNote: input.note,
       handedOverById: technicianId, handedOverAt: new Date(at), choiceRemindedAt: null, choiceNote: null }, "request.handed_over", technicianId, false, { services: more.length });
+    return { code: r.code, phone: await smsNumber(tx, r) };
   });
   await tellDone(id);
-  if (r.customerPhone) await sendHandover(r.customerPhone, r.code).catch((e) => console.error(`Handover SMS for ${r.code} not sent:`, (e as { code?: string })?.code ?? "error")); // a failed SMS doesn't undo it; the reminder follows
+  if (r.phone) await sendHandover(r.phone, r.code).catch((e) => console.error(`Handover SMS for ${r.code} not sent:`, (e as { code?: string })?.code ?? "error")); // a failed SMS doesn't undo it; the reminder follows
 }
 
 export interface Place { home: { address: string; neighbourhood: string; lat: number | null; lng: number | null; cost: unknown } | null; day: Awaited<ReturnType<typeof chosenDay>>; note: string | null }
@@ -62,7 +69,7 @@ export const choosePlace = (id: string, customerId: string, { home, day, note }:
   const r = await locked(tx, id);
   if (r.status !== WAITING_CHOICE) throw new ConflictException("STATUS_CHANGED");
   if (home && await officeOnly(tx, id)) throw new ConflictException("OFFICE_ONLY");
-  const now = await save(tx, r, { status: "new", type: "onsite", ...day, visitChoice: home ? "visit" : "office", choiceNote: note,
+  const now = await save(tx, r, { status: "new", type: "onsite", ...day, lostDay: null, lostSmsFailed: false, visitChoice: home ? "visit" : "office", choiceNote: note,
     address: home?.address ?? null, neighbourhood: home?.neighbourhood ?? null, locationLat: home?.lat ?? null, locationLng: home?.lng ?? null }, "request.place_chosen", customerId, true, { place: home ? "visit" : "office" });
   if (home) await holdVisitFee(tx, id, customerId, home.cost);
   return now;

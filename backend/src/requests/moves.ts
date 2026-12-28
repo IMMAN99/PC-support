@@ -260,7 +260,7 @@ export async function move(id: string, to: RequestStatus, actor: RequestActor, i
     if (to === "cancelled") {
       await tx.serviceRequest.updateMany({ where: { id, urgentUntil: { not: null } }, data: { urgentUntil: null } }); // takes the row before the fee, like the claim and the sweep
       await releaseLiveQuotes(tx, id, ["job", "visit_fee", "urgent_fee"]);
-      if (!input.byCustomer) await refundUrgent(tx, id, actor.id);
+      if (!input.byCustomer && r.urgent) await refundUrgent(tx, id, actor.id); // after an in-person handover it isn't urgent any more: the answer was in time and stays paid
     }
     if (to === "escalated") {
       await releaseLiveQuotes(tx, id, ["job"], true);

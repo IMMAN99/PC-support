@@ -22,7 +22,7 @@ type Row = Prisma.ServiceRequestGetPayload<{ select: typeof SUMMARY }>;
 /** Customer contact, the address and the customer's note on a handover are never part of these summaries; they are shown only to the assignee (GET /api/requests/:id, the number by POST /api/requests/:id/phone). */
 function toSummary(names: Map<string, string>) {
   const short = (v: string | null) => (v ? summarize(v) : null);
-  return ({ quotes, ...r }: Row) => ({ ...r, description: summarize(r.description), escalationNote: short(r.escalationNote), handoverText: short(r.handoverText), handoverNote: short(r.handoverNote), neighbourhood: short(r.neighbourhood),
+  return ({ quotes, ...r }: Row) => ({ ...r, description: summarize(r.description), escalationNote: short(r.escalationNote), handoverText: short(r.handoverText), handoverNote: short(r.handoverNote), neighbourhood: short(r.neighbourhood), preferredDate: short(r.preferredDate), preferredSlot: short(r.preferredSlot),
     services: quotes.flatMap((q) => { const name = q.priceItemId && names.get(q.priceItemId); return name ? [q.quantity > 1 ? `${name} × ${q.quantity.toLocaleString("fa-IR")}` : name] : []; }) });
 }
 
@@ -97,8 +97,8 @@ export class RequestDetailController {
     const customerUsername = actor.kind === "admin" && r.customerId
       ? (await prisma.user.findUnique({ where: { id: r.customerId }, select: { displayUsername: true } }))?.displayUsername ?? null : undefined;
     // internal ids and the customer's retry key are not for the screen (audit SA-15); searchText is omitted by the client (src/prisma.ts)
-    const { clientKey: _k, customerId: _c, assigneeId: _a, customerPhone, ...shown } = r;
-    return { ...shown, hasPhone: !closed && !!customerPhone, ...(closed ? { address: null, locationLat: null, locationLng: null } : {}), assignee, money: await staffMoneyView(r.id), ...(customerDevices ? { customerDevices } : {}), ...(customerUsername !== undefined ? { customerUsername } : {}) };
+    const { clientKey: _k, customerId: _c, assigneeId: _a, handedOverById: _h, customerPhone, ...shown } = r;
+    return { ...shown, hasPhone: !closed && !!customerPhone, ...(closed ? { address: null, neighbourhood: null, choiceNote: null, locationLat: null, locationLng: null } : {}), assignee, money: await staffMoneyView(r.id), ...(customerDevices ? { customerDevices } : {}), ...(customerUsername !== undefined ? { customerUsername } : {}) };
   }
 
   /** The customer's number, only when asked for; each view is recorded. */

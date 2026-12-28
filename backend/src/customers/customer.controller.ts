@@ -1,6 +1,6 @@
 import { BadRequestException, Body, ConflictException, Controller, Delete, ForbiddenException, Get, HttpCode, NotFoundException, Param, Patch, Post, Req, UseGuards } from "@nestjs/common";
 import { RECHECK_MS } from "../payments/settle.js";
-import { isHome, jobMoneyOpen, quotesOf, releaseLiveQuotes, visitFeeDue, welcomeLeft } from "../jobs/jobs.js";
+import { isHome, jobMoneyOpen, lockLiveQuotes, quotesOf, releaseLiveQuotes, visitFeeDue, welcomeLeft } from "../jobs/jobs.js";
 import { readSettings } from "../policy/load.js";
 import { Session, type UserSession } from "@thallesp/nestjs-better-auth";
 import type { Request } from "express";
@@ -229,12 +229,9 @@ export class CustomerController {
   async cancel(@Param("code") code: string, @Session() s: UserSession, @Req() req: Request) {
     const r = await myRequest(s.user.id, code);
     await prisma.$transaction(async (tx) => {
-      if (officeCancellable(r)) {
-        // Price rows before the request row, as everywhere a price can be live. With an accepted price the work may be done already
-        // (the device was brought, a second time was set), so staff end it, not the customer alone.
-        const live = await tx.$queryRaw<{ held: boolean }[]>`SELECT kind = 'job' AND status = 'accepted' AS held FROM quote WHERE "requestId" = ${r.id} AND status IN ('asked', 'sent', 'accepted') ORDER BY id FOR UPDATE`;
-        if (live.some((q) => q.held)) throw new ConflictException("PRICE_HELD");
-      }
+      await lockLiveQuotes(tx, r.id); // price rows before the request row, as everywhere a price can be live
+      // With an accepted price the work may be done already (the device was brought, a second time was set), so staff end it, not the customer alone.
+      if (officeCancellable(r) && await tx.quote.count({ where: { requestId: r.id, kind: "job", status: "accepted" } })) throw new ConflictException("PRICE_HELD");
       // status check inside the update: a technician claiming at the same moment wins, the cancel then fails
       const { count } = await tx.serviceRequest.updateMany({ where: officeCancellable(r) ? { id: r.id, status: r.status, appointmentAt: r.appointmentAt } : { id: r.id, status: "new" },
         data: { status: "cancelled", closedAt: new Date(), urgentUntil: null } });
