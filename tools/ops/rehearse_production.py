@@ -129,12 +129,14 @@ async def main():
             for k in ("strict-transport-security", "content-security-policy", "x-frame-options", "x-content-type-options", "referrer-policy"):
                 if k not in h: bad.append(f"website header missing: {k}")
             # the map frame: its own policy, shown only by this site; the main page keeps its own
-            mt = await ctx.new_page(); mp = await mt.goto(SITE_URL + "/map.html", wait_until="load"); map_page = await mp.body(); await mt.close()
+            mt = await ctx.new_page(); mp = await mt.goto(SITE_URL + "/map.html", wait_until="load"); map_page = await mp.body(); alone = [await mt.evaluate("origin")]; await mt.close()
             if "https://*.neshan.org" not in mp.headers.get("content-security-policy", "") or mp.headers.get("x-frame-options") != "SAMEORIGIN": bad.append(f"map.html headers {mp.headers}")
             if "neshan" in h["content-security-policy"] or h["x-frame-options"] != "DENY" or "geolocation=(self)" not in h["permissions-policy"]: bad.append("website headers changed by the map")
             # the portal shows the same frame from the website's folder, its own page stays as strict, and a missing map file is a 404
             pt = await ctx.new_page(); pm = await pt.goto(PORTAL_URL + "/map.html", wait_until="load")
             if "https://*.neshan.org" not in pm.headers.get("content-security-policy", "") or pm.headers.get("x-frame-options") != "SAMEORIGIN" or await pm.body() != map_page: bad.append(f"portal map.html {pm.headers}")
+            alone.append(await pt.evaluate("origin"))
+            if alone != ["null", "null"]: bad.append(f"map.html opened by itself has a site's origin: {alone}")
             files = await pt.evaluate("[...document.querySelectorAll('script[src],link[href]')].map(e => e.src || e.href)")
             if len(files) != 3 or [(await pt.goto(f)).status for f in files] != [200] * 3 or any(not f.startswith(PORTAL_URL + "/assets/") for f in files): bad.append(f"portal map files {files}")
             if (await pt.goto(PORTAL_URL + "/assets/js/map-frame.gone.js")).status != 404: bad.append("a missing map file is not a 404 in the portal")

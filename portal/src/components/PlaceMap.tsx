@@ -41,35 +41,36 @@ export function PlaceMap(props: PlaceMapProps) {
   const m = useRef({ at: START, point: null as Point | null, filled: { address: "", neighbourhood: "" }, turn: 0, searchTurn: 0, lookup: 0, typing: 0 }).current;
 
   const tell = (msg: object) => frame.current?.contentWindow?.postMessage(msg, "*");   // the sandboxed frame has no origin to name; it gets a position and the public web key
+  /** Writes a field of the form; `now` knows it at once, also before the page is drawn again. */
+  const write = useCallback((k: "address" | "neighbourhood", v: string) => {
+    now.current = { ...now.current, [k]: v };
+    if (k === "address") now.current.onAddress(v); else now.current.onNeighbourhood(v);
+  }, []);
   /** The address of the last pin must never go out with another one. */
   const unfill = useCallback(() => {
-    const p = now.current;
-    if (m.filled.address && p.address === m.filled.address) p.onAddress("");
-    if (m.filled.neighbourhood && p.neighbourhood === m.filled.neighbourhood) p.onNeighbourhood("");
-    const left = { address: p.address === m.filled.address ? "" : p.address, neighbourhood: p.neighbourhood === m.filled.neighbourhood ? "" : p.neighbourhood };
+    for (const k of ["address", "neighbourhood"] as const) if (m.filled[k] && now.current[k] === m.filled[k]) write(k, "");
     m.filled = { address: "", neighbourhood: "" };
-    return left;
-  }, [m]);
+  }, [m, write]);
   const choose = useCallback((p: Point) => {
     m.at = p; m.point = p;
     clearTimeout(m.lookup);
-    const mine = ++m.turn, left = unfill(), fine = inTehran(p);
+    const mine = ++m.turn, fine = inTehran(p);
+    unfill();
     now.current.onPoint(p);
     input.current?.setCustomValidity(fine ? "" : SAY.outside);   // the form can't be sent with it
     if (!fine) return setNote(SAY.outside);
-    if (left.address.trim()) return setNote(SAY.kept);   // typed by the customer: kept, no lookup
+    if (now.current.address.trim() && now.current.neighbourhood.trim()) return setNote(SAY.kept);   // typed by the customer: kept, no lookup
     setNote("");
     m.lookup = window.setTimeout(async () => {
       const found = await api<{ address: string | null; neighbourhood: string | null }>(`/api/map/address?lat=${p.lat}&lng=${p.lng}`).catch(() => null);
       if (mine !== m.turn) return;
-      const has = now.current;
-      if (found?.neighbourhood && !has.neighbourhood.trim()) has.onNeighbourhood(m.filled.neighbourhood = found.neighbourhood);
-      if (has.address.trim()) return setNote(SAY.kept);
+      if (found?.neighbourhood && !now.current.neighbourhood.trim()) write("neighbourhood", m.filled.neighbourhood = found.neighbourhood);
+      if (now.current.address.trim()) return setNote(SAY.kept);
       if (!found?.address) return setNote(SAY.noaddress);
-      has.onAddress(m.filled.address = found.address);
+      write("address", m.filled.address = found.address);
       setNote(SAY.filled);
     }, 600);
-  }, [m, unfill]);
+  }, [m, unfill, write]);
   const go = (p: Point) => { tell({ type: "go", lat: p.lat, lng: p.lng }); choose(p); };
 
   useEffect(() => {
@@ -100,7 +101,7 @@ export function PlaceMap(props: PlaceMapProps) {
   useEffect(() => { list.current?.children[active]?.scrollIntoView?.({ block: "nearest" }); }, [active]);
 
   const show = (found: Found[]) => { setItems(found); setActive(-1); };
-  const pick = (i: number) => { const it = items[i]; m.searchTurn++; setTerm(it.title); show([]); go({ lat: it.lat, lng: it.lng }); };
+  const pick = (i: number) => { const it = items[i]; clearTimeout(m.typing); m.searchTurn++; setTerm(it.title); show([]); go({ lat: it.lat, lng: it.lng }); };
   const search = async (q: string) => {
     const mine = ++m.searchTurn, near = inTehran(m.at) ? m.at : START;
     show([]);

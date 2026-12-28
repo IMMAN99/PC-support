@@ -119,6 +119,60 @@ it("search by keyboard: nothing chosen until Enter on an item; Escape closes; a 
   expect(await screen.findByText(/الان نمی‌توانیم جست‌وجو کنیم/)).toBeTruthy();
 });
 
+it("a saved address stays, and the map still fills the empty neighbourhood", async () => {
+  saved = "نشانی ذخیره‌شده ۷";
+  await open();
+  expect(address().value).toBe(saved);
+  moved(35.71, 51.41);
+  await waitFor(() => expect(hood().value).toBe("ونک"), { timeout: 2000 });
+  expect(address().value).toBe(saved);
+  expect(screen.getByText(/نشانی‌ای که خودت نوشتی ماند/)).toBeTruthy();
+});
+
+it("an answer for an older pin is ignored, also when the next move comes before the page is drawn", async () => {
+  await open();
+  const real = globalThis.fetch; let late!: (r: Response) => void;
+  globalThis.fetch = vi.fn((url: string, init?: RequestInit) => String(url).includes("lat=35.7&") ? new Promise<Response>((r) => { late = r; }) : real(url, init)) as unknown as typeof fetch;
+  moved(35.7, 51.4);
+  await waitFor(() => expect(late).toBeTruthy(), { timeout: 2000 });
+  answer = { address: null, neighbourhood: null };
+  moved(35.73, 51.42);
+  await act(async () => { late(new Response(JSON.stringify({ address: "نشانی کهنه", neighbourhood: "کهنه" }), { status: 200 })); });
+  expect([address().value, hood().value]).toEqual(["", ""]);
+  // two moves in one go, right after the map wrote the fields
+  answer = { address: "تهران، خیابان اول", neighbourhood: "ونک" };
+  moved(35.74, 51.42);
+  await waitFor(() => expect(address().value).toBe("تهران، خیابان اول"), { timeout: 2000 });
+  answer = { address: "تهران، خیابان دوم", neighbourhood: "یوسف‌آباد" };
+  act(() => { for (const lat of [35.75, 35.76]) window.dispatchEvent(new MessageEvent("message", { data: { type: "moved", lat, lng: 51.42, byUser: true }, source: frame().contentWindow })); });
+  await waitFor(() => expect([address().value, hood().value]).toEqual(["تهران، خیابان دوم", "یوسف‌آباد"]), { timeout: 2000 });
+});
+
+it("choosing a found place ends the search that was still waiting", async () => {
+  await open();
+  const search = screen.getByRole("combobox", { name: "جایت را روی نقشه پیدا کن" });
+  fireEvent.change(search, { target: { value: "نمونه" } }); fireEvent.keyDown(search, { key: "Enter" });
+  await screen.findAllByRole("option");
+  const n = calls.filter((c) => c.url.startsWith("/api/map/search")).length;
+  fireEvent.change(search, { target: { value: "نمونه‌ا" } });
+  fireEvent.click(screen.getAllByRole("option")[0]);
+  await new Promise((r) => setTimeout(r, 900));
+  expect(calls.filter((c) => c.url.startsWith("/api/map/search"))).toHaveLength(n);
+  expect(screen.queryAllByRole("option")).toHaveLength(0);
+});
+
+it("the customer's yes to an offered home visit carries the point", async () => {
+  detail = { ...detail, type: "onsite", status: "assigned", visitChoice: "office", handover: null, homeOffer: { fee: 50 } };
+  show("/customer/requests/PC-1");
+  await waitFor(frame);
+  say({ type: "loaded" }); say({ type: "ready" }); moved(35.71, 51.41);
+  await waitFor(() => expect(hood().value).toBe("ونک"), { timeout: 2000 });
+  await pickDay();
+  fireEvent.click(screen.getByLabelText(/^با آمدن کارشناس موافقم/));
+  fireEvent.click(screen.getByRole("button", { name: "موافقم؛ کارشناس بیاید" }));
+  await waitFor(() => expect(posted("/api/customer/requests/PC-1/home")).toMatchObject({ location: { lat: 35.71, lng: 51.41 }, neighbourhood: "ونک" }));
+});
+
 it("«جای من»: refused, outside Tehran, late, and inside", async () => {
   await open();
   let done!: (lat: number, lng: number) => void, refuse!: () => void;

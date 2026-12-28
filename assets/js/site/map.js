@@ -57,7 +57,7 @@
     for (const k in FIELDS) if (filled[k] && $(FIELDS[k][0]).value === filled[k]) $(FIELDS[k][0]).value = '';   // the address of the last pin must never go out with this one
     filled = {};
     if (!inTehran(p)) return say(K('map.outside'));
-    if (el.value.trim()) return say(K('map.kept'));     // typed by the visitor: kept, no lookup
+    if (el.value.trim() && $('bookHoodInput').value.trim()) return say(K('map.kept'));     // typed by the visitor: kept, no lookup
     say('');
     lookup = setTimeout(async () => {
       let found = {};
@@ -114,7 +114,7 @@
   }
   function pick(i) {
     const it = items[i];
-    $('bookMapSearch').value = it.title; searchTurn++;
+    clearTimeout(typing); $('bookMapSearch').value = it.title; searchTurn++;
     list([]); go({ lat: it.lat, lng: it.lng });
   }
   async function search() {
