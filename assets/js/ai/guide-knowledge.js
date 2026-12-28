@@ -1,5 +1,5 @@
 /* AI2 built-in guide — knowledge (data only, no logic, no network, no storage).
-   Card texts need the owner's approval; DRAFTS below lists the cards still waiting. Business facts come only from approved copy. */
+   The owner approved all card texts on 2026-12-28; new or changed texts need his approval too. Business facts come only from approved copy. */
 (function installPoshtibanGuideKB(global) {
   'use strict';
 
@@ -55,10 +55,8 @@
 
   /* Card helper. Triggers: 'phrase' (weight 6), ['phrase', weight], or '/regex/' (weight 8) on the normalised text.
      not: phrases that mean the symptom is absent («صفحه آبی نمی‌ده», "no blue screen"); they are removed before scoring. */
-  // still waiting for the owner's approval; he approved the others on 2026-12-28
-  const DRAFTS = ['site.remote_apps'];
   const card = (id, kind, service, triggers, not, codes, ask, fa, en) =>
-    ({ id, kind, status: DRAFTS.includes(id) ? 'draft' : 'approved', service, triggers, not, codes, ask, body: { fa, en } });
+    ({ id, kind, status: 'approved', service, triggers, not, codes, ask, body: { fa, en } });
   const body = (title, summary, causes, steps, expect, ifFails, limit) => ({ title, summary, causes, steps, expect, ifFails, limit });
 
   const cards = [
