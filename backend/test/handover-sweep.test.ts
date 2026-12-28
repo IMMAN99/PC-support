@@ -42,6 +42,14 @@ describe("a handover nobody answers", () => {
     assert.equal((await fresh(r.id)).status, "cancelled");
   });
 
+  it("a reminder that went out late (the server was down) moves the closing", async () => {
+    await waiting(10);
+    assert.deepEqual(await at("2026-12-28", 15), { reminded: 1, closed: 0 });
+    assert.deepEqual(await at("2026-12-29", 16), { reminded: 0, closed: 0 });
+    assert.deepEqual(await at("2026-12-30", 14.9), { reminded: 0, closed: 0 });
+    assert.deepEqual(await at("2026-12-30", 15), { reminded: 0, closed: 1 });
+  });
+
   it("two rounds at once send one reminder, samples get none, and an answered one is left alone", async () => {
     const r = await waiting(11);
     await waiting(11, { isSample: true });

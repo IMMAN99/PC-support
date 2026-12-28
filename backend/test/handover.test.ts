@@ -252,6 +252,19 @@ describe("handover to in-person service", () => {
       });
     });
 
+    it("a choice sent while the request is just being closed waits, sees it and holds nothing", async () => {
+      const { r, c } = await handed({ credits: 80 });
+      let sent!: Promise<{ status: number; body: { message?: string } }>;
+      await prisma.$transaction(async (tx) => {
+        await tx.serviceRequest.update({ where: { id: r.id }, data: { status: "cancelled" } });
+        sent = place(c, r.code, HOME).then((x) => x);
+        await new Promise((done) => setTimeout(done, 700)); // long enough to reach the row
+      });
+      assert.deepEqual(said(await sent), [409, "STATUS_CHANGED"]);
+      assert.equal((await row(r.id)).status, "cancelled");
+      assert.deepEqual(await money(c), [80, 0]);
+    });
+
     it("two presses, or the choice against closing and against customer service: one wins and the credits fit", async () => {
       for (let i = 0; i < 6; i++) {
         const { r, c } = await handed({ credits: 80 });
