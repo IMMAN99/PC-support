@@ -74,6 +74,13 @@ export const sendVisitCancelled = (to: string, date: string) =>
 /** To a customer: the work on this request is finished; they have jobs.dispute_hours to object. */
 export const sendWorkDone = (to: string, code: string) =>
   sendNotice(to, "Work finished", "SMS_DONE_TEMPLATE", config.smsDoneTemplate, [["Code", code]]);
+/** To a customer: the technician handed the request over to in-person service; the page asks for office or home (services design §7). */
+export const sendHandover = (to: string, code: string) =>
+  sendNotice(to, "In-person service needed", "SMS_HANDOVER_TEMPLATE", config.smsHandoverTemplate, [["Code", code]]);
+export const sendChoiceReminder = (to: string, code: string) =>
+  sendNotice(to, "In-person choice reminder", "SMS_CHOICE_REMINDER_TEMPLATE", config.smsChoiceReminderTemplate, [["Code", code]]);
+export const sendChoiceClosed = (to: string, code: string) =>
+  sendNotice(to, "Closed without an answer", "SMS_CHOICE_CLOSED_TEMPLATE", config.smsChoiceClosedTemplate, [["Code", code]]);
 /** To a worker: only how many messages wait in the panel (staff notifications design §4). */
 export const sendStaffNotice = (to: string, count: string) =>
   sendNotice(to, "New messages in the panel", "SMS_STAFF_TEMPLATE", config.smsStaffTemplate, [["Count", count]]);

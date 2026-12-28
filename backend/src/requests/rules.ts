@@ -2,7 +2,9 @@ import { randomInt } from "node:crypto";
 import type { RequestStatus } from "../generated/prisma/enums.js";
 
 export const ACTIVE: RequestStatus[] = ["assigned", "in_progress", "waiting_customer"];
-export const OPEN: RequestStatus[] = ["new", "assigned", "in_progress", "waiting_customer", "escalated", "appointment_scheduled"];
+export const OPEN: RequestStatus[] = ["new", "assigned", "in_progress", "waiting_customer", "escalated", "appointment_scheduled", "awaiting_choice"];
+/** Open requests that count toward the customer's limit: not one that waits for their in-person choice. */
+export const COUNTED = OPEN.filter((s) => s !== "awaiting_choice");
 export const TOOLS = ["anydesk", "dorsandesk", "unknown"];
 export const CONTACT_METHODS = ["phone", "whatsapp", "telegram", "bale"];
 

@@ -16,12 +16,12 @@ import { SLOTS } from "../reservations/office-days.js";
 import { tellMoved } from "../staff-messages/notify.js";
 import { prisma } from "../prisma.js";
 import { RequireHumanCheckGuard } from "../human-check/require-human-check.guard.js";
-import { CONTACT_METHODS, latinDigits, newCode, OPEN, TOOLS } from "./rules.js";
+import { CONTACT_METHODS, COUNTED, latinDigits, newCode, TOOLS } from "./rules.js";
 import { UNKNOWN_SERVICE } from "./topics.js";
 import { tehranPoint } from "../map/tehran.js";
 
 type Body = Record<string, unknown>;
-const str = (b: Body, k: string, min: number, max: number, required = true): string | null => {
+export const str = (b: Body, k: string, min: number, max: number, required = true): string | null => {
   const v = typeof b[k] === "string" ? (b[k] as string).trim() : "";
   if (!v) { if (required) throw new BadRequestException(`FIELD_REQUIRED:${k}`); return null; }
   if (v.length < min || v.length > max) throw new BadRequestException(`FIELD_LENGTH:${k}`);
@@ -29,7 +29,7 @@ const str = (b: Body, k: string, min: number, max: number, required = true): str
 };
 
 /** The services chosen on the form, in their order: active, suitable for this kind of request, each once. None: the technician looks first. */
-async function chosenServices(v: unknown, type: string, home: boolean) {
+export async function chosenServices(v: unknown, type: string, home: boolean) {
   const bad = () => new BadRequestException("INVALID_SERVICES");
   if (!Array.isArray(v) || v.length > MAX_SERVICES) throw bad();
   const wanted = v.map((x: { id?: unknown; count?: unknown } | null) => {
@@ -64,7 +64,7 @@ export class PublicRequestsController {
     const earlier = await again();
     if (earlier) return { code: earlier.code };   // the same form fill sent again (slow answer, retry): same request
     // SEC-04. shortcut: count-then-create can exceed a cap by a little under parallel submits (bounded by the 5/min throttle); use a DB-side guard if abused.
-    if (await prisma.serviceRequest.count({ where: { customerId: u.id, status: { in: OPEN } } }) >= config.customerOpenRequestsMax) throw new HttpException("OPEN_REQUEST_LIMIT", HttpStatus.TOO_MANY_REQUESTS);
+    if (await prisma.serviceRequest.count({ where: { customerId: u.id, status: { in: COUNTED } } }) >= config.customerOpenRequestsMax) throw new HttpException("OPEN_REQUEST_LIMIT", HttpStatus.TOO_MANY_REQUESTS);
     if (await prisma.serviceRequest.count({ where: { customerId: u.id, createdAt: { gte: new Date(Date.now() - 86_400_000) } } }) >= config.customerRequestsPerDay) throw new HttpException("DAILY_REQUEST_LIMIT", HttpStatus.TOO_MANY_REQUESTS);
     const type = b.type;
     if (type !== "remote" && type !== "onsite") throw new BadRequestException("INVALID_TYPE");
