@@ -19,7 +19,7 @@ export class MapController {
   @Get("address")
   async address(@Query("lat") lat: unknown, @Query("lng") lng: unknown) {
     const p = tehranPoint(num(lat), num(lng));
-    return { address: await addressOf(p.lat, p.lng) };
+    return addressOf(p.lat, p.lng);
   }
 
   @Get("search")

@@ -3530,6 +3530,7 @@
         services: svcBody('onsite'),
         description, preferredDay: bookingIsoDay(day), preferredDate: selectedBookingDateStr, preferredSlot: selectedBookingTimeStr,
         visitChoice, address: visitChoice === 'visit' ? bookAddress() : undefined,
+        neighbourhood: visitChoice === 'visit' ? document.getElementById('bookHoodInput').value.trim() : undefined,
         location: visitChoice === 'visit' ? window.bookMap?.point() || undefined : undefined
       });
       updateIntakeCheckboxesState();
@@ -3570,7 +3571,7 @@
       if (officeRow) officeRow.classList.toggle('hidden', visitChoice === 'visit');
       document.getElementById('bookOtherServiceInput').value = '';   // the next booking says its own
       if (visitChoice === 'visit') {   // another visit in the same page may be to another home
-        ['bookAddressInput', 'bookPlateInput', 'bookUnitInput'].forEach(id => { document.getElementById(id).value = ''; });
+        ['bookHoodInput', 'bookAddressInput', 'bookPlateInput', 'bookUnitInput'].forEach(id => { document.getElementById(id).value = ''; });
         window.bookMap?.reset();
       }
 
@@ -4386,12 +4387,15 @@
       const val = id => document.getElementById(id).value.trim(), plate = val('bookPlateInput'), unit = val('bookUnitInput');
       return [val('bookAddressInput'), plate && `پلاک ${plate}`, unit && `واحد ${unit}`].filter(Boolean).join('، ');
     }
-    /* A home visit needs an address (the server takes 5 to 300 characters). show: also say what is missing and go there. */
+    /* A home visit needs a neighbourhood (2 to 60 characters) and an address (the server takes 5 to 300). show: also say what is missing and go there. */
     function bookWhereOk(show) {
-      const el = document.getElementById('bookAddressInput');
-      const ok = getBookVisitChoice() !== 'visit' || el.value.trim().length >= 5;
-      if (show || ok) setFieldError(el, 'bookAddressError', ok ? null : K('booking.toast.address'));
-      if (show && !ok) el.focus();
+      let ok = true;
+      for (const [id, error, min, text] of [['bookHoodInput', 'bookHoodError', 2, K('booking.toast.hood')], ['bookAddressInput', 'bookAddressError', 5, K('booking.toast.address')]]) {
+        const el = document.getElementById(id), good = getBookVisitChoice() !== 'visit' || el.value.trim().length >= min;
+        if (show || good) setFieldError(el, error, good ? null : text);
+        if (show && !good && ok) el.focus();   // the first one that is missing
+        ok = ok && good;
+      }
       return ok && (getBookVisitChoice() !== 'visit' || !window.bookMap || window.bookMap.ok(show));
     }
     async function bookingWhereNext() {

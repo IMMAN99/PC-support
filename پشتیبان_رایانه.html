@@ -1600,8 +1600,13 @@
             <p id="bookMapNote" class="pp-win-hint" role="status" hidden></p>
           </div>
           <div>
+            <label for="bookHoodInput" data-i18n="booking.hood.label">محله:</label>
+            <input type="text" id="bookHoodInput" maxlength="60" data-oninput="bookWhereOk()">
+            <p id="bookHoodError" class="pp-field-error" hidden></p>
+          </div>
+          <div>
             <label for="bookAddressInput" data-i18n="booking.address.label">نشانی تو:</label>
-            <textarea id="bookAddressInput" rows="2" maxlength="240" placeholder="شهر، محله و نشانی دقیق" data-oninput="bookWhereOk()" data-i18n-attr="placeholder:booking.address.placeholder"></textarea>
+            <textarea id="bookAddressInput" rows="2" maxlength="240" placeholder="خیابان، کوچه و نشانی دقیق" data-oninput="bookWhereOk()" data-i18n-attr="placeholder:booking.address.placeholder"></textarea>
             <p id="bookAddressError" class="pp-field-error" hidden></p>
           </div>
           <div class="pp-win-two">

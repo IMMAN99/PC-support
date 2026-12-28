@@ -34,6 +34,12 @@ describe("the place of a home visit", () => {
     const { row: without } = await book({});
     assert.deepEqual([without!.locationLat, without!.locationLng], [null, null]);
   });
+  it("the neighbourhood is saved with a home visit only; a page from before it existed still books", async () => {
+    assert.equal((await book({ neighbourhood: " ونک " })).row!.neighbourhood, "ونک");
+    assert.equal((await book({})).row!.neighbourhood, null);
+    assert.equal((await book({ visitChoice: "office", address: undefined, neighbourhood: "ونک" })).row!.neighbourhood, null);
+    for (const neighbourhood of ["و", "و".repeat(61)]) assert.deepEqual((await book({ neighbourhood })).res.body.message, "FIELD_LENGTH:neighbourhood");
+  });
   it("is not kept for an office visit", async () => {
     const { row } = await book({ visitChoice: "office", address: undefined, location: HOME });
     assert.deepEqual([row!.locationLat, row!.locationLng], [null, null]);

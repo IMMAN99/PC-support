@@ -33,9 +33,11 @@ async function ask(path: string, query: Record<string, string>): Promise<Record<
   return null;
 }
 
-export async function addressOf(lat: number, lng: number): Promise<string | null> {
-  const a = (await ask("/v5/reverse", { lat: `${lat}`, lng: `${lng}` }))?.formatted_address;
-  return typeof a === "string" && a.trim() ? a.trim().slice(0, 240) : null;
+/** The address and the neighbourhood of a point; each null when Neshan doesn't know it. */
+export async function addressOf(lat: number, lng: number): Promise<{ address: string | null; neighbourhood: string | null }> {
+  const r = await ask("/v5/reverse", { lat: `${lat}`, lng: `${lng}` });
+  const text = (v: unknown, max: number) => (typeof v === "string" && v.trim().length > 1 ? v.trim().slice(0, max) : null);
+  return { address: text(r?.formatted_address, 240), neighbourhood: text(r?.neighbourhood, 60) };
 }
 
 export async function searchPlaces(term: string, lat: number, lng: number): Promise<Place[]> {

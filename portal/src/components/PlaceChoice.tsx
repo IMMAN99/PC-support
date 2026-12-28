@@ -4,6 +4,7 @@ import { VISIT } from "../fa";
 import type { Profile } from "../pages/CustomerInfo";
 import { CreditCheck, RefusalNote } from "./CreditCheck";
 import { DayPicker, type Choice } from "./DayPicker";
+import { PlaceMap, type Point } from "./PlaceMap";
 import { useAction } from "./ui";
 
 /** What the customer gets while a handover waits for them (backend customer.controller.ts). */
@@ -16,6 +17,7 @@ export function PlaceChoice({ code, handover, offer, creditToman, reload }: { co
   const act = useAction();
   const [place, setPlace] = useState(offer ? "visit" : "office");
   const [f, setF] = useState({ address: "", neighbourhood: "", note: "" });
+  const [point, setPoint] = useState<Point | null>(null);
   const [choice, setChoice] = useState<Choice | null>(null);
   const [agreed, setAgreed] = useState(false);
   const [refusing, setRefusing] = useState(false);
@@ -29,7 +31,7 @@ export function PlaceChoice({ code, handover, offer, creditToman, reload }: { co
     await reload();
   });
   const send = (e: FormEvent) => { e.preventDefault(); void post(offer ? "home" : "place", { ...(offer ? {} : { place: home ? "visit" : "office" }), ...choice, agreed, note: f.note.trim() || undefined,
-    ...(home ? { address: f.address.trim(), neighbourhood: f.neighbourhood.trim(), cost: fee } : {}) }); };
+    ...(home ? { address: f.address.trim(), neighbourhood: f.neighbourhood.trim(), location: point ?? undefined, cost: fee } : {}) }); };
   return (
     <form className="card" onSubmit={send}>
       <h2>{offer ? "پیشنهاد آمدن کارشناس" : "کارشناس می‌گوید این مشکل حضوری حل می‌شود"}</h2>
@@ -43,6 +45,7 @@ export function PlaceChoice({ code, handover, offer, creditToman, reload }: { co
       {home && <>
         {fee > 0 && <><p className="note">هزینهٔ آمدن کارشناس {n(fee)} اعتبار ({n(fee * creditToman)} تومان) است. با فرستادن این فرم نگه داشته می‌شود و وقتی کارشناس رسید برداشته می‌شود. اگر پیش از آن درخواست لغو شود، برمی‌گردد؛ اگر در زمان ویزیت نباشی، برنمی‌گردد. هزینهٔ خود کار جداست.</p>
           <CreditCheck fee={fee} error={act.error} onKnown={setKnown} other={offer ? undefined : { label: VISIT.office, onPick: () => { setPlace("office"); act.setError(null); document.querySelector<HTMLElement>("input[name=place][value=office]")?.focus(); } }} /></>}
+        <PlaceMap address={f.address} onAddress={(address) => setF((o) => ({ ...o, address }))} neighbourhood={f.neighbourhood} onNeighbourhood={(neighbourhood) => setF((o) => ({ ...o, neighbourhood }))} onPoint={setPoint} />
         <label className="field"><span>محله</span>
           <input type="text" required minLength={2} maxLength={60} value={f.neighbourhood} onChange={(e) => setF({ ...f, neighbourhood: e.target.value })} /></label>
         <label className="field"><span>نشانی</span><span className="muted small">فعلاً فقط داخل تهران می‌آییم.</span>

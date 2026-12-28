@@ -28,7 +28,9 @@ function vazirmatnFiles() {
 }
 
 // The portal calls the API on the same origin; Vite forwards /api to the backend (local only).
-const proxy = { "/api": { target: "http://127.0.0.1:3000", changeOrigin: false } };
+// The map of a home visit comes from the website's folder, as online (deploy/Caddyfile): here from tools/ops/preview_server.py.
+const site = { target: "http://127.0.0.1:8899", changeOrigin: false };
+const proxy = { "/api": { target: "http://127.0.0.1:3000", changeOrigin: false }, "/map.html": site, "/assets/js/map/": site, "/assets/vendor/neshan-leaflet-": site };
 
 export default defineConfig({
   plugins: [vazirmatnFiles(), react()],

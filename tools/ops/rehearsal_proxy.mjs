@@ -15,19 +15,21 @@ createServer({ cert: readFileSync(cert), key: readFileSync(key) }, (req, res) =>
   if (!site) { res.writeHead(421); return res.end(); }
   for (const [k, v] of Object.entries({ ...headers.common, "Content-Security-Policy": headers[site] })) res.setHeader(k, v);
   const fits = (p) => new RegExp("^" + p.replace(/[.+?^${}()|[\]\\]/g, "\\$&").replace(/\*/g, ".*") + "$").test(req.url.split("?")[0]);
-  if (site === "site") for (const l of headers.late) if (!l.paths || l.paths.some(fits)) res.setHeader(l.name, l.value);
+  for (const l of headers.late) if (!l.paths || l.paths.some(fits)) res.setHeader(l.name, l.value);
   if (req.url.startsWith("/api/")) {
     const h = { ...req.headers, "x-forwarded-for": req.socket.remoteAddress, "x-forwarded-proto": "https", "x-forwarded-host": req.headers.host };
     const up = request({ host: "127.0.0.1", port: 3000, path: req.url, method: req.method, headers: h }, (r) => { res.writeHead(r.statusCode, r.headers); r.pipe(res); });
     up.on("error", () => { res.writeHead(502); res.end(); });
     return req.pipe(up);
   }
-  const root = site === "site" ? siteDir : portalDir;
+  const mapFile = site === "portal" && headers.portal_from_site.some(fits);   // the portal's map comes from the website's folder
+  const root = site === "site" || mapFile ? siteDir : portalDir;
   let file = normalize(join(root, decodeURIComponent(req.url.split("?")[0])));
   let status = 200;
   if (existsSync(file) && statSync(file).isDirectory()) file = join(file, "index.html");
   if (!file.startsWith(root) || !existsSync(file)) {
     if (site === "site") { file = join(root, "404.html"); status = 404; }   // QA-1: real 404 page, like Caddy's handle_errors
+    else if (mapFile) { res.writeHead(404); return res.end(); }
     else file = join(root, "index.html");                                    // portal: try_files {path} /index.html
   }
   res.writeHead(status, { "Content-Type": types[extname(file)] || "application/octet-stream" });
