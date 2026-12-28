@@ -43,6 +43,7 @@ export const KINDS = {
   taken_away: { link: queuePage },
   request_stalled: { needs: "requests.assign", waits: requests(() => WAITING), link: (t) => requestPage(t, true) },
   onsite_waiting: { needs: "onsite.assign", waits: requests(() => ({ ...WAITING, type: "onsite" })), link: page("/admin/onsite") },
+  visit_stuck: { needs: "onsite.assign", waits: requests(() => ({ status: "appointment_scheduled" })), link: page("/admin/onsite") },
   office_closed: { ...office, waits: async (db, days) => {
     const at = await db.serviceRequest.findMany({ where: { ...OFFICE, closureAt: { not: null } }, select: { appointmentAt: true } });
     return days.filter((d) => at.some((r) => r.appointmentAt! >= tehranAt(d, 0) && r.appointmentAt! < tehranAt(addDays(d, 1), 0)));

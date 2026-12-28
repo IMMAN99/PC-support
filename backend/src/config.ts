@@ -56,6 +56,7 @@ export const config = {
   smsReminderTemplate: process.env.SMS_REMINDER_TEMPLATE ?? "", smsCancelledTemplate: process.env.SMS_CANCELLED_TEMPLATE ?? "",
   // to a customer: the work is finished (Code)
   smsDoneTemplate: process.env.SMS_DONE_TEMPLATE ?? "",
+  smsVisitTemplate: process.env.SMS_VISIT_TEMPLATE ?? "", // a home visit's time or technician was set or changed
   // In-person handover: the customer has to choose; the reminder a day later; closed without an answer.
   smsHandoverTemplate: process.env.SMS_HANDOVER_TEMPLATE ?? "", smsChoiceReminderTemplate: process.env.SMS_CHOICE_REMINDER_TEMPLATE ?? "", smsChoiceClosedTemplate: process.env.SMS_CHOICE_CLOSED_TEMPLATE ?? "",
   // to workers: how many messages wait in their panel (Count)

@@ -16,13 +16,13 @@ export const WAITING_CHOICE = "awaiting_choice" as const;
 type Asked = { priceItemId: string; quantity: number; listCredits: number; credits: number };
 
 /** The locked request, as it is now: price rows first, then the request, as everywhere. */
-async function locked(tx: Tx, id: string): Promise<ServiceRequest> {
+export async function locked(tx: Tx, id: string): Promise<ServiceRequest> {
   await lockLiveQuotes(tx, id);
   return tx.serviceRequest.findUniqueOrThrow({ where: { id } });
 }
 
 /** Writes the change, its history line and the audit entry (never the texts), and tells whom it concerns. */
-async function save(tx: Tx, r: ServiceRequest, data: Prisma.ServiceRequestUpdateInput & { status: RequestStatus }, action: string, actorId: string | null, byCustomer: boolean, details: Prisma.InputJsonObject = {}) {
+export async function save(tx: Tx, r: ServiceRequest, data: Prisma.ServiceRequestUpdateInput & { status: RequestStatus }, action: string, actorId: string | null, byCustomer: boolean, details: Prisma.InputJsonObject = {}) {
   const now = await tx.serviceRequest.update({ where: { id: r.id }, data });
   await tx.requestEvent.create({ data: { requestId: r.id, actorId, fromStatus: r.status, toStatus: data.status, byCustomer } });
   await tx.auditLog.create({ data: { action, actorId, target: r.id, details: { from: r.status, to: data.status, ...details } } });
@@ -62,7 +62,8 @@ export async function handOver(id: string, technicianId: string, input: { text: 
   if (r.phone) await sendHandover(r.phone, r.code).catch((e) => console.error(`Handover SMS for ${r.code} not sent:`, (e as { code?: string })?.code ?? "error")); // a failed SMS doesn't undo it; the reminder follows
 }
 
-export interface Place { home: { address: string; neighbourhood: string; lat: number | null; lng: number | null; cost: unknown } | null; day: Awaited<ReturnType<typeof chosenDay>>; note: string | null }
+export interface Home { address: string; neighbourhood: string; lat: number | null; lng: number | null; cost: unknown }
+export interface Place { home: Home | null; day: Awaited<ReturnType<typeof chosenDay>>; note: string | null }
 
 /** The customer agrees and sends: from here on it is an ordinary in-person request. A home visit's cost is held now, at the amount they saw. */
 export const choosePlace = (id: string, customerId: string, { home, day, note }: Place) => prisma.$transaction(async (tx) => {
