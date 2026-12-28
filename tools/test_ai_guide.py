@@ -83,6 +83,7 @@ UNITS = [
     ("found: a danger the rules missed is shown", "G.respond(G.createCase(), 'سلام یه سؤال داشتم', { found: { route: 'answer', card: 'safety.smoke', candidates: [] } }).cardId", "safety.smoke"),
     ("found: two close cards become the guide's numbered question", "(k => { G.respond(k, 'سیستمم یه جوریه', { found: { route: 'clarify', card: null, candidates: ['hw.noise', 'hw.overheat'] } }); return G.respond(k, '۲').cardId; })(G.createCase())", "hw.overheat"),
     ("found: picks, follow-ups and long text are never sent", "(k => { G.respond(k, 'لپ‌تاپم شارژ نمیشه'); return ['نشد', '۲', 'درست شد', '؟؟', 'ب'.repeat(2001), 'وای‌فای خونه ضعیفه'].map(t => G.wantsSearch(k, t)); })(G.createCase())", [False, False, False, False, False, True]),
+    ("route: formal verb forms match like the everyday ones", "['تصویر نمی‌دهد', 'صفحه آبی نمی‌دهد'].map(t => G.classify(G.normalize(t)).map(r => r.id)[0] || null).concat(G.respond(G.createCase(), 'دستگاه روشن نمی‌شود و تصویر نمی‌دهد').route)", ["hw.no_display", None, "clarify"]),
     # T7: naming the Windows version is a fact, not the topic; a key-like string is not a stop code
     ("route: «ویندوز 11» as a fact doesn't steal the problem", "G.respond(G.createCase(), 'لپ‌تاپم با ویندوز 11 شارژ نمیشه').cardId", "hw.charging"),
     ("route: a Windows 11 install question still finds upg.win11", "[G.respond(G.createCase(), 'آیا ویندوز ۱۱ روی پردازندهٔ نسل ۷ اینتل نصب می‌شه؟').cardId, G.respond(G.createCase(), 'can I upgrade to windows 11').cardId]", ["upg.win11", "upg.win11"]),
