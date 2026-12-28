@@ -1,6 +1,6 @@
 import { BadRequestException, Body, ConflictException, Controller, Delete, ForbiddenException, Get, HttpCode, NotFoundException, Param, Patch, Post, Req, UseGuards } from "@nestjs/common";
 import { RECHECK_MS } from "../payments/settle.js";
-import { isHome, jobMoneyOpen, quotesOf, releaseLiveQuotes, welcomeLeft } from "../jobs/jobs.js";
+import { isHome, jobMoneyOpen, lockLiveQuotes, quotesOf, releaseLiveQuotes, visitFeeDue, welcomeLeft } from "../jobs/jobs.js";
 import { readSettings } from "../policy/load.js";
 import { Session, type UserSession } from "@thallesp/nestjs-better-auth";
 import type { Request } from "express";
@@ -9,6 +9,7 @@ import { prisma } from "../prisma.js";
 import { blankCashoutDetails, cancelOpenRequestsOf, erasePersonalData } from "../retention/retention.js";
 import { balanceOf, writeOffAll } from "../credits/ledger.js";
 import { CONTACT_METHODS, latinDigits, OPEN, TOOLS } from "../requests/rules.js";
+import { officeOnly, WAITING_CHOICE } from "../requests/handover.js";
 import { isOfficeVisit } from "../requests/moves.js";
 import { chosenDay } from "../reservations/closing.js";
 import { holders, notify, tellMoved } from "../staff-messages/notify.js";
@@ -178,7 +179,9 @@ export class CustomerController {
       contactMethod: r.contactMethod, preferredDate: r.preferredDate, preferredSlot: r.preferredSlot, visitChoice: r.visitChoice, address: r.address,
       publicNote: r.publicNote, appointment: r.status === "appointment_scheduled" && r.appointmentAt ? { kind: r.appointmentKind, at: r.appointmentAt } : null,
       lostDay: isOfficeVisit(r) ? r.lostDay?.toISOString().slice(0, 10) ?? null : null, canChangeDay: dayRefusal(r) === null, canCancel: r.status === "new" || (officeCancellable(r) && !quotes.some((q) => q.kind === "job" && q.status === "accepted")),
-      createdAt: r.createdAt, erased: r.personalDataErasedAt !== null,
+      // the note for the next technician stays internal
+      handover: r.handoverText === null ? null : { text: r.handoverText, ...(r.status === WAITING_CHOICE ? { fee: await visitFeeDue(prisma, r.id), officeOnly: await officeOnly(prisma, r.id) } : {}) },
+      choiceNote: r.choiceNote, neighbourhood: r.neighbourhood, createdAt: r.createdAt, erased: r.personalDataErasedAt !== null,
       money: { quotes, home: isHome(r), confirmHours: settings["jobs.confirm_hours"], disputeHours: settings["jobs.dispute_hours"], creditToman: settings["credits.toman"], welcome: await welcomeLeft(prisma, r.id, s.user.id) },   // A-46: lets the panel say «پاک شده» instead of showing blanks
       // Staff notes stay internal: only the customer's own notes come back.
       events: events.map((e) => ({ toStatus: e.toStatus, createdAt: e.createdAt, byCustomer: e.byCustomer, note: e.byCustomer ? e.note : null, timeLost: !e.byCustomer && e.note === TIME_LOST })),
@@ -226,12 +229,9 @@ export class CustomerController {
   async cancel(@Param("code") code: string, @Session() s: UserSession, @Req() req: Request) {
     const r = await myRequest(s.user.id, code);
     await prisma.$transaction(async (tx) => {
-      if (officeCancellable(r)) {
-        // Price rows before the request row, as everywhere a price can be live. With an accepted price the work may be done already
-        // (the device was brought, a second time was set), so staff end it, not the customer alone.
-        const live = await tx.$queryRaw<{ held: boolean }[]>`SELECT kind = 'job' AND status = 'accepted' AS held FROM quote WHERE "requestId" = ${r.id} AND status IN ('asked', 'sent', 'accepted') ORDER BY id FOR UPDATE`;
-        if (live.some((q) => q.held)) throw new ConflictException("PRICE_HELD");
-      }
+      await lockLiveQuotes(tx, r.id); // price rows before the request row, as everywhere a price can be live
+      // With an accepted price the work may be done already (the device was brought, a second time was set), so staff end it, not the customer alone.
+      if (officeCancellable(r) && await tx.quote.count({ where: { requestId: r.id, kind: "job", status: "accepted" } })) throw new ConflictException("PRICE_HELD");
       // status check inside the update: a technician claiming at the same moment wins, the cancel then fails
       const { count } = await tx.serviceRequest.updateMany({ where: officeCancellable(r) ? { id: r.id, status: r.status, appointmentAt: r.appointmentAt } : { id: r.id, status: "new" },
         data: { status: "cancelled", closedAt: new Date(), urgentUntil: null } });

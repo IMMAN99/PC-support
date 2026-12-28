@@ -68,7 +68,8 @@ const ERRORS: Record<string, string> = {
   DISPUTE_CLOSED: "مهلت اعتراض تمام شده است.",
   NOT_DISPUTABLE: "برای این مورد نمی‌شود اعتراض کرد.",
   FREE_CHECK_USED: "بررسی رایگان برای این شماره یا این دستگاه قبلاً استفاده شده؛ مستقیم قیمت بفرست.",
-  NOT_REMOTE: "بررسی رایگان فقط برای کار از راه دور است.",
+  NOT_REMOTE: "این کار فقط روی درخواست آنلاین انجام می‌شود.",
+  NO_CUSTOMER_ACCOUNT: "حساب این مشتری پاک شده و نمی‌تواند جواب بدهد.",
   INVALID_DEVICE: "شناسهٔ دستگاه درست نیست (۴ تا ۴۰ حرف و رقم).",
   PRICE_KIND: "این کار برای نوع این درخواست نیست.",
   INVALID_QUOTE: "قیمت درست نیست؛ اعتبار ۱ تا ۳۰۰۰ و دلیل دست‌کم ۳ حرف.",
@@ -177,8 +178,11 @@ const ERRORS: Record<string, string> = {
   ALREADY_TAKEN: "این درخواست را کارشناس دیگری برداشت.",
   ONE_ACTIVE_ONLY: "هم‌زمان فقط یک درخواست فعال می‌توانی داشته باشی؛ اول کار فعلی را تمام، ارجاع یا آزاد کن.",
   SENIORS_ONLY: "این درخواست فقط برای کارشناس‌های ارشد است.",
-  ONSITE_NOT_ALLOWED: "این درخواست مراجعهٔ حضوری است و فقط کارشناس‌های کار حضوری آن را برمی‌دارند.",
-  HOME_VISIT_NOT_ALLOWED: "این کار برای کارشناس‌های حضوری است.",
+  ONSITE_NOT_ALLOWED: "این کار برای کارشناس‌های حضوری است.",
+  HANDOVER_FIRST: "برای این کار «نیاز به خدمات حضوری» را بزن.",
+  PLACE_FIXED: "جای این کار را مشتری انتخاب کرده و از اینجا عوض نمی‌شود.",
+  OFFICE_ONLY: "یکی از خدمت‌ها فقط در دفتر انجام می‌شود. «آوردن به دفتر» را انتخاب کن یا آن خدمت را حذف کن.",
+  VISIT_PAID: "کارشناس یک بار آمده و هزینه‌اش پرداخت شده؛ این درخواست دیگر آنلاین نمی‌شود.",
   NOT_ONSITE_TECHNICIAN: "این درخواست حضوری است؛ فقط به کارشناسی که کار حضوری انجام می‌دهد سپرده می‌شود.",
   NOTE_REQUIRED: "یک توضیح کوتاه بنویس.",
   APPOINTMENT_DETAILS_REQUIRED: "نوع و زمان نوبت را مشخص کن.",
@@ -273,6 +277,7 @@ export function errorText(code: string, status?: number): string {
   if (code.startsWith("OWNER_SKIP:")) return policyText(code.slice(11).split(",")[0]);
   if (code.startsWith("PRICE_CHANGED:")) return `قیمت همین الان عوض شد؛ مبلغ تازه ${Number(code.slice(14)).toLocaleString("fa-IR")} تومان است. اگر موافقی، دوباره بزن.`;
   if (code.startsWith("TOTAL_CHANGED:")) return `جمع عوض شد و حالا ${Number(code.slice(14)).toLocaleString("fa-IR")} اعتبار است. اگر موافقی، دوباره بزن.`;
+  if (code.startsWith("COST_CHANGED:")) return `هزینهٔ آمدن عوض شد: ${Number(code.slice(13)).toLocaleString("fa-IR")} اعتبار. دوباره ببین و تأیید کن.`;
   if (code.startsWith("REAPPLY_AFTER:")) return "هنوز نمی‌توانی دوباره درخواست بدهی؛ ۳۰ روز بعد از رد درخواست امکانش هست.";
   if (code.startsWith("MOVE_NOT_ALLOWED") || code === "STATUS_CHANGED") return "وضعیت این درخواست اجازهٔ این کار را نمی‌دهد. صفحه را تازه کن.";
   if (code.startsWith("RELEASE_AFTER:")) return `هنوز ۱۵ دقیقه از انتظار برای مشتری نگذشته؛ از ${new Date(code.slice(14)).toLocaleTimeString("fa-IR", { timeZone: "Asia/Tehran", hour: "2-digit", minute: "2-digit" })} می‌توانی آزادش کنی.`;
@@ -291,6 +296,7 @@ export const REQUEST_STATUS: Record<string, string> = {
   waiting_customer: "منتظر مشتری",
   escalated: "ارجاع به کارشناس ارشد",
   appointment_scheduled: "نوبت حضوری",
+  awaiting_choice: "منتظر انتخاب مشتری",
   resolved: "تمام شد",
   cancelled: "لغو شد",
 };
@@ -309,7 +315,7 @@ export const SAMPLE_LABEL = "نمونهٔ آزمایشی";
 /** Part B customer panel: the website's own customer wording and form choices (same strings as پشتیبان_رایانه.html). */
 export const CUSTOMER_STATUS: Record<string, string> = {
   new: "ثبت شد؛ منتظر کارشناس", assigned: "کارشناس درخواستت را برداشت", in_progress: "در حال انجام", waiting_customer: "منتظر تو هستیم",
-  escalated: "به کارشناس ارشد سپرده شد", appointment_scheduled: "نوبت حضوری هماهنگ شد", resolved: "تمام شد", cancelled: "لغو شد",
+  escalated: "به کارشناس ارشد سپرده شد", appointment_scheduled: "نوبت حضوری هماهنگ شد", awaiting_choice: "منتظر انتخاب توست", resolved: "تمام شد", cancelled: "لغو شد",
 };
 /** DES-19: what the customer should do next, per request status (draft wording). */
 export const CUSTOMER_NEXT: Record<string, string> = {
@@ -319,16 +325,19 @@ export const CUSTOMER_NEXT: Record<string, string> = {
   waiting_customer: "کارشناس منتظر جواب توست؛ درخواست را باز کن و یادداشت بگذار.",
   escalated: "به کارشناس ارشد سپرده شد؛ کاری از تو لازم نیست.",
   appointment_scheduled: "نوبت حضوری هماهنگ شد؛ زمان و جزئیات را در درخواست ببین.",
+  awaiting_choice: "کارشناس می‌گوید این کار حضوری حل می‌شود؛ درخواست را باز کن و دفتر یا خانه را انتخاب کن.",
   resolved: "کار تمام شد. اگر مشکل برگشت، درخواست تازه بفرست.",
   cancelled: "این درخواست لغو شده است.",
 };
 export const VISIT: Record<string, string> = { office: "دستگاه را به دفتر می‌آورم", visit: "کارشناس پیش من بیاید" };
+/** The same two places as staff read them. */
+export const VISIT_STAFF: Record<string, string> = { office: "آوردن به دفتر", visit: "مراجعهٔ کارشناس" };
 export const OS_CHOICES = ["ویندوز ۱۰ / ۱۱", "ویندوز ۷ / ۸", "مک (macOS)", "لینوکس", "سایر / نمی‌دانم"];
 export const REMOTE_TOPICS = ["خطاهای ویندوز و صفحهٔ آبی", "شبکه، اینترنت و وای‌فای", "ویروس، بدافزار و امنیت", "نرم‌افزار، آفیس و ایمیل",
   "درایور و سخت‌افزار", "نسخهٔ پشتیبان و بازیابی فایل", "سایر"];
 export const ONSITE_TOPICS = ["ارتقای SSD", "تعویض خمیر حرارتی و سرویس فن", "ارتقای رم", "تعمیر مادربرد و مدار تغذیه", "کار دیگر"];
 export const SLOTS = ["۱۰:۰۰ الی ۱۳:۰۰", "۱۴:۰۰ الی ۱۷:۰۰"];
-export const OPEN_STATUSES = ["new", "assigned", "in_progress", "waiting_customer", "escalated", "appointment_scheduled"];
+export const OPEN_STATUSES = ["new", "assigned", "in_progress", "waiting_customer", "escalated", "appointment_scheduled", "awaiting_choice"];
 
 /** Activity-log actions (every `writeAudit` action in the backend) plus the prefix groups «leave.» etc. — the filter is a prefix match (spec §10). */
 export const AUDIT_ACTION_GROUPS = ["account.", "admin.", "application.", "audit.", "auth.", "change_request.", "customer.", "document.", "leave.", "request.", "technician."];
@@ -342,7 +351,7 @@ export const AUDIT_ACTIONS = [
   "customer.profile_updated", "customer.request_cancelled", "customer.signed_in",
   "declarations.accepted", "document.deleted", "document.uploaded", "document.viewed",
   "leave.approved", "leave.cancelled", "leave.end_approved", "leave.end_rejected", "leave.end_requested", "leave.rejected", "leave.requested",
-  "request.cancelled", "request.created", "request.personal_data_erased", "request.time_lost", "request.unassigned", "request.viewed", "seed.demo", "sms.daily_cap_reached",
+  "request.back_online", "request.cancelled", "request.closed_unanswered", "request.created", "request.handed_over", "request.personal_data_erased", "request.place_chosen", "request.time_lost", "request.unassigned", "request.viewed", "seed.demo", "sms.daily_cap_reached",
   "technician.profile_updated", "retention.ran", "technician.sign_up_existing", "technician.senior_removed", "technician.senior_set", "technician.signed_up",
 ];
 /** DES-03 (draft wording): readable names for the log. An action not listed here is shown as its key. */
@@ -358,6 +367,7 @@ export const AUDIT_LABEL: Record<string, string> = {
   "auth.second_step_locked": "مرحلهٔ دوم ورود قفل شد", "auth.second_step_locked_any_ip": "مرحلهٔ دوم ورود از چند آی‌پی قفل شد",
   "applicant.erased": "اطلاعات متقاضی پاک شد", "customer.deleted": "حساب مشتری حذف شد", "request.cancelled": "درخواست لغو شد",
   "request.personal_data_erased": "اطلاعات شخصی درخواست پاک شد", "request.unassigned": "درخواست از کارشناس گرفته شد",
+  "request.handed_over": "درخواست به خدمات حضوری سپرده شد", "request.place_chosen": "مشتری جای کار حضوری را انتخاب کرد", "request.back_online": "درخواست به صف آنلاین برگشت", "request.closed_unanswered": "درخواست بدون کار حضوری بسته شد",
   "request.time_lost": "وقت نوبت به‌خاطر تعطیلی دفتر لغو شد", "sms.daily_cap_reached": "سقف پیامک روزانه پر شد",
   "change_request.approved": "درخواست اصلاح تأیید شد", "change_request.created": "درخواست اصلاح ثبت شد",
   "change_request.rejected": "درخواست اصلاح رد شد", "change_request.withdrawn": "درخواست اصلاح پس گرفته شد",

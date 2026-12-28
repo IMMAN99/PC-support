@@ -2319,7 +2319,7 @@ async def main():
         want_status = {"new": ("ثبت شد؛ منتظر کارشناس", "25%"), "assigned": ("کارشناس درخواستت را برداشت", "50%"),
                        "in_progress": ("در حال انجام", "75%"), "waiting_customer": ("منتظر تو هستیم", "75%"),
                        "escalated": ("به کارشناس ارشد سپرده شد", "50%"),
-                       "appointment_scheduled": ("نوبت حضوری هماهنگ شد", "75%"), "resolved": ("تمام شد", "100%"),
+                       "appointment_scheduled": ("نوبت حضوری هماهنگ شد", "75%"), "awaiting_choice": ("منتظر انتخاب توست", "75%"), "resolved": ("تمام شد", "100%"),
                        "cancelled": ("لغو شد", "0%")}
         got_status = {}
         for st, _ in want_status.items():

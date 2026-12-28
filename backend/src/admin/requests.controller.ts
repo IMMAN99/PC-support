@@ -15,7 +15,7 @@ import { searchPage } from "../search/engine.js";
 import { orderedByIds, runSearch } from "../search/run.js";
 
 type AdminReq = Request & { session: { user: { id: string } } };
-const STATUSES: RequestStatus[] = ["new", "assigned", "in_progress", "waiting_customer", "escalated", "appointment_scheduled", "resolved", "cancelled"];
+const STATUSES: RequestStatus[] = ["new", "assigned", "in_progress", "waiting_customer", "escalated", "appointment_scheduled", "awaiting_choice", "resolved", "cancelled"];
 
 const ROW_SELECT = { id: true, code: true, type: true, status: true, category: true, customerName: true, assigneeId: true,
   createdAt: true, updatedAt: true, isSample: true, urgent: true } as const;

@@ -56,6 +56,8 @@ export const config = {
   smsReminderTemplate: process.env.SMS_REMINDER_TEMPLATE ?? "", smsCancelledTemplate: process.env.SMS_CANCELLED_TEMPLATE ?? "",
   // to a customer: the work is finished (Code)
   smsDoneTemplate: process.env.SMS_DONE_TEMPLATE ?? "",
+  // In-person handover: the customer has to choose; the reminder a day later; closed without an answer.
+  smsHandoverTemplate: process.env.SMS_HANDOVER_TEMPLATE ?? "", smsChoiceReminderTemplate: process.env.SMS_CHOICE_REMINDER_TEMPLATE ?? "", smsChoiceClosedTemplate: process.env.SMS_CHOICE_CLOSED_TEMPLATE ?? "",
   // to workers: how many messages wait in their panel (Count)
   smsStaffTemplate: process.env.SMS_STAFF_TEMPLATE ?? "",
   // Neshan map of the booking form: a web key (shown to the browser, limited to the site's domain at Neshan) and a service key (stays here). Without both, no map.

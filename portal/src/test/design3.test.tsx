@@ -120,11 +120,11 @@ const DETAIL = { id: "x", code: "PC-AAA111", type: "remote", status: "in_progres
   contactMethod: null, preferredDate: null, preferredSlot: null, visitChoice: null, address: null, escalationNote: null, appointmentKind: null, appointmentAt: null,
   appointmentNote: null, publicNote: null, closingNote: null, waitingSince: null, isSample: false, createdAt: "2026-11-01T08:00:00Z", assignee: null, events: [] };
 let moves: Record<string, unknown>[];
-function detail(status = "in_progress") {
+function detail(status = "in_progress", type = "remote") {
   moves = [];
   globalThis.fetch = vi.fn(async (url: string, init?: RequestInit) => {
     if (String(url).endsWith("/move")) { moves.push(JSON.parse(String(init!.body))); return new Response("{}", { status: 200 }); }
-    return new Response(JSON.stringify({ ...DETAIL, status }), { status: 200 });
+    return new Response(JSON.stringify({ ...DETAIL, status, type }), { status: 200 });
   }) as unknown as typeof fetch;
   return render(<MemoryRouter initialEntries={["/technician/requests/x"]}><Routes><Route path="/technician/requests/:id" element={<RequestDetail role="technician" />} /></Routes></MemoryRouter>);
 }
@@ -173,7 +173,7 @@ describe("request actions (DES-14)", () => {
     expect(container.querySelectorAll(".actions-main .btn-primary")).toHaveLength(1);
   });
   it("puts the appointment form in a panel too, not under the bar", async () => {
-    detail();
+    detail("in_progress", "onsite"); // an online request is handed over instead (handover.test.tsx)
     await screen.findByRole("button", { name: "تمام شد" });
     expect(screen.queryByRole("heading", { name: "نیاز به بررسی حضوری؟" })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "نوبت حضوری" }));

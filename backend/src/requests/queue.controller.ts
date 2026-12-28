@@ -1,6 +1,7 @@
 import { Body, Controller, ForbiddenException, Get, HttpCode, NotFoundException, Param, ParseUUIDPipe, Post, Req, UseGuards } from "@nestjs/common";
 import { Session, type UserSession } from "@thallesp/nestjs-better-auth";
 import type { Request } from "express";
+import type { Prisma } from "../generated/prisma/client.js";
 import type { RequestStatus } from "../generated/prisma/enums.js";
 import { writeAudit } from "../audit/audit.js";
 import { prisma } from "../prisma.js";
@@ -13,11 +14,16 @@ import { overDebtLimit } from "../wallet/wallet.js";
 import { staffMoneyView } from "../jobs/jobs.js";
 
 const SUMMARY = { id: true, code: true, type: true, category: true, os: true, tool: true, description: true, createdAt: true, isSample: true,
-  escalationNote: true, priority: true, urgent: true, urgentUntil: true } as const;
+  escalationNote: true, priority: true, urgent: true, urgentUntil: true,
+  handoverText: true, handoverNote: true, neighbourhood: true, visitChoice: true, preferredDate: true, preferredSlot: true,
+  quotes: { where: { kind: "job", status: "asked" }, orderBy: { createdAt: "asc" }, select: { priceItemId: true, quantity: true } } } as const;
 
-/** Customer contact is never part of these summaries; it is shown only to the assignee (GET /api/requests/:id, the number by POST /api/requests/:id/phone). */
-function toSummary(r: { description: string; escalationNote: string | null } & Record<string, unknown>) {
-  return { ...r, description: summarize(r.description), escalationNote: r.escalationNote ? summarize(r.escalationNote) : null };
+type Row = Prisma.ServiceRequestGetPayload<{ select: typeof SUMMARY }>;
+/** Customer contact, the address and the customer's note on a handover are never part of these summaries; they are shown only to the assignee (GET /api/requests/:id, the number by POST /api/requests/:id/phone). */
+function toSummary(names: Map<string, string>) {
+  const short = (v: string | null) => (v ? summarize(v) : null);
+  return ({ quotes, ...r }: Row) => ({ ...r, description: summarize(r.description), escalationNote: short(r.escalationNote), handoverText: short(r.handoverText), handoverNote: short(r.handoverNote), neighbourhood: short(r.neighbourhood), preferredDate: short(r.preferredDate), preferredSlot: short(r.preferredSlot),
+    services: quotes.flatMap((q) => { const name = q.priceItemId && names.get(q.priceItemId); return name ? [q.quantity > 1 ? `${name} × ${q.quantity.toLocaleString("fa-IR")}` : name] : []; }) });
 }
 
 @Controller()
@@ -33,7 +39,9 @@ export class QueueController {
       prisma.serviceRequest.findMany({ where: { assigneeId: me.id, status: "appointment_scheduled" }, orderBy: { appointmentAt: "asc" },
         select: { id: true, code: true, appointmentKind: true, appointmentAt: true } }),
     ]);
-    return { isSenior: me.isSenior, waiting: waiting.map(toSummary), escalated: escalated.map(toSummary), mine, appointments,
+    const ids = [...waiting, ...escalated].flatMap((r) => r.quotes.flatMap((q) => q.priceItemId ?? []));
+    const short = toSummary(new Map((await prisma.priceItem.findMany({ where: { id: { in: ids } }, select: { id: true, name: true } })).map((p) => [p.id, p.name])));
+    return { isSenior: me.isSenior, waiting: waiting.map(short), escalated: escalated.map(short), mine, appointments,
       debtLimitReached: await overDebtLimit(prisma, me.id) };
   }
 
@@ -89,8 +97,8 @@ export class RequestDetailController {
     const customerUsername = actor.kind === "admin" && r.customerId
       ? (await prisma.user.findUnique({ where: { id: r.customerId }, select: { displayUsername: true } }))?.displayUsername ?? null : undefined;
     // internal ids and the customer's retry key are not for the screen (audit SA-15); searchText is omitted by the client (src/prisma.ts)
-    const { clientKey: _k, customerId: _c, assigneeId: _a, customerPhone, ...shown } = r;
-    return { ...shown, hasPhone: !closed && !!customerPhone, ...(closed ? { address: null, locationLat: null, locationLng: null } : {}), assignee, money: await staffMoneyView(r.id), ...(customerDevices ? { customerDevices } : {}), ...(customerUsername !== undefined ? { customerUsername } : {}) };
+    const { clientKey: _k, customerId: _c, assigneeId: _a, handedOverById: _h, customerPhone, ...shown } = r;
+    return { ...shown, hasPhone: !closed && !!customerPhone, ...(closed ? { address: null, neighbourhood: null, choiceNote: null, locationLat: null, locationLng: null } : {}), assignee, money: await staffMoneyView(r.id), ...(customerDevices ? { customerDevices } : {}), ...(customerUsername !== undefined ? { customerUsername } : {}) };
   }
 
   /** The customer's number, only when asked for; each view is recorded. */

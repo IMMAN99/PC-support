@@ -55,8 +55,8 @@ function AddService({ onsite, money, busy, open, error, onAdd, onClose }:
 }
 
 /** The customer's money for one request: the fees, and every service with its own answer: accept some or all, confirm, dispute (services design §4–5). */
-export function JobMoney({ code, onsite, running, money, reload }:
-  { code: string; onsite: boolean; running: boolean; money: CustomerMoney; reload: () => Promise<unknown> }) {
+export function JobMoney({ code, onsite, running, handedOver, money, reload }:
+  { code: string; onsite: boolean; running: boolean; handedOver?: boolean; money: CustomerMoney; reload: () => Promise<unknown> }) {
   const [adding, setAdding] = useState(false);
   const act = useAction();
   const [disputing, setDisputing] = useState<string | null>(null);
@@ -143,7 +143,7 @@ export function JobMoney({ code, onsite, running, money, reload }:
       {running && (adding
         ? <AddService {...{ onsite, money }} busy={act.busy} error={act.error} onClose={() => { act.setError(null); setAdding(false); }} open={jobs.filter((q) => ["asked", "sent", "accepted"].includes(q.status)).map((q) => q.priceItemId ?? "")} onAdd={(json) => void call("services", json)} />
         : <button type="button" className="btn-ghost" onClick={() => { act.setError(null); setAdding(true); }}>اضافه کردن خدمت</button>)}
-      {!onsite && jobs.some((q) => q.status === "not_fixed") && <p><Link to="/customer/new?type=onsite">رزرو نوبت حضوری</Link></p>}
+      {!onsite && !handedOver && jobs.some((q) => q.status === "not_fixed") && <p><Link to="/customer/new?type=onsite">رزرو نوبت حضوری</Link></p>}
     </section>
   );
 }
