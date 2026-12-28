@@ -9,7 +9,9 @@ import { useLocalSearch } from "../search/useLocalSearch";
 
 type Chip = "all" | "waiting" | "active" | "done";
 const CHIPS: [Chip, string][] = [["all", "همه"], ["waiting", "منتظر جواب تو"], ["active", "در حال انجام"], ["done", "تمام‌شده"]];
-const chipOf = (status: string): Chip => (status === "waiting_customer" ? "waiting" : status === "resolved" || status === "cancelled" ? "done" : "active");
+/** It is the customer's turn: an answer, or office or home after a handover. */
+const theirTurn = (status: string) => status === "waiting_customer" || status === "awaiting_choice";
+const chipOf = (status: string): Chip => (theirTurn(status) ? "waiting" : status === "resolved" || status === "cancelled" ? "done" : "active");
 
 interface Row { code: string; type: string; status: string; category: string; createdAt: string; hasTime?: boolean }
 /** A reservation whose time was cancelled or isn't confirmed yet. */
@@ -42,7 +44,7 @@ export function CustomerHome() {
   const [chip, setChip] = useState<Chip>("all");
   useEffect(() => { api<Row[]>("/api/customer/requests").then(setRows).catch(setError); }, []);
   // waiting requests first; Array.sort is stable, so the newest-first order holds inside each group
-  const byChip = rows && [...rows].filter((r) => chip === "all" || chipOf(r.status) === chip).sort((a, b) => Number(b.status === "waiting_customer") - Number(a.status === "waiting_customer"));
+  const byChip = rows && [...rows].filter((r) => chip === "all" || chipOf(r.status) === chip).sort((a, b) => Number(theirTurn(b.status)) - Number(theirTurn(a.status)));
   const { box, filtered, words } = useLocalSearch(byChip, (r) => [r.code, REQUEST_TYPE[r.type], r.category, statusOf(r), faDate(r.createdAt)].join(" "));
   const empty = rows !== null && rows.length === 0;
   const count = (c: Chip) => rows ? rows.filter((r) => c === "all" || chipOf(r.status) === c).length : 0;
@@ -63,7 +65,7 @@ export function CustomerHome() {
       {empty && <Welcome />}
       {rows && filtered.length > 0 && (
         <ul className="plain req-list">{filtered.map((r) => (
-          <li key={r.code} className={`card req-card${r.status === "waiting_customer" ? " needs-reply" : ""}`}>
+          <li key={r.code} className={`card req-card${theirTurn(r.status) ? " needs-reply" : ""}`}>
             <div className="req-top">
               <StatusBadge domain="customer" status={r.status} label={<Highlight text={statusOf(r)} words={words} />} />
               <span className="muted small"><Highlight text={faDate(r.createdAt)} words={words} /></span>

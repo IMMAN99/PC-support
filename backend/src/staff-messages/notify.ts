@@ -74,7 +74,8 @@ export async function tellMoved(tx: Db, was: Row | null, now: Row, by: string | 
   // older news about the same request that this change has made untrue
   await tx.staffMessage.updateMany({ where: { kind: "request_new", target: now.id, userId: { in: [old, tech].filter((x) => x !== null) }, readAt: null }, data: { readAt: new Date() } });
   if (tech && tech !== old) await tx.staffMessage.deleteMany({ where: { kind: "taken_away", target: now.id, userId: tech } });
-  if (QUEUE.includes(now.status) && !(was && QUEUE.includes(was.status))) await queued(tx, now, by, old);
+  // also when it moves from one queue to the other: other people may take it
+  if (QUEUE.includes(now.status) && !(was && QUEUE.includes(was.status) && was.type === now.type)) await queued(tx, now, by, old);
   if (old && old !== tech) await notify(tx, "taken_away", now.id, [old], o);
   if (!tech) return;
   if (tech !== old) return notify(tx, "assigned", now.id, [tech], o);

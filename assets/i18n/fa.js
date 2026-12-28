@@ -394,6 +394,7 @@
     "track.status.appointment": "نوبت حضوری هماهنگ شد",
     "track.status.assigned": "کارشناس درخواستت را برداشت",
     "track.status.cancelled": "لغو شد",
+    "track.status.choice": "منتظر انتخاب توست",
     "track.status.escalated": "به کارشناس ارشد سپرده شد",
     "track.status.inprogress": "در حال انجام",
     "track.status.new": "ثبت شد؛ منتظر کارشناس",

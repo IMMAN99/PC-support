@@ -108,8 +108,8 @@ export function ErrorCard({ error, onRetry }: { error: unknown; onRetry: () => v
 /** DES-27: the one status badge. Domain picks the wording and the tone map; colour is never the only signal (the word is always shown). */
 type Tone = "new" | "work" | "wait" | "appt" | "ok" | "cancel" | "bad";
 const STATUS_DOMAINS: Record<string, { label: Record<string, string>; tone: Record<string, Tone> }> = {
-  request: { label: REQUEST_STATUS, tone: { new: "new", assigned: "work", in_progress: "work", waiting_customer: "wait", appointment_scheduled: "appt", resolved: "ok", cancelled: "cancel", escalated: "bad" } },
-  customer: { label: CUSTOMER_STATUS, tone: { new: "new", assigned: "work", in_progress: "work", waiting_customer: "wait", appointment_scheduled: "appt", resolved: "ok", cancelled: "cancel", escalated: "bad" } },
+  request: { label: REQUEST_STATUS, tone: { new: "new", assigned: "work", in_progress: "work", waiting_customer: "wait", appointment_scheduled: "appt", awaiting_choice: "wait", resolved: "ok", cancelled: "cancel", escalated: "bad" } },
+  customer: { label: CUSTOMER_STATUS, tone: { new: "new", assigned: "work", in_progress: "work", waiting_customer: "wait", appointment_scheduled: "appt", awaiting_choice: "wait", resolved: "ok", cancelled: "cancel", escalated: "bad" } },
   application: { label: STATUS, tone: { contact_unverified: "cancel", draft: "cancel", submitted: "new", under_review: "work", info_requested: "wait", approved: "ok", rejected: "bad", suspended: "bad", revoked: "bad", withdrawn: "cancel" } },
   leave: { label: LEAVE_STATUS, tone: { pending: "wait", approved: "ok", rejected: "bad", cancelled: "cancel" } },
   change: { label: CR_STATUS, tone: { open: "new", approved: "ok", rejected: "bad", withdrawn: "cancel" } },

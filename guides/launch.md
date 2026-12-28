@@ -123,6 +123,9 @@ SMS_PLAN_TEMPLATE=YOUR_PLAN_TEMPLATE
 SMS_REMINDER_TEMPLATE=YOUR_REMINDER_TEMPLATE
 SMS_CANCELLED_TEMPLATE=YOUR_CANCELLED_TEMPLATE
 SMS_DONE_TEMPLATE=YOUR_DONE_TEMPLATE
+SMS_HANDOVER_TEMPLATE=YOUR_HANDOVER_TEMPLATE
+SMS_CHOICE_REMINDER_TEMPLATE=YOUR_CHOICE_REMINDER_TEMPLATE
+SMS_CHOICE_CLOSED_TEMPLATE=YOUR_CHOICE_CLOSED_TEMPLATE
 SMS_STAFF_TEMPLATE=YOUR_STAFF_TEMPLATE
 SMTP_URL=smtps://USER:PASSWORD@SMTP_HOST:465
 SMTP_FROM="Poshtiban PC <no-reply@your-domain>"
@@ -153,7 +156,7 @@ Plan renewal reminder: a second template in the same SMS panel, same parameter n
 
 The date is sent as a Jalali date, e.g. ۱۴۰۵/۱۰/۰۱. [unverified: whether Kavenegar accepts `/` and Persian digits in the token.]
 
-Office reservations, finished work and messages to workers: four more templates, with these parameter names on sms.ir. On Kavenegar write `%token%` for the first one and `%token2%` for the second. Without a template that message is skipped; a cancelled reservation then stays on the «نوبت‌ها» page with «پیامک نرفت».
+Office reservations, finished work, in-person handovers and messages to workers: seven more templates, with these parameter names on sms.ir. On Kavenegar write `%token%` for the first one and `%token2%` for the second. Without a template that message is skipped; a cancelled reservation then stays on the «نوبت‌ها» page with «پیامک نرفت».
 
 ```
 SMS_REMINDER_TEMPLATE (the day before):
@@ -164,6 +167,15 @@ SMS_CANCELLED_TEMPLATE (the office closed and the customer couldn't be reached):
 
 SMS_DONE_TEMPLATE (the work on a request is finished; if `jobs.dispute_hours` or `jobs.confirm_hours` changes from 48, change the text too):
 پشتیبان پی‌سی: کار درخواست #Code# تمام شد. اگر مشکلی هست تا ۴۸ ساعت اعتراض بزن؛ وگرنه خودکار تأیید می‌شود.
+
+SMS_HANDOVER_TEMPLATE (the technician handed the request over to in-person service):
+پشتیبان پی‌سی: کار تو به خدمات حضوری نیاز دارد. درخواست #Code# را در داشبورد باز کن و دفتر یا خانه را انتخاب کن.
+
+SMS_CHOICE_REMINDER_TEMPLATE (a day later without an answer):
+پشتیبان پی‌سی: درخواست #Code# منتظر انتخاب توست. اگر تا ۲ روز دیگر جواب ندهی، بسته می‌شود.
+
+SMS_CHOICE_CLOSED_TEMPLATE (closed without an answer):
+پشتیبان پی‌سی: درخواست #Code# چون جوابی نرسید بسته شد. هر وقت خواستی درخواست تازه بده.
 
 SMS_STAFF_TEMPLATE (to a worker who has new messages and isn't in the panel):
 پشتیبان پی‌سی: #Count# پیام تازه در پنل داری. لطفاً وارد پنل شو.

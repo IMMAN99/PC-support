@@ -152,19 +152,25 @@ describe("customer requests and queue", () => {
     await prisma.technicianProfile.update({ where: { userId: t1Id }, data: { onSite: false, serviceArea: null } });
   });
 
-  it("a home visit is set only by a technician who does in-person work; an office time by anyone", async () => {
+  it("a time is set only on an in-person request, and only by a technician who does in-person work", async () => {
     const D1 = openDays([], new Date()).filter((d) => d.slots.length === 2)[1].day;
     const tech = await approvedTechnician(app, admin, "remote-visit@example.test");
-    const make = () => prisma.serviceRequest.create({ data: { code: `RV-${Date.now()}`, type: "remote", category: "x", description: "x", status: "in_progress", assigneeId: tech.userId } });
+    const make = (type: "remote" | "onsite", visitChoice: string | null) => prisma.serviceRequest.create({ data: { code: `RV-${Date.now()}`, type, visitChoice, category: "x", description: "x", status: "in_progress", assigneeId: tech.userId } });
     const set = (id: string, appointmentKind: string, at: Date) => tech.agent.post(`/api/requests/${id}/move`).set("Origin", ORIGIN)
       .send({ to: "appointment_scheduled", appointmentKind, appointmentAt: at.toISOString() });
-    const r = await make();
-    const refused = await set(r.id, "onsite", tehranAt(D1, 11));
-    assert.deepEqual([refused.status, refused.body.message], [403, "HOME_VISIT_NOT_ALLOWED"]);
-    assert.equal((await prisma.serviceRequest.findUniqueOrThrow({ where: { id: r.id } })).status, "in_progress");
-    assert.equal((await set(r.id, "office", tehranAt(D1, 11))).status, 200);
+    const no = async (id: string, kind: string, status: number, message: string) => {
+      const refused = await set(id, kind, tehranAt(D1, 11));
+      assert.deepEqual([refused.status, refused.body.message], [status, message]);
+      assert.equal((await prisma.serviceRequest.findUniqueOrThrow({ where: { id } })).status, "in_progress");
+    };
+    const online = await make("remote", null);
+    for (const kind of ["onsite", "office"]) await no(online.id, kind, 409, "HANDOVER_FIRST"); // the customer agrees to in-person service first (services part 3)
+    await prisma.serviceRequest.delete({ where: { id: online.id } });
+    const home = await make("onsite", "visit");
+    await no(home.id, "onsite", 403, "ONSITE_NOT_ALLOWED");
     await prisma.technicianProfile.update({ where: { userId: tech.userId }, data: { onSite: true, serviceArea: "تهران" } });
-    assert.equal((await set((await make()).id, "onsite", tehranAt(D1, 15))).status, 200);
+    assert.equal((await set(home.id, "onsite", tehranAt(D1, 11))).status, 200);
+    assert.equal((await set((await make("onsite", "office")).id, "office", tehranAt(D1, 15))).status, 200);
   });
 
   it("parallel claims on one request: exactly one wins", async () => {
@@ -231,8 +237,10 @@ describe("customer requests and queue", () => {
     assert.equal((await prisma.serviceRequest.findUniqueOrThrow({ where: { id: r.id } })).status, "new");
   });
 
-  it("appointment needs kind and time, frees the slot, and shows on tracking", async () => {
-    const r = await createRequest(app);
+  it("appointment needs a time, keeps its place, frees the slot, and shows on tracking", async () => {
+    const inPerson = (onSite: boolean) => prisma.technicianProfile.update({ where: { userId: t1Id }, data: { onSite } });
+    await inPerson(true);
+    const r = await createRequest(app, { type: "onsite", category: "ارتقای رم", description: "x", visitChoice: "office" });
     await claimReq(t1, r.id);
     await moveReq(t1, r.id, { to: "in_progress" });
     assert.equal((await moveReq(t1, r.id, { to: "appointment_scheduled", appointmentKind: "office" })).status, 409);
@@ -241,6 +249,7 @@ describe("customer requests and queue", () => {
       assert.equal((await moveReq(t1, r.id, { to: "appointment_scheduled", appointmentKind: "office", appointmentAt: bad })).status, 409, bad);
     const at = new Date(Date.now() + 86_400_000).toISOString();
     assert.equal((await moveReq(t1, r.id, { to: "appointment_scheduled", appointmentKind: "office", appointmentAt: at, note: "آوردن دستگاه به دفتر" })).status, 200);
+    await inPerson(false);
     const track = await withHumanCheck(http().post("/api/requests/track")).set("Origin", ORIGIN).send({ code: r.code, last4: last4(r) });
     assert.equal(track.body.appointment.kind, "office");
     const other = await createRequest(app);

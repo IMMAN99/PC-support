@@ -5,6 +5,7 @@ import { APPOINTMENT, CONTACT, CUSTOMER_STATUS, OPEN_STATUSES, REQUEST_TOOL, REQ
 import { DayPicker, type Choice } from "../components/DayPicker";
 import { ErrorNote, LongText, StatusBadge, useAction, useConfirm } from "../components/ui";
 import { JobMoney, type CustomerMoney } from "../components/JobMoney";
+import { type Handover, PlaceChoice } from "../components/PlaceChoice";
 
 interface Detail {
   code: string; type: string; status: string; priority?: boolean; urgent?: boolean; urgentUntil?: string | null; category: string; description: string; os: string | null; tool: string | null;
@@ -12,12 +13,12 @@ interface Detail {
   publicNote: string | null; appointment: { kind: string; at: string } | null; createdAt: string; erased?: boolean;
   lostDay?: string | null; canChangeDay?: boolean; canCancel?: boolean;
   events: { toStatus: string; createdAt: string; byCustomer: boolean; note: string | null; timeLost?: boolean }[];
-  money?: CustomerMoney;
+  money?: CustomerMoney; handover?: Handover | null; choiceNote?: string | null; neighbourhood?: string | null;
 }
 
 /** DES-21: the four steps a customer sees; the in-between statuses (waiting, escalated, appointment) all sit in «در حال انجام». */
 const STEPS = ["ثبت شد", "کارشناس برداشت", "در حال انجام", "تمام شد"];
-const STEP_OF: Record<string, number> = { new: 0, assigned: 1, in_progress: 2, waiting_customer: 2, escalated: 2, appointment_scheduled: 2, resolved: 3 };
+const STEP_OF: Record<string, number> = { new: 0, assigned: 1, in_progress: 2, waiting_customer: 2, escalated: 2, appointment_scheduled: 2, awaiting_choice: 2, resolved: 3 };
 
 /** One of the customer's own requests: what they sent, status, history; a note while open; cancel while still new (Q-B4). */
 export function CustomerRequest() {
@@ -88,7 +89,8 @@ export function CustomerRequest() {
         <div className="row"><button type="button" className="btn-primary" disabled={act.busy || !choice} onClick={saveDay}>ثبت روز تازه</button>
           {moving && <button type="button" className="btn-ghost" onClick={() => setMoving(false)}>انصراف</button>}</div>
       </section> : <p><button type="button" className="btn-ghost" onClick={() => setMoving(true)}>تغییر روز نوبت</button></p>)}
-      {d.money && <JobMoney code={d.code} onsite={d.type === "onsite"}
+      {d.status === "awaiting_choice" && d.handover && <PlaceChoice code={d.code} handover={d.handover} creditToman={d.money?.creditToman ?? 0} reload={load} />}
+      {d.money && <JobMoney code={d.code} onsite={d.type === "onsite"} handedOver={!!d.handover}
         running={["assigned", "in_progress", "waiting_customer", "appointment_scheduled"].includes(d.status)} money={d.money} reload={load} />}
       <section className="card">
         <h2>مشکل</h2>
@@ -98,7 +100,10 @@ export function CustomerRequest() {
         {d.tool && <p className="small">برنامهٔ اتصال: {REQUEST_TOOL[d.tool] ?? d.tool}</p>}
         {d.contactMethod && <p className="small">روش تماس دلخواه: {CONTACT[d.contactMethod]}</p>}
         {d.type === "onsite" && <p className="small">{[d.preferredDate, d.preferredSlot, d.visitChoice && VISIT[d.visitChoice]].filter(Boolean).join(" · ")}</p>}
+        {d.neighbourhood && <p className="small">محله: {d.neighbourhood}</p>}
         {address && <p className="small">نشانی: {address}</p>}
+        {d.status !== "awaiting_choice" && d.handover && <p className="small user-text">کارشناس نوشت: {d.handover.text}</p>}
+        {d.choiceNote && <p className="small user-text">توضیح تو: {d.choiceNote}</p>}
         <p className="muted small">ثبت: {faDate(d.createdAt)}</p>
         {(d.canCancel ?? d.status === "new") && <button type="button" className="btn-danger-link" disabled={act.busy} onClick={() => void cancel()}>لغو</button>}
       </section>
@@ -112,7 +117,7 @@ export function CustomerRequest() {
       )}
       <section className="card">
         <h2>تاریخچه</h2>
-        <ol className="timeline">{d.events.map((e, i) => <li key={i}><strong>{e.byCustomer && e.toStatus !== "cancelled" && (e.note || d.erased) ? `یادداشت تو: ${e.note ?? ERASED}` : e.timeLost ? "وقت نوبت به‌خاطر تعطیلی دفتر لغو شد" : CUSTOMER_STATUS[e.toStatus]}</strong>
+        <ol className="timeline">{d.events.map((e, i) => <li key={i}><strong>{e.byCustomer && e.toStatus !== "cancelled" && (e.note || (d.erased && d.events[i - 1]?.toStatus !== "awaiting_choice")) ? `یادداشت تو: ${e.note ?? ERASED}` : e.timeLost ? "وقت نوبت به‌خاطر تعطیلی دفتر لغو شد" : CUSTOMER_STATUS[e.toStatus]}</strong>
           {" "}<time className="muted small" dateTime={e.createdAt} title={faDate(e.createdAt)}>{faRelative(e.createdAt)}</time></li>)}</ol>
       </section>
       {dialog}

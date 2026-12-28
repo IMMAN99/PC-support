@@ -87,10 +87,18 @@ export async function assigneeRequest(id: string, actor: RequestActor) {
   return r;
 }
 
-/** Booking a technician visit holds the visit fee from credits (design §6.4); too little credit refuses the booking. */
-export async function holdVisitFee(tx: Tx, requestId: string, customerId: string): Promise<void> {
-  const s = await readSettings(tx), fee = s["jobs.visit_fee_credits"] as number;
-  if (fee <= 0) return;
+/** What a home visit would still cost this request: nothing while its cost is held or paid (services design §7: never twice). */
+export async function visitFeeDue(db: Tx | typeof prisma, requestId: string): Promise<number> {
+  if (await db.quote.count({ where: { requestId, kind: "visit_fee", status: { in: ["accepted", "charged"] }, refundedAt: null } })) return 0;
+  return Math.max(0, (await readSettings(db))["jobs.visit_fee_credits"] as number);
+}
+
+/** Booking a technician visit holds the visit fee from credits (design §6.4); too little credit refuses the booking.
+ *  `agreed`: the amount the customer saw; another one is refused. */
+export async function holdVisitFee(tx: Tx, requestId: string, customerId: string, agreed?: unknown): Promise<void> {
+  const s = await readSettings(tx), fee = await visitFeeDue(tx, requestId);
+  if (agreed !== undefined && (agreed ?? 0) !== fee) throw new ConflictException(`COST_CHANGED:${fee}`);
+  if (!fee) return;
   const q = await tx.quote.create({ data: { requestId, kind: "visit_fee", customerId, listCredits: fee, credits: fee, status: "accepted", payMethod: "credits", acceptedAt: new Date() } });
   const { tomanValue } = await holdForQuote(tx, customerId, fee, q.id);
   await tx.quote.update({ where: { id: q.id }, data: { tomanValue, creditToman: s["credits.toman"] as number } });

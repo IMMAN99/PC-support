@@ -19,10 +19,10 @@ export const REQUEST_MOVES: ReadonlyArray<{ from: RequestStatus[]; to: RequestSt
   { from: ["in_progress"], to: "waiting_customer", by: ["technician"] },
   { from: ["waiting_customer"], to: "in_progress", by: ["technician"] },
   { from: ["assigned", "in_progress", "waiting_customer"], to: "escalated", by: ["technician"] },
-  { from: ["in_progress", "waiting_customer"], to: "appointment_scheduled", by: ["technician"] },
+  { from: ["assigned", "in_progress", "waiting_customer", "appointment_scheduled"], to: "appointment_scheduled", by: ["technician"] }, // in-person requests only
   { from: ["in_progress", "waiting_customer", "appointment_scheduled"], to: "resolved", by: ["technician", "admin"] },
   { from: ["assigned", "in_progress", "waiting_customer", "appointment_scheduled"], to: "cancelled", by: ["technician", "admin"] },
-  { from: ["new", "escalated"], to: "cancelled", by: ["admin"] },
+  { from: ["new", "escalated", "awaiting_choice"], to: "cancelled", by: ["admin"] },
 ];
 
 export interface MoveInput { note?: string; publicNote?: string; appointmentKind?: string; appointmentAt?: string;
@@ -174,21 +174,25 @@ export async function setOfficeTime(id: string, at: string, actorId: string) {
 export const isOfficeVisit = (r: { status: RequestStatus; appointmentKind: string | null; visitChoice: string | null }) =>
   r.status === "appointment_scheduled" ? r.appointmentKind === "office" : r.visitChoice === "office" && r.status !== "resolved" && r.status !== "cancelled";
 
-async function setTime(r: Awaited<ReturnType<typeof load>>, at: string, note: string | undefined, actorId: string, set?: "office") {
+/** The place a request's time belongs to: the time it has, before that what the customer chose. */
+const placeOf = (r: { status: RequestStatus; appointmentKind: string | null; visitChoice: string | null }) =>
+  r.status === "appointment_scheduled" ? r.appointmentKind : r.visitChoice === "visit" ? "onsite" : "office";
+
+async function setTime(r: Awaited<ReturnType<typeof load>>, at: unknown, note: string | undefined, actorId: string, set?: "office", more: Prisma.ServiceRequestUpdateManyMutationInput = {}) {
   const id = r.id;
   if (!SCHEDULABLE.includes(r.status) || !r.assigneeId) throw new ConflictException("NOT_SCHEDULABLE");
   const when = appointmentTime(at);
   const clean = text(note, 1000);
   const assigneeId = r.assigneeId;
-  const kind = set ?? (r.status === "appointment_scheduled" ? r.appointmentKind : r.visitChoice === "visit" ? "onsite" : "office");
+  const kind = set ?? placeOf(r);
   const before = async (tx: Tx) => { if (kind === "office") await assertOfficeOpen(tx, when); await assertNoClash(tx, assigneeId, when, id); };
   if (r.status === "appointment_scheduled") {
     // guarded on the time it had: a time cancelled or changed meanwhile is not silently written over
-    return apply(id, r.status, { assigneeId, appointmentAt: r.appointmentAt }, { ...TIME_SET, appointmentKind: kind, appointmentAt: when, ...(clean ? { appointmentNote: clean } : {}) }, actorId,
+    return apply(id, r.status, { assigneeId, appointmentAt: r.appointmentAt }, { ...more, ...TIME_SET, appointmentKind: kind, appointmentAt: when, ...(clean ? { appointmentNote: clean } : {}) }, actorId,
       "appointment_scheduled", clean ?? "visit time changed", "request.visit_rescheduled",
       { before, details: { from: r.appointmentAt?.toISOString() ?? null, to: when.toISOString() } });
   }
-  return apply(id, r.status, { assigneeId }, { ...TIME_SET, appointmentKind: kind, appointmentAt: when, appointmentNote: clean, waitingSince: null },
+  return apply(id, r.status, { assigneeId }, { ...more, ...TIME_SET, appointmentKind: kind, appointmentAt: when, appointmentNote: clean, waitingSince: null },
     actorId, "appointment_scheduled", clean, "request.appointment_scheduled", { before });
 }
 
@@ -235,23 +239,17 @@ export async function move(id: string, to: RequestStatus, actor: RequestActor, i
     if (!note) throw new ConflictException("NOTE_REQUIRED");
     Object.assign(data, { escalationNote: note, assigneeId: null, claimedAt: null, waitingSince: null });
   }
-  let opts: ApplyOpts = {};
   if (to === "appointment_scheduled") {
-    const kind = input.appointmentKind;
-    if (kind !== "office" && kind !== "onsite") throw new ConflictException("APPOINTMENT_DETAILS_REQUIRED");
-    if (kind === "onsite" && actor.onSite === false) throw new ForbiddenException("HOME_VISIT_NOT_ALLOWED"); // as for taking an in-person request
-    const at = appointmentTime(input.appointmentAt);
-    Object.assign(data, { ...TIME_SET, appointmentKind: kind, appointmentAt: at, appointmentNote: note, waitingSince: null });
-    const assigneeId = r.assigneeId;
-    // no double booking and no closed office, whoever sets the time
-    opts = { before: async (tx) => { if (kind === "office") await assertOfficeOpen(tx, at); if (assigneeId) await assertNoClash(tx, assigneeId, at, id); } };
+    if (r.type !== "onsite") throw new ConflictException("HANDOVER_FIRST"); // the customer agrees to in-person service and its cost first
+    if (actor.onSite === false) throw new ForbiddenException("ONSITE_NOT_ALLOWED"); // as for taking an in-person request
+    if (input.appointmentKind !== undefined && input.appointmentKind !== placeOf(r)) throw new ConflictException("PLACE_FIXED");
+    return setTime(r, input.appointmentAt, note ?? undefined, actor.id, undefined, data);
   }
   if (to === "resolved" || to === "cancelled") {
     if (!note) throw new ConflictException("NOTE_REQUIRED");
     Object.assign(data, { closingNote: note, closedAt: new Date(), waitingSince: null });
   }
   // job money (design §6.2.1): a held price must end through done / not fixed; a hand-over or close gives holds back
-  const own = opts.before;
   const money = async (tx: Tx) => {
     if (to === "resolved") {
       await lockLiveQuotes(tx, id);
@@ -262,7 +260,7 @@ export async function move(id: string, to: RequestStatus, actor: RequestActor, i
     if (to === "cancelled") {
       await tx.serviceRequest.updateMany({ where: { id, urgentUntil: { not: null } }, data: { urgentUntil: null } }); // takes the row before the fee, like the claim and the sweep
       await releaseLiveQuotes(tx, id, ["job", "visit_fee", "urgent_fee"]);
-      if (!input.byCustomer) await refundUrgent(tx, id, actor.id);
+      if (!input.byCustomer && r.urgent) await refundUrgent(tx, id, actor.id); // after an in-person handover it isn't urgent any more: the answer was in time and stays paid
     }
     if (to === "escalated") {
       await releaseLiveQuotes(tx, id, ["job"], true);
@@ -270,7 +268,7 @@ export async function move(id: string, to: RequestStatus, actor: RequestActor, i
     }
   };
   const where: Prisma.ServiceRequestWhereInput = actor.kind === "technician" ? { assigneeId: actor.id } : {};
-  opts = { ...opts, before: async (tx) => { await first?.(tx); await own?.(tx); await money(tx);
+  const opts: ApplyOpts = { before: async (tx) => { await first?.(tx); await money(tx);
       if (from !== r.status) await step(tx, id, r.status, where, { waitingSince: null }, actor.id, from, null, `request.${from}`); },
     ...(to === "cancelled" && input.byCustomer ? { details: { from: r.status, to, byCustomer: true } } : {}) };
   return apply(id, from, where, data, actor.id, to, note, `request.${to}`, opts);

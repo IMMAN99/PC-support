@@ -157,6 +157,7 @@ enum RequestStatus {
   appointment_scheduled
   resolved
   cancelled
+  awaiting_choice // handed over to in-person service; the customer chooses office or home
 }
 
 enum LeaveEndDecision {
@@ -201,6 +202,16 @@ model ServiceRequest {
   lostDay              DateTime?      @db.Date
   lostSmsFailed        Boolean        @default(false)
   customerMoves        Int            @default(0)
+  // in-person handover (claude/Poshtiban_PC_Services_In_Person_Design.md §7): what the customer reads; what only the next technician reads; who and
+  // when; when the customer was reminded; the customer's own words; the home's neighbourhood; since when staff offer a home visit instead of the office
+  handoverText         String?
+  handoverNote         String?
+  handedOverById       String?
+  handedOverAt         DateTime?
+  choiceRemindedAt     DateTime?
+  choiceNote           String?
+  neighbourhood        String?
+  homeOfferedAt        DateTime?
   publicNote           String?
   closingNote          String?
   closedAt             DateTime?

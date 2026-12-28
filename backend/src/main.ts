@@ -8,6 +8,7 @@ import { setupApp } from "./setup-app.js";
 import { tableOwnerProblem } from "./db-owner.js";
 import { trigramLocaleProblem } from "./search/locale.js";
 import { sweepReservations } from "./reservations/sweep.js";
+import { sweepHandovers } from "./requests/handover-sweep.js";
 import { sweepJobs } from "./jobs/sweep.js";
 import { sweepUrgent } from "./jobs/urgent.js";
 import { sweepPending } from "./payments/settle.js";
@@ -56,8 +57,8 @@ async function bootstrap() {
   const urgent = () => timed("urgent", () => sweepUrgent(new Date()));
   void urgent();
   setInterval(urgent, 60_000).unref();
-  // Office reservations: the reminder the day before, and the message for a closed day nobody handled.
-  const reservations = () => timed("reservations", () => sweepReservations(new Date()));
+  // Office reservations: the reminder the day before, and the message for a closed day nobody handled. In-person handovers the customer hasn't answered.
+  const reservations = () => timed("reservations", async () => { const now = new Date(); try { await sweepReservations(now); } finally { await sweepHandovers(now); } });
   void reservations();
   setInterval(reservations, 300_000).unref();
   // Messages to workers: requests nobody takes, and an SMS to those who aren't in the panel.
