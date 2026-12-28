@@ -13,7 +13,7 @@ interface Detail {
   publicNote: string | null; appointment: { kind: string; at: string } | null; createdAt: string; erased?: boolean;
   lostDay?: string | null; canChangeDay?: boolean; canCancel?: boolean;
   events: { toStatus: string; createdAt: string; byCustomer: boolean; note: string | null; timeLost?: boolean }[];
-  money?: CustomerMoney; handover?: Handover | null; choiceNote?: string | null; neighbourhood?: string | null;
+  money?: CustomerMoney; handover?: Handover | null; homeOffer?: { fee: number } | null; choiceNote?: string | null; neighbourhood?: string | null;
 }
 
 /** DES-21: the four steps a customer sees; the in-between statuses (waiting, escalated, appointment) all sit in «در حال انجام». */
@@ -81,7 +81,8 @@ export function CustomerRequest() {
       {d.publicNote && <div className="note ok">یادداشت کارشناس: {d.publicNote}</div>}
       {d.appointment && <div className="note ok">{APPOINTMENT[d.appointment.kind] ?? ""} · {faDate(d.appointment.at)}</div>}
       {d.lostDay && <div className="note warn">دفتر در آن زمان بسته است و نوبتت در {faDay(d.lostDay)} لغو شد. اینجا روز دیگری انتخاب کن یا با <a href="tel:02188972211">۰۲۱۸۸۹۷۲۲۱۱</a> تماس بگیر. خود درخواستت باز است.</div>}
-      {d.status === "appointment_scheduled" && !d.appointment && !d.lostDay && <div className="note ok">روز تازه‌ات ثبت شد؛ برای قطعی کردن زمان با تو تماس می‌گیریم. تا وقتی زمان قطعی نشده، به دفتر نیا.</div>}
+      {d.status === "appointment_scheduled" && !d.appointment && !d.lostDay && d.visitChoice === "visit" && <div className="note ok">هنوز زمان آمدن کارشناس قطعی نشده؛ با تو تماس می‌گیریم.</div>}
+      {d.status === "appointment_scheduled" && !d.appointment && !d.lostDay && d.visitChoice !== "visit" && <div className="note ok">روز تازه‌ات ثبت شد؛ برای قطعی کردن زمان با تو تماس می‌گیریم. تا وقتی زمان قطعی نشده، به دفتر نیا.</div>}
       {d.canChangeDay && (d.lostDay || moving ? <section className="card">
         <h2>روز تازه</h2>
         {d.appointment && <p className="small">با ثبت روز تازه، وقت فعلی‌ات آزاد می‌شود. زمان قطعی را تلفنی هماهنگ می‌کنیم.</p>}
@@ -90,6 +91,7 @@ export function CustomerRequest() {
           {moving && <button type="button" className="btn-ghost" onClick={() => setMoving(false)}>انصراف</button>}</div>
       </section> : <p><button type="button" className="btn-ghost" onClick={() => setMoving(true)}>تغییر روز نوبت</button></p>)}
       {d.status === "awaiting_choice" && d.handover && <PlaceChoice code={d.code} handover={d.handover} creditToman={d.money?.creditToman ?? 0} reload={load} />}
+      {d.homeOffer && <PlaceChoice code={d.code} offer handover={d.homeOffer} creditToman={d.money?.creditToman ?? 0} reload={load} />}
       {d.money && <JobMoney code={d.code} onsite={d.type === "onsite"} handedOver={!!d.handover}
         running={["assigned", "in_progress", "waiting_customer", "appointment_scheduled"].includes(d.status)} money={d.money} reload={load} />}
       <section className="card">

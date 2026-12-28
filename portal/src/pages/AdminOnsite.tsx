@@ -2,11 +2,12 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { api, faDate, faDigits, jalaliDateTimeToIso } from "../api";
 import { SAMPLE_LABEL } from "../fa";
 import { RouteMenu } from "../components/RouteMenu";
+import { VisitChanges } from "../components/VisitChanges";
 import { ErrorNote, JalaliDateTime, LongText, StatusBadge, useAction } from "../components/ui";
 
 interface Row {
   id: string; code: string; status: string; category: string; description: string; customerName: string | null; address: string | null;
-  neighbourhood?: string | null; handoverText?: string | null; handoverNote?: string | null; choiceNote?: string | null;
+  neighbourhood?: string | null; handoverText?: string | null; handoverNote?: string | null; choiceNote?: string | null; homeOfferedAt?: string | null; appointmentKind?: string | null;
   locationLat?: number | null; locationLng?: number | null;
   preferredDate: string | null; preferredSlot: string | null; visitChoice: string | null; appointmentAt: string | null; appointmentNote: string | null;
   isSample: boolean; assignee: { id: string; name: string } | null;
@@ -64,6 +65,8 @@ export function AdminOnsite() {
         {r.assignee && r.status === "appointment_scheduled" && <button type="button" className="btn-ghost" aria-describedby={`oc-${r.id}`} onClick={() => open(r.id, "swap")}>تعویض کارشناس</button>}
         {r.assignee && r.status !== "appointment_scheduled" && <button type="button" className="btn-ghost" aria-describedby={`oc-${r.id}`} onClick={() => void unassign(r.id)}>برداشتن کارشناس</button>}
       </div>}
+      {!closed && <VisitChanges base="/api/admin/onsite" reload={load} v={{ id: r.id, code: r.code, home: (r.appointmentKind ?? (r.visitChoice === "visit" ? "onsite" : "office")) === "onsite", assigned: !!r.assignee, hasTime: false,
+        address: r.address, neighbourhood: r.neighbourhood, homeOfferedAt: r.homeOfferedAt }} />}
       {panel?.id === r.id && <div className="onsite-panel" ref={panelRef}>
         {panel.kind === "schedule"
           ? <><JalaliDateTime what="ویزیت" required date={when.date} time={when.time} onChange={setWhen} />
