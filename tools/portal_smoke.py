@@ -237,10 +237,12 @@ def main():
             tech_code["at"] = time.time()
             page.get_by_role("button", name="تأیید", exact=True).click()
 
-        # ---- technician: from approval on a second proof is needed; the wording never claims identity verification
+        # ---- technician: from approval on the password is needed too (this sign-in began with the emailed link, and proved the number);
+        #      the wording never claims identity verification
         tech.goto(f"{PORTAL}/apply")
         tech.wait_for_url("**/login?next=%2Fapply")
-        second_step(tech)
+        tech.get_by_label("رمز عبور").fill(PASSWORD)
+        tech.get_by_role("button", name="ورود", exact=True).click()
         expect(tech.get_by_text("مدارکت توسط مدیر بررسی شد")).to_be_visible()
         assert "هویت احراز" not in tech.content()
         tech.get_by_role("link", name="رفتن به صف درخواست‌ها").click()

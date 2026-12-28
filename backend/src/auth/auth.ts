@@ -111,7 +111,7 @@ export const auth = betterAuth({
   },
   rateLimit: {
     enabled: config.authRateLimit, window: 60, max: 30,
-    customRules: { "/login/prove": { window: 10, max: 5 }, "/login/send": { window: 3600, max: config.customerCodesPerIpPerHour }, "/phone-number/send-otp": { window: 3600, max: config.customerCodesPerIpPerHour } },
+    customRules: { "/login/prove": { window: 10, max: 10 } /* two steps each, and offices share one address; wrong tries lock in lockout.ts */, "/login/send": { window: 3600, max: config.customerCodesPerIpPerHour }, "/phone-number/send-otp": { window: 3600, max: config.customerCodesPerIpPerHour } },
   },
   session: { additionalFields: { proofs: { type: "string", required: false, defaultValue: "", input: false } } }, // proofs.ts
   // session.cookieCache must stay off (default): the banned-user check in /get-session reads the database on every call and relies on it.

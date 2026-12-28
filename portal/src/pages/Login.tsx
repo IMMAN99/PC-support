@@ -24,8 +24,8 @@ const TEXT: Record<string, string> = {
   WRONG_CODE: "کد درست نیست یا وقتش تمام شده؛ دوباره امتحان کن.",
   TOO_MANY_CODES: "تعداد درخواست کد زیاد شد؛ کمی بعد دوباره امتحان کن.",
 };
-/** What the page does by itself: an SMS code when that is the first way offered; the app before the SMS. */
-const firstOf = (ways: Way[]): Way => (ways.includes("app") ? "app" : ways[0]);
+/** The way the page opens with: the app, else an SMS code (not everybody has a password). */
+const firstOf = (ways: Way[]): Way => (["app", "sms"] as const).find((w) => ways.includes(w)) ?? ways[0];
 
 /** One login for everybody (claude/Poshtiban_PC_One_Account_Login_Design.md §4): a name, then one proof after the other. The server says what is asked next. */
 export function Login() {

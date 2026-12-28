@@ -432,6 +432,7 @@ main.entry { max-width: 1080px; display: grid; grid-template-columns: minmax(0, 
 .entry-tabs::-webkit-scrollbar { display: none; }
 .entry-tab { white-space: nowrap; background: transparent; color: var(--ink); border-radius: 12px; }
 .entry-tab[aria-selected="true"] { background: var(--ink); color: var(--card); }
+.entry-main .block + .row { margin-top: 12px; }
 .code-boxes { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; margin: 0 0 14px; max-width: 340px; }
 .code-boxes input { min-height: 52px; padding: 0; text-align: center; font-size: 22px; font-weight: 800; border-radius: 12px; }
 @media (min-width: 900px) {

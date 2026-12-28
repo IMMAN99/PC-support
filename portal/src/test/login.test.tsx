@@ -161,6 +161,14 @@ describe("one login page", () => {
     await waitFor(() => expect(where()).toBe("/customer/credits"));
   });
 
+  it("a customer's sign-in from before the update goes on with an SMS code, not with a password they may not have", async () => {
+    me = { ...CUSTOMER, more: true };
+    routes.start = () => [200, { done: false, ways: ["password", "sms"], phone: "0912***6789" }];
+    show("/customer");
+    await codeStep();
+    expect(sent("send")).toHaveLength(1);
+  });
+
   it("a worker without a second way sees only the setup page", async () => {
     me = { ...STAFF, twoFactorEnabled: false, phoneNumber: null, more: true, setup: true };
     show("/admin/requests");

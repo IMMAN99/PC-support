@@ -22,7 +22,7 @@ describe("rate limiting", () => {
   it("repeated sign-ins are slowed down (429), by email and by username", async () => {
     for (const name of ["rl@example.test", "rl_user"]) {
       const codes: number[] = [];
-      for (let i = 0; i < 6; i++) codes.push((await signIn(app, name, "wrong-password-123", false)).status);
+      for (let i = 0; i < 11; i++) codes.push((await signIn(app, name, "wrong-password-123", false)).status);
       assert.ok(codes.includes(429), `codes: ${codes}`);
     }
   });
