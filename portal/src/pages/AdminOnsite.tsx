@@ -6,6 +6,7 @@ import { ErrorNote, JalaliDateTime, LongText, StatusBadge, useAction } from "../
 
 interface Row {
   id: string; code: string; status: string; category: string; description: string; customerName: string | null; address: string | null;
+  neighbourhood?: string | null; handoverText?: string | null; handoverNote?: string | null; choiceNote?: string | null;
   locationLat?: number | null; locationLng?: number | null;
   preferredDate: string | null; preferredSlot: string | null; visitChoice: string | null; appointmentAt: string | null; appointmentNote: string | null;
   isSample: boolean; assignee: { id: string; name: string } | null;
@@ -49,8 +50,10 @@ export function AdminOnsite() {
       <p><span className="mono" id={`oc-${r.id}`}>{r.code}</span> <StatusBadge domain="request" status={r.status} />{r.isSample && <span className="badge"> {SAMPLE_LABEL}</span>}</p>
       <p><strong>{r.category}</strong></p>
       <LongText text={r.description} limit={200} />
+      {r.handoverText && <div className="note small"><p className="user-text">توضیح برای مشتری: {r.handoverText}</p>{r.handoverNote && <p className="user-text">نکته برای کارشناس حضوری: {r.handoverNote}</p>}</div>}
+      {r.choiceNote && <p className="small user-text">توضیح مشتری: {r.choiceNote}</p>}
       <p className="muted small">
-        <span className="user-text">{r.customerName ? faDigits(r.customerName) : "—"}</span> · {r.visitChoice === "visit" ? <span className="user-text">{r.address ?? "—"}</span> : <span className="badge">مراجعه به دفتر</span>}
+        <span className="user-text">{r.customerName ? faDigits(r.customerName) : "—"}</span> · {r.visitChoice === "visit" ? <span className="user-text">{[r.neighbourhood, r.address ?? "—"].filter(Boolean).join("، ")}</span> : <span className="badge">مراجعه به دفتر</span>}
         {r.preferredDate && <> · زمان دلخواه: <span className="user-text">{faDigits(r.preferredDate)}</span> {r.preferredSlot ?? ""}</>}
       </p>
       {r.locationLat != null && r.locationLng != null && <RouteMenu lat={r.locationLat} lng={r.locationLng} />}

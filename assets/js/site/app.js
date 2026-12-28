@@ -3779,7 +3779,7 @@
     const TRACK_STATUS = {
       new: [K('track.status.new'), 1], assigned: [K('track.status.assigned'), 2], in_progress: [K('track.status.inprogress'), 3],
       waiting_customer: [K('track.status.waiting'), 3], escalated: [K('track.status.escalated'), 2],
-      appointment_scheduled: [K('track.status.appointment'), 3], resolved: [K('track.status.resolved'), 4], cancelled: [K('track.status.cancelled'), 0]
+      appointment_scheduled: [K('track.status.appointment'), 3], awaiting_choice: [K('track.status.choice'), 3], resolved: [K('track.status.resolved'), 4], cancelled: [K('track.status.cancelled'), 0]
     };
     const APPOINTMENT_KIND = { office: K('track.kind.office'), onsite: K('track.kind.onsite') };
     let trackingBusy = false;

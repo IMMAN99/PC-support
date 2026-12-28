@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link, Navigate, useNavigate } from "react-router";
 import { ageTier, api, ApiError, faAge, faDate, faTime } from "../api";
-import { APPOINTMENT, REQUEST_TOOL, REQUEST_TYPE, SAMPLE_LABEL } from "../fa";
+import { APPOINTMENT, REQUEST_TOOL, REQUEST_TYPE, SAMPLE_LABEL, VISIT_STAFF } from "../fa";
 import { EmptyState, ErrorCard, ErrorNote, Skeleton, StatusBadge, useAction } from "../components/ui";
 import { Highlight } from "../search/Highlight";
 import { useLocalSearch } from "../search/useLocalSearch";
@@ -9,7 +9,10 @@ import { debtLimitNote, n, type Wallet } from "./TechnicianWallet";
 import { useExpiredSession } from "../search/useExpiredSession";
 
 interface Summary { id: string; code: string; type: string; category: string; os: string | null; tool: string | null; description: string;
-  createdAt: string; isSample: boolean; escalationNote: string | null; priority?: boolean; urgent?: boolean; urgentUntil?: string | null }
+  createdAt: string; isSample: boolean; escalationNote: string | null; priority?: boolean; urgent?: boolean; urgentUntil?: string | null;
+  services?: string[]; handoverText?: string | null; handoverNote?: string | null; neighbourhood?: string | null; visitChoice?: string | null; preferredDate?: string | null; preferredSlot?: string | null }
+/** Where and when an in-person request is: never who or the address. */
+const inPerson = (r: Summary) => r.type === "onsite" ? [VISIT_STAFF[r.visitChoice ?? "office"], r.visitChoice === "visit" && `محله: ${r.neighbourhood ?? "—"}`, r.preferredDate, r.preferredSlot].filter(Boolean).join(" · ") : "";
 interface Queue { isSenior: boolean; waiting: Summary[]; escalated: Summary[]; mine: { id: string; code: string; status: string } | null;
   appointments: { id: string; code: string; appointmentKind: string; appointmentAt: string | null }[]; debtLimitReached?: boolean }
 
@@ -77,7 +80,7 @@ export function QueueBoard({ base }: { base: "/technician" | "/admin/work" }) {
   const act = useAction();
   useExpiredSession(loadError instanceof ApiError ? loadError.status : null);
   const shown = q && (tab === "waiting" ? q.waiting : q.escalated);
-  const { box, filtered, words } = useLocalSearch(shown, (r) => [r.code, REQUEST_TYPE[r.type], r.category, r.description, r.escalationNote, r.os, r.tool && REQUEST_TOOL[r.tool],
+  const { box, filtered, words } = useLocalSearch(shown, (r) => [r.code, REQUEST_TYPE[r.type], r.category, r.description, r.escalationNote, r.handoverText, r.handoverNote, inPerson(r), ...(r.services ?? []), r.os, r.tool && REQUEST_TOOL[r.tool],
     r.isSample && SAMPLE_LABEL].filter(Boolean).join(" "));
   const load = useCallback(() => api<Queue>("/api/queue").then((x) => { setQ(x); setLoadError(null); }).catch((e) => { if (e instanceof ApiError && e.status === 403) setBlocked(true); else setLoadError(e); }), []);
   useEffect(() => { void load(); }, [load]);
@@ -135,6 +138,10 @@ export function QueueBoard({ base }: { base: "/technician" | "/admin/work" }) {
                 <td data-label="مشکل" className="pv-q-problem">
                   <p className="user-text q-desc">{r.description ? <Highlight text={r.description} words={words} /> : "—"}</p>
                   {r.escalationNote && <p className="small q-note">ارجاع: <Highlight text={r.escalationNote} words={words} /></p>}
+                  {r.handoverText && <p className="small q-note">توضیح برای مشتری: <Highlight text={r.handoverText} words={words} /></p>}
+                  {r.handoverNote && <p className="small q-note">نکته برای کارشناس حضوری: <Highlight text={r.handoverNote} words={words} /></p>}
+                  {!!r.services?.length && r.services.join("، ") !== r.category && <p className="small">خدمت‌ها: <Highlight text={r.services.join("، ")} words={words} /></p>}
+                  {inPerson(r) && <p className="small"><Highlight text={inPerson(r)} words={words} /></p>}
                   <p className="muted small q-meta"><Highlight text={[r.category, r.os, r.tool && REQUEST_TOOL[r.tool]].filter(Boolean).join(" · ")} words={words} /></p>
                 </td>
                 <td data-label=""><button type="button" className="btn-primary q-claim" disabled={act.busy || !!q.mine} aria-describedby={q.mine ? "claim-why" : undefined} onClick={() => void claim(r.id)}>برداشتن</button></td>

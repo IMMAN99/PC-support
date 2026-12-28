@@ -941,6 +941,7 @@
     "track.status.appointment": "In-person appointment arranged",
     "track.status.assigned": "A technician has taken your request",
     "track.status.cancelled": "Cancelled",
+    "track.status.choice": "Waiting for your choice",
     "track.status.escalated": "Passed to a senior technician",
     "track.status.inprogress": "In progress",
     "track.status.new": "Received; waiting for a technician",
