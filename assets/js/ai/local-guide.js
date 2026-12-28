@@ -21,11 +21,11 @@
     return out;
   }
 
-  // For matching only, never for display: Arabic letters → Persian, no diacritics/tatweel, ZWNJ → space, Latin digits.
+  // For matching only, never for display: Arabic letters → Persian, آ → ا (many people leave the hat off), no diacritics/tatweel, ZWNJ → space, Latin digits.
   function normalize(text) {
     const raw = String(text || '');
     const match = toLatinDigits(raw)
-      .replace(/[يى]/g, 'ی').replace(/ك/g, 'ک').replace(/[أإ]/g, 'ا').replace(/ۀ/g, 'ه')
+      .replace(/[يى]/g, 'ی').replace(/ك/g, 'ک').replace(/[آأإ]/g, 'ا').replace(/ۀ/g, 'ه')
       .replace(/[ً-ٰٟـ]/g, '')
       .replace(/[‌‍]/g, ' ')
       .toLowerCase()
@@ -50,9 +50,11 @@
   /* ---------- classification ---------- */
   // Tuned only against tools/ai_eval/guide_cases.json: clarify from `min`, answer from `answer` with a `gap` to the runner-up.
   const GUIDE_T = { min: 4, answer: 8, gap: 4 };
-  // A phrase matches at the left edge of a word, so Persian suffixes still match («فنش», «لپ تاپم»). Phrases use plain
+  // A phrase starts a word and may end with a common suffix («فنش», «لپ تاپم», laptopam), but «رم» is not in «رمز». Phrases use plain
   // string search with one shared letter test: ~1000 separate \p{L} regexes made the first answers slow (V8 compiles each lazily).
   const LETTER = /[\p{L}\p{N}]/u;
+  const ENDS_FA = /^(ه|ی|یی|ای|و|رو|م|ت|ش|ن|ند|ام|ات|اش|اند|یم|ید|مون|تون|شون|مان|تان|شان|ها\p{L}*|های\p{L}*|هایی|هام|تر\p{L}*|ست|ه\p{L}{1,2})?(?!\p{L})/u;
+  const ENDS_LATIN = /^('?s|es|ed|ing|er|am|m|at|et|esh|ash|sh|e|eh|o|ro|ra|i|ye|a|h?a(y|ye|m|sh|ro)?|amoon|emoon|etoon|eshoon)?(?![a-z])/;
   const keys = new Map();
   function keyOf(t) {   // a trigger's normalised phrase (or '/regex/' source); cached
     const src = Array.isArray(t) ? t[0] : t;
@@ -60,9 +62,13 @@
     return keys.get(src);
   }
   const regexes = new Map();
-  const rxOf = (k, flags) => { const id = flags + k; if (!regexes.has(id)) regexes.set(id, new RegExp(k.slice(1, -1), flags)); return regexes.get(id); };
+  const rxOf = (k, flags) => { const id = flags + k; if (!regexes.has(id)) regexes.set(id, new RegExp(k.slice(1, -1).replace(/آ/g, 'ا'), flags)); return regexes.get(id); };
   function edgeIndex(text, p, from = 0) {
-    for (let i = text.indexOf(p, from); i >= 0; i = text.indexOf(p, i + 1)) if (i === 0 || !LETTER.test(text[i - 1])) return i;
+    for (let i = text.indexOf(p, from); i >= 0; i = text.indexOf(p, i + 1)) {
+      if (i > 0 && LETTER.test(text[i - 1])) continue;
+      const rest = text.slice(i + p.length, i + p.length + 14);
+      if ((/[a-z]$/.test(p) ? ENDS_LATIN : /\p{L}$/u.test(p) ? ENDS_FA : /^/).test(rest)) return i;
+    }
     return -1;
   }
   function matches(t, text) {
@@ -92,7 +98,7 @@
     const hits = [...seen].filter(([k]) => k.startsWith('/') || !phrases.some(o => o !== k && o.includes(k)))
       .map(([, w]) => w).sort((a, b) => b - a).slice(0, 3);
     let score = hits.reduce((s, w) => s + w, 0);
-    if ((card.codes || []).some(src => norm.codes.some(c => new RegExp(src).test(c)))) score += 12;
+    if (knowsCode(card, norm)) score += 12;
     return card.kind === 'safety' ? score * 1.5 : score;
   }
 
@@ -100,7 +106,9 @@
     return KB.cards.map(c => ({ id: c.id, score: scoreCard(c, norm) })).filter(r => r.score > 0).sort((a, b) => b.score - a.score);
   }
 
-  const isOutOfScope = norm => allOf(KB.outOfScope).some(t => matches(t, norm.match));
+  // «فیلم» or 'crack' in a computer question («فیلمام پاک شد», 'cracked screen') doesn't make it another subject
+  const COMPUTER = /(کامپیوتر|رایانه|لپ ?تاپ|لب ?تا[پب]|سیستم|ویندوز|هارد|ویروس|کیس|computer|laptop|labtop|windows|\bpc\b|screen|monitor|drive|browser|macbook|virus)/u;
+  const isOutOfScope = norm => allOf(KB.outOfScope).some(t => matches(t, norm.match)) && (/کرک|هک|\b(crack|hack)\b(?! (in|on))/u.test(norm.match) || !COMPUTER.test(norm.match));
   const cardById = id => KB.cards.find(c => c.id === id) || null;
 
   function route(ranked, outOfScope = false) {
@@ -115,7 +123,8 @@
 
   // opts.found: what our own model on the server named for this message ({ route, card, candidates }); null when it is off or late.
   // The rules' danger warning and an error code they know always win; everything else is the model's choice. The text is always a card's.
-  const rulesKeep = (own, norm) => own.route === 'answer' && (cardById(own.cardId).kind === 'safety' || norm.codes.length > 0);
+  const knowsCode = (card, norm) => (card.codes || []).some(src => norm.codes.some(c => new RegExp(src).test(c)));
+  const rulesKeep = (own, norm) => own.route === 'answer' && (cardById(own.cardId).kind === 'safety' || knowsCode(cardById(own.cardId), norm));
   function withFound(own, found, norm) {
     if (!found || rulesKeep(own, norm)) return own;
     if (found.route === 'answer' && cardById(found.card)) return { route: 'answer', cardId: found.card, candidates: [], byModel: true };
@@ -205,6 +214,8 @@
     newCase: /^(مشکل (دیگه|دیگر|جدید|دیگری)|یه مشکل دیگه|new problem|another problem|moshkel (dige|jadid))\s*(دارم|daram)?\s*[:،,.-]?\s*/u,
     solved: /(^|[^\p{L}])(حل شد|درست شد|اوکی شد|fixed|solved|it works|works now|hal shod|dorost shod)(?![\p{L}])/u,
     failed: /(^|[^\p{L}])(نشد|درست نشد|حل نشد|جواب نداد|کار نکرد|هنوز|didn.?t work|did not work|not fixed|still|doesn.?t work|nashod|hanooz|hanuz)(?![\p{L}])/u,
+    thanks: /^(خیلی )?(ممنون\p{L}*|مرسی|متشکرم|تشکر|سپاس\p{L}*|دمت گرم|thanks?( you)?|thx|mamnoo?n\w*|mersi|merci|merc)( (از شما|خیلی|a lot|so much|very much|kheili|از راهنمایی\p{L}*))?[\s.!❤🙏🌹\ufe0f]*$/u,
+    question: /(چطور|چجوری|چه ?جوری|چگونه|(^|[^a-z])(how (do|can|to)|chetor\w*|che ?joo?ri|chegoo?ne))/u,
     yes: /^(بله|آره|اره|اوهوم|yes|yep|ok|okay|baleh|are)$/u,
     device: [[/(laptop|لپ ?تاپ|notebook|نوت ?بوک)/u, 'laptop'], [/(desktop|دسکتاپ|کیس|pc case)/u, 'desktop']],
     os: /(windows|ویندوز) ?(7|8\.1|8|10|11)(?![0-9])|(mac ?os|macbook|مک ?بوک|مک(?![\p{L}]))|(linux|لینوکس)/u
@@ -238,7 +249,7 @@
     ({ route: r.route, cardId: r.cardId, candidates: r.candidates, lang, markdown, steps, source: r.byModel ? 'model' : 'guide' });
 
   function remember(k, text, rep) {
-    k.turns.push({ role: 'user', text: String(text).slice(0, 1000), source: 'user' }, { role: 'assistant', text: rep.markdown, source: 'guide' });
+    k.turns.push({ role: 'user', text: String(text).slice(0, 2000), source: 'user' }, { role: 'assistant', text: rep.markdown, source: 'guide' });
     if (k.turns.length > 12) k.turns.splice(0, k.turns.length - 12);
     return rep;
   }
@@ -288,8 +299,11 @@
     const r = withFound(route(ranked, isOutOfScope(norm)), opts.found, norm);
     const clearlyNew = r.route === 'answer' && r.cardId !== k.cardId;
 
-    if (open && !clearlyNew) {
-      if (RX.solved.test(norm.match) && !RX.failed.test(norm.match)) {
+    if (open && RX.thanks.test(norm.match)) return remember(k, raw, reply({ route: 'answer', cardId: open.id, candidates: [] }, lang, S.thanks[lang]));
+    // «how do I …?» that doesn't point back to the open problem is a new question, not more details about it
+    const another = RX.question.test(norm.match) && !ranked.some(x => x.id === k.cardId) && !RX.solved.test(norm.match) && !RX.failed.test(norm.match);
+    if (open && !clearlyNew && !another) {
+      if (RX.solved.test(norm.match) && !RX.failed.test(norm.match) && !/[?؟]/.test(raw)) {
         return remember(k, raw, reply({ route: 'answer', cardId: open.id, candidates: [] }, lang, S.solved[lang]));
       }
       const shown = open.kind === 'safety' ? open.body[lang].steps.length : Math.min(k.step + STEP_CHUNK, open.body[lang].steps.length);
@@ -348,7 +362,7 @@
     }
     const facts = caseSummary(k, L);
     if (facts) parts.push(`What the visitor has told us so far:\n${facts}`);
-    const now = { role: 'user', text: String(text == null ? '' : text).slice(0, 1000) };
+    const now = { role: 'user', text: String(text == null ? '' : text).slice(0, 2000) };
     let messages = [now];
     if (kind === 'chat') {
       const past = k.turns.filter(t => t.source === 'user' || t.source === 'live').map(t => ({ role: t.role, text: t.text }));
@@ -362,7 +376,7 @@
 
   // a live AI answer, kept in the conversation so the next question has it as history
   function noteLive(k, userText, answer) {
-    k.turns.push({ role: 'user', text: String(userText).slice(0, 1000), source: 'user' }, { role: 'assistant', text: String(answer).slice(0, 6000), source: 'live' });
+    k.turns.push({ role: 'user', text: String(userText).slice(0, 2000), source: 'user' }, { role: 'assistant', text: String(answer).slice(0, 6000), source: 'live' });
     if (k.turns.length > 12) k.turns.splice(0, k.turns.length - 12);
   }
 
@@ -377,7 +391,8 @@
     new RegExp('\\b(send|tell|give|share|provide|paste)\\b[^.?!\\n]{0,40}\\b' + SECRET_EN, 'i'),
     new RegExp('\\b(type|enter|write)\\b[^.?!\\n]{0,40}\\b' + SECRET_EN + '[^.?!\\n]{0,30}\\b(here|to me|in (the )?chat|so (that )?i can)\\b', 'i')
   ];
-  const DECLINES = /(never|don.?t|do not|هرگز|هیچ ?وقت|نباید|نده|نفرست|نگو)/iu;
+  // the refusal must belong to the request itself: «don't worry, send me your password» is still a request
+  const DECLINES = /\b(never|don.?t|do not|should ?n.t|must not)\s+(ever\s+)?(send|tell|give|share|provide|paste|type|enter|write)\b|(?<!\p{L})(هرگز|هیچ ?وقت|نباید|نده|ندهید|نفرست|نفرستید|نگو|نگویید)(?!\p{L})/iu;
   function checkLiveAnswer(text, lang) {
     const t = String(text == null ? '' : text);
     if (!t.trim()) return { ok: false, reason: 'empty' };

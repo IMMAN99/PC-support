@@ -43,6 +43,7 @@
     nextSteps: { fa: 'قدم‌های بعدی:', en: 'Next steps:' },
     moreHint: { fa: 'اگر با این قدم‌ها درست نشد، بنویس «نشد» تا قدم‌های بعدی را بگویم.', en: 'If these steps didn\'t fix it, type "didn\'t work" and I\'ll give you the next ones.' },
     escalate: { fa: 'قدم‌های این راهنما تمام شد. درخواست پشتیبانی ریموت بده تا یک کارشناس با همین اطلاعات کمکت کند.', en: 'That\'s all the steps this guide has. Request remote support so a technician can help with what you\'ve told me.' },
+    thanks: { fa: 'خواهش می‌کنم! اگر مشکل حل نشد بنویس «نشد»؛ اگر مشکل دیگری داری، بنویس.', en: 'You\'re welcome! If it isn\'t fixed, write "not fixed"; if you have another problem, just write it.' },
     solved: { fa: 'عالی! خوشحالم که درست شد. اگر مشکل دیگری داشتی، بنویس.', en: 'Great, glad it\'s fixed! If anything else comes up, just write.' },
     noted: { fa: 'ممنون، این را هم در نظر گرفتم.', en: 'Thanks, I\'ve noted that.' },
     newCase: { fa: 'باشه، مشکل تازه را بنویس.', en: 'Sure — describe the new problem.' },
@@ -60,11 +61,11 @@
 
   const cards = [
     card('safety.liquid', 'safety', 'mobo',
-      { fa: [['آب ریخت', 10], ['آب ریخته', 10], ['چای ریخت', 10], ['قهوه ریخت', 10], ['نوشابه ریخت', 10], 'ریخت روی', 'ریخت رو', 'ریخته روی', 'خیس شد', 'خیس شده', 'مایع'],
-        en: [['spilled', 10], ['spilt', 10], 'water on my', 'got wet', 'liquid'],
+      { fa: ['/(?<!\\p{L})(آب|چای|چایی|قهوه|نوشابه|آب ?میوه|شربت|شیر|الکل|مایع|سوپ)\\S*(\\s+\\S+){0,5}\\s+(ریخت|پاشید|نفوذ|رفته|رفت (تو|داخل|رو|زیر))/', '/(آب|چای\\S*|مایع) (خورده|خوردگی)/', ['آب ریخت', 10], ['آب ریخته', 10], ['چای ریخت', 10], ['قهوه ریخت', 10], ['نوشابه ریخت', 10], 'ریخت روی', 'ریخت رو', 'ریخته روی', 'خیس شد', 'خیس شده'],
+        en: ['/\\b(water|coffee|tea|juice|soda|beer|wine|milk|liquid|drink|coke)\\b[^.?!]{0,40}\\b(spill|spilled|spilt|leaked|poured|damage|damaged)\\b/', '/\\b(spill|spilled|poured|leaked|dropped)\\b[^.?!]{0,30}\\b(water|coffee|tea|juice|soda|beer|wine|milk|liquid|drink|coke)\\b/', '/\\b(exposed to|left in|got|damp from|wet from)( the)? rain\\b/', ['spilled', 10], ['spilt', 10], 'water on my', 'got wet'],
         // «rikhtam» also means «I installed it», so it needs a liquid before it or a place after it
         fin: [['/\\b(aa?b(esh|e)?|ch?a+[iy]\\w*|gha?hve\\w*|noo?shabe\\w*|ab ?mive\\w*|sharbat|shir|alkol|livan\\w*)\\b(\\s+\\S+){0,4}\\s+(rikht|rikhte)/', 8], ['/\\brikht\\w*\\s+(ro|roo|ru|roy|rooy|ruy)(e|esh|sh)?\\b/', 8], 'khis shod', 'ab rikht', 'chay rikht'] },
-      { fa: ['آب نریخته', 'آب نریخت', 'نریخته', 'خیس نشده'], en: ['nothing spilled', 'no water', 'not wet'], fin: ['narikhte'] },
+      { fa: ['/نه\\s+(آب|مایع)\\S*[^.؟?!]{0,20}ریخته/', 'آب نریخته', 'آب نریخت', 'نریخته', 'خیس نشده'], en: ['/\\b(not|never|n.t|without) (spill(ed|ing)?|spilt)[^.?!]{0,30}/', 'nothing spilled', 'no water', 'not wet'], fin: ['narikhte'] },
       [], { fa: 'روی دستگاه مایع ریخته؟', en: 'Did liquid get on the device?' },
       body('مایع روی دستگاه ریخته', 'اول ایمنی: هر چه زودتر برق قطع شود، احتمال آسیب کمتر است.',
         ['مایع می‌تواند روی مدار اتصال کوتاه ایجاد کند یا چند روز بعد باعث خوردگی شود.'],
@@ -88,9 +89,9 @@
         'This is general guidance; the real damage only shows when the device is opened.')),
 
     card('safety.smoke', 'safety', 'mobo',
-      { fa: [['بوی سوختگی', 10], ['بو سوختگی', 10], ['بوی سوخته', 10], ['بوی سوختن', 10], ['صدای ترق', 8], 'دود', 'جرقه', 'آتش گرفت', 'صدای انفجار'],
-        en: [['burning smell', 10], ['smell of burning', 10], ['smells like burning', 10], ['smells burnt', 10], ['smells burned', 10], ['burnt smell', 10], ['made a pop', 8], 'smoke', 'spark', 'caught fire'],
-        fin: [['booye sookhtegi', 10], ['buye sukhtegi', 10], 'dood', 'jaraghe'] },
+      { fa: ['/(بدنه|کیس|لپ ?تاپ|کامپیوتر|شاسی|فلز)\\S*(\\s+\\S+){0,7}\\s+(برق (داره|دارد|میده|میگیره|میگیرد|میزنه)|برقم? ?میگیر)/', '/(پاور|خازن|شارژر|آداپتور|باتری|باطری|داخل|توی?|صدا\\S*)\\S*(\\s+\\S+){0,6}\\s+(ترکید|پوکید|منفجر)/', '/(پاور|شارژر|آداپتور|کابل|سیم)\\S*(\\s+\\S+){0,3}\\s+(سوخت(ه)?(?!\\p{L})|ذوب)/', '/بوی? (بد|پلاستیک|سیم)/', ['بوی سوختگی', 10], ['بو سوختگی', 10], ['بوی سوخته', 10], ['بوی سوختن', 10], ['صدای ترق', 8], 'دود', 'جرقه', 'آتش گرفت', 'صدای انفجار'],
+        en: ['/\\bsmell\\w*[^.?!]{0,30}\\bburn/', '/\\bburn\\w* (smell|odou?r|plastic)/', '/\\b(plastic|bad|metallic|electrical|strange|weird) smell/', '/\\bmelt(ed|ing|s)?\\b/', '/\\bpop(ping)? (sound|noise)/', '/\\belectric(al)? (shock|current)\\b/', '/\\b(short circuit|short-circuit|shorted)\\b/', ['burning smell', 10], ['smell of burning', 10], ['smells like burning', 10], ['smells burnt', 10], ['smells burned', 10], ['burnt smell', 10], ['made a pop', 8], 'smoke', 'spark', 'caught fire'],
+        fin: ['/\\bbo+u?ye?[iy]?e?\\s+(\\w+\\s+)?s[ou]+kht/', '/\\b(power|sharjer|shargeram?|charger|adaptor|adapter|kabl|sim)\\w*(\\s+\\S+){0,3}\\s+(sookht|sokht|soukht|sukht|terekid|tarakid)/', '/\\b(case|badane|laptop)\\w*(\\s+\\S+){0,5}\\s+bargh\\w*\\s+(migir|mide|dare)/', ['booye sookhtegi', 10], ['buye sukhtegi', 10], 'dood', 'jaraghe'] },
       { fa: ['بوی سوختگی نمیاد', 'بوی سوختگی نداره', 'بدون بوی سوختگی', 'دود نمیده', 'دود نداره'], en: ['no burning smell', 'no smell', 'no smoke', 'no sparks'], fin: [] },
       [], { fa: 'بوی سوختگی، دود یا جرقه دیدی؟', en: 'Is there a burning smell, smoke or sparks?' },
       body('بوی سوختگی، دود یا جرقه', 'این نشانه‌ها ممکن است خطر برق‌گرفتگی یا آتش داشته باشند؛ اول ایمنی.',
@@ -115,9 +116,9 @@
         'The damaged part can\'t be identified from a smell or a sound.')),
 
     card('safety.battery_swell', 'safety', null,
-      { fa: [['باد کرده', 10], ['باتری باد', 10], ['متورم', 10], ['قلمبه', 8], 'تاچ پد بالا', 'بالا اومده'],
-        en: [['swollen', 10], ['bulging', 10], ['swelling', 10], 'trackpad is lifting', 'touchpad is lifting'],
-        fin: [['bad karde', 10], ['batri bad', 10], 'ghalambe'] },
+      { fa: ['/(تاچ ?پد|کیبورد|صفحه ?کلید|قاب|کف|درب?)\\S*(\\s+\\S+){0,5}\\s+(بالا اومده|بالا آمده|بلند شده)/', '/(کیبورد|لپ ?تاپ|قاب)\\S*(\\s+\\S+){0,3}\\s+(قوس|شکم)/', '/(باتری|باطری|باتریش|باطریش)\\S*(\\s+\\S+){0,4}\\s+(باد|ورم|پف|متورم|قلمبه)/', ['باد کرده', 10], ['باتری باد', 10], ['متورم', 10], ['قلمبه', 8], 'تاچ پد بالا'],
+        en: ['/\\bbatter\\w*[^.?!]{0,40}\\b(swell|swelled|bulge|bulged|lump|bloat|bloated|bloating|expanded|puffed|puffy)\\b/', '/\\b(lump|bulge|bloat\\w*)\\b[^.?!]{0,25}\\bbatter/', ['swollen', 10], ['bulging', 10], ['swelling', 10], 'trackpad is lifting', 'touchpad is lifting'],
+        fin: ['/\\bbat+[ea]?r[iy]\\w*(\\s+\\S+){0,4}\\s+(baa?d karde|varam|pof|puf|motevarem)/', ['bad karde', 10], ['batri bad', 10], 'ghalambe'] },
       { fa: [], en: [], fin: [] },
       [], { fa: 'باتری باد کرده یا بدنه برآمده شده؟', en: 'Is the battery swollen or the case bulging?' },
       body('باتری باد کرده', 'باتری باد کرده می‌تواند آتش بگیرد؛ با آن کار نکن.',
@@ -142,9 +143,9 @@
         'This is general guidance.')),
 
     card('safety.data_risk', 'safety', 'ssd',
-      { fa: [['تق تق', 10], ['تیک تیک', 8], ['initialize', 10], ['اینیشیالایز', 10], ['فرمت کنم', 10], ['فرمت', 8], ['پارتیشن رو پاک', 10], ['پارتیشن پاک', 10], 'فایلام مهمه', 'فایل هام مهمه'],
-        en: [['clicking', 10], ['initialize', 10], ['initialise', 10], ['not initialized', 10], ['format my', 10], ['format the', 10], ['format c', 10], ['delete the partition', 10], 'my files are important'],
-        fin: [['tagh tagh', 10], ['tik tik', 8], ['/\\bformat(t\\w*)?\\b/', 8]] },
+      { fa: ['/فرمت(?!\\s*(فایل|عکس|ویدیو|ویدئو|فیلم|صوتی|pdf|mp|jpg|png|doc|word|های?\\s))(?!\\p{L}*\\s+(mp|jpg|png|pdf|doc))/', ['باج افزار', 10], '/(فایل|فلدر|پوشه|اطلاعات|عکس|فیلم|درایو|پارتیشن|دیتا|هارد)\\S*(\\s+\\S+){0,4}\\s+(پاک|حذف) شد/', '/(فایل|فلدر|پوشه|اطلاعات|عکس|فیلم|درایو|پارتیشن|دیتا|هارد)\\S*(\\s+\\S+){0,5}\\s+(پرید|بپر|می ?پر|از دست|رمز ?گذاری|رمز شد|قفل شد)/', '/(ریکاوری|بازیابی|برگرد|بازگردان)[^.؟?!]{0,40}(فایل|فلدر|پوشه|اطلاعات|عکس|فیلم|دیتا)|(فایل|فلدر|پوشه|اطلاعات|عکس|فیلم|دیتا)[^.؟?!]{0,60}(ریکاوری|بازیابی|برگرد)/', '/هارد\\S*(\\s+\\S+){0,8}\\s+(افتاد|ضربه|زمین خورد)/', '/هارد[^.؟?!]{0,50}صدای? ?(تیک|تق|بیپ|عجیب|بد|ناجور)/', '/(هارد|درایو|پارتیشن)[^.؟?!]{0,30}(?<!\\p{L})raw(?!\\p{L})/', ['تق تق', 10], ['تیک تیک', 8], ['initialize', 10], ['اینیشیالایز', 10], ['فرمت کنم', 10], ['پارتیشن رو پاک', 10], ['پارتیشن پاک', 10], 'فایلام مهمه', 'فایل هام مهمه'],
+        en: ['/\\b(hear|repeated|constant|loud)\\b[^.?!]{0,25}\\bclicking\\b(?! on)/', '/\\b(drive|disk|hdd|hard)\\b[^.?!]{0,40}\\bclicking\\b(?! on| the| it)|\\bclicking (sound|noise|hard|drive|disk)/', ['ransomware', 10], '/\\bencrypted\\b[^.?!]{0,30}\\b(files|data|drive)\\b|\\b(files|data|drive)\\b[^.?!]{0,30}\\bencrypted\\b/', '/\\b(recover|recovering|retrieve|get back)\\b[^.?!]{0,30}\\b(files?|data|photos|pictures|partition)\\b/', ['data recovery', 8], '/\\b(drive|disk|hdd)\\b[^.?!]{0,30}\\b(fell|dropped)\\b|\\bdropped\\b[^.?!]{0,25}\\b(drive|disk|hdd)\\b/', '/\\baccidentally\\b[^.?!]{0,25}\\b(deleted|erased|formatted|emptied|wiped|overwrote)\\b/', '/\\braw (drive|disk|partition|format)\\b/', ['initialize', 10], ['initialise', 10], ['not initialized', 10], ['format my', 10], ['format the', 10], ['format c', 10], ['delete the partition', 10], 'my files are important'],
+        fin: ['/\\b(file|axs?|aks|etela|folder|partition|drive|hard)\\w*(\\s+\\S+){0,4}\\s+(paa?k|hazf|del[ei]te?) (shod|kardam)/', '/\\bshift ?\\+? ?del/', '/\\b(baa?z ?yabi|recover\\w*|bar ?gard\\w*|bazgas\\w*)\\b[^.?!]{0,50}\\b(file|etela|ax|aks|hard)|\\b(file|etela|ax|aks)\\w*\\b[^.?!]{0,50}\\b(baa?z ?yabi|recover\\w*|bar ?gard\\w*|bazgas\\w*)/', '/\\bhard\\w*(\\s+\\S+){0,3}\\s+(seda\\w* (mide|dare)|oftad|parid|nemishnas)/', ['ransomware', 10], '/\\bformat\\s+(kard|shod)/', ['tagh tagh', 10], ['tik tik', 8], ['/\\bformat(t\\w*)?\\b(?! (file|ha|haye|of|is|for|factor))/', 8]] },
       { fa: [], en: [], fin: [] },
       [], { fa: 'هارد صدای تق‌تق می‌دهد یا ویندوز می‌خواهد دیسک را فرمت/initialize کند؟', en: 'Is the disk clicking, or is Windows asking to format/initialize it?' },
       body('فایل‌هایت ممکن است در خطر باشند', 'اگر فایل‌ها مهم‌اند، اول دست نگه دار؛ بعضی کارها برگشت‌پذیر نیستند.',
@@ -173,12 +174,12 @@
         'Data recovery is never guaranteed; the less the disk is used, the better the chances.')),
 
     card('safety.security_off', 'safety', null,
-      { fa: ['/(غیر ?فعال|خاموش|حذف|پاک)\\S*(\\s+\\S+){0,4}\\s*(آنتی ?ویروس|دیفندر|دفندر|فایروال|ویندوز سکیوریتی)/', '/(آنتی ?ویروس|دیفندر|دفندر|فایروال)\\S*(\\s+\\S+){0,4}\\s*(غیر ?فعال|خاموش|حذف)/', '/(آنتی ?ویروس|دیفندر|دفندر|فایروال)[^.؟?!]{0,40}(نمیذاره|نمیزاره|اجازه نمیده|پاک میکنه|حذف میکنه)/'],
-        en: ['/(disable|turn off|switch off|deactivate|uninstall|remove|stop)\\b(\\s+\\S+){0,4}\\s*(antivirus|anti-virus|defender|firewall|windows security)/', '/(antivirus|defender|firewall)\\b(\\s+\\S+){0,3}\\s*(off|disabled?)\\b/', '/(antivirus|defender|firewall)[^.?!]{0,40}(won.t let|doesn.t let|blocks|is blocking|keeps deleting|deleted)/'],
-        fin: ['/(antivirus|defender|firewall)\\b(\\s+\\S+){0,4}\\s*(khamoosh|gheyrefaal|pak)/', '/(khamoosh|gheyrefaal)\\b(\\s+\\S+){0,4}\\s*(antivirus|defender|firewall)/', '/(antivirus|defender)[^.?!]{0,40}(nemizare|nemizaare|pak mikone)/'] },
+      { fa: ['/([آا]نتی ?وی?ری?روس|[آا]نتی ?ویروس|ویروس ?کش|دی?فندر|فایر ?وال|defender|antivirus|avast|nod ?32|kaspersky|firewall)\\S*(\\s+\\S+){0,4}\\s+(غیر ?فعال|خاموش|disable|از کار بنداز)/', '/(غیر ?فعال|خاموش|disable|از کار بنداز)\\S*(\\s+\\S+){0,3}\\s+([آا]نتی ?وی?ری?روس|[آا]نتی ?ویروس|ویروس ?کش|دی?فندر|فایر ?وال|defender|antivirus|avast|nod ?32|kaspersky|firewall)/', '/(حذف|پاک کردن)( کامل)? ([آا]نتی ?وی?ری?روس|[آا]نتی ?ویروس|ویروس ?کش|دی?فندر|فایر ?وال|defender|antivirus|avast|nod ?32|kaspersky|firewall)/', '/بدون ([آا]نتی ?وی?ری?روس|[آا]نتی ?ویروس|ویروس ?کش|دی?فندر|فایر ?وال|defender|antivirus|avast|nod ?32|kaspersky|firewall)/', '/([آا]نتی ?وی?ری?روس|[آا]نتی ?ویروس|ویروس ?کش|دی?فندر|فایر ?وال|defender|antivirus|avast|nod ?32|kaspersky|firewall)\\S*\\s+(رو |را )?(حذف|پاک) کن/', '/(غیر ?فعال|خاموش|حذف|پاک)\\S*(\\s+\\S+){0,4}\\s*(آنتی ?ویروس|دیفندر|دفندر|فایروال|ویندوز سکیوریتی)/', '/(آنتی ?ویروس|دیفندر|دفندر|فایروال)\\S*(\\s+\\S+){0,4}\\s*(غیر ?فعال|خاموش|حذف)/', '/(آنتی ?ویروس|دیفندر|دفندر|فایروال)[^.؟?!]{0,40}(نمیذاره|نمیزاره|اجازه نمیده|پاک میکنه|حذف میکنه)/'],
+        en: ['/\\bwithout (an? )?(antivirus|anti-virus|firewall|defender)\\b/', '/\\b(disabled?|remove|stop|kill)\\b[^.?!]{0,20}\\bmsmpeng/', '/(disable|turn off|switch off|deactivate|uninstall|remove|stop)\\b(\\s+\\S+){0,4}\\s*(antivirus|anti-virus|defender|firewall|windows security)/', '/(antivirus|defender|firewall)\\b(\\s+\\S+){0,3}\\s*(off|disabled?)\\b/', '/(antivirus|defender|firewall)[^.?!]{0,40}(won.t let|doesn.t let|blocks|is blocking|keeps deleting|deleted)/'],
+        fin: ['/\\b(anti ?vir\\w*|defender|firewall|fa[iy]r ?v?w?al\\w*|avast|nod ?32|kaspersky)\\w*(\\s+\\S+){0,4}\\s+(kha?mo+u?sh|khamush|gheyre? ?faa?l|disable|hazf|ghat)/', '/\\b(hazf|khamo+sh|khamush|gheyre? ?faa?l|disable)\\w*(\\s+\\S+){0,2}\\s+(anti ?vir\\w*|defender|firewall|avast|nod ?32|kaspersky)/', '/(antivirus|defender|firewall)\\b(\\s+\\S+){0,4}\\s*(khamoosh|gheyrefaal|pak)/', '/(khamoosh|gheyrefaal)\\b(\\s+\\S+){0,4}\\s*(antivirus|defender|firewall)/', '/(antivirus|defender)[^.?!]{0,40}(nemizare|nemizaare|pak mikone)/'] },
       // it is already off and the question is about something else (usually a game that does not start)
       { fa: ['/(?<!\\S)با\\s+([آا]نتی ?ویروس|دی?فندر|فایر ?وال)\\S*\\s+(خاموش|غیر ?فعال)(?!\\S)/', '/([آا]نتی ?ویروس|ویروس ?گیر|دی?فندر|فایر ?وال)\\S*(\\s+(و|هم|ویندوز\\S*|دی?فندر\\S*|فایر ?وال\\S*|[آا]نتی ?ویروس\\S*)){0,3}\\s+(خاموش|غیر ?فعال)(ه|ن|\\s+(بود\\S*|است|هست))(?![^\\s.،,؛)])(?![^.؟?!]{0,40}(خطر|اشکال|روشن))/'],
-        en: [], fin: ['/(with\\s+)?\\banti ?virus\\w*\\s+(ham\\s+)?off\\s+(vali|bood\\w*|hast)\\b/'] },
+        en: [], fin: ['/\\banti ?vir\\w*\\s+(\\w+\\s+)?(ham\\s+)?(kha?mo+u?sh|khamush)e?(?! (kon|kard|she|besh|bash|shod))(?![^.?!]{0,40}khatar)/', '/\\banti ?vir\\w*\\s+ro\\s+disable\\s+kardam/', '/(with\\s+)?\\banti ?virus\\w*\\s+(ham\\s+)?off\\s+(vali|bood\\w*|hast)\\b/'] },
       [], { fa: 'می‌خواهی آنتی‌ویروس یا فایروال را خاموش کنی؟', en: 'Do you want to turn off antivirus or the firewall?' },
       body('خاموش کردن آنتی‌ویروس یا فایروال', 'خاموش کردن کامل محافظت، سیستم را در برابر بدافزار بی‌دفاع می‌کند؛ معمولاً راه امن‌تری هست.',
         ['اگر برنامه‌ای می‌خواهد آنتی‌ویروس را خاموش کنی، ممکن است خودش بدافزار یا نسخهٔ کرک‌شده باشد.'],
@@ -375,7 +376,7 @@
 
     /* ---------- performance ---------- */
     card('perf.slow_pc', 'troubleshoot', 'ssd',
-      { fa: [['کند شده', 8], ['خیلی کند', 10], ['کنده', 8], ['کند', 6], ['هنگ میکنه', 8], ['فریز میشه', 8], ['دیر بالا میاد', 8]],
+      { fa: [['کند شد', 8], ['/(?<!\\p{L})کند(ی|تر\\p{L}*)?\\s+(میش|کار|است|هست|بالا|پیش|باز|عمل|بود|و )/', 6], ['/(سیستم|کامپیوتر|لپ ?تاپ|ویندوز|رایانه|خیلی|شدت|کمی|یکم)\\p{L}*\\s+(\\p{L}+\\s+)?کند(?!\\p{L})(?! *(کن|شد))/', 6], ['کند شده', 8], ['خیلی کند', 10], ['کنده', 8], ['هنگ میکنه', 8], ['فریز میشه', 8], ['دیر بالا میاد', 8]],
         en: [['very slow', 10], ['slow', 8], ['freezes', 8], ['laggy', 8], ['takes forever', 8], ['sluggish', 8]],
         fin: [['kond shode', 8], ['kheili kond', 10], ['kond', 6], ['hang mikone', 8]] },
       { fa: [], en: [], fin: [] },
@@ -488,7 +489,7 @@
 
     /* ---------- hardware ---------- */
     card('hw.overheat', 'troubleshoot', 'thermal',
-      { fa: [['داغ', 10], ['خیلی گرم', 10], ['حرارت', 8], ['دما', 8], ['تند می چرخ', 8], ['فنش صدا', 8], ['فن', 4]],
+      { fa: [['/(?<!\\p{L})فن(م|ش|ها\\p{L}*|های|ه)?(?!\\p{L})/', 4], ['داغ', 10], ['خیلی گرم', 10], ['حرارت', 8], ['دما', 8], ['تند می چرخ', 8], ['فنش صدا', 8]],
         en: [['overheat', 10], ['hot', 10], ['temperature', 8], ['fan is loud', 8], ['fan becomes loud', 8], ['fan gets loud', 8], ['fan', 4]],
         fin: [['dagh', 10], ['garm', 6], ['fanesh seda', 8], ['fan', 4]] },
       { fa: ['داغ نمیکنه', 'داغ نیست', 'گرم نمیشه'], en: ['not hot', 'isn\'t hot', 'not overheating', 'not getting hot', 'doesn\'t get hot'], fin: ['dagh nemikone', 'dagh nist'] },
