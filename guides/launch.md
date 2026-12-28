@@ -98,8 +98,9 @@ COMMIT;
 SQL
 ```
 
-Every admin must then sign in with their password **at once** and set up TOTP again: until they do, whoever has that password
-could set it up instead. Admin pages stay locked until TOTP is on.
+Everybody who used the app then signs in with their password and an SMS code, and sets the app up again at `/setup`. An owner is asked for
+both before that page opens, and must do it **at once**. A worker without a confirmed number gets the setup page with the password alone, so
+they must do it at once too: until then, whoever has that password could do it instead.
 
 ```ini
 NODE_ENV=production
@@ -199,7 +200,7 @@ cd /opt/poshtiban/app/backend
 sudo -u postgres psql -v ON_ERROR_STOP=1 -d poshtiban < /opt/poshtiban/app/deploy/db-roles.sql   # what the API's user may do
 set -a; . /etc/poshtiban/api.env; set +a
 sudo -u postgres psql -d poshtiban -c "SELECT array_length(show_trgm(U&'\0633\0627\0631\0627'), 1);"   # expected: 5, not empty
-npm run admin:create          # the first admin; sign in on the portal and turn on TOTP at once
+npm run admin:create          # the first admin; sign in on the portal and set up the app at once
 cp /opt/poshtiban/app/deploy/poshtiban-api.service /etc/systemd/system/
 systemctl daemon-reload && systemctl enable --now poshtiban-api
 systemctl status poshtiban-api   # "active (running)"; if it lists missing settings, fix api.env and restart
@@ -261,7 +262,7 @@ POSHTIBAN_BACKUP_AGE_RECIPIENT=age1... POSHTIBAN_OFFSITE=backup@other-host:/srv/
 - [ ] Signed in on the website, `https://portal.your-domain/customer` asks you to sign in once more, then shows your requests.
 - [ ] A copy of `BETTER_AUTH_SECRET` is kept off the server (§4).
 - [ ] The managing director has confirmed their mobile number («اطلاعات من»). Until one has, every managing director, also a newly added admin, can work without one. Best is two: if the only one is away while SMS is down, nobody else can get in.
-- [ ] The admin has TOTP on; no sample data (`npm run seed:demo` refuses to run online anyway).
+- [ ] Every owner has the app on and every worker a confirmed number; no sample data (`npm run seed:demo` refuses to run online anyway).
 - [ ] Backup ran and one restore was tested; the uptime check alerts you, and so does the backup check (`POSHTIBAN_BACKUP_PING`) when a day is missed.
 - [ ] Policies approved and published; the cards and texts in the Copy Register reviewed.
 - [ ] Someone who did not build the site reviews sign-in, admin pages, uploads and the forms.

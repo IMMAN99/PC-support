@@ -3,8 +3,9 @@ import { CustomerPlanController } from "./plans/customer-plan.controller.js";
 import { Module } from "@nestjs/common";
 import { APP_GUARD } from "@nestjs/core";
 import { ThrottlerGuard, ThrottlerModule } from "@nestjs/throttler";
-import { AuthModule } from "@thallesp/nestjs-better-auth";
+import { AuthGuard, AuthModule } from "@thallesp/nestjs-better-auth";
 import { auth } from "./auth/auth.js";
+import { FullSignInGuard } from "./auth/full-sign-in.guard.js";
 import { config } from "./config.js";
 import { HealthController } from "./health/health.controller.js";
 import { MeController } from "./admin/me.controller.js";
@@ -49,12 +50,12 @@ import { MessagesController } from "./staff-messages/messages.controller.js";
 import { AdminPayoutsController, AdminWalletsController } from "./wallet/admin-wallet.controller.js";
 @Module({
   imports: [
-    // AuthModule registers a global guard: every route needs a session unless marked @AllowAnonymous().
-    AuthModule.forRoot({ auth }),
+    AuthModule.forRoot({ auth, disableGlobalAuthGuard: true }), // registered below, so that the order is ours
     // Global default of 120 a minute per IP; @Throttle on a route overrides it (public endpoints), @SkipThrottle opts out.
     ThrottlerModule.forRoot({ throttlers: [{ ttl: 60_000, limit: 120 }], skipIf: () => !config.authRateLimit }),
   ],
-  providers: [{ provide: APP_GUARD, useClass: ThrottlerGuard }],
+  // In this order: the request limit; a session, unless the route is @AllowAnonymous(); a full sign-in, unless it is @AnySignIn().
+  providers: [{ provide: APP_GUARD, useClass: ThrottlerGuard }, { provide: APP_GUARD, useClass: AuthGuard }, { provide: APP_GUARD, useClass: FullSignInGuard }],
   controllers: [
     HealthController, MeController, PoliciesController, SignUpController, ApplicantController, TechnicianDashboardController, TechnicianAccountController, TechnicianChangeRequestsController,
     PublicRequestsController, QueueController, RequestDetailController, PresenceController, CustomerController,

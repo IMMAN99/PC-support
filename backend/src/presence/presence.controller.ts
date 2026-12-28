@@ -10,7 +10,7 @@ import { tehranKey } from "../reservations/office-days.js";
 import { overDebtLimit } from "../wallet/wallet.js";
 import { canDoTechWork, TechWorkGuard, techActor } from "../technicians/tech-work.js";
 
-/** Online = approved technician or admin with two-step, not banned, switched to available, heartbeat within presenceFreshSeconds, not on approved leave (Q-T2). */
+/** Online = approved technician or admin with a second way to sign in, not banned, switched to available, heartbeat within presenceFreshSeconds, not on approved leave (Q-T2). */
 export async function onlineCount(now = new Date(), freeOnly = false): Promise<number> {
   return (await onlineIds(now, freeOnly)).length;
 }
@@ -21,7 +21,7 @@ async function onlineIds(now: Date, freeOnly: boolean): Promise<string[]> {
     JOIN "user" u ON u.id = p."userId"
     LEFT JOIN technician_application a ON a."userId" = p."userId"
     WHERE p.available AND p."lastSeenAt" >= ${since} AND u.banned IS NOT TRUE
-      AND ((u.role = 'technician' AND a.status = 'approved') OR (u.role = 'admin' AND u."twoFactorEnabled"))
+      AND ((u.role = 'technician' AND a.status = 'approved') OR (u.role = 'admin' AND (u."twoFactorEnabled" OR u."phoneNumberVerified")))
       AND NOT EXISTS (SELECT 1 FROM leave_request l WHERE l."technicianId" = p."userId" AND l.status = 'approved'
         AND l."startsAt" <= ${now} AND COALESCE(l."endedAt", l."startsAt" + make_interval(hours => l.hours)) > ${now})
       AND NOT (${freeOnly} AND EXISTS (SELECT 1 FROM service_request r WHERE r."assigneeId" = p."userId" AND r.status::text = ANY(${ACTIVE})))`;

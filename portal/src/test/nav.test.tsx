@@ -21,7 +21,7 @@ describe("homeFor", () => {
     expect(homeFor({ ...base, applicationStatus: "submitted" })).toBe("/apply");
     expect(homeFor({ ...base, applicationStatus: null })).toBe("/apply");
     expect(homeFor({ ...base, role: "admin", twoFactorEnabled: true, applicationStatus: null })).toBe("/admin/start");
-    expect(homeFor({ ...base, role: "admin", twoFactorEnabled: false, applicationStatus: null })).toBe("/admin/totp");
+    expect(homeFor({ ...base, role: "admin", more: true, setup: true, applicationStatus: null })).toBe("/setup");
     expect(homeFor({ ...base, role: "customer", applicationStatus: null })).toBe("/customer");
   });
 });

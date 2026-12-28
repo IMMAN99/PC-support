@@ -11,6 +11,9 @@ import { writeAudit } from "../audit/audit.js";
  */
 const hashed = (phone: string) => createHash("sha256").update(config.authSecret + phone).digest("hex");
 
+/** Customers and workers: both sign in by SMS. */
+const hasAccount = async (phone: string) => await prisma.user.count({ where: { phoneNumber: phone } }) > 0;
+
 // shortcut: single process only; the quota row is written after the send, so this set stops parallel sends to one number. Use a DB/Redis lock if the API runs more than one process.
 const sending = new Map<string, number>(); // number -> expiry; the expiry frees a number if endSend never runs
 export function beginSend(phone: string): void {
@@ -23,7 +26,7 @@ export function endSend(phone: string): void { sending.delete(phone); }
 /** Counts one code as sent. Called after a successful send, so a provider failure costs the customer no try (audit C-13). */
 export async function recordCodeSent(phone: string, ip: string | null): Promise<void> {
   if (!config.authRateLimit) return;
-  const known = (await prisma.user.findUnique({ where: { phoneNumber: phone }, select: { role: true } }))?.role === "customer";
+  const known = await hasAccount(phone);
   await writeAudit({ action: "customer.code_sent", target: hashed(phone), ip, ...(known ? {} : { details: { newNumber: true } }) });
 }
 
@@ -33,8 +36,8 @@ async function checkGlobalCap(phone: string): Promise<void> {
   const since = new Date(Date.now() - 86_400_000);
   const used = await prisma.auditLog.count({ where: { action: "customer.code_sent", createdAt: { gte: since } } });
   if (used < config.customerCodesPerDayGlobal - config.customerCodesReservedForCustomers) return;
-  // The last `customerCodesReservedForCustomers` codes are for numbers that already belong to a customer.
-  if (used < config.customerCodesPerDayGlobal && (await prisma.user.findUnique({ where: { phoneNumber: phone }, select: { role: true } }))?.role === "customer") return;
+  // The last `customerCodesReservedForCustomers` codes are for numbers that already have an account.
+  if (used < config.customerCodesPerDayGlobal && await hasAccount(phone)) return;
   if (used < config.customerCodesPerDayGlobal) throw new APIError("TOO_MANY_REQUESTS", { message: "TOO_MANY_CODES" }); // inside the reserve: no alert, the cap itself is not reached
   if (!(await prisma.auditLog.count({ where: { action: "sms.daily_cap_reached", createdAt: { gte: since } } }))) {
     await writeAudit({ action: "sms.daily_cap_reached", details: { cap: config.customerCodesPerDayGlobal } });
@@ -47,7 +50,7 @@ async function checkGlobalCap(phone: string): Promise<void> {
  *  share of the global cap. High enough for a shared carrier address (CGNAT); existing customers are never counted against it. */
 async function checkNewNumbersPerIp(phone: string, ip: string | null): Promise<void> {
   if (!ip) return;
-  if ((await prisma.user.findUnique({ where: { phoneNumber: phone }, select: { role: true } }))?.role === "customer") return;
+  if (await hasAccount(phone)) return;
   const fromIp = await prisma.auditLog.count({ where: { action: "customer.code_sent", ip, createdAt: { gte: new Date(Date.now() - 86_400_000) },
     details: { path: ["newNumber"], equals: true } } }); // only sends to new numbers: a shared address busy with customers' sign-ins is not held
   if (fromIp >= config.customerCodesNewPerIpPerDay) throw new APIError("TOO_MANY_REQUESTS", { message: "TOO_MANY_CODES" });

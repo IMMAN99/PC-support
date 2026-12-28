@@ -48,10 +48,35 @@ export const withHumanCheck = <T extends { set(k: string, v: string): T }>(req: 
 
 export type Agent = ReturnType<typeof request.agent>;
 
-export async function signIn(app: INestApplication, email: string, password = PASSWORD): Promise<{ agent: Agent; body: any; status: number }> {
-  const agent = request.agent(app.getHttpServer());
-  const res = await withHumanCheck(agent.post("/api/auth/sign-in/email")).set("Origin", ORIGIN).send({ email, password });
-  return { agent, body: res.body, status: res.status };
+/** One step of the sign-in (auth/login.ts). */
+export const loginPost = (agent: Pick<Agent, "post">, step: "start" | "send" | "prove", body: object, check = true) => {
+  const req = agent.post(`/api/auth/login/${step}`).set("Origin", ORIGIN);
+  return (check ? withHumanCheck(req) : req).send(body);
+};
+export const prove = (agent: Agent, way: string, value: string, check = true) => loginPost(agent, "prove", { way, value }, check);
+
+/** Name, then password. body.done is false while a second step is missing. */
+export async function signIn(app: INestApplication, name: string, password = PASSWORD, check = true, agent = request.agent(app.getHttpServer())): Promise<{ agent: Agent; body: any; status: number; headers: Record<string, string> }> {
+  const start = await loginPost(agent, "start", { name }, false);
+  if (start.status !== 200) return { agent, body: start.body, status: start.status, headers: start.headers };
+  const res = await prove(agent, "password", password, check);
+  return { agent, body: res.body, status: res.status, headers: res.headers };
+}
+
+/** The SMS step of a sign-in: asks for the code and types it. */
+export async function proveSms(agent: Agent, phone: string) {
+  const sent = await loginPost(agent, "send", {});
+  if (sent.status !== 200) throw new Error(`login/send ${sent.status} ${JSON.stringify(sent.body)}`);
+  return prove(agent, "sms", (await lastOutbox(phone, "sms")).body);
+}
+
+/** Name, password and the SMS code: a full sign-in of a worker with a confirmed number. */
+export async function signInFull(app: INestApplication, name: string, password = PASSWORD) {
+  const s = await signIn(app, name, password);
+  if (s.status !== 200 || s.body.done) return s;
+  const u = await prisma.user.findFirstOrThrow({ where: { OR: [{ email: name }, { username: name }, { phoneNumber: name }] } });
+  const r = await proveSms(s.agent, u.phoneNumber!);
+  return { ...s, body: r.body, status: r.status, headers: r.headers };
 }
 
 /** Admin created by the CLI function, signed in, with TOTP switched on. Returns the agent and TOTP secret. */
@@ -169,6 +194,8 @@ export async function approvedTechnician(app: INestApplication, admin: Agent, em
   const t = await submittedTechnician(app, email);
   await admin.post(`/api/admin/applications/${t.applicationId}/open`).set("Origin", ORIGIN);
   await admin.post(`/api/admin/applications/${t.applicationId}/approve`).set("Origin", ORIGIN);
+  // from approval on a worker needs two proofs: this sign-in, made before it, gets them here instead of a new sign-in in every test
+  await prisma.session.updateMany({ where: { userId: t.userId }, data: { proofs: "password,sms" } });
   if (senior) await prisma.user.update({ where: { id: t.userId }, data: { isSenior: true } });
   return t;
 }

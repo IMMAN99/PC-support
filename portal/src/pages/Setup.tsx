@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState, type ClipboardEvent, type FormEvent, type KeyboardEvent } from "react";
-import { useNavigate } from "react-router";
+import { Navigate, useNavigate } from "react-router";
 import { createPortal } from "react-dom";
 import QRCode from "qrcode";
 import { api, faDigits, latinDigits } from "../api";
 import { homeFor, useSession } from "../session";
 import { ErrorNote, useAction } from "../components/ui";
+import { MobileSection } from "./Account";
 
 const STEPS = ["اسکن", "کدهای پشتیبان", "تأیید"];
 const QR_ALT = "کد QR برای افزودن حساب به برنامهٔ Authenticator";
@@ -19,9 +20,29 @@ function CopyButton({ text, label, selectRef }: { text: string; label: string; s
   return <button type="button" className="btn-ghost" onClick={copy}>{done ? "کپی شد" : label}</button>;
 }
 
-/** First admin sign-in: switch on TOTP before any admin page opens (the server enforces the same rule). */
-export function AdminTotp() {
-  const { me, refresh } = useSession();
+/** A worker's second way to sign in: the mobile number or an app. With neither, the password opens only this page (the server enforces the same rule). */
+export function Setup() {
+  const { me, loading } = useSession();
+  const [app, setApp] = useState(false);
+  const needed = useRef(false);
+  if (loading) return <main><p className="muted">در حال بارگذاری…</p></main>;
+  if (me?.setup) needed.current = true;
+  if (!me || (me.more && !me.setup)) return <Navigate to="/login?next=%2Fsetup" replace />;
+  if (me.role === "customer" || (needed.current && !me.setup) || me.twoFactorEnabled) return <Navigate to={homeFor(me)} replace />;
+  const number = me.setup && !me.phoneNumber;   // an owner with a number still needs the app
+  if (!number || app) return <AppSetup onBack={number ? () => setApp(false) : undefined} />;
+  return (
+    <main className="narrow">
+      <h1>یک راه دوم برای ورود بساز</h1>
+      <p className="lead">برای بخش‌های کاری، رمز به‌تنهایی کافی نیست. شمارهٔ موبایلت را تأیید کن یا برنامهٔ کدساز را فعال کن.</p>
+      <MobileSection open quiet onOpen={() => {}} />
+      <button type="button" className="btn-ghost" onClick={() => setApp(true)}>برنامهٔ کدساز را فعال می‌کنم</button>
+    </main>
+  );
+}
+
+function AppSetup({ onBack }: { onBack?: () => void }) {
+  const { refresh } = useSession();
   const navigate = useNavigate();
   const act = useAction();
   const [password, setPassword] = useState("");
@@ -34,7 +55,6 @@ export function AdminTotp() {
   const fsBtn = useRef<HTMLButtonElement>(null), closeBtn = useRef<HTMLButtonElement>(null), heading = useRef<HTMLHeadingElement>(null);
   const keyEl = useRef<HTMLElement>(null), codesEl = useRef<HTMLUListElement>(null), box = useRef<(HTMLInputElement | null)[]>([]);
 
-  useEffect(() => { if (me?.twoFactorEnabled) navigate(homeFor(me), { replace: true }); }, [me, navigate]);
   useEffect(() => {
     if (!setup) return;
     Promise.all([QRCode.toDataURL(setup.totpURI, { margin: 1, width: 240 }), QRCode.toDataURL(setup.totpURI, { margin: 2, width: 1024 })])
@@ -86,14 +106,15 @@ export function AdminTotp() {
   return (
     <>
       <main className="narrow">
-        <h1>ورود دومرحله‌ای مدیر</h1>
-        <p className="lead">صفحه‌های مدیر فقط بعد از فعال کردن ورود دومرحله‌ای (TOTP) باز می‌شوند. یک برنامهٔ Authenticator مثل Google Authenticator، Microsoft Authenticator یا Aegis لازم داری.</p>
+        <h1>برنامهٔ کدساز</h1>
+        <p className="lead">یک برنامهٔ Authenticator مثل Google Authenticator، Microsoft Authenticator یا Aegis لازم داری. از این به بعد موقع ورود، بعد از رمز، کد آن را می‌نویسی.</p>
         {!setup ? (
           <form onSubmit={start} className="card">
             <label className="field"><span>برای شروع، رمز عبورت را دوباره وارد کن</span>
               <input type="password" dir="ltr" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} /></label>
             <ErrorNote error={act.error} />
             <button className="btn-primary block" disabled={act.busy}>ادامه</button>
+            {onBack && <button type="button" className="btn-ghost block" onClick={onBack}>به‌جایش شمارهٔ موبایلم را تأیید می‌کنم</button>}
           </form>
         ) : (
           <div className="card totp">

@@ -140,7 +140,7 @@ async def main():
             files = await pt.evaluate("[...document.querySelectorAll('script[src],link[href]')].map(e => e.src || e.href)")
             if len(files) != 3 or [(await pt.goto(f)).status for f in files] != [200] * 3 or any(not f.startswith(PORTAL_URL + "/assets/") for f in files): bad.append(f"portal map files {files}")
             if (await pt.goto(PORTAL_URL + "/assets/js/map-frame.gone.js")).status != 404: bad.append("a missing map file is not a 404 in the portal")
-            ph = (await pt.goto(PORTAL_URL + "/customer/signin", wait_until="load")).headers; await pt.close()
+            ph = (await pt.goto(PORTAL_URL + "/login", wait_until="load")).headers; await pt.close()
             if "neshan" in ph["content-security-policy"] or ph["x-frame-options"] != "DENY" or "geolocation=(self)" not in ph["permissions-policy"]: bad.append(f"portal headers {ph}")
             # QA-2 (SEO-03 / L-01): an unknown path is a real 404 page, not a copy of the home page
             nf = await ctx.new_page()
@@ -177,7 +177,7 @@ async def main():
             presp = await pp.goto(PORTAL_URL + "/customer", wait_until="load")
             if "content-security-policy" not in presp.headers: bad.append("portal CSP header missing")
             try:
-                await pp.wait_for_url("**/customer/signin**", timeout=15000)
+                await pp.wait_for_url("**/login**", timeout=15000)
             except Exception:
                 bad.append(f"the portal did not ask for its own sign-in: {(await pp.text_content('body'))[:200]!r}")
             # a customer signs in on the portal and buys 60 credits; Zarinpal's payment page sends them back as paid
@@ -186,15 +186,15 @@ async def main():
                 await route.fulfill(status=302, headers={"Location": f"{SITE_URL}/api/payments/callback?Authority={authority}&Status=OK"})
             await ctx.route("https://payment.zarinpal.com/**", pay)
             buyer, seen = "0913" + PHONE[4:], len(sms_log.read_text().splitlines())
-            await pp.get_by_label("شمارهٔ موبایل").fill(buyer)
-            await pp.get_by_role("button", name="فرستادن کد").click()
+            await pp.get_by_label("شمارهٔ موبایل، نام کاربری یا ایمیل").fill(buyer)
+            await pp.get_by_role("button", name="ادامه").click()
             for _ in range(80):
                 lines = [json.loads(l) for l in sms_log.read_text().splitlines()[seen:] if l.strip()]
                 if lines: break
                 await pp.wait_for_timeout(250)
             await pp.locator("main input").first.click()
             await pp.keyboard.type(lines[-1]["code"] if lines else "000000")
-            await pp.get_by_role("button", name="ورود", exact=True).click()
+            await pp.get_by_role("button", name="تأیید", exact=True).click()
             await pp.wait_for_url("**/customer", timeout=15000)
             await pp.goto(PORTAL_URL + "/customer/credits", wait_until="load")
             await pp.get_by_role("button", name="پرداخت با زرین‌پال").first.click()

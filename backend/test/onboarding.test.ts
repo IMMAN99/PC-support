@@ -5,7 +5,7 @@ import type { INestApplication } from "@nestjs/common";
 import { config } from "../src/config.js";
 import { MOVES } from "../src/applications/transitions.js";
 import { adminWithTotp, approvedTechnician, completeDraft, createRequest, customerAgent, fixture, lastOutbox, makeApp, ORIGIN, PASSWORD, prisma, request, resetAll, signUpTechnician,
-  signIn, submittedTechnician, verifyContact, type Agent, withHumanCheck } from "./helpers.js";
+  signIn, signInFull, submittedTechnician, verifyContact, type Agent, withHumanCheck } from "./helpers.js";
 
 describe("technician onboarding", () => {
   let app: INestApplication;
@@ -42,7 +42,7 @@ describe("technician onboarding", () => {
     const http = () => request(app.getHttpServer());
     const signUp = (email: string, username: string, password = PASSWORD) => withHumanCheck(http().post("/api/technicians/sign-up")).set("Origin", ORIGIN)
       .send({ name: "کارشناس آزمایشی", email, username, password, acceptTerms: true, acceptPrivacy: true });
-    const signInAs = (email: string, password: string) => http().post("/api/auth/sign-in/email").set("Origin", ORIGIN).send({ email, password });
+    const signInAs = (email: string, password: string) => signIn(app, email, password, false);
     const shape = (r: { status: number; body: { code?: string; message?: string } }) => [r.status, r.body.code, r.body.message];
 
     await signUpTechnician(app, "taken@example.test");
@@ -163,7 +163,8 @@ describe("technician onboarding", () => {
     assert.equal((await admin.put(`/api/admin/applications/${applicationId}/interview`).set("Origin", ORIGIN)
       .send({ heldAt: new Date().toISOString(), outcome: "passed", notes: "مصاحبهٔ تصویری" })).status, 204);
     assert.equal((await admin.post(`/api/admin/applications/${applicationId}/approve`).set("Origin", ORIGIN)).status, 200);
-    const dash = await agent.get("/api/technician/dashboard");
+    assert.equal((await agent.get("/api/technician/dashboard")).body.message, "MORE_PROOF", "from approval on a sign-in needs a second proof");
+    const dash = await (await signInFull(app, "t5@example.test")).agent.get("/api/technician/dashboard");
     assert.equal(dash.status, 200);
     assert.equal(dash.body.queue, null);
   });
@@ -189,7 +190,7 @@ describe("technician onboarding", () => {
     assert.equal((await admin.post(`/api/admin/applications/${applicationId}/suspend`).set("Origin", ORIGIN).send({ reason: "بررسی شکایت" })).status, 200);
     assert.equal((await agent.get("/api/technician/dashboard")).status, 401); // sessions end with the suspension
     assert.equal((await admin.post(`/api/admin/applications/${applicationId}/reinstate`).set("Origin", ORIGIN)).status, 200);
-    const again = (await signIn(app, "t7@example.test")).agent;
+    const again = (await signInFull(app, "t7@example.test")).agent;
     assert.equal((await again.get("/api/technician/dashboard")).status, 200);
     assert.equal((await admin.post(`/api/admin/applications/${applicationId}/revoke`).set("Origin", ORIGIN).send({ reason: "پایان همکاری" })).status, 200);
     assert.equal((await again.get("/api/technician/dashboard")).status, 401);

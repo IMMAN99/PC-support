@@ -124,7 +124,7 @@ function EmailSection({ open, onOpen, onClose }: Edit) {
   );
 }
 
-function MobileSection({ open, onOpen, onClose, quiet }: Edit & { quiet?: boolean }) {
+export function MobileSection({ open, onOpen, onClose, quiet }: Omit<Edit, "onClose"> & { onClose?: () => void; quiet?: boolean }) {
   const { me, refresh } = useSession();
   const [mobile, setMobile] = useState("");
   const [sentTo, setSentTo] = useState<string | null>(null);
@@ -147,7 +147,7 @@ function MobileSection({ open, onOpen, onClose, quiet }: Edit & { quiet?: boolea
     await act.run(async () => {
       await api("/api/auth/phone-number/verify", { method: "POST", json: { phoneNumber: sentTo, code: latinDigits(code.trim()), updatePhoneNumber: true } });
       await refresh();
-      setSentTo(null); setMobile(""); setCode(""); setDone(true); onClose();
+      setSentTo(null); setMobile(""); setCode(""); setDone(true); onClose?.();
     });
   }
   return (
@@ -162,7 +162,7 @@ function MobileSection({ open, onOpen, onClose, quiet }: Edit & { quiet?: boolea
             ? <div className="note bad" role="alert">شمارهٔ موبایل را درست وارد کن؛ ۱۱ رقم و با ۰۹ شروع شود.</div>
             : <AccountError error={act.error} />}
           <div className="row"><button className="btn-ghost" disabled={act.busy}>ارسال کد</button>
-            <button type="button" className="btn-ghost" onClick={onClose}>انصراف</button></div>
+            {onClose && <button type="button" className="btn-ghost" onClick={onClose}>انصراف</button>}</div>
         </form>
       ) : (
         <form onSubmit={confirm}>

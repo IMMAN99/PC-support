@@ -1,27 +1,25 @@
-import { createHmac, randomUUID } from "node:crypto";
 import { betterAuth } from "better-auth";
 import { prismaAdapter } from "better-auth/adapters/prisma";
 import { APIError, createAuthMiddleware } from "better-auth/api";
-import { admin, emailOTP, oneTimeToken, phoneNumber, twoFactor, username, USERNAME_ERROR_CODES } from "better-auth/plugins";
+import { admin, emailOTP, oneTimeToken, phoneNumber, twoFactor, username } from "better-auth/plugins";
 import { config } from "../config.js";
 import { prisma } from "../prisma.js";
 import { writeAudit } from "../audit/audit.js";
 import { sendEmail, sendSmsCode } from "../messaging/messaging.js";
 import { promoteWhenContactVerified } from "../applications/transitions.js";
 import { beginSend, checkCodeLimit, endSend, recordCodeSent } from "../customers/code-limit.js";
-import { verifyHumanCheck } from "../human-check/human-check.js";
+import { codeKey, customerEmail, humanCheck, ipOf, MOBILE_RE } from "./codes.js";
 import { hashPassword, verifyPassword } from "./password.js";
 import { isFresh } from "./fresh.js";
-import { type LockKind, LOGIN, failureCount, lockedNow, lockKey, recordFailure, recordSuccess, SECOND_STEP } from "./lockout.js";
+import { type LockKind, LOGIN, lockedNow, lockKey, recordFailure, recordSuccess, SECOND_STEP } from "./lockout.js";
+import { login } from "./login.js";
+import { accountOf, add, isFull, type Proof, setupOnly } from "./proofs.js";
 import { isValidUsername, normalizeUsername } from "./username.js";
 
 /** A mail sent after the reply: a failure is logged without the address, never shown to the requester. */
 function sendInBackground(p: Promise<void>): void {
   p.catch((e: unknown) => console.error("email send failed:", e instanceof Error ? e.name : "error"));
 }
-
-/** Iranian mobile numbers, Latin digits (the portal converts Persian digits before sending). */
-export const MOBILE_RE = /^09\d{9}$/;
 
 // Endpoints from Better Auth plugins that this project does not use: they would allow
 // password-less sign-in (phone or email OTP) or bypass the technician sign-up rules. Email OTP is only for
@@ -30,32 +28,23 @@ const BLOCKED_PATHS = ["/sign-in/phone-number", "/phone-number/request-password-
   "/email-otp/send-verification-otp", "/email-otp/verify-email", "/email-otp/check-verification-otp",
   "/email-otp/request-password-reset", "/email-otp/reset-password", "/sign-in/email-otp", "/forget-password/email-otp",
   "/admin/update-user",
+  // One login for everybody: login.ts. The library's own sign-ins would open a session with the password alone.
+  "/sign-in/email", "/sign-in/username", "/two-factor/send-otp", "/two-factor/verify-otp",
   // Answered anyone, unlimited by the human check: a list of staff usernames (S-06). Sign-up says "taken" after its puzzle.
   "/is-username-available"];
 
-/** Anyone can call these and each one sends an SMS or email: they need a solved human check (sign-in needs it only after 3 failures). */
+/** Anyone can call these and each one sends an SMS or email: they need a solved human check. */
 const CHECKED_PATHS = ["/phone-number/send-otp", "/request-password-reset"];
 
-function humanCheck(headers: Headers | undefined, signIn = false): void {
-  const header = headers?.get("x-human-check") ?? undefined;
-  const code = signIn && !header ? "HUMAN_CHECK_REQUIRED" : "HUMAN_CHECK_FAILED";
-  try { if (code === "HUMAN_CHECK_FAILED") return verifyHumanCheck(header, ipOf(headers) ?? ""); } catch { /* fall through to the error below */ }
-  throw new APIError("BAD_REQUEST", { code, message: code });
-}
+/** What a sign-in that isn't full yet may still reach (proofs.ts): going on, going out, and what is open to a visitor too. Everything else is closed. */
+const ANY_SIGN_IN = ["/login/", "/get-session", "/sign-out", "/one-time-token/verify", "/phone-number/send-otp", "/verify-email", "/send-verification-email", "/request-password-reset", "/reset-password", "/ok", "/error"];
+/** What a worker without a second way may reach with the password alone. */
+const SETUP = ["/two-factor/enable", "/two-factor/verify-totp", "/phone-number/verify"];
 
 /** Changing username, email or mobile takes over an account, so staff need a sign-in from the last 10 minutes (audit F-02). */
 const FRESH_PATHS = ["/update-user", "/email-otp/request-email-change", "/email-otp/change-email", "/phone-number/verify"];
 /** Admin and technician sessions: an absolute maximum after sign-in, so a stolen staff cookie stops working within a day. */
 const STAFF_SESSION_MAX_MS = 24 * 3600_000;
-
-/** Customers have no email; Better Auth needs one, so they get a placeholder that can never receive mail. */
-export const customerEmail = (phone: string) => `${phone}@customer.invalid`;
-
-/** True when no account has this mobile, or the account that has it is a customer. */
-export async function assertCustomerNumber(phone: string): Promise<boolean> {
-  const user = await prisma.user.findUnique({ where: { phoneNumber: phone }, select: { role: true } });
-  return !user || user.role === "customer";
-}
 
 /** Who is changing their username, email or mobile and the value before, read in hooks.before and audited in
  *  hooks.after (keyed by the request body). */
@@ -64,10 +53,6 @@ const CHANGE_AUDIT: Record<string, string> = {
   "/update-user": "account.username_changed", "/email-otp/change-email": "account.email_changed", "/phone-number/verify": "account.mobile_changed",
 };
 
-/** Codes are kept as a keyed hash, so nobody who reads the database can use one. The number is part of the key: a hash fits one number only. */
-const codeKey = (to: string, code: string) => createHmac("sha256", config.authSecret).update(`code:${to}:${code}`).digest("hex");
-
-let sendMs = 50; // running average of real SMS send times; skipped sends wait about as long (S-07)
 const phonePlugin = phoneNumber({
   otpLength: 6,
   expiresIn: 300,
@@ -78,21 +63,8 @@ const phonePlugin = phoneNumber({
   sendOTP: async ({ phoneNumber: to, code }, ctx) => {
     await prisma.verification.updateMany({ where: { identifier: `phone-number-otp-${to}`, value: `${code}:0` }, data: { value: `${codeKey(to, code)}:0` } }); // the plugin stored it readable
     const ip = ipOf(ctx?.headers);
-    const owner = await prisma.user.findUnique({ where: { phoneNumber: to }, select: { role: true } });
-    // Staff sign in with password (+ TOTP), never by code: no SMS goes to a staff number. A customer's number still gets its
-    // code when a technician enters it: a person who is both learns from verify that the number is on their customer account.
-    if (owner && owner.role !== "customer") {
-      // Same wait and same quota row as a real send, so neither the reply time nor the per-number limits tell the number's owner (S-07).
-      try {
-        await new Promise((r) => setTimeout(r, sendMs * (0.75 + Math.random() * 0.5)));
-        await recordCodeSent(to, ip);
-      } finally { endSend(to); }
-      return;
-    }
-    const started = Date.now();
     try {
       await sendSmsCode(to, code);
-      sendMs = sendMs * 0.8 + (Date.now() - started) * 0.2;
       await recordCodeSent(to, ip); // only a delivered send counts against the number (audit C-13)
     } finally { endSend(to); }
   },
@@ -139,8 +111,9 @@ export const auth = betterAuth({
   },
   rateLimit: {
     enabled: config.authRateLimit, window: 60, max: 30,
-    customRules: { "/phone-number/send-otp": { window: 3600, max: config.customerCodesPerIpPerHour } },
+    customRules: { "/login/prove": { window: 10, max: 5 }, "/login/send": { window: 3600, max: config.customerCodesPerIpPerHour }, "/phone-number/send-otp": { window: 3600, max: config.customerCodesPerIpPerHour } },
   },
+  session: { additionalFields: { proofs: { type: "string", required: false, defaultValue: "", input: false } } }, // proofs.ts
   // session.cookieCache must stay off (default): the banned-user check in /get-session reads the database on every call and relies on it.
   advanced: {
     ipAddress: { ipAddressHeaders: ["x-forwarded-for"] }, // set from the socket in setup-app.ts
@@ -150,8 +123,9 @@ export const auth = betterAuth({
     // System roles: "admin" and "technician" (new accounts default to technician).
     admin({ defaultRole: "technician", adminRoles: ["admin"] }),
     twoFactor({ issuer: "Poshtiban PC" }),
+    login(),
     phonePlugin,
-    // Website → portal without a second code (portal-link.controller.ts): made only by our server, for customers; one use, one minute, stored hashed.
+    // Website → portal without a second code (portal-link.controller.ts): made only by our server; one use, one minute, stored hashed.
     oneTimeToken({ expiresIn: 1, storeToken: "hashed", disableClientRequest: true }),
     emailOTP({
       storeOTP: { hash: async (otp) => codeKey("email", otp) },
@@ -173,6 +147,11 @@ export const auth = betterAuth({
       // Reading the session ends one that is over (24 hours for staff, a banned account), so no route below still accepts it.
       if (overHttp && ctx.path !== "/get-session" && ctx.headers?.has("cookie")) {
         const session = await getSessionFromHeaders(ctx.headers);
+        // the default is closed: an SMS code alone must not change a worker's email, password or number
+        if (session && !ANY_SIGN_IN.some((p) => ctx.path.startsWith(p))) {
+          const a = await accountOf(session.user.id), proofs = (session.session as { proofs?: string }).proofs;
+          if (!a || !(isFull(a, proofs) || (setupOnly(a, proofs) && SETUP.includes(ctx.path)))) throw new APIError("FORBIDDEN", { code: "MORE_PROOF", message: "MORE_PROOF" });
+        }
         // a customer's one-time link never replaces a staff sign-in in this browser
         if (session && session.user.role !== "customer" && ctx.path === "/one-time-token/verify") throw new APIError("FORBIDDEN", { message: "STAFF_SIGNED_IN" });
         if (session && PASSWORD_PATHS.includes(ctx.path) && ctx.body) {   // a wrong password here counts like one at sign-in
@@ -185,6 +164,8 @@ export const auth = betterAuth({
         throw new APIError("FORBIDDEN", { message: "Not available" });
       }
       if (overHttp && CHECKED_PATHS.includes(ctx.path)) humanCheck(ctx.headers);
+      // an owner signs in with the app only (proofs.ts): without it nobody could let them in again
+      if (ctx.path === "/two-factor/disable" && (await accountOf((await getSessionFromHeaders(ctx.headers))?.user.id ?? ""))?.owner) throw new APIError("FORBIDDEN", { code: "OWNER_NEEDS_APP", message: "OWNER_NEEDS_APP" });
       // "Trust this device" would skip the second step for 30 days; staff always enter the code.
       if (TWO_FACTOR_PATHS.includes(ctx.path) && ctx.body && typeof ctx.body === "object") (ctx.body as { trustDevice?: boolean }).trustDevice = false;
       // Anyone can ask for a verification mail to a registered address; the signed-in technician's resend (portal Verify page) needs no puzzle.
@@ -200,25 +181,12 @@ export const auth = betterAuth({
       if (ctx.path === "/sign-up/email" && overHttp) {
         throw new APIError("FORBIDDEN", { message: "USE_TECHNICIAN_SIGN_UP" });
       }
-      if (ctx.path === "/sign-in/username") {
-        // The plugin checks this un-normalized; normalize first so «SARA_K» and «علي» find «sara_k» and «علی».
-        const name = normalizeUsername(String(ctx.body?.username ?? ""));
-        // Bad format gets the same answer as a wrong password (the plugin would answer 422 and hint at the rules).
-        if (ctx.path === "/sign-in/username" && !isValidUsername(name)) {
-          throw APIError.from("UNAUTHORIZED", USERNAME_ERROR_CODES.INVALID_USERNAME_OR_PASSWORD);
-        }
-        if (ctx.body) ctx.body.username = name;
-      }
-      if (ctx.path === "/sign-in/email" || ctx.path === "/sign-in/username" || TWO_FACTOR_PATHS.includes(ctx.path)) {
-        const second = TWO_FACTOR_PATHS.includes(ctx.path);
-        const key = second ? await secondStepKey(ctx) : await loginKey(ctx.path, ctx.body);
-        if (key && ctx.body) tried.set(ctx.body, { kind: second ? SECOND_STEP : LOGIN, key });
-        if (key && await lockedNow(second ? SECOND_STEP : LOGIN, key, ipOf(ctx.headers))) throw new APIError("TOO_MANY_REQUESTS", { code: "ACCOUNT_LOCKED", message: "ACCOUNT_LOCKED" });
-        // After 3 wrong passwords from one address, the next password try needs a solved check (the header is spent only then).
-        // Before its emailed link is opened, a new technician account answers every password like a wrong one: otherwise signing up and
-        // then signing in would tell whether the email was free. The random password takes the normal path (same hash time, same lock).
-        if (!second && ctx.body && await awaitsEmailLink(ctx.path, ctx.body)) ctx.body.password = randomUUID();
-        if (key && !second && overHttp && await failureCount(key, ipOf(ctx.headers) ?? "") >= 3) humanCheck(ctx.headers, true);
+      if (TWO_FACTOR_PATHS.includes(ctx.path)) {
+        const session = await getSessionFromHeaders(ctx.headers);
+        if (!session) throw new APIError("FORBIDDEN", { message: "Not available" }); // signing in with an app code: login.ts
+        const key = lockKey("second", session.user.id);
+        if (ctx.body) tried.set(ctx.body, { kind: SECOND_STEP, key });
+        if (await lockedNow(SECOND_STEP, key, ipOf(ctx.headers))) throw new APIError("TOO_MANY_REQUESTS", { code: "ACCOUNT_LOCKED", message: "ACCOUNT_LOCKED" });
       }
       if (ctx.path === "/update-user" && overHttp) {
         // Name (and image) change only through a change request (T-2); this route is for the username alone.
@@ -249,8 +217,8 @@ export const auth = betterAuth({
       // The spec signs out every other session on a password change; the client cannot opt out.
       if (ctx.path === "/change-password" && ctx.body) ctx.body.revokeOtherSessions = true;
       if (ctx.path === "/phone-number/send-otp" && overHttp) {
-        // Per-number limit for everyone, signed in or not (customer accounts are free). Staff numbers pass here too
-        // (same reply); sendOTP skips them.
+        // Per-number limit for everyone, signed in or not (customer accounts are free). Workers' numbers too: they
+        // sign in on the website the same way.
         const n = String(ctx.body?.phoneNumber ?? "");
         if (MOBILE_RE.test(n)) { await checkCodeLimit(n, ipOf(ctx.headers)); beginSend(n); }
       }
@@ -262,11 +230,6 @@ export const auth = betterAuth({
           // A customer's number is their identity (placeholder email is derived from it); changing it would strand the old number.
           if (session.user.role === "customer") throw new APIError("FORBIDDEN", { message: "CUSTOMER_NUMBER_FIXED" });
           changing.set(ctx.body, { userId: session.user.id, value: (session.user as { phoneNumber?: string | null }).phoneNumber ?? null });
-        } else if (!(await assertCustomerNumber(String(ctx.body?.phoneNumber ?? "")))) {
-          // Verify without updatePhoneNumber signs in whoever owns the number; for staff that would skip
-          // password + TOTP. A code that can never match lets the plugin answer as for any number (no code sent, wrong, too many tries).
-          ctx.body.code = "never";
-          return;
         }
         if (ctx.body) ctx.body.code = codeKey(String(ctx.body.phoneNumber ?? ""), String(ctx.body.code ?? ""));
       }
@@ -296,8 +259,8 @@ export const auth = betterAuth({
         if (attempt && (returned as APIError | undefined)?.body?.code === "INVALID_PASSWORD") await recordFailure(attempt.kind, attempt.key, ipOf(ctx.headers));
       }
       const was = ctx.body ? changing.get(ctx.body) : undefined;
-      if (ctx.path === "/sign-in/email" || ctx.path === "/sign-in/username" || TWO_FACTOR_PATHS.includes(ctx.path)) {
-        const attempt = ctx.body ? tried.get(ctx.body) : undefined; // the account was found before the try (a second-step cookie is spent after it)
+      if (TWO_FACTOR_PATHS.includes(ctx.path)) {
+        const attempt = ctx.body ? tried.get(ctx.body) : undefined;
         if (attempt && (returned as APIError | undefined)?.statusCode === 401) await recordFailure(attempt.kind, attempt.key, ipOf(ctx.headers));
         else if (attempt && !(returned instanceof Error)) await recordSuccess(attempt.kind, attempt.key, ipOf(ctx.headers));
       }
@@ -313,6 +276,8 @@ export const auth = betterAuth({
         }
         return;
       }
+      // a worker who confirms their number has proven it for this sign-in too
+      if (ctx.path === "/phone-number/verify" && was) await prisma.session.updateMany({ where: { id: sessionOf(ctx)?.id ?? "" }, data: { proofs: add(sessionOf(ctx)?.proofs, "sms") } });
       if (ctx.path === "/change-password") {
         const id = (returned as { user?: { id?: string } } | undefined)?.user?.id;
         if (id) await writeAudit({ action: "account.password_changed", actorId: id, target: id });
@@ -335,10 +300,19 @@ export const auth = betterAuth({
   databaseHooks: {
     session: {
       create: {
+        /** login.ts says itself what was proven. The library makes a session in a few other places: it keeps what the one before it had, plus what this step proved. */
+        before: async (session, ctx) => {
+          if ((session as { proofs?: string }).proofs || !ctx) return;
+          const more: Record<string, Proof[]> = { "/phone-number/verify": ["sms"], "/verify-email": ["link"], "/two-factor/verify-totp": ["app"], "/change-password": ["password"] };
+          const old = sessionOf(ctx), same = old?.userId === session.userId ? old.proofs : "";
+          return { data: { ...session, proofs: add(same, ...(more[ctx.path ?? ""] ?? [])) } };
+        },
         after: async (session) => {
           await writeAudit({ action: "auth.sign_in", actorId: session.userId, ip: session.ipAddress ?? null });
           // Q-S5-2: every sign-in starts as "away"; the technician switches to available in the portal.
-          await prisma.technicianPresence.updateMany({ where: { userId: session.userId }, data: { available: false } });
+          // Not for a worker's SMS code on the website: that one opens no work, so it must not take them out of it either.
+          const a = await accountOf(session.userId);
+          if (a && isFull(a, (session as { proofs?: string }).proofs)) await prisma.technicianPresence.updateMany({ where: { userId: session.userId }, data: { available: false } });
           const user = await prisma.user.findUnique({ where: { id: session.userId }, select: { role: true } });
           if (user?.role === "customer") {
             await prisma.customerProfile.upsert({ where: { userId: session.userId }, create: { userId: session.userId }, update: { lastActiveAt: new Date() } });
@@ -352,7 +326,7 @@ export const auth = betterAuth({
         before: async (user, ctx) => {
           if (!user.email.endsWith("@customer.invalid")) return;
           // Only the SMS-code sign-up may create a customer; a technician sign-up cannot take a customer's placeholder.
-          if (ctx?.path !== "/phone-number/verify") throw new APIError("BAD_REQUEST", { message: "INVALID_EMAIL" });
+          if (ctx?.path !== "/phone-number/verify" && ctx?.path !== "/login/prove") throw new APIError("BAD_REQUEST", { message: "INVALID_EMAIL" });
           return { data: { ...user, role: "customer" } };
         },
       },
@@ -373,33 +347,8 @@ const tried = new WeakMap<object, { kind: LockKind; key: string }>();
 const PASSWORD_PATHS = ["/verify-password", "/change-password", "/two-factor/enable", "/two-factor/disable", "/two-factor/get-totp-uri", "/two-factor/generate-backup-codes"];
 const TWO_FACTOR_PATHS = ["/two-factor/verify-totp", "/two-factor/verify-backup-code"];
 
-async function awaitsEmailLink(path: string, body: Record<string, unknown>): Promise<boolean> {
-  const where = path === "/sign-in/email" ? { email: String(body.email ?? "").trim().toLowerCase() } : { username: String(body.username ?? "") };
-  return !!(await prisma.user.findFirst({ where: { ...where, role: "technician", emailVerified: false }, select: { id: true } }));
-}
-
-async function loginKey(path: string, body: Record<string, unknown> | undefined): Promise<string | null> {
-  const email = path === "/sign-in/email" ? String(body?.email ?? "").trim().toLowerCase() : null;
-  const name = path === "/sign-in/username" ? String(body?.username ?? "") : null;
-  if (!email && !name) return null;
-  const user = email ? await prisma.user.findUnique({ where: { email }, select: { id: true } })
-    : await prisma.user.findFirst({ where: { username: name! }, select: { id: true } });
-  return lockKey("login", user?.id ?? email ?? name!);
-}
-
-/** The account a second-step try is for: the signed-in user, else the one the password step set in its signed cookie. */
-async function secondStepKey(ctx: { headers?: Headers; context: { createAuthCookie: (n: string) => { name: string }; secret: string; internalAdapter: { findVerificationValue: (id: string) => Promise<{ value: string } | null> } }; getSignedCookie: (n: string, s: string) => Promise<string | false | null | undefined> }): Promise<string | null> {
-  const session = await getSessionFromHeaders(ctx.headers);
-  if (session) return lockKey("second", session.user.id);
-  const id = await ctx.getSignedCookie(ctx.context.createAuthCookie("two_factor").name, ctx.context.secret);
-  const row = id ? await ctx.context.internalAdapter.findVerificationValue(id) : null;
-  return row ? lockKey("second", row.value) : null;
-}
-
-/** The requester address that setup-app.ts puts in x-forwarded-for (from the socket, never from the client). */
-function ipOf(headers: Headers | undefined): string | null {
-  return headers?.get("x-forwarded-for")?.split(",")[0].trim() || null;
-}
+/** The sign-in this request came with, as the library read it. */
+const sessionOf = (ctx: { context?: { session?: { session: object } | null } }) => ctx.context?.session?.session as { id: string; userId: string; proofs?: string } | undefined;
 
 async function getSessionFromHeaders(headers: Headers | undefined) {
   if (!headers) return null;

@@ -115,7 +115,7 @@ describe("account page", () => {
     fireEvent.click(screen.getByRole("button", { name: "ذخیرهٔ نام کاربری" }));
     await waitFor(() => expect(sent("POST", "/api/auth/sign-out")).toHaveLength(1));
     me = null as unknown as Me; // the server no longer knows this session
-    expect(await screen.findByRole("button", { name: /ورود/ })).toBeInTheDocument();
+    expect(await screen.findByLabelText("شمارهٔ موبایل، نام کاربری یا ایمیل")).toBeInTheDocument();
   });
 
   const HINT = "کد نرسید؟ اگر این شماره قبلاً در سایت ثبت شده، با پشتیبانی تماس بگیر.";

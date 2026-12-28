@@ -5,7 +5,7 @@ import { after, before, describe, it } from "node:test";
 import assert from "node:assert/strict";
 import type { INestApplication } from "@nestjs/common";
 import { config } from "../src/config.js";
-import { createAdmin, customerAgent, makeApp, ORIGIN, PASSWORD, prisma, request, resetAll, withHumanCheck } from "./helpers.js";
+import { createAdmin, customerAgent, makeApp, ORIGIN, PASSWORD, prisma, request, resetAll, signIn, withHumanCheck } from "./helpers.js";
 
 describe("rate limiting", () => {
   let app: INestApplication;
@@ -19,24 +19,12 @@ describe("rate limiting", () => {
     assert.deepEqual([...codes], [200]);
   });
 
-  it("repeated sign-in attempts are slowed down (429)", async () => {
-    const codes: number[] = [];
-    for (let i = 0; i < 6; i++) {
-      const res = await request(app.getHttpServer()).post("/api/auth/sign-in/email").set("Origin", ORIGIN)
-        .send({ email: "rl@example.test", password: "wrong-password-123" });
-      codes.push(res.status);
+  it("repeated sign-ins are slowed down (429), by email and by username", async () => {
+    for (const name of ["rl@example.test", "rl_user"]) {
+      const codes: number[] = [];
+      for (let i = 0; i < 6; i++) codes.push((await signIn(app, name, "wrong-password-123", false)).status);
+      assert.ok(codes.includes(429), `codes: ${codes}`);
     }
-    assert.ok(codes.includes(429), `codes: ${codes}`);
-  });
-
-  it("repeated sign-in by username is slowed down (429)", async () => {
-    const codes: number[] = [];
-    for (let i = 0; i < 6; i++) {
-      const res = await request(app.getHttpServer()).post("/api/auth/sign-in/username").set("Origin", ORIGIN)
-        .send({ username: "rl_user", password: "wrong-password-123" });
-      codes.push(res.status);
-    }
-    assert.ok(codes.includes(429), `codes: ${codes}`);
   });
 
   it("technician sign-up allows 5 attempts per minute per address", async () => {

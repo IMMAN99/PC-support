@@ -3,6 +3,8 @@ import { api, ApiError } from "./api";
 
 export interface Me {
   id: string; email: string; name: string; role: string; isSenior: boolean; twoFactorEnabled: boolean; numberNeeded?: boolean; isOwner?: boolean;
+  /** A proof is still missing: only the login page opens. setup: a worker with no second way yet. */
+  more?: boolean; setup?: boolean;
   username: string | null; displayUsername: string | null; phoneNumber: string | null;
   /** Only for technicians; null for everyone else. */
   applicationStatus: string | null;
@@ -76,7 +78,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     setMe(null);
   }, [me?.role]);
   useEffect(() => { const first = arrive(); void (first ? first.then(refresh) : refresh()); }, [refresh]);
-  const staff = me?.role === "admin" && me.twoFactorEnabled ? me.id : null;
+  const staff = me?.role === "admin" && !me.more ? me.id : null;
   const [perms, setPerms] = useState<{ roles: string[]; actions: string[] } | null>(null);
   const [failed, setFailed] = useState(false);
   useEffect(() => {
@@ -107,9 +109,10 @@ export function usePermissions(): { roles: string[]; can: (action: string) => bo
   return { roles: p?.roles ?? [], can: (a) => !p || p.actions.includes(a), loading: !p, failed };
 }
 
-/** Where a signed-in person lands. Admins without TOTP go to its setup first; the rest pass /admin/start, which sends each role to its own job's page. */
+/** Where a signed-in person lands. Staff pass /admin/start, which sends each role to its own job's page. */
 export function homeFor(me: Me): string {
-  if (me.role === "admin") return me.twoFactorEnabled ? "/admin/start" : "/admin/totp";
+  if (me.setup) return "/setup";
+  if (me.role === "admin") return "/admin/start";
   if (me.role === "customer") return "/customer";
   return me.applicationStatus === "approved" ? "/technician" : "/apply";
 }

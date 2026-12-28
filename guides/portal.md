@@ -48,9 +48,9 @@ Open the portal at `http://127.0.0.1:5173` and the website at `http://127.0.0.1:
 Use the sample documents in `backend\fixtures\synthetic\` — they are clearly marked «نمونهٔ آزمایشی». **Do not upload real ID documents** while this is a prototype.
 
 1. **Technician sign-up:** open `/signup`, fill in name, email, «نام کاربری» (3–30 characters: Persian or Latin letters, digits, `_` and `.`; not digits only) and a password of 12+ characters, tick both boxes, press «ساخت حساب».
-2. **Verify:** the email link signs the technician in. It is in the admin page «پیام‌های آزمایشی» (`/admin/outbox`, see step 4 for the admin sign-in): copy it into the technician's window. Sign-in with the password works only after this link was opened. Then type a mobile number (Persian or Latin digits), press «فرستادن کد», and type the 6-digit code that appears in the yellow box.
+2. **Verify:** the email link signs the technician in. It is in the admin page «پیام‌های آزمایشی» (`/admin/outbox`, see step 4 for the admin sign-in): copy it into the technician's window. Sign-in with the password works only after this link was opened. Then type a mobile number (Persian or Latin digits), press «فرستادن کد», and type the 6-digit code that appears in the yellow box. From approval on, the technician signs in with the password and a second step.
 3. **Application:** tick skills and a tool, enter years of experience, save; upload `national-id-sample.png` as «کارت ملی»; tick the code of conduct and press «ثبت پذیرش»; press «ارسال درخواست».
-4. **Admin:** in a **private/incognito window**, open `/signin` and sign in with the admin from `npm run admin:create`. The first time, you are sent to the TOTP page: enter your password, scan the QR code with your authenticator app, save the backup codes, and type the 6-digit code.
+4. **Admin:** in a **private/incognito window**, open `/login` and sign in with the admin from `npm run admin:create` (name, then password). The first time, the password opens only `/setup`: confirm your mobile number, or press «برنامهٔ کدساز را فعال می‌کنم», scan the QR code with your authenticator app, save the backup codes, and type the 6-digit code.
 5. **Review:** in «درخواست‌های همکاری», open the technician, press «شروع بررسی», look at the document («مشاهده»), record the interview, then «تأیید» — or try «درخواست اطلاعات بیشتر» / «رد».
 6. **Back as technician:** refresh — you land on the request queue (`/technician`). The status «تأیید شد — مدارک توسط مدیر بررسی شد» is on «وضعیت همکاری» (`/apply`). The top bar now reads «پشتیبان پی‌سی · پرتال · {your name}».
 
@@ -73,15 +73,15 @@ Every request from the website now needs a customer who has proved their mobile 
 1. **First request:** on the website submit the remote form (or the booking). A window «تأیید شمارهٔ موبایل» asks for the 6-digit code. Read it in «پیام‌های آزمایشی» (admin, private window), type it, press «تأیید و ارسال درخواست». You get the tracking code and the line «پنل تو آماده است…».
 2. **Panel:** open `http://127.0.0.1:5173/customer`. You are already signed in (same browser): the list «درخواست‌ها» shows the request. Open it to see the status, the technician's public note, the history, and to add «یادداشت برای کارشناس». «لغو» appears only while the request is still «new» (nobody has taken it).
 3. **Second request:** submit another one on the website. The phone field is locked to your number and **no code is asked**. In the portal the same works from «درخواست جدید» (`/customer/new`).
-4. **Other browser or after sign-out:** at `/signin` press the tab «مشتری» (`/customer/signin`), type the number, then the code.
+4. **Other browser or after sign-out:** at `/login` type the number, then the code.
 5. **My info** (`/customer/info`): name, preferred contact, address, saved devices, and «حذف حساب» (deletes the account and devices; requests are erased on the usual 12-month schedule).
-6. Staff numbers (technicians, admins) are refused for customer sign-in. Limits: one code per number per minute, 3 per number per hour, 30 per address per hour.
+6. A worker's number works on the website too, for their own requests. The portal then asks for the password as well: an SMS code alone never opens a work page. Limits: one code per number per minute, 3 per number per hour, 30 per address per hour.
 
 Try also: wrong codes, a `.svg` renamed to `.png` (refused), on-site work (needs three more documents and a service area), withdrawing, and «گزارش فعالیت» (every action is listed and can't be edited).
 
 ## 3d. Technician account, change requests and leave (Part T)
 
-Sign-in at `/signin` takes **«ایمیل یا نام کاربری»** — either works with the same password. Customers keep their own SMS-code sign-in. An admin with TOTP signing in by username is still asked for the TOTP code.
+There is one sign-in page, `/login`, for everybody: a mobile number (then an SMS code, or the password), a username or an email (then the password). Workers always need a second step: the code of their authenticator app, a backup code, or an SMS code; an owner only the app or a backup code. The old addresses `/signin` and `/customer/signin` lead there.
 
 **«اطلاعات من»** (menu; `/technician/account` for technicians, `/admin/account` for admins; the same page for both, without the work profile and change requests for admins):
 

@@ -2128,7 +2128,8 @@
       if (API_BASE === null) return;
       let user = null;
       try { const r = await apiCall('/api/auth/get-session'); if (r.status === 200 && r.data) user = r.data.user; } catch (_) {}
-      customerSession = user && user.role === 'customer' ? { phone: user.phoneNumber, name: user.name || '' } : null;
+      customerSession = user && user.phoneNumber ?   // workers too: everybody is a customer here
+         { phone: user.phoneNumber, name: user.name || '' } : null;
       renderCustomerSession();
     }
     async function signOutCustomer() {

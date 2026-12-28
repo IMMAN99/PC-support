@@ -56,6 +56,7 @@ def main():
     tech_email, admin_email = f"tech{stamp}@smoke.example.test", f"admin{stamp}@smoke.example.test"
     user_a, user_b = f"smoke_a{stamp}", f"Smoke_B{stamp}"   # username at sign-up; the account page changes it (sign-in is case-blind)
     mobile = f"0939{stamp % 10_000_000:07d}"
+    tech_code = {"at": 0.0}   # when this number last got a code: one a minute
     cust_mobile = f"0912{stamp % 10_000_000:07d}"   # new number each run: the per-number code limit is 3 an hour
     make_admin(admin_email)
 
@@ -151,6 +152,7 @@ def main():
         expect(tech.get_by_text("تأیید شد").first).to_be_visible()
         tech.get_by_label("شمارهٔ موبایل").fill("".join("۰۱۲۳۴۵۶۷۸۹"[int(c)] for c in mobile))  # Persian digits on purpose
         tech.get_by_role("button", name="فرستادن کد").click()
+        tech_code["at"] = time.time()
         code_el = tech.locator(".note.dev .mono").first
         expect(code_el).to_be_visible()
         tech.get_by_label("کد", exact=True).fill(code_el.inner_text().strip())
@@ -183,11 +185,13 @@ def main():
         # ---- admin: TOTP set-up, review, approve
         admin = browser.new_context(viewport={"width": 1280, "height": 900}).new_page()
         admin.on("dialog", lambda d: d.accept())
-        admin.goto(f"{PORTAL}/signin")
-        admin.get_by_label("ایمیل").fill(admin_email)
+        admin.goto(f"{PORTAL}/login")
+        admin.get_by_label("شمارهٔ موبایل، نام کاربری یا ایمیل").fill(admin_email)
+        admin.get_by_role("button", name="ادامه").click()
         admin.get_by_label("رمز عبور").fill(PASSWORD)
         admin.get_by_role("button", name="ورود").click()
-        admin.wait_for_url("**/admin/totp")
+        admin.wait_for_url("**/setup")
+        admin.get_by_role("button", name="برنامهٔ کدساز را فعال می‌کنم").click()
         admin.get_by_label("برای شروع، رمز عبورت را دوباره وارد کن").fill(PASSWORD)
         admin.get_by_role("button", name="ادامه").click()
         expect(admin.locator("img.qr")).to_be_visible()
@@ -211,8 +215,32 @@ def main():
         admin.get_by_role("alertdialog").get_by_role("button", name="تأیید", exact=True).click()
         expect(admin.get_by_text("تأیید شد — مدارک توسط مدیر بررسی شد")).to_be_visible()
 
-        # ---- technician: dashboard opens; the wording never claims identity verification
+        def sms_codes(phone):
+            """Development outbox, read as the signed-in admin (the admin-only list), newest first."""
+            rows = admin.evaluate("fetch('/api/dev/outbox').then(r => r.json())")
+            return [m["body"] for m in rows if m["channel"] == "sms" and m["recipient"] == phone]
+
+        def wait_code(phone, before):
+            for _ in range(50):
+                codes = sms_codes(phone)
+                if len(codes) > before: return codes[0]
+                time.sleep(0.2)
+            raise AssertionError(f"no SMS code for {phone}")
+
+        def second_step(page):
+            """A worker's sign-in: the password, then the SMS code, sent by itself once a minute has passed since the last one."""
+            page.get_by_label("رمز عبور").fill(PASSWORD)
+            before = len(sms_codes(mobile))
+            time.sleep(max(0, 61 - (time.time() - tech_code["at"])))
+            page.get_by_role("button", name="ورود", exact=True).click()
+            page.get_by_label("رقم ۱ از ۶").fill(wait_code(mobile, before))
+            tech_code["at"] = time.time()
+            page.get_by_role("button", name="تأیید", exact=True).click()
+
+        # ---- technician: from approval on a second proof is needed; the wording never claims identity verification
         tech.goto(f"{PORTAL}/apply")
+        tech.wait_for_url("**/login?next=%2Fapply")
+        second_step(tech)
         expect(tech.get_by_text("مدارکت توسط مدیر بررسی شد")).to_be_visible()
         assert "هویت احراز" not in tech.content()
         tech.get_by_role("link", name="رفتن به صف درخواست‌ها").click()
@@ -269,18 +297,6 @@ def main():
         site.reload()
         expect(badge).to_have_text(f"{fa(before + 1)} آنلاین")
         shot(site, "07a-site-online")
-
-        def sms_codes(phone):
-            """Development outbox, read as the signed-in admin (the admin-only list), newest first."""
-            rows = admin.evaluate("fetch('/api/dev/outbox').then(r => r.json())")
-            return [m["body"] for m in rows if m["channel"] == "sms" and m["recipient"] == phone]
-
-        def wait_code(phone, before):
-            for _ in range(50):
-                codes = sms_codes(phone)
-                if len(codes) > before: return codes[0]
-                time.sleep(0.2)
-            raise AssertionError(f"no SMS code for {phone}")
 
         # ---- S5 + S4 + B: a customer request from the website (SMS code popup first) reaches the queue as a summary
         cust_fa = "".join("۰۱۲۳۴۵۶۷۸۹"[int(c)] for c in cust_mobile)
@@ -345,7 +361,7 @@ def main():
 
         # ---- S5: signing out leaves the online count at once
         tech.get_by_role("button", name="خروج").click()
-        tech.wait_for_url("**/signin")
+        tech.wait_for_url("**/login")
         site.reload()
         expect(badge).to_have_text(f"{fa(before)} آنلاین")
 
@@ -369,10 +385,10 @@ def main():
             shot(site, "08b-site-server-down")
         finally:
             down.terminate()
-        tech.goto(f"{PORTAL}/signin")
-        tech.get_by_label("ایمیل یا نام کاربری").fill(user_b)   # T: sign in by the new username (mixed case on purpose)
-        tech.get_by_label("رمز عبور").fill(PASSWORD)
-        tech.get_by_role("button", name="ورود").click()
+        tech.goto(f"{PORTAL}/login")
+        tech.get_by_label("شمارهٔ موبایل، نام کاربری یا ایمیل").fill(user_b)   # T: sign in by the new username (mixed case on purpose)
+        tech.get_by_role("button", name="ادامه").click()
+        second_step(tech)
         tech.wait_for_url("**/technician")   # approved technicians land on the queue, not /apply
         tech.goto(f"{PORTAL}/technician")
         expect(tech.get_by_role("switch", name="در دسترس هستم")).to_have_attribute("aria-checked", "false")   # away again after a new sign-in
@@ -472,16 +488,14 @@ def main():
         shot(cust, "09b-customer-info")
         fresh = browser.new_context(viewport={"width": 1280, "height": 900}).new_page()
         no_codes_here(fresh)
-        fresh.goto(f"{PORTAL}/signin")
-        fresh.get_by_role("tab", name="مشتری").click()
-        fresh.wait_for_url("**/customer/signin")
-        fresh.get_by_label("شمارهٔ موبایل").fill(cust_mobile)
+        fresh.goto(f"{PORTAL}/login")
+        fresh.get_by_label("شمارهٔ موبایل، نام کاربری یا ایمیل").fill(cust_mobile)
         time.sleep(max(0, code_at + 61 - time.time()))   # one number gets a new code at most once a minute
-        fresh.get_by_role("button", name="فرستادن کد").click()
+        fresh.get_by_role("button", name="ادامه").click()
         expect(fresh.get_by_text("کد ۶ رقمی را که به شماره‌ات پیامک شد بنویس.")).to_be_visible()
         shot(fresh, "09c-customer-signin")
         fresh.get_by_label("رقم ۱ از ۶").fill(wait_code(cust_mobile, sent_before))
-        fresh.get_by_role("button", name="ورود").click()
+        fresh.get_by_role("button", name="تأیید").click()
         fresh.wait_for_url(f"{PORTAL}/customer")
         expect(fresh.locator("li.req-card", has_text=code2)).to_be_visible()
         fresh.context.close()
