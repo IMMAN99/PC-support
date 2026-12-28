@@ -31,6 +31,8 @@
     frame = null;
   }
 
+  function fail() { off(); state = 'new'; }         // choosing the visit again tries again
+
   async function show() {
     if (state !== 'new' || !/^https?:$/.test(location.protocol)) return;
     state = 'loading';
@@ -44,7 +46,7 @@
     frame.dataset.key = key;
     frame.src = '/map.html';
     $('bookMapBox').prepend(frame);
-    timer = setTimeout(off, 15000);               // the frame itself never answered
+    timer = setTimeout(fail, 35000);              // the frame itself never answered; its own limit for the tiles is 20 s
   }
 
   function choose(p) {
@@ -74,7 +76,7 @@
     const d = e.data;
     if (d.type === 'loaded') tell({ type: 'init', key: frame.dataset.key, lat: at.lat, lng: at.lng, dark: document.documentElement.classList.contains('dark') });
     else if (d.type === 'ready') { state = 'ready'; clearTimeout(timer); $('bookMapBox').dataset.ready = ''; }
-    else if (d.type === 'failed') off();
+    else if (d.type === 'failed') fail();
     else if (d.type === 'moved' && d.byUser === true && num(d.lat) && num(d.lng)) {
       // a zoom or a resize also says "moved", with the middle (almost) where it was
       const still = Math.max(Math.abs(d.lat - at.lat), Math.abs(d.lng - at.lng)) < (point ? 1e-6 : 6e-5);

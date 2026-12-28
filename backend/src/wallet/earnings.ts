@@ -1,4 +1,3 @@
-import { CREDIT_TOMAN } from "../credits/pricing.js";
 import type { Tx } from "../jobs/jobs.js";
 import { readSettings } from "../policy/load.js";
 import { prisma } from "../prisma.js";
@@ -31,12 +30,30 @@ async function ownGifts(db: Tx | typeof prisma, lots: GiftLot[], earner: string)
   return own;
 }
 
-/** What the gift credit in each quote counts for `earner`: its full price, paid by the company; nothing for gifts they prepared or approved themselves. */
+/** What the gift credit in each quote counts for `earner`: its full price on the day the customer accepted, paid by the company; nothing for gifts they prepared or approved themselves. */
 export async function giftToman(db: Tx | typeof prisma, quoteIds: string[], earner: string): Promise<Map<string, number>> {
   const holds = await db.ledgerEntry.findMany({ where: { quoteId: { in: quoteIds }, reason: "job_hold", lot: { source: "goodwill" } }, select: { quoteId: true, change: true, lot: { select: { id: true, adjustmentId: true } } } });
   const own = await ownGifts(db, holds.map((h) => h.lot), earner);
+  const toman = new Map((await db.quote.findMany({ where: { id: { in: quoteIds } }, select: { id: true, creditToman: true } })).map((q) => [q.id, q.creditToman]));
   const out = new Map<string, number>();
-  for (const h of holds) if (h.quoteId && !own.has(h.lot.id)) out.set(h.quoteId, (out.get(h.quoteId) ?? 0) - h.change * CREDIT_TOMAN);
+  for (const h of holds) if (h.quoteId && !own.has(h.lot.id)) out.set(h.quoteId, (out.get(h.quoteId) ?? 0) - h.change * toman.get(h.quoteId)!);
+  return out;
+}
+
+async function sharePercent(db: Tx | typeof prisma, s: Awaited<ReturnType<typeof readSettings>>, earner: string, at: Date): Promise<number> {
+  const senior = (await db.user.findUnique({ where: { id: earner }, select: { isSenior: true } }))?.isSenior === true;
+  return (s["pay.share_percent"] as number) + (senior ? s["pay.senior_bonus_percent"] as number : 0)
+    + (isNight(at, s["pay.night_from_hour"] as number, s["pay.night_to_hour"] as number) ? s["pay.night_bonus_percent"] as number : 0);
+}
+
+/** What each accepted service paid with credits brings its technician if it is finished now (by day; the night bonus follows the real time). */
+export async function payToman(requestId: string): Promise<Map<string, number>> {
+  const lines = await prisma.quote.findMany({ where: { requestId, kind: "job", status: "accepted", payMethod: "credits", technicianId: { not: null } } });
+  const s = await readSettings(), out = new Map<string, number>();
+  for (const q of lines) {
+    const gift = (await giftToman(prisma, [q.id], q.technicianId!)).get(q.id) ?? 0;
+    out.set(q.id, Math.floor(((q.tomanValue ?? 0) + gift) * await sharePercent(prisma, s, q.technicianId!, new Date()) / 100));
+  }
   return out;
 }
 
@@ -52,14 +69,11 @@ export async function earnFor(tx: Tx, quoteId: string): Promise<void> {
   await lockWallet(tx, earner);
   if (await tx.techWalletEntry.count({ where: { quoteId, reason: "job_earning" } })) return;
   const s = await readSettings(tx);
-  const senior = (await tx.user.findUnique({ where: { id: earner }, select: { isSenior: true } }))?.isSenior === true;
   const at = q.doneAt ?? q.chargedAt;
-  const percent = (s["pay.share_percent"] as number)
-    + (senior ? s["pay.senior_bonus_percent"] as number : 0)
-    + (isNight(at, s["pay.night_from_hour"] as number, s["pay.night_to_hour"] as number) ? s["pay.night_bonus_percent"] as number : 0);
+  const percent = await sharePercent(tx, s, earner, at);
   const change = Math.floor(value * percent / 100);
   if (change <= 0) return;
-  const availableAt = new Date(at.getTime() + (s["jobs.dispute_hours"] as number) * 3_600_000);
+  const availableAt = new Date((q.toldAt ?? at).getTime() + (s["jobs.dispute_hours"] as number) * 3_600_000);
   await addWalletLine(tx, { technicianId: earner, change, reason: "job_earning", quoteId, availableAt });
   await tx.auditLog.create({ data: { action: "wallet.earned", target: earner, details: { quoteId, change, percent } } });
 }

@@ -31,10 +31,9 @@ describe("customer panel API", () => {
   });
   after(async () => { await app.close(); });
 
-  it("only customers get in", async () => {
-    assert.equal((await tech.get("/api/customer/me")).status, 403);
-    assert.equal((await tech.get("/api/customer/me")).body.message, "CUSTOMERS_ONLY");
-    assert.equal((await admin.get("/api/customer/requests")).status, 403);
+  it("only signed-in people get in; a worker sees only their own requests", async () => {
+    assert.equal((await tech.get("/api/customer/me")).status, 200);
+    assert.deepEqual((await admin.get("/api/customer/requests")).body, []);
     const anon = await (await import("./helpers.js")).request(app.getHttpServer()).get("/api/customer/me");
     assert.equal(anon.status, 401);
   });

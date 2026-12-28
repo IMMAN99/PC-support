@@ -32,13 +32,14 @@ import { MePermissionsController, StaffController } from "./policy/staff.control
 import { RequestStatsController } from "./stats/request-stats.controller.js";
 import { OnsiteController } from "./onsite/onsite.controller.js";
 import { OfficeDaysController, ReservationsController } from "./reservations/reservations.controller.js";
+import { PortalLinkController } from "./portal-link/portal-link.controller.js";
 import { CustomerPaymentsController, PaymentsCallbackController } from "./payments/payments.controller.js";
 import { AdjustmentsController } from "./credits/adjustments.controller.js";
 import { AdminCashoutsController, CustomerCashoutsController } from "./credits/cashouts.controller.js";
 import { MoneyAdminController } from "./credits/money-admin.controller.js";
-import { AdminPricesController, PriceItemsController } from "./jobs/prices.controller.js";
+import { AdminPricesController, PriceItemsController, ServicesController } from "./jobs/prices.controller.js";
 import { TechnicianJobsController } from "./jobs/technician-jobs.controller.js";
-import { CustomerJobsController } from "./jobs/customer-jobs.controller.js";
+import { CustomerJobsController, CustomerServicesController } from "./jobs/customer-jobs.controller.js";
 import { AdminJobsController } from "./jobs/disputes.controller.js";
 import { AdminDebtsController, TechnicianDebtController } from "./jobs/debts.controller.js";
 import { TechnicianWalletController } from "./wallet/technician-wallet.controller.js";
@@ -57,7 +58,7 @@ import { AdminPayoutsController, AdminWalletsController } from "./wallet/admin-w
     HealthController, MeController, PoliciesController, SignUpController, ApplicantController, TechnicianDashboardController, TechnicianAccountController, TechnicianChangeRequestsController,
     PublicRequestsController, QueueController, RequestDetailController, PresenceController, CustomerController,
     AuditController, AdminApplicationsController, AdminPeopleController, AdminRequestsController, AdminChangeRequestsController, TechnicianLeaveController, AdminLeaveController,
-    SearchStatsController, HumanCheckController, GuideController, MapController, StaffController, MePermissionsController, RequestStatsController, OnsiteController, ReservationsController, OfficeDaysController, CustomerPaymentsController, CustomerPlanController, AdminSubscriptionsController, PaymentsCallbackController, AdjustmentsController, CustomerCashoutsController, AdminCashoutsController, MoneyAdminController, PriceItemsController, AdminPricesController, TechnicianJobsController, CustomerJobsController, AdminJobsController, TechnicianDebtController, AdminDebtsController, TechnicianWalletController, AdminWalletsController, AdminPayoutsController, MessagesController,
+    SearchStatsController, HumanCheckController, GuideController, StaffController, MePermissionsController, RequestStatsController, OnsiteController, ReservationsController, OfficeDaysController, CustomerPaymentsController, CustomerPlanController, AdminSubscriptionsController, PaymentsCallbackController, AdjustmentsController, CustomerCashoutsController, AdminCashoutsController, MoneyAdminController, PriceItemsController, ServicesController, AdminPricesController, TechnicianJobsController, CustomerJobsController, CustomerServicesController, AdminJobsController, TechnicianDebtController, AdminDebtsController, TechnicianWalletController, AdminWalletsController, AdminPayoutsController, MessagesController, MapController, PortalLinkController,
     ...(config.isDev ? [DevOutboxController] : []),
   ],
 })

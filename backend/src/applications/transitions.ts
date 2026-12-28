@@ -43,7 +43,7 @@ export async function releaseHeldWork(tx: Prisma.TransactionClient, userId: stri
   await lockOfficeDays(tx); // a closing that is just being saved marks its reservations first, so none of them is lost here
   const held = await tx.serviceRequest.findMany({ where: { assigneeId: userId, status: { in: ["assigned", "in_progress", "waiting_customer", "appointment_scheduled"] } } });
   // price rows before request rows, the same lock order as a customer accepting a price; all of them first, as each release then takes the customer's lock
-  await tx.$queryRaw`SELECT id FROM quote WHERE "requestId" = ANY(${held.map((r) => r.id)}) AND status IN ('sent', 'accepted') ORDER BY id FOR UPDATE`;
+  await tx.$queryRaw`SELECT id FROM quote WHERE "requestId" = ANY(${held.map((r) => r.id)}) AND status IN ('asked', 'sent', 'accepted') ORDER BY id FOR UPDATE`;
   for (const r of held) {
     const res = await tx.serviceRequest.updateMany({ where: { id: r.id, status: r.status, assigneeId: userId },
       data: { status: "new", assigneeId: null, claimedAt: null, waitingSince: null, appointmentKind: null, appointmentAt: null, appointmentNote: null,

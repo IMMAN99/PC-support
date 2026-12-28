@@ -29,7 +29,7 @@ export class MoneyAdminController {
   async search(@Body() b: { q?: unknown }) {
     const term = typeof b?.q === "string" ? b.q.trim() : "";
     if (term.length < 3) return [];
-    const users = await prisma.user.findMany({ where: { role: "customer", OR: [{ phoneNumber: latinDigits(term) }, ...(/\p{L}/u.test(term) ? [{ name: { contains: term, mode: "insensitive" as const } }] : [])] },
+    const users = await prisma.user.findMany({ where: { OR: [{ phoneNumber: latinDigits(term) }, ...(/\p{L}/u.test(term) ? [{ name: { contains: term, mode: "insensitive" as const } }] : [])] },
       take: 20, select: { id: true, name: true, phoneNumber: true } });
     return Promise.all(users.map(async (u) => ({ id: u.id, name: shownName(u), phone: maskPhone(u.phoneNumber), ...(await balanceOf(u.id)) })));
   }
@@ -37,8 +37,8 @@ export class MoneyAdminController {
   @Get("credits/:userId")
   @Can("balances.view")
   async customer(@Param("userId") userId: string) { // Better Auth user ids are not UUIDs
-    const u = await prisma.user.findUnique({ where: { id: userId }, select: { id: true, name: true, phoneNumber: true, role: true } });
-    if (!u || u.role !== "customer") throw new NotFoundException("CUSTOMER_NOT_FOUND");
+    const u = await prisma.user.findUnique({ where: { id: userId }, select: { id: true, name: true, phoneNumber: true } });
+    if (!u) throw new NotFoundException("CUSTOMER_NOT_FOUND");
     const lots = await prisma.creditLot.findMany({ where: { userId }, orderBy: { createdAt: "desc" } });
     const sums = await prisma.ledgerEntry.groupBy({ by: ["lotId"], where: { lotId: { in: lots.map((l) => l.id) } }, _sum: { change: true } });
     const left = new Map(sums.map((s) => [s.lotId, s._sum.change ?? 0]));

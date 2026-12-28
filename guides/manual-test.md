@@ -29,8 +29,8 @@ Tick each line on **your own Windows computer**. Persian version: [`manual-test.
 
 - [ ] D1. Website → «پیگیری درخواست» → the code from B4 and the last 4 digits of its mobile. → «تمام شد», the four steps green, your note under «یادداشت کارشناس».
 - [ ] D2. Same code with wrong digits. → «درخواستی پیدا نشد».
-- [ ] D3. Booking: «رزرو نوبت حضوری» → a service → «کارشناس پیش من بیاید» without an address → continue to the end → «ثبت درخواست ✓». → It goes back to step 1 and asks for the address.
-- [ ] D4. Add an address and send. → Without credit: «اعتبارت برای هزینهٔ آمدن کارشناس کافی نیست. اول از «اعتبار من» اعتبار بخر.» (a visit holds 50 credits). Buy credit as in J1, then send again. → «درخواستت ثبت شد» and «کارشناس برای قطعی کردن زمان و نشانی با تو تماس می‌گیرد.»; the checklist said «قبل از آمدن کارشناس:».
+- [ ] D3. Booking: «رزرو نوبت حضوری» → a service → «کارشناس پیش من بیاید» without an address → «ادامه: انتخاب زمان». → It stays there and asks for the address.
+- [ ] D4. Signed out, add an address and press «ادامه». → «برای ادامه وارد شو»; type the mobile, «ارسال کد», then the code. → Without credit: «۵۰ اعتبار لازم است. تو ۰ داری و ۵۰ کم داری.» «خرید اعتبار» opens the buy page in a new tab with 50 filled in. Buy as in J1 and come back to the first tab. → «اعتبار تو ۵۰ است؛ کافی است.» and «ادامه» opens the calendar. Send. → «درخواستت ثبت شد» and «کارشناس برای قطعی کردن زمان و نشانی با تو تماس می‌گیرد.»; the checklist said «قبل از آمدن کارشناس:».
 - [ ] D5. Booking with «دستگاه را به دفتر می‌آورم». → Success says «…تا آن موقع لطفاً به دفتر نیا.» and shows the office address.
 
 ## E. Admin
@@ -58,9 +58,9 @@ Use the same mobile as in B4. Codes are read in the admin page «پیام‌ها
 Sign in as the customer, the technician and the admin in three separate browser windows (normal, private, another browser).
 
 - [ ] J1. Customer: «اعتبار من» → 60 credits → «پرداخت با زرین‌پال» → on the test page «پرداخت موفق». → «پرداخت انجام شد…» and the balance is 60 higher.
-- [ ] J2. Customer: send a remote request («درخواست جدید»). Technician: «برداشتن» → under «هزینه» choose «مبلغ دلخواه», 40 credits and a reason → «فرستادن قیمت». → The customer sees the price; on a first job it is 20 («۵۰٪ تخفیف اولین کار»).
+- [ ] J2. Customer: send a remote request («درخواست جدید») with «نمی‌دانم، بررسی کنید». In-person services are locked there. Then once more with two services, one of them twice: the total is right and nothing is taken yet. Technician: «برداشتن» → under «هزینه» choose «مبلغ دلخواه», 40 credits and a reason → «فرستادن قیمت». → The customer sees the price; on a first job the total is 20 («۵۰٪ تخفیف اولین درخواست»).
 - [ ] J3. Customer: «قبول و نگه‌داشتن اعتبار». → «اعتبار نگه داشته شد…»; «اعتبار من» shows it under «نگه‌داشته برای کارها».
-- [ ] J4. Technician: refresh, write «یادداشت کار (داخلی)», press «انجام شد». Customer: refresh, press «تأیید». → «پرداخت شد.»; the balance is lower by the price.
+- [ ] J4. Technician: refresh, press «انجام شد» beside the service, then «تمام شد» with a note to close the request. Customer: refresh, press «تأیید». → «پرداخت شد.»; the balance is lower by the price.
 - [ ] J5. Customer: «اعتراض» → a reason → «ثبت اعتراض». Admin: «اعتراض‌ها» → «پذیرفتن» → a note → «ثبت تصمیم». → The customer's request says «اعتراض پذیرفته شد و اعتبار برگشت.» and the balance is back.
 
 ## I. Website redesign (W2): checks only you can do

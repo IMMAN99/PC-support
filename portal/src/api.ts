@@ -5,7 +5,27 @@ export class ApiError extends Error {
   constructor(public status: number, public code: string, public body: unknown) { super(code); }
 }
 
-export async function api<T = unknown>(path: string, init: RequestInit & { json?: unknown; humanCheck?: boolean } = {}): Promise<T> {
+type Init = RequestInit & { json?: unknown; humanCheck?: boolean };
+export interface SkipAnswer { reason: string; code: string }
+let askSkip: ((rules: string[], wrongCode: boolean) => Promise<SkipAnswer | null>) | null = null;
+/** The dialog (components/OwnerSkip.tsx) that asks an owner for a reason and an app code. Returns its own clean-up. */
+export function onOwnerSkip(ask: NonNullable<typeof askSkip>): () => void { askSkip = ask; return () => { if (askSkip === ask) askSkip = null; }; }
+
+/** Every call goes through here, so one place covers every button: an owner refused by a safety rule may write a reason and send the action again. */
+export async function api<T = unknown>(path: string, init: Init = {}): Promise<T> {
+  try { return await call<T>(path, init); }
+  catch (refused) {
+    if (!(refused instanceof ApiError) || !refused.code.startsWith("OWNER_SKIP:") || !askSkip) throw refused;
+    for (let wrong = false; ; wrong = true) {
+      const a: SkipAnswer | null = await askSkip(refused.code.slice(11).split(","), wrong);
+      if (!a) throw refused;
+      try { return await call<T>(path, { ...init, headers: { ...init.headers, "x-owner-skip-reason": encodeURIComponent(a.reason), "x-owner-skip-code": a.code } }); }
+      catch (e) { if (!(e instanceof ApiError && e.code === "OWNER_SKIP_CODE_WRONG")) throw e; }
+    }
+  }
+}
+
+async function call<T>(path: string, init: Init): Promise<T> {
   const { humanCheck, ...rest } = init;
   let token = humanCheck ? await solveHumanCheck() : null;
   for (let retried = false; ; retried = true) {
@@ -41,9 +61,6 @@ export async function send<T>(path: string, init: RequestInit & { json?: unknown
 function safeJson(text: string): unknown {
   try { return JSON.parse(text); } catch { return text; }
 }
-
-/** Toman per credit, for showing prices only; the server stores the charged value. backend/test/pricing.test.ts keeps it in step with the server and the site. */
-export const CREDIT_TOMAN = 7000;
 
 /** Persian/Arabic digits → Latin, for phone numbers and codes typed on Persian keyboards. */
 export function latinDigits(s: string): string {
@@ -136,4 +153,9 @@ export function jalaliToIso(text: string): string | null {
   // a day that does not exist (31 Shahrivar, 30 Esfand of a common year) comes back as another date: reject it
   const [pm, pd, py] = JALALI_FMT.format(t).replace(/\D+$/, "").split("/").map(Number);
   return py === jy0 && pm === jm && pd === jd ? new Date(t).toISOString().slice(0, 10) : null;
+}
+
+/** First-job discount, credits off per service in their order: `percent` of each until `left` is used up. As the server (backend/src/jobs/jobs.ts linesOff). */
+export function linesOff(list: number[], percent: number, left: number): number[] {
+  return list.map((c) => { const off = Math.min(Math.floor(c * percent / 100), left); left -= off; return off; });
 }

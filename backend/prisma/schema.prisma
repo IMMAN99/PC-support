@@ -262,6 +262,8 @@ model User {
   banExpires        DateTime?
   twoFactorEnabled  Boolean?           @default(false)
   isSenior          Boolean?           @default(false)
+  isOwner           Boolean            @default(false)
+  ownerSkipCode     String?
   payoutSheba          String?
   payoutShebaHolder    String?
   payoutShebaChangedAt DateTime?
@@ -693,6 +695,23 @@ enum JobKind {
   onsite
 }
 
+enum ServiceGroup {
+  windows
+  software
+  network
+  security
+  files
+  hardware
+  printers
+}
+
+/// Where a service can be done: remotely or in person, in person only (home or office), or only at the office.
+enum ServicePlace {
+  any
+  in_person
+  office
+}
+
 enum QuoteKind {
   job
   visit_fee
@@ -700,6 +719,7 @@ enum QuoteKind {
 }
 
 enum QuoteStatus {
+  asked // chosen by the customer, not answered by the technician yet
   sent
   accepted
   declined
@@ -739,14 +759,21 @@ enum PayoutStatus {
   cancelled
 }
 
+/// The service list (claude/Poshtiban_PC_Services_In_Person_Design.md part 3).
 model PriceItem {
-  id        String   @id @default(uuid())
+  id        String       @id @default(uuid())
   name      String
-  kind      JobKind
-  credits   Int
-  active    Boolean  @default(true)
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  nameEn    String?
+  about     String?
+  aboutEn   String?
+  group     ServiceGroup @default(software)
+  place     ServicePlace @default(any)
+  kind      JobKind // follows place: any = remote, the others onsite
+  credits   Int? // null: no fixed price, the technician writes it after the check
+  sort      Int          @default(100)
+  active    Boolean      @default(true)
+  createdAt DateTime     @default(now())
+  updatedAt DateTime     @updatedAt
 
   @@map("price_item")
 }
@@ -801,14 +828,19 @@ model Quote {
   deviceId     String?
   priceItemId  String?
   reason       String?
-  listCredits  Int
+  quantity     Int            @default(1)
+  byCustomer   Boolean        @default(false) // the customer wants this service: it waits for the next technician if this one leaves
+  agreed       Boolean        @default(false) // the customer already said yes to `credits`; held when the technician takes it
+  listCredits  Int // 0 on an asked line: no fixed price, the technician writes it
   offPercent   Int            @default(0)
   credits      Int
   status       QuoteStatus
   payMethod    PayMethod?
   tomanValue   Int?
+  creditToman  Int            @default(7000) // the credit price on the day the customer accepted
   acceptedAt   DateTime?
   doneAt       DateTime?
+  toldAt       DateTime? // when the customer was told; the time to confirm and to object starts here
   chargedAt    DateTime?
   chargedBy    String?
   refundedAt   DateTime?

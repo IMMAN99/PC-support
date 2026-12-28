@@ -3,7 +3,9 @@ import { after, before, beforeEach, describe, it } from "node:test";
 import assert from "node:assert/strict";
 import type { INestApplication } from "@nestjs/common";
 import { adminWithTotp, type Agent, makeApp, ORIGIN, prisma, request, resetAll, signUpTechnician } from "./helpers.js";
+import { setOwner } from "../src/cli/owner.js";
 import { ACTIONS } from "../src/policy/rules.js";
+import { staff } from "./money-helpers.js";
 
 describe("staff roles and settings endpoints", () => {
   let app: INestApplication;
@@ -47,34 +49,45 @@ describe("staff roles and settings endpoints", () => {
     assert.deepEqual(removed[0].details, { role: "dispatcher", reason: "dispatch hired" });
   });
 
-  it("removing the last md is refused with 409 LAST_MD (two mds removing each other at once)", async () => {
-    // Hold the role-change lock so both requests pass the policy guard (both still md) and then queue at the lock.
-    let both!: Promise<Awaited<ReturnType<typeof put>>[]>;
-    await prisma.$transaction(async (tx) => {
-      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext('staff_roles'))`;
-      both = Promise.all([
-        put(md, `/api/admin/staff/${partnerId}/roles`, { roles: ["support"], reason: "swap" }),
-        put(partner, `/api/admin/staff/${mdId}/roles`, { roles: ["support"], reason: "swap" }),
-      ]);
-      await new Promise((r) => setTimeout(r, 1500)); // committing releases the lock
-    }, { timeout: 10000 });
-    const [r1, r2] = await both;
-    assert.deepEqual([r1.status, r2.status].sort(), [204, 409]);
-    assert.equal([r1, r2].find((r) => r.status === 409)!.body.message, "LAST_MD");
-    assert.equal(await prisma.staffRoleGrant.count({ where: { role: "md" } }), 1);
-    // restore the owner's md for the next tests
-    if (!(await roles(mdId)).includes("md")) {
-      await prisma.staffRoleGrant.deleteMany({ where: { userId: mdId } });
-      await prisma.staffRoleGrant.create({ data: { userId: mdId, role: "md", grantedBy: "test", reason: "restore" } });
+  it("two admins can't take each other's admin role, so the company never ends up without one", async () => {
+    const both = await Promise.all([
+      put(md, `/api/admin/staff/${partnerId}/roles`, { roles: ["support"], reason: "swap" }),
+      put(partner, `/api/admin/staff/${mdId}/roles`, { roles: ["support"], reason: "swap" }),
+    ]);
+    for (const r of both) assert.deepEqual([r.status, r.body.message], [403, "POLICY_DENIED:admin-by-owner-only"]);
+    assert.equal(await prisma.staffRoleGrant.count({ where: { role: "md" } }), 2);
+  });
+
+  it("an admin can't remove an admin's account, not even their own", async () => {
+    for (const id of [mdId, partnerId]) {
+      const res = await md.delete(`/api/admin/admins/${id}`).set("Origin", ORIGIN);
+      assert.deepEqual([res.status, res.body.message], [403, "POLICY_DENIED:admin-by-owner-only"]);
+      assert.equal((await prisma.user.findUniqueOrThrow({ where: { id } })).banned, false);
     }
   });
 
-  it("removing the admin account of the last md is refused with 409 LAST_MD", async () => {
-    await prisma.staffRoleGrant.deleteMany({ where: { userId: partnerId } });
-    await prisma.staffRoleGrant.create({ data: { userId: partnerId, role: "support", grantedBy: "test", reason: "test" } });
-    const res = await md.delete(`/api/admin/admins/${mdId}`).set("Origin", ORIGIN);
-    assert.deepEqual([res.status, res.body.message], [409, "LAST_MD"]);
-    assert.equal((await prisma.user.findUniqueOrThrow({ where: { id: mdId } })).banned, false);
+  it("only an owner gives or takes the admin role; nobody changes an owner here", async () => {
+    const owner = await staff(app, "real-owner@example.test", ["md"]), second = await staff(app, "second-owner@example.test", ["md"]);
+    const plain = await staff(app, "plain-staff@example.test", ["support"]);
+    await setOwner("real-owner@example.test", true);
+    await setOwner("second-owner@example.test", true);
+    const url = `/api/admin/staff/${plain.id}/roles`;
+    const no = await put(md, url, { roles: ["md", "support"], reason: "promote" });
+    assert.deepEqual([no.status, no.body.message], [403, "POLICY_DENIED:admin-by-owner-only"]);
+    assert.deepEqual(await roles(plain.id), ["support"]);
+    assert.equal((await put(owner.agent, url, { roles: ["md", "support"], reason: "promote" })).status, 204);
+    assert.deepEqual(await roles(plain.id), ["md", "support"]);
+    assert.equal((await put(owner.agent, url, { roles: ["support"], reason: "back" })).status, 204);
+    for (const a of [md, owner.agent]) {
+      const r = await put(a, `/api/admin/staff/${second.id}/roles`, { roles: ["md", "support"], reason: "try" });
+      assert.deepEqual([r.status, r.body.message], [403, "POLICY_DENIED:owner-by-command-only"]);
+      const d = await a.delete(`/api/admin/admins/${second.id}`).set("Origin", ORIGIN);
+      assert.deepEqual([d.status, d.body.message], [403, "POLICY_DENIED:owner-by-command-only"]);
+    }
+    assert.deepEqual(await roles(second.id), ["md"]);
+    assert.equal((await md.delete(`/api/admin/admins/${plain.id}`).set("Origin", ORIGIN)).status, 204, "staff without the admin role");
+    assert.equal((await owner.agent.delete(`/api/admin/admins/${partnerId}`).set("Origin", ORIGIN)).status, 204, "an owner removes an admin");
+    await prisma.user.update({ where: { id: partnerId }, data: { banned: false, banReason: null } });
   });
 
   it("an empty or under-3-letter reason → 400 REASON_REQUIRED", async () => {
@@ -152,11 +165,11 @@ describe("staff roles and settings endpoints", () => {
     assert.deepEqual(all, { stage: 0, "separation.strict": false, "limits.refund_credits": 50, "limits.goodwill_credits": 45,
       "cashout.sources": ["refund"], "limits.cashout_toman": 2_000_000,
       "jobs.free_check_minutes": 15, "jobs.confirm_hours": 48, "jobs.dispute_hours": 48, "jobs.visit_fee_credits": 50,
-      "jobs.welcome_off_percent": 50, "jobs.company_share_percent": 15,
+      "jobs.welcome_off_percent": 50, "jobs.welcome_max_credits": 60, "jobs.company_share_percent": 15,
       "plans.priority_per_month": 4, "plans.reminder_days": 3, "plans.device_changes_per_month": 1,
       "pay.share_percent": 70, "pay.senior_bonus_percent": 3, "pay.night_bonus_percent": 5, "pay.night_from_hour": 22, "pay.night_to_hour": 7,
       "pay.min_withdrawal_toman": 500000, "pay.debt_limit_toman": 2000000, "pay.sheba_wait_days": 7, "limits.payout_toman": 20000000,
-      "urgent.fee_credits": 30, "urgent.deadline_minutes": 15, "office.closed_days": [] });
+      "credits.toman": 7000, "urgent.fee_credits": 30, "urgent.deadline_minutes": 15, "office.closed_days": [] });
     assert.equal((await put(md, "/api/admin/settings/cashout.sources", { value: ["refund", "plan"] })).status, 204);
     assert.equal((await put(md, "/api/admin/settings/cashout.sources", { value: ["refund"] })).status, 204);
   });

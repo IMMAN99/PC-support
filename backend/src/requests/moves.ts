@@ -5,7 +5,7 @@ import { config } from "../config.js";
 import { prisma } from "../prisma.js";
 import { workingAdmins } from "../technicians/tech-work.js";
 import { debtLimitInTx } from "../wallet/wallet.js";
-import { releaseLiveQuotes } from "../jobs/jobs.js";
+import { lockLiveQuotes, releaseLiveQuotes } from "../jobs/jobs.js";
 import { closedDays, lockOfficeDays } from "../reservations/closing.js";
 import { isClosedAt } from "../reservations/office-days.js";
 import { tellMoved } from "../staff-messages/notify.js";
@@ -103,13 +103,14 @@ export async function release(id: string, actor: RequestActor) {
 
 /** Before a request returns to the queue: an unanswered price is withdrawn; an urgent fee goes back unless work is under way, and the promise restarts if its technician never started. */
 export async function backToQueue(tx: Tx, r: { id: string; status: RequestStatus; assigneeId: string | null }, actorId: string | null) {
-  await releaseLiveQuotes(tx, r.id, ["job"]);
+  await releaseLiveQuotes(tx, r.id, ["job"], true);
   // left unfinished while waiting for the customer: the fee goes back, but nobody is there for a new promise
   if ((r.status === "assigned" || r.status === "waiting_customer") && r.assigneeId) await restartUrgent(tx, r.id, r.assigneeId, actorId, r.status === "assigned");
 }
 
 /** Who may be given a request: an approved, unbanned technician (on-site work for in-person) or an admin who does technician work; seniors for escalated. */
-async function assertAssignableTarget(r: { status: RequestStatus; type: string }, technicianId: string) {
+async function assertAssignableTarget(r: { status: RequestStatus; type: string; customerId: string | null }, technicianId: string) {
+  if (r.customerId === technicianId) throw new ConflictException("OWN_REQUEST");
   const tech = await prisma.user.findUnique({ where: { id: technicianId } });
   const app = await prisma.technicianApplication.findUnique({ where: { userId: technicianId } });
   const okTarget = tech?.role === "admin" ? (await workingAdmins()).includes(technicianId) : tech?.role === "technician" && app?.status === "approved" && !tech.banned;
@@ -201,7 +202,7 @@ export async function swapTechnician(id: string, technicianId: string, actorId: 
   // guard on the time too: a visit moved meanwhile was checked against the old technician's diary only
   return apply(id, r.status, { assigneeId: r.assigneeId, appointmentAt: at }, { assigneeId: technicianId, claimedAt: new Date() }, actorId,
     "appointment_scheduled", "technician changed", "request.technician_swapped",
-    { before: async (tx) => { await debtLimitInTx(tx, technicianId); await assertNoClash(tx, technicianId, at, id); await releaseLiveQuotes(tx, id, ["job"]); }, details: { from: r.assigneeId, to: technicianId } });
+    { before: async (tx) => { await debtLimitInTx(tx, technicianId); await assertNoClash(tx, technicianId, at, id); await releaseLiveQuotes(tx, id, ["job"], true); }, details: { from: r.assigneeId, to: technicianId } });
 }
 
 export async function adminUnassign(id: string, adminId: string) {
@@ -238,6 +239,7 @@ export async function move(id: string, to: RequestStatus, actor: RequestActor, i
   if (to === "appointment_scheduled") {
     const kind = input.appointmentKind;
     if (kind !== "office" && kind !== "onsite") throw new ConflictException("APPOINTMENT_DETAILS_REQUIRED");
+    if (kind === "onsite" && actor.onSite === false) throw new ForbiddenException("HOME_VISIT_NOT_ALLOWED"); // as for taking an in-person request
     const at = appointmentTime(input.appointmentAt);
     Object.assign(data, { ...TIME_SET, appointmentKind: kind, appointmentAt: at, appointmentNote: note, waitingSince: null });
     const assigneeId = r.assigneeId;
@@ -252,9 +254,10 @@ export async function move(id: string, to: RequestStatus, actor: RequestActor, i
   const own = opts.before;
   const money = async (tx: Tx) => {
     if (to === "resolved") {
+      await lockLiveQuotes(tx, id);
       if (await tx.quote.count({ where: { requestId: id, kind: "job", status: "accepted" } })) throw new ConflictException("QUOTE_OPEN");
       if (await tx.quote.count({ where: { requestId: id, kind: "visit_fee", status: "accepted" } })) throw new ConflictException("VISIT_FEE_OPEN");
-      await tx.quote.updateMany({ where: { requestId: id, kind: "job", status: "sent" }, data: { status: "cancelled" } }); // an unanswered price is withdrawn
+      await tx.quote.updateMany({ where: { requestId: id, kind: "job", status: { in: ["asked", "sent"] } }, data: { status: "cancelled" } }); // services nobody accepted are withdrawn
     }
     if (to === "cancelled") {
       await tx.serviceRequest.updateMany({ where: { id, urgentUntil: { not: null } }, data: { urgentUntil: null } }); // takes the row before the fee, like the claim and the sweep
@@ -262,7 +265,7 @@ export async function move(id: string, to: RequestStatus, actor: RequestActor, i
       if (!input.byCustomer) await refundUrgent(tx, id, actor.id);
     }
     if (to === "escalated") {
-      await releaseLiveQuotes(tx, id, ["job"]);
+      await releaseLiveQuotes(tx, id, ["job"], true);
       if (r.assigneeId) await restartUrgent(tx, id, r.assigneeId, actor.id); // the fee goes to whoever does the work
     }
   };

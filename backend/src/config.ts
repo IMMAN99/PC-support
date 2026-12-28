@@ -54,10 +54,12 @@ export const config = {
   smsPlanTemplate: process.env.SMS_PLAN_TEMPLATE ?? "",
   // Office reservations: reminder (Date, Time), cancelled time (Date). Without one that message is skipped.
   smsReminderTemplate: process.env.SMS_REMINDER_TEMPLATE ?? "", smsCancelledTemplate: process.env.SMS_CANCELLED_TEMPLATE ?? "",
+  // to a customer: the work is finished (Code)
+  smsDoneTemplate: process.env.SMS_DONE_TEMPLATE ?? "",
   // to workers: how many messages wait in their panel (Count)
   smsStaffTemplate: process.env.SMS_STAFF_TEMPLATE ?? "",
   // Neshan map of the booking form: a web key (shown to the browser, limited to the site's domain at Neshan) and a service key (stays here). Without both, no map.
-  neshan: { webKey: process.env.NESHAN_WEB_KEY ?? "", serviceKey: process.env.NESHAN_SERVICE_KEY ?? "", base: process.env.NESHAN_API_BASE ?? "", timeoutMs: 4000,
+  neshan: { webKey: process.env.NESHAN_WEB_KEY ?? "", serviceKey: process.env.NESHAN_SERVICE_KEY ?? "", base: process.env.NESHAN_API_BASE ?? "", timeoutMs: 10_000,
     callsPerDay: Number(process.env.NESHAN_CALLS_PER_DAY || 3000) }, // all lookups together (cost cap)
   // Email (technician verification, password reset): smtp:// or smtps:// URL; empty = development outbox.
   smtpUrl: process.env.SMTP_URL ?? "",

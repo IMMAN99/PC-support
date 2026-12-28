@@ -2,10 +2,8 @@ import { BadRequestException, Controller, Get, Query } from "@nestjs/common";
 import { AdminOnly } from "../auth/admin-only.decorator.js";
 import { Can } from "../policy/can.decorator.js";
 import { prisma } from "../prisma.js";
-import { ONSITE_TOPICS, REMOTE_TOPICS } from "../requests/topics.js";
+import { allTopics } from "../requests/topics.js";
 import { buckets, bucketOf, PERIODS, periodRange, type Period } from "./request-stats.js";
-
-const TOPICS = [...REMOTE_TOPICS, ...ONSITE_TOPICS];
 
 /** Growth statistics: counts and topic labels only, never a name, phone, address, text, code or id. Sample requests never count. */
 @Controller("admin")
@@ -29,8 +27,8 @@ export class RequestStatsController {
       outcome: { resolved, cancelled, open: rows.length - resolved - cancelled },
       byType: { remote: count((r) => r.type === "remote"), onsite: count((r) => r.type === "onsite") },
       unit, series: [...series].map(([start, n]) => ({ start, count: n })),
-      // in-person bookings join several services into one category, so a request counts once per topic it contains
-      topCategories: TOPICS.map((topic) => ({ topic, count: count((r) => r.category.includes(topic)) }))
+      // a request joins its services into one category, so a request counts once per topic it contains
+      topCategories: (await allTopics()).map((topic) => ({ topic, count: count((r) => r.category.includes(topic)) }))
         .filter((c) => c.count > 0).sort((a, b) => b.count - a.count).slice(0, 8),
     };
   }

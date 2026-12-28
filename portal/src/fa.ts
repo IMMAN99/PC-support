@@ -58,10 +58,12 @@ const ERRORS: Record<string, string> = {
   HOLDER_NAME_REQUIRED: "نام صاحب حساب را بنویس.",
   JOB_MONEY_OPEN: "تا پول یک کارت روشن نشده (تأیید یا اعتراض)، نمی‌توانی حسابت را پاک کنی.",
   QUOTE_CHANGED: "این قیمت تغییر کرده یا دیگر معتبر نیست؛ صفحه را تازه کن.",
-  QUOTE_OPEN: "مشتری قیمت را قبول کرده؛ اول «انجام شد» یا «حل نشد» را بزن.",
+  QUOTE_OPEN: "اول برای هر خدمت «انجام شد» یا «انجام نشد» را بزن.",
+  INVALID_SERVICES: "یکی از خدمت‌ها عوض شده یا به این نوع درخواست نمی‌خورد. فهرست تازه شد؛ دوباره انتخاب کن.",
+  SERVICE_ALREADY_OPEN: "این خدمت همین الان در فهرست است.",
+  TOO_MANY_SERVICES: "بیشتر از ۱۰ خدمت هم‌زمان نمی‌شود.",
   VISIT_FEE_OPEN: "هزینهٔ آمدن کارشناس هنوز روشن نشده؛ اول «کارشناس رسید» یا «مشتری نبود» را بزن.",
   REQUEST_CHANGED: "این درخواست دیگر دست همان کارشناس نیست یا بسته شده؛ قیمت تازه لازم است.",
-  WELCOME_USED: "تخفیف اولین کار قبلاً استفاده شده؛ کارشناس باید قیمت تازه بفرستد.",
   DISPUTE_EXISTS: "برای این کار قبلاً اعتراض ثبت شده.",
   DISPUTE_CLOSED: "مهلت اعتراض تمام شده است.",
   NOT_DISPUTABLE: "برای این مورد نمی‌شود اعتراض کرد.",
@@ -70,8 +72,6 @@ const ERRORS: Record<string, string> = {
   INVALID_DEVICE: "شناسهٔ دستگاه درست نیست (۴ تا ۴۰ حرف و رقم).",
   PRICE_KIND: "این کار برای نوع این درخواست نیست.",
   INVALID_QUOTE: "قیمت درست نیست؛ اعتبار ۱ تا ۳۰۰۰ و دلیل دست‌کم ۳ حرف.",
-  QUOTE_ACCEPTED: "مشتری قیمت قبلی را قبول کرده؛ قیمت تازه نمی‌شود فرستاد.",
-  NO_ACCEPTED_QUOTE: "قیمتِ قبول‌شده‌ای نیست.",
   VISIT_NOT_DUE: "اول زمان ویزیت را ثبت کن؛ هزینهٔ آمدن فقط بعد از رسیدن آن زمان روشن می‌شود.",
   DOCUMENTS_REQUIRED: "برای کار حضوری، گواهی عدم سوءپیشینه، مدرک نشانی و قرارداد باید در پرونده‌ات باشد؛ آن‌ها را با «درخواست اصلاح» بفرست.",
   NO_VISIT_FEE: "هزینهٔ آمدنی برای روشن کردن نیست.",
@@ -109,6 +109,10 @@ const ERRORS: Record<string, string> = {
   REFUND_EXCEEDS_LOT: "بازگشت از این خرید بیشتر از مقدار خریداری‌شده می‌شود.",
   INVALID_CREDITS: "تعداد اعتبار درست نیست.",
   CUSTOMER_NOT_FOUND: "مشتری پیدا نشد.",
+  OWN_REQUEST: "این درخواست خودت است؛ همکار دیگری باید آن را بردارد.",
+  WORK_ACCESS: "تا وقتی حسابت به کار وصل است، نمی‌توانی آن را پاک کنی. با دفتر تماس بگیر.",
+  PHONE_NEEDED: "اول شمارهٔ موبایلت را در «اطلاعات من» تأیید کن.",
+  OWNER_SKIP_CODE_WRONG: "کد درست نیست یا قبلاً استفاده شده؛ کد تازه را بنویس.",
   BANK_REF_REQUIRED: "شمارهٔ پیگیری بانک را بنویس.",
   // in-person visits (city lead), wording approved by the owner 2026-12-16
   NOT_SCHEDULABLE: "اول یک کارشناس به این درخواست بسپار.",
@@ -163,7 +167,7 @@ const ERRORS: Record<string, string> = {
   MESSAGE_REQUIRED: "پیام برای کارشناس را بنویس.",
   INVALID_ITEMS: "حداقل یک مورد را انتخاب کن.",
   LAST_ADMIN: "آخرین مدیر فعال را نمی‌شود حذف کرد.",
-  LAST_MD: "آخرین مدیرعامل را نمی‌شود برداشت.",
+  LAST_MD: "آخرین مدیر کل را نمی‌شود برداشت.",
   INVALID_ROLE: "فهرست نقش‌ها تغییر کرده است. صفحه را دوباره بارگذاری کن و دوباره ذخیره کن.",
   TOTP_REQUIRED: "اول ورود دومرحله‌ای (TOTP) را فعال کن.",
   INVALID_TWO_FACTOR_CODE: "کد ورود دومرحله‌ای درست نیست.",
@@ -174,6 +178,7 @@ const ERRORS: Record<string, string> = {
   ONE_ACTIVE_ONLY: "هم‌زمان فقط یک درخواست فعال می‌توانی داشته باشی؛ اول کار فعلی را تمام، ارجاع یا آزاد کن.",
   SENIORS_ONLY: "این درخواست فقط برای کارشناس‌های ارشد است.",
   ONSITE_NOT_ALLOWED: "این درخواست مراجعهٔ حضوری است و فقط کارشناس‌های کار حضوری آن را برمی‌دارند.",
+  HOME_VISIT_NOT_ALLOWED: "این کار برای کارشناس‌های حضوری است.",
   NOT_ONSITE_TECHNICIAN: "این درخواست حضوری است؛ فقط به کارشناسی که کار حضوری انجام می‌دهد سپرده می‌شود.",
   NOTE_REQUIRED: "یک توضیح کوتاه بنویس.",
   APPOINTMENT_DETAILS_REQUIRED: "نوع و زمان نوبت را مشخص کن.",
@@ -225,7 +230,7 @@ export const LEAVE_ERRORS: Record<string, string> = { NOT_CANCELLABLE: "این �
 
 /** Staff role names (policy engine). Wording approved by the owner, 2026-12-10. */
 export const STAFF_ROLE: Record<string, string> = {
-  md: "مدیرعامل", head_of_ops: "مدیر عملیات", dispatcher: "توزیع‌کننده", support: "پشتیبانی", quality_trust: "کیفیت و اعتماد",
+  md: "مدیر کل", head_of_ops: "مدیر عملیات", dispatcher: "توزیع‌کننده", support: "پشتیبانی", quality_trust: "کیفیت و اعتماد",
   recruiter_training: "جذب و آموزش", finance_manager: "مدیر مالی", billing: "حسابداری و پرداخت", product_tech: "محصول و فنی",
   growth: "رشد و بازاریابی", city_lead: "مسئول دفتر شهر", technician_work: "کارشناس داخلی",
 };
@@ -249,16 +254,25 @@ const POLICY_DENIED: Record<string, string> = {
   "number-not-confirmed": "اول شمارهٔ موبایلت را در «اطلاعات من» تأیید کن.",
   "money-prepare-approve": "کسی که این مورد را آماده یا تأیید کرده نمی‌تواند قدم بعدی را هم بردارد.",
   "dispute-not-own-job": "دربارهٔ کار خودت نمی‌توانی تصمیم بگیری.",
-  "over-limit-needs-md": "بالاتر از سقف فقط مدیرعامل می‌تواند تأیید کند.",
+  "over-limit-needs-md": "بالاتر از سقف فقط مدیر کل می‌تواند تأیید کند.",
+  "payout-not-own": "برداشت یا بدهی خودت را نمی‌توانی ثبت یا تأیید کنی.",
   "approved-reject-needs-approver": "برداشتِ تأییدشده را فقط کسی که اجازهٔ تأیید دارد می‌تواند رد کند.",
   "no-self-grant": "نمی‌توانی به خودت نقش بدهی.",
+  "admin-by-owner-only": "فقط مالک می‌تواند مدیر کل اضافه کند یا بردارد.",
+  "owner-by-command-only": "حساب مالک از این صفحه عوض نمی‌شود.",
+  "not-own-request": "این درخواست خودت است؛ همکار دیگری باید آن را بردارد.",
+  "not-own-credits": "دربارهٔ اعتبار خودت نمی‌توانی تصمیم بگیری.",
   "strict-pairing": "این دو نقش نباید با یک نفر باشد.",
   "needs-reason-when-loose": "برای این ترکیب نقش، دلیل لازم است.",
 };
+export const policyText = (rule: string): string => POLICY_DENIED[rule] ?? "اجازهٔ این کار را نداری.";
 
 export function errorText(code: string, status?: number): string {
   if (ERRORS[code]) return ERRORS[code];
-  if (code.startsWith("POLICY_DENIED:")) return POLICY_DENIED[code.slice(14)] ?? "اجازهٔ این کار را نداری.";
+  if (code.startsWith("POLICY_DENIED:")) return policyText(code.slice(14));
+  if (code.startsWith("OWNER_SKIP:")) return policyText(code.slice(11).split(",")[0]);
+  if (code.startsWith("PRICE_CHANGED:")) return `قیمت همین الان عوض شد؛ مبلغ تازه ${Number(code.slice(14)).toLocaleString("fa-IR")} تومان است. اگر موافقی، دوباره بزن.`;
+  if (code.startsWith("TOTAL_CHANGED:")) return `جمع عوض شد و حالا ${Number(code.slice(14)).toLocaleString("fa-IR")} اعتبار است. اگر موافقی، دوباره بزن.`;
   if (code.startsWith("REAPPLY_AFTER:")) return "هنوز نمی‌توانی دوباره درخواست بدهی؛ ۳۰ روز بعد از رد درخواست امکانش هست.";
   if (code.startsWith("MOVE_NOT_ALLOWED") || code === "STATUS_CHANGED") return "وضعیت این درخواست اجازهٔ این کار را نمی‌دهد. صفحه را تازه کن.";
   if (code.startsWith("RELEASE_AFTER:")) return `هنوز ۱۵ دقیقه از انتظار برای مشتری نگذشته؛ از ${new Date(code.slice(14)).toLocaleTimeString("fa-IR", { timeZone: "Asia/Tehran", hour: "2-digit", minute: "2-digit" })} می‌توانی آزادش کنی.`;
@@ -281,6 +295,12 @@ export const REQUEST_STATUS: Record<string, string> = {
   cancelled: "لغو شد",
 };
 export const REQUEST_TYPE: Record<string, string> = { remote: "ریموت", onsite: "حضوری" };
+/** The service list (claude/Poshtiban_PC_Services_In_Person_Design.md part 3), groups in their order. */
+export const SERVICE_GROUP: Record<string, string> = { windows: "ویندوز", software: "نرم‌افزار", network: "شبکه", security: "امنیت", files: "فایل‌ها", hardware: "سخت‌افزار", printers: "چاپگر" };
+export const SERVICE_PLACE: Record<string, string> = { any: "از راه دور یا حضوری", in_person: "فقط حضوری", office: "فقط در دفتر" };
+export const PRICE_LATER = "قیمت بعد از بررسی";
+/** The first option of the request forms, and the category of a request without services (backend/src/requests/topics.ts). */
+export const UNKNOWN_SERVICE = "نمی‌دانم، بررسی کنید";
 export const REQUEST_TOOL: Record<string, string> = { anydesk: "AnyDesk", dorsandesk: "درسان‌دسک", unknown: "نمی‌دانم" };
 export const CONTACT: Record<string, string> = { phone: "تماس تلفنی", whatsapp: "واتساپ", telegram: "تلگرام", bale: "بله" };
 export const APPOINTMENT: Record<string, string> = { office: "آوردن دستگاه به دفتر", onsite: "مراجعهٔ کارشناس" };

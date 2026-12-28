@@ -199,7 +199,7 @@ export function RequestDetail({ role }: { role: "technician" | "admin" }) {
         </Card>
       )}
       {d.money && (d.money.quotes.length > 0 || d.money.freeCheck || isTech) &&
-        <StaffMoney requestId={d.id} type={d.type} status={d.status} money={d.money} editable={isTech && d.assignee?.id === me?.id} reload={load} />}
+        <StaffMoney requestId={d.id} type={d.type} home={(d.appointmentKind ?? (d.visitChoice === "visit" ? "onsite" : "office")) === "onsite"} status={d.status} money={d.money} editable={isTech && d.assignee?.id === me?.id} reload={load} />}
       {d.closingNote && <div className="note ok">یادداشت پایان: {d.closingNote}</div>}
 
       <Card title="تاریخچه" icon="history">

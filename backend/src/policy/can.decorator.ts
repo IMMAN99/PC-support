@@ -1,11 +1,13 @@
-import { applyDecorators, type CanActivate, type ExecutionContext, ForbiddenException, type INestApplication, Injectable, SetMetadata,
+import { applyDecorators, type CanActivate, type ExecutionContext, type INestApplication, Injectable, SetMetadata,
   UseGuards } from "@nestjs/common";
 import { GUARDS_METADATA, PATH_METADATA } from "@nestjs/common/constants.js";
 import { MetadataScanner, ModulesContainer, Reflector } from "@nestjs/core";
 import { TotpRequiredGuard } from "../auth/admin-only.decorator.js";
 import { decide } from "./engine.js";
 import { loadEnv, loadPerson } from "./load.js";
+import { prisma } from "../prisma.js";
 import { RULES, type Action } from "./rules.js";
+import { readSkip, settle, type Skip } from "./skip.js";
 
 const ACTION_KEY = "policy:action";
 
@@ -17,7 +19,9 @@ export class CanGuard implements CanActivate {
   async canActivate(context: ExecutionContext): Promise<boolean> {
     new TotpRequiredGuard().canActivate(context);
     const action = this.reflector.get<Action>(ACTION_KEY, context.getHandler());
-    await assertCan(context.switchToHttp().getRequest().session.user.id, action);
+    const req = context.switchToHttp().getRequest();
+    await assertCan(req.session.user.id, action);
+    req.ownerSkip = await readSkip(req); // for the handler's own checks, which know the record
     return true;
   }
 }
@@ -25,10 +29,9 @@ export class CanGuard implements CanActivate {
 /** The same question as a yes or no, for a route that shows less instead of refusing. */
 export const may = async (userId: string, action: Action): Promise<boolean> => decide(RULES, { person: await loadPerson(userId), action, env: await loadEnv() }).allowed;
 
-/** Throws 403 POLICY_DENIED:<rule> unless the policy engine allows this person the action. For staff paths outside @Can routes. */
-export async function assertCan(userId: string, action: Action, record?: Record<string, unknown>): Promise<void> {
-  const d = decide(RULES, { person: await loadPerson(userId), action, env: await loadEnv(), record });
-  if (!d.allowed) throw new ForbiddenException(`POLICY_DENIED:${d.rule ?? d.reason}`);
+/** Throws 403 POLICY_DENIED:<rule> unless the policy engine allows this person the action; an owner gets OWNER_SKIP:<rules> and may send it again with a skip (skip.ts). */
+export async function assertCan(userId: string, action: Action, record?: Record<string, unknown>, skip: Skip | null = null, target: string | null = null): Promise<void> {
+  await settle(prisma, { person: await loadPerson(userId), env: await loadEnv(), action, records: [record], skip, target });
 }
 
 /** Gates one staff route by a policy action (rules.ts). */

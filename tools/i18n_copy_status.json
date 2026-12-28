@@ -206,8 +206,8 @@
     "plans.lead.2": "approved",
     "plans.rate.1": "approved",
     "plans.rate.2": "approved",
-    "plans.jobs.title": "approved",
-    "plans.jobs.caption": "approved",
+    "plans.jobs.title": "draft",
+    "plans.jobs.caption": "draft",
     "plans.jobs.col.job": "approved",
     "plans.jobs.col.credits": "approved",
     "plans.jobs.col.toman": "approved",
@@ -327,17 +327,6 @@
     "booking.step1.count": "approved",
     "booking.step1.title": "approved",
     "booking.step1.lead": "approved",
-    "booking.service.ssd.title": "approved",
-    "booking.service.ssd.text": "approved",
-    "booking.service.thermal.title": "approved",
-    "booking.service.thermal.text": "approved",
-    "booking.service.ram.title": "approved",
-    "booking.service.ram.text": "approved",
-    "booking.service.mobo.title": "approved",
-    "booking.service.mobo.text": "approved",
-    "booking.service.other.title": "approved",
-    "booking.service.other.text": "approved",
-    "booking.service.other.tag": "approved",
     "booking.other.label": "approved",
     "booking.other.placeholder": "approved",
     "booking.other.hint": "approved",
@@ -441,14 +430,6 @@
     "rform.os.mac": "approved",
     "rform.os.linux": "approved",
     "rform.os.other": "approved",
-    "rform.category.label": "approved",
-    "rform.category.windows": "approved",
-    "rform.category.network": "approved",
-    "rform.category.software": "approved",
-    "rform.category.security": "approved",
-    "rform.category.drivers": "approved",
-    "rform.category.backup": "approved",
-    "rform.category.other": "approved",
     "rform.tool.label": "approved",
     "rform.tool.dorsan": "approved",
     "rform.tool.unknown": "approved",
@@ -623,10 +604,10 @@
     "plans.office.who": "approved",
     "plans.perk.free": "approved",
     "plans.perk.queue": "approved",
-    "plans.job.software": "approved",
-    "plans.job.driver": "approved",
-    "plans.job.virus": "approved",
-    "plans.job.windows": "approved",
+    "plans.job.software": "draft",
+    "plans.job.driver": "draft",
+    "plans.job.virus": "draft",
+    "plans.job.windows": "draft",
     "plans.job.visit": "approved",
     "calc.range": "approved",
     "unit.toman": "approved",
@@ -642,8 +623,6 @@
     "diag.badge.remote": "approved",
     "diag.bsod.title": "approved",
     "diag.bsod.desc": "approved",
-    "booking.toast.pickone": "approved",
-    "booking.count.none": "approved",
     "booking.count": "approved",
     "cal.day.off.title": "approved",
     "cal.day.past": "approved",
@@ -657,7 +636,7 @@
     "booking.intake.charger.office": "approved",
     "booking.intake.count": "approved",
     "booking.toast.tickall": "approved",
-    "booking.toast.other": "approved",
+    "booking.toast.other": "draft",
     "booking.toast.address": "approved",
     "form.phone.invalid": "approved",
     "booking.success.time": "approved",
@@ -783,6 +762,7 @@
     "api.error.offline": "approved",
     "api.error.connection": "approved",
     "api.error.invalid": "approved",
+    "api.error.phoneNeeded": "draft",
     "api.error.customersOnly": "approved",
     "api.error.auth": "approved",
     "api.error.forbidden": "approved",
@@ -890,9 +870,6 @@
     "api.error.notEnoughCredits": "approved",
     "plans.buy.plan": "approved",
     "rform.urgent": "draft",
-    "rform.urgent.short": "draft",
-    "rform.urgent.buy": "draft",
-    "rform.urgent.without": "draft",
     "rsuccess.next.urgent": "draft",
     "track.urgent.waiting": "draft",
     "track.urgent.missed": "draft",
@@ -903,7 +880,63 @@
     "booking.toast.dayclosed": "draft",
     "track.appointment.lost": "draft",
     "track.appointment.lost.link": "draft",
-    "track.status.notime": "draft"
+    "track.status.notime": "draft",
+    "credit.signin.title": "approved",
+    "credit.signin.text": "approved",
+    "credit.signin.phone": "approved",
+    "credit.signin.send": "approved",
+    "credit.wait": "approved",
+    "credit.ok": "approved",
+    "credit.free": "approved",
+    "credit.short": "approved",
+    "credit.short.hint": "approved",
+    "credit.buy": "approved",
+    "credit.other.visit": "approved",
+    "credit.other.urgent": "approved",
+    "credit.paying": "draft",
+    "phonecode.text.credit": "draft",
+    "phonecode.submit.credit": "draft",
+    "plans.job.bsod": "draft",
+    "plans.job.slow": "draft",
+    "plans.job.boot": "draft",
+    "plans.job.msoffice": "draft",
+    "plans.job.email": "draft",
+    "plans.job.internet": "draft",
+    "plans.job.router": "draft",
+    "plans.job.share": "draft",
+    "plans.job.antivirus": "draft",
+    "plans.job.backup": "draft",
+    "plans.job.transfer": "draft",
+    "plans.job.recovery": "draft",
+    "plans.job.ssd": "draft",
+    "plans.job.ram": "draft",
+    "plans.job.paste": "draft",
+    "plans.job.board": "draft",
+    "plans.job.printer": "draft",
+    "plans.group.windows": "draft",
+    "plans.group.software": "draft",
+    "plans.group.network": "draft",
+    "plans.group.security": "draft",
+    "plans.group.files": "draft",
+    "plans.group.hardware": "draft",
+    "plans.group.printers": "draft",
+    "plans.place.in_person": "draft",
+    "plans.place.office": "draft",
+    "plans.job.later": "draft",
+    "plans.price.failed": "draft",
+    "svc.unknown": "draft",
+    "svc.onsite": "draft",
+    "svc.parts": "draft",
+    "svc.count": "draft",
+    "svc.less": "draft",
+    "svc.more": "draft",
+    "svc.chosen": "draft",
+    "svc.max": "draft",
+    "svc.total": "draft",
+    "svc.total.note": "draft",
+    "svc.short": "draft",
+    "svc.changed": "draft",
+    "svc.officeonly": "draft"
   },
   "fa_changes": {
     "ai.ocr.trying": {
@@ -2774,9 +2807,9 @@
     },
     "api.error.notEnoughCredits": {
       "from": null,
-      "to": "اعتبارت برای هزینهٔ آمدن کارشناس کافی نیست. اول از «اعتبار من» اعتبار بخر.",
+      "to": "اعتبارت کافی نیست. اول از «اعتبار من» اعتبار بخر.",
       "status": "approved",
-      "note": "Money project 2 (2026-12-17): booking a technician visit holds the visit fee from credits. Approved by the owner 2026-12-18."
+      "note": "Money project 2 (2026-12-17): booking a technician visit holds the visit fee from credits. Approved by the owner 2026-12-18. 2026-12-24: the portal's approved general sentence, because urgent requests use it too."
     },
     "plans.buy.plan": {
       "from": null,
@@ -2793,24 +2826,6 @@
     "rform.urgent": {
       "from": null,
       "to": "درخواست فوری — {fee} اعتبار، کارشناس تا {minutes} دقیقه جواب می‌دهد؛ اگر نه، اعتبار برمی‌گردد.",
-      "status": "draft",
-      "note": "Money project 5 (2026-12-22): urgent option on the remote request form. Draft until the owner approves."
-    },
-    "rform.urgent.short": {
-      "from": null,
-      "to": "اعتبارت برای درخواست فوری کافی نیست.",
-      "status": "draft",
-      "note": "Money project 5 (2026-12-22): urgent option on the remote request form. Draft until the owner approves."
-    },
-    "rform.urgent.buy": {
-      "from": null,
-      "to": "خرید اعتبار",
-      "status": "draft",
-      "note": "Money project 5 (2026-12-22): urgent option on the remote request form. Draft until the owner approves."
-    },
-    "rform.urgent.without": {
-      "from": null,
-      "to": "ارسال بدون فوری",
       "status": "draft",
       "note": "Money project 5 (2026-12-22): urgent option on the remote request form. Draft until the owner approves."
     },
@@ -2903,6 +2918,300 @@
       "to": "منتظر تعیین وقت",
       "status": "draft",
       "note": "Office reservations (2026-12-23). Draft until the owner approves."
+    },
+    "credit.signin.title": {
+      "from": null,
+      "to": "برای ادامه وارد شو",
+      "status": "approved",
+      "note": "Credit check (2026-12-24): sign in and hear about the credit when a home visit or an urgent request is chosen. Approved by the owner 2026-12-24."
+    },
+    "credit.signin.text": {
+      "from": null,
+      "to": "{fee} اعتبار لازم است. شماره‌ات را بنویس تا با یک پیامک وارد شوی و اعتبارت را ببینیم.",
+      "status": "approved",
+      "note": "Credit check (2026-12-24): sign in and hear about the credit when a home visit or an urgent request is chosen. Approved by the owner 2026-12-24."
+    },
+    "credit.signin.phone": {
+      "from": null,
+      "to": "شمارهٔ موبایل",
+      "status": "approved",
+      "note": "Credit check (2026-12-24): sign in and hear about the credit when a home visit or an urgent request is chosen. Approved by the owner 2026-12-24."
+    },
+    "credit.signin.send": {
+      "from": null,
+      "to": "ارسال کد",
+      "status": "approved",
+      "note": "Credit check (2026-12-24): sign in and hear about the credit when a home visit or an urgent request is chosen. Approved by the owner 2026-12-24."
+    },
+    "credit.wait": {
+      "from": null,
+      "to": "داریم اعتبارت را می‌بینیم…",
+      "status": "approved",
+      "note": "Credit check (2026-12-24): sign in and hear about the credit when a home visit or an urgent request is chosen. Approved by the owner 2026-12-24."
+    },
+    "credit.ok": {
+      "from": null,
+      "to": "اعتبار تو {have} است؛ کافی است.",
+      "status": "approved",
+      "note": "Credit check (2026-12-24): sign in and hear about the credit when a home visit or an urgent request is chosen. Approved by the owner 2026-12-24."
+    },
+    "credit.free": {
+      "from": null,
+      "to": "این درخواست فوری با اشتراک تو رایگان است.",
+      "status": "approved",
+      "note": "Credit check (2026-12-24): sign in and hear about the credit when a home visit or an urgent request is chosen. Approved by the owner 2026-12-24."
+    },
+    "credit.short": {
+      "from": null,
+      "to": "{fee} اعتبار لازم است. تو {have} داری و {missing} کم داری.",
+      "status": "approved",
+      "note": "Credit check (2026-12-24): sign in and hear about the credit when a home visit or an urgent request is chosen. Approved by the owner 2026-12-24."
+    },
+    "credit.short.hint": {
+      "from": null,
+      "to": "بعد از خرید به همین صفحه برگرد؛ چیزهایی که نوشته‌ای می‌ماند.",
+      "status": "approved",
+      "note": "Credit check (2026-12-24): sign in and hear about the credit when a home visit or an urgent request is chosen. Approved by the owner 2026-12-24."
+    },
+    "credit.buy": {
+      "from": null,
+      "to": "خرید اعتبار",
+      "status": "approved",
+      "note": "Credit check (2026-12-24): sign in and hear about the credit when a home visit or an urgent request is chosen. Approved by the owner 2026-12-24."
+    },
+    "credit.other.visit": {
+      "from": null,
+      "to": "دستگاه را به دفتر می‌آورم",
+      "status": "approved",
+      "note": "Credit check (2026-12-24): sign in and hear about the credit when a home visit or an urgent request is chosen. Approved by the owner 2026-12-24."
+    },
+    "credit.other.urgent": {
+      "from": null,
+      "to": "بدون فوری ادامه می‌دهم",
+      "status": "approved",
+      "note": "Credit check (2026-12-24): sign in and hear about the credit when a home visit or an urgent request is chosen. Approved by the owner 2026-12-24."
+    },
+    "credit.paying": {
+      "from": null,
+      "to": "یک پرداخت تو هنوز در حال بررسی است. اگر پول از کارتت کم شده، دوباره نخر؛ نتیجه تا چند دقیقهٔ دیگر معلوم می‌شود.",
+      "status": "draft",
+      "note": "Credit check (2026-12-24): sign in and hear about the credit when a home visit or an urgent request is chosen. Draft until the owner approves."
+    },
+    "phonecode.text.credit": {
+      "from": null,
+      "to": "کد ۶ رقمی را که به {phone} پیامک شد بنویس تا وارد شوی و اعتبارت را ببینیم.",
+      "status": "draft",
+      "note": "Credit check (2026-12-24): sign in and hear about the credit when a home visit or an urgent request is chosen. Draft until the owner approves."
+    },
+    "phonecode.submit.credit": {
+      "from": null,
+      "to": "تأیید و ادامه",
+      "status": "draft",
+      "note": "Credit check (2026-12-24): sign in and hear about the credit when a home visit or an urgent request is chosen. Draft until the owner approves."
+    },
+    "plans.job.windows": {
+      "from": "نصب ویندوز و درایورها (در دفتر)",
+      "to": "نصب ویندوز و درایورها",
+      "status": "approved",
+      "note": "Services part 1 (plan approved by the owner 2026-12-26): the price table is the service list, from GET /api/services."
+    },
+    "plans.job.bsod": {
+      "from": null,
+      "to": "رفع خطای ویندوز یا صفحهٔ آبی",
+      "status": "approved",
+      "note": "Services part 1 (plan approved by the owner 2026-12-26): the price table is the service list, from GET /api/services."
+    },
+    "plans.job.slow": {
+      "from": null,
+      "to": "رفع کندی و هنگ سیستم",
+      "status": "approved",
+      "note": "Services part 1 (plan approved by the owner 2026-12-26): the price table is the service list, from GET /api/services."
+    },
+    "plans.job.boot": {
+      "from": null,
+      "to": "ویندوز بالا نمی‌آید",
+      "status": "approved",
+      "note": "Services part 1 (plan approved by the owner 2026-12-26): the price table is the service list, from GET /api/services."
+    },
+    "plans.job.software": {
+      "from": null,
+      "to": "نصب یا راه‌اندازی یک نرم‌افزار",
+      "status": "approved",
+      "note": "Services part 1 (plan approved by the owner 2026-12-26): the price table is the service list, from GET /api/services."
+    },
+    "plans.job.msoffice": {
+      "from": null,
+      "to": "نصب و تنظیم آفیس",
+      "status": "approved",
+      "note": "Services part 1 (plan approved by the owner 2026-12-26): the price table is the service list, from GET /api/services."
+    },
+    "plans.job.email": {
+      "from": null,
+      "to": "راه‌اندازی ایمیل",
+      "status": "approved",
+      "note": "Services part 1 (plan approved by the owner 2026-12-26): the price table is the service list, from GET /api/services."
+    },
+    "plans.job.internet": {
+      "from": null,
+      "to": "رفع مشکل اینترنت یا وای‌فای",
+      "status": "approved",
+      "note": "Services part 1 (plan approved by the owner 2026-12-26): the price table is the service list, from GET /api/services."
+    },
+    "plans.job.router": {
+      "from": null,
+      "to": "راه‌اندازی مودم یا روتر",
+      "status": "approved",
+      "note": "Services part 1 (plan approved by the owner 2026-12-26): the price table is the service list, from GET /api/services."
+    },
+    "plans.job.share": {
+      "from": null,
+      "to": "اشتراک فایل یا چاپگر در شبکه",
+      "status": "approved",
+      "note": "Services part 1 (plan approved by the owner 2026-12-26): the price table is the service list, from GET /api/services."
+    },
+    "plans.job.virus": {
+      "from": null,
+      "to": "ویروس‌زدایی و پاک‌سازی سیستم",
+      "status": "approved",
+      "note": "Services part 1 (plan approved by the owner 2026-12-26): the price table is the service list, from GET /api/services."
+    },
+    "plans.job.antivirus": {
+      "from": null,
+      "to": "نصب و تنظیم آنتی‌ویروس",
+      "status": "approved",
+      "note": "Services part 1 (plan approved by the owner 2026-12-26): the price table is the service list, from GET /api/services."
+    },
+    "plans.job.backup": {
+      "from": null,
+      "to": "تهیهٔ نسخهٔ پشتیبان",
+      "status": "approved",
+      "note": "Services part 1 (plan approved by the owner 2026-12-26): the price table is the service list, from GET /api/services."
+    },
+    "plans.job.transfer": {
+      "from": null,
+      "to": "انتقال فایل‌ها به کامپیوتر تازه",
+      "status": "approved",
+      "note": "Services part 1 (plan approved by the owner 2026-12-26): the price table is the service list, from GET /api/services."
+    },
+    "plans.job.recovery": {
+      "from": null,
+      "to": "بازیابی فایل پاک‌شده",
+      "status": "approved",
+      "note": "Services part 1 (plan approved by the owner 2026-12-26): the price table is the service list, from GET /api/services."
+    },
+    "plans.job.ssd": {
+      "from": null,
+      "to": "ارتقای SSD",
+      "status": "approved",
+      "note": "Services part 1 (plan approved by the owner 2026-12-26): the price table is the service list, from GET /api/services."
+    },
+    "plans.job.ram": {
+      "from": null,
+      "to": "ارتقای رم",
+      "status": "approved",
+      "note": "Services part 1 (plan approved by the owner 2026-12-26): the price table is the service list, from GET /api/services."
+    },
+    "plans.job.paste": {
+      "from": null,
+      "to": "تعویض خمیر حرارتی و سرویس فن",
+      "status": "approved",
+      "note": "Services part 1 (plan approved by the owner 2026-12-26): the price table is the service list, from GET /api/services."
+    },
+    "plans.job.board": {
+      "from": null,
+      "to": "تعمیر مادربرد و مدار تغذیه",
+      "status": "approved",
+      "note": "Services part 1 (plan approved by the owner 2026-12-26): the price table is the service list, from GET /api/services."
+    },
+    "plans.job.driver": {
+      "from": null,
+      "to": "رفع مشکل درایور یا چاپگر",
+      "status": "approved",
+      "note": "Services part 1 (plan approved by the owner 2026-12-26): the price table is the service list, from GET /api/services."
+    },
+    "plans.job.printer": {
+      "from": null,
+      "to": "راه‌اندازی چاپگر",
+      "status": "approved",
+      "note": "Services part 1 (plan approved by the owner 2026-12-26): the price table is the service list, from GET /api/services."
+    },
+    "plans.group.windows": {
+      "from": null,
+      "to": "ویندوز",
+      "status": "approved",
+      "note": "Services part 1 (plan approved by the owner 2026-12-26): the price table is the service list, from GET /api/services."
+    },
+    "plans.group.software": {
+      "from": null,
+      "to": "نرم‌افزار",
+      "status": "approved",
+      "note": "Services part 1 (plan approved by the owner 2026-12-26): the price table is the service list, from GET /api/services."
+    },
+    "plans.group.network": {
+      "from": null,
+      "to": "شبکه",
+      "status": "approved",
+      "note": "Services part 1 (plan approved by the owner 2026-12-26): the price table is the service list, from GET /api/services."
+    },
+    "plans.group.security": {
+      "from": null,
+      "to": "امنیت",
+      "status": "approved",
+      "note": "Services part 1 (plan approved by the owner 2026-12-26): the price table is the service list, from GET /api/services."
+    },
+    "plans.group.files": {
+      "from": null,
+      "to": "فایل‌ها",
+      "status": "approved",
+      "note": "Services part 1 (plan approved by the owner 2026-12-26): the price table is the service list, from GET /api/services."
+    },
+    "plans.group.hardware": {
+      "from": null,
+      "to": "سخت‌افزار",
+      "status": "approved",
+      "note": "Services part 1 (plan approved by the owner 2026-12-26): the price table is the service list, from GET /api/services."
+    },
+    "plans.group.printers": {
+      "from": null,
+      "to": "چاپگر",
+      "status": "approved",
+      "note": "Services part 1 (plan approved by the owner 2026-12-26): the price table is the service list, from GET /api/services."
+    },
+    "plans.place.in_person": {
+      "from": null,
+      "to": "فقط حضوری",
+      "status": "approved",
+      "note": "Services part 1 (plan approved by the owner 2026-12-26): the price table is the service list, from GET /api/services."
+    },
+    "plans.place.office": {
+      "from": null,
+      "to": "فقط در دفتر",
+      "status": "approved",
+      "note": "Services part 1 (plan approved by the owner 2026-12-26): the price table is the service list, from GET /api/services."
+    },
+    "plans.job.later": {
+      "from": null,
+      "to": "قیمت بعد از بررسی",
+      "status": "approved",
+      "note": "Services part 1 (plan approved by the owner 2026-12-26): the price table is the service list, from GET /api/services."
+    },
+    "plans.price.failed": {
+      "from": null,
+      "to": "قیمت تومانی الان بارگذاری نشد. کمی بعد دوباره سر بزن.",
+      "status": "approved",
+      "note": "Services part 1 (plan approved by the owner 2026-12-26): the price table is the service list, from GET /api/services."
+    },
+    "plans.jobs.title": {
+      "from": "نمونهٔ کارها",
+      "to": "خدمات و قیمت‌ها",
+      "status": "draft",
+      "note": "Services part 1: the table is no longer a sample but the whole list; draft until the owner approves."
+    },
+    "plans.jobs.caption": {
+      "from": "قیمت نمونهٔ کارها به اعتبار و تومان",
+      "to": "قیمت خدمات به اعتبار و تومان",
+      "status": "draft",
+      "note": "Services part 1: the table is no longer a sample but the whole list; draft until the owner approves."
     }
   }
 }

@@ -20,7 +20,7 @@
     function fmtHours() { return T('office.hours.text'); }
     // W2 5.8: codes the site already handles. Only these may pick a message or flow; any other code counts as none.
     // CUSTOMERS_ONLY (403, a signed-in staff browser) has its own key; its Persian text equals the old «invalid» text (audit:W1A-01).
-    const API_CODE_KEYS = { PHONE_CODE_REQUIRED: K('api.error.auth'), NOT_FOUND: K('api.error.notfound'), CUSTOMERS_ONLY: K('api.error.customersOnly'), NOT_ENOUGH_CREDITS: K('api.error.notEnoughCredits'),
+    const API_CODE_KEYS = { PHONE_CODE_REQUIRED: K('api.error.auth'), NOT_FOUND: K('api.error.notfound'), CUSTOMERS_ONLY: K('api.error.customersOnly'), PHONE_NEEDED: K('api.error.phoneNeeded'), NOT_ENOUGH_CREDITS: K('api.error.notEnoughCredits'), INVALID_SERVICES: K('svc.changed'),
       HUMAN_CHECK_FAILED: K('humancheck.failed') };
     // W2 5.8 outcome table: result = {status, code, timedOut, aborted, networkError, offlineHint}; null = silent (our own cancellation).
     // navigator.onLine is only a hint here: it picks the wording after a request has really failed, never stops one.
@@ -1472,7 +1472,7 @@
      */
     /* ROUND-2: dropdown سفارشی مودال — همان رفتار «برآورد محدودیت‌های احتمالی قطعات»
        (toggle / select / close) ولی بدون فراخوانی شبیه‌ساز گلوگاه. */
-    const MODAL_DROPDOWNS = ['remoteOsSelect', 'remoteCategorySelect', 'remoteToolSelect', 'aiProviderSelect'];
+    const MODAL_DROPDOWNS = ['remoteOsSelect', 'remoteToolSelect', 'aiProviderSelect'];
 
     function toggleModalDropdown(key) {
       playHapticSound('click');
@@ -1502,7 +1502,7 @@
       const sp = o && o.querySelector('span');
       return sp ? sp.textContent.trim() : '';
     }
-    const DROP_KEYS = ['remoteOsSelect', 'remoteCategorySelect', 'remoteToolSelect', 'aiProviderSelect'];
+    const DROP_KEYS = ['remoteOsSelect', 'remoteToolSelect', 'aiProviderSelect'];
     function syncDropLabels() {
       DROP_KEYS.forEach(key => {
         const input = document.getElementById(key), labelEl = document.getElementById(key + '-label');
@@ -1757,15 +1757,132 @@
       const row = document.getElementById('remoteUrgentRow');
       return !!row && !row.classList.contains('hidden') && document.getElementById('remoteUrgentCheck').checked;
     }
-    function sendWithoutUrgent() {
-      document.getElementById('remoteUrgentCheck').checked = false;
-      document.getElementById('remoteForm').requestSubmit();
+    /* Credit check: one routine for every option that holds credits when the request is sent (home visit, urgent). The customer signs in,
+       hears whether the credit is enough, buys or takes the free choice, and goes on. Only an early answer: the server checks again and
+       holds the credits when the request is sent, so a check that fails or is slow never stops anyone.
+       step: 'wait' | 'signin' | 'ok' | 'free' | 'short'; none = nothing to say. */
+    const CREDIT_KINDS = {
+      visit: { box: 'bookCredit', phone: 'bookPhoneInput', fee: () => VISIT_FEE, free: K('credit.other.visit'),
+        other: () => { document.querySelector('input[name="bookVisitChoice"][value="office"]').checked = true; updateBookVisitChoice(); goToBookingStep(2); } },
+      urgent: { box: 'remoteCredit', phone: 'remotePhoneInput', fee: () => (URGENT_OFFER && URGENT_OFFER.urgentFeeCredits) || 0, free: K('credit.other.urgent'),
+        other: () => { const c = document.getElementById('remoteUrgentCheck'); c.checked = false; urgentChanged(); document.getElementById('remoteSubmitBtn').focus(); } }
+    };
+    const creditState = {};   // kind -> { step, have, paying, phone, asked }
+    let signedInEarly = false;   // the check made this customer's account: the "sent" page still says the panel is ready
+    function setCredit(kind, st) { creditState[kind] = st; renderCredit(kind); }
+    function renderCredit(kind) {
+      const k = CREDIT_KINDS[kind], box = document.getElementById(k.box), st = creditState[kind], fee = k.fee() && ((st && st.fee) || k.fee());
+      const had = box.contains(document.activeElement);
+      const key = st && fee > 0 ? [st.step, st.have, st.paying, fee, curLang(), PORTAL_BASE].join('|') : '';
+      if (box.dataset.key === key) return;   // the presence answer comes every 30 seconds: what is being typed or focused stays
+      box.dataset.key = key;
+      box.replaceChildren();
+      box.hidden = !key;
+      if (!key) return;
+      const add = (parent, tag, text, cls) => { const e = document.createElement(tag); if (text) e.textContent = text; if (cls) e.className = cls; parent.append(e); return e; };
+      const nums = { fee: fmtNum(fee), have: fmtNum(st.have || 0), missing: fmtNum(fee - (st.have || 0)) };
+      box.dataset.step = st.step;
+      if (st.step === 'wait') add(box, 'p', T('credit.wait'));
+      if (st.step === 'ok') add(box, 'p', T('credit.ok', nums));
+      if (st.step === 'free') add(box, 'p', T('credit.free'));
+      if (st.step === 'signin') {
+        add(box, 'b', T('credit.signin.title'));
+        add(box, 'p', T('credit.signin.text', nums));
+        const label = add(box, 'label', T('credit.signin.phone')), input = document.createElement('input'), err = document.createElement('p');
+        Object.assign(input, { type: 'tel', id: k.box + 'Phone', value: st.phone, maxLength: 11, dir: 'ltr', inputMode: 'numeric', autocomplete: 'tel' });
+        label.htmlFor = input.id;
+        Object.assign(err, { id: k.box + 'PhoneError', className: 'pp-field-error', hidden: true });
+        input.addEventListener('input', () => { st.phone = input.value; });
+        input.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); creditSignIn(kind); } });   // the remote window is one form: Enter must not send it
+        box.append(input, err);
+        const b = add(add(box, 'div', '', 'pp-credit-acts'), 'button', T('credit.signin.send'));
+        b.type = 'button';
+        b.addEventListener('click', () => creditSignIn(kind));
+      }
+      if (st.step === 'short') {
+        add(box, 'b', T('credit.short', nums));
+        if (st.paying) add(box, 'p', T('credit.paying'));
+        const acts = document.createElement('div');
+        acts.className = 'pp-credit-acts';
+        if (PORTAL_BASE !== null) {
+          add(box, 'p', T('credit.short.hint'));
+          const a = add(acts, 'a', T('credit.buy'));
+          Object.assign(a, { href: `${PORTAL_BASE}/customer/credits?lang=${curLang()}&need=${fee - st.have}`, target: '_blank', rel: 'noopener noreferrer' });
+          add(a, 'span', ' ' + T('link.newtab'), 'sr-only');
+        }
+        const other = add(acts, 'button', T(k.free));
+        other.type = 'button';
+        other.addEventListener('click', k.other);
+        box.append(acts);
+      }
+      if (had) creditFocus(kind);   // the focused control was redrawn: the keyboard stays in the box
     }
+    const creditFocus = kind => { const b = document.getElementById(CREDIT_KINDS[kind].box); (b.querySelector('input, a, button') || b).focus(); };
+    /* true: go on. quiet: the customer came back to the tab, so nothing moves and an unanswered check leaves the box as it is. */
+    async function creditGate(kind, quiet) {
+      const k = CREDIT_KINDS[kind], was = creditState[kind], fee = k.fee(), from = document.activeElement;
+      const calm = () => { const e = document.activeElement; return e === from || e === document.body || document.getElementById(k.box).contains(e); };   // nobody is typing elsewhere
+      if (!(fee > 0) || API_BASE === null) { setCredit(kind, null); return true; }
+      const mine = { step: 'wait', asked: performance.now() };
+      if (quiet) Object.assign(mine, was, { asked: mine.asked });
+      setCredit(kind, mine);
+      let r = null;
+      try { r = await apiCall('/api/customer/credit-check', undefined, { timeout: 5000 }); } catch (_) {}
+      if (creditState[kind] !== mine) return false;   // another choice or a newer check meanwhile
+      const d = r && r.status === 200 ? r.data : null, put = st => setCredit(kind, Object.assign({ asked: mine.asked, fee: k.fee() }, st));
+      if (r && r.status === 401) {
+        customerSession = null;
+        renderCustomerSession();
+        put({ step: 'signin', phone: document.getElementById(k.phone).value });
+        if (!quiet && calm()) creditFocus(kind);
+        return false;
+      }
+      if (!d || !Number.isInteger(d.available)) {   // no answer, or staff: the server decides when the request is sent
+        if (!quiet) setCredit(kind, null);
+        return !quiet;
+      }
+      if (!customerSession) loadCustomerSession();   // signed in on another tab
+      if (kind === 'urgent' && d.freeUrgent) { put({ step: 'free' }); return true; }
+      if (d.available >= k.fee()) { put({ step: 'ok', have: d.available }); return true; }
+      put({ step: 'short', have: d.available, paying: d.paying === true });
+      if (!quiet && calm()) creditFocus(kind);
+      return false;
+    }
+    async function creditSignIn(kind) {
+      const k = CREDIT_KINDS[kind], input = document.getElementById(k.box + 'Phone'), phone = normalizeFaDigits(input.value.trim());
+      const ok = /^09[0-9]{9}$/.test(phone);
+      setFieldError(input, k.box + 'PhoneError', ok ? null : K('form.phone.invalid'));
+      if (!ok) return input.focus();
+      document.getElementById(k.phone).value = input.value.trim();   // the form below needs the same number
+      const signedIn = await requirePhoneCode(phone, input);
+      if (!signedIn) return;
+      if (signedIn === 'new') signedInEarly = true;
+      if (kind === 'visit') bookingWhereNext(); else creditGate(kind);
+    }
+    function urgentChanged() {
+      renderUrgentOffer();
+      if (urgentAsked()) creditGate('urgent'); else setCredit('urgent', null);
+    }
+    // back from the buy page: look again, for a box in sight that said "not enough", at most once in 3 seconds
+    function creditRecheck() {
+      if (document.hidden) return;
+      for (const kind in CREDIT_KINDS) {
+        const st = creditState[kind];
+        if (st && st.step === 'short' && performance.now() - st.asked >= 3000 && document.getElementById(CREDIT_KINDS[kind].box).offsetParent) creditGate(kind, true);
+      }
+    }
+    window.addEventListener('focus', creditRecheck);
+    document.addEventListener('visibilitychange', creditRecheck);
 
     /* یک تابع، همهٔ نقاط نمایش وضعیت را پر می‌کند (سه حالت: online / offline / unknown) */
     function renderPresence() {
       renderUrgentOffer();
       renderVisitFee();
+      for (const kind in CREDIT_KINDS) {
+        renderCredit(kind);
+        const st = creditState[kind];
+        if (st && st.fee !== undefined && st.step !== 'signin' && CREDIT_KINDS[kind].fee() > 0 && st.fee !== CREDIT_KINDS[kind].fee()) creditGate(kind, true);   // the fee was changed: the numbers are old
+      }
       const state = getPresenceState();
       const n = state === 'unknown' ? null : PRESENCE_ONLINE;
       const online = state === 'online';
@@ -1874,7 +1991,7 @@
       if (API_BASE === null) throw Object.assign(new Error('NO_API'), { networkError: true });   // no server configured: a connection failure
       const ctrl = new AbortController();
       let timedOut = false;
-      const timer = setTimeout(() => { timedOut = true; ctrl.abort(); }, 10000);   // 5.8: the flag is set just before abort()
+      const timer = setTimeout(() => { timedOut = true; ctrl.abort(); }, (opts && opts.timeout) || 10000);   // 5.8: the flag is set just before abort()
       try {
         const res = await fetch(API_BASE + path, {
           method: body === undefined ? 'GET' : 'POST',
@@ -1897,11 +2014,12 @@
     const apiErrorText = (r, err) => { const key = apiErrorMessageKey(apiResult(r, err)); return key ? T(key) : ''; };
     async function refreshPresence() {
       if (API_BASE === null) return setPresenceOnline(null);
+      loadServices();   // until it has answered once
       let n = null;
       if (!urgentAsked()) URGENT_OFFER = null;   // a ticked offer keeps its text through a failed poll
       try {
         const r = await apiCall('/api/presence');
-        if (r.status === 200 && r.data) { n = r.data.online; URGENT_OFFER = r.data; VISIT_FEE = r.data.visitFeeCredits || 0; setOfficeClosed(r.data.officeClosedDays, r.data.officeClosesEarly || {}); }
+        if (r.status === 200 && r.data) { n = r.data.online; URGENT_OFFER = r.data; VISIT_FEE = r.data.visitFeeCredits || 0; setVisitPrice(r.data); setOfficeClosed(r.data.officeClosedDays, r.data.officeClosesEarly || {}); }
       } catch (_) {}
       return setPresenceOnline(n);
     }
@@ -1947,7 +2065,7 @@
        instead of the login entries; in the phone menu «همکاری با ما» stays. The menu is a light disclosure (not a dialog):
        Esc, an outside click or choosing an item closes it; with a mouse it also opens on hover and closes shortly after the pointer leaves. */
     const PORTAL_LINKS = { loginCustomer: '/customer/signin', drawerLoginCustomer: '/customer/signin', loginTech: '/signin',
-      drawerLoginTech: '/signin', loginJoin: '/signup', drawerJoin: '/signup', footJoin: '/signup', menuPanel: '/customer', drawerPanel: '/customer', buyCredits: '/customer/credits', urgentBuy: '/customer/credits', bookVisitBuy: '/customer/credits', bookSummaryBuy: '/customer/credits' };
+      drawerLoginTech: '/signin', loginJoin: '/signup', drawerJoin: '/signup', footJoin: '/signup', menuPanel: '/customer', drawerPanel: '/customer', buyCredits: '/customer/credits', bookVisitBuy: '/customer/credits', bookSummaryBuy: '/customer/credits' };
     let loginHoverOpen = false, loginHoverTimer = 0;   // opened by hover (so a click keeps it open) / pending hover close
     function renderPortalLinks() {
       const on = PORTAL_BASE !== null, user = on && !!customerSession;
@@ -1961,7 +2079,7 @@
       const dn = document.getElementById('drawerName');
       if (dn) dn.textContent = name;
       const show = { loginWrap: on, loginBtn: on, loginCustomer: !user, loginTech: !user, loginJoin: !user, menuPanel: user, menuSignOut: user,
-        drawerName: !!name, drawerLoginCustomer: !user, drawerLoginTech: !user, drawerPanel: user, drawerSignOut: user, drawerJoin: on, footJoin: on, buyCredits: on, urgentBuy: on, bookVisitBuy: on, bookSummaryBuy: on };
+        drawerName: !!name, drawerLoginCustomer: !user, drawerLoginTech: !user, drawerPanel: user, drawerSignOut: user, drawerJoin: on, footJoin: on, buyCredits: on, bookVisitBuy: on, bookSummaryBuy: on };
       for (const id in show) { const el = document.getElementById(id); if (el) el.hidden = !(on && show[id]); }
       // W2 5.6: portal links carry the shown language (?lang=fa|en); the portal validates it on its own (P2)
       const I = window.PoshtibanI18n, lang = I && typeof I.shown === 'function' && I.shown() === 'en' ? 'en' : 'fa';
@@ -1969,6 +2087,17 @@
       for (const a of document.querySelectorAll("a[data-plan]")) a.href = planBuyHref(a.dataset.plan);
       closeLoginMenu();
     }
+    /* A signed-in customer's links to the portal say so for this press (#from-site): the portal then gets the sign-in from our server
+       and asks for no second SMS code. The link itself keeps the plain address (to copy or to open in another way). */
+    function openSignedIn(e) {
+      const a = e.button !== 2 && e.target.closest && e.target.closest('a[href]');
+      if (!a || !customerSession || !PORTAL_BASE || !a.href.startsWith(PORTAL_BASE + '/customer') || a.hash) return;
+      const plain = a.href;
+      a.href = plain + '#from-site';
+      setTimeout(() => { a.href = plain; }, 0);
+    }
+    document.addEventListener('click', openSignedIn, true);
+    document.addEventListener('auxclick', openSignedIn, true);   // the middle button
     function closeLoginMenu(focusBack) {
       const btn = document.getElementById('loginBtn'), menu = document.getElementById('loginMenu');
       clearTimeout(loginHoverTimer);
@@ -2023,6 +2152,8 @@
       if (!r || r.status !== 200) return;   // still signed in on the server: keep showing it
       const was = customerSession;
       customerSession = null;
+      signedInEarly = false;
+      for (const kind in CREDIT_KINDS) setCredit(kind, null);
       renderCustomerSession();
       // F-a: the next person on a shared computer must not see the number and name the session filled in;
       // anything the visitor typed themselves (a different name) stays
@@ -2037,12 +2168,14 @@
        false when closed. Everything typed stays in the form underneath. */
     const PHONE_CODE_COPY = { wrong: K('phonecode.wrong'), tooMany: K('phonecode.toomany') };   // keys
     let phoneCodeState = null;   // { phone, field, done, timer } while the popup is open
-    function requirePhoneCode(phone) {
+    /* back: the field of a credit check. Nothing is sent after that code, so the window says so, and a close goes back to the field. */
+    function requirePhoneCode(phone, back) {
       return new Promise(done => {
-        const field = CUSTOMER_FIELDS.map(([id]) => document.getElementById(id)).find(e => e && e.offsetParent !== null);
-        phoneCodeState = { phone, field, done, timer: null };
+        const field = back || CUSTOMER_FIELDS.map(([id]) => document.getElementById(id)).find(e => e && e.offsetParent !== null);
+        phoneCodeState = { phone, field, back, done, timer: null };
         document.getElementById('phoneCodeText').textContent =
-          T('phonecode.text', { phone: fmtDigits(phone) });
+          T(back ? K('phonecode.text.credit') : K('phonecode.text'), { phone: fmtDigits(phone) });
+        document.getElementById('phoneCodeSubmit').textContent = T(back ? K('phonecode.submit.credit') : K('phonecode.submit'));
         const input = document.getElementById('phoneCodeInput');
         input.value = '';
         const modal = document.getElementById('phoneCodeModal');
@@ -2121,7 +2254,7 @@
       if (ok || !st.field) return;
       // The dialog helper hands focus back to the send button, which is disabled while the request waits:
       // «شماره را اشتباه زدم» goes to the phone field; any other close goes to the re-enabled send button.
-      if (editNumber) queueMicrotask(() => st.field.focus());
+      if (editNumber || st.back) queueMicrotask(() => st.field.focus());
       else setTimeout(() => { const b = st.field.form && st.field.form.querySelector('[type="submit"]'); if (b) b.focus(); });
     }
 
@@ -2136,7 +2269,7 @@
       const sig = JSON.stringify(body);
       if (!pendingRequestKey || pendingRequestKey.sig !== sig) pendingRequestKey = { sig, key: newRequestKey() };
       body = Object.assign({}, body, { clientKey: pendingRequestKey.key });
-      let newPanel = false;
+      let newPanel = signedInEarly;
       try {
         // W1-1: post first; the server asks for a code (401) only when this browser is not signed in. The page's own
         // idea of the session can be stale (signed in on another tab, or the first session check failed).
@@ -2151,10 +2284,12 @@
         }
         if (r.status === 201 && r.data && /^PC-[A-Z0-9]{6}$/.test(r.data.code)) {
           pendingRequestKey = null;
+          signedInEarly = false;
           if (!customerSession) await loadCustomerSession();   // signed in elsewhere: the server filed it under that number
           lastSubmittedLast4 = (customerSession ? customerSession.phone : body.phone).slice(-4);
           return { ok: true, code: r.data.code, newPanel };
         }
+        if (apiResult(r).code === 'INVALID_SERVICES') { servicesAt = 0; await loadServices(); }   // a service was changed or withdrawn meanwhile
         // 5.8: the status row decides; the server's own text is never shown (only a whitelisted code may pick a flow)
         return { ok: false, message: apiErrorText(r), code: apiResult(r).code };
       } catch (e) {
@@ -2258,7 +2393,7 @@
 
     /* Hero: the four sample answers (approved copy) and where each "next step" leads. */
     const HERO_PROBLEMS = {
-      bsod: { label: K('hero.p.bsod.label'), causes: K('hero.p.bsod.causes'), self: K('hero.p.bsod.self'), next: K('hero.p.bsod.next'), go: () => openRemoteModal() },
+      bsod: { label: K('hero.p.bsod.label'), causes: K('hero.p.bsod.causes'), self: K('hero.p.bsod.self'), next: K('hero.p.bsod.next'), go: () => openRemoteModal('bsod') },
       slow: { label: K('hero.p.slow.label'), causes: K('hero.p.slow.causes'), self: K('hero.p.slow.self'), next: K('hero.p.slow.next'), go: () => openBookingModal('ssd') },
       wifi: { label: K('hero.p.wifi.label'), causes: K('hero.p.wifi.causes'), self: K('hero.p.wifi.self'), next: K('hero.p.wifi.next'), go: () => openBookingModal() },
       fan: { label: K('hero.p.fan.label'), causes: K('hero.p.fan.causes'), self: K('hero.p.fan.self'), next: K('hero.p.fan.next'), go: () => openBookingModal('thermal') }
@@ -2580,7 +2715,8 @@
       });
     }
 
-    /* QA-4 (U-01): prices — the one place to change them. creditToman is the value of one credit (about one minute of a
+    /* QA-4 (U-01): prices. The credit price and the services come from the server (loadServices below); the numbers here are its defaults,
+       shown when the page is opened as a file (backend/test/pricing.test.ts keeps them in step). creditToman is the value of one credit (about one minute of a
        technician's work); every Toman figure on the page is computed from it.
        Research 2026-10-29 (Iran first): the 1405 national ICT tariff base is 595,000 Toman per person-hour before role
        coefficients; Tehran market remote support 350–500k Toman for the first hour; software install 100–300k, driver fixes
@@ -2600,14 +2736,61 @@
         { key: 'office', name: K('plans.office.name'), credits: 900, off: 10, who: K('plans.office.who'), featured: true }
       ],
       planPerks: [K('plans.perk.free'), K('plans.perk.queue')],
-      jobs: [
-        [K('plans.job.software'), 30],
-        [K('plans.job.driver'), 30],
-        [K('plans.job.virus'), 60],
-        [K('plans.job.windows'), 90],
-        [K('plans.job.visit'), 50]
-      ]   // the urgent fee is a server setting; the request form shows it
+      groups: [['windows', K('plans.group.windows')], ['software', K('plans.group.software')], ['network', K('plans.group.network')], ['security', K('plans.group.security')], ['files', K('plans.group.files')], ['hardware', K('plans.group.hardware')], ['printers', K('plans.group.printers')]],
+      places: { in_person: K('plans.place.in_person'), office: K('plans.place.office') },
+      services: [   // group, name, credits (null: priced after the check), place
+        ['windows', K('plans.job.windows'), 90, 'in_person'],
+        ['windows', K('plans.job.bsod'), 45, 'any'],
+        ['windows', K('plans.job.slow'), 45, 'any'],
+        ['windows', K('plans.job.boot'), 60, 'in_person'],
+        ['software', K('plans.job.software'), 30, 'any'],
+        ['software', K('plans.job.msoffice'), 30, 'any'],
+        ['software', K('plans.job.email'), 30, 'any'],
+        ['network', K('plans.job.internet'), 45, 'any'],
+        ['network', K('plans.job.router'), 45, 'in_person'],
+        ['network', K('plans.job.share'), 45, 'any'],
+        ['security', K('plans.job.virus'), 60, 'any'],
+        ['security', K('plans.job.antivirus'), 30, 'any'],
+        ['files', K('plans.job.backup'), 45, 'any'],
+        ['files', K('plans.job.transfer'), 60, 'any'],
+        ['files', K('plans.job.recovery'), null, 'office'],
+        ['hardware', K('plans.job.ssd'), 60, 'in_person'],
+        ['hardware', K('plans.job.ram'), 30, 'in_person'],
+        ['hardware', K('plans.job.paste'), 60, 'in_person'],
+        ['hardware', K('plans.job.board'), null, 'office'],
+        ['printers', K('plans.job.driver'), 30, 'any'],
+        ['printers', K('plans.job.printer'), 30, 'any']
+      ],
+      visitCredits: 50   // the urgent fee is a server setting; the request form shows it
     };
+    /* 'wait': the server was asked, 'ok': it answered, 'fail': no answer. priceState is the credit price (from either answer below), listState the services.
+       A Toman amount shows only when both its credits and the credit price came from the server: never an old one. */
+    let priceState = API_BASE === null ? 'ok' : 'wait', listState = priceState, visitKnown = API_BASE === null;
+    let SERVICES = null, servicesAt = 0;   // the server's list; null: the built-in one
+    const tomanNum = (n, state = 'ok') => { const s = priceState === 'ok' ? state : priceState; return s === 'ok' ? fmtNum(n) : s === 'wait' ? '…' : '—'; };
+    function setCreditToman(v) {
+      if (!(v > 0) || (priceState === 'ok' && v === PRICING.creditToman)) return;
+      PRICING.creditToman = v; priceState = 'ok';
+      renderPricing(); renderVisitFee();
+    }
+    // the presence answer carries the visit cost and the credit price too: a tab left open follows a change
+    function setVisitPrice(d) {
+      if (Number.isInteger(d.visitFeeCredits) && !(visitKnown && d.visitFeeCredits === PRICING.visitCredits)) { visitKnown = true; PRICING.visitCredits = d.visitFeeCredits; renderPricing(); }
+      setCreditToman(d.creditToman);
+    }
+    // asked with every presence poll until it answers, then every 5 minutes
+    async function loadServices() {
+      if (API_BASE === null || (SERVICES && Date.now() - servicesAt < 300000)) return;
+      try {
+        const r = await apiCall('/api/services');
+        if (r.status === 200 && r.data && Array.isArray(r.data.services)) { SERVICES = r.data.services; servicesAt = Date.now(); listState = 'ok'; setCreditToman(r.data.creditToman); renderServicePicks(); return renderPricing(); }
+      } catch (_) {}
+      if (listState !== 'wait') return;   // an older answer stays
+      listState = 'fail';
+      if (priceState === 'wait') priceState = 'fail';
+      renderServicePicks();
+      renderPricing();
+    }
     const roundToman = t => Math.round(t / 1000) * 1000;
     function creditsPrice(credits) {
       const tier = PRICING.volumeDiscount.find(d => credits >= d.from);
@@ -2629,9 +2812,10 @@
         out.dataset.state = 'error';
         return;
       }
+      out.dataset.state = 'ok';
+      if (priceState !== 'ok') { out.textContent = priceState === 'wait' ? '…' : T('plans.price.failed'); return; }
       const p = creditsPrice(n);
       out.textContent = T('unit.toman', { n: fmtNum(p.toman) }) + (p.off ? T('calc.off', { n: fmtNum(p.off) }) : '');
-      out.dataset.state = 'ok';
     }
 
     /** money project 3: a monthly plan's button opens «اعتبار من» with that plan picked, in the shown language. */
@@ -2642,26 +2826,124 @@
 
     function renderPricing() {
       const P = PRICING;
-      document.querySelectorAll('[data-price="creditToman"]').forEach(el => { el.textContent = fmtNum(P.creditToman); });
+      document.querySelectorAll('[data-price="creditToman"]').forEach(el => { el.textContent = tomanNum(P.creditToman); });
+      document.getElementById('priceNote')?.toggleAttribute('hidden', listState !== 'fail');
       document.querySelectorAll('[data-price="freeMinutes"]').forEach(el => { el.textContent = fmtNum(P.freeDiagnosisMinutes); });
       document.querySelectorAll('[data-price="customRange"]').forEach(el => { el.textContent = T('calc.range.short', { min: fmtNum(P.custom.min), max: fmtNum(P.custom.max) }); });
       const jobs = document.getElementById('priceJobs');
-      if (jobs) jobs.innerHTML = P.jobs.map(([name, c]) =>
-        `<tr><th scope="row">${mdEscape(T(name))}</th><td>${fmtNum(c)}</td><td>${fmtNum(roundToman(c * P.creditToman))}</td></tr>`).join('');
+      if (jobs) {
+        const en = curLang() === 'en', list = SERVICES ? SERVICES.map(x => [x.group, (en && x.nameEn) || x.name, x.credits, x.place, (en && x.aboutEn) || x.about]) : P.services.map(([g, name, ...x]) => [g, T(name), ...x]);
+        const row = (name, c, small, state) => `<tr><th scope="row">${mdEscape(name)}${small.filter(Boolean).map(x => `<small>${mdEscape(x)}</small>`).join('')}</th>`
+          + (c === null ? `<td colspan="2">${mdEscape(T('plans.job.later'))}</td>` : `<td>${fmtNum(c)}</td><td>${tomanNum(c * P.creditToman, state)}</td>`) + '</tr>';
+        const table = (label, rows) => `<table class="pp-price-table"><caption class="sr-only">${mdEscape(label)} – ${mdEscape(T('plans.jobs.caption'))}</caption><thead><tr><th scope="col">${mdEscape(T('plans.jobs.col.job'))}</th>`
+          + `<th scope="col">${mdEscape(T('plans.jobs.col.credits'))}</th><th scope="col">${mdEscape(T('plans.jobs.col.toman'))}</th></tr></thead><tbody>${rows}</tbody></table>`;
+        // a new answer or language draws the list again: the open group and the keyboard stay where they were
+        const drawn = jobs.children.length > 0, open = jobs.querySelector('details[open]')?.dataset.group, at = document.activeElement?.closest?.('#priceJobs details')?.dataset.group;
+        const groups = P.groups.map(([g, label]) => [g, T(label), list.filter(x => x[0] === g)]).filter(x => x[2].length);
+        jobs.innerHTML = groups.map(([g, label, rows], i) => `<details class="pp-price-group" name="price-group" data-group="${g}"${(drawn ? g === open : i === 0) ? ' open' : ''}><summary>${mdEscape(label)}</summary>`
+          + table(label, rows.map(([, name, c, place, about]) => row(name, c, [about, P.places[place] && T(P.places[place])], listState)).join('')) + '</details>').join('')
+          + (P.visitCredits > 0 ? table(T('plans.job.visit'), row(T('plans.job.visit'), P.visitCredits, [], visitKnown ? 'ok' : 'wait')).replace('<thead>', '<thead class="sr-only">') : '');
+        if (at) jobs.querySelector(`details[data-group="${at}"] summary`)?.focus();
+      }
       const packs = document.getElementById('pricePacks');
       if (packs) packs.innerHTML = P.packs.map(c => {
         const p = creditsPrice(c);
-        return `<div class="pp-pack"><b>${mdEscape(T('credit.cap.chip', { n: fmtNum(c) }))}</b><span class="pp-price">${fmtNum(p.toman)} <small>${mdEscape(T('unit.toman.word'))}</small></span>`
+        return `<div class="pp-pack"><b>${mdEscape(T('credit.cap.chip', { n: fmtNum(c) }))}</b><span class="pp-price">${tomanNum(p.toman)} <small>${mdEscape(T('unit.toman.word'))}</small></span>`
           + (p.off ? `<span class="pp-off">${mdEscape(T('price.off', { n: fmtNum(p.off) }))}</span>` : `<span class="pp-off pp-off-none">${mdEscape(T('price.off.none'))}</span>`) + '</div>';
       }).join('');
       const plans = document.getElementById('pricePlans');
       if (plans) plans.innerHTML = P.plans.map(pl =>
         `<div class="pp-plan${pl.featured ? ' is-featured' : ''}">${pl.featured ? `<span class="pp-plan-tag">${mdEscape(T('plans.popular'))}</span>` : ''}<span class="pp-plan-name">${mdEscape(T('plans.name', { name: T(pl.name) }))}</span>`
-        + `<span class="pp-price">${fmtNum(planPrice(pl))} <small>${mdEscape(T('plans.permonth'))}</small></span>`
+        + `<span class="pp-price">${tomanNum(planPrice(pl))} <small>${mdEscape(T('plans.permonth'))}</small></span>`
         + `<ul><li>${mdEscape(T('plans.credits', { n: fmtNum(pl.credits), hours: fmtNum(Math.round(pl.credits / 60)) }))}</li><li>${mdEscape(T(pl.who))}</li>`
         + P.planPerks.map(x => `<li>${mdEscape(T(x))}</li>`).join('') + '</ul>'
         + (PORTAL_BASE === null ? '' : `<a class="pp-btn" data-plan="${pl.key}" data-portal href="${mdEscape(planBuyHref(pl.key))}">${mdEscape(T('plans.buy.plan'))}</a>`) + '</div>').join('');
       updateCreditCalc();
+    }
+
+    /* Choosing services in both request windows (portal: ServicePicker.tsx). One choice for both, so moving from remote to in-person keeps it.
+       Without the server's list there is only the first option: the technician looks first. */
+    const SVC_MAX = 10, SVC_COUNT = 20;
+    // problems chosen elsewhere on the page, by the list's own names
+    const SVC_NAMES = { ssd: 'ارتقای SSD', thermal: 'تعویض خمیر حرارتی و سرویس فن', ram: 'ارتقای رم', mobo: 'تعمیر مادربرد و مدار تغذیه', bsod: 'رفع خطای ویندوز یا صفحهٔ آبی' };
+    const SVC_WORDS = { ssd: K('plans.job.ssd'), thermal: K('plans.job.paste'), ram: K('plans.job.ram'), mobo: K('plans.job.board'), bsod: K('plans.job.bsod') };
+    let svcChosen = {}, svcWant = null, svcHave = null, svcFor = null, svcSaid = null;   // id → how many; a key of SVC_NAMES until the list is here; the customer's credits once asked; the window that chose; words the page wrote itself
+    const svcSuits = (s, type) => type !== 'remote' || s.place === 'any';
+    const svcPicked = type => (SERVICES || []).filter(s => svcChosen[s.id] && svcSuits(s, type));
+    const svcBody = type => svcPicked(type).map(s => ({ id: s.id, count: svcChosen[s.id] }));
+    const svcLimit = s => Math.min(SVC_COUNT, s.credits ? Math.floor(3000 / s.credits) : SVC_COUNT);   // as the server: at most 3,000 credits a service
+    const svcTotal = type => svcPicked(type).reduce((n, s) => n + (s.credits || 0) * svcChosen[s.id], 0);
+    /** A window opens with this problem (or none) chosen. */
+    function svcStart(key) {
+      if (svcSaid && svcSaid.el.value === svcSaid.text) svcSaid.el.value = '';
+      svcSaid = null; svcChosen = {}; svcWant = Object.hasOwn(SVC_NAMES, key ?? '') ? key : null;
+    }
+    function svcFindWanted(now) {
+      if (!svcWant || (!SERVICES && listState !== 'fail' && !now)) return;
+      const s = (SERVICES || []).find(x => x.name === SVC_NAMES[svcWant]);
+      if (s) svcChosen[s.id] = 1;
+      else {   // no list, or the service is gone: the problem goes along in words, where the visitor sees it
+        const el = document.getElementById(svcWant === 'bsod' ? 'remoteProblemInput' : 'bookOtherServiceInput');
+        if (!el.value.trim()) { el.value = T(SVC_WORDS[svcWant]); svcSaid = { el, text: el.value }; }
+      }
+      svcWant = null;
+    }
+    function renderServicePick(boxId, type) {
+      const box = document.getElementById(boxId + 'List'), sum = document.getElementById(boxId + 'Sum');   // the sum stays the same element, so a screen reader hears its changes
+      if (!box) return;
+      svcFindWanted();
+      const en = curLang() === 'en', picked = svcPicked(type), total = svcTotal(type), full = picked.length >= SVC_MAX, name = s => (en && s.nameEn) || s.name;
+      const at = document.activeElement?.closest?.('#' + boxId) ? document.activeElement.id : null;
+      const tick = (id, on, off, call, text) => `<label class="pp-svc-pick"><input type="checkbox" id="${id}"${on ? ' checked' : ''}${off ? ' disabled' : ''} ${call}><span>${text}</span></label>`;
+      const row = s => {
+        const ok = svcSuits(s, type), n = ok ? svcChosen[s.id] || 0 : 0, id = `${boxId}-${mdEscape(s.id)}`, of = `data-id="${mdEscape(s.id)}"`;
+        const step = (d, icon, key, off) => `<button type="button" id="${id}-${icon}" ${of} data-step="${d}" data-onclick="svcStep(this)" aria-label="${mdEscape(T(key, { name: name(s) }))}"${off ? ' disabled' : ''}><svg class="pp-ic" aria-hidden="true" focusable="false"><use href="#ic-${icon}"/></svg></button>`;
+        return '<li>' + tick(id, n > 0, !ok || (full && !n), `${of} data-onchange="svcTick(this)"`, `<b>${mdEscape(name(s))}</b>${PRICING.places[s.place] ? ` <small>${mdEscape(T(PRICING.places[s.place]))}</small>` : ''}`)
+          + `<span class="pp-svc-price">${mdEscape(s.credits === null ? T('plans.job.later') : T('credit.cap.chip', { n: fmtNum(s.credits) }))}</span>`
+          + ((en && s.aboutEn) || s.about ? `<p>${mdEscape((en && s.aboutEn) || s.about)}</p>` : '')
+          + (n ? `<p class="pp-svc-count"><span>${mdEscape(T('svc.count'))}</span>${step(-1, 'minus', 'svc.less', n <= 1)}<b>${fmtNum(n)}</b>${step(1, 'plus', 'svc.more', n >= svcLimit(s))}</p>` : '')
+          + (ok ? '' : `<p><button type="button" class="pp-btn-ghost pp-svc-go" ${of} data-onclick="svcOnsite(this)" aria-label="${mdEscape(T('svc.onsite') + ': ' + name(s))}">${mdEscape(T('svc.onsite'))}</button></p>`) + '</li>';
+      };
+      const drawn = !!box.querySelector('details'), open = [...(box.querySelectorAll?.('details[open]') || [])].map(d => d.dataset.group);
+      box.innerHTML = tick(boxId + '-none', !picked.length, false, 'data-onchange="svcNone()"', `<b>${mdEscape(T('svc.unknown'))}</b>`)
+        + PRICING.groups.map(([g, label]) => {
+          const list = (SERVICES || []).filter(s => s.group === g), mine = list.filter(s => picked.includes(s)).length;
+          return list.length ? `<details class="pp-price-group" data-group="${g}"${(drawn ? open.includes(g) : mine) ? ' open' : ''}><summary id="${boxId}-g-${g}"><span>${mdEscape(T(label))}${mine ? ` <small>${mdEscape(T('svc.chosen', { n: fmtNum(mine) }))}</small>` : ''}</span></summary>`
+            + `<ul>${list.map(row).join('')}</ul>${g === 'hardware' ? `<p class="pp-win-hint">${mdEscape(T('svc.parts'))}</p>` : ''}</details>` : '';
+        }).join('');
+      const said = (full ? `<p>${mdEscape(T('svc.max'))}</p>` : '')
+        + (total ? `<p><b>${mdEscape(T('svc.total', { n: fmtNum(total), toman: tomanNum(total * PRICING.creditToman, listState) }))}</b> ${mdEscape(T('svc.total.note'))}</p>` : '')
+        + (total && svcHave !== null && svcHave < total ? `<p>${mdEscape(T('svc.short', { n: fmtNum(total - svcHave) }))}</p>` : '');
+      if (sum.innerHTML !== said) sum.innerHTML = said;
+      if (at) {   // everything was drawn again: the keyboard stays where it was, or on the service's tick when its button is off now
+        const el = document.getElementById(at);
+        (el && !el.disabled ? el : document.getElementById(at.replace(/-(minus|plus)$/, '')) || document.getElementById(boxId + '-none'))?.focus();
+      }
+    }
+    function renderServicePicks() {
+      renderServicePick('remoteServices', 'remote'); renderServicePick('bookServices', 'onsite');
+      const count = document.getElementById('bookSelectedCountText');
+      if (count) count.textContent = bookCountText();
+      updateBookVisitChoice(); bookingSummaryTexts();   // a list that comes or changes later: the other steps say the same
+    }
+    /** What the customer is short of, said early; asked once per window and only when signed in. The request can be sent either way. */
+    async function svcCredit() {
+      if (API_BASE === null || !customerSession || svcHave !== null || !Object.keys(svcChosen).length) return;
+      try { const r = await apiCall('/api/customer/credit-check'); if (r.status === 200 && Number.isInteger(r.data?.available)) { svcHave = r.data.available; renderServicePicks(); } } catch (_) {}
+    }
+    function svcSet(next) { playHapticSound('click'); svcWant = null; svcChosen = next; renderServicePicks(); svcCredit(); }
+    function svcNone() { svcSet({}); }
+    function svcToggle(id) { const { [id]: had, ...rest } = svcChosen; svcSet(had ? rest : { ...rest, [id]: 1 }); }
+    function svcCount(id, d) { svcSet({ ...svcChosen, [id]: Math.min(svcLimit(SERVICES.find(s => s.id === id)), Math.max(1, (svcChosen[id] || 1) + d)) }); }
+    function svcTick(el) { svcToggle(el.dataset.id); }
+    function svcStep(el) { svcCount(el.dataset.id, Number(el.dataset.step)); }
+    /** «درخواست حضوری می‌دهم» on a service that can't be done remotely: the booking window with everything chosen and written so far. */
+    function svcOnsite(el) {
+      const id = el.dataset.id;
+      if (svcPicked('onsite').length < SVC_MAX) svcChosen = { ...svcChosen, [id]: svcChosen[id] || 1 };
+      const told = document.getElementById('bookOtherServiceInput'), problem = document.getElementById('remoteProblemInput').value;
+      if (!told.value.trim()) told.value = problem;
+      closeRemoteModal(); openBookingModal(null, true);
     }
 
     // Remote-support panels: closed by tap on phones; at 900 px and up always open and not closable (no ::details-content, older browsers)
@@ -2759,19 +3041,10 @@
       }
     }
 
-    const SERVICES_CATALOG = {
-      ssd: { name: "ارتقای SSD", type: "خدمت" },
-      thermal: { name: "تعویض خمیر حرارتی و سرویس فن", type: "خدمت" },
-      ram: { name: "ارتقای رم", type: "خدمت" },
-      mobo: { name: "تعمیر مادربرد و مدار تغذیه", type: "خدمت" },
-other: { name: "کار دیگر", type: "توضیح تو" }
-    };
-
-    let selectedBookingServiceIds = new Set();
     let selectedBookingDateStr = "";
     let selectedBookingTimeStr = "۱۰:۰۰ الی ۱۳:۰۰";
 
-    function openBookingModal(preselectedServiceKey) {
+    function openBookingModal(serviceKey, keepServices) {
       playHapticSound('click');
       const modal = document.getElementById("bookingModal");
       if (!modal) return;
@@ -2793,22 +3066,11 @@ other: { name: "کار دیگر", type: "توضیح تو" }
       goToBookingStep(1, true);
 
       // W1-11: without a service (hero Wi-Fi step, general «رزرو نوبت حضوری» buttons) nothing is preselected
-      selectedBookingServiceIds = preselectedServiceKey && SERVICES_CATALOG[preselectedServiceKey]
-        ? new Set([preselectedServiceKey]) : new Set();
-      syncOtherServiceField();
-      updateBookingServiceCardsUI();
-    }
-
-    /* ROUND-3: گزینهٔ «سایر خدمات» فیلد توضیح را باز/بسته می‌کند */
-    function syncOtherServiceField() {
-      const wrap = document.getElementById('bookOtherServiceWrap');
-      if (!wrap) return;
-      const on = selectedBookingServiceIds.has('other');
-      wrap.classList.toggle('hidden', !on);
-      if (on) {
-        const ta = document.getElementById('bookOtherServiceInput');
-        if (ta && !ta.value) ta.focus();
-      }
+      if (keepServices !== true) svcStart(serviceKey);
+      svcFor = 'onsite';
+      svcHave = null;
+      document.getElementById('bookServicesList').innerHTML = '';   // drawn afresh: the groups with a choice open
+      renderServicePicks(); svcCredit();
     }
 
     function closeBookingModal() {
@@ -2819,39 +3081,6 @@ other: { name: "کار دیگر", type: "توضیح تو" }
         layerClose(modal);
       }
       unlockBodyScroll();
-    }
-
-    function toggleBookingService(serviceId) {
-      playHapticSound('click');
-      if (selectedBookingServiceIds.has(serviceId)) {
-        if (selectedBookingServiceIds.size > 1) {
-          selectedBookingServiceIds.delete(serviceId);
-        } else {
-          showToast(T('booking.toast.pickone'));
-          return;
-        }
-      } else {
-        selectedBookingServiceIds.add(serviceId);
-      }
-      syncOtherServiceField();
-      updateBookingServiceCardsUI();
-    }
-
-    function updateBookingServiceCardsUI() {
-      
-      Object.keys(SERVICES_CATALOG).forEach(id => {
-        const card = document.getElementById(`serviceCard_${id}`);
-        if (!card) return;
-        const isSelected = selectedBookingServiceIds.has(id);
-        card.setAttribute("aria-pressed", String(isSelected));   // site.css draws the chosen look from it
-      });
-
-      const countText = document.getElementById("bookSelectedCountText");
-      
-      if (countText) countText.textContent = selectedBookingServiceIds.size === 0
-        ? T('booking.count.none')
-        : bookCountText();
-      
     }
 
     function bookDiagnosedIssue() {
@@ -3183,13 +3412,8 @@ other: { name: "کار دیگر", type: "توضیح تو" }
         const otherRow = document.getElementById('bookSummaryOtherRow');
         const otherText = document.getElementById('bookSummaryOtherText');
         const otherVal = ((document.getElementById('bookOtherServiceInput') || {}).value || '').trim();
-        if (otherRow) otherRow.classList.toggle('hidden', !selectedBookingServiceIds.has('other'));
+        if (otherRow) otherRow.classList.toggle('hidden', !otherVal);
         if (otherText) otherText.textContent = otherVal || T('booking.summary.noother');
-
-        
-        selectedBookingServiceIds.forEach(id => {
-          
-        });
 
         if (timeSummary) timeSummary.textContent = T('booking.summary.time', { date: bookingDateLabel(selectedBookingDateObj) });
         if (countSummary) countSummary.textContent = bookCountText();
@@ -3205,8 +3429,8 @@ other: { name: "کار دیگر", type: "توضیح تو" }
       return el ? el.value : 'office';
     }
     function bookCountText() {
-      const n = selectedBookingServiceIds.size;
-      return T(n === 1 && curLang() === 'en' ? K('booking.count.one') : K('booking.count'), { n: fmtNum(n) });   // English only: Persian has no plural
+      const n = svcPicked('onsite').length;
+      return !n ? T('svc.unknown') : T(n === 1 && curLang() === 'en' ? K('booking.count.one') : K('booking.count'), { n: fmtNum(n) });   // English only: Persian has no plural
     }
     function bookPriceText() {
       return VISIT_FEE > 0 && getBookVisitChoice() === 'visit' ? T('booking.summary.price.visit', { credits: fmtNum(VISIT_FEE) }) : T('booking.summary.price');
@@ -3223,8 +3447,12 @@ other: { name: "کار دیگر", type: "توضیح تو" }
       document.getElementById('bookSummaryPriceText').textContent = bookPriceText();
     }
     function updateBookVisitChoice() {
-      const wrap = document.getElementById('bookAddressWrap');
+      const wrap = document.getElementById('bookAddressWrap'), home = document.querySelector('input[name="bookVisitChoice"][value="visit"]');
+      home.disabled = svcPicked('onsite').some(s => s.place === 'office');   // the server refuses it too
+      if (home.disabled && home.checked) document.querySelector('input[name="bookVisitChoice"][value="office"]').checked = true;
+      document.getElementById('bookOfficeOnly').classList.toggle('hidden', !home.disabled);
       const visit = getBookVisitChoice() === 'visit';
+      if (!visit) setCredit('visit', null);
       renderVisitFee();
       if (wrap) wrap.classList.toggle('hidden', !visit);
       if (visit && wrap?.offsetParent) window.bookMap?.show();   // the first request to our map service comes with this choice, not before
@@ -3284,16 +3512,7 @@ other: { name: "کار دیگر", type: "توضیح تو" }
         return;
       }
 
-      if (selectedBookingServiceIds.has('other')) {
-        const otherVal = (document.getElementById('bookOtherServiceInput') || {}).value || '';
-        if (otherVal.trim().length < 4) {
-          goToBookingStep(1);
-          showToast(T('booking.toast.other'));
-          const ta = document.getElementById('bookOtherServiceInput');
-          if (ta) ta.focus();
-          return;
-        }
-      }
+      if (!bookWhatOk()) { goToBookingStep(1); bookWhatOk(true); return; }
       const day = selectedBookingDateObj;
       const closedMeanwhile = () => { goToBookingStep(2); showToast(T('booking.toast.dayclosed')); };
       if (day && !officeSlotOpen(day.jy, day.jm, day.jd, selectedBookingTimeStr === '۱۰:۰۰ الی ۱۳:۰۰' ? 0 : 1)) {   // the office closed while this window was open
@@ -3316,15 +3535,14 @@ other: { name: "کار دیگر", type: "توضیح تو" }
         return;
       }
 
-      const SERVICE_NAMES = { ssd: 'ارتقای SSD', thermal: 'تعویض خمیر حرارتی و سرویس فن', ram: 'ارتقای رم', mobo: 'تعمیر مادربرد و مدار تغذیه', other: 'کار دیگر' };
       const otherText = ((document.getElementById('bookOtherServiceInput') || {}).value || '').trim();
-      const description = [deviceModel && `دستگاه: ${deviceModel}`, selectedBookingServiceIds.has('other') && otherText && `توضیح: ${otherText}`]
+      const description = [deviceModel && `دستگاه: ${deviceModel}`, otherText && `توضیح: ${otherText}`]
         .filter(Boolean).join('\n').slice(0, 1000);
       const btn = document.getElementById("bookSubmitBtn");
       if (btn) btn.disabled = true;
       const result = await submitServiceRequest({
         type: 'onsite', name: clientName, phone: clientPhone,
-        category: Array.from(selectedBookingServiceIds).map(id => SERVICE_NAMES[id] || id).join('، ').slice(0, 200),
+        services: svcBody('onsite'),
         description, preferredDay: bookingIsoDay(day), preferredDate: selectedBookingDateStr, preferredSlot: selectedBookingTimeStr,
         visitChoice, address: visitChoice === 'visit' ? bookAddress() : undefined,
         location: visitChoice === 'visit' ? window.bookMap?.point() || undefined : undefined
@@ -3335,11 +3553,19 @@ other: { name: "کار دیگر", type: "توضیح تو" }
         closedMeanwhile();
         return;
       }
+      if (!result.ok && result.code === 'INVALID_SERVICES') { goToBookingStep(1); showToast(result.message); return; }
+      if (!result.ok && result.code === 'NOT_ENOUGH_CREDITS') {   // spent meanwhile: the same box, with fresh numbers
+        await refreshPresence();   // the fee may have been changed, or never have arrived
+        goToBookingStep('where', true);
+        if (await creditGate('visit')) showToast(result.message);
+        return;
+      }
       if (!result.ok) {
         showFormError('bookSubmitError', result.message);   // F-01: shown once, under the form (a toast covered the button on phones)
         return;
       }
       playHapticSound('success');
+      setCredit('visit', null);   // the next request asks again
 
       const successCode = document.getElementById("bookSuccessCode");
       const successName = document.getElementById("bookSuccessName");
@@ -3357,6 +3583,7 @@ other: { name: "کار دیگر", type: "توضیح تو" }
         ? T('booking.success.visit')
         : T('booking.success.office');
       if (officeRow) officeRow.classList.toggle('hidden', visitChoice === 'visit');
+      document.getElementById('bookOtherServiceInput').value = '';   // the next booking says its own
       if (visitChoice === 'visit') {   // another visit in the same page may be to another home
         ['bookAddressInput', 'bookPlateInput', 'bookUnitInput'].forEach(id => { document.getElementById(id).value = ''; });
         window.bookMap?.reset();
@@ -3799,8 +4026,11 @@ other: { name: "کار دیگر", type: "توضیح تو" }
     /* Remote Modal Handlers */
     // the contact radios; the form reads the hidden field, whose value is the Persian word staff see
     function pickRemoteChannel(radio) { document.getElementById('remoteChannelSelect').value = radio.value; }
-    function openRemoteModal() {
+    function openRemoteModal(serviceKey) {
       playHapticSound('click');
+      if (serviceKey || svcFor !== 'remote') svcStart(serviceKey);   // closed and opened again: the choices stay; another window's don't come along
+      svcFor = 'remote';
+      svcHave = null;
       const modal = document.getElementById("remoteModal");
       if (!modal) return;
       const formView = document.getElementById("remoteFormView");
@@ -3808,6 +4038,8 @@ other: { name: "کار دیگر", type: "توضیح تو" }
       if (formView) formView.classList.remove("hidden");
       if (successView) successView.classList.add("hidden");
       renderPresence();
+      document.getElementById('remoteServicesList').innerHTML = '';   // drawn afresh: the groups with a choice open
+      renderServicePicks(); svcCredit();
       modal.classList.remove("hidden");
       modal.classList.add("grid");
       layerOpen(modal, document.activeElement);
@@ -3871,14 +4103,12 @@ other: { name: "کار دیگر", type: "توضیح تو" }
     async function handleRemoteSubmit(e) {
       e.preventDefault();
       showFormError('remoteSubmitError', '');
-      const urgentShort = document.getElementById('remoteUrgentShort'), urgent = urgentAsked();
-      urgentShort.classList.add('hidden');
+      const urgent = urgentAsked();
       if (validateRemoteForm()) return;
 
       const nameEl = document.getElementById("remoteNameInput");
       const phoneEl = document.getElementById("remotePhoneInput");
       const osEl = document.getElementById("remoteOsSelect");
-      const catEl = document.getElementById("remoteCategorySelect");
       const toolEl = document.getElementById("remoteToolSelect");
       const problemEl = document.getElementById("remoteProblemInput");
       const channelEl = document.getElementById("remoteChannelSelect");
@@ -3887,7 +4117,7 @@ other: { name: "کار دیگر", type: "توضیح تو" }
       const clientName = nameEl ? nameEl.value.trim() : "";
       const phone = normalizeFaDigits(phoneEl ? phoneEl.value.trim() : "");
       const osLabel = osEl ? osEl.value : "سایر / نمی‌دانم";
-      const category = catEl ? catEl.value : "سایر";
+      const what = svcPicked('remote').map(x => x.name).join('، ');
       const tool = toolEl ? toolEl.value : "";
       const problem = problemEl ? problemEl.value.trim() : "";
       const channel = channelEl ? channelEl.value : "تماس تلفنی";
@@ -3900,21 +4130,23 @@ other: { name: "کار دیگر", type: "توضیح تو" }
       if (btn) btn.disabled = true;
       let result;
       try {
+      if (urgent && creditState.urgent && !['ok', 'free'].includes(creditState.urgent.step) && !(await creditGate('urgent'))) return;
       result = await submitServiceRequest({
         ...(urgent ? { urgent } : {}),
-        type: 'remote', name: clientName, phone, os: osLabel, category, tool: TOOL_KEYS[tool] || 'unknown',
+        type: 'remote', name: clientName, phone, os: osLabel, services: svcBody('remote'), tool: TOOL_KEYS[tool] || 'unknown',
         contactMethod: CONTACT_KEYS[channel] || 'phone', consent: true, description: problem
       });
       } finally { if (btn) btn.disabled = false; }   // 5.8: the loading state always clears
-      if (!result.ok && urgent && result.code === 'NOT_ENOUGH_CREDITS') { urgentShort.classList.remove('hidden'); return; }
+      if (!result.ok && urgent && result.code === 'NOT_ENOUGH_CREDITS' && !(await creditGate('urgent'))) return;
       if (!result.ok) {
         showFormError('remoteSubmitError', result.message);   // F-01: shown once, under the form (a toast covered the button on phones)
         return;
       }
+      svcStart();   // the next request chooses again
       const code = result.code;
       const promise = urgent && URGENT_OFFER ? T('rsuccess.next.urgent', { minutes: fmtNum(URGENT_OFFER.urgentMinutes) }) : '';
       document.getElementById('remoteUrgentCheck').checked = false;   // the next request decides again
-      renderUrgentOffer();
+      urgentChanged();
 
       const codeEl = document.getElementById("remoteSuccessCode");
       const nextEl = document.getElementById("remoteSuccessNext");
@@ -3941,7 +4173,7 @@ other: { name: "کار دیگر", type: "توضیح تو" }
       }
 
       if (handoffEl) {
-        const summary = `درخواست پشتیبانی ریموت ${code}%0Aنام: ${encodeURIComponent(clientName)}%0Aموبایل: ${phone}%0Aسیستم: ${encodeURIComponent(osLabel)}%0Aمشکل: ${encodeURIComponent(category)} — ${encodeURIComponent(problem)}%0Aابزار: ${encodeURIComponent(tool)}`;
+        const summary = `درخواست پشتیبانی ریموت ${code}%0Aنام: ${encodeURIComponent(clientName)}%0Aموبایل: ${phone}%0Aسیستم: ${encodeURIComponent(osLabel)}%0Aمشکل: ${encodeURIComponent([what, problem].filter(Boolean).join(' — '))}%0Aابزار: ${encodeURIComponent(tool)}`;
         let html = "";
         if (SITE_CONTACT.whatsapp) {
           html += `<a href="https://wa.me/${SITE_CONTACT.whatsapp}?text=${summary}" target="_blank" rel="noopener noreferrer" class="px-3.5 py-2 rounded-full bg-green-500/10 text-green-600 dark:text-green-400 text-[11px] font-bold hover:bg-green-500/20 transition">${mdEscape(T('rsuccess.whatsapp'))}</a>`;
@@ -4049,7 +4281,6 @@ other: { name: "کار دیگر", type: "توضیح تو" }
       benchTexts(benchType);
       ramTexts();
       updateDiagnosticReport();
-      updateBookingServiceCardsUI();
 
       // R1: saved theme, or auto = the device setting
       initializeTheme();
@@ -4108,7 +4339,7 @@ other: { name: "کار دیگر", type: "توضیح تو" }
     function onLanguageChange() {
       const parts = [renderCustomerSession, renderPresence, renderOfficeNow, renderIntakeHours, updateThemeUI, renderPricing, syncDropLabels,
         runBottleneckSimulation, () => benchTexts(benchType), ramTexts, heroRelabel, renderAiKeyStatus, updateChecklistProgress,
-        updateBookingServiceCardsUI, updateIntakeCheckboxesState, updateBookVisitChoice,
+        renderServicePicks, updateIntakeCheckboxesState, updateBookVisitChoice,
         () => stepsShow(stepsIndex),
         () => { const on = document.querySelector('#faqFilters .pp-filter[aria-pressed="true"]'); if (on) faqFilter(on.dataset.cat); },
         () => { if (diagStandard) updateDiagnosticReport(); },
@@ -4155,8 +4386,15 @@ other: { name: "کار دیگر", type: "توضیح تو" }
     function trackFromBookingSuccess() {
       openTrackingModalWithCode(document.getElementById('bookSuccessCode').textContent, lastSubmittedLast4);
     }
+    // without a chosen service the technician needs a few words
+    function bookWhatOk(show) {
+      const el = document.getElementById('bookOtherServiceInput'), ok = svcPicked('onsite').length > 0 || el.value.trim().length >= 4;
+      if (show && !ok) { showToast(T('booking.toast.other')); el.focus(); }
+      return ok;
+    }
     function bookingStep1Next() {
-      if (selectedBookingServiceIds.size) goToBookingStep('where'); else showToast(T('booking.toast.pickone'));
+      if (svcWant) { svcFindWanted(true); renderServicePicks(); }   // still no list: the problem goes on in words, and a late list changes nothing
+      if (bookWhatOk(true)) goToBookingStep('where');
     }
     // the address as staff read it: the street, then the plate and the unit when given
     function bookAddress() {
@@ -4171,7 +4409,12 @@ other: { name: "کار دیگر", type: "توضیح تو" }
       if (show && !ok) el.focus();
       return ok && (getBookVisitChoice() !== 'visit' || !window.bookMap || window.bookMap.ok(show));
     }
-    function bookingWhereNext() { if (bookWhereOk(true)) goToBookingStep(2); }
+    async function bookingWhereNext() {
+      if (!bookWhereOk(true)) return;
+      if (getBookVisitChoice() === 'visit' && !(await creditGate('visit'))) return;
+      // the window may have been closed, or the choice or address changed, while the server answered
+      if (document.getElementById('bookingStepWhere').offsetParent && bookWhereOk(true)) goToBookingStep(2);
+    }
     function dimLabelWhenUnchecked(input) {
       input.closest('label').classList.toggle('opacity-60', !input.checked);
     }

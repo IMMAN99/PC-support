@@ -599,11 +599,6 @@
     .dark :is(a, button, input, textarea, select, [role="button"], [tabindex]):focus-visible {
       outline-color: var(--accent) !important;
     }
-    /* حلقهٔ فوکوس روی کارت‌های انتخاب خدمات کمی ضخیم‌تر، چون هدف بزرگ‌تری دارند */
-    #bookingModal [id^="serviceCard_"]:focus-visible {
-      outline-width: 3px !important;
-      outline-offset: 3px !important;
-    }
     /* ===== DESIGN-STEP1 — لایهٔ جلای نهایی (گام ۱) =====
        D-01 پرتو محیطی هیرو · D-02 ورود نرم اسکرولی · D-03 بلندشدن کارت · D-05 درز گرادیانی
        همه درون‌خطی (صفر درخواست بیرونی)، سبک، و با احترام به prefers-reduced-motion.
@@ -1280,7 +1275,7 @@
   </section>
 
   <!-- QA-4 (U-01, owner request 2026-10-29): prices. Every Toman figure is computed in assets/js/site/app.js from
-       PRICING.creditToman (one place to change); the markup only holds the structure. -->
+       PRICING.creditToman, which the server sets (GET /api/services); the markup only holds the structure. -->
   <section id="plans" class="pp-wrap pp-sec pp-rv" aria-labelledby="plansTitle">
     <div class="pp-sec-head">
       <div class="pp-sec-title">
@@ -1290,14 +1285,11 @@
       <span class="pp-credit-rate"><span data-i18n="plans.rate.1">هر اعتبار =</span> <b data-price="creditToman"></b> <span data-i18n="plans.rate.2">تومان</span></span>
     </div>
 
+    <p id="priceNote" class="pp-fine" role="status" data-i18n="plans.price.failed" hidden>قیمت تومانی الان بارگذاری نشد. کمی بعد دوباره سر بزن.</p>
     <div class="pp-price-grid">
       <div class="pp-price-card">
-        <h3 data-i18n="plans.jobs.title">نمونهٔ کارها</h3>
-        <table class="pp-price-table">
-          <caption class="sr-only" data-i18n="plans.jobs.caption">قیمت نمونهٔ کارها به اعتبار و تومان</caption>
-          <thead><tr><th scope="col" data-i18n="plans.jobs.col.job">کار</th><th scope="col" data-i18n="plans.jobs.col.credits">اعتبار</th><th scope="col" data-i18n="plans.jobs.col.toman">تومان</th></tr></thead>
-          <tbody id="priceJobs"></tbody>
-        </table>
+        <h3 data-i18n="plans.jobs.title">خدمات و قیمت‌ها</h3>
+        <div id="priceJobs"></div>
         <p class="pp-fine text-brand-gray" data-i18n="plans.jobs.note">قیمت قطعه یا نرم‌افزاری که باید خریده شود جداست و پیش از خرید گفته می‌شود. اگر مشکل حل نشود، اعتبار برمی‌گردد.</p>
         <p class="pp-fine" data-i18n="plans.offer">اولین کار پولی‌ات را با ۵۰٪ تخفیف انجام می‌دهیم.</p>
       </div>
@@ -1555,36 +1547,10 @@
       <div id="bookingStep1" class="pp-win-body">
         <h3 data-i18n="booking.step1.title">چه کاری لازم داری؟</h3>
         <p class="pp-win-lead" data-i18n="booking.step1.lead">یک یا چند مورد را انتخاب کن:</p>
-        <div class="pp-opts">
-          <button type="button" id="serviceCard_ssd" data-onclick="toggleBookingService('ssd')" aria-pressed="false" class="booking-service-card pp-opt">
-            <span class="pp-opt-ic"><svg class="pp-ic" aria-hidden="true" focusable="false"><use href="#ic-ssd"/></svg></span>
-            <span class="pp-opt-t"><b data-i18n="booking.service.ssd.title">ارتقای SSD</b><span data-i18n="booking.service.ssd.text">همراه با انتقال ویندوز و فایل‌ها به حافظهٔ جدید</span></span>
-            <span class="pp-opt-tick"><svg class="pp-ic" aria-hidden="true" focusable="false"><use href="#ic-check"/></svg></span>
-          </button>
-          <button type="button" id="serviceCard_thermal" data-onclick="toggleBookingService('thermal')" aria-pressed="false" class="booking-service-card pp-opt">
-            <span class="pp-opt-ic"><svg class="pp-ic" aria-hidden="true" focusable="false"><use href="#ic-fan"/></svg></span>
-            <span class="pp-opt-t"><b data-i18n="booking.service.thermal.title">تعویض خمیر حرارتی و سرویس فن</b><span data-i18n="booking.service.thermal.text">برای داغ شدن، صدای زیاد فن یا خاموش شدن ناگهانی</span></span>
-            <span class="pp-opt-tick"><svg class="pp-ic" aria-hidden="true" focusable="false"><use href="#ic-check"/></svg></span>
-          </button>
-          <button type="button" id="serviceCard_ram" data-onclick="toggleBookingService('ram')" aria-pressed="false" class="booking-service-card pp-opt">
-            <span class="pp-opt-ic"><svg class="pp-ic" aria-hidden="true" focusable="false"><use href="#ic-ram"/></svg></span>
-            <span class="pp-opt-t"><b data-i18n="booking.service.ram.title">ارتقای رم</b><span data-i18n="booking.service.ram.text">اول سازگاری رم با سیستمت را بررسی می‌کنیم</span></span>
-            <span class="pp-opt-tick"><svg class="pp-ic" aria-hidden="true" focusable="false"><use href="#ic-check"/></svg></span>
-          </button>
-          <button type="button" id="serviceCard_mobo" data-onclick="toggleBookingService('mobo')" aria-pressed="false" class="booking-service-card pp-opt">
-            <span class="pp-opt-ic"><svg class="pp-ic" aria-hidden="true" focusable="false"><use href="#ic-chip"/></svg></span>
-            <span class="pp-opt-t"><b data-i18n="booking.service.mobo.title">تعمیر مادربرد و مدار تغذیه</b><span data-i18n="booking.service.mobo.text">برای روشن نشدن یا خاموش شدن‌های ناگهانی</span></span>
-            <span class="pp-opt-tick"><svg class="pp-ic" aria-hidden="true" focusable="false"><use href="#ic-check"/></svg></span>
-          </button>
-          <button type="button" id="serviceCard_other" data-onclick="toggleBookingService('other')" aria-pressed="false" class="booking-service-card pp-opt">
-            <span class="pp-opt-ic"><svg class="pp-ic" aria-hidden="true" focusable="false"><use href="#ic-pen"/></svg></span>
-            <span class="pp-opt-t"><b data-i18n="booking.service.other.title">کار دیگر</b><span data-i18n="booking.service.other.text">مشکلت را خودت توضیح بده</span></span>
-            <span class="pp-opt-tick"><svg class="pp-ic" aria-hidden="true" focusable="false"><use href="#ic-check"/></svg></span>
-          </button>
-        </div>
+        <div id="bookServices" class="pp-svc" role="group" aria-label="چه کاری لازم داری؟" data-i18n-attr="aria-label:booking.step1.title"><div id="bookServicesList"></div><div id="bookServicesSum" class="pp-svc-sum" role="status"></div></div>
 
-        <!-- Free-text detail for «سایر خدمات» -->
-        <div id="bookOtherServiceWrap" class="hidden">
+        <!-- in their own words; needed when no service is chosen -->
+        <div id="bookOtherServiceWrap">
           <label for="bookOtherServiceInput" data-i18n="booking.other.label">مشکلت را بنویس</label>
           <textarea id="bookOtherServiceInput" rows="3" placeholder="مثلاً مدل دستگاه، کد خطا یا مشکلی که می‌بینی…"
                      data-i18n-attr="placeholder:booking.other.placeholder"></textarea>
@@ -1612,6 +1578,7 @@
               <span class="pp-opt-t"><b data-i18n="booking.where.visit">کارشناس پیش من بیاید</b><span data-i18n="booking.where.visit.area">فعلاً فقط داخل تهران</span></span>
             </label>
         </div>
+        <p id="bookOfficeOnly" class="pp-win-hint hidden" data-i18n="svc.officeonly">این کار فقط در دفتر انجام می‌شود.</p>
         <div id="bookAddressWrap" class="hidden">
           <!-- the map (assets/js/site/map.js): shown only when the server has Neshan's keys -->
           <div id="bookMapWrap" hidden>
@@ -1646,6 +1613,7 @@
           <p id="bookVisitFeeText"></p>
           <a id="bookVisitBuy" class="pp-tap" target="_blank" rel="noopener noreferrer" data-portal hidden data-i18n="booking.visit.buy">خرید اعتبار</a>
         </div>
+        <div id="bookCredit" class="pp-win-note pp-credit" role="status" tabindex="-1" hidden></div><!-- filled by renderCredit() -->
         <div class="pp-win-ft">
           <button type="button" data-onclick="goToBookingStep(1)"><svg class="pp-arw" data-arrow="back" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 12h14M13 6l6 6-6 6"></path></svg><span data-i18n="booking.where.back">بازگشت</span></button>
           <button type="button" data-onclick="bookingWhereNext()"><span data-i18n="booking.where.next">ادامه: انتخاب زمان</span><svg class="pp-arw" data-arrow="next" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M19 12H5M11 6l-6 6 6 6"></path></svg></button>
@@ -1925,48 +1893,7 @@
         <form id="remoteForm" data-onsubmit="handleRemoteSubmit(event)" class="pp-win-body" novalidate>
           <section class="pp-part" aria-labelledby="remotePart1">
             <h4 id="remotePart1" data-i18n="rform.part.problem">مشکل تو</h4>
-            <div>
-              <label for="remoteCategorySelect-trigger" data-i18n="rform.category.label">نوع مشکل</label>
-              <div class="relative" id="remoteCategorySelectContainer">
-                <input type="hidden" id="remoteCategorySelect" value="خطاهای ویندوز و صفحهٔ آبی">
-                <button type="button" data-onclick="toggleModalDropdown('remoteCategorySelect')" id="remoteCategorySelect-trigger" aria-haspopup="listbox" aria-expanded="false" aria-controls="remoteCategorySelect-menu" class="pp-drop">
-                  <span id="remoteCategorySelect-label">خطاهای ویندوز و صفحهٔ آبی</span>
-                  <svg id="remoteCategorySelect-arrow" class="w-4 h-4 text-brand-gray transition-transform duration-200" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path>
-                  </svg>
-                </button>
-                <div id="remoteCategorySelect-menu" role="listbox" class="hidden absolute left-0 right-0 top-full mt-1.5 z-40 bg-white/95 dark:bg-[#1c1c1e]/95 backdrop-blur-xl border border-black/[0.08] dark:border-white/[0.1] rounded-2xl shadow-xl p-1.5 space-y-1">
-                  <button type="button" role="option" aria-selected="true" data-onclick="selectModalDropdownOption('remoteCategorySelect', 'خطاهای ویندوز و صفحهٔ آبی', 'خطاهای ویندوز و صفحهٔ آبی')" class="remoteCategorySelect-opt w-full text-right px-3 py-2 rounded-xl text-xs text-brand-dark dark:text-white transition flex items-center justify-between bg-brand-blue/10 text-brand-blue font-bold" data-value="خطاهای ویندوز و صفحهٔ آبی">
-                    <span data-i18n="rform.category.windows">خطاهای ویندوز و صفحهٔ آبی</span>
-                    <span class="check-icon text-brand-blue font-bold"><svg class="pp-ic" aria-hidden="true" focusable="false"><use href="#ic-check"/></svg></span>
-                  </button>
-                  <button type="button" role="option" aria-selected="false" data-onclick="selectModalDropdownOption('remoteCategorySelect', 'شبکه، اینترنت و وای‌فای', 'شبکه، اینترنت و وای‌فای')" class="remoteCategorySelect-opt w-full text-right px-3 py-2 rounded-xl text-xs text-brand-dark dark:text-white transition flex items-center justify-between hover:bg-brand-blue/10 hover:text-brand-blue" data-value="شبکه، اینترنت و وای‌فای">
-                    <span data-i18n="rform.category.network">شبکه، اینترنت و وای‌فای</span>
-                    <span class="check-icon hidden text-brand-blue font-bold"><svg class="pp-ic" aria-hidden="true" focusable="false"><use href="#ic-check"/></svg></span>
-                  </button>
-                  <button type="button" role="option" aria-selected="false" data-onclick="selectModalDropdownOption('remoteCategorySelect', 'نرم‌افزار، آفیس و ایمیل', 'نرم‌افزار، آفیس و ایمیل')" class="remoteCategorySelect-opt w-full text-right px-3 py-2 rounded-xl text-xs text-brand-dark dark:text-white transition flex items-center justify-between hover:bg-brand-blue/10 hover:text-brand-blue" data-value="نرم‌افزار، آفیس و ایمیل">
-                    <span data-i18n="rform.category.software">نرم‌افزار، آفیس و ایمیل</span>
-                    <span class="check-icon hidden text-brand-blue font-bold"><svg class="pp-ic" aria-hidden="true" focusable="false"><use href="#ic-check"/></svg></span>
-                  </button>
-                  <button type="button" role="option" aria-selected="false" data-onclick="selectModalDropdownOption('remoteCategorySelect', 'ویروس، بدافزار و امنیت', 'ویروس، بدافزار و امنیت')" class="remoteCategorySelect-opt w-full text-right px-3 py-2 rounded-xl text-xs text-brand-dark dark:text-white transition flex items-center justify-between hover:bg-brand-blue/10 hover:text-brand-blue" data-value="ویروس، بدافزار و امنیت">
-                    <span data-i18n="rform.category.security">ویروس، بدافزار و امنیت</span>
-                    <span class="check-icon hidden text-brand-blue font-bold"><svg class="pp-ic" aria-hidden="true" focusable="false"><use href="#ic-check"/></svg></span>
-                  </button>
-                  <button type="button" role="option" aria-selected="false" data-onclick="selectModalDropdownOption('remoteCategorySelect', 'درایور و سخت‌افزار', 'درایور و سخت‌افزار')" class="remoteCategorySelect-opt w-full text-right px-3 py-2 rounded-xl text-xs text-brand-dark dark:text-white transition flex items-center justify-between hover:bg-brand-blue/10 hover:text-brand-blue" data-value="درایور و سخت‌افزار">
-                    <span data-i18n="rform.category.drivers">درایور و سخت‌افزار</span>
-                    <span class="check-icon hidden text-brand-blue font-bold"><svg class="pp-ic" aria-hidden="true" focusable="false"><use href="#ic-check"/></svg></span>
-                  </button>
-                  <button type="button" role="option" aria-selected="false" data-onclick="selectModalDropdownOption('remoteCategorySelect', 'نسخهٔ پشتیبان و بازیابی فایل', 'نسخهٔ پشتیبان و بازیابی فایل')" class="remoteCategorySelect-opt w-full text-right px-3 py-2 rounded-xl text-xs text-brand-dark dark:text-white transition flex items-center justify-between hover:bg-brand-blue/10 hover:text-brand-blue" data-value="نسخهٔ پشتیبان و بازیابی فایل">
-                    <span data-i18n="rform.category.backup">نسخهٔ پشتیبان و بازیابی فایل</span>
-                    <span class="check-icon hidden text-brand-blue font-bold"><svg class="pp-ic" aria-hidden="true" focusable="false"><use href="#ic-check"/></svg></span>
-                  </button>
-                  <button type="button" role="option" aria-selected="false" data-onclick="selectModalDropdownOption('remoteCategorySelect', 'سایر', 'سایر')" class="remoteCategorySelect-opt w-full text-right px-3 py-2 rounded-xl text-xs text-brand-dark dark:text-white transition flex items-center justify-between hover:bg-brand-blue/10 hover:text-brand-blue" data-value="سایر">
-                    <span data-i18n="rform.category.other">سایر</span>
-                    <span class="check-icon hidden text-brand-blue font-bold"><svg class="pp-ic" aria-hidden="true" focusable="false"><use href="#ic-check"/></svg></span>
-                  </button>
-                </div>
-              </div>
-            </div>
+            <div id="remoteServices" class="pp-svc" role="group" aria-label="چه کاری لازم داری؟" data-i18n-attr="aria-label:booking.step1.title"><div id="remoteServicesList"></div><div id="remoteServicesSum" class="pp-svc-sum" role="status"></div></div>
             <div>
               <label for="remoteProblemInput" data-i18n="rform.problem.label">مشکلت را کوتاه بنویس</label>
               <textarea id="remoteProblemInput" rows="2" maxlength="1000" placeholder="مثلاً بعد از آپدیت، صدای سیستم قطع شده یا پرینتر در شبکه دیده نمی‌شود" data-i18n-attr="placeholder:rform.problem.placeholder"></textarea>
@@ -2078,15 +2005,11 @@
             <!-- urgent option: shown by renderUrgentOffer() only while a technician is free to answer -->
           <div id="remoteUrgentRow" class="hidden">
             <label class="pp-win-tick">
-              <input type="checkbox" id="remoteUrgentCheck" class="mt-0.5 shrink-0">
+              <input type="checkbox" id="remoteUrgentCheck" class="mt-0.5 shrink-0" data-onchange="urgentChanged()">
               <span id="remoteUrgentText"></span>
             </label>
           </div>
-          <div id="remoteUrgentShort" role="alert" class="hidden text-sm font-semibold text-rose-500 dark:text-rose-400 leading-relaxed">
-            <p data-i18n="rform.urgent.short">اعتبارت برای درخواست فوری کافی نیست.</p>
-            <a id="urgentBuy" class="pp-tap px-1 underline font-bold text-brand-blue" target="_blank" rel="noopener noreferrer" data-portal hidden data-i18n="rform.urgent.buy">خرید اعتبار</a>
-            <button type="button" class="pp-tap px-1 underline font-bold text-brand-blue" data-onclick="sendWithoutUrgent()" data-i18n="rform.urgent.without">ارسال بدون فوری</button>
-          </div>
+          <div id="remoteCredit" class="pp-win-note pp-credit" role="status" tabindex="-1" hidden></div><!-- filled by renderCredit() -->
 
           <p id="remoteSubmitError" role="alert" class="hidden text-sm font-semibold text-rose-500 dark:text-rose-400 leading-relaxed"></p>
           </section>

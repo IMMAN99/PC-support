@@ -69,7 +69,7 @@ describe("finance and billing pages", () => {
     serve(FINANCE, { "/api/admin/adjustments/a2/approve": () => [403, { message: "POLICY_DENIED:over-limit-needs-md", statusCode: 403 }], "/api/admin/adjustments": () => [200, ADJ] });
     show("/admin/adjustments");
     fireEvent.click(await screen.findByRole("button", { name: "تأیید" }));
-    expect(await screen.findByText("بالاتر از سقف فقط مدیرعامل می‌تواند تأیید کند.")).toBeTruthy();
+    expect(await screen.findByText("بالاتر از سقف فقط مدیر کل می‌تواند تأیید کند.")).toBeTruthy();
   });
   it("adjustment form: a refund picks one of the customer's purchases", async () => {
     serve(BILLING, {
@@ -98,23 +98,23 @@ describe("finance and billing pages", () => {
 
   const FIN2 = { roles: ["finance_manager"], actions: [...FINANCE.actions, "prices.edit", "disputes.view", "disputes.decide", "jobs.view", "debts.view", "debts.record"] };
   const BILL2 = { roles: ["billing"], actions: [...BILLING.actions, "disputes.view", "jobs.view", "debts.view"] };
-  const PRICES = [{ id: "p1", name: "نصب یا راه‌اندازی یک نرم‌افزار", kind: "remote", credits: 30, active: true }];
+  const PRICES = [{ id: "p1", name: "نصب یا راه‌اندازی یک نرم‌افزار", nameEn: null, about: null, aboutEn: null, group: "software", place: "any", credits: 30, sort: 10, active: true }];
   const DISPUTES = [{ id: "d1", status: "open", reason: "مشکل هنوز هست", note: null, createdAt: "2026-12-17T08:00:00Z", decidedAt: null, quoteId: "q1", kind: "job",
     credits: 30, payMethod: "credits", tomanValue: 210000, quoteStatus: "done", requestCode: "PC-1", technicianName: "سارا" }];
   it("finance edits a price", async () => {
-    serve(FIN2, { "/api/admin/prices": () => [200, PRICES] });
+    serve(FIN2, { "/api/admin/prices": () => [200, PRICES], "/api/services": () => [200, { creditToman: 7000 }] });
     show("/admin/prices");
     fireEvent.click(await screen.findByRole("button", { name: "ویرایش نصب یا راه‌اندازی یک نرم‌افزار" }));
-    fireEvent.change(screen.getByLabelText("اعتبار"), { target: { value: "۳۵" } });
+    fireEvent.change(screen.getByLabelText(/^اعتبار/), { target: { value: "۳۵" } });
     fireEvent.click(screen.getByRole("button", { name: "ذخیره" }));
-    await waitFor(() => expect(calls.find((c) => c.method === "PATCH")?.body).toEqual({ name: "نصب یا راه‌اندازی یک نرم‌افزار", credits: 35 }));
+    await waitFor(() => expect(calls.find((c) => c.method === "PATCH")?.body).toEqual({ name: "نصب یا راه‌اندازی یک نرم‌افزار", nameEn: "", about: "", aboutEn: "", group: "software", place: "any", credits: 35, sort: 10 }));
   });
   it("billing sees prices read-only", async () => {
-    serve(BILL2, { "/api/admin/prices": () => [200, PRICES] });
+    serve(BILL2, { "/api/admin/prices": () => [200, PRICES], "/api/services": () => [200, { creditToman: 7000 }] });
     show("/admin/prices");
     expect(await screen.findByText("نصب یا راه‌اندازی یک نرم‌افزار")).toBeTruthy();
     expect(screen.queryByRole("button", { name: /ویرایش/ })).toBeNull();
-    expect(screen.queryByRole("button", { name: "افزودن کار" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "افزودن خدمت" })).toBeNull();
   });
   it("finance lands on disputes and approves one with a note", async () => {
     serve(FIN2, { "/api/admin/disputes": (m) => m === "GET" ? [200, DISPUTES] : [200, { id: "d1", status: "approved" }] });

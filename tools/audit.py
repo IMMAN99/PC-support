@@ -58,6 +58,8 @@ async def api_route(route):
     if path == "/api/presence" and req.method == "GET":
         return await (reply(503, {"message": "API_UNREACHABLE"}) if API["presence"] is None
                       else reply(200, {"online": API["presence"]}))
+    if path == "/api/services" and req.method == "GET":   # what a new server answers
+        return await reply(200, json.loads((ROOT / "tools/fixtures/services.json").read_text(encoding="utf-8")))
     if path == "/api/map" and req.method == "GET":   # a server without map keys: the booking form has no map
         return await reply(200, {"key": None})
     if path == "/api/human-check" and req.method == "GET":   # a real SHA-256 puzzle (answer 7, maxNumber 50); the mocked POST routes never verify it
@@ -601,7 +603,7 @@ async def main():
         # remote request form: fields exist, idempotent accept-path saves a ticket
         form_ok = await pg.evaluate("""() => {
             openRemoteModal();
-            const need = ['remoteNameInput','remotePhoneInput','remoteOsSelect','remoteCategorySelect',
+            const need = ['remoteNameInput','remotePhoneInput','remoteOsSelect','remoteServices',
                           'remoteToolSelect','remoteProblemInput','remoteChannelSelect','remoteConsentCheck'];
             const missing = need.filter(id => !document.getElementById(id));
             return { missing, hasForm: !!document.getElementById('remoteFormView'),
@@ -747,7 +749,7 @@ async def main():
                             value: document.getElementById('remoteOsSelect').value,
                             closed: document.getElementById('remoteOsSelect-menu').classList.contains('hidden'),
                             expanded: trigger.getAttribute('aria-expanded') };
-            const sameLook = ['remoteOsSelect', 'remoteCategorySelect', 'remoteToolSelect'].every(k => document.getElementById(k + '-trigger').className === 'pp-drop');   // one look for every dropdown of the window
+            const sameLook = ['remoteOsSelect', 'remoteToolSelect'].every(k => document.getElementById(k + '-trigger').className === 'pp-drop');   // one look for every dropdown of the window
             document.getElementById('remoteNameInput').value = 'آزمون راند ۲';
             document.getElementById('remotePhoneInput').value = '09000000000';
             document.getElementById('remoteConsentCheck').checked = true;
@@ -813,7 +815,7 @@ async def main():
         # ---------- F-06 / F-07: keyboard-reachable interactive elements ----------
         k = await pg.evaluate("""() => ({
             divOnclick: document.querySelectorAll('div[data-onclick]:not(#aiDrawerScrim), span[data-onclick]').length,
-            serviceCardsBtn: [...document.querySelectorAll('[id^=serviceCard_]')].filter(e => e.tagName === 'BUTTON').length,
+            serviceTicks: (openBookingModal(), closeBookingModal(), [...document.querySelectorAll('#bookServices li input[type=checkbox]')].filter(e => e.labels.length).length),
             uploadLabel: !!document.querySelector('label[for="aiImageFileInput"]') ||
                          (() => { const z = document.getElementById('dropZoneArea');
                                   return !!z && z.getAttribute('role') === 'button' && z.tabIndex >= 0; })(),
@@ -822,7 +824,7 @@ async def main():
         })""")
         # drawer B: #aiDrawerScrim (a div[data-onclick]) is an aria-hidden backdrop; its click only duplicates ✕ and Esc, so the count skips it
         check(k["divOnclick"] == 0, "F-06  هیچ div[data-onclick] باقی نمانده", f"remaining={k['divOnclick']}")
-        check(k["serviceCardsBtn"] >= 4, "F-06  کارت‌های خدمات دکمهٔ واقعی هستند", f"buttons={k['serviceCardsBtn']}")
+        check(k["serviceTicks"] == 21, "F-06  خدمت‌های فرم رزرو کادر تیک واقعی با برچسب هستند", f"ticks={k['serviceTicks']}")
         check(k["uploadLabel"], "F-07  ناحیهٔ بارگذاری تصویر با label/button قابل‌دسترس")
         check(k["unlabeled"] == 0, "F-07  هیچ فیلد بدون برچسب نمانده", f"unlabeled={k['unlabeled']}")
 
@@ -892,23 +894,22 @@ async def main():
 
         # ---------- F-06: keyboard operation of cards + drop zone ----------
         kbd = await pg.evaluate("""() => {
-            const card = document.getElementById('serviceCard_ram');
-            openBookingModal(); goToBookingStep(1);
-            card.focus();
-            const focused = document.activeElement === card;
-            const before = card.getAttribute('aria-pressed');
-            card.click();
-            const after = card.getAttribute('aria-pressed');
-            card.click();
+            openBookingModal('ram'); goToBookingStep(1);   // its group is open
+            const card = () => document.getElementById('bookServices-' + SERVICES.find(x => x.name === 'ارتقای SSD').id);
+            card().focus();
+            const focused = document.activeElement === card();
+            const before = String(card().checked);
+            card().click();
+            const after = String(card().checked), kept = document.activeElement === card();   // the list was drawn again: focus stays
             closeBookingModal();
             const z = document.getElementById('dropZoneArea');
-            return {isButton: card.tagName === 'BUTTON', focused, before, after,
+            return {kept, focused, before, after,
                     zone: {tag: z.tagName, role: z.getAttribute('role'), tab: z.tabIndex,
                            label: !!z.getAttribute('aria-label'), forAttr: z.getAttribute('for')}};
         }""")
-        check(kbd["isButton"] and kbd["focused"] and kbd["before"] == "false" and kbd["after"] == "true",
-              "F-06  کارت خدمات با کیبورد فوکوس و فعال می‌شود (aria-pressed هم‌زمان عوض می‌شود)",
-              f"<{kbd.get('isButton') and 'button'}> focused={kbd['focused']} aria-pressed {kbd['before']}→{kbd['after']}")
+        check(kbd["kept"] and kbd["focused"] and kbd["before"] == "false" and kbd["after"] == "true",
+              "F-06  خدمت با کیبورد فوکوس و انتخاب می‌شود و فوکوس پس از انتخاب همان‌جا می‌ماند",
+              f"kept={kbd['kept']} focused={kbd['focused']} checked {kbd['before']}→{kbd['after']}")
         check(kbd["zone"]["role"] == "button" and kbd["zone"]["tab"] == 0
               and kbd["zone"]["label"] and kbd["zone"]["forAttr"] == "aiImageFileInput",
               "F-06  ناحیهٔ بارگذاری تصویر: role=button، در ترتیب Tab، با برچسب و for",
@@ -1051,14 +1052,11 @@ async def main():
             const pageText = document.body.textContent.replace(/\s+/g, ' ');
             // No numeric/currency prices are disclosed; keep a guard against currency nodes.
             const priceNodes = [...document.querySelectorAll('body *')]
-                .filter(e => !e.children.length && e.tagName !== 'SCRIPT' && e.textContent.includes('تومان') && !e.closest('#legalModal, #plans, #remoteCostLine'))   // QA-3/QA-4: legal text and the price section
+                .filter(e => !e.children.length && e.tagName !== 'SCRIPT' && e.textContent.includes('تومان') && !e.closest('#legalModal, #plans, #remoteCostLine, .pp-svc-sum'))   // QA-3/QA-4: legal text and the price section
                 .map(e => ({ txt: txt(e).slice(0, 20), inPlans: !!e.closest('#plans') }));
             return {
                 nav, headerAll, pageText,
                 priceNodes: priceNodes,
-                catalog: typeof SERVICES_CATALOG === 'object' ? Object.keys(SERVICES_CATALOG) : [],
-                priceProps: Object.values(SERVICES_CATALOG || {}).filter(v => 'price' in v).length,
-                otherCard: !!document.getElementById('serviceCard_other'),
                 otherWrap: !!document.getElementById('bookOtherServiceWrap'),
                 intakeDot: !!document.getElementById('intakeHoursDot'),
                 dotMention: document.getElementById('overview').innerText.includes('دفتر: شنبه تا چهارشنبه، ۱۰ تا ۱۷'),
@@ -1071,9 +1069,9 @@ async def main():
               and any("درخواست ریموت" in t for t in r3["headerAll"]),
               "R3-01  ناوبری، CTA راهنمایی از راه دور و کنترل تم در ترتیب مورد انتظارند",
               f"nav={r3['nav'][:5]}")
-        check(not r3["priceNodes"] and r3["priceProps"] == 0,
-              "R3-02  مبلغ تومانی فقط در بخش قیمت‌ها و خط هزینهٔ فرم ریموت است (QA-4)؛ کاتالوگ خدمات قیمت ندارد",
-              f"price-nodes={len(r3['priceNodes'])} priceProps={r3['priceProps']}")
+        check(not r3["priceNodes"],
+              "R3-02  مبلغ تومانی فقط در بخش قیمت‌ها، خط هزینهٔ فرم ریموت (QA-4) و جمع خدمت‌های انتخاب‌شده است",
+              f"price-nodes={len(r3['priceNodes'])}")
         check(not r3["greetingHasPrice"],
               "R3-03  دستیار هوشمند از ابتدا موضوع قیمت را مطرح نمی‌کند",
               f"greeting=«{r3['greeting'][:44]}…»")
@@ -1125,13 +1123,13 @@ async def main():
         n_before = len(API["bodies"])
         bk = await pg.evaluate(r"""async () => {
             openBookingModal('ssd');                          // W1-11: a general booking starts with nothing chosen
-            const cards = [...document.querySelectorAll('[id^=serviceCard_]')].filter(e => e.tagName === 'BUTTON').map(e => e.id);
+            const ticks = document.querySelectorAll('#bookServices li input').length;
             const bookingHeading = document.querySelector('#bookingStep1 h3')?.textContent.trim() || '';
             const bookingIntro = document.querySelector('#bookingStep1 > p')?.textContent.trim() || '';
             const bookingCount = document.getElementById('bookSelectedCountText')?.textContent.trim() || '';
-            toggleBookingService('other');                    // انتخاب «موضوع دیگر»
+            svcNone();                                        // «نمی‌دانم، بررسی کنید»
             const wrap = document.getElementById('bookOtherServiceWrap');
-            const opened = !!wrap && !wrap.classList.contains('hidden');
+            const opened = document.getElementById('bookServices-none').checked && !!wrap && wrap.offsetParent !== null;
             [['checkIntakeCharger'], ['checkIntakeBackup'], ['checkIntakePassword']].forEach(([id]) => {
                 const c = document.getElementById(id); if (c) c.checked = true;
             });
@@ -1148,24 +1146,24 @@ async def main():
             await confirmBooking({ preventDefault(){} });     // با شرح → ثبت
             const code = document.getElementById('bookSuccessCode').textContent.trim();
             closeBookingModal();
-            return { cards, opened, blocked, wasOnStep3: before, rowVisible, rowText, code,
+            return { ticks, opened, blocked, wasOnStep3: before, rowVisible, rowText, code,
                      bookingHeading, bookingIntro, bookingCount };
         }""")
         sent_bk = API["bodies"][n_before:]
         bk["ticketOther"] = sent_bk[0].get("description", "") if len(sent_bk) == 1 else ""
-        bk["category"] = sent_bk[0].get("category", "") if len(sent_bk) == 1 else ""
+        bk["services"] = sent_bk[0].get("services") if len(sent_bk) == 1 else None
         check(bk["bookingHeading"] == "چه کاری لازم داری؟"
               and bk["bookingIntro"] == "یک یا چند مورد را انتخاب کن:"
               and "مورد" in bk["bookingCount"],
               "R3-05 پ  متن مرحلهٔ ۱ رزرو همان متن تأییدشده است (C-1102)",
               f"heading=«{bk['bookingHeading']}» · intro=«{bk['bookingIntro']}» · count=«{bk['bookingCount']}»")
-        check(len(bk["cards"]) == 5 and "serviceCard_other" in bk["cards"] and bk["opened"],
-              "R3-05 الف  گزینهٔ «موضوع دیگر» با فیلد توضیح باز می‌شود",
-              f"cards={bk['cards']} opened={bk['opened']}")
+        check(bk["ticks"] == 21 and bk["opened"],
+              "R3-05 الف  گزینهٔ «نمی‌دانم، بررسی کنید» کنار ۲۱ خدمت و فیلد توضیح هست",
+              f"ticks={bk['ticks']} opened={bk['opened']}")
         check(bk["blocked"] and not bk["wasOnStep3"] is None and bk["rowVisible"]
               and bk["rowText"].startswith("تعویض کیبورد")
               and "توضیح: تعویض کیبورد" in bk["ticketOther"]
-              and "کار دیگر" in bk["category"] and len(sent_bk) == 1,
+              and bk["services"] == [] and len(sent_bk) == 1,
               "R3-05 ب  بدون شرح رد می‌شود؛ با شرح، در خلاصه می‌آید و همراه درخواست به سرور فرستاده می‌شود",
               f"blocked={bk['blocked']} summary=«{bk['rowText'][:32]}» sent=«{bk['ticketOther'][:32]}» code={bk['code']}")
         check(not r3["intakeDot"] and r3["dotMention"],
@@ -1211,7 +1209,7 @@ async def main():
         check(qa4["c300"] == ["۱٬۹۹۵٬۰۰۰ تومان (۵٪ تخفیف)", "ok"] and qa4["c120"] == ["۸۴۰٬۰۰۰ تومان", "ok"]
               and qa4["c29"][1] == "error" and qa4["c3001"][1] == "error" and qa4["c900"] == ["۵٬۶۷۰٬۰۰۰ تومان (۱۰٪ تخفیف)", "ok"]
               and qa4["rate"] == "۷٬۰۰۰" and "بررسی اولیه تا ۱۵ دقیقه رایگان است" in qa4["costLine"] and "هر اعتبار ۷٬۰۰۰ تومان" in qa4["costLine"]
-              and qa4["changed"] == ["۱۰٬۰۰۰", "۶۰۰٬۰۰۰ تومان", "۳۰۰٬۰۰۰"],
+              and qa4["changed"] == ["۱۰٬۰۰۰", "۶۰۰٬۰۰۰ تومان", "۹۰۰٬۰۰۰"],
               "QA4-01  قیمت‌ها: هر اعتبار ۷٬۰۰۰ تومان در یک ثابت؛ ماشین‌حساب رقم فارسی را می‌خواند، تخفیف ۵٪/۱۰٪ و بازهٔ ۳۰ تا ۳۰۰۰ را اجرا می‌کند؛ عوض کردن ثابت همهٔ مبلغ‌ها را عوض می‌کند؛ خط هزینه در فرم ریموت",
               f"{qa4}")
         check(cx["undisclosed"] == cx["count"] and cx["unlimited"] is False,
@@ -2172,7 +2170,7 @@ async def main():
             document.getElementById('remotePhoneInput').value = '۰۹۱۲۱۲۳۴۵۶۷';
             selectModalDropdownOption('remoteToolSelect', 'درسان‌دسک (DorsanDesk)', 'درسان‌دسک (DorsanDesk)');
             selectModalDropdownOption('remoteChannelSelect', 'تلگرام', 'تلگرام');
-            selectModalDropdownOption('remoteCategorySelect', 'شبکه، اینترنت و وای‌فای', 'شبکه، اینترنت و وای‌فای');
+            const net = SERVICES.find(x => x.name === 'رفع مشکل اینترنت یا وای‌فای').id; svcToggle(net); svcCount(net, 1);
             document.getElementById('remoteProblemInput').value = 'وای‌فای قطع و وصل می‌شود';
             document.getElementById('remoteConsentCheck').checked = true;
             const formText = document.getElementById('remoteFormView').innerText;
@@ -2189,7 +2187,7 @@ async def main():
         }""")
         sent = API["bodies"][n_before:]
         want = {"type": "remote", "name": "مشتری آزمایشی", "phone": "09121234567", "tool": "dorsandesk",
-                "contactMethod": "telegram", "category": "شبکه، اینترنت و وای‌فای", "consent": True,
+                "contactMethod": "telegram", "services": [{"id": "s8", "count": 2}], "consent": True,
                 "description": "وای‌فای قطع و وصل می‌شود"}
         check(len(sent) == 1 and all(sent[0].get(k) == v for k, v in want.items())
               and rm["code"] == "PC-TS%04d" % len(API["bodies"]) and rm["title"] == "درخواستت ثبت شد"
@@ -2238,7 +2236,7 @@ async def main():
         async def book(choice, address):
             n0 = len(API["bodies"])
             v = await pg.evaluate("""async ([choice, address]) => {
-                openBookingModal(); goToBookingStep('where');
+                openBookingModal('ssd'); goToBookingStep('where');
                 const step1 = document.getElementById('bookingStepWhere').innerText;
                 document.querySelector(`input[name=bookVisitChoice][value=${choice}]`).checked = true;
                 updateBookVisitChoice();
@@ -2472,7 +2470,7 @@ async def main():
             API["customer"] = None
             await pb.evaluate("async () => { closeRemoteModal(); await loadCustomerSession(); }")
             n = len(API["calls"]); n0 = len(API["bodies"])
-            await pb.evaluate("""() => { openBookingModal();
+            await pb.evaluate("""() => { openBookingModal('ssd');
                 document.querySelector('input[name=bookVisitChoice][value=visit]').checked = true; updateBookVisitChoice();
                 document.getElementById('bookAddressInput').value = 'تهران، خیابان آزمایشی، پلاک ۱';
                 goToBookingStep(2); goToBookingStep(3);
@@ -2790,7 +2788,7 @@ async def main():
             c, pw = await w_page({"phone": "09120000003", "name": ""})
             n = len(API["calls"])
             r = await pw.evaluate("""() => { openBookingModal();
-                selectedBookingServiceIds = new Set(['other']); syncOtherServiceField(); updateBookingServiceCardsUI();
+                svcNone();
                 document.getElementById('bookOtherServiceInput').value = '';
                 goToBookingStep(2); goToBookingStep(3);
                 ['checkIntakeCharger', 'checkIntakeBackup', 'checkIntakePassword'].forEach(id => { document.getElementById(id).checked = true; });
@@ -2805,7 +2803,7 @@ async def main():
             r["posts"] = posts_since(n)
             await c.close()
             return r["step1"] and not r["step3"] and r["focus"] == "bookOtherServiceInput" and r["posts"] == 0, f"{r}"
-        await b_check("W1A-05  رزرو مرحلهٔ ۳ با «کار دیگر» بی‌توضیح: به مرحلهٔ ۱ برمی‌گردد و فوکوس روی کادر توضیح است؛ چیزی فرستاده نمی‌شود", w05)
+        await b_check("W1A-05  رزرو مرحلهٔ ۳ با «نمی‌دانم» بی‌توضیح: به مرحلهٔ ۱ برمی‌گردد و فوکوس روی کادر توضیح است؛ چیزی فرستاده نمی‌شود", w05)
 
         async def w06():
             c, pw = await w_page(None)
@@ -2905,7 +2903,7 @@ async def main():
                       "صفحه آبی", "لپ‌تاپم آب ریخت روش"):
                 local[q] = await pw.evaluate(DIAG, q)
             booked = await pw.evaluate("""async () => { document.getElementById('aiProblemInput').value = 'اینترنت وصل نمیشه';
-                await runAiTextDiagnosis(); bookDiagnosedIssue(); const s = [...selectedBookingServiceIds]; closeBookingModal(); return s; }""")
+                await runAiTextDiagnosis(); bookDiagnosedIssue(); const s = svcPicked('onsite').map(x => x.name); closeBookingModal(); return s; }""")
             await pw.evaluate(GEM_MOCK)
             await pw.evaluate("() => { openAiSettingsModal(true); if (!document.getElementById('aiProviderSelect').value) { document.getElementById('aiProviderSelect-trigger').click(); document.querySelector('.aiProviderSelect-opt[data-value=openai]').click(); } document.getElementById('userCustomApiKeyInput').value = 'W1B-TEST-KEY'; saveCustomApiKey(); }")
             live = {}
@@ -2916,7 +2914,7 @@ async def main():
             await c.close()
             exp = [NEUTRAL, "other"]
             ok_ = (all(v == exp for q, v in local.items() if "آب ریخت" not in q) and local["لپ‌تاپم آب ریخت روش"] == [CRITICAL, "mobo"]
-                   and booked == ["other"] and live["soft"] == exp and live["ram"] == [RAM_BADGE, "ram"]
+                   and booked == [] and live["soft"] == exp and live["ram"] == [RAM_BADGE, "ram"]
                    and live["mobo"] == exp and live["ssd"][1] == "ssd")
             return ok_, f"local={local} booked={booked} live={live}"
         await b_check("W1B-09  نشان نتیجه: «اینترنت وصل نمیشه»، نمونهٔ CRITICAL_PROCESS_DIED، «آفیس باز نمیشه» و «صفحه آبی» خنثی‌اند و رزرو «کار دیگر» را می‌گیرد؛ ریختن آب بحرانی است؛ متن مدل زنده با کلمهٔ کامل («نرم‌افزار»/«گرما» رم نیست، «مادربرد» بحرانی نیست)", w1b09)
@@ -2968,20 +2966,20 @@ async def main():
                 const shown = n => !document.getElementById('bookingStep' + n).classList.contains('hidden');
                 openBookingModal('ssd'); closeBookingModal();
                 document.querySelector('.pp-chip[data-problem="wifi"]').click(); heroNextStep();
-                const hero = [...selectedBookingServiceIds], pressed = document.getElementById('serviceCard_ssd').getAttribute('aria-pressed');
+                const hero = svcBody('onsite'), pressed = String([...document.querySelectorAll('#bookServices li input')].some(x => x.checked));
                 closeBookingModal(); openBookingModal('ssd'); closeBookingModal();
                 openBookingModal();                                   // an argument-less «رزرو نوبت حضوری» button
-                const plain = [...selectedBookingServiceIds];
+                const plain = svcBody('onsite');
                 const next = document.querySelector('#bookingStep1 button[data-onclick="bookingStep1Next()"]');
                 next.click(); const blocked = shown(1) && !shown(2), toast = toasts.slice();
-                toggleBookingService('thermal'); next.click(); const moved = shown('Where');
+                svcToggle(SERVICES.find(x => x.name === 'تعویض خمیر حرارتی و سرویس فن').id); next.click(); const moved = shown('Where');
                 closeBookingModal(); window.showToast = real;
                 return { hero, pressed, plain, blocked, toast, moved }; }""")
             await c.close()
             ok_ = (photo_ok and success == "۱ مورد" and pre["hero"] == [] and pre["pressed"] == "false" and pre["plain"] == []
-                   and pre["blocked"] and "حداقل یک مورد را انتخاب کن." in pre["toast"] and pre["moved"])
+                   and pre["blocked"] and "برای «نمی‌دانم، بررسی کنید»، مشکلت را کوتاه بنویس." in pre["toast"] and pre["moved"])
             return ok_, f"photoNoCode={photo_ok} successCount=«{success}» preselect={pre}"
-        await b_check("W1B-11  گزارش عکس بدون کد داخلی (AUTH_…)؛ خط موفقیت رزرو با رقم فارسی («۱ مورد»)؛ قدم بعدی Wi-Fi هیرو و دکمه‌های رزرو بی‌موضوع «ارتقای SSD» قبلی را انتخاب‌شده نگه نمی‌دارند و بدون انتخاب، «ادامه» پیام «حداقل یک مورد» می‌دهد", w1b11)
+        await b_check("W1B-11  گزارش عکس بدون کد داخلی (AUTH_…)؛ خط موفقیت رزرو با رقم فارسی («۱ مورد»)؛ قدم بعدی Wi-Fi هیرو و دکمه‌های رزرو بی‌موضوع «ارتقای SSD» قبلی را انتخاب‌شده نگه نمی‌دارند و بدون خدمت و توضیح، «ادامه» توضیح می‌خواهد", w1b11)
 
         async def w1b12():
             c, pw = await w_page({"phone": "09121234567", "name": ""})

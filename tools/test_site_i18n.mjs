@@ -974,6 +974,7 @@ test('unknown code -> status key; whitelisted codes only', () => {
   assert.equal(h.apiErrorMessageKey({ status: 400, code: 'toString' }), 'api.error.invalid');
   assert.equal(h.apiErrorMessageKey({ status: 401, code: 'PHONE_CODE_REQUIRED' }), h.API_CODE_KEYS.PHONE_CODE_REQUIRED);
   assert.equal(h.apiErrorMessageKey({ status: 404, code: 'NOT_FOUND' }), 'api.error.notfound');
+  assert.equal(h.apiErrorMessageKey({ status: 403, code: 'PHONE_NEEDED' }), 'api.error.phoneNeeded');   // staff who have not confirmed a number yet
   assert.equal(h.apiErrorMessageKey({ status: 403, code: 'CUSTOMERS_ONLY' }), 'api.error.customersOnly');   // its fa text equals «invalid» (audit:W1A-01)
   assert.equal(h.apiErrorMessageKey({ status: 403 }), 'api.error.forbidden');
 });

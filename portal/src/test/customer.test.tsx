@@ -150,10 +150,10 @@ describe("customer panel", () => {
     expect(await screen.findByDisplayValue("سارا")).toBeInTheDocument();
     fireEvent.change(screen.getByLabelText("دستگاه"), { target: { value: "d1" } });
     fireEvent.change(screen.getByLabelText("مشکلت را کوتاه بنویس"), { target: { value: "صدا ندارد" } });
-    fireEvent.click(screen.getByRole("checkbox"));
+    fireEvent.click(screen.getByRole("checkbox", { name: /اجازه می‌دهم/ }));
     fireEvent.click(screen.getByRole("button", { name: "ثبت درخواست" }));
     await waitFor(() => expect(where()).toBe("/customer/requests/PC-CCC333"));
-    expect(sent("POST", "/api/requests")[0].body).toEqual({ type: "remote", name: "سارا", category: "خطاهای ویندوز و صفحهٔ آبی",
+    expect(sent("POST", "/api/requests")[0].body).toEqual({ type: "remote", name: "سارا", services: [],
       description: "صدا ندارد", os: "مک (macOS)", tool: "dorsandesk", contactMethod: "whatsapp", consent: true, clientKey: expect.stringMatching(/^[A-Za-z0-9-]{8,64}$/) });
   });
 
@@ -170,7 +170,7 @@ describe("customer panel", () => {
     expect(screen.getByLabelText(/نشانی/)).toHaveValue("تهران، خیابان آزادی");
     fireEvent.click(screen.getByRole("button", { name: "ثبت درخواست" }));
     await waitFor(() => expect(where()).toBe("/customer/requests/PC-DDD444"));
-    expect(sent("POST", "/api/requests")[0].body).toEqual({ type: "onsite", name: "سارا", category: "ارتقای SSD", description: "",
+    expect(sent("POST", "/api/requests")[0].body).toEqual({ type: "onsite", name: "سارا", services: [], description: "",
       preferredDay: "2026-12-26", preferredSlot: "۱۰:۰۰ الی ۱۳:۰۰", visitChoice: "visit", address: "تهران، خیابان آزادی", clientKey: expect.any(String) });
   });
 
@@ -181,7 +181,7 @@ describe("customer panel", () => {
     routes["GET /api/customer/requests/PC-EEE555"] = () => [200, { ...detail("new"), code: "PC-EEE555" }];
     show("/customer/new");
     fireEvent.change(await screen.findByLabelText("مشکلت را کوتاه بنویس"), { target: { value: "صدا ندارد" } });
-    fireEvent.click(screen.getByRole("checkbox"));
+    fireEvent.click(screen.getByRole("checkbox", { name: /اجازه می‌دهم/ }));
     fireEvent.click(screen.getByRole("button", { name: "ثبت درخواست" }));
     await waitFor(() => expect(sent("POST", "/api/requests")).toHaveLength(1));
     fireEvent.click(await screen.findByRole("button", { name: "ثبت درخواست" }));
@@ -233,11 +233,11 @@ describe("customer panel", () => {
     expect(sent("DELETE", "/api/customer/me")).toHaveLength(1);
   });
 
-  it("a technician opening /customer is sent to their own home", async () => {
+  it("a technician opening /customer sees their own requests as a customer", async () => {
     me = TECH;
     show("/customer");
-    await waitFor(() => expect(where()).toBe("/apply"));
-    expect(calls.some((c) => c.url.startsWith("/api/customer"))).toBe(false);
+    await waitFor(() => expect(calls.some((c) => c.url.startsWith("/api/customer/requests"))).toBe(true));
+    expect(where()).toBe("/customer");
   });
 
   it("signed out, /customer goes to the customer sign-in", async () => {

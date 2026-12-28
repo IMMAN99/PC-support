@@ -26,7 +26,7 @@ export function Account() {
       </Card>
       {me.role === "admin" && roles.length > 0 && <Card title="نقش‌های من" icon="user">
         <ul className="plain">{roles.map((r) => <li key={r}><strong>{STAFF_ROLE[r] ?? r}</strong><span className="muted small"> · {STAFF_ROLE_JOB[r] ?? ""}</span></li>)}</ul>
-        <p className="muted small">اگر بخشی در منو نیست، نقش‌هایت به آن دسترسی ندارند؛ از مدیرعامل بخواه نقشت را عوض کند.</p>
+        <p className="muted small">اگر بخشی در منو نیست، نقش‌هایت به آن دسترسی ندارند؛ از مدیر کل بخواه نقشت را عوض کند.</p>
       </Card>}
       <UsernameSection {...edit("username")} />
       <EmailSection {...edit("email")} />

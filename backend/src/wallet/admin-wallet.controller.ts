@@ -6,6 +6,7 @@ import { writeAudit } from "../audit/audit.js";
 import { shebaLast4 } from "../credits/sheba.js";
 import type { PayoutStatus, Prisma } from "../generated/prisma/client.js";
 import { assertCan, Can } from "../policy/can.decorator.js";
+import { skipOf } from "../policy/skip.js";
 import { holders, notify } from "../staff-messages/notify.js";
 import { prisma } from "../prisma.js";
 import { endPayout, walletView } from "./technician-wallet.controller.js";
@@ -58,7 +59,7 @@ export class AdminPayoutsController {
   @HttpCode(200)
   async prepare(@Param("id", ParseUUIDPipe) id: string, @Req() req: AdminReq) {
     const p = await this.load(id, "requested"), me = req.session.user.id;
-    await assertCan(req.session.user.id, "payouts.prepare", { technicianId: p.technicianId, status: p.status });
+    await assertCan(req.session.user.id, "payouts.prepare", { technicianId: p.technicianId, status: p.status }, skipOf(req), id);
     await this.step(id, "requested", { status: "prepared", preparedBy: me },
       async (tx) => notify(tx, "payout_approve", id, await holders(tx, "payouts.approve", { preparedBy: me, amountToman: p.amountToman, technicianId: p.technicianId }), { by: me }));
     await writeAudit({ action: "payout.prepared", actorId: req.session.user.id, target: id, details: { amountToman: p.amountToman, shebaLast4: shebaLast4(p.sheba) } });
@@ -70,7 +71,7 @@ export class AdminPayoutsController {
   @HttpCode(200)
   async approve(@Param("id", ParseUUIDPipe) id: string, @Req() req: AdminReq) {
     const p = await this.load(id, "prepared"), me = req.session.user.id;
-    await assertCan(req.session.user.id, "payouts.approve", { preparedBy: p.preparedBy, amountToman: p.amountToman, technicianId: p.technicianId });
+    await assertCan(req.session.user.id, "payouts.approve", { preparedBy: p.preparedBy, amountToman: p.amountToman, technicianId: p.technicianId }, skipOf(req), id);
     await this.step(id, "prepared", { status: "approved", approvedBy: me },
       async (tx) => notify(tx, "payout_pay", id, await holders(tx, "payouts.mark_paid", { approvedBy: me, technicianId: p.technicianId }), { by: me }));
     await writeAudit({ action: "payout.approved", actorId: req.session.user.id, target: id, details: { amountToman: p.amountToman, shebaLast4: shebaLast4(p.sheba) } });
@@ -84,7 +85,7 @@ export class AdminPayoutsController {
     const bankRef = typeof b?.bankRef === "string" ? b.bankRef.trim() : "";
     if (bankRef.length < 4 || bankRef.length > 40) throw new BadRequest("BANK_REF_REQUIRED");
     const p = await this.load(id, "approved");
-    await assertCan(req.session.user.id, "payouts.mark_paid", { approvedBy: p.approvedBy, technicianId: p.technicianId });
+    await assertCan(req.session.user.id, "payouts.mark_paid", { approvedBy: p.approvedBy, technicianId: p.technicianId }, skipOf(req), id);
     await this.step(id, "approved", { status: "paid", paidBy: req.session.user.id, bankRef }); // the hold line is the final debit
     await writeAudit({ action: "payout.paid", actorId: req.session.user.id, target: id, details: { amountToman: p.amountToman, bankRef, shebaLast4: shebaLast4(p.sheba) } });
     return { id, status: "paid" };
