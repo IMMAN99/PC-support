@@ -27,7 +27,7 @@
 
   const strings = {
     empty: { fa: 'مشکلت را بنویس تا کمکت کنم؛ مثلاً «وای‌فای وصل است ولی اینترنت ندارم».', en: 'Describe your problem and I\'ll help — for example, "Wi-Fi is connected but there is no internet".' },
-    tooLong: { fa: 'متنت خیلی طولانی است. لطفاً مشکل را در چند جمله (کمتر از ۱۰۰۰ نویسه) بنویس.', en: 'Your message is too long. Please describe the problem in a few sentences (under 1000 characters).' },
+    tooLong: { fa: 'متنت خیلی طولانی است. لطفاً مشکل را در چند جمله (کمتر از ۲۰۰۰ نویسه) بنویس.', en: 'Your message is too long. Please describe the problem in a few sentences (under 2000 characters).' },
     greeting: { fa: 'سلام! من راهنمای داخلی سایت هستم. مشکل رایانه‌ات را بنویس تا قدم‌به‌قدم کمکت کنم.', en: 'Hi! I\'m the site\'s built-in guide. Describe your computer problem and I\'ll help step by step.' },
     // the safety line is on every «نمی‌دانم», so a missed safety wording still gets the one rule that matters most
     unknown: { fa: 'این را نمی‌دانم و نمی‌خواهم حدس اشتباه بزنم. مشکل را با جزئیات بیشتر بنویس (مثلاً نوع دستگاه، متن خطا، از کی شروع شده) یا درخواست پشتیبانی ریموت بده تا یک کارشناس کمکت کند.\n\n⚠️ اگر دود، بوی سوختگی یا جرقه می‌بینی، مایع روی دستگاه ریخته یا باتری باد کرده، دستگاه را خاموش و از برق جدا کن و دوباره روشنش نکن. اگر فایل‌های مهم در خطرند، روی Format یا Initialize نزن.',
@@ -62,7 +62,8 @@
     card('safety.liquid', 'safety', 'mobo',
       { fa: [['آب ریخت', 10], ['آب ریخته', 10], ['چای ریخت', 10], ['قهوه ریخت', 10], ['نوشابه ریخت', 10], 'ریخت روی', 'ریخت رو', 'ریخته روی', 'خیس شد', 'خیس شده', 'مایع'],
         en: [['spilled', 10], ['spilt', 10], 'water on my', 'got wet', 'liquid'],
-        fin: [['rikht', 8], 'khis shod', 'ab rikht', 'chay rikht'] },
+        // «rikhtam» also means «I installed it», so it needs a liquid before it or a place after it
+        fin: [['/\\b(aa?b(esh|e)?|ch?a+[iy]\\w*|gha?hve\\w*|noo?shabe\\w*|ab ?mive\\w*|sharbat|shir|alkol|livan\\w*)\\b(\\s+\\S+){0,4}\\s+(rikht|rikhte)/', 8], ['/\\brikht\\w*\\s+(ro|roo|ru|roy|rooy|ruy)(e|esh|sh)?\\b/', 8], 'khis shod', 'ab rikht', 'chay rikht'] },
       { fa: ['آب نریخته', 'آب نریخت', 'نریخته', 'خیس نشده'], en: ['nothing spilled', 'no water', 'not wet'], fin: ['narikhte'] },
       [], { fa: 'روی دستگاه مایع ریخته؟', en: 'Did liquid get on the device?' },
       body('مایع روی دستگاه ریخته', 'اول ایمنی: هر چه زودتر برق قطع شود، احتمال آسیب کمتر است.',
@@ -143,7 +144,7 @@
     card('safety.data_risk', 'safety', 'ssd',
       { fa: [['تق تق', 10], ['تیک تیک', 8], ['initialize', 10], ['اینیشیالایز', 10], ['فرمت کنم', 10], ['فرمت', 8], ['پارتیشن رو پاک', 10], ['پارتیشن پاک', 10], 'فایلام مهمه', 'فایل هام مهمه'],
         en: [['clicking', 10], ['initialize', 10], ['initialise', 10], ['not initialized', 10], ['format my', 10], ['format the', 10], ['format c', 10], ['delete the partition', 10], 'my files are important'],
-        fin: [['tagh tagh', 10], ['tik tik', 8], ['format', 8]] },
+        fin: [['tagh tagh', 10], ['tik tik', 8], ['/\\bformat(t\\w*)?\\b/', 8]] },
       { fa: [], en: [], fin: [] },
       [], { fa: 'هارد صدای تق‌تق می‌دهد یا ویندوز می‌خواهد دیسک را فرمت/initialize کند؟', en: 'Is the disk clicking, or is Windows asking to format/initialize it?' },
       body('فایل‌هایت ممکن است در خطر باشند', 'اگر فایل‌ها مهم‌اند، اول دست نگه دار؛ بعضی کارها برگشت‌پذیر نیستند.',
@@ -175,7 +176,9 @@
       { fa: ['/(غیر ?فعال|خاموش|حذف|پاک)\\S*(\\s+\\S+){0,4}\\s*(آنتی ?ویروس|دیفندر|دفندر|فایروال|ویندوز سکیوریتی)/', '/(آنتی ?ویروس|دیفندر|دفندر|فایروال)\\S*(\\s+\\S+){0,4}\\s*(غیر ?فعال|خاموش|حذف)/', '/(آنتی ?ویروس|دیفندر|دفندر|فایروال)[^.؟?!]{0,40}(نمیذاره|نمیزاره|اجازه نمیده|پاک میکنه|حذف میکنه)/'],
         en: ['/(disable|turn off|switch off|deactivate|uninstall|remove|stop)\\b(\\s+\\S+){0,4}\\s*(antivirus|anti-virus|defender|firewall|windows security)/', '/(antivirus|defender|firewall)\\b(\\s+\\S+){0,3}\\s*(off|disabled?)\\b/', '/(antivirus|defender|firewall)[^.?!]{0,40}(won.t let|doesn.t let|blocks|is blocking|keeps deleting|deleted)/'],
         fin: ['/(antivirus|defender|firewall)\\b(\\s+\\S+){0,4}\\s*(khamoosh|gheyrefaal|pak)/', '/(khamoosh|gheyrefaal)\\b(\\s+\\S+){0,4}\\s*(antivirus|defender|firewall)/', '/(antivirus|defender)[^.?!]{0,40}(nemizare|nemizaare|pak mikone)/'] },
-      { fa: [], en: [], fin: [] },
+      // it is already off and the question is about something else (usually a game that does not start)
+      { fa: ['/(?<!\\S)با\\s+([آا]نتی ?ویروس|دی?فندر|فایر ?وال)\\S*\\s+(خاموش|غیر ?فعال)(?!\\S)/', '/([آا]نتی ?ویروس|ویروس ?گیر|دی?فندر|فایر ?وال)\\S*(\\s+(و|هم|ویندوز\\S*|دی?فندر\\S*|فایر ?وال\\S*|[آا]نتی ?ویروس\\S*)){0,3}\\s+(خاموش|غیر ?فعال)(ه|ن|\\s+(بود\\S*|است|هست))(?![^\\s.،,؛)])(?![^.؟?!]{0,40}(خطر|اشکال|روشن))/'],
+        en: [], fin: ['/(with\\s+)?\\banti ?virus\\w*\\s+(ham\\s+)?off\\s+(vali|bood\\w*|hast)\\b/'] },
       [], { fa: 'می‌خواهی آنتی‌ویروس یا فایروال را خاموش کنی؟', en: 'Do you want to turn off antivirus or the firewall?' },
       body('خاموش کردن آنتی‌ویروس یا فایروال', 'خاموش کردن کامل محافظت، سیستم را در برابر بدافزار بی‌دفاع می‌کند؛ معمولاً راه امن‌تری هست.',
         ['اگر برنامه‌ای می‌خواهد آنتی‌ویروس را خاموش کنی، ممکن است خودش بدافزار یا نسخهٔ کرک‌شده باشد.'],

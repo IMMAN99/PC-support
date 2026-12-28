@@ -46,7 +46,7 @@ describe("POST /api/guide/search", () => {
     for (let i = 0; res.status === 503 && i < 50; i++) { await new Promise((r) => setTimeout(r, 100)); res = await ask({ text: "smoke is coming out of my pc" }); }
     assert.equal(res.status, 200);
     assert.deepEqual(res.body, { route: "answer", card: "safety.smoke", candidates: [] });
-    for (const text of [undefined, " ", 5, "a".repeat(1001)]) assert.equal((await ask({ text })).status, 400);
+    for (const text of [undefined, " ", 5, "a".repeat(2001)]) assert.equal((await ask({ text })).status, 400);
   });
   it("turns extra questions away instead of piling them up", async () => {
     const all = await Promise.all(Array.from({ length: 12 }, () => ask({ text: "printer does not print" })));

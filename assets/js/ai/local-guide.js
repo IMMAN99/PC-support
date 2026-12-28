@@ -128,7 +128,7 @@
   // Is this message a problem to look up? Not a pick («۲»), a follow-up («نشد»), or something the rules settle themselves.
   function wantsSearch(k, text) {
     const raw = String(text == null ? '' : text), norm = normalize(raw);
-    if (raw.length > 1000 || !/\p{L}/u.test(raw)) return false;
+    if (raw.length > 2000 || !/\p{L}/u.test(raw)) return false;
     if (k.pending && RX.yes.test(norm.match.replace(/[.!؟?]+$/, ''))) return false;
     const own = route(classify(norm), isOutOfScope(norm));
     if (rulesKeep(own, norm)) return false;
@@ -261,7 +261,7 @@
     const lang = k.langLock || (detected === 'en' ? 'en' : 'fa');
     k.lang = lang;
     const none = { route: 'unknown', cardId: null, candidates: [] };
-    if (raw.length > 1000) return remember(k, raw, reply(none, lang, S.tooLong[lang]));
+    if (raw.length > 2000) return remember(k, raw, reply(none, lang, S.tooLong[lang]));
     let norm = normalize(raw);
     if (!/[\p{L}\p{N}]/u.test(raw) && !norm.codes.length) return remember(k, raw, reply(none, lang, S.empty[lang]));
 

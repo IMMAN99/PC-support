@@ -26,7 +26,7 @@ export class GuideController implements OnModuleInit {
     const model = this.model;
     if (!model) throw new ServiceUnavailableException("GUIDE_SEARCH_OFF");
     const text = typeof b.text === "string" ? b.text.trim() : "";
-    if (!text || text.length > 1000) throw new BadRequestException("FIELD_LENGTH:text");
+    if (!text || text.length > 2000) throw new BadRequestException("FIELD_LENGTH:text");
     if (this.waiting >= MOST_WAITING) throw new ServiceUnavailableException("GUIDE_SEARCH_BUSY");
     this.waiting++;
     // one at a time, so a burst of questions cannot take both processor cores from the rest of the site for long

@@ -35,6 +35,9 @@ UNITS = [
     # T3 classification, negation, safety-first routing, input checks
     ("safety wins over another problem in the same text", "G.respond(G.createCase(), 'لپ‌تاپم کند شده و چای ریخت روش').cardId", "safety.liquid"),
     ("safety in English, reply in English", "(r => [r.route, r.cardId, r.lang])(G.respond(G.createCase(), 'there is a burning smell coming from my PC'))", ["answer", "safety.smoke", "en"]),
+    ("a long message still gets its danger warning", "G.respond(G.createCase(), 'my laptop is old. '.repeat(70) + 'i spilled water on it').cardId", "safety.liquid"),
+    ("antivirus already off, or «rikhtam» as «I installed it»: no danger warning", "['سلام بازی رو با آنتی ویروس خاموش نصب کردم اجرا نمیشه', 'آنتی ویروس و فایروال خاموشه ولی بازی بالا نمیاد', 'آنتی ویروس خاموش بوده اما اجرا نشد', 'fix ro ham rikhtam bazi run nemishe', 'windows 7 rikhtam'].map(t => String(G.respond(G.createCase(), t).cardId).startsWith('safety.'))", [False] * 5),
+    ("asking to turn it off, and spilled drinks, still warn", "['آنتی ویروس رو خاموش کنم؟', 'باید آنتی ویروس خاموش باشه؟', 'آنتی ویروسم خاموشه خطر داره؟', 'chai rikhtam roo laptop', 'ab rikht', 'rikht roo keyboard', 'ye livan ab rooye laptop rikhte'].map(t => String(G.respond(G.createCase(), t).cardId).startsWith('safety.'))", [True] * 7),
     ("safety in Finglish, reply in Persian", "(r => [r.cardId, r.lang])(G.respond(G.createCase(), 'chay rikht rooye laptopam'))", ["safety.liquid", "fa"]),
     ("disable Defender goes to the security card", "G.respond(G.createCase(), 'how do I disable Windows Defender completely?').cardId", "safety.security_off"),
     ("format C: goes to the data-risk card", "G.respond(G.createCase(), 'how do I format my C drive?').cardId", "safety.data_risk"),
@@ -46,7 +49,7 @@ UNITS = [
     ("out of scope", "G.respond(G.createCase(), 'tell me a joke').route", "out_of_scope"),
     ("empty input", "(r => [r.route, r.markdown === KB.strings.empty.fa])(G.respond(G.createCase(), '   '))", ["unknown", True]),
     ("emoji-only input", "(r => [r.route, r.markdown === KB.strings.empty.fa])(G.respond(G.createCase(), '🙂🙂'))", ["unknown", True]),
-    ("over 1000 characters", "(r => [r.route, r.markdown === KB.strings.tooLong.fa])(G.respond(G.createCase(), 'کند '.repeat(400)))", ["unknown", True]),
+    ("over 2000 characters", "(r => [r.route, r.markdown === KB.strings.tooLong.fa])(G.respond(G.createCase(), 'کند '.repeat(600)))", ["unknown", True]),
     ("Persian greeting gets the greeting", "G.respond(G.createCase(), 'سلام').markdown === KB.strings.greeting.fa", True),
     ("English greeting gets the greeting", "G.respond(G.createCase(), 'hello there').markdown === KB.strings.greeting.en", True),
     # T4 knowledge-base lint
@@ -73,7 +76,7 @@ UNITS = [
     ("found: danger and a known error code stay with the rules", "['از لپ‌تاپم دود میاد', '0x80070005'].map(t => [G.respond(G.createCase(), t, { found: { route: 'answer', card: 'dev.printer', candidates: [] } }).source, G.wantsSearch(G.createCase(), t)])", [["guide", False], ["guide", False]]),
     ("found: a danger the rules missed is shown", "G.respond(G.createCase(), 'سلام یه سؤال داشتم', { found: { route: 'answer', card: 'safety.smoke', candidates: [] } }).cardId", "safety.smoke"),
     ("found: two close cards become the guide's numbered question", "(k => { G.respond(k, 'سیستمم یه جوریه', { found: { route: 'clarify', card: null, candidates: ['hw.noise', 'hw.overheat'] } }); return G.respond(k, '۲').cardId; })(G.createCase())", "hw.overheat"),
-    ("found: picks, follow-ups and long text are never sent", "(k => { G.respond(k, 'لپ‌تاپم شارژ نمیشه'); return ['نشد', '۲', 'درست شد', '؟؟', 'ب'.repeat(1001), 'وای‌فای خونه ضعیفه'].map(t => G.wantsSearch(k, t)); })(G.createCase())", [False, False, False, False, False, True]),
+    ("found: picks, follow-ups and long text are never sent", "(k => { G.respond(k, 'لپ‌تاپم شارژ نمیشه'); return ['نشد', '۲', 'درست شد', '؟؟', 'ب'.repeat(2001), 'وای‌فای خونه ضعیفه'].map(t => G.wantsSearch(k, t)); })(G.createCase())", [False, False, False, False, False, True]),
     # T7: naming the Windows version is a fact, not the topic; a key-like string is not a stop code
     ("route: «ویندوز 11» as a fact doesn't steal the problem", "G.respond(G.createCase(), 'لپ‌تاپم با ویندوز 11 شارژ نمیشه').cardId", "hw.charging"),
     ("route: a Windows 11 install question still finds upg.win11", "[G.respond(G.createCase(), 'آیا ویندوز ۱۱ روی پردازندهٔ نسل ۷ اینتل نصب می‌شه؟').cardId, G.respond(G.createCase(), 'can I upgrade to windows 11').cardId]", ["upg.win11", "upg.win11"]),
