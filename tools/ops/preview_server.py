@@ -28,7 +28,7 @@ API_UPSTREAM = os.environ.get("API_UPSTREAM", "http://127.0.0.1:3000").rstrip("/
 MAP_FOLDER = "/assets/vendor/neshan-leaflet-1.0.8/"
 MAP_TYPES = {".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".png": "image/png"}
 API_ROUTES = {
-    ("GET", "/api/map"), ("GET", "/api/map/address"), ("GET", "/api/map/search"),
+    ("GET", "/api/services"), ("GET", "/api/map"), ("GET", "/api/map/address"), ("GET", "/api/map/search"),
     ("GET", "/api/presence"), ("GET", "/api/human-check"), ("POST", "/api/requests"), ("POST", "/api/requests/track"),
     ("POST", "/api/auth/phone-number/send-otp"), ("POST", "/api/auth/phone-number/verify"),
     ("GET", "/api/auth/get-session"), ("POST", "/api/auth/sign-out"), ("GET", "/api/customer/credit-check"),

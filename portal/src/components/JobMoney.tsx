@@ -1,8 +1,9 @@
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { Link } from "react-router";
 import { api, ApiError, linesOff } from "../api";
-import { PRICE_LATER } from "../fa";
+import { PRICE_LATER, SERVICE_GROUP } from "../fa";
 import { CreditCheck, RefusalNote } from "./CreditCheck";
+import { CountSelect, fitsPlace, type ServiceList } from "./ServicePicker";
 import { useAction } from "./ui";
 
 export interface QuoteView {
@@ -11,7 +12,7 @@ export interface QuoteView {
   refundedAt: string | null; createdAt: string; dispute: string | null; quantity: number; byCustomer: boolean; toldAt: string | null;
   payToman?: number | null; // staff only: what the technician gets
 }
-export interface CustomerMoney { quotes: QuoteView[]; confirmHours: number; disputeHours: number; creditToman: number; welcome: { percent: number; left: number } }
+export interface CustomerMoney { quotes: QuoteView[]; home: boolean; confirmHours: number; disputeHours: number; creditToman: number; welcome: { percent: number; left: number } }
 
 const n = (v: number) => v.toLocaleString("fa-IR");
 const REMOTE_LINE = "هیچ‌وقت مستقیم به کارشناس پول نده؛ همهٔ پرداخت‌ها از طریق سایت است.";
@@ -25,8 +26,38 @@ export const feeState = (q: QuoteView) => q.refundedAt ? "برگشت داده ش
 /** «نصب آفیس × ۲» */
 export const timesName = (name: string | null, quantity = 1) => `${name ?? ""}${quantity > 1 ? ` × ${n(quantity)}` : ""}`;
 
+const noop = () => {}; // too little credit doesn't stop adding: the service waits until they buy
+/** The customer wants one more service while the job runs: they see its price here, and it is held when the technician takes it on. */
+function AddService({ onsite, money, busy, open, error, onAdd, onClose }:
+  { onsite: boolean; money: CustomerMoney; busy: boolean; open: string[]; error: unknown; onAdd: (json: Record<string, unknown>) => void; onClose: () => void }) {
+  const [list, setList] = useState<ServiceList | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [id, setId] = useState(""), [count, setCount] = useState(1);
+  const load = () => { setFailed(false); api<ServiceList>("/api/services").then(setList).catch(() => setFailed(true)); };
+  useEffect(load, []);
+  useEffect(() => { if (error instanceof ApiError && /^(TOTAL_CHANGED|INVALID_SERVICES)/.test(error.code)) load(); }, [error]); // the list on this page is old
+  const fits = (list?.services ?? []).filter((s) => fitsPlace(onsite ? "onsite" : "remote", money.home, s.place) && !open.includes(s.id)), s = fits.find((x) => x.id === id);
+  const full = (s?.credits ?? 0) * count, credits = full - linesOff([full], money.welcome.percent, money.welcome.left)[0];
+  if (failed) return <p className="note warn" role="status">فهرست خدمات نیامد. <button type="button" className="btn-ghost" onClick={load}>دوباره ببین</button></p>;
+  return <div className="action-panel">
+    <label className="field"><span>خدمت</span><select value={s ? id : ""} onChange={(e) => { setId(e.target.value); setCount(1); }}>
+      <option value="">انتخاب کن</option>
+      {Object.entries(SERVICE_GROUP).map(([g, label]) => { const rows = fits.filter((x) => x.group === g); return rows.length > 0 && <optgroup key={g} label={label}>
+        {rows.map((x) => <option key={x.id} value={x.id}>{x.name} · {x.credits === null ? PRICE_LATER : `${n(x.credits)} اعتبار`}</option>)}</optgroup>; })}</select></label>
+    {s && <CountSelect name={s.name} credits={s.credits} value={count} onChange={setCount} />}
+    {s && <p className="small" role="status">{s.credits === null ? PRICE_LATER : `با قبول کارشناس، ${n(credits)} اعتبار نگه داشته می‌شود.`}</p>}
+    {credits > 0 && <CreditCheck fee={credits} onKnown={noop} />}
+    <div className="row-actions">
+      <button type="button" className="btn-primary" disabled={busy || !s} onClick={() => onAdd({ id, count, credits })}>اضافه کردن</button>
+      <button type="button" className="btn-ghost" onClick={onClose}>انصراف</button>
+    </div>
+  </div>;
+}
+
 /** The customer's money for one request: the fees, and every service with its own answer: accept some or all, confirm, dispute (services design §4–5). */
-export function JobMoney({ code, onsite, money, reload }: { code: string; onsite: boolean; money: CustomerMoney; reload: () => Promise<unknown> }) {
+export function JobMoney({ code, onsite, running, money, reload }:
+  { code: string; onsite: boolean; running: boolean; money: CustomerMoney; reload: () => Promise<unknown> }) {
+  const [adding, setAdding] = useState(false);
   const act = useAction();
   const [disputing, setDisputing] = useState<string | null>(null);
   const [reason, setReason] = useState("");
@@ -35,7 +66,7 @@ export function JobMoney({ code, onsite, money, reload }: { code: string; onsite
   const call = (path: string, json: Record<string, unknown>) => act.run(async () => {
     try { await api(`/api/customer/requests/${code}/${path}`, { method: "POST", json }); }
     catch (e) { if (e instanceof ApiError && /^(PRICE|TOTAL|QUOTE)_CHANGED/.test(e.code)) await reload(); throw e; } // the new amount shows, and the next press sends it
-    setDisputing(null); setReason(""); setUnticked([]); await reload();
+    setDisputing(null); setReason(""); setUnticked([]); setAdding(false); await reload();
   });
   const sendDispute = (e: FormEvent, id: string) => { e.preventDefault(); void call(`quotes/${id}/dispute`, { reason: reason.trim() }); };
   const fee = money.quotes.filter((q) => q.kind === "visit_fee").at(-1);
@@ -55,7 +86,7 @@ export function JobMoney({ code, onsite, money, reload }: { code: string; onsite
   const canDispute = (q: QuoteView) => !q.dispute && !q.refundedAt && ((q.status === "done" && !q.toldAt) || hoursLeft(q.toldAt ?? q.doneAt ?? q.chargedAt, money.disputeHours) > 0);
   const name = (q: QuoteView) => timesName(q.priceItemName ?? q.reason, q.quantity);
   const objection = (q: QuoteView) => <button type="button" className="btn-ghost" aria-label={`اعتراض: ${name(q)}`} onClick={() => setDisputing(q.id)}>اعتراض</button>;
-  if (!fee && !jobs.length && !urgent) return null;
+  if (!fee && !jobs.length && !urgent && !running) return null;
   return (
     <section className="card">
       <h2>هزینه</h2>
@@ -92,7 +123,8 @@ export function JobMoney({ code, onsite, money, reload }: { code: string; onsite
         return <li key={q.id} className="service-row">
           <strong>{name(q)}</strong>
           <span className="nw">{q.status === "asked" && !q.listCredits ? PRICE_LATER : `${n(q.credits)} اعتبار${onsite && q.tomanValue !== null ? ` (${n(q.tomanValue)} تومان)` : ""}`}</span>
-          {q.status === "asked" && <p className="muted small">منتظر بررسی کارشناس</p>}
+          {q.status === "asked" && <><p className="muted small">منتظر بررسی کارشناس</p>
+            {q.byCustomer && <div className="row-actions"><button type="button" className="btn-ghost" aria-label={`حذف: ${name(q)}`} disabled={act.busy} onClick={() => void call("services/remove", { ids: [q.id] })}>حذف</button></div>}</>}
           {q.status === "accepted" && <p className="small">{q.payMethod === "direct" ? "پرداخت مستقیم به کارشناس پس از پایان کار." : "اعتبار نگه داشته شد؛ پس از پایان کار برداشته می‌شود."}</p>}
           {q.status === "not_fixed" && !directEnded && <p className="small">انجام نشد و اعتباری برداشته نشد.</p>}
           {directEnded && <p className="small">کارشناس نوشت کار انجام نشد. اگر به او پول داده‌ای، اعتراض بزن تا پشتیبانی بررسی کند.</p>}
@@ -108,6 +140,9 @@ export function JobMoney({ code, onsite, money, reload }: { code: string; onsite
         </li>;
       })}</ul>}
       {confirmable.length > 1 && <button type="button" className="btn-primary" disabled={act.busy} onClick={() => void call("services/confirm", { ids: confirmable.map((q) => q.id) })}>تأیید همه</button>}
+      {running && (adding
+        ? <AddService {...{ onsite, money }} busy={act.busy} error={act.error} onClose={() => { act.setError(null); setAdding(false); }} open={jobs.filter((q) => ["asked", "sent", "accepted"].includes(q.status)).map((q) => q.priceItemId ?? "")} onAdd={(json) => void call("services", json)} />
+        : <button type="button" className="btn-ghost" onClick={() => { act.setError(null); setAdding(true); }}>اضافه کردن خدمت</button>)}
       {!onsite && jobs.some((q) => q.status === "not_fixed") && <p><Link to="/customer/new?type=onsite">رزرو نوبت حضوری</Link></p>}
     </section>
   );

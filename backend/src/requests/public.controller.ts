@@ -2,7 +2,7 @@ import { activeMonth } from "../plans/plans.js";
 import { lockUser } from "../credits/ledger.js";
 import { readSettings } from "../policy/load.js";
 import { BadRequestException, Body, Controller, ForbiddenException, HttpCode, HttpException, HttpStatus, NotFoundException, Post, Req, UnauthorizedException, UseGuards } from "@nestjs/common";
-import { holdVisitFee } from "../jobs/jobs.js";
+import { fitsPlace, holdVisitFee, MAX_COUNT, MAX_SERVICES } from "../jobs/jobs.js";
 import { startUrgent } from "../jobs/urgent.js";
 import { Throttle } from "@nestjs/throttler";
 import { AllowAnonymous, OptionalAuth, Session, type UserSession } from "@thallesp/nestjs-better-auth";
@@ -17,6 +17,7 @@ import { tellMoved } from "../staff-messages/notify.js";
 import { prisma } from "../prisma.js";
 import { RequireHumanCheckGuard } from "../human-check/require-human-check.guard.js";
 import { CONTACT_METHODS, latinDigits, newCode, OPEN, TOOLS } from "./rules.js";
+import { UNKNOWN_SERVICE } from "./topics.js";
 import { tehranPoint } from "../map/tehran.js";
 
 type Body = Record<string, unknown>;
@@ -26,6 +27,24 @@ const str = (b: Body, k: string, min: number, max: number, required = true): str
   if (v.length < min || v.length > max) throw new BadRequestException(`FIELD_LENGTH:${k}`);
   return v;
 };
+
+/** The services chosen on the form, in their order: active, suitable for this kind of request, each once. None: the technician looks first. */
+async function chosenServices(v: unknown, type: string, home: boolean) {
+  const bad = () => new BadRequestException("INVALID_SERVICES");
+  if (!Array.isArray(v) || v.length > MAX_SERVICES) throw bad();
+  const wanted = v.map((x: { id?: unknown; count?: unknown } | null) => {
+    const count = x?.count ?? 1;
+    if (typeof x?.id !== "string" || !Number.isInteger(count) || (count as number) < 1 || (count as number) > MAX_COUNT) throw bad();
+    return { id: x.id, count: count as number };
+  });
+  if (new Set(wanted.map((w) => w.id)).size !== wanted.length) throw bad();
+  const items = new Map((await prisma.priceItem.findMany({ where: { id: { in: wanted.map((w) => w.id) }, active: true } })).map((p) => [p.id, p]));
+  return wanted.map(({ id, count }) => {
+    const p = items.get(id), credits = (p?.credits ?? 0) * count;
+    if (!p || !fitsPlace(type, home, p.place) || credits > 3000) throw bad();
+    return { name: p.name, line: { priceItemId: id, quantity: count, listCredits: credits, credits } }; // 0: no fixed price, the technician writes it
+  });
+}
 
 @Controller("requests")
 export class PublicRequestsController {
@@ -54,9 +73,11 @@ export class PublicRequestsController {
     if (urgent && type !== "remote") throw new BadRequestException("URGENT_REMOTE_ONLY");
     if (urgent && !((await readSettings())["urgent.fee_credits"] as number)) throw new BadRequestException("URGENT_OFF");
     const name = str(b, "name", 2, 100)!;
+    // a page from before services existed sends only a category; it still books
+    const services = b.services === undefined ? null : await chosenServices(b.services, type, b.visitChoice === "visit");
     const data: Prisma.ServiceRequestCreateInput = {
       code: newCode(), type, customerName: name, customerPhone: u.phoneNumber, customer: { connect: { id: u.id } }, clientKey,
-      category: str(b, "category", 2, 200)!, description: str(b, "description", 0, 1000, false) ?? "",
+      category: services ? services.map((x) => x.name).join("، ").slice(0, 200) || UNKNOWN_SERVICE : str(b, "category", 2, 200)!, description: str(b, "description", 0, 1000, false) ?? "",
     };
     if (type === "remote") {
       const tool = b.tool ?? "unknown";
@@ -84,6 +105,9 @@ export class PublicRequestsController {
           const priority = !!m && (await tx.subscription.updateMany({ where: { id: m.id, priorityUsed: { lt: limit } }, data: { priorityUsed: { increment: 1 } } })).count === 1;
           const created = await tx.serviceRequest.create({ data: { ...data, priority: priority || urgent, urgent } });
           await tx.requestEvent.create({ data: { requestId: created.id, toStatus: "new" } });
+          // chosen, not promised: nothing is held until the technician sends them and the customer accepts
+          if (services?.length) await tx.quote.createMany({ data: services.map(({ line }, i) => ({ ...line, requestId: created.id, kind: "job" as const, customerId: u.id, byCustomer: true, status: "asked" as const,
+            createdAt: new Date(created.createdAt.getTime() + i) })) }); // one millisecond apart, so they stay in the form's order
           if (created.visitChoice === "visit") await holdVisitFee(tx, created.id, u.id); // job money §6.4: no fee, no booking
           if (urgent) await startUrgent(tx, created.id, u.id, priority); // a subscriber's priority use covers the fee
           // First request: the form name replaces the temporary name (the number); the profile learns how to reach / where to visit.

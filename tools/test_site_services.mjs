@@ -21,13 +21,13 @@ function page({ api = '', lang = 'fa', answers = [] } = {}) {
   let shown = lang;
   const ctx = {
     API_BASE: api, K: k => k, curLang: () => shown, fmtNum: n => Number(n).toLocaleString(shown === 'en' ? 'en-US' : 'fa-IR'),
-    T: (k, v = {}) => { assert.ok(k in text, `no text for ${k}`); return text[k].replace(/\{(\w+)\}/g, (_, x) => v[x]); },
+    playHapticSound() {}, bookCountText: () => '', updateBookVisitChoice() {}, bookingSummaryTexts() {}, customerSession: null, poshIcon: () => '', T: (k, v = {}) => { assert.ok(k in text, `no text for ${k}`); return text[k].replace(/\{(\w+)\}/g, (_, x) => v[x]); },
     mdEscape: t => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;'), renderVisitFee() {}, PORTAL_BASE: null, window: {},
     apiCall: async p => { asked.push(p); const a = answers.shift(); if (typeof a === 'function') a(); return a ?? { status: 404, data: null }; },
     document: { getElementById: el, activeElement: null, querySelectorAll: q => (q.includes('creditToman') ? [rate] : []) },
   };
   vm.createContext(ctx);
-  vm.runInContext(code + '\n;globalThis.page = { renderPricing, loadServices, setVisitPrice, PRICING, updateCreditCalc };', ctx);
+  vm.runInContext(code + '\n;globalThis.page = { renderPricing, loadServices, setVisitPrice, PRICING, updateCreditCalc, svcStart, svcToggle, svcCount, svcNone, svcBody, svcTotal, svcPicked, svcSuits };', ctx);
   ctx.page.renderPricing();
   const plain = id => els[id].innerHTML.replace(/<caption.*?<\/caption>|<thead.*?<\/thead>/g, '').replace(/<[^>]+>/g, '|').replace(/\|+/g, '|');
   return { ...ctx.page, els, rate, asked, plain, calc: () => els.creditCalcOut.textContent };
@@ -116,4 +116,46 @@ test('no fixed price, a hidden service, an unsafe name, English', async () => {
 test('the built-in list is the server\'s own first list', () => {
   const { PRICING } = page({ api: null }), fa = Object.fromEntries([...read('assets/i18n/fa.js').matchAll(/^\s*"([\w.-]+)": (".*"),?$/gm)].map(m => [m[1], JSON.parse(m[2])]));
   assert.deepEqual(JSON.parse(JSON.stringify(PRICING.services)).map(([g, k, c, p]) => [g, fa[k], c, p]), FIXTURE.services.map(x => [x.group, x.name, x.credits, x.place]));
+});
+
+const idOf = name => FIXTURE.services.find(x => x.name === name).id;
+test('choosing services: the number, the total, ten at most, and only what can be done remotely is sent remotely', async () => {
+  const p = page({ answers: [{ status: 200, data: FIXTURE }] }), plain = x => JSON.parse(JSON.stringify(x));
+  p.svcStart('ssd');   // chosen before the list is here
+  assert.deepEqual(plain(p.svcBody('onsite')), []);
+  await p.loadServices();
+  assert.deepEqual(plain(p.svcBody('onsite')), [{ id: idOf('ارتقای SSD'), count: 1 }]);
+  assert.deepEqual(plain(p.svcBody('remote')), [], 'an in-person service stays chosen but is not sent');
+  const office = idOf('نصب و تنظیم آفیس');
+  p.svcToggle(office); p.svcCount(office, 1); p.svcCount(office, 1);
+  assert.deepEqual(plain(p.svcBody('remote')), [{ id: office, count: 3 }]);
+  assert.deepEqual([p.svcTotal('remote'), p.svcTotal('onsite')], [90, 150]);
+  assert.match(p.els.remoteServicesSum.innerHTML, /جمع: ۹۰ اعتبار \(۶۳۰٬۰۰۰ تومان\)/);
+  for (let i = 0; i < 30; i++) p.svcCount(office, 1);
+  assert.equal(p.svcBody('remote')[0].count, 20);
+  p.svcNone();
+  assert.deepEqual(plain(p.svcBody('onsite')), []);
+  for (const s of FIXTURE.services.slice(0, 10)) p.svcToggle(s.id);
+  const locked = p.els.bookServicesList.innerHTML.match(/<input type="checkbox"[^>]*>/g).filter(x => x.includes(' disabled')).length;
+  assert.equal(locked, FIXTURE.services.length - 10);
+  assert.match(p.els.bookServicesSum.innerHTML, /بیشتر از ۱۰ خدمت/);
+});
+
+test('without the list only the first option is there, and nothing chosen elsewhere is invented', async () => {
+  const p = page({ answers: [() => { throw new Error('NETWORK'); }] });
+  p.els.bookOtherServiceInput = { value: '' };
+  p.svcStart('ram'); await p.loadServices();
+  assert.equal(p.els.bookOtherServiceInput.value, 'ارتقای رم', 'the problem goes along in words');
+  p.svcNone();
+  assert.equal(p.els.bookServicesList.innerHTML.match(/<input/g).length, 1);
+  assert.match(p.els.bookServicesList.innerHTML, /checked[^>]*>\s*<span><b>نمی‌دانم، بررسی کنید/);
+  const en = page({ lang: 'en', answers: [{ status: 200, data: FIXTURE }] });
+  await en.loadServices();
+  assert.doesNotMatch(en.els.remoteServicesList.innerHTML, /[آ-ی]/);
+});
+
+test('the names other parts of the page choose by are in the server\'s first list', () => {
+  const names = [...app.match(/const SVC_NAMES = \{(.*?)\};/)[1].matchAll(/'([^']+)'/g)].map(m => m[1]);
+  assert.equal(names.length, 5);
+  for (const n of names) assert.ok(idOf(n), n);
 });

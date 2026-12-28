@@ -4,7 +4,7 @@ import type { Request } from "express";
 import { writeAudit } from "../audit/audit.js";
 import { CustomerGuard } from "../customers/customer.guard.js";
 import { prisma } from "../prisma.js";
-import { acceptLines, badRequest, chargeQuote, conflict, QUOTE_OPEN_STATUSES, type Tx } from "./jobs.js";
+import { acceptLines, badRequest, chargeQuote, conflict, fitsPlace, isHome, linesOff, MAX_COUNT, MAX_SERVICES, QUOTE_OPEN_STATUSES, type Tx, welcomeLeft } from "./jobs.js";
 import { readSettings } from "../policy/load.js";
 import { Prisma } from "../generated/prisma/client.js";
 import { holders, notify } from "../staff-messages/notify.js";
@@ -28,13 +28,55 @@ export class CustomerServicesController {
     return r;
   }
   /** Locks the lines in id order (the one lock order) and returns them in the order they were sent; one with another status refuses them all. */
-  private async lock(tx: Tx, ids: string[], status: "sent" | "done") {
+  private async lock(tx: Tx, ids: string[], status: "asked" | "sent" | "done") {
     await tx.$queryRaw`SELECT id FROM quote WHERE id = ANY(${ids}) ORDER BY id FOR UPDATE`;
     const lines = await tx.quote.findMany({ where: { id: { in: ids }, status }, orderBy: [{ createdAt: "asc" }, { id: "asc" }] });
     if (lines.length !== ids.length) throw conflict("QUOTE_CHANGED");
     return lines;
   }
   private technicians = (lines: { technicianId: string | null }[]) => [...new Set(lines.map((q) => q.technicianId).filter((x): x is string => !!x))];
+
+  /** One more service while the job runs. The customer has seen its price and said yes: it is held when the technician takes it on, not now. */
+  @Post()
+  @HttpCode(201)
+  async add(@Param("code") code: string, @Body() b: { id?: unknown; count?: unknown; credits?: unknown }, @Session() s: UserSession, @Req() req: Request) {
+    const count = b?.count ?? 1;
+    if (typeof b?.id !== "string" || !Number.isInteger(count) || (count as number) < 1 || (count as number) > MAX_COUNT) throw badRequest("INVALID_SERVICES");
+    if (!Number.isInteger(b.credits)) throw badRequest("INVALID_TOTAL");
+    const p = await prisma.priceItem.findFirst({ where: { id: b.id, active: true } }), r = await this.mine(code, [], s.user.id);
+    const listCredits = (p?.credits ?? 0) * (count as number);
+    if (!p || listCredits > 3000) throw badRequest("INVALID_SERVICES");
+    const id = await prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT id FROM service_request WHERE id = ${r.id} FOR UPDATE`;
+      const now = await tx.serviceRequest.findUniqueOrThrow({ where: { id: r.id } });
+      if (!(QUOTE_OPEN_STATUSES as readonly string[]).includes(now.status)) throw conflict("REQUEST_CHANGED");
+      if (!fitsPlace(now.type, isHome(now), p.place)) throw badRequest("INVALID_SERVICES");
+      const open = await tx.quote.findMany({ where: { requestId: r.id, kind: "job", status: { in: ["asked", "sent", "accepted"] } }, select: { priceItemId: true } });
+      if (open.some((q) => q.priceItemId === p.id)) throw conflict("SERVICE_ALREADY_OPEN"); // looked at here: waiting on the unique index while holding the request could lock up with an accept
+      if (open.length >= MAX_SERVICES) throw conflict("TOO_MANY_SERVICES");
+      const w = await welcomeLeft(tx, r.id, s.user.id), credits = listCredits - linesOff([listCredits], w.percent, w.left)[0];
+      if (credits !== b.credits) throw conflict(`TOTAL_CHANGED:${credits}`);
+      // without a fixed price there is nothing to say yes to yet
+      const q = await tx.quote.create({ data: { requestId: r.id, kind: "job", customerId: s.user.id, priceItemId: p.id, quantity: count as number, byCustomer: true, agreed: listCredits > 0, listCredits, credits, status: "asked" } });
+      if (now.assigneeId) await notify(tx, "service_added", r.id, [now.assigneeId], { code: r.code });
+      return q.id;
+    }).catch((e) => { if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002") throw conflict("SERVICE_ALREADY_OPEN"); throw e; });
+    await writeAudit({ action: "job.service_added", actorId: s.user.id, target: r.id, ip: req.ip ?? null, details: { quoteId: id, credits: b.credits as number } });
+    return { id, status: "asked" };
+  }
+
+  /** Takes back services the technician hasn't answered yet. */
+  @Post("remove")
+  @HttpCode(200)
+  async remove(@Param("code") code: string, @Body() b: { ids?: unknown }, @Session() s: UserSession, @Req() req: Request) {
+    const ids = idsOf(b?.ids), r = await this.mine(code, ids, s.user.id);
+    await prisma.$transaction(async (tx) => {
+      await this.lock(tx, ids, "asked");
+      await tx.quote.updateMany({ where: { id: { in: ids } }, data: { status: "cancelled" } });
+    });
+    await writeAudit({ action: "job.service_removed", actorId: s.user.id, target: r.id, ip: req.ip ?? null, details: { quoteIds: ids } });
+    return { ids, status: "cancelled" };
+  }
 
   @Post("accept")
   @HttpCode(200)

@@ -3128,7 +3128,7 @@ def remote_dropdowns_one_line(page):
         page.set_viewport_size({"width": w, "height": 900}); page.evaluate("openRemoteModal()"); page.wait_for_timeout(250)
         r = page.evaluate(DROPS_JS); page.evaluate("closeRemoteModal(); openAiSettingsModal()"); page.wait_for_timeout(150)
         a = page.evaluate(DROPS_JS); page.evaluate("closeAiSettingsModal()")
-        out[f"w{w}"] = _ck(r["seen"] >= 15 and a["seen"] >= 3 and not r["out"] and not a["out"], f"{r['seen']}+{a['seen']} options; {(r['out'] + a['out'])[:4]}")
+        out[f"w{w}"] = _ck(r["seen"] >= 8 and a["seen"] >= 3 and not r["out"] and not a["out"], f"{r['seen']}+{a['seen']} options; {(r['out'] + a['out'])[:4]}")
     return out
 
 
@@ -3143,9 +3143,9 @@ def booking_steps(page):
     out, sent = {}, []
     page.route("**/api/requests", lambda r: (sent.append(json.loads(r.request.post_data)), r.fulfill(status=201, json={"code": "PC-ABC123"}))[1] if r.request.method == "POST" else r.fallback())
     good = lambda s, name, i: s["v"] == [name] and s["cur"] == i and s["under"] and not s["small"] and not s["inner"] and not s["wide"] and s["side"] <= 0
-    page.evaluate("() => openBookingModal()"); page.wait_for_timeout(250)
-    page.click("#serviceCard_ram"); s = page.evaluate(STEP)
-    out["what"] = _ck(good(s, "bookingStep1", 0) and page.get_attribute("#serviceCard_ram", "aria-pressed") == "true", str(s))
+    page.evaluate("() => openBookingModal()"); poll(page, "() => document.querySelector('#bookServices details[data-group=hardware]')", 3000)
+    page.click("#bookServices details[data-group=hardware] summary"); page.locator("#bookServices details[data-group=hardware] li input").nth(1).check(); s = page.evaluate(STEP)
+    out["what"] = _ck(good(s, "bookingStep1", 0) and page.evaluate("() => svcPicked('onsite').map(x => x.name).join()") == "ارتقای رم", str(s))
     page.click('[data-onclick="bookingStep1Next()"]'); s = page.evaluate(STEP)
     out["where"] = _ck(good(s, "bookingStepWhere", 1) and not page.is_visible("#bookAddressInput"), str(s))
     page.check('input[name="bookVisitChoice"][value="visit"]'); page.click('[data-onclick="bookingWhereNext()"]')
@@ -3165,8 +3165,24 @@ def booking_steps(page):
     return out
 
 
+def service_pick(page):
+    """Choosing services: the keyboard stays inside when the list is drawn again, one window's choices don't reach the other window's next request, ten at most, and a problem chosen elsewhere goes along in words when there is no list."""
+    e, out = page.evaluate, {}
+    n = lambda t: e(f"svcBody('{t}').length")
+    e("openBookingModal('ssd')"); poll(page, "() => svcBody('onsite').length === 1", 3000)
+    i = e("(svcCount(svcBody('onsite')[0].id, 1), svcBody('onsite')[0].id)"); page.focus(f"#bookServices-{i}-minus"); page.keyboard.press("Enter"); at = e("document.activeElement.id")
+    out["focus_after_the_last_minus"] = _ck(at == f"bookServices-{i}" and e("svcBody('onsite')[0].count") == 1, at)
+    page.focus("#bookServices-g-network"); e("renderServicePicks()"); out["focus_on_a_group"] = _ck(e("document.activeElement.id") == "bookServices-g-network", e("document.activeElement.id"))
+    e("closeBookingModal(); openRemoteModal()"); out["booking_choice_stays_there"] = _ck(n("remote") == 0, str(n("remote")))
+    e("svcToggle(SERVICES.find(s => s.place === 'any').id); closeRemoteModal(); openRemoteModal()"); out["opened_again_keeps"] = _ck(n("remote") == 1, str(n("remote")))
+    e("(svcNone(), SERVICES.filter(s => s.place === 'any').slice(0, 10).forEach(s => svcToggle(s.id)))"); e("document.querySelector('#remoteServices .pp-svc-go').click()"); out["ten_at_most"] = _ck(n("onsite") == 10 and page.is_visible("#bookServices"), str(n("onsite")))
+    e("closeBookingModal(); SERVICES = null; listState = 'fail'; openBookingModal('ssd')"); first = page.input_value("#bookOtherServiceInput"); e("closeBookingModal(); openBookingModal('thermal')"); then = page.input_value("#bookOtherServiceInput")
+    out["no_list_says_it_in_words"] = _ck(first and then and first != then and e("document.querySelectorAll('#bookServices input').length") == 1, f"{first} | {then}")
+    return out
+
+
 def run_booking(ctx):
-    return [_hero_case(ctx, f"booking_steps_{w}", booking_steps, w) for w in (1280, 375, 320)] + [_en_run(ctx, f"booking_steps_en_{w}", booking_steps, w) for w in (1280, 320)]
+    return [_hero_case(ctx, "service_pick", service_pick)] + [_hero_case(ctx, f"booking_steps_{w}", booking_steps, w) for w in (1280, 375, 320)] + [_en_run(ctx, f"booking_steps_en_{w}", booking_steps, w) for w in (1280, 320)]
 
 
 FAKE_FRAME = """<!doctype html><script>window.log = []; let at; const tell = m => parent.postMessage(m, '*');
@@ -3312,6 +3328,7 @@ def credit_case(ctx, tid, mode, lang="fa", w=1280):
             page.evaluate("() => openBookingModal('ram')"); page.click('[data-onclick="bookingStep1Next()"]')
             page.check(f'input[name="bookVisitChoice"][value="{choice}"]')
             if choice == "visit": page.fill("#bookAddressInput", "تهران، خیابان نمونه"); page.fill("#bookPlateInput", "12"); page.fill("#bookUnitInput", "3")
+            page.wait_for_timeout(150); asked.clear()   # the chosen service asked once what the customer has; from here on it is the visit cost
         def send_visit():
             page.click("#bookingStep2 .pp-win-ft button:last-child"); page.fill("#bookNameInput", "Sara Test")
             if not page.evaluate("() => document.getElementById('bookPhoneInput').readOnly"): page.fill("#bookPhoneInput", "09121234567")
@@ -3458,7 +3475,7 @@ def remote_form_parts(page):
     sent = []
     page.route("**/api/requests", lambda r: (sent.append(json.loads(r.request.post_data)), r.fulfill(status=201, json={"code": "PC-ABC123"}))[1] if r.request.method == "POST" else r.fallback())
     page.evaluate("() => openRemoteModal()"); page.wait_for_timeout(250)
-    p = page.evaluate("""() => { const f = document.getElementById('remoteFormView'), order = ['remoteCategorySelect-trigger', 'remoteProblemInput', 'remoteOsSelect-trigger', 'remoteToolSelect-trigger', 'remoteNameInput', 'remotePhoneInput', 'remoteConsentCheck', 'remoteSubmitBtn'].map(i => document.getElementById(i));
+    p = page.evaluate("""() => { const f = document.getElementById('remoteFormView'), order = ['remoteServices', 'remoteProblemInput', 'remoteOsSelect-trigger', 'remoteToolSelect-trigger', 'remoteNameInput', 'remotePhoneInput', 'remoteConsentCheck', 'remoteSubmitBtn'].map(i => document.getElementById(i));
       return { heads: [...f.querySelectorAll('section.pp-part')].filter(s => document.getElementById(s.getAttribute('aria-labelledby'))?.textContent.trim()).length, inOrder: order.every((e, i) => !i || order[i - 1].compareDocumentPosition(e) & 4),
         area: [document.getElementById('remoteProblemInput').tagName, document.getElementById('remoteProblemInput').maxLength], group: document.querySelector('.pp-ways').getAttribute('role'), side: document.documentElement.scrollWidth - innerWidth,
         cut: [...f.querySelectorAll('.pp-way, .pp-win-ft button')].filter(e => e.scrollWidth > e.clientWidth + 3 || e.getBoundingClientRect().height < 43.5).length }; }""")

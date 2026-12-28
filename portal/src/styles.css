@@ -659,3 +659,13 @@ li:last-child > .process-row { border-bottom: 0; }
 .service-row > p, .service-row > .row-actions, .service-row > form { grid-column: 1 / -1; margin: 0; }
 .service-row > .check { margin: 0; align-items: center; }
 .service-row > .check input { margin-top: 0; }
+/* choosing services on a new request */
+.services { border: 0; padding: 0; margin: 0 0 14px; min-width: 0; }
+.services > legend { font-weight: 700; padding: 0; margin-bottom: 4px; }
+.service-choices { border: 1px solid var(--line); border-radius: 14px; padding: 4px 14px; margin: 8px 0; }
+.service-row > .service-count { grid-column: 1 / -1; display: flex; align-items: center; gap: 10px; margin: 0; }
+.service-count select { width: auto; min-width: 84px; }
+.services > .check { align-items: center; }
+.services > .check input { margin-top: 0; }
+.service-choices small { display: inline-block; white-space: nowrap; }
+.service-choices > summary { font-weight: 700; }

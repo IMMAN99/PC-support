@@ -88,7 +88,8 @@ export function CustomerRequest() {
         <div className="row"><button type="button" className="btn-primary" disabled={act.busy || !choice} onClick={saveDay}>ثبت روز تازه</button>
           {moving && <button type="button" className="btn-ghost" onClick={() => setMoving(false)}>انصراف</button>}</div>
       </section> : <p><button type="button" className="btn-ghost" onClick={() => setMoving(true)}>تغییر روز نوبت</button></p>)}
-      {d.money && <JobMoney code={d.code} onsite={d.type === "onsite"} money={d.money} reload={load} />}
+      {d.money && <JobMoney code={d.code} onsite={d.type === "onsite"}
+        running={["assigned", "in_progress", "waiting_customer", "appointment_scheduled"].includes(d.status)} money={d.money} reload={load} />}
       <section className="card">
         <h2>مشکل</h2>
         <p><strong>{d.category}</strong></p>
