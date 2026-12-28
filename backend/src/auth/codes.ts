@@ -43,15 +43,23 @@ export const useCode = (tryId: string, to: string, code: string) => prisma.$tran
   return false;
 });
 
-/** A sign-in code by SMS, within the limits per number, per address and per day. Only a delivered one counts against the number (audit C-13). */
-export async function textCode(tryId: string, to: string, ip: string | null): Promise<void> {
-  await checkCodeLimit(to, ip);
-  beginSend(to);
+/** True while the last code of this try is fresh and still usable: number, then password, then SMS needs no second message. */
+async function onItsWay(tryId: string): Promise<boolean> {
+  const row = await prisma.verification.findFirst({ where: { identifier: `login-code-${tryId}`, expiresAt: { gt: new Date() }, createdAt: { gt: new Date(Date.now() - config.customerCodeGapSeconds * 1000) } } });
+  return !!row && Number(row.value.split(":")[1]) < TRIES;
+}
+
+/** A sign-in code by SMS, within the limits per number, per address and per day. `proven`: after the right password. Only a delivered one counts against the number (audit C-13). */
+export async function textCode(tryId: string, to: string, ip: string | null, proven: boolean): Promise<void> {
+  if (await onItsWay(tryId)) return;
+  await checkCodeLimit(to, ip, proven);
+  beginSend(to, proven);
   try {
     await sendSmsCode(to, await newCode(tryId, to));
-    await recordCodeSent(to, ip);
+    await recordCodeSent(to, ip, proven);
   } catch (e) {
+    await prisma.verification.deleteMany({ where: { identifier: `login-code-${tryId}` } });
     console.error("sign-in SMS not sent:", (e as { code?: string })?.code ?? "error"); // never the number or the code
     throw new APIError("SERVICE_UNAVAILABLE", { code: "SMS_FAILED", message: "SMS_FAILED" });
-  } finally { endSend(to); }
+  } finally { endSend(to, proven); }
 }

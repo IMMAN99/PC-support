@@ -72,6 +72,10 @@ describe("which proofs are enough (One_Account_Login_Design.md §4 and §5)", ()
     assert.equal(isFull(worker(), "password,app"), false);
     assert.equal(isFull(worker({ app: true, phone: false }), "password,sms"), false);
   });
+  it("an SMS code is only offered to a number that exists", () => {
+    assert.equal(ask(customer({ phone: false })), "password");
+    assert.equal(ask(customer()), "password,sms");
+  });
   it("nothing proven is never enough", () => {
     for (const a of [customer(), worker(), owner, worker({ phone: false })]) assert.equal(isFull(a, ""), false);
   });

@@ -32,7 +32,7 @@ export function next(a: Account, given: readonly Proof[]): Next {
     return { done: false, ways: a.owner ? (a.app || has.sms ? app : sms) : [...app, ...sms, ...email] };
   }
   const proofs = Object.values(has).filter(Boolean).length;
-  if (!a.app && !a.smsOn) return proofs > 0 || given.includes("link") ? { done: true } : { done: false, ways: ["password", "sms"] };
+  if (!a.app && !a.smsOn) return proofs > 0 || given.includes("link") ? { done: true } : { done: false, ways: ["password", ...sms] };
   if (proofs > 1) return { done: true };
   return { done: false, ways: [...(has.password ? [] : ["password" as const]), ...(has.app ? [] : app), ...(has.sms || !a.smsOn ? [] : sms), ...email] };
 }

@@ -11,7 +11,8 @@ type Answer = { done: boolean; ways?: Way[]; phone?: string };
 /** The page asked for before signing in, only when it is a page of this portal. */
 export function nextPage(next: string | null): string | null {
   if (!next?.startsWith("/")) return null;
-  const u = new URL(next, window.location.origin);
+  let u: URL;
+  try { u = new URL(next, window.location.origin); } catch { return null; }   // "//" is not an address at all
   return u.origin === window.location.origin && !/^\/(login|signin|customer\/signin)(\/|$)/.test(u.pathname) ? u.pathname + u.search : null;
 }
 const after = (me: Me, next: string | null) => nextPage(next) ?? homeFor(me);

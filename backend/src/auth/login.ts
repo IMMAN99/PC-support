@@ -86,7 +86,7 @@ export const login = () => ({
       if (!(await waysOf(row)).includes("sms")) throw err("BAD_REQUEST", "WAY_NOT_OFFERED");
       if (!row.userId) humanCheck(ctx.headers); // anybody can write a number here
       const to = row.userId ? (await prisma.user.findUniqueOrThrow({ where: { id: row.userId }, select: { phoneNumber: true } })).phoneNumber! : row.name;
-      await textCode(row.id, to, ipOf(ctx.headers));
+      await textCode(row.id, to, ipOf(ctx.headers), parse(row.proofs).includes("password"));
       return ctx.json({ sent: true });
     }),
 

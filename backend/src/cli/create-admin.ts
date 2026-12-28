@@ -46,7 +46,7 @@ async function main() {
     const again = await ask("Repeat password: ", true);
     if (password !== again) throw new Error("Passwords do not match");
     const id = await createAdmin(email, name, password);
-    console.log(`Admin created (${id}). Sign in, then switch on TOTP before using admin pages.`);
+    console.log(`Admin created (${id}). Sign in, then confirm a mobile number or set up the app; admin pages open after that.`);
   } finally {
     rl.close();
   }

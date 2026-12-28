@@ -197,6 +197,61 @@ describe("one login for everybody (auth/login.ts)", () => {
     assert.equal(a.status, 401);
   });
 
+  it("codes a stranger asked for don't use up a worker's own second step", async () => {
+    await adminWithTotp(app, EMAIL);
+    const phone = (await byEmail(EMAIL)).phoneNumber!, saved = [config.authRateLimit, config.customerCodeGapSeconds] as const;
+    try {
+      config.authRateLimit = true; config.customerCodeGapSeconds = 0;
+      const stranger = async () => (await loginPost((await start(phone)).agent, "send", {})).status;
+      const asked = []; for (let i = 0; i < 6; i++) asked.push(await stranger());
+      assert.ok(asked.includes(429), asked.join());
+      const s = await signIn(app, EMAIL);
+      assert.equal((await proveSms(s.agent, phone)).status, 200);
+      const more = []; for (let i = 0; i < 3; i++) more.push((await loginPost((await signIn(app, EMAIL)).agent, "send", {})).status);
+      assert.deepEqual(more, [200, 200, 429], "with its own limit of 3 an hour");
+    } finally { [config.authRateLimit, config.customerCodeGapSeconds] = saved; }
+  });
+
+  it("number, then password: the code already on its way is used, no second SMS", async () => {
+    await adminWithTotp(app, EMAIL);
+    const phone = (await byEmail(EMAIL)).phoneNumber!, s = await start(phone);
+    assert.equal((await loginPost(s.agent, "send", {})).status, 200);
+    assert.equal((await prove(s.agent, "password", PASSWORD)).body.done, false);
+    assert.equal((await loginPost(s.agent, "send", {})).status, 200);
+    assert.equal(await prisma.devOutbox.count({ where: { recipient: phone, channel: "sms" } }), 1);
+    assert.deepEqual((await prove(s.agent, "sms", (await lastOutbox(phone, "sms")).body)).body, { done: true });
+  });
+
+  it("a code that couldn't be sent doesn't count as on its way", async () => {
+    const phone = nextMobile(), s = await start(phone), saved = config.sms;
+    config.sms = { provider: "smsir", apiKey: "k", template: "1", param: "Code", base: "http://127.0.0.1:1" };
+    try { assert.equal((await loginPost(s.agent, "send", {})).status, 503); } finally { config.sms = saved; }
+    assert.equal((await proveSms(s.agent, phone)).status, 200);
+  });
+
+  it("an owner whose app was switched off on the server: password, SMS, then only the setup of a new app", async () => {
+    await adminWithTotp(app, EMAIL); await setOwner(EMAIL, true);
+    const o = await byEmail(EMAIL);
+    await prisma.user.update({ where: { id: o.id }, data: { twoFactorEnabled: false } }); await prisma.twoFactor.deleteMany({ where: { userId: o.id } });
+    const s = await signIn(app, EMAIL);
+    assert.deepEqual(s.body.ways, ["sms"]);
+    assert.deepEqual((await proveSms(s.agent, o.phoneNumber!)).body, { done: true });
+    assert.equal((await s.agent.get("/api/admin/technicians")).body.message, "MORE_PROOF");
+    assert.equal((await s.agent.get("/api/me")).body.setup, true);
+    const en = await s.agent.post("/api/auth/two-factor/enable").set("Origin", ORIGIN).send({ password: PASSWORD });
+    assert.equal((await s.agent.post("/api/auth/two-factor/verify-totp").set("Origin", ORIGIN).send({ code: totp(new URL(en.body.totpURI).searchParams.get("secret")!) })).status, 200);
+    assert.equal((await s.agent.get("/api/admin/technicians")).status, 200);
+  });
+
+  it("changing the password keeps the proofs; switching the app off asks for the other way", async () => {
+    await adminWithTotp(app, EMAIL);
+    const { agent } = await signInFull(app, EMAIL), post = (path: string, body: object) => agent.post(`/api/auth${path}`).set("Origin", ORIGIN).send(body);
+    assert.equal((await post("/change-password", { currentPassword: PASSWORD, newPassword: "another-long-password-1" })).status, 200);
+    assert.equal((await agent.get("/api/admin/technicians")).status, 200);
+    assert.equal((await post("/two-factor/disable", { password: "another-long-password-1" })).status, 200);
+    assert.equal((await agent.get("/api/admin/technicians")).status, 200, "password and SMS are still enough");
+  });
+
   it("the library's own sign-ins are closed", async () => {
     await adminWithTotp(app, EMAIL);
     const code = "123456";
