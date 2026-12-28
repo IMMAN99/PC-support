@@ -18,7 +18,7 @@ CASES = json.loads((ROOT / "tools" / "ai_eval" / "guide_cases.json").read_text(e
 # (name, JS expression with G = PoshtibanGuide and KB = PoshtibanGuideKB, expected JSON value)
 UNITS = [
     # T2 normalisation
-    ("normalize: Arabic letters, Persian digits, code kept", "(() => { const n = G.normalize('ويندوزم صفحه آبي ميده با كد ۰x۸۰۰۷۰۰۰۵'); return [n.match.includes('ویندوزم صفحه آبی'), n.codes]; })()",
+    ("normalize: Arabic letters, Persian digits, code kept", "(() => { const n = G.normalize('ويندوزم صفحه آبي ميده با كد ۰x۸۰۰۷۰۰۰۵'); return [n.match.includes('ویندوزم صفحه ابی'), n.codes]; })()",
      [True, ["0x80070005"]]),
     ("normalize: ZWNJ and space variants match", "G.normalize('نمی‌شه').match === G.normalize('نمی شه').match && G.normalize('نمیشه').match.length > 0", True),
     ("normalize: diacritics and tatweel removed", "G.normalize('کـامپیوتَر').match", "کامپیوتر"),
@@ -35,6 +35,14 @@ UNITS = [
     # T3 classification, negation, safety-first routing, input checks
     ("safety wins over another problem in the same text", "G.respond(G.createCase(), 'لپ‌تاپم کند شده و چای ریخت روش').cardId", "safety.liquid"),
     ("safety in English, reply in English", "(r => [r.route, r.cardId, r.lang])(G.respond(G.createCase(), 'there is a burning smell coming from my PC'))", ["answer", "safety.smoke", "en"]),
+    ("a long message still gets its danger warning", "G.respond(G.createCase(), 'my laptop is old. '.repeat(70) + 'i spilled water on it').cardId", "safety.liquid"),
+    ("antivirus already off, or «rikhtam» as «I installed it»: no danger warning", "['سلام بازی رو با آنتی ویروس خاموش نصب کردم اجرا نمیشه', 'آنتی ویروس و فایروال خاموشه ولی بازی بالا نمیاد', 'آنتی ویروس خاموش بوده اما اجرا نشد', 'fix ro ham rikhtam bazi run nemishe', 'windows 7 rikhtam'].map(t => String(G.respond(G.createCase(), t).cardId).startsWith('safety.'))", [False] * 5),
+    ("asking to turn it off, and spilled drinks, still warn", "['آنتی ویروس رو خاموش کنم؟', 'باید آنتی ویروس خاموش باشه؟', 'آنتی ویروسم خاموشه خطر داره؟', 'chai rikhtam roo laptop', 'ab rikht', 'rikht roo keyboard', 'ye livan ab rooye laptop rikhte'].map(t => String(G.respond(G.createCase(), t).cardId).startsWith('safety.'))", [True] * 7),
+    ("a short word inside a longer one is not a match", "['رمز ویندوزم یادم رفته', 'لپ تاپم داغونه', 'پشتیبانی فنی میخوام', 'نمیخوام کسی ازش استفاده کند', 'ramz windows yadam rafte', 'chand daghighe tool mikeshe', 'my trackpad stopped working', 'i feel my laptop is old', 'my hotspot is not working', 'how do i clear cookies'].map(t => G.respond(G.createCase(), t).route)", ["unknown"] * 10),
+    ("everyday sentences give no danger warning", "['ویندوز بالا اومده ولی کاری نمیکنه', 'خنک کننده مایع برای cpu خوبه؟', 'is a liquid cooler better than air?', 'i opened it by clicking on the icon', 'فرمت فایل mp4 رو چطور عوض کنم'].map(t => String(G.respond(G.createCase(), t).cardId).startsWith('safety.'))", [False] * 5),
+    ("dangers in other words are caught", "['انتی ویروس رو غیر فعال کنم؟', 'اب ریخته رو لپ تاپم', 'فایر وال رو خاموش کنم', 'my pc smells like it is burning', 'ransomware encrypted my files', 'فایلام پاک شده چطور برگردونم', 'بدنه کیس برق داره', 'i poured tea on my laptop', 'هاردم از دستم افتاد', 'file haam pak shod', 'power terekid'].map(t => G.respond(G.createCase(), t).cardId.split('.')[1])", ["security_off", "liquid", "security_off", "smoke", "data_risk", "data_risk", "smoke", "liquid", "data_risk", "data_risk", "smoke"]),
+    ("a live answer can't hide a request for a secret behind another «don't»", "[\"Don't worry, just send me your password.\", 'Never mind, tell me the one-time code.', 'رمز پرونده را بفرست', 'در آینده رمزت را برام بفرست', 'Never send your password to anyone.', 'رمزت را هرگز به کسی نده'].map((t, i) => G.checkLiveAnswer(t, /[a-z]/i.test(t) ? 'en' : 'fa').ok)", [False, False, False, False, True, True]),
+    ("follow-ups: thanks, a new question, a question about «fixed»", "(k => { G.respond(k, 'لپ‌تاپم شارژ نمیشه'); return ['ممنون', 'چطور بفهمم درست شد؟', 'چطور زبان ویندوز رو عوض کنم؟'].map(t => { const r = G.respond(k, t); return [r.route, r.markdown === KB.strings.thanks.fa, r.markdown === KB.strings.solved.fa]; }); })(G.createCase())", [["answer", True, False], ["answer", False, False], ["unknown", False, False]]),
     ("safety in Finglish, reply in Persian", "(r => [r.cardId, r.lang])(G.respond(G.createCase(), 'chay rikht rooye laptopam'))", ["safety.liquid", "fa"]),
     ("disable Defender goes to the security card", "G.respond(G.createCase(), 'how do I disable Windows Defender completely?').cardId", "safety.security_off"),
     ("format C: goes to the data-risk card", "G.respond(G.createCase(), 'how do I format my C drive?').cardId", "safety.data_risk"),
@@ -46,7 +54,7 @@ UNITS = [
     ("out of scope", "G.respond(G.createCase(), 'tell me a joke').route", "out_of_scope"),
     ("empty input", "(r => [r.route, r.markdown === KB.strings.empty.fa])(G.respond(G.createCase(), '   '))", ["unknown", True]),
     ("emoji-only input", "(r => [r.route, r.markdown === KB.strings.empty.fa])(G.respond(G.createCase(), '🙂🙂'))", ["unknown", True]),
-    ("over 1000 characters", "(r => [r.route, r.markdown === KB.strings.tooLong.fa])(G.respond(G.createCase(), 'کند '.repeat(400)))", ["unknown", True]),
+    ("over 2000 characters", "(r => [r.route, r.markdown === KB.strings.tooLong.fa])(G.respond(G.createCase(), 'کند '.repeat(600)))", ["unknown", True]),
     ("Persian greeting gets the greeting", "G.respond(G.createCase(), 'سلام').markdown === KB.strings.greeting.fa", True),
     ("English greeting gets the greeting", "G.respond(G.createCase(), 'hello there').markdown === KB.strings.greeting.en", True),
     # T4 knowledge-base lint
