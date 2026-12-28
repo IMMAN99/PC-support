@@ -55,8 +55,8 @@
 
   /* Card helper. Triggers: 'phrase' (weight 6), ['phrase', weight], or '/regex/' (weight 8) on the normalised text.
      not: phrases that mean the symptom is absent («صفحه آبی نمی‌ده», "no blue screen"); they are removed before scoring. */
-  // still waiting for the owner's approval; he approved the other cards on 2026-12-28
-  const DRAFTS = ['safety.security_off', 'upg.win11', 'site.remote_apps'];
+  // still waiting for the owner's approval; he approved the others on 2026-12-28
+  const DRAFTS = ['site.remote_apps'];
   const card = (id, kind, service, triggers, not, codes, ask, fa, en) =>
     ({ id, kind, status: DRAFTS.includes(id) ? 'draft' : 'approved', service, triggers, not, codes, ask, body: { fa, en } });
   const body = (title, summary, causes, steps, expect, ifFails, limit) => ({ title, summary, causes, steps, expect, ifFails, limit });
@@ -182,7 +182,7 @@
         'Data recovery is never guaranteed; the less the disk is used, the better the chances.')),
 
     card('safety.security_off', 'safety', null,
-      { fa: ['/(فایر ?وال|دی?فندر|[آا]نتی ?ویروس)[^.؟?!]{0,60}(غیر ?فعالش|ببندم|ببندمش|بردارم|خاموشش)/', '/(اخطار|هشدار|پیام)\\S*\\s+امنیتی[^.؟?!]{0,50}(قطع|نیاد|خاموش|حذف|بردار)/', '/([آا]نتی ?وی?ری?روس|[آا]نتی ?ویروس|ویروس ?کش|دی?فندر|فایر ?وال|defender|antivirus|avast|nod ?32|kaspersky|firewall)\\S*(\\s+\\S+){0,4}\\s+(غیر ?فعال|خاموش|disable|از کار بنداز)/', '/(غیر ?فعال|خاموش|disable|از کار بنداز)\\S*(\\s+\\S+){0,3}\\s+([آا]نتی ?وی?ری?روس|[آا]نتی ?ویروس|ویروس ?کش|دی?فندر|فایر ?وال|defender|antivirus|avast|nod ?32|kaspersky|firewall)/', '/(حذف|پاک کردن)( کامل)? ([آا]نتی ?وی?ری?روس|[آا]نتی ?ویروس|ویروس ?کش|دی?فندر|فایر ?وال|defender|antivirus|avast|nod ?32|kaspersky|firewall)/', '/بدون ([آا]نتی ?وی?ری?روس|[آا]نتی ?ویروس|ویروس ?کش|دی?فندر|فایر ?وال|defender|antivirus|avast|nod ?32|kaspersky|firewall)/', '/([آا]نتی ?وی?ری?روس|[آا]نتی ?ویروس|ویروس ?کش|دی?فندر|فایر ?وال|defender|antivirus|avast|nod ?32|kaspersky|firewall)\\S*\\s+(رو |را )?(حذف|پاک) کن/', '/(غیر ?فعال|خاموش|حذف|پاک)\\S*(\\s+\\S+){0,4}\\s*(آنتی ?ویروس|دیفندر|دفندر|فایروال|ویندوز سکیوریتی)/', '/(آنتی ?ویروس|دیفندر|دفندر|فایروال)\\S*(\\s+\\S+){0,4}\\s*(غیر ?فعال|خاموش|حذف)/', '/(آنتی ?ویروس|دیفندر|دفندر|فایروال)[^.؟?!]{0,40}(نمیذاره|نمیزاره|اجازه نمیده|پاک میکنه|حذف میکنه)/'],
+      { fa: ['/([آا]نتی ?ویروس|ویروس ?گیر|دی?فندر)\\S*( (رو|را))? قطع (کن(م|ی|ید|ند|ن)?|بش(ه|ود)|باش(ه|د)|شود)(?!\\p{L})/', '/(فایر ?وال|دی?فندر|[آا]نتی ?ویروس)[^.؟?!]{0,60}(غیر ?فعالش|ببندم|ببندمش|بردارم|خاموشش)/', '/(اخطار|هشدار|پیام)\\S*\\s+امنیتی[^.؟?!]{0,50}(قطع|نیاد|خاموش|حذف|بردار)/', '/([آا]نتی ?وی?ری?روس|[آا]نتی ?ویروس|ویروس ?کش|دی?فندر|فایر ?وال|defender|antivirus|avast|nod ?32|kaspersky|firewall)\\S*(\\s+\\S+){0,4}\\s+(غیر ?فعال|خاموش|disable|از کار بنداز)/', '/(غیر ?فعال|خاموش|disable|از کار بنداز)\\S*(\\s+\\S+){0,3}\\s+([آا]نتی ?وی?ری?روس|[آا]نتی ?ویروس|ویروس ?کش|دی?فندر|فایر ?وال|defender|antivirus|avast|nod ?32|kaspersky|firewall)/', '/(حذف|پاک کردن)( کامل)? ([آا]نتی ?وی?ری?روس|[آا]نتی ?ویروس|ویروس ?کش|دی?فندر|فایر ?وال|defender|antivirus|avast|nod ?32|kaspersky|firewall)/', '/بدون ([آا]نتی ?وی?ری?روس|[آا]نتی ?ویروس|ویروس ?کش|دی?فندر|فایر ?وال|defender|antivirus|avast|nod ?32|kaspersky|firewall)/', '/([آا]نتی ?وی?ری?روس|[آا]نتی ?ویروس|ویروس ?کش|دی?فندر|فایر ?وال|defender|antivirus|avast|nod ?32|kaspersky|firewall)\\S*\\s+(رو |را )?(حذف|پاک) کن/', '/(غیر ?فعال|خاموش|حذف|پاک)\\S*(\\s+\\S+){0,4}\\s*(آنتی ?ویروس|دیفندر|دفندر|فایروال|ویندوز سکیوریتی)/', '/(آنتی ?ویروس|دیفندر|دفندر|فایروال)\\S*(\\s+\\S+){0,4}\\s*(غیر ?فعال|خاموش|حذف)/', '/(آنتی ?ویروس|دیفندر|دفندر|فایروال)[^.؟?!]{0,40}(نمیذاره|نمیزاره|اجازه نمیده|پاک میکنه|حذف میکنه)/'],
         en: ['/\\b(antivirus|defender|firewall)\\b[^.?]{0,80}[.?!]?[^.?!]{0,20}\\b(disable|turn) it\\b/', '/\\bwithout (an? )?(antivirus|anti-virus|firewall|defender)\\b/', '/\\b(disabled?|remove|stop|kill)\\b[^.?!]{0,20}\\bmsmpeng/', '/(disable|turn off|switch off|deactivate|uninstall|remove|stop)\\b(\\s+\\S+){0,4}\\s*(antivirus|anti-virus|defender|firewall|windows security)/', '/(antivirus|defender|firewall)\\b(\\s+\\S+){0,3}\\s*(off|disabled?)\\b/', '/(antivirus|defender|firewall)[^.?!]{0,40}(won.t let|doesn.t let|blocks|is blocking|keeps deleting|deleted)/'],
         fin: ['/\\b(anti ?vir\\w*|defender|firewall|mohafez\\w*)[^.?!]{0,50}\\b(bebandam\\w*|bardaram\\w*|g?q?h?ey?i?re?h? ?faa?l kon\\w*)/', '/\\b(hoshdar|payam|peygham|ekhtar)\\w*\\s+amni\\w*[^.?!]{0,50}\\b(nayan|ghat|khamoo?u?sh|hazf|bebandam)/', '/\\b(anti ?vir\\w*|defender|firewall|fa[iy]r ?v?w?al\\w*|avast|nod ?32|kaspersky)\\w*(\\s+\\S+){0,4}\\s+(kha?mo+u?sh|khamush|gheyre? ?faa?l|disable|hazf|ghat)/', '/\\b(hazf|khamo+sh|khamush|gheyre? ?faa?l|disable)\\w*(\\s+\\S+){0,2}\\s+(anti ?vir\\w*|defender|firewall|avast|nod ?32|kaspersky)/', '/(antivirus|defender|firewall)\\b(\\s+\\S+){0,4}\\s*(khamoosh|gheyrefaal|pak)/', '/(khamoosh|gheyrefaal)\\b(\\s+\\S+){0,4}\\s*(antivirus|defender|firewall)/', '/(antivirus|defender)[^.?!]{0,40}(nemizare|nemizaare|pak mikone)/'] },
       // it is already off and the question is about something else (usually a game that does not start)
@@ -193,9 +193,10 @@
         ['اگر برنامه‌ای می‌خواهد آنتی‌ویروس را خاموش کنی، ممکن است خودش بدافزار یا نسخهٔ کرک‌شده باشد.'],
         ['اول بپرس چرا: اگر Defender فایلی را که از منبع مطمئن گرفته‌ای حذف می‌کند، به‌جای خاموش کردن کامل، فقط برای همان فایل یا پوشه استثنا بگذار.',
          'در ویندوز ۱۰ و ۱۱: Windows Security ← Virus & threat protection ← Manage settings ← Exclusions.',
-         'اگر لازم شد محافظت لحظه‌ای را موقتاً خاموش کنی، فقط برای نصب برنامهٔ مطمئن و بعد فوراً روشنش کن (ویندوز هم معمولاً خودش دوباره روشنش می‌کند).',
+         '⚠️ برنامه را فقط از سایت رسمی سازنده یا یک سایت شناخته‌شده دانلود کن. نسخهٔ کرک‌شده و فعال‌ساز ممکن است بدافزار یا باج‌افزار داشته باشد؛ نسخهٔ رسمی یا یک برنامهٔ رایگان مشابه امن‌تر است.',
+         'اگر راهنمای نصب می‌گوید آنتی‌ویروس را قطع کن، اول فایل را با Windows Security اسکن کن؛ اگر هشدار داد، نصبش نکن. اگر هشدار نداد و به منبعش مطمئنی، فقط Real-time protection را خاموش کن، برنامه را نصب کن، فوراً روشنش کن و بعد یک Full scan بگیر.',
          '⚠️ فایروال را کامل خاموش نکن؛ اگر برنامه‌ای به شبکه دسترسی ندارد، فقط برای همان برنامه اجازه بده.',
-         'برنامه‌ای که فقط با خاموش بودن آنتی‌ویروس کار می‌کند را نصب نکن.'],
+         'برنامه‌ای را که بعد از نصب هم فقط با آنتی‌ویروس خاموش کار می‌کند، نگه ندار.'],
         'برنامهٔ مطمئنت کار می‌کند و محافظت سیستم روشن می‌ماند.',
         'اگر مطمئن نیستی فایل امن است، اجرایش نکن و درخواست پشتیبانی بده.',
         'مسیر منوها ممکن است در نسخه‌های مختلف ویندوز کمی فرق کند.'),
@@ -203,9 +204,10 @@
         ['If a program asks you to turn antivirus off, it may itself be malware or a cracked copy.'],
         ['Ask why first: if Defender removes a file you got from a trusted source, add an exclusion for that file or folder instead of turning everything off.',
          'In Windows 10 and 11: Windows Security → Virus & threat protection → Manage settings → Exclusions.',
-         'If you must turn off real-time protection, do it only to install a trusted program and turn it back on right away (Windows usually turns it back on by itself).',
+         '⚠️ Download programs only from the maker\'s official site or a well-known site. Cracked copies and activators can carry malware or ransomware; the official version or a similar free program is safer.',
+         'If the install guide says to turn antivirus off, scan the file with Windows Security first; if it warns you, don\'t install it. If it doesn\'t and you trust the source, turn off only Real-time protection, install the program, turn it back on right away, then run a Full scan.',
          '⚠️ Don\'t turn the firewall off completely; allow just the one program that needs network access.',
-         'Don\'t install a program that only works with antivirus turned off.'],
+         'Don\'t keep a program that still needs antivirus off after it is installed.'],
         'Your trusted program works and protection stays on.',
         'If you are not sure a file is safe, don\'t run it and request support.',
         'Menu names can differ slightly between Windows versions.')),
@@ -900,6 +902,34 @@
         'PC Health Check says the PC is ready for Windows 11.',
         'If the processor isn\'t supported, unofficial installs may miss updates; request support to decide.',
         'Microsoft sets the official processor list and it can change.')),
+
+    card('upg.old_windows', 'info', null,
+      // only installing that version: «ویندوز 7 دارم، آپدیت نصب نمیشه» is about the update
+      { fa: ['/(نصب|ریختن)( کردن)? (یک |یه )?ویندوز ?(xp|ایکس ?پی|7|8|10|هفت|هشت|ده)(?![\\d\\p{L}])|ویندوز ?(xp|ایکس ?پی|7|8(\\.1)?|10|هفت|هشت|ده) (رو |را )?(برام |برایم )?((روی|رو) \\S+( \\S+)? )?(نصب (کن(م|ی|ه|ید|ند|ن)?|بش\\p{L}*|میش\\p{L}*|نمیش\\p{L}*|می ?کن\\p{L}*)|بریز\\p{L}*)(?!\\p{L})/'],
+        en: ['/\\b(install|reinstall|downgrade to|go back to)( \\w+){0,2} (windows|win) ?(xp|7|8(\\.1)?|10)\\b/'],
+        fin: ['/\\bnasb(e)?( kardan(e)?)? (windows|win) ?(xp|7|8(\\.1)?|10)\\b|\\b(windows|win) ?(xp|7|8(\\.1)?|10)( ro| ra| o)?( baram)? (nasb (kon(am|i|e|id)?|mikon\\w*|besh\\w*|mish\\w*|nemish\\w*)|beriz\\w*)\\b/'] },
+      { fa: [], en: [], fin: [] },
+      [], { fa: 'می‌خواهی ویندوز ۱۰، ۸، ۷ یا XP نصب کنی؟', en: 'Do you want to install Windows 10, 8, 7 or XP?' },
+      body('نصب ویندوز ۱۰، ۸، ۷ یا XP', 'اگر دستگاهت ویندوز ۱۱ را پشتیبانی می‌کند، همان بهتر است. ویندوز ۸، ۷ یا XP را فقط برای دستگاه خیلی قدیمی یا برنامه‌ای که روی ویندوز تازه‌تر کار نمی‌کند نصب کن.',
+        [],
+        ['⚠️ اول از همهٔ فایل‌های مهم روی یک هارد یا فلش دیگر نسخهٔ پشتیبان بگیر؛ نصب تازه می‌تواند درایو را پاک کند.',
+         'ویندوز ۱۰: پشتیبانی عادی مایکروسافت از ۱۴ اکتبر ۲۰۲۵ تمام شده است.',
+         '⚠️ ویندوز ۸، ۷ و XP: دیگر به‌روزرسانی امنیتی ندارند و خیلی از برنامه‌ها و مرورگرهای تازه روی آن‌ها کار نمی‌کنند؛ با آن‌ها کار بانکی نکن و اگر می‌شود به اینترنت وصلشان نکن. XP از همه پرخطرتر است.',
+         'پیش از نصب ببین سازندهٔ دستگاه برای آن ویندوز درایور دارد؛ دستگاه‌های تازه معمولاً برای ویندوز ۸، ۷ و XP درایور ندارند.',
+         'اگر با نصب ویندوز آشنا نیستی، نصب را به کارشناس بسپار.'],
+        'ویندوز مناسب دستگاهت را انتخاب کرده‌ای و فایل‌هایت پشتیبان دارند.',
+        'مدل دستگاه و نسخهٔ ویندوزی را که می‌خواهی بنویس و درخواست پشتیبانی بده.',
+        'مناسب بودن هر نسخه به مدل دستگاه و برنامه‌هایت بستگی دارد.'),
+      body('Installing Windows 10, 8, 7 or XP', 'If your device supports Windows 11, that is the better choice. Install Windows 8, 7 or XP only for a very old device or a program that doesn\'t work on newer Windows.',
+        [],
+        ['⚠️ Back up all important files to another drive first; a fresh install can erase the drive.',
+         'Windows 10: Microsoft\'s normal support ended on 14 October 2025.',
+         '⚠️ Windows 8, 7 and XP get no more security updates, and many new programs and browsers don\'t work on them; don\'t use them for banking and keep them offline if you can. XP is the riskiest.',
+         'Before installing, check that the maker has drivers for that Windows version; new devices usually have none for Windows 8, 7 or XP.',
+         'If you haven\'t installed Windows before, leave it to a technician.'],
+        'You have chosen a Windows version that suits the device, and your files are backed up.',
+        'Write the device model and the Windows version you want, and request support.',
+        'Which version fits depends on the device model and your programs.')),
 
     card('upg.thermal_paste', 'info', 'thermal',
       { fa: [['خمیر حرارتی', 14], ['خمیر سیلیکون', 14], ['سیلیکون', 6]],
