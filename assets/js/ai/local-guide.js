@@ -53,7 +53,7 @@
   // A phrase starts a word and may end with a common suffix («فنش», «لپ تاپم», laptopam), but «رم» is not in «رمز». Phrases use plain
   // string search with one shared letter test: ~1000 separate \p{L} regexes made the first answers slow (V8 compiles each lazily).
   const LETTER = /[\p{L}\p{N}]/u;
-  const ENDS_FA = /^(ه|ی|یی|ای|و|رو|م|ت|ش|ن|ند|ام|ات|اش|اند|یم|ید|مون|تون|شون|مان|تان|شان|ها\p{L}*|های\p{L}*|هایی|هام|تر\p{L}*|ست|ه\p{L}{1,2})?(?!\p{L})/u;
+  const ENDS_FA = /^(ه|د|ی|یی|ای|و|رو|م|ت|ش|ن|ند|ام|ات|اش|اند|یم|ید|مون|تون|شون|مان|تان|شان|ها\p{L}*|های\p{L}*|هایی|هام|تر\p{L}*|ست|ه\p{L}{1,2})?(?!\p{L})/u;
   const ENDS_LATIN = /^('?s|es|ed|ing|er|am|m|at|et|esh|ash|sh|e|eh|o|ro|ra|i|ye|a|h?a(y|ye|m|sh|ro)?|amoon|emoon|etoon|eshoon)?(?![a-z])/;
   const keys = new Map();
   function keyOf(t) {   // a trigger's normalised phrase (or '/regex/' source); cached
