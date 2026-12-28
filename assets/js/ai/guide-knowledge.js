@@ -1,5 +1,5 @@
 /* AI2 built-in guide — knowledge (data only, no logic, no network, no storage).
-   Card texts are DRAFTS until the owner approves them (Copy Register, AI2). Business facts come only from approved copy. */
+   Card texts need the owner's approval; DRAFTS below lists the cards still waiting. Business facts come only from approved copy. */
 (function installPoshtibanGuideKB(global) {
   'use strict';
 
@@ -55,8 +55,10 @@
 
   /* Card helper. Triggers: 'phrase' (weight 6), ['phrase', weight], or '/regex/' (weight 8) on the normalised text.
      not: phrases that mean the symptom is absent («صفحه آبی نمی‌ده», "no blue screen"); they are removed before scoring. */
+  // still waiting for the owner's approval; he approved the other cards on 2026-12-28
+  const DRAFTS = ['safety.security_off', 'upg.win11', 'site.remote_apps'];
   const card = (id, kind, service, triggers, not, codes, ask, fa, en) =>
-    ({ id, kind, status: 'draft', service, triggers, not, codes, ask, body: { fa, en } });
+    ({ id, kind, status: DRAFTS.includes(id) ? 'draft' : 'approved', service, triggers, not, codes, ask, body: { fa, en } });
   const body = (title, summary, causes, steps, expect, ifFails, limit) => ({ title, summary, causes, steps, expect, ifFails, limit });
 
   const cards = [
@@ -69,7 +71,7 @@
       [], { fa: 'روی دستگاه مایع ریخته؟', en: 'Did liquid get on the device?' },
       body('مایع روی دستگاه ریخته', 'اول ایمنی: هر چه زودتر برق قطع شود، احتمال آسیب کمتر است.',
         ['مایع می‌تواند روی مدار اتصال کوتاه ایجاد کند یا چند روز بعد باعث خوردگی شود.'],
-        ['دستگاه را فوراً خاموش کن؛ لپ‌تاپ را با نگه‌داشتن دکمهٔ پاور خاموش کن و شارژر را جدا کن.',
+        ['⚠️ اگر دوشاخه، شارژر یا پریز خیس است، به آن دست نزن؛ اول برق را از کلید یا فیوز قطع کن. دستگاه را فوراً خاموش کن؛ لپ‌تاپ را با نگه‌داشتن دکمهٔ پاور خاموش کن و شارژر را جدا کن.',
          'اگر باتری لپ‌تاپ جداشدنی است، آن را دربیاور. فلش، هارد اکسترنال و کابل‌ها را هم جدا کن.',
          'لپ‌تاپ را باز و وارونه (مثل چادر) بگذار تا مایع بیرون بریزد و سطح بیرونی را با دستمال خشک کن.',
          '⚠️ دوباره روشن یا شارژش نکن و از سشوار، گرما یا برنج استفاده نکن.',
@@ -79,7 +81,7 @@
         'این راهنمایی عمومی است؛ میزان آسیب فقط با باز کردن دستگاه معلوم می‌شود.'),
       body('Liquid spilled on the device', 'Safety first: the sooner the power is off, the less damage is likely.',
         ['Liquid can short-circuit the board or cause corrosion days later.'],
-        ['Turn the device off right away; hold the power button on a laptop and unplug the charger.',
+        ['⚠️ If the plug, charger or socket is wet, don\'t touch it; switch the power off at the wall switch or fuse box first. Turn the device off right away; hold the power button on a laptop and unplug the charger.',
          'If the laptop battery is removable, take it out. Unplug USB drives and cables too.',
          'Open the laptop and stand it upside down (like a tent) so liquid can drain; wipe the outside dry.',
          '⚠️ Do not turn it on or charge it, and do not use a hair dryer, heat or rice.',
@@ -97,6 +99,7 @@
       body('بوی سوختگی، دود یا جرقه', 'این نشانه‌ها ممکن است خطر برق‌گرفتگی یا آتش داشته باشند؛ اول ایمنی.',
         ['آسیب در منبع تغذیه، شارژر، کابل یا یک قطعه روی برد ممکن است.'],
         ['اگر بی‌خطر است، دستگاه را خاموش کن و دوشاخه را از پریز بکش؛ اگر جرقه می‌بینی، برق را از کلید یا چندراهی قطع کن.',
+         '⚠️ اگر بدنهٔ دستگاه برق دارد، به آن دست نزن؛ برق را از کلید یا فیوز قطع کن و تا بررسی سیم‌کشی، ارت و منبع تغذیه از آن استفاده نکن.',
          '⚠️ دستگاه را دوباره روشن نکن، حتی برای امتحان.',
          '⚠️ منبع تغذیه یا شارژر را باز نکن؛ داخل آن حتی بعد از قطع برق هم ممکن است برق ذخیره باشد.',
          'اگر آتش دیدی، با آب خاموشش نکن و با آتش‌نشانی (۱۲۵) تماس بگیر.',
@@ -107,6 +110,7 @@
       body('Burning smell, smoke or sparks', 'These signs can mean a shock or fire risk; safety first.',
         ['The power supply, charger, a cable or a part on the board may be damaged.'],
         ['If it is safe, turn the device off and pull the plug; if you see sparks, switch off the wall switch or power strip instead.',
+         '⚠️ If the case gives you a shock, don\'t touch it; switch the power off at the wall switch or fuse box, and don\'t use it until the wiring, earthing and power supply are checked.',
          '⚠️ Don\'t turn it on again, not even to test.',
          '⚠️ Don\'t open the power supply or charger; it can hold a charge even when unplugged.',
          'If there is fire, don\'t use water; call the fire service (125 in Iran).',
@@ -152,6 +156,8 @@
         ['هارد مکانیکی که صدای تق‌تق می‌دهد ممکن است در حال خراب شدن باشد.',
          'پیام Initialize یا Format یعنی ویندوز ساختار دیسک را نمی‌خواند؛ پذیرفتن آن می‌تواند اطلاعات را پاک کند.'],
         ['⚠️ روی Initialize، Format یا حذف پارتیشن نزن؛ پنجره را ببند.',
+         'اگر پیام باج‌افزار می‌بینی یا فایل‌ها قفل شده‌اند، کابل شبکه و وای‌فای را قطع کن و هارد پشتیبان را وصل نکن؛ پرداخت پول برگشت فایل‌ها را تضمین نمی‌کند.',
+         'اگر فایلی را اشتباهی پاک کرده‌ای، اول سطل بازیافت را ببین؛ اگر آنجا نیست، چیزی روی همان درایو ذخیره یا نصب نکن.',
          'اگر هارد صدای تق‌تق می‌دهد، دستگاه را خاموش کن و برای دیدن فایل‌ها پشت سر هم تلاش نکن؛ هر تلاش ممکن است آسیب را بیشتر کند.',
          '⚠️ ابزارهای تعمیر مثل chkdsk را روی دیسکی که فایل‌های بدون نسخهٔ پشتیبان دارد اجرا نکن.',
          'اگر نسخهٔ پشتیبان داری، اول مطمئن شو سالم و در دسترس است.',
@@ -164,6 +170,8 @@
         ['A clicking hard drive may be failing.',
          'An Initialize or Format prompt means Windows can\'t read the disk structure; accepting it can erase the data.'],
         ['⚠️ Don\'t click Initialize, Format or delete a partition; close the window.',
+         'If you see a ransom message or your files are locked, disconnect the network cable and Wi-Fi and don\'t connect your backup drive; paying does not guarantee that you get the files back.',
+         'If you deleted a file by mistake, check the Recycle Bin first; if it isn\'t there, don\'t save or install anything on that drive.',
          'If the drive is clicking, shut down and don\'t keep trying to open files; each attempt can add damage.',
          '⚠️ Don\'t run repair tools such as chkdsk on a disk whose files have no backup.',
          'If you have a backup, first make sure it is complete and readable.',
@@ -1044,20 +1052,22 @@
         fin: [['hazine', 10], ['gheymat', 8], ['cheghadre', 4]] },
       { fa: [], en: [], fin: [] },
       [], { fa: 'دربارهٔ هزینه سؤال داری؟', en: 'Is it about the cost?' },
-      body('هزینه', 'قیمت به نوع مشکل و قطعه بستگی دارد و بعد از بررسی با تو هماهنگ می‌شود؛ این راهنما قیمت اعلام نمی‌کند.',
+      body('هزینه', 'بررسی اولیهٔ کار از راه دور رایگان است (یک بار برای هر شماره و رایانه). پیش از هر کار پولی، کارشناس قیمت را به اعتبار می‌گوید و بی‌تأیید تو کاری انجام نمی‌شود.',
         [],
-        ['درخواست پشتیبانی ریموت یا نوبت حضوری ثبت کن.',
+        ['قیمت نمونهٔ کارها و طرح‌ها را در بخش «قیمت‌ها و طرح‌ها» ببین.',
+         'درخواست پشتیبانی ریموت یا نوبت حضوری ثبت کن.',
          'کارشناس پس از بررسی، هزینه را پیش از انجام کار با تو هماهنگ می‌کند.'],
         'پیش از شروع کار هزینه را می‌دانی.',
         'اگر سؤال دیگری دربارهٔ شرایط داری، در تماس با کارشناس بپرس.',
-        'هزینه‌ها هنوز روی سایت اعلام نشده‌اند.'),
-      body('Cost', 'The price depends on the problem and the parts and is agreed with you after a check; this guide doesn\'t quote prices.',
+        'قیمت قطعه یا نرم‌افزاری که باید خریده شود جداست و پیش از خرید گفته می‌شود.'),
+      body('Cost', 'The first check for remote work is free (once per phone number and computer). Before any paid work the technician tells you the price in credits, and nothing is done without your approval.',
         [],
-        ['Request remote support or book an in-person visit.',
+        ['See example prices and plans in the prices and plans section.',
+         'Request remote support or book an in-person visit.',
          'After checking, the technician agrees the cost with you before doing the work.'],
         'You know the cost before work starts.',
         'Ask the technician about any other terms when they contact you.',
-        'Prices are not published on the site yet.')),
+        'Parts or software that must be bought cost extra; you are told the price before buying.')),
 
     card('site.booking', 'site', null,
       { fa: [['نوبت حضوری', 10], ['رزرو نوبت', 10], ['نوبت بگیرم', 10], ['حضوری', 6]],
@@ -1068,7 +1078,7 @@
       body('رزرو نوبت حضوری', 'برای مشکل‌هایی که از راه دور حل نمی‌شوند، نوبت حضوری بگیر.',
         [],
         ['دکمهٔ «رزرو نوبت حضوری» را بزن.',
-         'خدمت را انتخاب کن و بگو بررسی در دفتر باشد یا کارشناس به محل بیاید (در تهران؛ در این حالت نشانی لازم است).',
+         'خدمت را انتخاب کن و بگو بررسی در دفتر باشد یا کارشناس به محل بیاید (در تهران؛ در این حالت نشانی لازم است). آمدن کارشناس به محل هزینه دارد و اعتبارش هنگام رزرو نگه داشته می‌شود؛ آوردن دستگاه به دفتر این هزینه را ندارد.',
          'یک روز تا دو ماه آینده و بازهٔ زمانی را انتخاب کن.',
          'اطلاعات تماس را وارد کن؛ بار اول کد پیامکی را هم وارد کن.'],
         'نوبتت ثبت می‌شود و کد پیگیری می‌گیری.',
@@ -1077,7 +1087,7 @@
       body('Booking an in-person visit', 'For problems that can\'t be fixed remotely, book an in-person visit.',
         [],
         ['Press «رزرو نوبت حضوری» (book an in-person visit).',
-         'Choose the service and whether it is at the office or a technician visit (in Tehran; an address is then needed).',
+         'Choose the service and whether it is at the office or a technician visit (in Tehran; an address is then needed). A home visit has a fee, held from your credits when you book; bringing the device to the office does not have this fee.',
          'Pick a day up to two months ahead and a time slot.',
          'Enter your contact details; the first time, enter the SMS code too.'],
         'Your booking is registered and you get a tracking code.',
