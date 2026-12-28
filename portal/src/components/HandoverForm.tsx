@@ -28,7 +28,7 @@ export function HandoverForm({ busy, onSend, onClose }: { busy: boolean; onSend:
             {rows.map((s) => <option key={s.id} value={s.id}>{s.name} · {s.credits === null ? PRICE_LATER : `${s.credits.toLocaleString("fa-IR")} اعتبار`}</option>)}</optgroup>; })}</select></label>}
       {picked.length > 0 && <ul className="plain">{picked.map((s) => <li key={s.id} className="service-row"><strong>{s.name}</strong>
         <CountSelect name={s.name} credits={s.credits} value={chosen[s.id]} onChange={(c) => setChosen({ ...chosen, [s.id]: c })} />
-        <button type="button" className="btn-ghost" aria-label={`حذف: ${s.name}`} onClick={() => { const { [s.id]: _, ...rest } = chosen; setChosen(rest); }}>حذف</button></li>)}</ul>}
+        <div className="row-actions"><button type="button" className="btn-ghost" aria-label={`حذف: ${s.name}`} onClick={() => { const { [s.id]: _, ...rest } = chosen; setChosen(rest); }}>حذف</button></div></li>)}</ul>}
       <div className="row">
         <button type="button" className="btn-primary" disabled={busy || short} aria-describedby={short ? "hoWhy" : undefined}
           onClick={() => onSend({ text: text.trim(), note: note.trim() || undefined, services: picked.map((s) => ({ id: s.id, count: chosen[s.id] })) })}>فرستادن برای مشتری</button>
