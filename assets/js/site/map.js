@@ -12,7 +12,8 @@
   const START = { lat: 35.7204, lng: 51.4036 };
   let at = START;                                 // the middle of the map: our office's neighbourhood until the visitor moves it
   let point = null;                               // what the visitor chose: moved, searched or «جای من»; an untouched map says nothing
-  let filled = '';                                // the last address the map wrote, so that a typed one is never overwritten
+  const FIELDS = { address: ['bookAddressInput', 'bookAddressError'], neighbourhood: ['bookHoodInput', 'bookHoodError'] };
+  let filled = {};                                // what the map wrote last in each field, so that a typed one is never overwritten
 
   let note = '';                                  // the shown message's key, to say it again in the other language
 
@@ -53,19 +54,24 @@
     at = p; point = p;
     clearTimeout(lookup);
     const mine = ++turn, el = $('bookAddressInput');
-    if (filled && el.value === filled) el.value = '';   // the address of the last pin must never go out with this one
-    filled = '';
+    for (const k in FIELDS) if (filled[k] && $(FIELDS[k][0]).value === filled[k]) $(FIELDS[k][0]).value = '';   // the address of the last pin must never go out with this one
+    filled = {};
     if (!inTehran(p)) return say(K('map.outside'));
     if (el.value.trim()) return say(K('map.kept'));     // typed by the visitor: kept, no lookup
     say('');
     lookup = setTimeout(async () => {
-      let address = null;
-      try { address = (await ask(`/address?lat=${p.lat}&lng=${p.lng}`)).address; } catch { /* said below */ }
+      let found = {};
+      try { found = await ask(`/address?lat=${p.lat}&lng=${p.lng}`); } catch { /* said below */ }
       if (mine !== turn) return;
-      if (el.value.trim()) return say(K('map.kept'));
-      if (!address) return say(K('map.noaddress'));
-      el.value = filled = address.slice(0, el.maxLength);
-      setFieldError(el, 'bookAddressError', null);
+      const kept = el.value.trim();
+      for (const k in FIELDS) {
+        const f = $(FIELDS[k][0]);
+        if (!found[k] || f.value.trim()) continue;
+        f.value = filled[k] = found[k].slice(0, f.maxLength);
+        setFieldError(f, FIELDS[k][1], null);
+      }
+      if (kept) return say(K('map.kept'));
+      if (!found.address) return say(K('map.noaddress'));
       say(K('map.filled'));
     }, 600);
   }
@@ -152,7 +158,7 @@
     show,
     /* After a request was sent: the next one starts without this home's place. */
     reset() {
-      clearTimeout(lookup); turn++; searchTurn++; point = null; filled = ''; at = START;
+      clearTimeout(lookup); turn++; searchTurn++; point = null; filled = {}; at = START;
       $('bookMapSearch').value = ''; list([]); say('');
       if (frame && state === 'ready') tell({ type: 'go', ...START });
     },

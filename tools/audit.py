@@ -2241,6 +2241,7 @@ async def main():
                 document.querySelector(`input[name=bookVisitChoice][value=${choice}]`).checked = true;
                 updateBookVisitChoice();
                 const addrShown = !document.getElementById('bookAddressWrap').classList.contains('hidden');
+                document.getElementById('bookHoodInput').value = choice === 'visit' ? 'محلهٔ آزمایشی' : '';
                 document.getElementById('bookAddressInput').value = address;
                 goToBookingStep(2); goToBookingStep(3);
                 ['checkIntakeCharger', 'checkIntakeBackup', 'checkIntakePassword'].forEach(id => { document.getElementById(id).checked = true; });
@@ -2472,6 +2473,7 @@ async def main():
             n = len(API["calls"]); n0 = len(API["bodies"])
             await pb.evaluate("""() => { openBookingModal('ssd');
                 document.querySelector('input[name=bookVisitChoice][value=visit]').checked = true; updateBookVisitChoice();
+                document.getElementById('bookHoodInput').value = 'محلهٔ آزمایشی';
                 document.getElementById('bookAddressInput').value = 'تهران، خیابان آزمایشی، پلاک ۱';
                 goToBookingStep(2); goToBookingStep(3);
                 ['checkIntakeCharger', 'checkIntakeBackup', 'checkIntakePassword'].forEach(id => { document.getElementById(id).checked = true; });

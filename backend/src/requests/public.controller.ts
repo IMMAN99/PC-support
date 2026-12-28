@@ -91,7 +91,7 @@ export class PublicRequestsController {
       if (visit !== "office" && visit !== "visit") throw new BadRequestException("INVALID_VISIT_CHOICE");
       const place = visit === "visit" && b.location !== undefined ? tehranPoint((b.location as Body | null)?.lat, (b.location as Body | null)?.lng) : null;
       Object.assign(data, { preferredDate: str(b, "preferredDate", 4, 40, false), preferredSlot: str(b, "preferredSlot", 2, 40, false),
-        visitChoice: visit, address: visit === "visit" ? str(b, "address", 5, 300) : null, locationLat: place?.lat ?? null, locationLng: place?.lng ?? null },
+        visitChoice: visit, address: visit === "visit" ? str(b, "address", 5, 300) : null, neighbourhood: visit === "visit" ? str(b, "neighbourhood", 2, 60, false) : null, locationLat: place?.lat ?? null, locationLng: place?.lng ?? null },
         // a page from before the real day existed sends only the text; it still books
         b.preferredDay === undefined ? {} : await chosenDay(b.preferredDay, SLOTS.findIndex((x) => x.text === b.preferredSlot)));
     }

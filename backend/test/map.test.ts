@@ -32,7 +32,7 @@ describe("map lookups through our server (fake Neshan)", () => {
     for (const off of [{ webKey: "" }, { serviceKey: "" }]) {
       Object.assign(config.neshan, { webKey: "web.TEST", serviceKey: "service.TEST" }, off);
       assert.deepEqual((await get("")).body, { key: null });
-      assert.deepEqual((await get("/address?lat=35.7&lng=51.4")).body, { address: null });
+      assert.deepEqual((await get("/address?lat=35.7&lng=51.4")).body, { address: null, neighbourhood: null });
       assert.deepEqual((await get("/search?q=آزادی&lat=35.7&lng=51.4")).body, { items: [] });
     }
     assert.equal(seen.length, 0);
@@ -40,14 +40,16 @@ describe("map lookups through our server (fake Neshan)", () => {
   it("stops at the daily cap, whoever asks", async () => {
     Object.assign(config.neshan, { callsPerDay: 0 });
     reply = { status: 200, body: JSON.stringify({ formatted_address: "تهران" }) };
-    assert.deepEqual((await get("/address?lat=35.7&lng=51.4")).body, { address: null });
+    assert.deepEqual((await get("/address?lat=35.7&lng=51.4")).body, { address: null, neighbourhood: null });
     assert.deepEqual((await get("/search?q=آزادی&lat=35.7&lng=51.4")).body, { items: [] });
     assert.equal(seen.length, 0);
     assert.ok(productionProblems({ ...config, neshan: { ...config.neshan, callsPerDay: NaN } }).some((x) => x.includes("NESHAN_CALLS_PER_DAY")));
   });
   it("turns a point into an address", async () => {
-    reply.body = JSON.stringify({ status: "OK", formatted_address: "تهران، خیابان آزمایشی", city: "تهران" });
-    assert.deepEqual((await get("/address?lat=35.7&lng=51.4")).body, { address: "تهران، خیابان آزمایشی" });
+    reply.body = JSON.stringify({ status: "OK", formatted_address: "تهران، خیابان آزمایشی", city: "تهران", neighbourhood: " ونک " });
+    assert.deepEqual((await get("/address?lat=35.7&lng=51.4")).body, { address: "تهران، خیابان آزمایشی", neighbourhood: "ونک" });
+    reply.body = JSON.stringify({ formatted_address: "تهران، خیابان آزمایشی", neighbourhood: null });
+    assert.deepEqual((await get("/address?lat=35.7&lng=51.4")).body, { address: "تهران، خیابان آزمایشی", neighbourhood: null });
     assert.equal(seen[0].url.pathname, "/v5/reverse");
     assert.deepEqual([seen[0].url.searchParams.get("lat"), seen[0].url.searchParams.get("lng"), seen[0].key], ["35.7", "51.4", "service.TEST"]);
   });
@@ -63,10 +65,10 @@ describe("map lookups through our server (fake Neshan)", () => {
     const lines: string[] = [], real = console.error;
     console.error = (...a: unknown[]) => { lines.push(a.join(" ")); };
     try {
-      for (const bad of [{ status: 403, body: "{}" }, { status: 500, body: "oops" }, { status: 200, body: "<html>" }, { status: 200, body: "null" }, { status: 200, body: '{"items":5,"formatted_address":7}' }, { status: 200, body: "{}", wait: 700 }]) {
+      for (const bad of [{ status: 403, body: "{}" }, { status: 500, body: "oops" }, { status: 200, body: "<html>" }, { status: 200, body: "null" }, { status: 200, body: '{"items":5,"formatted_address":7,"neighbourhood":5}' }, { status: 200, body: "{}", wait: 700 }]) {
         reply = bad;
         const a = await get("/address?lat=35.7&lng=51.4"), s = await get("/search?q=abc&lat=35.7&lng=51.4");
-        assert.deepEqual([a.status, a.body, s.status, s.body], [200, { address: null }, 200, { items: [] }], JSON.stringify(bad));
+        assert.deepEqual([a.status, a.body, s.status, s.body], [200, { address: null, neighbourhood: null }, 200, { items: [] }], JSON.stringify(bad));
       }
     } finally { console.error = real; }
     assert.ok(lines.length > 0);

@@ -44,16 +44,11 @@
 	}
 }
 
-{$SITE_DOMAIN} {
-	import security
-	# Scripts are files (QA-1); the one inline script, the theme boot in <head>, is allowed by its hash
-	# (tools/test_production_build.py fails if the page and this hash differ). Styles stay inline. A visitor's own AI
-	# service may be any https address (AI1), so connect-src keeps https:. 'wasm-unsafe-eval' lets the
-	# self-hosted Tesseract (photo text reading) run WebAssembly; it does not allow JavaScript eval.
-	header Content-Security-Policy "default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'sha256-TZGe06GlgzbAJzvSKxfkvbz5VtURMXcjinsqTiDuJqc='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' https:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
-	# The booking form's map (map.html) runs Neshan's scrambled script in a sandboxed frame. It gets its own policy: Neshan's
-	# addresses and nothing else, and only this site may show it. A sandboxed frame has no origin, so its files must be allowed
-	# cross-origin. "defer" sets a header last, after the lines above. The page itself may ask where the visitor is («جای من»).
+(map_frame) {
+	# The map of a home visit (map.html) runs Neshan's scrambled script in a sandboxed frame, on the website's booking form and
+	# in the portal. It gets its own policy: Neshan's addresses and nothing else, and only its own site may show it. A sandboxed
+	# frame has no origin, so its files must be allowed cross-origin. "defer" sets a header last, after the site's own lines.
+	# The page itself may ask where the visitor is («جای من»).
 	header Permissions-Policy "camera=(), microphone=(), geolocation=(self), payment=()"
 	@map path /map.html
 	header @map {
@@ -66,6 +61,16 @@
 		Cross-Origin-Resource-Policy "cross-origin"
 		defer
 	}
+}
+
+{$SITE_DOMAIN} {
+	import security
+	# Scripts are files (QA-1); the one inline script, the theme boot in <head>, is allowed by its hash
+	# (tools/test_production_build.py fails if the page and this hash differ). Styles stay inline. A visitor's own AI
+	# service may be any https address (AI1), so connect-src keeps https:. 'wasm-unsafe-eval' lets the
+	# self-hosted Tesseract (photo text reading) run WebAssembly; it does not allow JavaScript eval.
+	header Content-Security-Policy "default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'sha256-TZGe06GlgzbAJzvSKxfkvbz5VtURMXcjinsqTiDuJqc='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' https:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
+	import map_frame
 	encode zstd gzip
 	import api
 	# P-01: scripts, fonts and the share image carry a content hash in their name (assets/vendor/* has its version in the folder name), so browsers may keep them for a year
@@ -101,9 +106,22 @@
 
 portal.{$SITE_DOMAIN} {
 	import security
-	header Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=()"
+	import map_frame
 	header Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
 	encode zstd gzip
+	# the map's three kinds of files come from the website's folder: one copy, so the two sites can't drift apart
+	@fromsite path /map.html /assets/vendor/neshan-leaflet-*/* /assets/js/map-frame.*
+	handle @fromsite {
+		root * /opt/poshtiban/site
+		@page path /map.html
+		header @page Cache-Control "no-cache"
+		@hashed {
+			file
+			not path /map.html
+		}
+		header @hashed Cache-Control "public, max-age=31536000, immutable"
+		file_server
+	}
 	# Vite names these files by content hash, so they never change; index.html stays revalidated. Only files that exist get
 	# the year-long header: a missing asset must not be answered (and cached for a year) with the index.html fallback.
 	handle /assets/* {

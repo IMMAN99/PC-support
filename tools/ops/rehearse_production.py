@@ -39,13 +39,14 @@ def caddy_headers():
     common = {m[1]: m[2] for m in re.finditer(r'^\t\t([A-Za-z-]+) "([^"]*)"', sec, re.M)}
     csp = re.findall(r'header Content-Security-Policy "([^"]*)"', text)
     assert len(csp) == 2 and common, "Caddyfile headers not found"
-    # "defer" blocks replace a header at the end: for the whole website, or for one of its named paths (the map frame and its files)
+    # "defer" blocks replace a header at the end: for a whole site, or for one of the named paths (the map frame and its files)
     paths = {m[1]: m[2].split() for m in re.finditer(r"^\t@(\w+) path (.+)$", text, re.M)}
-    allow = re.findall(r'^\theader Permissions-Policy "([^"]*)"', text, re.M)   # the website, then the portal
-    assert len(allow) == 2, "Permissions-Policy lines not found"
+    # (map_frame) is one block, imported by both sites
+    allow = re.findall(r'^\theader Permissions-Policy "([^"]*)"', text, re.M)
+    assert len(allow) == 1 and text.count("\timport map_frame\n") == 2, "the map block must be imported by both sites"
     late = [{"paths": None, "name": "Permissions-Policy", "value": allow[0]}] + [{"paths": paths[b[1]] if b[1] else None, "name": m[1], "value": m[2]} for b in re.finditer(r"^\theader (?:@(\w+) )?\{\n((?:\t\t.*\n)*?)\t\tdefer\n\t\}", text, re.M)
             for m in re.finditer(r'^\t\t([A-Za-z-]+) "([^"]*)"$', b[2], re.M)]
-    return {"common": common, "site": csp[0], "portal": csp[1], "late": late}
+    return {"common": common, "site": csp[0], "portal": csp[1], "late": late, "portal_from_site": paths["fromsite"]}
 
 
 def run(cmd, cwd, env=None):
@@ -128,9 +129,17 @@ async def main():
             for k in ("strict-transport-security", "content-security-policy", "x-frame-options", "x-content-type-options", "referrer-policy"):
                 if k not in h: bad.append(f"website header missing: {k}")
             # the map frame: its own policy, shown only by this site; the main page keeps its own
-            mt = await ctx.new_page(); mp = await mt.goto(SITE_URL + "/map.html", wait_until="load"); await mt.close()
+            mt = await ctx.new_page(); mp = await mt.goto(SITE_URL + "/map.html", wait_until="load"); map_page = await mp.body(); await mt.close()
             if "https://*.neshan.org" not in mp.headers.get("content-security-policy", "") or mp.headers.get("x-frame-options") != "SAMEORIGIN": bad.append(f"map.html headers {mp.headers}")
             if "neshan" in h["content-security-policy"] or h["x-frame-options"] != "DENY" or "geolocation=(self)" not in h["permissions-policy"]: bad.append("website headers changed by the map")
+            # the portal shows the same frame from the website's folder, its own page stays as strict, and a missing map file is a 404
+            pt = await ctx.new_page(); pm = await pt.goto(PORTAL_URL + "/map.html", wait_until="load")
+            if "https://*.neshan.org" not in pm.headers.get("content-security-policy", "") or pm.headers.get("x-frame-options") != "SAMEORIGIN" or await pm.body() != map_page: bad.append(f"portal map.html {pm.headers}")
+            files = await pt.evaluate("[...document.querySelectorAll('script[src],link[href]')].map(e => e.src || e.href)")
+            if len(files) != 3 or [(await pt.goto(f)).status for f in files] != [200] * 3 or any(not f.startswith(PORTAL_URL + "/assets/") for f in files): bad.append(f"portal map files {files}")
+            if (await pt.goto(PORTAL_URL + "/assets/js/map-frame.gone.js")).status != 404: bad.append("a missing map file is not a 404 in the portal")
+            ph = (await pt.goto(PORTAL_URL + "/customer/signin", wait_until="load")).headers; await pt.close()
+            if "neshan" in ph["content-security-policy"] or ph["x-frame-options"] != "DENY" or "geolocation=(self)" not in ph["permissions-policy"]: bad.append(f"portal headers {ph}")
             # QA-2 (SEO-03 / L-01): an unknown path is a real 404 page, not a copy of the home page
             nf = await ctx.new_page()
             r404 = await nf.goto(SITE_URL + "/no-such-page", wait_until="load")

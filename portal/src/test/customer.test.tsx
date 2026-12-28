@@ -168,10 +168,11 @@ describe("customer panel", () => {
     fireEvent.click(await screen.findByRole("button", { name: "شنبه ۵ دی" }));
     fireEvent.click(screen.getByRole("radio", { name: "کارشناس پیش من بیاید" }));
     expect(screen.getByLabelText(/نشانی/)).toHaveValue("تهران، خیابان آزادی");
+    fireEvent.change(screen.getByLabelText("محله"), { target: { value: " ونک " } });
     fireEvent.click(screen.getByRole("button", { name: "ثبت درخواست" }));
     await waitFor(() => expect(where()).toBe("/customer/requests/PC-DDD444"));
     expect(sent("POST", "/api/requests")[0].body).toEqual({ type: "onsite", name: "سارا", services: [], description: "",
-      preferredDay: "2026-12-26", preferredSlot: "۱۰:۰۰ الی ۱۳:۰۰", visitChoice: "visit", address: "تهران، خیابان آزادی", clientKey: expect.any(String) });
+      preferredDay: "2026-12-26", preferredSlot: "۱۰:۰۰ الی ۱۳:۰۰", visitChoice: "visit", address: "تهران، خیابان آزادی", neighbourhood: "ونک", clientKey: expect.any(String) });
   });
 
   it("a retry after a lost answer sends the same clientKey, so the server makes one request (audit F-22)", async () => {
