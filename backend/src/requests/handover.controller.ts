@@ -9,11 +9,22 @@ import { Can } from "../policy/can.decorator.js";
 import { prisma } from "../prisma.js";
 import { chosenDay } from "../reservations/closing.js";
 import { assertNotOwnRequest } from "../technicians/tech-work.js";
-import { backOnline, choosePlace, closeUnanswered, handOver, ownRequest } from "./handover.js";
+import { backOnline, choosePlace, closeUnanswered, handOver, type Home, ownRequest } from "./handover.js";
 import { chosenServices, str } from "./public.controller.js";
 import { requestActor } from "./queue.controller.js";
 
 type Body = Record<string, unknown>;
+
+/** The home a customer wrote: address, neighbourhood, a point in Tehran if they used the map, and the cost they saw. */
+export function homeOf(b: Body): Home {
+  const at = b.location as Body | null | undefined, point = at ? tehranPoint(at.lat, at.lng) : null;
+  return { address: str(b, "address", 5, 300)!, neighbourhood: str(b, "neighbourhood", 2, 60)!, lat: point?.lat ?? null, lng: point?.lng ?? null, cost: b.cost ?? null };
+}
+/** Their yes, the day and their own words. */
+export async function placeOfBody(b: Body) {
+  if (b.agreed !== true) throw badRequest("CONSENT_REQUIRED");
+  return { note: str(b, "note", 1, 1000, false), day: await chosenDay(b.day, b.slot) };
+}
 
 /** «نیاز به خدمات حضوری»: the assigned technician of an online request. */
 @Controller("requests")
@@ -38,12 +49,8 @@ export class CustomerHandoverController {
   @HttpCode(200)
   async place(@Param("code") code: string, @Body() b: Body, @Session() s: UserSession) {
     const r = await ownRequest(code, s.user.id);
-    if (b.agreed !== true) throw badRequest("CONSENT_REQUIRED");
     if (b.place !== "office" && b.place !== "visit") throw badRequest("INVALID_VISIT_CHOICE");
-    const note = str(b, "note", 1, 1000, false), at = b.location as Body | null | undefined;
-    const point = b.place === "visit" && at ? tehranPoint(at.lat, at.lng) : null;
-    const home = b.place === "visit" ? { address: str(b, "address", 5, 300)!, neighbourhood: str(b, "neighbourhood", 2, 60)!, lat: point?.lat ?? null, lng: point?.lng ?? null, cost: b.cost ?? null } : null;
-    const now = await choosePlace(r.id, s.user.id, { home, note, day: await chosenDay(b.day, b.slot) });
+    const now = await choosePlace(r.id, s.user.id, { ...await placeOfBody(b), home: b.place === "visit" ? homeOf(b) : null });
     return { code, status: now.status };
   }
 

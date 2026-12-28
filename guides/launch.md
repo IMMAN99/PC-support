@@ -126,6 +126,8 @@ SMS_DONE_TEMPLATE=YOUR_DONE_TEMPLATE
 SMS_HANDOVER_TEMPLATE=YOUR_HANDOVER_TEMPLATE
 SMS_CHOICE_REMINDER_TEMPLATE=YOUR_CHOICE_REMINDER_TEMPLATE
 SMS_CHOICE_CLOSED_TEMPLATE=YOUR_CHOICE_CLOSED_TEMPLATE
+SMS_HOME_OFFER_TEMPLATE=YOUR_HOME_OFFER_TEMPLATE
+SMS_VISIT_TEMPLATE=YOUR_VISIT_TEMPLATE
 SMS_STAFF_TEMPLATE=YOUR_STAFF_TEMPLATE
 SMTP_URL=smtps://USER:PASSWORD@SMTP_HOST:465
 SMTP_FROM="Poshtiban PC <no-reply@your-domain>"
@@ -156,7 +158,7 @@ Plan renewal reminder: a second template in the same SMS panel, same parameter n
 
 The date is sent as a Jalali date, e.g. ۱۴۰۵/۱۰/۰۱. [unverified: whether Kavenegar accepts `/` and Persian digits in the token.]
 
-Office reservations, finished work, in-person handovers and messages to workers: seven more templates, with these parameter names on sms.ir. On Kavenegar write `%token%` for the first one and `%token2%` for the second. Without a template that message is skipped; a cancelled reservation then stays on the «نوبت‌ها» page with «پیامک نرفت».
+Office reservations, finished work, in-person handovers and messages to workers: nine more templates, with these parameter names on sms.ir. On Kavenegar write `%token%` for the first one, `%token2%` for the second and `%token3%` for the third. Without a template that message is skipped; a cancelled reservation then stays on the «نوبت‌ها» page with «پیامک نرفت».
 
 ```
 SMS_REMINDER_TEMPLATE (the day before):
@@ -176,6 +178,12 @@ SMS_CHOICE_REMINDER_TEMPLATE (a day later without an answer):
 
 SMS_CHOICE_CLOSED_TEMPLATE (closed without an answer):
 پشتیبان پی‌سی: درخواست #Code# چون جوابی نرسید بسته شد. هر وقت خواستی درخواست تازه بده.
+
+SMS_HOME_OFFER_TEMPLATE (staff offer to come instead of the office):
+پشتیبان پی‌سی: برای درخواست #Code# پیشنهاد می‌کنیم کارشناس پیش تو بیاید. درخواست را در داشبورد باز کن و جواب بده.
+
+SMS_VISIT_TEMPLATE (a home visit's time or technician was set or changed):
+پشتیبان پی‌سی: #Name# روز #Date# ساعت #Time# پیش تو می‌آید.
 
 SMS_STAFF_TEMPLATE (to a worker who has new messages and isn't in the panel):
 پشتیبان پی‌سی: #Count# پیام تازه در پنل داری. لطفاً وارد پنل شو.

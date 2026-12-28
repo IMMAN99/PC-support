@@ -181,8 +181,12 @@ const ERRORS: Record<string, string> = {
   ONSITE_NOT_ALLOWED: "این کار برای کارشناس‌های حضوری است.",
   HANDOVER_FIRST: "برای این کار «نیاز به خدمات حضوری» را بزن.",
   PLACE_FIXED: "جای این کار را مشتری انتخاب کرده و از اینجا عوض نمی‌شود.",
-  OFFICE_ONLY: "یکی از خدمت‌ها فقط در دفتر انجام می‌شود. «آوردن به دفتر» را انتخاب کن یا آن خدمت را حذف کن.",
-  VISIT_PAID: "کارشناس یک بار آمده و هزینه‌اش پرداخت شده؛ این درخواست دیگر آنلاین نمی‌شود.",
+  OFFICE_ONLY: "یکی از خدمت‌ها فقط در دفتر انجام می‌شود. دفتر را انتخاب کن یا آن خدمت را حذف کن.",
+  VISIT_PAID: "کارشناس یک بار آمده و هزینهٔ آمدن پرداخت شده؛ این کار دیگر ممکن نیست. با مدیر ویزیت‌ها هماهنگ کن.",
+  ALREADY_OFFICE: "این درخواست همین الان برای دفتر است.",
+  ALREADY_HOME: "این درخواست همین الان ویزیت در خانه است.",
+  NOT_HOME_VISIT: "نشانی فقط برای ویزیت در خانه و درخواست باز عوض می‌شود.",
+  NO_VISIT_TIME: "هنوز وقتی ثبت نشده؛ درخواست را به صف برگردان.",
   NOT_ONSITE_TECHNICIAN: "این درخواست حضوری است؛ فقط به کارشناسی که کار حضوری انجام می‌دهد سپرده می‌شود.",
   NOTE_REQUIRED: "یک توضیح کوتاه بنویس.",
   APPOINTMENT_DETAILS_REQUIRED: "نوع و زمان نوبت را مشخص کن.",
@@ -351,7 +355,7 @@ export const AUDIT_ACTIONS = [
   "customer.profile_updated", "customer.request_cancelled", "customer.signed_in",
   "declarations.accepted", "document.deleted", "document.uploaded", "document.viewed",
   "leave.approved", "leave.cancelled", "leave.end_approved", "leave.end_rejected", "leave.end_requested", "leave.rejected", "leave.requested",
-  "request.back_online", "request.cancelled", "request.closed_unanswered", "request.created", "request.handed_over", "request.personal_data_erased", "request.place_chosen", "request.time_lost", "request.unassigned", "request.viewed", "seed.demo", "sms.daily_cap_reached",
+  "request.address_corrected", "request.back_online", "request.cancelled", "request.closed_unanswered", "request.created", "request.handed_over", "request.home_accepted", "request.home_declined", "request.home_offered", "request.personal_data_erased", "request.place_chosen", "request.time_lost", "request.unassigned", "request.viewed", "request.visit_stuck", "seed.demo", "sms.daily_cap_reached",
   "technician.profile_updated", "retention.ran", "technician.sign_up_existing", "technician.senior_removed", "technician.senior_set", "technician.signed_up",
 ];
 /** DES-03 (draft wording): readable names for the log. An action not listed here is shown as its key. */
@@ -367,6 +371,7 @@ export const AUDIT_LABEL: Record<string, string> = {
   "auth.second_step_locked": "مرحلهٔ دوم ورود قفل شد", "auth.second_step_locked_any_ip": "مرحلهٔ دوم ورود از چند آی‌پی قفل شد",
   "applicant.erased": "اطلاعات متقاضی پاک شد", "customer.deleted": "حساب مشتری حذف شد", "request.cancelled": "درخواست لغو شد",
   "request.personal_data_erased": "اطلاعات شخصی درخواست پاک شد", "request.unassigned": "درخواست از کارشناس گرفته شد",
+  "request.address_corrected": "نشانی درخواست اصلاح شد", "request.home_offered": "آمدن کارشناس به مشتری پیشنهاد شد", "request.home_accepted": "مشتری آمدن کارشناس را قبول کرد", "request.home_declined": "مشتری در دفتر ماند", "request.visit_stuck": "کارشناس نمی‌تواند به ویزیت برود",
   "request.handed_over": "درخواست به خدمات حضوری سپرده شد", "request.place_chosen": "مشتری جای کار حضوری را انتخاب کرد", "request.back_online": "درخواست به صف آنلاین برگشت", "request.closed_unanswered": "درخواست بدون کار حضوری بسته شد",
   "request.time_lost": "وقت نوبت به‌خاطر تعطیلی دفتر لغو شد", "sms.daily_cap_reached": "سقف پیامک روزانه پر شد",
   "change_request.approved": "درخواست اصلاح تأیید شد", "change_request.created": "درخواست اصلاح ثبت شد",
@@ -388,4 +393,5 @@ export const AUDIT_GROUP_LABEL: Record<string, string> = {
 export const ROLE_NAME: Record<string, string> = { admin: "مدیر", technician: "کارشناس", customer: "مشتری" };
 
 /** Notes the server writes in English on request history lines (backend/src/requests/moves.ts). */
-export const EVENT_NOTES: Record<string, string> = { "assigned by admin": "سپرده‌شده توسط مدیر", "unassigned by admin": "پس‌گرفته‌شده توسط مدیر" };
+export const EVENT_NOTES: Record<string, string> = { "assigned by admin": "سپرده‌شده توسط مدیر", "unassigned by admin": "پس‌گرفته‌شده توسط مدیر", "released to queue": "برگشت به صف", "visit time changed": "وقت عوض شد", "technician changed": "کارشناس عوض شد",
+  "address corrected": "نشانی اصلاح شد", "technician can\'t go": "کارشناس نمی‌تواند برود", "home visit offered": "آمدن کارشناس پیشنهاد شد" };

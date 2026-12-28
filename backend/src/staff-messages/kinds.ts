@@ -37,12 +37,13 @@ const payout = (status: "requested" | "prepared" | "approved", needs: Action): R
 export const KINDS = {
   request_new: { waits: requests((who) => (who.senior ? WAITING : { status: "new" })), link: queuePage },
   assigned: { waits: requests((who) => ({ assigneeId: who.id, status: "assigned" })), link: requestPage },
-  visit_changed: ownJob, price_accepted: ownJob, price_refused: ownJob, service_added: ownJob, customer_note: ownJob,
+  visit_changed: ownJob, offer_declined: ownJob, price_accepted: ownJob, price_refused: ownJob, service_added: ownJob, customer_note: ownJob,
   customer_cancelled: { link: requestPage },
   disputed: { link: requestPage },
   taken_away: { link: queuePage },
   request_stalled: { needs: "requests.assign", waits: requests(() => WAITING), link: (t) => requestPage(t, true) },
   onsite_waiting: { needs: "onsite.assign", waits: requests(() => ({ ...WAITING, type: "onsite" })), link: page("/admin/onsite") },
+  visit_stuck: { needs: "onsite.assign", waits: requests(() => ({ status: "appointment_scheduled" })), link: page("/admin/onsite") },
   office_closed: { ...office, waits: async (db, days) => {
     const at = await db.serviceRequest.findMany({ where: { ...OFFICE, closureAt: { not: null } }, select: { appointmentAt: true } });
     return days.filter((d) => at.some((r) => r.appointmentAt! >= tehranAt(d, 0) && r.appointmentAt! < tehranAt(addDays(d, 1), 0)));

@@ -151,7 +151,7 @@ export function QueueBoard({ base }: { base: "/technician" | "/admin/work" }) {
         </table>
       )}
       {q.appointments.length > 0 && <section className="card pv-appts"><h2>نوبت‌های حضوری من</h2><ul>
-        {q.appointments.map((a) => <li key={a.id}><Link to={`${reqBase}/${a.id}`} className="mono">{a.code}</Link> · {APPOINTMENT[a.appointmentKind]} · {a.appointmentAt ? faDate(a.appointmentAt) : "وقت لغو شد؛ منتظر وقت تازه"}</li>)}
+        {q.appointments.map((a) => <li key={a.id}><Link to={`${reqBase}/${a.id}`} className="mono">{a.code}</Link> · {APPOINTMENT[a.appointmentKind]} · {a.appointmentAt ? faDate(a.appointmentAt) : a.appointmentKind === "onsite" ? "منتظر وقت تازه" : "وقت لغو شد؛ منتظر وقت تازه"}</li>)}
       </ul></section>}
     </main>
   );

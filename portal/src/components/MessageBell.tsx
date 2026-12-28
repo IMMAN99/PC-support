@@ -8,7 +8,8 @@ interface Message { id: string; kind: string; code: string | null; count: number
 export const MESSAGE_TEXT: Record<string, string | ((m: Message) => string)> = {
   request_new: (m) => (m.rush ? "درخواست فوری تازه در صف" : "درخواست تازه در صف"),
   assigned: "یک درخواست به تو سپرده شد",
-  visit_changed: "زمان نوبت یا ویزیت تغییر کرد",
+  visit_changed: "زمان یا جای نوبت تغییر کرد",
+  offer_declined: "مشتری آمدن کارشناس را نخواست و به دفتر می‌آید",
   price_accepted: "مشتری قیمت را پذیرفت", service_added: "مشتری خدمتی اضافه کرد",
   price_refused: "مشتری قیمت را نپذیرفت",
   customer_note: "یادداشت تازهٔ مشتری",
@@ -16,6 +17,7 @@ export const MESSAGE_TEXT: Record<string, string | ((m: Message) => string)> = {
   disputed: "مشتری به کار اعتراض کرد",
   taken_away: "این درخواست دیگر با تو نیست",
   request_stalled: "بیش از ده دقیقه است کسی این درخواست را برنداشته",
+  visit_stuck: (m) => `کارشناس نمی‌تواند به ویزیت ${m.code ?? ""} برود؛ کارشناس دیگری بگذار.`,
   onsite_waiting: "درخواست حضوری کارشناس ندارد",
   office_closed: (m) => `دفتر تعطیل شد؛ ${faDigits(m.count ?? 0)} نوبت باید جابه‌جا شود`,
   office_opened: "تعطیلی دفتر برداشته شد؛ نوبت‌ها سر جایشان هستند",
