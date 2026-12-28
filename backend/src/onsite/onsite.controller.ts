@@ -2,7 +2,7 @@ import { BadRequestException, Body, Controller, Get, HttpCode, Param, ParseUUIDP
 import type { Request } from "express";
 import { AdminOnly } from "../auth/admin-only.decorator.js";
 import { Can } from "../policy/can.decorator.js";
-import { workingAdmins } from "../technicians/tech-work.js";
+import { assertNotOwnRequest, workingAdmins } from "../technicians/tech-work.js";
 import { prisma } from "../prisma.js";
 import { adminAssign, adminUnassign, loadOnsite, scheduleVisit, swapTechnician } from "../requests/moves.js";
 
@@ -52,6 +52,7 @@ export class OnsiteController {
   @Can("onsite.assign")
   @HttpCode(200)
   async assign(@Param("id", ParseUUIDPipe) id: string, @Body() body: { technicianId?: unknown }, @Req() req: AdminReq) {
+    await assertNotOwnRequest(id, req.session.user as never, req);
     const tid = technicianId(body);
     await loadOnsite(id);
     const r = await adminAssign(id, tid, req.session.user.id);
@@ -62,6 +63,7 @@ export class OnsiteController {
   @Can("onsite.assign")
   @HttpCode(200)
   async unassign(@Param("id", ParseUUIDPipe) id: string, @Req() req: AdminReq) {
+    await assertNotOwnRequest(id, req.session.user as never, req);
     await loadOnsite(id);
     const r = await adminUnassign(id, req.session.user.id);
     return { id: r.id, status: r.status };
@@ -71,6 +73,7 @@ export class OnsiteController {
   @Can("onsite.assign")
   @HttpCode(200)
   async swap(@Param("id", ParseUUIDPipe) id: string, @Body() body: { technicianId?: unknown }, @Req() req: AdminReq) {
+    await assertNotOwnRequest(id, req.session.user as never, req);
     const r = await swapTechnician(id, technicianId(body), req.session.user.id);
     return { id: r.id, status: r.status };
   }
@@ -79,6 +82,7 @@ export class OnsiteController {
   @Can("onsite.schedule")
   @HttpCode(200)
   async schedule(@Param("id", ParseUUIDPipe) id: string, @Body() body: { at?: unknown; note?: unknown }, @Req() req: AdminReq) {
+    await assertNotOwnRequest(id, req.session.user as never, req);
     if (typeof body?.at !== "string" || !body.at) throw new BadRequestException("AT_REQUIRED");
     const r = await scheduleVisit(id, body.at, typeof body.note === "string" ? body.note : undefined, req.session.user.id);
     return { id: r.id, status: r.status };

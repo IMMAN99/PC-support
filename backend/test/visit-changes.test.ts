@@ -51,7 +51,7 @@ describe("changes after the choice", () => {
   it("the city lead changes nothing on a request they made themselves", async () => {
     const { r } = await taken("visit");
     await prisma.serviceRequest.update({ where: { id: r.id }, data: { customerId: lead.id } });
-    for (const [what, body] of [["to-office", { at: at(1) }], ["address", { address: ADDRESS, neighbourhood: "ونک" }], ["offer-home", {}]] as const) assert.equal((await city(r, what, body)).status, 403, what);
+    for (const [what, body] of [["to-office", { at: at(1) }], ["address", { address: ADDRESS, neighbourhood: "ونک" }], ["offer-home", {}], ["assign", { technicianId: t2.userId }], ["swap", { technicianId: t2.userId }], ["unassign", {}], ["schedule", { at: at(1) }]] as const) assert.equal((await city(r, what, body)).status, 403, what);
   });
 
   describe("home to office", () => {
@@ -290,6 +290,14 @@ describe("changes after the choice", () => {
       const d = (await c.agent.get(`/api/customer/requests/${r.code}`)).body as { events: { toStatus: string; note: string | null; byCustomer: boolean }[] };
       assert.deepEqual(d.events.map((e) => e.toStatus), ["new", "assigned", "assigned", "assigned"]);
       assert.deepEqual(d.events.slice(2).map((e) => [e.byCustomer, e.note]), [[true, "در دفتر می‌مانم"], [true, "آمدن کارشناس را قبول کردم"]]);
+    });
+    it("the customer gets one SMS about an offer, and the technician hears that they stay with the office", async () => {
+      const { r, c } = await taken("office");
+      const offers = () => prisma.devOutbox.findMany({ where: { recipient: c.phone, subject: "Home visit offered" } }).then((x) => x.map((m) => m.body));
+      ok(await tech(r, "offer-home")); ok(await city(r, "offer-home")); // pressed again by somebody else: the same offer
+      assert.deepEqual(await offers(), [r.code]);
+      ok(await mine(c, r, "stay-office"));
+      assert.deepEqual(await told("offer_declined", r), [t1.userId]);
     });
     it("the customer stays with the office; a new office time also ends the offer", async () => {
       const { r, c } = await taken("office");

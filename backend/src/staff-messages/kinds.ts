@@ -37,7 +37,7 @@ const payout = (status: "requested" | "prepared" | "approved", needs: Action): R
 export const KINDS = {
   request_new: { waits: requests((who) => (who.senior ? WAITING : { status: "new" })), link: queuePage },
   assigned: { waits: requests((who) => ({ assigneeId: who.id, status: "assigned" })), link: requestPage },
-  visit_changed: ownJob, price_accepted: ownJob, price_refused: ownJob, service_added: ownJob, customer_note: ownJob,
+  visit_changed: ownJob, offer_declined: ownJob, price_accepted: ownJob, price_refused: ownJob, service_added: ownJob, customer_note: ownJob,
   customer_cancelled: { link: requestPage },
   disputed: { link: requestPage },
   taken_away: { link: queuePage },

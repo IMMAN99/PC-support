@@ -84,6 +84,9 @@ export const sendChoiceClosed = (to: string, code: string) =>
 /** To a customer: who comes to their home and when (services design §7). A provider may refuse a value with a space in it, so the name has half-spaces. */
 export const sendVisitSet = (to: string, name: string, date: string, time: string) =>
   sendNotice(to, "Home visit set", "SMS_VISIT_TEMPLATE", config.smsVisitTemplate, [["Name", name.trim().replace(/\s+/g, "\u200c")], ["Date", date], ["Time", time]]);
+/** To a customer: staff offer to come instead of the office; the answer is given on the request page. */
+export const sendHomeOffer = (to: string, code: string) =>
+  sendNotice(to, "Home visit offered", "SMS_HOME_OFFER_TEMPLATE", config.smsHomeOfferTemplate, [["Code", code]]);
 /** To a worker: only how many messages wait in the panel (staff notifications design §4). */
 export const sendStaffNotice = (to: string, count: string) =>
   sendNotice(to, "New messages in the panel", "SMS_STAFF_TEMPLATE", config.smsStaffTemplate, [["Count", count]]);

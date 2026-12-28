@@ -1,9 +1,10 @@
 import { ConflictException, ForbiddenException } from "@nestjs/common";
 import type { RequestStatus } from "../generated/prisma/client.js";
 import { holdVisitFee, lockLiveQuotes, releaseLiveQuotes } from "../jobs/jobs.js";
+import { sendHomeOffer } from "../messaging/messaging.js";
 import { prisma } from "../prisma.js";
 import { holders, notify } from "../staff-messages/notify.js";
-import { type Home, locked, officeOnly, type Place, save } from "./handover.js";
+import { type Home, locked, officeOnly, type Place, save, smsNumber } from "./handover.js";
 import { apply, loadOnsite, placeOf, SCHEDULABLE, setTime } from "./moves.js";
 
 /** What staff may change after the customer's choice (claude/Poshtiban_PC_Services_In_Person_Design.md §7 «Later changes»). `mine`: the caller is its technician; otherwise the city lead. */
@@ -53,7 +54,12 @@ export async function offerHome(id: string, actorId: string, mine: boolean) {
   if (!SCHEDULABLE.includes(r.status) || !r.assigneeId) throw new ConflictException("NOT_SCHEDULABLE");
   if (!r.customerId) throw new ConflictException("NO_CUSTOMER_ACCOUNT");
   if (await officeOnly(prisma, id)) throw new ConflictException("OFFICE_ONLY");
-  return apply(id, r.status, { visitChoice: r.visitChoice, assigneeId: r.assigneeId }, { homeOfferedAt: new Date() }, actorId, r.status, "home visit offered", "request.home_offered");
+  if (homeOffered(r)) return; // offered already and still open: no second SMS
+  await apply(id, r.status, { visitChoice: r.visitChoice, assigneeId: r.assigneeId, homeOfferedAt: r.homeOfferedAt }, { homeOfferedAt: new Date() }, actorId, r.status, "home visit offered", "request.home_offered");
+  try {
+    const to = await smsNumber(prisma, r);
+    if (to) await sendHomeOffer(to, r.code);
+  } catch (e) { console.error(`Home offer SMS for ${r.code} not sent:`, (e as { code?: string })?.code ?? "error"); } // the offer stands: it is on their page
 }
 
 /** An offer the customer can still answer. */
@@ -77,6 +83,7 @@ export const stayOffice = (id: string, customerId: string) => prisma.$transactio
   const r = await locked(tx, id);
   if (!homeOffered(r)) throw new ConflictException("STATUS_CHANGED");
   await save(tx, r, { status: r.status, homeOfferedAt: null }, "request.home_declined", customerId, true, {}, "در دفتر می‌مانم");
+  await notify(tx, "offer_declined", id, [r.assigneeId!], { code: r.code });
 });
 
 /** History lines about work between the staff: the customer's page leaves them out. */
