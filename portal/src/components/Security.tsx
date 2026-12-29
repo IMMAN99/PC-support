@@ -154,7 +154,7 @@ function StepSection({ open, onOpen, onClose }: Edit) {
           <button className="btn-ghost" disabled={act.busy}>کد پیامکی را روشن کن</button>
         </form>}
         <AccountError error={act.error} />
-        <div className="row">
+        <div className="row mt-12">
           {!me.twoFactorEnabled && <Link className="btn btn-ghost" to="/setup">برنامهٔ کدساز را فعال می‌کنم</Link>}
           {me.role === "customer" && me.smsStep && <button type="button" className="btn-ghost" disabled={act.busy} onClick={() => switchSms()}>کد پیامکی را خاموش کن</button>}
           <button type="button" className="btn-ghost" onClick={onClose}>بستن</button>
