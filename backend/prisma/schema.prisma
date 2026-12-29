@@ -957,3 +957,13 @@ model TechPayout {
   @@index([status])
   @@map("tech_payout")
 }
+
+/// A question a visitor agreed to have saved, cleaned of phone numbers and emails. Nothing says who asked; the day is only for deleting it later.
+model GuideQuestion {
+  id   String   @id @default(uuid())
+  text String
+  day  DateTime @default(now()) @db.Date
+
+  @@index([day])
+  @@map("guide_question")
+}
