@@ -91,13 +91,20 @@ export const sendHomeOffer = (to: string, code: string) =>
 export const sendStaffNotice = (to: string, count: string) =>
   sendNotice(to, "New messages in the panel", "SMS_STAFF_TEMPLATE", config.smsStaffTemplate, [["Count", count]]);
 
+/** To the person themselves, after a change of their password or number (login design §11). The second one goes to the old number. */
+export const sendPasswordChanged = (to: string, date: string) =>
+  sendNotice(to, "Password changed", "SMS_PASSWORD_CHANGED_TEMPLATE", config.smsPasswordChangedTemplate, [["Date", date]]);
+export const sendNumberChanged = (to: string, date: string) =>
+  sendNotice(to, "Number changed", "SMS_NUMBER_CHANGED_TEMPLATE", config.smsNumberChangedTemplate, [["Date", date]]);
+
 export function sendEmailVia(t: Transporter, from: string, to: string, subject: string, text: string) {
   return t.sendMail({ from, to, subject, text });
 }
 
 let transport: Transporter | null = null;
-/** Technician email (verification, password reset): the development outbox, or SMTP online. */
+/** Email (verification, password reset, account changes): the development outbox, or SMTP online. */
 export async function sendEmail(to: string, subject: string, text: string): Promise<void> {
+  if (to.endsWith("@customer.invalid")) return; // a customer without an email
   if (!config.smtpUrl) return sendToOutbox("email", to, subject, text);
   transport ??= nodemailer.createTransport(config.smtpUrl);
   await sendEmailVia(transport, config.smtpFrom, to, subject, text);

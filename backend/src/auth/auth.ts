@@ -9,6 +9,7 @@ import { sendEmail, sendSmsCode } from "../messaging/messaging.js";
 import { promoteWhenContactVerified } from "../applications/transitions.js";
 import { beginSend, checkCodeLimit, endSend, recordCodeSent } from "../customers/code-limit.js";
 import { codeKey, customerEmail, humanCheck, ipOf, MOBILE_RE } from "./codes.js";
+import { changeNumber, endResetLinks, realEmail, tellNumberChanged, tellPasswordChanged } from "./number-change.js";
 import { hashPassword, verifyPassword } from "./password.js";
 import { isFresh } from "./fresh.js";
 import { type LockKind, LOGIN, lockedNow, lockKey, recordFailure, recordSuccess, SECOND_STEP } from "./lockout.js";
@@ -34,21 +35,23 @@ const BLOCKED_PATHS = ["/sign-in/phone-number", "/phone-number/request-password-
   "/is-username-available"];
 
 /** Anyone can call these and each one sends an SMS or email: they need a solved human check. */
-const CHECKED_PATHS = ["/phone-number/send-otp", "/request-password-reset"];
+const CHECKED_PATHS = ["/phone-number/send-otp", "/request-password-reset", "/email-otp/request-email-change"];
+/** Codes to a new email per account and rolling 24 hours: customer accounts are free, so they must not become a way to fill mailboxes. */
+const EMAIL_CODES_PER_DAY = 10;
 
 /** What a sign-in that isn't full yet may still reach (proofs.ts): going on, going out, and what is open to a visitor too. Everything else is closed. */
 const ANY_SIGN_IN = ["/login/", "/get-session", "/sign-out", "/one-time-token/verify", "/phone-number/send-otp", "/verify-email", "/send-verification-email", "/request-password-reset", "/reset-password", "/ok", "/error"];
 /** What a worker without a second way may reach with the password alone. */
 const SETUP = ["/two-factor/enable", "/two-factor/verify-totp", "/phone-number/verify"];
 
-/** Changing username, email or mobile takes over an account, so staff need a sign-in from the last 10 minutes (audit F-02). */
-const FRESH_PATHS = ["/update-user", "/email-otp/request-email-change", "/email-otp/change-email", "/phone-number/verify"];
+/** What takes over an account or makes it less safe needs a sign-in from the last 10 minutes (audit F-02). */
+const FRESH_PATHS = ["/change-password", "/two-factor/enable", "/two-factor/disable", "/two-factor/generate-backup-codes", "/update-user", "/email-otp/request-email-change", "/email-otp/change-email", "/phone-number/verify"];
 /** Admin and technician sessions: an absolute maximum after sign-in, so a stolen staff cookie stops working within a day. */
 const STAFF_SESSION_MAX_MS = 24 * 3600_000;
 
 /** Who is changing their username, email or mobile and the value before, read in hooks.before and audited in
  *  hooks.after (keyed by the request body). */
-const changing = new WeakMap<object, { userId: string; value: string | null }>();
+const changing = new WeakMap<object, { userId: string; value: string | null; confirmed?: boolean }>();
 const CHANGE_AUDIT: Record<string, string> = {
   "/update-user": "account.username_changed", "/email-otp/change-email": "account.email_changed", "/phone-number/verify": "account.mobile_changed",
 };
@@ -164,8 +167,6 @@ export const auth = betterAuth({
         throw new APIError("FORBIDDEN", { message: "Not available" });
       }
       if (overHttp && CHECKED_PATHS.includes(ctx.path)) humanCheck(ctx.headers);
-      // an owner signs in with the app only (proofs.ts): without it nobody could let them in again
-      if (ctx.path === "/two-factor/disable" && (await accountOf((await getSessionFromHeaders(ctx.headers))?.user.id ?? ""))?.owner) throw new APIError("FORBIDDEN", { code: "OWNER_NEEDS_APP", message: "OWNER_NEEDS_APP" });
       // "Trust this device" would skip the second step for 30 days; staff always enter the code.
       if (TWO_FACTOR_PATHS.includes(ctx.path) && ctx.body && typeof ctx.body === "object") (ctx.body as { trustDevice?: boolean }).trustDevice = false;
       // Anyone can ask for a verification mail to a registered address; the signed-in technician's resend (portal Verify page) needs no puzzle.
@@ -174,9 +175,16 @@ export const auth = betterAuth({
         const current = await getSessionFromHeaders(ctx.headers);
         // The first mobile check (nothing verified yet) is part of onboarding; only changing a verified number needs a fresh sign-in.
         const firstMobileCheck = ctx.path === "/phone-number/verify" && !(current?.user as { phoneNumberVerified?: boolean | null } | undefined)?.phoneNumberVerified;
-        if (current && current.user.role !== "customer" && !firstMobileCheck && !isFresh(current.session)) {
+        if (current && !firstMobileCheck && !isFresh(current.session)) {
           throw new APIError("FORBIDDEN", { code: "FRESH_SIGN_IN_REQUIRED", message: "FRESH_SIGN_IN_REQUIRED" });
         }
+      }
+      if (ctx.path === "/two-factor/disable" || ctx.path === "/two-factor/enable") {
+        const userId = (await getSessionFromHeaders(ctx.headers))?.user.id, a = userId ? await accountOf(userId) : null;
+        // an owner signs in with the app only (proofs.ts): without it nobody could let them in again. Another worker keeps a second way, and a way back without the app: the email.
+        const no = ctx.path === "/two-factor/enable" ? (a && !(await prisma.account.count({ where: { userId, providerId: "credential" } })) ? "PASSWORD_FIRST" : null)
+          : a?.owner ? "OWNER_NEEDS_APP" : a?.worker && a.app && !a.phone ? "WORKER_NEEDS_STEP" : a?.worker && a.app && !a.email ? "LAST_WAY" : null;
+        if (no) throw new APIError("FORBIDDEN", { code: no, message: no });
       }
       if (ctx.path === "/sign-up/email" && overHttp) {
         throw new APIError("FORBIDDEN", { message: "USE_TECHNICIAN_SIGN_UP" });
@@ -207,12 +215,15 @@ export const auth = betterAuth({
       }
       if (ctx.path === "/email-otp/request-email-change" || ctx.path === "/email-otp/change-email") {
         const session = await getSessionFromHeaders(ctx.headers);
-        // A customer's placeholder email is derived from their number; it is their identity, not a mailbox.
-        if (session?.user.role === "customer") throw new APIError("FORBIDDEN", { message: "CUSTOMER_EMAIL_FIXED" });
         if (String(ctx.body?.newEmail ?? "").trim().toLowerCase().endsWith("@customer.invalid")) {
           throw new APIError("BAD_REQUEST", { message: "INVALID_EMAIL" });
         }
-        if (session && ctx.body && ctx.path === "/email-otp/change-email") changing.set(ctx.body, { userId: session.user.id, value: session.user.email });
+        if (session && ctx.body && ctx.path === "/email-otp/change-email") changing.set(ctx.body, { userId: session.user.id, value: realEmail(session.user.email) });
+        if (session && ctx.path === "/email-otp/request-email-change") {
+          const sent = { action: "account.email_code_asked", actorId: session.user.id };
+          if (await prisma.auditLog.count({ where: { ...sent, createdAt: { gte: new Date(Date.now() - 86_400_000) } } }) >= EMAIL_CODES_PER_DAY) throw new APIError("TOO_MANY_REQUESTS", { code: "TOO_MANY_CODES", message: "TOO_MANY_CODES" });
+          await writeAudit(sent); // counted for a taken address too, so the answers stay the same
+        }
       }
       // The spec signs out every other session on a password change; the client cannot opt out.
       if (ctx.path === "/change-password" && ctx.body) ctx.body.revokeOtherSessions = true;
@@ -225,11 +236,10 @@ export const auth = betterAuth({
       if (ctx.path === "/phone-number/verify") {
         const session = await getSessionFromHeaders(ctx.headers);
         if (session) {
-          // Signed in (technician mobile check): only updating the own number, never a sign-in.
+          // Signed in: only updating the own number, never a sign-in.
           if (ctx.body?.updatePhoneNumber !== true) throw new APIError("FORBIDDEN", { message: "updatePhoneNumber required" });
-          // A customer's number is their identity (placeholder email is derived from it); changing it would strand the old number.
-          if (session.user.role === "customer") throw new APIError("FORBIDDEN", { message: "CUSTOMER_NUMBER_FIXED" });
-          changing.set(ctx.body, { userId: session.user.id, value: (session.user as { phoneNumber?: string | null }).phoneNumber ?? null });
+          const had = session.user as { phoneNumber?: string | null; phoneNumberVerified?: boolean | null };
+          changing.set(ctx.body, { userId: session.user.id, value: had.phoneNumber ?? null, confirmed: !!had.phoneNumberVerified });
         }
         if (ctx.body) ctx.body.code = codeKey(String(ctx.body.phoneNumber ?? ""), String(ctx.body.code ?? ""));
       }
@@ -280,7 +290,7 @@ export const auth = betterAuth({
       if (ctx.path === "/phone-number/verify" && was) await prisma.session.updateMany({ where: { id: sessionOf(ctx)?.id ?? "" }, data: { proofs: add(sessionOf(ctx)?.proofs, "sms") } });
       if (ctx.path === "/change-password") {
         const id = (returned as { user?: { id?: string } } | undefined)?.user?.id;
-        if (id) await writeAudit({ action: "account.password_changed", actorId: id, target: id });
+        if (id) { await writeAudit({ action: "account.password_changed", actorId: id, target: id }); await tellPasswordChanged(id); }
         return;
       }
       if (!was || !CHANGE_AUDIT[ctx.path]) return;
@@ -288,6 +298,8 @@ export const auth = betterAuth({
         : ctx.path === "/email-otp/change-email" ? String(ctx.body.newEmail).toLowerCase() : String(ctx.body.phoneNumber);
       if (was.value === to) return;
       await writeAudit({ action: CHANGE_AUDIT[ctx.path], actorId: was.userId, target: was.userId, details: { from: was.value, to } });
+      if (ctx.path === "/phone-number/verify" && was.value && was.confirmed) await tellNumberChanged(was.userId, was.value);
+      if (ctx.path === "/email-otp/change-email") await endResetLinks(was.userId);
       if (ctx.path === "/email-otp/change-email" && was.value) {
         // The change is done and audited; a failed courtesy notice must not make the answer an error (log without address or code).
         try {
@@ -331,6 +343,11 @@ export const auth = betterAuth({
         },
       },
       update: {
+        /** The library only sets the number here; what belongs to it moves in the same moment (number-change.ts). */
+        before: async (user, ctx) => {
+          const to = (user as { phoneNumber?: string | null }).phoneNumber, userId = ctx ? sessionOf(ctx)?.userId : undefined;
+          if (to && userId && ctx?.path === "/phone-number/verify") await changeNumber(userId, to);
+        },
         // Email and mobile verification both update the user row; when both are done the application opens.
         after: async (user) => {
           const u = user as typeof user & { phoneNumberVerified?: boolean | null };

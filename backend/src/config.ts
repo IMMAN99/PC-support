@@ -62,6 +62,8 @@ export const config = {
   smsHandoverTemplate: process.env.SMS_HANDOVER_TEMPLATE ?? "", smsChoiceReminderTemplate: process.env.SMS_CHOICE_REMINDER_TEMPLATE ?? "", smsChoiceClosedTemplate: process.env.SMS_CHOICE_CLOSED_TEMPLATE ?? "",
   // to workers: how many messages wait in their panel (Count)
   smsStaffTemplate: process.env.SMS_STAFF_TEMPLATE ?? "",
+  // to the person: their password, or the number of their account, was changed (Date)
+  smsPasswordChangedTemplate: process.env.SMS_PASSWORD_CHANGED_TEMPLATE ?? "", smsNumberChangedTemplate: process.env.SMS_NUMBER_CHANGED_TEMPLATE ?? "",
   // Neshan map of the booking form: a web key (shown to the browser, limited to the site's domain at Neshan) and a service key (stays here). Without both, no map.
   neshan: { webKey: process.env.NESHAN_WEB_KEY ?? "", serviceKey: process.env.NESHAN_SERVICE_KEY ?? "", base: process.env.NESHAN_API_BASE ?? "", timeoutMs: 10_000,
     callsPerDay: Number(process.env.NESHAN_CALLS_PER_DAY || 3000) }, // all lookups together (cost cap)
