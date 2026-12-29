@@ -2,6 +2,7 @@ import "./env.js";
 import { after, before, beforeEach, describe, it } from "node:test";
 import assert from "node:assert/strict";
 import type { INestApplication } from "@nestjs/common";
+import { config } from "../src/config.js";
 import { customerEmail } from "../src/auth/codes.js";
 import { setOwner } from "../src/cli/owner.js";
 import { onceKey } from "../src/jobs/jobs.js";
@@ -54,19 +55,23 @@ describe("«ورود و امنیت»: password, second step, email and number (l
   });
 
   it("the SMS second step: a password first; then both are asked, also by username; off again", async () => {
-    const c = await customerAgent(app), step = (on: unknown) => post(c.agent, "/api/account/sms-step", { on });
+    const c = await customerAgent(app), step = (on: unknown, password: unknown = NEW) => post(c.agent, "/api/account/sms-step", { on, password });
     assert.equal((await step(true)).body.message, "PASSWORD_FIRST");
     assert.equal((await step("yes")).status, 400);
     await post(c.agent, "/api/account/password", { password: NEW });
+    for (const wrong of [null, "not-the-password"]) assert.equal((await step(true, wrong)).body.message, "INVALID_PASSWORD", "a forgotten password would lock them out");
+    const bySms = await customerAgent(app, c.phone);
+    assert.equal((await post(bySms.agent, "/api/account/sms-step", { on: true, password: NEW })).status, 204);
+    assert.equal((await bySms.agent.get("/api/customer/requests")).status, 200, "the password was just checked, so this sign-in has both");
+    assert.equal((await step(false)).status, 204);
     assert.equal((await step(true)).status, 204);
-    assert.equal((await c.agent.get("/api/customer/requests")).status, 200, "this sign-in has proven both already");
     assert.equal((await c.agent.get("/api/me")).body.smsStep, true);
     const s = await fresh(c.phone);
     assert.deepEqual((await proveSms(s, c.phone)).body, { done: false, ways: ["password"] });
     assert.deepEqual((await prove(s, "password", NEW)).body, { done: true });
     assert.equal((await step(false)).status, 204);
     assert.deepEqual((await proveSms(await fresh(c.phone), c.phone)).body, { done: true });
-    assert.equal(await prisma.auditLog.count({ where: { action: { in: ["account.sms_step_on", "account.sms_step_off"] }, actorId: c.userId } }), 2);
+    assert.equal(await prisma.auditLog.count({ where: { action: { in: ["account.sms_step_on", "account.sms_step_off"] }, actorId: c.userId } }), 4);
   });
 
   it("a customer with the app and SMS picks either; switching the app off keeps SMS on", async () => {
@@ -74,7 +79,7 @@ describe("«ورود و امنیت»: password, second step, email and number (l
     assert.notEqual((await auth(c.agent, "/two-factor/enable", { password: NEW })).status, 200, "no app without a password");
     await post(c.agent, "/api/account/password", { password: NEW });
     const secret = await app2(c.agent, NEW);
-    assert.equal((await post(c.agent, "/api/account/sms-step", { on: true })).status, 204);
+    assert.equal((await post(c.agent, "/api/account/sms-step", { on: true, password: NEW })).status, 204);
     assert.equal((await c.agent.get("/api/customer/requests")).status, 200, "nobody is thrown out while setting up");
     const ways = async () => (await prove(await fresh(c.phone), "password", NEW)).body.ways;
     assert.deepEqual(await ways(), ["app", "backup", "sms"]);
@@ -83,6 +88,42 @@ describe("«ورود و امنیت»: password, second step, email and number (l
     assert.deepEqual((await prove(s, "app", totp(secret, 1))).body, { done: true });
     assert.equal((await auth(c.agent, "/two-factor/disable", { password: NEW })).status, 200);
     assert.deepEqual(await ways(), ["sms"]);
+  });
+
+  it("wrong passwords here count in the lock", async () => {
+    const c = await customerAgent(app);
+    await post(c.agent, "/api/account/password", { password: NEW });
+    for (let i = 0; i < config.accountLockFailures; i++) assert.equal((await post(c.agent, "/api/account/sms-step", { on: true, password: "wrong-password-1" })).status, 400);
+    assert.deepEqual((await post(c.agent, "/api/account/sms-step", { on: true, password: NEW })).body.message, "ACCOUNT_LOCKED");
+  });
+
+  it("an applicant's SMS code never turns into the password: approved, that sign-in still opens no work", async () => {
+    const { agent: admin } = await adminWithTotp(app, "sec-adm2@example.test"), t = await submittedTechnician(app, "sec-app@example.test");
+    const phone = (await user(t.userId)).phoneNumber!, sms = (await customerAgent(app, phone)).agent;
+    for (const password of [undefined, PASSWORD]) assert.deepEqual((await post(sms, "/api/account/sms-step", { on: true, password })).body.message, "WORKER_NEEDS_STEP");
+    for (const move of ["open", "approve"]) assert.ok((await post(admin, `/api/admin/applications/${t.applicationId}/${move}`)).status < 300);
+    assert.equal((await sms.get("/api/me")).body.more, true);
+    assert.equal((await sms.get("/api/queue")).status, 403);
+  });
+
+  it("SMS becomes the only second step only after a code arrived in this sign-in", async () => {
+    // a customer signed in with the password alone
+    const c = await customerAgent(app);
+    await post(c.agent, "/api/account/password", { password: NEW });
+    const s = await fresh(c.phone);
+    await prove(s, "password", NEW);
+    assert.equal((await post(s, "/api/account/sms-step", { on: true, password: NEW })).body.message, "SMS_FIRST");
+    // the same customer with the app and SMS on, signed in with the app
+    const secret = await app2(c.agent, NEW);
+    assert.equal((await post(c.agent, "/api/account/sms-step", { on: true, password: NEW })).status, 204);
+    const byApp = await fresh(c.phone);
+    await prove(byApp, "password", NEW); await prove(byApp, "app", totp(secret, 1));
+    assert.equal((await auth(byApp, "/two-factor/disable", { password: NEW })).body.message, "SMS_FIRST");
+    const bySms = await fresh(c.phone);
+    await prove(bySms, "password", NEW);
+    await proveSms(bySms, c.phone);
+    assert.equal((await auth(bySms, "/two-factor/disable", { password: NEW })).status, 200);
+    assert.equal((await bySms.get("/api/me")).body.more, false, "and nobody is thrown out");
   });
 
   it("workers: no SMS switch; the app stays while it is the last way", async () => {
@@ -98,7 +139,11 @@ describe("«ورود و امنیت»: password, second step, email and number (l
     assert.equal((await off()).body.message, "OWNER_NEEDS_APP");
     assert.equal((await post(agent, "/api/account/sms-step", { on: true })).body.message, "OWNER_APP_ONLY");
     await setOwner("sec-admin@example.test", false);
+    await prisma.session.updateMany({ where: { userId: id }, data: { proofs: "password,app" } });
+    assert.equal((await off()).body.message, "SMS_FIRST");
+    await prisma.session.updateMany({ where: { userId: id }, data: { proofs: "password,app,sms" } });
     assert.equal((await off()).status, 200);
+    assert.equal((await agent.get("/api/me")).body.more, false);
   });
 
   it("everything here needs a sign-in from the last 10 minutes, customers too", async () => {
@@ -183,6 +228,33 @@ describe("«ورود و امنیت»: password, second step, email and number (l
     assert.ok(!mail.body.includes(to));
   });
 
+  it("a number change and a price being accepted don't block each other", async () => {
+    const x: any = await claimedRequest(app, (await jobCast(app, "lock")).t1), c = x.customer, to = nextMobile();
+    const q = await prisma.quote.create({ data: { requestId: x.request.id, kind: "job", customerId: c.userId, status: "accepted", listCredits: 30, credits: 30, phone: onceKey(c.phone) } });
+    await auth(c.agent, "/phone-number/send-otp", { phoneNumber: to });
+    const code = (await lastOutbox(to, "sms")).body;
+    let change!: Promise<request.Response>;
+    // the order everywhere else: price rows, then the request row
+    await prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT id FROM quote WHERE id = ${q.id} FOR UPDATE`;
+      change = Promise.resolve(auth(c.agent, "/phone-number/verify", { phoneNumber: to, code, updatePhoneNumber: true }).then((r) => r));
+      await new Promise((r) => setTimeout(r, 1200));
+      await tx.serviceRequest.update({ where: { id: x.request.id }, data: { updatedAt: new Date() } });
+    });
+    assert.equal((await change).status, 200);
+    assert.equal((await prisma.serviceRequest.findUniqueOrThrow({ where: { id: x.request.id } })).customerPhone, to);
+  });
+
+  it("the same email again, and one taken in the meantime, say so", async () => {
+    const c = await customerAgent(app), d = await customerAgent(app);
+    await setMail(c.agent, MAIL);
+    assert.equal((await auth(c.agent, "/email-otp/request-email-change", { newEmail: ` ${MAIL.toUpperCase()}`.trim() })).body.code, "EMAIL_SAME");
+    await auth(c.agent, "/email-otp/request-email-change", { newEmail: "both@example.test" });
+    const code = await mailCode("both@example.test");
+    await prisma.user.update({ where: { id: d.userId }, data: { email: "both@example.test", emailVerified: true } });
+    assert.equal((await auth(c.agent, "/email-otp/change-email", { newEmail: "both@example.test", otp: code })).body.code, "EMAIL_IN_USE");
+  });
+
   it("a taken number: refused with the right code, nothing moves", async () => {
     const a = await customerAgent(app), b = await customerAgent(app), r = await setNumber(a.agent, b.phone);
     assert.deepEqual([r.status, r.body.code], [400, "MOBILE_TAKEN"]);
@@ -254,7 +326,7 @@ describe("«ورود و امنیت»: password, second step, email and number (l
   });
 
   it("a failed message about a change doesn't undo or hide the change", async () => {
-    const { config } = await import("../src/config.js"), saved = config.sms, c = await customerAgent(app);
+    const saved = config.sms, c = await customerAgent(app);
     config.sms = { provider: "smsir", apiKey: "k", template: "1", param: "Code", base: "http://127.0.0.1:1" }; config.smsPasswordChangedTemplate = "2";
     try { assert.equal((await post(c.agent, "/api/account/password", { password: NEW })).status, 204); } finally { config.sms = saved; config.smsPasswordChangedTemplate = ""; }
     assert.equal((await c.agent.get("/api/me")).body.hasPassword, true);

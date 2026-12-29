@@ -62,11 +62,19 @@ describe("«ورود و امنیت»", () => {
     me = { ...CUSTOMER, hasPassword: true };
     routes["POST /api/account/sms-step"] = (b) => { me = { ...me, smsStep: b!.on as boolean }; return [204]; };
     show("/customer/info"); await card();
-    click("ویرایش مرحلهٔ دوم ورود"); click("کد پیامکی را روشن کن");
+    click("ویرایش مرحلهٔ دوم ورود"); type("برای روشن کردن کد پیامکی، رمزت را بنویس", "pw"); click("کد پیامکی را روشن کن");
     expect(await screen.findByRole("button", { name: "کد پیامکی را خاموش کن" })).toBeInTheDocument();
     click("کد پیامکی را خاموش کن");
     expect(await screen.findByRole("button", { name: "کد پیامکی را روشن کن" })).toBeInTheDocument();
-    expect(sent("POST", "/api/account/sms-step")).toEqual([{ on: true }, { on: false }]);
+    expect(sent("POST", "/api/account/sms-step")).toEqual([{ on: true, password: "pw" }, { on: false }]);
+  });
+
+  it("an applicant isn't offered the SMS switch", async () => {
+    me = { ...TECH, applicationStatus: "submitted" };
+    show("/technician/account"); await card();
+    click("ویرایش مرحلهٔ دوم ورود");
+    expect(screen.queryByRole("button", { name: /کد پیامکی را/ })).toBeNull();
+    expect(screen.getByRole("link", { name: "برنامهٔ کدساز را فعال می‌کنم" })).toBeInTheDocument();
   });
 
   it("the app is set up on its own page and leads back; a customer without a password can't open that page", async () => {
@@ -122,6 +130,6 @@ describe("«ورود و امنیت»", () => {
   });
 
   it("new refusals have their own texts", () => {
-    for (const c of ["PASSWORD_FIRST", "PASSWORD_EXISTS", "WORKER_NEEDS_STEP", "LAST_WAY", "OWNER_APP_ONLY", "WORK_EMAIL_STAYS", "NUMBER_NOT_CONFIRMED", "NO_EMAIL"]) expect(errorText(c), c).not.toBe(errorText("NO_SUCH_CODE"));
+    for (const c of ["PASSWORD_FIRST", "PASSWORD_EXISTS", "WORKER_NEEDS_STEP", "LAST_WAY", "OWNER_APP_ONLY", "WORK_EMAIL_STAYS", "SMS_FIRST", "EMAIL_SAME", "TOO_MANY_CODES", "NO_EMAIL"]) expect(errorText(c), c).not.toBe(errorText("NO_SUCH_CODE"));
   });
 });

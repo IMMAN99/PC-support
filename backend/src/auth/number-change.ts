@@ -1,6 +1,6 @@
 import { APIError } from "better-auth/api";
 import { Prisma } from "../generated/prisma/client.js";
-import { moveOnceKeys } from "../jobs/jobs.js";
+import { moveOnceKeys, onceKey } from "../jobs/jobs.js";
 import { sendEmail, sendNumberChanged, sendPasswordChanged } from "../messaging/messaging.js";
 import { prisma } from "../prisma.js";
 import { OPEN } from "../requests/rules.js";
@@ -15,15 +15,19 @@ export const realEmail = (email: string | null | undefined) => (email && !isPlac
 export async function changeNumber(userId: string, to: string): Promise<void> {
   try {
     await prisma.$transaction(async (tx) => {
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`number:${userId}`}))`; // two changes of one person: one after the other
+      const from = await tx.user.findUniqueOrThrow({ where: { id: userId }, select: { phoneNumber: true, phoneNumberVerified: true } });
+      if (from.phoneNumber && from.phoneNumber !== to && from.phoneNumberVerified) { // an unconfirmed number may be somebody else's: nothing of it moves
+        // price rows, then request rows, then the person: the order used everywhere else, so nobody waits in a circle
+        await tx.$queryRaw`SELECT q.id FROM quote q JOIN service_request r ON r.id = q."requestId" WHERE r."customerId" = ${userId} OR q.phone = ${onceKey(from.phoneNumber)} ORDER BY q.id FOR UPDATE OF q`;
+        await tx.serviceRequest.updateMany({ where: { customerId: userId, status: { in: OPEN } }, data: { customerPhone: to } });
+        await moveOnceKeys(tx, from.phoneNumber, to);
+      }
       await tx.$queryRaw`SELECT id FROM "user" WHERE id = ${userId} FOR UPDATE`;
-      const u = await tx.user.findUniqueOrThrow({ where: { id: userId }, select: { phoneNumber: true, phoneNumberVerified: true, email: true, name: true } });
-      // the placeholder is made of the number: left behind, it would keep the old number from making an account
-      await tx.user.update({ where: { id: userId }, data: { phoneNumber: to, phoneNumberVerified: true, ...(isPlaceholder(u.email) ? { email: customerEmail(to) } : {}),
-        ...(u.name === u.phoneNumber ? { name: to } : {}) } }); // no name given yet
-      if (u.phoneNumber === to || !u.phoneNumber || !u.phoneNumberVerified) return; // an unconfirmed number may be somebody else's: nothing of it moves
-      // before the keys: accepting a price holds the request row, so its keys are written before they move
-      await tx.serviceRequest.updateMany({ where: { customerId: userId, status: { in: OPEN } }, data: { customerPhone: to } });
-      await moveOnceKeys(tx, u.phoneNumber, to);
+      const u = await tx.user.findUniqueOrThrow({ where: { id: userId }, select: { name: true, email: true } });
+      await tx.user.update({ where: { id: userId }, data: { phoneNumber: to, phoneNumberVerified: true,
+        ...(isPlaceholder(u.email) ? { email: customerEmail(to) } : {}), // made of the number: left behind, it would keep the old number from making an account
+        ...(u.name === from.phoneNumber ? { name: to } : {}) } }); // no name given yet
     });
   } catch (e) {
     if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002") throw new APIError("BAD_REQUEST", { code: "PHONE_NUMBER_EXIST", message: "PHONE_NUMBER_EXIST" });

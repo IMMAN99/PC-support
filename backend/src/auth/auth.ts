@@ -14,7 +14,7 @@ import { hashPassword, verifyPassword } from "./password.js";
 import { isFresh } from "./fresh.js";
 import { type LockKind, LOGIN, lockedNow, lockKey, recordFailure, recordSuccess, SECOND_STEP } from "./lockout.js";
 import { login } from "./login.js";
-import { accountOf, add, isFull, type Proof, setupOnly } from "./proofs.js";
+import { accountOf, add, isFull, parse, type Proof, setupOnly } from "./proofs.js";
 import { isValidUsername, normalizeUsername } from "./username.js";
 
 /** A mail sent after the reply: a failure is logged without the address, never shown to the requester. */
@@ -135,7 +135,8 @@ export const auth = betterAuth({
       otpLength: 6, expiresIn: 300, allowedAttempts: 5, changeEmail: { enabled: true },
       sendVerificationOTP: async ({ email, otp, type }) => {
         // Only change-email is reachable; the plugin's other OTP routes are in BLOCKED_PATHS.
-        if (type === "change-email") await sendEmail(email, "کد تغییر ایمیل پشتیبان پی‌سی", `کد: ${otp} (۵ دقیقه اعتبار دارد)`);
+        // Not awaited, as above: a taken address sends nothing and must not answer faster.
+        if (type === "change-email") sendInBackground(sendEmail(email, "کد تغییر ایمیل پشتیبان پی‌سی", `کد: ${otp} (۵ دقیقه اعتبار دارد)`));
       },
     }),
     username({
@@ -180,10 +181,12 @@ export const auth = betterAuth({
         }
       }
       if (ctx.path === "/two-factor/disable" || ctx.path === "/two-factor/enable") {
-        const userId = (await getSessionFromHeaders(ctx.headers))?.user.id, a = userId ? await accountOf(userId) : null;
+        const session = await getSessionFromHeaders(ctx.headers), userId = session?.user.id, a = userId ? await accountOf(userId) : null;
         // an owner signs in with the app only (proofs.ts): without it nobody could let them in again. Another worker keeps a second way, and a way back without the app: the email.
         const no = ctx.path === "/two-factor/enable" ? (a && !(await prisma.account.count({ where: { userId, providerId: "credential" } })) ? "PASSWORD_FIRST" : null)
-          : a?.owner ? "OWNER_NEEDS_APP" : a?.worker && a.app && !a.phone ? "WORKER_NEEDS_STEP" : a?.worker && a.app && !a.email ? "LAST_WAY" : null;
+          : a?.owner ? "OWNER_NEEDS_APP" : a?.worker && a.app && !a.phone ? "WORKER_NEEDS_STEP" : a?.worker && a.app && !a.email ? "LAST_WAY"
+          // SMS is what remains: it must have arrived in this sign-in, or a dead number would lock them out
+          : a?.app && a.phone && (a.worker || a.smsOn) && !parse((session?.session as { proofs?: string } | undefined)?.proofs).includes("sms") ? "SMS_FIRST" : null;
         if (no) throw new APIError("FORBIDDEN", { code: no, message: no });
       }
       if (ctx.path === "/sign-up/email" && overHttp) {
@@ -220,6 +223,7 @@ export const auth = betterAuth({
         }
         if (session && ctx.body && ctx.path === "/email-otp/change-email") changing.set(ctx.body, { userId: session.user.id, value: realEmail(session.user.email) });
         if (session && ctx.path === "/email-otp/request-email-change") {
+          if (String(ctx.body?.newEmail ?? "").trim().toLowerCase() === session.user.email) throw new APIError("BAD_REQUEST", { code: "EMAIL_SAME", message: "EMAIL_SAME" });
           const sent = { action: "account.email_code_asked", actorId: session.user.id };
           if (await prisma.auditLog.count({ where: { ...sent, createdAt: { gte: new Date(Date.now() - 86_400_000) } } }) >= EMAIL_CODES_PER_DAY) throw new APIError("TOO_MANY_REQUESTS", { code: "TOO_MANY_CODES", message: "TOO_MANY_CODES" });
           await writeAudit(sent); // counted for a taken address too, so the answers stay the same
@@ -275,6 +279,8 @@ export const auth = betterAuth({
         else if (attempt && !(returned instanceof Error)) await recordSuccess(attempt.kind, attempt.key, ipOf(ctx.headers));
       }
       if (returned instanceof Error) {
+        // Only reached with the right code, which only the mailbox's owner has.
+        if (ctx.path === "/email-otp/change-email" && (returned as APIError).body?.message === "Email already in use") throw new APIError("BAD_REQUEST", { code: "EMAIL_IN_USE", message: "EMAIL_IN_USE" });
         // A number another account owns. Only reached with the right code (the plugin's own checks come first), which
         // only the phone's holder receives, so saying so reveals nothing; missing codes and spent tries still answer
         // as for any free number.
@@ -346,7 +352,9 @@ export const auth = betterAuth({
         /** The library only sets the number here; what belongs to it moves in the same moment (number-change.ts). */
         before: async (user, ctx) => {
           const to = (user as { phoneNumber?: string | null }).phoneNumber, userId = ctx ? sessionOf(ctx)?.userId : undefined;
-          if (to && userId && ctx?.path === "/phone-number/verify") await changeNumber(userId, to);
+          if (!to || !userId || ctx?.path !== "/phone-number/verify") return;
+          await changeNumber(userId, to);
+          return { data: { phoneNumber: undefined, phoneNumberVerified: undefined } }; // written already; again, outside that transaction, it could undo a second change
         },
         // Email and mobile verification both update the user row; when both are done the application opens.
         after: async (user) => {

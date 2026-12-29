@@ -123,19 +123,22 @@ function EmailSection({ open, onOpen, onClose }: Edit) {
 /** The second step. A customer may switch the SMS code and the app on or off; a worker always has one, and an owner only the app. */
 function StepSection({ open, onOpen, onClose }: Edit) {
   const { me, refresh } = useSession();
-  const [password, setPassword] = useState("");
+  const [password, setPassword] = useState(""), [smsPassword, setSmsPassword] = useState("");
   const act = useAction();
   if (!me) return null;
   const worker = me.role === "admin" || (me.role === "technician" && ["approved", "suspended", "revoked"].includes(me.applicationStatus ?? ""));
   const sms = worker ? !me.isOwner && !!me.phoneNumber : !!me.smsStep, on = [me.twoFactorEnabled && "برنامهٔ کدساز", sms && "کد پیامکی"].filter(Boolean).join(" یا ");
-  const switchSms = () => act.run(async () => { await api("/api/account/sms-step", { method: "POST", json: { on: !me.smsStep } }); await refresh(); });
+  const switchSms = (e?: FormEvent) => { e?.preventDefault(); void act.run(async () => {
+    await api("/api/account/sms-step", { method: "POST", json: me.smsStep ? { on: false } : { on: true, password: smsPassword } });
+    setSmsPassword(""); await refresh();
+  }); };
   const appOff = (e: FormEvent) => { e.preventDefault(); void act.run(async () => {
     await api("/api/auth/two-factor/disable", { method: "POST", json: { password } });
     setPassword(""); await refresh();
   }); };
   return (
     <Row title="مرحلهٔ دوم ورود">
-      <div className="spread"><p>{on ? `روشن: بعد از رمز، ${on}.` : "خاموش: فقط با کد پیامکی یا رمز وارد می‌شوی."}</p>
+      <div className="spread"><p role="status">{on ? `روشن: بعد از رمز، ${on}.` : "خاموش: فقط با کد پیامکی یا رمز وارد می‌شوی."}</p>
         {!open && !me.isOwner && me.hasPassword !== false && <EditButton what="مرحلهٔ دوم ورود" onOpen={onOpen} />}</div>
       {me.isOwner && <p className="muted small">{errorText("OWNER_NEEDS_APP")}</p>}
       {me.hasPassword === false && <p className="muted small">اول برای حسابت رمز بگذار.</p>}
@@ -145,10 +148,15 @@ function StepSection({ open, onOpen, onClose }: Edit) {
             <input type="password" dir="ltr" autoComplete="current-password" required maxLength={128} value={password} onChange={(e) => setPassword(e.target.value)} /></label>
           <button className="btn-ghost" disabled={act.busy}>برنامهٔ کدساز را خاموش کن</button>
         </form>}
+        {me.role === "customer" && !me.smsStep && <form onSubmit={switchSms}>
+          <label className="field"><span>برای روشن کردن کد پیامکی، رمزت را بنویس</span>
+            <input type="password" dir="ltr" autoComplete="current-password" required maxLength={128} value={smsPassword} onChange={(e) => setSmsPassword(e.target.value)} /></label>
+          <button className="btn-ghost" disabled={act.busy}>کد پیامکی را روشن کن</button>
+        </form>}
         <AccountError error={act.error} />
         <div className="row">
           {!me.twoFactorEnabled && <Link className="btn btn-ghost" to="/setup">برنامهٔ کدساز را فعال می‌کنم</Link>}
-          {!worker && <button type="button" className="btn-ghost" disabled={act.busy} onClick={() => void switchSms()}>{me.smsStep ? "کد پیامکی را خاموش کن" : "کد پیامکی را روشن کن"}</button>}
+          {me.role === "customer" && me.smsStep && <button type="button" className="btn-ghost" disabled={act.busy} onClick={() => switchSms()}>کد پیامکی را خاموش کن</button>}
           <button type="button" className="btn-ghost" onClick={onClose}>بستن</button>
         </div>
       </>}
