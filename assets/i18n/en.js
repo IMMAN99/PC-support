@@ -384,6 +384,7 @@
     "drawer.input.placeholder": "Type your question…",
     "drawer.input.aria": "Message to the guide",
     "drawer.send": "Send",
+    "ai.save.ask": "Save my questions to improve the guide (optional). Don't write phone numbers, passwords or anyone's name.",
     "booking.aria": "Book an in-person visit",
     "booking.close.aria": "Close",
     "booking.step1.title": "What do you need?",

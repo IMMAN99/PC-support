@@ -250,3 +250,8 @@ export async function eraseStaleApplicants(now = new Date()): Promise<number> {
 export async function eraseOldStaffMessages(now = new Date()): Promise<number> {
   return (await prisma.staffMessage.deleteMany({ where: { createdAt: { lt: new Date(now.getTime() - 30 * 86_400_000) } } })).count;
 }
+
+/** Guide questions saved with the visitor's permission go after 12 months. */
+export async function eraseOldGuideQuestions(now = new Date()): Promise<number> {
+  return (await prisma.guideQuestion.deleteMany({ where: { day: { lt: new Date(now.getTime() - config.guideQuestionRetentionDays * 86_400_000) } } })).count;
+}

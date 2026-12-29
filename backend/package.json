@@ -17,6 +17,7 @@
     "owner": "node dist/cli/owner.js",
     "unlock-account": "node dist/cli/unlock-account.js",
     "retention:run": "node dist/cli/retention.js",
+    "guide-questions": "node dist/cli/guide-questions.js",
     "seed:demo": "node dist/cli/seed-demo.js"
   },
   "dependencies": {

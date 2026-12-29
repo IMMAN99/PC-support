@@ -89,6 +89,8 @@ export const config = {
   customerRetentionDays: 365, // Part B: a customer account with no activity for 12 months is deleted
   releaseAfterWaitingMinutes: 15, // A-28
   unclaimedAlertMinutes: 15,
+  // Guide questions a visitor agreed to have saved. Off until the owner and the lawyer approve the privacy text; the page has its own switch.
+  guideQuestions: process.env.GUIDE_QUESTIONS === "on", guideQuestionsPerDay: 500, guideQuestionRetentionDays: 365,
   presenceFreshSeconds: 120, // Q-S5-1: no heartbeat for 2 minutes = not online
   adminListLimit: 200, // C-18: most rows an admin or technician list returns in one answer
   humanCheckMaxNumber: intEnv(process.env.HUMAN_CHECK_MAX_NUMBER, 100_000), // proof-of-work puzzle difficulty (largest hidden number)

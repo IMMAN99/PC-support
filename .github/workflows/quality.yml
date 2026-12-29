@@ -72,7 +72,7 @@ jobs:
 
       # AI2: the built-in guide's unit checks and its 187-case set (Node runs the guide with no network)
       - name: Built-in guide tests
-        run: python tools/test_ai_guide.py
+        run: python tools/test_ai_guide.py && python tools/test_guide_questions.py
 
       - name: Production website build
         run: python tools/test_production_build.py

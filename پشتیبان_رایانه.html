@@ -916,6 +916,11 @@
           <textarea id="aiProblemInput" aria-labelledby="aiProblemHeading" rows="3" placeholder="مثال: لپ‌تاپم بعد از ۱۰ دقیقه بازی فن با صدای زیاد کار میکنه و صفحه خاموش میشه یا ویندوز خطای CRITICAL_PROCESS_DIED میده..." class="w-full bg-brand-lightGray dark:bg-[#1a1a1c] border border-black/[0.08] dark:border-white/[0.08] rounded-2xl p-4 text-xs text-brand-dark dark:text-white focus:outline-none focus:border-brand-blue resize-none" data-i18n-attr="placeholder:ai.problem.input.placeholder"></textarea>
         </div>
 
+        <label class="pp-ai-save" data-guide-save hidden>
+          <input type="checkbox" class="mt-0.5 shrink-0" data-onchange="setGuideSave(this)">
+          <span data-i18n="ai.save.ask">سؤال‌هایم را برای بهتر شدن راهنما ذخیره کنید (اختیاری). شماره، رمز یا اسم کسی را ننویس.</span>
+        </label>
+
         <!-- Prompt suggestions pills -->
         <div class="mt-3 flex flex-wrap gap-2 text-[11px]">
           <span class="text-brand-gray self-center" data-i18n="ai.examples.label">نمونه‌های سریع:</span>
@@ -1528,9 +1533,13 @@
 
     <div class="pp-ai-form">
       <form data-onsubmit="handleAiChatSubmit(event)" class="pp-ai-formrow">
-        <input type="text" id="aiChatDrawerInput" maxlength="1000" enterkeyhint="send" autocomplete="off" aria-label="متن پیام به راهنما" placeholder="سؤالت را بنویس…" class="pp-ai-input" data-i18n-attr="placeholder:drawer.input.placeholder; aria-label:drawer.input.aria">
+        <input type="text" id="aiChatDrawerInput" maxlength="2000" enterkeyhint="send" autocomplete="off" aria-label="متن پیام به راهنما" placeholder="سؤالت را بنویس…" class="pp-ai-input" data-i18n-attr="placeholder:drawer.input.placeholder; aria-label:drawer.input.aria">
         <button type="submit" id="aiChatDrawerSendBtn" class="pp-btn pp-ai-send"><span data-i18n="drawer.send">ارسال</span></button>
       </form>
+      <label class="pp-ai-save" data-guide-save hidden>
+        <input type="checkbox" class="mt-0.5 shrink-0" data-onchange="setGuideSave(this)">
+        <span data-i18n="ai.save.ask">سؤال‌هایم را برای بهتر شدن راهنما ذخیره کنید (اختیاری). شماره، رمز یا اسم کسی را ننویس.</span>
+      </label>
     </div>
   </div>
 

@@ -1332,6 +1332,10 @@ html[lang="en"] .pp-welcome-en { display: none; }   /* the English UI has no nee
 .pp-aidr .pp-ai-remote { width: 100%; min-height: 48px; padding: 10px 18px; border-radius: 999px; white-space: normal; text-align: center; font-size: 15px; line-height: 1.5; }
 .pp-ai-form { flex: none; padding: 10px 14px calc(12px + env(safe-area-inset-bottom, 0px)); border-top: 1px solid var(--edge); background: var(--surface); z-index: 2; }
 .pp-ai-formrow { display: flex; gap: 8px; }
+/* the optional "save my questions" tick under both message boxes */
+.pp-ai-save { display: flex; align-items: center; gap: 10px; min-height: 44px; margin-top: 6px; color: var(--muted); font-size: 12px; line-height: 1.7; cursor: pointer; }
+.pp-ai-save[hidden] { display: none; }
+.pp-ai-save input { flex: none; width: 20px; height: 20px; margin: 0; accent-color: var(--orange); }
 .pp-aidr .pp-ai-input { flex: 1 1 auto; min-width: 0; min-height: 48px; border-radius: 999px; padding: 0 18px; font: inherit; font-size: 16px; }
 .pp-aidr .pp-ai-send { flex: none; min-width: 64px; min-height: 48px; padding: 0 20px; border-radius: 999px; font-size: 16px; }
 .pp-aidr .pp-ai-send:disabled { opacity: .55; cursor: not-allowed; transform: none; box-shadow: none; }

@@ -360,7 +360,7 @@
     }
 
     /* AI2: the built-in guide (assets/js/ai/local-guide.js) answers in the main tool and in the chat drawer. Each place
-       keeps its own conversation in page memory; nothing is stored or sent anywhere. */
+       keeps its own conversation in page memory; nothing is stored or sent anywhere, except what saveGuideQuestion sends. */
     let aiLangChoice = 'auto';                       // 'auto' | 'fa' | 'en'
     // W2 12 (owner decision 8 (a)): a missing PoshtibanGuide or PoshtibanGuideKB (script blocked or failed) must not stop the rest of this file.
     // Without the guide the AI tool and the drawer show the phone and remote-support fallback (aiGuideDownNode). The guide also builds the live
@@ -593,6 +593,21 @@
     function aiSkipLive() { if (aiTextTrying) aiTextTrying.skip(); }
     const aiSilentSkip = err => !!err && (err.message === "AI_SKIPPED" || err.message === "AI_REMEMBERED");   // the guide answers at once, no thinking pause
 
+    /* The visitor's question, only after they tick «ذخیره کنید». The tick is shown only when the page config says guideQuestions: true,
+       covers both message boxes and is off again after a reload. The answer never waits for this, and a failure is not shown. */
+    let guideSave = false;
+    const guideSaveRows = () => document.querySelectorAll('[data-guide-save]');
+    if (window.POSHTIBAN_CONFIG && window.POSHTIBAN_CONFIG.guideQuestions === true) guideSaveRows().forEach(row => { row.hidden = false; });
+    function setGuideSave(box) {
+      guideSave = box.checked;
+      guideSaveRows().forEach(row => { row.querySelector('input').checked = guideSave; });
+    }
+    function saveGuideQuestion(text) {
+      if (!guideSave || API_BASE === null || text.length < 3) return;   // «۱» only picks a choice
+      fetch(API_BASE + '/api/guide-questions', { method: 'POST', credentials: 'omit', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ text: text.slice(0, 2000) }) }).catch(() => {});
+    }
+
     async function runAiTextDiagnosis() {
       const inputEl = document.getElementById("aiProblemInput");
       const userText = inputEl ? inputEl.value.trim() : "";
@@ -603,6 +618,7 @@
       }
 
       if (aiRequest.busy) return;
+      saveGuideQuestion(userText);
       playHapticSound('click');
       const btnText = document.getElementById("aiBtnText");
       const spinner = document.getElementById("aiBtnSpinner");
@@ -1318,6 +1334,7 @@
       aiDrawerNextOpts = null;
 
       playHapticSound('click');
+      saveGuideQuestion(userMsg);
       input.value = "";
 
       const historyContainer = document.getElementById("aiChatHistoryContainer");
