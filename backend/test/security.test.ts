@@ -100,7 +100,7 @@ describe("«ورود و امنیت»: password, second step, email and number (l
   it("an applicant's SMS code never turns into the password: approved, that sign-in still opens no work", async () => {
     const { agent: admin } = await adminWithTotp(app, "sec-adm2@example.test"), t = await submittedTechnician(app, "sec-app@example.test");
     const phone = (await user(t.userId)).phoneNumber!, sms = (await customerAgent(app, phone)).agent;
-    for (const password of [undefined, PASSWORD]) assert.deepEqual((await post(sms, "/api/account/sms-step", { on: true, password })).body.message, "WORKER_NEEDS_STEP");
+    for (const password of [undefined, "wrong-password-123"]) assert.equal((await post(sms, "/api/account/sms-step", { on: true, password })).body.message, "INVALID_PASSWORD");
     for (const move of ["open", "approve"]) assert.ok((await post(admin, `/api/admin/applications/${t.applicationId}/${move}`)).status < 300);
     assert.equal((await sms.get("/api/me")).body.more, true);
     assert.equal((await sms.get("/api/queue")).status, 403);

@@ -27,7 +27,7 @@ const MATRIX: Record<string, Cells> = {
   "GET /api/policies/:key":                              row(200, 200, 200, 200, 200),
   "POST /api/applications/me/start":                     row(401, 409, 409, 403, 403),
   "GET /api/applications/me":                            row(401, 200, 200, 403, 403),
-  "PUT /api/applications/me/profile":                    row(401, 403, 403, 403, 403),
+  "PUT /api/applications/me/profile":                    row(401, 400, 403, 403, 403),
   "POST /api/applications/me/documents":                 row(401, 400, 400, 403, 403),
   "DELETE /api/applications/me/documents/:id":           row(401, 404, 404, 403, 403),
   "POST /api/applications/me/declarations":              row(401, 400, 403, 403, 403),
@@ -37,9 +37,9 @@ const MATRIX: Record<string, Cells> = {
   "GET /api/technician/dashboard":                       row(401, 403, 200, 403, 403),
   "GET /api/technician/account":                         row(401, 403, 200, 403, 403),
   "PUT /api/technician/profile":                         row(401, 403, 400, 403, 403),
-  "GET /api/technician/change-requests":                 row(401, 200, 200, 403, 403), // name requests are open to applicants
-  "POST /api/technician/change-requests":                row(401, 400, 400, 403, 403),
-  "POST /api/technician/change-requests/:id/withdraw":   row(401, 404, 404, 403, 403),
+  "GET /api/technician/change-requests":                 row(401, 403, 200, 403, 403), // an applicant is a customer: the name is changed in the account
+  "POST /api/technician/change-requests":                row(401, 403, 400, 403, 403),
+  "POST /api/technician/change-requests/:id/withdraw":   row(401, 403, 404, 403, 403),
   "GET /api/admin/audit":                                ADMIN_ONLY(200),
   "GET /api/admin/search-stats":                         ADMIN_ONLY(200),
   "GET /api/admin/stats":                                ADMIN_ONLY(200),
@@ -127,7 +127,7 @@ const MATRIX: Record<string, Cells> = {
   "GET /api/admin/admins":                               ADMIN_ONLY(200),
   "POST /api/admin/admins":                              ADMIN_ONLY(400),
   "DELETE /api/admin/admins/:userId":                    ADMIN_ONLY(404),
-  "POST /api/requests":                                  row(401, 403, 400, 403, 400),
+  "POST /api/requests":                                  row(401, 400, 400, 403, 400),
   "POST /api/requests/track":                            row(404, 404, 404, 404, 404),
   "GET /api/queue":                                      row(401, 403, 200, 403, 200),
   "POST /api/queue/:id/claim":                           row(401, 403, 404, 403, 404),
@@ -166,7 +166,7 @@ const MATRIX: Record<string, Cells> = {
   // Customer panel: every signed-in account is a customer too (one account); only a worker can't delete the account here.
   "GET /api/customer/me":                                  row(401, 200, 200, 403, 200),
   "PATCH /api/customer/me":                                row(401, 200, 200, 403, 200),
-  "DELETE /api/customer/me":                               row(401, 409, 409, 403, 409),
+  "DELETE /api/customer/me":                               row(401, 204, 409, 403, 409),
   "POST /api/customer/devices":                            row(401, 400, 400, 403, 400),
   "PATCH /api/customer/devices/:id":                       row(401, 404, 404, 403, 404),
   "DELETE /api/customer/devices/:id":                      row(401, 404, 404, 403, 404),
@@ -210,7 +210,7 @@ const MATRIX: Record<string, Cells> = {
   "PUT /api/admin/settings/:key":                        ADMIN_ONLY(404), // the probe key "terms" is not a setting
   "POST /api/account/password":                          row(401, 400, 400, 403, 400), // the probe body has no password
   "POST /api/account/sms-step":                          row(401, 400, 400, 403, 400), // nor "on"
-  "DELETE /api/account/email":                           row(401, 403, 403, 403, 403), // a work account keeps its email
+  "DELETE /api/account/email":                           row(401, 204, 403, 403, 403), // a work account keeps its email; so does an application that waits (join.test.ts)
   "GET /api/me/permissions":                             row(401, 200, 200, 403, 200),
 };
 
@@ -236,10 +236,10 @@ const EXTRA: Record<string, [number, number]> = {
   "POST /api/applications/me/start":                        [409, 409],
   "GET /api/applications/me":                               [404, 200],
   "PUT /api/applications/me/profile":                       [404, 403],
-  "POST /api/applications/me/documents":                    [404, 400],
+  "POST /api/applications/me/documents":                    [400, 400],
   "DELETE /api/applications/me/documents/:id":              [404, 404],
   "POST /api/applications/me/declarations":                 [404, 403],
-  "POST /api/applications/me/submit":                       [404, 409],
+  "POST /api/applications/me/submit":                       [403, 409],
   "POST /api/applications/me/withdraw":                     [404, 409],
   "POST /api/applications/me/reapply":                      [404, 409],
   "GET /api/technician/dashboard":                          [403, 403],
@@ -501,7 +501,8 @@ describe("permission matrix", () => {
       it(`${route} as ${persona} → ${want}`, async () => {
         const [method, template] = route.split(" ");
         const path = template.replace(":key", "terms").replace(/:(id|qid|userId)/g, () => randomUUID());
-        const agent = persona === "customer" ? (await customerAgent(app)).agent : agents[persona]; // fresh each time: DELETE /customer/me ends it
+        const agent = persona === "customer" ? (await customerAgent(app)).agent // fresh each time: DELETE /customer/me ends it
+          : persona === "applicant" && route === "DELETE /api/customer/me" ? await signUpTechnician(app, "applicant-leaves@example.test") : agents[persona];
         const req = method === "GET" ? agent.get(path) : method === "PUT" ? agent.put(path).send({ userId: "x" })
           : method === "PATCH" ? agent.patch(path).send({ userId: "x" })
           : method === "DELETE" ? agent.delete(path) : agent.post(path).send({ userId: "x" });

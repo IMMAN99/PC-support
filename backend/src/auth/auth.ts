@@ -31,7 +31,7 @@ const BLOCKED_PATHS = ["/sign-in/phone-number", "/phone-number/request-password-
   "/admin/update-user",
   // One login for everybody: login.ts. The library's own sign-ins would open a session with the password alone.
   "/sign-in/email", "/sign-in/username", "/two-factor/send-otp", "/two-factor/verify-otp",
-  // Answered anyone, unlimited by the human check: a list of staff usernames (S-06). Sign-up says "taken" after its puzzle.
+  // Answered anyone, unlimited by the human check: a list of staff usernames (S-06). Choosing one (update-user) says "taken" to a signed-in person only.
   "/is-username-available"];
 
 /** Anyone can call these and each one sends an SMS or email: they need a solved human check. */

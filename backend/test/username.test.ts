@@ -60,16 +60,16 @@ describe("usernames", () => {
     for (const username of ["sara_k", "SARA_K"]) {
       const { res } = await choose(username);
       assert.equal(res.status, 400, username);
-      assert.equal(res.body.message, "USERNAME_IS_ALREADY_TAKEN");
+      assert.equal(res.body.code, "USERNAME_IS_ALREADY_TAKEN");
     }
     assert.equal((await choose("علی")).res.status, 200);
     const { res: arabic } = await choose("علي");
     assert.equal(arabic.status, 400);
-    assert.equal(arabic.body.message, "USERNAME_IS_ALREADY_TAKEN");
-    for (const username of [undefined, "ab", "admin", "09123456789"]) {
+    assert.equal(arabic.body.code, "USERNAME_IS_ALREADY_TAKEN");
+    for (const [username, why] of [[undefined, "INVALID_USERNAME"], ["ab", "USERNAME_TOO_SHORT"], ["admin", "INVALID_USERNAME"], ["09123456789", "INVALID_USERNAME"]]) {
       const { res } = await choose(username);
       assert.equal(res.status, 400, String(username));
-      assert.equal(res.body.message, "INVALID_USERNAME");
+      assert.equal(res.body.code ?? res.body.message, why, String(username)); // as the portal reads it (api.ts)
     }
   });
 
@@ -137,6 +137,6 @@ describe("usernames", () => {
     assert.equal(check.status, 403);
     const { res: again } = await choose("علي_K");
     assert.equal(again.status, 400);
-    assert.equal(again.body.message, "USERNAME_IS_ALREADY_TAKEN");
+    assert.equal(again.body.code, "USERNAME_IS_ALREADY_TAKEN");
   });
 });
