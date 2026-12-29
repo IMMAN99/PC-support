@@ -360,7 +360,7 @@
     }
 
     /* AI2: the built-in guide (assets/js/ai/local-guide.js) answers in the main tool and in the chat drawer. Each place
-       keeps its own conversation in page memory; nothing is stored or sent anywhere. */
+       keeps its own conversation in page memory; nothing is stored or sent anywhere, except what saveGuideQuestion sends. */
     let aiLangChoice = 'auto';                       // 'auto' | 'fa' | 'en'
     // W2 12 (owner decision 8 (a)): a missing PoshtibanGuide or PoshtibanGuideKB (script blocked or failed) must not stop the rest of this file.
     // Without the guide the AI tool and the drawer show the phone and remote-support fallback (aiGuideDownNode). The guide also builds the live
@@ -605,6 +605,21 @@
     function aiSkipLive() { if (aiTextTrying) aiTextTrying.skip(); }
     const aiSilentSkip = err => !!err && (err.message === "AI_SKIPPED" || err.message === "AI_REMEMBERED");   // the guide answers at once, no thinking pause
 
+    /* The visitor's question, only after they tick «ذخیره کنید». The tick is shown only when the page config says guideQuestions: true,
+       covers both message boxes and is off again after a reload. The answer never waits for this, and a failure is not shown. */
+    let guideSave = false;
+    const guideSaveRows = () => document.querySelectorAll('[data-guide-save]');
+    if (window.POSHTIBAN_CONFIG && window.POSHTIBAN_CONFIG.guideQuestions === true) guideSaveRows().forEach(row => { row.hidden = false; });
+    function setGuideSave(box) {
+      guideSave = box.checked;
+      guideSaveRows().forEach(row => { row.querySelector('input').checked = guideSave; });
+    }
+    function saveGuideQuestion(text) {
+      if (!guideSave || API_BASE === null || text.length < 3) return;   // «۱» only picks a choice
+      fetch(API_BASE + '/api/guide-questions', { method: 'POST', credentials: 'omit', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ text: text.slice(0, 2000) }) }).catch(() => {});
+    }
+
     async function runAiTextDiagnosis() {
       const inputEl = document.getElementById("aiProblemInput");
       const userText = inputEl ? inputEl.value.trim() : "";
@@ -615,6 +630,7 @@
       }
 
       if (aiRequest.busy) return;
+      saveGuideQuestion(userText);
       playHapticSound('click');
       const btnText = document.getElementById("aiBtnText");
       const spinner = document.getElementById("aiBtnSpinner");
@@ -1331,6 +1347,7 @@
       aiDrawerNextOpts = null;
 
       playHapticSound('click');
+      saveGuideQuestion(userMsg);
       input.value = "";
 
       const historyContainer = document.getElementById("aiChatHistoryContainer");
@@ -2143,7 +2160,8 @@
       if (API_BASE === null) return;
       let user = null;
       try { const r = await apiCall('/api/auth/get-session'); if (r.status === 200 && r.data) user = r.data.user; } catch (_) {}
-      customerSession = user && user.role === 'customer' ? { phone: user.phoneNumber, name: user.name || '' } : null;
+      customerSession = user && user.phoneNumber ?   // workers too: everybody is a customer here
+         { phone: user.phoneNumber, name: user.name || '' } : null;
       renderCustomerSession();
     }
     async function signOutCustomer() {
@@ -3545,6 +3563,7 @@
         services: svcBody('onsite'),
         description, preferredDay: bookingIsoDay(day), preferredDate: selectedBookingDateStr, preferredSlot: selectedBookingTimeStr,
         visitChoice, address: visitChoice === 'visit' ? bookAddress() : undefined,
+        neighbourhood: visitChoice === 'visit' ? document.getElementById('bookHoodInput').value.trim() : undefined,
         location: visitChoice === 'visit' ? window.bookMap?.point() || undefined : undefined
       });
       updateIntakeCheckboxesState();
@@ -3585,7 +3604,7 @@
       if (officeRow) officeRow.classList.toggle('hidden', visitChoice === 'visit');
       document.getElementById('bookOtherServiceInput').value = '';   // the next booking says its own
       if (visitChoice === 'visit') {   // another visit in the same page may be to another home
-        ['bookAddressInput', 'bookPlateInput', 'bookUnitInput'].forEach(id => { document.getElementById(id).value = ''; });
+        ['bookHoodInput', 'bookAddressInput', 'bookPlateInput', 'bookUnitInput'].forEach(id => { document.getElementById(id).value = ''; });
         window.bookMap?.reset();
       }
 
@@ -4401,12 +4420,15 @@
       const val = id => document.getElementById(id).value.trim(), plate = val('bookPlateInput'), unit = val('bookUnitInput');
       return [val('bookAddressInput'), plate && `پلاک ${plate}`, unit && `واحد ${unit}`].filter(Boolean).join('، ');
     }
-    /* A home visit needs an address (the server takes 5 to 300 characters). show: also say what is missing and go there. */
+    /* A home visit needs a neighbourhood (2 to 60 characters) and an address (the server takes 5 to 300). show: also say what is missing and go there. */
     function bookWhereOk(show) {
-      const el = document.getElementById('bookAddressInput');
-      const ok = getBookVisitChoice() !== 'visit' || el.value.trim().length >= 5;
-      if (show || ok) setFieldError(el, 'bookAddressError', ok ? null : K('booking.toast.address'));
-      if (show && !ok) el.focus();
+      let ok = true;
+      for (const [id, error, min, text] of [['bookHoodInput', 'bookHoodError', 2, K('booking.toast.hood')], ['bookAddressInput', 'bookAddressError', 5, K('booking.toast.address')]]) {
+        const el = document.getElementById(id), good = getBookVisitChoice() !== 'visit' || el.value.trim().length >= min;
+        if (show || good) setFieldError(el, error, good ? null : text);
+        if (show && !good && ok) el.focus();   // the first one that is missing
+        ok = ok && good;
+      }
       return ok && (getBookVisitChoice() !== 'visit' || !window.bookMap || window.bookMap.ok(show));
     }
     async function bookingWhereNext() {

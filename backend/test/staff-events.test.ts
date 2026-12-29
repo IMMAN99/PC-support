@@ -2,7 +2,7 @@ import "./env.js";
 import { after, before, beforeEach, describe, it } from "node:test";
 import assert from "node:assert/strict";
 import type { INestApplication } from "@nestjs/common";
-import { type Agent, approvedTechnician, createRequest, customerAgent, makeApp, prisma, resetAll, resetRequests, signIn } from "./helpers.js";
+import { type Agent, approvedTechnician, createRequest, customerAgent, makeApp, prisma, resetAll, resetRequests, signInFull } from "./helpers.js";
 import { claimedRequest, post, type Tech, accept, refuse } from "./job-helpers.js";
 import { giveLot, staff, VALID_SHEBA } from "./money-helpers.js";
 import { fresh, reservation } from "./reservation-helpers.js";
@@ -119,7 +119,7 @@ describe("who gets a message about what", () => {
       await post(md.agent, `/api/admin/applications/${a.id}/suspend`, { reason: "آزمایش" }).expect(200);
       assert.deepEqual(await got("request_new", r.id), ["senior~", "t2~", "worker~"]);
       await prisma.technicianApplication.update({ where: { userId: t1.userId }, data: { status: "approved" } });
-      t1 = { ...t1, agent: (await signIn(app, "se-t1@example.test")).agent }; // stopping ended the sessions
+      t1 = { ...t1, agent: (await signInFull(app, "se-t1@example.test")).agent }; // stopping ended the sessions
     });
     it("nobody to take it: the managing director", async () => {
       await prisma.technicianApplication.updateMany({ data: { status: "suspended" } });
@@ -246,7 +246,7 @@ describe("who gets a message about what", () => {
       await close([D1]); await clear();
       await prisma.$transaction((tx) => releaseHeldWork(tx, t2.userId, md.id, "suspended"));
       assert.deepEqual(await got("lost_sms_failed", r.id), ["support"]);
-      t2 = { ...t2, agent: (await signIn(app, "se-t2@example.test")).agent };
+      t2 = { ...t2, agent: (await signInFull(app, "se-t2@example.test")).agent };
     });
     it("only a part opened again: still closed for the others, so no «opened»", async () => {
       await reservation(D1, 11); await reservation(D1, 16);

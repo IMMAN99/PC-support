@@ -37,7 +37,7 @@ describe("admins do technician work (phase 2)", () => {
     for (const r of [await post(plain, "/api/presence/heartbeat", { available: true }), await plain.get("/api/queue"),
       await post(plain, "/api/queue/00000000-0000-4000-8000-000000000000/claim")]) {
       assert.equal(r.status, 403);
-      assert.match(JSON.stringify(r.body), /TOTP_REQUIRED/);
+      assert.match(JSON.stringify(r.body), /MORE_PROOF/);
     }
     await prisma.technicianPresence.create({ data: { userId: plainId, available: true, lastSeenAt: new Date() } });
     assert.equal(await online(), 0);
@@ -130,14 +130,14 @@ describe("admins do technician work (phase 2)", () => {
     for (const call of guarded(s, UNKNOWN)) {
       const res = await call();
       assert.equal(res.status, 403);
-      assert.equal(res.body.message, "TOTP_REQUIRED");
+      assert.equal(res.body.message, "MORE_PROOF");
     }
     const mv = await post(s, `/api/requests/${r.id}/move`, { to: "in_progress" });
     assert.equal(mv.status, 403);
-    assert.equal(mv.body.message, "TOTP_REQUIRED");
+    assert.equal(mv.body.message, "MORE_PROOF");
     const dt = await s.get(`/api/requests/${r.id}`);
     assert.equal(dt.status, 403);
-    assert.equal(dt.body.message, "TOTP_REQUIRED");
+    assert.equal(dt.body.message, "MORE_PROOF");
     await prisma.user.update({ where: { id }, data: { twoFactorEnabled: true } });
     await prisma.serviceRequest.deleteMany();
   });
@@ -151,8 +151,9 @@ describe("admins do technician work (phase 2)", () => {
     const session = { user: { id, role: "admin", twoFactorEnabled: true, banned: false } } as never;
     const req = { ip: "127.0.0.1", headers: {} } as never;
     const code = async (p: Promise<unknown>) => p.then(() => "ok", (e: Error) => e.message);
-    for (const [data, expected] of [[{ twoFactorEnabled: false }, "TOTP_REQUIRED"], [{ twoFactorEnabled: true, banned: true }, "TECHNICIANS_ONLY"]] as const) {
-      await prisma.user.update({ where: { id }, data });
+    {
+      const expected = "TECHNICIANS_ONLY"; // the second proof is the global guard's question (login.test.ts), read from the database on every call
+      await prisma.user.update({ where: { id }, data: { banned: true } });
       assert.equal(await code(ctl.detail(r.id, session, req)), expected);
       assert.equal(await code(ctl.move(r.id, { to: "in_progress" }, session, req)), expected);
     }

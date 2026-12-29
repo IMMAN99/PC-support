@@ -4,6 +4,7 @@ import { api, ApiError } from "../api";
 import { CONTACT, OS_CHOICES, REQUEST_TOOL, REQUEST_TYPE, SLOTS, VISIT } from "../fa";
 import { CreditCheck, RefusalNote } from "../components/CreditCheck";
 import { DayPicker, type Choice } from "../components/DayPicker";
+import { PlaceMap, type Point } from "../components/PlaceMap";
 import { type Chosen, fitsPlace, ServicePicker, type ServiceList } from "../components/ServicePicker";
 import { ErrorNote, useAction } from "../components/ui";
 import type { Profile } from "./CustomerInfo";
@@ -22,7 +23,8 @@ export function CustomerNewRequest() {
   // One key per filled form: a retry after a lost answer finds the request already made instead of making a second (audit F-22).
   const [clientKey] = useState(() => crypto.randomUUID());
   const [f, setF] = useState({ type: first, name: "", description: "", os: OS_CHOICES[0], tool: "anydesk",
-    contactMethod: "phone", consent: false, urgent: false, visitChoice: "office", address: "" });
+    contactMethod: "phone", consent: false, urgent: false, visitChoice: "office", address: "", neighbourhood: "" });
+  const [point, setPoint] = useState<Point | null>(null);
   const set = (k: keyof typeof f, v: string | boolean) => setF((x) => ({ ...x, [k]: v }));
   const [list, setList] = useState<ServiceList | null>(null);
   const [chosen, setChosen] = useState<Chosen>({});
@@ -66,7 +68,7 @@ export function CustomerNewRequest() {
     const body = f.type === "remote"
       ? { ...common, os: f.os.trim(), tool: f.tool, contactMethod: f.contactMethod, consent: f.consent, ...(urgent ? { urgent } : {}) }
       : { ...common, preferredDay: choice!.day, preferredSlot: SLOTS[choice!.slot], visitChoice,
-          address: visitChoice === "visit" ? f.address.trim() : undefined };
+          ...(visitChoice === "visit" ? { address: f.address.trim(), neighbourhood: f.neighbourhood.trim(), location: point ?? undefined } : {}) };
     await act.run(async () => {
       const r = await api<{ code: string }>("/api/requests", { humanCheck: true, method: "POST", json: body })
         .catch((e) => { if (e instanceof ApiError && e.code === "INVALID_SERVICES") loadServices(); throw e; });
@@ -123,9 +125,12 @@ export function CustomerNewRequest() {
           </div>}
           {visitChoice === "visit" && !!presence?.visitFeeCredits && <CreditCheck fee={presence.visitFeeCredits} error={act.error} onKnown={setKnown}
             other={{ label: VISIT.office, onPick: () => pickFree("visitChoice", "office", "input[name=visit][value=office]") }} />}
-          {visitChoice === "visit" && <label className="field"><span>نشانی</span>
+          {visitChoice === "visit" && <><PlaceMap address={f.address} onAddress={(v) => set("address", v)} neighbourhood={f.neighbourhood} onNeighbourhood={(v) => set("neighbourhood", v)} onPoint={setPoint} />
+            <label className="field"><span>محله</span>
+              <input type="text" required minLength={2} maxLength={60} value={f.neighbourhood} onChange={(e) => set("neighbourhood", e.target.value)} /></label>
+            <label className="field"><span>نشانی</span>
             <span className="muted small">فعلاً فقط داخل تهران</span>
-            <textarea required minLength={5} maxLength={300} value={f.address} onChange={(e) => set("address", e.target.value)} /></label>}
+            <textarea required minLength={5} maxLength={300} value={f.address} onChange={(e) => set("address", e.target.value)} /></label></>}
         </>}
         {offerUrgent && <label className="check"><input type="checkbox" id="urgent-request" checked={f.urgent} onChange={(e) => set("urgent", e.target.checked)} />
           <span>{freeUse ? "درخواست فوری — رایگان با اشتراک"

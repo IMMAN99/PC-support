@@ -8,8 +8,8 @@ vi.mock("qrcode", () => ({ default: { toDataURL: async (_u: string, o: { width: 
 
 const SECRET = "GRWXE4CYNNKHSZCQOBFHEUJXN5HE242R";
 const CODES = ["zCcvb-6R2bu", "2VMYL-IhGse", "ut3IX-O6Oj4"];
-const ADMIN: Me = { id: "a1", email: "a@test.example", name: "مدیر", role: "admin", isSenior: false, twoFactorEnabled: false,
-  username: "adm", displayUsername: "Adm", phoneNumber: "09120000001", applicationStatus: null };
+const ADMIN: Me = { id: "a1", email: "a@test.example", name: "مدیر", role: "admin", isSenior: false, twoFactorEnabled: false, more: true, setup: true,
+  username: "adm", displayUsername: "Adm", phoneNumber: null, applicationStatus: null };
 
 let calls: { method: string; url: string; body: Record<string, unknown> | undefined }[];
 let verifyStatus: number;
@@ -36,6 +36,7 @@ const show = () => render(<SessionProvider><MemoryRouter initialEntries={["/admi
 const click = (name: string | RegExp) => fireEvent.click(screen.getByRole("button", { name }));
 async function toStep1() {
   show();
+  fireEvent.click(await screen.findByRole("button", { name: "برنامهٔ کدساز را فعال می‌کنم" }));
   fireEvent.change(await screen.findByLabelText(/رمز عبورت/), { target: { value: "pw" } });
   click("ادامه");
   await screen.findByRole("img", { name: /کد QR/ });

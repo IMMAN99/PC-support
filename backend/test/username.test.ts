@@ -3,7 +3,7 @@ import { after, before, beforeEach, describe, it } from "node:test";
 import assert from "node:assert/strict";
 import type { INestApplication } from "@nestjs/common";
 import { isValidUsername, normalizeUsername } from "../src/auth/username.js";
-import { adminWithTotp, customerAgent, makeApp, ORIGIN, PASSWORD, prisma, request, resetAll, signUpTechnician, withHumanCheck } from "./helpers.js";
+import { adminWithTotp, customerAgent, makeApp, ORIGIN, PASSWORD, prisma, request, resetAll, signIn, signUpTechnician, withHumanCheck } from "./helpers.js";
 
 describe("username rules", () => {
   it("normalizes Arabic letters, Persian/Arabic digits, ZWNJ, case and spaces", () => {
@@ -36,8 +36,7 @@ describe("usernames", () => {
 
   const signUp = (email: string, username?: string) => withHumanCheck(request(app.getHttpServer()).post("/api/technicians/sign-up")).set("Origin", ORIGIN)
     .send({ name: "کارشناس آزمایشی", email, password: PASSWORD, acceptTerms: true, acceptPrivacy: true, ...(username === undefined ? {} : { username }) });
-  const byUsername = (username: string, password = PASSWORD) => request(app.getHttpServer()).post("/api/auth/sign-in/username")
-    .set("Origin", ORIGIN).send({ username, password });
+  const byUsername = (username: string, password = PASSWORD) => signIn(app, username, password, false);
 
   it("sign-up stores the normalized username and keeps the typed form for display", async () => {
     assert.equal((await signUp("u1@example.test", "Sara_K")).status, 201);
@@ -45,8 +44,7 @@ describe("usernames", () => {
     const res = await byUsername("SARA_K");
     assert.equal(res.status, 200, JSON.stringify(res.body));
     assert.ok(res.headers["set-cookie"]);
-    const agent = request.agent(app.getHttpServer());
-    await agent.post("/api/auth/sign-in/username").set("Origin", ORIGIN).send({ username: "sara_k", password: PASSWORD });
+    const { agent } = await byUsername("sara_k");
     const me = await agent.get("/api/me");
     assert.equal(me.body.username, "sara_k");
     assert.equal(me.body.displayUsername, "Sara_K");
@@ -76,7 +74,7 @@ describe("usernames", () => {
     for (const [username, password] of [["nobody_here", PASSWORD], ["sara_k", "wrong-password-123"], ["ab", PASSWORD], ["admin", PASSWORD]]) {
       const res = await byUsername(username, password);
       assert.equal(res.status, 401, username);
-      assert.equal(res.body.code, "INVALID_USERNAME_OR_PASSWORD", username);
+      assert.equal(res.body.code, "WRONG_PASSWORD", username);
       assert.equal(res.headers["set-cookie"], undefined);
     }
   });
@@ -84,10 +82,9 @@ describe("usernames", () => {
   it("an admin with TOTP signing in by username gets the TOTP step and no session", async () => {
     const { agent: admin } = await adminWithTotp(app);
     assert.equal((await admin.post("/api/auth/update-user").set("Origin", ORIGIN).send({ username: "boss_1" })).status, 200);
-    const agent = request.agent(app.getHttpServer());
-    const res = await agent.post("/api/auth/sign-in/username").set("Origin", ORIGIN).send({ username: "BOSS_1", password: PASSWORD });
+    const res = await byUsername("BOSS_1"), { agent } = res;
     assert.equal(res.status, 200);
-    assert.equal(res.body.twoFactorRedirect, true);
+    assert.equal(res.body.done, false);
     assert.equal((await agent.get("/api/me")).status, 401);
   });
 
@@ -125,9 +122,9 @@ describe("usernames", () => {
     const { agent } = await customerAgent(app);
     const res = await agent.post("/api/auth/update-user").set("Origin", ORIGIN).send({ username: "cust_1" });
     assert.equal(res.status, 200, JSON.stringify(res.body));
-    const signIn = await byUsername("cust_1");
-    assert.equal(signIn.status, 401);
-    assert.equal(signIn.body.code, "INVALID_USERNAME_OR_PASSWORD");
+    const tried = await byUsername("cust_1");
+    assert.equal(tried.status, 401);
+    assert.equal(tried.body.code, "WRONG_PASSWORD");
   });
 
   it("is-username-available is refused (S-06); sign-up still folds case and Arabic letters when it says taken", async () => {

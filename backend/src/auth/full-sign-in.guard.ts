@@ -1,0 +1,24 @@
+import { type CanActivate, type ExecutionContext, ForbiddenException, Injectable, SetMetadata } from "@nestjs/common";
+import { Reflector } from "@nestjs/core";
+import { accountOf, isFull } from "./proofs.js";
+
+const ANY_SIGN_IN = "sign-in:any";
+/** Open to a sign-in by SMS code alone, also a worker's: the few things the public website does for a person's own request. */
+export const AnySignIn = () => SetMetadata(ANY_SIGN_IN, true);
+
+/** Closed by default: a signed-in route needs everything proofs.ts asks of this person. Runs after the library's guard, which reads the session and lets public routes through. */
+@Injectable()
+export class FullSignInGuard implements CanActivate {
+  constructor(private readonly reflector: Reflector) {}
+
+  async canActivate(context: ExecutionContext): Promise<boolean> {
+    const marked = (key: string) => this.reflector.getAllAndOverride<boolean>(key, [context.getHandler(), context.getClass()]);
+    const { session } = context.switchToHttp().getRequest();
+    if (marked("PUBLIC") || marked(ANY_SIGN_IN)) return true;
+    if (session === undefined) throw new Error("FullSignInGuard must run after the session is read"); // app.module.ts keeps the order
+    if (!session) return true; // an optional sign-in; the library refused the others
+    const a = await accountOf(session.user.id);
+    if (!a || !isFull(a, session.session.proofs)) throw new ForbiddenException("MORE_PROOF");
+    return true;
+  }
+}

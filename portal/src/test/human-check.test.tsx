@@ -148,11 +148,12 @@ describe("worker failures", () => {
 });
 
 describe("page level", () => {
-  it("CustomerSignIn's send-otp call carries the header", async () => {
-    render(<SessionProvider><MemoryRouter initialEntries={["/customer/signin"]}><App /></MemoryRouter></SessionProvider>);
-    fireEvent.change(await screen.findByLabelText("شمارهٔ موبایل"), { target: { value: "09120000000" } });
-    fireEvent.click(screen.getByRole("button", { name: "فرستادن کد" }));
-    await waitFor(() => expect(calls.some((c) => c.url === "/api/auth/phone-number/send-otp")).toBe(true));
-    expect(calls.find((c) => c.url === "/api/auth/phone-number/send-otp")!.hc).toBeTruthy();
+  it("the login page's SMS call carries the header", async () => {
+    answers["POST /api/auth/login/start"] = [[200, { done: false, ways: ["sms", "password"] }]];
+    render(<SessionProvider><MemoryRouter initialEntries={["/login"]}><App /></MemoryRouter></SessionProvider>);
+    fireEvent.change(await screen.findByLabelText("شمارهٔ موبایل، نام کاربری یا ایمیل"), { target: { value: "09120000000" } });
+    fireEvent.click(screen.getByRole("button", { name: "ادامه" }));
+    await waitFor(() => expect(calls.some((c) => c.url === "/api/auth/login/send")).toBe(true));
+    expect(calls.find((c) => c.url === "/api/auth/login/send")!.hc).toBeTruthy();
   });
 });

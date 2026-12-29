@@ -39,13 +39,14 @@ def caddy_headers():
     common = {m[1]: m[2] for m in re.finditer(r'^\t\t([A-Za-z-]+) "([^"]*)"', sec, re.M)}
     csp = re.findall(r'header Content-Security-Policy "([^"]*)"', text)
     assert len(csp) == 2 and common, "Caddyfile headers not found"
-    # "defer" blocks replace a header at the end: for the whole website, or for one of its named paths (the map frame and its files)
+    # "defer" blocks replace a header at the end: for a whole site, or for one of the named paths (the map frame and its files)
     paths = {m[1]: m[2].split() for m in re.finditer(r"^\t@(\w+) path (.+)$", text, re.M)}
-    allow = re.findall(r'^\theader Permissions-Policy "([^"]*)"', text, re.M)   # the website, then the portal
-    assert len(allow) == 2, "Permissions-Policy lines not found"
+    # (map_frame) is one block, imported by both sites
+    allow = re.findall(r'^\theader Permissions-Policy "([^"]*)"', text, re.M)
+    assert len(allow) == 1 and text.count("\timport map_frame\n") == 2, "the map block must be imported by both sites"
     late = [{"paths": None, "name": "Permissions-Policy", "value": allow[0]}] + [{"paths": paths[b[1]] if b[1] else None, "name": m[1], "value": m[2]} for b in re.finditer(r"^\theader (?:@(\w+) )?\{\n((?:\t\t.*\n)*?)\t\tdefer\n\t\}", text, re.M)
             for m in re.finditer(r'^\t\t([A-Za-z-]+) "([^"]*)"$', b[2], re.M)]
-    return {"common": common, "site": csp[0], "portal": csp[1], "late": late}
+    return {"common": common, "site": csp[0], "portal": csp[1], "late": late, "portal_from_site": paths["fromsite"]}
 
 
 def run(cmd, cwd, env=None):
@@ -128,9 +129,19 @@ async def main():
             for k in ("strict-transport-security", "content-security-policy", "x-frame-options", "x-content-type-options", "referrer-policy"):
                 if k not in h: bad.append(f"website header missing: {k}")
             # the map frame: its own policy, shown only by this site; the main page keeps its own
-            mt = await ctx.new_page(); mp = await mt.goto(SITE_URL + "/map.html", wait_until="load"); await mt.close()
+            mt = await ctx.new_page(); mp = await mt.goto(SITE_URL + "/map.html", wait_until="load"); map_page = await mp.body(); alone = [await mt.evaluate("origin")]; await mt.close()
             if "https://*.neshan.org" not in mp.headers.get("content-security-policy", "") or mp.headers.get("x-frame-options") != "SAMEORIGIN": bad.append(f"map.html headers {mp.headers}")
             if "neshan" in h["content-security-policy"] or h["x-frame-options"] != "DENY" or "geolocation=(self)" not in h["permissions-policy"]: bad.append("website headers changed by the map")
+            # the portal shows the same frame from the website's folder, its own page stays as strict, and a missing map file is a 404
+            pt = await ctx.new_page(); pm = await pt.goto(PORTAL_URL + "/map.html", wait_until="load")
+            if "https://*.neshan.org" not in pm.headers.get("content-security-policy", "") or pm.headers.get("x-frame-options") != "SAMEORIGIN" or await pm.body() != map_page: bad.append(f"portal map.html {pm.headers}")
+            alone.append(await pt.evaluate("origin"))
+            if alone != ["null", "null"]: bad.append(f"map.html opened by itself has a site's origin: {alone}")
+            files = await pt.evaluate("[...document.querySelectorAll('script[src],link[href]')].map(e => e.src || e.href)")
+            if len(files) != 3 or [(await pt.goto(f)).status for f in files] != [200] * 3 or any(not f.startswith(PORTAL_URL + "/assets/") for f in files): bad.append(f"portal map files {files}")
+            if (await pt.goto(PORTAL_URL + "/assets/js/map-frame.gone.js")).status != 404: bad.append("a missing map file is not a 404 in the portal")
+            ph = (await pt.goto(PORTAL_URL + "/login", wait_until="load")).headers; await pt.close()
+            if "neshan" in ph["content-security-policy"] or ph["x-frame-options"] != "DENY" or "geolocation=(self)" not in ph["permissions-policy"]: bad.append(f"portal headers {ph}")
             # QA-2 (SEO-03 / L-01): an unknown path is a real 404 page, not a copy of the home page
             nf = await ctx.new_page()
             r404 = await nf.goto(SITE_URL + "/no-such-page", wait_until="load")
@@ -166,7 +177,7 @@ async def main():
             presp = await pp.goto(PORTAL_URL + "/customer", wait_until="load")
             if "content-security-policy" not in presp.headers: bad.append("portal CSP header missing")
             try:
-                await pp.wait_for_url("**/customer/signin**", timeout=15000)
+                await pp.wait_for_url("**/login**", timeout=15000)
             except Exception:
                 bad.append(f"the portal did not ask for its own sign-in: {(await pp.text_content('body'))[:200]!r}")
             # a customer signs in on the portal and buys 60 credits; Zarinpal's payment page sends them back as paid
@@ -175,15 +186,15 @@ async def main():
                 await route.fulfill(status=302, headers={"Location": f"{SITE_URL}/api/payments/callback?Authority={authority}&Status=OK"})
             await ctx.route("https://payment.zarinpal.com/**", pay)
             buyer, seen = "0913" + PHONE[4:], len(sms_log.read_text().splitlines())
-            await pp.get_by_label("شمارهٔ موبایل").fill(buyer)
-            await pp.get_by_role("button", name="فرستادن کد").click()
+            await pp.get_by_label("شمارهٔ موبایل، نام کاربری یا ایمیل").fill(buyer)
+            await pp.get_by_role("button", name="ادامه").click()
             for _ in range(80):
                 lines = [json.loads(l) for l in sms_log.read_text().splitlines()[seen:] if l.strip()]
                 if lines: break
                 await pp.wait_for_timeout(250)
             await pp.locator("main input").first.click()
             await pp.keyboard.type(lines[-1]["code"] if lines else "000000")
-            await pp.get_by_role("button", name="ورود", exact=True).click()
+            await pp.get_by_role("button", name="تأیید", exact=True).click()
             await pp.wait_for_url("**/customer", timeout=15000)
             await pp.goto(PORTAL_URL + "/customer/credits", wait_until="load")
             await pp.get_by_role("button", name="پرداخت با زرین‌پال").first.click()

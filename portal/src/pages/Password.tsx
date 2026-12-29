@@ -29,7 +29,7 @@ export function Forgot() {
           <button className="btn-primary block" disabled={busy}>فرستادن پیوند</button>
         </form>
       )}
-      <p className="small"><Link to="/signin">بازگشت به ورود</Link></p>
+      <p className="small"><Link to="/login">بازگشت به ورود</Link></p>
     </EntryLayout>
   );
 }
@@ -53,7 +53,7 @@ export function Reset() {
   return (
     <EntryLayout>
       <h2>رمز عبور جدید</h2>
-      {done ? <div className="note ok">رمزت عوض شد. <Link to="/signin">وارد شو</Link></div> : (
+      {done ? <div className="note ok">رمزت عوض شد. <Link to="/login">وارد شو</Link></div> : (
         <form onSubmit={onSubmit} className="card">
           <label className="field"><span>رمز جدید (حداقل ۱۲ حرف)</span>
             <input type="password" dir="ltr" autoComplete="new-password" required minLength={12} value={password} onChange={(e) => setPassword(e.target.value)} /></label>

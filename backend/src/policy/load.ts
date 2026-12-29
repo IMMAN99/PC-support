@@ -98,7 +98,7 @@ export async function readSettings(db: Pick<typeof prisma, "setting"> = prisma):
 
 export async function loadEnv(db: Pick<typeof prisma, "setting" | "user"> = prisma): Promise<Env> {
   const s = await readSettings(db);
-  const md = await db.user.findFirst({ select: { id: true }, where: { role: "admin", twoFactorEnabled: true, phoneNumber: { not: null }, phoneNumberVerified: true, OR: [{ banned: false }, { banned: null }], staffRoles: { some: { role: "md" } } } });
+  const md = await db.user.findFirst({ select: { id: true }, where: { role: "admin", phoneNumber: { not: null }, phoneNumberVerified: true, OR: [{ banned: false }, { banned: null }], staffRoles: { some: { role: "md" } } } });
   return {
     stage: s.stage as number,
     strict: s["separation.strict"] as boolean,

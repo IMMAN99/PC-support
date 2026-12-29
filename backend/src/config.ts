@@ -56,6 +56,8 @@ export const config = {
   smsReminderTemplate: process.env.SMS_REMINDER_TEMPLATE ?? "", smsCancelledTemplate: process.env.SMS_CANCELLED_TEMPLATE ?? "",
   // to a customer: the work is finished (Code)
   smsDoneTemplate: process.env.SMS_DONE_TEMPLATE ?? "",
+  smsHomeOfferTemplate: process.env.SMS_HOME_OFFER_TEMPLATE ?? "", // staff offer to come instead of the office
+  smsVisitTemplate: process.env.SMS_VISIT_TEMPLATE ?? "", // a home visit's time or technician was set or changed
   // In-person handover: the customer has to choose; the reminder a day later; closed without an answer.
   smsHandoverTemplate: process.env.SMS_HANDOVER_TEMPLATE ?? "", smsChoiceReminderTemplate: process.env.SMS_CHOICE_REMINDER_TEMPLATE ?? "", smsChoiceClosedTemplate: process.env.SMS_CHOICE_CLOSED_TEMPLATE ?? "",
   // to workers: how many messages wait in their panel (Count)
@@ -89,6 +91,8 @@ export const config = {
   customerRetentionDays: 365, // Part B: a customer account with no activity for 12 months is deleted
   releaseAfterWaitingMinutes: 15, // A-28
   unclaimedAlertMinutes: 15,
+  // Guide questions a visitor agreed to have saved. Off until the owner and the lawyer approve the privacy text; the page has its own switch.
+  guideQuestions: process.env.GUIDE_QUESTIONS === "on", guideQuestionsPerDay: 500, guideQuestionRetentionDays: 365,
   presenceFreshSeconds: 120, // Q-S5-1: no heartbeat for 2 minutes = not online
   adminListLimit: 200, // C-18: most rows an admin or technician list returns in one answer
   humanCheckMaxNumber: intEnv(process.env.HUMAN_CHECK_MAX_NUMBER, 100_000), // proof-of-work puzzle difficulty (largest hidden number)

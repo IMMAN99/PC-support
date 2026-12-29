@@ -4,7 +4,7 @@ import { after, before, beforeEach, describe, it } from "node:test";
 import assert from "node:assert/strict";
 import type { INestApplication } from "@nestjs/common";
 import { config } from "../src/config.js";
-import { createAdmin, makeApp, signUpTechnician, ORIGIN, PASSWORD, prisma, request, resetUsers, TEST_IP, withHumanCheck } from "./helpers.js";
+import { createAdmin, makeApp, signUpTechnician, ORIGIN, PASSWORD, prisma, prove, request, resetUsers, signIn, TEST_IP, withHumanCheck } from "./helpers.js";
 
 describe("human check on better-auth routes (send-otp, password reset, staff step-up, SMS reserve)", () => {
   let app: INestApplication;
@@ -56,21 +56,21 @@ describe("human check on better-auth routes (send-otp, password reset, staff ste
 
   it("staff_signin_no_check_before_3_failures", async () => {
     await createAdmin("nocheck@example.test", "A", PASSWORD);
-    const res = await post("/sign-in/email").send({ email: "nocheck@example.test", password: PASSWORD });
+    const res = await signIn(app, "nocheck@example.test", PASSWORD, false);
     assert.equal(res.status, 200);
   });
 
   it("staff_signin_requires_check_after_3_failures", async () => {
     await createAdmin("step@example.test", "A", PASSWORD);
-    const login = (password: string) => post("/sign-in/email").send({ email: "step@example.test", password });
+    const login = (password: string) => signIn(app, "step@example.test", password, false);
     for (let i = 0; i < 3; i++) assert.equal((await login("wrong-password-123")).status, 401);
     const bare = await login(PASSWORD);
     assert.equal(bare.status, 400);
     assert.equal(bare.body.code, "HUMAN_CHECK_REQUIRED");
-    const bad = await post("/sign-in/email").set("x-human-check", "junk").send({ email: "step@example.test", password: PASSWORD });
+    const bad = await prove(bare.agent, "password", PASSWORD, false).set("x-human-check", "junk");
     assert.equal(bad.body.code, "HUMAN_CHECK_FAILED");
-    assert.equal((await withHumanCheck(post("/sign-in/email")).send({ email: "step@example.test", password: "wrong-password-123" })).status, 401);
-    assert.equal((await withHumanCheck(post("/sign-in/email")).send({ email: "step@example.test", password: PASSWORD })).status, 200);
+    assert.equal((await signIn(app, "step@example.test", "wrong-password-123")).status, 401);
+    assert.equal((await signIn(app, "step@example.test")).status, 200);
     assert.equal((await login(PASSWORD)).status, 200); // a success resets the count
   });
 

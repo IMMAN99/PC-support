@@ -5,7 +5,7 @@ import { prisma } from "../prisma.js";
 import { TechWorkGuard } from "../technicians/tech-work.js";
 import { linkOf, waitingFor } from "./kinds.js";
 
-/** A worker's own messages: approved technicians and staff with two-step sign-in. Everyone reads only their own. */
+/** A worker's own messages: approved technicians and staff. Everyone reads only their own. */
 @Controller("messages")
 @UseGuards(TechWorkGuard)
 export class MessagesController {

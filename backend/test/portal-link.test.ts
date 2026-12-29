@@ -56,14 +56,18 @@ describe("one-time link: a customer signed in on the website arrives signed in a
   it("signed out: the same page without a ticket", async () => {
     assert.deepEqual(await page(fresh()), { path: "/customer/credits?need=30", ticket: null, hash: "" });
   });
-  it("never a ticket for staff, whichever way they ask", async () => {
+  it("a worker arrives with what the website proved, never more; nobody can make a ticket themselves", async () => {
     const admin = (await adminWithTotp(app)).agent;
     const tech = await approvedTechnician(app, admin, "link-tech@example.test");
-    for (const a of [admin, tech.agent]) {
-      assert.equal((await page(a)).ticket, null);
-      assert.notEqual((await a.get("/api/auth/one-time-token/generate")).status, 200);
-    }
-    assert.equal(await prisma.verification.count({ where: { identifier: { startsWith: "one-time-token:" }, expiresAt: { gt: new Date() } } }), 0);
+    for (const a of [admin, tech.agent]) assert.notEqual((await a.get("/api/auth/one-time-token/generate")).status, 200);
+    const { phoneNumber } = await prisma.user.findUniqueOrThrow({ where: { id: tech.userId } });
+    const site = await customerAgent(app, phoneNumber!), portal = fresh();   // the website's SMS sign-in, with a worker's number
+    assert.equal(site.userId, tech.userId);
+    assert.equal((await spend(portal, (await page(site.agent)).ticket!)).status, 200);
+    const me = (await portal.get("/api/me")).body;
+    assert.deepEqual([me.id, me.more], [tech.userId, true]);
+    assert.equal((await portal.get("/api/customer/requests")).body.message, "MORE_PROOF");
+    assert.equal((await portal.get("/api/queue")).body.message, "MORE_PROOF");
   });
   it("a banned customer gets no ticket, and an old one doesn't open anything", async () => {
     const c = await customerAgent(app), portal = fresh(), { ticket } = await page(c.agent);

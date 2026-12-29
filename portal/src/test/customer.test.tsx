@@ -39,49 +39,6 @@ function detail(status: string, events: object[] = []) {
     publicNote: null, appointment: null, createdAt: AT, events: [{ toStatus: "new", createdAt: AT, byCustomer: false, note: null }, ...events] };
 }
 
-describe("customer sign-in by SMS code", () => {
-  it("phone → code → lands on /customer; never asks the dev outbox", async () => {
-    me = null;
-    routes["POST /api/auth/phone-number/send-otp"] = () => [200, { status: true }];
-    routes["POST /api/auth/phone-number/verify"] = () => { me = CUSTOMER; return [200, { status: true, token: "t", user: {} }]; };
-    routes["GET /api/customer/requests"] = () => [200, []];
-    show("/customer/signin");
-    expect(await screen.findByRole("heading", { name: "ورود با شمارهٔ موبایل" })).toBeInTheDocument();
-    fireEvent.change(screen.getByLabelText("شمارهٔ موبایل"), { target: { value: "۰۹۱۲۰۰۰۰۰۰۰" } });
-    fireEvent.click(screen.getByRole("button", { name: "فرستادن کد" }));
-    expect(await screen.findByText("کد ۶ رقمی را که به شماره‌ات پیامک شد بنویس.")).toBeInTheDocument();
-    fireEvent.change(screen.getAllByLabelText(/^رقم [۱-۶] از ۶$/)[0], { target: { value: "۱۲۳۴۵۶" } });
-    fireEvent.click(screen.getByRole("button", { name: "ورود" }));
-    await waitFor(() => expect(where()).toBe("/customer"));
-    expect(sent("POST", "/api/auth/phone-number/send-otp")[0].body).toEqual({ phoneNumber: "09120000000" });
-    expect(sent("POST", "/api/auth/phone-number/verify")[0].body).toEqual({ phoneNumber: "09120000000", code: "123456" });
-    expect(calls.some((c) => c.url.includes("/api/dev/outbox"))).toBe(false);
-  });
-
-  it("says plainly when the code is wrong or too many codes were asked for", async () => {
-    me = null;
-    let sends = 0;
-    routes["POST /api/auth/phone-number/send-otp"] = () => (++sends > 1 ? [429, { message: "TOO_MANY_CODES" }] : [200, { status: true }]);
-    routes["POST /api/auth/phone-number/verify"] = () => [400, { code: "INVALID_OTP", message: "Invalid OTP" }];
-    show("/customer/signin");
-    fireEvent.change(await screen.findByLabelText("شمارهٔ موبایل"), { target: { value: "09120000000" } });
-    fireEvent.click(screen.getByRole("button", { name: "فرستادن کد" }));
-    fireEvent.change((await screen.findAllByLabelText(/^رقم [۱-۶] از ۶$/))[0], { target: { value: "000000" } });
-    fireEvent.click(screen.getByRole("button", { name: "ورود" }));
-    expect(await screen.findByText("کد درست نیست یا وقتش تمام شده؛ دوباره امتحان کن.")).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "شمارهٔ دیگر" }));
-    fireEvent.click(await screen.findByRole("button", { name: "فرستادن کد" }));
-    expect(await screen.findByText("تعداد درخواست کد زیاد شد؛ کمی بعد دوباره امتحان کن.")).toBeInTheDocument();
-  });
-
-  it("the staff sign-in page offers the customer choice", async () => {
-    me = null;
-    show("/signin");
-    fireEvent.click(await screen.findByRole("tab", { name: "مشتری" }));
-    await waitFor(() => expect(where()).toBe("/customer/signin"));
-  });
-});
-
 describe("customer panel", () => {
   it("home lists the requests with Persian status names", async () => {
     routes["GET /api/customer/requests"] = () => [200, [
@@ -168,10 +125,11 @@ describe("customer panel", () => {
     fireEvent.click(await screen.findByRole("button", { name: "شنبه ۵ دی" }));
     fireEvent.click(screen.getByRole("radio", { name: "کارشناس پیش من بیاید" }));
     expect(screen.getByLabelText(/نشانی/)).toHaveValue("تهران، خیابان آزادی");
+    fireEvent.change(screen.getByLabelText("محله"), { target: { value: " ونک " } });
     fireEvent.click(screen.getByRole("button", { name: "ثبت درخواست" }));
     await waitFor(() => expect(where()).toBe("/customer/requests/PC-DDD444"));
     expect(sent("POST", "/api/requests")[0].body).toEqual({ type: "onsite", name: "سارا", services: [], description: "",
-      preferredDay: "2026-12-26", preferredSlot: "۱۰:۰۰ الی ۱۳:۰۰", visitChoice: "visit", address: "تهران، خیابان آزادی", clientKey: expect.any(String) });
+      preferredDay: "2026-12-26", preferredSlot: "۱۰:۰۰ الی ۱۳:۰۰", visitChoice: "visit", address: "تهران، خیابان آزادی", neighbourhood: "ونک", clientKey: expect.any(String) });
   });
 
   it("a retry after a lost answer sends the same clientKey, so the server makes one request (audit F-22)", async () => {
@@ -229,7 +187,7 @@ describe("customer panel", () => {
     expect(sent("DELETE", "/api/customer/me")).toHaveLength(0);
     fireEvent.click(screen.getByRole("button", { name: "حذف حساب" }));
     fireEvent.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "پاک کردن حساب" }));
-    await waitFor(() => expect(where()).toBe("/customer/signin"));
+    await waitFor(() => expect(where()).toBe("/login"));
     expect(sent("DELETE", "/api/customer/me")).toHaveLength(1);
   });
 
@@ -243,7 +201,7 @@ describe("customer panel", () => {
   it("signed out, /customer goes to the customer sign-in", async () => {
     me = null;
     show("/customer");
-    await waitFor(() => expect(where()).toBe("/customer/signin"));
+    await waitFor(() => expect(where()).toBe("/login"));
   });
 });
 

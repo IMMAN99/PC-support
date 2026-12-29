@@ -6,6 +6,7 @@ import { APPOINTMENT, CONTACT, EVENT_NOTES, REQUEST_STATUS, REQUEST_TOOL, REQUES
 import { Card, ErrorNote, Icon, JalaliDateTime, StatusBadge, useAction, useConfirm } from "./ui";
 import { HandoverForm } from "./HandoverForm";
 import { RouteMenu } from "./RouteMenu";
+import { VisitChanges } from "./VisitChanges";
 import { StaffMoney, type StaffMoneyView } from "./StaffMoney";
 
 interface Detail {
@@ -13,7 +14,7 @@ interface Detail {
   customerName: string | null; hasPhone: boolean; contactMethod: string | null; preferredDate: string | null; preferredSlot: string | null;
   visitChoice: string | null; address: string | null; locationLat?: number | null; locationLng?: number | null; escalationNote: string | null; appointmentKind: string | null; appointmentAt: string | null;
   appointmentNote: string | null; publicNote: string | null; closingNote: string | null; waitingSince: string | null; isSample: boolean; urgent?: boolean;
-  handoverText?: string | null; handoverNote?: string | null; handedOverAt?: string | null; choiceNote?: string | null; neighbourhood?: string | null;
+  handoverText?: string | null; handoverNote?: string | null; handedOverAt?: string | null; choiceNote?: string | null; neighbourhood?: string | null; homeOfferedAt?: string | null;
   createdAt: string; assignee: { id: string; name: string } | null;
   events: { id: string; fromStatus: string | null; toStatus: string; note: string | null; createdAt: string; byCustomer?: boolean }[];
   customerDevices?: { id: string; label: string; os: string | null; tool: string; remoteId: string | null }[];
@@ -137,7 +138,7 @@ export function RequestDetail({ role }: { role: "technician" | "admin" }) {
           {d.handoverText && <div className="note"><p className="user-text">توضیح برای مشتری: {d.handoverText}</p>{d.handoverNote && <p className="user-text">نکته برای کارشناس حضوری: {d.handoverNote}</p>}</div>}
           {d.choiceNote && <p className="small user-text">توضیح مشتری: {d.choiceNote}</p>}
           {d.escalationNote && <div className="note warn">ارجاع: {d.escalationNote}</div>}
-          {d.status === "appointment_scheduled" && !d.appointmentAt && <div className="note warn">وقت نوبت لغو شده؛ منتظر وقت تازه است.</div>}
+          {d.status === "appointment_scheduled" && !d.appointmentAt && <div className="note warn">{place === "onsite" ? "مشتری آمدن کارشناس را قبول کرد؛ زنگ بزن و وقت تازه بگذار." : "وقت نوبت لغو شده؛ منتظر وقت تازه است."}</div>}
           {d.appointmentAt && <div className="note ok">{APPOINTMENT[d.appointmentKind ?? "office"]} · {faDate(d.appointmentAt)} {d.appointmentNote && `· ${d.appointmentNote}`}</div>}
           <p className="muted small">ثبت: {faDate(d.createdAt)} {d.assignee && `· کارشناس: ${d.assignee.name}`}</p>
         </Card>
@@ -186,12 +187,14 @@ export function RequestDetail({ role }: { role: "technician" | "admin" }) {
                 <button type="button" className="btn-ghost" disabled={act.busy} onClick={() => { setPanel(null); setMore(false); act.setError(null); setHanding(true); }}>نیاز به خدمات حضوری</button>}
               {isTech && d.type === "onsite" && ["assigned", "in_progress", "waiting_customer", "appointment_scheduled"].includes(s) &&
                 <button type="button" className="btn-ghost" disabled={act.busy} onClick={() => openPanel("appointment_scheduled")}>{d.appointmentAt ? "تغییر وقت" : "نوبت حضوری"}</button>}
-              {isTech && (s === "assigned" || s === "waiting_customer") &&
+              {isTech && (s === "assigned" || s === "waiting_customer" || (d.type === "onsite" && (s === "in_progress" || (s === "appointment_scheduled" && !d.appointmentAt)))) &&
                 <button type="button" className="btn-ghost" disabled={act.busy} onClick={() => void release()}>آزاد کردن (برگشت به صف)</button>}
               {(isTech ? ["assigned", "in_progress", "waiting_customer", "appointment_scheduled"] : ["new", "escalated", "awaiting_choice", "assigned", "in_progress", "waiting_customer", "appointment_scheduled"]).includes(s) &&
                 <button type="button" className="btn-danger-link" disabled={act.busy} onClick={() => openPanel("cancelled")}>لغو</button>}
             </div>
           </div>
+          {isTech && d.type === "onsite" && <VisitChanges own base="/api/requests" reload={load} v={{ id: d.id, code: d.code, home: place === "onsite", assigned: true, hasTime: !!d.appointmentAt && s === "appointment_scheduled",
+            address: d.address, neighbourhood: d.neighbourhood, homeOfferedAt: d.homeOfferedAt }} />}
           {!isTech && <div className="mt-16">
             {(s === "new" || s === "escalated") && <div className="row">
               <select value={techId} onChange={(e) => setTechId(e.target.value)} aria-label="انتخاب کارشناس" className="mw-320">
@@ -201,7 +204,7 @@ export function RequestDetail({ role }: { role: "technician" | "admin" }) {
               </select>
               <button type="button" className="btn-primary" disabled={act.busy || !techId} onClick={() => void post(`/api/admin/requests/${d.id}/assign`, { technicianId: techId })}>سپردن</button>
             </div>}
-            {["assigned", "in_progress", "waiting_customer"].includes(s) &&
+            {(["assigned", "in_progress", "waiting_customer"].includes(s) || (s === "appointment_scheduled" && d.type === "onsite" && !d.appointmentAt)) &&
               <button type="button" className="btn-ghost" disabled={act.busy} onClick={() => void post(`/api/admin/requests/${d.id}/unassign`)}>برگرداندن به صف</button>}
             {can("reservations.handle") && (s === "awaiting_choice" || (s === "new" && d.type === "onsite" && d.handedOverAt)) &&
               <button type="button" className="btn-ghost" disabled={act.busy} onClick={() => void backOnline()}>برگشت به صف آنلاین</button>}

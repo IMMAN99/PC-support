@@ -36,38 +36,24 @@ describe("customer sign-in by SMS code", () => {
     assert.equal((await agent.get("/api/me")).status, 200);
   });
 
-  it("staff numbers never sign in by code", async () => {
+  it("a worker's number signs in by code on the website, with that one proof only", async () => {
     const { agent: admin } = await adminWithTotp(app, "cust-admin@example.test");
     const tech = await approvedTechnician(app, admin, "cust-tech@example.test");
     const senior = await approvedTechnician(app, admin, "cust-senior@example.test", true);
     const adminUser = await prisma.user.findUniqueOrThrow({ where: { email: "cust-admin@example.test" } });
-
-    // What a wrong code looks like for an ordinary new number.
-    const fresh = nextMobile();
-    const http = request(app.getHttpServer());
-    await sendOtp(http, fresh);
-    const wrong = (await lastOutbox(fresh, "sms")).body === "000000" ? "111111" : "000000";
-    const expected = await verify(http, { phoneNumber: fresh, code: wrong });
-    assert.equal(expected.status, 400);
-
     for (const userId of [tech.userId, senior.userId, adminUser.id]) {
       const phone = nextMobile();
       await prisma.user.update({ where: { id: userId }, data: { phoneNumber: phone, phoneNumberVerified: true } });
-      const sessionsBefore = await prisma.session.count({ where: { userId } });
-
-      const send = await sendOtp(http, phone);
-      assert.equal(send.status, 200);
-      assert.equal(await smsCount(phone), 0, "no SMS goes to a staff number");
-
-      const res = await verify(http, { phoneNumber: phone, code: "000000" });
-      assert.deepEqual({ status: res.status, body: res.body }, { status: expected.status, body: expected.body });
-      assert.equal(res.headers["set-cookie"], undefined);
-
-      // Even the real (never sent) code is refused the same way.
-      const stored = await prisma.verification.findFirstOrThrow({ where: { identifier: `phone-number-otp-${phone}` }, orderBy: { createdAt: "desc" } });
-      const real = await verify(http, { phoneNumber: phone, code: stored.value.split(":")[0] });
-      assert.deepEqual({ status: real.status, body: real.body }, { status: expected.status, body: expected.body });
-      assert.equal(await prisma.session.count({ where: { userId } }), sessionsBefore);
+      const before = await prisma.user.findUniqueOrThrow({ where: { id: userId } });
+      const site = await customerAgent(app, phone);
+      assert.equal(site.userId, userId, "their own account, no second one");
+      assert.equal((await prisma.user.findUniqueOrThrow({ where: { id: userId } })).role, before.role);
+      assert.equal((await prisma.session.findFirstOrThrow({ where: { userId }, orderBy: { createdAt: "desc" } })).proofs, "sms");
+      assert.equal((await site.agent.get("/api/admin/requests")).status, 403);
+      for (const path of ["/api/technician/dashboard", "/api/queue", "/api/customer/requests"]) {
+        const r = await site.agent.get(path);
+        assert.deepEqual([r.status, r.body.message], [403, "MORE_PROOF"], path);
+      }
     }
   });
 
@@ -118,9 +104,7 @@ describe("customer sign-in by SMS code", () => {
     const staff = await prisma.user.findUniqueOrThrow({ where: { email: "cust-mobile@example.test" } });
     const sessionsBefore = await prisma.session.count({ where: { userId: staff.id } });
     assert.equal((await sendOtp(agent, staffPhone)).status, 200);
-    assert.equal(await smsCount(staffPhone), 0);
-    const stored = await prisma.verification.findFirstOrThrow({ where: { identifier: `phone-number-otp-${staffPhone}` }, orderBy: { createdAt: "desc" } });
-    const res = await verify(agent, { phoneNumber: staffPhone, code: stored.value.split(":")[0], updatePhoneNumber: true });
+    const res = await verify(agent, { phoneNumber: staffPhone, code: (await lastOutbox(staffPhone, "sms")).body, updatePhoneNumber: true });
     assert.notEqual(res.status, 200, JSON.stringify(res.body));
     assert.equal(res.headers["set-cookie"], undefined);
     assert.equal((await prisma.user.findUniqueOrThrow({ where: { id: staff.id } })).phoneNumber, staffPhone);

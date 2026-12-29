@@ -72,7 +72,7 @@ export class AdminRequestsController {
     } });
   }
 
-  /** Approved technicians and admins with two-step (always senior) for the assign menu, with whether they are free (one active request each). */
+  /** Approved technicians and admins (always senior) for the assign menu, with whether they are free (one active request each). */
   @Get("technicians")
   @Can("requests.assign")
   async technicians() {

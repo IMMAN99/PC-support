@@ -3,8 +3,9 @@ import { CustomerPlanController } from "./plans/customer-plan.controller.js";
 import { Module } from "@nestjs/common";
 import { APP_GUARD } from "@nestjs/core";
 import { ThrottlerGuard, ThrottlerModule } from "@nestjs/throttler";
-import { AuthModule } from "@thallesp/nestjs-better-auth";
+import { AuthGuard, AuthModule } from "@thallesp/nestjs-better-auth";
 import { auth } from "./auth/auth.js";
+import { FullSignInGuard } from "./auth/full-sign-in.guard.js";
 import { config } from "./config.js";
 import { HealthController } from "./health/health.controller.js";
 import { MeController } from "./admin/me.controller.js";
@@ -20,12 +21,14 @@ import { TechnicianAccountController } from "./technicians/account.controller.js
 import { PublicRequestsController } from "./requests/public.controller.js";
 import { QueueController, RequestDetailController } from "./requests/queue.controller.js";
 import { AdminHandoverController, CustomerHandoverController, HandoverController } from "./requests/handover.controller.js";
+import { AdminVisitChangesController, CustomerHomeOfferController, VisitChangesController } from "./requests/visit-changes.controller.js";
 import { AdminRequestsController } from "./admin/requests.controller.js";
 import { CustomerController } from "./customers/customer.controller.js";
 import { AdminLeaveController, TechnicianLeaveController } from "./leave/leave.controller.js";
 import { AdminChangeRequestsController, TechnicianChangeRequestsController } from "./change-requests/change-requests.controller.js";
 import { PresenceController } from "./presence/presence.controller.js";
 import { GuideController } from "./guide/guide.controller.js";
+import { GuideQuestionsController } from "./guide-questions/guide-questions.controller.js";
 import { HumanCheckController } from "./human-check/human-check.controller.js";
 import { SearchStatsController } from "./search/stats.controller.js";
 import { MePermissionsController, StaffController } from "./policy/staff.controller.js";
@@ -49,17 +52,17 @@ import { MessagesController } from "./staff-messages/messages.controller.js";
 import { AdminPayoutsController, AdminWalletsController } from "./wallet/admin-wallet.controller.js";
 @Module({
   imports: [
-    // AuthModule registers a global guard: every route needs a session unless marked @AllowAnonymous().
-    AuthModule.forRoot({ auth }),
+    AuthModule.forRoot({ auth, disableGlobalAuthGuard: true }), // registered below, so that the order is ours
     // Global default of 120 a minute per IP; @Throttle on a route overrides it (public endpoints), @SkipThrottle opts out.
     ThrottlerModule.forRoot({ throttlers: [{ ttl: 60_000, limit: 120 }], skipIf: () => !config.authRateLimit }),
   ],
-  providers: [{ provide: APP_GUARD, useClass: ThrottlerGuard }],
+  // In this order: the request limit; a session, unless the route is @AllowAnonymous(); a full sign-in, unless it is @AnySignIn().
+  providers: [{ provide: APP_GUARD, useClass: ThrottlerGuard }, { provide: APP_GUARD, useClass: AuthGuard }, { provide: APP_GUARD, useClass: FullSignInGuard }],
   controllers: [
     HealthController, MeController, PoliciesController, SignUpController, ApplicantController, TechnicianDashboardController, TechnicianAccountController, TechnicianChangeRequestsController,
     PublicRequestsController, QueueController, RequestDetailController, PresenceController, CustomerController,
     AuditController, AdminApplicationsController, AdminPeopleController, AdminRequestsController, AdminChangeRequestsController, TechnicianLeaveController, AdminLeaveController,
-    SearchStatsController, HumanCheckController, GuideController, StaffController, MePermissionsController, RequestStatsController, OnsiteController, ReservationsController, OfficeDaysController, CustomerPaymentsController, CustomerPlanController, AdminSubscriptionsController, PaymentsCallbackController, AdjustmentsController, CustomerCashoutsController, AdminCashoutsController, MoneyAdminController, PriceItemsController, ServicesController, AdminPricesController, TechnicianJobsController, CustomerJobsController, CustomerServicesController, AdminJobsController, TechnicianDebtController, AdminDebtsController, TechnicianWalletController, AdminWalletsController, AdminPayoutsController, MessagesController, MapController, PortalLinkController, HandoverController, CustomerHandoverController, AdminHandoverController,
+    SearchStatsController, HumanCheckController, GuideController, GuideQuestionsController, StaffController, MePermissionsController, RequestStatsController, OnsiteController, ReservationsController, OfficeDaysController, CustomerPaymentsController, CustomerPlanController, AdminSubscriptionsController, PaymentsCallbackController, AdjustmentsController, CustomerCashoutsController, AdminCashoutsController, MoneyAdminController, PriceItemsController, ServicesController, AdminPricesController, TechnicianJobsController, CustomerJobsController, CustomerServicesController, AdminJobsController, TechnicianDebtController, AdminDebtsController, TechnicianWalletController, AdminWalletsController, AdminPayoutsController, MessagesController, MapController, PortalLinkController, HandoverController, CustomerHandoverController, AdminHandoverController, VisitChangesController, AdminVisitChangesController, CustomerHomeOfferController,
     ...(config.isDev ? [DevOutboxController] : []),
   ],
 })

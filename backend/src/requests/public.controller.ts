@@ -18,6 +18,7 @@ import { prisma } from "../prisma.js";
 import { RequireHumanCheckGuard } from "../human-check/require-human-check.guard.js";
 import { CONTACT_METHODS, COUNTED, latinDigits, newCode, TOOLS } from "./rules.js";
 import { UNKNOWN_SERVICE } from "./topics.js";
+import { AnySignIn } from "../auth/full-sign-in.guard.js";
 import { tehranPoint } from "../map/tehran.js";
 
 type Body = Record<string, unknown>;
@@ -52,6 +53,7 @@ export class PublicRequestsController {
   @Post()
   @UseGuards(RequireHumanCheckGuard)
   @OptionalAuth()
+  @AnySignIn()
   @HttpCode(201)
   @Throttle({ default: { limit: 5, ttl: 60_000 } })
   async create(@Body() b: Body, @Req() req: Request, @Session() s: UserSession | null) {
@@ -91,7 +93,7 @@ export class PublicRequestsController {
       if (visit !== "office" && visit !== "visit") throw new BadRequestException("INVALID_VISIT_CHOICE");
       const place = visit === "visit" && b.location !== undefined ? tehranPoint((b.location as Body | null)?.lat, (b.location as Body | null)?.lng) : null;
       Object.assign(data, { preferredDate: str(b, "preferredDate", 4, 40, false), preferredSlot: str(b, "preferredSlot", 2, 40, false),
-        visitChoice: visit, address: visit === "visit" ? str(b, "address", 5, 300) : null, locationLat: place?.lat ?? null, locationLng: place?.lng ?? null },
+        visitChoice: visit, address: visit === "visit" ? str(b, "address", 5, 300) : null, neighbourhood: visit === "visit" ? str(b, "neighbourhood", 2, 60, false) : null, locationLat: place?.lat ?? null, locationLng: place?.lng ?? null },
         // a page from before the real day existed sends only the text; it still books
         b.preferredDay === undefined ? {} : await chosenDay(b.preferredDay, SLOTS.findIndex((x) => x.text === b.preferredSlot)));
     }

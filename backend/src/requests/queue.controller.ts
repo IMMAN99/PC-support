@@ -62,12 +62,11 @@ export class QueueController {
 }
 
 /** An admin acts as a (senior) technician only on a request assigned to them; otherwise as admin. */
-export async function requestActor(user: { id: string; role?: string | null; twoFactorEnabled?: boolean | null }, requestId: string,
+export async function requestActor(user: { id: string; role?: string | null }, requestId: string,
     action: "requests.view_all" | "requests.cancel", skip: Skip | null = null): Promise<RequestActor> {
     if (user.role === "admin") {
-      if (!user.twoFactorEnabled) throw new ForbiddenException("TOTP_REQUIRED");
       const r = await prisma.serviceRequest.findUnique({ where: { id: requestId }, select: { assigneeId: true, customerId: true } });
-      // Own request: re-check two-step and ban in the database, not in the session copy.
+      // Own request: re-check the ban in the database, not in the session copy.
       if (r?.assigneeId === user.id) return techActor(user.id, await canDoTechWork(user));
       await assertCan(user.id, action, { customerId: r?.customerId }, skip, requestId); // acting as staff on someone else's request: the policy engine decides
       return { kind: "admin", id: user.id };
@@ -75,7 +74,7 @@ export async function requestActor(user: { id: string; role?: string | null; two
     return techActor(user.id, await canDoTechWork(user));
 }
 
-/** Assignee (approved technician) or admin with TOTP. Contact details are returned here only, and each view is audited. */
+/** Assignee (approved technician) or admin. Contact details are returned here only, and each view is audited. */
 @Controller("requests")
 export class RequestDetailController {
   /** The request, if this person may see it; `closed`: the job is over for its technician, so contact details are for staff only. */

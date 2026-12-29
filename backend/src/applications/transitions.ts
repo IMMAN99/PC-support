@@ -46,7 +46,7 @@ export async function releaseHeldWork(tx: Prisma.TransactionClient, userId: stri
   await tx.$queryRaw`SELECT id FROM quote WHERE "requestId" = ANY(${held.map((r) => r.id)}) AND status IN ('asked', 'sent', 'accepted') ORDER BY id FOR UPDATE`;
   for (const r of held) {
     const res = await tx.serviceRequest.updateMany({ where: { id: r.id, status: r.status, assigneeId: userId },
-      data: { status: "new", assigneeId: null, claimedAt: null, waitingSince: null, appointmentKind: null, appointmentAt: null, appointmentNote: null,
+      data: { status: "new", assigneeId: null, claimedAt: null, waitingSince: null, appointmentKind: null, appointmentAt: null, appointmentNote: null, homeOfferedAt: null,
         // a time that was waiting for a call because the office is closed stays on customer service's list: nobody has told the customer
         ...(r.closureAt && r.appointmentAt ? { closureAt: null, lostDay: new Date(tehranIso(r.appointmentAt)), lostSmsFailed: true } : {}) } });
     if (res.count !== 1) continue; // moved by someone else meanwhile

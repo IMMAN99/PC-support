@@ -183,18 +183,12 @@ describe("customer info (DES-22)", () => {
 });
 
 describe("entry page (DES-24, DES-25, DES-26)", () => {
-  it("customers and staff are two equal tabs on one page; customer is the default for «/»", async () => {
+  it("«/» leads a visitor to the one login page for everybody; no tabs", async () => {
     me = null;
     show("/");
-    await waitFor(() => expect(where()).toBe("/customer/signin"));
-    const tabs = screen.getAllByRole("tab");
-    expect(tabs.map((t) => t.textContent)).toEqual(["مشتری", "کارشناس و مدیر"]);
-    expect(tabs[0]).toHaveAttribute("aria-selected", "true");
-    expect(screen.getByLabelText("شمارهٔ موبایل")).toBeInTheDocument();
-    fireEvent.click(tabs[1]);
-    await waitFor(() => expect(where()).toBe("/signin"));
-    expect(screen.getByRole("tab", { name: "کارشناس و مدیر" })).toHaveAttribute("aria-selected", "true");
-    expect(screen.getByLabelText("ایمیل یا نام کاربری")).toBeInTheDocument();
+    await waitFor(() => expect(where()).toBe("/login"));
+    expect(screen.queryByRole("tab")).toBeNull();
+    expect(screen.getByLabelText("شمارهٔ موبایل، نام کاربری یا ایمیل")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "ثبت‌نام کارشناس" })).toHaveAttribute("href", "/signup");
   });
   it("the entry pages explain the portal beside the form", async () => {
@@ -210,12 +204,13 @@ describe("entry page (DES-24, DES-25, DES-26)", () => {
   });
 
   describe("code step", () => {
-    beforeEach(() => { me = null; routes["POST /api/auth/phone-number/send-otp"] = () => [200, { status: true }]; });
+    beforeEach(() => { me = null; routes["POST /api/auth/login/start"] = () => [200, { done: false, ways: ["sms", "password"] }]; routes["POST /api/auth/login/send"] = () => [200, { sent: true }]; });
     const toCode = async () => {
-      show("/customer/signin");
-      fireEvent.change(await screen.findByLabelText("شمارهٔ موبایل"), { target: { value: "09123456789" } });
-      fireEvent.click(screen.getByRole("button", { name: "فرستادن کد" }));
+      show("/login");
+      fireEvent.change(await screen.findByLabelText("شمارهٔ موبایل، نام کاربری یا ایمیل"), { target: { value: "09123456789" } });
+      fireEvent.click(screen.getByRole("button", { name: "ادامه" }));
       await screen.findByRole("group", { name: "کد" });
+      await screen.findByText(/^کد به/);
     };
     it("six boxes, a pasted code fills them, the number is masked", async () => {
       await toCode();
@@ -224,11 +219,11 @@ describe("entry page (DES-24, DES-25, DES-26)", () => {
       expect(screen.getByText("0912•••6789")).toBeInTheDocument();
       fireEvent.change(boxes[0], { target: { value: "۱۲۳۴۵۶" } });
       expect(boxes.map((b) => (b as HTMLInputElement).value).join("")).toBe("123456");
-      routes["POST /api/auth/phone-number/verify"] = () => { me = CUSTOMER; return [200, {}]; };
+      routes["POST /api/auth/login/prove"] = () => { me = CUSTOMER; return [200, { done: true }]; };
       routes["GET /api/customer/requests"] = () => [200, []];
-      fireEvent.click(screen.getByRole("button", { name: "ورود" }));
+      fireEvent.click(screen.getByRole("button", { name: "تأیید" }));
       await waitFor(() => expect(where()).toBe("/customer"));
-      expect(sent("POST", "/api/auth/phone-number/verify")[0].body).toEqual({ phoneNumber: "09123456789", code: "123456" });
+      expect(sent("POST", "/api/auth/login/prove")[0].body).toEqual({ way: "sms", value: "123456" });
     });
     it("typing one digit moves to the next box; backspace in an empty box goes back", async () => {
       await toCode();
@@ -251,7 +246,7 @@ describe("entry page (DES-24, DES-25, DES-26)", () => {
         const again = screen.getByRole("button", { name: "ارسال دوباره" });
         expect(again).toBeEnabled();
         fireEvent.click(again);
-        await waitFor(() => expect(sent("POST", "/api/auth/phone-number/send-otp")).toHaveLength(2));
+        await waitFor(() => expect(sent("POST", "/api/auth/login/send")).toHaveLength(2));
         expect(screen.getByRole("button", { name: /ارسال دوباره/ })).toBeDisabled();
       } finally { vi.useRealTimers(); }
     });

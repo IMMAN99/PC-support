@@ -2,7 +2,7 @@ import "./env.js";
 import { after, before, describe, it } from "node:test";
 import assert from "node:assert/strict";
 import type { INestApplication } from "@nestjs/common";
-import { adminWithTotp, approvedTechnician, type Agent, makeApp, ORIGIN, prisma, request, resetAll, signIn,
+import { adminWithTotp, approvedTechnician, type Agent, makeApp, ORIGIN, prisma, request, resetAll, signInFull,
   submittedTechnician, withHumanCheck } from "./helpers.js";
 
 describe("technician presence (S5)", () => {
@@ -71,7 +71,7 @@ describe("technician presence (S5)", () => {
     const t = await approvedTechnician(app, admin, "p3@example.test");
     await beat(t.agent, true);
     assert.equal(await online(), 1);
-    await signIn(app, "p3@example.test");
+    await signInFull(app, "p3@example.test");
     assert.equal(await online(), 0, "a new sign-in resets to away (Q-S5-2)");
     assert.equal((await t.agent.get("/api/presence/me")).body.available, false);
   });

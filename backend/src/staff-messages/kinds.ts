@@ -2,6 +2,7 @@ import type { Prisma, StaffMessage } from "../generated/prisma/client.js";
 import { decide, STAFF_ROLES, type Person, type StaffRole } from "../policy/engine.js";
 import { loadEnv } from "../policy/load.js";
 import { type Action, RULES } from "../policy/rules.js";
+import { CAN_WORK } from "../auth/can-work.js";
 import type { prisma } from "../prisma.js";
 import { endOf } from "../leave/leave.service.js";
 import { OPEN } from "../requests/rules.js";
@@ -37,12 +38,13 @@ const payout = (status: "requested" | "prepared" | "approved", needs: Action): R
 export const KINDS = {
   request_new: { waits: requests((who) => (who.senior ? WAITING : { status: "new" })), link: queuePage },
   assigned: { waits: requests((who) => ({ assigneeId: who.id, status: "assigned" })), link: requestPage },
-  visit_changed: ownJob, price_accepted: ownJob, price_refused: ownJob, service_added: ownJob, customer_note: ownJob,
+  visit_changed: ownJob, offer_declined: ownJob, price_accepted: ownJob, price_refused: ownJob, service_added: ownJob, customer_note: ownJob,
   customer_cancelled: { link: requestPage },
   disputed: { link: requestPage },
   taken_away: { link: queuePage },
   request_stalled: { needs: "requests.assign", waits: requests(() => WAITING), link: (t) => requestPage(t, true) },
   onsite_waiting: { needs: "onsite.assign", waits: requests(() => ({ ...WAITING, type: "onsite" })), link: page("/admin/onsite") },
+  visit_stuck: { needs: "onsite.assign", waits: requests(() => ({ status: "appointment_scheduled" })), link: page("/admin/onsite") },
   office_closed: { ...office, waits: async (db, days) => {
     const at = await db.serviceRequest.findMany({ where: { ...OFFICE, closureAt: { not: null } }, select: { appointmentAt: true } });
     return days.filter((d) => at.some((r) => r.appointmentAt! >= tehranAt(d, 0) && r.appointmentAt! < tehranAt(addDays(d, 1), 0)));
@@ -71,10 +73,10 @@ const rules: Partial<Record<string, Rule>> = KINDS;
 export const linkOf = (m: { kind: string; target: string }, staff: boolean) => rules[m.kind]?.link(m.target, staff) ?? "/";
 
 const isRole = (r: string): r is StaffRole => (STAFF_ROLES as readonly string[]).includes(r);
-/** Unbanned staff with two-step sign-in, as the policy engine sees them. With `db` = a transaction, no second connection is needed. */
+/** Unbanned staff with a second way to sign in, as the policy engine sees them. With `db` = a transaction, no second connection is needed. */
 export async function staffPeople(db: Db, id?: string): Promise<Person[]> {
-  const rows = await db.user.findMany({ where: { ...(id ? { id } : {}), role: "admin", twoFactorEnabled: true, OR: [{ banned: false }, { banned: null }] }, select: { id: true, isSenior: true, isOwner: true, phoneNumber: true, phoneNumberVerified: true, staffRoles: { select: { role: true } } } });
-  return rows.map((u) => ({ id: u.id, accountType: "staff", roles: [...new Set(u.staffRoles.map((g) => g.role).filter(isRole))], owner: u.isOwner, totp: true, phone: !!u.phoneNumber && u.phoneNumberVerified === true, banned: false, senior: u.isSenior === true, technicianStatus: null, cityId: null }));
+  const rows = await db.user.findMany({ where: { ...(id ? { id } : {}), role: "admin", ...CAN_WORK }, select: { id: true, twoFactorEnabled: true, isSenior: true, isOwner: true, phoneNumber: true, phoneNumberVerified: true, staffRoles: { select: { role: true } } } });
+  return rows.map((u) => ({ id: u.id, accountType: "staff", roles: [...new Set(u.staffRoles.map((g) => g.role).filter(isRole))], owner: u.isOwner, totp: u.twoFactorEnabled === true, phone: !!u.phoneNumber && u.phoneNumberVerified === true, banned: false, senior: u.isSenior === true, technicianStatus: null, cityId: null }));
 }
 
 /** `mine`: the messages this person may still see (none when their work was stopped); `waiting`: those whose work isn't done yet, read or not. */

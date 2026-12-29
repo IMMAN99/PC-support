@@ -53,10 +53,10 @@ describe("admin availability switch", () => {
     fireEvent.click(await screen.findByRole("switch", { name: "در دسترس هستم" }));
     expect(await screen.findByText("۱ آنلاین")).toBeInTheDocument();
   });
-  it("is not shown without two-step sign-in", async () => {
-    serve({ ...ME, twoFactorEnabled: false });
-    show("/admin/totp");
-    await screen.findAllByText("مدیر");
+  it("is not shown before the second proof", async () => {
+    serve({ ...ME, twoFactorEnabled: false, more: true, setup: true });
+    show("/setup");
+    await screen.findByRole("heading", { name: "یک راه دوم برای ورود بساز" });
     await act(async () => {});   // flush effects: the switch would have asked for presence by now
     expect(calls.some((c) => c.url.endsWith("/api/presence/me"))).toBe(false);
     expect(screen.queryByRole("switch")).toBeNull();

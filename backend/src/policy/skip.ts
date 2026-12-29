@@ -1,10 +1,9 @@
-import { createHmac } from "node:crypto";
 import { BadRequestException, ForbiddenException, HttpException, HttpStatus } from "@nestjs/common";
 import { APIError } from "better-auth/api";
 import { fromNodeHeaders } from "better-auth/node";
 import type { Request } from "express";
+import { spendAppCode } from "../auth/app-code.js";
 import { auth } from "../auth/auth.js";
-import { config } from "../config.js";
 import { prisma } from "../prisma.js";
 import { type Db, staffPeople } from "../staff-messages/kinds.js";
 import { notify } from "../staff-messages/notify.js";
@@ -38,10 +37,7 @@ export async function readSkip(req: Request): Promise<Skip | null> {
     if (e.statusCode === 429) throw new HttpException("ACCOUNT_LOCKED", HttpStatus.TOO_MANY_REQUESTS);
     throw new ForbiddenException("OWNER_SKIP_CODE_WRONG");
   }
-  // The last five used codes: a code lives three 30-second steps, and no more than five different ones work in that time.
-  const used = createHmac("sha256", config.authSecret).update(`skip:${id}:${code}`).digest("hex");
-  const count = await prisma.$executeRaw`UPDATE "user" SET "ownerSkipCode" = left(concat_ws(' ', ${used}::text, "ownerSkipCode"), 324) WHERE id = ${id} AND position(${used}::text in coalesce("ownerSkipCode", '')) = 0`;
-  if (count !== 1) throw new ForbiddenException("OWNER_SKIP_CODE_WRONG");
+  if (!await spendAppCode(id, code)) throw new ForbiddenException("OWNER_SKIP_CODE_WRONG"); // used at sign-in or for another skip
   return { reason };
 }
 

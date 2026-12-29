@@ -8,7 +8,7 @@ import type { INestApplication } from "@nestjs/common";
 import { config } from "../src/config.js";
 import { hashPassword as oldHash } from "better-auth/crypto";
 import { lockedNow, lockKey, LOGIN } from "../src/auth/lockout.js";
-import { adminWithTotp, createAdmin, makeApp, ORIGIN, PASSWORD, prisma, request, resetUsers, signIn, totp, withHumanCheck } from "./helpers.js";
+import { adminWithTotp, createAdmin, makeApp, ORIGIN, PASSWORD, prisma, prove, resetUsers, signIn, totp } from "./helpers.js";
 
 const cli = join(dirname(fileURLToPath(import.meta.url)), "..", "src", "cli", "unlock-account.js");
 const MIN = 60_000;
@@ -19,7 +19,7 @@ describe("account lockout: per address, account-wide, reset, unlock (review)", (
   after(async () => { await app.close(); });
   beforeEach(resetUsers);
 
-  const login = (email: string, password: string) => withHumanCheck(request(app.getHttpServer()).post("/api/auth/sign-in/email")).set("Origin", ORIGIN).send({ email, password });
+  const login = (email: string, password: string) => signIn(app, email, password);
   const wrong = (email: string, n: number) => Promise.all(Array.from({ length: n }, () => login(email, "wrong-password-123")));
   const rows = (action: string, target: string, count: number, ago: number, ip: string | ((i: number) => string)) => prisma.auditLog.createMany({
     data: Array.from({ length: count }, (_, i) => ({ action, target, ip: typeof ip === "string" ? ip : ip(i), createdAt: new Date(Date.now() - ago * MIN) })) });
@@ -34,7 +34,7 @@ describe("account lockout: per address, account-wide, reset, unlock (review)", (
     await createAdmin("par@example.test", "Par", PASSWORD);
     const seen = await alerts(async () => {
       const res = await wrong("par@example.test", 20);
-      assert.ok(res.every((r) => r.status === 401), res.map((r) => r.status).join());
+      assert.ok(res.every((r) => r.status === 401 || r.status === 429), res.map((r) => r.status).join());
     });
     assert.ok(seen.length >= 1);
     assert.ok(seen.every((m) => !/example|@|\d{6,}/.test(m)), seen.join("|"));
@@ -103,7 +103,7 @@ describe("account lockout: per address, account-wide, reset, unlock (review)", (
     await rows("auth.second_step_failed", key, 24, 0, (i) => `198.51.100.${i + 1}`);
     const first = await signIn(app, "two@example.test");
     const code = totp(secret) === "000000" ? "111111" : "000000";
-    const post = (agent: typeof first.agent, c: string) => agent.post("/api/auth/two-factor/verify-totp").set("Origin", ORIGIN).send({ code: c });
+    const post = (agent: typeof first.agent, c: string) => prove(agent, "app", c);
     assert.equal((await post(first.agent, code)).status, 401);
     const fresh = await signIn(app, "two@example.test");
     assert.equal((await post(fresh.agent, totp(secret, 1))).status, 429);
@@ -128,8 +128,7 @@ describe("account lockout: per address, account-wide, reset, unlock (review)", (
   });
 
   it("wrong passwords typed inside a session count towards the same lock", async () => {
-    await createAdmin("inside@example.test", "In", PASSWORD);
-    const { agent } = await signIn(app, "inside@example.test");
+    const { agent } = await adminWithTotp(app, "inside@example.test");
     const post = (path: string, body: object) => agent.post(`/api/auth${path}`).set("Origin", ORIGIN).send(body);
     for (let i = 0; i < 5; i++) assert.equal((await post("/verify-password", { password: "wrong-password-123" })).status, 400);
     for (let i = 0; i < 5; i++) assert.equal((await post("/change-password", { currentPassword: "wrong-password-123", newPassword: "another-long-password-1" })).status, 400);
@@ -141,8 +140,8 @@ describe("account lockout: per address, account-wide, reset, unlock (review)", (
   });
 
   it("a staff session older than 24 hours can't change the password either", async () => {
-    const id = await createAdmin("old@example.test", "Old", PASSWORD);
-    const { agent } = await signIn(app, "old@example.test");
+    const { agent } = await adminWithTotp(app, "old@example.test");
+    const { id } = await prisma.user.findUniqueOrThrow({ where: { email: "old@example.test" } });
     await prisma.session.updateMany({ where: { userId: id }, data: { createdAt: new Date(Date.now() - 25 * 60 * MIN) } });
     const r = await agent.post("/api/auth/change-password").set("Origin", ORIGIN).send({ currentPassword: PASSWORD, newPassword: "another-long-password-1" });
     assert.equal(r.status, 401);

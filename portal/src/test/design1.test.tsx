@@ -62,9 +62,9 @@ describe("useConfirm / dialog (DES-31)", () => {
 
 describe("route titles, skip link, focus (PA11Y-02)", () => {
   it("gives every route its own Persian title", () => {
-    const paths = ["/signin", "/signup", "/forgot", "/reset", "/policy/privacy", "/verify", "/apply", "/technician", "/technician/requests/x", "/technician/leave",
-      "/technician/account", "/admin/totp", "/admin", "/admin/applications/x", "/admin/admins", "/admin/audit", "/admin/outbox", "/admin/requests", "/admin/requests/x",
-      "/admin/change-requests", "/admin/change-requests/x", "/admin/leave", "/admin/account", "/customer/signin", "/customer", "/customer/new", "/customer/requests/PC-X", "/customer/info"];
+    const paths = ["/login", "/setup", "/signup", "/forgot", "/reset", "/policy/privacy", "/verify", "/apply", "/technician", "/technician/requests/x", "/technician/leave",
+      "/technician/account", "/admin", "/admin/applications/x", "/admin/admins", "/admin/audit", "/admin/outbox", "/admin/requests", "/admin/requests/x",
+      "/admin/change-requests", "/admin/change-requests/x", "/admin/leave", "/admin/account", "/customer", "/customer/new", "/customer/requests/PC-X", "/customer/info"];
     const titles = paths.map(titleFor);
     expect(titles.every((t) => t.endsWith(" | پشتیبان پی‌سی") && !t.startsWith("صفحه پیدا نشد"))).toBe(true);
     expect(new Set(titles).size).toBeGreaterThan(24);   // «اطلاعات من» is shared by design (3 roles)
@@ -87,7 +87,7 @@ describe("route titles, skip link, focus (PA11Y-02)", () => {
   it("moves focus to the heading on Back to the first page too, but not on the first load", async () => {
     serve(null);
     const Go = () => { const go = useNavigate(); return <><button onClick={() => go("/signup")}>go</button><button onClick={() => go(-1)}>back</button></>; };
-    render(<SessionProvider><MemoryRouter initialEntries={["/signin"]}><App /><Go /></MemoryRouter></SessionProvider>);
+    render(<SessionProvider><MemoryRouter initialEntries={["/login"]}><App /><Go /></MemoryRouter></SessionProvider>);
     await screen.findByRole("heading", { level: 1 });
     await act(async () => { await new Promise((r) => setTimeout(r, 20)); });
     expect(document.body).toHaveFocus();

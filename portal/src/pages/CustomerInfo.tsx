@@ -87,7 +87,7 @@ export function CustomerInfo() {
         await api("/api/customer/me", { method: "DELETE", json: { forfeit: true } });
       }
       await refresh();   // the server removed the session with the account
-      navigate("/customer/signin", { replace: true });
+      navigate("/login", { replace: true });
     });
   };
 

@@ -1,13 +1,15 @@
 import { BadRequestException, ConflictException, ForbiddenException, NotFoundException } from "@nestjs/common";
 import type { RequestStatus } from "../generated/prisma/enums.js";
-import { Prisma } from "../generated/prisma/client.js";
+import { Prisma, type ServiceRequest } from "../generated/prisma/client.js";
 import { config } from "../config.js";
 import { prisma } from "../prisma.js";
 import { workingAdmins } from "../technicians/tech-work.js";
 import { debtLimitInTx } from "../wallet/wallet.js";
 import { lockLiveQuotes, releaseLiveQuotes } from "../jobs/jobs.js";
 import { closedDays, lockOfficeDays } from "../reservations/closing.js";
-import { isClosedAt } from "../reservations/office-days.js";
+import { isClosedAt, smsDate, smsTime } from "../reservations/office-days.js";
+import { sendVisitSet } from "../messaging/messaging.js";
+import { smsNumber } from "./handover.js";
 import { tellMoved } from "../staff-messages/notify.js";
 import { refundUrgent, restartUrgent, settleUrgentOnClaim } from "../jobs/urgent.js";
 
@@ -37,13 +39,14 @@ interface ApplyOpts { before?: (tx: Tx) => Promise<void>; details?: Prisma.Input
 
 async function step(tx: Tx, id: string, from: RequestStatus, where: Prisma.ServiceRequestWhereInput, data: Prisma.ServiceRequestUpdateManyMutationInput,
                     actorId: string | null, to: RequestStatus, note: string | null, action: string, details?: Prisma.InputJsonObject) {
-  const res = await tx.serviceRequest.updateMany({ where: { id, status: from, ...where }, data: { ...data, status: to } });
+  // an offer to come to the customer ends with the technician who would come
+  const res = await tx.serviceRequest.updateMany({ where: { id, status: from, ...where }, data: { ...data, ...("assigneeId" in data ? { homeOfferedAt: null } : {}), status: to } });
   if (res.count !== 1) throw new ConflictException("STATUS_CHANGED");
   await tx.requestEvent.create({ data: { requestId: id, actorId, fromStatus: from, toStatus: to, note } });
   await tx.auditLog.create({ data: { action, actorId, target: id, details: details ?? { from, to } } });
 }
 
-async function apply(id: string, from: RequestStatus, where: Prisma.ServiceRequestWhereInput, data: Prisma.ServiceRequestUpdateManyMutationInput,
+export async function apply(id: string, from: RequestStatus, where: Prisma.ServiceRequestWhereInput, data: Prisma.ServiceRequestUpdateManyMutationInput,
                      actorId: string | null, to: RequestStatus, note: string | null, action: string, opts: ApplyOpts = {}) {
   try {
     return await prisma.$transaction(async (tx) => {
@@ -87,17 +90,25 @@ export async function adminAssign(id: string, technicianId: string, adminId: str
     adminId, "assigned", `assigned by admin`, "request.assigned", { before: async (tx) => { await settleUrgentOnClaim(tx, id, technicianId); await debtLimitInTx(tx, technicianId); } });
 }
 
-/** Owner decision 2026-10-20: release any time while `assigned`, or from `waiting_customer` after 15 minutes. */
+/** An in-person request that had a time and has none now: the office closed that day, or the customer changed the office visit to a home visit. */
+const withoutTime = (r: { type: string; status: RequestStatus; appointmentAt: Date | null }) => r.type === "onsite" && r.status === "appointment_scheduled" && !r.appointmentAt;
+/** Back to the queue; the customer's place and day stay. */
+const OFF_HANDS = { assigneeId: null, claimedAt: null, waitingSince: null, appointmentKind: null, appointmentNote: null } as const;
+
+/** Owner decision 2026-10-20: release any time while `assigned`, or from `waiting_customer` after 15 minutes. An in-person request: any time until it has a time (services design §7). */
 export async function release(id: string, actor: RequestActor) {
   const r = await load(id);
   if (r.assigneeId !== actor.id) throw new ForbiddenException("NOT_YOUR_REQUEST");
-  if (r.status === "waiting_customer") {
+  if (r.type === "onsite" && (r.status === "in_progress" || r.status === "waiting_customer" || withoutTime(r))) {
+    // before a time is set anybody else can go instead; once somebody was there the city lead decides
+    if (await prisma.quote.count({ where: { requestId: id, kind: "visit_fee", status: "charged", refundedAt: null } })) throw new ConflictException("VISIT_PAID");
+  } else if (r.status === "waiting_customer") {
     const ready = (r.waitingSince?.getTime() ?? Date.now()) + config.releaseAfterWaitingMinutes * 60_000;
     if (Date.now() < ready) throw new ConflictException(`RELEASE_AFTER:${new Date(ready).toISOString()}`);
   } else if (r.status !== "assigned") {
     throw new ConflictException("NOT_RELEASABLE");
   }
-  return apply(id, r.status, { assigneeId: actor.id }, { assigneeId: null, claimedAt: null, waitingSince: null },
+  return apply(id, r.status, { assigneeId: actor.id, appointmentAt: r.appointmentAt }, OFF_HANDS,
     actor.id, "new", "released to queue", "request.released", { before: (tx) => backToQueue(tx, r, actor.id) });
 }
 
@@ -138,8 +149,8 @@ async function assertOfficeOpen(tx: Tx, at: Date) {
   await lockOfficeDays(tx);
   if (isClosedAt(at, await closedDays(tx))) throw new ConflictException("DAY_CLOSED");
 }
-/** A new time ends what a closed day left on the request. */
-const TIME_SET = { closureAt: null, lostDay: null, lostSmsFailed: false } as const;
+/** A new time ends what a closed day left on the request, and an offer to come to the customer instead. */
+const TIME_SET = { closureAt: null, lostDay: null, lostSmsFailed: false, homeOfferedAt: null } as const;
 
 /** From yesterday (a late entry) to two years ahead: anything else is a typo or garbage that PostgreSQL may not even hold (audit B-5). */
 function appointmentTime(v: unknown): Date {
@@ -157,7 +168,7 @@ export async function loadOnsite(id: string) {
   return r;
 }
 
-const SCHEDULABLE: RequestStatus[] = ["assigned", "in_progress", "waiting_customer", "appointment_scheduled"];
+export const SCHEDULABLE: RequestStatus[] = ["assigned", "in_progress", "waiting_customer", "appointment_scheduled"];
 
 /** City lead sets or moves the visit time of an in-person request that has a technician. */
 export async function scheduleVisit(id: string, at: string, note: string | undefined, actorId: string) {
@@ -175,25 +186,36 @@ export const isOfficeVisit = (r: { status: RequestStatus; appointmentKind: strin
   r.status === "appointment_scheduled" ? r.appointmentKind === "office" : r.visitChoice === "office" && r.status !== "resolved" && r.status !== "cancelled";
 
 /** The place a request's time belongs to: the time it has, before that what the customer chose. */
-const placeOf = (r: { status: RequestStatus; appointmentKind: string | null; visitChoice: string | null }) =>
+export const placeOf = (r: { status: RequestStatus; appointmentKind: string | null; visitChoice: string | null }) =>
   r.status === "appointment_scheduled" ? r.appointmentKind : r.visitChoice === "visit" ? "onsite" : "office";
 
-async function setTime(r: Awaited<ReturnType<typeof load>>, at: unknown, note: string | undefined, actorId: string, set?: "office", more: Prisma.ServiceRequestUpdateManyMutationInput = {}) {
+export async function setTime(r: Awaited<ReturnType<typeof load>>, at: unknown, note: string | undefined, actorId: string, set?: "office", more: Prisma.ServiceRequestUpdateManyMutationInput = {}, last?: (tx: Tx) => Promise<void>) {
   const id = r.id;
   if (!SCHEDULABLE.includes(r.status) || !r.assigneeId) throw new ConflictException("NOT_SCHEDULABLE");
   const when = appointmentTime(at);
   const clean = text(note, 1000);
   const assigneeId = r.assigneeId;
   const kind = set ?? placeOf(r);
-  const before = async (tx: Tx) => { if (kind === "office") await assertOfficeOpen(tx, when); await assertNoClash(tx, assigneeId, when, id); };
+  const before = async (tx: Tx) => { if (kind === "office") await assertOfficeOpen(tx, when); await assertNoClash(tx, assigneeId, when, id); await last?.(tx); }; // office days, diary, then the request: the one lock order
   if (r.status === "appointment_scheduled") {
-    // guarded on the time it had: a time cancelled or changed meanwhile is not silently written over
-    return apply(id, r.status, { assigneeId, appointmentAt: r.appointmentAt }, { ...more, ...TIME_SET, appointmentKind: kind, appointmentAt: when, ...(clean ? { appointmentNote: clean } : {}) }, actorId,
+    // guarded on the time and the place it had: one that changed meanwhile is not silently written over
+    const now = await apply(id, r.status, { assigneeId, visitChoice: r.visitChoice, appointmentKind: r.appointmentKind, appointmentAt: r.appointmentAt }, { ...more, ...TIME_SET, appointmentKind: kind, appointmentAt: when, ...(clean ? { appointmentNote: clean } : {}) }, actorId,
       "appointment_scheduled", clean ?? "visit time changed", "request.visit_rescheduled",
       { before, details: { from: r.appointmentAt?.toISOString() ?? null, to: when.toISOString() } });
+    return r.appointmentAt?.getTime() === when.getTime() ? now : tellVisit(now); // only a note: the customer knows the time
   }
-  return apply(id, r.status, { assigneeId }, { ...more, ...TIME_SET, appointmentKind: kind, appointmentAt: when, appointmentNote: clean, waitingSince: null },
-    actorId, "appointment_scheduled", clean, "request.appointment_scheduled", { before });
+  return tellVisit(await apply(id, r.status, { assigneeId, visitChoice: r.visitChoice }, { ...more, ...TIME_SET, appointmentKind: kind, appointmentAt: when, appointmentNote: clean, waitingSince: null },
+    actorId, "appointment_scheduled", clean, "request.appointment_scheduled", { before }));
+}
+
+/** After the save: who comes to the customer's home and when, by SMS. One that fails doesn't undo the time; an office time is told by phone and by the reminder. */
+async function tellVisit(r: ServiceRequest): Promise<ServiceRequest> {
+  if (r.appointmentKind !== "onsite" || !r.appointmentAt || r.appointmentAt < new Date()) return r;
+  try {
+    const to = await smsNumber(prisma, r), tech = await prisma.user.findUnique({ where: { id: r.assigneeId ?? "" }, select: { name: true } });
+    if (to && tech) await sendVisitSet(to, tech.name, smsDate(r.appointmentAt), smsTime(r.appointmentAt));
+  } catch (e) { console.error(`Home visit SMS for ${r.code} not sent:`, (e as { code?: string })?.code ?? "error"); }
+  return r;
 }
 
 /** City lead gives a scheduled visit to another technician; the time stays. */
@@ -204,15 +226,15 @@ export async function swapTechnician(id: string, technicianId: string, actorId: 
   await assertAssignableTarget(r, technicianId);
   const at = r.appointmentAt;
   // guard on the time too: a visit moved meanwhile was checked against the old technician's diary only
-  return apply(id, r.status, { assigneeId: r.assigneeId, appointmentAt: at }, { assigneeId: technicianId, claimedAt: new Date() }, actorId,
+  return tellVisit(await apply(id, r.status, { assigneeId: r.assigneeId, appointmentAt: at }, { assigneeId: technicianId, claimedAt: new Date() }, actorId,
     "appointment_scheduled", "technician changed", "request.technician_swapped",
-    { before: async (tx) => { await debtLimitInTx(tx, technicianId); await assertNoClash(tx, technicianId, at, id); await releaseLiveQuotes(tx, id, ["job"], true); }, details: { from: r.assigneeId, to: technicianId } });
+    { before: async (tx) => { await debtLimitInTx(tx, technicianId); await assertNoClash(tx, technicianId, at, id); await releaseLiveQuotes(tx, id, ["job"], true); }, details: { from: r.assigneeId, to: technicianId } }));
 }
 
 export async function adminUnassign(id: string, adminId: string) {
   const r = await load(id);
-  if (!["assigned", "in_progress", "waiting_customer"].includes(r.status)) throw new ConflictException("NOT_ASSIGNED");
-  return apply(id, r.status, { assigneeId: r.assigneeId }, { assigneeId: null, claimedAt: null, waitingSince: null }, adminId, "new", "unassigned by admin", "request.unassigned",
+  if (!["assigned", "in_progress", "waiting_customer"].includes(r.status) && !withoutTime(r)) throw new ConflictException("NOT_ASSIGNED");
+  return apply(id, r.status, { assigneeId: r.assigneeId, appointmentAt: r.appointmentAt }, OFF_HANDS, adminId, "new", "unassigned by admin", "request.unassigned",
     { before: (tx) => backToQueue(tx, r, adminId) });
 }
 

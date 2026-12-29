@@ -3,11 +3,11 @@ import { after, before, describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import type { INestApplication } from "@nestjs/common";
-import { adminWithTotp, createRequest, type Agent, createAdmin, customerAgent, makeApp, ORIGIN, PASSWORD, prisma, request, resetAll, signIn, signUpTechnician,
+import { adminWithTotp, approvedTechnician, createRequest, type Agent, createAdmin, customerAgent, makeApp, ORIGIN, PASSWORD, prisma, request, resetAll, signIn, signInFull, signUpTechnician,
   submittedTechnician, withHumanCheck } from "./helpers.js";
 
-type Persona = "anonymous" | "applicant" | "approved" | "adminNoTotp" | "admin" | "customer" | "suspended" | "revoked" | "banned";
-const PERSONAS: Persona[] = ["anonymous", "applicant", "approved", "adminNoTotp", "admin", "customer", "suspended", "revoked", "banned"];
+type Persona = "anonymous" | "applicant" | "approved" | "adminNoTotp" | "admin" | "customer" | "suspended" | "revoked" | "banned" | "smsOnly";
+const PERSONAS: Persona[] = ["anonymous", "applicant", "approved", "adminNoTotp", "admin", "customer", "suspended", "revoked", "banned", "smsOnly"];
 type Cells = Record<"anonymous" | "applicant" | "approved" | "adminNoTotp" | "admin", number>;
 const row = (anonymous: number, applicant: number, approved: number, adminNoTotp: number, admin: number): Cells =>
   ({ anonymous, applicant, approved, adminNoTotp, admin });
@@ -85,12 +85,15 @@ const MATRIX: Record<string, Cells> = {
   "POST /api/admin/onsite/:id/unassign":                 ADMIN_ONLY(404),
   "POST /api/admin/onsite/:id/swap":                     ADMIN_ONLY(400),
   "POST /api/admin/onsite/:id/schedule":                 ADMIN_ONLY(400),
+  "POST /api/admin/onsite/:id/to-office":                ADMIN_ONLY(404),
+  "POST /api/admin/onsite/:id/address":                  ADMIN_ONLY(400),
+  "POST /api/admin/onsite/:id/offer-home":               ADMIN_ONLY(404),
   "GET /api/admin/reservations":                         ADMIN_ONLY(200),
   "POST /api/admin/reservations/:id/time":               ADMIN_ONLY(400),
   "POST /api/admin/reservations/:id/no-answer":          ADMIN_ONLY(404),
   "GET /api/admin/office-days/booked":                   ADMIN_ONLY(400), // no closing asked for
   "GET /api/dev/outbox":                                 ADMIN_ONLY(200),
-  "GET /api/dev/outbox/mine":                            row(401, 200, 200, 200, 200),
+  "GET /api/dev/outbox/mine":                            row(401, 200, 200, 403, 200),
   "GET /api/admin/applications":                         ADMIN_ONLY(200),
   "GET /api/admin/applications/:id":                     ADMIN_ONLY(404),
   "POST /api/admin/applications/search":                 ADMIN_ONLY(200),
@@ -130,6 +133,10 @@ const MATRIX: Record<string, Cells> = {
   "POST /api/queue/:id/claim":                           row(401, 403, 404, 403, 404),
   "POST /api/requests/:id/release":                      row(401, 403, 404, 403, 404),
   "POST /api/requests/:id/handover":                     row(401, 403, 404, 403, 404),
+  "POST /api/requests/:id/to-office":                    row(401, 403, 404, 403, 404),
+  "POST /api/requests/:id/address":                      row(401, 403, 404, 403, 404),
+  "POST /api/requests/:id/cannot-go":                    row(401, 403, 404, 403, 404),
+  "POST /api/requests/:id/offer-home":                   row(401, 403, 404, 403, 404),
   "GET /api/requests/:id":                               row(401, 403, 404, 403, 404),
   "POST /api/requests/:id/phone":                        row(401, 403, 404, 403, 404),
   "POST /api/requests/:id/free-check":                   row(401, 403, 404, 403, 404),
@@ -143,6 +150,7 @@ const MATRIX: Record<string, Cells> = {
   "POST /api/requests/:id/move":                         row(401, 403, 404, 403, 404),
   "GET /api/human-check":                                row(200, 200, 200, 200, 200),
   "POST /api/guide/search":                              row(503, 503, 503, 503, 503), // no model in the tests: switched off
+  "POST /api/guide-questions":                           row(404, 404, 404, 404, 404), // switched off
   "GET /api/presence":                                   row(200, 200, 200, 200, 200),
   "GET /api/services":                                   row(200, 200, 200, 200, 200), // the public price list
   "GET /api/portal-link/start":                          row(200, 200, 200, 200, 200),
@@ -157,37 +165,39 @@ const MATRIX: Record<string, Cells> = {
   "POST /api/messages/read-all":                         row(401, 403, 400, 403, 400),
   "POST /api/messages/:id/read":                         row(401, 403, 404, 403, 404),
   // Customer panel: every signed-in account is a customer too (one account); only a worker can't delete the account here.
-  "GET /api/customer/me":                                  row(401, 200, 200, 200, 200),
-  "PATCH /api/customer/me":                                row(401, 200, 200, 200, 200),
-  "DELETE /api/customer/me":                               row(401, 409, 409, 409, 409),
-  "POST /api/customer/devices":                            row(401, 400, 400, 400, 400),
-  "PATCH /api/customer/devices/:id":                       row(401, 404, 404, 404, 404),
-  "DELETE /api/customer/devices/:id":                      row(401, 404, 404, 404, 404),
-  "GET /api/customer/requests":                            row(401, 200, 200, 200, 200),
-  "GET /api/customer/credits":                             row(401, 200, 200, 200, 200),
+  "GET /api/customer/me":                                  row(401, 200, 200, 403, 200),
+  "PATCH /api/customer/me":                                row(401, 200, 200, 403, 200),
+  "DELETE /api/customer/me":                               row(401, 409, 409, 403, 409),
+  "POST /api/customer/devices":                            row(401, 400, 400, 403, 400),
+  "PATCH /api/customer/devices/:id":                       row(401, 404, 404, 403, 404),
+  "DELETE /api/customer/devices/:id":                      row(401, 404, 404, 403, 404),
+  "GET /api/customer/requests":                            row(401, 200, 200, 403, 200),
+  "GET /api/customer/credits":                             row(401, 200, 200, 403, 200),
   "GET /api/customer/credit-check":                        row(401, 200, 200, 200, 200),
-  "GET /api/customer/plan":                                row(401, 200, 200, 200, 200),
-  "PUT /api/customer/plan/devices":                        row(401, 400, 400, 400, 400),
-  "POST /api/customer/payments":                           row(401, 400, 400, 400, 400),
-  "POST /api/customer/cashouts":                           row(401, 400, 400, 400, 400),
-  "POST /api/customer/cashouts/:id/cancel":                row(401, 404, 404, 404, 404),
+  "GET /api/customer/plan":                                row(401, 200, 200, 403, 200),
+  "PUT /api/customer/plan/devices":                        row(401, 400, 400, 403, 400),
+  "POST /api/customer/payments":                           row(401, 400, 400, 403, 400),
+  "POST /api/customer/cashouts":                           row(401, 400, 400, 403, 400),
+  "POST /api/customer/cashouts/:id/cancel":                row(401, 404, 404, 403, 404),
   // Zarinpal's return and the fake gateway's pages are public; they trust nothing in the address.
   "GET /api/payments/callback":                            row(302, 302, 302, 302, 302),
   "GET /api/payments/fake/:authority":                     row(200, 200, 200, 200, 200),
   "GET /api/payments/fake/:authority/:act":                row(404, 404, 404, 404, 404),
-  "GET /api/customer/requests/:code":                      row(401, 404, 404, 404, 404),
-  "POST /api/customer/requests/:code/notes":               row(401, 400, 400, 400, 400),
-  "POST /api/customer/requests/:code/cancel":              row(401, 404, 404, 404, 404),
-  "POST /api/customer/requests/:code/place":               row(401, 404, 404, 404, 404),
-  "POST /api/customer/requests/:code/online":              row(401, 404, 404, 404, 404),
-  "POST /api/customer/requests/:code/close":               row(401, 404, 404, 404, 404),
-  "POST /api/customer/requests/:code/day":                 row(401, 404, 404, 404, 404),
-  "POST /api/customer/requests/:code/services/accept":   row(401, 400, 400, 400, 400),
-  "POST /api/customer/requests/:code/services":  row(401, 400, 400, 400, 400),
-  "POST /api/customer/requests/:code/services/remove":  row(401, 400, 400, 400, 400),
-  "POST /api/customer/requests/:code/services/refuse":  row(401, 400, 400, 400, 400),
-  "POST /api/customer/requests/:code/services/confirm":  row(401, 400, 400, 400, 400),
-  "POST /api/customer/requests/:code/quotes/:id/dispute":  row(401, 400, 400, 400, 400),
+  "GET /api/customer/requests/:code":                      row(401, 404, 404, 403, 404),
+  "POST /api/customer/requests/:code/notes":               row(401, 400, 400, 403, 400),
+  "POST /api/customer/requests/:code/cancel":              row(401, 404, 404, 403, 404),
+  "POST /api/customer/requests/:code/place":               row(401, 404, 404, 403, 404),
+  "POST /api/customer/requests/:code/online":              row(401, 404, 404, 403, 404),
+  "POST /api/customer/requests/:code/close":               row(401, 404, 404, 403, 404),
+  "POST /api/customer/requests/:code/home":                row(401, 404, 404, 403, 404),
+  "POST /api/customer/requests/:code/stay-office":         row(401, 404, 404, 403, 404),
+  "POST /api/customer/requests/:code/day":                 row(401, 404, 404, 403, 404),
+  "POST /api/customer/requests/:code/services/accept":   row(401, 400, 400, 403, 400),
+  "POST /api/customer/requests/:code/services":  row(401, 400, 400, 403, 400),
+  "POST /api/customer/requests/:code/services/remove":  row(401, 400, 400, 403, 400),
+  "POST /api/customer/requests/:code/services/refuse":  row(401, 400, 400, 403, 400),
+  "POST /api/customer/requests/:code/services/confirm":  row(401, 400, 400, 403, 400),
+  "POST /api/customer/requests/:code/quotes/:id/dispute":  row(401, 400, 400, 403, 400),
   "GET /api/admin/requests":                             ADMIN_ONLY(200),
   "POST /api/admin/requests/search":                     ADMIN_ONLY(200),
   "GET /api/admin/technicians":                          ADMIN_ONLY(200),
@@ -199,7 +209,7 @@ const MATRIX: Record<string, Cells> = {
   "PUT /api/admin/staff/:userId/roles":                  ADMIN_ONLY(400), // the probe body has no roles
   "GET /api/admin/settings":                             ADMIN_ONLY(200),
   "PUT /api/admin/settings/:key":                        ADMIN_ONLY(404), // the probe key "terms" is not a setting
-  "GET /api/me/permissions":                             row(401, 200, 200, 200, 200),
+  "GET /api/me/permissions":                             row(401, 200, 200, 403, 200),
 };
 
 /**
@@ -278,6 +288,9 @@ const EXTRA: Record<string, [number, number]> = {
   "POST /api/admin/onsite/:id/unassign":                    [403, 403],
   "POST /api/admin/onsite/:id/swap":                        [403, 403],
   "POST /api/admin/onsite/:id/schedule":                    [403, 403],
+  "POST /api/admin/onsite/:id/to-office":                   [403, 403],
+  "POST /api/admin/onsite/:id/address":                     [403, 403],
+  "POST /api/admin/onsite/:id/offer-home":                  [403, 403],
   "GET /api/admin/reservations":                            [403, 403],
   "POST /api/admin/reservations/:id/time":                  [403, 403],
   "POST /api/admin/reservations/:id/no-answer":             [403, 403],
@@ -323,6 +336,10 @@ const EXTRA: Record<string, [number, number]> = {
   "POST /api/queue/:id/claim":                              [403, 403],
   "POST /api/requests/:id/release":                         [403, 403],
   "POST /api/requests/:id/handover":                        [403, 403],
+  "POST /api/requests/:id/to-office":                       [403, 403],
+  "POST /api/requests/:id/address":                         [403, 403],
+  "POST /api/requests/:id/cannot-go":                       [403, 403],
+  "POST /api/requests/:id/offer-home":                      [403, 403],
   "GET /api/requests/:id":                                  [403, 403],
   "POST /api/requests/:id/phone":                           [403, 403],
   "POST /api/requests/:id/free-check":                       [403, 403],
@@ -336,6 +353,7 @@ const EXTRA: Record<string, [number, number]> = {
   "POST /api/requests/:id/move":                            [403, 403],
   "GET /api/human-check":                                   [200, 200],
   "POST /api/guide/search":                                 [503, 503],
+  "POST /api/guide-questions":                              [404, 404],
   "GET /api/presence":                                      [200, 200],
   "GET /api/services":                                      [200, 200],
   "GET /api/portal-link/start":                             [200, 200],
@@ -372,6 +390,8 @@ const EXTRA: Record<string, [number, number]> = {
   "POST /api/customer/requests/:code/place":                [404, 404],
   "POST /api/customer/requests/:code/online":               [404, 404],
   "POST /api/customer/requests/:code/close":                [404, 404],
+  "POST /api/customer/requests/:code/home":                 [404, 404],
+  "POST /api/customer/requests/:code/stay-office":          [404, 404],
   "POST /api/customer/requests/:code/day":                  [404, 404],
   "POST /api/customer/requests/:code/services/accept":    [400, 400],
   "POST /api/customer/requests/:code/services":   [400, 400],
@@ -413,15 +433,18 @@ const AUTH_ADMIN: Record<string, Cells> = {
   "POST /api/auth/admin/update-user":      row(403, 403, 403, 403, 403),
   // Account changes (signed-in only, see account.test.ts): Better Auth checks the body before the session, and the
   // matrix body has no newEmail/otp/password, so everyone gets 400 here.
-  "POST /api/auth/email-otp/request-email-change": row(400, 400, 400, 400, 400),
-  "POST /api/auth/email-otp/change-email":         row(400, 400, 400, 400, 400),
-  "POST /api/auth/change-password":                row(400, 400, 400, 400, 400),
+  "POST /api/auth/email-otp/request-email-change": row(400, 400, 400, 403, 400),
+  "POST /api/auth/email-otp/change-email":         row(400, 400, 400, 403, 400),
+  "POST /api/auth/change-password":                row(400, 400, 400, 403, 400),
 };
 
 const HUMAN_CHECKED = new Set(["POST /api/technicians/sign-up", "POST /api/requests", "POST /api/requests/track"]);
 
 const expectedStatus = (route: string, persona: Persona, cells: Cells): number => {
   if (persona === "banned") return cells.anonymous;
+  // a worker's SMS code alone opens what a visitor may do, and these three; everything else asks for the password (full-sign-in.guard.ts)
+  if (persona === "smsOnly") return cells.anonymous !== 401 && !route.includes("/api/auth/") && route !== "POST /api/requests" ? cells.anonymous
+    : ["GET /api/me", "GET /api/customer/credit-check", "POST /api/requests"].includes(route) ? cells.approved : 403;
   if (persona === "customer") return EXTRA[route][0];
   if (persona === "suspended" || persona === "revoked") return EXTRA[route][1];
   return cells[persona];
@@ -437,10 +460,10 @@ describe("permission matrix", () => {
     agents.anonymous = request.agent(app.getHttpServer());
     agents.admin = (await adminWithTotp(app, "admin@example.test")).agent;
     agents.applicant = await signUpTechnician(app, "applicant@example.test");
-    const ok = await submittedTechnician(app, "approved@example.test");
-    await agents.admin.post(`/api/admin/applications/${ok.applicationId}/open`).set("Origin", ORIGIN);
-    await agents.admin.post(`/api/admin/applications/${ok.applicationId}/approve`).set("Origin", ORIGIN);
+    const ok = await approvedTechnician(app, agents.admin, "approved@example.test");
     agents.approved = ok.agent;
+    const { phoneNumber } = await prisma.user.findUniqueOrThrow({ where: { id: ok.userId } });
+    agents.smsOnly = (await customerAgent(app, phoneNumber!)).agent; // the same person, signed in on the website with the SMS code alone
     await createAdmin("nototp@example.test", "No TOTP", PASSWORD);
     agents.adminNoTotp = (await signIn(app, "nototp@example.test")).agent;
     for (const status of ["suspended", "revoked"] as const) {
@@ -449,7 +472,7 @@ describe("permission matrix", () => {
       await agents.admin.post(`/api/admin/applications/${t.applicationId}/approve`).set("Origin", ORIGIN);
       await agents.admin.post(`/api/admin/applications/${t.applicationId}/${status === "suspended" ? "suspend" : "revoke"}`).set("Origin", ORIGIN).send({ reason: "test" });
       assert.equal((await t.agent.get("/api/me")).status, 401, "the move ends the old session");
-      agents[status] = (await signIn(app, `${status}@example.test`)).agent;
+      agents[status] = (await signInFull(app, `${status}@example.test`)).agent;
     }
     // Banned with the session still alive (the flag set directly, as a CLI or database edit would): must be refused at once.
     const banned = await submittedTechnician(app, "banned@example.test");
@@ -485,9 +508,9 @@ describe("permission matrix", () => {
     }
   }
 
-  it("the TOTP refusal says why", async () => {
+  it("the refusal of a sign-in without its second proof says why", async () => {
     const res = await agents.adminNoTotp.get("/api/admin/audit");
-    assert.match(JSON.stringify(res.body), /TOTP_REQUIRED/);
+    assert.match(JSON.stringify(res.body), /MORE_PROOF/);
   });
   it("a banned user cannot sign in either, and the open session is ended", async () => {
     assert.equal((await signIn(app, "banned@example.test")).status, 403);
