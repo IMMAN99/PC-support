@@ -1,6 +1,6 @@
 import { useState, type FormEvent, type ReactNode } from "react";
 import { Link } from "react-router";
-import { api, faDigits, latinDigits } from "../api";
+import { api, ApiError, faDigits, latinDigits } from "../api";
 import { errorText } from "../fa";
 import { useSession, type Me } from "../session";
 import { FreshError as AccountError } from "./FreshError";
@@ -85,8 +85,10 @@ function EmailSection({ open, onOpen, onClose, needed }: Edit) {
   const [newEmail, setNewEmail] = useState("");
   const [sentTo, setSentTo] = useState<string | null>(null);
   const [code, setCode] = useState("");
+  const [asked, setAsked] = useState(false), [password, setPassword] = useState("");
   const [done, setDone] = useState("");
   const act = useAction();
+  const proof = asked ? { password } : {};
   async function remove() {
     if (!await ask({ title: "ایمیل حذف شود؟", message: "اگر شماره‌ات را از دست بدهی، دیگر با ایمیل نمی‌توانی حسابت را پس بگیری.", confirmLabel: "حذف ایمیل", destructive: true })) return;
     await act.run(async () => { await api("/api/account/email", { method: "DELETE" }); await refresh(); setDone("ایمیل حذف شد."); onClose(); });
@@ -96,16 +98,17 @@ function EmailSection({ open, onOpen, onClose, needed }: Edit) {
     setDone("");
     const to = newEmail.trim();
     await act.run(async () => {
-      await api("/api/auth/email-otp/request-email-change", { humanCheck: true, method: "POST", json: { newEmail: to } });
+      try { await api("/api/auth/email-otp/request-email-change", { humanCheck: true, method: "POST", json: { newEmail: to, ...proof } }); }
+      catch (e) { if (e instanceof ApiError && e.code === "PASSWORD_FOR_EMAIL") { setAsked(true); return; } throw e; }   // signed in with an SMS code alone
       setSentTo(to);
     });
   }
   async function confirm(e: FormEvent) {
     e.preventDefault();
     await act.run(async () => {
-      await api("/api/auth/email-otp/change-email", { method: "POST", json: { newEmail: sentTo, otp: latinDigits(code.trim()) } });
+      await api("/api/auth/email-otp/change-email", { method: "POST", json: { newEmail: sentTo, otp: latinDigits(code.trim()), ...proof } });
       await refresh();
-      setSentTo(null); setNewEmail(""); setCode(""); setDone(email ? "ایمیل عوض شد." : "ایمیل ثبت شد."); onClose();
+      setSentTo(null); setNewEmail(""); setCode(""); setAsked(false); setPassword(""); setDone(email ? "ایمیل عوض شد." : "ایمیل ثبت شد."); onClose();
     });
   }
   return (
@@ -117,6 +120,8 @@ function EmailSection({ open, onOpen, onClose, needed }: Edit) {
         <form onSubmit={send}>
           <label className="field"><span>ایمیل جدید</span>
             <input type="email" dir="ltr" required maxLength={254} value={newEmail} onChange={(e) => setNewEmail(e.target.value)} /></label>
+          {asked && <label className="field"><span>برای ثبت ایمیل تازه، رمزت را بنویس.</span>
+            <input type="password" dir="ltr" autoComplete="current-password" autoFocus required maxLength={128} value={password} onChange={(e) => setPassword(e.target.value)} /></label>}
           <AccountError error={act.error} />
           <div className="row"><button className="btn-ghost" disabled={act.busy}>ارسال کد</button>
             {!needed && <button type="button" className="btn-ghost" onClick={onClose}>انصراف</button>}

@@ -2,12 +2,13 @@ import "./env.js";
 import { after, before, beforeEach, describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { access } from "node:fs/promises";
+import { access, readdir } from "node:fs/promises";
 import { join } from "node:path";
 import type { INestApplication } from "@nestjs/common";
+import { eraseApplication } from "../src/applications/account.js";
 import { config } from "../src/config.js";
 import { eraseStaleApplicants } from "../src/retention/retention.js";
-import { adminWithTotp, type Agent, approvedTechnician, completeDraft, createAdmin, createRequest, customerAgent, lastOutbox, makeApp, ORIGIN, PASSWORD, prisma, request, resetAll, signIn,
+import { adminWithTotp, oldApplicant, fixture, type Agent, approvedTechnician, completeDraft, createAdmin, createRequest, customerAgent, lastOutbox, makeApp, ORIGIN, PASSWORD, prisma, request, resetAll, signIn,
   signInFull, signUpTechnician, submittedTechnician, withHumanCheck } from "./helpers.js";
 
 const START = "/api/applications/me/start", YES = { acceptTerms: true, acceptPrivacy: true };
@@ -158,6 +159,40 @@ describe("joining as a technician from a customer account", () => {
     await assert.rejects(access(join(config.storageDir, file)));
   });
 
+  it("an account from the former sign-up: the emailed link signs in, and so does a password reset from the same mailbox", async () => {
+    const http = () => request(app.getHttpServer());
+    for (const mail of ["old-link@example.test", "old-reset@example.test"]) {
+      await oldApplicant(app, mail);
+      await prisma.user.update({ where: { email: mail }, data: { emailVerified: false } });
+      assert.notEqual((await signIn(app, mail)).status, 200, "not before the email is confirmed");
+    }
+    await withHumanCheck(http().post("/api/auth/send-verification-email")).set("Origin", ORIGIN).send({ email: "old-link@example.test" });
+    const link = new URL((await lastOutbox("old-link@example.test", "email")).body.match(/https?:\/\/\S+/)![0]), agent = request.agent(app.getHttpServer());
+    assert.equal(link.origin, config.portalUrl); // the session cookie must land on the portal, not on the website
+    await agent.get(link.pathname + link.search);
+    assert.equal((await agent.get("/api/me")).body.email, "old-link@example.test");
+    assert.equal((await signIn(app, "old-link@example.test")).status, 200);
+
+    await withHumanCheck(http().post("/api/auth/request-password-reset")).set("Origin", ORIGIN).send({ email: "old-reset@example.test", redirectTo: "http://127.0.0.1:5173/reset" });
+    const token = (await lastOutbox("old-reset@example.test", "email", /reset-password/)).body.match(/reset-password\/([^?\s]+)/)![1];
+    assert.equal((await http().post("/api/auth/reset-password").set("Origin", ORIGIN).send({ token, newPassword: "a-new-long-password-9" })).status, 200);
+    assert.equal((await signIn(app, "old-reset@example.test", "a-new-long-password-9")).status, 200);
+  });
+
+  it("a document that arrives while the account is being deleted is not kept", async () => {
+    const t = await submittedTechnician(app, "join-late@example.test");
+    await prisma.technicianApplication.update({ where: { userId: t.userId }, data: { status: "draft" } });
+    const before = (await readdir(config.storageDir)).length, real = prisma.technicianDocument.count;
+    // the count comes after the check of the status and before the file is written
+    (prisma.technicianDocument as any).count = async (a: any) => { (prisma.technicianDocument as any).count = real; await prisma.$transaction((tx) => eraseApplication(tx, t.userId)); return 0; };
+    try {
+      const res = await t.agent.post("/api/applications/me/documents").set("Origin", ORIGIN).field("type", "national_id").attach("file", fixture("national-id-sample.jpg"), "id.jpg");
+      assert.equal(res.status, 404, JSON.stringify(res.body));
+    } finally { (prisma.technicianDocument as any).count = real; }
+    assert.equal(await prisma.technicianDocument.count({ where: { userId: t.userId } }), 0);
+    assert.ok((await readdir(config.storageDir)).length <= before);
+  });
+
   it("the migration: applicants with a confirmed email become customers, nobody else changes", async () => {
     const sql = readFileSync(new URL("../../prisma/migrations/20270101090000_applicants_are_customers/migration.sql", import.meta.url), "utf8");
     const all = ["contact_unverified", "draft", ...PENDING, "rejected", "withdrawn", "approved", "suspended", "revoked"] as const;
@@ -165,10 +200,15 @@ describe("joining as a technician from a customer account", () => {
     const add = async (s: (typeof all)[number], v: boolean, key?: string) => { const userId = await make(s, v, key); await prisma.technicianApplication.create({ data: { userId, status: s } }); return userId; };
     for (const s of all) for (const v of [true, false]) await add(s, v);
     const once = await add("draft", true, "once"); // approved long ago
+    for (const userId of ["mig-withdrawn-true", "mig-approved-true"]) await prisma.changeRequest.create({ data: { userId, subject: "name", note: "x", newName: "نام" } });
     await prisma.auditLog.create({ data: { action: "application.approved", target: once } });
     await prisma.$executeRawUnsafe(sql);
     const customers = (await prisma.user.findMany({ where: { id: { startsWith: "mig-" }, role: "customer" }, select: { id: true } })).map((u) => u.id).sort();
     assert.deepEqual(customers, ["contact_unverified", "draft", ...PENDING, "rejected", "withdrawn"].map((s) => `mig-${s}-true`).sort());
+    // the 12-month clean-up of customers finds them by this row
+    assert.deepEqual((await prisma.customerProfile.findMany({ where: { userId: { startsWith: "mig-" } }, select: { userId: true } })).map((p) => p.userId).sort(), customers);
+    // a customer changes the name in the account: an old request must not overwrite it later
+    assert.deepEqual((await prisma.changeRequest.findMany({ where: { userId: { startsWith: "mig-" } }, orderBy: { userId: "asc" }, select: { status: true } })).map((r) => r.status), ["open", "withdrawn"]);
     assert.equal((await prisma.user.findUniqueOrThrow({ where: { email: "join-admin@example.test" } })).role, "admin");
   });
 });

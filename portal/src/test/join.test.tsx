@@ -45,6 +45,14 @@ describe("the name page after a first sign-in", () => {
     expect(sent("PATCH", "/api/customer/me")).toEqual([{ name: "سارا محمدی" }]);
   });
 
+  it("a sign-in that is too old for an email keeps the page they came for", async () => {
+    routes["POST /api/auth/email-otp/request-email-change"] = () => [403, { code: "FRESH_SIGN_IN_REQUIRED", message: "FRESH_SIGN_IN_REQUIRED" }];
+    show("/customer/credits?plan=home");
+    await screen.findByRole("heading", { name: "خوش آمدی، یک قدم مانده" });
+    type("نام و نام خانوادگی", "سارا محمدی"); type(/^ایمیل/, "s@test.example"); click("ادامه");
+    await waitFor(() => expect(at).toBe(`/login?next=${encodeURIComponent("/customer/credits?plan=home")}`));
+  });
+
   it("a typed email is confirmed by its code; «بعداً» skips it and the name stays", async () => {
     routes["POST /api/auth/email-otp/request-email-change"] = () => [200, { success: true }];
     routes["POST /api/auth/email-otp/change-email"] = () => [400, { code: "INVALID_OTP", message: "Invalid OTP" }];

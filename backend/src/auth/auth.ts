@@ -1,3 +1,4 @@
+import { HttpException } from "@nestjs/common";
 import { betterAuth } from "better-auth";
 import { prismaAdapter } from "better-auth/adapters/prisma";
 import { APIError, createAuthMiddleware } from "better-auth/api";
@@ -8,6 +9,7 @@ import { writeAudit } from "../audit/audit.js";
 import { sendEmail, sendSmsCode } from "../messaging/messaging.js";
 import { promoteWhenContactVerified } from "../applications/transitions.js";
 import { beginSend, checkCodeLimit, endSend, recordCodeSent } from "../customers/code-limit.js";
+import { checkPassword } from "./check-password.js";
 import { codeKey, customerEmail, humanCheck, ipOf, MOBILE_RE } from "./codes.js";
 import { changeNumber, endResetLinks, realEmail, tellNumberChanged, tellPasswordChanged } from "./number-change.js";
 import { hashPassword, verifyPassword } from "./password.js";
@@ -176,6 +178,17 @@ export const auth = betterAuth({
         const firstMobileCheck = ctx.path === "/phone-number/verify" && !(current?.user as { phoneNumberVerified?: boolean | null } | undefined)?.phoneNumberVerified;
         if (current && !firstMobileCheck && !isFresh(current.session)) {
           throw new APIError("FORBIDDEN", { code: "FRESH_SIGN_IN_REQUIRED", message: "FRESH_SIGN_IN_REQUIRED" });
+        }
+      }
+      if (overHttp && ctx.path.startsWith("/email-otp/")) {   // the email resets the password, so an SMS code alone must not choose a new one
+        const session = await getSessionFromHeaders(ctx.headers), proofs = parse((session?.session as { proofs?: string } | undefined)?.proofs);
+        if (session && !proofs.includes("password") && !proofs.includes("app") && await prisma.account.count({ where: { userId: session.user.id, providerId: "credential", password: { not: null } } })) {
+          const password = (ctx.body as { password?: unknown } | undefined)?.password;
+          if (password === undefined) throw new APIError("FORBIDDEN", { code: "PASSWORD_FOR_EMAIL", message: "PASSWORD_FOR_EMAIL" });
+          await checkPassword(session.user.id, password, ipOf(ctx.headers)).catch((e: unknown) => {
+            if (!(e instanceof HttpException)) throw e;
+            throw new APIError(e.getStatus() === 429 ? "TOO_MANY_REQUESTS" : "BAD_REQUEST", { code: e.message, message: e.message });
+          });
         }
       }
       if (ctx.path === "/two-factor/disable" || ctx.path === "/two-factor/enable") {

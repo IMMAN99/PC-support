@@ -17,8 +17,9 @@ export function Welcome() {
   const [code, setCode] = useState("");
   const { busy, error, run, setError } = useAction();
   if (loading) return null;
-  if (!me) return <Navigate to="/login" replace />;
-  const after = nextPage(params.get("next")) ?? homeFor(me);
+  const next = nextPage(params.get("next"));
+  if (!me) return <Navigate to={next ? `/login?next=${encodeURIComponent(next)}` : "/login"} replace />;
+  const after = next ?? homeFor(me);
   if (!me.nameNeeded) return <Navigate to={after === "/welcome" ? homeFor(me) : after} replace />;
   const finish = async () => { await refresh(); navigate(after, { replace: true }); };
 

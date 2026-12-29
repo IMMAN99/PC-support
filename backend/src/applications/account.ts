@@ -17,6 +17,7 @@ export async function missingInAccount(userId: string, db: Pick<Prisma.Transacti
 /** Removes an application with everything that hangs on it; the account stays. The rows have no link to the user row, so every deletion of an account calls this too.
  *  Returns the names of the files, to be removed after the commit. */
 export async function eraseApplication(tx: Prisma.TransactionClient, userId: string): Promise<string[]> {
+  await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${userId}))`; // an upload (addDocument) is in, or finds no application
   const docs = await tx.technicianDocument.findMany({ where: { userId }, select: { storedName: true } });
   const changes = await tx.changeRequest.findMany({ where: { userId, storedName: { not: null } }, select: { storedName: true } });
   await tx.technicianDocument.deleteMany({ where: { userId } });

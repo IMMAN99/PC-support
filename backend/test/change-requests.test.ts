@@ -5,7 +5,7 @@ import { existsSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import type { INestApplication } from "@nestjs/common";
 import { config } from "../src/config.js";
-import { adminWithTotp, approvedTechnician, createAdmin, customerAgent, fixture, makeApp, ORIGIN, PASSWORD, prisma, resetAll, signIn, signUpTechnician,
+import { adminWithTotp, approvedTechnician, createAdmin, customerAgent, fixture, makeApp, oldApplicant, ORIGIN, PASSWORD, prisma, resetAll, signIn, signUpTechnician,
   type Agent } from "./helpers.js";
 
 describe("change requests", () => {
@@ -83,6 +83,21 @@ describe("change requests", () => {
     assert.equal(res.body.newName, "نام تازه");
     assert.equal(res.body.hasFile, false);
     assert.equal((await send(t.agent, { subject: "name", note: "دوباره", newName: "نام دیگر" })).status, 409);
+  });
+
+  it("an account from the former sign-up, before approval: name requests only; document subjects → 403 NOT_APPROVED", async () => {
+    const pending = await oldApplicant(app, "pend@example.test");
+    const doc = await send(pending, { subject: "national_id", note: "x", file: jpg() });
+    assert.deepEqual([doc.status, doc.body.message, await prisma.changeRequest.count()], [403, "NOT_APPROVED", 0]);
+    const made = await send(pending, { subject: "name", note: "اشتباه تایپی", newName: "نام تازه" });
+    assert.equal(made.status, 201, JSON.stringify(made.body));
+    assert.equal((await send(pending, { subject: "name", note: "دوباره", newName: "نام دیگر" })).status, 409);
+    assert.equal((await post(pending, `/api/technician/change-requests/${made.body.id}/withdraw`)).status, 204);
+    assert.equal((await pending.get("/api/technician/change-requests")).body[0].status, "withdrawn");
+    assert.equal((await pending.get("/api/technician/account")).status, 403, "the account route stays approved-only");
+    const again = await send(pending, { subject: "name", note: "اشتباه تایپی", newName: "نام اصلاح‌شده" });
+    assert.equal((await post(admin, `/api/admin/change-requests/${again.body.id}/approve`)).status, 204);
+    assert.equal((await prisma.user.findUniqueOrThrow({ where: { email: "pend@example.test" } })).name, "نام اصلاح‌شده");
   });
 
   it("the change-request routes are for technicians only (customer, applicant and admin refused)", async () => {
