@@ -108,7 +108,7 @@ Open a new window with **⌘ + N** and go to the folder with `cd` each time.
 
 Use `npm run dev`, not `npm run preview`: a built portal leaves out the test messages, so you would never see the SMS codes.
 
-Stop any of them with **Control + C**. What to try next is in [`portal.md`](portal.md) (sections 3–3c): technician sign-up, admin review with TOTP, website requests and the customer panel. Test SMS codes appear in the admin page «پیام‌های آزمایشی».
+Stop any of them with **Control + C**. What to try next is in [`portal.md`](portal.md) (sections 3–3c): applying as a technician, admin review with TOTP, website requests and the customer panel. Test SMS codes appear in the admin page «پیام‌های آزمایشی».
 
 ## Troubleshooting
 

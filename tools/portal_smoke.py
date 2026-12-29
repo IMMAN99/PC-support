@@ -12,7 +12,7 @@ Creates a throwaway admin and technician in the DEVELOPMENT database (emails *@s
 with a fresh 0912… number. Codes are read only through the signed-in admin (GET /api/dev/outbox), never on customer pages.
 Uses only synthetic documents. Run from the repository root:  python3 tools/portal_smoke.py [--shots DIR]
 """
-import argparse, base64, hashlib, hmac, os, struct, subprocess, sys, time
+import argparse, base64, hashlib, hmac, os, re, struct, subprocess, sys, time
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from urllib.parse import parse_qs, unquote, urlparse
@@ -139,14 +139,15 @@ def main():
         # ---- technician: signs in by SMS like a customer, gives a name, completes the account and starts the application
         tech = browser.new_context(viewport={"width": 1280, "height": 900}, locale="fa-IR").new_page()
         tech.goto(f"{PORTAL}/signup")                      # the old address leads to the form, and that asks for the sign-in first
-        tech.wait_for_url("**/login?next=*")
+        tech.wait_for_url(re.compile(r"/login\?"))
         shot(tech, "01-join-login")
         tech.get_by_label("شمارهٔ موبایل، نام کاربری یا ایمیل").fill("".join("۰۱۲۳۴۵۶۷۸۹"[int(c)] for c in mobile))  # Persian digits on purpose
         tech.get_by_role("button", name="ادامه").click()
         tech_code["at"] = time.time()
         tech.get_by_text("کد به").wait_for()
         tech.get_by_label("رقم ۱ از ۶").fill(newest_code(mobile))
-        tech.wait_for_url("**/welcome?next=*")
+        tech.get_by_role("button", name="تأیید", exact=True).click()
+        tech.wait_for_url(re.compile(r"/welcome\?"))
         tech.get_by_label("نام و نام خانوادگی").fill("کارشناس آزمایشی")
         shot(tech, "02-welcome")
         tech.get_by_role("button", name="ادامه").click()
@@ -224,7 +225,7 @@ def main():
         def sms_codes(phone):
             """Development outbox, read as the signed-in admin (the admin-only list), newest first."""
             rows = admin.evaluate("fetch('/api/dev/outbox').then(r => r.json())")
-            return [m["body"] for m in rows if m["channel"] == "sms" and m["recipient"] == phone]
+            return [m["body"] for m in rows if m["channel"] == "sms" and m["recipient"] == phone and m["body"].isdigit()]   # not the news about a request
 
         def wait_code(phone, before):
             for _ in range(50):
@@ -243,12 +244,9 @@ def main():
             tech_code["at"] = time.time()
             page.get_by_role("button", name="تأیید", exact=True).click()
 
-        # ---- technician: from approval on the password is needed too (this sign-in began with the emailed link, and proved the number);
-        #      the wording never claims identity verification
+        # ---- technician: this sign-in proved the number and the new password, so approval opens the work at once
+        #      (a sign-in with one of them is asked for the other: second_step below). The wording never claims identity verification
         tech.goto(f"{PORTAL}/apply")
-        tech.wait_for_url("**/login?next=%2Fapply")
-        tech.get_by_label("رمز عبور").fill(PASSWORD)
-        tech.get_by_role("button", name="ورود", exact=True).click()
         expect(tech.get_by_text("مدارکت توسط مدیر بررسی شد")).to_be_visible()
         assert "هویت احراز" not in tech.content()
         tech.get_by_role("link", name="رفتن به صف درخواست‌ها").click()
@@ -332,6 +330,7 @@ def main():
         shot(tech, "07-technician-queue")
         card.get_by_role("button", name="برداشتن").click()
         tech.wait_for_url("**/technician/requests/**")
+        tech.get_by_role("button", name="نمایش شماره").click()
         expect(tech.get_by_role("link", name=cust_fa)).to_be_visible()
         tech.get_by_role("button", name="شروع کار").click()
         expect(tech.locator(".badge", has_text="در حال انجام")).to_be_visible()
@@ -437,7 +436,7 @@ def main():
         cust.goto(f"{PORTAL}/customer/new")
         expect(cust.get_by_label("نام و نام خانوادگی")).to_have_value("مشتری آزمایشی دود")   # pre-filled from the profile
         cust.get_by_label("مشکلت را کوتاه بنویس").fill("صدای سیستم قطع است")
-        cust.get_by_role("checkbox").check()
+        cust.get_by_role("checkbox", name="اجازه می‌دهم").check()
         shot(cust, "09a-customer-new")
         cust.get_by_role("button", name="ثبت درخواست").click()
         cust.wait_for_url("**/customer/requests/PC-*")

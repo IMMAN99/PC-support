@@ -23,7 +23,7 @@ function sendInBackground(p: Promise<void>): void {
 }
 
 // Endpoints from Better Auth plugins that this project does not use: they would allow
-// password-less sign-in (phone or email OTP) or bypass the technician sign-up rules. Email OTP is only for
+// password-less sign-in (phone or email OTP) or bypass the technician rules of an application. Email OTP is only for
 // changing the email. Admins cannot rename accounts either: names change only by change request (T-2).
 const BLOCKED_PATHS = ["/sign-in/phone-number", "/phone-number/request-password-reset", "/phone-number/reset-password",
   "/email-otp/send-verification-otp", "/email-otp/verify-email", "/email-otp/check-verification-otp",
@@ -82,11 +82,9 @@ export const auth = betterAuth({
   database: prismaAdapter(prisma, { provider: "postgresql" }),
   emailAndPassword: {
     enabled: true,
-    // Sign-up runs only through POST /api/technicians/sign-up (it records policy consent); the
-    // public Better Auth route is refused in the hook below.
+    // Nobody signs up with an email: accounts start with an SMS code, and the public route is refused in the hook below.
     minPasswordLength: 12,
     password: { hash: hashPassword, verify: verifyPassword },
-    // No session at sign-up, so the library gives a taken email the same answer as a new one (audit N-7); the emailed link signs in.
     autoSignIn: false,
     revokeSessionsOnPasswordReset: true,
     // The reset link reached the mailbox, which is all that email verification proves: the way in for someone who lost the first link.
@@ -343,7 +341,7 @@ export const auth = betterAuth({
       create: {
         before: async (user, ctx) => {
           if (!user.email.endsWith("@customer.invalid")) return;
-          // Only the SMS-code sign-up may create a customer; a technician sign-up cannot take a customer's placeholder.
+          // Only the SMS code may create a customer; no other way takes the placeholder of one.
           if (ctx?.path !== "/phone-number/verify" && ctx?.path !== "/login/prove") throw new APIError("BAD_REQUEST", { message: "INVALID_EMAIL" });
           return { data: { ...user, role: "customer" } };
         },
