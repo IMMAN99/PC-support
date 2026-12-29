@@ -5,6 +5,8 @@ export interface Me {
   id: string; email: string; name: string; role: string; isSenior: boolean; twoFactorEnabled: boolean; numberNeeded?: boolean; isOwner?: boolean;
   /** A proof is still missing: only the login page opens. setup: a worker with no second way yet. */
   more?: boolean; setup?: boolean;
+  /** «ورود و امنیت»: a customer may have no password; the SMS second step a customer switched on; the email is their own and confirmed. */
+  hasPassword?: boolean; smsStep?: boolean; emailConfirmed?: boolean;
   username: string | null; displayUsername: string | null; phoneNumber: string | null;
   /** Only for technicians; null for everyone else. */
   applicationStatus: string | null;

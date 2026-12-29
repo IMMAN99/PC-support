@@ -4,8 +4,9 @@ import { createPortal } from "react-dom";
 import QRCode from "qrcode";
 import { api, faDigits, latinDigits } from "../api";
 import { homeFor, useSession } from "../session";
-import { ErrorNote, useAction } from "../components/ui";
-import { MobileSection } from "./Account";
+import { FreshError as ErrorNote } from "../components/FreshError";
+import { Card, useAction } from "../components/ui";
+import { MobileSection } from "../components/Security";
 
 const STEPS = ["اسکن", "کدهای پشتیبان", "تأیید"];
 const QR_ALT = "کد QR برای افزودن حساب به برنامهٔ Authenticator";
@@ -25,25 +26,27 @@ export function Setup() {
   const { me, loading } = useSession();
   const [app, setApp] = useState(false);
   const needed = useRef(false);
+  const navigate = useNavigate();
   if (loading) return <main><p className="muted">در حال بارگذاری…</p></main>;
   if (me?.setup) needed.current = true;
   if (!me || (me.more && !me.setup)) return <Navigate to="/login?next=%2Fsetup" replace />;
-  if (me.role === "customer" || (needed.current && !me.setup) || me.twoFactorEnabled) return <Navigate to={homeFor(me)} replace />;
+  // asked for on «ورود و امنیت», it leads back there; a worker who had to do it goes on to work
+  const after = needed.current ? homeFor(me) : me.role === "customer" ? "/customer/info" : me.role === "admin" ? "/admin/account" : "/technician/account";
+  if ((needed.current && !me.setup) || me.twoFactorEnabled || me.hasPassword === false) return <Navigate to={after} replace />;
   const number = me.setup && !me.phoneNumber;   // an owner with a number still needs the app
-  if (!number || app) return <AppSetup onBack={number ? () => setApp(false) : undefined} />;
+  if (!number || app) return <AppSetup back={number ? { text: "به‌جایش شمارهٔ موبایلم را تأیید می‌کنم", go: () => setApp(false) } : me.setup ? undefined : { text: "انصراف", go: () => navigate(after) }} />;
   return (
     <main className="narrow">
       <h1>یک راه دوم برای ورود بساز</h1>
       <p className="lead">برای بخش‌های کاری، رمز به‌تنهایی کافی نیست. شمارهٔ موبایلت را تأیید کن یا برنامهٔ کدساز را فعال کن.</p>
-      <MobileSection open quiet onOpen={() => {}} />
+      <Card title="موبایل" icon="phone"><MobileSection open quiet onOpen={() => {}} /></Card>
       <button type="button" className="btn-ghost" onClick={() => setApp(true)}>برنامهٔ کدساز را فعال می‌کنم</button>
     </main>
   );
 }
 
-function AppSetup({ onBack }: { onBack?: () => void }) {
+function AppSetup({ back }: { back?: { text: string; go: () => void } }) {
   const { refresh } = useSession();
-  const navigate = useNavigate();
   const act = useAction();
   const [password, setPassword] = useState("");
   const [setup, setSetup] = useState<{ totpURI: string; backupCodes: string[] } | null>(null);
@@ -98,8 +101,7 @@ function AppSetup({ onBack }: { onBack?: () => void }) {
     e.preventDefault();
     await act.run(async () => {
       await api("/api/auth/two-factor/verify-totp", { method: "POST", json: { code: digits.join("") } });
-      const m = await refresh();
-      if (m) navigate(homeFor(m), { replace: true });
+      await refresh();   // Setup leads on: the app is on now
     });
   }
 
@@ -114,7 +116,7 @@ function AppSetup({ onBack }: { onBack?: () => void }) {
               <input type="password" dir="ltr" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} /></label>
             <ErrorNote error={act.error} />
             <button className="btn-primary block" disabled={act.busy}>ادامه</button>
-            {onBack && <button type="button" className="btn-ghost block" onClick={onBack}>به‌جایش شمارهٔ موبایلم را تأیید می‌کنم</button>}
+            {back && <button type="button" className="btn-ghost block" onClick={back.go}>{back.text}</button>}
           </form>
         ) : (
           <div className="card totp">

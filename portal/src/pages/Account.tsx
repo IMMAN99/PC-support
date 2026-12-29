@@ -1,25 +1,25 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { Link } from "react-router";
-import { api, ApiError, faDigits, latinDigits } from "../api";
+import { api, ApiError, faDigits } from "../api";
 import { CR_STATUS, CR_SUBJECT, SKILLS, STAFF_ROLE, STAFF_ROLE_JOB, TOOLS } from "../fa";
 import { usePermissions, useSession } from "../session";
 import { FreshError as AccountError } from "../components/FreshError";
-import { Card, DevMessages, ErrorNote, NoCodeHint, useAction, StatusBadge } from "../components/ui";
+import { MobileSection, Security } from "../components/Security";
+import { Card, ErrorNote, useAction, StatusBadge } from "../components/ui";
 
 /** «اطلاعات من» for technicians and admins (spec §4): name read-only; username, email, mobile and password by the owner. */
 export function Account() {
   const { me } = useSession();
   const { roles } = usePermissions();
-  const [editing, setEditing] = useState<Section | null>(me?.numberNeeded ? "mobile" : null);   // DES-15: one section is editable at a time
+  const [mobileOpen, setMobileOpen] = useState(!!me?.numberNeeded);
   const [first] = useState(!!me?.numberNeeded);   // the number form stays on top until the person leaves the page
   if (!me) return null; // Require only renders this page for a signed-in technician or admin
-  const edit = (k: Section): Edit => ({ open: editing === k, onOpen: () => setEditing(k), onClose: () => setEditing((c) => (c === k ? null : c)) });
   return (
     <main className="form">
       <h1>اطلاعات من</h1>
       {first && <div className={me.numberNeeded ? "note" : "note ok"} role="status">{me.numberNeeded ? "برای شروع کار، اول شمارهٔ موبایلت را تأیید کن. تا آن موقع بخش‌های کاری بسته است."
         : <>شماره‌ات تأیید شد. <Link to="/admin/start">رفتن به کارها</Link></>}</div>}
-      {first && <MobileSection {...edit("mobile")} quiet />}
+      {first && <Card title="موبایل" icon="phone"><MobileSection open={mobileOpen} onOpen={() => setMobileOpen(true)} onClose={() => setMobileOpen(false)} quiet /></Card>}
       <Card title="نام" icon="user">
         <p>{faDigits(me.name)}</p>
         {me.role === "technician" && <p className="muted small">برای اصلاح نام درخواست اصلاح بفرست.</p>}
@@ -28,194 +28,9 @@ export function Account() {
         <ul className="plain">{roles.map((r) => <li key={r}><strong>{STAFF_ROLE[r] ?? r}</strong><span className="muted small"> · {STAFF_ROLE_JOB[r] ?? ""}</span></li>)}</ul>
         <p className="muted small">اگر بخشی در منو نیست، نقش‌هایت به آن دسترسی ندارند؛ از مدیر کل بخواه نقشت را عوض کند.</p>
       </Card>}
-      <UsernameSection {...edit("username")} />
-      <EmailSection {...edit("email")} />
-      {!first && <MobileSection {...edit("mobile")} />}
-      <PasswordSection {...edit("password")} />
+      <Security withoutMobile={first} />
       {me.role === "technician" && (me.applicationStatus === "approved" ? <><WorkProfileSection /><ChangeRequestsSection approved /></> : <ChangeRequestsSection approved={false} />)}
     </main>
-  );
-}
-
-type Section = "username" | "email" | "mobile" | "password";
-interface Edit { open: boolean; onOpen: () => void; onClose: () => void }
-const EditButton = ({ what, onOpen }: { what: string; onOpen: () => void }) =>
-  <button type="button" className="btn-ghost" aria-label={`ویرایش ${what}`} onClick={onOpen}>ویرایش</button>;
-
-function UsernameSection({ open, onOpen, onClose }: Edit) {
-  const { me, refresh } = useSession();
-  const [username, setUsername] = useState(me?.displayUsername ?? "");
-  const [saved, setSaved] = useState(false);
-  const act = useAction();
-  async function save(e: FormEvent) {
-    e.preventDefault();
-    setSaved(false);
-    const typed = username.trim();
-    await act.run(async () => {
-      await api("/api/auth/update-user", { method: "POST", json: { username: typed, displayUsername: typed } });
-      await refresh();
-      setSaved(true); onClose();
-    });
-  }
-  return (
-    <Card title="نام کاربری" icon="user">
-      {!open ? <div className="spread"><p className="mono">{me?.displayUsername}</p><EditButton what="نام کاربری" onOpen={() => { setSaved(false); onOpen(); }} /></div> : <form onSubmit={save}>
-        <label className="field"><span>نام کاربری</span>
-          <input type="text" dir="ltr" required minLength={3} maxLength={30} value={username} onChange={(e) => setUsername(e.target.value)} /></label>
-        <AccountError error={act.error} />
-        <div className="row"><button className="btn-ghost" disabled={act.busy}>ذخیرهٔ نام کاربری</button>
-          <button type="button" className="btn-ghost" onClick={onClose}>انصراف</button></div>
-      </form>}
-      {saved && !open && <div className="note ok" role="status">ذخیره شد.</div>}
-    </Card>
-  );
-}
-
-function EmailSection({ open, onOpen, onClose }: Edit) {
-  const { me, refresh } = useSession();
-  const [newEmail, setNewEmail] = useState("");
-  const [sentTo, setSentTo] = useState<string | null>(null);
-  const [code, setCode] = useState("");
-  const [done, setDone] = useState(false);
-  const act = useAction();
-  async function send(e: FormEvent) {
-    e.preventDefault();
-    setDone(false);
-    const to = newEmail.trim();
-    await act.run(async () => {
-      await api("/api/auth/email-otp/request-email-change", { method: "POST", json: { newEmail: to } });
-      setSentTo(to);
-    });
-  }
-  async function confirm(e: FormEvent) {
-    e.preventDefault();
-    await act.run(async () => {
-      await api("/api/auth/email-otp/change-email", { method: "POST", json: { newEmail: sentTo, otp: latinDigits(code.trim()) } });
-      await refresh();
-      setSentTo(null); setNewEmail(""); setCode(""); setDone(true); onClose();
-    });
-  }
-  return (
-    <Card title="ایمیل" icon="inbox">
-      <div className="spread"><p className="mono">{me?.email}</p>{!open && <EditButton what="ایمیل" onOpen={() => { setDone(false); onOpen(); }} />}</div>
-      {done && !open && <div className="note ok" role="status">ایمیل عوض شد.</div>}
-      {!open ? null : !sentTo ? (
-        <form onSubmit={send}>
-          <label className="field"><span>ایمیل جدید</span>
-            <input type="email" dir="ltr" required maxLength={254} value={newEmail} onChange={(e) => setNewEmail(e.target.value)} /></label>
-          <AccountError error={act.error} />
-          <div className="row"><button className="btn-ghost" disabled={act.busy}>ارسال کد</button>
-            <button type="button" className="btn-ghost" onClick={onClose}>انصراف</button></div>
-        </form>
-      ) : (
-        <form onSubmit={confirm}>
-          {/* The server answers the same for a taken address (no enumeration), so the wording cannot promise delivery. */}
-          <p className="muted small">اگر <span className="mono">{sentTo}</span> برای حساب دیگری ثبت نشده باشد، کد ۶ رقمی به آن فرستاده شد. کد ۵ دقیقه اعتبار دارد. بعد از تغییر، به ایمیل فعلی‌ات خبر می‌دهیم.</p>
-          <label className="field"><span>کد ایمیل</span>
-            <input type="text" dir="ltr" inputMode="numeric" autoComplete="one-time-code" required value={code} onChange={(e) => setCode(e.target.value)} /></label>
-          <AccountError error={act.error} />
-          <div className="row">
-            <button className="btn-ghost" disabled={act.busy}>تأیید ایمیل</button>
-            <button type="button" className="btn-ghost" onClick={() => { setSentTo(null); setCode(""); act.setError(null); }}>ایمیل دیگر</button>
-          </div>
-        </form>
-      )}
-    </Card>
-  );
-}
-
-export function MobileSection({ open, onOpen, onClose, quiet }: Omit<Edit, "onClose"> & { onClose?: () => void; quiet?: boolean }) {
-  const { me, refresh } = useSession();
-  const [mobile, setMobile] = useState("");
-  const [sentTo, setSentTo] = useState<string | null>(null);
-  const [code, setCode] = useState("");
-  const [done, setDone] = useState(false);
-  const [tick, setTick] = useState(0);
-  const act = useAction();
-  async function send(e: FormEvent) {
-    e.preventDefault();
-    setDone(false);
-    const n = latinDigits(mobile.trim());
-    if (!/^09\d{9}$/.test(n)) { act.setError(new Error("bad")); return; }
-    await act.run(async () => {
-      await api("/api/auth/phone-number/send-otp", { humanCheck: true, method: "POST", json: { phoneNumber: n } });
-      setSentTo(n); setTick((t) => t + 1);
-    });
-  }
-  async function confirm(e: FormEvent) {
-    e.preventDefault();
-    await act.run(async () => {
-      await api("/api/auth/phone-number/verify", { method: "POST", json: { phoneNumber: sentTo, code: latinDigits(code.trim()), updatePhoneNumber: true } });
-      await refresh();
-      setSentTo(null); setMobile(""); setCode(""); setDone(true); onClose?.();
-    });
-  }
-  return (
-    <Card title="موبایل" icon="phone">
-      <div className="spread"><p className="mono">{me?.phoneNumber ? faDigits(me.phoneNumber) : "ثبت نشده"}</p>{!open && <EditButton what="موبایل" onOpen={() => { setDone(false); onOpen(); }} />}</div>
-      {done && !open && !quiet && <div className="note ok" role="status">شمارهٔ موبایل عوض شد.</div>}
-      {!open ? null : !sentTo ? (
-        <form onSubmit={send}>
-          <label className="field"><span>{me?.phoneNumber ? "شمارهٔ موبایل جدید" : "شمارهٔ موبایل"}</span>
-            <input type="tel" dir="ltr" inputMode="tel" placeholder="09xxxxxxxxx" required value={mobile} onChange={(e) => setMobile(e.target.value)} /></label>
-          {act.error instanceof Error && act.error.message === "bad"
-            ? <div className="note bad" role="alert">شمارهٔ موبایل را درست وارد کن؛ ۱۱ رقم و با ۰۹ شروع شود.</div>
-            : <AccountError error={act.error} />}
-          <div className="row"><button className="btn-ghost" disabled={act.busy}>ارسال کد</button>
-            {onClose && <button type="button" className="btn-ghost" onClick={onClose}>انصراف</button>}</div>
-        </form>
-      ) : (
-        <form onSubmit={confirm}>
-          <p className="muted small">کد ۶ رقمی به <span className="mono">{sentTo}</span> فرستاده شد. کد ۵ دقیقه اعتبار دارد.</p>
-          <NoCodeHint />
-          <label className="field"><span>کد پیامک</span>
-            <input type="text" dir="ltr" inputMode="numeric" autoComplete="one-time-code" required value={code} onChange={(e) => setCode(e.target.value)} /></label>
-          <AccountError error={act.error} />
-          <div className="row">
-            <button className="btn-ghost" disabled={act.busy}>تأیید شماره</button>
-            <button type="button" className="btn-ghost" onClick={() => { setSentTo(null); setCode(""); act.setError(null); }}>شمارهٔ دیگر</button>
-          </div>
-        </form>
-      )}
-      <DevMessages phone={sentTo ?? undefined} refreshKey={tick} />
-    </Card>
-  );
-}
-
-const EMPTY_PASSWORDS = { current: "", next: "", repeat: "" };
-
-function PasswordSection({ open, onOpen, onClose }: Edit) {
-  const [f, setF] = useState(EMPTY_PASSWORDS);
-  const [done, setDone] = useState(false);
-  const [mismatch, setMismatch] = useState(false);
-  const act = useAction();
-  async function save(e: FormEvent) {
-    e.preventDefault();
-    setDone(false);
-    setMismatch(f.next !== f.repeat);
-    if (f.next !== f.repeat) return;
-    await act.run(async () => {
-      await api("/api/auth/change-password", { method: "POST", json: { currentPassword: f.current, newPassword: f.next } });
-      setF(EMPTY_PASSWORDS); setDone(true); onClose();
-    });
-  }
-  return (
-    <Card title="رمز عبور" icon="shield">
-      {!open ? <div className="spread"><p className="muted">رمز عبور تنظیم شده است.</p><EditButton what="رمز عبور" onOpen={() => { setDone(false); onOpen(); }} /></div> : <form onSubmit={save}>
-        <label className="field"><span>رمز فعلی</span>
-          <input type="password" autoComplete="current-password" required maxLength={128} value={f.current} onChange={(e) => setF({ ...f, current: e.target.value })} /></label>
-        <label className="field"><span>رمز جدید</span>
-          <input type="password" autoComplete="new-password" required minLength={12} maxLength={128} value={f.next} onChange={(e) => setF({ ...f, next: e.target.value })} /></label>
-        <label className="field"><span>تکرار رمز جدید</span>
-          <input type="password" autoComplete="new-password" required minLength={12} maxLength={128} value={f.repeat} onChange={(e) => setF({ ...f, repeat: e.target.value })} /></label>
-        <p className="muted small">حداقل ۱۲ حرف. بعد از تغییر رمز، از همهٔ دستگاه‌های دیگر خارج می‌شوی.</p>
-        {mismatch && <div className="note bad" role="alert">رمز جدید و تکرارش یکی نیستند.</div>}
-        <AccountError error={act.error} />
-        <div className="row"><button className="btn-ghost" disabled={act.busy}>تغییر رمز</button>
-          <button type="button" className="btn-ghost" onClick={onClose}>انصراف</button></div>
-      </form>}
-      {done && !open && <div className="note ok" role="status">رمز عوض شد. از بقیهٔ دستگاه‌ها خارج شدی.</div>}
-    </Card>
   );
 }
 
