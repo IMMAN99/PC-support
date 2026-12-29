@@ -149,6 +149,7 @@ const MATRIX: Record<string, Cells> = {
   "POST /api/requests/:id/visit/no-show":                row(401, 403, 404, 403, 404),
   "POST /api/requests/:id/move":                         row(401, 403, 404, 403, 404),
   "GET /api/human-check":                                row(200, 200, 200, 200, 200),
+  "POST /api/guide-questions":                           row(404, 404, 404, 404, 404), // switched off
   "GET /api/presence":                                   row(200, 200, 200, 200, 200),
   "GET /api/services":                                   row(200, 200, 200, 200, 200), // the public price list
   "GET /api/portal-link/start":                          row(200, 200, 200, 200, 200),
@@ -350,6 +351,7 @@ const EXTRA: Record<string, [number, number]> = {
   "POST /api/requests/:id/visit/no-show":                    [403, 403],
   "POST /api/requests/:id/move":                            [403, 403],
   "GET /api/human-check":                                   [200, 200],
+  "POST /api/guide-questions":                              [404, 404],
   "GET /api/presence":                                      [200, 200],
   "GET /api/services":                                      [200, 200],
   "GET /api/portal-link/start":                             [200, 200],
