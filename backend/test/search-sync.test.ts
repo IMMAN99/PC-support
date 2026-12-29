@@ -5,7 +5,7 @@ import type { INestApplication } from "@nestjs/common";
 import { eraseInactiveCustomers, eraseOldRequests } from "../src/retention/retention.js";
 import { searchKey } from "../src/search/normalize.js";
 import { adminWithTotp, approvedTechnician, createAdmin, createRequest, customerAgent, lastOutbox, makeApp, nextMobile, ORIGIN, PASSWORD,
-  prisma, REMOTE_REQUEST, resetAll, resetRequests, signUpTechnician, verifyContact, type Agent, withHumanCheck } from "./helpers.js";
+  prisma, REMOTE_REQUEST, resetAll, resetRequests, signUpTechnician, numberOf, oldApplicant, type Agent, withHumanCheck } from "./helpers.js";
 
 // Part S, spec §4: searchText is written only by database triggers. Each test drives one real write path and then checks
 // the column AND a raw LIKE (the way the search routes will read it).
@@ -54,13 +54,13 @@ describe("searchText follows every write path (spec §4)", () => {
   const patch = (agent: Agent, path: string, body: object) => agent.patch(path).set("Origin", ORIGIN).send(body);
   const technician = async (email: string) => {
     const agent = await signUpTechnician(app, email);
-    const mobile = await verifyContact(agent, email);
+    const mobile = await numberOf(email);
     return { agent, email, mobile, user: await prisma.user.findUniqueOrThrow({ where: { email } }) };
   };
   const setUsername = async (c: { agent: Agent }, username: string) => assert.equal((await post(c.agent, "/api/auth/update-user", { username })).status, 200);
 
   describe("user", () => {
-    it("technician sign-up", async () => {
+    it("an applicant", async () => {
       await signUpTechnician(app, "S1@Example.test");
       const u = await prisma.user.findUniqueOrThrow({ where: { email: "s1@example.test" } });
       assert.ok((await userText(u.id)).startsWith("کارشناس ازمایشی s1@example.test u_s1"));
@@ -110,16 +110,19 @@ describe("searchText follows every write path (spec §4)", () => {
     });
 
     it("/phone-number/verify with updatePhoneNumber", async () => {
-      const agent = await signUpTechnician(app, "pv@example.test");
+      const agent = await oldApplicant(app, "pv@example.test");
       const id = (await prisma.user.findUniqueOrThrow({ where: { email: "pv@example.test" } })).id;
       assert.equal((await userText(id)).includes("0912"), false);
-      const first = await verifyContact(agent, "pv@example.test");
+      const change = async (to: string) => {
+        assert.equal((await post(agent, "/api/auth/phone-number/send-otp", { phoneNumber: to })).status, 200);
+        assert.equal((await post(agent, "/api/auth/phone-number/verify", { phoneNumber: to, code: (await lastOutbox(to, "sms")).body, updatePhoneNumber: true })).status, 200);
+      };
+      const first = nextMobile();
+      await change(first);
       assert.ok((await userText(id)).endsWith(` ${first} ${first}`));
       await expectUser(id);
       const next = nextMobile();
-      assert.equal((await post(agent, "/api/auth/phone-number/send-otp", { phoneNumber: next })).status, 200);
-      const code = (await lastOutbox(next, "sms")).body;
-      assert.equal((await post(agent, "/api/auth/phone-number/verify", { phoneNumber: next, code, updatePhoneNumber: true })).status, 200);
+      await change(next);
       await expectUser(id);
       assert.equal(await found("user", first, id), 0);
       assert.equal(await found("user", next, id), 1);

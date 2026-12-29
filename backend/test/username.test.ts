@@ -34,13 +34,18 @@ describe("usernames", () => {
   after(async () => { await app.close(); });
   beforeEach(async () => { await resetAll(); });
 
-  const signUp = (email: string, username?: string) => withHumanCheck(request(app.getHttpServer()).post("/api/technicians/sign-up")).set("Origin", ORIGIN)
-    .send({ name: "کارشناس آزمایشی", email, password: PASSWORD, acceptTerms: true, acceptPrivacy: true, ...(username === undefined ? {} : { username }) });
+  /** A new customer chooses a username. */
+  const choose = async (username?: string) => { const { agent } = await customerAgent(app); return { agent, res: await agent.post("/api/auth/update-user").set("Origin", ORIGIN).send({ username }) }; };
+  /** The same, with a password to sign in with. */
+  const signUp = async (username: string) => {
+    const { agent, res } = await choose(username);
+    assert.equal(res.status, 200, JSON.stringify(res.body));
+    assert.equal((await agent.post("/api/account/password").set("Origin", ORIGIN).send({ password: PASSWORD })).status, 204);
+  };
   const byUsername = (username: string, password = PASSWORD) => signIn(app, username, password, false);
 
-  it("sign-up stores the normalized username and keeps the typed form for display", async () => {
-    assert.equal((await signUp("u1@example.test", "Sara_K")).status, 201);
-    await prisma.user.update({ where: { email: "u1@example.test" }, data: { emailVerified: true } }); // the emailed link was opened
+  it("stores the normalized username and keeps the typed form for display", async () => {
+    await signUp("Sara_K");
     const res = await byUsername("SARA_K");
     assert.equal(res.status, 200, JSON.stringify(res.body));
     assert.ok(res.headers["set-cookie"]);
@@ -51,26 +56,25 @@ describe("usernames", () => {
   });
 
   it("refuses a taken username (case and Arabic letters folded) and a missing one", async () => {
-    assert.equal((await signUp("u1@example.test", "Sara_K")).status, 201);
-    for (const [email, username] of [["u2@example.test", "sara_k"], ["u3@example.test", "SARA_K"]]) {
-      const res = await signUp(email, username);
+    assert.equal((await choose("Sara_K")).res.status, 200);
+    for (const username of ["sara_k", "SARA_K"]) {
+      const { res } = await choose(username);
       assert.equal(res.status, 400, username);
       assert.equal(res.body.message, "USERNAME_IS_ALREADY_TAKEN");
     }
-    assert.equal((await signUp("u4@example.test", "علی")).status, 201);
-    const arabic = await signUp("u5@example.test", "علي");
+    assert.equal((await choose("علی")).res.status, 200);
+    const { res: arabic } = await choose("علي");
     assert.equal(arabic.status, 400);
     assert.equal(arabic.body.message, "USERNAME_IS_ALREADY_TAKEN");
     for (const username of [undefined, "ab", "admin", "09123456789"]) {
-      const res = await signUp("u6@example.test", username);
+      const { res } = await choose(username);
       assert.equal(res.status, 400, String(username));
       assert.equal(res.body.message, "INVALID_USERNAME");
     }
-    assert.equal(await prisma.user.count({ where: { email: { in: ["u2@example.test", "u3@example.test", "u5@example.test", "u6@example.test"] } } }), 0);
   });
 
   it("same 401 for an unknown username, a wrong password and an invalid format", async () => {
-    assert.equal((await signUp("u1@example.test", "sara_k")).status, 201);
+    await signUp("sara_k");
     for (const [username, password] of [["nobody_here", PASSWORD], ["sara_k", "wrong-password-123"], ["ab", PASSWORD], ["admin", PASSWORD]]) {
       const res = await byUsername(username, password);
       assert.equal(res.status, 401, username);
@@ -114,8 +118,8 @@ describe("usernames", () => {
     assert.equal(mismatch.status, 400);
     assert.equal(mismatch.body.message, "INVALID_USERNAME");
 
-    assert.equal((await signUp("u2@example.test", "new_name")).status, 201);
-    assert.equal((await signUp("u3@example.test", user.username!)).status, 201);
+    assert.equal((await choose("new_name")).res.status, 200);
+    assert.equal((await choose(user.username!)).res.status, 200);
   });
 
   it("a customer may set a username but cannot sign in with it (no password)", async () => {
@@ -127,11 +131,11 @@ describe("usernames", () => {
     assert.equal(tried.body.code, "WRONG_PASSWORD");
   });
 
-  it("is-username-available is refused (S-06); sign-up still folds case and Arabic letters when it says taken", async () => {
-    assert.equal((await signUp("u1@example.test", "علی_k")).status, 201);
+  it("is-username-available is refused (S-06); choosing one still folds case and Arabic letters when it says taken", async () => {
+    assert.equal((await choose("علی_k")).res.status, 200);
     const check = await request(app.getHttpServer()).post("/api/auth/is-username-available").set("Origin", ORIGIN).send({ username: "free_one" });
     assert.equal(check.status, 403);
-    const again = await signUp("u2@example.test", "علي_K");
+    const { res: again } = await choose("علي_K");
     assert.equal(again.status, 400);
     assert.equal(again.body.message, "USERNAME_IS_ALREADY_TAKEN");
   });

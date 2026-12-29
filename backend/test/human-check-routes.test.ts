@@ -10,10 +10,8 @@ describe("human check guards the public routes", () => {
   before(async () => { app = await makeApp(); await resetAll(); });
   after(async () => { await app.close(); });
   const post = (path: string) => request(app.getHttpServer()).post(path).set("Origin", ORIGIN);
-  const signUpBody = { name: "کارشناس", email: "hc@example.test", username: usernameFor("hc@example.test"), password: PASSWORD, acceptTerms: true, acceptPrivacy: true };
 
   const routes: Array<[string, object, number]> = [
-    ["/api/technicians/sign-up", signUpBody, 201],
     ["/api/requests", {}, 401],
     ["/api/requests/track", { code: "PC-ZZZZZZ", last4: "1234" }, 404],
   ];

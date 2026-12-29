@@ -2,7 +2,7 @@ import { useState, type FormEvent, type ReactNode } from "react";
 import { Link } from "react-router";
 import { api, faDigits, latinDigits } from "../api";
 import { errorText } from "../fa";
-import { useSession } from "../session";
+import { useSession, type Me } from "../session";
 import { FreshError as AccountError } from "./FreshError";
 import { Card, DevMessages, NoCodeHint, useAction, useConfirm } from "./ui";
 
@@ -21,15 +21,35 @@ export function Security({ withoutMobile }: { withoutMobile?: boolean }) {
   );
 }
 
+/** What a technician's account needs and this one lacks («حساب کاری», the first step of an application). A finished piece stays in sight. */
+export function WorkAccount({ children }: { children?: ReactNode }) {
+  const { me } = useSession();
+  const missing = missingPieces(me);
+  const [asked] = useState(missing);
+  const piece = (k: Section): Edit => ({ open: missing.includes(k), onOpen: () => {}, onClose: () => {}, needed: true });
+  return (
+    <Card title="حساب کاری" icon="shield">
+      <p className="muted small">برای کار با ما، رمز و ایمیل تأییدشده لازم است.</p>
+      {asked.includes("username") && <UsernameSection {...piece("username")} />}
+      {asked.includes("password") && <PasswordSection {...piece("password")} />}
+      {asked.includes("email") && <EmailSection {...piece("email")} />}
+      {asked.includes("mobile") && <MobileSection {...piece("mobile")} onClose={undefined} />}
+      {children}
+    </Card>
+  );
+}
+export const missingPieces = (me: Me | null): Section[] => (me ? [!me.username && "username", me.hasPassword === false && "password", !me.emailConfirmed && "email", !me.phoneNumber && "mobile"] : []).filter((x): x is Section => !!x);
+
 const Row = ({ title, children }: { title: string; children: ReactNode }) => <div className="sec-row"><h3>{title}</h3>{children}</div>;
 const Value = ({ v }: { v: string | null | undefined }) => (v ? <p className="mono">{v}</p> : <p className="muted">ثبت نشده</p>);
 
 type Section = "username" | "password" | "step" | "email" | "mobile";
-interface Edit { open: boolean; onOpen: () => void; onClose: () => void }
+/** needed: asked for on another page, so there is nothing to cancel. */
+interface Edit { open: boolean; onOpen: () => void; onClose: () => void; needed?: boolean }
 const EditButton = ({ what, onOpen }: { what: string; onOpen: () => void }) =>
   <button type="button" className="btn-ghost" aria-label={`ویرایش ${what}`} onClick={onOpen}>ویرایش</button>;
 
-function UsernameSection({ open, onOpen, onClose }: Edit) {
+function UsernameSection({ open, onOpen, onClose, needed }: Edit) {
   const { me, refresh } = useSession();
   const [username, setUsername] = useState(me?.displayUsername ?? "");
   const [saved, setSaved] = useState(false);
@@ -51,14 +71,14 @@ function UsernameSection({ open, onOpen, onClose }: Edit) {
           <input type="text" dir="ltr" required minLength={3} maxLength={30} value={username} onChange={(e) => setUsername(e.target.value)} /></label>
         <AccountError error={act.error} />
         <div className="row"><button className="btn-ghost" disabled={act.busy}>ذخیرهٔ نام کاربری</button>
-          <button type="button" className="btn-ghost" onClick={onClose}>انصراف</button></div>
+          {!needed && <button type="button" className="btn-ghost" onClick={onClose}>انصراف</button>}</div>
       </form>}
       {saved && !open && <div className="note ok" role="status">ذخیره شد.</div>}
     </Row>
   );
 }
 
-function EmailSection({ open, onOpen, onClose }: Edit) {
+function EmailSection({ open, onOpen, onClose, needed }: Edit) {
   const { me, refresh } = useSession();
   const email = me?.email.endsWith("@customer.invalid") ? null : me?.email;   // a customer who gave none has a placeholder
   const { confirm: ask, dialog } = useConfirm();
@@ -92,14 +112,14 @@ function EmailSection({ open, onOpen, onClose }: Edit) {
     <Row title="ایمیل">
       <div className="spread"><Value v={email} />{!open && <EditButton what="ایمیل" onOpen={() => { setDone(""); onOpen(); }} />}</div>
       {done && !open && <div className="note ok" role="status">{done}</div>}
-      {!email && <p className="muted small">اختیاری؛ اگر شماره‌ات را از دست بدهی، با آن حسابت را پس می‌گیری.</p>}
+      {!email && !needed && <p className="muted small">اختیاری؛ اگر شماره‌ات را از دست بدهی، با آن حسابت را پس می‌گیری.</p>}
       {!open ? null : !sentTo ? (
         <form onSubmit={send}>
           <label className="field"><span>ایمیل جدید</span>
             <input type="email" dir="ltr" required maxLength={254} value={newEmail} onChange={(e) => setNewEmail(e.target.value)} /></label>
           <AccountError error={act.error} />
           <div className="row"><button className="btn-ghost" disabled={act.busy}>ارسال کد</button>
-            <button type="button" className="btn-ghost" onClick={onClose}>انصراف</button>
+            {!needed && <button type="button" className="btn-ghost" onClick={onClose}>انصراف</button>}
             {email && me?.role === "customer" && <button type="button" className="btn-danger-link" disabled={act.busy} onClick={() => void remove()}>حذف ایمیل</button>}</div>
         </form>
       ) : (
@@ -224,7 +244,7 @@ export function MobileSection({ open, onOpen, onClose, quiet }: Omit<Edit, "onCl
 
 const EMPTY_PASSWORDS = { current: "", next: "", repeat: "" };
 
-function PasswordSection({ open, onOpen, onClose }: Edit) {
+function PasswordSection({ open, onOpen, onClose, needed }: Edit) {
   const { me, refresh } = useSession();
   const first = me?.hasPassword === false;   // a customer who signed in by SMS so far
   const [f, setF] = useState(EMPTY_PASSWORDS);
@@ -256,7 +276,7 @@ function PasswordSection({ open, onOpen, onClose }: Edit) {
         {mismatch && <div className="note bad" role="alert">رمز جدید و تکرارش یکی نیستند.</div>}
         <AccountError error={act.error} />
         <div className="row"><button className="btn-ghost" disabled={act.busy}>{first ? "ذخیرهٔ رمز" : "تغییر رمز"}</button>
-          <button type="button" className="btn-ghost" onClick={onClose}>انصراف</button></div>
+          {!needed && <button type="button" className="btn-ghost" onClick={onClose}>انصراف</button>}</div>
       </form>}
       {done && !open && <div className="note ok" role="status">{done} از بقیهٔ دستگاه‌ها خارج شدی.</div>}
     </Row>

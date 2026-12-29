@@ -85,33 +85,9 @@ describe("change requests", () => {
     assert.equal((await send(t.agent, { subject: "name", note: "دوباره", newName: "نام دیگر" })).status, 409);
   });
 
-  it("before approval: name requests only (create, list, withdraw, admin approves); document subjects → 403 NOT_APPROVED", async () => {
-    const pending = await signUpTechnician(app, "pend@example.test");
-    const list = async () => (await pending.get("/api/technician/change-requests")).body as { id: string; status: string; subject: string }[];
-    assert.deepEqual(await list(), []);
-
-    const doc = await send(pending, { subject: "national_id", note: "x", file: jpg() });
-    assert.equal(doc.status, 403);
-    assert.equal(doc.body.message, "NOT_APPROVED");
-    assert.equal(await prisma.changeRequest.count(), 0);
-
-    const made = await send(pending, { subject: "name", note: "اشتباه تایپی", newName: "نام تازه" });
-    assert.equal(made.status, 201, JSON.stringify(made.body));
-    assert.deepEqual((await list()).map((r) => [r.id, r.status, r.subject]), [[made.body.id, "open", "name"]]);
-    assert.equal((await send(pending, { subject: "name", note: "دوباره", newName: "نام دیگر" })).status, 409);
-    assert.equal((await post(pending, `/api/technician/change-requests/${made.body.id}/withdraw`)).status, 204);
-    assert.equal((await list())[0].status, "withdrawn");
-    assert.equal((await pending.get("/api/technician/account")).status, 403, "the account route stays approved-only");
-
-    const again = await send(pending, { subject: "name", note: "اشتباه تایپی", newName: "نام اصلاح‌شده" });
-    assert.equal((await post(admin, `/api/admin/change-requests/${again.body.id}/approve`)).status, 204);
-    const user = await prisma.user.findUniqueOrThrow({ where: { email: "pend@example.test" } });
-    assert.equal(user.name, "نام اصلاح‌شده");
-  });
-
-  it("the change-request routes are for technicians only (customer and admin refused)", async () => {
+  it("the change-request routes are for technicians only (customer, applicant and admin refused)", async () => {
     const c = await customerAgent(app);
-    for (const agent of [c.agent, admin]) {
+    for (const agent of [c.agent, await signUpTechnician(app, "pend@example.test"), admin]) {
       assert.equal((await agent.get("/api/technician/change-requests")).status, 403);
       assert.equal((await send(agent, { subject: "name", note: "x", newName: "نام تازه" })).status, 403);
     }

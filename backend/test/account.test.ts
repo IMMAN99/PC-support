@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import type { INestApplication } from "@nestjs/common";
 import { config } from "../src/config.js";
 import { adminWithTotp, approvedTechnician, type Agent, customerAgent, lastOutbox, makeApp, nextMobile, ORIGIN, PASSWORD, prisma, request, resetAll,
-  signInFull, signUpTechnician, submittedTechnician, verifyContact, withHumanCheck } from "./helpers.js";
+  signInFull, signUpTechnician, submittedTechnician, numberOf, oldApplicant, withHumanCheck } from "./helpers.js";
 
 const NEW_EMAIL = "new@test.example";
 const NEW_PASSWORD = "another-long-password-42";
@@ -19,7 +19,7 @@ describe("account: email, mobile, password", () => {
   /** Technician with verified email and mobile. */
   async function technician(email = "t1@example.test") {
     const agent = await signUpTechnician(app, email);
-    const mobile = await verifyContact(agent, email);
+    const mobile = await numberOf(email);
     const user = await prisma.user.findUniqueOrThrow({ where: { email } });
     return { agent, email, mobile, user };
   }
@@ -137,10 +137,8 @@ describe("account: email, mobile, password", () => {
 
   it("staff: the first mobile check needs no fresh sign-in; changing a verified number does", async () => {
     const email = "first@example.test";
-    const agent = await signUpTechnician(app, email);
+    const agent = await oldApplicant(app, email);
     const user = await prisma.user.findUniqueOrThrow({ where: { email } });
-    const link = new URL((await lastOutbox(email, "email")).body.match(/https?:\/\/\S+/)![0]);
-    assert.ok((await agent.get(link.pathname + link.search)).status < 400);
     await prisma.session.updateMany({ where: { userId: user.id }, data: { createdAt: new Date(Date.now() - 11 * 60_000) } });
     const mobile = nextMobile();
     assert.equal((await post(agent, "/phone-number/send-otp", { phoneNumber: mobile })).status, 200);

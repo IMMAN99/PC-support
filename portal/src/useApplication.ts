@@ -12,12 +12,13 @@ export interface Overview {
   declarations: { key: string; title: string; version: string; acceptedAt: string | null }[];
 }
 
-export function useApplication() {
+/** `key`: what else the answer hangs on; a new value reads it again. */
+export function useApplication(key = "") {
   const [data, setData] = useState<Overview | null>(null);
   const [error, setError] = useState<unknown>(null);
   const reload = useCallback(async () => {
     try { setData(await api<Overview>("/api/applications/me")); setError(null); } catch (e) { setError(e); }
   }, []);
-  useEffect(() => { void reload(); }, [reload]);
+  useEffect(() => { void reload(); }, [reload, key]);
   return { data, error, reload };
 }

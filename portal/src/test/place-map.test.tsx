@@ -165,6 +165,7 @@ it("the customer's yes to an offered home visit carries the point", async () => 
   detail = { ...detail, type: "onsite", status: "assigned", visitChoice: "office", handover: null, homeOffer: { fee: 50 } };
   show("/customer/requests/PC-1");
   await waitFor(frame);
+  await act(async () => {}); // the page listens to the map only after its effects ran
   say({ type: "loaded" }); say({ type: "ready" }); moved(35.71, 51.41);
   await waitFor(() => expect(hood().value).toBe("ونک"), { timeout: 2000 });
   await pickDay();

@@ -123,8 +123,8 @@ export const auth = betterAuth({
     ...(config.cookieDomain ? { crossSubDomainCookies: { enabled: true, domain: config.cookieDomain } } : {}),
   },
   plugins: [
-    // System roles: "admin" and "technician" (new accounts default to technician).
-    admin({ defaultRole: "technician", adminRoles: ["admin"] }),
+    // System roles: "admin" and "technician" (new accounts are customers; approval makes a technician).
+    admin({ defaultRole: "customer", adminRoles: ["admin"] }),
     twoFactor({ issuer: "Poshtiban PC" }),
     login(),
     phonePlugin,

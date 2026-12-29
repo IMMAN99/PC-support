@@ -77,8 +77,8 @@ const APP = { status: "draft", submittedAt: null, decisionReason: null, requeste
   declarations: [{ key: "code_of_conduct", title: "اصول رفتار", version: "1", acceptedAt: null }] };
 function apply(over = {}) {
   globalThis.fetch = vi.fn(async (url: string) => String(url).endsWith("/api/applications/me") ? new Response(JSON.stringify({ ...APP, ...over }), { status: 200 })
-    : new Response(JSON.stringify({ text: "متن" }), { status: 200 })) as unknown as typeof fetch;
-  return render(<MemoryRouter><Apply /></MemoryRouter>);
+    : new Response(JSON.stringify(String(url) === "/api/me" ? { id: "u", role: "customer", name: "سارا", email: "a@b.test", username: "sara", phoneNumber: "0912", emailConfirmed: true, applicationStatus: "draft" } : { text: "متن" }), { status: 200 })) as unknown as typeof fetch;
+  return render(<SessionProvider><MemoryRouter><Apply /></MemoryRouter></SessionProvider>);
 }
 
 describe("application steps (DES-12, DES-13)", () => {

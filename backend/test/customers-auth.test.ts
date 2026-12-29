@@ -3,7 +3,7 @@ import { after, before, describe, it } from "node:test";
 import assert from "node:assert/strict";
 import type { INestApplication } from "@nestjs/common";
 import { adminWithTotp, type Agent, approvedTechnician, customerAgent, lastOutbox, makeApp, nextMobile, ORIGIN, prisma, request, resetAll,
-  signUpTechnician, verifyContact, withHumanCheck } from "./helpers.js";
+  signUpTechnician, numberOf, oldApplicant, withHumanCheck } from "./helpers.js";
 
 describe("customer sign-in by SMS code", () => {
   let app: INestApplication;
@@ -76,7 +76,7 @@ describe("customer sign-in by SMS code", () => {
   });
 
   it("technician mobile check still works and still needs updatePhoneNumber", async () => {
-    const agent = await signUpTechnician(app, "cust-mobile@example.test");
+    const agent = await oldApplicant(app, "cust-mobile@example.test");
     const phone = nextMobile();
     assert.equal((await sendOtp(agent, phone)).status, 200);
     const ok = await verify(agent, { phoneNumber: phone, code: (await lastOutbox(phone, "sms")).body, updatePhoneNumber: true });
@@ -98,7 +98,7 @@ describe("customer sign-in by SMS code", () => {
   });
 
   it("a signed-in technician cannot take over a staff number by verify", async () => {
-    const agent = await signUpTechnician(app, "cust-taker@example.test");
+    const agent = await oldApplicant(app, "cust-taker@example.test");
     const staffPhone = nextMobile();
     await prisma.user.update({ where: { email: "cust-mobile@example.test" }, data: { phoneNumber: staffPhone, phoneNumberVerified: true } });
     const staff = await prisma.user.findUniqueOrThrow({ where: { email: "cust-mobile@example.test" } });
@@ -123,21 +123,13 @@ describe("customer sign-in by SMS code", () => {
   });
 
   it("checking a code answers a staff number like any other: with no code sent, and after one was asked for", async () => {
-    const t = await signUpTechnician(app, "otp-probe@example.test");
-    const staffPhone = await verifyContact(t, "otp-probe@example.test"), free = nextMobile();
+    await signUpTechnician(app, "otp-probe@example.test");
+    const staffPhone = await numberOf("otp-probe@example.test"), free = nextMobile();
     const http = () => request(app.getHttpServer());
     const check = async (phoneNumber: string) => { const r = await http().post("/api/auth/phone-number/verify").set("Origin", ORIGIN).send({ phoneNumber, code: "000000" }); return [r.status, r.body.code]; };
     assert.deepEqual(await check(staffPhone), await check(free));
     for (const phoneNumber of [staffPhone, free]) assert.equal((await withHumanCheck(http().post("/api/auth/phone-number/send-otp")).set("Origin", ORIGIN).send({ phoneNumber })).status, 200);
     for (let i = 0; i < 7; i++) assert.deepEqual(await check(staffPhone), await check(free), `try ${i}`);
-  });
-
-  it("technician sign-up cannot take a customer placeholder email", async () => {
-    const email = `${nextMobile()}@customer.invalid`;
-    const res = await withHumanCheck(request(app.getHttpServer()).post("/api/technicians/sign-up")).set("Origin", ORIGIN)
-      .send({ name: "کارشناس آزمایشی", email, username: "cust_placeholder", password: "correct-horse-battery-staple", acceptTerms: true, acceptPrivacy: true });
-    assert.equal(res.status, 400, JSON.stringify(res.body));
-    assert.equal(await prisma.user.count({ where: { email } }), 0);
   });
 
   it("password phone sign-in stays blocked", async () => {

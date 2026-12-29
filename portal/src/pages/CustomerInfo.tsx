@@ -13,7 +13,7 @@ const EMPTY_DEVICE = { label: "", os: "", tool: "anydesk", remoteId: "" };
 
 /** Name, contact method, address; devices (add, edit, delete); deleting the account (spec §7). */
 export function CustomerInfo() {
-  const { refresh } = useSession();
+  const { me, refresh } = useSession();
   const navigate = useNavigate();
   const [p, setP] = useState<Profile | null>(null);
   const [loadError, setLoadError] = useState<unknown>(null);
@@ -62,7 +62,7 @@ export function CustomerInfo() {
     });
   };
   const deleteAccount = async () => {
-    if (!await confirm({ title: "حسابت پاک شود؟", message: "حسابت و دستگاه‌هایت پاک می‌شوند. درخواست‌ها طبق قانون نگهداری ۱۲ ماهه پاک می‌شوند.", confirmLabel: "پاک کردن حساب", destructive: true })) return;
+    if (!await confirm({ title: "حسابت پاک شود؟", message: `حسابت و دستگاه‌هایت پاک می‌شوند. درخواست‌ها طبق قانون نگهداری ۱۲ ماهه پاک می‌شوند.${me?.applicationStatus ? " درخواست همکاری و مدارکت هم پاک می‌شوند." : ""}`, confirmLabel: "پاک کردن حساب", destructive: true })) return;
     void deleteAct.run(async () => {
       try {
         await api("/api/customer/me", { method: "DELETE" });

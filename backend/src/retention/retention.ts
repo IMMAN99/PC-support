@@ -5,6 +5,8 @@ import { prisma } from "../prisma.js";
 import { balanceOf, lockUser } from "../credits/ledger.js";
 import { jobMoneyOpen, releaseLiveQuotes } from "../jobs/jobs.js";
 import { writeAudit } from "../audit/audit.js";
+import { eraseApplication } from "../applications/account.js";
+import type { ApplicationStatus } from "../generated/prisma/enums.js";
 import { removeStoredFile, STORED_NAME_RE } from "../applications/applicant.service.js";
 import { Prisma } from "../generated/prisma/client.js";
 import { OPEN } from "../requests/rules.js";
@@ -154,11 +156,14 @@ export async function eraseInactiveCustomers(now = new Date(), afterLookup?: () 
         await blankCashoutDetails(tx, id);
         // The account is gone, so its requests' personal data goes with it (as when a customer deletes themselves).
         for (const r of await tx.serviceRequest.findMany({ where: { customerId: id, personalDataErasedAt: null }, select: { id: true } })) await erasePersonalData(tx, r.id, now, "retention");
+        const files = await eraseApplication(tx, id);
         await tx.user.delete({ where: { id } });
         await tx.auditLog.create({ data: { action: "customer.deleted", target: id, details: { by: "retention" } } });
-        return true;
+        return files;
       });
-      if (gone) erased++;
+      if (!gone) continue;
+      for (const f of gone) await removeStoredFile(f).catch(() => undefined); // a leftover is swept by sweepOrphanFiles
+      erased++;
     } catch (e) { console.error(`Retention: customer ${id} not deleted:`, e instanceof Error ? e.message : "error"); } // the rest still go
   }
   return erased;
@@ -206,39 +211,34 @@ export async function eraseOldAuditDetails(now = new Date()): Promise<number> {
 }
 
 /**
- * Technician applicants in rejected, withdrawn or contact_unverified, 90 days after their last change: account, application,
- * profile, notes, declarations, documents (rows and files) and sessions are removed (never someone who was once approved); the audit row keeps only the id and status (audit F-13).
- * Someone who also has credits, payments or requests of their own stays as a customer; the customer rules clean that account up later.
+ * Applications in rejected, withdrawn or contact_unverified, 90 days after their last change: application, profile, notes, declarations and documents
+ * (rows and files) are removed (never of someone who was once approved); the audit row keeps only the id and status (audit F-13). A customer keeps the account, the sign-ins
+ * and everything else. An old applicant account (role technician, from the former sign-up) goes with it, or stays as a customer if it has credits, payments or requests.
  */
 export async function eraseStaleApplicants(now = new Date()): Promise<number> {
   const before = new Date(now.getTime() - config.retentionDaysAbandoned * 86_400_000);
-  const due = await prisma.$queryRaw<{ userId: string; status: string }[]>`
-    SELECT a."userId", a.status::text AS status FROM technician_application a JOIN "user" u ON u.id = a."userId"
-    WHERE a.status::text IN ('rejected', 'withdrawn', 'contact_unverified') AND a."updatedAt" <= ${before} AND u.role IS DISTINCT FROM 'admin' AND u.role IS DISTINCT FROM 'customer'
+  const due = await prisma.$queryRaw<{ userId: string; status: string; role: string | null }[]>`
+    SELECT a."userId", a.status::text AS status, u.role FROM technician_application a JOIN "user" u ON u.id = a."userId"
+    WHERE a.status::text IN ('rejected', 'withdrawn', 'contact_unverified') AND a."updatedAt" <= ${before} AND u.role IS DISTINCT FROM 'admin'
       AND NOT EXISTS (SELECT 1 FROM audit_log l WHERE l.action = 'application.approved' AND l.target = a."userId")`; // never approved: the application has no approval date, the audit row is the record
   let erased = 0;
-  for (const { userId, status } of due) {
+  for (const { userId, status, role } of due) {
     try {
-      const files = [
-        ...(await prisma.technicianDocument.findMany({ where: { userId }, select: { storedName: true } })).map((d) => d.storedName),
-        ...(await prisma.changeRequest.findMany({ where: { userId, storedName: { not: null } }, select: { storedName: true } })).map((c) => c.storedName as string),
-      ];
-      await prisma.$transaction(async (tx) => {
+      const files = await prisma.$transaction(async (tx) => {
         await lockUser(tx, userId); // a purchase or request made at this moment is seen, or waits and fails
-        await tx.technicianDocument.deleteMany({ where: { userId } });
-        await tx.declarationAcceptance.deleteMany({ where: { userId } });
-        await tx.technicianProfile.deleteMany({ where: { userId } });
-        await tx.technicianPresence.deleteMany({ where: { userId } });
-        await tx.technicianApplication.deleteMany({ where: { userId } }); // notes cascade
-        const customer = await tx.creditLot.count({ where: { userId } }) + await tx.payment.count({ where: { userId } }) + await tx.serviceRequest.count({ where: { customerId: userId } }) > 0;
-        if (customer) {
-          await tx.changeRequest.deleteMany({ where: { userId } });
+        // started again since the list was read: nothing is removed
+        if (!await tx.technicianApplication.count({ where: { userId, status: status as ApplicationStatus, updatedAt: { lte: before } } })) return null;
+        const names = await eraseApplication(tx, userId);
+        const customer = role === "customer" || await tx.creditLot.count({ where: { userId } }) + await tx.payment.count({ where: { userId } }) + await tx.serviceRequest.count({ where: { customerId: userId } }) > 0;
+        if (role !== "customer" && customer) {
           await tx.session.deleteMany({ where: { userId } });
           await tx.customerProfile.createMany({ data: { userId }, skipDuplicates: true });
           await tx.user.update({ where: { id: userId }, data: { role: "customer" } });
-        } else await tx.user.delete({ where: { id: userId } }); // sessions, accounts, change and leave requests cascade
+        } else if (!customer) await tx.user.delete({ where: { id: userId } }); // sessions, accounts and leave requests cascade
         await tx.auditLog.create({ data: { action: "applicant.erased", target: userId, details: { by: "retention", status, ...(customer ? { kept: "customer" } : {}) } } });
+        return names;
       });
+      if (!files) continue;
       for (const f of files) await removeStoredFile(f).catch(() => undefined); // a leftover is swept by sweepOrphanFiles
       erased++;
     } catch (e) { console.error(`Retention: applicant ${userId} not erased:`, e instanceof Error ? e.message : "error"); }

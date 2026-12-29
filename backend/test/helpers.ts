@@ -1,6 +1,6 @@
 import "./env.js";
 import { addLot } from "../src/credits/ledger.js";
-import { createHmac } from "node:crypto";
+import { createHmac, randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { Test } from "@nestjs/testing";
 import type { INestApplication } from "@nestjs/common";
@@ -9,6 +9,7 @@ import { AppModule } from "../src/app.module.js";
 import { setupApp } from "../src/setup-app.js";
 import { prisma } from "../src/prisma.js";
 import { createAdmin } from "../src/cli/create-admin.js";
+import { hashPassword } from "../src/auth/password.js";
 import { createHumanCheck, solveForTest } from "../src/human-check/human-check.js";
 
 export const ORIGIN = "http://127.0.0.1:5173";
@@ -116,32 +117,27 @@ export function nextMobile() { phoneSeq++; return `0912${String(process.pid % 10
 /** Unique, valid username for a test email: "u_" + the local part. */
 export const usernameFor = (email: string) => `u_${email.split("@")[0].toLowerCase().replace(/[^a-z0-9_.]/g, "_")}`.slice(0, 30);
 
-/** Signs up a technician through the public endpoint and opens the emailed link, which signs in. Status: contact_unverified (no mobile yet). */
-export async function signUpTechnician(app: INestApplication, email: string) {
-  const res = await withHumanCheck(request(app.getHttpServer()).post("/api/technicians/sign-up")).set("Origin", ORIGIN)
-    .send({ name: "کارشناس آزمایشی", email, username: usernameFor(email), password: PASSWORD, acceptTerms: true, acceptPrivacy: true });
-  if (res.status !== 201) throw new Error(`sign-up failed ${res.status} ${JSON.stringify(res.body)}`);
-  const agent = request.agent(app.getHttpServer());
-  await openEmailLink(agent, email);
+/** An applicant: a customer whose account has a name, username, password and confirmed email (written directly; join.test.ts goes through every route), and who began an application. Status: draft. */
+export async function signUpTechnician(app: INestApplication, email: string, phone = nextMobile()) {
+  const { agent, userId } = await customerAgent(app, phone), username = usernameFor(email);
+  await prisma.user.update({ where: { id: userId }, data: { name: "کارشناس آزمایشی", email: email.toLowerCase(), emailVerified: true, username, displayUsername: username } });
+  for (const [path, body, ok] of [["/api/account/password", { password: PASSWORD }, 204], ["/api/applications/me/start", { acceptTerms: true, acceptPrivacy: true }, 201]] as const) {
+    const res = await agent.post(path).set("Origin", ORIGIN).send(body);
+    if (res.status !== ok) throw new Error(`applicant ${path} ${res.status} ${JSON.stringify(res.body)}`);
+  }
   return agent;
 }
 
-async function openEmailLink(agent: Agent, email: string) {
-  const link = new URL((await lastOutbox(email.toLowerCase(), "email", /verify-email/)).body.match(/https?:\/\/\S+/)![0]);
-  const v = await agent.get(link.pathname + link.search);
-  if (v.status >= 400) throw new Error(`email verify failed ${v.status}`);
+/** An applicant account of the former sign-up page: role technician, no number yet, status contact_unverified. Such accounts can still exist. */
+export async function oldApplicant(app: INestApplication, email: string) {
+  const id = `old-${randomUUID()}`, username = usernameFor(email);
+  await prisma.user.create({ data: { id, name: "کارشناس آزمایشی", email, emailVerified: true, role: "technician", username, displayUsername: username } });
+  await prisma.account.create({ data: { id, accountId: id, providerId: "credential", userId: id, password: await hashPassword(PASSWORD) } });
+  await prisma.technicianApplication.create({ data: { userId: id } });
+  return (await signIn(app, email)).agent;
 }
 
-/** Verifies email (link from the outbox) and mobile (code from the outbox). Status becomes draft. */
-export async function verifyContact(agent: Agent, email: string, mobile = nextMobile()) {
-  await openEmailLink(agent, email);
-  const send = await withHumanCheck(agent.post("/api/auth/phone-number/send-otp")).set("Origin", ORIGIN).send({ phoneNumber: mobile });
-  if (send.status !== 200) throw new Error(`send-otp failed ${send.status} ${JSON.stringify(send.body)}`);
-  const code = (await lastOutbox(mobile, "sms")).body;
-  const ok = await agent.post("/api/auth/phone-number/verify").set("Origin", ORIGIN).send({ phoneNumber: mobile, code, updatePhoneNumber: true });
-  if (ok.status !== 200) throw new Error(`phone verify failed ${ok.status} ${JSON.stringify(ok.body)}`);
-  return mobile;
-}
+export const numberOf = async (email: string) => (await prisma.user.findUniqueOrThrow({ where: { email } })).phoneNumber!;
 
 /** Customer signed in by SMS code (send-otp, code from the outbox, verify). */
 export async function customerAgent(app: INestApplication, phone = nextMobile()): Promise<{ agent: Agent; userId: string; phone: string }> {
@@ -170,7 +166,6 @@ export async function completeDraft(agent: Agent) {
 /** A technician whose application has reached `submitted`. Returns agent and application id. */
 export async function submittedTechnician(app: INestApplication, email: string) {
   const agent = await signUpTechnician(app, email);
-  await verifyContact(agent, email);
   await completeDraft(agent);
   const s = await agent.post("/api/applications/me/submit").set("Origin", ORIGIN).send({});
   if (s.status !== 200) throw new Error(`submit ${s.status} ${JSON.stringify(s.body)}`);

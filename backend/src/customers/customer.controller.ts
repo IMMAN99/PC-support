@@ -18,6 +18,8 @@ import { holders, notify, tellMoved } from "../staff-messages/notify.js";
 import { TIME_LOST } from "../reservations/lost.js";
 import { tehranIso } from "../reservations/office-days.js";
 import { activeMonth } from "../plans/plans.js";
+import { eraseApplication, PENDING } from "../applications/account.js";
+import { removeStoredFile } from "../applications/applicant.service.js";
 import { CustomerGuard } from "./customer.guard.js";
 
 type Body = Record<string, unknown>;
@@ -88,14 +90,15 @@ export class CustomerController {
   async update(@Body() b: Body, @Session() s: UserSession, @Req() req: Request) {
     const name = str(b, "name", 2, 100);
     if (name && isWorker(s)) throw new ForbiddenException("NAME_BY_CHANGE_REQUEST"); // a worker's name is checked by the office (T-2)
+    if (name && !/\p{L}/u.test(name)) throw new BadRequestException("FIELD_INVALID:name"); // the number stands in for a missing name (GET /api/me nameNeeded)
     const address = str(b, "address", 0, 300);
     if (b.contactMethod !== undefined && !CONTACT_METHODS.includes(b.contactMethod as string)) throw new BadRequestException("INVALID_CONTACT_METHOD");
     const contactMethod = b.contactMethod as string | undefined;
+    // the admin compares the name with the ID card: it stays while an application waits for an answer. One statement, so a form sent at this moment is seen
+    if (name && !await prisma.$executeRaw`UPDATE "user" SET name = ${name}, "updatedAt" = now() WHERE id = ${s.user.id}
+      AND (name = ${name} OR NOT EXISTS (SELECT 1 FROM technician_application WHERE "userId" = ${s.user.id} AND status::text = ANY(${PENDING})))`) throw new ConflictException("NAME_LOCKED");
     const fill = { ...(contactMethod ? { contactMethod } : {}), ...(address !== undefined ? { address: address || null } : {}) };
-    await prisma.$transaction([
-      ...(name ? [prisma.user.update({ where: { id: s.user.id }, data: { name } })] : []),
-      prisma.customerProfile.upsert({ where: { userId: s.user.id }, create: { userId: s.user.id, ...fill }, update: fill }),
-    ]);
+    await prisma.customerProfile.upsert({ where: { userId: s.user.id }, create: { userId: s.user.id, ...fill }, update: fill });
     await writeAudit({ action: "customer.profile_updated", actorId: s.user.id, details: { fields: Object.keys(b).filter((k) => ["name", "contactMethod", "address"].includes(k)) }, ip: req.ip ?? null });
     return profile(s.user.id);
   }
@@ -114,16 +117,19 @@ export class CustomerController {
     if (b?.forfeit !== true && bal.cashable > 0) throw new ConflictException("CASHABLE_CREDIT");
     if (b?.forfeit !== true && bal.available > 0) throw new ConflictException("CREDIT_LEFT");
     // profile, devices, sessions cascade; open requests are cancelled first; requests keep code/type/status/dates with customerId null
-    await prisma.$transaction(async (tx) => {
+    const files = await prisma.$transaction(async (tx) => {
       const now = new Date();
       await writeOffAll(tx, s.user.id, "حذف حساب");
       await blankCashoutDetails(tx, s.user.id);
       await cancelOpenRequestsOf(tx, s.user.id, "customer", now);
       // their name, phone and address leave every request at once, not after 12 months (audit F-13)
       for (const { id } of await tx.serviceRequest.findMany({ where: { customerId: s.user.id, personalDataErasedAt: null }, select: { id: true } })) await erasePersonalData(tx, id, now, "customer");
+      const names = await eraseApplication(tx, s.user.id);
       await tx.user.delete({ where: { id: s.user.id } });
       await tx.auditLog.create({ data: { action: "customer.deleted", actorId: s.user.id, target: s.user.id, details: { by: "customer" }, ip: req.ip ?? null } });
+      return names;
     });
+    for (const f of files) await removeStoredFile(f).catch(() => undefined); // a leftover is swept by sweepOrphanFiles
   }
 
   @Post("devices")

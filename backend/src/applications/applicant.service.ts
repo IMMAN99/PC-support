@@ -1,4 +1,4 @@
-import { BadRequestException, ConflictException, ForbiddenException, NotFoundException, PayloadTooLargeException } from "@nestjs/common";
+import { BadRequestException, ConflictException, ForbiddenException, HttpException, NotFoundException, PayloadTooLargeException } from "@nestjs/common";
 import { randomUUID } from "node:crypto";
 import { mkdir, unlink, writeFile } from "node:fs/promises";
 import { join } from "node:path";
@@ -8,6 +8,8 @@ import { prisma } from "../prisma.js";
 import { writeAudit } from "../audit/audit.js";
 import { detectType, stripJpegMetadata, stripPngMetadata } from "../documents/file-checks.js";
 import { POLICIES, POLICY_KEYS, type PolicyKey } from "../declarations/policies.js";
+import { Prisma } from "../generated/prisma/client.js";
+import { missingInAccount } from "./account.js";
 import { DOCUMENT_TYPES, requiredDocuments, SKILLS, TOOLS } from "./rules.js";
 import { moveApplication } from "./transitions.js";
 
@@ -24,7 +26,7 @@ export async function missingForSubmit(userId: string): Promise<string[]> {
     prisma.technicianDocument.findMany({ where: { userId, deletedAt: null }, select: { type: true } }),
     currentAcceptances(userId),
   ]);
-  const missing: string[] = [];
+  const missing = await missingInAccount(userId);
   if (!profile || profile.skills.length === 0 || profile.tools.length === 0 || profile.yearsExperience == null) missing.push("profile");
   if (profile?.onSite && !profile.serviceArea) missing.push("profile:serviceArea");
   const have = new Set(docs.map((d) => d.type));
@@ -170,6 +172,30 @@ export async function acceptDeclarations(userId: string, keys: unknown) {
   await prisma.declarationAcceptance.createMany({ data: wanted.map((k) => ({ userId, key: k, version: POLICIES[k].version })), skipDuplicates: true });
   await writeAudit({ action: "declarations.accepted", actorId: userId, target: userId,
     details: Object.fromEntries(wanted.map((k) => [k, POLICIES[k].version])) });
+}
+
+/** A signed-in person begins an application. It gives no access to customers or work. */
+export async function start(userId: string, body: { acceptTerms?: unknown; acceptPrivacy?: unknown }, ip: string | null) {
+  if (await prisma.technicianApplication.count({ where: { userId } })) throw new ConflictException("APPLICATION_EXISTS");
+  const missing = await missingInAccount(userId);
+  if (missing.length) throw new ConflictException({ message: "ACCOUNT_INCOMPLETE", missing });
+  if (body?.acceptTerms !== true || body.acceptPrivacy !== true) throw new BadRequestException("POLICIES_NOT_ACCEPTED");
+  if (config.authRateLimit) {
+    const today = { action: "application.started", createdAt: { gte: new Date(Date.now() - 86_400_000) } };
+    const [fromIp, all] = await Promise.all([ip ? prisma.auditLog.count({ where: { ...today, ip } }) : 0, prisma.auditLog.count({ where: today })]);
+    if (fromIp >= config.technicianSignUpsPerIpPerDay || all >= config.technicianSignUpsPerDayGlobal) throw new HttpException("TOO_MANY_ATTEMPTS", 429);
+  }
+  try {
+    const [app] = await prisma.$transaction([
+      prisma.technicianApplication.create({ data: { userId, status: "draft" } }), // email and number are confirmed already
+      prisma.declarationAcceptance.createMany({ data: (["terms", "privacy"] as const).map((key) => ({ userId, key, version: POLICIES[key].version })), skipDuplicates: true }),
+    ]);
+    await writeAudit({ action: "application.started", actorId: userId, target: userId, ip });
+    return app;
+  } catch (e) {
+    if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002") throw new ConflictException("APPLICATION_EXISTS"); // two starts at the same moment
+    throw e;
+  }
 }
 
 export async function submit(userId: string) {

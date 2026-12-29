@@ -17,7 +17,7 @@ const ADMIN_ONLY = (adminCode: number) => row(401, 403, 403, 403, adminCode);
  * Every Nest route must be listed here; a new route without a row fails the coverage test.
  * 401 = not signed in, 403 = signed in but not allowed. Other codes (200/204/400/404/409) mean the request
  * passed authorisation and was then handled (validation, unknown id, or a status rule).
- * "applicant" = technician account still at contact_unverified; "approved" = approved technician.
+ * "applicant" = a customer account with an application in draft; "approved" = approved technician.
  */
 const MATRIX: Record<string, Cells> = {
   "GET /api/health":                                     row(200, 200, 200, 200, 200),
@@ -25,7 +25,7 @@ const MATRIX: Record<string, Cells> = {
   "GET /api/me":                                         row(401, 200, 200, 200, 200),
   "GET /api/policies":                                   row(200, 200, 200, 200, 200),
   "GET /api/policies/:key":                              row(200, 200, 200, 200, 200),
-  "POST /api/technicians/sign-up":                       row(400, 400, 400, 400, 400),
+  "POST /api/applications/me/start":                     row(401, 409, 409, 403, 403),
   "GET /api/applications/me":                            row(401, 200, 200, 403, 403),
   "PUT /api/applications/me/profile":                    row(401, 403, 403, 403, 403),
   "POST /api/applications/me/documents":                 row(401, 400, 400, 403, 403),
@@ -233,15 +233,15 @@ const EXTRA: Record<string, [number, number]> = {
   "PUT /api/admin/settings/:key":                           [403, 403],
   "GET /api/policies":                                      [200, 200],
   "GET /api/policies/:key":                                 [200, 200],
-  "POST /api/technicians/sign-up":                          [400, 400],
-  "GET /api/applications/me":                               [403, 200],
-  "PUT /api/applications/me/profile":                       [403, 403],
-  "POST /api/applications/me/documents":                    [403, 400],
-  "DELETE /api/applications/me/documents/:id":              [403, 404],
-  "POST /api/applications/me/declarations":                 [403, 403],
-  "POST /api/applications/me/submit":                       [403, 409],
-  "POST /api/applications/me/withdraw":                     [403, 409],
-  "POST /api/applications/me/reapply":                      [403, 409],
+  "POST /api/applications/me/start":                        [409, 409],
+  "GET /api/applications/me":                               [404, 200],
+  "PUT /api/applications/me/profile":                       [404, 403],
+  "POST /api/applications/me/documents":                    [404, 400],
+  "DELETE /api/applications/me/documents/:id":              [404, 404],
+  "POST /api/applications/me/declarations":                 [404, 403],
+  "POST /api/applications/me/submit":                       [404, 409],
+  "POST /api/applications/me/withdraw":                     [404, 409],
+  "POST /api/applications/me/reapply":                      [404, 409],
   "GET /api/technician/dashboard":                          [403, 403],
   "GET /api/technician/account":                            [403, 403],
   "PUT /api/technician/profile":                            [403, 403],
@@ -442,7 +442,7 @@ const AUTH_ADMIN: Record<string, Cells> = {
   "POST /api/auth/change-password":                row(400, 400, 400, 403, 400),
 };
 
-const HUMAN_CHECKED = new Set(["POST /api/technicians/sign-up", "POST /api/requests", "POST /api/requests/track"]);
+const HUMAN_CHECKED = new Set(["POST /api/requests", "POST /api/requests/track"]);
 
 const expectedStatus = (route: string, persona: Persona, cells: Cells): number => {
   if (persona === "banned") return cells.anonymous;
@@ -537,7 +537,7 @@ describe("permission matrix", () => {
     it("applicant: reads own application", async () => {
       const res = await h(agents.applicant).get("/api/applications/me");
       assert.equal(res.status, 200, JSON.stringify(res.body));
-      assert.equal(res.body.status, "contact_unverified");
+      assert.equal(res.body.status, "draft");
     });
 
     it("approved technician: dashboard, account, leave, presence, queue claim", async () => {

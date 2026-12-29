@@ -3371,7 +3371,7 @@ async def main():
               " · ".join(f"{k}: label={r['hasLabel']} ping={r['ping']} heading={r['heading']}" for k, r in m1.items()))
 
         # ==================== L — login menu for customers and technicians (approved 2026-10-24) ====================
-        LOGIN_ITEMS = [("ورود مشتری", "/customer/signin"), ("ورود کارشناس", "/signin"), ("همکاری با ما", "/signup")]
+        LOGIN_ITEMS = [("ورود مشتری", "/customer/signin"), ("ورود کارشناس", "/signin"), ("همکاری با ما", "/apply")]
         LOGIN_TEXTS = ["ورود", "ورود مشتری", "ورود کارشناس", "همکاری با ما", "پنل من"]
         # every visible element whose own text is one of the new labels (leaf text), with its link target
         SHOW_L = """([texts, root]) => [...document.querySelectorAll((root || 'body') + ' *')].filter(e => {
@@ -3480,7 +3480,7 @@ async def main():
         async def l03():
             out = {}
             PANEL = [("پنل من", PORTAL + "/customer" + LANG_Q)]
-            JOIN = [("همکاری با ما", PORTAL + "/signup" + LANG_Q)]
+            JOIN = [("همکاری با ما", PORTAL + "/apply" + LANG_Q)]
             async def sign_out(page):
                 await page.evaluate("openRemoteModal()")
                 await page.click("#remoteCustomerLine button")
@@ -3529,7 +3529,7 @@ async def main():
                         await lp.click("#mobileMenuBtn")
                     found = await lp.evaluate(SHOW_L, [LOGIN_TEXTS + ["ایمان ناظر", "خروج"], None])
                     # «ورود» as a label only; and no visible link points at a portal path
-                    paths = await lp.evaluate("[...document.querySelectorAll('a[href]')].filter(a => a.getClientRects().length > 0 && /\\/(signin|signup|customer)/.test(a.getAttribute('href'))).length")
+                    paths = await lp.evaluate("[...document.querySelectorAll('a[href]')].filter(a => a.getClientRects().length > 0 && /\\/(signin|apply|customer)/.test(a.getAttribute('href'))).length")
                     present = await lp.evaluate("['loginWrap', 'loginBtn', 'menuPanel', 'menuSignOut', 'drawerName', 'drawerSignOut', 'drawerJoin', 'footJoin'].every(id => document.getElementById(id))")
                     seen[f"{case}/{cust['name'] if cust else 'out'}"] = (found, paths, present)   # present: the items exist, hidden
                     await c.close()
@@ -3557,10 +3557,10 @@ async def main():
                 ratios += await lp.evaluate(CONTRAST_L, LOGIN_SELS)
                 await c.close()
                 res[scheme] = (foot, fb, ratios)
-            ok_ = all([tuple(f) for f in foot] == [("همکاری با ما", PORTAL + "/signup" + LANG_Q)] and len(fb) == 1 and fb[0][2] >= 44
+            ok_ = all([tuple(f) for f in foot] == [("همکاری با ما", PORTAL + "/apply" + LANG_Q)] and len(fb) == 1 and fb[0][2] >= 44
                       and len(ratios) >= 14 and all(r >= 4.5 for _, r in ratios) for foot, fb, ratios in res.values())
             return ok_, f"footer={[r[0] for r in res.values()][0]} min={ {k: min(r for _, r in v[2]) for k, v in res.items()} } n={ {k: len(v[2]) for k, v in res.items()} }"
-        await l_check("L-05  پایین صفحه «همکاری با ما» → /signup (۴۴px)؛ تضاد همهٔ موارد تازه (هدر، منو، ردیف‌های گوشی، «پنل من»، پایین صفحه) ≥ ۴٫۵:۱ در تم روشن و تیره", l05)
+        await l_check("L-05  پایین صفحه «همکاری با ما» → /apply (۴۴px)؛ تضاد همهٔ موارد تازه (هدر، منو، ردیف‌های گوشی، «پنل من»، پایین صفحه) ≥ ۴٫۵:۱ در تم روشن و تیره", l05)
 
         # ==================== N — signed-in customer's name in the header, «پنل من» / «خروج», hover menus (approved 2026-10-24) ====================
         NAME_N = "ایمان ناظر"
@@ -3680,7 +3680,7 @@ async def main():
                     res["after"] = after
                 await c.close()
             ok_ = all(res[w][0] == ["drawerName", "drawerPanel", "drawerSignOut", "drawerJoin"] and res[w][1][0] == nm and res[w][1][1] == "DIV" and not res[w][1][2]
-                      and res[w][1][3] <= res[w][1][4] and sorted(res[w][2]) == sorted([("پنل من", PORTAL + "/customer" + LANG_Q), ("خروج", None), ("همکاری با ما", PORTAL + "/signup" + LANG_Q)])
+                      and res[w][1][3] <= res[w][1][4] and sorted(res[w][2]) == sorted([("پنل من", PORTAL + "/customer" + LANG_Q), ("خروج", None), ("همکاری با ما", PORTAL + "/apply" + LANG_Q)])
                       and len(res[w][3]) == 3 and all(h >= 44 for _, _, h in res[w][3]) and res[w][4] <= 0 and res[w][5] <= 0
                       for w, nm in ((390, NAME_N), (320, LONG_N))) and sorted(res["after"]) == sorted(["ورود مشتری", "ورود کارشناس", "همکاری با ما"])
             # desktop header: a long name is cut with an ellipsis and never widens the bar; icon-only widths get the name as the accessible name

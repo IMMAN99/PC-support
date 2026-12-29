@@ -189,14 +189,14 @@ describe("entry page (DES-24, DES-25, DES-26)", () => {
     await waitFor(() => expect(where()).toBe("/login"));
     expect(screen.queryByRole("tab")).toBeNull();
     expect(screen.getByLabelText("شمارهٔ موبایل، نام کاربری یا ایمیل")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "ثبت‌نام کارشناس" })).toHaveAttribute("href", "/signup");
+    expect(screen.getByRole("link", { name: "همکاری با ما" })).toHaveAttribute("href", "/apply");
   });
   it("the entry pages explain the portal beside the form", async () => {
     me = null;
-    show("/signup");
+    show("/forgot");
     expect(await screen.findByRole("heading", { level: 1, name: /پشتیبان پی‌سی/ })).toBeInTheDocument();
     expect(screen.getByText(/هدف ما پاسخ تا ۱۵ دقیقه است/)).toBeInTheDocument();
-    expect(screen.getByRole("heading", { level: 2, name: "ثبت‌نام کارشناس" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 2, name: "فراموشی رمز عبور" })).toBeInTheDocument();
   });
   it("links back to the public site only when the portal runs on portal.<site>", () => {
     expect(siteUrl({ protocol: "https:", hostname: "portal.example.ir", port: "" })).toBe("https://example.ir/");

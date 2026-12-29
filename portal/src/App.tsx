@@ -7,7 +7,7 @@ import { HumanCheckStatus } from "./humanCheck";
 import { OwnerSkipDialog } from "./components/OwnerSkip";
 import { ErrorCard, OnlinePill, ThemeToggle } from "./components/ui";
 import { Login } from "./pages/Login";
-import { SignUp } from "./pages/SignUp";
+import { Welcome } from "./pages/Welcome";
 import { Forgot, Reset } from "./pages/Password";
 import { PolicyPage } from "./pages/Policy";
 import { MessageBell } from "./components/MessageBell";
@@ -24,7 +24,7 @@ const CustomerHome = customer("CustomerHome"), CustomerCredits = customer("Custo
 const Setup = lazy(async () => ({ default: (await import("./pages/Setup")).Setup }));
 
 const technician = group(() => import("./pages/technicianPages"));
-const Verify = technician("Verify"), Apply = technician("Apply"), Availability = technician("Availability"), TechnicianHome = technician("TechnicianHome"),
+const Apply = technician("Apply"), Availability = technician("Availability"), TechnicianHome = technician("TechnicianHome"),
   TechnicianWallet = technician("TechnicianWallet"), Leave = technician("Leave"), Account = technician("Account"), RequestDetail = technician("RequestDetail");
 
 const admin = group(() => import("./pages/adminPages"));
@@ -52,9 +52,10 @@ function Require({ role, children }: { role: "admin" | "technician" | "customer"
   // people come back here after signing in (e.g. the site's plan button → /customer/credits?plan=home)
   if (me?.setup) return <Navigate to="/setup" replace />;
   if (!me || me.more) return <Navigate to={`/login?next=${encodeURIComponent(at.pathname + at.search)}`} replace />;   // more: signed in, but a proof is missing
+  if (me.nameNeeded) return <Navigate to={`/welcome?next=${encodeURIComponent(at.pathname + at.search)}`} replace />;
   if (role === "customer") {   // everyone is a customer too; a worker's own details stay on their account page
     if (me.role !== "customer" && at.pathname === "/customer/info") return <Navigate to={me.role === "admin" ? "/admin/account" : "/technician/account"} replace />;
-    return <>{me.role !== "customer" && <OwnNav />}{children}</>;
+    return <>{me.role !== "customer" && at.pathname !== "/apply" && <OwnNav />}{children}</>;
   }
   if (me.role !== role) return <Navigate to={homeFor(me)} replace />;
   if (me.numberNeeded && at.pathname !== "/admin/account") return <Navigate to="/admin/account" replace />; // the server refuses the rest until the number is confirmed
@@ -67,13 +68,6 @@ function OwnNav() {
   return <nav className="own-nav" aria-label={OWN_LINK[1]}>
     {[OWN_LINK, ["/customer/new", "درخواست جدید"], ["/customer/credits", "اعتبار من"]].map(([to, text]) => <NavLink key={String(to)} to={String(to)} end>{text}</NavLink>)}
   </nav>;
-}
-
-/** Sign-up is for people without a session: a signed-in visitor goes to their home page. */
-function Guest({ children }: { children: ReactNode }) {
-  const { me, loading } = useSession();
-  if (loading) return null;
-  return me ? <Navigate to={homeFor(me)} replace /> : <>{children}</>;
 }
 
 export const ADMIN_LINKS: [string, string, boolean?][] = [
@@ -96,18 +90,19 @@ const ADMIN_GROUPS: [string, string[]][] = [
   ["افراد", ["/admin/admins", "/admin/account", "/customer"]],
   ["سیستم", import.meta.env.DEV ? ["/admin/audit", "/admin/outbox"] : ["/admin/audit"]],
 ];
+const APPLY_LINK: [string, string, boolean?] = ["/apply", "درخواست همکاری", true];
 const CUSTOMER_LINKS: [string, string, boolean?][] = [["/customer", "درخواست‌ها", true], ["/customer/credits", "اعتبار من"], ["/customer/info", "اطلاعات من"]];
 export const TECH_LINKS_APPROVED: [string, string, boolean?][] = [
   ["/technician", "صف درخواست‌ها", true], ["/technician/wallet", "کیف پول من"], ["/technician/leave", "مرخصی"], ["/technician/account", "اطلاعات من"], ["/apply", "وضعیت همکاری"],
 ];
 /** Work stopped by the office: what was earned can still be taken out. */
 const TECH_LINKS_STOPPED: [string, string, boolean?][] = [["/apply", "وضعیت همکاری", true], ["/technician/wallet", "کیف پول من"], ["/technician/account", "اطلاعات من"]];
-export const TECH_LINKS_PENDING: [string, string, boolean?][] = [["/apply", "درخواست همکاری", true], ["/technician/account", "اطلاعات من"]];
+export const TECH_LINKS_PENDING: [string, string, boolean?][] = [APPLY_LINK, ["/technician/account", "اطلاعات من"]];
 
 /** PA11Y-02: one Persian title per route (draft wording). */
 const ROUTE_TITLES: [string, string][] = [
-  ["/login", "ورود"], ["/setup", "راه دوم ورود"], ["/signup", "ثبت‌نام کارشناس"], ["/forgot", "فراموشی رمز"], ["/reset", "تنظیم رمز تازه"], ["/policy/:key", "قوانین و سیاست‌ها"],
-  ["/verify", "تأیید ایمیل و موبایل"], ["/apply", "درخواست همکاری"], ["/technician", "صف درخواست‌ها"], ["/technician/requests/:id", "درخواست"],
+  ["/login", "ورود"], ["/setup", "راه دوم ورود"], ["/welcome", "تکمیل مشخصات"], ["/forgot", "فراموشی رمز"], ["/reset", "تنظیم رمز تازه"], ["/policy/:key", "قوانین و سیاست‌ها"],
+  ["/apply", "درخواست همکاری"], ["/technician", "صف درخواست‌ها"], ["/technician/requests/:id", "درخواست"],
   ["/technician/wallet", "کیف پول من"], ["/technician/leave", "مرخصی"], ["/technician/account", "اطلاعات من"], ["/admin/start", "در حال بارگذاری"], ["/admin", "نمای کلی"], ["/admin/applications", "درخواست‌های همکاری"],
   ["/admin/applications/:id", "بررسی درخواست همکاری"], ["/admin/admins", "مدیرها"], ["/admin/audit", "گزارش فعالیت"], ["/admin/outbox", "پیام‌های آزمایشی"],
   ["/admin/requests", "درخواست‌های مشتری"], ["/admin/requests/:id", "درخواست مشتری"], ["/admin/work", "کار فنی"], ["/admin/work/wallet", "کیف پول من"], ["/admin/change-requests", "درخواست‌های اصلاح"],
@@ -158,7 +153,7 @@ export function TopBar() {
   const admin = role === "admin", customer = role === "customer", technician = role === "technician";
   const { can, loading: permsLoading, failed: permsFailed } = usePermissions();
   const adminLinks = [...ADMIN_LINKS, OWN_LINK].filter(([to]) => !LINK_ACTION[to] || can(LINK_ACTION[to]));
-  const menu = admin ? adminLinks : customer ? CUSTOMER_LINKS
+  const menu = admin ? adminLinks : customer ? (me!.applicationStatus ? [...CUSTOMER_LINKS, APPLY_LINK] : CUSTOMER_LINKS)
     : technician ? [...(me!.applicationStatus === "approved" ? TECH_LINKS_APPROVED : me!.applicationStatus === "suspended" || me!.applicationStatus === "revoked" ? TECH_LINKS_STOPPED : TECH_LINKS_PENDING), OWN_LINK] : null;
   useEffect(() => { setOpen(false); }, [location.pathname]);
   useEffect(() => {
@@ -268,12 +263,12 @@ export function App() {
         {["/signin", "/customer/signin"].map((p) => <Route key={p} path={p} element={<OldSignIn />} />)}
         <Route path="/setup" element={<Setup />} />
         <Route path="/admin/totp" element={<Navigate to="/setup" replace />} />
-        <Route path="/signup" element={<Guest><SignUp /></Guest>} />
+        <Route path="/welcome" element={<Welcome />} />
+        {["/signup", "/verify"].map((p) => <Route key={p} path={p} element={<Navigate to="/apply" replace />} />)}
         <Route path="/forgot" element={<Forgot />} />
         <Route path="/reset" element={<Reset />} />
         <Route path="/policy/:key" element={<PolicyPage />} />
-        <Route path="/verify" element={<Require role="technician"><Verify /></Require>} />
-        <Route path="/apply" element={<Require role="technician"><Apply /></Require>} />
+        <Route path="/apply" element={<Require role="customer"><Apply /></Require>} />
         <Route path="/technician" element={<Require role="technician"><TechnicianHome /></Require>} />
         <Route path="/technician/requests/:id" element={<Require role="technician"><RequestDetail role="technician" /></Require>} />
         <Route path="/technician/wallet" element={<Require role="technician"><TechnicianWallet /></Require>} />

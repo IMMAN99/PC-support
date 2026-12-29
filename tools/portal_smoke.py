@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Portal + site smoke test (S3–S5, B): sign-up → verify → application → submit → admin TOTP → approve →
+"""Portal + site smoke test (S3–S5, B): sign-in → name → work account → application → submit → admin TOTP → approve →
 account page (username, leave) → available → website badge → website request (SMS code popup) → queue → claim → customer panel note → technician
 sees it → resolve → website tracking → second request from the panel without a code → buy credit, price, accept,
 done, confirm, dispute, refund → portal code sign-in.
@@ -37,12 +37,12 @@ def make_admin(email: str):
     subprocess.run(["node", "--input-type=module", "-e", script], cwd=ROOT / "backend", check=True,
                    env={**os.environ, "SMOKE_EMAIL": email, "SMOKE_PASSWORD": PASSWORD})
 
-def email_link(email: str) -> str:
-    """The verification link from the development outbox: the person has no session yet, so the page can't show it."""
-    script = ("import {prisma} from './dist/prisma.js'; const m = await prisma.devOutbox.findFirst({where: {recipient: process.env.SMOKE_EMAIL, channel: 'email'},"
-              " orderBy: {createdAt: 'desc'}}); console.log(m.body.match(/https?:\\/\\/\\S+/)[0]); await prisma.$disconnect();")
+def newest_code(recipient: str) -> str:
+    """The 6-digit code from the development outbox: the person has no page that shows it before the admin signs in. A mail goes out just after the reply, so it waits."""
+    script = ("import {prisma} from './dist/prisma.js'; let m; for (let i = 0; i < 40 && !m; i++) { m = await prisma.devOutbox.findFirst({where: {recipient: process.env.SMOKE_TO},"
+              " orderBy: {createdAt: 'desc'}}); if (!m) await new Promise((r) => setTimeout(r, 250)); } console.log(m.body.match(/\\d{6}/)[0]); await prisma.$disconnect();")
     return subprocess.run(["node", "--input-type=module", "-e", script], cwd=ROOT / "backend", check=True, capture_output=True, text=True,
-                          env={**os.environ, "SMOKE_EMAIL": email}).stdout.strip()
+                          env={**os.environ, "SMOKE_TO": recipient}).stdout.strip()
 
 def main():
     ap = argparse.ArgumentParser()
@@ -136,29 +136,35 @@ def main():
             if shots: page.screenshot(path=str(shots / f"{name}.png"), full_page=True)
             if args.check and page.url.startswith(PORTAL): check(page, name)
 
-        # ---- technician: sign-up and contact verification
+        # ---- technician: signs in by SMS like a customer, gives a name, completes the account and starts the application
         tech = browser.new_context(viewport={"width": 1280, "height": 900}, locale="fa-IR").new_page()
-        tech.goto(f"{PORTAL}/signup")
-        shot(tech, "01-signup")
-        tech.get_by_label("نام و نام خانوادگی (مثل کارت ملی)").fill("کارشناس آزمایشی")
-        tech.get_by_label("ایمیل").fill(tech_email)
-        tech.get_by_label("نام کاربری").fill(user_a)
-        tech.get_by_label("رمز عبور (حداقل ۱۲ حرف)").fill(PASSWORD)
-        for box in tech.get_by_role("checkbox").all(): box.check()
-        tech.get_by_role("button", name="ساخت حساب").click()
-        expect(tech.get_by_role("heading", name="ایمیلت را باز کن")).to_be_visible()
-        tech.goto(email_link(tech_email))                  # email link → API verifies and signs in → back to the portal
-        tech.wait_for_url("**/verify**")
-        expect(tech.get_by_text("تأیید شد").first).to_be_visible()
-        tech.get_by_label("شمارهٔ موبایل").fill("".join("۰۱۲۳۴۵۶۷۸۹"[int(c)] for c in mobile))  # Persian digits on purpose
-        tech.get_by_role("button", name="فرستادن کد").click()
+        tech.goto(f"{PORTAL}/signup")                      # the old address leads to the form, and that asks for the sign-in first
+        tech.wait_for_url("**/login?next=*")
+        shot(tech, "01-join-login")
+        tech.get_by_label("شمارهٔ موبایل، نام کاربری یا ایمیل").fill("".join("۰۱۲۳۴۵۶۷۸۹"[int(c)] for c in mobile))  # Persian digits on purpose
+        tech.get_by_role("button", name="ادامه").click()
         tech_code["at"] = time.time()
-        code_el = tech.locator(".note.dev .mono").first
-        expect(code_el).to_be_visible()
-        tech.get_by_label("کد", exact=True).fill(code_el.inner_text().strip())
-        shot(tech, "02-verify")
-        tech.get_by_role("button", name="تأیید شماره").click()
+        tech.get_by_text("کد به").wait_for()
+        tech.get_by_label("رقم ۱ از ۶").fill(newest_code(mobile))
+        tech.wait_for_url("**/welcome?next=*")
+        tech.get_by_label("نام و نام خانوادگی").fill("کارشناس آزمایشی")
+        shot(tech, "02-welcome")
+        tech.get_by_role("button", name="ادامه").click()
         tech.wait_for_url("**/apply")
+        tech.get_by_label("نام کاربری").fill(user_a)
+        tech.get_by_role("button", name="ذخیرهٔ نام کاربری").click()
+        tech.get_by_label("رمز جدید", exact=True).fill(PASSWORD)
+        tech.get_by_label("تکرار رمز جدید").fill(PASSWORD)
+        tech.get_by_role("button", name="ذخیرهٔ رمز").click()
+        expect(tech.get_by_text("رمز ذخیره شد")).to_be_visible()
+        tech.get_by_label("ایمیل جدید").fill(tech_email)
+        tech.get_by_role("button", name="ارسال کد").click()
+        tech.get_by_label("کد ایمیل").fill(newest_code(tech_email))
+        tech.get_by_role("button", name="تأیید ایمیل").click()
+        expect(tech.get_by_text("ایمیل ثبت شد.")).to_be_visible()
+        for box in tech.get_by_role("checkbox").all(): box.check()
+        shot(tech, "02-work-account")
+        tech.get_by_role("button", name="شروع درخواست").click()
 
         # ---- technician: application wizard
         tech.get_by_role("checkbox", name="ویندوز و بالا آمدن سیستم").check()
@@ -513,7 +519,7 @@ def main():
                 page.wait_for_timeout(400)
                 shot(page, name)
             phone = browser.new_context(viewport={"width": 390, "height": 844}, color_scheme="light").new_page()
-            phone.goto(f"{PORTAL}/signup"); phone.wait_for_timeout(300); shot(phone, "12-phone-signup")
+            phone.goto(f"{PORTAL}/login?next=/apply"); phone.wait_for_timeout(300); shot(phone, "12-phone-join")
         browser.close()
     if problems:
         print("PORTAL CHECK: FAIL"); print("\n".join(problems)); sys.exit(1)
