@@ -195,6 +195,8 @@ async def main():
             await pp.locator("main input").first.click()
             await pp.keyboard.type(lines[-1]["code"] if lines else "000000")
             await pp.get_by_role("button", name="تأیید", exact=True).click()
+            await pp.get_by_label("نام و نام خانوادگی").fill("مشتری تمرین")   # a first sign-in asks for a name, then goes on
+            await pp.get_by_role("button", name="ادامه").click()
             await pp.wait_for_url("**/customer", timeout=15000)
             await pp.goto(PORTAL_URL + "/customer/credits", wait_until="load")
             await pp.get_by_role("button", name="پرداخت با زرین‌پال").first.click()
