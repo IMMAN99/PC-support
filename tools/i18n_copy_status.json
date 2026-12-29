@@ -322,6 +322,7 @@
     "drawer.input.placeholder": "approved",
     "drawer.input.aria": "approved",
     "drawer.send": "approved",
+    "ai.save.ask": "draft",
     "booking.aria": "approved",
     "booking.close.aria": "approved",
     "booking.step1.count": "approved",
