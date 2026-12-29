@@ -34,12 +34,12 @@ const openEdit = async (what: string) => { fireEvent.click(await screen.findByRo
 const headings = () => screen.getAllByRole("heading").map((h) => h.textContent);
 
 describe("account page", () => {
-  it("technician: name read-only with the change-request hint, then username, email, mobile and password", async () => {
+  it("technician: name read-only with the change-request hint, then the sign-in card", async () => {
     show("/technician/account");
     expect(await screen.findByRole("heading", { name: "اطلاعات من" })).toBeInTheDocument();
     expect(screen.getByText("سارا محمدی", { selector: "main *" })).toBeInTheDocument();
     expect(screen.getByText(/برای اصلاح نام درخواست اصلاح بفرست/)).toBeInTheDocument();
-    expect(headings()).toEqual(["اطلاعات من", "نام", "نام کاربری", "ایمیل", "موبایل", "رمز عبور", "پروفایل کاری", "درخواست اصلاح"]);
+    expect(headings()).toEqual(["اطلاعات من", "نام", "ورود و امنیت", "نام کاربری", "رمز عبور", "مرحلهٔ دوم ورود", "ایمیل", "موبایل", "پروفایل کاری", "درخواست اصلاح"]);
     expect(screen.getByText("Sara_M")).toBeInTheDocument();
     expect(screen.getByText("tech@test.example")).toBeInTheDocument();
     expect(screen.getByText("۰۹۱۲۰۰۰۰۰۰۱")).toBeInTheDocument();
@@ -49,7 +49,7 @@ describe("account page", () => {
     me = ADMIN;
     show("/admin/account");
     expect(await screen.findByRole("heading", { name: "اطلاعات من" })).toBeInTheDocument();
-    expect(headings()).toEqual(["اطلاعات من", "نام", "نام کاربری", "ایمیل", "موبایل", "رمز عبور"]);
+    expect(headings()).toEqual(["اطلاعات من", "نام", "ورود و امنیت", "نام کاربری", "رمز عبور", "مرحلهٔ دوم ورود", "ایمیل", "موبایل"]);
     expect(screen.queryByText(/درخواست اصلاح/)).toBeNull();
   });
 
@@ -99,7 +99,7 @@ describe("account page", () => {
     fireEvent.click(screen.getByRole("button", { name: "ارسال کد" }));
     fireEvent.change(await screen.findByLabelText("کد پیامک"), { target: { value: "۶۵۴۳۲۱" } });
     fireEvent.click(screen.getByRole("button", { name: "تأیید شماره" }));
-    expect(await screen.findByText("شمارهٔ موبایل عوض شد.")).toBeInTheDocument();
+    expect(await screen.findByText("شمارهٔ موبایل عوض شد. از بقیهٔ دستگاه‌ها خارج شدی.")).toBeInTheDocument();
     expect(sent("POST", "/api/auth/phone-number/send-otp")[0].body).toEqual({ phoneNumber: "09120000002" });
     expect(sent("POST", "/api/auth/phone-number/verify")[0].body).toEqual({ phoneNumber: "09120000002", code: "654321", updatePhoneNumber: true });
   });
@@ -154,7 +154,7 @@ describe("account page", () => {
       expect(screen.getByText(HINT)).toBeInTheDocument();
       fireEvent.change(screen.getByLabelText("کد پیامک"), { target: { value: "654321" } });
       fireEvent.click(screen.getByRole("button", { name: "تأیید شماره" }));
-      expect(await screen.findByText("شمارهٔ موبایل عوض شد.")).toBeInTheDocument();
+      expect(await screen.findByText("شمارهٔ موبایل عوض شد. از بقیهٔ دستگاه‌ها خارج شدی.")).toBeInTheDocument();
       expect(screen.queryByText(HINT)).toBeNull();
       await afterMinutes(5);
       expect(screen.queryByText(HINT)).toBeNull();
@@ -297,7 +297,6 @@ describe("account page", () => {
     expect(errorText("OPEN_REQUEST_LIMIT", 429)).toBe("هم‌زمان حداکثر ۳ درخواست باز می‌توانی داشته باشی؛ بعد از پایان یکی از آن‌ها دوباره امتحان کن.");
     expect(errorText("DAILY_REQUEST_LIMIT", 429)).toBe("در ۲۴ ساعت گذشته به حداکثر تعداد درخواست رسیده‌ای؛ فردا دوباره امتحان کن.");
     expect(errorText("INVALID_PASSWORD")).toBe("رمز فعلی درست نیست.");
-    expect(errorText("CUSTOMER_EMAIL_FIXED")).toBe("ایمیل حساب مشتری عوض نمی‌شود.");
     expect(errorText("USERNAME_TOO_SHORT")).toBe(errorText("INVALID_USERNAME"));
     expect(errorText("USERNAME_TOO_LONG")).toBe(errorText("INVALID_USERNAME"));
   });

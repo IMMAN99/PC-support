@@ -11,6 +11,9 @@ import { earnFor, payToman } from "../wallet/earnings.js";
 import { ACTIVE, latinDigits } from "../requests/rules.js";
 import type { RequestActor } from "../requests/moves.js";
 
+/** Prices that used the welcome discount: live or charged, not refunded. */
+const WELCOME_USED = { offPercent: { gt: 0 }, status: { in: ["accepted", "done", "charged"] }, refundedAt: null } satisfies Prisma.QuoteWhereInput;
+
 /** Job money rules (claude/Poshtiban_PC_Job_Money_Design.md). */
 export type Tx = Prisma.TransactionClient;
 /** Services on one request at a time, and how many of one (services design §4). */
@@ -26,6 +29,15 @@ export function normDevice(v: unknown): string | null {
 
 /** Keyed hash of a mobile number or device ID: enough to give the free check and the welcome discount once, and no personal data after the account is gone. */
 export const onceKey = (v: string) => createHmac("sha256", config.authSecret).update(`once:${v}`).digest("hex");
+
+/** A person's new number takes along that the free check and the welcome discount were used. If the new number has used one itself, the old one keeps its own:
+ *  going back and forth between two numbers must not make either of them new again. */
+export async function moveOnceKeys(tx: Tx, from: string, to: string): Promise<void> {
+  const old = onceKey(from), phone = onceKey(to);
+  for (const k of [old, phone].sort()) await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`welcome:${k}`}))`;
+  if (!await tx.quote.count({ where: { phone, ...WELCOME_USED } })) await tx.quote.updateMany({ where: { phone: old }, data: { phone } });
+  if (!await tx.freeCheck.count({ where: { phone, byPlan: false } })) await tx.freeCheck.updateMany({ where: { phone: old, byPlan: false }, data: { phone } });
+}
 
 /** Credits off per service: `percent` of each, in order, until `left` is used up. The portal shows the same sum (portal/src/api.ts linesOff). */
 export function linesOff(list: number[], percent: number, left: number): number[] {
@@ -50,7 +62,7 @@ export async function welcomeLeft(db: Tx | typeof prisma, requestId: string, cus
   const none = { percent: 0, left: 0 }, { phone, deviceId } = await welcomeKeys(db, requestId);
   if (!phone) return none;
   if (customerId && await activeMonth(db, customerId)) return none; // subscribers get the plan instead (plans design §2.7)
-  const used = await db.quote.findMany({ where: { offPercent: { gt: 0 }, status: { in: ["accepted", "done", "charged"] }, refundedAt: null,
+  const used = await db.quote.findMany({ where: { ...WELCOME_USED,
     OR: [{ phone }, ...(deviceId ? [{ deviceId }] : []), { requestId }] }, select: { requestId: true, listCredits: true, credits: true } });
   if (used.some((q) => q.requestId !== requestId)) return none;
   const s = await readSettings(db);

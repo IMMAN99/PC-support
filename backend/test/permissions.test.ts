@@ -208,6 +208,9 @@ const MATRIX: Record<string, Cells> = {
   "PUT /api/admin/staff/:userId/roles":                  ADMIN_ONLY(400), // the probe body has no roles
   "GET /api/admin/settings":                             ADMIN_ONLY(200),
   "PUT /api/admin/settings/:key":                        ADMIN_ONLY(404), // the probe key "terms" is not a setting
+  "POST /api/account/password":                          row(401, 400, 400, 403, 400), // the probe body has no password
+  "POST /api/account/sms-step":                          row(401, 400, 400, 403, 400), // nor "on"
+  "DELETE /api/account/email":                           row(401, 403, 403, 403, 403), // a work account keeps its email
   "GET /api/me/permissions":                             row(401, 200, 200, 403, 200),
 };
 
@@ -220,6 +223,9 @@ const EXTRA: Record<string, [number, number]> = {
   "GET /api/health":                                        [200, 200],
   "GET /api/health/jobs":                                   [200, 200],
   "GET /api/me":                                            [200, 200],
+  "POST /api/account/password":                             [400, 400],
+  "POST /api/account/sms-step":                             [400, 400],
+  "DELETE /api/account/email":                              [409, 403],
   "GET /api/me/permissions":                                [200, 200],
   "GET /api/admin/staff":                                   [403, 403],
   "PUT /api/admin/staff/:userId/roles":                     [403, 403],
@@ -412,8 +418,8 @@ const EXTRA: Record<string, [number, number]> = {
   "POST /api/auth/admin/impersonate-user":                  [403, 403],
   "POST /api/auth/update-user":                             [403, 403],
   "POST /api/auth/admin/update-user":                       [403, 403],
-  "POST /api/auth/email-otp/request-email-change":          [403, 400],
-  "POST /api/auth/email-otp/change-email":                  [403, 400],
+  "POST /api/auth/email-otp/request-email-change":          [400, 400],
+  "POST /api/auth/email-otp/change-email":                  [400, 400],
   "POST /api/auth/change-password":                         [400, 400],
 };
 

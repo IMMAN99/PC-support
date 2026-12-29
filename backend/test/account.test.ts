@@ -102,7 +102,7 @@ describe("account: email, mobile, password", () => {
     assert.equal(await prisma.devOutbox.count({ where: { recipient: "taken@example.test" } }), before);
   });
 
-  it("email: customer placeholder addresses are refused; customers cannot change their email", async () => {
+  it("email: customer placeholder addresses are refused", async () => {
     const t = await technician();
     for (const newEmail of ["09120000000@customer.invalid", "X@Customer.Invalid"]) {
       const res = await post(t.agent, "/email-otp/request-email-change", { newEmail });
@@ -112,14 +112,6 @@ describe("account: email, mobile, password", () => {
     const bad = await post(t.agent, "/email-otp/change-email", { newEmail: "09120000000@customer.invalid", otp: "123456" });
     assert.equal(bad.status, 400);
     assert.equal(bad.body.message, "INVALID_EMAIL");
-
-    const { agent } = await customerAgent(app);
-    for (const path of ["/email-otp/request-email-change", "/email-otp/change-email"]) {
-      const res = await post(agent, path, { newEmail: NEW_EMAIL, otp: "123456" });
-      assert.equal(res.status, 403, path);
-      assert.equal(res.body.message, "CUSTOMER_EMAIL_FIXED");
-    }
-    assert.equal(await prisma.devOutbox.count({ where: { recipient: NEW_EMAIL } }), 0);
   });
 
   it("staff: changing username, email or mobile needs a sign-in from the last 10 minutes (audit F-02)", async () => {
