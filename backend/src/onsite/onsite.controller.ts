@@ -32,7 +32,7 @@ export class OnsiteController {
       .map(({ assigneeId, ...r }) => ({ ...r, assignee: people.find((p) => p.id === assigneeId) ?? null }));
   }
 
-  /** Who may take in-person work: approved, unbanned technicians with on-site work on, and admins with two-step (as adminAssign allows). */
+  /** Who may take in-person work: approved, unbanned technicians with on-site work on, and admins (as adminAssign allows). */
   @Get("technicians")
   @Can("onsite.view")
   async technicians() {

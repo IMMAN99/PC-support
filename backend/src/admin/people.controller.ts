@@ -63,7 +63,7 @@ export class AdminPeopleController {
     return rows.map(({ phoneNumber, phoneNumberVerified, staffRoles, ...u }) => ({ ...u, isAdmin: staffRoles.length > 0, phoneConfirmed: !!phoneNumber && !!phoneNumberVerified })); // the number itself stays here
   }
 
-  /** A-15: adds a staff account without any role. The person sets their own password by email and must switch on TOTP before staff pages open. */
+  /** A-15: adds a staff account without any role. The person sets their own password by email and must confirm their number or set up the app before staff pages open. */
   @Post("admins")
   @Can("staff.manage_admins")
   @HttpCode(201)

@@ -112,10 +112,11 @@ $o = @{ Origin = "http://127.0.0.1:5173" }
 $s = New-Object Microsoft.PowerShell.Commands.WebRequestSession
 $base = "http://127.0.0.1:3000"
 
-# Sign in with the admin email and password from step 6
-Invoke-RestMethod "$base/api/auth/sign-in/email" -Method Post -WebSession $s -Headers $o -ContentType "application/json" -Body (@{ email = "YOUR_EMAIL"; password = "YOUR_PASSWORD" } | ConvertTo-Json)
+# Sign in with the admin email and password from step 6: first the name, then the password
+Invoke-RestMethod "$base/api/auth/login/start" -Method Post -WebSession $s -Headers $o -ContentType "application/json" -Body (@{ name = "YOUR_EMAIL" } | ConvertTo-Json)
+Invoke-RestMethod "$base/api/auth/login/prove" -Method Post -WebSession $s -Headers $o -ContentType "application/json" -Body (@{ way = "password"; value = "YOUR_PASSWORD" } | ConvertTo-Json)
 
-# Admin pages are locked until TOTP is on (expect 403 TOTP_REQUIRED)
+# Admin pages are locked until there is a second way to sign in (expect 403 MORE_PROOF)
 try { Invoke-RestMethod "$base/api/admin/audit" -WebSession $s } catch { $_.ErrorDetails.Message }
 
 # Switch on TOTP: prints a link that contains "secret=..."
@@ -132,7 +133,7 @@ Invoke-RestMethod "$base/api/auth/two-factor/verify-totp" -Method Post -WebSessi
 Invoke-RestMethod "$base/api/admin/audit" -WebSession $s | Select-Object -First 5
 ```
 
-From now on, signing in with the password returns `twoFactorRedirect: True`, and the session only opens after `verify-totp` with a current code.
+From now on, `login/prove` with the password returns `done: False` and the ways that may come next; the session only opens after `login/prove` with `way = "app"` and a current code.
 
 ## Troubleshooting
 

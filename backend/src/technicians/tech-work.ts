@@ -5,20 +5,20 @@ import { decide } from "../policy/engine.js";
 import { loadEnv, loadPerson } from "../policy/load.js";
 import { RULES } from "../policy/rules.js";
 import { readSkip } from "../policy/skip.js";
+import { CAN_WORK } from "../auth/can-work.js";
 import { prisma } from "../prisma.js";
 import type { RequestActor } from "../requests/moves.js";
 
-type WorkUser = { id: string; role?: string | null; twoFactorEnabled?: boolean | null; banned?: boolean | null };
+type WorkUser = { id: string; role?: string | null; banned?: boolean | null };
 
 /**
- * Who may do technician work: an approved technician, or an admin with two-step sign-in on. Read fresh from the
+ * Who may do technician work: an approved technician, or an admin. Read fresh from the
  * database, never from the cached session. Returns which of the two it is.
  */
 export async function canDoTechWork(user: WorkUser): Promise<"technician" | "admin"> {
   if (user.role === "admin") {
-    const u = await prisma.user.findUnique({ where: { id: user.id }, select: { twoFactorEnabled: true, banned: true } });
-    if (!u?.twoFactorEnabled) throw new ForbiddenException("TOTP_REQUIRED");
-    if (u.banned) throw new ForbiddenException("TECHNICIANS_ONLY");
+    const u = await prisma.user.findUnique({ where: { id: user.id }, select: { banned: true } });
+    if (!u || u.banned) throw new ForbiddenException("TECHNICIANS_ONLY");
     return "admin";
   }
   if (user.role !== "technician") throw new ForbiddenException("TECHNICIANS_ONLY");
@@ -49,9 +49,9 @@ export class TechWalletGuard implements CanActivate {
   }
 }
 
-/** Unbanned admins with two-step who also hold requests.work: the only staff who may be given a request. */
+/** Unbanned admins with a second way to sign in who also hold requests.work: the only staff who may be given a request. */
 export async function workingAdmins(): Promise<string[]> {
-  const admins = await prisma.user.findMany({ where: { role: "admin", twoFactorEnabled: true, OR: [{ banned: false }, { banned: null }] }, select: { id: true } });
+  const admins = await prisma.user.findMany({ where: { role: "admin", ...CAN_WORK }, select: { id: true } });
   const env = await loadEnv();
   const people = await Promise.all(admins.map((a) => loadPerson(a.id)));
   return people.filter((person) => decide(RULES, { person, action: "requests.work", env }).allowed).map((x) => x.id);

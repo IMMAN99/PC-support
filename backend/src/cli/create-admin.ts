@@ -4,7 +4,7 @@ import { auth } from "../auth/auth.js";
 import { writeAudit } from "../audit/audit.js";
 import { prisma } from "../prisma.js";
 
-/** Creates a staff account without any role. TOTP must be switched on at first sign-in before any staff route works. */
+/** Creates a staff account without any role. A confirmed number or the app must be set up at first sign-in before any staff route works. */
 export async function createStaff(email: string, name: string, password: string, createdBy: string | null = null): Promise<string> {
   if (password.length < 12) throw new Error("Password must be at least 12 characters");
   const { user } = await auth.api.createUser({ body: { email, name, password, role: "admin" } });
@@ -46,7 +46,7 @@ async function main() {
     const again = await ask("Repeat password: ", true);
     if (password !== again) throw new Error("Passwords do not match");
     const id = await createAdmin(email, name, password);
-    console.log(`Admin created (${id}). Sign in, then switch on TOTP before using admin pages.`);
+    console.log(`Admin created (${id}). Sign in, then confirm a mobile number or set up the app; admin pages open after that.`);
   } finally {
     rl.close();
   }

@@ -22,9 +22,9 @@ function goTo(url: URL): string {
   return `<!doctype html><meta charset="utf-8"><meta http-equiv="refresh" content="0;url=${at}"><title>پشتیبان پی‌سی</title>`;
 }
 
-/** The website and the portal are two addresses and never share a cookie. A customer who is signed in on the website gets into the portal
- *  without a second SMS code: the portal page keeps a secret in its tab and calls `start` on its own address; that goes to the website's
- *  address, whose cookie names the customer; and the portal gets a ticket (one use, one minute) with its secret back. The secret is what
+/** The website and the portal are two addresses and never share a cookie. Who is signed in on the website gets into the portal
+ *  without a second SMS code, with only what the website proved (auth/proofs.ts): the portal page keeps a secret in its tab and calls `start` on its own address; that goes to the website's
+ *  address, whose cookie names the person; and the portal gets a ticket (one use, one minute) with its secret back. The secret is what
  *  makes a ticket link that somebody else prepared worthless: it would sign the visitor in to that person's account. */
 @Controller("portal-link")
 export class PortalLinkController {
@@ -49,7 +49,7 @@ export class PortalLinkController {
     try {
       const headers = fromNodeHeaders(req.headers);
       const session = s ? await auth.api.getSession({ headers }) : null;
-      if (session?.user.role === "customer") page.hash = `signin=${(await auth.api.generateOneTimeToken({ headers })).token}.${s}`;
+      if (session) page.hash = `signin=${(await auth.api.generateOneTimeToken({ headers })).token}.${s}`;
     } catch (e) { console.error("portal link failed:", e instanceof Error ? e.name : "error"); }   // no ticket: the portal asks for the normal sign-in
     return goTo(page);
   }

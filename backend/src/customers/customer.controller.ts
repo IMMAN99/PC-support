@@ -10,6 +10,7 @@ import { blankCashoutDetails, cancelOpenRequestsOf, erasePersonalData } from "..
 import { balanceOf, writeOffAll } from "../credits/ledger.js";
 import { CONTACT_METHODS, latinDigits, OPEN, TOOLS } from "../requests/rules.js";
 import { officeOnly, WAITING_CHOICE } from "../requests/handover.js";
+import { AnySignIn } from "../auth/full-sign-in.guard.js";
 import { homeOffered, STAFF_ONLY } from "../requests/visit-changes.js";
 import { isOfficeVisit } from "../requests/moves.js";
 import { chosenDay } from "../reservations/closing.js";
@@ -155,6 +156,7 @@ export class CustomerController {
 
   /** What the forms ask before a choice that needs credit (claude/Poshtiban_PC_Credit_Check_Design.md). Only an early answer: the server checks again when the request is sent. */
   @Get("credit-check")
+  @AnySignIn()
   async creditCheck(@Session() s: UserSession) {
     const userId = s.user.id;
     const [bal, m, settings, pending] = await Promise.all([balanceOf(userId), activeMonth(prisma, userId), readSettings(), prisma.payment.count({ where: { userId, status: "pending" } })]);

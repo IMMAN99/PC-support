@@ -43,7 +43,7 @@ Stop each with **Ctrl + C**. Order doesn't matter, but if the API is stopped the
 | Approve a new technician | Portal → «درخواست‌های همکاری» → open → «شروع بررسی» → look at documents, record the interview → «تأیید» (or «رد» with a reason, or «درخواست اطلاعات بیشتر») |
 | Suspend / reinstate / revoke a technician | Open the technician's application → «تعلیق» / «بازگرداندن» / «لغو همکاری» (a reason is required) |
 | Make someone a senior technician | Same page → «ارشد کردن» (or «برداشتن سطح ارشد») |
-| Add an admin | Portal → «مدیرها» → add (they must switch on TOTP and confirm their mobile number before the work pages open; until the first managing director has confirmed a number, managing directors can work without one, so a broken SMS service can't lock everyone out). A new admin starts with the managing director role; change it on the same page, under «نقش‌ها», right away. Or in `backend`: `npm run admin:create` |
+| Add an admin | Portal → «مدیرها» → add (they must confirm their mobile number before the work pages open; until the first managing director has confirmed a number, managing directors can work without one, so a broken SMS service can't lock everyone out). A new admin starts with the managing director role; change it on the same page, under «نقش‌ها», right away. Or in `backend`: `npm run admin:create` |
 | Remove an admin | Portal → «مدیرها». The last admin can't be removed |
 | See customer requests | Portal → «درخواست‌های مشتری». Requests waiting 15+ minutes are highlighted. You can assign, return to the queue, or cancel |
 | Requests nobody will finish | Cancel them with a reason. Customer details are erased 12 months after a request is **closed**; open requests are never erased |
@@ -107,7 +107,7 @@ Make a backup (§5) **before** `npm run db:migrate`. If `npm test` shows `# fail
 | Website form says «الان نمی‌توانیم درخواستت را ثبت کنیم…» | Same as above |
 | «چند درخواست پشت‌سرهم فرستادی…» | Rate limit (5 requests a minute). Wait a minute |
 | API window shows `DATABASE_URL` or connection errors | Check `backend\.env` and that PostgreSQL runs |
-| Admin pages say TOTP is needed | Sign in again and enter the 6-digit code from your authenticator app. Lost the phone? Use a backup code |
+| A page asks to prove who you are again | Sign in with the password and the second step: the app's code, an SMS code (not for owners) or a backup code |
 | A technician forgot their password | Portal sign-in page → «رمزم را فراموش کرده‌ام». In development the link appears in «پیام‌های آزمایشی» |
 | Badge shows a technician online who left | It drops out by itself 2 minutes after their portal page closed |
 | `npm test` fails | Don't change anything; copy the last 30 lines and send them to me |
@@ -124,7 +124,7 @@ journalctl -u poshtiban-api --since -1d -o cat | grep '"event":"search.metrics"'
 
 `mode` `none` means a list opened without text. Locally the lines are in the API window.
 
-`GET /api/admin/search-stats` (admin signed in with TOTP) shows live numbers for the **running API process only**: `processStartedAt` and `sampleCount` (searches in the last-1000 window), and per list the searches since start, the share of typo mode and of empty results, and p50/p95 times. They start empty after every restart or update, so for anything older use the log command above.
+`GET /api/admin/search-stats` (a signed-in admin) shows live numbers for the **running API process only**: `processStartedAt` and `sampleCount` (searches in the last-1000 window), and per list the searches since start, the share of typo mode and of empty results, and p50/p95 times. They start empty after every restart or update, so for anything older use the log command above.
 
 ## 8. Things that are not real yet
 

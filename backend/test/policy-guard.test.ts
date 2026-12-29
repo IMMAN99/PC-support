@@ -56,12 +56,12 @@ describe("policy guard on staff routes", () => {
     for (const url of MD_200) assert.equal((await md.get(url)).status, 200, url);
   });
 
-  it("an admin with TOTP off gets TOTP_REQUIRED, not POLICY_DENIED", async () => {
+  it("an admin with TOTP off gets MORE_PROOF, not POLICY_DENIED", async () => {
     await createAdmin("nototp@example.test", "No Totp", PASSWORD);
     const plain = (await signIn(app, "nototp@example.test")).agent;
     const res = await plain.get("/api/admin/applications");
     assert.equal(res.status, 403);
-    assert.equal(res.body.message, "TOTP_REQUIRED");
+    assert.equal(res.body.message, "MORE_PROOF");
   });
 
   it("an admin with md doing technician work still claims a queue request", async () => {

@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import type { INestApplication } from "@nestjs/common";
 import { config } from "../src/config.js";
 import { adminWithTotp, approvedTechnician, type Agent, customerAgent, lastOutbox, makeApp, nextMobile, ORIGIN, PASSWORD, prisma, request, resetAll,
-  signIn, signUpTechnician, submittedTechnician, verifyContact, withHumanCheck } from "./helpers.js";
+  signInFull, signUpTechnician, submittedTechnician, verifyContact, withHumanCheck } from "./helpers.js";
 
 const NEW_EMAIL = "new@test.example";
 const NEW_PASSWORD = "another-long-password-42";
@@ -162,7 +162,7 @@ describe("account: email, mobile, password", () => {
 
   it("password reset ends every existing session (a stolen cookie stops working)", async () => {
     const t = await technician();
-    const thief = (await signIn(app, t.email)).agent;
+    const thief = (await signInFull(app, t.email)).agent;
     assert.equal((await thief.get("/api/me")).status, 200);
     const req = await post(request.agent(app.getHttpServer()), "/request-password-reset", { email: t.email, redirectTo: `${ORIGIN}/reset` });
     assert.equal(req.status, 200, JSON.stringify(req.body));
@@ -171,7 +171,7 @@ describe("account: email, mobile, password", () => {
     assert.equal(done.status, 200, JSON.stringify(done.body));
     assert.equal((await thief.get("/api/me")).status, 401);
     assert.equal((await t.agent.get("/api/me")).status, 401);
-    assert.equal((await signIn(app, t.email, NEW_PASSWORD)).status, 200);
+    assert.equal((await signInFull(app, t.email, NEW_PASSWORD)).status, 200);
   });
 
   it("password reset request: an unknown email gets the same status and body as a known one, and no message (audit F-26)", async () => {
@@ -254,7 +254,7 @@ describe("account: email, mobile, password", () => {
     assert.equal(wrong.status, 400);
     assert.equal(wrong.body.code, "INVALID_PASSWORD");
 
-    const other = (await signIn(app, t.email)).agent;
+    const other = (await signInFull(app, t.email)).agent;
     assert.equal((await other.get("/api/me")).status, 200);
     const ok = await post(t.agent, "/change-password", { currentPassword: PASSWORD, newPassword: NEW_PASSWORD });
     assert.equal(ok.status, 200, JSON.stringify(ok.body));
@@ -263,7 +263,7 @@ describe("account: email, mobile, password", () => {
     const audit = await prisma.auditLog.findFirstOrThrow({ where: { action: "account.password_changed", actorId: t.user.id } });
     assert.doesNotMatch(JSON.stringify(audit.details ?? null), /password-42|staple/);
 
-    const other2 = (await signIn(app, t.email, NEW_PASSWORD)).agent;
+    const other2 = (await signInFull(app, t.email, NEW_PASSWORD)).agent;
     const again = await post(t.agent, "/change-password", { currentPassword: NEW_PASSWORD, newPassword: PASSWORD, revokeOtherSessions: false });
     assert.equal(again.status, 200, JSON.stringify(again.body));
     assert.equal((await other2.get("/api/me")).status, 401);

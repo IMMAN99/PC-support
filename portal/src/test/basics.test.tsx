@@ -1,11 +1,10 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 import { api, ApiError, faDigits, latinDigits } from "../api";
 import { DOCS, errorText, itemLabel, STATUS } from "../fa";
 import { Markdown } from "../components/Markdown";
 import { puzzleResponse } from "./hcPuzzle";
 import { SignUp } from "../pages/SignUp";
-import { SignIn } from "../pages/SignIn";
 
 describe("honest wording", () => {
   it("never claims identity verification", () => {
@@ -92,28 +91,5 @@ describe("SignUp page", () => {
     fireEvent.change(field, { target: { value: "sara_k" } });
     await new Promise((r) => setTimeout(r, 600));
     expect(f).not.toHaveBeenCalled();
-  });
-});
-
-describe("SignIn page", () => {
-  async function signInWith(value: string) {
-    const f = vi.fn(async () => new Response(JSON.stringify({ twoFactorRedirect: true }), { status: 200 }));
-    globalThis.fetch = f as unknown as typeof fetch;
-    render(<MemoryRouter><SignIn /></MemoryRouter>);
-    fireEvent.change(screen.getByLabelText("ایمیل یا نام کاربری"), { target: { value } });
-    fireEvent.change(screen.getByLabelText("رمز عبور"), { target: { value: "correct-horse-battery-staple" } });
-    fireEvent.click(screen.getByRole("button", { name: "ورود" }));
-    await waitFor(() => expect(f).toHaveBeenCalled());
-    return f.mock.calls[0] as unknown as [string, RequestInit];
-  }
-  it("a username signs in by username", async () => {
-    const [url, init] = await signInWith("sara_k");
-    expect(url).toBe("/api/auth/sign-in/username");
-    expect(JSON.parse(String(init.body))).toEqual({ username: "sara_k", password: "correct-horse-battery-staple" });
-  });
-  it("an email signs in by email", async () => {
-    const [url, init] = await signInWith("a@b.example");
-    expect(url).toBe("/api/auth/sign-in/email");
-    expect(JSON.parse(String(init.body))).toEqual({ email: "a@b.example", password: "correct-horse-battery-staple" });
   });
 });

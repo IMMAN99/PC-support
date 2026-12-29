@@ -26,7 +26,7 @@ describe("customer code limits (SEC-02)", () => {
     assert.equal(await prisma.devOutbox.count({ where: { recipient: phone, channel: "sms" } }), 1);
   });
 
-  it("a staff number gets no SMS but the same quota row and gap as a customer number (audit S-07)", async () => {
+  it("a worker's number gets its code with the same quota row and gap as a customer number (audit S-07)", async () => {
     config.customerCodeGapSeconds = 60;
     const phone = `0919${String(randomInt(10_000_000)).padStart(7, "0")}`;
     const id = `staff-${randomInt(1e9)}`;
@@ -34,7 +34,7 @@ describe("customer code limits (SEC-02)", () => {
     try {
       const res = [await sendCode(phone), await sendCode(phone)];
       assert.deepEqual(res.map((r) => r.status), [200, 429]);
-      assert.equal(await prisma.devOutbox.count({ where: { recipient: phone, channel: "sms" } }), 0);
+      assert.equal(await prisma.devOutbox.count({ where: { recipient: phone, channel: "sms" } }), 1);
       assert.equal(await prisma.auditLog.count({ where: { action: "customer.code_sent", target: phoneKey(phone) } }), 1);
     } finally { await prisma.user.delete({ where: { id } }); }
   });

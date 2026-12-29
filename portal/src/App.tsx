@@ -6,7 +6,7 @@ import { api, faDigits, siteUrl } from "./api";
 import { HumanCheckStatus } from "./humanCheck";
 import { OwnerSkipDialog } from "./components/OwnerSkip";
 import { ErrorCard, OnlinePill, ThemeToggle } from "./components/ui";
-import { SignIn } from "./pages/SignIn";
+import { Login } from "./pages/Login";
 import { SignUp } from "./pages/SignUp";
 import { Forgot, Reset } from "./pages/Password";
 import { PolicyPage } from "./pages/Policy";
@@ -21,12 +21,14 @@ const customer = group(() => import("./pages/customerPages"));
 const CustomerHome = customer("CustomerHome"), CustomerCredits = customer("CustomerCredits"), CustomerNewRequest = customer("CustomerNewRequest"),
   CustomerRequest = customer("CustomerRequest"), CustomerInfo = customer("CustomerInfo");
 
+const Setup = lazy(async () => ({ default: (await import("./pages/Setup")).Setup }));
+
 const technician = group(() => import("./pages/technicianPages"));
 const Verify = technician("Verify"), Apply = technician("Apply"), Availability = technician("Availability"), TechnicianHome = technician("TechnicianHome"),
   TechnicianWallet = technician("TechnicianWallet"), Leave = technician("Leave"), Account = technician("Account"), RequestDetail = technician("RequestDetail");
 
 const admin = group(() => import("./pages/adminPages"));
-const AdminTotp = admin("AdminTotp"), AdminHome = admin("AdminHome"), AdminApplications = admin("AdminApplications"), AdminReview = admin("AdminReview"),
+const AdminHome = admin("AdminHome"), AdminApplications = admin("AdminApplications"), AdminReview = admin("AdminReview"),
   AdminAdmins = admin("AdminAdmins"), AdminAudit = admin("AdminAudit"), AdminRequests = admin("AdminRequests"), AdminWork = admin("AdminWork"),
   AdminChangeRequest = admin("AdminChangeRequest"), AdminChangeRequests = admin("AdminChangeRequests"), AdminLeave = admin("AdminLeave"),
   AdminStats = admin("AdminStats"), AdminOnsite = admin("AdminOnsite"), AdminReservations = admin("AdminReservations"), AdminPayments = admin("AdminPayments"), AdminCredits = admin("AdminCredits"),
@@ -43,19 +45,19 @@ class LoadBoundary extends Component<{ at: string; fallback: (error: unknown) =>
 }
 
 /** UI-only routing. The server decides every permission; these redirects only avoid showing dead ends. */
-function Require({ role, children, totp = true }: { role: "admin" | "technician" | "customer"; children: ReactNode; totp?: boolean }) {
+function Require({ role, children }: { role: "admin" | "technician" | "customer"; children: ReactNode }) {
   const { me, loading } = useSession();
   const at = useLocation();
   if (loading) return <main><p className="muted">در حال بارگذاری…</p></main>;
-  // a customer comes back here after signing in (e.g. the site's plan button → /customer/credits?plan=home)
-  if (!me) return <Navigate to={role === "customer" ? `/customer/signin?next=${encodeURIComponent(at.pathname + at.search)}` : "/signin"} replace />;
+  // people come back here after signing in (e.g. the site's plan button → /customer/credits?plan=home)
+  if (me?.setup) return <Navigate to="/setup" replace />;
+  if (!me || me.more) return <Navigate to={`/login?next=${encodeURIComponent(at.pathname + at.search)}`} replace />;   // more: signed in, but a proof is missing
   if (role === "customer") {   // everyone is a customer too; a worker's own details stay on their account page
     if (me.role !== "customer" && at.pathname === "/customer/info") return <Navigate to={me.role === "admin" ? "/admin/account" : "/technician/account"} replace />;
     return <>{me.role !== "customer" && <OwnNav />}{children}</>;
   }
   if (me.role !== role) return <Navigate to={homeFor(me)} replace />;
-  if (role === "admin" && totp && !me.twoFactorEnabled) return <Navigate to="/admin/totp" replace />;
-  if (totp && me.numberNeeded && at.pathname !== "/admin/account") return <Navigate to="/admin/account" replace />; // the server refuses the rest until the number is confirmed
+  if (me.numberNeeded && at.pathname !== "/admin/account") return <Navigate to="/admin/account" replace />; // the server refuses the rest until the number is confirmed
   return <>{children}</>;
 }
 
@@ -67,7 +69,7 @@ function OwnNav() {
   </nav>;
 }
 
-/** Sign-in and sign-up are for people without a session: a signed-in visitor goes to their home page. */
+/** Sign-up is for people without a session: a signed-in visitor goes to their home page. */
 function Guest({ children }: { children: ReactNode }) {
   const { me, loading } = useSession();
   if (loading) return null;
@@ -104,9 +106,9 @@ export const TECH_LINKS_PENDING: [string, string, boolean?][] = [["/apply", "د�
 
 /** PA11Y-02: one Persian title per route (draft wording). */
 const ROUTE_TITLES: [string, string][] = [
-  ["/signin", "ورود کارشناس‌ها"], ["/signup", "ثبت‌نام کارشناس"], ["/forgot", "فراموشی رمز"], ["/reset", "تنظیم رمز تازه"], ["/policy/:key", "قوانین و سیاست‌ها"],
+  ["/login", "ورود"], ["/setup", "راه دوم ورود"], ["/signup", "ثبت‌نام کارشناس"], ["/forgot", "فراموشی رمز"], ["/reset", "تنظیم رمز تازه"], ["/policy/:key", "قوانین و سیاست‌ها"],
   ["/verify", "تأیید ایمیل و موبایل"], ["/apply", "درخواست همکاری"], ["/technician", "صف درخواست‌ها"], ["/technician/requests/:id", "درخواست"],
-  ["/technician/wallet", "کیف پول من"], ["/technician/leave", "مرخصی"], ["/technician/account", "اطلاعات من"], ["/admin/totp", "ورود دومرحله‌ای"], ["/admin/start", "در حال بارگذاری"], ["/admin", "نمای کلی"], ["/admin/applications", "درخواست‌های همکاری"],
+  ["/technician/wallet", "کیف پول من"], ["/technician/leave", "مرخصی"], ["/technician/account", "اطلاعات من"], ["/admin/start", "در حال بارگذاری"], ["/admin", "نمای کلی"], ["/admin/applications", "درخواست‌های همکاری"],
   ["/admin/applications/:id", "بررسی درخواست همکاری"], ["/admin/admins", "مدیرها"], ["/admin/audit", "گزارش فعالیت"], ["/admin/outbox", "پیام‌های آزمایشی"],
   ["/admin/requests", "درخواست‌های مشتری"], ["/admin/requests/:id", "درخواست مشتری"], ["/admin/work", "کار فنی"], ["/admin/work/wallet", "کیف پول من"], ["/admin/change-requests", "درخواست‌های اصلاح"],
   ["/admin/change-requests/:id", "بررسی درخواست اصلاح"], ["/admin/leave", "مرخصی‌ها"], ["/admin/onsite", "ویزیت‌های حضوری"], ["/admin/reservations", "نوبت‌ها"], ["/admin/stats", "آمار درخواست‌ها"], ["/admin/payments", "پرداخت‌ها"], ["/admin/credits", "اعتبار مشتری‌ها"], ["/admin/adjustments", "اصلاح‌های اعتبار"], ["/admin/cashouts", "برداشت‌ها"], ["/admin/prices", "خدمات و قیمت اعتبار"], ["/admin/disputes", "اعتراض‌ها"], ["/admin/jobs", "کارهای پرداخت‌شده"], ["/admin/debts", "کیف پول کارشناس‌ها"], ["/admin/payouts", "برداشت کارشناس‌ها"], ["/admin/subscriptions", "اشتراک‌ها"], ["/admin/account", "اطلاعات من"], ["/customer/signin", "ورود مشتری"],
@@ -143,8 +145,8 @@ export function SkipLink() {
   }}>رفتن به محتوا</a>;
 }
 
-/** Admins (with two-step sign-in) and technicians get the desktop side menu. */
-export const hasSide = (me: { role: string; twoFactorEnabled: boolean } | null) => !!me && ((me.role === "admin" && me.twoFactorEnabled) || me.role === "technician");
+/** Workers get the desktop side menu, once they are fully signed in. */
+export const hasSide = (me: { role: string; more?: boolean } | null) => !!me && !me.more && (me.role === "admin" || me.role === "technician");
 
 export function TopBar() {
   const { me, signOut } = useSession();
@@ -152,13 +154,12 @@ export function TopBar() {
   const location = useLocation();
   const [open, setOpen] = useState(false);
   const menuBtn = useRef<HTMLButtonElement>(null);
-  const admin = me?.role === "admin" && me.twoFactorEnabled;
-  const customer = me?.role === "customer";
-  const technician = me?.role === "technician";
+  const role = me?.more ? null : me?.role;   // a sign-in with a missing proof has no menu: every page would ask for it
+  const admin = role === "admin", customer = role === "customer", technician = role === "technician";
   const { can, loading: permsLoading, failed: permsFailed } = usePermissions();
   const adminLinks = [...ADMIN_LINKS, OWN_LINK].filter(([to]) => !LINK_ACTION[to] || can(LINK_ACTION[to]));
   const menu = admin ? adminLinks : customer ? CUSTOMER_LINKS
-    : technician ? [...(me.applicationStatus === "approved" ? TECH_LINKS_APPROVED : me.applicationStatus === "suspended" || me.applicationStatus === "revoked" ? TECH_LINKS_STOPPED : TECH_LINKS_PENDING), OWN_LINK] : null;
+    : technician ? [...(me!.applicationStatus === "approved" ? TECH_LINKS_APPROVED : me!.applicationStatus === "suspended" || me!.applicationStatus === "revoked" ? TECH_LINKS_STOPPED : TECH_LINKS_PENDING), OWN_LINK] : null;
   useEffect(() => { setOpen(false); }, [location.pathname]);
   useEffect(() => {
     if (!open) return;
@@ -166,10 +167,10 @@ export function TopBar() {
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
   }, [open]);
-  const out = async () => { setOpen(false); await signOut(); navigate(customer ? "/customer/signin" : "/signin"); };
+  const out = async () => { setOpen(false); await signOut(); navigate("/login"); };
   const adminCounts = useAdminCounts(!!admin && (!permsLoading || permsFailed), location.pathname, can); // wait for the permissions so a role asks only its own queues
   const [waiting, setWaiting] = useState<number | null>(null);
-  const approved = technician && me.applicationStatus === "approved";
+  const approved = technician && me?.applicationStatus === "approved";
   useEffect(() => {
     if (!approved) return;
     let live = true;   // one call per route change; a 403 or any failure just leaves the badge out
@@ -180,7 +181,7 @@ export function TopBar() {
   const link = ([to, text, end]: [string, string, boolean?]) => <NavLink key={to} to={to} end={end} onClick={() => setOpen(false)}>{text}
     {!!counts[to] && <><span className="menu-count" aria-hidden="true">{counts[to].toLocaleString("fa-IR")}</span><span className="sr-only"> ({counts[to].toLocaleString("fa-IR")} مورد تازه)</span></>}</NavLink>;
   const links = menu?.map(link);
-  const home = me ? homeFor(me) : "/customer/signin";
+  const home = me ? homeFor(me) : "/login";
   const groups = admin ? ADMIN_GROUPS.map(([name, paths]) => [name, paths.flatMap((p) => adminLinks.filter((l) => l[0] === p))] as const)
     .filter(([, items]) => items.length) : null;
   return (
@@ -198,7 +199,7 @@ export function TopBar() {
         {me && <OnlinePill />}
         {customer && <Link to="/customer/new" className="btn btn-primary hdr-cta">درخواست جدید</Link>}
         {admin && can("requests.work") && (!permsLoading || permsFailed) && <LoadBoundary at={location.pathname} fallback={() => null}><Suspense fallback={null}><Availability compact /></Suspense></LoadBoundary>}
-        {(admin || approved) && <MessageBell key={me.id} />}
+        {me && (admin || approved) && <MessageBell key={me.id} />}
         <ThemeToggle />
         {me && <button type="button" className={`btn-ghost${menu ? " desk" : ""}`} onClick={() => void out()}>خروج</button>}
         {menu && <button type="button" ref={menuBtn} className="menu-btn" aria-label="منو" aria-expanded={open} aria-controls="adminMenu" onClick={() => setOpen((o) => !o)}>
@@ -227,10 +228,13 @@ export function TopBar() {
   );
 }
 
+/** The addresses from before the one login page: printed, saved and linked ones keep working. */
+function OldSignIn() { return <Navigate to={`/login${useLocation().search}`} replace />; }
+
 function Home() {
   const { me, loading } = useSession();
   if (loading) return null;
-  return <Navigate to={me ? homeFor(me) : "/customer/signin"} replace />;
+  return <Navigate to={me ? homeFor(me) : "/login"} replace />;
 }
 
 /** After sign-in: wait for the permissions, then open the first page of the person's own job (the overview if the call fails). */
@@ -260,7 +264,10 @@ export function App() {
       <Suspense fallback={<main><p className="muted">در حال بارگذاری…</p></main>}>
       <Routes>
         <Route path="/" element={<Home />} />
-        <Route path="/signin" element={<Guest><SignIn /></Guest>} />
+        <Route path="/login" element={<Login />} />
+        {["/signin", "/customer/signin"].map((p) => <Route key={p} path={p} element={<OldSignIn />} />)}
+        <Route path="/setup" element={<Setup />} />
+        <Route path="/admin/totp" element={<Navigate to="/setup" replace />} />
         <Route path="/signup" element={<Guest><SignUp /></Guest>} />
         <Route path="/forgot" element={<Forgot />} />
         <Route path="/reset" element={<Reset />} />
@@ -272,7 +279,6 @@ export function App() {
         <Route path="/technician/wallet" element={<Require role="technician"><TechnicianWallet /></Require>} />
         <Route path="/technician/leave" element={<Require role="technician"><Leave /></Require>} />
         <Route path="/technician/account" element={<Require role="technician"><Account /></Require>} />
-        <Route path="/admin/totp" element={<Require role="admin" totp={false}><AdminTotp /></Require>} />
         <Route path="/admin/start" element={<Require role="admin"><AdminStart /></Require>} />
         <Route path="/admin" element={<Require role="admin"><AdminHome /></Require>} />
         <Route path="/admin/applications" element={<Require role="admin"><AdminApplications /></Require>} />
@@ -301,7 +307,6 @@ export function App() {
         <Route path="/admin/payouts" element={<Require role="admin"><AdminPayouts /></Require>} />
         <Route path="/admin/subscriptions" element={<Require role="admin"><AdminSubscriptions /></Require>} />
         <Route path="/admin/account" element={<Require role="admin"><Account /></Require>} />
-        <Route path="/customer/signin" element={<SignIn tab="customer" />} />
         <Route path="/customer" element={<Require role="customer"><CustomerHome /></Require>} />
         <Route path="/customer/new" element={<Require role="customer"><CustomerNewRequest /></Require>} />
         <Route path="/customer/requests/:code" element={<Require role="customer"><CustomerRequest /></Require>} />

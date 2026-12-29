@@ -274,13 +274,16 @@ model User {
   twoFactorEnabled  Boolean?           @default(false)
   isSenior          Boolean?           @default(false)
   isOwner           Boolean            @default(false)
-  ownerSkipCode     String?
+  ownerSkipCode     String? // the last used app codes, hashed: at sign-in and for an owner's skip
+  smsSecondStep     Boolean            @default(false)
+  lastResetWay      String? // "sms" | "email" | "app": how the password was last reset, until the first full sign-in
   payoutSheba          String?
   payoutShebaHolder    String?
   payoutShebaChangedAt DateTime?
   sessions          Session[]
   accounts          Account[]
   twofactors        TwoFactor[]
+  recoveries        AccountRecovery[]
   customerProfile   CustomerProfile?
   customerDevices   CustomerDevice[]
   serviceRequests   ServiceRequest[]
@@ -323,6 +326,7 @@ model Session {
   userId         String
   user           User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   impersonatedBy String?
+  proofs         String   @default("") // what this sign-in proved (auth/proofs.ts), separated by commas
 
   @@unique([token])
   @@index([userId])
@@ -359,6 +363,36 @@ model Verification {
 
   @@index([identifier])
   @@map("verification")
+}
+
+/// One unfinished sign-in (or password reset): what was proven so far. `id` is the hash of a random value in a signed cookie.
+model SignInTry {
+  id        String   @id
+  kind      String // "login" | "reset"
+  name      String
+  userId    String?
+  proofs    String   @default("")
+  createdAt DateTime @default(now())
+  expiresAt DateTime
+
+  @@index([expiresAt])
+  @@map("sign_in_try")
+}
+
+/// A one-time code an admin gives in person to a worker who has lost every way to sign in.
+model AccountRecovery {
+  id        String    @id @default(uuid())
+  userId    String
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  codeHash  String
+  byId      String
+  reason    String
+  createdAt DateTime  @default(now())
+  expiresAt DateTime
+  usedAt    DateTime?
+
+  @@index([userId])
+  @@map("account_recovery")
 }
 
 model TwoFactor {

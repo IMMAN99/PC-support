@@ -18,6 +18,7 @@ import { prisma } from "../prisma.js";
 import { RequireHumanCheckGuard } from "../human-check/require-human-check.guard.js";
 import { CONTACT_METHODS, COUNTED, latinDigits, newCode, TOOLS } from "./rules.js";
 import { UNKNOWN_SERVICE } from "./topics.js";
+import { AnySignIn } from "../auth/full-sign-in.guard.js";
 import { tehranPoint } from "../map/tehran.js";
 
 type Body = Record<string, unknown>;
@@ -52,6 +53,7 @@ export class PublicRequestsController {
   @Post()
   @UseGuards(RequireHumanCheckGuard)
   @OptionalAuth()
+  @AnySignIn()
   @HttpCode(201)
   @Throttle({ default: { limit: 5, ttl: 60_000 } })
   async create(@Body() b: Body, @Req() req: Request, @Session() s: UserSession | null) {

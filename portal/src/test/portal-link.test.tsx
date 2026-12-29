@@ -58,7 +58,7 @@ describe("coming from the website: the portal asks for the sign-in with its own 
   it("the server doesn't answer clearly: nothing is tried, the normal sign-in shows", async () => {
     broken = true;
     arrive("/customer/credits#from-site");
-    await waitFor(() => expect(window.location.pathname).toBe("/customer/signin"));
+    await waitFor(() => expect(window.location.pathname).toBe("/login"));
     expect(left).toEqual([]);
   });
 });
@@ -75,19 +75,19 @@ describe("the ticket", () => {
   it.each([["no secret in this tab", null], ["another secret", "99999999-2222-3333-4444-555555555555"]])("prepared by somebody else (%s): thrown away", async (_n, mine) => {
     if (mine) sessionStorage.setItem("pp-arriving", mine);
     arrive(`/customer/credits#signin=abc.${S}`);
-    await waitFor(() => expect(window.location.pathname).toBe("/customer/signin"));
+    await waitFor(() => expect(window.location.pathname).toBe("/login"));
     expect(spent).toEqual([]);
     expect(address()).not.toContain("abc");
   });
   it("without any secret in it: thrown away", async () => {
     arrive("/customer/credits#signin=abc");
-    await waitFor(() => expect(window.location.pathname).toBe("/customer/signin"));
+    await waitFor(() => expect(window.location.pathname).toBe("/login"));
     expect(spent).toEqual([]);
   });
   it("an old one: the normal sign-in, and then the same page", async () => {
     good = false; sessionStorage.setItem("pp-arriving", S);
     arrive(`/customer/credits?need=30#signin=old.${S}`);
-    await waitFor(() => expect(address()).toBe("/customer/signin?next=%2Fcustomer%2Fcredits%3Fneed%3D30"));
+    await waitFor(() => expect(address()).toBe("/login?next=%2Fcustomer%2Fcredits%3Fneed%3D30"));
     expect(spent.length).toBe(1);
   });
 });

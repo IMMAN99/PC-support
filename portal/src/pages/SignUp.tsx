@@ -24,7 +24,7 @@ export function SignUp() {
     <EntryLayout>
       <h2>ایمیلت را باز کن</h2>
       <p className="lead">اگر <span className="mono">{sentTo}</span> قبلاً حساب نداشته باشد، پیوند تأیید را برایش فرستادیم. روی پیوند بزن تا وارد شوی و ادامه بدهی.</p>
-      <p className="muted small">پیوندی نرسید؟ پوشهٔ هرزنامه را هم ببین. اگر قبلاً با این ایمیل حساب ساخته‌ای، <Link to="/signin">وارد شو</Link> یا رمز عبورت را بازیابی کن.</p>
+      <p className="muted small">پیوندی نرسید؟ پوشهٔ هرزنامه را هم ببین. اگر قبلاً با این ایمیل حساب ساخته‌ای، <Link to="/login">وارد شو</Link> یا رمز عبورت را بازیابی کن.</p>
       <ErrorNote error={error} />
       <button type="button" className="btn-ghost" disabled={busy} onClick={() => void run(() =>
         api("/api/auth/send-verification-email", { humanCheck: true, method: "POST", json: { email: sentTo, callbackURL: `${location.origin}/verify` } }))}>فرستادن دوبارهٔ پیوند</button>
@@ -51,7 +51,7 @@ export function SignUp() {
         <p className="muted small">این متن‌ها هنوز پیش‌نویس‌اند و ممکن است تغییر کنند؛ در آن صورت دوباره از تو تأیید گرفته می‌شود.</p>
         <ErrorNote error={error} />
         <button className="btn-primary block" disabled={busy}>{busy ? "در حال ثبت…" : "ساخت حساب"}</button>
-        <p className="small">حساب داری؟ <Link to="/signin">وارد شو</Link></p>
+        <p className="small">حساب داری؟ <Link to="/login">وارد شو</Link></p>
       </form>
     </EntryLayout>
   );

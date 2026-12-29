@@ -1,5 +1,4 @@
 /** The admin and finance pages, loaded together the first time one of them opens (App.tsx). AdminOutbox is not here: it is for development builds only. */
-export { AdminTotp } from "./AdminTotp";
 export { AdminHome } from "./AdminHome";
 export { AdminApplications } from "./AdminApplications";
 export { AdminReview } from "./AdminReview";
