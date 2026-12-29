@@ -171,6 +171,7 @@ describe("account: email, mobile, password", () => {
     const unknown = await ask("nobody-here@example.test");
     assert.equal(known.status, 200, JSON.stringify(known.body));
     assert.deepEqual({ status: unknown.status, body: unknown.body }, { status: known.status, body: known.body });
+    await lastOutbox(t.email, "email", /reset-password\//); // sent in the background, after the answer
     assert.equal(await prisma.devOutbox.count({ where: { recipient: "nobody-here@example.test" } }), 0);
     assert.equal(await prisma.devOutbox.count({ where: { recipient: t.email, subject: "بازیابی رمز عبور پشتیبان پی‌سی" } }), 1);
   });
